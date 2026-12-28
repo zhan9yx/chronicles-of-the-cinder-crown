@@ -318,6 +318,29 @@ def render_v5_pbr(
     tiles = mask.get("near_resident_tiles") or []
     origin = mask.get("near_tile_origin") or [0, 0]
     local_lights = (env.get("local_fixtures") or {}).get("lights") or []
+    clouds = sky.get("clouds") or env.get("sky_clouds") or {}
+    moon_dirs = clouds.get("moon_dirs") if isinstance(clouds.get("moon_dirs"), list) else []
+    moon_primary = clouds.get("moon_dir") or (moon_dirs[0] if len(moon_dirs) >= 1 else [0.54, 0.56, 0.63])
+    moon_secondary = clouds.get("secondary_moon_dir") or (moon_dirs[1] if len(moon_dirs) >= 2 else [0.32, 0.44, 0.84])
+    is_night_flag = bool(sky.get("is_night", data.get("isNight", False)))
+    solar_elev_deg = float(sky.get("solar_elevation_deg", data.get("solarElevationDeg", -28.0 if is_night_flag else 45.0)))
+    cloud_cover = float(clouds.get("cloud_cover", 0.24 if is_night_flag else 0.38))
+    cirrus_cover = float(clouds.get("cirrus_cover", clouds.get("cirrus_strength", 0.24 if is_night_flag else 0.34)))
+    cloud_density = float(clouds.get("cloud_density", 1.0))
+    cloud_height_m = float(clouds.get("cloud_height_m", 1250.0))
+    cloud_tint = clouds.get("cloud_tint") or [1.0, 1.0, 1.0]
+    wind_offset = clouds.get("wind_offset") or [0.0, 0.0]
+    wind_dir = clouds.get("wind_direction") or [0.92, 0.0, -0.39]
+    moon_phase = float(clouds.get("moon_phase", clouds.get("moon_phase_01", 0.68)))
+    moon_strength = float(clouds.get("moon_strength", 0.85 if is_night_flag else 0.0))
+    star_strength = float(clouds.get("star_strength", 0.85 if is_night_flag else 0.0))
+    aurora_intensity = float(clouds.get("aurora_intensity", clouds.get("aurora_strength", 0.0)))
+    volcanic_ash_density = float(clouds.get("volcanic_ash_density", clouds.get("ash_plume_strength", 0.0)))
+    ash_plume_dir = clouds.get("ash_plume_dir") or [0.38, 0.16, -0.91]
+    rain_darkening = float(clouds.get("rain_darkening", 0.0))
+    horizon_haze = float(clouds.get("horizon_haze", 0.32))
+    sky_energy = float(clouds.get("sky_energy", 1.0))
+    time_sec = float(clouds.get("time_sec", 0.0))
 
     values = [
         rw, rh, aov_mask,
@@ -381,6 +404,29 @@ def render_v5_pbr(
             l.get("spotAngleAttenuation", 1.0),
             int(bool(l.get("negative", False))),
         ])
+    values.extend([
+        "SKYCLOUDS2",
+        cloud_cover,
+        cirrus_cover,
+        cloud_density,
+        cloud_height_m,
+        *cloud_tint[:3],
+        *wind_offset[:2],
+        *wind_dir[:3],
+        *moon_primary[:3],
+        *moon_secondary[:3],
+        moon_phase,
+        moon_strength,
+        star_strength,
+        aurora_intensity,
+        volcanic_ash_density,
+        *ash_plume_dir[:3],
+        rain_darkening,
+        horizon_haze,
+        sky_energy,
+        time_sec,
+        solar_elev_deg,
+    ])
 
     emitted_paths: list[Path] = []
     with tempfile.TemporaryDirectory(prefix="v5_aov_") as raw_tmp:
@@ -466,6 +512,18 @@ def render_v5_pbr(
             "wetness_global": wet.get("wetness_global", 0.0),
             "aerial_enabled": bool(air.get("enabled", False)),
             "local_fixture_count": len(local_lights),
+            "sky_clouds": {
+                "source": clouds.get("source", "default"),
+                "cloud_cover": cloud_cover,
+                "cirrus_cover": cirrus_cover,
+                "cloud_height_m": cloud_height_m,
+                "aurora_intensity": aurora_intensity,
+                "volcanic_ash_density": volcanic_ash_density,
+                "star_strength": star_strength,
+                "moon_strength": moon_strength,
+                "rain_darkening": rain_darkening,
+                "horizon_haze": horizon_haze,
+            },
         },
         "kit_id_palette": data.get("kitPalette"),
         "owner_id_legend": data.get("ownerLegend"),

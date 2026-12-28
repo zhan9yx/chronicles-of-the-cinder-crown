@@ -1881,6 +1881,21 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		if not rd_s.is_empty():
 			render_driver = rd_s
 
+	var sky_clouds: Dictionary = _extract_sky_clouds_state(
+		atmo_v2,
+		applied_frame,
+		opts,
+		eff_sun_dir,
+		eff_sun_col,
+		solar_elev_rad,
+		eff_weather,
+		anomalous_mode,
+		rain_intensity,
+		aerial_beta0,
+		wind_vec,
+		bool(applied_metrics.get("is_night", solar_height < -0.05))
+	)
+
 	return {
 		"source": auth_src,
 		"preset_id": eff_preset_id,
@@ -1949,6 +1964,7 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		"water_style_id": water_style_id,
 		"daylight_factor": _r4(aerial_daylight),
 		"aerial_uniforms": aerial_uniforms,
+		"sky_clouds": sky_clouds,
 		"rendering_backend": {
 			"display_server": disp_name,
 			"rendering_method": render_method,
@@ -2116,7 +2132,9 @@ static func _build_scene_environment_state(eff_lighting: Dictionary, light_state
 			"solar_elevation_deg": _r4(float(eff_lighting.get("solar_elevation_deg", 45.0))),
 			"is_night": bool(eff_lighting.get("is_night", false)),
 			"preset": str(eff_lighting.get("sky_preset", "day")),
+			"clouds": eff_lighting.get("sky_clouds", {}),
 		},
+		"sky_clouds": eff_lighting.get("sky_clouds", {}),
 		"wetness": {
 			"wetness_global": _r4(float(eff_lighting.get("wetness_global", eff_lighting.get("wet_gloss_01", 0.0)))),
 			"wet_gloss_01": _r4(float(eff_lighting.get("wet_gloss_01", 0.0))),
@@ -2153,6 +2171,165 @@ static func _build_scene_environment_state(eff_lighting: Dictionary, light_state
 			"lights": local_lights,
 			"fixtures": light_state.get("fixtures", {}),
 		},
+	}
+
+
+static func _extract_sky_clouds_state(
+	atmo_v2: Node,
+	applied_frame: Dictionary,
+	opts: Dictionary,
+	eff_sun_dir: Vector3,
+	eff_sun_col: Array[float],
+	solar_elev_rad: float,
+	eff_weather: String,
+	anomalous_mode: String,
+	rain_intensity: float,
+	aerial_beta0: float,
+	wind_vec: Vector3,
+	is_night: bool
+) -> Dictionary:
+	var raw_state: Dictionary = {}
+	var src_tag: String = "derived_lighting_fallback"
+	if atmo_v2 != null and is_instance_valid(atmo_v2) and atmo_v2.has_method("get_sky_cloud_export_state"):
+		var live_v: Variant = atmo_v2.call("get_sky_cloud_export_state")
+		if live_v is Dictionary and not (live_v as Dictionary).is_empty():
+			raw_state = live_v as Dictionary
+			src_tag = "seed_atmosphere_weather_v2"
+	if raw_state.is_empty() and not applied_frame.is_empty():
+		var frame_sc_v: Variant = applied_frame.get("sky_clouds", {})
+		if frame_sc_v is Dictionary and not (frame_sc_v as Dictionary).is_empty():
+			raw_state = frame_sc_v as Dictionary
+			src_tag = "seed_lighting_frame"
+		else:
+			raw_state = SeedLightingFrame.build_sky_cloud_export_state(applied_frame)
+			src_tag = "seed_lighting_frame"
+	if raw_state.is_empty():
+		var weather_norm: String = eff_weather.strip_edges().to_lower()
+		var anom_norm: String = anomalous_mode.strip_edges().to_lower()
+		var default_cover: float = 0.38
+		match weather_norm:
+			"overcast", "cloudy":
+				default_cover = 0.78
+			"rain", "drizzle":
+				default_cover = 0.85
+			"storm", "thunderstorm":
+				default_cover = 0.94
+			"snow", "blizzard":
+				default_cover = 0.78
+			"valleymist", "valley_mist", "mist":
+				default_cover = 0.48
+			"ashfall", "ash_storm":
+				default_cover = 0.86
+			_:
+				default_cover = 0.24 if is_night else 0.38
+		var fallback_frame: Dictionary = {
+			"sun": {
+				"direction": eff_sun_dir,
+				"color": Color(eff_sun_col[0], eff_sun_col[1], eff_sun_col[2], 1.0) if eff_sun_col.size() >= 3 else Color(1.0, 0.95, 0.86, 1.0),
+				"solar_elevation_rad": solar_elev_rad,
+				"azimuth_deg": SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG,
+			},
+			"intent": {
+				"weather_id": weather_norm,
+				"cloud_cover": default_cover,
+				"rain_intensity": rain_intensity,
+				"anomalous_active": (not anom_norm.is_empty()) and anom_norm != "none",
+				"anomalous_mode": anom_norm,
+				"is_indoors": bool(opts.get("is_indoors", false)),
+			},
+			"metrics": {
+				"is_night": is_night,
+			},
+		}
+		raw_state = SeedLightingFrame.build_sky_cloud_export_state(fallback_frame)
+
+	var cloud_cover: float = clampf(float(raw_state.get("cloud_cover", 0.38)), 0.0, 1.0)
+	var cirrus_cover: float = clampf(float(raw_state.get("cirrus_cover", 0.30)), 0.0, 1.0)
+	var cloud_density: float = clampf(float(raw_state.get("cloud_density", 1.0)), 0.25, 2.5)
+	var rain_darkening: float = clampf(float(raw_state.get("rain_darkening", 0.0)), 0.0, 1.0)
+	var default_height_m: float = lerpf(1350.0, 920.0, maxf(rain_darkening, clampf((cloud_cover - 0.35) * 1.3, 0.0, 1.0)))
+	var cloud_height_m: float = clampf(float(raw_state.get("cloud_height_m", default_height_m)), 400.0, 6000.0)
+
+	var wind_off_raw: Variant = raw_state.get("wind_offset", Vector2.ZERO)
+	var wind_off_x: float = 0.0
+	var wind_off_y: float = 0.0
+	if wind_off_raw is Vector2:
+		wind_off_x = (wind_off_raw as Vector2).x
+		wind_off_y = (wind_off_raw as Vector2).y
+	elif wind_off_raw is Array and (wind_off_raw as Array).size() >= 2:
+		wind_off_x = float((wind_off_raw as Array)[0])
+		wind_off_y = float((wind_off_raw as Array)[1])
+	if not is_finite(wind_off_x):
+		wind_off_x = 0.0
+	if not is_finite(wind_off_y):
+		wind_off_y = 0.0
+
+	var wind_flat := Vector3(wind_vec.x, 0.0, wind_vec.z)
+	var wind_dir: Vector3 = wind_flat.normalized() if wind_flat.length_squared() > 1e-6 else Vector3(0.92, 0.0, -0.39).normalized()
+	var sc_sun_dir: Vector3 = _parse_vec3(raw_state.get("sun_dir", eff_sun_dir), eff_sun_dir)
+	if sc_sun_dir.length_squared() > 1e-6:
+		sc_sun_dir = sc_sun_dir.normalized()
+	else:
+		sc_sun_dir = eff_sun_dir
+
+	var moon_dir: Vector3 = _parse_vec3(raw_state.get("moon_dir", Vector3(0.54, 0.56, 0.63)), Vector3(0.54, 0.56, 0.63)).normalized()
+	var sec_moon_dir: Vector3 = _parse_vec3(raw_state.get("secondary_moon_dir", Vector3(0.32, 0.44, 0.84)), Vector3(0.32, 0.44, 0.84)).normalized()
+	var ash_dir: Vector3 = _parse_vec3(raw_state.get("ash_plume_dir", SeedLightingFrame.CINDER_CROWN_PLUME_DIR), SeedLightingFrame.CINDER_CROWN_PLUME_DIR).normalized()
+
+	var aurora_val: float = clampf(float(raw_state.get("aurora_strength", raw_state.get("aurora_intensity", 0.0))), 0.0, 1.0)
+	var ash_val: float = clampf(float(raw_state.get("ash_plume_strength", raw_state.get("volcanic_ash_density", 0.0))), 0.0, 1.0)
+	var moon_phase: float = clampf(float(raw_state.get("moon_phase", SeedLightingFrame.DEFAULT_MOON_PHASE)), 0.0, 1.0)
+	var moon_strength: float = clampf(float(raw_state.get("moon_strength", 0.0)), 0.0, 1.0)
+	var star_strength: float = clampf(float(raw_state.get("star_strength", 0.0)), 0.0, 1.0)
+
+	var sky_d: Dictionary = applied_frame.get("sky", {}) as Dictionary
+	var sky_energy: float = clampf(float(raw_state.get("sky_energy", sky_d.get("energy_multiplier", 1.0))), 0.05, 4.0)
+	var time_sec: float = 0.0
+	if atmo_v2 != null and is_instance_valid(atmo_v2):
+		var st_v: Variant = atmo_v2.get("_sim_time_s")
+		if st_v is float or st_v is int:
+			time_sec = float(st_v)
+	var horizon_haze_default: float = clampf(
+		0.28 + 0.34 * rain_darkening + 0.28 * ash_val + clampf(aerial_beta0 * 180.0, 0.0, 0.25),
+		0.15,
+		0.95
+	)
+	var horizon_haze: float = clampf(float(raw_state.get("horizon_haze", horizon_haze_default)), 0.0, 1.0)
+
+	var moon_dir_arr: Array[float] = _vec3_arr(moon_dir)
+	var sec_moon_dir_arr: Array[float] = _vec3_arr(sec_moon_dir)
+	var fallback_sun_col := Color(eff_sun_col[0], eff_sun_col[1], eff_sun_col[2], 1.0) if eff_sun_col.size() >= 3 else Color(1.0, 0.95, 0.86, 1.0)
+
+	return {
+		"schema_version": str(raw_state.get("schema_version", SeedLightingFrame.SKY_CLOUD_EXPORT_SCHEMA_VERSION)),
+		"source": src_tag,
+		"cloud_cover": _r4(cloud_cover),
+		"cirrus_cover": _r4(cirrus_cover),
+		"cloud_density": _r4(cloud_density),
+		"cloud_height_m": _r4(cloud_height_m),
+		"cloud_tint": _parse_rgb_arr(raw_state.get("cloud_tint", null), Color(1.0, 1.0, 1.0, 1.0)),
+		"wind_offset": [_r4(wind_off_x), _r4(wind_off_y)],
+		"wind_direction": _vec3_arr(wind_dir),
+		"sun_dir": _vec3_arr(sc_sun_dir),
+		"sun_color": _parse_rgb_arr(raw_state.get("sun_color", null), fallback_sun_col),
+		"moon_dir": moon_dir_arr,
+		"secondary_moon_dir": sec_moon_dir_arr,
+		"moon_dirs": [moon_dir_arr, sec_moon_dir_arr],
+		"moon_phase": _r4(moon_phase),
+		"moon_strength": _r4(moon_strength),
+		"star_strength": _r4(star_strength),
+		"aurora_strength": _r4(aurora_val),
+		"aurora_intensity": _r4(aurora_val),
+		"ash_plume_strength": _r4(ash_val),
+		"volcanic_ash_density": _r4(ash_val),
+		"ash_plume_dir": _vec3_arr(ash_dir),
+		"rain_darkening": _r4(rain_darkening),
+		"horizon_haze": _r4(horizon_haze),
+		"sky_energy": _r4(sky_energy),
+		"time_sec": _r4(time_sec),
+		"ground_cloud_shadow_01": _r4(float(raw_state.get("ground_cloud_shadow_01", 0.0))),
+		"ground_cloud_shadow_mult": _r4(float(raw_state.get("ground_cloud_shadow_mult", 1.0))),
+		"volumetric_clouds_active": bool(raw_state.get("volumetric_clouds_active", false)),
 	}
 
 

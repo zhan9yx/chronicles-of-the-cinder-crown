@@ -619,6 +619,19 @@ struct Config {
     V aerial_air_lin, aerial_inscatter_lin;
     // Exposure / Tonemap
     float tonemap_exposure = 1.0f, tonemap_white = 6.0f, contrast = 1.0f, saturation = 1.0f;
+    // Living Sky & Clouds (W2-01 / W2-02 parity)
+    bool has_sky_clouds = false;
+    float cloud_cover = 0.38f, cirrus_cover = 0.30f, cloud_density = 1.0f, cloud_height_m = 1250.0f;
+    V cloud_tint_lin{1.0f, 1.0f, 1.0f};
+    V2 wind_offset{0.0f, 0.0f};
+    V wind_direction{0.92f, 0.0f, -0.39f};
+    V moon_dir{0.54f, 0.56f, 0.63f};
+    V secondary_moon_dir{0.32f, 0.44f, 0.84f};
+    float moon_phase = 0.68f, moon_strength = 0.0f, star_strength = 0.0f;
+    float aurora_intensity = 0.0f, volcanic_ash_density = 0.0f;
+    V ash_plume_dir{0.38f, 0.16f, -0.91f};
+    float rain_darkening = 0.0f, horizon_haze = 0.32f, sky_energy = 1.0f, time_sec = 0.0f;
+    float solar_elevation_deg = 45.0f;
     // Horizon residency
     float tile_size = 0.0f, ox = 0.0f, oz = 0.0f;
     unordered_set<uint64_t> resident;
@@ -1957,6 +1970,454 @@ V sampleSkyDomeLinear(const Config& cfg, V dir) {
     return mixV(cfg.sky_horizon_lin, cfg.ground_horizon_lin, powf(sat(-dir.y * 2.5f), 0.65f));
 }
 
+// ============================================================================
+// W2-02 Living Sky, 2-Layer Analytical Cumulus + Cirrus Clouds, Twin Moons,
+// Multi-Magnitude Starfield, Frostgate Aurora Curtain & Cinder Volcanic Ash
+// ============================================================================
+inline float skyHash21(float px, float py) {
+    float x = px * 123.34f - floorf(px * 123.34f);
+    float y = py * 456.21f - floorf(py * 456.21f);
+    float d = x * (x + 45.32f) + y * (y + 45.32f);
+    x += d;
+    y += d;
+    float prod = x * y;
+    return prod - floorf(prod);
+}
+
+inline float skyValueNoise(float px, float py) {
+    float ix = floorf(px), iy = floorf(py);
+    float fx = px - ix, fy = py - iy;
+    float ux = fx * fx * (3.0f - 2.0f * fx);
+    float uy = fy * fy * (3.0f - 2.0f * fy);
+    float a = skyHash21(ix, iy);
+    float b = skyHash21(ix + 1.0f, iy);
+    float c = skyHash21(ix, iy + 1.0f);
+    float d = skyHash21(ix + 1.0f, iy + 1.0f);
+    return mixF(mixF(a, b, ux), mixF(c, d, ux), uy);
+}
+
+struct CloudNoiseTable {
+    static constexpr int kSize = 256;
+    vector<float> fbm4;
+    vector<float> fbm2;
+
+    static inline float periodicNoise(float u, float v, int period, float seed_off) {
+        float gx = u * float(period);
+        float gy = v * float(period);
+        int ix = int(floorf(gx));
+        int iy = int(floorf(gy));
+        float fx = gx - float(ix);
+        float fy = gy - float(iy);
+        float ux = fx * fx * (3.0f - 2.0f * fx);
+        float uy = fy * fy * (3.0f - 2.0f * fy);
+        auto wrap = [period](int k) -> int {
+            int r = k % period;
+            return (r < 0) ? (r + period) : r;
+        };
+        int x0 = wrap(ix), x1 = wrap(ix + 1);
+        int y0 = wrap(iy), y1 = wrap(iy + 1);
+        float a = skyHash21(float(x0) + seed_off, float(y0) + seed_off * 0.73f);
+        float b = skyHash21(float(x1) + seed_off, float(y0) + seed_off * 0.73f);
+        float c = skyHash21(float(x0) + seed_off, float(y1) + seed_off * 0.73f);
+        float d = skyHash21(float(x1) + seed_off, float(y1) + seed_off * 0.73f);
+        return mixF(mixF(a, b, ux), mixF(c, d, ux), uy);
+    }
+
+    void build() {
+        fbm4.resize(size_t(kSize) * size_t(kSize));
+        fbm2.resize(size_t(kSize) * size_t(kSize));
+        constexpr float inv = 1.0f / float(kSize);
+        constexpr float w0 = 0.55f;
+        constexpr float w1 = 0.55f * 0.48f;
+        constexpr float w2 = 0.55f * 0.48f * 0.48f;
+        constexpr float w3 = 0.55f * 0.48f * 0.48f * 0.48f;
+        constexpr float norm2 = 1.0f / (w0 + w1);
+        constexpr float norm4 = 1.0f / (w0 + w1 + w2 + w3);
+        float min2 = 1e9f, max2 = -1e9f;
+        float min4 = 1e9f, max4 = -1e9f;
+        for (int y = 0; y < kSize; y++) {
+            float v = (float(y) + 0.5f) * inv;
+            int row = y * kSize;
+            for (int x = 0; x < kSize; x++) {
+                float u = (float(x) + 0.5f) * inv;
+                float n0 = periodicNoise(u, v, 8, 17.3f);
+                float n1 = periodicNoise(u, v, 16, 43.1f);
+                float n2 = periodicNoise(u, v, 32, 91.7f);
+                float n3 = periodicNoise(u, v, 64, 157.9f);
+                // Billow shaping on finer octaves creates rounded cauliflower cumulus silhouettes
+                float b2 = 1.0f - fabsf(n2 * 2.0f - 1.0f);
+                float b3 = 1.0f - fabsf(n3 * 2.0f - 1.0f);
+                float v2 = (n0 * w0 + n1 * w1) * norm2;
+                float v4 = (n0 * w0 + n1 * w1 + mixF(n2, b2, 0.45f) * w2 + mixF(n3, b3, 0.45f) * w3) * norm4;
+                fbm2[row + x] = v2;
+                fbm4[row + x] = v4;
+                min2 = min(min2, v2); max2 = max(max2, v2);
+                min4 = min(min4, v4); max4 = max(max4, v4);
+            }
+        }
+        // Match Godot FastNoiseLite.get_seamless_image(..., normalize=true): full [0, 1] dynamic range
+        float inv_span2 = 1.0f / max(1e-5f, max2 - min2);
+        float inv_span4 = 1.0f / max(1e-5f, max4 - min4);
+        for (size_t i = 0; i < fbm4.size(); i++) {
+            fbm2[i] = sat((fbm2[i] - min2) * inv_span2);
+            fbm4[i] = sat((fbm4[i] - min4) * inv_span4);
+        }
+    }
+
+    inline float sampleTable(const vector<float>& tbl, float p_x, float p_y) const {
+        float u = p_x * (1.0f / 16.0f);
+        float v = p_y * (1.0f / 16.0f);
+        u = u - floorf(u);
+        v = v - floorf(v);
+        float fx = u * float(kSize) - 0.5f;
+        float fy = v * float(kSize) - 0.5f;
+        int x0 = int(floorf(fx));
+        int y0 = int(floorf(fy));
+        float tx = fx - float(x0);
+        float ty = fy - float(y0);
+        int wx0 = x0 & (kSize - 1);
+        int wx1 = (x0 + 1) & (kSize - 1);
+        int wy0 = y0 & (kSize - 1);
+        int wy1 = (y0 + 1) & (kSize - 1);
+        float a = tbl[wy0 * kSize + wx0];
+        float b = tbl[wy0 * kSize + wx1];
+        float c = tbl[wy1 * kSize + wx0];
+        float d = tbl[wy1 * kSize + wx1];
+        return mixF(mixF(a, b, tx), mixF(c, d, tx), ty);
+    }
+
+    inline float sampleFbm4(float px, float py) const { return sampleTable(fbm4, px, py); }
+    inline float sampleFbm2(float px, float py) const { return sampleTable(fbm2, px, py); }
+};
+
+inline float skyHgPhase(float cos_theta, float g) {
+    float g2 = g * g;
+    float denom = powf(max(1.0f + g2 - 2.0f * g * cos_theta, 0.001f), 1.5f);
+    return (1.0f - g2) / (12.56637f * denom);
+}
+
+V evalMoonLinear(V ray, V raw_dir, float cos_radius, float phase, V tint_lin, float halo_scale) {
+    if (raw_dir.len2() < 1e-6f) return {0.0f, 0.0f, 0.0f};
+    V m_dir = raw_dir.unit();
+    if (m_dir.y < -0.05f) return {0.0f, 0.0f, 0.0f};
+    float cos_m = ray.dot(m_dir);
+    float horizon_vis = smoothstepF(-0.02f, 0.08f, m_dir.y);
+    float pos_cos = max(cos_m, 0.0f);
+    float halo = (powf(pos_cos, 64.0f) * 0.42f + powf(pos_cos, 10.0f) * 0.095f) * halo_scale;
+    V out_col = tint_lin * halo;
+
+    if (cos_m > cos_radius - 0.0018f) {
+        V ref_up = (fabsf(m_dir.y) < 0.96f) ? V{0.0f, 1.0f, 0.0f} : V{1.0f, 0.0f, 0.0f};
+        V right_v = ref_up.cross(m_dir).unit();
+        V up_v = m_dir.cross(right_v);
+        float sin_r = sqrtf(max(1e-6f, 1.0f - cos_radius * cos_radius));
+        float ux = ray.dot(right_v) / sin_r;
+        float uy = ray.dot(up_v) / sin_r;
+        float r = hypotf(ux, uy);
+        if (r <= 1.08f) {
+            float disc_mask = 1.0f - smoothstepF(0.90f, 1.02f, r);
+            float inv_r = (r > 1.0f) ? (1.0f / r) : 1.0f;
+            float cx = ux * inv_r;
+            float cy = uy * inv_r;
+            float nz = sqrtf(max(0.0f, 1.0f - cx * cx - cy * cy));
+            float phase_angle = (1.0f - sat(phase)) * kPi;
+            V l_dir = V{sinf(phase_angle), 0.16f, cosf(phase_angle)}.unit();
+            float ndotl = smoothstepF(-0.06f, 0.22f, cx * l_dir.x + cy * l_dir.y + nz * l_dir.z);
+            float maria = mixF(0.76f, 1.08f, skyValueNoise(cx * 3.4f + 2.3f, cy * 3.4f + 4.1f));
+            float crater_fine = mixF(0.92f, 1.06f, skyValueNoise(cx * 9.2f + 7.1f, cy * 9.2f + 1.9f));
+            float limb = mixF(0.72f, 1.0f, powf(max(nz, 1e-4f), 0.42f));
+            float earthshine = 0.065f * (1.0f - ndotl);
+            float lit = (ndotl * 2.15f + earthshine) * maria * crater_fine * limb;
+            out_col = out_col + tint_lin * (lit * disc_mask);
+        }
+    }
+    return out_col * horizon_vis;
+}
+
+V evalNightCosmosLinear(const Config& cfg, V ray, float eff_stars, float eff_moon, float eff_aurora) {
+    float inv_pol = 1.0f / (1.0f + max(ray.y, 0.0f));
+    float px = ray.x * inv_pol;
+    float py = ray.z * inv_pol;
+    V rad{0.0f, 0.0f, 0.0f};
+
+    if (eff_stars > 0.001f) {
+        // Primary bright stars with spectral warm/cool tint
+        float ca_x = px * 175.0f, ca_y = py * 175.0f;
+        float ida_x = floorf(ca_x), ida_y = floorf(ca_y);
+        float seed_a = skyHash21(ida_x, ida_y);
+        if (seed_a > 0.982f) {
+            float mag_a = smoothstepF(0.982f, 1.0f, seed_a);
+            float dx = (ca_x - ida_x) - 0.5f;
+            float dy = (ca_y - ida_y) - 0.5f;
+            float shape_a = 1.0f - smoothstepF(0.02f, 0.22f, hypotf(dx, dy));
+            float twinkle_a = 0.82f + 0.18f * sinf(cfg.time_sec * (1.6f + seed_a * 2.8f) + seed_a * 41.0f);
+            float tint_t = seed_a * 37.3f - floorf(seed_a * 37.3f);
+            V star_col_a = mixV(srgbToLinearV({0.70f, 0.84f, 1.0f}), srgbToLinearV({1.0f, 0.91f, 0.75f}), tint_t);
+            rad = rad + star_col_a * (mag_a * shape_a * twinkle_a * 1.45f * eff_stars);
+        }
+        // Secondary finer star layer
+        float cb_x = (px + 0.37f) * 310.0f, cb_y = (py - 0.21f) * 310.0f;
+        float idb_x = floorf(cb_x), idb_y = floorf(cb_y);
+        float seed_b = skyHash21(idb_x + 17.3f, idb_y + 9.1f);
+        if (seed_b > 0.986f) {
+            float mag_b = smoothstepF(0.986f, 1.0f, seed_b);
+            float dx = (cb_x - idb_x) - 0.5f;
+            float dy = (cb_y - idb_y) - 0.5f;
+            float shape_b = 1.0f - smoothstepF(0.02f, 0.24f, hypotf(dx, dy));
+            rad = rad + srgbToLinearV({0.68f, 0.80f, 1.0f}) * (mag_b * shape_b * 0.72f * eff_stars);
+        }
+        // Faint dusty galactic band arching diagonally overhead
+        V gal_axis = V{0.42f, 0.52f, -0.74f}.unit();
+        float gd = ray.dot(gal_axis) * 4.2f;
+        float band = expf(-(gd * gd));
+        if (band > 0.01f) {
+            float dust = skyValueNoise(px * 6.5f + 3.2f, py * 6.5f - 1.4f)
+                       * skyValueNoise(px * 14.0f - 2.1f, py * 14.0f + 5.7f);
+            rad = rad + srgbToLinearV({0.14f, 0.19f, 0.30f}) * (band * dust * 0.42f * eff_stars);
+        }
+    }
+
+    if (eff_moon > 0.001f) {
+        V primary_tint = srgbToLinearV({0.94f, 0.96f, 1.0f});
+        V secondary_tint = srgbToLinearV({0.99f, 0.85f, 0.67f});
+        rad = rad + evalMoonLinear(ray, cfg.moon_dir, 0.99935f, cfg.moon_phase, primary_tint, 1.0f) * eff_moon;
+        float comp_phase = cfg.moon_phase + 0.22f;
+        comp_phase = comp_phase - floorf(comp_phase);
+        rad = rad + evalMoonLinear(ray, cfg.secondary_moon_dir, 0.99976f, comp_phase, secondary_tint, 0.52f) * (eff_moon * 0.85f);
+    }
+
+    // Frostgate alpine aurora ribbons (dual shimmering emerald-cyan to violet curtains)
+    if (eff_aurora > 0.001f) {
+        float u1 = px * 5.4f + cfg.time_sec * 0.016f;
+        float fold1 = 0.17f * sinf(u1 * 1.6f) + 0.055f * sinf(u1 * 4.8f + cfg.time_sec * 0.042f);
+        float h1 = py + 0.46f - fold1;
+        float veil1 = smoothstepF(-0.036f, 0.010f, h1) * (1.0f - smoothstepF(0.0f, 0.23f, h1));
+        if (veil1 > 0.001f) {
+            float strands1 = skyValueNoise(u1 * 32.0f, h1 * 2.1f + cfg.time_sec * 0.19f);
+            V col1 = mixV(srgbToLinearV({0.07f, 0.90f, 0.56f}), srgbToLinearV({0.42f, 0.14f, 0.72f}), smoothstepF(0.0f, 0.16f, h1));
+            rad = rad + col1 * (veil1 * (0.34f + strands1 * 1.15f) * eff_aurora * 1.35f);
+        }
+        float u2 = px * 4.2f - cfg.time_sec * 0.011f + 1.9f;
+        float fold2 = 0.14f * cosf(u2 * 1.9f) + 0.045f * sinf(u2 * 5.6f - cfg.time_sec * 0.036f);
+        float h2 = py + 0.26f - fold2;
+        float veil2 = smoothstepF(-0.030f, 0.012f, h2) * (1.0f - smoothstepF(0.0f, 0.19f, h2));
+        if (veil2 > 0.001f) {
+            float strands2 = skyValueNoise(u2 * 28.0f + 4.3f, h2 * 1.9f + cfg.time_sec * 0.15f);
+            V col2 = mixV(srgbToLinearV({0.09f, 0.76f, 0.86f}), srgbToLinearV({0.52f, 0.18f, 0.76f}), smoothstepF(0.0f, 0.14f, h2));
+            rad = rad + col2 * (veil2 * (0.26f + strands2 * 0.90f) * eff_aurora * 0.95f);
+        }
+    }
+    return rad;
+}
+
+V4 evalAshPlumeLinear(const Config& cfg, const CloudNoiseTable& noise, V ray, float solar_height, float horizon_fade) {
+    if (cfg.volcanic_ash_density <= 0.001f || ray.y <= 0.001f) return {0.0f, 0.0f, 0.0f, 0.0f};
+    V p_dir = (cfg.ash_plume_dir.len2() > 1e-6f) ? cfg.ash_plume_dir.unit() : V{0.38f, 0.16f, -0.91f}.unit();
+    float h_len = hypotf(p_dir.x, p_dir.z);
+    V2 horiz_dir = (h_len > 1e-5f) ? V2{p_dir.x / h_len, p_dir.z / h_len} : V2{0.39f, -0.92f};
+    V2 horiz_perp{-horiz_dir.y, horiz_dir.x};
+    float r_len = hypotf(ray.x, ray.z);
+    if (r_len < 1e-5f) return {0.0f, 0.0f, 0.0f, 0.0f};
+    V2 ray_xz{ray.x / r_len, ray.z / r_len};
+    float forward = ray_xz.dot(horiz_dir);
+    if (forward <= 0.25f) return {0.0f, 0.0f, 0.0f, 0.0f};
+
+    float lateral = ray_xz.dot(horiz_perp);
+    float y = clamp(ray.y, 0.0f, 0.70f);
+    V2 w_xz{cfg.wind_direction.x, cfg.wind_direction.z};
+    float wind_shear = w_xz.dot(horiz_perp) * y * 0.34f;
+    float half_width = mixF(0.11f, 0.44f, smoothstepF(0.0f, 0.46f, y));
+    float lat_dist = fabsf(lateral - wind_shear) / max(half_width, 0.02f);
+    float col_mask = (1.0f - smoothstepF(0.45f, 1.15f, lat_dist)) * (1.0f - smoothstepF(0.32f, 0.64f, y));
+    if (col_mask <= 0.001f) return {0.0f, 0.0f, 0.0f, 0.0f};
+
+    float bu = lateral * 4.8f - wind_shear * 2.0f;
+    float bv = y * 5.2f - cfg.time_sec * 0.045f;
+    float n1 = noise.sampleFbm4(bu + 7.3f, bv + 2.1f);
+    float n_fine = noise.sampleFbm4(bu * 3.1f - 3.4f, bv * 3.1f + 5.7f);
+    float n2 = skyValueNoise(bu * 2.6f - 1.8f, bv * 2.6f - cfg.time_sec * 0.07f);
+    // Crisp pyroclastic billow edge erosion so the rising ash column has organic cauliflower plumes
+    float edge_erode = (n_fine - 0.45f) * 0.32f;
+    float col_mask_crisp = (1.0f - smoothstepF(0.38f, 1.08f, lat_dist - edge_erode)) * (1.0f - smoothstepF(0.30f, 0.64f, y));
+    float density = smoothstepF(0.20f, 0.70f, n1 * 0.56f + n_fine * 0.24f + n2 * 0.20f) * col_mask_crisp;
+    float alpha = clamp(density * cfg.volcanic_ash_density * 0.92f * smoothstepF(0.002f, 0.05f, ray.y), 0.0f, 0.94f);
+    if (alpha <= 0.001f) return {0.0f, 0.0f, 0.0f, 0.0f};
+
+    float base_glow = (1.0f - smoothstepF(0.01f, 0.30f, y)) * smoothstepF(0.16f, 0.74f, n2 * 0.65f + n_fine * 0.35f);
+    float ridge_glow = (1.0f - smoothstepF(0.04f, 0.46f, y)) * powf(sat(1.0f - n1 * 0.72f - n_fine * 0.28f), 1.65f) * 0.68f;
+    float day_t = smoothstepF(-0.08f, 0.28f, solar_height);
+    V smoke_col = mixV(srgbToLinearV({0.09f, 0.08f, 0.085f}), srgbToLinearV({0.24f, 0.19f, 0.17f}), day_t)
+                * (0.72f + 0.56f * n_fine);
+    V ember_col = V{1.60f, 0.30f, 0.04f} * ((base_glow * 1.45f + ridge_glow) * (0.76f + 0.50f * (1.0f - smoothstepF(-0.06f, 0.22f, solar_height))));
+    V plume_rgb = (smoke_col + ember_col) * horizon_fade;
+    return {plume_rgb.x, plume_rgb.y, plume_rgb.z, alpha};
+}
+
+V sampleLivingSkyLinear(const Config& cfg, const CloudNoiseTable& noise, V ray_dir, bool include_sun_disk) {
+    V base_sky = sampleSkyDomeLinear(cfg, ray_dir);
+    if (ray_dir.y <= 0.001f) {
+        return base_sky;
+    }
+
+    float solar_height = sinf(cfg.solar_elevation_deg * (kPi / 180.0f));
+    float daylight = cfg.is_night ? 0.0f : smoothstepF(-0.07f, 0.16f, solar_height);
+    float horizon_fade = smoothstepF(0.005f, 0.16f, ray_dir.y);
+
+    // Atmospheric horizon haze band (coastal mist, golden-hour glow, or smoky volcanic ash haze)
+    float haze_band = (1.0f - smoothstepF(0.0f, 0.26f, ray_dir.y)) * sat(cfg.horizon_haze);
+    if (haze_band > 0.001f) {
+        V haze_target = cfg.sky_horizon_lin * mixF(0.95f, 1.12f, daylight);
+        if (cfg.volcanic_ash_density > 0.01f) {
+            V ash_haze = mixV(srgbToLinearV({0.22f, 0.16f, 0.14f}), srgbToLinearV({0.42f, 0.32f, 0.27f}), daylight);
+            haze_target = mixV(haze_target, ash_haze, sat(cfg.volcanic_ash_density * 0.85f));
+        }
+        base_sky = mixV(base_sky, haze_target, haze_band * 0.45f);
+    }
+
+    // 2-Layer Analytical Clouds: Layer 1 sculpted cumulus march + Layer 2 high-altitude wispy cirrus
+    float height_scale = clamp(cfg.cloud_height_m / 1250.0f, 0.45f, 2.6f);
+    float inv_proj = (1.65f * height_scale) / sqrtf(ray_dir.y * ray_dir.y + 0.014f);
+    V2 projected_xz{ray_dir.x * inv_proj, ray_dir.z * inv_proj};
+    V2 wind_drift{11.82f - cfg.wind_offset.x, -5.6f - cfg.wind_offset.y};
+    float w_len = hypotf(cfg.wind_direction.x, cfg.wind_direction.z);
+    V2 w_dir = (w_len > 1e-4f) ? V2{cfg.wind_direction.x / w_len, cfg.wind_direction.z / w_len} : V2{0.92f, -0.39f};
+    V2 w_perp{-w_dir.y, w_dir.x};
+
+    V light_dir = (cfg.is_night && cfg.moon_strength > 0.05f) ? cfg.moon_dir : cfg.sun_dir;
+    float cos_sun = ray_dir.dot(light_dir);
+    float dual_hg = mixF(skyHgPhase(cos_sun, 0.65f), skyHgPhase(cos_sun, -0.22f), 0.28f);
+    float phase = mixF(0.32f, dual_hg * 4.8f, 0.68f);
+
+    float transmittance = 1.0f;
+    float scattered_light = 0.0f;
+    float clamped_cover = sat(cfg.cloud_cover);
+    float threshold = mixF(0.75f, 0.22f, clamped_cover);
+
+    if (clamped_cover > 0.005f) {
+        constexpr int kSteps = 8;
+        constexpr float kInvSteps = 1.0f / float(kSteps);
+        float dens_scale = clamp(cfg.cloud_density, 0.25f, 2.5f);
+        float h_spread = 0.34f * smoothstepF(0.04f, 0.28f, ray_dir.y);
+        for (int s = 0; s < kSteps; s++) {
+            float h_frac = (float(s) + 0.5f) * kInvSteps;
+            float scale_h = 0.90f + h_frac * h_spread;
+            float su = projected_xz.x * scale_h + wind_drift.x + w_dir.x * (h_frac * 0.16f);
+            float sv = projected_xz.y * scale_h + wind_drift.y + w_dir.y * (h_frac * 0.16f);
+            float n_macro = noise.sampleFbm4(su, sv);
+            // High-frequency rotated detail erosion gives crisp cauliflower cumulus tufts
+            float du = (su * 0.80f - sv * 0.60f) * 3.65f + 5.2f;
+            float dv = (su * 0.60f + sv * 0.80f) * 3.65f - 3.7f;
+            float n_detail = noise.sampleFbm4(du, dv);
+            float n = n_macro - (1.0f - n_detail) * (0.20f * (1.0f - 0.45f * clamped_cover));
+            float height_profile = smoothstepF(0.0f, 0.20f, h_frac) * (1.0f - smoothstepF(0.58f, 1.0f, h_frac));
+            float raw_puff = max(0.0f, (n - threshold) / max(0.16f, 1.0f - threshold));
+            float puff = raw_puff * (0.58f + 0.72f * smoothstepF(0.05f, 0.55f, raw_puff));
+            float density = puff * 3.45f * height_profile * dens_scale;
+            if (density > 0.001f) {
+                float sun_n = noise.sampleFbm2(su + light_dir.x * 0.32f, sv + light_dir.z * 0.32f);
+                float sun_occ = max(0.0f, (sun_n - threshold) * 2.40f);
+                float beer = expf(-sun_occ * 1.90f);
+                float powder = mixF(1.0f, 1.0f - expf(-sun_occ * 2.4f), 0.40f);
+                float sun_shadow = max(beer * (0.68f + 0.48f * powder), 0.08f);
+                float step_ext = expf(-density * kInvSteps * 6.5f);
+                float lit_contrib = (1.0f - step_ext) * (0.12f + 0.44f * h_frac + 0.78f * sun_shadow * phase);
+                scattered_light += transmittance * lit_contrib;
+                transmittance *= step_ext;
+                if (transmittance < 0.02f) break;
+            }
+        }
+    }
+
+    float cloud_alpha = (1.0f - transmittance) * horizon_fade;
+    if (cfg.is_night) {
+        // Keep night clouds softly translucent so they drift like silver-indigo veils instead of ink blots
+        cloud_alpha *= 0.62f;
+    }
+    V cloud_lit_lin = srgbToLinearV({0.98f, 0.98f, 1.0f});
+    V cloud_shadow_lin = srgbToLinearV({0.26f, 0.33f, 0.46f});
+    float sun_rad_scale = clamp(cfg.sun_energy * 1.20f, 0.0f, 3.2f) * mixF(0.14f, 1.0f, daylight);
+    V lit_tint = mixV(cloud_lit_lin, cloud_lit_lin * 0.40f, cfg.rain_darkening) * cfg.sun_color_lin * sun_rad_scale * cfg.cloud_tint_lin;
+    V sky_bounce = mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.62f) * (cfg.sky_energy * clamp(cfg.ambient_energy * 0.72f, 0.10f, 1.25f));
+    V shadow_base = cloud_shadow_lin * (mixF(0.032f, 0.75f, daylight) * (1.0f - 0.58f * cfg.rain_darkening)) * cfg.cloud_tint_lin;
+    V shadow_tint = mixV(shadow_base, sky_bounce, mixF(0.42f, 0.22f, cfg.rain_darkening));
+    if (cfg.is_night) {
+        // Moonlit indigo-silver night cloud palette: gently shaded against indigo night sky, never pitch-black
+        V night_base = mixV(base_sky * 0.72f, srgbToLinearV({0.09f, 0.12f, 0.20f}), 0.45f);
+        V moon_rim = srgbToLinearV({0.42f, 0.54f, 0.78f}) * (0.28f + 0.55f * cfg.moon_strength) * (1.0f - 0.55f * cfg.rain_darkening);
+        shadow_tint = night_base;
+        lit_tint = night_base + moon_rim;
+    }
+
+    V premul{0.0f, 0.0f, 0.0f};
+    if (cloud_alpha > 0.0005f) {
+        float lit_fraction = sat(scattered_light / max(0.001f, 1.0f - transmittance));
+        V deck = mixV(shadow_tint, lit_tint, smoothstepF(0.08f, 0.88f, lit_fraction));
+        deck = deck + lit_tint * (min(1.45f, phase) * transmittance * 0.56f * (1.0f - 0.58f * cfg.rain_darkening));
+        float to_horizon = 1.0f - smoothstepF(0.02f, 0.30f, ray_dir.y);
+        deck = mixV(deck, cfg.sky_horizon_lin * cfg.sky_energy, to_horizon * clamp(0.28f + 0.32f * cfg.horizon_haze, 0.22f, 0.72f));
+        premul = deck * cloud_alpha;
+    }
+
+    // Layer 2: High-altitude wispy cirrus streaks (rotated sampling avoids axis-aligned grid artifacts)
+    float eff_cirrus = sat(cfg.cirrus_cover);
+    if (eff_cirrus > 0.01f) {
+        float su = (projected_xz.x * w_dir.x + projected_xz.y * w_dir.y) * 0.42f - 0.34f * cfg.wind_offset.x;
+        float sv = (projected_xz.x * w_perp.x + projected_xz.y * w_perp.y) * 2.15f - 0.34f * cfg.wind_offset.y;
+        float r_u = su * 0.80f - sv * 0.60f;
+        float r_v = su * 0.60f + sv * 0.80f;
+        float c_base = noise.sampleFbm2(r_u + 4.1f, r_v + 3.9f);
+        float c_wisp = noise.sampleFbm4(r_u * 2.15f - 2.3f, r_v * 2.15f + 6.4f);
+        float c_thresh = mixF(0.66f, 0.38f, eff_cirrus);
+        float cirrus = smoothstepF(c_thresh, c_thresh + 0.30f, c_base * 0.62f + c_wisp * 0.38f);
+        float high_alpha = cirrus * mixF(0.18f, 0.42f, eff_cirrus) * (1.0f - cloud_alpha) * horizon_fade * (1.0f - 0.45f * cfg.rain_darkening);
+        if (high_alpha > 0.0005f) {
+            V cirrus_col = mixV(sky_bounce, lit_tint * 1.12f, 0.78f);
+            premul = premul + cirrus_col * high_alpha;
+            cloud_alpha = sat(cloud_alpha + high_alpha);
+        }
+    }
+
+    // Sun disk & Mie solar halo behind cloud deck
+    V sky_with_sun = base_sky;
+    if (include_sun_disk && !cfg.is_night && solar_height > -0.04f) {
+        float angle = sat(cos_sun);
+        float disk = sat((angle - cosf(cfg.sun_angular_deg * (kPi / 360.0f))) * cfg.focal * 150.0f + 0.5f);
+        float scatter = 0.045f * powf(angle, 30.0f) + 0.16f * powf(angle, 630.0f);
+        float sun_atten = mixF(0.18f, 1.0f, transmittance);
+        sky_with_sun = sky_with_sun + cfg.sun_color_lin * (cfg.sun_energy * (scatter * sun_atten + 2.2f * disk * transmittance));
+    }
+
+    // Night cosmos (starfield + twin moons + Frostgate aurora) visible through clear sky gaps
+    float night_gate = cfg.is_night ? 1.0f : smoothstepF(0.04f, 0.22f, -solar_height);
+    float eff_stars = cfg.has_sky_clouds ? cfg.star_strength : (night_gate * (1.0f - cfg.rain_darkening * 0.85f));
+    float eff_moon = cfg.has_sky_clouds ? cfg.moon_strength : (night_gate * (1.0f - cfg.rain_darkening * 0.70f));
+    float aurora_gate = cfg.is_night ? 1.0f : smoothstepF(0.08f, -0.06f, solar_height);
+    float eff_aurora = cfg.aurora_intensity * aurora_gate;
+    if (eff_stars > 0.001f || eff_moon > 0.001f || eff_aurora > 0.001f) {
+        float sky_clear = sat(1.0f - cloud_alpha);
+        V cosmos = evalNightCosmosLinear(cfg, ray_dir, eff_stars, eff_moon, eff_aurora) * (horizon_fade * sky_clear);
+        sky_with_sun = sky_with_sun + cosmos;
+    }
+
+    // Composite premultiplied clouds over sky + sun + cosmos
+    V out_hdr = sky_with_sun * sat(1.0f - cloud_alpha) + premul;
+
+    // Cinder volcanic ash plume + warm volcanic ash haze veil
+    if (cfg.volcanic_ash_density > 0.001f) {
+        V4 plume = evalAshPlumeLinear(cfg, noise, ray_dir, solar_height, horizon_fade);
+        if (plume.w > 0.001f) {
+            out_hdr = mixV(out_hdr, V{plume.x, plume.y, plume.z}, plume.w);
+        }
+        float ash_veil = (1.0f - smoothstepF(0.02f, 0.44f, ray_dir.y)) * cfg.volcanic_ash_density * 0.40f;
+        if (ash_veil > 0.001f) {
+            V smoky_ash = mixV(srgbToLinearV({0.18f, 0.14f, 0.13f}), srgbToLinearV({0.36f, 0.28f, 0.24f}), daylight);
+            out_hdr = mixV(out_hdr, smoky_ash, ash_veil);
+        }
+    }
+
+    return out_hdr;
+}
+
 bool writeRawRgb(const string& path, const vector<uint8_t>& buf) {
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) return false;
@@ -2024,8 +2485,50 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
     }
     if (!cin || cfg.nearZ <= 0.0f || cfg.farZ <= cfg.nearZ || cfg.fov < 1.0f || cfg.fov >= 180.0f) return 13;
 
+    // Optional trailing W2-02 living sky & cloud block (backward-compatible with older stdin callers)
+    string sky_tag;
+    if (cin >> sky_tag) {
+        if (sky_tag == "SKYCLOUDS2") {
+            V cloud_tint_srgb{1.0f, 1.0f, 1.0f};
+            cin >> cfg.cloud_cover >> cfg.cirrus_cover >> cfg.cloud_density >> cfg.cloud_height_m
+                >> cloud_tint_srgb
+                >> cfg.wind_offset.x >> cfg.wind_offset.y
+                >> cfg.wind_direction
+                >> cfg.moon_dir >> cfg.secondary_moon_dir
+                >> cfg.moon_phase >> cfg.moon_strength >> cfg.star_strength
+                >> cfg.aurora_intensity >> cfg.volcanic_ash_density
+                >> cfg.ash_plume_dir
+                >> cfg.rain_darkening >> cfg.horizon_haze >> cfg.sky_energy >> cfg.time_sec
+                >> cfg.solar_elevation_deg;
+            if (!cin) return 18;
+            cfg.has_sky_clouds = true;
+            cfg.cloud_cover = sat(cfg.cloud_cover);
+            cfg.cirrus_cover = sat(cfg.cirrus_cover);
+            cfg.cloud_density = clamp(cfg.cloud_density, 0.25f, 2.5f);
+            cfg.cloud_height_m = clamp(cfg.cloud_height_m, 400.0f, 6000.0f);
+            cfg.cloud_tint_lin = srgbToLinearV(cloud_tint_srgb);
+            cfg.wind_direction = (cfg.wind_direction.len2() > 1e-6f) ? cfg.wind_direction.unit() : V{0.92f, 0.0f, -0.39f}.unit();
+            cfg.moon_dir = (cfg.moon_dir.len2() > 1e-6f) ? cfg.moon_dir.unit() : V{0.54f, 0.56f, 0.63f}.unit();
+            cfg.secondary_moon_dir = (cfg.secondary_moon_dir.len2() > 1e-6f) ? cfg.secondary_moon_dir.unit() : V{0.32f, 0.44f, 0.84f}.unit();
+            cfg.ash_plume_dir = (cfg.ash_plume_dir.len2() > 1e-6f) ? cfg.ash_plume_dir.unit() : V{0.38f, 0.16f, -0.91f}.unit();
+            cfg.moon_phase = sat(cfg.moon_phase);
+            cfg.moon_strength = sat(cfg.moon_strength);
+            cfg.star_strength = sat(cfg.star_strength);
+            cfg.aurora_intensity = sat(cfg.aurora_intensity);
+            cfg.volcanic_ash_density = sat(cfg.volcanic_ash_density);
+            cfg.rain_darkening = sat(cfg.rain_darkening);
+            cfg.horizon_haze = sat(cfg.horizon_haze);
+            cfg.sky_energy = clamp(cfg.sky_energy, 0.05f, 4.0f);
+        }
+    }
+
     cfg.sun_shadow_enabled = (shadow_flag != 0) && (cfg.sun_energy > 1e-4f);
     cfg.is_night = (night_flag != 0);
+    if (!cfg.has_sky_clouds) {
+        cfg.solar_elevation_deg = cfg.is_night ? -28.0f : (asinf(clamp(cfg.sun_dir.unit().y, -1.0f, 1.0f)) * (180.0f / kPi));
+    }
+    CloudNoiseTable cloud_noise;
+    cloud_noise.build();
     cfg.plaza_use_world_center = (plaza_world_flag != 0);
     cfg.aerial_enabled = (aerial_flag != 0);
 
@@ -2208,11 +2711,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
 
                 if (vp.draw_idx == 0xFFFFFFFFu || vp.z >= 1e8f) {
                     if (cfg.aov_mask & AOV_BEAUTY) {
-                        V sky_lin = sampleSkyDomeLinear(cfg, ray_dir);
-                        float angle = sat(ray_dir.dot(cfg.sun_dir));
-                        float disk = sat((angle - cosf(cfg.sun_angular_deg * (kPi / 360.0f))) * cfg.focal * 150.0f + 0.5f);
-                        float scatter = 0.045f * powf(angle, 30.0f) + 0.16f * powf(angle, 630.0f);
-                        V hdr = sky_lin + cfg.sun_color_lin * (cfg.sun_energy * (scatter + (cfg.is_night ? 0.9f : 2.2f) * disk));
+                        V hdr = sampleLivingSkyLinear(cfg, cloud_noise, ray_dir, true);
                         V srgb = agxTonemap(hdr, cfg.tonemap_exposure, cfg.contrast, cfg.saturation);
                         out_beauty[p3]     = floatToByte(srgb.x);
                         out_beauty[p3 + 1] = floatToByte(srgb.y);
@@ -2651,10 +3150,11 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                         }
                     }
 
-                    // Water stylized reflection boost matching category 1
+                    // Water stylized reflection boost matching category 1 (reflects living clouds/cosmos too)
                     if (tri.category == 1) {
+                        V water_refl = (Rdir.y > 0.005f) ? sampleLivingSkyLinear(cfg, cloud_noise, Rdir, false) : refl_sharp;
                         float f_w = 0.06f + 0.58f * powf(1.0f - ndotv, 4.0f);
-                        hdr = mixV(hdr, refl_sharp, f_w);
+                        hdr = mixV(hdr, water_refl, f_w);
                     }
 
                     // Post-lighting linear HDR aerial perspective
