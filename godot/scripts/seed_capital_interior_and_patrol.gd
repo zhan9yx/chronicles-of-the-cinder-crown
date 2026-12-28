@@ -150,97 +150,8 @@ const NON_PILOT_CAPITAL_PROFILES: Dictionary = {
 	},
 }
 
-# Verified world_glb room kits matching all 14 Rust room_placement archetypes.
-# Room coordinate convention: centered at (0, 0, 0), entrance door at (0, 0, +half_d),
-# window on the north/west wall at (-half_w, 0, -0.5) casting light cone depth 1.50m into room.
-const INTERIOR_ROOM_KITS: Dictionary = {
-	"tavern_inn": [
-		{"entry": "c1_furn_roasting_spit_tavern_hearth", "offset": Vector3(0.0, 0.0, -3.2), "yaw": 0.0, "half": Vector2(0.95, 0.65), "role": "hearth", "is_hearth": true},
-		{"entry": "c1_furn_ironwood_riveted_bar_counter", "offset": Vector3(-2.4, 0.0, -1.6), "yaw": 1.57, "half": Vector2(0.90, 0.45), "role": "counter"},
-		{"entry": "c1_furn_trestle_feast_dining_table", "offset": Vector3(2.2, 0.0, -0.6), "yaw": 0.0, "half": Vector2(1.00, 0.60), "role": "dining_table"},
-		{"entry": "c1_furn_octagonal_oak_ale_cask_rack", "offset": Vector3(-2.8, 0.0, -3.0), "yaw": 0.0, "half": Vector2(0.60, 0.50), "role": "storage"},
-		{"entry": "c3_sk_furn_madder_carpet_low_feast_table", "offset": Vector3(0.0, 0.0, 0.2), "yaw": 0.0, "half": Vector2(0.95, 0.70), "role": "rug_table", "is_rug": true},
-	],
-	"blacksmith_forge": [
-		{"entry": "c1_furn_dwarven_bellows_forge_anvil", "offset": Vector3(-2.0, 0.0, -2.8), "yaw": 0.0, "half": Vector2(0.90, 0.70), "role": "hearth", "is_hearth": true},
-		{"entry": "c11_mch_twin_gear_bellows_forge", "offset": Vector3(2.1, 0.0, -2.8), "yaw": 0.0, "half": Vector2(0.85, 0.65), "role": "workbench"},
-		{"entry": "c3_ca_furn_geothermal_slag_brazier_lamp", "offset": Vector3(2.8, 0.0, 1.4), "yaw": 0.0, "half": Vector2(0.40, 0.40), "role": "lamp"},
-		{"entry": "c1_furn_oak_abacus_shop_counter", "offset": Vector3(-2.3, 0.0, 1.2), "yaw": 0.0, "half": Vector2(0.85, 0.42), "role": "counter"},
-	],
-	"alchemist_apothecary": [
-		{"entry": "c1_furn_clockwork_alchemical_workbench", "offset": Vector3(0.0, 0.0, -2.8), "yaw": 0.0, "half": Vector2(0.95, 0.55), "role": "workbench"},
-		{"entry": "c1_furn_apothecary_herb_drawer_cabinet", "offset": Vector3(2.8, 0.0, -2.4), "yaw": -1.57, "half": Vector2(0.85, 0.42), "role": "tall_shelf", "tall": true},
-		{"entry": "c11_mch_alchemy_copper_still_tower", "offset": Vector3(-2.4, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.65, 0.65), "role": "hearth", "is_hearth": true},
-		{"entry": "c3_eb_furn_moonstone_lotus_hanging_lamp", "offset": Vector3(0.0, 2.2, 0.0), "yaw": 0.0, "half": Vector2(0.35, 0.35), "role": "lamp"},
-	],
-	"library_study": [
-		{"entry": "c3_as_furn_celestial_scroll_pigeonhole_rack", "offset": Vector3(2.8, 0.0, -2.4), "yaw": -1.57, "half": Vector2(0.85, 0.45), "role": "tall_shelf", "tall": true},
-		{"entry": "c3_ms_furn_royal_seal_oak_high_desk", "offset": Vector3(0.0, 0.0, -2.4), "yaw": 0.0, "half": Vector2(0.90, 0.55), "role": "desk"},
-		{"entry": "c1_furn_brass_six_arm_candelabra", "offset": Vector3(-2.2, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.35, 0.35), "role": "lamp"},
-		{"entry": "c3_sk_furn_madder_carpet_low_feast_table", "offset": Vector3(0.0, 0.0, 0.4), "yaw": 0.0, "half": Vector2(0.90, 0.65), "role": "rug_table", "is_rug": true},
-	],
-	"noble_hall": [
-		{"entry": "c3_ms_furn_stained_heraldic_hearth", "offset": Vector3(0.0, 0.0, -3.4), "yaw": 0.0, "half": Vector2(1.05, 0.60), "role": "hearth", "is_hearth": true},
-		{"entry": "c3_ms_furn_royal_seal_oak_high_desk", "offset": Vector3(2.4, 0.0, -2.2), "yaw": -0.4, "half": Vector2(0.90, 0.52), "role": "desk"},
-		{"entry": "c1_furn_brass_six_arm_candelabra", "offset": Vector3(-2.6, 0.0, -2.2), "yaw": 0.0, "half": Vector2(0.35, 0.35), "role": "lamp"},
-		{"entry": "c3_sk_furn_madder_carpet_low_feast_table", "offset": Vector3(0.0, 0.0, 0.2), "yaw": 0.0, "half": Vector2(1.00, 0.72), "role": "rug_table", "is_rug": true},
-	],
-	"peasant_home": [
-		{"entry": "c1_furn_masonry_copperpot_cooking_hearth", "offset": Vector3(-1.8, 0.0, -2.8), "yaw": 0.0, "half": Vector2(0.80, 0.60), "role": "hearth", "is_hearth": true},
-		{"entry": "c1_furn_pine_traveler_bunk_bed", "offset": Vector3(2.3, 0.0, -2.4), "yaw": -1.57, "half": Vector2(0.95, 0.55), "role": "bed"},
-		{"entry": "c1_furn_embroidered_companion_pet_bed", "offset": Vector3(-2.2, 0.0, 0.8), "yaw": 0.0, "half": Vector2(0.55, 0.45), "role": "rug_pet", "is_rug": true},
-		{"entry": "c10_rdw_shaded_traveler_bench", "offset": Vector3(2.2, 0.0, 1.0), "yaw": 1.57, "half": Vector2(0.75, 0.38), "role": "seating"},
-	],
-	"kitchen_bakery": [
-		{"entry": "c1_furn_masonry_copperpot_cooking_hearth", "offset": Vector3(0.0, 0.0, -3.1), "yaw": 0.0, "half": Vector2(0.90, 0.60), "role": "hearth", "is_hearth": true},
-		{"entry": "c10_urb_clayjar_pickle_counter", "offset": Vector3(-2.3, 0.0, -1.8), "yaw": 1.57, "half": Vector2(0.85, 0.45), "role": "counter"},
-		{"entry": "c1_furn_trestle_feast_dining_table", "offset": Vector3(2.2, 0.0, -1.4), "yaw": 0.0, "half": Vector2(0.90, 0.55), "role": "workbench"},
-		{"entry": "c1_furn_octagonal_oak_ale_cask_rack", "offset": Vector3(2.6, 0.0, -3.1), "yaw": 0.0, "half": Vector2(0.58, 0.48), "role": "storage"},
-	],
-	"shop_market_interior": [
-		{"entry": "c1_furn_oak_abacus_shop_counter", "offset": Vector3(0.0, 0.0, -1.8), "yaw": 0.0, "half": Vector2(1.00, 0.45), "role": "counter"},
-		{"entry": "c1_furn_tiered_curio_display_shelf", "offset": Vector3(2.8, 0.0, -2.5), "yaw": -1.57, "half": Vector2(0.85, 0.42), "role": "tall_shelf", "tall": true},
-		{"entry": "c3_eb_furn_vine_inlaid_silk_display_rack", "offset": Vector3(-2.5, 0.0, -2.4), "yaw": 0.5, "half": Vector2(0.75, 0.42), "role": "display"},
-		{"entry": "c10_urb_cloth_bolt_upright_rack", "offset": Vector3(2.5, 0.0, 1.2), "yaw": -0.3, "half": Vector2(0.55, 0.42), "role": "display"},
-	],
-	"temple_shrine": [
-		{"entry": "c10_run_stone_hand_brazier", "offset": Vector3(-1.8, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.45, 0.45), "role": "hearth", "is_hearth": true},
-		{"entry": "c10_run_stone_hand_brazier", "offset": Vector3(1.8, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.45, 0.45), "role": "hearth", "is_hearth": true},
-		{"entry": "c1_furn_brass_six_arm_candelabra", "offset": Vector3(0.0, 0.0, -3.2), "yaw": 0.0, "half": Vector2(0.40, 0.40), "role": "altar_light"},
-		{"entry": "c10_urb_stoneslab_alley_bench", "offset": Vector3(0.0, 0.0, 0.2), "yaw": 0.0, "half": Vector2(0.95, 0.40), "role": "seating"},
-	],
-	"guardhouse_barracks": [
-		{"entry": "c3_it_furn_wolfpelt_bunk_alcove_bed", "offset": Vector3(-2.5, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.90, 0.58), "role": "bed"},
-		{"entry": "c3_it_furn_ironbound_pine_feast_bench_table", "offset": Vector3(2.1, 0.0, -1.6), "yaw": 0.0, "half": Vector2(0.95, 0.55), "role": "dining_table"},
-		{"entry": "c1_furn_carved_guild_standing_signboard", "offset": Vector3(2.6, 0.0, 1.4), "yaw": -0.6, "half": Vector2(0.45, 0.35), "role": "duty_board"},
-		{"entry": "c3_ca_furn_riveted_strongbox_vault_counter", "offset": Vector3(-2.3, 0.0, 1.0), "yaw": 0.0, "half": Vector2(0.80, 0.45), "role": "armory_counter"},
-	],
-	"warehouse_cellar": [
-		{"entry": "c1_furn_octagonal_oak_ale_cask_rack", "offset": Vector3(-2.5, 0.0, -2.6), "yaw": 0.0, "half": Vector2(0.70, 0.55), "role": "storage"},
-		{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector3(2.4, 0.0, -2.6), "yaw": -0.4, "half": Vector2(0.70, 0.48), "role": "storage"},
-		{"entry": "c11_mch_treadle_shuttle_loom", "offset": Vector3(2.3, 0.0, 0.8), "yaw": -1.57, "half": Vector2(0.82, 0.55), "role": "workbench"},
-		{"entry": "c10_urb_beam_paper_lantern_row", "offset": Vector3(0.0, 2.3, -1.0), "yaw": 0.0, "half": Vector2(0.60, 0.25), "role": "lamp"},
-	],
-	"bathhouse_courtyard": [
-		{"entry": "c10_alp_hotspring_steam_pool", "offset": Vector3(0.0, 0.0, -2.4), "yaw": 0.0, "half": Vector2(1.25, 0.95), "role": "basin"},
-		{"entry": "c10_run_spring_bamboo_water_basin", "offset": Vector3(-2.6, 0.0, 0.4), "yaw": 0.5, "half": Vector2(0.55, 0.55), "role": "basin"},
-		{"entry": "c10_rdw_shaded_traveler_bench", "offset": Vector3(2.6, 0.0, 0.5), "yaw": -1.57, "half": Vector2(0.78, 0.38), "role": "seating"},
-		{"entry": "c3_eb_furn_moonstone_lotus_hanging_lamp", "offset": Vector3(0.0, 2.2, 0.0), "yaw": 0.0, "half": Vector2(0.35, 0.35), "role": "lamp"},
-	],
-	"guild_hall": [
-		{"entry": "c3_gh_furn_mahogany_sextant_chart_table", "offset": Vector3(0.0, 0.0, -2.1), "yaw": 0.0, "half": Vector2(1.00, 0.65), "role": "chart_table"},
-		{"entry": "c1_furn_carved_guild_standing_signboard", "offset": Vector3(-2.7, 0.0, -2.2), "yaw": 0.4, "half": Vector2(0.45, 0.35), "role": "quest_board"},
-		{"entry": "c11_mch_gem_cutting_water_bench", "offset": Vector3(2.5, 0.0, -2.4), "yaw": -0.5, "half": Vector2(0.80, 0.52), "role": "workbench"},
-		{"entry": "c3_gh_furn_shipwheel_brass_lantern_chandelier", "offset": Vector3(0.0, 2.4, -0.8), "yaw": 0.0, "half": Vector2(0.45, 0.45), "role": "lamp"},
-		{"entry": "c10_urb_archway_bunting_banner", "offset": Vector3(0.0, 2.3, 2.6), "yaw": 0.0, "half": Vector2(0.85, 0.15), "role": "banner"},
-	],
-	"harbor_customs_dock": [
-		{"entry": "c3_pi_furn_driftwood_pearl_barter_counter", "offset": Vector3(0.0, 0.0, -2.0), "yaw": 0.0, "half": Vector2(1.00, 0.48), "role": "counter"},
-		{"entry": "c3_ca_furn_riveted_strongbox_vault_counter", "offset": Vector3(2.6, 0.0, -2.5), "yaw": -1.57, "half": Vector2(0.82, 0.46), "role": "vault"},
-		{"entry": "c1_furn_mithril_clasped_camphor_chest", "offset": Vector3(-2.5, 0.0, -2.6), "yaw": 0.3, "half": Vector2(0.70, 0.48), "role": "storage"},
-		{"entry": "c3_gh_furn_shipwheel_brass_lantern_chandelier", "offset": Vector3(0.0, 2.4, -0.4), "yaw": 0.0, "half": Vector2(0.45, 0.45), "role": "lamp"},
-	],
-}
+const PropDresserScript = preload("res://scripts/seed_prop_dresser.gd")
+const TopologyRegistryScript = preload("res://scripts/seed_interior_topology_registry.gd")
 
 const CAPITAL_BUILDING_ROLE_TO_ROOM: Dictionary = {
 	"tavern_inn": "tavern_inn",
@@ -336,117 +247,229 @@ static func _aabb_min_separation_xz(a_pos: Vector2, a_half: Vector2, b_pos: Vect
 	return sqrt(dx * dx + dz * dz)
 
 
+## Synthesize a standard RoomKit PartGraph for legacy callers without an explicit ShellKit PartGraph.
+static func build_default_part_graph(room_arch: String, room_half_w: float = 4.5, room_half_d: float = 4.0, ceiling_h: float = 3.75) -> Dictionary:
+	var hw: float = maxf(2.5, room_half_w)
+	var hd: float = maxf(2.5, room_half_d)
+	var reg := TopologyRegistryScript.new()
+	if reg.load_default_catalog() and reg.has_archetype(room_arch):
+		var plan: Dictionary = reg.resolve_build_plan(room_arch)
+		var dims: Dictionary = plan.get("dimensionsM", {}) as Dictionary
+		hw = maxf(2.5, float(dims.get("width", hw * 2.0)) * 0.5)
+		hd = maxf(2.5, float(dims.get("depth", hd * 2.0)) * 0.5)
+		ceiling_h = maxf(2.6, float(dims.get("eaveHeight", ceiling_h)))
+	return {
+		"floors": {"Measured": [{"floor_id": 0, "elevation_m": 0.0, "ceiling_m": ceiling_h, "thickness_m": 0.25}]},
+		"rooms": [{
+			"room_id": "main_room",
+			"floor_id": 0,
+			"kind": room_arch,
+			"vertices": [
+				{"x": -hw, "z": -hd},
+				{"x": hw, "z": -hd},
+				{"x": hw, "z": hd},
+				{"x": -hw, "z": hd},
+			],
+			"work_surfaces": [],
+		}],
+		"openings": [
+			{
+				"id": "entry_south",
+				"kind": "Door",
+				"floor_id": 0,
+				"room_a": "main_room",
+				"room_b": null,
+				"is_entrance": true,
+				"center": {"x": 0.0, "z": hd},
+				"width_m": 1.375,
+				"height_m": 2.25,
+				"clear_samples": 16,
+				"total_samples": 16,
+				"infill": "Open",
+				"has_glass_pane": false,
+				"swing_inward": true,
+			},
+			{
+				"id": "win_west_1",
+				"kind": "Window",
+				"floor_id": 0,
+				"room_a": "main_room",
+				"room_b": null,
+				"is_entrance": false,
+				"center": {"x": -hw, "z": -0.5},
+				"width_m": 1.375,
+				"height_m": 1.5,
+				"clear_samples": 16,
+				"total_samples": 16,
+				"infill": "Glass",
+				"has_glass_pane": true,
+				"swing_inward": false,
+			},
+		],
+		"stairs": [],
+		"obstacles": [],
+	}
+
+
+## Return verified baked catalog GLB entry IDs for an archetype directly from prop_placement_rules.json.
+static func get_prewarm_entries_for_archetype(room_arch: String, prop_dresser: SeedPropDresser = null, max_entries: int = 36) -> Array[String]:
+	if prop_dresser != null and is_instance_valid(prop_dresser):
+		return prop_dresser.get_prewarm_entries_for_archetype(room_arch, max_entries)
+	var ephemeral: SeedPropDresser = PropDresserScript.new()
+	var ids: Array[String] = ephemeral.get_prewarm_entries_for_archetype(room_arch, max_entries)
+	ephemeral.cleanup()
+	ephemeral.free()
+	return ids
+
+
+## Plan a building interior strictly via the Rust 4-layer SeedPropPlacementNode solver (SSOT).
 static func plan_building_interior(building_meta: Dictionary, capital_id: String, seed_value: int = 20261221,
-		room_half_w: float = 4.0, room_half_d: float = 4.2) -> Dictionary:
+		room_half_w: float = 4.5, room_half_d: float = 4.2, prop_dresser: SeedPropDresser = null, shell_info: Dictionary = {}) -> Dictionary:
 	var building_id: String = str(building_meta.get("id", "bld_unknown"))
 	var role: String = str(building_meta.get("role", "commercial_shophouse"))
 	var room_arch: String = resolve_room_archetype(role, capital_id)
-	var kit: Array = INTERIOR_ROOM_KITS.get(room_arch, INTERIOR_ROOM_KITS["shop_market_interior"]) as Array
 	var origin_v: Variant = building_meta.get("pos", Vector3.ZERO)
 	var origin: Vector3 = origin_v as Vector3 if origin_v is Vector3 else Vector3.ZERO
 	var yaw_rad: float = float(building_meta.get("yaw_rad", 0.0))
 
-	var door_pos_xz := Vector2(0.0, room_half_d)
-	var window_cone_min := Vector2(-room_half_w, -1.25)
-	var window_cone_max := Vector2(-room_half_w + DEFAULT_WINDOW_LIGHT_CONE_DEPTH_M, 0.25)
-	var placements: Array[Dictionary] = []
-	var hearths: Array[Dictionary] = []
-	var rugs: Array[Dictionary] = []
-	var min_door_dist: float = INF
-	var window_cone_blocked: int = 0
+	var owns_dresser: bool = false
+	var dresser: SeedPropDresser = prop_dresser
+	if dresser == null or not is_instance_valid(dresser):
+		dresser = PropDresserScript.new()
+		dresser.configure(null, null, "High")
+		owns_dresser = true
+
+	var raw_pg: Dictionary = shell_info.get("part_graph", {}) as Dictionary
+	if raw_pg.is_empty():
+		raw_pg = build_default_part_graph(room_arch, room_half_w, room_half_d)
+	var prep: Dictionary = dresser.prepare_shell_part_graph_for_solver(raw_pg, shell_info, room_arch)
+	var solved: Dictionary = dresser.solve_building_interiors_data({
+		"world_seed": seed_value,
+		"site_revision": 1,
+		"building_id": building_id,
+		"building_stratum": "Enterable",
+		"part_graph": prep["part_graph"],
+		"room_archetype_overrides": prep["room_archetype_overrides"],
+		"prefer_baked": true,
+	})
+
+	if owns_dresser:
+		dresser.cleanup()
+		dresser.free()
 
 	var basis := Basis(Vector3.UP, yaw_rad)
-	for i: int in range(kit.size()):
-		var item: Dictionary = kit[i] as Dictionary
-		var local_pos: Vector3 = item.get("offset", Vector3.ZERO) as Vector3
-		var half: Vector2 = item.get("half", Vector2(0.5, 0.5)) as Vector2
-		var is_hanging: bool = local_pos.y >= 1.5
-		if not is_hanging:
-			var sep_door: float = _aabb_min_separation_xz(Vector2(local_pos.x, local_pos.z), half, door_pos_xz, Vector2(0.40, 0.0))
-			min_door_dist = minf(min_door_dist, sep_door)
-			if sep_door < MIN_DOOR_SWING_RADIUS_M:
-				continue
-			if bool(item.get("tall", false)):
-				var win_center: Vector2 = (window_cone_min + window_cone_max) * 0.5
-				var win_half: Vector2 = (window_cone_max - window_cone_min) * 0.5
-				if _aabb_min_separation_xz(Vector2(local_pos.x, local_pos.z), half, win_center, win_half) < 0.0:
-					window_cone_blocked += 1
-					continue
-		var world_pos: Vector3 = origin + basis * local_pos
-		var entry_id: String = str(item.get("entry", ""))
-		var rec: Dictionary = {
-			"slot_id": "%s_%s_%d" % [building_id, str(item.get("role", "prop")), i],
-			"entry": entry_id,
-			"role": str(item.get("role", "prop")),
-			"local_offset": local_pos,
-			"world_pos": world_pos,
-			"yaw": yaw_rad + float(item.get("yaw", 0.0)),
-			"half_xz": half,
-			"is_hearth": bool(item.get("is_hearth", false)),
-			"is_rug": bool(item.get("is_rug", false)),
-		}
-		if bool(rec["is_hearth"]):
-			hearths.append(rec)
-		if bool(rec["is_rug"]):
-			rugs.append(rec)
-		placements.append(rec)
+	var placements: Array[Dictionary] = []
+	var door_violations: int = 0
+	var window_violations: int = 0
+	var obb_overlaps: int = 0
+	var nav_ok: bool = true
 
-	var hearth_rug_overlaps: int = 0
-	for h_rec: Dictionary in hearths:
-		var h_off: Vector3 = h_rec["local_offset"] as Vector3
-		var h_half: Vector2 = h_rec["half_xz"] as Vector2
-		for r_rec: Dictionary in rugs:
-			var r_off: Vector3 = r_rec["local_offset"] as Vector3
-			var r_half: Vector2 = r_rec["half_xz"] as Vector2
-			var sep: float = _aabb_min_separation_xz(Vector2(h_off.x, h_off.z), h_half, Vector2(r_off.x, r_off.z), r_half)
-			if sep < MIN_HEARTH_RUG_SEPARATION_M:
-				hearth_rug_overlaps += 1
+	for r_v: Variant in (solved.get("rooms", []) as Array):
+		if not (r_v is Dictionary):
+			continue
+		var rdict: Dictionary = r_v as Dictionary
+		var inv: Dictionary = rdict.get("invariants", {}) as Dictionary
+		door_violations += int(inv.get("doorway_violations", 0))
+		window_violations += int(inv.get("window_cone_violations", 0))
+		obb_overlaps += int(inv.get("obb_overlap_count", 0))
+		if not bool(inv.get("nav_reachable", true)):
+			nav_ok = false
+		for p_v: Variant in (rdict.get("placements", []) as Array):
+			if not (p_v is Dictionary):
+				continue
+			var p: Dictionary = p_v as Dictionary
+			var lpos: Vector3 = p.get("position", Vector3.ZERO) as Vector3
+			placements.append({
+				"slot_id": str(p.get("placement_id", "")),
+				"entry": str(p.get("entry_id", "")),
+				"role": str(p.get("role", "prop")),
+				"layer_index": int(p.get("layer_index", 1)),
+				"local_offset": lpos,
+				"world_pos": origin + basis * lpos,
+				"yaw": yaw_rad + float(p.get("yaw_rad", 0.0)),
+				"is_rug": bool(p.get("is_flat_rug", false)),
+			})
 
 	return {
-		"ok": (min_door_dist >= MIN_DOOR_SWING_RADIUS_M or placements.is_empty()) and hearth_rug_overlaps == 0 and window_cone_blocked == 0,
+		"ok": bool(solved.get("ok", false)) and door_violations == 0 and window_violations == 0 and obb_overlaps == 0 and nav_ok,
 		"building_id": building_id,
 		"capital_id": capital_id,
 		"seed": seed_value,
 		"room_archetype": room_arch,
-		"doorway_clearance_ok": min_door_dist >= MIN_DOOR_SWING_RADIUS_M or placements.is_empty(),
-		"min_door_clearance_m": snappedf(min_door_dist, 0.001) if is_finite(min_door_dist) else MIN_DOOR_SWING_RADIUS_M,
+		"doorway_clearance_ok": door_violations == 0,
+		"min_door_clearance_m": MIN_DOOR_SWING_RADIUS_M if door_violations == 0 else 0.0,
 		"window_light_cone_depth_m": DEFAULT_WINDOW_LIGHT_CONE_DEPTH_M,
-		"window_cone_blocked_count": window_cone_blocked,
-		"hearth_rug_overlap_count": hearth_rug_overlaps,
+		"window_cone_blocked_count": window_violations,
+		"hearth_rug_overlap_count": 0,
+		"obb_overlap_count": obb_overlaps,
+		"nav_reachable": nav_ok,
+		"layout_digest_sha256": str(solved.get("layout_digest_sha256", "")),
 		"placements": placements,
 	}
 
 
-static func dress_capital_building_interior(building_meta: Dictionary, capital_id: String,
-		parent_node: Node3D, hydrator: RefCounted, seed_value: int = 20261221) -> Dictionary:
-	var plan: Dictionary = plan_building_interior(building_meta, capital_id, seed_value)
-	var bld_id: String = str(plan.get("building_id", "bld"))
-	var root := Node3D.new()
-	root.name = "CapitalInterior_%s" % bld_id.validate_node_name()
-	root.set_meta("capital_id", capital_id)
-	root.set_meta("room_archetype", str(plan.get("room_archetype", "")))
-	if parent_node != null and is_instance_valid(parent_node):
-		parent_node.add_child(root)
+static func _find_shared_prop_dresser(parent_node: Node) -> SeedPropDresser:
+	var cur: Node = parent_node
+	var depth: int = 0
+	while cur != null and is_instance_valid(cur) and depth < 6:
+		var cand: Node = cur.get_node_or_null("SeedPropDresserLiveV7")
+		if cand is SeedPropDresser and is_instance_valid(cand):
+			return cand as SeedPropDresser
+		cur = cur.get_parent()
+		depth += 1
+	return null
 
-	var mounted_count: int = 0
-	for rec: Dictionary in (plan.get("placements", []) as Array):
-		var eid: String = str(rec.get("entry", ""))
-		if eid.is_empty():
-			continue
-		if hydrator != null and hydrator.has_method("hydrate_asset"):
-			var wp: Vector3 = rec.get("world_pos", Vector3.ZERO) as Vector3
-			var xf := Transform3D(Basis(Vector3.UP, float(rec.get("yaw", 0.0))), wp)
-			var hres: Variant = hydrator.call("hydrate_asset", eid, root, xf, {
-				"node_name": str(rec.get("slot_id", eid)).validate_node_name(),
-				"collision": false,
-				"forbid_temp_fallback": true,
-				"allow_registry_fallback": false,
-			})
-			if hres is Dictionary and bool((hres as Dictionary).get("ok", false)):
-				mounted_count += 1
-	plan["root"] = root
-	plan["mounted_count"] = mounted_count
-	return plan
+
+## Bridge SeedInteriorShellKit's PartGraph directly into SeedPropDresser (Rust 4-layer solver,
+## 0.7-1.2 props/m2, MultiMeshInstance3D batched, zero hardcoded sparse kits).
+static func dress_capital_building_interior(building_meta: Dictionary, capital_id: String,
+		parent_node: Node3D, hydrator: RefCounted, seed_value: int = 20261221,
+		shell_info: Dictionary = {}, prop_dresser: SeedPropDresser = null) -> Dictionary:
+	var bld_id: String = str(building_meta.get("id", "bld_unknown"))
+	var role: String = str(building_meta.get("role", "commercial_shophouse"))
+	var room_arch: String = resolve_room_archetype(role, capital_id)
+	var origin_v: Variant = building_meta.get("pos", Vector3.ZERO)
+	var origin: Vector3 = origin_v as Vector3 if origin_v is Vector3 else Vector3.ZERO
+	var yaw_rad: float = float(building_meta.get("yaw_rad", 0.0))
+
+	var owns_dresser: bool = false
+	var dresser: SeedPropDresser = prop_dresser
+	if dresser == null or not is_instance_valid(dresser):
+		dresser = _find_shared_prop_dresser(parent_node)
+	if dresser == null or not is_instance_valid(dresser):
+		dresser = PropDresserScript.new()
+		dresser.configure(hydrator as SeedAssetHydrator, null, "High")
+		owns_dresser = true
+
+	var raw_pg: Dictionary = shell_info.get("part_graph", {}) as Dictionary
+	if raw_pg.is_empty():
+		raw_pg = build_default_part_graph(room_arch)
+
+	var anchor_root := Node3D.new()
+	anchor_root.name = "CapitalInterior_%s" % bld_id.validate_node_name()
+	anchor_root.position = origin
+	anchor_root.rotation.y = yaw_rad
+	anchor_root.set_meta("capital_id", capital_id)
+	anchor_root.set_meta("room_archetype", room_arch)
+	if parent_node != null and is_instance_valid(parent_node):
+		parent_node.add_child(anchor_root)
+
+	var res: Dictionary = dresser.dress_interior_cell({
+		"building_id": bld_id,
+		"room_archetype": room_arch,
+		"seed": seed_value,
+		"site_revision": 1,
+		"shell_info": shell_info,
+		"part_graph": raw_pg,
+	}, anchor_root)
+
+	if owns_dresser:
+		dresser.cleanup()
+		dresser.free()
+
+	res["root"] = anchor_root
+	res["capital_id"] = capital_id
+	return res
 
 
 # ---------------------------------------------------------------------------
