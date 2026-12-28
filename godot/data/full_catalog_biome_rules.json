@@ -5281,8 +5281,9 @@
         "c10_alp_crow_perch_weathered_crag",
         "c10_alp_frozen_cascade_brook_rock",
         "c10_alp_red_moss_boulder_pile",
-        "c10_alp_wind_eroded_shale_outcrop",
-        "c5_flr_alpine_edelweiss_moss_outcrop"
+        "c5_flr_alpine_edelweiss_moss_outcrop",
+        "c10_alp_snowclad_granite_megalith",
+        "lf_det_glacial_crescent_moraine_boulder_pile"
       ],
       "wonders": [
         "c10_alp_cliff_welcome_pine",
@@ -5365,17 +5366,23 @@
       ],
       "patch_scale_m": 96,
       "canopy_density_range": [
-        0.32,
-        0.62
+        0.55,
+        0.72
       ],
       "tree_species_weights": {
-        "c10_bir_buttress_giant_whitebirch": 1.8,
-        "c10_bir_twin_trunk_silverbirch": 1.6,
-        "eco_can_birch_grove_slender_clump": 1.5,
-        "c10_bir_towering_silver_poplar": 1.1,
+        "c10_bir_buttress_giant_whitebirch": 1.9,
+        "c10_bir_twin_trunk_silverbirch": 1.7,
+        "eco_can_birch_grove_slender_clump": 1.6,
+        "c10_bir_towering_silver_poplar": 1.2,
+        "c10_bir_verdant_tulip_poplar": 1.1,
         "c10_bir_golden_autumn_sugar_maple": 0.9,
-        "c10_bir_fruited_wild_cherry_tree": 0.7,
-        "c5_flr_golden_ginkgo_fan_canopy": 0.6
+        "c10_bir_crimson_five_lobe_maple": 0.8,
+        "c10_bir_fruited_wild_cherry_tree": 0.85,
+        "c5_flr_spring_blossom_cherry_tree": 0.75,
+        "c1_flora_spring_blossom_cherry_tree": 0.65,
+        "c5_flr_golden_ginkgo_fan_canopy": 0.7,
+        "c1_flora_summer_canopy_white_oak": 1,
+        "eco_can_broadleaf_edge_sapling_trio": 0.85
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.28,
@@ -5433,7 +5440,67 @@
         "c6_mnt_antlered_stag_mount",
         "cfam_wolf_grey_pack",
         "cfam_boarfolk_base"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_bir_buttress_giant_whitebirch",
+          "c10_bir_twin_trunk_silverbirch",
+          "eco_can_birch_grove_slender_clump",
+          "c10_bir_towering_silver_poplar",
+          "c10_bir_verdant_tulip_poplar",
+          "c1_flora_summer_canopy_white_oak",
+          "c10_bir_fruited_wild_cherry_tree",
+          "c5_flr_spring_blossom_cherry_tree",
+          "c1_flora_spring_blossom_cherry_tree",
+          "c5_flr_golden_ginkgo_fan_canopy",
+          "c10_bir_golden_autumn_sugar_maple",
+          "c10_bir_crimson_five_lobe_maple"
+        ],
+        "layer2_midstory": [
+          "c10_bir_whitebirch_sapling_thicket",
+          "eco_can_broadleaf_edge_sapling_trio",
+          "c10_bir_hazelnut_broadleaf_shrub",
+          "c10_bir_hydrangea_bloom_shrub",
+          "c10_bir_wild_briar_rose_hedge",
+          "c1_flora_dawn_briar_rose_bush",
+          "c10_bir_viburnum_white_bloom_shrub",
+          "c10_bir_witch_hazel_flower_clump",
+          "c10_bir_woodshade_honeysuckle_bush",
+          "c10_bir_blueberry_fruiting_bush",
+          "c5_flr_wild_blackberry_bramble_hedge",
+          "eco_can_bramble_blackberry_thicket"
+        ],
+        "layer3_groundcover": [
+          "c10_bir_clover_wildflower_sward",
+          "c10_bir_bluebell_meadow_tuft",
+          "c10_bir_glade_white_daisy_patch",
+          "c10_bir_marigold_dandelion_tuft",
+          "c10_bir_mottled_saxifrage_rosette",
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_fiddlehead_plume_fern",
+          "c10_bir_leaf_litter_seedpod_mat",
+          "c1_flora_moonlight_orchid_clump",
+          "c9_har_violet_vanilla_orchid",
+          "mc_node_luminous_herb_cluster",
+          "eco_can_woodland_fern_moss_mound"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_bir_mossy_fallen_birch_log",
+          "c10_bir_ivy_wrapped_tree_stump",
+          "c10_bir_fungi_rotting_wood_stump",
+          "c10_bir_forest_floor_moss_boulder",
+          "c1_flora_amber_chanterelle_cluster",
+          "c5_flr_mossy_buttress_ancient_stump",
+          "eco_can_hollow_stump_sprout_cluster",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.64,
+          "midstory": 0.56,
+          "groundcover": 0.84,
+          "deadwood_lithic": 0.28
+        }
+      }
     },
     "ancient_dense_pinewood": {
       "macro_biome": "emerald_forest",
@@ -5446,16 +5513,20 @@
       ],
       "patch_scale_m": 112,
       "canopy_density_range": [
-        0.64,
-        0.92
+        0.75,
+        0.9
       ],
       "tree_species_weights": {
-        "eco_can_spruce_conifer_tiered_tall": 1.9,
-        "eco_can_scots_pine_windswept_crown": 1.6,
-        "c10_bir_mossy_old_beech_tree": 1.3,
-        "c10_bir_tiered_canopy_ancient_oak": 1.2,
-        "c10_bir_vine_draped_ancient_elm": 0.9,
-        "eco_can_mossy_deadwood_snag_tall": 0.7
+        "eco_can_spruce_conifer_tiered_tall": 2,
+        "eco_can_scots_pine_windswept_crown": 1.7,
+        "c10_alp_twin_trunk_black_pine": 1.5,
+        "c10_bir_mossy_old_beech_tree": 1.4,
+        "c10_bir_tiered_canopy_ancient_oak": 1.35,
+        "c10_bir_vine_draped_ancient_elm": 1.1,
+        "c1_flora_autumn_crimson_maple_tree": 0.7,
+        "c5_flr_autumn_crimson_maple_tree": 0.7,
+        "c10_bir_woodedge_crooked_locust": 0.65,
+        "eco_can_mossy_deadwood_snag_tall": 0.85
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.76,
@@ -5515,7 +5586,58 @@
         "cfam_treant_elite",
         "cfam_boarfolk_elite",
         "cfam_wolf_grey_pack"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "eco_can_spruce_conifer_tiered_tall",
+          "eco_can_scots_pine_windswept_crown",
+          "c10_alp_twin_trunk_black_pine",
+          "c10_bir_mossy_old_beech_tree",
+          "c10_bir_tiered_canopy_ancient_oak",
+          "c10_bir_vine_draped_ancient_elm",
+          "c1_flora_autumn_crimson_maple_tree",
+          "c5_flr_autumn_crimson_maple_tree",
+          "c10_bir_woodedge_crooked_locust"
+        ],
+        "layer2_midstory": [
+          "eco_can_broadleaf_edge_sapling_trio",
+          "c10_bir_purple_elderberry_thicket",
+          "c10_bir_amber_barberry_thicket",
+          "c10_bir_red_twig_dogwood_shrub",
+          "c10_bir_hazelnut_broadleaf_shrub",
+          "c10_bir_blueberry_fruiting_bush",
+          "eco_can_bramble_blackberry_thicket",
+          "eco_can_hawthorn_hedgerow_dense"
+        ],
+        "layer3_groundcover": [
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_fiddlehead_plume_fern",
+          "c10_bir_leaf_litter_seedpod_mat",
+          "eco_can_woodland_fern_moss_mound",
+          "c1_flora_amber_chanterelle_cluster",
+          "c9_har_amber_resin_fungus",
+          "c9_har_azure_nightglow_mushroom",
+          "c10_bir_mottled_saxifrage_rosette"
+        ],
+        "layer4_deadwood_lithic": [
+          "eco_can_mossy_deadwood_snag_tall",
+          "c5_flr_hollow_fallen_log_bracket_fungi",
+          "eco_can_fallen_oak_log_bracket_fungi",
+          "c5_flr_mossy_buttress_ancient_stump",
+          "c10_bir_ivy_wrapped_tree_stump",
+          "c10_bir_fungi_rotting_wood_stump",
+          "c10_bir_forest_floor_moss_boulder",
+          "eco_can_hollow_stump_sprout_cluster",
+          "c8_lnd_deadtree_crow_roost",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.82,
+          "midstory": 0.64,
+          "groundcover": 0.82,
+          "deadwood_lithic": 0.36
+        }
+      }
     },
     "mistfen_willow_mire": {
       "macro_biome": "emerald_forest",
@@ -5528,14 +5650,17 @@
       ],
       "patch_scale_m": 84,
       "canopy_density_range": [
-        0.38,
-        0.72
+        0.45,
+        0.68
       ],
       "tree_species_weights": {
-        "c10_bir_waterside_weeping_willow": 2,
-        "eco_can_wetland_willow_roots_dry_bank": 1.7,
-        "c10_bir_mossy_old_beech_tree": 0.9,
-        "c10_bir_vine_draped_ancient_elm": 0.8
+        "c10_bir_waterside_weeping_willow": 2.1,
+        "eco_can_wetland_willow_roots_dry_bank": 1.85,
+        "c10_bir_mossy_old_beech_tree": 1,
+        "c10_bir_vine_draped_ancient_elm": 0.95,
+        "c10_bir_verdant_tulip_poplar": 0.9,
+        "c10_bir_towering_silver_poplar": 0.8,
+        "c10_cst_mangrove_stilted_grove": 0.75
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.68,
@@ -5595,7 +5720,54 @@
         "c11_mhb_mon_mudarmor_gator_tortoise",
         "c11_mhb_mon_venomsac_bellow_toad",
         "c8_end_venomfog_plumeserpent"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_bir_waterside_weeping_willow",
+          "eco_can_wetland_willow_roots_dry_bank",
+          "c10_bir_mossy_old_beech_tree",
+          "c10_bir_vine_draped_ancient_elm",
+          "c10_bir_verdant_tulip_poplar",
+          "c10_bir_towering_silver_poplar",
+          "c10_cst_mangrove_stilted_grove"
+        ],
+        "layer2_midstory": [
+          "c10_bir_red_twig_dogwood_shrub",
+          "c10_bir_purple_elderberry_thicket",
+          "c10_bir_hydrangea_bloom_shrub",
+          "c10_bir_woodshade_honeysuckle_bush",
+          "c10_bir_hazelnut_broadleaf_shrub",
+          "eco_can_cattail_sedge_reed_clump",
+          "c5_flr_streamside_cattail_reed_bed"
+        ],
+        "layer3_groundcover": [
+          "c1_flora_mistfen_glow_cattail_reed",
+          "c10_bir_creekbank_sweetflag_clump",
+          "c5_flr_streamside_cattail_reed_bed",
+          "eco_can_cattail_sedge_reed_clump",
+          "c5_flr_pond_lotus_leaf_bloom_patch",
+          "c3_mf_flora_ghost_orchid_indigo_cluster",
+          "c1_flora_moonlight_orchid_clump",
+          "c10_bir_broadleaf_wood_fern_clump",
+          "c10_bir_fiddlehead_plume_fern",
+          "c9_har_azure_nightglow_mushroom",
+          "mc_node_luminous_herb_cluster"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_bir_forest_floor_moss_boulder",
+          "c10_bir_mossy_fallen_birch_log",
+          "c10_bir_fungi_rotting_wood_stump",
+          "c5_bio_brook_stepping_stones_driftwood",
+          "lf_det_karst_mossy_fissure_pavement_block",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.56,
+          "midstory": 0.62,
+          "groundcover": 0.9,
+          "deadwood_lithic": 0.3
+        }
+      }
     },
     "highland_windswept_larch": {
       "macro_biome": "highland_alpine",
@@ -5608,15 +5780,19 @@
       ],
       "patch_scale_m": 120,
       "canopy_density_range": [
-        0.22,
-        0.5
+        0.3,
+        0.52
       ],
       "tree_species_weights": {
-        "c1_flora_winter_snowladen_larch": 1.8,
-        "c10_alp_windbent_slant_larch": 1.6,
-        "eco_can_scots_pine_windswept_crown": 1.4,
-        "eco_can_spruce_conifer_tiered_tall": 1.1,
-        "c10_alp_wind_twisted_ermans_birch": 0.8
+        "c10_alp_windbent_slant_larch": 1.85,
+        "c10_alp_cliff_welcome_pine": 1.75,
+        "eco_can_scots_pine_windswept_crown": 1.6,
+        "eco_can_spruce_conifer_tiered_tall": 1.25,
+        "c10_alp_twin_trunk_black_pine": 1.2,
+        "c10_alp_wind_twisted_ermans_birch": 1.15,
+        "c10_alp_ridge_lightning_pine": 1,
+        "c1_flora_winter_snowladen_larch": 1.3,
+        "c9_har_snowline_rockcandy_apple": 0.6
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.44,
@@ -5673,7 +5849,53 @@
         "c2_pet_frost_husky_sled_dog",
         "c11_mhb_mon_frostfang_tundra_wolf",
         "c9_pet_redmane_crag_ram"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_alp_windbent_slant_larch",
+          "c10_alp_cliff_welcome_pine",
+          "eco_can_scots_pine_windswept_crown",
+          "eco_can_spruce_conifer_tiered_tall",
+          "c10_alp_twin_trunk_black_pine",
+          "c10_alp_wind_twisted_ermans_birch",
+          "c10_alp_ridge_lightning_pine",
+          "c1_flora_winter_snowladen_larch",
+          "c9_har_snowline_rockcandy_apple"
+        ],
+        "layer2_midstory": [
+          "c10_alp_highland_rhododendron",
+          "c10_alp_tundra_purple_heather",
+          "c10_alp_hardy_thorn_scrub",
+          "c10_alp_creeping_alpine_juniper",
+          "c10_alp_frostleaf_lingonberry",
+          "eco_can_highland_heather_gorse_patch",
+          "eco_can_juniper_low_rock_shrub",
+          "eco_can_frosted_pine_sapling_cluster"
+        ],
+        "layer3_groundcover": [
+          "c10_alp_highland_red_moss_meadow",
+          "c10_alp_coldwind_tussock_grass",
+          "c10_alp_snowmelt_green_moss_pad",
+          "c10_alp_edelweiss_tuft",
+          "c5_flr_alpine_edelweiss_moss_outcrop",
+          "c9_har_goldvein_cloud_tea",
+          "c7_life_warmhouse_herb_plot"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_alp_red_moss_boulder_pile",
+          "c10_alp_crow_perch_weathered_crag",
+          "c10_alp_snowclad_granite_megalith",
+          "mc_wild_granite_boulder_cluster_mossy",
+          "eco_can_mossy_deadwood_snag_tall",
+          "c10_alp_frozen_cascade_brook_rock"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.44,
+          "midstory": 0.5,
+          "groundcover": 0.76,
+          "deadwood_lithic": 0.34
+        }
+      }
     },
     "alpine_frost_ridge": {
       "macro_biome": "highland_alpine",
@@ -5687,16 +5909,20 @@
       ],
       "patch_scale_m": 148,
       "canopy_density_range": [
-        0.06,
-        0.24
+        0.12,
+        0.28
       ],
       "tree_species_weights": {
-        "c5_flr_winter_rime_snow_spruce": 1.8,
-        "eco_can_snow_laden_fir_boughs": 1.6,
-        "c10_alp_heavy_snow_tower_fir": 1.4,
-        "c10_alp_rime_silver_spruce": 1.3,
-        "c10_alp_snowcap_ironthorn_cypress": 1,
-        "eco_can_alpine_krummholz_dwarf_pine": 0.9
+        "c5_flr_winter_rime_snow_spruce": 1.9,
+        "eco_can_snow_laden_fir_boughs": 1.7,
+        "c10_alp_heavy_snow_tower_fir": 1.55,
+        "c10_alp_rime_silver_spruce": 1.4,
+        "c10_alp_hoarfrost_jade_white_pine": 1.25,
+        "c10_alp_snowcap_ironthorn_cypress": 1.15,
+        "c1_flora_winter_snowladen_larch": 1.3,
+        "eco_can_alpine_krummholz_dwarf_pine": 1.2,
+        "eco_can_frosted_pine_sapling_cluster": 1,
+        "c10_alp_icicle_snag_old_fir": 0.85
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.14,
@@ -5752,7 +5978,55 @@
         "c11_mhb_mon_chillcrest_white_ape",
         "c4_it_mon_rimehide_crag_wendigo_brute",
         "c7_apex_icecrown_mammoth"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c5_flr_winter_rime_snow_spruce",
+          "eco_can_snow_laden_fir_boughs",
+          "c10_alp_heavy_snow_tower_fir",
+          "c10_alp_rime_silver_spruce",
+          "c10_alp_hoarfrost_jade_white_pine",
+          "c10_alp_snowcap_ironthorn_cypress",
+          "c1_flora_winter_snowladen_larch"
+        ],
+        "layer2_midstory": [
+          "eco_can_alpine_krummholz_dwarf_pine",
+          "eco_can_frosted_pine_sapling_cluster",
+          "c10_alp_snow_redberry_shrub",
+          "c10_alp_creeping_alpine_juniper",
+          "c10_alp_frostleaf_lingonberry",
+          "c10_alp_tundra_purple_heather",
+          "c10_alp_hardy_thorn_scrub"
+        ],
+        "layer3_groundcover": [
+          "c1_flora_frostspine_edelweiss_tuft",
+          "c10_alp_edelweiss_tuft",
+          "c10_alp_iceedge_globeflower",
+          "c10_alp_crevice_snow_lotus",
+          "c5_flr_alpine_edelweiss_moss_outcrop",
+          "c10_alp_snowmelt_green_moss_pad",
+          "c10_alp_coldwind_tussock_grass",
+          "c7_life_frost_red_beet_ridge",
+          "c7_life_hardy_winter_cabbage",
+          "c7_life_winter_white_leek_bed",
+          "c9_har_starfrost_crystal_rice"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_alp_icicle_snag_old_fir",
+          "c10_alp_snowclad_granite_megalith",
+          "c10_alp_frozen_cascade_brook_rock",
+          "c10_alp_red_moss_boulder_pile",
+          "c10_alp_crow_perch_weathered_crag",
+          "lf_det_glacial_crescent_moraine_boulder_pile",
+          "c1_flora_mithril_quartz_crystal_spire"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.24,
+          "midstory": 0.36,
+          "groundcover": 0.56,
+          "deadwood_lithic": 0.4
+        }
+      }
     },
     "cinder_charred_thicket": {
       "macro_biome": "volcanic_ash",
@@ -5765,14 +6039,15 @@
       ],
       "patch_scale_m": 108,
       "canopy_density_range": [
-        0.05,
-        0.22
+        0.1,
+        0.25
       ],
       "tree_species_weights": {
-        "c10_dsv_ash_charred_snag_trunk": 2,
-        "eco_can_volcanic_ash_charred_snag": 1.8,
-        "c10_dsv_fire_moss_basalt_boulder": 1,
-        "eco_can_volcanic_pioneer_fern_cinder": 0.9
+        "c10_dsv_ash_charred_snag_trunk": 2.1,
+        "eco_can_volcanic_ash_charred_snag": 1.9,
+        "c10_alp_ridge_lightning_pine": 1.1,
+        "c10_dsv_fire_moss_basalt_boulder": 1.15,
+        "eco_can_volcanic_pioneer_fern_cinder": 1
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.85,
@@ -5835,7 +6110,43 @@
         "c6_mnt_magma_saddle_drake",
         "c8_end_embermane_flamelion",
         "c2_pet_copperanvil_mine_badger"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_dsv_ash_charred_snag_trunk",
+          "eco_can_volcanic_ash_charred_snag",
+          "c10_alp_ridge_lightning_pine"
+        ],
+        "layer2_midstory": [
+          "eco_can_volcanic_pioneer_fern_cinder",
+          "c10_dsv_cliff_draped_bramble_bush",
+          "c10_dsv_red_earth_white_thorn",
+          "c1_flora_cinnabar_ember_crystal_node"
+        ],
+        "layer3_groundcover": [
+          "c10_dsv_fire_moss_basalt_boulder",
+          "eco_can_volcanic_pioneer_fern_cinder",
+          "c9_har_crimson_sunwarm_pepper",
+          "c10_alp_highland_red_moss_meadow"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_dsv_fire_moss_basalt_boulder",
+          "c10_dsv_hematite_vein_outcrop",
+          "c10_dsv_basalt_hex_column_cluster",
+          "lf_det_volcanic_basalt_column_cluster",
+          "lf_det_volcanic_scoria_boulder_field",
+          "lf_det_volcanic_obsidian_dyke_outcrop",
+          "lf_det_volcanic_sulfur_vent_chimney_dry",
+          "c9_clu_violet_fume_rock_seam",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.2,
+          "midstory": 0.32,
+          "groundcover": 0.44,
+          "deadwood_lithic": 0.46
+        }
+      }
     },
     "coastal_saltmarsh_harbor": {
       "macro_biome": "coastal_harbor",
@@ -5848,14 +6159,20 @@
       ],
       "patch_scale_m": 96,
       "canopy_density_range": [
-        0.14,
-        0.36
+        0.2,
+        0.4
       ],
       "tree_species_weights": {
         "c10_cst_mangrove_stilted_grove": 1.9,
-        "c10_cst_windbent_coastal_palm": 1.6,
-        "eco_can_coastal_sea_buckthorn_windbent": 1,
-        "c9_har_oldvine_blood_orange": 0.7
+        "c10_cst_windbent_coastal_palm": 1.75,
+        "c10_alp_cliff_welcome_pine": 1.45,
+        "c10_alp_twin_trunk_black_pine": 1.15,
+        "eco_can_coastal_sea_buckthorn_windbent": 1.1,
+        "c9_har_oldvine_blood_orange": 0.85,
+        "c7_life_crisp_red_apple_tree": 0.75,
+        "c7_life_glen_nectar_tree": 0.7,
+        "c7_life_golden_honey_pear_tree": 0.7,
+        "c7_life_honey_peach_tree": 0.7
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.34,
@@ -5916,7 +6233,63 @@
         "c11_mhb_mon_sawclaw_reef_giantcrab",
         "c2_pet_harbor_river_otter",
         "c4_gh_pet_harbor_scarlet_macaw"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_cst_mangrove_stilted_grove",
+          "c10_cst_windbent_coastal_palm",
+          "c10_alp_cliff_welcome_pine",
+          "c10_alp_twin_trunk_black_pine",
+          "c9_har_oldvine_blood_orange",
+          "c7_life_crisp_red_apple_tree",
+          "c7_life_glen_nectar_tree",
+          "c7_life_golden_honey_pear_tree",
+          "c7_life_honey_peach_tree"
+        ],
+        "layer2_midstory": [
+          "eco_can_coastal_sea_buckthorn_windbent",
+          "c10_cst_saltbush_scrub_ledge",
+          "c10_cst_swaying_seareed_clump",
+          "eco_can_cattail_sedge_reed_clump",
+          "c7_life_tender_green_tea_bush",
+          "c7_life_purple_pea_trellis",
+          "c7_life_purple_wine_grape_rack",
+          "c7_life_ripe_tomato_trellis"
+        ],
+        "layer3_groundcover": [
+          "eco_can_dune_marram_grass_tuft_cluster",
+          "c10_cst_dune_marram_tuft",
+          "c10_cst_swaying_seareed_clump",
+          "eco_can_cattail_sedge_reed_clump",
+          "c7_life_crevice_glow_mushroom",
+          "c9_har_coral_seasalt_eggplant",
+          "c7_life_crisp_white_radish",
+          "c7_life_golden_pumpkin_patch",
+          "c7_life_purple_eggplant_ridge",
+          "c7_life_red_sweet_potato_ridge",
+          "c7_life_ripe_rice_paddy_plot",
+          "c7_life_ruby_strawberry_ridge",
+          "c7_life_sandy_watermelon_patch",
+          "c7_life_spring_gold_wheat_plot",
+          "c7_life_sunflower_plot",
+          "c7_life_sweet_corn_stalks"
+        ],
+        "layer4_deadwood_lithic": [
+          "lf_det_coastal_driftwood_tide_line_boulders",
+          "lf_det_coastal_salt_pitted_honeycomb_rock",
+          "lf_det_coastal_sea_stack_pillar_base",
+          "lf_det_coastal_wave_notched_cliff_foot",
+          "c10_cst_whitesand_conch_bank",
+          "c11_mhb_trk_reef_crab_shellmiddens",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.34,
+          "midstory": 0.44,
+          "groundcover": 0.74,
+          "deadwood_lithic": 0.32
+        }
+      }
     },
     "steppe_windgrass_plateau": {
       "macro_biome": "steppe_grassland",
@@ -5930,15 +6303,18 @@
       ],
       "patch_scale_m": 160,
       "canopy_density_range": [
-        0.04,
-        0.18
+        0.1,
+        0.24
       ],
       "tree_species_weights": {
+        "eco_can_scots_pine_windswept_crown": 1.5,
+        "c10_bir_woodedge_crooked_locust": 1.4,
+        "c10_bir_golden_autumn_sugar_maple": 0.9,
+        "c6_home_red_apple_tree": 0.7,
         "eco_can_steppe_sagebrush_tussock_group": 2,
-        "eco_can_juniper_low_rock_shrub": 1.4,
-        "eco_can_highland_heather_gorse_patch": 1.3,
-        "c10_bir_viburnum_white_bloom_shrub": 0.7,
-        "c6_home_red_apple_tree": 0.4
+        "eco_can_juniper_low_rock_shrub": 1.5,
+        "eco_can_highland_heather_gorse_patch": 1.4,
+        "c10_bir_viburnum_white_bloom_shrub": 0.8
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.24,
@@ -5999,7 +6375,45 @@
         "cfam_orc_camp_raider",
         "cfam_orc_warband_hierarchy",
         "cfam_bandit_elite"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "eco_can_scots_pine_windswept_crown",
+          "c10_bir_woodedge_crooked_locust",
+          "c10_bir_golden_autumn_sugar_maple",
+          "c6_home_red_apple_tree"
+        ],
+        "layer2_midstory": [
+          "eco_can_steppe_sagebrush_tussock_group",
+          "eco_can_juniper_low_rock_shrub",
+          "eco_can_highland_heather_gorse_patch",
+          "c10_bir_viburnum_white_bloom_shrub",
+          "eco_can_hawthorn_hedgerow_dense",
+          "c5_flr_wild_blackberry_bramble_hedge"
+        ],
+        "layer3_groundcover": [
+          "c10_alp_coldwind_tussock_grass",
+          "c10_bir_clover_wildflower_sward",
+          "c10_bir_marigold_dandelion_tuft",
+          "c10_bir_glade_white_daisy_patch",
+          "c1_flora_highland_barley_sheaf_patch",
+          "c9_har_gilded_sunflower_crown",
+          "c9_har_silvermirror_moon_grape"
+        ],
+        "layer4_deadwood_lithic": [
+          "mc_wild_granite_boulder_cluster_mossy",
+          "c10_alp_red_moss_boulder_pile",
+          "c10_alp_crow_perch_weathered_crag",
+          "c5_bio_dry_stone_lichen_field_wall",
+          "c5_bio_split_rail_pasture_timber_fence"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.18,
+          "midstory": 0.42,
+          "groundcover": 0.88,
+          "deadwood_lithic": 0.24
+        }
+      }
     },
     "amber_canyon_badlands": {
       "macro_biome": "arid_desert",
@@ -6013,15 +6427,16 @@
       ],
       "patch_scale_m": 140,
       "canopy_density_range": [
-        0.02,
-        0.14
+        0.08,
+        0.2
       ],
       "tree_species_weights": {
-        "c10_dsv_twisted_golden_poplar": 1.6,
-        "c10_dsv_fruiting_date_palm_clump": 1.2,
-        "c10_dsv_dune_columnar_cactus": 1.5,
-        "c10_dsv_desert_tamarisk_thicket": 1.3,
-        "c10_dsv_camelthorn_scrub_patch": 1.1
+        "c10_dsv_twisted_golden_poplar": 1.75,
+        "c10_dsv_fruiting_date_palm_clump": 1.35,
+        "c10_alp_cliff_welcome_pine": 0.95,
+        "c10_dsv_dune_columnar_cactus": 1.65,
+        "c10_dsv_desert_tamarisk_thicket": 1.45,
+        "c10_dsv_camelthorn_scrub_patch": 1.25
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.72,
@@ -6079,7 +6494,44 @@
         "c11_mhb_mon_sanddive_sickle_scorpion",
         "c7_apex_redsand_frilldrake",
         "c2_pet_steppe_redtail_falcon"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_dsv_twisted_golden_poplar",
+          "c10_dsv_fruiting_date_palm_clump",
+          "c10_alp_cliff_welcome_pine"
+        ],
+        "layer2_midstory": [
+          "c10_dsv_dune_columnar_cactus",
+          "c10_dsv_desert_tamarisk_thicket",
+          "c10_dsv_camelthorn_scrub_patch",
+          "c10_dsv_cliff_draped_bramble_bush",
+          "c10_dsv_red_earth_white_thorn",
+          "eco_can_steppe_sagebrush_tussock_group",
+          "eco_can_juniper_low_rock_shrub"
+        ],
+        "layer3_groundcover": [
+          "eco_can_dune_marram_grass_tuft_cluster",
+          "c10_dsv_red_earth_white_thorn",
+          "c10_dsv_camelthorn_scrub_patch",
+          "c9_har_emerald_honey_melon"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_dsv_wind_honeycomb_tafoni",
+          "c10_dsv_hematite_vein_outcrop",
+          "c10_dsv_ash_charred_snag_trunk",
+          "lf_det_erosion_alluvial_boulder_fan",
+          "lf_det_impact_shatter_cone_outcrop",
+          "lf_det_impact_terraced_ejecta_boulder",
+          "c10_alp_red_moss_boulder_pile"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.16,
+          "midstory": 0.4,
+          "groundcover": 0.5,
+          "deadwood_lithic": 0.42
+        }
+      }
     },
     "dawncrest_alluvial_farmland": {
       "macro_biome": "steppe_grassland",
@@ -6094,16 +6546,20 @@
       ],
       "patch_scale_m": 96,
       "canopy_density_range": [
-        0.1,
-        0.3
+        0.2,
+        0.36
       ],
       "tree_species_weights": {
-        "c6_home_red_apple_tree": 1.7,
-        "c7_life_early_sweet_cherry_tree": 1.5,
-        "eco_can_orchard_apple_tree_gnarled": 1.4,
+        "c6_home_red_apple_tree": 1.8,
+        "c7_life_early_sweet_cherry_tree": 1.6,
+        "eco_can_orchard_apple_tree_gnarled": 1.55,
+        "c1_flora_summer_canopy_white_oak": 1.35,
+        "c5_flr_spring_blossom_cherry_tree": 1.15,
+        "c5_flr_golden_ginkgo_fan_canopy": 0.95,
+        "c10_bir_fruited_wild_cherry_tree": 1,
         "c10_frm_golden_wheat_plot": 1.8,
-        "c10_frm_sunflower_ridge_border": 1.3,
-        "c10_frm_pumpkin_vine_mound": 1
+        "c10_frm_sunflower_ridge_border": 1.35,
+        "c10_frm_pumpkin_vine_mound": 1.05
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.22,
@@ -6177,7 +6633,61 @@
         "c8_rnch_thick_fleece_sheep",
         "c8_rnch_white_plume_grey_goose",
         "c8_end_thunderhoof_violetstag"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c6_home_red_apple_tree",
+          "c7_life_early_sweet_cherry_tree",
+          "eco_can_orchard_apple_tree_gnarled",
+          "c1_flora_summer_canopy_white_oak",
+          "c5_flr_spring_blossom_cherry_tree",
+          "c5_flr_golden_ginkgo_fan_canopy",
+          "c10_bir_fruited_wild_cherry_tree"
+        ],
+        "layer2_midstory": [
+          "eco_can_hawthorn_hedgerow_dense",
+          "eco_can_farmland_stone_hedge_corner",
+          "c5_flr_wild_blackberry_bramble_hedge",
+          "c5_flr_wisteria_vine_pergola_trellis",
+          "c10_frm_grape_timber_pergola",
+          "c10_frm_cucumber_bamboo_trellis",
+          "c1_flora_trellis_wine_grape_vine",
+          "c10_bir_wild_briar_rose_hedge",
+          "c1_flora_dawn_briar_rose_bush"
+        ],
+        "layer3_groundcover": [
+          "c10_bir_clover_wildflower_sward",
+          "c10_bir_glade_white_daisy_patch",
+          "c10_bir_marigold_dandelion_tuft",
+          "c10_bir_bluebell_meadow_tuft",
+          "c10_frm_golden_wheat_plot",
+          "c10_frm_sunflower_ridge_border",
+          "c10_frm_pumpkin_vine_mound",
+          "c10_frm_cabbage_garden_ridge",
+          "c10_frm_irrigated_rice_paddy",
+          "c10_frm_sweetpotato_redearth_bed",
+          "c10_frm_herb_stonegrid_bed",
+          "c1_flora_apothecary_sage_herb_bed",
+          "c1_flora_golden_wheat_ridge_row",
+          "c1_flora_highland_barley_sheaf_patch",
+          "c5_flr_farmland_sunflower_pumpkin_ridge",
+          "c6_home_lush_tea_ridge",
+          "c6_home_pumpkin_veggie_bed"
+        ],
+        "layer4_deadwood_lithic": [
+          "c5_bio_dry_stone_lichen_field_wall",
+          "c5_bio_split_rail_pasture_timber_fence",
+          "c10_alp_red_moss_boulder_pile",
+          "c10_bir_forest_floor_moss_boulder",
+          "c10_bir_mossy_fallen_birch_log"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.28,
+          "midstory": 0.44,
+          "groundcover": 0.88,
+          "deadwood_lithic": 0.2
+        }
+      }
     },
     "underdark_mycelium_cavern": {
       "macro_biome": "deepwell_subterranean",
@@ -6190,16 +6700,16 @@
       ],
       "patch_scale_m": 72,
       "canopy_density_range": [
-        0.58,
-        0.9
+        0.62,
+        0.88
       ],
       "tree_species_weights": {
-        "c1_flora_azure_spore_parasol_fungus": 2,
-        "c10_udk_fungi_cyan_canopy_shroom": 1.8,
-        "c10_udk_fungi_lantern_glow_cluster": 1.5,
-        "c10_udk_fungi_twin_violet_cap_tree": 1.4,
-        "c10_udk_fungi_spiral_goldvein_shroom": 1.1,
-        "c10_udk_fungi_hanging_spore_vine": 1
+        "c1_flora_azure_spore_parasol_fungus": 2.1,
+        "c10_udk_fungi_cyan_canopy_shroom": 1.9,
+        "c10_udk_fungi_lantern_glow_cluster": 1.6,
+        "c10_udk_fungi_twin_violet_cap_tree": 1.5,
+        "c10_udk_fungi_spiral_goldvein_shroom": 1.2,
+        "c10_udk_fungi_hanging_spore_vine": 1.05
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.78,
@@ -6261,7 +6771,43 @@
         "c9_dws_mon_mirror_prism_beetle",
         "c9_dws_mon_starhusk_refraction_mantis",
         "c8_rnch_azure_glow_cave_lizard"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c1_flora_azure_spore_parasol_fungus",
+          "c10_udk_fungi_cyan_canopy_shroom",
+          "c10_udk_fungi_twin_violet_cap_tree",
+          "c10_udk_fungi_spiral_goldvein_shroom"
+        ],
+        "layer2_midstory": [
+          "c10_udk_fungi_lantern_glow_cluster",
+          "c10_udk_fungi_hanging_spore_vine",
+          "c10_udk_fungi_speckled_jelly_cap",
+          "c10_udk_fungi_mist_puffball_mound",
+          "c1_flora_cinnabar_ember_crystal_node",
+          "c1_flora_mithril_quartz_crystal_spire"
+        ],
+        "layer3_groundcover": [
+          "c10_udk_fungi_azure_moss_carpet",
+          "c10_udk_fungi_coral_jade_tuft",
+          "c9_har_azure_nightglow_mushroom",
+          "c7_life_crevice_glow_mushroom",
+          "mc_node_luminous_herb_cluster"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_udk_fungi_mycelium_root_rock",
+          "c10_udk_cryst_amber_resin_outcrop",
+          "c10_udk_cryst_amethyst_slant_cluster",
+          "c10_udk_cryst_fluorite_hex_prism",
+          "c10_udk_cryst_magnetite_dark_spire"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.74,
+          "midstory": 0.62,
+          "groundcover": 0.84,
+          "deadwood_lithic": 0.34
+        }
+      }
     },
     "deepwell_salt_karst_darkriver": {
       "macro_biome": "deepwell_subterranean",
@@ -6274,15 +6820,16 @@
       ],
       "patch_scale_m": 80,
       "canopy_density_range": [
-        0.22,
-        0.52
+        0.25,
+        0.48
       ],
       "tree_species_weights": {
-        "c10_udk_karst_stalagmite_pillar": 1.8,
-        "c10_udk_karst_calcite_drapery": 1.5,
-        "c10_udk_fungi_darkriver_glow_algae": 1.3,
-        "c10_udk_cryst_fluorite_hex_prism": 1.2,
-        "c10_udk_cryst_amethyst_slant_cluster": 1
+        "c10_udk_karst_stalagmite_pillar": 1.85,
+        "c10_udk_cryst_moonwhite_radial_spray": 1.5,
+        "c10_udk_cryst_fluorite_hex_prism": 1.35,
+        "c10_udk_cryst_amethyst_slant_cluster": 1.15,
+        "c1_flora_mithril_quartz_crystal_spire": 1.1,
+        "c10_udk_fungi_azure_moss_carpet": 1.25
       },
       "ground_material_hint": {
         "turf_duff_blend": 0.62,
@@ -6349,7 +6896,44 @@
         "c9_dws_mon_ancient_stalactite_tortoise",
         "c9_dws_mon_verdigris_ironeater_golem",
         "c9_pet_crystalwing_rock_gecko"
-      ]
+      ],
+      "ecology_layers": {
+        "layer1_canopy": [
+          "c10_udk_karst_stalagmite_pillar",
+          "c10_udk_cryst_moonwhite_radial_spray",
+          "c10_udk_cryst_fluorite_hex_prism",
+          "c10_udk_cryst_amethyst_slant_cluster",
+          "c1_flora_mithril_quartz_crystal_spire"
+        ],
+        "layer2_midstory": [
+          "c10_udk_fungi_mist_puffball_mound",
+          "c10_udk_fungi_lantern_glow_cluster",
+          "c10_udk_cryst_gypsum_blossom_wall",
+          "c10_udk_cryst_magnetite_dark_spire",
+          "c10_udk_karst_echo_lotus_basin"
+        ],
+        "layer3_groundcover": [
+          "c10_udk_fungi_azure_moss_carpet",
+          "c10_udk_fungi_coral_jade_tuft",
+          "c7_life_crevice_glow_mushroom",
+          "c9_har_azure_nightglow_mushroom"
+        ],
+        "layer4_deadwood_lithic": [
+          "c10_udk_cryst_amber_resin_outcrop",
+          "c10_udk_fungi_mycelium_root_rock",
+          "c10_udk_ruin_eddy_cobble_shoal",
+          "lf_det_karst_mossy_fissure_pavement_block",
+          "lf_det_karst_dry_sinkhole_rim_rock",
+          "c10_udk_ruin_mirror_still_pool",
+          "c10_udk_ruin_vent_cold_fount"
+        ],
+        "layer_density_targets": {
+          "canopy": 0.36,
+          "midstory": 0.42,
+          "groundcover": 0.64,
+          "deadwood_lithic": 0.44
+        }
+      }
     }
   }
 }

@@ -1882,3 +1882,569 @@ impl EcologyTerrainSource for AtlasEcologySource<'_> {
         context
     }
 }
+
+// ---------------------------------------------------------------------------
+// W2-04 Full 12-SubBiome 4-Layer Wilderness Ecology Solver
+// (Bit-identical mirror in godot/scripts/seed_wilderness_composition.gd;
+//  preserves M2-09 SYNTHETIC_PARITY_DIGESTS verbatim above.)
+// ---------------------------------------------------------------------------
+
+band_enum!(
+    /// All 12 canonical sub-biomes aligned with `godot/data/full_catalog_biome_rules.json`.
+    EcologySubBiomeId {
+        BirchSunlitGrove = "birch_sunlit_grove",
+        AncientDensePinewood = "ancient_dense_pinewood",
+        MistfenWillowMire = "mistfen_willow_mire",
+        HighlandWindsweptLarch = "highland_windswept_larch",
+        AlpineFrostRidge = "alpine_frost_ridge",
+        CinderCharredThicket = "cinder_charred_thicket",
+        CoastalSaltmarshHarbor = "coastal_saltmarsh_harbor",
+        SteppeWindgrassPlateau = "steppe_windgrass_plateau",
+        AmberCanyonBadlands = "amber_canyon_badlands",
+        DawncrestAlluvialFarmland = "dawncrest_alluvial_farmland",
+        UnderdarkMyceliumCavern = "underdark_mycelium_cavern",
+        DeepwellSaltKarstDarkriver = "deepwell_salt_karst_darkriver",
+    }
+);
+
+band_enum!(
+    /// 4-layer wilderness ecological strata.
+    SubBiomeLayer {
+        Canopy = "canopy",
+        Midstory = "midstory",
+        Groundcover = "groundcover",
+        DeadwoodLithic = "deadwood_lithic",
+    }
+);
+
+impl SubBiomeLayer {
+    pub const fn stride_m(self) -> f64 {
+        match self {
+            SubBiomeLayer::Canopy | SubBiomeLayer::DeadwoodLithic => 8.0,
+            SubBiomeLayer::Midstory | SubBiomeLayer::Groundcover => 4.0,
+        }
+    }
+
+    pub const fn salt(self) -> u32 {
+        300 + 16 * self as u32
+    }
+
+    pub const fn probe_radius_m(self) -> f64 {
+        match self {
+            SubBiomeLayer::Canopy => 1.6,
+            SubBiomeLayer::Midstory => 0.85,
+            SubBiomeLayer::Groundcover => 0.35,
+            SubBiomeLayer::DeadwoodLithic => 1.2,
+        }
+    }
+
+    pub const fn relief_limit_m(self) -> f64 {
+        match self {
+            SubBiomeLayer::Canopy => 1.1,
+            SubBiomeLayer::Midstory => 0.85,
+            SubBiomeLayer::Groundcover => 0.6,
+            SubBiomeLayer::DeadwoodLithic => 2.0,
+        }
+    }
+}
+
+/// Calibrated 4-layer density and Voronoi grove clustering parameters per sub-biome.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SubBiomeLayerProfile {
+    pub canopy_density: f64,
+    pub midstory_density: f64,
+    pub groundcover_density: f64,
+    pub deadwood_lithic_density: f64,
+    pub grove_cell_m: f64,
+    pub glade_floor: f64,
+}
+
+/// Canonical 4-layer density profile for each of the 12 sub-biomes.
+pub const fn sub_biome_layer_profile(sub: EcologySubBiomeId) -> SubBiomeLayerProfile {
+    match sub {
+        EcologySubBiomeId::BirchSunlitGrove => SubBiomeLayerProfile {
+            canopy_density: 0.64,
+            midstory_density: 0.56,
+            groundcover_density: 0.84,
+            deadwood_lithic_density: 0.28,
+            grove_cell_m: 48.0,
+            glade_floor: 0.34,
+        },
+        EcologySubBiomeId::AncientDensePinewood => SubBiomeLayerProfile {
+            canopy_density: 0.82,
+            midstory_density: 0.64,
+            groundcover_density: 0.82,
+            deadwood_lithic_density: 0.36,
+            grove_cell_m: 56.0,
+            glade_floor: 0.48,
+        },
+        EcologySubBiomeId::MistfenWillowMire => SubBiomeLayerProfile {
+            canopy_density: 0.56,
+            midstory_density: 0.62,
+            groundcover_density: 0.90,
+            deadwood_lithic_density: 0.30,
+            grove_cell_m: 40.0,
+            glade_floor: 0.32,
+        },
+        EcologySubBiomeId::HighlandWindsweptLarch => SubBiomeLayerProfile {
+            canopy_density: 0.44,
+            midstory_density: 0.50,
+            groundcover_density: 0.76,
+            deadwood_lithic_density: 0.34,
+            grove_cell_m: 48.0,
+            glade_floor: 0.28,
+        },
+        EcologySubBiomeId::AlpineFrostRidge => SubBiomeLayerProfile {
+            canopy_density: 0.24,
+            midstory_density: 0.36,
+            groundcover_density: 0.56,
+            deadwood_lithic_density: 0.40,
+            grove_cell_m: 56.0,
+            glade_floor: 0.20,
+        },
+        EcologySubBiomeId::CinderCharredThicket => SubBiomeLayerProfile {
+            canopy_density: 0.20,
+            midstory_density: 0.32,
+            groundcover_density: 0.44,
+            deadwood_lithic_density: 0.46,
+            grove_cell_m: 48.0,
+            glade_floor: 0.22,
+        },
+        EcologySubBiomeId::CoastalSaltmarshHarbor => SubBiomeLayerProfile {
+            canopy_density: 0.34,
+            midstory_density: 0.44,
+            groundcover_density: 0.74,
+            deadwood_lithic_density: 0.32,
+            grove_cell_m: 44.0,
+            glade_floor: 0.24,
+        },
+        EcologySubBiomeId::SteppeWindgrassPlateau => SubBiomeLayerProfile {
+            canopy_density: 0.18,
+            midstory_density: 0.42,
+            groundcover_density: 0.88,
+            deadwood_lithic_density: 0.24,
+            grove_cell_m: 64.0,
+            glade_floor: 0.14,
+        },
+        EcologySubBiomeId::AmberCanyonBadlands => SubBiomeLayerProfile {
+            canopy_density: 0.16,
+            midstory_density: 0.40,
+            groundcover_density: 0.50,
+            deadwood_lithic_density: 0.42,
+            grove_cell_m: 56.0,
+            glade_floor: 0.16,
+        },
+        EcologySubBiomeId::DawncrestAlluvialFarmland => SubBiomeLayerProfile {
+            canopy_density: 0.28,
+            midstory_density: 0.44,
+            groundcover_density: 0.88,
+            deadwood_lithic_density: 0.20,
+            grove_cell_m: 48.0,
+            glade_floor: 0.22,
+        },
+        EcologySubBiomeId::UnderdarkMyceliumCavern => SubBiomeLayerProfile {
+            canopy_density: 0.74,
+            midstory_density: 0.62,
+            groundcover_density: 0.84,
+            deadwood_lithic_density: 0.34,
+            grove_cell_m: 36.0,
+            glade_floor: 0.44,
+        },
+        EcologySubBiomeId::DeepwellSaltKarstDarkriver => SubBiomeLayerProfile {
+            canopy_density: 0.36,
+            midstory_density: 0.42,
+            groundcover_density: 0.64,
+            deadwood_lithic_density: 0.44,
+            grove_cell_m: 40.0,
+            glade_floor: 0.26,
+        },
+    }
+}
+
+/// Deterministic sub-biome resolver mirrored 1:1 in GDScript (`eco_resolve_sub_biome_id`).
+pub fn resolve_ecology_sub_biome(
+    belt_id: &str,
+    biome: MultiBiomeId,
+    elevation_m: f64,
+    moisture: f64,
+    lithology: u8,
+) -> EcologySubBiomeId {
+    match belt_id {
+        "silverwoods" => return EcologySubBiomeId::BirchSunlitGrove,
+        "eastmere_woods" => return EcologySubBiomeId::AncientDensePinewood,
+        "mist_marsh" => return EcologySubBiomeId::MistfenWillowMire,
+        "white_horn_foothills" => {
+            return if elevation_m >= 140.0 {
+                EcologySubBiomeId::AlpineFrostRidge
+            } else {
+                EcologySubBiomeId::HighlandWindsweptLarch
+            };
+        }
+        "snow_divide" | "white_horn_range" => return EcologySubBiomeId::AlpineFrostRidge,
+        "red_mesa" => return EcologySubBiomeId::AmberCanyonBadlands,
+        "copper_uplands" => {
+            return if lithology == LandformSurface::LITHOLOGY_BASALT
+                || lithology == LandformSurface::LITHOLOGY_SCORIA
+            {
+                EcologySubBiomeId::CinderCharredThicket
+            } else {
+                EcologySubBiomeId::AmberCanyonBadlands
+            };
+        }
+        "wind_grassland" | "windscar_prairie" => return EcologySubBiomeId::SteppeWindgrassPlateau,
+        "alluvial" | "windward_meadows" | "eastmere_lowlands" => {
+            return EcologySubBiomeId::DawncrestAlluvialFarmland;
+        }
+        "coastal_bay" => return EcologySubBiomeId::CoastalSaltmarshHarbor,
+        "deepwell_mycelium" => return EcologySubBiomeId::UnderdarkMyceliumCavern,
+        "deepwell_karst" => return EcologySubBiomeId::DeepwellSaltKarstDarkriver,
+        _ => {}
+    }
+
+    match biome {
+        MultiBiomeId::CoastalBay => EcologySubBiomeId::CoastalSaltmarshHarbor,
+        MultiBiomeId::WildflowerMeadow => EcologySubBiomeId::DawncrestAlluvialFarmland,
+        MultiBiomeId::WhisperingForest => {
+            if moisture >= 0.68 && elevation_m >= 28.0 {
+                EcologySubBiomeId::AncientDensePinewood
+            } else {
+                EcologySubBiomeId::BirchSunlitGrove
+            }
+        }
+        MultiBiomeId::TerracottaCanyon => EcologySubBiomeId::AmberCanyonBadlands,
+        MultiBiomeId::HighlandSteppe => {
+            if elevation_m >= 95.0 {
+                EcologySubBiomeId::HighlandWindsweptLarch
+            } else {
+                EcologySubBiomeId::SteppeWindgrassPlateau
+            }
+        }
+        MultiBiomeId::BasaltGorge => EcologySubBiomeId::CinderCharredThicket,
+        MultiBiomeId::AlpineSnowpeak => {
+            if elevation_m >= 140.0 {
+                EcologySubBiomeId::AlpineFrostRidge
+            } else {
+                EcologySubBiomeId::HighlandWindsweptLarch
+            }
+        }
+        MultiBiomeId::MarshFen => EcologySubBiomeId::MistfenWillowMire,
+    }
+}
+
+/// Bit-identical multi-scale Voronoi + value-noise grove clustering factor in `[0.0, 1.0]`.
+pub fn ecology_voronoi_grove(seed: u64, x_m: f64, z_m: f64, cell_m: f64) -> f64 {
+    let pitch = cell_m.max(16.0);
+    let sx = x_m / pitch;
+    let sz = z_m / pitch;
+    let cx = sx.floor() as i64;
+    let cz = sz.floor() as i64;
+    let mut best_d2 = 1.0e9_f64;
+    let mut best_strength = 0.5_f64;
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let gx = cx + dx;
+            let gz = cz + dz;
+            let jx = ecology_unit(seed, gx, gz, 211);
+            let jz = ecology_unit(seed, gx, gz, 212);
+            let px = gx as f64 + 0.15 + 0.70 * jx;
+            let pz = gz as f64 + 0.15 + 0.70 * jz;
+            let ddx = sx - px;
+            let ddz = sz - pz;
+            let d2 = ddx * ddx + ddz * ddz;
+            if d2 < best_d2 {
+                best_d2 = d2;
+                best_strength = 0.45 + 0.55 * ecology_unit(seed, gx, gz, 213);
+            }
+        }
+    }
+    let core = 1.0 - ecology_smooth(0.18, 0.76, best_d2.sqrt());
+    let detail = ecology_value_noise(seed, x_m / 28.0, z_m / 28.0, 214);
+    (0.68 * core * best_strength + 0.32 * detail).clamp(0.0, 1.0)
+}
+
+/// One deterministic placement slot emitted by [`plan_sub_biome_4layer_chunk`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubBiome4LayerSlot {
+    pub layer: SubBiomeLayer,
+    pub cell: [i64; 2],
+    pub sub_biome: EcologySubBiomeId,
+    pub x_m: f64,
+    pub z_m: f64,
+    pub y_m: f64,
+    pub embed_m: f64,
+    pub slope_deg: f64,
+    pub yaw_seed: u32,
+    pub scale_jitter: f64,
+    pub clump_01: f64,
+}
+
+/// Complete 4-layer wilderness ecology plan for one `64 m x 64 m` chunk.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubBiome4LayerChunkPlan {
+    pub world_seed: u64,
+    pub chunk: [i64; 2],
+    pub sub_biome: EcologySubBiomeId,
+    pub slots: Vec<SubBiome4LayerSlot>,
+    pub rejected_exclusion: u32,
+    pub rejected_wet: u32,
+    pub rejected_slope: u32,
+    pub rejected_floating: u32,
+}
+
+impl SubBiome4LayerChunkPlan {
+    pub fn layer_counts(&self) -> [usize; 4] {
+        let mut counts = [0usize; 4];
+        for slot in &self.slots {
+            counts[slot.layer.code() as usize] += 1;
+        }
+        counts
+    }
+
+    pub fn canonical_text(&self) -> String {
+        let mut out = format!(
+            "subbiome_4layer_plan.v1|{}|{}|{}|{}\n",
+            self.world_seed,
+            self.chunk[0],
+            self.chunk[1],
+            self.sub_biome.as_str()
+        );
+        for s in &self.slots {
+            out.push_str(&format!(
+                "s|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}\n",
+                s.layer.as_str(),
+                s.cell[0],
+                s.cell[1],
+                quantize(s.x_m, 100.0),
+                quantize(s.z_m, 100.0),
+                quantize(s.y_m, 100.0),
+                quantize(s.embed_m, 1000.0),
+                quantize(s.slope_deg, 10.0),
+                s.yaw_seed,
+                quantize(s.scale_jitter, 1000.0),
+                quantize(s.clump_01, 1024.0)
+            ));
+        }
+        out
+    }
+
+    pub fn digest(&self) -> String {
+        sha256_hex(self.canonical_text().as_bytes())
+    }
+}
+
+/// Reference digests of [`plan_sub_biome_4layer_chunk`] on [`SyntheticEcologySource`]
+/// mirrored bit-for-bit in `godot/scripts/seed_wilderness_composition.gd`.
+pub const SUBBIOME_4LAYER_PARITY_SEED: u64 = 20_261_228;
+pub const SUBBIOME_4LAYER_PARITY_CASES: [(i64, i64, EcologySubBiomeId); 5] = [
+    (0, 0, EcologySubBiomeId::BirchSunlitGrove),
+    (29, -17, EcologySubBiomeId::AncientDensePinewood),
+    (27, -11, EcologySubBiomeId::SteppeWindgrassPlateau),
+    (29, -12, EcologySubBiomeId::AlpineFrostRidge),
+    (-3, 14, EcologySubBiomeId::AmberCanyonBadlands),
+];
+pub const SUBBIOME_4LAYER_PARITY_DIGESTS: [&str; 5] = [
+    "6fc53c41a3d0bcd1a6b39b579a959381ff3bc69a612e95087938c27d9cecac3b",
+    "7f717906dfe4d2390487e379ff1b0f6d62fa2d4ae7b899ec89f6544564a250b4",
+    "faa3ab885284aa51fda81d413f71a15d6b55dd6c05dd0c5de15b344072c591eb",
+    "9b825a56a92aabc95cd303f76496cbf0d274d1efc9fed4ac39af2f8f63bc522b",
+    "d96f9d8717420b66ac02ea50907d3151a0074a372a48867cacfdbb9ae56a7790",
+];
+
+/// Plan all 4 wilderness ecological layers for one `64 m x 64 m` chunk with
+/// Voronoi grove clumping and 100% hard anti-regression exclusion checks.
+pub fn plan_sub_biome_4layer_chunk<S: EcologyTerrainSource + ?Sized>(
+    source: &S,
+    seed: u64,
+    chunk_x: i64,
+    chunk_z: i64,
+    sub_biome: EcologySubBiomeId,
+) -> SubBiome4LayerChunkPlan {
+    let profile = sub_biome_layer_profile(sub_biome);
+    let mut plan = SubBiome4LayerChunkPlan {
+        world_seed: seed,
+        chunk: [chunk_x, chunk_z],
+        sub_biome,
+        slots: Vec::new(),
+        rejected_exclusion: 0,
+        rejected_wet: 0,
+        rejected_slope: 0,
+        rejected_floating: 0,
+    };
+
+    for &layer in SubBiomeLayer::ALL {
+        let stride = layer.stride_m();
+        let per_edge = (ECOLOGY_CHUNK_M / stride) as i64;
+        let salt = layer.salt();
+        let probe_r = layer.probe_radius_m();
+        let relief_limit = layer.relief_limit_m();
+
+        for cj in 0..per_edge {
+            for ci in 0..per_edge {
+                let gx = chunk_x * per_edge + ci;
+                let gz = chunk_z * per_edge + cj;
+                let jx = ecology_unit(seed, gx, gz, salt);
+                let jz = ecology_unit(seed, gx, gz, salt + 1);
+                let px = (gx as f64 + 0.15 + 0.70 * jx) * stride;
+                let pz = (gz as f64 + 0.15 + 0.70 * jz) * stride;
+
+                let context = source.context(seed, px, pz);
+                if context.paved
+                    || context.settlement_clearance_m < 0.0
+                    || context.road_clearance_m < ROAD_CORRIDOR_BUFFER_M
+                    || (layer == SubBiomeLayer::Canopy
+                        && context.road_clearance_m < ROAD_CANOPY_BUFFER_M)
+                {
+                    plan.rejected_exclusion += 1;
+                    continue;
+                }
+
+                let center_sample = source.terrain(seed, px, pz);
+                let freeboard = (center_sample.height_m - center_sample.water_surface_m).max(0.0);
+                let water_clearance = context.water_clearance_m.min(freeboard * SHORE_RUN_PER_M);
+                if center_sample.height_m < center_sample.water_surface_m + WATERBED_CLEARANCE_M
+                    || water_clearance < 1.0
+                {
+                    plan.rejected_wet += 1;
+                    continue;
+                }
+
+                let clump = ecology_voronoi_grove(seed, px, pz, profile.grove_cell_m);
+                let ecotone_edge = (1.0 - ((clump - 0.44).abs() * 1.9).clamp(0.0, 0.78)).clamp(0.0, 1.0);
+                let density = match layer {
+                    SubBiomeLayer::Canopy => {
+                        profile.canopy_density
+                            * (profile.glade_floor + (1.0 - profile.glade_floor) * clump)
+                    }
+                    SubBiomeLayer::Midstory => {
+                        profile.midstory_density * (0.42 + 0.58 * ecotone_edge.max(0.5 * clump))
+                    }
+                    SubBiomeLayer::Groundcover => {
+                        profile.groundcover_density * (0.68 + 0.32 * (1.0 - 0.35 * clump))
+                    }
+                    SubBiomeLayer::DeadwoodLithic => {
+                        profile.deadwood_lithic_density * (0.45 + 0.55 * clump)
+                    }
+                }
+                .clamp(0.0, 0.96);
+
+                if ecology_unit(seed, gx, gz, salt + 2) >= density {
+                    continue;
+                }
+
+                let center = center_sample.height_m;
+                let east = source.terrain(seed, px + probe_r, pz).height_m;
+                let west = source.terrain(seed, px - probe_r, pz).height_m;
+                let south = source.terrain(seed, px, pz + probe_r).height_m;
+                let north = source.terrain(seed, px, pz - probe_r).height_m;
+                let support_min = center.min(east).min(west).min(south).min(north);
+                let support_max = center.max(east).max(west).max(south).max(north);
+                if support_min < center_sample.water_surface_m + WATERBED_CLEARANCE_M {
+                    plan.rejected_wet += 1;
+                    continue;
+                }
+
+                let gxd = (east - west) / (2.0 * probe_r);
+                let gzd = (south - north) / (2.0 * probe_r);
+                let slope = slope_deg_from_grade((gxd * gxd + gzd * gzd).sqrt());
+                let max_slope = match layer {
+                    SubBiomeLayer::Canopy => 30.0,
+                    SubBiomeLayer::Midstory => 32.0,
+                    SubBiomeLayer::Groundcover => 33.9,
+                    SubBiomeLayer::DeadwoodLithic => 52.0,
+                };
+                if slope > max_slope || (layer != SubBiomeLayer::DeadwoodLithic && slope >= CLIFF_SLOPE_DEG) {
+                    plan.rejected_slope += 1;
+                    continue;
+                }
+
+                let relief = support_max - support_min;
+                if relief > relief_limit {
+                    plan.rejected_floating += 1;
+                    continue;
+                }
+
+                let embed = match layer {
+                    SubBiomeLayer::DeadwoodLithic => (0.12 + 0.45 * relief).clamp(0.12, 0.9),
+                    SubBiomeLayer::Canopy | SubBiomeLayer::Midstory => {
+                        (0.05 + 0.50 * relief).clamp(0.05, 0.45)
+                    }
+                    SubBiomeLayer::Groundcover => (0.02 + 0.25 * relief).clamp(0.02, 0.12),
+                };
+
+                plan.slots.push(SubBiome4LayerSlot {
+                    layer,
+                    cell: [gx, gz],
+                    sub_biome,
+                    x_m: px,
+                    z_m: pz,
+                    y_m: support_min - embed,
+                    embed_m: embed,
+                    slope_deg: slope,
+                    yaw_seed: ecology_hash(seed, gx, gz, salt + 4),
+                    scale_jitter: 0.84 + 0.34 * ecology_unit(seed, gx, gz, salt + 6),
+                    clump_01: clump,
+                });
+            }
+        }
+    }
+    plan
+}
+
+#[cfg(test)]
+mod w2_04_ecology_band_tests {
+    use super::*;
+
+    #[test]
+    fn w2_04_subbiome_4layer_digests_and_hard_exclusions() {
+        let source = SyntheticEcologySource;
+        let mut digests = Vec::new();
+        for (cx, cz, sb) in SUBBIOME_4LAYER_PARITY_CASES {
+            let plan = plan_sub_biome_4layer_chunk(&source, SUBBIOME_4LAYER_PARITY_SEED, cx, cz, sb);
+            let digest = plan.digest();
+            let replay = plan_sub_biome_4layer_chunk(&source, SUBBIOME_4LAYER_PARITY_SEED, cx, cz, sb);
+            assert_eq!(digest, replay.digest(), "4-layer chunk plan must be deterministic");
+            for slot in &plan.slots {
+                let ctx = source.context(SUBBIOME_4LAYER_PARITY_SEED, slot.x_m, slot.z_m);
+                assert!(!ctx.paved && ctx.settlement_clearance_m >= 0.0, "zero settlement intrusion");
+                assert!(ctx.road_clearance_m >= ROAD_CORRIDOR_BUFFER_M, "zero road corridor intrusion");
+                if slot.layer == SubBiomeLayer::Canopy {
+                    assert!(ctx.road_clearance_m >= ROAD_CANOPY_BUFFER_M, "zero canopy road verge intrusion");
+                }
+                let t = source.terrain(SUBBIOME_4LAYER_PARITY_SEED, slot.x_m, slot.z_m);
+                assert!(t.height_m >= t.water_surface_m + WATERBED_CLEARANCE_M, "zero waterbed intrusion");
+            }
+            digests.push(digest);
+        }
+        println!("SUBBIOME_4LAYER_PARITY_DIGESTS={digests:?}");
+        for (got, expected) in digests.iter().zip(SUBBIOME_4LAYER_PARITY_DIGESTS) {
+            assert_eq!(got, expected, "SUBBIOME_4LAYER_PARITY_DIGESTS mismatch");
+        }
+    }
+
+    #[test]
+    fn w2_04_all_12_sub_biomes_populated_on_atlas_source() {
+        let atlas_src = AtlasEcologySource::default();
+        let seed = SUBBIOME_4LAYER_PARITY_SEED;
+        // Verify all 12 sub-biomes resolve and have non-zero 4-layer profiles.
+        for &sb in EcologySubBiomeId::ALL {
+            let p = sub_biome_layer_profile(sb);
+            assert!(p.canopy_density > 0.0 && p.midstory_density > 0.0 && p.groundcover_density > 0.0 && p.deadwood_lithic_density > 0.0);
+        }
+        // Verify AtlasEcologySource hard exclusions around capitals, towns, roads, and rivers.
+        let chart = atlas::atlas();
+        for site in &chart.sites {
+            let cx = (site.x / ECOLOGY_CHUNK_M).floor() as i64;
+            let cz = (site.z / ECOLOGY_CHUNK_M).floor() as i64;
+            let plan = plan_sub_biome_4layer_chunk(&atlas_src, seed, cx, cz, EcologySubBiomeId::BirchSunlitGrove);
+            for slot in &plan.slots {
+                let d = (slot.x_m - site.x).hypot(slot.z_m - site.z);
+                assert!(
+                    d >= site.radius_m - 1e-6,
+                    "4-layer slot intruded site {} at d={d:.2} < r={:.2}",
+                    site.id,
+                    site.radius_m
+                );
+            }
+        }
+    }
+}

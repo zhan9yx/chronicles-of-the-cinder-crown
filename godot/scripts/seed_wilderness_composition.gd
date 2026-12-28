@@ -2764,6 +2764,7 @@ static func eco_runtime_site(point: Vector2, ground: Dictionary, weights: Packed
 const WorldExpansionCatalogServiceScript = preload("res://scripts/world_services/world_expansion_catalog_service.gd")
 
 static var _expansion_catalog_service: RefCounted = null
+static var _sub_biome_4layer_rules_cache: Dictionary = {}
 
 
 static func get_expansion_catalog_service() -> RefCounted:
@@ -2780,6 +2781,7 @@ static func set_expansion_catalog_service(service: RefCounted) -> void:
 
 static func clear_static_cache() -> void:
 	_expansion_catalog_service = null
+	_sub_biome_4layer_rules_cache.clear()
 
 
 static func _derive_expansion_lair_tier(danger_tier: int) -> String:
@@ -2889,4 +2891,415 @@ static func resolve_expansion_chunk_assets(
 		"fauna_and_monsters": fauna,
 		"camp_lair_and_props": camp_lair_and_props,
 	}
+
+
+# ---------------------------------------------------------------------------
+# W2-04 Full 12-SubBiome 4-Layer Wilderness Ecology Solver
+# Operation-for-operation mirror of rust/seed_core/src/ecology_bands.rs
+# (`plan_sub_biome_4layer_chunk` & `SUBBIOME_4LAYER_PARITY_DIGESTS`).
+# Preserves all M2-09 ECO_PARITY_DIGESTS verbatim above.
+# ---------------------------------------------------------------------------
+
+enum SubBiome {
+	BIRCH_SUNLIT_GROVE,
+	ANCIENT_DENSE_PINEWOOD,
+	MISTFEN_WILLOW_MIRE,
+	HIGHLAND_WINDSWEPT_LARCH,
+	ALPINE_FROST_RIDGE,
+	CINDER_CHARRED_THICKET,
+	COASTAL_SALTMARSH_HARBOR,
+	STEPPE_WINDGRASS_PLATEAU,
+	AMBER_CANYON_BADLANDS,
+	DAWNCREST_ALLUVIAL_FARMLAND,
+	UNDERDARK_MYCELIUM_CAVERN,
+	DEEPWELL_SALT_KARST_DARKRIVER,
+}
+
+enum SubBiomeLayer4 {
+	CANOPY,
+	MIDSTORY,
+	GROUNDCOVER,
+	DEADWOOD_LITHIC,
+}
+
+const ECO_SUB_BIOME_IDS: Array[String] = [
+	"birch_sunlit_grove",
+	"ancient_dense_pinewood",
+	"mistfen_willow_mire",
+	"highland_windswept_larch",
+	"alpine_frost_ridge",
+	"cinder_charred_thicket",
+	"coastal_saltmarsh_harbor",
+	"steppe_windgrass_plateau",
+	"amber_canyon_badlands",
+	"dawncrest_alluvial_farmland",
+	"underdark_mycelium_cavern",
+	"deepwell_salt_karst_darkriver",
+]
+
+const SUB_BIOME_4LAYER_NAMES: Array[String] = ["canopy", "midstory", "groundcover", "deadwood_lithic"]
+const SUB_BIOME_4LAYER_STRIDES: Array[float] = [8.0, 4.0, 4.0, 8.0]
+const SUB_BIOME_4LAYER_PROBE_R: Array[float] = [1.6, 0.85, 0.35, 1.2]
+const SUB_BIOME_4LAYER_RELIEF_LIMIT: Array[float] = [1.1, 0.85, 0.6, 2.0]
+const SUB_BIOME_4LAYER_MAX_SLOPE: Array[float] = [30.0, 32.0, 33.9, 52.0]
+
+# [canopy, midstory, groundcover, deadwood_lithic, grove_cell_m, glade_floor]
+const ECO_SUB_BIOME_4LAYER_PROFILES: Array = [
+	[0.64, 0.56, 0.84, 0.28, 48.0, 0.34],
+	[0.82, 0.64, 0.82, 0.36, 56.0, 0.48],
+	[0.56, 0.62, 0.90, 0.30, 40.0, 0.32],
+	[0.44, 0.50, 0.76, 0.34, 48.0, 0.28],
+	[0.24, 0.36, 0.56, 0.40, 56.0, 0.20],
+	[0.20, 0.32, 0.44, 0.46, 48.0, 0.22],
+	[0.34, 0.44, 0.74, 0.32, 44.0, 0.24],
+	[0.18, 0.42, 0.88, 0.24, 64.0, 0.14],
+	[0.16, 0.40, 0.50, 0.42, 56.0, 0.16],
+	[0.28, 0.44, 0.88, 0.20, 48.0, 0.22],
+	[0.74, 0.62, 0.84, 0.34, 36.0, 0.44],
+	[0.36, 0.42, 0.64, 0.44, 40.0, 0.26],
+]
+
+const ECO_SUBBIOME_4LAYER_PARITY_SEED := 20261228
+const ECO_SUBBIOME_4LAYER_PARITY_CASES := [
+	[0, 0, SubBiome.BIRCH_SUNLIT_GROVE],
+	[29, -17, SubBiome.ANCIENT_DENSE_PINEWOOD],
+	[27, -11, SubBiome.STEPPE_WINDGRASS_PLATEAU],
+	[29, -12, SubBiome.ALPINE_FROST_RIDGE],
+	[-3, 14, SubBiome.AMBER_CANYON_BADLANDS],
+]
+const ECO_SUBBIOME_4LAYER_PARITY_DIGESTS := [
+	"6fc53c41a3d0bcd1a6b39b579a959381ff3bc69a612e95087938c27d9cecac3b",
+	"7f717906dfe4d2390487e379ff1b0f6d62fa2d4ae7b899ec89f6544564a250b4",
+	"faa3ab885284aa51fda81d413f71a15d6b55dd6c05dd0c5de15b344072c591eb",
+	"9b825a56a92aabc95cd303f76496cbf0d274d1efc9fed4ac39af2f8f63bc522b",
+	"d96f9d8717420b66ac02ea50907d3151a0074a372a48867cacfdbb9ae56a7790",
+]
+
+
+static func eco_sub_biome_code(sub_biome_id: String) -> int:
+	return ECO_SUB_BIOME_IDS.find(sub_biome_id)
+
+
+static func eco_sub_biome_layer_profile(sub_biome: int) -> Dictionary:
+	var idx: int = clampi(sub_biome, 0, ECO_SUB_BIOME_4LAYER_PROFILES.size() - 1)
+	var row: Array = ECO_SUB_BIOME_4LAYER_PROFILES[idx] as Array
+	return {
+		"sub_biome": idx,
+		"sub_biome_id": ECO_SUB_BIOME_IDS[idx],
+		"canopy_density": float(row[0]),
+		"midstory_density": float(row[1]),
+		"groundcover_density": float(row[2]),
+		"deadwood_lithic_density": float(row[3]),
+		"grove_cell_m": float(row[4]),
+		"glade_floor": float(row[5]),
+	}
+
+
+static func eco_resolve_sub_biome_id(
+	belt_id: String,
+	biome: int,
+	elevation_m: float,
+	moisture: float,
+	lithology: int
+) -> int:
+	match belt_id:
+		"silverwoods":
+			return SubBiome.BIRCH_SUNLIT_GROVE
+		"eastmere_woods":
+			return SubBiome.ANCIENT_DENSE_PINEWOOD
+		"mist_marsh":
+			return SubBiome.MISTFEN_WILLOW_MIRE
+		"white_horn_foothills":
+			return SubBiome.ALPINE_FROST_RIDGE if elevation_m >= 140.0 else SubBiome.HIGHLAND_WINDSWEPT_LARCH
+		"snow_divide", "white_horn_range":
+			return SubBiome.ALPINE_FROST_RIDGE
+		"red_mesa":
+			return SubBiome.AMBER_CANYON_BADLANDS
+		"copper_uplands":
+			return SubBiome.CINDER_CHARRED_THICKET if (lithology == LITH_BASALT or lithology == LITH_SCORIA) else SubBiome.AMBER_CANYON_BADLANDS
+		"wind_grassland", "windscar_prairie":
+			return SubBiome.STEPPE_WINDGRASS_PLATEAU
+		"alluvial", "windward_meadows", "eastmere_lowlands":
+			return SubBiome.DAWNCREST_ALLUVIAL_FARMLAND
+		"coastal_bay":
+			return SubBiome.COASTAL_SALTMARSH_HARBOR
+		"deepwell_mycelium":
+			return SubBiome.UNDERDARK_MYCELIUM_CAVERN
+		"deepwell_karst":
+			return SubBiome.DEEPWELL_SALT_KARST_DARKRIVER
+	match biome:
+		B_COASTAL:
+			return SubBiome.COASTAL_SALTMARSH_HARBOR
+		B_MEADOW:
+			return SubBiome.DAWNCREST_ALLUVIAL_FARMLAND
+		B_FOREST:
+			return SubBiome.ANCIENT_DENSE_PINEWOOD if (moisture >= 0.68 and elevation_m >= 28.0) else SubBiome.BIRCH_SUNLIT_GROVE
+		B_CANYON:
+			return SubBiome.AMBER_CANYON_BADLANDS
+		B_STEPPE:
+			return SubBiome.HIGHLAND_WINDSWEPT_LARCH if elevation_m >= 95.0 else SubBiome.STEPPE_WINDGRASS_PLATEAU
+		B_BASALT:
+			return SubBiome.CINDER_CHARRED_THICKET
+		B_ALPINE:
+			return SubBiome.ALPINE_FROST_RIDGE if elevation_m >= 140.0 else SubBiome.HIGHLAND_WINDSWEPT_LARCH
+		B_MARSH:
+			return SubBiome.MISTFEN_WILLOW_MIRE
+	return SubBiome.BIRCH_SUNLIT_GROVE
+
+
+## Bit-identical mirror of Rust `ecology_bands::ecology_voronoi_grove`.
+static func eco_voronoi_grove(seed_value: int, x_m: float, z_m: float, cell_m: float) -> float:
+	var pitch: float = max(cell_m, 16.0)
+	var sx: float = x_m / pitch
+	var sz: float = z_m / pitch
+	var cx: int = int(floor(sx))
+	var cz: int = int(floor(sz))
+	var best_d2: float = 1.0e9
+	var best_strength: float = 0.5
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var gx: int = cx + dx
+			var gz: int = cz + dz
+			var jx: float = eco_unit(seed_value, gx, gz, 211)
+			var jz: float = eco_unit(seed_value, gx, gz, 212)
+			var px: float = float(gx) + 0.15 + 0.70 * jx
+			var pz: float = float(gz) + 0.15 + 0.70 * jz
+			var ddx: float = sx - px
+			var ddz: float = sz - pz
+			var d2: float = ddx * ddx + ddz * ddz
+			if d2 < best_d2:
+				best_d2 = d2
+				best_strength = 0.45 + 0.55 * eco_unit(seed_value, gx, gz, 213)
+	var core: float = 1.0 - eco_smooth(0.18, 0.76, sqrt(best_d2))
+	var detail: float = eco_value_noise(seed_value, x_m / 28.0, z_m / 28.0, 214)
+	return clamp(0.68 * core * best_strength + 0.32 * detail, 0.0, 1.0)
+
+
+## Bit-identical mirror of Rust `ecology_bands::plan_sub_biome_4layer_chunk`.
+static func eco_plan_sub_biome_4layer_chunk(
+	source: Object,
+	seed_value: int,
+	chunk_x: int,
+	chunk_z: int,
+	sub_biome: int
+) -> Dictionary:
+	var profile: Dictionary = eco_sub_biome_layer_profile(sub_biome)
+	var canopy_d: float = float(profile.canopy_density)
+	var midstory_d: float = float(profile.midstory_density)
+	var ground_d: float = float(profile.groundcover_density)
+	var deadwood_d: float = float(profile.deadwood_lithic_density)
+	var grove_cell_m: float = float(profile.grove_cell_m)
+	var glade_floor: float = float(profile.glade_floor)
+	var plan := {
+		"seed": seed_value,
+		"chunk": Vector2i(chunk_x, chunk_z),
+		"sub_biome": int(profile.sub_biome),
+		"sub_biome_id": str(profile.sub_biome_id),
+		"slots": [],
+		"rejected_exclusion": 0,
+		"rejected_wet": 0,
+		"rejected_slope": 0,
+		"rejected_floating": 0,
+	}
+	for layer in 4:
+		var stride: float = SUB_BIOME_4LAYER_STRIDES[layer]
+		var per_edge: int = int(ECO_CHUNK_M / stride)
+		var salt: int = 300 + 16 * layer
+		var probe_r: float = SUB_BIOME_4LAYER_PROBE_R[layer]
+		var relief_limit: float = SUB_BIOME_4LAYER_RELIEF_LIMIT[layer]
+		var max_slope: float = SUB_BIOME_4LAYER_MAX_SLOPE[layer]
+		for cj in per_edge:
+			for ci in per_edge:
+				var gx: int = chunk_x * per_edge + ci
+				var gz: int = chunk_z * per_edge + cj
+				var jx: float = eco_unit(seed_value, gx, gz, salt)
+				var jz: float = eco_unit(seed_value, gx, gz, salt + 1)
+				var px: float = (float(gx) + 0.15 + 0.70 * jx) * stride
+				var pz: float = (float(gz) + 0.15 + 0.70 * jz) * stride
+
+				var context: Dictionary = _eco_context(source, seed_value, px, pz)
+				if bool(context.paved) or float(context.settlement) < 0.0 \
+						or float(context.road) < ECO_ROAD_CORRIDOR_M \
+						or (layer == SubBiomeLayer4.CANOPY and float(context.road) < ECO_ROAD_CANOPY_M):
+					plan.rejected_exclusion += 1
+					continue
+
+				var center_sample: Dictionary = _eco_terrain(source, seed_value, px, pz)
+				var center: float = float(center_sample.height)
+				var water_surface: float = float(center_sample.water_surface)
+				var freeboard: float = max(center - water_surface, 0.0)
+				var water_clearance: float = min(float(context.water), freeboard * ECO_SHORE_RUN)
+				if center < water_surface + ECO_WATERBED_M or water_clearance < 1.0:
+					plan.rejected_wet += 1
+					continue
+
+				var clump: float = eco_voronoi_grove(seed_value, px, pz, grove_cell_m)
+				var ecotone_edge: float = clamp(1.0 - clamp(abs(clump - 0.44) * 1.9, 0.0, 0.78), 0.0, 1.0)
+				var density: float = 0.0
+				match layer:
+					SubBiomeLayer4.CANOPY:
+						density = canopy_d * (glade_floor + (1.0 - glade_floor) * clump)
+					SubBiomeLayer4.MIDSTORY:
+						density = midstory_d * (0.42 + 0.58 * max(ecotone_edge, 0.5 * clump))
+					SubBiomeLayer4.GROUNDCOVER:
+						density = ground_d * (0.68 + 0.32 * (1.0 - 0.35 * clump))
+					SubBiomeLayer4.DEADWOOD_LITHIC:
+						density = deadwood_d * (0.45 + 0.55 * clump)
+				density = clamp(density, 0.0, 0.96)
+				if eco_unit(seed_value, gx, gz, salt + 2) >= density:
+					continue
+
+				var east: float = float(_eco_terrain(source, seed_value, px + probe_r, pz).height)
+				var west: float = float(_eco_terrain(source, seed_value, px - probe_r, pz).height)
+				var south: float = float(_eco_terrain(source, seed_value, px, pz + probe_r).height)
+				var north: float = float(_eco_terrain(source, seed_value, px, pz - probe_r).height)
+				var support_min: float = min(min(min(min(center, east), west), south), north)
+				var support_max: float = max(max(max(max(center, east), west), south), north)
+				if support_min < water_surface + ECO_WATERBED_M:
+					plan.rejected_wet += 1
+					continue
+
+				var gxd: float = (east - west) / (2.0 * probe_r)
+				var gzd: float = (south - north) / (2.0 * probe_r)
+				var slope: float = eco_slope_deg_from_grade(sqrt(gxd * gxd + gzd * gzd))
+				if slope > max_slope or (layer != SubBiomeLayer4.DEADWOOD_LITHIC and slope >= ECO_CLIFF_SLOPE_DEG):
+					plan.rejected_slope += 1
+					continue
+
+				var relief: float = support_max - support_min
+				if relief > relief_limit:
+					plan.rejected_floating += 1
+					continue
+
+				var embed: float = 0.0
+				match layer:
+					SubBiomeLayer4.DEADWOOD_LITHIC:
+						embed = clamp(0.12 + 0.45 * relief, 0.12, 0.9)
+					SubBiomeLayer4.CANOPY, SubBiomeLayer4.MIDSTORY:
+						embed = clamp(0.05 + 0.50 * relief, 0.05, 0.45)
+					SubBiomeLayer4.GROUNDCOVER:
+						embed = clamp(0.02 + 0.25 * relief, 0.02, 0.12)
+
+				plan.slots.append({
+					"layer": layer,
+					"cell": Vector2i(gx, gz),
+					"sub_biome": int(profile.sub_biome),
+					"x": px,
+					"z": pz,
+					"y": support_min - embed,
+					"embed": embed,
+					"slope": slope,
+					"yaw_seed": eco_hash(seed_value, gx, gz, salt + 4),
+					"scale": 0.84 + 0.34 * eco_unit(seed_value, gx, gz, salt + 6),
+					"clump": clump,
+				})
+	return plan
+
+
+static func eco_sub_biome_4layer_plan_text(plan: Dictionary) -> String:
+	var chunk: Vector2i = plan.chunk
+	var parts := PackedStringArray()
+	parts.append("subbiome_4layer_plan.v1|%d|%d|%d|%s\n" % [plan.seed, chunk.x, chunk.y, str(plan.sub_biome_id)])
+	for s: Dictionary in plan.slots:
+		var cell: Vector2i = s.cell
+		parts.append("s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d\n" % [
+			SUB_BIOME_4LAYER_NAMES[int(s.layer)],
+			cell.x,
+			cell.y,
+			int(floor(float(s.x) * 100.0 + 0.5)),
+			int(floor(float(s.z) * 100.0 + 0.5)),
+			int(floor(float(s.y) * 100.0 + 0.5)),
+			int(floor(float(s.embed) * 1000.0 + 0.5)),
+			int(floor(float(s.slope) * 10.0 + 0.5)),
+			int(s.yaw_seed),
+			int(floor(float(s.scale) * 1000.0 + 0.5)),
+			int(floor(float(s.clump) * 1024.0 + 0.5)),
+		])
+	return "".join(parts)
+
+
+static func eco_sub_biome_4layer_plan_digest(plan: Dictionary) -> String:
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(eco_sub_biome_4layer_plan_text(plan).to_utf8_buffer())
+	return hashing.finish().hex_encode()
+
+
+static func eco_sub_biome_4layer_counts(plan: Dictionary) -> Array[int]:
+	var counts: Array[int] = [0, 0, 0, 0]
+	for slot: Dictionary in plan.slots:
+		counts[int(slot.layer)] += 1
+	return counts
+
+
+## Loads the verified 4-layer catalog species palette for one of the 12 canonical
+## sub-biomes directly from res://data/full_catalog_biome_rules.json.
+static func get_sub_biome_4layer_palette(sub_biome_id: String) -> Dictionary:
+	if _sub_biome_4layer_rules_cache.is_empty():
+		var path := "res://data/full_catalog_biome_rules.json"
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				var subs: Variant = (parsed as Dictionary).get("sub_biomes", {})
+				if subs is Dictionary:
+					_sub_biome_4layer_rules_cache = (subs as Dictionary).duplicate(true)
+	var sb_v: Variant = _sub_biome_4layer_rules_cache.get(sub_biome_id, {})
+	if not (sb_v is Dictionary):
+		return {}
+	var sb: Dictionary = sb_v as Dictionary
+	var layers_v: Variant = sb.get("ecology_layers", {})
+	if layers_v is Dictionary:
+		return (layers_v as Dictionary).duplicate(true)
+	return {}
+
+
+## Hard anti-regression world-atlas exclusion check for GDScript callers:
+## strictly rejects ALL 5 capitals, ALL 9 towns, ALL 7 postroads (with verge
+## safety buffer), and ALL 2 rivers (with bank safety buffer).
+static func is_point_excluded_by_atlas(
+	point: Vector2,
+	atlas: Dictionary,
+	layer_name: String = "canopy",
+	margin_m: float = 0.0
+) -> bool:
+	var pad: float = maxf(margin_m, 0.0)
+	for site_v: Variant in (atlas.get("sites", []) as Array):
+		if not (site_v is Dictionary):
+			continue
+		var site: Dictionary = site_v as Dictionary
+		var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+		var radius: float = float(site.get("radius_m", 0.0)) + pad
+		if point.distance_squared_to(center) <= radius * radius:
+			return true
+	var road_extra: float = maxf(ECO_ROAD_CANOPY_M if layer_name == "canopy" else ECO_ROAD_CORRIDOR_M, pad)
+	for road_v: Variant in (atlas.get("roads", []) as Array):
+		if not (road_v is Dictionary):
+			continue
+		var road: Dictionary = road_v as Dictionary
+		var pts: Array = road.get("points", []) as Array
+		var half_w: float = 0.5 * float(road.get("width_m", 8.0)) + road_extra
+		for i in range(1, pts.size()):
+			var pa_a: Array = pts[i - 1] as Array
+			var pb_a: Array = pts[i] as Array
+			var pa := Vector2(float(pa_a[0]), float(pa_a[1]))
+			var pb := Vector2(float(pb_a[0]), float(pb_a[1]))
+			var closest := Geometry2D.get_closest_point_to_segment(point, pa, pb)
+			if point.distance_squared_to(closest) <= half_w * half_w:
+				return true
+	var river_extra: float = maxf(1.5, pad)
+	for river_v: Variant in (atlas.get("rivers", []) as Array):
+		if not (river_v is Dictionary):
+			continue
+		var river: Dictionary = river_v as Dictionary
+		var pts: Array = river.get("points", []) as Array
+		var half_w: float = 0.5 * float(river.get("width_m", 32.0)) + river_extra
+		for i in range(1, pts.size()):
+			var pa_a: Array = pts[i - 1] as Array
+			var pb_a: Array = pts[i] as Array
+			var pa := Vector2(float(pa_a[0]), float(pa_a[1]))
+			var pb := Vector2(float(pb_a[0]), float(pb_a[1]))
+			var closest := Geometry2D.get_closest_point_to_segment(point, pa, pb)
+			if point.distance_squared_to(closest) <= half_w * half_w:
+				return true
+	return false
 

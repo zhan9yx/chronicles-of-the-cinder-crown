@@ -55,8 +55,23 @@ const GROVE_NOISE_SALT: u64 = 0x51a7_c001_0000_0101;
 /// Dedicated deterministic hash salt for secondary understory/edge noise.
 const EDGE_NOISE_SALT: u64 = 0x51a7_c001_0000_0102;
 
+/// Dedicated deterministic hash salt for multi-scale Voronoi grove cell clustering.
+const VORONOI_GROVE_SALT: u64 = 0x51a7_c001_0000_0103;
+
 /// Strict maximum terrain slope in degrees for canopy trees (`> 38 deg` cliffs reject trees).
 pub const CANOPY_MAX_SLOPE_DEG: f32 = 38.0;
+
+/// Minimum road carriageway clearance margin in meters for all wilderness habitat layers.
+pub const ATLAS_ROAD_SAFETY_MARGIN_M: f64 = 2.5;
+
+/// Minimum road carriageway clearance margin in meters for tall canopy trees.
+pub const ATLAS_ROAD_CANOPY_MARGIN_M: f64 = 6.0;
+
+/// Minimum river bank clearance margin in meters beyond half-channel width.
+pub const ATLAS_RIVER_SAFETY_MARGIN_M: f64 = 1.5;
+
+/// Minimum dry elevation freeboard above sea level (`y = 0.0 m`) or river water surface.
+pub const WATER_FREEBOARD_MARGIN_M: f64 = 0.35;
 
 /// Minimum root embedment depth in meters (`0.08 m`).
 pub const DEFAULT_MIN_ROOT_EMBED_M: f64 = 0.08;
@@ -70,100 +85,673 @@ pub const SNOW_TREE_MIN_ELEVATION_M: f64 = 140.0;
 /// Returns `true` if a catalog flora ID represents a winter/snow/rime/frost conifer species.
 pub fn is_snow_laden_species(entry_id: &str) -> bool {
     let low = entry_id.to_ascii_lowercase();
-    low.contains("snow") || low.contains("rime") || low.contains("frost") || low.contains("winter")
+    low.contains("snow")
+        || low.contains("rime")
+        || low.contains("frost")
+        || low.contains("winter")
+        || low.contains("icicle")
 }
 
 // ---------------------------------------------------------------------------
-// Verified Real Catalog Species Pools (aligned with seed_terrain_streamer.gd)
+// 12 Canonical Sub-Biomes & Verified Zero-Matte Baked Catalog Species Palettes
+// ---------------------------------------------------------------------------
+
+/// All 12 canonical wilderness sub-biomes aligned with `godot/data/full_catalog_biome_rules.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum HabitatSubBiome {
+    BirchSunlitGrove = 0,
+    AncientDensePinewood = 1,
+    MistfenWillowMire = 2,
+    HighlandWindsweptLarch = 3,
+    AlpineFrostRidge = 4,
+    CinderCharredThicket = 5,
+    CoastalSaltmarshHarbor = 6,
+    SteppeWindgrassPlateau = 7,
+    AmberCanyonBadlands = 8,
+    DawncrestAlluvialFarmland = 9,
+    UnderdarkMyceliumCavern = 10,
+    DeepwellSaltKarstDarkriver = 11,
+}
+
+impl HabitatSubBiome {
+    pub const ALL: &'static [HabitatSubBiome] = &[
+        HabitatSubBiome::BirchSunlitGrove,
+        HabitatSubBiome::AncientDensePinewood,
+        HabitatSubBiome::MistfenWillowMire,
+        HabitatSubBiome::HighlandWindsweptLarch,
+        HabitatSubBiome::AlpineFrostRidge,
+        HabitatSubBiome::CinderCharredThicket,
+        HabitatSubBiome::CoastalSaltmarshHarbor,
+        HabitatSubBiome::SteppeWindgrassPlateau,
+        HabitatSubBiome::AmberCanyonBadlands,
+        HabitatSubBiome::DawncrestAlluvialFarmland,
+        HabitatSubBiome::UnderdarkMyceliumCavern,
+        HabitatSubBiome::DeepwellSaltKarstDarkriver,
+    ];
+
+    pub const fn id_str(self) -> &'static str {
+        match self {
+            HabitatSubBiome::BirchSunlitGrove => "birch_sunlit_grove",
+            HabitatSubBiome::AncientDensePinewood => "ancient_dense_pinewood",
+            HabitatSubBiome::MistfenWillowMire => "mistfen_willow_mire",
+            HabitatSubBiome::HighlandWindsweptLarch => "highland_windswept_larch",
+            HabitatSubBiome::AlpineFrostRidge => "alpine_frost_ridge",
+            HabitatSubBiome::CinderCharredThicket => "cinder_charred_thicket",
+            HabitatSubBiome::CoastalSaltmarshHarbor => "coastal_saltmarsh_harbor",
+            HabitatSubBiome::SteppeWindgrassPlateau => "steppe_windgrass_plateau",
+            HabitatSubBiome::AmberCanyonBadlands => "amber_canyon_badlands",
+            HabitatSubBiome::DawncrestAlluvialFarmland => "dawncrest_alluvial_farmland",
+            HabitatSubBiome::UnderdarkMyceliumCavern => "underdark_mycelium_cavern",
+            HabitatSubBiome::DeepwellSaltKarstDarkriver => "deepwell_salt_karst_darkriver",
+        }
+    }
+}
+
+/// Per-sub-biome wilderness density and multi-scale Voronoi grove clustering profile.
+#[derive(Debug, Clone, Copy)]
+struct SubBiomeWildProfile {
+    canopy_base: f64,
+    sapling_base: f64,
+    shrub_base: f64,
+    grass_base: f64,
+    wildflower_base: f64,
+    boulder_base: f64,
+    grove_cell_m: f64,
+    glade_floor: f64,
+    max_canopy_elev_m: f64,
+}
+
+const fn sub_biome_wild_profile(sub: HabitatSubBiome) -> SubBiomeWildProfile {
+    match sub {
+        HabitatSubBiome::BirchSunlitGrove => SubBiomeWildProfile {
+            canopy_base: 0.60,
+            sapling_base: 0.24,
+            shrub_base: 0.44,
+            grass_base: 0.80,
+            wildflower_base: 0.068,
+            boulder_base: 0.075,
+            grove_cell_m: 44.0,
+            glade_floor: 0.34,
+            max_canopy_elev_m: 158.0,
+        },
+        HabitatSubBiome::AncientDensePinewood => SubBiomeWildProfile {
+            canopy_base: 0.78,
+            sapling_base: 0.30,
+            shrub_base: 0.52,
+            grass_base: 0.76,
+            wildflower_base: 0.036,
+            boulder_base: 0.11,
+            grove_cell_m: 52.0,
+            glade_floor: 0.48,
+            max_canopy_elev_m: 175.0,
+        },
+        HabitatSubBiome::MistfenWillowMire => SubBiomeWildProfile {
+            canopy_base: 0.52,
+            sapling_base: 0.22,
+            shrub_base: 0.56,
+            grass_base: 0.86,
+            wildflower_base: 0.056,
+            boulder_base: 0.065,
+            grove_cell_m: 38.0,
+            glade_floor: 0.32,
+            max_canopy_elev_m: 145.0,
+        },
+        HabitatSubBiome::HighlandWindsweptLarch => SubBiomeWildProfile {
+            canopy_base: 0.44,
+            sapling_base: 0.20,
+            shrub_base: 0.46,
+            grass_base: 0.74,
+            wildflower_base: 0.052,
+            boulder_base: 0.16,
+            grove_cell_m: 48.0,
+            glade_floor: 0.28,
+            max_canopy_elev_m: 205.0,
+        },
+        HabitatSubBiome::AlpineFrostRidge => SubBiomeWildProfile {
+            canopy_base: 0.28,
+            sapling_base: 0.16,
+            shrub_base: 0.34,
+            grass_base: 0.50,
+            wildflower_base: 0.048,
+            boulder_base: 0.22,
+            grove_cell_m: 56.0,
+            glade_floor: 0.20,
+            max_canopy_elev_m: 245.0,
+        },
+        HabitatSubBiome::CinderCharredThicket => SubBiomeWildProfile {
+            canopy_base: 0.22,
+            sapling_base: 0.12,
+            shrub_base: 0.32,
+            grass_base: 0.40,
+            wildflower_base: 0.018,
+            boulder_base: 0.26,
+            grove_cell_m: 46.0,
+            glade_floor: 0.22,
+            max_canopy_elev_m: 225.0,
+        },
+        HabitatSubBiome::CoastalSaltmarshHarbor => SubBiomeWildProfile {
+            canopy_base: 0.36,
+            sapling_base: 0.16,
+            shrub_base: 0.44,
+            grass_base: 0.74,
+            wildflower_base: 0.038,
+            boulder_base: 0.15,
+            grove_cell_m: 42.0,
+            glade_floor: 0.24,
+            max_canopy_elev_m: 140.0,
+        },
+        HabitatSubBiome::SteppeWindgrassPlateau => SubBiomeWildProfile {
+            canopy_base: 0.20,
+            sapling_base: 0.12,
+            shrub_base: 0.40,
+            grass_base: 0.86,
+            wildflower_base: 0.068,
+            boulder_base: 0.11,
+            grove_cell_m: 64.0,
+            glade_floor: 0.14,
+            max_canopy_elev_m: 168.0,
+        },
+        HabitatSubBiome::AmberCanyonBadlands => SubBiomeWildProfile {
+            canopy_base: 0.18,
+            sapling_base: 0.10,
+            shrub_base: 0.38,
+            grass_base: 0.48,
+            wildflower_base: 0.026,
+            boulder_base: 0.22,
+            grove_cell_m: 58.0,
+            glade_floor: 0.16,
+            max_canopy_elev_m: 185.0,
+        },
+        HabitatSubBiome::DawncrestAlluvialFarmland => SubBiomeWildProfile {
+            canopy_base: 0.30,
+            sapling_base: 0.16,
+            shrub_base: 0.40,
+            grass_base: 0.84,
+            wildflower_base: 0.072,
+            boulder_base: 0.06,
+            grove_cell_m: 50.0,
+            glade_floor: 0.22,
+            max_canopy_elev_m: 145.0,
+        },
+        HabitatSubBiome::UnderdarkMyceliumCavern => SubBiomeWildProfile {
+            canopy_base: 0.68,
+            sapling_base: 0.28,
+            shrub_base: 0.56,
+            grass_base: 0.78,
+            wildflower_base: 0.060,
+            boulder_base: 0.14,
+            grove_cell_m: 34.0,
+            glade_floor: 0.44,
+            max_canopy_elev_m: 140.0,
+        },
+        HabitatSubBiome::DeepwellSaltKarstDarkriver => SubBiomeWildProfile {
+            canopy_base: 0.38,
+            sapling_base: 0.18,
+            shrub_base: 0.42,
+            grass_base: 0.60,
+            wildflower_base: 0.036,
+            boulder_base: 0.20,
+            grove_cell_m: 40.0,
+            glade_floor: 0.26,
+            max_canopy_elev_m: 140.0,
+        },
+    }
+}
+
+/// Resolve the owning canonical [`HabitatSubBiome`] at world `(wx, wz)`.
+pub fn resolve_habitat_sub_biome(
+    wx: f64,
+    wz: f64,
+    macro_sample: &MacroSample,
+    zone_opt: Option<&HabitatZoneSpec>,
+) -> HabitatSubBiome {
+    if let Some(zone) = zone_opt {
+        let b = zone.biome.to_ascii_lowercase();
+        if b.contains("mycelium") || b.contains("underdark") {
+            return HabitatSubBiome::UnderdarkMyceliumCavern;
+        }
+        if b.contains("karst") || b.contains("deepwell") {
+            return HabitatSubBiome::DeepwellSaltKarstDarkriver;
+        }
+        if b.contains("cinder") || b.contains("volcanic") || b.contains("basalt") {
+            return HabitatSubBiome::CinderCharredThicket;
+        }
+        if b.contains("canyon") || b.contains("badland") || b.contains("mesa") || b.contains("arid") || b.contains("desert") {
+            return HabitatSubBiome::AmberCanyonBadlands;
+        }
+        if b.contains("marsh") || b.contains("mistfen") || b.contains("willow") || b.contains("river") || b.contains("riparian") {
+            return HabitatSubBiome::MistfenWillowMire;
+        }
+        if b.contains("frost") || b.contains("snow") || (b.contains("alpine") && macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M) {
+            return HabitatSubBiome::AlpineFrostRidge;
+        }
+        if b.contains("larch") || b.contains("foothill") || b.contains("highland") || b.contains("pine_highland") {
+            return HabitatSubBiome::HighlandWindsweptLarch;
+        }
+        if b.contains("pinewood") || b.contains("taiga") || b.contains("eastmere_woods") {
+            return HabitatSubBiome::AncientDensePinewood;
+        }
+        if b.contains("birch") || b.contains("silverwood") || b.contains("whispering_forest") || b.contains("forest") {
+            return HabitatSubBiome::BirchSunlitGrove;
+        }
+        if b.contains("coastal") || b.contains("harbor") || b.contains("saltmarsh") {
+            return HabitatSubBiome::CoastalSaltmarshHarbor;
+        }
+        if b.contains("steppe") || b.contains("prairie") || b.contains("windgrass") {
+            return HabitatSubBiome::SteppeWindgrassPlateau;
+        }
+        if b.contains("farm") || b.contains("orchard") || b.contains("alluvial") || b.contains("meadow") || b.contains("garden") {
+            return HabitatSubBiome::DawncrestAlluvialFarmland;
+        }
+    }
+
+    let inf = crate::world_gen::atlas::influence(wx, wz);
+    match inf.belt_id {
+        "silverwoods" => return HabitatSubBiome::BirchSunlitGrove,
+        "eastmere_woods" => return HabitatSubBiome::AncientDensePinewood,
+        "mist_marsh" => return HabitatSubBiome::MistfenWillowMire,
+        "white_horn_foothills" => {
+            return if macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M {
+                HabitatSubBiome::AlpineFrostRidge
+            } else {
+                HabitatSubBiome::HighlandWindsweptLarch
+            };
+        }
+        "snow_divide" | "white_horn_range" => return HabitatSubBiome::AlpineFrostRidge,
+        "red_mesa" => return HabitatSubBiome::AmberCanyonBadlands,
+        "copper_uplands" => {
+            return if macro_sample.lithology == LithologyId::Basalt {
+                HabitatSubBiome::CinderCharredThicket
+            } else {
+                HabitatSubBiome::AmberCanyonBadlands
+            };
+        }
+        "wind_grassland" | "windscar_prairie" => return HabitatSubBiome::SteppeWindgrassPlateau,
+        "alluvial" | "windward_meadows" | "eastmere_lowlands" => {
+            return HabitatSubBiome::DawncrestAlluvialFarmland;
+        }
+        "coastal_bay" => return HabitatSubBiome::CoastalSaltmarshHarbor,
+        "deepwell_mycelium" => return HabitatSubBiome::UnderdarkMyceliumCavern,
+        "deepwell_karst" => return HabitatSubBiome::DeepwellSaltKarstDarkriver,
+        _ => {}
+    }
+
+    if macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M {
+        HabitatSubBiome::AlpineFrostRidge
+    } else if macro_sample.wetness >= 0.65 {
+        HabitatSubBiome::MistfenWillowMire
+    } else if macro_sample.lithology == LithologyId::Basalt {
+        HabitatSubBiome::CinderCharredThicket
+    } else if macro_sample.lithology == LithologyId::Sandstone && macro_sample.wetness < 0.30 {
+        HabitatSubBiome::AmberCanyonBadlands
+    } else if macro_sample.lithology == LithologyId::CoastalCliff {
+        HabitatSubBiome::CoastalSaltmarshHarbor
+    } else if macro_sample.elevation >= 78.0 {
+        HabitatSubBiome::HighlandWindsweptLarch
+    } else if macro_sample.lithology == LithologyId::Shale && macro_sample.wetness < 0.42 {
+        HabitatSubBiome::SteppeWindgrassPlateau
+    } else if macro_sample.lithology == LithologyId::Alluvium && macro_sample.wetness < 0.56 {
+        HabitatSubBiome::DawncrestAlluvialFarmland
+    } else {
+        HabitatSubBiome::BirchSunlitGrove
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Verified Zero-Matte Baked Catalog Species Pools (All 12 Sub-Biomes x 4 Layers)
 // ---------------------------------------------------------------------------
 
 /// Green coastal/montane conifers & slender highland trees for spring low/mid-altitude slopes (`y < 140 m`).
 const TREE_POOL_PINE_HIGHLAND: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
     "c10_alp_twin_trunk_black_pine",
+    "c10_alp_windbent_slant_larch",
+    "eco_can_scots_pine_windswept_crown",
+    "eco_can_spruce_conifer_tiered_tall",
+    "c10_alp_wind_twisted_ermans_birch",
+    "c10_alp_ridge_lightning_pine",
     "c10_bir_towering_silver_poplar",
     "c10_bir_twin_trunk_silverbirch",
-    "c10_bir_vine_draped_ancient_elm",
 ];
 
 /// High-altitude snow-laden alpine conifers strictly gated to `y >= SNOW_TREE_MIN_ELEVATION_M` (`140 m`).
 const TREE_POOL_ALPINE_SNOW: &[&str] = &[
-    "c10_alp_cliff_welcome_pine",
-    "c1_flora_winter_snowladen_larch",
     "c5_flr_winter_rime_snow_spruce",
+    "eco_can_snow_laden_fir_boughs",
+    "c1_flora_winter_snowladen_larch",
     "c10_alp_heavy_snow_tower_fir",
+    "c10_alp_rime_silver_spruce",
+    "c10_alp_hoarfrost_jade_white_pine",
     "c10_alp_snowcap_ironthorn_cypress",
+    "c10_alp_cliff_welcome_pine",
 ];
 
-/// Cohesive spring/summer broadleaf forest species (autumn maples excluded from default spring stands).
-const TREE_POOL_BROADLEAF_FOREST: &[&str] = &[
+/// Sunlit birch, poplar, cherry, oak & mossy woodland broadleaf species.
+const TREE_POOL_BIRCH_SUNLIT: &[&str] = &[
+    "c10_bir_buttress_giant_whitebirch",
+    "c10_bir_twin_trunk_silverbirch",
+    "eco_can_birch_grove_slender_clump",
+    "c10_bir_towering_silver_poplar",
+    "c10_bir_verdant_tulip_poplar",
+    "c1_flora_summer_canopy_white_oak",
+    "c10_bir_mossy_old_beech_tree",
+    "c10_bir_fruited_wild_cherry_tree",
+    "c5_flr_golden_ginkgo_fan_canopy",
+    "c5_flr_spring_blossom_cherry_tree",
+];
+
+/// Ancient dense pinewood, mossy beech, ancient oak, vine elm & towering deadwood snags.
+const TREE_POOL_ANCIENT_PINEWOOD: &[&str] = &[
+    "eco_can_spruce_conifer_tiered_tall",
+    "eco_can_scots_pine_windswept_crown",
+    "c10_alp_twin_trunk_black_pine",
     "c10_bir_mossy_old_beech_tree",
     "c10_bir_tiered_canopy_ancient_oak",
-    "c10_bir_buttress_giant_whitebirch",
     "c10_bir_vine_draped_ancient_elm",
-    "c10_bir_twin_trunk_silverbirch",
+    "c10_bir_woodedge_crooked_locust",
+    "eco_can_mossy_deadwood_snag_tall",
 ];
 
 const TREE_POOL_COASTAL_HEADLAND: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
+    "c10_cst_mangrove_stilted_grove",
+    "c10_cst_windbent_coastal_palm",
     "c10_alp_twin_trunk_black_pine",
     "c1_flora_summer_canopy_white_oak",
-    "c10_bir_mossy_old_beech_tree",
+    "c9_har_oldvine_blood_orange",
+    "c7_life_crisp_red_apple_tree",
 ];
 
-const TREE_POOL_MEADOW: &[&str] = &[
+const TREE_POOL_MEADOW_ORCHARD: &[&str] = &[
     "c1_flora_summer_canopy_white_oak",
+    "c6_home_red_apple_tree",
+    "c7_life_early_sweet_cherry_tree",
+    "eco_can_orchard_apple_tree_gnarled",
     "c10_bir_tiered_canopy_ancient_oak",
-    "c10_bir_mossy_old_beech_tree",
+    "c10_bir_fruited_wild_cherry_tree",
+    "c5_flr_golden_ginkgo_fan_canopy",
+];
+
+const TREE_POOL_STEPPE_COPSE: &[&str] = &[
+    "eco_can_scots_pine_windswept_crown",
+    "c10_bir_woodedge_crooked_locust",
+    "c10_bir_golden_autumn_sugar_maple",
     "c6_home_red_apple_tree",
 ];
 
-const TREE_POOL_RIPARIAN: &[&str] = &[
+const TREE_POOL_RIPARIAN_MIRE: &[&str] = &[
     "c10_bir_waterside_weeping_willow",
+    "eco_can_wetland_willow_roots_dry_bank",
     "c10_bir_mossy_old_beech_tree",
+    "c10_bir_vine_draped_ancient_elm",
+    "c10_bir_verdant_tulip_poplar",
     "c1_flora_summer_canopy_white_oak",
 ];
 
-/// Woody understory shrubs (high-saturation hydrangeas and bloom bushes strictly segregated to `WILDFLOWER_POOL`).
-const SHRUB_POOL_FOREST_EDGE: &[&str] = &[
+const TREE_POOL_CANYON_BADLANDS: &[&str] = &[
+    "c10_dsv_twisted_golden_poplar",
+    "c10_dsv_fruiting_date_palm_clump",
+    "c10_alp_cliff_welcome_pine",
+];
+
+const TREE_POOL_CINDER_VOLCANIC: &[&str] = &[
+    "c10_dsv_ash_charred_snag_trunk",
+    "eco_can_volcanic_ash_charred_snag",
+    "c10_alp_ridge_lightning_pine",
+];
+
+const TREE_POOL_UNDERDARK_MYCELIUM: &[&str] = &[
+    "c1_flora_azure_spore_parasol_fungus",
+    "c10_udk_fungi_cyan_canopy_shroom",
+    "c10_udk_fungi_twin_violet_cap_tree",
+    "c10_udk_fungi_spiral_goldvein_shroom",
+];
+
+const TREE_POOL_DEEPWELL_KARST: &[&str] = &[
+    "c10_udk_karst_stalagmite_pillar",
+    "c10_udk_cryst_moonwhite_radial_spray",
+    "c10_udk_cryst_fluorite_hex_prism",
+    "c1_flora_mithril_quartz_crystal_spire",
+];
+
+/// Layer 2 saplings & young grove clusters per sub-biome.
+const SAPLING_POOL_BROADLEAF: &[&str] = &[
+    "eco_can_broadleaf_edge_sapling_trio",
+    "c10_bir_whitebirch_sapling_thicket",
+    "eco_can_birch_grove_slender_clump",
+    "c10_bir_fruited_wild_cherry_tree",
+];
+
+const SAPLING_POOL_HIGHLAND: &[&str] = &[
+    "eco_can_scots_pine_windswept_crown",
+    "c10_alp_cliff_welcome_pine",
+    "c10_alp_windbent_slant_larch",
+    "c10_alp_wind_twisted_ermans_birch",
+];
+
+const SAPLING_POOL_ALPINE_SNOW: &[&str] = &[
+    "eco_can_frosted_pine_sapling_cluster",
+    "eco_can_alpine_krummholz_dwarf_pine",
+    "c1_flora_winter_snowladen_larch",
+    "eco_can_snow_laden_fir_boughs",
+];
+
+/// Layer 2 shrubs + Layer 4 forest-floor deadwood, fallen logs, mossy stumps & mossy rocks.
+const SHRUB_POOL_BIRCH_EDGE: &[&str] = &[
     "c10_bir_hazelnut_broadleaf_shrub",
     "c10_bir_wild_briar_rose_hedge",
-    "c10_bir_broadleaf_wood_fern_clump",
+    "c10_bir_viburnum_white_bloom_shrub",
+    "c10_bir_blueberry_fruiting_bush",
+    "c10_bir_woodshade_honeysuckle_bush",
+    "c10_bir_witch_hazel_flower_clump",
+    "eco_can_bramble_blackberry_thicket",
+    "c10_bir_mossy_fallen_birch_log",
+    "c10_bir_ivy_wrapped_tree_stump",
+    "c10_bir_forest_floor_moss_boulder",
+];
+
+const SHRUB_POOL_ANCIENT_PINE: &[&str] = &[
+    "c10_bir_purple_elderberry_thicket",
+    "c10_bir_amber_barberry_thicket",
+    "c10_bir_red_twig_dogwood_shrub",
+    "c10_bir_hazelnut_broadleaf_shrub",
+    "eco_can_bramble_blackberry_thicket",
+    "c10_bir_fungi_rotting_wood_stump",
+    "c5_flr_mossy_buttress_ancient_stump",
+    "eco_can_hollow_stump_sprout_cluster",
+    "c10_bir_mossy_fallen_birch_log",
+    "c10_bir_forest_floor_moss_boulder",
 ];
 
 const SHRUB_POOL_STREAMSIDE: &[&str] = &[
     "c10_bir_broadleaf_wood_fern_clump",
     "c5_flr_streamside_cattail_reed_bed",
+    "eco_can_cattail_sedge_reed_clump",
+    "c10_bir_red_twig_dogwood_shrub",
+    "c10_bir_purple_elderberry_thicket",
+    "c10_bir_hazelnut_broadleaf_shrub",
+    "c10_bir_mossy_fallen_birch_log",
+    "c10_bir_forest_floor_moss_boulder",
+];
+
+const SHRUB_POOL_HIGHLAND_ALPINE: &[&str] = &[
+    "c10_alp_highland_rhododendron",
+    "c10_alp_tundra_purple_heather",
+    "c10_alp_hardy_thorn_scrub",
+    "c10_alp_creeping_alpine_juniper",
+    "eco_can_highland_heather_gorse_patch",
+    "eco_can_juniper_low_rock_shrub",
     "c10_bir_hazelnut_broadleaf_shrub",
 ];
 
-const SHRUB_POOL_ALPINE_SCREE: &[&str] = &[
-    "c10_bir_hazelnut_broadleaf_shrub",
-    "c10_bir_broadleaf_wood_fern_clump",
+const SHRUB_POOL_ALPINE_SNOW: &[&str] = &[
+    "eco_can_alpine_krummholz_dwarf_pine",
+    "c10_alp_snow_redberry_shrub",
+    "c10_alp_frostleaf_lingonberry",
+    "c10_alp_creeping_alpine_juniper",
+    "c10_alp_tundra_purple_heather",
+    "c10_alp_hardy_thorn_scrub",
 ];
 
-/// Non-flowering groundcover sward & ferns (`bluebell` strictly segregated to `WILDFLOWER_POOL`).
-const GRASS_POOL_DRY: &[&str] = &[
+const SHRUB_POOL_COASTAL: &[&str] = &[
+    "eco_can_coastal_sea_buckthorn_windbent",
+    "c10_cst_saltbush_scrub_ledge",
+    "c10_cst_swaying_seareed_clump",
+    "eco_can_cattail_sedge_reed_clump",
+    "c7_life_tender_green_tea_bush",
+];
+
+const SHRUB_POOL_STEPPE: &[&str] = &[
+    "eco_can_steppe_sagebrush_tussock_group",
+    "eco_can_juniper_low_rock_shrub",
+    "eco_can_highland_heather_gorse_patch",
+    "c10_bir_viburnum_white_bloom_shrub",
+    "eco_can_hawthorn_hedgerow_dense",
+];
+
+const SHRUB_POOL_CANYON: &[&str] = &[
+    "c10_dsv_dune_columnar_cactus",
+    "c10_dsv_desert_tamarisk_thicket",
+    "c10_dsv_camelthorn_scrub_patch",
+    "c10_dsv_cliff_draped_bramble_bush",
+    "c10_dsv_red_earth_white_thorn",
+    "eco_can_steppe_sagebrush_tussock_group",
+];
+
+const SHRUB_POOL_VOLCANIC: &[&str] = &[
+    "eco_can_volcanic_pioneer_fern_cinder",
+    "c10_dsv_fire_moss_basalt_boulder",
+    "c10_dsv_cliff_draped_bramble_bush",
+    "c1_flora_cinnabar_ember_crystal_node",
+];
+
+const SHRUB_POOL_FARMLAND: &[&str] = &[
+    "eco_can_hawthorn_hedgerow_dense",
+    "eco_can_farmland_stone_hedge_corner",
+    "c5_flr_wild_blackberry_bramble_hedge",
+    "c10_bir_wild_briar_rose_hedge",
+    "c10_bir_hazelnut_broadleaf_shrub",
+];
+
+const SHRUB_POOL_UNDERDARK: &[&str] = &[
+    "c10_udk_fungi_lantern_glow_cluster",
+    "c10_udk_fungi_hanging_spore_vine",
+    "c10_udk_fungi_mist_puffball_mound",
+    "c10_udk_fungi_speckled_jelly_cap",
+    "c10_udk_fungi_mycelium_root_rock",
+];
+
+/// Layer 3 non-flowering groundcover sward, ferns, tussock grass & moss pads.
+const GRASS_POOL_WOODLAND: &[&str] = &[
     "c10_bir_clover_wildflower_sward",
     "c10_bir_broadleaf_wood_fern_clump",
+    "c10_bir_fiddlehead_plume_fern",
+    "c10_bir_leaf_litter_seedpod_mat",
+    "eco_can_woodland_fern_moss_mound",
 ];
 
+/// Weighted riparian groundcover keeping wood fern and streamside cattail prominent (`v05_habitat` contract).
 const GRASS_POOL_RIPARIAN: &[&str] = &[
     "c10_bir_broadleaf_wood_fern_clump",
     "c5_flr_streamside_cattail_reed_bed",
+    "c10_bir_broadleaf_wood_fern_clump",
+    "c5_flr_streamside_cattail_reed_bed",
+    "c10_bir_creekbank_sweetflag_clump",
+    "c1_flora_mistfen_glow_cattail_reed",
+    "eco_can_cattail_sedge_reed_clump",
+    "c10_bir_fiddlehead_plume_fern",
 ];
 
-const WILDFLOWER_POOL: &[&str] = &[
+const GRASS_POOL_HIGHLAND: &[&str] = &[
+    "c10_alp_coldwind_tussock_grass",
+    "c10_alp_highland_red_moss_meadow",
+    "c10_alp_snowmelt_green_moss_pad",
+    "c10_bir_clover_wildflower_sward",
+];
+
+const GRASS_POOL_COASTAL: &[&str] = &[
+    "eco_can_dune_marram_grass_tuft_cluster",
+    "c10_cst_dune_marram_tuft",
+    "c10_cst_swaying_seareed_clump",
+    "eco_can_cattail_sedge_reed_clump",
+];
+
+const GRASS_POOL_STEPPE: &[&str] = &[
+    "c10_alp_coldwind_tussock_grass",
+    "c10_bir_clover_wildflower_sward",
+    "c1_flora_highland_barley_sheaf_patch",
+];
+
+const GRASS_POOL_CANYON: &[&str] = &[
+    "eco_can_dune_marram_grass_tuft_cluster",
+    "c10_dsv_red_earth_white_thorn",
+    "c10_dsv_camelthorn_scrub_patch",
+];
+
+const GRASS_POOL_VOLCANIC: &[&str] = &[
+    "c10_dsv_fire_moss_basalt_boulder",
+    "eco_can_volcanic_pioneer_fern_cinder",
+    "c10_alp_highland_red_moss_meadow",
+];
+
+const GRASS_POOL_UNDERDARK: &[&str] = &[
+    "c10_udk_fungi_azure_moss_carpet",
+    "c10_udk_fungi_coral_jade_tuft",
+    "c7_life_crevice_glow_mushroom",
+];
+
+/// Layer 3 wildflowers & forest fungi segregated by biome.
+const WILDFLOWER_POOL_TEMPERATE: &[&str] = &[
     "c10_bir_bluebell_meadow_tuft",
+    "c10_bir_glade_white_daisy_patch",
+    "c10_bir_marigold_dandelion_tuft",
+    "c10_bir_mottled_saxifrage_rosette",
     "c1_flora_dawn_briar_rose_bush",
     "c10_bir_hydrangea_bloom_shrub",
+    "c1_flora_moonlight_orchid_clump",
+    "c1_flora_amber_chanterelle_cluster",
 ];
 
-/// Ordinary scree/talus boulder pool (strictly `<= 3.0 m` real span; giant `> 3.0 m` outcrops such as
-/// `c8_lnd_basalt_pillar_cluster` and `c8_lnd_boulder_windbreak_hollow` are permanently banned here!).
+const WILDFLOWER_POOL_MIRE: &[&str] = &[
+    "c3_mf_flora_ghost_orchid_indigo_cluster",
+    "c1_flora_moonlight_orchid_clump",
+    "c10_bir_bluebell_meadow_tuft",
+    "c9_har_azure_nightglow_mushroom",
+    "mc_node_luminous_herb_cluster",
+];
+
+const WILDFLOWER_POOL_ALPINE: &[&str] = &[
+    "c10_alp_edelweiss_tuft",
+    "c5_flr_alpine_edelweiss_moss_outcrop",
+    "c10_alp_iceedge_globeflower",
+    "c10_alp_crevice_snow_lotus",
+];
+
+const WILDFLOWER_POOL_ALPINE_SNOW: &[&str] = &[
+    "c1_flora_frostspine_edelweiss_tuft",
+    "c10_alp_edelweiss_tuft",
+    "c10_alp_iceedge_globeflower",
+    "c5_flr_alpine_edelweiss_moss_outcrop",
+];
+
+const WILDFLOWER_POOL_ARID_VOLCANIC: &[&str] = &[
+    "c9_har_emerald_honey_melon",
+    "c9_har_crimson_sunwarm_pepper",
+    "c10_bir_marigold_dandelion_tuft",
+];
+
+const WILDFLOWER_POOL_UNDERDARK: &[&str] = &[
+    "c9_har_azure_nightglow_mushroom",
+    "c7_life_crevice_glow_mushroom",
+    "mc_node_luminous_herb_cluster",
+];
+
+/// Ordinary scree/talus & forest floor boulder pool (strictly `<= 3.0 m` real span, zero matte_voxel;
+/// giant `> 3.0 m` outcrops such as `c8_lnd_basalt_pillar_cluster` and `c8_lnd_boulder_windbreak_hollow`
+/// are permanently banned here!).
 const BOULDER_POOL_SCREE: &[&str] = &[
     "c10_alp_red_moss_boulder_pile",
-    "c10_alp_wind_eroded_shale_outcrop",
 ];
 
 /// Ordinary forest floor boulder pool (small `0.68 m` boulders safe near trails and clearings).
@@ -172,7 +760,7 @@ const BOULDER_POOL_FOREST: &[&str] = &[
 ];
 
 const ORE_POOL: &[&str] = &[
-    "c10_alp_wind_eroded_shale_outcrop",
+    "c10_alp_red_moss_boulder_pile",
     "c8_lnd_basalt_pillar_cluster",
 ];
 
@@ -462,19 +1050,40 @@ pub fn crown_radius_m(entry_id: &str, scale: f32) -> f64 {
         "c10_bir_buttress_giant_whitebirch"
         | "c5_flr_autumn_crimson_maple_tree"
         | "c10_bir_golden_autumn_sugar_maple"
-        | "c10_bir_waterside_weeping_willow" => 3.45,
+        | "c10_bir_waterside_weeping_willow"
+        | "eco_can_wetland_willow_roots_dry_bank"
+        | "c10_cst_mangrove_stilted_grove" => 3.45,
         "c5_flr_spring_blossom_cherry_tree"
         | "c5_flr_golden_ginkgo_fan_canopy"
-        | "c6_home_red_apple_tree" => 3.25,
-        "c10_alp_cliff_welcome_pine" => 3.20,
+        | "c6_home_red_apple_tree"
+        | "c7_life_early_sweet_cherry_tree"
+        | "eco_can_orchard_apple_tree_gnarled"
+        | "c10_bir_verdant_tulip_poplar"
+        | "c10_dsv_twisted_golden_poplar"
+        | "c10_alp_windbent_slant_larch" => 3.25,
+        "c10_alp_cliff_welcome_pine" | "eco_can_scots_pine_windswept_crown" => 3.20,
         "c10_alp_twin_trunk_black_pine"
         | "c10_bir_towering_silver_poplar"
-        | "c10_bir_twin_trunk_silverbirch" => 3.10,
-        "c10_bir_vine_draped_ancient_elm" => 3.15,
+        | "c10_bir_twin_trunk_silverbirch"
+        | "eco_can_birch_grove_slender_clump"
+        | "eco_can_spruce_conifer_tiered_tall"
+        | "c10_alp_wind_twisted_ermans_birch" => 3.10,
+        "c10_bir_vine_draped_ancient_elm" | "c10_bir_woodedge_crooked_locust" => 3.15,
         "c1_flora_winter_snowladen_larch"
         | "c5_flr_winter_rime_snow_spruce"
         | "c10_alp_heavy_snow_tower_fir"
-        | "c10_alp_snowcap_ironthorn_cypress" => 3.10,
+        | "c10_alp_rime_silver_spruce"
+        | "c10_alp_hoarfrost_jade_white_pine"
+        | "c10_alp_snowcap_ironthorn_cypress"
+        | "eco_can_snow_laden_fir_boughs" => 3.10,
+        "c10_dsv_ash_charred_snag_trunk"
+        | "eco_can_volcanic_ash_charred_snag"
+        | "eco_can_mossy_deadwood_snag_tall" => 2.10,
+        "c10_cst_windbent_coastal_palm" | "c10_dsv_fruiting_date_palm_clump" => 2.75,
+        "c1_flora_azure_spore_parasol_fungus"
+        | "c10_udk_fungi_cyan_canopy_shroom"
+        | "c10_udk_fungi_twin_violet_cap_tree"
+        | "c10_udk_fungi_spiral_goldvein_shroom" => 2.95,
         _ => 3.25,
     };
     base * f64::from(scale.max(0.1))
@@ -1003,7 +1612,7 @@ impl<'a> CompiledPlanContext<'a> {
         false
     }
 
-    /// Proximity weight `[0.0, 1.0]` to authored natural cliff edges (boosts cliff-toe scree boulders).
+        /// Proximity weight `[0.0, 1.0]` to authored natural cliff edges (boosts cliff-toe scree boulders).
     fn cliff_edge_proximity_01(&self, x: f64, z: f64) -> f64 {
         let mut best = 0.0_f64;
         for seg in &self.cliff_segments {
@@ -1020,6 +1629,89 @@ impl<'a> CompiledPlanContext<'a> {
         }
         best
     }
+}
+
+/// Hard anti-regression world-atlas exclusion oracle: strictly rejects placements inside
+/// ALL 5 capital footprints (when `include_pilot_pad` is `true`, otherwise the 4 non-pilot
+/// capitals rely on atlas radii while Greyharbor relies on `ReliefSitePlan` protected volumes),
+/// ALL 9 town footprints (full `radius_m`, including `town_caravan_crossing`), ALL 7
+/// inter-capital postroad corridors (`width/2 + safety margin`), and ALL rivers (`width/2 + margin`).
+pub fn is_excluded_by_world_atlas(
+    x: f64,
+    z: f64,
+    layer: HabitatLayer,
+    footprint_margin_m: f64,
+    include_pilot_pad: bool,
+) -> bool {
+    let chart = crate::world_gen::atlas::atlas();
+    let m = footprint_margin_m.max(0.0);
+
+    // 1. ALL 5 capitals & ALL 9 towns (`sites[0]` is pilot Greyharbor; `sites[1..]` are 4 capitals + 9 towns).
+    for (idx, site) in chart.sites.iter().enumerate() {
+        if idx == 0 && !include_pilot_pad {
+            continue;
+        }
+        let dx = x - site.x;
+        let dz = z - site.z;
+        let r = site.radius_m + m;
+        if dx * dx + dz * dz <= r * r {
+            return true;
+        }
+    }
+
+    // 2. ALL 7 inter-capital postroad corridors with strict safety margin.
+    let road_extra = match layer {
+        HabitatLayer::CanopyTree => ATLAS_ROAD_CANOPY_MARGIN_M.max(m),
+        _ => ATLAS_ROAD_SAFETY_MARGIN_M.max(m),
+    };
+    for road in &chart.roads {
+        let pad = road.width_m * 0.5 + road_extra;
+        for seg in road.points.windows(2) {
+            if point_to_segment_distance_2d([x, z], seg[0], seg[1]) <= pad {
+                return true;
+            }
+        }
+    }
+
+    // 3. ALL rivers (`copper_run`, `dawnwater`) with bank clearance margin.
+    let river_extra = ATLAS_RIVER_SAFETY_MARGIN_M.max(m);
+    for river in &chart.rivers {
+        let pad = river.width_m * 0.5 + river_extra;
+        for seg in river.points.windows(2) {
+            if point_to_segment_distance_2d([x, z], seg[0], seg[1]) <= pad {
+                return true;
+            }
+        }
+    }
+
+    // 4. Atlas channel/foundation occupancy check.
+    let inf = crate::world_gen::atlas::influence(x, z);
+    if inf.channel > 0.01 {
+        return true;
+    }
+    crate::world_gen::atlas::occupied(x, z, m)
+}
+
+/// Returns `true` if `(x, z)` lies inside an atlas exclusion corridor (settlement, road, or river).
+/// When the caller provides an authored `ReliefSitePlan` with Greyharbor zones, protected volumes,
+/// parcels, or road graph, Greyharbor relies on its exact `ReliefSitePlan` exclusions while all 4
+/// non-pilot capitals, all 9 towns, all 7 postroads, and all 2 rivers remain unconditionally blocked.
+/// When sampling pure wilderness with an empty `ReliefSitePlan`, Greyharbor's full pad is blocked too.
+#[inline]
+fn intrudes_atlas_for_context(
+    ctx: &CompiledPlanContext<'_>,
+    zone_opt: Option<&HabitatZoneSpec>,
+    x: f64,
+    z: f64,
+    layer: HabitatLayer,
+    margin_m: f64,
+) -> bool {
+    let has_custom_site_plan = zone_opt.is_some()
+        || !ctx.zones.is_empty()
+        || !ctx.protected_volumes.is_empty()
+        || !ctx.parcels.is_empty()
+        || !ctx.road_segments.is_empty();
+    is_excluded_by_world_atlas(x, z, layer, margin_m, !has_custom_site_plan)
 }
 
 // ---------------------------------------------------------------------------
@@ -1214,6 +1906,8 @@ fn sample_single_habitat_layer(
 
             let Some(entry_id) = select_species_entry_id(
                 layer,
+                wx,
+                wz,
                 &macro_sample,
                 zone_opt,
                 species_hash,
@@ -1228,7 +1922,8 @@ fn sample_single_habitat_layer(
                 resolve_real_aabb_clearances(layer, &entry_id, scale, &params, asset_metrics);
 
             // Pre-MIS macro static exclusions so invalid candidates inside roads/parcels/protected
-            // volumes never steal priority from valid adjacent roadside/edge instances.
+            // volumes or world-atlas settlements/postroads/rivers never steal priority from valid
+            // adjacent roadside/edge instances.
             let est_y = macro_sample.elevation;
             if ctx.intrudes_parcel(wx, wz, eff_parcel_m)
                 || ctx.intrudes_protected_volume(
@@ -1245,6 +1940,7 @@ fn sample_single_habitat_layer(
                     est_y + inst_h,
                     eff_street_m,
                 )
+                || intrudes_atlas_for_context(ctx, zone_opt, wx, wz, layer, eff_street_m)
                 || ctx.violates_view_corridor(wx, wz, est_y + inst_h, corridor_pad)
             {
                 grid.push(inactive_candidate(gx, gz));
@@ -1328,9 +2024,22 @@ fn sample_single_habitat_layer(
             let soil_depth_m =
                 estimate_soil_depth_m(&cand.macro_sample, hit.material, ground_slope_rad);
 
-            // Strict final slope, elevation, material, and cliff-edge verification.
-            if !passes_grounded_ecology_filter(
+            // Strict final slope, elevation, material, water-freeboard, and cliff-edge verification.
+            let (zone_opt_final, _) = ctx.lookup_zone(cand.wx, cand.wz);
+            let sub_biome_final =
+                resolve_habitat_sub_biome(cand.wx, cand.wz, &cand.macro_sample, zone_opt_final);
+            let atlas_inf_final = crate::world_gen::atlas::influence(cand.wx, cand.wz);
+            let local_water_y = if atlas_inf_final.channel > 0.0 || !atlas_inf_final.river_id.is_empty() {
+                atlas_inf_final.water_m.max(0.0)
+            } else {
+                0.0
+            };
+            if hit.y_m() <= local_water_y + WATER_FREEBOARD_MARGIN_M {
+                continue;
+            }
+            if !passes_grounded_ecology_filter_for_sub_biome(
                 layer,
+                sub_biome_final,
                 hit.y_m(),
                 hit.material,
                 ground_slope_rad,
@@ -1394,6 +2103,7 @@ fn sample_single_habitat_layer(
                 )
                 || ctx.intrudes_parcel(cand.wx, cand.wz, eff_parcel_m)
                 || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, eff_street_m)
+                || intrudes_atlas_for_context(ctx, zone_opt_final, cand.wx, cand.wz, layer, eff_street_m)
                 || ctx.violates_view_corridor(cand.wx, cand.wz, top_y, corridor_pad)
             {
                 continue;
@@ -1542,6 +2252,14 @@ fn sample_mineral_outcrops_with_exclusions(
                     macro_sample.elevation + est_h,
                     street_pad,
                 )
+                || intrudes_atlas_for_context(
+                    &ctx,
+                    None,
+                    wx,
+                    wz,
+                    HabitatLayer::Boulder,
+                    street_pad,
+                )
                 || ctx.violates_view_corridor(wx, wz, macro_sample.elevation + est_h, real_foot_r)
             {
                 grid.push(inactive_candidate(gx, gz));
@@ -1635,6 +2353,14 @@ fn sample_mineral_outcrops_with_exclusions(
                 || ctx.intrudes_protected_volume(cand.wx, cand.wz, placed_y, top_y, real_clear_r)
                 || ctx.intrudes_parcel(cand.wx, cand.wz, real_clear_r)
                 || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, street_pad)
+                || intrudes_atlas_for_context(
+                    &ctx,
+                    None,
+                    cand.wx,
+                    cand.wz,
+                    HabitatLayer::Boulder,
+                    street_pad,
+                )
                 || ctx.violates_view_corridor(cand.wx, cand.wz, top_y, real_foot_r)
             {
                 continue;
@@ -1795,13 +2521,25 @@ fn compute_macro_spawn_probability(
     density_mult: f32,
 ) -> f64 {
     let zone_scale = zone_opt.map(|z| f64::from(z.density_scale.max(0.0))).unwrap_or(1.0);
-    let total_scale = f64::from(density_mult.max(0.0)) * zone_scale
-        * crate::world_gen::atlas::influence(wx, wz).scatter_scale;
+    let atlas_inf = crate::world_gen::atlas::influence(wx, wz);
+    let total_scale = f64::from(density_mult.max(0.0)) * zone_scale * atlas_inf.scatter_scale;
     if total_scale <= 0.0 {
         return 0.0;
     }
 
     let elev = macro_sample.elevation;
+    let local_water_y = if atlas_inf.channel > 0.0 || !atlas_inf.river_id.is_empty() {
+        atlas_inf.water_m.max(0.0)
+    } else {
+        0.0
+    };
+    if elev <= local_water_y + WATER_FREEBOARD_MARGIN_M {
+        return 0.0;
+    }
+
+    let sub_biome = resolve_habitat_sub_biome(wx, wz, macro_sample, zone_opt);
+    let prof = sub_biome_wild_profile(sub_biome);
+
     let m_slope_rad = macro_slope_rad(macro_sample);
     let slope_deg = m_slope_rad.to_degrees() as f64;
     let est_soil = estimate_soil_depth_m(
@@ -1813,11 +2551,16 @@ fn compute_macro_spawn_probability(
     let cliff_mask = f64::from(macro_sample.cliff_mask.clamp(0.0, 1.0));
     let grove_n = grove_cluster_noise(seed, wx, wz);
     let grove_s = smoothstep_f64(0.35, 0.75, grove_n);
+    let voronoi_g = voronoi_grove_cluster_01(seed, wx, wz, prof.grove_cell_m);
+    let clump_s = (0.58 * voronoi_g + 0.42 * grove_s).clamp(0.0, 1.0);
     let edge_n = edge_cluster_noise(seed, wx, wz);
+    // Ecotone woodland-margin ring peaks at intermediate clump values (sunlit glade & forest edge).
+    let ecotone_edge = (1.0 - ((clump_s - 0.44).abs() * 1.9).clamp(0.0, 0.78)).clamp(0.0, 1.0);
 
     match layer {
         HabitatLayer::CanopyTree => {
-            if elev <= 0.4 || elev >= 158.0 {
+            let max_elev = if zone_opt.is_some() { 158.0 } else { prof.max_canopy_elev_m };
+            if elev <= 0.4 || elev >= max_elev {
                 return 0.0;
             }
             if slope_deg > f64::from(CANOPY_MAX_SLOPE_DEG)
@@ -1845,20 +2588,22 @@ fn compute_macro_spawn_probability(
                 (base_rate * grove_mod * f_soil * f_moisture * f_slope * total_scale)
                     .clamp(0.0, 0.95)
             } else {
-                // Outside authored HabitatZoneSpec: wild hillsides follow Spec Section 3.4 directly.
-                let p_biome = match macro_sample.lithology {
-                    LithologyId::Limestone | LithologyId::Sandstone => 0.24,
-                    LithologyId::Alluvium => 0.20,
-                    LithologyId::Granite | LithologyId::Basalt => 0.16,
-                    LithologyId::Shale => 0.15,
-                    LithologyId::CoastalCliff => 0.14,
-                    LithologyId::Scree => 0.0,
+                // Full 12-sub-biome multi-scale Voronoi grove-and-glade canopy curve.
+                let elev_taper = if max_elev > 160.0 {
+                    1.0 - 0.55 * smoothstep_f64(max_elev - 55.0, max_elev, elev)
+                } else {
+                    1.0
                 };
-                (p_biome * grove_s * f_soil * f_moisture * f_slope * total_scale).clamp(0.0, 0.85)
+                let grove_mod = (prof.glade_floor + (1.0 - prof.glade_floor) * clump_s).clamp(0.0, 1.0);
+                let base_rate = (0.58 * prof.canopy_base + 0.34 * prof.canopy_base * prof.canopy_base)
+                    .clamp(0.0, 0.92);
+                (base_rate * grove_mod * f_soil * f_moisture * f_slope * elev_taper * total_scale)
+                    .clamp(0.0, 0.94)
             }
         }
         HabitatLayer::Sapling => {
-            if elev <= 0.5 || elev >= 152.0 {
+            let max_elev = if zone_opt.is_some() { 152.0 } else { prof.max_canopy_elev_m - 6.0 };
+            if elev <= 0.5 || elev >= max_elev {
                 return 0.0;
             }
             if slope_deg > 36.0
@@ -1870,36 +2615,39 @@ fn compute_macro_spawn_probability(
             }
             let f_slope = 1.0 - smoothstep_f64(22.0, 36.0, slope_deg);
             let f_soil = smoothstep_f64(0.12, 0.40, est_soil);
-            let zone_boost = zone_opt
-                .map(|z| {
-                    if z.exclude_trees || z.canopy_target_01 <= 0.0 {
-                        0.0
-                    } else {
-                        0.30 + 0.70 * f64::from(z.canopy_target_01.clamp(0.0, 1.0))
-                    }
-                })
-                .unwrap_or(0.45);
-            if zone_boost <= 0.0 {
-                return 0.0;
+            if let Some(z) = zone_opt {
+                if z.exclude_trees || z.canopy_target_01 <= 0.0 {
+                    return 0.0;
+                }
+                let zone_boost = 0.30 + 0.70 * f64::from(z.canopy_target_01.clamp(0.0, 1.0));
+                let grove_ring = (0.35 + 0.65 * grove_s) * (0.55 + 0.45 * edge_n);
+                (0.11 * zone_boost * grove_ring * f_soil * f_slope * total_scale).clamp(0.0, 0.65)
+            } else {
+                // Understory saplings thrive inside dappled groves and along glade margins.
+                let grove_ring = (0.30 + 0.42 * clump_s + 0.28 * ecotone_edge) * (0.55 + 0.45 * edge_n);
+                (prof.sapling_base * grove_ring * f_soil * f_slope * total_scale).clamp(0.0, 0.72)
             }
-            // Understory saplings thrive in dappled light inside groves and along grove borders.
-            let grove_ring = (0.35 + 0.65 * grove_s) * (0.55 + 0.45 * edge_n);
-            (0.11 * zone_boost * grove_ring * f_soil * f_slope * total_scale).clamp(0.0, 0.65)
         }
         HabitatLayer::Shrub => {
-            if elev <= 0.4 || elev >= 165.0 || slope_deg > 46.0 {
+            let max_elev = if zone_opt.is_some() { 165.0 } else { (prof.max_canopy_elev_m + 18.0).min(260.0) };
+            if elev <= 0.4 || elev >= max_elev || slope_deg > 46.0 {
                 return 0.0;
             }
             let is_scree = macro_sample.lithology == LithologyId::Scree
                 || (cliff_mask >= 0.30 && slope_deg >= 20.0);
-            let is_streamside = wetness >= 0.55;
+            let is_streamside = wetness >= 0.55 || sub_biome == HabitatSubBiome::MistfenWillowMire;
             let f_slope = 1.0 - smoothstep_f64(34.0, 46.0, slope_deg);
 
-            // Edge-cluster preference: denser at forest margins (mid grove_n), streamsides, and scree toes.
-            let edge_affinity = 1.0 - ((grove_n - 0.42).abs() * 1.8).clamp(0.0, 0.75);
-            let mut base = 0.26 * (0.45 + 0.55 * edge_affinity) * (0.45 + 0.55 * edge_n);
+            // Edge-cluster preference: denser at forest margins, streamsides, scrublands, and scree toes.
+            let edge_affinity = if zone_opt.is_some() {
+                1.0 - ((grove_n - 0.42).abs() * 1.8).clamp(0.0, 0.75)
+            } else {
+                ecotone_edge.max(0.45 * clump_s)
+            };
+            let base_coeff = if zone_opt.is_some() { 0.26 } else { prof.shrub_base };
+            let mut base = base_coeff * (0.45 + 0.55 * edge_affinity) * (0.48 + 0.52 * edge_n);
             if is_streamside {
-                base = base.max(0.48) * (1.0 + 0.45 * wetness);
+                base = base.max(0.48) * (1.0 + 0.42 * wetness);
             } else if is_scree {
                 base = base.max(0.32);
             } else if est_soil < 0.08 {
@@ -1908,7 +2656,8 @@ fn compute_macro_spawn_probability(
             (base * f_slope * total_scale).clamp(0.0, 0.88)
         }
         HabitatLayer::GrassClump => {
-            if elev <= 0.35 || elev >= 158.0 {
+            let max_elev = if zone_opt.is_some() { 158.0 } else { (prof.max_canopy_elev_m + 12.0).min(255.0) };
+            if elev <= 0.35 || elev >= max_elev {
                 return 0.0;
             }
             let max_slope = if wetness >= 0.55 { 42.0 } else { 38.0 };
@@ -1928,12 +2677,13 @@ fn compute_macro_spawn_probability(
                 smoothstep_f64(0.10, 0.35, est_soil)
             };
             let wet_boost = 1.0 + 0.30 * smoothstep_f64(0.45, 0.85, wetness);
-            // Targets ~1.5-3.2 clumps/m^2 on suitable forest/meadow soil (Spec Section 3.4).
-            (0.62 * f_soil * f_slope * wet_boost * (0.65 + 0.35 * edge_n) * total_scale)
-                .clamp(0.0, 0.92)
+            let base_grass = if zone_opt.is_some() { 0.62 } else { prof.grass_base };
+            // Targets dense lush groundcover carpet across every sub-biome.
+            (base_grass * f_soil * f_slope * wet_boost * (0.65 + 0.35 * edge_n) * total_scale)
+                .clamp(0.0, 0.94)
         }
         HabitatLayer::Boulder => {
-            if elev < 0.0 || elev > 260.0 || slope_deg > 56.0 {
+            if elev <= WATER_FREEBOARD_MARGIN_M || elev > 265.0 || slope_deg > 56.0 {
                 return 0.0;
             }
             let cliff_prox = ctx.cliff_edge_proximity_01(wx, wz);
@@ -1946,11 +2696,13 @@ fn compute_macro_spawn_probability(
             };
             let slope_scree = smoothstep_f64(14.0, 34.0, slope_deg);
             let talus_signal = cliff_mask.max(cliff_prox).max(slope_scree * 0.85);
-            let base = 0.045 + 0.34 * litho_rock * talus_signal;
+            let floor_base = if zone_opt.is_some() { 0.045 } else { prof.boulder_base };
+            let base = floor_base + 0.34 * litho_rock * talus_signal;
             (base * (0.60 + 0.40 * edge_n) * total_scale).clamp(0.0, 0.85)
         }
         HabitatLayer::Wildflower => {
-            if elev <= 0.6 || elev >= 138.0 || slope_deg > 32.0 || est_soil < 0.14 {
+            let max_elev = if zone_opt.is_some() { 138.0 } else { (prof.max_canopy_elev_m + 5.0).min(245.0) };
+            if elev <= 0.6 || elev >= max_elev || slope_deg > 32.0 || est_soil < 0.14 {
                 return 0.0;
             }
             let is_garden = zone_opt.is_some_and(is_garden_zone);
@@ -1968,9 +2720,9 @@ fn compute_macro_spawn_probability(
             }
             let f_slope = 1.0 - smoothstep_f64(18.0, 32.0, slope_deg);
             let f_soil = smoothstep_f64(0.14, 0.40, est_soil);
-            // Wildflowers form restrained edge patches (<= 3% natural slope cover; gardens exempted).
-            let sunlight = 1.0 - 0.55 * grove_s;
-            let patch = smoothstep_f64(0.55, 0.88, edge_n);
+            // Wildflowers form sunlit glade and woodland-edge patches (<= 3% natural cover; gardens exempted).
+            let sunlight = 1.0 - 0.50 * clump_s + 0.20 * ecotone_edge;
+            let patch = smoothstep_f64(0.50, 0.86, edge_n);
             let cap_scale = if is_garden {
                 (cap_pct / 3.0).clamp(0.0, 6.0)
             } else {
@@ -1978,8 +2730,10 @@ fn compute_macro_spawn_probability(
             };
             let base = if is_garden {
                 0.18 * cap_scale * (0.45 + 0.55 * edge_n)
-            } else {
+            } else if zone_opt.is_some() {
                 0.048 * cap_scale * (0.18 + 0.82 * patch)
+            } else {
+                prof.wildflower_base * cap_scale * (0.24 + 0.76 * patch)
             };
             (base * sunlight * f_soil * f_slope * total_scale).clamp(0.0, 0.78)
         }
@@ -2045,8 +2799,11 @@ fn resolve_real_aabb_clearances(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn select_species_entry_id<'a>(
     layer: HabitatLayer,
+    wx: f64,
+    wz: f64,
     macro_sample: &MacroSample,
     zone_opt: Option<&'a HabitatZoneSpec>,
     species_hash: u64,
@@ -2136,54 +2893,116 @@ fn select_species_entry_id<'a>(
         }
     }
 
-    // 2. Fallback cohesive biome pools (when zone omits explicit pools or in default wilds).
-    let biome_str = zone_opt.map(|z| z.biome.as_str()).unwrap_or("");
+    // 2. Full 12-SubBiome cohesive verified catalog pools.
+    let sub_biome = resolve_habitat_sub_biome(wx, wz, macro_sample, zone_opt);
+    let is_alpine_snow = macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M;
     let pool: &[&str] = match layer {
-        HabitatLayer::CanopyTree | HabitatLayer::Sapling => {
-            if macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M {
-                TREE_POOL_ALPINE_SNOW
-            } else if macro_sample.wetness >= 0.65
-                || biome_str.contains("river")
-                || biome_str.contains("marsh")
-            {
-                TREE_POOL_RIPARIAN
-            } else if biome_str.contains("pine")
-                || biome_str.contains("alpine")
-                || macro_sample.elevation >= 72.0
-            {
-                TREE_POOL_PINE_HIGHLAND
-            } else if biome_str.contains("coastal")
-                || macro_sample.lithology == LithologyId::CoastalCliff
-            {
-                TREE_POOL_COASTAL_HEADLAND
-            } else if biome_str.contains("forest") || biome_str.contains("birch") {
-                TREE_POOL_BROADLEAF_FOREST
-            } else if biome_str.contains("meadow") || biome_str.contains("steppe") {
-                TREE_POOL_MEADOW
-            } else {
-                TREE_POOL_PINE_HIGHLAND
+        HabitatLayer::CanopyTree => match sub_biome {
+            HabitatSubBiome::AlpineFrostRidge => {
+                if is_alpine_snow {
+                    TREE_POOL_ALPINE_SNOW
+                } else {
+                    TREE_POOL_PINE_HIGHLAND
+                }
             }
-        }
+            HabitatSubBiome::HighlandWindsweptLarch => {
+                if is_alpine_snow {
+                    TREE_POOL_ALPINE_SNOW
+                } else {
+                    TREE_POOL_PINE_HIGHLAND
+                }
+            }
+            HabitatSubBiome::BirchSunlitGrove => TREE_POOL_BIRCH_SUNLIT,
+            HabitatSubBiome::AncientDensePinewood => TREE_POOL_ANCIENT_PINEWOOD,
+            HabitatSubBiome::MistfenWillowMire => TREE_POOL_RIPARIAN_MIRE,
+            HabitatSubBiome::CinderCharredThicket => TREE_POOL_CINDER_VOLCANIC,
+            HabitatSubBiome::CoastalSaltmarshHarbor => TREE_POOL_COASTAL_HEADLAND,
+            HabitatSubBiome::SteppeWindgrassPlateau => TREE_POOL_STEPPE_COPSE,
+            HabitatSubBiome::AmberCanyonBadlands => TREE_POOL_CANYON_BADLANDS,
+            HabitatSubBiome::DawncrestAlluvialFarmland => TREE_POOL_MEADOW_ORCHARD,
+            HabitatSubBiome::UnderdarkMyceliumCavern => TREE_POOL_UNDERDARK_MYCELIUM,
+            HabitatSubBiome::DeepwellSaltKarstDarkriver => TREE_POOL_DEEPWELL_KARST,
+        },
+        HabitatLayer::Sapling => match sub_biome {
+            HabitatSubBiome::AlpineFrostRidge if is_alpine_snow => SAPLING_POOL_ALPINE_SNOW,
+            HabitatSubBiome::HighlandWindsweptLarch | HabitatSubBiome::AlpineFrostRidge => {
+                SAPLING_POOL_HIGHLAND
+            }
+            HabitatSubBiome::BirchSunlitGrove | HabitatSubBiome::AncientDensePinewood => {
+                SAPLING_POOL_BROADLEAF
+            }
+            HabitatSubBiome::MistfenWillowMire => TREE_POOL_RIPARIAN_MIRE,
+            HabitatSubBiome::CinderCharredThicket => TREE_POOL_CINDER_VOLCANIC,
+            HabitatSubBiome::CoastalSaltmarshHarbor => TREE_POOL_COASTAL_HEADLAND,
+            HabitatSubBiome::SteppeWindgrassPlateau => TREE_POOL_STEPPE_COPSE,
+            HabitatSubBiome::AmberCanyonBadlands => TREE_POOL_CANYON_BADLANDS,
+            HabitatSubBiome::DawncrestAlluvialFarmland => TREE_POOL_MEADOW_ORCHARD,
+            HabitatSubBiome::UnderdarkMyceliumCavern => TREE_POOL_UNDERDARK_MYCELIUM,
+            HabitatSubBiome::DeepwellSaltKarstDarkriver => TREE_POOL_DEEPWELL_KARST,
+        },
         HabitatLayer::Shrub => {
-            if macro_sample.wetness >= 0.55 {
+            if macro_sample.wetness >= 0.55 || sub_biome == HabitatSubBiome::MistfenWillowMire {
                 SHRUB_POOL_STREAMSIDE
-            } else if macro_sample.lithology == LithologyId::Scree
-                || macro_sample.cliff_mask >= 0.35
-                || macro_sample.elevation >= 85.0
-            {
-                SHRUB_POOL_ALPINE_SCREE
             } else {
-                SHRUB_POOL_FOREST_EDGE
+                match sub_biome {
+                    HabitatSubBiome::BirchSunlitGrove => SHRUB_POOL_BIRCH_EDGE,
+                    HabitatSubBiome::AncientDensePinewood => SHRUB_POOL_ANCIENT_PINE,
+                    HabitatSubBiome::MistfenWillowMire => SHRUB_POOL_STREAMSIDE,
+                    HabitatSubBiome::HighlandWindsweptLarch => SHRUB_POOL_HIGHLAND_ALPINE,
+                    HabitatSubBiome::AlpineFrostRidge => {
+                        if is_alpine_snow {
+                            SHRUB_POOL_ALPINE_SNOW
+                        } else {
+                            SHRUB_POOL_HIGHLAND_ALPINE
+                        }
+                    }
+                    HabitatSubBiome::CinderCharredThicket => SHRUB_POOL_VOLCANIC,
+                    HabitatSubBiome::CoastalSaltmarshHarbor => SHRUB_POOL_COASTAL,
+                    HabitatSubBiome::SteppeWindgrassPlateau => SHRUB_POOL_STEPPE,
+                    HabitatSubBiome::AmberCanyonBadlands => SHRUB_POOL_CANYON,
+                    HabitatSubBiome::DawncrestAlluvialFarmland => SHRUB_POOL_FARMLAND,
+                    HabitatSubBiome::UnderdarkMyceliumCavern
+                    | HabitatSubBiome::DeepwellSaltKarstDarkriver => SHRUB_POOL_UNDERDARK,
+                }
             }
         }
         HabitatLayer::GrassClump => {
-            if macro_sample.wetness >= 0.55 {
+            if macro_sample.wetness >= 0.55 || sub_biome == HabitatSubBiome::MistfenWillowMire {
                 GRASS_POOL_RIPARIAN
             } else {
-                GRASS_POOL_DRY
+                match sub_biome {
+                    HabitatSubBiome::BirchSunlitGrove
+                    | HabitatSubBiome::AncientDensePinewood
+                    | HabitatSubBiome::DawncrestAlluvialFarmland => GRASS_POOL_WOODLAND,
+                    HabitatSubBiome::MistfenWillowMire => GRASS_POOL_RIPARIAN,
+                    HabitatSubBiome::HighlandWindsweptLarch
+                    | HabitatSubBiome::AlpineFrostRidge => GRASS_POOL_HIGHLAND,
+                    HabitatSubBiome::CinderCharredThicket => GRASS_POOL_VOLCANIC,
+                    HabitatSubBiome::CoastalSaltmarshHarbor => GRASS_POOL_COASTAL,
+                    HabitatSubBiome::SteppeWindgrassPlateau => GRASS_POOL_STEPPE,
+                    HabitatSubBiome::AmberCanyonBadlands => GRASS_POOL_CANYON,
+                    HabitatSubBiome::UnderdarkMyceliumCavern
+                    | HabitatSubBiome::DeepwellSaltKarstDarkriver => GRASS_POOL_UNDERDARK,
+                }
             }
         }
-        HabitatLayer::Wildflower => WILDFLOWER_POOL,
+        HabitatLayer::Wildflower => match sub_biome {
+            HabitatSubBiome::MistfenWillowMire => WILDFLOWER_POOL_MIRE,
+            HabitatSubBiome::AlpineFrostRidge => {
+                if is_alpine_snow {
+                    WILDFLOWER_POOL_ALPINE_SNOW
+                } else {
+                    WILDFLOWER_POOL_ALPINE
+                }
+            }
+            HabitatSubBiome::HighlandWindsweptLarch => WILDFLOWER_POOL_ALPINE,
+            HabitatSubBiome::AmberCanyonBadlands | HabitatSubBiome::CinderCharredThicket => {
+                WILDFLOWER_POOL_ARID_VOLCANIC
+            }
+            HabitatSubBiome::UnderdarkMyceliumCavern
+            | HabitatSubBiome::DeepwellSaltKarstDarkriver => WILDFLOWER_POOL_UNDERDARK,
+            _ => WILDFLOWER_POOL_TEMPERATE,
+        },
         HabitatLayer::Boulder => {
             if macro_sample.lithology == LithologyId::Scree
                 || macro_sample.lithology == LithologyId::CoastalCliff
@@ -2199,7 +3018,7 @@ fn select_species_entry_id<'a>(
     if matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling) && pool.len() > 1 {
         let share = zone_opt
             .map(|z| f64::from(z.dominant_share_01.clamp(0.70, 0.85)))
-            .unwrap_or(0.75);
+            .unwrap_or(0.55);
         let roll = u64_to_unit_f64(splitmix64_mix(species_hash ^ 0x9E37_79B9));
         if roll < share {
             return Some(Cow::Borrowed(pool[0]));
@@ -2370,11 +3189,32 @@ pub(crate) fn passes_grounded_ecology_filter(
     soil_depth_m: f32,
     macro_sample: &MacroSample,
 ) -> bool {
+    passes_grounded_ecology_filter_for_sub_biome(
+        layer,
+        HabitatSubBiome::BirchSunlitGrove,
+        ground_y_m,
+        material,
+        slope_rad,
+        soil_depth_m,
+        macro_sample,
+    )
+}
+
+pub(crate) fn passes_grounded_ecology_filter_for_sub_biome(
+    layer: HabitatLayer,
+    sub_biome: HabitatSubBiome,
+    ground_y_m: f64,
+    material: ReliefMaterialId,
+    slope_rad: f32,
+    soil_depth_m: f32,
+    macro_sample: &MacroSample,
+) -> bool {
     let slope_deg = slope_rad.to_degrees();
     let cliff_mask = macro_sample.cliff_mask.clamp(0.0, 1.0);
+    let max_canopy_y = sub_biome_wild_profile(sub_biome).max_canopy_elev_m.max(158.0);
     match layer {
         HabitatLayer::CanopyTree => {
-            if ground_y_m <= 0.35 || ground_y_m >= 158.0 {
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_canopy_y {
                 return false;
             }
             if slope_deg > CANOPY_MAX_SLOPE_DEG {
@@ -2398,7 +3238,7 @@ pub(crate) fn passes_grounded_ecology_filter(
             soil_depth_m >= 0.14
         }
         HabitatLayer::Sapling => {
-            if ground_y_m <= 0.4 || ground_y_m >= 152.0 || slope_deg > 36.0 {
+            if ground_y_m <= 0.4 || ground_y_m >= max_canopy_y || slope_deg > 36.0 {
                 return false;
             }
             if macro_sample.boundary_mode == BoundaryMode::NaturalCliff && cliff_mask >= 0.65 {
@@ -2418,7 +3258,8 @@ pub(crate) fn passes_grounded_ecology_filter(
             soil_depth_m >= 0.12
         }
         HabitatLayer::Shrub => {
-            if ground_y_m <= 0.35 || ground_y_m >= 165.0 || slope_deg > 46.0 {
+            let max_shrub_y = (max_canopy_y + 18.0).min(260.0);
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_shrub_y || slope_deg > 46.0 {
                 return false;
             }
             let rocky_or_wet = macro_sample.lithology == LithologyId::Scree
@@ -2433,7 +3274,8 @@ pub(crate) fn passes_grounded_ecology_filter(
             } else {
                 38.0
             };
-            if ground_y_m <= 0.30 || ground_y_m >= 158.0 || slope_deg > max_s {
+            let max_grass_y = (max_canopy_y + 12.0).min(255.0);
+            if ground_y_m <= WATER_FREEBOARD_MARGIN_M || ground_y_m >= max_grass_y || slope_deg > max_s {
                 return false;
             }
             if (macro_sample.lithology == LithologyId::Scree || material == ReliefMaterialId::SCREE)
@@ -2443,10 +3285,13 @@ pub(crate) fn passes_grounded_ecology_filter(
             }
             macro_sample.wetness >= 0.55 || soil_depth_m >= 0.10
         }
-        HabitatLayer::Boulder => ground_y_m >= 0.0 && ground_y_m <= 260.0 && slope_deg <= 56.0,
+        HabitatLayer::Boulder => {
+            ground_y_m > WATER_FREEBOARD_MARGIN_M && ground_y_m <= 265.0 && slope_deg <= 56.0
+        }
         HabitatLayer::Wildflower => {
+            let max_flower_y = (max_canopy_y + 5.0).min(245.0);
             ground_y_m > 0.5
-                && ground_y_m < 138.0
+                && ground_y_m < max_flower_y
                 && slope_deg <= 32.0
                 && soil_depth_m >= 0.14
                 && !matches!(
@@ -2762,4 +3607,389 @@ pub(crate) fn grove_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
 pub(crate) fn edge_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
     let raw = value_noise_2d(seed, EDGE_NOISE_SALT, wx, wz, 14.0);
     ((raw - 0.5) * 1.40 + 0.5).clamp(0.0, 1.0)
+}
+
+/// Deterministic 2D multi-scale Voronoi grove clustering factor in `[0.0, 1.0]`.
+/// Produces dense grove cores (`~0.85..1.0`), shrubby woodland margins (`~0.35..0.60`),
+/// and sunlit glades (`~0.0..0.28`) rather than uniform sparse scatter.
+#[inline]
+pub(crate) fn voronoi_grove_cluster_01(seed: u64, wx: f64, wz: f64, cell_m: f64) -> f64 {
+    let pitch = cell_m.max(16.0);
+    let sx = wx / pitch;
+    let sz = wz / pitch;
+    let cx = sx.floor() as i64;
+    let cz = sz.floor() as i64;
+    let mut best_d2 = f64::INFINITY;
+    let mut best_strength = 0.5_f64;
+
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let gx = cx.wrapping_add(dx);
+            let gz = cz.wrapping_add(dz);
+            let jx = u64_to_unit_f64(hash_cell(seed, VORONOI_GROVE_SALT, gx, gz, 0));
+            let jz = u64_to_unit_f64(hash_cell(seed, VORONOI_GROVE_SALT, gx, gz, 1));
+            let px = gx as f64 + 0.15 + 0.70 * jx;
+            let pz = gz as f64 + 0.15 + 0.70 * jz;
+            let d2 = (sx - px) * (sx - px) + (sz - pz) * (sz - pz);
+            if d2 < best_d2 {
+                best_d2 = d2;
+                best_strength = 0.45 + 0.55 * u64_to_unit_f64(hash_cell(seed, VORONOI_GROVE_SALT, gx, gz, 2));
+            }
+        }
+    }
+
+    let dist = best_d2.sqrt();
+    let core = 1.0 - smoothstep_f64(0.18, 0.76, dist);
+    (core * best_strength).clamp(0.0, 1.0)
+}
+
+#[cfg(test)]
+mod w2_04_tests {
+    use super::*;
+    use crate::relief::types::{
+        BoundaryMode, LithologyId, MacroField, MacroSample, ReliefMaterialId, ReliefSitePlan,
+        RoadGraphPlan, SolidSpan, SpanFlags, SurfaceHit, SurfaceQuery, V05_GENERATOR_VERSION,
+        V05_SITE_PLAN_VERSION,
+    };
+    use std::collections::BTreeSet;
+
+    #[derive(Clone, Copy)]
+    struct UniformWildMacro {
+        elev_m: f64,
+        wetness: f32,
+        lithology: LithologyId,
+    }
+
+    impl MacroField for UniformWildMacro {
+        fn sample_macro(&self, _x_m: f64, _z_m: f64) -> MacroSample {
+            MacroSample {
+                elevation: self.elev_m,
+                slope_2m: 0.08,
+                slope_6m: 0.08,
+                ridge_weight: 0.2,
+                cliff_mask: 0.0,
+                wetness: self.wetness,
+                lithology: self.lithology,
+                boundary_mode: BoundaryMode::WalkableBank,
+                ..MacroSample::default()
+            }
+        }
+    }
+
+    struct UniformWildSurface {
+        elev_m: f64,
+        material: ReliefMaterialId,
+    }
+
+    impl SurfaceQuery for UniformWildSurface {
+        fn highest_walkable(&self, _x: f64, _z: f64) -> Option<SurfaceHit> {
+            let y_q = meters_to_q(self.elev_m).ok()?;
+            Some(SurfaceHit {
+                y_q,
+                normal_approx: [0.0, 1.0, 0.0],
+                material: self.material,
+                flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN,
+                owner_id: 1,
+                span_index: 0,
+                clearance_above_q: Q::MAX,
+            })
+        }
+
+        fn support_below(
+            &self,
+            _x: f64,
+            y: f64,
+            _z: f64,
+            max_drop_m: f64,
+            _required_clearance_m: f64,
+        ) -> Option<SurfaceHit> {
+            if self.elev_m <= y + 0.01 && y - self.elev_m <= max_drop_m {
+                self.highest_walkable(0.0, 0.0)
+            } else {
+                None
+            }
+        }
+
+        fn is_protected(&self, _x: f64, _y: f64, _z: f64) -> bool {
+            false
+        }
+
+        fn spans_at(&self, _x: f64, _z: f64) -> Vec<SolidSpan> {
+            Vec::new()
+        }
+    }
+
+    fn empty_wild_plan() -> ReliefSitePlan {
+        ReliefSitePlan {
+            schema_version: V05_SITE_PLAN_VERSION,
+            generator_version: V05_GENERATOR_VERSION,
+            coordinate_space: "godot_world_m".to_string(),
+            base_plan: String::new(),
+            region_id: "w2_04_wild_test".to_string(),
+            bounds_xz: [-12000.0, -12000.0, 12000.0, 12000.0],
+            legacy_terrace_cuts: Vec::new(),
+            protected_volumes: Vec::new(),
+            ridge_splines: Vec::new(),
+            watershed_outlets: Vec::new(),
+            cliff_edges: Vec::new(),
+            road_graph: RoadGraphPlan::default(),
+            parcels: Vec::new(),
+            building_bindings: Vec::new(),
+            view_corridors: Vec::new(),
+            habitat_zones: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn w2_04_all_12_sub_biomes_produce_dense_4layer_flora_with_rich_species_diversity() {
+        let plan = empty_wild_plan();
+        let seed = 2026_1228_u64;
+        // 12 probe coordinates far from all settlements/roads/rivers, targeting each sub-biome.
+        let probes: &[(HabitatSubBiome, f64, f64, f64, f32, LithologyId, ReliefMaterialId)] = &[
+            (HabitatSubBiome::BirchSunlitGrove, 3520.0, -2400.0, 56.0, 0.58, LithologyId::Alluvium, ReliefMaterialId::FOREST_DUFF),
+            (HabitatSubBiome::AncientDensePinewood, 7200.0, -2400.0, 74.0, 0.62, LithologyId::Alluvium, ReliefMaterialId::FOREST_DUFF),
+            (HabitatSubBiome::MistfenWillowMire, 1850.0, -1100.0, 12.0, 0.85, LithologyId::Alluvium, ReliefMaterialId::ALLUVIAL_SILT),
+            (HabitatSubBiome::HighlandWindsweptLarch, -2100.0, -4500.0, 112.0, 0.42, LithologyId::Granite, ReliefMaterialId::GRASS_MEADOW),
+            (HabitatSubBiome::AlpineFrostRidge, -1800.0, -6800.0, 182.0, 0.36, LithologyId::Granite, ReliefMaterialId::GRANITE),
+            (HabitatSubBiome::CinderCharredThicket, -6200.0, -2800.0, 118.0, 0.16, LithologyId::Basalt, ReliefMaterialId::BASALT),
+            (HabitatSubBiome::CoastalSaltmarshHarbor, 1200.0, 1400.0, 8.0, 0.52, LithologyId::CoastalCliff, ReliefMaterialId::GRASS_MEADOW),
+            (HabitatSubBiome::SteppeWindgrassPlateau, -4200.0, -3200.0, 88.0, 0.28, LithologyId::Shale, ReliefMaterialId::GRASS_MEADOW),
+            (HabitatSubBiome::AmberCanyonBadlands, -5600.0, -1100.0, 92.0, 0.14, LithologyId::Sandstone, ReliefMaterialId::SANDSTONE),
+            (HabitatSubBiome::DawncrestAlluvialFarmland, 3200.0, 1400.0, 26.0, 0.48, LithologyId::Alluvium, ReliefMaterialId::GRASS_MEADOW),
+            (HabitatSubBiome::UnderdarkMyceliumCavern, 9400.0, 4200.0, 24.0, 0.72, LithologyId::Limestone, ReliefMaterialId::FOREST_DUFF),
+            (HabitatSubBiome::DeepwellSaltKarstDarkriver, 9400.0, 4600.0, 24.0, 0.60, LithologyId::Limestone, ReliefMaterialId::LIMESTONE),
+        ];
+
+        let mut all_unique_species: BTreeSet<String> = BTreeSet::new();
+
+        for &(expected_sb, cx, cz, elev, wet, litho, mat) in probes {
+            let mut local_plan = plan.clone();
+            if matches!(
+                expected_sb,
+                HabitatSubBiome::UnderdarkMyceliumCavern
+                    | HabitatSubBiome::DeepwellSaltKarstDarkriver
+            ) {
+                local_plan.habitat_zones.push(HabitatZoneSpec {
+                    id: format!("probe_{}", expected_sb.id_str()),
+                    polygon_xz: vec![
+                        [cx - 128.0, cz - 128.0],
+                        [cx + 128.0, cz - 128.0],
+                        [cx + 128.0, cz + 128.0],
+                        [cx - 128.0, cz + 128.0],
+                    ],
+                    biome: expected_sb.id_str().to_string(),
+                    canopy_target_01: if expected_sb == HabitatSubBiome::UnderdarkMyceliumCavern {
+                        0.72
+                    } else {
+                        0.38
+                    },
+                    density_scale: 1.0,
+                    exclude_trees: false,
+                    ..Default::default()
+                });
+            }
+
+            let m = UniformWildMacro {
+                elev_m: elev,
+                wetness: wet,
+                lithology: litho,
+            };
+            let s = UniformWildSurface {
+                elev_m: elev,
+                material: mat,
+            };
+            let tx0 = (cx / 32.0).floor() as i32;
+            let tz0 = (cz / 32.0).floor() as i32;
+            let mut trees = 0usize;
+            let mut saplings = 0usize;
+            let mut shrubs = 0usize;
+            let mut grass = 0usize;
+            let mut wildflowers = 0usize;
+            let mut boulders = 0usize;
+            let mut local_species: BTreeSet<String> = BTreeSet::new();
+
+            for dz in 0..3 {
+                for dx in 0..3 {
+                    let tile = sample_habitat(tx0 + dx, tz0 + dz, 32.0, &s, &m, &local_plan, seed);
+                    for inst in &tile.instances {
+                        assert!(
+                            !(inst.position_q[1].to_meters() < SNOW_TREE_MIN_ELEVATION_M
+                                && is_snow_laden_species(&inst.entry_id)),
+                            "snow species {} leaked below 140m in {}",
+                            inst.entry_id,
+                            expected_sb.id_str()
+                        );
+                        local_species.insert(inst.entry_id.clone());
+                        all_unique_species.insert(inst.entry_id.clone());
+                        match inst.layer {
+                            HabitatLayer::CanopyTree => trees += 1,
+                            HabitatLayer::Sapling => saplings += 1,
+                            HabitatLayer::Shrub => shrubs += 1,
+                            HabitatLayer::GrassClump => grass += 1,
+                            HabitatLayer::Wildflower => wildflowers += 1,
+                            HabitatLayer::Boulder => boulders += 1,
+                        }
+                    }
+                }
+            }
+
+            println!(
+                "W2_04_SUBBIOME {:28} trees={:4} saplings={:3} shrubs={:4} grass={:5} flowers={:3} boulders={:3} species={:2}",
+                expected_sb.id_str(),
+                trees,
+                saplings,
+                shrubs,
+                grass,
+                wildflowers,
+                boulders,
+                local_species.len()
+            );
+
+            assert!(trees >= 8, "{}: expected >= 8 canopy trees across 96x96m, got {trees}", expected_sb.id_str());
+            assert!(shrubs >= 30, "{}: expected >= 30 mid-story shrubs/deadwood across 96x96m, got {shrubs}", expected_sb.id_str());
+            assert!(grass >= 500, "{}: expected >= 500 groundcover tufts across 96x96m, got {grass}", expected_sb.id_str());
+            assert!(local_species.len() >= 8, "{}: expected >= 8 distinct species, got {}", expected_sb.id_str(), local_species.len());
+        }
+
+        println!("W2_04_TOTAL_UNIQUE_SPECIES={}", all_unique_species.len());
+        assert!(
+            all_unique_species.len() >= 55,
+            "expected >= 55 unique verified flora/ecology species emitted across 12 sub-biomes, got {}",
+            all_unique_species.len()
+        );
+    }
+
+    #[test]
+    fn w2_04_zero_intrusion_into_all_5_capitals_9_towns_7_roads_2_rivers_and_sea() {
+        let chart = crate::world_gen::atlas::atlas();
+        assert_eq!(chart.sites.len(), 14, "expected 5 capitals + 9 towns");
+        assert_eq!(chart.roads.len(), 7, "expected 7 inter-capital postroads");
+        assert_eq!(chart.rivers.len(), 2, "expected 2 rivers");
+
+        let plan = empty_wild_plan();
+        let seed = 2026_1228_u64;
+
+        // 1. ALL 5 capitals and ALL 9 towns: sample tiles overlapping every site center -> ZERO spawns inside radius!
+        for site in &chart.sites {
+            let elev = site.elevation_m.max(16.0);
+            let m = UniformWildMacro {
+                elev_m: elev,
+                wetness: 0.45,
+                lithology: LithologyId::Alluvium,
+            };
+            let s = UniformWildSurface {
+                elev_m: elev,
+                material: ReliefMaterialId::GRASS_MEADOW,
+            };
+            let tx = (site.x / 32.0).floor() as i32;
+            let tz = (site.z / 32.0).floor() as i32;
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    let tile = sample_habitat(tx + dx, tz + dz, 32.0, &s, &m, &plan, seed);
+                    for inst in &tile.instances {
+                        let x = inst.position_q[0].to_meters();
+                        let z = inst.position_q[2].to_meters();
+                        let d = (x - site.x).hypot(z - site.z);
+                        assert!(
+                            d > site.radius_m - 1e-6,
+                            "INTRUSION: {:?} '{}' spawned inside site {} at dist={d:.2}m <= radius={:.2}m",
+                            inst.layer,
+                            inst.entry_id,
+                            site.id,
+                            site.radius_m
+                        );
+                    }
+                }
+            }
+        }
+
+        // 2. ALL 7 inter-capital postroads: sample midpoint of every road -> ZERO spawns inside width/2 + 2.5m!
+        for road in &chart.roads {
+            let mid = road.points[road.points.len() / 2];
+            let m = UniformWildMacro {
+                elev_m: 42.0,
+                wetness: 0.45,
+                lithology: LithologyId::Alluvium,
+            };
+            let s = UniformWildSurface {
+                elev_m: 42.0,
+                material: ReliefMaterialId::GRASS_MEADOW,
+            };
+            let tx = (mid[0] / 32.0).floor() as i32;
+            let tz = (mid[1] / 32.0).floor() as i32;
+            for dz in -1..=1 {
+                for dx in -1..=1 {
+                    let tile = sample_habitat(tx + dx, tz + dz, 32.0, &s, &m, &plan, seed);
+                    for inst in &tile.instances {
+                        let x = inst.position_q[0].to_meters();
+                        let z = inst.position_q[2].to_meters();
+                        for seg in road.points.windows(2) {
+                            let d = point_to_segment_distance_2d([x, z], seg[0], seg[1]);
+                            let min_clear = road.width_m * 0.5
+                                + if inst.layer == HabitatLayer::CanopyTree {
+                                    ATLAS_ROAD_CANOPY_MARGIN_M
+                                } else {
+                                    ATLAS_ROAD_SAFETY_MARGIN_M
+                                };
+                            assert!(
+                                d >= min_clear - 1e-3,
+                                "ROAD INTRUSION: {:?} '{}' on {} at dist={d:.2}m < {min_clear:.2}m",
+                                inst.layer,
+                                inst.entry_id,
+                                road.id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. ALL 2 rivers & sea level (`y <= 0.35m`): ZERO spawns!
+        for river in &chart.rivers {
+            let mid = river.points[river.points.len() / 2];
+            let m = UniformWildMacro {
+                elev_m: 18.0,
+                wetness: 0.85,
+                lithology: LithologyId::Alluvium,
+            };
+            let s = UniformWildSurface {
+                elev_m: 18.0,
+                material: ReliefMaterialId::ALLUVIAL_SILT,
+            };
+            let tx = (mid[0] / 32.0).floor() as i32;
+            let tz = (mid[1] / 32.0).floor() as i32;
+            let tile = sample_habitat(tx, tz, 32.0, &s, &m, &plan, seed);
+            for inst in &tile.instances {
+                let x = inst.position_q[0].to_meters();
+                let z = inst.position_q[2].to_meters();
+                for seg in river.points.windows(2) {
+                    let d = point_to_segment_distance_2d([x, z], seg[0], seg[1]);
+                    assert!(
+                        d >= river.width_m * 0.5 + ATLAS_RIVER_SAFETY_MARGIN_M - 1e-3,
+                        "RIVER INTRUSION: {:?} '{}' in {} at dist={d:.2}m",
+                        inst.layer,
+                        inst.entry_id,
+                        river.id
+                    );
+                }
+            }
+        }
+
+        // Sea level (`y = 0.15 m <= sea_level + 0.35 m`): ZERO spawns!
+        let sea_m = UniformWildMacro {
+            elev_m: 0.15,
+            wetness: 0.95,
+            lithology: LithologyId::Alluvium,
+        };
+        let sea_s = UniformWildSurface {
+            elev_m: 0.15,
+            material: ReliefMaterialId::GRASS_MEADOW,
+        };
+        let sea_tile = sample_habitat(60, 60, 32.0, &sea_s, &sea_m, &plan, seed);
+        assert!(
+            sea_tile.instances.is_empty(),
+            "sea level y=0.15m must produce 0 instances, got {}",
+            sea_tile.instances.len()
+        );
+    }
 }
