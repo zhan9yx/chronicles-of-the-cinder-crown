@@ -621,8 +621,8 @@ export const interactionSockets = Object.freeze([
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
-    Object.freeze({ id: 'moor_left', kind: 'mooring', socket: 'moor_vessel_left', at: Object.freeze([-1.32, 1.2, 1.48]) }),
-    Object.freeze({ id: 'traps', kind: 'gather', socket: 'inspect_lobster_traps', at: Object.freeze([-1.4, 1.2, -0.65]) }),
+    Object.freeze({ id: 'moor_left', kind: 'passenger', socket: 'moor_vessel_left', at: Object.freeze([-1.32, 1.2, 1.48]) }),
+    Object.freeze({ id: 'traps', kind: 'resource', socket: 'inspect_lobster_traps', at: Object.freeze([-1.4, 1.2, -0.65]) }),
   ]),
 });
 

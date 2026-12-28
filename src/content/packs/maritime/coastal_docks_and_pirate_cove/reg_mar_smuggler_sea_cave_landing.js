@@ -532,7 +532,7 @@ export const interactionSockets = Object.freeze([
 export const atomicSpec = Object.freeze({
   version: 1,
   ports: Object.freeze([
-    Object.freeze({ id: 'chest', kind: 'container', socket: 'open_contraband_chest', at: Object.freeze([-0.25, 0.65, 0.2]) }),
+    Object.freeze({ id: 'chest', kind: 'storage', socket: 'open_contraband_chest', at: Object.freeze([-0.25, 0.65, 0.2]), accepts: Object.freeze(['loot', 'trade_good', 'contraband']), slots: 8 }),
     Object.freeze({ id: 'lantern', kind: 'control', socket: 'signal_sea_lantern', at: Object.freeze([1.85, 0.65, 1.25]) }),
   ]),
 });
