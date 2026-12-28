@@ -162,8 +162,21 @@ Applies to ALL Web showcase frontend pages (`src/dev/**`, `src/ui/**`, `*.html`)
 
 ---
 
-## 9. Reuse-First & Single Source of Truth (SSOT) Governance
-- **Authoritative Registry**: Before creating any new helper, shader, data catalog, combat/VFX script, or preview viewer, check [`docs/REUSE_AND_SSOT_REGISTRY.md`](docs/REUSE_AND_SSOT_REGISTRY.md) and grep existing implementations across `src/`, `godot/`, `rust/`, and `scripts/`.
-- **Zero Parallel Reinvention**: Always reuse and extend the official spines (Armory `godot/data/armory_v1.json` `grip_m`/`tip_m`/`axis_m`, Godot `CombatVfxActors` + `seed_combat_vfx.gdshader` with zero `ParticleProcessMaterial`, WebGL2 `KinematicCombatAndSpellVfx3D.js` + `combat-vfx-lab.html` with zero CPU software-rasterizer mockups, `compile-motion-program.mjs` -> `motion_program.v2.json`, `FamilyVisuals.js` `look` tuple, Rust `ecology_ai.rs` + `SeedNpcAgentNode`, and `data/` mirror scripts).
-- **Mandatory Gate Before Integration**: Run `npm run eng:ssot-governance` (supports `--json`, `--strict`, `--sync`) before committing or landing cross-engine changes. Never hand-edit mirrored JSON copies under `godot/data/characters/` or `public/data/motion_library/`; update canonical `data/` sources and sync via scripts.
+## 9. Reuse-First Dual Audit & Product-First Generalization (User Mandate, 2026-12-28)
+
+### 9.1 原则（一）：避免重复造轮子——开工前「仓内实现 + 外部开源生态」强制双轨排查
+推进任何模块、渲染、天空/气象、地形/地貌、植被/物件散布、道路、物理、UI 或工程工具前，**严禁直接从零手写基础代码**；必须先完成双轨排查并向用户/方案文档给出清晰复用结论：
+1. **仓内已有实现排查（SSOT First）**：先查 [`docs/REUSE_AND_SSOT_REGISTRY.md`](docs/REUSE_AND_SSOT_REGISTRY.md) 并全局检索 `godot/scripts/`、`godot/shaders/`、`godot/addons/`、`rust/seed_core/`、`src/`、`scripts/`，核查仓库内是否已有现成实现、着色器或未在当前场景挂载的模块（能复用、接线或调参升级的，绝不重写平行版本）。
+2. **Godot 4.7 官方能力与成熟开源生态排查（Ecosystem First）**：核查 Godot 4.7 原生节点/材质（如 `PhysicalSkyMaterial`、`ProceduralSkyMaterial`、`VolumetricFog`、`FogVolume`、`MultiMeshInstance3D`、`FastNoiseLite`、`Decal`、`NavigationServer3D`、`Jolt`）以及成熟开源插件/GDExtension（如天空与体积云 **`SunshineClouds2`** / **`Sky3D`**、地形与悬崖 **`Terrain3D`** / **`Zylann/godot_voxel`**、程序化与刷绘散布 **`ProtonScatter`** / **`SpatialGardener`** / **`SimpleGrassTextured`**、道路 **`Godot Road Generator`** 等）。优先直接接入并按项目体素美学做轻量化调优；仅在明确举证“与确定性仿真、许可协议、跨端架构或无头验证存在硬冲突”时才允许自研，并写明对比依据。
+3. **Zero Parallel Reinvention & Mandatory Gate**: Always reuse and extend the official spines (Armory `godot/data/armory_v1.json` `grip_m`/`tip_m`/`axis_m`, Godot `CombatVfxActors` + `seed_combat_vfx.gdshader` with zero `ParticleProcessMaterial`, WebGL2 `KinematicCombatAndSpellVfx3D.js` + `combat-vfx-lab.html` with zero CPU software-rasterizer mockups, `compile-motion-program.mjs` -> `motion_program.v2.json`, `FamilyVisuals.js` `look` tuple, Rust `ecology_ai.rs` + `SeedNpcAgentNode`, and `data/` mirror scripts). Run `npm run eng:ssot-governance` (supports `--json`, `--strict`, `--sync`) before committing or landing cross-engine changes. Never hand-edit mirrored JSON copies under `godot/data/characters/` or `public/data/motion_library/`; update canonical `data/` sources and sync via scripts.
+
+### 9.2 原则（二）：产品视角先泛化——严禁把用户反馈当孤立单点修补
+每当用户指出任何视觉、世界、场景、交互或玩法缺陷（例如“天空空白”“野外树太稀”“地形太平”“城镇广场有空白”），**开工前必须先撇开技术细节，纯粹从玩家与产品体验视角做全游戏横向/纵向推演，严禁头痛医头、只修用户随口举的那一个特例**：
+1. **横向泛化到全部同类场景**：
+   - 例：用户说“野外密林树太稀” → 从产品视角，这不是“森林一个群落的树不够”，而是**全部 12 个生态子群落的轮廓层次与四层地被丰满度问题**（密林缺多层冠层+林下蕨灌倒木；苔原/雪岭缺雪堆、风蚀矮松、冰川巨砾与碎石坡；荒漠/峡谷缺风蚀岩柱、砂岩层崖、耐旱灌丛与干涸河床；沼泽/迷雾湿地缺气根、密集芦苇蒲草、雾岛与浮萍；海岸缺海蚀柱、礁石潮池、漂流木与海草；火山烬土缺玄武岩柱、冷却熔岩裂隙与焦木；草原牧场缺起伏高草浪、野花带、巨石堆与牧群）。
+   - 例：用户说“大面积空白区域” → 不止局限于主城广场，而是**全游戏所有可游玩空间的视觉叙事密度与视线构图问题**（主城广场与宽街、主城外围天际线与城郊农田过渡带、港口码头/河岸水面、野外驿道沿线、野外据点之间的缓冲平原、地下城/深井/室内大厅）。
+   - 例：用户说“天空空白” → 不止白天的几朵云，而是**全时段 × 全气候 × 全地貌的大气天穹与远景纵深体验**（白昼多层积云/卷云与太阳辉光、阴雨雷暴厚云层、黄昏/黎明霞光、夜晚星空/双月/雪岭极光/烬冠火山灰云柱，以及消除场景边缘断崖感的地平线远山与大气透视）。
+   - 例：用户说“地形平整” → 不止调大噪波高度，而是**全大陆可玩立体落差与标志性地标视线（BotW 级探索牵引力）**（层状悬崖峭壁、下切河谷瀑布、海蚀陡岸、盘山隘口、凹陷遗迹盆地、依山就势融入周边丘陵而非悬在平板上的主城）。
+2. **先立产品级全场景体验清单，再按原则（一）选复用底座**：先输出泛化后的产品体验缺口清单与优先级，再对照仓内已有模块与 Godot 开源生态选出统一底座一次覆盖多场景，避免写一堆零碎特判脚本。
+
 
