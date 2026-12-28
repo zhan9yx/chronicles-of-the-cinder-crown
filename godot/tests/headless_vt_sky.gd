@@ -32,7 +32,7 @@ func _run() -> void:
 	var layer := weather.get_node_or_null("SeedWeatherSky") as MeshInstance3D
 	_check(layer != null and layer.is_inside_tree() and layer.mesh is QuadMesh, "Missing live weather sky")
 	if layer != null:
-		_check((layer.layers & camera.cull_mask) != 0 and (layer.layers & 3) == 0, "World / reflection culling")
+		_check((layer.layers & camera.cull_mask) != 0 and (layer.layers & 1) == 0 and (layer.layers & 2) != 0, "World / reflection culling")
 		_check(layer.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and layer.gi_mode == GeometryInstance3D.GI_MODE_DISABLED, "Sky must not cast or bake")
 		var mat := layer.material_override as ShaderMaterial
 		_check(mat != null and mat.shader != null and bool(mat.get_shader_parameter("far_plane_layer")), "Far-depth material")

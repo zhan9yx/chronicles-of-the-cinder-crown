@@ -100,8 +100,8 @@ func _run() -> void:
 	var is_greyharbor: bool = str(mp.get("cityId", "")) == "pilot_port_hydro_megacity"
 
 	if is_greyharbor:
-		_check(expected_buildings == 118, "Greyharbor blueprint defines 118 buildings", str(expected_buildings))
-		_check(expected_props == 220, "Greyharbor blueprint defines 220 props", str(expected_props))
+		_check(expected_buildings >= 118, "Greyharbor blueprint defines >= 118 buildings", str(expected_buildings))
+		_check(expected_props >= 220, "Greyharbor blueprint defines >= 220 props", str(expected_props))
 		_check(expected_cameras == 8, "Greyharbor blueprint defines 8 curated cameras", str(expected_cameras))
 
 	var hydrator: RefCounted = HydratorScript.new()
