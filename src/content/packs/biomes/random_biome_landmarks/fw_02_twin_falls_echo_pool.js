@@ -119,7 +119,34 @@ export const spec = Object.freeze({
   tags: Object.freeze(['biome_wonder', 'waterfall', 'plunge_pool', 'echo_grotto', 'cliff', 'landmark']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function assertCleanSemanticKeys(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const { cells } = g;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0 && ((cells[i] >>> 24) & 0xff) === matteId) {
+      throw new Error(`${ITEM_ID}: unexpected matte_voxel cell at index ${i}`);
+    }
+  }
+  const remap = new Uint8Array(g.materialKeys.length + 1);
+  const nextKeys = [];
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (i === matteIdx) continue;
+    nextKeys.push(g.materialKeys[i]);
+    remap[i + 1] = nextKeys.length;
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    cells[i] = (((remap[oldId] || 1) << 24) | (v & 0x00ffffff)) >>> 0;
+  }
+  g.materialKeys = nextKeys;
+  g._matIndexByKey = new Map(nextKeys.map((k, idx) => [k, idx + 1]));
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -135,31 +162,31 @@ function coarsePaint(kind, base, step = 6) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-function cliffStrataColor(y, P) {
+function cliffStrataSpec(y, P) {
   const b = Math.floor(y / 8) % 5;
-  if (b === 0) return P.slateDeep;
-  if (b === 1) return P.slateMid;
-  if (b === 2) return P.limestoneMid;
-  if (b === 3) return P.slateMid;
-  return P.limestoneLight;
+  if (b === 0) return [P.slateDeep, 'stone'];
+  if (b === 1) return [P.slateMid, 'stone'];
+  if (b === 2) return [P.limestoneMid, 'ashlar'];
+  if (b === 3) return [P.slateMid, 'stone'];
+  return [P.limestoneLight, 'ashlar'];
 }
 
 function addCliffPine(g, cx, baseY, cz, leanX, P) {
   // Gnarled wind-sculpted cliff pine trunk
   const topX = cx + leanX;
   const topY = Math.min(DIM_Y - 8, baseY + 18);
-  strand(g, [[cx, baseY, cz], [cx + Math.round(leanX * 0.4), baseY + 9, cz + 2], [topX, topY, cz + 4]], P.pineBark, 1.5);
-  // Layered flat-topped highland pine foliage pads
+  strand(g, [[cx, baseY, cz], [cx + Math.round(leanX * 0.4), baseY + 9, cz + 2], [topX, topY, cz + 4]], P.pineBark, 1.5, 'timber');
+  // Layered flat-topped organic highland pine foliage pads
   const pads = [
-    [cx + Math.round(leanX * 0.3), baseY + 10, cz + 3, 7, 3, 6],
-    [topX - 4, topY - 2, cz + 4, 8, 3, 7],
-    [topX + 4, topY + 1, cz + 5, 7, 3, 6],
-    [topX, topY + 4, cz + 4, 6, 3, 5],
+    [cx + Math.round(leanX * 0.3), baseY + 10, cz + 3, 7.2, 2.2, 6.2],
+    [topX - 4, topY - 2, cz + 4, 8.0, 2.4, 6.8],
+    [topX + 4, topY + 1, cz + 5, 7.0, 2.2, 5.8],
+    [topX, topY + 4, cz + 4, 6.0, 2.0, 5.0],
   ];
   for (const [px, py, pz, rx, ry, rz] of pads) {
-    clampBox(g, px - rx, py, pz - rz, px + rx, py + ry - 1, pz + rz, P.pineDark);
-    clampBox(g, px - rx + 2, py + ry - 1, pz - rz + 2, px + rx - 2, py + ry, pz + rz - 2, P.pineMid);
-    clampBox(g, px - rx + 3, py + ry, pz - rz + 3, px + rx - 3, py + ry, pz + rz - 3, P.pineBright);
+    g.ellipsoid(px, py, pz, rx, ry, rz, P.pineDark, 'foliage');
+    g.ellipsoid(px, py + 1.0, pz, rx * 0.78, ry * 0.72, rz * 0.78, P.pineMid, 'foliage');
+    g.ellipsoid(px, py + 1.7, pz, rx * 0.56, ry * 0.52, rz * 0.56, P.pineBright, 'foliage');
   }
 }
 
@@ -172,7 +199,7 @@ function addMistFern(g, cx, baseY, cz, len, P) {
       const fz = Math.round(cz + Math.sin(ang) * s);
       const fy = baseY + Math.round(Math.sin(t * Math.PI * 0.85) * (len * 0.65));
       if (fx >= 4 && fx <= 179 && fy >= 3 && fy < DIM_Y && fz >= 4 && fz <= 123) {
-        g.set(fx, fy, fz, t > 0.6 ? P.fernBright : P.fernDark, 1);
+        g.set(fx, fy, fz, t > 0.6 ? P.fernBright : P.fernDark, 'foliage');
       }
     }
   }
@@ -212,7 +239,7 @@ export function build(options = {}) {
     const normX = (x + 1.5 - CX) / 88;
     const zMinBase = Math.max(4, Math.round(4 + normX * normX * 20 + Math.sin(x * 0.13) * 2));
     const zMaxBase = Math.min(123, Math.round(123 - normX * normX * 14));
-    clampBox(g, x, 0, zMinBase, xEnd, 2, zMaxBase, P.bedrockDark);
+    clampBox(g, x, 0, zMinBase, xEnd, 2, zMaxBase, P.bedrockDark, 'soil');
   }
   // Wet-darkened slate pool floor at y = 3..4 (DRY cavity above y = 4; ZERO baked water!)
   for (let x = 10; x <= 173; x += 4) {
@@ -220,7 +247,7 @@ export function build(options = {}) {
     const normX = (x + 1.5 - CX) / 82;
     const zMinFloor = Math.max(10, Math.round(10 + normX * normX * 18));
     const zMaxFloor = Math.min(119, Math.round(119 - normX * normX * 12));
-    clampBox(g, x, 3, zMinFloor, xEnd, 4, zMaxFloor, P.poolBedSlate);
+    clampBox(g, x, 3, zMinFloor, xEnd, 4, zMaxFloor, P.poolBedSlate, 'stone');
   }
 
   // Raised crescent rocky pool shoreline rim encircling the plunge pool (radius 58..84 around (CX, 76))
@@ -233,9 +260,9 @@ export function build(options = {}) {
         // Lower outlet sill notch on the South rim (x = 76..108, z > 100)
         const inOutlet = Math.abs(x - CX) <= 18 && z >= 100;
         const rimH = inOutlet ? 9 : Math.min(20, 11 + Math.round((d - 0.88) * 22 + Math.sin(x * 0.12) * 2));
-        clampBox(g, x, 5, z, Math.min(179, x + 1), rimH, Math.min(123, z + 1), d < 0.98 ? P.wetStoneMid : P.slateMid);
+        clampBox(g, x, 5, z, Math.min(179, x + 1), rimH, Math.min(123, z + 1), d < 0.98 ? P.wetStoneMid : P.slateMid, 'stone');
         if (!inOutlet && rimH >= 15) {
-          clampBox(g, x, rimH + 1, z, Math.min(179, x + 1), rimH + 1, Math.min(123, z + 1), P.mossLush);
+          clampBox(g, x, rimH + 1, z, Math.min(179, x + 1), rimH + 1, Math.min(123, z + 1), P.mossLush, 'foliage');
         }
       }
     }
@@ -243,7 +270,7 @@ export function build(options = {}) {
 
   // Carved South Outlet Spill Channel & Weathered Stepping Stones (x = 76..108, z = 104..123)
   g.clearBox(76, 10, 102, 108, 22, 123);
-  clampBox(g, 76, 5, 102, 108, 9, 123, P.wetStoneDark);
+  clampBox(g, 76, 5, 102, 108, 9, 123, P.wetStoneDark, 'stone');
   const steppingStones = [
     [80, 10, 112, 5, 3, 4],
     [88, 10, 115, 5, 3, 4],
@@ -251,8 +278,8 @@ export function build(options = {}) {
     [104, 10, 115, 5, 3, 4],
   ];
   for (const [sx, sy, sz, rx, h, rz] of steppingStones) {
-    clampBox(g, sx - rx, sy, sz - rz, sx + rx, sy + h - 1, sz + rz, P.steppingStone);
-    clampBox(g, sx - rx + 1, sy + h, sz - rz + 1, sx + rx - 1, sy + h, sz + rz - 1, P.limestoneLight);
+    clampBox(g, sx - rx, sy, sz - rz, sx + rx, sy + h - 1, sz + rz, P.steppingStone, 'ashlar');
+    clampBox(g, sx - rx + 1, sy + h, sz - rz + 1, sx + rx - 1, sy + h, sz + rz - 1, P.limestoneLight, 'ashlar');
   }
 
   // =========================================================================
@@ -289,20 +316,20 @@ export function build(options = {}) {
       const zBack = Math.max(4, Math.min(zFront - 10, zBackRaw));
 
       const strataWarp = Math.round(Math.sin(x * 0.07) * 5);
-      const col = cliffStrataColor(y + strataWarp, P);
+      const [col, mat] = cliffStrataSpec(y + strataWarp, P);
 
-      clampBox(g, x, y, zBack, xEnd, localYTop, zFront, col);
+      clampBox(g, x, y, zBack, xEnd, localYTop, zFront, col, mat);
 
       // Articulated rear rocky ribs/buttresses breaking up the BACK 3/4 wall
       if (y <= 78 && (x % 20 === 4 || Math.sin(x * 0.17 + y * 0.09) > 0.52)) {
         const ribZ = Math.max(4, zBack - 4);
-        clampBox(g, x, y, ribZ, xEnd, Math.min(localYTop, y + 3), zBack + 1, P.slateDeep);
+        clampBox(g, x, y, ribZ, xEnd, Math.min(localYTop, y + 3), zBack + 1, P.slateDeep, 'stone');
       }
       // Thick emerald moss drapes along horizontal cliff terrace ledges (front & rear)
       if (y % 24 === 5 && zFront > 26) {
-        clampBox(g, x, localYTop, zFront - 3, xEnd, localYTop + 1, zFront + 1, (x % 8 === 0) ? P.mossBright : P.mossLush);
+        clampBox(g, x, localYTop, zFront - 3, xEnd, localYTop + 1, zFront + 1, (x % 8 === 0) ? P.mossBright : P.mossLush, 'foliage');
         if (y <= 60) {
-          clampBox(g, x, localYTop, Math.max(4, zBack - 1), xEnd, localYTop + 1, zBack + 3, P.mossDeep);
+          clampBox(g, x, localYTop, Math.max(4, zBack - 1), xEnd, localYTop + 1, zBack + 3, P.mossDeep, 'foliage');
         }
       }
     }
@@ -317,17 +344,17 @@ export function build(options = {}) {
     [172, 0, 28, 8, 17, 10, P.slateDeep],
   ];
   for (const [bx, by, bz, rx, h, rz, col] of backTalus) {
-    clampBox(g, bx - rx, by, bz, bx + rx, by + h, bz + rz, col);
-    clampBox(g, bx - rx + 2, by + h + 1, bz + 1, bx + rx - 2, by + h + 2, bz + rz - 1, P.mossLush);
+    clampBox(g, bx - rx, by, bz, bx + rx, by + h, bz + rz, col, 'stone');
+    clampBox(g, bx - rx + 2, by + h + 1, bz + 1, bx + rx - 2, by + h + 2, bz + rz - 1, P.mossLush, 'foliage');
   }
   // Irregular upper cliff crest moss & limestone crown caps grounded cleanly on the three cliff shoulders (zero floating bridge over chutes!)
-  clampBox(g, 30, 102, 20, 48, 106, 36, P.slateMid);
-  clampBox(g, 32, 106, 21, 47, 107, 34, P.mossLush);
-  clampBox(g, 64, 102, 18, 120, 106, 34, P.slateMid);
-  clampBox(g, 66, 106, 19, 118, 107, 32, P.mossDeep);
-  clampBox(g, 74, 107, 20, 110, 108, 30, P.mossLush);
-  clampBox(g, 136, 102, 20, 154, 106, 36, P.slateMid);
-  clampBox(g, 137, 106, 21, 152, 107, 34, P.mossLush);
+  clampBox(g, 30, 102, 20, 48, 106, 36, P.slateMid, 'stone');
+  clampBox(g, 32, 106, 21, 47, 107, 34, P.mossLush, 'foliage');
+  clampBox(g, 64, 102, 18, 120, 106, 34, P.slateMid, 'stone');
+  clampBox(g, 66, 106, 19, 118, 107, 32, P.mossDeep, 'foliage');
+  clampBox(g, 74, 107, 20, 110, 108, 30, P.mossLush, 'foliage');
+  clampBox(g, 136, 102, 20, 154, 106, 36, P.slateMid, 'stone');
+  clampBox(g, 137, 106, 21, 152, 107, 34, P.mossLush, 'foliage');
 
   // =========================================================================
   // 3. CENTRAL RESONANT ECHO GROTTO & TWIN RECESSED ROCK CASCADE CHUTES
@@ -338,7 +365,7 @@ export function build(options = {}) {
     const archH = 26 + Math.round(Math.sqrt(Math.max(0, 256 - dx * dx)) * 1.15);
     g.clearBox(x, 6, 22, x, archH, 58);
     // Wet darkened grotto interior backwall
-    clampBox(g, x, 6, 19, x, archH, 21, P.wetStoneDark);
+    clampBox(g, x, 6, 19, x, archH, 21, P.wetStoneDark, 'stone');
   }
   // Hanging limestone stalactites & moss tendrils fringing the Echo Grotto brow (y = 36..44)
   for (const [tx, len] of [
@@ -348,11 +375,11 @@ export function build(options = {}) {
     [97, 7],
     [102, 5],
   ]) {
-    clampBox(g, tx - 1, 43 - len, 46, tx + 1, 43, 48, P.limestoneLight);
-    clampBox(g, tx, 41 - len, 47, tx, 42 - len, 47, P.limestoneMid);
+    clampBox(g, tx - 1, 43 - len, 46, tx + 1, 43, 48, P.limestoneLight, 'ashlar');
+    clampBox(g, tx, 41 - len, 47, tx, 42 - len, 47, P.limestoneMid, 'ashlar');
   }
   // Resonant dry slate floor inside the Echo Grotto
-  clampBox(g, 76, 5, 22, 108, 6, 48, P.poolBedSlate);
+  clampBox(g, 76, 5, 22, 108, 6, 48, P.poolBedSlate, 'stone');
 
   // Carve TWO PARALLEL RECESSED ROCK CASCADE CHUTES (West x = 50..62, East x = 122..134)
   // Step-carved wet dark-slate rock channels from upper headwater lip (y = 102) down to pool (y = 14)
@@ -360,15 +387,15 @@ export function build(options = {}) {
     const { x0, x1 } = chute.boundsVoxels;
     // Upper headwater feeder notch cut through cliff crest (tucked inside curved back wall)
     g.clearBox(x0, 92, 22, x1, 112, 54);
-    clampBox(g, x0 - 2, 90, 22, x1 + 2, 92, 40, P.wetStoneDark);
+    clampBox(g, x0 - 2, 90, 22, x1 + 2, 92, 40, P.wetStoneDark, 'stone');
     // Stepped wet-slate cascade backwall receding slightly upward so runtime water cascades cleanly
     for (let y = 14; y <= 96; y += 1) {
       const zBack = Math.round(36 - (y - 14) * 0.08);
       g.clearBox(x0, y, zBack + 1, x1, y, 60);
-      clampBox(g, x0 - 2, y, zBack - 2, x1 + 2, y, zBack, P.wetStoneDark);
+      clampBox(g, x0 - 2, y, zBack - 2, x1 + 2, y, zBack, P.wetStoneDark, 'stone');
       // Flanking wet dark-slate chute cheek walls
-      clampBox(g, x0 - 3, y, zBack, x0 - 1, y, zBack + 6, P.wetStoneMid);
-      clampBox(g, x1 + 1, y, zBack, x1 + 3, y, zBack + 6, P.wetStoneMid);
+      clampBox(g, x0 - 3, y, zBack, x0 - 1, y, zBack + 6, P.wetStoneMid, 'stone');
+      clampBox(g, x1 + 1, y, zBack, x1 + 3, y, zBack + 6, P.wetStoneMid, 'stone');
     }
   }
 
@@ -385,8 +412,8 @@ export function build(options = {}) {
     [116, 5, 56, 6, 7, 6, P.wetStoneDark],
   ];
   for (const [bx, by, bz, rx, h, rz, col] of boulders) {
-    clampBox(g, bx - rx, by, bz - rz, bx + rx, by + h - 2, bz + rz, col);
-    clampBox(g, bx - rx + 2, by + h - 1, bz - rz + 2, bx + rx - 2, by + h, bz + rz - 2, P.mossLush);
+    g.ellipsoid(bx, by + h * 0.45, bz, rx, h * 0.55, rz, col, 'stone');
+    g.ellipsoid(bx, by + h - 0.5, bz, rx * 0.65, 1.4, rz * 0.65, P.mossLush, 'foliage');
   }
 
   // Clinging gnarled cliff-face highland pines rooted squarely into the solid sculpted ridge crest
@@ -410,8 +437,8 @@ export function build(options = {}) {
   }
 
   // Hanging cliff moss & vine tendrils draping beside the twin cascades
-  strand(g, [[46, 98, 42], [45, 76, 44], [46, 56, 45]], P.vineDark, 1.0);
-  strand(g, [[138, 98, 42], [139, 74, 44], [138, 54, 45]], P.vineDark, 1.0);
+  strand(g, [[46, 98, 42], [45, 76, 44], [46, 56, 45]], P.vineDark, 1.0, 'foliage');
+  strand(g, [[138, 98, 42], [139, 74, 44], [138, 54, 45]], P.vineDark, 1.0, 'foliage');
 
   // =========================================================================
   // 5. FINAL SAFETY PASS: RE-ASSERT DRY PLUNGE POOL & TWIN CASCADE CAVITIES
@@ -467,13 +494,7 @@ export function build(options = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 8 && gr > b + 6) return y <= 18 ? 'moss' : 'foliage';
-    if (r > gr + 15 && r > 75 && b < 80) return 'bark';
-    if (r < 75 && gr < 78 && b < 86) return 'basalt';
-    if (y <= 5 && r < 100 && gr < 85) return 'soil';
-    return 'stone';
-  });
+  assertCleanSemanticKeys(g);
   return finish(ITEM_ID, g, options, {
     spec,
     facadePlan,
@@ -570,42 +591,3 @@ export const atomicSpec = Object.freeze({
 });
 
 export default build;
-
-
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
-  const oldKeys = g.materialKeys;
-  const newKeys = [];
-  const newIndex = new Map();
-  const getNewId = (key) => {
-    let id = newIndex.get(key);
-    if (!id) {
-      newKeys.push(key);
-      id = newKeys.length;
-      newIndex.set(key, id);
-    }
-    return id;
-  };
-  const { _strideY, _strideZ, cells } = g;
-  for (let idx = 0; idx < cells.length; idx += 1) {
-    const v = cells[idx];
-    if (v === 0) continue;
-    const oldId = (v >>> 24) & 0xff;
-    const rgb = v & 0xffffff;
-    let key;
-    if (oldId === matteId) {
-      const y = (idx / _strideY) | 0;
-      const rem = idx - y * _strideY;
-      const z = (rem / _strideZ) | 0;
-      const x = rem - z * _strideZ;
-      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
-    } else {
-      key = oldKeys[oldId - 1] || 'stone';
-    }
-    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
-  }
-  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
-  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
-}

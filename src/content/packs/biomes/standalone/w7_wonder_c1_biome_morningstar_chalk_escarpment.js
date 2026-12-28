@@ -71,7 +71,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   groundOffsetY: 0,
   tags: Object.freeze(['W-DRY', 'W-ANOM', 'biome', 'morningstar', 'chalk', 'cliff']),
-  semanticMaterials: Object.freeze(['stone', 'ashlar', 'mineral', 'moss', 'emissive_rune']),
+  semanticMaterials: Object.freeze(['stone', 'ashlar', 'sand', 'soil', 'foliage', 'timber', 'emissive_rune']),
 });
 
 export const interactionSockets = Object.freeze([
@@ -116,19 +116,47 @@ export const anomalyOverrideSpec = Object.freeze({
   tintHex: 0xf4e3b8,
 });
 
+function assertCleanSemanticKeys(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const { cells } = g;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0 && ((cells[i] >>> 24) & 0xff) === matteId) {
+      throw new Error(`${entryId}: unexpected matte_voxel cell at index ${i}`);
+    }
+  }
+  const remap = new Uint8Array(g.materialKeys.length + 1);
+  const nextKeys = [];
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (i === matteIdx) continue;
+    nextKeys.push(g.materialKeys[i]);
+    remap[i + 1] = nextKeys.length;
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    cells[i] = (((remap[oldId] || 1) << 24) | (v & 0x00ffffff)) >>> 0;
+  }
+  g.materialKeys = nextKeys;
+  g._matIndexByKey = new Map(nextKeys.map((k, idx) => [k, idx + 1]));
+}
+
 export function build(id = entryId, ctx = {}) {
   const targetId = typeof id === 'string' && id.trim() ? id : entryId;
   const effectiveCtx = (typeof id === 'object' && id !== null) ? id : (ctx || {});
   const g = grid(W, H, D, VOXEL_SIZE);
 
   // Legal paint() presets only: ashlar, plaster, thatch, timber
-  const chalkBright = paint('plaster', 0xece8dc);
-  const chalkMid = paint('plaster', 0xd6d0c0);
-  const chalkShade = paint('ashlar', 0xb8b1a0);
-  const flintDark = paint('ashlar', 0x4f5254);
-  const screeLoam = paint('ashlar', 0x8f8877);
+  const chalkBright = paint('plaster', 0xebe6d9);
+  const chalkMid = paint('plaster', 0xd6cfc0);
+  const chalkShade = paint('ashlar', 0xb8b09e, { plane: 'xy', courseH: 6, blockW: 16 });
+  const flintDark = paint('ashlar', 0x4f5254, { plane: 'xy', courseH: 4, blockW: 10 });
+  const screeLoam = paint('plaster', 0x9b9280);
+  const chalkEarth = paint('plaster', 0x6b5d47);
   const highlandTurf = paint('thatch', 0x5c7c41);
-  const turfGold = paint('thatch', 0x8f964e);
+  const turfGold = paint('thatch', 0x91964c);
   const cliffRoot = paint('timber', 0x5b4632);
 
   // 1. Grounded chalk talus apron & terraced cliff massif
@@ -140,8 +168,12 @@ export function build(id = entryId, ctx = {}) {
       const edge = 0.94 + 0.14 * n;
       if (Math.hypot(nx, nz) > edge) continue;
 
-      // Cliff face drops sharply around z = 62..74 toward +Z
+      // Cliff face steps organically around z = 62..74 toward +Z (no flat guillotine wall)
       const cliffEdgeZ = 66 + 9 * (fbm2(x * 0.08, 12.3, 191) - 0.5);
+      const faceStep = Math.round(
+        3.5 * Math.sin(fbm2(x * 0.07, 4.1, 203) * 4.0) +
+        2.5 * (fbm2(x * 0.14, 19.7, 211) - 0.5)
+      );
       let topH;
       if (z < cliffEdgeZ) {
         const plateauRise = 112 + 16 * fbm2(x * 0.075, z * 0.075, 223);
@@ -149,62 +181,101 @@ export function build(id = entryId, ctx = {}) {
         const sideSlope = Math.max(0.22, 1 - Math.pow(Math.abs(nx) / edge, 2.2));
         topH = Math.round(plateauRise * Math.min(1, backSlope) * Math.min(1, sideSlope));
       } else {
-        // Steep scree talus slope at cliff base
+        // Steep scree talus slope with stepped chalk benches at cliff base
         const t = Math.min(1, (z - cliffEdgeZ) / 48);
         const sideSlope = Math.max(0, 1 - Math.pow(Math.abs(nx) / edge, 2.0));
-        topH = Math.round((32 * Math.pow(1 - t, 1.55) + 4) * sideSlope + 3.5 * n);
+        const bench = t < 0.14 ? (1 - t / 0.14) * (14 + faceStep) : 0;
+        topH = Math.round((32 * Math.pow(1 - t, 1.55) + 4 + bench) * sideSlope + 3.5 * n);
       }
       topH = Math.max(2, Math.min(H - 6, topH));
 
       for (let y = 0; y <= topH; y += 1) {
-        const warpY = y + 2.4 * fbm2(x * 0.09, z * 0.09, 277);
+        // Undulating stratigraphic bedding without thin barcode stripes
+        const warpY = y + 3.6 * fbm2(x * 0.065, z * 0.065, 277);
         const h3 = hash3i(x, y, z, 313);
-        const flintBand = Math.sin(warpY * 0.31) > 0.88 && h3 > 0.42;
+        const flintNodule = Math.sin(warpY * 0.24) > 0.84 && fbm2(x * 0.18 + y * 0.09, z * 0.18, 293) > 0.58;
         let col = chalkMid;
         let mat = 'stone';
 
         if (y >= topH - 3 && z < cliffEdgeZ - 2 && topH > 40) {
           col = h3 > 0.62 ? turfGold : highlandTurf;
-          mat = 'moss';
-        } else if (flintBand && y > 10 && y < topH - 8) {
+          mat = 'foliage';
+        } else if (y >= topH - 6 && y < topH - 3 && z < cliffEdgeZ - 2 && topH > 40) {
+          col = chalkEarth;
+          mat = 'soil';
+        } else if (flintNodule && y > 12 && y < topH - 8) {
           col = flintDark;
-          mat = 'mineral';
-        } else if (z >= cliffEdgeZ + 4 && y === topH && h3 > 0.5) {
-          col = screeLoam;
-          mat = 'ashlar';
+          mat = 'stone';
+        } else if (z >= cliffEdgeZ + 4 && y >= topH - 2) {
+          col = h3 > 0.42 ? screeLoam : chalkShade;
+          mat = 'sand';
         } else if (warpY > 74) {
-          col = h3 > 0.38 ? chalkBright : chalkMid;
+          col = h3 > 0.36 ? chalkBright : chalkMid;
+          mat = h3 > 0.72 ? 'ashlar' : 'stone';
         } else if (warpY < 26) {
-          col = h3 > 0.5 ? chalkShade : screeLoam;
+          col = h3 > 0.45 ? chalkShade : screeLoam;
+          mat = y < 10 ? 'soil' : 'ashlar';
         } else {
-          col = h3 > 0.55 ? chalkBright : (h3 > 0.2 ? chalkMid : chalkShade);
+          col = h3 > 0.55 ? chalkBright : (h3 > 0.22 ? chalkMid : chalkShade);
+          mat = h3 > 0.66 ? 'ashlar' : 'stone';
         }
         g.set(x, y, z, col, mat);
       }
     }
   }
 
-  // 2. Subtle wind-undercut overhang & recessed star-glyph seam on south face (anomaly anchor)
-  for (let y = 34; y <= 62; y += 1) {
-    const dy = y - 48;
-    for (let x = CX - 10; x <= CX + 10; x += 1) {
-      const dx = x - CX;
-      if (Math.abs(dx) <= 1 || Math.abs(dy) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1) {
-        if (Math.hypot(dx, dy) <= 11) {
-          g.set(x, y, 65, 0xf2dfaa, 'emissive_rune');
+  // 2. Sculpted weathered chalk scree boulders along the base apron
+  g.ellipsoid(CX - 22, 17, 84, 5.2, 3.4, 4.4, chalkShade, 'ashlar');
+  g.ellipsoid(CX + 26, 15, 86, 4.6, 3.0, 4.0, chalkMid, 'ashlar');
+  g.ellipsoid(CX + 12, 10, 98, 3.8, 2.4, 3.4, screeLoam, 'stone');
+
+  // 3. Recessed visible Morningstar star-glyph alcove carved right on the exposed south cliff face
+  const glyphCy = 58;
+  for (let x = CX - 13; x <= CX + 13; x += 1) {
+    let frontZ = -1;
+    for (let z = D - 1; z >= 0; z -= 1) {
+      if (g.isSolid(x, glyphCy, z)) {
+        frontZ = z;
+        break;
+      }
+    }
+    if (frontZ < 40) continue;
+    const dx = x - CX;
+    for (let y = glyphCy - 13; y <= glyphCy + 13; y += 1) {
+      const dy = y - glyphCy;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 12.2) {
+        // Frame ring in dressed pale chalk ashlar proud of recess
+        if (dist >= 10.6 && dist <= 12.2) {
+          g.set(x, y, frontZ, chalkShade(x, y, frontZ), 'ashlar');
+          g.set(x, y, frontZ + 1, chalkBright(x, y, frontZ + 1), 'ashlar');
+        } else {
+          // Clear 1-vox recessed alcove face so star glyph catches light clearly
+          g.clear(x, y, frontZ + 1);
+          g.clear(x, y, frontZ);
+          const onCross = Math.abs(dx) <= 1 || Math.abs(dy) <= 1;
+          const onDiag = Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1 && dist <= 9.2;
+          const onCore = dist <= 2.4;
+          if (onCross || onDiag || onCore) {
+            g.set(x, y, frontZ - 1, onCore ? 0xf8ebb8 : 0xf0d894, 'emissive_rune');
+          } else {
+            g.set(x, y, frontZ - 1, flintDark(x, y, frontZ - 1), 'stone');
+          }
         }
       }
     }
   }
 
-  // 3. Exposed cliff-top gnarled root clutching the chalk lip
+  // 4. Exposed cliff-top gnarled roots clutching the chalk lip
   strand(g, [[54, 114, 58], [52, 98, 66], [56, 82, 68]], cliffRoot, 1.3, 'timber');
   strand(g, [[104, 112, 56], [107, 94, 65], [103, 79, 67]], cliffRoot, 1.2, 'timber');
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });
+  assertCleanSemanticKeys(g);
   effectiveCtx?.inspectGrid?.(g, 'root');
 
-  const handle = finish(targetId, g, effectiveCtx, {
+  const finishCtx = { ...effectiveCtx, inspectGrid: undefined };
+  const handle = finish(targetId, g, finishCtx, {
     spec,
     interactionSockets,
     atomicSpec,

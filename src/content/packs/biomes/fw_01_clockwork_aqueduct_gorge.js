@@ -219,7 +219,34 @@ export const spec = Object.freeze({
   tags: Object.freeze(['biome_wonder', 'ruststone', 'gorge', 'aqueduct', 'clockwork', 'relic']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function assertCleanSemanticKeys(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const { cells } = g;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0 && ((cells[i] >>> 24) & 0xff) === matteId) {
+      throw new Error(`${ITEM_ID}: unexpected matte_voxel cell at index ${i}`);
+    }
+  }
+  const remap = new Uint8Array(g.materialKeys.length + 1);
+  const nextKeys = [];
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (i === matteIdx) continue;
+    nextKeys.push(g.materialKeys[i]);
+    remap[i + 1] = nextKeys.length;
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    cells[i] = (((remap[oldId] || 1) << 24) | (v & 0x00ffffff)) >>> 0;
+  }
+  g.materialKeys = nextKeys;
+  g._matIndexByKey = new Map(nextKeys.map((k, idx) => [k, idx + 1]));
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -235,22 +262,22 @@ function coarsePaint(kind, base, step = 6) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-// Stratified iron-rust sandstone color by elevation band
-function rustStrataColor(y, P) {
+// Stratified iron-rust sandstone color and canonical PBR material by elevation band
+function rustStrataSpec(y, P) {
   const band = Math.floor(y / 6) % 7;
-  if (band === 0) return P.rustDeep;
-  if (band === 1) return P.rustMid;
-  if (band === 2) return P.ochreBand;
-  if (band === 3) return P.rustTerracotta;
-  if (band === 4) return P.ironstoneVein;
-  if (band === 5) return P.rustMid;
-  return P.sandstonePale;
+  if (band === 0) return [P.rustDeep, 'stone'];
+  if (band === 1) return [P.rustMid, 'stone'];
+  if (band === 2) return [P.ochreBand, 'sand'];
+  if (band === 3) return [P.rustTerracotta, 'stone'];
+  if (band === 4) return [P.ironstoneVein, 'stone'];
+  if (band === 5) return [P.rustMid, 'stone'];
+  return [P.sandstonePale, 'sand'];
 }
 
 function addDesertScrub(g, cx, baseY, cz, P) {
-  clampBox(g, cx - 1, baseY, cz - 1, cx + 1, baseY + 2, cz + 1, P.juniperBark);
-  clampBox(g, cx - 4, baseY + 2, cz - 3, cx + 4, baseY + 5, cz + 3, P.scrubOlive);
-  clampBox(g, cx - 3, baseY + 5, cz - 2, cx + 3, baseY + 7, cz + 2, P.scrubSage);
+  clampBox(g, cx - 1, baseY, cz - 1, cx + 1, baseY + 2, cz + 1, P.juniperBark, 'timber');
+  g.ellipsoid(cx, baseY + 4, cz, 4.2, 2.2, 3.4, P.scrubOlive, 'foliage');
+  g.ellipsoid(cx - 1, baseY + 5.5, cz + 0.5, 3.0, 1.6, 2.5, P.scrubSage, 'foliage');
 }
 
 export function build(options = {}) {
@@ -290,14 +317,14 @@ export function build(options = {}) {
     const zEnd = Math.min(107, z + 3);
     const zEdgeT = Math.abs(z - CZ) / 52;
     const baseInset = Math.round(zEdgeT * zEdgeT * 10 + Math.sin(z * 0.14) * 2);
-    clampBox(g, 4 + baseInset, 0, z, 179 - baseInset, 2, zEnd, P.bedrockDark);
+    clampBox(g, 4 + baseInset, 0, z, 179 - baseInset, 2, zEnd, P.bedrockDark, 'soil');
   }
   // Dry carved riverbed canyon floor (x = 56..128, y = 3, zero baked water planes!)
-  clampBox(g, 56, 3, 6, 128, 3, 105, P.riverCobble);
+  clampBox(g, 56, 3, 6, 128, 3, 105, P.riverCobble, 'stone');
   // Subtle dry silt bars & cobble ribs across the canyon riverbed
   for (let z = 10; z <= 100; z += 14) {
     const shift = Math.round(Math.sin(z * 0.08) * 6);
-    clampBox(g, 74 + shift, 4, z, 110 + shift, 4, z + 3, P.riverSilt);
+    clampBox(g, 74 + shift, 4, z, 110 + shift, 4, z + 3, P.riverSilt, 'sand');
   }
   // Stepped dry river-bank erosion ledges flanking the channel with organic outer skirts
   for (let z = 4; z <= 107; z += 4) {
@@ -305,11 +332,11 @@ export function build(options = {}) {
     const meander = Math.round(Math.sin(z * 0.06) * 5);
     const zEdgeT = Math.abs(z - CZ) / 52;
     const skirtW = Math.round(zEdgeT * zEdgeT * 11 + Math.cos(z * 0.19) * 3);
-    clampBox(g, 5 + skirtW, 3, z, 60 + meander, 7, zEnd, P.rustDeep);
-    clampBox(g, 124 + meander, 3, z, 178 - skirtW, 7, zEnd, P.rustDeep);
+    clampBox(g, 5 + skirtW, 3, z, 60 + meander, 7, zEnd, P.rustDeep, 'stone');
+    clampBox(g, 124 + meander, 3, z, 178 - skirtW, 7, zEnd, P.rustDeep, 'stone');
     // Low talus grounding skirts fanning down to y = 0 along outer canyon flanks
-    clampBox(g, Math.max(4, 4 + skirtW - 3), 0, z, 16 + skirtW, 4, zEnd, P.ironstoneVein);
-    clampBox(g, 167 - skirtW, 0, z, Math.min(179, 179 - skirtW + 3), 4, zEnd, P.ironstoneVein);
+    clampBox(g, Math.max(4, 4 + skirtW - 3), 0, z, 16 + skirtW, 4, zEnd, P.ironstoneVein, 'stone');
+    clampBox(g, 167 - skirtW, 0, z, Math.min(179, 179 - skirtW + 3), 4, zEnd, P.ironstoneVein, 'stone');
   }
 
   // =========================================================================
@@ -336,7 +363,7 @@ export function build(options = {}) {
           Math.cos(z * 0.23 - y * 0.05) * 2.5
         );
         const strataWarp = Math.round(Math.sin(z * 0.08 + (isWest ? 0 : 1.9)) * 4);
-        const strataCol = rustStrataColor(y + strataWarp, P);
+        const [strataCol, strataMat] = rustStrataSpec(y + strataWarp, P);
 
         // Keep the aqueduct anchorage zone (z = 42..70) strongly projecting up to y = 96
         const nearAqueduct = z >= 40 && z <= 70 && y <= 96;
@@ -351,40 +378,40 @@ export function build(options = {}) {
         if (isWest) {
           const xOuter = Math.max(4, 5 + outerInset);
           const xInner = Math.max(xOuter + 8, Math.min(58, reach));
-          clampBox(g, xOuter, y, z, xInner, localYTop, zEnd, strataCol);
+          clampBox(g, xOuter, y, z, xInner, localYTop, zEnd, strataCol, strataMat);
           // Outer terraced rock ribs breaking up the -X face
           if (y <= 76 && (z % 18 === 4 || Math.sin(z * 0.21 + y * 0.11) > 0.45)) {
-            clampBox(g, Math.max(4, xOuter - 3), y, z + 1, xOuter + 1, Math.min(localYTop, y + 3), Math.max(z + 1, zEnd - 1), P.rustDeep);
+            clampBox(g, Math.max(4, xOuter - 3), y, z + 1, xOuter + 1, Math.min(localYTop, y + 3), Math.max(z + 1, zEnd - 1), P.rustDeep, 'stone');
           }
         } else {
           const xOuter = Math.min(179, 178 - outerInset);
           const xInner = Math.min(xOuter - 8, Math.max(126, 183 - reach));
-          clampBox(g, xInner, y, z, xOuter, localYTop, zEnd, strataCol);
+          clampBox(g, xInner, y, z, xOuter, localYTop, zEnd, strataCol, strataMat);
           // Outer terraced rock ribs breaking up the +X face
           if (y <= 76 && (z % 18 === 4 || Math.sin(z * 0.21 + y * 0.11 + 1.1) > 0.45)) {
-            clampBox(g, xOuter - 1, y, z + 1, Math.min(179, xOuter + 3), Math.min(localYTop, y + 3), Math.max(z + 1, zEnd - 1), P.rustDeep);
+            clampBox(g, xOuter - 1, y, z + 1, Math.min(179, xOuter + 3), Math.min(localYTop, y + 3), Math.max(z + 1, zEnd - 1), P.rustDeep, 'stone');
           }
         }
       }
     }
     // Irregular terraced caprock mesas & talus boulders on the outer canyon rims
     if (isWest) {
-      clampBox(g, 16, 108, 18, 34, 115, 38, P.ochreBand);
-      clampBox(g, 19, 116, 22, 31, 117, 34, P.sandstonePale);
-      clampBox(g, 15, 104, 72, 32, 112, 92, P.sandstonePale);
+      clampBox(g, 16, 108, 18, 34, 115, 38, P.ochreBand, 'sand');
+      clampBox(g, 19, 116, 22, 31, 117, 34, P.sandstonePale, 'sand');
+      clampBox(g, 15, 104, 72, 32, 112, 92, P.sandstonePale, 'sand');
       // Grounding boulders along -X flank
-      clampBox(g, 4, 0, 26, 12, 12, 42, P.rustDeep);
-      clampBox(g, 5, 13, 29, 11, 16, 39, P.ochreBand);
-      clampBox(g, 4, 0, 66, 13, 14, 84, P.rustMid);
+      clampBox(g, 4, 0, 26, 12, 12, 42, P.rustDeep, 'stone');
+      clampBox(g, 5, 13, 29, 11, 16, 39, P.ochreBand, 'sand');
+      clampBox(g, 4, 0, 66, 13, 14, 84, P.rustMid, 'stone');
     } else {
-      clampBox(g, 148, 108, 18, 166, 115, 38, P.ochreBand);
-      clampBox(g, 151, 116, 22, 163, 117, 34, P.sandstonePale);
-      clampBox(g, 150, 104, 72, 167, 112, 92, P.sandstonePale);
+      clampBox(g, 148, 108, 18, 166, 115, 38, P.ochreBand, 'sand');
+      clampBox(g, 151, 116, 22, 163, 117, 34, P.sandstonePale, 'sand');
+      clampBox(g, 150, 104, 72, 167, 112, 92, P.sandstonePale, 'sand');
       // Grounding boulders along +X flank
-      clampBox(g, 170, 0, 24, 179, 14, 42, P.rustDeep);
-      clampBox(g, 171, 15, 28, 177, 18, 38, P.ochreBand);
-      clampBox(g, 169, 0, 68, 179, 16, 86, P.rustMid);
-      clampBox(g, 171, 17, 72, 177, 21, 82, P.rustTerracotta);
+      clampBox(g, 170, 0, 24, 179, 14, 42, P.rustDeep, 'stone');
+      clampBox(g, 171, 15, 28, 177, 18, 38, P.ochreBand, 'sand');
+      clampBox(g, 169, 0, 68, 179, 16, 86, P.rustMid, 'stone');
+      clampBox(g, 171, 17, 72, 177, 21, 82, P.rustTerracotta, 'stone');
     }
   }
 
@@ -413,21 +440,21 @@ export function build(options = {}) {
     }
     const yStart = archSoffit > 0 ? archSoffit : 4;
     if (yStart <= 78) {
-      clampBox(g, x, yStart, AQ_Z0, x, 78, AQ_Z1, P.ashlarBody);
+      clampBox(g, x, yStart, AQ_Z0, x, 78, AQ_Z1, P.ashlarBody, 'ashlar');
     }
   }
 
   // Stepped cutwater pier plinths & buttress ribs on the two central canyon piers (x = 68..78 and x = 106..116)
   for (const pcx of [73, 111]) {
     // Broad grounded stepped pier footing
-    clampBox(g, pcx - 7, 3, AQ_Z0 - 5, pcx + 7, 14, AQ_Z1 + 5, P.ashlarDark);
-    clampBox(g, pcx - 6, 15, AQ_Z0 - 4, pcx + 6, 30, AQ_Z1 + 4, P.ashlarBody);
-    clampBox(g, pcx - 5, 31, AQ_Z0 - 3, pcx + 5, 50, AQ_Z1 + 3, P.ashlarBody);
+    clampBox(g, pcx - 7, 3, AQ_Z0 - 5, pcx + 7, 14, AQ_Z1 + 5, P.ashlarDark, 'ashlar');
+    clampBox(g, pcx - 6, 15, AQ_Z0 - 4, pcx + 6, 30, AQ_Z1 + 4, P.ashlarBody, 'ashlar');
+    clampBox(g, pcx - 5, 31, AQ_Z0 - 3, pcx + 5, 50, AQ_Z1 + 3, P.ashlarBody, 'ashlar');
     // Molded pier collar bands & bronze tie-straps
     for (const cy of [15, 31, 48, 64]) {
-      clampBox(g, pcx - 7, cy, AQ_Z0 - 4, pcx + 7, cy + 1, AQ_Z1 + 4, P.ashlarLight);
+      clampBox(g, pcx - 7, cy, AQ_Z0 - 4, pcx + 7, cy + 1, AQ_Z1 + 4, P.ashlarLight, 'ashlar');
     }
-    clampBox(g, pcx - 6, 39, AQ_Z0 - 4, pcx + 6, 40, AQ_Z1 + 4, P.verdigrisBronze, 'forged_metal');
+    clampBox(g, pcx - 6, 39, AQ_Z0 - 4, pcx + 6, 40, AQ_Z1 + 4, P.verdigrisBronze, 'brass');
   }
 
   // Bold projecting stone voussoir arch rings & bronze keystones on both front & rear faces
@@ -437,34 +464,34 @@ export function build(options = {}) {
       const vx = Math.round(a.cx + Math.cos(rad) * (a.r + 1.5));
       const vy = Math.round(a.springY + Math.sin(rad) * (a.r + 1.5));
       const col = deg % 10 === 0 ? P.ashlarLight : P.ashlarDark;
-      clampBox(g, vx - 1, vy - 1, AQ_Z0 - 2, vx + 1, vy + 1, AQ_Z0, col);
-      clampBox(g, vx - 1, vy - 1, AQ_Z1, vx + 1, vy + 1, AQ_Z1 + 2, col);
+      clampBox(g, vx - 1, vy - 1, AQ_Z0 - 2, vx + 1, vy + 1, AQ_Z0, col, 'ashlar');
+      clampBox(g, vx - 1, vy - 1, AQ_Z1, vx + 1, vy + 1, AQ_Z1 + 2, col, 'ashlar');
     }
     // Projecting bronze-capped keystone at arch crown
-    clampBox(g, a.cx - 2, a.springY + a.r, AQ_Z0 - 3, a.cx + 2, a.springY + a.r + 4, AQ_Z0, P.bronzeMid, 'forged_metal');
-    clampBox(g, a.cx - 2, a.springY + a.r, AQ_Z1, a.cx + 2, a.springY + a.r + 4, AQ_Z1 + 3, P.bronzeMid, 'forged_metal');
+    clampBox(g, a.cx - 2, a.springY + a.r, AQ_Z0 - 3, a.cx + 2, a.springY + a.r + 4, AQ_Z0, P.bronzeMid, 'brass');
+    clampBox(g, a.cx - 2, a.springY + a.r, AQ_Z1, a.cx + 2, a.springY + a.r + 4, AQ_Z1 + 3, P.bronzeMid, 'brass');
   }
 
   // Corbelled stone deck stringcourse cornice & dentils beneath the aqueduct trough (y = 75..79)
-  clampBox(g, 20, 75, AQ_Z0 - 2, 163, 76, AQ_Z1 + 2, P.ashlarDark);
-  clampBox(g, 19, 77, AQ_Z0 - 3, 164, 79, AQ_Z1 + 3, P.ashlarLight);
+  clampBox(g, 20, 75, AQ_Z0 - 2, 163, 76, AQ_Z1 + 2, P.ashlarDark, 'ashlar');
+  clampBox(g, 19, 77, AQ_Z0 - 3, 164, 79, AQ_Z1 + 3, P.ashlarLight, 'ashlar');
   for (let dx = 24; dx <= 160; dx += 8) {
-    clampBox(g, dx - 1, 72, AQ_Z0 - 2, dx + 1, 74, AQ_Z0 - 1, P.ashlarTrim);
-    clampBox(g, dx - 1, 72, AQ_Z1 + 1, dx + 1, 74, AQ_Z1 + 2, P.ashlarTrim);
+    clampBox(g, dx - 1, 72, AQ_Z0 - 2, dx + 1, 74, AQ_Z0 - 1, P.ashlarTrim, 'ashlar');
+    clampBox(g, dx - 1, 72, AQ_Z1 + 1, dx + 1, 74, AQ_Z1 + 2, P.ashlarTrim, 'ashlar');
   }
 
   // Recessed Open-Top Stone Water Channel (Specus / 渡槽明渠, y = 79..94, ZERO baked water voxels!)
   // Solid channel bed at y = 78..79
-  clampBox(g, 18, 78, 47, 165, 79, 65, P.ashlarDark);
+  clampBox(g, 18, 78, 47, 165, 79, 65, P.ashlarDark, 'ashlar');
   // North and South aqueduct channel parapet walls (z = 46..50 and z = 62..66, y = 80..94)
-  clampBox(g, 18, 80, 46, 165, 93, 50, P.ashlarBody);
-  clampBox(g, 18, 80, 62, 165, 93, 66, P.ashlarBody);
+  clampBox(g, 18, 80, 46, 165, 93, 50, P.ashlarBody, 'ashlar');
+  clampBox(g, 18, 80, 62, 165, 93, 66, P.ashlarBody, 'ashlar');
   // Bevelled limestone coping caps & periodic bronze channel brace clamps
-  clampBox(g, 18, 94, 45, 165, 95, 51, P.ashlarLight);
-  clampBox(g, 18, 94, 61, 165, 95, 67, P.ashlarLight);
+  clampBox(g, 18, 94, 45, 165, 95, 51, P.ashlarLight, 'ashlar');
+  clampBox(g, 18, 94, 61, 165, 95, 67, P.ashlarLight, 'ashlar');
   for (let cx = 30; cx <= 154; cx += 18) {
-    clampBox(g, cx - 1, 82, 45, cx + 1, 95, 46, P.verdigrisBronze, 'forged_metal');
-    clampBox(g, cx - 1, 82, 66, cx + 1, 95, 67, P.verdigrisBronze, 'forged_metal');
+    clampBox(g, cx - 1, 82, 45, cx + 1, 95, 46, P.verdigrisBronze, 'brass');
+    clampBox(g, cx - 1, 82, 66, cx + 1, 95, 67, P.verdigrisBronze, 'brass');
   }
   // Ensure the entire aqueduct channel trough interior is 100% open air (dry stone cavity!)
   g.clearBox(
@@ -480,13 +507,13 @@ export function build(options = {}) {
   // 4. WEATHERED BRONZE CLOCKWORK SLUICE GEARWHEEL & PIER GATEHOUSE (x = 67..79)
   // =========================================================================
   // Stone-and-bronze sluice gate bridge gantry spanning over the West-Central pier (x = 73, y = 94..115)
-  clampBox(g, 69, 94, 45, 77, 112, 50, P.ashlarTrim);
-  clampBox(g, 69, 94, 62, 77, 112, 67, P.ashlarTrim);
-  clampBox(g, 68, 112, 44, 78, 115, 68, P.bronzeDark, 'forged_metal');
-  clampBox(g, 70, 116, 46, 76, 117, 66, P.verdigrisBronze, 'forged_metal');
+  clampBox(g, 69, 94, 45, 77, 112, 50, P.ashlarTrim, 'ashlar');
+  clampBox(g, 69, 94, 62, 77, 112, 67, P.ashlarTrim, 'ashlar');
+  clampBox(g, 68, 112, 44, 78, 115, 68, P.bronzeDark, 'brass');
+  clampBox(g, 70, 116, 46, 76, 117, 66, P.verdigrisBronze, 'brass');
   // Vertical forged-iron sluice screw-rod & bronze control beam above the water channel (not blocking bed!)
-  clampBox(g, 72, 95, 55, 74, 114, 57, P.ironDark, 'forged_metal');
-  clampBox(g, 71, 95, 51, 75, 97, 61, P.bronzeMid, 'forged_metal');
+  clampBox(g, 72, 95, 55, 74, 114, 57, P.ironDark, 'iron');
+  clampBox(g, 71, 95, 51, 75, 97, 61, P.bronzeMid, 'brass');
 
   // Large Weathered-Bronze Sluice Gearwheel mounted on South Pier Face (center x = 73, y = 84, z = 68..70)
   const gx = 73;
@@ -496,9 +523,9 @@ export function build(options = {}) {
     for (let dx = -10; dx <= 10; dx += 1) {
       const d = Math.hypot(dx, dy);
       if (d >= 7.2 && d <= 9.6) {
-        clampBox(g, gx + dx, gy + dy, gz - 1, gx + dx, gy + dy, gz + 1, d >= 8.5 ? P.verdigrisBronze : P.bronzeMid, 'forged_metal');
+        clampBox(g, gx + dx, gy + dy, gz - 1, gx + dx, gy + dy, gz + 1, d >= 8.5 ? P.verdigrisBronze : P.bronzeMid, 'brass');
       } else if (d <= 2.6) {
-        clampBox(g, gx + dx, gy + dy, gz - 2, gx + dx, gy + dy, gz + 2, P.bronzeBright, 'forged_metal');
+        clampBox(g, gx + dx, gy + dy, gz - 2, gx + dx, gy + dy, gz + 2, P.bronzeBright, 'brass');
       }
     }
   }
@@ -507,18 +534,18 @@ export function build(options = {}) {
     const ang = (i / 12) * Math.PI * 2;
     const tx = Math.round(gx + Math.cos(ang) * 10.6);
     const ty = Math.round(gy + Math.sin(ang) * 10.6);
-    clampBox(g, tx - 1, ty - 1, gz - 1, tx + 1, ty + 1, gz + 1, P.bronzeBright, 'forged_metal');
+    clampBox(g, tx - 1, ty - 1, gz - 1, tx + 1, ty + 1, gz + 1, P.bronzeBright, 'brass');
   }
   // Four cross-spokes linking hub to rim
-  clampBox(g, gx - 8, gy - 1, gz, gx + 8, gy + 1, gz, P.bronzeDark, 'forged_metal');
-  clampBox(g, gx - 1, gy - 8, gz, gx + 1, gy + 8, gz, P.bronzeDark, 'forged_metal');
+  clampBox(g, gx - 8, gy - 1, gz, gx + 8, gy + 1, gz, P.bronzeDark, 'brass');
+  clampBox(g, gx - 1, gy - 8, gz, gx + 1, gy + 8, gz, P.bronzeDark, 'brass');
 
   // Secondary Meshing Pinion Cog above the main gearwheel (center x = 73, y = 97, z = 69)
   for (let dy = -4; dy <= 4; dy += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       const d = Math.hypot(dx, dy);
       if (d <= 3.8) {
-        clampBox(g, gx + dx, 97 + dy, gz - 1, gx + dx, 97 + dy, gz + 1, d <= 1.5 ? P.ironDark : P.bronzeBright, 'forged_metal');
+        clampBox(g, gx + dx, 97 + dy, gz - 1, gx + dx, 97 + dy, gz + 1, d <= 1.5 ? P.ironDark : P.bronzeBright, d <= 1.5 ? 'iron' : 'brass');
       }
     }
   }
@@ -543,16 +570,30 @@ export function build(options = {}) {
     [[146, 96, 86], [142, 78, 86], [139, 62, 85]],
   ];
   for (let i = 0; i < vinePaths.length; i += 1) {
-    strand(g, vinePaths[i], i % 2 === 0 ? P.vineDark : P.vineLight, 1.1);
+    strand(g, vinePaths[i], i % 2 === 0 ? P.vineDark : P.vineLight, 1.1, 'foliage');
   }
 
-  // Fallen ancient masonry blocks & bronze cog relic scattered on the dry canyon riverbed
-  clampBox(g, 66, 4, 20, 74, 9, 27, P.ashlarBody);
-  clampBox(g, 67, 10, 21, 73, 11, 26, P.ashlarLight);
-  clampBox(g, 106, 4, 80, 116, 8, 87, P.ashlarDark);
-  clampBox(g, 108, 9, 81, 114, 10, 86, P.ashlarTrim);
-  clampBox(g, 82, 4, 90, 90, 7, 96, P.ashlarBody);
-  clampBox(g, 98, 4, 28, 105, 6, 35, P.verdigrisBronze, 'forged_metal');
+  // Fallen ancient masonry blocks & notched bronze cog relic scattered on the dry canyon riverbed
+  clampBox(g, 66, 4, 20, 74, 9, 27, P.ashlarBody, 'ashlar');
+  clampBox(g, 67, 10, 21, 73, 11, 26, P.ashlarLight, 'ashlar');
+  clampBox(g, 106, 4, 80, 116, 8, 87, P.ashlarDark, 'ashlar');
+  clampBox(g, 108, 9, 81, 114, 10, 86, P.ashlarTrim, 'ashlar');
+  clampBox(g, 82, 4, 90, 90, 7, 96, P.ashlarBody, 'ashlar');
+  // Fallen weathered bronze cog wheel lying flat in the dry riverbed
+  for (let dz = -4; dz <= 4; dz += 1) {
+    for (let dx = -4; dx <= 4; dx += 1) {
+      const d = Math.hypot(dx, dz);
+      if ((d >= 2.1 && d <= 3.8) || d <= 1.2) {
+        clampBox(g, 101 + dx, 4, 31 + dz, 101 + dx, 5, 31 + dz, d >= 3.0 ? P.verdigrisBronze : P.bronzeMid, 'brass');
+      }
+    }
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const ang = (i / 6) * Math.PI * 2;
+    const tx = Math.round(101 + Math.cos(ang) * 4.2);
+    const tz = Math.round(31 + Math.sin(ang) * 4.2);
+    clampBox(g, tx, 4, tz, tx, 5, tz, P.bronzeBright, 'brass');
+  }
 
   // Re-assert clear open aqueduct water channel cavity & dry riverbed air gap
   g.clearBox(
@@ -577,13 +618,7 @@ export function build(options = {}) {
     }),
   ]);
 
-    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (gr > r + 8 && gr > b + 6) return 'moss';
-    if (r > gr * 1.35 && r > b * 1.5 && r > 35) return 'sandstone';
-    if (r > gr + 20 && r > 105) return 'sandstone';
-    if (y <= 6 && r < 95 && gr < 80) return 'soil';
-    return 'stone';
-  });
+  assertCleanSemanticKeys(g);
   return finish(ITEM_ID, g, options, {
     spec,
     facadePlan,
@@ -601,42 +636,3 @@ export function build(options = {}) {
 }
 
 export default build;
-
-
-function _w22aRetagMatte(g, classify) {
-  const matteIdx = g.materialKeys.indexOf('matte_voxel');
-  if (matteIdx === -1) return;
-  const matteId = matteIdx + 1;
-  const oldKeys = g.materialKeys;
-  const newKeys = [];
-  const newIndex = new Map();
-  const getNewId = (key) => {
-    let id = newIndex.get(key);
-    if (!id) {
-      newKeys.push(key);
-      id = newKeys.length;
-      newIndex.set(key, id);
-    }
-    return id;
-  };
-  const { _strideY, _strideZ, cells } = g;
-  for (let idx = 0; idx < cells.length; idx += 1) {
-    const v = cells[idx];
-    if (v === 0) continue;
-    const oldId = (v >>> 24) & 0xff;
-    const rgb = v & 0xffffff;
-    let key;
-    if (oldId === matteId) {
-      const y = (idx / _strideY) | 0;
-      const rem = idx - y * _strideY;
-      const z = (rem / _strideZ) | 0;
-      const x = rem - z * _strideZ;
-      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
-    } else {
-      key = oldKeys[oldId - 1] || 'stone';
-    }
-    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
-  }
-  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
-  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
-}

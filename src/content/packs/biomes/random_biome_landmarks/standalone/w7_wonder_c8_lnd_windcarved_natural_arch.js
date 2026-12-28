@@ -4,7 +4,7 @@
  * Deterministic hash FBM noise, legal VoxelV3SurfaceCraft presets, zero Three.js imports.
  */
 
-import { grid, paint, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, strand, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 const VOXEL_SIZE = 0.05;
 const W = 120;
@@ -126,15 +126,46 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+function assertCleanSemanticKeys(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const { cells } = g;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0 && ((cells[i] >>> 24) & 0xff) === matteId) {
+      throw new Error(`${entryId}: unexpected matte_voxel cell at index ${i}`);
+    }
+  }
+  const remap = new Uint8Array(g.materialKeys.length + 1);
+  const nextKeys = [];
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (i === matteIdx) continue;
+    nextKeys.push(g.materialKeys[i]);
+    remap[i + 1] = nextKeys.length;
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    cells[i] = (((remap[oldId] || 1) << 24) | (v & 0x00ffffff)) >>> 0;
+  }
+  g.materialKeys = nextKeys;
+  g._matIndexByKey = new Map(nextKeys.map((k, idx) => [k, idx + 1]));
+}
+
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  const redDark = paint('plaster', 0x8f462d);
-  const redOchre = paint('plaster', 0xc26e42);
-  const sandPale = paint('plaster', 0xde9e68);
-  const dustFloor = paint('plaster', 0xb5865b);
+  const ironstoneDark = paint('ashlar', 0x6b3523);
+  const redDark = paint('plaster', 0x8d462e);
+  const redOchre = paint('plaster', 0xb8683e);
+  const sandPale = paint('plaster', 0xd69a68);
+  const sandDrift = paint('plaster', 0xc99c6e);
+  const claySoil = paint('plaster', 0x7d4c32);
+  const scrubBark = paint('timber', 0x634b35);
+  const sageLeaf = paint('thatch', 0x6a7a4a);
 
-  // 1. Dry desert redstone valley floor grounded at y = 0
+  // 1. Dry desert redstone valley floor with wind-blown sand drifts & clay pockets grounded at y = 0
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
       const dx = x - CX;
@@ -144,16 +175,29 @@ export function build(id = entryId, ctx = {}) {
       const maxR = 54 + warp * 5;
       if (dist + warp * 3.5 > maxR) continue;
       const edgeT = clamp(1 - (dist + warp * 3.5 - (maxR - 11)) / 11, 0, 1);
-      const topY = clamp(Math.round((5 + warp * 1.8) * Math.pow(edgeT, 0.72)), 1, 10);
+      // Slight gentle sand-apron rise right under the two east/west arch pier footings
+      const pierWest = Math.max(0, 1 - Math.hypot(x - (CX - 34), z - CZ) / 22);
+      const pierEast = Math.max(0, 1 - Math.hypot(x - (CX + 34), z - CZ) / 22);
+      const talusLift = (pierWest * pierWest + pierEast * pierEast) * 5.2;
+      const topY = clamp(Math.round((5 + warp * 1.8 + talusLift) * Math.pow(edgeT, 0.72)), 1, 12);
+      const driftVal = fbm2(x * 0.07 + 3.1, z * 0.055 - 1.4, 6359);
       for (let y = 0; y <= topY; y++) {
         const wY = y + 2.4 * fbm2(x * 0.09, z * 0.09, 6323);
         const n = noise3(x * 0.14, wY * 0.2, z * 0.14, 6329);
-        g.set(x, y, z, n > 0.56 ? dustFloor(x, y, z) : redDark(x, y, z), 'stone');
+        if (y === topY && driftVal > 0.05) {
+          g.set(x, y, z, n > 0.52 ? sandPale(x, y, z) : sandDrift(x, y, z), 'sand');
+        } else if (y === topY && driftVal < -0.22) {
+          g.set(x, y, z, claySoil(x, y, z), 'soil');
+        } else if (y < 2) {
+          g.set(x, y, z, claySoil(x, y, z), 'soil');
+        } else {
+          g.set(x, y, z, n > 0.56 ? sandDrift(x, y, z) : redDark(x, y, z), n > 0.72 ? 'ashlar' : 'stone');
+        }
       }
     }
   }
 
-  // 2. Sweeping wind-carved sandstone arch spanning east-to-west
+  // 2. Sweeping wind-carved cross-bedded sandstone arch spanning east-to-west
   const steps = 64;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -169,16 +213,39 @@ export function build(id = entryId, ctx = {}) {
           const warp = fbm2(x * 0.08 + y * 0.05, z * 0.08, 6337);
           const d = Math.hypot((x - ax) / thickness, (y - ay) / thickness, (z - az) / depthR);
           if (d + warp * 0.18 <= 1.0) {
-            const wY = y + 2.4 * fbm2(x * 0.09, z * 0.09, 6343);
-            const band = Math.sin(wY * 0.36);
-            const col = band > 0.42 ? sandPale(x, y, z) : band < -0.35 ? redDark(x, y, z) : redOchre(x, y, z);
-            g.set(x, y, z, col, 'stone');
+            // Subtle wind-carved cross-bedding slanted across X/Y instead of horizontal candy stripes
+            const crossY = y + x * 0.14 + 3.2 * fbm2(x * 0.075, z * 0.075, 6343);
+            const band = Math.sin(crossY * 0.44) + 0.38 * Math.sin(crossY * 1.12 + 1.3);
+            if (band > 0.58) {
+              g.set(x, y, z, sandPale(x, y, z), 'ashlar');
+            } else if (band < -0.52) {
+              g.set(x, y, z, ironstoneDark(x, y, z), 'stone');
+            } else if (band < -0.05) {
+              g.set(x, y, z, redDark(x, y, z), 'stone');
+            } else {
+              g.set(x, y, z, redOchre(x, y, z), 'stone');
+            }
           }
         }
       }
     }
   }
 
+  // 3. Fallen weathered redstone slabs & subtle arid desert scrub tucked near pier footings
+  g.ellipsoid(CX - 18, 5, CZ + 14, 5.2, 2.2, 4.0, sandPale, 'ashlar');
+  g.ellipsoid(CX + 16, 4.8, CZ - 15, 4.6, 2.0, 3.6, ironstoneDark, 'stone');
+  g.ellipsoid(CX - 40, 8.2, CZ + 16, 3.4, 2.0, 3.0, redDark, 'stone');
+
+  // Hardy gnarled desert driftwood snag & sagebrush tufts rooted in sand aprons
+  strand(g, [[CX - 22, 4, CZ - 12], [CX - 24, 9, CZ - 14], [CX - 22, 13, CZ - 12]], scrubBark, 0.9, 'timber');
+  strand(g, [[CX - 24, 9, CZ - 14], [CX - 27, 12, CZ - 15]], scrubBark, 0.7, 'timber');
+  g.ellipsoid(CX + 23, 6.2, CZ + 15, 3.0, 2.0, 2.8, sageLeaf, 'foliage');
+  g.ellipsoid(CX - 26, 6.2, CZ + 18, 2.6, 1.8, 2.4, sageLeaf, 'foliage');
+  g.set(CX + 23, 4, CZ + 15, scrubBark(CX + 23, 4, CZ + 15), 'timber');
+  g.set(CX - 26, 4, CZ + 18, scrubBark(CX - 26, 4, CZ + 18), 'timber');
+
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
+  assertCleanSemanticKeys(g);
   return finish(id, g, ctx, {
     atomicSpec,
     interactionSockets,
