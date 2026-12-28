@@ -23,10 +23,12 @@ const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
 const CapitalMasterplanHydratorScript = preload("res://scripts/v5_capital_masterplan_hydrator.gd")
 const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
 const CapitalInteriorAndPatrol = preload("res://scripts/seed_capital_interior_and_patrol.gd")
+const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
 const WILDERNESS_CHUNK_SIZE_M: float = 64.0
+const ROAD_CORRIDOR_BUFFER_M: float = 2.5
 const WILDERNESS_HYDRATE_RADIUS_CHUNKS: int = 2
 const WILDERNESS_DEHYDRATE_RADIUS_CHUNKS: int = 3
 const WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M: float = 20.0
@@ -2118,6 +2120,8 @@ func bind_surface_detail() -> void:
 func cleanup_prop_dresser_and_wilderness() -> void:
 	drop_surface_detail()
 	if is_instance_valid(_wilderness_regions):
+		if _wilderness_regions.get_parent() != null:
+			_wilderness_regions.get_parent().remove_child(_wilderness_regions)
 		_wilderness_regions.free()
 	_wilderness_regions = null
 	_wilderness_atlas = {}
@@ -2451,6 +2455,48 @@ func wilderness_atlas() -> Dictionary:
 
 func wilderness_stream_status() -> Dictionary:
 	return _wilderness_regions.status() if is_instance_valid(_wilderness_regions) else {}
+
+
+## W2-07 / WP-BLD-2 / WP-MOD-3 regional richness & infrastructure telemetry snapshot.
+func get_regional_world_richness_status() -> Dictionary:
+	var st: Dictionary = wilderness_stream_status()
+	return {
+		"active": is_instance_valid(_wilderness_regions),
+		"verge_props": int(st.get("verge_props", 0)),
+		"interstitial_vignettes": int(st.get("interstitial_vignettes", 0)),
+		"vignette_props": int(st.get("vignette_props", 0)),
+		"vignette_archetypes": (st.get("vignette_archetypes", {}) as Dictionary).duplicate(true),
+		"adaptive_plinths": int(st.get("adaptive_plinths", 0)),
+		"ground_fusion_buildings": int(st.get("ground_fusion_buildings", 0)),
+		"seam_decal_buildings": int(st.get("seam_decal_buildings", 0)),
+		"bridge_spans": int(st.get("bridge_spans", 0)),
+		"bridge_piers": int(st.get("bridge_piers", 0)),
+		"road_sections": int(st.get("road_sections", 0)),
+		"missing_count": (st.get("missing", []) as Array).size(),
+	}
+
+
+func _point_clears_atlas_roads(point_xz: Vector2, item_radius_m: float) -> bool:
+	if _wilderness_atlas_road_cells.is_empty():
+		return true
+	var cx: int = int(floor(point_xz.x / WILDERNESS_CHUNK_SIZE_M))
+	var cz: int = int(floor(point_xz.y / WILDERNESS_CHUNK_SIZE_M))
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			for seg_v: Variant in (_wilderness_atlas_road_cells.get(Vector2i(cx + dx, cz + dz), []) as Array):
+				if not (seg_v is Dictionary):
+					continue
+				var seg: Dictionary = seg_v as Dictionary
+				if not StreetReliefBuilder.is_point_clear_of_postroad_carriageway(
+					point_xz,
+					seg["a"] as Vector2,
+					seg["b"] as Vector2,
+					float(seg.get("width_m", 8.0)),
+					item_radius_m,
+					ROAD_CORRIDOR_BUFFER_M
+				):
+					return false
+	return true
 
 
 func _wilderness_climate(wx: float, wz: float) -> Dictionary:
@@ -2937,7 +2983,7 @@ func _hydrate_single_wilderness_chunk(
 			var radius := Vector2(bounds[0], bounds[2]).length() * 0.5
 			if not is_finite(radius) or radius <= 0.0 or dist_r + radius > WILDERNESS_CHUNK_SIZE_M * 0.5:
 				continue
-			if point.distance_to(chest_xz) < radius + 1.5 or not WildernessComposition.is_clear(point, radius, dio_clearings, occupied):
+			if point.distance_to(chest_xz) < radius + 1.5 or not _point_clears_atlas_roads(point, radius) or not WildernessComposition.is_clear(point, radius, dio_clearings, occupied):
 				continue
 			var esamp: Dictionary = sample_wilderness_point(ex, ez, streamed)
 			if not WildernessComposition.dry_site(esamp, 14.0 if pe.get("category") == "narrative" else 26.0, 0.05):
@@ -2979,7 +3025,7 @@ func _hydrate_single_wilderness_chunk(
 	if _hydrator != null and _hydrator.has_method("hydrate_asset") and not biome_feature_id.is_empty():
 		var ch_x: float = chest_xz.x
 		var ch_z: float = chest_xz.y
-		if is_outside_capital_for_wilderness(chest_xz) and WildernessComposition.is_clear(chest_xz, 1.5, dio_clearings, []):
+		if is_outside_capital_for_wilderness(chest_xz) and _point_clears_atlas_roads(chest_xz, 1.5) and WildernessComposition.is_clear(chest_xz, 1.5, dio_clearings, []):
 			var ch_samp: Dictionary = sample_wilderness_point(ch_x, ch_z, streamed)
 			if WildernessComposition.dry_site(ch_samp, 22.0, 0.1):
 				var ch_y: float = float(ch_samp.get("height_m", base_y))

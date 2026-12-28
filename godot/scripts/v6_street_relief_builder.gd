@@ -109,6 +109,8 @@ const LIVE_SIDEWALK_OUTER_Y_M: float = 0.174
 const LIVE_DECK_SKIRT_DROP_M: float = -0.14
 
 # Wilderness post-road physical 3D micro-relief dimensions (meters, relative to exact terrain y)
+const ROAD_CORRIDOR_BUFFER_M: float = 2.5
+const POSTROAD_BRIDGE_ABUTMENT_PAD_M: float = 2.2
 const POSTROAD_MILESTONE_HEIGHT_M: float = 0.92
 const POSTROAD_MILESTONE_SPACING_M: float = 42.0
 const POSTROAD_MILESTONE_PHASE_M: float = 0.0
@@ -3815,6 +3817,8 @@ static func empty_postroad_metrics() -> Dictionary:
 		"guardpost_count": 0,
 		"guardrail_count": 0,
 		"cairn_count": 0,
+		"verge_shoulder_pad_count": 0,
+		"bridge_approach_wing_count": 0,
 		"capital_bound_skips": 0,
 		"relief_triangles": 0,
 		"max_grounding_error_m": 0.0,
@@ -3833,6 +3837,8 @@ static func merge_postroad_metrics(dst: Dictionary, src: Dictionary) -> void:
 		"guardpost_count",
 		"guardrail_count",
 		"cairn_count",
+		"verge_shoulder_pad_count",
+		"bridge_approach_wing_count",
 		"capital_bound_skips",
 		"relief_triangles",
 	]:
@@ -3841,6 +3847,49 @@ static func merge_postroad_metrics(dst: Dictionary, src: Dictionary) -> void:
 		float(dst.get("max_grounding_error_m", 0.0)),
 		float(src.get("max_grounding_error_m", 0.0))
 	)
+
+
+## Canonical lateral offset from a postroad centerline to the center of a roadside
+## verge prop, strictly enforcing ROAD_CORRIDOR_BUFFER_M (2.5m) carriageway clearance.
+static func compute_postroad_verge_offset_m(
+	road_width_m: float,
+	item_half_extent_m: float = 0.0,
+	extra_margin_m: float = 0.0
+) -> float:
+	return maxf(road_width_m, 4.0) * 0.5 + ROAD_CORRIDOR_BUFFER_M + maxf(item_half_extent_m, 0.0) + maxf(extra_margin_m, 0.0)
+
+
+## Verifies that a world XZ placement of radius `item_radius_m` never intrudes within
+## `corridor_buffer_m` (default 2.5m) of a postroad carriageway edge.
+static func is_point_clear_of_postroad_carriageway(
+	point_xz: Vector2,
+	seg_a: Vector2,
+	seg_b: Vector2,
+	road_width_m: float,
+	item_radius_m: float = 0.0,
+	corridor_buffer_m: float = ROAD_CORRIDOR_BUFFER_M
+) -> bool:
+	var hit: Dictionary = _point_dist_to_seg_xz(point_xz, seg_a, seg_b)
+	var min_clear: float = maxf(road_width_m, 4.0) * 0.5 + maxf(corridor_buffer_m, 0.0) + maxf(item_radius_m, 0.0)
+	return float(hit["dist"]) >= min_clear - 1e-4
+
+
+## Builds a segment-aligned exclusion record for a modular bridge span so flat
+## postroad relief never overlaps SeedModularSpanAssembler decks or abutments.
+static func build_postroad_bridge_abutment_exclusion(
+	span_a: Vector2,
+	span_b: Vector2,
+	width_m: float,
+	pad_m: float = POSTROAD_BRIDGE_ABUTMENT_PAD_M
+) -> Dictionary:
+	return {
+		"kind": "bridge_span",
+		"a": span_a,
+		"b": span_b,
+		"xz": (span_a + span_b) * 0.5,
+		"half_w": maxf(width_m, 4.0) * 0.5 + maxf(pad_m, 0.0),
+		"r": span_a.distance_to(span_b) * 0.5 + maxf(pad_m, 0.0),
+	}
 
 
 static func point_inside_any_capital_bounds(
@@ -3868,6 +3917,11 @@ static func point_inside_any_capital_bounds(
 static func _point_in_postroad_exclusions(wx: float, wz: float, pad_m: float, exclusions: Array[Dictionary]) -> bool:
 	var p := Vector2(wx, wz)
 	for ex: Dictionary in exclusions:
+		if str(ex.get("kind", "")) == "bridge_span" and ex.has("a") and ex.has("b"):
+			var hit: Dictionary = _point_dist_to_seg_xz(p, ex["a"] as Vector2, ex["b"] as Vector2)
+			if float(hit["dist"]) <= float(ex.get("half_w", 6.0)) + pad_m:
+				return true
+			continue
 		var c: Vector2 = ex.get("xz", Vector2.ZERO) as Vector2
 		if ex.has("hx") and ex.has("hz"):
 			var hx: float = float(ex["hx"]) + pad_m
@@ -4354,6 +4408,45 @@ static func build_wilderness_postroad_relief_buffer(
 					metrics["milestone_count"] = int(metrics["milestone_count"]) + 1
 		s_ms_global += POSTROAD_MILESTONE_SPACING_M
 		ms_k += 1
+
+	# Sculpted gravel verge pull-off aprons along postroad shoulders (strictly outside ROAD_CORRIDOR_BUFFER_M)
+	var pad_spacing_m: float = 36.0
+	var pad_phase_m: float = 18.0
+	var first_k_pad: int = int(ceil((s_start - pad_phase_m) / pad_spacing_m))
+	var s_pad_global: float = pad_phase_m + float(first_k_pad) * pad_spacing_m
+	var pad_k: int = first_k_pad
+	while s_pad_global <= s_start + seg_len - 2.5:
+		var loc_pad: float = s_pad_global - s_start
+		if loc_pad >= 2.5:
+			var side_pad: float = 1.0 if (posmod(pad_k, 2) == 0) else -1.0
+			var pad_lat: float = side_pad * (hw + ROAD_CORRIDOR_BUFFER_M + 0.85)
+			var pad_xz: Vector2 = a_xz + f2 * loc_pad + Vector2(dir_r.x, dir_r.z) * pad_lat
+			if not point_inside_any_capital_bounds(pad_xz.x, pad_xz.y, capital_bounds) and not _point_in_postroad_exclusions(pad_xz.x, pad_xz.y, 1.4, exclusions):
+				var pady: float = float(sample_terrain_y.call(pad_xz.x, pad_xz.y))
+				push_beveled_box(buf, Vector3(pad_xz.x, pady, pad_xz.y), dir_f, dir_r, 3.2, 2.0,
+					-0.28, 0.055, KIT_GRAVEL_SHOULDER, KIT_SOIL, ZONE_SHOULDER,
+					Color(0.84, 0.79, 0.70, 0.24), grade_id, 0.025, 0.10)
+				metrics["verge_shoulder_pad_count"] = int(metrics["verge_shoulder_pad_count"]) + 1
+		s_pad_global += pad_spacing_m
+		pad_k += 1
+
+	# Optional dressed-stone bridge approach abutment wing kerbs when seg_spec lists bridge_abutments
+	var raw_abuts: Variant = seg_spec.get("bridge_abutments", [])
+	if raw_abuts is Array:
+		for ab_v: Variant in (raw_abuts as Array):
+			if not (ab_v is Dictionary):
+				continue
+			var ab: Dictionary = ab_v as Dictionary
+			var ab_xz: Vector2 = ab.get("xz", Vector2.ZERO) as Vector2
+			if point_inside_any_capital_bounds(ab_xz.x, ab_xz.y, capital_bounds):
+				continue
+			for side_s: float in [-1.0, 1.0]:
+				var wx_p: Vector2 = ab_xz + Vector2(dir_r.x, dir_r.z) * (side_s * (hw + 0.85))
+				var wy_p: float = float(sample_terrain_y.call(wx_p.x, wx_p.y))
+				push_beveled_box(buf, Vector3(wx_p.x, wy_p, wx_p.y), dir_f, dir_r, 2.4, 0.56,
+					-0.42, 0.52, KIT_CURB_DRESSED_STONE, KIT_ASHLAR_CEREMONIAL, ZONE_CURB,
+					Color(0.92, 0.90, 0.85, 0.14), grade_id, 0.032, 0.14)
+				metrics["bridge_approach_wing_count"] = int(metrics["bridge_approach_wing_count"]) + 1
 
 	# ------------------------------------------------------------------------
 	# 3. Low Weathered Half-Buried Fieldstone Verge Kerbs (+0.06m..+0.12m) & Wheel-Rut Edge Stones
