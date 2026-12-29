@@ -91,9 +91,12 @@
 - Use **Gemini Helium** (`Gemini Helium (High)` / `Gemini Helium (Medium)` for info-gathering/inspection; `Gemini Helium (XHigh)` for approved Tier-1 local asset work & cloud-return spot-check fixes; `gemini-helium-{low,medium,high,xhigh}` in `agy-sg`) in place of `Hydrogen`.
 - Heavy Gemini Web cloud **Web Sessions (`Session 2 / 4 / 5 / QA`)** remain **100% exclusively on `Gemini Neon`** (never downgraded or switched to Helium, and never routed to `Hydrogen`; see §6.4). Cloud **`Session 0` is paused/retired for now**; all project source-code implementation runs locally (§6.3).
 
-### 6.2 Stop Using `claude` CLI Quota -> Route Opus 5.5 Through Local `agy-sg` CLI
-- **NEVER burn `claude` CLI model quota** (`claude -p` / `claude --model ...`) for Opus 5.5 architecture reviews, difficult audits, or engineering work.
-- Route **all** Opus 5.5 invocations through the local **`agy-sg` CLI** (`/Users/yixuan.zhang/.local/bin/agy-sg`, SG/US proxy wrapper over `~/.local/bin/agy`).
+### 6.2 Claude Opus 5.5 Routing & Mandatory "Distill-First" Protocol
+- **Default Route (`agy-sg` CLI)**: When `agy-sg` has quota, route Opus 5.5 through local **`agy-sg` CLI** (`/Users/yixuan.zhang/.local/bin/agy-sg`) rather than burning paid `claude` CLI API credit.
+- **Direct `claude` CLI Budget-Protected Protocol (User Mandate, 2026-12-29)**: Whenever `claude` CLI API is explicitly authorized by the user (e.g. when `agy-sg` / `Astra` are out of quota), **NEVER let `claude` CLI blindly scan hundreds of repo files with tools**:
+  1. First run a cheap local read-only distiller (`Gemini Helium (XHigh)`) to produce a tight, line-cited `<= 16 KB` factual distillation packet (`scratch/*_DISTILLATION_PACKET.md`);
+  2. Invoke `claude --model claude-opus-5-5 --effort xhigh --tools "" --max-budget-usd <cap> --print --output-format json` in a single high-IQ shot on that distilled packet (typically only `~$0.60–$1.50` per full architecture blueprint);
+  3. Always run an independent skeptical non-regression review (`Gemini Carbon (High)`) against live code before dispatching parallel `Neon` implementation subagents.
 - **Verified `agy-sg` Model IDs** (`agy-sg models`):
   - **Claude Opus 5.5**: `claude-opus-5-5-high` (`Claude Opus 5.5 (High)` — default for deep architecture / audits), `claude-opus-5-5-medium` (`Claude Opus 5.5 (Medium)`), `claude-opus-5-5-low` (`Claude Opus 5.5 (Low)`)
   - **Gemini Helium**: `gemini-helium-high` (`Gemini Helium (High)`), `gemini-helium-medium` (`Gemini Helium (Medium)`), `gemini-helium-xhigh` (`Gemini Helium (XHigh)`), `gemini-helium-low` (`Gemini Helium (Low)`)
@@ -191,6 +194,10 @@ Applies to ALL Web showcase frontend pages (`src/dev/**`, `src/ui/**`, `*.html`)
 3. **全品类微体素化、立体浮雕与 PBR 粗糙度反差红线（严禁大平面与平面贴图感）**：
    - 凡新增或精修的任何资产、地形地貌、桥梁/墙体/码头模块化构件、建筑外立面、室内大件、地面与墙面材质，**必须保持真实微体素立体构型（`0.05m / 0.0625m` 级体素切面、凹槽、砌缝、倒角、檐口、石块起伏或地形阶梯）**，**严禁大面积光滑无起伏的大平面、大块平板棱柱或纯靠 2D 贴图伪装立体感**。
    - **强制 PBR 粗糙度与材质对比**：同一资产/场景内必须拉开真实材质粗糙度梯度（如粗凿石/灰浆/风化木的高粗糙哑光 vs 湿润岸石/锻铁/铜饰/打蜡木/釉面玻璃的中低粗糙微高光，`0 matte_voxel`），确保在方向光、壁炉点光与 SSAO/GI 下呈现清晰的微体素明暗与立体触感；同时写入本地验收门禁与 Google Drive 云端白板永久铁律。
+4. **严禁核心阈值与材质参数散落 Hardcode —— 单一配置真源管理（User Mandate, 2026-12-29）**：
+   - 严禁在地形、水体、桥梁拼接、植被散布、主城/村落规划或光影脚本中散落写死随意阈值或人为硬上限（如历史上的 `roughness=0.08`、`<= 16–18m` 桥长上限、`max 128` 水区上限、`115/260m` 固定波纹截断、`raw_depth_m=5.5` 等）。
+   - 不应存在上限的机制一律采用自适应无界架构（多跨自动拼接、动态 CSR 网格、像素足迹过滤）；确需调优的领域参数一律集中托管于 `data/worldgen/worldgen_tuning.v1.json`（镜像至 `godot/data/` 与生成 C++ 头文件，通过 `SeedWorldgenConfig` 只读访问），并由静态门禁 `check-worldgen-spines.mjs` (`S11`) 与活体场景树普查 `headless_spine_census.gd` 永久拦截回潮。
+   - **云端白板 Prompt 永久固定制**：云端 Builder / QA 开局 Prompt 永久固定于 `docs/cloud_prompts/CLOUD_SESSION_{BUILDER,QA}_EVERGREEN.md`，严禁将分支名、commit SHA、波次号或动态子代理数字写死在 Prompt 内——所有动态配置一律只改 Google Drive 共享白板根目录（`1ArLHbUSmdMVS1eJA6ew3W81HkxnlOmOB`）内的 `BOARD_STATE.json` 与 `INBOX_*.md`。
 
 
 
