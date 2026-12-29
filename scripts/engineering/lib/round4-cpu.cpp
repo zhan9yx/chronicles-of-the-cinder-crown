@@ -1365,75 +1365,160 @@ inline void sampleNaturalLayer(
     V wn_y = wn;
     V4 ormh_y{0.94f, 0.82f, 0.16f, 0.52f};
 
-    // Kit 0 (natural_meadow): 100% zero-periodicity botanical meadow craft synthesis —
-    // completely eliminates repeating brown cow-pie ovals, horizontal/vertical mowed-lawn wallpaper
-    // stripes, blocky foreground PNG squares, charcoal outlines, and crater normal bumps!
+    // Kit 0 (natural_meadow): Teardown crisp micro-voxel turf (6.25cm close / 12.5cm mid / 25cm far-mid)
+    // matching our 0.0625m asset voxel pitch over non-periodic 18-48m landscape swells —
+    // ZERO wallpaper stripes, ZERO cow-pie blobs, ZERO blurry smooth airbrush!
     if (layer == 0) {
-        // Domain-warped organic multi-scale meadow swells & botanical patches (zero grid alignment)
-        float mw_x = (groundNoise(world_pos.x * 0.042f + 13.7f, world_pos.z * 0.042f - 9.2f) - 0.5f) * 5.8f;
-        float mw_z = (groundNoise(world_pos.x * 0.042f - 8.4f, world_pos.z * 0.042f + 17.3f) - 0.5f) * 5.8f;
-        float mx = world_pos.x + mw_x;
-        float mz = world_pos.z + mw_z;
+        // World-space pixel footprint (meters) for moire-free crisp Teardown 6.25cm -> 12.5cm -> 25cm cascade
+        float tile_m = 1.0f / max(inv_tile, 1e-4f);
+        float px_m = max(ddx_xz.len(), ddy_xz.len()) * tile_m;
+        float aa062 = 1.0f - smoothstepF(0.032f, 0.105f, px_m);
+        float aa125 = 1.0f - smoothstepF(0.075f, 0.24f, px_m);
+        float aa250 = 1.0f - smoothstepF(0.18f, 0.56f, px_m);
+
+        // Quantized 6.25cm (16/m), 12.5cm (8/m), and 25cm (4/m) micro-voxel coordinates
+        float gx062 = world_pos.x * 16.0f, gz062 = world_pos.z * 16.0f;
+        float cx062 = floorf(gx062), cz062 = floorf(gz062);
+        float fx062 = gx062 - cx062, fz062 = gz062 - cz062;
+        float vx062 = (cx062 + 0.5f) * 0.0625f, vz062 = (cz062 + 0.5f) * 0.0625f;
+
+        float gx125 = world_pos.x * 8.0f, gz125 = world_pos.z * 8.0f;
+        float cx125 = floorf(gx125), cz125 = floorf(gz125);
+        float fx125 = gx125 - cx125, fz125 = gz125 - cz125;
+        float vx125 = (cx125 + 0.5f) * 0.125f, vz125 = (cz125 + 0.5f) * 0.125f;
+
+        float gx250 = world_pos.x * 4.0f, gz250 = world_pos.z * 4.0f;
+        float cx250 = floorf(gx250), cz250 = floorf(gz250);
+        float vx250 = (cx250 + 0.5f) * 0.25f, vz250 = (cz250 + 0.5f) * 0.25f;
+
+        // Quantize botanical patch coordinates so clover/dry-grass/loam edges step cleanly along micro-voxels!
+        float q_fine = max(aa062, aa125);
+        float sx_q = mixF(vx250, mixF(vx125, vx062, aa062), q_fine);
+        float sz_q = mixF(vz250, mixF(vz125, vz062, aa062), q_fine);
+        float sx = mixF(world_pos.x, sx_q, max(q_fine, aa250 * 0.78f));
+        float sz = mixF(world_pos.z, sz_q, max(q_fine, aa250 * 0.78f));
+
+        // Domain-warped non-periodic macro swells (18-48m) & mid botanical patches (3-10m)
+        float mw_x = (groundNoise(sx * 0.042f + 13.7f, sz * 0.042f - 9.2f) - 0.5f) * 5.8f;
+        float mw_z = (groundNoise(sx * 0.042f - 8.4f, sz * 0.042f + 17.3f) - 0.5f) * 5.8f;
+        float mx = sx + mw_x;
+        float mz = sz + mw_z;
         float rx = mx * 0.819f - mz * 0.574f;
         float rz = mx * 0.574f + mz * 0.819f;
 
         float glade_macro = groundFbm3(mx * 0.036f + 5.1f, mz * 0.036f - 8.3f);
         float glade_mid = groundFbm2(rx * 0.125f - 11.4f, rz * 0.125f + 6.8f);
         float clover_patch = groundNoise(mx * 0.34f + 1.9f, mz * 0.34f - 4.7f);
-        float clump_a = groundNoise(rx * 1.38f + 6.4f, rz * 1.38f - 2.8f);
-        float clump_b = groundNoise(world_pos.x * 2.55f - 7.1f, world_pos.z * 2.55f + 4.3f);
-        float blade_a = groundNoise(world_pos.x * 4.9f + world_pos.z * 1.45f - 3.2f, world_pos.z * 2.15f - world_pos.x * 1.45f + 7.5f);
-        float blade_b = groundNoise(world_pos.x * 2.1f - world_pos.z * 5.2f + 1.7f, world_pos.z * 5.2f + world_pos.x * 2.1f - 5.9f);
-        float micro_blade = groundNoise(world_pos.x * 8.8f - 4.1f, world_pos.z * 8.8f + 9.3f);
-        float blade_clump = clump_a * 0.52f + clump_b * 0.48f;
-        float tuft_fine = blade_a * 0.52f + blade_b * 0.48f;
+        float ragged_field = groundNoise(rx * 0.78f + 21.4f, rz * 0.78f - 33.7f);
 
-        V olive_emerald = srgbToLinearV({0.27f, 0.43f, 0.165f});
-        V lush_clover   = srgbToLinearV({0.185f, 0.375f, 0.162f});
-        V sunlit_dry    = srgbToLinearV({0.46f, 0.485f, 0.205f});
-        V mossy_trough  = srgbToLinearV({0.16f, 0.295f, 0.125f});
-        V blossom_gold  = srgbToLinearV({0.78f, 0.74f, 0.34f});
-        V blossom_white = srgbToLinearV({0.84f, 0.83f, 0.74f});
-        V loam_hint     = srgbToLinearV({0.305f, 0.245f, 0.165f});
+        // Aperiodic integer-cell hashes for crisp Teardown 6.25cm/12.5cm/25cm micro-voxel turf tiles
+        float h062_v = groundHash21(cx062 + 31.1f, cz062 - 17.9f);
+        float h062_c = groundHash21(cx062 * 1.19f - 23.7f, cz062 * 1.19f + 47.3f);
+        float h062_f = groundHash21(cx062 * 1.67f + 19.3f, cz062 * 1.67f + 61.1f);
+        float h125_v = groundHash21(cx125 + 13.7f, cz125 - 29.3f);
+        float h125_c = groundHash21(cx125 * 1.13f - 41.9f, cz125 * 1.13f + 17.3f);
+        float h250_v = groundHash21(cx250 - 19.1f, cz250 + 37.7f);
+        float h250_c = groundHash21(cx250 * 1.29f + 29.3f, cz250 * 1.29f - 11.7f);
 
-        float dry_w = smoothstepF(0.42f, 0.82f, glade_mid * 0.54f + glade_macro * 0.46f + (1.0f - wn.y) * 0.88f);
-        float clover_w = smoothstepF(0.38f, 0.80f, clover_patch * 0.64f + (1.0f - glade_mid) * 0.36f) * (1.0f - dry_w * 0.50f);
-        float trough_w = 1.0f - smoothstepF(0.16f, 0.56f, glade_macro * 0.56f + glade_mid * 0.44f);
+        // Discrete 4-tier stepped micro-voxel value & hue quantization
+        float q062 = floorf(h062_v * 4.0f) * 0.333333f;
+        float q125 = floorf(h125_v * 4.0f) * 0.333333f;
+        float q250 = floorf(h250_v * 4.0f) * 0.333333f;
+
+        float vox_val = mixF(0.5f, q250, aa250 * 0.62f);
+        vox_val = mixF(vox_val, q125 * 0.74f + q250 * 0.26f, aa125 * 0.88f);
+        vox_val = mixF(vox_val, q062 * 0.66f + q125 * 0.34f, aa062);
+
+        float vox_hue = mixF(0.5f, h250_c, aa250 * 0.64f);
+        vox_hue = mixF(vox_hue, h125_c * 0.70f + h250_c * 0.30f, aa125 * 0.85f);
+        vox_hue = mixF(vox_hue, h062_c * 0.62f + h125_c * 0.38f, aa062);
+
+        V olive_emerald = srgbToLinearV({0.258f, 0.422f, 0.160f});
+        V lush_clover   = srgbToLinearV({0.185f, 0.378f, 0.165f});
+        V sunlit_dry    = srgbToLinearV({0.460f, 0.480f, 0.200f});
+        V mossy_trough  = srgbToLinearV({0.152f, 0.284f, 0.122f});
+        V loam_hint     = srgbToLinearV({0.312f, 0.248f, 0.162f});
+
+        // Ragged voxel-stepped botanical biome weights (zero blurry gradients, zero circular blobs)
+        float dry_sig = glade_mid * 0.52f + glade_macro * 0.48f + (1.0f - wn.y) * 0.90f + (vox_hue - 0.5f) * 0.16f * aa250;
+        float dry_w = smoothstepF(0.45f, 0.73f, dry_sig);
+        float clover_sig = clover_patch * 0.64f + (1.0f - glade_mid) * 0.36f + (vox_val - 0.5f) * 0.18f * aa250;
+        float clover_w = smoothstepF(0.42f, 0.68f, clover_sig) * (1.0f - dry_w * 0.52f);
+        float trough_w = 1.0f - smoothstepF(0.20f, 0.54f, glade_macro * 0.56f + glade_mid * 0.44f);
 
         V organic_turf = mixV(olive_emerald, mossy_trough, trough_w * 0.66f);
-        organic_turf = mixV(organic_turf, lush_clover, clover_w * 0.58f);
-        organic_turf = mixV(organic_turf, sunlit_dry, dry_w * 0.62f);
+        organic_turf = mixV(organic_turf, lush_clover, clover_w * 0.60f);
+        organic_turf = mixV(organic_turf, sunlit_dry, dry_w * 0.64f);
 
-        // Crisp sunlit grass-tip relief & deeper shaded inter-tuft crevices (kills airbrushed smoothness!)
-        float tip_hi = smoothstepF(0.58f, 0.92f, clump_b * 0.52f + tuft_fine * 0.48f) * lod_fade;
-        float tuft_crev = (1.0f - smoothstepF(0.16f, 0.48f, clump_a * 0.56f + tuft_fine * 0.44f)) * lod_fade;
-        organic_turf = mixV(organic_turf, organic_turf * V{1.18f, 1.15f, 0.94f}, tip_hi * 0.56f);
-        organic_turf = organic_turf * mixF(1.0f, 0.74f, tuft_crev * 0.68f);
+        // Crisp Teardown per-voxel hue & value stepping (fine 6.25cm-12.5cm tactile grass grain)
+        V warm_vox{1.10f, 1.05f, 0.90f};
+        V cool_vox{0.90f, 1.02f, 0.97f};
+        organic_turf = organic_turf * mixV(cool_vox, warm_vox, vox_hue);
+        organic_turf = organic_turf * mixF(0.83f, 1.17f, vox_val);
 
-        // Delicate wildflower & clover-blossom flecks in sunny meadow pockets + warm slope earth mottling
-        float fl_hash = groundNoise(world_pos.x * 7.8f + 9.4f, world_pos.z * 7.8f - 14.1f);
-        float blossom_w = smoothstepF(0.84f, 0.95f, fl_hash * 0.66f + micro_blade * 0.34f) * clover_w * lod_fade * 0.42f;
-        V fl_col = (clump_b > 0.50f) ? blossom_white : blossom_gold;
-        organic_turf = mixV(organic_turf, fl_col, blossom_w);
-
-        float slope_earth = smoothstepF(0.68f, 0.92f, (1.0f - wn.y) * 1.45f + (1.0f - clover_patch) * 0.30f) * 0.32f;
-        organic_turf = mixV(organic_turf, loam_hint, slope_earth);
-
-        float micro_val = mixF(0.82f, 1.18f, blade_clump * 0.42f + tuft_fine * 0.36f + micro_blade * 0.22f);
-        alb_y = organic_turf * mixF(1.0f, micro_val, 0.38f + 0.62f * lod_fade);
-
-        // Crisp procedural multi-scale grass-tuft & blade micro-normals directly from geometric wn
-        if (lod_fade > 0.02f) {
-            float m_dx = groundNoise((rx + 0.22f) * 1.38f + 6.4f, rz * 1.38f - 2.8f) - clump_a;
-            float m_dz = groundNoise(rx * 1.38f + 6.4f, (rz + 0.22f) * 1.38f - 2.8f) - clump_a;
-            float f_dx = groundNoise((world_pos.x + 0.09f) * 4.9f + world_pos.z * 1.45f - 3.2f, world_pos.z * 2.15f - (world_pos.x + 0.09f) * 1.45f + 7.5f) - blade_a;
-            float f_dz = groundNoise(world_pos.x * 4.9f + (world_pos.z + 0.09f) * 1.45f - 3.2f, (world_pos.z + 0.09f) * 2.15f - world_pos.x * 1.45f + 7.5f) - blade_a;
-            float ns_m = 0.42f * lod_fade;
-            float ns_f = 0.34f * lod_fade;
-            wn_y = (wn + ty * (-(m_dx * ns_m + f_dx * ns_f)) + by * (-(m_dz * ns_m + f_dz * ns_f))).unit();
+        // Occasional subtle ragged-edge micro-voxel worn-loam / thatch flecks (irregular voxel edges, NEVER round!)
+        float loam_sig = ragged_field * 0.58f + (1.0f - wn.y) * 1.25f + (1.0f - clover_patch) * 0.28f + (h125_v - 0.5f) * 0.22f;
+        float loam_vox = smoothstepF(0.83f, 0.90f, loam_sig) * max(aa062, aa125 * 0.80f);
+        if (loam_vox > 0.01f) {
+            V loam_cell = loam_hint * mixF(0.85f, 1.15f, q062 * 0.6f + q125 * 0.4f);
+            organic_turf = mixV(organic_turf, loam_cell, loam_vox * 0.68f);
         }
-        float turf_h = sat(blade_clump * 0.48f + tuft_fine * 0.34f + micro_blade * 0.18f);
-        ormh_y = {mixF(0.83f, 1.0f, turf_h), mixF(0.76f, 0.91f, 1.0f - turf_h), 0.16f, turf_h};
+
+        // Delicate 6.25cm 1-voxel meadow wildflowers (warm buttercup/daisy) & tiny scattered field pebbles
+        if (aa062 > 0.02f) {
+            if (h062_f > 0.986f && clover_w > 0.38f) {
+                V fl_col = (h062_c > 0.48f)
+                    ? srgbToLinearV({0.80f, 0.78f, 0.60f})
+                    : srgbToLinearV({0.76f, 0.70f, 0.28f});
+                organic_turf = mixV(organic_turf, fl_col, aa062 * smoothstepF(0.38f, 0.68f, clover_w) * 0.62f);
+            }
+            float peb_h = h062_f * 7.31f + h062_v * 3.17f;
+            peb_h -= floorf(peb_h);
+            float peb_gate = smoothstepF(0.24f, 0.78f, dry_w + (1.0f - wn.y) * 1.4f);
+            if (peb_h > 0.988f && peb_gate > 0.05f) {
+                V peb_col = mixV(srgbToLinearV({0.38f, 0.40f, 0.41f}), srgbToLinearV({0.52f, 0.50f, 0.45f}), h062_c);
+                organic_turf = mixV(organic_turf, peb_col, aa062 * peb_gate * 0.72f);
+            }
+        }
+
+        // Crisp stepped 6.25cm / 12.5cm micro-voxel height-bevel normals & recessed voxel crease AO
+        float bx_tot = 0.0f, bz_tot = 0.0f;
+        float crease_ao = 0.0f;
+        if (aa062 > 0.02f) {
+            float h_px = floorf(groundHash21(cx062 + 32.1f, cz062 - 17.9f) * 4.0f) * 0.333333f;
+            float h_nx = floorf(groundHash21(cx062 + 30.1f, cz062 - 17.9f) * 4.0f) * 0.333333f;
+            float h_pz = floorf(groundHash21(cx062 + 31.1f, cz062 - 16.9f) * 4.0f) * 0.333333f;
+            float h_nz = floorf(groundHash21(cx062 + 31.1f, cz062 - 18.9f) * 4.0f) * 0.333333f;
+            float bx = (1.0f - smoothstepF(0.0f, 0.25f, fx062)) * (h_nx - q062)
+                     + smoothstepF(0.75f, 1.0f, fx062) * (q062 - h_px);
+            float bz = (1.0f - smoothstepF(0.0f, 0.25f, fz062)) * (h_nz - q062)
+                     + smoothstepF(0.75f, 1.0f, fz062) * (q062 - h_pz);
+            bx_tot += bx * (0.38f * aa062);
+            bz_tot += bz * (0.38f * aa062);
+            float rim = min(min(fx062, 1.0f - fx062), min(fz062, 1.0f - fz062));
+            float step_drop = max(max(h_px, h_nx), max(h_pz, h_nz)) - q062;
+            crease_ao = max(crease_ao, (1.0f - smoothstepF(0.0f, 0.20f, rim)) * smoothstepF(0.05f, 0.55f, step_drop) * aa062 * 0.16f);
+        }
+        if (aa125 > 0.02f) {
+            float h2_px = floorf(groundHash21(cx125 + 14.7f, cz125 - 29.3f) * 4.0f) * 0.333333f;
+            float h2_nx = floorf(groundHash21(cx125 + 12.7f, cz125 - 29.3f) * 4.0f) * 0.333333f;
+            float h2_pz = floorf(groundHash21(cx125 + 13.7f, cz125 - 28.3f) * 4.0f) * 0.333333f;
+            float h2_nz = floorf(groundHash21(cx125 + 13.7f, cz125 - 30.3f) * 4.0f) * 0.333333f;
+            float b2x = (1.0f - smoothstepF(0.0f, 0.26f, fx125)) * (h2_nx - q125)
+                      + smoothstepF(0.74f, 1.0f, fx125) * (q125 - h2_px);
+            float b2z = (1.0f - smoothstepF(0.0f, 0.26f, fz125)) * (h2_nz - q125)
+                      + smoothstepF(0.74f, 1.0f, fz125) * (q125 - h2_pz);
+            bx_tot += b2x * (0.30f * aa125);
+            bz_tot += b2z * (0.30f * aa125);
+            float rim2 = min(min(fx125, 1.0f - fx125), min(fz125, 1.0f - fz125));
+            float step_drop2 = max(max(h2_px, h2_nx), max(h2_pz, h2_nz)) - q125;
+            crease_ao = max(crease_ao, (1.0f - smoothstepF(0.0f, 0.22f, rim2)) * smoothstepF(0.05f, 0.55f, step_drop2) * aa125 * 0.12f);
+        }
+
+        alb_y = organic_turf * (1.0f - crease_ao * 0.65f);
+        wn_y = (wn + ty * bx_tot + by * bz_tot).unit();
+        float turf_h = sat(vox_val);
+        ormh_y = {clamp(mixF(0.82f, 1.0f, turf_h) - crease_ao, 0.68f, 1.0f), mixF(0.75f, 0.90f, 1.0f - turf_h), 0.16f, turf_h};
     } else {
         // True 3-vertex stochastic hex-tiling for natural kits 1..5 (soil, scree, cobble, moss, sand)
         V2 uv_y{world_pos.x * inv_tile, world_pos.z * inv_tile};
@@ -1818,9 +1903,13 @@ void evaluateSurfaceArrayV2(
                 : smoothstepF(0.14f, 0.55f, terrain_wetness);
             float h_above = near_water ? (world_pos.y - local_water_y) : mixF(2.1f, -0.15f, sat(terrain_wetness));
             if (near_water_fade > 0.005f && h_above <= 5.2f && h_above >= -6.5f) {
-                float bank_n1 = groundFbm2(world_pos.x * 0.14f + 3.1f, world_pos.z * 0.14f - 5.7f);
-                float bank_n2 = groundNoise(world_pos.x * 0.56f - 8.3f, world_pos.z * 0.56f + 2.4f);
-                float bank_warp = (bank_n1 - 0.5f) * 1.05f + (bank_n2 - 0.5f) * 0.34f;
+                // Quantize bank transition edge gently onto 25cm voxel clods so grass overhangs loam crisply
+                float bx_q = (floorf(world_pos.x * 4.0f) + 0.5f) * 0.25f;
+                float bz_q = (floorf(world_pos.z * 4.0f) + 0.5f) * 0.25f;
+                float bank_n1 = groundFbm2(bx_q * 0.14f + 3.1f, bz_q * 0.14f - 5.7f);
+                float bank_n2 = groundNoise(bx_q * 0.56f - 8.3f, bz_q * 0.56f + 2.4f);
+                float bank_vox_jit = (groundHash21(floorf(world_pos.x * 4.0f), floorf(world_pos.z * 4.0f)) - 0.5f) * 0.28f;
+                float bank_warp = (bank_n1 - 0.5f) * 1.05f + (bank_n2 - 0.5f) * 0.34f + bank_vox_jit;
                 float h_org = h_above + bank_warp;
 
                 float slope_steep = 1.0f - smoothstepF(0.62f, 0.93f, wn.y);

@@ -398,24 +398,47 @@ void seed_sa_sample_natural_organic_plane(
 		return;
 	}
 
-	// Kit 0 (natural_meadow): 100% non-periodic botanical meadow synthesis with clean procedural
-	// grass-tuft & clover micro-normals (completely eliminates 4m wallpaper striping, cow-pie ovals,
-	// black outline rings, and crater normal bumps at EVERY camera distance).
+	// Kit 0 (natural_meadow): crisp Teardown 6.25cm/12.5cm micro-voxel stepped height-bevel normals & crease AO
+	// (matches 0.0625m asset voxel pitch with smooth footprint AA; zero stripes, zero blurry airbrush).
 	if (layer_idx < 0.5) {
-		float tuft_c = seed_gnd_noise2(uv * 7.8 + vec2(3.1, -8.4));
-		float tuft_px = seed_gnd_noise2((uv + vec2(0.032, 0.0)) * 7.8 + vec2(3.1, -8.4));
-		float tuft_py = seed_gnd_noise2((uv + vec2(0.0, 0.032)) * 7.8 + vec2(3.1, -8.4));
-		float clover_m = seed_gnd_noise2(uv * 2.8 - vec2(11.3, 4.7));
-		float clover_px = seed_gnd_noise2((uv + vec2(0.075, 0.0)) * 2.8 - vec2(11.3, 4.7));
-		float clover_py = seed_gnd_noise2((uv + vec2(0.0, 0.075)) * 2.8 - vec2(11.3, 4.7));
-		vec2 g_tuft = vec2(tuft_px - tuft_c, tuft_py - tuft_c) * 2.35
-			+ vec2(clover_px - clover_m, clover_py - clover_m) * 1.25;
-		vec3 tn_fine = normalize(vec3(-g_tuft.x * 0.48, -g_tuft.y * 0.48, 1.0));
-		float turf_h = clamp(tuft_c * 0.58 + clover_m * 0.42, 0.0, 1.0);
-		vec4 ormh_fine = vec4(mix(0.84, 1.0, turf_h), mix(0.76, 0.90, 1.0 - turf_h), 0.16, turf_h);
+		float vox_cells_per_uv = 64.0; // 4.0m tile / 64 = 0.0625m (6.25cm micro-voxel cell)
+		float aa062 = 1.0 - smoothstep(0.009, 0.028, px_uv_fp);
+		float aa125 = 1.0 - smoothstep(0.022, 0.062, px_uv_fp);
+		vec2 g062 = uv * vox_cells_per_uv;
+		vec2 c062 = floor(g062);
+		vec2 f062 = fract(g062);
+		float h_c = floor(seed_gnd_hash21(c062 + vec2(31.1, -17.9)) * 4.0) * 0.3333;
+		float h_px = floor(seed_gnd_hash21(c062 + vec2(32.1, -17.9)) * 4.0) * 0.3333;
+		float h_nx = floor(seed_gnd_hash21(c062 + vec2(30.1, -17.9)) * 4.0) * 0.3333;
+		float h_py = floor(seed_gnd_hash21(c062 + vec2(31.1, -16.9)) * 4.0) * 0.3333;
+		float h_ny = floor(seed_gnd_hash21(c062 + vec2(31.1, -18.9)) * 4.0) * 0.3333;
+		float bx = (1.0 - smoothstep(0.0, 0.24, f062.x)) * (h_nx - h_c)
+			+ smoothstep(0.76, 1.0, f062.x) * (h_c - h_px);
+		float by = (1.0 - smoothstep(0.0, 0.24, f062.y)) * (h_ny - h_c)
+			+ smoothstep(0.76, 1.0, f062.y) * (h_c - h_py);
+
+		vec2 g125 = uv * (vox_cells_per_uv * 0.5);
+		vec2 c125 = floor(g125);
+		vec2 f125 = fract(g125);
+		float h2_c = floor(seed_gnd_hash21(c125 + vec2(13.7, -29.3)) * 4.0) * 0.3333;
+		float h2_px = floor(seed_gnd_hash21(c125 + vec2(14.7, -29.3)) * 4.0) * 0.3333;
+		float h2_nx = floor(seed_gnd_hash21(c125 + vec2(12.7, -29.3)) * 4.0) * 0.3333;
+		float h2_py = floor(seed_gnd_hash21(c125 + vec2(13.7, -28.3)) * 4.0) * 0.3333;
+		float h2_ny = floor(seed_gnd_hash21(c125 + vec2(13.7, -30.3)) * 4.0) * 0.3333;
+		float b2x = (1.0 - smoothstep(0.0, 0.26, f125.x)) * (h2_nx - h2_c)
+			+ smoothstep(0.74, 1.0, f125.x) * (h2_c - h2_px);
+		float b2y = (1.0 - smoothstep(0.0, 0.26, f125.y)) * (h2_ny - h2_c)
+			+ smoothstep(0.74, 1.0, f125.y) * (h2_c - h2_py);
+
+		vec2 v_grad = vec2(bx, by) * (0.34 * aa062) + vec2(b2x, b2y) * (0.28 * aa125);
+		vec3 tn_fine = normalize(vec3(v_grad.x, v_grad.y, 1.0));
+		float rim_d = min(min(f062.x, 1.0 - f062.x), min(f062.y, 1.0 - f062.y));
+		float crease = (1.0 - smoothstep(0.0, 0.18, rim_d)) * aa062 * 0.12;
+		float turf_h = mix(h2_c, h_c * 0.65 + h2_c * 0.35, aa062);
+		vec4 ormh_fine = vec4(clamp(mix(0.84, 1.0, turf_h) - crease, 0.72, 1.0), mix(0.75, 0.90, 1.0 - turf_h), 0.16, turf_h);
 		out_albedo = craft_meadow_lin;
-		out_ormh = mix(ormh_macro, ormh_fine, eff_detail);
-		out_ts_normal = normalize(mix(vec3(0.0, 0.0, 1.0), tn_fine, eff_detail));
+		out_ormh = mix(ormh_macro, ormh_fine, max(aa062, aa125));
+		out_ts_normal = normalize(mix(vec3(0.0, 0.0, 1.0), tn_fine, max(aa062, aa125)));
 		return;
 	}
 

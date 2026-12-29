@@ -1684,10 +1684,11 @@ bool seed_gnd_allow_procedural_cobble_overlay(bool surface_array_enabled, int la
 	return !(surface_array_enabled && layout_version >= 2);
 }
 
-// Shared non-periodic botanical meadow craft synthesizer (zero fbm3, zero loops,
-// zero 4m wallpaper striping) reused by Texture2DArray v2 & legacy terrain paths.
-// Produces sunlit olive-emerald swells, deep clover glades, warm dry-grass crowns,
-// mossy shadow troughs, wind-swept blade micro-grain, and subtle soil peeks.
+// Shared non-periodic Teardown micro-voxel meadow craft synthesizer (zero fbm3, zero loops,
+// zero 4m wallpaper striping, zero smooth blurry airbrush) reused by Texture2DArray v2 & legacy paths.
+// Quantizes botanical patch edges, per-voxel turf hue/value steps, clover/wildflower 1-voxel flecks,
+// tiny field pebbles, and ragged loam micro-patches to crisp 12.5cm/25cm world-space voxels over
+// non-periodic 18-48m landscape swells.
 vec3 seed_gnd_eval_natural_meadow_craft(
 	vec3 world_pos,
 	vec3 world_normal,
@@ -1696,57 +1697,94 @@ vec3 seed_gnd_eval_natural_meadow_craft(
 	vec3 reg_foliage_lin,
 	float harmony_str
 ) {
-	float wx = seed_gnd_noise2(world_pos.xz * 0.042 + vec2(17.1, -9.4)) - 0.5;
-	float wz = seed_gnd_noise2(world_pos.xz * 0.042 + vec2(-13.7, 23.2)) - 0.5;
-	vec2 wp = world_pos.xz + vec2(wx, wz) * 5.8;
+	// Distance-filtered Teardown 6.25cm/12.5cm/25cm voxel cascade (matches 0.0625m asset scale!)
+	float aa062 = 1.0 - smoothstep(10.0, 26.0, cam_dist);
+	float aa125 = 1.0 - smoothstep(22.0, 56.0, cam_dist);
+	float aa250 = 1.0 - smoothstep(48.0, 115.0, cam_dist);
 
-	// Landscape macro sweep (18-48m) + botanical mid patches (3-10m, rotated non-aligned)
+	vec2 cell062 = floor(world_pos.xz * 16.0);
+	vec2 vpos062 = (cell062 + vec2(0.5)) * 0.0625;
+	vec2 cell125 = floor(world_pos.xz * 8.0);
+	vec2 vpos125 = (cell125 + vec2(0.5)) * 0.125;
+	vec2 cell250 = floor(world_pos.xz * 4.0);
+	vec2 vpos250 = (cell250 + vec2(0.5)) * 0.25;
+	vec2 vpos_q = mix(vpos250, mix(vpos125, vpos062, aa062), max(aa062, aa125));
+	vec2 sample_xz = mix(world_pos.xz, vpos_q, max(max(aa062, aa125), aa250 * 0.80));
+
+	float wx = seed_gnd_noise2(sample_xz * 0.042 + vec2(17.1, -9.4)) - 0.5;
+	float wz = seed_gnd_noise2(sample_xz * 0.042 + vec2(-13.7, 23.2)) - 0.5;
+	vec2 wp = sample_xz + vec2(wx, wz) * 5.8;
+
+	// Landscape macro sweep (18-48m) + voxel-stepped botanical patches (3-10m, zero periodicity)
 	float broad_swell = seed_gnd_noise2(wp * 0.044 + vec2(3.7, 11.9));
 	vec2 wp_rot = vec2(wp.x * 0.819 - wp.y * 0.574, wp.x * 0.574 + wp.y * 0.819);
 	float mid_glade = seed_gnd_noise2(wp_rot * 0.135 + vec2(-19.4, 8.2));
 	float clover_pocket = seed_gnd_noise2(wp * 0.34 - vec2(7.3, 15.8));
+	float ragged_field = seed_gnd_noise2(wp_rot * 0.78 + vec2(21.4, -33.7));
 
-	float near_w = 1.0 - smoothstep(28.0, 74.0, cam_dist);
-	float fine_w = 1.0 - smoothstep(14.0, 44.0, cam_dist);
-	// Crisp multi-directional grass-tuft & blade clusters (eliminates airbrushed smoothness while keeping zero periodicity)
-	float clump_a = (near_w > 0.01) ? seed_gnd_noise2(wp_rot * 1.35 + vec2(31.2, -14.6)) : 0.5;
-	float clump_b = (near_w > 0.01) ? seed_gnd_noise2(wp * 2.45 - vec2(17.8, 22.3)) : 0.5;
-	float tuft_ridge = 1.0 - abs(clump_a * 2.0 - 1.0);
-	float blade_a = (fine_w > 0.01) ? seed_gnd_noise2(vec2(world_pos.x * 4.8 + world_pos.z * 1.4, world_pos.z * 1.9 - world_pos.x * 1.4)) : 0.5;
-	float blade_b = (fine_w > 0.01) ? seed_gnd_noise2(vec2(world_pos.x * 2.1 - world_pos.z * 5.2, world_pos.z * 5.2 + world_pos.x * 2.1)) : 0.5;
-	float blade_fine = mix(0.5, blade_a * 0.52 + blade_b * 0.48, fine_w);
-	float clump_var = mix(0.5, clump_a * 0.46 + clump_b * 0.34 + tuft_ridge * 0.20, near_w);
+	// Aperiodic per-voxel Teardown turf grain (6.25cm, 12.5cm & 25cm integer cell hashes)
+	float h062_v = seed_gnd_hash21(cell062 + vec2(31.1, -17.9));
+	float h062_c = seed_gnd_hash21(cell062 * 1.19 + vec2(-23.7, 47.3));
+	float h062_f = seed_gnd_hash21(cell062 * 1.67 + vec2(19.3, 61.1));
+	float h125_v = seed_gnd_hash21(cell125 + vec2(13.7, -29.3));
+	float h125_c = seed_gnd_hash21(cell125 * 1.13 + vec2(-41.9, 17.3));
+	float h250_v = seed_gnd_hash21(cell250 + vec2(-19.1, 37.7));
+	float h250_c = seed_gnd_hash21(cell250 * 1.29 + vec2(29.3, -11.7));
 
-	vec3 moss_trough = seed_gnd_srgb_to_linear(vec3(0.155, 0.285, 0.125));
-	vec3 emerald_turf = seed_gnd_srgb_to_linear(vec3(0.265, 0.425, 0.165));
-	vec3 clover_green = seed_gnd_srgb_to_linear(vec3(0.195, 0.375, 0.172));
-	vec3 dry_upland = seed_gnd_srgb_to_linear(vec3(0.455, 0.475, 0.205));
-	vec3 loam_peek = seed_gnd_srgb_to_linear(vec3(0.305, 0.245, 0.165));
+	// Discrete 4-step micro-voxel value & hue quantization (fine Teardown micro-voxel turf)
+	float q062 = floor(h062_v * 4.0) * 0.3333;
+	float q125 = floor(h125_v * 4.0) * 0.3333;
+	float q250 = floor(h250_v * 4.0) * 0.3333;
+	float vox_val = mix(0.5, q250, aa250 * 0.60);
+	vox_val = mix(vox_val, q125 * 0.72 + q250 * 0.28, aa125 * 0.85);
+	vox_val = mix(vox_val, q062 * 0.65 + q125 * 0.35, aa062);
+	float vox_hue = mix(0.5, h250_c, aa250 * 0.60);
+	vox_hue = mix(vox_hue, h125_c * 0.70 + h250_c * 0.30, aa125 * 0.82);
+	vox_hue = mix(vox_hue, h062_c * 0.62 + h125_c * 0.38, aa062);
+
+	vec3 moss_trough = seed_gnd_srgb_to_linear(vec3(0.152, 0.282, 0.122));
+	vec3 emerald_turf = seed_gnd_srgb_to_linear(vec3(0.258, 0.422, 0.160));
+	vec3 clover_green = seed_gnd_srgb_to_linear(vec3(0.188, 0.378, 0.168));
+	vec3 dry_upland = seed_gnd_srgb_to_linear(vec3(0.458, 0.478, 0.200));
+	vec3 loam_peek = seed_gnd_srgb_to_linear(vec3(0.312, 0.248, 0.162));
 
 	float slope_amt = clamp(1.0 - world_normal.y, 0.0, 1.0);
-	float dry_mask = smoothstep(0.44, 0.82, broad_swell * 0.56 + mid_glade * 0.44 + slope_amt * 0.95)
-		* (1.0 - clamp(wetness_01, 0.0, 1.0) * 0.78);
-	float clover_mask = smoothstep(0.40, 0.80, clover_pocket * 0.64 + (1.0 - mid_glade) * 0.36) * (1.0 - dry_mask * 0.50);
-	float trough_mask = 1.0 - smoothstep(0.16, 0.56, broad_swell * 0.56 + mid_glade * 0.44);
+	// Quantized jagged patch thresholds: crisp ragged voxel transitions (never smooth blobs!)
+	float dry_sig = broad_swell * 0.54 + mid_glade * 0.46 + slope_amt * 0.92 + (vox_hue - 0.5) * 0.15 * aa250;
+	float dry_mask = smoothstep(0.46, 0.74, dry_sig) * (1.0 - clamp(wetness_01, 0.0, 1.0) * 0.78);
+	float clover_sig = clover_pocket * 0.64 + (1.0 - mid_glade) * 0.36 + (vox_val - 0.5) * 0.16 * aa250;
+	float clover_mask = smoothstep(0.44, 0.70, clover_sig) * (1.0 - dry_mask * 0.52);
+	float trough_mask = 1.0 - smoothstep(0.20, 0.54, broad_swell * 0.56 + mid_glade * 0.44);
 
 	vec3 col = mix(emerald_turf, moss_trough, trough_mask * 0.68);
-	col = mix(col, clover_green, clover_mask * 0.58);
-	col = mix(col, dry_upland, dry_mask * 0.62);
-	// Crisp sunlit grass-tip highlights & deeper inter-tuft botanical shading
-	float tip_hi = smoothstep(0.60, 0.92, clump_b * 0.55 + blade_fine * 0.45) * near_w;
-	float tuft_crevice = (1.0 - smoothstep(0.16, 0.48, clump_a * 0.62 + blade_fine * 0.38)) * near_w;
-	col = mix(col, col * vec3(1.18, 1.15, 0.96), tip_hi * 0.55);
-	col *= mix(1.0, 0.76, tuft_crevice * 0.65);
-	// Subtle wildflower & dandelion micro-flecks in sunny clover pockets
-	float fl_seed = seed_gnd_noise2(world_pos.xz * 7.8 + vec2(9.4, -14.1));
-	float blossom_hint = smoothstep(0.84, 0.95, fl_seed * 0.65 + blade_fine * 0.35) * clover_mask * fine_w * 0.42;
-	vec3 fl_col = mix(seed_gnd_srgb_to_linear(vec3(0.76, 0.72, 0.34)), seed_gnd_srgb_to_linear(vec3(0.84, 0.83, 0.74)), step(0.5, clump_b));
-	col = mix(col, fl_col, blossom_hint);
-	col *= mix(0.85, 1.16, clump_var * 0.56 + blade_fine * 0.44);
+	col = mix(col, clover_green, clover_mask * 0.60);
+	col = mix(col, dry_upland, dry_mask * 0.64);
 
-	float earth_hint = smoothstep(0.68, 0.92, slope_amt * 1.45 + (1.0 - clover_pocket) * 0.32) * 0.34;
-	col = mix(col, loam_peek, clamp(earth_hint, 0.0, 0.38));
-	col = mix(col, reg_foliage_lin * mix(0.86, 1.14, clump_var), clamp(harmony_str * 0.34, 0.0, 0.34));
+	// Per-voxel crisp stepped hue & value micro-granularity (Teardown 6.25cm-12.5cm tactility)
+	vec3 warm_shift = vec3(1.10, 1.05, 0.90);
+	vec3 cool_shift = vec3(0.90, 1.02, 0.97);
+	col *= mix(cool_shift, warm_shift, vox_hue);
+	col *= mix(0.84, 1.16, vox_val);
+
+	// Ragged micro-voxel worn-loam & dry-thatch flecks (irregular voxel edges on slopes/dry knolls)
+	float loam_sig = ragged_field * 0.60 + slope_amt * 1.25 + (1.0 - clover_pocket) * 0.26 + (h125_v - 0.5) * 0.22;
+	float loam_vox = smoothstep(0.83, 0.90, loam_sig) * max(aa062, aa125 * 0.80);
+	col = mix(col, loam_peek * mix(0.86, 1.14, h062_v), loam_vox * 0.68);
+
+	// Delicate 6.25cm 1-voxel meadow buttercup/daisy flecks & tiny field pebbles (subtle, never confetti)
+	if (aa062 > 0.02) {
+		float fl_hit = step(0.986, h062_f) * smoothstep(0.38, 0.68, clover_mask) * aa062;
+		vec3 fl_col = (h062_c > 0.48)
+			? seed_gnd_srgb_to_linear(vec3(0.80, 0.78, 0.60))
+			: seed_gnd_srgb_to_linear(vec3(0.76, 0.70, 0.28));
+		col = mix(col, fl_col, fl_hit * 0.62);
+
+		float peb_hit = step(0.988, fract(h062_f * 7.31 + h062_v * 3.17)) * smoothstep(0.24, 0.78, dry_mask + slope_amt * 1.4) * aa062;
+		vec3 peb_col = mix(seed_gnd_srgb_to_linear(vec3(0.38, 0.40, 0.41)), seed_gnd_srgb_to_linear(vec3(0.52, 0.50, 0.45)), h062_c);
+		col = mix(col, peb_col, peb_hit * 0.72);
+	}
+
+	col = mix(col, reg_foliage_lin * mix(0.86, 1.14, vox_val), clamp(harmony_str * 0.30, 0.0, 0.30));
 	return col;
 }
 
