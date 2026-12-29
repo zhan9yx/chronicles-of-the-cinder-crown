@@ -483,3 +483,74 @@ static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 		return 1.0 if x >= edge1 else 0.0
 	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
+
+## Returns configured Schlick Fresnel F0 from `SeedWorldgenConfig.get_section("water")`.
+static func get_configured_fresnel_f0() -> float:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	return clampf(float(wcfg.get("fresnel_f0", F0_AIR_WATER)), 0.005, 0.25)
+
+
+## Returns configured baseline specular roughness alpha0 from `SeedWorldgenConfig.get_section("water")`.
+static func get_configured_base_roughness() -> float:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	return clampf(float(wcfg.get("base_roughness_alpha0", 0.045)), 0.01, 0.35)
+
+
+## Analytical CPU parity evaluator for the 8-octave Nyquist pixel-footprint wave attenuation
+## and lost-slope-variance-to-roughness model in `seed_water_waves.gdshaderinc`.
+static func evaluate_nyquist_wave_attenuation(
+	fp_perp: float,
+	fp_long: float,
+	view_horiz: Vector2 = Vector2(0.0, 1.0),
+	world_xz: Vector2 = Vector2.ZERO,
+	time_sec: float = 0.0
+) -> Dictionary:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var nyq_start: float = float(wcfg.get("nyquist_fade_start_ratio", 0.25))
+	var nyq_end: float = float(wcfg.get("nyquist_fade_end_ratio", 0.5))
+	var alpha0: float = float(wcfg.get("base_roughness_alpha0", 0.045))
+	var octaves: Array = wcfg.get("wave_octaves", []) as Array
+	var vh: Vector2 = view_horiz.normalized() if view_horiz.length_squared() > 1e-8 else Vector2(0.0, 1.0)
+	var perp_safe: float = maxf(fp_perp, 0.002)
+	var long_safe: float = maxf(fp_long, perp_safe)
+
+	var slope := Vector2.ZERO
+	var lost: float = 0.0
+	var active_octaves: int = 0
+	var weights: Array[float] = []
+
+	for oct_v: Variant in octaves:
+		if not (oct_v is Dictionary):
+			continue
+		var oct: Dictionary = oct_v as Dictionary
+		var dir_arr: Array = oct.get("dir", [1.0, 0.0]) as Array
+		var d_raw := Vector2(float(dir_arr[0]), float(dir_arr[1])) if dir_arr.size() >= 2 else Vector2(1.0, 0.0)
+		var d: Vector2 = d_raw.normalized() if d_raw.length_squared() > 1e-8 else Vector2(1.0, 0.0)
+		var lam: float = maxf(float(oct.get("lambda", 4.0)), 0.05)
+		var k: float = TAU / lam
+		var amp: float = float(oct.get("amp", 0.02))
+		var spd: float = float(oct.get("speed", 1.0))
+		var ph0: float = float(oct.get("phase", 0.0))
+
+		var fp: float = lerpf(perp_safe, long_safe, absf(d.dot(vh)))
+		var w: float = 1.0 - _smoothstep(nyq_start, nyq_end, fp / lam)
+		weights.append(w)
+		if w > 0.01:
+			active_octaves += 1
+		var theta: float = k * d.dot(world_xz) - spd * time_sec + ph0
+		var dhdtheta: float = k * amp * cos(theta)
+		slope += d * (w * dhdtheta)
+		var ka: float = k * amp
+		lost += (1.0 - w * w) * 0.5 * ka * ka
+
+	var out_alpha: float = sqrt(alpha0 * alpha0 + 2.0 * lost)
+	return {
+		"slope": slope,
+		"alpha": out_alpha,
+		"alpha0": alpha0,
+		"lost_variance": lost,
+		"active_octaves": active_octaves,
+		"octave_count": weights.size(),
+		"weights": weights,
+	}

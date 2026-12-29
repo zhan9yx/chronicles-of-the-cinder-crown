@@ -20,7 +20,6 @@ const DEFAULT_CAPITAL_SITE_PLAN_PATH: String = "res://data/capital_site_plan.jso
 const DEFAULT_CAMERA_PROBES_PATH: String = "res://data/relief_camera_probes.json"
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const HORIZON_AERIAL_INCLUDE_PATH: String = "res://shaders/seed_horizon_aerial.gdshaderinc"
-const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 const MegacityHlodScript = preload("res://scripts/megacity_hlod.gd")
 
 const DISTANT_SHADER_PATH := "res://shaders/seed_distant_relief.gdshader"
@@ -1863,38 +1862,20 @@ func _ensure_horizon_materials() -> void:
 				sm.set_shader_parameter("aerial_haze_strength", 0.62)
 				_terrain_material = sm
 		if _terrain_material == null:
-			var fallback_mat: StandardMaterial3D = StandardMaterial3D.new()
-			fallback_mat.vertex_color_use_as_albedo = true
-			fallback_mat.roughness = 0.92
-			fallback_mat.metallic = 0.0
-			_terrain_material = fallback_mat
+			_terrain_material = SeedGroundMaterial.shared()
 
 	if _water_material == null:
-		if ResourceLoader.exists(WATER_SURFACE_SHADER_PATH):
-			var w_shader: Shader = ResourceLoader.load(WATER_SURFACE_SHADER_PATH) as Shader
-			if w_shader != null:
-				_water_height_tex = _make_water_field_texture(Color(0.0, 5.5, 0.0, 0.0))
-				_water_velocity_tex = _make_water_field_texture(Color(0.35, -0.55, 0.0, 0.0))
-				var wsm: ShaderMaterial = ShaderMaterial.new()
-				wsm.shader = w_shader
-				wsm.set_shader_parameter("render_style", 0)
-				wsm.set_shader_parameter("physical_height_tex", _water_height_tex)
-				wsm.set_shader_parameter("physical_velocity_tex", _water_velocity_tex)
-				wsm.set_shader_parameter("domain_origin_xz", Vector2(-4500.0, -4500.0))
-				wsm.set_shader_parameter("domain_size_xz", Vector2(9000.0, 9000.0))
-				wsm.set_shader_parameter("sim_time", _water_sim_time_s)
-				wsm.set_shader_parameter("wave_amplitude_m", 0.045)
-				wsm.set_shader_parameter("caustic_strength", 0.82)
-				wsm.set_shader_parameter("shore_foam_depth_m", 0.52)
-				wsm.set_shader_parameter("daylight_factor", 1.0)
-				wsm.set_shader_parameter("night_fresnel_cap", 0.22)
-				_water_material = wsm
-		if _water_material == null:
-			var fallback_wmat: StandardMaterial3D = StandardMaterial3D.new()
-			fallback_wmat.vertex_color_use_as_albedo = true
-			fallback_wmat.roughness = 0.24
-			fallback_wmat.metallic = 0.06
-			_water_material = fallback_wmat
+		var wsm: ShaderMaterial = SeedWaterDomainRenderer.water_material(&"sea")
+		if wsm != null:
+			_water_height_tex = _make_water_field_texture(Color(0.0, 5.5, 0.0, 0.0))
+			_water_velocity_tex = _make_water_field_texture(Color(0.35, -0.55, 0.0, 0.0))
+			wsm.set_shader_parameter("physical_height_tex", _water_height_tex)
+			wsm.set_shader_parameter("physical_velocity_tex", _water_velocity_tex)
+			wsm.set_shader_parameter("domain_origin_xz", Vector2(-4500.0, -4500.0))
+			wsm.set_shader_parameter("domain_size_xz", Vector2(9000.0, 9000.0))
+			wsm.set_shader_parameter("sim_time", _water_sim_time_s)
+			wsm.set_shader_parameter("daylight_factor", 1.0)
+			_water_material = wsm
 
 
 func _bind_world_gen_node(shared_node: Node, capital_rects: Array) -> void:
@@ -2026,15 +2007,16 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 
 	var w_positions: PackedVector3Array = mesh_data.get("water_positions", PackedVector3Array()) as PackedVector3Array
 	var w_normals: PackedVector3Array = mesh_data.get("water_normals", PackedVector3Array()) as PackedVector3Array
-	var w_colors: PackedColorArray = mesh_data.get("water_colors", PackedColorArray()) as PackedColorArray
 	var w_indices: PackedInt32Array = mesh_data.get("water_indices", PackedInt32Array()) as PackedInt32Array
 	var water_inst: MeshInstance3D = null
 	if not w_positions.is_empty() and not w_indices.is_empty():
+		var w_shore_attr: Dictionary = _build_horizon_water_shoreline_attrs(w_positions, ax, az)
 		var w_arrays: Array = []
 		w_arrays.resize(Mesh.ARRAY_MAX)
 		w_arrays[Mesh.ARRAY_VERTEX] = w_positions
 		w_arrays[Mesh.ARRAY_NORMAL] = w_normals
-		w_arrays[Mesh.ARRAY_COLOR] = w_colors
+		w_arrays[Mesh.ARRAY_TEX_UV2] = w_shore_attr["uv2"]
+		w_arrays[Mesh.ARRAY_COLOR] = w_shore_attr["colors"]
 		w_arrays[Mesh.ARRAY_INDEX] = w_indices
 		var wmesh: ArrayMesh = ArrayMesh.new()
 		wmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, w_arrays)
@@ -2042,6 +2024,7 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 		water_inst = MeshInstance3D.new()
 		water_inst.name = "HorizonBayWaterMesh"
 		water_inst.mesh = wmesh
+		water_inst.material_override = _water_material
 		water_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring_node.add_child(water_inst)
 
@@ -2067,6 +2050,33 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 		"triangle_count": indices.size() / 3,
 		"water_triangle_count": int(mesh_data.get("water_triangle_count", w_indices.size() / 3)),
 	}
+
+
+func _build_horizon_water_shoreline_attrs(
+	w_positions: PackedVector3Array,
+	anchor_x: float,
+	anchor_z: float
+) -> Dictionary:
+	var n: int = w_positions.size()
+	var uv2s := PackedVector2Array()
+	var cols := PackedColorArray()
+	uv2s.resize(n)
+	cols.resize(n)
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var band_w: float = maxf(float(wcfg.get("shoreline_band_width_m", 12.0)), 4.0)
+	for i: int in range(n):
+		var lp: Vector3 = w_positions[i]
+		var wx: float = anchor_x + lp.x
+		var wz: float = anchor_z + lp.z
+		# Open horizon bay/sea vertices carry non-zero offshore depth (UV2.x) and shore distance (UV2.y)
+		# so `use_vertex_shoreline_data = true` renders deep marine optics without phantom shore foam.
+		var offshore_m: float = maxf(wz + 120.0, 0.0)
+		var radial_m: float = Vector2(wx, wz + 450.0).length()
+		var shore_dist_m: float = maxf(offshore_m, maxf(radial_m - 420.0, band_w))
+		var depth_m: float = clampf(3.8 + shore_dist_m * 0.015, 3.8, 18.0)
+		uv2s[i] = Vector2(depth_m, shore_dist_m)
+		cols[i] = Color(0.0, 0.0, 1.0, 1.0)
+	return {"uv2": uv2s, "colors": cols}
 
 
 func _fallback_height_m(wx: float, wz: float) -> float:
@@ -5245,15 +5255,16 @@ func _instantiate_v5_ring_off_tree(
 
 	var w_positions: PackedVector3Array = mesh_data.get("water_positions", PackedVector3Array()) as PackedVector3Array
 	var w_normals: PackedVector3Array = mesh_data.get("water_normals", PackedVector3Array()) as PackedVector3Array
-	var w_colors: PackedColorArray = mesh_data.get("water_colors", PackedColorArray()) as PackedColorArray
 	var w_indices: PackedInt32Array = mesh_data.get("water_indices", PackedInt32Array()) as PackedInt32Array
 	var water_inst: MeshInstance3D = null
 	if not w_positions.is_empty() and not w_indices.is_empty():
+		var w_shore_attr: Dictionary = _build_horizon_water_shoreline_attrs(w_positions, center_x, center_z)
 		var w_arrays: Array = []
 		w_arrays.resize(Mesh.ARRAY_MAX)
 		w_arrays[Mesh.ARRAY_VERTEX] = w_positions
 		w_arrays[Mesh.ARRAY_NORMAL] = w_normals
-		w_arrays[Mesh.ARRAY_COLOR] = w_colors
+		w_arrays[Mesh.ARRAY_TEX_UV2] = w_shore_attr["uv2"]
+		w_arrays[Mesh.ARRAY_COLOR] = w_shore_attr["colors"]
 		w_arrays[Mesh.ARRAY_INDEX] = w_indices
 		var wmesh: ArrayMesh = ArrayMesh.new()
 		wmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, w_arrays)
@@ -5262,6 +5273,7 @@ func _instantiate_v5_ring_off_tree(
 		water_inst.name = "HorizonBayWaterMesh"
 		water_inst.set_meta("relief_category", "hydro")
 		water_inst.mesh = wmesh
+		water_inst.material_override = _water_material
 		water_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring_node.add_child(water_inst)
 

@@ -448,3 +448,26 @@ static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 		return 1.0 if x >= edge1 else 0.0
 	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
+
+## Resolves canonical water IOR for a named water profile from `SeedWorldgenConfig`.
+static func resolve_profile_water_ior(profile_id: StringName = &"harbor_sea") -> float:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var profiles: Dictionary = wcfg.get("profiles", {}) as Dictionary
+	var key: String = String(profile_id).strip_edges().to_lower()
+	if profiles.has(key) and profiles[key] is Dictionary:
+		return maxf(float((profiles[key] as Dictionary).get("water_ior", WATER_IOR)), 1.001)
+	return WATER_IOR
+
+
+## Resolves canonical Beer-Lambert RGB absorption coefficients for a named water profile.
+static func resolve_profile_absorption(profile_id: StringName = &"harbor_sea") -> Vector3:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var profiles: Dictionary = wcfg.get("profiles", {}) as Dictionary
+	var key: String = String(profile_id).strip_edges().to_lower()
+	if profiles.has(key) and profiles[key] is Dictionary:
+		var raw: Variant = (profiles[key] as Dictionary).get("absorption_coeff", null)
+		if raw is Array and (raw as Array).size() >= 3:
+			var a: Array = raw as Array
+			return Vector3(maxf(float(a[0]), 0.0), maxf(float(a[1]), 0.0), maxf(float(a[2]), 0.0))
+	return Vector3(0.42, 0.14, 0.06)

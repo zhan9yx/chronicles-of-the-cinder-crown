@@ -8,7 +8,7 @@ extends "res://scripts/world_services/world_service_base.gd"
 
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const TRACK_B7_DUNGEON_DELVE_PATH: String = "res://scripts/seed_dungeon_delve_runtime.gd"
-const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const SEED_SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -49,6 +49,7 @@ var _last_wheel_work_j: float = 0.0
 var _pending_hydro_work_j: float = 0.0
 var _total_hydro_work_j: float = 0.0
 var _flour_progress: float = 0.0
+var _trough_water_body: Node3D = null
 var _trough_water_mesh: MeshInstance3D = null
 var _trough_water_mat: ShaderMaterial = null
 var _last_rust_mill_state: Dictionary = {}
@@ -427,11 +428,17 @@ func _make_sculpted_masonry_material() -> Material:
 			var sm := ShaderMaterial.new()
 			sm.shader = sh
 			return sm
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.vertex_color_use_as_albedo = true
-	stone_mat.albedo_color = Color(0.56, 0.54, 0.50, 1.0)
-	stone_mat.roughness = 0.88
-	return stone_mat
+	return SeedGroundMaterial.shared()
+
+
+func _make_surface_shader_material(albedo: Color, roughness_val: float, metallic_val: float = 0.0) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	if ResourceLoader.exists(SEED_SURFACE_SHADER_PATH):
+		sm.shader = ResourceLoader.load(SEED_SURFACE_SHADER_PATH) as Shader
+	sm.set_shader_parameter("base_albedo", albedo)
+	sm.set_shader_parameter("base_roughness", clampf(roughness_val, 0.04, 1.0))
+	sm.set_shader_parameter("base_metallic", clampf(metallic_val, 0.0, 1.0))
+	return sm
 
 
 func build_empty_stone_trough_and_canal() -> void:
@@ -509,29 +516,36 @@ func build_empty_stone_trough_and_canal() -> void:
 				trough_holder.add_child(fallback_trough)
 
 		if _trough_water_mesh == null:
-			_trough_water_mesh = MeshInstance3D.new()
-			_trough_water_mesh.name = "DynamicTroughWaterSurface"
-			var pm := PlaneMesh.new()
-			pm.size = Vector2(1.86, 1.46)
-			pm.subdivide_width = 6
-			pm.subdivide_depth = 6
-			_trough_water_mesh.mesh = pm
-			_trough_water_mesh.position = Vector3(0.0, 0.28, 0.0)
-			if ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
-				var wsh: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
-				if wsh != null:
-					_trough_water_mat = ShaderMaterial.new()
-					_trough_water_mat.shader = wsh
-					_trough_water_mesh.material_override = _trough_water_mat
-			if _trough_water_mesh.material_override == null:
-				var wmat := StandardMaterial3D.new()
-				wmat.albedo_color = Color(0.18, 0.56, 0.72, 0.88)
-				wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				wmat.roughness = 0.08
-				_trough_water_mesh.material_override = wmat
-			_trough_water_mesh.visible = false
-			_trough_water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			w.stone_trough_root.add_child(_trough_water_mesh)
+			var trough_poly := PackedVector2Array([
+				Vector2(-0.93, -0.73),
+				Vector2(0.93, -0.73),
+				Vector2(0.93, 0.73),
+				Vector2(-0.93, 0.73),
+			])
+			_trough_water_mat = SeedWaterDomainRenderer.water_material(&"trough")
+			_trough_water_body = SeedWaterDomainRenderer.mount_body(w.stone_trough_root, {
+				"id": "DynamicTroughWaterBody",
+				"kind": &"trough",
+				"polygon": trough_poly,
+				"surface_y": 0.28,
+				"bed_sampler": func(_x: float, _z: float) -> float: return 0.10,
+				"flow_dir": Vector2(1.0, 0.0),
+				"flow_mps": 0.08,
+				"shore_style": &"masonry",
+				"material": _trough_water_mat,
+				"synchronous": true,
+				"surface_node_name": "DynamicTroughWaterSurface",
+			})
+			_trough_water_mesh = _trough_water_body.get_node_or_null("DynamicTroughWaterSurface") as MeshInstance3D
+			if _trough_water_mesh == null:
+				for ch: Node in _trough_water_body.get_children():
+					if ch is MeshInstance3D:
+						_trough_water_mesh = ch as MeshInstance3D
+						_trough_water_mesh.name = "DynamicTroughWaterSurface"
+						break
+			_trough_water_body.visible = false
+			if _trough_water_mesh != null:
+				_trough_water_mesh.visible = false
 
 		attach_interactable(
 			w.stone_trough_root,
@@ -558,10 +572,7 @@ func build_empty_stone_trough_and_canal() -> void:
 		lever_arm.mesh = LocalGeometry.lathe(0.032, 0.042, 0.78, 10, Color(0.26, 0.24, 0.22, 1.0))
 		lever_arm.position = Vector3(0.0, 1.12, 0.0)
 		lever_arm.rotation_degrees = Vector3(0.0, 0.0, 22.0)
-		var arm_mat := StandardMaterial3D.new()
-		arm_mat.vertex_color_use_as_albedo = true
-		arm_mat.metallic = 0.65
-		arm_mat.roughness = 0.42
+		var arm_mat: ShaderMaterial = _make_surface_shader_material(Color(0.26, 0.24, 0.22, 1.0), 0.42, 0.65)
 		lever_arm.material_override = arm_mat
 		lever_holder.add_child(lever_arm)
 		attach_interactable(
@@ -616,10 +627,7 @@ func build_sculpted_bucket_support_bench(parent_node: Node3D, masonry_mat: Mater
 		leg_mi.material_override = masonry_mat
 		bench.add_child(leg_mi)
 
-	var oak_mat := StandardMaterial3D.new()
-	oak_mat.vertex_color_use_as_albedo = true
-	oak_mat.albedo_color = Color(0.58, 0.42, 0.26, 1.0)
-	oak_mat.roughness = 0.76
+	var oak_mat: ShaderMaterial = _make_surface_shader_material(Color(0.58, 0.42, 0.26, 1.0), 0.76, 0.0)
 	var deck_mi := MeshInstance3D.new()
 	deck_mi.name = "SculptedBenchOakDeck"
 	deck_mi.mesh = LocalGeometry.prism(Vector3(bw, top_thick, bd), 0.02, Color(0.52, 0.36, 0.21, 1.0), 0.8)
@@ -661,10 +669,7 @@ func spawn_interactive_hinged_door(
 	pivot.position = Vector3(-0.55, 0.0, 0.0)
 	frame_root.add_child(pivot)
 
-	var wood_mat := StandardMaterial3D.new()
-	wood_mat.vertex_color_use_as_albedo = true
-	wood_mat.albedo_color = Color(0.56, 0.40, 0.25, 1.0)
-	wood_mat.roughness = 0.78
+	var wood_mat: ShaderMaterial = _make_surface_shader_material(Color(0.56, 0.40, 0.25, 1.0), 0.78, 0.0)
 
 	var leaf := MeshInstance3D.new()
 	leaf.name = "DoorLeafMesh"
@@ -673,11 +678,7 @@ func spawn_interactive_hinged_door(
 	leaf.material_override = wood_mat
 	pivot.add_child(leaf)
 
-	var band_mat := StandardMaterial3D.new()
-	band_mat.vertex_color_use_as_albedo = true
-	band_mat.albedo_color = Color(0.28, 0.29, 0.32, 1.0)
-	band_mat.metallic = 0.75
-	band_mat.roughness = 0.42
+	var band_mat: ShaderMaterial = _make_surface_shader_material(Color(0.28, 0.29, 0.32, 1.0), 0.42, 0.75)
 	var handle := MeshInstance3D.new()
 	handle.name = "DoorIronHandle"
 	handle.mesh = LocalGeometry.prism(Vector3(0.14, 0.08, 0.20), 0.015, Color(0.24, 0.25, 0.28, 1.0), 1.0)
@@ -708,10 +709,7 @@ func spawn_dynamic_crates() -> void:
 
 	var eff_h: SeedAssetHydrator = w._hydrator as SeedAssetHydrator if (w._hydrator is SeedAssetHydrator) else null
 	var has_catalog_crate: bool = eff_h != null and FileAccess.file_exists("res://assets/catalog/pi_item_cargo_crate.glb")
-	var crate_mat := StandardMaterial3D.new()
-	crate_mat.vertex_color_use_as_albedo = true
-	crate_mat.albedo_color = Color(0.64, 0.48, 0.30, 1.0)
-	crate_mat.roughness = 0.80
+	var crate_mat: ShaderMaterial = _make_surface_shader_material(Color(0.64, 0.48, 0.30, 1.0), 0.80, 0.0)
 
 	var offsets: Array[Vector3] = [
 		Vector3(3.65, 0.55, 1.65),
@@ -1245,8 +1243,15 @@ func update_trough_water_visual(trough_liters: float) -> void:
 	if _trough_water_mesh == null or not is_instance_valid(_trough_water_mesh):
 		return
 	var fill_ratio: float = clampf(trough_liters / 20.0, 0.0, 1.0)
-	_trough_water_mesh.visible = trough_liters > 0.05
-	_trough_water_mesh.position.y = lerpf(0.28, 0.78, fill_ratio)
+	var show_water: bool = trough_liters > 0.05
+	var target_y: float = lerpf(0.28, 0.78, fill_ratio)
+	if _trough_water_body != null and is_instance_valid(_trough_water_body):
+		_trough_water_body.visible = show_water
+		_trough_water_body.position.y = target_y
+		_trough_water_mesh.visible = show_water
+	else:
+		_trough_water_mesh.visible = show_water
+		_trough_water_mesh.position.y = target_y
 
 
 func mill_step_authoritative(dt_sec: float) -> Dictionary:
@@ -1766,9 +1771,15 @@ func cleanup_interaction_runtime() -> void:
 	if _trough_water_mesh != null and is_instance_valid(_trough_water_mesh):
 		_trough_water_mesh.material_override = null
 		_trough_water_mesh.mesh = null
+	if _trough_water_body != null and is_instance_valid(_trough_water_body):
+		if _trough_water_body.get_parent() != null:
+			_trough_water_body.get_parent().remove_child(_trough_water_body)
+		_trough_water_body.free()
+	elif _trough_water_mesh != null and is_instance_valid(_trough_water_mesh):
 		if _trough_water_mesh.get_parent() != null:
 			_trough_water_mesh.get_parent().remove_child(_trough_water_mesh)
 		_trough_water_mesh.free()
+	_trough_water_body = null
 	_trough_water_mesh = null
 	if _trough_water_mat != null:
 		_trough_water_mat.shader = null

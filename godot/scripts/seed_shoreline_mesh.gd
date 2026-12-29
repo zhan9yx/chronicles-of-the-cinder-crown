@@ -1112,12 +1112,7 @@ func attach_shoreline_skirt(
 		if bank_material != null:
 			apron_mi.material_override = bank_material
 		else:
-			var def_bank := StandardMaterial3D.new()
-			def_bank.vertex_color_use_as_albedo = true
-			def_bank.roughness = 0.44
-			def_bank.metallic = 0.0
-			def_bank.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-			apron_mi.material_override = def_bank
+			apron_mi.material_override = _make_skirt_shader_material(0.44, false)
 		_attached_skirt_root.add_child(apron_mi)
 		_attached_skirt_nodes.append(apron_mi)
 
@@ -1146,11 +1141,7 @@ func attach_shoreline_skirt(
 		if boulder_material != null:
 			b_mmi.material_override = boulder_material
 		else:
-			var def_boulder := StandardMaterial3D.new()
-			def_boulder.vertex_color_use_as_albedo = true
-			def_boulder.roughness = 0.56
-			def_boulder.metallic = 0.0
-			b_mmi.material_override = def_boulder
+			b_mmi.material_override = _make_skirt_shader_material(0.56, false)
 		_attached_skirt_root.add_child(b_mmi)
 		_attached_skirt_nodes.append(b_mmi)
 
@@ -1179,12 +1170,7 @@ func attach_shoreline_skirt(
 		if reed_material != null:
 			r_mmi.material_override = reed_material
 		else:
-			var def_reed := StandardMaterial3D.new()
-			def_reed.vertex_color_use_as_albedo = true
-			def_reed.cull_mode = BaseMaterial3D.CULL_DISABLED
-			def_reed.roughness = 0.68
-			def_reed.metallic = 0.0
-			r_mmi.material_override = def_reed
+			r_mmi.material_override = _make_skirt_shader_material(0.68, true)
 		_attached_skirt_root.add_child(r_mmi)
 		_attached_skirt_nodes.append(r_mmi)
 
@@ -1210,12 +1196,7 @@ func attach_shoreline_skirt(
 			s_comb = sa if si == 0 else s_comb.merge(sa)
 		s_mm.custom_aabb = s_comb
 		s_mmi.custom_aabb = s_comb
-		var def_shrub := StandardMaterial3D.new()
-		def_shrub.vertex_color_use_as_albedo = true
-		def_shrub.cull_mode = BaseMaterial3D.CULL_DISABLED
-		def_shrub.roughness = 0.74
-		def_shrub.metallic = 0.0
-		s_mmi.material_override = def_shrub
+		s_mmi.material_override = _make_skirt_shader_material(0.74, true)
 		_attached_skirt_root.add_child(s_mmi)
 		_attached_skirt_nodes.append(s_mmi)
 
@@ -1241,16 +1222,21 @@ func attach_shoreline_skirt(
 			l_comb = la if li == 0 else l_comb.merge(la)
 		l_mm.custom_aabb = l_comb
 		l_mmi.custom_aabb = l_comb
-		var def_lily := StandardMaterial3D.new()
-		def_lily.vertex_color_use_as_albedo = true
-		def_lily.cull_mode = BaseMaterial3D.CULL_DISABLED
-		def_lily.roughness = 0.34
-		def_lily.metallic = 0.0
-		l_mmi.material_override = def_lily
+		l_mmi.material_override = _make_skirt_shader_material(0.34, true)
 		_attached_skirt_root.add_child(l_mmi)
 		_attached_skirt_nodes.append(l_mmi)
 
 	return _attached_skirt_root
+
+
+static func _make_skirt_shader_material(roughness_val: float, double_sided: bool) -> ShaderMaterial:
+	var sh := Shader.new()
+	var cull_mode: String = "cull_disabled" if double_sided else "cull_back"
+	sh.code = "shader_type spatial;\nrender_mode %s, depth_draw_opaque, blend_mix;\nuniform float base_roughness = 0.5;\nvoid fragment() {\n\tALBEDO = COLOR.rgb;\n\tROUGHNESS = base_roughness;\n\tMETALLIC = 0.0;\n}\n" % cull_mode
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("base_roughness", clampf(roughness_val, 0.05, 1.0))
+	return mat
 
 
 static func _contour_edge_lerp(pa: Vector2, pb: Vector2, sa: float, sb: float) -> Vector2:

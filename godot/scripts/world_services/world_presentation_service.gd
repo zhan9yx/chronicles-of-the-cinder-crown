@@ -23,8 +23,6 @@ const V07_STYLE_PRESET_ORDER: Array[String] = ["A", "B", "C"]
 const TRACK_B6_AUDIO_DIRECTOR_PATH: String = "res://scripts/seed_audio_director.gd"
 const V02_ATMOSPHERE_V2_PATH: String = "res://scripts/seed_atmosphere_weather_v2.gd"
 const V02_VESSEL_WIND_RIG_PATH: String = "res://scripts/seed_vessel_wind_rig.gd"
-const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
-const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 const BIOME_RULES_PATH: String = "res://data/full_catalog_biome_rules.json"
 const WildernessCompositionScript = preload("res://scripts/seed_wilderness_composition.gd")
@@ -407,15 +405,12 @@ func ensure_harbor_water_material() -> ShaderMaterial:
 	var w: Variant = _world()
 	if _harbor_water_mat != null and is_instance_valid(_harbor_water_mat):
 		return _harbor_water_mat
-	if ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
-		var w_shader: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
-		if w_shader != null:
-			_harbor_water_mat = ShaderMaterial.new()
-			_harbor_water_mat.shader = w_shader
-			if w == null or w._city_composition_runtime == null or not is_instance_valid(w._city_composition_runtime):
-				_harbor_water_mat.set_shader_parameter("physical_height_tex", make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
-				_harbor_water_mat.set_shader_parameter("physical_velocity_tex", make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
-				_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
+	_harbor_water_mat = SeedWaterDomainRenderer.water_material(&"harbor")
+	if _harbor_water_mat != null:
+		if w == null or w._city_composition_runtime == null or not is_instance_valid(w._city_composition_runtime):
+			_harbor_water_mat.set_shader_parameter("physical_height_tex", make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
+			_harbor_water_mat.set_shader_parameter("physical_velocity_tex", make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
+			_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
 	return _harbor_water_mat
 
 
@@ -430,39 +425,18 @@ func init_v02_water_weather_and_vessel() -> void:
 	var harbor_mat: ShaderMaterial = ensure_harbor_water_material()
 	if harbor_mat != null:
 		if _harbor_water_root == null:
+			# WP-A2: Legacy mirror PlaneMesh spawns (HarborChannelWater & OuterSeaHorizonWater)
+			# are permanently retired; keep lightweight HarborWaterReflectionHost only.
 			_harbor_water_root = Node3D.new()
-			if bool(w._v7_shoreline_active):
-				_harbor_water_root.name = "HarborWaterReflectionHost"
-				_harbor_water_root.set_meta("site_revision_v7", int(w._v7_site_revision_id))
-				_harbor_water_root.set_meta("legacy_harbor_planes_retired", true)
-				stream_parent.add_child(_harbor_water_root)
-			else:
-				_harbor_water_root.name = "HarborBayWaterSurface"
-				stream_parent.add_child(_harbor_water_root)
-				var bay_sections: Array[Dictionary] = [
-					{"name": "HarborChannelWater", "pos": Vector3(0.0, 0.0, -180.0), "size": Vector2(280.0, 232.0), "sub": 24},
-					{"name": "OuterSeaHorizonWater", "pos": Vector3(0.0, -0.04, 240.0), "size": Vector2(1800.0, 440.0), "sub": 20},
-				]
-				for sec: Dictionary in bay_sections:
-					var mi := MeshInstance3D.new()
-					mi.name = str(sec["name"])
-					var pm := PlaneMesh.new()
-					pm.size = sec["size"] as Vector2
-					var sub: int = int(sec["sub"])
-					pm.subdivide_width = sub
-					pm.subdivide_depth = sub
-					mi.mesh = pm
-					mi.position = sec["pos"] as Vector3
-					mi.material_override = harbor_mat
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					_harbor_water_root.add_child(mi)
+			_harbor_water_root.name = "HarborWaterReflectionHost"
+			_harbor_water_root.set_meta("site_revision_v7", int(w._v7_site_revision_id))
+			_harbor_water_root.set_meta("legacy_harbor_planes_retired", true)
+			stream_parent.add_child(_harbor_water_root)
 		water_mats.append(harbor_mat)
 
-	if _waterfall_volume_mesh == null and w.hydro_anchor != null and ResourceLoader.exists(V02_WATERFALL_SHADER_PATH):
-		var wf_shader: Shader = ResourceLoader.load(V02_WATERFALL_SHADER_PATH) as Shader
-		if wf_shader != null:
-			_waterfall_volume_mat = ShaderMaterial.new()
-			_waterfall_volume_mat.shader = wf_shader
+	if _waterfall_volume_mesh == null and w.hydro_anchor != null:
+		_waterfall_volume_mat = SeedWaterDomainRenderer.waterfall_material("waterfall_cascade")
+		if _waterfall_volume_mat != null and _waterfall_volume_mat.shader != null:
 			_waterfall_volume_mat.set_shader_parameter("curtain_thickness_m", 0.88)
 			_waterfall_volume_mat.set_shader_parameter("fall_speed_mps", 9.6)
 			_waterfall_volume_mat.set_shader_parameter("aeration_core_strength", 0.94)
