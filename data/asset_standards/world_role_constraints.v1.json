@@ -1141,5 +1141,163 @@
         "note": "Asset declares light emitter port in atomicSpec and should use world.role = lighting."
       }
     }
-  ]
+  ],
+  "settlementTierConstraints": {
+    "description": "Strict scale-tier height, storyBand, footprint, styleFamily, and role constraints for settlement and camp/lair placement pools. Enforced by enrich-world-scale-tags.mjs and check-world-tags.mjs.",
+    "tiers": {
+      "camp_lair": {
+        "description": "Wilderness monster dens, raider camps, ruin walls, bone/wood totems, tents, barricades, braziers, crude huts, and frontier or subterranean refuges.",
+        "maxBuildingHeightM": 12.5,
+        "maxFootprintSpanM": 20.0,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story",
+          "2_story"
+        ],
+        "forbiddenStoryBands": [
+          "3_story",
+          "monumental"
+        ],
+        "forbiddenFootprintClasses": [
+          "monumental"
+        ],
+        "forbiddenStyleFamiliesForStructures": [
+          "dressed_stone_civic",
+          "half_timber_town",
+          "sunstone_arcade"
+        ],
+        "preferredStyleFamilies": [
+          "ruin_lair",
+          "rural_timber_thatch",
+          "sylvan_organic",
+          "volcanic_forge",
+          "alpine_slate",
+          "coastal_maritime",
+          "neutral_universal"
+        ],
+        "preferredCompoundRoles": [
+          "lair_den",
+          "lair_totem",
+          "perimeter_wall",
+          "courtyard_prop",
+          "standalone",
+          "street_verge"
+        ],
+        "minStructurePoolCount": 10
+      },
+      "hamlet": {
+        "description": "Small rural hamlet of single-story or modest 1.5-story cottages, huts, barns, stalls, and small bridges. Building height strictly <= 8.5m; never fortification_keep, dressed_stone_civic, 2_story, 3_story, or monumental.",
+        "maxBuildingHeightM": 8.5,
+        "maxFootprintSpanM": 16.0,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story"
+        ],
+        "forbiddenStoryBands": [
+          "2_story",
+          "3_story",
+          "monumental"
+        ],
+        "forbiddenFootprintClasses": [
+          "monumental"
+        ],
+        "forbiddenStyleFamiliesForStructures": [
+          "fortification_keep",
+          "dressed_stone_civic"
+        ],
+        "forbiddenBuildingRoles": [
+          "fortification",
+          "civic_building",
+          "precinct",
+          "monument",
+          "dungeon"
+        ],
+        "minStructurePoolCount": 10
+      },
+      "village": {
+        "description": "Rural and homeland village with 1-story and 2-story cottages, farmsteads, workshops, inns, market stalls, and rural shrines. Building height strictly <= 10.5m; no fortification keeps, citadels, cathedrals, 3_story, or monumental structures.",
+        "maxBuildingHeightM": 10.5,
+        "maxFootprintSpanM": 20.0,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story",
+          "2_story"
+        ],
+        "forbiddenStoryBands": [
+          "3_story",
+          "monumental"
+        ],
+        "forbiddenFootprintClasses": [
+          "monumental"
+        ],
+        "forbiddenStyleFamiliesForStructures": [
+          "fortification_keep"
+        ],
+        "forbiddenBuildingRoles": [
+          "fortification",
+          "monument",
+          "dungeon"
+        ],
+        "forbiddenZonesForStructures": [
+          "citadel"
+        ],
+        "minStructurePoolCount": 10
+      },
+      "market_town": {
+        "description": "Regional trade and craft town with 1-story to 3-story half-timber and stone shops, inns, workshops, warehouses, civic halls, and market precincts. Building height <= 16.0m; never monumental.",
+        "maxBuildingHeightM": 16.0,
+        "maxFootprintSpanM": 32.0,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story",
+          "2_story",
+          "3_story"
+        ],
+        "forbiddenStoryBands": [
+          "monumental"
+        ],
+        "forbiddenFootprintClasses": [
+          "monumental"
+        ],
+        "forbiddenBuildingRoles": [
+          "dungeon"
+        ],
+        "minStructurePoolCount": 10
+      },
+      "fortified_town": {
+        "description": "Walled frontier or garrison town with watchtowers, gatehouses, barbicans, garrisons, guildhalls, inns, and stone civic structures up to 22.0m.",
+        "maxBuildingHeightM": 22.0,
+        "maxFootprintSpanM": 48.0,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story",
+          "2_story",
+          "3_story",
+          "monumental"
+        ],
+        "forbiddenStoryBands": [],
+        "forbiddenFootprintClasses": [],
+        "forbiddenBuildingRoles": [
+          "dungeon"
+        ],
+        "minStructurePoolCount": 10
+      },
+      "capital_district": {
+        "description": "Grand capital and freeport districts with multi-story townhouses, dressed stone civic halls, academies, cathedrals, citadels, grand plazas, and monumental landmarks.",
+        "maxBuildingHeightM": null,
+        "maxFootprintSpanM": null,
+        "allowedStoryBands": [
+          "prop_only",
+          "1_story",
+          "2_story",
+          "3_story",
+          "monumental"
+        ],
+        "forbiddenStoryBands": [],
+        "forbiddenFootprintClasses": [],
+        "forbiddenBuildingRoles": [],
+        "minStructurePoolCount": 10
+      }
+    }
+  }
 }
