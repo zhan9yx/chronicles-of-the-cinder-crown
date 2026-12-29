@@ -22,32 +22,11 @@ const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const HABITAT_RENDERER_SCRIPT: Script = preload("res://scripts/seed_habitat_renderer.gd")
 const ROUND5_HABITAT = preload("res://scripts/seed_round5_habitat.gd")
 const LocalDetail = preload("res://scripts/seed_local_detail.gd")
-const ECOTONE_LAYOUT = preload("res://scripts/seed_ecotone_layout.gd")
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
+const WildernessPlan = preload("res://scripts/seed_wilderness_composition.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
-
-# Mirrored from SeedEcotoneStream.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES & palette sets:
-# flat-soil-disc stick saplings and leafless snags are strictly excluded from living scatter.
-const NON_CANOPY_FLAT_DISC_OR_SNAG_TREES: Dictionary = {
-	"eco_can_birch_grove_slender_clump": true,
-	"eco_can_broadleaf_edge_sapling_trio": true,
-	"eco_can_mossy_deadwood_snag_tall": true,
-	"eco_can_volcanic_ash_charred_snag": true,
-}
-const BLOSSOM_SHRINE_TREES: Dictionary = {
-	"c5_flr_spring_blossom_cherry_tree": true,
-	"c1_flora_spring_blossom_cherry_tree": true,
-	"c10_bir_fruited_wild_cherry_tree": true,
-	"c7_life_early_sweet_cherry_tree": true,
-}
-const AUTUMN_GROVE_TREES: Dictionary = {
-	"c5_flr_golden_ginkgo_fan_canopy": true,
-	"c10_bir_golden_autumn_sugar_maple": true,
-	"c5_flr_autumn_crimson_maple_tree": true,
-	"c10_bir_crimson_five_lobe_maple": true,
-	"c1_flora_autumn_crimson_maple_tree": true,
-}
 
 const SCATTER_BATCH_SIZE_M: float = 32.0
 const SCATTER_LOD0_RANGE_M: float = 35.0
@@ -133,6 +112,8 @@ var _rust_active: bool = false
 
 var _dioramas_root: Node3D = null
 var _scatter_root: Node3D = null
+var _verge_root: Node3D = null
+var _verge_cluster_count: int = 0
 var _dioramas: Array[Dictionary] = []
 var _diorama_nodes: Dictionary = {}
 var _fluid_sources: Array[Dictionary] = []
@@ -959,13 +940,15 @@ func clear_world() -> void:
 	_habitat_viewport_h = 1080.0
 	_has_explicit_habitat_projection = false
 
-	for root_node: Node3D in [_scatter_root, _dioramas_root]:
+	for root_node: Node3D in [_scatter_root, _dioramas_root, _verge_root]:
 		if root_node != null and is_instance_valid(root_node):
 			if root_node.get_parent() == self:
 				remove_child(root_node)
 			root_node.free()
 	_dioramas_root = null
 	_scatter_root = null
+	_verge_root = null
+	_verge_cluster_count = 0
 
 	if _rust_node != null and is_instance_valid(_rust_node):
 		if _rust_node.has_method("clear_region"):
@@ -1266,10 +1249,13 @@ func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionar
 
 
 func _try_load_catalog_pool_mesh(pool_key: String) -> Dictionary:
-	var pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
+	var raw_pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
+	var zone_sn: StringName = &"silverwood_shrine" if pool_key == "sacred_tree_shrine" else &"evergreen_temperate"
+	var lyr_sn: StringName = &"landmark_tree" if pool_key in ["landmark_tree", "sacred_tree", "sacred_tree_shrine"] else &"groundcover"
+	var pool: Array = FloraPolicy.filter_palette(raw_pool, &"whispering_forest", zone_sn, lyr_sn) if not raw_pool.is_empty() else []
 	for id_v: Variant in pool:
 		var cid: String = str(id_v)
-		if NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(cid):
+		if not FloraPolicy.admit(StringName(cid), &"whispering_forest", zone_sn, lyr_sn):
 			continue
 		var glb_path: String = _resolve_catalog_glb_path(cid)
 		if glb_path.is_empty():
@@ -1663,6 +1649,8 @@ func _hydrate_biome_scatter(
 	hydrator: RefCounted,
 	enable_collision: bool
 ) -> void:
+	if FloraPolicy.owner_of(&"capital_relief_near", true, &"habitat_canopy") != &"seed_micro_landscape_runtime":
+		return
 	var cells: Dictionary = {}
 
 	for item_v: Variant in raw_scatter:
@@ -1679,11 +1667,9 @@ func _hydrate_biome_scatter(
 		var tint: Color = item.get("tint", Color(0.6, 0.6, 0.55, 1.0)) as Color
 		if not asset_id.is_empty():
 			var biome_s: String = str(item.get("biome", "wildflower_meadow"))
-			var pzone: String = ECOTONE_LAYOUT.forest_palette_zone_at(Vector2(wpos.x, wpos.z), biome_s, wpos.y)
-			if NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(asset_id) \
-					or (BLOSSOM_SHRINE_TREES.has(asset_id) and pzone != "silverwood_shrine") \
-					or (AUTUMN_GROVE_TREES.has(asset_id) and pzone != "autumn_grove"):
-				asset_id = "eco_can_spruce_conifer_tiered_tall" if pzone == "alpine_conifer" else "c10_bir_tiered_canopy_ancient_oak"
+			var pzone: StringName = FloraPolicy.zone_at(Vector2(wpos.x, wpos.z), {"biome": biome_s, "elevation_m": wpos.y})
+			if not FloraPolicy.admit(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree"):
+				asset_id = FloraPolicy.resolve_admitted_species(StringName(asset_id), StringName(biome_s), pzone, &"landmark_tree")
 				item["asset_id"] = asset_id
 
 		if has_real_glb and not asset_id.is_empty():
@@ -1723,6 +1709,113 @@ func _hydrate_biome_scatter(
 			if kind == "landmark_tree" and _scatter_meshes.has("landmark_tree_trunk"):
 				_create_scatter_batch("landmark_tree_trunk", kind, cell, entries)
 			_scatter_multimesh_count += entries.size()
+
+
+## Populates batched roadside & bridgehead verge flora clusters (multi-height shrubs,
+## ferns, wildflowers, moss boulders, and grouped canopy groves) using
+## `SeedWildernessComposition.plan_road_verge_clusters` and strictly filtered via
+## `SeedFloraPolicy.admit(...)`. Batches instances by `(layer, entry_id)` into shared
+## MultiMeshInstance3D nodes under `_verge_root` (cleaned up on `clear_world()`).
+func populate_road_verge_ecology(
+	road_sections: Array,
+	river_sections: Array = [],
+	world_seed: int = 20261221,
+	biome: StringName = &"wildflower_meadow",
+	ground_sampler: Callable = Callable()
+) -> Dictionary:
+	if FloraPolicy.owner_of(&"capital_relief_near", true, &"understory") != &"seed_micro_landscape_runtime":
+		return {"ok": false, "reason": "not_owner", "cluster_count": 0, "batch_count": 0}
+	if _verge_root != null and is_instance_valid(_verge_root):
+		if _verge_root.get_parent() == self:
+			remove_child(_verge_root)
+		_verge_root.free()
+	_verge_root = Node3D.new()
+	_verge_root.name = "RoadVergeEcology"
+	add_child(_verge_root)
+	_verge_cluster_count = 0
+
+	_ensure_shared_resources()
+	var biome_str: String = String(biome)
+	var planned: Array[Dictionary] = WildernessPlan.plan_road_verge_clusters(
+		road_sections,
+		river_sections,
+		world_seed,
+		func(_pt: Vector2) -> String: return biome_str
+	)
+	var grouped: Dictionary = {}  # entry_id -> Array[Dictionary]
+	var bridgehead_count: int = 0
+	for rec: Dictionary in planned:
+		var eid: String = str(rec.get("entry_id", ""))
+		var lyr_sn: StringName = rec.get("layer", &"understory") as StringName
+		var pzone: StringName = rec.get("zone", &"evergreen_temperate") as StringName
+		if not FloraPolicy.admit(StringName(eid), biome, pzone, lyr_sn):
+			continue
+		var pt2: Vector2 = rec["point"] as Vector2
+		var gy: float = 0.0
+		if ground_sampler.is_valid():
+			var sample_v: Variant = ground_sampler.call(pt2.x, pt2.y)
+			if sample_v is Dictionary:
+				var sd: Dictionary = sample_v as Dictionary
+				if not bool(sd.get("ok", true)):
+					continue
+				gy = float(sd.get("height_m", sd.get("y", 0.0)))
+			elif sample_v is float or sample_v is int:
+				gy = float(sample_v)
+		var yaw: float = float(rec.get("yaw", 0.0))
+		var sc: float = float(rec.get("scale", 1.0))
+		var embed: float = 0.22 if lyr_sn == &"canopy" else (0.12 if lyr_sn == &"understory" else 0.05)
+		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(pt2.x, gy - embed, pt2.y))
+		var pool_key: String = "landmark_tree" if lyr_sn == &"canopy" else ("boulder_cluster" if eid.contains("boulder") else "wildflower_patch")
+		var bucket_key: String = "%s::%s" % [pool_key, eid]
+		if not grouped.has(bucket_key):
+			grouped[bucket_key] = {"pool_key": pool_key, "entry_id": eid, "layer": String(lyr_sn), "xforms": []}
+		(grouped[bucket_key]["xforms"] as Array).append(xf)
+		_verge_cluster_count += 1
+		if bool(rec.get("is_bridgehead", false)):
+			bridgehead_count += 1
+
+	var batch_count: int = 0
+	for bkey_v: Variant in grouped.keys():
+		var bucket: Dictionary = grouped[bkey_v] as Dictionary
+		var xforms: Array = bucket["xforms"] as Array
+		if xforms.is_empty():
+			continue
+		var pool_key: String = str(bucket["pool_key"])
+		var eid: String = str(bucket["entry_id"])
+		var mesh: Mesh = _scatter_meshes.get(pool_key, null) as Mesh
+		var mat: Material = _scatter_materials.get(pool_key, null) as Material
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xforms.size()
+		var aabb := AABB()
+		var mesh_aabb: AABB = mesh.get_aabb()
+		for i: int in range(xforms.size()):
+			var xf: Transform3D = xforms[i] as Transform3D
+			mm.set_instance_transform(i, xf)
+			var b: AABB = xf * mesh_aabb
+			aabb = b if i == 0 else aabb.merge(b)
+		mm.custom_aabb = aabb
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Verge_%s" % eid
+		mmi.multimesh = mm
+		if mat != null:
+			mmi.material_override = mat
+		mmi.set_meta("entry_id", eid)
+		mmi.set_meta("verge_layer", str(bucket["layer"]))
+		mmi.set_meta("instance_transforms", xforms)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if pool_key == "landmark_tree" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_verge_root.add_child(mmi)
+		batch_count += 1
+
+	return {
+		"ok": true,
+		"cluster_count": _verge_cluster_count,
+		"bridgehead_count": bridgehead_count,
+		"batch_count": batch_count,
+	}
 
 
 func _create_scatter_batch(mesh_key: String, kind: String, cell: Vector2i, entries: Array) -> void:
@@ -2153,7 +2246,7 @@ func _attach_archetype_sculpted_geometry(
 			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogShrineWayshrine", "ruin_shrine", Transform3D(Basis.IDENTITY, Vector3(3.4, 0.35, 1.8)))
 			var tree_xf: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3(1.55, 1.65, 1.55)), Vector3(-6.4, 0.4, -3.5))
 			var shrine_pos: Vector3 = parent.position
-			var shrine_zone: String = ECOTONE_LAYOUT.forest_palette_zone_at(Vector2(shrine_pos.x, shrine_pos.z), "whispering_forest", shrine_pos.y)
+			var shrine_zone: String = String(FloraPolicy.zone_at(Vector2(shrine_pos.x, shrine_pos.z), {"biome": "whispering_forest", "elevation_m": shrine_pos.y}))
 			var sac_key: String = "sacred_tree_shrine" if (shrine_zone == "silverwood_shrine" and bool(_catalog_uses_direct_mesh.get("sacred_tree_shrine", false)) and _scatter_meshes.has("sacred_tree_shrine")) else "sacred_tree"
 			if bool(_catalog_uses_direct_mesh.get(sac_key, false)) and _scatter_meshes.has(sac_key):
 				var sac_mesh: Mesh = _scatter_meshes[sac_key] as Mesh
