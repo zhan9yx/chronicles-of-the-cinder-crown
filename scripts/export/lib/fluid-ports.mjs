@@ -20,7 +20,42 @@ export const VALID_PORT_KINDS = Object.freeze(
 );
 
 export const VALID_LIQUID_KINDS = Object.freeze(
-  new Set(['water', 'oil', 'brine', 'lava', 'slurry'])
+  new Set([
+    'water',
+    'oil',
+    'brine',
+    'lava',
+    'slurry',
+    'liquid',
+    'viscous',
+    'molten',
+    'granular',
+    'soil',
+    'ember',
+    'beverage',
+    'elixir',
+    'ink',
+    'dye',
+    'wax',
+  ])
+);
+
+export const VALID_CAVITY_SHAPES = Object.freeze(
+  new Set(['cylinder', 'rect', 'frustum'])
+);
+
+export const VALID_MATTER_FILL_ROLES = Object.freeze(
+  new Set([
+    'beverage',
+    'food',
+    'alchemy',
+    'ink_dye',
+    'civic_water',
+    'forge_molten',
+    'granular_bulk',
+    'botanical_planter',
+    'lighting_fuel',
+  ])
 );
 
 /**
@@ -69,7 +104,9 @@ export function normalizePort(port) {
 
 /**
  * Constructs a pure-data `fluidContainer` record matching Blueprint §3.5:
- * `{ id, part, interiorSeed, closedShell, volumeCurve, ports, rim, initialMass, allowedKinds }`.
+ * `{ id, part, interiorSeed, closedShell, volumeCurve, ports, rim, initialMass, allowedKinds }`
+ * plus optional WP-MATTER pass-through fields (`defaultRecipe`, `matterFillRole`, `cavityShape`)
+ * omitted when absent for 100% backward compatibility.
  */
 export function createFluidContainer(spec = {}) {
   const ports = Array.isArray(spec.ports) ? spec.ports.map(normalizePort) : [];
@@ -79,7 +116,7 @@ export function createFluidContainer(spec = {}) {
 
   const initialMass = Number.isFinite(spec.initialMass) ? spec.initialMass : 0;
 
-  return {
+  const record = {
     id: String(spec.id || '').trim(),
     part: String(spec.part || spec.id || '').trim(),
     interiorSeed: Array.isArray(spec.interiorSeed) ? spec.interiorSeed.slice(0, 3) : null,
@@ -90,6 +127,18 @@ export function createFluidContainer(spec = {}) {
     initialMass,
     allowedKinds,
   };
+
+  if (typeof spec.defaultRecipe === 'string' && spec.defaultRecipe.trim().length > 0) {
+    record.defaultRecipe = spec.defaultRecipe.trim();
+  }
+  if (typeof spec.matterFillRole === 'string' && spec.matterFillRole.trim().length > 0) {
+    record.matterFillRole = spec.matterFillRole.trim();
+  }
+  if (typeof spec.cavityShape === 'string' && spec.cavityShape.trim().length > 0) {
+    record.cavityShape = spec.cavityShape.trim().toLowerCase();
+  }
+
+  return record;
 }
 
 /**
@@ -194,6 +243,15 @@ export function validateFluidTopology({
           reason: `fluidContainer '${fc.id}' declares unsupported liquid kind '${kind}'`,
         });
       }
+    }
+
+    if (fc.cavityShape !== undefined && !VALID_CAVITY_SHAPES.has(fc.cavityShape)) {
+      errors.push({
+        code: 'INVALID_CAVITY_SHAPE',
+        id: fc.id,
+        cavityShape: fc.cavityShape,
+        reason: `fluidContainer '${fc.id}' declares unsupported cavityShape '${fc.cavityShape}'`,
+      });
     }
   }
 

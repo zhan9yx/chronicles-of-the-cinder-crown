@@ -37,6 +37,20 @@ export const CANDIDATE_CLASSES = Object.freeze([
   'recipe',
 ]);
 
+function pickMatterFillFields(source) {
+  const out = {};
+  if (typeof source?.defaultRecipe === 'string' && source.defaultRecipe.trim().length > 0) {
+    out.defaultRecipe = source.defaultRecipe.trim();
+  }
+  if (typeof source?.matterFillRole === 'string' && source.matterFillRole.trim().length > 0) {
+    out.matterFillRole = source.matterFillRole.trim();
+  }
+  if (typeof source?.cavityShape === 'string' && source.cavityShape.trim().length > 0) {
+    out.cavityShape = source.cavityShape.trim().toLowerCase();
+  }
+  return out;
+}
+
 function polygonAreaXZ(outlineXZ) {
   if (!Array.isArray(outlineXZ) || outlineXZ.length < 3) return 0;
   let area = 0;
@@ -109,6 +123,7 @@ export function surveyLiquid(entry, parts = []) {
               ? 'recipe'
               : 'removable';
 
+          const matterFields = { ...pickMatterFillFields(cav), ...pickMatterFillFields(ps) };
           candidates.push({
             id: cid,
             entryId,
@@ -128,6 +143,7 @@ export function surveyLiquid(entry, parts = []) {
             connectedPoolIds: ps.connectedPoolIds,
             allowedKinds,
             ports: (cav.ports || []).map(normalizePort),
+            ...matterFields,
             stripMask:
               classification === 'removable'
                 ? { reversible: true, targetLayer: cav.legacyLayer || 'static_liquid', voxelCount: ps.reachedVoxels }
@@ -143,6 +159,7 @@ export function surveyLiquid(entry, parts = []) {
                   rim: { y: ps.rimY },
                   initialMass: 0,
                   allowedKinds,
+                  ...matterFields,
                 })
               : null,
           });
@@ -164,6 +181,7 @@ export function surveyLiquid(entry, parts = []) {
             ? 'recipe'
             : 'removable';
 
+        const matterFields = pickMatterFillFields(cav);
         candidates.push({
           id,
           entryId,
@@ -183,6 +201,7 @@ export function surveyLiquid(entry, parts = []) {
           connectedPoolIds: [],
           allowedKinds,
           ports: (cav.ports || []).map(normalizePort),
+          ...matterFields,
           stripMask:
             classification === 'removable'
               ? { reversible: true, targetLayer: cav.legacyLayer || 'static_liquid', voxelCount: survey.reachedVoxels }
@@ -198,6 +217,7 @@ export function surveyLiquid(entry, parts = []) {
                 rim: { y: survey.rimY },
                 initialMass: 0,
                 allowedKinds,
+                ...matterFields,
               })
             : null,
         });
@@ -220,6 +240,7 @@ export function surveyLiquid(entry, parts = []) {
           ? 'ambiguous'
           : 'removable';
 
+      const matterFields = pickMatterFillFields(fc);
       candidates.push({
         id: fc.id,
         entryId,
@@ -235,6 +256,7 @@ export function surveyLiquid(entry, parts = []) {
         volumeCurve: fc.volumeCurve,
         allowedKinds: fc.allowedKinds,
         ports: fc.ports,
+        ...matterFields,
         stripMask:
           classification === 'removable'
             ? { reversible: true, targetLayer: 'legacy_static_liquid', containerId: fc.id }
@@ -265,6 +287,7 @@ export function surveyLiquid(entry, parts = []) {
           ? 'recipe'
           : 'removable';
 
+      const matterFields = pickMatterFillFields(pool);
       candidates.push({
         id,
         entryId,
@@ -280,6 +303,7 @@ export function surveyLiquid(entry, parts = []) {
         volumeCurve,
         allowedKinds: ['water'],
         ports: [normalizePort('rim')],
+        ...matterFields,
         stripMask:
           classification === 'removable'
             ? { reversible: true, targetLayer: 'waterLayout', poolId: id }
@@ -295,6 +319,7 @@ export function surveyLiquid(entry, parts = []) {
                 rim: { y: pool.rimY },
                 initialMass: 0,
                 allowedKinds: ['water'],
+                ...matterFields,
               })
             : null,
       });
@@ -386,6 +411,7 @@ export function surveyLiquid(entry, parts = []) {
       });
     } else if (ev.provenLiquid) {
       const closed = part.closedShell === true;
+      const matterFields = pickMatterFillFields(part);
       candidates.push({
         id,
         entryId,
@@ -400,6 +426,7 @@ export function surveyLiquid(entry, parts = []) {
         firstLeakReason: closed ? null : part.firstLeakReason || 'unverified_shell_for_part',
         evidence: ev.evidence,
         allowedKinds: [ev.liquidKind || 'water'],
+        ...matterFields,
         stripMask: closed
           ? { reversible: true, targetLayer: part.legacyLayer || 'part_liquid', partId: id }
           : null,
@@ -411,6 +438,7 @@ export function surveyLiquid(entry, parts = []) {
               ports: part.ports || ['rim'],
               initialMass: 0,
               allowedKinds: [ev.liquidKind || 'water'],
+              ...matterFields,
             })
           : null,
       });

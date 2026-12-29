@@ -7,6 +7,7 @@ extends "res://scripts/world_services/world_service_base.gd"
 ## M3-10 SeedTerrainEditsNode hooks (with graceful pure-script fallbacks).
 
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
+const SeedVesselFillSpineScript = preload("res://scripts/seed_vessel_fill_spine.gd")
 const TRACK_B7_DUNGEON_DELVE_PATH: String = "res://scripts/seed_dungeon_delve_runtime.gd"
 const SEED_SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
 
@@ -33,6 +34,10 @@ var _owns_terrain_edits_node: bool = false
 var _staged_edit_meta_by_token: Dictionary = {}
 var _fallback_terrain_edit_tokens: Dictionary = {}
 var _fallback_terrain_next_token: int = 1
+
+# WP-MATTER Single Authoritative Composable Vessel & Matter Fill Spine
+var _vessel_fill_spine: SeedVesselFillSpineScript = null
+var _owns_vessel_fill_spine: bool = false
 
 # Single-owner world interaction, hydro-mill, doors/chests & dungeon delve state
 var _dungeon_delve: Node = null
@@ -87,6 +92,118 @@ func has_native_fluid_exchange() -> bool:
 
 func get_fluid_exchange_node() -> Node:
 	return _fluid_exchange_node
+
+
+# ------------------------------------------------------------------------------
+# WP-MATTER Composable Vessel & Matter Fill Spine API (Live-Reachable Single Owner)
+# ------------------------------------------------------------------------------
+
+func get_vessel_fill_spine() -> SeedVesselFillSpineScript:
+	return _vessel_fill_spine
+
+
+func ensure_vessel_fill_spine() -> SeedVesselFillSpineScript:
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+		var w_existing: Variant = _world()
+		if w_existing is Object and is_instance_valid(w_existing) and _vessel_fill_spine.get_fluid_interaction() == null:
+			var fi_ex: Variant = (w_existing as Object).get("fluid_interaction")
+			if fi_ex is Node and is_instance_valid(fi_ex):
+				_vessel_fill_spine.bind_fluid_interaction(fi_ex as Node)
+		return _vessel_fill_spine
+	var spine: SeedVesselFillSpineScript = SeedVesselFillSpineScript.new() as SeedVesselFillSpineScript
+	spine.name = "SeedVesselFillSpine"
+	var parent_node: Node = null
+	if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+		parent_node = _context.world_root
+	else:
+		var w_host: Variant = _world()
+		if w_host is Node and is_instance_valid(w_host):
+			parent_node = w_host as Node
+	if parent_node != null:
+		attach_owned_node(spine, parent_node)
+	else:
+		if not _owned_nodes.has(spine):
+			_owned_nodes.append(spine)
+	_vessel_fill_spine = spine
+	_owns_vessel_fill_spine = true
+	var w: Variant = _world()
+	if w is Object and is_instance_valid(w):
+		var fi_v: Variant = (w as Object).get("fluid_interaction")
+		if fi_v is Node and is_instance_valid(fi_v):
+			_vessel_fill_spine.bind_fluid_interaction(fi_v as Node)
+	return _vessel_fill_spine
+
+
+func mount_world_vessel(shell_node: Node3D, vessel_spec: Dictionary) -> Dictionary:
+	var spine: SeedVesselFillSpineScript = ensure_vessel_fill_spine()
+	if spine == null:
+		return {"ok": false, "reason": "vessel_fill_spine_unavailable"}
+	return spine.mount_vessel(shell_node, vessel_spec)
+
+
+func unmount_world_vessel(vessel_id: String) -> bool:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return false
+	return _vessel_fill_spine.unmount_vessel(vessel_id)
+
+
+func hydrate_world_vessels_in_subtree(scan_root: Node) -> int:
+	if scan_root == null or not is_instance_valid(scan_root):
+		return 0
+	var spine: SeedVesselFillSpineScript = ensure_vessel_fill_spine()
+	if spine == null:
+		return 0
+	var hydrated: int = 0
+	var stack: Array[Node] = [scan_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Node3D and (cur.has_meta("fluidContainers") or cur.has_meta("fluid_containers")):
+			var raw_fcs: Variant = cur.get_meta("fluidContainers") if cur.has_meta("fluidContainers") else cur.get_meta("fluid_containers")
+			if raw_fcs is Array and not (raw_fcs as Array).is_empty():
+				var res_list: Array[Dictionary] = spine.hydrate_asset_vessels(cur as Node3D, {"fluidContainers": raw_fcs})
+				for r: Dictionary in res_list:
+					if bool(r.get("ok", false)):
+						hydrated += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return hydrated
+
+
+func step_vessel_fills(delta: float) -> void:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return
+	if _vessel_fill_spine.get_vessel_count() <= 0:
+		return
+	var cam_pos := Vector3.ZERO
+	var ambient_c: float = _vessel_fill_spine.get_ambient_temperature_c()
+	var w: Variant = _world()
+	if w is Object and is_instance_valid(w):
+		var pl_v: Variant = (w as Object).get("player")
+		if pl_v is Node3D and is_instance_valid(pl_v):
+			cam_pos = (pl_v as Node3D).global_position
+		var atmo_v: Variant = (w as Object).get("atmo_ctrl")
+		if atmo_v is Object and is_instance_valid(atmo_v) and (atmo_v as Object).has_method("get_ambient_temp_c"):
+			ambient_c = float((atmo_v as Object).call("get_ambient_temp_c"))
+	_vessel_fill_spine.step_vessels(cam_pos, delta, ambient_c)
+
+
+func get_vessel_fill_diagnostics() -> Dictionary:
+	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
+		return {"mounted": false, "vessel_count": 0}
+	var diag: Dictionary = _vessel_fill_spine.get_diagnostics()
+	diag["mounted"] = true
+	return diag
+
+
+func _teardown_vessel_fill_spine() -> void:
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine):
+		_vessel_fill_spine.teardown()
+		if _owns_vessel_fill_spine:
+			if _vessel_fill_spine.get_parent() != null:
+				_vessel_fill_spine.get_parent().remove_child(_vessel_fill_spine)
+			_vessel_fill_spine.free()
+	_vessel_fill_spine = null
+	_owns_vessel_fill_spine = false
 
 
 func transact_fluid(request_dict: Dictionary) -> Dictionary:
@@ -417,6 +534,26 @@ func init_hydro_mill_systems() -> void:
 	if w.mpm_controller != null:
 		w.mpm_controller.bind_scene_actors(w.waterwheel_rig, w.bucket_controller, w._compositor_effect, _dynamic_crates)
 		w.mpm_controller.set_sluice_open(_sluice_open)
+
+	var vspine: SeedVesselFillSpineScript = ensure_vessel_fill_spine()
+	if vspine != null:
+		if w.fluid_interaction != null:
+			vspine.bind_fluid_interaction(w.fluid_interaction)
+		if w.stone_trough_root != null and is_instance_valid(w.stone_trough_root):
+			vspine.mount_vessel(w.stone_trough_root, {
+				"id": "mill_trough",
+				"closedShell": true,
+				"defaultRecipe": "hydro_stone_trough",
+				"cavityShape": "rect",
+				"min": Vector3(-0.93, 0.25, -0.73),
+				"max": Vector3(0.93, 0.85, 0.73),
+				"rim_y": 0.90,
+				"capacityL": 180.0,
+				"start_dry": true,
+				"use_external_surface": true,
+				"bind_ledger": false,
+				"macro_buoyant": true,
+			})
 
 	sync_mill_state_from_rust()
 
@@ -1176,6 +1313,9 @@ func step_hydro_mill_physics(delta: float) -> void:
 			}, spawns)
 
 
+	step_vessel_fills(delta)
+
+
 func sync_mill_state_from_rust() -> Dictionary:
 	var w: Variant = _world()
 	if w == null or w._runtime_node == null or not is_instance_valid(w._runtime_node) or not w._runtime_node.has_method("mill_query_state"):
@@ -1252,6 +1392,8 @@ func update_trough_water_visual(trough_liters: float) -> void:
 	else:
 		_trough_water_mesh.visible = show_water
 		_trough_water_mesh.position.y = target_y
+	if _vessel_fill_spine != null and is_instance_valid(_vessel_fill_spine) and _vessel_fill_spine.has_vessel("mill_trough"):
+		_vessel_fill_spine.set_vessel_fill_ratio("mill_trough", fill_ratio, true)
 
 
 func mill_step_authoritative(dt_sec: float) -> Dictionary:
@@ -1762,6 +1904,7 @@ func open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta
 
 
 func cleanup_interaction_runtime() -> void:
+	_teardown_vessel_fill_spine()
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		_interaction_ray.clear_proximity_candidates()
 	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("clear_delve"):
@@ -1856,7 +1999,12 @@ func _on_configure(context: WorldContext) -> Error:
 	_fallback_terrain_edit_tokens.clear()
 	_fallback_terrain_next_token = 1
 	_instantiate_native_nodes(context)
+	ensure_vessel_fill_spine()
 	return OK
+
+
+func _on_present(delta: float) -> void:
+	step_vessel_fills(delta)
 
 
 func _on_capture_state() -> Dictionary:
