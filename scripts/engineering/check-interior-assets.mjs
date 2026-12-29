@@ -112,7 +112,7 @@ export const REQUIRED_CORE_ARCHETYPES = Object.freeze([
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const SWATCH_ID_RE = /^[a-z][a-z0-9_]{3,95}$/;
-const WAVE_ID_RE = /^INT-M(0[1-9]|1[0-2])(?:_[a-z0-9_]+)?$/;
+const WAVE_ID_RE = /^INT-M(0[1-9]|1[0-6])(?:_[a-z0-9_]+)?$/;
 const FORBIDDEN_FLUID_SET = new Set(FORBIDDEN_FLUID_PLACEHOLDERS);
 
 function sha256Buf(buf) {
@@ -158,7 +158,7 @@ export function validateInteriorSwatchModule(modObj, { table = loadSemanticMater
     return { valid: false, errors: ['Swatch module must export an object'], swatchCount: 0, metrics: [] };
   }
   if (typeof modObj.WAVE_ID !== 'string' || !WAVE_ID_RE.test(modObj.WAVE_ID)) {
-    errors.push(`Invalid WAVE_ID "${modObj.WAVE_ID}" (expected ^INT-M(0[1-9]|1[0-2])(?:_[a-z0-9_]+)?$)`);
+    errors.push(`Invalid WAVE_ID "${modObj.WAVE_ID}" (expected ^INT-M(0[1-9]|1[0-6])(?:_[a-z0-9_]+)?$)`);
   }
   if (!Array.isArray(modObj.INTERIOR_SURFACE_SWATCHES) || modObj.INTERIOR_SURFACE_SWATCHES.length === 0) {
     errors.push('INTERIOR_SURFACE_SWATCHES must be a non-empty array');

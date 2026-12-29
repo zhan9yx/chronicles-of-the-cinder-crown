@@ -165,7 +165,7 @@
       "properties": {
         "WAVE_ID": {
           "type": "string",
-          "pattern": "^INT-M(0[1-9]|1[0-2])(?:_[a-z0-9_]+)?$"
+          "pattern": "^INT-M(0[1-9]|1[0-6])(?:_[a-z0-9_]+)?$"
         },
         "INTERIOR_SURFACE_SWATCHES": {
           "type": "array",
