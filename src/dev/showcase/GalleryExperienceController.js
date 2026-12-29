@@ -575,8 +575,8 @@ export class GalleryExperienceController {
     }
     if (modeEl) {
       modeEl.textContent = snap.isMobile
-        ? `移动低耗档 | 像素比上限 ${this.profile.pixelRatioCap}x`
-        : `桌面高清档 | 像素比上限 ${this.profile.pixelRatioCap}x`;
+        ? `移动低耗档（像素比上限 ${this.profile.pixelRatioCap}x）`
+        : `桌面高清档（像素比上限 ${this.profile.pixelRatioCap}x）`;
     }
   }
 

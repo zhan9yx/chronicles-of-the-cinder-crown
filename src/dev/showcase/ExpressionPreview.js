@@ -376,7 +376,7 @@ export async function buildExpressionPreview(entry, options = {}) {
     get status() {
       const arch = sculptedRig?.getArchetype() || BODY_ARCHETYPES.standard;
       const outfitText = sculptedRig?.isOutfitVisible() ? '分骨体素服装' : '素体';
-      return `神态：${currentLabel} | 体型：${arch.labelZh} | ${outfitText}${suspended ? '（已暂停）' : ''}`;
+      return `神态：${currentLabel}，体型：${arch.labelZh}（${outfitText}）${suspended ? '（已暂停）' : ''}`;
     },
     get inspection() {
       const snap = binding.getState();

@@ -810,7 +810,7 @@ export async function buildWardrobePreview(entry, options = {}) {
       const priName = FASHION_DYES_36_CATALOG[cur.primaryDyeId]?.nameZh || '原色';
       const accName = FASHION_DYES_36_CATALOG[cur.accentDyeId]?.nameZh || '滚边';
       const garmentLabel = sample ? sample.nameZh : cur.garmentId;
-      return `试穿：${slotLabel} / ${garmentLabel} | 主色 ${priName} | 副色 ${accName}${suspended ? '（已暂停）' : ''}`;
+      return `试穿：${slotLabel} / ${garmentLabel}（主色 ${priName}，副色 ${accName}）${suspended ? '（已暂停）' : ''}`;
     },
     get inspection() {
       const equippedSlots = {};

@@ -5,14 +5,16 @@ extends VBoxContainer
 signal waypoint_selected(place: Dictionary)
 signal fast_travel_requested(district_id: String)
 
-const PAPER := Color("#e7d9b8")
-const INK := Color("#213338")
-const RULE := Color("#8e7651")
-const NIGHT := Color("#091c25")
-const MIST := Color("#b2c9ca")
-const SEA := Color("#12303a")
-const OCHRE := Color("#ffcf8c")
-const RUST := Color("#943826")
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
+
+const PAPER := PlayerTheme.PAPER_FACING
+const INK := PlayerTheme.INK
+const RULE := PlayerTheme.BRASS_MUTED
+const NIGHT := PlayerTheme.NIGHT
+const MIST := PlayerTheme.MIST
+const SEA := PlayerTheme.SEA
+const OCHRE := PlayerTheme.OCHRE
+const RUST := PlayerTheme.RUST
 const BIOME_LABELS := {
 	"coastal_bay": "海湾", "wildflower_meadow": "花草原", "whispering_forest": "密林",
 	"terracotta_canyon": "赤岩峡谷", "alpine_snowpeak": "雪岭", "highland_steppe": "高原草地", "marsh_fen": "沼泽",
@@ -338,8 +340,13 @@ var _travel_btn: Button
 func _ready() -> void:
 	name = "SeedWorldMap"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 10)
-	add_child(_label("世界舆图", 25, OCHRE, true))
+	PlayerTheme.apply_to_control(self)
+	if display_font == null:
+		display_font = PlayerTheme.get_display_font()
+	if copy_font == null:
+		copy_font = PlayerTheme.get_copy_font()
+	add_theme_constant_override("separation", PlayerTheme.SPACE_MD)
+	add_child(_label("世界舆图", PlayerTheme.FONT_H1, OCHRE, true))
 	_build_controls()
 	_build_sheet()
 	_reset_layer()
@@ -415,7 +422,8 @@ func get_waypoint() -> Dictionary:
 
 func _build_controls() -> void:
 	var modes := HFlowContainer.new()
-	modes.add_theme_constant_override("h_separation", 6)
+	modes.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	modes.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
 	add_child(modes)
 	_world_button = _button("各地城镇")
 	_world_button.pressed.connect(_set_view.bind("world"))
@@ -424,7 +432,8 @@ func _build_controls() -> void:
 	_local_button.pressed.connect(_set_view.bind("local"))
 	modes.add_child(_local_button)
 	_filter_row = HFlowContainer.new()
-	_filter_row.add_theme_constant_override("h_separation", 6)
+	_filter_row.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
+	_filter_row.add_theme_constant_override("v_separation", PlayerTheme.SPACE_SM)
 	modes.add_child(_filter_row)
 	for pair: Array in [["all", "全部"], ["capital", "城邦"], ["town", "驿镇"]]:
 		var button := _button(pair[1])
@@ -448,18 +457,16 @@ func _build_sheet() -> void:
 	_sheet.pin_selected.connect(_select_place)
 	_canvas_row.add_child(_sheet)
 	var details := PanelContainer.new()
-	details.custom_minimum_size.x = 220.0
-	details.add_theme_stylebox_override("panel", _plate(NIGHT, RULE, 12.0))
+	details.custom_minimum_size.x = 228.0
+	details.add_theme_stylebox_override("panel", PlayerTheme.glass_plate(Vector2(14.0, 12.0), Color.TRANSPARENT, PlayerTheme.RADIUS_MD, true))
 	_canvas_row.add_child(details)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 9)
+	col.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
 	details.add_child(col)
 	_place_picker = OptionButton.new()
 	_place_picker.name = "AtlasPlacePicker"
 	_place_picker.clip_text = true
-	_place_picker.custom_minimum_size.y = 32.0
-	_place_picker.add_theme_stylebox_override("normal", _plate(SEA, RULE, 5.0))
-	_place_picker.add_theme_stylebox_override("hover", _plate(SEA, OCHRE, 5.0))
+	PlayerTheme.style_option_button(_place_picker, PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
 	_place_picker.item_selected.connect(_select_place_index)
 	if copy_font != null:
 		_place_picker.add_theme_font_override("font", copy_font)
@@ -469,7 +476,7 @@ func _build_sheet() -> void:
 	col.add_child(_place_name)
 	_place_kind = _label("", 14, MIST)
 	col.add_child(_place_kind)
-	col.add_child(HSeparator.new())
+	col.add_child(PlayerTheme.make_divider())
 	_place_facts = _label("", 14, PAPER)
 	col.add_child(_place_facts)
 	_waypoint_status = _label("", 13, OCHRE)
@@ -483,21 +490,21 @@ func _build_sheet() -> void:
 	col.add_child(_mark_btn)
 	_travel_btn = _button("前往城区")
 	_travel_btn.name = "AtlasTravelButton"
-	_travel_btn.add_theme_stylebox_override("normal", _plate(RUST, OCHRE.darkened(0.45), 6.0))
+	PlayerTheme.style_button(_travel_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
 	_travel_btn.pressed.connect(_request_travel)
 	col.add_child(_travel_btn)
 	var foot := HFlowContainer.new()
-	foot.add_theme_constant_override("h_separation", 6)
+	foot.add_theme_constant_override("h_separation", PlayerTheme.SPACE_SM)
 	add_child(foot)
 	for pair: Array in [["−", 1.0 / 1.23], ["＋", 1.23]]:
 		var button := _button(pair[0])
+		button.custom_minimum_size.x = PlayerTheme.CONTROL_H
 		button.tooltip_text = "放大" if float(pair[1]) > 1.0 else "缩小"
 		button.pressed.connect(_zoom_center.bind(pair[1]))
 		foot.add_child(button)
 	var reset_button := _button("全图")
 	reset_button.pressed.connect(_sheet.reset_view)
 	foot.add_child(reset_button)
-	foot.add_child(_label("滚轮缩放 / 拖动平移 / 点击地名标记", 12, MIST))
 
 
 func _set_view(view: String) -> void:
@@ -607,12 +614,14 @@ func _refresh_place_card() -> void:
 	var id: String = str(_selection.get("id", ""))
 	var kind: String = str(_selection.get("kind", ""))
 	_sheet.selected_id = id
-	_place_name.text = str(_selection.get("name", "没有已登记地点"))
+	_place_name.text = PlayerTheme.humanize_identifier(str(_selection.get("name", "没有已登记地点")))
 	var details := PackedStringArray()
-	var title: String = str(KIND_LABELS.get(kind, kind))
+	var title: String = str(KIND_LABELS.get(kind, PlayerTheme.humanize_identifier(kind)))
 	var biome: String = str(_selection.get("biome_id", ""))
 	if BIOME_LABELS.has(biome):
-		title += " / " + str(BIOME_LABELS[biome])
+		title += "  " + str(BIOME_LABELS[biome])
+	elif not biome.is_empty():
+		title += "  " + PlayerTheme.humanize_identifier(biome)
 	_place_kind.text = title
 	if active:
 		var position_world: Vector3 = _selection["world_position"]
@@ -678,16 +687,9 @@ func _records(raw: Variant) -> Array[Dictionary]:
 func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size.y = 31.0
-	b.add_theme_color_override("font_color", PAPER)
-	b.add_theme_color_override("font_hover_color", OCHRE)
-	b.add_theme_font_size_override("font_size", 13)
+	PlayerTheme.style_button(b, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
 	if copy_font != null:
 		b.add_theme_font_override("font", copy_font)
-	_style_tab(b, false)
-	b.add_theme_stylebox_override("hover", _plate(SEA.lightened(0.09), OCHRE, 6.0))
-	b.add_theme_stylebox_override("pressed", _plate(RUST, OCHRE.darkened(0.4), 6.0))
-	b.add_theme_stylebox_override("focus", _plate(Color.TRANSPARENT, OCHRE, 6.0))
 	return b
 
 
@@ -704,15 +706,10 @@ func _label(text: String, font_size: int, tint: Color, display: bool = false) ->
 
 
 func _style_tab(button: Button, active: bool) -> void:
-	button.add_theme_stylebox_override("normal", _plate(RUST if active else SEA, OCHRE.darkened(0.4) if active else RULE, 6.0))
+	PlayerTheme.style_button(button, &"tab_active" if active else &"tab", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	if copy_font != null:
+		button.add_theme_font_override("font", copy_font)
 
 
 func _plate(background: Color, border: Color, padding: float) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		style.set_content_margin(side, padding)
-	return style
+	return PlayerTheme.plate(background, border, Vector2(padding, padding), PlayerTheme.RADIUS_MD, 1)

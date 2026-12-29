@@ -44,38 +44,38 @@ const MODE_REAL_TIME_COMBAT: String = "RealTimeCombat"
 const MODE_TACTICAL_TURNS: String = "TacticalTurns"
 const MAX_ACTIVE_POPUPS: int = 24
 
-# Verbatim Freeport at Sundown color tokens
-const CC_NIGHT: Color = Color("#091c25")
-const CC_SEA: Color = Color("#12303a")
-const CC_SHOAL: Color = Color("#21434a")
-const CC_HUD_PLATE: Color = Color("#071c25ed")
-const CC_HAIRLINE: Color = Color(0.705882, 0.870588, 0.831373, 0.23)
-const CC_PAPER: Color = Color("#f1e6ca")
-const CC_PAPER_FACING: Color = Color("#e7d9b8")
-const CC_INK: Color = Color("#213338")
-const CC_INK_MUTED: Color = Color("#3d5154")
-const CC_RULE: Color = Color(0.184314, 0.262745, 0.243137, 0.24)
-const CC_RUST: Color = Color("#943826")
-const CC_RUST_HOVER: Color = Color("#b54a30")
-const CC_FLAME: Color = Color("#ff855e")
-const CC_OCHRE: Color = Color("#ffcf8c")
-const CC_SALT: Color = Color("#fff4d9")
-const CC_MIST: Color = Color("#b2c9ca")
-const CC_VERDIGRIS: Color = Color("#8de1cf")
-const CC_LIFT_SHADOW: Color = Color("#03111766")
+# Freeport at Sundown color tokens routed through FreeportPlayerTheme
+const CC_NIGHT: Color = PlayerTheme.NIGHT
+const CC_SEA: Color = PlayerTheme.SEA
+const CC_SHOAL: Color = PlayerTheme.SHOAL
+const CC_HUD_PLATE: Color = PlayerTheme.HUD_PLATE
+const CC_HAIRLINE: Color = PlayerTheme.HAIRLINE
+const CC_PAPER: Color = PlayerTheme.PAPER
+const CC_PAPER_FACING: Color = PlayerTheme.PAPER_FACING
+const CC_INK: Color = PlayerTheme.INK
+const CC_INK_MUTED: Color = PlayerTheme.INK_MUTED
+const CC_RULE: Color = PlayerTheme.PAPER_RULE
+const CC_RUST: Color = PlayerTheme.RUST
+const CC_RUST_HOVER: Color = PlayerTheme.RUST_HOVER
+const CC_FLAME: Color = PlayerTheme.FLAME
+const CC_OCHRE: Color = PlayerTheme.OCHRE
+const CC_SALT: Color = PlayerTheme.SALT
+const CC_MIST: Color = PlayerTheme.MIST
+const CC_VERDIGRIS: Color = PlayerTheme.VERDIGRIS
+const CC_LIFT_SHADOW: Color = PlayerTheme.LIFT_SHADOW
 
-const CC_HP_FILL: Color = Color("#c94a34")
-const CC_HP_BG: Color = Color("#321b26")
-const CC_STAMINA_FILL: Color = Color("#5fa87c")
-const CC_MANA_FILL: Color = Color("#4a9eb8")
+const CC_HP_FILL: Color = PlayerTheme.HP_FILL
+const CC_HP_BG: Color = PlayerTheme.HP_BG
+const CC_STAMINA_FILL: Color = PlayerTheme.STAMINA_FILL
+const CC_MANA_FILL: Color = PlayerTheme.MANA_FILL
 
-# Dark field surfaces and bronze fittings layered over the Freeport color tokens.
-const FIELD_PLATE: Color = Color("#13151beb")
-const FIELD_SCRIM: Color = Color("#101217dd")
-const FIELD_INSET: Color = Color("#24262e")
-const FIELD_BRONZE: Color = Color("#b5976ec7")
-const FIELD_RULE: Color = Color("#ba9b646b")
-const FIELD_OUTLINE: Color = Color("#100d0b")
+# Dark field surfaces and aged-brass fittings unified with FreeportPlayerTheme.
+const FIELD_PLATE: Color = PlayerTheme.OBSIDIAN_PLATE
+const FIELD_SCRIM: Color = PlayerTheme.FIELD_SCRIM
+const FIELD_INSET: Color = PlayerTheme.FIELD_INSET
+const FIELD_BRONZE: Color = PlayerTheme.BRASS_BORDER
+const FIELD_RULE: Color = PlayerTheme.BRASS_HAIRLINE
+const FIELD_OUTLINE: Color = PlayerTheme.OBSIDIAN_DEEP
 const BUFF_SHORT_NAMES: Dictionary = {
 	"burning": "灼烧",
 	"frozen": "冻结",
@@ -702,8 +702,8 @@ var _clock_text: String = "初春"
 var _weather_text: String = "天气晴朗"
 var _biome_name_text: String = "水磨坊峡谷"
 var _temperature_c: float = 18.0
-var _env_status_text_cache: String = "水磨坊峡谷 | 18.0 C | 天气晴朗"
-var _char_tag_text_cache: String = "晨星人类 | 剑咏者 Lv.8 | 锻造工匠 Lv.2"
+var _env_status_text_cache: String = "水磨坊峡谷  18.0 °C  天气晴朗"
+var _char_tag_text_cache: String = "晨星人类  剑咏者 Lv.8  锻造工匠 Lv.2"
 var _is_turn_based: bool = false
 var _real_time_combat: bool = false
 var _hud_mode: String = MODE_EXPLORATION
@@ -932,7 +932,7 @@ func is_clean_hud_hidden() -> bool:
 
 
 func _refresh_live_status_pill_text() -> void:
-	_set_label_text(_perf_pill_label, "%d FPS | %.1f ms | Style %s | %s" % [
+	_set_label_text(_perf_pill_label, "%d FPS  %.1f ms  Style %s  %s" % [
 		_fps_value, _frame_time_ms, _active_style_code, _quality_tier_text,
 	])
 
@@ -1443,7 +1443,7 @@ func update_environment_and_buffs(
 	_biome_name_text = _sanitize_quest_text(biome_name)
 	_temperature_c = temperature_c
 	_weather_text = _sanitize_quest_text(weather_label)
-	_env_status_text_cache = "%s | %.1f C | %s" % [_biome_name_text, temperature_c, _weather_text]
+	_env_status_text_cache = "%s  %.1f °C  %s" % [_biome_name_text, temperature_c, _weather_text]
 	_refresh_season_capsule()
 
 	_active_buffs_cache.clear()
@@ -1487,7 +1487,7 @@ func _refresh_buff_summary(buffs: Array[Dictionary]) -> void:
 		if label.is_empty() and id.is_empty():
 			continue
 		if label.is_empty() or label.to_utf8_buffer().size() == label.length():
-			label = str(BUFF_SHORT_NAMES.get(id, label if not label.is_empty() else id))
+			label = str(BUFF_SHORT_NAMES.get(id, PlayerTheme.humanize_identifier(label if not label.is_empty() else id)))
 		names.append(label)
 
 		var meta: Dictionary = STATUS_BADGE_META.get(id, {}) as Dictionary
@@ -1724,9 +1724,11 @@ func update_lock_on_target(
 		_lock_hp_bar.max_value = maxf(1.0, max_hp)
 		_lock_hp_bar.value = clampf(hp, 0.0, maxf(1.0, max_hp))
 	if _lock_status_label != null:
-		var st_clean: String = element_status.strip_edges().to_upper()
+		var st_raw: String = element_status.strip_edges()
+		var st_low: String = st_raw.to_lower()
 		var hp_txt: String = "%d / %d" % [roundi(hp), roundi(maxf(1.0, max_hp))]
-		_set_label_text(_lock_status_label, "%s | %s" % [hp_txt, st_clean] if not st_clean.is_empty() and st_clean != "NORMAL" else hp_txt)
+		var localized_status: String = str(BUFF_SHORT_NAMES.get(st_low, PlayerTheme.humanize_identifier(st_raw))) if not st_raw.is_empty() and st_low != "normal" else ""
+		_set_label_text(_lock_status_label, "%s  %s" % [hp_txt, localized_status] if not localized_status.is_empty() else hp_txt)
 
 
 func is_lock_on_visible() -> bool:
@@ -2132,7 +2134,7 @@ func update_companion_party(party_state: Dictionary) -> Array[Dictionary]:
 				if mid == str(leader_rec.get("id", "")) or mid == "player_hero":
 					continue
 				var role_s: String = str(md.get("role", "warrior")).strip_edges().to_lower()
-				var name_s: String = str(md.get("name_zh", md.get("name", mid)))
+				var name_s: String = str(md.get("name_zh", md.get("name", PlayerTheme.humanize_identifier(mid))))
 				var full_s: String = str(md.get("full_name", name_s))
 				var max_hp_m: float = maxf(1.0, float(md.get("max_hp", 60.0)))
 				var hp_m: float = clampf(float(md.get("hp", max_hp_m)), 0.0, max_hp_m)
@@ -2154,10 +2156,11 @@ func update_companion_party(party_state: Dictionary) -> Array[Dictionary]:
 				var sid: String = str(entry_v).strip_edges()
 				if sid.is_empty() or sid == "player_hero":
 					continue
+				var sid_label: String = PlayerTheme.humanize_identifier(sid)
 				next_roster.append({
 					"id": sid,
-					"name_zh": sid.substr(0, 4),
-					"full_name": sid,
+					"name_zh": sid_label.substr(0, 4),
+					"full_name": sid_label,
 					"role": "warrior",
 					"status": "healthy",
 					"lv": 5,
@@ -2694,16 +2697,7 @@ func _try_delegate_external_freeport_theme() -> void:
 	if _root == null:
 		return
 	_root.set_meta("freeport_theme", true)
-	for candidate_path: String in ["res://themes/freeport_sundown_theme.gd", "res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
-		if ResourceLoader.exists(candidate_path):
-			var theme_script: Resource = ResourceLoader.load(candidate_path)
-			if theme_script != null:
-				if theme_script.has_method("apply_to_root"):
-					theme_script.call("apply_to_root", _root)
-					return
-				if theme_script.has_method("apply"):
-					theme_script.call("apply", _root)
-					return
+	PlayerTheme.apply_to_control(_root)
 
 
 func _get_logical_viewport_size() -> Vector2:
@@ -2722,6 +2716,7 @@ func _build_ui() -> void:
 	_root.name = "SeedHudRoot"
 	_root.visible = not _clean_hud_hidden
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PlayerTheme.apply_to_control(_root)
 	add_child(_root)
 
 	_status_vignette = StatusEdgeVignette.new()
@@ -2784,7 +2779,7 @@ func _build_top_left_party_rail_and_status() -> void:
 	_rank_label = _make_label("F阶", 12, CC_SALT, true)
 	r_row.add_child(_rank_label)
 
-	# Compact 初春 | 天气晴朗 capsule
+	# Compact season and weather capsule
 	_season_capsule = PanelContainer.new()
 	_season_capsule.name = "SeasonWeatherCapsule"
 	_season_capsule.add_theme_stylebox_override("panel", _make_plate_style(FIELD_SCRIM, FIELD_RULE, 8.0, 3.0, 2, 1, 3))
@@ -2799,7 +2794,7 @@ func _build_top_left_party_rail_and_status() -> void:
 	s_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	s_ico.texture = SeedAtlasIconHelper.get_item_icon("hud_seasons_sun_wheel")
 	s_row.add_child(s_ico)
-	_season_label = _make_label("初春 | 天气晴朗", 12, CC_SALT, true)
+	_season_label = _make_label("初春  天气晴朗", 12, CC_SALT, true)
 	_season_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_season_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	s_row.add_child(_season_label)
@@ -2828,7 +2823,7 @@ func _build_collapsible_quest_popover() -> void:
 	_quest_scroll.custom_minimum_size = Vector2(0.0, 56.0)
 	vbox.add_child(_quest_scroll)
 
-	_quest_objectives_label = _make_label("[进行中] 重启水磨坊水轮", 11, CC_INK)
+	_quest_objectives_label = _make_label("重启水磨坊水轮", 11, CC_INK)
 	_quest_objectives_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quest_objectives_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quest_scroll.add_child(_quest_objectives_label)
@@ -3110,7 +3105,7 @@ func _build_top_right_tools_compass_and_minimap() -> void:
 	var perf_column := VBoxContainer.new()
 	perf_column.add_theme_constant_override("separation", 1)
 	_debug_perf_panel.add_child(perf_column)
-	_perf_pill_label = _make_label("60 FPS | 16.7 ms | Style B | High", 10, CC_SALT)
+	_perf_pill_label = _make_label("60 FPS  16.7 ms  Style B  High", 10, CC_SALT)
 	_perf_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	perf_column.add_child(_perf_pill_label)
 	_minimap_coords_label = _make_label("124, 713", 10, CC_MIST)
@@ -3569,10 +3564,9 @@ func _build_dark_teal_ots_dialogue_bar() -> void:
 	_dialogue_panel.name = "NpcDialogueBar"
 	_dialogue_panel.visible = false
 	_dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var dlg_s: StyleBoxFlat = _make_plate_style(Color("#0c222cf7"), CC_FLAME, 14.0, 10.0, 0, 3, 14)
-	dlg_s.border_width_top = 0
-	dlg_s.border_width_right = 0
-	dlg_s.border_width_bottom = 0
+	var dlg_s: StyleBoxFlat = PlayerTheme.ots_plate(Vector2(14.0, 10.0))
+	dlg_s.set_corner_radius_all(0)
+	dlg_s.shadow_size = 14
 	_dialogue_panel.add_theme_stylebox_override("panel", dlg_s)
 	_root.add_child(_dialogue_panel)
 
@@ -3777,7 +3771,7 @@ func _refresh_season_capsule() -> void:
 		var clock_parts: PackedStringArray = _clock_text.rsplit(" ", true, 1)
 		var clock_display: String = clock_parts[-1] if not clock_parts.is_empty() else "初春"
 		var w_part: String = _weather_text if not _weather_text.is_empty() else "天气晴朗"
-		_set_label_text(_season_label, "%s | %s" % [clock_display, w_part])
+		_set_label_text(_season_label, "%s  %s" % [clock_display, w_part])
 		_season_capsule.tooltip_text = "%s\n%s" % [_clock_text, _env_status_text_cache]
 
 
@@ -3788,7 +3782,7 @@ func _refresh_character_tag() -> void:
 	var lvl: int = int(cprof.get("level", 8))
 	var prof_zh: String = str(cprof.get("sub_prof_zh", "锻造工匠"))
 	var plvl: int = int(cprof.get("sub_prof_level", 2))
-	_char_tag_text_cache = "%s | %s Lv.%d | %s Lv.%d" % [race_zh, cls_zh, lvl, prof_zh, plvl]
+	_char_tag_text_cache = "%s  %s Lv.%d  %s Lv.%d" % [race_zh, cls_zh, lvl, prof_zh, plvl]
 	_set_label_text(_leader_combat_header, "%s Lv.%d" % [cls_zh, lvl])
 
 
@@ -3803,13 +3797,13 @@ func _refresh_leader_portrait() -> void:
 
 
 func _sanitize_quest_text(raw: String) -> String:
-	var txt: String = raw.replace(" \u00b7 ", "\u00b7")
+	var txt: String = PlayerTheme.sanitize_copy(raw)
 	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术或精铁矿镐")
 	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术或精铁矿镐")
 	txt = txt.replace("Rust 权威水力核算", "水磨坊水力记录")
 	txt = txt.replace("0 J 守恒误差", "运转顺畅")
 	txt = txt.replace("0 模糊滤镜", "")
-	return txt
+	return txt.strip_edges()
 
 
 func _sanitize_quest_list(quests: Array[Dictionary]) -> Array[Dictionary]:
@@ -4049,44 +4043,24 @@ func _make_label(text_val: String, font_size: int, color_val: Color, use_display
 	return lbl
 
 
-func _make_bar(fill_color: Color, height_px: float = 8.0, bg_col: Color = Color("#020c12")) -> ProgressBar:
+func _make_bar(fill_color: Color, height_px: float = 8.0, bg_col: Color = PlayerTheme.TRACK_BG) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 100.0
 	bar.value = 100.0
-	bar.show_percentage = false
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.custom_minimum_size = Vector2(0.0, height_px)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = bg_col
-	bar.add_theme_stylebox_override("background", bg)
-
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = fill_color
-	bar.add_theme_stylebox_override("fill", fill)
+	PlayerTheme.style_meter_bar(bar, fill_color, bg_col, height_px, 0)
+	bar.add_theme_stylebox_override("background", PlayerTheme.plate(bg_col, Color.TRANSPARENT, Vector2.ZERO, 0, 0))
+	bar.add_theme_stylebox_override("fill", PlayerTheme.plate(fill_color, Color.TRANSPARENT, Vector2.ZERO, 0, 0))
 	return bar
 
 
 func _make_plate_style(bg_color: Color, border_color: Color, pad_x: float = 10.0, pad_y: float = 7.0, radius: int = 2, border_left_w: int = 1, shadow_sz: int = 6) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg_color
-	style.border_color = border_color
+	var style := PlayerTheme.plate(bg_color, border_color, Vector2(pad_x, pad_y), radius, 1 if border_left_w > 0 else 0)
 	style.border_width_left = border_left_w
-	style.border_width_top = 1 if border_left_w > 0 else 0
-	style.border_width_right = 1 if border_left_w > 0 else 0
-	style.border_width_bottom = 1 if border_left_w > 0 else 0
-	style.corner_radius_top_left = radius
-	style.corner_radius_top_right = radius
-	style.corner_radius_bottom_left = radius
-	style.corner_radius_bottom_right = radius
 	if shadow_sz > 0:
 		style.shadow_size = shadow_sz
 		style.shadow_color = CC_LIFT_SHADOW
 		style.shadow_offset = Vector2(0.0, 3.0)
-	style.content_margin_left = pad_x
-	style.content_margin_right = pad_x
-	style.content_margin_top = pad_y
-	style.content_margin_bottom = pad_y
 	return style

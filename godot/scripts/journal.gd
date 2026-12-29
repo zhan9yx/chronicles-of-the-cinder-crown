@@ -16,6 +16,9 @@ extends CanvasLayer
 ## - All displayed copy resolves via locale keys and glossary table.
 ## - Full workflow (browse, accept, track, complete) works via keyboard/mouse and gamepad.
 
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
+const MenuShell := preload("res://scripts/player_ui/player_menu_shell.gd")
+
 const DISCOVERY_TRIGGERS: Array[String] = [
 	"board_notice",
 	"rumor_overhear",
@@ -63,6 +66,9 @@ var _last_input_mode: String = "keyboard_mouse"
 var dialogue_view: Node = null
 var life_panels: Node = null
 var _native_bridge: Node = null
+var _tab_bar: HBoxContainer = null
+var _quest_rows_box: VBoxContainer = null
+var _empty_state_label: Label = null
 
 
 func _ready() -> void:
@@ -73,11 +79,91 @@ func _ready() -> void:
 		dialogue_view = get_node_or_null("RootControl/DialogueView")
 	if life_panels == null:
 		life_panels = get_node_or_null("RootControl/LifePanels")
+	_apply_unified_theme()
 	if ClassDB.class_exists(&"SeedQuestNode"):
 		var inst: Variant = ClassDB.instantiate(&"SeedQuestNode")
 		if inst is Node:
 			_native_bridge = inst as Node
 			add_child(_native_bridge)
+	_refresh_scene_labels()
+
+
+func _apply_unified_theme() -> void:
+	var root_ctrl := get_node_or_null("RootControl") as Control
+	if root_ctrl != null:
+		PlayerTheme.apply_to_control(root_ctrl)
+	var panel := get_node_or_null("RootControl/JournalPanel") as PanelContainer
+	if panel == null:
+		return
+	panel.add_theme_stylebox_override(&"panel", PlayerTheme.glass_plate(Vector2(16.0, 14.0), PlayerTheme.BRASS_BORDER, PlayerTheme.RADIUS_MD, true))
+	var vbox := panel.get_node_or_null("JournalVBox") as VBoxContainer
+	if vbox == null:
+		return
+	vbox.add_theme_constant_override(&"separation", PlayerTheme.SPACE_MD)
+
+	var header := vbox.get_node_or_null("HeaderLabel") as Label
+	if header != null:
+		header.add_theme_font_override(&"font", PlayerTheme.get_display_font())
+		header.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_H2)
+		header.add_theme_color_override(&"font_color", PlayerTheme.OCHRE)
+
+	if _tab_bar == null:
+		var tab_specs: Array[Dictionary] = []
+		for tab_id: String in TABS:
+			tab_specs.append({"id": tab_id, "title": resolve_text("journal.tab." + tab_id)})
+		_tab_bar = MenuShell.build_tab_bar(tab_specs, TABS[_active_tab_index], _on_tab_selected)
+		vbox.add_child(_tab_bar)
+		var insert_idx: int = (header.get_index() + 1) if header != null else 0
+		vbox.move_child(_tab_bar, insert_idx)
+
+	var tracked_lbl := vbox.get_node_or_null("TrackedLabel") as Label
+	if tracked_lbl != null:
+		tracked_lbl.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_CAPTION)
+		tracked_lbl.add_theme_color_override(&"font_color", PlayerTheme.VERDIGRIS)
+
+	var action_row := vbox.get_node_or_null("ActionRow") as HBoxContainer
+	if _quest_rows_box == null:
+		var scroll := ScrollContainer.new()
+		scroll.name = "QuestListScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size = Vector2(0.0, 220.0)
+		_quest_rows_box = VBoxContainer.new()
+		_quest_rows_box.name = "QuestRowsList"
+		_quest_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_quest_rows_box.add_theme_constant_override(&"separation", PlayerTheme.SPACE_SM)
+		scroll.add_child(_quest_rows_box)
+		vbox.add_child(scroll)
+		if action_row != null:
+			vbox.move_child(scroll, action_row.get_index())
+
+	if action_row != null:
+		action_row.add_theme_constant_override(&"separation", PlayerTheme.SPACE_SM)
+		var accept_btn := action_row.get_node_or_null("AcceptButton") as Button
+		var decline_btn := action_row.get_node_or_null("DeclineButton") as Button
+		var track_btn := action_row.get_node_or_null("TrackButton") as Button
+		if accept_btn != null:
+			accept_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			PlayerTheme.style_button(accept_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+			accept_btn.pressed.connect(func() -> void: handle_input_action("ui_accept", "keyboard_mouse"))
+		if decline_btn != null:
+			decline_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			PlayerTheme.style_button(decline_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+			decline_btn.pressed.connect(func() -> void: handle_input_action("ui_cancel", "keyboard_mouse"))
+		if track_btn != null:
+			track_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			PlayerTheme.style_button(track_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+			track_btn.pressed.connect(func() -> void: handle_input_action("track_selected", "keyboard_mouse"))
+
+
+func _on_tab_selected(tab_id: String) -> void:
+	var idx: int = TABS.find(tab_id)
+	if idx < 0:
+		return
+	_active_tab_index = idx
+	_selected_index = 0
+	ui_navigated.emit(_last_input_mode, TABS[_active_tab_index], _selected_index)
+	_refresh_scene_labels()
 
 
 func _install_default_locale_and_glossary() -> void:
@@ -135,7 +221,7 @@ func resolve_text(locale_key: String, fallback_key: String = "") -> String:
 		var token: String = "{{" + str(term_key) + "}}"
 		if raw.contains(token):
 			raw = raw.replace(token, str(_glossary[term_key]))
-	return raw.replace(" \u00b7 ", " - ")
+	return PlayerTheme.sanitize_copy(raw)
 
 
 func bind_player(audience: Dictionary) -> Dictionary:
@@ -605,17 +691,45 @@ func _apply_deadline_fields(record: Dictionary, start_tick: int) -> void:
 
 
 func _refresh_scene_labels() -> void:
+	var current_tab: String = TABS[_active_tab_index]
 	var title_lbl: Node = get_node_or_null("RootControl/JournalPanel/JournalVBox/HeaderLabel")
 	if title_lbl is Label:
-		var tab_key: String = "journal.tab." + TABS[_active_tab_index]
-		(title_lbl as Label).text = "%s | %s" % [resolve_text(tab_key), get_bound_player_id()]
+		var tab_key: String = "journal.tab." + current_tab
+		(title_lbl as Label).text = resolve_text(tab_key)
+	if _tab_bar != null:
+		MenuShell.update_tab_bar_active(_tab_bar, current_tab)
 	var tracked_lbl: Node = get_node_or_null("RootControl/JournalPanel/JournalVBox/TrackedLabel")
 	if tracked_lbl is Label:
 		if _tracked_quest_id.is_empty():
 			(tracked_lbl as Label).text = resolve_text("journal.status.untracked")
+			(tracked_lbl as Label).add_theme_color_override(&"font_color", PlayerTheme.MIST)
 		else:
 			var view: Dictionary = get_quest_view(_tracked_quest_id)
-			(tracked_lbl as Label).text = "%s: %s" % [
-				resolve_text("journal.status.tracked"),
-				str(view.get("title", _tracked_quest_id)),
-			]
+			var title_str: String = str(view.get("title", PlayerTheme.humanize_identifier(_tracked_quest_id)))
+			(tracked_lbl as Label).text = "%s  %s" % [resolve_text("journal.status.tracked"), title_str]
+			(tracked_lbl as Label).add_theme_color_override(&"font_color", PlayerTheme.VERDIGRIS)
+	_rebuild_quest_rows(current_tab)
+
+
+func _rebuild_quest_rows(tab_id: String) -> void:
+	if _quest_rows_box == null or not is_instance_valid(_quest_rows_box):
+		return
+	for child: Node in _quest_rows_box.get_children():
+		_quest_rows_box.remove_child(child)
+		child.free()
+	var items: Array = list_bucket_views(tab_id)
+	if items.is_empty():
+		var empty_lbl := PlayerTheme.make_label("暂无记录", PlayerTheme.FONT_UI, PlayerTheme.MIST, false, HORIZONTAL_ALIGNMENT_CENTER)
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_quest_rows_box.add_child(empty_lbl)
+		return
+	for i: int in range(items.size()):
+		var item: Dictionary = items[i] as Dictionary
+		var title: String = PlayerTheme.humanize_identifier(str(item.get("title", "")))
+		var status_text: String = resolve_text("journal.status.tracked") if bool(item.get("tracked", false)) else resolve_text("journal.tab." + tab_id)
+		var status_col: Color = PlayerTheme.VERDIGRIS if bool(item.get("tracked", false)) else PlayerTheme.OCHRE
+		if str(item.get("outcome", "")) == "expired":
+			status_text = resolve_text("journal.status.expired")
+			status_col = PlayerTheme.STATUS_DANGER
+		var row := MenuShell.make_scannable_row(title, status_text, status_col, "", Callable(), i == _selected_index)
+		_quest_rows_box.add_child(row)
