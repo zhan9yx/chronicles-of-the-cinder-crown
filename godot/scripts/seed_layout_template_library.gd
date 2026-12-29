@@ -37,9 +37,53 @@ const STORY_BAND_MAX_STORIES: Dictionary = {
 	"monumental": 5,
 }
 
+const DEFAULT_BIOME_ALIASES: Dictionary = {
+	"coastal_bay": "maritime_coast",
+	"freeport_coast": "maritime_coast",
+	"coastal_harbor": "maritime_coast",
+	"maritime_coast": "maritime_coast",
+	"whispering_forest": "temperate_woodland",
+	"wildflower_meadow": "temperate_woodland",
+	"silverwoods": "temperate_woodland",
+	"eastmere_woods": "temperate_woodland",
+	"windward_meadows": "temperate_woodland",
+	"emerald_forest": "temperate_woodland",
+	"alluvial": "temperate_woodland",
+	"eastmere_lowlands": "temperate_woodland",
+	"temperate_woodland": "temperate_woodland",
+	"alpine_snowpeak": "alpine_highland",
+	"snow_divide": "alpine_highland",
+	"white_horn_range": "alpine_highland",
+	"white_horn_foothills": "alpine_highland",
+	"highland_alpine": "alpine_highland",
+	"alpine_highland": "alpine_highland",
+	"basalt_gorge": "volcanic_forge",
+	"copper_uplands": "volcanic_forge",
+	"volcanic_ash": "volcanic_forge",
+	"volcanic_forge": "volcanic_forge",
+	"terracotta_canyon": "sunstone_steppe",
+	"highland_steppe": "sunstone_steppe",
+	"red_mesa": "sunstone_steppe",
+	"wind_grassland": "sunstone_steppe",
+	"windscar_prairie": "sunstone_steppe",
+	"steppe_grassland": "sunstone_steppe",
+	"arid_desert": "sunstone_steppe",
+	"sunstone_steppe": "sunstone_steppe",
+	"marsh_fen": "mistfen_marsh",
+	"mist_marsh": "mistfen_marsh",
+	"mistfen_marsh": "mistfen_marsh",
+	"deepwell": "subterranean_delve",
+	"deepwell_subterranean": "subterranean_delve",
+	"underdark_mycelium_cavern": "subterranean_delve",
+	"subterranean_delve": "subterranean_delve",
+}
+
 static var _loaded: bool = false
-static var _settlement_doc: Dictionary = {}
-static var _lair_doc: Dictionary = {}
+static var _asset_pool_loaded: bool = false
+static var _settlements_loaded: bool = false
+static var _lairs_loaded: bool = false
+static var _settlement_dimensions: Dictionary = {}
+static var _lair_factions: Array[Dictionary] = []
 static var _settlement_by_id: Dictionary = {}
 static var _lair_by_id: Dictionary = {}
 static var _settlement_list: Array[Dictionary] = []
@@ -51,22 +95,40 @@ static var _asset_pool_by_id: Dictionary = {}
 
 
 static func _ensure_loaded() -> void:
-	if _loaded:
+	_ensure_asset_pool_loaded()
+	_ensure_settlements_loaded()
+	_ensure_lairs_loaded()
+	_loaded = _asset_pool_loaded and _settlements_loaded and _lairs_loaded
+
+
+static func _ensure_asset_pool_loaded() -> void:
+	if _asset_pool_loaded:
 		return
-	_loaded = true
-	_settlement_doc = {}
-	_lair_doc = {}
+	_asset_pool_loaded = true
+	_asset_pool_by_id = {}
+	_load_asset_pool()
+
+
+static func _ensure_settlements_loaded() -> void:
+	if _settlements_loaded:
+		return
+	_settlements_loaded = true
+	_settlement_dimensions = {}
 	_settlement_by_id = {}
-	_lair_by_id = {}
 	_settlement_list = []
-	_lair_list = []
 	_scale_tier_specs = {}
 	_biome_aliases = {}
 	_culture_aliases = {}
-	_asset_pool_by_id = {}
-
-	_load_asset_pool()
 	_load_settlement_variants()
+
+
+static func _ensure_lairs_loaded() -> void:
+	if _lairs_loaded:
+		return
+	_lairs_loaded = true
+	_lair_factions = []
+	_lair_by_id = {}
+	_lair_list = []
 	_load_lair_templates()
 
 
@@ -117,12 +179,13 @@ static func _load_asset_pool() -> void:
 
 
 static func _load_settlement_variants() -> void:
-	_settlement_doc = _load_json_dict(SETTLEMENT_VARIANTS_PATH)
-	if _settlement_doc.is_empty():
+	var doc: Dictionary = _load_json_dict(SETTLEMENT_VARIANTS_PATH)
+	if doc.is_empty():
 		return
-	var dims_v: Variant = _settlement_doc.get("dimensions", {})
+	var dims_v: Variant = doc.get("dimensions", {})
 	if dims_v is Dictionary:
 		var dims: Dictionary = dims_v as Dictionary
+		_settlement_dimensions = dims.duplicate(true)
 		var tiers_v: Variant = dims.get("scale_tiers", [])
 		if tiers_v is Array:
 			for t_v: Variant in (tiers_v as Array):
@@ -140,7 +203,7 @@ static func _load_settlement_variants() -> void:
 			for k_v: Variant in (ca_v as Dictionary).keys():
 				_culture_aliases[str(k_v).strip_edges().to_lower()] = str((ca_v as Dictionary)[k_v]).strip_edges().to_lower()
 
-	var templates_v: Variant = _settlement_doc.get("templates", [])
+	var templates_v: Variant = doc.get("templates", [])
 	if templates_v is Array:
 		for tpl_v: Variant in (templates_v as Array):
 			if not (tpl_v is Dictionary):
@@ -154,10 +217,15 @@ static func _load_settlement_variants() -> void:
 
 
 static func _load_lair_templates() -> void:
-	_lair_doc = _load_json_dict(MONSTER_LAIR_TEMPLATES_PATH)
-	if _lair_doc.is_empty():
+	var doc: Dictionary = _load_json_dict(MONSTER_LAIR_TEMPLATES_PATH)
+	if doc.is_empty():
 		return
-	var templates_v: Variant = _lair_doc.get("templates", [])
+	var facs: Variant = doc.get("factions", [])
+	if facs is Array:
+		for f_v: Variant in (facs as Array):
+			if f_v is Dictionary:
+				_lair_factions.append((f_v as Dictionary).duplicate(true))
+	var templates_v: Variant = doc.get("templates", [])
 	if templates_v is Array:
 		for tpl_v: Variant in (templates_v as Array):
 			if not (tpl_v is Dictionary):
@@ -171,8 +239,8 @@ static func _load_lair_templates() -> void:
 
 
 static func release() -> void:
-	_settlement_doc.clear()
-	_lair_doc.clear()
+	_settlement_dimensions.clear()
+	_lair_factions.clear()
 	_settlement_by_id.clear()
 	_lair_by_id.clear()
 	_settlement_list.clear()
@@ -181,6 +249,9 @@ static func release() -> void:
 	_biome_aliases.clear()
 	_culture_aliases.clear()
 	_asset_pool_by_id.clear()
+	_asset_pool_loaded = false
+	_settlements_loaded = false
+	_lairs_loaded = false
 	_loaded = false
 
 
@@ -195,7 +266,6 @@ static func story_band_rank(story_band: String) -> int:
 
 
 static func normalize_scale_tier(scale_tier: String) -> String:
-	_ensure_loaded()
 	var key: String = scale_tier.strip_edges().to_lower()
 	if SCALE_TIER_ALIASES.has(key):
 		return str(SCALE_TIER_ALIASES[key])
@@ -203,15 +273,16 @@ static func normalize_scale_tier(scale_tier: String) -> String:
 
 
 static func normalize_region_biome(region_biome: String) -> String:
-	_ensure_loaded()
 	var key: String = region_biome.strip_edges().to_lower()
 	if _biome_aliases.has(key):
 		return str(_biome_aliases[key])
+	if DEFAULT_BIOME_ALIASES.has(key):
+		return str(DEFAULT_BIOME_ALIASES[key])
 	return key
 
 
 static func normalize_faction_culture(faction_culture: String) -> String:
-	_ensure_loaded()
+	_ensure_settlements_loaded()
 	var key: String = faction_culture.strip_edges().to_lower()
 	if _culture_aliases.has(key):
 		return str(_culture_aliases[key])
@@ -281,7 +352,7 @@ static func select_settlement_variant(
 	seed: int,
 	exclude_ids: Array = []
 ) -> Dictionary:
-	_ensure_loaded()
+	_ensure_settlements_loaded()
 	if _settlement_list.is_empty():
 		return {}
 
@@ -345,7 +416,7 @@ static func select_lair_variant(
 	seed: int,
 	exclude_ids: Array = []
 ) -> Dictionary:
-	_ensure_loaded()
+	_ensure_lairs_loaded()
 	if _lair_list.is_empty():
 		return {}
 
@@ -451,25 +522,36 @@ static func instantiate_layout_spec(
 	template_id: String,
 	origin: Vector3,
 	yaw_rad: float,
-	ground_sampler: Callable = Callable()
+	ground_sampler: Callable = Callable(),
+	verify_against_pool: bool = true
 ) -> Dictionary:
-	_ensure_loaded()
+	if verify_against_pool:
+		_ensure_asset_pool_loaded()
 	var tid: String = template_id.strip_edges()
 	var domain: String = ""
 	var tpl: Dictionary = {}
-	if _settlement_by_id.has(tid):
-		domain = "settlement"
-		tpl = _settlement_by_id[tid] as Dictionary
-	elif _lair_by_id.has(tid):
+	if _lair_by_id.has(tid) or tid.begins_with("lair_"):
+		_ensure_lairs_loaded()
+	if _lair_by_id.has(tid):
 		domain = "monster_lair"
 		tpl = _lair_by_id[tid] as Dictionary
 	else:
-		return {
-			"ok": false,
-			"error": "unknown_template_id",
-			"template_id": tid,
-			"placements": [],
-		}
+		_ensure_settlements_loaded()
+		if _settlement_by_id.has(tid):
+			domain = "settlement"
+			tpl = _settlement_by_id[tid] as Dictionary
+		else:
+			_ensure_lairs_loaded()
+			if _lair_by_id.has(tid):
+				domain = "monster_lair"
+				tpl = _lair_by_id[tid] as Dictionary
+			else:
+				return {
+					"ok": false,
+					"error": "unknown_template_id",
+					"template_id": tid,
+					"placements": [],
+				}
 
 	var max_height_m: float = float(tpl.get("max_height_m", 48.0))
 	var max_stories: int = int(tpl.get("max_stories", 5))
@@ -501,13 +583,26 @@ static func instantiate_layout_spec(
 			var world_basis: Basis = Basis(Vector3.UP, world_yaw_rad).scaled(Vector3(scale_f, scale_f, scale_f))
 			var world_xform := Transform3D(world_basis, Vector3(wx, wy, wz))
 
-			var resolved: Dictionary = _resolve_verified_slot_asset(slot, max_height_m, max_stories)
-			if not bool(resolved.get("verified", false)):
-				missing_assets.append(str(resolved.get("asset_id", "")))
-			if not bool(resolved.get("height_ok", false)):
-				height_violations += 1
-			if not bool(resolved.get("story_ok", false)):
-				story_violations += 1
+			var resolved: Dictionary = {}
+			if verify_against_pool:
+				resolved = _resolve_verified_slot_asset(slot, max_height_m, max_stories)
+				if not bool(resolved.get("verified", false)):
+					missing_assets.append(str(resolved.get("asset_id", "")))
+				if not bool(resolved.get("height_ok", false)):
+					height_violations += 1
+				if not bool(resolved.get("story_ok", false)):
+					story_violations += 1
+			else:
+				var direct_aid: String = str(slot.get("asset_id", "")).strip_edges()
+				resolved = {
+					"asset_id": direct_aid,
+					"verified": not direct_aid.is_empty(),
+					"substituted": false,
+					"bounds_m": Vector3.ZERO,
+					"story_band": str(slot.get("story_band", "")),
+					"height_ok": true,
+					"story_ok": true,
+				}
 
 			placements.append({
 				"slot_id": str(slot.get("slot_id", "")),
@@ -585,7 +680,7 @@ static func instantiate_layout_spec(
 				"socket_id": str(sd.get("socket_id", "")),
 				"kind": str(sd.get("kind", "")),
 				"asset_id": said,
-				"asset_verified": _asset_pool_by_id.has(said),
+				"asset_verified": (_asset_pool_by_id.has(said) if verify_against_pool else not said.is_empty()),
 				"world_pos": Vector3(sx, sy, sz),
 			})
 
@@ -614,10 +709,15 @@ static func instantiate_layout_spec(
 
 
 static func get_template(template_id: String) -> Dictionary:
-	_ensure_loaded()
 	var tid: String = template_id.strip_edges()
+	if _lair_by_id.has(tid) or tid.begins_with("lair_"):
+		_ensure_lairs_loaded()
+		if _lair_by_id.has(tid):
+			return (_lair_by_id[tid] as Dictionary).duplicate(true)
+	_ensure_settlements_loaded()
 	if _settlement_by_id.has(tid):
 		return (_settlement_by_id[tid] as Dictionary).duplicate(true)
+	_ensure_lairs_loaded()
 	if _lair_by_id.has(tid):
 		return (_lair_by_id[tid] as Dictionary).duplicate(true)
 	return {}
@@ -628,7 +728,7 @@ static func list_settlement_variants(
 	region_biome: String = "",
 	faction_culture: String = ""
 ) -> Array[Dictionary]:
-	_ensure_loaded()
+	_ensure_settlements_loaded()
 	var norm_tier: String = normalize_scale_tier(scale_tier) if not scale_tier.is_empty() else ""
 	var norm_biome: String = normalize_region_biome(region_biome) if not region_biome.is_empty() else ""
 	var norm_culture: String = normalize_faction_culture(faction_culture) if not faction_culture.is_empty() else ""
@@ -647,7 +747,7 @@ static func list_settlement_variants(
 
 
 static func list_lair_variants(faction_id: String = "", biome_id: String = "") -> Array[Dictionary]:
-	_ensure_loaded()
+	_ensure_lairs_loaded()
 	var norm_fac: String = faction_id.strip_edges().to_lower()
 	var norm_bio: String = normalize_region_biome(biome_id) if not biome_id.is_empty() else ""
 	var out: Array[Dictionary] = []
@@ -661,29 +761,25 @@ static func list_lair_variants(faction_id: String = "", biome_id: String = "") -
 
 
 static func get_settlement_dimensions() -> Dictionary:
-	_ensure_loaded()
-	var dims: Variant = _settlement_doc.get("dimensions", {})
-	return (dims as Dictionary).duplicate(true) if (dims is Dictionary) else {}
+	_ensure_settlements_loaded()
+	return _settlement_dimensions.duplicate(true)
 
 
 static func get_lair_factions() -> Array[Dictionary]:
-	_ensure_loaded()
+	_ensure_lairs_loaded()
 	var out: Array[Dictionary] = []
-	var facs: Variant = _lair_doc.get("factions", [])
-	if facs is Array:
-		for f_v: Variant in (facs as Array):
-			if f_v is Dictionary:
-				out.append((f_v as Dictionary).duplicate(true))
+	for f_d: Dictionary in _lair_factions:
+		out.append(f_d.duplicate(true))
 	return out
 
 
 static func has_catalog_asset(asset_id: String) -> bool:
-	_ensure_loaded()
+	_ensure_asset_pool_loaded()
 	return _asset_pool_by_id.has(asset_id.strip_edges())
 
 
 static func get_asset_pool_entry(asset_id: String) -> Dictionary:
-	_ensure_loaded()
+	_ensure_asset_pool_loaded()
 	var aid: String = asset_id.strip_edges()
 	if _asset_pool_by_id.has(aid):
 		return (_asset_pool_by_id[aid] as Dictionary).duplicate(true)

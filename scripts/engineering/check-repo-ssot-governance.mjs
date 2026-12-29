@@ -50,6 +50,9 @@ export const WORLDGEN_MIRROR_FILES = Object.freeze([
 
 export const WORLDGEN_SUBDIR_MIRROR_FILES = Object.freeze([
   'ecology_spawn_pools.v1.json',
+  'urban_block_templates.v1.json',
+  'settlement_layout_variants.v1.json',
+  'monster_lair_templates.v1.json',
 ]);
 
 export const EFFECTS_MIRROR_FILES = Object.freeze([

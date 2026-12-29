@@ -13,6 +13,7 @@ extends RefCounted
 ##   - `SeedRegionalStream` (terraced regional settlements)
 
 const WorldgenConfigScript = preload("res://scripts/seed_worldgen_config.gd")
+const LayoutTemplateLibrary = preload("res://scripts/seed_layout_template_library.gd")
 const URBAN_BLOCK_TEMPLATES_PATH: String = "res://data/worldgen/urban_block_templates.v1.json"
 
 static var _block_templates_loaded: bool = false
@@ -2528,3 +2529,35 @@ static func measure_terrace_coverage(
 		"citadel_area_per_anchor_m2": snappedf(citadel_area_sum / float(maxi(1, citadel_anchor_sum)), 1.0) if citadel_area_sum > 0.0 else 0.0,
 		"bands": per_band,
 	}
+
+
+## Additive hook exposing the 144-variant settlement layout taxonomy directly on
+## `SeedTerracePlan` without perturbing existing capital masterplan digests.
+static func select_and_instantiate_settlement_variant(
+	scale_tier: String,
+	region_biome: String,
+	faction_culture: String,
+	seed_value: int,
+	origin: Vector3,
+	yaw_rad: float,
+	exclude_ids: Array = [],
+	ground_sampler: Callable = Callable()
+) -> Dictionary:
+	var variant: Dictionary = LayoutTemplateLibrary.select_settlement_variant(
+		scale_tier,
+		region_biome,
+		faction_culture,
+		seed_value,
+		exclude_ids
+	)
+	var template_id: String = str(variant.get("template_id", ""))
+	if template_id.is_empty():
+		return {"ok": false, "error": "no_settlement_variant", "placements": []}
+	var instantiated: Dictionary = LayoutTemplateLibrary.instantiate_layout_spec(
+		template_id,
+		origin,
+		yaw_rad,
+		ground_sampler
+	)
+	instantiated["variant"] = variant
+	return instantiated

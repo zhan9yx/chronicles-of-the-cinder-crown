@@ -1358,6 +1358,7 @@ func cleanup() -> void:
 	SeedAtlasIconHelper.clear_static_cache()
 	AvatarRig.clear_static_cache()
 	V5PlazaRuntime.clear_static_cache()
+	SeedTerracePlan.clear_static_cache()
 	SeedTerrainStreamer.TERRAIN_SCATTER_LIBRARY.clear_static_cache()
 	SeedWardrobeRuntime.clear_static_cache()
 	SeedLightingFrame.clear_static_cache()

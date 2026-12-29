@@ -43,15 +43,26 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
 - **`WP-MATTER` (DONE)**:
   - Composable vessel and matter fill spine (`SeedVesselFillSpine`) across all 7 container-matter domains (`data/matter/{matter_materials,vessel_recipes}.v1.json` mirrored to `godot/data/matter/`), single shared `seed_matter_surface.gdshader`, 3-tier RTX 4060 LOD buoyancy, rim-mount garnishes, and mg-exact `FluidInteraction` pouring.
   - Live cross-spine Matter <-> Status Thermal delta-T bridge wired between `WorldInteractionService` (`SeedVesselFillSpine.get_thermal_vfx_signal`) and `WorldCombatService` (`SeedStatusVfxPresenter.present_vessel_thermal_signal`), verified live in `headless_spine_census.gd` (46/46, `orphan_delta=0`) and `headless_spine_matter_fill.gd` (585/585, `orphan_delta=0`).
+- **Horizon & Cloud Harvest Milestone (`3d9c9a15`, `9eafb6e3`) (DONE)**:
+  - Sculpted 5-capital outer-ring silhouettes and fixed `ForestBeltCanopyClusters` CW winding and voxel crowns in `horizon.gd` (`3d9c9a15`), eliminating distant flat grey mesa drums and dark vertical forest pillar-LOD artifacts.
+  - Harvested 6 QA-PASS cloud waves (`I6-W02`, `I6-W11`, `I6-W12`, `I6-W13`, `COMMON-01`, `COMMON-03`; 361 assets, 364 files) onto `main` (`9eafb6e3`).
+- **Grand 5-Orchestrator Domain Integration (`WP-GRAND-5ORCH-INTEGRATE`) (DONE)**:
+  - **Orchestrator #1 (`WP-TEMPLATE-BLOCKS-5CAPITALS`)**: Composed all 5 capitals (`greyharbor`, `copperanvil`, `morningstar`, `emeraldbough`, `ironthorn`) and procedural rural settlements from road-aligned enclosed block templates (`data/worldgen/urban_block_templates.v1.json` mirrored to `godot/data/worldgen/`), verified via Round-3 independent Visual QA sweep (`APPROVED_FOR_USER`) and `headless_spine_block_templates.gd`.
+  - **Orchestrator #2 (`ORCH-LAYOUT-TAXONOMY-EXPANSION`)**: Added 144 multi-dimensional settlement layout variants (`settlement_layout_variants.v1.json`) and 27 monster lair variants across 9 factions (`monster_lair_templates.v1.json`) in `SeedLayoutTemplateLibrary`, mirrored to `godot/data/worldgen/`, registered in `worldgen_spine_ownership.json`, and live-wired into `seed_wilderness_composition.gd` (`camp_lair_plan` / `monster_camp`) and `seed_terrace_plan.gd`, verified by `headless_spine_layout_variants.gd` and Rust `seed_core::settlements::catalog`.
+  - **Orchestrator #3 (`ORCH-UI-UNIFICATION`)**: Unified 15/15 Godot player/HUD/menu interfaces and Showcase UI (`freeport_player_theme.gd`, `liquidGlass.css`, `showcaseShared.css`) under a single cohesive liquid-glass presentation language, verified by `headless_spine_ui_audit.gd` and Node UI tests.
+  - **Orchestrator #4 (`ORCH-CHARACTER-SINGLE-V7-UNIFICATION`)**: Unified player customizer, wardrobe, 1P sync, save/replication, studio stage, and NPC appearance onto 100% single V7 Option-3 character standard with LIFO undo/redo, verified by `headless_spine_single_v7_character.gd`.
+  - **Orchestrator #5 (`ORCH-GAMEPLAY-LOOP-CLOSURE`)**: Closed 3 end-to-end RPG gameplay loops across combat/ecology, crafting/repair/regional trade economy, and society dialogue/dungeon delve progression, verified by `headless_spine_gameplay_closure.gd`.
 
 ---
 
 ## 2. Active Queue & Next-Stage Roadmap
 
-### Active Worldcraft & Asset Harvest Workstreams (In Progress)
+### Active Worldcraft, Showcase & Hardware Verification Workstreams (Open Backlog)
 
-- [ ] **5-Capital & Procedural Block-Template Overhaul + Randomized Multi-Location Visual QA Sweep**: Compose all 5 capitals and procedural settlements from reusable, road-aligned enclosed architectural block templates (sanctuary precincts, residential courtyard compounds, commercial frontage rows, farmstead clusters, lair camps), and verify via closed-loop independent Visual QA subagent sweeps across randomized multi-location viewpoints (capitals, districts, towns, villages, roads, biomes) before user delivery.
-- [ ] **Cloud Whiteboard Harvest (`I6-W07`/`I6-W08` + Latest)**: Harvest, validate, and integrate completed cloud whiteboard batches (`I6-W07`, `I6-W08`, and latest deliveries across `MAT-G01` garnishes, `COMMON-01..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams) into canonical catalog pools, runtime packs, and vessel recipes.
+- [ ] **`COMMON-01` / `COMMON-03` Catalog & GLB Registration + Showcase Gen 59**: Register newly harvested `COMMON-01` and `COMMON-03` everyday/starter items into canonical catalog registries, bake GLBs, and publish Showcase Gen 59.
+- [ ] **`CR-01..04` Showcase Compare & Saddle Strip**: Complete Showcase comparison views and saddle-strip validation for reworked `CR-01..04` creature batches.
+- [ ] **Incoming RTX 4060 Real-GPU Capture & Benchmark Report**: Run and review desktop RTX 4060 real-GPU capture (1080p/1440p 60+ FPS, VRAM within 8 GB budget, native lighting/water/horizon validation).
+- [ ] **Cloud Whiteboard Harvest (Remaining Active Waves)**: Harvest, validate, and integrate upcoming cloud whiteboard batches across `MAT-G01` garnishes, `COMMON-02/04..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams into canonical catalog pools, runtime packs, and vessel recipes.
 
 ### Next Gameplay & World Life Extensions (Hooked onto Live Spines)
 
@@ -96,13 +107,14 @@ Active and queued asset production streams managed via Google Drive `BOARD_STATE
 
 Run before integrating any stage or cross-engine milestone into `main`:
 
-- [x] `npm run eng:ssot-governance -- --strict` (24/24 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, hygiene)
+- [x] `npm run eng:ssot-governance -- --strict` (27/27 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, hygiene)
 - [x] `node scripts/engineering/check-worldgen-spines.mjs --strict` (`total_violations=0`, 12/12 self-tests)
 - [x] `npm run eng:world-tags -- --strict` (3074/3074 reviewed, `watchtowerGuardOk=true`, 0 errors)
 - [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3074 scanned, 0 violations)
-- [x] `node scripts/engineering/check-copy-and-ip.mjs --strict` (5921 files scanned, 0 errors)
-- [x] Live SceneTree census via `godot --headless` running `headless_spine_census.gd` (46/46, `orphan_delta=0`)
-- [x] Headless solo boot and frame-budget gate via `godot --headless` running `headless_boot_perf_budget.gd` (58/58, `interactive_ms=3404.8`, `orphan_delta=0`)
-- [x] `cargo test --workspace` (1088 passed, 0 failed, 0 warnings)
-- [ ] Closed-loop independent Visual QA subagent review across randomized multi-location viewpoints (capitals, districts, towns, villages, roads, biomes)
+- [x] `node scripts/engineering/check-copy-and-ip.mjs --strict` (0 errors)
+- [x] `node scripts/engineering/check-capital-masterplan.mjs` (0 errors, 0 warnings)
+- [x] Live SceneTree census via `godot --headless` running `headless_spine_census.gd` (`orphan_delta=0`)
+- [x] Headless solo boot and frame-budget gate via `godot --headless` running `headless_boot_perf_budget.gd` (`orphan_delta=0`)
+- [x] `cargo build --release -p seed_gdext && cargo test --workspace` (0 failed, 0 errors)
+- [x] Closed-loop independent Visual QA subagent review across randomized multi-location viewpoints (5 capitals + procedural towns/villages + merged horizon verification on `04`/`07`/`08`)
 - [ ] RTX 4060 desktop capture verification (1080p/1440p 60+ FPS, VRAM within 8 GB budget, native GPU desktop pass)

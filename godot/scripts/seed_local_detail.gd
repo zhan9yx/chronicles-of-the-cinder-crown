@@ -198,6 +198,24 @@ static func all_stamp_entries(force_reload: bool = false) -> Dictionary:
 	return _all_stamps_cache
 
 
+static func stamp_catalog_count() -> int:
+	if not _all_stamps_cache.is_empty():
+		return _all_stamps_cache.size()
+	if not FileAccess.file_exists(Stamp.PATH):
+		return 0
+	var fh: FileAccess = FileAccess.open(Stamp.PATH, FileAccess.READ)
+	if fh != null:
+		var head_bytes: PackedByteArray = fh.get_buffer(256)
+		fh.close()
+		var head_text: String = head_bytes.get_string_from_utf8()
+		var re := RegEx.new()
+		if re.compile("\"stampCatalogCount\"\\s*:\\s*(\\d+)") == OK:
+			var m: RegExMatch = re.search(head_text)
+			if m != null:
+				return int(m.get_string(1))
+	return all_stamp_entries().size()
+
+
 static func clear_stamp_cache() -> void:
 	_all_stamps_cache.clear()
 
@@ -270,7 +288,7 @@ func get_wilderness_stamp_summary() -> Dictionary:
 		"placed_count": placed,
 		"unique_stamps": ids.keys(),
 		"by_belt": by_belt,
-		"stamp_catalog_size": all_stamp_entries().size(),
+		"stamp_catalog_size": stamp_catalog_count(),
 	}
 
 

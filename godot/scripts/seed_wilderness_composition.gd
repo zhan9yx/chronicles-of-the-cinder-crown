@@ -1,6 +1,21 @@
 extends RefCounted
 
 const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
+const LayoutTemplateLibrary = preload("res://scripts/seed_layout_template_library.gd")
+
+const CAMP_ARCHETYPE_TO_LAIR_FACTION: Dictionary = {
+	"goblin_watchtower_camp": "goblin_warren_camp",
+	"kobold_sunken_warren": "kobold_mine_burrow",
+	"orc_rib_palisade_warcamp": "orc_warband_fort",
+	"bandit_ruined_watchpost": "bandit_hideout",
+	"wolf_icebone_den": "wild_beast_den",
+	"spider_cocoon_hollow": "spider_webbed_hollow",
+	"troll_slag_roost": "ancient_ruin_outpost",
+	"boarfolk_mud_stockade": "goblin_warren_camp",
+	"lizardfolk_fen_shrine_camp": "lizardfolk_marsh_camp",
+	"gnoll_scavenger_camp": "bandit_hideout",
+	"undead_barrow_camp": "undead_crypt_barrow",
+}
 
 ## Pure presentation planning for the exterior solver. Neither the active streaming
 ## window nor the graphics tier participates in these decisions.
@@ -809,15 +824,18 @@ static func resolve_scale_matched_building(
 
 
 ## Spec-First procedural Monster / Bandit `CampLair` ring generator driven by
-## `monster_lair_camp_template` from `urban_block_templates.v1.json`:
-## central den / campfire hearth + radial inward-facing tent/den shelters + bounded
-## octagonal perimeter palisade/totem enclosure with a clean approach gateway (`<= 6.5m`).
+## `monster_lair_camp_template` from `urban_block_templates.v1.json` and enriched
+## with multi-faction variant placements, patrol anchors, and loot/clue sockets
+## from `SeedLayoutTemplateLibrary` (`monster_lair_templates.v1.json`).
 static func camp_lair_plan(
 	center: Vector2,
 	radius_m: float,
 	biome: String,
 	seed_value: int,
-	approach_yaw: float = 0.0
+	approach_yaw: float = 0.0,
+	faction_id: String = "",
+	exclude_ids: Array = [],
+	ground_sampler: Callable = Callable()
 ) -> Dictionary:
 	var stamped: Dictionary = stamp_rural_block_template(
 		"monster_lair_camp_template",
@@ -830,8 +848,26 @@ static func camp_lair_plan(
 	var eff_r: float = clampf(radius_m, 22.0, 48.0)
 	var ring_r: float = clampf(eff_r * 0.52, 14.0, 20.0)
 	var gate_pos: Vector2 = center + Vector2(sin(approach_yaw), cos(approach_yaw)) * ring_r
+	var lair_variant: Dictionary = LayoutTemplateLibrary.select_lair_variant(
+		faction_id,
+		biome,
+		seed_value,
+		exclude_ids
+	)
+	var lair_variant_id: String = str(lair_variant.get("template_id", ""))
+	var variant_inst: Dictionary = {}
+	if not lair_variant_id.is_empty():
+		variant_inst = LayoutTemplateLibrary.instantiate_layout_spec(
+			lair_variant_id,
+			Vector3(center.x, 0.0, center.y),
+			approach_yaw,
+			ground_sampler
+		)
 	return {
 		"template_id": "monster_lair_camp_template",
+		"lair_variant_id": lair_variant_id,
+		"lair_faction_id": str(lair_variant.get("faction_id", faction_id)),
+		"lair_layout_archetype": str(lair_variant.get("variant_archetype", lair_variant.get("layout_archetype", ""))),
 		"scale_spec": stamped.get("scale_spec", settlement_scale_spec(&"camp_lair", biome)),
 		"center": center,
 		"radius_m": eff_r,
@@ -839,6 +875,10 @@ static func camp_lair_plan(
 		"enclosure_bounds": stamped.get("enclosure_bounds", []),
 		"gate_position": gate_pos,
 		"lots": stamped.get("lots", []),
+		"placements": variant_inst.get("placements", []),
+		"patrol_anchors_world": variant_inst.get("patrol_anchors_world", []),
+		"loot_and_clue_sockets_world": variant_inst.get("loot_and_clue_sockets_world", []),
+		"variant_instance": variant_inst,
 	}
 
 
@@ -2650,10 +2690,25 @@ static func monster_camp(
 		var pa: float = angle + float(pi) * (PI * 0.5)
 		patrol_loop.append(Vector3(center_xz.x + cos(pa) * patrol_r, ground_y, center_xz.y + sin(pa) * patrol_r))
 
+	var lair_faction_id: String = str(CAMP_ARCHETYPE_TO_LAIR_FACTION.get(archetype, ""))
+	var lair_variant: Dictionary = LayoutTemplateLibrary.select_lair_variant(lair_faction_id, biome, mix)
+	var lair_variant_id: String = str(lair_variant.get("template_id", ""))
+	var lair_variant_inst: Dictionary = {}
+	if not lair_variant_id.is_empty():
+		lair_variant_inst = LayoutTemplateLibrary.instantiate_layout_spec(
+			lair_variant_id,
+			Vector3(center_xz.x, ground_y, center_xz.y),
+			angle,
+			Callable(),
+			false
+		)
+
 	return {
 		"camp_id": camp_id,
 		"archetype": archetype,
 		"faction": str(tmpl.get("faction", "goblin_raiders")),
+		"lair_variant_id": lair_variant_id,
+		"lair_faction_id": str(lair_variant.get("faction_id", lair_faction_id)),
 		"biome_id": biome,
 		"lair_tier": lair_tier,
 		"danger_tier": danger_tier,
@@ -2672,6 +2727,9 @@ static func monster_camp(
 		"roster": roster_out,
 		"day_night_schedule": (tmpl.get("day_night_schedule", {}) as Dictionary).duplicate(true),
 		"patrol_loop": patrol_loop,
+		"placements": lair_variant_inst.get("placements", []),
+		"patrol_anchors_world": lair_variant_inst.get("patrol_anchors_world", []),
+		"loot_and_clue_sockets_world": lair_variant_inst.get("loot_and_clue_sockets_world", []),
 	}
 
 
@@ -3918,6 +3976,7 @@ static func set_expansion_catalog_service(service: RefCounted) -> void:
 static func clear_static_cache() -> void:
 	_expansion_catalog_service = null
 	_sub_biome_4layer_rules_cache.clear()
+	LayoutTemplateLibrary.release()
 
 
 static func _derive_expansion_lair_tier(danger_tier: int) -> String:

@@ -106,13 +106,20 @@
         "godot/scripts/seed_regional_stream.gd"
       ],
       "supporting_files": [
+        "godot/scripts/seed_layout_template_library.gd",
         "godot/scripts/seed_mountain_city.gd",
         "godot/scripts/megacity_hlod.gd",
         "godot/scripts/v5_frontage_runtime.gd",
         "godot/scripts/seed_living_society_v2.gd",
         "godot/scripts/world_services/world_streaming_service.gd",
         "godot/scripts/world_services/world_bootstrap.gd",
-        "rust/seed_gdext/src/settlement_node.rs"
+        "rust/seed_gdext/src/settlement_node.rs",
+        "data/worldgen/urban_block_templates.v1.json",
+        "godot/data/worldgen/urban_block_templates.v1.json",
+        "data/worldgen/settlement_layout_variants.v1.json",
+        "godot/data/worldgen/settlement_layout_variants.v1.json",
+        "data/worldgen/monster_lair_templates.v1.json",
+        "godot/data/worldgen/monster_lair_templates.v1.json"
       ],
       "entry_points": [
         { "class": "SeedTerracePlan", "method": "infill", "file": "godot/scripts/seed_terrace_plan.gd" },
@@ -245,6 +252,7 @@
     "godot/scripts/seed_modular_span_assembler.gd",
     "godot/scripts/v5_capital_masterplan_hydrator.gd",
     "godot/scripts/seed_terrace_plan.gd",
+    "godot/scripts/seed_layout_template_library.gd",
     "godot/scripts/seed_mountain_city.gd",
     "godot/scripts/megacity_hlod.gd",
     "godot/scripts/v5_frontage_runtime.gd"
