@@ -936,12 +936,316 @@ impl OrographyField {
             self.landforms(),
         )
     }
+
+    /// Batch-sample an `n x n` cell-centered grid of [`MacroSample`] values at
+    /// `(origin_x_m + (lx + 0.5) * cell_size_m, origin_z_m + (lz + 0.5) * cell_size_m)`,
+    /// indexed row-major as `lz * n + lx`.
+    ///
+    /// When `cell_size_m` is `0.5` or `1.0` on an integer-meter origin (LOD 0 / LOD 1 tiles),
+    /// shares the `±1 m` / `±3 m` finite-difference elevation stencil across a single padded
+    /// halo grid (6.4x fewer core evaluations) with bit-exact IEEE-754 identity to
+    /// [`Self::sample_macro_point`].
+    pub(crate) fn sample_macro_grid(
+        &self,
+        origin_x_m: f64,
+        origin_z_m: f64,
+        cell_size_m: f64,
+        cells_per_side: u32,
+        parallel: bool,
+    ) -> Vec<MacroSample> {
+        let n = cells_per_side as usize;
+        if n == 0 {
+            return Vec::new();
+        }
+        let seed = self.seed;
+        let plan = &self.plan;
+        let ridge_bounds = Some(self.ridge_bounds.as_slice());
+        let cliff_bounds = Some(self.cliff_bounds.as_slice());
+        let rock_formations = self.rock_formations.as_ref();
+        let tile_span_m = (n as f64) * cell_size_m;
+        let halo_pad_m = 4.0;
+        let h_min_x = origin_x_m - halo_pad_m;
+        let h_min_z = origin_z_m - halo_pad_m;
+        let h_max_x = origin_x_m + tile_span_m + halo_pad_m;
+        let h_max_z = origin_z_m + tile_span_m + halo_pad_m;
+        // Primary landforms extend to 1.0 * radius_m and secondary geomorphology aprons strictly
+        // vanish beyond 1.82 * radius_m; a 2.0 * radius_m (= diameter_m) AABB check safely skips
+        // all per-cell landform region lookups on tiles outside every landform halo.
+        let landforms = self.landforms().filter(|lf| {
+            lf.instances().iter().any(|f| {
+                let [cx, cz] = f.center_xz_m();
+                let r_apron = f.diameter_m();
+                let dx = (h_min_x - cx).max(cx - h_max_x).max(0.0);
+                let dz = (h_min_z - cz).max(cz - h_max_z).max(0.0);
+                dx * dx + dz * dz < r_apron * r_apron
+            })
+        });
+
+        let exact_halo_step = origin_x_m.is_finite()
+            && origin_z_m.is_finite()
+            && origin_x_m.fract() == 0.0
+            && origin_z_m.fract() == 0.0
+            && origin_x_m.abs() < 1e9
+            && origin_z_m.abs() < 1e9
+            && ((cell_size_m - 0.5).abs() == 0.0 || (cell_size_m - 1.0).abs() == 0.0);
+
+        if exact_halo_step {
+            let step_1: usize = if (cell_size_m - 0.5).abs() == 0.0 { 2 } else { 1 };
+            let step_3: usize = step_1 * 3;
+            let halo = step_3;
+            let gw = n + 2 * halo;
+
+            let mut elev = vec![0.0_f64; gw * gw];
+            let mut center_data: Vec<CenterMacroEval> = vec![CenterMacroEval::EMPTY; n * n];
+
+            let workers = if parallel && n >= 32 {
+                std::thread::available_parallelism()
+                    .map(|p| p.get())
+                    .unwrap_or(1)
+                    .min(12)
+                    .min(gw)
+            } else {
+                1
+            };
+
+            if workers <= 1 {
+                for gz in 0..gw {
+                    let wz = origin_z_m + ((gz as isize - halo as isize) as f64 + 0.5) * cell_size_m;
+                    let is_inner_z = gz >= halo && gz < halo + n;
+                    let lz = gz.wrapping_sub(halo);
+                    let elev_row = &mut elev[gz * gw..(gz + 1) * gw];
+                    for gx in 0..gw {
+                        let wx =
+                            origin_x_m + ((gx as isize - halo as isize) as f64 + 0.5) * cell_size_m;
+                        if is_inner_z && gx >= halo && gx < halo + n {
+                            let eval = eval_point_with_landforms(
+                                seed,
+                                wx,
+                                wz,
+                                plan,
+                                ridge_bounds,
+                                cliff_bounds,
+                                rock_formations,
+                                landforms,
+                            );
+                            elev_row[gx] = eval.core.elevation;
+                            center_data[lz * n + (gx - halo)] = eval;
+                        } else {
+                            elev_row[gx] = eval_elevation_with_landforms(
+                                seed,
+                                wx,
+                                wz,
+                                plan,
+                                ridge_bounds,
+                                cliff_bounds,
+                                rock_formations,
+                                landforms,
+                            );
+                        }
+                    }
+                }
+            } else {
+                let rows_per = gw.div_ceil(workers);
+                let mut elev_rows: Vec<(usize, &mut [f64])> = elev
+                    .chunks_mut(rows_per * gw)
+                    .enumerate()
+                    .map(|(bi, sl)| (bi * rows_per, sl))
+                    .collect();
+                // Compute interior center_data rows alongside elev_rows using a per-band Vec,
+                // then copy into center_data in exact band order (zero unsafe).
+                let band_centers: Vec<Vec<(usize, CenterMacroEval)>> = std::thread::scope(|s| {
+                    let mut handles = Vec::with_capacity(elev_rows.len());
+                    for (start_gz, elev_slice) in elev_rows.drain(..) {
+                        let band_rows = elev_slice.len() / gw;
+                        handles.push(s.spawn(move || {
+                            let mut local_centers = Vec::new();
+                            for dr in 0..band_rows {
+                                let gz = start_gz + dr;
+                                let wz = origin_z_m
+                                    + ((gz as isize - halo as isize) as f64 + 0.5) * cell_size_m;
+                                let is_inner_z = gz >= halo && gz < halo + n;
+                                let lz = gz.wrapping_sub(halo);
+                                let row = &mut elev_slice[dr * gw..(dr + 1) * gw];
+                                for gx in 0..gw {
+                                    let wx = origin_x_m
+                                        + ((gx as isize - halo as isize) as f64 + 0.5)
+                                            * cell_size_m;
+                                    if is_inner_z && gx >= halo && gx < halo + n {
+                                        let eval = eval_point_with_landforms(
+                                            seed,
+                                            wx,
+                                            wz,
+                                            plan,
+                                            ridge_bounds,
+                                            cliff_bounds,
+                                            rock_formations,
+                                            landforms,
+                                        );
+                                        row[gx] = eval.core.elevation;
+                                        local_centers.push((lz * n + (gx - halo), eval));
+                                    } else {
+                                        row[gx] = eval_elevation_with_landforms(
+                                            seed,
+                                            wx,
+                                            wz,
+                                            plan,
+                                            ridge_bounds,
+                                            cliff_bounds,
+                                            rock_formations,
+                                            landforms,
+                                        );
+                                    }
+                                }
+                            }
+                            local_centers
+                        }));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("sample_macro_grid worker panicked"))
+                        .collect()
+                });
+                for band in band_centers {
+                    for (idx, eval) in band {
+                        center_data[idx] = eval;
+                    }
+                }
+            }
+
+            let mut out = vec![MacroSample::default(); n * n];
+            let assemble_row = |lz: usize, out_row: &mut [MacroSample]| {
+                let gz = lz + halo;
+                let wz = origin_z_m + (lz as f64 + 0.5) * cell_size_m;
+                let row_off = gz * gw;
+                let n1_off = (gz - step_1) * gw;
+                let s1_off = (gz + step_1) * gw;
+                let n3_off = (gz - step_3) * gw;
+                let s3_off = (gz + step_3) * gw;
+                for lx in 0..n {
+                    let gx = lx + halo;
+                    let wx = origin_x_m + (lx as f64 + 0.5) * cell_size_m;
+                    let c = &center_data[lz * n + lx];
+                    out_row[lx] = assemble_macro_sample(
+                        wx,
+                        wz,
+                        c,
+                        elev[row_off + gx + step_1],
+                        elev[row_off + gx - step_1],
+                        elev[s1_off + gx],
+                        elev[n1_off + gx],
+                        elev[row_off + gx + step_3],
+                        elev[row_off + gx - step_3],
+                        elev[s3_off + gx],
+                        elev[n3_off + gx],
+                        plan,
+                        rock_formations,
+                    );
+                }
+            };
+
+            if workers > 1 && rock_formations.is_some() {
+                let rows_per = n.div_ceil(workers);
+                std::thread::scope(|s| {
+                    for (bi, out_chunk) in out.chunks_mut(rows_per * n).enumerate() {
+                        let start_lz = bi * rows_per;
+                        let elev_ref = &elev;
+                        let centers_ref = &center_data;
+                        s.spawn(move || {
+                            let band_rows = out_chunk.len() / n;
+                            for dr in 0..band_rows {
+                                let lz = start_lz + dr;
+                                let gz = lz + halo;
+                                let wz = origin_z_m + (lz as f64 + 0.5) * cell_size_m;
+                                let row_off = gz * gw;
+                                let n1_off = (gz - step_1) * gw;
+                                let s1_off = (gz + step_1) * gw;
+                                let n3_off = (gz - step_3) * gw;
+                                let s3_off = (gz + step_3) * gw;
+                                let out_row = &mut out_chunk[dr * n..(dr + 1) * n];
+                                for lx in 0..n {
+                                    let gx = lx + halo;
+                                    let wx = origin_x_m + (lx as f64 + 0.5) * cell_size_m;
+                                    let c = &centers_ref[lz * n + lx];
+                                    out_row[lx] = assemble_macro_sample(
+                                        wx,
+                                        wz,
+                                        c,
+                                        elev_ref[row_off + gx + step_1],
+                                        elev_ref[row_off + gx - step_1],
+                                        elev_ref[s1_off + gx],
+                                        elev_ref[n1_off + gx],
+                                        elev_ref[row_off + gx + step_3],
+                                        elev_ref[row_off + gx - step_3],
+                                        elev_ref[s3_off + gx],
+                                        elev_ref[n3_off + gx],
+                                        plan,
+                                        rock_formations,
+                                    );
+                                }
+                            }
+                        });
+                    }
+                });
+            } else {
+                for (lz, out_row) in out.chunks_mut(n).enumerate() {
+                    assemble_row(lz, out_row);
+                }
+            }
+            return out;
+        }
+
+        // General fallback for coarser LODs (e.g. cell_size_m = 2.0 or 4.0) or non-integer origins.
+        let mut out = vec![MacroSample::default(); n * n];
+        let workers = if parallel && n >= 16 {
+            std::thread::available_parallelism()
+                .map(|p| p.get())
+                .unwrap_or(1)
+                .min(12)
+                .min(n)
+        } else {
+            1
+        };
+        if workers <= 1 {
+            for lz in 0..n {
+                let wz = origin_z_m + (lz as f64 + 0.5) * cell_size_m;
+                for lx in 0..n {
+                    let wx = origin_x_m + (lx as f64 + 0.5) * cell_size_m;
+                    out[lz * n + lx] = self.sample_macro_point(wx, wz);
+                }
+            }
+        } else {
+            let rows_per = n.div_ceil(workers);
+            std::thread::scope(|s| {
+                for (bi, chunk) in out.chunks_mut(rows_per * n).enumerate() {
+                    let start_lz = bi * rows_per;
+                    s.spawn(move || {
+                        let band_rows = chunk.len() / n;
+                        for dr in 0..band_rows {
+                            let lz = start_lz + dr;
+                            let wz = origin_z_m + (lz as f64 + 0.5) * cell_size_m;
+                            let row = &mut chunk[dr * n..(dr + 1) * n];
+                            for lx in 0..n {
+                                let wx = origin_x_m + (lx as f64 + 0.5) * cell_size_m;
+                                row[lx] = self.sample_macro_point(wx, wz);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        out
+    }
 }
 
 impl MacroField for OrographyField {
     #[inline]
     fn sample_macro(&self, x: f64, z: f64) -> MacroSample {
         self.sample_macro_point(x, z)
+    }
+
+    #[inline]
+    fn sample_elevation_m(&self, x: f64, z: f64) -> f64 {
+        self.sample_elevation_only(x, z)
     }
 
     fn is_open_sea(&self, x: f64, z: f64, elevation_m: f64) -> bool {
@@ -1826,7 +2130,52 @@ struct CoreEval {
     explicit_boundary_locked: bool,
 }
 
-fn sample_macro_impl(
+#[derive(Debug, Clone, Copy)]
+struct LandformMacroFinish {
+    material: LandformMaterial,
+    feature: crate::world_gen::landforms::LandformFeature,
+    surface_weight: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SecondaryMacroFinish {
+    present: bool,
+    apron_weight: f32,
+    lava_apron_weight: f32,
+    deposition_fan_weight: f32,
+    scour_gully_weight: f32,
+    lithology: u8,
+    moisture: u8,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct CenterMacroEval {
+    core: CoreEval,
+    form: Option<LandformMacroFinish>,
+    sec: Option<SecondaryMacroFinish>,
+}
+
+impl CenterMacroEval {
+    const EMPTY: Self = Self {
+        core: CoreEval {
+            elevation: 0.0,
+            ridge_weight: 0.0,
+            cliff_mask: 0.0,
+            lithology: LithologyId::Limestone,
+            fault_offset: 0.0,
+            strata_phase: 0.0,
+            wetness: 0.0,
+            boundary_mode: BoundaryMode::NaturalCliff,
+            explicit_boundary_locked: false,
+        },
+        form: None,
+        sec: None,
+    };
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn eval_point_with_landforms(
     seed: u64,
     x: f64,
     z: f64,
@@ -1835,38 +2184,91 @@ fn sample_macro_impl(
     cliff_bounds: Option<&[[f64; 4]]>,
     rock_formations: Option<&RockFormationField>,
     landforms: Option<&LandformField>,
-) -> MacroSample {
-    let (sx, sz) = sanitize_xz(x, z);
-    let eval = |x, z| {
-        let mut base = eval_point_core(seed, x, z, plan, ridge_bounds, cliff_bounds, rock_formations);
-        if let Some(form) = landforms.and_then(|field| field.sample([x, z])) {
+) -> CenterMacroEval {
+    let mut base = eval_point_core(seed, x, z, plan, ridge_bounds, cliff_bounds, rock_formations);
+    let mut form_out = None;
+    let mut sec_out = None;
+    if let Some(lf) = landforms {
+        if let Some(form) = lf.sample([x, z]) {
             base.elevation = world_landform_surface(base.elevation, form);
+            form_out = Some(LandformMacroFinish {
+                material: form.material,
+                feature: form.feature,
+                surface_weight: form.surface_weight,
+            });
         }
-        if let Some(sec) = landforms.map(|field| field.sample_secondary_geomorphology([x, z])) {
-            if sec.present {
-                let immunity = atlas::influence(x, z).relief_immunity_mask();
-                base.elevation += sec.height_delta_m * immunity;
-            }
+        let sec = lf.sample_secondary_geomorphology([x, z]);
+        if sec.present {
+            let immunity = atlas::influence(x, z).relief_immunity_mask();
+            base.elevation += sec.height_delta_m * immunity;
         }
-        base
-    };
-    let center = eval(sx, sz);
+        sec_out = Some(SecondaryMacroFinish {
+            present: sec.present,
+            apron_weight: sec.apron_weight,
+            lava_apron_weight: sec.lava_apron_weight,
+            deposition_fan_weight: sec.deposition_fan_weight,
+            scour_gully_weight: sec.scour_gully_weight,
+            lithology: sec.lithology,
+            moisture: sec.moisture,
+        });
+    }
+    CenterMacroEval {
+        core: base,
+        form: form_out,
+        sec: sec_out,
+    }
+}
 
-    // True multi-scale central-difference macro slopes on the final stratified/graded surface:
-    // - 2 m scale: (H'(x + 1, z) - H'(x - 1, z)) / 2.0
-    // - 6 m scale: (H'(x + 3, z) - H'(x - 3, z)) / 6.0
-    let h_e1 = eval(sx + 1.0, sz).elevation;
-    let h_w1 = eval(sx - 1.0, sz).elevation;
-    let h_s1 = eval(sx, sz + 1.0).elevation;
-    let h_n1 = eval(sx, sz - 1.0).elevation;
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn eval_elevation_with_landforms(
+    seed: u64,
+    x: f64,
+    z: f64,
+    plan: &ReliefSitePlan,
+    ridge_bounds: Option<&[[f64; 4]]>,
+    cliff_bounds: Option<&[[f64; 4]]>,
+    rock_formations: Option<&RockFormationField>,
+    landforms: Option<&LandformField>,
+) -> f64 {
+    let mut elev =
+        eval_point_core(seed, x, z, plan, ridge_bounds, cliff_bounds, rock_formations).elevation;
+    if let Some(lf) = landforms {
+        if let Some(form) = lf.sample([x, z]) {
+            elev = world_landform_surface(elev, form);
+        }
+        let sec = lf.sample_secondary_geomorphology([x, z]);
+        if sec.present {
+            let immunity = atlas::influence(x, z).relief_immunity_mask();
+            elev += sec.height_delta_m * immunity;
+        }
+    }
+    elev
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn assemble_macro_sample(
+    sx: f64,
+    sz: f64,
+    center_eval: &CenterMacroEval,
+    h_e1: f64,
+    h_w1: f64,
+    h_s1: f64,
+    h_n1: f64,
+    h_e3: f64,
+    h_w3: f64,
+    h_s3: f64,
+    h_n3: f64,
+    plan: &ReliefSitePlan,
+    rock_formations: Option<&RockFormationField>,
+) -> MacroSample {
+    let center = center_eval.core;
+
     let gx_2m = (h_e1 - h_w1) * 0.5;
     let gz_2m = (h_s1 - h_n1) * 0.5;
     let slope_2m = (gx_2m * gx_2m + gz_2m * gz_2m).sqrt() as f32;
 
-    let h_e3 = eval(sx + 3.0, sz).elevation;
-    let h_w3 = eval(sx - 3.0, sz).elevation;
-    let h_s3 = eval(sx, sz + 3.0).elevation;
-    let h_n3 = eval(sx, sz - 3.0).elevation;
     let gx_6m = (h_e3 - h_w3) / 6.0;
     let gz_6m = (h_s3 - h_n3) / 6.0;
     let slope_6m = (gx_6m * gx_6m + gz_6m * gz_6m).sqrt() as f32;
@@ -1939,7 +2341,7 @@ fn sample_macro_impl(
         0.0
     };
     let mut wetness = (center.wetness - drain).clamp(0.0, 1.0);
-    if let Some(form) = landforms.and_then(|field| field.sample([sx, sz])) {
+    if let Some(form) = center_eval.form {
         let (form_lithology, _) = landform_geology(form.material);
         if form.surface_weight >= 0.5 {
             lithology = form_lithology;
@@ -1952,7 +2354,7 @@ fn sample_macro_impl(
             _ => wetness,
         };
         wetness += (target - wetness) * form.surface_weight as f32;
-    } else if let Some(sec) = landforms.map(|field| field.sample_secondary_geomorphology([sx, sz])) {
+    } else if let Some(sec) = center_eval.sec {
         if sec.present && sec.apron_weight >= 0.25 {
             if sec.lava_apron_weight >= 0.35 {
                 lithology = LithologyId::Basalt;
@@ -1984,6 +2386,70 @@ fn sample_macro_impl(
         wetness,
         boundary_mode,
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sample_macro_impl(
+    seed: u64,
+    x: f64,
+    z: f64,
+    plan: &ReliefSitePlan,
+    ridge_bounds: Option<&[[f64; 4]]>,
+    cliff_bounds: Option<&[[f64; 4]]>,
+    rock_formations: Option<&RockFormationField>,
+    landforms: Option<&LandformField>,
+) -> MacroSample {
+    let (sx, sz) = sanitize_xz(x, z);
+    let center = eval_point_with_landforms(
+        seed,
+        sx,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+        landforms,
+    );
+    let eval_elev = |px, pz| {
+        eval_elevation_with_landforms(
+            seed,
+            px,
+            pz,
+            plan,
+            ridge_bounds,
+            cliff_bounds,
+            rock_formations,
+            landforms,
+        )
+    };
+
+    // True multi-scale central-difference macro slopes on the final stratified/graded surface:
+    // - 2 m scale: (H'(x + 1, z) - H'(x - 1, z)) / 2.0
+    // - 6 m scale: (H'(x + 3, z) - H'(x - 3, z)) / 6.0
+    let h_e1 = eval_elev(sx + 1.0, sz);
+    let h_w1 = eval_elev(sx - 1.0, sz);
+    let h_s1 = eval_elev(sx, sz + 1.0);
+    let h_n1 = eval_elev(sx, sz - 1.0);
+    let h_e3 = eval_elev(sx + 3.0, sz);
+    let h_w3 = eval_elev(sx - 3.0, sz);
+    let h_s3 = eval_elev(sx, sz + 3.0);
+    let h_n3 = eval_elev(sx, sz - 3.0);
+
+    assemble_macro_sample(
+        sx,
+        sz,
+        &center,
+        h_e1,
+        h_w1,
+        h_s1,
+        h_n1,
+        h_e3,
+        h_w3,
+        h_s3,
+        h_n3,
+        plan,
+        rock_formations,
+    )
 }
 
 /// Bind terrain features to the established terrain/collision material channels.

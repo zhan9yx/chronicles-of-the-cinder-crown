@@ -227,6 +227,113 @@ impl<F: MacroField + ?Sized> SurfaceQuery for MacroFieldSurfaceQuery<'_, F> {
     }
 }
 
+/// Fast internal elevation-only [`SurfaceQuery`] adapter for plinth solving where span/hit
+/// `material` is not consulted (bit-exact with [`MacroFieldSurfaceQuery`] for all plinth math).
+pub(crate) struct FastMacroFieldSurfaceQuery<'a, F: MacroField + ?Sized> {
+    field: &'a F,
+    protected_volumes: &'a [ProtectedVolume],
+    protected_aabbs: Vec<[f64; 4]>,
+}
+
+impl<'a, F: MacroField + ?Sized> FastMacroFieldSurfaceQuery<'a, F> {
+    pub(crate) fn with_protected_volumes(
+        field: &'a F,
+        protected_volumes: &'a [ProtectedVolume],
+    ) -> Self {
+        let protected_aabbs = protected_volumes
+            .iter()
+            .map(|v| v.geometry.bounds_xz(v.clearance_m))
+            .collect();
+        Self {
+            field,
+            protected_volumes,
+            protected_aabbs,
+        }
+    }
+}
+
+impl<F: MacroField + ?Sized> SurfaceQuery for FastMacroFieldSurfaceQuery<'_, F> {
+    fn support_below(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        _required_clearance_m: f64,
+    ) -> Option<SurfaceHit> {
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() || max_drop_m < 0.0 {
+            return None;
+        }
+        let elev = self.field.sample_elevation_m(x, z);
+        if !elev.is_finite() {
+            return None;
+        }
+        let drop = y - elev;
+        if drop < -1e-4 || drop > max_drop_m + 1e-4 {
+            return None;
+        }
+        let y_q = meters_to_q(elev).ok()?;
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material: LithologyId::Limestone.default_material(),
+            owner_id: 1,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            clearance_above_q: Q::MAX,
+            normal_approx: [0.0, 1.0, 0.0],
+        })
+    }
+
+    fn highest_walkable(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        let elev = self.field.sample_elevation_m(x, z);
+        let y_q = meters_to_q(elev).ok()?;
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material: LithologyId::Limestone.default_material(),
+            owner_id: 1,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            clearance_above_q: Q::MAX,
+            normal_approx: [0.0, 1.0, 0.0],
+        })
+    }
+
+    fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
+        if !x.is_finite() || !z.is_finite() {
+            return Vec::new();
+        }
+        let elev = self.field.sample_elevation_m(x, z);
+        let Ok(hi_q) = meters_to_q(elev) else {
+            return Vec::new();
+        };
+        let lo_q = Q(hi_q.0.saturating_sub(meters_to_q(32.0).unwrap_or(Q(64_000)).0));
+        SolidSpan::new(
+            lo_q,
+            hi_q,
+            LithologyId::Limestone.default_material(),
+            1,
+            SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+        )
+        .map(|s| vec![s])
+        .unwrap_or_default()
+    }
+
+    fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
+        for (v, b) in self.protected_volumes.iter().zip(&self.protected_aabbs) {
+            if x < b[0] - 1e-9 || x > b[2] + 1e-9 || z < b[1] - 1e-9 || z > b[3] + 1e-9 {
+                continue;
+            }
+            if v.contains_point(x, y, z) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Concrete Plinth Geometry Spec Types (for WP-050-N `seed_plinth_builder.gd`)
 // ---------------------------------------------------------------------------
@@ -579,8 +686,7 @@ pub fn solve_plinth_with_geometry(
             let t = (k as f64) / (steps as f64);
             let sx = a[0] + (b[0] - a[0]) * t;
             let sz = a[1] + (b[1] - a[1]) * t;
-            let probe = probe_support(sx, sz, floor_y_q, query, field, true);
-            let sup_q = probe.support_y_q;
+            let sup_q = probe_support_y_q(sx, sz, floor_y_q, query, field, true);
             if sup_q < min_support_y_q {
                 min_support_y_q = sup_q;
             }
@@ -600,6 +706,7 @@ pub fn solve_plinth_with_geometry(
                 footing_base_q,
                 depth_q,
                 cut_q: raw_cut_q,
+                incoming_subspan_min_y_q: Q::MAX,
             };
             // Push unique perimeter sequence (skip final vertex of each edge to avoid corner dupes).
             if k < steps {
@@ -617,14 +724,18 @@ pub fn solve_plinth_with_geometry(
         // Sub-span quarter-point & midpoint grounding refinement: ensure no sharp cliff step
         // or terrain trough inside any `<= 0.5 m` span leaves an exposed gap > 0 Q (`0.00 mm`)!
         for k in 0..steps {
+            let mut sub_min_q = Q::MAX;
             for frac in [0.25_f64, 0.50, 0.75] {
                 let sx = samples[k].x + (samples[k + 1].x - samples[k].x) * frac;
                 let sz = samples[k].z + (samples[k + 1].z - samples[k].z) * frac;
-                let sub_probe = probe_support(sx, sz, floor_y_q, query, field, true);
-                if (frac - 0.50).abs() < 1e-6 && sub_probe.support_y_q < min_support_y_q {
-                    min_support_y_q = sub_probe.support_y_q;
+                let sub_sup_q = probe_support_y_q(sx, sz, floor_y_q, query, field, true);
+                if sub_sup_q < sub_min_q {
+                    sub_min_q = sub_sup_q;
                 }
-                let req_base_q = Q(sub_probe.support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+                if (frac - 0.50).abs() < 1e-6 && sub_sup_q < min_support_y_q {
+                    min_support_y_q = sub_sup_q;
+                }
+                let req_base_q = Q(sub_sup_q.min(floor_y_q).0.saturating_sub(embed_q.0));
                 if samples[k].footing_base_q > req_base_q {
                     samples[k].footing_base_q = req_base_q;
                 }
@@ -632,6 +743,7 @@ pub fn solve_plinth_with_geometry(
                     samples[k + 1].footing_base_q = req_base_q;
                 }
             }
+            samples[k + 1].incoming_subspan_min_y_q = sub_min_q;
         }
 
         // Propagate tightened footing bases back into `wall_footings`.
@@ -675,9 +787,9 @@ pub fn solve_plinth_with_geometry(
             let v = -0.5 + (iz as f64) / (nz_int as f64);
             let lz = v * frame.depth_z;
             let [wx, wz] = frame.local_to_world(lx, lz);
-            let probe = probe_support(wx, wz, floor_y_q, query, field, false);
-            if probe.support_y_q < min_support_y_q {
-                min_support_y_q = probe.support_y_q;
+            let sup_q = probe_support_y_q(wx, wz, floor_y_q, query, field, false);
+            if sup_q < min_support_y_q {
+                min_support_y_q = sup_q;
             }
         }
     }
@@ -705,14 +817,12 @@ pub fn solve_plinth_with_geometry(
         }
         for pair in samples.windows(2) {
             let seg_base = pair[0].footing_base_q.min(pair[1].footing_base_q);
-            for frac in [0.25_f64, 0.50, 0.75] {
-                let sx = pair[0].x + (pair[1].x - pair[0].x) * frac;
-                let sz = pair[0].z + (pair[1].z - pair[0].z) * frac;
-                let sub_sup = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
-                let gap = Q(seg_base.0.saturating_sub(sub_sup.0).max(0));
-                if gap > max_gap_q {
-                    max_gap_q = gap;
-                }
+            let gap = Q(seg_base
+                .0
+                .saturating_sub(pair[1].incoming_subspan_min_y_q.0)
+                .max(0));
+            if gap > max_gap_q {
+                max_gap_q = gap;
             }
         }
     }
@@ -857,7 +967,7 @@ pub fn solve_plinth_with_geometry(
     let stepped_footings = if kind == PlinthKind::Rejected {
         Vec::new()
     } else {
-        build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples, query, field)
+        build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples)
     };
 
     let geometry = PlinthGeometrySpec {
@@ -1023,7 +1133,7 @@ pub fn solve_envelope_stepped_foundation(
             let t = (k as f64) / (steps as f64);
             let sx = a[0] + (b[0] - a[0]) * t;
             let sz = a[1] + (b[1] - a[1]) * t;
-            let sup_q = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
+            let sup_q = probe_support_y_q(sx, sz, floor_y_q, query, field, true);
             if sup_q < min_sup_q {
                 min_sup_q = sup_q;
             }
@@ -1039,13 +1149,18 @@ pub fn solve_envelope_stepped_foundation(
                 footing_base_q,
                 depth_q,
                 cut_q,
+                incoming_subspan_min_y_q: Q::MAX,
             });
         }
         for k in 0..steps {
+            let mut sub_min_q = Q::MAX;
             for frac in [0.25_f64, 0.50, 0.75] {
                 let sx = samples[k].x + (samples[k + 1].x - samples[k].x) * frac;
                 let sz = samples[k].z + (samples[k + 1].z - samples[k].z) * frac;
-                let sup_q = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
+                let sup_q = probe_support_y_q(sx, sz, floor_y_q, query, field, true);
+                if sup_q < sub_min_q {
+                    sub_min_q = sup_q;
+                }
                 if sup_q < min_sup_q {
                     min_sup_q = sup_q;
                 }
@@ -1053,6 +1168,7 @@ pub fn solve_envelope_stepped_foundation(
                 samples[k].footing_base_q = samples[k].footing_base_q.min(req_base);
                 samples[k + 1].footing_base_q = samples[k + 1].footing_base_q.min(req_base);
             }
+            samples[k + 1].incoming_subspan_min_y_q = sub_min_q;
         }
         per_wall_samples.push((sides[e_idx % sides.len()], outward, samples));
     }
@@ -1062,7 +1178,7 @@ pub fn solve_envelope_stepped_foundation(
     }
     let max_depth_q = Q(floor_y_q.0.saturating_sub(min_sup_q.0).max(0));
     let kind = PlinthKind::classify_depth_q(max_depth_q, true);
-    let steps = build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples, query, field);
+    let steps = build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples);
     let base_y_q = steps
         .iter()
         .map(|s| s.footing_base_y_q)
@@ -1141,6 +1257,92 @@ pub fn solve_all_plinths_with_geometry(
             streets,
         ));
     }
+    out.sort_by(|a, b| a.0.placement_id.cmp(&b.0.placement_id));
+    out
+}
+
+/// Parallel bit-exact equivalent of [`solve_all_plinths_with_geometry`] for `Sync` queries/fields.
+pub(crate) fn solve_all_plinths_with_geometry_parallel<Q: SurfaceQuery + Sync, F: MacroField + Sync>(
+    plan: &ReliefSitePlan,
+    parcels: &ParcelSolution,
+    streets: Option<&StreetGraph>,
+    query: &Q,
+    field: &F,
+) -> Vec<(PlinthSolution, PlinthGeometrySpec)> {
+    let canonical = plan.canonicalized();
+    let parcel_by_id: BTreeMap<&str, &SolvedParcel> = parcels
+        .parcels
+        .iter()
+        .map(|p| (p.parcel_id.as_str(), p))
+        .collect();
+
+    let jobs: Vec<(&BuildingBindingSpec, &SolvedParcel)> = canonical
+        .building_bindings
+        .iter()
+        .filter_map(|b| parcel_by_id.get(b.parcel_id.as_str()).map(|&p| (b, p)))
+        .collect();
+
+    if jobs.len() <= 2 {
+        let mut out = Vec::with_capacity(jobs.len());
+        for (binding, parcel) in jobs {
+            let footprint_xz = resolve_binding_footprint_xz(binding, parcel);
+            out.push(solve_plinth_with_geometry(
+                binding,
+                parcel,
+                footprint_xz,
+                query,
+                field,
+                &canonical,
+                streets,
+            ));
+        }
+        out.sort_by(|a, b| a.0.placement_id.cmp(&b.0.placement_id));
+        return out;
+    }
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 12)
+        .min(jobs.len());
+
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let jobs_ref = &jobs;
+    let canonical_ref = &canonical;
+    let next_ref = &next_idx;
+
+    let mut out: Vec<(PlinthSolution, PlinthGeometrySpec)> = std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            handles.push(scope.spawn(move || {
+                let mut local = Vec::new();
+                loop {
+                    let i = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= jobs_ref.len() {
+                        break;
+                    }
+                    let (binding, parcel) = jobs_ref[i];
+                    let footprint_xz = resolve_binding_footprint_xz(binding, parcel);
+                    local.push(solve_plinth_with_geometry(
+                        binding,
+                        parcel,
+                        footprint_xz,
+                        query,
+                        field,
+                        canonical_ref,
+                        streets,
+                    ));
+                }
+                local
+            }));
+        }
+        let mut combined = Vec::with_capacity(jobs.len());
+        for h in handles {
+            combined.extend(h.join().expect("plinth worker panicked"));
+        }
+        combined
+    });
+
     out.sort_by(|a, b| a.0.placement_id.cmp(&b.0.placement_id));
     out
 }
@@ -1297,6 +1499,54 @@ struct RawWallSample {
     footing_base_q: Q,
     depth_q: Q,
     cut_q: Q,
+    incoming_subspan_min_y_q: Q,
+}
+
+/// Fast elevation-only support probe matching [`probe_support`]'s `support_y_q` bit-for-bit without
+/// evaluating `field.sample_macro` slopes/lithology unless needed as fallback.
+fn probe_support_y_q(
+    x: f64,
+    z: f64,
+    floor_y_q: Q,
+    query: &dyn SurfaceQuery,
+    field: &dyn MacroField,
+    check_bearing_thickness: bool,
+) -> Q {
+    let spans = query.spans_at(x, z);
+    if !spans.is_empty() {
+        for idx in (0..spans.len()).rev() {
+            let span = spans[idx];
+            let is_overhead_structure =
+                SpanFlags::has(span.flags, SpanFlags::BRIDGE_DECK)
+                    || SpanFlags::has(span.flags, SpanFlags::OVERHANG_ROOF);
+            if span.lo_q > floor_y_q
+                && (is_overhead_structure || span.lo_q.0 - floor_y_q.0 >= 1_000)
+            {
+                continue;
+            }
+            let has_void_below = if idx > 0 {
+                span.lo_q > spans[idx - 1].hi_q
+            } else {
+                false
+            };
+            let thickness_q = span.thickness_q();
+            if has_void_below
+                && check_bearing_thickness
+                && thickness_q < PLINTH_MIN_ROCK_BEARING_THICKNESS_Q
+                && !SpanFlags::has(span.flags, SpanFlags::LOAD_BEARING)
+            {
+                continue;
+            }
+            return span.hi_q;
+        }
+    }
+
+    let floor_m = floor_y_q.to_meters();
+    if let Some(hit) = query.support_below(x, floor_m + 0.02, z, MAX_SUPPORT_PROBE_DROP_M, 0.0) {
+        return hit.y_q;
+    }
+
+    meters_to_q(field.sample_elevation_m(x, z)).unwrap_or(floor_y_q)
 }
 
 /// Probe load-bearing pre-construction support elevation at `(x, z)` relative to `floor_y_q`.
@@ -1531,7 +1781,7 @@ fn find_adjacent_street_for_door(
             meters_to_q(p[2]).unwrap_or(door_q[2]),
         ]
     } else {
-        let g = field.sample_macro(probe_x, probe_z).elevation;
+        let g = field.sample_elevation_m(probe_x, probe_z);
         [
             meters_to_q(probe_x).unwrap_or(door_q[0]),
             meters_to_q(g).unwrap_or(floor_y_q),
@@ -1548,9 +1798,17 @@ fn check_core_footprint_protected_intrusion(
     plan: &ReliefSitePlan,
     query: &dyn SurfaceQuery,
 ) -> Option<String> {
+    let vol_aabbs: Vec<[f64; 4]> = plan
+        .protected_volumes
+        .iter()
+        .map(|v| v.geometry.bounds_xz(v.clearance_m))
+        .collect();
     let check_point = |x: f64, z: f64, y_lo: f64, y_hi: f64| -> Option<String> {
         let y_samples = [y_lo, 0.5 * (y_lo + y_hi), y_hi];
-        for vol in &plan.protected_volumes {
+        for (vol, b) in plan.protected_volumes.iter().zip(&vol_aabbs) {
+            if x < b[0] - 1e-9 || x > b[2] + 1e-9 || z < b[1] - 1e-9 || z > b[3] + 1e-9 {
+                continue;
+            }
             for &y in &y_samples {
                 if vol.contains_point(x, y, z) {
                     return Some(vol.id.clone());
@@ -1748,21 +2006,16 @@ fn build_concrete_plinth_geometry(
             }
             // Require strictly uphill outward terrain slope at this wall (eliminates downhill/perimeter prison boxes).
             let wc = frame.wall_center(side);
-            let out_elev = field
-                .sample_macro(wc[0] + outward[0] * 2.5, wc[1] + outward[1] * 2.5)
-                .elevation;
-            let in_elev = field
-                .sample_macro(wc[0] - outward[0] * 2.5, wc[1] - outward[1] * 2.5)
-                .elevation;
+            let out_elev = field.sample_elevation_m(wc[0] + outward[0] * 2.5, wc[1] + outward[1] * 2.5);
+            let in_elev = field.sample_elevation_m(wc[0] - outward[0] * 2.5, wc[1] - outward[1] * 2.5);
             if out_elev <= in_elev + 0.05 {
                 continue;
             }
 
             let mut run_start: Option<usize> = None;
             for (i, s) in samples.iter().enumerate() {
-                let sample_out_elev = field
-                    .sample_macro(s.x + outward[0] * 1.5, s.z + outward[1] * 1.5)
-                    .elevation;
+                let sample_out_elev =
+                    field.sample_elevation_m(s.x + outward[0] * 1.5, s.z + outward[1] * 1.5);
                 let needs_cut =
                     s.cut_q > BACK_WALL_CUT_THRESHOLD_Q && sample_out_elev > floor_y_m + 0.5;
                 if needs_cut && run_start.is_none() {
@@ -2327,8 +2580,7 @@ fn build_vaulted_piers_and_arches(
                 for sn_s in [-1.0_f64, 1.0] {
                     let cx = s.x + wall_tan[0] * (st_s * half_pier) + outward[0] * (sn_s * half_pier);
                     let cz = s.z + wall_tan[1] * (st_s * half_pier) + outward[1] * (sn_s * half_pier);
-                    let c_sup = probe_support(cx, cz, floor_y_q, query, field, false)
-                        .support_y_q
+                    let c_sup = probe_support_y_q(cx, cz, floor_y_q, query, field, false)
                         .min(floor_y_q);
                     if c_sup < pier_sup_q {
                         pier_sup_q = c_sup;
@@ -2402,8 +2654,7 @@ fn build_vaulted_piers_and_arches(
                         [base_cx - wall_tan[0] * half_bw, base_cz - wall_tan[1] * half_bw],
                         [base_cx + wall_tan[0] * half_bw, base_cz + wall_tan[1] * half_bw],
                     ] {
-                        let sup = probe_support(px, pz, floor_y_q, query, field, false)
-                            .support_y_q
+                        let sup = probe_support_y_q(px, pz, floor_y_q, query, field, false)
                             .min(floor_y_q);
                         if sup < min_bt_sup {
                             min_bt_sup = sup;
@@ -2452,7 +2703,7 @@ fn build_vaulted_piers_and_arches(
 
                 let mx = 0.5 * (x0 + x1);
                 let mz = 0.5 * (z0 + z1);
-                let mid_sup_q = probe_support(mx, mz, floor_y_q, query, field, true).support_y_q;
+                let mid_sup_q = probe_support_y_q(mx, mz, floor_y_q, query, field, true);
                 let low_pier_sup_q = p0.support_y_q.min(p1.support_y_q);
                 let arch_thickness_q = Q(1_200); // 0.60 m masonry voussoir ring
                 let crown_y_q = Q(crown_ceiling_q.0.saturating_sub(arch_thickness_q.0));
@@ -2523,8 +2774,7 @@ fn build_vaulted_piers_and_arches(
             frame.center_xz[0] - outward[0] * (0.35 * frame.depth_z.min(frame.width_x)),
             frame.center_xz[1] - outward[1] * (0.35 * frame.depth_z.min(frame.width_x)),
         ];
-        let outlet_sup_q = probe_support(outlet_xz[0], outlet_xz[1], floor_y_q, query, field, false)
-            .support_y_q;
+        let outlet_sup_q = probe_support_y_q(outlet_xz[0], outlet_xz[1], floor_y_q, query, field, false);
         culverts.push(DrainageCulvertSpec {
             id: format!("{}_culvert_{:?}", binding.placement_id, side).to_ascii_lowercase(),
             inlet_xz_q: [
@@ -2763,8 +3013,6 @@ fn build_stepped_plinth_tiers(
     floor_y_q: Q,
     embed_q: Q,
     per_wall_samples: &[(WallSide, [f64; 2], Vec<RawWallSample>)],
-    query: &dyn SurfaceQuery,
-    field: &dyn MacroField,
 ) -> Vec<SteppedPlinthTierSpec> {
     let material = match kind {
         PlinthKind::LowPlinth => ReliefMaterialId::ASHLAR,
@@ -2781,16 +3029,9 @@ fn build_stepped_plinth_tiers(
         for (idx, s) in samples.iter().enumerate() {
             let mut incoming_min = s.support_y_q.min(floor_y_q);
             if idx > 0 {
-                let prev = samples[idx - 1];
-                for frac in [0.25_f64, 0.50, 0.75] {
-                    let sx = prev.x + (s.x - prev.x) * frac;
-                    let sz = prev.z + (s.z - prev.z) * frac;
-                    let sub_sup = probe_support(sx, sz, floor_y_q, query, field, true)
-                        .support_y_q
-                        .min(floor_y_q);
-                    if sub_sup < incoming_min {
-                        incoming_min = sub_sup;
-                    }
+                let sub_sup = s.incoming_subspan_min_y_q.min(floor_y_q);
+                if sub_sup < incoming_min {
+                    incoming_min = sub_sup;
                 }
             }
             tier_samples.push(SteppedTierSample {
@@ -2835,8 +3076,7 @@ fn audit_pier_and_buttress_grounding(
             for sz in [-1.0_f64, 0.0, 1.0] {
                 let wx = cx + sx * hw * ax[0] + sz * hd * az[0];
                 let wz = cz + sx * hw * ax[1] + sz * hd * az[1];
-                let sup = probe_support(wx, wz, geometry.floor_y_q, query, field, false)
-                    .support_y_q
+                let sup = probe_support_y_q(wx, wz, geometry.floor_y_q, query, field, false)
                     .min(geometry.floor_y_q);
                 let gap = Q(p.base_y_q.0.saturating_sub(sup.0).max(0));
                 if gap > pier_max_gap {
@@ -2858,8 +3098,7 @@ fn audit_pier_and_buttress_grounding(
             for s_lat in [-1.0_f64, 0.0, 1.0] {
                 let wx = bx + out[0] * (f_out * proj) + tan[0] * (s_lat * hw);
                 let wz = bz + out[1] * (f_out * proj) + tan[1] * (s_lat * hw);
-                let sup = probe_support(wx, wz, geometry.floor_y_q, query, field, false)
-                    .support_y_q
+                let sup = probe_support_y_q(wx, wz, geometry.floor_y_q, query, field, false)
                     .min(geometry.floor_y_q);
                 let gap = Q(b.base_y_q.0.saturating_sub(sup.0).max(0));
                 if gap > buttress_max_gap {

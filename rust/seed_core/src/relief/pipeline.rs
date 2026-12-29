@@ -52,8 +52,9 @@ use super::columns::site_grading::{
     RoadPointQ, RoadSection, RoadTransitionProfile,
 };
 use super::columns::{
-    TerrainEditOp, build_columns_with_site_context,
-    edit_intrudes_protected, extract_road_sections_from_street_graph, parse_relief_site_plan_v05,
+    TerrainEditOp, build_columns_with_site_context_with_macro,
+    build_single_column_with_site_context, edit_intrudes_protected,
+    extract_road_sections_from_street_graph, parse_relief_site_plan_v05,
 };
 use super::composition_spec::{CompositionSpec, V06_GENERATOR_VERSION};
 use super::density::{
@@ -64,9 +65,10 @@ use super::foundation::bearing_graph::{
     BearingGraph, BearingGraphPolicy, BearingGraphReport, SupportNodeSpec, solve_bearing_graph,
 };
 use super::foundation::{
-    BearingLimits, FoundationPlan, MacroFieldSurfaceQuery, PlinthGeometrySpec,
+    BearingLimits, FastMacroFieldSurfaceQuery, FoundationPlan, PlinthGeometrySpec,
     SharedWallMergePolicy, SharedWallMergeResult, building_seat_from_envelope,
-    merge_adjacent_shared_wall_terraces, solve_all_plinths_with_geometry, solve_building_seat,
+    merge_adjacent_shared_wall_terraces, solve_all_plinths_with_geometry_parallel,
+    solve_building_seat,
 };
 use super::habitat::habitat_community::{
     CommunityV07Result, CommunityWorldContext, HabitatAssetMetricsCatalog, HabitatCommunityResult,
@@ -80,14 +82,14 @@ use super::mesher::refined_surface::{
     refine_surface_with_report, score_refinement,
 };
 use super::mesher::{
-    NeighborColumns, canonicalize_packet_surface_channels, mesh_tile,
-    pack_surface_material_channels,
+    MesherOptions, NeighborColumns, canonicalize_packet_surface_channels,
+    mesh_tile_with_surface_grid, pack_surface_material_channels,
 };
 use super::orography::rock_formation::{OutcropBindingSite, RockFormationField};
 use super::orography::{OrographyField, RidgeSample, landform_geology, sample_ridge_canopy_patch, sample_ridge_system};
 use super::parcels::urban_blocks::urban_visibility::{
     UrbanVisibilityReport, ViewConstraint, VisibilityResolution, VisibilitySceneContext,
-    build_citadel_visibility_volumes, evaluate_blocks_visibility,
+    build_citadel_visibility_volumes, evaluate_blocks_visibility_parallel,
     optimize_visible_blocks_with_context,
 };
 use super::parcels::urban_blocks::{
@@ -109,23 +111,28 @@ use super::stitch::{RefinedStitchReport, TileEdge, stitch_lod_border, stitch_ref
 use super::streets::waterfront::{
     CapitalCorridorMacroField, CapitalWaterfrontPlanV06, HarborBathymetryGrid, ShorelineSpec,
     SolvedWaterfront, WaterCellKind, WaterDomain, WaterPortalKind,
-    WaterPortalSpec, WaterfrontSpec, build_connected_water_domain, solve_capital_waterfront,
-    solve_waterfront,
+    WaterPortalSpec, WaterfrontSpec, build_connected_water_domain,
+    solve_capital_waterfront_parallel, solve_waterfront,
 };
-use super::streets::{solve_streets, solve_streets_from_composition, street_graph_digest};
+use super::streets::{
+    solve_streets_from_composition_parallel, solve_streets_parallel, street_graph_digest,
+};
 use super::surface::{
-    PackedSurfaceChannels, encode_ground_cover, encode_surface, make_mesher_material_callback,
-    make_mesher_material_callback_with_rock_formations, sample_surface, validate_packed_channels,
+    PackedSurfaceChannels, encode_ground_cover, encode_surface, sample_surface,
+    validate_packed_channels,
 };
 use super::types::{
-    BuildingBindingSpec, ColumnTile, HabitatInstance, HabitatLayer, HabitatZoneSpec,
-    LegacyTerraceCut, LithologyId, MacroField, MeshPacket, ParcelSolution, PlinthKind,
+    BuildingBindingSpec, ColumnSpans, ColumnTile, HabitatInstance, HabitatLayer, HabitatZoneSpec,
+    LegacyTerraceCut, LithologyId, MacroField, MacroSample, MeshPacket, ParcelSolution, PlinthKind,
     PlinthSolution, ProtectedGeometry, ProtectedVolume, Q, ReliefError, ReliefMaterialId,
     ReliefSitePlan, RetainingWallRun, Sha256, SolidSpan, SpanFlags, StreetGraph, StreetKind,
     SurfaceHit, SurfaceQuery, TaggedProtectedGeometry, TerrainRevision, ViewCorridorSpec,
     digest_to_hex, meters_to_q, point_to_segment_distance_2d, q_to_meters,
+    world_q_to_tile_and_local,
 };
-use super::watershed::{MACRO_WATERSHED_SIZE_M, MacroWatershed, solve_macro_watershed};
+use super::watershed::{
+    MACRO_WATERSHED_SIZE_M, MacroWatershed, solve_macro_watershed, solve_macro_watershed_parallel,
+};
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -142,6 +149,9 @@ const MAX_COLUMN_CACHE_ENTRIES: usize = 512;
 
 /// Maximum cached `MeshPacket` entries before simple eviction keeps RAM bounded.
 const MAX_MESH_CACHE_ENTRIES: usize = 256;
+
+/// Maximum cached single-column support entries before clearing keeps RAM bounded.
+const MAX_SINGLE_COL_CACHE_ENTRIES: usize = 4_096;
 
 /// Map LOD index `0..=3` to `(cell_size_m, cells_per_side)` keeping a constant `32 m` tile span.
 #[inline]
@@ -526,6 +536,14 @@ struct MeshCacheKey {
     neighbor_lods: [u8; 4],
 }
 
+#[derive(Debug, Clone)]
+struct CachedColumnEntry {
+    tile: Arc<ColumnTile>,
+    macro_grid: Arc<[MacroSample]>,
+}
+
+type SingleColCacheKey = (i32, i32, u32, u32, u8, Option<[u8; 32]>);
+
 // ---------------------------------------------------------------------------
 // Unified ReliefWorldPipeline
 // ---------------------------------------------------------------------------
@@ -547,7 +565,8 @@ pub struct ReliefWorldPipeline {
     city_json_cached: OnceLock<String>,
     macro_watersheds: RwLock<BTreeMap<(i32, i32), Arc<MacroWatershed>>>,
     edit_state: RwLock<EditState>,
-    column_cache: RwLock<BTreeMap<(i32, i32, u8, Option<[u8; 32]>), Arc<ColumnTile>>>,
+    column_cache: RwLock<BTreeMap<(i32, i32, u8, Option<[u8; 32]>), CachedColumnEntry>>,
+    single_col_cache: RwLock<HashMap<SingleColCacheKey, (TerrainRevision, ColumnSpans)>>,
     mesh_cache: RwLock<BTreeMap<MeshCacheKey, Arc<MeshPacket>>>,
     site_v7: RwLock<Option<Arc<SiteSolutionV7>>>,
 }
@@ -573,6 +592,8 @@ impl ReliefWorldPipeline {
         plan: ReliefSitePlan,
         enable_landforms: bool,
     ) -> Result<Self, ReliefError> {
+        let prof = std::env::var("SEED_BOOT_PROFILE").as_deref() == Ok("1");
+        let t_p0 = Instant::now();
         plan.validate()?;
         let canonical_plan = normalize_v05_preset_foundation_rules(&plan.canonicalized());
         canonical_plan.validate()?;
@@ -606,6 +627,7 @@ impl ReliefWorldPipeline {
         } else {
             field
         };
+        let t_p1 = Instant::now();
 
         // 2. Macro Watershed covering the plan bounds (`WP-050-E`, 1024 m x 1024 m @ 8 m).
         let mut macro_map: BTreeMap<(i32, i32), Arc<MacroWatershed>> = BTreeMap::new();
@@ -640,23 +662,28 @@ impl ReliefWorldPipeline {
             }
         } else {
             for (mtx, mtz) in ws_coords {
-                let ws = solve_macro_watershed(mtx, mtz, &[], &field, &canonical_plan);
+                let ws = solve_macro_watershed_parallel(mtx, mtz, &[], &field, &canonical_plan);
                 macro_map.insert((mtx, mtz), Arc::new(ws));
             }
         }
 
+        let t_p2 = Instant::now();
         // 3. Climbing streets, stairs, and multi-layer bridges (`WP-050-G`).
-        let mut streets = solve_streets(&canonical_plan, &field);
+        let mut streets = solve_streets_parallel(&canonical_plan, &field);
         streets.revision = initial_revision;
+        let t_p3 = Instant::now();
 
         // 4. Micro-terraced hillside parcels (`WP-050-F`).
         let mut parcels = solve_parcels(&canonical_plan, &field, &streets);
         parcels.revision = initial_revision;
+        let t_p4 = Instant::now();
 
         // 5. Adaptive rotated-footprint masonry plinths & retaining walls (`WP-050-K`).
-        let macro_query =
-            MacroFieldSurfaceQuery::with_protected_volumes(&field, &canonical_plan.protected_volumes);
-        let plinth_pairs = solve_all_plinths_with_geometry(
+        let macro_query = FastMacroFieldSurfaceQuery::with_protected_volumes(
+            &field,
+            &canonical_plan.protected_volumes,
+        );
+        let plinth_pairs = solve_all_plinths_with_geometry_parallel(
             &canonical_plan,
             &parcels,
             Some(&streets),
@@ -669,6 +696,7 @@ impl ReliefWorldPipeline {
             plinths.push(sol);
             plinth_geometries.push(geom);
         }
+        let t_p5 = Instant::now();
 
         let retaining_pairs =
             build_retaining_runs_with_details(&canonical_plan, &parcels, &streets, &field);
@@ -678,9 +706,24 @@ impl ReliefWorldPipeline {
             retaining_runs.push(run);
             retaining_details.push(detail);
         }
+        let t_p6 = Instant::now();
 
         // 6. 3D geological density context: cliffs, overhangs, arches, sea caves (`WP-050-I`).
         let density_ctx = build_density_context(seed, &canonical_plan, Some(&streets));
+        let t_p7 = Instant::now();
+        if prof {
+            eprintln!(
+                "RUST_2B_SUB oro_lf={:.1}ms ws={:.1}ms streets={:.1}ms parcels={:.1}ms plinths={:.1}ms retaining={:.1}ms density={:.1}ms total={:.1}ms",
+                (t_p1 - t_p0).as_secs_f64() * 1000.0,
+                (t_p2 - t_p1).as_secs_f64() * 1000.0,
+                (t_p3 - t_p2).as_secs_f64() * 1000.0,
+                (t_p4 - t_p3).as_secs_f64() * 1000.0,
+                (t_p5 - t_p4).as_secs_f64() * 1000.0,
+                (t_p6 - t_p5).as_secs_f64() * 1000.0,
+                (t_p7 - t_p6).as_secs_f64() * 1000.0,
+                (t_p7 - t_p0).as_secs_f64() * 1000.0,
+            );
+        }
 
         // 7. Compute deterministic digest and assemble immutable CitySolution payload.
         let city_digest = compute_city_solution_digest(
@@ -781,6 +824,7 @@ impl ReliefWorldPipeline {
                 edits: Vec::new(),
             }),
             column_cache: RwLock::new(BTreeMap::new()),
+            single_col_cache: RwLock::new(HashMap::new()),
             mesh_cache: RwLock::new(BTreeMap::new()),
             site_v7: RwLock::new(None),
         })
@@ -817,17 +861,19 @@ impl ReliefWorldPipeline {
         let max_mtz = (canonical_plan.bounds_xz[3] / MACRO_WATERSHED_SIZE_M).floor() as i32;
         for mtz in min_mtz..=max_mtz {
             for mtx in min_mtx..=max_mtx {
-                let ws = solve_macro_watershed(mtx, mtz, &[], &field, &canonical_plan);
+                let ws = solve_macro_watershed_parallel(mtx, mtz, &[], &field, &canonical_plan);
                 macro_map.insert((mtx, mtz), Arc::new(ws));
             }
         }
 
-        let streets = solve_streets(&canonical_plan, &field);
+        let streets = solve_streets_parallel(&canonical_plan, &field);
         let parcels = solve_parcels(&canonical_plan, &field, &streets);
 
-        let macro_query =
-            MacroFieldSurfaceQuery::with_protected_volumes(&field, &canonical_plan.protected_volumes);
-        let plinth_pairs = solve_all_plinths_with_geometry(
+        let macro_query = FastMacroFieldSurfaceQuery::with_protected_volumes(
+            &field,
+            &canonical_plan.protected_volumes,
+        );
+        let plinth_pairs = solve_all_plinths_with_geometry_parallel(
             &canonical_plan,
             &parcels,
             Some(&streets),
@@ -961,6 +1007,7 @@ impl ReliefWorldPipeline {
                 edits: Vec::new(),
             }),
             column_cache: RwLock::new(BTreeMap::new()),
+            single_col_cache: RwLock::new(HashMap::new()),
             mesh_cache: RwLock::new(BTreeMap::new()),
             site_v7: RwLock::new(None),
         })
@@ -1075,7 +1122,13 @@ impl ReliefWorldPipeline {
         {
             return existing;
         }
-        let solved = Arc::new(solve_macro_watershed(mtx, mtz, &[], &self.field, &self.plan));
+        let solved = Arc::new(solve_macro_watershed_parallel(
+            mtx,
+            mtz,
+            &[],
+            &self.field,
+            &self.plan,
+        ));
         let mut map = self
             .macro_watersheds
             .write()
@@ -1138,8 +1191,8 @@ impl ReliefWorldPipeline {
             .read()
             .expect("column_cache lock poisoned")
             .get(&(tile_x, tile_z, lod, site_digest))
-            .filter(|tile| tile.revision == revision)
-            .cloned()
+            .filter(|entry| entry.tile.revision == revision)
+            .map(|entry| Arc::clone(&entry.tile))
     }
 
     /// Build a real multi-span [`MeshPacket`] for chunk `(tile_x, tile_z, lod)` using
@@ -1201,7 +1254,15 @@ impl ReliefWorldPipeline {
         }
 
         // 1. Center tile + 4 same-LOD cardinal halo tiles for exact exposed-interval culling & AO.
-        let center = get_col(tile_x, tile_z, clamped_lod);
+        let center_entry = self.get_or_build_column_entry(
+            tile_x,
+            tile_z,
+            clamped_lod,
+            rev,
+            &edits,
+            site.as_deref(),
+        );
+        let center = Arc::clone(&center_entry.tile);
         let west_same = get_col(tile_x - 1, tile_z, clamped_lod);
         let east_same = get_col(tile_x + 1, tile_z, clamped_lod);
         let north_same = get_col(tile_x, tile_z - 1, clamped_lod);
@@ -1214,24 +1275,24 @@ impl ReliefWorldPipeline {
             Some(south_same.as_ref()),
         );
 
-        // 2. Semantic triplanar material callback backed by Orography + MacroWatershed
-        //    (and v0.6 RockFormationField when attached).
+        // 2. Semantic triplanar material evaluation backed by Orography + MacroWatershed
+        //    (and v0.6 RockFormationField when attached), reusing the cached macro grid.
         let tile_center_x = (f64::from(tile_x) + 0.5) * TILE_SPAN_M;
         let tile_center_z = (f64::from(tile_z) + 0.5) * TILE_SPAN_M;
         let macro_ws = self.macro_watershed_for_world(tile_center_x, tile_center_z);
 
         // 3. Greedy multi-span meshing + single-source-of-truth collider emission (`WP-050-J`).
-        let mut packet = if let Some(ref rf) = self.rock_formations {
-            let mat_cb = make_mesher_material_callback_with_rock_formations(
-                &self.field,
-                Some(&macro_ws.tile),
-                Some(rf.as_ref()),
-            );
-            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
-        } else {
-            let mat_cb = make_mesher_material_callback(&self.field, Some(&macro_ws.tile));
-            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
-        };
+        let mut packet = mesh_tile_with_surface_grid(
+            center.as_ref(),
+            clamped_lod,
+            &neighbors,
+            Some(center_entry.macro_grid.as_ref()),
+            &self.field,
+            Some(&macro_ws.tile),
+            self.rock_formations.as_deref(),
+            MesherOptions::default(),
+        )
+        .0;
 
         super::distant_surface::reduce(&mut packet, center.as_ref());
         // 4. Cross-LOD border stitching on every cardinal edge facing a strictly coarser neighbor.
@@ -1293,10 +1354,11 @@ impl ReliefWorldPipeline {
         {
             return None;
         }
-        let (tx, tz) = world_xz_to_tile(x, z);
-        let lod = self.canonical_support_lod(tx, tz);
-        let tile = self.get_column_tile(tx, tz, lod);
-        tile.support_below(x, y, z, max_drop_m, clearance_m)
+        let y_q = meters_to_q(y).ok()?;
+        let max_drop_q = meters_to_q(max_drop_m).ok()?;
+        let req_clear_q = meters_to_q(clearance_m).ok()?;
+        let col = self.get_or_build_single_column(x, z)?;
+        col.support_below(y_q, max_drop_q, req_clear_q, [0.0, 1.0, 0.0])
     }
 
     /// Return the list of chunk `(tile_x, tile_z)` coordinates (including a 1-tile neighbor halo)
@@ -1354,6 +1416,15 @@ impl ReliefWorldPipeline {
                 .write()
                 .expect("column_cache lock poisoned");
             col_cache.retain(|&(tx, tz, _, _), _| {
+                tx < min_tx || tx > max_tx || tz < min_tz || tz > max_tz
+            });
+        }
+        {
+            let mut single_cache = self
+                .single_col_cache
+                .write()
+                .expect("single_col_cache lock poisoned");
+            single_cache.retain(|&(tx, tz, _, _, _, _), _| {
                 tx < min_tx || tx > max_tx || tz < min_tz || tz > max_tz
             });
         }
@@ -1422,7 +1493,7 @@ impl ReliefWorldPipeline {
         (guard.revision, guard.edits.clone())
     }
 
-    fn get_or_build_column_tile(
+    fn get_or_build_column_entry(
         &self,
         tile_x: i32,
         tile_z: i32,
@@ -1430,14 +1501,14 @@ impl ReliefWorldPipeline {
         rev: TerrainRevision,
         edits: &[TerrainEditOp],
         site: Option<&SiteSolutionV7>,
-    ) -> Arc<ColumnTile> {
+    ) -> CachedColumnEntry {
         let key = (tile_x, tile_z, lod, site.map(|s| s.digest));
         if let Some(cached) = self
             .column_cache
             .read()
             .expect("column_cache lock poisoned")
             .get(&key)
-            .filter(|t| t.revision == rev)
+            .filter(|e| e.tile.revision == rev)
             .cloned()
         {
             return cached;
@@ -1448,7 +1519,7 @@ impl ReliefWorldPipeline {
         let tile_center_z = (f64::from(tile_z) + 0.5) * TILE_SPAN_M;
         let macro_ws = self.macro_watershed_for_world(tile_center_x, tile_center_z);
 
-        let tile = Arc::new(build_columns_with_site_context(
+        let (tile, macro_grid) = build_columns_with_site_context_with_macro(
             tile_x,
             tile_z,
             cell_size_m,
@@ -1464,7 +1535,12 @@ impl ReliefWorldPipeline {
             rev,
             site.filter(|s| !s.migration_report.preserved_legacy_terrain)
                 .map(|s| &s.grading_plan),
-        ));
+            true,
+        );
+        let entry = CachedColumnEntry {
+            tile: Arc::new(tile),
+            macro_grid: Arc::from(macro_grid),
+        };
 
         if self.revision() == rev {
             let mut cache = self
@@ -1476,10 +1552,108 @@ impl ReliefWorldPipeline {
                     cache.remove(&first_key);
                 }
             }
-            cache.insert(key, Arc::clone(&tile));
+            cache.insert(key, entry.clone());
         }
 
-        tile
+        entry
+    }
+
+    fn get_or_build_column_tile(
+        &self,
+        tile_x: i32,
+        tile_z: i32,
+        lod: u8,
+        rev: TerrainRevision,
+        edits: &[TerrainEditOp],
+        site: Option<&SiteSolutionV7>,
+    ) -> Arc<ColumnTile> {
+        self.get_or_build_column_entry(tile_x, tile_z, lod, rev, edits, site)
+            .tile
+    }
+
+    /// Resolve a single canonical-LOD [`ColumnSpans`] at `(x, z)` from `column_cache`,
+    /// `single_col_cache`, or a bit-exact single-column synthesis without materializing
+    /// all `n * n` columns of an uncached tile.
+    fn get_or_build_single_column(&self, x: f64, z: f64) -> Option<ColumnSpans> {
+        let (tx, tz) = world_xz_to_tile(x, z);
+        let lod = self.canonical_support_lod(tx, tz);
+        let (rev, edits) = self.snapshot_edit_state();
+        let site = self.active_site_v7();
+        let site_digest = site.as_ref().map(|s| s.digest);
+
+        // 1. Fast hit if the full tile is already cached.
+        if let Some(cached_tile) = self
+            .column_cache
+            .read()
+            .expect("column_cache lock poisoned")
+            .get(&(tx, tz, lod, site_digest))
+            .filter(|e| e.tile.revision == rev)
+            .map(|e| Arc::clone(&e.tile))
+        {
+            let (lx, lz) = cached_tile.world_to_local(x, z)?;
+            return cached_tile.get_column(lx, lz).cloned();
+        }
+
+        // 2. Exact world_to_local coordinate mapping matching `ColumnTile::world_to_local`.
+        let (cell_size_m, cells_per_side) = lod_grid_params(lod);
+        let cell_q = meters_to_q(cell_size_m).ok()?;
+        let x_q = meters_to_q(x).ok()?;
+        let z_q = meters_to_q(z).ok()?;
+        let (q_tx, lx) = world_q_to_tile_and_local(x_q, cell_q, cells_per_side).ok()?;
+        let (q_tz, lz) = world_q_to_tile_and_local(z_q, cell_q, cells_per_side).ok()?;
+        if q_tx != i64::from(tx) || q_tz != i64::from(tz) {
+            return None;
+        }
+
+        // 3. Fast hit in single-column cache.
+        let single_key: SingleColCacheKey = (tx, tz, lx, lz, lod, site_digest);
+        if let Some(col) = self
+            .single_col_cache
+            .read()
+            .expect("single_col_cache lock poisoned")
+            .get(&single_key)
+            .filter(|(r, _)| *r == rev)
+            .map(|(_, c)| c.clone())
+        {
+            return if col.is_empty() { None } else { Some(col) };
+        }
+
+        // 4. Synthesize only this single column bit-exact identically to `build_columns_with_site_context`.
+        let tile_center_x = (f64::from(tx) + 0.5) * TILE_SPAN_M;
+        let tile_center_z = (f64::from(tz) + 0.5) * TILE_SPAN_M;
+        let macro_ws = self.macro_watershed_for_world(tile_center_x, tile_center_z);
+        let col = build_single_column_with_site_context(
+            tx,
+            tz,
+            lx,
+            lz,
+            cell_size_m,
+            cells_per_side,
+            lod,
+            &self.field,
+            Some(&macro_ws.tile),
+            Some(&self.city.parcels),
+            Some(&self.city.streets),
+            &edits,
+            &self.plan,
+            &self.density_ctx,
+            site.as_deref()
+                .filter(|s| !s.migration_report.preserved_legacy_terrain)
+                .map(|s| &s.grading_plan),
+        );
+
+        if self.revision() == rev {
+            let mut sc = self
+                .single_col_cache
+                .write()
+                .expect("single_col_cache lock poisoned");
+            if sc.len() >= MAX_SINGLE_COL_CACHE_ENTRIES {
+                sc.clear();
+            }
+            sc.insert(single_key, (rev, col.clone()));
+        }
+
+        if col.is_empty() { None } else { Some(col) }
     }
 }
 
@@ -1499,20 +1673,17 @@ impl SurfaceQuery for ReliefWorldPipeline {
         if !x.is_finite() || !z.is_finite() {
             return None;
         }
-        let (tx, tz) = world_xz_to_tile(x, z);
-        let lod = self.canonical_support_lod(tx, tz);
-        let tile = self.get_column_tile(tx, tz, lod);
-        tile.highest_walkable(x, z)
+        let col = self.get_or_build_single_column(x, z)?;
+        col.highest_walkable([0.0, 1.0, 0.0])
     }
 
     fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
         if !x.is_finite() || !z.is_finite() {
             return Vec::new();
         }
-        let (tx, tz) = world_xz_to_tile(x, z);
-        let lod = self.canonical_support_lod(tx, tz);
-        let tile = self.get_column_tile(tx, tz, lod);
-        tile.spans_at(x, z)
+        self.get_or_build_single_column(x, z)
+            .map(|c| c.into_spans())
+            .unwrap_or_default()
     }
 
     fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
@@ -1522,10 +1693,12 @@ impl SurfaceQuery for ReliefWorldPipeline {
         if self.plan.is_point_protected(x, y, z) {
             return true;
         }
-        let (tx, tz) = world_xz_to_tile(x, z);
-        let lod = self.canonical_support_lod(tx, tz);
-        let tile = self.get_column_tile(tx, tz, lod);
-        tile.is_protected(x, y, z)
+        let Ok(y_q) = meters_to_q(y) else {
+            return false;
+        };
+        self.get_or_build_single_column(x, z)
+            .map(|c| c.is_protected_at(y_q))
+            .unwrap_or(false)
     }
 }
 
@@ -3659,21 +3832,21 @@ pub fn solve_capital_composition_with_inputs(
     Ok(result)
 }
 
-fn solve_composition_waterfront_stage(
+fn solve_composition_waterfront_stage<F: MacroField + Sync>(
     spec: &CompositionSpec,
     explicit_plan: Option<&CapitalWaterfrontPlanV06>,
-    field: &dyn MacroField,
+    field: &F,
 ) -> Result<(StreetGraph, SolvedWaterfront, Option<super::types::RoadGraphPlan>), ReliefError> {
     if let Some(wf_plan) = explicit_plan {
-        let (streets, wf) = solve_capital_waterfront(spec, wf_plan, field)?;
+        let (streets, wf) = solve_capital_waterfront_parallel(spec, wf_plan, field)?;
         return Ok((streets, wf, Some(wf_plan.climbing_corridor.road_graph.clone())));
     }
     let embedded = embedded_waterfront_plan_v06();
     if embedded.validate_against_composition(spec).is_ok() {
-        let (streets, wf) = solve_capital_waterfront(spec, embedded, field)?;
+        let (streets, wf) = solve_capital_waterfront_parallel(spec, embedded, field)?;
         return Ok((streets, wf, Some(embedded.climbing_corridor.road_graph.clone())));
     }
-    let streets = solve_streets_from_composition(spec, None, field)?;
+    let streets = solve_streets_from_composition_parallel(spec, None, field)?;
     let wf_spec = spec.waterfronts.first().ok_or_else(|| {
         ReliefError::InvalidSitePlan {
             reason: "CompositionSpec.waterfronts cannot be empty".to_string(),
@@ -5086,6 +5259,8 @@ impl ReliefWorldPipeline {
             }
         }
 
+        let prof_v7 = std::env::var("SEED_BOOT_PROFILE").as_deref() == Ok("1");
+        let t_v7_0 = Instant::now();
         // 3. Geological RockFormations + Macro Corridor Streets & Bathymetry.
         let rock_formations = RockFormationField::from_composition(seed, &canonical_spec);
         let outcrop_bindings =
@@ -5095,6 +5270,7 @@ impl ReliefWorldPipeline {
 
         let (mut climbing_streets, waterfront_v06, active_road_graph) =
             solve_composition_waterfront_stage(&canonical_spec, None, &macro_field)?;
+        let t_v7_wf = Instant::now();
 
         // 4. Frozen Natural Surface (`S0`) + Engineered Quintic Grading (`WP-070-I`).
         let grading_bounds = resolve_v7_grading_bounds(
@@ -5143,6 +5319,7 @@ impl ReliefWorldPipeline {
             grading_bounds,
             &grading_cfg,
         )?;
+        let t_v7_halo = Instant::now();
         let mut grading_plan = super::site_grading::solve_engineered_surface_with_halo(
             &cached_natural_halo,
             &road_sections,
@@ -5150,6 +5327,7 @@ impl ReliefWorldPipeline {
             &merged_protected,
             &grading_cfg,
         )?;
+        let t_v7_grade1 = Instant::now();
 
         // 5. Connected Water Domain & Exact Euclidean Signed Shoreline (`WP-070-R`).
         let mut wf_spec = build_v7_waterfront_spec(
@@ -5162,6 +5340,7 @@ impl ReliefWorldPipeline {
         wf_spec.expected_revision = Some(combined_rev_u64);
         wf_spec.sample_layer = SurfaceLayer::Natural;
         let water_domain = build_connected_water_domain(&grading_plan, &wf_spec)?;
+        let t_v7_wdom = Instant::now();
 
         // 6. H3 True Depth-Buffer Visibility Urban Blocks (`WP-070-K`).
         let blocks_plan = resolve_urban_blocks_plan(&canonical_spec, seed, None);
@@ -5200,6 +5379,7 @@ impl ReliefWorldPipeline {
             )?;
             approaches
         } else { Vec::new() };
+        let t_v7_cw = Instant::now();
         // 7. Signed Cut/Fill Building Bearing, Stepped Foundations, Shared-Wall Terraces &
         //    Support DAG (`WP-070-J`).
         let mut bearing_limits = options.bearing_limits.clone();
@@ -5272,7 +5452,7 @@ impl ReliefWorldPipeline {
         let seat_workers = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(1)
-            .clamp(1, 6);
+            .clamp(1, 12);
         let seat_outcomes: Vec<_> = if seat_workers <= 1 || bld_slice.len() < 16 {
             bld_slice.iter().map(solve_one).collect()
         } else {
@@ -5312,14 +5492,16 @@ impl ReliefWorldPipeline {
             urban_blocks.digest = super::parcels::urban_blocks::compute_solution_digest(&urban_blocks);
             urban_blocks.digest_hex = digest_to_hex(&urban_blocks.digest);
         }
+        let t_v7_seats = Instant::now();
         // The final profile includes any revised setbacks and entrance orientations.
-        let visibility_report = evaluate_blocks_visibility(
+        let visibility_report = evaluate_blocks_visibility_parallel(
             &urban_blocks,
             &blocks_plan,
             &grading_plan,
             &cameras,
             &vis_ctx,
         )?;
+        let t_v7_vis = Instant::now();
 
         if is_capital_corridor {
             urban_blocks.visibility_report = Some(visibility_report.clone());
@@ -5421,6 +5603,7 @@ impl ReliefWorldPipeline {
                 (structs, links, sup_rep, arc_rep)
             };
 
+        let t_v7_cit = Instant::now();
         // 9. 5-Band Canopy Patches & Spatial Exclusion Masks (`WP-070-N`).
         let metrics_catalog =
             HabitatAssetMetricsCatalog::embedded_v06().merged_with_composition(&canonical_spec)?;
@@ -5489,46 +5672,98 @@ impl ReliefWorldPipeline {
                 .or_insert_with(|| st.clone());
         }
         let merged_street_frontages: Vec<_> = all_street_frontages_map.into_values().collect();
-        let grading_query_adapter = GradingSurfaceQueryAdapter {
-            grading: &grading_plan,
-            protected: &merged_protected,
-        };
-        let mut world_ctx = CommunityWorldContext::from_composition_and_plan(
-            &canonical_spec,
-            &self.plan,
-            &grading_query_adapter,
-            &macro_field,
-        )
-        .with_streets(&merged_street_frontages)
-        .with_urban_blocks(&blocks_plan.urban_blocks)
-        .with_extra_aabb_exclusions(extra_aabb_exclusions)
-        .with_exclusion_mask(exclusion_mask.clone());
-        if let Some(ref rg) = active_road_graph {
-            world_ctx = world_ctx.with_road_graph(rg);
-        }
+        let grading_query_adapter = GradingSurfaceQueryAdapter::new(&grading_plan, &merged_protected);
 
+        let t_hab_prep = Instant::now();
         let mut sorted_hab_zones: Vec<&super::composition_spec::HabitatCommunitySpec> =
             canonical_spec.habitat_communities.iter().collect();
         sorted_hab_zones.sort_by(|a, b| a.id.cmp(&b.id));
         let mut habitat_communities_v07: Vec<CommunityV07Result> =
             Vec::with_capacity(sorted_hab_zones.len());
         let mut canopy_patches: Vec<CanopyPatch> = Vec::with_capacity(sorted_hab_zones.len() + 4);
-        for zone in sorted_hab_zones {
-            let comm = generate_community_v07(zone, &metrics_catalog, &world_ctx, seed)?;
-            canopy_patches.push(comm.canopy_patch);
-            habitat_communities_v07.push(comm);
+
+        let build_local_world_ctx = || {
+            let mut ctx = CommunityWorldContext::from_composition_and_plan(
+                &canonical_spec,
+                &self.plan,
+                &grading_query_adapter,
+                &macro_field,
+            )
+            .with_streets(&merged_street_frontages)
+            .with_urban_blocks(&blocks_plan.urban_blocks)
+            .with_extra_aabb_exclusions(extra_aabb_exclusions.clone())
+            .with_exclusion_mask(exclusion_mask.clone());
+            if let Some(ref rg) = active_road_graph {
+                ctx = ctx.with_road_graph(rg);
+            }
+            ctx
+        };
+
+        if sorted_hab_zones.len() <= 1 {
+            let world_ctx = build_local_world_ctx();
+            for zone in sorted_hab_zones {
+                let comm = generate_community_v07(zone, &metrics_catalog, &world_ctx, seed)?;
+                canopy_patches.push(comm.canopy_patch);
+                habitat_communities_v07.push(comm);
+            }
+        } else {
+            let zones_ref = &sorted_hab_zones;
+            let metrics_ref = &metrics_catalog;
+            let build_ctx_ref = &build_local_world_ctx;
+            let results: Vec<Result<CommunityV07Result, SiteError>> = std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(zones_ref.len());
+                for &zone in zones_ref {
+                    handles.push(scope.spawn(move || {
+                        let local_ctx = build_ctx_ref();
+                        generate_community_v07(zone, metrics_ref, &local_ctx, seed)
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("habitat community worker panicked"))
+                    .collect()
+            });
+            for res in results {
+                let comm = res?;
+                canopy_patches.push(comm.canopy_patch);
+                habitat_communities_v07.push(comm);
+            }
         }
+        let t_hab_comm = Instant::now();
 
         let mut geological_outcrops: Vec<HabitatInstance> = Vec::new();
-        for rf in &canonical_spec.rock_formations {
-            geological_outcrops.extend(place_geological_outcrops(
-                rf,
-                &metrics_catalog,
-                &world_ctx,
-                seed,
-            ));
+        if canonical_spec.rock_formations.len() <= 1 {
+            let world_ctx = build_local_world_ctx();
+            for rf in &canonical_spec.rock_formations {
+                geological_outcrops.extend(place_geological_outcrops(
+                    rf,
+                    &metrics_catalog,
+                    &world_ctx,
+                    seed,
+                ));
+            }
+        } else {
+            let metrics_ref = &metrics_catalog;
+            let build_ctx_ref = &build_local_world_ctx;
+            let outcrop_chunks: Vec<Vec<HabitatInstance>> = std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(canonical_spec.rock_formations.len());
+                for rf in &canonical_spec.rock_formations {
+                    handles.push(scope.spawn(move || {
+                        let local_ctx = build_ctx_ref();
+                        place_geological_outcrops(rf, metrics_ref, &local_ctx, seed)
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("rock outcrop worker panicked"))
+                    .collect()
+            });
+            for chunk in outcrop_chunks {
+                geological_outcrops.extend(chunk);
+            }
         }
         geological_outcrops.sort_by(|a, b| a.instance_id.cmp(&b.instance_id));
+        let t_hab_outcrops = Instant::now();
         let road_boulder_intrusions = count_road_boulder_intrusions(
             habitat_communities_v07.iter().map(|community| &community.base),
             &geological_outcrops,
@@ -5536,6 +5771,7 @@ impl ReliefWorldPipeline {
             &climbing_streets,
             &metrics_catalog,
         );
+        let t_hab_boulder = Instant::now();
 
         // 10. Geological Ridge Skeleton (`WP-070-Q` `sample_ridge_system` + ridge `CanopyPatch`es).
         let ridge_coords = if options.ridge_anchor_coords_xz.is_empty() {
@@ -5572,6 +5808,7 @@ impl ReliefWorldPipeline {
             }
         }
 
+        let t_hab_ridge = Instant::now();
         // 11. Unified `WP-070-H` `encode_surface` / `encode_ground_cover` material channel audit.
         let surface_channel_probes = build_v7_surface_channel_probes(
             &grading_plan,
@@ -5636,6 +5873,28 @@ impl ReliefWorldPipeline {
             entity_anchors,
         )?;
 
+        let t_v7_end = Instant::now();
+        if prof_v7 {
+            eprintln!(
+                "RUST_2E_SUB wf={:.1}ms halo={:.1}ms grade1={:.1}ms wdom={:.1}ms cw_grade2={:.1}ms seats={:.1}ms vis={:.1}ms bg_cit={:.1}ms hab_tail={:.1}ms (prep={:.1} comm={:.1} out={:.1} bld={:.1} rdg={:.1} tail={:.1}) total={:.1}ms",
+                (t_v7_wf - t_v7_0).as_secs_f64() * 1000.0,
+                (t_v7_halo - t_v7_wf).as_secs_f64() * 1000.0,
+                (t_v7_grade1 - t_v7_halo).as_secs_f64() * 1000.0,
+                (t_v7_wdom - t_v7_grade1).as_secs_f64() * 1000.0,
+                (t_v7_cw - t_v7_wdom).as_secs_f64() * 1000.0,
+                (t_v7_seats - t_v7_cw).as_secs_f64() * 1000.0,
+                (t_v7_vis - t_v7_seats).as_secs_f64() * 1000.0,
+                (t_v7_cit - t_v7_vis).as_secs_f64() * 1000.0,
+                (t_v7_end - t_v7_cit).as_secs_f64() * 1000.0,
+                (t_hab_prep - t_v7_cit).as_secs_f64() * 1000.0,
+                (t_hab_comm - t_hab_prep).as_secs_f64() * 1000.0,
+                (t_hab_outcrops - t_hab_comm).as_secs_f64() * 1000.0,
+                (t_hab_boulder - t_hab_outcrops).as_secs_f64() * 1000.0,
+                (t_hab_ridge - t_hab_boulder).as_secs_f64() * 1000.0,
+                (t_v7_end - t_hab_ridge).as_secs_f64() * 1000.0,
+                (t_v7_end - t_v7_0).as_secs_f64() * 1000.0,
+            );
+        }
         // 15. Summary Metrics & Master Canonical SHA-256 Digest.
         let primary_h3_metrics = visibility_report
             .camera_reports
@@ -5914,7 +6173,15 @@ impl ReliefWorldPipeline {
         let get_col = |tx, tz, lod| {
             self.get_or_build_column_tile(tx, tz, lod, rev, &edits, active_sol.as_deref())
         };
-        let center = get_col(tile_x, tile_z, clamped_lod);
+        let center_entry = self.get_or_build_column_entry(
+            tile_x,
+            tile_z,
+            clamped_lod,
+            rev,
+            &edits,
+            active_sol.as_deref(),
+        );
+        let center = Arc::clone(&center_entry.tile);
         let west_same = get_col(tile_x - 1, tile_z, clamped_lod);
         let east_same = get_col(tile_x + 1, tile_z, clamped_lod);
         let north_same = get_col(tile_x, tile_z - 1, clamped_lod);
@@ -5927,24 +6194,21 @@ impl ReliefWorldPipeline {
         );
 
         let macro_ws = self.macro_watershed_for_world(tile_cx, tile_cz);
-        let mut base_pkt = if let Some(ref rf) = self.rock_formations {
-            let mat_cb = make_mesher_material_callback_with_rock_formations(
-                &self.field,
-                Some(&macro_ws.tile),
-                Some(rf.as_ref()),
-            );
-            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
-        } else if let Some(ref sol) = active_sol {
-            let mat_cb = make_mesher_material_callback_with_rock_formations(
-                &self.field,
-                Some(&macro_ws.tile),
-                Some(&sol.rock_formations),
-            );
-            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
-        } else {
-            let mat_cb = make_mesher_material_callback(&self.field, Some(&macro_ws.tile));
-            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
-        };
+        let active_rf = self
+            .rock_formations
+            .as_deref()
+            .or_else(|| active_sol.as_deref().map(|sol| &sol.rock_formations));
+        let mut base_pkt = mesh_tile_with_surface_grid(
+            center.as_ref(),
+            clamped_lod,
+            &neighbors,
+            Some(center_entry.macro_grid.as_ref()),
+            &self.field,
+            Some(&macro_ws.tile),
+            active_rf,
+            MesherOptions::default(),
+        )
+        .0;
 
         let edge_specs = [
             (TileEdge::West, tile_x - 1, tile_z, resolved_nbrs[0]),
@@ -7029,6 +7293,21 @@ fn build_fallback_citadel_support_model(
 struct GradingSurfaceQueryAdapter<'a> {
     grading: &'a GradingPlan,
     protected: &'a [ProtectedVolume],
+    protected_aabbs: Vec<[f64; 4]>,
+}
+
+impl<'a> GradingSurfaceQueryAdapter<'a> {
+    fn new(grading: &'a GradingPlan, protected: &'a [ProtectedVolume]) -> Self {
+        let protected_aabbs = protected
+            .iter()
+            .map(|pv| pv.geometry.bounds_xz(pv.clearance_m))
+            .collect();
+        Self {
+            grading,
+            protected,
+            protected_aabbs,
+        }
+    }
 }
 
 impl SurfaceQuery for GradingSurfaceQueryAdapter<'_> {
@@ -7120,7 +7399,13 @@ impl SurfaceQuery for GradingSurfaceQueryAdapter<'_> {
     }
 
     fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
-        self.protected.iter().any(|pv| pv.contains_point(x, y, z))
+        self.protected
+            .iter()
+            .zip(&self.protected_aabbs)
+            .any(|(pv, b)| {
+                !(x < b[0] - 1e-9 || x > b[2] + 1e-9 || z < b[1] - 1e-9 || z > b[3] + 1e-9)
+                    && pv.contains_point(x, y, z)
+            })
     }
 }
 
@@ -7697,4 +7982,166 @@ fn compute_site_solution_v7_digest(
     }
     h.update(sol.migration_report.digest_hex.as_bytes());
     h.finalize()
+}
+
+#[cfg(test)]
+mod tile_stream_perf_tests {
+    use super::*;
+
+    #[test]
+    fn greyharbor_tile_packet_and_sample_support_determinism_and_perf() {
+        let plan = parse_relief_site_plan_json(include_str!(
+            "../../../../godot/data/capital_relief_v05.json"
+        ))
+        .unwrap();
+        let spec = CompositionSpec::from_json_str(include_str!(
+            "../../../../godot/data/capital_composition_v06.json"
+        ))
+        .unwrap();
+
+        let pipe = ReliefWorldPipeline::new_with_world_landforms(20261221, plan, true).unwrap();
+        let site = pipe
+            .solve_site_v7(
+                &spec,
+                &SiteOptions {
+                    strict_all_building_seats: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        pipe.install_site_v7(Arc::new(site)).unwrap();
+
+        // 1. 9 build_tile_packet calls (3x3 around Greyharbor spawn (-324, -468), LOD 0 center + LOD 1 ring).
+        let (cx, cz) = world_xz_to_tile(-324.0, -468.0);
+        let t_tiles0 = Instant::now();
+        let mut tile_digests = Vec::with_capacity(9);
+        let mut tile_tris = Vec::with_capacity(9);
+        for dz in -1..=1 {
+            for dx in -1..=1 {
+                let tx = cx + dx;
+                let tz = cz + dz;
+                let lod = if dx == 0 && dz == 0 { 0 } else { 1 };
+                let nbrs = if lod == 0 {
+                    NeighborLods {
+                        west: Some(1),
+                        east: Some(1),
+                        north: Some(1),
+                        south: Some(1),
+                    }
+                } else {
+                    NeighborLods::same(lod)
+                };
+                let out = pipe.build_tile_packet_with_timing(tx, tz, lod, nbrs);
+                tile_digests.push((tx, tz, lod, digest_to_hex(&out.packet.digest)));
+                tile_tris.push(out.packet.indices.len() / 3);
+            }
+        }
+        let tiles_cold_ms = t_tiles0.elapsed().as_secs_f64() * 1000.0;
+
+        // Also test a 3x3 all-LOD-0 batch on a fresh pipeline (stress-tests full LOD-0 column + mesher!).
+        let plan2 = parse_relief_site_plan_json(include_str!(
+            "../../../../godot/data/capital_relief_v05.json"
+        ))
+        .unwrap();
+        let pipe_l0 = ReliefWorldPipeline::new_with_world_landforms(20261221, plan2, true).unwrap();
+        let site2 = pipe_l0
+            .solve_site_v7(
+                &spec,
+                &SiteOptions {
+                    strict_all_building_seats: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        pipe_l0.install_site_v7(Arc::new(site2)).unwrap();
+        let t_l0 = Instant::now();
+        let mut l0_hash = Sha256::new();
+        for dz in -1..=1 {
+            for dx in -1..=1 {
+                let out = pipe_l0.build_tile_packet_with_timing(
+                    cx + dx,
+                    cz + dz,
+                    0,
+                    NeighborLods::same(0),
+                );
+                l0_hash.update(&out.packet.digest);
+            }
+        }
+        let l0_9tiles_ms = t_l0.elapsed().as_secs_f64() * 1000.0;
+        let l0_combined_hex = digest_to_hex(&l0_hash.finalize());
+
+        // 2. 25 sample_support calls across Greyharbor urban corridors on a fresh pipeline (cold tiles!).
+        let plan3 = parse_relief_site_plan_json(include_str!(
+            "../../../../godot/data/capital_relief_v05.json"
+        ))
+        .unwrap();
+        let pipe_sup = ReliefWorldPipeline::new_with_world_landforms(20261221, plan3, true).unwrap();
+        let site3 = pipe_sup
+            .solve_site_v7(
+                &spec,
+                &SiteOptions {
+                    strict_all_building_seats: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        pipe_sup.install_site_v7(Arc::new(site3)).unwrap();
+
+        let t_sup0 = Instant::now();
+        let mut sup_hash = Sha256::new();
+        let mut hit_count = 0usize;
+        for iz in 0..5 {
+            for ix in 0..5 {
+                let wx = -380.0 + (ix as f64) * 55.0;
+                let wz = -600.0 + (iz as f64) * 55.0;
+                let hit = pipe_sup.sample_support(wx, 180.0, wz, 220.0, 1.8);
+                if let Some(h) = hit {
+                    hit_count += 1;
+                    sup_hash.update(&[1]);
+                    sup_hash.update(&h.y_q.0.to_le_bytes());
+                    sup_hash.update(&h.span_index.to_le_bytes());
+                    sup_hash.update(&h.material.0.to_le_bytes());
+                    sup_hash.update(&h.owner_id.to_le_bytes());
+                    sup_hash.update(&h.flags.to_le_bytes());
+                    sup_hash.update(&h.clearance_above_q.0.to_le_bytes());
+                } else {
+                    sup_hash.update(&[0]);
+                }
+            }
+        }
+        let sup_cold_ms = t_sup0.elapsed().as_secs_f64() * 1000.0;
+        let sup_hex = digest_to_hex(&sup_hash.finalize());
+
+        let mut mixed_hash = Sha256::new();
+        for (_, _, _, hex) in &tile_digests {
+            mixed_hash.update(hex.as_bytes());
+        }
+        let mixed_hex = digest_to_hex(&mixed_hash.finalize());
+
+        eprintln!(
+            "PERF_BENCH_TILE_STREAM mixed_9tiles={:.1}ms l0_9tiles={:.1}ms sample_support_25={:.1}ms (hits={})",
+            tiles_cold_ms, l0_9tiles_ms, sup_cold_ms, hit_count
+        );
+        eprintln!(
+            "PERF_BENCH_DIGESTS mixed_9={mixed_hex} l0_9={l0_combined_hex} sup_25={sup_hex}"
+        );
+        assert_eq!(tile_digests.len(), 9);
+        assert!(hit_count >= 20, "expected >=20 support hits across Greyharbor, got {hit_count}");
+        // Bit-exact SHA-256 golden digests captured prior to Part 2 streaming/support optimization:
+        assert_eq!(
+            mixed_hex,
+            "22df37c815cd8b2f7593140dcf7c192e11e6651b25c8d514e2b0c6fa5741e8dc",
+            "mixed_9tiles MeshPacket SHA-256 digest drifted!"
+        );
+        assert_eq!(
+            l0_combined_hex,
+            "2b4b17b6e26a2844e22545e0b7788c0ab0ee4909d493eabe69619bb34b2ad710",
+            "l0_9tiles MeshPacket SHA-256 digest drifted!"
+        );
+        assert_eq!(
+            sup_hex,
+            "47716b37bd9ca976b500a0d3caf90c8af5148b46e8de77a802a74ab650cc7650",
+            "sample_support_25 SHA-256 digest drifted!"
+        );
+    }
 }

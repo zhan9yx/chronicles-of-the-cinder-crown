@@ -1398,7 +1398,7 @@ fn collect_underpass_corridors(
         for k in 0..=steps {
             let t = 0.20 + 0.60 * (k as f64) / (steps as f64);
             let p = sample_polyline_q(&edge.waypoints_q, t * total_len);
-            let ground_y = field.sample_macro(p[0], p[2]).elevation;
+            let ground_y = field.sample_elevation_m(p[0], p[2]);
             let soffit_y = p[1] - BRIDGE_DECK_THICKNESS_Q.to_meters();
             if soffit_y - ground_y >= MIN_PEDESTRIAN_CLEARANCE_Q.to_meters() {
                 span_pts.push([p[0], ground_y, p[2]]);
@@ -1484,7 +1484,7 @@ fn is_elevated_bridge_edge(
         return false;
     }
     let mid = sample_polyline_q(&edge.waypoints_q, 0.5 * total_len);
-    let ground_y = field.sample_macro(mid[0], mid[2]).elevation;
+    let ground_y = field.sample_elevation_m(mid[0], mid[2]);
     if mid[1] - ground_y >= BRIDGE_ELEVATED_CLEARANCE_M {
         return true;
     }
@@ -1673,7 +1673,7 @@ fn build_parcel_retaining_runs(
             // Check 2: Adjacent street across this edge.
             let street_y = find_adjacent_street_y([ox, oz], p_y, all_edges);
             // Check 3: Natural ground outside.
-            let nat_y = field.sample_macro(ox, oz).elevation;
+            let nat_y = field.sample_elevation_m(ox, oz);
 
             if let Some(ny) = nbr_y {
                 let drop = p_y - ny;
@@ -1944,7 +1944,7 @@ fn build_street_retaining_runs(
                 continue;
             }
 
-            let ground_y = field.sample_macro(wx, wz).elevation;
+            let ground_y = field.sample_elevation_m(wx, wz);
             let down_drop = p[1] - ground_y;
             let up_cut = ground_y - p[1];
             let sharp = polyline_is_sharp_bend(&dense_2d, i);
@@ -2101,7 +2101,7 @@ fn build_bridge_abutment_runs(
                 let lat = half_w + 0.5 + 0.65 * splay_t;
                 let wx = cp[0] + nx * lat * sign;
                 let wz = cp[2] + nz * lat * sign;
-                let ground_y = field.sample_macro(wx, wz).elevation;
+                let ground_y = field.sample_elevation_m(wx, wz);
                 let drop_m = (cp[1] - ground_y).max(1.2);
                 let base_y = ground_y.min(cp[1] - 1.2) - embed_m;
                 samples.push(WallProfileSample {
@@ -2405,7 +2405,7 @@ fn sample_effective_surface(
             }
         }
     }
-    field.sample_macro(x, z).elevation
+    field.sample_elevation_m(x, z)
 }
 
 fn resolve_retaining_material(key: &str) -> ReliefMaterialId {

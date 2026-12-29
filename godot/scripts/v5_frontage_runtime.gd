@@ -274,11 +274,19 @@ const DISTRICT_POLICIES: Dictionary = {
 	},
 }
 
+static var _static_catalog_defaults: Dictionary = {}
+static var _static_meta_sidecar_cache: Dictionary = {}
+
 var _catalog_cache: Dictionary = {}
 var _mesh_cache: Dictionary = {}
 var _material_cache: Dictionary = {}
 var _last_solution: Dictionary = {}
 var _last_mount_report: Dictionary = {}
+
+
+static func clear_static_cache() -> void:
+	_static_catalog_defaults.clear()
+	_static_meta_sidecar_cache.clear()
 
 
 func clear_caches() -> void:
@@ -333,7 +341,7 @@ func load_catalog_assets(
 			if not aid.is_empty():
 				sidecar_by_id[aid] = sc
 
-	var raw_by_id: Dictionary = _catalog_cache.duplicate(true)
+	var raw_by_id: Dictionary = _catalog_cache.duplicate(false)
 	for env_v: Variant in extra_envelopes:
 		if env_v is Dictionary:
 			var env: Dictionary = env_v as Dictionary
@@ -351,15 +359,25 @@ func load_catalog_assets(
 				"meta_path": str(env.get("metaRelPath", env.get("meta_path", ""))),
 			}
 
-	var resolved: Dictionary = {}
 	var sorted_ids: Array = raw_by_id.keys()
 	sorted_ids.sort()
+
+	var is_real_hydrator: bool = hydrator is SeedAssetHydrator
+	if is_real_hydrator:
+		_prewarm_meta_sidecar_cache_parallel(sorted_ids, raw_by_id, sidecar_by_id)
+
+	var resolved: Dictionary = {}
 	for aid_v: Variant in sorted_ids:
 		var aid: String = str(aid_v)
 		var base: Dictionary = raw_by_id[aid] as Dictionary
 		var sc: Dictionary = {}
 		if sidecar_by_id.has(aid):
 			sc = sidecar_by_id[aid] as Dictionary
+		elif is_real_hydrator:
+			var mpath: String = _normalize_res_meta_path(aid, str(base.get("meta_path", "")))
+			var cached_sc: Variant = _static_meta_sidecar_cache.get(mpath, null)
+			if cached_sc is Dictionary and not (cached_sc as Dictionary).is_empty():
+				sc = cached_sc as Dictionary
 		elif hydrator != null and hydrator.has_method("get_formal_asset_metadata"):
 			var formal_meta: Variant = hydrator.call("get_formal_asset_metadata", aid)
 			if formal_meta is Dictionary and _has_any_sidecar_field(formal_meta as Dictionary):
@@ -370,7 +388,81 @@ func load_catalog_assets(
 	return resolved
 
 
+static func _normalize_res_meta_path(aid: String, raw_meta_path: String) -> String:
+	var mp: String = raw_meta_path.strip_edges()
+	if mp.is_empty():
+		return "res://assets/catalog/%s.meta.json" % aid
+	if mp.begins_with("res://") or mp.begins_with("user://"):
+		return mp
+	if mp.begins_with("godot/"):
+		return "res://" + mp.substr("godot/".length())
+	return "res://" + mp
+
+
+static func _prewarm_meta_sidecar_cache_parallel(
+	sorted_ids: Array,
+	raw_by_id: Dictionary,
+	sidecar_by_id: Dictionary
+) -> void:
+	var to_scan: Array[String] = []
+	var seen: Dictionary = {}
+	for aid_v: Variant in sorted_ids:
+		var aid: String = str(aid_v)
+		if sidecar_by_id.has(aid):
+			continue
+		var base: Dictionary = raw_by_id[aid] as Dictionary
+		var mp: String = _normalize_res_meta_path(aid, str(base.get("meta_path", "")))
+		if _static_meta_sidecar_cache.has(mp) or seen.has(mp):
+			continue
+		seen[mp] = true
+		to_scan.append(mp)
+	if to_scan.is_empty():
+		return
+	var abs_paths: PackedStringArray = PackedStringArray()
+	abs_paths.resize(to_scan.size())
+	for i: int in range(to_scan.size()):
+		abs_paths[i] = ProjectSettings.globalize_path(to_scan[i])
+	var results: Array = []
+	results.resize(to_scan.size())
+	var worker := func(idx: int) -> void:
+		var abs_p: String = abs_paths[idx]
+		if not FileAccess.file_exists(abs_p):
+			results[idx] = {}
+			return
+		var txt: String = FileAccess.get_file_as_string(abs_p)
+		if txt.is_empty():
+			results[idx] = {}
+			return
+		var maybe_sidecar: bool = (
+			txt.contains("frontageWidthM")
+			or txt.contains("depthM")
+			or txt.contains("storeyHeightsM")
+			or txt.contains("streetNormal")
+			or txt.contains("joinEdges")
+			or txt.contains("entranceSockets")
+			or txt.contains("foundationFootprint")
+			or txt.contains("wallSurfaceBindings")
+			or txt.contains("fixtureSockets")
+			or txt.contains("awningClearanceM")
+		)
+		if not maybe_sidecar:
+			results[idx] = {}
+			return
+		var parsed: Variant = JSON.parse_string(txt)
+		if parsed is Dictionary and _has_any_sidecar_field(parsed as Dictionary):
+			results[idx] = parsed as Dictionary
+		else:
+			results[idx] = {}
+	var gid: int = WorkerThreadPool.add_group_task(worker, to_scan.size(), -1, true, "V5FrontageMetaScan")
+	WorkerThreadPool.wait_for_group_task_completion(gid)
+	for i: int in range(to_scan.size()):
+		_static_meta_sidecar_cache[to_scan[i]] = results[i] as Dictionary if (results[i] is Dictionary) else {}
+
+
 func _load_repo_catalog_defaults() -> void:
+	if not _static_catalog_defaults.is_empty():
+		_catalog_cache = _static_catalog_defaults.duplicate(false)
+		return
 	_catalog_cache.clear()
 	if FileAccess.file_exists(FULL_CATALOG_REGISTRY_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FULL_CATALOG_REGISTRY_PATH))
@@ -439,6 +531,7 @@ func _load_repo_catalog_defaults() -> void:
 						"glb_path": "res://assets/catalog/%s.glb" % aid,
 						"meta_path": "res://assets/catalog/%s.meta.json" % aid,
 					}
+	_static_catalog_defaults = _catalog_cache.duplicate(false)
 
 
 static func _has_any_sidecar_field(d: Dictionary) -> bool:
@@ -650,8 +743,17 @@ static func extract_buildable_spans(
 		var elev1: float = float((elev_v as Array)[1]) if (elev_v is Array and (elev_v as Array).size() >= 2) else elev0
 
 		var pts: Array[Vector2] = []
+		var st_min_x: float = INF
+		var st_max_x: float = -INF
+		var st_min_z: float = INF
+		var st_max_z: float = -INF
 		for p_v: Variant in (poly_v as Array):
-			pts.append(_parse_vec2(p_v))
+			var pv: Vector2 = _parse_vec2(p_v)
+			pts.append(pv)
+			st_min_x = minf(st_min_x, pv.x)
+			st_max_x = maxf(st_max_x, pv.x)
+			st_min_z = minf(st_min_z, pv.y)
+			st_max_z = maxf(st_max_z, pv.y)
 		var segs: Array[Dictionary] = []
 		var s_acc: float = 0.0
 		for si: int in range(pts.size() - 1):
@@ -687,6 +789,10 @@ static func extract_buildable_spans(
 			"segments": segs,
 			"total_len": s_acc,
 			"polyline_v2": pts,
+			"aabb_min_x": st_min_x,
+			"aabb_max_x": st_max_x,
+			"aabb_min_z": st_min_z,
+			"aabb_max_z": st_max_z,
 		})
 
 	normalized_streets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -981,11 +1087,15 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 	if streets.is_empty():
 		return {"ok": false, "error": "empty_streets"}
 
+	var prof_fr: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_fr_0: int = Time.get_ticks_usec()
 	var assets: Dictionary = load_catalog_assets(extra_envelopes, sidecars, hydrator)
+	var t_fr_cat: int = Time.get_ticks_usec()
 	if assets.is_empty():
 		return {"ok": false, "error": "empty_architectural_catalog"}
 
 	var extraction: Dictionary = extract_buildable_spans(streets, exclusions, min_span)
+	var t_fr_ext: int = Time.get_ticks_usec()
 	var spans: Array = extraction["spans"] as Array
 	var norm_streets: Array = extraction["normalized_streets"] as Array
 
@@ -1022,12 +1132,21 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 
 	var global_seq: int = 0
 	var deferred_rear: Array[Dictionary] = []
+	var obb_by_pid: Dictionary = {}
+	var primary_placed_records: Array[Dictionary] = []
+	var span_pools_cache: Dictionary = {}
+	var sorted_asset_keys: Array = assets.keys()
+	sorted_asset_keys.sort()
 
 	for sp_idx: int in span_order:
 		var span: Dictionary = spans[sp_idx] as Dictionary
 		var pol: Dictionary = policy_for(str(span["archetype"]))
 		var span_hash: int = _hash_str("%d|%s|%s" % [world_seed, region_id, str(span["span_id"])])
-		var pools: Dictionary = _build_span_pools(assets, pol, float(span["available_depth_m"]))
+		var pool_key: String = "%s|%.2f" % [str(span["archetype"]), float(span["available_depth_m"])]
+		var pools: Dictionary = span_pools_cache.get(pool_key, {}) as Dictionary
+		if pools.is_empty():
+			pools = _build_span_pools(assets, pol, float(span["available_depth_m"]), sorted_asset_keys)
+			span_pools_cache[pool_key] = pools
 		var corner_pool: Array = pools["corner"] as Array
 		var main_pool: Array = pools["main"] as Array
 		var conn_pool: Array = pools["conn"] as Array
@@ -1037,14 +1156,20 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 
 		# Project already-placed corner buildings from intersecting streets onto this span!
 		var pre_occ: Array[Dictionary] = []
-		for p: Dictionary in placements:
-			if str(p["role"]) in ["alley_bridge_arch", "secondary_alley_building", "rear_courtyard_wing"]:
-				continue
-			var obb: Dictionary = _obb_from_quad(p["footprint_xz"] as Array)
-			if obb.is_empty():
+		var sp_b0: Vector2 = _parse_vec2(span["build_line_start_xz"])
+		var sp_b1: Vector2 = _parse_vec2(span["build_line_end_xz"])
+		var sp_pad: float = 22.0
+		var sp_min_x: float = minf(sp_b0.x, sp_b1.x) - sp_pad
+		var sp_max_x: float = maxf(sp_b0.x, sp_b1.x) + sp_pad
+		var sp_min_z: float = minf(sp_b0.y, sp_b1.y) - sp_pad
+		var sp_max_z: float = maxf(sp_b0.y, sp_b1.y) + sp_pad
+		for rec_p: Dictionary in primary_placed_records:
+			var obb: Dictionary = rec_p["obb"] as Dictionary
+			if float(obb["max_x"]) < sp_min_x or float(obb["min_x"]) > sp_max_x or float(obb["max_z"]) < sp_min_z or float(obb["min_z"]) > sp_max_z:
 				continue
 			var proj: Dictionary = _project_obb_onto_span(obb, span, 2.75)
 			if not proj.is_empty():
+				var p: Dictionary = rec_p["placement"] as Dictionary
 				pre_occ.append({
 					"a": float(proj["a"]),
 					"b": float(proj["b"]),
@@ -1102,10 +1227,14 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 					var built: Dictionary = _try_place_building(span, cand, u0, 0.0, "corner_turn_building", sec_n, 0, placed_obbs, placed_doorways, norm_streets, global_seq + 1)
 					if not built.is_empty():
 						global_seq += 1
-						placed_obbs.append(built["obb"] as Dictionary)
+						var b_obb: Dictionary = built["obb"] as Dictionary
+						var b_pl: Dictionary = built["placement"] as Dictionary
+						placed_obbs.append(b_obb)
+						obb_by_pid[str(b_pl["placement_id"])] = b_obb
+						primary_placed_records.append({"placement": b_pl, "obb": b_obb})
 						for nd: Dictionary in (built["new_doors"] as Array):
 							placed_doorways.append(nd)
-						placements.append(built["placement"] as Dictionary)
+						placements.append(b_pl)
 						primary_placed_count += 1
 						end_u = u0
 						break
@@ -1236,12 +1365,15 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 					if not built.is_empty():
 						global_seq += 1
 						var pl: Dictionary = built["placement"] as Dictionary
+						var b_obb: Dictionary = built["obb"] as Dictionary
 						recent_archs.append(str(pl["facade_archetype"]))
 						last_eave = float(pl["eave_y_m"])
 						cur_u += float(cand["frontage_width_m"])
 						cont_run += float(cand["frontage_width_m"])
 						slot_idx += 1
-						placed_obbs.append(built["obb"] as Dictionary)
+						placed_obbs.append(b_obb)
+						obb_by_pid[str(pl["placement_id"])] = b_obb
+						primary_placed_records.append({"placement": pl, "obb": b_obb})
 						for nd: Dictionary in (built["new_doors"] as Array):
 							placed_doorways.append(nd)
 						placements.append(pl)
@@ -1269,19 +1401,29 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 		if tier_s == "rural_outskirts":
 			continue
 		var pol: Dictionary = policy_for(str(span["archetype"]))
-		var pools: Dictionary = _build_span_pools(assets, pol, float(span["available_depth_m"]))
+		var pool_key_1b: String = "%s|%.2f" % [str(span["archetype"]), float(span["available_depth_m"])]
+		var pools: Dictionary = span_pools_cache.get(pool_key_1b, {}) as Dictionary
+		if pools.is_empty():
+			pools = _build_span_pools(assets, pol, float(span["available_depth_m"]), sorted_asset_keys)
+			span_pools_cache[pool_key_1b] = pools
 		var conn_pool: Array = pools["conn"] as Array
 		if conn_pool.is_empty():
 			continue
 		var occ: Array[Dictionary] = []
-		for p: Dictionary in placements:
-			if str(p["role"]) in ["alley_bridge_arch", "secondary_alley_building", "rear_courtyard_wing"]:
+		var sp1b_0: Vector2 = _parse_vec2(span["build_line_start_xz"])
+		var sp1b_1: Vector2 = _parse_vec2(span["build_line_end_xz"])
+		var sp1b_min_x: float = minf(sp1b_0.x, sp1b_1.x) - 22.0
+		var sp1b_max_x: float = maxf(sp1b_0.x, sp1b_1.x) + 22.0
+		var sp1b_min_z: float = minf(sp1b_0.y, sp1b_1.y) - 22.0
+		var sp1b_max_z: float = maxf(sp1b_0.y, sp1b_1.y) + 22.0
+		for rec_p: Dictionary in primary_placed_records:
+			var obb: Dictionary = rec_p["obb"] as Dictionary
+			if float(obb["max_x"]) < sp1b_min_x or float(obb["min_x"]) > sp1b_max_x or float(obb["max_z"]) < sp1b_min_z or float(obb["min_z"]) > sp1b_max_z:
 				continue
-			var obb: Dictionary = _obb_from_quad(p["footprint_xz"] as Array)
-			if not obb.is_empty():
-				var proj: Dictionary = _project_obb_onto_span(obb, span, 2.75)
-				if not proj.is_empty():
-					occ.append({"a": float(proj["a"]), "b": float(proj["b"]), "arch": str(p["facade_archetype"])})
+			var proj: Dictionary = _project_obb_onto_span(obb, span, 2.75)
+			if not proj.is_empty():
+				var p: Dictionary = rec_p["placement"] as Dictionary
+				occ.append({"a": float(proj["a"]), "b": float(proj["b"]), "arch": str(p["facade_archetype"])})
 		for al: Dictionary in planned_alleys:
 			if str(al["span_id"]) == str(span["span_id"]):
 				occ.append({"a": float(al["s_start_m"]), "b": float(al["s_end_m"]), "arch": ""})
@@ -1326,9 +1468,12 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 					if not built.is_empty():
 						global_seq += 1
 						var pl: Dictionary = built["placement"] as Dictionary
+						var b_obb: Dictionary = built["obb"] as Dictionary
 						recent.append(str(pl["facade_archetype"]))
 						gu += fw
-						placed_obbs.append(built["obb"] as Dictionary)
+						placed_obbs.append(b_obb)
+						obb_by_pid[str(pl["placement_id"])] = b_obb
+						primary_placed_records.append({"placement": pl, "obb": b_obb})
 						for nd: Dictionary in (built["new_doors"] as Array):
 							placed_doorways.append(nd)
 						placements.append(pl)
@@ -1344,7 +1489,11 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 			if float(span["available_depth_m"]) < 18.0:
 				continue
 			var pol: Dictionary = policy_for(str(span["archetype"]))
-			var pools: Dictionary = _build_span_pools(assets, pol, float(span["available_depth_m"]))
+			var pool_key_2: String = "%s|%.2f" % [str(span["archetype"]), float(span["available_depth_m"])]
+			var pools: Dictionary = span_pools_cache.get(pool_key_2, {}) as Dictionary
+			if pools.is_empty():
+				pools = _build_span_pools(assets, pol, float(span["available_depth_m"]), sorted_asset_keys)
+				span_pools_cache[pool_key_2] = pools
 			var alley_pool: Array = pools["alley"] as Array
 			if alley_pool.is_empty():
 				continue
@@ -1370,10 +1519,13 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 					var built: Dictionary = _try_place_building(span, cand, float(rs["u"]), inw_off, str(rs["role"]), null, 1, placed_obbs, placed_doorways, norm_streets, global_seq + 1)
 					if not built.is_empty():
 						global_seq += 1
-						placed_obbs.append(built["obb"] as Dictionary)
+						var b_obb: Dictionary = built["obb"] as Dictionary
+						var b_pl: Dictionary = built["placement"] as Dictionary
+						placed_obbs.append(b_obb)
+						obb_by_pid[str(b_pl["placement_id"])] = b_obb
 						for nd: Dictionary in (built["new_doors"] as Array):
 							placed_doorways.append(nd)
-						placements.append(built["placement"] as Dictionary)
+						placements.append(b_pl)
 						break
 
 	placements.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1383,7 +1535,18 @@ func solve_streetwall_frontages(request: Dictionary, hydrator: Object = null) ->
 		return str(a["alley_id"]) < str(b["alley_id"])
 	)
 
-	var metrics: Dictionary = _compute_metrics(spans, placements, planned_alleys, norm_streets, ext_doorways, assets)
+	var t_fr_pack: int = Time.get_ticks_usec()
+	var metrics: Dictionary = _compute_metrics(spans, placements, planned_alleys, norm_streets, ext_doorways, assets, obb_by_pid)
+	var t_fr_met: int = Time.get_ticks_usec()
+	if prof_fr:
+		print("BOOT_2H_FRONTAGE_SOLVE_SUB catalog=%.1fms extract=%.1fms pack=%.1fms metrics=%.1fms spans=%d placements=%d" % [
+			float(t_fr_cat - t_fr_0) / 1000.0,
+			float(t_fr_ext - t_fr_cat) / 1000.0,
+			float(t_fr_pack - t_fr_ext) / 1000.0,
+			float(t_fr_met - t_fr_pack) / 1000.0,
+			spans.size(),
+			placements.size(),
+		])
 	var digest_payload: Array[Dictionary] = []
 	for p: Dictionary in placements:
 		digest_payload.append({
@@ -1591,7 +1754,14 @@ func mount_streetwalls(
 		batch_count += 1
 		total_tris += int(mesh_info["triangles"]) * items.size()
 
+	var prof_frm: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_frm_0: int = Time.get_ticks_usec()
 	var audit: Dictionary = audit_mounted_streetwalls(host, solution)
+	if prof_frm:
+		print("BOOT_2H_FRONTAGE_MOUNT_SUB batches=%d catalog=%d proxy=%d audit=%.1fms" % [
+			batch_count, hydrated_catalog_batches, articulated_proxy_batches,
+			float(Time.get_ticks_usec() - t_frm_0) / 1000.0
+		])
 	host.set_meta("v5_frontage_audit", audit)
 
 	_last_mount_report = {
@@ -1859,7 +2029,7 @@ static func _count_mesh_tris(mesh: Mesh) -> int:
 # 6. Internal Geometry, Collision, Packing & Metrics Helpers
 # ============================================================================
 
-static func _build_span_pools(assets: Dictionary, pol: Dictionary, avail_depth_m: float) -> Dictionary:
+static func _build_span_pools(assets: Dictionary, pol: Dictionary, avail_depth_m: float, pre_sorted_keys: Array = []) -> Dictionary:
 	var corner: Array[Dictionary] = []
 	var main: Array[Dictionary] = []
 	var conn: Array[Dictionary] = []
@@ -1897,8 +2067,10 @@ static func _build_span_pools(assets: Dictionary, pol: Dictionary, avail_depth_m
 			bridge.append(assets[aid] as Dictionary)
 			seen_b[aid] = true
 
-	var keys: Array = assets.keys()
-	keys.sort()
+	var keys: Array = pre_sorted_keys
+	if keys.is_empty():
+		keys = assets.keys()
+		keys.sort()
 	for kv: Variant in keys:
 		var aid: String = str(kv)
 		var a: Dictionary = assets[aid] as Dictionary
@@ -1954,13 +2126,23 @@ static func _try_place_building(
 	var ctr: Vector2 = bstart + tan_v * center_u + inw_v * center_v
 	var obb: Dictionary = _make_obb(ctr, tan_v, inw_v, fw, dd)
 
+	var obb_min_x: float = float(obb["min_x"])
+	var obb_max_x: float = float(obb["max_x"])
+	var obb_min_z: float = float(obb["min_z"])
+	var obb_max_z: float = float(obb["max_z"])
 	for existing: Dictionary in placed_obbs:
+		if float(existing["max_x"]) + OBB_OVERLAP_EPS_M < obb_min_x or float(existing["min_x"]) - OBB_OVERLAP_EPS_M > obb_max_x or float(existing["max_z"]) + OBB_OVERLAP_EPS_M < obb_min_z or float(existing["min_z"]) - OBB_OVERLAP_EPS_M > obb_max_z:
+			continue
 		if _obb_overlaps(obb, existing, OBB_OVERLAP_EPS_M):
 			return {}
 	if not _obb_clears_all_streets(obb, norm_streets):
 		return {}
 	for dw: Dictionary in placed_doorways:
-		if _point_to_obb_dist(dw["pt"] as Vector2, obb) < float(dw["r"]) - 0.001:
+		var dpt: Vector2 = dw["pt"] as Vector2
+		var dr: float = float(dw["r"])
+		if dpt.x + dr < obb_min_x or dpt.x - dr > obb_max_x or dpt.y + dr < obb_min_z or dpt.y - dr > obb_max_z:
+			continue
+		if _point_to_obb_dist(dpt, obb) < dr - 0.001:
 			return {}
 
 	var frac: float = clampf(center_u / maxf(float(span["length_m"]), 0.0001), 0.0, 1.0)
@@ -1979,6 +2161,8 @@ static func _try_place_building(
 		var wy: float = floor_y + float(lp[1])
 		var apron: Vector2 = wp2 + out_v * 0.85
 		for existing: Dictionary in placed_obbs:
+			if apron.x + 0.75 < float(existing["min_x"]) or apron.x - 0.75 > float(existing["max_x"]) or apron.y + 0.75 < float(existing["min_z"]) or apron.y - 0.75 > float(existing["max_z"]):
+				continue
 			if _point_to_obb_dist(apron, existing) < 0.75:
 				return {}
 		ent_world.append([wp2.x, wy, wp2.y])
@@ -2128,7 +2312,8 @@ static func _compute_metrics(
 	planned_alleys: Array,
 	norm_streets: Array,
 	ext_doorways: Array,
-	assets: Dictionary
+	assets: Dictionary,
+	obb_by_pid: Dictionary = {}
 ) -> Dictionary:
 	var primary_cnt: int = 0
 	var corner_cnt: int = 0
@@ -2175,41 +2360,62 @@ static func _compute_metrics(
 			eave_vals.append(rel_e)
 			eave_bins[int(round(rel_e * 4.0))] = true
 
-		var obb: Dictionary = _obb_from_quad(p["footprint_xz"] as Array)
+		var pid_m: String = str(p.get("placement_id", ""))
+		var obb: Dictionary = obb_by_pid.get(pid_m, {}) as Dictionary
+		if obb.is_empty():
+			obb = _obb_from_quad(p["footprint_xz"] as Array)
+			if not obb.is_empty() and not pid_m.is_empty():
+				obb_by_pid[pid_m] = obb
 		if not obb.is_empty():
+			var o_min_x: float = float(obb["min_x"])
+			var o_max_x: float = float(obb["max_x"])
+			var o_min_z: float = float(obb["min_z"])
+			var o_max_z: float = float(obb["max_z"])
 			if role_s != "alley_bridge_arch":
-				ground_obbs.append({"idx": idx, "obb": obb})
+				var ni_m: Vector2 = _parse_vec2(p["street_normal_xz"])
+				var aprons_m: Array[Vector2] = []
+				for ew_v: Variant in (p["entrance_world_xyz"] as Array):
+					var ew: Array = ew_v as Array
+					aprons_m.append(Vector2(float(ew[0]), float(ew[2])) + ni_m * 0.85)
+				ground_obbs.append({"idx": idx, "obb": obb, "aprons": aprons_m})
 			for st: Dictionary in norm_streets:
+				var sw_off: float = float(st["sidewalk_outer_offset_m"])
+				if st.has("aabb_min_x"):
+					if o_max_x + sw_off < float(st["aabb_min_x"]) or o_min_x - sw_off > float(st["aabb_max_x"]) or o_max_z + sw_off < float(st["aabb_min_z"]) or o_min_z - sw_off > float(st["aabb_max_z"]):
+						continue
 				var min_d: float = _street_min_dist_to_obb(st["polyline_v2"] as Array, obb)
 				if min_d < float(st["carriageway_half_width_m"]) - 0.001:
 					cw_enc += 1
-				if min_d < float(st["sidewalk_outer_offset_m"]) - 0.001:
+				if min_d < sw_off - 0.001:
 					sw_enc += 1
 			if role_s != "alley_bridge_arch":
 				for dw: Dictionary in ext_doorways:
-					if _point_to_obb_dist(dw["pt"] as Vector2, obb) < float(dw["r"]) - 0.01:
+					var dpt: Vector2 = dw["pt"] as Vector2
+					var dr: float = float(dw["r"])
+					if dpt.x + dr < o_min_x or dpt.x - dr > o_max_x or dpt.y + dr < o_min_z or dpt.y - dr > o_max_z:
+						continue
+					if _point_to_obb_dist(dpt, obb) < dr - 0.01:
 						door_obs += 1
 
 	for i: int in range(ground_obbs.size()):
-		var pi: int = int(ground_obbs[i]["idx"])
-		var oi: Dictionary = ground_obbs[i]["obb"] as Dictionary
-		var pli: Dictionary = placements[pi] as Dictionary
-		var ni: Vector2 = _parse_vec2(pli["street_normal_xz"])
+		var gi: Dictionary = ground_obbs[i]
+		var oi: Dictionary = gi["obb"] as Dictionary
+		var aprons_i: Array = gi["aprons"] as Array
+		var imin_x: float = float(oi["min_x"])
+		var imax_x: float = float(oi["max_x"])
+		var imin_z: float = float(oi["min_z"])
+		var imax_z: float = float(oi["max_z"])
 		for j: int in range(i + 1, ground_obbs.size()):
-			var pj: int = int(ground_obbs[j]["idx"])
-			var oj: Dictionary = ground_obbs[j]["obb"] as Dictionary
-			var plj: Dictionary = placements[pj] as Dictionary
-			var nj: Vector2 = _parse_vec2(plj["street_normal_xz"])
+			var gj: Dictionary = ground_obbs[j]
+			var oj: Dictionary = gj["obb"] as Dictionary
+			if float(oj["max_x"]) + 2.5 < imin_x or float(oj["min_x"]) - 2.5 > imax_x or float(oj["max_z"]) + 2.5 < imin_z or float(oj["min_z"]) - 2.5 > imax_z:
+				continue
 			if _obb_overlaps(oi, oj, OBB_OVERLAP_EPS_M):
 				overlaps += 1
-			for ew_v: Variant in (pli["entrance_world_xyz"] as Array):
-				var ew: Array = ew_v as Array
-				var pr: Vector2 = Vector2(float(ew[0]), float(ew[2])) + ni * 0.85
+			for pr: Vector2 in aprons_i:
 				if _point_to_obb_dist(pr, oj) < 0.70:
 					door_obs += 1
-			for ew_v: Variant in (plj["entrance_world_xyz"] as Array):
-				var ew: Array = ew_v as Array
-				var pr: Vector2 = Vector2(float(ew[0]), float(ew[2])) + nj * 0.85
+			for pr: Vector2 in (gj["aprons"] as Array):
 				if _point_to_obb_dist(pr, oi) < 0.70:
 					door_obs += 1
 
@@ -2223,20 +2429,35 @@ static func _compute_metrics(
 	var max_consec: int = 0
 	var per_span: Array[Dictionary] = []
 
+	var primary_metric_recs: Array[Dictionary] = []
+	for p: Dictionary in placements:
+		if str(p["role"]) in ["alley_bridge_arch", "secondary_alley_building", "rear_courtyard_wing"]:
+			continue
+		var obb_pm: Dictionary = obb_by_pid.get(str(p.get("placement_id", "")), {}) as Dictionary
+		if obb_pm.is_empty():
+			obb_pm = _obb_from_quad(p["footprint_xz"] as Array)
+		if not obb_pm.is_empty():
+			primary_metric_recs.append({"p": p, "obb": obb_pm})
+
 	for sp_v: Variant in spans:
 		var span: Dictionary = sp_v as Dictionary
 		var tier: String = classify_tier(str(span["archetype"]), bool(span["is_commercial_main_street"]))
 		var sp_len: float = float(span["length_m"])
 		var raw_ivs: Array[Dictionary] = []
 		var corner_art: bool = false
-		for p: Dictionary in placements:
-			if str(p["role"]) in ["alley_bridge_arch", "secondary_alley_building", "rear_courtyard_wing"]:
-				continue
-			var obb: Dictionary = _obb_from_quad(p["footprint_xz"] as Array)
-			if obb.is_empty():
+		var sp_b0: Vector2 = _parse_vec2(span["build_line_start_xz"])
+		var sp_b1: Vector2 = _parse_vec2(span["build_line_end_xz"])
+		var sp_min_x: float = minf(sp_b0.x, sp_b1.x) - 22.0
+		var sp_max_x: float = maxf(sp_b0.x, sp_b1.x) + 22.0
+		var sp_min_z: float = minf(sp_b0.y, sp_b1.y) - 22.0
+		var sp_max_z: float = maxf(sp_b0.y, sp_b1.y) + 22.0
+		for pm_rec: Dictionary in primary_metric_recs:
+			var obb: Dictionary = pm_rec["obb"] as Dictionary
+			if float(obb["max_x"]) < sp_min_x or float(obb["min_x"]) > sp_max_x or float(obb["max_z"]) < sp_min_z or float(obb["min_z"]) > sp_max_z:
 				continue
 			var proj: Dictionary = _project_obb_onto_span(obb, span, 2.75)
 			if not proj.is_empty():
+				var p: Dictionary = pm_rec["p"] as Dictionary
 				if bool((p["facade_coverage"] as Dictionary).get("dual_frontage_corner", false)):
 					corner_art = true
 				raw_ivs.append({"a": float(proj["a"]), "b": float(proj["b"]), "arch": str(p["facade_archetype"])})
@@ -2377,12 +2598,19 @@ static func _make_obb(center: Vector2, axis_u: Vector2, axis_v: Vector2, w: floa
 	var c1: Vector2 = center + axis_u * hu - axis_v * hv
 	var c2: Vector2 = center + axis_u * hu + axis_v * hv
 	var c3: Vector2 = center - axis_u * hu + axis_v * hv
+	var ex: float = absf(axis_u.x) * hu + absf(axis_v.x) * hv
+	var ez: float = absf(axis_u.y) * hu + absf(axis_v.y) * hv
 	return {
 		"center": center,
 		"axis_u": axis_u,
 		"axis_v": axis_v,
 		"half_u": hu,
 		"half_v": hv,
+		"radius": sqrt(hu * hu + hv * hv),
+		"min_x": center.x - ex,
+		"max_x": center.x + ex,
+		"min_z": center.y - ez,
+		"max_z": center.y + ez,
 		"corners": [c0, c1, c2, c3],
 		"corners_arr": [[c0.x, c0.y], [c1.x, c1.y], [c2.x, c2.y], [c3.x, c3.y]],
 	}
@@ -2401,26 +2629,42 @@ static func _obb_from_quad(quad: Array) -> Dictionary:
 	var d: float = vvec.length()
 	if w <= 0.0001 or d <= 0.0001:
 		return {}
+	var ctr: Vector2 = 0.25 * (p0 + p1 + p2 + p3)
+	var au: Vector2 = uvec / w
+	var av: Vector2 = vvec / d
+	var hu: float = 0.5 * w
+	var hv: float = 0.5 * d
+	var ex: float = absf(au.x) * hu + absf(av.x) * hv
+	var ez: float = absf(au.y) * hu + absf(av.y) * hv
 	return {
-		"center": 0.25 * (p0 + p1 + p2 + p3),
-		"axis_u": uvec / w,
-		"axis_v": vvec / d,
-		"half_u": 0.5 * w,
-		"half_v": 0.5 * d,
+		"center": ctr,
+		"axis_u": au,
+		"axis_v": av,
+		"half_u": hu,
+		"half_v": hv,
+		"radius": sqrt(hu * hu + hv * hv),
+		"min_x": ctr.x - ex,
+		"max_x": ctr.x + ex,
+		"min_z": ctr.y - ez,
+		"max_z": ctr.y + ez,
 		"corners": [p0, p1, p2, p3],
 		"corners_arr": [[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]],
 	}
 
 
 static func _obb_overlaps(a: Dictionary, b: Dictionary, eps: float) -> bool:
+	if float(a["max_x"]) + eps < float(b["min_x"]) or float(a["min_x"]) - eps > float(b["max_x"]) or float(a["max_z"]) + eps < float(b["min_z"]) or float(a["min_z"]) - eps > float(b["max_z"]):
+		return false
 	var ca: Vector2 = a["center"] as Vector2
 	var cb: Vector2 = b["center"] as Vector2
-	var ra: float = sqrt(float(a["half_u"]) * float(a["half_u"]) + float(a["half_v"]) * float(a["half_v"]))
-	var rb: float = sqrt(float(b["half_u"]) * float(b["half_u"]) + float(b["half_v"]) * float(b["half_v"]))
-	if ca.distance_squared_to(cb) > (ra + rb + eps) * (ra + rb + eps):
+	var rsum: float = float(a["radius"]) + float(b["radius"]) + eps
+	if ca.distance_squared_to(cb) > rsum * rsum:
 		return false
-	var axes: Array[Vector2] = [a["axis_u"] as Vector2, a["axis_v"] as Vector2, b["axis_u"] as Vector2, b["axis_v"] as Vector2]
-	for ax: Vector2 in axes:
+	var au: Vector2 = a["axis_u"] as Vector2
+	var av: Vector2 = a["axis_v"] as Vector2
+	var bu: Vector2 = b["axis_u"] as Vector2
+	var bv: Vector2 = b["axis_v"] as Vector2
+	for ax: Vector2 in [au, av, bu, bv]:
 		var pa: Vector2 = _obb_proj(a, ax)
 		var pb: Vector2 = _obb_proj(b, ax)
 		if minf(pa.y, pb.y) - maxf(pa.x, pb.x) <= eps:
@@ -2445,8 +2689,16 @@ static func _point_to_obb_dist(pt: Vector2, obb: Dictionary) -> float:
 
 
 static func _obb_clears_all_streets(obb: Dictionary, norm_streets: Array) -> bool:
+	var o_min_x: float = float(obb["min_x"])
+	var o_max_x: float = float(obb["max_x"])
+	var o_min_z: float = float(obb["min_z"])
+	var o_max_z: float = float(obb["max_z"])
 	for st: Dictionary in norm_streets:
-		if _street_min_dist_to_obb(st["polyline_v2"] as Array, obb) < float(st["sidewalk_outer_offset_m"]) - 0.001:
+		var sw_off: float = float(st["sidewalk_outer_offset_m"])
+		if st.has("aabb_min_x"):
+			if o_max_x + sw_off < float(st["aabb_min_x"]) or o_min_x - sw_off > float(st["aabb_max_x"]) or o_max_z + sw_off < float(st["aabb_min_z"]) or o_min_z - sw_off > float(st["aabb_max_z"]):
+				continue
+		if _street_min_dist_to_obb(st["polyline_v2"] as Array, obb) < sw_off - 0.001:
 			return false
 	return true
 

@@ -24,6 +24,7 @@ signal visual_style_preset_changed(preset_code: String, style_info: Dictionary)
 signal character_appearance_committed(actor_id: String, recipe: Dictionary)
 signal character_equipment_tx_committed(actor_id: String, receipt: Dictionary)
 signal character_zone_lifecycle_changed(zone_id: String, loaded: bool, report: Dictionary)
+signal boot_converged(report: Dictionary)
 
 const QUICKSAVE_DEFAULT_PATH: String = "user://saves/quicksave.json"
 const DEFAULT_WORLD_SEED: int = 20261221
@@ -140,6 +141,7 @@ const PatchStream := preload("res://scripts/seed_surface_patch_streamer.gd")
 const PlayerWardrobe := preload("res://scripts/seed_player_wardrobe.gd")
 const StudioActor := preload("res://scripts/studio_stage_avatar.gd")
 const HuntRuntime = preload("res://scripts/seed_hunt_runtime.gd")
+const BootLoadingOverlayScript = preload("res://scripts/player_ui/boot_loading_overlay.gd")
 
 # ==============================================================================
 # M4-01 World Service Registry Composition (11 Single-Owner Stateful Services)
@@ -183,6 +185,7 @@ var _cleaned_up: bool = false
 var _last_service_tick: int = 0
 var _mounted_wilderness_stamp_chunks: Dictionary = {}
 var _last_wilderness_stamp_sync_sig: int = -1
+var _boot_loading_overlay: CanvasLayer = null
 
 
 func _init() -> void:
@@ -1123,6 +1126,7 @@ func _ready() -> void:
 
 	_v5_init_order_trace.append("generator_version_resolved:%d" % _generator_version)
 	_svc_bootstrap.end_boot_phase("0a_services_configure_activate", m_svc)
+	_mount_boot_loading_overlay()
 
 	var m_rt: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_authoritative_runtime()
@@ -1133,7 +1137,9 @@ func _ready() -> void:
 	_native_visibility.name = "SeedNativeVisibility"
 	add_child(_native_visibility)
 	_svc_bootstrap.end_boot_phase("0b_authoritative_runtime", m_rt)
+	_set_boot_overlay_progress(0.14)
 	_init_world_and_ecology()
+	_set_boot_overlay_progress(0.84)
 	var m_atmo: Dictionary = _svc_bootstrap.start_boot_phase()
 	_init_atmosphere_and_vfx()
 	_svc_bootstrap.end_boot_phase("4a_atmosphere_and_vfx", m_atmo)
@@ -1144,19 +1150,19 @@ func _ready() -> void:
 	var m_hud: Dictionary = _svc_bootstrap.start_boot_phase()
 	_wire_player_and_hud()
 	_svc_bootstrap.end_boot_phase("4c_wire_player_and_hud", m_hud)
-	var m_v04: Dictionary = _svc_bootstrap.start_boot_phase()
-	_init_v04_subsystems()
-	_svc_bootstrap.end_boot_phase("4d_init_v04_subsystems", m_v04)
+	if not _svc_bootstrap.is_progressive_boot_active():
+		var m_v04: Dictionary = _svc_bootstrap.start_boot_phase()
+		_init_v04_subsystems()
+		_svc_bootstrap.end_boot_phase("4d_init_v04_subsystems", m_v04)
 	var m_c2: Dictionary = _svc_bootstrap.start_boot_phase()
 	_finalize_character_v2_boot()
-	_hunt = HuntRuntime.new()
-	_hunt.name = "HuntRuntime"
-	add_child(_hunt)
-	_hunt.bind(self)
+	if not _svc_bootstrap.is_progressive_boot_active():
+		_init_hunt_runtime()
 	_refresh_interaction_magnet_pool()
 	if is_instance_valid(hud):
 		hud.bind_event_sources(self)
 	_svc_bootstrap.end_boot_phase("4e_char_v2_hunt_magnet", m_c2)
+	_set_boot_overlay_progress(0.94)
 	var m_qt: Dictionary = _svc_bootstrap.start_boot_phase()
 	set_quality_tier(_quality_tier)
 	_svc_bootstrap.end_boot_phase("5a_set_quality_tier", m_qt)
@@ -1184,7 +1190,6 @@ func _ready() -> void:
 	if _v5_relief_active:
 		_v5_aerial_cache_dirty = true
 		_sync_v5_aerial_atmosphere(true)
-		_bind_v7_ground_materials_in_scene(_v7_style_preset_code)
 		_sync_live_visual_focus_from_player(true)
 		if _v7_style_preset_code != V07_DEFAULT_STYLE_PRESET:
 			apply_visual_style_preset(_v7_style_preset_code)
@@ -1195,18 +1200,79 @@ func _ready() -> void:
 			hud.show_toast("警告: Rust GDExtension 为 opt-level=0 未优化构建，请用低内存 Release 重编!", 8.0)
 
 	# Release one-off boot PackedScenes already mounted in SceneTree to cap steady-state RAM.
-	if _hydrator != null and _hydrator.has_method("trim_lru_to"):
-		_hydrator.call("trim_lru_to", 48)
+	# In progressive mode, defer LRU trim until full convergence (5d) so deferred 2h/3b/3e reuse cached scenes!
+	if not _svc_bootstrap.is_progressive_boot_active():
+		if _hydrator != null and _hydrator.has_method("trim_lru_to"):
+			_hydrator.call("trim_lru_to", 48)
 
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
 	_player_input_enabled = true
 	_svc_clock.mark_ready_frame()
 	_v5_init_order_trace.append("player_input_enabled")
+	_set_boot_overlay_progress(1.0)
+	_dismiss_boot_loading_overlay(_is_headless)
 	_svc_bootstrap.end_boot_phase("5c_aerial_ground_hud_finalize", m_v5f)
 	_svc_bootstrap.finish_boot_profiling()
 
 	_maybe_autostart_direct_visual_tour_v7()
+
+
+func _resolve_boot_location_title() -> String:
+	var raw_title: String = str(_launch_config.get("loading_location_title", "")).strip_edges()
+	if not raw_title.is_empty():
+		return raw_title
+	return "灰港"
+
+
+func _mount_boot_loading_overlay() -> void:
+	if _boot_loading_overlay != null and is_instance_valid(_boot_loading_overlay):
+		return
+	var inst: Variant = BootLoadingOverlayScript.new()
+	if inst is CanvasLayer:
+		_boot_loading_overlay = inst as CanvasLayer
+		add_child(_boot_loading_overlay)
+		if _boot_loading_overlay.has_method("show_loading"):
+			_boot_loading_overlay.call("show_loading", _resolve_boot_location_title(), 0.08)
+
+
+func _set_boot_overlay_progress(progress_01: float) -> void:
+	if _boot_loading_overlay != null and is_instance_valid(_boot_loading_overlay) and _boot_loading_overlay.has_method("set_progress"):
+		_boot_loading_overlay.call("set_progress", progress_01)
+
+
+func _dismiss_boot_loading_overlay(immediate: bool = false) -> void:
+	if _boot_loading_overlay != null and is_instance_valid(_boot_loading_overlay) and _boot_loading_overlay.has_method("dismiss"):
+		_boot_loading_overlay.call("dismiss", immediate)
+
+
+func get_boot_loading_overlay() -> CanvasLayer:
+	return _boot_loading_overlay
+
+
+func is_boot_converged() -> bool:
+	return _svc_bootstrap.is_boot_converged()
+
+
+func get_boot_streaming_progress() -> float:
+	return _svc_bootstrap.get_boot_streaming_progress()
+
+
+func get_boot_streaming_status() -> Dictionary:
+	return _svc_bootstrap.get_boot_streaming_status()
+
+
+func flush_pending_boot_work() -> Dictionary:
+	return _svc_bootstrap.flush_pending_boot_work()
+
+
+func _init_hunt_runtime() -> void:
+	if _hunt != null and is_instance_valid(_hunt):
+		return
+	_hunt = HuntRuntime.new()
+	_hunt.name = "HuntRuntime"
+	add_child(_hunt)
+	_hunt.bind(self)
 
 
 func _exit_tree() -> void:
@@ -1239,6 +1305,14 @@ func cleanup() -> void:
 	_last_wilderness_stamp_sync_sig = -1
 	if _world_service_registry != null:
 		_world_service_registry.shutdown_all()
+
+	if _boot_loading_overlay != null and is_instance_valid(_boot_loading_overlay):
+		if _boot_loading_overlay.has_method("cleanup"):
+			_boot_loading_overlay.call("cleanup")
+		if _boot_loading_overlay.get_parent() != null:
+			_boot_loading_overlay.get_parent().remove_child(_boot_loading_overlay)
+		_boot_loading_overlay.free()
+	_boot_loading_overlay = null
 
 	if _services_root != null and is_instance_valid(_services_root):
 		if _services_root.get_parent() != null:
@@ -1279,6 +1353,8 @@ func cleanup() -> void:
 	StudioSites.clear_static_cache()
 	SeedMountainCity.clear_v6_asset_cache()
 	SeedArcadeBuilder.clear_static_cache()
+	V5FrontageRuntime.clear_static_cache()
+	SeedWorldStream.clear_static_cache()
 	SeedPlinthBuilder.clear_static_cache()
 	SeedAtlasIconHelper.clear_static_cache()
 	AvatarRig.clear_static_cache()
@@ -1347,6 +1423,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	if _cleaned_up:
 		return
+	if not _svc_bootstrap.is_boot_converged():
+		_svc_bootstrap.step_progressive_boot(WorldBootstrap.PROGRESSIVE_BOOT_FRAME_BUDGET_MS)
 	if _v7_visual_tour_active and _v7_native_capture != null and not _v7_visual_tour_external_poll:
 		poll_visual_tour_v7()
 	if _world_paused:
@@ -1382,12 +1460,14 @@ func _process(delta: float) -> void:
 	_step_audio_and_footsteps(delta)
 	_step_dungeon_delve(delta)
 	_step_society_schedules(delta)
+	var boot_ready_for_bg_stream: bool = _svc_bootstrap.is_boot_converged()
 	if is_instance_valid(player):
-		if is_instance_valid(_surface_patches):
+		if boot_ready_for_bg_stream and is_instance_valid(_surface_patches):
 			_surface_patches.update_focus(player.global_position, _quality_tier)
 		if _studio_sites.entered(player.global_position) and is_instance_valid(hud) and not _is_in_dungeon():
 			hud.show_toast("[F4] 使用魔镜", 2.4)
-	_step_prop_dresser_and_wilderness(delta)
+	if boot_ready_for_bg_stream:
+		_step_prop_dresser_and_wilderness(delta)
 	_step_lock_on_hud()
 	_update_environment_and_buffs(delta)
 	_update_hud_live()
@@ -1971,9 +2051,13 @@ func set_world_paused(paused_state: bool) -> void:
 	_svc_clock.set_world_paused(paused_state, atmo_ctrl, weather_vol, _runtime_node)
 
 func quick_save(custom_path: String = "") -> Dictionary:
+	if not is_boot_converged():
+		flush_pending_boot_work()
 	return _svc_save.quick_save(custom_path)
 
 func quick_load(custom_path: String = "") -> Dictionary:
+	if not is_boot_converged():
+		flush_pending_boot_work()
 	return _svc_save.quick_load(custom_path)
 
 func _restore_regional_position(saved: Vector3, revision: int) -> Vector3:

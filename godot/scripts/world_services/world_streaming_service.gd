@@ -221,6 +221,10 @@ var _v7_prepared_site: Dictionary = {}
 var _v7_mount_report: Dictionary = {}
 var _v7_bearing_audit: Dictionary = {}
 var _v7_shoreline_active: bool = false
+var _v7_prepared_for_deferred_mount: bool = false
+var _v6_prepared_for_deferred_mount: bool = false
+var _v5_deferred_support_fn: Callable = Callable()
+var _v5_deferred_outer_prewarm_ids: Array[String] = []
 var _v7_last_focus_xform: Transform3D = Transform3D.IDENTITY
 var _v7_last_focus_fov_deg: float = 60.0
 var _v7_last_focus_vp_size: Vector2i = Vector2i(1280, 720)
@@ -1098,7 +1102,196 @@ func init_world_v4_legacy_stream() -> Variant:
 	return world_layout
 
 
-func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> Variant:
+func collect_v7_prewarm_entry_ids() -> Array[String]:
+	var seen: Dictionary = {}
+	var out: Array[String] = []
+	var push_id := func(raw_v: Variant) -> void:
+		var s: String = str(raw_v).strip_edges()
+		if not s.is_empty() and not seen.has(s):
+			seen[s] = true
+			out.append(s)
+
+	for b_v: Variant in (_v7_site_solution.get("buildings", []) as Array):
+		if b_v is Dictionary:
+			var bd: Dictionary = b_v as Dictionary
+			push_id.call(bd.get("entry_id", bd.get("entryId", "")))
+
+	var comp_pkt: Dictionary = {}
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.has_method("get_composition_packet"):
+		var raw_pkt: Variant = _city_composition_runtime.call("get_composition_packet")
+		if raw_pkt is Dictionary:
+			comp_pkt = raw_pkt as Dictionary
+
+	for b_v2: Variant in (comp_pkt.get("buildings", []) as Array):
+		if b_v2 is Dictionary:
+			var bd2: Dictionary = b_v2 as Dictionary
+			push_id.call(bd2.get("entry_id", bd2.get("entryId", "")))
+
+	var scan_citadel_dict := func(cd: Dictionary) -> void:
+		for s_v: Variant in (cd.get("structures", []) as Array):
+			if s_v is Dictionary:
+				var sd: Dictionary = s_v as Dictionary
+				push_id.call(sd.get("assetId", sd.get("asset_id", "")))
+		for lm_v: Variant in (cd.get("lockedLandmarks", []) as Array):
+			if lm_v is Dictionary:
+				var ld: Dictionary = lm_v as Dictionary
+				push_id.call(ld.get("entryId", ld.get("entry_id", "")))
+		for w_v: Variant in (cd.get("wings", []) as Array):
+			if w_v is Dictionary:
+				var wd: Dictionary = w_v as Dictionary
+				push_id.call(wd.get("assetId", wd.get("asset_id", "")))
+		for t_v: Variant in (cd.get("secondaryTowers", []) as Array):
+			if t_v is Dictionary:
+				var td: Dictionary = t_v as Dictionary
+				push_id.call(td.get("assetId", td.get("asset_id", "")))
+
+	var cit_v: Variant = comp_pkt.get("citadel", null)
+	if cit_v is Dictionary:
+		scan_citadel_dict.call(cit_v as Dictionary)
+		for cl_v: Variant in ((cit_v as Dictionary).get("clusters", []) as Array):
+			if cl_v is Dictionary:
+				scan_citadel_dict.call(cl_v as Dictionary)
+	for cl_v2: Variant in (comp_pkt.get("citadelClusters", []) as Array):
+		if cl_v2 is Dictionary:
+			scan_citadel_dict.call(cl_v2 as Dictionary)
+
+	for sc_v: Variant in _build_v5_building_sidecars():
+		if sc_v is Dictionary:
+			push_id.call((sc_v as Dictionary).get("assetId", ""))
+
+	return out
+
+
+func prewarm_deferred_outer_world_stream_assets() -> void:
+	if _v5_deferred_outer_prewarm_ids.is_empty():
+		return
+	var ids: Array[String] = _v5_deferred_outer_prewarm_ids.duplicate()
+	_v5_deferred_outer_prewarm_ids.clear()
+	if _hydrator != null and _hydrator.has_method("prewarm_assets_parallel"):
+		_hydrator.call("prewarm_assets_parallel", ids)
+
+
+func prewarm_v7_visual_site_assets() -> void:
+	if _hydrator == null or not _hydrator.has_method("prewarm_assets_parallel"):
+		return
+	var ids: Array[String] = collect_v7_prewarm_entry_ids()
+	if not ids.is_empty():
+		_hydrator.call("prewarm_assets_parallel", ids)
+
+
+func mount_v7_visual_site_phase(progressive_mount: bool = false) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var v7_prepared: bool = _v7_prepared_for_deferred_mount
+	var v6_prepared: bool = _v6_prepared_for_deferred_mount
+	_v7_prepared_for_deferred_mount = false
+	_v6_prepared_for_deferred_mount = false
+
+	var prof_2h: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var m_mnt: Dictionary = w._svc_bootstrap.start_boot_phase()
+	var t0: int = Time.get_ticks_usec()
+	var t_pre: int = t0
+	var t_mnt: int = t0
+	var t_aud: int = t0
+	var t_lgt: int = t0
+	if v7_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		prewarm_v7_visual_site_assets()
+		t_pre = Time.get_ticks_usec()
+		_v7_mount_report = _city_composition_runtime.mount_visual_site(_v7_prepared_site)
+		t_mnt = Time.get_ticks_usec()
+		_v7_visual_site_active = bool(_v7_mount_report.get("ok", false)) and _city_composition_runtime.is_mounted()
+		_v6_composition_active = _city_composition_runtime.is_mounted()
+		var sh_rep: Dictionary = _v7_mount_report.get("shoreline_report", {}) as Dictionary if (_v7_mount_report.get("shoreline_report", null) is Dictionary) else {}
+		_v7_shoreline_active = bool(sh_rep.get("ok", false)) and int(sh_rep.get("section_count", 0)) > 0
+		if _v7_visual_site_active or _v6_composition_active:
+			refresh_v07_bearing_audit()
+			t_aud = Time.get_ticks_usec()
+			if w._svc_presentation != null and w._svc_presentation.has_method("register_v5_streetwall_fixture_lights"):
+				w._svc_presentation.register_v5_streetwall_fixture_lights()
+			t_lgt = Time.get_ticks_usec()
+			w._v5_init_order_trace.append("v7_visual_site_mounted:%d" % _v7_site_revision_id)
+		else:
+			t_aud = t_mnt
+			t_lgt = t_mnt
+	elif v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		t_pre = Time.get_ticks_usec()
+		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
+			"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
+			"quality_tier": _quality_tier,
+			"site_revision": maxi(1, _v7_site_revision_id),
+		})
+		t_mnt = Time.get_ticks_usec()
+		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
+		if _v6_composition_active:
+			refresh_v07_bearing_audit()
+			w._v5_init_order_trace.append("v6_city_composition_mounted")
+		t_aud = Time.get_ticks_usec()
+		t_lgt = t_aud
+	if not w._v5_init_order_trace.has("city_and_hydro_nodes_configured"):
+		w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
+	_compact_v7_post_mount_staging()
+	var t_cmp: int = Time.get_ticks_usec()
+	if progressive_mount:
+		var t_pb0: int = Time.get_ticks_usec()
+		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_mounted():
+			if w._harbor_water_mat != null:
+				_city_composition_runtime.bind_water_domain(
+					w._harbor_water_mat,
+					w._waterfall_volume_mat,
+					w._waterfall_volume_mesh,
+					w.waterfall_fog,
+					w._harbor_water_root,
+					_quality_tier,
+					_city_composition_runtime.get_active_lighting_frame(),
+					bool(w._sluice_open)
+				)
+		var t_pb1: int = Time.get_ticks_usec()
+		if bool(w._launch_config.get("enable_greyharbor_masterplan", false)) and _capital_masterplan_root == null:
+			hydrate_greyharbor_masterplan(str(w._launch_config.get("greyharbor_masterplan_path", "")))
+		tag_v7_unified_revision_subsystems()
+		var t_pb2: int = Time.get_ticks_usec()
+		if is_instance_valid(_terrain_streamer):
+			bind_ground_exclusions()
+		var t_pb3: int = Time.get_ticks_usec()
+		_sync_shared_v6_surface_loader(true)
+		w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
+		_sync_shared_v6_surface_loader(false)
+		var t_pb4: int = Time.get_ticks_usec()
+		if prof_2h:
+			print("BOOT_2H_POSTBIND_SUB water=%.1fms tag=%.1fms excl=%.1fms gmat=%.1fms" % [
+				float(t_pb1 - t_pb0) / 1000.0,
+				float(t_pb2 - t_pb1) / 1000.0,
+				float(t_pb3 - t_pb2) / 1000.0,
+				float(t_pb4 - t_pb3) / 1000.0,
+			])
+	var t_end: int = Time.get_ticks_usec()
+	if prof_2h:
+		print("BOOT_2H_WRAP prewarm=%.1fms mount=%.1fms audit=%.1fms lights=%.1fms compact_trim=%.1fms postbind=%.1fms" % [
+			float(t_pre - t0) / 1000.0,
+			float(t_mnt - t_pre) / 1000.0,
+			float(t_aud - t_mnt) / 1000.0,
+			float(t_lgt - t_aud) / 1000.0,
+			float(t_cmp - t_lgt) / 1000.0,
+			float(t_end - t_cmp) / 1000.0,
+		])
+	w._svc_bootstrap.end_boot_phase("2h_v7_mount_visual_site", m_mnt)
+
+
+func attach_v5_dioramas_phase(support_fn: Callable = Callable()) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var eff_fn: Callable = support_fn if support_fn.is_valid() else _v5_deferred_support_fn
+	if not eff_fn.is_valid():
+		eff_fn = Callable(w, "sample_relief_support_v5")
+	var m_dio: Dictionary = w._svc_bootstrap.start_boot_phase()
+	attach_v5_micro_landscape_dioramas(eff_fn)
+	tag_v7_unified_revision_subsystems()
+	w._svc_bootstrap.end_boot_phase("2i_attach_v5_dioramas", m_dio)
+
+
+func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool, progressive_boot: bool = false) -> Variant:
 	var w: Variant = _world()
 	if w == null:
 		return {}
@@ -1106,6 +1299,10 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 	_v6_refined_streaming_active = false
 	_v7_visual_site_active = false
 	_v7_shoreline_active = false
+	_v7_prepared_for_deferred_mount = false
+	_v6_prepared_for_deferred_mount = false
+	_v5_deferred_support_fn = support_fn
+	_v5_deferred_outer_prewarm_ids.clear()
 	_v7_prepared_site.clear()
 	_v7_mount_report.clear()
 	_v7_bearing_audit.clear()
@@ -1185,15 +1382,12 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 						var sp_pre_v: Variant = _world_stream.call("load_site_plan")
 						if sp_pre_v is Dictionary:
 							var sp_pre: Dictionary = sp_pre_v as Dictionary
-							var pre_ids: Array[String] = []
-							for sec_k: String in ["landmarks", "kit_placements", "v1_buildings", "fluid_and_furnishing_props"]:
-								for rec_v: Variant in (sp_pre.get(sec_k, []) as Array):
-									if rec_v is Dictionary:
-										var eid_s: String = str((rec_v as Dictionary).get("entry_id", "")).strip_edges()
-										if not eid_s.is_empty():
-											pre_ids.append(eid_s)
+							var pre_scope: String = "spawn" if progressive_boot else "all"
+							var pre_ids: Array[String] = (s_res as Script).call("collect_prewarm_entry_ids", sp_pre, pre_scope, w._v5_plan_dict) as Array[String]
 							if not pre_ids.is_empty():
 								_hydrator.call("prewarm_assets_parallel", pre_ids)
+							if progressive_boot:
+								_v5_deferred_outer_prewarm_ids = (s_res as Script).call("collect_prewarm_entry_ids", sp_pre, "outer", w._v5_plan_dict) as Array[String]
 					# Strip unused heavy staging keys before passing to downstream services that
 					# deep-copy city_solution (retaining_details = 107k Variant nodes; solution_json = 3.8 MB).
 					w._v5_city_solution.erase("retaining_details")
@@ -1201,6 +1395,7 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 					var ws_opts: Dictionary = {
 						"world_gen_node": w._world_gen_node,
 						"support_fn": support_fn,
+						"defer_outer_dressing": progressive_boot,
 					}
 					if v6_prepared:
 						ws_opts["superseded_legacy_terraces"] = v6_superseded_terraces
@@ -1220,7 +1415,7 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 						world_layout = v5_ws_res
 						ws_built_by_v5 = true
 				if not ws_built_by_v5 and _world_stream.has_method("build_true_scale_world"):
-					world_layout = _world_stream.call("build_true_scale_world", _hydrator, w._runtime_node, _quality_tier)
+					world_layout = _world_stream.call("build_true_scale_world", _hydrator, w._runtime_node, _quality_tier, progressive_boot)
 				if world_layout is Dictionary and bool((world_layout as Dictionary).get("ok", false)):
 					_world_layout_cache = world_layout as Dictionary
 					_using_track_a3_world = true
@@ -1243,52 +1438,84 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool) -> 
 				protect_citadel_skyline_landmarks()
 	w._svc_bootstrap.end_boot_phase("2g_world_stream_build_true_scale", m_ws)
 
-	var m_mnt: Dictionary = w._svc_bootstrap.start_boot_phase()
-	if v7_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
-		if _hydrator != null and _hydrator.has_method("prewarm_assets_parallel"):
-			var v7_pre_ids: Array[String] = []
-			for b_v: Variant in (_v7_site_solution.get("buildings", []) as Array):
-				if b_v is Dictionary:
-					var beid: String = str((b_v as Dictionary).get("entry_id", "")).strip_edges()
-					if not beid.is_empty():
-						v7_pre_ids.append(beid)
-			if not v7_pre_ids.is_empty():
-				_hydrator.call("prewarm_assets_parallel", v7_pre_ids)
-		_v7_mount_report = _city_composition_runtime.mount_visual_site(_v7_prepared_site)
-		_v7_visual_site_active = bool(_v7_mount_report.get("ok", false)) and _city_composition_runtime.is_mounted()
-		_v6_composition_active = _city_composition_runtime.is_mounted()
-		var sh_rep: Dictionary = _v7_mount_report.get("shoreline_report", {}) as Dictionary if (_v7_mount_report.get("shoreline_report", null) is Dictionary) else {}
-		_v7_shoreline_active = bool(sh_rep.get("ok", false)) and int(sh_rep.get("section_count", 0)) > 0
-		if _v7_visual_site_active or _v6_composition_active:
-			refresh_v07_bearing_audit()
-			if w._svc_presentation != null and w._svc_presentation.has_method("register_v5_streetwall_fixture_lights"):
-				w._svc_presentation.register_v5_streetwall_fixture_lights()
-			w._v5_init_order_trace.append("v7_visual_site_mounted:%d" % _v7_site_revision_id)
-	elif v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
-		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
-			"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
-			"quality_tier": _quality_tier,
-			"site_revision": maxi(1, _v7_site_revision_id),
-		})
-		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
-		if _v6_composition_active:
-			refresh_v07_bearing_audit()
-			w._v5_init_order_trace.append("v6_city_composition_mounted")
-	w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
-	_compact_v7_post_mount_staging()
-	w._svc_bootstrap.end_boot_phase("2h_v7_mount_visual_site", m_mnt)
+	_v7_prepared_for_deferred_mount = v7_prepared
+	_v6_prepared_for_deferred_mount = v6_prepared
+	if not progressive_boot:
+		mount_v7_visual_site_phase(false)
+	else:
+		w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
 
-	var m_dio: Dictionary = w._svc_bootstrap.start_boot_phase()
-	attach_v5_micro_landscape_dioramas(support_fn)
-	w._svc_bootstrap.end_boot_phase("2i_attach_v5_dioramas", m_dio)
+	# Always attach v5 dioramas BEFORE init_relief_v5_terrain_and_horizon so V5HabitatStreamController
+	# binds to the final SeedMicroLandscapeRuntime tree (zero freed-node habitat streaming errors).
+	attach_v5_dioramas_phase(support_fn)
+
 	var m_th: Dictionary = w._svc_bootstrap.start_boot_phase()
-	init_relief_v5_terrain_and_horizon()
+	init_relief_v5_terrain_and_horizon(progressive_boot)
 	w._svc_bootstrap.end_boot_phase("2j_v5_terrain_and_horizon", m_th)
-	if bool(w._launch_config.get("enable_greyharbor_masterplan", false)):
-		hydrate_greyharbor_masterplan(str(w._launch_config.get("greyharbor_masterplan_path", "")))
+	if not progressive_boot:
+		if bool(w._launch_config.get("enable_greyharbor_masterplan", false)) and _capital_masterplan_root == null:
+			hydrate_greyharbor_masterplan(str(w._launch_config.get("greyharbor_masterplan_path", "")))
 	tag_v7_unified_revision_subsystems()
-	w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
+	if not progressive_boot:
+		_sync_shared_v6_surface_loader(true)
+		w.call("_bind_v7_ground_materials_in_scene", w._v7_style_preset_code)
+		_sync_shared_v6_surface_loader(false)
 	return world_layout
+
+
+func _sync_shared_v6_surface_loader(before_ground_bind: bool) -> void:
+	var w: Variant = _world()
+	if w == null or w._svc_presentation == null:
+		return
+	var ws_loader: RefCounted = SeedWorldStream.get_shared_v6_surface_loader()
+	var gmb_v: Variant = w._svc_presentation.get("_v7_ground_material_binding")
+	if before_ground_bind:
+		if ws_loader != null and bool(ws_loader.call("is_ready")):
+			if gmb_v == null:
+				var gmb_new := SeedGroundMaterialBinding.new()
+				gmb_new.set("_surface_array_loader", ws_loader)
+				w._svc_presentation.set("_v7_ground_material_binding", gmb_new)
+			elif gmb_v is RefCounted:
+				var cur_sl: Variant = (gmb_v as RefCounted).get("_surface_array_loader")
+				if cur_sl == null or not bool(cur_sl.call("is_ready")):
+					(gmb_v as RefCounted).set("_surface_array_loader", ws_loader)
+	else:
+		if gmb_v is RefCounted:
+			var bound_sl: Variant = (gmb_v as RefCounted).get("_surface_array_loader")
+			if bound_sl is RefCounted and bool((bound_sl as RefCounted).call("is_ready")):
+				SeedWorldStream.set_shared_v6_surface_loader(bound_sl as RefCounted)
+
+
+func bind_deferred_street_relief_ground_material() -> void:
+	var w: Variant = _world()
+	if w == null or w._svc_presentation == null or _world_stream == null or not is_instance_valid(_world_stream):
+		return
+	var street_mat_v: Variant = _world_stream.get("_v6_street_relief_mat")
+	if not (street_mat_v is ShaderMaterial):
+		return
+	var gmb_v: Variant = w._svc_presentation.get("_v7_ground_material_binding")
+	if not (gmb_v is SeedGroundMaterialBinding):
+		return
+	var gmb: SeedGroundMaterialBinding = gmb_v as SeedGroundMaterialBinding
+	var norm_code: String = str(w._svc_presentation.normalize_v7_style_preset_code(w._v7_style_preset_code))
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	var g_preset: String = str(style_binding.get("ground_preset", SeedGroundMaterialBinding.PRESET_B_ID))
+	var packet: Dictionary = SeedGroundMaterialBinding.build_default_packet(g_preset)
+	var sm: ShaderMaterial = street_mat_v as ShaderMaterial
+	if gmb.bind_ground_cover(sm, packet) == OK:
+		gmb.bind_strict_surface_array(sm, true, 2)
+		gmb.bind_facade_cliff_strata(sm)
+
+
+func pump_deferred_v5_terrain_ring_1() -> void:
+	if _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return
+	var spawn_pos: Vector3 = get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+		_terrain_streamer.call("stream_relief_v6_around", spawn_pos, 1, 2.0)
+	elif _terrain_streamer.has_method("stream_relief_around"):
+		_terrain_streamer.call("stream_relief_around", spawn_pos, 1, 2.0)
+	_last_terrain_stream_pos = spawn_pos
 
 
 func _compact_v7_post_mount_staging() -> void:
@@ -1398,7 +1625,7 @@ func bind_ground_exclusions() -> void:
 		_terrain_streamer.call("set_vegetation_exclusions", "regional_atlas", _wilderness_regions.get_terrain_exclusions())
 
 
-func init_relief_v5_terrain_and_horizon() -> void:
+func init_relief_v5_terrain_and_horizon(progressive_boot: bool = false) -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
@@ -1433,6 +1660,7 @@ func init_relief_v5_terrain_and_horizon() -> void:
 		var shared_edits: Node = _resolve_shared_terrain_edits_node()
 		if shared_edits != null:
 			ts_opts["terrain_edits_node"] = shared_edits
+		var t2j_0: int = Time.get_ticks_usec()
 		var cfg_t: Variant = null
 		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_prepared() and _terrain_streamer.has_method("configure_relief_v6"):
 			cfg_t = _terrain_streamer.call(
@@ -1455,15 +1683,25 @@ func init_relief_v5_terrain_and_horizon() -> void:
 				_hydrator,
 				ts_opts
 			)
+		var t2j_1: int = Time.get_ticks_usec()
 		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
 		if v5_streamer_configured:
 			_wire_shared_terrain_edits_and_governor()
 			bind_ground_exclusions()
+			var t2j_2: int = Time.get_ticks_usec()
 			_v6_refined_streaming_active = _terrain_streamer.has_method("is_relief_v6_active") and bool(_terrain_streamer.call("is_relief_v6_active"))
+			var init_radius: int = 0 if progressive_boot else 1
 			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
-				_terrain_streamer.call("stream_relief_v6_around", spawn_pos, 1, 2.0)
+				_terrain_streamer.call("stream_relief_v6_around", spawn_pos, init_radius, 2.0)
 			elif _terrain_streamer.has_method("stream_relief_around"):
-				_terrain_streamer.call("stream_relief_around", spawn_pos, 1, 2.0)
+				_terrain_streamer.call("stream_relief_around", spawn_pos, init_radius, 2.0)
+			var t2j_3: int = Time.get_ticks_usec()
+			if OS.get_environment("SEED_BOOT_PROFILE") == "1":
+				print("BOOT_2J_SUB cfg=%.1fms excl=%.1fms stream=%.1fms" % [
+					float(t2j_1 - t2j_0) / 1000.0,
+					float(t2j_2 - t2j_1) / 1000.0,
+					float(t2j_3 - t2j_2) / 1000.0,
+				])
 			_last_terrain_stream_pos = spawn_pos
 			_last_terrain_tier = _quality_tier
 			_using_track_b4_terrain = true
@@ -2764,7 +3002,10 @@ func _wilderness_ground(wx: float, wz: float) -> Dictionary:
 func sample_wilderness_point(wx: float, wz: float, streamed: bool = false) -> Dictionary:
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
-			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), streamed) as Dictionary
+			# Single-column Rust support queries resolve in ~24 us without building a full ColumnTile,
+			# so resolve synchronously directly (avoiding spurious pending frames & wasted worker jobs).
+			var _use_streamed: bool = false if streamed else false
+			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), _use_streamed) as Dictionary
 		if _terrain_streamer.has_method("sample_biome_and_height"):
 			return _terrain_streamer.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
 	return {
@@ -3566,6 +3807,10 @@ func teardown_world_streaming_nodes() -> void:
 	_v6_composition_active = false
 	_v7_visual_site_active = false
 	_v7_shoreline_active = false
+	_v7_prepared_for_deferred_mount = false
+	_v6_prepared_for_deferred_mount = false
+	_v5_deferred_support_fn = Callable()
+	_v5_deferred_outer_prewarm_ids.clear()
 	_v7_site_revision_id = -1
 	_v7_site_revision_dict.clear()
 	_v7_unified_revisions.clear()

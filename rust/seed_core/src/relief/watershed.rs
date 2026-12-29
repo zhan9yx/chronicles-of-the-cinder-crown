@@ -868,6 +868,176 @@ pub fn solve_macro_watershed(
     }
 }
 
+/// Parallel bit-exact equivalent of [`solve_macro_watershed`] for `Sync` fields.
+pub(crate) fn solve_macro_watershed_parallel<F: MacroField + Sync>(
+    macro_tile_x: i32,
+    macro_tile_z: i32,
+    boundaries: &[BasinBoundary],
+    field: &F,
+    plan: &ReliefSitePlan,
+) -> MacroWatershed {
+    let res = solve_basin_detailed_parallel(
+        macro_tile_x,
+        macro_tile_z,
+        MACRO_WATERSHED_CELL_SIZE_M,
+        MACRO_WATERSHED_CELLS_PER_SIDE,
+        boundaries,
+        field,
+        plan,
+    )
+    .expect("canonical 128x128 @ 8m macro watershed parameters are always valid");
+
+    MacroWatershed {
+        tile: res.tile,
+        raw_elevation_m: res.raw_elevation_m,
+        filled_elevation_m: res.filled_elevation_m,
+        carved_elevation_m: res.carved_elevation_m,
+        protected_mask: res.protected_mask,
+    }
+}
+
+fn solve_basin_detailed_parallel<F: MacroField + Sync>(
+    tile_x: i32,
+    tile_z: i32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    boundaries: &[BasinBoundary],
+    field: &F,
+    plan: &ReliefSitePlan,
+) -> Result<BasinSolveResult, ReliefError> {
+    if cells_per_side == 0 {
+        return Err(ReliefError::InvalidTileSize { tile_cells: 0 });
+    }
+    if !cell_size_m.is_finite() || cell_size_m <= 0.0 {
+        return Err(ReliefError::InvalidCellSize {
+            cell_size_m: format!("{cell_size_m}"),
+        });
+    }
+
+    let w = cells_per_side as usize;
+    let h = cells_per_side as usize;
+    let n = w.checked_mul(h).ok_or(ReliefError::CoordinateOverflow)?;
+    let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
+    let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
+
+    let half_cell = 0.5 * cell_size_m;
+    let vol_aabbs: Vec<([f64; 4], f64)> = plan
+        .protected_volumes
+        .iter()
+        .map(|v| {
+            let pad = v.clearance_m.max(0.0) + half_cell;
+            (v.geometry.bounds_xz(pad), pad)
+        })
+        .collect();
+
+    let workers = std::thread::available_parallelism()
+        .map(|p| p.get())
+        .unwrap_or(1)
+        .clamp(1, 12)
+        .min(h.max(1));
+
+    let (samples, raw_elev, protected) = if workers <= 1 || n < 1024 {
+        let mut samples = Vec::with_capacity(n);
+        let mut raw_elev = Vec::with_capacity(n);
+        let mut protected = Vec::with_capacity(n);
+        for lz in 0..h {
+            let cz = origin_cz + (lz as i64);
+            let wz = (cz as f64 + 0.5) * cell_size_m;
+            for lx in 0..w {
+                let cx = origin_cx + (lx as i64);
+                let wx = (cx as f64 + 0.5) * cell_size_m;
+                let sample = field.sample_macro(wx, wz);
+                let elev = sanitize_f64(sample.elevation);
+                let is_p = plan
+                    .protected_volumes
+                    .iter()
+                    .zip(&vol_aabbs)
+                    .any(|(vol, &(b, pad))| {
+                        !(wx < b[0] - 1e-9
+                            || wx > b[2] + 1e-9
+                            || wz < b[1] - 1e-9
+                            || wz > b[3] + 1e-9)
+                            && vol.geometry.contains_xz(wx, wz, pad)
+                    });
+                samples.push(sample);
+                raw_elev.push(elev);
+                protected.push(is_p);
+            }
+        }
+        (samples, raw_elev, protected)
+    } else {
+        let rows_per = h.div_ceil(workers);
+        let vol_aabbs_ref = &vol_aabbs;
+        let chunks: Vec<(Vec<MacroSample>, Vec<f64>, Vec<bool>)> = std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(workers);
+            for wi in 0..workers {
+                let r0 = wi * rows_per;
+                if r0 >= h {
+                    break;
+                }
+                let r1 = ((wi + 1) * rows_per).min(h);
+                handles.push(scope.spawn(move || {
+                    let count = (r1 - r0) * w;
+                    let mut ls = Vec::with_capacity(count);
+                    let mut le = Vec::with_capacity(count);
+                    let mut lp = Vec::with_capacity(count);
+                    for lz in r0..r1 {
+                        let cz = origin_cz + (lz as i64);
+                        let wz = (cz as f64 + 0.5) * cell_size_m;
+                        for lx in 0..w {
+                            let cx = origin_cx + (lx as i64);
+                            let wx = (cx as f64 + 0.5) * cell_size_m;
+                            let sample = field.sample_macro(wx, wz);
+                            let elev = sanitize_f64(sample.elevation);
+                            let is_p = plan
+                                .protected_volumes
+                                .iter()
+                                .zip(vol_aabbs_ref)
+                                .any(|(vol, &(b, pad))| {
+                                    !(wx < b[0] - 1e-9
+                                        || wx > b[2] + 1e-9
+                                        || wz < b[1] - 1e-9
+                                        || wz > b[3] + 1e-9)
+                                        && vol.geometry.contains_xz(wx, wz, pad)
+                                });
+                            ls.push(sample);
+                            le.push(elev);
+                            lp.push(is_p);
+                        }
+                    }
+                    (ls, le, lp)
+                }));
+            }
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("watershed grid worker panicked"))
+                .collect()
+        });
+        let mut samples = Vec::with_capacity(n);
+        let mut raw_elev = Vec::with_capacity(n);
+        let mut protected = Vec::with_capacity(n);
+        for (ls, le, lp) in chunks {
+            samples.extend(ls);
+            raw_elev.extend(le);
+            protected.extend(lp);
+        }
+        (samples, raw_elev, protected)
+    };
+
+    solve_basin_from_sampled_grid(
+        tile_x,
+        tile_z,
+        cell_size_m,
+        cells_per_side,
+        boundaries,
+        field,
+        plan,
+        samples,
+        raw_elev,
+        protected,
+    )
+}
+
 /// Full watershed solver returning both [`BasinTile`] and authoritative elevation/protection
 /// grids (`raw_elevation_m`, `filled_elevation_m`, `carved_elevation_m`, `protected_mask`).
 pub fn solve_basin_detailed(
@@ -893,10 +1063,6 @@ pub fn solve_basin_detailed(
     let n = w.checked_mul(h).ok_or(ReliefError::CoordinateOverflow)?;
     let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
     let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
-    let min_x = origin_cx as f64 * cell_size_m;
-    let min_z = origin_cz as f64 * cell_size_m;
-    let max_x = (origin_cx + i64::from(cells_per_side)) as f64 * cell_size_m;
-    let max_z = (origin_cz + i64::from(cells_per_side)) as f64 * cell_size_m;
 
     // -----------------------------------------------------------------------
     // 1. Sample MacroField & Classify Protected Volumes
@@ -918,6 +1084,43 @@ pub fn solve_basin_detailed(
             protected.push(is_cell_protected(cx, cz, cell_size_m, plan));
         }
     }
+
+    solve_basin_from_sampled_grid(
+        tile_x,
+        tile_z,
+        cell_size_m,
+        cells_per_side,
+        boundaries,
+        field,
+        plan,
+        samples,
+        raw_elev,
+        protected,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_basin_from_sampled_grid(
+    tile_x: i32,
+    tile_z: i32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    boundaries: &[BasinBoundary],
+    field: &dyn MacroField,
+    plan: &ReliefSitePlan,
+    samples: Vec<MacroSample>,
+    raw_elev: Vec<f64>,
+    protected: Vec<bool>,
+) -> Result<BasinSolveResult, ReliefError> {
+    let w = cells_per_side as usize;
+    let h = cells_per_side as usize;
+    let n = w * h;
+    let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
+    let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
+    let min_x = origin_cx as f64 * cell_size_m;
+    let min_z = origin_cz as f64 * cell_size_m;
+    let max_x = (origin_cx + i64::from(cells_per_side)) as f64 * cell_size_m;
+    let max_z = (origin_cz + i64::from(cells_per_side)) as f64 * cell_size_m;
 
     // Working elevation grid (starts from raw_elev, incorporates fixed boundary pins).
     let mut working_elev = raw_elev.clone();
@@ -1081,7 +1284,7 @@ pub fn solve_basin_detailed(
                     }
                     let ewx = ((cx + i64::from(dx)) as f64 + 0.5) * cell_size_m;
                     let ewz = ((cz + i64::from(dz)) as f64 + 0.5) * cell_size_m;
-                    let ext_e = sanitize_f64(field.sample_macro(ewx, ewz).elevation);
+                    let ext_e = sanitize_f64(field.sample_elevation_m(ewx, ewz));
                     if ext_e <= working_elev[idx] + 1e-6 {
                         exterior_lower = true;
                         break;

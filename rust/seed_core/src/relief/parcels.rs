@@ -399,7 +399,7 @@ pub fn solve_parcels_with_catalog(
             .iter()
             .map(|s| s.nat_y)
             .fold(f64::INFINITY, f64::min);
-        let nat_centroid_y = field.sample_macro(centroid[0], centroid[1]).elevation;
+        let nat_centroid_y = field.sample_elevation_m(centroid[0], centroid[1]);
 
         // Adjacent frontage street target.
         let street_match = find_adjacent_street_elevation(
@@ -407,7 +407,7 @@ pub fn solve_parcels_with_catalog(
             parcel.height_range_m,
             &street_polylines,
         );
-        let natural_entrance_y = field.sample_macro(frontage_mid[0], frontage_mid[1]).elevation;
+        let natural_entrance_y = field.sample_elevation_m(frontage_mid[0], frontage_mid[1]);
 
         // Central view-corridor ceiling constraint `H_clear(s)` across parcel footprint.
         let min_view_clear_m = compute_parcel_view_clearance(
@@ -1877,7 +1877,7 @@ fn sample_parcel_terrain(
         for ix in 0..nx {
             let x = min_x + (ix as f64 + 0.5) * dx;
             if point_in_polygon_xz(x, z, poly) {
-                let nat_y = field.sample_macro(x, z).elevation;
+                let nat_y = field.sample_elevation_m(x, z);
                 pts.push(TerrainSamplePoint {
                     x,
                     z,
@@ -1890,7 +1890,7 @@ fn sample_parcel_terrain(
 
     if pts.is_empty() {
         let c = polygon_centroid_xz(poly);
-        let nat_y = field.sample_macro(c[0], c[1]).elevation;
+        let nat_y = field.sample_elevation_m(c[0], c[1]);
         pts.push(TerrainSamplePoint {
             x: c[0],
             z: c[1],

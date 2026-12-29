@@ -50,11 +50,252 @@ const TRI_AREA2_EPS: float = 1e-6
 
 static var _cached_cobble_shader: Shader = null
 static var _cobble_shader_checked: bool = false
+static var _arcade_run_cache: Dictionary = {}
+
+
+class FastMeshAccumulator:
+	extends RefCounted
+
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var min_y: float = INF
+	var degenerate_skipped: int = 0
+	var rock_audit_enabled: bool = false
+	var rock_max_y: float = -INF
+
+	func add_tri_raw(v0: Vector3, v1: Vector3, v2: Vector3, nrm: Vector3, vcol: Color, uv_tag: Vector2) -> void:
+		var b: int = verts.size()
+		verts.append(v0)
+		verts.append(v1)
+		verts.append(v2)
+		normals.append(nrm)
+		normals.append(nrm)
+		normals.append(nrm)
+		uvs.append(uv_tag)
+		uvs.append(uv_tag)
+		uvs.append(uv_tag)
+		colors.append(vcol)
+		colors.append(vcol)
+		colors.append(vcol)
+		indices.append(b)
+		indices.append(b + 1)
+		indices.append(b + 2)
+
+	func add_quad_raw(v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3, nrm: Vector3, vcol: Color, uv_tag: Vector2) -> void:
+		var b: int = verts.size()
+		verts.append(v0)
+		verts.append(v1)
+		verts.append(v2)
+		verts.append(v3)
+		normals.append(nrm)
+		normals.append(nrm)
+		normals.append(nrm)
+		normals.append(nrm)
+		uvs.append(uv_tag)
+		uvs.append(uv_tag)
+		uvs.append(uv_tag)
+		uvs.append(uv_tag)
+		colors.append(vcol)
+		colors.append(vcol)
+		colors.append(vcol)
+		colors.append(vcol)
+		indices.append(b)
+		indices.append(b + 1)
+		indices.append(b + 2)
+		indices.append(b)
+		indices.append(b + 2)
+		indices.append(b + 3)
+
+	func emit_planar_quad_unit_n(
+		a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		unit_n: Vector3, vcol: Color, uv_tag: Vector2, ctx: Dictionary
+	) -> void:
+		var ca: Vector3 = c - a
+		var geo1: Vector3 = ca.cross(b - a)
+		var len1_sq: float = geo1.length_squared()
+		var eps_sq: float = TRI_AREA2_EPS * TRI_AREA2_EPS
+		if len1_sq > eps_sq:
+			var d1: float = geo1.dot(unit_n)
+			if (d1 * d1) >= 0.996 * len1_sq:
+				var geo2: Vector3 = (d - a).cross(ca)
+				var len2_sq: float = geo2.length_squared()
+				if len2_sq > eps_sq:
+					var d2: float = geo2.dot(unit_n)
+					if ((d1 >= 0.0 and d2 >= 0.0) or (d1 < 0.0 and d2 < 0.0)) and (d2 * d2) >= 0.996 * len2_sq:
+						var q_min_y: float = minf(minf(a.y, b.y), minf(c.y, d.y))
+						if q_min_y < min_y:
+							min_y = q_min_y
+						if rock_audit_enabled and q_min_y < rock_max_y - 0.015:
+							SeedArcadeBuilder._audit_tri_rock_seam(a, b, c, ctx)
+							SeedArcadeBuilder._audit_tri_rock_seam(a, c, d, ctx)
+						var vb: int = verts.size()
+						if d1 >= 0.0:
+							verts.append(a); verts.append(b); verts.append(c); verts.append(d)
+						else:
+							verts.append(a); verts.append(d); verts.append(c); verts.append(b)
+						normals.append(unit_n); normals.append(unit_n); normals.append(unit_n); normals.append(unit_n)
+						uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+						colors.append(vcol); colors.append(vcol); colors.append(vcol); colors.append(vcol)
+						indices.append(vb); indices.append(vb + 1); indices.append(vb + 2)
+						indices.append(vb); indices.append(vb + 2); indices.append(vb + 3)
+						return
+		SeedArcadeBuilder._emit_tri_outward(self, a, b, c, unit_n, vcol, uv_tag, ctx)
+		SeedArcadeBuilder._emit_tri_outward(self, a, c, d, unit_n, vcol, uv_tag, ctx)
+
+	func add_box_precomp(
+		orig: Vector3, ox: Vector3, oy: Vector3, oz: Vector3,
+		ax_x: Vector3, ax_y: Vector3, ax_z: Vector3,
+		top_c: Color, bot_c: Color, side_c: Color, side_alt: Color,
+		uv_tag: Vector2
+	) -> void:
+		var box_min_y: float = orig.y - absf(ox.y) - absf(oy.y) - absf(oz.y)
+		if box_min_y < min_y:
+			min_y = box_min_y
+		var mx: Vector3 = orig - ox
+		var px: Vector3 = orig + ox
+		var mxy0: Vector3 = mx - oy
+		var mxy1: Vector3 = mx + oy
+		var pxy0: Vector3 = px - oy
+		var pxy1: Vector3 = px + oy
+		var p000: Vector3 = mxy0 - oz
+		var p001: Vector3 = mxy0 + oz
+		var p010: Vector3 = mxy1 - oz
+		var p011: Vector3 = mxy1 + oz
+		var p100: Vector3 = pxy0 - oz
+		var p101: Vector3 = pxy0 + oz
+		var p110: Vector3 = pxy1 - oz
+		var p111: Vector3 = pxy1 + oz
+		var b: int = verts.size()
+		verts.append(p011); verts.append(p010); verts.append(p110); verts.append(p111)
+		verts.append(p000); verts.append(p001); verts.append(p101); verts.append(p100)
+		verts.append(p001); verts.append(p011); verts.append(p111); verts.append(p101)
+		verts.append(p100); verts.append(p110); verts.append(p010); verts.append(p000)
+		verts.append(p101); verts.append(p111); verts.append(p110); verts.append(p100)
+		verts.append(p000); verts.append(p010); verts.append(p011); verts.append(p001)
+		var neg_y: Vector3 = -ax_y
+		var neg_z: Vector3 = -ax_z
+		var neg_x: Vector3 = -ax_x
+		normals.append(ax_y); normals.append(ax_y); normals.append(ax_y); normals.append(ax_y)
+		normals.append(neg_y); normals.append(neg_y); normals.append(neg_y); normals.append(neg_y)
+		normals.append(ax_z); normals.append(ax_z); normals.append(ax_z); normals.append(ax_z)
+		normals.append(neg_z); normals.append(neg_z); normals.append(neg_z); normals.append(neg_z)
+		normals.append(ax_x); normals.append(ax_x); normals.append(ax_x); normals.append(ax_x)
+		normals.append(neg_x); normals.append(neg_x); normals.append(neg_x); normals.append(neg_x)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		colors.append(top_c); colors.append(top_c); colors.append(top_c); colors.append(top_c)
+		colors.append(bot_c); colors.append(bot_c); colors.append(bot_c); colors.append(bot_c)
+		colors.append(side_c); colors.append(side_c); colors.append(side_c); colors.append(side_c)
+		colors.append(side_alt); colors.append(side_alt); colors.append(side_alt); colors.append(side_alt)
+		colors.append(side_c); colors.append(side_c); colors.append(side_c); colors.append(side_c)
+		colors.append(side_alt); colors.append(side_alt); colors.append(side_alt); colors.append(side_alt)
+		indices.append(b); indices.append(b + 1); indices.append(b + 2)
+		indices.append(b); indices.append(b + 2); indices.append(b + 3)
+		var f1: int = b + 4
+		indices.append(f1); indices.append(f1 + 1); indices.append(f1 + 2)
+		indices.append(f1); indices.append(f1 + 2); indices.append(f1 + 3)
+		var f2: int = b + 8
+		indices.append(f2); indices.append(f2 + 1); indices.append(f2 + 2)
+		indices.append(f2); indices.append(f2 + 2); indices.append(f2 + 3)
+		var f3: int = b + 12
+		indices.append(f3); indices.append(f3 + 1); indices.append(f3 + 2)
+		indices.append(f3); indices.append(f3 + 2); indices.append(f3 + 3)
+		var f4: int = b + 16
+		indices.append(f4); indices.append(f4 + 1); indices.append(f4 + 2)
+		indices.append(f4); indices.append(f4 + 2); indices.append(f4 + 3)
+		var f5: int = b + 20
+		indices.append(f5); indices.append(f5 + 1); indices.append(f5 + 2)
+		indices.append(f5); indices.append(f5 + 2); indices.append(f5 + 3)
+
+	func add_box_fast(
+		p000: Vector3, p001: Vector3, p010: Vector3, p011: Vector3,
+		p100: Vector3, p101: Vector3, p110: Vector3, p111: Vector3,
+		ax_x: Vector3, ax_y: Vector3, ax_z: Vector3,
+		top_c: Color, bot_c: Color, side_c: Color, side_alt: Color,
+		uv_tag: Vector2
+	) -> void:
+		var b: int = verts.size()
+		# +Y: p011, p010, p110, p111
+		verts.append(p011); verts.append(p010); verts.append(p110); verts.append(p111)
+		# -Y: p000, p001, p101, p100
+		verts.append(p000); verts.append(p001); verts.append(p101); verts.append(p100)
+		# +Z: p001, p011, p111, p101
+		verts.append(p001); verts.append(p011); verts.append(p111); verts.append(p101)
+		# -Z: p100, p110, p010, p000
+		verts.append(p100); verts.append(p110); verts.append(p010); verts.append(p000)
+		# +X: p101, p111, p110, p100
+		verts.append(p101); verts.append(p111); verts.append(p110); verts.append(p100)
+		# -X: p000, p010, p011, p001
+		verts.append(p000); verts.append(p010); verts.append(p011); verts.append(p001)
+
+		var neg_y: Vector3 = -ax_y
+		var neg_z: Vector3 = -ax_z
+		var neg_x: Vector3 = -ax_x
+		normals.append(ax_y); normals.append(ax_y); normals.append(ax_y); normals.append(ax_y)
+		normals.append(neg_y); normals.append(neg_y); normals.append(neg_y); normals.append(neg_y)
+		normals.append(ax_z); normals.append(ax_z); normals.append(ax_z); normals.append(ax_z)
+		normals.append(neg_z); normals.append(neg_z); normals.append(neg_z); normals.append(neg_z)
+		normals.append(ax_x); normals.append(ax_x); normals.append(ax_x); normals.append(ax_x)
+		normals.append(neg_x); normals.append(neg_x); normals.append(neg_x); normals.append(neg_x)
+
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+		uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag); uvs.append(uv_tag)
+
+		colors.append(top_c); colors.append(top_c); colors.append(top_c); colors.append(top_c)
+		colors.append(bot_c); colors.append(bot_c); colors.append(bot_c); colors.append(bot_c)
+		colors.append(side_c); colors.append(side_c); colors.append(side_c); colors.append(side_c)
+		colors.append(side_alt); colors.append(side_alt); colors.append(side_alt); colors.append(side_alt)
+		colors.append(side_c); colors.append(side_c); colors.append(side_c); colors.append(side_c)
+		colors.append(side_alt); colors.append(side_alt); colors.append(side_alt); colors.append(side_alt)
+
+		indices.append(b); indices.append(b + 1); indices.append(b + 2)
+		indices.append(b); indices.append(b + 2); indices.append(b + 3)
+		var f1: int = b + 4
+		indices.append(f1); indices.append(f1 + 1); indices.append(f1 + 2)
+		indices.append(f1); indices.append(f1 + 2); indices.append(f1 + 3)
+		var f2: int = b + 8
+		indices.append(f2); indices.append(f2 + 1); indices.append(f2 + 2)
+		indices.append(f2); indices.append(f2 + 2); indices.append(f2 + 3)
+		var f3: int = b + 12
+		indices.append(f3); indices.append(f3 + 1); indices.append(f3 + 2)
+		indices.append(f3); indices.append(f3 + 2); indices.append(f3 + 3)
+		var f4: int = b + 16
+		indices.append(f4); indices.append(f4 + 1); indices.append(f4 + 2)
+		indices.append(f4); indices.append(f4 + 2); indices.append(f4 + 3)
+		var f5: int = b + 20
+		indices.append(f5); indices.append(f5 + 1); indices.append(f5 + 2)
+		indices.append(f5); indices.append(f5 + 2); indices.append(f5 + 3)
+
+	func commit() -> ArrayMesh:
+		if verts.size() < 3 or indices.size() < 3:
+			return null
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return mesh
 
 
 static func clear_static_cache() -> void:
 	_cached_cobble_shader = null
 	_cobble_shader_checked = false
+	_arcade_run_cache.clear()
 
 
 # ============================================================================
@@ -68,9 +309,41 @@ static func clear_static_cache() -> void:
 ## - A solved Rust `SolvedArcadeRun` dictionary (from `arcade.rs` / `world_gen_node.rs`), OR
 ## - An authored `ArcadeWallSpec` dictionary (camelCase or snake_case, e.g. from
 ##   `capital_composition_v06.json`), which is deterministically solved on demand.
+static func _compute_arcade_cache_key(run: Dictionary, preset_idx: int) -> String:
+	var h_all: int = run.hash()
+	var bays_v: Variant = run.get("bays", null)
+	var h_bays: int = (bays_v as Array).hash() if (bays_v is Array) else 0
+	var n_bays: int = (bays_v as Array).size() if (bays_v is Array) else 0
+	var sol_v: Variant = run.get("solid_backing_segments", null)
+	var h_sol: int = (sol_v as Array).hash() if (sol_v is Array) else 0
+	var n_sol: int = (sol_v as Array).size() if (sol_v is Array) else 0
+	return "%d|%s|%d|%d|%d|%d|%d|%d" % [
+		preset_idx,
+		str(run.get("id", "")),
+		run.size(),
+		h_all,
+		n_bays,
+		h_bays,
+		n_sol,
+		h_sol,
+	]
+
+
 static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dictionary:
 	if run.is_empty():
 		return _empty_build_result()
+
+	var material_palette_hint: String = str(run.get("material_palette", run.get("materialPalette", "aldermere_warm_limestone")))
+	var preset_hint: int = _resolve_regional_preset(material_palette_hint, materials)
+	var has_callable_contact: bool = (
+		run.get("retaining_contact_y", null) is Callable
+		or run.get("natural_rock_contact_y", null) is Callable
+	)
+	var cache_key: String = ""
+	if not has_callable_contact:
+		cache_key = _compute_arcade_cache_key(run, preset_hint)
+		if _arcade_run_cache.has(cache_key):
+			return _materialize_arcade_run(_arcade_run_cache[cache_key] as Dictionary, materials)
 
 	var solved: Dictionary = run
 	var raw_bays: Variant = run.get("bays", null)
@@ -116,33 +389,19 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	var rock_ctx: Dictionary = _build_rock_contact_context(run, solved, poly, stations)
 	var has_rock_contact: bool = bool(rock_ctx["has_contact"])
 
-	var root := Node3D.new()
-	root.name = SeedPlinthBuilder.sanitize_node_name("ArcadeRun_%s" % run_id)
-	root.set_meta("relief_category", "retaining")
-	root.set_meta("arcade_articulated", true)
-	root.set_meta("is_vaulted_arcade", true)
-	root.set_meta("run_id", run_id)
-	root.set_meta("source_wall_id", source_wall_id)
-	root.set_meta("district_id", district_id)
-	root.set_meta("material_palette", material_palette)
-	root.set_meta("regional_style_preset", preset_idx)
-	root.set_meta("owner_id", owner_id)
-
-	var body := StaticBody3D.new()
-	body.name = "ArcadeRunCollisionBody"
-	body.set_meta("relief_category", "retaining")
-	body.set_meta("arcade_articulated", true)
-	body.set_meta("owner_id", owner_id)
-	root.add_child(body)
-
-	var st_ashlar := SurfaceTool.new()
-	st_ashlar.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_trim := SurfaceTool.new()
-	st_trim.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_vault := SurfaceTool.new()
-	st_vault.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_iron := SurfaceTool.new()
-	st_iron.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_ashlar := FastMeshAccumulator.new()
+	var st_trim := FastMeshAccumulator.new()
+	var st_vault := FastMeshAccumulator.new()
+	var st_iron := FastMeshAccumulator.new()
+	var rock_max_y: float = float(rock_ctx.get("max_contact_y", -INF))
+	st_ashlar.rock_audit_enabled = has_rock_contact
+	st_trim.rock_audit_enabled = has_rock_contact
+	st_vault.rock_audit_enabled = has_rock_contact
+	st_iron.rock_audit_enabled = has_rock_contact
+	st_ashlar.rock_max_y = rock_max_y
+	st_trim.rock_max_y = rock_max_y
+	st_vault.rock_max_y = rock_max_y
+	st_iron.rock_max_y = rock_max_y
 
 	var build_ctx: Dictionary = {
 		"poly": poly,
@@ -160,16 +419,13 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"st_trim": st_trim,
 		"st_vault": st_vault,
 		"st_iron": st_iron,
-		"body": body,
-		"collision_shapes": [] as Array[CollisionShape3D],
+		"collider_specs": [] as Array[Dictionary],
 		"passable_openings": [] as Array[Dictionary],
-		"degenerate_skipped": 0,
 		"voussoir_total_count": 0,
 		"keystone_count": 0,
 		"passable_backing_clipped": 0,
 		"clipped_to_rock_count": 0,
 		"rock_seam_violations": 0,
-		"masonry_min_y": INF,
 		"contact_y_min": INF,
 		"contact_y_max": -INF,
 	}
@@ -274,88 +530,42 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	var balustrades_raw: Array = solved.get("balustrades", []) as Array if (solved.get("balustrades", null) is Array) else []
 	var balustrades_built: int = _build_balustrades(balustrades_raw, build_ctx)
 
-	# Commit clean named MeshInstance3D sub-parts with regional ShaderMaterials
-	var ashlar_mat: Material = _resolve_material(materials, ["ashlar", "stone", "primary"], zone_mat_id, preset_idx, 0.72)
-	var trim_mat: Material = _resolve_material(materials, ["trim", "voussoir", "coping"], 9.0, preset_idx, 0.68)
-	var vault_mat: Material = _resolve_material(materials, ["vault", "soffit", "recess"], zone_mat_id, preset_idx, 0.76)
-	var iron_mat: Material = _resolve_iron_material(materials)
-
-	var mesh_instances: Array[MeshInstance3D] = []
+	# Commit immutable ArrayMeshes directly from packed buffers (zero SurfaceTool / zero st.index)
+	var mesh_parts: Array[Dictionary] = []
 	var total_tris: int = 0
 	var total_verts: int = 0
+	var part_specs: Array = [
+		[st_ashlar, "ArcadeRunAshlarMesh", "ashlar", GeometryInstance3D.SHADOW_CASTING_SETTING_ON, 900.0, 32.0, "macro"],
+		[st_trim, "ArcadeRunVoussoirAndTrimMesh", "trim", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 200.0, 20.0, "trim"],
+		[st_vault, "ArcadeRunVaultSoffitMesh", "vault", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 260.0, 24.0, "vault"],
+		[st_iron, "ArcadeRunDrainHardwareMesh", "iron", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 140.0, 16.0, "hardware"],
+	]
+	for pspec: Array in part_specs:
+		var acc: FastMeshAccumulator = pspec[0] as FastMeshAccumulator
+		var amesh: ArrayMesh = acc.commit()
+		if amesh != null:
+			var p_tris: int = acc.indices.size() / 3
+			var p_verts: int = acc.verts.size()
+			total_tris += p_tris
+			total_verts += p_verts
+			mesh_parts.append({
+				"mesh": amesh,
+				"node_name": SeedPlinthBuilder.sanitize_node_name(str(pspec[1])),
+				"mat_role": str(pspec[2]),
+				"cast_shadow": int(pspec[3]),
+				"vis_range_end": float(pspec[4]),
+				"vis_range_margin": float(pspec[5]),
+				"mesh_role": str(pspec[6]),
+			})
 
-	var mi_ashlar: MeshInstance3D = _commit_arcade_mesh(
-		st_ashlar,
-		"ArcadeRunAshlarMesh",
-		ashlar_mat,
-		owner_id,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
-		900.0,
-		32.0,
-		"macro"
-	)
-	if mi_ashlar != null:
-		root.add_child(mi_ashlar)
-		mesh_instances.append(mi_ashlar)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_ashlar.mesh)
-		total_verts += _count_mesh_verts(mi_ashlar.mesh)
-
-	var mi_trim: MeshInstance3D = _commit_arcade_mesh(
-		st_trim,
-		"ArcadeRunVoussoirAndTrimMesh",
-		trim_mat,
-		owner_id,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
-		200.0,
-		20.0,
-		"trim"
-	)
-	if mi_trim != null:
-		root.add_child(mi_trim)
-		mesh_instances.append(mi_trim)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_trim.mesh)
-		total_verts += _count_mesh_verts(mi_trim.mesh)
-
-	var mi_vault: MeshInstance3D = _commit_arcade_mesh(
-		st_vault,
-		"ArcadeRunVaultSoffitMesh",
-		vault_mat,
-		owner_id,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
-		260.0,
-		24.0,
-		"vault"
-	)
-	if mi_vault != null:
-		root.add_child(mi_vault)
-		mesh_instances.append(mi_vault)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_vault.mesh)
-		total_verts += _count_mesh_verts(mi_vault.mesh)
-
-	var mi_iron: MeshInstance3D = _commit_arcade_mesh(
-		st_iron,
-		"ArcadeRunDrainHardwareMesh",
-		iron_mat,
-		owner_id,
-		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
-		140.0,
-		16.0,
-		"hardware"
-	)
-	if mi_iron != null:
-		root.add_child(mi_iron)
-		mesh_instances.append(mi_iron)
-		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_iron.mesh)
-		total_verts += _count_mesh_verts(mi_iron.mesh)
-
-	var primary_mi: MeshInstance3D = mi_ashlar if mi_ashlar != null else (mesh_instances[0] if not mesh_instances.is_empty() else null)
 	var blank_run_max_m: float = _compute_blank_run_max_m(solved, parsed_bays, poly_len)
 
-	var col_shapes: Array[CollisionShape3D] = build_ctx["collision_shapes"] as Array[CollisionShape3D]
+	var collider_specs: Array[Dictionary] = build_ctx["collider_specs"] as Array[Dictionary]
 	var passable_out: Array[Dictionary] = build_ctx["passable_openings"] as Array[Dictionary]
-	var masonry_min_y: float = float(build_ctx["masonry_min_y"])
+	var masonry_min_y: float = minf(minf(st_ashlar.min_y, st_trim.min_y), minf(st_vault.min_y, st_iron.min_y))
 	if is_inf(masonry_min_y):
 		masonry_min_y = base_y
+	var degenerate_skipped: int = st_ashlar.degenerate_skipped + st_trim.degenerate_skipped + st_vault.degenerate_skipped + st_iron.degenerate_skipped
 	var contact_y_min: float = float(build_ctx["contact_y_min"])
 	var contact_y_max: float = float(build_ctx["contact_y_max"])
 	if is_inf(contact_y_min):
@@ -404,11 +614,11 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"footing_step_count": footing_steps_built,
 		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
 		"keystone_count": int(build_ctx["keystone_count"]),
-		"mesh_part_count": mesh_instances.size(),
+		"mesh_part_count": mesh_parts.size(),
 		"triangle_count": total_tris,
 		"vertex_count": total_verts,
-		"degenerate_triangle_count": int(build_ctx["degenerate_skipped"]),
-		"collider_count": col_shapes.size(),
+		"degenerate_triangle_count": degenerate_skipped,
+		"collider_count": collider_specs.size(),
 		"passable_backing_clipped_count": int(build_ctx["passable_backing_clipped"]),
 		"has_rock_contact_boundary": has_rock_contact,
 		"retaining_contact_y_min_m": contact_y_min,
@@ -447,8 +657,8 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"top_y_m": top_y,
 		"max_height_m": top_y - base_y,
 		"total_length_m": poly_len,
-		"collider_count": col_shapes.size(),
-		"mesh_part_count": mesh_instances.size(),
+		"collider_count": collider_specs.size(),
+		"mesh_part_count": mesh_parts.size(),
 		"triangle_count": total_tris,
 		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
 		"keystone_count": int(build_ctx["keystone_count"]),
@@ -456,13 +666,142 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"delegated_to_arcade_builder": true,
 	}
 
+	var cached_entry: Dictionary = {
+		"root_name": SeedPlinthBuilder.sanitize_node_name("ArcadeRun_%s" % run_id),
+		"run_id": run_id,
+		"source_wall_id": source_wall_id,
+		"district_id": district_id,
+		"material_palette": material_palette,
+		"preset_idx": preset_idx,
+		"zone_mat_id": zone_mat_id,
+		"owner_id": owner_id,
+		"base_y": base_y,
+		"top_y": top_y,
+		"wall_thick_m": wall_thick_m,
+		"bay_count": parsed_bays.size(),
+		"bay_ids": bay_ids,
+		"monumental_arch_count": monumental_arch_count,
+		"passable_arch_count": passable_arch_count,
+		"recessed_arch_count": recessed_arch_count,
+		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
+		"blank_run_max_m": blank_run_max_m,
+		"bearing_polygon_xz": bearing_polygon_xz,
+		"mesh_parts": mesh_parts,
+		"collider_specs": collider_specs,
+		"passable_openings": passable_out,
+		"diagnostics": diagnostics,
+		"stats": stats,
+	}
+	if not cache_key.is_empty():
+		_arcade_run_cache[cache_key] = cached_entry
+	return _materialize_arcade_run(cached_entry, materials)
+
+
+static func _materialize_arcade_run(cached: Dictionary, materials: Dictionary) -> Dictionary:
+	var run_id: String = str(cached["run_id"])
+	var source_wall_id: String = str(cached["source_wall_id"])
+	var district_id: String = str(cached["district_id"])
+	var material_palette: String = str(cached["material_palette"])
+	var preset_idx: int = int(cached["preset_idx"])
+	var zone_mat_id: float = float(cached["zone_mat_id"])
+	var owner_id: int = int(cached["owner_id"])
+	var base_y: float = float(cached["base_y"])
+	var top_y: float = float(cached["top_y"])
+	var wall_thick_m: float = float(cached["wall_thick_m"])
+
+	var root := Node3D.new()
+	root.name = str(cached["root_name"])
+	root.set_meta("relief_category", "retaining")
+	root.set_meta("arcade_articulated", true)
+	root.set_meta("is_vaulted_arcade", true)
+	root.set_meta("run_id", run_id)
+	root.set_meta("source_wall_id", source_wall_id)
+	root.set_meta("district_id", district_id)
+	root.set_meta("material_palette", material_palette)
+	root.set_meta("regional_style_preset", preset_idx)
+	root.set_meta("owner_id", owner_id)
+
+	var body := StaticBody3D.new()
+	body.name = "ArcadeRunCollisionBody"
+	body.set_meta("relief_category", "retaining")
+	body.set_meta("arcade_articulated", true)
+	body.set_meta("owner_id", owner_id)
+	root.add_child(body)
+
+	var col_shapes: Array[CollisionShape3D] = []
+	var collider_specs: Array[Dictionary] = cached["collider_specs"] as Array[Dictionary]
+	for cspec: Dictionary in collider_specs:
+		var cs: CollisionShape3D = _add_right_handed_box_collider(
+			body,
+			str(cspec["name"]),
+			cspec["transform"] as Transform3D,
+			cspec["size"] as Vector3
+		)
+		col_shapes.append(cs)
+
+	var ashlar_mat: Material = _resolve_material(materials, ["ashlar", "stone", "primary"], zone_mat_id, preset_idx, 0.72)
+	var trim_mat: Material = _resolve_material(materials, ["trim", "voussoir", "coping"], 9.0, preset_idx, 0.68)
+	var vault_mat: Material = _resolve_material(materials, ["vault", "soffit", "recess"], zone_mat_id, preset_idx, 0.76)
+	var iron_mat: Material = _resolve_iron_material(materials)
+
+	var mesh_instances: Array[MeshInstance3D] = []
+	var primary_mi: MeshInstance3D = null
+	var mesh_parts: Array[Dictionary] = cached["mesh_parts"] as Array[Dictionary]
+	for part: Dictionary in mesh_parts:
+		var mrole: String = str(part["mat_role"])
+		var mat: Material = ashlar_mat
+		if mrole == "trim":
+			mat = trim_mat
+		elif mrole == "vault":
+			mat = vault_mat
+		elif mrole == "iron":
+			mat = iron_mat
+		var mi := MeshInstance3D.new()
+		mi.name = str(part["node_name"])
+		mi.mesh = part["mesh"] as ArrayMesh
+		mi.material_override = mat
+		mi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+		var vis_end: float = float(part["vis_range_end"])
+		var vis_margin: float = float(part["vis_range_margin"])
+		mi.visibility_range_begin = 0.0
+		mi.visibility_range_end = maxf(vis_end, 0.0)
+		mi.visibility_range_end_margin = maxf(vis_margin, 0.0)
+		mi.set_meta("relief_category", "retaining")
+		mi.set_meta("arcade_articulated", true)
+		mi.set_meta("is_vaulted_arcade", true)
+		mi.set_meta("arcade_mesh_role", str(part["mesh_role"]))
+		mi.set_meta("base_vis_end_m", vis_end)
+		mi.set_meta("mesh_indexed", true)
+		mi.set_meta("owner_id", owner_id)
+		root.add_child(mi)
+		mesh_instances.append(mi)
+		if mrole == "ashlar":
+			primary_mi = mi
+	if primary_mi == null and not mesh_instances.is_empty():
+		primary_mi = mesh_instances[0]
+
+	var bay_ids: Array[String] = (cached["bay_ids"] as Array[String]).duplicate()
+	var bearing_polygon_xz: Array = (cached["bearing_polygon_xz"] as Array).duplicate(true)
+	var passable_out: Array[Dictionary] = []
+	for po: Dictionary in (cached["passable_openings"] as Array[Dictionary]):
+		passable_out.append(po.duplicate(true))
+	var diagnostics: Dictionary = (cached["diagnostics"] as Dictionary).duplicate(true)
+	var stats: Dictionary = (cached["stats"] as Dictionary).duplicate(true)
+
+	var bay_count: int = int(cached["bay_count"])
+	var monumental_arch_count: int = int(cached["monumental_arch_count"])
+	var passable_arch_count: int = int(cached["passable_arch_count"])
+	var recessed_arch_count: int = int(cached["recessed_arch_count"])
+	var voussoir_total_count: int = int(cached["voussoir_total_count"])
+	var blank_run_max_m: float = float(cached["blank_run_max_m"])
+
 	root.set_meta("arcade_run_id", run_id)
-	root.set_meta("bay_count", parsed_bays.size())
+	root.set_meta("bay_count", bay_count)
 	root.set_meta("bay_ids", bay_ids)
 	root.set_meta("monumental_arch_count", monumental_arch_count)
 	root.set_meta("passable_arch_count", passable_arch_count)
 	root.set_meta("recessed_arch_count", recessed_arch_count)
-	root.set_meta("voussoir_total_count", int(build_ctx["voussoir_total_count"]))
+	root.set_meta("voussoir_total_count", voussoir_total_count)
 	root.set_meta("base_y_m", base_y)
 	root.set_meta("top_y_m", top_y)
 	root.set_meta("wall_thickness_m", wall_thick_m)
@@ -485,12 +824,12 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"collision_shapes": col_shapes,
 		"diagnostics": diagnostics,
 		"passable_openings": passable_out,
-		"bay_count": parsed_bays.size(),
+		"bay_count": bay_count,
 		"bay_ids": bay_ids,
 		"monumental_arch_count": monumental_arch_count,
 		"passable_arch_count": passable_arch_count,
 		"recessed_arch_count": recessed_arch_count,
-		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
+		"voussoir_total_count": voussoir_total_count,
 		"base_y_m": base_y,
 		"top_y_m": top_y,
 		"bearing_polygon_xz": bearing_polygon_xz,
@@ -503,10 +842,9 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 ## frame. An open, four-pier saddle carries the load around a hall's pitched roof
 ## down to its floor instead of balancing a tower on the tip of a dome.
 static func build_belfry_stage(sid: String, role: String, seat: AABB, pier_y: float) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := FastMeshAccumulator.new()
 	var ctx := {
-		"rock_ctx": {"has_contact": false}, "masonry_min_y": INF, "degenerate_skipped": 0,
+		"rock_ctx": {"has_contact": false},
 		"voussoir_total_count": 0, "keystone_count": 0,
 	}
 	var palette: Dictionary = _resolve_stone_palette(0, seat.position.y, seat.end.y, "acropolis")
@@ -570,7 +908,6 @@ static func build_belfry_stage(sid: String, role: String, seat: AABB, pier_y: fl
 			var pos: Vector3 = Vector3.UP * (head + (i + 0.5) * rise)
 			_append_ashlar_box(st, Transform3D(Basis.IDENTITY, pos), Vector3(width * r, rise, depth * r),
 				Color(0.70, 0.48, 0.24) if i >= courses - 2 else slate, tag, 1.0, ctx)
-	st.index()
 	var mi := MeshInstance3D.new()
 	mi.name = SeedPlinthBuilder.sanitize_node_name("Belfry_" + sid)
 	mi.position = Vector3(seat.get_center().x, seat.position.y, seat.get_center().z)
@@ -1607,10 +1944,9 @@ static func solve_arcade_run_from_spec(spec: Dictionary) -> Dictionary:
 # ============================================================================
 
 static func _build_footing_steps(footing_steps: Array, ctx: Dictionary) -> int:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var body: StaticBody3D = ctx["body"] as StaticBody3D
-	var col_shapes: Array[CollisionShape3D] = ctx["collision_shapes"] as Array[CollisionShape3D]
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var collider_specs: Array[Dictionary] = ctx["collider_specs"] as Array[Dictionary]
 	var wall_thick_m: float = float(ctx["wall_thick_m"])
 	var outward_sign: float = float(ctx["outward_sign"])
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
@@ -1731,22 +2067,19 @@ static func _build_footing_steps(footing_steps: Array, ctx: Dictionary) -> int:
 				ctx
 			)
 
-		var col_cs: CollisionShape3D = _add_right_handed_box_collider(
-			body,
-			"ArcadeFootingCol_%03d" % count,
-			Transform3D(box_basis, Vector3(pos_ctr2.x, f_base + fh * 0.5, pos_ctr2.y)),
-			Vector3(f_width, fh, slen)
-		)
-		col_shapes.append(col_cs)
+		collider_specs.append({
+			"name": "ArcadeFootingCol_%03d" % count,
+			"transform": Transform3D(box_basis, Vector3(pos_ctr2.x, f_base + fh * 0.5, pos_ctr2.y)),
+			"size": Vector3(f_width, fh, slen),
+		})
 		count += 1
 	return count
 
 
 static func _build_solid_backing_segments(solid_segs: Array, _parsed_bays: Array[Dictionary], ctx: Dictionary) -> void:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var body: StaticBody3D = ctx["body"] as StaticBody3D
-	var col_shapes: Array[CollisionShape3D] = ctx["collision_shapes"] as Array[CollisionShape3D]
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var collider_specs: Array[Dictionary] = ctx["collider_specs"] as Array[Dictionary]
 	var wall_thick_m: float = float(ctx["wall_thick_m"])
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var pal: Dictionary = ctx["palette"] as Dictionary
@@ -1832,22 +2165,58 @@ static func _build_solid_backing_segments(solid_segs: Array, _parsed_bays: Array
 		# Coursed ashlar masonry courses (never one giant featureless quad!)
 		var course_count: int = clampi(int(ceil(seg_h / 2.2)), 1, 8)
 		var ch: float = seg_h / float(course_count)
+		var fast_solid: bool = (
+			(not st_ashlar.rock_audit_enabled or lo_y >= st_ashlar.rock_max_y - 0.015)
+			and ch > 0.01 and draw_slen > 0.01 and seg_thick > 0.01
+		)
+		var uv_stone := Vector2(zone_mat_id, 0.0)
+		var uv_trim := Vector2(9.0, 0.50)
+		var ax_x: Vector3 = box_basis.x
+		var ax_y: Vector3 = box_basis.y
+		var ax_z: Vector3 = box_basis.z
+		var c_even: Color = col_base.lightened(0.03)
+		var c_odd: Color = col_base.darkened(0.025)
+		var a_main: float = clampf(ao_alpha, 0.25, 1.0)
+		var a_bot: float = clampf(ao_alpha * 0.86, 0.25, 1.0)
+		var a_alt: float = clampf(ao_alpha * 0.96, 0.25, 1.0)
+		var ce_t: Color = c_even.lightened(0.05)
+		var ce_b: Color = c_even.darkened(0.12)
+		var ce_a: Color = c_even.darkened(0.05)
+		var co_t: Color = c_odd.lightened(0.05)
+		var co_b: Color = c_odd.darkened(0.12)
+		var co_a: Color = c_odd.darkened(0.05)
+		var c_even_top := Color(ce_t.r, ce_t.g, ce_t.b, a_main)
+		var c_even_bot := Color(ce_b.r, ce_b.g, ce_b.b, a_bot)
+		var c_even_side := Color(c_even.r, c_even.g, c_even.b, a_main)
+		var c_even_alt := Color(ce_a.r, ce_a.g, ce_a.b, a_alt)
+		var c_odd_top := Color(co_t.r, co_t.g, co_t.b, a_main)
+		var c_odd_bot := Color(co_b.r, co_b.g, co_b.b, a_bot)
+		var c_odd_side := Color(c_odd.r, c_odd.g, c_odd.b, a_main)
+		var c_odd_alt := Color(co_a.r, co_a.g, co_a.b, a_alt)
+		var oy_c: Vector3 = ax_y * (ch * 0.5)
+		var oz_c: Vector3 = ax_z * (draw_slen * 0.5)
 		for ci: int in range(course_count):
 			var cy0: float = lo_y + float(ci) * ch
-			var c_var: float = 0.03 if ((ci + si) % 2 == 0) else -0.025
-			var c_col: Color = col_base.lightened(c_var) if c_var >= 0.0 else col_base.darkened(-c_var)
+			var use_even: bool = ((ci + si) % 2 == 0)
 			# Keep recessed back face strictly at -front_inset (never proud into the carved cavity!)
 			var relief_d: float = 0.0 if is_recess_back else (0.03 if (ci % 2 == 0) else 0.0)
 			var c_ctr2: Vector2 = ctr2 + out2 * (relief_d * 0.5)
-			_append_ashlar_box(
-				st_ashlar,
-				Transform3D(box_basis, Vector3(c_ctr2.x, cy0 + ch * 0.5, c_ctr2.y)),
-				Vector3(seg_thick + relief_d, ch, draw_slen),
-				c_col,
-				Vector2(zone_mat_id, 0.0),
-				ao_alpha,
-				ctx
-			)
+			if fast_solid:
+				var ox_c: Vector3 = ax_x * ((seg_thick + relief_d) * 0.5)
+				if use_even:
+					st_ashlar.add_box_precomp(Vector3(c_ctr2.x, cy0 + ch * 0.5, c_ctr2.y), ox_c, oy_c, oz_c, ax_x, ax_y, ax_z, c_even_top, c_even_bot, c_even_side, c_even_alt, uv_stone)
+				else:
+					st_ashlar.add_box_precomp(Vector3(c_ctr2.x, cy0 + ch * 0.5, c_ctr2.y), ox_c, oy_c, oz_c, ax_x, ax_y, ax_z, c_odd_top, c_odd_bot, c_odd_side, c_odd_alt, uv_stone)
+			else:
+				_append_ashlar_box(
+					st_ashlar,
+					Transform3D(box_basis, Vector3(c_ctr2.x, cy0 + ch * 0.5, c_ctr2.y)),
+					Vector3(seg_thick + relief_d, ch, draw_slen),
+					c_even if use_even else c_odd,
+					uv_stone,
+					ao_alpha,
+					ctx
+				)
 			# Subtle horizontal ashlar rustication band on tall piers
 			if not is_recess_back and ci > 0 and slen <= 3.5 and seg_h >= 4.0:
 				var band_ctr2: Vector2 = mid2 + out2 * 0.04
@@ -1856,24 +2225,22 @@ static func _build_solid_backing_segments(solid_segs: Array, _parsed_bays: Array
 					Transform3D(box_basis, Vector3(band_ctr2.x, cy0, band_ctr2.y)),
 					Vector3(0.10, 0.14, slen if touches_passable else (slen + 0.04)),
 					trim_col,
-					Vector2(9.0, 0.50),
+					uv_trim,
 					0.98,
 					ctx
 				)
 
-		var col_cs: CollisionShape3D = _add_right_handed_box_collider(
-			body,
-			"ArcadeSolidCol_%03d" % si,
-			Transform3D(box_basis, Vector3(ctr2.x, lo_y + seg_h * 0.5, ctr2.y)),
-			Vector3(seg_thick, seg_h, slen)
-		)
-		col_shapes.append(col_cs)
+		collider_specs.append({
+			"name": "ArcadeSolidCol_%03d" % si,
+			"transform": Transform3D(box_basis, Vector3(ctr2.x, lo_y + seg_h * 0.5, ctr2.y)),
+			"size": Vector3(seg_thick, seg_h, slen),
+		})
 
 
 static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var st_vault: SurfaceTool = ctx["st_vault"] as SurfaceTool
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var st_vault: FastMeshAccumulator = ctx["st_vault"] as FastMeshAccumulator
 	var wall_thick_m: float = float(ctx["wall_thick_m"])
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var pal: Dictionary = ctx["palette"] as Dictionary
@@ -1901,6 +2268,7 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 	var tang3 := Vector3(tang2.x, 0.0, tang2.y)
 	var out3 := Vector3(out2.x, 0.0, out2.y)
 	var origin3 := Vector3(mid2.x, 0.0, mid2.y)
+	var arch_samples: Dictionary = _precompute_arch_samples(half_span, spring_y, crown_y, n_v, arch_profile)
 
 	# 1. Outer facade wedge voussoirs + projecting keystone (`d` from +proj to -0.55)
 	var ring_band: float = minf(0.58, wall_thick_m * 0.25)
@@ -1910,7 +2278,7 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, spring_y, crown_y, ring_d, key_proj,
 		0.0, -ring_band,
 		n_v, arch_profile, true, false,
-		stone_col, trim_col, soffit_col, zone_mat_id, ctx
+		stone_col, trim_col, soffit_col, zone_mat_id, ctx, arch_samples
 	)
 
 	# 2. Rear facade wedge voussoirs + projecting keystone (`d` from -wall_thick + ring_band to -wall_thick - proj)
@@ -1920,7 +2288,7 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, spring_y, crown_y, ring_d, key_proj,
 		-wall_thick_m + ring_band, -wall_thick_m,
 		n_v, arch_profile, false, true,
-		stone_col, trim_col, soffit_col, zone_mat_id, ctx
+		stone_col, trim_col, soffit_col, zone_mat_id, ctx, arch_samples
 	)
 
 	# 3. Full-depth coffered barrel-vault tunnel ceiling (`d` from -ring_band to -wall_thick + ring_band)
@@ -1932,7 +2300,7 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, spring_y, crown_y,
 		-ring_band, -wall_thick_m + ring_band,
 		n_v, arch_profile,
-		soffit_col, trim_col.darkened(0.08), zone_mat_id, ctx
+		soffit_col, trim_col.darkened(0.08), zone_mat_id, ctx, arch_samples
 	)
 
 	# 4. Exact curved haunch spandrel fill strictly ABOVE intrados (+0.04m inside ring) up to crown_y
@@ -1943,7 +2311,7 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, spring_y, crown_y, crown_y,
 		0.0, -wall_thick_m,
 		n_v, arch_profile,
-		stone_col, zone_mat_id, 0.98, ctx
+		stone_col, zone_mat_id, 0.98, ctx, arch_samples
 	)
 
 	# 5. Full-depth dressed portal jamb cheek walls (`u = +-half_span`, `y = sill_y .. spring_y`)
@@ -1979,9 +2347,9 @@ static func _build_passable_arch_bay(bay: Dictionary, ctx: Dictionary) -> void:
 
 
 static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var st_vault: SurfaceTool = ctx["st_vault"] as SurfaceTool
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var st_vault: FastMeshAccumulator = ctx["st_vault"] as FastMeshAccumulator
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var stone_col: Color = pal["stone"] as Color
@@ -2022,6 +2390,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 	var out3 := Vector3(out2.x, 0.0, out2.y)
 	var origin3 := Vector3(mid2.x, 0.0, mid2.y)
 	var box_basis: Basis = _right_handed_basis(tang3)
+	var arch_samples: Dictionary = _precompute_arch_samples(half_span, eff_spring_y, crown_y, n_v, arch_profile)
 
 	# 1. Outer monumental wedge voussoirs + projecting keystone (`d` from +proj to -step_d)
 	var outer_step_d: float = minf(recess_d * 0.42, 0.42)
@@ -2031,7 +2400,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, eff_spring_y, crown_y, ring_d, key_proj,
 		0.0, -outer_step_d,
 		n_v, arch_profile, true, false,
-		stone_col, trim_col, soffit_col, zone_mat_id, ctx
+		stone_col, trim_col, soffit_col, zone_mat_id, ctx, arch_samples
 	)
 
 	# 2. Deep carved inner barrel / groin-ribbed vault soffit (`d` from -outer_step_d to -recess_d)
@@ -2041,7 +2410,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, eff_spring_y, crown_y,
 		-outer_step_d, -recess_d,
 		n_v, arch_profile,
-		soffit_col, trim_col.darkened(0.10), zone_mat_id, ctx
+		soffit_col, trim_col.darkened(0.10), zone_mat_id, ctx, arch_samples
 	)
 
 	# 3. Outer spandrel wall strictly ABOVE extrados up to tier_hi_y (`d` from 0.0 to -recess_d)
@@ -2051,7 +2420,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 		half_span, eff_spring_y, crown_y, tier_hi_y,
 		0.0, -recess_d,
 		n_v, arch_profile,
-		stone_col, zone_mat_id, 0.98, ctx
+		stone_col, zone_mat_id, 0.98, ctx, arch_samples
 	)
 
 	# 4. Left & right carved reveal cheek walls + molded springer imposts (`d` from 0.0 to -recess_d)
@@ -2103,7 +2472,7 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 
 	var niche_margin: float = 0.26
 	var frame_h: float = maxf(eff_spring_y - (eff_sill_y + sill_h) - 0.20, 0.40)
-	var st_iron: SurfaceTool = ctx["st_iron"] as SurfaceTool
+	var st_iron: FastMeshAccumulator = ctx["st_iron"] as FastMeshAccumulator
 	if frame_h >= 0.45:
 		for sgn: float in [-1.0, 1.0]:
 			var pil_u: float = sgn * (half_span - niche_margin)
@@ -2160,8 +2529,8 @@ static func _build_recessed_vault_bay(bay: Dictionary, ctx: Dictionary) -> void:
 
 
 static func _build_buttressed_solid_bay(bay: Dictionary, ctx: Dictionary) -> void:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var trim_col: Color = pal["trim"] as Color
 	var recess_col: Color = pal["recess_back"] as Color
@@ -2235,8 +2604,8 @@ static func _build_buttressed_solid_bay(bay: Dictionary, ctx: Dictionary) -> voi
 
 
 static func _build_pilasters(pilasters: Array, ctx: Dictionary) -> int:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var stone_col: Color = pal["stone"] as Color
@@ -2338,7 +2707,7 @@ static func _build_pilasters(pilasters: Array, ctx: Dictionary) -> int:
 				ctx
 			)
 		# Forged-iron wall lantern bracket sconce on alternating tall pilasters (strictly clear of openings)
-		var st_iron: SurfaceTool = ctx["st_iron"] as SurfaceTool
+		var st_iron: FastMeshAccumulator = ctx["st_iron"] as FastMeshAccumulator
 		if (count % 2) == 1 and total_h >= 4.2 and max_hw_clear >= 0.45:
 			var sc_y: float = clampf(base_y + total_h * 0.44, base_y + 2.2, top_y - 1.3)
 			var iron_c := Color(0.18, 0.19, 0.22, 1.0)
@@ -2355,10 +2724,9 @@ static func _build_pilasters(pilasters: Array, ctx: Dictionary) -> int:
 
 
 static func _build_raking_buttresses(buttresses: Array, ctx: Dictionary) -> int:
-	var st_ashlar: SurfaceTool = ctx["st_ashlar"] as SurfaceTool
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var body: StaticBody3D = ctx["body"] as StaticBody3D
-	var col_shapes: Array[CollisionShape3D] = ctx["collision_shapes"] as Array[CollisionShape3D]
+	var st_ashlar: FastMeshAccumulator = ctx["st_ashlar"] as FastMeshAccumulator
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var collider_specs: Array[Dictionary] = ctx["collider_specs"] as Array[Dictionary]
 	var zone_mat_id: float = float(ctx["zone_mat_id"])
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var stone_col: Color = pal["stone"] as Color
@@ -2450,19 +2818,17 @@ static func _build_raking_buttresses(buttresses: Array, ctx: Dictionary) -> int:
 		# Conservative bounding collision box for the buttress mass
 		var col_proj: float = lerpf(base_proj, top_proj, 0.35)
 		var col_ctr: Vector3 = origin3 + Vector3(0.0, base_y + total_h * 0.5, 0.0) + out3 * (col_proj * 0.5)
-		var cs: CollisionShape3D = _add_right_handed_box_collider(
-			body,
-			"ArcadeButtressCol_%03d" % count,
-			Transform3D(box_basis, col_ctr),
-			Vector3(col_proj, total_h, width_m)
-		)
-		col_shapes.append(cs)
+		collider_specs.append({
+			"name": "ArcadeButtressCol_%03d" % count,
+			"transform": Transform3D(box_basis, col_ctr),
+			"size": Vector3(col_proj, total_h, width_m),
+		})
 		count += 1
 	return count
 
 
 static func _build_stringcourses_and_cornices(stringcourses: Array, ctx: Dictionary) -> int:
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var trim_col: Color = pal["trim"] as Color
 	var wall_thick_m: float = float(ctx["wall_thick_m"])
@@ -2585,8 +2951,8 @@ static func _build_stringcourses_and_cornices(stringcourses: Array, ctx: Diction
 
 
 static func _build_drainage_scuppers(scuppers: Array, ctx: Dictionary) -> int:
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var st_iron: SurfaceTool = ctx["st_iron"] as SurfaceTool
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var st_iron: FastMeshAccumulator = ctx["st_iron"] as FastMeshAccumulator
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var trim_col: Color = pal["trim"] as Color
 	var count: int = 0
@@ -2660,9 +3026,8 @@ static func _build_drainage_scuppers(scuppers: Array, ctx: Dictionary) -> int:
 
 
 static func _build_terrace_balconies(balconies: Array, ctx: Dictionary) -> int:
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var body: StaticBody3D = ctx["body"] as StaticBody3D
-	var col_shapes: Array[CollisionShape3D] = ctx["collision_shapes"] as Array[CollisionShape3D]
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var collider_specs: Array[Dictionary] = ctx["collider_specs"] as Array[Dictionary]
 	var pal: Dictionary = ctx["palette"] as Dictionary
 	var trim_col: Color = pal["trim"] as Color
 	var count: int = 0
@@ -2750,21 +3115,18 @@ static func _build_terrace_balconies(balconies: Array, ctx: Dictionary) -> int:
 					deck_y, deck_y + rail_h, 0.30, 0.34, 2, false, ctx
 				)
 
-		var cs: CollisionShape3D = _add_right_handed_box_collider(
-			body,
-			"ArcadeBalconyDeckCol_%03d" % count,
-			Transform3D(box_basis, deck_ctr),
-			Vector3(proj_m, slab_t, len_m)
-		)
-		col_shapes.append(cs)
+		collider_specs.append({
+			"name": "ArcadeBalconyDeckCol_%03d" % count,
+			"transform": Transform3D(box_basis, deck_ctr),
+			"size": Vector3(proj_m, slab_t, len_m),
+		})
 		count += 1
 	return count
 
 
 static func _build_balustrades(balustrades: Array, ctx: Dictionary) -> int:
-	var st_trim: SurfaceTool = ctx["st_trim"] as SurfaceTool
-	var body: StaticBody3D = ctx["body"] as StaticBody3D
-	var col_shapes: Array[CollisionShape3D] = ctx["collision_shapes"] as Array[CollisionShape3D]
+	var st_trim: FastMeshAccumulator = ctx["st_trim"] as FastMeshAccumulator
+	var collider_specs: Array[Dictionary] = ctx["collider_specs"] as Array[Dictionary]
 	var count: int = 0
 
 	for bi: int in range(balustrades.size()):
@@ -2819,19 +3181,17 @@ static func _build_balustrades(balustrades: Array, ctx: Dictionary) -> int:
 			var box_basis: Basis = _right_handed_basis(tang3)
 			var mid_off2: Vector2 = (a2 + b2) * 0.5
 			var bh: float = b_hi - b_lo
-			var cs: CollisionShape3D = _add_right_handed_box_collider(
-				body,
-				"ArcadeBalustradeCol_%03d" % count,
-				Transform3D(box_basis, Vector3(mid_off2.x, b_lo + bh * 0.5, mid_off2.y)),
-				Vector3(thick_m, bh, sub_len)
-			)
-			col_shapes.append(cs)
+			collider_specs.append({
+				"name": "ArcadeBalustradeCol_%03d" % count,
+				"transform": Transform3D(box_basis, Vector3(mid_off2.x, b_lo + bh * 0.5, mid_off2.y)),
+				"size": Vector3(thick_m, bh, sub_len),
+			})
 			count += 1
 	return count
 
 
 static func _append_balustrade_segment(
-	st_trim: SurfaceTool,
+	st_trim: FastMeshAccumulator,
 	a2: Vector2,
 	b2: Vector2,
 	_out2: Vector2,
@@ -2918,44 +3278,115 @@ static func _append_balustrade_segment(
 	var eff_step: float = maxf(spacing_m, slen / 72.0)
 	var bal_n: int = clampi(int(floor(slen / eff_step)) - 1, 1, 72)
 	var bw: float = clampf(thick_m * 0.44, 0.11, 0.19)
-	for ki: int in range(bal_n):
-		var frac: float = float(ki + 1) / float(bal_n + 1)
-		var bp2: Vector2 = a2.lerp(b2, frac)
-		# Lower swell + slender shaft
-		_append_ashlar_box(
-			st_trim,
-			Transform3D(box_basis, Vector3(bp2.x, inner_lo + inner_h * 0.25, bp2.y)),
-			Vector3(bw * 1.25, inner_h * 0.42, bw * 1.25),
-			trim_col.darkened(0.03),
-			Vector2(9.0, 0.50),
-			0.96,
-			ctx
-		)
-		_append_ashlar_box(
-			st_trim,
-			Transform3D(box_basis, Vector3(bp2.x, inner_lo + inner_h * 0.68, bp2.y)),
-			Vector3(bw * 0.85, inner_h * 0.58, bw * 0.85),
-			trim_col.lightened(0.02),
-			Vector2(9.0, 0.50),
-			0.98,
-			ctx
-		)
+	var bal_uv := Vector2(9.0, 0.50)
+	var lo_h: float = inner_h * 0.42
+	var hi_h: float = inner_h * 0.58
+	var lo_y: float = inner_lo + inner_h * 0.25
+	var hi_y: float = inner_lo + inner_h * 0.68
+	var fast_bal: bool = (
+		(not st_trim.rock_audit_enabled or inner_lo >= st_trim.rock_max_y - 0.015)
+		and lo_h > 0.01 and hi_h > 0.01
+	)
+	if fast_bal:
+		var ax_x: Vector3 = box_basis.x
+		var ax_y: Vector3 = box_basis.y
+		var ax_z: Vector3 = box_basis.z
+		var lo_w_h: float = bw * 0.625
+		var lo_ox: Vector3 = ax_x * lo_w_h
+		var lo_oy: Vector3 = ax_y * (lo_h * 0.5)
+		var lo_oz: Vector3 = ax_z * lo_w_h
+		var c_lo_base: Color = trim_col.darkened(0.03)
+		var c_lo_top_r: Color = c_lo_base.lightened(0.05)
+		var c_lo_alt_r: Color = c_lo_base.darkened(0.05)
+		var c_lo_bot_r: Color = c_lo_base.darkened(0.12)
+		var c_lo_top := Color(c_lo_top_r.r, c_lo_top_r.g, c_lo_top_r.b, 0.96)
+		var c_lo_bot := Color(c_lo_bot_r.r, c_lo_bot_r.g, c_lo_bot_r.b, 0.96 * 0.86)
+		var c_lo_side := Color(c_lo_base.r, c_lo_base.g, c_lo_base.b, 0.96)
+		var c_lo_alt := Color(c_lo_alt_r.r, c_lo_alt_r.g, c_lo_alt_r.b, 0.96 * 0.96)
+
+		var hi_w_h: float = bw * 0.425
+		var hi_ox: Vector3 = ax_x * hi_w_h
+		var hi_oy: Vector3 = ax_y * (hi_h * 0.5)
+		var hi_oz: Vector3 = ax_z * hi_w_h
+		var c_hi_base: Color = trim_col.lightened(0.02)
+		var c_hi_top_r: Color = c_hi_base.lightened(0.05)
+		var c_hi_alt_r: Color = c_hi_base.darkened(0.05)
+		var c_hi_bot_r: Color = c_hi_base.darkened(0.12)
+		var c_hi_top := Color(c_hi_top_r.r, c_hi_top_r.g, c_hi_top_r.b, 0.98)
+		var c_hi_bot := Color(c_hi_bot_r.r, c_hi_bot_r.g, c_hi_bot_r.b, 0.98 * 0.86)
+		var c_hi_side := Color(c_hi_base.r, c_hi_base.g, c_hi_base.b, 0.98)
+		var c_hi_alt := Color(c_hi_alt_r.r, c_hi_alt_r.g, c_hi_alt_r.b, 0.98 * 0.96)
+
+		var inv_bal: float = 1.0 / float(bal_n + 1)
+		for ki: int in range(bal_n):
+			var frac: float = float(ki + 1) * inv_bal
+			var bx: float = a2.x + delta.x * frac
+			var bz: float = a2.y + delta.y * frac
+			st_trim.add_box_precomp(Vector3(bx, lo_y, bz), lo_ox, lo_oy, lo_oz, ax_x, ax_y, ax_z, c_lo_top, c_lo_bot, c_lo_side, c_lo_alt, bal_uv)
+			st_trim.add_box_precomp(Vector3(bx, hi_y, bz), hi_ox, hi_oy, hi_oz, ax_x, ax_y, ax_z, c_hi_top, c_hi_bot, c_hi_side, c_hi_alt, bal_uv)
+	else:
+		for ki: int in range(bal_n):
+			var frac: float = float(ki + 1) / float(bal_n + 1)
+			var bp2: Vector2 = a2.lerp(b2, frac)
+			# Lower swell + slender shaft
+			_append_ashlar_box(
+				st_trim,
+				Transform3D(box_basis, Vector3(bp2.x, lo_y, bp2.y)),
+				Vector3(bw * 1.25, lo_h, bw * 1.25),
+				trim_col.darkened(0.03),
+				bal_uv,
+				0.96,
+				ctx
+			)
+			_append_ashlar_box(
+				st_trim,
+				Transform3D(box_basis, Vector3(bp2.x, hi_y, bp2.y)),
+				Vector3(bw * 0.85, hi_h, bw * 0.85),
+				trim_col.lightened(0.02),
+				bal_uv,
+				0.98,
+				ctx
+			)
 
 	# 5. Subtle rhythmic parapet merlon blocks atop crest parapets for silhouette readability
 	if is_crest and slen >= 3.0:
 		var merlon_n: int = clampi(int(floor(slen / 3.2)), 1, 48)
-		for mi: int in range(merlon_n):
-			var mf: float = (float(mi) + 0.5) / float(merlon_n)
-			var mp2: Vector2 = a2.lerp(b2, mf)
-			_append_ashlar_box(
-				st_trim,
-				Transform3D(box_basis, Vector3(mp2.x, top_y + 0.16, mp2.y)),
-				Vector3(thick_m + 0.04, 0.26, 0.92),
-				trim_col,
-				Vector2(9.0, 0.50),
-				1.0,
-				ctx
-			)
+		if not st_trim.rock_audit_enabled or top_y >= st_trim.rock_max_y - 0.015:
+			var ax_x2: Vector3 = box_basis.x
+			var ax_y2: Vector3 = box_basis.y
+			var ax_z2: Vector3 = box_basis.z
+			var m_ox: Vector3 = ax_x2 * ((thick_m + 0.04) * 0.5)
+			var m_oy: Vector3 = ax_y2 * 0.13
+			var m_oz: Vector3 = ax_z2 * 0.46
+			var mt_r: Color = trim_col.lightened(0.05)
+			var ma_r: Color = trim_col.darkened(0.05)
+			var mb_r: Color = trim_col.darkened(0.12)
+			var mt_c := Color(mt_r.r, mt_r.g, mt_r.b, 1.0)
+			var mb_c := Color(mb_r.r, mb_r.g, mb_r.b, 0.86)
+			var ms_c := Color(trim_col.r, trim_col.g, trim_col.b, 1.0)
+			var ma_c := Color(ma_r.r, ma_r.g, ma_r.b, 0.96)
+			var inv_m: float = 1.0 / float(merlon_n)
+			var my: float = top_y + 0.16
+			for mi: int in range(merlon_n):
+				var mf: float = (float(mi) + 0.5) * inv_m
+				st_trim.add_box_precomp(
+					Vector3(a2.x + delta.x * mf, my, a2.y + delta.y * mf),
+					m_ox, m_oy, m_oz, ax_x2, ax_y2, ax_z2,
+					mt_c, mb_c, ms_c, ma_c, bal_uv
+				)
+		else:
+			for mi: int in range(merlon_n):
+				var mf: float = (float(mi) + 0.5) / float(merlon_n)
+				var mp2: Vector2 = a2.lerp(b2, mf)
+				_append_ashlar_box(
+					st_trim,
+					Transform3D(box_basis, Vector3(mp2.x, top_y + 0.16, mp2.y)),
+					Vector3(thick_m + 0.04, 0.26, 0.92),
+					trim_col,
+					bal_uv,
+					1.0,
+					ctx
+				)
 
 
 # ============================================================================
@@ -3003,27 +3434,76 @@ static func _eval_arch_outward_radial_2d(
 	crown_y: float,
 	profile: String
 ) -> Vector2:
-	var eps: float = 0.0025
-	var t0: float = maxf(t - eps, 0.0)
-	var t1: float = minf(t + eps, 1.0)
-	if profile == "pointed" and absf(t - 0.5) < eps * 1.5:
-		return Vector2(0.0, 1.0)
-	var p0: Vector2 = eval_arch_intrados_2d(t0, half_span, springing_y, crown_y, profile)
-	var p1: Vector2 = eval_arch_intrados_2d(t1, half_span, springing_y, crown_y, profile)
-	var d: Vector2 = p1 - p0
-	if d.length_squared() < 1e-10:
-		return Vector2(0.0, 1.0)
-	# Tangent runs left-to-right (+u), so outward normal above arch is (-dy, +du)
-	var n := Vector2(-d.y, d.x).normalized()
-	if n.y < 0.0:
-		n = -n
-	return n
+	var tc: float = clampf(t, 0.0, 1.0)
+	var rise: float = maxf(crown_y - springing_y, 0.35)
+	if profile == "pointed":
+		if absf(tc - 0.5) < 0.0038:
+			return Vector2(0.0, 1.0)
+		var inv_sqrt3: float = 0.5773502691896258
+		if tc < 0.5:
+			var theta: float = PI - tc * (2.0 * PI / 3.0)
+			var n := Vector2(cos(theta) * inv_sqrt3 * rise, sin(theta) * half_span)
+			return n.normalized() if n.length_squared() > 1e-10 else Vector2(0.0, 1.0)
+		else:
+			var theta: float = PI - (1.0 - tc) * (2.0 * PI / 3.0)
+			var n := Vector2(-cos(theta) * inv_sqrt3 * rise, sin(theta) * half_span)
+			return n.normalized() if n.length_squared() > 1e-10 else Vector2(0.0, 1.0)
+	var a: float = PI * tc
+	var ns := Vector2(-cos(a) * rise, sin(a) * half_span)
+	return ns.normalized() if ns.length_squared() > 1e-10 else Vector2(0.0, 1.0)
+
+
+static func _precompute_arch_samples(
+	half_span: float,
+	spring_y: float,
+	crown_y: float,
+	voussoir_count: int,
+	arch_profile: String
+) -> Dictionary:
+	var n_v: int = clampi(voussoir_count, 7, 17)
+	if n_v % 2 == 0:
+		n_v += 1
+	var mid_idx: int = n_v / 2
+	var seg_n: int = n_v + 1
+	var in_pts := PackedVector2Array()
+	var rad_pts := PackedVector2Array()
+	in_pts.resize(seg_n + 1)
+	rad_pts.resize(seg_n + 1)
+	var rise: float = maxf(crown_y - spring_y, 0.35)
+	var is_pointed: bool = arch_profile == "pointed"
+	var inv_n: float = 1.0 / float(n_v)
+	var inv_sqrt3: float = 0.5773502691896258
+	var out_i: int = 0
+	for k: int in range(n_v + 1):
+		var t: float = float(k) * inv_n
+		if is_pointed:
+			in_pts[out_i] = eval_arch_intrados_2d(t, half_span, spring_y, crown_y, arch_profile)
+			rad_pts[out_i] = _eval_arch_outward_radial_2d(t, half_span, spring_y, crown_y, arch_profile)
+		else:
+			var a: float = PI * t
+			var ca: float = cos(a)
+			var sa: float = sin(a)
+			in_pts[out_i] = Vector2(-ca * half_span, spring_y + sa * rise)
+			var rn := Vector2(-ca * rise, sa * half_span)
+			rad_pts[out_i] = rn.normalized() if rn.length_squared() > 1e-10 else Vector2(0.0, 1.0)
+		out_i += 1
+		if k == mid_idx:
+			in_pts[out_i] = Vector2(0.0, crown_y)
+			rad_pts[out_i] = Vector2(0.0, 1.0)
+			out_i += 1
+	return {
+		"n_v": n_v,
+		"mid_idx": mid_idx,
+		"seg_n": seg_n,
+		"in_pts": in_pts,
+		"rad_pts": rad_pts,
+	}
 
 
 static func _append_voussoir_arch_ring(
-	st_ashlar: SurfaceTool,
-	st_trim: SurfaceTool,
-	st_vault: SurfaceTool,
+	st_ashlar: FastMeshAccumulator,
+	st_trim: FastMeshAccumulator,
+	st_vault: FastMeshAccumulator,
 	origin3: Vector3,
 	tang3: Vector3,
 	out3: Vector3,
@@ -3042,79 +3522,125 @@ static func _append_voussoir_arch_ring(
 	trim_col: Color,
 	soffit_col: Color,
 	zone_mat_id: float,
-	ctx: Dictionary
+	ctx: Dictionary,
+	arch_samples: Dictionary = {}
 ) -> void:
-	var n_v: int = clampi(voussoir_count, 7, 17)
-	if n_v % 2 == 0:
-		n_v += 1
-	var mid_idx: int = n_v / 2
+	var samples: Dictionary = arch_samples if not arch_samples.is_empty() else _precompute_arch_samples(half_span, spring_y, crown_y, voussoir_count, arch_profile)
+	var n_v: int = int(samples["n_v"])
+	var mid_idx: int = int(samples["mid_idx"])
+	var in_pts: PackedVector2Array = samples["in_pts"] as PackedVector2Array
+	var rad_pts: PackedVector2Array = samples["rad_pts"] as PackedVector2Array
 	var d_hi_base: float = maxf(d_outer_plane, d_inner_plane)
 	var d_lo_base: float = minf(d_outer_plane, d_inner_plane)
 	# Carry a coherent quarry tint through each arch, independent of traversal order.
 	var quarry: int = absi(roundi(origin3.x * 2.0) * 17 + roundi(origin3.z * 2.0) * 31 + roundi(spring_y)) % 5
 	var dressed: Color = trim_col.lerp(Color(0.74, 0.62, 0.46), float(quarry) * 0.085)
+	var stone_light: Color = stone_col.lightened(0.04)
+	var key_col: Color = dressed.lightened(0.14)
+	var uv_trim := Vector2(9.0, 0.50)
+	var uv_stone := Vector2(zone_mat_id, 0.0)
+	var neg_out3: Vector3 = -out3
+	var sof_vc := Color(soffit_col.r, soffit_col.g, soffit_col.b, 0.72)
+	var fast_ring_fb: bool = (not st_ashlar.rock_audit_enabled) or (spring_y >= st_ashlar.rock_max_y - 0.015)
+	var flip_fb: bool = tang3.cross(Vector3.UP).dot(out3) >= 0.0
+	if fast_ring_fb and spring_y < st_ashlar.min_y:
+		st_ashlar.min_y = spring_y
 
+	var seg_cursor: int = 0
 	for vi: int in range(n_v):
-		var f0: float = float(vi) / float(n_v)
-		var f1: float = float(vi + 1) / float(n_v)
 		var is_keystone: bool = (vi == mid_idx)
 		var step_r: float = ring_depth * (1.28 if is_keystone else (1.06 if (vi % 2 == 0) else 0.96))
 		var proj_extra: float = keystone_proj if is_keystone else (0.11 if (vi % 2 == 0) else 0.065)
 		var d_f: float = d_hi_base + (proj_extra if project_outer else 0.0)
 		var d_b: float = d_lo_base - (proj_extra if project_inner else 0.0)
+		var off_f: Vector3 = out3 * d_f
+		var off_b: Vector3 = out3 * d_b
 
-		var v_col: Color = dressed if vi % 2 == 0 else stone_col.lightened(0.04)
+		var v_col: Color
 		if is_keystone:
-			v_col = dressed.lightened(0.14)
+			v_col = key_col
 		else:
-			v_col = v_col.darkened(0.014 * float((vi * 3 + quarry) % 5))
-		var uv_tag: Vector2 = Vector2(9.0, 0.50) if (is_keystone or (vi % 2 == 0)) else Vector2(zone_mat_id, 0.0)
+			v_col = (dressed if vi % 2 == 0 else stone_light).darkened(0.014 * float((vi * 3 + quarry) % 5))
+		var v_col_f := Color(v_col.r, v_col.g, v_col.b, 1.0)
+		var v_col_b_r: Color = v_col.darkened(0.05)
+		var v_col_b := Color(v_col_b_r.r, v_col_b_r.g, v_col_b_r.b, 0.94)
+		var v_col_ext_r: Color = v_col.lightened(0.04)
+		var v_col_ext := Color(v_col_ext_r.r, v_col_ext_r.g, v_col_ext_r.b, 0.98)
+		var v_col_j_r: Color = v_col.darkened(0.10)
+		var v_col_joint := Color(v_col_j_r.r, v_col_j_r.g, v_col_j_r.b, 0.90)
+		var uv_tag: Vector2 = uv_trim if (is_keystone or (vi % 2 == 0)) else uv_stone
 
-		# Split keystone cleanly at exact apex `t = 0.5` so pointed Gothic & semicircular arches
-		# preserve an exact apex vertex at `(0, crown_y)` with zero chord intrusion!
-		var sub_ranges: Array[Vector2] = []
-		if is_keystone:
-			sub_ranges.append(Vector2(f0, 0.5))
-			sub_ranges.append(Vector2(0.5, f1))
-		else:
-			sub_ranges.append(Vector2(f0, f1))
-		for sr_v: Vector2 in sub_ranges:
-			var t_a: float = sr_v.x
-			var t_b: float = sr_v.y
-			var in_a: Vector2 = eval_arch_intrados_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-			var in_b: Vector2 = eval_arch_intrados_2d(t_b, half_span, spring_y, crown_y, arch_profile)
-			var rad_a: Vector2 = _eval_arch_outward_radial_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-			var rad_b: Vector2 = _eval_arch_outward_radial_2d(t_b, half_span, spring_y, crown_y, arch_profile)
+		var sub_count: int = 2 if is_keystone else 1
+		for _sub_i: int in range(sub_count):
+			var in_a: Vector2 = in_pts[seg_cursor]
+			var in_b: Vector2 = in_pts[seg_cursor + 1]
+			var rad_a: Vector2 = rad_pts[seg_cursor]
+			var rad_b: Vector2 = rad_pts[seg_cursor + 1]
+			seg_cursor += 1
 			var out_a: Vector2 = in_a + rad_a * step_r
 			var out_b: Vector2 = in_b + rad_b * step_r
 
-			var p_in_a_f: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * d_f
-			var p_in_b_f: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * d_f
-			var p_out_b_f: Vector3 = origin3 + tang3 * out_b.x + Vector3(0.0, out_b.y, 0.0) + out3 * d_f
-			var p_out_a_f: Vector3 = origin3 + tang3 * out_a.x + Vector3(0.0, out_a.y, 0.0) + out3 * d_f
+			var base_in_a: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0)
+			var base_in_b: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0)
+			var base_out_a: Vector3 = origin3 + tang3 * out_a.x + Vector3(0.0, out_a.y, 0.0)
+			var base_out_b: Vector3 = origin3 + tang3 * out_b.x + Vector3(0.0, out_b.y, 0.0)
 
-			var p_in_a_b: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * d_b
-			var p_in_b_b: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * d_b
-			var p_out_b_b: Vector3 = origin3 + tang3 * out_b.x + Vector3(0.0, out_b.y, 0.0) + out3 * d_b
-			var p_out_a_b: Vector3 = origin3 + tang3 * out_a.x + Vector3(0.0, out_a.y, 0.0) + out3 * d_b
+			var p_in_a_f: Vector3 = base_in_a + off_f
+			var p_in_b_f: Vector3 = base_in_b + off_f
+			var p_out_b_f: Vector3 = base_out_b + off_f
+			var p_out_a_f: Vector3 = base_out_a + off_f
+
+			var p_in_a_b: Vector3 = base_in_a + off_b
+			var p_in_b_b: Vector3 = base_in_b + off_b
+			var p_out_b_b: Vector3 = base_out_b + off_b
+			var p_out_a_b: Vector3 = base_out_a + off_b
 
 			# Keep both complete arch faces in the long-range masonry batch. Only
 			# short return faces may disappear with the trim beyond the near ring.
-			_emit_quad_outward(st_ashlar, p_in_a_f, p_in_b_f, p_out_b_f, p_out_a_f, out3, v_col, uv_tag, 1.0, ctx)
-			_emit_quad_outward(st_ashlar, p_in_b_b, p_in_a_b, p_out_a_b, p_out_b_b, -out3, v_col.darkened(0.05), uv_tag, 0.94, ctx)
+			if fast_ring_fb:
+				if flip_fb:
+					st_ashlar.add_quad_raw(p_in_a_f, p_out_a_f, p_out_b_f, p_in_b_f, out3, v_col_f, uv_tag)
+					st_ashlar.add_quad_raw(p_in_b_b, p_out_b_b, p_out_a_b, p_in_a_b, neg_out3, v_col_b, uv_tag)
+				else:
+					st_ashlar.add_quad_raw(p_in_a_f, p_in_b_f, p_out_b_f, p_out_a_f, out3, v_col_f, uv_tag)
+					st_ashlar.add_quad_raw(p_in_b_b, p_in_a_b, p_out_a_b, p_out_b_b, neg_out3, v_col_b, uv_tag)
+			else:
+				st_ashlar.emit_planar_quad_unit_n(p_in_a_f, p_in_b_f, p_out_b_f, p_out_a_f, out3, v_col_f, uv_tag, ctx)
+				st_ashlar.emit_planar_quad_unit_n(p_in_b_b, p_in_a_b, p_out_a_b, p_out_b_b, neg_out3, v_col_b, uv_tag, ctx)
 
 			# Intrados soffit (normal strictly inward/downward toward arch opening)
 			var mid_rad: Vector2 = (rad_a + rad_b).normalized()
 			var soffit_n: Vector3 = -(tang3 * mid_rad.x + Vector3(0.0, mid_rad.y, 0.0)).normalized()
-			_emit_quad_outward(st_vault, p_in_a_b, p_in_b_b, p_in_b_f, p_in_a_f, soffit_n, soffit_col, Vector2(zone_mat_id, 0.0), 0.72, ctx)
+			st_vault.emit_planar_quad_unit_n(p_in_a_b, p_in_b_b, p_in_b_f, p_in_a_f, soffit_n, sof_vc, uv_stone, ctx)
 
 			# Extrados (normal strictly outward/upward)
-			_emit_quad_outward(st_trim, p_out_a_f, p_out_b_f, p_out_b_b, p_out_a_b, -soffit_n, v_col.lightened(0.04), uv_tag, 0.98, ctx)
+			var ext_e: Vector3 = p_out_b_f - p_out_a_f
+			var ext_n: Vector3 = out3.cross(ext_e)
+			if ext_n.length_squared() > 1e-10:
+				ext_n = ext_n.normalized()
+				if ext_n.dot(-soffit_n) < 0.0:
+					ext_n = -ext_n
+			else:
+				ext_n = -soffit_n
+			st_trim.emit_planar_quad_unit_n(p_out_a_f, p_out_b_f, p_out_b_b, p_out_a_b, ext_n, v_col_ext, uv_tag, ctx)
 
 			# Radial wedge joint faces (outermost boundaries of each stone block)
-			var jn_a: Vector3 = (p_in_a_f - p_in_b_f).normalized()
-			_emit_quad_outward(st_trim, p_in_a_b, p_in_a_f, p_out_a_f, p_out_a_b, jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
-			_emit_quad_outward(st_trim, p_in_b_f, p_in_b_b, p_out_b_b, p_out_b_f, -jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
+			var jn_a: Vector3 = out3.cross(p_out_a_f - p_in_a_f)
+			if jn_a.length_squared() > 1e-10:
+				jn_a = jn_a.normalized()
+				if jn_a.dot(p_in_a_f - p_in_b_f) < 0.0:
+					jn_a = -jn_a
+			else:
+				jn_a = (p_in_a_f - p_in_b_f).normalized()
+			var jn_b: Vector3 = out3.cross(p_out_b_f - p_in_b_f)
+			if jn_b.length_squared() > 1e-10:
+				jn_b = jn_b.normalized()
+				if jn_b.dot(p_in_b_f - p_in_a_f) < 0.0:
+					jn_b = -jn_b
+			else:
+				jn_b = (p_in_b_f - p_in_a_f).normalized()
+			st_trim.emit_planar_quad_unit_n(p_in_a_b, p_in_a_f, p_out_a_f, p_out_a_b, jn_a, v_col_joint, uv_tag, ctx)
+			st_trim.emit_planar_quad_unit_n(p_in_b_f, p_in_b_b, p_out_b_b, p_out_b_f, jn_b, v_col_joint, uv_tag, ctx)
 
 		ctx["voussoir_total_count"] = int(ctx["voussoir_total_count"]) + 1
 		if is_keystone:
@@ -3122,8 +3648,8 @@ static func _append_voussoir_arch_ring(
 
 
 static func _append_coffered_barrel_vault_tunnel(
-	st_vault: SurfaceTool,
-	st_trim: SurfaceTool,
+	st_vault: FastMeshAccumulator,
+	st_trim: FastMeshAccumulator,
 	origin3: Vector3,
 	tang3: Vector3,
 	out3: Vector3,
@@ -3137,7 +3663,8 @@ static func _append_coffered_barrel_vault_tunnel(
 	soffit_col: Color,
 	rib_col: Color,
 	zone_mat_id: float,
-	ctx: Dictionary
+	ctx: Dictionary,
+	arch_samples: Dictionary = {}
 ) -> void:
 	var d_hi: float = maxf(d_front, d_back)
 	var d_lo: float = minf(d_front, d_back)
@@ -3145,56 +3672,83 @@ static func _append_coffered_barrel_vault_tunnel(
 	if tunnel_len <= 0.05:
 		return
 
-	var segs: Array[Vector2] = _arch_subdivision_intervals(voussoir_count)
+	var samples: Dictionary = arch_samples if not arch_samples.is_empty() else _precompute_arch_samples(half_span, spring_y, crown_y, voussoir_count, arch_profile)
+	var seg_n: int = int(samples["seg_n"])
+	var in_pts: PackedVector2Array = samples["in_pts"] as PackedVector2Array
+	var rad_pts: PackedVector2Array = samples["rad_pts"] as PackedVector2Array
 	var bays_d: int = clampi(int(round(tunnel_len / 1.15)), 2, 5)
 	var coffer_recess_up: float = 0.07 # Strictly UPWARD radially away from clearance volume!
 	var rib_w: float = minf(0.24, tunnel_len / float(bays_d * 3))
+	var uv_stone := Vector2(zone_mat_id, 0.0)
+	var uv_trim := Vector2(9.0, 0.50)
+	var sof_dark_r: Color = soffit_col.darkened(0.04)
+	var sof_dark_c := Color(sof_dark_r.r, sof_dark_r.g, sof_dark_r.b, 0.64)
+	var rib_c := Color(rib_col.r, rib_col.g, rib_col.b, 0.76)
+	var rib_dark_r: Color = rib_col.darkened(0.08)
+	var rib_dark_c := Color(rib_dark_r.r, rib_dark_r.g, rib_dark_r.b, 0.70)
+	var neg_out3: Vector3 = -out3
+
+	# Precompute base 3D arch points and normals once across all tunnel depth bays
+	var base_in := PackedVector3Array()
+	var base_cof := PackedVector3Array()
+	var seg_soffit_n := PackedVector3Array()
+	base_in.resize(seg_n + 1)
+	base_cof.resize(seg_n + 1)
+	seg_soffit_n.resize(seg_n)
+	for pi: int in range(seg_n + 1):
+		var inp: Vector2 = in_pts[pi]
+		var rdp: Vector2 = rad_pts[pi]
+		var cfp: Vector2 = inp + rdp * coffer_recess_up
+		base_in[pi] = origin3 + tang3 * inp.x + Vector3(0.0, inp.y, 0.0)
+		base_cof[pi] = origin3 + tang3 * cfp.x + Vector3(0.0, cfp.y, 0.0)
+	for si: int in range(seg_n):
+		var mid_rad: Vector2 = (rad_pts[si] + rad_pts[si + 1]).normalized()
+		seg_soffit_n[si] = -(tang3 * mid_rad.x + Vector3(0.0, mid_rad.y, 0.0)).normalized()
 
 	for db: int in range(bays_d):
 		var z0: float = lerpf(d_hi, d_lo, float(db) / float(bays_d))
 		var z1: float = lerpf(d_hi, d_lo, float(db + 1) / float(bays_d))
 		var z_c0: float = z0 - rib_w * 0.5
 		var z_c1: float = z1 + rib_w * 0.5
+		var off_z0: Vector3 = out3 * z0
+		var off_z1: Vector3 = out3 * z1
+		var off_c0: Vector3 = out3 * z_c0
+		var off_c1: Vector3 = out3 * z_c1
 
-		for iv: Vector2 in segs:
-			var t_a: float = iv.x
-			var t_b: float = iv.y
-			var in_a: Vector2 = eval_arch_intrados_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-			var in_b: Vector2 = eval_arch_intrados_2d(t_b, half_span, spring_y, crown_y, arch_profile)
-			var rad_a: Vector2 = _eval_arch_outward_radial_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-			var rad_b: Vector2 = _eval_arch_outward_radial_2d(t_b, half_span, spring_y, crown_y, arch_profile)
-			var mid_rad: Vector2 = (rad_a + rad_b).normalized()
-			var soffit_n: Vector3 = -(tang3 * mid_rad.x + Vector3(0.0, mid_rad.y, 0.0)).normalized()
+		for si: int in range(seg_n):
+			var bia: Vector3 = base_in[si]
+			var bib: Vector3 = base_in[si + 1]
+			var bca: Vector3 = base_cof[si]
+			var bcb: Vector3 = base_cof[si + 1]
+			var soffit_n: Vector3 = seg_soffit_n[si]
 
 			# Coffered vault panel recessed slightly UPWARD into the vault masonry
-			var cof_a: Vector2 = in_a + rad_a * coffer_recess_up
-			var cof_b: Vector2 = in_b + rad_b * coffer_recess_up
-			var ca0: Vector3 = origin3 + tang3 * cof_a.x + Vector3(0.0, cof_a.y, 0.0) + out3 * z_c0
-			var cb0: Vector3 = origin3 + tang3 * cof_b.x + Vector3(0.0, cof_b.y, 0.0) + out3 * z_c0
-			var cb1: Vector3 = origin3 + tang3 * cof_b.x + Vector3(0.0, cof_b.y, 0.0) + out3 * z_c1
-			var ca1: Vector3 = origin3 + tang3 * cof_a.x + Vector3(0.0, cof_a.y, 0.0) + out3 * z_c1
-			_emit_quad_outward(st_vault, ca1, cb1, cb0, ca0, soffit_n, soffit_col.darkened(0.04), Vector2(zone_mat_id, 0.0), 0.64, ctx)
+			var ca0: Vector3 = bca + off_c0
+			var cb0: Vector3 = bcb + off_c0
+			var cb1: Vector3 = bcb + off_c1
+			var ca1: Vector3 = bca + off_c1
+			st_vault.emit_planar_quad_unit_n(ca1, cb1, cb0, ca0, soffit_n, sof_dark_c, uv_stone, ctx)
 
 			# Front and back transverse stone vault ribs sitting cleanly AT intrados_y (zero droop below!)
-			var ra0: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * z0
-			var rb0: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * z0
-			var ra_in: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * z_c0
-			var rb_in: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * z_c0
-			_emit_quad_outward(st_trim, ra_in, rb_in, rb0, ra0, soffit_n, rib_col, Vector2(9.0, 0.50), 0.76, ctx)
+			var ra0: Vector3 = bia + off_z0
+			var rb0: Vector3 = bib + off_z0
+			var ra_in: Vector3 = bia + off_c0
+			var rb_in: Vector3 = bib + off_c0
+			st_trim.emit_planar_quad_unit_n(ra_in, rb_in, rb0, ra0, soffit_n, rib_c, uv_trim, ctx)
 			# Step reveal from rib up into coffer panel
-			_emit_quad_outward(st_trim, ra_in, rb_in, cb0, ca0, -out3, rib_col.darkened(0.08), Vector2(9.0, 0.50), 0.70, ctx)
+			st_trim.emit_planar_quad_unit_n(ra_in, rb_in, cb0, ca0, neg_out3, rib_dark_c, uv_trim, ctx)
 
-			var ra1: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * z1
-			var rb1: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * z1
-			var ra_b: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * z_c1
-			var rb_b: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * z_c1
-			_emit_quad_outward(st_trim, ra1, rb1, rb_b, ra_b, soffit_n, rib_col, Vector2(9.0, 0.50), 0.76, ctx)
-			_emit_quad_outward(st_trim, rb_b, ra_b, ca1, cb1, out3, rib_col.darkened(0.08), Vector2(9.0, 0.50), 0.70, ctx)
+			var ra1: Vector3 = bia + off_z1
+			var rb1: Vector3 = bib + off_z1
+			var ra_b: Vector3 = bia + off_c1
+			var rb_b: Vector3 = bib + off_c1
+			st_trim.emit_planar_quad_unit_n(ra1, rb1, rb_b, ra_b, soffit_n, rib_c, uv_trim, ctx)
+			st_trim.emit_planar_quad_unit_n(rb_b, ra_b, ca1, cb1, out3, rib_dark_c, uv_trim, ctx)
 
 
 static func _append_groin_ribbed_recess_vault(
-	st_vault: SurfaceTool,
-	st_trim: SurfaceTool,
+	st_vault: FastMeshAccumulator,
+	st_trim: FastMeshAccumulator,
 	origin3: Vector3,
 	tang3: Vector3,
 	out3: Vector3,
@@ -3208,42 +3762,53 @@ static func _append_groin_ribbed_recess_vault(
 	soffit_col: Color,
 	rib_col: Color,
 	zone_mat_id: float,
-	ctx: Dictionary
+	ctx: Dictionary,
+	arch_samples: Dictionary = {}
 ) -> void:
 	var d_hi: float = maxf(d_front, d_back)
 	var d_lo: float = minf(d_front, d_back)
 	if d_hi - d_lo <= 0.04:
 		return
 
-	var segs: Array[Vector2] = _arch_subdivision_intervals(voussoir_count)
+	var samples: Dictionary = arch_samples if not arch_samples.is_empty() else _precompute_arch_samples(half_span, spring_y, crown_y, voussoir_count, arch_profile)
+	var seg_n: int = int(samples["seg_n"])
+	var in_pts: PackedVector2Array = samples["in_pts"] as PackedVector2Array
+	var rad_pts: PackedVector2Array = samples["rad_pts"] as PackedVector2Array
 	var d_mid: float = 0.5 * (d_hi + d_lo)
+	var off_hi: Vector3 = out3 * d_hi
+	var off_lo: Vector3 = out3 * d_lo
+	var uv_stone := Vector2(zone_mat_id, 0.0)
+	var uv_trim := Vector2(9.0, 0.50)
+
+	var sof_vc := Color(soffit_col.r, soffit_col.g, soffit_col.b, 0.64)
+	var rib_vc := Color(rib_col.r, rib_col.g, rib_col.b, 0.78)
 
 	# 1. Continuous deep inner barrel-vault soffit lining from d_hi back to d_lo (0.8-1.2 m depth!)
-	for iv: Vector2 in segs:
-		var t_a: float = iv.x
-		var t_b: float = iv.y
-		var in_a: Vector2 = eval_arch_intrados_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-		var in_b: Vector2 = eval_arch_intrados_2d(t_b, half_span, spring_y, crown_y, arch_profile)
-		var rad_a: Vector2 = _eval_arch_outward_radial_2d(t_a, half_span, spring_y, crown_y, arch_profile)
-		var rad_b: Vector2 = _eval_arch_outward_radial_2d(t_b, half_span, spring_y, crown_y, arch_profile)
+	for si: int in range(seg_n):
+		var in_a: Vector2 = in_pts[si]
+		var in_b: Vector2 = in_pts[si + 1]
+		var rad_a: Vector2 = rad_pts[si]
+		var rad_b: Vector2 = rad_pts[si + 1]
 		var mid_rad: Vector2 = (rad_a + rad_b).normalized()
 		var soffit_n: Vector3 = -(tang3 * mid_rad.x + Vector3(0.0, mid_rad.y, 0.0)).normalized()
 
 		# Slight stepped inward archivolt offset at mid-depth for authentic multi-order stone arch depth
 		var inner_a: Vector2 = in_a - rad_a * 0.05
 		var inner_b: Vector2 = in_b - rad_b * 0.05
-		var p_af: Vector3 = origin3 + tang3 * inner_a.x + Vector3(0.0, inner_a.y, 0.0) + out3 * d_hi
-		var p_bf: Vector3 = origin3 + tang3 * inner_b.x + Vector3(0.0, inner_b.y, 0.0) + out3 * d_hi
-		var p_ab: Vector3 = origin3 + tang3 * inner_a.x + Vector3(0.0, inner_a.y, 0.0) + out3 * d_lo
-		var p_bb: Vector3 = origin3 + tang3 * inner_b.x + Vector3(0.0, inner_b.y, 0.0) + out3 * d_lo
+		var base_inner_a: Vector3 = origin3 + tang3 * inner_a.x + Vector3(0.0, inner_a.y, 0.0)
+		var base_inner_b: Vector3 = origin3 + tang3 * inner_b.x + Vector3(0.0, inner_b.y, 0.0)
+		var p_af: Vector3 = base_inner_a + off_hi
+		var p_bf: Vector3 = base_inner_b + off_hi
+		var p_ab: Vector3 = base_inner_a + off_lo
+		var p_bb: Vector3 = base_inner_b + off_lo
 
 		# Inner barrel soffit (AO alpha 0.62 at deepest recess)
-		_emit_quad_outward(st_vault, p_ab, p_bb, p_bf, p_af, soffit_n, soffit_col, Vector2(zone_mat_id, 0.0), 0.64, ctx)
+		st_vault.emit_planar_quad_unit_n(p_ab, p_bb, p_bf, p_af, soffit_n, sof_vc, uv_stone, ctx)
 
 		# Stepped outer archivolt shoulder reveal at d_hi
-		var o_af: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + out3 * d_hi
-		var o_bf: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + out3 * d_hi
-		_emit_quad_outward(st_trim, p_af, p_bf, o_bf, o_af, out3, rib_col, Vector2(9.0, 0.50), 0.78, ctx)
+		var o_af: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, in_a.y, 0.0) + off_hi
+		var o_bf: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, in_b.y, 0.0) + off_hi
+		st_trim.emit_planar_quad_unit_n(p_af, p_bf, o_bf, o_af, out3, rib_vc, uv_trim, ctx)
 
 	# 2. Diagonal crossed groin vault ribs converging onto a central carved stone vault boss!
 	var boss_pos: Vector3 = origin3 + Vector3(0.0, crown_y - 0.09, 0.0) + out3 * d_mid
@@ -3253,27 +3818,49 @@ static func _append_groin_ribbed_recess_vault(
 		Transform3D(box_basis, boss_pos),
 		Vector3(0.28, 0.16, 0.34),
 		rib_col.lightened(0.08),
-		Vector2(9.0, 0.50),
+		uv_trim,
 		0.76,
 		ctx
 	)
 	var rib_steps: int = 4
-	for u_sgn: float in [-1.0, 1.0]:
+	var rib_c_l: Array[Vector3] = []
+	var rib_c_r: Array[Vector3] = []
+	for ri: int in range(rib_steps + 1):
+		var f: float = float(ri) / float(rib_steps)
+		var cl: Vector2 = eval_arch_intrados_2d(0.5 * f, half_span, spring_y, crown_y, arch_profile)
+		var cr: Vector2 = eval_arch_intrados_2d(1.0 - 0.5 * f, half_span, spring_y, crown_y, arch_profile)
+		rib_c_l.append(origin3 + tang3 * cl.x + Vector3(0.0, cl.y - 0.07, 0.0))
+		rib_c_r.append(origin3 + tang3 * cr.x + Vector3(0.0, cr.y - 0.07, 0.0))
+	var fast_rib: bool = (not st_trim.rock_audit_enabled) or (spring_y - 0.25 >= st_trim.rock_max_y - 0.015)
+	if fast_rib:
+		var rt_r: Color = rib_col.lightened(0.05)
+		var ra_r: Color = rib_col.darkened(0.05)
+		var rb_r: Color = rib_col.darkened(0.12)
+		var rt_c := Color(rt_r.r, rt_r.g, rt_r.b, 0.72)
+		var rb_c := Color(rb_r.r, rb_r.g, rb_r.b, 0.72 * 0.86)
+		var rs_c := Color(rib_col.r, rib_col.g, rib_col.b, 0.72)
+		var ra_c := Color(ra_r.r, ra_r.g, ra_r.b, 0.72 * 0.96)
 		for d_end: float in [d_hi, d_lo]:
 			for ri: int in range(rib_steps):
 				var f0: float = float(ri) / float(rib_steps)
 				var f1: float = float(ri + 1) / float(rib_steps)
-				var t0: float = lerpf(0.0 if u_sgn < 0.0 else 1.0, 0.5, f0)
-				var t1: float = lerpf(0.0 if u_sgn < 0.0 else 1.0, 0.5, f1)
-				var c0: Vector2 = eval_arch_intrados_2d(t0, half_span, spring_y, crown_y, arch_profile)
-				var c1: Vector2 = eval_arch_intrados_2d(t1, half_span, spring_y, crown_y, arch_profile)
-				var q0: Vector3 = origin3 + tang3 * c0.x + Vector3(0.0, c0.y - 0.07, 0.0) + out3 * lerpf(d_end, d_mid, f0)
-				var q1: Vector3 = origin3 + tang3 * c1.x + Vector3(0.0, c1.y - 0.07, 0.0) + out3 * lerpf(d_end, d_mid, f1)
-				_append_rib_beam(st_trim, q0, q1, 0.11, rib_col, Vector2(9.0, 0.50), 0.72, ctx)
+				var off0: Vector3 = out3 * lerpf(d_end, d_mid, f0)
+				var off1: Vector3 = out3 * lerpf(d_end, d_mid, f1)
+				_append_rib_beam_precomp(st_trim, rib_c_l[ri] + off0, rib_c_l[ri + 1] + off1, 0.055, rt_c, rb_c, rs_c, ra_c, uv_trim)
+				_append_rib_beam_precomp(st_trim, rib_c_r[ri] + off0, rib_c_r[ri + 1] + off1, 0.055, rt_c, rb_c, rs_c, ra_c, uv_trim)
+	else:
+		for d_end: float in [d_hi, d_lo]:
+			for ri: int in range(rib_steps):
+				var f0: float = float(ri) / float(rib_steps)
+				var f1: float = float(ri + 1) / float(rib_steps)
+				var off0: Vector3 = out3 * lerpf(d_end, d_mid, f0)
+				var off1: Vector3 = out3 * lerpf(d_end, d_mid, f1)
+				_append_rib_beam(st_trim, rib_c_l[ri] + off0, rib_c_l[ri + 1] + off1, 0.11, rib_col, uv_trim, 0.72, ctx)
+				_append_rib_beam(st_trim, rib_c_r[ri] + off0, rib_c_r[ri + 1] + off1, 0.11, rib_col, uv_trim, 0.72, ctx)
 
 
 static func _append_arch_haunch_spandrel(
-	st_ashlar: SurfaceTool,
+	st_ashlar: FastMeshAccumulator,
 	origin3: Vector3,
 	tang3: Vector3,
 	out3: Vector3,
@@ -3288,17 +3875,28 @@ static func _append_arch_haunch_spandrel(
 	stone_col: Color,
 	zone_mat_id: float,
 	ao_alpha: float,
-	ctx: Dictionary
+	ctx: Dictionary,
+	arch_samples: Dictionary = {}
 ) -> void:
 	var d_hi: float = maxf(d_front, d_back)
 	var d_lo: float = minf(d_front, d_back)
 	var top_y: float = maxf(spandrel_top_y, crown_y)
-	var segs: Array[Vector2] = _arch_subdivision_intervals(voussoir_count)
+	var samples: Dictionary = arch_samples if not arch_samples.is_empty() else _precompute_arch_samples(half_span, spring_y, crown_y, voussoir_count, arch_profile)
+	var seg_n: int = int(samples["seg_n"])
+	var in_pts: PackedVector2Array = samples["in_pts"] as PackedVector2Array
 	var uv_tag := Vector2(zone_mat_id, 0.0)
+	var off_hi: Vector3 = out3 * d_hi
+	var off_lo: Vector3 = out3 * d_lo
+	var neg_out3: Vector3 = -out3
+	var front_c := Color(stone_col.r, stone_col.g, stone_col.b, clampf(ao_alpha, 0.25, 1.0))
+	var back_raw: Color = stone_col.darkened(0.06)
+	var back_c := Color(back_raw.r, back_raw.g, back_raw.b, clampf(ao_alpha * 0.94, 0.25, 1.0))
+	var top_raw: Color = stone_col.lightened(0.04)
+	var top_c := Color(top_raw.r, top_raw.g, top_raw.b, clampf(ao_alpha, 0.25, 1.0))
 
-	for iv: Vector2 in segs:
-		var in_a: Vector2 = eval_arch_intrados_2d(iv.x, half_span, spring_y, crown_y, arch_profile)
-		var in_b: Vector2 = eval_arch_intrados_2d(iv.y, half_span, spring_y, crown_y, arch_profile)
+	for si: int in range(seg_n):
+		var in_a: Vector2 = in_pts[si]
+		var in_b: Vector2 = in_pts[si + 1]
 		# Offset +0.06m strictly ABOVE intrados (inside the 0.50-0.85m thick voussoir stone ring)
 		# so spandrel haunches are 100% watertight yet NEVER touch the arch opening clearance!
 		var ya: float = minf(in_a.y + 0.06, top_y)
@@ -3306,40 +3904,39 @@ static func _append_arch_haunch_spandrel(
 		if top_y - minf(ya, yb) < 0.03:
 			continue
 
-		var f_ba: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, ya, 0.0) + out3 * d_hi
-		var f_bb: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, yb, 0.0) + out3 * d_hi
-		var f_tb: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, top_y, 0.0) + out3 * d_hi
-		var f_ta: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, top_y, 0.0) + out3 * d_hi
+		var base_a_xz: Vector3 = origin3 + tang3 * in_a.x
+		var base_b_xz: Vector3 = origin3 + tang3 * in_b.x
+		var f_ba: Vector3 = base_a_xz + Vector3(0.0, ya, 0.0) + off_hi
+		var f_bb: Vector3 = base_b_xz + Vector3(0.0, yb, 0.0) + off_hi
+		var f_tb: Vector3 = base_b_xz + Vector3(0.0, top_y, 0.0) + off_hi
+		var f_ta: Vector3 = base_a_xz + Vector3(0.0, top_y, 0.0) + off_hi
 
-		var b_ba: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, ya, 0.0) + out3 * d_lo
-		var b_bb: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, yb, 0.0) + out3 * d_lo
-		var b_tb: Vector3 = origin3 + tang3 * in_b.x + Vector3(0.0, top_y, 0.0) + out3 * d_lo
-		var b_ta: Vector3 = origin3 + tang3 * in_a.x + Vector3(0.0, top_y, 0.0) + out3 * d_lo
+		var b_ba: Vector3 = base_a_xz + Vector3(0.0, ya, 0.0) + off_lo
+		var b_bb: Vector3 = base_b_xz + Vector3(0.0, yb, 0.0) + off_lo
+		var b_tb: Vector3 = base_b_xz + Vector3(0.0, top_y, 0.0) + off_lo
+		var b_ta: Vector3 = base_a_xz + Vector3(0.0, top_y, 0.0) + off_lo
 
 		var a_open: bool = (top_y - ya) > 0.015
 		var b_open: bool = (top_y - yb) > 0.015
-		var front_c := Color(stone_col.r, stone_col.g, stone_col.b, clampf(ao_alpha, 0.25, 1.0))
-		var back_raw: Color = stone_col.darkened(0.06)
-		var back_c := Color(back_raw.r, back_raw.g, back_raw.b, clampf(ao_alpha * 0.94, 0.25, 1.0))
 
 		if a_open and b_open:
-			_emit_quad_outward(st_ashlar, f_ba, f_bb, f_tb, f_ta, out3, stone_col, uv_tag, ao_alpha, ctx)
-			_emit_quad_outward(st_ashlar, b_bb, b_ba, b_ta, b_tb, -out3, back_raw, uv_tag, ao_alpha * 0.94, ctx)
+			st_ashlar.emit_planar_quad_unit_n(f_ba, f_bb, f_tb, f_ta, out3, front_c, uv_tag, ctx)
+			st_ashlar.emit_planar_quad_unit_n(b_bb, b_ba, b_ta, b_tb, neg_out3, back_c, uv_tag, ctx)
 		elif a_open:
 			_emit_tri_outward(st_ashlar, f_ba, f_bb, f_ta, out3, front_c, uv_tag, ctx)
-			_emit_tri_outward(st_ashlar, b_bb, b_ba, b_ta, -out3, back_c, uv_tag, ctx)
+			_emit_tri_outward(st_ashlar, b_bb, b_ba, b_ta, neg_out3, back_c, uv_tag, ctx)
 		elif b_open:
 			_emit_tri_outward(st_ashlar, f_ba, f_bb, f_tb, out3, front_c, uv_tag, ctx)
-			_emit_tri_outward(st_ashlar, b_bb, b_ba, b_tb, -out3, back_c, uv_tag, ctx)
+			_emit_tri_outward(st_ashlar, b_bb, b_ba, b_tb, neg_out3, back_c, uv_tag, ctx)
 		else:
 			continue
 
 		# Top horizontal cap (+UP)
-		_emit_quad_outward(st_ashlar, f_ta, f_tb, b_tb, b_ta, Vector3.UP, stone_col.lightened(0.04), uv_tag, ao_alpha, ctx)
+		st_ashlar.emit_planar_quad_unit_n(f_ta, f_tb, b_tb, b_ta, Vector3.UP, top_c, uv_tag, ctx)
 
 
 static func _append_raking_wedge_prism(
-	st: SurfaceTool,
+	st: FastMeshAccumulator,
 	origin3: Vector3,
 	tang3: Vector3,
 	out3: Vector3,
@@ -3380,8 +3977,37 @@ static func _append_raking_wedge_prism(
 	_emit_quad_outward(st, p_f0r, p_b0r, p_b1r, p_f1r, tang3, col.darkened(0.06), uv_tag, ao_alpha * 0.95, ctx)
 
 
+static func _append_rib_beam_precomp(
+	st: FastMeshAccumulator,
+	a: Vector3,
+	b: Vector3,
+	half_t: float,
+	top_c: Color,
+	bot_c: Color,
+	side_c: Color,
+	side_alt: Color,
+	uv_tag: Vector2
+) -> void:
+	var seg: Vector3 = b - a
+	var slen: float = seg.length()
+	if slen < 0.04:
+		return
+	var z_ax: Vector3 = seg / slen
+	var ref_up: Vector3 = Vector3.UP if absf(z_ax.y) < 0.95 else Vector3.RIGHT
+	var x_ax: Vector3 = ref_up.cross(z_ax).normalized()
+	var y_ax: Vector3 = z_ax.cross(x_ax).normalized()
+	st.add_box_precomp(
+		(a + b) * 0.5,
+		x_ax * half_t,
+		y_ax * half_t,
+		z_ax * ((slen + 0.03) * 0.5),
+		x_ax, y_ax, z_ax,
+		top_c, bot_c, side_c, side_alt, uv_tag
+	)
+
+
 static func _append_rib_beam(
-	st: SurfaceTool,
+	st: FastMeshAccumulator,
 	a: Vector3,
 	b: Vector3,
 	thickness: float,
@@ -3407,7 +4033,7 @@ static func _append_rib_beam(
 # ============================================================================
 
 static func _append_ashlar_box(
-	st: SurfaceTool,
+	st: FastMeshAccumulator,
 	xform: Transform3D,
 	size: Vector3,
 	base_col: Color,
@@ -3418,35 +4044,104 @@ static func _append_ashlar_box(
 	var h: Vector3 = size * 0.5
 	if h.x <= 1e-4 or h.y <= 1e-4 or h.z <= 1e-4:
 		return
-	var p000: Vector3 = xform * Vector3(-h.x, -h.y, -h.z)
-	var p001: Vector3 = xform * Vector3(-h.x, -h.y, h.z)
-	var p010: Vector3 = xform * Vector3(-h.x, h.y, -h.z)
-	var p011: Vector3 = xform * Vector3(-h.x, h.y, h.z)
-	var p100: Vector3 = xform * Vector3(h.x, -h.y, -h.z)
-	var p101: Vector3 = xform * Vector3(h.x, -h.y, h.z)
-	var p110: Vector3 = xform * Vector3(h.x, h.y, -h.z)
-	var p111: Vector3 = xform * Vector3(h.x, h.y, h.z)
+	var bx: Vector3 = xform.basis.x
+	var by: Vector3 = xform.basis.y
+	var bz: Vector3 = xform.basis.z
+	var ox: Vector3 = bx * h.x
+	var oy: Vector3 = by * h.y
+	var oz: Vector3 = bz * h.z
+	var orig: Vector3 = xform.origin
+	var p000: Vector3 = orig - ox - oy - oz
+	var p001: Vector3 = orig - ox - oy + oz
+	var p010: Vector3 = orig - ox + oy - oz
+	var p011: Vector3 = orig - ox + oy + oz
+	var p100: Vector3 = orig + ox - oy - oz
+	var p101: Vector3 = orig + ox - oy + oz
+	var p110: Vector3 = orig + ox + oy - oz
+	var p111: Vector3 = orig + ox + oy + oz
 
-	var ax_x: Vector3 = xform.basis.x.normalized()
-	var ax_y: Vector3 = xform.basis.y.normalized()
-	var ax_z: Vector3 = xform.basis.z.normalized()
+	var lx2: float = bx.length_squared()
+	var ly2: float = by.length_squared()
+	var lz2: float = bz.length_squared()
+	var unit_basis: bool = absf(lx2 - 1.0) < 1e-4 and absf(ly2 - 1.0) < 1e-4 and absf(lz2 - 1.0) < 1e-4
+	var ax_x: Vector3
+	var ax_y: Vector3
+	var ax_z: Vector3
+	var hx_w: float
+	var hy_w: float
+	var hz_w: float
+	if unit_basis:
+		ax_x = bx
+		ax_y = by
+		ax_z = bz
+		hx_w = h.x
+		hy_w = h.y
+		hz_w = h.z
+	else:
+		var lx: float = sqrt(lx2)
+		var ly: float = sqrt(ly2)
+		var lz: float = sqrt(lz2)
+		ax_x = bx / lx if lx > 1e-8 else Vector3.RIGHT
+		ax_y = by / ly if ly > 1e-8 else Vector3.UP
+		ax_z = bz / lz if lz > 1e-8 else Vector3.BACK
+		hx_w = h.x * lx
+		hy_w = h.y * ly
+		hz_w = h.z * lz
 
 	# Single-pass gentle directional face value shift (ZERO stacked darkening / double-AO!)
-	var top_c: Color = base_col.lightened(0.05)
-	var side_c: Color = base_col
-	var side_alt: Color = base_col.darkened(0.05)
-	var bot_c: Color = base_col.darkened(0.12)
+	var top_raw: Color = base_col.lightened(0.05)
+	var side_alt_raw: Color = base_col.darkened(0.05)
+	var bot_raw: Color = base_col.darkened(0.12)
 
-	_emit_quad_outward(st, p011, p111, p110, p010, ax_y, top_c, uv_tag, ao_alpha, ctx)
-	_emit_quad_outward(st, p000, p100, p101, p001, -ax_y, bot_c, uv_tag, ao_alpha * 0.86, ctx)
-	_emit_quad_outward(st, p001, p101, p111, p011, ax_z, side_c, uv_tag, ao_alpha, ctx)
-	_emit_quad_outward(st, p100, p000, p010, p110, -ax_z, side_alt, uv_tag, ao_alpha * 0.96, ctx)
-	_emit_quad_outward(st, p101, p100, p110, p111, ax_x, side_c, uv_tag, ao_alpha, ctx)
-	_emit_quad_outward(st, p000, p001, p011, p010, -ax_x, side_alt, uv_tag, ao_alpha * 0.96, ctx)
+	var box_min_y: float = orig.y - absf(ox.y) - absf(oy.y) - absf(oz.y)
+	var need_rock_audit: bool = st.rock_audit_enabled and box_min_y < st.rock_max_y - 0.015
+	if (
+		not need_rock_audit
+		and ax_x.cross(ax_y).dot(ax_z) > 0.99
+		and 4.0 * hx_w * hz_w > TRI_AREA2_EPS
+		and 4.0 * hx_w * hy_w > TRI_AREA2_EPS
+		and 4.0 * hy_w * hz_w > TRI_AREA2_EPS
+	):
+		if box_min_y < st.min_y:
+			st.min_y = box_min_y
+		var a_main: float = clampf(ao_alpha, 0.25, 1.0)
+		var a_bot: float = clampf(ao_alpha * 0.86, 0.25, 1.0)
+		var a_alt: float = clampf(ao_alpha * 0.96, 0.25, 1.0)
+		st.add_box_fast(
+			p000, p001, p010, p011,
+			p100, p101, p110, p111,
+			ax_x, ax_y, ax_z,
+			Color(top_raw.r, top_raw.g, top_raw.b, a_main),
+			Color(bot_raw.r, bot_raw.g, bot_raw.b, a_bot),
+			Color(base_col.r, base_col.g, base_col.b, a_main),
+			Color(side_alt_raw.r, side_alt_raw.g, side_alt_raw.b, a_alt),
+			uv_tag
+		)
+		return
+
+	_emit_quad_outward(st, p011, p111, p110, p010, ax_y, top_raw, uv_tag, ao_alpha, ctx)
+	_emit_quad_outward(st, p000, p100, p101, p001, -ax_y, bot_raw, uv_tag, ao_alpha * 0.86, ctx)
+	_emit_quad_outward(st, p001, p101, p111, p011, ax_z, base_col, uv_tag, ao_alpha, ctx)
+	_emit_quad_outward(st, p100, p000, p010, p110, -ax_z, side_alt_raw, uv_tag, ao_alpha * 0.96, ctx)
+	_emit_quad_outward(st, p101, p100, p110, p111, ax_x, base_col, uv_tag, ao_alpha, ctx)
+	_emit_quad_outward(st, p000, p001, p011, p010, -ax_x, side_alt_raw, uv_tag, ao_alpha * 0.96, ctx)
+
+
+static func _audit_tri_rock_seam(v0: Vector3, v1: Vector3, v2: Vector3, ctx: Dictionary) -> void:
+	var rock_ctx: Dictionary = ctx["rock_ctx"] as Dictionary
+	var poly_r: Array[Vector2] = ctx["poly"] as Array[Vector2]
+	var st_r: PackedFloat64Array = ctx["stations"] as PackedFloat64Array
+	for vx: Vector3 in [v0, v1, v2]:
+		var vxz := Vector2(vx.x, vx.z)
+		var s_v: float = _project_point_station(poly_r, st_r, vxz)
+		var cy_v: float = _sample_rock_contact_y(rock_ctx, s_v, vxz)
+		if is_finite(cy_v) and vx.y < cy_v - 0.015:
+			ctx["rock_seam_violations"] = int(ctx["rock_seam_violations"]) + 1
+			return
 
 
 static func _emit_quad_outward(
-	st: SurfaceTool,
+	st: FastMeshAccumulator,
 	a: Vector3,
 	b: Vector3,
 	c: Vector3,
@@ -3457,14 +4152,39 @@ static func _emit_quad_outward(
 	ao_alpha: float,
 	ctx: Dictionary
 ) -> void:
-	var n_want: Vector3 = desired_outward.normalized() if desired_outward.length_squared() > 1e-10 else Vector3.UP
 	var vcol := Color(col.r, col.g, col.b, clampf(ao_alpha, 0.25, 1.0))
+	var ca: Vector3 = c - a
+	var geo1: Vector3 = ca.cross(b - a)
+	var len1_sq: float = geo1.length_squared()
+	var geo2: Vector3 = (d - a).cross(ca)
+	var len2_sq: float = geo2.length_squared()
+	var eps_sq: float = TRI_AREA2_EPS * TRI_AREA2_EPS
+	if len1_sq > eps_sq and len2_sq > eps_sq:
+		var dot12: float = geo1.dot(geo2)
+		if dot12 > 0.0 and (dot12 * dot12) >= 0.990025 * len1_sq * len2_sq:
+			var n_ref: Vector3 = desired_outward if desired_outward.length_squared() > 1e-10 else Vector3.UP
+			var d1: float = geo1.dot(n_ref)
+			var d2: float = geo2.dot(n_ref)
+			if (d1 >= 0.0 and d2 >= 0.0) or (d1 < 0.0 and d2 < 0.0):
+				var q_min_y: float = minf(minf(a.y, b.y), minf(c.y, d.y))
+				if q_min_y < st.min_y:
+					st.min_y = q_min_y
+				if st.rock_audit_enabled and q_min_y < st.rock_max_y - 0.015:
+					_audit_tri_rock_seam(a, b, c, ctx)
+					_audit_tri_rock_seam(a, c, d, ctx)
+				var out_n: Vector3 = (geo1 + geo2).normalized()
+				if d1 >= 0.0:
+					st.add_quad_raw(a, b, c, d, out_n, vcol, uv_tag)
+				else:
+					st.add_quad_raw(a, d, c, b, -out_n, vcol, uv_tag)
+				return
+	var n_want: Vector3 = desired_outward.normalized() if desired_outward.length_squared() > 1e-10 else Vector3.UP
 	_emit_tri_outward(st, a, b, c, n_want, vcol, uv_tag, ctx)
 	_emit_tri_outward(st, a, c, d, n_want, vcol, uv_tag, ctx)
 
 
 static func _emit_tri_outward(
-	st: SurfaceTool,
+	st: FastMeshAccumulator,
 	v0: Vector3,
 	v1: Vector3,
 	v2: Vector3,
@@ -3477,43 +4197,22 @@ static func _emit_tri_outward(
 	var geo_n: Vector3 = (v2 - v0).cross(v1 - v0)
 	var area2: float = geo_n.length()
 	if area2 <= TRI_AREA2_EPS:
-		ctx["degenerate_skipped"] = int(ctx["degenerate_skipped"]) + 1
+		st.degenerate_skipped += 1
 		return
 
 	var min_y: float = minf(v0.y, minf(v1.y, v2.y))
-	if min_y < float(ctx["masonry_min_y"]):
-		ctx["masonry_min_y"] = min_y
+	if min_y < st.min_y:
+		st.min_y = min_y
 
-	var rock_ctx: Dictionary = ctx["rock_ctx"] as Dictionary
-	if bool(rock_ctx["has_contact"]):
-		var poly_r: Array[Vector2] = ctx["poly"] as Array[Vector2]
-		var st_r: PackedFloat64Array = ctx["stations"] as PackedFloat64Array
-		for vx: Vector3 in [v0, v1, v2]:
-			var vxz := Vector2(vx.x, vx.z)
-			var s_v: float = _project_point_station(poly_r, st_r, vxz)
-			var cy_v: float = _sample_rock_contact_y(rock_ctx, s_v, vxz)
-			if is_finite(cy_v) and vx.y < cy_v - 0.015:
-				ctx["rock_seam_violations"] = int(ctx["rock_seam_violations"]) + 1
-				break
+	if st.rock_audit_enabled and min_y < st.rock_max_y - 0.015:
+		_audit_tri_rock_seam(v0, v1, v2, ctx)
 
-	st.set_smooth_group(-1)
 	if geo_n.dot(n_want) >= 0.0:
 		var out_n: Vector3 = geo_n / area2
-		_add_vert(st, v0, out_n, vcol, uv_tag)
-		_add_vert(st, v1, out_n, vcol, uv_tag)
-		_add_vert(st, v2, out_n, vcol, uv_tag)
+		st.add_tri_raw(v0, v1, v2, out_n, vcol, uv_tag)
 	else:
 		var out_n: Vector3 = -geo_n / area2
-		_add_vert(st, v0, out_n, vcol, uv_tag)
-		_add_vert(st, v2, out_n, vcol, uv_tag)
-		_add_vert(st, v1, out_n, vcol, uv_tag)
-
-
-static func _add_vert(st: SurfaceTool, pos: Vector3, nrm: Vector3, col: Color, uv_tag: Vector2) -> void:
-	st.set_normal(nrm)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(pos)
+		st.add_tri_raw(v0, v2, v1, out_n, vcol, uv_tag)
 
 
 static func _right_handed_basis(z_forward: Vector3) -> Basis:
@@ -3540,40 +4239,6 @@ static func _add_right_handed_box_collider(
 	cs.transform = xform
 	body.add_child(cs)
 	return cs
-
-
-static func _commit_arcade_mesh(
-	st: SurfaceTool,
-	node_name: String,
-	mat: Material,
-	owner_id: int,
-	cast_shadow_setting: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
-	vis_range_end_m: float = 240.0,
-	vis_range_margin_m: float = 20.0,
-	mesh_role: String = "macro"
-) -> MeshInstance3D:
-	st.index()
-	var mesh: ArrayMesh = st.commit()
-	if mesh == null or mesh.get_surface_count() == 0:
-		return null
-	if mesh.surface_get_array_len(0) < 3:
-		return null
-	var mi := MeshInstance3D.new()
-	mi.name = SeedPlinthBuilder.sanitize_node_name(node_name)
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.cast_shadow = cast_shadow_setting
-	mi.visibility_range_begin = 0.0
-	mi.visibility_range_end = maxf(vis_range_end_m, 0.0)
-	mi.visibility_range_end_margin = maxf(vis_range_margin_m, 0.0)
-	mi.set_meta("relief_category", "retaining")
-	mi.set_meta("arcade_articulated", true)
-	mi.set_meta("is_vaulted_arcade", true)
-	mi.set_meta("arcade_mesh_role", mesh_role)
-	mi.set_meta("base_vis_end_m", vis_range_end_m)
-	mi.set_meta("mesh_indexed", true)
-	mi.set_meta("owner_id", owner_id)
-	return mi
 
 
 # ============================================================================
@@ -3643,10 +4308,21 @@ static func _build_rock_contact_context(
 			if ex_raw is Dictionary:
 				exclusions.append(ex_raw as Dictionary)
 
+	var max_contact_y: float = -INF
+	if mode == "scalar":
+		max_contact_y = scalar_y
+	elif mode == "callable":
+		max_contact_y = INF
+	elif mode == "profile":
+		for pt_c: Vector2 in profile_pts:
+			if pt_c.y > max_contact_y:
+				max_contact_y = pt_c.y
+
 	return {
 		"has_contact": has_contact,
 		"mode": mode,
 		"scalar_y": scalar_y,
+		"max_contact_y": max_contact_y,
 		"profile": profile_pts,
 		"callback": callback,
 		"exclusions": exclusions,

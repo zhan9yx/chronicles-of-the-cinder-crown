@@ -24,6 +24,7 @@
 //! - Pure Rust, zero Godot dependencies, 100% input-order invariant canonical SHA-256 digest.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -1178,57 +1179,63 @@ pub struct GradingPlan {
     pub visual_offsets_q: BTreeMap<(i64, i64), Q>,
     /// Quantitative diagnostics and walkability / spike / protected-yield audit report.
     pub diagnostics: GradingDiagnostics,
+    /// Lazy acceleration grid over `roads`, `parcels`, and `protected` for fast analytical
+    /// queries (not serialized, ignored by `PartialEq`, rebuilt on demand after deserialization).
+    #[serde(skip)]
+    spatial_index: GradingSpatialIndexSlot,
 }
 
-/// Precompile just the constraints that can affect a tile, in canonical order.
-/// The grid, protected volumes and analytical evaluation stay shared with point queries.
+#[derive(Default)]
+struct GradingSpatialIndexSlot(OnceLock<Arc<GradingSpatialIndex>>);
+
+impl GradingSpatialIndexSlot {
+    fn from_arc(index: Arc<GradingSpatialIndex>) -> Self {
+        let lock = OnceLock::new();
+        let _ = lock.set(index);
+        Self(lock)
+    }
+}
+
+impl Clone for GradingSpatialIndexSlot {
+    fn clone(&self) -> Self {
+        let next = OnceLock::new();
+        if let Some(arc) = self.0.get() {
+            let _ = next.set(Arc::clone(arc));
+        }
+        Self(next)
+    }
+}
+
+impl PartialEq for GradingSpatialIndexSlot {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl std::fmt::Debug for GradingSpatialIndexSlot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GradingSpatialIndexSlot(..)")
+    }
+}
+
+/// Zero-allocation tile-scoped handle to a [`GradingPlan`] and its cached spatial index.
 pub(super) struct TileGrading<'a> {
     plan: &'a GradingPlan,
-    roads: Vec<CompiledRoad<'a>>,
-    parcels: Vec<CompiledParcel<'a>>,
+    sidx: &'a GradingSpatialIndex,
 }
 
 impl<'a> TileGrading<'a> {
-    pub(super) fn new(plan: &'a GradingPlan, [x0, z0, x1, z1]: [f64; 4]) -> Self {
-        let cx = (x0 + x1) * 0.5;
-        let cz = (z0 + z1) * 0.5;
-        let radius = (cx - x0).hypot(cz - z0) + 0.001;
-        let mut nearest = f64::INFINITY;
-        let mut roads = Vec::new();
-        for spec in &plan.roads {
-            let road = CompiledRoad::new(spec);
-            let d = road.project(cx, cz).0;
-            nearest = nearest.min(d);
-            roads.push((road, d));
+    #[inline]
+    pub(super) fn new(plan: &'a GradingPlan, _bounds: [f64; 4]) -> Self {
+        Self {
+            plan,
+            sidx: plan.spatial_index(),
         }
-        // Signed edge distance is 1-Lipschitz. Moving from the centre to a corner
-        // can close at most 2*r of the gap between the closest and another road.
-        let roads = roads.into_iter().filter_map(|(road, d)| {
-            (d <= (nearest + 2.0 * radius).max(road.transition_m + radius)).then_some(road)
-        }).collect();
-        let parcels = plan.parcels.iter().filter(|p| {
-            let r = p.transition_width_q.to_meters() + 0.001;
-            !(p.footprint.iter().all(|v| v.x_q.to_meters() < x0 - r)
-                || p.footprint.iter().all(|v| v.x_q.to_meters() > x1 + r)
-                || p.footprint.iter().all(|v| v.z_q.to_meters() < z0 - r)
-                || p.footprint.iter().all(|v| v.z_q.to_meters() > z1 + r))
-        }).map(CompiledParcel::new).collect();
-        Self { plan, roads, parcels }
     }
 
     pub(super) fn bearing_column(&self, x: Q, z: Q, bedrock: Q) -> Result<ColumnSpans, SiteError> {
         self.plan.check_bounds(x, z)?;
-        let eval = self.plan.evaluate_point_with_tile(x, z, Some(self))?;
-        let mut solid = Vec::with_capacity(eval.bearing_spans.len());
-        for s in &eval.bearing_spans {
-            solid.push(s.to_solid_span()?);
-        }
-        // A bearing probe only guarantees a minimum thickness. Fill the bottom to
-        // shared bedrock so adjacent cuts can't expose a hollow, floating hillside.
-        if let Some(bottom) = solid.first_mut() {
-            bottom.lo_q = bottom.lo_q.min(bedrock);
-        }
-        Ok(ColumnSpans::from_sorted_normalized(solid)?)
+        self.plan.evaluate_bearing_column_with_index(x, z, bedrock, self.sidx)
     }
 }
 
@@ -1492,14 +1499,14 @@ impl GradingPlan {
     /// quintic formulas for `roads`, `parcels`, and `protected` — guaranteeing exact `0 Q`
     /// continuity along shared tile boundaries and true C2 curvature at arbitrary resolution!
     fn evaluate_point(&self, x_q: Q, z_q: Q) -> Result<PointEval, SiteError> {
-        self.evaluate_point_with_tile(x_q, z_q, None)
+        self.evaluate_point_with_index(x_q, z_q, self.spatial_index())
     }
 
-    fn evaluate_point_with_tile(
+    fn evaluate_point_with_index(
         &self,
         x_q: Q,
         z_q: Q,
-        tile: Option<&TileGrading<'_>>,
+        idx: &GradingSpatialIndex,
     ) -> Result<PointEval, SiteError> {
         let step = self.config.sample_step_q.0;
         let rx = x_q.0.rem_euclid(step);
@@ -1548,7 +1555,8 @@ impl GradingPlan {
 
         // Inside a protected volume, avoid smearing across vertical canal/wall edges by picking
         // the nearest corner belonging to the same protected volume when corners disagree.
-        let active_prot = find_enclosing_protected_xz(x_m, z_m, &self.protected);
+        let active_prot =
+            find_enclosing_protected_xz_indexed(x_m, z_m, &self.protected, &idx.protected_aabbs);
         let ref_node = if let Some(ref pv_id) = active_prot {
             let corners = [
                 (gx0, gz0, n00, fx * fx + fz * fz),
@@ -1663,29 +1671,17 @@ impl GradingPlan {
         // The distance to the nearest road is 1-Lipschitz. The nearest baked node
         // bounds the search radius even *between* grid vertices. Always retain every
         // road whose shoulder can affect the query, including elevated structures.
-        let search_m = (f64::from(nearest.road_distance_m)
-            + (x_m - q_to_meters(Q(near_gx * step))).hypot(z_m - q_to_meters(Q(near_gz * step)))
-            + 0.01).max(0.0);
-        let nearby = |x: Q, z: Q, radius: f64| {
-            (x.to_meters()-x_m).abs() <= radius && (z.to_meters()-z_m).abs() <= radius
+        let search_m = if f64::from(nearest.road_distance_m) < f64::from(NO_ROAD_DISTANCE_M) - 1.0 {
+            Some(
+                (f64::from(nearest.road_distance_m)
+                    + (x_m - q_to_meters(Q(near_gx * step)))
+                        .hypot(z_m - q_to_meters(Q(near_gz * step)))
+                    + 0.01)
+                    .max(0.0),
+            )
+        } else {
+            None
         };
-        let road_pre: Vec<CompiledRoad<'_>> = if tile.is_some() { Vec::new() } else { self.roads.iter().filter(|r| {
-            let radius = search_m.max(r.transition_width_q.to_meters()) + r.width_q.to_meters() * 0.5;
-            r.centerline.windows(2).any(|w| {
-                let [a,b] = [w[0].to_meters(),w[1].to_meters()];
-                a[0].min(b[0]) <= x_m+radius && a[0].max(b[0]) >= x_m-radius
-                    && a[2].min(b[2]) <= z_m+radius && a[2].max(b[2]) >= z_m-radius
-            })
-        }).map(CompiledRoad::new).collect() };
-        let parcel_pre: Vec<CompiledParcel<'_>> = if tile.is_some() { Vec::new() } else { self.parcels.iter().filter(|p| {
-            let r=p.transition_width_q.to_meters();
-            let first=p.footprint[0];
-            nearby(first.x_q,first.z_q,r) || !(
-                p.footprint.iter().all(|v|v.x_q.to_meters()<x_m-r)
-                || p.footprint.iter().all(|v|v.x_q.to_meters()>x_m+r)
-                || p.footprint.iter().all(|v|v.z_q.to_meters()<z_m-r)
-                || p.footprint.iter().all(|v|v.z_q.to_meters()>z_m+r))
-        }).map(CompiledParcel::new).collect() };
 
         let base_spans = if ref_node.natural_spans.len() >= 2 {
             ref_node.natural_spans.clone()
@@ -1700,7 +1696,7 @@ impl GradingPlan {
             spans
         };
 
-        let analytical = evaluate_column_analytical(
+        let analytical = evaluate_column_analytical_indexed(
             x_q,
             z_q,
             natural_y_q,
@@ -1709,11 +1705,16 @@ impl GradingPlan {
             ref_node.natural_owner_id,
             shore_distance_m,
             &base_spans,
-            tile.map_or(&road_pre, |t| &t.roads),
-            tile.map_or(&parcel_pre, |t| &t.parcels),
+            &self.roads,
+            &self.parcels,
             &self.protected,
+            idx,
+            search_m,
+            None,
             &self.config,
-        );
+            true,
+        )
+        .0;
 
         let nat_slope = slope_from_normal(nat_normal);
         let eng_slope = slope_from_normal(eng_normal);
@@ -1738,6 +1739,173 @@ impl GradingPlan {
             engineered_spans: analytical.engineered_spans,
             bearing_spans: analytical.bearing_spans,
         })
+    }
+
+    /// Bit-exact fast path for [`TileGrading::bearing_column`]: skips unused normal/moisture/
+    /// curvature interpolation and skips the O(R) `road_distance_m` sweep across non-shoulder
+    /// roads that does not affect `bearing_spans`.
+    fn evaluate_bearing_column_with_index(
+        &self,
+        x_q: Q,
+        z_q: Q,
+        bedrock: Q,
+        idx: &GradingSpatialIndex,
+    ) -> Result<ColumnSpans, SiteError> {
+        let step = self.config.sample_step_q.0;
+        let rx = x_q.0.rem_euclid(step);
+        let rz = z_q.0.rem_euclid(step);
+        let gx_floor = x_q.0.div_euclid(step);
+        let gz_floor = z_q.0.div_euclid(step);
+
+        let finalize = |spans: &[GradedSpan]| -> Result<ColumnSpans, SiteError> {
+            let mut solid = Vec::with_capacity(spans.len());
+            for s in spans {
+                solid.push(s.to_solid_span()?);
+            }
+            if let Some(bottom) = solid.first_mut() {
+                bottom.lo_q = bottom.lo_q.min(bedrock);
+            }
+            Ok(ColumnSpans::from_sorted_normalized(solid)?)
+        };
+
+        // Exact grid vertex fast path: zero intermediate Vec clones.
+        if rx == 0 && rz == 0 {
+            if let Some(node) = self.node_at_grid(gx_floor, gz_floor) {
+                return finalize(&node.bearing_spans);
+            }
+        }
+
+        let max_gx = self.origin_gx + (self.nx as i64) - 1;
+        let max_gz = self.origin_gz + (self.nz as i64) - 1;
+        let (gx0, gx1, fx) = if gx_floor >= max_gx {
+            let g0 = (max_gx - 1).max(self.origin_gx);
+            (g0, max_gx, if max_gx > g0 { 1.0 } else { 0.0 })
+        } else {
+            (gx_floor, gx_floor + 1, (rx as f64) / (step as f64))
+        };
+        let (gz0, gz1, fz) = if gz_floor >= max_gz {
+            let g0 = (max_gz - 1).max(self.origin_gz);
+            (g0, max_gz, if max_gz > g0 { 1.0 } else { 0.0 })
+        } else {
+            (gz_floor, gz_floor + 1, (rz as f64) / (step as f64))
+        };
+
+        let n00 = self.node_at_grid(gx0, gz0).ok_or_else(|| SiteError::OutOfBounds {
+            field: "grading_plan.grid".to_string(),
+            reason: format!("missing grid node ({gx0}, {gz0})"),
+        })?;
+        let n10 = self.node_at_grid(gx1, gz0).unwrap_or(n00);
+        let n01 = self.node_at_grid(gx0, gz1).unwrap_or(n00);
+        let n11 = self.node_at_grid(gx1, gz1).unwrap_or(n00);
+
+        let x_m = q_to_meters(x_q);
+        let z_m = q_to_meters(z_q);
+        let near_gx = if fx >= 0.5 { gx1 } else { gx0 };
+        let near_gz = if fz >= 0.5 { gz1 } else { gz0 };
+        let nearest = self.node_at_grid(near_gx, near_gz).unwrap_or(n00);
+
+        let active_prot =
+            find_enclosing_protected_xz_indexed(x_m, z_m, &self.protected, &idx.protected_aabbs);
+        let ref_node = if let Some(ref pv_id) = active_prot {
+            let corners = [
+                (gx0, gz0, n00, fx * fx + fz * fz),
+                (gx1, gz0, n10, (1.0 - fx).powi(2) + fz * fz),
+                (gx0, gz1, n01, fx * fx + (1.0 - fz).powi(2)),
+                (gx1, gz1, n11, (1.0 - fx).powi(2) + (1.0 - fz).powi(2)),
+            ];
+            corners
+                .into_iter()
+                .filter(|(_, _, n, _)| n.protected_volume_id.as_deref() == Some(pv_id.as_str()))
+                .min_by(|a, b| a.3.total_cmp(&b.3).then_with(|| a.0.cmp(&b.0)).then_with(|| a.1.cmp(&b.1)))
+                .map(|(_, _, n, _)| n)
+                .unwrap_or(nearest)
+        } else {
+            nearest
+        };
+
+        let bilerp_q = |a00: Q, a10: Q, a01: Q, a11: Q| -> Q {
+            let v0 = (a00.0 as f64) + ((a10.0 - a00.0) as f64) * fx;
+            let v1 = (a01.0 as f64) + ((a11.0 - a01.0) as f64) * fx;
+            Q((v0 + (v1 - v0) * fz).round() as i64)
+        };
+        let bilerp_f32 = |a00: f32, a10: f32, a01: f32, a11: f32| -> f32 {
+            let v0 = f64::from(a00) + (f64::from(a10) - f64::from(a00)) * fx;
+            let v1 = f64::from(a01) + (f64::from(a11) - f64::from(a01)) * fx;
+            (v0 + (v1 - v0) * fz) as f32
+        };
+
+        let same_protected_plane = active_prot.is_some()
+            && [n00, n10, n01, n11]
+                .iter()
+                .all(|n| n.protected_volume_id == active_prot);
+
+        let natural_y_q = if (active_prot.is_some() && !same_protected_plane)
+            || ref_node.natural_spans.len() >= 2
+        {
+            ref_node.natural_y_q
+        } else {
+            bilerp_q(
+                n00.natural_y_q,
+                n10.natural_y_q,
+                n01.natural_y_q,
+                n11.natural_y_q,
+            )
+        };
+
+        let conditioned_nat_y_q = if (active_prot.is_some() && !same_protected_plane)
+            || ref_node.natural_spans.len() >= 2
+        {
+            ref_node.conditioned_natural_y_q
+        } else {
+            bilerp_q(
+                n00.conditioned_natural_y_q,
+                n10.conditioned_natural_y_q,
+                n01.conditioned_natural_y_q,
+                n11.conditioned_natural_y_q,
+            )
+        };
+
+        let shore_distance_m = bilerp_f32(
+            n00.shore_distance_m,
+            n10.shore_distance_m,
+            n01.shore_distance_m,
+            n11.shore_distance_m,
+        );
+
+        let single_span_buf: [GradedSpan; 1];
+        let base_spans_slice: &[GradedSpan] = if ref_node.natural_spans.len() == 1 {
+            let mut s = ref_node.natural_spans[0];
+            s.hi_q = natural_y_q;
+            if s.lo_q >= s.hi_q {
+                s.lo_q = s.hi_q.saturating_sub(self.config.min_bedrock_thickness_q);
+            }
+            single_span_buf = [s];
+            &single_span_buf
+        } else {
+            &ref_node.natural_spans
+        };
+
+        let analytical = evaluate_column_analytical_indexed(
+            x_q,
+            z_q,
+            natural_y_q,
+            conditioned_nat_y_q,
+            ref_node.natural_material,
+            ref_node.natural_owner_id,
+            shore_distance_m,
+            base_spans_slice,
+            &self.roads,
+            &self.parcels,
+            &self.protected,
+            idx,
+            None,
+            None,
+            &self.config,
+            false,
+        )
+        .0;
+
+        finalize(&analytical.bearing_spans)
     }
 }
 
@@ -2036,7 +2204,7 @@ pub(crate) fn sample_natural_halo_parallel<S: SiteSurface + Sync>(
     let workers = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1)
-        .min(6)
+        .clamp(1, 12)
         .min(halo_nz.max(1));
 
     let mut raw_halo: Vec<Option<RawNaturalNode>> = vec![None; halo_nx * halo_nz];
@@ -2245,6 +2413,13 @@ pub(crate) fn solve_engineered_surface_with_halo(
         &mut conflict_records,
     )?;
 
+    let spatial_index = Arc::new(GradingSpatialIndex::build(
+        &sorted_roads,
+        &sorted_parcels,
+        &sorted_protected,
+        bounds,
+    ));
+
     let mut conditioned_halo_y: Vec<Q> = vec![Q::ZERO; halo_nx * halo_nz];
     let mut suppressed_spike_count = 0usize;
 
@@ -2258,7 +2433,13 @@ pub(crate) fn solve_engineered_surface_with_halo(
             let center = &filled_halo[idx];
             let c_y = center.sample.natural_y_q;
 
-            let is_prot = find_enclosing_protected_xz(x_m, z_m, &sorted_protected).is_some();
+            let is_prot = find_enclosing_protected_xz_indexed(
+                x_m,
+                z_m,
+                &sorted_protected,
+                &spatial_index.protected_aabbs,
+            )
+            .is_some();
             if is_prot
                 || center.spans.len() >= 2
                 || hx == 0
@@ -2298,7 +2479,7 @@ pub(crate) fn solve_engineered_surface_with_halo(
     let workers = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(1)
-        .min(6)
+        .clamp(1, 12)
         .min(halo_nz.max(1));
 
     let mut halo_eng_y: Vec<Q> = vec![Q::ZERO; halo_nx * halo_nz];
@@ -2309,12 +2490,13 @@ pub(crate) fn solve_engineered_surface_with_halo(
         for hz in 0..halo_nz {
             let gz = halo_oz + (hz as i64);
             let z_q = Q(gz.saturating_mul(step));
+            let mut hint_road: Option<usize> = None;
             for hx in 0..halo_nx {
                 let gx = halo_ox + (hx as i64);
                 let x_q = Q(gx.saturating_mul(step));
                 let idx = hz * halo_nx + hx;
                 let raw = &filled_halo[idx];
-                let res = evaluate_column_analytical(
+                let (res, best_ri) = evaluate_column_analytical_indexed(
                     x_q,
                     z_q,
                     raw.sample.natural_y_q,
@@ -2323,11 +2505,16 @@ pub(crate) fn solve_engineered_surface_with_halo(
                     raw.sample.owner_id,
                     raw.sample.shore_distance_m,
                     &raw.spans,
-                    &compiled_roads,
-                    &compiled_parcels,
+                    &sorted_roads,
+                    &sorted_parcels,
                     &sorted_protected,
+                    &spatial_index,
+                    None,
+                    hint_road,
                     config,
+                    true,
                 );
+                hint_road = best_ri;
                 halo_eng_y[idx] = res.engineered_y_q;
                 halo_eval[idx] = Some(res);
             }
@@ -2335,9 +2522,10 @@ pub(crate) fn solve_engineered_surface_with_halo(
     } else {
         let rows_per = halo_nz.div_ceil(workers);
         let cond_ref = &conditioned_halo_y;
-        let roads_ref = &compiled_roads;
-        let parcels_ref = &compiled_parcels;
+        let roads_ref = &sorted_roads;
+        let parcels_ref = &sorted_parcels;
         let prot_ref = &sorted_protected;
+        let sidx_ref = spatial_index.as_ref();
         let chunks: Vec<(usize, Vec<Q>, Vec<Option<AnalyticalColumnResult>>)> =
             std::thread::scope(|scope| {
                 let mut handles = Vec::with_capacity(workers);
@@ -2354,12 +2542,13 @@ pub(crate) fn solve_engineered_surface_with_halo(
                         for hz in row_start..row_end {
                             let gz = halo_oz + (hz as i64);
                             let z_q = Q(gz.saturating_mul(step));
+                            let mut hint_road: Option<usize> = None;
                             for hx in 0..halo_nx {
                                 let gx = halo_ox + (hx as i64);
                                 let x_q = Q(gx.saturating_mul(step));
                                 let idx = hz * halo_nx + hx;
                                 let raw = &filled_halo[idx];
-                                let res = evaluate_column_analytical(
+                                let (res, best_ri) = evaluate_column_analytical_indexed(
                                     x_q,
                                     z_q,
                                     raw.sample.natural_y_q,
@@ -2371,8 +2560,13 @@ pub(crate) fn solve_engineered_surface_with_halo(
                                     roads_ref,
                                     parcels_ref,
                                     prot_ref,
+                                    sidx_ref,
+                                    None,
+                                    hint_road,
                                     config,
+                                    true,
                                 );
+                                hint_road = best_ri;
                                 ly.push(res.engineered_y_q);
                                 le.push(Some(res));
                             }
@@ -2504,6 +2698,7 @@ pub(crate) fn solve_engineered_surface_with_halo(
         nodes,
         visual_offsets_q: BTreeMap::new(),
         diagnostics: diag,
+        spatial_index: GradingSpatialIndexSlot::from_arc(spatial_index),
     })
 }
 
@@ -2719,18 +2914,25 @@ pub fn solve_engineered_surface_with_config(
 
     // 7. Evaluate analytical engineered elevation across the halo (including 1-cell border halo)
     //    so finite-difference engineered normals & curvature match bit-for-bit across tile edges!
+    let spatial_index = Arc::new(GradingSpatialIndex::build(
+        &sorted_roads,
+        &sorted_parcels,
+        &sorted_protected,
+        bounds,
+    ));
     let mut halo_eng_y: Vec<Q> = Vec::with_capacity(halo_nx * halo_nz);
     let mut halo_eval: Vec<Option<AnalyticalColumnResult>> = Vec::with_capacity(halo_nx * halo_nz);
 
     for hz in 0..halo_nz {
         let gz = halo_oz + (hz as i64);
         let z_q = Q(gz.saturating_mul(step));
+        let mut hint_road: Option<usize> = None;
         for hx in 0..halo_nx {
             let gx = halo_ox + (hx as i64);
             let x_q = Q(gx.saturating_mul(step));
             let idx = hz * halo_nx + hx;
             let raw = &filled_halo[idx];
-            let res = evaluate_column_analytical(
+            let (res, best_ri) = evaluate_column_analytical_indexed(
                 x_q,
                 z_q,
                 raw.sample.natural_y_q,
@@ -2739,11 +2941,16 @@ pub fn solve_engineered_surface_with_config(
                 raw.sample.owner_id,
                 raw.sample.shore_distance_m,
                 &raw.spans,
-                &compiled_roads,
-                &compiled_parcels,
+                &sorted_roads,
+                &sorted_parcels,
                 &sorted_protected,
+                &spatial_index,
+                None,
+                hint_road,
                 config,
+                true,
             );
+            hint_road = best_ri;
             halo_eng_y.push(res.engineered_y_q);
             halo_eval.push(Some(res));
         }
@@ -2862,6 +3069,7 @@ pub fn solve_engineered_surface_with_config(
         nodes,
         visual_offsets_q: BTreeMap::new(),
         diagnostics: diag,
+        spatial_index: GradingSpatialIndexSlot::from_arc(spatial_index),
     })
 }
 
@@ -2990,6 +3198,22 @@ struct RawNaturalNode {
     spans: Vec<GradedSpan>,
 }
 
+impl GradingPlan {
+    fn spatial_index(&self) -> &GradingSpatialIndex {
+        self.spatial_index
+            .0
+            .get_or_init(|| {
+                Arc::new(GradingSpatialIndex::build(
+                    &self.roads,
+                    &self.parcels,
+                    &self.protected,
+                    self.bounds,
+                ))
+            })
+            .as_ref()
+    }
+}
+
 struct CompiledRoad<'a> {
     spec: &'a RoadSection,
     pts_m: Vec<[f64; 3]>,
@@ -2997,6 +3221,7 @@ struct CompiledRoad<'a> {
     half_width_m: f64,
     transition_m: f64,
     owner_id: u64,
+    core_aabb_xz: [f64; 4],
 }
 
 impl<'a> CompiledRoad<'a> {
@@ -3004,6 +3229,16 @@ impl<'a> CompiledRoad<'a> {
         let pts_m: Vec<[f64; 3]> = spec.centerline.iter().map(|p| p.to_meters()).collect();
         let mut cum_s_m = Vec::with_capacity(pts_m.len());
         cum_s_m.push(0.0);
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for p in &pts_m {
+            min_x = min_x.min(p[0]);
+            min_z = min_z.min(p[2]);
+            max_x = max_x.max(p[0]);
+            max_z = max_z.max(p[2]);
+        }
         for seg in pts_m.windows(2) {
             let len = (seg[1][0] - seg[0][0]).hypot(seg[1][2] - seg[0][2]);
             let prev = *cum_s_m.last().unwrap_or(&0.0);
@@ -3016,6 +3251,7 @@ impl<'a> CompiledRoad<'a> {
             half_width_m: q_to_meters(spec.width_q) * 0.5,
             transition_m: q_to_meters(spec.transition_width_q),
             owner_id: spec.effective_owner_id(),
+            core_aabb_xz: [min_x, min_z, max_x, max_z],
         }
     }
 
@@ -3075,16 +3311,34 @@ struct CompiledParcel<'a> {
     poly_m: Vec<[f64; 2]>,
     transition_m: f64,
     owner_id: u64,
+    inflated_aabb_xz: [f64; 4],
 }
 
 impl<'a> CompiledParcel<'a> {
     fn new(spec: &'a ParcelConstraint) -> Self {
-        let poly_m = spec.footprint.iter().map(|p| p.to_meters()).collect();
+        let poly_m: Vec<[f64; 2]> = spec.footprint.iter().map(|p| p.to_meters()).collect();
+        let transition_m = q_to_meters(spec.transition_width_q);
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for &[x, z] in &poly_m {
+            min_x = min_x.min(x);
+            min_z = min_z.min(z);
+            max_x = max_x.max(x);
+            max_z = max_z.max(z);
+        }
         Self {
             spec,
             poly_m,
-            transition_m: q_to_meters(spec.transition_width_q),
+            transition_m,
             owner_id: spec.effective_owner_id(),
+            inflated_aabb_xz: [
+                min_x - transition_m,
+                min_z - transition_m,
+                max_x + transition_m,
+                max_z + transition_m,
+            ],
         }
     }
 
@@ -3095,6 +3349,307 @@ impl<'a> CompiledParcel<'a> {
         } else {
             point_to_polygon_distance_xz(x_m, z_m, &self.poly_m)
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct RoadBound {
+    min_x: f64,
+    min_z: f64,
+    max_x: f64,
+    max_z: f64,
+    half_width_m: f64,
+}
+
+struct IndexedRoad {
+    road_idx: usize,
+    pts_m: Vec<[f64; 3]>,
+    cum_s_m: Vec<f64>,
+    half_width_m: f64,
+    transition_m: f64,
+    owner_id: u64,
+    inflated_aabb_xz: [f64; 4],
+}
+
+impl IndexedRoad {
+    fn new(road_idx: usize, spec: &RoadSection) -> (Self, RoadBound) {
+        let pts_m: Vec<[f64; 3]> = spec.centerline.iter().map(|p| p.to_meters()).collect();
+        let mut cum_s_m = Vec::with_capacity(pts_m.len());
+        cum_s_m.push(0.0);
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for p in &pts_m {
+            min_x = min_x.min(p[0]);
+            min_z = min_z.min(p[2]);
+            max_x = max_x.max(p[0]);
+            max_z = max_z.max(p[2]);
+        }
+        for seg in pts_m.windows(2) {
+            let len = (seg[1][0] - seg[0][0]).hypot(seg[1][2] - seg[0][2]);
+            let prev = *cum_s_m.last().unwrap_or(&0.0);
+            cum_s_m.push(prev + len);
+        }
+        let half_width_m = q_to_meters(spec.width_q) * 0.5;
+        let transition_m = q_to_meters(spec.transition_width_q);
+        let pad = half_width_m + transition_m;
+        let rb = RoadBound {
+            min_x,
+            min_z,
+            max_x,
+            max_z,
+            half_width_m,
+        };
+        let ir = Self {
+            road_idx,
+            pts_m,
+            cum_s_m,
+            half_width_m,
+            transition_m,
+            owner_id: spec.effective_owner_id(),
+            inflated_aabb_xz: [min_x - pad, min_z - pad, max_x + pad, max_z + pad],
+        };
+        (ir, rb)
+    }
+
+    fn project(&self, spec: &RoadSection, x_m: f64, z_m: f64) -> (f64, Q, f64) {
+        let mut best_d2 = f64::INFINITY;
+        let mut best_y_m = self.pts_m[0][1];
+        let mut best_s_m = 0.0;
+        let mut best_seg_grade = 0.0;
+
+        for (i, seg) in self.pts_m.windows(2).enumerate() {
+            let ax = seg[0][0];
+            let ay = seg[0][1];
+            let az = seg[0][2];
+            let bx = seg[1][0];
+            let by = seg[1][1];
+            let bz = seg[1][2];
+            let vx = bx - ax;
+            let vz = bz - az;
+            let len_sq = vx * vx + vz * vz;
+            let t = if len_sq <= 1e-12 {
+                0.0
+            } else {
+                (((x_m - ax) * vx + (z_m - az) * vz) / len_sq).clamp(0.0, 1.0)
+            };
+            let cx = ax + t * vx;
+            let cz = az + t * vz;
+            let d2 = (x_m - cx).powi(2) + (z_m - cz).powi(2);
+            if d2 < best_d2 - 1e-12 {
+                best_d2 = d2;
+                let seg_len = len_sq.sqrt();
+                best_s_m = self.cum_s_m[i] + t * seg_len;
+                best_y_m = ay + t * (by - ay);
+                best_seg_grade = if seg_len > 1e-9 {
+                    (by - ay).abs() / seg_len
+                } else {
+                    0.0
+                };
+            }
+        }
+
+        let dist_center = best_d2.sqrt();
+        let signed_edge_dist = dist_center - self.half_width_m;
+        let raw_y_q = meters_to_q(best_y_m).unwrap_or(Q::ZERO);
+        let y_q = if spec.kind == StreetKind::StairStreet && best_seg_grade > 0.12 {
+            quantize_step(raw_y_q, STAIR_RISER_Q).unwrap_or(raw_y_q)
+        } else {
+            raw_y_q
+        };
+        (signed_edge_dist, y_q, best_s_m)
+    }
+
+    #[inline]
+    fn project_signed_dist_only(&self, x_m: f64, z_m: f64) -> f64 {
+        let mut best_d2 = f64::INFINITY;
+        for seg in self.pts_m.windows(2) {
+            let ax = seg[0][0];
+            let az = seg[0][2];
+            let vx = seg[1][0] - ax;
+            let vz = seg[1][2] - az;
+            let len_sq = vx * vx + vz * vz;
+            let t = if len_sq <= 1e-12 {
+                0.0
+            } else {
+                (((x_m - ax) * vx + (z_m - az) * vz) / len_sq).clamp(0.0, 1.0)
+            };
+            let dx = x_m - (ax + t * vx);
+            let dz = z_m - (az + t * vz);
+            let d2 = dx * dx + dz * dz;
+            if d2 < best_d2 - 1e-12 {
+                best_d2 = d2;
+            }
+        }
+        best_d2.sqrt() - self.half_width_m
+    }
+}
+
+struct IndexedParcel {
+    parcel_idx: usize,
+    poly_m: Vec<[f64; 2]>,
+    transition_m: f64,
+    owner_id: u64,
+    inflated_aabb_xz: [f64; 4],
+}
+
+impl IndexedParcel {
+    fn new(parcel_idx: usize, spec: &ParcelConstraint) -> Self {
+        let poly_m: Vec<[f64; 2]> = spec.footprint.iter().map(|p| p.to_meters()).collect();
+        let transition_m = q_to_meters(spec.transition_width_q);
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for &[x, z] in &poly_m {
+            min_x = min_x.min(x);
+            min_z = min_z.min(z);
+            max_x = max_x.max(x);
+            max_z = max_z.max(z);
+        }
+        Self {
+            parcel_idx,
+            poly_m,
+            transition_m,
+            owner_id: spec.effective_owner_id(),
+            inflated_aabb_xz: [
+                min_x - transition_m,
+                min_z - transition_m,
+                max_x + transition_m,
+                max_z + transition_m,
+            ],
+        }
+    }
+
+    #[inline]
+    fn signed_edge_distance_m(
+        &self,
+        spec: &ParcelConstraint,
+        x_q: Q,
+        z_q: Q,
+        x_m: f64,
+        z_m: f64,
+    ) -> f64 {
+        if point_in_polygon_q(PointQ::new(x_q, z_q), &spec.footprint) {
+            0.0
+        } else {
+            point_to_polygon_distance_xz(x_m, z_m, &self.poly_m)
+        }
+    }
+}
+
+struct GradingSpatialIndex {
+    roads: Vec<IndexedRoad>,
+    road_bounds: Vec<RoadBound>,
+    parcels: Vec<IndexedParcel>,
+    protected_aabbs: Vec<[f64; 4]>,
+    grid_min_x: f64,
+    grid_min_z: f64,
+    inv_cell_m: f64,
+    grid_nx: usize,
+    grid_nz: usize,
+    parcel_cells: Vec<Vec<u32>>,
+    road_shoulder_cells: Vec<Vec<u32>>,
+}
+
+impl GradingSpatialIndex {
+    fn build(
+        road_specs: &[RoadSection],
+        parcel_specs: &[ParcelConstraint],
+        protected_specs: &[ProtectedVolume],
+        bounds: BoundsXZ,
+    ) -> Self {
+        let mut roads = Vec::with_capacity(road_specs.len());
+        let mut road_bounds = Vec::with_capacity(road_specs.len());
+        for (i, r) in road_specs.iter().enumerate() {
+            let (ir, rb) = IndexedRoad::new(i, r);
+            roads.push(ir);
+            road_bounds.push(rb);
+        }
+        let parcels: Vec<IndexedParcel> = parcel_specs
+            .iter()
+            .enumerate()
+            .map(|(i, p)| IndexedParcel::new(i, p))
+            .collect();
+        let protected_aabbs: Vec<[f64; 4]> = protected_specs
+            .iter()
+            .map(|pv| pv.geometry.bounds_xz(pv.clearance_m))
+            .collect();
+
+        let cell_m = 16.0_f64;
+        let inv_cell_m = 1.0 / cell_m;
+        let min_x = q_to_meters(bounds.min_x_q) - 16.0;
+        let min_z = q_to_meters(bounds.min_z_q) - 16.0;
+        let max_x = q_to_meters(bounds.max_x_q) + 16.0;
+        let max_z = q_to_meters(bounds.max_z_q) + 16.0;
+        let grid_nx = (((max_x - min_x) * inv_cell_m).ceil() as usize).clamp(1, 256);
+        let grid_nz = (((max_z - min_z) * inv_cell_m).ceil() as usize).clamp(1, 256);
+        let n_cells = grid_nx * grid_nz;
+        let mut parcel_cells = vec![Vec::new(); n_cells];
+        let mut road_shoulder_cells = vec![Vec::new(); n_cells];
+
+        let clamp_cx = |x: f64| -> usize {
+            ((x - min_x) * inv_cell_m).floor().clamp(0.0, (grid_nx - 1) as f64) as usize
+        };
+        let clamp_cz = |z: f64| -> usize {
+            ((z - min_z) * inv_cell_m).floor().clamp(0.0, (grid_nz - 1) as f64) as usize
+        };
+
+        for (pi, p) in parcels.iter().enumerate() {
+            let b = p.inflated_aabb_xz;
+            let cx0 = clamp_cx(b[0] - 0.01);
+            let cx1 = clamp_cx(b[2] + 0.01);
+            let cz0 = clamp_cz(b[1] - 0.01);
+            let cz1 = clamp_cz(b[3] + 0.01);
+            let idx_u32 = pi as u32;
+            for cz in cz0..=cz1 {
+                let row = cz * grid_nx;
+                for cx in cx0..=cx1 {
+                    parcel_cells[row + cx].push(idx_u32);
+                }
+            }
+        }
+
+        for (ri, r) in roads.iter().enumerate() {
+            let b = r.inflated_aabb_xz;
+            let cx0 = clamp_cx(b[0] - 0.01);
+            let cx1 = clamp_cx(b[2] + 0.01);
+            let cz0 = clamp_cz(b[1] - 0.01);
+            let cz1 = clamp_cz(b[3] + 0.01);
+            let idx_u32 = ri as u32;
+            for cz in cz0..=cz1 {
+                let row = cz * grid_nx;
+                for cx in cx0..=cx1 {
+                    road_shoulder_cells[row + cx].push(idx_u32);
+                }
+            }
+        }
+
+        Self {
+            roads,
+            road_bounds,
+            parcels,
+            protected_aabbs,
+            grid_min_x: min_x,
+            grid_min_z: min_z,
+            inv_cell_m,
+            grid_nx,
+            grid_nz,
+            parcel_cells,
+            road_shoulder_cells,
+        }
+    }
+
+    #[inline]
+    fn cell_index(&self, x_m: f64, z_m: f64) -> usize {
+        let cx = ((x_m - self.grid_min_x) * self.inv_cell_m)
+            .floor()
+            .clamp(0.0, (self.grid_nx - 1) as f64) as usize;
+        let cz = ((z_m - self.grid_min_z) * self.inv_cell_m)
+            .floor()
+            .clamp(0.0, (self.grid_nz - 1) as f64) as usize;
+        cz * self.grid_nx + cx
     }
 }
 
@@ -3128,7 +3683,7 @@ struct TierBlendResult<T> {
     delta_m: f64,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 fn evaluate_column_analytical(
     x_q: Q,
     z_q: Q,
@@ -3152,6 +3707,10 @@ fn evaluate_column_analytical(
     // -----------------------------------------------------------------------
     let mut parcel_entries: Vec<(f64, Q, f64, f64, &CompiledParcel<'_>)> = Vec::new();
     for p in parcels {
+        let b = p.inflated_aabb_xz;
+        if x_m < b[0] - 1e-4 || x_m > b[2] + 1e-4 || z_m < b[1] - 1e-4 || z_m > b[3] + 1e-4 {
+            continue;
+        }
         let d = p.signed_edge_distance_m(x_q, z_q, x_m, z_m);
         if d <= 0.0 {
             parcel_entries.push((1.0, p.spec.target_y_q, 0.0, 0.0, p));
@@ -3178,6 +3737,25 @@ fn evaluate_column_analytical(
     let mut min_road_edge_dist_m = f64::INFINITY;
 
     for r in roads {
+        let cb = r.core_aabb_xz;
+        let dx = if x_m < cb[0] {
+            cb[0] - x_m
+        } else if x_m > cb[2] {
+            x_m - cb[2]
+        } else {
+            0.0
+        };
+        let dz = if z_m < cb[1] {
+            cb[1] - z_m
+        } else if z_m > cb[3] {
+            z_m - cb[3]
+        } else {
+            0.0
+        };
+        let lb_box = dx.max(dz) - r.half_width_m;
+        if lb_box > min_road_edge_dist_m + 1e-6 && lb_box > r.transition_m + 1e-6 && lb_box > 1e-6 {
+            continue;
+        }
         let (signed_d, road_y_q, _arc_s) = r.project(x_m, z_m);
         if signed_d < min_road_edge_dist_m {
             min_road_edge_dist_m = signed_d;
@@ -3408,6 +3986,396 @@ fn evaluate_column_analytical(
         engineered_spans,
         bearing_spans,
     }
+}
+
+/// Bit-exact indexed equivalent of [`evaluate_column_analytical`] backed by [`GradingSpatialIndex`].
+#[allow(clippy::too_many_arguments)]
+fn evaluate_column_analytical_indexed(
+    x_q: Q,
+    z_q: Q,
+    natural_y_q: Q,
+    conditioned_nat_y_q: Q,
+    natural_material: SurfaceClass,
+    natural_owner_id: u64,
+    shore_distance_m: f32,
+    natural_spans: &[GradedSpan],
+    road_specs: &[RoadSection],
+    parcel_specs: &[ParcelConstraint],
+    protected: &[ProtectedVolume],
+    index: &GradingSpatialIndex,
+    road_dist_upper_hint_m: Option<f64>,
+    nearest_road_hint_idx: Option<usize>,
+    config: &GradingConfig,
+    compute_road_dist: bool,
+) -> (AnalyticalColumnResult, Option<usize>) {
+    let x_m = q_to_meters(x_q);
+    let z_m = q_to_meters(z_q);
+    let feather_m = q_to_meters(config.protected_feather_q);
+    let cell = index.cell_index(x_m, z_m);
+
+    // 1. Parcel tier (only parcels overlapping this spatial cell, already in canonical order).
+    let mut parcel_entries: Vec<(f64, Q, f64, f64, usize)> = Vec::new();
+    for &pi_u32 in &index.parcel_cells[cell] {
+        let pi = pi_u32 as usize;
+        let p = &index.parcels[pi];
+        let b = p.inflated_aabb_xz;
+        if x_m < b[0] - 1e-4 || x_m > b[2] + 1e-4 || z_m < b[1] - 1e-4 || z_m > b[3] + 1e-4 {
+            continue;
+        }
+        let spec = &parcel_specs[p.parcel_idx];
+        let d = p.signed_edge_distance_m(spec, x_q, z_q, x_m, z_m);
+        if d <= 0.0 {
+            parcel_entries.push((1.0, spec.target_y_q, 0.0, 0.0, pi));
+        } else if p.transition_m > 1e-9 && d < p.transition_m {
+            let eff_w = effective_transition_width(p.transition_m, spec.edge_style);
+            if d < eff_w {
+                let s = quintic_smoothstep(d / eff_w);
+                let w = (1.0 - s).clamp(0.0, 1.0);
+                let dh_m = q_to_meters(spec.target_y_q) - q_to_meters(conditioned_nat_y_q);
+                let req_slope = QUINTIC_MAX_DERIVATIVE * dh_m.abs() / eff_w.max(0.25);
+                parcel_entries.push((w, spec.target_y_q, req_slope, dh_m, pi));
+            }
+        }
+    }
+
+    let parcel_blend = combine_tier_quintic(conditioned_nat_y_q, &parcel_entries, |&pi| {
+        parcel_specs[index.parcels[pi].parcel_idx].locked
+    });
+    let h_after_parcels_q = parcel_blend.blended_y_q;
+
+    // 2. Road tier: evaluate roads whose shoulder overlaps this cell first (canonical order).
+    let mut surface_road_entries: Vec<(f64, Q, f64, f64, usize)> = Vec::new();
+    let mut bridge_candidates: Vec<(usize, Q, f64)> = Vec::new();
+    let mut min_road_edge_dist_m = f64::INFINITY;
+    let mut best_road_idx: Option<usize> = None;
+
+    for &ri_u32 in &index.road_shoulder_cells[cell] {
+        let ri = ri_u32 as usize;
+        let r = &index.roads[ri];
+        let b = r.inflated_aabb_xz;
+        let in_shoulder_box =
+            !(x_m < b[0] - 1e-4 || x_m > b[2] + 1e-4 || z_m < b[1] - 1e-4 || z_m > b[3] + 1e-4);
+        if !in_shoulder_box {
+            if !compute_road_dist {
+                continue;
+            }
+            let rb = index.road_bounds[ri];
+            let dx = if x_m < rb.min_x {
+                rb.min_x - x_m
+            } else if x_m > rb.max_x {
+                x_m - rb.max_x
+            } else {
+                0.0
+            };
+            let dz = if z_m < rb.min_z {
+                rb.min_z - z_m
+            } else if z_m > rb.max_z {
+                z_m - rb.max_z
+            } else {
+                0.0
+            };
+            if dx.max(dz) - rb.half_width_m >= min_road_edge_dist_m + 1e-9 {
+                continue;
+            }
+        }
+        let spec = &road_specs[r.road_idx];
+        let (signed_d, road_y_q, _arc_s) = r.project(spec, x_m, z_m);
+        if signed_d < min_road_edge_dist_m {
+            min_road_edge_dist_m = signed_d;
+            best_road_idx = Some(ri);
+        }
+
+        let gap_above_ground_q = road_y_q.saturating_sub(h_after_parcels_q);
+        let deck_lo_q = road_y_q.saturating_sub(spec.deck_thickness_q);
+        let required_bridge_rise_q = spec
+            .deck_thickness_q
+            .saturating_add(spec.min_under_clearance_q);
+
+        if spec.is_elevated_deck() && gap_above_ground_q >= required_bridge_rise_q {
+            if signed_d <= 0.0 {
+                let deck_conflicts_pv = protected
+                    .iter()
+                    .zip(&index.protected_aabbs)
+                    .any(|(pv, pb)| {
+                        !(x_m < pb[0] - 1e-9
+                            || x_m > pb[2] + 1e-9
+                            || z_m < pb[1] - 1e-9
+                            || z_m > pb[3] + 1e-9)
+                            && interval_intrudes_protected_3d(pv, x_m, z_m, deck_lo_q, road_y_q)
+                    });
+                if !deck_conflicts_pv {
+                    bridge_candidates.push((ri, road_y_q, signed_d));
+                }
+            }
+            continue;
+        }
+
+        if signed_d <= 0.0 {
+            surface_road_entries.push((1.0, road_y_q, 0.0, 0.0, ri));
+        } else if r.transition_m > 1e-9 && signed_d < r.transition_m {
+            let eff_w = effective_road_transition_width(r.transition_m, spec.profile);
+            if signed_d < eff_w {
+                let s = quintic_smoothstep(signed_d / eff_w);
+                let w = (1.0 - s).clamp(0.0, 1.0);
+                let dh_m = q_to_meters(road_y_q) - q_to_meters(h_after_parcels_q);
+                let req_slope = QUINTIC_MAX_DERIVATIVE * dh_m.abs() / eff_w.max(0.25);
+                surface_road_entries.push((w, road_y_q, req_slope, dh_m, ri));
+            }
+        }
+    }
+
+    // Complete exact `min_road_edge_dist_m` across non-shoulder roads whenever not already inside a road core.
+    if compute_road_dist && min_road_edge_dist_m > 0.0 && !index.roads.is_empty() {
+        if let Some(hi) = nearest_road_hint_idx {
+            if hi < index.roads.len() {
+                let d0 = index.roads[hi].project_signed_dist_only(x_m, z_m);
+                if d0 < min_road_edge_dist_m {
+                    min_road_edge_dist_m = d0;
+                    best_road_idx = Some(hi);
+                }
+            }
+        }
+        let mut cutoff = match road_dist_upper_hint_m {
+            Some(h) => min_road_edge_dist_m.min(h),
+            None => min_road_edge_dist_m,
+        };
+        for (ri, rb) in index.road_bounds.iter().enumerate() {
+            let dx = if x_m < rb.min_x {
+                rb.min_x - x_m
+            } else if x_m > rb.max_x {
+                x_m - rb.max_x
+            } else {
+                0.0
+            };
+            let dz = if z_m < rb.min_z {
+                rb.min_z - z_m
+            } else if z_m > rb.max_z {
+                z_m - rb.max_z
+            } else {
+                0.0
+            };
+            if dx.max(dz) - rb.half_width_m >= cutoff + 1e-9 {
+                continue;
+            }
+            if (dx * dx + dz * dz).sqrt() - rb.half_width_m >= cutoff + 1e-9 {
+                continue;
+            }
+            let d = index.roads[ri].project_signed_dist_only(x_m, z_m);
+            if d < min_road_edge_dist_m {
+                min_road_edge_dist_m = d;
+                best_road_idx = Some(ri);
+                if d < cutoff {
+                    cutoff = d;
+                }
+            }
+        }
+        // Safety fallback if a caller supplied an overly tight upper hint.
+        if !min_road_edge_dist_m.is_finite() {
+            for (ri, r) in index.roads.iter().enumerate() {
+                let d = r.project_signed_dist_only(x_m, z_m);
+                if d < min_road_edge_dist_m {
+                    min_road_edge_dist_m = d;
+                    best_road_idx = Some(ri);
+                }
+            }
+        }
+    }
+
+    let approach_core = surface_road_entries
+        .iter()
+        .any(|e| e.0 == 1.0 && road_specs[index.roads[e.4].road_idx].id.starts_with("approach/"));
+    let surveyed_pad = parcel_blend.in_core
+        && parcel_blend.dominant.is_some_and(|pi| {
+            let sp = &parcel_specs[index.parcels[pi].parcel_idx];
+            sp.locked && sp.id.starts_with("terrace/")
+        });
+    if approach_core {
+        surface_road_entries
+            .retain(|e| road_specs[index.roads[e.4].road_idx].id.starts_with("approach/"));
+    } else if surveyed_pad {
+        surface_road_entries.clear();
+    } else if surface_road_entries
+        .iter()
+        .any(|e| e.0 == 1.0 && road_specs[index.roads[e.4].road_idx].id.starts_with("st_"))
+    {
+        surface_road_entries
+            .retain(|e| road_specs[index.roads[e.4].road_idx].id.starts_with("st_"));
+    }
+    let road_blend = combine_tier_quintic(h_after_parcels_q, &surface_road_entries, |_| false);
+    let proposed_ground_y_q = road_blend.blended_y_q;
+
+    // 3. Enforce ProtectedVolume Guard (Priority 1) with AABB culling.
+    let (prot_mask, blocking_pv_id) = compute_protection_mask_3d_indexed(
+        x_m,
+        z_m,
+        natural_y_q,
+        proposed_ground_y_q,
+        natural_spans,
+        protected,
+        &index.protected_aabbs,
+        feather_m,
+    );
+
+    let is_protected = prot_mask <= 1e-12;
+    let engineered_y_q = if is_protected {
+        natural_y_q
+    } else if prot_mask >= 1.0 - 1e-12 {
+        proposed_ground_y_q
+    } else {
+        let delta = (i128::from(proposed_ground_y_q.0) - i128::from(natural_y_q.0)) as f64;
+        natural_y_q.saturating_add(Q((delta * prot_mask).round() as i64))
+    };
+
+    // 4. Classify Explicit Cross-Section, Material & Owner
+    let (cross_section, engineered_material, engineered_owner_id) = if is_protected {
+        let cs = classify_protected_cross_section(
+            blocking_pv_id.as_deref(),
+            protected,
+            natural_spans.len() >= 2,
+        );
+        (cs, natural_material, natural_owner_id)
+    } else if road_blend.in_core {
+        let dom = &index.roads[road_blend.dominant.expect("road in_core has dominant")];
+        let spec = &road_specs[dom.road_idx];
+        let cs = if spec.kind == StreetKind::StairStreet {
+            CrossSectionKind::LandscapedStoneStairs
+        } else {
+            CrossSectionKind::QuinticBlend
+        };
+        (cs, spec.surface_class, dom.owner_id)
+    } else if road_blend.alpha > 1e-6 {
+        let dom = &index.roads[road_blend.dominant.expect("road alpha > 0 has dominant")];
+        let spec = &road_specs[dom.road_idx];
+        let slope_limit = f64::from(spec.max_geologic_slope.min(config.default_max_geologic_slope));
+        let (cs, mat) = classify_road_shoulder_cross_section(
+            spec.profile,
+            road_blend.max_required_slope,
+            road_blend.delta_m,
+            slope_limit,
+            shore_distance_m,
+            natural_material,
+        );
+        let own = if cs.is_explicit_steep_structure() {
+            OWNER_ENGINEERED_TRANSITION
+        } else if road_blend.alpha >= 0.5 {
+            dom.owner_id
+        } else {
+            natural_owner_id
+        };
+        (cs, mat, own)
+    } else if parcel_blend.in_core {
+        let dom = &index.parcels[parcel_blend.dominant.expect("parcel in_core has dominant")];
+        let spec = &parcel_specs[dom.parcel_idx];
+        (CrossSectionKind::QuinticBlend, spec.surface_class, dom.owner_id)
+    } else if parcel_blend.alpha > 1e-6 {
+        let dom = &index.parcels[parcel_blend.dominant.expect("parcel alpha > 0 has dominant")];
+        let spec = &parcel_specs[dom.parcel_idx];
+        let slope_limit = f64::from(spec.max_geologic_slope.min(config.default_max_geologic_slope));
+        let (cs, mat) = classify_parcel_shoulder_cross_section(
+            spec.edge_style,
+            parcel_blend.max_required_slope,
+            parcel_blend.delta_m,
+            slope_limit,
+            shore_distance_m,
+            natural_material,
+        );
+        let own = if cs.is_explicit_steep_structure() {
+            OWNER_ENGINEERED_TRANSITION
+        } else if parcel_blend.alpha >= 0.5 {
+            dom.owner_id
+        } else {
+            natural_owner_id
+        };
+        (cs, mat, own)
+    } else if natural_spans.len() >= 2 {
+        (
+            CrossSectionKind::VaultedBasement,
+            natural_material,
+            natural_owner_id,
+        )
+    } else {
+        (
+            CrossSectionKind::NaturalSlope,
+            natural_material,
+            natural_owner_id,
+        )
+    };
+
+    // 5. Build Multi-Layer Engineered & Bearing Spans
+    let engineered_spans = build_engineered_spans(
+        natural_spans,
+        engineered_y_q,
+        engineered_material,
+        engineered_owner_id,
+        cross_section,
+        is_protected,
+        road_blend.in_core,
+        parcel_blend.in_core,
+        config.min_bedrock_thickness_q,
+    );
+
+    let mut bearing_spans = engineered_spans.clone();
+    let mut has_bridge_deck = false;
+    let mut final_cross_section = cross_section;
+
+    if !bridge_candidates.is_empty() {
+        bridge_candidates.sort_by(|a, b| {
+            a.1.cmp(&b.1).then_with(|| {
+                road_specs[index.roads[a.0].road_idx]
+                    .id
+                    .cmp(&road_specs[index.roads[b.0].road_idx].id)
+            })
+        });
+        for (ri, deck_top_q, _d) in bridge_candidates {
+            let bridge = &index.roads[ri];
+            let spec = &road_specs[bridge.road_idx];
+            let deck_lo_q = deck_top_q.saturating_sub(spec.deck_thickness_q);
+            let current_top = bearing_spans.last().map_or(Q::MIN, |s| s.hi_q);
+            if deck_lo_q >= current_top.saturating_add(spec.min_under_clearance_q) {
+                bearing_spans.push(GradedSpan {
+                    lo_q: deck_lo_q,
+                    hi_q: deck_top_q,
+                    material: spec.surface_class,
+                    hit_source: BearingSourceKind::BridgeStructure,
+                    owner_id: bridge.owner_id,
+                    walkable: true,
+                    load_bearing: true,
+                    protected: is_protected,
+                    flags: SpanFlags::WALKABLE
+                        | SpanFlags::BRIDGE_DECK
+                        | SpanFlags::STREET_DECK
+                        | SpanFlags::LOAD_BEARING,
+                });
+                has_bridge_deck = true;
+                if !is_protected {
+                    final_cross_section = CrossSectionKind::BridgeOrAqueductSpan;
+                }
+            }
+        }
+    }
+
+    let road_distance_m = if min_road_edge_dist_m.is_finite() {
+        min_road_edge_dist_m as f32
+    } else {
+        NO_ROAD_DISTANCE_M
+    };
+
+    (
+        AnalyticalColumnResult {
+            engineered_y_q,
+            engineered_material,
+            engineered_owner_id,
+            road_distance_m,
+            cross_section: final_cross_section,
+            protected: is_protected,
+            protected_volume_id: blocking_pv_id,
+            in_parcel_core: parcel_blend.in_core && !is_protected,
+            has_bridge_deck,
+            engineered_spans,
+            bearing_spans,
+        },
+        best_road_idx,
+    )
 }
 
 fn combine_tier_quintic<T: Copy, F: Fn(&T) -> bool>(
@@ -3893,6 +4861,82 @@ fn compute_protection_mask_3d(
     }
 
     (min_mask, blocking_id)
+}
+
+fn compute_protection_mask_3d_indexed(
+    x_m: f64,
+    z_m: f64,
+    natural_y_q: Q,
+    proposed_y_q: Q,
+    natural_spans: &[GradedSpan],
+    protected: &[ProtectedVolume],
+    protected_aabbs: &[[f64; 4]],
+    feather_m: f64,
+) -> (f64, Option<String>) {
+    let edit_lo = natural_y_q.min(proposed_y_q);
+    let edit_hi = natural_y_q.max(proposed_y_q);
+    let mut min_mask = 1.0_f64;
+    let mut blocking_id: Option<String> = None;
+    let pad_f = feather_m + 1e-6;
+
+    for (pv, b) in protected.iter().zip(protected_aabbs) {
+        if x_m < b[0] - pad_f || x_m > b[2] + pad_f || z_m < b[1] - pad_f || z_m > b[3] + pad_f {
+            continue;
+        }
+        let dist_xz = protected_volume_xz_distance_m(pv, x_m, z_m);
+        if dist_xz > feather_m + 1e-9 {
+            continue;
+        }
+        let pad = pv.clearance_m.max(0.0);
+        let pv_lo_q = meters_to_q(pv.min_y - pad).unwrap_or(Q::MIN);
+        let pv_hi_q = meters_to_q(pv.max_y + pad).unwrap_or(Q::MAX);
+
+        let edit_overlaps = edit_lo <= pv_hi_q && edit_hi >= pv_lo_q;
+        let ground_locked = natural_y_q >= pv_lo_q && natural_y_q <= pv_hi_q;
+        let lower_cavity_locked = natural_spans.len() >= 2
+            && natural_spans
+                .iter()
+                .any(|s| s.hi_q >= pv_lo_q && s.lo_q <= pv_hi_q)
+            && edit_lo <= pv_hi_q;
+
+        if !edit_overlaps && !ground_locked && !lower_cavity_locked {
+            continue;
+        }
+
+        let m = if dist_xz <= 1e-9 {
+            0.0
+        } else if feather_m <= 1e-9 {
+            1.0
+        } else {
+            quintic_smoothstep((dist_xz / feather_m).clamp(0.0, 1.0))
+        };
+
+        if m < min_mask {
+            min_mask = m;
+            if m <= 1e-12 {
+                blocking_id = Some(pv.id.clone());
+            }
+        }
+    }
+
+    (min_mask, blocking_id)
+}
+
+fn find_enclosing_protected_xz_indexed(
+    x_m: f64,
+    z_m: f64,
+    protected: &[ProtectedVolume],
+    protected_aabbs: &[[f64; 4]],
+) -> Option<String> {
+    for (pv, b) in protected.iter().zip(protected_aabbs) {
+        if x_m < b[0] - 1e-9 || x_m > b[2] + 1e-9 || z_m < b[1] - 1e-9 || z_m > b[3] + 1e-9 {
+            continue;
+        }
+        if pv.geometry.contains_xz(x_m, z_m, pv.clearance_m.max(0.0)) {
+            return Some(pv.id.clone());
+        }
+    }
+    None
 }
 
 fn find_enclosing_protected_xz(

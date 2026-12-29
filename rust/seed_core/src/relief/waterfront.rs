@@ -1642,6 +1642,48 @@ pub fn solve_capital_waterfront(
     Ok((street_graph, solved_wf))
 }
 
+pub(crate) fn solve_capital_waterfront_parallel<F: MacroField + Sync>(
+    composition: &CompositionSpec,
+    plan: &CapitalWaterfrontPlanV06,
+    field: &F,
+) -> Result<(StreetGraph, SolvedWaterfront), ReliefError> {
+    plan.validate_against_composition(composition)?;
+    let wf_spec = composition
+        .waterfronts
+        .iter()
+        .find(|w| w.id == plan.waterfront_id)
+        .ok_or_else(|| {
+            invalid_wf(format!(
+                "waterfrontId '{}' missing from CompositionSpec",
+                plan.waterfront_id
+            ))
+        })?;
+
+    let mut merged_volumes: BTreeMap<String, ProtectedVolume> = BTreeMap::new();
+    for v in &composition.protected_volumes {
+        merged_volumes.insert(v.id.clone(), v.clone());
+    }
+    for v in &plan.shoreline.protected_volumes {
+        merged_volumes.insert(v.id.clone(), v.clone());
+    }
+    let protected_volumes: Vec<ProtectedVolume> = merged_volumes.into_values().collect();
+
+    let view_corridors = composition_corridors_to_v05(composition);
+    let street_graph = super::solve_v06_corridor_streets_parallel(
+        &plan.climbing_corridor.road_graph,
+        &protected_volumes,
+        &view_corridors,
+        composition.corridor_bounds_xz,
+        &plan.region_id,
+        field,
+    )?;
+
+    let mut shoreline = plan.to_shoreline_spec();
+    shoreline.protected_volumes = protected_volumes;
+    let solved_wf = solve_waterfront(wf_spec, &shoreline, &street_graph)?;
+    Ok((street_graph, solved_wf))
+}
+
 // ---------------------------------------------------------------------------
 // Non-Constant 2D Harbor Bathymetry & Flow Field Builder
 // ---------------------------------------------------------------------------

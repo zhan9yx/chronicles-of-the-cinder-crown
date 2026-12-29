@@ -28,6 +28,152 @@ static var _v6_asset_parts_cache: Dictionary = {}   # entry_id -> {parts, bounds
 static var _v6_asset_load_counts: Dictionary = {}   # entry_id -> int
 static var _v6_duplicate_model_loads: int = 0
 static var _v6_shared_materials: Dictionary = {}    # palette_key -> StandardMaterial3D
+static var _decimated_hlod_cache: Dictionary = {}   # "<mesh_id>_<cell_size>" -> Mesh
+
+
+class FastColorMeshAccumulator:
+	extends RefCounted
+
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	func push_tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+		var n: Vector3 = (c - a).cross(b - a)
+		if n.length_squared() < 1e-10:
+			n = Vector3.UP
+		else:
+			n = n.normalized()
+		var vb: int = verts.size()
+		verts.append(a); verts.append(b); verts.append(c)
+		normals.append(n); normals.append(n); normals.append(n)
+		colors.append(col); colors.append(col); colors.append(col)
+		indices.append(vb); indices.append(vb + 1); indices.append(vb + 2)
+
+	func push_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+		var n: Vector3 = (c - a).cross(b - a)
+		if n.length_squared() < 1e-10:
+			n = (d - a).cross(c - a)
+		if n.length_squared() < 1e-10:
+			n = Vector3.UP
+		else:
+			n = n.normalized()
+		var vb: int = verts.size()
+		verts.append(a); verts.append(b); verts.append(c); verts.append(d)
+		normals.append(n); normals.append(n); normals.append(n); normals.append(n)
+		colors.append(col); colors.append(col); colors.append(col); colors.append(col)
+		indices.append(vb); indices.append(vb + 1); indices.append(vb + 2)
+		indices.append(vb); indices.append(vb + 2); indices.append(vb + 3)
+
+	func push_box(center: Vector3, size: Vector3, col: Color) -> void:
+		push_oriented_box(center, size, 0.0, col)
+
+	func push_oriented_box(center: Vector3, size: Vector3, yaw_rad: float, col: Color) -> void:
+		var hx: float = size.x * 0.5
+		var hy: float = size.y * 0.5
+		var hz: float = size.z * 0.5
+		var v000: Vector3
+		var v100: Vector3
+		var v110: Vector3
+		var v010: Vector3
+		var v001: Vector3
+		var v101: Vector3
+		var v111: Vector3
+		var v011: Vector3
+		var ax_x: Vector3
+		var ax_z: Vector3
+		if yaw_rad == 0.0:
+			ax_x = Vector3.RIGHT
+			ax_z = Vector3.BACK
+			v000 = Vector3(center.x - hx, center.y - hy, center.z - hz)
+			v100 = Vector3(center.x + hx, center.y - hy, center.z - hz)
+			v110 = Vector3(center.x + hx, center.y + hy, center.z - hz)
+			v010 = Vector3(center.x - hx, center.y + hy, center.z - hz)
+			v001 = Vector3(center.x - hx, center.y - hy, center.z + hz)
+			v101 = Vector3(center.x + hx, center.y - hy, center.z + hz)
+			v111 = Vector3(center.x + hx, center.y + hy, center.z + hz)
+			v011 = Vector3(center.x - hx, center.y + hy, center.z + hz)
+		else:
+			var rot: Basis = Basis(Vector3.UP, yaw_rad)
+			ax_x = rot.x
+			ax_z = rot.z
+			var ox: Vector3 = ax_x * hx
+			var oy := Vector3(0.0, hy, 0.0)
+			var oz: Vector3 = ax_z * hz
+			v000 = center - ox - oy - oz
+			v100 = center + ox - oy - oz
+			v110 = center + ox + oy - oz
+			v010 = center - ox + oy - oz
+			v001 = center - ox - oy + oz
+			v101 = center + ox - oy + oz
+			v111 = center + ox + oy + oz
+			v011 = center - ox + oy + oz
+		var vb: int = verts.size()
+		# +Y: v010, v110, v111, v011
+		verts.append(v010); verts.append(v110); verts.append(v111); verts.append(v011)
+		# -Y: v001, v101, v100, v000
+		verts.append(v001); verts.append(v101); verts.append(v100); verts.append(v000)
+		# +Z: v001, v011, v111, v101
+		verts.append(v001); verts.append(v011); verts.append(v111); verts.append(v101)
+		# -Z: v100, v110, v010, v000
+		verts.append(v100); verts.append(v110); verts.append(v010); verts.append(v000)
+		# +X: v101, v111, v110, v100
+		verts.append(v101); verts.append(v111); verts.append(v110); verts.append(v100)
+		# -X: v000, v010, v011, v001
+		verts.append(v000); verts.append(v010); verts.append(v011); verts.append(v001)
+
+		var neg_x: Vector3 = -ax_x
+		var neg_z: Vector3 = -ax_z
+		normals.append(Vector3.UP); normals.append(Vector3.UP); normals.append(Vector3.UP); normals.append(Vector3.UP)
+		normals.append(Vector3.DOWN); normals.append(Vector3.DOWN); normals.append(Vector3.DOWN); normals.append(Vector3.DOWN)
+		normals.append(ax_z); normals.append(ax_z); normals.append(ax_z); normals.append(ax_z)
+		normals.append(neg_z); normals.append(neg_z); normals.append(neg_z); normals.append(neg_z)
+		normals.append(ax_x); normals.append(ax_x); normals.append(ax_x); normals.append(ax_x)
+		normals.append(neg_x); normals.append(neg_x); normals.append(neg_x); normals.append(neg_x)
+
+		var c_top: Color = col.lightened(0.04)
+		var c_bot: Color = col.darkened(0.16)
+		var c_nz: Color = col.darkened(0.06)
+		var c_px: Color = col.darkened(0.04)
+		var c_nx: Color = col.darkened(0.08)
+		colors.append(c_top); colors.append(c_top); colors.append(c_top); colors.append(c_top)
+		colors.append(c_bot); colors.append(c_bot); colors.append(c_bot); colors.append(c_bot)
+		colors.append(col); colors.append(col); colors.append(col); colors.append(col)
+		colors.append(c_nz); colors.append(c_nz); colors.append(c_nz); colors.append(c_nz)
+		colors.append(c_px); colors.append(c_px); colors.append(c_px); colors.append(c_px)
+		colors.append(c_nx); colors.append(c_nx); colors.append(c_nx); colors.append(c_nx)
+
+		indices.append(vb); indices.append(vb + 1); indices.append(vb + 2)
+		indices.append(vb); indices.append(vb + 2); indices.append(vb + 3)
+		var f1: int = vb + 4
+		indices.append(f1); indices.append(f1 + 1); indices.append(f1 + 2)
+		indices.append(f1); indices.append(f1 + 2); indices.append(f1 + 3)
+		var f2: int = vb + 8
+		indices.append(f2); indices.append(f2 + 1); indices.append(f2 + 2)
+		indices.append(f2); indices.append(f2 + 2); indices.append(f2 + 3)
+		var f3: int = vb + 12
+		indices.append(f3); indices.append(f3 + 1); indices.append(f3 + 2)
+		indices.append(f3); indices.append(f3 + 2); indices.append(f3 + 3)
+		var f4: int = vb + 16
+		indices.append(f4); indices.append(f4 + 1); indices.append(f4 + 2)
+		indices.append(f4); indices.append(f4 + 2); indices.append(f4 + 3)
+		var f5: int = vb + 20
+		indices.append(f5); indices.append(f5 + 1); indices.append(f5 + 2)
+		indices.append(f5); indices.append(f5 + 2); indices.append(f5 + 3)
+
+	func commit() -> ArrayMesh:
+		var mesh := ArrayMesh.new()
+		if verts.size() < 3 or indices.size() < 3:
+			return mesh
+		var arrs: Array = []
+		arrs.resize(Mesh.ARRAY_MAX)
+		arrs[Mesh.ARRAY_VERTEX] = verts
+		arrs[Mesh.ARRAY_NORMAL] = normals
+		arrs[Mesh.ARRAY_COLOR] = colors
+		arrs[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+		return mesh
 
 
 # ============================================================================
@@ -54,7 +200,12 @@ static func clear_v6_asset_cache() -> void:
 	_v6_asset_parts_cache.clear()
 	_v6_asset_load_counts.clear()
 	_v6_shared_materials.clear()
+	_decimated_hlod_cache.clear()
 	_v6_duplicate_model_loads = 0
+
+
+static func clear_static_cache() -> void:
+	clear_v6_asset_cache()
 
 
 static func get_v6_asset_cache_stats() -> Dictionary:
@@ -377,8 +528,11 @@ static func build_v6_composition_patch(
 		street_graph = packet["streets"] as Dictionary
 	elif packet.get("street_graph", null) is Dictionary:
 		street_graph = packet["street_graph"] as Dictionary
+	var prof_mc: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_mc_0: int = Time.get_ticks_usec()
 	var survey := CivilWorks.index_survey(packet)
 	var street_net: Node3D = SeedStreetBuilder.build_street_network(CivilWorks.draw_graph(street_graph, survey), hydrator)
+	var t_mc_streets: int = Time.get_ticks_usec()
 	var streets_group: Node3D = street_net.get_node_or_null("ClimbingStreets") as Node3D
 	var bridges_group: Node3D = street_net.get_node_or_null("VaultedBridges") as Node3D
 	var street_stats: Dictionary = street_net.get_meta("stats", {}) as Dictionary
@@ -449,6 +603,9 @@ static func build_v6_composition_patch(
 	var shared_wall_merges_all: Array[Dictionary] = []
 	var registered_hlod_clusters: Array[Dictionary] = []
 
+	var t_plinth_us: int = 0
+	var t_asset_us: int = 0
+	var t_mm_us: int = 0
 	for blk_raw: Variant in blocks_arr:
 		if not (blk_raw is Dictionary):
 			continue
@@ -475,6 +632,7 @@ static func build_v6_composition_patch(
 
 		# 2a. Build real rotated & uniformly-scaled SeedPlinthBuilder engineered foundations
 		#     + shared-wall terrace merges for EVERY building in this block!
+		var tp0: int = Time.get_ticks_usec()
 		var blk_plinth_res: Dictionary = _build_v7_block_engineered_plinths(
 			block_id,
 			blk_buildings,
@@ -482,6 +640,7 @@ static func build_v6_composition_patch(
 			surface_obj,
 			plinth_options
 		)
+		t_plinth_us += Time.get_ticks_usec() - tp0
 		var blk_plinth_group: Node3D = blk_plinth_res.get("node", null) as Node3D
 		if blk_plinth_group != null:
 			plinths_group.add_child(blk_plinth_group)
@@ -570,7 +729,10 @@ static func build_v6_composition_patch(
 			unique_ids_used[eid] = true
 			var sample_b: Dictionary = inst_list[0] as Dictionary
 			var cbounds: Vector3 = _parse_v6_bounds3(sample_b.get("catalog_bounds_m", [10.0, 10.0, 8.5]))
+			var ta0: int = Time.get_ticks_usec()
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, cbounds, roof_pal, wall_pal, hydrator)
+			t_asset_us += Time.get_ticks_usec() - ta0
+			var tm0: int = Time.get_ticks_usec()
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
 			var lod1_parts: Array = asset_rec.get("lod1_parts", []) as Array if (asset_rec.get("lod1_parts", null) is Array) else []
 			var lod2_parts: Array = asset_rec.get("lod2_parts", []) as Array if (asset_rec.get("lod2_parts", null) is Array) else []
@@ -673,6 +835,7 @@ static func build_v6_composition_patch(
 				total_tris += _estimate_mesh_triangles(pmesh) * inst_list.size()
 
 			building_count += inst_list.size()
+			t_mm_us += Time.get_ticks_usec() - tm0
 
 		block_node.set_meta("multimesh_batch_count", block_batches)
 		registered_hlod_clusters.append({
@@ -686,7 +849,16 @@ static func build_v6_composition_patch(
 		})
 		block_count += 1
 
+	var t_cw0: int = Time.get_ticks_usec()
 	var works := CivilWorks.mount(root, survey, mounted_ids)
+	var t_mc_blocks_cw: int = Time.get_ticks_usec()
+	if prof_mc:
+		print("BOOT_2H_BLOCKS_SUB plinths=%.1fms assets=%.1fms multimesh=%.1fms cw=%.1fms" % [
+			float(t_plinth_us) / 1000.0,
+			float(t_asset_us) / 1000.0,
+			float(t_mm_us) / 1000.0,
+			float(t_mc_blocks_cw - t_cw0) / 1000.0,
+		])
 	total_tris += works.triangle_count
 	total_colliders += works.collider_count
 
@@ -747,6 +919,7 @@ static func build_v6_composition_patch(
 			all_clearances.append(clr.duplicate(true))
 
 	var arcade_index: Dictionary = SeedArcadeBuilder.build_arcade_run_index(arcades_group)
+	var t_mc_arc: int = Time.get_ticks_usec()
 
 	# 4. Harbor waterfront connectors (quays, stone piers, multi-arch bridges & boat-launch steps)
 	var wf_stats: Dictionary = _build_v6_waterfront_connectors(
@@ -755,6 +928,7 @@ static func build_v6_composition_patch(
 		bridge_underpasses,
 		all_clearances
 	)
+	var t_mc_wf: int = Time.get_ticks_usec()
 	total_tris += int(wf_stats.get("triangles", 0))
 	total_colliders += int(wf_stats.get("colliders", 0))
 
@@ -767,6 +941,15 @@ static func build_v6_composition_patch(
 		solved_citadel,
 		arcade_index
 	)
+	var t_mc_wf_cit: int = Time.get_ticks_usec()
+	if prof_mc:
+		print("BOOT_2H_PATCH_SUB streets=%.1fms blocks_plinths_cw=%.1fms arcades=%.1fms wf=%.1fms cit=%.1fms" % [
+			float(t_mc_streets - t_mc_0) / 1000.0,
+			float(t_mc_blocks_cw - t_mc_streets) / 1000.0,
+			float(t_mc_arc - t_mc_blocks_cw) / 1000.0,
+			float(t_mc_wf - t_mc_arc) / 1000.0,
+			float(t_mc_wf_cit - t_mc_wf) / 1000.0,
+		])
 	total_tris += int(cit_stats.get("triangles", 0))
 	multimesh_batch_count += int(cit_stats.get("multimesh_batches", 0))
 	var arcade_binding_report: Dictionary = cit_stats.get("arcade_plinth_report", {}) as Dictionary
@@ -2064,13 +2247,14 @@ static func _get_or_load_v6_asset_parts(
 			})
 
 	if extracted_lod2_parts.is_empty() and lod0_total_tris > 7500:
-		for p_v: Dictionary in extracted_parts:
-			var pm0: Mesh = p_v.get("mesh", null) as Mesh
-			var p_tris: int = _estimate_mesh_triangles(pm0) if pm0 != null else 0
-			var dec2: Mesh = _build_decimated_voxel_hlod_mesh(pm0, 1.35) if p_tris > 4000 else pm0
+		var lod2_input_parts: Array[Dictionary] = extracted_lod1_parts if not extracted_lod1_parts.is_empty() else extracted_parts
+		for p_v: Dictionary in lod2_input_parts:
+			var pm_in: Mesh = p_v.get("mesh", null) as Mesh
+			var p_tris: int = _estimate_mesh_triangles(pm_in) if pm_in != null else 0
+			var dec2: Mesh = _build_decimated_voxel_hlod_mesh(pm_in, 1.35) if p_tris > 4000 else pm_in
 			extracted_lod2_parts.append({
 				"name": "%s_HLOD2" % str(p_v.get("name", "Part")),
-				"mesh": dec2 if dec2 != null else pm0,
+				"mesh": dec2 if dec2 != null else pm_in,
 				"local_xform": p_v.get("local_xform", Transform3D.IDENTITY),
 			})
 
@@ -2150,13 +2334,23 @@ static func _extract_meshes_from_node_recursive(
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			var baked_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			var src_mesh: Mesh = mi.mesh
+			var sc: int = src_mesh.get_surface_count()
+			var needs_dup: bool = false
+			for s_idx: int in range(sc):
+				var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+				if active_mat != null and active_mat != src_mesh.surface_get_material(s_idx):
+					needs_dup = true
+					break
+			var baked_mesh: Mesh = src_mesh
+			if needs_dup:
+				baked_mesh = src_mesh.duplicate(false) as Mesh
+				if baked_mesh != null:
+					for s_idx: int in range(sc):
+						var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+						if active_mat != null:
+							baked_mesh.surface_set_material(s_idx, active_mat)
 			if baked_mesh != null:
-				var sc: int = baked_mesh.get_surface_count()
-				for s_idx: int in range(sc):
-					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
-					if active_mat != null:
-						baked_mesh.surface_set_material(s_idx, active_mat)
 				out_parts.append({
 					"name": mi.name,
 					"mesh": baked_mesh,
@@ -2206,6 +2400,9 @@ static func _match_hlod_part_mesh(
 static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
 	if src_mesh == null or src_mesh.get_surface_count() == 0:
 		return src_mesh
+	var cache_key: String = "%d_%.3f" % [src_mesh.get_instance_id(), cell_size_m]
+	if _decimated_hlod_cache.has(cache_key):
+		return _decimated_hlod_cache[cache_key] as Mesh
 	var src_tris: int = _estimate_mesh_triangles(src_mesh)
 	if src_tris <= 1200:
 		return src_mesh
@@ -2213,12 +2410,33 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 	var src_aabb: AABB = src_mesh.get_aabb()
 	var aabb_min: Vector3 = src_aabb.position
 	var aabb_max: Vector3 = src_aabb.position + src_aabb.size
+	var min_x: float = aabb_min.x
+	var min_y: float = aabb_min.y
+	var min_z: float = aabb_min.z
+	var max_x: float = aabb_max.x
+	var max_y: float = aabb_max.y
+	var max_z: float = aabb_max.z
 	var cell: float = maxf(cell_size_m, 0.35)
 	var inv_cell: float = 1.0 / cell
+	var thresh_sq: float = (cell * 1.15) * (cell * 1.15)
 	# Faces on an exact positive grid boundary belong to the last nonempty
 	# cell. Otherwise a zero-width neighbor hides the roof or the end wall.
 	var last_cell: Vector3i = Vector3i(((src_aabb.size - Vector3.ONE * 0.0001) * inv_cell).ceil()) - Vector3i.ONE
 	last_cell = last_cell.max(Vector3i.ZERO)
+	var lx: int = last_cell.x
+	var ly: int = last_cell.y
+	var lz: int = last_cell.z
+	var nx: int = lx + 1
+	var ny: int = ly + 1
+	var nz: int = lz + 1
+	var stride_z: int = nx * ny
+	var total_slots: int = stride_z * nz
+	var use_flat_grid: bool = total_slots <= 131072
+	var use_diag_cfg: bool = cell >= 1.5 and mini(lx, lz) >= 2 and maxi(lx, lz) < 10 and ly < 20
+	var center: Vector3 = src_aabb.get_center()
+	var center_x: float = center.x
+	var center_z: float = center.z
+	var diag_max_lvl: int = ly + 1
 
 	var out_mesh := ArrayMesh.new()
 	var out_tris_total: int = 0
@@ -2251,56 +2469,350 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 		var has_col: bool = arrs.size() > Mesh.ARRAY_COLOR and (arrs[Mesh.ARRAY_COLOR] is PackedColorArray) and (arrs[Mesh.ARRAY_COLOR] as PackedColorArray).size() == verts.size()
 		var cols: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray if has_col else PackedColorArray()
 
-		var cells: Dictionary = {}
+		var slot_grid := PackedInt32Array()
+		var slot_map: Dictionary = {}
+		if use_flat_grid:
+			slot_grid.resize(total_slots)
+			slot_grid.fill(-1)
+		var occ_gx := PackedInt32Array()
+		var occ_gy := PackedInt32Array()
+		var occ_gz := PackedInt32Array()
+		var occ_flags := PackedByteArray()
+		var occ_top_uv := PackedVector2Array()
+		var occ_side_uv := PackedVector2Array()
+		var occ_top_col := PackedColorArray()
+		var occ_side_col := PackedColorArray()
+		var occ_count: int = 0
+
 		# A compact tower can be just a few coarse cells across. Keep the
 		# diagonal extent of the actual stonework in each half-cell band so a
 		# rounded bastion doesn't acquire four solid, square corner columns.
 		var diagonal := PackedFloat32Array()
-		var center: Vector3 = src_aabb.get_center()
-		if cell >= 1.5 and mini(last_cell.x, last_cell.z) >= 2 and maxi(last_cell.x, last_cell.z) < 10 and last_cell.y < 20:
-			diagonal.resize(last_cell.y + 2)
-		for ti: int in range(surf_tris):
-			var i0: int = idxs[ti * 3] if has_idx else (ti * 3)
-			var i1: int = idxs[ti * 3 + 1] if has_idx else (ti * 3 + 1)
-			var i2: int = idxs[ti * 3 + 2] if has_idx else (ti * 3 + 2)
-			var v0: Vector3 = verts[i0]
-			var v1: Vector3 = verts[i1]
-			var v2: Vector3 = verts[i2]
-			if not diagonal.is_empty():
-				var reach: float = maxf(absf(v0.x - center.x) + absf(v0.z - center.z), maxf(
-					absf(v1.x - center.x) + absf(v1.z - center.z),
-					absf(v2.x - center.x) + absf(v2.z - center.z)))
-				var low: int = clampi(roundi((minf(v0.y, minf(v1.y, v2.y)) - aabb_min.y) * inv_cell), 0, last_cell.y + 1)
-				var high: int = clampi(roundi((maxf(v0.y, maxf(v1.y, v2.y)) - aabb_min.y) * inv_cell), low, last_cell.y + 1)
-				for level: int in range(low, high + 1):
-					diagonal[level] = maxf(diagonal[level], reach)
-			var tn: Vector3 = (v2 - v0).cross(v1 - v0)
-			var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
-			# Sample inside the source triangle. Atlas corners may land in the
-			# neighboring tile and vertex AO often differs across a merged face.
-			var uv_rep: Vector2 = (uvs[i0] + uvs[i1] + uvs[i2]) / 3.0 if has_uv else Vector2.ZERO
-			var col_rep: Color = (cols[i0] + cols[i1] + cols[i2]) / 3.0 if has_col else Color.WHITE
+		if use_diag_cfg:
+			diagonal.resize(ly + 2)
 
-			var e01: float = v0.distance_to(v1)
-			var e12: float = v1.distance_to(v2)
-			var e20: float = v2.distance_to(v0)
-			var max_e: float = maxf(e01, maxf(e12, e20))
-			if max_e <= cell * 1.15:
-				var vc: Vector3 = (v0 + v1 + v2) * 0.33333334
-				var k: Vector3i = Vector3i((vc - aabb_min) * inv_cell).clamp(Vector3i.ZERO, last_cell)
-				_record_hlod_voxel_cell(cells, k, uv_rep, col_rep, is_top)
+		var k3: int = 0
+		var inv_cell_3: float = inv_cell * 0.33333334
+		var off_x: float = min_x * inv_cell
+		var off_y: float = min_y * inv_cell
+		var off_z: float = min_z * inv_cell
+		var fast_tri_path: bool = has_idx and use_flat_grid and not use_diag_cfg
+		for _ti: int in range(surf_tris):
+			var i0: int
+			var i1: int
+			var i2: int
+			var v0: Vector3
+			var v1: Vector3
+			var v2: Vector3
+			var d01_sq: float
+			var d12_sq: float
+			var d20_sq: float
+			if fast_tri_path:
+				i0 = idxs[k3]
+				i1 = idxs[k3 + 1]
+				i2 = idxs[k3 + 2]
+				k3 += 3
+				v0 = verts[i0]
+				v1 = verts[i1]
+				v2 = verts[i2]
+				d01_sq = v0.distance_squared_to(v1)
+				d12_sq = v1.distance_squared_to(v2)
+				d20_sq = v2.distance_squared_to(v0)
+				if d01_sq <= thresh_sq and d12_sq <= thresh_sq and d20_sq <= thresh_sq:
+					var gx: int = clampi(int((v0.x + v1.x + v2.x) * inv_cell_3 - off_x), 0, lx)
+					var gy: int = clampi(int((v0.y + v1.y + v2.y) * inv_cell_3 - off_y), 0, ly)
+					var gz: int = clampi(int((v0.z + v1.z + v2.z) * inv_cell_3 - off_z), 0, lz)
+					var slot: int = gx + gy * nx + gz * stride_z
+					var ci: int = slot_grid[slot]
+					if ci >= 0:
+						var fl: int = occ_flags[ci]
+						if fl == 3:
+							continue
+						var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+						var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+						if is_top:
+							if (fl & 1) != 0:
+								continue
+							occ_flags[ci] = fl | 1
+							if has_uv:
+								occ_top_uv[ci] = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+							if has_col:
+								occ_top_col[ci] = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+						else:
+							if (fl & 2) != 0:
+								continue
+							occ_flags[ci] = fl | 2
+							if has_uv:
+								occ_side_uv[ci] = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+							if has_col:
+								occ_side_col[ci] = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+					else:
+						var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+						var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+						slot_grid[slot] = occ_count
+						occ_gx.append(gx)
+						occ_gy.append(gy)
+						occ_gz.append(gz)
+						occ_flags.append(1 if is_top else 2)
+						if has_uv:
+							var uv_rep: Vector2 = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+							occ_top_uv.append(uv_rep)
+							occ_side_uv.append(uv_rep)
+						if has_col:
+							var col_rep: Color = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+							occ_top_col.append(col_rep)
+							occ_side_col.append(col_rep)
+						occ_count += 1
+					continue
 			else:
-				var steps: int = clampi(int(ceil(max_e * inv_cell)), 2, 18)
-				var inv_s: float = 1.0 / float(steps)
-				for ia: int in range(steps + 1):
-					var fa: float = float(ia) * inv_s
-					for ib: int in range(steps + 1 - ia):
-						var fb: float = float(ib) * inv_s
-						var fc: float = 1.0 - fa - fb
-						var vp: Vector3 = v0 * fa + v1 * fb + v2 * fc
-						var k2: Vector3i = Vector3i((vp - aabb_min) * inv_cell).clamp(Vector3i.ZERO, last_cell)
-						var sample_uv: Vector2 = (uvs[i0] * fa + uvs[i1] * fb + uvs[i2] * fc).lerp(uv_rep, 0.04) if has_uv else uv_rep
-						_record_hlod_voxel_cell(cells, k2, sample_uv, col_rep, is_top)
+				if has_idx:
+					i0 = idxs[k3]
+					i1 = idxs[k3 + 1]
+					i2 = idxs[k3 + 2]
+				else:
+					i0 = k3
+					i1 = k3 + 1
+					i2 = k3 + 2
+				k3 += 3
+				v0 = verts[i0]
+				v1 = verts[i1]
+				v2 = verts[i2]
+				if use_diag_cfg:
+					var reach: float = maxf(absf(v0.x - center_x) + absf(v0.z - center_z), maxf(
+						absf(v1.x - center_x) + absf(v1.z - center_z),
+						absf(v2.x - center_x) + absf(v2.z - center_z)))
+					var low: int = clampi(roundi((minf(v0.y, minf(v1.y, v2.y)) - min_y) * inv_cell), 0, diag_max_lvl)
+					var high: int = clampi(roundi((maxf(v0.y, maxf(v1.y, v2.y)) - min_y) * inv_cell), low, diag_max_lvl)
+					for level: int in range(low, high + 1):
+						if reach > diagonal[level]:
+							diagonal[level] = reach
+				d01_sq = v0.distance_squared_to(v1)
+				d12_sq = v1.distance_squared_to(v2)
+				d20_sq = v2.distance_squared_to(v0)
+
+			if not fast_tri_path and d01_sq <= thresh_sq and d12_sq <= thresh_sq and d20_sq <= thresh_sq:
+				var gx: int = clampi(int((v0.x + v1.x + v2.x) * inv_cell_3 - off_x), 0, lx)
+				var gy: int = clampi(int((v0.y + v1.y + v2.y) * inv_cell_3 - off_y), 0, ly)
+				var gz: int = clampi(int((v0.z + v1.z + v2.z) * inv_cell_3 - off_z), 0, lz)
+				var slot: int = gx + gy * nx + gz * stride_z
+				var ci: int = slot_grid[slot] if use_flat_grid else int(slot_map.get(slot, -1))
+				if ci >= 0:
+					var fl: int = occ_flags[ci]
+					if fl == 3:
+						continue
+					var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+					var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+					if is_top:
+						if (fl & 1) != 0:
+							continue
+						occ_flags[ci] = fl | 1
+						if has_uv:
+							occ_top_uv[ci] = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+						if has_col:
+							occ_top_col[ci] = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+					else:
+						if (fl & 2) != 0:
+							continue
+						occ_flags[ci] = fl | 2
+						if has_uv:
+							occ_side_uv[ci] = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+						if has_col:
+							occ_side_col[ci] = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+				else:
+					var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+					var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+					if use_flat_grid:
+						slot_grid[slot] = occ_count
+					else:
+						slot_map[slot] = occ_count
+					occ_gx.append(gx)
+					occ_gy.append(gy)
+					occ_gz.append(gz)
+					occ_flags.append(1 if is_top else 2)
+					if has_uv:
+						var uv_rep: Vector2 = (uvs[i0] + uvs[i1] + uvs[i2]) * 0.33333334
+						occ_top_uv.append(uv_rep)
+						occ_side_uv.append(uv_rep)
+					if has_col:
+						var col_rep: Color = (cols[i0] + cols[i1] + cols[i2]) / 3.0
+						occ_top_col.append(col_rep)
+						occ_side_col.append(col_rep)
+					occ_count += 1
+			else:
+				var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+				var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+				var need_bit: int = 1 if is_top else 2
+				# Reorder so (pa, pb) and (pa, pc) are the two shorter edges, with |pb-pa| <= |pc-pa|.
+				# This samples long greedy-meshed strips anisotropically (O(L) instead of O(L^2))!
+				var pa: Vector3
+				var pb: Vector3
+				var pc: Vector3
+				var uva: Vector2 = Vector2.ZERO
+				var uvb: Vector2 = Vector2.ZERO
+				var uvc: Vector2 = Vector2.ZERO
+				var len_ab_sq: float
+				var len_ac_sq: float
+				if d12_sq >= d01_sq and d12_sq >= d20_sq:
+					# Longest edge is v1-v2 -> anchor at v0
+					if d01_sq <= d20_sq:
+						pa = v0; pb = v1; pc = v2; len_ab_sq = d01_sq; len_ac_sq = d20_sq
+						if has_uv: uva = uvs[i0]; uvb = uvs[i1]; uvc = uvs[i2]
+					else:
+						pa = v0; pb = v2; pc = v1; len_ab_sq = d20_sq; len_ac_sq = d01_sq
+						if has_uv: uva = uvs[i0]; uvb = uvs[i2]; uvc = uvs[i1]
+				elif d20_sq >= d01_sq:
+					# Longest edge is v2-v0 -> anchor at v1
+					if d01_sq <= d12_sq:
+						pa = v1; pb = v0; pc = v2; len_ab_sq = d01_sq; len_ac_sq = d12_sq
+						if has_uv: uva = uvs[i1]; uvb = uvs[i0]; uvc = uvs[i2]
+					else:
+						pa = v1; pb = v2; pc = v0; len_ab_sq = d12_sq; len_ac_sq = d01_sq
+						if has_uv: uva = uvs[i1]; uvb = uvs[i2]; uvc = uvs[i0]
+				else:
+					# Longest edge is v0-v1 -> anchor at v2
+					if d20_sq <= d12_sq:
+						pa = v2; pb = v0; pc = v1; len_ab_sq = d20_sq; len_ac_sq = d12_sq
+						if has_uv: uva = uvs[i2]; uvb = uvs[i0]; uvc = uvs[i1]
+					else:
+						pa = v2; pb = v1; pc = v0; len_ab_sq = d12_sq; len_ac_sq = d20_sq
+						if has_uv: uva = uvs[i2]; uvb = uvs[i1]; uvc = uvs[i0]
+
+				var uv_rep: Vector2 = (uva + uvb + uvc) * 0.33333334 if has_uv else Vector2.ZERO
+				var col_rep: Color = (cols[i0] + cols[i1] + cols[i2]) / 3.0 if has_col else Color.WHITE
+				var su: int = clampi(int(ceil(sqrt(len_ab_sq) * inv_cell)), 1, 18)
+				var sv: int = clampi(int(ceil(sqrt(len_ac_sq) * inv_cell)), 1, 18)
+				var inv_su: float = 1.0 / float(su)
+				var inv_sv: float = 1.0 / float(sv)
+				var ga_x: float = (pa.x - min_x) * inv_cell
+				var ga_y: float = (pa.y - min_y) * inv_cell
+				var ga_z: float = (pa.z - min_z) * inv_cell
+				var dab_x: float = (pb.x - pa.x) * inv_cell
+				var dab_y: float = (pb.y - pa.y) * inv_cell
+				var dab_z: float = (pb.z - pa.z) * inv_cell
+				var dac_x: float = (pc.x - pa.x) * inv_cell
+				var dac_y: float = (pc.y - pa.y) * inv_cell
+				var dac_z: float = (pc.z - pa.z) * inv_cell
+				var step_vx: float = dac_x * inv_sv
+				var step_vy: float = dac_y * inv_sv
+				var step_vz: float = dac_z * inv_sv
+				var duv_b: Vector2 = uvb - uva
+				var duv_c: Vector2 = uvc - uva
+
+				for iu: int in range(su + 1):
+					var fu: float = float(iu) * inv_su
+					var max_iv: int = int(ceil((1.0 - fu) * float(sv))) if iu < su else 0
+					var px: float = ga_x + dab_x * fu
+					var py: float = ga_y + dab_y * fu
+					var pz: float = ga_z + dab_z * fu
+					for iv: int in range(max_iv + 1):
+						var sx_f: float
+						var sy_f: float
+						var sz_f: float
+						var fv: float
+						if iv == max_iv and iu > 0 and iu < su:
+							fv = 1.0 - fu
+							sx_f = ga_x + dab_x * fu + dac_x * fv
+							sy_f = ga_y + dab_y * fu + dac_y * fv
+							sz_f = ga_z + dab_z * fu + dac_z * fv
+						else:
+							fv = float(iv) * inv_sv
+							sx_f = px
+							sy_f = py
+							sz_f = pz
+						px += step_vx
+						py += step_vy
+						pz += step_vz
+						var gx2: int = clampi(int(sx_f), 0, lx)
+						var gy2: int = clampi(int(sy_f), 0, ly)
+						var gz2: int = clampi(int(sz_f), 0, lz)
+						var slot2: int = gx2 + gy2 * nx + gz2 * stride_z
+						var ci2: int = slot_grid[slot2] if use_flat_grid else int(slot_map.get(slot2, -1))
+						if ci2 >= 0:
+							var fl2: int = occ_flags[ci2]
+							if (fl2 & need_bit) != 0:
+								continue
+							occ_flags[ci2] = fl2 | need_bit
+							if has_uv:
+								var sample_uv: Vector2 = (uva + duv_b * fu + duv_c * fv).lerp(uv_rep, 0.04)
+								if is_top:
+									occ_top_uv[ci2] = sample_uv
+								else:
+									occ_side_uv[ci2] = sample_uv
+							if has_col:
+								if is_top:
+									occ_top_col[ci2] = col_rep
+								else:
+									occ_side_col[ci2] = col_rep
+						else:
+							if use_flat_grid:
+								slot_grid[slot2] = occ_count
+							else:
+								slot_map[slot2] = occ_count
+							occ_gx.append(gx2)
+							occ_gy.append(gy2)
+							occ_gz.append(gz2)
+							occ_flags.append(need_bit)
+							if has_uv:
+								var sample_uv: Vector2 = (uva + duv_b * fu + duv_c * fv).lerp(uv_rep, 0.04)
+								occ_top_uv.append(sample_uv)
+								occ_side_uv.append(sample_uv)
+							if has_col:
+								occ_top_col.append(col_rep)
+								occ_side_col.append(col_rep)
+							occ_count += 1
+				# When strip width <= 1 cell (su == 1), also trace hypotenuse pb->pc so thin strips
+				# crossing a cell boundary along the far edge never miss an adjacent voxel cell.
+				if su == 1 and len_ab_sq > (cell * 0.15) * (cell * 0.15):
+					var hx: float = ga_x + dab_x
+					var hy: float = ga_y + dab_y
+					var hz: float = ga_z + dab_z
+					var hdx: float = (dac_x - dab_x) * inv_sv
+					var hdy: float = (dac_y - dab_y) * inv_sv
+					var hdz: float = (dac_z - dab_z) * inv_sv
+					for iv2: int in range(1, sv):
+						hx += hdx
+						hy += hdy
+						hz += hdz
+						var gx3: int = clampi(int(hx), 0, lx)
+						var gy3: int = clampi(int(hy), 0, ly)
+						var gz3: int = clampi(int(hz), 0, lz)
+						var slot3: int = gx3 + gy3 * nx + gz3 * stride_z
+						var ci3: int = slot_grid[slot3] if use_flat_grid else int(slot_map.get(slot3, -1))
+						if ci3 >= 0:
+							var fl3: int = occ_flags[ci3]
+							if (fl3 & need_bit) != 0:
+								continue
+							occ_flags[ci3] = fl3 | need_bit
+							if has_uv:
+								var t_h: float = float(iv2) * inv_sv
+								var suv3: Vector2 = uvb.lerp(uvc, t_h).lerp(uv_rep, 0.04)
+								if is_top:
+									occ_top_uv[ci3] = suv3
+								else:
+									occ_side_uv[ci3] = suv3
+							if has_col:
+								if is_top:
+									occ_top_col[ci3] = col_rep
+								else:
+									occ_side_col[ci3] = col_rep
+						else:
+							if use_flat_grid:
+								slot_grid[slot3] = occ_count
+							else:
+								slot_map[slot3] = occ_count
+							occ_gx.append(gx3)
+							occ_gy.append(gy3)
+							occ_gz.append(gz3)
+							occ_flags.append(need_bit)
+							if has_uv:
+								var t_h: float = float(iv2) * inv_sv
+								var suv3: Vector2 = uvb.lerp(uvc, t_h).lerp(uv_rep, 0.04)
+								occ_top_uv.append(suv3)
+								occ_side_uv.append(suv3)
+							if has_col:
+								occ_top_col.append(col_rep)
+								occ_side_col.append(col_rep)
+							occ_count += 1
 
 		# Apply the same correction to every face sharing a grid vertex.
 		# Cap the inset below half a cell to preserve triangle orientation,
@@ -2311,52 +2823,152 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 			var overfill: float = (src_aabb.size.x + src_aabb.size.z) * 0.5 - reach
 			if reach <= 0.0 or overfill <= 0.0001:
 				continue
-			var y: float = minf(aabb_min.y + level * cell, aabb_max.y)
+			var y: float = minf(min_y + level * cell, max_y)
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
-					var dx: float = cell if sx < 0.0 else src_aabb.size.x - last_cell.x * cell
-					var dz: float = cell if sz < 0.0 else src_aabb.size.z - last_cell.z * cell
+					var dx: float = cell if sx < 0.0 else src_aabb.size.x - lx * cell
+					var dz: float = cell if sz < 0.0 else src_aabb.size.z - lz * cell
 					var inset: float = minf(0.5 * overfill, 0.4 * minf(dx, dz))
-					var corner := Vector3(aabb_min.x if sx < 0.0 else aabb_max.x, y, aabb_min.z if sz < 0.0 else aabb_max.z)
+					var corner := Vector3(min_x if sx < 0.0 else max_x, y, min_z if sz < 0.0 else max_z)
 					corners[corner] = corner - Vector3(sx * inset, 0.0, sz * inset)
 
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var has_corners: bool = not corners.is_empty()
+		var out_verts := PackedVector3Array()
+		var out_norms := PackedVector3Array()
+		var out_uvs := PackedVector2Array()
+		var out_cols := PackedColorArray()
+		var out_idxs := PackedInt32Array()
 		var face_count: int = 0
-		for k_v: Variant in cells.keys():
-			var k: Vector3i = k_v as Vector3i
-			var rec: Dictionary = cells[k] as Dictionary
-			var top_uv: Vector2 = rec["top_uv"] as Vector2
-			var side_uv: Vector2 = rec["side_uv"] as Vector2
-			var c_col: Color = rec["side_col"] as Color
 
-			var x0: float = aabb_min.x + float(k.x) * cell
-			var y0: float = aabb_min.y + float(k.y) * cell
-			var z0: float = aabb_min.z + float(k.z) * cell
-			var x1: float = minf(x0 + cell, aabb_max.x)
-			var y1: float = minf(y0 + cell, aabb_max.y)
-			var z1: float = minf(z0 + cell, aabb_max.z)
+		for ci: int in range(occ_count):
+			var gx: int = occ_gx[ci]
+			var gy: int = occ_gy[ci]
+			var gz: int = occ_gz[ci]
+			var x0: float = min_x + float(gx) * cell
+			var y0: float = min_y + float(gy) * cell
+			var z0: float = min_z + float(gz) * cell
+			var x1: float = minf(x0 + cell, max_x)
+			var y1: float = minf(y0 + cell, max_y)
+			var z1: float = minf(z0 + cell, max_z)
 			if x1 <= x0 + 1e-4 or y1 <= y0 + 1e-4 or z1 <= z0 + 1e-4:
 				continue
 
-			if not cells.has(Vector3i(k.x, k.y + 1, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, top_uv, rec["top_col"] as Color, has_uv, has_col, corners)
-				face_count += 1
-			if not cells.has(Vector3i(k.x, k.y - 1, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, side_uv, c_col, has_uv, has_col, corners)
-				face_count += 1
-			if not cells.has(Vector3i(k.x, k.y, k.z + 1)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3.BACK, side_uv, c_col, has_uv, has_col, corners)
-				face_count += 1
-			if not cells.has(Vector3i(k.x, k.y, k.z - 1)):
-				_st_push_hlod_quad(st, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3.FORWARD, side_uv, c_col, has_uv, has_col, corners)
-				face_count += 1
-			if not cells.has(Vector3i(k.x + 1, k.y, k.z)):
-				_st_push_hlod_quad(st, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3.RIGHT, side_uv, c_col, has_uv, has_col, corners)
-				face_count += 1
-			if not cells.has(Vector3i(k.x - 1, k.y, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3.LEFT, side_uv, c_col, has_uv, has_col, corners)
-				face_count += 1
+			var slot: int = gx + gy * nx + gz * stride_z
+			var exp_py: bool
+			var exp_ny: bool
+			var exp_pz: bool
+			var exp_nz: bool
+			var exp_px: bool
+			var exp_nx: bool
+			if use_flat_grid:
+				exp_py = (gy + 1 >= ny) or (slot_grid[slot + nx] < 0)
+				exp_ny = (gy <= 0) or (slot_grid[slot - nx] < 0)
+				exp_pz = (gz + 1 >= nz) or (slot_grid[slot + stride_z] < 0)
+				exp_nz = (gz <= 0) or (slot_grid[slot - stride_z] < 0)
+				exp_px = (gx + 1 >= nx) or (slot_grid[slot + 1] < 0)
+				exp_nx = (gx <= 0) or (slot_grid[slot - 1] < 0)
+			else:
+				exp_py = (gy + 1 >= ny) or not slot_map.has(slot + nx)
+				exp_ny = (gy <= 0) or not slot_map.has(slot - nx)
+				exp_pz = (gz + 1 >= nz) or not slot_map.has(slot + stride_z)
+				exp_nz = (gz <= 0) or not slot_map.has(slot - stride_z)
+				exp_px = (gx + 1 >= nx) or not slot_map.has(slot + 1)
+				exp_nx = (gx <= 0) or not slot_map.has(slot - 1)
+
+			if not (exp_py or exp_ny or exp_pz or exp_nz or exp_px or exp_nx):
+				continue
+
+			var top_uv: Vector2 = occ_top_uv[ci] if has_uv else Vector2.ZERO
+			var side_uv: Vector2 = occ_side_uv[ci] if has_uv else Vector2.ZERO
+			var top_col: Color = occ_top_col[ci] if has_col else Color.WHITE
+			var side_col: Color = occ_side_col[ci] if has_col else Color.WHITE
+
+			if not has_corners:
+				if exp_py:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x0, y1, z0)); out_verts.append(Vector3(x1, y1, z0)); out_verts.append(Vector3(x1, y1, z1)); out_verts.append(Vector3(x0, y1, z1))
+					out_norms.append(Vector3.UP); out_norms.append(Vector3.UP); out_norms.append(Vector3.UP); out_norms.append(Vector3.UP)
+					if has_uv:
+						out_uvs.append(top_uv); out_uvs.append(top_uv); out_uvs.append(top_uv); out_uvs.append(top_uv)
+					if has_col:
+						out_cols.append(top_col); out_cols.append(top_col); out_cols.append(top_col); out_cols.append(top_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+				if exp_ny:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x0, y0, z1)); out_verts.append(Vector3(x1, y0, z1)); out_verts.append(Vector3(x1, y0, z0)); out_verts.append(Vector3(x0, y0, z0))
+					out_norms.append(Vector3.DOWN); out_norms.append(Vector3.DOWN); out_norms.append(Vector3.DOWN); out_norms.append(Vector3.DOWN)
+					if has_uv:
+						out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv)
+					if has_col:
+						out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+				if exp_pz:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x0, y0, z1)); out_verts.append(Vector3(x0, y1, z1)); out_verts.append(Vector3(x1, y1, z1)); out_verts.append(Vector3(x1, y0, z1))
+					out_norms.append(Vector3.BACK); out_norms.append(Vector3.BACK); out_norms.append(Vector3.BACK); out_norms.append(Vector3.BACK)
+					if has_uv:
+						out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv)
+					if has_col:
+						out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+				if exp_nz:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x1, y0, z0)); out_verts.append(Vector3(x1, y1, z0)); out_verts.append(Vector3(x0, y1, z0)); out_verts.append(Vector3(x0, y0, z0))
+					out_norms.append(Vector3.FORWARD); out_norms.append(Vector3.FORWARD); out_norms.append(Vector3.FORWARD); out_norms.append(Vector3.FORWARD)
+					if has_uv:
+						out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv)
+					if has_col:
+						out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+				if exp_px:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x1, y0, z1)); out_verts.append(Vector3(x1, y1, z1)); out_verts.append(Vector3(x1, y1, z0)); out_verts.append(Vector3(x1, y0, z0))
+					out_norms.append(Vector3.RIGHT); out_norms.append(Vector3.RIGHT); out_norms.append(Vector3.RIGHT); out_norms.append(Vector3.RIGHT)
+					if has_uv:
+						out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv)
+					if has_col:
+						out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+				if exp_nx:
+					var vb: int = out_verts.size()
+					out_verts.append(Vector3(x0, y0, z0)); out_verts.append(Vector3(x0, y1, z0)); out_verts.append(Vector3(x0, y1, z1)); out_verts.append(Vector3(x0, y0, z1))
+					out_norms.append(Vector3.LEFT); out_norms.append(Vector3.LEFT); out_norms.append(Vector3.LEFT); out_norms.append(Vector3.LEFT)
+					if has_uv:
+						out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv); out_uvs.append(side_uv)
+					if has_col:
+						out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col); out_cols.append(side_col)
+					out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+					out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+					face_count += 1
+			else:
+				if exp_py:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, top_uv, top_col, has_uv, has_col, corners, true)
+					face_count += 1
+				if exp_ny:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, side_uv, side_col, has_uv, has_col, corners, true)
+					face_count += 1
+				if exp_pz:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3.BACK, side_uv, side_col, has_uv, has_col, corners, true)
+					face_count += 1
+				if exp_nz:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3.FORWARD, side_uv, side_col, has_uv, has_col, corners, true)
+					face_count += 1
+				if exp_px:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3.RIGHT, side_uv, side_col, has_uv, has_col, corners, true)
+					face_count += 1
+				if exp_nx:
+					_push_hlod_quad_packed(out_verts, out_norms, out_uvs, out_cols, out_idxs, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3.LEFT, side_uv, side_col, has_uv, has_col, corners, true)
+					face_count += 1
 
 		var dec_tris: int = face_count * 2
 		if face_count == 0 or dec_tris >= int(float(surf_tris) * 0.85):
@@ -2366,48 +2978,32 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 				out_mesh.surface_set_material(keep_s, src_mat)
 			out_tris_total += surf_tris
 		else:
-			st.index()
+			var out_arrs: Array = []
+			out_arrs.resize(Mesh.ARRAY_MAX)
+			out_arrs[Mesh.ARRAY_VERTEX] = out_verts
+			out_arrs[Mesh.ARRAY_NORMAL] = out_norms
+			if has_uv:
+				out_arrs[Mesh.ARRAY_TEX_UV] = out_uvs
+			if has_col:
+				out_arrs[Mesh.ARRAY_COLOR] = out_cols
+			out_arrs[Mesh.ARRAY_INDEX] = out_idxs
 			var new_s2: int = out_mesh.get_surface_count()
-			st.commit(out_mesh)
+			out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrs)
 			if src_mat != null and new_s2 < out_mesh.get_surface_count():
 				out_mesh.surface_set_material(new_s2, src_mat)
 			out_tris_total += dec_tris
 
-	if out_mesh.get_surface_count() == 0 or out_tris_total >= int(float(src_tris) * 0.85):
-		return src_mesh
-	return out_mesh
+	var final_mesh: Mesh = src_mesh if (out_mesh.get_surface_count() == 0 or out_tris_total >= int(float(src_tris) * 0.85)) else out_mesh
+	_decimated_hlod_cache[cache_key] = final_mesh
+	return final_mesh
 
 
-static func _record_hlod_voxel_cell(
-	cells: Dictionary,
-	key: Vector3i,
-	uv: Vector2,
-	col: Color,
-	is_top: bool
-) -> void:
-	if not cells.has(key):
-		cells[key] = {
-			"top_uv": uv,
-			"side_uv": uv,
-			"has_top": is_top,
-			"has_side": not is_top,
-			"top_col": col,
-			"side_col": col,
-		}
-		return
-	var rec: Dictionary = cells[key] as Dictionary
-	if is_top and not bool(rec["has_top"]):
-		rec["top_uv"] = uv
-		rec["top_col"] = col
-		rec["has_top"] = true
-	elif (not is_top) and not bool(rec["has_side"]):
-		rec["side_uv"] = uv
-		rec["side_col"] = col
-		rec["has_side"] = true
-
-
-static func _st_push_hlod_quad(
-	st: SurfaceTool,
+static func _push_hlod_quad_packed(
+	out_verts: PackedVector3Array,
+	out_norms: PackedVector3Array,
+	out_uvs: PackedVector2Array,
+	out_cols: PackedColorArray,
+	out_idxs: PackedInt32Array,
 	a: Vector3,
 	b: Vector3,
 	c: Vector3,
@@ -2417,23 +3013,50 @@ static func _st_push_hlod_quad(
 	col: Color,
 	use_uv: bool,
 	use_col: bool,
-	corners: Dictionary
+	corners: Dictionary,
+	has_corners: bool
 ) -> void:
-	if not corners.is_empty():
-		a = corners.get(a, a)
-		b = corners.get(b, b)
-		c = corners.get(c, c)
-		d = corners.get(d, d)
-	var quad_verts: Array[Vector3] = [a, b, c, a, c, d]
-	for i: int in range(6):
-		if not corners.is_empty() and i % 3 == 0:
-			normal = (quad_verts[i + 2] - a).cross(quad_verts[i + 1] - a).normalized()
-		st.set_normal(normal)
+	if not has_corners:
+		var vb: int = out_verts.size()
+		out_verts.append(a); out_verts.append(b); out_verts.append(c); out_verts.append(d)
+		out_norms.append(normal); out_norms.append(normal); out_norms.append(normal); out_norms.append(normal)
 		if use_uv:
-			st.set_uv(uv)
+			out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv)
 		if use_col:
-			st.set_color(col)
-		st.add_vertex(quad_verts[i])
+			out_cols.append(col); out_cols.append(col); out_cols.append(col); out_cols.append(col)
+		out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+		out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+		return
+	var ca: Vector3 = corners.get(a, a)
+	var cb: Vector3 = corners.get(b, b)
+	var cc: Vector3 = corners.get(c, c)
+	var cd: Vector3 = corners.get(d, d)
+	var n1: Vector3 = (cc - ca).cross(cb - ca).normalized()
+	var n2: Vector3 = (cd - ca).cross(cc - ca).normalized()
+	if n1.dot(n2) >= 0.999:
+		var vb: int = out_verts.size()
+		out_verts.append(ca); out_verts.append(cb); out_verts.append(cc); out_verts.append(cd)
+		out_norms.append(n1); out_norms.append(n1); out_norms.append(n1); out_norms.append(n1)
+		if use_uv:
+			out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv)
+		if use_col:
+			out_cols.append(col); out_cols.append(col); out_cols.append(col); out_cols.append(col)
+		out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+		out_idxs.append(vb); out_idxs.append(vb + 2); out_idxs.append(vb + 3)
+	else:
+		var vb: int = out_verts.size()
+		out_verts.append(ca); out_verts.append(cb); out_verts.append(cc)
+		out_verts.append(ca); out_verts.append(cc); out_verts.append(cd)
+		out_norms.append(n1); out_norms.append(n1); out_norms.append(n1)
+		out_norms.append(n2); out_norms.append(n2); out_norms.append(n2)
+		if use_uv:
+			out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv)
+			out_uvs.append(uv); out_uvs.append(uv); out_uvs.append(uv)
+		if use_col:
+			out_cols.append(col); out_cols.append(col); out_cols.append(col)
+			out_cols.append(col); out_cols.append(col); out_cols.append(col)
+		out_idxs.append(vb); out_idxs.append(vb + 1); out_idxs.append(vb + 2)
+		out_idxs.append(vb + 3); out_idxs.append(vb + 4); out_idxs.append(vb + 5)
 
 
 static func _get_shared_v6_material(key: String, albedo: Color, roughness: float = 0.85) -> StandardMaterial3D:
@@ -2483,7 +3106,7 @@ static func _urban_finish(placement_id: String, roof_palette: String) -> Color:
 ## Only for missing catalog assets and pilot shells. Cut openings into the wall
 ## itself and close each with four reveals and a recessed pane in the same mesh.
 static func _append_house_front(
-	st: SurfaceTool, center: Vector3, outward: Vector3, span: float,
+	st: FastColorMeshAccumulator, center: Vector3, outward: Vector3, span: float,
 	height: float, stone: Color, timber: Color, style: int
 ) -> void:
 	var right: Vector3 = Vector3.UP.cross(outward)
@@ -2501,30 +3124,30 @@ static func _append_house_front(
 		var lo: Vector3 = start + story * row
 		var hi: Vector3 = end + story * row
 		var belt: Vector3 = Vector3.UP * (0.375 if row == 0 else 0.1875)
-		_st_push_quad_v6(st, lo, lo + belt, hi + belt, hi, stone.darkened(0.28) if row == 0 else timber)
-		_st_push_quad_v6(st, lo + belt, lo + sill, hi + sill, hi + belt, stone)
-		_st_push_quad_v6(st, lo + lintel, lo + story, hi + story, hi + lintel, stone)
+		st.push_quad(lo, lo + belt, hi + belt, hi, stone.darkened(0.28) if row == 0 else timber)
+		st.push_quad(lo + belt, lo + sill, hi + sill, hi + belt, stone)
+		st.push_quad(lo + lintel, lo + story, hi + story, hi + lintel, stone)
 		var prev: Vector3 = lo
 		for bay: int in range(bays):
 			var mid: Vector3 = lo + step * (float(bay) + 0.5)
 			var left: Vector3 = mid - half_window
 			var right_edge: Vector3 = mid + half_window
-			_st_push_quad_v6(st, prev + sill, prev + lintel, left + lintel, left + sill, stone)
+			st.push_quad(prev + sill, prev + lintel, left + lintel, left + sill, stone)
 			prev = right_edge
 			var a: Vector3 = left + sill
 			var b: Vector3 = left + lintel
 			var c: Vector3 = right_edge + lintel
 			var d: Vector3 = right_edge + sill
-			_st_push_quad_v6(st, a, b, b + inset, a + inset, timber)
-			_st_push_quad_v6(st, b, c, c + inset, b + inset, timber)
-			_st_push_quad_v6(st, c, d, d + inset, c + inset, timber)
-			_st_push_quad_v6(st, d, a, a + inset, d + inset, stone.lightened(0.08))
+			st.push_quad(a, b, b + inset, a + inset, timber)
+			st.push_quad(b, c, c + inset, b + inset, timber)
+			st.push_quad(c, d, d + inset, c + inset, timber)
+			st.push_quad(d, a, a + inset, d + inset, stone.lightened(0.08))
 			var pane := Color("e8ae67") if (style + row * 3 + bay) % 5 < 2 else Color("3a4850")
-			_st_push_quad_v6(st, a + inset, b + inset, c + inset, d + inset, pane)
+			st.push_quad(a + inset, b + inset, c + inset, d + inset, pane)
 			var bar: Vector3 = mid + inset + outward * 0.0625
 			var half_bar: Vector3 = right * 0.0625
-			_st_push_quad_v6(st, bar + sill - half_bar, bar + lintel - half_bar, bar + lintel + half_bar, bar + sill + half_bar, timber)
-		_st_push_quad_v6(st, prev + sill, prev + lintel, hi + lintel, hi + sill, stone)
+			st.push_quad(bar + sill - half_bar, bar + lintel - half_bar, bar + lintel + half_bar, bar + sill + half_bar, timber)
+		st.push_quad(prev + sill, prev + lintel, hi + lintel, hi + sill, stone)
 
 
 static func _build_v6_pitched_building_mesh(
@@ -2539,8 +3162,7 @@ static func _build_v6_pitched_building_mesh(
 	var wall_col: Color = _palette_wall_color(wall_palette)
 	var timber := Color("694531")
 	var roof_col: Color = _palette_roof_color(roof_palette)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := FastColorMeshAccumulator.new()
 	if detailed:
 		for face: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
 			var side: bool = face.x != 0.0
@@ -2548,10 +3170,10 @@ static func _build_v6_pitched_building_mesh(
 			_append_house_front(st, center, face, d if side else w, wall_h, wall_col, timber, style + int(face.x + 2 * face.z) + 2)
 		var x := Vector3.RIGHT * w * 0.5
 		var z := Vector3.BACK * d * 0.5
-		_st_push_quad_v6(st, z - x, z + x, x - z, -z - x, wall_col.darkened(0.25))
+		st.push_quad(z - x, z + x, x - z, -z - x, wall_col.darkened(0.25))
 	else:
-		_st_push_box_v6(st, Vector3.UP * wall_h * 0.5, Vector3(w, wall_h, d), wall_col)
-	_st_push_box_v6(st, Vector3.UP * (eave_h - 0.125), Vector3(w + 0.75, 0.25, d + 0.75), timber)
+		st.push_box(Vector3.UP * wall_h * 0.5, Vector3(w, wall_h, d), wall_col)
+	st.push_box(Vector3.UP * (eave_h - 0.125), Vector3(w + 0.75, 0.25, d + 0.75), timber)
 
 	# Choose a long-axis ridge without rotating the parcel. Both tiers share
 	# the same eaves and outward, clockwise roof faces, including the gable ends.
@@ -2567,9 +3189,8 @@ static func _build_v6_pitched_building_mesh(
 		var ridge: Vector3 = along * (half_length - hip)
 		var ridge_end: Vector3 = Vector3.UP * h + ridge
 		var corner: Vector3 = base + along * half_length
-		_st_push_quad_v6(st, base + edge - along * half_length, Vector3.UP * h - ridge, ridge_end, corner + edge, roof_col)
-		_st_push_tri_v6(st, corner + edge, ridge_end, corner - edge, roof_col.darkened(0.1) if hip > 0.0 else wall_col)
-	st.index()
+		st.push_quad(base + edge - along * half_length, Vector3.UP * h - ridge, ridge_end, corner + edge, roof_col)
+		st.push_tri(corner + edge, ridge_end, corner - edge, roof_col.darkened(0.1) if hip > 0.0 else wall_col)
 	var amesh: ArrayMesh = st.commit()
 	var mat: StandardMaterial3D = _get_shared_v6_material("v6_house", Color.WHITE, 0.74)
 	mat.vertex_color_is_srgb = true
@@ -2812,8 +3433,7 @@ static func _build_v6_waterfront_connectors(
 			"colliders": 0,
 		}
 
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := FastColorMeshAccumulator.new()
 	var body := StaticBody3D.new()
 	body.name = "WaterfrontCollisionBody"
 	body.set_meta("relief_category", "retaining")
@@ -2837,9 +3457,9 @@ static func _build_v6_waterfront_connectors(
 		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
 		var h_q: float = 4.0
 		# Grounded stepped seawall core + battered base footing + bullnose coping cap
-		_st_push_box_v6(st, Vector3(cx, deck_y - h_q * 0.5, cz), Vector3(w_x, h_q, d_z), quay_col)
-		_st_push_box_v6(st, Vector3(cx, deck_y - h_q + 0.55, cz), Vector3(w_x + 0.45, 1.10, d_z + 0.45), dark_col)
-		_st_push_box_v6(st, Vector3(cx, deck_y + 0.09, cz), Vector3(w_x + 0.24, 0.18, d_z + 0.24), trim_col)
+		st.push_box(Vector3(cx, deck_y - h_q * 0.5, cz), Vector3(w_x, h_q, d_z), quay_col)
+		st.push_box(Vector3(cx, deck_y - h_q + 0.55, cz), Vector3(w_x + 0.45, 1.10, d_z + 0.45), dark_col)
+		st.push_box(Vector3(cx, deck_y + 0.09, cz), Vector3(w_x + 0.24, 0.18, d_z + 0.24), trim_col)
 		total_tris += 36
 		# Rhythmic seawall buttresses, blind relief niches, corbel brackets & dry weep scuppers spaced <= 5.2m!
 		var nx_b: int = maxi(1, int(ceil(w_x / 5.2)))
@@ -2854,38 +3474,38 @@ static func _build_v6_waterfront_connectors(
 			for sz_face: float in [float(aabb2[1]), float(aabb2[3])]:
 				var sgn_z: float = -1.0 if sz_face == float(aabb2[1]) else 1.0
 				# Stepped buttress footing + pilaster shaft + coping capital
-				_st_push_box_v6(st, Vector3(bx, deck_y - h_q + 0.65, sz_face + sgn_z * 0.44), Vector3(0.88, 1.30, 0.88), dark_col)
-				_st_push_box_v6(st, Vector3(bx, deck_y - h_q * 0.5, sz_face + sgn_z * 0.34), Vector3(0.72, h_q, 0.68), dark_col.lightened(0.05))
-				_st_push_box_v6(st, Vector3(bx, deck_y - 0.14, sz_face + sgn_z * 0.40), Vector3(0.84, 0.26, 0.80), trim_col)
+				st.push_box(Vector3(bx, deck_y - h_q + 0.65, sz_face + sgn_z * 0.44), Vector3(0.88, 1.30, 0.88), dark_col)
+				st.push_box(Vector3(bx, deck_y - h_q * 0.5, sz_face + sgn_z * 0.34), Vector3(0.72, h_q, 0.68), dark_col.lightened(0.05))
+				st.push_box(Vector3(bx, deck_y - 0.14, sz_face + sgn_z * 0.40), Vector3(0.84, 0.26, 0.80), trim_col)
 				total_tris += 36
 				buttress_count += 1
 				if ix < nx_b:
 					var wx_mid: float = bx + bay_x * 0.5
 					var niche_w: float = maxf(bay_x - 1.35, 0.85)
 					# Recessed blind arch shadow box + projecting stone lintel/keystone + dry weep scupper + runoff stain
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 1.75, sz_face + sgn_z * 0.04), Vector3(niche_w, 1.65, 0.08), recess_col)
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 0.86, sz_face + sgn_z * 0.14), Vector3(niche_w + 0.36, 0.22, 0.28), trim_col)
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 0.82, sz_face + sgn_z * 0.19), Vector3(0.36, 0.30, 0.34), trim_col.lightened(0.06))
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 2.66, sz_face + sgn_z * 0.12), Vector3(0.32, 0.24, 0.24), drain_col)
-					_st_push_box_v6(st, Vector3(wx_mid, deck_y - 3.22, sz_face + sgn_z * 0.06), Vector3(0.38, 0.90, 0.10), dark_col.darkened(0.12))
+					st.push_box(Vector3(wx_mid, deck_y - 1.75, sz_face + sgn_z * 0.04), Vector3(niche_w, 1.65, 0.08), recess_col)
+					st.push_box(Vector3(wx_mid, deck_y - 0.86, sz_face + sgn_z * 0.14), Vector3(niche_w + 0.36, 0.22, 0.28), trim_col)
+					st.push_box(Vector3(wx_mid, deck_y - 0.82, sz_face + sgn_z * 0.19), Vector3(0.36, 0.30, 0.34), trim_col.lightened(0.06))
+					st.push_box(Vector3(wx_mid, deck_y - 2.66, sz_face + sgn_z * 0.12), Vector3(0.32, 0.24, 0.24), drain_col)
+					st.push_box(Vector3(wx_mid, deck_y - 3.22, sz_face + sgn_z * 0.06), Vector3(0.38, 0.90, 0.10), dark_col.darkened(0.12))
 					total_tris += 60
 					if (ix % 2) == 0:
-						_st_push_box_v6(st, Vector3(wx_mid + niche_w * 0.28, deck_y - 0.36, sz_face + sgn_z * 0.16), Vector3(0.55, 0.38, 0.24), moss_col)
+						st.push_box(Vector3(wx_mid + niche_w * 0.28, deck_y - 0.36, sz_face + sgn_z * 0.16), Vector3(0.55, 0.38, 0.24), moss_col)
 						total_tris += 12
 					weep_hole_count += 1
 		for iz: int in range(1, nz_b):
 			var bz: float = float(aabb2[1]) + d_z * (float(iz) / float(nz_b))
 			for sx_face: float in [float(aabb2[0]), float(aabb2[2])]:
 				var sgn_x: float = -1.0 if sx_face == float(aabb2[0]) else 1.0
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.44, deck_y - h_q + 0.65, bz), Vector3(0.88, 1.30, 0.88), dark_col)
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.34, deck_y - h_q * 0.5, bz), Vector3(0.68, h_q, 0.72), dark_col.lightened(0.05))
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.40, deck_y - 0.14, bz), Vector3(0.80, 0.26, 0.84), trim_col)
+				st.push_box(Vector3(sx_face + sgn_x * 0.44, deck_y - h_q + 0.65, bz), Vector3(0.88, 1.30, 0.88), dark_col)
+				st.push_box(Vector3(sx_face + sgn_x * 0.34, deck_y - h_q * 0.5, bz), Vector3(0.68, h_q, 0.72), dark_col.lightened(0.05))
+				st.push_box(Vector3(sx_face + sgn_x * 0.40, deck_y - 0.14, bz), Vector3(0.80, 0.26, 0.84), trim_col)
 				total_tris += 36
 				buttress_count += 1
 				var bz_mid: float = bz - bay_z * 0.5
 				var niche_wz: float = maxf(bay_z - 1.35, 0.85)
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.04, deck_y - 1.75, bz_mid), Vector3(0.08, 1.65, niche_wz), recess_col)
-				_st_push_box_v6(st, Vector3(sx_face + sgn_x * 0.14, deck_y - 0.86, bz_mid), Vector3(0.28, 0.22, niche_wz + 0.36), trim_col)
+				st.push_box(Vector3(sx_face + sgn_x * 0.04, deck_y - 1.75, bz_mid), Vector3(0.08, 1.65, niche_wz), recess_col)
+				st.push_box(Vector3(sx_face + sgn_x * 0.14, deck_y - 0.86, bz_mid), Vector3(0.28, 0.22, niche_wz + 0.36), trim_col)
 				total_tris += 24
 		kit_sockets.append({
 			"role": "harbor_seawall_buttress",
@@ -2914,9 +3534,9 @@ static func _build_v6_waterfront_connectors(
 		var d_z: float = maxf(float(aabb2[3]) - float(aabb2[1]), 2.0)
 		var cx: float = 0.5 * (float(aabb2[0]) + float(aabb2[2]))
 		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
-		_st_push_box_v6(st, Vector3(cx, deck_y - 1.5, cz), Vector3(w_x, 3.0, d_z), quay_col.darkened(0.08))
-		_st_push_box_v6(st, Vector3(cx, deck_y - 2.65, cz), Vector3(w_x + 0.36, 0.70, d_z + 0.36), dark_col)
-		_st_push_box_v6(st, Vector3(cx, deck_y + 0.08, cz), Vector3(w_x + 0.20, 0.16, d_z + 0.20), trim_col)
+		st.push_box(Vector3(cx, deck_y - 1.5, cz), Vector3(w_x, 3.0, d_z), quay_col.darkened(0.08))
+		st.push_box(Vector3(cx, deck_y - 2.65, cz), Vector3(w_x + 0.36, 0.70, d_z + 0.36), dark_col)
+		st.push_box(Vector3(cx, deck_y + 0.08, cz), Vector3(w_x + 0.20, 0.16, d_z + 0.20), trim_col)
 		total_tris += 36
 		var pcs := CollisionShape3D.new()
 		var pbs := BoxShape3D.new()
@@ -2936,15 +3556,15 @@ static func _build_v6_waterfront_connectors(
 				var pbx: float = float(aabb2[0]) + w_x * pf
 				for pz_s: float in [float(aabb2[1]), float(aabb2[3])]:
 					var psgn: float = -1.0 if pz_s == float(aabb2[1]) else 1.0
-					_st_push_box_v6(st, Vector3(pbx, deck_y - 1.5, pz_s + psgn * 0.26), Vector3(0.56, 3.0, 0.52), dark_col)
-					_st_push_box_v6(st, Vector3(pbx, deck_y - 0.10, pz_s + psgn * 0.30), Vector3(0.68, 0.20, 0.60), trim_col)
+					st.push_box(Vector3(pbx, deck_y - 1.5, pz_s + psgn * 0.26), Vector3(0.56, 3.0, 0.52), dark_col)
+					st.push_box(Vector3(pbx, deck_y - 0.10, pz_s + psgn * 0.30), Vector3(0.68, 0.20, 0.60), trim_col)
 					total_tris += 24
 			else:
 				var pbz: float = float(aabb2[1]) + d_z * pf
 				for px_s: float in [float(aabb2[0]), float(aabb2[2])]:
 					var psgn: float = -1.0 if px_s == float(aabb2[0]) else 1.0
-					_st_push_box_v6(st, Vector3(px_s + psgn * 0.26, deck_y - 1.5, pbz), Vector3(0.52, 3.0, 0.56), dark_col)
-					_st_push_box_v6(st, Vector3(px_s + psgn * 0.30, deck_y - 0.10, pbz), Vector3(0.60, 0.20, 0.68), trim_col)
+					st.push_box(Vector3(px_s + psgn * 0.26, deck_y - 1.5, pbz), Vector3(0.52, 3.0, 0.56), dark_col)
+					st.push_box(Vector3(px_s + psgn * 0.30, deck_y - 0.10, pbz), Vector3(0.60, 0.20, 0.68), trim_col)
 					total_tris += 24
 		buttress_count += p_bays + 1
 		pier_count += 1
@@ -2964,22 +3584,22 @@ static func _build_v6_waterfront_connectors(
 		var soffit_y: float = float(bd.get("soffit_y_m", deck_y - 1.25))
 		var mid: Vector3 = (p0 + p1) * 0.5
 		var yaw: float = atan2(p1.z - p0.z, p1.x - p0.x)
-		_st_push_oriented_box_v6(st, Vector3(mid.x, deck_y - 0.625, mid.z), Vector3(span, 1.25, bw), -yaw, bridge_col)
+		st.push_oriented_box(Vector3(mid.x, deck_y - 0.625, mid.z), Vector3(span, 1.25, bw), -yaw, bridge_col)
 		total_tris += 12
 		# Articulated bridge stone parapets, molded fascia & rhythmic coping pilasters (soffit_y untouched!)
 		var br_right := Vector3(-sin(yaw), 0.0, cos(yaw))
 		var br_fwd := Vector3(cos(yaw), 0.0, sin(yaw))
 		for bsgn: float in [-1.0, 1.0]:
 			var p_off: Vector3 = br_right * (bsgn * (bw * 0.5 - 0.22))
-			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y + 0.45, mid.z + p_off.z), Vector3(span, 0.90, 0.42), -yaw, trim_col.darkened(0.06))
-			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y + 0.96, mid.z + p_off.z), Vector3(span + 0.10, 0.16, 0.54), -yaw, trim_col.lightened(0.04))
-			_st_push_oriented_box_v6(st, Vector3(mid.x + p_off.x, deck_y - 0.16, mid.z + p_off.z), Vector3(span + 0.08, 0.26, 0.56), -yaw, trim_col)
+			st.push_oriented_box(Vector3(mid.x + p_off.x, deck_y + 0.45, mid.z + p_off.z), Vector3(span, 0.90, 0.42), -yaw, trim_col.darkened(0.06))
+			st.push_oriented_box(Vector3(mid.x + p_off.x, deck_y + 0.96, mid.z + p_off.z), Vector3(span + 0.10, 0.16, 0.54), -yaw, trim_col.lightened(0.04))
+			st.push_oriented_box(Vector3(mid.x + p_off.x, deck_y - 0.16, mid.z + p_off.z), Vector3(span + 0.08, 0.26, 0.56), -yaw, trim_col)
 			total_tris += 36
 			var post_n: int = clampi(int(round(span / 4.8)), 2, 12)
 			for ppi: int in range(post_n + 1):
 				var pf_u: float = (float(ppi) / float(post_n) - 0.5) * (span - 0.6)
 				var post_p: Vector3 = Vector3(mid.x, deck_y + 0.54, mid.z) + br_fwd * pf_u + p_off
-				_st_push_oriented_box_v6(st, post_p, Vector3(0.58, 1.12, 0.62), -yaw, trim_col.lightened(0.05))
+				st.push_oriented_box(post_p, Vector3(0.58, 1.12, 0.62), -yaw, trim_col.lightened(0.05))
 				total_tris += 12
 		var dir2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
 		var clr: Dictionary = {
@@ -3014,7 +3634,7 @@ static func _build_v6_waterfront_connectors(
 		for ri: int in range(riser_n):
 			var frac: float = (float(ri) + 0.5) / float(riser_n)
 			var sp_pos: Vector3 = p0.lerp(p1, frac)
-			_st_push_oriented_box_v6(st, sp_pos, Vector3(step_d + 0.04, 0.24, sw), -yaw, trim_col)
+			st.push_oriented_box(sp_pos, Vector3(step_d + 0.04, 0.24, sw), -yaw, trim_col)
 			total_tris += 12
 		var scs := CollisionShape3D.new()
 		var sbs := BoxShape3D.new()
@@ -3025,7 +3645,6 @@ static func _build_v6_waterfront_connectors(
 		total_colliders += 1
 		launch_step_count += 1
 
-	st.index()
 	var amesh: ArrayMesh = st.commit()
 	if amesh.get_surface_count() > 0:
 		amesh.surface_set_material(0, _get_shared_v6_material("v6_waterfront_stone", Color.WHITE, 0.86))
@@ -3423,59 +4042,6 @@ static func _estimate_mesh_triangles(mesh: Mesh) -> int:
 		else:
 			total += mesh.surface_get_array_len(s) / 3
 	return total
-
-
-static func _st_push_tri_v6(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
-	var n: Vector3 = (c - a).cross(b - a)
-	if n.length_squared() < 1e-10:
-		n = Vector3.UP
-	else:
-		n = n.normalized()
-	st.set_color(col)
-	st.set_normal(n)
-	st.add_vertex(a)
-	st.set_color(col)
-	st.set_normal(n)
-	st.add_vertex(b)
-	st.set_color(col)
-	st.set_normal(n)
-	st.add_vertex(c)
-
-
-static func _st_push_quad_v6(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
-	_st_push_tri_v6(st, a, b, c, col)
-	_st_push_tri_v6(st, a, c, d, col)
-
-
-static func _st_push_box_v6(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
-	_st_push_oriented_box_v6(st, center, size, 0.0, col)
-
-
-static func _st_push_oriented_box_v6(
-	st: SurfaceTool,
-	center: Vector3,
-	size: Vector3,
-	yaw_rad: float,
-	col: Color
-) -> void:
-	var hx: float = size.x * 0.5
-	var hy: float = size.y * 0.5
-	var hz: float = size.z * 0.5
-	var rot: Basis = Basis(Vector3.UP, yaw_rad)
-	var v000: Vector3 = center + rot * Vector3(-hx, -hy, -hz)
-	var v100: Vector3 = center + rot * Vector3(hx, -hy, -hz)
-	var v110: Vector3 = center + rot * Vector3(hx, hy, -hz)
-	var v010: Vector3 = center + rot * Vector3(-hx, hy, -hz)
-	var v001: Vector3 = center + rot * Vector3(-hx, -hy, hz)
-	var v101: Vector3 = center + rot * Vector3(hx, -hy, hz)
-	var v111: Vector3 = center + rot * Vector3(hx, hy, hz)
-	var v011: Vector3 = center + rot * Vector3(-hx, hy, hz)
-	_st_push_quad_v6(st, v010, v110, v111, v011, col.lightened(0.04))
-	_st_push_quad_v6(st, v001, v101, v100, v000, col.darkened(0.16))
-	_st_push_quad_v6(st, v001, v011, v111, v101, col)
-	_st_push_quad_v6(st, v100, v110, v010, v000, col.darkened(0.06))
-	_st_push_quad_v6(st, v101, v111, v110, v100, col.darkened(0.04))
-	_st_push_quad_v6(st, v000, v010, v011, v001, col.darkened(0.08))
 
 
 # ============================================================================

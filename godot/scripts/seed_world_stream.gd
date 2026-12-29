@@ -146,6 +146,20 @@ var _postroad_capital_bounds: Array = []
 var _postroad_exclusions: Array[Dictionary] = []
 var _v6_surface_loader: RefCounted = null
 var _v6_street_relief_mat: ShaderMaterial = null
+static var _shared_v6_surface_loader: RefCounted = null
+
+
+static func get_shared_v6_surface_loader() -> RefCounted:
+	return _shared_v6_surface_loader
+
+
+static func set_shared_v6_surface_loader(loader: RefCounted) -> void:
+	if loader != null and bool(loader.call("is_ready")):
+		_shared_v6_surface_loader = loader
+
+
+static func clear_static_cache() -> void:
+	_shared_v6_surface_loader = null
 var _live_urban_street_relief_metrics: Dictionary = {}
 var _live_postroad_relief_metrics: Dictionary = {}
 var _last_postroad_focus_xz: Vector2 = Vector2(1e9, 1e9)
@@ -162,6 +176,206 @@ var _depressed_terrain_chunk_rids: Dictionary = {}
 var _depressed_terrain_chunk_verts: int = 0
 var _corridor_cleanup_accum: float = 0.0
 var _live_urban_seg_envs_cache: Array[Dictionary] = []
+var _live_deck_y_cache: Dictionary = {}
+
+# WP-BOOT-PERF-2: Progressive non-blocking deferred world build state
+var _deferred_build_active: bool = false
+var _deferred_stage: String = "idle"
+var _deferred_ctx: Dictionary = {}
+var _deferred_outer_landmarks: Array = []
+var _deferred_outer_kits: Array = []
+var _deferred_outer_v1: Array = []
+var _deferred_placement_cursor: int = 0
+var _deferred_street_corridors: Array[Dictionary] = []
+var _deferred_street_corridor_cursor: int = 0
+var _deferred_street_clearance_idx: Dictionary = {}
+var _deferred_street_totals: Dictionary = {}
+var _deferred_street_mounted_count: int = 0
+var _deferred_street_mat: ShaderMaterial = null
+var _deferred_street_worker_gid: int = -1
+var _deferred_street_worker_results: Array = []
+var _deferred_street_height_table: Dictionary = {}
+const SPAWN_CRITICAL_RADIUS_M: float = 240.0
+
+class FastTerrainMeshBuf extends RefCounted:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var v_len: int = 0
+	var i_len: int = 0
+	var v_cap: int = 0
+	var i_cap: int = 0
+
+	func _init(init_verts: int = 65536, init_idxs: int = 98304) -> void:
+		v_cap = maxi(init_verts, 256)
+		i_cap = maxi(init_idxs, 384)
+		verts.resize(v_cap)
+		normals.resize(v_cap)
+		uvs.resize(v_cap)
+		colors.resize(v_cap)
+		indices.resize(i_cap)
+
+	func _grow(need_v: int, need_i: int) -> void:
+		if v_len + need_v > v_cap:
+			while v_cap < v_len + need_v:
+				v_cap *= 2
+			verts.resize(v_cap)
+			normals.resize(v_cap)
+			uvs.resize(v_cap)
+			colors.resize(v_cap)
+		if i_len + need_i > i_cap:
+			while i_cap < i_len + need_i:
+				i_cap *= 2
+			indices.resize(i_cap)
+
+	func push_quad_n(a: Vector3, b: Vector3, c: Vector3, d: Vector3, nrm: Vector3, col: Color, uv_tag: Vector2) -> void:
+		if v_len + 4 > v_cap or i_len + 6 > i_cap:
+			_grow(4, 6)
+		var v: int = v_len
+		verts[v] = a
+		verts[v + 1] = b
+		verts[v + 2] = c
+		verts[v + 3] = d
+		normals[v] = nrm
+		normals[v + 1] = nrm
+		normals[v + 2] = nrm
+		normals[v + 3] = nrm
+		uvs[v] = uv_tag
+		uvs[v + 1] = uv_tag
+		uvs[v + 2] = uv_tag
+		uvs[v + 3] = uv_tag
+		colors[v] = col
+		colors[v + 1] = col
+		colors[v + 2] = col
+		colors[v + 3] = col
+		var ix: int = i_len
+		indices[ix] = v
+		indices[ix + 1] = v + 2
+		indices[ix + 2] = v + 1
+		indices[ix + 3] = v
+		indices[ix + 4] = v + 3
+		indices[ix + 5] = v + 2
+		v_len = v + 4
+		i_len = ix + 6
+
+	func push_aabb_box(center: Vector3, size: Vector3, top_col: Color, uv_tag: Vector2) -> void:
+		if v_len + 24 > v_cap or i_len + 36 > i_cap:
+			_grow(24, 36)
+		var hx: float = size.x * 0.5
+		var hy: float = size.y * 0.5
+		var hz: float = size.z * 0.5
+		var x0: float = center.x - hx
+		var x1: float = center.x + hx
+		var y0: float = center.y - hy
+		var y1: float = center.y + hy
+		var z0: float = center.z - hz
+		var z1: float = center.z + hz
+		var p000 := Vector3(x0, y0, z0)
+		var p001 := Vector3(x0, y0, z1)
+		var p010 := Vector3(x0, y1, z0)
+		var p011 := Vector3(x0, y1, z1)
+		var p100 := Vector3(x1, y0, z0)
+		var p101 := Vector3(x1, y0, z1)
+		var p110 := Vector3(x1, y1, z0)
+		var p111 := Vector3(x1, y1, z1)
+		var tr: float = top_col.r
+		var tg: float = top_col.g
+		var tb: float = top_col.b
+		var ta: float = top_col.a
+		var wall_col := Color(tr * 0.94, tg * 0.94, tb * 0.94, ta)
+		var dark_wall := Color(tr * 0.89, tg * 0.89, tb * 0.89, ta)
+		var east_col := Color(tr * 0.893, tg * 0.893, tb * 0.893, ta)
+		var v: int = v_len
+		var ix: int = i_len
+		# Face 0: UP (+Y)
+		verts[v] = p011; verts[v + 1] = p111; verts[v + 2] = p110; verts[v + 3] = p010
+		normals[v] = Vector3.UP; normals[v + 1] = Vector3.UP; normals[v + 2] = Vector3.UP; normals[v + 3] = Vector3.UP
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = top_col; colors[v + 1] = top_col; colors[v + 2] = top_col; colors[v + 3] = top_col
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		# Face 1: DOWN (-Y)
+		v += 4; ix += 6
+		verts[v] = p000; verts[v + 1] = p100; verts[v + 2] = p101; verts[v + 3] = p001
+		normals[v] = Vector3.DOWN; normals[v + 1] = Vector3.DOWN; normals[v + 2] = Vector3.DOWN; normals[v + 3] = Vector3.DOWN
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = dark_wall; colors[v + 1] = dark_wall; colors[v + 2] = dark_wall; colors[v + 3] = dark_wall
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		# Face 2: BACK (+Z)
+		v += 4; ix += 6
+		verts[v] = p001; verts[v + 1] = p101; verts[v + 2] = p111; verts[v + 3] = p011
+		normals[v] = Vector3.BACK; normals[v + 1] = Vector3.BACK; normals[v + 2] = Vector3.BACK; normals[v + 3] = Vector3.BACK
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = wall_col; colors[v + 1] = wall_col; colors[v + 2] = wall_col; colors[v + 3] = wall_col
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		# Face 3: FORWARD (-Z)
+		v += 4; ix += 6
+		verts[v] = p100; verts[v + 1] = p000; verts[v + 2] = p010; verts[v + 3] = p110
+		normals[v] = Vector3.FORWARD; normals[v + 1] = Vector3.FORWARD; normals[v + 2] = Vector3.FORWARD; normals[v + 3] = Vector3.FORWARD
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = dark_wall; colors[v + 1] = dark_wall; colors[v + 2] = dark_wall; colors[v + 3] = dark_wall
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		# Face 4: RIGHT (+X)
+		v += 4; ix += 6
+		verts[v] = p101; verts[v + 1] = p100; verts[v + 2] = p110; verts[v + 3] = p111
+		normals[v] = Vector3.RIGHT; normals[v + 1] = Vector3.RIGHT; normals[v + 2] = Vector3.RIGHT; normals[v + 3] = Vector3.RIGHT
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = east_col; colors[v + 1] = east_col; colors[v + 2] = east_col; colors[v + 3] = east_col
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		# Face 5: LEFT (-X)
+		v += 4; ix += 6
+		verts[v] = p000; verts[v + 1] = p001; verts[v + 2] = p011; verts[v + 3] = p010
+		normals[v] = Vector3.LEFT; normals[v + 1] = Vector3.LEFT; normals[v + 2] = Vector3.LEFT; normals[v + 3] = Vector3.LEFT
+		uvs[v] = uv_tag; uvs[v + 1] = uv_tag; uvs[v + 2] = uv_tag; uvs[v + 3] = uv_tag
+		colors[v] = dark_wall; colors[v + 1] = dark_wall; colors[v + 2] = dark_wall; colors[v + 3] = dark_wall
+		indices[ix] = v; indices[ix + 1] = v + 2; indices[ix + 2] = v + 1; indices[ix + 3] = v; indices[ix + 4] = v + 3; indices[ix + 5] = v + 2
+		v_len = v + 4
+		i_len = ix + 6
+
+	func push_oriented_box(xform: Transform3D, size: Vector3, top_col: Color, uv_tag: Vector2) -> void:
+		if v_len + 24 > v_cap or i_len + 36 > i_cap:
+			_grow(24, 36)
+		var h: Vector3 = size * 0.5
+		var p000: Vector3 = xform * Vector3(-h.x, -h.y, -h.z)
+		var p001: Vector3 = xform * Vector3(-h.x, -h.y, h.z)
+		var p010: Vector3 = xform * Vector3(-h.x, h.y, -h.z)
+		var p011: Vector3 = xform * Vector3(-h.x, h.y, h.z)
+		var p100: Vector3 = xform * Vector3(h.x, -h.y, -h.z)
+		var p101: Vector3 = xform * Vector3(h.x, -h.y, h.z)
+		var p110: Vector3 = xform * Vector3(h.x, h.y, -h.z)
+		var p111: Vector3 = xform * Vector3(h.x, h.y, h.z)
+		var ax_x: Vector3 = xform.basis.x.normalized()
+		var ax_y: Vector3 = xform.basis.y.normalized()
+		var ax_z: Vector3 = xform.basis.z.normalized()
+		var wall_col: Color = top_col.darkened(0.06)
+		var dark_wall: Color = top_col.darkened(0.11)
+		var east_col: Color = wall_col.darkened(0.05)
+		push_quad_n(p011, p111, p110, p010, ax_y, top_col, uv_tag)
+		push_quad_n(p000, p100, p101, p001, -ax_y, dark_wall, uv_tag)
+		push_quad_n(p001, p101, p111, p011, ax_z, wall_col, uv_tag)
+		push_quad_n(p100, p000, p010, p110, -ax_z, dark_wall, uv_tag)
+		push_quad_n(p101, p100, p110, p111, ax_x, east_col, uv_tag)
+		push_quad_n(p000, p001, p011, p010, -ax_x, dark_wall, uv_tag)
+
+	func commit_array_mesh() -> ArrayMesh:
+		var mesh := ArrayMesh.new()
+		if v_len < 3 or i_len < 3:
+			return mesh
+		verts.resize(v_len)
+		normals.resize(v_len)
+		uvs.resize(v_len)
+		colors.resize(v_len)
+		indices.resize(i_len)
+		var arrs: Array = []
+		arrs.resize(Mesh.ARRAY_MAX)
+		arrs[Mesh.ARRAY_VERTEX] = verts
+		arrs[Mesh.ARRAY_NORMAL] = normals
+		arrs[Mesh.ARRAY_TEX_UV] = uvs
+		arrs[Mesh.ARRAY_COLOR] = colors
+		arrs[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+		return mesh
 
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 	"L05",
@@ -273,6 +487,25 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_depressed_terrain_chunk_rids.clear()
 	_depressed_terrain_chunk_verts = 0
 	_live_urban_seg_envs_cache.clear()
+	_live_deck_y_cache.clear()
+	if _deferred_street_worker_gid != -1:
+		WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+		_deferred_street_worker_gid = -1
+	_deferred_street_worker_results.clear()
+	_deferred_street_height_table.clear()
+	_deferred_build_active = false
+	_deferred_stage = "idle"
+	_deferred_ctx.clear()
+	_deferred_outer_landmarks.clear()
+	_deferred_outer_kits.clear()
+	_deferred_outer_v1.clear()
+	_deferred_placement_cursor = 0
+	_deferred_street_corridors.clear()
+	_deferred_street_corridor_cursor = 0
+	_deferred_street_clearance_idx.clear()
+	_deferred_street_totals.clear()
+	_deferred_street_mounted_count = 0
+	_deferred_street_mat = null
 
 	_terraces_cache.clear()
 	_connectors_cache.clear()
@@ -366,8 +599,8 @@ func configure_relief_v5(
 	hydrator: Object = null,
 	options: Dictionary = {}
 ) -> Dictionary:
-	_relief_v5_plan = plan_dict.duplicate(true) if plan_dict != null else {}
-	_relief_v5_city_solution = city_solution.duplicate(true) if city_solution != null else {}
+	_relief_v5_plan = plan_dict.duplicate(false) if plan_dict != null else {}
+	_relief_v5_city_solution = city_solution.duplicate(false) if city_solution != null else {}
 	_relief_v5_options = options.duplicate(false) if options != null else {}
 	if hydrator is SeedAssetHydrator:
 		_relief_v5_hydrator_ref = hydrator as SeedAssetHydrator
@@ -400,7 +633,8 @@ func configure_relief_v5(
 	if should_rebuild:
 		var q_tier: String = str(_relief_v5_options.get("quality_tier", _active_quality_tier))
 		var rt_node: Object = _relief_v5_options.get("runtime_node", null) as Object
-		build_true_scale_world(_relief_v5_hydrator_ref, rt_node, q_tier)
+		var defer_outer: bool = bool(_relief_v5_options.get("defer_outer_dressing", false))
+		build_true_scale_world(_relief_v5_hydrator_ref, rt_node, q_tier, defer_outer)
 		var out_stats: Dictionary = _relief_v5_city_stats.duplicate(true)
 		out_stats["rebuilt"] = true
 		return out_stats
@@ -713,10 +947,148 @@ func get_ground_height_at(world_xz: Vector2) -> float:
 	return best_y if found else 0.0
 
 
+const SLICE_CURATED_PREWARM_IDS: Array[String] = [
+	"c10_alp_red_moss_boulder_pile",
+	"c10_bir_bluebell_meadow_tuft",
+	"c10_bir_broadleaf_wood_fern_clump",
+	"c10_rdw_fourway_wood_signpost",
+	"c10_rdw_night_guide_stone_lantern",
+	"c10_rdw_shaded_traveler_bench",
+	"c10_run_stone_hand_brazier",
+	"c10_urb_bamboo_shade_canopy",
+	"c10_urb_beam_paper_lantern_row",
+	"c10_urb_bluestone_low_bollard",
+	"c10_urb_brass_windproof_lamp",
+	"c10_urb_burlap_grain_pallet",
+	"c10_urb_claypot_geranium_box",
+	"c10_urb_leaning_wall_ladder",
+	"c10_urb_oak_ale_cask_stack",
+	"c10_urb_rainwater_copper_vat",
+	"c10_urb_roped_cargo_crate_pile",
+	"c10_urb_stepped_cap_notice_pillar",
+	"c10_urb_stone_step_planter_pair",
+	"c10_urb_stoneslab_alley_bench",
+	"c10_urb_striped_market_awning",
+	"c10_urb_tinbucket_yoke_set",
+	"c10_urb_twinarm_iron_lamppost",
+	"c10_urb_twowheel_plank_handcart",
+	"c10_urb_vented_bread_hamper",
+	"c10_urb_wicker_flower_basket",
+	"c11_mch_twin_gear_bellows_forge",
+	"c11_trp_expedition_two_wheel_cart",
+	"c11_veh_dwarven_armored_orecart",
+	"c3_ca_furn_geothermal_slag_brazier_lamp",
+	"c4_ca_furn_double_horn_mithril_anvil_station",
+	"c6_home_bluestone_water_trough",
+	"c6_home_herb_wood_planter",
+	"c6_home_mooring_wood_post",
+	"c6_home_net_drying_rack",
+	"c6_home_patio_tea_table",
+	"c8_lnd_boulder_windbreak_hollow",
+	"c8_str_backalley_crate_pile",
+	"c8_str_barrel_rain_gutter",
+	"c8_str_cobbler_tinker_rig",
+	"c8_str_firewood_stack_corner",
+	"c8_str_flatbread_soup_stall",
+	"c8_str_nightlamp_hitching_post",
+	"c8_str_wallbase_planter_steps",
+	"c9_exh_brass_harbor_spyglass",
+	"c9_exh_stepped_bloom_planter",
+	"c9_exh_twin_pillar_lantern_arch",
+	"c9_exh_vine_trellis_photo_arch",
+	"c9_exh_wrought_seaview_bench",
+]
+
+
+static func collect_prewarm_entry_ids(plan: Dictionary, scope: String = "all", v5_plan_or_sol: Dictionary = {}) -> Array[String]:
+	var seen: Dictionary = {}
+	var out: Array[String] = []
+	var push_id := func(raw_id: Variant) -> void:
+		var s: String = str(raw_id).strip_edges()
+		if not s.is_empty() and not seen.has(s):
+			seen[s] = true
+			out.append(s)
+
+	var spawn_arr: Variant = plan.get("player_spawn", [-324.0, 34.0, -468.0])
+	var spawn_xz := Vector2(-324.0, -468.0)
+	if spawn_arr is Array and (spawn_arr as Array).size() >= 3:
+		spawn_xz = Vector2(float((spawn_arr as Array)[0]), float((spawn_arr as Array)[2]))
+
+	var want_spawn: bool = (scope == "all" or scope == "spawn")
+	var want_outer: bool = (scope == "all" or scope == "outer")
+
+	if want_spawn:
+		for rec_v: Variant in (plan.get("fluid_and_furnishing_props", []) as Array):
+			if rec_v is Dictionary:
+				push_id.call((rec_v as Dictionary).get("entry_id", ""))
+		if scope == "all":
+			for tid_s: String in SeedHydromillSliceComposer.CATALOG_TREE_CANDIDATES:
+				push_id.call(tid_s)
+			for sid_s: String in SeedHydromillSliceComposer.CATALOG_SHRUB_CANDIDATES:
+				push_id.call(sid_s)
+			for gid_s: String in SeedHydromillSliceComposer.CATALOG_GORGE_CANDIDATES:
+				push_id.call(gid_s)
+			for cur_s: String in SLICE_CURATED_PREWARM_IDS:
+				push_id.call(cur_s)
+			for tr_s: String in SeedCityDresser.CATALOG_TREE_POOL:
+				push_id.call(tr_s)
+			for sh_s: String in SeedCityDresser.CATALOG_SHRUB_POOL:
+				push_id.call(sh_s)
+			for bb_key: String in ["buildingBindings", "building_bindings"]:
+				for bb_v: Variant in (v5_plan_or_sol.get(bb_key, []) as Array):
+					if bb_v is Dictionary:
+						var bbd: Dictionary = bb_v as Dictionary
+						push_id.call(bbd.get("entryId", bbd.get("entry_id", bbd.get("asset_id", bbd.get("assetId", "")))))
+
+	for lm_v: Variant in (plan.get("landmarks", []) as Array):
+		if not (lm_v is Dictionary):
+			continue
+		var lm: Dictionary = lm_v as Dictionary
+		var lid: String = str(lm.get("id", ""))
+		var pos_a: Variant = lm.get("godot_pos", [0.0, 0.0, 0.0])
+		var p_xz := Vector2(float((pos_a as Array)[0]), float((pos_a as Array)[2])) if (pos_a is Array and (pos_a as Array).size() >= 3) else Vector2.ZERO
+		var is_spawn_lm: bool = V05_LOCKED_LANDMARK_IDS.has(lid) or p_xz.distance_to(spawn_xz) <= SPAWN_CRITICAL_RADIUS_M
+		if (is_spawn_lm and want_spawn) or ((not is_spawn_lm) and want_outer):
+			push_id.call(lm.get("entry_id", lid.to_lower()))
+
+	for sec_k: String in ["kit_placements", "v1_buildings"]:
+		for rec_v: Variant in (plan.get(sec_k, []) as Array):
+			if not (rec_v is Dictionary):
+				continue
+			var rec: Dictionary = rec_v as Dictionary
+			var pos_a: Variant = rec.get("pos", [0.0, 0.0, 0.0])
+			var p_xz := Vector2(float((pos_a as Array)[0]), float((pos_a as Array)[2])) if (pos_a is Array and (pos_a as Array).size() >= 3) else Vector2.ZERO
+			var is_near: bool = p_xz.distance_to(spawn_xz) <= SPAWN_CRITICAL_RADIUS_M
+			if (is_near and want_spawn) or ((not is_near) and want_outer):
+				push_id.call(rec.get("entry_id", ""))
+
+	if want_outer and scope == "outer":
+		for bb_key: String in ["buildingBindings", "building_bindings"]:
+			for bb_v: Variant in (v5_plan_or_sol.get(bb_key, []) as Array):
+				if bb_v is Dictionary:
+					var bbd: Dictionary = bb_v as Dictionary
+					push_id.call(bbd.get("entryId", bbd.get("entry_id", bbd.get("asset_id", bbd.get("assetId", "")))))
+		for cur_s: String in SLICE_CURATED_PREWARM_IDS:
+			push_id.call(cur_s)
+		for tid_s: String in SeedHydromillSliceComposer.CATALOG_TREE_CANDIDATES:
+			push_id.call(tid_s)
+		for sid_s: String in SeedHydromillSliceComposer.CATALOG_SHRUB_CANDIDATES:
+			push_id.call(sid_s)
+		for gid_s: String in SeedHydromillSliceComposer.CATALOG_GORGE_CANDIDATES:
+			push_id.call(gid_s)
+		for tr_s: String in SeedCityDresser.CATALOG_TREE_POOL:
+			push_id.call(tr_s)
+		for sh_s: String in SeedCityDresser.CATALOG_SHRUB_POOL:
+			push_id.call(sh_s)
+
+	return out
+
+
 func build_true_scale_world(
 	hydrator: SeedAssetHydrator,
 	runtime_node: Object,
-	quality_tier: String = "High"
+	quality_tier: String = "High",
+	defer_outer_dressing: bool = false
 ) -> Dictionary:
 	clear_world()
 
@@ -778,7 +1150,10 @@ func build_true_scale_world(
 	else:
 		_terraces_cache = raw_terraces
 		_connectors_cache = raw_connectors
+	var prof_ws: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_ws_0: int = Time.get_ticks_usec()
 	var terrain_stats: Dictionary = _build_terraced_terrain(_terraces_cache, _connectors_cache, plan)
+	var t_ws_terr: int = Time.get_ticks_usec()
 
 	# 2. Populate district registry & fast-travel spawns
 	for d_raw: Variant in (plan.get("districts", []) as Array):
@@ -818,57 +1193,22 @@ func build_true_scale_world(
 			ww["axis"] = _vec3_from_array(ww.get("axis", [1.0, 0.0, 0.0])).normalized()
 			_waterwheel_anchors.append(ww)
 
-	# 4. Hydrate ALL L01..L20 Hero Landmarks at 1:1 true scale
+	# 4. Hydrate L01..L20 Hero Landmarks at 1:1 true scale (in progressive mode, mount spawn-critical & locked skyline landmarks immediately and queue distant outer landmarks)
 	var source_counts: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+	var spawn_xz_crit := Vector2(player_spawn.x, player_spawn.z)
 	var landmarks_arr: Array = plan.get("landmarks", []) as Array
 	for lm_raw: Variant in landmarks_arr:
 		if not (lm_raw is Dictionary):
 			continue
 		var lm: Dictionary = lm_raw as Dictionary
 		var lid: String = str(lm.get("id", ""))
-		var entry_id: String = str(lm.get("entry_id", lid.to_lower()))
 		var pos: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
-		var env_size: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
-		var hslots: Dictionary = lm.get("hydraulic_slots", {}) if (lm.get("hydraulic_slots", null) is Dictionary) else {}
-		var lift_y: float = 0.0 if (_relief_v5_active and V05_LOCKED_LANDMARK_IDS.has(lid)) else _get_coplanar_lift_y(pos)
-		var xform: Transform3D = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, lift_y, 0.0))
+		if defer_outer_dressing and (not V05_LOCKED_LANDMARK_IDS.has(lid)) and Vector2(pos.x, pos.z).distance_to(spawn_xz_crit) > SPAWN_CRITICAL_RADIUS_M:
+			_deferred_outer_landmarks.append(lm)
+			continue
+		_hydrate_single_landmark(lm, effective_hydrator, source_counts)
 
-		var hres: Dictionary = effective_hydrator.hydrate_asset(
-			entry_id,
-			_landmarks_root,
-			xform,
-			{
-				"node_name": "%s_%s" % [lid, entry_id],
-				"fallback_size": env_size,
-				"collision": true,
-				"fluid_containers": hslots.get("fluidContainers", []),
-				"fluid_sources": hslots.get("fluidSources", []),
-				"hydro_rotors": hslots.get("hydroRotors", []),
-				"kinetic_parts": lm.get("kinetic_parts", []),
-			}
-		)
-		_record_hydrated_placement(hres, source_counts, true, true, str(lm.get("zone_id", "")))
-		var lnode: Node3D = hres.get("node", null) as Node3D
-		_landmarks_map[lid] = {
-			"id": lid,
-			"entry_id": entry_id,
-			"name_en": str(lm.get("name_en", lid)),
-			"name_zh": str(lm.get("name_zh", lid)),
-			"zone_id": str(lm.get("zone_id", "")),
-			"tier_id": str(lm.get("tier_id", "")),
-			"pos": pos,
-			"render_lift_y": lift_y,
-			"envelope_m": env_size,
-			"bounds": hres.get("bounds", AABB()),
-			"kits": lm.get("kits", []),
-			"interior_depth": str(lm.get("interior_depth", "PARTIAL_INTERIOR")),
-			"hydrated_from": str(hres.get("hydrated_from", "fallback")),
-			"node": lnode,
-			"active_ring": 0,
-			"monumental": true,
-		}
-
-	# 5. Hydrate ALL MC-01..MC-20 Megacity Architectural Kit placements
+	# 5. Hydrate MC-01..MC-20 Megacity Architectural Kit placements
 	var kit_ids_present: Dictionary = {}
 	var kit_arr: Array = plan.get("kit_placements", []) as Array
 	var suppressed_legacy_kit_count: int = 0
@@ -876,31 +1216,14 @@ func build_true_scale_world(
 		if not (k_raw is Dictionary):
 			continue
 		var k: Dictionary = k_raw as Dictionary
-		var kid: String = str(k.get("kit_id", ""))
-		var entry_id: String = str(k.get("entry_id", ""))
 		var pos: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
 		if _relief_v5_active and (_v5_point_in_bounds_xz(pos.x, pos.z, 0.0) or _v5_point_in_cut_polygons(pos.x, pos.z, 0.0)):
 			suppressed_legacy_kit_count += 1
 			continue
-		var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
-		var sz: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
-		var lift_y: float = _get_coplanar_lift_y(pos)
-		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
-		var is_citadel_monumental: bool = MONUMENTAL_KIT_IDS.has(kid)
-
-		var hres: Dictionary = effective_hydrator.hydrate_asset(
-			entry_id,
-			_kit_root,
-			xform,
-			{
-				"node_name": str(k.get("id", entry_id)),
-				"fallback_size": sz,
-				"collision": true,
-			}
-		)
-		_record_hydrated_placement(hres, source_counts, true, is_citadel_monumental, _resolve_zone_for_pos(pos))
-		if not kid.is_empty():
-			kit_ids_present[kid] = int(kit_ids_present.get(kid, 0)) + 1
+		if defer_outer_dressing and Vector2(pos.x, pos.z).distance_to(spawn_xz_crit) > SPAWN_CRITICAL_RADIUS_M:
+			_deferred_outer_kits.append(k)
+			continue
+		_hydrate_single_kit_placement(k, effective_hydrator, source_counts, kit_ids_present)
 
 	# 6. Hydrate V1 District Buildings (Harbor, Market, Hydro-Mill, Guild, Frontier Ruins)
 	var v1_arr: Array = plan.get("v1_buildings", []) as Array
@@ -910,41 +1233,16 @@ func build_true_scale_world(
 		if not (b_raw is Dictionary):
 			continue
 		var b: Dictionary = b_raw as Dictionary
-		var entry_id: String = str(b.get("entry_id", ""))
 		var pos: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
 		if _relief_v5_active and (_v5_point_in_bounds_xz(pos.x, pos.z, 0.0) or _v5_point_in_cut_polygons(pos.x, pos.z, 0.0)):
 			suppressed_legacy_v1_count += 1
 			continue
-		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
-		var sz: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
-		var lift_y: float = _get_coplanar_lift_y(pos)
-		var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
-
-		var extra_kinetics: Array = []
-		var role: String = str(b.get("role", ""))
-		if role in ["tavern", "smithy", "mill_estate", "bakery", "guild_hall"]:
-			extra_kinetics.append({
-				"id": "kp_sign_vane_%s" % str(b.get("id", entry_id)),
-				"mode": "oscillate",
-				"axis": [0.0, 0.0, 1.0],
-				"pivot": [0.0, sz.y * 0.72, sz.z * 0.52],
-				"amplitudeRad": 0.12,
-				"speedRadPerSec": 1.6,
-			})
-
-		var hres: Dictionary = effective_hydrator.hydrate_asset(
-			entry_id,
-			_buildings_root,
-			xform,
-			{
-				"node_name": str(b.get("id", entry_id)),
-				"fallback_size": sz,
-				"collision": true,
-				"kinetic_parts": extra_kinetics,
-			}
-		)
-		_record_hydrated_placement(hres, source_counts, true, false, _resolve_zone_for_pos(pos))
+		if defer_outer_dressing and Vector2(pos.x, pos.z).distance_to(spawn_xz_crit) > SPAWN_CRITICAL_RADIUS_M:
+			_deferred_outer_v1.append(b)
+			continue
+		_hydrate_single_v1_building(b, effective_hydrator, source_counts)
 		v1_hydrated_count += 1
+	var t_ws_blds: int = Time.get_ticks_usec()
 
 	# 6b. WP-050-R Mount SeedMountainCity patch (plinths, retaining walls, climbing streets & vaulted bridges)
 	#     and hydrate all solved multi-tier pilot buildingBindings onto their solved plinth floor decks!
@@ -954,30 +1252,35 @@ func build_true_scale_world(
 	var v5_underpass_clearances: Array = []
 	if _relief_v5_active:
 		enriched_v5_solution = _build_enriched_relief_v5_solution()
-		if not _v6_skip_legacy_mountain_city_patch:
-			_mountain_city_patch = SeedMountainCity.build_city_patch(
+		if not defer_outer_dressing:
+			if not _v6_skip_legacy_mountain_city_patch:
+				_mountain_city_patch = SeedMountainCity.build_city_patch(
+					enriched_v5_solution,
+					effective_hydrator,
+					{"node_name": "MountainCityPatch"}
+				)
+				if _mountain_city_patch != null:
+					add_child(_mountain_city_patch)
+					patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
+					v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
+					enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
+			else:
+				# WP-070-T: Keep legacy MountainCityPatch absent under v6/v7 composition while still
+				# mounting real engineered stepped plinths for every V5 Pilot building (including
+				# Market courtyard cottage & alchemy apothecarion) so zero V5 pilots float.
+				_pilot_v5_plinths_root = _build_pilot_v5_plinths_group(enriched_v5_solution)
+				if _pilot_v5_plinths_root != null:
+					add_child(_pilot_v5_plinths_root)
+					patch_stats = (_pilot_v5_plinths_root.get_meta("stats", {}) as Dictionary).duplicate(true)
+			pilot_buildings_stats = _place_relief_v5_pilot_buildings(
 				enriched_v5_solution,
 				effective_hydrator,
-				{"node_name": "MountainCityPatch"}
+				source_counts
 			)
-			if _mountain_city_patch != null:
-				add_child(_mountain_city_patch)
-				patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
-				v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
-				enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
-		else:
-			# WP-070-T: Keep legacy MountainCityPatch absent under v6/v7 composition while still
-			# mounting real engineered stepped plinths for every V5 Pilot building (including
-			# Market courtyard cottage & alchemy apothecarion) so zero V5 pilots float.
-			_pilot_v5_plinths_root = _build_pilot_v5_plinths_group(enriched_v5_solution)
-			if _pilot_v5_plinths_root != null:
-				add_child(_pilot_v5_plinths_root)
-				patch_stats = (_pilot_v5_plinths_root.get_meta("stats", {}) as Dictionary).duplicate(true)
-		pilot_buildings_stats = _place_relief_v5_pilot_buildings(
-			enriched_v5_solution,
-			effective_hydrator,
-			source_counts
-		)
+			# Release heavy plinth_geometries immediately after pilot plinths & buildings are placed.
+			enriched_v5_solution.erase("plinth_geometries")
+			_relief_v5_city_solution.erase("plinth_geometries")
+	var t_ws_pilot: int = Time.get_ticks_usec()
 
 	# 7. Hydrate Dry Fluid Containers, Hydro-Mill Props & Atomic Furnishings (incl. Wooden Bucket Pickup)
 	var props_arr: Array = plan.get("fluid_and_furnishing_props", []) as Array
@@ -1019,6 +1322,7 @@ func build_true_scale_world(
 		)
 		_record_hydrated_placement(hres, source_counts, false, false, _resolve_zone_for_pos(pos))
 		props_count += 1
+	var t_ws_props: int = Time.get_ticks_usec()
 
 	# 7a. Compose the tight, intimate 120m x 125m Hydro-Mill Vertical Slice (5 cohesive
 	#     spatial zones, framing V1 cottages, balustrade overlook, sculpted gorge/sluice
@@ -1027,70 +1331,114 @@ func build_true_scale_world(
 	_hydromill_composer.name = "HydromillVerticalSlice"
 	add_child(_hydromill_composer)
 	var v5_support_cb: Callable = _get_effective_relief_v5_support_callable()
-	if _relief_v5_active:
+	if _relief_v5_active and not defer_outer_dressing:
 		_hydromill_composer.configure_relief_v5(_relief_v5_plan, enriched_v5_solution, v5_support_cb)
 	var slice_world_root: Node3D = get_parent() as Node3D if (get_parent() is Node3D) else self
-	var slice_stats: Dictionary = _hydromill_composer.compose_slice(slice_world_root, effective_hydrator, self)
-	for si_raw: Variant in _hydromill_composer.get_interactables():
-		_interactables.append(si_raw)
-	for sf_raw: Variant in _hydromill_composer.get_fluid_basins():
-		_fluid_basins.append(sf_raw)
-
-	var composer_exclusions: Array[Dictionary] = _hydromill_composer.get_active_framing_building_exclusions()
+	var slice_stats: Dictionary = {}
+	var composer_exclusions: Array[Dictionary] = []
 	var composer_occupied: Array[Dictionary] = []
-	for cp: Dictionary in _hydromill_composer.get_placed_props():
-		composer_occupied.append({"pos": cp["pos"], "radius": 1.45})
-	for ct: Dictionary in _hydromill_composer.get_placed_trees():
-		composer_occupied.append({"pos": ct["pos"], "radius": 1.85})
+	if not defer_outer_dressing:
+		slice_stats = _hydromill_composer.compose_slice(slice_world_root, effective_hydrator, self)
+		for si_raw: Variant in _hydromill_composer.get_interactables():
+			_interactables.append(si_raw)
+		for sf_raw: Variant in _hydromill_composer.get_fluid_basins():
+			_fluid_basins.append(sf_raw)
 
-	# 7a-2. Enrich walking corridors & adjacent district borders connecting
-	#       Hydro-Mill (Zone C) <-> Port Market (Zone B) <-> Harbor Quay (Zone A) <-> Outer Wilds (Zone W)
-	#       with real catalog trees, roadside stone lanterns, harbor mooring bollards/cranes & arches!
-	_border_corridor_stats = _build_border_corridor_dressing(
-		effective_hydrator,
-		plan,
-		_connectors_cache,
-		_terraces_cache,
-		composer_exclusions,
-		composer_occupied,
-		terrain_stats
-	)
-	for bp: Dictionary in _border_placed_props:
-		composer_occupied.append({"pos": bp["pos"], "radius": maxf(float(bp.get("footprint_radius", 1.35)), 1.2)})
+		composer_exclusions = _hydromill_composer.get_active_framing_building_exclusions()
+		for cp: Dictionary in _hydromill_composer.get_placed_props():
+			composer_occupied.append({"pos": cp["pos"], "radius": 1.45})
+		for ct: Dictionary in _hydromill_composer.get_placed_trees():
+			composer_occupied.append({"pos": ct["pos"], "radius": 1.85})
+	var t_ws_slice: int = Time.get_ticks_usec()
 
-	# 7b. Deterministically dress ALL 6 Capital districts + roads + plazas + stairs + quays
-	# with 900+ real catalog street props via SeedCityDresser (MultiMesh + interactive Node3D).
-	_city_dresser = SeedCityDresser.new()
-	_city_dresser.name = "CapitalCityDresser"
-	add_child(_city_dresser)
-	if _relief_v5_active:
-		_city_dresser.configure_relief_v5(_relief_v5_plan, enriched_v5_solution, v5_support_cb)
-	var dressing_stats: Dictionary = _city_dresser.dress_capital(
-		effective_hydrator,
-		plan,
-		_landmarks_map,
-		_terraces_cache,
-		_connectors_cache,
-		composer_exclusions,
-		composer_occupied
-	)
-	for di_raw: Variant in _city_dresser.get_interactables():
-		_interactables.append(di_raw)
-	for df_raw: Variant in _city_dresser.get_fluid_basins():
-		_fluid_basins.append(df_raw)
-	# M2-08: wire capital precinct grammar interactive sockets and dry fluid shells into WorldStream ledgers.
-	var grammar_dresser: SeedPropDresser = _city_dresser.get_grammar_dresser() if _city_dresser.has_method("get_grammar_dresser") else null
-	if grammar_dresser != null and is_instance_valid(grammar_dresser):
-		register_precinct_interactables(grammar_dresser.get_interactables())
-		for gfc_raw: Variant in grammar_dresser.get_dry_fluid_containers():
-			if gfc_raw is Dictionary:
-				_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
+	# 7a-2..7c. Border corridors, CapitalCityDresser, LiveUrbanStreetRelief & PostRoad index.
+	# In progressive mode (`defer_outer_dressing == true`), queue pilot plinths/buildings,
+	# Hydro-Mill slice dressing, outer placements, border corridors, CapitalCityDresser,
+	# LiveUrbanStreetRelief & shadow LOD for deterministic frame-budgeted streaming so the
+	# player reaches an interactive spawn frame in Hydro-Mill in < 4-5 seconds!
+	var dressing_stats: Dictionary = {}
+	var t_ws_border: int = t_ws_slice
+	var t_ws_city_dress: int = t_ws_slice
+	var t_ws_street_rel: int = t_ws_slice
+	var t_ws_dress: int = t_ws_slice
+	if defer_outer_dressing:
+		_city_dresser = SeedCityDresser.new()
+		_city_dresser.name = "CapitalCityDresser"
+		add_child(_city_dresser)
+		_deferred_build_active = true
+		_deferred_stage = "pilot_v5" if _relief_v5_active else "hydromill_slice"
+		_deferred_placement_cursor = 0
+		_deferred_ctx = {
+			"hydrator": effective_hydrator,
+			"plan": plan,
+			"enriched_v5_solution": enriched_v5_solution,
+			"v5_support_cb": v5_support_cb,
+			"slice_world_root": slice_world_root,
+			"composer_exclusions": composer_exclusions,
+			"composer_occupied": composer_occupied,
+			"terrain_stats": terrain_stats,
+			"source_counts": source_counts,
+			"kit_ids_present": kit_ids_present,
+			"v1_hydrated_count": v1_hydrated_count,
+			"props_count": props_count,
+			"slice_stats": slice_stats,
+			"patch_stats": patch_stats,
+			"pilot_buildings_stats": pilot_buildings_stats,
+			"v5_underpass_clearances": v5_underpass_clearances,
+			"player_spawn": player_spawn,
+			"quality_tier": quality_tier,
+			"dressing_stats": {},
+		}
+	else:
+		_border_corridor_stats = _build_border_corridor_dressing(
+			effective_hydrator,
+			plan,
+			_connectors_cache,
+			_terraces_cache,
+			composer_exclusions,
+			composer_occupied,
+			terrain_stats
+		)
+		for bp: Dictionary in _border_placed_props:
+			composer_occupied.append({"pos": bp["pos"], "radius": maxf(float(bp.get("footprint_radius", 1.35)), 1.2)})
+		t_ws_border = Time.get_ticks_usec()
 
-	# 7c. Wave 6 Visual Polish #4: Mount true-3D urban commercial street micro-relief
-	#     (strictly deduplicated against V5CapitalMasterplanHydrator & V5PlazaRuntime!)
-	#     and index wilderness post-road chunks strictly outside all 5 capital masterplan bounds.
-	_live_urban_street_relief_metrics = _build_live_urban_street_relief(plan, dressing_stats)
-	_index_wilderness_postroad_chunks()
+		# 7b. Deterministically dress ALL 6 Capital districts + roads + plazas + stairs + quays
+		# with 900+ real catalog street props via SeedCityDresser (MultiMesh + interactive Node3D).
+		_city_dresser = SeedCityDresser.new()
+		_city_dresser.name = "CapitalCityDresser"
+		add_child(_city_dresser)
+		if _relief_v5_active:
+			_city_dresser.configure_relief_v5(_relief_v5_plan, enriched_v5_solution, v5_support_cb)
+		dressing_stats = _city_dresser.dress_capital(
+			effective_hydrator,
+			plan,
+			_landmarks_map,
+			_terraces_cache,
+			_connectors_cache,
+			composer_exclusions,
+			composer_occupied
+		)
+		for di_raw: Variant in _city_dresser.get_interactables():
+			_interactables.append(di_raw)
+		for df_raw: Variant in _city_dresser.get_fluid_basins():
+			_fluid_basins.append(df_raw)
+		# M2-08: wire capital precinct grammar interactive sockets and dry fluid shells into WorldStream ledgers.
+		var grammar_dresser: SeedPropDresser = _city_dresser.get_grammar_dresser() if _city_dresser.has_method("get_grammar_dresser") else null
+		if grammar_dresser != null and is_instance_valid(grammar_dresser):
+			register_precinct_interactables(grammar_dresser.get_interactables())
+			for gfc_raw: Variant in grammar_dresser.get_dry_fluid_containers():
+				if gfc_raw is Dictionary:
+					_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
+		t_ws_city_dress = Time.get_ticks_usec()
+
+		# 7c. Wave 6 Visual Polish #4: Mount true-3D urban commercial street micro-relief
+		#     (strictly deduplicated against V5CapitalMasterplanHydrator & V5PlazaRuntime!)
+		#     and index wilderness post-road chunks strictly outside all 5 capital masterplan bounds.
+		_live_urban_street_relief_metrics = _build_live_urban_street_relief(plan, dressing_stats)
+		t_ws_street_rel = Time.get_ticks_usec()
+		_index_wilderness_postroad_chunks()
+		t_ws_dress = Time.get_ticks_usec()
 
 	# 8. Extract NPC stations & Wilds ecology anchors
 	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
@@ -1117,13 +1465,31 @@ func build_true_scale_world(
 
 	# 10. Index WorldStream meshes for distance-tiered shadow culling & real BorderMM HLOD,
 	#     attach hysteresis-buffered 7-zone SeedDistrictStreamerV2, and run initial pass at player_spawn.
-	_build_world_stream_shadow_lod_index()
+	var t_ws_sh0: int = Time.get_ticks_usec()
+	if not defer_outer_dressing:
+		_build_world_stream_shadow_lod_index()
+	var t_ws_sh1: int = Time.get_ticks_usec()
 	_district_streamer = SeedDistrictStreamerV2.new()
 	_district_streamer.name = "SeedDistrictStreamerV2"
 	_owns_district_streamer = true
 	add_child(_district_streamer)
 	_district_streamer.attach_to_world(self, self, effective_hydrator, _active_quality_tier)
 	update_streaming(player_spawn, quality_tier, 0.0)
+	var t_ws_end: int = Time.get_ticks_usec()
+	if prof_ws:
+		print("BOOT_2G_SUB terrain=%.1fms lm_kit_v1=%.1fms pilot=%.1fms props=%.1fms slice=%.1fms border=%.1fms city_dress=%.1fms street_rel=%.1fms postroad=%.1fms shadow_lod=%.1fms dist_stream=%.1fms" % [
+			float(t_ws_terr - t_ws_0) / 1000.0,
+			float(t_ws_blds - t_ws_terr) / 1000.0,
+			float(t_ws_pilot - t_ws_blds) / 1000.0,
+			float(t_ws_props - t_ws_pilot) / 1000.0,
+			float(t_ws_slice - t_ws_props) / 1000.0,
+			float(t_ws_border - t_ws_slice) / 1000.0,
+			float(t_ws_city_dress - t_ws_border) / 1000.0,
+			float(t_ws_street_rel - t_ws_city_dress) / 1000.0,
+			float(t_ws_dress - t_ws_street_rel) / 1000.0,
+			float(t_ws_sh1 - t_ws_sh0) / 1000.0,
+			float(t_ws_end - t_ws_sh1) / 1000.0,
+		])
 
 	var border_prop_total: int = int(_border_corridor_stats.get("total_placed", 0))
 	if _relief_v5_active:
@@ -1250,6 +1616,392 @@ func build_true_scale_world(
 		"stats": stats,
 	}
 	return _last_layout
+
+
+func _hydrate_single_landmark(lm: Dictionary, effective_hydrator: SeedAssetHydrator, source_counts: Dictionary) -> void:
+	var lid: String = str(lm.get("id", ""))
+	var entry_id: String = str(lm.get("entry_id", lid.to_lower()))
+	var pos: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
+	var env_size: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
+	var hslots: Dictionary = lm.get("hydraulic_slots", {}) if (lm.get("hydraulic_slots", null) is Dictionary) else {}
+	var lift_y: float = 0.0 if (_relief_v5_active and V05_LOCKED_LANDMARK_IDS.has(lid)) else _get_coplanar_lift_y(pos)
+	var xform: Transform3D = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, lift_y, 0.0))
+
+	var hres: Dictionary = effective_hydrator.hydrate_asset(
+		entry_id,
+		_landmarks_root,
+		xform,
+		{
+			"node_name": "%s_%s" % [lid, entry_id],
+			"fallback_size": env_size,
+			"collision": true,
+			"fluid_containers": hslots.get("fluidContainers", []),
+			"fluid_sources": hslots.get("fluidSources", []),
+			"hydro_rotors": hslots.get("hydroRotors", []),
+			"kinetic_parts": lm.get("kinetic_parts", []),
+		}
+	)
+	_record_hydrated_placement(hres, source_counts, true, true, str(lm.get("zone_id", "")))
+	var lnode: Node3D = hres.get("node", null) as Node3D
+	_landmarks_map[lid] = {
+		"id": lid,
+		"entry_id": entry_id,
+		"name_en": str(lm.get("name_en", lid)),
+		"name_zh": str(lm.get("name_zh", lid)),
+		"zone_id": str(lm.get("zone_id", "")),
+		"tier_id": str(lm.get("tier_id", "")),
+		"pos": pos,
+		"render_lift_y": lift_y,
+		"envelope_m": env_size,
+		"bounds": hres.get("bounds", AABB()),
+		"kits": lm.get("kits", []),
+		"interior_depth": str(lm.get("interior_depth", "PARTIAL_INTERIOR")),
+		"hydrated_from": str(hres.get("hydrated_from", "fallback")),
+		"node": lnode,
+		"active_ring": 0,
+		"monumental": true,
+	}
+
+
+func _hydrate_single_kit_placement(k: Dictionary, effective_hydrator: SeedAssetHydrator, source_counts: Dictionary, kit_ids_present: Dictionary) -> void:
+	var kid: String = str(k.get("kit_id", ""))
+	var entry_id: String = str(k.get("entry_id", ""))
+	var pos: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
+	var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
+	var sz: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
+	var lift_y: float = _get_coplanar_lift_y(pos)
+	var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
+	var is_citadel_monumental: bool = MONUMENTAL_KIT_IDS.has(kid)
+
+	var hres: Dictionary = effective_hydrator.hydrate_asset(
+		entry_id,
+		_kit_root,
+		xform,
+		{
+			"node_name": str(k.get("id", entry_id)),
+			"fallback_size": sz,
+			"collision": true,
+		}
+	)
+	_record_hydrated_placement(hres, source_counts, true, is_citadel_monumental, _resolve_zone_for_pos(pos))
+	if not kid.is_empty():
+		kit_ids_present[kid] = int(kit_ids_present.get(kid, 0)) + 1
+
+
+func _hydrate_single_v1_building(b: Dictionary, effective_hydrator: SeedAssetHydrator, source_counts: Dictionary) -> void:
+	var entry_id: String = str(b.get("entry_id", ""))
+	var pos: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
+	var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
+	var sz: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
+	var lift_y: float = _get_coplanar_lift_y(pos)
+	var xform: Transform3D = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, lift_y, 0.0))
+
+	var extra_kinetics: Array = []
+	var role: String = str(b.get("role", ""))
+	if role in ["tavern", "smithy", "mill_estate", "bakery", "guild_hall"]:
+		extra_kinetics.append({
+			"id": "kp_sign_vane_%s" % str(b.get("id", entry_id)),
+			"mode": "oscillate",
+			"axis": [0.0, 0.0, 1.0],
+			"pivot": [0.0, sz.y * 0.72, sz.z * 0.52],
+			"amplitudeRad": 0.12,
+			"speedRadPerSec": 1.6,
+		})
+
+	var hres: Dictionary = effective_hydrator.hydrate_asset(
+		entry_id,
+		_buildings_root,
+		xform,
+		{
+			"node_name": str(b.get("id", entry_id)),
+			"fallback_size": sz,
+			"collision": true,
+			"kinetic_parts": extra_kinetics,
+		}
+	)
+	_record_hydrated_placement(hres, source_counts, true, false, _resolve_zone_for_pos(pos))
+
+
+func has_pending_deferred_build() -> bool:
+	return _deferred_build_active
+
+
+func get_deferred_build_stage() -> String:
+	return _deferred_stage
+
+
+func flush_deferred_build() -> void:
+	while _deferred_build_active:
+		step_deferred_build(100000.0)
+
+
+func step_deferred_build(budget_ms: float = 5.0) -> Dictionary:
+	if not _deferred_build_active:
+		return {"done": true, "stage": "done", "elapsed_ms": 0.0}
+	var t0: int = Time.get_ticks_usec()
+	var budget_us: int = maxi(500, int(budget_ms * 1000.0))
+	var eff_hyd: SeedAssetHydrator = _deferred_ctx.get("hydrator", null) as SeedAssetHydrator
+	var plan: Dictionary = _deferred_ctx.get("plan", {}) as Dictionary
+	var src_counts: Dictionary = _deferred_ctx.get("source_counts", {}) as Dictionary
+	var kit_ids: Dictionary = _deferred_ctx.get("kit_ids_present", {}) as Dictionary
+	var comp_excl: Array[Dictionary] = _deferred_ctx.get("composer_exclusions", []) as Array[Dictionary]
+	var comp_occ: Array[Dictionary] = _deferred_ctx.get("composer_occupied", []) as Array[Dictionary]
+
+	while _deferred_build_active:
+		var st_t0: int = Time.get_ticks_usec()
+		var cur_st: String = _deferred_stage
+		match _deferred_stage:
+			"pilot_v5":
+				var enriched_sol: Dictionary = _deferred_ctx.get("enriched_v5_solution", {}) as Dictionary
+				var p_stats: Dictionary = {}
+				var u_clrs: Array = []
+				if _relief_v5_active:
+					if not _v6_skip_legacy_mountain_city_patch:
+						_mountain_city_patch = SeedMountainCity.build_city_patch(
+							enriched_sol,
+							eff_hyd,
+							{"node_name": "MountainCityPatch"}
+						)
+						if _mountain_city_patch != null:
+							add_child(_mountain_city_patch)
+							p_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
+							u_clrs = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
+							enriched_sol["underpass_clearances"] = u_clrs
+					else:
+						_pilot_v5_plinths_root = _build_pilot_v5_plinths_group(enriched_sol)
+						if _pilot_v5_plinths_root != null:
+							add_child(_pilot_v5_plinths_root)
+							p_stats = (_pilot_v5_plinths_root.get_meta("stats", {}) as Dictionary).duplicate(true)
+					var pb_stats: Dictionary = _place_relief_v5_pilot_buildings(enriched_sol, eff_hyd, src_counts)
+					enriched_sol.erase("plinth_geometries")
+					_relief_v5_city_solution.erase("plinth_geometries")
+					_deferred_ctx["patch_stats"] = p_stats
+					_deferred_ctx["pilot_buildings_stats"] = pb_stats
+					_deferred_ctx["v5_underpass_clearances"] = u_clrs
+					var sup_cb: Callable = _deferred_ctx.get("v5_support_cb", Callable()) as Callable
+					if _hydromill_composer != null and is_instance_valid(_hydromill_composer):
+						_hydromill_composer.configure_relief_v5(_relief_v5_plan, enriched_sol, sup_cb)
+					if _city_dresser != null and is_instance_valid(_city_dresser):
+						_city_dresser.configure_relief_v5(_relief_v5_plan, enriched_sol, sup_cb)
+				_deferred_stage = "hydromill_slice"
+			"hydromill_slice":
+				if _hydromill_composer != null and is_instance_valid(_hydromill_composer):
+					var sw_root: Node3D = _deferred_ctx.get("slice_world_root", self) as Node3D
+					var s_stats: Dictionary = _hydromill_composer.compose_slice(sw_root, eff_hyd, self)
+					for si_raw: Variant in _hydromill_composer.get_interactables():
+						_interactables.append(si_raw)
+					for sf_raw: Variant in _hydromill_composer.get_fluid_basins():
+						_fluid_basins.append(sf_raw)
+					comp_excl = _hydromill_composer.get_active_framing_building_exclusions()
+					comp_occ = []
+					for cp: Dictionary in _hydromill_composer.get_placed_props():
+						comp_occ.append({"pos": cp["pos"], "radius": 1.45})
+					for ct: Dictionary in _hydromill_composer.get_placed_trees():
+						comp_occ.append({"pos": ct["pos"], "radius": 1.85})
+					_deferred_ctx["composer_exclusions"] = comp_excl
+					_deferred_ctx["composer_occupied"] = comp_occ
+					_deferred_ctx["slice_stats"] = s_stats
+				_deferred_stage = "outer_placements"
+			"outer_placements":
+				var total_outer: int = _deferred_outer_landmarks.size() + _deferred_outer_kits.size() + _deferred_outer_v1.size()
+				var done_in_slice: int = 0
+				while _deferred_placement_cursor < total_outer:
+					var idx: int = _deferred_placement_cursor
+					_deferred_placement_cursor += 1
+					if idx < _deferred_outer_landmarks.size():
+						_hydrate_single_landmark(_deferred_outer_landmarks[idx] as Dictionary, eff_hyd, src_counts)
+					elif idx < _deferred_outer_landmarks.size() + _deferred_outer_kits.size():
+						var ki: int = idx - _deferred_outer_landmarks.size()
+						_hydrate_single_kit_placement(_deferred_outer_kits[ki] as Dictionary, eff_hyd, src_counts, kit_ids)
+					else:
+						var vi: int = idx - _deferred_outer_landmarks.size() - _deferred_outer_kits.size()
+						_hydrate_single_v1_building(_deferred_outer_v1[vi] as Dictionary, eff_hyd, src_counts)
+						_deferred_ctx["v1_hydrated_count"] = int(_deferred_ctx.get("v1_hydrated_count", 0)) + 1
+					done_in_slice += 1
+					if Time.get_ticks_usec() - t0 >= budget_us and done_in_slice >= 8:
+						return {"done": false, "stage": _deferred_stage, "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+				_deferred_outer_landmarks.clear()
+				_deferred_outer_kits.clear()
+				_deferred_outer_v1.clear()
+				_deferred_stage = "border_corridors"
+			"border_corridors":
+				_border_corridor_stats = _build_border_corridor_dressing(
+					eff_hyd,
+					plan,
+					_connectors_cache,
+					_terraces_cache,
+					comp_excl,
+					comp_occ,
+					_deferred_ctx.get("terrain_stats", {}) as Dictionary
+				)
+				for bp: Dictionary in _border_placed_props:
+					comp_occ.append({"pos": bp["pos"], "radius": maxf(float(bp.get("footprint_radius", 1.35)), 1.2)})
+				_deferred_stage = "city_dresser"
+			"city_dresser":
+				var dressing_stats: Dictionary = {}
+				if _city_dresser != null and is_instance_valid(_city_dresser):
+					dressing_stats = _city_dresser.dress_capital(
+						eff_hyd,
+						plan,
+						_landmarks_map,
+						_terraces_cache,
+						_connectors_cache,
+						comp_excl,
+						comp_occ
+					)
+					for di_raw: Variant in _city_dresser.get_interactables():
+						_interactables.append(di_raw)
+					for df_raw: Variant in _city_dresser.get_fluid_basins():
+						_fluid_basins.append(df_raw)
+					var grammar_dresser: SeedPropDresser = _city_dresser.get_grammar_dresser() if _city_dresser.has_method("get_grammar_dresser") else null
+					if grammar_dresser != null and is_instance_valid(grammar_dresser):
+						register_precinct_interactables(grammar_dresser.get_interactables())
+						for gfc_raw: Variant in grammar_dresser.get_dry_fluid_containers():
+							if gfc_raw is Dictionary:
+								_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
+				_deferred_ctx["dressing_stats"] = dressing_stats
+				_deferred_stage = "street_relief_prep"
+			"street_relief_prep":
+				var dstats: Dictionary = _deferred_ctx.get("dressing_stats", {}) as Dictionary
+				_prepare_live_urban_street_relief(plan, dstats)
+				_dispatch_live_urban_street_relief_workers()
+				_deferred_stage = "street_relief_wait"
+			"street_relief_wait":
+				if _deferred_street_worker_gid != -1:
+					if budget_ms >= 50000.0:
+						WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+						_deferred_street_worker_gid = -1
+					elif WorkerThreadPool.is_group_task_completed(_deferred_street_worker_gid):
+						WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+						_deferred_street_worker_gid = -1
+					else:
+						return {"done": false, "stage": _deferred_stage, "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+				_deferred_stage = "street_relief_corridor"
+			"street_relief_corridor":
+				while _deferred_street_corridor_cursor < _deferred_street_corridors.size():
+					_mount_live_urban_street_corridor(_deferred_street_corridor_cursor)
+					_deferred_street_corridor_cursor += 1
+					if _deferred_street_corridor_cursor < _deferred_street_corridors.size() and Time.get_ticks_usec() - t0 >= budget_us:
+						return {"done": false, "stage": _deferred_stage, "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+				_live_urban_street_relief_metrics = _finalize_live_urban_street_relief()
+				_index_wilderness_postroad_chunks()
+				_deferred_stage = "shadow_lod"
+			"shadow_lod":
+				_build_world_stream_shadow_lod_index()
+				var pspawn: Vector3 = _deferred_ctx.get("player_spawn", Vector3(-324.0, 34.0, -468.0)) as Vector3
+				var qtier: String = str(_deferred_ctx.get("quality_tier", _active_quality_tier))
+				update_streaming(pspawn, qtier, 0.0)
+				_refresh_layout_stats_after_deferred_build()
+				if _deferred_street_worker_gid != -1:
+					WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+					_deferred_street_worker_gid = -1
+				_deferred_street_worker_results.clear()
+				_deferred_street_height_table.clear()
+				_deferred_build_active = false
+				_deferred_stage = "done"
+				_deferred_ctx.clear()
+				if OS.get_environment("SEED_BOOT_PROFILE") == "1":
+					print("BOOT_2G_DEF stage=%s ms=%.1f" % [cur_st, float(Time.get_ticks_usec() - st_t0) / 1000.0])
+				return {"done": true, "stage": "done", "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+			_:
+				if _deferred_street_worker_gid != -1:
+					WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+					_deferred_street_worker_gid = -1
+				_deferred_street_worker_results.clear()
+				_deferred_street_height_table.clear()
+				_deferred_build_active = false
+				_deferred_stage = "done"
+				_deferred_ctx.clear()
+				if OS.get_environment("SEED_BOOT_PROFILE") == "1":
+					print("BOOT_2G_DEF stage=%s ms=%.1f" % [cur_st, float(Time.get_ticks_usec() - st_t0) / 1000.0])
+				return {"done": true, "stage": "done", "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+
+		if OS.get_environment("SEED_BOOT_PROFILE") == "1":
+			print("BOOT_2G_DEF stage=%s ms=%.1f" % [cur_st, float(Time.get_ticks_usec() - st_t0) / 1000.0])
+		if Time.get_ticks_usec() - t0 >= budget_us:
+			return {"done": false, "stage": _deferred_stage, "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+
+	return {"done": true, "stage": "done", "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
+
+
+func _refresh_layout_stats_after_deferred_build() -> void:
+	if _last_layout.is_empty():
+		return
+	var dressing_stats: Dictionary = _deferred_ctx.get("dressing_stats", {}) as Dictionary
+	var slice_stats: Dictionary = _deferred_ctx.get("slice_stats", {}) as Dictionary
+	var src_counts: Dictionary = _deferred_ctx.get("source_counts", {}) as Dictionary
+	var kit_ids: Dictionary = _deferred_ctx.get("kit_ids_present", {}) as Dictionary
+	var v1_cnt: int = int(_deferred_ctx.get("v1_hydrated_count", 0))
+	var props_cnt: int = int(_deferred_ctx.get("props_count", 0))
+	var border_prop_total: int = int(_border_corridor_stats.get("total_placed", 0))
+	var patch_stats: Dictionary = _deferred_ctx.get("patch_stats", {}) as Dictionary
+	var pilot_buildings_stats: Dictionary = _deferred_ctx.get("pilot_buildings_stats", {}) as Dictionary
+	var v5_underpass_clearances: Array = _deferred_ctx.get("v5_underpass_clearances", []) as Array
+	if _relief_v5_active and not _relief_v5_city_stats.is_empty():
+		_relief_v5_city_stats["mountain_city_patch_mounted"] = _mountain_city_patch != null
+		_relief_v5_city_stats["pilot_v5_plinths_mounted"] = _pilot_v5_plinths_root != null
+		_relief_v5_city_stats["plinth_count"] = int(patch_stats.get("plinth_count", 0))
+		_relief_v5_city_stats["retaining_run_count"] = int(patch_stats.get("retaining_wall_count", patch_stats.get("retaining_run_count", 0)))
+		_relief_v5_city_stats["street_edge_count"] = int(patch_stats.get("street_edge_count", 0))
+		_relief_v5_city_stats["bridge_edge_count"] = int(patch_stats.get("bridge_edge_count", 0))
+		_relief_v5_city_stats["underpass_clearance_count"] = v5_underpass_clearances.size()
+		_relief_v5_city_stats["mountain_city_patch_stats"] = patch_stats.duplicate(true)
+		_relief_v5_city_stats["pilot_building_count"] = int(pilot_buildings_stats.get("placed_count", 0))
+		_relief_v5_city_stats["pilot_locked_count"] = int(pilot_buildings_stats.get("locked_count", 0))
+		_relief_v5_city_stats["pilot_fallback_count"] = int(pilot_buildings_stats.get("fallback_count", 0))
+		_relief_v5_city_stats["pilot_verified_count"] = int(pilot_buildings_stats.get("verified_count", 0))
+		_relief_v5_city_stats["pilot_unverified_count"] = int(pilot_buildings_stats.get("unverified_count", 0))
+		_relief_v5_city_stats["pilot_unclosed_bearing_chains"] = int(pilot_buildings_stats.get("unclosed_bearing_chains", 0))
+		_relief_v5_city_stats["pilot_failing_placement_ids"] = (pilot_buildings_stats.get("failing_placement_ids", []) as Array).duplicate()
+		_relief_v5_city_stats["distinct_pilot_tier_count"] = int(pilot_buildings_stats.get("distinct_tier_count", 0))
+		_relief_v5_city_stats["distinct_pilot_elevations_m"] = (pilot_buildings_stats.get("distinct_elevations_m", []) as Array).duplicate()
+		_relief_v5_city_stats["pilot_elevation_min_m"] = float(pilot_buildings_stats.get("min_elevation_m", 0.0))
+		_relief_v5_city_stats["pilot_elevation_max_m"] = float(pilot_buildings_stats.get("max_elevation_m", 0.0))
+		_relief_v5_city_stats["pilot_elevation_p10_m"] = float(pilot_buildings_stats.get("p10_elevation_m", 0.0))
+		_relief_v5_city_stats["pilot_elevation_p90_m"] = float(pilot_buildings_stats.get("p90_elevation_m", 0.0))
+		_relief_v5_city_stats["pilot_elevation_p90_minus_p10_m"] = float(pilot_buildings_stats.get("p90_minus_p10_m", 0.0))
+		_relief_v5_city_stats["max_building_gap_mm"] = float(pilot_buildings_stats.get("max_gap_mm", 0.0))
+		_relief_v5_city_stats["max_plinth_gap_m"] = maxf(float(patch_stats.get("max_plinth_gap_m", 0.0)), float(pilot_buildings_stats.get("max_support_gap_m", 0.0)))
+		_relief_v5_city_stats["skipped_rejected_plinths"] = int(patch_stats.get("skipped_rejected_plinths", 0))
+		_relief_v5_city_stats["hydromill_slice_v5"] = slice_stats.duplicate(true)
+		_relief_v5_city_stats["city_dresser_v5"] = {
+			"v05_regrounded_props": int(dressing_stats.get("v05_regrounded_props", 0)),
+			"v05_skipped_cut_props": int(dressing_stats.get("v05_skipped_cut_props", 0)),
+			"v05_max_grounding_gap_mm": float(dressing_stats.get("v05_max_grounding_gap_mm", 0.0)),
+			"building_overlap_count": int(dressing_stats.get("building_overlap_count", 0)),
+		}
+	var st_v: Variant = _last_layout.get("stats", {})
+	if st_v is Dictionary:
+		var st_d: Dictionary = st_v as Dictionary
+		st_d["landmark_count"] = _landmarks_map.size()
+		st_d["unique_kit_types"] = kit_ids.size()
+		st_d["v1_building_count"] = v1_cnt
+		st_d["pilot_v5_building_count"] = int(pilot_buildings_stats.get("placed_count", 0))
+		st_d["dressed_prop_count"] = int(dressing_stats.get("total_props", 0))
+		st_d["border_corridor_prop_count"] = border_prop_total
+		st_d["slice_curated_prop_count"] = int(slice_stats.get("curated_prop_count", 0))
+		st_d["hydromill_slice_total_props"] = int(dressing_stats.get("hydromill_slice_props", 0)) + int(slice_stats.get("curated_prop_count", 0))
+		st_d["prop_count"] = props_cnt + int(dressing_stats.get("total_props", 0)) + int(slice_stats.get("curated_prop_count", 0)) + border_prop_total
+		st_d["city_dressing"] = dressing_stats.duplicate(true)
+		st_d["hydromill_slice"] = slice_stats.duplicate(true)
+		st_d["border_corridors"] = _border_corridor_stats.duplicate(true)
+		st_d["district_streaming"] = get_streaming_metrics()
+		st_d["fluid_basin_count"] = _fluid_basins.size()
+		st_d["interactable_count"] = _interactables.size()
+		st_d["precinct_interactable_count"] = _precinct_interactables.size()
+		st_d["kinetic_part_count"] = _kinetic_parts.size()
+		st_d["hydrated_sources"] = src_counts.duplicate(true)
+		st_d["hlod_stats"] = _hlod.get_lod_stats() if _hlod != null else {}
+		st_d["relief_v5"] = _relief_v5_city_stats.duplicate(true)
+		st_d["live_urban_street_relief"] = _live_urban_street_relief_metrics.duplicate(true)
+		st_d["live_postroad_relief"] = _live_postroad_relief_metrics.duplicate(true)
+	_last_layout["hydromill_slice"] = slice_stats.duplicate(true)
+	_last_layout["city_dressing"] = dressing_stats.duplicate(true)
+	_last_layout["border_corridors"] = _border_corridor_stats.duplicate(true)
+	_last_layout["district_streaming"] = get_streaming_metrics()
+	_last_layout["relief_v5"] = _relief_v5_city_stats.duplicate(true)
+	_last_layout["live_urban_street_relief"] = _live_urban_street_relief_metrics.duplicate(true)
+	_last_layout["live_postroad_relief"] = _live_postroad_relief_metrics.duplicate(true)
 
 
 func update_around(player_pos: Vector3, quality_tier: String = "", delta: float = 0.0) -> Dictionary:
@@ -1415,8 +2167,7 @@ func _build_terraced_terrain(
 	terrain_body.name = "CapitalTerraceBody"
 	_terrain_root.add_child(terrain_body)
 
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := FastTerrainMeshBuf.new(262144, 393216)
 
 	var exclusions: Array[Dictionary] = _collect_paving_exclusion_rects(plan, connectors)
 	var vegetation_exclusions: Array[Dictionary] = []
@@ -1596,14 +2347,26 @@ func _build_terraced_terrain(
 	# rhythmic buttressed bays (<= 5.2m <= 6.0m), multi-tier terraced setbacks & planters for
 	# every exposed drop > 3.8m, passable ground vaulted arcades (>= 2.2m clear headroom),
 	# street-level infill alcoves, dry weep drains, integrated stairs & unified collision.
+	var prof_tt: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t_tt_0: int = Time.get_ticks_usec()
 	var border_arch: Dictionary = _append_adjacent_border_retaining_masonry(st, terraces, terrain_body, connectors)
+	var t_tt_1: int = Time.get_ticks_usec()
 	retaining_stair_count += int(border_arch.get("retaining_stairs", 0))
 	border_buttress_count += int(border_arch.get("buttresses", 0))
 	_last_retaining_audit = border_arch.duplicate(true)
 
-	st.generate_normals()
-	st.index()
-	var terrain_mesh: ArrayMesh = st.commit()
+	var t_tt_2: int = Time.get_ticks_usec()
+	var terrain_mesh: ArrayMesh = st.commit_array_mesh()
+	var t_tt_4: int = Time.get_ticks_usec()
+	if prof_tt:
+		var vcnt: int = terrain_mesh.surface_get_array_len(0) if terrain_mesh.get_surface_count() > 0 else 0
+		var icnt: int = terrain_mesh.surface_get_array_index_len(0) if terrain_mesh.get_surface_count() > 0 else 0
+		print("BOOT_2G_TERRAIN_SUB border_ret=%.1fms normals=0.0ms index=0.0ms commit=%.1fms verts=%d idxs=%d" % [
+			float(t_tt_1 - t_tt_0) / 1000.0,
+			float(t_tt_4 - t_tt_2) / 1000.0,
+			vcnt,
+			icnt,
+		])
 	var terrain_mi: MeshInstance3D = MeshInstance3D.new()
 	terrain_mi.name = "CapitalTerraceMesh"
 	terrain_mi.mesh = terrain_mesh
@@ -1681,7 +2444,7 @@ func _resolve_terrace_shader_mat_id(t: Dictionary) -> float:
 
 
 func _append_hydro_canal_masonry(
-	st: SurfaceTool,
+	st: FastTerrainMeshBuf,
 	terrain_body: StaticBody3D,
 	x_min: float,
 	x_max: float,
@@ -1810,7 +2573,7 @@ func _point_in_exclusion(px: float, pz: float, py: float, exclusions: Array[Dict
 
 
 func _append_terrace_paving_and_accents(
-	st: SurfaceTool,
+	st: FastTerrainMeshBuf,
 	t: Dictionary,
 	all_terraces: Array,
 	exclusions: Array[Dictionary],
@@ -1969,7 +2732,7 @@ func _has_higher_or_equal_terrace(px: float, pz: float, ref_y: float, all_terrac
 
 
 func _append_flat_inlay_quad(
-	st: SurfaceTool,
+	st: FastTerrainMeshBuf,
 	x0: float,
 	x1: float,
 	z0: float,
@@ -1980,62 +2743,22 @@ func _append_flat_inlay_quad(
 ) -> void:
 	if x1 <= x0 + 0.05 or z1 <= z0 + 0.05:
 		return
-	var p011: Vector3 = Vector3(x0, y, z1)
-	var p111: Vector3 = Vector3(x1, y, z1)
-	var p110: Vector3 = Vector3(x1, y, z0)
-	var p010: Vector3 = Vector3(x0, y, z0)
-	_emit_quad(st, p011, p111, p110, p010, col, uv_tag)
+	st.push_quad_n(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), Vector3.UP, col, uv_tag)
 
 
-func _append_terrace_box(st: SurfaceTool, center: Vector3, size: Vector3, top_col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
-	_append_oriented_box(st, Transform3D(Basis.IDENTITY, center), size, top_col, uv_tag)
+func _append_terrace_box(st: FastTerrainMeshBuf, center: Vector3, size: Vector3, top_col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
+	st.push_aabb_box(center, size, top_col, uv_tag)
 
 
-func _append_oriented_box(st: SurfaceTool, xform: Transform3D, size: Vector3, top_col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
-	var h: Vector3 = size * 0.5
-	var p000: Vector3 = xform * Vector3(-h.x, -h.y, -h.z)
-	var p001: Vector3 = xform * Vector3(-h.x, -h.y, h.z)
-	var p010: Vector3 = xform * Vector3(-h.x, h.y, -h.z)
-	var p011: Vector3 = xform * Vector3(-h.x, h.y, h.z)
-	var p100: Vector3 = xform * Vector3(h.x, -h.y, -h.z)
-	var p101: Vector3 = xform * Vector3(h.x, -h.y, h.z)
-	var p110: Vector3 = xform * Vector3(h.x, h.y, -h.z)
-	var p111: Vector3 = xform * Vector3(h.x, h.y, h.z)
-
-	var wall_col: Color = top_col.darkened(0.06)
-	var dark_wall: Color = top_col.darkened(0.11)
-
-	_emit_quad(st, p011, p111, p110, p010, top_col, uv_tag)
-	_emit_quad(st, p000, p100, p101, p001, dark_wall, uv_tag)
-	_emit_quad(st, p001, p101, p111, p011, wall_col, uv_tag)
-	_emit_quad(st, p100, p000, p010, p110, dark_wall, uv_tag)
-	_emit_quad(st, p101, p100, p110, p111, wall_col.darkened(0.05), uv_tag)
-	_emit_quad(st, p000, p001, p011, p010, dark_wall, uv_tag)
+func _append_oriented_box(st: FastTerrainMeshBuf, xform: Transform3D, size: Vector3, top_col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
+	st.push_oriented_box(xform, size, top_col, uv_tag)
 
 
-func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
-	# Clockwise front-face winding + flat shading (-1 smooth group) for crisp Godot 4 outward normals.
-	st.set_smooth_group(-1)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(a)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(c)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(b)
-
-	st.set_smooth_group(-1)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(a)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(d)
-	st.set_uv(uv_tag)
-	st.set_color(col)
-	st.add_vertex(c)
+func _emit_quad(st: FastTerrainMeshBuf, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, uv_tag: Vector2 = Vector2.ZERO) -> void:
+	var nrm: Vector3 = (b - a).cross(c - a)
+	var nlen: float = nrm.length()
+	nrm = (nrm / nlen) if nlen > 1e-8 else Vector3.UP
+	st.push_quad_n(a, b, c, d, nrm, col, uv_tag)
 
 
 func _vec3_from_array(raw: Variant) -> Vector3:
@@ -2101,7 +2824,7 @@ func _resolve_zone_for_pos(pos: Vector3) -> String:
 
 
 func _append_corridor_retaining_stairs_and_piers(
-	st: SurfaceTool,
+	st: FastTerrainMeshBuf,
 	c: Dictionary,
 	p_from: Vector3,
 	p_to: Vector3,
@@ -2291,11 +3014,30 @@ func _point_in_connector_corridor(connectors: Array, sx: float, sz: float, pad_m
 
 
 func _append_adjacent_border_retaining_masonry(
-	st: SurfaceTool,
+	st: FastTerrainMeshBuf,
 	terraces: Array,
 	terrain_body: StaticBody3D = null,
 	connectors: Array = []
 ) -> Dictionary:
+	var pre_conn: Array[Dictionary] = []
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var pf: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var pt: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var a2 := Vector2(pf.x, pf.z)
+		var b2 := Vector2(pt.x, pt.z)
+		var ab2: Vector2 = b2 - a2
+		var l2: float = ab2.length_squared()
+		if l2 < 1e-4:
+			continue
+		var hw: float = float(c.get("width_m", 10.0)) * 0.5 + 2.0
+		pre_conn.append({
+			"a": a2, "ab": ab2, "inv_l2": 1.0 / l2, "hw_sq": hw * hw,
+			"min_x": minf(a2.x, b2.x) - hw, "max_x": maxf(a2.x, b2.x) + hw,
+			"min_z": minf(a2.y, b2.y) - hw, "max_z": maxf(a2.y, b2.y) + hw,
+		})
 	var retaining_stairs: int = 0
 	var buttresses: int = 0
 	var articulated_edge_count: int = 0
@@ -2381,8 +3123,16 @@ func _append_adjacent_border_retaining_masonry(
 				var skip_bay: bool = false
 				if _relief_v5_active and _v5_point_in_cut_polygons(bmid.x, bmid.y, 1.5):
 					skip_bay = true
-				elif _point_in_connector_corridor(connectors, bmid.x, bmid.y, 2.0):
-					skip_bay = true
+				else:
+					for pc: Dictionary in pre_conn:
+						if bmid.x < float(pc["min_x"]) or bmid.x > float(pc["max_x"]) or bmid.y < float(pc["min_z"]) or bmid.y > float(pc["max_z"]):
+							continue
+						var ca: Vector2 = pc["a"] as Vector2
+						var cab: Vector2 = pc["ab"] as Vector2
+						var ct: float = clampf((bmid - ca).dot(cab) * float(pc["inv_l2"]), 0.0, 1.0)
+						if bmid.distance_squared_to(ca + cab * ct) <= float(pc["hw_sq"]):
+							skip_bay = true
+							break
 
 				var adj_y: float = _query_adjacent_terrace_top_y(terraces, tid, probe_out.x, probe_out.y, fallback_low)
 				var exposed_drop: float = top_y - adj_y
@@ -3841,9 +4591,9 @@ func _collect_stream_shadow_lod_records(
 ) -> void:
 	var cur_xf: Transform3D = acc_xf
 	var is_mon: bool = monumental_inherited or bool(node.get_meta("hlod_monumental", false))
-	var is_sky_prot: bool = skyline_protected_inherited or MegacityHlod.is_skyline_protected_landmark(node)
+	var is_sky_prot: bool = skyline_protected_inherited or (kind_s == "landmark" and MegacityHlod.is_skyline_protected_landmark(node))
 	var has_baked_lods: bool = has_baked_lods_inherited
-	if not has_baked_lods and node.has_meta("lod_nodes"):
+	if not has_baked_lods and (kind_s == "building" or kind_s == "landmark" or kind_s == "kit") and node.has_meta("lod_nodes"):
 		var lm: Variant = node.get_meta("lod_nodes")
 		if lm is Dictionary:
 			var l1: Variant = (lm as Dictionary).get(1, [])
@@ -3908,13 +4658,10 @@ func _collect_stream_shadow_lod_records(
 			if (not has_baked_lods) and (not is_sky_prot) and (sub_kind == "building" or sub_kind == "landmark" or sub_kind == "kit"):
 				var src_tris: int = _estimate_stream_mesh_tris(mi.mesh)
 				if src_tris > 5500:
-					var lod0_m: Mesh = mi.mesh
-					var lod1_m: Mesh = _get_or_build_stream_decimated_mesh(lod0_m, 0.90) if src_tris > 18000 else lod0_m
-					var lod2_m: Mesh = _get_or_build_stream_decimated_mesh(lod0_m, 1.45)
-					if lod2_m != lod0_m or lod1_m != lod0_m:
-						rec["swap_mesh_lod0"] = lod0_m
-						rec["swap_mesh_lod1"] = lod1_m
-						rec["swap_mesh_lod2"] = lod2_m
+					rec["swap_mesh_lod0"] = mi.mesh
+					rec["swap_src_tris"] = src_tris
+					rec["swap_mesh_lod1"] = null
+					rec["swap_mesh_lod2"] = null
 			_shadow_lod_records.append(rec)
 
 	for ch: Node in node.get_children():
@@ -4093,11 +4840,28 @@ func _update_world_stream_shadow_and_lod_budget(
 			var smi: MeshInstance3D = gi as MeshInstance3D
 			var sd0: float = float(hlod_d[0]) * 1.4
 			var sd1: float = float(hlod_d[1])
-			var target_sm: Mesh = rec["swap_mesh_lod0"] as Mesh
+			var lod0_sm: Mesh = rec["swap_mesh_lod0"] as Mesh
+			var target_sm: Mesh = lod0_sm
 			if dist_m > sd1:
-				target_sm = rec["swap_mesh_lod2"] as Mesh
+				var lod2_sm: Mesh = rec.get("swap_mesh_lod2", null) as Mesh
+				if lod2_sm == null and lod0_sm != null:
+					var base_for_l2: Mesh = rec.get("swap_mesh_lod1", null) as Mesh
+					if base_for_l2 == null:
+						base_for_l2 = lod0_sm
+					lod2_sm = _get_or_build_stream_decimated_mesh(base_for_l2, 1.45)
+					if lod2_sm == null:
+						lod2_sm = lod0_sm
+					rec["swap_mesh_lod2"] = lod2_sm
+				target_sm = lod2_sm
 			elif dist_m > sd0:
-				target_sm = rec["swap_mesh_lod1"] as Mesh
+				var lod1_sm: Mesh = rec.get("swap_mesh_lod1", null) as Mesh
+				if lod1_sm == null and lod0_sm != null:
+					var src_t: int = int(rec.get("swap_src_tris", 0))
+					lod1_sm = _get_or_build_stream_decimated_mesh(lod0_sm, 0.90) if src_t > 18000 else lod0_sm
+					if lod1_sm == null:
+						lod1_sm = lod0_sm
+					rec["swap_mesh_lod1"] = lod1_sm
+				target_sm = lod1_sm
 			if target_sm != null and smi.mesh != target_sm:
 				smi.mesh = target_sm
 
@@ -4453,15 +5217,16 @@ func _apply_legacy_connector_cuts(
 
 
 func _build_enriched_relief_v5_solution() -> Dictionary:
-	var sol: Dictionary = _relief_v5_city_solution.duplicate(true)
-	if not sol.has("streets") or not (sol["streets"] is Dictionary):
-		sol["streets"] = {}
-	var streets: Dictionary = sol["streets"] as Dictionary
+	var sol: Dictionary = _relief_v5_city_solution.duplicate(false)
+	var streets: Dictionary = {}
+	if sol.has("streets") and sol["streets"] is Dictionary:
+		streets = (sol["streets"] as Dictionary).duplicate(false)
+	sol["streets"] = streets
 
 	# Collect cliffEdges[].passageways from plan_dict so SeedStreetBuilder aligns hollow vaulted bridges
 	var passages: Array = []
 	if streets.has("passages") and streets["passages"] is Array:
-		passages = (streets["passages"] as Array).duplicate(true)
+		passages = (streets["passages"] as Array).duplicate(false)
 	if passages.is_empty():
 		var cliff_edges: Variant = _relief_v5_plan.get("cliffEdges", [])
 		if cliff_edges is Array:
@@ -4472,16 +5237,16 @@ func _build_enriched_relief_v5_solution() -> Dictionary:
 				if pws is Array:
 					for pw_raw: Variant in (pws as Array):
 						if pw_raw is Dictionary:
-							passages.append((pw_raw as Dictionary).duplicate(true))
+							passages.append(pw_raw)
 	if not passages.is_empty():
 		streets["passages"] = passages
 
 	if not sol.has("buildingBindings") and _relief_v5_plan.has("buildingBindings"):
-		sol["buildingBindings"] = (_relief_v5_plan["buildingBindings"] as Array).duplicate(true)
+		sol["buildingBindings"] = _relief_v5_plan["buildingBindings"]
 	if not sol.has("protectedVolumes") and _relief_v5_plan.has("protectedVolumes"):
-		sol["protectedVolumes"] = (_relief_v5_plan["protectedVolumes"] as Array).duplicate(true)
+		sol["protectedVolumes"] = _relief_v5_plan["protectedVolumes"]
 	if not sol.has("legacyTerraceCuts") and _relief_v5_plan.has("legacyTerraceCuts"):
-		sol["legacyTerraceCuts"] = (_relief_v5_plan["legacyTerraceCuts"] as Array).duplicate(true)
+		sol["legacyTerraceCuts"] = _relief_v5_plan["legacyTerraceCuts"]
 	return sol
 
 
@@ -5466,9 +6231,14 @@ func _ensure_v6_street_relief_material() -> ShaderMaterial:
 		if sh != null:
 			mat.shader = sh
 	if _v6_surface_loader == null:
-		var sl: RefCounted = SurfaceArrayLoaderScript.new()
-		sl.call("load_strict")
-		_v6_surface_loader = sl
+		if _shared_v6_surface_loader != null and bool(_shared_v6_surface_loader.call("is_ready")):
+			_v6_surface_loader = _shared_v6_surface_loader
+		else:
+			var sl: RefCounted = SurfaceArrayLoaderScript.new()
+			sl.call("load_strict")
+			_v6_surface_loader = sl
+			if bool(sl.call("is_ready")):
+				_shared_v6_surface_loader = sl
 	if _v6_surface_loader != null and bool(_v6_surface_loader.call("is_ready")):
 		_v6_surface_loader.call("bind_to_material", mat, true, 2)
 		mat.set_meta("material_source", "real_array")
@@ -5499,29 +6269,38 @@ func _has_masterplan_hydrator_sibling() -> bool:
 
 
 func _sample_live_urban_deck_y(wx: float, wz: float, ref_y: float) -> float:
+	var ckey := Vector3i(roundi(wx * 4.0), roundi(wz * 4.0), roundi(ref_y))
+	if _live_deck_y_cache.has(ckey):
+		return float(_live_deck_y_cache[ckey])
+	var result_y: float = ref_y
+	var matched: bool = false
 	if _relief_v5_active:
 		var sup: Dictionary = _sample_relief_v5_support(wx, ref_y + 12.0, wz, 36.0, 0.1)
 		if bool(sup.get("found", false)):
 			var ym: float = float(sup.get("y_m", ref_y))
 			if absf(ym - ref_y) <= 10.0:
-				return ym
-	var best_y: float = -INF
-	var found: bool = false
-	for t_raw: Variant in _terraces_cache:
-		if not (t_raw is Dictionary):
-			continue
-		var t: Dictionary = t_raw as Dictionary
-		if (
-			wx >= float(t["x_min"]) - 0.5
-			and wx <= float(t["x_max"]) + 0.5
-			and wz >= float(t["z_min"]) - 0.5
-			and wz <= float(t["z_max"]) + 0.5
-		):
-			var ty: float = float(t["top_y"])
-			if absf(ty - ref_y) <= 12.0 and ((not found) or absf(ty - ref_y) < absf(best_y - ref_y)):
-				best_y = ty
-				found = true
-	return best_y if found else ref_y
+				result_y = ym
+				matched = true
+	if not matched:
+		var best_y: float = -INF
+		var found: bool = false
+		for t_raw: Variant in _terraces_cache:
+			if not (t_raw is Dictionary):
+				continue
+			var t: Dictionary = t_raw as Dictionary
+			if (
+				wx >= float(t["x_min"]) - 0.5
+				and wx <= float(t["x_max"]) + 0.5
+				and wz >= float(t["z_min"]) - 0.5
+				and wz <= float(t["z_max"]) + 0.5
+			):
+				var ty: float = float(t["top_y"])
+				if absf(ty - ref_y) <= 12.0 and ((not found) or absf(ty - ref_y) < absf(best_y - ref_y)):
+					best_y = ty
+					found = true
+		result_y = best_y if found else ref_y
+	_live_deck_y_cache[ckey] = result_y
+	return result_y
 
 
 func _sample_wilderness_postroad_terrain_y(wx: float, wz: float) -> float:
@@ -5682,23 +6461,82 @@ func _build_live_urban_street_clearance_index(plan: Dictionary, dressing_stats: 
 	}
 
 
-func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionary) -> Dictionary:
-	var totals: Dictionary = StreetReliefBuilder.empty_metrics()
-	totals["corridor_count"] = 0
-	totals["deduplicated_masterplan"] = false
+static func _filter_street_clearance_idx_for_corridor(clearance_idx: Dictionary, spec: Dictionary) -> Dictionary:
+	var pts: Array = spec.get("pts_xz", []) as Array
+	if pts.is_empty():
+		return clearance_idx
+	var min_x: float = INF
+	var max_x: float = -INF
+	var min_z: float = INF
+	var max_z: float = -INF
+	for p_v: Variant in pts:
+		if p_v is Array and (p_v as Array).size() >= 2:
+			var px: float = float((p_v as Array)[0])
+			var pz: float = float((p_v as Array)[1])
+			min_x = minf(min_x, px)
+			max_x = maxf(max_x, px)
+			min_z = minf(min_z, pz)
+			max_z = maxf(max_z, pz)
+	var pad: float = 28.0
+	min_x -= pad
+	max_x += pad
+	min_z -= pad
+	max_z += pad
+
+	var blds_out: Array[Dictionary] = []
+	for b: Dictionary in (clearance_idx.get("buildings", []) as Array):
+		var bp: Vector3 = b["pos"] as Vector3
+		var br: float = float(b.get("r_est", 10.0))
+		if bp.x + br >= min_x and bp.x - br <= max_x and bp.z + br >= min_z and bp.z - br <= max_z:
+			blds_out.append(b)
+	var props_out: Array[Dictionary] = []
+	for pr: Dictionary in (clearance_idx.get("props", []) as Array):
+		var pp: Vector3 = pr["pos"] as Vector3
+		var prr: float = float(pr.get("r", 1.5))
+		if pp.x + prr >= min_x and pp.x - prr <= max_x and pp.z + prr >= min_z and pp.z - prr <= max_z:
+			props_out.append(pr)
+	var plazas_out: Array[Dictionary] = []
+	for pl: Dictionary in (clearance_idx.get("plazas", []) as Array):
+		var pc: Vector3 = pl["center"] as Vector3
+		var ro: float = float(pl.get("r_out", 18.0))
+		if pc.x + ro >= min_x and pc.x - ro <= max_x and pc.z + ro >= min_z and pc.z - ro <= max_z:
+			plazas_out.append(pl)
+	var segs_out: Array[Dictionary] = []
+	for rs: Dictionary in (clearance_idx.get("road_segs", []) as Array):
+		var ra: Vector3 = rs["a"] as Vector3
+		var rb: Vector3 = rs["b"] as Vector3
+		var rpad: float = float(rs.get("k_out", 6.0))
+		if maxf(ra.x, rb.x) + rpad >= min_x and minf(ra.x, rb.x) - rpad <= max_x and maxf(ra.z, rb.z) + rpad >= min_z and minf(ra.z, rb.z) - rpad <= max_z:
+			segs_out.append(rs)
+	return {
+		"buildings": blds_out,
+		"props": props_out,
+		"plazas": plazas_out,
+		"cameras": clearance_idx.get("cameras", []),
+		"road_segs": segs_out,
+	}
+
+
+func _prepare_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionary) -> void:
+	_deferred_street_totals = StreetReliefBuilder.empty_metrics()
+	_deferred_street_totals["corridor_count"] = 0
+	_deferred_street_totals["deduplicated_masterplan"] = false
+	_deferred_street_corridors.clear()
+	_deferred_street_corridor_cursor = 0
+	_deferred_street_mounted_count = 0
+	_live_deck_y_cache.clear()
 
 	if _has_masterplan_hydrator_sibling():
-		totals["deduplicated_masterplan"] = true
-		return totals
+		_deferred_street_totals["deduplicated_masterplan"] = true
+		return
 
 	_street_relief_root = Node3D.new()
 	_street_relief_root.name = "LiveUrbanStreetRelief"
 	_street_relief_root.set_meta("mesh_source", "v6_live_urban_street_relief")
 	add_child(_street_relief_root)
 
-	var mat: ShaderMaterial = _ensure_v6_street_relief_material()
-	var clearance_idx: Dictionary = _build_live_urban_street_clearance_index(plan, dressing_stats)
-	var sample_cb := Callable(self, "_sample_live_urban_deck_y")
+	_deferred_street_mat = _ensure_v6_street_relief_material()
+	_deferred_street_clearance_idx = _build_live_urban_street_clearance_index(plan, dressing_stats)
 
 	# Canonical live SeedWorldMain Greyharbor commercial & civic street corridors.
 	# Sized strictly to fit inside existing V5-07 streetwall / plinth clearances with
@@ -5779,68 +6617,191 @@ func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionar
 			"is_ceremonial": false,
 		},
 	]
-
 	_live_urban_corridor_specs = corridors.duplicate(true)
-	var mounted_corridors: int = 0
-	for spec: Dictionary in corridors:
-		var cid: String = str(spec["id"])
-		var built: Dictionary = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec, sample_cb, clearance_idx)
-		var road_buf: StreetReliefBuilder.V2ReliefBuffer = built["road_buffer"] as StreetReliefBuilder.V2ReliefBuffer
-		var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built["relief_buffer"] as StreetReliefBuilder.V2ReliefBuffer
-		var m: Dictionary = built["metrics"] as Dictionary
-		if road_buf.idx.is_empty() and relief_buf.idx.is_empty():
+	_deferred_street_corridors = corridors
+
+
+func _dispatch_live_urban_street_relief_workers() -> void:
+	if _deferred_street_corridors.is_empty():
+		return
+	var corr_cnt: int = _deferred_street_corridors.size()
+	# 1. Pre-sample exact station heights on main thread (safe Rust FFI) into read-only height table.
+	_deferred_street_height_table.clear()
+	var local_idxs: Array[Dictionary] = []
+	local_idxs.resize(corr_cnt)
+	for ci: int in range(corr_cnt):
+		var spec: Dictionary = _deferred_street_corridors[ci]
+		local_idxs[ci] = _filter_street_clearance_idx_for_corridor(_deferred_street_clearance_idx, spec)
+		var pts_xz_raw: Array = spec.get("pts_xz", []) as Array
+		var pts2: Array[Vector2] = []
+		var total_len: float = 0.0
+		for pv: Variant in pts_xz_raw:
+			if pv is Vector2:
+				pts2.append(pv as Vector2)
+			elif pv is Array and (pv as Array).size() >= 2:
+				pts2.append(Vector2(float((pv as Array)[0]), float((pv as Array)[1])))
+		for i: int in range(pts2.size() - 1):
+			total_len += pts2[i].distance_to(pts2[i + 1])
+		if total_len < 6.0:
 			continue
+		var cw: float = maxf(float(spec.get("cw", 3.44)), 2.2)
+		var hw: float = cw * 0.5
+		var elev_a: float = float(spec.get("elev_a", 12.0))
+		var elev_b: float = float(spec.get("elev_b", elev_a))
+		var s_accum: float = 0.0
+		for seg_i: int in range(pts2.size() - 1):
+			var a2: Vector2 = pts2[seg_i]
+			var b2: Vector2 = pts2[seg_i + 1]
+			var seg_len: float = a2.distance_to(b2)
+			if seg_len < 4.0:
+				continue
+			var f2: Vector2 = (b2 - a2) / seg_len
+			var rx: float = -f2.y * (hw * 0.55)
+			var rz: float = f2.x * (hw * 0.55)
+			var st_cnt: int = clampi(int(ceil(seg_len / 2.0)), 2, 96)
+			for si: int in range(st_cnt + 1):
+				var frac: float = float(si) / float(st_cnt)
+				var p2: Vector2 = a2.lerp(b2, frac)
+				var g_t: float = clampf((s_accum + frac * seg_len) / maxf(total_len, 1.0), 0.0, 1.0)
+				var ref_y: float = lerpf(elev_a, elev_b, g_t)
+				var yc: float = _sample_live_urban_deck_y(p2.x, p2.y, ref_y)
+				_deferred_street_height_table[Vector3i(roundi(p2.x * 4.0), roundi(p2.y * 4.0), roundi(ref_y))] = yc
+				var lx: float = p2.x - rx
+				var lz: float = p2.y - rz
+				_deferred_street_height_table[Vector3i(roundi(lx * 4.0), roundi(lz * 4.0), roundi(yc))] = _sample_live_urban_deck_y(lx, lz, yc)
+				var rpx: float = p2.x + rx
+				var rpz: float = p2.y + rz
+				_deferred_street_height_table[Vector3i(roundi(rpx * 4.0), roundi(rpz * 4.0), roundi(yc))] = _sample_live_urban_deck_y(rpx, rpz, yc)
+			s_accum += seg_len
 
-		var holder := Node3D.new()
-		holder.name = "LiveStreet_%s" % cid
-		holder.set_meta("road_id", cid)
-		holder.set_meta("street_relief_metrics", m)
-		_street_relief_root.add_child(holder)
+	# 2. Fan out all 9 pure-CPU corridor buffer builds in parallel across WorkerThreadPool.
+	_deferred_street_worker_results = []
+	_deferred_street_worker_results.resize(corr_cnt)
+	var ro_heights: Dictionary = _deferred_street_height_table
+	var corridors_ref: Array[Dictionary] = _deferred_street_corridors
+	var results_ref: Array = _deferred_street_worker_results
+	var worker_fn := func(idx: int) -> void:
+		var spec_w: Dictionary = corridors_ref[idx]
+		var lidx_w: Dictionary = local_idxs[idx]
+		var ro_sample := func(wx: float, wz: float, ref_y: float) -> float:
+			var k := Vector3i(roundi(wx * 4.0), roundi(wz * 4.0), roundi(ref_y))
+			return float(ro_heights.get(k, ref_y))
+		results_ref[idx] = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec_w, ro_sample, lidx_w)
+	_deferred_street_worker_gid = WorkerThreadPool.add_group_task(worker_fn, corr_cnt, -1, true, "LiveUrbanStreetRelief")
 
-		if not road_buf.idx.is_empty():
-			var rmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
-			var mi := MeshInstance3D.new()
-			mi.name = "LiveRoadDeck_%s" % cid
-			mi.mesh = rmesh
-			mi.material_override = mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			mi.visibility_range_end = 420.0
-			mi.visibility_range_end_margin = 24.0
-			mi.layers |= GroundContacts.RECEIVER_LAYER
-			mi.set_meta("mesh_source", "v6_live_urban_street_deck")
-			mi.set_meta("surface_zone", "carriageway")
-			mi.set_meta("owner_id", "live_street:%s" % cid)
-			mi.set_meta("material_layout_version", 2)
-			mi.set_meta("has_v2_surface_channels", true)
-			mi.set_meta("road_id", cid)
-			holder.add_child(mi)
 
-		if not relief_buf.idx.is_empty():
-			var fmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
-			var rmi := MeshInstance3D.new()
-			rmi.name = "LiveRoadRelief_%s" % cid
-			rmi.mesh = fmesh
-			rmi.material_override = mat
-			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			rmi.visibility_range_end = 360.0
-			rmi.visibility_range_end_margin = 24.0
-			rmi.layers |= GroundContacts.RECEIVER_LAYER
-			rmi.set_meta("mesh_source", "v6_live_urban_street_relief")
-			rmi.set_meta("surface_zone", "curb")
-			rmi.set_meta("owner_id", "live_street_relief:%s" % cid)
-			rmi.set_meta("material_layout_version", 2)
-			rmi.set_meta("has_v2_surface_channels", true)
-			rmi.set_meta("road_id", cid)
-			rmi.set_meta("street_relief_metrics", m)
-			holder.add_child(rmi)
+func _mount_live_urban_street_corridor(idx: int) -> void:
+	if idx < 0 or idx >= _deferred_street_corridors.size() or _street_relief_root == null or not is_instance_valid(_street_relief_root):
+		return
+	var spec: Dictionary = _deferred_street_corridors[idx]
+	var cid: String = str(spec["id"])
+	var built: Dictionary = {}
+	if idx < _deferred_street_worker_results.size() and _deferred_street_worker_results[idx] is Dictionary:
+		built = _deferred_street_worker_results[idx] as Dictionary
+		_deferred_street_worker_results[idx] = null
+	else:
+		var sample_cb := Callable(self, "_sample_live_urban_deck_y")
+		var local_idx: Dictionary = _filter_street_clearance_idx_for_corridor(_deferred_street_clearance_idx, spec)
+		built = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec, sample_cb, local_idx)
+	var road_buf: StreetReliefBuilder.V2ReliefBuffer = built["road_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+	var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built["relief_buffer"] as StreetReliefBuilder.V2ReliefBuffer
+	var m: Dictionary = built["metrics"] as Dictionary
+	if road_buf.idx.is_empty() and relief_buf.idx.is_empty():
+		return
 
-		StreetReliefBuilder.merge_metrics(totals, m)
-		mounted_corridors += 1
+	var mat: ShaderMaterial = _deferred_street_mat
+	var holder := Node3D.new()
+	holder.name = "LiveStreet_%s" % cid
+	holder.set_meta("road_id", cid)
+	holder.set_meta("street_relief_metrics", m)
+	_street_relief_root.add_child(holder)
 
-	totals["corridor_count"] = mounted_corridors
-	trim_intruding_civil_works_approaches.call_deferred()
-	depress_intruding_terrain_voxel_chunks.call_deferred()
-	return totals
+	if not road_buf.idx.is_empty():
+		var rmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
+		var mi := MeshInstance3D.new()
+		mi.name = "LiveRoadDeck_%s" % cid
+		mi.mesh = rmesh
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = 420.0
+		mi.visibility_range_end_margin = 24.0
+		mi.layers |= GroundContacts.RECEIVER_LAYER
+		mi.set_meta("mesh_source", "v6_live_urban_street_deck")
+		mi.set_meta("surface_zone", "carriageway")
+		mi.set_meta("owner_id", "live_street:%s" % cid)
+		mi.set_meta("material_layout_version", 2)
+		mi.set_meta("has_v2_surface_channels", true)
+		mi.set_meta("road_id", cid)
+		holder.add_child(mi)
+
+	if not relief_buf.idx.is_empty():
+		var fmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
+		var rmi := MeshInstance3D.new()
+		rmi.name = "LiveRoadRelief_%s" % cid
+		rmi.mesh = fmesh
+		rmi.material_override = mat
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		rmi.visibility_range_end = 360.0
+		rmi.visibility_range_end_margin = 24.0
+		rmi.layers |= GroundContacts.RECEIVER_LAYER
+		rmi.set_meta("mesh_source", "v6_live_urban_street_relief")
+		rmi.set_meta("surface_zone", "curb")
+		rmi.set_meta("owner_id", "live_street_relief:%s" % cid)
+		rmi.set_meta("material_layout_version", 2)
+		rmi.set_meta("has_v2_surface_channels", true)
+		rmi.set_meta("road_id", cid)
+		rmi.set_meta("street_relief_metrics", m)
+		holder.add_child(rmi)
+
+	StreetReliefBuilder.merge_metrics(_deferred_street_totals, m)
+	_deferred_street_mounted_count += 1
+
+
+func _finalize_live_urban_street_relief() -> Dictionary:
+	if _deferred_street_worker_gid != -1:
+		WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+		_deferred_street_worker_gid = -1
+	_deferred_street_worker_results.clear()
+	_deferred_street_height_table.clear()
+	_deferred_street_totals["corridor_count"] = _deferred_street_mounted_count
+	var out: Dictionary = _deferred_street_totals.duplicate(true)
+	_deferred_street_corridors.clear()
+	_deferred_street_clearance_idx.clear()
+	_deferred_street_totals.clear()
+	_deferred_street_mat = null
+	_live_deck_y_cache.clear()
+	if not bool(out.get("deduplicated_masterplan", false)):
+		trim_intruding_civil_works_approaches.call_deferred()
+		depress_intruding_terrain_voxel_chunks.call_deferred()
+	return out
+
+
+func _build_live_urban_street_relief(plan: Dictionary, dressing_stats: Dictionary) -> Dictionary:
+	var prof_sr: bool = OS.get_environment("SEED_BOOT_PROFILE") == "1"
+	var t0: int = Time.get_ticks_usec()
+	_prepare_live_urban_street_relief(plan, dressing_stats)
+	var t1: int = Time.get_ticks_usec()
+	_dispatch_live_urban_street_relief_workers()
+	var t2: int = Time.get_ticks_usec()
+	if _deferred_street_worker_gid != -1:
+		WorkerThreadPool.wait_for_group_task_completion(_deferred_street_worker_gid)
+		_deferred_street_worker_gid = -1
+	var t3: int = Time.get_ticks_usec()
+	for ci: int in range(_deferred_street_corridors.size()):
+		_mount_live_urban_street_corridor(ci)
+	var t4: int = Time.get_ticks_usec()
+	var out: Dictionary = _finalize_live_urban_street_relief()
+	var t5: int = Time.get_ticks_usec()
+	if prof_sr:
+		print("BOOT_2G_STREET_REL_SUB prep=%.1fms dispatch=%.1fms wait=%.1fms mount=%.1fms fin=%.1fms corrs=%d" % [
+			float(t1 - t0) / 1000.0,
+			float(t2 - t1) / 1000.0,
+			float(t3 - t2) / 1000.0,
+			float(t4 - t3) / 1000.0,
+			float(t5 - t4) / 1000.0,
+			int(out.get("corridor_count", 0)),
+		])
+	return out
 
 
 static func _interp_attr_dict(a: Dictionary, b: Dictionary, t: float) -> Dictionary:

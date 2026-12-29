@@ -32,7 +32,7 @@
 //!      `surface::encode_surface` channels.
 //!    - 100% deterministic same-seed output using canonical `BTreeMap` / sorted candidate ordering.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::f64::consts::{PI, SQRT_2, TAU};
 use std::sync::OnceLock;
 
@@ -1945,6 +1945,17 @@ pub fn generate_community_in_world(
     world: &CommunityWorldContext<'_>,
     seed: u64,
 ) -> HabitatCommunityResult {
+    let exclusions = CompiledWorldExclusions::compile(zone, world);
+    generate_community_in_world_with_exclusions(zone, asset_metrics, world, &exclusions, seed)
+}
+
+fn generate_community_in_world_with_exclusions(
+    zone: &HabitatCommunitySpec,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    world: &CommunityWorldContext<'_>,
+    exclusions: &CompiledWorldExclusions<'_>,
+    seed: u64,
+) -> HabitatCommunityResult {
     let mut metrics = HabitatCommunityMetrics::default();
     let Some(poly_aabb) = polygon_aabb(&zone.polygon_xz) else {
         return HabitatCommunityResult {
@@ -1960,11 +1971,10 @@ pub fn generate_community_in_world(
 
     let zone_salt = hash_str_64(&zone.id);
     let community_seed = splitmix64_mix(seed ^ zone_salt);
-    let exclusions = CompiledWorldExclusions::compile(zone, world);
     let rosters = FilteredCommunityRosters::build(zone, asset_metrics, &mut metrics);
 
     // Precompute forestable sample grid ONCE per community (O(Area) single terrain pass!).
-    let forest_grid = ForestableSampleGrid::build(zone, world, &exclusions, 1.5);
+    let forest_grid = ForestableSampleGrid::build(zone, world, exclusions, 1.5);
     metrics.zone_area_m2 = forest_grid.zone_area_m2;
     metrics.forestable_area_m2 = forest_grid.forestable_area_m2();
 
@@ -1983,7 +1993,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &forest_grid,
         &mut occupancy,
         community_seed,
@@ -2013,7 +2023,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &mut occupancy,
         community_seed,
         min_embed,
@@ -2032,7 +2042,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &mut occupancy,
         community_seed,
         min_embed,
@@ -2051,7 +2061,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &mut occupancy,
         community_seed,
         min_embed,
@@ -2070,7 +2080,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &occupancy,
         community_seed,
         min_embed,
@@ -2089,7 +2099,7 @@ pub fn generate_community_in_world(
         &rosters,
         asset_metrics,
         world,
-        &exclusions,
+        exclusions,
         &occupancy,
         community_seed,
         min_embed,
@@ -2149,7 +2159,9 @@ pub fn generate_community_v07(
     world: &CommunityWorldContext<'_>,
     seed: u64,
 ) -> Result<CommunityV07Result, SiteError> {
-    let mut base = generate_community_in_world(zone, asset_metrics, world, seed);
+    let exclusions = CompiledWorldExclusions::compile(zone, world);
+    let mut base =
+        generate_community_in_world_with_exclusions(zone, asset_metrics, world, &exclusions, seed);
     let canopy_patch = match base.canopy_patch {
         Some(p) => {
             validate_canopy_patch(&p)?;
@@ -2166,7 +2178,6 @@ pub fn generate_community_v07(
         asset_metrics,
     )?;
 
-    let exclusions = CompiledWorldExclusions::compile(zone, world);
     let zone_salt = hash_str_64(&zone.id);
     let community_seed = splitmix64_mix(seed ^ zone_salt);
     let min_embed = world.root_embed_range_m[0].clamp(0.08, 0.20);
@@ -2964,6 +2975,303 @@ struct CompiledSightline {
     clearance_m: f64,
 }
 
+struct CompiledWaterPoly<'a> {
+    poly: &'a [[f64; 2]],
+    aabb_xz: [f64; 4],
+    shore_buffer_m: f64,
+}
+
+struct CompiledShoreSeg {
+    a_xz: [f64; 2],
+    b_xz: [f64; 2],
+    aabb_xz: [f64; 4],
+    water_datum_y_m: f64,
+    shore_buffer_m: f64,
+}
+
+struct CompiledRetainingSeg {
+    a_xz: [f64; 2],
+    b_xz: [f64; 2],
+    aabb_xz: [f64; 4],
+    footing_half_width_m: f64,
+    base_y_m: f64,
+    top_y_m: f64,
+}
+
+struct CompiledPavedRoadSeg {
+    a_xz: [f64; 2],
+    b_xz: [f64; 2],
+    aabb_xz: [f64; 4],
+    base_pad_m: f64,
+    elev_band: [f64; 2],
+    is_bridge: bool,
+}
+
+struct CompiledExclusionMask<'a> {
+    water_datum_y_m: Option<f64>,
+    water_shore_buffer_m: f64,
+    water_polys: Vec<CompiledWaterPoly<'a>>,
+    water_shore_segs: Vec<CompiledShoreSeg>,
+    retaining_segs: Vec<CompiledRetainingSeg>,
+    paved_road_segs: Vec<CompiledPavedRoadSeg>,
+    paved_polys: Vec<CompiledBlockPoly<'a>>,
+}
+
+#[inline]
+fn aabb_overlaps_filter(a: [f64; 4], filter: Option<[f64; 4]>) -> bool {
+    match filter {
+        Some(f) => a[2] >= f[0] && a[0] <= f[2] && a[3] >= f[1] && a[1] <= f[3],
+        None => true,
+    }
+}
+
+impl<'a> CompiledExclusionMask<'a> {
+    fn compile(mask: &'a HabitatExclusionMask, filter: Option<[f64; 4]>) -> Self {
+        let mut water_polys = Vec::new();
+        let mut water_shore_segs = Vec::new();
+        for wb in &mask.water_bodies {
+            let buf = wb.shore_buffer_m.max(0.0);
+            if let Some(aabb_xz) = polygon_aabb(&wb.polygon_xz) {
+                let padded = [
+                    aabb_xz[0] - buf,
+                    aabb_xz[1] - buf,
+                    aabb_xz[2] + buf,
+                    aabb_xz[3] + buf,
+                ];
+                if aabb_overlaps_filter(padded, filter) {
+                    water_polys.push(CompiledWaterPoly {
+                        poly: &wb.polygon_xz,
+                        aabb_xz,
+                        shore_buffer_m: buf,
+                    });
+                }
+            }
+            for seg in wb.shoreline_polyline_xz.windows(2) {
+                let a = seg[0];
+                let b = seg[1];
+                let aabb_xz = [
+                    a[0].min(b[0]) - buf,
+                    a[1].min(b[1]) - buf,
+                    a[0].max(b[0]) + buf,
+                    a[1].max(b[1]) + buf,
+                ];
+                if aabb_overlaps_filter(aabb_xz, filter) {
+                    water_shore_segs.push(CompiledShoreSeg {
+                        a_xz: a,
+                        b_xz: b,
+                        aabb_xz,
+                        water_datum_y_m: wb.water_datum_y_m,
+                        shore_buffer_m: buf,
+                    });
+                }
+            }
+        }
+
+        let mut retaining_segs = Vec::new();
+        for wall in &mask.retaining_walls {
+            let hw = wall.footing_half_width_m.max(0.5);
+            for seg in wall.polyline_xz.windows(2) {
+                let a = seg[0];
+                let b = seg[1];
+                let aabb_xz = [
+                    a[0].min(b[0]) - hw,
+                    a[1].min(b[1]) - hw,
+                    a[0].max(b[0]) + hw,
+                    a[1].max(b[1]) + hw,
+                ];
+                if aabb_overlaps_filter(aabb_xz, filter) {
+                    retaining_segs.push(CompiledRetainingSeg {
+                        a_xz: a,
+                        b_xz: b,
+                        aabb_xz,
+                        footing_half_width_m: hw,
+                        base_y_m: wall.base_y_m,
+                        top_y_m: wall.top_y_m,
+                    });
+                }
+            }
+        }
+
+        let mut paved_road_segs = Vec::new();
+        for road in &mask.paved_roads {
+            let base_pad = road.half_width_m.max(0.5) + road.curb_margin_m.max(0.0);
+            for seg in road.polyline_xz.windows(2) {
+                let a = seg[0];
+                let b = seg[1];
+                let aabb_xz = [
+                    a[0].min(b[0]) - base_pad,
+                    a[1].min(b[1]) - base_pad,
+                    a[0].max(b[0]) + base_pad,
+                    a[1].max(b[1]) + base_pad,
+                ];
+                if aabb_overlaps_filter(aabb_xz, filter) {
+                    paved_road_segs.push(CompiledPavedRoadSeg {
+                        a_xz: a,
+                        b_xz: b,
+                        aabb_xz,
+                        base_pad_m: base_pad,
+                        elev_band: road.elevation_band_m,
+                        is_bridge: road.is_bridge,
+                    });
+                }
+            }
+        }
+
+        let mut paved_polys = Vec::new();
+        for poly in &mask.paved_polygons_xz {
+            if poly.len() >= 3 {
+                if let Some(aabb_xz) = polygon_aabb(poly) {
+                    if aabb_overlaps_filter(aabb_xz, filter) {
+                        paved_polys.push(CompiledBlockPoly { poly, aabb_xz });
+                    }
+                }
+            }
+        }
+
+        Self {
+            water_datum_y_m: mask.water_datum_y_m,
+            water_shore_buffer_m: mask.water_shore_buffer_m,
+            water_polys,
+            water_shore_segs,
+            retaining_segs,
+            paved_road_segs,
+            paved_polys,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn evaluate_point_fast(
+        &self,
+        x: f64,
+        z: f64,
+        support_y_m: f64,
+        placed_y_m: f64,
+        top_y_m: f64,
+        r: f64,
+        surface_class: Option<SurfaceClass>,
+    ) -> ExclusionVerdict {
+        if let Some(sc) = surface_class {
+            match sc {
+                SurfaceClass::WaterSurface | SurfaceClass::WaterChannelStone => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+                }
+                SurfaceClass::CobblePaving
+                | SurfaceClass::AshlarMasonry
+                | SurfaceClass::BridgeMasonry
+                | SurfaceClass::PlinthMasonry
+                | SurfaceClass::TimberDeck => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+                }
+                SurfaceClass::RetainingMasonry => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::RetainingWallFooting);
+                }
+                SurfaceClass::Unknown => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::ForbiddenSurfaceClass);
+                }
+                _ => {}
+            }
+        }
+
+        if let Some(datum_y) = self.water_datum_y_m {
+            let shore_buf = self.water_shore_buffer_m.max(0.0);
+            if support_y_m <= datum_y + shore_buf || placed_y_m <= datum_y {
+                return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+            }
+        }
+        for wp in &self.water_polys {
+            let pad = r + wp.shore_buffer_m + 1e-6;
+            if x < wp.aabb_xz[0] - pad
+                || x > wp.aabb_xz[2] + pad
+                || z < wp.aabb_xz[1] - pad
+                || z > wp.aabb_xz[3] + pad
+            {
+                continue;
+            }
+            if point_in_polygon_xz(x, z, wp.poly)
+                || point_to_polygon_distance_xz(x, z, wp.poly) <= pad
+            {
+                return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+            }
+        }
+        for seg in &self.water_shore_segs {
+            if support_y_m > seg.water_datum_y_m + seg.shore_buffer_m + 0.5 {
+                continue;
+            }
+            let r_pad = r + 1e-6;
+            if x < seg.aabb_xz[0] - r_pad
+                || x > seg.aabb_xz[2] + r_pad
+                || z < seg.aabb_xz[1] - r_pad
+                || z > seg.aabb_xz[3] + r_pad
+            {
+                continue;
+            }
+            let (d, _) = point_to_segment_distance_and_t_2d([x, z], seg.a_xz, seg.b_xz);
+            if d <= r + seg.shore_buffer_m + 1e-6 {
+                return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+            }
+        }
+
+        for seg in &self.retaining_segs {
+            if top_y_m < seg.base_y_m - 2.5 || placed_y_m > seg.top_y_m + 3.0 {
+                continue;
+            }
+            let r_pad = r + 1e-6;
+            if x < seg.aabb_xz[0] - r_pad
+                || x > seg.aabb_xz[2] + r_pad
+                || z < seg.aabb_xz[1] - r_pad
+                || z > seg.aabb_xz[3] + r_pad
+            {
+                continue;
+            }
+            let (d, _) = point_to_segment_distance_and_t_2d([x, z], seg.a_xz, seg.b_xz);
+            if d <= seg.footing_half_width_m + r + 1e-6 {
+                return ExclusionVerdict::Excluded(ExclusionReason::RetainingWallFooting);
+            }
+        }
+
+        for seg in &self.paved_road_segs {
+            let r_pad = r + 1e-6;
+            if x < seg.aabb_xz[0] - r_pad
+                || x > seg.aabb_xz[2] + r_pad
+                || z < seg.aabb_xz[1] - r_pad
+                || z > seg.aabb_xz[3] + r_pad
+            {
+                continue;
+            }
+            let (d, t) = point_to_segment_distance_and_t_2d([x, z], seg.a_xz, seg.b_xz);
+            if d <= seg.base_pad_m + r + 1e-6 {
+                let seg_y = seg.elev_band[0] + (seg.elev_band[1] - seg.elev_band[0]) * t;
+                if seg.is_bridge {
+                    if top_y_m >= seg_y - 2.0 && placed_y_m <= seg_y + 4.5 {
+                        return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
+                    }
+                } else if top_y_m >= seg.elev_band[0] - 18.0 && placed_y_m <= seg.elev_band[1] + 12.0
+                {
+                    return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
+                }
+            }
+        }
+
+        for pp in &self.paved_polys {
+            let pad = r + 1e-6;
+            if x < pp.aabb_xz[0] - pad
+                || x > pp.aabb_xz[2] + pad
+                || z < pp.aabb_xz[1] - pad
+                || z > pp.aabb_xz[3] + pad
+            {
+                continue;
+            }
+            if point_in_polygon_xz(x, z, pp.poly)
+                || point_to_polygon_distance_xz(x, z, pp.poly) <= pad
+            {
+                return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+            }
+        }
+
+        ExclusionVerdict::Allowed
+    }
+}
+
 struct CompiledWorldExclusions<'a> {
     aabb_exclusions: Vec<[f64; 4]>,
     street_segs: Vec<CompiledStreetSeg>,
@@ -2972,16 +3280,31 @@ struct CompiledWorldExclusions<'a> {
     parcel_polys: Vec<CompiledBlockPoly<'a>>,
     protected_volumes: Vec<CompiledPv<'a>>,
     sightlines: Vec<CompiledSightline>,
-    exclusion_mask: &'a HabitatExclusionMask,
+    compiled_mask: CompiledExclusionMask<'a>,
 }
 
 impl<'a> CompiledWorldExclusions<'a> {
     fn compile(zone: &'a HabitatCommunitySpec, world: &'a CommunityWorldContext<'a>) -> Self {
-        let mut aabb_exclusions = Vec::with_capacity(
-            zone.aabb_exclusions_xz.len() + world.extra_aabb_exclusions_xz.len(),
-        );
-        aabb_exclusions.extend_from_slice(&zone.aabb_exclusions_xz);
-        aabb_exclusions.extend_from_slice(&world.extra_aabb_exclusions_xz);
+        const ZONE_FILTER_PAD_M: f64 = 80.0;
+        let zone_filter = polygon_aabb(&zone.polygon_xz).map(|b| {
+            [
+                b[0] - ZONE_FILTER_PAD_M,
+                b[1] - ZONE_FILTER_PAD_M,
+                b[2] + ZONE_FILTER_PAD_M,
+                b[3] + ZONE_FILTER_PAD_M,
+            ]
+        });
+
+        let mut aabb_exclusions = Vec::new();
+        for &aabb in zone
+            .aabb_exclusions_xz
+            .iter()
+            .chain(world.extra_aabb_exclusions_xz.iter())
+        {
+            if aabb_overlaps_filter(aabb, zone_filter) {
+                aabb_exclusions.push(aabb);
+            }
+        }
 
         let mut street_segs = Vec::new();
         for st in world.streets {
@@ -2990,19 +3313,22 @@ impl<'a> CompiledWorldExclusions<'a> {
             for seg in st.polyline_xz.windows(2) {
                 let a = seg[0];
                 let b = seg[1];
-                street_segs.push(CompiledStreetSeg {
-                    a_xz: a,
-                    b_xz: b,
-                    half_width_m: half_w,
-                    elev_band: st.elevation_band_m,
-                    is_bridge,
-                    aabb_xz: [
-                        a[0].min(b[0]) - half_w,
-                        a[1].min(b[1]) - half_w,
-                        a[0].max(b[0]) + half_w,
-                        a[1].max(b[1]) + half_w,
-                    ],
-                });
+                let aabb_xz = [
+                    a[0].min(b[0]) - half_w,
+                    a[1].min(b[1]) - half_w,
+                    a[0].max(b[0]) + half_w,
+                    a[1].max(b[1]) + half_w,
+                ];
+                if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                    street_segs.push(CompiledStreetSeg {
+                        a_xz: a,
+                        b_xz: b,
+                        half_width_m: half_w,
+                        elev_band: st.elevation_band_m,
+                        is_bridge,
+                        aabb_xz,
+                    });
+                }
             }
         }
 
@@ -3044,21 +3370,24 @@ impl<'a> CompiledWorldExclusions<'a> {
                 for seg in pts.windows(2) {
                     let a = [seg[0][0], seg[0][2]];
                     let b = [seg[1][0], seg[1][2]];
-                    let lo_y = seg[0][1].min(seg[1][1]);
-                    let hi_y = seg[0][1].max(seg[1][1]);
-                    street_segs.push(CompiledStreetSeg {
-                        a_xz: a,
-                        b_xz: b,
-                        half_width_m: half_w,
-                        elev_band: [lo_y, hi_y],
-                        is_bridge,
-                        aabb_xz: [
-                            a[0].min(b[0]) - half_w,
-                            a[1].min(b[1]) - half_w,
-                            a[0].max(b[0]) + half_w,
-                            a[1].max(b[1]) + half_w,
-                        ],
-                    });
+                    let aabb_xz = [
+                        a[0].min(b[0]) - half_w,
+                        a[1].min(b[1]) - half_w,
+                        a[0].max(b[0]) + half_w,
+                        a[1].max(b[1]) + half_w,
+                    ];
+                    if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                        let lo_y = seg[0][1].min(seg[1][1]);
+                        let hi_y = seg[0][1].max(seg[1][1]);
+                        street_segs.push(CompiledStreetSeg {
+                            a_xz: a,
+                            b_xz: b,
+                            half_width_m: half_w,
+                            elev_band: [lo_y, hi_y],
+                            is_bridge,
+                            aabb_xz,
+                        });
+                    }
                 }
             }
             for node in &rg.nodes {
@@ -3066,7 +3395,11 @@ impl<'a> CompiledWorldExclusions<'a> {
                     .get(node.id.as_str())
                     .copied()
                     .unwrap_or((2.5, node.layer > 0));
-                road_nodes.push((node.position_xyz, r, b));
+                let pos = node.position_xyz;
+                let node_aabb = [pos[0] - r, pos[2] - r, pos[0] + r, pos[2] + r];
+                if aabb_overlaps_filter(node_aabb, zone_filter) {
+                    road_nodes.push((pos, r, b));
+                }
             }
         }
 
@@ -3076,46 +3409,52 @@ impl<'a> CompiledWorldExclusions<'a> {
         let mut block_polys = Vec::new();
         for blk in world.urban_blocks {
             if let Some(aabb_xz) = polygon_aabb(&blk.polygon_xz) {
-                let is_enclosing_courtyard_block = zone.is_garden
-                    && zone_centroid.is_some_and(|[cx, cz]| {
-                        point_in_polygon_xz(cx, cz, &blk.polygon_xz)
-                            && point_to_polygon_distance_xz(cx, cz, &blk.polygon_xz)
-                                >= blk.courtyard_inset_m.min(2.0)
-                    });
-                if !is_enclosing_courtyard_block {
-                    block_polys.push(CompiledBlockPoly {
-                        poly: &blk.polygon_xz,
-                        aabb_xz,
-                    });
+                if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                    let is_enclosing_courtyard_block = zone.is_garden
+                        && zone_centroid.is_some_and(|[cx, cz]| {
+                            point_in_polygon_xz(cx, cz, &blk.polygon_xz)
+                                && point_to_polygon_distance_xz(cx, cz, &blk.polygon_xz)
+                                    >= blk.courtyard_inset_m.min(2.0)
+                        });
+                    if !is_enclosing_courtyard_block {
+                        block_polys.push(CompiledBlockPoly {
+                            poly: &blk.polygon_xz,
+                            aabb_xz,
+                        });
+                    }
                 }
             }
             // Always exclude explicit anchor building envelopes even inside courtyard gardens.
             for anchor in &blk.anchor_envelopes {
                 if let Some(aabb_xz) = polygon_aabb(&anchor.footprint_xz) {
-                    block_polys.push(CompiledBlockPoly {
-                        poly: &anchor.footprint_xz,
+                    if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                        block_polys.push(CompiledBlockPoly {
+                            poly: &anchor.footprint_xz,
+                            aabb_xz,
+                        });
+                    }
+                }
+            }
+        }
+
+        let mut parcel_polys = Vec::new();
+        for p in world.parcels {
+            if let Some(aabb_xz) = polygon_aabb(&p.polygon_xz) {
+                if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                    parcel_polys.push(CompiledBlockPoly {
+                        poly: &p.polygon_xz,
                         aabb_xz,
                     });
                 }
             }
         }
 
-        let mut parcel_polys = Vec::with_capacity(world.parcels.len());
-        for p in world.parcels {
-            if let Some(aabb_xz) = polygon_aabb(&p.polygon_xz) {
-                parcel_polys.push(CompiledBlockPoly {
-                    poly: &p.polygon_xz,
-                    aabb_xz,
-                });
-            }
-        }
-
-        let mut protected_volumes = Vec::with_capacity(world.protected_volumes.len());
+        let mut protected_volumes = Vec::new();
         for &vol in &world.protected_volumes {
-            protected_volumes.push(CompiledPv {
-                vol,
-                aabb_xz: protected_volume_aabb(vol),
-            });
+            let aabb_xz = protected_volume_aabb(vol);
+            if aabb_overlaps_filter(aabb_xz, zone_filter) {
+                protected_volumes.push(CompiledPv { vol, aabb_xz });
+            }
         }
 
         let mut sightlines =
@@ -3155,6 +3494,8 @@ impl<'a> CompiledWorldExclusions<'a> {
             }
         }
 
+        let compiled_mask = CompiledExclusionMask::compile(&world.exclusion_mask, zone_filter);
+
         Self {
             aabb_exclusions,
             street_segs,
@@ -3163,7 +3504,7 @@ impl<'a> CompiledWorldExclusions<'a> {
             parcel_polys,
             protected_volumes,
             sightlines,
-            exclusion_mask: &world.exclusion_mask,
+            compiled_mask,
         }
     }
 
@@ -3188,7 +3529,7 @@ impl<'a> CompiledWorldExclusions<'a> {
         if crate::world_gen::atlas::occupied(x, z, r) {
             return ExclusionVerdict::Excluded(ExclusionReason::ProtectedVolume);
         }
-        let mask_verdict = self.exclusion_mask.evaluate_point(
+        let mask_verdict = self.compiled_mask.evaluate_point_fast(
             x,
             z,
             support_y,
@@ -3196,8 +3537,6 @@ impl<'a> CompiledWorldExclusions<'a> {
             top_y,
             r,
             surface_class,
-            None,
-            None,
         );
         if !mask_verdict.is_allowed() {
             return mask_verdict;
@@ -3212,11 +3551,19 @@ impl<'a> CompiledWorldExclusions<'a> {
         }
 
         // 2. Real AABB exclusion rectangles (plazas, staircases, canals, landings).
+        let r_eps = r + 1e-6;
         for &aabb in &self.aabb_exclusions {
+            if x < aabb[0] - r_eps
+                || x > aabb[2] + r_eps
+                || z < aabb[1] - r_eps
+                || z > aabb[3] + r_eps
+            {
+                continue;
+            }
             let cx = x.clamp(aabb[0], aabb[2]);
             let cz = z.clamp(aabb[1], aabb[3]);
             let dist = (x - cx).hypot(z - cz);
-            if dist <= r + 1e-6 {
+            if dist <= r_eps {
                 return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
             }
         }
@@ -3255,8 +3602,17 @@ impl<'a> CompiledWorldExclusions<'a> {
             }
         }
         for &(pos, node_r, is_bridge) in &self.road_nodes {
-            let d = (x - pos[0]).hypot(z - pos[2]);
-            if d <= node_r + street_pad + 1e-6 {
+            let lim = node_r + street_pad + 1e-6;
+            let dx = x - pos[0];
+            if dx.abs() > lim {
+                continue;
+            }
+            let dz = z - pos[2];
+            if dz.abs() > lim {
+                continue;
+            }
+            let d = dx.hypot(dz);
+            if d <= lim {
                 let below = if is_bridge { 2.0 } else { 18.0 };
                 if top_y >= pos[1] - below && placed_y <= pos[1] + 12.0 {
                     return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
@@ -3429,7 +3785,7 @@ struct OccupiedFootprint {
 
 struct SpatialOccupancyGrid {
     cell_size_m: f64,
-    buckets: BTreeMap<(i64, i64), Vec<OccupiedFootprint>>,
+    buckets: HashMap<(i64, i64), Vec<OccupiedFootprint>>,
     max_radius_m: f64,
 }
 
@@ -3437,7 +3793,7 @@ impl SpatialOccupancyGrid {
     fn new(cell_size_m: f64) -> Self {
         Self {
             cell_size_m: cell_size_m.max(1.0),
-            buckets: BTreeMap::new(),
+            buckets: HashMap::new(),
             max_radius_m: 0.0,
         }
     }
@@ -4896,6 +5252,12 @@ struct ForestableSampleGrid {
     zone_area_m2: f64,
     cell_area_m2: f64,
     forestable_pts: Vec<[f64; 2]>,
+    grid_min_x: f64,
+    grid_min_z: f64,
+    inv_cell_m: f64,
+    grid_nx: usize,
+    grid_nz: usize,
+    cell_pts: Vec<Vec<u32>>,
 }
 
 impl ForestableSampleGrid {
@@ -4910,6 +5272,12 @@ impl ForestableSampleGrid {
                 zone_area_m2: 0.0,
                 cell_area_m2: step_m * step_m,
                 forestable_pts: Vec::new(),
+                grid_min_x: 0.0,
+                grid_min_z: 0.0,
+                inv_cell_m: 0.125,
+                grid_nx: 1,
+                grid_nz: 1,
+                cell_pts: vec![Vec::new()],
             };
         };
         let step = step_m.max(0.5);
@@ -4919,8 +5287,17 @@ impl ForestableSampleGrid {
         let mut zone_cells = 0_u64;
         let mut forestable_pts = Vec::with_capacity((nx * nz) / 2);
 
+        let inv_cell_m = 1.0 / 8.0_f64;
+        let grid_nx = (((aabb[2] - aabb[0]) * inv_cell_m).ceil() as usize).clamp(1, 256);
+        let grid_nz = (((aabb[3] - aabb[1]) * inv_cell_m).ceil() as usize).clamp(1, 256);
+        let mut cell_pts: Vec<Vec<u32>> = vec![Vec::new(); grid_nx * grid_nz];
+
         for iz in 0..nz {
             let z = aabb[1] + (iz as f64 + 0.5) * step;
+            let gcz = ((z - aabb[1]) * inv_cell_m)
+                .floor()
+                .clamp(0.0, (grid_nz - 1) as f64) as usize;
+            let row = gcz * grid_nx;
             for ix in 0..nx {
                 let x = aabb[0] + (ix as f64 + 0.5) * step;
                 if !point_in_polygon_xz(x, z, &zone.polygon_xz) {
@@ -4928,7 +5305,12 @@ impl ForestableSampleGrid {
                 }
                 zone_cells += 1;
                 if is_forestable_sample_point(zone, x, z, world, exclusions) {
+                    let pt_idx = forestable_pts.len() as u32;
                     forestable_pts.push([x, z]);
+                    let gcx = ((x - aabb[0]) * inv_cell_m)
+                        .floor()
+                        .clamp(0.0, (grid_nx - 1) as f64) as usize;
+                    cell_pts[row + gcx].push(pt_idx);
                 }
             }
         }
@@ -4936,7 +5318,27 @@ impl ForestableSampleGrid {
             zone_area_m2: zone_cells as f64 * cell_area_m2,
             cell_area_m2,
             forestable_pts,
+            grid_min_x: aabb[0],
+            grid_min_z: aabb[1],
+            inv_cell_m,
+            grid_nx,
+            grid_nz,
+            cell_pts,
         }
+    }
+
+    #[inline]
+    fn clamp_cx(&self, x: f64) -> usize {
+        ((x - self.grid_min_x) * self.inv_cell_m)
+            .floor()
+            .clamp(0.0, (self.grid_nx - 1) as f64) as usize
+    }
+
+    #[inline]
+    fn clamp_cz(&self, z: f64) -> usize {
+        ((z - self.grid_min_z) * self.inv_cell_m)
+            .floor()
+            .clamp(0.0, (self.grid_nz - 1) as f64) as usize
     }
 
     #[inline]
@@ -4948,16 +5350,31 @@ impl ForestableSampleGrid {
         if self.forestable_pts.is_empty() {
             return 0.0;
         }
-        let mut covered = 0_usize;
-        for &[x, z] in &self.forestable_pts {
-            if disks
-                .iter()
-                .any(|&(cx, cz, r2)| (x - cx).powi(2) + (z - cz).powi(2) <= r2)
-            {
-                covered += 1;
+        let mut covered = vec![false; self.forestable_pts.len()];
+        let mut count = 0_usize;
+        for &(cx, cz, r2) in disks {
+            let r = r2.sqrt() + 1e-6;
+            let cx0 = self.clamp_cx(cx - r);
+            let cx1 = self.clamp_cx(cx + r);
+            let cz0 = self.clamp_cz(cz - r);
+            let cz1 = self.clamp_cz(cz + r);
+            for gcz in cz0..=cz1 {
+                let row = gcz * self.grid_nx;
+                for gcx in cx0..=cx1 {
+                    for &idx_u32 in &self.cell_pts[row + gcx] {
+                        let idx = idx_u32 as usize;
+                        if !covered[idx] {
+                            let [x, z] = self.forestable_pts[idx];
+                            if (x - cx).powi(2) + (z - cz).powi(2) <= r2 {
+                                covered[idx] = true;
+                                count += 1;
+                            }
+                        }
+                    }
+                }
             }
         }
-        covered as f64 / self.forestable_pts.len() as f64
+        count as f64 / self.forestable_pts.len() as f64
     }
 
     fn coverage_of_candidates(
@@ -4993,7 +5410,7 @@ impl ForestableSampleGrid {
 }
 
 struct IncrementalCoverageTracker<'a> {
-    pts: &'a [[f64; 2]],
+    grid: &'a ForestableSampleGrid,
     covered: Vec<bool>,
     covered_count: usize,
 }
@@ -5005,7 +5422,7 @@ impl<'a> IncrementalCoverageTracker<'a> {
         asset_metrics: &HabitatAssetMetricsCatalog,
     ) -> Self {
         let mut tracker = Self {
-            pts: &grid.forestable_pts,
+            grid,
             covered: vec![false; grid.forestable_pts.len()],
             covered_count: 0,
         };
@@ -5017,26 +5434,41 @@ impl<'a> IncrementalCoverageTracker<'a> {
     }
 
     fn add_disk(&mut self, cx: f64, cz: f64, r: f64) {
+        if self.grid.forestable_pts.is_empty() {
+            return;
+        }
         let r2 = r * r;
-        for (idx, &[x, z]) in self.pts.iter().enumerate() {
-            if self.covered[idx] {
-                continue;
-            }
-            let dx = x - cx;
-            let dz = z - cz;
-            if dx * dx + dz * dz <= r2 {
-                self.covered[idx] = true;
-                self.covered_count += 1;
+        let rp = r + 1e-6;
+        let cx0 = self.grid.clamp_cx(cx - rp);
+        let cx1 = self.grid.clamp_cx(cx + rp);
+        let cz0 = self.grid.clamp_cz(cz - rp);
+        let cz1 = self.grid.clamp_cz(cz + rp);
+        for gcz in cz0..=cz1 {
+            let row = gcz * self.grid.grid_nx;
+            for gcx in cx0..=cx1 {
+                for &idx_u32 in &self.grid.cell_pts[row + gcx] {
+                    let idx = idx_u32 as usize;
+                    if self.covered[idx] {
+                        continue;
+                    }
+                    let [x, z] = self.grid.forestable_pts[idx];
+                    let dx = x - cx;
+                    let dz = z - cz;
+                    if dx * dx + dz * dz <= r2 {
+                        self.covered[idx] = true;
+                        self.covered_count += 1;
+                    }
+                }
             }
         }
     }
 
     #[inline]
     fn coverage_01(&self) -> f64 {
-        if self.pts.is_empty() {
+        if self.grid.forestable_pts.is_empty() {
             0.0
         } else {
-            self.covered_count as f64 / self.pts.len() as f64
+            self.covered_count as f64 / self.grid.forestable_pts.len() as f64
         }
     }
 }

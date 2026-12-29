@@ -8,6 +8,8 @@
 //! `4 m` far) ready for direct consumption by `WP-050-J` (`mesher::mesh_tile` and
 //! `stitch::stitch_lod_border`) and `SurfaceQuery`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,14 +32,14 @@ pub use site_grading::{
 };
 
 use super::density::{
-    ArchFeatureSpec, DEFAULT_BEDROCK_FLOOR_M, DensityContext, OWNER_NATURAL_TERRAIN, OWNER_PROTECTED_HYDRO,
-    OWNER_RETAINING_WALL, PassagewayRecord, build_density_context, carve_cliff_overhangs_and_arches,
-    encode_passageways_preset,
+    ArchFeatureSpec, DEFAULT_BEDROCK_FLOOR_M, DensityContext, OWNER_NATURAL_TERRAIN,
+    OWNER_PROTECTED_HYDRO, OWNER_RETAINING_WALL, PassagewayRecord, SeaCaveSpec,
+    build_density_context, carve_cliff_overhangs_and_arches, encode_passageways_preset,
 };
 use super::orography::{OrographyField, is_landform_skylight, landform_geology};
 use crate::world_gen::landforms::LandformSample;
 use super::parcels::{GradingMaskKind, PARCEL_RETAINING_COLLAR_M, sample_parcel_grading};
-use super::site_contract::{SiteError, SurfaceLayer};
+use super::site_contract::{BoundsXZ, SiteError, SurfaceLayer};
 use super::streets::BRIDGE_DECK_THICKNESS_Q;
 use super::types::{
     BasinTile, BoundaryMode, BuildingBindingSpec, CliffEdgeSpec, CliffProfileSpec, ColumnSpans,
@@ -632,6 +634,367 @@ pub fn build_columns_with_context(
     )
 }
 
+struct LocalProtected<'a> {
+    vol: &'a ProtectedVolume,
+    pad_total: f64,
+    interval_q: Option<(Q, Q)>,
+    canal_bed: Option<f64>,
+    support_y: Option<f64>,
+}
+
+impl<'a> LocalProtected<'a> {
+    fn new(vol: &'a ProtectedVolume, half_cell: f64) -> Self {
+        let pad = vol.clearance_m.max(0.0);
+        let interval_q = match (meters_to_q(vol.min_y - pad), meters_to_q(vol.max_y + pad)) {
+            (Ok(lo_q), Ok(hi_q)) if lo_q < hi_q => Some((lo_q, hi_q)),
+            _ => None,
+        };
+        let kind_l = vol.kind.to_ascii_lowercase();
+        let (canal_bed, support_y) = if kind_l.contains("canal") || kind_l.contains("flume") {
+            let bed = if (vol.min_y - 30.0).abs() <= 0.1 {
+                30.5
+            } else {
+                vol.min_y
+            };
+            (Some(bed), None)
+        } else if matches!(
+            kind_l.as_str(),
+            "player_spawn"
+                | "walkway_corridor"
+                | "mpm_domain"
+                | "npc_station"
+                | "fluid_basin"
+                | "bucket_trajectory"
+                | "catalog_hydro_prop"
+                | "sluice_mechanism"
+        ) {
+            let sup = if (vol.min_y - 33.5).abs() <= 0.4 {
+                34.0
+            } else {
+                vol.min_y
+            };
+            (None, Some(sup))
+        } else {
+            (None, None)
+        };
+        Self {
+            vol,
+            pad_total: pad + half_cell,
+            interval_q,
+            canal_bed,
+            support_y,
+        }
+    }
+}
+
+struct LocalStreetEdge<'a> {
+    edge: &'a StreetEdge,
+    bounds_xz: [f64; 4],
+    half_w: f64,
+    shoulder_w: f64,
+    is_elevated: bool,
+    is_timber: bool,
+}
+
+impl<'a> LocalStreetEdge<'a> {
+    fn new(edge: &'a StreetEdge) -> Self {
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for wp in &edge.waypoints_q {
+            let x = wp[0].to_meters();
+            let z = wp[2].to_meters();
+            min_x = min_x.min(x);
+            min_z = min_z.min(z);
+            max_x = max_x.max(x);
+            max_z = max_z.max(z);
+        }
+        let half_w = (edge.width_q.to_meters() * 0.5).max(1.5);
+        let shoulder_w = match edge.kind {
+            StreetKind::MainAxis => TRANSITION_WIDTH_MOUNTAIN_ARTERIAL_M,
+            StreetKind::StairStreet => TRANSITION_WIDTH_FLAGSTONE_ALLEY_M,
+            _ => TRANSITION_WIDTH_GRASS_SLOPE_M,
+        };
+        let is_elevated = edge.layer > 0 || edge.kind == StreetKind::SwitchbackBridge;
+        let is_timber = edge.id.to_ascii_lowercase().contains("timber");
+        Self {
+            edge,
+            bounds_xz: [min_x, min_z, max_x, max_z],
+            half_w,
+            shoulder_w,
+            is_elevated,
+            is_timber,
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_column_at_cell(
+    wx: f64,
+    wz: f64,
+    mut macro_s: MacroSample,
+    bedrock_q: Q,
+    vertical_step_m: f64,
+    field: &OrographyField,
+    has_local_landforms: bool,
+    basin: Option<&BasinTile>,
+    local_parcel_sol: Option<&ParcelSolution>,
+    local_streets: &[LocalStreetEdge<'_>],
+    local_protected: &[LocalProtected<'_>],
+    local_arches: &[&ArchFeatureSpec],
+    local_sea_caves: &[&SeaCaveSpec],
+    ctx: &DensityContext,
+    grading: Option<&(BoundsXZ, site_grading::TileGrading<'_>)>,
+    prot_intervals_q: &mut Vec<(Q, Q)>,
+) -> ColumnSpans {
+    prot_intervals_q.clear();
+    let mut canal_bed_y_m: Option<f64> = None;
+    let mut protected_support_y_m: Option<f64> = None;
+
+    for lp in local_protected {
+        if lp.vol.geometry.contains_xz(wx, wz, lp.pad_total) {
+            if let Some(iv) = lp.interval_q {
+                prot_intervals_q.push(iv);
+            }
+            if let Some(bed) = lp.canal_bed {
+                canal_bed_y_m = Some(canal_bed_y_m.map_or(bed, |c| c.min(bed)));
+            } else if let Some(sup) = lp.support_y {
+                protected_support_y_m = Some(protected_support_y_m.map_or(sup, |c| c.max(sup)));
+            }
+        }
+    }
+    let is_protected_cell = !prot_intervals_q.is_empty();
+    let landform = if is_protected_cell || !has_local_landforms {
+        None
+    } else {
+        field.landform_at(wx, wz)
+    };
+
+    // Test each cell, including tiles straddling the domain boundary. A coarse
+    // survey cannot replace a protected mill or a carved passage's actual roof.
+    let mut graded = None;
+    if let Some((bounds, survey)) = grading {
+        let x = meters_to_q(wx).expect("finite tile x");
+        let z = meters_to_q(wz).expect("finite tile z");
+        if !is_protected_cell
+            && !local_arches.iter().any(|a| a.contains_bounds_xz(wx, wz))
+            && !local_sea_caves.iter().any(|c| c.contains_bounds_xz(wx, wz))
+            && landform.is_none()
+            && bounds.contains_point(super::site_contract::PointQ::new(x, z))
+        {
+            let col = survey
+                .bearing_column(x, z, bedrock_q)
+                .expect("validated site must provide in-bounds bearing columns");
+            if !ctx.needs_3d_column_sampling(wx, wz, &macro_s) {
+                return col;
+            }
+            graded = Some(col);
+        }
+    }
+
+    // 3. Apply `Watershed` (`WP-050-E`) fluvial channel incision & riparian wetness
+    //    (strictly disabled inside ProtectedVolumes!).
+    let mut base_h = macro_s.elevation;
+    let mut in_river_bed = false;
+    if !is_protected_cell {
+        if let Some(bt) = basin {
+            if let Some((incision_m, basin_wet)) = sample_basin_bilinear(bt, wx, wz) {
+                // Authored channels have already been incised by the atlas.
+                let geo = crate::world_gen::atlas::influence(wx, wz);
+                let incision_m = incision_m * (1.0 - geo.dry.max(geo.channel));
+                let basin_wet = basin_wet * (1.0 - geo.dry as f32);
+                in_river_bed = geo.channel > 0.75;
+                if incision_m > 0.05 {
+                    base_h = (base_h - incision_m).max(DEFAULT_BEDROCK_FLOOR_M + 2.0);
+                    in_river_bed |= incision_m >= 0.75;
+                }
+                if basin_wet > macro_s.wetness {
+                    macro_s.wetness = basin_wet.clamp(0.0, 1.0);
+                }
+            }
+        }
+    }
+
+    // 4. Apply `Parcels` (`WP-050-F`) localized cut/fill grading & narrow retaining collars.
+    //    Unlocked parcels NEVER modify ProtectedVolumes; NaturalCliffs are NEVER flattened.
+    let mut parcel_override: Option<(Q, ReliefMaterialId, u32, u32)> = None;
+    if let Some(psol) = local_parcel_sol {
+        if !psol.parcels.is_empty() {
+            let g = sample_parcel_grading(wx, wz, psol);
+            match g.kind {
+                GradingMaskKind::ParcelCutFill => {
+                    if let Some(target_q) = g.target_elevation_q {
+                        if !is_protected_cell || g.locked {
+                            // Canal bed takes precedence over the enclosing L08 bounding box.
+                            if canal_bed_y_m.is_none() {
+                                let mut flags = SpanFlags::WALKABLE
+                                    | SpanFlags::PARCEL_PAD
+                                    | SpanFlags::LOAD_BEARING;
+                                if g.locked || is_protected_cell {
+                                    flags |= SpanFlags::PROTECTED | SpanFlags::EDIT_LOCKED;
+                                }
+                                let mat = if g.locked {
+                                    ReliefMaterialId::ASHLAR
+                                } else {
+                                    ReliefMaterialId::PLINTH_MASONRY
+                                };
+                                parcel_override = Some((target_q, mat, g.owner_id, flags));
+                            }
+                        }
+                    }
+                }
+                GradingMaskKind::RetainingWall => {
+                    if !is_protected_cell
+                        && macro_s.boundary_mode != BoundaryMode::NaturalCliff
+                        && macro_s.cliff_mask < 0.50
+                    {
+                        if let Some(target_q) = g.target_elevation_q {
+                            let w = f64::from(g.blend_weight).clamp(0.0, 1.0);
+                            let blended = base_h * (1.0 - w) + q_to_meters(target_q) * w;
+                            base_h = blended;
+                            if w >= 0.45 && g.retaining_step_m >= 1.5 {
+                                let q = quantize_step(
+                                    meters_to_q(blended).unwrap_or(target_q),
+                                    PARCEL_QUANT_STEP_Q,
+                                )
+                                .unwrap_or(target_q);
+                                parcel_override = Some((
+                                    q,
+                                    ReliefMaterialId::RETAINING_MASONRY,
+                                    OWNER_RETAINING_WALL,
+                                    SpanFlags::WALKABLE
+                                        | SpanFlags::RETAINING_WALL
+                                        | SpanFlags::LOAD_BEARING,
+                                ));
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // 4.5. Apply C2 quintic road-shoulder transition on unprotected, non-cliff, non-parcel
+    //      single-span hillside ground so roads merge cleanly into natural slopes without
+    //      isolated single-cell drop-offs or abrupt ledges.
+    if !is_protected_cell
+        && canal_bed_y_m.is_none()
+        && protected_support_y_m.is_none()
+        && parcel_override.is_none()
+        && macro_s.boundary_mode != BoundaryMode::NaturalCliff
+        && macro_s.cliff_mask < 0.45
+        && !local_streets.is_empty()
+        && !point_near_arch_or_cave_local(wx, wz, local_arches, local_sea_caves)
+    {
+        base_h = blend_surface_street_shoulders_local(base_h, wx, wz, local_streets);
+    }
+
+    // 5. Build column spans:
+    //    - Protected canal / frozen hydro anchor -> exact watertight protected span.
+    //    - Localized parcel pad -> exact 0.125 m quantized parcel pad span.
+    //    - Natural terrain & 3D landforms -> `carve_cliff_overhangs_and_arches`.
+    let mut col = if let Some(bed_y) = canal_bed_y_m {
+        let bed_q = quantize_step(
+            meters_to_q(bed_y).unwrap_or(Q(61_000)),
+            PARCEL_QUANT_STEP_Q,
+        )
+        .unwrap_or(Q(61_000));
+        SolidSpan::new(
+            bedrock_q,
+            bed_q,
+            ReliefMaterialId::WATER_CHANNEL_STONE,
+            OWNER_PROTECTED_HYDRO,
+            SpanFlags::WALKABLE
+                | SpanFlags::PROTECTED
+                | SpanFlags::WATER_CHANNEL
+                | SpanFlags::EDIT_LOCKED
+                | SpanFlags::LOAD_BEARING,
+        )
+        .and_then(ColumnSpans::single)
+        .unwrap_or_default()
+    } else if let Some((pad_q, mat, owner_id, flags)) = parcel_override {
+        let hi_q = pad_q.max(Q(bedrock_q.0 + 500));
+        SolidSpan::new(bedrock_q, hi_q, mat, owner_id, flags)
+            .and_then(ColumnSpans::single)
+            .unwrap_or_default()
+    } else if let Some(sup_y) = protected_support_y_m {
+        let sup_q = quantize_step(
+            meters_to_q(sup_y).unwrap_or(Q(68_000)),
+            PARCEL_QUANT_STEP_Q,
+        )
+        .unwrap_or(Q(68_000));
+        SolidSpan::new(
+            bedrock_q,
+            sup_q,
+            ReliefMaterialId::COBBLE,
+            OWNER_PROTECTED_HYDRO,
+            SpanFlags::WALKABLE
+                | SpanFlags::PROTECTED
+                | SpanFlags::EDIT_LOCKED
+                | SpanFlags::LOAD_BEARING,
+        )
+        .and_then(ColumnSpans::single)
+        .unwrap_or_default()
+    } else {
+        let mut c = carve_cliff_overhangs_and_arches(
+            wx,
+            wz,
+            base_h,
+            &macro_s,
+            ctx,
+            vertical_step_m,
+            prot_intervals_q,
+        );
+        if let Some(form) = landform {
+            c = apply_landform_to_column(c, form, base_h, bedrock_q);
+        }
+        if in_river_bed && c.len() == 1 {
+            let s = c.spans()[0];
+            if !SpanFlags::has(s.flags, SpanFlags::PROTECTED) {
+                let river_mat = if macro_s.slope_6m >= 0.45 {
+                    ReliefMaterialId::WET_ROCK
+                } else {
+                    ReliefMaterialId::ALLUVIAL_SILT
+                };
+                if let Ok(updated) =
+                    SolidSpan::new(s.lo_q, s.hi_q, river_mat, s.owner_id, s.flags)
+                {
+                    if let Ok(nc) = ColumnSpans::single(updated) {
+                        c = nc;
+                    }
+                }
+            }
+        }
+        c
+    };
+
+    // Keep actual undercuts, not the conservative bounding box of a cliff.
+    if let Some(survey) = graded {
+        if col.len() == 1 {
+            col = survey;
+        }
+        return col;
+    }
+
+    // 6. Stamp street decks, stepped stairways, and elevated ravine/canal bridges.
+    if !local_streets.is_empty() {
+        apply_street_layers_to_column_local(
+            &mut col,
+            wx,
+            wz,
+            bedrock_q,
+            local_streets,
+            is_protected_cell,
+            canal_bed_y_m.is_some(),
+            &macro_s,
+        );
+    }
+
+    col
+}
+
 /// Use the installed engineered surface in the same pass as volumetric synthesis.
 /// Apply live terrain edits once, after assembling both terrain sources.
 #[allow(clippy::too_many_arguments)]
@@ -651,6 +1014,47 @@ pub(crate) fn build_columns_with_site_context(
     revision: TerrainRevision,
     grading: Option<&GradingPlan>,
 ) -> ColumnTile {
+    build_columns_with_site_context_with_macro(
+        tile_x,
+        tile_z,
+        cell_size_m,
+        cells_per_side,
+        lod,
+        field,
+        basin,
+        parcels,
+        streets,
+        edits,
+        plan,
+        ctx,
+        revision,
+        grading,
+        true,
+    )
+    .0
+}
+
+/// Build a [`ColumnTile`] together with its cell-centered row-major [`MacroSample`] grid
+/// (`lz * cells_per_side + lx`) so downstream meshing reuses the exact halo-shared macro grid
+/// with zero duplicate orography evaluation.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_columns_with_site_context_with_macro(
+    tile_x: i32,
+    tile_z: i32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    lod: u8,
+    field: &OrographyField,
+    basin: Option<&BasinTile>,
+    parcels: Option<&ParcelSolution>,
+    streets: Option<&StreetGraph>,
+    edits: &[TerrainEditOp],
+    plan: &ReliefSitePlan,
+    ctx: &DensityContext,
+    revision: TerrainRevision,
+    grading: Option<&GradingPlan>,
+    allow_parallel: bool,
+) -> (ColumnTile, Vec<MacroSample>) {
     let Ok(mut tile) = ColumnTile::new(
         i64::from(tile_x),
         i64::from(tile_z),
@@ -659,17 +1063,21 @@ pub(crate) fn build_columns_with_site_context(
         lod,
         revision,
     ) else {
-        return ColumnTile {
-            tile_x: i64::from(tile_x),
-            tile_z: i64::from(tile_z),
-            tile_cells: 0,
-            cell_size_m: 1.0,
-            lod,
-            revision,
-            columns: Default::default(),
-        };
+        return (
+            ColumnTile {
+                tile_x: i64::from(tile_x),
+                tile_z: i64::from(tile_z),
+                tile_cells: 0,
+                cell_size_m: 1.0,
+                lod,
+                revision,
+                columns: Default::default(),
+            },
+            Vec::new(),
+        );
     };
 
+    let n = cells_per_side as usize;
     let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
     let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
     let tile_min_x = (origin_cx as f64) * cell_size_m;
@@ -678,13 +1086,15 @@ pub(crate) fn build_columns_with_site_context(
     let tile_max_z = ((origin_cz + i64::from(cells_per_side)) as f64) * cell_size_m;
     let tile_bounds = [tile_min_x, tile_min_z, tile_max_x, tile_max_z];
     let half_cell = 0.5 * cell_size_m;
-    let grading = grading.filter(|g| {
-        tile_max_x >= g.bounds.min_x_q.to_meters() && tile_min_x <= g.bounds.max_x_q.to_meters()
-            && tile_max_z >= g.bounds.min_z_q.to_meters() && tile_min_z <= g.bounds.max_z_q.to_meters()
-    }).map(|g| (g.bounds, site_grading::TileGrading::new(g, tile_bounds)));
+    let grading_handle = grading
+        .filter(|g| {
+            tile_max_x >= g.bounds.min_x_q.to_meters()
+                && tile_min_x <= g.bounds.max_x_q.to_meters()
+                && tile_max_z >= g.bounds.min_z_q.to_meters()
+                && tile_min_z <= g.bounds.max_z_q.to_meters()
+        })
+        .map(|g| (g.bounds, site_grading::TileGrading::new(g, tile_bounds)));
 
-    // Vertical discretization step cleanly aligned across LOD 0 (0.5 m) and LOD 1 (1.0 m)
-    // so `stitch_lod_border` sees crisp coplanar strata benches with zero vertical jitter.
     let vertical_step_m = match lod {
         0 | 1 | 2 => 0.25,
         _ => 0.50,
@@ -708,322 +1118,403 @@ pub(crate) fn build_columns_with_site_context(
             frontage_coverage_01: sol.frontage_coverage_01,
         }
     });
-    let has_local_parcels = local_parcel_sol
-        .as_ref()
-        .map(|s| !s.parcels.is_empty())
-        .unwrap_or(false);
 
-    // Pre-filter street edges overlapping this tile.
-    let local_streets: Vec<&StreetEdge> = streets
+    // Pre-filter street edges overlapping this tile with precomputed AABB & lowercase flags.
+    let local_streets: Vec<LocalStreetEdge<'_>> = streets
         .map(|g| {
             g.edges
                 .iter()
                 .filter(|e| street_edge_overlaps_bounds(e, tile_bounds, cell_size_m + 3.0))
+                .map(LocalStreetEdge::new)
                 .collect()
         })
         .unwrap_or_default();
 
-    // Pre-filter protected volumes overlapping this tile.
-    let local_protected: Vec<&ProtectedVolume> = plan
+    // Pre-filter protected volumes overlapping this tile with precomputed kind classification.
+    let local_protected: Vec<LocalProtected<'_>> = plan
         .protected_volumes
         .iter()
         .filter(|v| protected_volume_overlaps_bounds(v, tile_bounds, half_cell + 1.0))
+        .map(|v| LocalProtected::new(v, half_cell))
         .collect();
+
+    // Pre-filter arches, sea caves, and landforms overlapping this tile.
+    let local_arches: Vec<&ArchFeatureSpec> = ctx
+        .arches
+        .iter()
+        .filter(|a| {
+            a.bounds_xz[2] + 2.0 >= tile_bounds[0]
+                && a.bounds_xz[0] - 2.0 <= tile_bounds[2]
+                && a.bounds_xz[3] + 2.0 >= tile_bounds[1]
+                && a.bounds_xz[1] - 2.0 <= tile_bounds[3]
+        })
+        .collect();
+    let local_sea_caves: Vec<&SeaCaveSpec> = ctx
+        .sea_caves
+        .iter()
+        .filter(|c| {
+            let b_hit = c.bounds_xz[2] >= tile_bounds[0]
+                && c.bounds_xz[0] <= tile_bounds[2]
+                && c.bounds_xz[3] >= tile_bounds[1]
+                && c.bounds_xz[1] <= tile_bounds[3];
+            let r = c.depth_m + c.width_m + 2.0;
+            let c_hit = c.mouth_xyz[0] + r >= tile_bounds[0]
+                && c.mouth_xyz[0] - r <= tile_bounds[2]
+                && c.mouth_xyz[2] + r >= tile_bounds[1]
+                && c.mouth_xyz[2] - r <= tile_bounds[3];
+            b_hit || c_hit
+        })
+        .collect();
+    let has_local_landforms = field
+        .landforms()
+        .is_some_and(|lf| lf.instances().iter().any(|f| f.intersects_xz(tile_bounds)));
 
     let bedrock_q = meters_to_q(DEFAULT_BEDROCK_FLOOR_M).unwrap_or(Q(-64_000));
 
-    for lz in 0..cells_per_side {
-        let gz = origin_cz + i64::from(lz);
-        let wz = (gz as f64 + 0.5) * cell_size_m;
+    // Batch-evaluate halo-shared macro samples across all n*n cells once.
+    let macro_grid = field.sample_macro_grid(
+        tile_min_x,
+        tile_min_z,
+        cell_size_m,
+        cells_per_side,
+        allow_parallel,
+    );
 
-        for lx in 0..cells_per_side {
-            let gx = origin_cx + i64::from(lx);
-            let wx = (gx as f64 + 0.5) * cell_size_m;
+    let workers = if allow_parallel && cells_per_side >= 32 {
+        std::thread::available_parallelism()
+            .map(|p| p.get())
+            .unwrap_or(1)
+            .min(12)
+            .min(n)
+    } else {
+        1
+    };
 
-            // Collect ProtectedVolumes overlapping this cell's XZ footprint.
-            let mut prot_intervals_q: Vec<(Q, Q)> = Vec::new();
-            let mut canal_bed_y_m: Option<f64> = None;
-            let mut protected_support_y_m: Option<f64> = None;
-
-            for &vol in &local_protected {
-                let pad = vol.clearance_m.max(0.0);
-                if vol.geometry.contains_xz(wx, wz, pad + half_cell) {
-                    if let (Ok(lo_q), Ok(hi_q)) =
-                        (meters_to_q(vol.min_y - pad), meters_to_q(vol.max_y + pad))
-                    {
-                        if lo_q < hi_q {
-                            prot_intervals_q.push((lo_q, hi_q));
-                        }
-                    }
-                    let kind_l = vol.kind.to_ascii_lowercase();
-                    if kind_l.contains("canal") || kind_l.contains("flume") {
-                        // Canal bed: `mill_canal` (`min_y = 30.0`, bed at `30.5 m`),
-                        // `hydro_flume` (`min_y = 30.5`, bed at `30.5 m`).
-                        let bed = if (vol.min_y - 30.0).abs() <= 0.1 {
-                            30.5
-                        } else {
-                            vol.min_y
-                        };
-                        canal_bed_y_m = Some(canal_bed_y_m.map_or(bed, |c| c.min(bed)));
-                    } else if kind_l == "player_spawn"
-                        || kind_l == "walkway_corridor"
-                        || kind_l == "mpm_domain"
-                        || kind_l == "npc_station"
-                        || kind_l == "fluid_basin"
-                        || kind_l == "bucket_trajectory"
-                        || kind_l == "catalog_hydro_prop"
-                        || kind_l == "sluice_mechanism"
-                    {
-                        // Authoritative frozen Hydro-Mill terrace support elevation (`min_y + 0.5`).
-                        let sup = if (vol.min_y - 33.5).abs() <= 0.4 {
-                            34.0
-                        } else {
-                            vol.min_y
-                        };
-                        protected_support_y_m = Some(protected_support_y_m.map_or(sup, |c| c.max(sup)));
-                    }
-                }
-            }
-            let is_protected_cell = !prot_intervals_q.is_empty();
-            let landform = if is_protected_cell { None } else { field.landform_at(wx, wz) };
-
-            // Test each cell, including tiles straddling the domain boundary. A coarse
-            // survey cannot replace a protected mill or a carved passage's actual roof.
-            let mut macro_s = field.sample_macro(wx, wz);
-            let mut graded = None;
-            if let Some((bounds, survey)) = &grading {
-                // Grid coordinates are bounded by the i32 tile range and finite LOD step.
-                let x = meters_to_q(wx).expect("finite tile x");
-                let z = meters_to_q(wz).expect("finite tile z");
-                if !is_protected_cell
-                    && !ctx.arches.iter().any(|a| a.contains_bounds_xz(wx, wz))
-                    && !ctx.sea_caves.iter().any(|c| c.contains_bounds_xz(wx, wz))
-                    && landform.is_none()
-                    && bounds.contains_point(super::site_contract::PointQ::new(x, z))
-                {
-                    let col = survey.bearing_column(x, z, bedrock_q)
-                        .expect("validated site must provide in-bounds bearing columns");
-                    if !ctx.needs_3d_column_sampling(wx, wz, &macro_s) {
-                        let _ = tile.set_column(lx, lz, col);
-                        continue;
-                    }
-                    graded = Some(col);
-                }
-            }
-
-            // 3. Apply `Watershed` (`WP-050-E`) fluvial channel incision & riparian wetness
-            //    (strictly disabled inside ProtectedVolumes!).
-            let mut base_h = macro_s.elevation;
-            let mut in_river_bed = false;
-            if !is_protected_cell {
-                if let Some(bt) = basin {
-                    if let Some((incision_m, basin_wet)) = sample_basin_bilinear(bt, wx, wz) {
-                        // Authored channels have already been incised by the atlas.
-                        let geo = crate::world_gen::atlas::influence(wx, wz);
-                        let incision_m = incision_m * (1.0 - geo.dry.max(geo.channel));
-                        let basin_wet = basin_wet * (1.0 - geo.dry as f32);
-                        in_river_bed = geo.channel > 0.75;
-                        if incision_m > 0.05 {
-                            base_h = (base_h - incision_m).max(DEFAULT_BEDROCK_FLOOR_M + 2.0);
-                            in_river_bed |= incision_m >= 0.75;
-                        }
-                        if basin_wet > macro_s.wetness {
-                            macro_s.wetness = basin_wet.clamp(0.0, 1.0);
-                        }
-                    }
-                }
-            }
-
-            // 4. Apply `Parcels` (`WP-050-F`) localized cut/fill grading & narrow retaining collars.
-            //    Unlocked parcels NEVER modify ProtectedVolumes; NaturalCliffs are NEVER flattened.
-            let mut parcel_override: Option<(Q, ReliefMaterialId, u32, u32)> = None;
-            if has_local_parcels {
-                if let Some(ref psol) = local_parcel_sol {
-                    let g = sample_parcel_grading(wx, wz, psol);
-                    match g.kind {
-                        GradingMaskKind::ParcelCutFill => {
-                            if let Some(target_q) = g.target_elevation_q {
-                                if !is_protected_cell || g.locked {
-                                    // Canal bed takes precedence over the enclosing L08 bounding box.
-                                    if canal_bed_y_m.is_none() {
-                                        let mut flags = SpanFlags::WALKABLE
-                                            | SpanFlags::PARCEL_PAD
-                                            | SpanFlags::LOAD_BEARING;
-                                        if g.locked || is_protected_cell {
-                                            flags |= SpanFlags::PROTECTED | SpanFlags::EDIT_LOCKED;
-                                        }
-                                        let mat = if g.locked {
-                                            ReliefMaterialId::ASHLAR
-                                        } else {
-                                            ReliefMaterialId::PLINTH_MASONRY
-                                        };
-                                        parcel_override = Some((target_q, mat, g.owner_id, flags));
-                                    }
-                                }
-                            }
-                        }
-                        GradingMaskKind::RetainingWall => {
-                            if !is_protected_cell
-                                && macro_s.boundary_mode != BoundaryMode::NaturalCliff
-                                && macro_s.cliff_mask < 0.50
-                            {
-                                if let Some(target_q) = g.target_elevation_q {
-                                    let w = f64::from(g.blend_weight).clamp(0.0, 1.0);
-                                    let blended =
-                                        base_h * (1.0 - w) + q_to_meters(target_q) * w;
-                                    base_h = blended;
-                                    if w >= 0.45 && g.retaining_step_m >= 1.5 {
-                                        let q = quantize_step(
-                                            meters_to_q(blended).unwrap_or(target_q),
-                                            PARCEL_QUANT_STEP_Q,
-                                        )
-                                        .unwrap_or(target_q);
-                                        parcel_override = Some((
-                                            q,
-                                            ReliefMaterialId::RETAINING_MASONRY,
-                                            OWNER_RETAINING_WALL,
-                                            SpanFlags::WALKABLE
-                                                | SpanFlags::RETAINING_WALL
-                                                | SpanFlags::LOAD_BEARING,
-                                        ));
-                                    }
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-
-            // 4.5. Apply C2 quintic road-shoulder transition on unprotected, non-cliff, non-parcel
-            //      single-span hillside ground so roads merge cleanly into natural slopes without
-            //      isolated single-cell drop-offs or abrupt ledges.
-            if !is_protected_cell
-                && canal_bed_y_m.is_none()
-                && protected_support_y_m.is_none()
-                && parcel_override.is_none()
-                && macro_s.boundary_mode != BoundaryMode::NaturalCliff
-                && macro_s.cliff_mask < 0.45
-                && !local_streets.is_empty()
-                && !point_near_arch_or_cave(wx, wz, ctx)
-            {
-                base_h = blend_surface_street_shoulders(base_h, wx, wz, &local_streets);
-            }
-
-            // 5. Build column spans:
-            //    - Protected canal / frozen hydro anchor -> exact watertight protected span.
-            //    - Localized parcel pad -> exact 0.125 m quantized parcel pad span.
-            //    - Natural terrain & 3D landforms -> `carve_cliff_overhangs_and_arches`
-            //      (fast single-span path on ordinary ground, full 3D density carving on
-            //      steep cliffs, overhangs, arches, vaulted passages, and sea-caves).
-            let mut col = if let Some(bed_y) = canal_bed_y_m {
-                let bed_q = quantize_step(
-                    meters_to_q(bed_y).unwrap_or(Q(61_000)),
-                    PARCEL_QUANT_STEP_Q,
-                )
-                .unwrap_or(Q(61_000));
-                SolidSpan::new(
-                    bedrock_q,
-                    bed_q,
-                    ReliefMaterialId::WATER_CHANNEL_STONE,
-                    OWNER_PROTECTED_HYDRO,
-                    SpanFlags::WALKABLE
-                        | SpanFlags::PROTECTED
-                        | SpanFlags::WATER_CHANNEL
-                        | SpanFlags::EDIT_LOCKED
-                        | SpanFlags::LOAD_BEARING,
-                )
-                .and_then(ColumnSpans::single)
-                .unwrap_or_default()
-            } else if let Some((pad_q, mat, owner_id, flags)) = parcel_override {
-                let hi_q = pad_q.max(Q(bedrock_q.0 + 500));
-                SolidSpan::new(bedrock_q, hi_q, mat, owner_id, flags)
-                    .and_then(ColumnSpans::single)
-                    .unwrap_or_default()
-            } else if let Some(sup_y) = protected_support_y_m {
-                let sup_q = quantize_step(
-                    meters_to_q(sup_y).unwrap_or(Q(68_000)),
-                    PARCEL_QUANT_STEP_Q,
-                )
-                .unwrap_or(Q(68_000));
-                SolidSpan::new(
-                    bedrock_q,
-                    sup_q,
-                    ReliefMaterialId::COBBLE,
-                    OWNER_PROTECTED_HYDRO,
-                    SpanFlags::WALKABLE
-                        | SpanFlags::PROTECTED
-                        | SpanFlags::EDIT_LOCKED
-                        | SpanFlags::LOAD_BEARING,
-                )
-                .and_then(ColumnSpans::single)
-                .unwrap_or_default()
-            } else {
-                let mut c = carve_cliff_overhangs_and_arches(
+    let mut flat_cols: Vec<ColumnSpans> = vec![ColumnSpans::default(); n * n];
+    if workers <= 1 {
+        let mut prot_buf: Vec<(Q, Q)> = Vec::new();
+        for lz in 0..cells_per_side {
+            let gz = origin_cz + i64::from(lz);
+            let wz = (gz as f64 + 0.5) * cell_size_m;
+            let row_base = (lz as usize) * n;
+            for lx in 0..cells_per_side {
+                let gx = origin_cx + i64::from(lx);
+                let wx = (gx as f64 + 0.5) * cell_size_m;
+                let idx = row_base + (lx as usize);
+                flat_cols[idx] = compute_column_at_cell(
                     wx,
                     wz,
-                    base_h,
-                    &macro_s,
-                    ctx,
+                    macro_grid[idx],
+                    bedrock_q,
                     vertical_step_m,
-                    &prot_intervals_q,
+                    field,
+                    has_local_landforms,
+                    basin,
+                    local_parcel_sol.as_ref(),
+                    &local_streets,
+                    &local_protected,
+                    &local_arches,
+                    &local_sea_caves,
+                    ctx,
+                    grading_handle.as_ref(),
+                    &mut prot_buf,
                 );
-                if let Some(form) = landform {
-                    c = apply_landform_to_column(c, form, base_h, bedrock_q);
-                }
-                if in_river_bed && c.len() == 1 {
-                    let s = c.spans()[0];
-                    if !SpanFlags::has(s.flags, SpanFlags::PROTECTED) {
-                        let river_mat = if macro_s.slope_6m >= 0.45 {
-                            ReliefMaterialId::WET_ROCK
-                        } else {
-                            ReliefMaterialId::ALLUVIAL_SILT
-                        };
-                        if let Ok(updated) =
-                            SolidSpan::new(s.lo_q, s.hi_q, river_mat, s.owner_id, s.flags)
-                        {
-                            if let Ok(nc) = ColumnSpans::single(updated) {
-                                c = nc;
-                            }
+            }
+        }
+    } else {
+        let rows_per = n.div_ceil(workers);
+        let parcel_ref = local_parcel_sol.as_ref();
+        let streets_ref = local_streets.as_slice();
+        let prot_ref = local_protected.as_slice();
+        let arches_ref = local_arches.as_slice();
+        let caves_ref = local_sea_caves.as_slice();
+        let grading_ref = grading_handle.as_ref();
+        let macro_ref = macro_grid.as_slice();
+        std::thread::scope(|s| {
+            for (bi, col_chunk) in flat_cols.chunks_mut(rows_per * n).enumerate() {
+                let start_lz = bi * rows_per;
+                s.spawn(move || {
+                    let band_rows = col_chunk.len() / n;
+                    let mut prot_buf: Vec<(Q, Q)> = Vec::new();
+                    for dr in 0..band_rows {
+                        let lz = start_lz + dr;
+                        let gz = origin_cz + (lz as i64);
+                        let wz = (gz as f64 + 0.5) * cell_size_m;
+                        let row_base = lz * n;
+                        let out_row = &mut col_chunk[dr * n..(dr + 1) * n];
+                        for lx in 0..n {
+                            let gx = origin_cx + (lx as i64);
+                            let wx = (gx as f64 + 0.5) * cell_size_m;
+                            out_row[lx] = compute_column_at_cell(
+                                wx,
+                                wz,
+                                macro_ref[row_base + lx],
+                                bedrock_q,
+                                vertical_step_m,
+                                field,
+                                has_local_landforms,
+                                basin,
+                                parcel_ref,
+                                streets_ref,
+                                prot_ref,
+                                arches_ref,
+                                caves_ref,
+                                ctx,
+                                grading_ref,
+                                &mut prot_buf,
+                            );
                         }
                     }
-                }
-                c
-            };
-
-            // Keep actual undercuts, not the conservative bounding box of a cliff.
-            if let Some(survey) = graded {
-                if col.len() == 1 {
-                    col = survey;
-                }
-                let _ = tile.set_column(lx, lz, col);
-                continue;
+                });
             }
+        });
+    }
 
-            // 6. Stamp street decks, stepped stairways, and elevated ravine/canal bridges.
-            if !local_streets.is_empty() {
-                apply_street_layers_to_column(
-                    &mut col,
-                    wx,
-                    wz,
-                    bedrock_q,
-                    &local_streets,
-                    is_protected_cell,
-                    canal_bed_y_m.is_some(),
-                    &macro_s,
-                );
+    // Bulk-load `BTreeMap` in strictly sorted `(lx, lz)` key order (O(N), zero tree rotations).
+    let mut columns = BTreeMap::new();
+    for lx in 0..n {
+        for lz in 0..n {
+            let col = std::mem::take(&mut flat_cols[lz * n + lx]);
+            if !col.is_empty() && col.validate().is_ok() {
+                columns.insert((lx as u32, lz as u32), col);
             }
-
-            let _ = tile.set_column(lx, lz, col);
         }
     }
+    tile.columns = columns;
 
     // 7. Apply volumetric `TerrainEditOp`s strictly respecting `ProtectedVolume` locks.
     if !edits.is_empty() {
         let _ = apply_terrain_edits_to_tile(&mut tile, edits, plan);
     }
 
-    tile
+    (tile, macro_grid)
+}
+
+/// Evaluate a single column `(lx, lz)` of chunk `(tile_x, tile_z, lod)` bit-exact identically to
+/// [`build_columns_with_site_context`] without building the other `n*n - 1` columns of the tile.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_single_column_with_site_context(
+    tile_x: i32,
+    tile_z: i32,
+    lx: u32,
+    lz: u32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    lod: u8,
+    field: &OrographyField,
+    basin: Option<&BasinTile>,
+    parcels: Option<&ParcelSolution>,
+    streets: Option<&StreetGraph>,
+    edits: &[TerrainEditOp],
+    plan: &ReliefSitePlan,
+    ctx: &DensityContext,
+    grading: Option<&GradingPlan>,
+) -> ColumnSpans {
+    if cells_per_side == 0 || lx >= cells_per_side || lz >= cells_per_side {
+        return ColumnSpans::default();
+    }
+    let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
+    let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
+    let tile_min_x = (origin_cx as f64) * cell_size_m;
+    let tile_min_z = (origin_cz as f64) * cell_size_m;
+    let tile_max_x = ((origin_cx + i64::from(cells_per_side)) as f64) * cell_size_m;
+    let tile_max_z = ((origin_cz + i64::from(cells_per_side)) as f64) * cell_size_m;
+    let tile_bounds = [tile_min_x, tile_min_z, tile_max_x, tile_max_z];
+    let half_cell = 0.5 * cell_size_m;
+    let vertical_step_m = match lod {
+        0 | 1 | 2 => 0.25,
+        _ => 0.50,
+    };
+    let bedrock_q = meters_to_q(DEFAULT_BEDROCK_FLOOR_M).unwrap_or(Q(-64_000));
+
+    let gx = origin_cx + i64::from(lx);
+    let gz = origin_cz + i64::from(lz);
+    let wx = (gx as f64 + 0.5) * cell_size_m;
+    let wz = (gz as f64 + 0.5) * cell_size_m;
+
+    let macro_s = field.sample_macro(wx, wz);
+
+    // Check only protected volumes covering (wx, wz) directly.
+    let local_protected: Vec<LocalProtected<'_>> = plan
+        .protected_volumes
+        .iter()
+        .filter(|v| v.geometry.contains_xz(wx, wz, v.clearance_m.max(0.0) + half_cell))
+        .map(|v| LocalProtected::new(v, half_cell))
+        .collect();
+
+    let local_arches: Vec<&ArchFeatureSpec> = ctx
+        .arches
+        .iter()
+        .filter(|a| {
+            wx >= a.bounds_xz[0] - 2.0
+                && wx <= a.bounds_xz[2] + 2.0
+                && wz >= a.bounds_xz[1] - 2.0
+                && wz <= a.bounds_xz[3] + 2.0
+        })
+        .collect();
+    let local_sea_caves: Vec<&SeaCaveSpec> = ctx
+        .sea_caves
+        .iter()
+        .filter(|c| {
+            let r = c.depth_m + c.width_m + 2.0;
+            let dx = wx - c.mouth_xyz[0];
+            let dz = wz - c.mouth_xyz[2];
+            c.contains_bounds_xz(wx, wz) || dx * dx + dz * dz <= r * r
+        })
+        .collect();
+
+    let has_local_landforms = field.landforms().is_some();
+    let grading_handle = grading
+        .filter(|g| {
+            tile_max_x >= g.bounds.min_x_q.to_meters()
+                && tile_min_x <= g.bounds.max_x_q.to_meters()
+                && tile_max_z >= g.bounds.min_z_q.to_meters()
+                && tile_min_z <= g.bounds.max_z_q.to_meters()
+        })
+        .map(|g| (g.bounds, site_grading::TileGrading::new(g, tile_bounds)));
+
+    // Fast path: if inside an active grading site with no protection, arch/cave, landform,
+    // or 3D overhang requirement, return the exact bearing column without filtering streets/parcels!
+    let mut col = if let Some((bounds, survey)) = &grading_handle {
+        let is_prot = local_protected.iter().any(|lp| lp.interval_q.is_some());
+        let x_q = meters_to_q(wx).expect("finite tile x");
+        let z_q = meters_to_q(wz).expect("finite tile z");
+        if !is_prot
+            && local_arches.is_empty()
+            && local_sea_caves.is_empty()
+            && (!has_local_landforms || field.landform_at(wx, wz).is_none())
+            && bounds.contains_point(super::site_contract::PointQ::new(x_q, z_q))
+            && !ctx.needs_3d_column_sampling(wx, wz, &macro_s)
+        {
+            survey
+                .bearing_column(x_q, z_q, bedrock_q)
+                .expect("validated site must provide in-bounds bearing columns")
+        } else {
+            let local_parcel_sol = parcels.map(|sol| {
+                let pad = PARCEL_RETAINING_COLLAR_M + cell_size_m + 1.0;
+                let filtered: Vec<SolvedParcel> = sol
+                    .parcels
+                    .iter()
+                    .filter(|p| polygon_overlaps_bounds(&p.polygon_xz, tile_bounds, pad))
+                    .cloned()
+                    .collect();
+                ParcelSolution {
+                    revision: sol.revision,
+                    parcels: filtered,
+                    rejected_parcel_ids: Vec::new(),
+                    total_cut_m3: 0.0,
+                    total_fill_m3: 0.0,
+                    frontage_coverage_01: sol.frontage_coverage_01,
+                }
+            });
+            let local_streets: Vec<LocalStreetEdge<'_>> = streets
+                .map(|g| {
+                    g.edges
+                        .iter()
+                        .filter(|e| street_edge_overlaps_bounds(e, tile_bounds, cell_size_m + 3.0))
+                        .map(LocalStreetEdge::new)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut prot_buf = Vec::new();
+            compute_column_at_cell(
+                wx,
+                wz,
+                macro_s,
+                bedrock_q,
+                vertical_step_m,
+                field,
+                has_local_landforms,
+                basin,
+                local_parcel_sol.as_ref(),
+                &local_streets,
+                &local_protected,
+                &local_arches,
+                &local_sea_caves,
+                ctx,
+                grading_handle.as_ref(),
+                &mut prot_buf,
+            )
+        }
+    } else {
+        let local_parcel_sol = parcels.map(|sol| {
+            let pad = PARCEL_RETAINING_COLLAR_M + cell_size_m + 1.0;
+            let filtered: Vec<SolvedParcel> = sol
+                .parcels
+                .iter()
+                .filter(|p| polygon_overlaps_bounds(&p.polygon_xz, tile_bounds, pad))
+                .cloned()
+                .collect();
+            ParcelSolution {
+                revision: sol.revision,
+                parcels: filtered,
+                rejected_parcel_ids: Vec::new(),
+                total_cut_m3: 0.0,
+                total_fill_m3: 0.0,
+                frontage_coverage_01: sol.frontage_coverage_01,
+            }
+        });
+        let local_streets: Vec<LocalStreetEdge<'_>> = streets
+            .map(|g| {
+                g.edges
+                    .iter()
+                    .filter(|e| street_edge_overlaps_bounds(e, tile_bounds, cell_size_m + 3.0))
+                    .map(LocalStreetEdge::new)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut prot_buf = Vec::new();
+        compute_column_at_cell(
+            wx,
+            wz,
+            macro_s,
+            bedrock_q,
+            vertical_step_m,
+            field,
+            has_local_landforms,
+            basin,
+            local_parcel_sol.as_ref(),
+            &local_streets,
+            &local_protected,
+            &local_arches,
+            &local_sea_caves,
+            ctx,
+            None,
+            &mut prot_buf,
+        )
+    };
+
+    if col.validate().is_err() {
+        col = ColumnSpans::default();
+    }
+
+    if !edits.is_empty() {
+        let cs = cell_size_m;
+        for edit in edits {
+            let eb = edit.shape.bounds_xz();
+            if eb[2] < tile_bounds[0]
+                || eb[0] > tile_bounds[2]
+                || eb[3] < tile_bounds[1]
+                || eb[1] > tile_bounds[3]
+            {
+                continue;
+            }
+            let lx0 = (((eb[0] - tile_bounds[0]) / cs).floor() as i64)
+                .clamp(0, i64::from(cells_per_side) - 1) as u32;
+            let lx1 = (((eb[2] - tile_bounds[0]) / cs).ceil() as i64)
+                .clamp(0, i64::from(cells_per_side) - 1) as u32;
+            let lz0 = (((eb[1] - tile_bounds[1]) / cs).floor() as i64)
+                .clamp(0, i64::from(cells_per_side) - 1) as u32;
+            let lz1 = (((eb[3] - tile_bounds[1]) / cs).ceil() as i64)
+                .clamp(0, i64::from(cells_per_side) - 1) as u32;
+            if lx < lx0 || lx > lx1 || lz < lz0 || lz > lz1 {
+                continue;
+            }
+            let _ = apply_terrain_edit_to_column(&mut col, wx, wz, half_cell, edit, plan);
+        }
+    }
+
+    col
 }
 
 /// Cut the continuous dissolution tube into the same column spans used for collider and
@@ -1131,14 +1622,19 @@ pub fn extract_road_sections_from_street_graph(
     Ok(sections)
 }
 
-fn point_near_arch_or_cave(wx: f64, wz: f64, ctx: &DensityContext) -> bool {
-    for arch in &ctx.arches {
+fn point_near_arch_or_cave_local(
+    wx: f64,
+    wz: f64,
+    arches: &[&ArchFeatureSpec],
+    sea_caves: &[&SeaCaveSpec],
+) -> bool {
+    for &arch in arches {
         let b = arch.bounds_xz;
         if wx >= b[0] - 2.0 && wx <= b[2] + 2.0 && wz >= b[1] - 2.0 && wz <= b[3] + 2.0 {
             return true;
         }
     }
-    for cave in &ctx.sea_caves {
+    for &cave in sea_caves {
         let dx = wx - cave.mouth_xyz[0];
         let dz = wz - cave.mouth_xyz[2];
         let r = cave.depth_m + cave.width_m + 2.0;
@@ -1151,40 +1647,43 @@ fn point_near_arch_or_cave(wx: f64, wz: f64, ctx: &DensityContext) -> bool {
 
 /// Smoothly blend unprotected hillside elevation toward nearby surface street shoulders using
 /// C2 quintic partition-of-unity weighting (`S(t) = 6t^5 - 15t^4 + 10t^3`).
-fn blend_surface_street_shoulders(
+fn blend_surface_street_shoulders_local(
     base_h: f64,
     wx: f64,
     wz: f64,
-    edges: &[&StreetEdge],
+    edges: &[LocalStreetEdge<'_>],
 ) -> f64 {
     let mut prod_one_minus = 1.0_f64;
     let mut psi_sum = 0.0_f64;
     let mut weighted_y = 0.0_f64;
 
-    for &edge in edges {
-        if edge.layer > 0 || edge.kind == StreetKind::SwitchbackBridge {
+    for le in edges {
+        if le.is_elevated {
             continue;
         }
-        let half_w = (edge.width_q.to_meters() * 0.5).max(1.5);
-        let shoulder_w = match edge.kind {
-            StreetKind::MainAxis => TRANSITION_WIDTH_MOUNTAIN_ARTERIAL_M,
-            StreetKind::StairStreet => TRANSITION_WIDTH_FLAGSTONE_ALLEY_M,
-            _ => TRANSITION_WIDTH_GRASS_SLOPE_M,
-        };
-        let Some((dist, y_street_m)) = sample_street_edge_at_xz(edge, wx, wz) else {
+        let max_r = le.half_w + le.shoulder_w;
+        if wx < le.bounds_xz[0] - max_r
+            || wx > le.bounds_xz[2] + max_r
+            || wz < le.bounds_xz[1] - max_r
+            || wz > le.bounds_xz[3] + max_r
+        {
+            continue;
+        }
+        let Some((dist, y_street_m)) = sample_street_edge_at_xz(le.edge, wx, wz) else {
             continue;
         };
-        if dist <= half_w || dist >= half_w + shoulder_w {
+        if dist <= le.half_w || dist >= max_r {
             continue;
         }
         // Only apply smooth embankment/cut shoulder when slope stays within geologic limits
         // (steeper transitions are handled by explicit retaining walls / rock cuts).
         let dh = (y_street_m - base_h).abs();
-        if dh > 2.6 || QUINTIC_MAX_DERIVATIVE * dh / shoulder_w > f64::from(DEFAULT_MAX_GEOLOGIC_SLOPE)
+        if dh > 2.6
+            || QUINTIC_MAX_DERIVATIVE * dh / le.shoulder_w > f64::from(DEFAULT_MAX_GEOLOGIC_SLOPE)
         {
             continue;
         }
-        let t = ((dist - half_w) / shoulder_w).clamp(0.0, 1.0);
+        let t = ((dist - le.half_w) / le.shoulder_w).clamp(0.0, 1.0);
         let w = (1.0 - quintic_smoothstep(t)).clamp(0.0, 1.0);
         if w <= 1e-9 || w >= 1.0 - 1e-9 {
             continue;
@@ -1202,6 +1701,129 @@ fn blend_surface_street_shoulders(
     let alpha = (1.0 - prod_one_minus).clamp(0.0, 1.0);
     let target_y = weighted_y / psi_sum;
     base_h * (1.0 - alpha) + target_y * alpha
+}
+
+enum CellEditOutcome {
+    Untouched,
+    Applied { clamped: bool },
+    RejectedProtected { clamped: bool },
+}
+
+fn apply_terrain_edit_to_column(
+    col: &mut ColumnSpans,
+    wx: f64,
+    wz: f64,
+    half_cell: f64,
+    edit: &TerrainEditOp,
+    plan: &ReliefSitePlan,
+) -> CellEditOutcome {
+    let Some((raw_lo_m, raw_hi_m)) = edit.shape.vertical_interval_at_xz(wx, wz) else {
+        return CellEditOutcome::Untouched;
+    };
+    let (Ok(raw_lo_q), Ok(raw_hi_q)) = (
+        meters_to_q(raw_lo_m).and_then(|q| quantize_step(q, PARCEL_QUANT_STEP_Q)),
+        meters_to_q(raw_hi_m).and_then(|q| quantize_step(q, PARCEL_QUANT_STEP_Q)),
+    ) else {
+        return CellEditOutcome::Untouched;
+    };
+    if raw_lo_q >= raw_hi_q {
+        return CellEditOutcome::Untouched;
+    }
+
+    // Subtract every overlapping `ProtectedVolume` interval (expanded by clearance + half_cell).
+    let mut allowed = vec![(raw_lo_q, raw_hi_q)];
+    let mut touched_protected = false;
+    for vol in &plan.protected_volumes {
+        let pad = vol.clearance_m.max(0.0);
+        if !vol.geometry.contains_xz(wx, wz, pad + half_cell) {
+            continue;
+        }
+        let (Ok(p_lo), Ok(p_hi)) = (meters_to_q(vol.min_y - pad), meters_to_q(vol.max_y + pad))
+        else {
+            continue;
+        };
+        if p_lo >= p_hi {
+            continue;
+        }
+        let mut next = Vec::with_capacity(allowed.len() + 1);
+        for seg in allowed {
+            let diff = interval_difference(seg, (p_lo, p_hi));
+            if diff.len() != 1 || diff[0] != seg {
+                touched_protected = true;
+            }
+            next.extend(diff);
+        }
+        allowed = next;
+        if allowed.is_empty() {
+            break;
+        }
+    }
+
+    if allowed.is_empty() {
+        return CellEditOutcome::RejectedProtected { clamped: false };
+    }
+
+    let before = col.clone();
+    let mut cell_blocked_by_span_flag = false;
+    for (lo_q, hi_q) in allowed {
+        if lo_q >= hi_q {
+            continue;
+        }
+        let mut unlocked_segs = vec![(lo_q, hi_q)];
+        for existing in col.spans() {
+            if existing.is_protected() || SpanFlags::has(existing.flags, SpanFlags::EDIT_LOCKED) {
+                let mut next = Vec::with_capacity(unlocked_segs.len() + 1);
+                for seg in unlocked_segs {
+                    let diff = interval_difference(seg, (existing.lo_q, existing.hi_q));
+                    if diff.len() != 1 || diff[0] != seg {
+                        cell_blocked_by_span_flag = true;
+                    }
+                    next.extend(diff);
+                }
+                unlocked_segs = next;
+                if unlocked_segs.is_empty() {
+                    break;
+                }
+            }
+        }
+
+        for (u_lo, u_hi) in unlocked_segs {
+            if u_lo >= u_hi {
+                continue;
+            }
+            match edit.kind {
+                TerrainEditKind::Carve => {
+                    let _ = col.carve_unprotected(u_lo, u_hi);
+                }
+                TerrainEditKind::Fill => {
+                    let flags = (edit.flags | SpanFlags::WALKABLE)
+                        & !(SpanFlags::PROTECTED | SpanFlags::EDIT_LOCKED);
+                    if let Ok(span) =
+                        SolidSpan::new(u_lo, u_hi, edit.material, edit.owner_id, flags)
+                    {
+                        let _ = col.insert_respecting_protected(span);
+                    }
+                }
+                TerrainEditKind::Paint => {
+                    paint_column_unprotected(col, u_lo, u_hi, edit.material);
+                }
+            }
+        }
+    }
+
+    if *col != before {
+        CellEditOutcome::Applied {
+            clamped: touched_protected,
+        }
+    } else if cell_blocked_by_span_flag {
+        CellEditOutcome::RejectedProtected {
+            clamped: touched_protected,
+        }
+    } else if touched_protected {
+        CellEditOutcome::Applied { clamped: true }
+    } else {
+        CellEditOutcome::Untouched
+    }
 }
 
 /// Apply volumetric `edits` (`Carve` / `Fill` / `Paint`) to `tile` while strictly rejecting
@@ -1237,129 +1859,38 @@ pub fn apply_terrain_edits_to_tile(
             continue;
         }
 
-        let lx0 = (((eb[0] - tile_bounds[0]) / cs).floor() as i64).clamp(0, i64::from(tile.tile_cells) - 1) as u32;
-        let lx1 = (((eb[2] - tile_bounds[0]) / cs).ceil() as i64).clamp(0, i64::from(tile.tile_cells) - 1) as u32;
-        let lz0 = (((eb[1] - tile_bounds[1]) / cs).floor() as i64).clamp(0, i64::from(tile.tile_cells) - 1) as u32;
-        let lz1 = (((eb[3] - tile_bounds[1]) / cs).ceil() as i64).clamp(0, i64::from(tile.tile_cells) - 1) as u32;
+        let lx0 = (((eb[0] - tile_bounds[0]) / cs).floor() as i64)
+            .clamp(0, i64::from(tile.tile_cells) - 1) as u32;
+        let lx1 = (((eb[2] - tile_bounds[0]) / cs).ceil() as i64)
+            .clamp(0, i64::from(tile.tile_cells) - 1) as u32;
+        let lz0 = (((eb[1] - tile_bounds[1]) / cs).floor() as i64)
+            .clamp(0, i64::from(tile.tile_cells) - 1) as u32;
+        let lz1 = (((eb[3] - tile_bounds[1]) / cs).ceil() as i64)
+            .clamp(0, i64::from(tile.tile_cells) - 1) as u32;
 
         for lz in lz0..=lz1 {
             let wz = ((origin_cz + i64::from(lz)) as f64 + 0.5) * cs;
             for lx in lx0..=lx1 {
                 let wx = ((origin_cx + i64::from(lx)) as f64 + 0.5) * cs;
-                let Some((raw_lo_m, raw_hi_m)) = edit.shape.vertical_interval_at_xz(wx, wz) else {
-                    continue;
-                };
-                let (Ok(raw_lo_q), Ok(raw_hi_q)) = (
-                    meters_to_q(raw_lo_m).and_then(|q| quantize_step(q, PARCEL_QUANT_STEP_Q)),
-                    meters_to_q(raw_hi_m).and_then(|q| quantize_step(q, PARCEL_QUANT_STEP_Q)),
-                ) else {
-                    continue;
-                };
-                if raw_lo_q >= raw_hi_q {
-                    continue;
-                }
-
-                // Subtract every overlapping `ProtectedVolume` interval (expanded by clearance + half_cell).
-                let mut allowed = vec![(raw_lo_q, raw_hi_q)];
-                let mut touched_protected = false;
-                for vol in &plan.protected_volumes {
-                    let pad = vol.clearance_m.max(0.0);
-                    if !vol.geometry.contains_xz(wx, wz, pad + half_cell) {
-                        continue;
-                    }
-                    let (Ok(p_lo), Ok(p_hi)) =
-                        (meters_to_q(vol.min_y - pad), meters_to_q(vol.max_y + pad))
-                    else {
-                        continue;
-                    };
-                    if p_lo >= p_hi {
-                        continue;
-                    }
-                    let mut next = Vec::with_capacity(allowed.len() + 1);
-                    for seg in allowed {
-                        let diff = interval_difference(seg, (p_lo, p_hi));
-                        if diff.len() != 1 || diff[0] != seg {
-                            touched_protected = true;
-                        }
-                        next.extend(diff);
-                    }
-                    allowed = next;
-                    if allowed.is_empty() {
-                        break;
-                    }
-                }
-
-                if allowed.is_empty() {
-                    report.rejected_protected_cells += 1;
-                    continue;
-                }
-                if touched_protected {
-                    report.clamped_cells += 1;
-                }
-
                 let mut col = tile.get_column(lx, lz).cloned().unwrap_or_default();
-                let before = col.clone();
-
-                // Also reject carving/overwriting any span bearing `PROTECTED` or `EDIT_LOCKED`.
-                let mut cell_blocked_by_span_flag = false;
-                for (lo_q, hi_q) in allowed {
-                    if lo_q >= hi_q {
-                        continue;
-                    }
-                    // Subtract any `PROTECTED` or `EDIT_LOCKED` spans present in `col`.
-                    let mut unlocked_segs = vec![(lo_q, hi_q)];
-                    for existing in col.spans() {
-                        if existing.is_protected()
-                            || SpanFlags::has(existing.flags, SpanFlags::EDIT_LOCKED)
-                        {
-                            let mut next = Vec::with_capacity(unlocked_segs.len() + 1);
-                            for seg in unlocked_segs {
-                                let diff = interval_difference(seg, (existing.lo_q, existing.hi_q));
-                                if diff.len() != 1 || diff[0] != seg {
-                                    cell_blocked_by_span_flag = true;
-                                }
-                                next.extend(diff);
-                            }
-                            unlocked_segs = next;
-                            if unlocked_segs.is_empty() {
-                                break;
-                            }
+                let before_len_eq = col.clone();
+                match apply_terrain_edit_to_column(&mut col, wx, wz, half_cell, edit, plan) {
+                    CellEditOutcome::Untouched => {}
+                    CellEditOutcome::Applied { clamped } => {
+                        if clamped {
+                            report.clamped_cells += 1;
+                        }
+                        if col != before_len_eq {
+                            let _ = tile.set_column(lx, lz, col);
+                            report.applied_cells += 1;
                         }
                     }
-
-                    for (u_lo, u_hi) in unlocked_segs {
-                        if u_lo >= u_hi {
-                            continue;
+                    CellEditOutcome::RejectedProtected { clamped } => {
+                        if clamped {
+                            report.clamped_cells += 1;
                         }
-                        match edit.kind {
-                            TerrainEditKind::Carve => {
-                                let _ = col.carve_unprotected(u_lo, u_hi);
-                            }
-                            TerrainEditKind::Fill => {
-                                let flags = (edit.flags | SpanFlags::WALKABLE)
-                                    & !(SpanFlags::PROTECTED | SpanFlags::EDIT_LOCKED);
-                                if let Ok(span) = SolidSpan::new(
-                                    u_lo,
-                                    u_hi,
-                                    edit.material,
-                                    edit.owner_id,
-                                    flags,
-                                ) {
-                                    let _ = col.insert_respecting_protected(span);
-                                }
-                            }
-                            TerrainEditKind::Paint => {
-                                paint_column_unprotected(&mut col, u_lo, u_hi, edit.material);
-                            }
-                        }
+                        report.rejected_protected_cells += 1;
                     }
-                }
-
-                if col != before {
-                    let _ = tile.set_column(lx, lz, col);
-                    report.applied_cells += 1;
-                } else if cell_blocked_by_span_flag {
-                    report.rejected_protected_cells += 1;
                 }
             }
         }
@@ -1411,12 +1942,12 @@ fn paint_column_unprotected(
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
-fn apply_street_layers_to_column(
+fn apply_street_layers_to_column_local(
     col: &mut ColumnSpans,
     wx: f64,
     wz: f64,
     bedrock_q: Q,
-    edges: &[&StreetEdge],
+    edges: &[LocalStreetEdge<'_>],
     is_protected_cell: bool,
     is_canal_cell: bool,
     macro_s: &MacroSample,
@@ -1424,12 +1955,19 @@ fn apply_street_layers_to_column(
     // First apply surface (layer 0) streets, then elevated (layer > 0) bridge decks so bridges
     // cleanly overlay lower streets/canals without ever fusing vertically!
     for pass_elevated in [false, true] {
-        for &edge in edges {
-            let is_elevated = edge.layer > 0 || edge.kind == StreetKind::SwitchbackBridge;
-            if is_elevated != pass_elevated {
+        for le in edges {
+            if le.is_elevated != pass_elevated {
                 continue;
             }
-            let half_w = (edge.width_q.to_meters() * 0.5).max(1.5);
+            let half_w = le.half_w;
+            if wx < le.bounds_xz[0] - half_w
+                || wx > le.bounds_xz[2] + half_w
+                || wz < le.bounds_xz[1] - half_w
+                || wz > le.bounds_xz[3] + half_w
+            {
+                continue;
+            }
+            let edge = le.edge;
             let Some((dist, y_street_m)) = sample_street_edge_at_xz(edge, wx, wz) else {
                 continue;
             };
@@ -1452,7 +1990,7 @@ fn apply_street_layers_to_column(
             let gap_above_ground_m = q_to_meters(Q(deck_top_q.0.saturating_sub(lower_top_q.0)));
 
             // Elevated bridge/overpass deck OR road crossing a deep ravine (`>= 2.75 m` above ground):
-            if is_elevated || gap_above_ground_m >= 2.75 {
+            if le.is_elevated || gap_above_ground_m >= 2.75 {
                 // If an existing multi-span arch/vault roof already sits within 0.75 m of `deck_top_q`,
                 // preserve the full rock/masonry arch roof thickness and just tag it `STREET_DECK`.
                 if col.len() >= 2 {
@@ -1470,7 +2008,7 @@ fn apply_street_layers_to_column(
                 }
 
                 // Only emit a separate floating bridge deck if vertical clearance underneath is >= 2.0 m.
-                let is_timber = edge.id.to_ascii_lowercase().contains("timber");
+                let is_timber = le.is_timber;
                 let deck_thick_q = if is_timber {
                     Q(1_500) // 0.75 m timber bridge deck (leaves >= 2.75 m over 30.5 m canal!)
                 } else {

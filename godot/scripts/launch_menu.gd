@@ -1101,6 +1101,7 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 		"quality_tier": _selected_quality_tier,
 		"load_save": load_save,
 		"save_path": quicksave_path,
+		"progressive_boot": true,
 		"multiplayer_enabled": false,
 		"local_model_enabled": false,
 		"experimental_enabled": false,

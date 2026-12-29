@@ -10,6 +10,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -612,6 +613,129 @@ pub fn solve_streets_with_config(
     }
 }
 
+/// Bit-exact parallel variant of [`solve_streets`] for `Sync` [`MacroField`] implementations.
+pub(crate) fn solve_streets_parallel<F: MacroField + Sync>(
+    plan: &ReliefSitePlan,
+    field: &F,
+) -> StreetGraph {
+    solve_streets_with_config_parallel(plan, field, &StreetSolverConfig::default())
+}
+
+/// Bit-exact parallel variant of [`solve_streets_checked`] for `Sync` [`MacroField`] implementations.
+pub(crate) fn solve_streets_checked_parallel<F: MacroField + Sync>(
+    plan: &ReliefSitePlan,
+    field: &F,
+) -> Result<StreetGraph, ReliefError> {
+    plan.validate()?;
+    let graph = solve_streets_parallel(plan, field);
+    validate_street_graph(&graph)?;
+    Ok(graph)
+}
+
+/// Bit-exact parallel variant of [`solve_streets_with_config`] using dynamic work-stealing across
+/// independent canonical-sorted road edges.
+pub(crate) fn solve_streets_with_config_parallel<F: MacroField + Sync>(
+    plan: &ReliefSitePlan,
+    field: &F,
+    config: &StreetSolverConfig,
+) -> StreetGraph {
+    let revision = plan.make_revision(0, 1);
+
+    // 1. Canonicalize nodes sorted by ID so input order never alters output.
+    let mut node_specs: Vec<&RoadGraphNodeSpec> = plan.road_graph.nodes.iter().collect();
+    node_specs.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut nodes_by_id: BTreeMap<String, StreetNode> = BTreeMap::new();
+    for spec in &node_specs {
+        let pos_q = resolve_node_position_q(spec, field);
+        let span_id = compute_street_node_span_id(&spec.id, pos_q, spec.layer, spec.tier);
+        nodes_by_id.insert(
+            spec.id.clone(),
+            StreetNode {
+                id: spec.id.clone(),
+                position_q: pos_q,
+                span_id,
+                layer: spec.layer,
+                tier: spec.tier,
+                is_landing: true,
+            },
+        );
+    }
+
+    // 2. Canonicalize edges sorted by ID and solve independent edges in parallel.
+    let mut edge_specs: Vec<&RoadGraphEdgeSpec> = plan.road_graph.edges.iter().collect();
+    edge_specs.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let jobs: Vec<(&RoadGraphEdgeSpec, &StreetNode, &StreetNode)> = edge_specs
+        .into_iter()
+        .filter_map(|spec| {
+            let from_node = nodes_by_id.get(&spec.from)?;
+            let to_node = nodes_by_id.get(&spec.to)?;
+            Some((spec, from_node, to_node))
+        })
+        .collect();
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 12)
+        .min(jobs.len().max(1));
+
+    let mut solved_edges: Vec<StreetEdge> = if workers <= 1 || jobs.len() < 4 {
+        jobs.iter()
+            .map(|&(spec, from_node, to_node)| {
+                solve_single_edge(spec, from_node, to_node, plan, field, config)
+            })
+            .collect()
+    } else {
+        let next_idx = AtomicUsize::new(0);
+        let jobs_ref = &jobs;
+        let next_ref = &next_idx;
+        let per_worker: Vec<Vec<(usize, StreetEdge)>> = std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(workers);
+            for _ in 0..workers {
+                handles.push(scope.spawn(move || {
+                    let mut local = Vec::new();
+                    loop {
+                        let idx = next_ref.fetch_add(1, AtomicOrdering::Relaxed);
+                        if idx >= jobs_ref.len() {
+                            break;
+                        }
+                        let (spec, from_node, to_node) = jobs_ref[idx];
+                        let edge = solve_single_edge(spec, from_node, to_node, plan, field, config);
+                        local.push((idx, edge));
+                    }
+                    local
+                }));
+            }
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("street solver worker panicked"))
+                .collect()
+        });
+        let mut ordered: Vec<Option<StreetEdge>> = (0..jobs.len()).map(|_| None).collect();
+        for batch in per_worker {
+            for (idx, edge) in batch {
+                ordered[idx] = Some(edge);
+            }
+        }
+        ordered
+            .into_iter()
+            .map(|e| e.expect("every street edge job produced a result"))
+            .collect()
+    };
+
+    // 3. Multi-layer overpass/underpass clearance reconciliation.
+    reconcile_multilayer_clearances(&mut solved_edges);
+
+    let nodes: Vec<StreetNode> = nodes_by_id.into_values().collect();
+    StreetGraph {
+        revision,
+        nodes,
+        edges: solved_edges,
+    }
+}
+
 /// Multi-layer mode-gated navigation pathfinder over a solved [`StreetGraph`].
 ///
 /// - Traverses ONLY explicit graph edges keyed by `node.id` (never snaps by `(x, z)`).
@@ -1065,6 +1189,11 @@ pub fn segment_intrudes_protected_volumes(
     let seg_min_y = ay.min(by);
     let seg_max_y = ay.max(by) + 2.0;
 
+    let seg_min_x = ax.min(bx) - half_width_m.max(0.0);
+    let seg_max_x = ax.max(bx) + half_width_m.max(0.0);
+    let seg_min_z = az.min(bz) - half_width_m.max(0.0);
+    let seg_max_z = az.max(bz) + half_width_m.max(0.0);
+
     let dx = bx - ax;
     let dz = bz - az;
     let horiz = (dx * dx + dz * dz).sqrt();
@@ -1088,18 +1217,33 @@ pub fn segment_intrudes_protected_volumes(
         if seg_max_y < vol.min_y - pad - 1e-6 || seg_min_y > vol.max_y + pad + 1e-6 {
             continue;
         }
+        let b = vol.geometry.bounds_xz(pad);
+        if seg_max_x < b[0] - 1e-4
+            || seg_min_x > b[2] + 1e-4
+            || seg_max_z < b[1] - 1e-4
+            || seg_min_z > b[3] + 1e-4
+        {
+            continue;
+        }
+        let y_lo = vol.min_y - pad - 1e-9;
+        let y_hi = vol.max_y + pad + 1e-9;
         for s in 0..=steps {
             let t = (s as f64) / (steps as f64);
-            let cx = ax + dx * t;
             let cy = ay + (by - ay) * t;
+            let y_hit = y_offsets.iter().any(|&yo| {
+                let y = cy + yo;
+                y >= y_lo && y <= y_hi
+            });
+            if !y_hit {
+                continue;
+            }
+            let cx = ax + dx * t;
             let cz = az + dz * t;
             for &lat in &lateral_offsets[..lateral_count] {
                 let sx = cx + px * lat;
                 let sz = cz + pz * lat;
-                for &yo in &y_offsets {
-                    if vol.contains_point(sx, cy + yo, sz) {
-                        return true;
-                    }
+                if vol.geometry.contains_xz(sx, sz, pad) {
+                    return true;
                 }
             }
         }
@@ -1319,7 +1463,7 @@ pub fn bridge_nav_clearance_q(edge: &StreetEdge, field: &dyn MacroField) -> Q {
         let t = 0.25 + 0.50 * (i as f64) / (steps as f64);
         let s = total_len * t;
         let (wx, wy, wz) = sample_polyline_xyz_at_s(&edge.waypoints_q, s);
-        let under_y = field.sample_macro(wx, wz).elevation.max(0.0);
+        let under_y = field.sample_elevation_m(wx, wz).max(0.0);
         let deck_y_q = meters_to_q(wy).unwrap_or(Q::ZERO);
         let under_y_q = meters_to_q(under_y).unwrap_or(Q::ZERO);
         let soffit_q = Q(deck_y_q.0.saturating_sub(BRIDGE_DECK_THICKNESS_Q.0));
@@ -1462,6 +1606,35 @@ pub fn solve_v06_corridor_streets(
     solve_streets_checked(&plan, field)
 }
 
+pub(crate) fn solve_v06_corridor_streets_parallel<F: MacroField + Sync>(
+    road_graph: &RoadGraphPlan,
+    protected_volumes: &[ProtectedVolume],
+    view_corridors: &[ViewCorridorSpec],
+    bounds_xz: [f64; 4],
+    region_id: &str,
+    field: &F,
+) -> Result<StreetGraph, ReliefError> {
+    let plan = ReliefSitePlan {
+        schema_version: V05_SITE_PLAN_VERSION,
+        generator_version: V05_GENERATOR_VERSION,
+        coordinate_space: "godot_world_m".to_string(),
+        base_plan: "res://data/capital_composition_v06.json".to_string(),
+        region_id: region_id.to_string(),
+        bounds_xz,
+        legacy_terrace_cuts: Vec::new(),
+        protected_volumes: protected_volumes.to_vec(),
+        ridge_splines: Vec::new(),
+        watershed_outlets: Vec::new(),
+        cliff_edges: Vec::new(),
+        road_graph: road_graph.clone(),
+        parcels: Vec::new(),
+        building_bindings: Vec::new(),
+        view_corridors: view_corridors.to_vec(),
+        habitat_zones: Vec::new(),
+    };
+    solve_streets_checked_parallel(&plan, field)
+}
+
 /// Solve a v0.6 [`StreetGraph`] directly from a [`CompositionSpec`] (synthesizing road nodes/edges
 /// from `street_frontages` and `waterfronts[*].bridges`, or using an explicit authored
 /// `extra_road_graph` when provided).
@@ -1478,6 +1651,28 @@ pub fn solve_streets_from_composition(
     };
     let corridors = composition_corridors_to_v05(spec);
     solve_v06_corridor_streets(
+        &road_graph,
+        &spec.protected_volumes,
+        &corridors,
+        spec.corridor_bounds_xz,
+        &spec.region_id,
+        field,
+    )
+}
+
+pub(crate) fn solve_streets_from_composition_parallel<F: MacroField + Sync>(
+    spec: &CompositionSpec,
+    extra_road_graph: Option<&RoadGraphPlan>,
+    field: &F,
+) -> Result<StreetGraph, ReliefError> {
+    spec.validate()?;
+    let road_graph = if let Some(explicit) = extra_road_graph {
+        explicit.clone()
+    } else {
+        road_graph_from_composition_spec(spec)
+    };
+    let corridors = composition_corridors_to_v05(spec);
+    solve_v06_corridor_streets_parallel(
         &road_graph,
         &spec.protected_volumes,
         &corridors,
@@ -1784,7 +1979,7 @@ fn resolve_node_position_q(spec: &RoadGraphNodeSpec, field: &dyn MacroField) -> 
     let y_m = if spec.locked || spec.layer != 0 || spec.position_xyz[1].abs() > 1e-6 {
         spec.position_xyz[1]
     } else {
-        field.sample_macro(spec.position_xyz[0], spec.position_xyz[2]).elevation
+        field.sample_elevation_m(spec.position_xyz[0], spec.position_xyz[2])
     };
     let raw_y_q = meters_to_q(y_m).unwrap_or(Q::ZERO);
     let y_q = if spec.locked {
@@ -1823,7 +2018,7 @@ fn solve_single_edge(
     let mid_x = 0.5 * (from.position_q[0].to_meters() + to.position_q[0].to_meters());
     let mid_z = 0.5 * (from.position_q[2].to_meters() + to.position_q[2].to_meters());
     let mid_chord_y = 0.5 * (from.position_q[1].to_meters() + to.position_q[1].to_meters());
-    let under_terrain_y = field.sample_macro(mid_x, mid_z).elevation;
+    let under_terrain_y = field.sample_elevation_m(mid_x, mid_z);
     let spans_ravine_or_water = (mid_chord_y - under_terrain_y) >= 4.0 || under_terrain_y <= 1.0;
     let id_lower = spec.id.to_ascii_lowercase();
     let is_named_bridge = id_lower.contains("bridge")
@@ -2235,81 +2430,143 @@ fn contour_astar_segment(
         return vec![start_q, goal_q];
     }
 
-    // Pre-sample terrain, proposed street elevation, protected-volume mask, and sightline penalty
-    // per grid cell for fast, deterministic A* expansion.
+    // Lazy per-cell terrain, protected-volume, and sightline evaluation: mathematically
+    // bit-exact to eager full-grid sampling while evaluating ONLY cells actually touched by A*.
+    #[derive(Clone, Copy, Default)]
+    struct AstarCell {
+        sampled: bool,
+        blocked: bool,
+        nat_elev: f64,
+        prop_elev: f64,
+        cliff_pen: f64,
+        halo_pen: f64,
+        view_pen: f64,
+    }
+
     let grid_len = (nx as usize) * (nz as usize);
-    let mut nat_elev = vec![0.0_f64; grid_len];
-    let mut prop_elev = vec![0.0_f64; grid_len];
-    let mut cliff_pen = vec![0.0_f64; grid_len];
-    let mut cell_blocked = vec![false; grid_len];
-    let mut halo_pen = vec![0.0_f64; grid_len];
-    let mut view_pen = vec![0.0_f64; grid_len];
+    let mut cells = vec![AstarCell::default(); grid_len];
 
     let dx_chord = gx_m - sx;
     let dz_chord = gz_m - sz;
     let chord_sq = (dx_chord * dx_chord + dz_chord * dz_chord).max(1e-9);
 
-    for iz in 0..nz {
-        for ix in 0..nx {
-            let idx = (iz as usize) * (nx as usize) + (ix as usize);
-            let (wx, wz) = to_world(ix, iz);
-            let sample = field.sample_macro(wx, wz);
-            nat_elev[idx] = sample.elevation;
-
-            let t = (((wx - sx) * dx_chord + (wz - sz) * dz_chord) / chord_sq).clamp(0.0, 1.0);
-            let ideal_y = sy + (gy - sy) * t;
-            // On ground layer (0), blend toward natural contour when close to ideal grade;
-            // on elevated layers (> 0), hold deck grade smoothly.
-            let y_prop = if layer == 0 {
-                let delta = (sample.elevation - ideal_y).clamp(-6.0, 6.0);
-                ideal_y + delta * 0.35
-            } else {
-                ideal_y
-            };
-            prop_elev[idx] = y_prop;
-
-            cliff_pen[idx] = f64::from(sample.cliff_mask.max(0.0)) * config.cliff_weight
-                + (f64::from(sample.slope_2m.max(0.0)) - target_max_grade).max(0.0) * 1.2;
-
-            // Protected-volume containment check (never block exact start/goal cell).
-            let is_endpoint_cell =
-                (ix == start_ix && iz == start_iz) || (ix == goal_ix && iz == goal_iz);
-            if !is_endpoint_cell && !plan.protected_volumes.is_empty() {
-                let blocked = point_intrudes_protected_volumes(
-                    wx,
-                    y_prop,
-                    wz,
-                    half_width_m,
-                    &plan.protected_volumes,
-                );
-                cell_blocked[idx] = blocked;
-                if !blocked {
-                    let near_halo = point_intrudes_protected_volumes(
-                        wx,
-                        y_prop,
-                        wz,
-                        half_width_m + 2.5,
-                        &plan.protected_volumes,
-                    );
-                    if near_halo {
-                        halo_pen[idx] = config.protected_halo_weight;
-                    }
-                }
+    let grid_max_x = origin_x + ((nx - 1) as f64) * cell_m;
+    let grid_max_z = origin_z + ((nz - 1) as f64) * cell_m;
+    let vol_grid_pad = half_width_m.max(0.0) + 2.5 + 1e-3;
+    let active_vols: Vec<ActiveProtectedVol<'_>> = plan
+        .protected_volumes
+        .iter()
+        .filter_map(|vol| {
+            let pad = vol.clearance_m.max(0.0);
+            let aabb_xz = vol.geometry.bounds_xz(pad);
+            if grid_max_x + vol_grid_pad < aabb_xz[0]
+                || origin_x - vol_grid_pad > aabb_xz[2]
+                || grid_max_z + vol_grid_pad < aabb_xz[1]
+                || origin_z - vol_grid_pad > aabb_xz[3]
+            {
+                return None;
             }
+            Some(ActiveProtectedVol {
+                vol,
+                pad,
+                aabb_xz,
+                y_lo: vol.min_y - pad - 1e-9,
+                y_hi: vol.max_y + pad + 1e-9,
+            })
+        })
+        .collect();
 
-            // Sightline corridor encroachment penalty (Section 5.2).
-            let mut vp = 0.0_f64;
-            for corr in &plan.view_corridors {
-                if let Some(h_clear) = view_corridor_clear_height_m(corr, wx, wz) {
-                    let excess = (y_prop + STREET_SIGHTLINE_ENVELOPE_M) - h_clear;
-                    if excess > 0.0 {
-                        vp += excess * config.sightline_weight;
-                    }
-                }
+    let active_corridors: Vec<ActiveViewCorridor> = plan
+        .view_corridors
+        .iter()
+        .filter_map(|corr| {
+            let peak = corr.target_peak_xyz?;
+            let cam = corr.camera;
+            let dx = peak[0] - cam[0];
+            let dz = peak[2] - cam[2];
+            let dist = (dx * dx + dz * dz).sqrt();
+            if dist <= 1e-6 {
+                return None;
             }
-            view_pen[idx] = vp;
+            Some(ActiveViewCorridor {
+                cam,
+                peak_y: peak[1],
+                dx,
+                dz,
+                dist,
+                tan_half: corr.half_angle_deg.to_radians().tan(),
+                clearance_m: corr.clearance_m,
+            })
+        })
+        .collect();
+
+    let ensure_cell = |cells: &mut [AstarCell], ix: i32, iz: i32| -> (usize, AstarCell) {
+        let idx = (iz as usize) * (nx as usize) + (ix as usize);
+        let existing = cells[idx];
+        if existing.sampled {
+            return (idx, existing);
         }
-    }
+        let (wx, wz) = to_world(ix, iz);
+        let sample = field.sample_macro(wx, wz);
+
+        let t = (((wx - sx) * dx_chord + (wz - sz) * dz_chord) / chord_sq).clamp(0.0, 1.0);
+        let ideal_y = sy + (gy - sy) * t;
+        let y_prop = if layer == 0 {
+            let delta = (sample.elevation - ideal_y).clamp(-6.0, 6.0);
+            ideal_y + delta * 0.35
+        } else {
+            ideal_y
+        };
+
+        let cliff_pen = f64::from(sample.cliff_mask.max(0.0)) * config.cliff_weight
+            + (f64::from(sample.slope_2m.max(0.0)) - target_max_grade).max(0.0) * 1.2;
+
+        let mut blocked = false;
+        let mut halo_pen = 0.0_f64;
+        let is_endpoint_cell =
+            (ix == start_ix && iz == start_iz) || (ix == goal_ix && iz == goal_iz);
+        if !is_endpoint_cell && !active_vols.is_empty() {
+            blocked = point_intrudes_active_vols(wx, y_prop, wz, half_width_m, &active_vols);
+            if !blocked {
+                let near_halo =
+                    point_intrudes_active_vols(wx, y_prop, wz, half_width_m + 2.5, &active_vols);
+                if near_halo {
+                    halo_pen = config.protected_halo_weight;
+                }
+            }
+        }
+
+        let mut vp = 0.0_f64;
+        for corr in &active_corridors {
+            if let Some(h_clear) = corr.clear_height_m(wx, wz) {
+                let excess = (y_prop + STREET_SIGHTLINE_ENVELOPE_M) - h_clear;
+                if excess > 0.0 {
+                    vp += excess * config.sightline_weight;
+                }
+            }
+        }
+        let cell = AstarCell {
+            sampled: true,
+            blocked,
+            nat_elev: sample.elevation,
+            prop_elev: y_prop,
+            cliff_pen,
+            halo_pen,
+            view_pen: vp,
+        };
+        cells[idx] = cell;
+        (idx, cell)
+    };
+
+    // Sample start cell before beginning A* expansion.
+    ensure_cell(&mut cells, start_ix, start_iz);
+
+    // Per-directed-step cache for protected-volume clipping (0 = unknown, 1 = clear, 2 = blocked).
+    let mut step_pv_cache: Vec<u8> = if active_vols.is_empty() {
+        Vec::new()
+    } else {
+        vec![0u8; grid_len * 8]
+    };
 
     // Directional A* state space: `(ix, iz, dir)` where `dir in 0..=8` (8 = start sentinel).
     let state_count = grid_len * 9;
@@ -2352,8 +2609,10 @@ fn contour_astar_segment(
         }
 
         let cur_cell = (cur.gz as usize) * (nx as usize) + (cur.gx as usize);
+        let cur_data = cells[cur_cell];
         let (cur_wx, cur_wz) = to_world(cur.gx, cur.gz);
-        let cur_y = prop_elev[cur_cell];
+        let cur_y = cur_data.prop_elev;
+        let cur_nat = cur_data.nat_elev;
 
         for (dir_idx, &(ddx, ddz)) in DIRS_8.iter().enumerate() {
             let ngx = cur.gx + ddx;
@@ -2361,31 +2620,42 @@ fn contour_astar_segment(
             if ngx < 0 || ngx >= nx || ngz < 0 || ngz >= nz {
                 continue;
             }
-            let next_cell = (ngz as usize) * (nx as usize) + (ngx as usize);
-            if cell_blocked[next_cell] {
+            let (_, next_data) = ensure_cell(&mut cells, ngx, ngz);
+            if next_data.blocked {
                 continue;
             }
 
             let (nwx, nwz) = to_world(ngx, ngz);
-            let next_y = prop_elev[next_cell];
+            let next_y = next_data.prop_elev;
 
             // Verify the step segment itself does not clip a protected volume corner.
-            if !plan.protected_volumes.is_empty()
+            if !active_vols.is_empty()
                 && !((cur.gx == start_ix && cur.gz == start_iz)
                     && (ngx == goal_ix && ngz == goal_iz))
             {
-                let a_q = [
-                    meters_to_q(cur_wx).unwrap_or(Q::ZERO),
-                    meters_to_q(cur_y).unwrap_or(Q::ZERO),
-                    meters_to_q(cur_wz).unwrap_or(Q::ZERO),
-                ];
-                let b_q = [
-                    meters_to_q(nwx).unwrap_or(Q::ZERO),
-                    meters_to_q(next_y).unwrap_or(Q::ZERO),
-                    meters_to_q(nwz).unwrap_or(Q::ZERO),
-                ];
-                if segment_intrudes_protected_volumes(a_q, b_q, half_width_m, &plan.protected_volumes)
-                {
+                let cache_slot = cur_cell * 8 + dir_idx;
+                let cached = step_pv_cache[cache_slot];
+                let blocked = if cached == 1 {
+                    false
+                } else if cached == 2 {
+                    true
+                } else {
+                    let a_q = [
+                        meters_to_q(cur_wx).unwrap_or(Q::ZERO),
+                        meters_to_q(cur_y).unwrap_or(Q::ZERO),
+                        meters_to_q(cur_wz).unwrap_or(Q::ZERO),
+                    ];
+                    let b_q = [
+                        meters_to_q(nwx).unwrap_or(Q::ZERO),
+                        meters_to_q(next_y).unwrap_or(Q::ZERO),
+                        meters_to_q(nwz).unwrap_or(Q::ZERO),
+                    ];
+                    let hit =
+                        segment_intrudes_active_vols(a_q, b_q, half_width_m, &active_vols);
+                    step_pv_cache[cache_slot] = if hit { 2 } else { 1 };
+                    hit
+                };
+                if blocked {
                     continue;
                 }
             }
@@ -2401,15 +2671,15 @@ fn contour_astar_segment(
 
             // 2. Earthwork cut/fill cost (ground layer only; elevated bridges span above terrain).
             let c_earth = if layer == 0 {
-                config.earthwork_weight * (next_y - nat_elev[next_cell]).abs() * step_dist * 0.25
-                    + cliff_pen[next_cell] * step_dist * 0.2
+                config.earthwork_weight * (next_y - next_data.nat_elev).abs() * step_dist * 0.25
+                    + next_data.cliff_pen * step_dist * 0.2
             } else {
                 0.0
             };
 
             // 3. Excessive slope cost (evaluating both proposed street grade & terrain contour jump).
             let prop_grade = (next_y - cur_y).abs() / step_dist;
-            let nat_grade = (nat_elev[next_cell] - nat_elev[cur_cell]).abs() / step_dist;
+            let nat_grade = (next_data.nat_elev - cur_nat).abs() / step_dist;
             let excess_prop = (prop_grade - target_max_grade).max(0.0);
             let excess_nat = if layer == 0 {
                 (nat_grade - target_max_grade).max(0.0) * 0.35
@@ -2439,8 +2709,8 @@ fn contour_astar_segment(
             };
 
             // 5. Protected-volume proximity halo + 6. Sightline encroachment.
-            let c_halo = halo_pen[next_cell] * step_dist * 0.25;
-            let c_view = view_pen[next_cell] * step_dist * 0.15;
+            let c_halo = next_data.halo_pen * step_dist * 0.25;
+            let c_view = next_data.view_pen * step_dist * 0.15;
 
             let step_total = c_len + c_earth + c_slope + c_turn + c_halo + c_view;
             let next_g = cur.g_micro.saturating_add(to_micro(step_total.max(0.001)));
@@ -2474,7 +2744,7 @@ fn contour_astar_segment(
         let ix = (cell_idx % (nx as usize)) as i32;
         let iz = (cell_idx / (nx as usize)) as i32;
         let (wx, wz) = to_world(ix, iz);
-        let wy = prop_elev[cell_idx];
+        let wy = cells[cell_idx].prop_elev;
         raw_pts.push([
             meters_to_q(wx).unwrap_or(Q::ZERO),
             quantize_step(meters_to_q(wy).unwrap_or(Q::ZERO), PARCEL_QUANT_STEP_Q)
@@ -2503,6 +2773,179 @@ fn contour_astar_segment(
     simplify_polyline_safely(&raw_pts, half_width_m, plan)
 }
 
+struct ActiveProtectedVol<'a> {
+    vol: &'a ProtectedVolume,
+    pad: f64,
+    aabb_xz: [f64; 4],
+    y_lo: f64,
+    y_hi: f64,
+}
+
+struct ActiveViewCorridor {
+    cam: [f64; 3],
+    peak_y: f64,
+    dx: f64,
+    dz: f64,
+    dist: f64,
+    tan_half: f64,
+    clearance_m: f64,
+}
+
+impl ActiveViewCorridor {
+    #[inline]
+    fn clear_height_m(&self, x: f64, z: f64) -> Option<f64> {
+        let vx = x - self.cam[0];
+        let vz = z - self.cam[2];
+        let s = (vx * self.dx + vz * self.dz) / self.dist;
+        if s <= 0.5 || s >= self.dist {
+            return None;
+        }
+        let perp = ((vx * self.dz - vz * self.dx) / self.dist).abs();
+        let half_w = s * self.tan_half;
+        if perp > half_w {
+            return None;
+        }
+        Some(self.cam[1] + (s / self.dist) * (self.peak_y - self.cam[1]) - self.clearance_m)
+    }
+}
+
+fn point_intrudes_active_vols(
+    x: f64,
+    y: f64,
+    z: f64,
+    half_width_m: f64,
+    volumes: &[ActiveProtectedVol<'_>],
+) -> bool {
+    let hw = half_width_m.max(0.0);
+    let offsets: [(f64, f64); 5] = [
+        (0.0, 0.0),
+        (hw, 0.0),
+        (-hw, 0.0),
+        (0.0, hw),
+        (0.0, -hw),
+    ];
+    let y_samples = [0.0_f64, 1.0, 2.0];
+    for av in volumes {
+        if y + 2.0 < av.vol.min_y - av.pad - 1e-6 || y > av.vol.max_y + av.pad + 1e-6 {
+            continue;
+        }
+        if x + hw < av.aabb_xz[0] - 1e-4
+            || x - hw > av.aabb_xz[2] + 1e-4
+            || z + hw < av.aabb_xz[1] - 1e-4
+            || z - hw > av.aabb_xz[3] + 1e-4
+        {
+            continue;
+        }
+        let y_hit = y_samples.iter().any(|&yo| {
+            let py = y + yo;
+            py >= av.y_lo && py <= av.y_hi
+        });
+        if !y_hit {
+            continue;
+        }
+        for &(ox, oz) in &offsets {
+            if av.vol.geometry.contains_xz(x + ox, z + oz, av.pad) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn segment_intrudes_active_vols(
+    a_q: [Q; 3],
+    b_q: [Q; 3],
+    half_width_m: f64,
+    volumes: &[ActiveProtectedVol<'_>],
+) -> bool {
+    if volumes.is_empty() {
+        return false;
+    }
+    let ax = a_q[0].to_meters();
+    let ay = a_q[1].to_meters();
+    let az = a_q[2].to_meters();
+    let bx = b_q[0].to_meters();
+    let by = b_q[1].to_meters();
+    let bz = b_q[2].to_meters();
+
+    let hw = half_width_m.max(0.0);
+    let seg_min_y = ay.min(by);
+    let seg_max_y = ay.max(by) + 2.0;
+    let seg_min_x = ax.min(bx) - hw;
+    let seg_max_x = ax.max(bx) + hw;
+    let seg_min_z = az.min(bz) - hw;
+    let seg_max_z = az.max(bz) + hw;
+
+    // Fast reject before computing sqrt / steps when no active volume overlaps this step box.
+    let mut any_overlap = false;
+    for av in volumes {
+        if seg_max_y >= av.vol.min_y - av.pad - 1e-6
+            && seg_min_y <= av.vol.max_y + av.pad + 1e-6
+            && seg_max_x >= av.aabb_xz[0] - 1e-4
+            && seg_min_x <= av.aabb_xz[2] + 1e-4
+            && seg_max_z >= av.aabb_xz[1] - 1e-4
+            && seg_min_z <= av.aabb_xz[3] + 1e-4
+        {
+            any_overlap = true;
+            break;
+        }
+    }
+    if !any_overlap {
+        return false;
+    }
+
+    let dx = bx - ax;
+    let dz = bz - az;
+    let horiz = (dx * dx + dz * dz).sqrt();
+    let (px, pz) = if horiz > 1e-6 {
+        (-dz / horiz, dx / horiz)
+    } else {
+        (1.0, 0.0)
+    };
+    let steps = (horiz / 0.5).ceil().max(1.0) as usize;
+    let lateral_offsets: [f64; 3] = if hw > 0.05 {
+        [0.0, -hw, hw]
+    } else {
+        [0.0, 0.0, 0.0]
+    };
+    let lateral_count = if hw > 0.05 { 3 } else { 1 };
+    let y_offsets = [0.0_f64, 1.0, 2.0];
+
+    for av in volumes {
+        if seg_max_y < av.vol.min_y - av.pad - 1e-6
+            || seg_min_y > av.vol.max_y + av.pad + 1e-6
+            || seg_max_x < av.aabb_xz[0] - 1e-4
+            || seg_min_x > av.aabb_xz[2] + 1e-4
+            || seg_max_z < av.aabb_xz[1] - 1e-4
+            || seg_min_z > av.aabb_xz[3] + 1e-4
+        {
+            continue;
+        }
+        for s in 0..=steps {
+            let t = (s as f64) / (steps as f64);
+            let cy = ay + (by - ay) * t;
+            let y_hit = y_offsets.iter().any(|&yo| {
+                let y = cy + yo;
+                y >= av.y_lo && y <= av.y_hi
+            });
+            if !y_hit {
+                continue;
+            }
+            let cx = ax + dx * t;
+            let cz = az + dz * t;
+            for &lat in &lateral_offsets[..lateral_count] {
+                let sx = cx + px * lat;
+                let sz = cz + pz * lat;
+                if av.vol.geometry.contains_xz(sx, sz, av.pad) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[allow(dead_code)]
 fn point_intrudes_protected_volumes(
     x: f64,
     y: f64,
@@ -2667,7 +3110,7 @@ fn build_bridge_polyline(
         let mx = 0.5 * (a[0].to_meters() + b[0].to_meters());
         let mz = 0.5 * (a[2].to_meters() + b[2].to_meters());
         let my = 0.5 * (a[1].to_meters() + b[1].to_meters());
-        let under_y = field.sample_macro(mx, mz).elevation.max(0.0);
+        let under_y = field.sample_elevation_m(mx, mz).max(0.0);
         let lower_id = edge_id.to_ascii_lowercase();
         let is_nav_or_seagate = lower_id.contains("sea_gate")
             || lower_id.contains("seagate")

@@ -22,6 +22,7 @@ const V04_WARDROBE_SYNC_PATH: String = "res://scripts/seed_wardrobe_1p_sync.gd"
 const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.gd"
 const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
 const PlayerWardrobe := preload("res://scripts/seed_player_wardrobe.gd")
+const PROGRESSIVE_BOOT_FRAME_BUDGET_MS: float = 8.0
 
 var _generator_version: int = DEFAULT_GENERATOR_VERSION
 var _world_seed: int = DEFAULT_WORLD_SEED
@@ -73,6 +74,21 @@ var _boot_profile_phases: Array[Dictionary] = []
 var _boot_profile_total_ms: float = 0.0
 var _boot_profile_peak_static_mb: float = 0.0
 var _boot_profile_final_static_mb: float = 0.0
+
+# WP-BOOT-PERF-2: Non-blocking progressive boot streaming state
+var _progressive_boot_active: bool = false
+var _boot_converged: bool = true
+var _boot_queue: Array[Dictionary] = []
+var _boot_queue_total_weight: float = 0.0
+var _boot_queue_completed_weight: float = 0.0
+var _boot_interactive_ready_ms: float = 0.0
+var _boot_full_convergence_ms: float = 0.0
+var _boot_deferred_world_layout: Variant = {}
+var _boot_deferred_frames_pumped: int = 0
+var _boot_deferred_max_frame_ms: float = 0.0
+var _boot_deferred_steps_executed: Array[String] = []
+var _boot_is_flushing: bool = false
+
 var _rust_build_info: Dictionary = {
 	"available": false,
 	"opt_level": "unknown",
@@ -95,6 +111,64 @@ func begin_boot_profiling() -> void:
 	_boot_profile_total_ms = 0.0
 	_boot_profile_peak_static_mb = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
 	_boot_profile_final_static_mb = float(_boot_profile_mem0_bytes) / (1024.0 * 1024.0)
+	_progressive_boot_active = false
+	_boot_converged = true
+	_boot_queue.clear()
+	_boot_queue_total_weight = 0.0
+	_boot_queue_completed_weight = 0.0
+	_boot_interactive_ready_ms = 0.0
+	_boot_full_convergence_ms = 0.0
+	_boot_deferred_world_layout = {}
+	_boot_deferred_frames_pumped = 0
+	_boot_deferred_max_frame_ms = 0.0
+	_boot_deferred_steps_executed.clear()
+	_boot_is_flushing = false
+
+
+func should_use_progressive_boot() -> bool:
+	if bool(_launch_config.get("sync_boot_for_tests", false)):
+		return false
+	if bool(_launch_config.get("load_save", false)):
+		return false
+	if _generator_version != DEFAULT_GENERATOR_VERSION:
+		return false
+	if not str(_launch_config.get("visual_tour", "")).strip_edges().is_empty():
+		return false
+	if _launch_config.has("progressive_boot"):
+		return bool(_launch_config.get("progressive_boot", false))
+	return not _is_headless
+
+
+func is_progressive_boot_active() -> bool:
+	return _progressive_boot_active
+
+
+func is_boot_converged() -> bool:
+	return _boot_converged
+
+
+func get_boot_streaming_progress() -> float:
+	if _boot_converged or _boot_queue_total_weight <= 0.0:
+		return 1.0
+	return clampf(_boot_queue_completed_weight / _boot_queue_total_weight, 0.0, 0.995)
+
+
+func get_boot_streaming_status() -> Dictionary:
+	var pending_ids: Array[String] = []
+	for item: Dictionary in _boot_queue:
+		pending_ids.append(str(item.get("id", "")))
+	return {
+		"progressive_boot": _progressive_boot_active,
+		"converged": _boot_converged,
+		"progress": snappedf(get_boot_streaming_progress(), 0.001),
+		"pending_count": _boot_queue.size(),
+		"pending_steps": pending_ids,
+		"executed_steps": _boot_deferred_steps_executed.duplicate(),
+		"frames_pumped": _boot_deferred_frames_pumped,
+		"interactive_ready_ms": snappedf(_boot_interactive_ready_ms, 0.01),
+		"full_convergence_ms": snappedf(_boot_full_convergence_ms, 0.01),
+		"max_deferred_frame_ms": snappedf(_boot_deferred_max_frame_ms, 0.01),
+	}
 
 
 func start_boot_phase() -> Dictionary:
@@ -133,11 +207,18 @@ func end_boot_phase(phase_name: String, mark: Dictionary) -> Dictionary:
 
 func finish_boot_profiling() -> Dictionary:
 	_boot_profile_total_ms = float(Time.get_ticks_usec() - _boot_profile_t0_usec) / 1000.0
+	_boot_interactive_ready_ms = _boot_profile_total_ms
+	if _boot_converged:
+		_boot_full_convergence_ms = _boot_profile_total_ms
 	_boot_profile_final_static_mb = float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
 	_boot_profile_peak_static_mb = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
 	if _boot_profile_enabled:
-		print("BOOT_TOTAL ms=%.1f static_mb=%.1f peak_static_mb=%.1f" % [
-			_boot_profile_total_ms, _boot_profile_final_static_mb, _boot_profile_peak_static_mb
+		print("BOOT_TOTAL ms=%.1f static_mb=%.1f peak_static_mb=%.1f progressive=%s converged=%s" % [
+			_boot_profile_total_ms,
+			_boot_profile_final_static_mb,
+			_boot_profile_peak_static_mb,
+			str(_progressive_boot_active),
+			str(_boot_converged),
 		])
 	return get_boot_profile_report()
 
@@ -151,9 +232,18 @@ func get_boot_profile_report() -> Dictionary:
 	var lazy_caps: Dictionary = {}
 	if w != null and w._svc_streaming != null and w._svc_streaming.has_method("get_lazy_distant_capitals_status"):
 		lazy_caps = w._svc_streaming.call("get_lazy_distant_capitals_status") as Dictionary
+	var pending_ids: Array[String] = []
+	for item: Dictionary in _boot_queue:
+		pending_ids.append(str(item.get("id", "")))
 	return {
 		"ok": true,
 		"total_ms": snappedf(_boot_profile_total_ms, 0.01),
+		"interactive_ready_ms": snappedf(_boot_interactive_ready_ms, 0.01),
+		"full_convergence_ms": snappedf(_boot_full_convergence_ms, 0.01),
+		"progressive_boot": _progressive_boot_active,
+		"boot_converged": _boot_converged,
+		"pending_steps": pending_ids,
+		"frames_pumped": _boot_deferred_frames_pumped,
 		"final_static_mb": snappedf(_boot_profile_final_static_mb, 0.1),
 		"peak_static_mb": snappedf(_boot_profile_peak_static_mb, 0.1),
 		"rust_build": get_rust_build_info(),
@@ -849,35 +939,12 @@ func init_v02_world_pack_sdk() -> void:
 	_using_v02_world_pack_sdk = true
 
 
-func init_world_and_ecology() -> void:
+func init_catalog_spawner_registry() -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
-	var streaming: Variant = w._svc_streaming
-	var world_layout: Variant = {}
-	_v5_relief_active = false
-	_v5_plan_dict.clear()
-	_v5_city_solution.clear()
-	_v5_protected_volumes.clear()
-	_v5_relief_edits.clear()
-
-	# 1. Dynamic binding to Track A3 SeedAssetHydrator
-	var m_hyd: Dictionary = start_boot_phase()
-	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
-		var h_res: Resource = ResourceLoader.load(TRACK_A3_HYDRATOR_PATH)
-		if h_res is Script and (h_res as Script).can_instantiate():
-			var h_inst: Variant = (h_res as Script).new()
-			if h_inst is RefCounted:
-				w._hydrator = h_inst as RefCounted
-				if w._hydrator.has_method("set_catalog_manifest_path"):
-					w._hydrator.call("set_catalog_manifest_path", "res://assets/catalog/catalog_manifest.json")
-				if w._hydrator.has_method("set_production_strict_character_assets"):
-					w._hydrator.call("set_production_strict_character_assets", true)
-				if w._hydrator.has_method("set_quality_tier"):
-					w._hydrator.call("set_quality_tier", w._quality_tier)
-	end_boot_phase("1a_hydrator_init", m_hyd)
-
-	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry
+	if w._catalog_spawner_registry != null:
+		return
 	var m_reg: Dictionary = start_boot_phase()
 	if ResourceLoader.exists(CATALOG_SPAWNER_REGISTRY_PATH):
 		var sp_res: Resource = ResourceLoader.load(CATALOG_SPAWNER_REGISTRY_PATH)
@@ -893,18 +960,11 @@ func init_world_and_ecology() -> void:
 						w._catalog_spawner_summary = (sp_sum as Dictionary).duplicate(true)
 	end_boot_phase("1b_catalog_spawner_registry", m_reg)
 
-	if _generator_version == DEFAULT_GENERATOR_VERSION:
-		world_layout = init_world_v5_relief_frozen_order()
-	else:
-		world_layout = init_world_v4_legacy_order()
 
-	# Initialize v0.2 SubsystemHub BEFORE initial NPC spawning so NpcAppearancePresenter
-	# receives the live authoritative world_seed + subsystem_hub on first spawn.
-	var m_hub1: Dictionary = start_boot_phase()
-	init_v02_subsystem_hub()
-	end_boot_phase("3a_v02_subsystem_hub", m_hub1)
-
-	# Dynamic binding to Track A3 SeedNpcEcologyRuntime
+func init_npc_ecology_phase(world_layout: Variant) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
 	var m_eco: Dictionary = start_boot_phase()
 	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
 		var e_res: Resource = ResourceLoader.load(TRACK_A3_ECOLOGY_PATH)
@@ -923,7 +983,317 @@ func init_world_and_ecology() -> void:
 						w._ecology_pop_cache = pop as Dictionary
 					w._using_track_a3_ecology = true
 				w.call("_strip_npc_temp_fallback_placeholders")
+	if not w._using_track_a3_ecology:
+		w.call("_build_standalone_npcs_and_creatures")
 	end_boot_phase("3b_npc_ecology_populate", m_eco)
+
+
+func _enqueue_progressive_boot_steps(world_layout: Variant) -> void:
+	_boot_deferred_world_layout = world_layout
+	_boot_queue = [
+		{"id": "v5_terrain_ring_1", "weight": 0.6},
+		{"id": "v7_prewarm_site", "weight": 0.8},
+		{"id": "v7_mount_visual_site", "weight": 2.5},
+		{"id": "ws_prewarm_outer", "weight": 0.8},
+		{"id": "ws_deferred_build", "weight": 2.5, "reentrant": true},
+		{"id": "catalog_spawner_registry", "weight": 0.8},
+		{"id": "npc_ecology_populate", "weight": 1.6},
+		{"id": "track_b6_audio", "weight": 0.4},
+		{"id": "track_b7_delve", "weight": 0.4},
+		{"id": "track_b8_destruction_economy", "weight": 0.4},
+		{"id": "track_b9_society", "weight": 0.4},
+		{"id": "v02_micro_landscape", "weight": 0.3},
+		{"id": "v07_prop_dresser_wilderness", "weight": 1.2},
+		{"id": "wire_wave1_subsystems", "weight": 0.5},
+		{"id": "v04_vessel_helm", "weight": 0.3},
+		{"id": "v04_wardrobe_sync", "weight": 0.3},
+		{"id": "v04_combat_ecology", "weight": 0.4},
+		{"id": "v04_perf_telemetry", "weight": 0.3},
+		{"id": "finalize_converged_boot", "weight": 0.5},
+	]
+	_boot_queue_total_weight = 0.0
+	for step_d: Dictionary in _boot_queue:
+		_boot_queue_total_weight += float(step_d.get("weight", 1.0))
+	_boot_queue_completed_weight = 0.0
+	_boot_converged = false
+
+
+func step_progressive_boot(budget_ms: float = PROGRESSIVE_BOOT_FRAME_BUDGET_MS) -> Dictionary:
+	if _boot_converged or _boot_queue.is_empty():
+		_boot_converged = true
+		return {"done": true, "elapsed_ms": 0.0, "steps_run": 0}
+	var w: Variant = _world()
+	if w == null or bool(w._cleaned_up):
+		_boot_queue.clear()
+		_boot_converged = true
+		return {"done": true, "elapsed_ms": 0.0, "steps_run": 0}
+
+	var t0_usec: int = Time.get_ticks_usec()
+	var budget_usec: int = maxi(500, int(budget_ms * 1000.0))
+	var steps_run: int = 0
+	var streaming: Variant = w._svc_streaming
+
+	while not _boot_queue.is_empty():
+		var item: Dictionary = _boot_queue[0]
+		var step_id: String = str(item.get("id", ""))
+		var step_finished: bool = true
+
+		if step_id == "ws_deferred_build":
+			if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("has_pending_deferred_build"):
+				if bool(w._world_stream.call("has_pending_deferred_build")):
+					var rem_ms: float = maxf(1.0, (float(budget_usec - (Time.get_ticks_usec() - t0_usec))) / 1000.0)
+					if _boot_is_flushing:
+						rem_ms = 100000.0
+					w._world_stream.call("step_deferred_build", rem_ms)
+					if bool(w._world_stream.call("has_pending_deferred_build")):
+						step_finished = false
+					else:
+						streaming.protect_citadel_skyline_landmarks()
+		else:
+			_execute_progressive_boot_step(step_id)
+
+		steps_run += 1
+		if step_finished:
+			_boot_queue.remove_at(0)
+			_boot_queue_completed_weight += float(item.get("weight", 1.0))
+			_boot_deferred_steps_executed.append(step_id)
+
+		if not _boot_is_flushing and (Time.get_ticks_usec() - t0_usec) >= budget_usec:
+			break
+
+	var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
+	if not _boot_is_flushing:
+		_boot_deferred_frames_pumped += 1
+		_boot_deferred_max_frame_ms = maxf(_boot_deferred_max_frame_ms, elapsed_ms)
+
+	if _boot_queue.is_empty():
+		_boot_converged = true
+		_boot_deferred_world_layout = {}
+		_boot_full_convergence_ms = float(Time.get_ticks_usec() - _boot_profile_t0_usec) / 1000.0
+		_boot_profile_final_static_mb = float(OS.get_static_memory_usage()) / (1024.0 * 1024.0)
+		_boot_profile_peak_static_mb = float(OS.get_static_memory_peak_usage()) / (1024.0 * 1024.0)
+		record_boot_milestone("progressive_boot_converged")
+		if _boot_profile_enabled:
+			print("BOOT_CONVERGED interactive_ms=%.1f full_ms=%.1f frames=%d static_mb=%.1f peak_static_mb=%.1f" % [
+				_boot_interactive_ready_ms,
+				_boot_full_convergence_ms,
+				_boot_deferred_frames_pumped,
+				_boot_profile_final_static_mb,
+				_boot_profile_peak_static_mb,
+			])
+		if w.has_signal("boot_converged"):
+			w.boot_converged.emit(get_boot_profile_report())
+
+	return {
+		"done": _boot_converged,
+		"elapsed_ms": elapsed_ms,
+		"steps_run": steps_run,
+		"remaining": _boot_queue.size(),
+	}
+
+
+func flush_pending_boot_work() -> Dictionary:
+	if _boot_converged:
+		return get_boot_profile_report()
+	_boot_is_flushing = true
+	var guard: int = 0
+	while not _boot_converged and guard < 2048:
+		step_progressive_boot(100000.0)
+		guard += 1
+	_boot_is_flushing = false
+	return get_boot_profile_report()
+
+
+func _execute_progressive_boot_step(step_id: String) -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var streaming: Variant = w._svc_streaming
+	match step_id:
+		"v5_terrain_ring_1":
+			var mt1: Dictionary = start_boot_phase()
+			streaming.pump_deferred_v5_terrain_ring_1()
+			end_boot_phase("bg_v5_terrain_ring_1", mt1)
+		"ws_prewarm_outer":
+			var m0: Dictionary = start_boot_phase()
+			streaming.prewarm_deferred_outer_world_stream_assets()
+			end_boot_phase("bg_ws_prewarm_outer", m0)
+		"v7_prewarm_site":
+			var m1: Dictionary = start_boot_phase()
+			streaming.prewarm_v7_visual_site_assets()
+			end_boot_phase("bg_v7_prewarm_site", m1)
+		"v7_mount_visual_site":
+			streaming.mount_v7_visual_site_phase(true)
+		"catalog_spawner_registry":
+			init_catalog_spawner_registry()
+		"npc_ecology_populate":
+			init_npc_ecology_phase(_boot_deferred_world_layout)
+		"track_b6_audio":
+			var mb6: Dictionary = start_boot_phase()
+			w.call("_init_track_b6_audio_director")
+			end_boot_phase("3c1_track_b6_audio", mb6)
+		"track_b7_delve":
+			var mb7: Dictionary = start_boot_phase()
+			w.call("_init_track_b7_dungeon_delve")
+			end_boot_phase("3c2_track_b7_delve", mb7)
+		"track_b8_destruction_economy":
+			var mb8: Dictionary = start_boot_phase()
+			w.call("_init_track_b8_destruction_and_economy")
+			end_boot_phase("3c3_track_b8_destruction_economy", mb8)
+		"track_b9_society":
+			var mb9: Dictionary = start_boot_phase()
+			w.call("_init_track_b9_society_director")
+			end_boot_phase("3c4_track_b9_society", mb9)
+		"v02_micro_landscape":
+			var m_ml: Dictionary = start_boot_phase()
+			streaming.init_v02_micro_landscape()
+			end_boot_phase("3d_v02_micro_landscape", m_ml)
+		"v07_prop_dresser_wilderness":
+			var m_pd: Dictionary = start_boot_phase()
+			streaming.init_v07_prop_dresser_and_wilderness()
+			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
+		"wire_wave1_subsystems":
+			var m_w1: Dictionary = start_boot_phase()
+			if is_instance_valid(w._native_visibility):
+				w._native_visibility.bind(w.world_stream_root, w.player)
+			init_v02_subsystem_hub()
+			init_v02_world_pack_sdk()
+			wire_wave1_world_subsystems()
+			end_boot_phase("3f_wire_wave1_subsystems", m_w1)
+		"v04_vessel_helm":
+			var mv1: Dictionary = start_boot_phase()
+			init_v04_vessel_helm()
+			end_boot_phase("4d1_v04_vessel_helm", mv1)
+		"v04_wardrobe_sync":
+			var mv2: Dictionary = start_boot_phase()
+			init_v04_wardrobe_sync()
+			end_boot_phase("4d2_v04_wardrobe_sync", mv2)
+		"v04_combat_ecology":
+			var mv3: Dictionary = start_boot_phase()
+			init_v04_combat_ecology()
+			end_boot_phase("4d3_v04_combat_ecology", mv3)
+		"v04_perf_telemetry":
+			var mv4: Dictionary = start_boot_phase()
+			init_v04_perf_telemetry()
+			end_boot_phase("4d4_v04_perf_telemetry", mv4)
+		"finalize_converged_boot":
+			var mfin: Dictionary = start_boot_phase()
+			_finalize_converged_boot()
+			end_boot_phase("5d_finalize_converged_boot", mfin)
+
+
+func _finalize_converged_boot() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var streaming: Variant = w._svc_streaming
+	if w._world_stream != null and is_instance_valid(w._world_stream):
+		if w._world_stream.has_method("trim_intruding_civil_works_approaches"):
+			w._world_stream.call("trim_intruding_civil_works_approaches")
+		if w._world_stream.has_method("depress_intruding_terrain_voxel_chunks"):
+			w._world_stream.call("depress_intruding_terrain_voxel_chunks")
+	streaming.bind_deferred_street_relief_ground_material()
+	if is_instance_valid(w._terrain_streamer):
+		streaming.bind_ground_exclusions()
+	if w.has_method("_init_hunt_runtime"):
+		w.call("_init_hunt_runtime")
+	w.call("_index_live_npcs_for_character_v2")
+	w.call("_refresh_interaction_magnet_pool")
+	if is_instance_valid(w.hud):
+		if w.hud.has_method("configure_world_atlas"):
+			w.hud.configure_world_atlas(streaming.wilderness_atlas())
+		w.hud.bind_event_sources(w)
+
+	var norm_tier: String = str(w._quality_tier)
+	if w._city_composition_runtime != null and is_instance_valid(w._city_composition_runtime) and w._city_composition_runtime.is_mounted():
+		w._city_composition_runtime.set_quality_tier(
+			norm_tier,
+			w,
+			w.sun_light,
+			w.world_env,
+			fposmod(float(w._world_minutes) / 60.0, 24.0),
+			w.call("_build_current_weather_state")
+		)
+		w._v5_water_last_synced_tier = norm_tier
+	if w._using_v04_perf_telemetry and w._perf_telemetry_v2 != null and is_instance_valid(w._perf_telemetry_v2) and w._perf_telemetry_v2.has_method("apply_quality_tier"):
+		w._perf_telemetry_v2.call("apply_quality_tier", norm_tier, false)
+	if is_instance_valid(w._native_visibility):
+		w._native_visibility.bind(w.world_stream_root, w.player)
+		w._native_visibility.refresh_ranges()
+	var cur_pos: Vector3 = w.player.global_position if w.player != null else streaming.get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	if w._world_stream != null and is_instance_valid(w._world_stream) and w._world_stream.has_method("update_around"):
+		w._world_stream.call("update_around", cur_pos, norm_tier, 0.0)
+	if w._v5_relief_active:
+		w._v5_aerial_cache_dirty = true
+		w.call("_sync_v5_aerial_atmosphere", true)
+		w.call("_sync_live_visual_focus_from_player", true)
+		if w._v7_style_preset_code != w.V07_DEFAULT_STYLE_PRESET:
+			w.call("apply_visual_style_preset", w._v7_style_preset_code)
+	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
+		w._hydrator.call("trim_lru_to", 48)
+	w.call("_refresh_hud_panels")
+
+
+func init_world_and_ecology() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var streaming: Variant = w._svc_streaming
+	var world_layout: Variant = {}
+	_v5_relief_active = false
+	_v5_plan_dict.clear()
+	_v5_city_solution.clear()
+	_v5_protected_volumes.clear()
+	_v5_relief_edits.clear()
+	_progressive_boot_active = should_use_progressive_boot()
+
+	# 1. Dynamic binding to Track A3 SeedAssetHydrator
+	var m_hyd: Dictionary = start_boot_phase()
+	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
+		var h_res: Resource = ResourceLoader.load(TRACK_A3_HYDRATOR_PATH)
+		if h_res is Script and (h_res as Script).can_instantiate():
+			var h_inst: Variant = (h_res as Script).new()
+			if h_inst is RefCounted:
+				w._hydrator = h_inst as RefCounted
+				if w._hydrator.has_method("set_catalog_manifest_path"):
+					w._hydrator.call("set_catalog_manifest_path", "res://assets/catalog/catalog_manifest.json")
+				if w._hydrator.has_method("set_production_strict_character_assets"):
+					w._hydrator.call("set_production_strict_character_assets", true)
+				if w._hydrator.has_method("set_quality_tier"):
+					w._hydrator.call("set_quality_tier", w._quality_tier)
+	end_boot_phase("1a_hydrator_init", m_hyd)
+
+	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry (deferred in progressive boot)
+	if not _progressive_boot_active:
+		init_catalog_spawner_registry()
+
+	if _generator_version == DEFAULT_GENERATOR_VERSION:
+		world_layout = init_world_v5_relief_frozen_order(_progressive_boot_active)
+	else:
+		_progressive_boot_active = false
+		world_layout = init_world_v4_legacy_order()
+
+	# Initialize v0.2 SubsystemHub BEFORE initial NPC spawning so NpcAppearancePresenter
+	# receives the live authoritative world_seed + subsystem_hub on first spawn.
+	var m_hub1: Dictionary = start_boot_phase()
+	init_v02_subsystem_hub()
+	end_boot_phase("3a_v02_subsystem_hub", m_hub1)
+
+	if _progressive_boot_active:
+		# Spawn-critical path: hydrate hero avatar immediately, then enqueue outer city & ecology.
+		if is_instance_valid(w._native_visibility):
+			w._native_visibility.bind(w.world_stream_root, w.player)
+		var m_hero_p: Dictionary = start_boot_phase()
+		w.call("_hydrate_player_voxel_avatar")
+		w.call("_init_character_v2_services")
+		end_boot_phase("3g_hero_avatar_and_char_v2", m_hero_p)
+		if not w._using_track_a3_world:
+			streaming.build_standalone_capital_and_districts()
+		_enqueue_progressive_boot_steps(world_layout)
+		return
+
+	# Synchronous full-convergence boot path
+	init_npc_ecology_phase(world_layout)
 
 	# Dynamic binding to Track B6-B9 converged living-world runtimes
 	var m_b69: Dictionary = start_boot_phase()
@@ -956,8 +1326,6 @@ func init_world_and_ecology() -> void:
 
 	if not w._using_track_a3_world:
 		streaming.build_standalone_capital_and_districts()
-	if not w._using_track_a3_ecology:
-		w.call("_build_standalone_npcs_and_creatures")
 
 
 func init_world_v4_legacy_order() -> Variant:
@@ -973,7 +1341,7 @@ func init_world_v4_legacy_order() -> Variant:
 	return streaming.init_world_v4_legacy_stream()
 
 
-func init_world_v5_relief_frozen_order() -> Variant:
+func init_world_v5_relief_frozen_order(progressive_boot: bool = false) -> Variant:
 	var w: Variant = _world()
 	if w == null:
 		return {}
@@ -983,13 +1351,18 @@ func init_world_v5_relief_frozen_order() -> Variant:
 	if not bool(plan_check.get("ok", false)):
 		push_warning("WorldBootstrap: v0.5 relief plan validation failed (%s), falling back to v0.4" % str(plan_check.get("reason", "unknown")))
 		_generator_version = LEGACY_GENERATOR_VERSION
+		_progressive_boot_active = false
 		return init_world_v4_legacy_order()
 	_v5_init_order_trace.append("site_plan_validated")
 	end_boot_phase("2a_v5_plan_validate", m_p0)
+	if w.has_method("_set_boot_overlay_progress"):
+		w.call("_set_boot_overlay_progress", 0.22)
 
 	var m_p1: Dictionary = start_boot_phase()
 	var rust_ctx_ok: bool = init_shared_rust_relief_context_v5()
 	end_boot_phase("2b_rust_configure_relief_v5", m_p1)
+	if w.has_method("_set_boot_overlay_progress"):
+		w.call("_set_boot_overlay_progress", 0.36)
 	var m_p2: Dictionary = start_boot_phase()
 	var support_fn: Callable = Callable(w, "sample_relief_support_v5")
 	streaming.init_v5_micro_landscape_habitat(support_fn)
@@ -1010,10 +1383,14 @@ func init_world_v5_relief_frozen_order() -> Variant:
 	if v7_site_solved:
 		_v5_init_order_trace.append("v7_capital_site_solved:%d" % int(streaming._v7_site_revision_id))
 	end_boot_phase("2e_rust_solve_capital_site_v7", m_p4)
+	if w.has_method("_set_boot_overlay_progress"):
+		w.call("_set_boot_overlay_progress", 0.52)
 
-	var world_layout: Variant = streaming.init_world_v5_relief_stream(support_fn, v7_site_solved)
+	var world_layout: Variant = streaming.init_world_v5_relief_stream(support_fn, v7_site_solved, progressive_boot)
 	_v5_relief_active = true
 	_v5_init_order_trace.append("terrain_habitat_horizon_bound")
+	if w.has_method("_set_boot_overlay_progress"):
+		w.call("_set_boot_overlay_progress", 0.78)
 	return world_layout
 
 
@@ -1021,6 +1398,10 @@ func switch_world_generator_version(target_gen_ver: int, target_seed: int) -> vo
 	var w: Variant = _world()
 	if w == null:
 		return
+	_boot_queue.clear()
+	_boot_deferred_world_layout = {}
+	_progressive_boot_active = false
+	_boot_converged = true
 	var streaming: Variant = w._svc_streaming
 	streaming.drop_surface_detail()
 	if w._interaction_ray != null and is_instance_valid(w._interaction_ray):
@@ -1094,16 +1475,18 @@ func switch_world_generator_version(target_gen_ver: int, target_seed: int) -> vo
 	w.call("set_quality_tier", w._quality_tier)
 
 
-func init_v04_subsystems() -> void:
-	var w: Variant = _world()
-	if w == null:
-		return
-	var rpg_prog: Node = null
+func _resolve_rpg_progression_node() -> Node:
 	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_rpg_progression"):
 		var raw_rpg: Variant = _subsystem_hub.call("get_rpg_progression")
 		if raw_rpg is Node and is_instance_valid(raw_rpg):
-			rpg_prog = raw_rpg as Node
+			return raw_rpg as Node
+	return null
 
+
+func init_v04_vessel_helm() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
 	# 1. V04-SAIL: Playable Brigantine helm + wind sailing
 	if w._vessel_helm_ctrl == null and w._vessel_wind_rig != null and is_instance_valid(w._vessel_wind_rig) and ResourceLoader.exists(V04_VESSEL_HELM_PATH):
 		var vh_res: Resource = ResourceLoader.load(V04_VESSEL_HELM_PATH)
@@ -1128,6 +1511,12 @@ func init_v04_subsystems() -> void:
 					if vh_attach is Dictionary and bool((vh_attach as Dictionary).get("ok", false)):
 						w._using_v04_vessel_helm = true
 
+
+func init_v04_wardrobe_sync() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var rpg_prog: Node = _resolve_rpg_progression_node()
 	# 2. V04-WARDROBE-SYNC: Unified 3P garment <-> 1P sleeve/bracer sync + stats
 	if w._wardrobe_1p_sync == null and w.player != null and ResourceLoader.exists(V04_WARDROBE_SYNC_PATH):
 		var ws_res: Resource = ResourceLoader.load(V04_WARDROBE_SYNC_PATH)
@@ -1145,6 +1534,12 @@ func init_v04_subsystems() -> void:
 					if w._hero_wearable_fitter != null and is_instance_valid(w._hero_wearable_fitter):
 						w._hero_wearable_count = w._hero_wearable_fitter.get_fitted_count()
 
+
+func init_v04_combat_ecology() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var rpg_prog: Node = _resolve_rpg_progression_node()
 	# 3. V04-COMBAT-ECOLOGY + M3-08 bind_combat_loop bridge
 	if w._combat_ecology_loop == null and ResourceLoader.exists(V04_COMBAT_ECOLOGY_PATH):
 		var ce_res: Resource = ResourceLoader.load(V04_COMBAT_ECOLOGY_PATH)
@@ -1166,6 +1561,11 @@ func init_v04_subsystems() -> void:
 							w._svc_combat.call("bind_combat_loop", w._combat_ecology_loop, w.player)
 							_wave2_wiring_report["companions_synced"] = w._svc_combat.get_party_companions().size()
 
+
+func init_v04_perf_telemetry() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
 	# 4. V04-PERF-REGRESSION: 4-tier profiler + visual budget governor
 	if w._perf_telemetry_v2 == null and ResourceLoader.exists(V04_PERF_TELEMETRY_PATH):
 		var pt_res: Resource = ResourceLoader.load(V04_PERF_TELEMETRY_PATH)
@@ -1196,7 +1596,20 @@ func init_v04_subsystems() -> void:
 							w._perf_telemetry_v2.call("bind_camera", w.player.camera)
 
 
+func init_v04_subsystems() -> void:
+	init_v04_vessel_helm()
+	init_v04_wardrobe_sync()
+	init_v04_combat_ecology()
+	init_v04_perf_telemetry()
+
+
 func cleanup_bootstrap_runtime() -> void:
+	_boot_queue.clear()
+	_boot_deferred_world_layout = {}
+	_boot_deferred_steps_executed.clear()
+	_progressive_boot_active = false
+	_boot_converged = true
+	_boot_is_flushing = false
 	if _world_gen_node != null and is_instance_valid(_world_gen_node):
 		if _world_gen_node.get_parent() != null:
 			_world_gen_node.get_parent().remove_child(_world_gen_node)

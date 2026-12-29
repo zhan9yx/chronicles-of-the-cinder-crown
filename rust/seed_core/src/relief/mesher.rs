@@ -26,12 +26,15 @@ pub use refined_surface::{
     evaluate_surface_error_field, refine_surface, refine_surface_with_report,
 };
 
+use super::orography::OrographyField;
+use super::orography::rock_formation::RockFormationField;
 use super::surface::{
-    canonicalize_packed_channels, default_surface_sample, encode_surface,
+    canonicalize_packed_channels, default_surface_sample, encode_surface, sample_basin_wetness,
+    sample_surface, sample_surface_with_rock_formations,
 };
 use super::types::{
-    ColumnSpans, ColumnTile, MeshPacket, Q, ReliefError, ReliefMaterialId, SolidSpan, SpanFlags,
-    SparseColumnWorld, SurfaceMaterialSample,
+    BasinTile, ColumnSpans, ColumnTile, MacroSample, MeshPacket, Q, ReliefError, ReliefMaterialId,
+    SolidSpan, SpanFlags, SparseColumnWorld, SurfaceMaterialSample,
 };
 
 /// Number of quantization buckets per `[0, 1]` semantic channel used in greedy merge keys.
@@ -383,29 +386,226 @@ pub fn mesh_tile_with_options(
     let origin_z_m = origin_z_q.to_meters();
 
     let empty_col = ColumnSpans::new();
-    let halo = TileHalo {
-        tile: columns,
-        neighbors,
-        n,
-        origin_x_m,
-        origin_z_m,
-        cs_f64,
-        empty: &empty_col,
-    };
-
-    // AO probe vertical thickness scales with cell size (at least 0.25 m).
+    let halo = TileHalo::build(columns, neighbors, origin_x_m, origin_z_m, cs_f64, &empty_col);
     let ao_probe_q = Q(cell_q.0.max(500));
 
-    // Collect horizontal slices (`+Y` and `-Y`) and vertical side strips in compact sparse Vecs
-    // (avoiding per-distinct-elevation dense `vec![None; n * n]` allocations on sloped terrain).
-    let slice_len = (n as usize) * (n as usize);
-    let mut top_entries: Vec<SparseHorizEntry> = Vec::with_capacity(slice_len);
-    let mut bot_entries: Vec<SparseHorizEntry> = Vec::new();
-    let mut side_entries: Vec<SparseSideEntry> = Vec::with_capacity(slice_len);
+    let (mut top_entries, mut bot_entries, mut side_entries, raw_top, raw_bot, raw_side) =
+        extract_faces_band(
+            &halo,
+            0,
+            n,
+            n,
+            origin_x_m,
+            origin_z_m,
+            cs_f64,
+            ao_probe_q,
+            options.bake_ao,
+            material_fn.is_none(),
+            |_lx, _lz, wx, wy, wz, mat, normal, slope| {
+                eval_material(material_fn, wx, wy, wz, mat, normal, slope)
+            },
+        );
+    stats.raw_top_faces = raw_top;
+    stats.raw_bottom_faces = raw_bot;
+    stats.raw_side_faces = raw_side;
 
-    for lz in 0..n {
+    finish_mesh_packet(
+        columns,
+        lod,
+        n,
+        cs,
+        options,
+        &mut top_entries,
+        &mut bot_entries,
+        &mut side_entries,
+        stats,
+    )
+}
+
+/// High-throughput bit-exact equivalent of [`mesh_tile_with_options`] driven directly by
+/// [`OrographyField`] + optional [`BasinTile`] + optional [`RockFormationField`] and an optional
+/// precomputed row-major [`MacroSample`] grid (`lz * n + lx`).
+///
+/// Reuses the cell's `(MacroSample, basin_wetness)` across all faces of `(lx, lz)` and extracts
+/// row bands in parallel across CPU cores while preserving bit-exact [`MeshPacket`] and SHA-256
+/// digest identity to `make_mesher_material_callback[_with_rock_formations]` + `mesh_tile`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn mesh_tile_with_surface_grid(
+    columns: &ColumnTile,
+    lod: u8,
+    neighbors: &NeighborColumns<'_>,
+    precomputed_macro: Option<&[MacroSample]>,
+    field: &OrographyField,
+    basin: Option<&BasinTile>,
+    rock_formations: Option<&RockFormationField>,
+    options: MesherOptions,
+) -> (MeshPacket, MesherStats) {
+    let mut stats = MesherStats::default();
+    if columns.tile_cells == 0 || columns.columns.is_empty() {
+        return (
+            MeshPacket::empty([columns.tile_x, columns.tile_z], lod, columns.revision),
+            stats,
+        );
+    }
+
+    let n = columns.tile_cells;
+    let n_usize = n as usize;
+    let cs = columns.cell_size_m;
+    let cs_f64 = f64::from(cs);
+    let cell_q = columns.cell_size_q().unwrap_or(Q(2_000));
+    let (origin_x_q, origin_z_q) = columns.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let origin_x_m = origin_x_q.to_meters();
+    let origin_z_m = origin_z_q.to_meters();
+
+    let empty_col = ColumnSpans::new();
+    let halo = TileHalo::build(columns, neighbors, origin_x_m, origin_z_m, cs_f64, &empty_col);
+    let ao_probe_q = Q(cell_q.0.max(500));
+
+    let owned_macro: Vec<MacroSample>;
+    let macro_slice: &[MacroSample] = match precomputed_macro {
+        Some(grid) if grid.len() == n_usize * n_usize => grid,
+        _ => {
+            owned_macro = field.sample_macro_grid(origin_x_m, origin_z_m, cs_f64, n, n >= 32);
+            &owned_macro
+        }
+    };
+
+    let workers = if n >= 32 {
+        std::thread::available_parallelism()
+            .map(|p| p.get())
+            .unwrap_or(1)
+            .min(12)
+            .min(n_usize)
+    } else {
+        1
+    };
+
+    let (mut top_entries, mut bot_entries, mut side_entries) = if workers <= 1 {
+        let (t, b, s, rt, rb, rs) = extract_faces_band_surface(
+            &halo,
+            0,
+            n,
+            n,
+            origin_x_m,
+            origin_z_m,
+            cs_f64,
+            ao_probe_q,
+            options.bake_ao,
+            macro_slice,
+            basin,
+            rock_formations,
+        );
+        stats.raw_top_faces = rt;
+        stats.raw_bottom_faces = rb;
+        stats.raw_side_faces = rs;
+        (t, b, s)
+    } else {
+        let rows_per = n_usize.div_ceil(workers);
+        let bands: Vec<(
+            Vec<SparseHorizEntry>,
+            Vec<SparseHorizEntry>,
+            Vec<SparseSideEntry>,
+            usize,
+            usize,
+            usize,
+        )> = std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(workers);
+            let mut z_start = 0usize;
+            while z_start < n_usize {
+                let z_end = (z_start + rows_per).min(n_usize);
+                let halo_ref = &halo;
+                handles.push(s.spawn(move || {
+                    extract_faces_band_surface(
+                        halo_ref,
+                        z_start as u32,
+                        z_end as u32,
+                        n,
+                        origin_x_m,
+                        origin_z_m,
+                        cs_f64,
+                        ao_probe_q,
+                        options.bake_ao,
+                        macro_slice,
+                        basin,
+                        rock_formations,
+                    )
+                }));
+                z_start = z_end;
+            }
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("mesh_tile_with_surface_grid worker panicked"))
+                .collect()
+        });
+
+        let total_top: usize = bands.iter().map(|b| b.0.len()).sum();
+        let total_bot: usize = bands.iter().map(|b| b.1.len()).sum();
+        let total_side: usize = bands.iter().map(|b| b.2.len()).sum();
+        let mut top = Vec::with_capacity(total_top);
+        let mut bot = Vec::with_capacity(total_bot);
+        let mut side = Vec::with_capacity(total_side);
+        for (bt, bb, bs, rt, rb, rs) in bands {
+            top.extend(bt);
+            bot.extend(bb);
+            side.extend(bs);
+            stats.raw_top_faces += rt;
+            stats.raw_bottom_faces += rb;
+            stats.raw_side_faces += rs;
+        }
+        (top, bot, side)
+    };
+
+    finish_mesh_packet(
+        columns,
+        lod,
+        n,
+        cs,
+        options,
+        &mut top_entries,
+        &mut bot_entries,
+        &mut side_entries,
+        stats,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_faces_band<F>(
+    halo: &TileHalo<'_>,
+    z_start: u32,
+    z_end: u32,
+    n: u32,
+    origin_x_m: f64,
+    origin_z_m: f64,
+    cs_f64: f64,
+    ao_probe_q: Q,
+    bake_ao: bool,
+    need_local_slope: bool,
+    mut sample_mat: F,
+) -> (
+    Vec<SparseHorizEntry>,
+    Vec<SparseHorizEntry>,
+    Vec<SparseSideEntry>,
+    usize,
+    usize,
+    usize,
+)
+where
+    F: FnMut(u32, u32, f64, f64, f64, ReliefMaterialId, [f32; 3], f32) -> SurfaceMaterialSample,
+{
+    let band_cells = ((z_end - z_start) as usize) * (n as usize);
+    let mut top_entries: Vec<SparseHorizEntry> = Vec::with_capacity(band_cells);
+    let mut bot_entries: Vec<SparseHorizEntry> = Vec::new();
+    let mut side_entries: Vec<SparseSideEntry> = Vec::with_capacity(band_cells);
+    let mut raw_top_faces = 0usize;
+    let mut raw_bottom_faces = 0usize;
+    let mut raw_side_faces = 0usize;
+
+    for lz in z_start..z_end {
+        let wz = origin_z_m + (f64::from(lz) + 0.5) * cs_f64;
+        let iz = lz as i32;
+        let row_idx = (lz as usize) * (n as usize);
         for lx in 0..n {
-            let Some(col) = columns.get_column(lx, lz) else {
+            let Some(col) = halo.interior_cell(lx, lz) else {
                 continue;
             };
             let spans = col.spans();
@@ -413,31 +613,25 @@ pub fn mesh_tile_with_options(
                 continue;
             }
             let wx = origin_x_m + (f64::from(lx) + 0.5) * cs_f64;
-            let wz = origin_z_m + (f64::from(lz) + 0.5) * cs_f64;
             let ix = lx as i32;
-            let iz = lz as i32;
-            let idx = (lz as usize) * (n as usize) + (lx as usize);
+            let idx = row_idx + (lx as usize);
 
             // 1. Horizontal Top (+Y) and Underside (-Y) faces per span.
             for (s_idx, span) in spans.iter().enumerate() {
-                // Top face (+Y) when open air exists directly above `span.hi_q`.
                 let clearance_above = col.clearance_above(s_idx);
                 if clearance_above > Q::ZERO {
-                    stats.raw_top_faces += 1;
+                    raw_top_faces += 1;
                     let y_m = span.hi_q.to_meters();
-                    let macro_slope = halo.estimate_local_slope(ix, iz, span.hi_q);
-                    let sample = eval_material(
-                        material_fn,
-                        wx,
-                        y_m,
-                        wz,
-                        span.material,
-                        [0.0, 1.0, 0.0],
-                        macro_slope,
-                    );
+                    let macro_slope = if need_local_slope {
+                        halo.estimate_local_slope(ix, iz, span.hi_q)
+                    } else {
+                        0.0
+                    };
+                    let sample =
+                        sample_mat(lx, lz, wx, y_m, wz, span.material, [0.0, 1.0, 0.0], macro_slope);
                     let (custom0, custom1) = pack_surface_material_channels(&sample);
-                    let (ao_levels, ao_vals) = if options.bake_ao {
-                        compute_top_ao(&halo, ix, iz, span.hi_q, ao_probe_q, clearance_above)
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_top_ao(halo, ix, iz, span.hi_q, ao_probe_q, clearance_above)
                     } else {
                         ([0u8; 4], [1.0f32; 4])
                     };
@@ -455,27 +649,19 @@ pub fn mesh_tile_with_options(
                     });
                 }
 
-                // Underside ceiling face (-Y) for natural arches, overhangs, caves, basements, and bridges.
                 let underside_exposed = if s_idx > 0 {
                     span.lo_q > spans[s_idx - 1].hi_q
                 } else {
-                    is_bottom_span_underside_exposed(&halo, ix, iz, span)
+                    is_bottom_span_underside_exposed(halo, ix, iz, span)
                 };
                 if underside_exposed {
-                    stats.raw_bottom_faces += 1;
+                    raw_bottom_faces += 1;
                     let y_m = span.lo_q.to_meters();
-                    let sample = eval_material(
-                        material_fn,
-                        wx,
-                        y_m,
-                        wz,
-                        span.material,
-                        [0.0, -1.0, 0.0],
-                        0.0,
-                    );
+                    let sample =
+                        sample_mat(lx, lz, wx, y_m, wz, span.material, [0.0, -1.0, 0.0], 0.0);
                     let (custom0, custom1) = pack_surface_material_channels(&sample);
-                    let (ao_levels, ao_vals) = if options.bake_ao {
-                        compute_bottom_ao(&halo, ix, iz, span.lo_q, ao_probe_q)
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_bottom_ao(halo, ix, iz, span.lo_q, ao_probe_q)
                     } else {
                         ([0u8; 4], [1.0f32; 4])
                     };
@@ -498,8 +684,6 @@ pub fn mesh_tile_with_options(
             for dir in SideDir::ALL {
                 let (dx, dz) = dir.offset();
                 let Some(nbr_col) = halo.cardinal_neighbor_for_cull(ix + dx, iz + dz) else {
-                    // Unsupplied outer tile boundary: treat as continuous extension so no phantom
-                    // underground curtain wall or collision blocker is emitted at unloaded seams.
                     continue;
                 };
                 let exposed = col.exposed_face_intervals(nbr_col);
@@ -515,10 +699,11 @@ pub fn mesh_tile_with_options(
                 };
 
                 for exp in exposed {
-                    stats.raw_side_faces += 1;
+                    raw_side_faces += 1;
                     let y_mid_m = 0.5 * (exp.lo_q.to_meters() + exp.hi_q.to_meters());
-                    let sample = eval_material(
-                        material_fn,
+                    let sample = sample_mat(
+                        lx,
+                        lz,
                         wx,
                         y_mid_m,
                         wz,
@@ -527,8 +712,8 @@ pub fn mesh_tile_with_options(
                         std::f32::consts::FRAC_PI_2,
                     );
                     let (custom0, custom1) = pack_surface_material_channels(&sample);
-                    let (ao_levels, ao_vals) = if options.bake_ao {
-                        compute_side_ao(&halo, ix, iz, dir, exp.lo_q, exp.hi_q, ao_probe_q)
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_side_ao(halo, ix, iz, dir, exp.lo_q, exp.hi_q, ao_probe_q)
                     } else {
                         ([0u8; 4], [1.0f32; 4])
                     };
@@ -552,10 +737,234 @@ pub fn mesh_tile_with_options(
         }
     }
 
+    (
+        top_entries,
+        bot_entries,
+        side_entries,
+        raw_top_faces,
+        raw_bottom_faces,
+        raw_side_faces,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_faces_band_surface(
+    halo: &TileHalo<'_>,
+    z_start: u32,
+    z_end: u32,
+    n: u32,
+    origin_x_m: f64,
+    origin_z_m: f64,
+    cs_f64: f64,
+    ao_probe_q: Q,
+    bake_ao: bool,
+    macro_grid: &[MacroSample],
+    basin: Option<&BasinTile>,
+    rock_formations: Option<&RockFormationField>,
+) -> (
+    Vec<SparseHorizEntry>,
+    Vec<SparseHorizEntry>,
+    Vec<SparseSideEntry>,
+    usize,
+    usize,
+    usize,
+) {
+    let band_cells = ((z_end - z_start) as usize) * (n as usize);
+    let mut top_entries: Vec<SparseHorizEntry> = Vec::with_capacity(band_cells);
+    let mut bot_entries: Vec<SparseHorizEntry> = Vec::new();
+    let mut side_entries: Vec<SparseSideEntry> = Vec::with_capacity(band_cells);
+    let mut raw_top_faces = 0usize;
+    let mut raw_bottom_faces = 0usize;
+    let mut raw_side_faces = 0usize;
+
+    let eval_cell_surface = |wx: f64,
+                             wy: f64,
+                             wz: f64,
+                             mat: ReliefMaterialId,
+                             macro_sample: &MacroSample,
+                             basin_wetness: f32|
+     -> SurfaceMaterialSample {
+        if let Some(rf) = rock_formations {
+            sample_surface_with_rock_formations(
+                wx,
+                wy,
+                wz,
+                mat,
+                macro_sample,
+                basin_wetness,
+                [0.0, 1.0, 0.0],
+                Some(rf),
+            )
+        } else {
+            sample_surface(
+                wx,
+                wy,
+                wz,
+                mat,
+                macro_sample,
+                basin_wetness,
+                [0.0, 1.0, 0.0],
+            )
+        }
+    };
+
+    for lz in z_start..z_end {
+        let wz = origin_z_m + (f64::from(lz) + 0.5) * cs_f64;
+        let iz = lz as i32;
+        let row_idx = (lz as usize) * (n as usize);
+        for lx in 0..n {
+            let Some(col) = halo.interior_cell(lx, lz) else {
+                continue;
+            };
+            let spans = col.spans();
+            if spans.is_empty() {
+                continue;
+            }
+            let wx = origin_x_m + (f64::from(lx) + 0.5) * cs_f64;
+            let ix = lx as i32;
+            let idx = row_idx + (lx as usize);
+            let macro_sample = &macro_grid[idx];
+            let basin_wetness = basin.map_or(0.0, |b| sample_basin_wetness(b, wx, wz));
+
+            // 1. Horizontal Top (+Y) and Underside (-Y) faces per span.
+            for (s_idx, span) in spans.iter().enumerate() {
+                let clearance_above = col.clearance_above(s_idx);
+                if clearance_above > Q::ZERO {
+                    raw_top_faces += 1;
+                    let y_m = span.hi_q.to_meters();
+                    let sample =
+                        eval_cell_surface(wx, y_m, wz, span.material, macro_sample, basin_wetness);
+                    let (custom0, custom1) = pack_surface_material_channels(&sample);
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_top_ao(halo, ix, iz, span.hi_q, ao_probe_q, clearance_above)
+                    } else {
+                        ([0u8; 4], [1.0f32; 4])
+                    };
+                    let key = MergeKey::new(span.material, ao_levels, custom0, custom1);
+                    top_entries.push(SparseHorizEntry {
+                        y_raw: span.hi_q.0,
+                        idx: idx as u32,
+                        cell: HorizFaceCell {
+                            key,
+                            material: span.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
+                    });
+                }
+
+                let underside_exposed = if s_idx > 0 {
+                    span.lo_q > spans[s_idx - 1].hi_q
+                } else {
+                    is_bottom_span_underside_exposed(halo, ix, iz, span)
+                };
+                if underside_exposed {
+                    raw_bottom_faces += 1;
+                    let y_m = span.lo_q.to_meters();
+                    let sample =
+                        eval_cell_surface(wx, y_m, wz, span.material, macro_sample, basin_wetness);
+                    let (custom0, custom1) = pack_surface_material_channels(&sample);
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_bottom_ao(halo, ix, iz, span.lo_q, ao_probe_q)
+                    } else {
+                        ([0u8; 4], [1.0f32; 4])
+                    };
+                    let key = MergeKey::new(span.material, ao_levels, custom0, custom1);
+                    bot_entries.push(SparseHorizEntry {
+                        y_raw: span.lo_q.0,
+                        idx: idx as u32,
+                        cell: HorizFaceCell {
+                            key,
+                            material: span.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
+                    });
+                }
+            }
+
+            // 2. Vertical Side Faces (-X, +X, -Z, +Z) using exact `exposed_face_intervals`.
+            for dir in SideDir::ALL {
+                let (dx, dz) = dir.offset();
+                let Some(nbr_col) = halo.cardinal_neighbor_for_cull(ix + dx, iz + dz) else {
+                    continue;
+                };
+                let exposed = col.exposed_face_intervals(nbr_col);
+                if exposed.is_empty() {
+                    continue;
+                }
+                let (plane_idx, run_idx) = match dir {
+                    SideDir::West => (lx, lz),
+                    SideDir::East => (lx + 1, lz),
+                    SideDir::North => (lz, lx),
+                    SideDir::South => (lz + 1, lx),
+                };
+
+                for exp in exposed {
+                    raw_side_faces += 1;
+                    let y_mid_m = 0.5 * (exp.lo_q.to_meters() + exp.hi_q.to_meters());
+                    let sample = eval_cell_surface(
+                        wx,
+                        y_mid_m,
+                        wz,
+                        exp.material,
+                        macro_sample,
+                        basin_wetness,
+                    );
+                    let (custom0, custom1) = pack_surface_material_channels(&sample);
+                    let (ao_levels, ao_vals) = if bake_ao {
+                        compute_side_ao(halo, ix, iz, dir, exp.lo_q, exp.hi_q, ao_probe_q)
+                    } else {
+                        ([0u8; 4], [1.0f32; 4])
+                    };
+                    let key = MergeKey::new(exp.material, ao_levels, custom0, custom1);
+                    side_entries.push(SparseSideEntry {
+                        dir,
+                        plane_idx,
+                        lo_raw: exp.lo_q.0,
+                        hi_raw: exp.hi_q.0,
+                        run_idx,
+                        cell: SideFaceCell {
+                            key,
+                            material: exp.material,
+                            ao_vals,
+                            custom0,
+                            custom1,
+                        },
+                    });
+                }
+            }
+        }
+    }
+
+    (
+        top_entries,
+        bot_entries,
+        side_entries,
+        raw_top_faces,
+        raw_bottom_faces,
+        raw_side_faces,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_mesh_packet(
+    columns: &ColumnTile,
+    lod: u8,
+    n: u32,
+    cs: f32,
+    options: MesherOptions,
+    top_entries: &mut Vec<SparseHorizEntry>,
+    bot_entries: &mut Vec<SparseHorizEntry>,
+    side_entries: &mut Vec<SparseSideEntry>,
+    mut stats: MesherStats,
+) -> (MeshPacket, MesherStats) {
     // Sort sparse slices in canonical deterministic order matching `BTreeMap` elevation / plane keys.
-    sort_and_compact_horiz(&mut top_entries);
-    sort_and_compact_horiz(&mut bot_entries);
-    sort_and_compact_sides(&mut side_entries);
+    sort_and_compact_horiz(top_entries);
+    sort_and_compact_horiz(bot_entries);
+    sort_and_compact_sides(side_entries);
 
     // Emit merged quads into visual buffers AND single-source-of-truth `collider_tris`.
     let est_quads = (stats.raw_quad_count() / 2).max(16);
@@ -737,100 +1146,138 @@ impl SideDir {
 }
 
 struct TileHalo<'a> {
-    tile: &'a ColumnTile,
-    neighbors: &'a NeighborColumns<'a>,
-    n: u32,
-    origin_x_m: f64,
-    origin_z_m: f64,
+    /// Flat `(n + 2) x (n + 2)` column grid covering signed coordinates `[-1..=n, -1..=n]`,
+    /// indexed as `(iz + 1) * stride + (ix + 1)`.
+    grid: Vec<Option<&'a ColumnSpans>>,
+    stride: usize,
     cs_f64: f64,
-    empty: &'a ColumnSpans,
 }
 
 impl<'a> TileHalo<'a> {
+    fn build(
+        tile: &'a ColumnTile,
+        neighbors: &NeighborColumns<'a>,
+        origin_x_m: f64,
+        origin_z_m: f64,
+        cs_f64: f64,
+        empty: &'a ColumnSpans,
+    ) -> Self {
+        let n = tile.tile_cells;
+        let ni = n as i32;
+        let stride = (n as usize) + 2;
+        let mut grid: Vec<Option<&'a ColumnSpans>> = vec![None; stride * stride];
+
+        // Fill interior [0..n, 0..n] with `&empty`, then overwrite present columns in one linear
+        // BTreeMap scan (O(N), zero B-tree lookups during meshing!).
+        for lz in 0..(n as usize) {
+            let row = &mut grid[(lz + 1) * stride + 1..(lz + 1) * stride + 1 + (n as usize)];
+            row.fill(Some(empty));
+        }
+        for (&(lx, lz), col) in &tile.columns {
+            if lx < n && lz < n {
+                grid[(lz as usize + 1) * stride + (lx as usize + 1)] = Some(col);
+            }
+        }
+
+        let select_neighbor = |ix: i32, iz: i32| -> Option<&'a ColumnTile> {
+            match (ix < 0, ix >= ni, iz < 0, iz >= ni) {
+                (true, false, false, false) => neighbors.west,
+                (false, true, false, false) => neighbors.east,
+                (false, false, true, false) => neighbors.north,
+                (false, false, false, true) => neighbors.south,
+                (true, false, true, false) => neighbors.north_west,
+                (false, true, true, false) => neighbors.north_east,
+                (true, false, false, true) => neighbors.south_west,
+                (false, true, false, true) => neighbors.south_east,
+                _ => None,
+            }
+        };
+
+        let sample_neighbor = |nbr: &'a ColumnTile, ix: i32, iz: i32| -> &'a ColumnSpans {
+            if nbr.tile_cells == n && (nbr.cell_size_m - tile.cell_size_m).abs() <= 1e-6 {
+                let nlx = ix.rem_euclid(ni) as u32;
+                let nlz = iz.rem_euclid(ni) as u32;
+                return nbr.get_column(nlx, nlz).unwrap_or(empty);
+            }
+            let wx = origin_x_m + (f64::from(ix) + 0.5) * cs_f64;
+            let wz = origin_z_m + (f64::from(iz) + 0.5) * cs_f64;
+            if let Some((nlx, nlz)) = nbr.world_to_local(wx, wz) {
+                return nbr.get_column(nlx, nlz).unwrap_or(empty);
+            }
+            let fine_span = f64::from(n) * cs_f64;
+            let nbr_n = nbr.tile_cells.max(1);
+            let u_to_idx = |coord: i32| -> u32 {
+                let u = ((f64::from(coord) + 0.5) * cs_f64 / fine_span).clamp(0.0, 0.999_999);
+                ((u * f64::from(nbr_n)).floor() as u32).min(nbr_n - 1)
+            };
+            let nlx = if ix < 0 {
+                nbr_n - 1
+            } else if ix >= ni {
+                0
+            } else {
+                u_to_idx(ix)
+            };
+            let nlz = if iz < 0 {
+                nbr_n - 1
+            } else if iz >= ni {
+                0
+            } else {
+                u_to_idx(iz)
+            };
+            nbr.get_column(nlx, nlz).unwrap_or(empty)
+        };
+
+        // Populate 1-cell border halo (-1 and n rows/cols + 4 diagonal corners).
+        for iz in -1..=ni {
+            if iz == -1 || iz == ni {
+                for ix in -1..=ni {
+                    if let Some(nbr) = select_neighbor(ix, iz) {
+                        grid[((iz + 1) as usize) * stride + ((ix + 1) as usize)] =
+                            Some(sample_neighbor(nbr, ix, iz));
+                    }
+                }
+            } else {
+                for ix in [-1, ni] {
+                    if let Some(nbr) = select_neighbor(ix, iz) {
+                        grid[((iz + 1) as usize) * stride + ((ix + 1) as usize)] =
+                            Some(sample_neighbor(nbr, ix, iz));
+                    }
+                }
+            }
+        }
+
+        Self {
+            grid,
+            stride,
+            cs_f64,
+        }
+    }
+
+    #[inline]
+    fn interior_cell(&self, lx: u32, lz: u32) -> Option<&'a ColumnSpans> {
+        self.grid[(lz as usize + 1) * self.stride + (lx as usize + 1)]
+    }
+
     /// Fetch column at signed local cell `(ix, iz)` for side-face culling.
-    ///
-    /// Returns `Some(&ColumnSpans)` whenever the cell lies inside this tile OR inside a
-    /// supplied neighbor tile (returning `&empty` for empty air cells inside a loaded tile).
-    /// Returns `None` only when `(ix, iz)` falls outside this tile into an unsupplied neighbor.
+    #[inline]
     fn cardinal_neighbor_for_cull(&self, ix: i32, iz: i32) -> Option<&'a ColumnSpans> {
-        let ni = self.n as i32;
-        if ix >= 0 && ix < ni && iz >= 0 && iz < ni {
-            return Some(
-                self.tile
-                    .get_column(ix as u32, iz as u32)
-                    .unwrap_or(self.empty),
-            );
+        let gx = ix + 1;
+        let gz = iz + 1;
+        if gx < 0 || gz < 0 || (gx as usize) >= self.stride || (gz as usize) >= self.stride {
+            return None;
         }
-        let nbr_tile = self.select_neighbor_tile(ix, iz)?;
-        Some(self.sample_neighbor_tile(nbr_tile, ix, iz))
+        self.grid[(gz as usize) * self.stride + (gx as usize)]
     }
 
-    /// Fetch column at signed local cell `(ix, iz)` for AO / slope probing (clamps to `None`
-    /// when outside loaded neighbors).
+    /// Fetch column at signed local cell `(ix, iz)` for AO / slope probing.
+    #[inline]
     fn sample_for_probe(&self, ix: i32, iz: i32) -> Option<&'a ColumnSpans> {
-        let ni = self.n as i32;
-        if ix >= 0 && ix < ni && iz >= 0 && iz < ni {
-            return Some(
-                self.tile
-                    .get_column(ix as u32, iz as u32)
-                    .unwrap_or(self.empty),
-            );
+        let gx = ix + 1;
+        let gz = iz + 1;
+        if gx < 0 || gz < 0 || (gx as usize) >= self.stride || (gz as usize) >= self.stride {
+            return None;
         }
-        let nbr_tile = self.select_neighbor_tile(ix, iz)?;
-        Some(self.sample_neighbor_tile(nbr_tile, ix, iz))
-    }
-
-    fn select_neighbor_tile(&self, ix: i32, iz: i32) -> Option<&'a ColumnTile> {
-        let ni = self.n as i32;
-        match (ix < 0, ix >= ni, iz < 0, iz >= ni) {
-            (true, false, false, false) => self.neighbors.west,
-            (false, true, false, false) => self.neighbors.east,
-            (false, false, true, false) => self.neighbors.north,
-            (false, false, false, true) => self.neighbors.south,
-            (true, false, true, false) => self.neighbors.north_west,
-            (false, true, true, false) => self.neighbors.north_east,
-            (true, false, false, true) => self.neighbors.south_west,
-            (false, true, false, true) => self.neighbors.south_east,
-            _ => None,
-        }
-    }
-
-    fn sample_neighbor_tile(&self, nbr: &'a ColumnTile, ix: i32, iz: i32) -> &'a ColumnSpans {
-        let ni = self.n as i32;
-        // Fast path when neighbor matches dimensions and cell size.
-        if nbr.tile_cells == self.n && (nbr.cell_size_m - self.tile.cell_size_m).abs() <= 1e-6 {
-            let nlx = ix.rem_euclid(ni) as u32;
-            let nlz = iz.rem_euclid(ni) as u32;
-            return nbr.get_column(nlx, nlz).unwrap_or(self.empty);
-        }
-        // Cross-LOD world-space lookup.
-        let wx = self.origin_x_m + (f64::from(ix) + 0.5) * self.cs_f64;
-        let wz = self.origin_z_m + (f64::from(iz) + 0.5) * self.cs_f64;
-        if let Some((nlx, nlz)) = nbr.world_to_local(wx, wz) {
-            return nbr.get_column(nlx, nlz).unwrap_or(self.empty);
-        }
-        // Proportional fallback if neighbor uses synthetic tile coordinates.
-        let fine_span = f64::from(self.n) * self.cs_f64;
-        let nbr_n = nbr.tile_cells.max(1);
-        let u_to_idx = |coord: i32| -> u32 {
-            let u = ((f64::from(coord) + 0.5) * self.cs_f64 / fine_span).clamp(0.0, 0.999_999);
-            ((u * f64::from(nbr_n)).floor() as u32).min(nbr_n - 1)
-        };
-        let nlx = if ix < 0 {
-            nbr_n - 1
-        } else if ix >= ni {
-            0
-        } else {
-            u_to_idx(ix)
-        };
-        let nlz = if iz < 0 {
-            nbr_n - 1
-        } else if iz >= ni {
-            0
-        } else {
-            u_to_idx(iz)
-        };
-        nbr.get_column(nlx, nlz).unwrap_or(self.empty)
+        self.grid[(gz as usize) * self.stride + (gx as usize)]
     }
 
     /// Returns `true` if column `(ix, iz)` contains any solid interval overlapping `[lo_q, hi_q)`.

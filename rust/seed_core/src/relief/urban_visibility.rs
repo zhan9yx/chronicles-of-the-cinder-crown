@@ -846,15 +846,31 @@ impl SemanticDepthBuffer {
         let near_f = near_m as f32;
         let far_f = far_m as f32;
 
+        let bc_dx = c[0] - b[0];
+        let bc_dy = c[1] - b[1];
+        let ca_dx = a[0] - c[0];
+        let ca_dy = a[1] - c[1];
+        let ab_dx = b[0] - a[0];
+        let ab_dy = b[1] - a[1];
+
         for py in min_y..=max_y {
             let cy = (py as f64) + 0.5;
             let row_base = (py as usize) * self.width;
+            let y_term0 = (cy - b[1]) * bc_dx;
+            let y_term1 = (cy - c[1]) * ca_dx;
+            let y_term2 = (cy - a[1]) * ab_dx;
             for px in min_x..=max_x {
                 let cx = (px as f64) + 0.5;
-                let w0 = edge_fn(b[0], b[1], c[0], c[1], cx, cy);
-                let w1 = edge_fn(c[0], c[1], a[0], a[1], cx, cy);
-                let w2 = edge_fn(a[0], a[1], b[0], b[1], cx, cy);
-                if w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6 {
+                let w0 = (cx - b[0]) * bc_dy - y_term0;
+                if w0 < -1e-6 {
+                    continue;
+                }
+                let w1 = (cx - c[0]) * ca_dy - y_term1;
+                if w1 < -1e-6 {
+                    continue;
+                }
+                let w2 = (cx - a[0]) * ab_dy - y_term2;
+                if w2 >= -1e-6 {
                     let b0 = w0 * inv_area;
                     let b1 = w1 * inv_area;
                     let b2 = w2 * inv_area;
@@ -888,13 +904,18 @@ impl SemanticDepthBuffer {
         if crown_tris.is_empty() {
             return 100.0;
         }
-        // Rasterize target landmark crown into its own mini depth mask to count exact unique
-        // screen pixels covered by the unoccluded crown, then test each pixel against `self.depth`.
-        let mut mask_depth = vec![f32::INFINITY; self.width * self.height];
+        // Project crown triangles first and allocate `mask_depth` strictly over their tight screen bbox.
         let wf = self.width as f64;
         let hf = self.height as f64;
         let near_f = proj.near_m as f32;
         let far_f = proj.far_m as f32;
+
+        let mut projected: Vec<([f64; 3], [f64; 3], [f64; 3], f64, isize, isize, isize, isize)> =
+            Vec::with_capacity(crown_tris.len());
+        let mut bb_x0 = self.width as isize;
+        let mut bb_x1 = -1_isize;
+        let mut bb_y0 = self.height as isize;
+        let mut bb_y1 = -1_isize;
 
         for tri in crown_tris {
             let va = proj.world_to_view_depth(tri.v0);
@@ -930,25 +951,56 @@ impl SemanticDepthBuffer {
                 if min_x > max_x || min_y > max_y {
                     continue;
                 }
-                for py in min_y..=max_y {
-                    let cy = (py as f64) + 0.5;
-                    let row_base = (py as usize) * self.width;
-                    for px in min_x..=max_x {
-                        let cx = (px as f64) + 0.5;
-                        let w0 = edge_fn(b[0], b[1], c[0], c[1], cx, cy);
-                        let w1 = edge_fn(c[0], c[1], a[0], a[1], cx, cy);
-                        let w2 = edge_fn(a[0], a[1], b[0], b[1], cx, cy);
-                        if w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6 {
-                            let inv_d = (w0 * a[2] + w1 * b[2] + w2 * c[2]) * inv_area;
-                            if inv_d <= 1e-9 {
-                                continue;
-                            }
-                            let d = (1.0 / inv_d) as f32;
-                            if d >= near_f && d <= far_f {
-                                let idx = row_base + (px as usize);
-                                if d < mask_depth[idx] {
-                                    mask_depth[idx] = d;
-                                }
+                bb_x0 = bb_x0.min(min_x);
+                bb_x1 = bb_x1.max(max_x);
+                bb_y0 = bb_y0.min(min_y);
+                bb_y1 = bb_y1.max(max_y);
+                projected.push((a, b, c, inv_area, min_x, max_x, min_y, max_y));
+            }
+        }
+
+        if projected.is_empty() || bb_x0 > bb_x1 || bb_y0 > bb_y1 {
+            return 0.0;
+        }
+
+        let bw = (bb_x1 - bb_x0 + 1) as usize;
+        let bh = (bb_y1 - bb_y0 + 1) as usize;
+        let mut mask_depth = vec![f32::INFINITY; bw * bh];
+
+        for (a, b, c, inv_area, min_x, max_x, min_y, max_y) in projected {
+            let bc_dx = c[0] - b[0];
+            let bc_dy = c[1] - b[1];
+            let ca_dx = a[0] - c[0];
+            let ca_dy = a[1] - c[1];
+            let ab_dx = b[0] - a[0];
+            let ab_dy = b[1] - a[1];
+            for py in min_y..=max_y {
+                let cy = (py as f64) + 0.5;
+                let m_row = ((py - bb_y0) as usize) * bw;
+                let y_term0 = (cy - b[1]) * bc_dx;
+                let y_term1 = (cy - c[1]) * ca_dx;
+                let y_term2 = (cy - a[1]) * ab_dx;
+                for px in min_x..=max_x {
+                    let cx = (px as f64) + 0.5;
+                    let w0 = (cx - b[0]) * bc_dy - y_term0;
+                    if w0 < -1e-6 {
+                        continue;
+                    }
+                    let w1 = (cx - c[0]) * ca_dy - y_term1;
+                    if w1 < -1e-6 {
+                        continue;
+                    }
+                    let w2 = (cx - a[0]) * ab_dy - y_term2;
+                    if w2 >= -1e-6 {
+                        let inv_d = (w0 * a[2] + w1 * b[2] + w2 * c[2]) * inv_area;
+                        if inv_d <= 1e-9 {
+                            continue;
+                        }
+                        let d = (1.0 / inv_d) as f32;
+                        if d >= near_f && d <= far_f {
+                            let m_idx = m_row + ((px - bb_x0) as usize);
+                            if d < mask_depth[m_idx] {
+                                mask_depth[m_idx] = d;
                             }
                         }
                     }
@@ -958,18 +1010,23 @@ impl SemanticDepthBuffer {
 
         let mut total_crown_px = 0usize;
         let mut visible_crown_px = 0usize;
-        for idx in 0..mask_depth.len() {
-            let md = mask_depth[idx];
-            if md.is_finite() {
-                total_crown_px += 1;
-                // Visible if the landmark won the pixel, lies within depth tolerance, or is only
-                // overlapped in screen space by an attached Citadel spire/wing of the same complex
-                // (never forgiven for terrain, urban buildings, or blank walls!).
-                if self.entity_id[idx] == target_entity_id
-                    || self.depth[idx] + 0.75 >= md
-                    || (self.class[idx] == SemanticClass::Citadel && self.depth[idx] + 85.0 >= md)
-                {
-                    visible_crown_px += 1;
+        for ly in 0..bh {
+            let m_row = ly * bw;
+            let s_row = ((bb_y0 as usize) + ly) * self.width + (bb_x0 as usize);
+            for lx in 0..bw {
+                let md = mask_depth[m_row + lx];
+                if md.is_finite() {
+                    total_crown_px += 1;
+                    let idx = s_row + lx;
+                    // Visible if the landmark won the pixel, lies within depth tolerance, or is only
+                    // overlapped in screen space by an attached Citadel spire/wing of the same complex
+                    // (never forgiven for terrain, urban buildings, or blank walls!).
+                    if self.entity_id[idx] == target_entity_id
+                        || self.depth[idx] + 0.75 >= md
+                        || (self.class[idx] == SemanticClass::Citadel && self.depth[idx] + 85.0 >= md)
+                    {
+                        visible_crown_px += 1;
+                    }
                 }
             }
         }
@@ -1662,10 +1719,57 @@ fn emit_frustum_terrain_mesh(
 // Semantic Depth-Buffer Metric Evaluation (Mirrors SeedVisualCompositionProbe)
 // ---------------------------------------------------------------------------
 
+struct StaticSceneTriangles {
+    tris: Vec<SceneTri>,
+    l18_crown_tris: Vec<SceneTri>,
+    l20_crown_tris: Vec<SceneTri>,
+}
+
+impl StaticSceneTriangles {
+    fn build(buildings: &[SolvedBuildingEnvelope], ctx: &VisibilitySceneContext) -> Self {
+        let mut tris: Vec<SceneTri> = Vec::with_capacity(buildings.len() * 14 + 512);
+        let mut l18_crown_tris: Vec<SceneTri> = Vec::new();
+        let mut l20_crown_tris: Vec<SceneTri> = Vec::new();
+
+        for (idx, b) in buildings.iter().enumerate() {
+            emit_pitched_building(&mut tris, b, (idx as u32) + 1);
+        }
+        for wall in &ctx.arcade_walls {
+            emit_arcade_wall(&mut tris, wall, &ctx.citadel_volumes);
+        }
+        for bw in &ctx.blank_walls {
+            emit_blank_retaining_wall(&mut tris, bw);
+        }
+        emit_citadel_volumes(
+            &mut tris,
+            &ctx.citadel_volumes,
+            &mut l18_crown_tris,
+            &mut l20_crown_tris,
+        );
+        Self {
+            tris,
+            l18_crown_tris,
+            l20_crown_tris,
+        }
+    }
+}
+
 /// Evaluate exact screen-space visibility metrics for a single [`ViewConstraint`] using the
 /// true 4x4 perspective projection + CPU semantic depth-buffer rasterizer.
 pub fn evaluate_camera_visibility(
     buildings: &[SolvedBuildingEnvelope],
+    surface: &dyn SiteSurface,
+    camera: &ViewConstraint,
+    ctx: &VisibilitySceneContext,
+    resolution: VisibilityResolution,
+) -> Result<CameraVisibilityMetrics, SiteError> {
+    let static_scene = StaticSceneTriangles::build(buildings, ctx);
+    evaluate_camera_visibility_with_static(buildings, &static_scene, surface, camera, ctx, resolution)
+}
+
+fn evaluate_camera_visibility_with_static(
+    buildings: &[SolvedBuildingEnvelope],
+    static_scene: &StaticSceneTriangles,
     surface: &dyn SiteSurface,
     camera: &ViewConstraint,
     ctx: &VisibilitySceneContext,
@@ -1677,37 +1781,17 @@ pub fn evaluate_camera_visibility(
     let height = h.clamp(18, 720);
 
     let proj = CameraProjection::from_view_constraint(camera);
-    let mut tris: Vec<SceneTri> = Vec::with_capacity(buildings.len() * 14 + 4200);
-    let mut l18_crown_tris: Vec<SceneTri> = Vec::new();
-    let mut l20_crown_tris: Vec<SceneTri> = Vec::new();
+    let mut terrain_tris: Vec<SceneTri> = Vec::with_capacity(4200);
 
     // 1. Terrain mesh (from `SiteSurface::Engineered`).
-    emit_frustum_terrain_mesh(&mut tris, camera, surface);
+    emit_frustum_terrain_mesh(&mut terrain_tris, camera, surface);
 
-    // 2. Urban buildings with pitched roofs & facades.
-    for (idx, b) in buildings.iter().enumerate() {
-        emit_pitched_building(&mut tris, b, (idx as u32) + 1);
-    }
-
-    // 3. Articulated vaulted arcade retaining walls & any explicit unarticulated blank walls.
-    for wall in &ctx.arcade_walls {
-        emit_arcade_wall(&mut tris, wall, &ctx.citadel_volumes);
-    }
-    for bw in &ctx.blank_walls {
-        emit_blank_retaining_wall(&mut tris, bw);
-    }
-
-    // 4. Citadel crown structures (with explicit L17 / L18 / L20 entity tags).
-    emit_citadel_volumes(
-        &mut tris,
-        &ctx.citadel_volumes,
-        &mut l18_crown_tris,
-        &mut l20_crown_tris,
-    );
-
-    // 5. Rasterize complete scene into the CPU semantic depth buffer.
+    // 5. Rasterize complete scene into the CPU semantic depth buffer (exact terrain-then-static order).
     let mut buf = SemanticDepthBuffer::new(width, height);
-    for tri in &tris {
+    for tri in &terrain_tris {
+        buf.rasterize_triangle(&proj, tri);
+    }
+    for tri in &static_scene.tris {
         buf.rasterize_triangle(&proj, tri);
     }
 
@@ -1808,7 +1892,11 @@ pub fn evaluate_camera_visibility(
         0.0
     };
 
-    let largest_blank_px = largest_4connected_component(&buf.class, width, height, SemanticClass::BlankWall);
+    let largest_blank_px = if full_blank_wall == 0 {
+        0
+    } else {
+        largest_4connected_component(&buf.class, width, height, SemanticClass::BlankWall)
+    };
     let max_contiguous_blank_wall_pct = (largest_blank_px as f64) * inv_total;
     let total_blank_wall_pct = (full_blank_wall as f64) * inv_total;
 
@@ -1819,19 +1907,26 @@ pub fn evaluate_camera_visibility(
         cluster_visible_depth_bands(&mut true_bldg_depths, 1.38, 18.0, min_band_px);
     let true_building_roof_depth_layers = true_building_depth_bands_m.len();
 
-    let l18_crown_visibility_pct =
-        buf.measure_crown_visibility_pct(&proj, &l18_crown_tris, ENTITY_CITADEL_L18);
-    let l20_crown_visibility_pct =
-        buf.measure_crown_visibility_pct(&proj, &l20_crown_tris, ENTITY_CITADEL_L20);
-    let l18_l20_crown_visibility_pct = if l18_crown_tris.is_empty() && l20_crown_tris.is_empty() {
-        100.0
-    } else if l20_crown_tris.is_empty() {
-        l18_crown_visibility_pct
-    } else if l18_crown_tris.is_empty() {
-        l20_crown_visibility_pct
-    } else {
-        l18_crown_visibility_pct.min(l20_crown_visibility_pct)
-    };
+    let l18_crown_visibility_pct = buf.measure_crown_visibility_pct(
+        &proj,
+        &static_scene.l18_crown_tris,
+        ENTITY_CITADEL_L18,
+    );
+    let l20_crown_visibility_pct = buf.measure_crown_visibility_pct(
+        &proj,
+        &static_scene.l20_crown_tris,
+        ENTITY_CITADEL_L20,
+    );
+    let l18_l20_crown_visibility_pct =
+        if static_scene.l18_crown_tris.is_empty() && static_scene.l20_crown_tris.is_empty() {
+            100.0
+        } else if static_scene.l20_crown_tris.is_empty() {
+            l18_crown_visibility_pct
+        } else if static_scene.l18_crown_tris.is_empty() {
+            l20_crown_visibility_pct
+        } else {
+            l18_crown_visibility_pct.min(l20_crown_visibility_pct)
+        };
 
     let mut visible_building_ids: Vec<String> = Vec::new();
     for (idx, &px_cnt) in visible_bldg_px.iter().enumerate() {
@@ -2820,6 +2915,8 @@ pub fn evaluate_blocks_visibility(
         c.validate()?;
     }
 
+    let static_scene = StaticSceneTriangles::build(&solution.buildings, ctx);
+
     let mut camera_reports = Vec::with_capacity(cameras.len());
     let mut foreground_occlusions = Vec::new();
     let mut all_passed = true;
@@ -2828,15 +2925,17 @@ pub fn evaluate_blocks_visibility(
         let occ = diagnose_foreground_occlusion(cam, surface, &solution.buildings, plan)?;
         foreground_occlusions.push(occ);
 
-        let primary_proto = evaluate_camera_visibility(
+        let primary_proto = evaluate_camera_visibility_with_static(
             &solution.buildings,
+            &static_scene,
             surface,
             cam,
             ctx,
             ctx.prototype_resolution,
         )?;
-        let primary_verify = evaluate_camera_visibility(
+        let primary_verify = evaluate_camera_visibility_with_static(
             &solution.buildings,
+            &static_scene,
             surface,
             cam,
             ctx,
@@ -2854,13 +2953,218 @@ pub fn evaluate_blocks_visibility(
         let mut neighborhood_cameras = Vec::with_capacity(neighborhood_views.len());
         let mut passing = 0usize;
         for nv in &neighborhood_views {
-            let m = evaluate_camera_visibility(
-                &solution.buildings,
+            let m = if nv == cam {
+                primary_proto.clone()
+            } else {
+                evaluate_camera_visibility_with_static(
+                    &solution.buildings,
+                    &static_scene,
+                    surface,
+                    nv,
+                    ctx,
+                    ctx.prototype_resolution,
+                )?
+            };
+            if m.passes_neighborhood_targets {
+                passing += 1;
+            }
+            neighborhood_cameras.push(m);
+        }
+        let total = neighborhood_cameras.len().max(1);
+        let pass_rate = (passing as f64) / (total as f64);
+        let nb_ok = pass_rate >= V07_NEIGHBORHOOD_PASS_RATE_MIN_01 - 1e-9;
+
+        if cam.is_primary && (!primary_verify.passes_primary_targets || !nb_ok) {
+            all_passed = false;
+        }
+        camera_reports.push(NeighborhoodVisibilityReport {
+            primary_camera_id: cam.id.clone(),
+            primary_metrics_proto: primary_proto,
+            primary_metrics_verify: primary_verify,
+            proto_verify_roof_delta_pp,
+            neighborhood_cameras,
+            neighborhood_passing_count: passing,
+            neighborhood_total_count: total,
+            neighborhood_pass_rate_01: (pass_rate * 10_000.0).round() / 10_000.0,
+            neighborhood_gate_passed: nb_ok,
+        });
+    }
+
+    let (row_spacing_med, row_in_band_ratio, alley_count) =
+        compute_v07_rowhouse_spacing_stats(&solution.buildings);
+    let (key_min_cov, key_mean_cov) = compute_key_street_frontage_stats(solution);
+    if key_min_cov < V07_KEY_STREET_FRONTAGE_MIN_01 - 1e-4 {
+        all_passed = false;
+    }
+
+    Ok(UrbanVisibilityReport {
+        camera_reports,
+        foreground_occlusions,
+        applied_mitigations: Vec::new(),
+        rowhouse_clear_spacing_median_m: row_spacing_med,
+        rowhouse_clear_spacing_in_band_ratio_01: (row_in_band_ratio * 10_000.0).round() / 10_000.0,
+        explicit_alleyway_count: alley_count,
+        key_street_min_frontage_01: key_min_cov,
+        key_street_mean_frontage_01: key_mean_cov,
+        optimization_passes: 0,
+        all_hard_gates_passed: all_passed,
+    })
+}
+
+/// Parallel bit-exact equivalent of [`evaluate_blocks_visibility`] for `Sync` surfaces.
+pub(crate) fn evaluate_blocks_visibility_parallel<S: SiteSurface + Sync>(
+    solution: &UrbanBlocksSolution,
+    plan: &UrbanBlocksPlan,
+    surface: &S,
+    cameras: &[ViewConstraint],
+    ctx: &VisibilitySceneContext,
+) -> Result<UrbanVisibilityReport, SiteError> {
+    if cameras.is_empty() {
+        return Err(SiteError::OutOfBounds {
+            field: "cameras".to_string(),
+            reason: "at least one ViewConstraint camera is required".to_string(),
+        });
+    }
+    for c in cameras {
+        c.validate()?;
+    }
+
+    let static_scene = StaticSceneTriangles::build(&solution.buildings, ctx);
+
+    let mut foreground_occlusions = Vec::with_capacity(cameras.len());
+    let mut per_cam_nb_views: Vec<Vec<ViewConstraint>> = Vec::with_capacity(cameras.len());
+
+    enum CamJobKind {
+        Verify(usize),
+        Proto(usize),
+        Neighborhood(usize, usize),
+    }
+
+    let mut jobs: Vec<(CamJobKind, ViewConstraint, VisibilityResolution)> = Vec::new();
+    for (ci, cam) in cameras.iter().enumerate() {
+        foreground_occlusions.push(diagnose_foreground_occlusion(
+            cam,
+            surface,
+            &solution.buildings,
+            plan,
+        )?);
+        // Schedule heaviest 640x360 verification cameras first for optimal load balancing.
+        jobs.push((CamJobKind::Verify(ci), cam.clone(), ctx.verification_resolution));
+        jobs.push((CamJobKind::Proto(ci), cam.clone(), ctx.prototype_resolution));
+
+        let nb_views = if ctx.expand_h3_neighborhood && cam.is_primary {
+            build_h3_observation_neighborhood(cam)
+        } else {
+            vec![cam.clone()]
+        };
+        for (ni, nv) in nb_views.iter().enumerate() {
+            if nv != cam {
+                jobs.push((
+                    CamJobKind::Neighborhood(ci, ni),
+                    nv.clone(),
+                    ctx.prototype_resolution,
+                ));
+            }
+        }
+        per_cam_nb_views.push(nb_views);
+    }
+
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 12)
+        .min(jobs.len().max(1));
+
+    let next_idx = std::sync::atomic::AtomicUsize::new(0);
+    let jobs_ref = &jobs;
+    let scene_ref = &static_scene;
+    let bldgs_ref = &solution.buildings;
+    let next_ref = &next_idx;
+
+    let mut job_results: Vec<Option<CameraVisibilityMetrics>> = vec![None; jobs.len()];
+
+    if workers <= 1 || jobs.len() <= 1 {
+        for (ji, (_, cam_v, res)) in jobs.iter().enumerate() {
+            job_results[ji] = Some(evaluate_camera_visibility_with_static(
+                bldgs_ref,
+                scene_ref,
                 surface,
-                nv,
+                cam_v,
                 ctx,
-                ctx.prototype_resolution,
-            )?;
+                *res,
+            )?);
+        }
+    } else {
+        let worker_outputs: Vec<Result<Vec<(usize, CameraVisibilityMetrics)>, SiteError>> =
+            std::thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(workers);
+                for _ in 0..workers {
+                    handles.push(scope.spawn(move || -> Result<Vec<(usize, CameraVisibilityMetrics)>, SiteError> {
+                        let mut local = Vec::new();
+                        loop {
+                            let ji = next_ref.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if ji >= jobs_ref.len() {
+                                break;
+                            }
+                            let (_, ref cam_v, res) = jobs_ref[ji];
+                            let m = evaluate_camera_visibility_with_static(
+                                bldgs_ref,
+                                scene_ref,
+                                surface,
+                                cam_v,
+                                ctx,
+                                res,
+                            )?;
+                            local.push((ji, m));
+                        }
+                        Ok(local)
+                    }));
+                }
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("visibility worker panicked"))
+                    .collect()
+            });
+        for chunk in worker_outputs {
+            for (ji, m) in chunk? {
+                job_results[ji] = Some(m);
+            }
+        }
+    }
+
+    let mut proto_slots: Vec<Option<CameraVisibilityMetrics>> = vec![None; cameras.len()];
+    let mut verify_slots: Vec<Option<CameraVisibilityMetrics>> = vec![None; cameras.len()];
+    let mut nb_slots: Vec<Vec<Option<CameraVisibilityMetrics>>> = per_cam_nb_views
+        .iter()
+        .map(|v| vec![None; v.len()])
+        .collect();
+
+    for (ji, (kind, _, _)) in jobs.into_iter().enumerate() {
+        let m = job_results[ji].take().expect("visibility job completed");
+        match kind {
+            CamJobKind::Verify(ci) => verify_slots[ci] = Some(m),
+            CamJobKind::Proto(ci) => proto_slots[ci] = Some(m),
+            CamJobKind::Neighborhood(ci, ni) => nb_slots[ci][ni] = Some(m),
+        }
+    }
+
+    let mut camera_reports = Vec::with_capacity(cameras.len());
+    let mut all_passed = true;
+
+    for (ci, cam) in cameras.iter().enumerate() {
+        let primary_proto = proto_slots[ci].take().expect("proto metric present");
+        let primary_verify = verify_slots[ci].take().expect("verify metric present");
+        let proto_verify_roof_delta_pp =
+            round2((primary_proto.roof_area_pct - primary_verify.roof_area_pct).abs());
+
+        let mut neighborhood_cameras = Vec::with_capacity(per_cam_nb_views[ci].len());
+        let mut passing = 0usize;
+        for (ni, nv) in per_cam_nb_views[ci].iter().enumerate() {
+            let m = if nv == cam {
+                primary_proto.clone()
+            } else {
+                nb_slots[ci][ni].take().expect("neighborhood metric present")
+            };
             if m.passes_neighborhood_targets {
                 passing += 1;
             }

@@ -1994,6 +1994,12 @@ impl SurfaceQuery for SparseColumnWorld {
 pub trait MacroField {
     fn sample_macro(&self, x: f64, z: f64) -> MacroSample;
 
+    /// Fast elevation-only query returning bit-exact `self.sample_macro(x, z).elevation`.
+    #[inline]
+    fn sample_elevation_m(&self, x: f64, z: f64) -> f64 {
+        self.sample_macro(x, z).elevation
+    }
+
     /// Whether a submerged column seeds the open-sea drainage boundary.
     fn is_open_sea(&self, _x: f64, _z: f64, elevation_m: f64) -> bool {
         elevation_m <= crate::world_gen::SEA_LEVEL_M
