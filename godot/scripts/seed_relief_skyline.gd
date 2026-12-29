@@ -63,6 +63,11 @@ static var _aerial_cache_by_root: Dictionary = {}  # root_id -> Dictionary
 static var _shader_uniform_cache: Dictionary = {}  # shader_id -> Dictionary
 
 
+static func clear_static_cache() -> void:
+	_aerial_cache_by_root.clear()
+	_shader_uniform_cache.clear()
+
+
 # ------------------------------------------------------------------------------
 # Public Static API
 # ------------------------------------------------------------------------------

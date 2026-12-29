@@ -3007,6 +3007,13 @@ func _build_lowpoly_prop_proxy_mesh(entry_id: String, bounds: AABB) -> ArrayMesh
 static var _proxy_prop_shader_mat: ShaderMaterial = null
 
 
+static func clear_static_cache() -> void:
+	_proxy_prop_shader_mat = null
+	_grammar_docs.clear()
+	_grammar_registry.clear()
+	_grammar_registry_loaded = false
+
+
 static func _get_shared_proxy_prop_material() -> ShaderMaterial:
 	if _proxy_prop_shader_mat != null:
 		return _proxy_prop_shader_mat

@@ -24,10 +24,10 @@ const QUALITY_TIER_LRU_BUDGETS: Dictionary = {
 }
 
 const QUALITY_TIER_VRAM_BYTE_BUDGETS: Dictionary = {
-	"Low": 384 * 1048576,
-	"Medium": 640 * 1048576,
-	"High": 900 * 1048576,
-	"Ultra": 1200 * 1048576,
+	"Low": 256 * 1048576,
+	"Medium": 384 * 1048576,
+	"High": 512 * 1048576,
+	"Ultra": 768 * 1048576,
 }
 
 const SIZE_CLASS_RANK: Dictionary = {
@@ -94,7 +94,7 @@ var _full_registry_loaded: bool = false
 var _baked_index: Dictionary = {}
 var _baked_index_built: bool = false
 var _lru_capacity: int = 256
-var _lru_vram_budget_bytes: int = 900 * 1048576
+var _lru_vram_budget_bytes: int = 512 * 1048576
 var _lru_estimated_vram_bytes: int = 0
 var _lru_vram_bytes_by_key: Dictionary = {} # cache_key: String -> int estimated VRAM bytes
 var _lru_pinned_keys: Dictionary = {} # cache_key: String -> int pin refcount
@@ -168,19 +168,76 @@ var _lru_last_pump: Dictionary = {}
 # (PlayerController, WaterwheelRig, BucketController, Wardrobe1pSync, PropDresser,
 # WorldBootstrap) NEVER re-parse multi-MB JSON registries, re-scan 168k catalog files,
 # or duplicate normalized static GLB scenes/textures in RAM.
+const DEFAULT_SHARED_STATIC_LRU_CAP: int = 48
+const DEFAULT_SHARED_STATIC_VRAM_CAP_BYTES: int = 224 * 1048576
+
 static var _shared_manifest_cache: Dictionary = {} # path -> Dictionary
 static var _shared_registry_cache: Dictionary = {} # path -> Dictionary
 static var _shared_baked_index_cache: Dictionary = {} # key -> Dictionary
 static var _shared_static_scene_cache: Dictionary = {} # glb_path -> {packed_scene, atlas_bundle, material_summary, glb_path}
 static var _shared_static_lru_ts: Dictionary = {} # glb_path -> monotonic gen
 static var _shared_static_lru_gen: int = 0
-static var _shared_static_lru_cap: int = 48
+static var _shared_static_lru_cap: int = DEFAULT_SHARED_STATIC_LRU_CAP
 static var _shared_static_vram_bytes: int = 0
-static var _shared_static_vram_cap_bytes: int = 384 * 1048576
+static var _shared_static_vram_cap_bytes: int = DEFAULT_SHARED_STATIC_VRAM_CAP_BYTES
 static var _tiny_opaque_cov_png: PackedByteArray = PackedByteArray()
 static var _tiny_zero_ao4_png: PackedByteArray = PackedByteArray()
 static var _shared_opaque_cov_tex: ImageTexture = null
 static var _shared_zero_ao4_tex: ImageTexture = null
+# Main-thread NTFS / filesystem lookup caches (cleared in clear_static_cache()).
+# Caches immutable res:// existence & directory listings to cut Windows NTFS syscall amplification.
+static var _shared_file_exists_cache: Dictionary = {} # path -> bool
+static var _shared_dir_scan_cache: Dictionary = {} # abs_dir -> { "glbs": Array[String], "meta_stems": Dictionary }
+static var _shared_vram_albedo_miss_cache: Dictionary = {} # res_png_path -> true
+static var _cached_res_root_abs: String = ""
+
+
+static func _is_cacheable_res_path(path: String) -> bool:
+	if path.is_empty():
+		return false
+	if path.begins_with("res://"):
+		return true
+	if path.begins_with("user://"):
+		return false
+	if _cached_res_root_abs.is_empty():
+		_cached_res_root_abs = ProjectSettings.globalize_path("res://")
+	return not _cached_res_root_abs.is_empty() and path.begins_with(_cached_res_root_abs)
+
+
+static func _cached_file_exists(path: String) -> bool:
+	if path.is_empty():
+		return false
+	if OS.get_thread_caller_id() == OS.get_main_thread_id() and _is_cacheable_res_path(path):
+		if _shared_file_exists_cache.has(path):
+			return bool(_shared_file_exists_cache[path])
+		var ex: bool = FileAccess.file_exists(path)
+		_shared_file_exists_cache[path] = ex
+		return ex
+	return FileAccess.file_exists(path)
+
+
+static func set_shared_static_caps(max_entries: int, max_vram_bytes: int) -> void:
+	_shared_static_lru_cap = maxi(1, max_entries)
+	_shared_static_vram_cap_bytes = maxi(1, max_vram_bytes)
+	while _shared_static_scene_cache.size() > _shared_static_lru_cap or (
+		_shared_static_vram_bytes > _shared_static_vram_cap_bytes
+		and not _shared_static_scene_cache.is_empty()
+	):
+		var oldest_k: String = ""
+		var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+		for k_v: Variant in _shared_static_scene_cache.keys():
+			var ks: String = str(k_v)
+			var g: int = int(_shared_static_lru_ts.get(ks, 0))
+			if g < oldest_g:
+				oldest_g = g
+				oldest_k = ks
+		if oldest_k.is_empty():
+			break
+		_shared_static_evict(oldest_k)
+
+
+static func reset_shared_static_caps() -> void:
+	set_shared_static_caps(DEFAULT_SHARED_STATIC_LRU_CAP, DEFAULT_SHARED_STATIC_VRAM_CAP_BYTES)
 
 
 static func clear_static_cache() -> void:
@@ -191,10 +248,17 @@ static func clear_static_cache() -> void:
 	_shared_static_lru_ts.clear()
 	_shared_static_lru_gen = 0
 	_shared_static_vram_bytes = 0
+	_shared_static_lru_cap = DEFAULT_SHARED_STATIC_LRU_CAP
+	_shared_static_vram_cap_bytes = DEFAULT_SHARED_STATIC_VRAM_CAP_BYTES
 	_tiny_opaque_cov_png = PackedByteArray()
 	_tiny_zero_ao4_png = PackedByteArray()
 	_shared_opaque_cov_tex = null
 	_shared_zero_ao4_tex = null
+	_actor_foot_contact_tex = null
+	_shared_file_exists_cache.clear()
+	_shared_dir_scan_cache.clear()
+	_shared_vram_albedo_miss_cache.clear()
+	_cached_res_root_abs = ""
 
 
 static func _ensure_tiny_atlas_placeholders() -> void:
@@ -400,7 +464,7 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 	if _shared_manifest_cache.has(clean_path):
 		return _shared_manifest_cache[clean_path] as Dictionary
 
-	if not FileAccess.file_exists(clean_path):
+	if not _cached_file_exists(clean_path):
 		return {
 			"ok": false,
 			"path": clean_path,
@@ -537,9 +601,9 @@ static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGIS
 		return _shared_registry_cache[clean_path] as Dictionary
 
 	var read_path: String = clean_path
-	if not FileAccess.file_exists(read_path):
+	if not _cached_file_exists(read_path):
 		var abs_path: String = ProjectSettings.globalize_path(clean_path)
-		if FileAccess.file_exists(abs_path):
+		if _cached_file_exists(abs_path):
 			read_path = abs_path
 		else:
 			return {
@@ -1288,11 +1352,18 @@ func _register_baked_candidate(entry_id: String, source_name: String, glb_path: 
 	}
 
 
-func _scan_dir_for_baked_glbs(dir_res_path: String, source_name: String) -> void:
-	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)
+static func _scan_dir_glbs_and_metas_cached(abs_dir: String) -> Dictionary:
+	if abs_dir.is_empty():
+		return {"ok": false, "glbs": [], "meta_stems": {}}
+	var can_cache: bool = OS.get_thread_caller_id() == OS.get_main_thread_id() and _is_cacheable_res_path(abs_dir)
+	if can_cache and _shared_dir_scan_cache.has(abs_dir):
+		return _shared_dir_scan_cache[abs_dir] as Dictionary
 	var da: DirAccess = DirAccess.open(abs_dir)
 	if da == null:
-		return
+		var miss_rec: Dictionary = {"ok": false, "glbs": [], "meta_stems": {}}
+		if can_cache:
+			_shared_dir_scan_cache[abs_dir] = miss_rec
+		return miss_rec
 	var glb_names: Array[String] = []
 	var meta_stems: Dictionary = {}
 	da.list_dir_begin()
@@ -1306,21 +1377,28 @@ func _scan_dir_for_baked_glbs(dir_res_path: String, source_name: String) -> void
 		fname = da.get_next()
 	da.list_dir_end()
 	glb_names.sort()
+	var rec: Dictionary = {"ok": true, "glbs": glb_names, "meta_stems": meta_stems}
+	if can_cache:
+		_shared_dir_scan_cache[abs_dir] = rec
+	return rec
+
+
+func _scan_dir_for_baked_glbs(dir_res_path: String, source_name: String) -> void:
+	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)
+	var scan_rec: Dictionary = _scan_dir_glbs_and_metas_cached(abs_dir)
+	if not bool(scan_rec.get("ok", false)):
+		return
+	var glb_names: Array = scan_rec.get("glbs", []) as Array
+	var meta_stems: Dictionary = scan_rec.get("meta_stems", {}) as Dictionary
 	var alt_meta_stems: Dictionary = {}
 	var has_alt_meta_dir: bool = false
 	var alt_meta_base: String = ""
 	if dir_res_path.ends_with("/glb"):
 		alt_meta_base = dir_res_path.get_base_dir().path_join("meta")
-		var da_alt: DirAccess = DirAccess.open(ProjectSettings.globalize_path(alt_meta_base))
-		if da_alt != null:
+		var alt_rec: Dictionary = _scan_dir_glbs_and_metas_cached(ProjectSettings.globalize_path(alt_meta_base))
+		if bool(alt_rec.get("ok", false)):
 			has_alt_meta_dir = true
-			da_alt.list_dir_begin()
-			var af: String = da_alt.get_next()
-			while not af.is_empty():
-				if not da_alt.current_is_dir() and af.ends_with(".meta.json"):
-					alt_meta_stems[af.substr(0, af.length() - 10)] = true
-				af = da_alt.get_next()
-			da_alt.list_dir_end()
+			alt_meta_stems = alt_rec.get("meta_stems", {}) as Dictionary
 	for fn: String in glb_names:
 		var eid: String = fn.get_basename()
 		if _baked_index.has(eid):
@@ -1630,10 +1708,10 @@ func _formal_glb_exists(path: String) -> bool:
 func _path_exists(res_path: String) -> bool:
 	if res_path.is_empty():
 		return false
-	if FileAccess.file_exists(res_path):
+	if _cached_file_exists(res_path):
 		return true
 	var abs_path: String = ProjectSettings.globalize_path(res_path)
-	return FileAccess.file_exists(abs_path)
+	return _cached_file_exists(abs_path)
 
 
 func _load_meta_json(meta_path: String) -> Dictionary:
@@ -1653,7 +1731,7 @@ static func _load_meta_json_with_reader(asset_reader: SeedAssetReader, meta_path
 	var raw_bytes: PackedByteArray = asset_reader.read_pck_bytes(meta_path)
 	if raw_bytes.is_empty():
 		var abs_path: String = ProjectSettings.globalize_path(meta_path)
-		if FileAccess.file_exists(abs_path):
+		if _cached_file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
 	if raw_bytes.is_empty():
 		return {}
@@ -1861,7 +1939,7 @@ static func _decode_visual_glb_with_reader(
 	var raw_bytes := asset_reader.read_pck_bytes(glb_path)
 	if raw_bytes.is_empty():
 		var abs_path := ProjectSettings.globalize_path(glb_path)
-		if FileAccess.file_exists(abs_path):
+		if _cached_file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
 	if raw_bytes.is_empty() or not asset_reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
 		return {}
@@ -1873,7 +1951,7 @@ static func _decode_visual_glb_with_reader(
 	var err := document.append_from_buffer(raw_bytes, base_dir, state)
 	if err != OK:
 		var abs_glb := ProjectSettings.globalize_path(glb_path)
-		if FileAccess.file_exists(abs_glb):
+		if _cached_file_exists(abs_glb):
 			state = GLTFState.new()
 			err = document.append_from_file(abs_glb, state)
 	return {"document": document, "state": state} if err == OK else {}
@@ -2507,8 +2585,20 @@ static func _resolve_atlas_page_textures_static(
 	sibling_cache: Dictionary,
 	out_sibling_keys: Array[String] = []
 ) -> Dictionary:
+	# Priority 0 (albedo_ao ONLY): Prefer .import-backed BC7/BPTC VRAM-compressed .ctex FIRST!
+	# CRITICAL GUARDRAIL: mat_rg8_ba, ao4, coverage_emissive, and mat_id NEVER use VRAM compression.
+	var vram_albedo: Texture2D = _find_sibling_vram_albedo_static(
+		glb_dir,
+		stems,
+		page_key,
+		asset_reader,
+		sibling_cache,
+		out_sibling_keys
+	)
+
 	# Priority 1: Embedded GLB lossless RGBA8 PNG textures already decoded in GLTFState
 	# (100% byte-identical to sibling PNGs, ZERO redundant disk I/O & ZERO duplicate RAM!).
+	# Skip embedded albedo decoding/binding whenever Priority-0 BC7 VRAM albedo is present!
 	var page_texs: Dictionary = extras.get("pageTextures", {}) as Dictionary if (extras.get("pageTextures", null) is Dictionary) else {}
 	var emb_albedo: Texture2D = null
 	var emb_mat_rg8: Texture2D = null
@@ -2516,15 +2606,16 @@ static func _resolve_atlas_page_textures_static(
 	var emb_cov_emi: Texture2D = null
 	var emb_mat_id: Texture2D = null
 
-	var pbr_dict: Dictionary = mat_json.get("pbrMetallicRoughness", {}) as Dictionary if (mat_json.get("pbrMetallicRoughness", null) is Dictionary) else {}
-	if page_texs.has("albedo_ao"):
-		emb_albedo = _resolve_gltf_texture(int(page_texs["albedo_ao"]), embedded_textures, embedded_images)
-	elif pbr_dict.has("baseColorTexture") and pbr_dict["baseColorTexture"] is Dictionary:
-		var bct: Dictionary = pbr_dict["baseColorTexture"] as Dictionary
-		if bct.has("index"):
-			emb_albedo = _resolve_gltf_texture(int(bct["index"]), embedded_textures, embedded_images)
-	if emb_albedo == null and embedded_by_name.has("%s_albedo_ao" % page_key):
-		emb_albedo = embedded_by_name["%s_albedo_ao" % page_key] as Texture2D
+	if vram_albedo == null:
+		var pbr_dict: Dictionary = mat_json.get("pbrMetallicRoughness", {}) as Dictionary if (mat_json.get("pbrMetallicRoughness", null) is Dictionary) else {}
+		if page_texs.has("albedo_ao"):
+			emb_albedo = _resolve_gltf_texture(int(page_texs["albedo_ao"]), embedded_textures, embedded_images)
+		elif pbr_dict.has("baseColorTexture") and pbr_dict["baseColorTexture"] is Dictionary:
+			var bct: Dictionary = pbr_dict["baseColorTexture"] as Dictionary
+			if bct.has("index"):
+				emb_albedo = _resolve_gltf_texture(int(bct["index"]), embedded_textures, embedded_images)
+		if emb_albedo == null and embedded_by_name.has("%s_albedo_ao" % page_key):
+			emb_albedo = embedded_by_name["%s_albedo_ao" % page_key] as Texture2D
 
 	var is_blueprint_rg8: bool = (
 		page_texs.has("mat_rg8_ba")
@@ -2572,17 +2663,6 @@ static func _resolve_atlas_page_textures_static(
 			emb_cov_emi = _resolve_gltf_texture(int(extras["coverageEmissiveTextureIndex"]), embedded_textures, embedded_images)
 		if emb_cov_emi == null and embedded_by_name.has("%s_coverage_emissive" % page_key):
 			emb_cov_emi = embedded_by_name["%s_coverage_emissive" % page_key] as Texture2D
-
-	# Priority 0 (albedo_ao ONLY): Prefer .import-backed BC7/BPTC VRAM-compressed .ctex when available!
-	# CRITICAL GUARDRAIL: mat_rg8_ba, ao4, coverage_emissive, and mat_id NEVER use VRAM compression.
-	var vram_albedo: Texture2D = _find_sibling_vram_albedo_static(
-		glb_dir,
-		stems,
-		page_key,
-		asset_reader,
-		sibling_cache,
-		out_sibling_keys
-	)
 
 	# Priority 2: Lossless sibling PNG files on disk ONLY for channels missing from GLTFState
 	# (e.g. PackedScene fallback when gltf_state == null, or legacy GLBs without embedded pages).
@@ -2723,6 +2803,8 @@ static func _find_sibling_vram_albedo_static(
 				if not out_sibling_keys.has(cand):
 					out_sibling_keys.append(cand)
 				return cached_v as Texture2D
+		if cand.begins_with("res://") and _shared_vram_albedo_miss_cache.has(cand):
+			continue
 		var vram_res: Dictionary = asset_reader.load_albedo_texture_prefer_vram(cand)
 		if bool(vram_res.get("ok", false)) and vram_res.get("texture", null) is Texture2D:
 			var tex: Texture2D = vram_res["texture"] as Texture2D
@@ -2730,6 +2812,8 @@ static func _find_sibling_vram_albedo_static(
 			if not out_sibling_keys.has(cand):
 				out_sibling_keys.append(cand)
 			return tex
+		elif cand.begins_with("res://"):
+			_shared_vram_albedo_miss_cache[cand] = true
 	return null
 
 
@@ -2787,7 +2871,7 @@ static func _load_lossless_png_texture_static(
 	var raw_bytes: PackedByteArray = asset_reader.read_pck_bytes(path)
 	if raw_bytes.is_empty():
 		var abs_path: String = ProjectSettings.globalize_path(path)
-		if FileAccess.file_exists(abs_path):
+		if _cached_file_exists(abs_path):
 			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
 	if raw_bytes.is_empty():
 		return null

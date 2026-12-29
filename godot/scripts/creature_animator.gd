@@ -544,6 +544,12 @@ static var _shared_library_cache: Dictionary = {}
 static var _shared_v2_program_cache: Dictionary = {}
 static var _shared_monster_weapon_variants_cache: Dictionary = {}
 
+
+static func clear_static_cache() -> void:
+	_shared_library_cache.clear()
+	_shared_v2_program_cache.clear()
+	_shared_monster_weapon_variants_cache.clear()
+
 const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"idle": "idle_alert",
 	"walk": "walk_cycle",

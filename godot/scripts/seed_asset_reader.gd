@@ -462,22 +462,49 @@ func inspect_png_import_vram_status(png_path: String) -> Dictionary:
 		var high_quality: bool = false
 		var mipmaps_generate: bool = false
 		var vram_texture: bool = false
-		var ctex_path: String = ""
+		var ctex_bptc: String = ""
+		var ctex_s3tc: String = ""
+		var ctex_etc2: String = ""
+		var ctex_plain: String = ""
+		var dest_files: Array[String] = []
+		var in_dest_files: bool = false
 		for raw_line: String in imp_text.split("\n"):
 			var line: String = raw_line.strip_edges()
 			if line.is_empty() or line.begins_with(";"):
 				continue
 			if line.begins_with("[") and line.ends_with("]"):
 				section = line.substr(1, line.length() - 2).strip_edges().to_lower()
+				in_dest_files = false
 				continue
 			if section == "remap":
-				if line.begins_with("path="):
-					ctex_path = line.substr(5).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				if line.begins_with("path.bptc="):
+					ctex_bptc = line.substr(10).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				elif line.begins_with("path.s3tc="):
+					ctex_s3tc = line.substr(10).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				elif line.begins_with("path.etc2="):
+					ctex_etc2 = line.substr(10).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				elif line.begins_with("path="):
+					ctex_plain = line.substr(5).strip_edges().trim_prefix("\"").trim_suffix("\"")
 				elif line.contains("\"vram_texture\""):
 					var colon_idx: int = line.find(":")
 					if colon_idx >= 0:
 						var v_str: String = line.substr(colon_idx + 1).strip_edges().trim_suffix(",").to_lower()
 						vram_texture = (v_str == "true")
+			elif section == "deps":
+				var parse_dest_line: String = ""
+				if line.begins_with("dest_files="):
+					parse_dest_line = line.substr(11).strip_edges()
+					in_dest_files = not parse_dest_line.ends_with("]")
+				elif in_dest_files:
+					parse_dest_line = line
+					if parse_dest_line.ends_with("]"):
+						in_dest_files = false
+				if not parse_dest_line.is_empty():
+					var cleaned_list: String = parse_dest_line.trim_prefix("[").trim_suffix("]")
+					for tok: String in cleaned_list.split(","):
+						var df: String = tok.strip_edges().trim_prefix("\"").trim_suffix("\"")
+						if not df.is_empty() and df.to_lower().ends_with(".ctex"):
+							dest_files.append(df)
 			elif section == "params":
 				if line.begins_with("compress/mode="):
 					compress_mode = int(line.substr(14).strip_edges())
@@ -486,9 +513,23 @@ func inspect_png_import_vram_status(png_path: String) -> Dictionary:
 				elif line.begins_with("mipmaps/generate="):
 					mipmaps_generate = (line.substr(17).strip_edges().to_lower() == "true")
 
+		# Desktop VRAM format priority: path.bptc (BC7) > path.s3tc > path.etc2 > path > [deps] dest_files.
+		var candidates: Array[String] = []
+		for cand_remap: String in [ctex_bptc, ctex_s3tc, ctex_etc2, ctex_plain]:
+			if not cand_remap.is_empty() and not candidates.has(cand_remap):
+				candidates.append(cand_remap)
+		for suffix_pref: String in [".bptc.ctex", ".s3tc.ctex", ".etc2.ctex", ".ctex"]:
+			for df_cand: String in dest_files:
+				if df_cand.to_lower().ends_with(suffix_pref) and not candidates.has(df_cand):
+					candidates.append(df_cand)
+
+		var ctex_path: String = candidates[0] if not candidates.is_empty() else ""
 		var ctex_exists: bool = false
-		if not ctex_path.is_empty():
-			ctex_exists = FileAccess.file_exists(ctex_path) or FileAccess.file_exists(ProjectSettings.globalize_path(ctex_path))
+		for cand: String in candidates:
+			if FileAccess.file_exists(cand) or FileAccess.file_exists(ProjectSettings.globalize_path(cand)):
+				ctex_path = cand
+				ctex_exists = true
+				break
 		var is_vram_comp: bool = (compress_mode == IMPORT_COMPRESS_VRAM_COMPRESSED and vram_texture and ctex_exists)
 		out["compress_mode"] = compress_mode
 		out["high_quality"] = high_quality

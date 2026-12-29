@@ -157,13 +157,14 @@ func _run_all() -> void:
 func _test_quality_tier_budgets() -> void:
 	var hyd := SeedAssetHydrator.new()
 	_check(hyd.get_lru_capacity() == 256, "default_high_lru_capacity_256", "got=%d" % hyd.get_lru_capacity())
-	_check(hyd.get_lru_vram_budget_bytes() == 900 * SeedAssetHydrator.BYTES_PER_MIB, "default_high_vram_budget_900mb")
+	_check(hyd.get_lru_vram_budget_bytes() == 512 * SeedAssetHydrator.BYTES_PER_MIB, "default_high_vram_budget_512mb")
+	_check(SeedAssetHydrator._shared_static_vram_cap_bytes == 224 * SeedAssetHydrator.BYTES_PER_MIB, "shared_static_vram_cap_224mb")
 
 	var expected_tiers: Dictionary = {
-		"Low": [128, 384 * SeedAssetHydrator.BYTES_PER_MIB],
-		"Medium": [192, 640 * SeedAssetHydrator.BYTES_PER_MIB],
-		"High": [256, 900 * SeedAssetHydrator.BYTES_PER_MIB],
-		"Ultra": [384, 1200 * SeedAssetHydrator.BYTES_PER_MIB],
+		"Low": [128, 256 * SeedAssetHydrator.BYTES_PER_MIB],
+		"Medium": [192, 384 * SeedAssetHydrator.BYTES_PER_MIB],
+		"High": [256, 512 * SeedAssetHydrator.BYTES_PER_MIB],
+		"Ultra": [384, 768 * SeedAssetHydrator.BYTES_PER_MIB],
 	}
 	for tier_name: String in expected_tiers.keys():
 		var spec: Array = expected_tiers[tier_name] as Array
@@ -248,6 +249,113 @@ func _test_vram_import_and_lossless_data_map_guardrails() -> void:
 	var st_mat: Dictionary = reader.inspect_png_import_vram_status(mat_path)
 	_check(bool(st_mat.get("data_map_blocked", false)) and not bool(st_mat.get("use_vram_loader", true)),
 		"forged_mode2_mat_rg8_ba_still_blocked_from_vram_compression")
+
+	# Real Godot 4.7 multi-format VRAM .import tests: path.bptc= & path.s3tc= WITHOUT plain path=,
+	# desktop priority order (bptc > s3tc > etc2 > [deps] dest_files), and forged data-map blocking!
+	var fake_bptc_abs: String = tmp_dir_abs.path_join("fixture_albedo.bptc.ctex")
+	var fake_s3tc_abs: String = tmp_dir_abs.path_join("fixture_albedo.s3tc.ctex")
+	for cpath_abs: String in [fake_bptc_abs, fake_s3tc_abs]:
+		var cf := FileAccess.open(cpath_abs, FileAccess.WRITE)
+		if cf != null:
+			cf.store_string("CTEX_47_PLACEHOLDER")
+			cf.close()
+
+	# Case A: Both path.s3tc= and path.bptc= exist (no plain path=) -> MUST pick path.bptc= (BC7)!
+	var f_imp_47_both := FileAccess.open(ProjectSettings.globalize_path(alb_path + ".import"), FileAccess.WRITE)
+	if f_imp_47_both != null:
+		f_imp_47_both.store_string(
+			"[remap]\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\npath.s3tc=\"%s\"\npath.bptc=\"%s\"\nmetadata={\n\"imported_formats\": [\"s3tc_bptc\"],\n\"vram_texture\": true\n}\n[deps]\ndest_files=[\"%s\", \"%s\"]\n[params]\ncompress/mode=2\ncompress/high_quality=true\nmipmaps/generate=true\n"
+			% [fake_s3tc_abs, fake_bptc_abs, fake_s3tc_abs, fake_bptc_abs]
+		)
+		f_imp_47_both.close()
+	var st_47_both: Dictionary = reader.inspect_png_import_vram_status(alb_path)
+	_check(
+		bool(st_47_both.get("is_vram_compressed", false))
+		and bool(st_47_both.get("ctex_exists", false))
+		and str(st_47_both.get("ctex_path", "")) == fake_bptc_abs,
+		"godot47_path_bptc_prioritized_over_s3tc_without_plain_path",
+		"got=%s" % str(st_47_both.get("ctex_path", ""))
+	)
+
+	# Case B: path.bptc= missing on disk, path.s3tc= exists -> MUST fall back to path.s3tc=!
+	var missing_bptc_abs: String = tmp_dir_abs.path_join("nonexistent_albedo.bptc.ctex")
+	var f_imp_47_s3tc := FileAccess.open(ProjectSettings.globalize_path(alb_path + ".import"), FileAccess.WRITE)
+	if f_imp_47_s3tc != null:
+		f_imp_47_s3tc.store_string(
+			"[remap]\npath.bptc=\"%s\"\npath.s3tc=\"%s\"\nmetadata={\n\"vram_texture\": true\n}\n[params]\ncompress/mode=2\nmipmaps/generate=true\n"
+			% [missing_bptc_abs, fake_s3tc_abs]
+		)
+		f_imp_47_s3tc.close()
+	var st_47_s3tc: Dictionary = reader.inspect_png_import_vram_status(alb_path)
+	_check(
+		bool(st_47_s3tc.get("is_vram_compressed", false))
+		and str(st_47_s3tc.get("ctex_path", "")) == fake_s3tc_abs,
+		"godot47_falls_back_to_existing_s3tc_when_bptc_missing",
+		"got=%s" % str(st_47_s3tc.get("ctex_path", ""))
+	)
+
+	# Case C: [deps] dest_files=[...] fallback when [remap] has no existing path.* entries
+	var f_imp_47_deps := FileAccess.open(ProjectSettings.globalize_path(alb_path + ".import"), FileAccess.WRITE)
+	if f_imp_47_deps != null:
+		f_imp_47_deps.store_string(
+			"[remap]\nmetadata={\n\"vram_texture\": true\n}\n[deps]\ndest_files=[\"%s\", \"%s\"]\n[params]\ncompress/mode=2\nmipmaps/generate=true\n"
+			% [fake_s3tc_abs, fake_bptc_abs]
+		)
+		f_imp_47_deps.close()
+	var st_47_deps: Dictionary = reader.inspect_png_import_vram_status(alb_path)
+	_check(
+		bool(st_47_deps.get("is_vram_compressed", false))
+		and str(st_47_deps.get("ctex_path", "")) == fake_bptc_abs,
+		"godot47_deps_dest_files_fallback_prefers_bptc_ctex",
+		"got=%s" % str(st_47_deps.get("ctex_path", ""))
+	)
+
+	# Case D: Forged Godot 4.7 path.bptc= on data maps (mat_rg8_ba, ao4, coverage_emissive) MUST stay blocked!
+	for forged_dm_path: String in [mat_path, ao4_path, cov_path]:
+		var f_forged := FileAccess.open(ProjectSettings.globalize_path(forged_dm_path + ".import"), FileAccess.WRITE)
+		if f_forged != null:
+			f_forged.store_string(
+				"[remap]\npath.bptc=\"%s\"\npath.s3tc=\"%s\"\nmetadata={\n\"vram_texture\": true\n}\n[deps]\ndest_files=[\"%s\"]\n[params]\ncompress/mode=2\ncompress/high_quality=true\nmipmaps/generate=true\n"
+				% [fake_bptc_abs, fake_s3tc_abs, fake_bptc_abs]
+			)
+			f_forged.close()
+		var st_forged: Dictionary = reader.inspect_png_import_vram_status(forged_dm_path)
+		_check(
+			bool(st_forged.get("data_map_blocked", false))
+			and not bool(st_forged.get("is_vram_compressed", true))
+			and not bool(st_forged.get("use_vram_loader", true)),
+			"godot47_forged_bptc_data_map_blocked_" + forged_dm_path.get_file()
+		)
+
+	# Case E: Priority-0 BC7 sibling VRAM albedo MUST take precedence over Priority-1 embedded GLB albedo!
+	var p0_vram_tex: ImageTexture = _make_solid_image_tex(16, 16, Color(0.25, 0.75, 0.35, 1.0), true)
+	p0_vram_tex.set_meta("vram_compressed", true)
+	var p1_emb_tex: ImageTexture = _make_solid_image_tex(16, 16, Color(0.90, 0.10, 0.10, 1.0), false)
+	var p0_sib_cache: Dictionary = {
+		"res://virtual_p0/test_asset_lod0_atlas_opaque_0_albedo_ao.png": p0_vram_tex,
+	}
+	var p0_out_keys: Array[String] = []
+	var p0_resolved: Dictionary = SeedAssetHydrator._resolve_atlas_page_textures_static(
+		"res://virtual_p0",
+		["test_asset"],
+		"lod0_atlas_opaque_0",
+		{},
+		{},
+		[],
+		[],
+		{"lod0_atlas_opaque_0_albedo_ao": p1_emb_tex},
+		reader,
+		p0_sib_cache,
+		p0_out_keys
+	)
+	_check(
+		p0_resolved.get("albedo_ao", null) == p0_vram_tex and p0_resolved.get("albedo_ao", null) != p1_emb_tex,
+		"priority0_vram_albedo_overrides_priority1_embedded_glb_albedo"
+	)
+	_check(
+		p0_out_keys.has("res://virtual_p0/test_asset_lod0_atlas_opaque_0_albedo_ao.png"),
+		"priority0_vram_albedo_registers_sibling_cache_key_for_lru_eviction"
+	)
 
 	# Load via hydrator raw lossless fallback (user:// paths stay raw PNG + C++ mipmaps on albedo_ao only).
 	var hyd := SeedAssetHydrator.new()
