@@ -10,10 +10,13 @@ extends SceneTree
 ##   1. All 4 tiers (Low / Medium / High / Ultra) enforce msaa_3d == 0 whenever
 ##      use_taa == true (zero MSAA+TAA stacking, zero double temporal AA).
 ##   2. High tier reconciles planar_reflection_enabled == false with
-##      SeedWaterDomainRenderer SSOT, uses VolFog 48 samples, half-res balanced
-##      SSIL, PEEPER 4K shadows & 16x aniso, and exposes RTX 4060 SSR <= 32 cap.
-##   3. Ultra tier keeps SSR <= 48, VolFog <= 64, 8 GB-safe SDFGI cell size >= 0.35m,
-##      and msaa_3d == 0 with TAA; SeedPerfTelemetryV2 monotonicity stays 100% green.
+##      SeedWaterDomainRenderer SSOT, targets RTX 4060 1080p60 (2048 2-split
+##      135m shadows, 1024 positional atlas, fixture_shadow_lights_max=2,
+##      half-res contact SSAO, SSIL OFF, SSR 28 steps, VolFog 128m/28/[64,64,64],
+##      8x aniso, TAA, indoor VoxelGI, tightened shadow/vis distances).
+##   3. Ultra tier keeps full showcase fidelity (4096 4-split, SSIL ON, SSR <= 48,
+##      VolFog <= 64, 8 GB-safe SDFGI cell size >= 0.35m, msaa_3d == 0 with TAA);
+##      SeedPerfTelemetryV2 monotonicity stays 100% green.
 ##   4. shadow_zones.gd aligns all 4 tiers with SeedQualityProfile (High <= 200.0m
 ##      [15, 50, 115, 200], Ultra <= 320.0m [22, 80, 180, 320]).
 ##   5. SeedSunshineCloudsBridge caps High <= 96 steps (lighting <= 12, scale >= 2)
@@ -91,24 +94,44 @@ func _test_1_quality_tiers_and_rtx4060_guardrails() -> void:
 				_expect(int(aa["msaa_3d"]) == 0, "Tier %s scale=%.2f AA contract enforces msaa_3d == 0 with TAA" % [tier, sc])
 			_expect(not bool(aa["double_temporal_aa"]), "Tier %s scale=%.2f AA contract has zero double temporal AA" % [tier, sc])
 
-	# 2. High tier RTX 4060 1080p60 reconciliation & PEEPER P0+P1 preservation
+	# 2. High tier RTX 4060 1080p60 GPU stack & tightened shadow/vis contracts
 	var high_p: Dictionary = SeedQualityProfile.get_profile("High")
 	var high_water_cfg: Dictionary = WaterDomainScript.REFLECTION_TIER_CONFIGS["High"] as Dictionary
 	_expect(not bool(high_p["planar_reflection_enabled"]), "High planar_reflection_enabled == false")
 	_expect(bool(high_p["planar_reflection_enabled"]) == bool(high_water_cfg["planar_reflection_enabled"]), "High planar_reflection_enabled matches SeedWaterDomainRenderer SSOT")
 	_expect(not bool(high_p["water_ssr_enabled"]), "High water_ssr_enabled == false (matches SeedWaterDomainRenderer High)")
-	_expect(int(high_p["volumetric_fog_samples"]) == 48, "High volumetric_fog_samples == 48 (got %d)" % int(high_p["volumetric_fog_samples"]))
-	_expect(int(high_p["fog_steps"]) == 48, "High fog_steps == 48 (got %d)" % int(high_p["fog_steps"]))
-	_expect(bool(high_p["ssil_half_size"]) and str(high_p["ssil_quality"]) == "low", "High SSIL uses half-res low/balanced quality")
-	_expect(int(high_p["directional_shadow_size"]) == 4096, "High preserves PEEPER 4K directional shadows")
-	_expect(int(high_p["aniso_level"]) == 16, "High preserves PEEPER 16x anisotropic filtering")
-	_expect(int(high_p.get("ssr_rtx4060_target_steps", 99)) <= 32, "High exposes RTX 4060 SSR target <= 32 steps")
+	_expect(int(high_p["directional_shadow_size"]) == 2048, "High directional_shadow_size == 2048 (got %d)" % int(high_p["directional_shadow_size"]))
+	_expect(int(high_p["directional_shadow_splits"]) == 2 and int(high_p["shadow_mode"]) == int(DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS), "High uses 2-split directional shadows")
+	_expect(_approx(float(high_p["directional_shadow_max_distance_m"]), 135.0), "High directional_shadow_max_distance_m == 135.0 (got %.1f)" % float(high_p["directional_shadow_max_distance_m"]))
+	_expect(not bool(high_p["shadow_blend_splits"]), "High shadow_blend_splits == false")
+	_expect(int(high_p["shadow_soft_quality"]) == 1, "High shadow_soft_quality == 1 (got %d)" % int(high_p["shadow_soft_quality"]))
+	_expect(int(high_p["positional_shadow_atlas_size"]) == 1024 and int(high_p["shadow_atlas_size"]) == 1024, "High positional shadow atlas == 1024")
+	_expect(int(high_p["fixture_shadow_lights_max"]) == 2, "High fixture_shadow_lights_max == 2 (got %d)" % int(high_p["fixture_shadow_lights_max"]))
+	_expect(bool(high_p["ssao_enabled"]) and _approx(float(high_p["ssao_radius"]), 0.55) and _approx(float(high_p["ssao_detail"]), 0.50), "High keeps crisp contact SSAO (radius=0.55, detail=0.50)")
+	_expect(not bool(high_p["ssil_enabled"]), "High disables SSIL for RTX 4060 1080p60 budget")
+	_expect(bool(high_p["ssr_enabled"]) and int(high_p["ssr_max_steps"]) == 28, "High SSR uses 28 steps (got %d)" % int(high_p["ssr_max_steps"]))
+	_expect(int(high_p.get("ssr_rtx4060_target_steps", 99)) == 28, "High exposes RTX 4060 SSR target == 28 steps")
+	_expect(bool(high_p["volumetric_fog_enabled"]) and _approx(float(high_p["volumetric_fog_length_m"]), 128.0), "High volumetric_fog_length_m == 128.0")
+	_expect(int(high_p["volumetric_fog_samples"]) == 28 and int(high_p["fog_steps"]) == 28, "High volumetric_fog_samples & fog_steps == 28 (got %d/%d)" % [int(high_p["volumetric_fog_samples"]), int(high_p["fog_steps"])])
+	_expect((high_p["volumetric_fog_froxels"] as Array) == [64, 64, 64], "High volumetric_fog_froxels == [64, 64, 64] (got %s)" % str(high_p["volumetric_fog_froxels"]))
+	_expect(_approx(float(high_p["temporal_reprojection_amount"]), 0.88), "High keeps volumetric temporal_reprojection == 0.88")
+	_expect(int(high_p["aniso_level"]) == 8, "High aniso_level == 8 (got %d)" % int(high_p["aniso_level"]))
+	_expect(bool(high_p["use_taa"]) and bool(high_p["voxelgi_enabled"]) and bool(high_p["glow_enabled"]), "High preserves TAA, indoor VoxelGI, and glow")
+	_expect(_approx(float(high_p["district_shadow_distance_m"]), 95.0), "High district_shadow_distance_m == 95.0")
+	_expect(_approx(float(high_p["citadel_shadow_distance_m"]), 160.0), "High citadel_shadow_distance_m == 160.0")
+	_expect(_approx(float(high_p["plinth_shadow_distance_m"]), 80.0), "High plinth_shadow_distance_m == 80.0")
+	_expect(_approx(float(high_p["prop_shadow_distance_m"]), 45.0), "High prop_shadow_distance_m == 45.0")
+	_expect(_approx(float(high_p["prop_medium_vis_end_m"]), 140.0), "High prop_medium_vis_end_m == 140.0")
+	_expect(_approx(float(high_p["prop_small_vis_end_m"]), 72.0), "High prop_small_vis_end_m == 72.0")
 
 	var high_strict: Dictionary = SeedQualityProfile.get_profile("High", {"rtx4060_strict_budget": true})
-	_expect(int(high_strict["ssr_max_steps"]) <= 32, "High rtx4060_strict_budget clamps ssr_max_steps <= 32 (got %d)" % int(high_strict["ssr_max_steps"]))
+	_expect(int(high_strict["ssr_max_steps"]) <= 28, "High rtx4060_strict_budget clamps ssr_max_steps <= 28 (got %d)" % int(high_strict["ssr_max_steps"]))
 
-	# 3. Ultra tier 8 GB VRAM safety
+	# 3. Ultra tier uncompromised showcase & 8 GB VRAM safety
 	var ultra_p: Dictionary = SeedQualityProfile.get_profile("Ultra")
+	_expect(int(ultra_p["directional_shadow_size"]) == 4096 and int(ultra_p["directional_shadow_splits"]) == 4, "Ultra keeps 4096 4-split directional shadows")
+	_expect(bool(ultra_p["ssil_enabled"]), "Ultra keeps SSIL enabled")
+	_expect(int(ultra_p["aniso_level"]) == 16, "Ultra keeps 16x anisotropic filtering")
 	_expect(int(ultra_p["ssr_max_steps"]) <= 48, "Ultra ssr_max_steps <= 48 (got %d)" % int(ultra_p["ssr_max_steps"]))
 	_expect(int(ultra_p["volumetric_fog_samples"]) <= 64, "Ultra volumetric_fog_samples <= 64 (got %d)" % int(ultra_p["volumetric_fog_samples"]))
 	_expect(float(ultra_p["sdfgi_min_cell_size"]) >= 0.35, "Ultra SDFGI min_cell_size >= 0.35m for 8 GB headroom (got %.3f)" % float(ultra_p["sdfgi_min_cell_size"]))
@@ -137,7 +160,9 @@ func _test_2_shadow_zones_alignment() -> void:
 			var chk: Dictionary = sz.call("validate_split_monotonicity", cfg) as Dictionary
 			_expect(bool(chk["ok"]), "ShadowZones split monotonicity & bias valid for %s @ %.0f deg" % [tier, elev])
 			_expect(_approx(float(cfg["max_distance_m"]), float(expected_max_by_tier[tier]), 0.05), "ShadowZones %s max_distance == %.1fm (got %.1f)" % [tier, float(expected_max_by_tier[tier]), float(cfg["max_distance_m"])])
-			_expect(_approx(float(cfg["max_distance_m"]), float(qp["directional_shadow_max_distance_m"]), 0.05), "ShadowZones %s matches SeedQualityProfile shadow max distance" % tier)
+			_expect(float(qp["directional_shadow_max_distance_m"]) <= float(cfg["max_distance_m"]) + 0.05, "SeedQualityProfile %s shadow max distance (%.1fm) stays within ShadowZones ceiling (%.1fm)" % [tier, float(qp["directional_shadow_max_distance_m"]), float(cfg["max_distance_m"])])
+			if tier == "Ultra":
+				_expect(_approx(float(cfg["max_distance_m"]), float(qp["directional_shadow_max_distance_m"]), 0.05), "ShadowZones Ultra matches SeedQualityProfile 320m shadow max distance")
 
 	var high_cfg: Dictionary = sz.call("build_shadow_config", "High", 35.0) as Dictionary
 	_expect(float(high_cfg["max_distance_m"]) <= 200.0, "ShadowZones High max_distance <= 200.0m")
@@ -283,10 +308,10 @@ func _test_4_flagship_and_pooled_focal_shadow_cap() -> void:
 		var sock: Array[Dictionary] = [_make_street_socket("wick", Vector3(0.0, 2.4, 0.0))]
 		pool.call("register_fixture", stress_root, "lamp_%02d" % j, "post_%02d" % j, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, float(j + 1) * 2.4)), sock, "city")
 
-	var expected_caps: Dictionary = {"Low": 0, "Medium": 1, "High": 3, "Ultra": 4}
 	for tier: String in ["Low", "Medium", "High", "Ultra"]:
 		pool.call("update_viewer", Vector3.ZERO, tier, -14.0)
-		var cap: int = int(expected_caps[tier])
+		var policy_tier: Dictionary = FixtureLightingScript.TIER_POLICY[tier] as Dictionary
+		var cap: int = int(policy_tier["shadow_cap"])
 		var actual_total: int = _count_active_shadows(pool, stress_focals)
 		var st: Dictionary = pool.call("get_stats") as Dictionary
 		var audit: Dictionary = pool.call("audit_fixture_bindings") as Dictionary

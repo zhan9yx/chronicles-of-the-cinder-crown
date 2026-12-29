@@ -2109,6 +2109,14 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 	var wanted := _batch_lod(batch, distance)
 	if wanted == batch.lod:
 		_set_visible_count(batch, distance)
+		var cur_used: int = int(batch.get("active_lod", batch.lod))
+		var cur_band_layer: int = int(batch.get("band_layer", -1))
+		var cur_gc: bool = cur_band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover"]
+		var cur_shadows: bool = cur_used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not cur_gc
+		var cur_cast_mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cur_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for existing_mmi: MultiMeshInstance3D in batch.nodes:
+			if existing_mmi != null and is_instance_valid(existing_mmi) and existing_mmi.cast_shadow != cur_cast_mode:
+				existing_mmi.cast_shadow = cur_cast_mode
 		return
 	# Macro dioramas and landform recipes are terrain generators, never props.
 	var row: Dictionary = _band_entries.get(id, {}).get("row", {})
@@ -2118,20 +2126,21 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 		_telemetry.macro_diorama_blocked += 1
 		batch.lod = wanted
 		return
-	var range_end := 495.0 if batch.layer == 0 else 170.0
+	var range_end: float = 295.0 if int(batch.layer) == 0 else 155.0
 	var data := _load_parts(id)
 	if data.is_empty():
 		batch.lod = wanted
 		return
-	var used := wanted
+	var used: int = wanted
 	var count := _visible_count(batch, distance, used)
 	var parts_list: Array = data.levels[used]
 	var target_parts: int = parts_list.size()
 	var pose_count: int = batch.poses.size()
 	var band_layer: int = batch.get("band_layer", -1)
 	var is_groundcover_role: bool = band_layer == Plan.Layer.GROUNDCOVER or str(batch.role) in ["grass", "fern", "reed", "wildflower", "groundcover"]
-	var shadows := used < 2 and range_end > 200.0 and not is_groundcover_role
-	var cast_mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Only close-range LOD0 canopy batches (<= 90m) cast directional shadows; LOD1/LOD2 disable shadows.
+	var shadows: bool = used == 0 and distance <= 90.0 and int(batch.layer) == 0 and not is_groundcover_role
+	var cast_mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var eco_layer_name: String = Plan.LAYER_NAMES[band_layer] if band_layer >= 0 else ""
 
 	# Reuse existing MultiMesh / MultiMeshInstance3D nodes across LOD transitions;
@@ -2216,6 +2225,7 @@ func _set_batch_view(patch: Dictionary, key_id: String, distance: float) -> void
 				var bounds: AABB = pose * mesh_aabb
 				boundary = bounds if i == 0 else boundary.merge(bounds)
 		mm.custom_aabb = boundary
+		instance.visibility_range_end = range_end
 		instance.cast_shadow = cast_mode
 		instance.set_meta("lod_level", used)
 		if _store_headless_transform_meta:

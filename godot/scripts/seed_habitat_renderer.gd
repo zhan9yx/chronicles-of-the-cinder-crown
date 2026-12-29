@@ -321,6 +321,11 @@ var _proxy_rock_mat: Material = null
 var _midfield_canopy_mat: Material = null
 static var _habitat_proxy_shader_cull: Shader = null
 static var _habitat_proxy_shader_nocull: Shader = null
+
+
+static func clear_static_cache() -> void:
+	_habitat_proxy_shader_cull = null
+	_habitat_proxy_shader_nocull = null
 var _grass_card_mesh: ArrayMesh = null
 var _wildflower_card_mesh: ArrayMesh = null
 var _grass_carpet_mesh: ArrayMesh = null
@@ -3970,7 +3975,9 @@ func _build_voxel_crown_tree_proxy_mesh(
 	is_conifer: bool,
 	is_sapling: bool = false
 ) -> ArrayMesh:
-	# Stepped organic multi-tier voxel crown + tapered trunk (~36-52 triangles total).
+	# Compact stepped outward-CW voxel crown + narrow tapered trunk (~32-38 tris total)
+	# so distant CrownProxy batches stay well within the 244k High habitat triangle budget
+	# while avoiding dark downward-tilted lower-crown normals.
 	var pos: Array = []
 	var nrm: Array = []
 	var col: Array = []
@@ -3978,24 +3985,24 @@ func _build_voxel_crown_tree_proxy_mesh(
 
 	var total_h: float = maxf(sz.y, 0.8)
 	var crown_r: float = maxf(maxf(sz.x, sz.z) * 0.5, 0.4)
-	var bark_lo: Color = Color(0.28, 0.20, 0.14, 1.0)
-	var bark_hi: Color = Color(0.40, 0.30, 0.21, 1.0)
-	var trunk_h: float = total_h * (0.34 if is_conifer else 0.42)
+	var bark_lo: Color = Color(0.30, 0.22, 0.15, 1.0)
+	var bark_hi: Color = Color(0.42, 0.32, 0.22, 1.0)
+	var trunk_h: float = total_h * (0.30 if is_conifer else 0.40)
 	var sides: int = 4 if is_sapling else 5
-	_append_frustum_prism(pos, nrm, col, idx, Vector3.ZERO, trunk_h, crown_r * 0.16, crown_r * 0.10, sides, bark_lo, bark_hi, false)
+	_append_frustum_prism(pos, nrm, col, idx, Vector3.ZERO, trunk_h, crown_r * 0.13, crown_r * 0.085, 4, bark_lo, bark_hi, false, false, 0.0)
 
-	var dark_c: Color = canopy_col.darkened(0.22)
+	var dark_c: Color = canopy_col.darkened(0.12)
 	var mid_c: Color = canopy_col
-	var top_c: Color = canopy_col.lightened(0.14)
+	var top_c: Color = canopy_col.lightened(0.16)
 
 	if is_conifer:
-		# 2-3 stepped conifer whorls with crisp peak cap (~40-55 triangles).
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.24, 0.0), total_h * 0.38, crown_r * 1.0, crown_r * 0.46, sides, dark_c, mid_c, false)
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.56, 0.0), total_h * 0.42, crown_r * 0.68, 0.08, sides, mid_c, top_c, true)
+		# 2 stepped conifer whorls with crisp peak cap and sunlit upward normal bias (~28-33 tris).
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.24, 0.0), total_h * 0.36, crown_r * 1.0, crown_r * 0.48, sides, dark_c, mid_c, false, false, 0.24)
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.54, 0.0), total_h * 0.46, crown_r * 0.72, crown_r * 0.08, sides, mid_c, top_c, true, false, 0.30)
 	else:
-		# Broadleaf stepped multi-lobe crown (wide lower canopy + upper offset dome).
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.36, 0.0), total_h * 0.36, crown_r * 0.88, crown_r * 1.0, sides, dark_c, mid_c, false)
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(crown_r * 0.08, total_h * 0.66, -crown_r * 0.06), total_h * 0.32, crown_r * 0.84, crown_r * 0.40, sides, mid_c, top_c, true)
+		# Broadleaf 2-tier stepped organic voxel crown (tapered inward so side normals catch sunlight, ~28-33 tris).
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.35, 0.0), total_h * 0.35, crown_r * 1.0, crown_r * 0.88, sides, dark_c, mid_c, false, false, 0.28)
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(crown_r * 0.07, total_h * 0.65, -crown_r * 0.05), total_h * 0.35, crown_r * 0.82, crown_r * 0.32, sides, mid_c, top_c, true, false, 0.34)
 
 	return _finalize_colored_array_mesh(pos, nrm, col, idx)
 
@@ -4073,7 +4080,9 @@ func _append_frustum_prism(
 	sides: int,
 	col_bot: Color,
 	col_top: Color,
-	cap_top: bool
+	cap_top: bool,
+	cap_bottom: bool = false,
+	upward_normal_bias: float = 0.0
 ) -> void:
 	var n_s: int = maxi(4, sides)
 	var bot: Array[Vector3] = []
@@ -4092,11 +4101,21 @@ func _append_frustum_prism(
 		var p1: Vector3 = bot[ni]
 		var p2: Vector3 = top[ni]
 		var p3: Vector3 = top[i]
-		# Godot CW front-face winding: (p2 - p0) x (p1 - p0) points outward.
-		var fn: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
-		if fn.length_squared() < 0.01:
-			fn = Vector3.UP
-		var shade: float = 0.86 + 0.14 * cos(float(i) * 1.1)
+		# Enforce strict Godot outward-CW front-face winding: (p2 - p0) x (p1 - p0) must point outward.
+		var gn: Vector3 = (p2 - p0).cross(p1 - p0)
+		var fmid: Vector3 = (p0 + p1 + p2 + p3) * 0.25
+		var radial: Vector3 = Vector3(fmid.x - origin.x, 0.0, fmid.z - origin.z)
+		var swapped: bool = false
+		if gn.dot(radial) < 0.0:
+			var sw: Vector3 = p1
+			p1 = p3
+			p3 = sw
+			gn = -gn
+			swapped = true
+		var fn: Vector3 = gn.normalized() if gn.length_squared() >= 1e-6 else Vector3.UP
+		if upward_normal_bias > 0.0:
+			fn = (fn + Vector3.UP * upward_normal_bias).normalized()
+		var shade: float = 0.88 + 0.12 * cos(float(i) * 1.1)
 		var cb: Color = Color(col_bot.r * shade, col_bot.g * shade, col_bot.b * shade, 1.0)
 		var ct: Color = Color(col_top.r * shade, col_top.g * shade, col_top.b * shade, 1.0)
 		var base: int = pos.size()
@@ -4109,9 +4128,9 @@ func _append_frustum_prism(
 		nrm.append(fn)
 		nrm.append(fn)
 		col.append(cb)
-		col.append(cb)
+		col.append(ct if swapped else cb)
 		col.append(ct)
-		col.append(ct)
+		col.append(cb if swapped else ct)
 		idx.append(base)
 		idx.append(base + 1)
 		idx.append(base + 2)
@@ -4120,7 +4139,7 @@ func _append_frustum_prism(
 		idx.append(base + 3)
 
 	if cap_top and r_top > 0.02:
-		var cap_c: Vector3 = origin + Vector3(0.0, height + 0.06, 0.0)
+		var cap_c: Vector3 = origin + Vector3(0.0, height + minf(height * 0.14, 0.06), 0.0)
 		for i: int in range(n_s):
 			var ni: int = (i + 1) % n_s
 			var p0: Vector3 = cap_c
@@ -4142,6 +4161,34 @@ func _append_frustum_prism(
 			col.append(col_top)
 			col.append(col_top)
 			col.append(col_top)
+			idx.append(base)
+			idx.append(base + 1)
+			idx.append(base + 2)
+
+	if cap_bottom and r_bot > 0.02:
+		var cap_b: Vector3 = origin + Vector3(0.0, -minf(height * 0.05, 0.02), 0.0)
+		var bot_c: Color = col_bot.darkened(0.08)
+		for i: int in range(n_s):
+			var ni: int = (i + 1) % n_s
+			var p0: Vector3 = cap_b
+			var p1: Vector3 = bot[ni]
+			var p2: Vector3 = bot[i]
+			var fn: Vector3 = (p2 - p0).cross(p1 - p0).normalized()
+			if fn.y > 0.0:
+				var tmp: Vector3 = p1
+				p1 = p2
+				p2 = tmp
+				fn = -fn
+			var base: int = pos.size()
+			pos.append(p0)
+			pos.append(p1)
+			pos.append(p2)
+			nrm.append(fn)
+			nrm.append(fn)
+			nrm.append(fn)
+			col.append(bot_c)
+			col.append(bot_c)
+			col.append(bot_c)
 			idx.append(base)
 			idx.append(base + 1)
 			idx.append(base + 2)
@@ -4799,16 +4846,16 @@ func sync_midfield_canopy_band(focus_pos: Vector3, quality_tier: String = "") ->
 					continue
 
 				var yaw: float = _w2_hash2(gx, gz, _midfield_world_seed + 911) * TAU
-				var can_h: float = float(prof.get("canopy_height_m", 9.6)) * lerpf(0.78, 1.26, _w2_hash2(gx, gz, _midfield_world_seed + 1013))
-				var rad_s: float = clampf(can_h * 0.72, 4.4, 9.6) * lerpf(0.84, 1.20, h0)
+				var can_h: float = float(prof.get("canopy_height_m", 9.6)) * lerpf(0.76, 1.18, _w2_hash2(gx, gz, _midfield_world_seed + 1013))
+				var rad_s: float = clampf(can_h * 0.74, 4.4, 9.2) * lerpf(0.84, 1.16, h0)
 				var basis := Basis(Vector3.UP, yaw).scaled(Vector3(rad_s, can_h, rad_s))
 				xforms.append(Transform3D(basis, Vector3(wx, wy - 0.35, wz)))
 
 				var c0: Color = prof.get("canopy_color", Color(0.22, 0.42, 0.20, 1.0)) as Color
 				var c1: Color = prof.get("canopy_alt_color", c0) as Color
 				var tint: Color = c0.lerp(c1, clampf(h1 * 0.75 + grove_n * 0.25, 0.0, 1.0))
-				var shade: float = lerpf(0.86, 1.14, h2)
-				cols.append(Color(clampf(tint.r * shade, 0.04, 0.94), clampf(tint.g * shade, 0.06, 0.94), clampf(tint.b * shade, 0.04, 0.94), 1.0))
+				var shade: float = lerpf(0.94, 1.16, h2)
+				cols.append(Color(clampf(tint.r * shade, 0.06, 0.96), clampf(tint.g * shade, 0.08, 0.96), clampf(tint.b * shade, 0.06, 0.96), 1.0))
 				ids.append(((gx & 0xFFFFFFFF) << 20) ^ (gz & 0xFFFFF))
 				sub_biomes_seen[sb_id] = true
 
@@ -5325,39 +5372,73 @@ func _resolve_sub_biome_for_point(wx: float, wz: float, wy: float, sample: Dicti
 
 
 func _build_midfield_multi_lobe_crown_mesh() -> ArrayMesh:
-	# Compact multi-lobe stepped voxel-crown cluster (~36 triangles) with a grounded skirt
-	# and upward-lit crown lobes so 128..352 m rolling hillsides read as lush continuous woods.
+	# Outward-CW stepped voxel tree crown (~55 triangles): narrow grounded woody trunk
+	# topped by 3 organic offset stepped foliage tiers (zero blocky ground-to-sky pillars!).
 	var pos: Array = []
 	var nrm: Array = []
 	var col: Array = []
 	var idx: Array = []
-	var lobes: Array[Dictionary] = [
-		{"off": Vector3(0.0, 0.0, 0.0), "h": 1.0, "rb": 0.42, "rt": 0.22, "dark": 0.72, "top": 1.04},
-		{"off": Vector3(-0.34, -0.06, -0.18), "h": 0.78, "rb": 0.36, "rt": 0.18, "dark": 0.68, "top": 0.96},
-		{"off": Vector3(0.32, -0.05, -0.22), "h": 0.86, "rb": 0.38, "rt": 0.20, "dark": 0.70, "top": 1.00},
-		{"off": Vector3(0.04, -0.08, 0.34), "h": 0.72, "rb": 0.36, "rt": 0.18, "dark": 0.66, "top": 0.94},
-	]
-	for lb: Dictionary in lobes:
-		var o: Vector3 = lb["off"] as Vector3
-		var h: float = float(lb["h"])
-		var rb: float = float(lb["rb"])
-		var rt: float = float(lb["rt"])
-		var cd: float = float(lb["dark"])
-		var ct: float = float(lb["top"])
-		_append_frustum_prism(
-			pos,
-			nrm,
-			col,
-			idx,
-			Vector3(o.x, -0.18, o.z),
-			h + 0.18,
-			rb,
-			rt,
-			4,
-			Color(cd, cd, cd, 1.0),
-			Color(ct, ct, ct, 1.0),
-			true
-		)
+
+	# 1. Narrow grounded tapered trunk (y = -0.15..0.38); warm bark tint reads earthy brown under green instance colors.
+	_append_frustum_prism(
+		pos, nrm, col, idx,
+		Vector3(0.0, -0.15, 0.0),
+		0.53,
+		0.095,
+		0.065,
+		4,
+		Color(0.92, 0.38, 0.26, 1.0),
+		Color(0.98, 0.44, 0.30, 1.0),
+		false,
+		false,
+		0.0
+	)
+
+	# 2. Lower broad stepped foliage crown (y = 0.33..0.60) with closed underside and sunlit stepped top shelf.
+	_append_frustum_prism(
+		pos, nrm, col, idx,
+		Vector3(0.0, 0.33, 0.0),
+		0.27,
+		0.48,
+		0.43,
+		5,
+		Color(0.84, 0.86, 0.82, 1.0),
+		Color(0.95, 0.96, 0.93, 1.0),
+		true,
+		true,
+		0.28
+	)
+
+	# 3. Mid offset stepped foliage crown (y = 0.56..0.81) forming an asymmetric organic voxel silhouette.
+	_append_frustum_prism(
+		pos, nrm, col, idx,
+		Vector3(0.05, 0.56, -0.04),
+		0.25,
+		0.40,
+		0.31,
+		5,
+		Color(0.91, 0.93, 0.89, 1.0),
+		Color(0.99, 1.00, 0.97, 1.0),
+		true,
+		false,
+		0.32
+	)
+
+	# 4. Sunlit upper crown dome (y = 0.78..1.00) with crisp tapered peak.
+	_append_frustum_prism(
+		pos, nrm, col, idx,
+		Vector3(-0.03, 0.78, 0.03),
+		0.22,
+		0.26,
+		0.10,
+		4,
+		Color(0.95, 0.97, 0.94, 1.0),
+		Color(1.00, 1.00, 1.00, 1.0),
+		true,
+		false,
+		0.36
+	)
+
 	return _finalize_colored_array_mesh(pos, nrm, col, idx)
 
 
