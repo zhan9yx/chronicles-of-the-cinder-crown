@@ -61,10 +61,15 @@ const TIER_IMPOSTOR: int = 3
 @export var lod2_max_distance: float = 320.0
 @export var monumental_lod2_max_distance: float = 0.0
 @export var skyline_protected_max_distance: float = SKYLINE_PROTECTED_HORIZON_MIN_M
-@export var auto_update_active_camera: bool = true
+@export var auto_update_active_camera: bool = true:
+	set(v):
+		auto_update_active_camera = v
+		set_process(auto_update_active_camera and not _externally_driven)
 @export var camera_move_threshold_m: float = 0.75
 @export var camera_rot_threshold_deg: float = 2.0
 
+var _externally_driven: bool = false
+var _last_external_update_frame: int = -1
 var _cell_states: Dictionary = {}
 const READY_CELL: Dictionary = {"ready": true}
 var _entries: Array[Dictionary] = []
@@ -382,8 +387,15 @@ func should_activate_physics(
 
 # --- M1 backwards-compatible building node HLOD API ---
 
+func _ready() -> void:
+	set_process(auto_update_active_camera and not _externally_driven)
+
+
 func _process(_delta: float) -> void:
-	if not auto_update_active_camera or _entries.is_empty():
+	if not auto_update_active_camera or _externally_driven or _entries.is_empty():
+		return
+	var cur_frame: int = Engine.get_process_frames()
+	if _last_external_update_frame >= 0 and (cur_frame - _last_external_update_frame) <= 2:
 		return
 	var vp: Viewport = get_viewport()
 	if vp == null:
@@ -402,7 +414,7 @@ func _process(_delta: float) -> void:
 		if not moved and not rotated:
 			return
 	_last_camera_forward = cam_fwd
-	update_for_camera(cam_pos, true)
+	update_for_camera(cam_pos, true, true)
 
 
 func register_building(node: Node3D, is_monumental: bool = false, is_skyline_protected: bool = false) -> void:
@@ -532,7 +544,12 @@ func clear_buildings() -> void:
 	_recompute_stats()
 
 
-func update_for_camera(cam_pos: Vector3, force: bool = true) -> void:
+func update_for_camera(cam_pos: Vector3, force: bool = true, _from_internal_process: bool = false) -> void:
+	if not _from_internal_process:
+		_last_external_update_frame = Engine.get_process_frames()
+		if not auto_update_active_camera and not _externally_driven:
+			_externally_driven = true
+			set_process(false)
 	var threshold_sig := Vector3(lod0_max_distance, lod1_max_distance, lod2_max_distance)
 	if not force and not _entries_dirty_for_camera and _has_last_camera_pose and threshold_sig == _last_threshold_sig:
 		var move_thresh_sq: float = camera_move_threshold_m * camera_move_threshold_m
@@ -1421,23 +1438,43 @@ static func build_capital_outer_ring_backdrop(
 # Material, Sampling, Exclusion & Sightline Helpers
 # ------------------------------------------------------------------------------
 
+static func _create_backdrop_vertex_shader() -> Shader:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.88;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float emission_energy : hint_range(0.0, 16.0) = 0.0;
+void fragment() {
+	ALBEDO = albedo_color.rgb * COLOR.rgb;
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+	EMISSION = emission_color.rgb * emission_energy;
+}
+"""
+	return sh
+
+
 static func _make_backdrop_std_mat(
 	roughness_val: float,
 	metallic_val: float,
 	emissive: bool,
 	emission_col: Color,
 	emission_energy: float
-) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	mat.roughness = roughness_val
-	mat.metallic = metallic_val
-	mat.cull_mode = BaseMaterial3D.CULL_BACK
+) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _create_backdrop_vertex_shader()
+	mat.set_shader_parameter("albedo_color", Color(1.0, 1.0, 1.0, 1.0))
+	mat.set_shader_parameter("roughness_val", roughness_val)
+	mat.set_shader_parameter("metallic_val", metallic_val)
 	if emissive:
-		mat.emission_enabled = true
-		mat.emission = emission_col
-		mat.emission_energy_multiplier = emission_energy
+		mat.set_shader_parameter("emission_color", emission_col)
+		mat.set_shader_parameter("emission_energy", emission_energy)
+	else:
+		mat.set_shader_parameter("emission_color", Color(0.0, 0.0, 0.0, 1.0))
+		mat.set_shader_parameter("emission_energy", 0.0)
 	return mat
 
 
@@ -1447,12 +1484,7 @@ static func _make_backdrop_flora_multimesh(
 	transforms: Array[Transform3D],
 	colors: PackedColorArray
 ) -> MultiMeshInstance3D:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	mat.roughness = 0.92
-	mat.metallic = 0.0
-	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	var mat: ShaderMaterial = _make_backdrop_std_mat(0.92, 0.0, false, Color.BLACK, 0.0)
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
