@@ -2729,11 +2729,18 @@ func _build_district_terraces(
 		if city_id == "pilot_port_hydro_megacity" and did == "harbor_sea_gate":
 			# Sea Gate west & east seawall moles (leave central x in [-11.5, 11.5] water channel open!)
 			# Extended north to z0=-29.5 so mole causeways sit >=2.5m inside the seawall coping.
-			var hs_style: Dictionary = _get_terrace_deck_style(city_id, did, 13)
+			var hs_style: Dictionary = _get_terrace_deck_style(city_id, did, 16)
+			var wharf_style: Dictionary = {
+				"top_layer": 16,
+				"sec_layer": 19,
+				"tint": Color(0.54, 0.56, 0.58, 0.36),
+				"uv_scale": 1.28,
+				"mottle": 0.085,
+			}
 			var harbor_slabs: Array[Dictionary] = [
 				{"tag": "mole_west", "x0": -142.0, "x1": -11.5, "z0": -29.5, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
 				{"tag": "mole_east", "x0": 11.5, "x1": 152.0, "z0": -29.5, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
-				{"tag": "west_wharf_quay", "x0": -318.0, "x1": -142.0, "z0": -264.0, "z1": -60.0, "y": 2.0, "drop": 6.0, "top": int(hs_style["top_layer"]), "side": 12},
+				{"tag": "west_wharf_quay", "x0": -318.0, "x1": -142.0, "z0": -264.0, "z1": -60.0, "y": 2.0, "drop": 6.0, "top": int(wharf_style["top_layer"]), "side": 12, "style": wharf_style},
 				{"tag": "ship_lock_pier", "x0": -540.0, "x1": -484.0, "z0": -152.0, "z1": -104.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
 				{"tag": "east_bastion_headland", "x0": 324.0, "x1": 400.0, "z0": -76.0, "z1": 4.0, "y": 4.0, "drop": 8.0, "top": int(hs_style["top_layer"]), "side": 3},
 				# Solid bridgehead embankment at north side of harbor supporting bridge & road ascent
@@ -2741,13 +2748,14 @@ func _build_district_terraces(
 			]
 			for hs: Dictionary in harbor_slabs:
 				var hs_butt: bool = bool(hs.get("buttress", false))
+				var slab_style: Dictionary = hs.get("style", hs_style) as Dictionary
 				var mi_hs := _create_terrace_slab_mesh(
 					"Terrace_%s_%s" % [did, str(hs.tag)],
 					float(hs.x0), float(hs.x1), float(hs.z0), float(hs.z1),
 					float(hs.y) - 0.025, float(hs.drop),
 					int(hs.top), int(hs.side), fac_layer, did,
 					hs_butt, gh_profile if hs_butt else {}, roads, terrace_depressions, clearance_idx,
-					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings, [], hs_style
+					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings, [], slab_style
 				)
 				parent.add_child(mi_hs)
 				_terrace_elevation_rects.append({
@@ -3920,7 +3928,7 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictio
 					entry_angles.append(atan2(rel.y, rel.x))
 
 		var pl_relief: Dictionary = StreetReliefBuilder.build_plaza_relief_buffer(
-			center, r_outer_plaza, mon_clear_r, entry_angles, plaza_obstacles, "carved_below", {}
+			center, r_outer_plaza, mon_clear_r, entry_angles, plaza_obstacles, "carved_below", {}, clearance_idx
 		)
 		var pr_buf: StreetReliefBuilder.V2ReliefBuffer = pl_relief["buffer"] as StreetReliefBuilder.V2ReliefBuffer
 		var pr_metrics: Dictionary = pl_relief["metrics"] as Dictionary
@@ -5455,14 +5463,13 @@ func _verify_waterfront_road_alignments(masterplan: Dictionary, meta_in: Diction
 static func _get_terrace_deck_style(city_id: String, district_id: String, default_top: int) -> Dictionary:
 	if city_id == "pilot_port_hydro_megacity":
 		if district_id in ["customs_quay", "harbor_sea_gate"]:
-			# Working maritime port apron: crisp running-bond slate flagstones + granite seams
-			# (kills repeating oval-puddle layer 16 completely!)
+			# Weathered warm-slate maritime harbor stone (16/19 blend, crisp eye-level courses, zero noon blowout!)
 			return {
-				"top_layer": 13,
+				"top_layer": 16,
 				"sec_layer": 19,
-				"tint": Color(0.84, 0.87, 0.90, 0.22),
-				"uv_scale": 0.68,
-				"mottle": 0.055,
+				"tint": Color(0.56, 0.58, 0.60, 0.34),
+				"uv_scale": 1.25,
+				"mottle": 0.08,
 			}
 		return {
 			"top_layer": default_top if default_top != 16 else 13,

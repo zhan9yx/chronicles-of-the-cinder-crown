@@ -447,15 +447,21 @@ void fragment() {
 			|| (dot(v_road_sd, v_road_sd) > 1e-6)
 			|| (abs(v_custom2_z_raw) > 0.001)
 			|| (abs(v_custom2_w_raw) > 0.001);
-		float eff_waterline_sa = max(waterline_height_m, v07_ground_waterline_y_m);
+		float eff_waterline_sa = min(waterline_height_m, v07_ground_waterline_y_m);
 		bool is_quay_sa = (v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8);
 		bool is_gutter_sa = (v_surface_zone_id == SEED_SA_ZONE_GUTTER);
-		float shore_wet_sa = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_sa, 0.0)))
-			* weathering_strength * (is_quay_sa ? 1.0 : 0.0);
+		float above_water_sa = v_world_pos.y - eff_waterline_sa;
+		float splash_band_h_sa = min(max(v07_ground_wet_band_height_m, 0.25), 0.45);
+		// Reserve waterline splash sheen strictly for narrow <= 0.45m splash band (never flooding dry high quay decks!)
+		float splash_mask_sa = (1.0 - smoothstep(0.0, splash_band_h_sa, max(above_water_sa, 0.0)))
+			* smoothstep(-0.25, -0.02, above_water_sa);
+		float shore_wet_sa = splash_mask_sa * weathering_strength * (is_quay_sa ? 1.0 : 0.0);
+		float rain_wet_sa = clamp(max(wetness_global, max(rain_intensity_01, puddle_fill_01)), 0.0, 1.0);
 		float night_dew_sa = smoothstep(0.45, 0.05, daylight_factor);
 		float v_wet_sa = clamp(v_custom0.y, 0.0, 1.0);
-		float local_wet_sa = clamp(max(v_wet_sa, shore_wet_sa * 0.78), 0.0, 1.0);
-		float eff_global_wet_sa = clamp(max(wetness_global, max(shore_wet_sa * 0.55, night_dew_sa * 0.24 * v_wet_sa)), 0.0, 1.0);
+		float quay_wet_gate_sa = is_quay_sa ? max(rain_wet_sa, splash_mask_sa) : 1.0;
+		float local_wet_sa = clamp(max(v_wet_sa * quay_wet_gate_sa, shore_wet_sa * 0.72), 0.0, 1.0);
+		float eff_global_wet_sa = clamp(max(wetness_global, max(shore_wet_sa * 0.50, night_dew_sa * 0.24 * v_wet_sa * quay_wet_gate_sa)), 0.0, 1.0);
 		vec2 sa_kits_c = v_kit_layers;
 		int sa_zone_c = v_surface_zone_id;
 		int sa_grade_c = v_road_grade_id;
@@ -502,16 +508,17 @@ void fragment() {
 		clearcoat_val = sa_res.clearcoat;
 		clearcoat_rough = sa_res.clearcoat_roughness;
 
-		// Wave 6 Polish #5: Deepen wet-stone specular sheen & localized micro-puddle contrast
-		// strictly inside recessed drainage gutters, cobble wheel ruts, and harbor quay aprons
-		// under overcast/rain, night dew, or waterline dampness while keeping dry noon stone crisp
-		// and honoring V5-14 mirror-glaze floors (>= 0.18 non-puddle stone, >= 0.06 puddle water).
-		float wet_channel_gate = clamp(max(wetness_global, max(shore_wet_sa * 0.82, night_dew_sa * 0.36)), 0.0, 1.0);
+		// Wave 6 Polish #5 + P1-1 #6: Deepen wet-stone specular sheen & localized micro-puddle contrast
+		// strictly inside recessed drainage gutters, cobble wheel ruts, or harbor quays during actual
+		// rain wetness / narrow <= 0.45m waterline splash zone while keeping dry quay decks (y >= water + 0.5m)
+		// crisp weathered stone (rough >= 0.58, spec <= 0.38, clearcoat <= 0.12).
+		float wet_channel_gate = clamp(max(rain_wet_sa, max(shore_wet_sa * 0.82, night_dew_sa * 0.36 * quay_wet_gate_sa)), 0.0, 1.0);
 		bool is_rut_sa = (v_surface_zone_id == SEED_SA_ZONE_CARRIAGEWAY && v_wet_sa >= 0.35);
-		if (wet_channel_gate > 0.04 && (is_gutter_sa || is_rut_sa || is_quay_sa) && metal < 0.35) {
+		bool quay_wet_eligible = is_quay_sa && (rain_wet_sa > 0.06 || shore_wet_sa > 0.06);
+		if (wet_channel_gate > 0.04 && (is_gutter_sa || is_rut_sa || quay_wet_eligible) && metal < 0.35) {
 			float zone_damp = is_gutter_sa
 				? clamp(v_wet_sa * 1.12, 0.0, 1.0)
-				: (is_quay_sa ? clamp(max(v_wet_sa, shore_wet_sa * 0.90), 0.0, 1.0) : clamp(v_wet_sa * 0.95, 0.0, 1.0));
+				: (is_quay_sa ? clamp(max(v_wet_sa * rain_wet_sa, shore_wet_sa * 0.90), 0.0, 1.0) : clamp(v_wet_sa * 0.95, 0.0, 1.0));
 			float active_wet = clamp(zone_damp * wet_channel_gate * (is_gutter_sa ? 1.35 : 1.10), 0.0, 1.0);
 			if (active_wet > 0.03) {
 				float micro_puddle = 0.0;
@@ -533,13 +540,24 @@ void fragment() {
 				clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.06, micro_puddle));
 			}
 		}
+		if (is_quay_sa && is_top_surface && rain_wet_sa < 0.08 && shore_wet_sa < 0.08 && metal < 0.35) {
+			rough = max(rough, 0.62);
+			spec = min(spec, 0.36);
+			clearcoat_val = min(clearcoat_val, 0.08);
+			clearcoat_rough = max(clearcoat_rough, 0.42);
+		}
 		surface_array_done = true;
 	} else if (seed_sa_is_v1_array_active()) {
 		int cap_kit = seed_sa_map_capital_v1_kit(mat_id, role);
 		int cap_zone = (mat_id == 6 && is_top_surface) ? SEED_SA_ZONE_PLAZA : SEED_SA_ZONE_NATURAL;
-		float eff_waterline_v1 = max(waterline_height_m, v07_ground_waterline_y_m);
-		float shore_wet_v1 = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline_v1, 0.0)))
-			* weathering_strength * ((mat_id == 1 || mat_id == 8) ? 1.0 : 0.0);
+		float eff_waterline_v1 = min(waterline_height_m, v07_ground_waterline_y_m);
+		float above_water_v1 = v_world_pos.y - eff_waterline_v1;
+		float splash_band_h_v1 = min(max(v07_ground_wet_band_height_m, 0.25), 0.45);
+		bool is_quay_v1 = (mat_id == 1 || mat_id == 8);
+		float shore_wet_v1 = (1.0 - smoothstep(0.0, splash_band_h_v1, max(above_water_v1, 0.0)))
+			* smoothstep(-0.25, -0.02, above_water_v1)
+			* weathering_strength * (is_quay_v1 ? 1.0 : 0.0);
+		float rain_wet_v1 = clamp(max(wetness_global, max(rain_intensity_01, puddle_fill_01)), 0.0, 1.0);
 		vec4 v1_tint = vec4(1.0, 1.0, 1.0, 0.0);
 		SeedSurfaceArrayResult v1_res = seed_sa_evaluate_v2(
 			v_world_pos,
@@ -567,6 +585,12 @@ void fragment() {
 		final_ao_light_affect = v1_res.ao_light_affect;
 		clearcoat_val = v1_res.clearcoat;
 		clearcoat_rough = v1_res.clearcoat_roughness;
+		if (is_quay_v1 && is_top_surface && rain_wet_v1 < 0.08 && shore_wet_v1 < 0.08 && metal < 0.35) {
+			rough = max(rough, 0.62);
+			spec = min(spec, 0.36);
+			clearcoat_val = min(clearcoat_val, 0.08);
+			clearcoat_rough = max(clearcoat_rough, 0.42);
+		}
 		surface_array_done = true;
 	} else {
 		// WP-PERF-1: Evaluate procedural AA, lithology & 3-frequency fields ONLY in procedural fallback path

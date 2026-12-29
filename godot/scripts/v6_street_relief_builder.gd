@@ -48,6 +48,7 @@ const KIT_FRONTAGE_APRON_TILE: int = 14
 const KIT_PLAZA_MOSAIC_ASHLAR: int = 15
 const KIT_QUAY_HARBOR_SLAB: int = 16
 const KIT_CROSSING_SETT: int = 17
+const KIT_STAIR_TREAD_STONE: int = 18
 const KIT_RUTTED_EARTH_TRACK: int = 20
 const KIT_GRAVEL_SHOULDER: int = 21
 
@@ -345,7 +346,23 @@ static func push_quad(
 
 static func commit_mesh(buf: V2ReliefBuffer, mat: Material) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	if buf.pos.is_empty() or buf.idx.is_empty():
+	if buf == null or buf.pos.is_empty() or buf.idx.size() < 3 or (buf.idx.size() % 3) != 0:
+		return mesh
+	var vcount: int = buf.pos.size()
+	var custom_expected: int = vcount * 4
+	if (
+		buf.nrm.size() != vcount
+		or buf.col.size() != vcount
+		or buf.uv.size() != vcount
+		or buf.uv2.size() != vcount
+		or buf.c0.size() != custom_expected
+		or buf.c1.size() != custom_expected
+		or buf.c2.size() != custom_expected
+	):
+		push_warning(
+			"V6StreetReliefBuilder.commit_mesh: attribute length mismatch (pos=%d nrm=%d col=%d uv=%d uv2=%d c0=%d c1=%d c2=%d idx=%d); returning empty ArrayMesh"
+			% [vcount, buf.nrm.size(), buf.col.size(), buf.uv.size(), buf.uv2.size(), buf.c0.size(), buf.c1.size(), buf.c2.size(), buf.idx.size()]
+		)
 		return mesh
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -614,9 +631,11 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 		buildings.append({
 			"id": str(b.get("id", "")),
 			"role": str(b.get("role", "")),
+			"asset_id": str(b.get("assetId", "")),
 			"pos": Vector3(float(p[0]), float(p[1]), float(p[2])),
 			"hx": hx,
 			"hz": hz,
+			"hy": float(fp[2]) if fp.size() >= 3 else 4.0,
 			"r_est": maxf(hx, hz),
 		})
 
@@ -680,14 +699,18 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 		var hw: float = float(hs["hw"])
 		var gw: float = float(hs["gw"])
 		var kw: float = float(hs["kw"])
+		var r_kind: String = str(r.get("kind", "commercial_street"))
 		var pts: Array = r.get("centerlineXYZ", []) as Array
 		for i: int in range(pts.size() - 1):
 			var pa: Array = pts[i] as Array
 			var pb: Array = pts[i + 1] as Array
 			var va := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
 			var vb := Vector3(float(pb[0]), float(pb[1]), float(pb[2]))
+			var seg_h_len: float = maxf(Vector2(vb.x - va.x, vb.z - va.z).length(), 0.1)
+			var seg_grade: float = absf(vb.y - va.y) / seg_h_len
 			road_segs.append({
 				"road_id": rid,
+				"kind": r_kind,
 				"a": va,
 				"b": vb,
 				"hw": hw,
@@ -696,6 +719,7 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 				"s_out": float(hs["s_out"]),
 				"f_out": float(hs["f_out"]),
 				"sloped": absf(vb.y - va.y) > 0.25,
+				"grade": seg_grade,
 			})
 
 	return {
@@ -790,6 +814,57 @@ static func point_in_any_plaza(pt: Vector3, clearance_idx: Dictionary, margin_m:
 	return false
 
 
+static func point_in_stair_or_steep_ramp_xz(
+	pt: Vector3,
+	clearance_idx: Dictionary,
+	pad_m: float = 0.85,
+	steep_grade_threshold: float = 0.08
+) -> bool:
+	var p2 := Vector2(pt.x, pt.z)
+	for seg: Dictionary in (clearance_idx.get("road_segs", []) as Array):
+		var a: Vector3 = seg["a"] as Vector3
+		var b: Vector3 = seg["b"] as Vector3
+		var seg_kind: String = str(seg.get("kind", ""))
+		var seg_grade: float = float(seg.get("grade", -1.0))
+		if seg_grade < 0.0:
+			var seg_h: float = maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.1)
+			seg_grade = absf(b.y - a.y) / seg_h
+		var is_stair_or_ramp: bool = (
+			seg_kind == "grand_stair_spine"
+			or seg_grade > steep_grade_threshold
+			or (seg_kind == "rampart_approach" and bool(seg.get("sloped", false)))
+		)
+		if not is_stair_or_ramp:
+			continue
+		var half_w: float = maxf(float(seg.get("f_out", 0.0)), float(seg.get("s_out", 4.5)))
+		var hit: Dictionary = _point_dist_to_seg_xz(p2, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if float(hit["dist"]) <= half_w + pad_m:
+			var ry: float = lerpf(a.y, b.y, float(hit["t"]))
+			if absf(pt.y - ry) <= 3.2:
+				return true
+
+	for b: Dictionary in (clearance_idx.get("buildings", []) as Array):
+		var role: String = str(b.get("role", "")).to_lower()
+		var aid: String = str(b.get("asset_id", "")).to_lower()
+		var bid: String = str(b.get("id", "")).to_lower()
+		var is_stair_bld: bool = (
+			role in ["grand_stair", "grand_stair_module", "stair"]
+			or aid.contains("stair_spine")
+			or aid.contains("grand_stair")
+			or bid.contains("stair")
+		)
+		if not is_stair_bld:
+			continue
+		var bp: Vector3 = b["pos"] as Vector3
+		var hy: float = maxf(float(b.get("hy", 6.0)), 6.0)
+		if pt.y < bp.y - 1.5 or pt.y > bp.y + hy + 2.5:
+			continue
+		if absf(pt.x - bp.x) <= float(b["hx"]) + pad_m and absf(pt.z - bp.z) <= float(b["hz"]) + pad_m:
+			return true
+
+	return false
+
+
 static func can_place_obstacle(
 	pt: Vector3,
 	obj_radius: float,
@@ -841,6 +916,10 @@ static func can_place_obstacle(
 
 	# 5. Plazas (unless explicitly placing plaza perimeter relief)
 	if not allow_inside_plaza and point_in_any_plaza(pt, clearance_idx, obj_radius + 0.35):
+		return false
+
+	# 6. Grand stair & steep ramp (> 8% grade) footprint exclusion (zero bollards poking through steps!)
+	if point_in_stair_or_steep_ramp_xz(pt, clearance_idx, obj_radius + 0.85, 0.08):
 		return false
 
 	return true
@@ -2425,7 +2504,8 @@ static func _blend_vert_y_near_plazas(
 		if dr >= -0.02 and dr < PLAZA_THROAT_BLEND_M:
 			var t: float = clampf(dr / PLAZA_THROAT_BLEND_M, 0.0, 1.0)
 			var w: float = 1.0 - (t * t * (3.0 - 2.0 * t))
-			var target_y: float = (c.y - 0.025) if is_skirt_bottom else (c.y + 0.0075)
+			var is_bottom_v: bool = is_skirt_bottom and (out_v.y < c.y - 0.03)
+			var target_y: float = (c.y - 0.025) if is_bottom_v else (c.y + 0.0075)
 			out_v.y = lerpf(out_v.y, target_y, w)
 	return out_v
 
@@ -2513,6 +2593,226 @@ static func _clip_poly_against_circle(
 	return {"poly": out, "clipped": did_clip}
 
 
+static func _compute_band_quad_normal(
+	v00: Vector3,
+	v10: Vector3,
+	v01: Vector3,
+	r_mid: Vector3,
+	dy0: float,
+	dy1: float
+) -> Vector3:
+	var raw_cross: Vector3 = (v10 - v00).cross(v01 - v00)
+	var nrm: Vector3 = raw_cross.normalized() if raw_cross.length_squared() > 1e-10 else Vector3.UP
+	if absf(nrm.y) >= 0.45:
+		if nrm.y < 0.0:
+			nrm = -nrm
+	else:
+		# Steep vertical riser/skirt: keep true outward horizontal normal facing the lower side!
+		var expected_out: Vector3 = -r_mid if (dy1 > dy0) else r_mid
+		if nrm.dot(expected_out) < 0.0:
+			nrm = -nrm
+	return nrm
+
+
+static func _push_oriented_road_tri(
+	buf: V2ReliefBuffer,
+	p0: Vector3, p1: Vector3, p2: Vector3,
+	base_nrm: Vector3,
+	tint: Color,
+	uv2: Vector2,
+	c0: Vector4, c1: Vector4, c2: Vector4,
+	wet: float
+) -> void:
+	var tc: Vector3 = (p1 - p0).cross(p2 - p0)
+	if tc.length_squared() < 1e-10:
+		return
+	var tn: Vector3 = tc.normalized()
+	if absf(base_nrm.y) >= 0.45 or absf(tn.y) >= 0.45:
+		if tn.y < 0.0:
+			tn = -tn
+	elif tn.dot(base_nrm) < 0.0:
+		tn = -tn
+	push_tri(buf, p0, p1, p2, tn, tint, uv2, c0, c1, c2, wet)
+
+
+static func _tri_quality_score(a: Vector3, b: Vector3, c: Vector3) -> float:
+	var area2: float = (b - a).cross(c - a).length()
+	var denom: float = maxf(a.distance_squared_to(b) + b.distance_squared_to(c) + c.distance_squared_to(a), 1e-8)
+	return area2 / denom
+
+
+static func _cross_xz(a: Vector3, b: Vector3, c: Vector3) -> float:
+	return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)
+
+
+static func _point_in_tri_xz(q: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
+	return _cross_xz(a, b, q) >= -1e-6 and _cross_xz(b, c, q) >= -1e-6 and _cross_xz(c, a, q) >= -1e-6
+
+
+static func _triangulate_and_push_clipped_poly(
+	buf: V2ReliefBuffer,
+	poly: Array[Dictionary],
+	base_nrm: Vector3,
+	tint: Color,
+	uv2: Vector2,
+	wet: float,
+	hit_plaza: Dictionary,
+	was_clipped: bool
+) -> void:
+	# Deduplicate near-coincident consecutive vertices to prevent razor-thin degenerate slivers
+	var clean: Array[Dictionary] = []
+	for item: Dictionary in poly:
+		var pi: Vector3 = item["p"] as Vector3
+		if clean.is_empty() or pi.distance_squared_to(clean[clean.size() - 1]["p"] as Vector3) > 1.44e-4:
+			clean.append(item)
+	while clean.size() >= 2 and (clean[0]["p"] as Vector3).distance_squared_to(clean[clean.size() - 1]["p"] as Vector3) <= 1.44e-4:
+		clean.pop_back()
+	if clean.size() < 3:
+		return
+
+	if clean.size() == 3:
+		_push_oriented_road_tri(
+			buf,
+			clean[0]["p"] as Vector3, clean[1]["p"] as Vector3, clean[2]["p"] as Vector3,
+			base_nrm, tint, uv2,
+			clean[0]["c2"] as Vector4, clean[1]["c2"] as Vector4, clean[2]["c2"] as Vector4,
+			wet
+		)
+		return
+
+	if clean.size() == 4 and not was_clipped:
+		var p0: Vector3 = clean[0]["p"] as Vector3
+		var p1: Vector3 = clean[1]["p"] as Vector3
+		var p2: Vector3 = clean[2]["p"] as Vector3
+		var p3: Vector3 = clean[3]["p"] as Vector3
+		var q02: float = minf(_tri_quality_score(p0, p1, p2), _tri_quality_score(p0, p2, p3))
+		var q13: float = minf(_tri_quality_score(p1, p2, p3), _tri_quality_score(p1, p3, p0))
+		if q02 >= q13:
+			_push_oriented_road_tri(buf, p0, p1, p2, base_nrm, tint, uv2, clean[0]["c2"] as Vector4, clean[1]["c2"] as Vector4, clean[2]["c2"] as Vector4, wet)
+			_push_oriented_road_tri(buf, p0, p2, p3, base_nrm, tint, uv2, clean[0]["c2"] as Vector4, clean[2]["c2"] as Vector4, clean[3]["c2"] as Vector4, wet)
+		else:
+			_push_oriented_road_tri(buf, p1, p2, p3, base_nrm, tint, uv2, clean[1]["c2"] as Vector4, clean[2]["c2"] as Vector4, clean[3]["c2"] as Vector4, wet)
+			_push_oriented_road_tri(buf, p1, p3, p0, base_nrm, tint, uv2, clean[1]["c2"] as Vector4, clean[3]["c2"] as Vector4, clean[0]["c2"] as Vector4, wet)
+		return
+
+	# Orient polygon consistently in 2D XZ so ear clipping works cleanly on concave plaza rim arcs
+	var area2: float = 0.0
+	var cn: int = clean.size()
+	for i: int in range(cn):
+		var pa: Vector3 = clean[i]["p"] as Vector3
+		var pb: Vector3 = clean[(i + 1) % cn]["p"] as Vector3
+		area2 += pa.x * pb.z - pb.x * pa.z
+	if absf(area2) < 1e-6:
+		# Near-vertical skirt quad whose XZ projection collapses to a line: fan safely with oriented normals
+		var pv0: Vector3 = clean[0]["p"] as Vector3
+		var pc0: Vector4 = clean[0]["c2"] as Vector4
+		for k: int in range(1, cn - 1):
+			_push_oriented_road_tri(buf, pv0, clean[k]["p"] as Vector3, clean[k + 1]["p"] as Vector3, base_nrm, tint, uv2, pc0, clean[k]["c2"] as Vector4, clean[k + 1]["c2"] as Vector4, wet)
+		return
+	if area2 < 0.0:
+		clean.reverse()
+
+	var has_hit: bool = not hit_plaza.is_empty()
+	var hc: Vector3 = hit_plaza["center"] as Vector3 if has_hit else Vector3.ZERO
+	var r_hit: float = float(hit_plaza.get("r_out", 0.0)) if has_hit else 0.0
+
+	# Convex unclipped polygons >= 5 verts use balanced centroid triangulation (zero sliver fans!)
+	if not has_hit and cn >= 5:
+		var is_convex: bool = true
+		for i: int in range(cn):
+			var prev_p: Vector3 = clean[(i - 1 + cn) % cn]["p"] as Vector3
+			var cur_p: Vector3 = clean[i]["p"] as Vector3
+			var nxt_p: Vector3 = clean[(i + 1) % cn]["p"] as Vector3
+			if _cross_xz(prev_p, cur_p, nxt_p) < -1e-6:
+				is_convex = false
+				break
+		if is_convex:
+			var cp := Vector3.ZERO
+			var cc := Vector4.ZERO
+			for item: Dictionary in clean:
+				cp += item["p"] as Vector3
+				cc += item["c2"] as Vector4
+			cp /= float(cn)
+			cc /= float(cn)
+			for i: int in range(cn):
+				var d1: Dictionary = clean[i]
+				var d2: Dictionary = clean[(i + 1) % cn]
+				_push_oriented_road_tri(buf, cp, d1["p"] as Vector3, d2["p"] as Vector3, base_nrm, tint, uv2, cc, d1["c2"] as Vector4, d2["c2"] as Vector4, wet)
+			return
+
+	# Best-aspect-ratio 2D XZ ear clipping: avoids degenerate slivers AND never cuts across concave plaza rims!
+	var work: Array[Dictionary] = clean.duplicate()
+	var guard: int = work.size() * 2 + 4
+	while work.size() > 3 and guard > 0:
+		guard -= 1
+		var m: int = work.size()
+		var best_i: int = -1
+		var best_score: float = -1.0
+		for i: int in range(m):
+			var pi_prev: int = (i - 1 + m) % m
+			var pi_next: int = (i + 1) % m
+			var p_prev: Vector3 = work[pi_prev]["p"] as Vector3
+			var p_cur: Vector3 = work[i]["p"] as Vector3
+			var p_next: Vector3 = work[pi_next]["p"] as Vector3
+			var cxz: float = _cross_xz(p_prev, p_cur, p_next)
+			if cxz <= 1e-7:
+				continue
+			if has_hit:
+				var chord_mid: Vector3 = (p_prev + p_next) * 0.5
+				if Vector2(chord_mid.x - hc.x, chord_mid.z - hc.z).length() < r_hit - 0.015:
+					continue
+			var contains_other: bool = false
+			for j: int in range(m):
+				if j == pi_prev or j == i or j == pi_next:
+					continue
+				if _point_in_tri_xz(work[j]["p"] as Vector3, p_prev, p_cur, p_next):
+					contains_other = true
+					break
+			if contains_other:
+				continue
+			var score: float = _tri_quality_score(p_prev, p_cur, p_next)
+			if score > best_score:
+				best_score = score
+				best_i = i
+
+		# Relaxed fallback without chord-pad guard only if grazing numerical precision blocked strict ears
+		if best_i < 0:
+			for i: int in range(m):
+				var pi_prev: int = (i - 1 + m) % m
+				var pi_next: int = (i + 1) % m
+				var p_prev: Vector3 = work[pi_prev]["p"] as Vector3
+				var p_cur: Vector3 = work[i]["p"] as Vector3
+				var p_next: Vector3 = work[pi_next]["p"] as Vector3
+				if _cross_xz(p_prev, p_cur, p_next) <= 1e-8:
+					continue
+				var score: float = _tri_quality_score(p_prev, p_cur, p_next)
+				if score > best_score:
+					best_score = score
+					best_i = i
+
+		if best_i < 0:
+			break
+		var bi_prev: int = (best_i - 1 + m) % m
+		var bi_next: int = (best_i + 1) % m
+		_push_oriented_road_tri(
+			buf,
+			work[bi_prev]["p"] as Vector3, work[best_i]["p"] as Vector3, work[bi_next]["p"] as Vector3,
+			base_nrm, tint, uv2,
+			work[bi_prev]["c2"] as Vector4, work[best_i]["c2"] as Vector4, work[bi_next]["c2"] as Vector4,
+			wet
+		)
+		work.remove_at(best_i)
+
+	if work.size() == 3:
+		_push_oriented_road_tri(
+			buf,
+			work[0]["p"] as Vector3, work[1]["p"] as Vector3, work[2]["p"] as Vector3,
+			base_nrm, tint, uv2,
+			work[0]["c2"] as Vector4, work[1]["c2"] as Vector4, work[2]["c2"] as Vector4,
+			wet
+		)
+
+
 static func _clip_and_push_road_quad_outside_plazas(
 	buf: V2ReliefBuffer,
 	v00: Vector3, v01: Vector3, v11: Vector3, v10: Vector3,
@@ -2569,6 +2869,7 @@ static func _clip_and_push_road_quad_outside_plazas(
 			{"p": p10, "c2": q2_10, "rim": false},
 		]
 		var hit_plaza: Dictionary = {}
+		var sub_clipped: bool = false
 		for pl: Dictionary in plazas:
 			var c: Vector3 = pl["center"] as Vector3
 			var r_clip: float = float(pl["r_out"]) + PLAZA_CLIP_RIM_PAD_M
@@ -2576,6 +2877,7 @@ static func _clip_and_push_road_quad_outside_plazas(
 			poly = res["poly"] as Array[Dictionary]
 			if bool(res["clipped"]):
 				any_clipped = true
+				sub_clipped = true
 				hit_plaza = pl
 			if poly.size() < 3:
 				break
@@ -2593,26 +2895,7 @@ static func _clip_and_push_road_quad_outside_plazas(
 			pv = _blend_vert_y_near_plazas(pv, plazas, is_skirt_bottom)
 			poly[vi]["p"] = pv
 
-		# Fan from the exterior vertex farthest from the clipping plaza center so
-		# concave rim chords never cut across the circular plaza interior!
-		var pivot_i: int = 0
-		if not hit_plaza.is_empty():
-			var hc: Vector3 = hit_plaza["center"] as Vector3
-			var best_d2: float = -1.0
-			for vi: int in range(poly.size()):
-				var pv: Vector3 = poly[vi]["p"] as Vector3
-				var d2: float = Vector2(pv.x - hc.x, pv.z - hc.z).length_squared()
-				if d2 > best_d2:
-					best_d2 = d2
-					pivot_i = vi
-
-		var pv0: Vector3 = poly[pivot_i]["p"] as Vector3
-		var pc0: Vector4 = poly[pivot_i]["c2"] as Vector4
-		var pn: int = poly.size()
-		for k: int in range(1, pn - 1):
-			var d1: Dictionary = poly[(pivot_i + k) % pn]
-			var d2: Dictionary = poly[(pivot_i + k + 1) % pn]
-			push_tri(buf, pv0, d1["p"] as Vector3, d2["p"] as Vector3, nrm, tint, uv2, pc0, d1["c2"] as Vector4, d2["c2"] as Vector4, wet)
+		_triangulate_and_push_clipped_poly(buf, poly, nrm, tint, uv2, wet, hit_plaza, sub_clipped)
 
 	if any_clipped:
 		metrics["plaza_clipped_quads"] = int(metrics.get("plaza_clipped_quads", 0)) + 1
@@ -2969,9 +3252,8 @@ static func build_road_and_relief_buffers(
 				var v10: Vector3 = pa + ra * d1 + Vector3(0.0, dy1, 0.0)
 				var v11: Vector3 = pb + rb * d1 + Vector3(0.0, dy1, 0.0)
 				var v01: Vector3 = pb + rb * d0 + Vector3(0.0, dy0, 0.0)
-				var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
-				if nrm.y < 0.0:
-					nrm = -nrm
+				var r_mid: Vector3 = (ra + rb).normalized() if (ra + rb).length_squared() > 1e-6 else ra
+				var nrm: Vector3 = _compute_band_quad_normal(v00, v10, v01, r_mid, dy0, dy1)
 				var b_pri: int = int(band["pri"])
 				var b_sec: int = int(band["sec"])
 				var b_zone: int = int(band["zone"])
@@ -3226,7 +3508,7 @@ static func build_road_and_relief_buffers(
 		# ------------------------------------------------------------------
 		# 6. Street-Side Micro-Obstacles: Curb Bollards, Rails, Wheel-Stops & Sawhorses
 		# ------------------------------------------------------------------
-		if not is_stair_run and seg_slope <= 0.08:
+		if kind != "grand_stair_spine" and not is_stair_run and seg_slope <= 0.08:
 			# A. Crossing sentinel bollards & rhythmic curb bollards + wrought-iron curb rails
 			var bollard_d: float = k_out + 0.18
 			var candidate_bollard_s: Array[float] = []
@@ -3438,7 +3720,8 @@ static func build_plaza_relief_buffer(
 	entry_angles: Array[float],
 	obstacles_xz: Array[Dictionary],
 	recessed_gutter_mode: String = "carved_below",
-	reserved_ring: Dictionary = {}
+	reserved_ring: Dictionary = {},
+	clearance_idx: Dictionary = {}
 ) -> Dictionary:
 	var buf := V2ReliefBuffer.new()
 	var metrics: Dictionary = empty_metrics()
@@ -3611,6 +3894,8 @@ static func build_plaza_relief_buffer(
 		var tan_d := Vector3(-rad_d.z, 0.0, rad_d.x)
 		var p_xz := Vector2(cx + rad_d.x * rim_r_mid, cz + rad_d.z * rim_r_mid)
 		var blocked: bool = _point_near_obstacles(p_xz, 0.85, obstacles_xz)
+		if not blocked and not clearance_idx.is_empty():
+			blocked = point_in_stair_or_steep_ramp_xz(Vector3(p_xz.x, cy + 0.008, p_xz.y), clearance_idx, 0.95, 0.08)
 		var is_open: bool = is_entry or blocked
 
 		if is_open:
@@ -3644,11 +3929,14 @@ static func build_plaza_relief_buffer(
 	for th_b: float in bollard_angles:
 		var rad_d := Vector3(cos(th_b), 0.0, sin(th_b))
 		var b_xz := Vector2(cx + rad_d.x * (rim_r_in - 0.22), cz + rad_d.z * (rim_r_in - 0.22))
+		var b_pos := Vector3(b_xz.x, cy + 0.008, b_xz.y)
 		if has_reserved:
 			var dist_c: float = b_xz.distance_to(Vector2(cx, cz))
 			if dist_c + 0.25 > res_in and dist_c - 0.25 < res_out:
 				continue
 		if _point_near_obstacles(b_xz, 0.95, obstacles_xz):
+			continue
+		if not clearance_idx.is_empty() and point_in_stair_or_steep_ramp_xz(b_pos, clearance_idx, 1.15, 0.08):
 			continue
 		var too_close: bool = false
 		for pb: Vector2 in placed_bollards:
@@ -3658,7 +3946,7 @@ static func build_plaza_relief_buffer(
 		if too_close:
 			continue
 		placed_bollards.append(b_xz)
-		_emit_curb_bollard(buf, Vector3(b_xz.x, cy + 0.008, b_xz.y), grade_id)
+		_emit_curb_bollard(buf, b_pos, grade_id)
 		metrics["bollard_count"] = int(metrics["bollard_count"]) + 1
 		metrics["plaza_bollard_count"] = int(metrics["plaza_bollard_count"]) + 1
 
@@ -4023,6 +4311,8 @@ static func build_live_urban_street_relief_buffer(
 
 		# ------------------------------------------------------------------
 		# 1. Emit Profiled Curbed-Above Road Ribbon (Crowned + Rutted + Recessed Gutters)
+		#    Steep transitions (> max_grade) emit watertight stepped stone treads +
+		#    outward-facing vertical risers so ZERO light-leak slits ever open!
 		# ------------------------------------------------------------------
 		for si: int in range(st_cnt):
 			if not (st_valid[si] and st_valid[si + 1]):
@@ -4030,10 +4320,83 @@ static func build_live_urban_street_relief_buffer(
 			var pa: Vector3 = st_pts[si]
 			var pb: Vector3 = st_pts[si + 1]
 			var sub_d: float = Vector2(pb.x - pa.x, pb.z - pa.z).length()
-			if sub_d <= 0.05 or absf(pb.y - pa.y) / sub_d > max_grade:
+			if sub_d <= 0.05:
 				continue
 			var sa: float = s_accum + (float(si) / float(st_cnt)) * seg_len
 			var sb: float = s_accum + (float(si + 1) / float(st_cnt)) * seg_len
+			var dy_span: float = pb.y - pa.y
+			if absf(dy_span) / sub_d > max_grade:
+				# Watertight stepped stone bridge: horizontal treads + outward-facing vertical stone risers
+				var step_n: int = clampi(int(ceil(absf(dy_span) / 0.24)), 1, 6)
+				var riser_n: Vector3 = (-dir_f) if dy_span > 0.0 else dir_f
+				var riser_uv2 := Vector2(float(kw_layer), float(KIT_STAIR_TREAD_STONE))
+				var riser_tint := Color(0.82, 0.80, 0.77, 0.16)
+				var y_skirt_floor: float = minf(pa.y, pb.y) + LIVE_DECK_SKIRT_DROP_M
+				# Emit `step_n + 1` level tread segments matching pa.y at t=0 and pb.y at t=1
+				for tk: int in range(step_n + 1):
+					var t0: float = 0.0 if tk == 0 else (float(tk) - 0.5) / float(step_n)
+					var t1: float = 1.0 if tk == step_n else (float(tk) + 0.5) / float(step_n)
+					var y_tread: float = lerpf(pa.y, pb.y, float(tk) / float(step_n))
+					var pta := Vector3(lerpf(pa.x, pb.x, t0), y_tread, lerpf(pa.z, pb.z, t0))
+					var ptb := Vector3(lerpf(pa.x, pb.x, t1), y_tread, lerpf(pa.z, pb.z, t1))
+					var sta: float = lerpf(sa, sb, t0)
+					var stb: float = lerpf(sa, sb, t1)
+					for band: Dictionary in bands:
+						var d0: float = float(band["d0"])
+						var d1: float = float(band["d1"])
+						var dy0: float = float(band["y0"])
+						var dy1: float = float(band["y1"])
+						var eff_y0: float = (y_skirt_floor - y_tread) if dy0 < -0.05 else dy0
+						var eff_y1: float = (y_skirt_floor - y_tread) if dy1 < -0.05 else dy1
+						var v00: Vector3 = pta + dir_r * d0 + Vector3(0.0, eff_y0, 0.0)
+						var v10: Vector3 = pta + dir_r * d1 + Vector3(0.0, eff_y1, 0.0)
+						var v11: Vector3 = ptb + dir_r * d1 + Vector3(0.0, eff_y1, 0.0)
+						var v01: Vector3 = ptb + dir_r * d0 + Vector3(0.0, eff_y0, 0.0)
+						var nrm_t: Vector3 = _compute_band_quad_normal(v00, v10, v01, dir_r, eff_y0, eff_y1)
+						var is_riser_t: bool = absf(eff_y1 - eff_y0) > absf(d1 - d0) * 1.15
+						var u0_t: float = eff_y0 if is_riser_t else d0
+						var u1_t: float = eff_y1 if is_riser_t else d1
+						push_quad(
+							road_buf, v00, v01, v11, v10, nrm_t,
+							band["tint"] as Color,
+							Vector2(float(band["pri"]), float(band["sec"])),
+							Vector4(sta, u0_t, float(band["zone"]), grade_id),
+							Vector4(stb, u0_t, float(band["zone"]), grade_id),
+							Vector4(stb, u1_t, float(band["zone"]), grade_id),
+							Vector4(sta, u1_t, float(band["zone"]), grade_id),
+							float(band.get("wet", 0.0))
+						)
+				# Emit `step_n` outward-facing vertical stone risers sealing each step cleanly
+				for rk: int in range(step_n):
+					var tr: float = (float(rk) + 0.5) / float(step_n)
+					var y_lo: float = minf(lerpf(pa.y, pb.y, float(rk) / float(step_n)), lerpf(pa.y, pb.y, float(rk + 1) / float(step_n)))
+					var y_hi: float = maxf(lerpf(pa.y, pb.y, float(rk) / float(step_n)), lerpf(pa.y, pb.y, float(rk + 1) / float(step_n)))
+					var pr_xz := Vector3(lerpf(pa.x, pb.x, tr), 0.0, lerpf(pa.z, pb.z, tr))
+					for band: Dictionary in bands:
+						var d0: float = float(band["d0"])
+						var d1: float = float(band["d1"])
+						var dy0: float = float(band["y0"])
+						var dy1: float = float(band["y1"])
+						var top_y0: float = y_skirt_floor if dy0 < -0.05 else (y_hi + dy0)
+						var top_y1: float = y_skirt_floor if dy1 < -0.05 else (y_hi + dy1)
+						var bot_y0: float = y_skirt_floor if dy0 < -0.05 else (y_lo + dy0 - 0.04)
+						var bot_y1: float = y_skirt_floor if dy1 < -0.05 else (y_lo + dy1 - 0.04)
+						if maxf(top_y0 - bot_y0, top_y1 - bot_y1) <= 1e-4:
+							continue
+						var r00 := Vector3(pr_xz.x + dir_r.x * d0, top_y0, pr_xz.z + dir_r.z * d0)
+						var r10 := Vector3(pr_xz.x + dir_r.x * d1, top_y1, pr_xz.z + dir_r.z * d1)
+						var r11 := Vector3(pr_xz.x + dir_r.x * d1, bot_y1, pr_xz.z + dir_r.z * d1)
+						var r01 := Vector3(pr_xz.x + dir_r.x * d0, bot_y0, pr_xz.z + dir_r.z * d0)
+						push_quad(
+							road_buf, r00, r10, r11, r01, riser_n,
+							riser_tint, riser_uv2,
+							Vector4(d0, top_y0, float(ZONE_CURB), grade_id),
+							Vector4(d1, top_y1, float(ZONE_CURB), grade_id),
+							Vector4(d1, bot_y1, float(ZONE_CURB), grade_id),
+							Vector4(d0, bot_y0, float(ZONE_CURB), grade_id),
+							0.08
+						)
+				continue
 			for band: Dictionary in bands:
 				var d0: float = float(band["d0"])
 				var d1: float = float(band["d1"])
@@ -4043,9 +4406,7 @@ static func build_live_urban_street_relief_buffer(
 				var v10: Vector3 = pa + dir_r * d1 + Vector3(0.0, dy1, 0.0)
 				var v11: Vector3 = pb + dir_r * d1 + Vector3(0.0, dy1, 0.0)
 				var v01: Vector3 = pb + dir_r * d0 + Vector3(0.0, dy0, 0.0)
-				var nrm: Vector3 = ((v10 - v00).cross(v01 - v00)).normalized()
-				if nrm.y < 0.0:
-					nrm = -nrm
+				var nrm: Vector3 = _compute_band_quad_normal(v00, v10, v01, dir_r, dy0, dy1)
 				var is_riser: bool = absf(dy1 - dy0) > absf(d1 - d0) * 1.15
 				var u0: float = dy0 if is_riser else d0
 				var u1: float = dy1 if is_riser else d1
