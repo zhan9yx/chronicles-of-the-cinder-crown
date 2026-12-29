@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c2_qf_faction_deepforge_artificer_consortium",
-      "inputDigest": "813213fde1ca9c24f6337e2a036d866e64705ac1cb89fbebcc54b1e2e7956320",
+      "inputDigest": "ba69d98bb2543b0d837cb7e1096b801f35112a97123a5ba95ce2fb3f78cc9ca9",
       "metrics": {
         "declaredVertices": 2044,
         "declaredPrimitives": 42,
@@ -60,7 +60,7 @@
     },
     {
       "id": "c2_qf_faction_emerald_mist_wardens",
-      "inputDigest": "9224626afb80e4ecfd67aba897d8f472a901bed8fb9e604b9ac0ee720d2e2657",
+      "inputDigest": "72ce02fff32f9ac1b0419100690992e3007197ca24fa2610c4d4b6f5f2098893",
       "metrics": {
         "declaredVertices": 2044,
         "declaredPrimitives": 42,
@@ -116,7 +116,7 @@
     },
     {
       "id": "c2_qf_faction_southern_free_maritime_syndicate",
-      "inputDigest": "0b5ebd582961803340da7e727701887bfae9ce024760a3ba8b718ef67846b0be",
+      "inputDigest": "7be7a3b8bf62ef6ca9540b6773c475ecce050ff208c8df283dd5c58a28ac36c4",
       "metrics": {
         "declaredVertices": 2044,
         "declaredPrimitives": 42,
@@ -172,7 +172,7 @@
     },
     {
       "id": "c2_qf_faction_wayfarer_cartographer_guild",
-      "inputDigest": "2842c0ed743502c75f11e05c87abf84644af9ec6f0ed71b03099bd370641c571",
+      "inputDigest": "2a4fb73102a5ede5a9b14dbcf15104c89a8432a2564cde7768c980dc8442c5a3",
       "metrics": {
         "declaredVertices": 2044,
         "declaredPrimitives": 42,
@@ -228,7 +228,7 @@
     },
     {
       "id": "c2_qf_quest_astral_clockwork_eclipse_orrery",
-      "inputDigest": "298d619c9f98fe55bf92b8345b562ae7d85b69545b99ef95ec0295eef5019dd1",
+      "inputDigest": "946a476b02958ca96efc9faa8df59a51428f117949164248e6b37a6fdd445f9a",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -284,7 +284,7 @@
     },
     {
       "id": "c2_qf_quest_copperanvil_stolen_blast_blueprint",
-      "inputDigest": "c103497c08e78fc3631b18f7ab72ef715db32f5d4e0a002919590b52cd29f970",
+      "inputDigest": "40c6a620772ec606c543399442b8c247e5679afaf7bde0e505e0be2053a451f0",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -340,7 +340,7 @@
     },
     {
       "id": "c2_qf_quest_golden_belfry_unmailed_letter",
-      "inputDigest": "9f1e380939de264a4ce49382352eb570a8249ffee2ba046585a699168a39e4f7",
+      "inputDigest": "341ea55e1911e2812c7bb7fa9c19b27cc7504e94841a82580d2159a67c7745aa",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -396,7 +396,7 @@
     },
     {
       "id": "c2_qf_quest_greyharbor_pearl_mutiny_ledger",
-      "inputDigest": "baba5931edca309f647154ce7ff2461efc412700f9f98bc0f1704729241c1565",
+      "inputDigest": "6d090aa638d8d0d60e655633f0128ba86185a13f3fbfe536f15f16337a773ce9",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -452,7 +452,7 @@
     },
     {
       "id": "c2_qf_quest_mistfen_plague_antidote_feast",
-      "inputDigest": "79be2903c579721fdd656691aada47bfb7b6042873dd7c877469831d443bda7a",
+      "inputDigest": "a419c38460462b841a922f042fc48dcfe08a8b6780f9dac2b749170a15dc9e37",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -508,7 +508,7 @@
     },
     {
       "id": "c2_qf_saga_node_1_tavern_miller_rumor",
-      "inputDigest": "b05a5731659ffaed4c8bc0de085b37c807ffd6cb80084ab74cbd5fdb4a657064",
+      "inputDigest": "860d8aa90ae72f0c5cd65afdc61e41250321f7fb22d9f7b670264388eed3751f",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -564,7 +564,7 @@
     },
     {
       "id": "c2_qf_saga_node_2_labyrinth_mill_journal",
-      "inputDigest": "9f0c3e1a03598d8f4135ae54a1e7c93678a130b4eb881df8e96392ba6de0b805",
+      "inputDigest": "a6505cef73def2ef89235f5fd0e4039b8891156a204212bb78b4f4f493925763",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -620,7 +620,7 @@
     },
     {
       "id": "c2_qf_saga_node_3_appraised_hero_chronometer",
-      "inputDigest": "e282fadcd6f10db92b672188a604a7a1296d6947e0a9ecdd393473f97f8ca7c1",
+      "inputDigest": "825d200e5f0cd69f9606341c2eca684bda7a17bee6540d7d029e8c851c885faa",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -676,7 +676,7 @@
     },
     {
       "id": "c2_qf_saga_node_4_campfire_mandrake_stew_memory",
-      "inputDigest": "18a2f6b1ecd8c00094cadf89f3d56552b6f4f2921abc22c5111adb02586b4434",
+      "inputDigest": "7ee8e5f6aa709c5b7dafe03c219eacde9b513fda4889e87d4afbf01ecc1b5e58",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -732,7 +732,7 @@
     },
     {
       "id": "c2_qf_saga_node_5_overworld_belfry_resonance",
-      "inputDigest": "a4942dd8e9478808b8c3869f055a8000805933367931ff3964c6644182190a19",
+      "inputDigest": "dfab5488ebbf03a24af93bdb7c665239800bfa479e4e13c0158736b4056e15eb",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -788,7 +788,7 @@
     },
     {
       "id": "c2_qf_staff_abacus_shopkeeper_wendell",
-      "inputDigest": "0e80f2103cc91f8c7c4dc7b7c79320eb07ffaa881624169f1f2ca5f67a861732",
+      "inputDigest": "9fffd9a54895eadcdb4ef7efc09a8e9db946d237b3e6665191b5542a2b400876",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -844,7 +844,7 @@
     },
     {
       "id": "c2_qf_staff_anvil_master_artisan_helga",
-      "inputDigest": "9b8932385c84e6b88cd36fb16ce17d12023e9e1908d6c38181ea8152ac996c69",
+      "inputDigest": "d80b9c47324a38d7796aee4b615277bc0871e68f170695d702298b4d160acd4f",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -900,7 +900,7 @@
     },
     {
       "id": "c2_qf_staff_caravan_herb_buyer_lin",
-      "inputDigest": "3f9606fc5e1498b53a496e90da6c212f5889042bb70ca1f7bfa460cfdbab08d1",
+      "inputDigest": "be78c3995b258647c754ff7c6683b8d0cdddb78c65299d7f6eaad923edb2a663",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -956,7 +956,7 @@
     },
     {
       "id": "c2_qf_staff_hearth_monster_cook_bram",
-      "inputDigest": "edb54fc2413561c72d3caf92314fa9e58127b44bc713212eeb071d738fbff450",
+      "inputDigest": "0a82ccd1bc1ac746dec9cf09673f6960833e645234ba883d801906372f4286c4",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -1012,7 +1012,7 @@
     },
     {
       "id": "c2_qf_staff_nightwatch_shield_guard_tor",
-      "inputDigest": "75be09611c81abed5c7cd958e6c16a20552b584017b95e9508bfe163460a874c",
+      "inputDigest": "5cea6734a24f7d6c87a6ebf92ac148bf396cd100ebe0815805bcb10e904f013c",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -1068,7 +1068,7 @@
     },
     {
       "id": "c2_qf_staff_nimble_floor_clerk_pip",
-      "inputDigest": "0c4c2a99275c93afa22b18febd1847ca58d28fc8f7196bccc6bc7b5e2bfb654c",
+      "inputDigest": "2b73c05e550b4f4cf0e0725cfeaedde9b4b87b0c953ffa0c2cc58d51e85c111d",
       "metrics": {
         "declaredVertices": 2352,
         "declaredPrimitives": 36,
@@ -1124,7 +1124,7 @@
     },
     {
       "id": "c5_qf_faction_free_road_wardens_banner",
-      "inputDigest": "37249d36d22c749b467f0cb8cb94cc007b172727662b32377f6b32e4504f7747",
+      "inputDigest": "8e87d6d694f105cada0a202eb939b049e32c90eb4cf6cc017253e4ab4802a50a",
       "metrics": {
         "declaredVertices": 2044,
         "declaredPrimitives": 42,
@@ -1180,7 +1180,7 @@
     },
     {
       "id": "c5_qf_quest_guild_roofed_bounty_noticeboard",
-      "inputDigest": "59071f0d865a50c6b387b5fb38d999979c7bb5df64a5678b110120d6da4b7952",
+      "inputDigest": "835c41243fa33403cdf6ac3385b7812f888d10d5825942b7330b0ed63963923d",
       "metrics": {
         "declaredVertices": 2568,
         "declaredPrimitives": 38,
@@ -1236,7 +1236,7 @@
     },
     {
       "id": "c5_qf_quest_missing_grain_convoy_audit",
-      "inputDigest": "76c2e055779575a78c85741521d04118cca3219612d451beb97668d504d9b24f",
+      "inputDigest": "cb89d7d51028e2ad591c335e1a633ef8670ed5613dca69e07d92c78145611472",
       "metrics": {
         "declaredVertices": 2360,
         "declaredPrimitives": 34,
@@ -1292,7 +1292,7 @@
     },
     {
       "id": "c5_qf_saga_weathered_crossroads_oath_stele",
-      "inputDigest": "799873c3b7cb2f66c372ac12e8fc128f6062d6d3c47ef704fbbcf838d3dcaf6a",
+      "inputDigest": "9e74a84852217039cd7724a97ec0010c94e5458f3407397a373ac0b1e3986dfa",
       "metrics": {
         "declaredVertices": 2400,
         "declaredPrimitives": 36,
@@ -1348,7 +1348,7 @@
     },
     {
       "id": "c5_qf_staff_town_lantern_night_watchman",
-      "inputDigest": "ab83eb884520f77124bf71cf5d596274197bb0edd2cfea06582ee0ced8e4c6d8",
+      "inputDigest": "5b1cf38a103398d0e2e7be45a9accab1f4f2b221b6867326aef098eef4c49569",
       "metrics": {
         "declaredVertices": 2560,
         "declaredPrimitives": 40,

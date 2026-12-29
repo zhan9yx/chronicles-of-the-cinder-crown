@@ -68,7 +68,7 @@ test('v1 ledger matches the real inventory and has resolvable source and test pa
     assert.ok(row.branchesAndEndings.filter(outcome => outcome.type === 'ending').length >= 2, migratedId);
     assert.ok(row.branchesAndEndings.some(outcome => outcome.type === 'failure'), migratedId);
   }
-  assert.deepEqual([catalog.totalEntries, catalog.reviewedTags, catalog.creatures, catalog.garments], [3074, 3074, 391, 287]);
+  assert.deepEqual([catalog.totalEntries, catalog.reviewedTags, catalog.creatures, catalog.garments], [3134, 3134, 391, 287]);
   assert.equal(catalog.wardrobe.admittedItems + catalog.wardrobe.noRuntimeAdmission.length, 287);
   assert.deepEqual(manifest.economyAndProgression.trophies.recipesByKind, { armor: 32, dish: 10, weapon: 64 });
 });
@@ -102,7 +102,7 @@ test('strict summary prints coverage and open trackers', () => {
   const result = run('--strict', '--summary');
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /ledger PASS \| releaseReady=false \| errors=0/);
-  assert.match(result.stdout, /World stages: 3074 registered, 3074 reviewed/);
+  assert.match(result.stdout, /World stages: 3134 registered, 3134 reviewed/);
   assert.match(result.stdout, /Open cloud_deep_polish:/);
 });
 

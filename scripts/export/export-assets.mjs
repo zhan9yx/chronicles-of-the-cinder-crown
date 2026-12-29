@@ -933,11 +933,38 @@ export function extractFluidDescriptors(handle, mod, entry = null, rawEntry = nu
         (topPort ? normalizeVec3Array(topPort.localPos || topPort.position) : null);
       const rimY =
         fc.rimY ??
+        fc.rim_y ??
         fc.spillRimY ??
         fc.rim?.y ??
         matchedLegacy?.rimY ??
         matchedLegacy?.rimYMeters ??
+        (Array.isArray(fc.max) && Number.isFinite(fc.max[1]) ? fc.max[1] : null) ??
         (centerMeters ? centerMeters[1] : null);
+      const bottomY =
+        fc.bottomY ??
+        matchedLegacy?.floorY ??
+        matchedLegacy?.bedYMeters ??
+        (Array.isArray(fc.min) && Number.isFinite(fc.min[1]) ? fc.min[1] : null);
+      const capacityL = Number.isFinite(fc.capacityL)
+        ? fc.capacityL
+        : Number.isFinite(fc.capacity_ml)
+          ? Number((fc.capacity_ml / 1000).toFixed(4))
+          : null;
+      const defaultRecipe =
+        (typeof fc.defaultRecipe === 'string' && fc.defaultRecipe.trim()) ||
+        (typeof handle?.defaultRecipe === 'string' && handle.defaultRecipe.trim()) ||
+        (typeof mod?.defaultRecipe === 'string' && mod.defaultRecipe.trim()) ||
+        (typeof entry?.defaultRecipe === 'string' && entry.defaultRecipe.trim()) ||
+        (typeof rawEntry?.defaultRecipe === 'string' && rawEntry.defaultRecipe.trim()) ||
+        null;
+      const cavityShape =
+        (typeof fc.cavityShape === 'string' && fc.cavityShape.trim().toLowerCase()) ||
+        (typeof fc.shape === 'string' && fc.shape.trim().toLowerCase()) ||
+        null;
+      const matterFillRole =
+        typeof fc.matterFillRole === 'string' && fc.matterFillRole.trim()
+          ? fc.matterFillRole.trim()
+          : null;
       const boundsVoxels = fc.boundsVoxels
         ? { ...fc.boundsVoxels }
         : matchedLegacy?.boundsVoxels
@@ -951,14 +978,19 @@ export function extractFluidDescriptors(handle, mod, entry = null, rawEntry = nu
         closedShell: fc.closedShell === true,
         initialMass: 0,
         initialVolumeLiters: 0,
-        capacityL: Number.isFinite(fc.capacityL) ? fc.capacityL : null,
+        capacityL,
         legacySuggestedLevelY: fc.legacySuggestedLevelY ?? fc.levelY ?? null,
-        bottomY: fc.bottomY ?? matchedLegacy?.floorY ?? matchedLegacy?.bedYMeters ?? null,
+        bottomY,
         rimY,
         ...(centerMeters ? { centerMeters } : {}),
         outlineXZ: Array.isArray(fc.outlineXZ) ? fc.outlineXZ.map((pt) => [...pt]) : null,
         ...(boundsVoxels ? { boundsVoxels } : {}),
         ...(Array.isArray(matchedLegacy?.outlet) ? { outlet: [...matchedLegacy.outlet] } : {}),
+        ...(defaultRecipe ? { defaultRecipe } : {}),
+        ...(cavityShape ? { cavityShape } : {}),
+        ...(matterFillRole ? { matterFillRole } : {}),
+        ...(Array.isArray(fc.min) && fc.min.length === 3 ? { min: [...fc.min] } : {}),
+        ...(Array.isArray(fc.max) && fc.max.length === 3 ? { max: [...fc.max] } : {}),
         ports,
         sourceSchema: 'native_fluidContainers',
       });

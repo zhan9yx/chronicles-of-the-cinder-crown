@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c8_chr_annual_herb_retainer",
-      "inputDigest": "37a93ec85e6589d40313f325b8ea531bb3925ceecc255caca7ce1a122d653aa5",
+      "inputDigest": "b2a8649cb586c43aa4a65bf8345c8b2eb55ec3b9f23d66ff18a867c257b510b1",
       "metrics": {
         "bounds": {
           "min": {
@@ -56,7 +56,7 @@
     },
     {
       "id": "c8_chr_beeswax_candle_order",
-      "inputDigest": "7b50ca02094e5bba8f8d62778050eebe43be70b3d2664d5c81d7347c4e56be3a",
+      "inputDigest": "17e365293b80ad5e09ca11726712f346573129cfa6b08365538562b8fcfac766",
       "metrics": {
         "bounds": {
           "min": {
@@ -108,7 +108,7 @@
     },
     {
       "id": "c8_chr_caravan_pass_casket",
-      "inputDigest": "02039488bee64a3236a6b6c403780665d6dcdddd4640e6d989cd71e23036332c",
+      "inputDigest": "258ed23938982e9bcb466989997bc9901ebbec2497f859d01e510a84e17c37d4",
       "metrics": {
         "bounds": {
           "min": {
@@ -176,7 +176,7 @@
     },
     {
       "id": "c8_chr_cellared_cheese_pact",
-      "inputDigest": "6080dc0838bf198d900b8f28968fac30e2c24f1d7d9a0c1ef0193e32009f2524",
+      "inputDigest": "b4bef4a1e71935794d3a5d2db76ba30bf5933a4382e767277df4f394093e9731",
       "metrics": {
         "bounds": {
           "min": {
@@ -228,7 +228,7 @@
     },
     {
       "id": "c8_chr_charter_signing_desk",
-      "inputDigest": "99b737d3c1d55bcd73d525efff08671baf2495d8fcd2bae99fc15b9577e2e454",
+      "inputDigest": "646807e8ca5dcc26406dc84ce4f368534ce316681d229319bb2927e81202ad4a",
       "metrics": {
         "bounds": {
           "min": {
@@ -296,7 +296,7 @@
     },
     {
       "id": "c8_chr_grain_price_board",
-      "inputDigest": "2806b9649772ab55580966a587b06028fe8b2eff5c91ae1123c98e32d044ce01",
+      "inputDigest": "6d96bd678ec74813c06c037b17abc267b9b58b9a4dfffb7e394f13c092b43859",
       "metrics": {
         "bounds": {
           "min": {
@@ -364,7 +364,7 @@
     },
     {
       "id": "c8_chr_harbor_customs_counter",
-      "inputDigest": "52ee295ce78eff9c95af0e027973b5a66768880c87cc8d3de2b24642c7ed9e88",
+      "inputDigest": "e6ad5ebddcb40913f122d69beb76f2fe0a48333253c858993aab369f12e710eb",
       "metrics": {
         "bounds": {
           "min": {
@@ -432,7 +432,7 @@
     },
     {
       "id": "c8_chr_heirloom_seed_swap",
-      "inputDigest": "f33cdbd2d4e9c6705446d9121253128c0aea281185d91947b13a9b37c0a12ac3",
+      "inputDigest": "e71ba061f3dc014f25f6222ecda8002556ce02fb95f78f811fd3bf160854d3ad",
       "metrics": {
         "bounds": {
           "min": {
@@ -484,7 +484,7 @@
     },
     {
       "id": "c8_chr_hundred_crafts_stele",
-      "inputDigest": "c83c649e8f2fe65aa9679f389e834f8c8624169372bfbf50fa03e32c7a92b84d",
+      "inputDigest": "c009d73f7e90c8c30231c1e876c7da73029a8626abb331059591af0bffb01c96",
       "metrics": {
         "bounds": {
           "min": {
@@ -552,7 +552,7 @@
     },
     {
       "id": "c8_chr_iron_farm_tool_charter",
-      "inputDigest": "d01537d917329fcd54c06d59ccdfb9639fb0e353cca051d288b8ea1e9c55df48",
+      "inputDigest": "7228c84f3092ff1c0a28fb67b027afd75dc974f1ed031561c9f029891ab6c420",
       "metrics": {
         "bounds": {
           "min": {
@@ -604,7 +604,7 @@
     },
     {
       "id": "c8_chr_oak_wine_cask_charter",
-      "inputDigest": "f3586773b6cf25034fe22f4a98b2c6450f4424a7fd33c54e7652511a2e869ea6",
+      "inputDigest": "ee5fbd00e33f04460442bcca3f08f829df3b09eb573c65794b81ede6b78ce4e7",
       "metrics": {
         "bounds": {
           "min": {
@@ -656,7 +656,7 @@
     },
     {
       "id": "c8_chr_pasture_charter_post",
-      "inputDigest": "055b59700375de18f35e22b8ac8fd26a468ad001564c7877f53687fe418c35f8",
+      "inputDigest": "e33019c3d793f430ba5f6491c8568287a09d8a8230d4e5287a00f540e9f9de96",
       "metrics": {
         "bounds": {
           "min": {
@@ -724,7 +724,7 @@
     },
     {
       "id": "c8_chr_porcelain_voyage_pact",
-      "inputDigest": "6fa727ee3a1ba667fb3a33fe01be4d1e8bb432d9a11c7103aa3ac64938c3dfc2",
+      "inputDigest": "a1484daa732f30f2056009f82cb9287d10cc0c710c094e821e7da34e35da4c29",
       "metrics": {
         "bounds": {
           "min": {
@@ -776,7 +776,7 @@
     },
     {
       "id": "c8_chr_realm_chronicle_rack",
-      "inputDigest": "b1d3d985a54a8b554da2c874ad4d72f7470d51665a5aa0d93556d8aa77eeadf2",
+      "inputDigest": "937f7c531a7905205610209c350932c6bb9519c442afddc1b8072e409114be49",
       "metrics": {
         "bounds": {
           "min": {
@@ -844,7 +844,7 @@
     },
     {
       "id": "c8_chr_salt_road_milestone",
-      "inputDigest": "406af2d3831242bdb2f81daf92cd8fbf66c7535e3b825d2b659c1c831b524369",
+      "inputDigest": "97bbaf068fabc6e2539b19414bdb7ed51314361a7a1d1f8f45646cc7dc579b89",
       "metrics": {
         "bounds": {
           "min": {
@@ -912,7 +912,7 @@
     },
     {
       "id": "c8_chr_sea_salt_inland_haul",
-      "inputDigest": "82daa4cf58325c3589fdabefe8f296a37e3e633c6cea8e58b8ee4b2ac20bb9c4",
+      "inputDigest": "b68f4976188e65e81246192446ad882433edb78a937c34ea341ccfcf7c8fb0ce",
       "metrics": {
         "bounds": {
           "min": {
@@ -964,7 +964,7 @@
     },
     {
       "id": "c8_chr_smoked_fish_ration_bid",
-      "inputDigest": "62a7c0c6b76b95130ddc6af94b53c6f3b6c37937b3fb13193ef7df13dd67ce16",
+      "inputDigest": "8979b6dada8fb23c01326c3b886fa1363803a111f026200b13ea0020e445eeba",
       "metrics": {
         "bounds": {
           "min": {
@@ -1016,7 +1016,7 @@
     },
     {
       "id": "c8_chr_solar_almanac_stele",
-      "inputDigest": "9438967c735915e5cfd3e7e54178dfcd05bde04c0c33292113302af8d4e304ea",
+      "inputDigest": "a20898c43e200167f1a466d97a6f0d1067f17b5710c79e1351dbabbffa515752",
       "metrics": {
         "bounds": {
           "min": {
@@ -1084,7 +1084,7 @@
     },
     {
       "id": "c8_chr_spring_tea_first_pluck",
-      "inputDigest": "1f73c143689261f35dc6e2e92f3b71a876c0cc96a758a082f2e5615525200bc7",
+      "inputDigest": "71f7a42ca59508044a7c308258492ce5869efaeb40c87b3ed77ba4c23b6f590c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1136,7 +1136,7 @@
     },
     {
       "id": "c8_chr_tidal_fishery_chime",
-      "inputDigest": "4ac0311d6a674cc9bb7d0f73d9d1acd5dcb11edbcbf01739ab2a6c379c967f04",
+      "inputDigest": "e7580e3f59865aa8f4e9d6a4394584223b8b554d0f946c57269877c72bf30102",
       "metrics": {
         "bounds": {
           "min": {
@@ -1204,7 +1204,7 @@
     },
     {
       "id": "c8_chr_winery_tasting_placard",
-      "inputDigest": "d18ca230e8b1bec74b51df3906fa238685e876857d2fdb25e6388085792d950b",
+      "inputDigest": "b256cd42223961850c4159dc99e58d6a8244ba93ac1d68dd30d22537fc1c3930",
       "metrics": {
         "bounds": {
           "min": {
@@ -1272,7 +1272,7 @@
     },
     {
       "id": "c8_chr_winter_grain_reserve",
-      "inputDigest": "1bada1f4a5d083b3dcf200fd647b93eb28a7247fe692711c50c88c7efebd93cb",
+      "inputDigest": "b0398c5f92311069582204282afc89321d296cdbd9947f4c7219e1a1a84ccce1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c8_chr_wool_brocade_order",
-      "inputDigest": "05a607a493643570b64bdc97a308b3a9a13806f27302e253153914a47bfd6bb7",
+      "inputDigest": "39ea930a879968483c7c6aab14f55900af0bee1e1032589e5158e01de6dd8104",
       "metrics": {
         "bounds": {
           "min": {
@@ -1376,7 +1376,7 @@
     },
     {
       "id": "c8_chr_workshop_assay_scale",
-      "inputDigest": "e7f5218fd5bdf2cdefda718d2b77e6147496d904cf5a51db20c97d0195e23ba3",
+      "inputDigest": "dc9411266281165832bfe5c709aab27cc408ecffbeebdfd31733eb9b7d3ce6c8",
       "metrics": {
         "bounds": {
           "min": {

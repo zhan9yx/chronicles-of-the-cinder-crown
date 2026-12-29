@@ -141,6 +141,66 @@
       "macro_buoyant_capable": false,
       "garnishes": []
     },
+    "amber_tavern_ale": {
+      "id": "amber_tavern_ale",
+      "domain": "beverages_and_food",
+      "matter_id": "frothy_ale",
+      "surface_layer": "ale_froth",
+      "surface_layer_strength": 0.88,
+      "default_fill_ratio": 0.84,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "plain_oat_porridge": {
+      "id": "plain_oat_porridge",
+      "domain": "beverages_and_food",
+      "matter_id": "thick_stew",
+      "surface_layer": "cream_swirl",
+      "surface_layer_strength": 0.42,
+      "default_fill_ratio": 0.78,
+      "heap_bump_m": 0.008,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "simmering_herb_stew": {
+      "id": "simmering_herb_stew",
+      "domain": "beverages_and_food",
+      "matter_id": "clear_broth",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.36,
+      "default_fill_ratio": 0.80,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "herb_sprig",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 460.0,
+          "shape": "leaf_sprig",
+          "size_m": [0.024, 0.006, 0.016],
+          "albedo_rgb": [0.24, 0.50, 0.22],
+          "roughness": 0.66,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.36
+        }
+      ]
+    },
+    "autumn_cider": {
+      "id": "autumn_cider",
+      "domain": "beverages_and_food",
+      "matter_id": "spiced_tea",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.82,
+      "temp_override_c": 14.0,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
     "healing_draught_vial": {
       "id": "healing_draught_vial",
       "domain": "alchemy_ink_and_dye",

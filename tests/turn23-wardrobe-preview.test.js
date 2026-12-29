@@ -343,7 +343,7 @@ test('WP-23AL.1 Static boundaries, lazy imports, exact named export budgets, and
  * 2. Full Catalog Audit: 42 Weather + 17 Expression + 4 Wardrobe = 63 Live, 87 Hidden
  * ========================================================================== */
 
-test('WP-23AL.2 Full catalog audit confirms 42 weather, 17 expression, 4 wardrobe live (63) and 87 hidden', async () => {
+test('WP-23AL.2 Full catalog audit confirms 42 weather, 0 legacy expression, 4 wardrobe live (46) and 87 hidden', async () => {
   const allSources = packSources();
   let liveWeather = 0;
   let liveExpression = 0;
@@ -405,10 +405,10 @@ test('WP-23AL.2 Full catalog audit confirms 42 weather, 17 expression, 4 wardrob
   }
 
   assert.equal(liveWeather, 42);
-  assert.equal(liveExpression, 17);
-  assert.equal(standaloneExpression, 393);
+  assert.equal(liveExpression, 0);
+  assert.equal(standaloneExpression, 627);
   assert.equal(liveWardrobe, 4);
-  assert.equal(liveWeather + liveExpression + liveWardrobe, 63);
+  assert.equal(liveWeather + liveExpression + liveWardrobe, 46);
   assert.equal(hiddenTotal, 87);
   assert.deepEqual(seenWardrobeIds.sort(), [...WARDROBE_ATLAS_IDS].sort());
   assert.deepEqual(Object.fromEntries(hiddenBySystem), {

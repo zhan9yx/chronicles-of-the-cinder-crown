@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "coordinateSpace": "gltf_local_meters",
-  "count": 324,
+  "count": 354,
   "entries": {
     "arc_wep_astral_orrery_scepter": {
       "id": "arc_wep_astral_orrery_scepter",
@@ -15122,6 +15122,1280 @@
         0.14,
         0.66,
         0.06
+      ]
+    },
+    "wpn_univ_bent_iron_crowbar": {
+      "id": "wpn_univ_bent_iron_crowbar",
+      "label": "旧铁弯头撬棍",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_bent_iron_crowbar.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.24,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.71875,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0563,
+        0,
+        -0.0219
+      ],
+      "bounds_max_m": [
+        0.0562,
+        0.7125,
+        0.0219
+      ]
+    },
+    "wpn_univ_blunt_militia_blade": {
+      "id": "wpn_univ_blunt_militia_blade",
+      "label": "民兵钝口直剑",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_blunt_militia_blade.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.11875,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.0625,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0844,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0844,
+        1.0625,
+        0.0156
+      ]
+    },
+    "wpn_univ_chipped_felling_axe": {
+      "id": "wpn_univ_chipped_felling_axe",
+      "label": "缺口长柄伐木斧",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_chipped_felling_axe.glb",
+      "kind": "greataxe",
+      "combat_set": "2h_greatsword",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.24,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.08,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.32,
+        0
+      ],
+      "bounds_min_m": [
+        -0.108,
+        0,
+        -0.02
+      ],
+      "bounds_max_m": [
+        0.108,
+        1.32,
+        0.02
+      ]
+    },
+    "wpn_univ_crude_blacksmith_hammer": {
+      "id": "wpn_univ_crude_blacksmith_hammer",
+      "label": "磨损铁匠平头锤",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_crude_blacksmith_hammer.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.16,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.675,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0906,
+        0,
+        -0.0313
+      ],
+      "bounds_max_m": [
+        0.0906,
+        0.675,
+        0.0313
+      ]
+    },
+    "wpn_univ_fire_hardened_spear": {
+      "id": "wpn_univ_fire_hardened_spear",
+      "label": "火烤削尖木矛",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_fire_hardened_spear.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.904,
+        0
+      ],
+      "bounds_min_m": [
+        -0.016,
+        0,
+        -0.016
+      ],
+      "bounds_max_m": [
+        0.016,
+        1.824,
+        0.016
+      ]
+    },
+    "wpn_univ_gnarled_oak_cudgel": {
+      "id": "wpn_univ_gnarled_oak_cudgel",
+      "label": "节疤橡木短棒",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_gnarled_oak_cudgel.glb",
+      "kind": "club",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.128,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "bounds_min_m": [
+        -0.06,
+        0,
+        -0.056
+      ],
+      "bounds_max_m": [
+        0.06,
+        0.72,
+        0.056
+      ]
+    },
+    "wpn_univ_heavy_butcher_cleaver": {
+      "id": "wpn_univ_heavy_butcher_cleaver",
+      "label": "厚背铁质菜刀",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_heavy_butcher_cleaver.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.1875,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.66875,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0625,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0625,
+        0.6688,
+        0.0156
+      ]
+    },
+    "wpn_univ_iron_banded_club": {
+      "id": "wpn_univ_iron_banded_club",
+      "label": "铁箍加固木棒",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_banded_club.glb",
+      "kind": "club",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.136,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.784,
+        0
+      ],
+      "bounds_min_m": [
+        -0.052,
+        0,
+        -0.052
+      ],
+      "bounds_max_m": [
+        0.052,
+        0.784,
+        0.052
+      ]
+    },
+    "wpn_univ_iron_pitchfork_tine": {
+      "id": "wpn_univ_iron_pitchfork_tine",
+      "label": "三齿农用铁草叉",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_iron_pitchfork_tine.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.36,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.2,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.92,
+        0
+      ],
+      "bounds_min_m": [
+        -0.076,
+        0,
+        -0.02
+      ],
+      "bounds_max_m": [
+        0.076,
+        1.888,
+        0.02
+      ]
+    },
+    "wpn_univ_kitchen_paring_knife": {
+      "id": "wpn_univ_kitchen_paring_knife",
+      "label": "磨旧铁柄切肉刀",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_kitchen_paring_knife.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.06875,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.31875,
+        0
+      ],
+      "bounds_min_m": [
+        -0.025,
+        0,
+        -0.0094
+      ],
+      "bounds_max_m": [
+        0.025,
+        0.3188,
+        0.0094
+      ]
+    },
+    "wpn_univ_militia_billhook_pole": {
+      "id": "wpn_univ_militia_billhook_pole",
+      "label": "粗打铁钩农兵戟",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_militia_billhook_pole.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        2.048,
+        0
+      ],
+      "bounds_min_m": [
+        -0.084,
+        0,
+        -0.016
+      ],
+      "bounds_max_m": [
+        0.084,
+        2.048,
+        0.016
+      ]
+    },
+    "wpn_univ_notched_bone_knife": {
+      "id": "wpn_univ_notched_bone_knife",
+      "label": "磨刃粗骨匕首",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_notched_bone_knife.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.06,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.3,
+        0
+      ],
+      "bounds_min_m": [
+        -0.025,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.025,
+        0.3,
+        0.0156
+      ]
+    },
+    "wpn_univ_notched_practice_sword": {
+      "id": "wpn_univ_notched_practice_sword",
+      "label": "缺口木制练剑",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_notched_practice_sword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.136,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.024,
+        0
+      ],
+      "bounds_min_m": [
+        -0.084,
+        0,
+        -0.02
+      ],
+      "bounds_max_m": [
+        0.084,
+        1.024,
+        0.02
+      ]
+    },
+    "wpn_univ_plain_iron_dirk": {
+      "id": "wpn_univ_plain_iron_dirk",
+      "label": "素铁护手短刀",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_iron_dirk.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.08125,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.38125,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0469,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0469,
+        0.3813,
+        0.0156
+      ]
+    },
+    "wpn_univ_plain_iron_handaxe": {
+      "id": "wpn_univ_plain_iron_handaxe",
+      "label": "粗锻单手铁斧",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_iron_handaxe.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.16,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.68125,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0813,
+        0,
+        -0.0188
+      ],
+      "bounds_max_m": [
+        0.0813,
+        0.6813,
+        0.0187
+      ]
+    },
+    "wpn_univ_plain_iron_longsword": {
+      "id": "wpn_univ_plain_iron_longsword",
+      "label": "制式素面铁长剑",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_iron_longsword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.1375,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.18125,
+        0
+      ],
+      "bounds_min_m": [
+        -0.1031,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.1031,
+        1.1813,
+        0.0156
+      ]
+    },
+    "wpn_univ_plain_iron_shortsword": {
+      "id": "wpn_univ_plain_iron_shortsword",
+      "label": "朴素铁制短剑",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_iron_shortsword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.1313,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0906,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0906,
+        1,
+        0.0156
+      ]
+    },
+    "wpn_univ_plain_scythe_war_blade": {
+      "id": "wpn_univ_plain_scythe_war_blade",
+      "label": "改直长柄农镰刀",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_scythe_war_blade.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        2,
+        0
+      ],
+      "bounds_min_m": [
+        -0.072,
+        0,
+        -0.016
+      ],
+      "bounds_max_m": [
+        0.072,
+        2,
+        0.016
+      ]
+    },
+    "wpn_univ_plain_spiked_club": {
+      "id": "wpn_univ_plain_spiked_club",
+      "label": "钉铁木棒狼牙棍",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_spiked_club.glb",
+      "kind": "club",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.18,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.848,
+        0
+      ],
+      "bounds_min_m": [
+        -0.076,
+        0,
+        -0.076
+      ],
+      "bounds_max_m": [
+        0.076,
+        0.848,
+        0.076
+      ]
+    },
+    "wpn_univ_plain_splitting_maul": {
+      "id": "wpn_univ_plain_splitting_maul",
+      "label": "素铁劈柴重槌",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_splitting_maul.glb",
+      "kind": "hammer",
+      "combat_set": "2h_hammer",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.24,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.08,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.28,
+        0
+      ],
+      "bounds_min_m": [
+        -0.1,
+        0,
+        -0.036
+      ],
+      "bounds_max_m": [
+        0.1,
+        1.28,
+        0.036
+      ]
+    },
+    "wpn_univ_plain_woodcutter_hatchet": {
+      "id": "wpn_univ_plain_woodcutter_hatchet",
+      "label": "樵夫素铁短斧",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_plain_woodcutter_hatchet.glb",
+      "kind": "axe",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.16,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.704,
+        0
+      ],
+      "bounds_min_m": [
+        -0.088,
+        0,
+        -0.02
+      ],
+      "bounds_max_m": [
+        0.088,
+        0.704,
+        0.02
+      ]
+    },
+    "wpn_univ_rough_wood_stick": {
+      "id": "wpn_univ_rough_wood_stick",
+      "label": "粗剥木棍短棒",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_rough_wood_stick.glb",
+      "kind": "club",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.144,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.968,
+        0
+      ],
+      "bounds_min_m": [
+        -0.028,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.028,
+        0.968,
+        0.024
+      ]
+    },
+    "wpn_univ_rusted_iron_mace": {
+      "id": "wpn_univ_rusted_iron_mace",
+      "label": "斑锈六翼铁锤",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_rusted_iron_mace.glb",
+      "kind": "mace",
+      "combat_set": "1h_axe",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.16,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.7625,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0594,
+        0,
+        -0.0375
+      ],
+      "bounds_max_m": [
+        0.0594,
+        0.7625,
+        0.0375
+      ]
+    },
+    "wpn_univ_rustic_boar_spear": {
+      "id": "wpn_univ_rustic_boar_spear",
+      "label": "粗铁叶尖短矛",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_rustic_boar_spear.glb",
+      "kind": "spear",
+      "combat_set": "polearm_spear",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        2.048,
+        0
+      ],
+      "bounds_min_m": [
+        -0.064,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.064,
+        2.048,
+        0.024
+      ]
+    },
+    "wpn_univ_rusty_utility_dagger": {
+      "id": "wpn_univ_rusty_utility_dagger",
+      "label": "生锈日用短匕",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_rusty_utility_dagger.glb",
+      "kind": "dagger",
+      "combat_set": "dagger_dual",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.06875,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.34375,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0344,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0344,
+        0.3438,
+        0.0156
+      ]
+    },
+    "wpn_univ_shepherd_crook_staff": {
+      "id": "wpn_univ_shepherd_crook_staff",
+      "label": "牧人弯头橡木杖",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_shepherd_crook_staff.glb",
+      "kind": "staff",
+      "combat_set": "staff_melee",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.752,
+        0
+      ],
+      "bounds_min_m": [
+        -0.108,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.108,
+        1.744,
+        0.024
+      ]
+    },
+    "wpn_univ_shod_iron_quarterstaff": {
+      "id": "wpn_univ_shod_iron_quarterstaff",
+      "label": "包铁头护行长棍",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_shod_iron_quarterstaff.glb",
+      "kind": "staff",
+      "combat_set": "staff_melee",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.952,
+        0
+      ],
+      "bounds_min_m": [
+        -0.024,
+        0,
+        -0.024
+      ],
+      "bounds_max_m": [
+        0.024,
+        1.952,
+        0.024
+      ]
+    },
+    "wpn_univ_simple_ash_quarterstaff": {
+      "id": "wpn_univ_simple_ash_quarterstaff",
+      "label": "白蜡木素面长棍",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_simple_ash_quarterstaff.glb",
+      "kind": "staff",
+      "combat_set": "staff_melee",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.72,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.56,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.848,
+        0
+      ],
+      "bounds_min_m": [
+        -0.016,
+        0,
+        -0.016
+      ],
+      "bounds_max_m": [
+        0.016,
+        1.848,
+        0.016
+      ]
+    },
+    "wpn_univ_wooden_flail_thresh": {
+      "id": "wpn_univ_wooden_flail_thresh",
+      "label": "链绳木打谷连枷",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_wooden_flail_thresh.glb",
+      "kind": "hammer",
+      "combat_set": "2h_hammer",
+      "hand": "two",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.36,
+        0
+      ],
+      "secondary_m": [
+        0,
+        0.2,
+        0
+      ],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        1.48,
+        0
+      ],
+      "bounds_min_m": [
+        -0.12,
+        0,
+        -0.028
+      ],
+      "bounds_max_m": [
+        0.12,
+        1.48,
+        0.028
+      ]
+    },
+    "wpn_univ_worn_iron_shortsword": {
+      "id": "wpn_univ_worn_iron_shortsword",
+      "label": "卷刃生锈铁短剑",
+      "pack_id": "pack_weapons_common_starter_melee",
+      "glb_path": "res://assets/catalog/wpn_univ_worn_iron_shortsword.glb",
+      "kind": "sword",
+      "combat_set": "1h_sword",
+      "hand": "one",
+      "primary_side": "right",
+      "grip_m": [
+        0,
+        0.125,
+        0
+      ],
+      "secondary_m": [],
+      "axis_m": [
+        0,
+        1,
+        0
+      ],
+      "face_m": [
+        0,
+        0,
+        1
+      ],
+      "tip_m": [
+        0,
+        0.9688,
+        0
+      ],
+      "bounds_min_m": [
+        -0.0844,
+        0,
+        -0.0156
+      ],
+      "bounds_max_m": [
+        0.0844,
+        0.9688,
+        0.0156
       ]
     }
   }
