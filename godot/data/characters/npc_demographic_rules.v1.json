@@ -1,0 +1,1003 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "ownerWp": "WP-NPC-DEMOGRAPHICS",
+  "description": "Authoritative SSOT multi-dimensional sex x age x race demographic ratio, cross-dimension compatibility, scaling, and future overlay hook rules for deterministic NPC generation across Godot and Web runtimes.",
+  "sexOrder": ["male", "female"],
+  "ageCohortOrder": ["child", "young_adult", "adult", "middle_aged", "elder"],
+  "defaultSettlementArchetype": "capital",
+  "settlement_archetype_aliases": {
+    "city": "capital",
+    "metropolis": "capital",
+    "freeport": "capital",
+    "town": "village",
+    "hamlet": "village",
+    "rural": "village",
+    "outpost": "frontier_outpost",
+    "frontier": "frontier_outpost",
+    "camp": "frontier_outpost",
+    "fort": "frontier_outpost"
+  },
+  "settlement_archetypes": {
+    "capital": {
+      "label": "Cosmopolitan Capital",
+      "age_cohort_ratios": {
+        "child": 0.06,
+        "young_adult": 0.24,
+        "adult": 0.44,
+        "middle_aged": 0.16,
+        "elder": 0.10
+      },
+      "sex_ratios": {
+        "male": 0.50,
+        "female": 0.50
+      },
+      "diaspora_permille": 60,
+      "culture_share_permille": {
+        "freeport": 460,
+        "steppe_nomad": 140,
+        "morningstar": 120,
+        "copperanvil": 80,
+        "emerald_bough": 70,
+        "ironthorn": 70,
+        "mistfen": 60
+      },
+      "race_distribution": {
+        "c2_rc_race_morningstar_human": 240,
+        "c2_rc_race_steppe_nomad_human": 140,
+        "c2_rc_race_diplomat_half_elf": 100,
+        "c2_rc_race_rivervale_lightfoot_halfling": 90,
+        "c2_rc_race_copperanvil_shield_dwarf": 80,
+        "c2_rc_race_wood_elf": 65,
+        "c2_rc_race_clockwork_rock_gnome": 60,
+        "c2_rc_race_ironthorn_half_orc": 55,
+        "c2_rc_race_deepforge_gold_dwarf": 35,
+        "c2_rc_race_astral_high_elf": 30,
+        "c2_rc_race_dawn_aasimar": 25,
+        "c2_rc_race_cinder_tiefling": 20,
+        "c2_rc_race_frostspine_goliath": 18,
+        "c2_rc_race_underdark_drow": 14,
+        "c2_rc_race_ancient_dragonborn": 12,
+        "c2_rc_race_astral_bladekin": 10,
+        "c2_rc_race_sporelight_myconid_kin": 6
+      }
+    },
+    "village": {
+      "label": "Heartland Village",
+      "age_cohort_ratios": {
+        "child": 0.10,
+        "young_adult": 0.20,
+        "adult": 0.40,
+        "middle_aged": 0.16,
+        "elder": 0.14
+      },
+      "sex_ratios": {
+        "male": 0.50,
+        "female": 0.50
+      },
+      "diaspora_permille": 45,
+      "culture_share_permille": {
+        "freeport": 280,
+        "morningstar": 240,
+        "emerald_bough": 160,
+        "steppe_nomad": 110,
+        "copperanvil": 80,
+        "mistfen": 80,
+        "ironthorn": 50
+      },
+      "race_distribution": {
+        "c2_rc_race_morningstar_human": 340,
+        "c2_rc_race_rivervale_lightfoot_halfling": 160,
+        "c2_rc_race_wood_elf": 110,
+        "c2_rc_race_diplomat_half_elf": 95,
+        "c2_rc_race_steppe_nomad_human": 80,
+        "c2_rc_race_copperanvil_shield_dwarf": 70,
+        "c2_rc_race_clockwork_rock_gnome": 50,
+        "c2_rc_race_ironthorn_half_orc": 30,
+        "c2_rc_race_deepforge_gold_dwarf": 18,
+        "c2_rc_race_dawn_aasimar": 12,
+        "c2_rc_race_astral_high_elf": 10,
+        "c2_rc_race_frostspine_goliath": 8,
+        "c2_rc_race_cinder_tiefling": 6,
+        "c2_rc_race_sporelight_myconid_kin": 4,
+        "c2_rc_race_underdark_drow": 3,
+        "c2_rc_race_ancient_dragonborn": 2,
+        "c2_rc_race_astral_bladekin": 2
+      }
+    },
+    "frontier_outpost": {
+      "label": "Frontier Outpost",
+      "age_cohort_ratios": {
+        "child": 0.02,
+        "young_adult": 0.28,
+        "adult": 0.50,
+        "middle_aged": 0.15,
+        "elder": 0.05
+      },
+      "sex_ratios": {
+        "male": 0.50,
+        "female": 0.50
+      },
+      "diaspora_permille": 60,
+      "culture_share_permille": {
+        "ironthorn": 260,
+        "steppe_nomad": 240,
+        "freeport": 180,
+        "copperanvil": 120,
+        "emerald_bough": 100,
+        "morningstar": 60,
+        "mistfen": 40
+      },
+      "race_distribution": {
+        "c2_rc_race_steppe_nomad_human": 210,
+        "c2_rc_race_morningstar_human": 180,
+        "c2_rc_race_ironthorn_half_orc": 140,
+        "c2_rc_race_copperanvil_shield_dwarf": 100,
+        "c2_rc_race_frostspine_goliath": 80,
+        "c2_rc_race_wood_elf": 75,
+        "c2_rc_race_diplomat_half_elf": 50,
+        "c2_rc_race_cinder_tiefling": 35,
+        "c2_rc_race_ancient_dragonborn": 30,
+        "c2_rc_race_deepforge_gold_dwarf": 25,
+        "c2_rc_race_rivervale_lightfoot_halfling": 20,
+        "c2_rc_race_clockwork_rock_gnome": 15,
+        "c2_rc_race_underdark_drow": 15,
+        "c2_rc_race_dawn_aasimar": 10,
+        "c2_rc_race_astral_bladekin": 8,
+        "c2_rc_race_astral_high_elf": 5,
+        "c2_rc_race_sporelight_myconid_kin": 2
+      }
+    }
+  },
+  "elder_hairstyle_ids": [
+    "elder_receding_15"
+  ],
+  "silver_grey_hair_palette_ids": [
+    "hair_snow_white",
+    "hair_silver_streaked",
+    "hair_iron_grey",
+    "hair_starlight_silver",
+    "hair_dragon_crest_iron",
+    "snow_white",
+    "silver_mist",
+    "iron_slate"
+  ],
+  "sex_rules": {
+    "male": {
+      "beard_allowed": true,
+      "beard_allowed_parent_races": ["*"],
+      "dwarven_beard_probability": 0.86,
+      "elven_beard_probability": 0.05,
+      "hairstyle_preference": "male",
+      "blocked_hairstyle_ids": [
+        "twin_braids_06",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "c6_rc_hair_twin_braids",
+        "c6_rc_hair_woodpin_updo",
+        "c7_cloth_hair_braided_silk_plait",
+        "c7_cloth_hair_twin_loop_ear_plaits",
+        "c7_cloth_hair_shoulder_twin_braids",
+        "hair_braided_crown_06"
+      ],
+      "blocked_option3_hairstyle_ids": [
+        "twin_tails",
+        "double_buns",
+        "half_up_ribbon",
+        "braided_crown",
+        "noble_curls"
+      ],
+      "preferred_hairstyle_ids": [
+        "short_crop_01",
+        "shaved_close_07",
+        "ranger_swept_08",
+        "topknot_bun_05",
+        "steppe_braid_03",
+        "asymmetric_undercut_12",
+        "orc_bone_topknot_13",
+        "elder_receding_15",
+        "hair_cropped_sailor_01",
+        "hair_swept_merchant_02",
+        "hair_short_curl_03",
+        "hair_tied_forge_04",
+        "hair_close_crop_05",
+        "hair_messy_dockhand_07",
+        "c6_rc_hair_wavy_short",
+        "c6_rc_hair_sidepart_fringe",
+        "c6_rc_hair_wolftail_shag",
+        "c7_cloth_hair_high_swordsman_topknot"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "short_crop",
+        "tousled_bangs",
+        "slick_back",
+        "side_swept",
+        "raider_mohawk",
+        "wild_mane",
+        "samurai_topknot",
+        "textured_coils",
+        "ranger_shag",
+        "clean_shaved",
+        "undercut_quiff",
+        "curtain_wolf",
+        "dwarven_double_braid"
+      ],
+      "blocked_outfit_keywords": [
+        "dress",
+        "gown",
+        "bodice",
+        "corset",
+        "maiden"
+      ],
+      "preferred_lip_color_ids": [
+        "natural_warm",
+        "muted_terracotta",
+        "sunlit_nude",
+        "copper_bronze",
+        "ash_slate"
+      ]
+    },
+    "female": {
+      "beard_allowed": false,
+      "beard_allowed_parent_races": ["dwarf"],
+      "dwarven_beard_probability": 0.14,
+      "hairstyle_preference": "female",
+      "blocked_hairstyle_ids": [
+        "elder_receding_15",
+        "shaved_close_07",
+        "orc_bone_topknot_13",
+        "c7_cloth_hair_high_swordsman_topknot",
+        "hair_close_crop_05"
+      ],
+      "blocked_option3_hairstyle_ids": [
+        "clean_shaved",
+        "raider_mohawk",
+        "undercut_quiff",
+        "samurai_topknot"
+      ],
+      "preferred_hairstyle_ids": [
+        "high_ponytail_02",
+        "shoulder_waves_04",
+        "twin_braids_06",
+        "braided_crown_09",
+        "noble_ringlets_11",
+        "drow_silver_braids_14",
+        "c6_rc_hair_fluffy_curled_bun",
+        "c6_rc_hair_high_ponytail",
+        "c6_rc_hair_shoulder_long",
+        "c6_rc_hair_twin_braids",
+        "c6_rc_hair_woodpin_updo",
+        "c7_cloth_hair_braided_silk_plait",
+        "c7_cloth_hair_choppy_bangs_long",
+        "c7_cloth_hair_high_long_ponytail",
+        "c7_cloth_hair_shoulder_twin_braids",
+        "c7_cloth_hair_straight_back_long",
+        "c7_cloth_hair_twin_loop_ear_plaits",
+        "c7_cloth_hair_wavy_flowing_locks",
+        "hair_braided_crown_06"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "high_ponytail",
+        "twin_tails",
+        "braided_crown",
+        "long_straight",
+        "wavy_shoulder",
+        "bob_cut",
+        "half_up_ribbon",
+        "noble_curls",
+        "low_side_braid",
+        "double_buns",
+        "elven_cascades",
+        "side_swept",
+        "tousled_bangs"
+      ],
+      "blocked_outfit_keywords": [
+        "barechest",
+        "zodog",
+        "wrestler"
+      ],
+      "preferred_lip_color_ids": [
+        "natural_warm",
+        "rose_petal",
+        "coral_peach",
+        "soft_pink",
+        "berry_wine",
+        "crimson_royal",
+        "sunlit_nude"
+      ]
+    }
+  },
+  "age_cohorts": {
+    "child": {
+      "label": "Child",
+      "height_scale_range": [0.62, 0.76],
+      "height_permille_range": [620, 760],
+      "head_scale_mul": 1.12,
+      "posture_stoop_deg": 0.0,
+      "beard_allowed": false,
+      "beard_probability": 0.0,
+      "allowed_beard_ids": [],
+      "allowed_option3_beard_ids": ["none"],
+      "silver_hair_probability": 0.0,
+      "salt_and_pepper_probability": 0.0,
+      "blocked_hairstyle_ids": [
+        "elder_receding_15",
+        "shaved_close_07",
+        "orc_bone_topknot_13",
+        "asymmetric_undercut_12",
+        "topknot_bun_05",
+        "c7_cloth_hair_high_swordsman_topknot",
+        "hair_tied_forge_04",
+        "hair_swept_merchant_02",
+        "c6_rc_hair_woodpin_updo",
+        "noble_ringlets_11"
+      ],
+      "blocked_option3_hairstyle_ids": [
+        "clean_shaved",
+        "raider_mohawk",
+        "slick_back",
+        "undercut_quiff",
+        "samurai_topknot",
+        "wild_mane",
+        "dwarven_double_braid"
+      ],
+      "preferred_hairstyle_ids": [
+        "short_crop_01",
+        "high_ponytail_02",
+        "shoulder_waves_04",
+        "twin_braids_06",
+        "coiled_afro_10",
+        "c6_rc_hair_wavy_short",
+        "c6_rc_hair_sidepart_fringe",
+        "c6_rc_hair_twin_braids",
+        "c6_rc_hair_high_ponytail",
+        "c6_rc_hair_shoulder_long",
+        "c6_rc_hair_fluffy_curled_bun",
+        "hair_short_curl_03",
+        "hair_cropped_sailor_01",
+        "c7_cloth_hair_choppy_bangs_long",
+        "c7_cloth_hair_twin_loop_ear_plaits"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "short_crop",
+        "tousled_bangs",
+        "side_swept",
+        "bob_cut",
+        "twin_tails",
+        "double_buns",
+        "high_ponytail",
+        "low_side_braid",
+        "wavy_shoulder",
+        "half_up_ribbon",
+        "textured_coils",
+        "long_straight"
+      ],
+      "blocked_hair_palette_ids": [
+        "hair_silver_streaked",
+        "hair_iron_grey",
+        "hair_snow_white"
+      ],
+      "blocked_option3_hair_color_ids": [
+        "iron_slate",
+        "silver_mist",
+        "snow_white"
+      ],
+      "blocked_skin_palette_ids": [
+        "skin_sea_weathered_13"
+      ],
+      "bright_skin_palette_ids": [
+        "skin_porcelain_01",
+        "skin_ivory_02",
+        "skin_peach_03",
+        "skin_warm_ochre_04",
+        "skin_frost_rosy_14",
+        "skin_starlight_alabaster_02",
+        "skin_aasimar_dawn_01",
+        "skin_aasimar_goldlight_02",
+        "skin_myconid_pearl_01"
+      ],
+      "bright_iris_palette_ids": [
+        "iris_harbor_blue",
+        "iris_cerulean_sky",
+        "iris_emerald_green",
+        "iris_golden_hazel",
+        "iris_deep_amber",
+        "iris_seafoam_teal",
+        "iris_copper_gold",
+        "iris_solar_gold",
+        "iris_frost_ice",
+        "iris_biolum_cyan"
+      ],
+      "bright_option3_iris_color_ids": [
+        "sapphire_blue",
+        "emerald_green",
+        "amber_gold",
+        "warm_hazel",
+        "frost_cyan",
+        "sunlit_honey",
+        "rose_quartz",
+        "arcane_teal"
+      ],
+      "blocked_face_preset_ids": [
+        "face_weathered_mariner_07",
+        "face_heavy_brow_10",
+        "face_rugged_smith_12",
+        "veteran_weathered_09",
+        "rugged_frontier_11",
+        "nordic_square_04"
+      ],
+      "preferred_option3_face_shape_ids": [
+        "soft_round",
+        "oval_balanced",
+        "heart_delicate"
+      ],
+      "blocked_option3_face_shape_ids": [
+        "broad_jaw",
+        "square_sturdy"
+      ],
+      "blocked_eyebrow_ids": [
+        "scar_split_07",
+        "bushy_sage_06",
+        "thick_veteran_03",
+        "stern_angled_04",
+        "brow_thick_bushy_04",
+        "brow_angled_stern_05",
+        "brow_notched_09"
+      ],
+      "blocked_option3_eyebrow_ids": [
+        "split_scar",
+        "thick_bushy",
+        "stern_low",
+        "sword_angled"
+      ],
+      "blocked_nose_style_ids": [
+        "veteran_ridge_06",
+        "aquiline_bridge_02"
+      ],
+      "blocked_option3_nose_style_ids": [
+        "curved_hook",
+        "aquiline_ridged"
+      ],
+      "blocked_mouth_style_ids": [
+        "firm_stern_03"
+      ],
+      "blocked_option3_mouth_style_ids": [
+        "stoic_flat"
+      ],
+      "allowed_option3_lip_color_ids": [
+        "natural_warm",
+        "coral_peach",
+        "soft_pink",
+        "sunlit_nude",
+        "rose_petal"
+      ],
+      "blocked_surface_mark_ids": [
+        "scar_left_cheek_02",
+        "scar_brow_slash_01",
+        "scar_nose_bridge_03",
+        "scar_right_brow_03",
+        "scar_chin_cut_04",
+        "mark_forge_burn_scar_01"
+      ],
+      "blocked_face_accessory_ids": [
+        "acc_eyepatch_left_01",
+        "acc_iron_halfmask_01",
+        "acc_monocle_brass_01"
+      ],
+      "blocked_roles": [
+        "guard",
+        "town_guard",
+        "captain",
+        "paladin",
+        "chancellor",
+        "guild_master",
+        "smith",
+        "blacksmith",
+        "alchemist",
+        "scholar",
+        "merchant",
+        "harbor",
+        "scout",
+        "falconer",
+        "ranger"
+      ],
+      "blocked_outfit_ids": [
+        "morningstar_chancellor_regalia",
+        "freeport_merchant_brocade_doublet",
+        "freeport_merchant_silk_coat",
+        "freeport_guard_iron_pauldron",
+        "freeport_guard_watch_doublet",
+        "freeport_guard_watch_capelet",
+        "freeport_harbor_captain",
+        "freeport_scholar_lapel_robe",
+        "freeport_scholar_alchemist_robe",
+        "freeport_scholar_constellation_vestment",
+        "freeport_smith_riveted_forgecoat",
+        "freeport_smith_runesmith_coat",
+        "steppe_sable_brocade_rider",
+        "steppe_naadam_zodog_scout",
+        "steppe_falconer_b",
+        "ironthorn_frostwolf_marchwarden"
+      ],
+      "preferred_outfit_ids": [
+        "freeport_civilian_linen_tunic",
+        "freeport_civilian_baker_apron",
+        "freeport_civilian_tavern_vest",
+        "freeport_civilian_hemp_smock",
+        "freeport_civilian_forager_tunic",
+        "freeport_harbor_sailor",
+        "steppe_herder_fleece"
+      ],
+      "fallback_outfit_id": "freeport_civilian_linen_tunic",
+      "blocked_outfit_keywords": [
+        "plate",
+        "cuirass",
+        "pauldron",
+        "brigandine",
+        "armor",
+        "helm",
+        "sabaton",
+        "warcrown",
+        "battlecoat",
+        "chancellor",
+        "regalia",
+        "admiral",
+        "captain",
+        "archmage",
+        "brocade",
+        "doublet",
+        "ornate",
+        "robe",
+        "vestment",
+        "forgecoat",
+        "runesmith",
+        "visor",
+        "halfmask",
+        "monocle"
+      ],
+      "preferred_outfit_keywords": [
+        "tunic",
+        "linen",
+        "apron",
+        "vest",
+        "shirt",
+        "smock",
+        "wool",
+        "canvas",
+        "overalls",
+        "newsboy",
+        "straw",
+        "herder",
+        "common",
+        "soft",
+        "short"
+      ],
+      "preferred_dye_palette_ids": [
+        "freeport_salt_canvas",
+        "freeport_ochre_linen",
+        "morningstar_harvest_wheat",
+        "freeport_harbor_navy",
+        "emerald_moss_green",
+        "steppe_blue",
+        "steppe_ochre",
+        "pelagic_reef_turquoise"
+      ],
+      "fallback_hairstyle_by_sex": {
+        "male": "short_crop_01",
+        "female": "c6_rc_hair_twin_braids"
+      },
+      "fallback_option3_hairstyle_by_sex": {
+        "male": "short_crop",
+        "female": "bob_cut"
+      },
+      "fallback_hair_palette_id": "hair_chestnut_warm",
+      "fallback_option3_hair_color_id": "chestnut_warm"
+    },
+    "young_adult": {
+      "label": "Young Adult",
+      "height_scale_range": [0.94, 1.03],
+      "height_permille_range": [940, 1030],
+      "head_scale_mul": 1.00,
+      "posture_stoop_deg": 0.0,
+      "beard_allowed": true,
+      "beard_probability": 0.24,
+      "allowed_beard_ids": [
+        "short_trimmed_01",
+        "stubble_shadow_04",
+        "steppe_mustache_goatee_02",
+        "beard_short_stubble",
+        "beard_neat_trimmed",
+        "beard_steppe_mustache",
+        "beard_steppe_twin_goatee",
+        "beard_dwarf_double_braid"
+      ],
+      "allowed_option3_beard_ids": [
+        "none",
+        "light_stubble",
+        "trimmed_goatee",
+        "short_full",
+        "dwarven_twin_braid"
+      ],
+      "silver_hair_probability": 0.02,
+      "salt_and_pepper_probability": 0.02,
+      "blocked_hairstyle_ids": [
+        "elder_receding_15"
+      ],
+      "blocked_option3_hairstyle_ids": [],
+      "preferred_hairstyle_ids": [
+        "high_ponytail_02",
+        "ranger_swept_08",
+        "asymmetric_undercut_12",
+        "steppe_braid_03",
+        "shoulder_waves_04",
+        "twin_braids_06",
+        "c6_rc_hair_high_ponytail",
+        "c6_rc_hair_sidepart_fringe",
+        "c6_rc_hair_wolftail_shag",
+        "c7_cloth_hair_wavy_flowing_locks"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "tousled_bangs",
+        "side_swept",
+        "high_ponytail",
+        "wavy_shoulder",
+        "ranger_shag",
+        "curtain_wolf",
+        "undercut_quiff",
+        "low_side_braid",
+        "half_up_ribbon"
+      ],
+      "blocked_hair_palette_ids": [
+        "hair_silver_streaked"
+      ],
+      "blocked_option3_hair_color_ids": [],
+      "blocked_outfit_ids": [],
+      "preferred_outfit_ids": [],
+      "blocked_outfit_keywords": [],
+      "preferred_outfit_keywords": [
+        "tunic",
+        "jacket",
+        "vest",
+        "shirt",
+        "scout",
+        "ranger",
+        "sailor"
+      ],
+      "fallback_hairstyle_by_sex": {
+        "male": "short_crop_01",
+        "female": "high_ponytail_02"
+      },
+      "fallback_option3_hairstyle_by_sex": {
+        "male": "side_swept",
+        "female": "high_ponytail"
+      }
+    },
+    "adult": {
+      "label": "Adult",
+      "height_scale_range": [0.96, 1.06],
+      "height_permille_range": [960, 1060],
+      "head_scale_mul": 1.00,
+      "posture_stoop_deg": 0.0,
+      "beard_allowed": true,
+      "beard_probability": 0.48,
+      "allowed_beard_ids": [],
+      "allowed_option3_beard_ids": [],
+      "silver_hair_probability": 0.03,
+      "salt_and_pepper_probability": 0.05,
+      "blocked_hairstyle_ids": [
+        "elder_receding_15"
+      ],
+      "blocked_option3_hairstyle_ids": [],
+      "preferred_hairstyle_ids": [],
+      "preferred_option3_hairstyle_ids": [],
+      "blocked_hair_palette_ids": [],
+      "blocked_option3_hair_color_ids": [],
+      "blocked_outfit_ids": [],
+      "preferred_outfit_ids": [],
+      "blocked_outfit_keywords": [],
+      "preferred_outfit_keywords": [],
+      "fallback_hairstyle_by_sex": {
+        "male": "short_crop_01",
+        "female": "shoulder_waves_04"
+      },
+      "fallback_option3_hairstyle_by_sex": {
+        "male": "short_crop",
+        "female": "wavy_shoulder"
+      }
+    },
+    "middle_aged": {
+      "label": "Middle-Aged",
+      "height_scale_range": [0.95, 1.05],
+      "height_permille_range": [950, 1050],
+      "head_scale_mul": 1.00,
+      "posture_stoop_deg": 1.5,
+      "beard_allowed": true,
+      "beard_probability": 0.62,
+      "allowed_beard_ids": [],
+      "preferred_beard_ids": [
+        "full_ranger_03",
+        "chin_curtain_05",
+        "sea_captain_fork_06",
+        "mutton_chops_07",
+        "noble_vandyke_10",
+        "dwarf_braided_beard_01",
+        "dwarf_twin_braids_08",
+        "beard_full_sailor",
+        "beard_harbor_chops",
+        "beard_smith_braided",
+        "beard_weathered_short",
+        "beard_scholar_goatee",
+        "beard_dwarf_double_braid",
+        "beard_dwarf_ringed_full"
+      ],
+      "allowed_option3_beard_ids": [],
+      "preferred_option3_beard_ids": [
+        "short_full",
+        "ranger_beard",
+        "imperial_mustache",
+        "dwarven_twin_braid",
+        "trimmed_goatee"
+      ],
+      "silver_hair_probability": 0.10,
+      "salt_and_pepper_probability": 0.36,
+      "salt_and_pepper_hair_palette_ids": [
+        "hair_silver_streaked",
+        "hair_iron_grey"
+      ],
+      "salt_and_pepper_option3_hair_color_ids": [
+        "iron_slate",
+        "silver_mist",
+        "ash_blonde"
+      ],
+      "blocked_hairstyle_ids": [
+        "c6_rc_hair_twin_braids",
+        "twin_braids_06"
+      ],
+      "blocked_option3_hairstyle_ids": [
+        "twin_tails",
+        "double_buns"
+      ],
+      "preferred_hairstyle_ids": [
+        "hair_swept_merchant_02",
+        "braided_crown_09",
+        "hair_braided_crown_06",
+        "c6_rc_hair_woodpin_updo",
+        "short_crop_01",
+        "hair_tied_forge_04",
+        "shoulder_waves_04",
+        "topknot_bun_05"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "slick_back",
+        "short_crop",
+        "braided_crown",
+        "side_swept",
+        "wavy_shoulder",
+        "bob_cut",
+        "noble_curls",
+        "samurai_topknot"
+      ],
+      "preferred_face_preset_ids": [
+        "face_weathered_mariner_07",
+        "face_aquiline_noble_08",
+        "face_square_jaw_02",
+        "face_rugged_smith_12",
+        "veteran_weathered_09",
+        "noble_chiseled_08"
+      ],
+      "blocked_hair_palette_ids": [],
+      "blocked_option3_hair_color_ids": [],
+      "blocked_outfit_ids": [],
+      "preferred_outfit_ids": [],
+      "blocked_outfit_keywords": [
+        "juvenile",
+        "child"
+      ],
+      "preferred_outfit_keywords": [
+        "coat",
+        "waistcoat",
+        "doublet",
+        "vest",
+        "apron",
+        "deel",
+        "robe"
+      ],
+      "fallback_hairstyle_by_sex": {
+        "male": "hair_swept_merchant_02",
+        "female": "braided_crown_09"
+      },
+      "fallback_option3_hairstyle_by_sex": {
+        "male": "slick_back",
+        "female": "braided_crown"
+      }
+    },
+    "elder": {
+      "label": "Elder",
+      "height_scale_range": [0.89, 0.98],
+      "height_permille_range": [890, 980],
+      "head_scale_mul": 1.00,
+      "posture_stoop_deg": 6.0,
+      "beard_allowed": true,
+      "beard_probability": 0.74,
+      "allowed_beard_ids": [
+        "sage_long_beard_09",
+        "alpine_hermit_11",
+        "full_ranger_03",
+        "sea_captain_fork_06",
+        "dwarf_braided_beard_01",
+        "dwarf_twin_braids_08",
+        "noble_vandyke_10",
+        "short_trimmed_01",
+        "beard_full_sailor",
+        "beard_smith_braided",
+        "beard_scholar_goatee",
+        "beard_dwarf_double_braid",
+        "beard_dwarf_ringed_full",
+        "beard_weathered_short",
+        "beard_neat_trimmed"
+      ],
+      "preferred_beard_ids": [
+        "sage_long_beard_09",
+        "alpine_hermit_11",
+        "dwarf_twin_braids_08",
+        "beard_dwarf_double_braid",
+        "beard_dwarf_ringed_full",
+        "beard_full_sailor",
+        "beard_scholar_goatee",
+        "beard_smith_braided"
+      ],
+      "allowed_option3_beard_ids": [
+        "none",
+        "sage_long",
+        "ranger_beard",
+        "dwarven_twin_braid",
+        "imperial_mustache",
+        "short_full",
+        "trimmed_goatee"
+      ],
+      "preferred_option3_beard_ids": [
+        "sage_long",
+        "ranger_beard",
+        "dwarven_twin_braid",
+        "imperial_mustache"
+      ],
+      "silver_hair_min_ratio": 0.85,
+      "silver_hair_probability": 0.92,
+      "salt_and_pepper_probability": 0.06,
+      "silver_hair_palette_ids": [
+        "hair_snow_white",
+        "hair_silver_streaked",
+        "hair_iron_grey",
+        "hair_starlight_silver"
+      ],
+      "silver_option3_hair_color_ids": [
+        "snow_white",
+        "silver_mist",
+        "iron_slate"
+      ],
+      "silver_hair_tint_hex": "#d2d8e2",
+      "silver_hair_tint_blend": 0.62,
+      "blocked_hairstyle_ids": [
+        "twin_braids_06",
+        "c6_rc_hair_twin_braids",
+        "c7_cloth_hair_choppy_bangs_long",
+        "c7_cloth_hair_twin_loop_ear_plaits",
+        "c7_cloth_hair_shoulder_twin_braids",
+        "asymmetric_undercut_12",
+        "c6_rc_hair_wolftail_shag",
+        "orc_bone_topknot_13"
+      ],
+      "blocked_option3_hairstyle_ids": [
+        "twin_tails",
+        "double_buns",
+        "tousled_bangs",
+        "curtain_wolf",
+        "raider_mohawk",
+        "undercut_quiff"
+      ],
+      "preferred_hairstyle_ids": [
+        "elder_receding_15",
+        "braided_crown_09",
+        "hair_braided_crown_06",
+        "c6_rc_hair_woodpin_updo",
+        "hair_swept_merchant_02",
+        "short_crop_01",
+        "shoulder_waves_04",
+        "c6_rc_hair_shoulder_long",
+        "c7_cloth_hair_straight_back_long",
+        "topknot_bun_05",
+        "c6_rc_hair_fluffy_curled_bun"
+      ],
+      "preferred_option3_hairstyle_ids": [
+        "slick_back",
+        "short_crop",
+        "braided_crown",
+        "side_swept",
+        "long_straight",
+        "wavy_shoulder",
+        "bob_cut",
+        "low_side_braid",
+        "elven_cascades",
+        "dwarven_double_braid",
+        "clean_shaved",
+        "noble_curls"
+      ],
+      "preferred_eyebrow_ids": [
+        "bushy_sage_06",
+        "thick_veteran_03",
+        "straight_02",
+        "brow_thick_bushy_04",
+        "brow_soft_curved_06",
+        "brow_high_noble_08"
+      ],
+      "preferred_option3_eyebrow_ids": [
+        "thick_bushy",
+        "soft_straight",
+        "high_gentle",
+        "feathered_curve"
+      ],
+      "blocked_hair_palette_ids": [],
+      "blocked_option3_hair_color_ids": [],
+      "blocked_outfit_ids": [
+        "steppe_naadam_zodog_scout",
+        "freeport_harbor_sailor"
+      ],
+      "preferred_outfit_ids": [
+        "freeport_merchant_silk_coat",
+        "freeport_merchant_innkeeper",
+        "freeport_merchant_caravan_waistcoat",
+        "freeport_merchant_clerk_vest",
+        "freeport_scholar_lapel_robe",
+        "freeport_scholar_alchemist_robe",
+        "freeport_scholar_constellation_vestment",
+        "freeport_civilian_cook_coat",
+        "freeport_civilian_linen_tunic",
+        "steppe_deel_a",
+        "steppe_sable_brocade_rider",
+        "steppe_herder_fleece",
+        "mistfen_batik_apothecary"
+      ],
+      "fallback_outfit_id": "freeport_merchant_innkeeper",
+      "blocked_outfit_keywords": [
+        "juvenile",
+        "child",
+        "zodog",
+        "wrestler",
+        "corsair",
+        "pirate",
+        "raider",
+        "overalls",
+        "newsboy"
+      ],
+      "preferred_outfit_keywords": [
+        "coat",
+        "robe",
+        "cloak",
+        "mantle",
+        "shawl",
+        "collar",
+        "vest",
+        "scholar",
+        "innkeeper",
+        "deel",
+        "windrobe",
+        "fur",
+        "wool",
+        "vestment"
+      ],
+      "fallback_hairstyle_by_sex": {
+        "male": "elder_receding_15",
+        "female": "braided_crown_09"
+      },
+      "fallback_option3_hairstyle_by_sex": {
+        "male": "slick_back",
+        "female": "braided_crown"
+      },
+      "fallback_hair_palette_id": "hair_snow_white",
+      "fallback_option3_hair_color_id": "snow_white"
+    }
+  },
+  "profession_overlays": {},
+  "stat_profiles": {},
+  "hostile_mob_profiles": {}
+}

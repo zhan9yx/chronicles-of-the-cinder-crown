@@ -1,18 +1,24 @@
 extends RefCounted
 
-## Deterministic resident roster for the crowd runtime. The world seed alone
-## decides identity, race, culture, occupation, homes, schedule offsets and the
-## 7-slot loadout. Presentation quality never reaches this file.
+## Deterministic multi-dimensional (sex x age x race) resident roster for the
+## crowd runtime. The world seed and settlement archetype alone decide identity,
+## demographics, race, culture, occupation, facial channels, homes, schedule
+## offsets, and the 7-slot loadout. Presentation quality never reaches this file.
 ## Storage is struct-of-arrays so 1,000+ residents stay cheap at SIM_ABSTRACT.
 const Outfit = preload("res://scripts/seed_npc_outfit.gd")
 const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
-const VERSION := 1
+const CosmeticsV7 = preload("res://scripts/studio_stage_cosmetics.gd")
+const VERSION := 2
 const DEFAULT_COUNT := 1000
 const MAX_COUNT := 4096
 const DIASPORA_PERMILLE := 60
 const WARDROBE_PATH := "res://../data/characters/cultural_wardrobes.json"
 const PALETTE_PATH := "res://../data/characters/palette_sets.json"
-## Population share per culture, in permille. Freeport is the capital.
+const FACE_PROFILES_PATH := "res://../data/characters/face_profiles.json"
+const BODY_PROFILES_PATH := "res://../data/characters/body_profiles.json"
+const DEMOGRAPHIC_RULES_PATH := "res://../data/characters/npc_demographic_rules.v1.json"
+## Default capital population share per culture (in permille); settlement
+## archetype overrides are loaded authoritatively from npc_demographic_rules.v1.json.
 const CULTURE_SHARE := {
 	"freeport": 460, "steppe_nomad": 140, "morningstar": 120, "copperanvil": 80,
 	"emerald_bough": 70, "ironthorn": 70, "mistfen": 60,
@@ -30,10 +36,13 @@ const WORK_RADIUS_M := 45.0
 var world_seed := 0
 var count := 0
 var digest := ""
+var settlement_archetype := "capital"
 var races := PackedStringArray()
 var pools: Array[Dictionary] = []
 var dyes: Array[Dictionary] = []
+var demographic_rules: Dictionary = {}
 
+# Core SoA columns
 var ids := PackedStringArray()
 var race_index := PackedInt32Array()
 var pool_index := PackedInt32Array()
@@ -48,7 +57,39 @@ var secondary_color := PackedColorArray()
 ## One packed column per slot in Outfit.LOADOUT_ORDER. "" means unworn.
 var loadout_columns: Array[PackedStringArray] = []
 
+# Multi-dimensional demographic & Option-3 facial SoA columns
+var sex := PackedStringArray()
+var age_cohort := PackedStringArray()
+var face_preset_id := PackedStringArray()
+var hairstyle_id := PackedStringArray()
+var hair_palette_id := PackedStringArray()
+var beard_id := PackedStringArray()
+var eyebrow_id := PackedStringArray()
+var eye_shape_id := PackedStringArray()
+var nose_style_id := PackedStringArray()
+var mouth_style_id := PackedStringArray()
+var lip_palette_id := PackedStringArray()
+var iris_palette_id := PackedStringArray()
+var skin_palette_id := PackedStringArray()
+var head_scale_permille := PackedInt32Array()
+var posture_stoop_deg := PackedFloat32Array()
+var profession_slot := PackedStringArray()
+var stat_profile_slot := PackedStringArray()
+var hostile_variant_slot := PackedStringArray()
+
 var _index_by_id: Dictionary = {}
+var _parent_race_by_id: Dictionary = {}
+var _skin_palettes: Array = []
+var _hair_palettes: Array = []
+var _iris_palettes: Array = []
+var _face_presets: Array = []
+var _hairstyles: Array = []
+var _eyebrows: Array = []
+var _beards: Array = []
+var _eye_shapes: Array = []
+var _nose_styles: Array = []
+var _mouth_styles: Array = []
+var _lip_palettes: Array = []
 
 
 static func _roll(key: String, modulo: int) -> int:
@@ -59,76 +100,210 @@ static func _unit(key: String) -> float:
 	return float(_roll(key, 1000003)) / 1000003.0
 
 
+static func _seed_u63(key: String) -> int:
+	var raw: PackedByteArray = ("npcpop.%d|%s" % [VERSION, key]).sha256_buffer()
+	var acc := 0
+	for b_i: int in range(7):
+		acc = (acc << 8) | int(raw[b_i])
+	return acc if acc > 0 else 1
+
+
 static func _read_json(path: String) -> Dictionary:
-	for candidate: String in [ProjectSettings.globalize_path(path), path.replace("res://../", "res://")]:
+	for candidate: String in [
+		ProjectSettings.globalize_path(path),
+		ProjectSettings.globalize_path(path.replace("res://../", "res://")),
+		path,
+		path.replace("res://../", "res://"),
+	]:
 		if FileAccess.file_exists(candidate):
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(candidate))
 			if parsed is Dictionary:
-				return parsed
+				return parsed as Dictionary
 	return {}
+
+
+static func _resolve_archetype_name(rules: Dictionary, raw_name: String) -> String:
+	var archetypes: Dictionary = rules.get("settlement_archetypes", {}) as Dictionary
+	var default_arch: String = str(rules.get("defaultSettlementArchetype", "capital"))
+	var clean: String = raw_name.strip_edges().to_lower()
+	if clean.is_empty():
+		return default_arch
+	if archetypes.has(clean):
+		return clean
+	var aliases: Dictionary = rules.get("settlement_archetype_aliases", {}) as Dictionary
+	var mapped: String = str(aliases.get(clean, "")).strip_edges().to_lower()
+	if not mapped.is_empty() and archetypes.has(mapped):
+		return mapped
+	return default_arch
 
 
 func generate(seed_value: int, resident_count: int = DEFAULT_COUNT, options: Dictionary = {}) -> bool:
 	if seed_value <= 0 or resident_count <= 0 or resident_count > MAX_COUNT:
 		return false
 	_load_catalogs()
-	if races.is_empty() or pools.is_empty():
+	if races.is_empty() or pools.is_empty() or demographic_rules.is_empty():
 		return false
 	world_seed = seed_value
 	count = resident_count
+	var req_arch: String = str(options.get("settlement_archetype", options.get("archetype", "")))
+	settlement_archetype = _resolve_archetype_name(demographic_rules, req_arch)
+	var arch_cfg: Dictionary = (demographic_rules.get("settlement_archetypes", {}) as Dictionary).get(settlement_archetype, {}) as Dictionary
 	var anchors: Dictionary = DISTRICT_ANCHORS.duplicate()
 	if options.get("district_anchors") is Dictionary:
 		anchors.merge(options.district_anchors, true)
 	_resize(resident_count)
+
 	var pools_by_culture := {}
+	var civilian_pools_by_culture := {}
+	var fallback_civilian_pool := 0
 	for i: int in pools.size():
-		var culture: String = pools[i].cultureId
+		var culture: String = str(pools[i].cultureId)
+		var role_s: String = str(pools[i].role)
 		if not pools_by_culture.has(culture):
 			pools_by_culture[culture] = []
 		pools_by_culture[culture].append(i)
-	var cultures := CULTURE_SHARE.keys()
+		if role_s == "civilian":
+			if not civilian_pools_by_culture.has(culture):
+				civilian_pools_by_culture[culture] = []
+			civilian_pools_by_culture[culture].append(i)
+			if culture == "freeport":
+				fallback_civilian_pool = i
+
+	var culture_shares: Dictionary = arch_cfg.get("culture_share_permille", CULTURE_SHARE) as Dictionary
+	var cultures := culture_shares.keys()
 	cultures.sort()
 	var share_total := 0
-	for culture: String in cultures:
-		share_total += int(CULTURE_SHARE[culture]) if pools_by_culture.has(culture) else 0
+	for culture_v: Variant in cultures:
+		var culture: String = str(culture_v)
+		share_total += int(culture_shares[culture]) if pools_by_culture.has(culture) else 0
+
+	var sex_order: Array = demographic_rules.get("sexOrder", ["male", "female"]) as Array
+	var cohort_order: Array = demographic_rules.get("ageCohortOrder", ["child", "young_adult", "adult", "middle_aged", "elder"]) as Array
+	var sex_ratios: Dictionary = arch_cfg.get("sex_ratios", {"male": 0.5, "female": 0.5}) as Dictionary
+	var cohort_ratios: Dictionary = arch_cfg.get("age_cohort_ratios", {"adult": 1.0}) as Dictionary
+	var arch_race_dist: Dictionary = arch_cfg.get("race_distribution", {}) as Dictionary
+	var diaspora_permille: int = int(arch_cfg.get("diaspora_permille", DIASPORA_PERMILLE))
+	var sex_rules_map: Dictionary = demographic_rules.get("sex_rules", {}) as Dictionary
+	var age_cohorts_map: Dictionary = demographic_rules.get("age_cohorts", {}) as Dictionary
+	var profession_overlays: Dictionary = demographic_rules.get("profession_overlays", {}) as Dictionary
+	var hostile_profiles: Dictionary = demographic_rules.get("hostile_mob_profiles", {}) as Dictionary
+	var requested_hostile: String = str(options.get("hostile_variant_id", "")).strip_edges()
+
 	var lines := PackedStringArray()
 	lines.resize(resident_count)
 	var worn_rows: Array[PackedStringArray] = []
-	var diaspora := _roll("%d|diaspora_start" % seed_value, races.size())
+	var diaspora := _roll("%d|%s|diaspora_start" % [seed_value, settlement_archetype], races.size())
+	var rng := RandomNumberGenerator.new()
+
 	for i: int in resident_count:
 		var id := "npcpop_%d_%04d" % [seed_value, i]
-		var key := "%d|%s" % [seed_value, id]
-		var culture := _weighted_culture(cultures, pools_by_culture, share_total, key)
+		var key := "%d|%s|%s" % [seed_value, settlement_archetype, id]
+		rng.seed = _seed_u63(key)
+
+		var sex_v := _pick_ratio_key(rng, sex_order, sex_ratios, "male")
+		var cohort_v := _pick_ratio_key(rng, cohort_order, cohort_ratios, "adult")
+		var sex_rule: Dictionary = sex_rules_map.get(sex_v, {}) as Dictionary
+		var cohort_rule: Dictionary = age_cohorts_map.get(cohort_v, {}) as Dictionary
+
+		var culture := _weighted_culture(rng, cultures, culture_shares, pools_by_culture, share_total)
 		var culture_pools: Array = pools_by_culture[culture]
-		var p: int = culture_pools[_roll(key + "|role", culture_pools.size())]
+		var p: int = culture_pools[rng.randi_range(0, culture_pools.size() - 1)]
+		var blocked_roles: Array = cohort_rule.get("blocked_roles", []) as Array
+		if not blocked_roles.is_empty() and blocked_roles.has(str(pools[p].role)):
+			var civ_list: Array = civilian_pools_by_culture.get(culture, []) as Array
+			if not civ_list.is_empty():
+				p = int(civ_list[rng.randi_range(0, civ_list.size() - 1)])
+			else:
+				p = fallback_civilian_pool
 		var pool: Dictionary = pools[p]
-		var race := _pick_race(pool, key)
+
+		var race := _pick_race_for_archetype(rng, pool, arch_race_dist, diaspora_permille)
 		if race.is_empty():
 			race = races[diaspora % races.size()]
 			diaspora += 1
 		var r := races.find(race)
-		var d := _pick_dye(pool, key)
+		if r < 0:
+			r = 0
+			race = races[0]
+		var parent_race: String = str(_parent_race_by_id.get(race, "human"))
+
+		var d := _pick_dye(rng, pool, cohort_rule)
 		var anchor: Vector3 = anchors.get(culture, Vector3.ZERO)
+
+		var h_range: Array = cohort_rule.get("height_permille_range", [960, 1060]) as Array
+		var h_lo: int = int(h_range[0]) if h_range.size() >= 2 else 960
+		var h_hi: int = int(h_range[1]) if h_range.size() >= 2 else 1060
+		var h_pm: int = rng.randi_range(mini(h_lo, h_hi), maxi(h_lo, h_hi))
+		var head_pm: int = int(round(float(cohort_rule.get("head_scale_mul", 1.0)) * 1000.0))
+		var stoop_deg: float = float(cohort_rule.get("posture_stoop_deg", 0.0))
+
+		var face_v := _pick_face_preset(rng, parent_race, cohort_rule)
+		var hair_v := _pick_hairstyle(rng, race, culture, sex_v, sex_rule, cohort_rule)
+		var hair_pal_v := _pick_hair_palette(rng, parent_race, cohort_v, cohort_rule)
+		var beard_v := _pick_beard(rng, parent_race, sex_v, sex_rule, cohort_rule)
+		var brow_v := _pick_eyebrow(rng, cohort_rule)
+		var eye_v := _pick_simple_pool(rng, _eye_shapes, "almond_neutral_01")
+		var nose_v := _pick_filtered_pool(rng, _nose_styles, cohort_rule.get("blocked_nose_style_ids", []) as Array, "straight_classic_01")
+		var mouth_v := _pick_mouth_style(rng, parent_race, cohort_rule)
+		var lip_v := _pick_lip_palette(rng, sex_rule, cohort_rule)
+		var skin_v := _pick_skin_palette(rng, parent_race, cohort_rule)
+		var iris_v := _pick_iris_palette(rng, parent_race, cohort_rule)
+
+		var prof_v: String = "youth" if cohort_v == "child" else str(pool.role)
+		var stat_v: String = ""
+		if profession_overlays.has(prof_v) and profession_overlays[prof_v] is Dictionary:
+			stat_v = str((profession_overlays[prof_v] as Dictionary).get("stat_profile_id", ""))
+		var hostile_v: String = ""
+		if not requested_hostile.is_empty() and cohort_v != "child":
+			if hostile_profiles.is_empty() or hostile_profiles.has(requested_hostile):
+				hostile_v = requested_hostile
+
 		ids[i] = id
 		race_index[i] = r
 		pool_index[i] = p
 		dye_index[i] = d
-		height_permille[i] = 900 + _roll(key + "|height", 201)
-		schedule_offset_h[i] = snappedf(_unit(key + "|sched") * 3.0 - 1.5, 0.01)
-		outfit_seed[i] = _roll(key + "|outfit", 1 << 40)
-		home[i] = anchor + _disc(key + "|home", HOME_RADIUS_M)
-		work[i] = anchor + _disc("%s|%s|work" % [culture, pool.role], WORK_RADIUS_M * 0.35) + _disc(key + "|work", WORK_RADIUS_M * 0.5)
+		height_permille[i] = h_pm
+		schedule_offset_h[i] = snappedf(rng.randf() * 3.0 - 1.5, 0.01)
+		outfit_seed[i] = rng.randi_range(0, 1 << 30)
+		home[i] = anchor + _disc_rng(rng, HOME_RADIUS_M)
+		work[i] = anchor + _disc("%s|%s|work" % [culture, pool.role], WORK_RADIUS_M * 0.35) + _disc_rng(rng, WORK_RADIUS_M * 0.5)
 		var dye: Dictionary = dyes[d] if d >= 0 else {}
 		primary_color[i] = Color.html(str(dye.get("fabricPrimary", "#6b6b6b")))
 		secondary_color[i] = Color.html(str(dye.get("fabricTrim", "#c8b48a")))
-		var loadout := Outfit.seven_slot_loadout(race, culture, str(pool.factionId), "%s|%d" % [key, outfit_seed[i]])
+
+		sex[i] = sex_v
+		age_cohort[i] = cohort_v
+		face_preset_id[i] = face_v
+		hairstyle_id[i] = hair_v
+		hair_palette_id[i] = hair_pal_v
+		beard_id[i] = beard_v
+		eyebrow_id[i] = brow_v
+		eye_shape_id[i] = eye_v
+		nose_style_id[i] = nose_v
+		mouth_style_id[i] = mouth_v
+		lip_palette_id[i] = lip_v
+		iris_palette_id[i] = iris_v
+		skin_palette_id[i] = skin_v
+		head_scale_permille[i] = head_pm
+		posture_stoop_deg[i] = stoop_deg
+		profession_slot[i] = prof_v
+		stat_profile_slot[i] = stat_v
+		hostile_variant_slot[i] = hostile_v
+
+		var loadout := _cohort_seven_slot_loadout(
+			rng, race, culture, str(pool.factionId), cohort_rule, sex_rule
+		)
 		var worn := PackedStringArray()
 		for slot: String in Outfit.LOADOUT_ORDER:
 			worn.append(loadout.get(slot, ""))
 		worn_rows.append(worn)
 		_index_by_id[id] = i
-		lines[i] = "%s|%s|%s|%s|%s|%d|%.2f|%s" % [id, race, culture, pool.role, str(dye.get("id", "")),
-			height_permille[i], schedule_offset_h[i], ",".join(worn)]
+		lines[i] = "%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%.2f|%s" % [
+			id, race, culture, pool.role, sex_v, cohort_v, str(dye.get("id", "")),
+			height_permille[i], hair_v, hair_pal_v, beard_v, brow_v, eye_v, nose_v, mouth_v, lip_v,
+			schedule_offset_h[i], ",".join(worn),
+		]
+
 	loadout_columns.clear()
 	for s: int in Outfit.LOADOUT_ORDER.size():
 		var column := PackedStringArray()
@@ -148,6 +323,10 @@ func race_of(i: int) -> String:
 	return races[race_index[i]]
 
 
+func parent_race_of(i: int) -> String:
+	return str(_parent_race_by_id.get(race_of(i), "human"))
+
+
 func culture_of(i: int) -> String:
 	return pools[pool_index[i]].cultureId
 
@@ -164,6 +343,66 @@ func dye_of(i: int) -> Dictionary:
 	return dyes[dye_index[i]] if dye_index[i] >= 0 else {}
 
 
+func sex_of(i: int) -> String:
+	return sex[i]
+
+
+func age_cohort_of(i: int) -> String:
+	return age_cohort[i]
+
+
+func hairstyle_of(i: int) -> String:
+	return hairstyle_id[i]
+
+
+func hair_palette_of(i: int) -> String:
+	return hair_palette_id[i]
+
+
+func beard_of(i: int) -> String:
+	return beard_id[i]
+
+
+func eyebrow_of(i: int) -> String:
+	return eyebrow_id[i]
+
+
+func eye_shape_of(i: int) -> String:
+	return eye_shape_id[i]
+
+
+func nose_style_of(i: int) -> String:
+	return nose_style_id[i]
+
+
+func mouth_style_of(i: int) -> String:
+	return mouth_style_id[i]
+
+
+func lip_palette_of(i: int) -> String:
+	return lip_palette_id[i]
+
+
+func head_scale_of(i: int) -> float:
+	return float(head_scale_permille[i]) * 0.001
+
+
+func posture_stoop_of(i: int) -> float:
+	return posture_stoop_deg[i]
+
+
+func profession_slot_of(i: int) -> String:
+	return profession_slot[i]
+
+
+func stat_profile_slot_of(i: int) -> String:
+	return stat_profile_slot[i]
+
+
+func hostile_variant_slot_of(i: int) -> String:
+	return hostile_variant_slot[i]
+
+
 func loadout_of(i: int, slots: Array = Outfit.LOADOUT_ORDER) -> Dictionary:
 	var out := {}
 	for s: int in Outfit.LOADOUT_ORDER.size():
@@ -178,9 +417,81 @@ func identity_of(i: int) -> Dictionary:
 	return {
 		"npc_id": ids[i], "race_id": race_of(i), "culture_id": culture_of(i),
 		"occupation": occupation_of(i), "faction_id": faction_of(i),
+		"settlement_archetype": settlement_archetype,
+		"sex": sex[i], "age_cohort": age_cohort[i],
 		"dye_palette_id": str(dye_of(i).get("id", "")), "height_permille": height_permille[i],
+		"head_scale_permille": head_scale_permille[i], "posture_stoop_deg": posture_stoop_deg[i],
+		"face_preset_id": face_preset_id[i], "hairstyle_id": hairstyle_id[i],
+		"hair_palette_id": hair_palette_id[i], "beard_id": beard_id[i],
+		"eyebrow_id": eyebrow_id[i], "eye_shape_id": eye_shape_id[i],
+		"nose_style_id": nose_style_id[i], "mouth_style_id": mouth_style_id[i],
+		"lip_palette_id": lip_palette_id[i], "iris_palette_id": iris_palette_id[i],
+		"skin_palette_id": skin_palette_id[i],
+		"profession_slot": profession_slot[i],
+		"stat_profile_slot": stat_profile_slot[i],
+		"hostile_variant_slot": hostile_variant_slot[i],
 		"schedule_offset_h": schedule_offset_h[i], "outfit_seed": outfit_seed[i],
 		"home": home[i], "work": work[i], "loadout": loadout_of(i),
+	}
+
+
+func get_demographic_summary() -> Dictionary:
+	var by_cohort := {}
+	var by_sex := {}
+	var by_race := {}
+	var elder_hair_ids: Array = demographic_rules.get("elder_hairstyle_ids", ["elder_receding_15"]) as Array
+	var silver_ids: Array = demographic_rules.get("silver_grey_hair_palette_ids", []) as Array
+	var female_beard_races: Array = ((demographic_rules.get("sex_rules", {}) as Dictionary).get("female", {}) as Dictionary).get("beard_allowed_parent_races", ["dwarf"]) as Array
+	var child_with_beard := 0
+	var child_with_elder_hair := 0
+	var non_dwarf_female_beard := 0
+	var child_height_violation := 0
+	var elder_total := 0
+	var elder_silver := 0
+	for i: int in count:
+		var c: String = age_cohort[i]
+		var s: String = sex[i]
+		var r: String = race_of(i)
+		var pr: String = parent_race_of(i)
+		by_cohort[c] = int(by_cohort.get(c, 0)) + 1
+		by_sex[s] = int(by_sex.get(s, 0)) + 1
+		by_race[r] = int(by_race.get(r, 0)) + 1
+		var has_beard := not beard_id[i].is_empty()
+		if c == "child":
+			if has_beard:
+				child_with_beard += 1
+			if elder_hair_ids.has(hairstyle_id[i]):
+				child_with_elder_hair += 1
+			if float(height_permille[i]) * 0.001 >= 0.78:
+				child_height_violation += 1
+		if s == "female" and has_beard and not female_beard_races.has(pr):
+			non_dwarf_female_beard += 1
+		if c == "elder":
+			elder_total += 1
+			if silver_ids.has(hair_palette_id[i]):
+				elder_silver += 1
+	var cohort_ratios := {}
+	var sex_ratios := {}
+	var denom: float = maxf(1.0, float(count))
+	for ck: Variant in by_cohort.keys():
+		cohort_ratios[str(ck)] = float(by_cohort[ck]) / denom
+	for sk: Variant in by_sex.keys():
+		sex_ratios[str(sk)] = float(by_sex[sk]) / denom
+	return {
+		"settlement_archetype": settlement_archetype,
+		"resident_count": count,
+		"by_age_cohort": by_cohort,
+		"age_cohort_ratios": cohort_ratios,
+		"by_sex": by_sex,
+		"sex_ratios": sex_ratios,
+		"unique_races": by_race.size(),
+		"by_race": by_race,
+		"child_with_beard": child_with_beard,
+		"child_with_elder_hair": child_with_elder_hair,
+		"non_dwarf_female_beard": non_dwarf_female_beard,
+		"child_height_violation": child_height_violation,
+		"elder_silver_hair_ratio": float(elder_silver) / maxf(1.0, float(elder_total)),
+		"forbidden_combo_count": child_with_beard + child_with_elder_hair + non_dwarf_female_beard + child_height_violation,
 	}
 
 
@@ -204,6 +515,24 @@ func _resize(n: int) -> void:
 	work.resize(n)
 	primary_color.resize(n)
 	secondary_color.resize(n)
+	sex.resize(n)
+	age_cohort.resize(n)
+	face_preset_id.resize(n)
+	hairstyle_id.resize(n)
+	hair_palette_id.resize(n)
+	beard_id.resize(n)
+	eyebrow_id.resize(n)
+	eye_shape_id.resize(n)
+	nose_style_id.resize(n)
+	mouth_style_id.resize(n)
+	lip_palette_id.resize(n)
+	iris_palette_id.resize(n)
+	skin_palette_id.resize(n)
+	head_scale_permille.resize(n)
+	posture_stoop_deg.resize(n)
+	profession_slot.resize(n)
+	stat_profile_slot.resize(n)
+	hostile_variant_slot.resize(n)
 	loadout_columns.clear()
 	for slot: String in Outfit.LOADOUT_ORDER:
 		var column := PackedStringArray()
@@ -212,19 +541,48 @@ func _resize(n: int) -> void:
 
 
 func _load_catalogs() -> void:
-	if not races.is_empty():
+	if not races.is_empty() and not demographic_rules.is_empty():
 		return
+	demographic_rules = _read_json(DEMOGRAPHIC_RULES_PATH)
 	var bake := _read_json(Wardrobe.BAKE_PATH)
 	var known: Array = (bake.get("races", {}) as Dictionary).keys()
 	known.sort()
 	races = PackedStringArray(known)
+
+	var body := _read_json(BODY_PROFILES_PATH)
+	var race_profiles: Dictionary = body.get("raceProfiles", {}) as Dictionary
+	for r_id: Variant in race_profiles.keys():
+		if race_profiles[r_id] is Dictionary:
+			_parent_race_by_id[str(r_id)] = str((race_profiles[r_id] as Dictionary).get("parentRaceId", "human"))
+
 	var wardrobe := _read_json(WARDROBE_PATH)
 	var palette := _read_json(PALETTE_PATH)
+	var face_profiles := _read_json(FACE_PROFILES_PATH)
+	_skin_palettes = (palette.get("skinPalettes", []) as Array).duplicate(true)
+	_hair_palettes = (palette.get("hairPalettes", []) as Array).duplicate(true)
+	_iris_palettes = (palette.get("eyeIrisPalettes", []) as Array).duplicate(true)
+	_face_presets = (palette.get("facePresets", []) as Array).duplicate(true)
+	_hairstyles = (palette.get("hairstyles", []) as Array).duplicate(true)
+	_eyebrows = (palette.get("eyebrows", []) as Array).duplicate(true)
+	_beards = (palette.get("beards", []) as Array).duplicate(true)
+	_eye_shapes = _dict_to_weighted_pool(face_profiles.get("eyeShapes", {}) as Dictionary, 10)
+	_nose_styles = _dict_to_weighted_pool(face_profiles.get("noseStyles", {}) as Dictionary, 10)
+	_mouth_styles = _dict_to_weighted_pool(face_profiles.get("mouthStyles", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_face_presets, face_profiles.get("facePresets", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_hairstyles, face_profiles.get("hairstyles", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_eyebrows, face_profiles.get("eyebrows", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_beards, face_profiles.get("beards", {}) as Dictionary, 8)
+	_lip_palettes = []
+	for lp: Dictionary in CosmeticsV7.OPTION3_LIP_COLORS:
+		_lip_palettes.append({"id": str(lp["id"]), "weight": 10})
+
 	var dye_ids := {}
+	dyes.clear()
 	for raw: Variant in palette.get("regionalDyePalettes", []):
 		if raw is Dictionary and not str(raw.get("id", "")).is_empty():
 			dye_ids[raw.id] = dyes.size()
 			dyes.append(raw)
+	pools.clear()
 	for raw: Variant in wardrobe.get("culturalPools", []):
 		# Named-office pools (the chancellor) are never drawn for residents.
 		if not raw is Dictionary or raw.get("role") == "chancellor":
@@ -245,49 +603,473 @@ func _load_catalogs() -> void:
 		return "%s/%s" % [a.cultureId, a.role] < "%s/%s" % [b.cultureId, b.role])
 
 
-func _weighted_culture(cultures: Array, available: Dictionary, total: int, key: String) -> String:
-	var roll := _roll(key + "|culture", total)
-	for culture: String in cultures:
+static func _dict_to_weighted_pool(source: Dictionary, default_weight: int = 10) -> Array:
+	var out: Array = []
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty():
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		out.append(entry)
+	return out
+
+
+static func _append_missing_pool_entries(target: Array, source: Dictionary, default_weight: int = 10) -> void:
+	var existing: Dictionary = {}
+	for item_raw: Variant in target:
+		if item_raw is Dictionary and (item_raw as Dictionary).get("id", null) != null:
+			existing[str((item_raw as Dictionary)["id"])] = true
+	var keys: Array = source.keys()
+	keys.sort()
+	for k_raw: Variant in keys:
+		var k: String = str(k_raw).strip_edges()
+		if k.is_empty() or existing.has(k):
+			continue
+		var entry: Dictionary = {}
+		if source[k_raw] is Dictionary:
+			entry = (source[k_raw] as Dictionary).duplicate(true)
+		entry["id"] = k
+		entry["weight"] = int(entry.get("weight", default_weight))
+		target.append(entry)
+		existing[k] = true
+
+
+func _pick_ratio_key(rng: RandomNumberGenerator, ordered_keys: Array, ratios: Dictionary, fallback: String) -> String:
+	var total := 0
+	var weights: Array[int] = []
+	for k_v: Variant in ordered_keys:
+		var k: String = str(k_v)
+		var w: int = maxi(0, int(round(float(ratios.get(k, 0.0)) * 10000.0)))
+		weights.append(w)
+		total += w
+	if total <= 0:
+		return fallback
+	var roll: int = rng.randi_range(0, total - 1)
+	for idx: int in range(ordered_keys.size()):
+		roll -= weights[idx]
+		if roll < 0:
+			return str(ordered_keys[idx])
+	return str(ordered_keys[ordered_keys.size() - 1]) if not ordered_keys.is_empty() else fallback
+
+
+func _weighted_culture(rng: RandomNumberGenerator, cultures: Array, share_map: Dictionary, available: Dictionary, total: int) -> String:
+	if total <= 0:
+		return str(available.keys()[0])
+	var roll := rng.randi_range(0, total - 1)
+	for culture_v: Variant in cultures:
+		var culture: String = str(culture_v)
 		if not available.has(culture):
 			continue
-		roll -= int(CULTURE_SHARE[culture])
+		roll -= int(share_map.get(culture, 0))
 		if roll < 0:
 			return culture
-	return available.keys()[0]
+	return str(available.keys()[0])
 
 
-func _pick_race(pool: Dictionary, key: String) -> String:
-	# A small diaspora, assigned round-robin by the caller, keeps every
-	# admitted race present in every city.
-	if _roll(key + "|diaspora", 1000) < DIASPORA_PERMILLE or pool.raceWeights.is_empty():
+func _pick_race_for_archetype(rng: RandomNumberGenerator, pool: Dictionary, arch_race_dist: Dictionary, diaspora_permille: int) -> String:
+	if rng.randi_range(0, 999) < diaspora_permille:
 		return ""
-	var total := 0
+	if not arch_race_dist.is_empty():
+		var total := 0
+		var entries: Array[Array] = []
+		for r_id: String in races:
+			var base_w: int = int(arch_race_dist.get(r_id, 0))
+			if base_w <= 0:
+				continue
+			# Blend settlement archetype race ratio with cultural pool affinity.
+			var cult_mul := 1
+			for pw: Dictionary in pool.raceWeights:
+				if str(pw.get("raceId", "")) == r_id:
+					cult_mul = 2
+					break
+			var eff_w := base_w * cult_mul
+			entries.append([r_id, eff_w])
+			total += eff_w
+		if total > 0:
+			var roll := rng.randi_range(0, total - 1)
+			for row: Array in entries:
+				roll -= int(row[1])
+				if roll < 0:
+					return str(row[0])
+	if pool.raceWeights.is_empty():
+		return ""
+	var p_total := 0
 	for entry: Dictionary in pool.raceWeights:
-		total += int(entry.weight)
-	var roll := _roll(key + "|race", total)
+		p_total += int(entry.weight)
+	var p_roll := rng.randi_range(0, maxi(p_total - 1, 0))
 	for entry: Dictionary in pool.raceWeights:
-		roll -= int(entry.weight)
-		if roll < 0:
-			return entry.raceId
-	return pool.raceWeights[0].raceId
+		p_roll -= int(entry.weight)
+		if p_roll < 0:
+			return str(entry.raceId)
+	return str(pool.raceWeights[0].raceId)
 
 
-func _pick_dye(pool: Dictionary, key: String) -> int:
+func _pick_dye(rng: RandomNumberGenerator, pool: Dictionary, cohort_rule: Dictionary) -> int:
 	var choices: Array = pool.get("_dyes", [])
+	var pref_dyes: Array = cohort_rule.get("preferred_dye_palette_ids", []) as Array
 	if choices.is_empty():
-		return -1 if dyes.is_empty() else _roll(key + "|dye", dyes.size())
+		return -1 if dyes.is_empty() else rng.randi_range(0, dyes.size() - 1)
 	var total := 0
+	var weights: Array[int] = []
 	for d: int in choices:
-		total += int(dyes[d].get("weight", 1))
-	var roll := _roll(key + "|dye", total)
-	for d: int in choices:
-		roll -= int(dyes[d].get("weight", 1))
+		var w := maxi(1, int(dyes[d].get("weight", 1)))
+		if not pref_dyes.is_empty() and pref_dyes.has(str(dyes[d].get("id", ""))):
+			w *= 3
+		weights.append(w)
+		total += w
+	var roll := rng.randi_range(0, maxi(total - 1, 0))
+	for idx: int in range(choices.size()):
+		roll -= weights[idx]
 		if roll < 0:
-			return d
-	return choices[0]
+			return int(choices[idx])
+	return int(choices[0])
+
+
+func _pick_weighted_entries(rng: RandomNumberGenerator, entries: Array, fallback: String) -> String:
+	if entries.is_empty():
+		return fallback
+	var total := 0
+	for e_v: Variant in entries:
+		var e: Dictionary = e_v as Dictionary
+		total += maxi(1, int(e.get("_w", e.get("weight", 1))))
+	if total <= 0:
+		return str((entries[0] as Dictionary).get("id", fallback))
+	var roll := rng.randi_range(0, total - 1)
+	for e_v: Variant in entries:
+		var e: Dictionary = e_v as Dictionary
+		roll -= maxi(1, int(e.get("_w", e.get("weight", 1))))
+		if roll < 0:
+			return str(e.get("id", fallback))
+	return str((entries[entries.size() - 1] as Dictionary).get("id", fallback))
+
+
+func _filter_parent_race(items: Array, parent_race: String) -> Array:
+	var out: Array = []
+	for item_v: Variant in items:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var allowed: Array = item.get("allowedParentRaces", []) as Array
+		if allowed.is_empty() or allowed.has(parent_race):
+			out.append(item)
+	return out if not out.is_empty() else items
+
+
+func _pick_face_preset(rng: RandomNumberGenerator, parent_race: String, cohort_rule: Dictionary) -> String:
+	var blocked: Array = cohort_rule.get("blocked_face_preset_ids", []) as Array
+	var preferred: Array = cohort_rule.get("preferred_face_preset_ids", []) as Array
+	var candidates: Array = []
+	for item: Dictionary in _filter_parent_race(_face_presets, parent_race):
+		var fid: String = str(item.get("id", ""))
+		if fid.is_empty() or blocked.has(fid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if preferred.has(fid):
+			w *= 2
+		candidates.append({"id": fid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "face_oval_balanced_01")
+
+
+func _pick_hairstyle(
+	rng: RandomNumberGenerator,
+	race: String,
+	culture: String,
+	sex_v: String,
+	sex_rule: Dictionary,
+	cohort_rule: Dictionary
+) -> String:
+	var blocked_cohort: Array = cohort_rule.get("blocked_hairstyle_ids", []) as Array
+	var blocked_sex: Array = sex_rule.get("blocked_hairstyle_ids", []) as Array
+	if race == "c2_rc_race_sporelight_myconid_kin":
+		if not blocked_cohort.has("shaved_close_07") and not blocked_sex.has("shaved_close_07"):
+			return "shaved_close_07"
+		return "short_crop_01"
+	var pref_cohort: Array = cohort_rule.get("preferred_hairstyle_ids", []) as Array
+	var pref_sex: Array = sex_rule.get("preferred_hairstyle_ids", []) as Array
+	var candidates: Array = []
+	for item_v: Variant in _hairstyles:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var hid: String = str(item.get("id", ""))
+		if hid.is_empty() or blocked_cohort.has(hid) or blocked_sex.has(hid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		var ctags: Array = item.get("cultureTags", []) as Array
+		if ctags.has(culture):
+			w *= 2
+		if pref_cohort.has(hid):
+			w *= 3
+		if pref_sex.has(hid):
+			w *= 2
+		candidates.append({"id": hid, "_w": w})
+	var fb_map: Dictionary = cohort_rule.get("fallback_hairstyle_by_sex", {}) as Dictionary
+	var fb: String = str(fb_map.get(sex_v, "short_crop_01"))
+	return _pick_weighted_entries(rng, candidates, fb)
+
+
+func _pick_hair_palette(rng: RandomNumberGenerator, parent_race: String, cohort_v: String, cohort_rule: Dictionary) -> String:
+	var silver_prob: float = float(cohort_rule.get("silver_hair_probability", 0.0))
+	var silver_ids: Array = cohort_rule.get("silver_hair_palette_ids", []) as Array
+	if cohort_v == "elder" and not silver_ids.is_empty() and rng.randf() < silver_prob:
+		return str(silver_ids[rng.randi_range(0, silver_ids.size() - 1)])
+	var sp_prob: float = float(cohort_rule.get("salt_and_pepper_probability", 0.0))
+	var sp_ids: Array = cohort_rule.get("salt_and_pepper_hair_palette_ids", []) as Array
+	if not sp_ids.is_empty() and rng.randf() < sp_prob:
+		return str(sp_ids[rng.randi_range(0, sp_ids.size() - 1)])
+	var blocked: Array = cohort_rule.get("blocked_hair_palette_ids", []) as Array
+	var candidates: Array = []
+	for item: Dictionary in _filter_parent_race(_hair_palettes, parent_race):
+		var pid: String = str(item.get("id", ""))
+		if pid.is_empty() or blocked.has(pid):
+			continue
+		candidates.append({"id": pid, "_w": maxi(1, int(item.get("weight", 10)))})
+	var fb: String = str(cohort_rule.get("fallback_hair_palette_id", "hair_chestnut_warm"))
+	return _pick_weighted_entries(rng, candidates, fb)
+
+
+func _pick_beard(
+	rng: RandomNumberGenerator,
+	parent_race: String,
+	sex_v: String,
+	sex_rule: Dictionary,
+	cohort_rule: Dictionary
+) -> String:
+	if not bool(cohort_rule.get("beard_allowed", true)):
+		return ""
+	var allowed_parent_races: Array = sex_rule.get("beard_allowed_parent_races", []) as Array
+	var sex_allows := bool(sex_rule.get("beard_allowed", false))
+	if not sex_allows and not allowed_parent_races.has(parent_race):
+		return ""
+	var prob: float = float(cohort_rule.get("beard_probability", 0.35))
+	if sex_v == "female":
+		prob = float(sex_rule.get("dwarven_beard_probability", 0.14))
+	elif parent_race == "dwarf":
+		prob = maxf(prob, float(sex_rule.get("dwarven_beard_probability", 0.86)))
+	elif parent_race == "elf":
+		prob = minf(prob, float(sex_rule.get("elven_beard_probability", 0.05)))
+	if rng.randf() >= prob:
+		return ""
+	var allowed_ids: Array = cohort_rule.get("allowed_beard_ids", []) as Array
+	var pref_ids: Array = cohort_rule.get("preferred_beard_ids", []) as Array
+	var candidates: Array = []
+	for item: Dictionary in _filter_parent_race(_beards, parent_race):
+		var raw_id: Variant = item.get("id", null)
+		if raw_id == null:
+			continue
+		var bid: String = str(raw_id).strip_edges()
+		if bid.is_empty():
+			continue
+		if not allowed_ids.is_empty() and not allowed_ids.has(bid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if pref_ids.has(bid):
+			w *= 3
+		candidates.append({"id": bid, "_w": w})
+	if candidates.is_empty():
+		return ""
+	return _pick_weighted_entries(rng, candidates, "")
+
+
+func _pick_eyebrow(rng: RandomNumberGenerator, cohort_rule: Dictionary) -> String:
+	var blocked: Array = cohort_rule.get("blocked_eyebrow_ids", []) as Array
+	var pref: Array = cohort_rule.get("preferred_eyebrow_ids", []) as Array
+	var candidates: Array = []
+	for item_v: Variant in _eyebrows:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var bid: String = str(item.get("id", ""))
+		if bid.is_empty() or blocked.has(bid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if pref.has(bid):
+			w *= 3
+		candidates.append({"id": bid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "straight_02")
+
+
+func _pick_simple_pool(rng: RandomNumberGenerator, pool: Array, fallback: String) -> String:
+	return _pick_weighted_entries(rng, pool, fallback)
+
+
+func _pick_filtered_pool(rng: RandomNumberGenerator, pool: Array, blocked: Array, fallback: String) -> String:
+	var candidates: Array = []
+	for item_v: Variant in pool:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var pid: String = str(item.get("id", ""))
+		if pid.is_empty() or blocked.has(pid):
+			continue
+		candidates.append({"id": pid, "_w": maxi(1, int(item.get("weight", 10)))})
+	return _pick_weighted_entries(rng, candidates, fallback)
+
+
+func _pick_mouth_style(rng: RandomNumberGenerator, parent_race: String, cohort_rule: Dictionary) -> String:
+	var blocked: Array = cohort_rule.get("blocked_mouth_style_ids", []) as Array
+	var candidates: Array = []
+	for item_v: Variant in _mouth_styles:
+		if not (item_v is Dictionary):
+			continue
+		var item: Dictionary = item_v as Dictionary
+		var mid: String = str(item.get("id", ""))
+		if mid.is_empty() or blocked.has(mid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if mid == "fanged_orcish_05":
+			w = 28 if parent_race == "half_orc" else 2
+		candidates.append({"id": mid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "balanced_neutral_01")
+
+
+func _pick_lip_palette(rng: RandomNumberGenerator, sex_rule: Dictionary, cohort_rule: Dictionary) -> String:
+	var allowed: Array = cohort_rule.get("allowed_option3_lip_color_ids", []) as Array
+	var pref: Array = sex_rule.get("preferred_lip_color_ids", []) as Array
+	var candidates: Array = []
+	for item_v: Variant in _lip_palettes:
+		var item: Dictionary = item_v as Dictionary
+		var lid: String = str(item.get("id", ""))
+		if not allowed.is_empty() and not allowed.has(lid):
+			continue
+		var w := 24 if pref.has(lid) else 10
+		candidates.append({"id": lid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "natural_warm")
+
+
+func _pick_skin_palette(rng: RandomNumberGenerator, parent_race: String, cohort_rule: Dictionary) -> String:
+	var blocked: Array = cohort_rule.get("blocked_skin_palette_ids", []) as Array
+	var bright: Array = cohort_rule.get("bright_skin_palette_ids", []) as Array
+	var candidates: Array = []
+	for item: Dictionary in _filter_parent_race(_skin_palettes, parent_race):
+		var sid: String = str(item.get("id", ""))
+		if sid.is_empty() or blocked.has(sid):
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if bright.has(sid):
+			w *= 3
+		candidates.append({"id": sid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "skin_warm_ochre_04")
+
+
+func _pick_iris_palette(rng: RandomNumberGenerator, parent_race: String, cohort_rule: Dictionary) -> String:
+	var bright: Array = cohort_rule.get("bright_iris_palette_ids", []) as Array
+	var candidates: Array = []
+	for item: Dictionary in _filter_parent_race(_iris_palettes, parent_race):
+		var iid: String = str(item.get("id", ""))
+		if iid.is_empty():
+			continue
+		var w := maxi(1, int(item.get("weight", 10)))
+		if bright.has(iid):
+			w *= 3
+		candidates.append({"id": iid, "_w": w})
+	return _pick_weighted_entries(rng, candidates, "iris_harbor_blue")
+
+
+static func _matches_any_keyword(text: String, keywords: Array) -> bool:
+	if keywords.is_empty():
+		return false
+	var low := text.to_lower()
+	for kw_v: Variant in keywords:
+		var kw := str(kw_v).to_lower()
+		if not kw.is_empty() and low.contains(kw):
+			return true
+	return false
+
+
+func _cohort_seven_slot_loadout(
+	rng: RandomNumberGenerator,
+	race_id: String,
+	culture: String,
+	faction: String,
+	cohort_rule: Dictionary,
+	sex_rule: Dictionary
+) -> Dictionary:
+	var blocked_kw: Array = []
+	blocked_kw.append_array(cohort_rule.get("blocked_outfit_keywords", []) as Array)
+	blocked_kw.append_array(sex_rule.get("blocked_outfit_keywords", []) as Array)
+	var pref_kw: Array = cohort_rule.get("preferred_outfit_keywords", []) as Array
+	var loadout := {}
+	var chosen: Array[String] = []
+	for slot: String in Outfit.LOADOUT_ORDER:
+		var wear_permille: int = int(Outfit.LOADOUT_WEAR_PERMILLE[slot])
+		var is_core: bool = slot in ["upper_outfit", "lower_outfit", "footwear_shoes"]
+		if not is_core and rng.randi_range(0, 999) >= wear_permille:
+			continue
+		var all_opts: Array = Outfit.slot_options(race_id, slot)
+		if all_opts.is_empty():
+			continue
+		var free: Array = []
+		if not blocked_kw.is_empty():
+			for opt: Dictionary in all_opts:
+				if not _matches_any_keyword(str(opt.get("id", "")), blocked_kw):
+					free.append(opt)
+		if free.is_empty():
+			if is_core:
+				free = all_opts.duplicate()
+			else:
+				continue
+		var picked_id := _pick_non_conflicting_slot_item(rng, free, culture, faction, pref_kw, chosen)
+		if picked_id.is_empty() and is_core and free.size() < all_opts.size():
+			picked_id = _pick_non_conflicting_slot_item(rng, all_opts.duplicate(), culture, faction, pref_kw, chosen)
+		if not picked_id.is_empty():
+			loadout[slot] = picked_id
+			chosen.append(picked_id)
+	return loadout
+
+
+func _pick_non_conflicting_slot_item(
+	rng: RandomNumberGenerator,
+	free: Array,
+	culture: String,
+	faction: String,
+	pref_kw: Array,
+	chosen: Array[String]
+) -> String:
+	var pool := free.duplicate()
+	while not pool.is_empty():
+		var total := 0
+		var weights: Array[int] = []
+		for row: Dictionary in pool:
+			var tags: Array = row.get("cultures", [])
+			var w := 8 if (tags.has(culture) or tags.has(faction)) else 1
+			if _matches_any_keyword(str(row.get("id", "")), pref_kw):
+				w *= 3
+			weights.append(w)
+			total += w
+		var roll := rng.randi_range(0, maxi(total - 1, 0))
+		var pick_idx := pool.size() - 1
+		for idx: int in range(pool.size()):
+			roll -= weights[idx]
+			if roll < 0:
+				pick_idx = idx
+				break
+		var pick: Dictionary = pool[pick_idx]
+		var pid: String = str(pick.get("id", ""))
+		var clear := true
+		for prior: String in chosen:
+			if not Wardrobe.conflict_reason(prior, pid).is_empty():
+				clear = false
+				break
+		if clear:
+			return pid
+		pool.remove_at(pick_idx)
+	return ""
 
 
 func _disc(key: String, radius: float) -> Vector3:
 	var angle := _unit(key + "|a") * TAU
 	var dist := sqrt(_unit(key + "|r")) * radius
+	return Vector3(snappedf(cos(angle) * dist, 0.01), 0.0, snappedf(sin(angle) * dist, 0.01))
+
+
+func _disc_rng(rng: RandomNumberGenerator, radius: float) -> Vector3:
+	var angle := rng.randf() * TAU
+	var dist := sqrt(rng.randf()) * radius
 	return Vector3(snappedf(cos(angle) * dist, 0.01), 0.0, snappedf(sin(angle) * dist, 0.01))
