@@ -86,7 +86,10 @@ use super::mesher::{
     mesh_tile_with_surface_grid, pack_surface_material_channels,
 };
 use super::orography::rock_formation::{OutcropBindingSite, RockFormationField};
-use super::orography::{OrographyField, RidgeSample, landform_geology, sample_ridge_canopy_patch, sample_ridge_system};
+use super::orography::{
+    OrographyField, RidgeSample, WorkerPoolThreadGuard, bounded_scope_workers, landform_geology,
+    sample_ridge_canopy_patch, sample_ridge_system,
+};
 use super::parcels::urban_blocks::urban_visibility::{
     UrbanVisibilityReport, ViewConstraint, VisibilityResolution, VisibilitySceneContext,
     build_citadel_visibility_volumes, evaluate_blocks_visibility_parallel,
@@ -641,24 +644,36 @@ impl ReliefWorldPipeline {
                 ws_coords.push((mtx, mtz));
             }
         }
-        if ws_coords.len() > 1 {
+        let ws_workers = bounded_scope_workers(ws_coords.len());
+        if ws_coords.len() > 1 && ws_workers > 1 {
             let field_ref = &field;
             let plan_ref = &canonical_plan;
-            let solved_tiles: Vec<((i32, i32), MacroWatershed)> = std::thread::scope(|scope| {
-                let mut handles = Vec::with_capacity(ws_coords.len());
-                for (mtx, mtz) in ws_coords {
-                    handles.push(scope.spawn(move || {
-                        let ws = solve_macro_watershed(mtx, mtz, &[], field_ref, plan_ref);
-                        ((mtx, mtz), ws)
-                    }));
+            let chunk_size = ws_coords.len().div_ceil(ws_workers);
+            let solved_chunks: Vec<Vec<((i32, i32), MacroWatershed)>> =
+                std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(ws_workers);
+                    for chunk in ws_coords.chunks(chunk_size) {
+                        handles.push(scope.spawn(move || {
+                            let _pool_guard = WorkerPoolThreadGuard::enter();
+                            chunk
+                                .iter()
+                                .map(|&(mtx, mtz)| {
+                                    let ws =
+                                        solve_macro_watershed(mtx, mtz, &[], field_ref, plan_ref);
+                                    ((mtx, mtz), ws)
+                                })
+                                .collect::<Vec<_>>()
+                        }));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("watershed worker panicked"))
+                        .collect()
+                });
+            for chunk in solved_chunks {
+                for (coord, ws) in chunk {
+                    macro_map.insert(coord, Arc::new(ws));
                 }
-                handles
-                    .into_iter()
-                    .map(|h| h.join().expect("watershed worker panicked"))
-                    .collect()
-            });
-            for (coord, ws) in solved_tiles {
-                macro_map.insert(coord, Arc::new(ws));
             }
         } else {
             for (mtx, mtz) in ws_coords {
@@ -5449,10 +5464,7 @@ impl ReliefWorldPipeline {
             }
         };
 
-        let seat_workers = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-            .clamp(1, 12);
+        let seat_workers = bounded_scope_workers(bld_slice.len());
         let seat_outcomes: Vec<_> = if seat_workers <= 1 || bld_slice.len() < 16 {
             bld_slice.iter().map(solve_one).collect()
         } else {
@@ -5461,6 +5473,7 @@ impl ReliefWorldPipeline {
                 let mut handles = Vec::with_capacity(seat_workers);
                 for chunk in bld_slice.chunks(chunk_size) {
                     handles.push(scope.spawn(move || {
+                        let _pool_guard = WorkerPoolThreadGuard::enter();
                         chunk.iter().map(solve_one).collect::<Vec<_>>()
                     }));
                 }
@@ -5699,7 +5712,8 @@ impl ReliefWorldPipeline {
             ctx
         };
 
-        if sorted_hab_zones.len() <= 1 {
+        let hab_workers = bounded_scope_workers(sorted_hab_zones.len());
+        if sorted_hab_zones.len() <= 1 || hab_workers <= 1 {
             let world_ctx = build_local_world_ctx();
             for zone in sorted_hab_zones {
                 let comm = generate_community_v07(zone, &metrics_catalog, &world_ctx, seed)?;
@@ -5710,29 +5724,40 @@ impl ReliefWorldPipeline {
             let zones_ref = &sorted_hab_zones;
             let metrics_ref = &metrics_catalog;
             let build_ctx_ref = &build_local_world_ctx;
-            let results: Vec<Result<CommunityV07Result, SiteError>> = std::thread::scope(|scope| {
-                let mut handles = Vec::with_capacity(zones_ref.len());
-                for &zone in zones_ref {
-                    handles.push(scope.spawn(move || {
-                        let local_ctx = build_ctx_ref();
-                        generate_community_v07(zone, metrics_ref, &local_ctx, seed)
-                    }));
+            let chunk_size = zones_ref.len().div_ceil(hab_workers);
+            let results: Vec<Vec<Result<CommunityV07Result, SiteError>>> =
+                std::thread::scope(|scope| {
+                    let mut handles = Vec::with_capacity(hab_workers);
+                    for chunk in zones_ref.chunks(chunk_size) {
+                        handles.push(scope.spawn(move || {
+                            let _pool_guard = WorkerPoolThreadGuard::enter();
+                            let local_ctx = build_ctx_ref();
+                            chunk
+                                .iter()
+                                .map(|&zone| {
+                                    generate_community_v07(zone, metrics_ref, &local_ctx, seed)
+                                })
+                                .collect::<Vec<_>>()
+                        }));
+                    }
+                    handles
+                        .into_iter()
+                        .map(|h| h.join().expect("habitat community worker panicked"))
+                        .collect()
+                });
+            for chunk in results {
+                for res in chunk {
+                    let comm = res?;
+                    canopy_patches.push(comm.canopy_patch);
+                    habitat_communities_v07.push(comm);
                 }
-                handles
-                    .into_iter()
-                    .map(|h| h.join().expect("habitat community worker panicked"))
-                    .collect()
-            });
-            for res in results {
-                let comm = res?;
-                canopy_patches.push(comm.canopy_patch);
-                habitat_communities_v07.push(comm);
             }
         }
         let t_hab_comm = Instant::now();
 
         let mut geological_outcrops: Vec<HabitatInstance> = Vec::new();
-        if canonical_spec.rock_formations.len() <= 1 {
+        let outcrop_workers = bounded_scope_workers(canonical_spec.rock_formations.len());
+        if canonical_spec.rock_formations.len() <= 1 || outcrop_workers <= 1 {
             let world_ctx = build_local_world_ctx();
             for rf in &canonical_spec.rock_formations {
                 geological_outcrops.extend(place_geological_outcrops(
@@ -5745,12 +5770,23 @@ impl ReliefWorldPipeline {
         } else {
             let metrics_ref = &metrics_catalog;
             let build_ctx_ref = &build_local_world_ctx;
+            let chunk_size = canonical_spec.rock_formations.len().div_ceil(outcrop_workers);
             let outcrop_chunks: Vec<Vec<HabitatInstance>> = std::thread::scope(|scope| {
-                let mut handles = Vec::with_capacity(canonical_spec.rock_formations.len());
-                for rf in &canonical_spec.rock_formations {
+                let mut handles = Vec::with_capacity(outcrop_workers);
+                for chunk in canonical_spec.rock_formations.chunks(chunk_size) {
                     handles.push(scope.spawn(move || {
+                        let _pool_guard = WorkerPoolThreadGuard::enter();
                         let local_ctx = build_ctx_ref();
-                        place_geological_outcrops(rf, metrics_ref, &local_ctx, seed)
+                        let mut local_out = Vec::new();
+                        for rf in chunk {
+                            local_out.extend(place_geological_outcrops(
+                                rf,
+                                metrics_ref,
+                                &local_ctx,
+                                seed,
+                            ));
+                        }
+                        local_out
                     }));
                 }
                 handles

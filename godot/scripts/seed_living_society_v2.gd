@@ -800,6 +800,17 @@ var _settlement_meta: Dictionary = {} # settlement_id -> Dictionary
 var _settlement_node_ref: WeakRef = null
 # Transient runtime-only terrace cache from Rust SeedSettlementNode (never serialized into capture_society_state()).
 var _settlement_terrace_plans: Dictionary = {} # settlement_id -> Dictionary{bands, terrace_json}
+# Transient LRU navigation path cache & per-frame sync throttle (WP-PERF-5; never serialized into capture_society_state()).
+const PATH_CACHE_CELL_M: float = 2.0
+const PATH_CACHE_MAX_ENTRIES: int = 256
+const MAX_SYNC_PATHS_PER_FRAME: int = 2
+var _nav_path_cache: Dictionary = {} # "ox,oy,oz>tx,ty,tz" -> PackedVector3Array (insertion-ordered LRU)
+var _nav_path_cache_hits: int = 0
+var _nav_path_cache_misses: int = 0
+var _nav_path_sync_calls_total: int = 0
+var _nav_path_sync_calls_last_frame: int = 0
+var _nav_path_deferred_total: int = 0
+var _nav_path_evictions_total: int = 0
 
 const MINUTES_PER_DAY := 1440
 const CATCH_UP_LIMIT := 7 * MINUTES_PER_DAY
@@ -838,6 +849,7 @@ func _reset_state() -> void:
 	_caravan_progress_01 = 0.0
 	_caravan_direction = 1
 	_caravan_trip_count = 0
+	_clear_nav_path_cache()
 	_sim_time_s = 0.0
 	_regions.clear()
 	_region_tiers.clear()
@@ -1509,6 +1521,7 @@ func cleanup() -> void:
 	_navigation = null
 	_settlement_node_ref = null
 	_waypoints.clear()
+	_clear_nav_path_cache()
 	for npc_id in _npc_nodes.keys():
 		var n: Variant = _npc_nodes[npc_id]
 		if n is Node and is_instance_valid(n):
@@ -1617,6 +1630,7 @@ func set_society_region_tier(id: String, tier: String) -> bool:
 func bind_society_navigation(navigation: Object) -> void:
 	_navigation = weakref(navigation) if is_instance_valid(navigation) else null
 	_waypoints.clear()
+	_clear_nav_path_cache()
 
 
 ## Imports M3-05's canonical registry rows. Explicit bindings can use M2-05
@@ -2125,6 +2139,59 @@ func _sync_population_clock() -> void:
 		population.world_hours = float(_minute) / 60.0
 
 
+static func _nav_path_cache_key(origin_global: Vector3, target_global: Vector3) -> String:
+	return "%d,%d,%d>%d,%d,%d" % [
+		floori(origin_global.x / PATH_CACHE_CELL_M),
+		floori(origin_global.y / PATH_CACHE_CELL_M),
+		floori(origin_global.z / PATH_CACHE_CELL_M),
+		floori(target_global.x / PATH_CACHE_CELL_M),
+		floori(target_global.y / PATH_CACHE_CELL_M),
+		floori(target_global.z / PATH_CACHE_CELL_M),
+	]
+
+
+func _clear_nav_path_cache() -> void:
+	_nav_path_cache.clear()
+	_nav_path_sync_calls_last_frame = 0
+
+
+func _get_cached_nav_path(cache_key: String) -> Variant:
+	if not _nav_path_cache.has(cache_key):
+		return null
+	var pts: PackedVector3Array = _nav_path_cache[cache_key] as PackedVector3Array
+	# Godot 4 Dictionary preserves insertion order: erase+reinsert promotes key to MRU tail in O(1).
+	_nav_path_cache.erase(cache_key)
+	_nav_path_cache[cache_key] = pts
+	_nav_path_cache_hits += 1
+	return pts
+
+
+func _put_cached_nav_path(cache_key: String, points: PackedVector3Array) -> void:
+	if _nav_path_cache.has(cache_key):
+		_nav_path_cache.erase(cache_key)
+	while _nav_path_cache.size() >= PATH_CACHE_MAX_ENTRIES:
+		for oldest_key: Variant in _nav_path_cache:
+			_nav_path_cache.erase(oldest_key)
+			_nav_path_evictions_total += 1
+			break
+	_nav_path_cache[cache_key] = points
+
+
+func get_navigation_path_cache_stats() -> Dictionary:
+	return {
+		"cache_size": _nav_path_cache.size(),
+		"cache_cap": PATH_CACHE_MAX_ENTRIES,
+		"cell_size_m": PATH_CACHE_CELL_M,
+		"max_sync_paths_per_frame": MAX_SYNC_PATHS_PER_FRAME,
+		"hits": _nav_path_cache_hits,
+		"misses": _nav_path_cache_misses,
+		"sync_calls_total": _nav_path_sync_calls_total,
+		"sync_calls_last_frame": _nav_path_sync_calls_last_frame,
+		"deferred_total": _nav_path_deferred_total,
+		"evictions_total": _nav_path_evictions_total,
+	}
+
+
 func _step_resident_views(delta: float) -> void:
 	var nav: Object = _navigation.get_ref() if _navigation != null else null
 	var has_navigation: bool = _navigation_ready(nav)
@@ -2133,6 +2200,7 @@ func _step_resident_views(delta: float) -> void:
 	if _mid_view_accum >= 0.25:
 		mid_delta = _mid_view_accum
 		_mid_view_accum = 0.0
+	var sync_paths_this_frame: int = 0
 	for id: String in _npc_nodes:
 		var st: Dictionary = _npc_states[id]
 		var here: Vector3 = st.pos
@@ -2145,19 +2213,36 @@ func _step_resident_views(delta: float) -> void:
 		if has_navigation and here.distance_to(target) > 0.25:
 			var route: Dictionary = _waypoints.get(id, {})
 			if route.get("target") != target:
-				route = {"target": target, "points": nav.find_path_m2_07(to_global(here), to_global(target)), "index": 0}
-				_waypoints[id] = route
-			var points: PackedVector3Array = route.points
-			var index: int = route.index
-			if index < points.size():
-				var waypoint := to_local(points[index])
-				here = here.move_toward(waypoint, 3.0 * view_delta)
-				if here.distance_to(waypoint) < 0.1:
-					route.index += 1
+				var g_here: Vector3 = to_global(here)
+				var g_target: Vector3 = to_global(target)
+				var cache_key: String = _nav_path_cache_key(g_here, g_target)
+				var cached_pts: Variant = _get_cached_nav_path(cache_key)
+				if cached_pts is PackedVector3Array:
+					route = {"target": target, "points": cached_pts as PackedVector3Array, "index": 0}
+					_waypoints[id] = route
+				elif sync_paths_this_frame < MAX_SYNC_PATHS_PER_FRAME:
+					var computed_pts: PackedVector3Array = nav.find_path_m2_07(g_here, g_target)
+					sync_paths_this_frame += 1
+					_nav_path_sync_calls_total += 1
+					_nav_path_cache_misses += 1
+					_put_cached_nav_path(cache_key, computed_pts)
+					route = {"target": target, "points": computed_pts, "index": 0}
+					_waypoints[id] = route
+				else:
+					_nav_path_deferred_total += 1
+			if not route.is_empty():
+				var points: PackedVector3Array = route.get("points", PackedVector3Array()) as PackedVector3Array
+				var index: int = int(route.get("index", 0))
+				if index < points.size():
+					var waypoint := to_local(points[index])
+					here = here.move_toward(waypoint, 3.0 * view_delta)
+					if here.distance_to(waypoint) < 0.1:
+						route["index"] = index + 1
 		else:
 			here = here.lerp(target, clampf(view_delta * 1.8, 0.0, 1.0))
 		st.pos = here
 		(_npc_nodes[id] as Node3D).position = here
+	_nav_path_sync_calls_last_frame = sync_paths_this_frame
 	for rid_v: Variant in _regional_npc_nodes.keys():
 		var rid: String = str(rid_v)
 		if not _regional_residents.has(rid):
@@ -2216,7 +2301,19 @@ func _population_position(id: String) -> Vector3:
 		return start.lerp(target, progress)
 	var route: Dictionary = _waypoints.get(id, {})
 	if route.get("target") != target:
-		route = {"target": target, "points": nav.find_path_m2_07(to_global(start), to_global(target))}
+		var g_start: Vector3 = to_global(start)
+		var g_target: Vector3 = to_global(target)
+		var cache_key: String = _nav_path_cache_key(g_start, g_target)
+		var cached_pts: Variant = _get_cached_nav_path(cache_key)
+		var pts: PackedVector3Array
+		if cached_pts is PackedVector3Array:
+			pts = cached_pts as PackedVector3Array
+		else:
+			pts = nav.find_path_m2_07(g_start, g_target)
+			_nav_path_sync_calls_total += 1
+			_nav_path_cache_misses += 1
+			_put_cached_nav_path(cache_key, pts)
+		route = {"target": target, "points": pts}
 		_waypoints[id] = route
 	var points: PackedVector3Array = route.points
 	if points.is_empty():
@@ -2467,6 +2564,7 @@ func restore_society_state(data: Dictionary) -> bool:
 			rnode.free()
 	_regional_npc_nodes.clear()
 	_waypoints.clear()
+	_clear_nav_path_cache()
 	_sync_resident_nodes()
 	_sync_population_clock()
 	return true

@@ -7,6 +7,9 @@
 //! the existing safe-commit guard (`poll_background` / `try_commit_job`).
 
 use godot::prelude::*;
+use seed_core::relief::orography::{
+    WorkerPoolThreadGuard, chunk_jobs_worker_cap, unified_worker_budget,
+};
 use seed_core::serde_json::{self, json};
 use seed_core::terrain_jobs::{
     ChunkBuildOutput, ChunkCoord, ChunkJobScheduler, ChunkJobSpec, ChunkJobState, CommitDecision,
@@ -22,8 +25,6 @@ use std::time::{Duration, Instant};
 const DEFAULT_TILE_SPAN_M: f32 = 32.0;
 /// Heightfield cells per tile edge at LOD 0; each coarser LOD halves it (minimum 2).
 const LOD0_TILE_CELLS: u32 = 16;
-/// Upper bound on background build threads (leaves cores for Godot and Jolt).
-const MAX_BACKGROUND_WORKERS: usize = 3;
 /// Ring stride folded into the scheduler priority so lower rings always pop first.
 const RING_PRIORITY_STRIDE: i32 = 1_000_000;
 
@@ -131,6 +132,7 @@ impl Drop for BackgroundWorkers {
 }
 
 fn worker_loop(rx: &Arc<Mutex<Receiver<WorkItem>>>, tx: &Sender<WorkResult>) {
+    let _pool_guard = WorkerPoolThreadGuard::enter();
     loop {
         let next = match rx.lock() {
             Ok(guard) => guard.recv(),
@@ -149,11 +151,7 @@ fn worker_loop(rx: &Arc<Mutex<Receiver<WorkItem>>>, tx: &Sender<WorkResult>) {
 }
 
 fn default_worker_count() -> usize {
-    thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(2)
-        .saturating_sub(1)
-        .clamp(1, MAX_BACKGROUND_WORKERS)
+    chunk_jobs_worker_cap(unified_worker_budget())
 }
 
 /// Samples the authoritative multi-noise heightfield over one tile and emits a stepped-free
@@ -789,9 +787,12 @@ impl SeedChunkJobsNode {
     /// Background pool counters and build timings as JSON.
     #[func]
     pub fn get_background_stats(&self) -> GString {
+        let budget = unified_worker_budget();
         encode_json(json!({
             "ok": true,
             "workers": usize_to_i32_sat(self.workers.as_ref().map_or(0, BackgroundWorkers::worker_count)),
+            "unified_budget": usize_to_i32_sat(budget),
+            "worker_cap": usize_to_i32_sat(chunk_jobs_worker_cap(budget)),
             "dispatched": u64_to_i64_sat(self.bg_dispatched),
             "completed": u64_to_i64_sat(self.bg_completed),
             "discarded": u64_to_i64_sat(self.bg_discarded),
