@@ -2401,17 +2401,62 @@ static func _match_hlod_part_mesh(
 	return cand_mesh
 
 
-static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
+static func get_cached_decimated_hlod_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
 	if src_mesh == null or src_mesh.get_surface_count() == 0:
-		return src_mesh
+		return null
 	var cache_key: String = "%d_%.3f" % [src_mesh.get_instance_id(), cell_size_m]
 	if _decimated_hlod_cache.has(cache_key):
 		return _decimated_hlod_cache[cache_key] as Mesh
+	return null
+
+
+static func cache_decimated_hlod_mesh(src_mesh: Mesh, cell_size_m: float, dec_mesh: Mesh) -> void:
+	if src_mesh == null or dec_mesh == null:
+		return
+	var cache_key: String = "%d_%.3f" % [src_mesh.get_instance_id(), cell_size_m]
+	_decimated_hlod_cache[cache_key] = dec_mesh
+
+
+## Main-thread extraction of pure value-type surface arrays for off-thread
+## `WorkerThreadPool` HLOD decimation (zero Object/Material references).
+static func extract_decimation_job_data(src_mesh: Mesh, cell_size_m: float) -> Dictionary:
+	if src_mesh == null or src_mesh.get_surface_count() == 0:
+		return {"eligible": false, "src_tris": 0}
 	var src_tris: int = _estimate_mesh_triangles(src_mesh)
 	if src_tris <= 1200:
-		return src_mesh
+		return {"eligible": false, "src_tris": src_tris}
+	var surfaces: Array[Dictionary] = []
+	var sc: int = src_mesh.get_surface_count()
+	for s_idx: int in range(sc):
+		surfaces.append({
+			"source_surface_idx": s_idx,
+			"primitive_type": int(src_mesh.surface_get_primitive_type(s_idx)),
+			"arrays": src_mesh.surface_get_arrays(s_idx),
+		})
+	return {
+		"eligible": true,
+		"src_tris": src_tris,
+		"src_aabb": src_mesh.get_aabb(),
+		"cell_size_m": cell_size_m,
+		"surfaces": surfaces,
+	}
 
-	var src_aabb: AABB = src_mesh.get_aabb()
+
+## Pure CPU voxel-cell array decimation safe to run on `WorkerThreadPool`.
+## Never touches SceneTree, RenderingServer, ArrayMesh, Materials, or caches.
+static func decimate_mesh_arrays_worker(job: Dictionary) -> Dictionary:
+	if not bool(job.get("eligible", false)):
+		return {"decimated": false, "src_tris": int(job.get("src_tris", 0)), "out_tris": int(job.get("src_tris", 0)), "surfaces": []}
+	var src_tris: int = int(job.get("src_tris", 0))
+	if src_tris <= 1200:
+		return {"decimated": false, "src_tris": src_tris, "out_tris": src_tris, "surfaces": []}
+
+	var src_aabb: AABB = job.get("src_aabb", AABB()) as AABB
+	var cell_size_m: float = float(job.get("cell_size_m", 1.0))
+	var surfaces_in: Array = job.get("surfaces", []) as Array
+	if surfaces_in.is_empty():
+		return {"decimated": false, "src_tris": src_tris, "out_tris": src_tris, "surfaces": []}
+
 	var aabb_min: Vector3 = src_aabb.position
 	var aabb_max: Vector3 = src_aabb.position + src_aabb.size
 	var min_x: float = aabb_min.x
@@ -2442,13 +2487,15 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 	var center_z: float = center.z
 	var diag_max_lvl: int = ly + 1
 
-	var out_mesh := ArrayMesh.new()
+	var out_surfaces: Array[Dictionary] = []
 	var out_tris_total: int = 0
-	var sc: int = src_mesh.get_surface_count()
-	for s_idx: int in range(sc):
-		var prim_type: Mesh.PrimitiveType = src_mesh.surface_get_primitive_type(s_idx)
-		var arrs: Array = src_mesh.surface_get_arrays(s_idx)
-		var src_mat: Material = src_mesh.surface_get_material(s_idx)
+	for s_entry_v: Variant in surfaces_in:
+		if not (s_entry_v is Dictionary):
+			continue
+		var s_entry: Dictionary = s_entry_v as Dictionary
+		var s_idx: int = int(s_entry.get("source_surface_idx", 0))
+		var prim_type: int = int(s_entry.get("primitive_type", Mesh.PRIMITIVE_TRIANGLES))
+		var arrs: Array = s_entry.get("arrays", []) as Array
 		if arrs.size() <= Mesh.ARRAY_VERTEX or not (arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array):
 			continue
 		var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
@@ -2461,10 +2508,12 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 
 		# Preserve small / non-triangle surfaces (emissive windows, roof caps, thin spires, trims) verbatim!
 		if prim_type != Mesh.PRIMITIVE_TRIANGLES or surf_tris <= 800:
-			var new_s: int = out_mesh.get_surface_count()
-			out_mesh.add_surface_from_arrays(prim_type, arrs)
-			if src_mat != null:
-				out_mesh.surface_set_material(new_s, src_mat)
+			out_surfaces.append({
+				"keep_original": true,
+				"source_surface_idx": s_idx,
+				"primitive_type": prim_type,
+				"tris": surf_tris,
+			})
 			out_tris_total += surf_tris
 			continue
 
@@ -2976,10 +3025,12 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 
 		var dec_tris: int = face_count * 2
 		if face_count == 0 or dec_tris >= int(float(surf_tris) * 0.85):
-			var keep_s: int = out_mesh.get_surface_count()
-			out_mesh.add_surface_from_arrays(prim_type, arrs)
-			if src_mat != null:
-				out_mesh.surface_set_material(keep_s, src_mat)
+			out_surfaces.append({
+				"keep_original": true,
+				"source_surface_idx": s_idx,
+				"primitive_type": prim_type,
+				"tris": surf_tris,
+			})
 			out_tris_total += surf_tris
 		else:
 			var out_arrs: Array = []
@@ -2991,14 +3042,66 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 			if has_col:
 				out_arrs[Mesh.ARRAY_COLOR] = out_cols
 			out_arrs[Mesh.ARRAY_INDEX] = out_idxs
-			var new_s2: int = out_mesh.get_surface_count()
-			out_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrs)
-			if src_mat != null and new_s2 < out_mesh.get_surface_count():
-				out_mesh.surface_set_material(new_s2, src_mat)
+			out_surfaces.append({
+				"keep_original": false,
+				"source_surface_idx": s_idx,
+				"primitive_type": Mesh.PRIMITIVE_TRIANGLES,
+				"arrays": out_arrs,
+				"tris": dec_tris,
+			})
 			out_tris_total += dec_tris
 
-	var final_mesh: Mesh = src_mesh if (out_mesh.get_surface_count() == 0 or out_tris_total >= int(float(src_tris) * 0.85)) else out_mesh
-	_decimated_hlod_cache[cache_key] = final_mesh
+	var did_decimate: bool = (not out_surfaces.is_empty()) and out_tris_total < int(float(src_tris) * 0.85)
+	return {
+		"decimated": did_decimate,
+		"src_tris": src_tris,
+		"out_tris": out_tris_total,
+		"surfaces": out_surfaces,
+	}
+
+
+## Main-thread GPU upload of worker-produced decimated surface arrays into an ArrayMesh.
+static func build_mesh_from_decimated_data(src_mesh: Mesh, dec_result: Dictionary) -> Mesh:
+	if src_mesh == null or not bool(dec_result.get("decimated", false)):
+		return src_mesh
+	var out_surfaces: Array = dec_result.get("surfaces", []) as Array
+	if out_surfaces.is_empty():
+		return src_mesh
+	var out_mesh := ArrayMesh.new()
+	var sc: int = src_mesh.get_surface_count()
+	for s_out_v: Variant in out_surfaces:
+		if not (s_out_v is Dictionary):
+			continue
+		var s_out: Dictionary = s_out_v as Dictionary
+		var src_idx: int = int(s_out.get("source_surface_idx", -1))
+		if src_idx < 0 or src_idx >= sc:
+			continue
+		var src_mat: Material = src_mesh.surface_get_material(src_idx)
+		var new_s: int = out_mesh.get_surface_count()
+		if bool(s_out.get("keep_original", false)):
+			out_mesh.add_surface_from_arrays(src_mesh.surface_get_primitive_type(src_idx), src_mesh.surface_get_arrays(src_idx))
+		else:
+			var arrs: Array = s_out.get("arrays", []) as Array
+			if arrs.is_empty():
+				continue
+			out_mesh.add_surface_from_arrays(int(s_out.get("primitive_type", Mesh.PRIMITIVE_TRIANGLES)) as Mesh.PrimitiveType, arrs)
+		if src_mat != null and new_s < out_mesh.get_surface_count():
+			out_mesh.surface_set_material(new_s, src_mat)
+	return src_mesh if out_mesh.get_surface_count() == 0 else out_mesh
+
+
+static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
+	if src_mesh == null or src_mesh.get_surface_count() == 0:
+		return src_mesh
+	var cached: Mesh = get_cached_decimated_hlod_mesh(src_mesh, cell_size_m)
+	if cached != null:
+		return cached
+	var job: Dictionary = extract_decimation_job_data(src_mesh, cell_size_m)
+	if not bool(job.get("eligible", false)):
+		return src_mesh
+	var res: Dictionary = decimate_mesh_arrays_worker(job)
+	var final_mesh: Mesh = build_mesh_from_decimated_data(src_mesh, res)
+	cache_decimated_hlod_mesh(src_mesh, cell_size_m, final_mesh)
 	return final_mesh
 
 

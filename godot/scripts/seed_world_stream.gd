@@ -112,8 +112,18 @@ var _stream_clock: float = 0.0
 var _last_layout: Dictionary = {}
 var _shadow_lod_records: Array[Dictionary] = []
 var _stream_decimated_mesh_cache: Dictionary = {}
+var _pending_hlod_jobs: Dictionary = {}
+var _hlod_async_metrics: Dictionary = {
+	"dispatched": 0,
+	"completed": 0,
+	"uploaded": 0,
+	"skipped_freed": 0,
+	"drained_discarded": 0,
+}
 var _last_shadow_lod_cam_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
 var _last_shadow_lod_tier: String = ""
+var _last_decal_budget_cam_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_decal_budget_tier: String = ""
 
 # WP-050-R v0.5 Hillside-City Relief & Geometric Terrace Difference state
 # (inactive by default -> 100% v0.4 legacy behavior preserved!)
@@ -394,11 +404,20 @@ const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 ]
 
 
+func _ready() -> void:
+	set_process(not _pending_hlod_jobs.is_empty())
+
+
+func _process(_delta: float) -> void:
+	poll_pending_hlod_jobs(4)
+
+
 func _exit_tree() -> void:
 	clear_world(true)
 
 
 func clear_world(reset_relief_v5: bool = false) -> void:
+	drain_pending_hlod_jobs(false)
 	var ds: SeedDistrictStreamerV2 = _district_streamer
 	var ds_owned: bool = _owns_district_streamer
 	_district_streamer = null
@@ -534,6 +553,8 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_stream_decimated_mesh_cache.clear()
 	_last_shadow_lod_cam_pos = Vector3(1e9, 1e9, 1e9)
 	_last_shadow_lod_tier = ""
+	_last_decal_budget_cam_pos = Vector3(1e9, 1e9, 1e9)
+	_last_decal_budget_tier = ""
 	_pilot_buildings_v5_records.clear()
 	_relief_v5_city_stats.clear()
 	_last_layout.clear()
@@ -2036,7 +2057,13 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 	if _district_streamer != null and is_instance_valid(_district_streamer):
 		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta, false)
 
+	poll_pending_hlod_jobs(4)
 	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
+	if GroundContacts.has_registered_seam_decals():
+		if tier_changed or delta <= 0.0 or _active_quality_tier != _last_decal_budget_tier or camera_pos.distance_squared_to(_last_decal_budget_cam_pos) >= 4.0:
+			_last_decal_budget_cam_pos = camera_pos
+			_last_decal_budget_tier = _active_quality_tier
+			GroundContacts.update_active_decal_budget(camera_pos, _active_quality_tier)
 	_update_wilderness_postroad_relief_streaming(camera_pos, delta <= 0.0, 240.0)
 	if not _live_urban_corridor_specs.is_empty():
 		var run_corridor_pass: bool = delta <= 0.0 or _corridor_cleanup_accum <= 0.0
@@ -2088,6 +2115,7 @@ func _apply_quality_tier(quality_tier: String) -> void:
 	if not QUALITY_LOD_DISTANCES.has(norm):
 		norm = "High"
 	_active_quality_tier = norm
+	GroundContacts.set_quality_tier(norm)
 	if _hlod == null or not is_instance_valid(_hlod):
 		return
 	var dists: Array = QUALITY_LOD_DISTANCES[norm] as Array
@@ -4537,6 +4565,7 @@ static func _stream_distance_point_to_aabb(p: Vector3, aabb: AABB) -> float:
 
 
 func _build_world_stream_shadow_lod_index() -> void:
+	drain_pending_hlod_jobs(false)
 	_shadow_lod_records.clear()
 	_stream_decimated_mesh_cache.clear()
 	_last_shadow_lod_cam_pos = Vector3(1e9, 1e9, 1e9)
@@ -4561,17 +4590,198 @@ func _build_world_stream_shadow_lod_index() -> void:
 			_collect_stream_shadow_lod_records(rnode, Transform3D.IDENTITY, kind_s, false, false)
 
 
+func has_pending_hlod_jobs() -> bool:
+	return not _pending_hlod_jobs.is_empty()
+
+
+func get_hlod_async_metrics() -> Dictionary:
+	var out: Dictionary = _hlod_async_metrics.duplicate(true)
+	out["pending"] = _pending_hlod_jobs.size()
+	out["cached"] = _stream_decimated_mesh_cache.size()
+	return out
+
+
+func _request_stream_decimated_mesh_async(
+	src_mesh: Mesh,
+	cell_size_m: float,
+	rec: Dictionary,
+	slot_key: String
+) -> Mesh:
+	if src_mesh == null:
+		return null
+	var ckey: String = "%d_%.2f" % [src_mesh.get_instance_id(), cell_size_m]
+	if _stream_decimated_mesh_cache.has(ckey):
+		var cached_local: Mesh = _stream_decimated_mesh_cache[ckey] as Mesh
+		rec[slot_key] = cached_local
+		return cached_local
+	var cached_shared: Mesh = SeedMountainCity.get_cached_decimated_hlod_mesh(src_mesh, cell_size_m)
+	if cached_shared != null:
+		_stream_decimated_mesh_cache[ckey] = cached_shared
+		rec[slot_key] = cached_shared
+		return cached_shared
+
+	if _pending_hlod_jobs.has(ckey):
+		var pending: Dictionary = _pending_hlod_jobs[ckey] as Dictionary
+		var waiters: Array = pending["waiters"] as Array
+		var already_waiting: bool = false
+		for w_v: Variant in waiters:
+			if w_v is Dictionary and (w_v as Dictionary).get("rec", null) == rec and str((w_v as Dictionary).get("slot_key", "")) == slot_key:
+				already_waiting = true
+				break
+		if not already_waiting:
+			waiters.append({"rec": rec, "slot_key": slot_key})
+		return null
+
+	var job_data: Dictionary = SeedMountainCity.extract_decimation_job_data(src_mesh, cell_size_m)
+	if not bool(job_data.get("eligible", false)):
+		_stream_decimated_mesh_cache[ckey] = src_mesh
+		rec[slot_key] = src_mesh
+		return src_mesh
+
+	var result_holder: Array = [null]
+	var task_id: int = WorkerThreadPool.add_task(
+		func() -> void:
+			result_holder[0] = SeedMountainCity.decimate_mesh_arrays_worker(job_data),
+		false,
+		"SeedWorldStreamHlodDecimate"
+	)
+	_pending_hlod_jobs[ckey] = {
+		"task_id": task_id,
+		"src_mesh": src_mesh,
+		"cell_size_m": cell_size_m,
+		"result_holder": result_holder,
+		"waiters": [{"rec": rec, "slot_key": slot_key}],
+	}
+	_hlod_async_metrics["dispatched"] = int(_hlod_async_metrics["dispatched"]) + 1
+	set_process(true)
+	# Keep original mesh visible until WorkerThreadPool finishes & main thread uploads ArrayMesh.
+	return null
+
+
+func _should_apply_async_hlod_slot(rec: Dictionary, slot_key: String) -> bool:
+	if _last_shadow_lod_cam_pos.x >= 1e8:
+		return true
+	var aabb_w: AABB = rec.get("aabb", AABB()) as AABB
+	var dist_m: float = _stream_distance_point_to_aabb(_last_shadow_lod_cam_pos, aabb_w)
+	var tier_key: String = _last_shadow_lod_tier if not _last_shadow_lod_tier.is_empty() else _active_quality_tier
+	var hlod_d: Array = QUALITY_LOD_DISTANCES.get(tier_key, [72.0, 220.0, 650.0]) as Array
+	var sd0: float = float(hlod_d[0]) * 1.4
+	var sd1: float = float(hlod_d[1])
+	if slot_key == "swap_mesh_lod2":
+		return dist_m > sd1
+	if slot_key == "swap_mesh_lod1":
+		return dist_m > sd0 and dist_m <= sd1
+	return false
+
+
+func _commit_completed_hlod_job(ckey: String, job: Dictionary) -> int:
+	var src_mesh: Mesh = job.get("src_mesh", null) as Mesh
+	var cell_size_m: float = float(job.get("cell_size_m", 1.0))
+	var result_holder: Array = job.get("result_holder", []) as Array
+	var result_v: Variant = result_holder[0] if not result_holder.is_empty() else null
+	var dec_mesh: Mesh = src_mesh
+	if result_v is Dictionary and src_mesh != null:
+		dec_mesh = SeedMountainCity.build_mesh_from_decimated_data(src_mesh, result_v as Dictionary)
+	if dec_mesh == null:
+		dec_mesh = src_mesh
+	if dec_mesh != null:
+		_stream_decimated_mesh_cache[ckey] = dec_mesh
+		SeedMountainCity.cache_decimated_hlod_mesh(src_mesh, cell_size_m, dec_mesh)
+
+	var applied: int = 0
+	var waiters: Array = job.get("waiters", []) as Array
+	for w_v: Variant in waiters:
+		if not (w_v is Dictionary):
+			continue
+		var w: Dictionary = w_v as Dictionary
+		var wrec: Dictionary = w.get("rec", {}) as Dictionary
+		var wslot: String = str(w.get("slot_key", ""))
+		if not wslot.is_empty():
+			wrec[wslot] = dec_mesh
+		var node_v: Variant = wrec.get("node", null)
+		if node_v == null or not is_instance_valid(node_v) or not (node_v is MeshInstance3D):
+			_hlod_async_metrics["skipped_freed"] = int(_hlod_async_metrics["skipped_freed"]) + 1
+			continue
+		var smi: MeshInstance3D = node_v as MeshInstance3D
+		if not smi.is_inside_tree():
+			_hlod_async_metrics["skipped_freed"] = int(_hlod_async_metrics["skipped_freed"]) + 1
+			continue
+		if dec_mesh != null and _should_apply_async_hlod_slot(wrec, wslot):
+			if smi.mesh != dec_mesh:
+				smi.mesh = dec_mesh
+				applied += 1
+				_hlod_async_metrics["uploaded"] = int(_hlod_async_metrics["uploaded"]) + 1
+	return applied
+
+
+## Polls finished `WorkerThreadPool` HLOD decimation jobs and uploads resulting
+## `ArrayMesh`es strictly on the main thread with freed-node guards.
+func poll_pending_hlod_jobs(max_uploads_per_call: int = 4) -> int:
+	if _pending_hlod_jobs.is_empty():
+		set_process(false)
+		return 0
+	var completed_keys: Array[String] = []
+	for ckey_v: Variant in _pending_hlod_jobs.keys():
+		var ckey: String = str(ckey_v)
+		var job: Dictionary = _pending_hlod_jobs[ckey] as Dictionary
+		var tid: int = int(job.get("task_id", -1))
+		if tid < 0 or WorkerThreadPool.is_task_completed(tid):
+			completed_keys.append(ckey)
+			if max_uploads_per_call > 0 and completed_keys.size() >= max_uploads_per_call:
+				break
+	var total_applied: int = 0
+	for ckey: String in completed_keys:
+		var job: Dictionary = _pending_hlod_jobs[ckey] as Dictionary
+		_pending_hlod_jobs.erase(ckey)
+		var tid: int = int(job.get("task_id", -1))
+		if tid >= 0:
+			WorkerThreadPool.wait_for_task_completion(tid)
+		_hlod_async_metrics["completed"] = int(_hlod_async_metrics["completed"]) + 1
+		total_applied += _commit_completed_hlod_job(ckey, job)
+	if _pending_hlod_jobs.is_empty():
+		set_process(false)
+	return total_applied
+
+
+## Waits for all in-flight `WorkerThreadPool` HLOD decimation tasks cleanly.
+## On teardown (`apply_results = false`), discards results without touching nodes.
+func drain_pending_hlod_jobs(apply_results: bool = false) -> Dictionary:
+	var drained: int = 0
+	var applied: int = 0
+	var discarded: int = 0
+	if not _pending_hlod_jobs.is_empty():
+		var keys: Array = _pending_hlod_jobs.keys()
+		for ckey_v: Variant in keys:
+			var ckey: String = str(ckey_v)
+			var job: Dictionary = _pending_hlod_jobs[ckey] as Dictionary
+			_pending_hlod_jobs.erase(ckey)
+			var tid: int = int(job.get("task_id", -1))
+			if tid >= 0:
+				WorkerThreadPool.wait_for_task_completion(tid)
+			drained += 1
+			_hlod_async_metrics["completed"] = int(_hlod_async_metrics["completed"]) + 1
+			if apply_results:
+				applied += _commit_completed_hlod_job(ckey, job)
+			else:
+				discarded += 1
+				_hlod_async_metrics["drained_discarded"] = int(_hlod_async_metrics["drained_discarded"]) + 1
+	_pending_hlod_jobs.clear()
+	set_process(false)
+	return {"drained": drained, "applied": applied, "discarded": discarded}
+
+
 func _get_or_build_stream_decimated_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
 	if src_mesh == null:
 		return null
 	var ckey: String = "%d_%.2f" % [src_mesh.get_instance_id(), cell_size_m]
 	if _stream_decimated_mesh_cache.has(ckey):
 		return _stream_decimated_mesh_cache[ckey] as Mesh
-	var dec: Mesh = SeedMountainCity._build_decimated_voxel_hlod_mesh(src_mesh, cell_size_m)
-	if dec == null:
-		dec = src_mesh
-	_stream_decimated_mesh_cache[ckey] = dec
-	return dec
+	var shared: Mesh = SeedMountainCity.get_cached_decimated_hlod_mesh(src_mesh, cell_size_m)
+	if shared != null:
+		_stream_decimated_mesh_cache[ckey] = shared
+		return shared
+	# Never block the main thread synchronously on streaming transitions; return source mesh if uncached.
+	return src_mesh
 
 
 func _collect_stream_shadow_lod_records(
@@ -4724,7 +4934,11 @@ func _update_world_stream_shadow_and_lod_budget(
 		if kind_s == "terrain":
 			gi.visibility_range_begin = 0.0
 			gi.visibility_range_end = 2800.0
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if dist_m <= district_sh_m
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
 			continue
 
 		if kind_s == "border_tree" or kind_s == "border_prop_small" or kind_s == "border_prop_medium":
@@ -4841,20 +5055,19 @@ func _update_world_stream_shadow_and_lod_budget(
 					var base_for_l2: Mesh = rec.get("swap_mesh_lod1", null) as Mesh
 					if base_for_l2 == null:
 						base_for_l2 = lod0_sm
-					lod2_sm = _get_or_build_stream_decimated_mesh(base_for_l2, 1.45)
-					if lod2_sm == null:
-						lod2_sm = lod0_sm
-					rec["swap_mesh_lod2"] = lod2_sm
-				target_sm = lod2_sm
+					lod2_sm = _request_stream_decimated_mesh_async(base_for_l2, 1.45, rec, "swap_mesh_lod2")
+				var fallback_l2: Mesh = rec.get("swap_mesh_lod1", null) as Mesh
+				target_sm = lod2_sm if lod2_sm != null else (fallback_l2 if fallback_l2 != null else lod0_sm)
 			elif dist_m > sd0:
 				var lod1_sm: Mesh = rec.get("swap_mesh_lod1", null) as Mesh
 				if lod1_sm == null and lod0_sm != null:
 					var src_t: int = int(rec.get("swap_src_tris", 0))
-					lod1_sm = _get_or_build_stream_decimated_mesh(lod0_sm, 0.90) if src_t > 18000 else lod0_sm
-					if lod1_sm == null:
+					if src_t > 18000:
+						lod1_sm = _request_stream_decimated_mesh_async(lod0_sm, 0.90, rec, "swap_mesh_lod1")
+					else:
 						lod1_sm = lod0_sm
-					rec["swap_mesh_lod1"] = lod1_sm
-				target_sm = lod1_sm
+						rec["swap_mesh_lod1"] = lod1_sm
+				target_sm = lod1_sm if lod1_sm != null else lod0_sm
 			if target_sm != null and smi.mesh != target_sm:
 				smi.mesh = target_sm
 
