@@ -1041,10 +1041,11 @@ fn eval_instance_secondary_geomorphology(
         }
         LandformGenerator::Erosion | LandformGenerator::Impact => {
             let pediment_w = (directional_lobe_w * 0.85 + 0.35 * directional_levee_w).clamp(0.0, 1.0);
-            let pediment_lift = (4.8 * directional_lobe_w + 2.0 * directional_levee_w) * scale_m;
-            let gully_cut = -6.2 * scour_gully_w * scale_m;
-            let fan_lift = 4.4 * deposition_fan_w * scale_m;
-            height_delta_m = (pediment_lift + gully_cut + fan_lift) * outer_fade;
+            let pediment_lift = (5.4 * directional_lobe_w + 2.5 * directional_levee_w) * scale_m;
+            let interfluve_lift = 1.25 * gully_radial_env * best_interfluve * scale_m;
+            let gully_cut = -6.5 * scour_gully_w * scale_m;
+            let fan_lift = 4.6 * deposition_fan_w * scale_m;
+            height_delta_m = (pediment_lift + interfluve_lift + gully_cut + fan_lift) * outer_fade;
             if pediment_w > 0.20 {
                 feature_mask |= SEC_PEDIMENT_WASH;
                 family_extra_feature = Some((SecondaryFeatureKind::ErosionalPediment, pediment_w));

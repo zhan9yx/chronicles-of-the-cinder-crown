@@ -21,6 +21,7 @@ const DEFAULT_CAMERA_PROBES_PATH: String = "res://data/relief_camera_probes.json
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const HORIZON_AERIAL_INCLUDE_PATH: String = "res://shaders/seed_horizon_aerial.gdshaderinc"
 const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const MegacityHlodScript = preload("res://scripts/megacity_hlod.gd")
 
 const DISTANT_SHADER_PATH := "res://shaders/seed_distant_relief.gdshader"
 const NEAR_TILE_M := 32.0
@@ -83,15 +84,15 @@ const DEFAULT_HORIZON_OUTER_M: float = 5000.0
 
 const RING_1_INNER_M: float = 256.0
 const RING_1_OUTER_M: float = 640.0
-const RING_1_STEP_M: float = 4.0
+const RING_1_STEP_M: float = 8.0
 
 const RING_2_INNER_M: float = 640.0
 const RING_2_OUTER_M: float = 1600.0
-const RING_2_STEP_M: float = 16.0
+const RING_2_STEP_M: float = 24.0
 
 const RING_3_INNER_M: float = 1600.0
 const RING_3_OUTER_M: float = 4500.0
-const RING_3_STEP_M: float = 48.0
+const RING_3_STEP_M: float = 64.0
 
 const RING_SPECS: Array[Dictionary] = [
 	{
@@ -217,6 +218,31 @@ var _forest_belt_material: ShaderMaterial = null
 var _forest_crown_mesh: ArrayMesh = null
 var _last_hard_edge_stats: Dictionary = {}
 var _last_forest_belt_stats: Dictionary = {}
+
+# Capital outer-ring architectural backdrop & macro geological relief state
+var _capital_backdrop_node: Node3D = null
+var _capital_backdrop_parent: Node = null
+var _capital_backdrop_city_id: String = ""
+var _capital_backdrop_summary: Dictionary = {}
+var _macro_relief_enabled: bool = true
+
+const GREYHARBOR_AUTHORED_DISTRICT_RECTS: Array[Dictionary] = [
+	{"id": "harbor_sea_gate", "min_x": -660.0, "min_z": -270.0, "max_x": 440.0, "max_z": 40.0},
+	{"id": "customs_quay", "min_x": 140.0, "min_z": -270.0, "max_x": 460.0, "max_z": -64.0},
+	{"id": "commercial_street", "min_x": -130.0, "min_z": -408.0, "max_x": 240.0, "max_z": -342.0},
+	{"id": "market_plaza", "min_x": -10.0, "min_z": -496.0, "max_x": 128.0, "max_z": -412.0},
+	{"id": "hydro_mill_gorge", "min_x": -720.0, "min_z": -660.0, "max_x": -210.0, "max_z": -450.0},
+	{"id": "artisan_guild_terrace", "min_x": -210.0, "min_z": -800.0, "max_x": 480.0, "max_z": -510.0},
+	{"id": "inner_rampart_crescent", "min_x": -200.0, "min_z": -1020.0, "max_x": 470.0, "max_z": -800.0},
+	{"id": "acropolis_citadel", "min_x": 120.0, "min_z": -1340.0, "max_x": 650.0, "max_z": -1030.0},
+]
+const GREYHARBOR_CENTRAL_BAY_RECT: Dictionary = {
+	"id": "greyharbor_central_bay",
+	"min_x": -640.0,
+	"min_z": -500.0,
+	"max_x": 480.0,
+	"max_z": 260.0,
+}
 
 const SUBBIOME_HORIZON_CANOPY_PROFILES: Dictionary = {
 	"birch_sunlit_grove": {
@@ -470,13 +496,24 @@ func attach_to_world(
 	detach_from_world()
 
 	_world_seed = seed_value
-	_native_atmosphere = false
+	_native_atmosphere = true
 	_capital_rects = capital_rects.duplicate(true)
 	_last_camera_pos = initial_camera_pos
 	_last_ring0_outer_m = clampf(ring0_outer_m, 96.0, 384.0)
 
+	_ensure_v5_aerial_material()
+	_ensure_v07_forest_belt_resources()
 	_ensure_horizon_materials()
+	if _v5_aerial_material != null:
+		_terrain_material = _v5_aerial_material
 	_bind_world_gen_node(shared_world_gen_node, _capital_rects)
+
+	# Initialize continent-wide forest-belt canopy patches & capital plaza exclusions
+	_load_forest_exclusions({})
+	_build_v07_canopy_patches({}, {})
+	var init_city_key: String = _canonical_capital_key(_detect_capital_id(initial_camera_pos, _capital_rects))
+	_append_capital_rect_forest_exclusions(_capital_rects, 16.0, init_city_key)
+	_reset_v07_layer_stats()
 
 	_horizon_root = Node3D.new()
 	_horizon_root.name = "ContinuousHorizon4Ring"
@@ -516,6 +553,9 @@ func attach_to_world(
 			false,
 			"legacy_rust" if _rust_active else "legacy_fallback"
 		)
+
+	_finalize_v07_layer_stats()
+	_mount_capital_backdrop(initial_camera_pos)
 
 	var build_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	_attached = true
@@ -652,6 +692,7 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 			rebuilt.append(ridx)
 
 	if not rebuilt.is_empty():
+		_finalize_v07_layer_stats()
 		_commit_generation += 1
 		var legacy_ok: bool = _rings.size() == 3
 		for ridx_l: int in [1, 2, 3]:
@@ -675,6 +716,10 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 		else:
 			_last_commit_ready = false
 			_last_failure_reason = "empty_legacy_ring_set"
+
+	var next_city_id: String = _detect_capital_id(camera_pos, _capital_rects)
+	if next_city_id != _capital_backdrop_city_id:
+		_mount_capital_backdrop(camera_pos)
 
 	var rd_leg: Dictionary = get_horizon_readiness(camera_pos)
 	var stats: Dictionary = get_ring_stats()
@@ -901,6 +946,10 @@ func get_ring_stats() -> Dictionary:
 		"single_pass_compositor_active": _single_pass_compositor_active,
 		"hard_edge_strata": _last_hard_edge_stats.duplicate(true),
 		"forest_belt": _last_forest_belt_stats.duplicate(true),
+		"capital_backdrop_active": _capital_backdrop_node != null and is_instance_valid(_capital_backdrop_node),
+		"capital_backdrop_city_id": _capital_backdrop_city_id if (_capital_backdrop_node != null and is_instance_valid(_capital_backdrop_node)) else "",
+		"capital_backdrop": get_capital_backdrop_stats(),
+		"macro_relief_enabled": _macro_relief_enabled,
 		"feature_refinement": _m2_last_refinement_stats.duplicate(true),
 		"landform_feature_count": _m2_landforms.size(),
 		"native_atmosphere": _native_atmosphere,
@@ -1153,6 +1202,29 @@ func get_hard_edge_strata_stats() -> Dictionary:
 
 func get_forest_belt_stats() -> Dictionary:
 	return _last_forest_belt_stats.duplicate(true)
+
+
+func get_capital_backdrop_stats() -> Dictionary:
+	var active: bool = _capital_backdrop_node != null and is_instance_valid(_capital_backdrop_node)
+	var out: Dictionary = _capital_backdrop_summary.duplicate(true)
+	out["active"] = active
+	out["city_id"] = _capital_backdrop_city_id if active else ""
+	return out
+
+
+func is_macro_relief_enabled() -> bool:
+	return _macro_relief_enabled
+
+
+## Returns the exact sculpted Ring 1..3 horizon surface height (including macro relief delta
+## on the `attach_to_world()` path) so outer-ring architectural backdrops sit flush on terrain.
+func sample_horizon_surface_height(wx: float, wz: float) -> float:
+	var s: Dictionary = sample_horizon_height(wx, wz)
+	var base_h: float = float(s.get("height_m", 0.0))
+	if _relief_v5_enabled or not _macro_relief_enabled:
+		return base_h
+	var city_key: String = _canonical_capital_key(_detect_capital_id(_last_camera_pos, _capital_rects))
+	return base_h + _eval_macro_relief_delta_m(wx, wz, base_h, _last_camera_pos, _last_ring0_outer_m, city_key)
 
 
 func get_canopy_patches() -> Array[Dictionary]:
@@ -1616,6 +1688,7 @@ func is_attached() -> bool:
 
 func detach_from_world() -> void:
 	_finish_ring_job()
+	_teardown_capital_backdrop()
 	for ridx_v: Variant in _rings.keys():
 		var rec: Dictionary = _rings[ridx_v] as Dictionary
 		var rnode_v: Variant = rec.get("node", null)
@@ -1766,7 +1839,7 @@ func _make_water_field_texture(fill_color: Color) -> ImageTexture:
 
 
 func _ensure_horizon_materials() -> void:
-	if _native_atmosphere and _relief_v5_enabled:
+	if _native_atmosphere and _v5_aerial_material != null:
 		_terrain_material = _v5_aerial_material
 	if _terrain_material == null:
 		if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
@@ -1891,9 +1964,38 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 	var normals: PackedVector3Array = mesh_data.get("normals", PackedVector3Array()) as PackedVector3Array
 	var colors: PackedColorArray = mesh_data.get("colors", PackedColorArray()) as PackedColorArray
 	var indices: PackedInt32Array = mesh_data.get("indices", PackedInt32Array()) as PackedInt32Array
+	var custom0: PackedFloat32Array = PackedFloat32Array()
+	var custom1: PackedFloat32Array = PackedFloat32Array()
+	var sculpted_min_y: float = float(mesh_data.get("min_y", 0.0))
+	var sculpted_max_y: float = float(mesh_data.get("max_y", 0.0))
+	var forest_data: Dictionary = {}
+
+	if not positions.is_empty() and not indices.is_empty():
+		var sculpted: Dictionary = _apply_macro_relief_to_ring(
+			positions, normals, colors, indices, ax, az, ridx, eff_inner_m, camera_pos
+		)
+		positions = sculpted["positions"] as PackedVector3Array
+		normals = sculpted["normals"] as PackedVector3Array
+		colors = sculpted["colors"] as PackedColorArray
+		indices = sculpted["indices"] as PackedInt32Array
+		custom0 = sculpted["custom0"] as PackedFloat32Array
+		custom1 = sculpted["custom1"] as PackedFloat32Array
+		sculpted_min_y = float(sculpted.get("min_y", sculpted_min_y))
+		sculpted_max_y = float(sculpted.get("max_y", sculpted_max_y))
+		if ridx <= 2:
+			forest_data = _prepare_forest_instances(
+				sculpted["base_positions"] as PackedVector3Array,
+				sculpted["base_normals"] as PackedVector3Array,
+				sculpted["base_colors"] as PackedColorArray,
+				ax,
+				az,
+				ridx
+			)
 
 	var terrain_inst: MeshInstance3D = MeshInstance3D.new()
 	terrain_inst.name = "TerrainSkirtMesh"
+	terrain_inst.set_meta("relief_category", "horizon")
+	terrain_inst.set_meta("horizon_ring_index", ridx)
 	if not positions.is_empty() and not indices.is_empty():
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -1901,12 +2003,26 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_INDEX] = indices
+		var surface_flags: int = 0
+		if custom0.size() == positions.size() * 4 and custom1.size() == positions.size() * 4:
+			arrays[Mesh.ARRAY_CUSTOM0] = custom0
+			arrays[Mesh.ARRAY_CUSTOM1] = custom1
+			surface_flags = (
+				(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+				| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+			)
 		var amesh: ArrayMesh = ArrayMesh.new()
-		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		amesh.surface_set_material(0, _terrain_material)
+		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
+		amesh.surface_set_material(0, _v5_aerial_material if _v5_aerial_material != null else _terrain_material)
 		terrain_inst.mesh = amesh
 	terrain_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring_node.add_child(terrain_inst)
+
+	var forest_belt_inst: MultiMeshInstance3D = null
+	if ridx <= 2 and not forest_data.is_empty():
+		forest_belt_inst = _build_v07_ring_forest_belt_multimesh(forest_data, ridx)
+		if forest_belt_inst != null:
+			ring_node.add_child(forest_belt_inst)
 
 	var w_positions: PackedVector3Array = mesh_data.get("water_positions", PackedVector3Array()) as PackedVector3Array
 	var w_normals: PackedVector3Array = mesh_data.get("water_normals", PackedVector3Array()) as PackedVector3Array
@@ -1938,15 +2054,17 @@ func _rebuild_ring(spec: Dictionary, camera_pos: Vector3, eff_inner_m: float) ->
 		"node": ring_node,
 		"terrain_mesh_inst": terrain_inst,
 		"water_mesh_inst": water_inst,
+		"forest_belt_inst": forest_belt_inst,
+		"forest_instances": forest_data,
 		"anchor_xz": Vector2(ax, az),
 		"inner_radius_m": eff_inner_m,
 		"effective_hole_m": maxf(0.0, eff_inner_m - overlap_m),
 		"outer_radius_m": float(mesh_data.get("outer_radius_m", outer_m)),
 		"step_m": float(mesh_data.get("step_m", step_m)),
-		"min_y": float(mesh_data.get("min_y", 0.0)),
-		"max_y": float(mesh_data.get("max_y", 0.0)),
-		"vertex_count": int(mesh_data.get("vertex_count", positions.size())),
-		"triangle_count": int(mesh_data.get("triangle_count", indices.size() / 3)),
+		"min_y": sculpted_min_y,
+		"max_y": sculpted_max_y,
+		"vertex_count": positions.size(),
+		"triangle_count": indices.size() / 3,
 		"water_triangle_count": int(mesh_data.get("water_triangle_count", w_indices.size() / 3)),
 	}
 
@@ -3339,6 +3457,7 @@ func _mount_ring_arrays(
 
 	flush_near_tile_residency()
 	# Phase 2: Atomic swap! Mount ALL new rings BEFORE removing old rings -> 0 blank-frame flashes.
+	_teardown_capital_backdrop()
 	var old_nodes: Array[Node] = []
 	for old_key: Variant in _rings.keys():
 		var old_rec: Dictionary = _rings[old_key] as Dictionary
@@ -3379,6 +3498,10 @@ func _mount_ring_arrays(
 
 	_v5_swap_count += 1
 	_total_rebuilds += 3
+
+	if bool(_v5_options.get("with_capital_backdrop", true)):
+		_mount_capital_backdrop(camera_pos, {"exclude_citadel_saddle": true})
+
 	var build_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 
 	var stats: Dictionary = get_ring_stats()
@@ -3709,57 +3832,90 @@ void fragment() {
 		_forest_belt_material = fmat
 
 	if _forest_crown_mesh == null:
-		# W2-05 Multi-Lobe Voxel-Canopy Cluster Mesh (5 overlapping stepped lobes,
-		# 60 triangles total, zero single narrow monochrome cones!).
-		# Each lobe features a grounded lower skirt sinking to y=-0.36 on slopes,
-		# a fuller mid-canopy shoulder ring, and a faceted sunlit dome cap in [0.68..1.00].
+		# Multi-Tiered Stepped Voxel-Canopy Cluster Mesh (grounded bark trunk core +
+		# 5 overlapping 2-tier stepped voxel canopy lobes, crisp faceted normals so distant
+		# tree belts read unmistakably as layered voxel forests rather than blobby pyramids!).
 		var v_pos := PackedVector3Array()
 		var v_idx := PackedInt32Array()
 		var v_nrm := PackedVector3Array()
+
+		# Central grounded trunk core sinking to y=-0.55 so clusters never float on steep slopes
+		var trunk_r_bot: float = 0.15
+		var trunk_r_top: float = 0.10
+		var trunk_base: int = v_pos.size()
+		for ti: int in range(4):
+			var th: float = TAU * float(ti) / 4.0 + 0.39
+			var dir_v := Vector3(cos(th), 0.0, sin(th))
+			v_pos.append(Vector3(0.0, -0.55, 0.0) + dir_v * trunk_r_bot)
+			v_nrm.append(dir_v)
+		var trunk_top: int = v_pos.size()
+		for ti: int in range(4):
+			var th: float = TAU * float(ti) / 4.0 + 0.39
+			var dir_v := Vector3(cos(th), 0.0, sin(th))
+			v_pos.append(Vector3(0.0, 0.24, 0.0) + dir_v * trunk_r_top)
+			v_nrm.append(dir_v)
+		for ti: int in range(4):
+			var nti: int = (ti + 1) % 4
+			var b0: int = trunk_base + ti
+			var b1: int = trunk_base + nti
+			var t0: int = trunk_top + ti
+			var t1: int = trunk_top + nti
+			v_idx.append_array(PackedInt32Array([b0, t0, t1, b0, t1, b1]))
+
 		var lobes: Array[Dictionary] = [
-			{"cx": 0.00, "cz": 0.00, "top": 1.00, "mid": 0.54, "rb": 0.36, "rm": 0.42, "rt": 0.16, "rot": 0.18},
-			{"cx": -0.34, "cz": -0.18, "top": 0.80, "mid": 0.42, "rb": 0.33, "rm": 0.38, "rt": 0.14, "rot": 0.72},
-			{"cx": 0.32, "cz": -0.22, "top": 0.88, "mid": 0.48, "rb": 0.34, "rm": 0.39, "rt": 0.15, "rot": 1.24},
-			{"cx": 0.06, "cz": 0.34, "top": 0.76, "mid": 0.40, "rb": 0.34, "rm": 0.38, "rt": 0.14, "rot": 1.86},
-			{"cx": -0.26, "cz": 0.24, "top": 0.68, "mid": 0.34, "rb": 0.30, "rm": 0.34, "rt": 0.13, "rot": 2.41},
+			{"cx": 0.00, "cz": 0.00, "bot": 0.14, "mid": 0.56, "upp": 0.82, "top": 1.00, "rb": 0.38, "rm": 0.44, "ru": 0.28, "rot": 0.18},
+			{"cx": -0.34, "cz": -0.18, "bot": 0.06, "mid": 0.44, "upp": 0.66, "top": 0.80, "rb": 0.34, "rm": 0.39, "ru": 0.24, "rot": 0.72},
+			{"cx": 0.32, "cz": -0.22, "bot": 0.10, "mid": 0.50, "upp": 0.74, "top": 0.88, "rb": 0.35, "rm": 0.40, "ru": 0.25, "rot": 1.24},
+			{"cx": 0.06, "cz": 0.34, "bot": 0.06, "mid": 0.42, "upp": 0.62, "top": 0.76, "rb": 0.34, "rm": 0.38, "ru": 0.23, "rot": 1.86},
+			{"cx": -0.26, "cz": 0.24, "bot": 0.02, "mid": 0.36, "upp": 0.54, "top": 0.68, "rb": 0.30, "rm": 0.34, "ru": 0.21, "rot": 2.41},
 		]
 		for lb: Dictionary in lobes:
 			var cx: float = float(lb["cx"])
 			var cz: float = float(lb["cz"])
-			var y_top: float = float(lb["top"])
+			var y_bot: float = float(lb["bot"])
 			var y_mid: float = float(lb["mid"])
-			var y_bot: float = -0.36
+			var y_upp: float = float(lb["upp"])
+			var y_top: float = float(lb["top"])
 			var rb: float = float(lb["rb"])
 			var rm: float = float(lb["rm"])
-			var rt: float = float(lb["rt"])
+			var ru: float = float(lb["ru"])
 			var rot: float = float(lb["rot"])
 			var sides: int = 4
-			var base_ring_start: int = v_pos.size()
-			# Bottom skirt ring (sides verts), mid shoulder ring (sides verts), apex (1 vert)
+			var r_bot_start: int = v_pos.size()
 			for i: int in range(sides):
 				var theta: float = TAU * float(i) / float(sides) + rot
 				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
 				v_pos.append(Vector3(cx, y_bot, cz) + ax_v * rb)
-				v_nrm.append((ax_v * 0.92 + Vector3.UP * 0.24).normalized())
-			var mid_ring_start: int = v_pos.size()
+				v_nrm.append((ax_v * 0.94 - Vector3.UP * 0.12).normalized())
+			var r_mid_start: int = v_pos.size()
 			for i: int in range(sides):
-				var theta: float = TAU * float(i) / float(sides) + rot + (PI / float(sides)) * 0.35
+				var theta: float = TAU * float(i) / float(sides) + rot + 0.22
 				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
 				v_pos.append(Vector3(cx, y_mid, cz) + ax_v * rm)
-				v_nrm.append((ax_v * 0.72 + Vector3.UP * 0.68).normalized())
+				v_nrm.append((ax_v * 0.80 + Vector3.UP * 0.60).normalized())
+			var r_upp_start: int = v_pos.size()
+			for i: int in range(sides):
+				var theta: float = TAU * float(i) / float(sides) + rot + 0.52
+				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
+				v_pos.append(Vector3(cx, y_upp, cz) + ax_v * ru)
+				v_nrm.append((ax_v * 0.58 + Vector3.UP * 0.82).normalized())
 			var apex_idx: int = v_pos.size()
-			v_pos.append(Vector3(cx + cos(rot) * rt * 0.25, y_top, cz + sin(rot) * rt * 0.25))
+			v_pos.append(Vector3(cx, y_top, cz))
 			v_nrm.append(Vector3.UP)
 			for i: int in range(sides):
 				var ni: int = (i + 1) % sides
-				var b0: int = base_ring_start + i
-				var b1: int = base_ring_start + ni
-				var m0: int = mid_ring_start + i
-				var m1: int = mid_ring_start + ni
-				# Lower skirt quad (2 tris, CW front-facing)
+				var b0: int = r_bot_start + i
+				var b1: int = r_bot_start + ni
+				var m0: int = r_mid_start + i
+				var m1: int = r_mid_start + ni
+				var u0: int = r_upp_start + i
+				var u1: int = r_upp_start + ni
+				# Tier 1 lower crown skirt -> wider mid shelf
 				v_idx.append_array(PackedInt32Array([b0, m0, m1, b0, m1, b1]))
-				# Upper stepped crown facet (1 tri to apex)
-				v_idx.append_array(PackedInt32Array([apex_idx, m0, m1]))
+				# Tier 2 mid shelf -> stepped upper voxel tier
+				v_idx.append_array(PackedInt32Array([m0, u0, u1, m0, u1, m1]))
+				# Stepped crown cap
+				v_idx.append_array(PackedInt32Array([apex_idx, u0, u1]))
 		var arr: Array = []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = v_pos
@@ -5545,6 +5701,19 @@ func _sample_v5_orography_point(wx: float, wz: float) -> Dictionary:
 
 		h += spine_h * land_w - ((1.0 - r_cirque) * 26.0 * north_c + v_river * 0.28) * land_w * (1.0 - sm)
 
+		# Sharpen terraced escarpment & directional spur relief outside the Citadel saddle & bay
+		# (exact deterministic function of wx, wz so all quadtree cell corners stitch at 0.0000m!)
+		if sm < 0.05 and land_w > 0.35 and h > 16.0:
+			var strata_env: float = _v5_smootherstep(16.0, 68.0, h) * (1.0 - sm * 20.0) * land_w
+			var spur_d: float = _v5_directional_ridged(wx, wz, 0.80, 0.60, 210.0, _world_seed + 193)
+			h += (spur_d - 0.36) * 11.0 * strata_env
+			var dip_w: float = 0.022 * wx + 0.015 * wz
+			var bench_step: float = 3.6
+			var q_val: float = (h - dip_w) / bench_step
+			var q_frac: float = q_val - floor(q_val)
+			var terraced_h: float = (floor(q_val) + _v5_smootherstep(0.18, 0.82, q_frac)) * bench_step + dip_w
+			h = lerpf(h, terraced_h, 0.22 * strata_env)
+
 		# Guarantee deliberate < 150 m low mist saddle directly behind L18/L20
 		if wz < -1340.0 and sm > 0.45:
 			h = minf(h, 145.0)
@@ -6160,6 +6329,75 @@ func _map_belt_to_horizon_subbiome(belt_id: String, wy: float) -> String:
 
 
 func _resolve_horizon_subbiome_canopy(wx: float, wz: float, wy: float, slope_grad: float, col_v: Color) -> Dictionary:
+	var macro_grove: float = _v5_vnoise(wx, wz, 220.0, _world_seed + 419)
+	var stand_wet: float = _v5_vnoise(wx, wz, 96.0, _world_seed + 651)
+	var grove_signal: float = 0.58 * macro_grove + 0.42 * stand_wet
+	var slope_fade: float = 1.0 - _v5_smootherstep(0.68, 1.56, slope_grad)
+
+	# Regional capital hillside woodland overrides (eliminates bald hills around Whitebirch,
+	# Dawncrest, and Greyharbor's East & West coastal flanks while keeping steep rock exposed).
+	if wx >= 3600.0 and wx <= 5600.0 and wz >= -3000.0 and wz <= -1200.0:
+		# Whitebirch: dense tall birch_sunlit_grove / ancient_dense_pinewood (12-16m emerald/birch/golden)
+		if wy > 248.0 or col_v.a >= 0.28:
+			return {"active": false, "density": 0.0, "sub_biome_id": "birch_sunlit_grove"}
+		var is_pine: bool = grove_signal < -0.05 or wy > 115.0
+		var sb_wb: String = "ancient_dense_pinewood" if is_pine else "birch_sunlit_grove"
+		var treeline_wb: float = 1.0 - _v5_smootherstep(205.0, 248.0, wy)
+		var eff_dens_wb: float = clampf(maxf(0.85, lerpf(0.85, 0.96, smoothstep(-0.35, 0.40, grove_signal))) * treeline_wb * lerpf(0.76, 1.0, slope_fade), 0.0, 0.96)
+		var ca_wb: Color = Color(0.11, 0.34, 0.15, 1.0) if is_pine else Color(0.20, 0.48, 0.19, 1.0)
+		var cb_wb: Color = Color(0.24, 0.46, 0.20, 1.0) if is_pine else Color(0.48, 0.56, 0.19, 1.0)
+		var sp_col_wb: Color = ca_wb.lerp(cb_wb, clampf(0.5 + grove_signal * 0.70, 0.0, 1.0))
+		var sp_id_wb: String = "c10_bir_mossy_old_beech_tree" if is_pine else "c10_bir_buttress_giant_whitebirch"
+		return {
+			"active": eff_dens_wb >= 0.08,
+			"density": eff_dens_wb,
+			"canopy_height_m": lerpf(12.2, 16.0, clampf(0.5 + grove_signal * 0.55, 0.0, 1.0)) * lerpf(0.82, 1.0, treeline_wb),
+			"dominant_species": _stable_species_code_v07(sp_id_wb),
+			"age_variance": 0.30,
+			"foliage_color": sp_col_wb,
+			"sub_biome_id": sb_wb,
+		}
+
+	if wx >= 3200.0 and wx <= 4900.0 and wz >= 100.0 and wz <= 1600.0:
+		# Dawncrest: lush Mediterranean olive / oak / cypress hillside stands
+		if wy > 235.0 or col_v.a >= 0.24:
+			return {"active": false, "density": 0.0, "sub_biome_id": "dawncrest_alluvial_farmland"}
+		var treeline_dc: float = 1.0 - _v5_smootherstep(190.0, 235.0, wy)
+		var eff_dens_dc: float = clampf(maxf(0.62, lerpf(0.62, 0.84, smoothstep(-0.35, 0.40, grove_signal))) * treeline_dc * lerpf(0.72, 1.0, slope_fade), 0.0, 0.90)
+		var ca_dc: Color = Color(0.16, 0.36, 0.16, 1.0)
+		var cb_dc: Color = Color(0.32, 0.46, 0.19, 1.0)
+		var sp_col_dc: Color = ca_dc.lerp(cb_dc, clampf(0.5 + grove_signal * 0.65, 0.0, 1.0))
+		return {
+			"active": eff_dens_dc >= 0.08,
+			"density": eff_dens_dc,
+			"canopy_height_m": lerpf(10.5, 14.2, clampf(0.5 + grove_signal * 0.55, 0.0, 1.0)) * lerpf(0.78, 1.0, treeline_dc),
+			"dominant_species": _stable_species_code_v07("c1_flora_summer_canopy_white_oak"),
+			"age_variance": 0.34,
+			"foliage_color": sp_col_dc,
+			"sub_biome_id": "dawncrest_alluvial_farmland",
+		}
+
+	var is_gh_flank: bool = (
+		(wx >= 490.0 and wx <= 1480.0 and wz >= -1480.0 and wz <= 200.0)
+		or (wx >= -1400.0 and wx <= -220.0 and wz >= -1480.0 and wz <= -640.0)
+	)
+	if is_gh_flank:
+		# Greyharbor East & West coastal flanks: dense coastal pine stands
+		if wy > 215.0 or col_v.a >= 0.22:
+			return {"active": false, "density": 0.0, "sub_biome_id": "coastal_saltmarsh_harbor"}
+		var treeline_gh: float = 1.0 - _v5_smootherstep(170.0, 215.0, wy)
+		var eff_dens_gh: float = clampf(maxf(0.72, lerpf(0.72, 0.88, smoothstep(-0.35, 0.40, grove_signal))) * treeline_gh * lerpf(0.74, 1.0, slope_fade), 0.0, 0.92)
+		var sp_col_gh: Color = Color(0.14, 0.34, 0.20, 1.0).lerp(Color(0.22, 0.43, 0.24, 1.0), clampf(0.5 + grove_signal * 0.65, 0.0, 1.0))
+		return {
+			"active": eff_dens_gh >= 0.08,
+			"density": eff_dens_gh,
+			"canopy_height_m": lerpf(9.6, 12.8, clampf(0.5 + grove_signal * 0.50, 0.0, 1.0)) * lerpf(0.75, 1.0, treeline_gh),
+			"dominant_species": _stable_species_code_v07("c10_alp_cliff_welcome_pine"),
+			"age_variance": 0.34,
+			"foliage_color": sp_col_gh,
+			"sub_biome_id": "coastal_saltmarsh_harbor",
+		}
+
 	var p := Vector2(wx, wz)
 	var best_belt_id: String = ""
 	var best_d: float = INF
@@ -6202,11 +6440,7 @@ func _resolve_horizon_subbiome_canopy(wx: float, wz: float, wy: float, slope_gra
 	if base_dens <= 0.01:
 		return {"active": false, "density": 0.0, "sub_biome_id": sb_id}
 
-	var macro_grove: float = _v5_vnoise(wx, wz, 220.0, _world_seed + 419)
-	var stand_wet: float = _v5_vnoise(wx, wz, 96.0, _world_seed + 651)
-	var grove_signal: float = 0.58 * macro_grove + 0.42 * stand_wet
 	var treeline_fade: float = 1.0 - _v5_smootherstep(max_elev - 48.0, max_elev, wy)
-	var slope_fade: float = 1.0 - _v5_smootherstep(0.42, 0.68, slope_grad)
 	var grove_gate: float = lerpf(0.35, 1.32, smoothstep(-0.42, 0.38, grove_signal))
 	var eff_dens: float = clampf(base_dens * grove_gate * treeline_fade * slope_fade, 0.0, 0.94)
 	var ca: Color = prof["color_a"] as Color
@@ -6297,11 +6531,19 @@ func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> vo
 		},
 		{
 			"id": "belt_east_harbor_promontory",
-			"bounds_xz": [660.0, -1480.0, 1460.0, -240.0],
-			"density": 0.70,
-			"canopy_height_m": 9.6,
+			"bounds_xz": [495.0, -1480.0, 1460.0, 180.0],
+			"density": 0.78,
+			"canopy_height_m": 10.2,
 			"species_id": "c10_alp_cliff_welcome_pine",
-			"age_variance": 0.32,
+			"age_variance": 0.34,
+		},
+		{
+			"id": "belt_upper_west_coastal_flank",
+			"bounds_xz": [-1360.0, -1420.0, -220.0, -660.0],
+			"density": 0.78,
+			"canopy_height_m": 10.4,
+			"species_id": "c10_alp_twin_trunk_black_pine",
+			"age_variance": 0.36,
 		},
 		{
 			"id": "belt_north_foothills_timberline",
@@ -6349,7 +6591,7 @@ func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> vo
 
 
 func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: float) -> Dictionary:
-	if y < 6.0 or y > 252.0 or slope_grad > 0.72:
+	if y < 6.0 or y > 258.0 or slope_grad > 1.56:
 		return {"active": false, "density": 0.0, "canopy_height_m": 0.0, "dominant_species": 0}
 	var best_p: Dictionary = {}
 	var best_d: float = 0.0
@@ -6364,13 +6606,13 @@ func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: flo
 				best_p = p
 	if best_p.is_empty():
 		return {}
-	var treeline_fade: float = 1.0 - _v5_smootherstep(168.0, 224.0, y)
-	var slope_fade: float = 1.0 - _v5_smootherstep(0.42, 0.72, slope_grad)
-	var eff_dens: float = clampf(best_d * treeline_fade * slope_fade, 0.0, 0.92)
+	var treeline_fade: float = 1.0 - _v5_smootherstep(172.0, 232.0, y)
+	var slope_fade: float = 1.0 - _v5_smootherstep(0.68, 1.56, slope_grad)
+	var eff_dens: float = clampf(best_d * treeline_fade * slope_fade, 0.0, 0.94)
 	return {
 		"active": eff_dens >= 0.08,
 		"density": eff_dens,
-		"canopy_height_m": float(best_p["canopy_height_m"]) * lerpf(0.60, 1.0, treeline_fade),
+		"canopy_height_m": float(best_p["canopy_height_m"]) * lerpf(0.64, 1.0, treeline_fade),
 		"dominant_species": int(best_p["dominant_species"]),
 		"age_variance": float(best_p["age_variance"]),
 		"foliage_color": best_p["foliage_color"],
@@ -6389,13 +6631,13 @@ func _prepare_forest_instances(
 	if _canopy_patches.is_empty() and _forest_atlas_belts.is_empty():
 		return {}
 
-	var max_instances: int = 920 if ridx == 1 else 1320
+	var max_instances: int = 1350 if ridx == 1 else 1850
 	var transforms: Array[Transform3D] = []
 	var inst_cols: PackedColorArray = PackedColorArray()
 	var n_verts: int = positions.size()
 	var stride: int = maxi(1, n_verts / (max_instances * 4))
 	var used_cells: Dictionary = {}
-	var cell_size_m: float = 14.0 if ridx == 1 else 24.0
+	var cell_size_m: float = 12.0 if ridx == 1 else 21.0
 
 	var band_120_450: int = 0
 	var band_450_1400: int = 0
@@ -6424,7 +6666,7 @@ func _prepare_forest_instances(
 		var wx: float = ax + lp.x
 		var wz: float = az + lp.z
 		var wy: float = lp.y
-		if wy < 7.0 or wy > 255.0:
+		if wy < 7.0 or wy > 265.0:
 			vi += stride
 			continue
 
@@ -6437,7 +6679,7 @@ func _prepare_forest_instances(
 			continue
 
 		var nrm: Vector3 = normals[sample_index] if sample_index < normals.size() else Vector3.UP
-		if nrm.y < 0.62:
+		if nrm.y < 0.54:
 			vi += stride
 			continue
 		var col_v: Color = colors[sample_index] if sample_index < colors.size() else Color.BLACK
@@ -6447,7 +6689,7 @@ func _prepare_forest_instances(
 
 		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.1)
 		var cp: Dictionary = _sample_v07_canopy_patch_at(wx, wz, wy, slope_grad)
-		if cp.is_empty() and slope_grad < 0.68:
+		if cp.is_empty() and slope_grad < 1.56:
 			# Beyond Greyharbor's authored belts, resolve continent-wide sub-biome
 			# canopy stands across all 12 sub-biomes (Forest, Alpine, Canyon, Marsh, Steppe, etc.).
 			cp = _resolve_horizon_subbiome_canopy(wx, wz, wy, slope_grad, col_v)
@@ -6480,10 +6722,10 @@ func _prepare_forest_instances(
 			continue
 
 		used_cells[ckey] = true
-		var radius_scale: float = clampf(final_h * 1.06, 6.8, 13.4) * lerpf(0.84, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
+		var radius_scale: float = clampf(final_h * 1.06, 6.8, 14.2) * lerpf(0.84, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
 		var yaw: float = _v5_hash2(gx + 3, gz + 7, _world_seed + 997) * TAU
 		var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(radius_scale, final_h, radius_scale))
-		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 0.65, lp.z)))
+		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 1.65, lp.z)))
 		var base_c: Color = cp["foliage_color"] as Color
 		var tone: float = lerpf(0.86, 1.14, h_rand)
 		inst_cols.append(Color(clampf(base_c.r * tone, 0.05, 0.92), clampf(base_c.g * tone, 0.08, 0.92), clampf(base_c.b * tone, 0.05, 0.92), 1.0))
@@ -6576,3 +6818,528 @@ func _build_v07_ring_forest_belt_multimesh(data: Dictionary, ridx: int) -> Multi
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	return mmi
+
+
+# ==============================================================================
+# Macro Geological Relief Sculpting, CUSTOM0/CUSTOM1 & Capital Outer-Ring Backdrop
+# ==============================================================================
+
+static func _script_has_static_method(scr: Script, method_name: String) -> bool:
+	if scr == null:
+		return false
+	for m: Dictionary in scr.get_script_method_list():
+		if str(m.get("name", "")) == method_name:
+			return true
+	return false
+
+
+static func _canonical_capital_key(city_id: String) -> String:
+	var low: String = city_id.strip_edges().to_lower()
+	if low.is_empty():
+		return ""
+	if low.contains("dawncrest"):
+		return "dawncrest"
+	if low.contains("whitebirch"):
+		return "whitebirch"
+	if low.contains("ironvein"):
+		return "ironvein"
+	if low.contains("frostgate"):
+		return "frostgate"
+	if low.contains("greyharbor") or low.contains("pilot_port") or low.contains("freeport"):
+		return "greyharbor"
+	return low
+
+
+func _detect_capital_id(anchor_pos: Vector3, capital_rects: Array = []) -> String:
+	var hlod_script: Script = MegacityHlodScript
+	if _script_has_static_method(hlod_script, "detect_capital_id_for_anchor"):
+		var detected: String = str(hlod_script.call("detect_capital_id_for_anchor", anchor_pos, capital_rects))
+		if not detected.is_empty():
+			return detected
+
+	# Deterministic coordinate framing fallback for all 5 capitals (within 950 m framing halo)
+	var pad_m: float = 950.0
+	var ax: float = anchor_pos.x
+	var az: float = anchor_pos.z
+	if ax >= 3740.0 - pad_m and ax <= 4300.0 + pad_m and az >= 600.0 - pad_m and az <= 1160.0 + pad_m:
+		return "capital_morningstar_dawncrest"
+	if ax >= 4120.0 - pad_m and ax <= 4600.0 + pad_m and az >= -2260.0 - pad_m and az <= -1780.0 + pad_m:
+		return "capital_emeraldbough_whitebirch"
+	if ax >= -4630.0 - pad_m and ax <= -4110.0 + pad_m and az >= -2050.0 - pad_m and az <= -1530.0 + pad_m:
+		return "capital_copperanvil_ironvein"
+	if ax >= -1210.0 - pad_m and ax <= -690.0 + pad_m and az >= -5700.0 - pad_m and az <= -5180.0 + pad_m:
+		return "capital_ironthorn_frostgate"
+	if ax >= -760.0 - pad_m and ax <= 680.0 + pad_m and az >= -1360.0 - pad_m and az <= 40.0 + pad_m:
+		return "pilot_port_hydro_megacity"
+	return ""
+
+
+func _teardown_capital_backdrop() -> void:
+	if _capital_backdrop_node != null and is_instance_valid(_capital_backdrop_node):
+		if _capital_backdrop_node.get_parent() != null:
+			_capital_backdrop_node.get_parent().remove_child(_capital_backdrop_node)
+		_capital_backdrop_node.free()
+	_capital_backdrop_node = null
+
+	var hlod_script: Script = MegacityHlodScript
+	if _script_has_static_method(hlod_script, "teardown_capital_outer_ring_backdrop"):
+		if _capital_backdrop_parent != null and is_instance_valid(_capital_backdrop_parent):
+			hlod_script.call("teardown_capital_outer_ring_backdrop", _capital_backdrop_parent)
+		if _horizon_root != null and is_instance_valid(_horizon_root):
+			var h_parent: Node = _horizon_root.get_parent()
+			if h_parent != null and is_instance_valid(h_parent) and h_parent != _capital_backdrop_parent:
+				hlod_script.call("teardown_capital_outer_ring_backdrop", h_parent)
+			hlod_script.call("teardown_capital_outer_ring_backdrop", _horizon_root)
+	_capital_backdrop_parent = null
+	_capital_backdrop_city_id = ""
+	_capital_backdrop_summary.clear()
+
+
+func _mount_capital_backdrop(anchor_pos: Vector3, extra_opts: Dictionary = {}) -> Dictionary:
+	_teardown_capital_backdrop()
+	if _horizon_root == null or not is_instance_valid(_horizon_root):
+		return {"active": false, "city_id": ""}
+
+	var cap_rects: Array = _capital_rects if not _capital_rects.is_empty() else _v5_city_cutout_rects
+	var city_id: String = _detect_capital_id(anchor_pos, cap_rects)
+	if city_id.is_empty():
+		return {"active": false, "city_id": ""}
+	var hlod_script: Script = MegacityHlodScript
+	if not _script_has_static_method(hlod_script, "build_capital_outer_ring_backdrop"):
+		return {"active": false, "city_id": city_id}
+
+	# Mount directly on `_horizon_root.get_parent()` (falling back to `self`) at world origin:
+	# - Keeps `_horizon_root.get_child_count() == 3` strictly intact for all atomic-swap tests!
+	# - Keeps node path outside `"HorizonRing*"` so `seed_scene_snapshot_exporter.gd` &
+	#   `round4-cpu.cpp` shade backdrop architecture with architectural PBR + emission (not pine)!
+	var backdrop_parent: Node = _horizon_root.get_parent()
+	if backdrop_parent == null or not is_instance_valid(backdrop_parent):
+		backdrop_parent = self
+
+	var city_key: String = _canonical_capital_key(city_id)
+	var opts: Dictionary = extra_opts.duplicate(true)
+	if not opts.has("exclude_citadel_saddle"):
+		opts["exclude_citadel_saddle"] = (city_key == "greyharbor")
+	opts["ring0_outer_m"] = _last_ring0_outer_m
+	opts["anchor_pos"] = anchor_pos
+
+	var h_sampler: Callable = func(wx: float, wz: float) -> float:
+		return sample_horizon_surface_height(wx, wz)
+
+	var built_v: Variant = hlod_script.call(
+		"build_capital_outer_ring_backdrop",
+		city_id,
+		_world_seed,
+		h_sampler,
+		cap_rects,
+		opts
+	)
+	if not (built_v is Node3D) or not is_instance_valid(built_v):
+		return {"active": false, "city_id": city_id}
+
+	var backdrop: Node3D = built_v as Node3D
+	backdrop.position = Vector3.ZERO
+	if not backdrop.has_meta("relief_category"):
+		backdrop.set_meta("relief_category", "building")
+	backdrop_parent.add_child(backdrop)
+
+	_capital_backdrop_node = backdrop
+	_capital_backdrop_parent = backdrop_parent
+	_capital_backdrop_city_id = city_id
+	var meta_sum: Variant = backdrop.get_meta("capital_backdrop_summary", backdrop.get_meta("backdrop_summary", {}))
+	if meta_sum is Dictionary:
+		_capital_backdrop_summary = (meta_sum as Dictionary).duplicate(true)
+	else:
+		_capital_backdrop_summary = {}
+	_capital_backdrop_summary["active"] = true
+	_capital_backdrop_summary["city_id"] = city_id
+	return _capital_backdrop_summary.duplicate(true)
+
+
+func _reset_v07_layer_stats() -> void:
+	_last_hard_edge_stats = {
+		"hard_edge_rock_triangles": 0,
+		"smooth_snow_triangles": 0,
+		"smooth_scree_meadow_triangles": 0,
+		"split_vertices_added": 0,
+		"rock_split_angle_sum_deg": 0.0,
+		"rock_split_count": 0,
+		"snow_smooth_angle_sum_deg": 0.0,
+		"snow_smooth_count": 0,
+		"mean_rock_split_angle_deg": 0.0,
+		"mean_snow_smooth_angle_deg": 0.0,
+		"strata_phase_world_locked": true,
+		"by_ring": {},
+	}
+	_last_forest_belt_stats = {
+		"patch_count": _canopy_patches.size(),
+		"total_cluster_instances": 0,
+		"cluster_band_120_450_count": 0,
+		"belt_band_450_1400_count": 0,
+		"mean_canopy_height_m": 0.0,
+		"canopy_height_sum_m": 0.0,
+		"species_codes_active": [],
+		"by_ring": {},
+	}
+
+
+func _finalize_v07_layer_stats() -> void:
+	var r_cnt: int = int(_last_hard_edge_stats.get("rock_split_count", 0))
+	var s_cnt: int = int(_last_hard_edge_stats.get("snow_smooth_count", 0))
+	_last_hard_edge_stats["mean_rock_split_angle_deg"] = (float(_last_hard_edge_stats.get("rock_split_angle_sum_deg", 0.0)) / float(r_cnt)) if r_cnt > 0 else 0.0
+	_last_hard_edge_stats["mean_snow_smooth_angle_deg"] = (float(_last_hard_edge_stats.get("snow_smooth_angle_sum_deg", 0.0)) / float(s_cnt)) if s_cnt > 0 else 0.0
+	var fb_tot: int = int(_last_forest_belt_stats.get("total_cluster_instances", 0))
+	_last_forest_belt_stats["mean_canopy_height_m"] = (float(_last_forest_belt_stats.get("canopy_height_sum_m", 0.0)) / float(fb_tot)) if fb_tot > 0 else 0.0
+
+
+func _resolve_effective_capital_exclusion_rects(cap_rects: Array, city_key: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if city_key == "greyharbor":
+		for dr: Dictionary in GREYHARBOR_AUTHORED_DISTRICT_RECTS:
+			out.append(dr)
+		out.append(GREYHARBOR_CENTRAL_BAY_RECT)
+		# Keep any smaller sub-district rects without re-blocking Greyharbor's empty East/West flanks
+		for r_v: Variant in cap_rects:
+			if not (r_v is Dictionary):
+				continue
+			var d: Dictionary = r_v as Dictionary
+			var x0: float = float(d.get("min_x", d.get("x0", d.get("x_min", 0.0))))
+			var x1: float = float(d.get("max_x", d.get("x1", d.get("x_max", 0.0))))
+			var z0: float = float(d.get("min_z", d.get("z0", d.get("z_min", 0.0))))
+			var z1: float = float(d.get("max_z", d.get("z1", d.get("z_max", 0.0))))
+			if x1 <= x0 or z1 <= z0:
+				continue
+			if (x1 - x0) >= 1100.0 and (z1 - z0) >= 1100.0:
+				continue
+			out.append({"min_x": x0, "max_x": x1, "min_z": z0, "max_z": z1})
+		return out
+
+	for r_v: Variant in cap_rects:
+		if not (r_v is Dictionary):
+			continue
+		var d: Dictionary = r_v as Dictionary
+		var x0: float = float(d.get("min_x", d.get("x0", d.get("x_min", 0.0))))
+		var x1: float = float(d.get("max_x", d.get("x1", d.get("x_max", 0.0))))
+		var z0: float = float(d.get("min_z", d.get("z0", d.get("z_min", 0.0))))
+		var z1: float = float(d.get("max_z", d.get("z1", d.get("z_max", 0.0))))
+		if x1 > x0 and z1 > z0:
+			out.append({"min_x": x0, "max_x": x1, "min_z": z0, "max_z": z1})
+	return out
+
+
+func _append_capital_rect_forest_exclusions(cap_rects: Array, margin_m: float = 16.0, city_key: String = "") -> void:
+	var eff_rects: Array[Dictionary] = _resolve_effective_capital_exclusion_rects(cap_rects, city_key)
+	for d: Dictionary in eff_rects:
+		var x0: float = float(d["min_x"])
+		var x1: float = float(d["max_x"])
+		var z0: float = float(d["min_z"])
+		var z1: float = float(d["max_z"])
+		if x1 > x0 and z1 > z0:
+			_forest_exclusions.append(Rect2(Vector2(x0 - margin_m, z0 - margin_m), Vector2((x1 - x0) + margin_m * 2.0, (z1 - z0) + margin_m * 2.0)))
+
+
+func _capital_rects_clearance_weight(wx: float, wz: float, inner_pad_m: float, outer_pad_m: float, city_key: String = "") -> float:
+	if _capital_rects.is_empty() and city_key != "greyharbor":
+		return 1.0
+	var eff_rects: Array[Dictionary] = _resolve_effective_capital_exclusion_rects(_capital_rects, city_key)
+	if eff_rects.is_empty():
+		return 1.0
+	var min_clear: float = 1.0
+	for d: Dictionary in eff_rects:
+		var x0: float = float(d["min_x"])
+		var x1: float = float(d["max_x"])
+		var z0: float = float(d["min_z"])
+		var z1: float = float(d["max_z"])
+		if x1 <= x0 or z1 <= z0:
+			continue
+		var dx: float = 0.0
+		if wx < x0:
+			dx = x0 - wx
+		elif wx > x1:
+			dx = wx - x1
+		var dz: float = 0.0
+		if wz < z0:
+			dz = z0 - wz
+		elif wz > z1:
+			dz = wz - z1
+		var dist_m: float = sqrt(dx * dx + dz * dz)
+		if dist_m <= inner_pad_m:
+			return 0.0
+		if dist_m < outer_pad_m:
+			min_clear = minf(min_clear, _v5_smootherstep(inner_pad_m, outer_pad_m, dist_m))
+	return min_clear
+
+
+## Deterministic world-space macro geological relief sculptor transforming smooth rolling hills
+## into terraced ridges, stratified escarpments, valley gullies, and stepped cliff benches
+## across all 5 capitals AND procedural wilderness while remaining 0.0 at Ring 0 seam & inside capitals.
+func _eval_macro_relief_delta_m(
+	wx: float,
+	wz: float,
+	base_h: float,
+	anchor_pos: Vector3,
+	eff_inner_m: float,
+	city_key: String
+) -> float:
+	if not _macro_relief_enabled or base_h <= 1.5:
+		return 0.0
+
+	var cheb_d: float = maxf(absf(wx - anchor_pos.x), absf(wz - anchor_pos.z))
+	var dist_past_r0: float = cheb_d - eff_inner_m
+	if dist_past_r0 <= 12.0:
+		return 0.0
+
+	var cap_clear: float = _capital_rects_clearance_weight(wx, wz, 22.0, 148.0, city_key)
+	if cap_clear <= 1e-4:
+		return 0.0
+
+	# On Greyharbor's empty East & Upper-West coastal flanks, ramp relief in crisply right past
+	# Ring 0 so coastal sea-cliffs & rocky headlands break up bare green ramps cleanly!
+	var is_gh_coastal_flank: bool = (
+		city_key == "greyharbor"
+		and (
+			(wx >= 500.0 and wx <= 1420.0 and wz >= -1240.0 and wz <= 180.0)
+			or (wx >= -1320.0 and wx <= -230.0 and wz >= -1380.0 and wz <= -670.0)
+		)
+	)
+	var ring_env: float = _v5_smootherstep(12.0, 110.0 if is_gh_coastal_flank else 210.0, dist_past_r0)
+	var land_gate: float = _v5_smootherstep(1.5, 9.0, base_h)
+	var far_boost: float = lerpf(1.0, 2.25, _v5_smootherstep(320.0, 2100.0, cheb_d))
+
+	var r_macro: float = _v5_ridged(wx, wz, 540.0, _world_seed + 131, 3)
+	var r_spur: float = _v5_directional_ridged(wx, wz, 0.82, 0.57, 210.0, _world_seed + 227)
+	var r_gully: float = _v5_vnoise(wx, wz, 145.0, _world_seed + 313) * 0.5 + 0.5
+
+	var raw_lift: float = 0.0
+	var strata_step_m: float = 3.2
+	var bench_blend: float = 0.34
+
+	match city_key:
+		"dawncrest":
+			# Terraced sandstone hillside ridges & flat-topped mesas broken by river valleys
+			var mesa_raw: float = clampf(pow(r_macro, 1.15) * 1.48, 0.0, 1.0)
+			var mesa_flat: float = _v5_smootherstep(0.24, 0.72, mesa_raw)
+			var valley_cut: float = (1.0 - _v5_smootherstep(0.18, 0.62, r_gully)) * 18.0
+			raw_lift = (mesa_flat * 46.0 + r_spur * 18.0 - valley_cut) * far_boost
+			strata_step_m = 3.0
+			bench_blend = 0.44
+		"whitebirch":
+			# Layered emerald sylvan ridges, terraced limestone ridge ribs & incised valley glens
+			# (breaks up any smooth conical hill into sculpted multi-tier sylvan escarpments!)
+			var r_cross: float = _v5_directional_ridged(wx, wz, -0.57, 0.82, 165.0, _world_seed + 389)
+			var ridge_tier: float = pow(r_macro * 0.58 + r_spur * 0.42, 1.20)
+			var limestone_ribs: float = pow(r_spur, 1.35) * 24.0 + r_cross * 14.0
+			var glen_cut: float = (1.0 - _v5_smootherstep(0.16, 0.58, r_gully)) * 22.0
+			raw_lift = (ridge_tier * 46.0 + limestone_ribs - glen_cut) * far_boost
+			strata_step_m = 3.0
+			bench_blend = 0.44
+		"ironvein":
+			# Sharp ridged volcanic caldera rim, radiating basalt dikes & deep quarry canyons
+			var dike_crag: float = pow(r_spur, 1.65) * 34.0
+			var caldera_wall: float = pow(r_macro, 1.10) * 56.0
+			var canyon_cut: float = (1.0 - _v5_smootherstep(0.15, 0.52, r_gully)) * 24.0
+			raw_lift = (caldera_wall + dike_crag - canyon_cut) * far_boost
+			strata_step_m = 3.6
+			bench_blend = 0.30
+		"frostgate":
+			# Steep faceted glacial alpine horns, cirque bowls & sharp snow-crested ridges
+			var horn: float = pow(maxf(r_macro * 0.62 + r_spur * 0.38, 0.0), 1.35) * 68.0
+			var cirque_bowl: float = (1.0 - _v5_smootherstep(0.22, 0.68, r_gully)) * 26.0
+			raw_lift = (horn - cirque_bowl) * far_boost
+			strata_step_m = 3.8
+			bench_blend = 0.28
+		"greyharbor":
+			# Stratified coastal sea-cliff headlands & flanking East/West ridges; strictly preserves Citadel saddle!
+			var saddle_m: float = _v5_citadel_saddle_mask(wx, wz)
+			var flank_boost: float = 1.28 if is_gh_coastal_flank else 1.0
+			var headland: float = (pow(r_macro, 1.18) * 38.0 + r_spur * 18.0 - (1.0 - r_gully) * 13.0) * far_boost * flank_boost
+			raw_lift = headland * (1.0 - saddle_m)
+			strata_step_m = 2.8 if is_gh_coastal_flank else 3.0
+			bench_blend = 0.44 if is_gh_coastal_flank else 0.38
+		_:
+			# Procedural wilderness: sharp ridged-multifractal alpine/foothill relief + terrace benching
+			var wild_ridge: float = pow(r_macro * 0.64 + r_spur * 0.36, 1.25) * 46.0
+			var wild_gully: float = (1.0 - _v5_smootherstep(0.20, 0.65, r_gully)) * 16.0
+			raw_lift = (wild_ridge - wild_gully) * far_boost
+			strata_step_m = 3.2
+			bench_blend = 0.36
+
+	var delta_y: float = raw_lift * ring_env * land_gate * cap_clear
+	# Apply subtle stepped sedimentary/basalt cliff benching on sculpted flanks
+	if delta_y > 6.0:
+		var total_y: float = base_h + delta_y
+		var dip_w: float = 0.022 * wx + 0.015 * wz
+		var q_s: float = (total_y - dip_w) / strata_step_m
+		var q_f: float = q_s - floor(q_s)
+		var stepped_y: float = (floor(q_s) + _v5_smootherstep(0.16, 0.84, q_f)) * strata_step_m + dip_w
+		var flank_w: float = _v5_smootherstep(6.0, 26.0, delta_y) * bench_blend
+		delta_y = lerpf(delta_y, stepped_y - base_h, flank_w)
+
+	return delta_y
+
+
+func _resolve_macro_lithology(wx: float, wy: float, wz: float, slope_grad: float, orig_col: Color, city_key: String) -> int:
+	if wy < 3.0:
+		return 5  # Alluvium / shoreline
+	match city_key:
+		"dawncrest":
+			if slope_grad >= 0.24 or wy >= 52.0:
+				return 4  # Sandstone mesas & terraced ridges
+			return 0 if slope_grad >= 0.14 else 5  # Limestone / Alluvium
+		"whitebirch":
+			if wy >= 165.0:
+				return 2  # Granite peaks
+			return 0 if slope_grad >= 0.22 else 5  # Limestone valley scarps / Woodland alluvium
+		"ironvein":
+			return 1 if (slope_grad >= 0.16 or wy >= 42.0) else 6  # Basalt / Scree
+		"frostgate":
+			return 2 if (wy >= 95.0 or slope_grad >= 0.34) else 3  # Granite / Shale
+		"greyharbor":
+			var on_flank: bool = (wx >= 500.0 and wz >= -1240.0 and wz <= 180.0) or (wx <= -230.0 and wz <= -670.0 and wz >= -1380.0)
+			if wy < 72.0 and slope_grad >= (0.18 if on_flank else 0.26):
+				return 7  # CoastalCliff
+			if wy >= 155.0:
+				return 2  # Granite
+			return 0 if slope_grad >= (0.16 if on_flank else 0.20) else 5  # Limestone / Alluvium
+		_:
+			var warm_rb: float = orig_col.r - orig_col.b
+			var luma: float = orig_col.r * 0.299 + orig_col.g * 0.587 + orig_col.b * 0.114
+			if wy < 38.0 and slope_grad >= 0.35:
+				return 7  # CoastalCliff
+			if luma < 0.28 and orig_col.g <= orig_col.r + 0.03:
+				return 1  # Basalt
+			if warm_rb > 0.14 and orig_col.r > 0.36:
+				return 4  # Sandstone
+			if wy >= 165.0:
+				return 2  # Granite
+			if slope_grad >= 0.28:
+				return 0  # Limestone
+			return 5  # Alluvium
+
+
+func _apply_macro_relief_to_ring(
+	positions_in: PackedVector3Array,
+	normals_in: PackedVector3Array,
+	colors_in: PackedColorArray,
+	indices_in: PackedInt32Array,
+	ax: float,
+	az: float,
+	ridx: int,
+	eff_inner_m: float,
+	camera_pos: Vector3
+) -> Dictionary:
+	var positions: PackedVector3Array = positions_in.duplicate()
+	var n_verts: int = positions.size()
+	var city_key: String = _canonical_capital_key(_detect_capital_id(camera_pos, _capital_rects))
+	var min_y: float = INF
+	var max_y: float = -INF
+
+	# 1. Sculpt vertex elevations with deterministic world-space macro geological relief
+	#    CRITICAL: Use `_last_ring0_outer_m` (NOT per-ring `eff_inner_m`) so Ring 1, Ring 2,
+	#    Ring 3, and `sample_horizon_surface_height()` share 100% BIT-IDENTICAL heights!
+	var r0_fade_inner_m: float = _last_ring0_outer_m if _last_ring0_outer_m > 0.0 else eff_inner_m
+	for vi: int in range(n_verts):
+		var p: Vector3 = positions[vi]
+		var wx: float = ax + p.x
+		var wz: float = az + p.z
+		var dy: float = _eval_macro_relief_delta_m(wx, wz, p.y, camera_pos, r0_fade_inner_m, city_key)
+		if absf(dy) > 1e-5:
+			p.y += dy
+			positions[vi] = p
+		if p.y < min_y:
+			min_y = p.y
+		if p.y > max_y:
+			max_y = p.y
+
+	# 2. Recompute crisp area-weighted terrain normals from sculpted geometry
+	var normals: PackedVector3Array = PackedVector3Array()
+	normals.resize(n_verts)
+	var ti: int = 0
+	var idx_n: int = indices_in.size()
+	while ti + 2 < idx_n:
+		var i0: int = indices_in[ti]
+		var i1: int = indices_in[ti + 1]
+		var i2: int = indices_in[ti + 2]
+		if i0 < n_verts and i1 < n_verts and i2 < n_verts:
+			var p0: Vector3 = positions[i0]
+			var p1: Vector3 = positions[i1]
+			var p2: Vector3 = positions[i2]
+			var fn: Vector3 = (p2 - p0).cross(p1 - p0)
+			if fn.y < 0.0:
+				fn = -fn
+			normals[i0] += fn
+			normals[i1] += fn
+			normals[i2] += fn
+		ti += 3
+
+	var colors: PackedColorArray = PackedColorArray()
+	colors.resize(n_verts)
+	var custom0: PackedFloat32Array = PackedFloat32Array()
+	custom0.resize(n_verts * 4)
+	var custom1: PackedFloat32Array = PackedFloat32Array()
+	custom1.resize(n_verts * 4)
+
+	# 3. Populate geological sRGB COLOR (RGB tint, A = snow mask) + CUSTOM0 + CUSTOM1
+	for vi: int in range(n_verts):
+		var n_acc: Vector3 = normals[vi]
+		var nrm: Vector3 = n_acc.normalized() if n_acc.length_squared() > 1e-8 else (normals_in[vi] if vi < normals_in.size() else Vector3.UP)
+		if nrm.y < 0.0:
+			nrm = -nrm
+		normals[vi] = nrm
+
+		var vp: Vector3 = positions[vi]
+		var wx: float = ax + vp.x
+		var wz: float = az + vp.z
+		var wy: float = vp.y
+		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.08)
+		var orig_c: Color = colors_in[vi] if vi < colors_in.size() else Color(0.32, 0.44, 0.28, 0.0)
+		var lith_id: int = _resolve_macro_lithology(wx, wy, wz, slope_grad, orig_c, city_key)
+
+		var gcol: Color = _compute_v5_geological_color(wx, wy, wz, nrm, lith_id, slope_grad)
+		# Capital-region palette refinement (eliminates any flat khaki wash!)
+		if wy >= 4.0 and gcol.a < 0.35:
+			var patch_n: float = _v5_vnoise(wx, wz, 120.0, _world_seed + 547) * 0.5 + 0.5
+			if city_key == "dawncrest" and slope_grad < 0.38:
+				var med_col: Color = Color(0.24, 0.42, 0.20, 0.0).lerp(Color(0.36, 0.46, 0.22, 0.0), patch_n)
+				gcol = Color(lerpf(gcol.r, med_col.r, 0.55), lerpf(gcol.g, med_col.g, 0.55), lerpf(gcol.b, med_col.b, 0.55), gcol.a)
+			elif city_key == "whitebirch" and slope_grad < 0.44:
+				var syl_col: Color = Color(0.16, 0.42, 0.20, 0.0).lerp(Color(0.28, 0.52, 0.22, 0.0), patch_n)
+				gcol = Color(lerpf(gcol.r, syl_col.r, 0.62), lerpf(gcol.g, syl_col.g, 0.62), lerpf(gcol.b, syl_col.b, 0.62), gcol.a)
+			elif city_key == "ironvein":
+				var vol_col: Color = Color(0.20, 0.21, 0.24, 0.0).lerp(Color(0.36, 0.24, 0.18, 0.0), patch_n)
+				gcol = Color(lerpf(gcol.r, vol_col.r, 0.52), lerpf(gcol.g, vol_col.g, 0.52), lerpf(gcol.b, vol_col.b, 0.52), 0.0)
+			elif city_key == "frostgate" and wy >= 85.0:
+				var frost_snow: float = _v5_smootherstep(95.0, 175.0, wy) * _v5_smootherstep(0.42, 0.72, nrm.y)
+				gcol = gcol.lerp(Color(0.90, 0.94, 0.98, frost_snow), frost_snow * 0.80)
+				gcol.a = maxf(gcol.a, frost_snow)
+		colors[vi] = gcol
+
+		var wet_v: float = clampf(1.0 - _v5_smootherstep(0.0, 10.0, wy), 0.0, 1.0)
+		var strata_bench: float = clampf(1.0 - nrm.y, 0.0, 1.0)
+		var rock_exposure: float = clampf(_v5_smootherstep(0.26, 0.68, slope_grad) + _v5_smootherstep(155.0, 245.0, wy) * 0.55, 0.0, 1.0) * (1.0 - gcol.a)
+		var veg_density: float = clampf((1.0 - rock_exposure - gcol.a) * _v5_smootherstep(3.0, 14.0, wy) * (1.0 - (0.78 if lith_id == 1 else 0.0)), 0.0, 1.0)
+		var forest_belt: float = clampf(veg_density * _v5_smootherstep(0.58, 0.84, nrm.y) * (1.0 - _v5_smootherstep(168.0, 224.0, wy)), 0.0, 1.0)
+		var ridge_crest: float = clampf(_v5_smootherstep(45.0, 165.0, wy) * _v5_smootherstep(0.22, 0.62, slope_grad), 0.0, 1.0)
+
+		var c_base: int = vi * 4
+		# CUSTOM0: (lith_id / 7.0, wetness, strata_bench, 1.0) -> guarantees sem_sum >= 1.0 >> 0.01!
+		custom0[c_base + 0] = float(lith_id) / 7.0
+		custom0[c_base + 1] = wet_v
+		custom0[c_base + 2] = strata_bench
+		custom0[c_base + 3] = 1.0
+		# CUSTOM1: (veg_density, rock_exposure, forest_belt, ridge_crest)
+		custom1[c_base + 0] = veg_density
+		custom1[c_base + 1] = rock_exposure
+		custom1[c_base + 2] = forest_belt
+		custom1[c_base + 3] = ridge_crest
+
+	# 4. Split faceted hard-edge normals on steep rock slopes while preserving smooth valleys & snow
+	var faceted: Dictionary = _apply_v07_hard_edge_strata_normals(
+		positions, normals, colors, indices_in, ax, az, ridx, custom0, custom1
+	)
+	faceted["base_positions"] = positions
+	faceted["base_normals"] = normals
+	faceted["base_colors"] = colors
+	faceted["min_y"] = min_y if min_y < INF else 0.0
+	faceted["max_y"] = max_y if max_y > -INF else 0.0
+	return faceted

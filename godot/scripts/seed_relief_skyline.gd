@@ -53,6 +53,9 @@ var _total_horizon_tris: int = 0
 var _horizon_water_tris: int = 0
 var _horizon_tris_by_ring: Dictionary = {"ring_1": 0, "ring_2": 0, "ring_3": 0}
 var _total_scene_tris: int = 0
+var _outer_ring_backdrop_tris: int = 0
+var _outer_ring_backdrop_flora_instances: int = 0
+var _has_outer_ring_backdrop: bool = false
 
 # Static zero-leak atmospheric material & shader-uniform caches (strictly WeakRef + plain data;
 # NEVER strong Node/Resource refs -> 0 orphan leaks). Eliminates repeated O(27,443) scene walks.
@@ -1119,6 +1122,8 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 	var mid_visible_bins: int = 0
 	var far_visible_bins: int = 0
 	var city_visible_bins: int = 0
+	var outer_backdrop_visible_bins: int = 0
+	var outer_backdrop_peak_elev: float = -90.0
 
 	for b: int in range(azimuth_bins):
 		var frac: float = (float(b) + 0.5) / float(azimuth_bins)
@@ -1135,6 +1140,7 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 		var m_el: float = float(prof["mid_elev_deg"])
 		var f_el: float = float(prof["far_elev_deg"])
 		var c_el: float = float(prof["city_elev_deg"])
+		var ob_el: float = float(prof["outer_backdrop_elev_deg"])
 
 		if hz_hit:
 			any_horizon_hit = true
@@ -1165,6 +1171,10 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 				far_visible_bins += 1
 		if bool(prof["city_hit"]) and c_el > 1.0:
 			city_visible_bins += 1
+		if bool(prof["outer_backdrop_hit"]):
+			outer_backdrop_peak_elev = maxf(outer_backdrop_peak_elev, ob_el)
+			if ob_el >= -12.0:
+				outer_backdrop_visible_bins += 1
 
 		bins_out.append({
 			"az_offset_deg": _r2(az_off),
@@ -1208,6 +1218,7 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 	var saddle_deg: float = maxf(float(l18_bg["max_elev_deg"]), float(l20_bg["max_elev_deg"]))
 	var saddle_max_y: float = maxf(float(l18_bg["max_y_m"]), float(l20_bg["max_y_m"]))
 
+	var outer_ring_backdrop_coverage_pct: float = _r2(100.0 * float(outer_backdrop_visible_bins) / float(maxi(azimuth_bins, 1)))
 	var elapsed_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
 	return {
 		"ok": any_horizon_hit and _total_horizon_tris > 0,
@@ -1229,6 +1240,7 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 			"mid": mid_visible_bins,
 			"far": far_visible_bins,
 			"city": city_visible_bins,
+			"outer_ring_backdrop": outer_backdrop_visible_bins,
 		},
 		"horizon_occludes_l18_pct": _r2(float(l18_occ["horizon_occlusion_pct"])),
 		"horizon_ring1_occludes_l18_pct": _r2(float(l18_occ["ring1_occlusion_pct"])),
@@ -1244,6 +1256,11 @@ func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
 		"horizon_water_tris": _horizon_water_tris,
 		"horizon_tris_by_ring": _horizon_tris_by_ring.duplicate(true),
 		"total_scene_tris": _total_scene_tris,
+		"outer_ring_backdrop_tris": _outer_ring_backdrop_tris,
+		"outer_ring_backdrop_coverage_pct": outer_ring_backdrop_coverage_pct,
+		"has_outer_ring_backdrop": _has_outer_ring_backdrop,
+		"outer_ring_backdrop_flora_instances": _outer_ring_backdrop_flora_instances,
+		"outer_ring_backdrop_peak_elev_deg": _r2(outer_backdrop_peak_elev),
 		"skyline_bins": bins_out,
 		"elapsed_ms": _r2(elapsed_ms),
 	}
@@ -1257,6 +1274,9 @@ func _reset() -> void:
 	_horizon_water_tris = 0
 	_horizon_tris_by_ring = {"ring_1": 0, "ring_2": 0, "ring_3": 0}
 	_total_scene_tris = 0
+	_outer_ring_backdrop_tris = 0
+	_outer_ring_backdrop_flora_instances = 0
+	_has_outer_ring_backdrop = false
 
 
 # ------------------------------------------------------------------------------
@@ -1268,7 +1288,8 @@ func _extract_scene_meshes(
 	parent_visible: bool,
 	anc_cat: int,
 	anc_ring: int,
-	anc_lm: String
+	anc_lm: String,
+	anc_outer_backdrop: bool = false
 ) -> void:
 	var nname: String = str(node.name)
 	if SKIP_SUBTREE_NAMES.has(nname):
@@ -1282,21 +1303,36 @@ func _extract_scene_meshes(
 	if not is_vis:
 		return
 
+	var cur_outer_backdrop: bool = (
+		anc_outer_backdrop
+		or nname.begins_with("CapitalOuterRingBackdrop")
+		or bool(node.get_meta("is_capital_outer_ring_backdrop", false))
+	)
+	if cur_outer_backdrop:
+		_has_outer_ring_backdrop = true
+
 	var cur_lm: String = anc_lm
 	if cur_lm.is_empty():
 		cur_lm = _parse_landmark_id(node, nname)
 
-	var cur_ring: int = anc_ring
-	if cur_ring == 0:
+	var cur_ring: int = 0 if cur_outer_backdrop else anc_ring
+	if not cur_outer_backdrop and cur_ring == 0:
 		cur_ring = _parse_ring_index(node, nname)
 
-	var cur_cat: int = _classify_node(node, nname, anc_cat, cur_lm)
+	var cur_cat: int = _classify_node(node, nname, anc_cat, cur_lm, cur_outer_backdrop)
 
-	if node is MeshInstance3D:
-		_record_mesh_instance(node as MeshInstance3D, cur_cat, cur_ring, cur_lm)
+	if node is MultiMeshInstance3D:
+		# Skip MultiMeshInstance3D triangle unpacking (e.g. OuterRingCanopyMultiMesh / AccentFlora)
+		# without allocating any Nodes or RIDs; only tally instance count when in outer-ring backdrop.
+		if cur_outer_backdrop:
+			var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+			if mmi.multimesh != null:
+				_outer_ring_backdrop_flora_instances += mmi.multimesh.instance_count
+	elif node is MeshInstance3D:
+		_record_mesh_instance(node as MeshInstance3D, cur_cat, cur_ring, cur_lm, cur_outer_backdrop)
 
 	for ch: Node in node.get_children():
-		_extract_scene_meshes(ch, is_vis, cur_cat, cur_ring, cur_lm)
+		_extract_scene_meshes(ch, is_vis, cur_cat, cur_ring, cur_lm, cur_outer_backdrop)
 
 
 func _parse_landmark_id(node: Node, nname: String) -> String:
@@ -1323,19 +1359,24 @@ func _parse_ring_index(node: Node, nname: String) -> int:
 	return 0
 
 
-func _classify_node(node: Node, nname: String, anc_cat: int, cur_lm: String) -> int:
+func _classify_node(node: Node, nname: String, anc_cat: int, cur_lm: String, is_outer_backdrop: bool = false) -> int:
 	if node.has_meta("relief_category"):
 		var ex: String = str(node.get_meta("relief_category", "")).to_lower()
 		if ex == "horizon":
 			return CAT_HORIZON
 		if ex == "terrain":
 			return CAT_TERRAIN
-		if ex == "landmark":
+		if ex == "landmark" or ex == "outer_ring_landmark":
 			return CAT_LANDMARK
-		if ex in ["building", "city_slab", "plinth"]:
+		if ex in ["city", "building", "city_slab", "plinth", "outer_ring_backdrop"]:
 			return CAT_CITY
 		if ex == "hydro":
 			return CAT_OTHER
+
+	if is_outer_backdrop or nname.begins_with("CapitalOuterRingBackdrop"):
+		if nname in ["OuterRingRoofAndTrimMesh", "OuterRingEmissiveAccentsMesh"]:
+			return CAT_LANDMARK
+		return CAT_CITY
 
 	var low: String = nname.to_lower()
 	if low.contains("water") or low.contains("baywater"):
@@ -1360,12 +1401,12 @@ func _is_water_mesh(mi: MeshInstance3D) -> bool:
 	return false
 
 
-func _record_mesh_instance(mi: MeshInstance3D, cat: int, ring_idx: int, lm_id: String) -> void:
+func _record_mesh_instance(mi: MeshInstance3D, cat: int, ring_idx: int, lm_id: String, is_outer_backdrop: bool = false) -> void:
 	if mi.mesh == null:
 		return
 
 	var tris: PackedVector3Array = PackedVector3Array()
-	var xf: Transform3D = mi.global_transform
+	var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
 	var min_p: Vector3 = Vector3(INF, INF, INF)
 	var max_p: Vector3 = Vector3(-INF, -INF, -INF)
 
@@ -1398,7 +1439,9 @@ func _record_mesh_instance(mi: MeshInstance3D, cat: int, ring_idx: int, lm_id: S
 		return
 
 	_total_scene_tris += tri_count
-	if cat == CAT_HORIZON:
+	if is_outer_backdrop:
+		_outer_ring_backdrop_tris += tri_count
+	elif cat == CAT_HORIZON:
 		_total_horizon_tris += tri_count
 		if ring_idx >= 1 and ring_idx <= 3:
 			var rkey: String = "ring_%d" % ring_idx
@@ -1412,6 +1455,7 @@ func _record_mesh_instance(mi: MeshInstance3D, cat: int, ring_idx: int, lm_id: S
 		"category": cat,
 		"ring_index": ring_idx,
 		"landmark_id": lm_id,
+		"is_outer_ring_backdrop": is_outer_backdrop,
 		"tris": tris,
 		"tri_count": tri_count,
 		"world_aabb": world_aabb,
@@ -1568,9 +1612,12 @@ func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> 
 	var far_best_el: float = -90.0
 	var city_hit: bool = false
 	var city_best_el: float = -90.0
+	var ob_hit: bool = false
+	var ob_best_el: float = -90.0
 
 	for entry: Dictionary in _entries:
 		var cat: int = int(entry["category"])
+		var is_ob: bool = bool(entry.get("is_outer_ring_backdrop", false))
 		var waabb: AABB = entry["world_aabb"] as AABB
 		var tr: Vector2 = _ray2d_aabb_xz(
 			cam_pos.x, cam_pos.z, ux, uz,
@@ -1644,6 +1691,10 @@ func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> 
 						city_hit = true
 						if el_deg > city_best_el:
 							city_best_el = el_deg
+					if is_ob:
+						ob_hit = true
+						if el_deg > ob_best_el:
+							ob_best_el = el_deg
 
 			if t_max_x < t_max_z:
 				t_cur = t_max_x
@@ -1670,6 +1721,8 @@ func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> 
 		"far_elev_deg": far_best_el,
 		"city_hit": city_hit,
 		"city_elev_deg": city_best_el,
+		"outer_backdrop_hit": ob_hit,
+		"outer_backdrop_elev_deg": ob_best_el,
 	}
 
 

@@ -68,12 +68,12 @@ float seed_eval_strata_riser_mask(vec3 world_pos, float fault_offset_m, float be
 }
 
 // V5-12: Continuous macro horizon depth-tier weight in [0.0, 3.0] mapping the 3 layered
-// silhouette bands (Ring 1 near headlands 256..640 m, Ring 2 mid ranges & forest belts
-// 640..1600 m, Ring 3 far cordillera 1600..4500 m) without baking fog into surface ALBEDO.
+// silhouette bands (Ring 1 near headlands 220..620 m, Ring 2 mid ranges & forest belts
+// 620..1580 m, Ring 3 far cordillera 1580..4100 m) without baking fog into surface ALBEDO.
 float seed_eval_horizon_depth_layer(float cam_dist_m) {
-	float b1 = smoothstep(240.0, 640.0, cam_dist_m);
-	float b2 = smoothstep(640.0, 1600.0, cam_dist_m);
-	float b3 = smoothstep(1600.0, 4200.0, cam_dist_m);
+	float b1 = smoothstep(220.0, 620.0, cam_dist_m);
+	float b2 = smoothstep(620.0, 1580.0, cam_dist_m);
+	float b3 = smoothstep(1580.0, 4100.0, cam_dist_m);
 	return clamp(b1 + b2 + b3, 0.0, 3.0);
 }
 
@@ -90,30 +90,40 @@ vec3 seed_eval_horizon_strata_and_forest_separation(
 	float cam_dist_m
 ) {
 	vec3 n = (length(world_normal) > 1e-4) ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
-	float steep_w = 1.0 - smoothstep(0.46, 0.82, n.y);
+	float steep_w = 1.0 - smoothstep(0.46, 0.84, n.y);
 
-	// Distance-stabilized bedding strata contrast: stays crisp across 250..2600 m and
+	// Distance-stabilized bedding strata contrast: stays crisp across 220..2600 m and
 	// smoothly transitions into broad macro bed bands beyond 2600 m to prevent aliasing.
-	float strata_dist_w = 1.0 - smoothstep(1900.0, 3800.0, cam_dist_m);
+	float strata_dist_w = 1.0 - smoothstep(1850.0, 3800.0, cam_dist_m);
+	float fine_phase = seed_eval_world_strata_phase(world_pos, fault_offset_m, bed_thickness_m);
 	float fine_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, bed_thickness_m);
 	float macro_riser = seed_eval_strata_riser_mask(world_pos, fault_offset_m, clamp(bed_thickness_m * 1.65, 2.5, 5.0));
 	float strata_riser = mix(macro_riser, fine_riser, strata_dist_w) * steep_w;
+	float strata_tread = smoothstep(0.08, 0.34, fine_phase) * (1.0 - smoothstep(0.46, 0.64, fine_phase)) * steep_w * strata_dist_w;
 
-	// Undercut bedding risers darken rock ledges subtly; gentle shelves preserve sunlit read.
-	float strata_tone = mix(1.0, 0.78, strata_riser);
+	// Undercut bedding risers darken rock ledges; sunlit horizontal shelf treads lift cleanly.
+	float strata_tone = mix(1.0, 0.72, strata_riser) * (1.0 + 0.08 * strata_tread);
 	vec3 col = base_albedo * strata_tone;
 
 	// Preserve forest-belt vs exposed-rock tonal separation on mid-distance slopes
 	// (deep canopy value contrast against lighter bedrock strata and ridge crests).
-	float veg_w = clamp(forest_belt_mask, 0.0, 1.0) * (1.0 - steep_w * 0.75);
-	float alt_belt = smoothstep(45.0, 175.0, world_pos.y);
-	vec3 forest_deep_tint = mix(vec3(0.92, 0.99, 0.88), vec3(0.84, 0.94, 0.90), alt_belt);
-	col = mix(col, col * forest_deep_tint, veg_w * 0.42);
+	float veg_w = clamp(forest_belt_mask, 0.0, 1.0) * (1.0 - steep_w * 0.72);
+	float alt_belt = smoothstep(42.0, 178.0, world_pos.y);
+	vec3 forest_deep_tint = mix(vec3(0.88, 0.99, 0.85), vec3(0.78, 0.92, 0.88), alt_belt);
+	col = mix(col, col * forest_deep_tint, veg_w * 0.48);
 
-	// Subtle ridge-crest shoulder separation between stacked mountain chains (pure geometry/normal cue).
-	float layer_t = seed_eval_horizon_depth_layer(cam_dist_m) * (1.0 / 3.0);
-	float ridge_graze = pow(1.0 - clamp(n.y, 0.0, 1.0), 1.6) * smoothstep(110.0, 260.0, world_pos.y);
-	col *= mix(1.0, 0.94, ridge_graze * 0.25 * (1.0 - layer_t * 0.4));
+	// 3-plane surface-chroma depth separation (near warm crisp -> mid deep forest/strata ->
+	// far cool slate ridge crests) using pure surface-normal modulation without fog washout.
+	float depth_tier = seed_eval_horizon_depth_layer(cam_dist_m);
+	float near_w = 1.0 - smoothstep(0.35, 1.15, depth_tier);
+	float far_w = smoothstep(1.65, 2.75, depth_tier);
+	vec3 plane_grade = mix(vec3(1.0), vec3(1.03, 1.01, 0.97), near_w * 0.65);
+	plane_grade = mix(plane_grade, vec3(0.92, 0.96, 1.04), far_w * 0.55);
+	col *= plane_grade;
+
+	// Crisp ridge-crest shoulder separation between stacked mountain chains (pure geometry cue).
+	float ridge_graze = pow(1.0 - clamp(n.y, 0.0, 1.0), 1.55) * smoothstep(95.0, 250.0, world_pos.y);
+	col *= mix(1.0, 0.91, ridge_graze * 0.32 * (1.0 - far_w * 0.35));
 
 	return clamp(col, vec3(0.010), vec3(0.98));
 }

@@ -173,10 +173,11 @@ void fragment() {
 		+ deep_wood_cue * 0.26 - warm_steppe_cue * 0.18;
 	float canopy_density = smoothstep(0.24, 0.60, canopy_signal);
 
-	// Geological strata on non-volcanic steep walls (softened & spur-broken; suppressed on volcanic cones
-	// so volcanoes read as sweeping radial basalt dikes & scoria chutes, ZERO horizontal contour rings!).
-	float steep_strata = (1.0 - smoothstep(0.42, 0.78, geom_n.y)) * smoothstep(2.0, 18.0, world_p.y);
-	float strata_suppress = (1.0 - w_basalt * 0.90) * (0.35 + 0.65 * spur);
+	// Geological strata on non-volcanic moderate-to-steep walls (geom_n.y < 0.84 reveals
+	// stepped rocky outcrops & 2-4m sedimentary/limestone benches; suppressed on volcanic cones
+	// so volcanoes read as sweeping radial basalt dikes & scoria chutes, ZERO horizontal rings!).
+	float steep_strata = (1.0 - smoothstep(0.44, 0.84, geom_n.y)) * smoothstep(2.0, 14.0, world_p.y);
+	float strata_suppress = (1.0 - w_basalt * 0.90) * (0.42 + 0.58 * spur);
 	float bed_thick_m = clamp(
 		strata_band_m * (
 			w_basalt * 1.12
@@ -202,28 +203,32 @@ void fragment() {
 	float macro_bed_hash = seed_strata_hash21(vec2(floor(strata_coord * 0.25), floor(basin * 3.0) + 7.0));
 	float band_id_tone = mix(macro_bed_hash, bed_hash, 0.35 + 0.65 * strata_aa);
 
-	// Stepped riser & tread profile (softened & suppressed on volcanic rock).
+	// Stepped riser & tread profile with voxel-bench quantization (suppressed on volcanic rock).
 	float world_riser = seed_eval_strata_riser_mask(world_p, 0.0, bed_thick_m);
-	float bed_riser = smoothstep(0.62, 0.86, bed_phase) * (1.0 - smoothstep(0.94, 1.0, bed_phase));
-	float strata_riser = mix(world_riser, bed_riser, 0.65) * strata_aa * steep_strata * strata_suppress;
-	float strata_step_height = (smoothstep(0.58, 0.88, bed_phase) * 0.85 + 0.15 * bed_hash) * strata_aa * strata_suppress;
+	float bed_riser = smoothstep(0.58, 0.86, bed_phase) * (1.0 - smoothstep(0.94, 1.0, bed_phase));
+	float strata_riser = mix(world_riser, bed_riser, 0.62) * strata_aa * steep_strata * strata_suppress;
+	float strata_step_height = (smoothstep(0.54, 0.86, bed_phase) * 0.84 + 0.16 * bed_hash) * strata_aa * strata_suppress;
+	float micro_bench = floor(clamp(spur * 4.0 + gully * 1.5, 0.0, 5.0)) * 0.20;
 
 	float sem_veg = clamp(v_custom1.x + v_custom1.z * 0.85, 0.0, 1.0);
-	float non_rock_veg_cue = smoothstep(0.035, 0.125, raw_srgb.g - raw_srgb.b)
-		* (1.0 - smoothstep(0.055, 0.135, raw_srgb.r - raw_srgb.g));
-	float veg_weight = mix(green_cue, min(sem_veg, non_rock_veg_cue), has_sem);
+	float sem_rock_exp = clamp(v_custom1.y, 0.0, 1.0) * has_sem;
+	float sem_ridge_crest = clamp(v_custom1.w, 0.0, 1.0) * has_sem;
+	float non_rock_veg_cue = smoothstep(0.030, 0.120, raw_srgb.g - raw_srgb.b)
+		* (1.0 - smoothstep(0.065, 0.145, raw_srgb.r - raw_srgb.g));
+	float veg_weight = mix(green_cue, max(min(sem_veg, non_rock_veg_cue), sem_veg * 0.55 * (1.0 - sem_rock_exp)), has_sem);
 	float treeline_m = 218.0 + 38.0 * (basin - 0.5) - w_basalt * 68.0;
 	float piedmont_band = smoothstep(3.5, 16.0, world_p.y)
 		* (1.0 - smoothstep(treeline_m - 52.0, treeline_m + 14.0, world_p.y))
-		* smoothstep(0.46, 0.78, geom_n.y);
+		* smoothstep(0.46, 0.80, geom_n.y);
 	float wood_mask = clamp(veg_weight * piedmont_band * (1.0 - w_basalt * 0.78) * (1.0 - road_cue * 0.95), 0.0, 1.0);
-	float canopy_relief = wood_mask * canopy_density * (2.85 * crown_dapple + 1.55 * stand_mid);
+	float canopy_relief = wood_mask * canopy_density * (3.05 * crown_dapple + 1.65 * stand_mid);
 
-	// Combined angular crag facets + very subtle strata hint + lush lumpy woodland canopy relief field.
-	float relief = 6.8 * spur * spur
-		+ 2.05 * gully
-		+ 0.45 * detail * fine
-		+ 0.10 * strata_step_height * steep_strata * clamp(strata_contrast, 0.0, 1.5)
+	// Combined angular crag facets + stepped strata benches + lush lumpy woodland canopy relief field.
+	float relief = 7.4 * spur * spur
+		+ 2.35 * gully
+		+ 1.15 * micro_bench * steep_strata
+		+ 0.52 * detail * fine
+		+ 0.42 * strata_step_height * steep_strata * clamp(strata_contrast, 0.0, 1.5)
 		+ canopy_relief;
 
 	vec3 dx = dFdx(world_p);
@@ -232,8 +237,8 @@ void fragment() {
 	vec3 r2 = cross(geom_n, dx);
 	float det = dot(dx, r1);
 	vec3 grad = (r1 * dFdx(relief) + r2 * dFdy(relief)) * sign(det) / max(abs(det), 0.00001);
-	grad /= max(1.0, length(grad) * 1.55);
-	float normal_gain = max(0.20 + 0.80 * steep_strata, wood_mask * canopy_density * 0.72);
+	grad /= max(1.0, length(grad) * 1.45);
+	float normal_gain = max(0.24 + 0.84 * steep_strata, wood_mask * canopy_density * 0.76);
 	vec3 n = normalize(geom_n - grad * crag_normal_strength * normal_gain);
 
 	// Distinct 7-family geological linear-space rock palettes.
@@ -283,52 +288,77 @@ void fragment() {
 		+ scree_rock * (w_scree + w_alluvium * 0.5)
 		+ coastal_rock * (w_coastal + w_alluvium * 0.5);
 
-	// Subtle non-volcanic strata shelf accent (ZERO harsh horizontal pinstripes).
-	float strata_shade = mix(1.0, 0.94, strata_riser * clamp(strata_contrast, 0.0, 1.5));
-	float strata_ledge_hi = smoothstep(0.12, 0.45, bed_phase) * (1.0 - smoothstep(0.55, 0.72, bed_phase))
+	// Sculpted non-volcanic strata shelf shading & sunlit bench cap contrast.
+	float strata_shade = mix(1.0, 0.80, strata_riser * clamp(strata_contrast, 0.0, 1.5));
+	float strata_ledge_hi = smoothstep(0.10, 0.40, bed_phase) * (1.0 - smoothstep(0.52, 0.70, bed_phase))
 		* strata_aa * steep_strata * strata_suppress;
-	lith_rock *= strata_shade * (1.0 + 0.04 * strata_ledge_hi * clamp(strata_contrast, 0.0, 1.5));
+	lith_rock *= strata_shade * (1.0 + 0.11 * strata_ledge_hi * clamp(strata_contrast, 0.0, 1.5));
 
-	// Rich multi-biome conifer / broadleaf woodland canopies contrasting vividly with sunlit meadows,
-	// golden highland steppe glades, and rocky sloped outcrops (ZERO flat pale-green blanket!).
-	float elev_conifer = smoothstep(48.0, 142.0, world_p.y + (basin - 0.5) * 42.0);
-	vec3 conifer_deep = vec3(0.009, 0.032, 0.017);
-	vec3 conifer_mid = vec3(0.016, 0.058, 0.022);
-	vec3 broadleaf_emerald = vec3(0.024, 0.082, 0.018);
-	vec3 broadleaf_sun = vec3(0.056, 0.122, 0.024);
-	vec3 meadow_lush = vec3(0.092, 0.148, 0.034);
-	vec3 meadow_golden = vec3(0.205, 0.172, 0.048);
+	// Rich multi-biome woodland canopies (valley meadows -> emerald broadleaf -> deep pine conifer ->
+	// Mediterranean olive/cypress hillside groves -> subalpine heather) with zero flat khaki wash!
+	float elev_conifer = smoothstep(46.0, 138.0, world_p.y + (basin - 0.5) * 42.0);
+	float subalpine_t = smoothstep(145.0, 215.0, world_p.y + (spur - 0.5) * 28.0);
+	float med_warm_t = clamp(w_sandstone * 0.75 + warm_steppe_cue * 0.65, 0.0, 1.0);
+	vec3 conifer_deep = vec3(0.008, 0.030, 0.018);
+	vec3 conifer_mid = vec3(0.015, 0.056, 0.023);
+	vec3 broadleaf_emerald = vec3(0.021, 0.084, 0.019);
+	vec3 broadleaf_sun = vec3(0.054, 0.128, 0.024);
+	vec3 med_olive = vec3(0.044, 0.072, 0.022);
+	vec3 med_cypress = vec3(0.016, 0.042, 0.018);
+	vec3 meadow_lush = vec3(0.082, 0.148, 0.034);
+	vec3 meadow_golden = vec3(0.192, 0.158, 0.044);
+	vec3 subalpine_heather = vec3(0.086, 0.078, 0.056);
 
 	vec3 broadleaf_col = mix(broadleaf_emerald, broadleaf_sun, smoothstep(0.42, 0.85, crown_dapple));
+	vec3 med_grove_col = mix(med_cypress, med_olive, smoothstep(0.32, 0.78, crown_dapple));
+	vec3 base_tree_col = mix(broadleaf_col, med_grove_col, med_warm_t * 0.78);
 	vec3 canopy_col = mix(
-		mix(broadleaf_col, conifer_mid, elev_conifer),
+		mix(base_tree_col, conifer_mid, elev_conifer),
 		conifer_deep,
-		clamp(0.26 + 0.56 * (1.0 - crown_dapple) + 0.22 * elev_conifer, 0.0, 1.0)
+		clamp(0.26 + 0.54 * (1.0 - crown_dapple) + 0.24 * elev_conifer, 0.0, 1.0)
 	);
-	float steppe_mix = clamp(warm_steppe_cue * 0.80 + smoothstep(0.52, 0.84, 1.0 - biome_tapestry) * 0.48, 0.0, 1.0);
+	float steppe_mix = clamp(warm_steppe_cue * 0.76 + smoothstep(0.54, 0.84, 1.0 - biome_tapestry) * 0.42, 0.0, 1.0);
 	vec3 clearing_col = mix(meadow_lush, meadow_golden, steppe_mix) * (0.82 + 0.30 * stand_mid);
+	clearing_col = mix(clearing_col, subalpine_heather, subalpine_t * 0.62);
 	vec3 piedmont_col = mix(clearing_col, canopy_col * (0.76 + 0.38 * crown_dapple), canopy_density);
 	// Preserve authored vertex biome tint nuance while driving vivid canopy/clearing contrast
-	piedmont_col = mix(piedmont_col, soil_lin * mix(0.74, 1.16, crown_dapple), 0.18);
+	piedmont_col = mix(piedmont_col, soil_lin * mix(0.74, 1.16, crown_dapple), 0.16);
 
 	// Exposed rocky limestone/basalt/granite outcrops strictly on ACTUAL sloped ridges (NEVER flat plains!).
-	float ridge_outcrop = smoothstep(0.58, 0.84, spur)
-		* smoothstep(0.08, 0.30, 1.0 - geom_n.y)
-		* smoothstep(24.0, 82.0, world_p.y)
-		* (1.0 - road_cue);
+	float ridge_outcrop = clamp(
+		smoothstep(0.54, 0.82, spur)
+		* smoothstep(0.07, 0.28, 1.0 - geom_n.y)
+		* smoothstep(20.0, 76.0, world_p.y)
+		+ sem_ridge_crest * 0.45 * smoothstep(0.06, 0.26, 1.0 - geom_n.y),
+		0.0,
+		1.0
+	) * (1.0 - road_cue);
 
 	// Blend geological bedrock with soil/alluvium, rocky ridge outcrops, and woodland belts.
 	float rock_blend = clamp(
-		steep_strata * 0.88
-		+ ridge_outcrop * 0.62
+		steep_strata * 0.90
+		+ ridge_outcrop * 0.68
+		+ sem_rock_exp * 0.42 * (1.0 - smoothstep(0.86, 0.96, geom_n.y))
 		+ smoothstep(145.0, 245.0, world_p.y) * 0.52
 		+ w_basalt * 0.56
-		+ w_sandstone * 0.38,
+		+ w_sandstone * 0.44,
 		0.0,
 		1.0
 	);
 	vec3 surface = mix(soil_lin, lith_rock, rock_blend);
-	surface = mix(surface, piedmont_col, wood_mask * (1.0 - ridge_outcrop * 0.68) * 0.90);
+	surface = mix(surface, piedmont_col, wood_mask * (1.0 - ridge_outcrop * 0.70) * 0.90);
+
+	// Stacked ridge depth separation & geological strata accent (strictly un-fogged linear albedo!).
+	float cam_dist = length(world_p - CAMERA_POSITION_WORLD);
+	surface = seed_eval_horizon_strata_and_forest_separation(
+		surface,
+		world_p,
+		n,
+		wood_mask * canopy_density,
+		0.0,
+		bed_thick_m,
+		cam_dist
+	);
 
 	// Keep surveyed post-road ribbons warmly legible with fine compacted gravel/clay grain
 	if (road_cue > 0.01) {

@@ -140,14 +140,22 @@ void fragment() {
 				edge_signal = smoothstep(0.0008, 0.0065, max_diff);
 			}
 
-			// Elevated landmarks (L17..L20 on Acropolis Tier 4/5) retain extra silhouette clarity.
+			// Height-layered valley mist vs upper-ridge clarity:
+			// Low basins retain gentle atmospheric mist while upper mountain ridges break cleanly out.
+			float valley_layer = (1.0 - smoothstep(base_elevation_m + 18.0, base_elevation_m + 145.0, world_pos.y))
+				* smoothstep(160.0, 960.0, dist_m);
+			float ridge_clarity = smoothstep(landmark_altitude_m * 0.55, landmark_altitude_m * 1.35, world_pos.y);
+
+			// Elevated landmarks & stacked mountain ridge crests retain crisp silhouette contrast.
 			float elev_relief = smoothstep(landmark_altitude_m * 0.5, landmark_altitude_m, world_pos.y);
-			float sil_factor = clamp(silhouette_preservation * (0.45 + 0.55 * max(edge_signal, elev_relief)), 0.0, 0.85);
+			float ridge_crest_sil = clamp(max(edge_signal * 1.15, elev_relief * 0.85), 0.0, 1.0);
+			float sil_factor = clamp(silhouette_preservation * (0.42 + 0.58 * ridge_crest_sil), 0.0, 0.88);
 
 			float hard_cap = min(max_haze_opacity, 0.715);
+			float layered_ext = clamp(raw_ext * (1.0 + valley_layer * 0.22 - ridge_clarity * 0.14), 0.0, 1.0);
 			float haze_alpha = use_unified_transmittance
 				? clamp(raw_ext, 0.0, 0.96)
-				: clamp(raw_ext * (1.0 - sil_factor * 0.35), 0.0, hard_cap);
+				: clamp(layered_ext * (1.0 - sil_factor * 0.38), 0.0, hard_cap);
 
 			// Rayleigh + Mie directional scattering in linear HDR space.
 			vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
@@ -155,13 +163,13 @@ void fragment() {
 			float mie_phase = clamp(henyey_greenstein(cos_sun, clamp(mie_g, 0.0, 0.90)) * 1.4, 0.0, 1.0);
 			vec3 base_rayleigh = use_unified_transmittance
 				? mix(horizon_tint.rgb, sky_zenith_color.rgb, clamp(max(view_dir.y, 0.0) * 1.35, 0.0, 0.72))
-				: mix(rayleigh_color.rgb, horizon_tint.rgb, clamp(humidity_01 * 0.65, 0.0, 0.75));
+				: mix(rayleigh_color.rgb, horizon_tint.rgb, clamp(humidity_01 * 0.55 + valley_layer * 0.25, 0.0, 0.78));
 			vec3 scatter_sun = use_unified_transmittance ? sun_color_linear.rgb : mie_color.rgb;
-			vec3 scatter_col = mix(base_rayleigh, scatter_sun, mie_phase * mix(0.25, 0.65, humidity_01)) * clamp(exposure_scale, 0.5, 2.0);
+			vec3 scatter_col = mix(base_rayleigh, scatter_sun, mie_phase * mix(0.24, 0.62, humidity_01)) * clamp(exposure_scale, 0.5, 2.0);
 
-			// Subtle rim contrast lift along distant silhouettes to keep spire/tower edges crisp.
+			// Subtle rim contrast lift along distant silhouettes to keep spire/tower & stacked ridge edges crisp.
 			float rim_weight = edge_signal * silhouette_rim_boost * smoothstep(120.0, 900.0, dist_m);
-			vec3 preserved_scene = scene_col * (1.0 - rim_weight * 0.35) + scatter_col * (rim_weight * 0.15);
+			vec3 preserved_scene = scene_col * (1.0 - rim_weight * 0.40) + scatter_col * (rim_weight * 0.14);
 
 			ALBEDO = max(mix(preserved_scene, scatter_col, haze_alpha), vec3(0.0));
 			ALPHA = haze_alpha;

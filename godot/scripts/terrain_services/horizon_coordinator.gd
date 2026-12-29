@@ -177,8 +177,30 @@ func get_ring_specs() -> Array[Dictionary]:
 	return RING_BOUNDS_M.duplicate(true)
 
 
+func get_capital_backdrop_stats() -> Dictionary:
+	if has_bound_horizon() and _horizon_node.has_method("get_capital_backdrop_stats"):
+		return (_horizon_node.call("get_capital_backdrop_stats") as Dictionary).duplicate(true)
+	return {
+		"active": false,
+		"city_id": "",
+	}
+
+
+func get_forest_belt_stats() -> Dictionary:
+	if has_bound_horizon() and _horizon_node.has_method("get_forest_belt_stats"):
+		return (_horizon_node.call("get_forest_belt_stats") as Dictionary).duplicate(true)
+	return {
+		"total_cluster_instances": 0,
+	}
+
+
 func get_adapter_stats() -> Dictionary:
 	var rd: Dictionary = get_readiness_report(_anchor_pos)
+	var cb_stats: Dictionary = get_capital_backdrop_stats()
+	var fb_stats: Dictionary = get_forest_belt_stats()
+	var macro_on: bool = false
+	if has_bound_horizon() and _horizon_node.has_method("is_macro_relief_enabled"):
+		macro_on = bool(_horizon_node.call("is_macro_relief_enabled"))
 	return {
 		"bound": has_bound_horizon(),
 		"ready": bool(rd.get("ready", false)),
@@ -193,6 +215,10 @@ func get_adapter_stats() -> Dictionary:
 		"ring_telemetry": (rd.get("ring_telemetry", {}) as Dictionary).duplicate(true),
 		"ring0_outer_m": _ring0_outer_m,
 		"sync_count": _sync_count,
+		"capital_backdrop_active": bool(cb_stats.get("active", false)),
+		"capital_backdrop_city_id": str(cb_stats.get("city_id", "")),
+		"forest_belt_instances": int(fb_stats.get("total_cluster_instances", 0)),
+		"macro_relief_enabled": macro_on,
 		"physics_activated": false,
 	}
 

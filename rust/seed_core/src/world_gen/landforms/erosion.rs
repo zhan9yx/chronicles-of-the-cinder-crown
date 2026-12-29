@@ -315,30 +315,30 @@ impl Erosion {
                 * (0.40 + 0.60 * canyon_confinement);
             let rim_strata = self.incision
                 * (terrace_zone
-                    * (0.18 * primary_tiers
-                        + 0.58 * (primary_tiers - wall_progress)
-                        + 0.14 * (micro_tiers - primary_tiers))
-                    + 0.11 * upper_bench);
+                    * (0.22 * primary_tiers
+                        + 0.66 * (primary_tiers - wall_progress)
+                        + 0.18 * (micro_tiers - primary_tiers))
+                    + 0.14 * upper_bench);
             col.add(Strata, rim_strata);
         }
 
         if features.contains(&Mesa) {
-            // Primary caprock mesa with vertical sandstone escarpment and stepped talus benches.
+            // Primary caprock mesa with steep sandstone escarpment and stepped talus benches.
             let mx = (p.x - self.mesa_center.x + 0.032 * (11.0 * p.z + self.phase).sin()).abs();
             let mz = (p.z - self.mesa_center.z + 0.045 * (7.5 * p.x + self.phase2).cos()).abs();
             let block = (mx / self.block_width).powi(4) + (mz / self.block_depth).powi(4);
-            let cap = 1.0 - smoothstep(0.48, 0.96, block);
-            let talus = 1.0 - smoothstep(0.48, 3.25, block);
-            let main_mesa = self.mesa_height * (0.72 * cap + 0.28 * stepped(talus, 4));
+            let cap = 1.0 - smoothstep(0.54, 0.90, block);
+            let talus = 1.0 - smoothstep(0.52, 3.20, block);
+            let main_mesa = self.mesa_height * (0.68 * cap + 0.32 * stepped(talus, 5));
 
-            // Secondary flanking sandstone outlier butte.
+            // Secondary flanking sandstone outlier butte with crisp caprock rim.
             let bx = (p.x - self.butte_center.x + 0.02 * (13.0 * p.z + self.phase2).cos()).abs();
             let bz = (p.z - self.butte_center.z + 0.02 * (9.0 * p.x + self.phase).sin()).abs();
             let butte_block = (bx / (self.block_width * 0.56)).powi(4)
                 + (bz / (self.block_depth * 0.58)).powi(4);
-            let butte_cap = 1.0 - smoothstep(0.42, 0.92, butte_block);
-            let butte_talus = 1.0 - smoothstep(0.42, 2.80, butte_block);
-            let outlier = self.mesa_height * 0.62 * (0.70 * butte_cap + 0.30 * stepped(butte_talus, 3));
+            let butte_cap = 1.0 - smoothstep(0.48, 0.88, butte_block);
+            let butte_talus = 1.0 - smoothstep(0.46, 2.75, butte_block);
+            let outlier = self.mesa_height * 0.65 * (0.66 * butte_cap + 0.34 * stepped(butte_talus, 4));
 
             col.add(Mesa, main_mesa.max(outlier));
         }
