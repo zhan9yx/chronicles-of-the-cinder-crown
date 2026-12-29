@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c11_sty_alchemy_hazard_plaque",
-      "inputDigest": "711a87d1b020695530a692df5050a4546245b5c45705316a0c967cdc4f146aa6",
+      "inputDigest": "9dfbcdd154e6eae781339ee997a2a44d3fe5ffe1c6b88a7068566355a39d0878",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c11_sty_altered_red_land_deed",
-      "inputDigest": "648cd8de040da475c52d475e3a3c70e71eb861c460246910b486728edc58829d",
+      "inputDigest": "9f3f37afbd9fb39da010a3fd18b9cbadfd259288147b57b71cadeec556e3ff0e",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c11_sty_apothecary_misdosed_vial",
-      "inputDigest": "7de578dde3751643dc510053cfb4883f00d2bbfa73b64e3a4975c953d3bf8a39",
+      "inputDigest": "ae4539739fb47d7115d597484cf793bad4574009d23238d8ab24361ede062a56",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c11_sty_belled_stray_pigeon_cage",
-      "inputDigest": "8d9a0bc3ca8a04841ca69387e65baceff8f89553dfa2275e553476a4a6f06c35",
+      "inputDigest": "172d995ca1737d1bc4ecca4f93f20458110fc01c9a7ce42c45a7bfcfeb00d412",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c11_sty_carved_box_betrothal_band",
-      "inputDigest": "6345c2b3bbdf231a80215efdb2bffc79873db241ae9cb311d75d97f1c5b78184",
+      "inputDigest": "ed0f0892f3904c718ca30e2385ded971e5648d5db710ac4a48963ad6eb93e458",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c11_sty_cellar_hidden_ledger",
-      "inputDigest": "665c89493ad05ec27eca9f4a8207ed2a1022b43a81aeb568c1351605cb39bca0",
+      "inputDigest": "1ca15ce4d7c6006d332f0c3c0244f66c6f0ce6579f4dee91e91e818f775414be",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c11_sty_century_shop_heirloom_sign",
-      "inputDigest": "4bc1674512f8e298ea6e8b5511549c529e92f7d64160a43152de6dd3671b3d4a",
+      "inputDigest": "e93632d307f5e0d398f44087610a3fde2354fcfc10948893021a25372a715579",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c11_sty_child_crayon_treasure_map",
-      "inputDigest": "00ffb5a8de3972e476b8acafac06e8f431bbe6ea7a103d9c13c0661476ef94c3",
+      "inputDigest": "c26802cb813a0ae9789d271572c1a6591917a79f36e8de0eb50ca054fb1b923b",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c11_sty_engraved_broken_watch",
-      "inputDigest": "4a547fde5b2114e162df6ff605e8b2e4eafe6695ae2e0b83bccbef8f2719e247",
+      "inputDigest": "29c8848dc64e6b4fa9e920bb47cbeeb9e29e989cff6125264c41301339037f72",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c11_sty_faded_bounty_poster_board",
-      "inputDigest": "df35743021bd7bb669368c2c1366b1244c1355474dbfd9d75c6880aef2658502",
+      "inputDigest": "54ff5c98430dfac3c9a17fcc696787bc76557b09ec5c9d805101738917b0d8c9",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c11_sty_forged_tax_copper_seal",
-      "inputDigest": "b28928279f58e2e4a1f0f16f0e3e984a8a068b3e8f57852c5aaaacae05dd74df",
+      "inputDigest": "da5235826846654d2797f1be3a49ee84fb4f85ec79086b0753c8658e6d32a50f",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c11_sty_half_shipwreck_logbook",
-      "inputDigest": "62e12a6a00f64d84347c5de37282aba3a2377ae8943ceabc9587fbfaffe671cf",
+      "inputDigest": "57b5952169b95e64330363e55d21a9ca4f315f2ed8342d108ff13b20b4ef5ee7",
       "metrics": {
         "bounds": {
           "min": {
@@ -796,7 +796,7 @@
     },
     {
       "id": "c11_sty_horologist_gear_draft",
-      "inputDigest": "e5e6be5f8aa3871e50db53bffefefa088948c0c148250c9d022192be27d79bb1",
+      "inputDigest": "bbbbd654f1a4cbf35ee6eb6983357fa2cce02254b0be36e87df42bab5585b99b",
       "metrics": {
         "bounds": {
           "min": {
@@ -862,7 +862,7 @@
     },
     {
       "id": "c11_sty_locked_empty_bank_casket",
-      "inputDigest": "6e98914189314ef3059e3c251a1e08677d076cac9c4959cedba9fe290a2035c3",
+      "inputDigest": "3034b6563043a69f1d24f69d5c3c2af2d0d114882324d65720f92be0919dbcee",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c11_sty_lost_ale_yeast_crock",
-      "inputDigest": "654a583792bdf8e12ed7f1ef01d1f856c1977365d56f2cb8396aeab1962d0cd8",
+      "inputDigest": "2dc4d1d7904c985b5a952adc71208f69d2e8790324f79268c39c8e73b33bc539",
       "metrics": {
         "bounds": {
           "min": {
@@ -994,7 +994,7 @@
     },
     {
       "id": "c11_sty_luthier_tuning_wood_fork",
-      "inputDigest": "0dbd71d1da9ac286d362df8b01b64de76869ccba65811f51b9a76f6bdbe5c97f",
+      "inputDigest": "1f6f209586412ed6165e52d012392dde52d4215084b0949d17b490461ea27d08",
       "metrics": {
         "bounds": {
           "min": {
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c11_sty_mud_torn_greysail_banner",
-      "inputDigest": "d10cec8002033a91d063ea50e62cde529b5305e644d1f76fb2e4dae0351a6d73",
+      "inputDigest": "7a5f3642b9f46d52d5ae90d39dde76c110d6db211784ce346114304d70502a0d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c11_sty_muddy_trapdoor_key_loop",
-      "inputDigest": "d7357500647baac560916b9d790371fee7d23c3647436c3e2f7862a9722944cc",
+      "inputDigest": "81827c6b1cd5a21af05493576f307c66e2804a81f323ef381fd7c1f14e2496c8",
       "metrics": {
         "bounds": {
           "min": {
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c11_sty_neighbor_truce_wine_flagon",
-      "inputDigest": "1e87a4990ea9938c48782f8f8cc3003f9d5ceea5d88efdf6c61b47b035a9bf57",
+      "inputDigest": "c3e7407fdc540b7c2a635fc910df5df787dcbf7a7fb8866b9afc221f8599f30e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c11_sty_nightwatch_lost_whistle",
-      "inputDigest": "01e6129a470d872a02e51f28994b537486cbc71313542f431f88e55c97f8b770",
+      "inputDigest": "99217c8094da0f53fcd990d4eb3f6b1dfaaeb2c03c693871e52a3a84173510e6",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c11_sty_ocean_safe_voyage_plaque",
-      "inputDigest": "ac3e49e8877d83587a80d40fca4573a8fc6af9048241ead934bfa2a4bf70f508",
+      "inputDigest": "c2b5a9f1ab26e21a914262a8fd63e9b40cf6c487c7afec45dacd7708b53001ef",
       "metrics": {
         "bounds": {
           "min": {
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c11_sty_orchard_grafting_slate",
-      "inputDigest": "064e8b567fd8863fbf469bd7b51bc9b52873b13e856c0a0862a0691b9822b3d5",
+      "inputDigest": "da610fac1ff43d7be8597c4fc249e30dda8cfb75c3a4ff1430d1425d408144f5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c11_sty_orphanage_charity_coffer",
-      "inputDigest": "52362efa32055993d590b4da1e94e99122367f5c3449aec03b0ec84fd04f924b",
+      "inputDigest": "eda4ec710b7608035d5bd4ec3cbaf6b6cbf98b2a9931cc8531b628dd2f6afd05",
       "metrics": {
         "bounds": {
           "min": {
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c11_sty_pawnshop_redeem_tally",
-      "inputDigest": "c1f4aa00ab4613b15be1ef5a94e1afc5a965267ce4cf71009ebd7cd3fe44c13a",
+      "inputDigest": "faacfa62d3d078eb90fdf5084eb356617bcf981e7f2e022e935bb7ac1b8ef344",
       "metrics": {
         "bounds": {
           "min": {
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c11_sty_pressed_flower_old_diary",
-      "inputDigest": "c1e6f7027a5a7d479e08855c78569c22286a4670d3b9a0dc2b16c669f646bc57",
+      "inputDigest": "6e3fecc55399eb19fa600c1145d3a95be9a8676299d37350216e897eb82697ae",
       "metrics": {
         "bounds": {
           "min": {
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c11_sty_royal_bakery_secret_folio",
-      "inputDigest": "d9f61c203eeaa30d2b212b6f9ec2a54eebcc0dbf6848ceba9a8a9d20a6b84ac7",
+      "inputDigest": "209df46642c1e112d2aa242177603058a76bbf8d1770bfd8dee66e9a7d33277a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c11_sty_shipwright_keel_scale",
-      "inputDigest": "ceb2bc09fb64a99f528a15f5a8e3167c4e6c3a0067700bc682c526b381956809",
+      "inputDigest": "e619d8f8ce71319eb5ccb883c1a0aad5b4780362d0298aaa6b7000a8cb8d7482",
       "metrics": {
         "bounds": {
           "min": {
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c11_sty_sisters_split_jade_pendant",
-      "inputDigest": "c7eb152e8903c07b9116147616e85b52d09855b24644046af012e8ee8601175e",
+      "inputDigest": "2fa104c8d2e85d1ab0e157c15545b58947a3b01786f4664e786c8115f0078ba5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c11_sty_snapped_bolt_lockpick_set",
-      "inputDigest": "bdaa41ddc57b8d058c558f106b263cc6ac005f3bc71a244a1cd39f4c37a2082c",
+      "inputDigest": "8434296ed122dffe05cc07159fa15bd5de25af432080577f45a9f0c07ff64f46",
       "metrics": {
         "bounds": {
           "min": {
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c11_sty_torn_dual_dye_formula",
-      "inputDigest": "767c444b8a6460dc55b8a5cb5698175f8a561267454928601ded3ae35aae0fbf",
+      "inputDigest": "79c5359e1ebc714b392de55c4a774acb27b798cc8817e923637776935dd5a550",
       "metrics": {
         "bounds": {
           "min": {
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c11_sty_twin_fish_split_map",
-      "inputDigest": "b5435c15507a85bdfd3fb0d4e120d25bcad8cdc00acf4d1ee6d7ba84cd7cbf43",
+      "inputDigest": "e2b73d16c23e48c2a88f09e19a1ba86c0bc8c1c9254ff1d2d31e685b71c50fba",
       "metrics": {
         "bounds": {
           "min": {
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c11_sty_unbroken_wax_home_letter",
-      "inputDigest": "79bc039e572ee85501acbc0ee3f029a7ef4ec9f2274d4643eef586929cbda78c",
+      "inputDigest": "9c9ce8b13e1508d7fa394e7e73aded10ed86a77f984db3ffcf3e01251492c6e7",
       "metrics": {
         "bounds": {
           "min": {
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "c11_sty_unclaimed_waystation_trunk",
-      "inputDigest": "63ad8019bd4295cb69e386303642d0f910f399a2c39f5ef6afe6deda031d38c6",
+      "inputDigest": "0b66b511bdb990b7fed9793daf3a9c4d3cbc6fc53903fbbee33c13c52989ece3",
       "metrics": {
         "bounds": {
           "min": {
@@ -2182,7 +2182,7 @@
     },
     {
       "id": "c11_sty_veinsilver_quench_notes",
-      "inputDigest": "7e85d2c567bd94ab8b0fd828f5d83aa1980f3b1a85a59e74f86f1beb396bf7bd",
+      "inputDigest": "a5f14f5f84b889c79e6aa7f4fff99cbfd1d20e440b6a7365e8aa2d7494a12cb9",
       "metrics": {
         "bounds": {
           "min": {
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c11_sty_veteran_iron_medal_case",
-      "inputDigest": "91588338542f7faa0a509db3fd6aedf3de9543bb112b2fd1021bbc2204581a68",
+      "inputDigest": "3e1a2d372b9f5ac10c33d4a48c0c119711455e72e0d0f516ce083ebf391f0365",
       "metrics": {
         "bounds": {
           "min": {
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "c11_sty_waxdrip_cipher_parchment",
-      "inputDigest": "2c698ce46de88eef8dbc8040e3d7987d741698b942f6db1b2ec7f2841ab24e85",
+      "inputDigest": "dafe6a122d2b7aa855c29859a1fd7cf3795b90fc20e34e0cd719bdcbbea472d4",
       "metrics": {
         "bounds": {
           "min": {

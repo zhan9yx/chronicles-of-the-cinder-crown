@@ -514,6 +514,8 @@ const PACK_DISPLAY_NAMES = Object.freeze({
   pack_streetwall_connectors: '沿街墙面连接与拱廊构件',
   pack_landform_local_details: '局部地貌细节与岩石小景',
   pack_eco_canopy_clusters: '生态林冠与灌丛群落',
+  pack_culinary_common_everyday_staples: '日常基础口粮与空腔餐具',
+  pack_weapons_common_starter_melee: '基础木铁近战武器',
 });
 
 function hasOwn(obj, key) {

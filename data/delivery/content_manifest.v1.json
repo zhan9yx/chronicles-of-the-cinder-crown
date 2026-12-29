@@ -10164,7 +10164,19 @@
         "testRef": "godot/tests/wp_destruction_economy_check.gd"
       },
       {
+        "id": "repair_kit",
+        "station": "forge_anvil",
+        "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
+        "testRef": "godot/tests/wp_destruction_economy_check.gd"
+      },
+      {
         "id": "healing_draught",
+        "station": "alchemy_bench",
+        "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
+        "testRef": "godot/tests/wp_destruction_economy_check.gd"
+      },
+      {
+        "id": "healing_draught_vial",
         "station": "alchemy_bench",
         "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
         "testRef": "godot/tests/wp_destruction_economy_check.gd"
@@ -10195,6 +10207,24 @@
       },
       {
         "id": "warm_spiced_broth",
+        "station": "cooking_hearth",
+        "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
+        "testRef": "godot/tests/wp_destruction_economy_check.gd"
+      },
+      {
+        "id": "hot_cocoa_foam_marshmallow",
+        "station": "cooking_hearth",
+        "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
+        "testRef": "godot/tests/wp_destruction_economy_check.gd"
+      },
+      {
+        "id": "citrus_mint_infusion",
+        "station": "cooking_hearth",
+        "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
+        "testRef": "godot/tests/wp_destruction_economy_check.gd"
+      },
+      {
+        "id": "hearth_herb_stew",
         "station": "cooking_hearth",
         "sourceFile": "godot/scripts/seed_station_craft_economy.gd",
         "testRef": "godot/tests/wp_destruction_economy_check.gd"
@@ -13357,8 +13387,8 @@
       "godot/tests/headless_m3_wardrobe_7slot.gd",
       "tests/m3-wardrobe-motion.test.js"
     ],
-    "totalEntries": 3074,
-    "reviewedTags": 3074,
+    "totalEntries": 3134,
+    "reviewedTags": 3134,
     "creatures": 391,
     "garments": 287,
     "worldCoverageCheck": "scripts/engineering/check-world-coverage.mjs",

@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c11_mhg_bonespike_salamander_jerkin",
-      "inputDigest": "5c56153b3b227525d63e88971df68fc72f135cf9a1d1a04097e4ae7ef729239e",
+      "inputDigest": "1c3e3751e940cf3a9de35e0c872b8504a837cc347e0117b4fa036b82e6e0c62c",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c11_mhg_burrower_amethyst_staff",
-      "inputDigest": "68967bd6ba6d12a766f2be22d6f54291f10b29d77980cb719eab298f4f9e3bcb",
+      "inputDigest": "5535b51ec85ccfab08f2b888a3d0ba0c6dde215ec8a1228ed018d0fcc1348c96",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c11_mhg_coralspine_turtle_towershield",
-      "inputDigest": "8fd081cf9f6bc7e0c0d527cf03ccac40938fb52d854d699995b8bf7fa992e3a8",
+      "inputDigest": "80189d8d39c752a9c31d298f9bfe274e2e314322a7840f9beba46649eb02071f",
       "metrics": {
         "bounds": {
           "min": {
@@ -208,7 +208,7 @@
     },
     {
       "id": "c11_mhg_crestlizard_venom_katana",
-      "inputDigest": "a77f89e71a3100a0a30fdcb624514310055e7351b696c97a3b35759c9d0db494",
+      "inputDigest": "aa025a0c9345b5c2e7de8716134ee32c5ca4fbf4b6d99bc74194aa54f2be8e6e",
       "metrics": {
         "bounds": {
           "min": {
@@ -276,7 +276,7 @@
     },
     {
       "id": "c11_mhg_crimsonmane_lionking_battlecoat",
-      "inputDigest": "cead559a6fdfb960ccf6059aeb24aeff0e0eaea4de402fc77e3faf46d5722370",
+      "inputDigest": "dad55166c6623a5081ed76e9b91d07a3f8517a9b9cde24f03b1a36c9da552d41",
       "metrics": {
         "bounds": {
           "min": {
@@ -344,7 +344,7 @@
     },
     {
       "id": "c11_mhg_flamethroat_salamander_lance",
-      "inputDigest": "3a6dbd8114441400c1858b4362e8c912c583e17449b7b12770805c2e4d758e7c",
+      "inputDigest": "2d5919b0e2ffe5551389239e84ceeec4172cf315c5840b0efd48ee88f0be6cc4",
       "metrics": {
         "bounds": {
           "min": {
@@ -412,7 +412,7 @@
     },
     {
       "id": "c11_mhg_frostshell_armadillo_shieldmaul",
-      "inputDigest": "65849c40adff920e5dfc3473c54184a08a5534fc15cdf3b95ba1bc17330c419b",
+      "inputDigest": "93ffd04d825b020538f6abbd2b72662899a4f16347858e70d62194e0fc73c100",
       "metrics": {
         "bounds": {
           "min": {
@@ -480,7 +480,7 @@
     },
     {
       "id": "c11_mhg_glowsilk_spiderweb_mantilla",
-      "inputDigest": "e888896bdc059a7a6b521d141823a6cb554312c28f52b69816d078dea1fbb653",
+      "inputDigest": "1a9cfe2e33756ab442fbc0a742a40ccc2614c6af4413694411bf33da10b9d730",
       "metrics": {
         "bounds": {
           "min": {
@@ -548,7 +548,7 @@
     },
     {
       "id": "c11_mhg_goldscale_python_spinesword",
-      "inputDigest": "c66d52a0f81787a532cf80978da07ab66506ea0b48ac365230a65a7ba9494502",
+      "inputDigest": "14a7b3b85524060c78c35b91b5a3f85530d061233decc942495586bcbaf75abe",
       "metrics": {
         "bounds": {
           "min": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "c11_mhg_hooktalon_vulture_longbow",
-      "inputDigest": "ef59af43b58ea357e90b1b1ec617480f6eb1d19179d55106bba3974fb3e6e25d",
+      "inputDigest": "116bb4ac02e406980273d6ec17ced7f44adb2b48a8303dd6bc07d27c0a72d9be",
       "metrics": {
         "bounds": {
           "min": {
@@ -684,7 +684,7 @@
     },
     {
       "id": "c11_mhg_icefang_wolfspine_sword",
-      "inputDigest": "55c241a14378de68a3eeb62b0f400659cb263f773c71549111aab3440a4d0575",
+      "inputDigest": "7b270859c884c3aab33b151992f9f43614265d74c7e0f65625d8378c739ea8c6",
       "metrics": {
         "bounds": {
           "min": {
@@ -752,7 +752,7 @@
     },
     {
       "id": "c11_mhg_ironfeather_eagle_plumecloak",
-      "inputDigest": "e0e5bffcb9febcdb3bedbd94e175e1811b26a8a10668d134f4c3c95974c03b3c",
+      "inputDigest": "b21ffa0845c1c59cd30adc16e5955e2a8b00eba9518c24c88b456e651ef4c819",
       "metrics": {
         "bounds": {
           "min": {
@@ -820,7 +820,7 @@
     },
     {
       "id": "c11_mhg_mimic_mantis_scythe_blades",
-      "inputDigest": "6a34bd4b1eae12fb986a05c152a7a86a71969bb94ea2d54c40bc70e87991c14f",
+      "inputDigest": "62bab94813efa3b672ec457ca2007dffac0eea90f59342dcbf182b090488797a",
       "metrics": {
         "bounds": {
           "min": {
@@ -888,7 +888,7 @@
     },
     {
       "id": "c11_mhg_moltenshell_heavy_arbalest",
-      "inputDigest": "4f3befa109fb137319422d14940899959c770d047d67abd8376f1211e0eb9bc6",
+      "inputDigest": "83770f8a3f962f16f936c6dff520df614c3816349bcfdc75d77da3eed4908518",
       "metrics": {
         "bounds": {
           "min": {
@@ -956,7 +956,7 @@
     },
     {
       "id": "c11_mhg_mossbear_paw_greatmaul",
-      "inputDigest": "9f85fbb8aa8237e22ea0e73a545f8883ec8734583bdf10cd6eb9789838d2a831",
+      "inputDigest": "779fcdd6117d1713dc2f9804c163eeb733ed4a2dce0a84bb10dec78bb5f76524",
       "metrics": {
         "bounds": {
           "min": {
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "c11_mhg_mudgator_carapace_greatcloak",
-      "inputDigest": "98e462df632d89a2bb8faa8d97fbd84339cf4ee221d0db1f1fdd8c5234b158c4",
+      "inputDigest": "fbf3d53d93f51e12e74faded8381600e33e99a0cf58d95cd85f485942eee7b97",
       "metrics": {
         "bounds": {
           "min": {
@@ -1092,7 +1092,7 @@
     },
     {
       "id": "c11_mhg_obsidian_houndfang_stilettos",
-      "inputDigest": "2f878d7c184a41b3941dc876f79e973885a76406468128026533314b19e745cf",
+      "inputDigest": "e74af5b31175e80fae2ea947c6bbd5e5fabf1cd268a3ed933c750f3f9d68db93",
       "metrics": {
         "bounds": {
           "min": {
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "c11_mhg_ramhorn_redrock_breakermaul",
-      "inputDigest": "87618cbab216a266264bc77284545dfe8cb454ccf5635a6d2ec911d3be52547b",
+      "inputDigest": "16bb35e40bcd36fe61c69da1f1c7f3eccc5c70f680d20ad1064022d8aa168c17",
       "metrics": {
         "bounds": {
           "min": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "c11_mhg_saltcrust_seahunter_waistguard",
-      "inputDigest": "72be7c7ecde27ca9e044ededad9ecb76d8ec7801e54746dcc8ac5a8d72a88d25",
+      "inputDigest": "5fe02d66d50d9a60093abb700aa2f2cc3db29b022345503b7ce07c6ce25720cd",
       "metrics": {
         "bounds": {
           "min": {
@@ -1296,7 +1296,7 @@
     },
     {
       "id": "c11_mhg_sandray_wingmembrane_cape",
-      "inputDigest": "4691c6b1c0077e14db4da05db09fde1496b5e4137b595c925d18ebe9cc4f192e",
+      "inputDigest": "e238428d9ac93d7c2072db9d47c003b68c84c14b1da7c27328649a1ff1968646",
       "metrics": {
         "bounds": {
           "min": {
@@ -1364,7 +1364,7 @@
     },
     {
       "id": "c11_mhg_sawclaw_reefcrab_switchaxe",
-      "inputDigest": "3b6b2fce67af737fc3c38d309dd746c9da19b2c7190e84abccd6754ac9a2c78f",
+      "inputDigest": "1dd97acf04d917707edcd8ca2291bb65b795d3fca9a02e83e4e0e05585458343",
       "metrics": {
         "bounds": {
           "min": {
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c11_mhg_sickletail_scorpion_saber",
-      "inputDigest": "15aa4680a64e496db5b5f1b9e3c11d0d407c6185e053b5cb61da14589d40ff5c",
+      "inputDigest": "43203f5f647af9145d41ce0c925bef4db417dafd66e4d29af4f332740fa5616e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c11_mhg_sicklewind_twintail_blades",
-      "inputDigest": "8eaa5feb7f5529e2e450f7d8f618116294d97a904fc3a4ec56be7edc9f941b69",
+      "inputDigest": "64163ec7317d9f6dcced3af65af6d1f5d87bc7dfb4de7ce7250d18eed63dbc5d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1568,7 +1568,7 @@
     },
     {
       "id": "c11_mhg_sulfurox_bighorn_warcrown",
-      "inputDigest": "8bef154084e9cbe98421e1d427e0e13c45b7ed58512d005d282a3e06b3d1248a",
+      "inputDigest": "2753f67e6bc086f2efc3f0734adc0bb3819a45733d88df9788a6c6c591262c4a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1636,7 +1636,7 @@
     },
     {
       "id": "c11_mhg_thunderhoof_capacitor_halberd",
-      "inputDigest": "f40908ee4444c67733f4481e0be4b0ffbba6b872220941a43c7ab2cde66681b7",
+      "inputDigest": "11035853933bbd2d160430e66aa3b7fd57caff010936fd0e024cb951d5331a33",
       "metrics": {
         "bounds": {
           "min": {
@@ -1704,7 +1704,7 @@
     },
     {
       "id": "c11_mhg_tigershark_volt_kiltskirt",
-      "inputDigest": "f44e5e14abfbc0ef2f3837f7e45e69f4d4e291861b754de142f4599e61680904",
+      "inputDigest": "4220690e8a2607a6cdde3d9588ea8bf45f791dcf6622a2345fa9331e82d8a3a0",
       "metrics": {
         "bounds": {
           "min": {
@@ -1772,7 +1772,7 @@
     },
     {
       "id": "c11_mhg_tundra_whitewolf_furcloak",
-      "inputDigest": "4cb4437d32c9ddb778e5e85bd7592cf4399c7c0dfd666df4b61b13388e607f5c",
+      "inputDigest": "a520e8440d2db77b9e7107525f62d39bdec4a4c2e15d75022223e986e1e8e0da",
       "metrics": {
         "bounds": {
           "min": {
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "c11_mhg_voltfin_sharktooth_lance",
-      "inputDigest": "333a39c8a583f3c4f4edb5106deeeba47ddf4ca8387d27da30f0677b88520e03",
+      "inputDigest": "cff2fc67bc3add3f7b7f088029d61e9785de2c965d290ee06690980c08fb71e4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1908,7 +1908,7 @@
     },
     {
       "id": "c11_mhg_whitefur_apehide_hunting_coat",
-      "inputDigest": "d54630e7e6cbffded4be849477600c40d22d32e8c434a94f0909e825eaad9abd",
+      "inputDigest": "a4c1fcc6ca7e500dd4307d6a54f0af272eb4cc2d64aaa54e5a69a837b7061fa4",
       "metrics": {
         "bounds": {
           "min": {
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "c11_mhg_windblade_wyvern_greatbow",
-      "inputDigest": "9b09e785f376a867e3e98178ddaa9b1d5e6929684bc24843d03e6472e1915706",
+      "inputDigest": "582fcbe56b2b0149a3cf5827d45f744ff5b9ad0b9ecd1bc3aef8baef98b0e5de",
       "metrics": {
         "bounds": {
           "min": {
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "c11_mhg_woodsplitter_ironmane_mantle",
-      "inputDigest": "1a11dadf9045f21e182c4f0f506d6f2c18af03a274e1a35950330bbcd5d3bd72",
+      "inputDigest": "e70566a3ebf52cfd9247d6a409a21368f3a8665c81ea2eda5bd066848c5fad66",
       "metrics": {
         "bounds": {
           "min": {
@@ -2112,7 +2112,7 @@
     },
     {
       "id": "c11_mhg_woodsplitter_tusk_greatsword",
-      "inputDigest": "11e53870ad1a0e8c998d01e232a50fbe60d280e324c4b552fb219a458ffb324f",
+      "inputDigest": "12bfcf3f7ddf3875f1210882ad132716cae78f2885a3a8e58bb402ae30fb9e84",
       "metrics": {
         "bounds": {
           "min": {
