@@ -33,9 +33,11 @@ const AtmosphereWeatherV2Script = preload("res://scripts/seed_atmosphere_weather
 const HorizonScript = preload("res://scripts/horizon.gd")
 const InteriorMaterialBindingScript = preload("res://scripts/seed_interior_material_binding.gd")
 const GrandFlagshipHalls = preload("res://scripts/seed_grand_flagship_halls.gd")
+const ModularSpanAssembler = preload("res://scripts/seed_modular_span_assembler.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
+const MOD3B_CAPITAL_SPANS_PATH: String = "res://data/v5_masterplans/mod3b_capital_spans.v1.json"
 
 const CUSTOM_FORMAT_V2: int = (
 	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
@@ -124,6 +126,9 @@ var _pending_wall_lanterns: Array[Dictionary] = []
 var _emissive_material_pool: Dictionary = {}
 var _emissive_bindings: Array[Dictionary] = []
 var _mesh_local_bounds_cache: Dictionary = {}
+var _terrace_elevation_rects: Array[Dictionary] = []
+var _water_bed_rects: Array[Dictionary] = []
+var _mod3b_spans_pack_cache: Dictionary = {}
 var _mounted_roots: Array[Node3D] = []
 var _last_report: Dictionary = {}
 var _active_lighting_baseline: String = "noon_clear"
@@ -316,6 +321,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("masterplan_bounds_xz", (masterplan.get("masterplanBoundsXZ", []) as Array).duplicate())
 
 	_pending_wall_lanterns.clear()
+	_terrace_elevation_rects.clear()
+	_water_bed_rects.clear()
 
 	# 1. Daylight / Night V5-14 Lighting & Atmosphere Rig (configurable across all 6 weather presets)
 	var atmosphere_summary: Dictionary = {
@@ -411,19 +418,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		instanced_props_root.free()
 		instanced_props_root = null
 
-	# 8b. Wave 2 (W2-06): Instanced MultiMeshInstance3D Overhead Lantern Festoon Cables & Heraldic Banners
-	var festoon_res: Dictionary = _build_overhead_festoons(masterplan, root_node)
-	var festoon_stats: Dictionary = festoon_res.get("stats", {}) as Dictionary
-	var festoon_lantern_mat: Material = festoon_res.get("lantern_material", null) as Material
-	if festoon_lantern_mat != null:
-		_emissive_bindings.append({
-			"pool_key": "festoon_lanterns|%s" % city_id,
-			"group": "lantern",
-			"base_strength": 1.65,
-			"material": festoon_lantern_mat,
-		})
-
-	# 8c. WP-BLD-4: Tier-3 Seamless Open-Entry Grand Flagship Halls (2 iconic halls per capital)
+	# 8b. WP-BLD-4: Tier-3 Seamless Open-Entry Grand Flagship Halls (2 iconic halls per capital)
 	var flagship_halls_summary: Dictionary = {
 		"ok": true,
 		"city_id": city_id,
@@ -452,6 +447,40 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		)
 		for fh_err: Variant in (flagship_halls_summary.get("errors", []) as Array):
 			errors.append(str(fh_err))
+
+	# 8c. WP-MOD-3B: Cultural Modular Infrastructure Spans (walls, quays, arcades, stairs, fences)
+	var modular_spans_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"culture_id": ModularSpanAssembler.normalize_culture_id(city_id),
+		"span_count": 0,
+		"by_kind": {},
+		"total_modules": 0,
+		"total_visual_draw_calls": 0,
+		"total_piers": 0,
+		"max_joint_gap_m": 0.0,
+		"max_pier_gap_m": 0.0,
+		"blocked_clearances": 0,
+		"spans": [],
+		"errors": [],
+	}
+	if bool(options.get("with_modular_spans", true)):
+		modular_spans_summary = _build_modular_capital_spans(masterplan, root_node, _asset_hydrator)
+		for ms_err: Variant in (modular_spans_summary.get("errors", []) as Array):
+			errors.append(str(ms_err))
+
+	# 8d. Wave 2 (W2-06) + WP-MOD-3B: Instanced MultiMeshInstance3D Overhead Lantern Festoon Cables
+	#     with strict live-building OBB wall anchoring and grounded wrought-iron anchor lamp posts.
+	var festoon_res: Dictionary = _build_overhead_festoons(masterplan, root_node, buildings_root)
+	var festoon_stats: Dictionary = festoon_res.get("stats", {}) as Dictionary
+	var festoon_lantern_mat: Material = festoon_res.get("lantern_material", null) as Material
+	if festoon_lantern_mat != null:
+		_emissive_bindings.append({
+			"pool_key": "festoon_lanterns|%s" % city_id,
+			"group": "lantern",
+			"base_strength": 1.65,
+			"material": festoon_lantern_mat,
+		})
 
 	# 9. Bounded warm street-lantern, brazier, beacon & shopfront accent lights synced to SeedLightingFrame
 	var fixture_stats: Dictionary = {"count": 0, "shadow_casters": 0, "streetlamp_lights": 0, "beacon_brazier_lights": 0, "shopfront_lights": 0}
@@ -542,6 +571,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"facade_array_layers": int(loader_res.get("facade_layers", 0)),
 		"interior_array_layers": int(loader_res.get("interior_layers", 0)),
 		"grand_flagship_halls": flagship_halls_summary,
+		"modular_infra_spans": modular_spans_summary,
 		"terrace_slabs": terrace_count,
 		"water_planes": water_count,
 		"road_meshes": int(road_stats.get("road_meshes", 0)),
@@ -569,6 +599,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("hydration_report", report)
 	root_node.set_meta("street_relief_metrics", street_relief_metrics)
 	root_node.set_meta("prop_instancing_report", prop_instancing_report)
+	root_node.set_meta("modular_infra_spans", modular_spans_summary)
 	_mounted_roots.append(root_node)
 	_last_report = report
 	return report
@@ -582,6 +613,21 @@ func get_last_report() -> Dictionary:
 static func teardown_scene(scene_root: Node3D) -> void:
 	if scene_root == null or not is_instance_valid(scene_root):
 		return
+	var mod_root: Node = scene_root.get_node_or_null("ModularInfraSpans")
+	if mod_root != null and is_instance_valid(mod_root):
+		var mod_children: Array[Node] = mod_root.get_children()
+		for mod_ch: Node in mod_children:
+			ModularSpanAssembler.teardown_span(mod_ch)
+	var fest_root: Node = scene_root.get_node_or_null("OverheadFestoons")
+	if fest_root != null and is_instance_valid(fest_root):
+		for f_ch: Node in fest_root.get_children():
+			if f_ch is MultiMeshInstance3D:
+				var f_mmi: MultiMeshInstance3D = f_ch as MultiMeshInstance3D
+				if f_mmi.multimesh != null:
+					f_mmi.multimesh.mesh = null
+					f_mmi.multimesh.instance_count = 0
+					f_mmi.multimesh = null
+				f_mmi.material_override = null
 	GrandFlagshipHalls.teardown_flagship_halls(scene_root)
 	var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
 	if h_node != null and is_instance_valid(h_node):
@@ -615,6 +661,9 @@ func cleanup() -> void:
 	_wall_lantern_material = null
 	_pending_wall_lanterns.clear()
 	_mesh_local_bounds_cache.clear()
+	_terrace_elevation_rects.clear()
+	_water_bed_rects.clear()
+	_mod3b_spans_pack_cache.clear()
 	if _asset_hydrator != null:
 		_asset_hydrator.call("clear_cache")
 		_asset_hydrator = null
@@ -873,13 +922,566 @@ func _mount_masterplan_horizon(
 	return summary
 
 
-func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Dictionary:
+func _sample_capital_terrace_y(x: float, z: float, fallback_y: float = 0.0) -> float:
+	var best_y: float = -INF
+	var found_terrace: bool = false
+	for r: Dictionary in _terrace_elevation_rects:
+		if x >= float(r["x0"]) and x <= float(r["x1"]) and z >= float(r["z0"]) and z <= float(r["z1"]):
+			var ry: float = float(r["y"])
+			if not found_terrace or ry > best_y:
+				best_y = ry
+				found_terrace = true
+	if found_terrace:
+		return best_y
+	for wr: Dictionary in _water_bed_rects:
+		if x >= float(wr["x0"]) and x <= float(wr["x1"]) and z >= float(wr["z0"]) and z <= float(wr["z1"]):
+			return float(wr["y"])
+	# Nearest terrace within 6.0m fallback for pier probes straddling an outer curb edge
+	var near_d2: float = 36.0
+	var near_y: float = fallback_y
+	for r: Dictionary in _terrace_elevation_rects:
+		var cx: float = clampf(x, float(r["x0"]), float(r["x1"]))
+		var cz: float = clampf(z, float(r["z0"]), float(r["z1"]))
+		var d2: float = (x - cx) * (x - cx) + (z - cz) * (z - cz)
+		if d2 < near_d2:
+			near_d2 = d2
+			near_y = float(r["y"])
+	return near_y
+
+
+func _load_mod3b_spans_pack() -> Dictionary:
+	if not _mod3b_spans_pack_cache.is_empty():
+		return _mod3b_spans_pack_cache
+	if not FileAccess.file_exists(MOD3B_CAPITAL_SPANS_PATH):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MOD3B_CAPITAL_SPANS_PATH))
+	if parsed is Dictionary:
+		_mod3b_spans_pack_cache = parsed as Dictionary
+	return _mod3b_spans_pack_cache
+
+
+func _build_modular_capital_spans(
+	masterplan: Dictionary,
+	root_node: Node3D,
+	hydrator_obj: Object
+) -> Dictionary:
 	var city_id: String = str(masterplan.get("cityId", "pilot_port_hydro_megacity"))
+	var pack: Dictionary = _load_mod3b_spans_pack()
+	var capitals_map: Dictionary = pack.get("capitals", {}) as Dictionary
+	var cap_cfg: Dictionary = capitals_map.get(city_id, {}) as Dictionary
+	var culture_raw: String = str(cap_cfg.get("culture", city_id))
+	var culture_id: String = ModularSpanAssembler.normalize_culture_id(culture_raw)
+	var span_specs: Array = cap_cfg.get("spans", []) as Array
+
+	var by_kind: Dictionary = {
+		"wall_span": 0,
+		"quay_span": 0,
+		"arcade_span": 0,
+		"stair_span": 0,
+		"fence_span": 0,
+	}
+	var span_records: Array[Dictionary] = []
+	var span_errors: Array[String] = []
+	var total_modules: int = 0
+	var total_draw_calls: int = 0
+	var total_piers: int = 0
+	var max_joint_gap_m: float = 0.0
+	var max_pier_gap_m: float = 0.0
+	var blocked_clearances: int = 0
+
+	var spans_root := Node3D.new()
+	spans_root.name = "ModularInfraSpans"
+	spans_root.set_meta("city_id", city_id)
+	spans_root.set_meta("culture_id", culture_id)
+	root_node.add_child(spans_root)
+
+	if pack.is_empty():
+		span_errors.append("missing_mod3b_capital_spans_pack:" + MOD3B_CAPITAL_SPANS_PATH)
+
+	for sp_raw: Variant in span_specs:
+		if not (sp_raw is Dictionary):
+			continue
+		var sp: Dictionary = sp_raw as Dictionary
+		var span_id: String = str(sp.get("id", "span_%d" % span_records.size()))
+		var kit_kind: String = str(sp.get("kit_kind", "wall_span")).strip_edges().to_lower()
+		var sp_opts: Dictionary = sp.get("options", {}) as Dictionary
+		var pts_raw: Array = sp.get("points", []) as Array
+		if pts_raw.size() < 2:
+			span_errors.append("span %s has fewer than 2 points" % span_id)
+			continue
+
+		var kit_spec: Dictionary = ModularSpanAssembler.build_cultural_kit(kit_kind, culture_id, sp_opts)
+		var deck_y_offset: float = 0.0
+		var pieces_dict: Dictionary = kit_spec.get("pieces", {}) as Dictionary
+		if kit_kind == "wall_span" and pieces_dict.has("curtain_mid"):
+			deck_y_offset = float((pieces_dict["curtain_mid"] as Dictionary).get("deckY", 0.0))
+		elif kit_kind == "arcade_span" and pieces_dict.has("mid_bay"):
+			deck_y_offset = float((pieces_dict["mid_bay"] as Dictionary).get("deckY", 0.0))
+
+		var pts_packed := PackedVector3Array()
+		var fallback_y: float = INF
+		for p_raw: Variant in pts_raw:
+			if p_raw is Array and (p_raw as Array).size() >= 3:
+				var pa: Array = p_raw as Array
+				var py_base: float = float(pa[1])
+				fallback_y = minf(fallback_y, py_base)
+				pts_packed.append(Vector3(float(pa[0]), py_base + deck_y_offset, float(pa[2])))
+		if not is_finite(fallback_y):
+			fallback_y = 0.0
+
+		var sampler_fn: Callable = func(sx: float, sz: float) -> float:
+			return _sample_capital_terrace_y(sx, sz, fallback_y)
+		var asm_opts: Dictionary = {
+			"name": span_id,
+			"hydrator": hydrator_obj,
+			"allow_center_feature": bool(sp_opts.get("allow_center_feature", true)),
+			"closed_loop": bool(sp_opts.get("closed_loop", false)),
+			"surface_style_hint": culture_id,
+		}
+		var asm_res: Dictionary = ModularSpanAssembler.assemble_span(kit_spec, pts_packed, sampler_fn, asm_opts)
+		var diag: Dictionary = asm_res.get("diagnostics", {}) as Dictionary
+		var span_node: Node3D = asm_res.get("node", asm_res.get("root", null)) as Node3D
+		if not bool(asm_res.get("ok", false)) or span_node == null:
+			var errs_arr: Array = diag.get("errors", asm_res.get("errors", [])) as Array
+			span_errors.append("assemble_span_failed:%s:%s" % [span_id, str(errs_arr)])
+			if span_node != null and is_instance_valid(span_node):
+				ModularSpanAssembler.teardown_span(span_node)
+			continue
+
+		span_node.set_meta("span_id", span_id)
+		span_node.set_meta("kit_kind", kit_kind)
+		span_node.set_meta("district", str(sp.get("district", "")))
+		span_node.set_meta("culture_id", culture_id)
+		spans_root.add_child(span_node)
+
+		by_kind[kit_kind] = int(by_kind.get(kit_kind, 0)) + 1
+		var mod_cnt: int = int(diag.get("module_count", 0))
+		var dc_cnt: int = int(diag.get("visual_draw_calls", 0))
+		var pier_cnt: int = int(diag.get("pier_count", 0))
+		var j_gap: float = float(diag.get("max_joint_gap_m", 0.0))
+		var p_gap: float = float(diag.get("max_pier_gap_m", 0.0))
+		var blk_cnt: int = int(diag.get("blocked_clearances", 0))
+		total_modules += mod_cnt
+		total_draw_calls += dc_cnt
+		total_piers += pier_cnt
+		max_joint_gap_m = maxf(max_joint_gap_m, j_gap)
+		max_pier_gap_m = maxf(max_pier_gap_m, p_gap)
+		blocked_clearances += blk_cnt
+
+		span_records.append({
+			"id": span_id,
+			"kit_kind": kit_kind,
+			"kit_id": str(diag.get("kit_id", kit_spec.get("kit_id", ""))),
+			"family": str(diag.get("family", "")),
+			"district": str(sp.get("district", "")),
+			"module_count": mod_cnt,
+			"visual_draw_calls": dc_cnt,
+			"pier_count": pier_cnt,
+			"max_joint_gap_m": snappedf(j_gap, 0.0001),
+			"max_pier_gap_m": snappedf(p_gap, 0.0001),
+			"blocked_clearances": blk_cnt,
+		})
+
+	var summary: Dictionary = {
+		"ok": span_errors.is_empty() and blocked_clearances == 0 and max_pier_gap_m <= 0.005,
+		"city_id": city_id,
+		"culture_id": culture_id,
+		"span_count": span_records.size(),
+		"by_kind": by_kind,
+		"total_modules": total_modules,
+		"total_visual_draw_calls": total_draw_calls,
+		"total_piers": total_piers,
+		"max_joint_gap_m": snappedf(max_joint_gap_m, 0.0001),
+		"max_pier_gap_m": snappedf(max_pier_gap_m, 0.0001),
+		"blocked_clearances": blocked_clearances,
+		"spans": span_records,
+		"errors": span_errors,
+	}
+	spans_root.set_meta("modular_infra_spans", summary)
+	return summary
+
+
+func _extract_live_building_obbs(
+	masterplan: Dictionary,
+	root_node: Node3D,
+	buildings_root: Node3D
+) -> Array[Dictionary]:
+	var obbs: Array[Dictionary] = []
+	var seen_ids: Dictionary = {}
+
+	# 1. Extract exact world-space OBBs from every live hydrated GLB building node
+	if buildings_root != null and is_instance_valid(buildings_root):
+		for ch: Node in buildings_root.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3: Node3D = ch as Node3D
+			var role: String = str(n3.get_meta("role", ""))
+			var aid: String = str(n3.get_meta("entry_id", ""))
+			if role == "grand_stair" or aid.contains("stair_spine"):
+				continue
+			var bid: String = str(n3.get_meta("masterplan_item_id", n3.name))
+			var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, n3) if not aid.is_empty() else _compute_subtree_local_aabb(n3)
+			if local_aabb.size.x < 1.2 or local_aabb.size.z < 1.2 or local_aabb.size.y < 1.5:
+				continue
+			var lc: Vector3 = local_aabb.get_center()
+			var wc: Vector3 = n3.transform * lc
+			var ax := Vector2(n3.transform.basis.x.x, n3.transform.basis.x.z)
+			var az := Vector2(n3.transform.basis.z.x, n3.transform.basis.z.z)
+			if ax.length_squared() < 1e-6 or az.length_squared() < 1e-6:
+				continue
+			obbs.append({
+				"id": bid,
+				"cx": wc.x,
+				"cz": wc.z,
+				"min_y": n3.transform.origin.y + local_aabb.position.y,
+				"max_y": n3.transform.origin.y + local_aabb.end.y,
+				"hx": local_aabb.size.x * 0.5,
+				"hz": local_aabb.size.z * 0.5,
+				"ax": ax.normalized(),
+				"az": az.normalized(),
+			})
+			seen_ids[bid] = true
+
+	# 2. Extract live GrandFlagshipHalls shell OBBs so festoons anchor cleanly or clear them
+	var fh_root: Node = root_node.get_node_or_null("GrandFlagshipHalls") if root_node != null else null
+	if fh_root != null and is_instance_valid(fh_root):
+		for ch: Node in fh_root.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3: Node3D = ch as Node3D
+			var local_aabb: AABB = _compute_subtree_local_aabb(n3)
+			if local_aabb.size.x < 2.0 or local_aabb.size.z < 2.0:
+				continue
+			var lc: Vector3 = local_aabb.get_center()
+			var wc: Vector3 = n3.transform * lc
+			var ax := Vector2(n3.transform.basis.x.x, n3.transform.basis.x.z)
+			var az := Vector2(n3.transform.basis.z.x, n3.transform.basis.z.z)
+			if ax.length_squared() < 1e-6 or az.length_squared() < 1e-6:
+				continue
+			obbs.append({
+				"id": str(n3.name),
+				"cx": wc.x,
+				"cz": wc.z,
+				"min_y": n3.transform.origin.y + local_aabb.position.y,
+				"max_y": n3.transform.origin.y + local_aabb.end.y,
+				"hx": local_aabb.size.x * 0.5,
+				"hz": local_aabb.size.z * 0.5,
+				"ax": ax.normalized(),
+				"az": az.normalized(),
+			})
+			seen_ids[str(n3.name)] = true
+
+	# 3. Masterplan fallback only for any building entry not already extracted live
+	for b_raw: Variant in (masterplan.get("buildings", []) as Array):
+		if not (b_raw is Dictionary):
+			continue
+		var b: Dictionary = b_raw as Dictionary
+		var bid: String = str(b.get("id", ""))
+		if seen_ids.has(bid):
+			continue
+		if str(b.get("role", "")) == "grand_stair" or str(b.get("assetId", "")).contains("stair_spine"):
+			continue
+		var pos: Array = b.get("posM", [0.0, 0.0, 0.0]) as Array
+		var fp: Array = b.get("footprintM", [6.0, 6.0, 8.0]) as Array
+		if pos.size() < 3 or fp.size() < 3:
+			continue
+		if float(fp[0]) < 1.2 or float(fp[1]) < 1.2:
+			continue
+		var rot_b := Basis(Vector3.UP, deg_to_rad(float(b.get("yawDeg", 0.0))))
+		obbs.append({
+			"id": bid,
+			"cx": float(pos[0]),
+			"cz": float(pos[2]),
+			"min_y": float(pos[1]),
+			"max_y": float(pos[1]) + float(fp[2]),
+			"hx": float(fp[0]) * 0.5,
+			"hz": float(fp[1]) * 0.5,
+			"ax": Vector2(rot_b.x.x, rot_b.x.z).normalized(),
+			"az": Vector2(rot_b.z.x, rot_b.z.z).normalized(),
+		})
+	return obbs
+
+
+static func _compute_subtree_local_aabb(root_n3: Node3D) -> AABB:
+	var acc := AABB()
+	var has_any: bool = false
+	var stack: Array[Dictionary] = [{"node": root_n3, "xform": Transform3D.IDENTITY}]
+	while not stack.is_empty():
+		var item: Dictionary = stack.pop_back() as Dictionary
+		var cur: Node = item["node"] as Node
+		var xf: Transform3D = item["xform"] as Transform3D
+		if cur != root_n3 and cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			if not n3.visible:
+				continue
+			xf = xf * n3.transform
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null:
+				var maabb: AABB = mi.mesh.get_aabb()
+				if maabb.size.length_squared() > 1e-8:
+					var xaabb: AABB = _xform_aabb(xf, maabb)
+					if not has_any:
+						acc = xaabb
+						has_any = true
+					else:
+						acc = acc.merge(xaabb)
+		for ch: Node in cur.get_children():
+			stack.append({"node": ch, "xform": xf})
+	return acc
+
+
+static func _point_clearance_to_obb(px: float, pz: float, py: float, obb: Dictionary) -> float:
+	if py < float(obb["min_y"]) - 2.0 or py > float(obb["max_y"]) + 4.0:
+		return INF
+	var rx: float = px - float(obb["cx"])
+	var rz: float = pz - float(obb["cz"])
+	var ax: Vector2 = obb["ax"] as Vector2
+	var az: Vector2 = obb["az"] as Vector2
+	var lx: float = rx * ax.x + rz * ax.y
+	var lz: float = rx * az.x + rz * az.y
+	var ex: float = maxf(0.0, absf(lx) - float(obb["hx"]))
+	var ez: float = maxf(0.0, absf(lz) - float(obb["hz"]))
+	return Vector2(ex, ez).length()
+
+
+static func _find_qualifying_wall_anchor(
+	mid_xz: Vector2,
+	dir_out: Vector2,
+	nom_dist: float,
+	min_hit_dist: float,
+	anchor_y: float,
+	obbs: Array[Dictionary],
+	max_delta_m: float = 4.5
+) -> Dictionary:
+	var best_t: float = INF
+	var best_res: Dictionary = {}
+	for obb: Dictionary in obbs:
+		var min_y: float = float(obb["min_y"])
+		var max_y: float = float(obb["max_y"])
+		if min_y > anchor_y or max_y < anchor_y + 0.65:
+			continue
+		var rx: float = mid_xz.x - float(obb["cx"])
+		var rz: float = mid_xz.y - float(obb["cz"])
+		var ax: Vector2 = obb["ax"] as Vector2
+		var az: Vector2 = obb["az"] as Vector2
+		var ox: float = rx * ax.x + rz * ax.y
+		var oz: float = rx * az.x + rz * az.y
+		var dx: float = dir_out.x * ax.x + dir_out.y * ax.y
+		var dz: float = dir_out.x * az.x + dir_out.y * az.y
+		var hx: float = float(obb["hx"])
+		var hz: float = float(obb["hz"])
+
+		var tx0: float = -1e9
+		var tx1: float = 1e9
+		if absf(dx) < 1e-6:
+			if absf(ox) > hx:
+				continue
+		else:
+			tx0 = (-hx - ox) / dx
+			tx1 = (hx - ox) / dx
+			if tx0 > tx1:
+				var tmp_x: float = tx0
+				tx0 = tx1
+				tx1 = tmp_x
+
+		var tz0: float = -1e9
+		var tz1: float = 1e9
+		if absf(dz) < 1e-6:
+			if absf(oz) > hz:
+				continue
+		else:
+			tz0 = (-hz - oz) / dz
+			tz1 = (hz - oz) / dz
+			if tz0 > tz1:
+				var tmp_z: float = tz0
+				tz0 = tz1
+				tz1 = tmp_z
+
+		var t_enter: float = maxf(tx0, tz0)
+		var t_exit: float = minf(tx1, tz1)
+		if t_exit < t_enter or t_enter < min_hit_dist:
+			continue
+		if absf(t_enter - nom_dist) > max_delta_m:
+			continue
+
+		var normal_3d: Vector3 = Vector3(-dir_out.x, 0.0, -dir_out.y)
+		if tx0 >= tz0:
+			var hit_z: float = oz + t_enter * dz
+			if hz < 0.70 or absf(hit_z) > maxf(0.0, hz - 0.45):
+				continue
+			var sgn_x: float = -1.0 if dx > 0.0 else 1.0
+			normal_3d = Vector3(ax.x * sgn_x, 0.0, ax.y * sgn_x).normalized()
+		else:
+			var hit_x: float = ox + t_enter * dx
+			if hx < 0.70 or absf(hit_x) > maxf(0.0, hx - 0.45):
+				continue
+			var sgn_z: float = -1.0 if dz > 0.0 else 1.0
+			normal_3d = Vector3(az.x * sgn_z, 0.0, az.y * sgn_z).normalized()
+
+		if t_enter < best_t:
+			best_t = t_enter
+			var hit_xz: Vector2 = mid_xz + dir_out * t_enter
+			best_res = {
+				"anchor_type": "wall_bracket",
+				"pos": Vector3(hit_xz.x, anchor_y, hit_xz.y),
+				"normal": normal_3d,
+				"building_id": str(obb["id"]),
+				"ground_y": min_y,
+				"max_y": max_y,
+				"wall_dist_m": 0.0,
+			}
+	return best_res
+
+
+func _is_point_clear_for_festoon_post(
+	px: float,
+	pz: float,
+	ref_y: float,
+	obbs: Array[Dictionary],
+	roads: Array
+) -> bool:
+	# Strictly outside every building OBB by >= 0.75m
+	for obb: Dictionary in obbs:
+		if _point_clearance_to_obb(px, pz, ref_y, obb) < 0.75:
+			return false
+	# Strictly outside every road carriageway by >= road_w * 0.5 + 0.85m
+	for r_raw: Variant in roads:
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var rw: float = float(r.get("widthM", 12.0))
+		var req_d: float = rw * 0.5 + 0.85
+		var pts: Array = r.get("centerlineXYZ", []) as Array
+		for i: int in range(pts.size() - 1):
+			var a: Array = pts[i] as Array
+			var b: Array = pts[i + 1] as Array
+			if a.size() < 3 or b.size() < 3:
+				continue
+			if ref_y < minf(float(a[1]), float(b[1])) - 4.5 or ref_y > maxf(float(a[1]), float(b[1])) + 4.5:
+				continue
+			var nearest := Geometry2D.get_closest_point_to_segment(
+				Vector2(px, pz),
+				Vector2(float(a[0]), float(a[2])),
+				Vector2(float(b[0]), float(b[2]))
+			)
+			if Vector2(px, pz).distance_to(nearest) < req_d - 0.01:
+				return false
+	return true
+
+
+func _resolve_festoon_endpoint(
+	mid_xz: Vector2,
+	dir_out: Vector2,
+	tangent_2d: Vector2,
+	nom_dist: float,
+	road_half_w: float,
+	anchor_y: float,
+	fallback_ground_y: float,
+	obbs: Array[Dictionary],
+	roads: Array
+) -> Dictionary:
+	# 1. Try snapping flush onto a real tall building wall within <= 4.5m of nominal endpoint
+	var min_wall_dist: float = maxf(2.75, road_half_w - 1.5) if road_half_w > 0.0 else 2.5
+	var wall_hit: Dictionary = _find_qualifying_wall_anchor(
+		mid_xz, dir_out, nom_dist, min_wall_dist, anchor_y, obbs, 4.5
+	)
+	if not wall_hit.is_empty():
+		return wall_hit
+
+	# 2. Fallback: grounded wrought-iron anchor lamp post strictly outside road (>= road_w*0.5+0.85m)
+	#    and strictly outside every building footprint (>= 0.75m margin).
+	var min_post_dist: float = maxf(nom_dist, road_half_w + 0.85)
+	var dist_nudges: Array[float] = [0.0, 0.9, 1.8, 2.8, 3.8, -0.8, 4.8]
+	var tang_nudges: Array[float] = [0.0, 1.5, -1.5, 3.0, -3.0]
+	var chosen_xz: Vector2 = mid_xz + dir_out * min_post_dist
+	var found_clear: bool = false
+	for tn: float in tang_nudges:
+		for dn: float in dist_nudges:
+			var cand_d: float = maxf(road_half_w + 0.85, min_post_dist + dn)
+			var cand_xz: Vector2 = mid_xz + dir_out * cand_d + tangent_2d * tn
+			if _is_point_clear_for_festoon_post(cand_xz.x, cand_xz.y, fallback_ground_y, obbs, roads):
+				chosen_xz = cand_xz
+				found_clear = true
+				break
+		if found_clear:
+			break
+	var ground_y: float = _sample_capital_terrace_y(chosen_xz.x, chosen_xz.y, fallback_ground_y)
+	return {
+		"anchor_type": "lamp_post",
+		"pos": Vector3(chosen_xz.x, anchor_y, chosen_xz.y),
+		"normal": Vector3(-dir_out.x, 0.0, -dir_out.y),
+		"building_id": "",
+		"ground_y": ground_y,
+		"max_y": INF,
+		"wall_dist_m": -1.0,
+		"clear_verified": found_clear,
+	}
+
+
+func _build_overhead_festoons(
+	masterplan: Dictionary,
+	parent: Node3D,
+	buildings_root: Node3D = null
+) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", "pilot_port_hydro_megacity"))
+	var roads: Array = masterplan.get("roads", []) as Array
+	var obbs: Array[Dictionary] = _extract_live_building_obbs(masterplan, parent, buildings_root)
 	var spans: Array[Dictionary] = []
 	var span_idx: int = 0
 
+	var finalize_span := func(
+		sp_id: String,
+		end_a: Dictionary,
+		end_b: Dictionary,
+		lantern_div: float,
+		banner_div: float
+	) -> Dictionary:
+		var a: Vector3 = end_a["pos"] as Vector3
+		var b: Vector3 = end_b["pos"] as Vector3
+		var d_xz: float = Vector2(b.x - a.x, b.z - a.z).length()
+		if d_xz < 5.5 or d_xz > 34.0:
+			return {}
+		var sag_m: float = clampf(0.48 + d_xz * 0.024, 0.45, 1.05)
+		var g_a: float = float(end_a["ground_y"])
+		var g_b: float = float(end_b["ground_y"])
+		var req_low_y: float = maxf(g_a, g_b) + 4.35
+		var cur_low_y: float = minf(a.y, b.y) - sag_m
+		if cur_low_y < req_low_y:
+			var shrink: float = minf(sag_m - 0.38, req_low_y - cur_low_y)
+			if shrink > 0.0:
+				sag_m -= shrink
+				cur_low_y += shrink
+			if cur_low_y < req_low_y:
+				var lift: float = req_low_y - cur_low_y + 0.05
+				if str(end_a["anchor_type"]) == "wall_bracket" and a.y + lift > float(end_a.get("max_y", INF)) - 0.65:
+					return {}
+				if str(end_b["anchor_type"]) == "wall_bracket" and b.y + lift > float(end_b.get("max_y", INF)) - 0.65:
+					return {}
+				a.y += lift
+				b.y += lift
+		return {
+			"id": sp_id,
+			"a": a,
+			"b": b,
+			"a_anchor_type": str(end_a["anchor_type"]),
+			"b_anchor_type": str(end_b["anchor_type"]),
+			"a_normal": end_a["normal"] as Vector3,
+			"b_normal": end_b["normal"] as Vector3,
+			"a_building_id": str(end_a["building_id"]),
+			"b_building_id": str(end_b["building_id"]),
+			"a_ground_y": g_a,
+			"b_ground_y": g_b,
+			"a_wall_dist_m": float(end_a["wall_dist_m"]),
+			"b_wall_dist_m": float(end_b["wall_dist_m"]),
+			"sag_m": sag_m,
+			"lantern_count": clampi(int(floor(d_xz / lantern_div)), 3, 6),
+			"banner_count": clampi(int(floor(d_xz / banner_div)), 3, 5),
+			"kind": "combined",
+		}
+
 	# 1. Span overhead lantern cables & cultural heraldic banners along commercial, plaza, and quay roads
-	for r_raw: Variant in (masterplan.get("roads", []) as Array):
+	for r_raw: Variant in roads:
 		if not (r_raw is Dictionary):
 			continue
 		var r: Dictionary = r_raw as Dictionary
@@ -890,7 +1492,8 @@ func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Diction
 		if pts_raw.size() < 2:
 			continue
 		var road_w: float = float(r.get("widthM", 12.0))
-		var half_span: float = clampf(road_w * 0.5 + 1.0, 5.2, 9.6)
+		var road_hw: float = road_w * 0.5
+		var half_span: float = clampf(road_hw + 0.90, 5.2, 10.5)
 		var spacing_m: float = 18.0 if kind == "commercial_street" else 26.0
 		var max_per_road: int = 8 if kind == "commercial_street" else 3
 		var road_spans: int = 0
@@ -909,21 +1512,47 @@ func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Diction
 			if seg_len < 12.0:
 				continue
 			var dir2 := Vector2(seg_v.x, seg_v.z) / seg_len
-			var right3 := Vector3(-dir2.y, 0.0, dir2.x)
+			var right2 := Vector2(-dir2.y, dir2.x)
 			var count_seg: int = clampi(int(floor(seg_len / spacing_m)), 1, max_per_road - road_spans)
 			for k: int in range(count_seg):
 				var t: float = (float(k) + 0.5) / float(count_seg)
-				var mid: Vector3 = p0.lerp(p1, t)
-				var ay: float = mid.y + 5.45
-				spans.append({
-					"id": "road_festoon_%s_%d" % [str(r.get("id", "r")), span_idx],
-					"a": Vector3(mid.x, ay, mid.z) - right3 * half_span,
-					"b": Vector3(mid.x, ay, mid.z) + right3 * half_span,
-					"sag_m": clampf(0.55 + half_span * 0.03, 0.55, 0.90),
-					"lantern_count": clampi(int(floor((half_span * 2.0) / 3.2)), 3, 6),
-					"banner_count": clampi(int(floor((half_span * 2.0) / 3.8)), 3, 5),
-					"kind": "combined",
-				})
+				var base_mid: Vector3 = p0.lerp(p1, t)
+				# Slide slightly along streetwall when nominal station lands on a low kiosk or alley gap
+				var best_mid: Vector3 = base_mid
+				var best_score: int = -1
+				var slide_offsets: Array[float] = [0.0, 2.2, -2.2, 4.2, -4.2]
+				for sl_m: float in slide_offsets:
+					var st_t: float = clampf(t + sl_m / seg_len, 0.08, 0.92)
+					var cand_mid: Vector3 = p0.lerp(p1, st_t)
+					var cand_ay: float = cand_mid.y + 5.45
+					var c_xz := Vector2(cand_mid.x, cand_mid.z)
+					var min_wd: float = maxf(2.75, road_hw - 1.5)
+					var wa: Dictionary = _find_qualifying_wall_anchor(c_xz, -right2, half_span, min_wd, cand_ay, obbs, 4.5)
+					var wb: Dictionary = _find_qualifying_wall_anchor(c_xz, right2, half_span, min_wd, cand_ay, obbs, 4.5)
+					var score: int = (1 if not wa.is_empty() else 0) + (1 if not wb.is_empty() else 0)
+					if score > best_score:
+						best_score = score
+						best_mid = cand_mid
+					if score == 2:
+						break
+				var ay: float = best_mid.y + 5.45
+				var mid_xz := Vector2(best_mid.x, best_mid.z)
+				var end_a: Dictionary = _resolve_festoon_endpoint(
+					mid_xz, -right2, dir2, half_span, road_hw, ay, best_mid.y, obbs, roads
+				)
+				var end_b: Dictionary = _resolve_festoon_endpoint(
+					mid_xz, right2, dir2, half_span, road_hw, ay, best_mid.y, obbs, roads
+				)
+				var sp_dict: Dictionary = finalize_span.call(
+					"road_festoon_%s_%d" % [str(r.get("id", "r")), span_idx],
+					end_a,
+					end_b,
+					3.2,
+					3.8
+				)
+				if sp_dict.is_empty():
+					continue
+				spans.append(sp_dict)
 				span_idx += 1
 				road_spans += 1
 				if spans.size() >= 28:
@@ -933,7 +1562,7 @@ func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Diction
 		if spans.size() >= 28:
 			break
 
-	# 2. Add 2 diagonal corner-to-corner plaza overhead festoon spans on each plaza's outer ring
+	# 2. Add 2 diagonal/chord overhead festoon spans on each plaza's outer perimeter
 	for pl_raw: Variant in (masterplan.get("plazas", []) as Array):
 		if not (pl_raw is Dictionary):
 			continue
@@ -942,20 +1571,29 @@ func _build_overhead_festoons(masterplan: Dictionary, parent: Node3D) -> Diction
 		if c_arr.size() < 3:
 			continue
 		var cx: float = float(c_arr[0])
-		var cy: float = float(c_arr[1]) + 5.65
+		var base_y: float = float(c_arr[1])
+		var cy: float = base_y + 5.65
 		var cz: float = float(c_arr[2])
 		var rad: float = clampf(float(pl.get("outerRadiusM", 14.0)) * 0.92, 9.0, 15.0)
 		for side_i: int in range(2):
 			var sign_z: float = -1.0 if side_i == 0 else 1.0
-			spans.append({
-				"id": "plaza_festoon_%s_%d" % [str(pl.get("id", "pl")), side_i],
-				"a": Vector3(cx - rad * 0.85, cy, cz + sign_z * rad * 0.52),
-				"b": Vector3(cx + rad * 0.85, cy, cz + sign_z * rad * 0.52),
-				"sag_m": 0.88,
-				"lantern_count": 5,
-				"banner_count": 5,
-				"kind": "combined",
-			})
+			var chord_mid := Vector2(cx, cz + sign_z * rad * 0.52)
+			var half_chord: float = rad * 0.85
+			var end_a: Dictionary = _resolve_festoon_endpoint(
+				chord_mid, Vector2(-1.0, 0.0), Vector2(0.0, 1.0), half_chord, 0.0, cy, base_y, obbs, roads
+			)
+			var end_b: Dictionary = _resolve_festoon_endpoint(
+				chord_mid, Vector2(1.0, 0.0), Vector2(0.0, 1.0), half_chord, 0.0, cy, base_y, obbs, roads
+			)
+			var sp_pl: Dictionary = finalize_span.call(
+				"plaza_festoon_%s_%d" % [str(pl.get("id", "pl")), side_i],
+				end_a,
+				end_b,
+				4.2,
+				4.4
+			)
+			if not sp_pl.is_empty():
+				spans.append(sp_pl)
 
 	return PlazaRuntime.build_overhead_festoon_spans(parent, spans, city_id, "OverheadFestoons")
 
@@ -1334,6 +1972,7 @@ func _apply_emissive_and_surface_weather(scene_root: Node3D, lighting_frame: Dic
 func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 	var city_id: String = str(masterplan.get("cityId", ""))
 	if city_id == "capital_morningstar_dawncrest":
+		_water_bed_rects.append({"x0": 3640.0, "x1": 4400.0, "z0": 1060.0, "z1": 1260.0, "y": 10.22})
 		var wr_ms := Node3D.new()
 		wr_ms.name = "Water"
 		wr_ms.add_child(_create_water_rect_mesh(
@@ -1344,6 +1983,8 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 		))
 		return wr_ms
 	if city_id == "capital_emeraldbough_whitebirch":
+		_water_bed_rects.append({"x0": 4348.0, "x1": 4436.0, "z0": -2066.0, "z1": -1990.0, "y": 52.12})
+		_water_bed_rects.append({"x0": 4424.0, "x1": 4454.0, "z0": -2164.0, "z1": -2142.0, "y": 64.85})
 		var wr_eb := Node3D.new()
 		wr_eb.name = "Water"
 		wr_eb.add_child(_create_water_rect_mesh(
@@ -1374,6 +2015,7 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 	var x1: float = float(bounds[2]) + 640.0
 	var z_north: float = -340.0
 	var z_south: float = float(bounds[3]) + 520.0
+	_water_bed_rects.append({"x0": x0, "x1": x1, "z0": z_north, "z1": z_south, "y": HARBOR_WATER_Y_M - 3.5})
 
 	var water_root := Node3D.new()
 	water_root.name = "Water"
@@ -1912,6 +2554,7 @@ func _build_district_terraces(
 
 	# Pass 1: Collect all generic district terrace specs so every face knows its
 	# exact same-elevation/lower-elevation abutting neighbors (zero stray interior parapets!).
+	_terrace_elevation_rects.clear()
 	var generic_slabs: Array[Dictionary] = []
 	var all_terrace_rects: Array[Dictionary] = []
 
@@ -1950,6 +2593,12 @@ func _build_district_terraces(
 					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings
 				)
 				parent.add_child(mi_hs)
+				_terrace_elevation_rects.append({
+					"name": "Terrace_%s_%s" % [did, str(hs.tag)],
+					"x0": float(hs.x0), "x1": float(hs.x1),
+					"z0": float(hs.z0), "z1": float(hs.z1),
+					"y": float(hs.y),
+				})
 				count += 1
 			continue
 
@@ -1963,6 +2612,10 @@ func _build_district_terraces(
 				false, {}, [], terrace_depressions, clearance_idx
 			)
 			parent.add_child(mi_cq)
+			_terrace_elevation_rects.append({
+				"name": "Terrace_customs_quay_deck",
+				"x0": 146.0, "x1": 260.0, "z0": -264.0, "z1": -64.0, "y": 2.0,
+			})
 			count += 1
 			continue
 
@@ -2053,7 +2706,9 @@ func _build_district_terraces(
 				"surf_layer": surf_layer, "side_layer": side_layer, "eff_fac_layer": eff_fac_layer,
 				"did": did, "articulate": articulate_terrace, "profile": profile, "vis_base_y": vis_base_y,
 			})
-			all_terrace_rects.append({"name": slab_name, "x0": x0, "x1": x1, "z0": z0, "z1": z1, "y": float(tb["y"])})
+			var rect_rec: Dictionary = {"name": slab_name, "x0": x0, "x1": x1, "z0": z0, "z1": z1, "y": float(tb["y"])}
+			all_terrace_rects.append(rect_rec)
+			_terrace_elevation_rects.append(rect_rec)
 
 	for gs: Dictionary in generic_slabs:
 		var mi := _create_terrace_slab_mesh(
@@ -2109,6 +2764,12 @@ func _build_district_terraces(
 				float(es.get("vis_base", float(es.y) - float(es.drop))), buildings
 			)
 			parent.add_child(mi_es)
+			_terrace_elevation_rects.append({
+				"name": str(es.name),
+				"x0": float(es.x0), "x1": float(es.x1),
+				"z0": float(es.z0), "z1": float(es.z1),
+				"y": round(float(es.y) * 5.0) / 5.0,
+			})
 			count += 1
 
 		# Coastal limestone cliffs & distant Mediterranean hillside ridges behind the Acropolis

@@ -67,6 +67,916 @@ const REPEATABLE_ROLES: Array[String] = [
 	"slope_bay",
 ]
 
+# WP-MOD-3B: 5-Capital Cultural Architectural Material Palettes
+# Supports both canonical city/culture keys and lore aliases:
+#   greyharbor (pilot_port_hydro_megacity), frostgate (capital_ironthorn_frostgate),
+#   ironvein / cinder_crown (capital_copperanvil_ironvein),
+#   dawncrest / sunspire (capital_morningstar_dawncrest),
+#   whitebirch / silverwood (capital_emeraldbough_whitebirch).
+const CULTURAL_PALETTES: Dictionary = {
+	"greyharbor": {
+		"stone": Color(0.76, 0.73, 0.67, 1.0),
+		"stone_alt": Color(0.68, 0.65, 0.59, 1.0),
+		"plinth": Color(0.49, 0.48, 0.45, 1.0),
+		"trim": Color(0.86, 0.83, 0.76, 1.0),
+		"deck": Color(0.72, 0.70, 0.65, 1.0),
+		"timber": Color(0.42, 0.31, 0.21, 1.0),
+		"iron": Color(0.20, 0.22, 0.25, 1.0),
+		"roof": Color(0.32, 0.42, 0.52, 1.0),
+		"lantern": Color(1.00, 0.82, 0.44, 1.0),
+		"foliage": Color(0.26, 0.46, 0.24, 1.0),
+		"accent": Color(0.22, 0.46, 0.64, 1.0),
+		"snow_cap": false,
+		"mossy": true,
+		"arch_style": "semicircular",
+	},
+	"frostgate": {
+		"stone": Color(0.56, 0.60, 0.66, 1.0),
+		"stone_alt": Color(0.48, 0.52, 0.58, 1.0),
+		"plinth": Color(0.37, 0.41, 0.47, 1.0),
+		"trim": Color(0.74, 0.78, 0.84, 1.0),
+		"deck": Color(0.60, 0.64, 0.70, 1.0),
+		"timber": Color(0.38, 0.29, 0.21, 1.0),
+		"iron": Color(0.18, 0.20, 0.24, 1.0),
+		"roof": Color(0.28, 0.34, 0.44, 1.0),
+		"lantern": Color(1.00, 0.78, 0.42, 1.0),
+		"foliage": Color(0.34, 0.46, 0.38, 1.0),
+		"accent": Color(0.88, 0.92, 0.96, 1.0),
+		"snow_cap": true,
+		"mossy": false,
+		"arch_style": "pointed",
+	},
+	"ironvein": {
+		"stone": Color(0.44, 0.41, 0.42, 1.0),
+		"stone_alt": Color(0.52, 0.44, 0.39, 1.0),
+		"plinth": Color(0.31, 0.29, 0.31, 1.0),
+		"trim": Color(0.72, 0.56, 0.44, 1.0),
+		"deck": Color(0.49, 0.46, 0.45, 1.0),
+		"timber": Color(0.34, 0.24, 0.18, 1.0),
+		"iron": Color(0.22, 0.20, 0.21, 1.0),
+		"roof": Color(0.56, 0.32, 0.19, 1.0),
+		"lantern": Color(1.00, 0.64, 0.26, 1.0),
+		"foliage": Color(0.44, 0.44, 0.24, 1.0),
+		"accent": Color(0.76, 0.48, 0.22, 1.0),
+		"snow_cap": false,
+		"mossy": false,
+		"arch_style": "corbelled",
+	},
+	"dawncrest": {
+		"stone": Color(0.87, 0.82, 0.73, 1.0),
+		"stone_alt": Color(0.80, 0.75, 0.66, 1.0),
+		"plinth": Color(0.67, 0.63, 0.55, 1.0),
+		"trim": Color(0.95, 0.91, 0.82, 1.0),
+		"deck": Color(0.85, 0.81, 0.72, 1.0),
+		"timber": Color(0.52, 0.37, 0.23, 1.0),
+		"iron": Color(0.48, 0.40, 0.24, 1.0),
+		"roof": Color(0.72, 0.32, 0.22, 1.0),
+		"lantern": Color(1.00, 0.84, 0.46, 1.0),
+		"foliage": Color(0.32, 0.54, 0.26, 1.0),
+		"accent": Color(0.88, 0.68, 0.22, 1.0),
+		"snow_cap": false,
+		"mossy": false,
+		"arch_style": "semicircular",
+	},
+	"whitebirch": {
+		"stone": Color(0.77, 0.80, 0.73, 1.0),
+		"stone_alt": Color(0.69, 0.73, 0.65, 1.0),
+		"plinth": Color(0.50, 0.57, 0.47, 1.0),
+		"trim": Color(0.89, 0.91, 0.85, 1.0),
+		"deck": Color(0.74, 0.76, 0.68, 1.0),
+		"timber": Color(0.56, 0.45, 0.33, 1.0),
+		"iron": Color(0.28, 0.38, 0.34, 1.0),
+		"roof": Color(0.24, 0.48, 0.34, 1.0),
+		"lantern": Color(0.96, 0.90, 0.58, 1.0),
+		"foliage": Color(0.24, 0.54, 0.24, 1.0),
+		"accent": Color(0.68, 0.74, 0.44, 1.0),
+		"snow_cap": false,
+		"mossy": true,
+		"arch_style": "pointed",
+	},
+}
+
+
+## Normalizes capital cityId, culture name, or biome name to one of the 5 canonical
+## cultural architectural palettes (greyharbor, frostgate, ironvein, dawncrest, whitebirch).
+static func normalize_culture_id(raw: String) -> String:
+	var low: String = raw.strip_edges().to_lower()
+	if low.contains("frost") or low.contains("ironthorn") or low.contains("alpine") or low.contains("snow"):
+		return "frostgate"
+	if low.contains("ironvein") or low.contains("copperanvil") or low.contains("cinder") or low.contains("basalt") or low.contains("canyon") or low.contains("terracotta"):
+		return "ironvein"
+	if low.contains("dawncrest") or low.contains("morningstar") or low.contains("sunspire") or low.contains("marble") or low.contains("meadow") or low.contains("steppe"):
+		return "dawncrest"
+	if low.contains("whitebirch") or low.contains("emeraldbough") or low.contains("silverwood") or low.contains("forest") or low.contains("birch") or low.contains("marsh"):
+		return "whitebirch"
+	return "greyharbor"
+
+
+static func get_cultural_palette(culture_or_hint: String) -> Dictionary:
+	var cid: String = normalize_culture_id(culture_or_hint)
+	return (CULTURAL_PALETTES.get(cid, CULTURAL_PALETTES["greyharbor"]) as Dictionary).duplicate(true)
+
+
+## WP-MOD-3B Canonical Snap-Kit Factory for all 5 architectural infrastructure types:
+##   - "wall_span"   : Outer Curtain Walls & Bastion Towers + Gatehouses (wall_aqueduct)
+##   - "quay_span"   : Harbor Quays & Stone Embankments with bollards/rings/fenders/stairs (quay_pier)
+##   - "arcade_span" : Colonnade Arcades & Covered Walkways with arches & lanterns (arcade)
+##   - "stair_span"  : Terraced Grand Stairs & Balustrades (stair_terrace, 0.1875m x 0.375m)
+##   - "fence_span"  : Rural Stone/Timber Boundary Fences & Hedges (rural_barrier, left_post_mortise)
+static func build_cultural_kit(
+	kit_kind: String,
+	culture_raw: String = "greyharbor",
+	options: Dictionary = {}
+) -> Dictionary:
+	var culture_id: String = normalize_culture_id(culture_raw)
+	var kind: String = kit_kind.strip_edges().to_lower()
+	match kind:
+		"wall_span", "wall", "wall_aqueduct", "curtain_wall":
+			return _build_wall_span_kit(culture_id, options)
+		"quay_span", "quay", "quay_pier", "embankment":
+			return _build_quay_span_kit(culture_id, options)
+		"arcade_span", "arcade", "colonnade":
+			return _build_arcade_span_kit(culture_id, options)
+		"stair_span", "stair", "stair_terrace", "grand_stair":
+			return _build_stair_span_kit(culture_id, options)
+		"fence_span", "fence", "hedge", "rural_barrier":
+			return _build_fence_span_kit(culture_id, options)
+		_:
+			return _build_wall_span_kit(culture_id, options)
+
+
+static func _build_wall_span_kit(culture_id: String, options: Dictionary) -> Dictionary:
+	var kit_id: String = "mod3b_wall_%s" % culture_id
+	var wall_h: float = clampf(float(options.get("wall_height_m", 6.0)), 4.0, 9.0)
+	var wall_w: float = clampf(float(options.get("width_m", 3.5)), 2.5, 5.0)
+	var half_w: float = wall_w * 0.5
+	var deck_y: float = wall_h - 1.25
+	var parapet_h: float = 1.25
+	var walk_hw: float = maxf(0.85, half_w - 0.625)
+	var prof: String = "wall_rampart_%s" % culture_id
+	var pier_prof: String = "wall_pier_%s" % culture_id
+
+	var curtain_mid := {
+		"entry_id": "mod3b_wall_%s_curtain_8m" % culture_id,
+		"schemaVersion": 1,
+		"family": "wall_aqueduct",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "curtain_mid",
+		"archKind": "wall_curtain",
+		"profileId": prof,
+		"spanM": 8.0,
+		"widthM": wall_w,
+		"heightM": wall_h,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-4.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [4.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_w", "role": "pier_down", "pos": [-4.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 2.0, "minEmbedM": 1.5},
+			{"id": "sock_pier_e", "role": "pier_down", "pos": [4.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 2.0, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "rampart_walk", "min": [-4.0, deck_y - 0.5, -walk_hw], "max": [4.0, deck_y, walk_hw], "surfaceKind": "rampart_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "wall_core", "min": [-4.0, 0.0, -half_w], "max": [4.0, deck_y - 0.5, half_w]},
+			{"id": "crenel_front", "min": [-4.0, deck_y, walk_hw], "max": [4.0, deck_y + parapet_h, half_w]},
+			{"id": "parapet_rear", "min": [-4.0, deck_y, -half_w], "max": [4.0, deck_y + 0.75, -walk_hw]},
+		],
+		"hollowClearances": [],
+	}
+
+	var bastion_w: float = wall_w + 1.5
+	var b_hw: float = bastion_w * 0.5
+	var corner_bastion := {
+		"entry_id": "mod3b_wall_%s_corner_bastion" % culture_id,
+		"schemaVersion": 1,
+		"family": "wall_aqueduct",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "corner_bastion",
+		"archKind": "wall_bastion",
+		"profileId": prof,
+		"spanM": 6.0,
+		"widthM": bastion_w,
+		"heightM": wall_h + 2.25,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-3.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_turn_r", "role": "end", "pos": [0.0, deck_y, 3.0], "normal": [0, 0, 1], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 3.5, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "bastion_deck", "min": [-2.2, deck_y - 0.5, -2.2], "max": [2.2, deck_y, 2.2], "surfaceKind": "rampart_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "bastion_base", "min": [-3.0, 0.0, -b_hw], "max": [3.0, deck_y - 0.5, b_hw]},
+			{"id": "bastion_parapet_e", "min": [2.2, deck_y, -b_hw], "max": [3.0, deck_y + parapet_h + 0.5, b_hw]},
+			{"id": "bastion_parapet_n", "min": [-3.0, deck_y, -b_hw], "max": [2.2, deck_y + parapet_h + 0.5, -2.2]},
+		],
+		"hollowClearances": [],
+	}
+
+	var gate_span: float = 12.0
+	var gate_half: float = 6.0
+	var gate_clear_hx: float = 2.75
+	var gate_clear_h: float = maxf(4.25, deck_y - 0.625)
+	var gatehouse := {
+		"entry_id": "mod3b_wall_%s_gatehouse_12m" % culture_id,
+		"schemaVersion": 1,
+		"family": "wall_aqueduct",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "gatehouse",
+		"archKind": "wall_gatehouse",
+		"profileId": prof,
+		"spanM": gate_span,
+		"widthM": bastion_w,
+		"heightM": wall_h + 2.5,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-gate_half, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [gate_half, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_w", "role": "pier_down", "pos": [-4.5, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 3.0, "minEmbedM": 1.5},
+			{"id": "sock_pier_e", "role": "pier_down", "pos": [4.5, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 3.0, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "gate_bridge_deck", "min": [-gate_half, gate_clear_h, -walk_hw], "max": [gate_half, deck_y, walk_hw], "surfaceKind": "rampart_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "tower_west", "min": [-gate_half, 0.0, -b_hw], "max": [-gate_clear_hx, wall_h + 2.0, b_hw]},
+			{"id": "tower_east", "min": [gate_clear_hx, 0.0, -b_hw], "max": [gate_half, wall_h + 2.0, b_hw]},
+			{"id": "lintel_parapet_f", "min": [-gate_clear_hx, deck_y, walk_hw], "max": [gate_clear_hx, wall_h + 0.5, b_hw]},
+			{"id": "lintel_parapet_r", "min": [-gate_clear_hx, deck_y, -b_hw], "max": [gate_clear_hx, deck_y + 0.75, -walk_hw]},
+		],
+		"hollowClearances": [
+			{"id": "gate_portal_pass", "min": [-gate_clear_hx, 0.0, -b_hw], "max": [gate_clear_hx, gate_clear_h, b_hw], "kind": "road_gatehouse"},
+		],
+	}
+
+	var end_portal := {
+		"entry_id": "mod3b_wall_%s_end_bastion_4m" % culture_id,
+		"schemaVersion": 1,
+		"family": "wall_aqueduct",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "end_portal",
+		"archKind": "wall_portal",
+		"profileId": prof,
+		"spanM": 4.0,
+		"widthM": wall_w + 0.75,
+		"heightM": wall_h + 1.25,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-2.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [2.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 3.0, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "end_deck", "min": [-2.0, deck_y - 0.5, -walk_hw], "max": [2.0, deck_y, walk_hw], "surfaceKind": "rampart_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "end_pier_core", "min": [-2.0, 0.0, -(half_w + 0.375)], "max": [2.0, deck_y - 0.5, half_w + 0.375]},
+			{"id": "end_parapet_f", "min": [-2.0, deck_y, walk_hw], "max": [2.0, deck_y + parapet_h + 0.35, half_w + 0.375]},
+		],
+		"hollowClearances": [],
+	}
+
+	var pier_shaft := _build_standard_pier_shaft("wall_aqueduct", kit_id, culture_id, pier_prof, 2.25, wall_w + 0.5, 4.0, "masonry")
+	var pier_foot := _build_standard_pier_foot("wall_aqueduct", kit_id, culture_id, pier_prof, 2.75, wall_w + 1.0, 1.0)
+
+	return {
+		"kit_id": kit_id,
+		"family": "wall_aqueduct",
+		"culture_id": culture_id,
+		"surface_style_hint": culture_id,
+		"pieces": {
+			"curtain_mid": curtain_mid,
+			"corner_bastion": corner_bastion,
+			"gatehouse": gatehouse,
+			"end_portal": end_portal,
+			"pier_shaft": pier_shaft,
+			"pier_foot": pier_foot,
+		},
+	}
+
+
+static func _build_quay_span_kit(culture_id: String, options: Dictionary) -> Dictionary:
+	var kit_id: String = "mod3b_quay_%s" % culture_id
+	var quay_w: float = clampf(float(options.get("width_m", 4.5)), 3.0, 7.0)
+	var half_w: float = quay_w * 0.5
+	var deck_y: float = 0.0
+	var prof: String = "quay_edge_%s" % culture_id
+	var pier_prof: String = "quay_piling_%s" % culture_id
+
+	var quay_mid := {
+		"entry_id": "mod3b_quay_%s_embankment_8m" % culture_id,
+		"schemaVersion": 1,
+		"family": "quay_pier",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "quay_mid",
+		"archKind": "quay_embankment",
+		"profileId": prof,
+		"spanM": 8.0,
+		"widthM": quay_w,
+		"heightM": 3.5,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": quay_w - 0.8,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-4.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [4.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_w", "role": "pier_down", "pos": [-4.0, -2.5, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.6, "minEmbedM": 1.5},
+			{"id": "sock_pier_e", "role": "pier_down", "pos": [4.0, -2.5, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.6, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "quay_deck", "min": [-4.0, -0.5, -half_w], "max": [4.0, 0.0, half_w], "surfaceKind": "quay_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "quay_wall_body", "min": [-4.0, -2.5, -half_w], "max": [4.0, -0.5, half_w]},
+			{"id": "bollard_w", "min": [-2.6, 0.0, half_w - 0.65], "max": [-2.0, 0.75, half_w - 0.05]},
+			{"id": "bollard_e", "min": [2.0, 0.0, half_w - 0.65], "max": [2.6, 0.75, half_w - 0.05]},
+		],
+		"hollowClearances": [],
+	}
+
+	var shore_ramp := {
+		"entry_id": "mod3b_quay_%s_water_stairs_6m" % culture_id,
+		"schemaVersion": 1,
+		"family": "quay_pier",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "shore_ramp",
+		"archKind": "quay_stairs",
+		"profileId": prof,
+		"spanM": 6.0,
+		"widthM": quay_w,
+		"heightM": 3.5,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": quay_w - 0.8,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-3.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [3.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, -2.5, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.6, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "landing_deck", "min": [-3.0, -0.5, -half_w], "max": [3.0, 0.0, half_w - 1.35], "surfaceKind": "quay_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "landing_body", "min": [-3.0, -2.5, -half_w], "max": [3.0, -0.5, half_w]},
+		],
+		"hollowClearances": [],
+	}
+
+	var t_head := {
+		"entry_id": "mod3b_quay_%s_mooring_head_4m" % culture_id,
+		"schemaVersion": 1,
+		"family": "quay_pier",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "t_mooring_head",
+		"archKind": "quay_head",
+		"profileId": prof,
+		"spanM": 4.0,
+		"widthM": quay_w + 0.75,
+		"heightM": 4.2,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": quay_w,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-2.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [2.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, -2.5, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 2.0, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "head_deck", "min": [-2.0, -0.5, -(half_w + 0.375)], "max": [2.0, 0.0, half_w + 0.375], "surfaceKind": "quay_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "head_body", "min": [-2.0, -2.5, -(half_w + 0.375)], "max": [2.0, -0.5, half_w + 0.375]},
+			{"id": "head_beacon_post", "min": [0.8, 0.0, half_w - 0.45], "max": [1.5, 3.2, half_w + 0.25]},
+		],
+		"hollowClearances": [],
+	}
+
+	var pier_shaft := _build_standard_pier_shaft("quay_pier", kit_id, culture_id, pier_prof, 1.5, quay_w, 4.0, "timber_piling")
+	var pier_foot := _build_standard_pier_foot("quay_pier", kit_id, culture_id, pier_prof, 2.0, quay_w + 0.5, 1.0)
+
+	return {
+		"kit_id": kit_id,
+		"family": "quay_pier",
+		"culture_id": culture_id,
+		"surface_style_hint": culture_id,
+		"pieces": {
+			"shore_ramp": shore_ramp,
+			"quay_mid": quay_mid,
+			"t_mooring_head": t_head,
+			"pier_shaft": pier_shaft,
+			"pier_foot": pier_foot,
+		},
+	}
+
+
+static func _build_arcade_span_kit(culture_id: String, options: Dictionary) -> Dictionary:
+	var kit_id: String = "mod3b_arcade_%s" % culture_id
+	var arc_w: float = clampf(float(options.get("width_m", 4.5)), 3.5, 6.0)
+	var half_w: float = arc_w * 0.5
+	var clear_h: float = clampf(float(options.get("clear_height_m", 4.0)), 3.2, 5.0)
+	var roof_h: float = clear_h + 1.5
+	var deck_y: float = 0.25
+	var col_t: float = 0.625
+	var walk_hw: float = half_w - col_t
+	var prof: String = "arcade_walk_%s" % culture_id
+	var pier_prof: String = "arcade_pier_%s" % culture_id
+
+	var mid_bay := {
+		"entry_id": "mod3b_arcade_%s_bay_6m" % culture_id,
+		"schemaVersion": 1,
+		"family": "arcade",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "mid_bay",
+		"archKind": "arcade_bay",
+		"profileId": prof,
+		"spanM": 6.0,
+		"widthM": arc_w,
+		"heightM": roof_h,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-3.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [3.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_w", "role": "pier_down", "pos": [-3.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.25, "minEmbedM": 1.5},
+			{"id": "sock_pier_e", "role": "pier_down", "pos": [3.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.25, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "arcade_floor", "min": [-3.0, 0.0, -half_w], "max": [3.0, deck_y, half_w], "surfaceKind": "arcade_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "col_nw", "min": [-3.0, deck_y, -half_w], "max": [-2.375, clear_h, -walk_hw]},
+			{"id": "col_ne", "min": [2.375, deck_y, -half_w], "max": [3.0, clear_h, -walk_hw]},
+			{"id": "col_sw", "min": [-3.0, deck_y, walk_hw], "max": [-2.375, clear_h, half_w]},
+			{"id": "col_se", "min": [2.375, deck_y, walk_hw], "max": [3.0, clear_h, half_w]},
+			{"id": "roof_beam", "min": [-3.0, clear_h, -half_w], "max": [3.0, roof_h, half_w]},
+		],
+		"hollowClearances": [
+			{"id": "pedestrian_tunnel", "min": [-3.0, deck_y, -walk_hw], "max": [3.0, clear_h, walk_hw], "kind": "pedestrian_arcade"},
+		],
+	}
+
+	var corner_90 := {
+		"entry_id": "mod3b_arcade_%s_corner_5m" % culture_id,
+		"schemaVersion": 1,
+		"family": "arcade",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "corner_90",
+		"archKind": "arcade_corner",
+		"profileId": prof,
+		"spanM": 5.0,
+		"widthM": arc_w,
+		"heightM": roof_h + 0.5,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-2.5, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [0.0, deck_y, 2.5], "normal": [0, 0, 1], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.6, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "corner_floor", "min": [-2.5, 0.0, -half_w], "max": [2.5, deck_y, half_w], "surfaceKind": "arcade_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "pier_nw", "min": [-2.5, deck_y, -half_w], "max": [-1.875, clear_h, -walk_hw]},
+			{"id": "pier_ne", "min": [1.875, deck_y, -half_w], "max": [2.5, clear_h, -walk_hw]},
+			{"id": "pier_sw", "min": [-2.5, deck_y, walk_hw], "max": [-1.875, clear_h, half_w]},
+			{"id": "pier_se", "min": [1.875, deck_y, walk_hw], "max": [2.5, clear_h, half_w]},
+			{"id": "corner_roof", "min": [-2.5, clear_h, -half_w], "max": [2.5, roof_h + 0.5, half_w]},
+		],
+		"hollowClearances": [
+			{"id": "corner_passage", "min": [-1.875, deck_y, -walk_hw], "max": [1.875, clear_h, walk_hw], "kind": "pedestrian_arcade"},
+		],
+	}
+
+	var end_portal := {
+		"entry_id": "mod3b_arcade_%s_portal_4m" % culture_id,
+		"schemaVersion": 1,
+		"family": "arcade",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "end_portal",
+		"archKind": "arcade_portal",
+		"profileId": prof,
+		"spanM": 4.0,
+		"widthM": arc_w,
+		"heightM": roof_h + 0.65,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": deck_y,
+		"clearWidthM": walk_hw * 2.0,
+		"pierStepM": 4.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-2.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_end", "role": "end", "pos": [2.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": deck_y},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.25, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "portal_floor", "min": [-2.0, 0.0, -half_w], "max": [2.0, deck_y, half_w], "surfaceKind": "arcade_flagstone"},
+		],
+		"solidColliders": [
+			{"id": "portal_col_n", "min": [-2.0, deck_y, -half_w], "max": [2.0, clear_h, -walk_hw]},
+			{"id": "portal_col_s", "min": [-2.0, deck_y, walk_hw], "max": [2.0, clear_h, half_w]},
+			{"id": "portal_entablature", "min": [-2.0, clear_h, -half_w], "max": [2.0, roof_h + 0.65, half_w]},
+		],
+		"hollowClearances": [
+			{"id": "portal_passage", "min": [-2.0, deck_y, -walk_hw], "max": [2.0, clear_h, walk_hw], "kind": "pedestrian_arcade"},
+		],
+	}
+
+	var pier_shaft := _build_standard_pier_shaft("arcade", kit_id, culture_id, pier_prof, 1.25, arc_w, 4.0, "masonry")
+	var pier_foot := _build_standard_pier_foot("arcade", kit_id, culture_id, pier_prof, 1.75, arc_w + 0.5, 1.0)
+
+	return {
+		"kit_id": kit_id,
+		"family": "arcade",
+		"culture_id": culture_id,
+		"surface_style_hint": culture_id,
+		"pieces": {
+			"end_portal": end_portal,
+			"mid_bay": mid_bay,
+			"corner_90": corner_90,
+			"pier_shaft": pier_shaft,
+			"pier_foot": pier_foot,
+		},
+	}
+
+
+static func _build_stair_span_kit(culture_id: String, options: Dictionary) -> Dictionary:
+	var kit_id: String = "mod3b_stair_%s" % culture_id
+	var width_m: float = clampf(float(options.get("width_m", 6.0)), 4.0, 10.0)
+	var half_w: float = width_m * 0.5
+	var bal_w: float = 0.50
+	var clear_w: float = width_m - bal_w * 2.0
+	var half_cw: float = clear_w * 0.5
+	var prof: String = "stair_grand_%s" % culture_id
+	var pier_prof: String = "stair_pier_%s" % culture_id
+
+	var flight_6x3 := {
+		"entry_id": "mod3b_stair_%s_flight_6x3" % culture_id,
+		"schemaVersion": 1,
+		"family": "stair_terrace",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "flight_6x3",
+		"archKind": "stair_flight",
+		"profileId": prof,
+		"spanM": 6.0,
+		"widthM": width_m,
+		"heightM": 4.2,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": 0.0,
+		"clearWidthM": clear_w,
+		"pierStepM": 4.0,
+		"stairSpec": {"riserCount": 16, "riserM": STAIR_RISER_M, "treadM": STAIR_TREAD_M, "riseM": 3.0, "runM": 6.0},
+		"snapSockets": [
+			{"id": "sock_bot", "role": "stair_bottom", "pos": [-3.0, 0.0, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+			{"id": "sock_top", "role": "stair_top", "pos": [3.0, 3.0, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 3.0},
+			{"id": "sock_pier_w", "role": "pier_down", "pos": [-3.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.5, "minEmbedM": 1.5},
+			{"id": "sock_pier_e", "role": "pier_down", "pos": [3.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.5, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "flight_walk", "min": [-3.0, 0.0, -half_cw], "max": [3.0, 3.0, half_cw], "surfaceKind": "dressed_stairs"},
+		],
+		"solidColliders": [
+			{"id": "balustrade_n", "min": [-3.0, 0.0, -half_w], "max": [3.0, 3.95, -half_cw]},
+			{"id": "balustrade_s", "min": [-3.0, 0.0, half_cw], "max": [3.0, 3.95, half_w]},
+		],
+		"hollowClearances": [],
+	}
+
+	var flight_4x2 := {
+		"entry_id": "mod3b_stair_%s_flight_4x2" % culture_id,
+		"schemaVersion": 1,
+		"family": "stair_terrace",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "flight_4x2",
+		"archKind": "stair_flight",
+		"profileId": prof,
+		"spanM": 4.125,
+		"widthM": width_m,
+		"heightM": 3.2,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": 0.0,
+		"clearWidthM": clear_w,
+		"pierStepM": 4.0,
+		"stairSpec": {"riserCount": 11, "riserM": 2.0 / 11.0, "treadM": STAIR_TREAD_M, "riseM": 2.0, "runM": 4.125},
+		"snapSockets": [
+			{"id": "sock_bot", "role": "stair_bottom", "pos": [-2.0625, 0.0, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+			{"id": "sock_top", "role": "stair_top", "pos": [2.0625, 2.0, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 2.0},
+			{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.5, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [
+			{"id": "flight_walk", "min": [-2.0625, 0.0, -half_cw], "max": [2.0625, 2.0, half_cw], "surfaceKind": "dressed_stairs"},
+		],
+		"solidColliders": [
+			{"id": "balustrade_n", "min": [-2.0625, 0.0, -half_w], "max": [2.0625, 2.95, -half_cw]},
+			{"id": "balustrade_s", "min": [-2.0625, 0.0, half_cw], "max": [2.0625, 2.95, half_w]},
+		],
+		"hollowClearances": [],
+	}
+
+	var mk_landing := func(role_name: String, arch_kind: String, span_l: float) -> Dictionary:
+		var hl: float = span_l * 0.5
+		return {
+			"entry_id": "mod3b_stair_%s_%s" % [culture_id, role_name],
+			"schemaVersion": 1,
+			"family": "stair_terrace",
+			"kitId": kit_id,
+			"cultureId": culture_id,
+			"role": role_name,
+			"archKind": arch_kind,
+			"profileId": prof,
+			"spanM": span_l,
+			"widthM": width_m,
+			"heightM": 1.5,
+			"voxelPitchM": 0.0625,
+			"originMode": "bottom_center",
+			"joinRule": "half_pier_symmetric",
+			"deckY": 0.0,
+			"clearWidthM": clear_w,
+			"pierStepM": 4.0,
+			"snapSockets": [
+				{"id": "sock_start", "role": "start", "pos": [-hl, 0.0, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+				{"id": "sock_end", "role": "end", "pos": [hl, 0.0, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+				{"id": "sock_pier_c", "role": "pier_down", "pos": [0.0, -0.35, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": 1.5, "minEmbedM": 1.5},
+			],
+			"walkableSurfaces": [
+				{"id": "landing_slab", "min": [-hl, -0.35, -half_cw], "max": [hl, 0.0, half_cw], "surfaceKind": "dressed_stairs"},
+			],
+			"solidColliders": [
+				{"id": "newel_n", "min": [-hl, -0.35, -half_w], "max": [hl, 1.05, -half_cw]},
+				{"id": "newel_s", "min": [-hl, -0.35, half_cw], "max": [hl, 1.05, half_w]},
+			],
+			"hollowClearances": [],
+		}
+
+	var pier_shaft := _build_standard_pier_shaft("stair_terrace", kit_id, culture_id, pier_prof, 1.5, width_m, 4.0, "masonry")
+	var pier_foot := _build_standard_pier_foot("stair_terrace", kit_id, culture_id, pier_prof, 2.0, width_m + 0.5, 1.0)
+
+	return {
+		"kit_id": kit_id,
+		"family": "stair_terrace",
+		"culture_id": culture_id,
+		"surface_style_hint": culture_id,
+		"pieces": {
+			"bottom_landing": mk_landing.call("bottom_landing", "stair_landing", 2.5),
+			"flight_6x3": flight_6x3,
+			"flight_4x2": flight_4x2,
+			"mid_landing": mk_landing.call("mid_landing", "stair_landing", 2.5),
+			"top_balustrade": mk_landing.call("top_balustrade", "stair_top", 2.0),
+			"pier_shaft": pier_shaft,
+			"pier_foot": pier_foot,
+		},
+	}
+
+
+static func _build_fence_span_kit(culture_id: String, options: Dictionary) -> Dictionary:
+	var barrier_style: String = str(options.get("barrier_style", "")).strip_edges().to_lower()
+	if barrier_style.is_empty():
+		match culture_id:
+			"ironvein":
+				barrier_style = "iron_estate_rail"
+			"frostgate":
+				barrier_style = "dry_stone_wall"
+			"dawncrest":
+				barrier_style = "orchard_hedge"
+			"whitebirch":
+				barrier_style = "orchard_hedge"
+			_:
+				barrier_style = "timber_split_rail"
+	var kit_id: String = "mod3b_fence_%s_%s" % [culture_id, barrier_style]
+	var fence_w: float = 0.75 if barrier_style in ["dry_stone_wall", "orchard_hedge"] else 0.375
+	var fence_h: float = 1.25 if barrier_style in ["orchard_hedge", "iron_estate_rail"] else 1.125
+	var half_w: float = fence_w * 0.5
+	var prof: String = "rural_%s" % barrier_style
+
+	var mk_bay := func(role_name: String, span_l: float) -> Dictionary:
+		var hl: float = span_l * 0.5
+		return {
+			"entry_id": "mod3b_fence_%s_%s_%s" % [culture_id, barrier_style, role_name],
+			"schemaVersion": 1,
+			"family": "rural_barrier",
+			"kitId": kit_id,
+			"cultureId": culture_id,
+			"role": role_name,
+			"archKind": "fence_" + barrier_style,
+			"barrierStyle": barrier_style,
+			"profileId": prof,
+			"spanM": span_l,
+			"widthM": fence_w,
+			"heightM": fence_h,
+			"voxelPitchM": 0.0625,
+			"originMode": "bottom_center",
+			"joinRule": "left_post_mortise",
+			"deckY": 0.0,
+			"snapSockets": [
+				{"id": "sock_start", "role": "start", "pos": [-hl, 0.0, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+				{"id": "sock_end", "role": "end", "pos": [hl, 0.0, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+			],
+			"walkableSurfaces": [],
+			"solidColliders": [
+				{"id": "barrier_col", "min": [-hl, -0.35, -half_w], "max": [hl, fence_h, half_w]},
+			],
+			"hollowClearances": [],
+		}
+
+	var corner_90 := {
+		"entry_id": "mod3b_fence_%s_%s_corner" % [culture_id, barrier_style],
+		"schemaVersion": 1,
+		"family": "rural_barrier",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "corner_90",
+		"archKind": "fence_corner",
+		"barrierStyle": barrier_style,
+		"profileId": prof,
+		"spanM": 1.0,
+		"widthM": maxf(fence_w, 0.625),
+		"heightM": fence_h + 0.18,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "left_post_mortise",
+		"deckY": 0.0,
+		"snapSockets": [
+			{"id": "sock_start", "role": "start", "pos": [-0.5, 0.0, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+			{"id": "sock_end", "role": "end", "pos": [0.0, 0.0, 0.5], "normal": [0, 0, 1], "up": [0, 1, 0], "profileId": prof, "deckY": 0.0},
+		],
+		"walkableSurfaces": [],
+		"solidColliders": [
+			{"id": "corner_post", "min": [-0.45, -0.35, -0.45], "max": [0.45, fence_h + 0.18, 0.45]},
+		],
+		"hollowClearances": [],
+	}
+
+	var end_post := {
+		"entry_id": "mod3b_fence_%s_%s_end_post" % [culture_id, barrier_style],
+		"schemaVersion": 1,
+		"family": "rural_barrier",
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "end_post",
+		"archKind": "fence_post",
+		"barrierStyle": barrier_style,
+		"profileId": prof,
+		"spanM": 0.5,
+		"widthM": maxf(fence_w, 0.5),
+		"heightM": fence_h + 0.18,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "left_post_mortise",
+		"deckY": 0.0,
+		"snapSockets": [],
+		"walkableSurfaces": [],
+		"solidColliders": [
+			{"id": "end_post_col", "min": [-0.25, -0.35, -0.25], "max": [0.25, fence_h + 0.18, 0.25]},
+		],
+		"hollowClearances": [],
+	}
+
+	return {
+		"kit_id": kit_id,
+		"family": "rural_barrier",
+		"culture_id": culture_id,
+		"surface_style_hint": culture_id,
+		"barrier_style": barrier_style,
+		"pieces": {
+			"straight_4m": mk_bay.call("straight_4m", 4.0),
+			"straight_2m": mk_bay.call("straight_2m", 2.0),
+			"corner_90": corner_90,
+			"end_post": end_post,
+		},
+	}
+
+
+static func _build_standard_pier_shaft(
+	family: String,
+	kit_id: String,
+	culture_id: String,
+	pier_prof: String,
+	span_x: float,
+	width_z: float,
+	height_m: float,
+	pier_style: String
+) -> Dictionary:
+	var hx: float = span_x * 0.5
+	var hz: float = width_z * 0.5
+	return {
+		"entry_id": "%s_pier_shaft" % kit_id,
+		"schemaVersion": 1,
+		"family": family,
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "pier_shaft",
+		"archKind": "pier_" + pier_style,
+		"profileId": pier_prof,
+		"spanM": span_x,
+		"widthM": width_z,
+		"heightM": height_m,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": 0.0,
+		"pierStepM": height_m,
+		"snapSockets": [
+			{"id": "sock_pier_down", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "minEmbedM": 1.5},
+		],
+		"walkableSurfaces": [],
+		"solidColliders": [
+			{"id": "shaft_body", "min": [-hx, 0.0, -hz], "max": [hx, height_m, hz]},
+		],
+		"hollowClearances": [],
+	}
+
+
+static func _build_standard_pier_foot(
+	family: String,
+	kit_id: String,
+	culture_id: String,
+	pier_prof: String,
+	span_x: float,
+	width_z: float,
+	height_m: float
+) -> Dictionary:
+	var hx: float = span_x * 0.5
+	var hz: float = width_z * 0.5
+	return {
+		"entry_id": "%s_pier_foot" % kit_id,
+		"schemaVersion": 1,
+		"family": family,
+		"kitId": kit_id,
+		"cultureId": culture_id,
+		"role": "pier_foot",
+		"archKind": "pier_foot",
+		"profileId": pier_prof,
+		"spanM": span_x,
+		"widthM": width_z,
+		"heightM": height_m,
+		"voxelPitchM": 0.0625,
+		"originMode": "bottom_center",
+		"joinRule": "half_pier_symmetric",
+		"deckY": 0.0,
+		"snapSockets": [],
+		"walkableSurfaces": [],
+		"solidColliders": [
+			{"id": "foot_collar", "min": [-hx, 0.0, -hz], "max": [hx, height_m, hz]},
+		],
+		"hollowClearances": [],
+	}
+
 
 # ============================================================================
 # Public Static API
@@ -747,7 +1657,7 @@ static func _assemble_smooth_segment(
 		return
 
 	if family == "stair_terrace":
-		_assemble_stair_segment(pts, curve, seg_len, kit, out_placements, joint_metrics, errors)
+		_assemble_stair_segment(pts, curve, seg_len, kit, sampler, out_placements, joint_metrics, errors)
 		return
 	if family == "rural_barrier":
 		_assemble_rural_segment(pts, curve, seg_len, kit, sampler, start_c_idx, end_c_idx, corner_anchors, out_placements, joint_metrics, errors)
@@ -804,25 +1714,49 @@ static func _assemble_smooth_segment(
 	var p_start_world: Vector3 = pts[0]
 	var p_end_world: Vector3 = pts[pts.size() - 1]
 	var entry_dir_xz: Vector3 = _curve_tangent_xz(curve, 0.0, seg_len)
+	var exit_dir_xz: Vector3 = _curve_tangent_xz(curve, seg_len, seg_len)
 
 	# Anchor start cursor: exact corner socket if connected to a corner, else symmetric bank embed
 	var cursor_world: Vector3 = p_start_world - entry_dir_xz * embed_each
+	var y_start_deck: float = p_start_world.y
+	var y_end_deck: float = p_end_world.y
 	if start_c_idx >= 0 and corner_anchors.has(start_c_idx):
 		cursor_world = (corner_anchors[start_c_idx] as Dictionary)["out_socket_world"] as Vector3
+		y_start_deck = cursor_world.y
 		embed_each = 0.0
+	elif end_c_idx >= 0 and corner_anchors.has(end_c_idx):
+		# Absorb module-grid residual at the free start end so the corner end closes with 0.000m gap
+		var target_in_corner: Vector3 = (corner_anchors[end_c_idx] as Dictionary)["in_socket_world"] as Vector3
+		cursor_world = target_in_corner - entry_dir_xz * l_total
+		y_start_deck = cursor_world.y
+		y_end_deck = target_in_corner.y
+		embed_each = residual
+	elif family == "bridge" and sampler.is_valid() and absf(embed_each) > 0.05:
+		# Seat bridge abutment ends smoothly into graded bank approach elevations
+		# when the bank ground lies within gentle road-grade reach of the requested deck height.
+		var start_bank_y: float = _sample_ground_y(sampler, cursor_world.x, cursor_world.z, p_start_world.y)
+		if is_finite(start_bank_y) and absf(start_bank_y - p_start_world.y) <= 1.25:
+			y_start_deck = start_bank_y
+			cursor_world.y = y_start_deck
+		var end_bank_pt: Vector3 = p_end_world + exit_dir_xz * embed_each
+		var end_bank_y: float = _sample_ground_y(sampler, end_bank_pt.x, end_bank_pt.z, p_end_world.y)
+		if is_finite(end_bank_y) and absf(end_bank_y - p_end_world.y) <= 1.25:
+			y_end_deck = end_bank_y
 
-	# Parabolic bridge camber (<= 5.5% grade) with exact socket-to-socket elevation closure
+	# Parabolic bridge camber with exact bank-to-bank elevation closure (zero vertical cliff gap)
 	var eff_camber: float = 0.0
-	if family == "bridge":
+	var max_bridge_slope: float = MAX_BRIDGE_CAMBER_GRADE
+	if family == "bridge" and l_total > 0.01:
+		var raw_grade: float = (y_end_deck - y_start_deck) / l_total
+		# Permit up to 18% approach grade on steep riverbank differentials so the far
+		# abutment always closes flush onto y_end_deck instead of truncating into a cliff.
+		max_bridge_slope = clampf(maxf(MAX_BRIDGE_CAMBER_GRADE, absf(raw_grade) + 0.02), MAX_BRIDGE_CAMBER_GRADE, 0.22)
 		if camber_opt < 0.0:
 			eff_camber = clampf(0.025 * l_total, 0.35, 1.80)
 		else:
 			eff_camber = maxf(0.0, camber_opt)
-		eff_camber = minf(eff_camber, MAX_BRIDGE_CAMBER_GRADE * l_total * 0.25)
-
-	var base_grade: float = 0.0
-	if family == "bridge" and l_total > 0.01:
-		base_grade = clampf((p_end_world.y - p_start_world.y) / l_total, -MAX_BRIDGE_CAMBER_GRADE, MAX_BRIDGE_CAMBER_GRADE)
+		var camber_headroom: float = maxf(0.0, max_bridge_slope - absf(raw_grade))
+		eff_camber = minf(eff_camber, camber_headroom * l_total * 0.25)
 
 	var s_cursor: float = 0.0
 	var prev_end_socket_world: Vector3 = Vector3.ZERO
@@ -841,10 +1775,11 @@ static func _assemble_smooth_segment(
 
 		var pitch_rad: float = 0.0
 		if family == "bridge" and l_total > 0.01:
-			var u_mid: float = clampf((s_cursor + span_m * 0.5) / l_total, 0.0, 1.0)
-			var camber_slope: float = 4.0 * eff_camber * (1.0 - 2.0 * u_mid) / l_total
-			var slope: float = clampf(base_grade + camber_slope, -MAX_BRIDGE_CAMBER_GRADE, MAX_BRIDGE_CAMBER_GRADE)
-			pitch_rad = atan(slope)
+			var u1: float = clampf((s_cursor + span_m) / l_total, 0.0, 1.0)
+			var y1_target: float = lerpf(y_start_deck, y_end_deck, u1) + 4.0 * eff_camber * u1 * (1.0 - u1)
+			var dy_mod: float = y1_target - cursor_world.y
+			var sin_pitch: float = clampf(dy_mod / maxf(span_m, 0.01), -max_bridge_slope, max_bridge_slope)
+			pitch_rad = asin(sin_pitch)
 
 		var fwd_3d: Vector3 = (horiz_fwd * cos(pitch_rad) + Vector3.UP * sin(pitch_rad)).normalized()
 		var up_3d: Vector3 = horiz_right.cross(fwd_3d).normalized()
@@ -901,11 +1836,14 @@ static func _assemble_stair_segment(
 	curve: Curve3D,
 	seg_len: float,
 	kit: Dictionary,
+	sampler: Callable,
 	out_placements: Array[Dictionary],
 	joint_metrics: Dictionary,
 	errors: Array[String]
 ) -> void:
-	var flight_piece: Dictionary = _pick_role(kit, ["flight_6x3", "flight_4x2"])
+	var flight_6x3: Dictionary = _pick_role(kit, ["flight_6x3"])
+	var flight_4x2: Dictionary = _pick_role(kit, ["flight_4x2"])
+	var flight_piece: Dictionary = flight_6x3 if not flight_6x3.is_empty() else flight_4x2
 	if flight_piece.is_empty():
 		errors.append("Stair kit '%s' is missing flight_6x3 or flight_4x2 piece" % str(kit.get("kit_id", "")))
 		return
@@ -914,21 +1852,40 @@ static func _assemble_stair_segment(
 	var mid_land: Dictionary = _pick_role(kit, ["mid_landing"])
 	var top_piece: Dictionary = _pick_role(kit, ["top_balustrade"])
 
+	var p0: Vector3 = pts[0]
+	var p1: Vector3 = pts[pts.size() - 1]
+	if absf(p1.y - p0.y) < 0.05 and sampler.is_valid():
+		p0.y = _sample_ground_y(sampler, p0.x, p0.z, p0.y)
+		p1.y = _sample_ground_y(sampler, p1.x, p1.z, p1.y)
+
+	# Automatically orient flights uphill from lower terrace to upper terrace
+	var reversed_dir: bool = p1.y < p0.y - 0.05
+	var low_pt: Vector3 = p1 if reversed_dir else p0
+	var high_pt: Vector3 = p0 if reversed_dir else p1
+	var raw_dy: float = maxf(0.0, high_pt.y - low_pt.y)
+
+	# Pick flight_4x2 (2m rise) when elevation delta divides cleanly by 2m and not 3m
+	if not flight_4x2.is_empty() and not flight_6x3.is_empty() and raw_dy > 0.5:
+		var err3: float = absf(raw_dy - float(maxi(1, roundi(raw_dy / 3.0))) * 3.0)
+		var err2: float = absf(raw_dy - float(maxi(1, roundi(raw_dy / 2.0))) * 2.0)
+		if err2 + 0.05 < err3:
+			flight_piece = flight_4x2
+
 	var st_spec: Dictionary = flight_piece.get("stairSpec", {}) as Dictionary
 	var riser_count: int = clampi(int(st_spec.get("riserCount", STAIR_MAX_RISERS)), 1, STAIR_MAX_RISERS)
 	var flight_rise: float = float(st_spec.get("riseM", float(riser_count) * STAIR_RISER_M))
 	var flight_run: float = float(st_spec.get("runM", float(flight_piece.get("spanM", float(riser_count) * STAIR_TREAD_M))))
 
-	var p0: Vector3 = pts[0]
-	var p1: Vector3 = pts[pts.size() - 1]
-	var total_dy: float = maxf(flight_rise, p1.y - p0.y)
+	var total_dy: float = maxf(flight_rise, raw_dy)
 	var num_flights: int = maxi(1, roundi(total_dy / maxf(flight_rise, 0.1)))
 
-	var horiz_fwd: Vector3 = _curve_tangent_xz(curve, 0.0, seg_len)
+	var horiz_fwd: Vector3 = _dir_xz(low_pt, high_pt)
+	if horiz_fwd.length_squared() < 1e-4:
+		horiz_fwd = _curve_tangent_xz(curve, 0.0, seg_len)
 	var horiz_right := Vector3(-horiz_fwd.z, 0.0, horiz_fwd.x).normalized()
 	var basis := Basis(horiz_fwd, Vector3.UP, horiz_right)
 
-	var cursor_world: Vector3 = _quantize_mm(p0)
+	var cursor_world: Vector3 = _quantize_mm(low_pt)
 	var prev_end: Vector3 = Vector3.ZERO
 	var has_prev: bool = false
 
@@ -1308,15 +2265,45 @@ static func _emit_batched_visuals(
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = mesh_res
 				mm.instance_count = xforms.size()
+				mm.visible_instance_count = xforms.size()
+				var mesh_aabb: AABB = mesh_res.get_aabb()
+				var union_aabb := AABB()
+				var inst_xforms: Array[Transform3D] = []
+				var packed_12 := PackedFloat32Array()
+				packed_12.resize(xforms.size() * 12)
 				for i: int in range(xforms.size()):
-					mm.set_instance_transform(i, xforms[i] * local_xf)
+					var inst_xf: Transform3D = xforms[i] * local_xf
+					mm.set_instance_transform(i, inst_xf)
+					inst_xforms.append(inst_xf)
+					var inst_aabb: AABB = _xform_aabb_local(inst_xf, mesh_aabb)
+					union_aabb = inst_aabb if i == 0 else union_aabb.merge(inst_aabb)
+					var o: int = i * 12
+					packed_12[o + 0] = inst_xf.basis.x.x
+					packed_12[o + 1] = inst_xf.basis.x.y
+					packed_12[o + 2] = inst_xf.basis.x.z
+					packed_12[o + 3] = inst_xf.basis.y.x
+					packed_12[o + 4] = inst_xf.basis.y.y
+					packed_12[o + 5] = inst_xf.basis.y.z
+					packed_12[o + 6] = inst_xf.basis.z.x
+					packed_12[o + 7] = inst_xf.basis.z.y
+					packed_12[o + 8] = inst_xf.basis.z.z
+					packed_12[o + 9] = inst_xf.origin.x
+					packed_12[o + 10] = inst_xf.origin.y
+					packed_12[o + 11] = inst_xf.origin.z
+				mm.custom_aabb = union_aabb
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = _sanitize_name("MM_%s_%d" % [key, p_idx])
 				mmi.multimesh = mm
+				mmi.custom_aabb = union_aabb
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				if mat_res != null:
 					mmi.material_override = mat_res
 				mmi.set_meta("piece_key", key)
 				mmi.set_meta("piece_role", role)
+				mmi.set_meta("mesh_source", "wp_mod_3b_modular_span")
+				mmi.set_meta("instanced_count", xforms.size())
+				mmi.set_meta("instance_transforms", inst_xforms)
+				mmi.set_meta("instance_transforms_12", packed_12)
 				root.add_child(mmi)
 				multimesh_count += 1
 			else:
@@ -1324,10 +2311,12 @@ static func _emit_batched_visuals(
 				mi.name = _sanitize_name("Mesh_%s_%d" % [key, p_idx])
 				mi.mesh = mesh_res
 				mi.transform = xforms[0] * local_xf
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				if mat_res != null:
 					mi.material_override = mat_res
 				mi.set_meta("piece_key", key)
 				mi.set_meta("piece_role", role)
+				mi.set_meta("mesh_source", "wp_mod_3b_modular_span")
 				root.add_child(mi)
 				standalone_count += 1
 
@@ -1367,64 +2356,662 @@ static func _resolve_piece_mesh_parts(
 	return [_build_descriptor_structural_mesh(piece, style_hint)]
 
 
+static func _xform_aabb_local(xf: Transform3D, box: AABB) -> AABB:
+	var lo: Vector3 = box.position
+	var hi: Vector3 = box.end
+	var out := AABB()
+	var first := true
+	for xi: int in range(2):
+		var px: float = lo.x if xi == 0 else hi.x
+		for yi: int in range(2):
+			var py: float = lo.y if yi == 0 else hi.y
+			for zi: int in range(2):
+				var pz: float = lo.z if zi == 0 else hi.z
+				var pt: Vector3 = xf * Vector3(px, py, pz)
+				if first:
+					out = AABB(pt, Vector3.ZERO)
+					first = false
+				else:
+					out = out.expand(pt)
+	return out
+
+
 static func _build_descriptor_structural_mesh(piece: Dictionary, style_hint: String) -> Dictionary:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var family: String = str(piece.get("family", "bridge"))
-	var base_col: Color = _family_color(family, style_hint)
-	var deck_col: Color = base_col.lightened(0.08)
-	var trim_col: Color = base_col.darkened(0.10)
+	var role: String = str(piece.get("role", ""))
+	var arch_kind: String = str(piece.get("archKind", ""))
+	var culture_hint: String = str(piece.get("cultureId", style_hint))
+	if culture_hint.is_empty():
+		culture_hint = style_hint
+	var pal: Dictionary = get_cultural_palette(culture_hint)
+	var col_stone: Color = pal["stone"] as Color
+	var col_alt: Color = pal["stone_alt"] as Color
+	var col_plinth: Color = pal["plinth"] as Color
+	var col_trim: Color = pal["trim"] as Color
+	var col_deck: Color = pal["deck"] as Color
+	var col_timber: Color = pal["timber"] as Color
+	var col_iron: Color = pal["iron"] as Color
+	var col_roof: Color = pal["roof"] as Color
+	var col_lantern: Color = pal["lantern"] as Color
+	var col_foliage: Color = pal["foliage"] as Color
+	var snow_cap: bool = bool(pal.get("snow_cap", false))
+	var mossy: bool = bool(pal.get("mossy", false))
 
-	var walkables: Array = piece.get("walkableSurfaces", []) as Array if (piece.get("walkableSurfaces", null) is Array) else []
-	var solids: Array = piece.get("solidColliders", []) as Array if (piece.get("solidColliders", null) is Array) else []
-	var st_spec: Variant = piece.get("stairSpec", null)
-	var has_tris: bool = false
+	var span_m: float = float(piece.get("spanM", 4.0))
+	var width_m: float = float(piece.get("widthM", 4.0))
+	var height_m: float = float(piece.get("heightM", 4.0))
+	var deck_y: float = float(piece.get("deckY", 0.0))
+	var hs: float = span_m * 0.5
+	var hw: float = width_m * 0.5
+	var built_rich: bool = false
 
-	if st_spec is Dictionary and str(piece.get("role", "")).begins_with("flight"):
-		var sd: Dictionary = st_spec as Dictionary
-		var n_steps: int = clampi(int(sd.get("riserCount", STAIR_MAX_RISERS)), 1, STAIR_MAX_RISERS)
-		var riser_m: float = float(sd.get("riserM", STAIR_RISER_M))
-		var tread_m: float = float(sd.get("treadM", STAIR_TREAD_M))
-		var span_m: float = float(piece.get("spanM", float(n_steps) * tread_m))
-		var clear_w: float = float(piece.get("clearWidthM", float(piece.get("widthM", 6.0)) * 0.8))
-		var hz: float = clear_w * 0.5
-		for i: int in range(n_steps):
-			var x0: float = -span_m * 0.5 + float(i) * tread_m
-			var x1: float = x0 + tread_m
-			var y1: float = float(i + 1) * riser_m
-			_append_box_to_surface(st, Vector3(x0, 0.0, -hz), Vector3(x1, y1, hz), deck_col)
-			has_tris = true
-	else:
-		for wv: Variant in walkables:
-			if wv is Dictionary:
-				var wd: Dictionary = wv as Dictionary
-				_append_box_to_surface(st, _parse_vec3(wd.get("min", [0, 0, 0])), _parse_vec3(wd.get("max", [1, 1, 1])), deck_col)
+	# 1. WP-MOD-3B Multi-Voxel Architectural Geometry per Infrastructure Family
+	if family == "wall_aqueduct" and role in ["curtain_mid", "corner_bastion", "gatehouse", "end_portal"]:
+		built_rich = _emit_wall_architecture(st, piece, pal, hs, hw, deck_y, height_m)
+	elif family == "quay_pier" and role in ["quay_mid", "shore_ramp", "t_mooring_head", "pier_deck_mid"]:
+		built_rich = _emit_quay_architecture(st, piece, pal, hs, hw, deck_y)
+	elif family == "arcade" and role in ["mid_bay", "corner_90", "end_portal"]:
+		built_rich = _emit_arcade_architecture(st, piece, pal, hs, hw, deck_y, height_m)
+	elif family == "stair_terrace" and role in ["flight_6x3", "flight_4x2", "bottom_landing", "mid_landing", "top_balustrade"]:
+		built_rich = _emit_stair_architecture(st, piece, pal, hs, hw)
+	elif family == "rural_barrier" and role in ["straight_4m", "straight_2m", "corner_90", "end_post"]:
+		built_rich = _emit_fence_architecture(st, piece, pal, hs, hw, height_m)
+	elif role == "pier_shaft" or role == "pier_foot":
+		built_rich = _emit_pier_architecture(st, piece, pal, hs, hw, height_m, family, role, arch_kind)
+	elif family == "bridge" and role in ["mid_span", "center_feature", "abutment_start", "abutment_end"]:
+		built_rich = _emit_bridge_architecture(st, piece, pal, hs, hw, deck_y)
+
+	if not built_rich:
+		var walkables: Array = piece.get("walkableSurfaces", []) as Array if (piece.get("walkableSurfaces", null) is Array) else []
+		var solids: Array = piece.get("solidColliders", []) as Array if (piece.get("solidColliders", null) is Array) else []
+		var st_spec: Variant = piece.get("stairSpec", null)
+		var has_tris: bool = false
+		if st_spec is Dictionary and role.begins_with("flight"):
+			var sd: Dictionary = st_spec as Dictionary
+			var n_steps: int = clampi(int(sd.get("riserCount", STAIR_MAX_RISERS)), 1, STAIR_MAX_RISERS)
+			var riser_m: float = float(sd.get("riserM", STAIR_RISER_M))
+			var tread_m: float = float(sd.get("treadM", STAIR_TREAD_M))
+			var clear_w: float = float(piece.get("clearWidthM", width_m * 0.8))
+			var hz: float = clear_w * 0.5
+			for i: int in range(n_steps):
+				var x0: float = -hs + float(i) * tread_m
+				var x1: float = x0 + tread_m
+				var y1: float = float(i + 1) * riser_m
+				_append_box_to_surface(st, Vector3(x0, 0.0, -hz), Vector3(x1, y1, hz), col_deck)
 				has_tris = true
+		else:
+			for wv: Variant in walkables:
+				if wv is Dictionary:
+					var wd: Dictionary = wv as Dictionary
+					_append_box_to_surface(st, _parse_vec3(wd.get("min", [0, 0, 0])), _parse_vec3(wd.get("max", [1, 1, 1])), col_deck)
+					has_tris = true
+		for sv: Variant in solids:
+			if sv is Dictionary:
+				var sd2: Dictionary = sv as Dictionary
+				_append_box_to_surface(st, _parse_vec3(sd2.get("min", [0, 0, 0])), _parse_vec3(sd2.get("max", [1, 1, 1])), col_stone)
+				has_tris = true
+		if not has_tris:
+			_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, height_m, hw), col_stone)
 
-	for sv: Variant in solids:
-		if sv is Dictionary:
-			var sd2: Dictionary = sv as Dictionary
-			_append_box_to_surface(st, _parse_vec3(sd2.get("min", [0, 0, 0])), _parse_vec3(sd2.get("max", [1, 1, 1])), trim_col)
-			has_tris = true
-
-	if not has_tris:
-		var hs: float = float(piece.get("spanM", 2.0)) * 0.5
-		var hw: float = float(piece.get("widthM", 2.0)) * 0.5
-		var hh: float = float(piece.get("heightM", 2.0))
-		_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, hh, hw), base_col)
+	# Keep subtle variable references clean if snow/moss used inside helpers
+	var _unused_refs: Array = [col_alt, col_plinth, col_trim, col_timber, col_iron, col_roof, col_lantern, col_foliage, snow_cap, mossy]
+	if _unused_refs.is_empty():
+		pass
 
 	st.index()
 	var mesh: ArrayMesh = st.commit()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.80
-	mat.metallic = 0.05
+	mat.roughness = 0.84 if family != "quay_pier" else 0.78
+	mat.metallic = 0.08 if family in ["quay_pier", "rural_barrier"] else 0.05
 	return {
 		"mesh": mesh,
 		"local_xform": Transform3D.IDENTITY,
 		"material": mat,
 	}
+
+
+static func _emit_wall_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	deck_y: float,
+	height_m: float
+) -> bool:
+	var role: String = str(piece.get("role", "curtain_mid"))
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var deck: Color = pal["deck"] as Color
+	var iron: Color = pal["iron"] as Color
+	var lantern: Color = pal["lantern"] as Color
+	var snow_cap: bool = bool(pal.get("snow_cap", false))
+	var mossy: bool = bool(pal.get("mossy", false))
+	var cap_col: Color = Color(0.92, 0.95, 0.98, 1.0) if snow_cap else trim
+	var walk_hw: float = maxf(0.8, hw - 0.625)
+
+	if role == "curtain_mid" or role == "end_portal":
+		var plinth_h: float = minf(1.25, deck_y * 0.28)
+		# Battered stone foundation plinth
+		_append_box_to_surface(st, Vector3(-hs, 0.0, -(hw + 0.18)), Vector3(hs, plinth_h, hw + 0.18), plinth)
+		_append_box_to_surface(st, Vector3(-hs, plinth_h, -(hw + 0.08)), Vector3(hs, plinth_h + 0.22, hw + 0.08), trim.darkened(0.08))
+		# Alternating coursed ashlar wall bands
+		var shaft_h: float = maxf(0.5, deck_y - 0.35 - (plinth_h + 0.22))
+		var courses: int = clampi(int(round(shaft_h / 0.75)), 2, 6)
+		var ch: float = shaft_h / float(courses)
+		for ci: int in range(courses):
+			var cy0: float = plinth_h + 0.22 + float(ci) * ch
+			var cy1: float = cy0 + ch
+			var inset: float = 0.04 if (ci % 2 == 1) else 0.0
+			_append_box_to_surface(st, Vector3(-hs, cy0, -(hw - inset)), Vector3(hs, cy1, hw - inset), stone if (ci % 2 == 0) else alt)
+		# Engaged pilaster buttresses + arrow-slit niche trim along front face
+		var bay_n: int = maxi(1, int(round((hs * 2.0) / 4.0)))
+		var bay_w: float = (hs * 2.0) / float(bay_n)
+		for bi: int in range(bay_n + 1):
+			var px: float = -hs + float(bi) * bay_w
+			var px0: float = maxf(-hs, px - 0.34)
+			var px1: float = minf(hs, px + 0.34)
+			_append_box_to_surface(st, Vector3(px0, 0.0, hw - 0.05), Vector3(px1, deck_y + 0.15, hw + 0.28), trim.darkened(0.06))
+			_append_box_to_surface(st, Vector3(px0, 0.0, -(hw + 0.20)), Vector3(px1, deck_y + 0.15, -(hw - 0.05)), alt)
+		for bi: int in range(bay_n):
+			var cx: float = -hs + (float(bi) + 0.5) * bay_w
+			# Arrow-slit dark recess + stone surround
+			_append_box_to_surface(st, Vector3(cx - 0.14, plinth_h + 0.85, hw - 0.02), Vector3(cx + 0.14, deck_y - 0.75, hw + 0.08), iron.darkened(0.25))
+			_append_box_to_surface(st, Vector3(cx - 0.32, deck_y - 0.75, hw - 0.02), Vector3(cx + 0.32, deck_y - 0.55, hw + 0.12), trim)
+		# Projecting machicolation corbels & stringcourse cornice under rampart
+		_append_box_to_surface(st, Vector3(-hs, deck_y - 0.35, -(hw + 0.14)), Vector3(hs, deck_y, hw + 0.24), trim)
+		var corb_n: int = maxi(2, int(round((hs * 2.0) / 1.25)))
+		for ki: int in range(corb_n):
+			var kx: float = -hs + (float(ki) + 0.5) * ((hs * 2.0) / float(corb_n))
+			_append_box_to_surface(st, Vector3(kx - 0.18, deck_y - 0.78, hw), Vector3(kx + 0.18, deck_y - 0.32, hw + 0.32), plinth.lightened(0.08))
+		# Flagstone rampart deck & rear kerb
+		_append_box_to_surface(st, Vector3(-hs, deck_y - 0.06, -walk_hw), Vector3(hs, deck_y + 0.02, walk_hw), deck)
+		_append_box_to_surface(st, Vector3(-hs, deck_y, -hw), Vector3(hs, deck_y + 0.68, -walk_hw), alt)
+		_append_box_to_surface(st, Vector3(-hs, deck_y + 0.68, -(hw + 0.06)), Vector3(hs, deck_y + 0.82, -(walk_hw - 0.06)), cap_col)
+		# Front parapet breastwork + crenellated merlons & embrasures!
+		_append_box_to_surface(st, Vector3(-hs, deck_y, walk_hw), Vector3(hs, deck_y + 0.58, hw + 0.08), stone)
+		var merl_n: int = maxi(2, int(round((hs * 2.0) / 2.0)))
+		var step_m: float = (hs * 2.0) / float(merl_n)
+		for mi: int in range(merl_n):
+			var mx0: float = -hs + float(mi) * step_m + 0.18
+			var mx1: float = mx0 + step_m * 0.56
+			_append_box_to_surface(st, Vector3(mx0, deck_y + 0.58, walk_hw), Vector3(mx1, deck_y + 1.22, hw + 0.10), stone.lightened(0.04))
+			_append_box_to_surface(st, Vector3(mx0 - 0.05, deck_y + 1.22, walk_hw - 0.04), Vector3(mx1 + 0.05, deck_y + 1.36, hw + 0.16), cap_col)
+		if mossy:
+			var fol: Color = pal["foliage"] as Color
+			_append_box_to_surface(st, Vector3(-hs + 0.4, plinth_h + 0.18, hw + 0.04), Vector3(-hs + 1.6, plinth_h + 0.34, hw + 0.16), fol)
+		if role == "end_portal":
+			# Stepped finial cap & torch sconce on terminal pier
+			_append_box_to_surface(st, Vector3(-0.65, deck_y + 1.25, -0.65), Vector3(0.65, deck_y + 1.85, 0.65), trim)
+			_append_box_to_surface(st, Vector3(-0.22, deck_y + 1.85, -0.22), Vector3(0.22, deck_y + 2.25, 0.22), lantern)
+		return true
+
+	if role == "corner_bastion":
+		# Solid proportioned medieval corner bastion tower matching curtain wall crest height
+		var parapet_top: float = deck_y + 1.05
+		var merlon_top: float = parapet_top + 0.72
+		# Heavy battered bastion base + coursed ashlar shaft + quoined corners
+		_append_box_to_surface(st, Vector3(-(hs + 0.30), 0.0, -(hw + 0.30)), Vector3(hs + 0.30, 1.4, hw + 0.30), plinth)
+		_append_box_to_surface(st, Vector3(-hs, 1.4, -hw), Vector3(hs, deck_y - 0.30, hw), stone)
+		for qx: float in [-hs, hs]:
+			for qz: float in [-hw, hw]:
+				for qi: int in range(5):
+					var qy0: float = 1.4 + float(qi) * ((deck_y - 1.70) / 5.0)
+					var qsz: float = 0.44 if (qi % 2 == 0) else 0.34
+					_append_box_to_surface(st, Vector3(qx - qsz, qy0, qz - qsz), Vector3(qx + qsz, qy0 + 0.44, qz + qsz), trim.darkened(0.06))
+		# Cantilevered machicolation cornice & stone flagstone watch deck
+		_append_box_to_surface(st, Vector3(-(hs + 0.24), deck_y - 0.30, -(hw + 0.24)), Vector3(hs + 0.24, deck_y + 0.08, hw + 0.24), trim)
+		_append_box_to_surface(st, Vector3(-(hs - 0.45), deck_y - 0.05, -(hw - 0.45)), Vector3(hs - 0.45, deck_y + 0.06, hw - 0.45), deck)
+		# Continuous solid battlement breastwork ring around bastion top (proportional 1.0m parapet)
+		var wall_t: float = 0.58
+		_append_box_to_surface(st, Vector3(-hs, deck_y + 0.08, hw - wall_t), Vector3(hs, parapet_top, hw + 0.16), stone)
+		_append_box_to_surface(st, Vector3(-hs, deck_y + 0.08, -(hw + 0.16)), Vector3(hs, parapet_top, -(hw - wall_t)), stone)
+		_append_box_to_surface(st, Vector3(hs - wall_t, deck_y + 0.08, -(hw - wall_t)), Vector3(hs + 0.16, parapet_top, hw - wall_t), alt)
+		_append_box_to_surface(st, Vector3(-(hs + 0.16), deck_y + 0.08, -(hw - wall_t)), Vector3(-(hs - wall_t), parapet_top, hw - wall_t), alt)
+		# Proportioned crenellated merlons & dressed stone caps around all 4 faces
+		for mx: float in [-hs + 0.55, 0.0, hs - 0.55]:
+			_append_box_to_surface(st, Vector3(mx - 0.48, parapet_top, hw - wall_t), Vector3(mx + 0.48, merlon_top, hw + 0.18), stone.lightened(0.04))
+			_append_box_to_surface(st, Vector3(mx - 0.54, merlon_top, hw - wall_t - 0.04), Vector3(mx + 0.54, merlon_top + 0.14, hw + 0.24), cap_col)
+			_append_box_to_surface(st, Vector3(mx - 0.48, parapet_top, -(hw + 0.18)), Vector3(mx + 0.48, merlon_top, -(hw - wall_t)), stone.lightened(0.04))
+			_append_box_to_surface(st, Vector3(mx - 0.54, merlon_top, -(hw + 0.24)), Vector3(mx + 0.54, merlon_top + 0.14, -(hw - wall_t - 0.04)), cap_col)
+		for mz: float in [-hw + 0.55, 0.0, hw - 0.55]:
+			_append_box_to_surface(st, Vector3(hs - wall_t, parapet_top, mz - 0.44), Vector3(hs + 0.18, merlon_top, mz + 0.44), alt.lightened(0.04))
+			_append_box_to_surface(st, Vector3(hs - wall_t - 0.04, merlon_top, mz - 0.50), Vector3(hs + 0.24, merlon_top + 0.14, mz + 0.50), cap_col)
+			_append_box_to_surface(st, Vector3(-(hs + 0.18), parapet_top, mz - 0.44), Vector3(-(hs - wall_t), merlon_top, mz + 0.44), alt.lightened(0.04))
+			_append_box_to_surface(st, Vector3(-(hs + 0.24), merlon_top, mz - 0.50), Vector3(-(hs - wall_t - 0.04), merlon_top + 0.14, mz + 0.50), cap_col)
+		# Corner watch brazier beacon seated cleanly inside watch deck
+		_append_box_to_surface(st, Vector3(-0.32, deck_y + 0.08, -0.32), Vector3(0.32, deck_y + 1.25, 0.32), iron)
+		_append_box_to_surface(st, Vector3(-0.24, deck_y + 1.25, -0.24), Vector3(0.24, deck_y + 1.65, 0.24), lantern)
+		return true
+
+	if role == "gatehouse":
+		var clear_hx: float = 2.75
+		var clear_h: float = maxf(4.25, deck_y - 0.625)
+		var tower_h: float = maxf(height_m, deck_y + 2.6)
+		# Twin flanking gate towers (strictly outside hollowClearances [-clear_hx, +clear_hx]!)
+		for sgn: float in [-1.0, 1.0]:
+			var tx0: float = -hs if sgn < 0.0 else clear_hx
+			var tx1: float = -clear_hx if sgn < 0.0 else hs
+			_append_box_to_surface(st, Vector3(tx0 - 0.15, 0.0, -(hw + 0.25)), Vector3(tx1 + 0.15, 1.3, hw + 0.25), plinth)
+			_append_box_to_surface(st, Vector3(tx0, 1.3, -hw), Vector3(tx1, tower_h - 0.65, hw), stone)
+			_append_box_to_surface(st, Vector3(tx0 - 0.18, tower_h - 0.65, -(hw + 0.20)), Vector3(tx1 + 0.18, tower_h - 0.20, hw + 0.20), trim)
+			# Twin tower crenellations
+			for mi: int in range(2):
+				var mcx: float = lerpf(tx0 + 0.65, tx1 - 0.65, float(mi))
+				_append_box_to_surface(st, Vector3(mcx - 0.48, tower_h - 0.20, hw - 0.42), Vector3(mcx + 0.48, tower_h + 0.55, hw + 0.18), alt)
+				_append_box_to_surface(st, Vector3(mcx - 0.54, tower_h + 0.55, hw - 0.46), Vector3(mcx + 0.54, tower_h + 0.70, hw + 0.24), cap_col)
+			# Twin glowing gatehouse flanking lanterns
+			var lx: float = (tx1 + 0.18) if sgn < 0.0 else (tx0 - 0.18)
+			_append_box_to_surface(st, Vector3(lx - 0.14, 2.85, hw + 0.05), Vector3(lx + 0.14, 3.35, hw + 0.38), iron)
+			_append_box_to_surface(st, Vector3(lx - 0.12, 2.52, hw + 0.14), Vector3(lx + 0.12, 2.86, hw + 0.36), lantern)
+		# Overhead arched bridge & voussoir crown strictly ABOVE clear_h
+		_append_box_to_surface(st, Vector3(-clear_hx, clear_h, -hw), Vector3(clear_hx, deck_y, hw), trim)
+		_append_box_to_surface(st, Vector3(-clear_hx, deck_y, walk_hw), Vector3(clear_hx, deck_y + 1.35, hw + 0.12), stone)
+		_append_box_to_surface(st, Vector3(-clear_hx, deck_y + 1.35, walk_hw - 0.06), Vector3(clear_hx, deck_y + 1.52, hw + 0.18), cap_col)
+		# Raised portcullis iron grill teeth tucked strictly above clear_h
+		for ti: int in range(-4, 5):
+			var tx: float = float(ti) * 0.56
+			_append_box_to_surface(st, Vector3(tx - 0.06, clear_h - 0.01, hw - 0.32), Vector3(tx + 0.06, clear_h + 0.36, hw - 0.18), iron)
+		return true
+	return false
+
+
+static func _emit_quay_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	deck_y: float
+) -> bool:
+	var role: String = str(piece.get("role", "quay_mid"))
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var deck: Color = pal["deck"] as Color
+	var timber: Color = pal["timber"] as Color
+	var iron: Color = pal["iron"] as Color
+	var lantern: Color = pal["lantern"] as Color
+
+	# Heavy tide-stained embankment stone body from y=-2.5 to deck_y
+	_append_box_to_surface(st, Vector3(-hs, -2.50, -hw), Vector3(hs, -1.35, hw + 0.10), plinth.darkened(0.14))
+	_append_box_to_surface(st, Vector3(-hs, -1.35, -hw), Vector3(hs, -0.32, hw), alt)
+	# Dressed stone coping overhang slab + laid flagstone deck
+	_append_box_to_surface(st, Vector3(-hs, -0.32, -hw), Vector3(hs, deck_y, hw + 0.14), trim)
+	_append_box_to_surface(st, Vector3(-hs, deck_y - 0.06, -hw), Vector3(hs, deck_y + 0.02, hw - 0.35), deck)
+
+	if role == "shore_ramp":
+		# Stepped stone water-landing stairs recessed along +Z waterfront edge
+		var n_steps: int = 10
+		var step_run: float = 0.375
+		var step_rise: float = 0.1875
+		for si: int in range(n_steps):
+			var sx0: float = -2.0 + float(si) * step_run
+			var sx1: float = sx0 + step_run
+			var sy: float = deck_y - float(si + 1) * step_rise
+			_append_box_to_surface(st, Vector3(sx0, -2.50, hw - 0.10), Vector3(sx1, sy, hw + 1.15), stone if (si % 2 == 0) else alt)
+			_append_box_to_surface(st, Vector3(sx0, sy - 0.04, hw - 0.10), Vector3(sx1 + 0.03, sy + 0.03, hw + 1.18), trim)
+		# Forged iron handrail descending alongside water steps
+		_append_box_to_surface(st, Vector3(-2.15, deck_y, hw + 1.05), Vector3(-1.95, deck_y + 0.92, hw + 1.22), iron)
+		_append_box_to_surface(st, Vector3(1.65, deck_y - 1.85, hw + 1.05), Vector3(1.85, deck_y - 0.90, hw + 1.22), iron)
+		_append_box_to_surface(st, Vector3(-2.10, deck_y + 0.85, hw + 1.08), Vector3(1.80, deck_y - 0.95 + 0.08, hw + 1.18), iron)
+		return true
+
+	# Vertical timber fender pilings + iron strapping bands + horizontal rub-rails on +Z waterside face
+	var pile_xs: Array[float] = [-hs + 0.85, 0.0, hs - 0.85]
+	if hs < 3.0:
+		pile_xs = [-hs + 0.75, hs - 0.75]
+	for px: float in pile_xs:
+		_append_box_to_surface(st, Vector3(px - 0.18, -2.80, hw + 0.06), Vector3(px + 0.18, deck_y + 0.42, hw + 0.42), timber)
+		_append_box_to_surface(st, Vector3(px - 0.21, deck_y + 0.18, hw + 0.04), Vector3(px + 0.21, deck_y + 0.30, hw + 0.45), iron)
+		_append_box_to_surface(st, Vector3(px - 0.21, -0.75, hw + 0.04), Vector3(px + 0.21, -0.63, hw + 0.45), iron)
+	# Twin timber rub-rails spanning between fender pilings
+	_append_box_to_surface(st, Vector3(-hs, -0.55, hw + 0.14), Vector3(hs, -0.34, hw + 0.36), timber.darkened(0.08))
+	_append_box_to_surface(st, Vector3(-hs, -1.45, hw + 0.14), Vector3(hs, -1.24, hw + 0.36), timber.darkened(0.14))
+
+	# Cast-iron mooring bollards + recessed iron mooring rings along quay coping
+	var bollard_xs: Array[float] = [-2.3, 2.3]
+	if hs < 3.0:
+		bollard_xs = [0.0]
+	for bx: float in bollard_xs:
+		# Bollard plinth + flanged waist + mushroom cap
+		_append_box_to_surface(st, Vector3(bx - 0.26, deck_y, hw - 0.62), Vector3(bx + 0.26, deck_y + 0.14, hw - 0.10), iron.lightened(0.05))
+		_append_box_to_surface(st, Vector3(bx - 0.16, deck_y + 0.14, hw - 0.52), Vector3(bx + 0.16, deck_y + 0.58, hw - 0.20), iron)
+		_append_box_to_surface(st, Vector3(bx - 0.24, deck_y + 0.58, hw - 0.60), Vector3(bx + 0.24, deck_y + 0.72, hw - 0.12), iron.lightened(0.08))
+		# Recessed iron mooring ring plate on outer stone face
+		_append_box_to_surface(st, Vector3(bx - 0.16, -0.82, hw + 0.01), Vector3(bx + 0.16, -0.52, hw + 0.10), iron)
+		_append_box_to_surface(st, Vector3(bx - 0.12, -1.04, hw + 0.06), Vector3(bx + 0.12, -0.78, hw + 0.14), iron.lightened(0.06))
+
+	if role == "t_mooring_head":
+		# Harbor beacon lantern stanchion on quay head
+		_append_box_to_surface(st, Vector3(0.85, deck_y, hw - 0.65), Vector3(1.45, deck_y + 0.55, hw - 0.05), plinth)
+		_append_box_to_surface(st, Vector3(1.04, deck_y + 0.55, hw - 0.46), Vector3(1.26, deck_y + 2.85, hw - 0.24), iron)
+		_append_box_to_surface(st, Vector3(0.92, deck_y + 2.85, hw - 0.58), Vector3(1.38, deck_y + 3.00, hw - 0.12), iron)
+		_append_box_to_surface(st, Vector3(0.98, deck_y + 3.00, hw - 0.52), Vector3(1.32, deck_y + 3.45, hw - 0.18), lantern)
+		_append_box_to_surface(st, Vector3(0.90, deck_y + 3.45, hw - 0.60), Vector3(1.40, deck_y + 3.62, hw - 0.10), iron)
+	return true
+
+
+static func _emit_arcade_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	deck_y: float,
+	height_m: float
+) -> bool:
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var deck: Color = pal["deck"] as Color
+	var timber: Color = pal["timber"] as Color
+	var iron: Color = pal["iron"] as Color
+	var roof: Color = pal["roof"] as Color
+	var lantern: Color = pal["lantern"] as Color
+	var clear_h: float = maxf(3.2, height_m - 1.5)
+	var col_t: float = 0.625
+	var walk_hw: float = hw - col_t
+
+	# Flagstone walkway deck with stone kerb edges
+	_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, deck_y, hw), deck)
+	_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, deck_y + 0.04, -(hw - 0.25)), trim)
+	_append_box_to_surface(st, Vector3(-hs, 0.0, hw - 0.25), Vector3(hs, deck_y + 0.04, hw), trim)
+
+	# Four corner fluted/chamfered columns with plinth pedestals & carved capitals
+	for sx: float in [-1.0, 1.0]:
+		var cx: float = sx * (hs - 0.34)
+		for sz: float in [-1.0, 1.0]:
+			var cz: float = sz * (hw - 0.32)
+			# Plinth pedestal
+			_append_box_to_surface(st, Vector3(cx - 0.36, deck_y, cz - 0.36), Vector3(cx + 0.36, deck_y + 0.48, cz + 0.36), plinth)
+			# Column shaft + mid-ring astragal
+			_append_box_to_surface(st, Vector3(cx - 0.24, deck_y + 0.48, cz - 0.24), Vector3(cx + 0.24, clear_h - 0.45, cz + 0.24), stone)
+			_append_box_to_surface(st, Vector3(cx - 0.28, (deck_y + clear_h) * 0.5 - 0.08, cz - 0.28), Vector3(cx + 0.28, (deck_y + clear_h) * 0.5 + 0.08, cz + 0.28), trim)
+			# Carved stepped capital abacus
+			_append_box_to_surface(st, Vector3(cx - 0.34, clear_h - 0.45, cz - 0.34), Vector3(cx + 0.34, clear_h - 0.16, cz + 0.34), trim)
+			_append_box_to_surface(st, Vector3(cx - 0.40, clear_h - 0.16, cz - 0.40), Vector3(cx + 0.40, clear_h, cz + 0.40), trim.lightened(0.04))
+
+	# Segmented stone arch voussoirs along +Z and -Z arcades (strictly above clear_h - 0.55 on sides!)
+	for sz: float in [-1.0, 1.0]:
+		var az0: float = (hw - 0.56) if sz > 0.0 else -hw
+		var az1: float = hw if sz > 0.0 else -(hw - 0.56)
+		var arch_segs: int = 7
+		for ai: int in range(arch_segs):
+			var u0: float = float(ai) / float(arch_segs)
+			var u1: float = float(ai + 1) / float(arch_segs)
+			var x0: float = lerpf(-(hs - 0.34), hs - 0.34, u0)
+			var x1: float = lerpf(-(hs - 0.34), hs - 0.34, u1)
+			var um: float = (u0 + u1) * 0.5
+			var arch_drop: float = 0.65 * (1.0 - sin(um * PI))
+			_append_box_to_surface(st, Vector3(x0, clear_h - arch_drop, az0), Vector3(x1, clear_h + 0.28, az1), trim if (ai % 2 == 0) else alt)
+
+	# Entablature cornice + pitched stepped roof eaves + timber soffit rafters
+	_append_box_to_surface(st, Vector3(-hs, clear_h + 0.24, -(hw + 0.18)), Vector3(hs, clear_h + 0.52, hw + 0.18), trim)
+	_append_box_to_surface(st, Vector3(-hs, clear_h + 0.52, -(hw + 0.28)), Vector3(hs, clear_h + 0.92, hw + 0.28), roof)
+	_append_box_to_surface(st, Vector3(-hs, clear_h + 0.92, -(hw * 0.62)), Vector3(hs, clear_h + 1.32, hw * 0.62), roof.lightened(0.06))
+	_append_box_to_surface(st, Vector3(-hs, clear_h + 1.32, -0.32), Vector3(hs, clear_h + 1.56, 0.32), trim)
+	# Timber soffit crossbeams & centered hanging arcade lantern
+	for bx: float in [-hs + 0.9, 0.0, hs - 0.9]:
+		_append_box_to_surface(st, Vector3(bx - 0.12, clear_h + 0.02, -walk_hw), Vector3(bx + 0.12, clear_h + 0.24, walk_hw), timber)
+	_append_box_to_surface(st, Vector3(-0.04, clear_h - 0.55, -0.04), Vector3(0.04, clear_h + 0.04, 0.04), iron)
+	_append_box_to_surface(st, Vector3(-0.18, clear_h - 0.62, -0.18), Vector3(0.18, clear_h - 0.52, 0.18), iron)
+	_append_box_to_surface(st, Vector3(-0.14, clear_h - 0.94, -0.14), Vector3(0.14, clear_h - 0.62, 0.14), lantern)
+	_append_box_to_surface(st, Vector3(-0.16, clear_h - 1.02, -0.16), Vector3(0.16, clear_h - 0.94, 0.16), iron)
+	return true
+
+
+static func _emit_stair_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float
+) -> bool:
+	var role: String = str(piece.get("role", "flight_6x3"))
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var deck: Color = pal["deck"] as Color
+	var iron: Color = pal["iron"] as Color
+	var lantern: Color = pal["lantern"] as Color
+	var clear_w: float = float(piece.get("clearWidthM", hw * 1.6))
+	var half_cw: float = clear_w * 0.5
+
+	if role.begins_with("flight"):
+		var sd: Dictionary = piece.get("stairSpec", {}) as Dictionary
+		var n_steps: int = clampi(int(sd.get("riserCount", STAIR_MAX_RISERS)), 1, STAIR_MAX_RISERS)
+		var riser_m: float = float(sd.get("riserM", STAIR_RISER_M))
+		var tread_m: float = float(sd.get("treadM", STAIR_TREAD_M))
+		# Individual stone risers + overhanging bullnose tread slabs + solid stone under-carriage
+		for i: int in range(n_steps):
+			var x0: float = -hs + float(i) * tread_m
+			var x1: float = x0 + tread_m
+			var y1: float = float(i + 1) * riser_m
+			var y_bot: float = maxf(-0.35, y1 - 1.25)
+			_append_box_to_surface(st, Vector3(x0, y_bot, -half_cw), Vector3(x1, y1 - 0.04, half_cw), stone if (i % 2 == 0) else alt)
+			_append_box_to_surface(st, Vector3(x0 - 0.02, y1 - 0.04, -half_cw), Vector3(x1, y1, half_cw), deck)
+		# Flanking stepped stone balustrades (stringer + carved balusters + coping rail)
+		for sz: float in [-1.0, 1.0]:
+			var bz0: float = half_cw if sz > 0.0 else -hw
+			var bz1: float = hw if sz > 0.0 else -half_cw
+			var bmid_z: float = (bz0 + bz1) * 0.5
+			var segs: int = maxi(4, n_steps / 2)
+			for si: int in range(segs):
+				var u0: float = float(si) / float(segs)
+				var u1: float = float(si + 1) / float(segs)
+				var sx0: float = lerpf(-hs, hs, u0)
+				var sx1: float = lerpf(-hs, hs, u1)
+				var sy: float = float(n_steps) * riser_m * ((u0 + u1) * 0.5)
+				# Stringer curb base
+				_append_box_to_surface(st, Vector3(sx0, maxf(-0.35, sy - 1.25), bz0), Vector3(sx1, sy + 0.24, bz1), plinth)
+				# Vertical carved baluster
+				var bx: float = (sx0 + sx1) * 0.5
+				_append_box_to_surface(st, Vector3(bx - 0.09, sy + 0.24, bmid_z - 0.09), Vector3(bx + 0.09, sy + 0.84, bmid_z + 0.09), stone)
+				# Coping handrail segment
+				_append_box_to_surface(st, Vector3(sx0, sy + 0.84, bz0 - 0.03), Vector3(sx1, sy + 0.98, bz1 + 0.03), trim)
+		return true
+
+	# bottom_landing / mid_landing / top_balustrade
+	_append_box_to_surface(st, Vector3(-hs, -0.35, -hw), Vector3(hs, 0.0, hw), deck)
+	_append_box_to_surface(st, Vector3(-hs, -0.35, -hw), Vector3(hs, -0.10, hw + 0.08), plinth)
+	for sz: float in [-1.0, 1.0]:
+		var bz0: float = half_cw if sz > 0.0 else -hw
+		var bz1: float = hw if sz > 0.0 else -half_cw
+		var bmid_z: float = (bz0 + bz1) * 0.5
+		# Carved stone newel pedestal + cap + warm lantern finial
+		_append_box_to_surface(st, Vector3(-0.36, 0.0, bmid_z - 0.32), Vector3(0.36, 1.08, bmid_z + 0.32), stone)
+		_append_box_to_surface(st, Vector3(-0.42, 1.08, bmid_z - 0.38), Vector3(0.42, 1.24, bmid_z + 0.38), trim)
+		_append_box_to_surface(st, Vector3(-hs, 0.0, bz0), Vector3(hs, 0.24, bz1), plinth)
+		_append_box_to_surface(st, Vector3(-hs, 0.84, bz0), Vector3(hs, 0.98, bz1), trim)
+		if role != "mid_landing":
+			_append_box_to_surface(st, Vector3(-0.14, 1.24, bmid_z - 0.14), Vector3(0.14, 1.38, bmid_z + 0.14), iron)
+			_append_box_to_surface(st, Vector3(-0.12, 1.38, bmid_z - 0.12), Vector3(0.12, 1.66, bmid_z + 0.12), lantern)
+			_append_box_to_surface(st, Vector3(-0.16, 1.66, bmid_z - 0.16), Vector3(0.16, 1.78, bmid_z + 0.16), iron)
+	return true
+
+
+static func _emit_fence_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	height_m: float
+) -> bool:
+	var role: String = str(piece.get("role", "straight_4m"))
+	var bstyle: String = str(piece.get("barrierStyle", "timber_split_rail"))
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var timber: Color = pal["timber"] as Color
+	var iron: Color = pal["iron"] as Color
+	var foliage: Color = pal["foliage"] as Color
+
+	if role == "end_post" or role == "corner_90":
+		var pw: float = 0.28 if bstyle in ["dry_stone_wall", "iron_estate_rail"] else 0.14
+		var pcol: Color = stone if bstyle in ["dry_stone_wall", "iron_estate_rail"] else timber
+		_append_box_to_surface(st, Vector3(-pw * 1.2, -0.38, -pw * 1.2), Vector3(pw * 1.2, 0.24, pw * 1.2), plinth)
+		_append_box_to_surface(st, Vector3(-pw, 0.24, -pw), Vector3(pw, height_m, pw), pcol)
+		_append_box_to_surface(st, Vector3(-pw * 1.22, height_m, -pw * 1.22), Vector3(pw * 1.22, height_m + 0.14, pw * 1.22), trim if pcol == stone else timber.lightened(0.10))
+		return true
+
+	if bstyle == "dry_stone_wall":
+		# Stepped fieldstone dry-wall with staggered ashlar stones & mossy coping
+		_append_box_to_surface(st, Vector3(-hs, -0.35, -(hw + 0.08)), Vector3(hs, 0.22, hw + 0.08), plinth)
+		var blocks: int = maxi(3, int(round((hs * 2.0) / 0.72)))
+		var bw: float = (hs * 2.0) / float(blocks)
+		for row: int in range(3):
+			var y0: float = 0.22 + float(row) * 0.26
+			var y1: float = y0 + 0.25
+			var stagger: float = bw * 0.35 if (row % 2 == 1) else 0.0
+			for bi: int in range(blocks):
+				var bx0: float = maxf(-hs, -hs + float(bi) * bw + stagger - (bw * 0.35 if row % 2 == 1 else 0.0))
+				var bx1: float = minf(hs, bx0 + bw - 0.04)
+				if bx1 > bx0 + 0.08:
+					var w_var: float = hw - float(row) * 0.035
+					_append_box_to_surface(st, Vector3(bx0, y0, -w_var), Vector3(bx1, y1, w_var), stone if ((bi + row) % 2 == 0) else alt)
+		_append_box_to_surface(st, Vector3(-hs, 0.98, -(hw - 0.02)), Vector3(hs, 1.12, hw - 0.02), trim)
+		return true
+
+	if bstyle == "orchard_hedge":
+		# Dressed low stone kerb + multi-voxel layered hedge clusters + corner trellis posts
+		_append_box_to_surface(st, Vector3(-hs, -0.35, -0.32), Vector3(hs, 0.24, 0.32), plinth)
+		_append_box_to_surface(st, Vector3(-hs, 0.24, -0.36), Vector3(hs, 0.34, 0.36), trim)
+		var tufts: int = maxi(3, int(round((hs * 2.0) / 0.65)))
+		var tw: float = (hs * 2.0) / float(tufts)
+		for ti: int in range(tufts):
+			var tx0: float = -hs + float(ti) * tw
+			var tx1: float = tx0 + tw
+			var h_var: float = height_m + (0.14 if (ti % 2 == 0) else -0.06)
+			var w_var: float = 0.36 + (0.06 if (ti % 3 == 0) else 0.0)
+			var fcol: Color = foliage if (ti % 2 == 0) else foliage.darkened(0.10)
+			_append_box_to_surface(st, Vector3(tx0 + 0.03, 0.32, -w_var), Vector3(tx1 - 0.03, h_var - 0.14, w_var), fcol)
+			_append_box_to_surface(st, Vector3(tx0 + 0.10, h_var - 0.14, -(w_var - 0.08)), Vector3(tx1 - 0.10, h_var, w_var - 0.08), foliage.lightened(0.08))
+		# Left mortise timber post
+		_append_box_to_surface(st, Vector3(-hs - 0.08, -0.35, -0.10), Vector3(-hs + 0.14, height_m + 0.08, 0.10), timber)
+		return true
+
+	if bstyle == "iron_estate_rail":
+		# Battered stone dwarf wall + left quoined pier + wrought iron picket bars
+		_append_box_to_surface(st, Vector3(-hs, -0.35, -0.24), Vector3(hs, 0.42, 0.24), plinth)
+		_append_box_to_surface(st, Vector3(-hs, 0.42, -0.28), Vector3(hs, 0.52, 0.28), trim)
+		_append_box_to_surface(st, Vector3(-hs - 0.04, -0.35, -0.28), Vector3(-hs + 0.38, height_m + 0.12, 0.28), stone)
+		_append_box_to_surface(st, Vector3(-hs - 0.08, height_m + 0.12, -0.32), Vector3(-hs + 0.42, height_m + 0.24, 0.32), trim)
+		_append_box_to_surface(st, Vector3(-hs + 0.34, 0.62, -0.05), Vector3(hs, 0.70, 0.05), iron)
+		_append_box_to_surface(st, Vector3(-hs + 0.34, height_m - 0.10, -0.05), Vector3(hs, height_m - 0.02, 0.05), iron)
+		var bars: int = maxi(4, int(round((hs * 2.0 - 0.4) / 0.32)))
+		for bi: int in range(bars):
+			var bx: float = lerpf(-hs + 0.55, hs - 0.18, float(bi) / float(maxi(bars - 1, 1)))
+			_append_box_to_surface(st, Vector3(bx - 0.03, 0.52, -0.03), Vector3(bx + 0.03, height_m + 0.06, 0.03), iron)
+		return true
+
+	# Default: timber_split_rail (left_post_mortise with stone collar, twin chamfered split rails & cross brace)
+	_append_box_to_surface(st, Vector3(-hs - 0.06, -0.38, -0.16), Vector3(-hs + 0.24, 0.16, 0.16), plinth)
+	_append_box_to_surface(st, Vector3(-hs - 0.02, 0.16, -0.11), Vector3(-hs + 0.20, height_m + 0.06, 0.11), timber)
+	_append_box_to_surface(st, Vector3(-hs - 0.04, height_m + 0.06, -0.13), Vector3(-hs + 0.22, height_m + 0.14, 0.13), timber.lightened(0.08))
+	if hs >= 1.5:
+		# Center stiffener stake
+		_append_box_to_surface(st, Vector3(-0.08, -0.30, -0.08), Vector3(0.08, height_m - 0.04, 0.08), timber.darkened(0.06))
+	for ry: float in [0.42, 0.86]:
+		_append_box_to_surface(st, Vector3(-hs + 0.04, ry, -0.055), Vector3(hs, ry + 0.12, 0.055), timber.lightened(0.04))
+	return true
+
+
+static func _emit_pier_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	height_m: float,
+	family: String,
+	role: String,
+	arch_kind: String
+) -> bool:
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var timber: Color = pal["timber"] as Color
+	var iron: Color = pal["iron"] as Color
+	var _unused_p: Dictionary = piece
+
+	if role == "pier_foot":
+		_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, height_m * 0.65, hw), plinth)
+		_append_box_to_surface(st, Vector3(-(hs - 0.14), height_m * 0.65, -(hw - 0.14)), Vector3(hs - 0.14, height_m, hw - 0.14), trim.darkened(0.06))
+		return true
+
+	if family == "quay_pier" or arch_kind == "pier_timber_piling":
+		# Banded timber pilings with cross-beams
+		for pz: float in [-hw + 0.35, 0.0, hw - 0.35]:
+			_append_box_to_surface(st, Vector3(-0.22, 0.0, pz - 0.22), Vector3(0.22, height_m, pz + 0.22), timber)
+			_append_box_to_surface(st, Vector3(-0.25, height_m * 0.5 - 0.08, pz - 0.25), Vector3(0.25, height_m * 0.5 + 0.08, pz + 0.25), iron)
+		_append_box_to_surface(st, Vector3(-0.14, height_m * 0.45, -(hw - 0.25)), Vector3(0.14, height_m * 0.55, hw - 0.25), timber.darkened(0.10))
+		return true
+
+	# Coursed cutwater masonry pier shaft
+	var courses: int = clampi(int(round(height_m / 1.0)), 2, 5)
+	var ch: float = height_m / float(courses)
+	for ci: int in range(courses):
+		var y0: float = float(ci) * ch
+		var y1: float = y0 + ch
+		_append_box_to_surface(st, Vector3(-hs, y0, -hw), Vector3(hs, y1, hw), stone if (ci % 2 == 0) else alt)
+	# Cutwater projecting ribs on +/-Z faces
+	_append_box_to_surface(st, Vector3(-(hs * 0.62), 0.0, hw), Vector3(hs * 0.62, height_m, hw + 0.32), plinth)
+	_append_box_to_surface(st, Vector3(-(hs * 0.62), 0.0, -(hw + 0.32)), Vector3(hs * 0.62, height_m, -hw), plinth)
+	_append_box_to_surface(st, Vector3(-(hs + 0.06), height_m - 0.22, -(hw + 0.08)), Vector3(hs + 0.06, height_m, hw + 0.08), trim)
+	return true
+
+
+static func _emit_bridge_architecture(
+	st: SurfaceTool,
+	piece: Dictionary,
+	pal: Dictionary,
+	hs: float,
+	hw: float,
+	deck_y: float
+) -> bool:
+	var stone: Color = pal["stone"] as Color
+	var alt: Color = pal["stone_alt"] as Color
+	var plinth: Color = pal["plinth"] as Color
+	var trim: Color = pal["trim"] as Color
+	var deck: Color = pal["deck"] as Color
+	var role: String = str(piece.get("role", "mid_span"))
+	var clear_w: float = float(piece.get("clearWidthM", hw * 1.6))
+	var half_cw: float = clear_w * 0.5
+	var deck_bot: float = deck_y - 0.625
+
+	# Flagstone roadway deck + dressed stone stringcourse
+	_append_box_to_surface(st, Vector3(-hs, deck_bot, -half_cw), Vector3(hs, deck_y, half_cw), deck)
+	_append_box_to_surface(st, Vector3(-hs, deck_bot - 0.08, -(hw + 0.14)), Vector3(hs, deck_y + 0.04, hw + 0.14), trim)
+	# Articulated stone parapets with piers & coping caps
+	for sz: float in [-1.0, 1.0]:
+		var pz0: float = half_cw if sz > 0.0 else -hw
+		var pz1: float = hw if sz > 0.0 else -half_cw
+		_append_box_to_surface(st, Vector3(-hs, deck_y, pz0), Vector3(hs, deck_y + 0.96, pz1), stone)
+		_append_box_to_surface(st, Vector3(-hs, deck_y + 0.96, pz0 - 0.04), Vector3(hs, deck_y + 1.12, pz1 + 0.04), trim)
+		# End coping pilasters
+		for px: float in [-hs + 0.35, hs - 0.35]:
+			_append_box_to_surface(st, Vector3(px - 0.35, deck_y, pz0 - 0.06), Vector3(px + 0.35, deck_y + 1.24, pz1 + 0.06), alt)
+	if role in ["abutment_start", "abutment_end"]:
+		_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(hs, deck_bot, hw), plinth)
+	else:
+		# Flanking half-piers leaving full hollow arch underpass clear!
+		var pier_x: float = 1.0 if (hs >= 4.0) else 0.75
+		_append_box_to_surface(st, Vector3(-hs, 0.0, -hw), Vector3(-(hs - pier_x), deck_bot, hw), plinth)
+		_append_box_to_surface(st, Vector3(hs - pier_x, 0.0, -hw), Vector3(hs, deck_bot, hw), plinth)
+	return true
 
 
 # ============================================================================

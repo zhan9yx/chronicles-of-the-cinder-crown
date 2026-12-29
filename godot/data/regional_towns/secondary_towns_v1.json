@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 1,
+  "description": "Cultural regional town architecture, gate styles, dry-shell market squares, and perimeter fence kits for all 8 secondary regional towns plus pilot town metadata.",
+  "towns": {
+    "town_caravan_crossing": {
+      "townId": "town_caravan_crossing",
+      "displayName": "风帆驿镇",
+      "biome": "wildflower_meadow",
+      "cultureId": "dawncrest",
+      "pilotPreserveLegacyLots": true,
+      "gateStyle": "steppe_timber",
+      "gatePalette": {
+        "stone": "#a59d8d",
+        "stoneAlt": "#948c7d",
+        "plinth": "#6e695f",
+        "trim": "#c9bfa8",
+        "timber": "#6f5236",
+        "roof": "#7b452c",
+        "banner": "#b87f2e",
+        "iron": "#2d3035",
+        "lantern": "#ffbe56",
+        "cobble": "#8d877a",
+        "curb": "#b5ae9d"
+      },
+      "fenceStyle": "timber_split_rail",
+      "fenceMaxArcs": 2,
+      "fenceMaxArcLengthM": 26.0,
+      "marketSquare": {
+        "wellAssetId": "c7_town_civic_well_pavilion",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_urb_slanted_veggie_stall",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "c10_rdw_shaded_traveler_bench"
+        ],
+        "lampAssetIds": [
+          "c10_urb_twinarm_iron_lamppost",
+          "c10_urb_brass_windproof_lamp",
+          "c10_run_stone_hand_brazier"
+        ],
+        "noticeBoardAssetId": "c10_rdw_fourway_wood_signpost",
+        "cobbleRadiusM": 14.0
+      },
+      "buildingRoster": [
+        "c7_town_civic_well_pavilion",
+        "c7_town_market_stalls_t1",
+        "c6_homeland_human_wheat_market_pavilion",
+        "c8_shop_redbrick_hearth_bakery",
+        "c7_town_housing_rowhouse_t2",
+        "c7_town_housing_cottage_t1",
+        "c6_homeland_human_postroad_stable",
+        "c9_blp_renewed_stone_watchtower"
+      ],
+      "farmhouseAssetId": "c9_blp_windmill_granary_estate"
+    },
+    "town_silver_claim": {
+      "townId": "town_silver_claim",
+      "displayName": "青纹银镇",
+      "biome": "terracotta_canyon",
+      "cultureId": "ironvein",
+      "gateStyle": "terracotta_copper",
+      "gatePalette": {
+        "stone": "#8d634f",
+        "stoneAlt": "#765140",
+        "plinth": "#4b4140",
+        "trim": "#b87a4e",
+        "timber": "#543b2c",
+        "roof": "#6e3b26",
+        "banner": "#9c3d28",
+        "iron": "#2c2a2e",
+        "lantern": "#ffaa44",
+        "cobble": "#7e6354",
+        "curb": "#a17d67"
+      },
+      "fenceStyle": "dry_stone_wall",
+      "marketSquare": {
+        "wellAssetId": "c8_str_stepped_stone_well",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_urb_slanted_veggie_stall",
+          "c11_veh_dwarven_armored_orecart",
+          "c10_rdw_peddler_awning_pack_stall"
+        ],
+        "benchAssetIds": [
+          "c10_urb_stoneslab_alley_bench",
+          "c10_rdw_shaded_traveler_bench"
+        ],
+        "lampAssetIds": [
+          "c10_run_stone_hand_brazier",
+          "c10_urb_twinarm_iron_lamppost",
+          "mc_lit_plaza_tripod_iron_brazier"
+        ],
+        "noticeBoardAssetId": "c10_urb_stepped_cap_notice_pillar",
+        "cobbleRadiusM": 15.5
+      },
+      "buildingRoster": [
+        "c9_cap_iv_veinsilver_assay_vault",
+        "c6_homeland_dwarf_ore_market_stall",
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c8_shop_redbrick_hearth_bakery",
+        "c6_homeland_dwarf_greystone_house",
+        "c7_town_housing_rowhouse_t2",
+        "c6_homeland_human_postroad_stable",
+        "c9_blp_renewed_stone_watchtower"
+      ],
+      "farmhouseAssetId": "c7_town_granary_t1"
+    },
+    "town_steppe": {
+      "townId": "town_steppe",
+      "displayName": "苍风集",
+      "biome": "highland_steppe",
+      "cultureId": "dawncrest",
+      "gateStyle": "steppe_timber",
+      "gatePalette": {
+        "stone": "#b5a387",
+        "stoneAlt": "#9c8b72",
+        "plinth": "#6e6454",
+        "trim": "#d4b986",
+        "timber": "#6e4e32",
+        "roof": "#8a4a2b",
+        "banner": "#b8792d",
+        "iron": "#3a352e",
+        "lantern": "#ffca66",
+        "cobble": "#9a8d75",
+        "curb": "#b9aa8f"
+      },
+      "fenceStyle": "timber_split_rail",
+      "marketSquare": {
+        "wellAssetId": "c10_urb_windlass_street_well",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_rdw_peddler_awning_pack_stall",
+          "c10_urb_striped_market_awning",
+          "c11_trp_expedition_two_wheel_cart"
+        ],
+        "benchAssetIds": [
+          "c10_rdw_shaded_traveler_bench",
+          "c10_urb_stoneslab_alley_bench"
+        ],
+        "lampAssetIds": [
+          "mc_lit_plaza_tripod_iron_brazier",
+          "c10_rdw_night_guide_stone_lantern",
+          "c10_urb_brass_windproof_lamp"
+        ],
+        "noticeBoardAssetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+        "cobbleRadiusM": 16.0
+      },
+      "buildingRoster": [
+        "c9_blp_highland_hearth_manor",
+        "c6_homeland_orc_pelt_bazaar_stall",
+        "c7_town_market_stalls_t1",
+        "c8_shop_hunter_taxidermy_lodge",
+        "c6_guild_frontier_camp_cabin",
+        "c7_town_housing_cottage_t1",
+        "c6_homeland_human_postroad_stable",
+        "c7_town_defense_beacontower_t2"
+      ],
+      "farmhouseAssetId": "c7_town_granary_t1"
+    },
+    "town_observatory": {
+      "townId": "town_observatory",
+      "displayName": "云顶镇",
+      "biome": "alpine_snowpeak",
+      "cultureId": "frostgate",
+      "gateStyle": "alpine_frost_bastion",
+      "gatePalette": {
+        "stone": "#838e9c",
+        "stoneAlt": "#6f7a88",
+        "plinth": "#4c5460",
+        "trim": "#cfd8e3",
+        "timber": "#4c3b2c",
+        "roof": "#3a495c",
+        "banner": "#3a5f85",
+        "iron": "#252930",
+        "lantern": "#ffbe58",
+        "cobble": "#747e8b",
+        "curb": "#9ea9b6"
+      },
+      "fenceStyle": "dry_stone_wall",
+      "marketSquare": {
+        "wellAssetId": "c10_urb_octagonal_water_basin",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_rdw_peddler_awning_pack_stall",
+          "c11_trp_expedition_two_wheel_cart",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "c10_urb_stoneslab_alley_bench",
+          "mc_civ_curved_plaza_bench_pair"
+        ],
+        "lampAssetIds": [
+          "c10_run_stone_hand_brazier",
+          "c10_rdw_night_guide_stone_lantern",
+          "c10_urb_brass_windproof_lamp"
+        ],
+        "noticeBoardAssetId": "u_sec_street_notice_plinth_stone",
+        "cobbleRadiusM": 14.5
+      },
+      "buildingRoster": [
+        "c10_run_summit_brass_observatory",
+        "c9_blp_pinebough_lantern_waystation",
+        "c9_cap_fg_thickwall_supply_armory",
+        "c9_blp_waterwheel_smithy_branch",
+        "c6_homeland_demon_slate_cottage",
+        "c6_homeland_dwarf_greystone_house",
+        "c9_cap_fg_heated_stone_stables",
+        "c9_blp_renewed_stone_watchtower"
+      ],
+      "farmhouseAssetId": "c6_guild_frontier_camp_cabin"
+    },
+    "town_mistfen": {
+      "townId": "town_mistfen",
+      "displayName": "雾泽寨",
+      "biome": "marsh_fen",
+      "cultureId": "whitebirch",
+      "gateStyle": "marsh_willow_stone",
+      "gatePalette": {
+        "stone": "#768074",
+        "stoneAlt": "#646e62",
+        "plinth": "#485247",
+        "trim": "#95a190",
+        "timber": "#544434",
+        "roof": "#3a5748",
+        "banner": "#497358",
+        "iron": "#2d3834",
+        "lantern": "#ffd470",
+        "cobble": "#6b7467",
+        "curb": "#899485"
+      },
+      "fenceStyle": "timber_split_rail",
+      "marketSquare": {
+        "wellAssetId": "c10_frm_castiron_lever_pump_well",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_urb_slanted_veggie_stall",
+          "c10_urb_striped_market_awning",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "c10_rdw_shaded_traveler_bench",
+          "c10_urb_stoneslab_alley_bench"
+        ],
+        "lampAssetIds": [
+          "c10_rdw_night_guide_stone_lantern",
+          "c10_urb_brass_windproof_lamp",
+          "c10_run_stone_hand_brazier"
+        ],
+        "noticeBoardAssetId": "mc_wild_crossroads_notice_board_lamp",
+        "cobbleRadiusM": 14.5
+      },
+      "buildingRoster": [
+        "c9_blp_riverbank_amphibious_depot",
+        "c7_town_market_stalls_t1",
+        "c8_shop_hundred_herb_apothecary",
+        "c10_rdw_thatched_roadside_teashed",
+        "c6_homeland_harbor_shipwood_cot",
+        "c7_town_housing_cottage_t1",
+        "c6_homeland_human_postroad_stable",
+        "c6_guild_ranger_timber_watchpost"
+      ],
+      "farmhouseAssetId": "c6_homeland_human_birch_farmhouse"
+    },
+    "town_oak_ring": {
+      "townId": "town_oak_ring",
+      "displayName": "古橡镇",
+      "biome": "whispering_forest",
+      "cultureId": "whitebirch",
+      "gateStyle": "silverwood_birch_arch",
+      "gatePalette": {
+        "stone": "#9ca393",
+        "stoneAlt": "#87907e",
+        "plinth": "#5c6855",
+        "trim": "#cfd6c4",
+        "timber": "#7a664e",
+        "roof": "#2f6145",
+        "banner": "#3a7852",
+        "iron": "#34473e",
+        "lantern": "#ffe078",
+        "cobble": "#88907e",
+        "curb": "#aeb5a3"
+      },
+      "fenceStyle": "orchard_hedge",
+      "marketSquare": {
+        "wellAssetId": "c7_town_civic_well_pavilion",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_urb_slanted_veggie_stall",
+          "c10_urb_striped_market_awning",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "mc_civ_curved_plaza_bench_pair",
+          "c10_rdw_shaded_traveler_bench"
+        ],
+        "lampAssetIds": [
+          "c10_urb_brass_windproof_lamp",
+          "c10_rdw_night_guide_stone_lantern",
+          "c10_urb_twinarm_iron_lamppost"
+        ],
+        "noticeBoardAssetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
+        "cobbleRadiusM": 16.0
+      },
+      "buildingRoster": [
+        "c3_eb_bld_canopy_herb_tea_house",
+        "c6_homeland_elf_vine_herb_stall",
+        "c8_shop_hundred_herb_apothecary",
+        "c6_homeland_elf_root_teapost",
+        "c6_homeland_elf_bough_cottage",
+        "c9_blp_whitebirch_spring_villa",
+        "c6_homeland_human_postroad_stable",
+        "c6_guild_ranger_timber_watchpost"
+      ],
+      "farmhouseAssetId": "c6_homeland_human_birch_farmhouse"
+    },
+    "town_copper_springs": {
+      "townId": "town_copper_springs",
+      "displayName": "铜泉关",
+      "biome": "terracotta_canyon",
+      "cultureId": "ironvein",
+      "gateStyle": "terracotta_copper",
+      "gatePalette": {
+        "stone": "#9a664b",
+        "stoneAlt": "#83543d",
+        "plinth": "#4f3e38",
+        "trim": "#c98553",
+        "timber": "#4d3527",
+        "roof": "#783f24",
+        "banner": "#b34b27",
+        "iron": "#292629",
+        "lantern": "#ff9e38",
+        "cobble": "#876552",
+        "curb": "#aa826a"
+      },
+      "fenceStyle": "iron_estate_rail",
+      "marketSquare": {
+        "wellAssetId": "c10_urb_octagonal_water_basin",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c11_veh_dwarven_armored_orecart",
+          "c10_rdw_peddler_awning_pack_stall",
+          "c10_urb_slanted_veggie_stall"
+        ],
+        "benchAssetIds": [
+          "c10_urb_stoneslab_alley_bench",
+          "mc_civ_curved_plaza_bench_pair"
+        ],
+        "lampAssetIds": [
+          "mc_lit_plaza_tripod_iron_brazier",
+          "c10_run_stone_hand_brazier",
+          "c10_urb_twinarm_iron_lamppost"
+        ],
+        "noticeBoardAssetId": "u_sec_street_notice_plinth_stone",
+        "cobbleRadiusM": 15.0
+      },
+      "buildingRoster": [
+        "c9_cap_iv_stone_vault_alehall",
+        "c6_homeland_dwarf_ore_market_stall",
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c8_shop_heavy_armor_fitting_hall",
+        "c6_homeland_dwarf_greystone_house",
+        "c6_homeland_dragon_basalt_dwelling",
+        "c6_homeland_human_postroad_stable",
+        "c7_town_defense_watchtower_t1"
+      ],
+      "farmhouseAssetId": "c7_town_granary_t1"
+    },
+    "town_white_horn": {
+      "townId": "town_white_horn",
+      "displayName": "白角哨镇",
+      "biome": "alpine_snowpeak",
+      "cultureId": "frostgate",
+      "gateStyle": "alpine_frost_bastion",
+      "gatePalette": {
+        "stone": "#919ba8",
+        "stoneAlt": "#798391",
+        "plinth": "#4f5866",
+        "trim": "#dde5ef",
+        "timber": "#4d3e31",
+        "roof": "#344457",
+        "banner": "#2f537a",
+        "iron": "#242830",
+        "lantern": "#ffc860",
+        "cobble": "#7e8896",
+        "curb": "#abb5c2"
+      },
+      "fenceStyle": "dry_stone_wall",
+      "marketSquare": {
+        "wellAssetId": "c8_str_stepped_stone_well",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c11_trp_expedition_two_wheel_cart",
+          "c10_rdw_peddler_awning_pack_stall",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "c10_urb_stoneslab_alley_bench",
+          "c10_rdw_shaded_traveler_bench"
+        ],
+        "lampAssetIds": [
+          "c10_run_stone_hand_brazier",
+          "mc_lit_plaza_tripod_iron_brazier",
+          "c10_rdw_night_guide_stone_lantern"
+        ],
+        "noticeBoardAssetId": "c10_rdw_fourway_wood_signpost",
+        "cobbleRadiusM": 14.0
+      },
+      "buildingRoster": [
+        "c9_blp_deepwell_outpost_stockade",
+        "c9_blp_pinebough_lantern_waystation",
+        "c9_blp_huntgear_tannery_branch",
+        "c9_cap_fg_thickwall_supply_armory",
+        "c6_homeland_demon_slate_cottage",
+        "c6_guild_frontier_camp_cabin",
+        "c9_cap_fg_heated_stone_stables",
+        "c9_blp_renewed_stone_watchtower"
+      ],
+      "farmhouseAssetId": "c7_town_granary_t1"
+    },
+    "town_eastmere": {
+      "townId": "town_eastmere",
+      "displayName": "东丘驿",
+      "biome": "whispering_forest",
+      "cultureId": "whitebirch",
+      "gateStyle": "silverwood_birch_arch",
+      "gatePalette": {
+        "stone": "#a3a796",
+        "stoneAlt": "#8c9180",
+        "plinth": "#5f6957",
+        "trim": "#d4dac8",
+        "timber": "#846d51",
+        "roof": "#366849",
+        "banner": "#6c8c3f",
+        "iron": "#35453c",
+        "lantern": "#ffde74",
+        "cobble": "#8e9482",
+        "curb": "#b4bba7"
+      },
+      "fenceStyle": "orchard_hedge",
+      "marketSquare": {
+        "wellAssetId": "c10_urb_windlass_street_well",
+        "dryShellOnly": true,
+        "stallAssetIds": [
+          "c10_urb_striped_market_awning",
+          "c10_urb_slanted_veggie_stall",
+          "c10_urb_twowheel_plank_handcart"
+        ],
+        "benchAssetIds": [
+          "mc_civ_curved_plaza_bench_pair",
+          "c10_rdw_shaded_traveler_bench"
+        ],
+        "lampAssetIds": [
+          "c10_urb_brass_windproof_lamp",
+          "c10_urb_twinarm_iron_lamppost",
+          "c10_rdw_night_guide_stone_lantern"
+        ],
+        "noticeBoardAssetId": "c10_urb_stepped_cap_notice_pillar",
+        "cobbleRadiusM": 15.0
+      },
+      "buildingRoster": [
+        "c9_blp_glasshouse_tea_parlor",
+        "c6_homeland_elf_vine_herb_stall",
+        "c3_eb_bld_canopy_herb_tea_house",
+        "c8_shop_hundred_herb_apothecary",
+        "c6_homeland_elf_bough_cottage",
+        "c7_town_housing_cottage_t1",
+        "c6_homeland_human_postroad_stable",
+        "c10_rdw_roadwatch_timber_lookout"
+      ],
+      "farmhouseAssetId": "c6_homeland_human_birch_farmhouse"
+    }
+  }
+}

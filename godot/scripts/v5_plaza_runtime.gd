@@ -1124,27 +1124,63 @@ static func _derive_plaza_festoon_spans(
 	max_apron_r: float
 ) -> Array[Dictionary]:
 	var spans: Array[Dictionary] = []
-	var anchors: Array[Vector3] = []
+	var anchors: Array[Dictionary] = []
 	for bay_raw: Variant in frontage_bays:
 		if not (bay_raw is Dictionary):
 			continue
 		var bay: Dictionary = bay_raw as Dictionary
 		var bpos: Vector3 = bay.get("pos", world_center) as Vector3
 		var bsize: Vector3 = bay.get("bounds_size", Vector3(8.0, 9.0, 8.0)) as Vector3
+		var yaw: float = float(bay.get("yaw", 0.0))
 		var to_c := Vector2(world_center.x - bpos.x, world_center.z - bpos.z)
 		if to_c.length_squared() < 1.0:
 			continue
 		var dir2: Vector2 = to_c.normalized()
-		var face_off: float = minf(bsize.x, bsize.z) * 0.48
-		var ay: float = bpos.y + clampf(bsize.y * 0.56, 4.9, 6.2)
-		anchors.append(Vector3(bpos.x + dir2.x * face_off, ay, bpos.z + dir2.y * face_off))
+		# True rotated OBB facade ray intersection from building center toward plaza center
+		var rot_b := Basis(Vector3.UP, yaw)
+		var ax := Vector2(rot_b.x.x, rot_b.x.z).normalized()
+		var az := Vector2(rot_b.z.x, rot_b.z.z).normalized()
+		var hx: float = maxf(bsize.x * 0.5, 0.5)
+		var hz: float = maxf(bsize.z * 0.5, 0.5)
+		var lx: float = dir2.dot(ax)
+		var lz: float = dir2.dot(az)
+		var tx: float = (hx / absf(lx)) if absf(lx) > 1e-5 else INF
+		var tz: float = (hz / absf(lz)) if absf(lz) > 1e-5 else INF
+		var hit_local_x: float = 0.0
+		var hit_local_z: float = 0.0
+		var normal_3d: Vector3 = Vector3(dir2.x, 0.0, dir2.y)
+		if tx <= tz:
+			var sx: float = 1.0 if lx >= 0.0 else -1.0
+			hit_local_x = sx * hx
+			var max_z_off: float = maxf(0.0, hz - 0.45)
+			hit_local_z = clampf(lz * tx, -max_z_off, max_z_off)
+			normal_3d = Vector3(ax.x * sx, 0.0, ax.y * sx).normalized()
+		else:
+			var sz: float = 1.0 if lz >= 0.0 else -1.0
+			hit_local_z = sz * hz
+			var max_x_off: float = maxf(0.0, hx - 0.45)
+			hit_local_x = clampf(lx * tz, -max_x_off, max_x_off)
+			normal_3d = Vector3(az.x * sz, 0.0, az.y * sz).normalized()
+		var hit_xz: Vector2 = Vector2(bpos.x, bpos.z) + ax * hit_local_x + az * hit_local_z
+		var max_ay: float = bpos.y + bsize.y - 0.85
+		var ay: float = minf(bpos.y + clampf(bsize.y * 0.56, 4.9, 6.2), max_ay)
+		if ay < bpos.y + FESTOON_MIN_CLEARANCE_M + 0.45:
+			continue
+		anchors.append({
+			"pos": Vector3(hit_xz.x, ay, hit_xz.y),
+			"normal": normal_3d,
+			"building_id": str(bay.get("bay_id", bay.get("entry_id", ""))),
+			"ground_y": bpos.y,
+		})
 
 	var max_span: float = maxf(max_apron_r * 2.35, 34.0)
 	var span_idx: int = 0
 	for i: int in range(anchors.size()):
 		for j: int in range(i + 1, anchors.size()):
-			var a: Vector3 = anchors[i]
-			var b: Vector3 = anchors[j]
+			var aa: Dictionary = anchors[i]
+			var ab: Dictionary = anchors[j]
+			var a: Vector3 = aa["pos"] as Vector3
+			var b: Vector3 = ab["pos"] as Vector3
 			var d_xz: float = Vector2(b.x - a.x, b.z - a.z).length()
 			if d_xz < 7.0 or d_xz > max_span:
 				continue
@@ -1152,6 +1188,16 @@ static func _derive_plaza_festoon_spans(
 				"id": "plaza_festoon_%d" % span_idx,
 				"a": a,
 				"b": b,
+				"a_anchor_type": "wall_bracket",
+				"b_anchor_type": "wall_bracket",
+				"a_normal": aa["normal"] as Vector3,
+				"b_normal": ab["normal"] as Vector3,
+				"a_building_id": str(aa["building_id"]),
+				"b_building_id": str(ab["building_id"]),
+				"a_ground_y": float(aa["ground_y"]),
+				"b_ground_y": float(ab["ground_y"]),
+				"a_wall_dist_m": 0.0,
+				"b_wall_dist_m": 0.0,
 				"sag_m": clampf(0.45 + d_xz * 0.024, 0.45, 1.15),
 				"lantern_count": clampi(int(floor(d_xz / 3.4)), 2, 7),
 				"banner_count": clampi(int(floor(d_xz / 4.2)), 2, 6),
@@ -1161,6 +1207,221 @@ static func _derive_plaza_festoon_spans(
 			if spans.size() >= 6:
 				return spans
 	return spans
+
+
+static func _append_cw_box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var x0: float = center.x - hx
+	var x1: float = center.x + hx
+	var y0: float = center.y - hy
+	var y1: float = center.y + hy
+	var z0: float = center.z - hz
+	var z1: float = center.z + hz
+	# 6 outward-wound CW faces (Godot front-face convention)
+	var quads := [
+		[Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), col.lightened(0.05)], # +Y
+		[Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), col.darkened(0.16)], # -Y
+		[Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(x0, y0, z1), col.darkened(0.04)], # +Z
+		[Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(x1, y0, z0), col.darkened(0.08)], # -Z
+		[Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), col.darkened(0.03)], # +X
+		[Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(x0, y0, z0), col.darkened(0.10)], # -X
+	]
+	for q: Array in quads:
+		var qc: Color = q[4] as Color
+		st.set_color(qc)
+		st.add_vertex(q[0] as Vector3)
+		st.set_color(qc)
+		st.add_vertex(q[1] as Vector3)
+		st.set_color(qc)
+		st.add_vertex(q[2] as Vector3)
+		st.set_color(qc)
+		st.add_vertex(q[0] as Vector3)
+		st.set_color(qc)
+		st.add_vertex(q[2] as Vector3)
+		st.set_color(qc)
+		st.add_vertex(q[3] as Vector3)
+
+
+static func _append_faceted_prism_z(
+	st: SurfaceTool,
+	z0: float,
+	z1: float,
+	r0: float,
+	r1: float,
+	sides: int,
+	col_a: Color,
+	col_b: Color,
+	twist_rad: float = 0.0
+) -> void:
+	var n: int = maxi(sides, 6)
+	for i: int in range(n):
+		var th0: float = float(i) * TAU / float(n)
+		var th1: float = float(i + 1) * TAU / float(n)
+		var p00 := Vector3(cos(th0) * r0, sin(th0) * r0, z0)
+		var p10 := Vector3(cos(th1) * r0, sin(th1) * r0, z0)
+		var p11 := Vector3(cos(th1 + twist_rad) * r1, sin(th1 + twist_rad) * r1, z1)
+		var p01 := Vector3(cos(th0 + twist_rad) * r1, sin(th0 + twist_rad) * r1, z1)
+		var c: Color = col_a if (i % 2 == 0) else col_b
+		# Outward CW winding around +Z axis
+		st.set_color(c)
+		st.add_vertex(p00)
+		st.set_color(c)
+		st.add_vertex(p01)
+		st.set_color(c)
+		st.add_vertex(p11)
+		st.set_color(c)
+		st.add_vertex(p00)
+		st.set_color(c)
+		st.add_vertex(p11)
+		st.set_color(c)
+		st.add_vertex(p10)
+
+
+static func _append_faceted_column_y(
+	st: SurfaceTool,
+	y0: float,
+	y1: float,
+	r_bot: float,
+	r_top: float,
+	sides: int,
+	col_a: Color,
+	col_b: Color,
+	cap_top: bool = true,
+	cap_bot: bool = false
+) -> void:
+	var n: int = maxi(sides, 6)
+	var top_ctr := Vector3(0.0, y1, 0.0)
+	var bot_ctr := Vector3(0.0, y0, 0.0)
+	for i: int in range(n):
+		var th0: float = float(i) * TAU / float(n)
+		var th1: float = float(i + 1) * TAU / float(n)
+		var b0 := Vector3(cos(th0) * r_bot, y0, sin(th0) * r_bot)
+		var b1 := Vector3(cos(th1) * r_bot, y0, sin(th1) * r_bot)
+		var t1 := Vector3(cos(th1) * r_top, y1, sin(th1) * r_top)
+		var t0 := Vector3(cos(th0) * r_top, y1, sin(th0) * r_top)
+		var c: Color = col_a if (i % 2 == 0) else col_b
+		# Outward CW winding around +Y axis
+		st.set_color(c)
+		st.add_vertex(t1)
+		st.set_color(c)
+		st.add_vertex(t0)
+		st.set_color(c)
+		st.add_vertex(b0)
+		st.set_color(c)
+		st.add_vertex(t1)
+		st.set_color(c)
+		st.add_vertex(b0)
+		st.set_color(c)
+		st.add_vertex(b1)
+		if cap_top:
+			var ct: Color = col_a.lightened(0.06)
+			st.set_color(ct)
+			st.add_vertex(top_ctr)
+			st.set_color(ct)
+			st.add_vertex(t0)
+			st.set_color(ct)
+			st.add_vertex(t1)
+		if cap_bot:
+			var cb: Color = col_b.darkened(0.10)
+			st.set_color(cb)
+			st.add_vertex(bot_ctr)
+			st.set_color(cb)
+			st.add_vertex(b1)
+			st.set_color(cb)
+			st.add_vertex(b0)
+
+
+static func _build_festoon_cable_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Braided/faceted octagonal cord segment, length 1.0 along Z in [-0.5, +0.5]
+	var col_dark := Color(0.15, 0.13, 0.12, 1.0)
+	var col_twist := Color(0.24, 0.21, 0.19, 1.0)
+	var segs: int = 2
+	for s_i: int in range(segs):
+		var z0: float = -0.5 + float(s_i) / float(segs)
+		var z1: float = -0.5 + float(s_i + 1) / float(segs)
+		_append_faceted_prism_z(st, z0, z1, 0.028, 0.028, 8, col_dark, col_twist, PI * 0.125)
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+
+static func _build_wall_bracket_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Wrought-iron facade backplate (embedded -0.04m into wall at z=0) + projecting scroll arm
+	# along +Z toward span + diagonal knee brace + forged iron tie-off ring at (0, 0, 0.28).
+	var iron_base := Color(0.16, 0.16, 0.19, 1.0)
+	var iron_hi := Color(0.26, 0.27, 0.30, 1.0)
+	var iron_dark := Color(0.11, 0.11, 0.13, 1.0)
+	# Heavy riveted facade backplate embedded 4cm into masonry
+	_append_cw_box(st, Vector3(0.0, -0.10, 0.0), Vector3(0.18, 0.52, 0.08), iron_base)
+	_append_cw_box(st, Vector3(0.0, 0.14, 0.04), Vector3(0.12, 0.07, 0.04), iron_hi)
+	_append_cw_box(st, Vector3(0.0, -0.34, 0.04), Vector3(0.12, 0.07, 0.04), iron_hi)
+	# Projecting upper forged iron scroll arm extending along +Z
+	_append_cw_box(st, Vector3(0.0, 0.0, 0.16), Vector3(0.065, 0.075, 0.28), iron_hi)
+	_append_cw_box(st, Vector3(0.0, 0.055, 0.10), Vector3(0.05, 0.05, 0.12), iron_base)
+	# Stepped diagonal wrought-iron knee brace supporting projecting arm
+	_append_cw_box(st, Vector3(0.0, -0.24, 0.08), Vector3(0.05, 0.10, 0.08), iron_dark)
+	_append_cw_box(st, Vector3(0.0, -0.16, 0.14), Vector3(0.05, 0.10, 0.09), iron_base)
+	_append_cw_box(st, Vector3(0.0, -0.08, 0.20), Vector3(0.05, 0.09, 0.09), iron_hi)
+	# Forged iron tie-off collar and eyelet ring at z=0.28
+	_append_cw_box(st, Vector3(0.0, 0.0, 0.29), Vector3(0.09, 0.09, 0.06), iron_hi)
+	_append_cw_box(st, Vector3(0.0, -0.055, 0.29), Vector3(0.045, 0.07, 0.055), iron_dark)
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+
+static func _build_festoon_anchor_plinth_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Sculpted octagonal stone plinth embedded -0.22m below ground_y, rising cleanly to +0.92m
+	var stone_base := Color(0.52, 0.50, 0.46, 1.0)
+	var stone_mid := Color(0.64, 0.61, 0.56, 1.0)
+	var stone_cap := Color(0.74, 0.71, 0.65, 1.0)
+	var iron_shoe := Color(0.18, 0.19, 0.22, 1.0)
+	var iron_hi := Color(0.27, 0.28, 0.31, 1.0)
+	# Sub-grade foundation footing (-0.55 .. +0.18) descends cleanly into sloped terrain/terraces
+	_append_faceted_column_y(st, -0.55, 0.18, 0.36, 0.32, 8, stone_base, stone_base.darkened(0.08), true, true)
+	# Chamfered plinth shaft (+0.18 .. +0.68)
+	_append_faceted_column_y(st, 0.18, 0.68, 0.27, 0.23, 8, stone_mid, stone_base, true, false)
+	# Molded stone cap cornice (+0.68 .. +0.80)
+	_append_faceted_column_y(st, 0.68, 0.80, 0.26, 0.21, 8, stone_cap, stone_mid, true, false)
+	# Cast-iron column base pedestal socket (+0.80 .. +0.92)
+	_append_faceted_column_y(st, 0.80, 0.92, 0.18, 0.13, 8, iron_shoe, iron_hi, true, false)
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+
+static func _build_festoon_anchor_post_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Sculpted fluted wrought-iron anchor lamp post (reference height 5.0m: y in [0.0, 5.0]).
+	# Base embeds cleanly into plinth shoe; tie-off collar & eyelet at y=4.52; finial cap to y=5.0.
+	var iron_dark := Color(0.15, 0.16, 0.19, 1.0)
+	var iron_mid := Color(0.22, 0.23, 0.27, 1.0)
+	var iron_hi := Color(0.32, 0.33, 0.37, 1.0)
+	var brass_trim := Color(0.72, 0.58, 0.28, 1.0)
+	# Lower fluted column shaft (0.0 .. 2.35)
+	_append_faceted_column_y(st, 0.0, 2.35, 0.115, 0.092, 8, iron_mid, iron_dark, true, false)
+	# Decorative mid-ring astragal collar (2.30 .. 2.48)
+	_append_faceted_column_y(st, 2.30, 2.48, 0.132, 0.122, 8, iron_hi, brass_trim, true, false)
+	# Upper tapered fluted column shaft (2.48 .. 4.46)
+	_append_faceted_column_y(st, 2.48, 4.46, 0.090, 0.072, 8, iron_mid, iron_dark, true, false)
+	# Forged tie-off collar ring & cable bracket projecting toward +Z (4.42 .. 4.62)
+	_append_faceted_column_y(st, 4.42, 4.62, 0.122, 0.116, 8, iron_hi, brass_trim, true, false)
+	_append_cw_box(st, Vector3(0.0, 4.52, 0.14), Vector3(0.07, 0.08, 0.18), iron_hi)
+	# Ornate stepped cap & lantern spire finial (4.62 .. 5.00)
+	_append_faceted_column_y(st, 4.62, 4.78, 0.105, 0.082, 8, brass_trim, iron_hi, true, false)
+	_append_faceted_column_y(st, 4.78, 5.00, 0.068, 0.016, 8, iron_hi, iron_dark, true, false)
+	st.generate_normals()
+	st.index()
+	return st.commit()
 
 
 static func _build_voxel_lantern_mesh() -> ArrayMesh:
@@ -1247,7 +1508,8 @@ static func _build_instanced_festoon_batch(
 	colors: Array[Color],
 	vis_end_m: float,
 	role_tag: String,
-	city_id: String
+	city_id: String,
+	cast_shadows: bool = false
 ) -> MultiMeshInstance3D:
 	if xforms.is_empty():
 		return null
@@ -1260,30 +1522,27 @@ static func _build_instanced_festoon_batch(
 	mm.visible_instance_count = xforms.size()
 	var mesh_aabb: AABB = mesh.get_aabb()
 	var combined := AABB()
-	var store_headless: bool = (RenderingServer.get_rendering_device() == null)
 	var packed_12 := PackedFloat32Array()
-	if store_headless:
-		packed_12.resize(xforms.size() * 12)
+	packed_12.resize(xforms.size() * 12)
 	for i: int in range(xforms.size()):
 		var xf: Transform3D = xforms[i]
 		mm.set_instance_transform(i, xf)
 		if use_col:
 			mm.set_instance_color(i, colors[i])
 		combined = _expand_aabb_with_xform(combined, i > 0, xf, mesh_aabb)
-		if store_headless:
-			var o: int = i * 12
-			packed_12[o + 0] = xf.basis.x.x
-			packed_12[o + 1] = xf.basis.x.y
-			packed_12[o + 2] = xf.basis.x.z
-			packed_12[o + 3] = xf.basis.y.x
-			packed_12[o + 4] = xf.basis.y.y
-			packed_12[o + 5] = xf.basis.y.z
-			packed_12[o + 6] = xf.basis.z.x
-			packed_12[o + 7] = xf.basis.z.y
-			packed_12[o + 8] = xf.basis.z.z
-			packed_12[o + 9] = xf.origin.x
-			packed_12[o + 10] = xf.origin.y
-			packed_12[o + 11] = xf.origin.z
+		var o: int = i * 12
+		packed_12[o + 0] = xf.basis.x.x
+		packed_12[o + 1] = xf.basis.x.y
+		packed_12[o + 2] = xf.basis.x.z
+		packed_12[o + 3] = xf.basis.y.x
+		packed_12[o + 4] = xf.basis.y.y
+		packed_12[o + 5] = xf.basis.y.z
+		packed_12[o + 6] = xf.basis.z.x
+		packed_12[o + 7] = xf.basis.z.y
+		packed_12[o + 8] = xf.basis.z.z
+		packed_12[o + 9] = xf.origin.x
+		packed_12[o + 10] = xf.origin.y
+		packed_12[o + 11] = xf.origin.z
 	mm.custom_aabb = combined
 
 	var mmi := MultiMeshInstance3D.new()
@@ -1291,20 +1550,33 @@ static func _build_instanced_festoon_batch(
 	mmi.multimesh = mm
 	mmi.custom_aabb = combined
 	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = vis_end_m
 	mmi.visibility_range_end_margin = 16.0
 	mmi.set_meta("mesh_source", "w2_overhead_festoon")
 	mmi.set_meta("festoon_role", role_tag)
 	mmi.set_meta("city_id", city_id)
 	mmi.set_meta("instanced_count", xforms.size())
-	if store_headless:
-		mmi.set_meta("instance_transforms_12", packed_12)
+	mmi.set_meta("instance_transforms", xforms.duplicate())
+	mmi.set_meta("instance_transforms_12", packed_12)
 	return mmi
 
 
-## Builds batched MultiMeshInstance3D overhead lantern festoon cables, wall brackets,
-## hanging voxel lanterns, and culturally tinted heraldic street banners (`<= 4` draw calls total).
+static func _horizontal_outward_basis(out_dir_3d: Vector3, fallback_dir: Vector3) -> Basis:
+	var z_axis := Vector3(out_dir_3d.x, 0.0, out_dir_3d.z)
+	if z_axis.length_squared() < 1e-6:
+		z_axis = Vector3(fallback_dir.x, 0.0, fallback_dir.z)
+	if z_axis.length_squared() < 1e-6:
+		z_axis = Vector3.BACK
+	z_axis = z_axis.normalized()
+	var x_axis := Vector3.UP.cross(z_axis).normalized()
+	return Basis(x_axis, Vector3.UP, z_axis)
+
+
+## Builds batched MultiMeshInstance3D overhead lantern festoon cables, sculpted wrought-iron
+## wall brackets, grounded stone-plinth wrought-iron anchor lamp posts, hanging voxel lanterns,
+## and culturally tinted heraldic street banners (100% sculpted ArrayMesh, zero PrimitiveMesh,
+## zero unanchored floating endpoints).
 static func build_overhead_festoon_spans(
 	parent: Node3D,
 	spans: Array[Dictionary],
@@ -1315,9 +1587,16 @@ static func build_overhead_festoon_spans(
 		"span_count": 0,
 		"cable_segments": 0,
 		"bracket_count": 0,
+		"anchor_post_count": 0,
+		"anchored_wall_count": 0,
+		"anchored_post_count": 0,
+		"unanchored_floating_count": 0,
 		"lantern_count": 0,
 		"banner_count": 0,
 		"multimesh_batches": 0,
+		"anchor_post_batches": 0,
+		"total_multimesh_batches": 0,
+		"festoon_anchor_records": [],
 	}
 	if parent == null or spans.is_empty():
 		return {"root": null, "stats": stats, "lantern_material": null}
@@ -1334,9 +1613,17 @@ static func build_overhead_festoon_spans(
 
 	var cable_xforms: Array[Transform3D] = []
 	var bracket_xforms: Array[Transform3D] = []
+	var plinth_xforms: Array[Transform3D] = []
+	var post_xforms: Array[Transform3D] = []
+	var placed_post_keys: Array[Vector3] = []
 	var lantern_xforms: Array[Transform3D] = []
 	var banner_xforms: Array[Transform3D] = []
 	var banner_colors: Array[Color] = []
+	var anchor_records: Array[Dictionary] = []
+
+	var anchored_wall_count: int = 0
+	var anchored_post_count: int = 0
+	var unanchored_floating_count: int = 0
 
 	var cable_segs_per_span: int = 8
 	var span_counter: int = 0
@@ -1346,6 +1633,7 @@ static func build_overhead_festoon_spans(
 		var d_xz: float = Vector2(b.x - a.x, b.z - a.z).length()
 		if d_xz < 4.5 or d_xz > 42.0:
 			continue
+		var sp_id: String = str(sp.get("id", "festoon_%d" % span_counter))
 		var sag_m: float = clampf(float(sp.get("sag_m", 0.65)), 0.30, 1.35)
 		var kind: String = str(sp.get("kind", "combined"))
 		var lantern_n: int = int(sp.get("lantern_count", 4))
@@ -1357,41 +1645,105 @@ static func build_overhead_festoon_spans(
 
 		var dir_xz := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 		var yaw_span: float = atan2(dir_xz.x, dir_xz.z)
-		var bracket_basis_a := Basis(Vector3.UP, yaw_span)
-		var bracket_basis_b := Basis(Vector3.UP, yaw_span + PI)
-		bracket_xforms.append(Transform3D(bracket_basis_a, a))
-		bracket_xforms.append(Transform3D(bracket_basis_b, b))
+
+		# Resolve physical support at BOTH endpoints (wall_bracket flush on facade OR grounded lamp_post)
+		var cable_endpoints: Array[Vector3] = [a, b]
+		for end_idx: int in range(2):
+			var pfx: String = "a_" if end_idx == 0 else "b_"
+			var pt: Vector3 = a if end_idx == 0 else b
+			var inward_dir: Vector3 = dir_xz if end_idx == 0 else -dir_xz
+			var raw_type: String = str(sp.get(pfx + "anchor_type", "")).strip_edges().to_lower()
+			var anchor_type: String = "wall_bracket" if raw_type == "wall_bracket" else "lamp_post"
+			var raw_normal: Variant = sp.get(pfx + "normal", inward_dir)
+			var norm_v: Vector3 = (raw_normal as Vector3) if (raw_normal is Vector3) else inward_dir
+			var bld_id: String = str(sp.get(pfx + "building_id", ""))
+			var default_gy: float = pt.y - 5.25
+			var ground_y: float = float(sp.get(pfx + "ground_y", default_gy))
+			var wall_dist: float = float(sp.get(pfx + "wall_dist_m", 0.0 if anchor_type == "wall_bracket" else -1.0))
+
+			if anchor_type == "wall_bracket":
+				var br_basis: Basis = _horizontal_outward_basis(norm_v, inward_dir)
+				bracket_xforms.append(Transform3D(br_basis, pt))
+				# Terminate braided cable directly into the wall bracket's forged tie-off eyelet
+				var out_n: Vector3 = br_basis.z.normalized()
+				cable_endpoints[end_idx] = pt + out_n * 0.24
+				anchored_wall_count += 1
+				anchor_records.append({
+					"span_id": sp_id,
+					"end": "a" if end_idx == 0 else "b",
+					"anchor_type": "wall_bracket",
+					"pos": [pt.x, pt.y, pt.z],
+					"ground_y": ground_y,
+					"normal": [out_n.x, 0.0, out_n.z],
+					"building_id": bld_id,
+					"wall_dist_m": maxf(0.0, wall_dist),
+					"grounded": true,
+				})
+			else:
+				# Always mount a grounded stone-plinth wrought-iron anchor lamp post beneath endpoint
+				var post_basis: Basis = _horizontal_outward_basis(inward_dir, Vector3.BACK)
+				var post_base_y: float = ground_y + 0.85
+				var post_top_y: float = maxf(pt.y + 0.48, post_base_y + 1.5)
+				var post_scale_y: float = maxf(0.30, (post_top_y - post_base_y) / 5.0)
+				# Deduplicate physically co-located posts when adjacent spans share an endpoint
+				var dup_post: bool = false
+				for existing: Vector3 in placed_post_keys:
+					if Vector2(existing.x - pt.x, existing.z - pt.z).length() < 0.45 and absf(existing.y - ground_y) < 0.50:
+						dup_post = true
+						break
+				if not dup_post:
+					placed_post_keys.append(Vector3(pt.x, ground_y, pt.z))
+					plinth_xforms.append(Transform3D(post_basis, Vector3(pt.x, ground_y, pt.z)))
+					var scaled_post_basis := Basis(post_basis.x, post_basis.y * post_scale_y, post_basis.z)
+					post_xforms.append(Transform3D(scaled_post_basis, Vector3(pt.x, post_base_y, pt.z)))
+				cable_endpoints[end_idx] = pt + post_basis.z.normalized() * 0.14
+				anchored_post_count += 1
+				anchor_records.append({
+					"span_id": sp_id,
+					"end": "a" if end_idx == 0 else "b",
+					"anchor_type": "lamp_post",
+					"pos": [pt.x, pt.y, pt.z],
+					"ground_y": ground_y,
+					"post_embed_bottom_y": ground_y - 0.55,
+					"post_top_y": post_top_y,
+					"building_id": "",
+					"wall_dist_m": -1.0,
+					"grounded": true,
+				})
+
+		var ca: Vector3 = cable_endpoints[0]
+		var cb: Vector3 = cable_endpoints[1]
 
 		# Catenary cable segments
 		for s_idx: int in range(cable_segs_per_span):
 			var t0: float = float(s_idx) / float(cable_segs_per_span)
 			var t1: float = float(s_idx + 1) / float(cable_segs_per_span)
-			var p0 := a.lerp(b, t0) - Vector3(0.0, 4.0 * sag_m * t0 * (1.0 - t0), 0.0)
-			var p1 := a.lerp(b, t1) - Vector3(0.0, 4.0 * sag_m * t1 * (1.0 - t1), 0.0)
+			var p0 := ca.lerp(cb, t0) - Vector3(0.0, 4.0 * sag_m * t0 * (1.0 - t0), 0.0)
+			var p1 := ca.lerp(cb, t1) - Vector3(0.0, 4.0 * sag_m * t1 * (1.0 - t1), 0.0)
 			var seg_v: Vector3 = p1 - p0
 			var seg_len: float = seg_v.length()
 			if seg_len < 0.05:
 				continue
 			var seg_dir: Vector3 = seg_v / seg_len
 			var up_ref: Vector3 = Vector3.UP if absf(seg_dir.y) < 0.96 else Vector3.RIGHT
-			var basis_seg: Basis = Basis.looking_at(seg_dir, up_ref).scaled(Vector3(1.0, 1.0, seg_len))
+			var basis_seg: Basis = Basis.looking_at(seg_dir, up_ref).scaled_local(Vector3(1.0, 1.0, seg_len))
 			cable_xforms.append(Transform3D(basis_seg, (p0 + p1) * 0.5))
 
 		# Hanging lanterns evenly spaced along the catenary
 		for li: int in range(lantern_n):
 			var t: float = float(li + 1) / float(lantern_n + 1)
-			var pt := a.lerp(b, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
-			lantern_xforms.append(Transform3D(Basis(Vector3.UP, yaw_span), pt))
+			var pt_l := ca.lerp(cb, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
+			lantern_xforms.append(Transform3D(Basis(Vector3.UP, yaw_span), pt_l))
 
 		# Heraldic banners offset by half-phase from lanterns so both read crisply
 		for bi: int in range(banner_n):
 			var t: float = (float(bi) + 0.5) / float(maxi(banner_n, 1))
 			t = clampf(lerpf(0.14, 0.86, t), 0.12, 0.88)
-			var pt := a.lerp(b, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
+			var pt_b := ca.lerp(cb, t) - Vector3(0.0, 4.0 * sag_m * t * (1.0 - t), 0.0)
 			# Slight alternating wind flutter pitch for organic medieval street rhythm
 			var flutter_rad: float = 0.08 if ((bi + span_counter) % 2 == 0) else -0.06
 			var b_basis: Basis = Basis(Vector3.UP, yaw_span + PI * 0.5) * Basis(Vector3.RIGHT, flutter_rad)
-			banner_xforms.append(Transform3D(b_basis, pt))
+			banner_xforms.append(Transform3D(b_basis, pt_b))
 			banner_colors.append(banner_cycle[(bi + span_counter) % banner_cycle.size()])
 
 		span_counter += 1
@@ -1405,19 +1757,29 @@ static func build_overhead_festoon_spans(
 	festoon_root.set_meta("span_count", span_counter)
 	parent.add_child(festoon_root)
 
-	var cable_mesh := BoxMesh.new()
-	cable_mesh.size = Vector3(0.045, 0.045, 1.0)
+	var cable_mesh: ArrayMesh = _build_festoon_cable_mesh()
 	var cable_mat := StandardMaterial3D.new()
-	cable_mat.albedo_color = Color(0.16, 0.14, 0.13, 1.0)
-	cable_mat.roughness = 0.88
+	cable_mat.vertex_color_use_as_albedo = true
+	cable_mat.roughness = 0.86
 	cable_mat.metallic = 0.25
 
-	var bracket_mesh := BoxMesh.new()
-	bracket_mesh.size = Vector3(0.20, 0.24, 0.36)
+	var bracket_mesh: ArrayMesh = _build_wall_bracket_mesh()
 	var bracket_mat := StandardMaterial3D.new()
-	bracket_mat.albedo_color = Color(0.18, 0.18, 0.20, 1.0)
-	bracket_mat.roughness = 0.62
+	bracket_mat.vertex_color_use_as_albedo = true
+	bracket_mat.roughness = 0.58
 	bracket_mat.metallic = 0.72
+
+	var plinth_mesh: ArrayMesh = _build_festoon_anchor_plinth_mesh()
+	var plinth_mat := StandardMaterial3D.new()
+	plinth_mat.vertex_color_use_as_albedo = true
+	plinth_mat.roughness = 0.84
+	plinth_mat.metallic = 0.08
+
+	var post_mesh: ArrayMesh = _build_festoon_anchor_post_mesh()
+	var post_mat := StandardMaterial3D.new()
+	post_mat.vertex_color_use_as_albedo = true
+	post_mat.roughness = 0.54
+	post_mat.metallic = 0.74
 
 	var lantern_mesh: ArrayMesh = _build_voxel_lantern_mesh()
 	var lantern_mat := StandardMaterial3D.new()
@@ -1460,13 +1822,35 @@ static func build_overhead_festoon_spans(
 		festoon_root.add_child(mmi_banners)
 		batches += 1
 
+	var anchor_post_batches: int = 0
+	var mmi_plinths := _build_instanced_festoon_batch(
+		"MM_FestoonAnchorPlinths", plinth_mesh, plinth_mat, plinth_xforms, [], 210.0, "festoon_anchor_plinth", city_id, true
+	)
+	if mmi_plinths != null:
+		festoon_root.add_child(mmi_plinths)
+		anchor_post_batches += 1
+	var mmi_posts := _build_instanced_festoon_batch(
+		"MM_FestoonAnchorPosts", post_mesh, post_mat, post_xforms, [], 210.0, "festoon_anchor_post", city_id, true
+	)
+	if mmi_posts != null:
+		festoon_root.add_child(mmi_posts)
+		anchor_post_batches += 1
+
 	stats["span_count"] = span_counter
 	stats["cable_segments"] = cable_xforms.size()
 	stats["bracket_count"] = bracket_xforms.size()
+	stats["anchor_post_count"] = post_xforms.size()
+	stats["anchored_wall_count"] = anchored_wall_count
+	stats["anchored_post_count"] = anchored_post_count
+	stats["unanchored_floating_count"] = unanchored_floating_count
 	stats["lantern_count"] = lantern_xforms.size()
 	stats["banner_count"] = banner_xforms.size()
 	stats["multimesh_batches"] = batches
+	stats["anchor_post_batches"] = anchor_post_batches
+	stats["total_multimesh_batches"] = batches + anchor_post_batches
+	stats["festoon_anchor_records"] = anchor_records
 	festoon_root.set_meta("festoon_stats", stats)
+	festoon_root.set_meta("festoon_anchor_records", anchor_records)
 	return {
 		"root": festoon_root,
 		"stats": stats,

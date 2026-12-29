@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "packId": "wp_mod_3b_capital_modular_spans_v1",
+  "description": "Curated, collision-free modular architectural infrastructure spans (wall_span, quay_span, arcade_span, stair_span, fence_span) across all 5 capitals for SeedModularSpanAssembler.",
+  "capitals": {
+    "pilot_port_hydro_megacity": {
+      "culture": "greyharbor",
+      "spans": [
+        {
+          "id": "gh_customs_south_quay",
+          "kit_kind": "quay_span",
+          "district": "customs_quay",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [206.0, 2.0, -66.5],
+            [254.0, 2.0, -66.5]
+          ]
+        },
+        {
+          "id": "gh_west_wharf_south_quay",
+          "kit_kind": "quay_span",
+          "district": "harbor_sea_gate",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [-294.0, 2.0, -62.5],
+            [-182.0, 2.0, -62.5]
+          ]
+        },
+        {
+          "id": "gh_customs_east_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "customs_quay",
+          "options": {
+            "wall_height_m": 6.5,
+            "width_m": 3.5,
+            "allow_center_feature": true
+          },
+          "points": [
+            [218.0, 2.0, -104.0],
+            [248.0, 2.0, -104.0],
+            [248.0, 2.0, -244.0]
+          ]
+        },
+        {
+          "id": "gh_acropolis_west_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "acropolis_citadel",
+          "options": {
+            "wall_height_m": 7.0,
+            "width_m": 3.75,
+            "allow_center_feature": true
+          },
+          "points": [
+            [244.0, 136.0, -1236.0],
+            [166.0, 136.0, -1236.0],
+            [166.0, 136.0, -1058.0]
+          ]
+        },
+        {
+          "id": "gh_customs_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "customs_quay",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [170.0, 2.0, -118.0],
+            [170.0, 2.0, -86.0]
+          ]
+        },
+        {
+          "id": "gh_market_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "market_plaza",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [12.0, 12.0, -504.0],
+            [64.0, 12.0, -504.0]
+          ]
+        },
+        {
+          "id": "gh_customs_to_lower_city_stair",
+          "kit_kind": "stair_span",
+          "district": "customs_quay",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [228.0, 2.0, -258.0],
+            [228.0, 12.0, -293.125]
+          ]
+        },
+        {
+          "id": "gh_acropolis_reservoir_stair",
+          "kit_kind": "stair_span",
+          "district": "acropolis_citadel",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [306.0, 136.0, -1218.0],
+            [306.0, 148.0, -1254.0]
+          ]
+        },
+        {
+          "id": "gh_lower_garden_fence",
+          "kit_kind": "fence_span",
+          "district": "commercial_street",
+          "options": {
+            "barrier_style": "dry_stone_wall"
+          },
+          "points": [
+            [-102.0, 12.0, -424.0],
+            [-42.0, 12.0, -424.0],
+            [-42.0, 12.0, -464.0]
+          ]
+        }
+      ]
+    },
+    "capital_ironthorn_frostgate": {
+      "culture": "frostgate",
+      "spans": [
+        {
+          "id": "fg_citadel_east_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "frostgate_magistrate_citadel",
+          "options": {
+            "wall_height_m": 7.0,
+            "width_m": 3.75,
+            "allow_center_feature": true
+          },
+          "points": [
+            [-788.0, 228.0, -5574.0],
+            [-723.0, 228.0, -5574.0],
+            [-723.0, 228.0, -5678.0]
+          ]
+        },
+        {
+          "id": "fg_cistern_embankment_quay",
+          "kit_kind": "quay_span",
+          "district": "frostgate_garrison_barracks",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [-788.0, 216.0, -5454.0],
+            [-746.0, 216.0, -5454.0]
+          ]
+        },
+        {
+          "id": "fg_citadel_parade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "frostgate_magistrate_citadel",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [-908.0, 228.0, -5590.0],
+            [-868.0, 228.0, -5590.0]
+          ]
+        },
+        {
+          "id": "fg_garrison_to_citadel_stair",
+          "kit_kind": "stair_span",
+          "district": "frostgate_garrison_barracks",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [-806.0, 216.0, -5548.0],
+            [-806.0, 228.0, -5584.0]
+          ]
+        },
+        {
+          "id": "fg_hunters_ridge_fence",
+          "kit_kind": "fence_span",
+          "district": "frostgate_hunters_ward",
+          "options": {
+            "barrier_style": "dry_stone_wall"
+          },
+          "points": [
+            [-1186.0, 216.0, -5570.0],
+            [-1126.0, 216.0, -5570.0]
+          ]
+        }
+      ]
+    },
+    "capital_copperanvil_ironvein": {
+      "culture": "ironvein",
+      "spans": [
+        {
+          "id": "iv_acropolis_north_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "ironvein_clocktower_acropolis",
+          "options": {
+            "wall_height_m": 7.0,
+            "width_m": 3.75,
+            "allow_center_feature": true
+          },
+          "points": [
+            [-4210.0, 146.0, -2024.0],
+            [-4544.0, 146.0, -2024.0]
+          ]
+        },
+        {
+          "id": "iv_quench_basin_quay",
+          "kit_kind": "quay_span",
+          "district": "ironvein_assay_foundry_plaza",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [-4544.0, 128.0, -1634.0],
+            [-4488.0, 128.0, -1634.0]
+          ]
+        },
+        {
+          "id": "iv_clocktower_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "ironvein_clocktower_acropolis",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [-4346.0, 146.0, -1934.0],
+            [-4304.0, 146.0, -1934.0]
+          ]
+        },
+        {
+          "id": "iv_alehall_to_acropolis_stair",
+          "kit_kind": "stair_span",
+          "district": "ironvein_alehall_quarter",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [-4536.0, 136.0, -1902.0],
+            [-4536.0, 146.0, -1937.125]
+          ]
+        },
+        {
+          "id": "iv_assay_terrace_iron_fence",
+          "kit_kind": "fence_span",
+          "district": "ironvein_blast_forge_street",
+          "options": {
+            "barrier_style": "iron_estate_rail"
+          },
+          "points": [
+            [-4476.0, 128.0, -1700.0],
+            [-4420.0, 128.0, -1700.0]
+          ]
+        }
+      ]
+    },
+    "capital_morningstar_dawncrest": {
+      "culture": "dawncrest",
+      "spans": [
+        {
+          "id": "dc_sanctuary_north_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "dawncrest_sanctuary_hill",
+          "options": {
+            "wall_height_m": 6.5,
+            "width_m": 3.5,
+            "allow_center_feature": true
+          },
+          "points": [
+            [4263.0, 34.0, 728.0],
+            [4263.0, 34.0, 636.0],
+            [4072.0, 34.0, 636.0]
+          ]
+        },
+        {
+          "id": "dc_dawnwater_river_quay",
+          "kit_kind": "quay_span",
+          "district": "dawncrest_south_grain_gate",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [4062.0, 16.0, 1084.0],
+            [4154.0, 16.0, 1084.0]
+          ]
+        },
+        {
+          "id": "dc_sanctuary_parvis_arcade",
+          "kit_kind": "arcade_span",
+          "district": "dawncrest_sanctuary_hill",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.2
+          },
+          "points": [
+            [4056.0, 34.0, 728.0],
+            [4090.0, 34.0, 728.0]
+          ]
+        },
+        {
+          "id": "dc_concord_to_sanctuary_stair",
+          "kit_kind": "stair_span",
+          "district": "dawncrest_knights_concord_terrace",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [4184.0, 26.0, 756.5],
+            [4184.0, 34.0, 728.0]
+          ]
+        },
+        {
+          "id": "dc_diplomatic_garden_hedge",
+          "kit_kind": "fence_span",
+          "district": "dawncrest_diplomatic_quarter",
+          "options": {
+            "barrier_style": "orchard_hedge"
+          },
+          "points": [
+            [3776.0, 26.0, 820.0],
+            [3844.0, 26.0, 820.0]
+          ]
+        }
+      ]
+    },
+    "capital_emeraldbough_whitebirch": {
+      "culture": "whitebirch",
+      "spans": [
+        {
+          "id": "wb_silvermirror_north_curtain_wall",
+          "kit_kind": "wall_span",
+          "district": "whitebirch_silvermirror_terrace",
+          "options": {
+            "wall_height_m": 6.0,
+            "width_m": 3.5,
+            "allow_center_feature": true
+          },
+          "points": [
+            [4524.0, 68.0, -2242.0],
+            [4256.0, 68.0, -2242.0]
+          ]
+        },
+        {
+          "id": "wb_silverbrook_canal_quay",
+          "kit_kind": "quay_span",
+          "district": "whitebirch_botanical_market_glade",
+          "options": {
+            "width_m": 4.5
+          },
+          "points": [
+            [4333.0, 52.0, -1996.0],
+            [4333.0, 52.0, -2038.0]
+          ]
+        },
+        {
+          "id": "wb_silvermirror_promenade_arcade",
+          "kit_kind": "arcade_span",
+          "district": "whitebirch_silvermirror_terrace",
+          "options": {
+            "width_m": 4.5,
+            "clear_height_m": 4.0
+          },
+          "points": [
+            [4428.0, 68.0, -2156.0],
+            [4468.0, 68.0, -2156.0]
+          ]
+        },
+        {
+          "id": "wb_conservatory_to_silvermirror_stair",
+          "kit_kind": "stair_span",
+          "district": "whitebirch_conservatory_terrace",
+          "options": {
+            "width_m": 6.0
+          },
+          "points": [
+            [4516.0, 60.0, -2115.0],
+            [4516.0, 68.0, -2143.5]
+          ]
+        },
+        {
+          "id": "wb_lyric_garden_hedge",
+          "kit_kind": "fence_span",
+          "district": "whitebirch_lyric_gardens",
+          "options": {
+            "barrier_style": "orchard_hedge"
+          },
+          "points": [
+            [4156.0, 60.0, -2076.0],
+            [4216.0, 60.0, -2076.0]
+          ]
+        }
+      ]
+    }
+  }
+}

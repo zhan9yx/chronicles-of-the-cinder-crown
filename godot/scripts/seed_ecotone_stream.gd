@@ -22,6 +22,50 @@ const RARITY_WEIGHT := {"unique": 1, "rare": 2, "uncommon": 4, "common": 8}
 # route below; terrain stamps and landform generators never enter.
 const BAND_ROUTES := [["flora", "ecology_cluster", ""], ["biome_wonder", "ecology_cluster", "vegetation_cluster"],
 	["biome_wonder", "embedded_landmark", "field_boundary"], ["prop", "socket", "natural_landmark"]]
+const ECOTONE_BLEND_THRESHOLD := 0.16
+const ECOTONE_SCATTER_THRESHOLD := 0.20
+const ECOTONE_SCATTER_GRID_DIM := 8
+const ECOTONE_MAX_SCATTER_KEYS_PER_PATCH := 2
+const ECOTONE_DEFAULT_SUB_BIOMES := {
+	"wildflower_meadow": "dawncrest_alluvial_farmland",
+	"whispering_forest": "birch_sunlit_grove",
+	"marsh_fen": "mistfen_willow_mire",
+	"highland_steppe": "steppe_windgrass_plateau",
+	"alpine_snowpeak": "alpine_frost_ridge",
+	"terracotta_canyon": "amber_canyon_badlands",
+	"coastal_bay": "coastal_saltmarsh_harbor",
+	"basalt_gorge": "cinder_charred_thicket",
+}
+# Curated verified 3-LOD single-part catalog entries for ecotone edge scatter,
+# filtered dynamically at runtime against _band_entries so unreviewed or unbaked
+# entries can never be instantiated.
+const ECOTONE_EDGE_SCATTER_CANDIDATES := {
+	"moss_log_fern": [
+		{"id": "c10_bir_forest_floor_moss_boulder", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "c10_bir_mossy_fallen_birch_log", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "eco_can_woodland_fern_moss_mound", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	],
+	"alpine_scree": [
+		{"id": "lf_det_glacial_alpine_lichen_scree_berm", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "lf_det_glacial_frost_shattered_slate_talus", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "eco_can_juniper_low_rock_shrub", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	],
+	"oasis_scrub_rock": [
+		{"id": "lf_det_erosion_alluvial_boulder_fan", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "eco_can_steppe_sagebrush_tussock_group", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+		{"id": "c10_dsv_cliff_draped_bramble_bush", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	],
+	"coastal_driftwood_reed": [
+		{"id": "lf_det_coastal_driftwood_tide_line_boulders", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "eco_can_cattail_sedge_reed_clump", "layer": Plan.Layer.GROUNDCOVER, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+		{"id": "eco_can_coastal_sea_buckthorn_windbent", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	],
+	"cinder_ash_basalt": [
+		{"id": "lf_det_volcanic_pumice_scree_apron", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "lf_det_volcanic_scoria_boulder_field", "layer": Plan.Layer.LITHIC, "grounding": Plan.Grounding.EMBEDDED_ROCK},
+		{"id": "eco_can_volcanic_pioneer_fern_cinder", "layer": Plan.Layer.UNDERSTORY, "grounding": Plan.Grounding.ROOTED_UPRIGHT},
+	],
+}
 
 var _host: Node3D
 var _root: Node3D
@@ -351,12 +395,20 @@ func _band_canopy_density_hint(band_id: int) -> float:
 			return 0.12
 
 
+static func _empty_transition_pair_counts() -> Dictionary:
+	var out: Dictionary = {}
+	for pair_id: String in Layout.TRANSITION_PAIR_IDS:
+		out[pair_id] = 0
+	return out
+
+
 func _reset_telemetry() -> void:
 	_telemetry = {"placed_by_layer": [0, 0, 0, 0, 0, 0], "slots_by_layer": [0, 0, 0, 0, 0, 0], "bands": {},
 		"habitats": {}, "sub_biomes": {}, "unadmitted": {}, "rejected": {"paved": 0, "blocked": 0, "unadmitted": 0, "spacing": 0, "dry_site": 0,
 			"floating": 0, "wet": 0, "plan_floating": 0, "plan_slope": 0, "plan_wet": 0},
 		"chunks_planned": 0, "max_base_gap_m": -INF, "max_slope_deg": 0.0, "macro_rows_rejected": 0,
-		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "multimesh_reused": 0, "patches_unloaded": 0}
+		"macro_diorama_blocked": 0, "multimesh_created": 0, "multimesh_freed": 0, "multimesh_reused": 0, "patches_unloaded": 0,
+		"transition_pairs": _empty_transition_pair_counts(), "blended_flora_instances": 0, "edge_scatter_instances": 0}
 
 
 func _read_world_pool() -> void:
@@ -666,7 +718,9 @@ func _new_patch(key: Vector3i) -> void:
 		"groups": _groups[key.z], "group_index": 0, "index": 0, "rows": {}, "build_ids": [],
 		"batches": {}, "taken": {}, "max_spacing": 0.0, "palettes": {}, "refresh": {},
 		"planned": false, "waiting_support": false, "chunks": chunks, "chunk_index": 0,
-		"chunk_state": {}, "slot_index": 0, "seeded": false}
+		"chunk_state": {}, "slot_index": 0, "seeded": false,
+		"scatter_index": 0, "scatter_keys": {}, "ecotone_pairs": {},
+		"blended_flora_instances": 0, "edge_scatter_instances": 0, "has_transition": false}
 	_queue.append(key)
 
 
@@ -718,6 +772,7 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 		patch.rows.clear()
 		patch.taken.clear()
 		patch.palettes.clear()
+		patch.scatter_keys.clear()
 		patch.chunk_state = {}
 		_queue.pop_back()
 
@@ -762,6 +817,8 @@ func _plan_bands(key: Vector3i, patch: Dictionary, sample_ground: Callable, dead
 			patch.slot_index += 1
 		patch.chunk_index += 1
 		patch.chunk_state = {}
+	if key.z == 1 and not _plan_ecotone_edge_scatter(key, patch, sample_ground, deadline_usec):
+		return false
 	return true
 
 
@@ -770,7 +827,11 @@ func _plan_bands(key: Vector3i, patch: Dictionary, sample_ground: Callable, dead
 func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_ground: Callable) -> int:
 	var layer: int = slot.layer
 	var point := Vector2(slot.x, slot.z)
-	var entry := _pick_band_entry(slot)
+	var weights := _layout.weights_at(point)
+	var transition := Layout.ecotone_transition_at(point, weights)
+	var picked := _pick_band_entry_with_transition(slot, transition)
+	var entry: Dictionary = picked.entry
+	var blended_flora: bool = bool(picked.blended)
 	if key.z == 1 and layer == Plan.Layer.CANOPY:
 		if not entry.is_empty():
 			_take(patch, point, TRUNK_M)
@@ -783,7 +844,11 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 		_telemetry.rejected.unadmitted += 1
 		_telemetry.unadmitted[slot.habitat] = int(_telemetry.unadmitted.get(slot.habitat, 0)) + 1
 		return 0
-	var scale: float = slot.scale
+	var raw_scale: float = float(slot.scale)
+	var cluster_scale := Layout.ecotone_cluster_scale(point, transition, layer)
+	var scale := clampf(raw_scale * lerpf(1.0, cluster_scale, 0.72), Layout.CLUSTER_SCALE_MIN, Layout.CLUSTER_SCALE_MAX)
+	if layer != Plan.Layer.CANOPY and layer != Plan.Layer.GROUNDCOVER:
+		scale = maxf(scale, 0.76)
 	var rect: Rect2 = entry.rect
 	var radius := rect.position.abs().max(rect.end.abs()).length() * scale
 	var grounding: int = slot.grounding
@@ -854,6 +919,10 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 	if gap > 0.0:
 		bottom -= gap
 		gap = 0.0
+	# Guard against steep micro-relief causing a tapered instance to sink past half its height.
+	var sink_m := ground - bottom
+	if sink_m > maxf(0.46 * float(entry.size.y) * scale, 0.19) and scale < raw_scale:
+		scale = clampf(maxf(scale, sink_m / maxf(0.46 * float(entry.size.y), 0.01)), Layout.CLUSTER_SCALE_MIN, raw_scale)
 	_telemetry.max_base_gap_m = maxf(float(_telemetry.max_base_gap_m), gap)
 	_telemetry.max_slope_deg = maxf(float(_telemetry.max_slope_deg), float(g.slope_deg))
 	var basis := Basis(Quaternion(Vector3.UP, normal)) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale)
@@ -871,6 +940,14 @@ func _place_slot(key: Vector3i, patch: Dictionary, slot: Dictionary, sample_grou
 	var band_name: String = Plan.BAND_NAMES[slot.band]
 	_telemetry.bands[band_name] = int(_telemetry.bands.get(band_name, 0)) + 1
 	_telemetry.habitats[slot.habitat] = int(_telemetry.habitats.get(slot.habitat, 0)) + 1
+	if float(transition.get("transition_strength", 0.0)) >= ECOTONE_BLEND_THRESHOLD:
+		var pair_id := str(transition.get("pair_id", "forest_meadow"))
+		patch.has_transition = true
+		patch.ecotone_pairs[pair_id] = int(patch.ecotone_pairs.get(pair_id, 0)) + 1
+		_telemetry.transition_pairs[pair_id] = int(_telemetry.transition_pairs.get(pair_id, 0)) + 1
+		if blended_flora:
+			patch.blended_flora_instances = int(patch.blended_flora_instances) + 1
+			_telemetry.blended_flora_instances = int(_telemetry.blended_flora_instances) + 1
 	return 1
 
 
@@ -906,30 +983,31 @@ func _take(patch: Dictionary, point: Vector2, spacing: float) -> void:
 	patch.max_spacing = maxf(patch.max_spacing, spacing)
 
 
-## Deterministic species palette for a slot: admissible rows ranked by a
-## weighted rendezvous over a stable clump key, biased by active sub-biome
-## tree_species_weights and regional_buildings with macro-biome fallback.
-func _pick_band_entry(slot: Dictionary) -> Dictionary:
-	var layer: int = slot.layer
-	var ids: PackedStringArray = _band_rows.get(layer, {}).get(slot.role, PackedStringArray())
-	if ids.is_empty():
-		return {}
-	var pos_xz := Vector2(slot.x, slot.z)
-	var belt_id: String = _resolve_belt_id_at(pos_xz)
-	var canopy_hint: float = _band_canopy_density_hint(int(slot.band))
-	var sub_biome_id: String = resolve_sub_biome_id(belt_id, str(slot.catalog_biome), float(slot.get("y", 0.0)), canopy_hint)
-	if not sub_biome_id.is_empty():
-		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
-	var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
-	var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
-	var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
+func _default_sub_biome_for_biome(biome_id: String, elev_m: float, canopy_hint: float) -> String:
+	_load_sub_biome_rules()
+	var norm := biome_id.strip_edges().to_lower()
+	if norm == "whispering_forest" and canopy_hint >= 0.70 and _sub_biomes.has("ancient_dense_pinewood"):
+		return "ancient_dense_pinewood"
+	if norm == "highland_steppe" and elev_m >= 95.0 and _sub_biomes.has("highland_windswept_larch"):
+		return "highland_windswept_larch"
+	var mapped := str(ECOTONE_DEFAULT_SUB_BIOMES.get(norm, ""))
+	if not mapped.is_empty() and _sub_biomes.has(mapped):
+		return mapped
+	return resolve_sub_biome_id("", biome_id, elev_m, canopy_hint)
 
-	var clump := Vector2i((pos_xz / float(CLUMP_M[layer])).floor())
-	var palette_key := "%d/%s/%s/%s/%d/%s/%d/%d" % [layer, slot.role, slot.catalog_biome, sub_biome_id, slot.size,
+
+func _band_palette_choices(slot: Dictionary, ids: PackedStringArray, catalog_biome: String,
+		sub_biome_id: String, clump: Vector2i) -> Array:
+	var layer: int = slot.layer
+	var palette_key := "%d/%s/%s/%s/%d/%s/%d/%d" % [layer, slot.role, catalog_biome, sub_biome_id, slot.size,
 		slot.detail_family, clump.x, clump.y]
 	if not _band_palettes.has(palette_key):
+		var sb_profile: Dictionary = _sub_biomes.get(sub_biome_id, {}) as Dictionary
+		var sb_tree_weights: Dictionary = sb_profile.get("tree_species_weights", {}) as Dictionary
+		var sb_buildings: Array = sb_profile.get("regional_buildings", []) as Array
 		var probe := slot.duplicate()
 		probe.slope = 0.0
+		probe.catalog_biome = catalog_biome
 		var ranked: Array = []
 		for id: String in ids:
 			var record: Dictionary = _band_entries[id]
@@ -940,7 +1018,7 @@ func _pick_band_entry(slot: Dictionary) -> Dictionary:
 				weight *= maxf(float(sb_tree_weights[id]), 0.1) * 2.5
 			elif id in sb_buildings:
 				weight *= 2.5
-			elif str(slot.catalog_biome) in record.row.world.get("biomes", []):
+			elif catalog_biome in record.row.world.get("biomes", []):
 				weight *= 2.0
 			var u := maxf(Plan.eco_unit(_world_seed, id.hash(), palette_key.hash(), 977), 1.0e-7)
 			ranked.append([-log(u) / maxf(weight, 0.05), id])
@@ -954,10 +1032,241 @@ func _pick_band_entry(slot: Dictionary) -> Dictionary:
 			choices.append(entry)
 			if choices.size() == 2:
 				break
-	if choices.is_empty():
+	return choices
+
+
+## Deterministic species palette for a slot: admissible rows ranked by a
+## weighted rendezvous over a stable clump key, biased by active sub-biome
+## tree_species_weights and regional_buildings with macro-biome fallback, and
+## smoothly blended across active ecotone boundaries without expanding batch counts.
+func _pick_band_entry(slot: Dictionary) -> Dictionary:
+	var pos_xz := Vector2(slot.x, slot.z)
+	var transition := Layout.ecotone_transition_at(pos_xz, _layout.weights_at(pos_xz))
+	return (_pick_band_entry_with_transition(slot, transition).entry) as Dictionary
+
+
+func _pick_band_entry_with_transition(slot: Dictionary, transition: Dictionary) -> Dictionary:
+	var layer: int = slot.layer
+	var ids: PackedStringArray = _band_rows.get(layer, {}).get(slot.role, PackedStringArray())
+	if ids.is_empty():
+		return {"entry": {}, "blended": false}
+	var pos_xz := Vector2(slot.x, slot.z)
+	var belt_id: String = _resolve_belt_id_at(pos_xz)
+	var canopy_hint: float = _band_canopy_density_hint(int(slot.band))
+	var sub_biome_id: String = resolve_sub_biome_id(belt_id, str(slot.catalog_biome), float(slot.get("y", 0.0)), canopy_hint)
+	if not sub_biome_id.is_empty():
+		_telemetry.sub_biomes[sub_biome_id] = int(_telemetry.sub_biomes.get(sub_biome_id, 0)) + 1
+
+	var clump := Vector2i((pos_xz / float(CLUMP_M[layer])).floor())
+	var primary_choices := _band_palette_choices(slot, ids, str(slot.catalog_biome), sub_biome_id, clump)
+	if primary_choices.is_empty():
+		return {"entry": {}, "blended": false}
+
+	var strength := float(transition.get("transition_strength", 0.0))
+	var blend_ratio := float(transition.get("blend_ratio", 0.0))
+	var primary_biome := str(transition.get("primary_biome", ""))
+	var secondary_biome := str(transition.get("secondary_biome", ""))
+	if strength >= ECOTONE_BLEND_THRESHOLD and blend_ratio > 0.01 \
+			and secondary_biome != primary_biome and not secondary_biome.is_empty() \
+			and layer in [Plan.Layer.CANOPY, Plan.Layer.UNDERSTORY, Plan.Layer.GROUNDCOVER]:
+		var sec_catalog := _asset_pool.canonical_biome(secondary_biome)
+		if sec_catalog.is_empty():
+			sec_catalog = str(slot.catalog_biome)
+		var sec_sub_biome := _default_sub_biome_for_biome(secondary_biome, float(slot.get("y", 0.0)), canopy_hint)
+		# Cohesive 2x transition clump keeps secondary species batched across the border
+		# while capping each clump to [primary_dominant, secondary_companion].
+		var sec_clump := Vector2i((pos_xz / float(CLUMP_M[layer] * 2.0)).floor())
+		var secondary_choices := _band_palette_choices(slot, ids, sec_catalog, sec_sub_biome, sec_clump)
+		if secondary_choices.is_empty() and sec_catalog != str(slot.catalog_biome):
+			secondary_choices = _band_palette_choices(slot, ids, str(slot.catalog_biome), sec_sub_biome, sec_clump)
+		if not secondary_choices.is_empty():
+			var cell_v: Vector2i = slot.get("cell", Vector2i(int(floorf(slot.x)), int(floorf(slot.z))))
+			var blend_roll := Plan.eco_unit(_world_seed, cell_v.x, cell_v.y, 1409 + layer * 31)
+			var blend_chance := clampf(blend_ratio, 0.0, 0.72)
+			if blend_roll < blend_chance:
+				var sec_entry: Dictionary = secondary_choices[0]
+				if str(sec_entry.id) == str(primary_choices[0].id) and secondary_choices.size() >= 2:
+					sec_entry = secondary_choices[1]
+				return {"entry": sec_entry, "blended": true}
+			return {"entry": primary_choices[0], "blended": false}
+
+	# Mono-biome interior: each clump reads as one dominant species with a minority companion.
+	var picked_entry: Dictionary = primary_choices[1] if primary_choices.size() == 2 and (int(slot.rank) & 0xff) < 77 else primary_choices[0]
+	return {"entry": picked_entry, "blended": false}
+
+
+func _pick_edge_scatter_spec(key: Vector3i, patch: Dictionary, pair_id: String, scatter_kind: String) -> Dictionary:
+	var scatter_keys: Dictionary = patch.scatter_keys
+	if scatter_keys.has(pair_id):
+		return scatter_keys[pair_id] as Dictionary
+	var candidates: Array = ECOTONE_EDGE_SCATTER_CANDIDATES.get(scatter_kind, []) as Array
+	var available: Array = []
+	for cand_v: Variant in candidates:
+		if not (cand_v is Dictionary):
+			continue
+		var cand: Dictionary = cand_v as Dictionary
+		var id := str(cand.get("id", ""))
+		if not _band_entries.has(id):
+			continue
+		var row: Dictionary = _band_entries[id].row
+		if Plan.eco_catalog_class(row) == "macro_diorama":
+			continue
+		var scatter_layer: int = int(cand.get("layer", Plan.Layer.UNDERSTORY))
+		var key_id := "%s/band%d" % [id, scatter_layer]
+		var spec := {"id": id, "key_id": key_id, "layer": scatter_layer,
+			"grounding": int(cand.get("grounding", Plan.Grounding.EMBEDDED_ROCK)),
+			"entry": _band_entries[id].entry, "role": str(row.get("world", {}).get("role", "natural_landmark"))}
+		# Prefer reusing a key_id that already exists in this patch for zero extra batches.
+		if patch.rows.has(key_id):
+			scatter_keys[pair_id] = spec
+			return spec
+		available.append(spec)
+	if available.is_empty():
 		return {}
-	# Each clump reads as one dominant species with a minority companion.
-	return choices[1] if choices.size() == 2 and (int(slot.rank) & 0xff) < 77 else choices[0]
+	if scatter_keys.size() >= ECOTONE_MAX_SCATTER_KEYS_PER_PATCH:
+		return {}
+	var pick_idx := posmod((key.x * 73856093) ^ (key.y * 19349663) ^ (_world_seed * 2654435) ^ scatter_kind.hash(), available.size())
+	var chosen: Dictionary = available[pick_idx] as Dictionary
+	scatter_keys[pair_id] = chosen
+	return chosen
+
+
+## Deterministically emits curated 3-LOD reviewed edge scatter (moss boulders,
+## fallen logs, alpine scree, driftwood, volcanic basalt/pumice, transition scrub)
+## strictly inside existing per-patch MultiMesh batch rows on near patches (layer 1).
+func _plan_ecotone_edge_scatter(key: Vector3i, patch: Dictionary, sample_ground: Callable, deadline_usec: int) -> bool:
+	var total_pts := ECOTONE_SCATTER_GRID_DIM * ECOTONE_SCATTER_GRID_DIM
+	@warning_ignore("integer_division")
+	var step_m := int(Layout.CELL_M / ECOTONE_SCATTER_GRID_DIM)
+	var cell := Vector2i(key.x, key.y)
+	var first := true
+	while int(patch.scatter_index) < total_pts:
+		if not first and Time.get_ticks_usec() >= deadline_usec:
+			return false
+		first = false
+		var idx: int = int(patch.scatter_index)
+		var point := _layout.point_in_cell(cell, step_m, idx, 6101)
+		var weights := _layout.weights_at(point)
+		var transition := Layout.ecotone_transition_at(point, weights)
+		var strength := float(transition.get("transition_strength", 0.0))
+		if strength < ECOTONE_SCATTER_THRESHOLD:
+			patch.scatter_index = idx + 1
+			continue
+		var gx := key.x * ECOTONE_SCATTER_GRID_DIM + (idx % ECOTONE_SCATTER_GRID_DIM)
+		@warning_ignore("integer_division")
+		var gz := key.y * ECOTONE_SCATTER_GRID_DIM + (idx / ECOTONE_SCATTER_GRID_DIM)
+		var roll := Plan.eco_unit(_world_seed, gx, gz, 6133)
+		var prob := clampf(0.14 + 0.34 * strength * (0.55 + 0.45 * float(transition.get("clump_factor", 0.5))), 0.0, 0.48)
+		if roll >= prob:
+			patch.scatter_index = idx + 1
+			continue
+		var pair_id := str(transition.get("pair_id", "forest_meadow"))
+		var scatter_kind := str(transition.get("edge_scatter_kind", "moss_log_fern"))
+		var spec := _pick_edge_scatter_spec(key, patch, pair_id, scatter_kind)
+		if spec.is_empty():
+			patch.scatter_index = idx + 1
+			continue
+		var entry: Dictionary = spec.entry
+		var scatter_layer: int = int(spec.layer)
+		var grounding: int = int(spec.grounding)
+		if not _outside.call(point):
+			patch.scatter_index = idx + 1
+			continue
+		var base_scale := 0.88 + 0.22 * Plan.eco_unit(_world_seed, gx, gz, 6149)
+		var cluster_scale := Layout.ecotone_cluster_scale(point, transition, scatter_layer)
+		var scale := clampf(base_scale * lerpf(1.0, cluster_scale, 0.65), 0.78, 1.18)
+		var rect: Rect2 = entry.rect
+		var radius := rect.position.abs().max(rect.end.abs()).length() * scale
+		var core := maxf(radius * 0.55, 0.75)
+		var ctx := _source.context(_world_seed, point.x, point.y)
+		if bool(ctx.paved) or float(ctx.settlement) < 12.0 \
+				or float(ctx.road) < Plan.ECO_ROAD_CORRIDOR_M + radius + 0.5 or float(ctx.water) < 2.0:
+			patch.scatter_index = idx + 1
+			continue
+		var blocked: int = _blocked.call(point, maxf(core, radius + 0.35), false, sample_ground)
+		if blocked < 0:
+			patch.waiting_support = true
+			return false
+		if blocked > 0 or _too_close(patch, point, core):
+			patch.scatter_index = idx + 1
+			continue
+		var g: Dictionary = sample_ground.call(point.x, point.y)
+		if g.get("pending", false):
+			patch.waiting_support = true
+			return false
+		var max_slope := minf(float(entry.max_slope), 22.0 if scatter_layer != Plan.Layer.LITHIC else 26.0)
+		if not Plan.dry_site(g, max_slope, Plan.ECO_WATERBED_M):
+			patch.scatter_index = idx + 1
+			continue
+		var yaw := TAU * Plan.eco_unit(_world_seed, gx, gz, 6163)
+		var ground := float(g.height_m)
+		var offsets: Array[Vector2] = []
+		var heights: Array[float] = []
+		var foot_ok := true
+		for uv: Vector2 in [Vector2(0.15, 0.15), Vector2(0.85, 0.15), Vector2(0.15, 0.85), Vector2(0.85, 0.85)]:
+			var offset: Vector2 = ((rect.position + uv * rect.size) * scale).rotated(-yaw)
+			var foot: Dictionary = sample_ground.call(point.x + offset.x, point.y + offset.y)
+			if foot.get("pending", false):
+				patch.waiting_support = true
+				return false
+			if not Plan.dry_site(foot, max_slope, Plan.ECO_WATERBED_M):
+				foot_ok = false
+				break
+			offsets.append(offset)
+			heights.append(float(foot.height_m))
+		if not foot_ok:
+			patch.scatter_index = idx + 1
+			continue
+		var support := Plan.eco_support(ground, heights[0], heights[3], heights[1], heights[2],
+			maxf(radius, 0.25), grounding, float(g.water_surface_y_m))
+		if not support.ok or float(support.slope) > max_slope:
+			patch.scatter_index = idx + 1
+			continue
+		var lowest := minf(ground, float(support.support_min))
+		var embed := float(support.embed)
+		var normal := Vector3.UP
+		if grounding == Plan.Grounding.EMBEDDED_ROCK:
+			var raw_n := Vector3(-float(support.gx), 1.0, -float(support.gz)).normalized()
+			var tilt := 0.55 if float(entry.size.y) < 0.5 * maxf(float(entry.size.x), float(entry.size.z)) else 0.35
+			normal = Vector3.UP.slerp(raw_n, tilt).normalized()
+		var grade := Vector2(-normal.x, -normal.z) / normal.y
+		var tilted := not normal.is_equal_approx(Vector3.UP)
+		var bottom := lowest - embed
+		if tilted:
+			var follow := clampf(grade.length() / maxf(Vector2(float(support.gx), float(support.gz)).length(), 0.0001), 0.0, 1.0)
+			embed = lerpf(embed, 0.12, follow)
+			bottom = ground - (1.0 - follow) * (ground - lowest) - embed
+		var gap := bottom - (ground if tilted else lowest)
+		for i in offsets.size():
+			gap = maxf(gap, bottom + grade.dot(offsets[i]) - heights[i])
+		if gap > 0.0:
+			bottom -= gap
+			gap = 0.0
+		var sink_m := ground - bottom
+		if sink_m > maxf(0.45 * float(entry.size.y) * scale, 0.18) or absf(bottom - ground) > 1.0:
+			patch.scatter_index = idx + 1
+			continue
+		_telemetry.max_base_gap_m = maxf(float(_telemetry.max_base_gap_m), gap)
+		_telemetry.max_slope_deg = maxf(float(_telemetry.max_slope_deg), float(g.slope_deg))
+		var basis := Basis(Quaternion(Vector3.UP, normal)) * Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale)
+		var xz: Vector2 = point - patch.origin
+		var pose := Transform3D(basis, Vector3(xz.x, bottom, xz.y) - basis * Vector3(0.0, float(entry.min_y), 0.0))
+		var key_id: String = str(spec.key_id)
+		if not patch.rows.has(key_id):
+			patch.rows[key_id] = {"entry": entry, "role": str(spec.role), "landmark": false,
+				"cultivated": false, "layer": key.z, "band_layer": scatter_layer, "poses": []}
+		patch.rows[key_id].poses.append({"pose": pose, "rank": Plan.eco_unit(_world_seed, gx, gz, 6197),
+			"band": -1, "ground": lowest})
+		_take(patch, point, core)
+		_telemetry.slots_by_layer[scatter_layer] += 1
+		_telemetry.placed_by_layer[scatter_layer] += 1
+		patch.has_transition = true
+		patch.edge_scatter_instances = int(patch.edge_scatter_instances) + 1
+		patch.ecotone_pairs[pair_id] = int(patch.ecotone_pairs.get(pair_id, 0)) + 1
+		_telemetry.edge_scatter_instances = int(_telemetry.edge_scatter_instances) + 1
+		_telemetry.transition_pairs[pair_id] = int(_telemetry.transition_pairs.get(pair_id, 0)) + 1
+		patch.scatter_index = idx + 1
+	return true
 
 
 func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> void:
@@ -1380,10 +1689,16 @@ func status() -> Dictionary:
 	var layers: Dictionary = {}
 	var visible := 0
 	var draws := 0
+	var transition_pairs := _empty_transition_pair_counts()
+	var blended_flora_instances := 0
+	var edge_scatter_instances := 0
+	var transition_patches_active := 0
 	for patch: Dictionary in _patches.values():
+		var patch_has_batches := false
 		for batch: Dictionary in patch.batches.values():
 			if batch.nodes.is_empty():
 				continue
+			patch_has_batches = true
 			roles[batch.role] = int(roles.get(batch.role, 0)) + batch.poses.size()
 			var band_layer: int = batch.get("band_layer", -1)
 			if band_layer >= 0:
@@ -1391,12 +1706,24 @@ func status() -> Dictionary:
 				layers[name] = int(layers.get(name, 0)) + batch.poses.size()
 			visible += batch.visible_count
 			draws += batch.nodes.size()
+		if patch_has_batches and bool(patch.get("has_transition", false)):
+			transition_patches_active += 1
+			blended_flora_instances += int(patch.get("blended_flora_instances", 0))
+			edge_scatter_instances += int(patch.get("edge_scatter_instances", 0))
+			var patch_pairs: Dictionary = patch.get("ecotone_pairs", {}) as Dictionary
+			for pair_k: Variant in patch_pairs.keys():
+				var pk := str(pair_k)
+				transition_pairs[pk] = int(transition_pairs.get(pk, 0)) + int(patch_pairs[pair_k])
 	return {"enabled": enabled(), "patches": _patches.size(), "pending_patches": _queue.size(),
 		"range_m": ENTER_M[0], "instances_by_role": roles, "selected_instances": visible, "batches": draws,
 		"missing": _missing.keys(), "missing_reasons": _missing.duplicate(), "instances_by_layer": layers,
 		"bands": _telemetry.bands.duplicate(), "macro_diorama_instantiations": _macro_instantiations(),
 		"multimesh_live": int(_telemetry.multimesh_created) - int(_telemetry.multimesh_freed),
-		"multimesh_reused": int(_telemetry.get("multimesh_reused", 0))}
+		"multimesh_reused": int(_telemetry.get("multimesh_reused", 0)),
+		"transition_pairs": transition_pairs,
+		"blended_flora_instances": blended_flora_instances,
+		"edge_scatter_instances": edge_scatter_instances,
+		"transition_patches_active": transition_patches_active}
 
 
 func _macro_instantiations() -> int:
@@ -1446,5 +1773,8 @@ func get_ecotone_telemetry() -> Dictionary:
 		"multimesh_created": _telemetry.multimesh_created, "multimesh_freed": _telemetry.multimesh_freed,
 		"multimesh_reused": _telemetry.multimesh_reused,
 		"multimesh_nodes": multimesh_nodes, "nodes": nodes, "patches_unloaded": _telemetry.patches_unloaded,
-		"band_missing": _band_missing.duplicate(), "root_alive": is_instance_valid(_root)})
+		"band_missing": _band_missing.duplicate(), "root_alive": is_instance_valid(_root),
+		"cumulative_transition_pairs": (_telemetry.get("transition_pairs", _empty_transition_pair_counts()) as Dictionary).duplicate(),
+		"cumulative_blended_flora_instances": int(_telemetry.get("blended_flora_instances", 0)),
+		"cumulative_edge_scatter_instances": int(_telemetry.get("edge_scatter_instances", 0))})
 	return base

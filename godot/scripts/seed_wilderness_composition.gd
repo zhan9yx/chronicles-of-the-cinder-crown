@@ -237,15 +237,220 @@ static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> A
 	return plantings
 
 
+const SECONDARY_TOWNS_CONFIG_PATH := "res://data/regional_towns/secondary_towns_v1.json"
+static var _secondary_towns_loaded: bool = false
+static var _secondary_towns_cache: Dictionary = {}
+
+
+static func load_secondary_towns_config() -> Dictionary:
+	if _secondary_towns_loaded:
+		return _secondary_towns_cache.duplicate(true)
+	_secondary_towns_loaded = true
+	_secondary_towns_cache = {}
+	if not FileAccess.file_exists(SECONDARY_TOWNS_CONFIG_PATH):
+		return {}
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(SECONDARY_TOWNS_CONFIG_PATH))
+	if raw is Dictionary:
+		var towns_v: Variant = (raw as Dictionary).get("towns", {})
+		if towns_v is Dictionary:
+			_secondary_towns_cache = (towns_v as Dictionary).duplicate(true)
+	return _secondary_towns_cache.duplicate(true)
+
+
+static func get_secondary_town_config(site_id: String) -> Dictionary:
+	var cfg_map: Dictionary = load_secondary_towns_config()
+	if cfg_map.has(site_id) and cfg_map[site_id] is Dictionary:
+		return (cfg_map[site_id] as Dictionary).duplicate(true)
+	return {}
+
+
+static func settlement_road_half_width(center: Vector2, roads: Array) -> float:
+	var best_d := INF
+	var best_hw := 4.5
+	for section: Dictionary in roads:
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(center, section.a, section.b)
+		var d: float = center.distance_to(cp)
+		if d < best_d:
+			best_d = d
+			best_hw = clampf((section.side_a.length() + section.side_b.length()) * 0.5, 3.5, 5.4)
+	return best_hw
+
+
+static func settlement_market_square(site: Dictionary, roads: Array) -> Dictionary:
+	var site_id := str(site.get("id", ""))
+	var town_cfg: Dictionary = get_secondary_town_config(site_id)
+	if str(site.get("kind", "")) != "town" or town_cfg.is_empty() or bool(town_cfg.get("pilotPreserveLegacyLots", false)):
+		return {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
+	var ms: Dictionary = town_cfg.get("marketSquare", {}) as Dictionary
+	if ms.is_empty():
+		return {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var axis := settlement_axis(center, roads)
+	var road_hw := settlement_road_half_width(center, roads)
+	var lateral_m := road_hw + 17.5
+	var local_center := Vector2(0.0, -lateral_m)
+	var world_center := center + local_center.rotated(axis.angle())
+	var cobble_r := clampf(float(ms.get("cobbleRadiusM", 15.0)), 13.5, 16.5)
+	return {
+		"enabled": true,
+		"center": world_center,
+		"local_center": local_center,
+		"radius_m": cobble_r,
+		"axis": axis,
+		"yaw": -axis.angle(),
+		"well_asset_id": str(ms.get("wellAssetId", "c8_str_stepped_stone_well")),
+		"dry_shell_only": bool(ms.get("dryShellOnly", true)),
+		"stall_asset_ids": ms.get("stallAssetIds", []),
+		"bench_asset_ids": ms.get("benchAssetIds", []),
+		"lamp_asset_ids": ms.get("lampAssetIds", []),
+		"notice_board_asset_id": str(ms.get("noticeBoardAssetId", "c10_rdw_fourway_wood_signpost")),
+	}
+
+
 ## Keep the surveyed main street, lot boundaries and civic identity fixed.
 ## The world seed is confined to cultivation, ecology and wilderness encounters.
-static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false,
-		companions: Dictionary = {}) -> Array[Dictionary]:
+static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false,
+		companions: Dictionary = {}) -> Dictionary:
 	var center := Vector2(site.x, site.z)
 	var axis := settlement_axis(center, roads)
 	var town := str(site.kind) == "town"
+	var site_id := str(site.get("id", ""))
 	var biome := str(site.biome_id)
 	var orchard := biome in ["wildflower_meadow", "whispering_forest", "marsh_fen"]
+	var town_cfg: Dictionary = get_secondary_town_config(site_id) if town else {}
+
+	# Upgrade all 8 secondary regional towns from secondary_towns_v1.json while keeping
+	# town_caravan_crossing's exact 9-building legacy plan untouched.
+	if town and not town_cfg.is_empty() and not bool(town_cfg.get("pilotPreserveLegacyLots", false)):
+		var roster: Array = town_cfg.get("buildingRoster", []) as Array
+		var ms_spec: Dictionary = settlement_market_square(site, roads)
+		var sq_local: Vector2 = ms_spec.get("local_center", Vector2(0.0, -21.5)) as Vector2
+		var cobble_r: float = float(ms_spec.get("radius_m", 15.0))
+		var sq_world: Vector2 = ms_spec.get("center", center + sq_local.rotated(axis.angle())) as Vector2
+
+		var lots: Array[Dictionary] = []
+		var building_slots: Array[Dictionary] = [
+			{"pos": Vector2(0.0, -45.5), "yaw": 0.0, "role": "civic"},
+			{"pos": Vector2(-26.0, -24.5), "yaw": -PI * 0.42, "role": "market"},
+			{"pos": Vector2(26.0, -25.5), "yaw": PI * 0.42, "role": "trade"},
+			{"pos": Vector2(-20.0, 17.5), "yaw": PI, "role": "trade"},
+			{"pos": Vector2(23.0, -44.5), "yaw": 0.0, "role": "housing"},
+			{"pos": Vector2(-1.0, 18.5), "yaw": PI, "role": "housing"},
+			{"pos": Vector2(-44.0, -17.5), "yaw": 0.0, "role": "stable"},
+			{"pos": Vector2(-42.0, 19.0), "yaw": PI, "role": "watch"},
+		]
+		var fallback_blds: Array[String] = [
+			"c7_town_civic_well_pavilion",
+			"c7_town_market_stalls_t1",
+			"c8_shop_redbrick_hearth_bakery",
+			"c8_shop_hundred_herb_apothecary",
+			"c7_town_housing_rowhouse_t2",
+			"c7_town_housing_cottage_t1",
+			"c6_homeland_human_postroad_stable",
+			"c9_blp_renewed_stone_watchtower",
+		]
+		for bi: int in range(building_slots.size()):
+			var b_entry: String = str(roster[bi]) if bi < roster.size() else fallback_blds[bi]
+			var slot: Dictionary = building_slots[bi]
+			var lp: Vector2 = slot["pos"] as Vector2
+			lots.append(_lot(b_entry, lp.x, lp.y, float(slot["yaw"]), str(slot["role"])))
+
+		# Structured Market Square / Town Commons side-plaza (dry well shell, stalls, benches, lamps, noticeboard)
+		var well_id: String = str(ms_spec.get("well_asset_id", "c8_str_stepped_stone_well"))
+		var well_lot := _lot(well_id, sq_local.x, sq_local.y, 0.0, "market_well_shell")
+		well_lot["dry_shell_only"] = true
+		well_lot["market_square_center"] = sq_world
+		well_lot["market_square_radius_m"] = cobble_r
+		if well_id == "c7_town_civic_well_pavilion":
+			well_lot["needs_adaptive_plinth"] = true
+		lots.append(well_lot)
+
+		var ring_r: float = 8.4 if well_id == "c7_town_civic_well_pavilion" else 6.0
+		var stall_ids: Array = ms_spec.get("stall_asset_ids", []) as Array
+		var stall_offsets: Array[Dictionary] = [
+			{"off": Vector2(-ring_r * 0.90, -ring_r * 0.42), "yaw": -0.82},
+			{"off": Vector2(0.0, -ring_r * 1.02), "yaw": 0.0},
+			{"off": Vector2(ring_r * 0.90, -ring_r * 0.42), "yaw": 0.82},
+		]
+		var stall_count: int = 0
+		if not stall_ids.is_empty():
+			for si: int in range(stall_offsets.size()):
+				var s_id: String = str(stall_ids[si % stall_ids.size()])
+				var soff: Vector2 = sq_local + (stall_offsets[si]["off"] as Vector2)
+				lots.append(_lot(s_id, soff.x, soff.y, float(stall_offsets[si]["yaw"]), "market_stall"))
+				stall_count += 1
+
+		var bench_ids: Array = ms_spec.get("bench_asset_ids", []) as Array
+		var entry_lip_y: float = minf(cobble_r - 3.6, 11.4)
+		var bench_offsets: Array[Dictionary] = [
+			{"off": Vector2(-ring_r * 0.86, ring_r * 0.56), "yaw": -2.15},
+			{"off": Vector2(ring_r * 0.86, ring_r * 0.56), "yaw": 2.15},
+			{"off": Vector2(3.8, entry_lip_y), "yaw": PI},
+		]
+		var bench_count: int = 0
+		if not bench_ids.is_empty():
+			for bi2: int in range(bench_offsets.size()):
+				var b_id: String = str(bench_ids[bi2 % bench_ids.size()])
+				var boff: Vector2 = sq_local + (bench_offsets[bi2]["off"] as Vector2)
+				lots.append(_lot(b_id, boff.x, boff.y, float(bench_offsets[bi2]["yaw"]), "market_bench"))
+				bench_count += 1
+
+		var lamp_ids: Array = ms_spec.get("lamp_asset_ids", []) as Array
+		var lamp_r: float = minf(cobble_r - 2.3, 12.2)
+		var lamp_offsets: Array[Vector2] = [
+			Vector2(-lamp_r * 0.78, -lamp_r * 0.72),
+			Vector2(lamp_r * 0.78, -lamp_r * 0.72),
+			Vector2(-lamp_r * 0.80, lamp_r * 0.68),
+			Vector2(lamp_r * 0.80, lamp_r * 0.68),
+		]
+		var lamp_count: int = 0
+		if not lamp_ids.is_empty():
+			for li: int in range(lamp_offsets.size()):
+				var l_id: String = str(lamp_ids[li % lamp_ids.size()])
+				var loff: Vector2 = sq_local + lamp_offsets[li]
+				lots.append(_lot(l_id, loff.x, loff.y, float(li) * PI * 0.5, "market_lamp"))
+				lamp_count += 1
+
+		var notice_id: String = str(ms_spec.get("notice_board_asset_id", "c10_rdw_fourway_wood_signpost"))
+		var notice_count: int = 0
+		if not notice_id.is_empty():
+			var noff: Vector2 = sq_local + Vector2(-3.8, entry_lip_y)
+			lots.append(_lot(notice_id, noff.x, noff.y, 0.0, "market_notice_board"))
+			notice_count = 1
+
+		# Rural farmstead anchor + compact farmyard/garden strip on the opposite side of the postroad
+		var farm_entry: String = str(town_cfg.get("farmhouseAssetId", "c7_town_granary_t1"))
+		lots.append(_lot(farm_entry, 0.0, 53.0, PI, "farmhouse"))
+		lots.append(_lot("c10_frm_castiron_lever_pump_well", -6.0, 38.0, PI, "farm"))
+		lots.append(_lot("c6_home_hay_feeding_trough", -13.0, 36.0, PI, "farm"))
+		for fi: int in range(3):
+			lots.append(_lot("c10_frm_crossed_log_corral_fence", -13.0 - fi * 2.44, 31.5, 0.0, "farm"))
+			lots.append(_lot("c2_fauna_highland_wool_sheep", -16.0 - fi * 3.0, 36.5 + (fi % 2) * 3.5, float(fi) * 1.3, "pasture"))
+		for row in 2:
+			for col in 4:
+				var flowering := ((seed_value ^ int(site.x)) + row + col) % 3 == 0
+				lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
+					-2.0 + col * 1.9, 36.0 + row * 2.2, 0.0, "garden"))
+
+		for lot: Dictionary in lots:
+			lot.point = center + lot.point.rotated(axis.angle())
+			lot.yaw -= axis.angle()
+		return {
+			"lots": lots,
+			"town_config": town_cfg,
+			"market_square_enabled": true,
+			"market_square_center": sq_world,
+			"market_square_radius_m": cobble_r,
+			"market_square_yaw": -axis.angle(),
+			"market_square_counts": {
+				"wells": 1,
+				"stalls": stall_count,
+				"benches": bench_count,
+				"lamps": lamp_count,
+				"notice_boards": notice_count,
+			},
+		}
+
 	var lodge := "c7_town_housing_cottage_t1"
 	var trade := "c6_homeland_human_wheat_market_pavilion"
 	var landmark := "mc16_colonnaded_domed_civic_hall"
@@ -255,7 +460,7 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ec
 			trade = "c3_gh_bld_shiprib_cantilever_sailor_inn"
 			landmark = "mc18_eastern_cliffside_keep_citadel"
 		"terracotta_canyon", "basalt_gorge":
-			trade = "c9_blp_reopened_hearth_smithy"
+			trade = "c6_homeland_dwarf_copperfurnace_smithy"
 			landmark = "mc17_twin_belfry_observatory_spire"
 		"whispering_forest":
 			trade = "c3_eb_bld_canopy_herb_tea_house"
@@ -344,7 +549,20 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ec
 	for lot: Dictionary in lots:
 		lot.point = center + lot.point.rotated(axis.angle())
 		lot.yaw -= axis.angle()
-	return lots
+	return {
+		"lots": lots,
+		"town_config": town_cfg,
+		"market_square_enabled": false,
+		"market_square_center": Vector2.INF,
+		"market_square_radius_m": 0.0,
+		"market_square_yaw": -axis.angle(),
+		"market_square_counts": {},
+	}
+
+
+static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false,
+		companions: Dictionary = {}) -> Array[Dictionary]:
+	return settlement_plan(site, roads, seed_value, baked_ecology, companions).get("lots", []) as Array[Dictionary]
 
 
 ## Nine footprint probes in abutment/center/abutment order. The middle span
