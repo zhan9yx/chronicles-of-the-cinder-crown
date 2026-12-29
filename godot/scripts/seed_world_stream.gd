@@ -1846,7 +1846,7 @@ func step_deferred_build(budget_ms: float = 5.0) -> Dictionary:
 						_hydrate_single_v1_building(_deferred_outer_v1[vi] as Dictionary, eff_hyd, src_counts)
 						_deferred_ctx["v1_hydrated_count"] = int(_deferred_ctx.get("v1_hydrated_count", 0)) + 1
 					done_in_slice += 1
-					if Time.get_ticks_usec() - t0 >= budget_us and done_in_slice >= 8:
+					if Time.get_ticks_usec() - t0 >= budget_us:
 						return {"done": false, "stage": _deferred_stage, "elapsed_ms": float(Time.get_ticks_usec() - t0) / 1000.0}
 				_deferred_outer_landmarks.clear()
 				_deferred_outer_kits.clear()
@@ -1888,12 +1888,15 @@ func step_deferred_build(budget_ms: float = 5.0) -> Dictionary:
 							if gfc_raw is Dictionary:
 								_fluid_basins.append((gfc_raw as Dictionary).duplicate(true))
 				_deferred_ctx["dressing_stats"] = dressing_stats
+				if eff_hyd != null and eff_hyd.has_method("clear_prepared_visuals"):
+					eff_hyd.call("clear_prepared_visuals")
 				_deferred_stage = "street_relief_prep"
 			"street_relief_prep":
 				var dstats: Dictionary = _deferred_ctx.get("dressing_stats", {}) as Dictionary
 				_prepare_live_urban_street_relief(plan, dstats)
-				_dispatch_live_urban_street_relief_workers()
-				_deferred_stage = "street_relief_wait"
+				# Sequential single-corridor build avoids 9-thread V2ReliefBuffer OOM peak;
+				# jump directly to the frame-budgeted single-corridor cursor.
+				_deferred_stage = "street_relief_corridor"
 			"street_relief_wait":
 				if _deferred_street_worker_gid != -1:
 					if budget_ms >= 50000.0:
@@ -6460,31 +6463,36 @@ func _sample_live_urban_deck_y(wx: float, wz: float, ref_y: float) -> float:
 		return float(_live_deck_y_cache[ckey])
 	var result_y: float = ref_y
 	var matched: bool = false
-	if _relief_v5_active:
+	# 1. When (wx, wz) lies inside a cached surviving terrace deck, lock elevation directly
+	#    to that terrace's clean deck top + tiny positive road crown clearance so erratic
+	#    ±10m relief-support hits never let terrace concrete slabs poke up through cobble roads.
+	var best_terrace_y: float = -INF
+	var found_terrace: bool = false
+	for t_raw: Variant in _terraces_cache:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			wx >= float(t["x_min"]) - 0.5
+			and wx <= float(t["x_max"]) + 0.5
+			and wz >= float(t["z_min"]) - 0.5
+			and wz <= float(t["z_max"]) + 0.5
+		):
+			var ty: float = float(t["top_y"])
+			if absf(ty - ref_y) <= 12.0 and ((not found_terrace) or absf(ty - ref_y) < absf(best_terrace_y - ref_y)):
+				best_terrace_y = ty
+				found_terrace = true
+	if found_terrace:
+		result_y = best_terrace_y + 0.015
+		matched = true
+	# 2. Outside cached terrace decks (cut mountain-city districts), query v0.5 relief support.
+	if not matched and _relief_v5_active:
 		var sup: Dictionary = _sample_relief_v5_support(wx, ref_y + 12.0, wz, 36.0, 0.1)
 		if bool(sup.get("found", false)):
 			var ym: float = float(sup.get("y_m", ref_y))
 			if absf(ym - ref_y) <= 10.0:
 				result_y = ym
 				matched = true
-	if not matched:
-		var best_y: float = -INF
-		var found: bool = false
-		for t_raw: Variant in _terraces_cache:
-			if not (t_raw is Dictionary):
-				continue
-			var t: Dictionary = t_raw as Dictionary
-			if (
-				wx >= float(t["x_min"]) - 0.5
-				and wx <= float(t["x_max"]) + 0.5
-				and wz >= float(t["z_min"]) - 0.5
-				and wz <= float(t["z_max"]) + 0.5
-			):
-				var ty: float = float(t["top_y"])
-				if absf(ty - ref_y) <= 12.0 and ((not found) or absf(ty - ref_y) < absf(best_y - ref_y)):
-					best_y = ty
-					found = true
-		result_y = best_y if found else ref_y
 	_live_deck_y_cache[ckey] = result_y
 	return result_y
 
@@ -6789,7 +6797,9 @@ func _prepare_live_urban_street_relief(plan: Dictionary, dressing_stats: Diction
 		{
 			"id": "live_market_east_avenue",
 			"kind": "commercial_street",
-			"pts_xz": [[80.0, -408.0], [220.0, -408.0]],
+			# Aligned cleanly with Greyharbor's planned `road_commercial_boulevard` corridor
+			# (z=-376.0 on t1_port_market_terrace, clear of courtyard/bakery slabs at z=-408 and Customs Hall at x>=148).
+			"pts_xz": [[68.0, -376.0], [142.0, -376.0]],
 			"cw": 4.40, "gw": 0.40, "kw": 0.30, "sw": 0.85,
 			"elev_a": 12.0, "elev_b": 12.0,
 			"is_ceremonial": false,
@@ -6808,72 +6818,13 @@ func _prepare_live_urban_street_relief(plan: Dictionary, dressing_stats: Diction
 
 
 func _dispatch_live_urban_street_relief_workers() -> void:
-	if _deferred_street_corridors.is_empty():
-		return
-	var corr_cnt: int = _deferred_street_corridors.size()
-	# 1. Pre-sample exact station heights on main thread (safe Rust FFI) into read-only height table.
+	# P0-3 OOM fix: intentionally do NOT fan out all 9 corridors simultaneously across
+	# WorkerThreadPool (9 simultaneous V2ReliefBuffers spiked commit to 11.7GB / Signal 11).
+	# Corridors are built and immediately committed/freed 1-at-a-time via
+	# `_deferred_street_corridor_cursor` + `_mount_live_urban_street_corridor(idx)`.
+	_deferred_street_worker_gid = -1
+	_deferred_street_worker_results.clear()
 	_deferred_street_height_table.clear()
-	var local_idxs: Array[Dictionary] = []
-	local_idxs.resize(corr_cnt)
-	for ci: int in range(corr_cnt):
-		var spec: Dictionary = _deferred_street_corridors[ci]
-		local_idxs[ci] = _filter_street_clearance_idx_for_corridor(_deferred_street_clearance_idx, spec)
-		var pts_xz_raw: Array = spec.get("pts_xz", []) as Array
-		var pts2: Array[Vector2] = []
-		var total_len: float = 0.0
-		for pv: Variant in pts_xz_raw:
-			if pv is Vector2:
-				pts2.append(pv as Vector2)
-			elif pv is Array and (pv as Array).size() >= 2:
-				pts2.append(Vector2(float((pv as Array)[0]), float((pv as Array)[1])))
-		for i: int in range(pts2.size() - 1):
-			total_len += pts2[i].distance_to(pts2[i + 1])
-		if total_len < 6.0:
-			continue
-		var cw: float = maxf(float(spec.get("cw", 3.44)), 2.2)
-		var hw: float = cw * 0.5
-		var elev_a: float = float(spec.get("elev_a", 12.0))
-		var elev_b: float = float(spec.get("elev_b", elev_a))
-		var s_accum: float = 0.0
-		for seg_i: int in range(pts2.size() - 1):
-			var a2: Vector2 = pts2[seg_i]
-			var b2: Vector2 = pts2[seg_i + 1]
-			var seg_len: float = a2.distance_to(b2)
-			if seg_len < 4.0:
-				continue
-			var f2: Vector2 = (b2 - a2) / seg_len
-			var rx: float = -f2.y * (hw * 0.55)
-			var rz: float = f2.x * (hw * 0.55)
-			var st_cnt: int = clampi(int(ceil(seg_len / 2.0)), 2, 96)
-			for si: int in range(st_cnt + 1):
-				var frac: float = float(si) / float(st_cnt)
-				var p2: Vector2 = a2.lerp(b2, frac)
-				var g_t: float = clampf((s_accum + frac * seg_len) / maxf(total_len, 1.0), 0.0, 1.0)
-				var ref_y: float = lerpf(elev_a, elev_b, g_t)
-				var yc: float = _sample_live_urban_deck_y(p2.x, p2.y, ref_y)
-				_deferred_street_height_table[Vector3i(roundi(p2.x * 4.0), roundi(p2.y * 4.0), roundi(ref_y))] = yc
-				var lx: float = p2.x - rx
-				var lz: float = p2.y - rz
-				_deferred_street_height_table[Vector3i(roundi(lx * 4.0), roundi(lz * 4.0), roundi(yc))] = _sample_live_urban_deck_y(lx, lz, yc)
-				var rpx: float = p2.x + rx
-				var rpz: float = p2.y + rz
-				_deferred_street_height_table[Vector3i(roundi(rpx * 4.0), roundi(rpz * 4.0), roundi(yc))] = _sample_live_urban_deck_y(rpx, rpz, yc)
-			s_accum += seg_len
-
-	# 2. Fan out all 9 pure-CPU corridor buffer builds in parallel across WorkerThreadPool.
-	_deferred_street_worker_results = []
-	_deferred_street_worker_results.resize(corr_cnt)
-	var ro_heights: Dictionary = _deferred_street_height_table
-	var corridors_ref: Array[Dictionary] = _deferred_street_corridors
-	var results_ref: Array = _deferred_street_worker_results
-	var worker_fn := func(idx: int) -> void:
-		var spec_w: Dictionary = corridors_ref[idx]
-		var lidx_w: Dictionary = local_idxs[idx]
-		var ro_sample := func(wx: float, wz: float, ref_y: float) -> float:
-			var k := Vector3i(roundi(wx * 4.0), roundi(wz * 4.0), roundi(ref_y))
-			return float(ro_heights.get(k, ref_y))
-		results_ref[idx] = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec_w, ro_sample, lidx_w)
-	_deferred_street_worker_gid = WorkerThreadPool.add_group_task(worker_fn, corr_cnt, -1, true, "LiveUrbanStreetRelief")
 
 
 func _mount_live_urban_street_corridor(idx: int) -> void:
@@ -6881,29 +6832,44 @@ func _mount_live_urban_street_corridor(idx: int) -> void:
 		return
 	var spec: Dictionary = _deferred_street_corridors[idx]
 	var cid: String = str(spec["id"])
-	var built: Dictionary = {}
-	if idx < _deferred_street_worker_results.size() and _deferred_street_worker_results[idx] is Dictionary:
-		built = _deferred_street_worker_results[idx] as Dictionary
-		_deferred_street_worker_results[idx] = null
-	else:
-		var sample_cb := Callable(self, "_sample_live_urban_deck_y")
-		var local_idx: Dictionary = _filter_street_clearance_idx_for_corridor(_deferred_street_clearance_idx, spec)
-		built = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec, sample_cb, local_idx)
-	var road_buf: StreetReliefBuilder.V2ReliefBuffer = built["road_buffer"] as StreetReliefBuilder.V2ReliefBuffer
-	var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built["relief_buffer"] as StreetReliefBuilder.V2ReliefBuffer
-	var m: Dictionary = built["metrics"] as Dictionary
-	if road_buf.idx.is_empty() and relief_buf.idx.is_empty():
+	var sample_cb := Callable(self, "_sample_live_urban_deck_y")
+	var local_idx: Dictionary = _filter_street_clearance_idx_for_corridor(_deferred_street_clearance_idx, spec)
+	var built: Dictionary = StreetReliefBuilder.build_live_urban_street_relief_buffer(spec, sample_cb, local_idx)
+	var road_buf: StreetReliefBuilder.V2ReliefBuffer = built.get("road_buffer", null) as StreetReliefBuilder.V2ReliefBuffer
+	var relief_buf: StreetReliefBuilder.V2ReliefBuffer = built.get("relief_buffer", null) as StreetReliefBuilder.V2ReliefBuffer
+	var m: Dictionary = built.get("metrics", {}) as Dictionary
+	built.clear()
+
+	var has_road: bool = road_buf != null and not road_buf.pos.is_empty() and not road_buf.idx.is_empty()
+	var has_relief: bool = relief_buf != null and not relief_buf.pos.is_empty() and not relief_buf.idx.is_empty()
+	if not has_road and not has_relief:
+		road_buf = null
+		relief_buf = null
 		return
 
 	var mat: ShaderMaterial = _deferred_street_mat
+	var rmesh: ArrayMesh = null
+	if has_road:
+		rmesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
+	road_buf = null
+
+	var fmesh: ArrayMesh = null
+	if has_relief:
+		fmesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
+	relief_buf = null
+
+	var rmesh_valid: bool = rmesh != null and rmesh.get_surface_count() > 0
+	var fmesh_valid: bool = fmesh != null and fmesh.get_surface_count() > 0
+	if not rmesh_valid and not fmesh_valid:
+		return
+
 	var holder := Node3D.new()
 	holder.name = "LiveStreet_%s" % cid
 	holder.set_meta("road_id", cid)
 	holder.set_meta("street_relief_metrics", m)
 	_street_relief_root.add_child(holder)
 
-	if not road_buf.idx.is_empty():
-		var rmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
+	if rmesh_valid:
 		var mi := MeshInstance3D.new()
 		mi.name = "LiveRoadDeck_%s" % cid
 		mi.mesh = rmesh
@@ -6920,8 +6886,7 @@ func _mount_live_urban_street_corridor(idx: int) -> void:
 		mi.set_meta("road_id", cid)
 		holder.add_child(mi)
 
-	if not relief_buf.idx.is_empty():
-		var fmesh: ArrayMesh = StreetReliefBuilder.commit_mesh(relief_buf, mat)
+	if fmesh_valid:
 		var rmi := MeshInstance3D.new()
 		rmi.name = "LiveRoadRelief_%s" % cid
 		rmi.mesh = fmesh
@@ -7859,8 +7824,9 @@ func _update_wilderness_postroad_relief_streaming(
 		return float(a["dist_sq"]) < float(b["dist_sq"])
 	)
 
-	# 3. Enforce SeedStreamingGovernor per-frame build cap to prevent >16.6ms spikes
-	var chunk_cap: int = entering.size()
+	# 3. Enforce strict per-frame build cap (<= POSTROAD_MAX_CHUNKS_PER_FRAME, even on delta==0 teleports)
+	#    so teleporting to wilderness (e.g. cross_biome_valley) never stalls CPU for 60ms.
+	var chunk_cap: int = mini(entering.size(), POSTROAD_MAX_CHUNKS_PER_FRAME)
 	var frame_budget_ms: float = POSTROAD_FRAME_BUDGET_MS
 	if not force:
 		var gov_promos: int = int(gov_state.get("max_promotions_per_frame", POSTROAD_MAX_CHUNKS_PER_FRAME))
@@ -7873,9 +7839,12 @@ func _update_wilderness_postroad_relief_streaming(
 	var built_now: int = 0
 	var deferred_now: int = 0
 	for item: Dictionary in entering:
+		if built_now >= chunk_cap:
+			deferred_now += 1
+			continue
 		if not force:
 			var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-			if built_now >= chunk_cap or (built_now > 0 and elapsed_ms >= frame_budget_ms):
+			if built_now > 0 and elapsed_ms >= frame_budget_ms:
 				deferred_now += 1
 				continue
 			if built_now > 0 and not gov.can_spend(SeedStreamingGovernor.PRIORITY_VISIBLE_FOREGROUND, 0.75):
@@ -7893,11 +7862,16 @@ func _update_wilderness_postroad_relief_streaming(
 			_postroad_exclusions
 		)
 		var build_ms: float = float(Time.get_ticks_usec() - b0_usec) / 1000.0
-		var buf: StreetReliefBuilder.V2ReliefBuffer = built["buffer"] as StreetReliefBuilder.V2ReliefBuffer
-		var m: Dictionary = built["metrics"] as Dictionary
-		if buf.idx.is_empty():
+		var buf: StreetReliefBuilder.V2ReliefBuffer = built.get("buffer", null) as StreetReliefBuilder.V2ReliefBuffer
+		var m: Dictionary = built.get("metrics", {}) as Dictionary
+		built.clear()
+		if buf == null or buf.pos.is_empty() or buf.idx.is_empty():
+			buf = null
 			continue
 		var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(buf, mat)
+		buf = null
+		if mesh == null or mesh.get_surface_count() <= 0:
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "PostRoadRelief_%s" % ckey
 		mi.mesh = mesh

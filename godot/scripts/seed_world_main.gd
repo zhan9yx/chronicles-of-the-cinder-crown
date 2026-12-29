@@ -68,6 +68,14 @@ const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const WildernessRegionalStream = preload("res://scripts/seed_regional_stream.gd")
+const GroundMaterialScript = preload("res://scripts/seed_ground_material.gd")
+const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
+const VesselFillSpineScript = preload("res://scripts/seed_vessel_fill_spine.gd")
+const CityDresserScript = preload("res://scripts/seed_city_dresser.gd")
+const MicroLandscapeRuntimeScript = preload("res://scripts/seed_micro_landscape_runtime.gd")
+const ReliefSkylineScript = preload("res://scripts/seed_relief_skyline.gd")
+const CreatureAnimatorScript = preload("res://scripts/creature_animator.gd")
+const HabitatRenderer = preload("res://scripts/seed_habitat_renderer.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -1164,6 +1172,14 @@ func _ready() -> void:
 	_set_boot_overlay_progress(0.94)
 	var m_qt: Dictionary = _svc_bootstrap.start_boot_phase()
 	set_quality_tier(_quality_tier)
+	if _svc_bootstrap.is_progressive_boot_active() and not _svc_bootstrap.is_boot_converged() and _hydrator != null:
+		# Frame-1 set_quality_tier() resets hydrator LRU back to steady-state 512 MiB;
+		# preserve mid-boot dedup headroom until post-dresser convergence restores exact tier caps!
+		if _hydrator.has_method("set_lru_capacity"):
+			_hydrator.call("set_lru_capacity", maxi(384, int(_hydrator.call("get_lru_capacity"))))
+		if _hydrator.has_method("set_lru_vram_budget_mb") and _hydrator.has_method("get_lru_vram_budget_bytes"):
+			var tier_vram_mb: float = float(_hydrator.call("get_lru_vram_budget_bytes")) / 1048576.0
+			_hydrator.call("set_lru_vram_budget_mb", maxf(2400.0, tier_vram_mb))
 	_svc_bootstrap.end_boot_phase("5a_set_quality_tier", m_qt)
 
 	var vp: Viewport = get_viewport()
@@ -1343,6 +1359,10 @@ func cleanup() -> void:
 			bk_hyd.call("clear_cache")
 
 	# Release static GPU/resource/index caches so clean exit leaves 0 leaked RIDs/ObjectDB instances.
+	_release_all_static_caches()
+
+
+static func _release_all_static_caches() -> void:
 	SeedAssetHydrator.clear_static_cache()
 	SeedCityCompositionRuntime.clear_static_cache()
 	GroundContacts.clear_static_cache()
@@ -1362,6 +1382,22 @@ func cleanup() -> void:
 	SeedTerrainStreamer.TERRAIN_SCATTER_LIBRARY.clear_static_cache()
 	SeedWardrobeRuntime.clear_static_cache()
 	SeedLightingFrame.clear_static_cache()
+	GroundMaterialScript.release()
+	SurfaceArrayLoaderScript.release_shared()
+	VesselFillSpineScript.release_static_caches()
+	CityDresserScript.clear_static_cache()
+	MicroLandscapeRuntimeScript.clear_static_cache()
+	ReliefSkylineScript.clear_static_cache()
+	CreatureAnimatorScript.clear_static_cache()
+	var habitat_script: Script = HabitatRenderer
+	if habitat_script != null:
+		if habitat_script.has_method(&"clear_static_cache"):
+			habitat_script.call(&"clear_static_cache")
+		else:
+			for _m: Dictionary in habitat_script.get_script_method_list():
+				if str(_m.get("name", "")) == "clear_static_cache":
+					habitat_script.call(&"clear_static_cache")
+					break
 
 
 func _input(event: InputEvent) -> void:
@@ -2283,6 +2319,8 @@ func cancel_visual_tour_v7() -> void:
 	_svc_presentation.cancel_visual_tour_v7()
 
 func _quit_after_v7_visual_tour(exit_code: int) -> void:
+	cleanup()
+	_release_all_static_caches()
 	if get_tree() != null:
 		get_tree().quit(exit_code)
 

@@ -147,6 +147,11 @@ var _shared_crystal_mat: Material = null
 var _shared_ember_mat: Material = null
 static var _micro_vtx_shader_cull: Shader = null
 static var _micro_vtx_shader_nocull: Shader = null
+
+
+static func clear_static_cache() -> void:
+	_micro_vtx_shader_cull = null
+	_micro_vtx_shader_nocull = null
 var _grass_blade_tex: ImageTexture = null
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}

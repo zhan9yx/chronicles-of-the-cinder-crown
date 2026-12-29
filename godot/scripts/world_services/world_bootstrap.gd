@@ -1078,14 +1078,17 @@ func _enqueue_progressive_boot_steps(world_layout: Variant) -> void:
 		{"id": "track_b7_delve", "weight": 0.4},
 		{"id": "track_b8_destruction_economy", "weight": 0.4},
 		{"id": "track_b9_society", "weight": 0.4},
+		{"id": "v04_combat_ecology", "weight": 0.4},
 		{"id": "v02_micro_landscape", "weight": 0.3},
-		{"id": "v07_prop_dresser_wilderness", "weight": 1.2},
-		{"id": "wire_wave1_subsystems", "weight": 0.5},
+		{"id": "v07_prop_dresser_wilderness", "weight": 0.9},
+		{"id": "post_dresser_lru_trim", "weight": 0.3},
+		{"id": "finalize_ground_and_street_trim", "weight": 0.4},
+		{"id": "v02_world_pack_sdk", "weight": 0.2},
+		{"id": "wire_wave1_subsystems", "weight": 0.3},
 		{"id": "v04_vessel_helm", "weight": 0.3},
 		{"id": "v04_wardrobe_sync", "weight": 0.3},
-		{"id": "v04_combat_ecology", "weight": 0.4},
 		{"id": "v04_perf_telemetry", "weight": 0.3},
-		{"id": "finalize_converged_boot", "weight": 0.5},
+		{"id": "finalize_converged_boot", "weight": 0.3},
 	]
 	_boot_queue_total_weight = 0.0
 	for step_d: Dictionary in _boot_queue:
@@ -1112,6 +1115,14 @@ func step_progressive_boot(budget_ms: float = PROGRESSIVE_BOOT_FRAME_BUDGET_MS) 
 	while not _boot_queue.is_empty():
 		var item: Dictionary = _boot_queue[0]
 		var step_id: String = str(item.get("id", ""))
+		var step_weight: float = float(item.get("weight", 1.0))
+		if steps_run > 0 and not _boot_is_flushing:
+			var spent_usec: int = Time.get_ticks_usec() - t0_usec
+			if spent_usec >= budget_usec:
+				break
+			# Never stack a heavy step onto an already-spent frame; yield cleanly to next frame.
+			if step_weight >= 0.8 or (budget_usec - spent_usec) < 1500:
+				break
 		var step_finished: bool = true
 
 		if step_id == "ws_deferred_build":
@@ -1125,14 +1136,19 @@ func step_progressive_boot(budget_ms: float = PROGRESSIVE_BOOT_FRAME_BUDGET_MS) 
 						step_finished = false
 					else:
 						streaming.protect_citadel_skyline_landmarks()
+						if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
+							w._hydrator.call("trim_non_static_lru")
 		else:
 			_execute_progressive_boot_step(step_id)
 
 		steps_run += 1
 		if step_finished:
 			_boot_queue.remove_at(0)
-			_boot_queue_completed_weight += float(item.get("weight", 1.0))
+			_boot_queue_completed_weight += step_weight
 			_boot_deferred_steps_executed.append(step_id)
+		elif not _boot_is_flushing:
+			# Reentrant step yielded after spending its slice -> yield frame immediately.
+			break
 
 		if not _boot_is_flushing and (Time.get_ticks_usec() - t0_usec) >= budget_usec:
 			break
@@ -1237,18 +1253,27 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 		"v07_prop_dresser_wilderness":
 			var m_pd: Dictionary = start_boot_phase()
 			streaming.init_v07_prop_dresser_and_wilderness()
+			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
+		"post_dresser_lru_trim":
+			var m_lt: Dictionary = start_boot_phase()
+			SeedAssetHydrator.reset_shared_static_caps()
 			if w._hydrator != null:
 				if w._hydrator.has_method("set_quality_tier"):
 					w._hydrator.call("set_quality_tier", w._quality_tier)
+				if w._hydrator.has_method("trim_non_static_lru"):
+					w._hydrator.call("trim_non_static_lru")
 				if w._hydrator.has_method("trim_lru_to"):
-					w._hydrator.call("trim_lru_to", 48)
-			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
-		"wire_wave1_subsystems":
-			var m_w1: Dictionary = start_boot_phase()
+					w._hydrator.call("trim_lru_to", 24, true)
+			end_boot_phase("3e2_post_dresser_lru_trim", m_lt)
+		"v02_world_pack_sdk":
+			var m_sdk: Dictionary = start_boot_phase()
 			if is_instance_valid(w._native_visibility):
 				w._native_visibility.bind(w.world_stream_root, w.player)
 			init_v02_subsystem_hub()
 			init_v02_world_pack_sdk()
+			end_boot_phase("3f1_v02_world_pack_sdk", m_sdk)
+		"wire_wave1_subsystems":
+			var m_w1: Dictionary = start_boot_phase()
 			wire_wave1_world_subsystems()
 			end_boot_phase("3f_wire_wave1_subsystems", m_w1)
 		"v04_vessel_helm":
@@ -1267,13 +1292,17 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			var mv4: Dictionary = start_boot_phase()
 			init_v04_perf_telemetry()
 			end_boot_phase("4d4_v04_perf_telemetry", mv4)
+		"finalize_ground_and_street_trim":
+			var mtrim: Dictionary = start_boot_phase()
+			_finalize_ground_and_street_trim()
+			end_boot_phase("5c_finalize_ground_and_street_trim", mtrim)
 		"finalize_converged_boot":
 			var mfin: Dictionary = start_boot_phase()
 			_finalize_converged_boot()
 			end_boot_phase("5d_finalize_converged_boot", mfin)
 
 
-func _finalize_converged_boot() -> void:
+func _finalize_ground_and_street_trim() -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
@@ -1286,6 +1315,13 @@ func _finalize_converged_boot() -> void:
 	streaming.bind_deferred_street_relief_ground_material()
 	if is_instance_valid(w._terrain_streamer):
 		streaming.bind_ground_exclusions()
+
+
+func _finalize_converged_boot() -> void:
+	var w: Variant = _world()
+	if w == null:
+		return
+	var streaming: Variant = w._svc_streaming
 	if w.has_method("_init_hunt_runtime"):
 		w.call("_init_hunt_runtime")
 	w.call("_index_live_npcs_for_character_v2")
@@ -1355,12 +1391,16 @@ func init_world_and_ecology() -> void:
 					w._hydrator.call("set_production_strict_character_assets", true)
 				if w._hydrator.has_method("set_quality_tier"):
 					w._hydrator.call("set_quality_tier", w._quality_tier)
-				# Avoid mid-boot LRU byte-cap thrashing across repeated capital placements
-				# (prevents duplicate GLB/PNG decodes for already-mounted assets; exact
-				# quality-tier VRAM budget is restored at post-boot trim_lru_to(48)).
+				# Avoid mid-boot LRU & shared-static byte-cap thrashing across repeated capital
+				# placements (prevents duplicate GLB/PNG decodes across WorldStream, CityComposition,
+				# CityDresser, and PropDresser; exact High-tier 512 MiB / 224 MiB caps are restored
+				# at post-boot trim_lru_to(24)).
+				if w._hydrator.has_method("set_lru_capacity"):
+					w._hydrator.call("set_lru_capacity", maxi(384, int(w._hydrator.call("get_lru_capacity"))))
 				if w._hydrator.has_method("set_lru_vram_budget_mb") and w._hydrator.has_method("get_lru_vram_budget_bytes"):
 					var tier_vram_mb: float = float(w._hydrator.call("get_lru_vram_budget_bytes")) / 1048576.0
 					w._hydrator.call("set_lru_vram_budget_mb", maxf(2400.0, tier_vram_mb))
+				SeedAssetHydrator.set_shared_static_caps(192, 640 * SeedAssetHydrator.BYTES_PER_MIB)
 	end_boot_phase("1a_hydrator_init", m_hyd)
 
 	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry (deferred in progressive boot)
@@ -1415,11 +1455,14 @@ func init_world_and_ecology() -> void:
 	end_boot_phase("3d_v02_micro_landscape", m_ml)
 	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
+	SeedAssetHydrator.reset_shared_static_caps()
 	if w._hydrator != null:
 		if w._hydrator.has_method("set_quality_tier"):
 			w._hydrator.call("set_quality_tier", w._quality_tier)
+		if w._hydrator.has_method("trim_non_static_lru"):
+			w._hydrator.call("trim_non_static_lru")
 		if w._hydrator.has_method("trim_lru_to"):
-			w._hydrator.call("trim_lru_to", 48)
+			w._hydrator.call("trim_lru_to", 24, true)
 	end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 	if is_instance_valid(w._native_visibility):
 		w._native_visibility.bind(w.world_stream_root, w.player)
