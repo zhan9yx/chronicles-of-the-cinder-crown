@@ -25,6 +25,19 @@ const NpcPopulation = preload("res://scripts/npc_population/npc_population_runti
 const SeedArmoryScript = preload("res://scripts/seed_armory.gd")
 const SeedFpGripScript = preload("res://scripts/seed_fp_grip.gd")
 const BIOME_RULES_DATA_PATH: String = "res://data/full_catalog_biome_rules.json"
+const ECOLOGY_SPAWN_POOLS_DATA_PATH: String = "res://data/worldgen/ecology_spawn_pools.v1.json"
+
+const ALL_ECOLOGY_GUILDS: Array[String] = [
+	"fish_school_flock",
+	"dog_companion_life",
+	"cat_playful_stalk",
+	"spider_web_ambush",
+	"insect_forage_swarm",
+	"avian_flock_perch",
+	"herd_graze_sentinel",
+	"pack_flank_hunt",
+	"amphibian_chorus_ambush",
+]
 
 const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"patrol",
@@ -842,32 +855,50 @@ const CAMP_SPECIES_TO_CATALOG: Dictionary = {
 
 const BIOME_DANGER_BASELINES: Dictionary = {
 	"coastal_bay": 1,
+	"coastal_saltmarsh_harbor": 1,
 	"wildflower_meadow": 1,
+	"dawncrest_alluvial_farmland": 1,
+	"postroad_verge": 1,
+	"river_and_coast_water": 1,
 	"alluvial": 1,
 	"whispering_forest": 2,
+	"birch_sunlit_grove": 2,
+	"ancient_dense_pinewood": 3,
 	"marsh_fen": 2,
+	"mistfen_willow_mire": 2,
 	"mist_marsh": 2,
 	"windward_meadows": 2,
 	"eastmere_lowlands": 2,
 	"silverwoods": 2,
 	"eastmere_woods": 2,
 	"highland_steppe": 3,
+	"steppe_windgrass_plateau": 3,
+	"highland_windswept_larch": 3,
 	"wind_grassland": 3,
 	"windscar_prairie": 3,
 	"terracotta_canyon": 3,
+	"amber_canyon_badlands": 3,
 	"red_mesa": 3,
 	"copper_uplands": 3,
 	"basalt_gorge": 4,
+	"cinder_charred_thicket": 4,
 	"alpine_snowpeak": 4,
+	"alpine_frost_ridge": 4,
 	"snow_divide": 4,
 	"white_horn_foothills": 4,
 	"white_horn_range": 5,
 	"deepwell": 5,
 	"deepwell_subterranean": 5,
+	"subterranean_delve": 4,
+	"underdark_mycelium_cavern": 5,
+	"deepwell_salt_karst_darkriver": 5,
 }
 
 static var _danger_tier_weights_loaded: bool = false
 static var _danger_tier_weights_cache: Dictionary = {}
+static var _ecology_spawn_pools_loaded: bool = false
+static var _ecology_spawn_pools_doc: Dictionary = {}
+static var _ecology_macro_pools_cache: Dictionary = {}
 
 
 ## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
@@ -887,124 +918,9 @@ const BIOME_BELT_SPECS: Array[Dictionary] = [
 	{"id": "eastmere_lowlands", "name_zh": "东丘草谷", "biome_id": "wildflower_meadow", "center": Vector3(7512.0, 62.0, -1548.0), "width_m": 1880.0},
 ]
 
-## Curated biome ecology pools backed by verified entries from full_catalog_registry.json
-## (including first-class cfam_crow_base and cfam_wind_sprite_base families).
-const BIOME_ECOLOGY_POOLS: Dictionary = {
-	"coastal_bay": [
-		{"entry_id": "cfam_crow_base", "name_zh": "港湾乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 24.0},
-		{"entry_id": "c10_amb_reef_white_seagull", "name_zh": "礁岸白鸥", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
-		{"entry_id": "c10_amb_beach_sand_crabs", "name_zh": "沙滩沙蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
-		{"entry_id": "c10_amb_redclaw_fiddler_crab", "name_zh": "红钳招潮蟹", "family_id": "crab", "clade": "herbivore", "archetype": "crustacean_arachnid", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 22.0},
-		{"entry_id": "c2_pet_harbor_river_otter", "name_zh": "港湾河獭", "family_id": "otter", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 36.0},
-		{"entry_id": "c4_gh_pet_harbor_scarlet_macaw", "name_zh": "灰港绯红鹦鹉", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 26.0},
-		{"entry_id": "c11_mhb_mon_coral_thornback_turtle", "name_zh": "珊瑚棘背海龟", "family_id": "tortoise", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 115.0},
-		{"entry_id": "c11_mhb_mon_saltcrust_waterjet_beast", "name_zh": "盐壳水喷兽", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 95.0},
-		{"entry_id": "c11_mhb_mon_sawclaw_reef_giantcrab", "name_zh": "锯螯巨礁蟹", "family_id": "crab", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 145.0},
-		{"entry_id": "c11_mhb_mon_voltfin_tiger_landshark", "name_zh": "电鳍虎纹陆鲨", "family_id": "shark", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 165.0},
-		{"entry_id": "c7_apex_coralback_seaturtle", "name_zh": "珊背沧海巨龟", "family_id": "tortoise", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 290.0},
-	],
-	"wildflower_meadow": [
-		{"entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Fodder", "role": "Warrior", "max_hp": 42.0},
-		{"entry_id": "c2_fauna_meadow_grey_hare", "name_zh": "草甸灰兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
-		{"entry_id": "c10_amb_blossom_butterflies", "name_zh": "花甸彩蝶", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 12.0},
-		{"entry_id": "c10_amb_meadow_hedgehog", "name_zh": "草甸刺猬", "family_id": "hedgehog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Tank", "max_hp": 24.0},
-		{"entry_id": "c10_amb_ridge_tree_sparrows", "name_zh": "田埂麻雀", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
-		{"entry_id": "c10_amb_riverbend_white_goose", "name_zh": "河湾白鹅", "family_id": "goose", "clade": "herbivore", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Warrior", "max_hp": 28.0},
-		{"entry_id": "c2_pet_border_shepherd_dog", "name_zh": "牧场边牧犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 52.0},
-		{"entry_id": "c8_rnch_holstein_dairy_cow", "name_zh": "黑白乳牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 80.0},
-		{"entry_id": "c5_pet_clover_lop_rabbit", "name_zh": "三叶垂耳兔", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
-		{"entry_id": "cfam_crow_base", "name_zh": "商道乌鸦", "family_id": "crow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 28.0},
-		{"entry_id": "cfam_bandit_base", "name_zh": "草道劫匪", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 72.0},
-		{"entry_id": "cfam_bandit_elite", "name_zh": "草道劫匪头目", "family_id": "goblin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 125.0},
-		{"entry_id": "cfam_boarfolk_base", "name_zh": "棘牙野猪战士", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Tank", "max_hp": 88.0},
-		{"entry_id": "cfam_wolf_grey_pack", "name_zh": "草原灰狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 68.0},
-		{"entry_id": "c6_mhe_redhorn_aurochs", "name_zh": "赤角原牛", "family_id": "cattle", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 175.0},
-	],
-	"whispering_forest": [
-		{"entry_id": "cfam_wind_sprite_base", "name_zh": "林间风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 54.0},
-		{"entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 48.0},
-		{"entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林幼鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 30.0},
-		{"entry_id": "c3_eb_fauna_silver_crest_songbird", "name_zh": "银冠鸣鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
-		{"entry_id": "c10_amb_hollow_woodpecker", "name_zh": "古木啄木鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
-		{"entry_id": "c10_amb_nightwood_fireflies", "name_zh": "夜林萤火虫", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "nocturnal": true, "rank": "Fodder", "role": "Mage", "max_hp": 14.0},
-		{"entry_id": "c10_amb_redtail_squirrel", "name_zh": "红尾松鼠", "family_id": "squirrel", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
-		{"entry_id": "c10_amb_striped_leopard_cat", "name_zh": "林纹豹猫", "family_id": "fox", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 46.0},
-		{"entry_id": "cfam_dryad_base", "name_zh": "林海树精", "family_id": "dryad", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Healer", "max_hp": 84.0},
-		{"entry_id": "cfam_treant_base", "name_zh": "古柏树人", "family_id": "treant", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 185.0},
-		{"entry_id": "cfam_werewolf_base", "name_zh": "幽林狼人", "family_id": "werewolf", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Assassin", "max_hp": 135.0},
-		{"entry_id": "cfam_spider_cave_weaver", "name_zh": "织网毒蛛", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 74.0},
-		{"entry_id": "c11_mhb_mon_ironmane_splitwood_boar", "name_zh": "铁鬃裂木野猪", "family_id": "boarfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 112.0},
-		{"entry_id": "c11_mhb_mon_mossback_maul_bear", "name_zh": "苔背裂爪熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 175.0},
-		{"entry_id": "c6_mhe_shadow_strigibear", "name_zh": "暗影枭熊", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 195.0},
-		{"entry_id": "c8_end_thunderhoof_violetstag", "name_zh": "雷蹄紫鹿王", "family_id": "deer", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 280.0},
-	],
-	"marsh_fen": [
-		{"entry_id": "c10_amb_lotus_pond_frogs", "name_zh": "莲池青蛙", "family_id": "frog", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 16.0},
-		{"entry_id": "c10_amb_reed_green_mallard", "name_zh": "芦苇绿头鸭", "family_id": "goose", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
-		{"entry_id": "c10_amb_shoal_white_egret", "name_zh": "浅滩白鹭", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 24.0},
-		{"entry_id": "c5_fau_wetland_grey_crane", "name_zh": "湿地灰鹤", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Ranger", "max_hp": 38.0},
-		{"entry_id": "c2_pet_mistfen_mossback_terrapin", "name_zh": "雾泽苔背龟", "family_id": "tortoise", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 45.0},
-		{"entry_id": "cfam_lizardfolk_marsh_stalker", "name_zh": "沼鳞潜行蜥蜴人", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 86.0},
-		{"entry_id": "cfam_lizardfolk_marsh_hierarchy", "name_zh": "沼泽蜥蜴人首领", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 148.0},
-		{"entry_id": "cfam_slime_mire_gel", "name_zh": "泥沼凝胶史莱姆", "family_id": "slime", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Fodder", "role": "Healer", "max_hp": 65.0},
-		{"entry_id": "cfam_man_eating_plant_base", "name_zh": "沼泽食人花", "family_id": "plant", "clade": "pack_hostile", "archetype": "serpentine", "disposition": "hostile", "rank": "Normal", "role": "Mage", "max_hp": 96.0},
-		{"entry_id": "c4_mf_mon_lantern_spore_mire_toad", "name_zh": "灯孢泥沼巨蟾", "family_id": "frog", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Tank", "max_hp": 142.0},
-		{"entry_id": "c11_mhb_mon_miasma_bonespike_newt", "name_zh": "瘴气骨棘蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 92.0},
-		{"entry_id": "c11_mhb_mon_mistwood_mimic_mantis", "name_zh": "雾林拟态螳螂", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 124.0},
-		{"entry_id": "c6_mhe_mire_king_crab", "name_zh": "沼泽巨螯蟹王", "family_id": "crab", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 188.0},
-		{"entry_id": "c8_end_blackmire_polyboa", "name_zh": "黑沼多头巨蟒", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 275.0},
-	],
-	"terracotta_canyon": [
-		{"entry_id": "c10_amb_redrock_sun_lizard", "name_zh": "赤岩晒日蜥", "family_id": "lizardfolk", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
-		{"entry_id": "c10_amb_gobi_longleg_jerboa", "name_zh": "戈壁长腿跳鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
-		{"entry_id": "c10_amb_dune_fennec_fox", "name_zh": "沙丘耳廓狐", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "rank": "Fodder", "role": "Ranger", "max_hp": 32.0},
-		{"entry_id": "c4_sk_fauna_bactrian_wool_camel", "name_zh": "双峰毛驼", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 92.0},
-		{"entry_id": "c2_pet_copperanvil_mine_badger", "name_zh": "铜砧矿獾", "family_id": "fox", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 48.0},
-		{"entry_id": "cfam_antfolk_base", "name_zh": "赤岩蚁人矿工", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 78.0},
-		{"entry_id": "cfam_kobold_tunnel_scout", "name_zh": "矿道狗头人斥候", "family_id": "kobold", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Fodder", "role": "Ranger", "max_hp": 58.0},
-		{"entry_id": "cfam_orc_camp_raider", "name_zh": "赤崖兽人劫掠者", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 108.0},
-		{"entry_id": "cfam_orc_warband_hierarchy", "name_zh": "铁牙兽人酋长", "family_id": "orc", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "is_commander": true, "max_hp": 172.0},
-		{"entry_id": "cfam_harpy_base", "name_zh": "岩崖鹰身女妖", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 84.0},
-		{"entry_id": "cfam_dragonkin_base", "name_zh": "赤岩龙裔护卫", "family_id": "dragonkin", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 160.0},
-		{"entry_id": "c11_mhb_mon_ashthroat_firejet_salamander", "name_zh": "灰喉喷火蝾螈", "family_id": "lizardfolk", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 136.0},
-		{"entry_id": "c11_mhb_mon_sanddive_sickle_scorpion", "name_zh": "潜沙镰尾蝎", "family_id": "spider", "clade": "pack_hostile", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
-		{"entry_id": "c6_mhe_goldhorn_sandwyrm", "name_zh": "金角沙虫", "family_id": "drake", "clade": "apex", "archetype": "serpentine", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 210.0},
-		{"entry_id": "c7_apex_goldplate_scorpking", "name_zh": "金甲巨蝎王", "family_id": "spider", "clade": "apex", "archetype": "crustacean_arachnid", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 285.0},
-	],
-	"highland_steppe": [
-		{"entry_id": "cfam_wind_sprite_base", "name_zh": "苍风草原风精灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "passive", "rank": "Normal", "role": "Mage", "max_hp": 58.0},
-		{"entry_id": "c3_sk_fauna_steppe_wild_mustang", "name_zh": "草原野马", "family_id": "horse", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Ranger", "max_hp": 74.0},
-		{"entry_id": "c10_amb_slope_little_marmot", "name_zh": "坡地土拨鼠", "family_id": "hare", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Fodder", "role": "Ranger", "max_hp": 20.0},
-		{"entry_id": "c10_amb_cliff_grey_rockdove", "name_zh": "崖壁灰岩鸽", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 18.0},
-		{"entry_id": "c5_fau_cliff_mountain_goat", "name_zh": "峭壁岩羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 54.0},
-		{"entry_id": "c2_pet_steppe_redtail_falcon", "name_zh": "草原红尾隼", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Normal", "role": "Assassin", "max_hp": 36.0},
-		{"entry_id": "c6_mnt_highland_pack_yak", "name_zh": "高原驮牦牛", "family_id": "cattle", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Tank", "max_hp": 96.0},
-		{"entry_id": "cfam_griffin_base", "name_zh": "高崖狮鹫", "family_id": "griffin", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 168.0},
-		{"entry_id": "cfam_goatman_base", "name_zh": "高原羊头怪", "family_id": "goatman", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Normal", "role": "Warrior", "max_hp": 92.0},
-		{"entry_id": "cfam_ogre_crag_brute", "name_zh": "岩坡食人魔蛮兵", "family_id": "ogre", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "max_hp": 178.0},
-		{"entry_id": "c11_mhb_mon_crimsonmane_crag_lion", "name_zh": "赤鬃崖狮", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 144.0},
-		{"entry_id": "c11_mhb_mon_ironplume_strike_eagle", "name_zh": "铁羽猛击雕", "family_id": "harpy", "clade": "avian", "archetype": "avian_winged", "disposition": "hostile", "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
-		{"entry_id": "c11_mhb_mon_windblade_horned_drake", "name_zh": "风刃角龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 192.0},
-		{"entry_id": "c6_mhe_thunder_mane_lion", "name_zh": "雷鬃雄狮", "family_id": "wolf", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Elite", "role": "Assassin", "max_hp": 182.0},
-		{"entry_id": "c8_end_silvercrest_galehawk", "name_zh": "银冠疾风巨鹰", "family_id": "harpy", "clade": "apex", "archetype": "avian_winged", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 265.0},
-	],
-	"alpine_snowpeak": [
-		{"entry_id": "c10_amb_alpine_bighorn_sheep", "name_zh": "高山大角羊", "family_id": "sheep", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Tank", "max_hp": 58.0},
-		{"entry_id": "c10_amb_snowfield_ptarmigan", "name_zh": "雪原雷鸟", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "rank": "Fodder", "role": "Ranger", "max_hp": 22.0},
-		{"entry_id": "c10_amb_tundra_snowy_owl", "name_zh": "冻原雪鸮", "family_id": "sparrow", "clade": "avian", "archetype": "avian_winged", "disposition": "passive", "nocturnal": true, "rank": "Normal", "role": "Ranger", "max_hp": 34.0},
-		{"entry_id": "c2_fauna_tundra_antler_elk", "name_zh": "雪原巨角驯鹿", "family_id": "deer", "clade": "herbivore", "archetype": "quadruped", "disposition": "skittish", "rank": "Normal", "role": "Warrior", "max_hp": 76.0},
-		{"entry_id": "c2_pet_frost_husky_sled_dog", "name_zh": "霜地雪橇犬", "family_id": "wolf", "clade": "herbivore", "archetype": "quadruped", "disposition": "passive", "rank": "Normal", "role": "Warrior", "max_hp": 56.0},
-		{"entry_id": "cfam_snow_leopard_base", "name_zh": "雪脊霜豹", "family_id": "snow_leopard", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 96.0},
-		{"entry_id": "cfam_ice_elemental_base", "name_zh": "寒冰元素灵", "family_id": "wind_sprite", "clade": "ethereal", "archetype": "floating_ethereal", "disposition": "hostile", "rank": "Elite", "role": "Mage", "max_hp": 138.0},
-		{"entry_id": "cfam_troll_elite", "name_zh": "霜关巨魔长老", "family_id": "troll", "clade": "pack_hostile", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Tank", "is_commander": true, "max_hp": 188.0},
-		{"entry_id": "c4_it_mon_rimehide_crag_wendigo_brute", "name_zh": "霜皮岩隙温迪戈", "family_id": "ogre", "clade": "apex", "archetype": "biped", "disposition": "hostile", "nocturnal": true, "rank": "Elite", "role": "Warrior", "max_hp": 205.0},
-		{"entry_id": "c11_mhb_mon_frostfang_tundra_wolf", "name_zh": "霜牙冻原狼", "family_id": "wolf", "clade": "pack_hostile", "archetype": "quadruped", "disposition": "hostile", "nocturnal": true, "rank": "Normal", "role": "Assassin", "max_hp": 102.0},
-		{"entry_id": "c11_mhb_mon_chillcrest_white_ape", "name_zh": "寒冠白雪巨猿", "family_id": "bear", "clade": "apex", "archetype": "biped", "disposition": "hostile", "rank": "Elite", "role": "Warrior", "max_hp": 190.0},
-		{"entry_id": "c7_apex_avalanche_sabertooth", "name_zh": "雪崩剑齿虎", "family_id": "snow_leopard", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Assassin", "max_hp": 270.0},
-		{"entry_id": "c7_apex_frostwing_icedrake", "name_zh": "霜翼冰龙", "family_id": "drake", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Mage", "max_hp": 310.0},
-		{"entry_id": "c7_apex_icecrown_mammoth", "name_zh": "冰冠猛犸", "family_id": "bear", "clade": "apex", "archetype": "quadruped", "disposition": "hostile", "rank": "Boss", "role": "Tank", "max_hp": 340.0},
-	],
-}
+## Authoritative 12 canonical sub-biome + postroad_verge + river_and_coast_water +
+## subterranean_delve spawn pools are loaded from res://data/worldgen/ecology_spawn_pools.v1.json
+## (SSOT mirrored from data/worldgen/ecology_spawn_pools.v1.json).
 
 ## Deprecated legacy single-garment lookup kept only for backwards metadata queries;
 ## live NPC spawning routes exclusively through NpcAppearancePresenter (WP-AC28)
@@ -1126,6 +1042,14 @@ var _world_seed: int = NpcAppearancePresenter.DEFAULT_WORLD_SEED
 var _appearance_presenter: NpcAppearancePresenter = NpcAppearancePresenter.new()
 var _world_interactables: Array = []
 var hunt_support_height: Callable
+var ground_height_sampler: Callable
+var water_surface_sampler: Callable
+var _terrain_streamer_ref: Node = null
+var _world_stream_ref: Node = null
+var _last_sim_hour: float = 12.0
+var _last_sim_weather: String = "clear"
+var _active_quality_tier: String = "High"
+var _cached_hydrator: SeedAssetHydrator = null
 
 var _npcs: Array[Dictionary] = []
 var _npc_index: Dictionary = {}
@@ -1137,17 +1061,18 @@ var _dignity_blocks_total: int = 0
 var _population: NpcPopulation = null
 var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt type)
 var _rust_npc_agent_backend: String = "gdscript_fallback"
-var _streamed_biome_creatures: Dictionary = {} # creature_id -> Dictionary{belt_id, biome_id, spawn_pos}
-var _biome_stream_budget_by_tier: Dictionary = {"Low": 12, "Medium": 18, "High": 24, "Ultra": 36}
+var _streamed_biome_creatures: Dictionary = {} # creature_id -> Dictionary{belt_id, biome_id, sub_biome_id, spawn_pos, cell_key}
 var _web_anchors_root: Node3D = null
 var _active_web_anchors: Array[Dictionary] = []
 var _vfx_event_queue: Array[Dictionary] = []
 var _guild_tick_seq: int = 0
+var _guild_step_counts: Dictionary = {}
 var _last_player_pos: Vector3 = Vector3.ZERO
 var _has_last_player_pos: bool = false
 var _scratch_species_ai_ctx: Dictionary = {}
 var _scratch_species_payload: Dictionary = {}
 var _scratch_planner_ctx: Dictionary = {}
+var _scratch_guild_stimuli: Dictionary = {}
 var _scratch_dead_eye_state: Dictionary = {
 	"blink_closed": 1.0,
 	"night_glow": 0.0,
@@ -1163,6 +1088,184 @@ var _creature_cadence_stats: Dictionary = {
 	"far_skipped": 0,
 	"scratch_ctx_reuses": 0,
 }
+var _pending_respawn_queue: Array[Dictionary] = []
+var _cell_respawn_cooldowns: Dictionary = {}
+var _camp_respawn_cooldowns: Dictionary = {}
+var _respawn_stats: Dictionary = {
+	"kills": 0,
+	"corpses_decayed": 0,
+	"respawns_completed": 0,
+	"respawns_deferred_distance": 0,
+	"respawns_deferred_cap": 0,
+}
+var _camp_runtime_meta: Dictionary = {}
+var _camp_coord_accum_s: float = 0.0
+var _scratch_camp_groups: Dictionary = {}
+var _scratch_camp_payload: Dictionary = {}
+var _scratch_camp_members: Array = []
+var _scratch_decayed_ids: Array[String] = []
+var _camp_coord_stats: Dictionary = {
+	"evaluations": 0,
+	"rust_calls": 0,
+	"fallback_calls": 0,
+	"orders_applied": 0,
+	"camps_active": 0,
+}
+
+
+func set_ground_height_sampler(sampler: Callable) -> void:
+	ground_height_sampler = sampler
+
+
+func set_water_surface_sampler(sampler: Callable) -> void:
+	water_surface_sampler = sampler
+
+
+func bind_terrain_sources(terrain_streamer: Node, world_stream: Node = null) -> void:
+	_terrain_streamer_ref = terrain_streamer
+	_world_stream_ref = world_stream
+
+
+func set_environment_context(hour: float, weather: String, quality_tier: String = "") -> void:
+	if is_finite(hour):
+		_last_sim_hour = fposmod(hour, 24.0)
+	var clean_w: String = weather.strip_edges().to_lower()
+	if not clean_w.is_empty():
+		_last_sim_weather = clean_w
+	var clean_q: String = quality_tier.strip_edges()
+	if not clean_q.is_empty():
+		_active_quality_tier = clean_q
+
+
+func has_ground_sampler() -> bool:
+	return (
+		ground_height_sampler.is_valid()
+		or (_terrain_streamer_ref != null and is_instance_valid(_terrain_streamer_ref))
+		or (_world_stream_ref != null and is_instance_valid(_world_stream_ref))
+	)
+
+
+func sample_ground_y(x: float, z: float, fallback_y: float = 0.0, allow_raycast: bool = true) -> float:
+	var safe_fb: float = fallback_y if is_finite(fallback_y) else 0.0
+	if not is_finite(x) or not is_finite(z):
+		return safe_fb
+	if ground_height_sampler.is_valid():
+		var sampled_v: Variant = ground_height_sampler.call(x, z)
+		if sampled_v is float or sampled_v is int:
+			var sy: float = float(sampled_v)
+			if is_finite(sy):
+				return sy
+	if _terrain_streamer_ref != null and is_instance_valid(_terrain_streamer_ref):
+		if _terrain_streamer_ref.has_method("sample_biome_and_height"):
+			var sb_v: Variant = _terrain_streamer_ref.call("sample_biome_and_height", Vector3(x, safe_fb, z))
+			if sb_v is Dictionary:
+				var sb: Dictionary = sb_v as Dictionary
+				if bool(sb.get("in_capital_bounds", false)) and _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
+					var cap_v: Variant = _world_stream_ref.call("get_ground_height_at", Vector2(x, z))
+					if (cap_v is float or cap_v is int) and is_finite(float(cap_v)):
+						return float(cap_v)
+				if bool(sb.get("ok", false)):
+					var hy: float = float(sb.get("height_m", NAN))
+					if is_finite(hy):
+						return hy
+	if _world_stream_ref != null and is_instance_valid(_world_stream_ref) and _world_stream_ref.has_method("get_ground_height_at"):
+		var ws_v: Variant = _world_stream_ref.call("get_ground_height_at", Vector2(x, z))
+		if (ws_v is float or ws_v is int) and is_finite(float(ws_v)):
+			return float(ws_v)
+	if allow_raycast and is_inside_tree():
+		var w3d: World3D = get_world_3d()
+		if w3d != null and w3d.direct_space_state != null:
+			var query := PhysicsRayQueryParameters3D.create(
+				Vector3(x, safe_fb + 48.0, z),
+				Vector3(x, safe_fb - 96.0, z)
+			)
+			query.collide_with_areas = false
+			query.collide_with_bodies = true
+			var hit: Dictionary = w3d.direct_space_state.intersect_ray(query)
+			if not hit.is_empty():
+				var hp: Vector3 = hit.get("position", Vector3(x, safe_fb, z)) as Vector3
+				if hp.is_finite():
+					return hp.y
+	return safe_fb
+
+
+func sample_water_surface_y(x: float, z: float, fallback_y: float = 0.0) -> float:
+	var tuning: Dictionary = get_ecology_tuning()
+	var safe_fb: float = fallback_y if is_finite(fallback_y) else float(tuning.get("default_water_surface_y_m", 0.0))
+	if not is_finite(x) or not is_finite(z):
+		return safe_fb
+	if water_surface_sampler.is_valid():
+		var sampled_v: Variant = water_surface_sampler.call(x, z)
+		if (sampled_v is float or sampled_v is int) and is_finite(float(sampled_v)):
+			return float(sampled_v)
+	if _terrain_streamer_ref != null and is_instance_valid(_terrain_streamer_ref) and _terrain_streamer_ref.has_method("sample_biome_and_height"):
+		var sb_v: Variant = _terrain_streamer_ref.call("sample_biome_and_height", Vector3(x, safe_fb, z))
+		if sb_v is Dictionary and bool((sb_v as Dictionary).get("ok", false)):
+			var wy: float = float((sb_v as Dictionary).get("water_surface_y_m", NAN))
+			if is_finite(wy):
+				return wy
+	return safe_fb
+
+
+func resolve_creature_habitat_domain(spec_or_rec: Dictionary) -> String:
+	var explicit: String = str(spec_or_rec.get("habitat_domain", "")).strip_edges().to_lower()
+	if explicit in ["land", "water", "air", "subterranean"]:
+		return explicit
+	var guild_s: String = str(spec_or_rec.get("ecology_guild", "")).strip_edges().to_lower()
+	if guild_s == "fish_school_flock":
+		return "water"
+	var arch_s: String = str(spec_or_rec.get("archetype", "")).strip_edges().to_lower()
+	if guild_s == "avian_flock_perch" or arch_s == "avian_winged" or arch_s == "floating_ethereal":
+		return "air"
+	return "land"
+
+
+func resolve_habitat_position(pos: Vector3, spec_or_rec: Dictionary, is_spawn: bool = false) -> Vector3:
+	var domain: String = resolve_creature_habitat_domain(spec_or_rec)
+	var tuning: Dictionary = get_ecology_tuning()
+	var allow_ray: bool = is_spawn or has_ground_sampler()
+	var ground_y: float = sample_ground_y(pos.x, pos.z, pos.y, allow_ray)
+	if domain == "air":
+		var default_alt: float = float(tuning.get("default_flight_altitude_m", 4.2))
+		var flight_alt: float = maxf(0.8, float(spec_or_rec.get("flight_altitude_m", default_alt)))
+		if not is_spawn and (str(spec_or_rec.get("guild_state_id", "")) == "perch_peck" or str(spec_or_rec.get("active_primitive", "")) == "perch_peck"):
+			return Vector3(pos.x, ground_y + 0.15, pos.z)
+		return Vector3(pos.x, ground_y + flight_alt, pos.z)
+	if domain == "water":
+		var water_y: float = sample_water_surface_y(pos.x, pos.z, float(tuning.get("default_water_surface_y_m", 0.0)))
+		var swim_depth: float = maxf(0.35, float(spec_or_rec.get("swim_depth_m", tuning.get("default_swim_depth_m", 1.2))))
+		var desired_y: float = water_y - swim_depth
+		var min_bed_y: float = ground_y + 0.25
+		var max_surf_y: float = water_y - 0.25
+		if min_bed_y <= max_surf_y:
+			desired_y = clampf(desired_y, min_bed_y, max_surf_y)
+		else:
+			desired_y = max_surf_y
+		return Vector3(pos.x, desired_y, pos.z)
+	return Vector3(pos.x, ground_y, pos.z)
+
+
+func get_pending_respawn_queue() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Dictionary in _pending_respawn_queue:
+		out.append(item.duplicate(true))
+	return out
+
+
+func get_respawn_stats() -> Dictionary:
+	return _respawn_stats.duplicate(true)
+
+
+func get_camp_coordination_stats() -> Dictionary:
+	return _camp_coord_stats.duplicate(true)
+
+
+func get_guild_step_counts() -> Dictionary:
+	return _guild_step_counts.duplicate(true)
+
+
+func reset_guild_step_counts() -> void:
+	_guild_step_counts.clear()
 
 
 func get_creature_cadence_stats() -> Dictionary:
@@ -1373,7 +1476,8 @@ func spawn_npc_crowd(
 		_npcs_root.name = "LivingVoxelNpcs"
 		add_child(_npcs_root)
 
-	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else (_cached_hydrator if _cached_hydrator != null else SeedAssetHydrator.new())
+	_cached_hydrator = effective_hydrator
 	var presenter: NpcAppearancePresenter = get_appearance_presenter()
 	presenter.configure(_world_seed, _subsystem_hub)
 
@@ -1408,8 +1512,19 @@ func clear_actors() -> void:
 	clear_web_anchors()
 	_vfx_event_queue.clear()
 	_guild_tick_seq = 0
+	_guild_step_counts.clear()
 	_last_player_pos = Vector3.ZERO
 	_has_last_player_pos = false
+	_pending_respawn_queue.clear()
+	_cell_respawn_cooldowns.clear()
+	_camp_respawn_cooldowns.clear()
+	_camp_runtime_meta.clear()
+	_camp_coord_accum_s = 0.0
+	_scratch_camp_groups.clear()
+	_scratch_camp_payload.clear()
+	_scratch_camp_members.clear()
+	_scratch_guild_stimuli.clear()
+	_cached_hydrator = null
 	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
 		if _rust_npc_agent.get_parent() == self:
 			remove_child(_rust_npc_agent)
@@ -1479,7 +1594,8 @@ func register_creature_from_spec(
 		_creatures_root = Node3D.new()
 		_creatures_root.name = "OptionBEcologyCreatures"
 		add_child(_creatures_root)
-	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else (_cached_hydrator if _cached_hydrator != null else SeedAssetHydrator.new())
+	_cached_hydrator = effective_hydrator
 	var stats: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
 	var crec: Dictionary = _spawn_creature(effective_hydrator, spec, stats)
 	if not crec.is_empty():
@@ -1916,8 +2032,151 @@ func evaluate_camp_life_ai(c: Dictionary, camp_ctx: Dictionary = {}) -> Dictiona
 	}
 
 
+static func get_ecology_spawn_pools_config() -> Dictionary:
+	if not _ecology_spawn_pools_loaded:
+		_ecology_spawn_pools_loaded = true
+		var candidates: Array[String] = [
+			ECOLOGY_SPAWN_POOLS_DATA_PATH,
+			"res://../data/worldgen/ecology_spawn_pools.v1.json",
+		]
+		for p: String in candidates:
+			if FileAccess.file_exists(p):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+				if parsed is Dictionary and (parsed as Dictionary).get("pools") is Dictionary:
+					_ecology_spawn_pools_doc = (parsed as Dictionary).duplicate(true)
+					break
+	return _ecology_spawn_pools_doc
+
+
+static func get_ecology_spawn_pools() -> Dictionary:
+	var doc: Dictionary = get_ecology_spawn_pools_config()
+	var pools_v: Variant = doc.get("pools", {})
+	if pools_v is Dictionary:
+		return (pools_v as Dictionary).duplicate(true)
+	return {}
+
+
+static func get_ecology_tuning() -> Dictionary:
+	var doc: Dictionary = get_ecology_spawn_pools_config()
+	var tuning_v: Variant = doc.get("tuning", {})
+	if tuning_v is Dictionary:
+		return tuning_v as Dictionary
+	return {}
+
+
+static func get_quality_tier_cap(quality_tier: String) -> int:
+	var tuning: Dictionary = get_ecology_tuning()
+	var caps_v: Variant = tuning.get("quality_tier_caps", {})
+	if caps_v is Dictionary:
+		var caps: Dictionary = caps_v as Dictionary
+		if caps.has(quality_tier):
+			return maxi(1, int(caps[quality_tier]))
+		return maxi(1, int(caps.get("High", 24)))
+	match quality_tier:
+		"Low":
+			return 12
+		"Medium":
+			return 18
+		"Ultra":
+			return 36
+		_:
+			return 24
+
+
 func get_biome_ecology_pools() -> Dictionary:
-	return BIOME_ECOLOGY_POOLS.duplicate(true)
+	if _ecology_macro_pools_cache.is_empty():
+		var doc: Dictionary = get_ecology_spawn_pools_config()
+		var pools: Dictionary = doc.get("pools", {}) as Dictionary
+		var macro_map: Dictionary = doc.get("macro_biome_to_sub_biomes", {}) as Dictionary
+		for macro_id_v: Variant in macro_map.keys():
+			var macro_id: String = str(macro_id_v)
+			var sub_list: Array = macro_map[macro_id_v] as Array
+			var merged: Array = []
+			var seen: Dictionary = {}
+			for sb_v: Variant in sub_list:
+				var sb_id: String = str(sb_v)
+				var sb_pool: Array = pools.get(sb_id, []) as Array
+				for entry_v: Variant in sb_pool:
+					if not (entry_v is Dictionary):
+						continue
+					var ed: Dictionary = entry_v as Dictionary
+					var eid: String = str(ed.get("entry_id", ""))
+					if eid.is_empty() or seen.has(eid):
+						continue
+					seen[eid] = true
+					merged.append(ed.duplicate(true))
+			_ecology_macro_pools_cache[macro_id] = merged
+	return _ecology_macro_pools_cache.duplicate(true)
+
+
+static func resolve_sub_biome_for_id(belt_or_biome_id: String) -> String:
+	var clean: String = belt_or_biome_id.strip_edges().to_lower()
+	var doc: Dictionary = get_ecology_spawn_pools_config()
+	var pools: Dictionary = doc.get("pools", {}) as Dictionary
+	if pools.has(clean):
+		return clean
+	var belt_map: Dictionary = doc.get("belt_to_sub_biome", {}) as Dictionary
+	if belt_map.has(clean):
+		var mapped: String = str(belt_map[clean])
+		if pools.has(mapped):
+			return mapped
+	var extra_aliases: Dictionary = doc.get("extra_aliases", {}) as Dictionary
+	if extra_aliases.has(clean):
+		var mapped_alias: String = str(extra_aliases[clean])
+		if pools.has(mapped_alias):
+			return mapped_alias
+	var macro_map: Dictionary = doc.get("macro_biome_to_sub_biomes", {}) as Dictionary
+	if macro_map.has(clean):
+		var sub_list: Array = macro_map[clean] as Array
+		if not sub_list.is_empty():
+			var first_sb: String = str(sub_list[0])
+			if pools.has(first_sb):
+				return first_sb
+	for b: Dictionary in BIOME_BELT_SPECS:
+		if str(b["id"]) == clean:
+			var bid: String = str(b["biome_id"])
+			if belt_map.has(bid) and pools.has(str(belt_map[bid])):
+				return str(belt_map[bid])
+			if macro_map.has(bid):
+				var ml: Array = macro_map[bid] as Array
+				if not ml.is_empty() and pools.has(str(ml[0])):
+					return str(ml[0])
+			break
+	if pools.has("dawncrest_alluvial_farmland"):
+		return "dawncrest_alluvial_farmland"
+	for k: Variant in pools.keys():
+		return str(k)
+	return ""
+
+
+static func get_spawn_pool_for_biome(belt_or_biome_id: String) -> Array:
+	var clean: String = belt_or_biome_id.strip_edges().to_lower()
+	var doc: Dictionary = get_ecology_spawn_pools_config()
+	var pools: Dictionary = doc.get("pools", {}) as Dictionary
+	if pools.has(clean):
+		return pools[clean] as Array
+	var belt_map: Dictionary = doc.get("belt_to_sub_biome", {}) as Dictionary
+	if belt_map.has(clean) and pools.has(str(belt_map[clean])):
+		return pools[str(belt_map[clean])] as Array
+	var extra_aliases: Dictionary = doc.get("extra_aliases", {}) as Dictionary
+	if extra_aliases.has(clean) and pools.has(str(extra_aliases[clean])):
+		return pools[str(extra_aliases[clean])] as Array
+	var macro_map: Dictionary = doc.get("macro_biome_to_sub_biomes", {}) as Dictionary
+	if macro_map.has(clean):
+		var merged: Array = []
+		var seen: Dictionary = {}
+		for sb_v: Variant in (macro_map[clean] as Array):
+			var sb_pool: Array = pools.get(str(sb_v), []) as Array
+			for entry_v: Variant in sb_pool:
+				if entry_v is Dictionary:
+					var eid: String = str((entry_v as Dictionary).get("entry_id", ""))
+					if not eid.is_empty() and not seen.has(eid):
+						seen[eid] = true
+						merged.append(entry_v)
+		if not merged.is_empty():
+			return merged
+	var sb: String = resolve_sub_biome_for_id(clean)
+	return pools.get(sb, []) as Array
 
 
 func get_biome_belt_specs() -> Array[Dictionary]:
@@ -1930,7 +2189,7 @@ func get_biome_belt_specs() -> Array[Dictionary]:
 func resolve_biome_belt_at(world_pos: Vector3) -> Dictionary:
 	var p2 := Vector2(world_pos.x, world_pos.z)
 	if p2.distance_to(Vector2(0.0, -520.0)) <= 680.0:
-		return {"id": "freeport_coast", "name_zh": "灰帆湾岸", "biome_id": "coastal_bay", "center": Vector3(0.0, 34.0, -520.0), "width_m": 680.0}
+		return {"id": "freeport_coast", "name_zh": "灰帆湾岸", "biome_id": "coastal_bay", "sub_biome_id": "coastal_saltmarsh_harbor", "center": Vector3(0.0, 34.0, -520.0), "width_m": 680.0}
 	var best: Dictionary = BIOME_BELT_SPECS[0]
 	var best_dist: float = INF
 	for b: Dictionary in BIOME_BELT_SPECS:
@@ -1940,6 +2199,7 @@ func resolve_biome_belt_at(world_pos: Vector3) -> Dictionary:
 			best_dist = d
 			best = b
 	var out: Dictionary = best.duplicate(true)
+	out["sub_biome_id"] = resolve_sub_biome_for_id(str(best["id"]))
 	out["distance_m"] = snappedf(best_dist, 0.1)
 	return out
 
@@ -1966,31 +2226,134 @@ func resolve_biome_danger_tier(biome_id: String, world_pos: Vector3) -> int:
 	return clampi(base_tier, 0, 5)
 
 
-static func _danger_weighted_pick(pool: Array, danger_tier: int, roll: int) -> Dictionary:
-	if pool.is_empty():
-		return {}
+static func _normalize_ecology_weather(raw_weather: String) -> String:
+	var w: String = raw_weather.strip_edges().to_lower()
+	match w:
+		"heavy_rain", "drizzle", "shower":
+			return "rain"
+		"thunderstorm", "ash_storm", "gale":
+			return "storm"
+		"blizzard", "frost", "sleet":
+			return "snow"
+		"overcast", "fog", "mist", "cloudy", "":
+			return "clear"
+		_:
+			return w
+
+
+static func compute_spawn_entry_weight(
+	item: Dictionary,
+	danger_tier: int,
+	hour: float = 12.0,
+	weather: String = "clear"
+) -> float:
 	var weights_table: Dictionary = get_danger_tier_weights()
 	var tier_cfg: Dictionary = weights_table.get(str(clampi(danger_tier, 0, 5)), {}) as Dictionary
 	var cat_w: Dictionary = tier_cfg.get("category_weights", {}) as Dictionary
 	var hostile_w: float = float(cat_w.get("creature", 0.5))
 	var fauna_w: float = maxf(0.05, float(cat_w.get("fauna", 0.35)))
+	var disp: String = str(item.get("disposition", "passive"))
+	var rnk: String = str(item.get("rank", "Normal")).to_lower()
+	var base_w: float = maxf(0.05, float(item.get("weight", 1.0)))
+	var w: float = base_w * (hostile_w if disp == "hostile" else fauna_w)
+	if danger_tier >= 4 and rnk in ["elite", "boss"]:
+		w *= 2.2
+	elif danger_tier == 3 and rnk == "elite":
+		w *= 1.5
+	elif danger_tier <= 1 and rnk == "boss":
+		w *= 0.05
+	elif danger_tier <= 0 and disp == "hostile":
+		w *= 0.05
+
+	var tuning: Dictionary = get_ecology_tuning()
+	var tod_cfg: Dictionary = tuning.get("time_of_day_weights", {}) as Dictionary
+	var h: float = fposmod(hour if is_finite(hour) else 12.0, 24.0)
+	var night_start: float = float(tod_cfg.get("night_start_hour", 20.0))
+	var night_end: float = float(tod_cfg.get("night_end_hour", 5.0))
+	var noon_start: float = float(tod_cfg.get("high_noon_start_hour", 10.0))
+	var noon_end: float = float(tod_cfg.get("high_noon_end_hour", 16.0))
+	var day_start: float = float(tod_cfg.get("day_start_hour", 7.0))
+	var day_end: float = float(tod_cfg.get("day_end_hour", 18.0))
+	var dawn_start: float = float(tod_cfg.get("dawn_start_hour", 5.0))
+	var dawn_end: float = float(tod_cfg.get("dawn_end_hour", 8.0))
+	var dusk_start: float = float(tod_cfg.get("dusk_start_hour", 17.5))
+	var dusk_end: float = float(tod_cfg.get("dusk_end_hour", 20.5))
+
+	var is_night: bool = h >= night_start or h < night_end
+	var is_high_noon: bool = h >= noon_start and h <= noon_end
+	var is_day: bool = h >= day_start and h <= day_end
+	var is_crepuscular: bool = (h >= dawn_start and h < dawn_end) or (h >= dusk_start and h < dusk_end)
+
+	var time_win: String = str(item.get("time_window", "")).strip_edges().to_lower()
+	if time_win.is_empty():
+		time_win = "nocturnal" if bool(item.get("nocturnal", false)) else "any"
+	match time_win:
+		"nocturnal":
+			if is_night:
+				w *= float(tod_cfg.get("nocturnal_night_mult", 3.4))
+			elif is_high_noon:
+				w *= float(tod_cfg.get("nocturnal_high_noon_mult", 0.04))
+			elif is_day:
+				w *= float(tod_cfg.get("nocturnal_day_mult", 0.14))
+			else:
+				w *= float(tod_cfg.get("nocturnal_twilight_mult", 1.2))
+		"diurnal":
+			if is_high_noon:
+				w *= float(tod_cfg.get("diurnal_high_noon_mult", 2.9))
+			elif is_day:
+				w *= float(tod_cfg.get("diurnal_day_mult", 2.4))
+			elif is_night:
+				w *= float(tod_cfg.get("diurnal_night_mult", 0.16))
+			else:
+				w *= float(tod_cfg.get("diurnal_twilight_mult", 0.85))
+		"crepuscular":
+			if is_crepuscular:
+				w *= float(tod_cfg.get("crepuscular_peak_mult", 2.7))
+			else:
+				w *= float(tod_cfg.get("crepuscular_offpeak_mult", 0.55))
+
+	var w_cfg: Dictionary = tuning.get("weather_weights", {}) as Dictionary
+	var norm_w: String = _normalize_ecology_weather(weather)
+	var w_aff: String = str(item.get("weather_affinity", "any")).strip_edges().to_lower()
+	if w_aff != "any" and not w_aff.is_empty():
+		if w_aff == norm_w:
+			w *= float(w_cfg.get("affinity_match_mult", 2.8))
+		elif (norm_w == "storm" and w_aff == "rain") or (norm_w == "rain" and w_aff == "storm"):
+			w *= float(w_cfg.get("affinity_related_mult", 1.75))
+		else:
+			w *= float(w_cfg.get("affinity_mismatch_mult", 0.45))
+
+	var fam_l: String = ("%s %s %s" % [str(item.get("family_id", "")), str(item.get("entry_id", "")), str(item.get("clade", ""))]).to_lower()
+	var is_amphibian: bool = fam_l.contains("frog") or fam_l.contains("toad") or fam_l.contains("newt") or fam_l.contains("salamander") or fam_l.contains("olm")
+	var is_elemental: bool = str(item.get("clade", "")).to_lower() == "ethereal" or fam_l.contains("elemental") or fam_l.contains("sprite")
+	if norm_w in ["rain", "storm"] and is_amphibian:
+		w *= float(w_cfg.get("rain_amphibian_mult", 2.5))
+	if norm_w == "storm" and is_elemental:
+		w *= float(w_cfg.get("storm_elemental_mult", 2.3))
+	if norm_w == "snow" and w_aff == "snow":
+		w *= float(w_cfg.get("snow_cold_adapted_mult", 2.4))
+	if norm_w == "storm" and w_aff == "clear" and disp != "hostile":
+		w *= float(w_cfg.get("adverse_weather_shelter_mult", 0.4))
+
+	return maxf(0.005, w)
+
+
+static func _ecology_weighted_pick(
+	pool: Array,
+	danger_tier: int,
+	roll: int,
+	hour: float = 12.0,
+	weather: String = "clear"
+) -> Dictionary:
+	if pool.is_empty():
+		return {}
 	var total_w: float = 0.0
 	var scored: Array[float] = []
 	for item_v: Variant in pool:
 		var item: Dictionary = item_v as Dictionary
-		var disp: String = str(item.get("disposition", "passive"))
-		var rnk: String = str(item.get("rank", "Normal")).to_lower()
-		var w: float = hostile_w if disp == "hostile" else fauna_w
-		if danger_tier >= 4 and rnk in ["elite", "boss"]:
-			w *= 2.2
-		elif danger_tier == 3 and rnk == "elite":
-			w *= 1.5
-		elif danger_tier <= 1 and rnk == "boss":
-			w *= 0.05
-		elif danger_tier <= 0 and disp == "hostile":
-			w *= 0.05
-		scored.append(maxf(0.01, w))
-		total_w += maxf(0.01, w)
+		var w: float = compute_spawn_entry_weight(item, danger_tier, hour, weather)
+		scored.append(w)
+		total_w += w
 	var target: float = (float(posmod(roll, 10000)) / 10000.0) * total_w
 	var accum: float = 0.0
 	for idx: int in range(pool.size()):
@@ -1998,6 +2361,10 @@ static func _danger_weighted_pick(pool: Array, danger_tier: int, roll: int) -> D
 		if target <= accum:
 			return (pool[idx] as Dictionary).duplicate(true)
 	return (pool[pool.size() - 1] as Dictionary).duplicate(true)
+
+
+static func _danger_weighted_pick(pool: Array, danger_tier: int, roll: int) -> Dictionary:
+	return _ecology_weighted_pick(pool, danger_tier, roll, 12.0, "clear")
 
 
 static func _normalize_weapon_tier(raw_tier: String) -> String:
@@ -2513,19 +2880,28 @@ func spawn_camp_roster_member(
 		cs_req = str(wp_res.get("combat_set", ""))
 	var off_req: String = str(wp_res.get("offhand_weapon_id", "")) if cs_req == "sword_shield" else ""
 	var anchor_pos: Vector3 = _vec3_from_variant(member_spec.get("anchor_pos", camp_meta.get("center", Vector3.ZERO)))
+	var camp_domain: String = str(camp_meta.get("habitat_domain", "land")).strip_edges().to_lower()
+	anchor_pos = resolve_habitat_position(anchor_pos, {"habitat_domain": camp_domain, "archetype": str(cat_info.get("archetype", "biped"))}, true)
 	var hp_scale: float = 1.0 + float(maxi(0, danger_tier - 1)) * 0.14
 	var rank_id: String = str(member_spec.get("rank_id", "normal"))
+	var camp_biome_id: String = str(camp_meta.get("biome_id", "wildflower_meadow"))
+	var camp_sub_biome_id: String = str(camp_meta.get("sub_biome_id", resolve_sub_biome_for_id(camp_biome_id)))
+	var camp_respawn_cd: float = float(camp_meta.get("respawn_cooldown_s", get_ecology_tuning().get("default_respawn_cooldown_s", 90.0)))
 	var spec: Dictionary = {
 		"id": actor_id,
 		"entry_id": str(cat_info.get("entry_id", "cfam_goblin_camp_scavenger")),
 		"name_zh": str(cat_info.get("name_zh", sp_tok)),
 		"zone": camp_id,
-		"biome_id": str(camp_meta.get("biome_id", "wildflower_meadow")),
+		"biome_id": camp_biome_id,
+		"sub_biome_id": camp_sub_biome_id,
+		"habitat_domain": camp_domain,
 		"family_id": fam_id,
 		"species_id": sp_tok,
 		"archetype": str(cat_info.get("archetype", "biped")),
 		"disposition": "hostile",
 		"nocturnal": str(camp_meta.get("diurnal_type", "diurnal")) == "nocturnal",
+		"time_window": "nocturnal" if str(camp_meta.get("diurnal_type", "diurnal")) == "nocturnal" else "any",
+		"respawn_cooldown_s": camp_respawn_cd,
 		"rank_id": rank_id,
 		"rank": rank_id.capitalize(),
 		"combat_role_id": camp_role,
@@ -2548,8 +2924,45 @@ func spawn_camp_roster_member(
 		"atk": snappedf(14.0 + float(danger_tier) * 4.5 + (8.0 if rank_id in ["elite", "boss"] else 0.0), 0.5),
 		"eco_primitives": ["idle", "prowl", "roast_food", "warm_fire", "walk"],
 		"initial_primitive": "scan" if camp_role in ["lookout", "scout", "horn_blower"] else "idle",
+		"_camp_meta_ref": camp_meta.duplicate(true),
+		"_camp_member_spec": member_spec.duplicate(true),
 	}
-	return register_creature_from_spec(hydrator, spec)
+	var rec: Dictionary = register_creature_from_spec(hydrator, spec)
+	if not rec.is_empty() and not camp_id.is_empty():
+		var camp_center: Vector3 = _vec3_from_variant(camp_meta.get("center", anchor_pos))
+		camp_center = resolve_habitat_position(camp_center, {"habitat_domain": camp_domain}, true)
+		var tier_num: int = _parse_lair_tier_number(lair_tier, int(camp_meta.get("lair_tier_num", 0)))
+		if not _camp_runtime_meta.has(camp_id):
+			_camp_runtime_meta[camp_id] = {
+				"camp_id": camp_id,
+				"species_id": fam_id,
+				"lair_tier": tier_num,
+				"center": camp_center,
+				"alarm_radius_m": maxf(24.0, float(camp_meta.get("alarm_radius_m", 46.0))),
+				"weapon_rack_pos": _vec3_from_variant(camp_meta.get("weapon_rack_pos", camp_center + Vector3(2.0, 0.0, 0.0))),
+				"burrow_entry_pos": _vec3_from_variant(camp_meta.get("burrow_entry_pos", camp_center + Vector3(-2.5, 0.0, 0.0))),
+				"state": str(camp_meta.get("state", "calm_routine")),
+				"elapsed_alarm_s": 0.0,
+				"initial_member_count": 1,
+				"last_decision": {},
+			}
+		else:
+			var cm: Dictionary = _camp_runtime_meta[camp_id] as Dictionary
+			cm["initial_member_count"] = maxi(int(cm.get("initial_member_count", 0)) + 1, 1)
+	return rec
+
+
+static func _parse_lair_tier_number(lair_tier_raw: Variant, explicit_num: int = 0) -> int:
+	if explicit_num >= 1 and explicit_num <= 3:
+		return explicit_num
+	if lair_tier_raw is int or lair_tier_raw is float:
+		return clampi(int(lair_tier_raw), 1, 3)
+	var s: String = str(lair_tier_raw).strip_edges().to_lower()
+	if s.contains("3") or s.contains("stronghold") or s.contains("citadel") or s.contains("fortress"):
+		return 3
+	if s.contains("2") or s.contains("camp") or s.contains("warren"):
+		return 2
+	return 1
 
 
 func despawn_camp_roster_member(actor_id: String) -> bool:
@@ -2574,57 +2987,100 @@ func spawn_biome_belt_encounter(
 	belt_id: String,
 	anchor_pos: Vector3,
 	count: int = 3,
-	seed_offset: int = 0
+	seed_offset: int = 0,
+	hour: float = -1.0,
+	weather: String = ""
 ) -> Array[Dictionary]:
+	if hydrator != null:
+		_cached_hydrator = hydrator
+	var clean_belt: String = belt_id.strip_edges().to_lower()
 	var biome_id: String = "wildflower_meadow"
-	if belt_id == "freeport_coast" or BIOME_ECOLOGY_POOLS.has(belt_id):
-		biome_id = "coastal_bay" if belt_id == "freeport_coast" else belt_id
+	var sub_biome_id: String = resolve_sub_biome_for_id(clean_belt)
+	if clean_belt == "freeport_coast":
+		biome_id = "coastal_bay"
+	elif get_ecology_spawn_pools().has(clean_belt):
+		biome_id = clean_belt
 	else:
 		for b: Dictionary in BIOME_BELT_SPECS:
-			if str(b["id"]) == belt_id:
+			if str(b["id"]) == clean_belt:
 				biome_id = str(b["biome_id"])
 				break
-	var pool: Array = BIOME_ECOLOGY_POOLS.get(biome_id, BIOME_ECOLOGY_POOLS["wildflower_meadow"]) as Array
+		if biome_id == "wildflower_meadow" and BIOME_DANGER_BASELINES.has(clean_belt):
+			biome_id = clean_belt
+	var pool: Array = get_spawn_pool_for_biome(clean_belt)
+	if pool.is_empty():
+		pool = get_spawn_pool_for_biome(sub_biome_id)
 	if pool.is_empty():
 		return []
-	var danger_tier: int = resolve_biome_danger_tier(biome_id, anchor_pos)
+	var eff_hour: float = _last_sim_hour if hour < 0.0 else fposmod(hour, 24.0)
+	var eff_weather: String = _last_sim_weather if weather.strip_edges().is_empty() else weather.strip_edges().to_lower()
+	var danger_tier: int = resolve_biome_danger_tier(sub_biome_id if BIOME_DANGER_BASELINES.has(sub_biome_id) else biome_id, anchor_pos)
 	var spawned: Array[Dictionary] = []
 	var want: int = clampi(count, 1, 8)
-	for i: int in range(want):
-		var h_key: String = "%d|%s|%d|%d" % [_world_seed, belt_id, seed_offset, i]
+	var cell_key: String = "%s|%d" % [belt_id, seed_offset]
+	var i: int = 0
+	var pack_idx: int = 0
+	while i < want:
+		var h_key: String = "%d|%s|%d|%d|%.1f|%s" % [_world_seed, belt_id, seed_offset, pack_idx, floor(eff_hour), eff_weather]
 		var roll: int = h_key.sha256_text().left(8).hex_to_int()
-		var tpl: Dictionary = _danger_weighted_pick(pool, danger_tier, roll)
-		if tpl.is_empty():
-			tpl = (pool[posmod(roll, pool.size())] as Dictionary).duplicate(true)
-		var cid: String = "biome_%s_%02d_%02d" % [belt_id, seed_offset, i]
-		if _creature_index.has(cid):
-			spawned.append(_creature_index[cid] as Dictionary)
-			continue
-		var angle: float = float(posmod(roll * 37, 360)) * (PI / 180.0)
-		var radius: float = 4.0 + float(posmod(roll * 13, 18))
-		var pos: Vector3 = anchor_pos + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-		tpl["id"] = cid
-		tpl["zone"] = belt_id
-		tpl["biome_id"] = biome_id
-		tpl["danger_tier"] = danger_tier
-		tpl["pos"] = pos
-		tpl["roam_radius"] = 18.0
-		tpl["move_speed"] = 3.2 if str(tpl.get("disposition", "passive")) == "hostile" else 2.2
-		tpl["pack_group"] = "belt_%s_%d" % [belt_id, seed_offset]
-		var wp: Dictionary = resolve_monster_weapon_profile(str(tpl.get("family_id", "")), str(tpl.get("rank", "Normal")), str(tpl.get("role", "")))
-		if not str(wp.get("weapon_id", "")).is_empty():
-			tpl["weapon_id"] = str(wp["weapon_id"])
-			tpl["combat_set"] = str(wp["combat_set"])
-			tpl["offhand_weapon_id"] = str(wp["offhand_weapon_id"])
-		var rec: Dictionary = register_creature_from_spec(hydrator, tpl)
-		if not rec.is_empty():
-			_streamed_biome_creatures[cid] = {
-				"belt_id": belt_id,
-				"biome_id": biome_id,
-				"danger_tier": danger_tier,
-				"spawn_pos": pos,
-			}
-			spawned.append(rec)
+		var base_tpl: Dictionary = _ecology_weighted_pick(pool, danger_tier, roll, eff_hour, eff_weather)
+		if base_tpl.is_empty():
+			base_tpl = (pool[posmod(roll, pool.size())] as Dictionary).duplicate(true)
+		var pack_bounds_v: Variant = base_tpl.get("pack_size", [1, 1])
+		var p_min: int = 1
+		var p_max: int = 1
+		if pack_bounds_v is Array and (pack_bounds_v as Array).size() >= 2:
+			p_min = maxi(1, int((pack_bounds_v as Array)[0]))
+			p_max = maxi(p_min, int((pack_bounds_v as Array)[1]))
+		var pack_want: int = p_min + (posmod(roll * 7, p_max - p_min + 1) if p_max > p_min else 0)
+		var pack_count: int = mini(pack_want, want - i)
+		var pack_angle: float = float(posmod(roll * 37, 360)) * (PI / 180.0)
+		var pack_radius: float = 4.0 + float(posmod(roll * 13, 18))
+		var pack_center := Vector3(anchor_pos.x + cos(pack_angle) * pack_radius, anchor_pos.y, anchor_pos.z + sin(pack_angle) * pack_radius)
+		for m: int in range(pack_count):
+			var tpl: Dictionary = base_tpl.duplicate(true)
+			var cid: String = "biome_%s_%02d_%02d" % [belt_id, seed_offset, i]
+			if _creature_index.has(cid):
+				spawned.append(_creature_index[cid] as Dictionary)
+				i += 1
+				continue
+			var m_ang: float = pack_angle + float(m) * (TAU / float(maxi(pack_count, 1)))
+			var m_rad: float = 0.0 if m == 0 else (1.8 + float(m) * 0.9)
+			var raw_pos := Vector3(pack_center.x + cos(m_ang) * m_rad, anchor_pos.y, pack_center.z + sin(m_ang) * m_rad)
+			var pos: Vector3 = resolve_habitat_position(raw_pos, tpl, true)
+			tpl["id"] = cid
+			tpl["zone"] = belt_id
+			tpl["belt_id"] = belt_id
+			tpl["biome_id"] = biome_id
+			tpl["sub_biome_id"] = sub_biome_id
+			tpl["danger_tier"] = danger_tier
+			tpl["pos"] = pos
+			tpl["roam_radius"] = 18.0
+			tpl["move_speed"] = 3.2 if str(tpl.get("disposition", "passive")) == "hostile" else 2.2
+			tpl["pack_group"] = "belt_%s_%d_%d" % [belt_id, seed_offset, pack_idx]
+			tpl["pack_count"] = pack_count
+			tpl["cell_key"] = cell_key
+			tpl["cell_seed"] = seed_offset
+			tpl["was_streamed"] = true
+			tpl["nocturnal"] = str(tpl.get("time_window", "any")).to_lower() == "nocturnal" or bool(tpl.get("nocturnal", false))
+			var wp: Dictionary = resolve_monster_weapon_profile(str(tpl.get("family_id", "")), str(tpl.get("rank", "Normal")), str(tpl.get("role", "")))
+			if not str(wp.get("weapon_id", "")).is_empty():
+				tpl["weapon_id"] = str(wp["weapon_id"])
+				tpl["combat_set"] = str(wp["combat_set"])
+				tpl["offhand_weapon_id"] = str(wp["offhand_weapon_id"])
+			var rec: Dictionary = register_creature_from_spec(hydrator, tpl)
+			if not rec.is_empty():
+				_streamed_biome_creatures[cid] = {
+					"belt_id": belt_id,
+					"biome_id": biome_id,
+					"sub_biome_id": sub_biome_id,
+					"danger_tier": danger_tier,
+					"spawn_pos": pos,
+					"cell_key": cell_key,
+				}
+				spawned.append(rec)
+			i += 1
+		pack_idx += 1
 	return spawned
 
 
@@ -2633,10 +3089,18 @@ func update_biome_ecology_streaming(
 	player_pos: Vector3,
 	quality_tier: String = "High",
 	spawn_radius_m: float = 280.0,
-	despawn_radius_m: float = 460.0
+	despawn_radius_m: float = 460.0,
+	hour: float = -1.0,
+	weather: String = ""
 ) -> Dictionary:
 	if not player_pos.is_finite():
 		return {"ok": false, "reason": "invalid_player_pos"}
+	if hydrator != null:
+		_cached_hydrator = hydrator
+	if not quality_tier.strip_edges().is_empty():
+		_active_quality_tier = quality_tier
+	var eff_hour: float = _last_sim_hour if hour < 0.0 else fposmod(hour, 24.0)
+	var eff_weather: String = _last_sim_weather if weather.strip_edges().is_empty() else weather.strip_edges().to_lower()
 	var p2 := Vector2(player_pos.x, player_pos.z)
 	var despawned: int = 0
 	for cid_v: Variant in _streamed_biome_creatures.keys():
@@ -2652,23 +3116,33 @@ func update_biome_ecology_streaming(
 
 	var belt: Dictionary = resolve_biome_belt_at(player_pos)
 	var belt_id: String = str(belt.get("id", "freeport_coast"))
-	var budget: int = int(_biome_stream_budget_by_tier.get(quality_tier, 24))
+	var sub_biome_id: String = str(belt.get("sub_biome_id", resolve_sub_biome_for_id(belt_id)))
+	var budget: int = get_quality_tier_cap(quality_tier)
 	var spawned_now: int = 0
 	# Only stream regional biome fauna outside core Freeport terrace (where the 14 canonical actors live)
 	if belt_id != "freeport_coast" and _streamed_biome_creatures.size() < budget:
 		var cell_x: int = int(floor(player_pos.x / 220.0))
 		var cell_z: int = int(floor(player_pos.z / 220.0))
 		var cell_seed: int = abs((cell_x * 73856093) ^ (cell_z * 19349663)) % 997
-		var anchor := Vector3(player_pos.x + 24.0, player_pos.y, player_pos.z - 24.0)
-		var room: int = mini(3, budget - _streamed_biome_creatures.size())
-		if room > 0 and p2.distance_to(Vector2(anchor.x, anchor.z)) <= spawn_radius_m:
-			var batch: Array[Dictionary] = spawn_biome_belt_encounter(hydrator, belt_id, anchor, room, cell_seed)
-			spawned_now = batch.size()
+		var cell_key: String = "%s|%d" % [belt_id, cell_seed]
+		var cd_ready: float = float(_cell_respawn_cooldowns.get(cell_key, -1.0))
+		if cd_ready <= _sim_clock:
+			var ax: float = player_pos.x + 24.0
+			var az: float = player_pos.z - 24.0
+			var ay: float = sample_ground_y(ax, az, player_pos.y, true)
+			var anchor := Vector3(ax, ay, az)
+			var room: int = mini(3, budget - _streamed_biome_creatures.size())
+			if room > 0 and p2.distance_to(Vector2(anchor.x, anchor.z)) <= spawn_radius_m:
+				var batch: Array[Dictionary] = spawn_biome_belt_encounter(hydrator, belt_id, anchor, room, cell_seed, eff_hour, eff_weather)
+				spawned_now = batch.size()
 
 	return {
 		"ok": true,
 		"active_belt_id": belt_id,
 		"active_biome_id": str(belt.get("biome_id", "coastal_bay")),
+		"active_sub_biome_id": sub_biome_id,
+		"hour": eff_hour,
+		"weather": eff_weather,
 		"streamed_active": _streamed_biome_creatures.size(),
 		"budget": budget,
 		"spawned_now": spawned_now,
@@ -2930,7 +3404,8 @@ func get_ecology_summary() -> Dictionary:
 		role_counts[rrole] = int(role_counts.get(rrole, 0)) + 1
 
 	var pool_species_set: Dictionary = {}
-	for b_pool_v: Variant in BIOME_ECOLOGY_POOLS.values():
+	var all_pools: Dictionary = get_ecology_spawn_pools()
+	for b_pool_v: Variant in all_pools.values():
 		if b_pool_v is Array:
 			for entry_v: Variant in (b_pool_v as Array):
 				if entry_v is Dictionary:
@@ -2943,10 +3418,15 @@ func get_ecology_summary() -> Dictionary:
 		"streamed_biome_creature_count": _streamed_biome_creatures.size(),
 		"active_web_anchor_count": _active_web_anchors.size(),
 		"pending_vfx_event_count": _vfx_event_queue.size(),
+		"pending_respawn_count": _pending_respawn_queue.size(),
+		"ecology_pool_count": all_pools.size(),
 		"biome_belt_count": BIOME_BELT_SPECS.size(),
 		"biome_pool_species_count": pool_species_set.size(),
 		"ecology_planner_backend": _rust_npc_agent_backend,
 		"supported_habits": SUPPORTED_ECOLOGY_HABITS.duplicate(),
+		"guild_step_counts": _guild_step_counts.duplicate(true),
+		"camp_coord_stats": _camp_coord_stats.duplicate(true),
+		"respawn_stats": _respawn_stats.duplicate(true),
 		"habit_counts": habit_counts,
 		"rank_counts": rank_counts,
 		"role_counts": role_counts,
@@ -2962,7 +3442,8 @@ func populate_world(
 ) -> Dictionary:
 	clear_actors()
 
-	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else (_cached_hydrator if _cached_hydrator != null else SeedAssetHydrator.new())
+	_cached_hydrator = effective_hydrator
 	_runtime_node = runtime_node
 	_world_interactables = (world_layout.get("interactables", []) as Array).duplicate(false)
 	if world_layout.has("world_seed"):
@@ -3099,12 +3580,24 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			fitter.step_secondary_motion(step_dt, Vector3.ZERO, wind_vec)
 
 	# 2. Step Option B Creatures & Monsters (distance-banded cadence, zero-GC scratch AI ctx,
-	#    emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
+	#    emergent ecology habits, pack-call, collective camp coordination, sloped terrain grounding,
+	#    corpse decay/respawn, Option B eyes)
 	var fresh_pack_alerts: Dictionary = {}
-	var sim_hour: float = float(sim_state.get("hour", 12.0))
-	var sim_weather: String = str(sim_state.get("weather", "clear")).to_lower()
+	var sim_hour: float = fposmod(float(sim_state.get("hour", _last_sim_hour)), 24.0)
+	var sim_weather: String = str(sim_state.get("weather", _last_sim_weather)).to_lower()
+	_last_sim_hour = sim_hour
+	if not sim_weather.is_empty():
+		_last_sim_weather = sim_weather
+	if sim_state.has("quality_tier") and not str(sim_state["quality_tier"]).strip_edges().is_empty():
+		_active_quality_tier = str(sim_state["quality_tier"])
 	var sim_is_raining_hostile: bool = sim_weather in ["rain", "storm", "heavy_rain"]
 	var sim_is_raining_planner: bool = sim_weather in ["rain", "storm", "ash_storm", "snow"]
+
+	# Throttled collective monster camp coordination (~1.0s cadence, zero work when no camps exist)
+	if not _camp_runtime_meta.is_empty():
+		step_collective_camp_coordination(dt, sim_state, player_pos, false)
+
+	_scratch_decayed_ids.clear()
 	for c_idx: int in range(_creatures.size()):
 		var c: Dictionary = _creatures[c_idx]
 		var c_node: Node3D = c.get("node", null) as Node3D
@@ -3126,6 +3619,14 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						_sync_eye_materials(c, _scratch_dead_eye_state, ambient_light, false)
 					else:
 						c["_dead_anim_settled"] = true
+			if not bool(c.get("corpse_decayed", false)):
+				var default_decay: float = float(get_ecology_tuning().get("corpse_despawn_s", 25.0))
+				var decay_rem: float = maxf(0.0, float(c.get("corpse_decay_remaining_s", default_decay)) - dt)
+				c["corpse_decay_remaining_s"] = decay_rem
+				var cd_rem: float = maxf(0.0, float(c.get("respawn_cooldown_remaining_s", float(c.get("respawn_cooldown_s", get_ecology_tuning().get("default_respawn_cooldown_s", 90.0))))) - dt)
+				c["respawn_cooldown_remaining_s"] = cd_rem
+				if decay_rem <= 0.0:
+					_scratch_decayed_ids.append(str(c.get("id", "")))
 			continue
 
 		var disp: String = str(c.get("disposition", "passive"))
@@ -3185,6 +3686,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				if phase + 1e-5 < cadence_interval:
 					c["_ai_cadence_accum"] = phase
 					c["_ai_elapsed_dt"] = elapsed
+					c["_ai_stepped_this_frame"] = false
 					if ai_band == 1:
 						_creature_cadence_stats["mid_skipped"] = int(_creature_cadence_stats["mid_skipped"]) + 1
 					else:
@@ -3203,6 +3705,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				else:
 					_creature_cadence_stats["far_steps"] = int(_creature_cadence_stats["far_steps"]) + 1
 		c["_ai_stepped_once"] = true
+		c["_ai_stepped_this_frame"] = true
 		c["_ai_step_count"] = int(c.get("_ai_step_count", 0)) + 1
 
 		# Decay elemental status & process burn DoT
@@ -3236,6 +3739,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["pack_call_timer"] = pack_call_active
 		var pack_alert_timer: float = maxf(0.0, float(c.get("pack_alert_timer", 0.0)) - step_dt)
 		c["pack_alert_timer"] = pack_alert_timer
+		var camp_order_ttl: float = maxf(0.0, float(c.get("camp_order_ttl_s", 0.0)) - step_dt)
+		c["camp_order_ttl_s"] = camp_order_ttl
 
 		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
 		var roam_r: float = float(c.get("roam_radius", 10.0))
@@ -3350,6 +3855,26 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
 					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(step_dt * 6.5, 0.0, 1.0))
+			elif camp_order_ttl > 0.0 and c.has("camp_order_target_pos") and dist_player > atk_r:
+				var camp_tgt: Vector3 = c["camp_order_target_pos"] as Vector3
+				var to_slot := Vector3(camp_tgt.x - c_node.position.x, 0.0, camp_tgt.z - c_node.position.z)
+				var slot_dist: float = to_slot.length()
+				var ord_kind: String = str(c.get("camp_order_kind", ""))
+				var ord_clip: String = str(c.get("camp_order_clip", "prowl"))
+				alertness = 0.86 if ord_kind in ["flank_pincer_slot", "wedge_slot", "kite_slot", "horn_alarm_rally", "grab_weapon_rack"] else 0.52
+				hostile_glow = ord_kind in ["flank_pincer_slot", "wedge_slot", "kite_slot", "horn_alarm_rally"]
+				next_habit = "flee" if ord_kind == "retreat_burrow" else ("pack_call" if ord_kind == "horn_alarm_rally" else ("alert" if hostile_glow else "patrol"))
+				if slot_dist > 0.85:
+					var slot_dir: Vector3 = to_slot / slot_dist
+					var spd_mult: float = 1.15 if (ord_kind == "retreat_burrow" or hostile_glow) else 0.65
+					desired_vel = slot_dir * speed * spd_mult
+					desired_prim = "run" if spd_mult >= 1.0 else "walk"
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(slot_dir.x, slot_dir.z), clampf(step_dt * 6.5, 0.0, 1.0))
+				else:
+					desired_vel = Vector3.ZERO
+					desired_prim = ord_clip if not ord_clip.is_empty() else "scan"
+					if dist_player > 0.15 and dist_player <= alert_r * 1.4:
+						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 5.5, 0.0, 1.0))
 			elif dist_player <= alert_r:
 				alertness = 0.74
 				next_habit = "alert"
@@ -3418,7 +3943,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["ecology_habit"] = next_habit
 		c_node.set_meta("ecology_habit", next_habit)
 
-		# Apply knockback decay + horizontal steering while preserving terrace ground Y
+		# Apply knockback decay + horizontal steering with real terrain-height grounding
 		var base_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
 		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
 		var total_vel: Vector3 = desired_vel + kb_vel
@@ -3433,7 +3958,11 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					var clamped_xz: Vector2 = Vector2(offset_home.x, offset_home.z).normalized() * max_leash
 					next_pos.x = home_pos.x + clamped_xz.x
 					next_pos.z = home_pos.z + clamped_xz.y
-				next_pos.y = home_pos.y
+				var dom: String = resolve_creature_habitat_domain(c)
+				if dom == "water" or (dom == "air" and (str(c.get("habitat_domain", "")) == "air" or has_ground_sampler())):
+					next_pos = resolve_habitat_position(next_pos, c, false)
+				else:
+					next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
 			base_pos = next_pos
 		c["world_pos"] = base_pos
 		c_node.position = base_pos
@@ -3514,51 +4043,365 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			if a_node.position.distance_to(call_origin) <= 28.0:
 				ally["pack_alert_timer"] = maxf(float(ally.get("pack_alert_timer", 0.0)), 6.0)
 
-	# 3. Step Living Ecosystem 9-Guild AI when guild creatures are active
+	# 2b. Finalize decayed corpses & advance time-/distance-gated ecological respawns
+	if not _scratch_decayed_ids.is_empty() or not _pending_respawn_queue.is_empty():
+		_step_corpse_decay_and_respawns(dt, sim_state, player_pos)
+
+	# 3. Step Living Ecosystem 9-Guild AI (ALL 9/9 guilds active automatically in live play!)
 	var player_speed_est: float = 0.0
 	if _has_last_player_pos and dt > 1e-4:
 		player_speed_est = (player_pos - _last_player_pos).length() / dt
 	_last_player_pos = player_pos
 	_has_last_player_pos = true
 
-	var has_guild_creatures: bool = sim_state.has("guild_stimuli")
-	if not has_guild_creatures:
+	if bool(sim_state.get("enable_guild_ai", true)) and not _creatures.is_empty():
+		var has_living_guild_actor: bool = false
 		for c_g: Dictionary in _creatures:
-			if not bool(c_g.get("alive", true)):
+			if bool(c_g.get("alive", true)) and str(c_g.get("id", "")) != "hunt_contract_target":
+				has_living_guild_actor = true
+				break
+		if has_living_guild_actor:
+			_scratch_guild_stimuli.clear()
+			var custom_stim_raw: Variant = sim_state.get("guild_stimuli", null)
+			if custom_stim_raw is Dictionary:
+				var cs: Dictionary = custom_stim_raw as Dictionary
+				for k_v: Variant in cs.keys():
+					_scratch_guild_stimuli[k_v] = cs[k_v]
+			if not _scratch_guild_stimuli.has("day_phase01"):
+				_scratch_guild_stimuli["day_phase01"] = clampf(sim_hour / 24.0, 0.0, 1.0)
+			if not _scratch_guild_stimuli.has("is_raining"):
+				_scratch_guild_stimuli["is_raining"] = sim_weather in ["rain", "storm", "heavy_rain"]
+			if not _scratch_guild_stimuli.has("player_pos"):
+				_scratch_guild_stimuli["player_pos"] = player_pos
+			if not _scratch_guild_stimuli.has("player_speed"):
+				_scratch_guild_stimuli["player_speed"] = float(sim_state.get("player_speed", player_speed_est))
+			if not _scratch_guild_stimuli.has("player_splashing"):
+				_scratch_guild_stimuli["player_splashing"] = bool(sim_state.get("player_splashing", false))
+			_scratch_guild_stimuli["_called_from_step_visuals"] = true
+			_scratch_guild_stimuli["_visual_pass_filter"] = false
+			step_living_ecosystem_guilds(dt, _scratch_guild_stimuli)
+
+
+func _count_living_creatures() -> int:
+	var n: int = 0
+	for c: Dictionary in _creatures:
+		if bool(c.get("alive", true)) and str(c.get("id", "")) != "hunt_contract_target":
+			n += 1
+	return n
+
+
+func _step_corpse_decay_and_respawns(dt: float, sim_state: Dictionary, player_pos: Vector3) -> void:
+	var tuning: Dictionary = get_ecology_tuning()
+	# 1. Advance already-pending respawn cooldowns BEFORE enqueuing newly decayed corpses
+	#    (avoids double-decrementing dt on the decay frame)
+	if not _pending_respawn_queue.is_empty():
+		var min_viewer_dist: float = float(sim_state.get("min_respawn_viewer_dist_m", tuning.get("min_respawn_viewer_dist_m", 45.0)))
+		var q_tier: String = str(sim_state.get("quality_tier", _active_quality_tier))
+		var tier_cap: int = get_quality_tier_cap(q_tier)
+		var p2 := Vector2(player_pos.x, player_pos.z)
+
+		for idx: int in range(_pending_respawn_queue.size() - 1, -1, -1):
+			var slot: Dictionary = _pending_respawn_queue[idx]
+			var cd_rem: float = maxf(0.0, float(slot.get("cooldown_remaining_s", 0.0)) - dt)
+			slot["cooldown_remaining_s"] = cd_rem
+			if cd_rem > 0.0:
 				continue
-			if bool(c_g.get("guild_ai_enabled", false)):
-				has_guild_creatures = true
-				break
-			var g_id: String = str(c_g.get("ecology_guild", ""))
-			if g_id in [
-				"fish_school_flock",
-				"dog_companion_life",
-				"cat_playful_stalk",
-				"spider_web_ambush",
-				"insect_forage_swarm",
-				"amphibian_chorus_ambush",
-			]:
-				has_guild_creatures = true
-				break
-	if has_guild_creatures and bool(sim_state.get("enable_guild_ai", true)):
-		var g_stim: Dictionary = {}
-		var custom_stim_raw: Variant = sim_state.get("guild_stimuli", null)
-		if custom_stim_raw is Dictionary:
-			g_stim = (custom_stim_raw as Dictionary).duplicate(true)
-		var hour_now: float = fposmod(float(sim_state.get("hour", 12.0)), 24.0)
-		var weather_now: String = str(sim_state.get("weather", "clear")).to_lower()
-		if not g_stim.has("day_phase01"):
-			g_stim["day_phase01"] = clampf(hour_now / 24.0, 0.0, 1.0)
-		if not g_stim.has("is_raining"):
-			g_stim["is_raining"] = weather_now in ["rain", "storm", "heavy_rain"]
-		if not g_stim.has("player_pos"):
-			g_stim["player_pos"] = player_pos
-		if not g_stim.has("player_speed"):
-			g_stim["player_speed"] = float(sim_state.get("player_speed", player_speed_est))
-		if not g_stim.has("player_splashing"):
-			g_stim["player_splashing"] = bool(sim_state.get("player_splashing", false))
-		g_stim["_visual_pass_filter"] = not sim_state.has("guild_stimuli")
-		step_living_ecosystem_guilds(dt, g_stim)
+			var home_p: Vector3 = slot.get("home_pos", Vector3.ZERO) as Vector3
+			if p2.distance_to(Vector2(home_p.x, home_p.z)) < min_viewer_dist:
+				_respawn_stats["respawns_deferred_distance"] = int(_respawn_stats["respawns_deferred_distance"]) + 1
+				continue
+			var is_streamed: bool = bool(slot.get("was_streamed", false))
+			var cur_count: int = _streamed_biome_creatures.size() if is_streamed else _count_living_creatures()
+			if cur_count >= tier_cap:
+				_respawn_stats["respawns_deferred_cap"] = int(_respawn_stats["respawns_deferred_cap"]) + 1
+				continue
+
+			var hyd: SeedAssetHydrator = _cached_hydrator if _cached_hydrator != null else SeedAssetHydrator.new()
+			_cached_hydrator = hyd
+			var respawned_ok: bool = false
+			var camp_id: String = str(slot.get("camp_id", ""))
+			if not camp_id.is_empty() and slot.has("camp_meta") and slot.has("camp_member_spec"):
+				var cm: Dictionary = slot["camp_meta"] as Dictionary
+				var ms: Dictionary = (slot["camp_member_spec"] as Dictionary).duplicate(true)
+				ms["anchor_pos"] = home_p
+				var crec: Dictionary = spawn_camp_roster_member(cm, ms, hyd)
+				if not crec.is_empty():
+					crec["respawn_generation"] = int(slot.get("respawn_generation", 1))
+					respawned_ok = true
+			else:
+				var target_pool: String = str(slot.get("sub_biome_id", slot.get("belt_id", "dawncrest_alluvial_farmland")))
+				if not get_ecology_spawn_pools().has(target_pool):
+					target_pool = resolve_sub_biome_for_id(str(slot.get("belt_id", "dawncrest_alluvial_farmland")))
+				var next_gen: int = int(slot.get("respawn_generation", 1))
+				var next_seed: int = int(slot.get("cell_seed", 0)) + next_gen * 131
+				var grounded_anchor := Vector3(home_p.x, sample_ground_y(home_p.x, home_p.z, home_p.y, true), home_p.z)
+				var batch: Array[Dictionary] = spawn_biome_belt_encounter(hyd, target_pool, grounded_anchor, 1, next_seed, _last_sim_hour, _last_sim_weather)
+				if not batch.is_empty():
+					var fresh: Dictionary = batch[0]
+					fresh["respawn_generation"] = next_gen
+					fresh["cell_key"] = str(slot.get("cell_key", ""))
+					if not is_streamed:
+						_streamed_biome_creatures.erase(str(fresh.get("id", "")))
+						fresh["was_streamed"] = false
+					respawned_ok = true
+			if respawned_ok:
+				_pending_respawn_queue.remove_at(idx)
+				_respawn_stats["respawns_completed"] = int(_respawn_stats["respawns_completed"]) + 1
+
+	# 2. Recycle newly decayed corpses cleanly (zero orphan nodes) and enqueue respawn slots
+	for cid: String in _scratch_decayed_ids:
+		if cid.is_empty() or not _creature_index.has(cid):
+			continue
+		var c: Dictionary = _creature_index[cid] as Dictionary
+		if bool(c.get("alive", true)) or bool(c.get("corpse_decayed", false)):
+			continue
+		c["corpse_decayed"] = true
+		_respawn_stats["corpses_decayed"] = int(_respawn_stats["corpses_decayed"]) + 1
+		var was_streamed: bool = _streamed_biome_creatures.has(cid) or bool(c.get("was_streamed", false))
+		var stream_meta: Dictionary = _streamed_biome_creatures.get(cid, {}) as Dictionary
+		if bool(c.get("respawn_eligible", cid != "hunt_contract_target")):
+			var rem_cd: float = maxf(0.0, float(c.get("respawn_cooldown_remaining_s", 0.0)))
+			var belt_id: String = str(stream_meta.get("belt_id", c.get("belt_id", c.get("zone", "dawncrest_alluvial_farmland"))))
+			var biome_id: String = str(stream_meta.get("biome_id", c.get("biome_id", "wildflower_meadow")))
+			var sub_biome_id: String = str(stream_meta.get("sub_biome_id", c.get("sub_biome_id", resolve_sub_biome_for_id(belt_id))))
+			var camp_id: String = str(c.get("camp_id", ""))
+			var cell_key: String = str(stream_meta.get("cell_key", c.get("cell_key", "%s|%d" % [belt_id, int(c.get("cell_seed", 0))])))
+			var ready_clock: float = _sim_clock + rem_cd
+			if not cell_key.is_empty():
+				_cell_respawn_cooldowns[cell_key] = maxf(float(_cell_respawn_cooldowns.get(cell_key, 0.0)), ready_clock)
+			if not camp_id.is_empty():
+				_camp_respawn_cooldowns[camp_id] = maxf(float(_camp_respawn_cooldowns.get(camp_id, 0.0)), ready_clock)
+			var slot: Dictionary = {
+				"original_id": cid,
+				"belt_id": belt_id,
+				"biome_id": biome_id,
+				"sub_biome_id": sub_biome_id,
+				"zone": str(c.get("zone", belt_id)),
+				"camp_id": camp_id,
+				"home_pos": c.get("home_pos", c.get("world_pos", Vector3.ZERO)) as Vector3,
+				"was_streamed": was_streamed,
+				"cell_key": cell_key,
+				"cell_seed": int(c.get("cell_seed", 0)),
+				"cooldown_remaining_s": rem_cd,
+				"respawn_generation": int(c.get("respawn_generation", 0)) + 1,
+				"roam_radius": float(c.get("roam_radius", 16.0)),
+			}
+			if c.has("_camp_meta_ref") and c.has("_camp_member_spec"):
+				slot["camp_meta"] = (c["_camp_meta_ref"] as Dictionary).duplicate(true)
+				slot["camp_member_spec"] = (c["_camp_member_spec"] as Dictionary).duplicate(true)
+			_pending_respawn_queue.append(slot)
+		_streamed_biome_creatures.erase(cid)
+		_creature_index.erase(cid)
+		_creatures.erase(c)
+		var c_node: Variant = c.get("node", null)
+		if c_node is Node and is_instance_valid(c_node):
+			var n: Node = c_node as Node
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.free()
+	_scratch_decayed_ids.clear()
+
+
+func step_collective_camp_coordination(
+	delta: float,
+	sim_state: Dictionary,
+	player_pos: Vector3,
+	force: bool = false
+) -> Dictionary:
+	var cadence_s: float = maxf(0.1, float(get_ecology_tuning().get("camp_coordination_cadence_s", 1.0)))
+	_camp_coord_accum_s += maxf(0.0, delta)
+	if not force and _camp_coord_accum_s < cadence_s:
+		return {"ok": true, "skipped": true, "camps_evaluated": 0, "orders_applied": 0}
+	_camp_coord_accum_s = 0.0
+
+	_scratch_camp_groups.clear()
+	for c: Dictionary in _creatures:
+		if not bool(c.get("alive", true)):
+			continue
+		var cid_camp: String = str(c.get("camp_id", "")).strip_edges()
+		if cid_camp.is_empty():
+			continue
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		if not _scratch_camp_groups.has(cid_camp):
+			_scratch_camp_groups[cid_camp] = []
+		(_scratch_camp_groups[cid_camp] as Array).append(c)
+
+	if _scratch_camp_groups.is_empty():
+		_camp_coord_stats["camps_active"] = 0
+		return {"ok": true, "camps_evaluated": 0, "orders_applied": 0, "decisions": {}}
+
+	var sim_hour: float = fposmod(float(sim_state.get("hour", _last_sim_hour)), 24.0)
+	var sim_weather: String = str(sim_state.get("weather", _last_sim_weather)).to_lower()
+	var is_raining: bool = sim_weather in ["rain", "storm", "heavy_rain"]
+	var agent: Node = ensure_rust_npc_agent()
+	var can_rust: bool = agent != null and agent.has_method("decide_camp_collective_json")
+	var camps_evaluated: int = 0
+	var orders_applied: int = 0
+	var decisions_by_camp: Dictionary = {}
+
+	for camp_id_v: Variant in _scratch_camp_groups.keys():
+		var camp_id: String = str(camp_id_v)
+		var members: Array = _scratch_camp_groups[camp_id_v] as Array
+		if members.is_empty():
+			continue
+		var meta: Dictionary = _camp_runtime_meta.get(camp_id, {}) as Dictionary
+		var center: Vector3 = meta.get("center", (members[0] as Dictionary).get("home_pos", Vector3.ZERO)) as Vector3
+		var alarm_r: float = float(meta.get("alarm_radius_m", 46.0))
+		var lair_tier: int = clampi(int(meta.get("lair_tier", 2)), 1, 3)
+		var camp_species: String = str(meta.get("species_id", (members[0] as Dictionary).get("family_id", "goblin")))
+		var camp_state: String = str(meta.get("state", "calm_routine"))
+		var init_count: int = maxi(int(meta.get("initial_member_count", members.size())), members.size())
+
+		var intruder_in_range: bool = Vector2(player_pos.x - center.x, player_pos.z - center.z).length() <= alarm_r
+		if intruder_in_range:
+			meta["elapsed_alarm_s"] = float(meta.get("elapsed_alarm_s", 0.0)) + cadence_s
+		else:
+			meta["elapsed_alarm_s"] = maxf(0.0, float(meta.get("elapsed_alarm_s", 0.0)) - cadence_s * 0.5)
+			if float(meta["elapsed_alarm_s"]) <= 0.01:
+				camp_state = "calm_routine"
+
+		var has_alpha_role: bool = false
+		var alpha_alive: bool = false
+		_scratch_camp_members.clear()
+		var member_by_id: Dictionary = {}
+		for m_v: Variant in members:
+			var m: Dictionary = m_v as Dictionary
+			var aid: String = str(m.get("id", ""))
+			var m_node: Node3D = m["node"] as Node3D
+			var m_role: String = str(m.get("camp_role", "grunt"))
+			if m_role in ["chief", "alpha", "lord", "captain"] or bool(m.get("is_commander", false)):
+				has_alpha_role = true
+				alpha_alive = true
+			var max_hp: float = maxf(1.0, float(m.get("max_hp", 60.0)))
+			var hp_r: float = clampf(float(m.get("hp", max_hp)) / max_hp, 0.0, 1.0)
+			_scratch_camp_members.append({
+				"actor_id": aid,
+				"species_id": str(m.get("family_id", camp_species)),
+				"role": m_role,
+				"hp_ratio": hp_r,
+				"pos": _vec3_to_arr(m_node.position),
+				"has_weapon": not str(m.get("weapon_id", "")).is_empty(),
+			})
+			member_by_id[aid] = m
+		if not has_alpha_role:
+			alpha_alive = members.size() >= maxi(1, int(ceil(float(init_count) * 0.45)))
+
+		var nearby_ids: Array = []
+		var nearby_dists: Dictionary = {}
+		var relay_range: float = 130.0 if lair_tier >= 3 else (90.0 if lair_tier == 2 else 0.0)
+		if relay_range > 0.0:
+			for other_id_v: Variant in _camp_runtime_meta.keys():
+				var other_id: String = str(other_id_v)
+				if other_id == camp_id:
+					continue
+				var other_c: Vector3 = (_camp_runtime_meta[other_id] as Dictionary).get("center", Vector3.ZERO) as Vector3
+				var od: float = center.distance_to(other_c)
+				if od <= relay_range:
+					nearby_ids.append(other_id)
+					nearby_dists[other_id] = od
+
+		_scratch_camp_payload.clear()
+		_scratch_camp_payload["camp_id"] = camp_id
+		_scratch_camp_payload["camp_species_id"] = camp_species
+		_scratch_camp_payload["lair_tier"] = lair_tier
+		_scratch_camp_payload["camp_state"] = camp_state
+		_scratch_camp_payload["members"] = _scratch_camp_members
+		_scratch_camp_payload["initial_member_count"] = init_count
+		_scratch_camp_payload["intruder_pos"] = _vec3_to_arr(player_pos) if intruder_in_range else null
+		_scratch_camp_payload["alpha_alive"] = alpha_alive
+		_scratch_camp_payload["weapon_rack_pos"] = _vec3_to_arr(meta.get("weapon_rack_pos", center + Vector3(2.0, 0.0, 0.0)) as Vector3)
+		_scratch_camp_payload["burrow_entry_pos"] = _vec3_to_arr(meta.get("burrow_entry_pos", center + Vector3(-2.5, 0.0, 0.0)) as Vector3)
+		_scratch_camp_payload["nearby_camp_ids"] = nearby_ids
+		_scratch_camp_payload["nearby_camp_distances_m"] = nearby_dists
+		_scratch_camp_payload["alarm_relay_range_m"] = relay_range
+		_scratch_camp_payload["time_of_day_h"] = sim_hour
+		_scratch_camp_payload["weather_rain"] = is_raining
+		_scratch_camp_payload["elapsed_alarm_s"] = float(meta.get("elapsed_alarm_s", 0.0))
+
+		var decision: Dictionary = {}
+		if can_rust:
+			var raw_reply: String = str(agent.call("decide_camp_collective_json", JSON.stringify(_scratch_camp_payload)))
+			var parsed: Variant = JSON.parse_string(raw_reply)
+			if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+				decision = parsed as Dictionary
+				decision["backend"] = "SeedNpcAgentNode"
+				_camp_coord_stats["rust_calls"] = int(_camp_coord_stats["rust_calls"]) + 1
+		if decision.is_empty():
+			var fb_orders: Array = []
+			var next_st: String = "coordinated_engage" if intruder_in_range else "calm_routine"
+			for rm_v: Variant in _scratch_camp_members:
+				var rm: Dictionary = rm_v as Dictionary
+				fb_orders.append({
+					"actor_id": str(rm["actor_id"]),
+					"role": str(rm["role"]),
+					"intent": "point_and_taunt" if intruder_in_range else "patrol",
+					"order_kind": "flank_pincer_slot" if intruder_in_range else "camp_routine_idle",
+					"target_pos": _vec3_to_arr(player_pos) if intruder_in_range else rm["pos"],
+					"formation_slot_index": null,
+					"support_target_actor_id": null,
+					"species_clip": "run" if intruder_in_range else "prowl",
+					"reason": "gdscript_minimal_fallback",
+				})
+			decision = {
+				"ok": true,
+				"backend": "gdscript_minimal_fallback",
+				"camp_id": camp_id,
+				"lair_tier": lair_tier,
+				"camp_state": next_st,
+				"member_orders": fb_orders,
+				"relay_alarm_to_camps": [],
+				"spawn_burrow_reinforcements": 0,
+				"formation_kind": "flank_pincer" if intruder_in_range else "camp_routine",
+				"raid_pressure_delta": 0.25 if intruder_in_range else 0.0,
+			}
+			_camp_coord_stats["fallback_calls"] = int(_camp_coord_stats["fallback_calls"]) + 1
+
+		meta["state"] = str(decision.get("camp_state", camp_state))
+		meta["formation_kind"] = str(decision.get("formation_kind", "camp_routine"))
+		meta["last_decision"] = decision
+		_camp_runtime_meta[camp_id] = meta
+		decisions_by_camp[camp_id] = decision
+		camps_evaluated += 1
+
+		# Relay alarm to neighboring camps if instructed by Rust coordinator
+		for relay_cid_v: Variant in (decision.get("relay_alarm_to_camps", []) as Array):
+			var relay_cid: String = str(relay_cid_v)
+			if _camp_runtime_meta.has(relay_cid):
+				var r_meta: Dictionary = _camp_runtime_meta[relay_cid] as Dictionary
+				if str(r_meta.get("state", "calm_routine")) == "calm_routine":
+					r_meta["state"] = "horn_alarm_rally"
+
+		for ord_v: Variant in (decision.get("member_orders", []) as Array):
+			if not (ord_v is Dictionary):
+				continue
+			var ord: Dictionary = ord_v as Dictionary
+			var aid: String = str(ord.get("actor_id", ""))
+			if not member_by_id.has(aid):
+				continue
+			var m_rec: Dictionary = member_by_id[aid] as Dictionary
+			var tgt_raw: Vector3 = _vec3_from_variant(ord.get("target_pos", m_rec.get("world_pos", center)))
+			tgt_raw.y = sample_ground_y(tgt_raw.x, tgt_raw.z, tgt_raw.y, has_ground_sampler())
+			m_rec["camp_state"] = str(decision.get("camp_state", camp_state))
+			m_rec["camp_order_kind"] = str(ord.get("order_kind", ""))
+			m_rec["camp_order_intent"] = str(ord.get("intent", "patrol"))
+			m_rec["camp_order_target_pos"] = tgt_raw
+			m_rec["camp_formation_slot_index"] = ord.get("formation_slot_index", null)
+			m_rec["camp_order_clip"] = str(ord.get("species_clip", "prowl"))
+			m_rec["tactical_order"] = str(ord.get("order_kind", ""))
+			m_rec["camp_order_ttl_s"] = cadence_s * 1.35
+			orders_applied += 1
+
+	_camp_coord_stats["evaluations"] = int(_camp_coord_stats["evaluations"]) + 1
+	_camp_coord_stats["orders_applied"] = int(_camp_coord_stats["orders_applied"]) + orders_applied
+	_camp_coord_stats["camps_active"] = camps_evaluated
+	return {
+		"ok": true,
+		"camps_evaluated": camps_evaluated,
+		"orders_applied": orders_applied,
+		"decisions": decisions_by_camp,
+	}
 
 
 func interact_nearest(player_pos: Vector3, forward: Vector3, max_dist: float = 4.0) -> Dictionary:
@@ -3847,9 +4690,19 @@ func _resolve_elemental_reaction(c: Dictionary, incoming: String) -> Dictionary:
 
 
 func _kill_creature(c: Dictionary) -> Dictionary:
+	var tuning: Dictionary = get_ecology_tuning()
+	var corpse_s: float = maxf(0.0, float(c.get("corpse_despawn_s", tuning.get("corpse_despawn_s", 25.0))))
+	var respawn_cd_s: float = maxf(0.0, float(c.get("respawn_cooldown_s", tuning.get("default_respawn_cooldown_s", 90.0))))
 	c["alive"] = false
 	c["hp"] = 0.0
 	c["active_primitive"] = "death"
+	c["death_clock_s"] = _sim_clock
+	c["corpse_decay_remaining_s"] = corpse_s
+	c["respawn_cooldown_remaining_s"] = respawn_cd_s
+	c["corpse_decayed"] = false
+	if not c.has("respawn_eligible"):
+		c["respawn_eligible"] = str(c.get("id", "")) != "hunt_contract_target"
+	_respawn_stats["kills"] = int(_respawn_stats["kills"]) + 1
 	var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
 	if anim != null and is_instance_valid(anim):
 		anim.transition_to_cue({
@@ -3999,6 +4852,8 @@ func _spawn_creature(
 	var cid: String = str(spec.get("id", "creature_0"))
 	var entry_id: String = AssetIds.resolve_canonical_asset_id(str(spec.get("entry_id", "cfam_wolf_grey_pack")))
 	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
+	if has_ground_sampler() and not bool(spec.get("preserve_exact_pos", false)) and cid != "hunt_contract_target":
+		pos = resolve_habitat_position(pos, spec, true)
 	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
 	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
 
@@ -4139,12 +4994,38 @@ func _spawn_creature(
 		"_cloth_rigs": [],
 		"_macro_shadow_meshes": [],
 	}
+	var tuning_spawn: Dictionary = get_ecology_tuning()
 	rec["clade"] = classify_creature_clade(rec)
 	rec["camp_id"] = str(spec.get("camp_id", ""))
 	rec["camp_role"] = str(spec.get("camp_role", ""))
 	rec["lair_tier"] = str(spec.get("lair_tier", ""))
 	rec["danger_tier"] = int(spec.get("danger_tier", 1))
+	rec["biome_id"] = str(spec.get("biome_id", ""))
+	rec["sub_biome_id"] = str(spec.get("sub_biome_id", ""))
+	rec["belt_id"] = str(spec.get("belt_id", spec.get("zone", "")))
+	rec["habitat_domain"] = str(spec.get("habitat_domain", resolve_creature_habitat_domain(spec)))
+	rec["time_window"] = str(spec.get("time_window", "nocturnal" if bool(spec.get("nocturnal", false)) else "any"))
+	rec["weather_affinity"] = str(spec.get("weather_affinity", "any"))
+	rec["respawn_cooldown_s"] = float(spec.get("respawn_cooldown_s", tuning_spawn.get("default_respawn_cooldown_s", 90.0)))
+	rec["corpse_despawn_s"] = float(spec.get("corpse_despawn_s", tuning_spawn.get("corpse_despawn_s", 25.0)))
+	rec["respawn_eligible"] = bool(spec.get("respawn_eligible", cid != "hunt_contract_target"))
+	rec["respawn_generation"] = int(spec.get("respawn_generation", 0))
+	rec["was_streamed"] = bool(spec.get("was_streamed", false))
+	rec["cell_key"] = str(spec.get("cell_key", ""))
+	rec["cell_seed"] = int(spec.get("cell_seed", 0))
+	rec["camp_order_ttl_s"] = 0.0
+	if spec.has("flight_altitude_m"):
+		rec["flight_altitude_m"] = float(spec["flight_altitude_m"])
+	if spec.has("swim_depth_m"):
+		rec["swim_depth_m"] = float(spec["swim_depth_m"])
+	if spec.has("_camp_meta_ref"):
+		rec["_camp_meta_ref"] = spec["_camp_meta_ref"]
+	if spec.has("_camp_member_spec"):
+		rec["_camp_member_spec"] = spec["_camp_member_spec"]
+	rec["ecology_guild"] = classify_creature_ecology_guild(rec)
 	node.set_meta("clade", str(rec["clade"]))
+	node.set_meta("ecology_guild", str(rec["ecology_guild"]))
+	node.set_meta("habitat_domain", str(rec["habitat_domain"]))
 	node.set_meta("is_commander", bool(rec["is_commander"]))
 	node.set_meta("evolved", false)
 	if not str(rec["camp_id"]).is_empty():
@@ -4636,8 +5517,9 @@ func _vec3_list_to_arr(raw: Variant) -> Array:
 func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dictionary:
 	var dt: float = clampf(delta, 0.001, 0.25)
 	_guild_tick_seq += 1
-	var visual_pass_filter: bool = bool(stimuli.get("_visual_pass_filter", false))
+	var called_from_step_visuals: bool = bool(stimuli.get("_called_from_step_visuals", false))
 	var filter_ids: Array = stimuli.get("actor_ids", []) as Array if stimuli.get("actor_ids", null) is Array else []
+	var stim_player_pos: Vector3 = _vec3_from_variant(stimuli.get("player_pos", Vector3(100.0, 0.0, 100.0)))
 
 	var guild_counts: Dictionary = {}
 	var eligible: Array[Dictionary] = []
@@ -4654,19 +5536,17 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		var c_node: Node3D = c.get("node", null) as Node3D
 		if c_node == null or not is_instance_valid(c_node):
 			continue
-		var guild_id: String = classify_creature_ecology_guild(c)
-		if visual_pass_filter:
-			var is_explicit: bool = bool(c.get("guild_ai_enabled", false))
-			var is_specialized: bool = guild_id in [
-				"fish_school_flock",
-				"dog_companion_life",
-				"cat_playful_stalk",
-				"spider_web_ambush",
-				"insect_forage_swarm",
-				"amphibian_chorus_ambush",
-			]
-			if not is_explicit and not is_specialized:
+		if called_from_step_visuals:
+			if not bool(c.get("_ai_stepped_this_frame", true)):
 				continue
+			if bool(c.get("in_combat", false)) or float(c.get("camp_order_ttl_s", 0.0)) > 0.0:
+				continue
+			if str(c.get("disposition", "passive")) == "hostile":
+				var atk_r: float = float(c.get("attack_range", 2.6))
+				var dp_xz: float = Vector2(stim_player_pos.x - c_node.position.x, stim_player_pos.z - c_node.position.z).length()
+				if dp_xz <= atk_r:
+					continue
+		var guild_id: String = classify_creature_ecology_guild(c)
 		guild_counts[guild_id] = int(guild_counts.get(guild_id, 0)) + 1
 		eligible.append(c)
 
@@ -4784,16 +5664,34 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 		var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
 		var roam_r: float = float(c.get("roam_radius", 16.0))
 		var next_pos: Vector3 = cur_pos + smooth_vel * dt
-		if guild_id != "avian_flock_perch" and guild_id != "fish_school_flock":
-			next_pos.y = home_pos.y
 		var off_xz := Vector2(next_pos.x - home_pos.x, next_pos.z - home_pos.z)
 		var max_leash: float = maxf(roam_r * 2.4, 24.0)
 		if guild_id != "dog_companion_life" and off_xz.length() > max_leash:
 			off_xz = off_xz.normalized() * max_leash
 			next_pos.x = home_pos.x + off_xz.x
 			next_pos.z = home_pos.z + off_xz.y
+		var dom_g: String = resolve_creature_habitat_domain(c)
+		if dom_g == "air" or guild_id == "avian_flock_perch":
+			if has_ground_sampler():
+				var gy_a: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, true)
+				if state_id == "perch_peck":
+					next_pos.y = gy_a + 0.15
+				else:
+					var alt_a: float = float(c.get("flight_altitude_m", get_ecology_tuning().get("default_flight_altitude_m", 4.2)))
+					next_pos.y = maxf(next_pos.y, gy_a + 0.5) if absf(smooth_vel.y) >= 0.05 else (gy_a + alt_a)
+		elif dom_g == "water" or guild_id == "fish_school_flock":
+			if has_ground_sampler() or water_surface_sampler.is_valid():
+				var bed_y: float = sample_ground_y(next_pos.x, next_pos.z, home_pos.y - 2.0, true)
+				var surf_y: float = sample_water_surface_y(next_pos.x, next_pos.z, float(get_ecology_tuning().get("default_water_surface_y_m", 0.0)))
+				var min_y: float = bed_y + 0.25
+				var max_y: float = surf_y - 0.25
+				next_pos.y = clampf(next_pos.y, min_y, max_y) if min_y <= max_y else max_y
+		else:
+			next_pos.y = sample_ground_y(next_pos.x, next_pos.z, home_pos.y, has_ground_sampler())
 		c["world_pos"] = next_pos
 		c_node.position = next_pos
+
+		_guild_step_counts[guild_id] = int(_guild_step_counts.get(guild_id, 0)) + 1
 
 		var face_vec: Vector3 = Vector3(smooth_vel.x, 0.0, smooth_vel.z)
 		if face_vec.length_squared() < 0.04:
@@ -4831,7 +5729,7 @@ func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dic
 				}, 0.16)
 			anim.set("_base_root_pos", next_pos)
 			anim.set("_base_root_rot", Vector3(0.0, c_node.rotation.y, 0.0))
-			if not visual_pass_filter:
+			if not called_from_step_visuals:
 				anim.step_animation(dt)
 				_harvest_animator_vfx_events(c, anim, next_pos, c_node.rotation.y)
 
