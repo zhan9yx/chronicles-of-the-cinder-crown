@@ -901,6 +901,14 @@ static var _ecology_spawn_pools_doc: Dictionary = {}
 static var _ecology_macro_pools_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_danger_tier_weights_loaded = false
+	_danger_tier_weights_cache.clear()
+	_ecology_spawn_pools_loaded = false
+	_ecology_spawn_pools_doc.clear()
+	_ecology_macro_pools_cache.clear()
+
+
 ## All 13 continental biome belts from world_atlas_v1.json plus coastal Freeport bay.
 const BIOME_BELT_SPECS: Array[Dictionary] = [
 	{"id": "red_mesa", "name_zh": "赤岩台地", "biome_id": "terracotta_canyon", "center": Vector3(-3862.0, 108.0, -1465.0), "width_m": 1400.0},

@@ -20,6 +20,10 @@ const DEFAULT_CATALOG_RES_PATH := "res://data/full_catalog_registry.json"
 static var _catalog_index_cache: Dictionary = {}
 
 
+static func clear_static_cache() -> void:
+	_catalog_index_cache.clear()
+
+
 static func _resolve_repo_path(rel_or_abs: String) -> String:
 	if rel_or_abs.begins_with("res://") or rel_or_abs.begins_with("user://"):
 		return ProjectSettings.globalize_path(rel_or_abs).simplify_path()

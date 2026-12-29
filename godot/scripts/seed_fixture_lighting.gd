@@ -77,7 +77,7 @@ const TIER_POLICY := {
 		"visual_cap": 44,
 		"omni_distance": 64.0,
 		"visual_distance": 76.0,
-		"shadow_cap": 3,
+		"shadow_cap": 2,
 		"shadow_distance": 24.0,
 	},
 	"Ultra": {

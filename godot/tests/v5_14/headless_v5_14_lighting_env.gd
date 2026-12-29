@@ -407,7 +407,7 @@ func _test_3_district_fixture_hierarchy_and_dedup() -> void:
 	_expect(rej_empty_id == 0, "Rejects registration with empty entry_id")
 
 	# Sweep all 4 quality tiers at night
-	var expected_shadow_caps := {"Low": 0, "Medium": 1, "High": 3, "Ultra": 4}
+	var expected_shadow_caps := {"Low": 0, "Medium": 1, "High": 2, "Ultra": 4}
 	for tier_name: String in SeedQualityProfile.QUALITY_TIERS:
 		pool.call("apply_condition", "night", Vector3.ZERO, tier_name)
 		var audit: Dictionary = DiagnosticsScript.audit_fixture_hierarchy(pool, vp, tier_name)

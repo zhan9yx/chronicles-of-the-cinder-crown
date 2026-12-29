@@ -3974,6 +3974,11 @@ static func set_expansion_catalog_service(service: RefCounted) -> void:
 
 
 static func clear_static_cache() -> void:
+	_secondary_towns_cache.clear()
+	_catalog_bounds_loaded = false
+	_catalog_bounds_cache.clear()
+	_world_tags_cache.clear()
+	_block_templates_cache.clear()
 	_expansion_catalog_service = null
 	_sub_biome_4layer_rules_cache.clear()
 	LayoutTemplateLibrary.release()

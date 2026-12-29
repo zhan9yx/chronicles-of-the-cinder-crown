@@ -179,6 +179,11 @@ static var _display_font_cache: SystemFont = null
 static var _copy_font_cache: SystemFont = null
 
 
+static func clear_static_cache() -> void:
+	_display_font_cache = null
+	_copy_font_cache = null
+
+
 static func _filter_freetype_safe_names(preferred: PackedStringArray) -> PackedStringArray:
 	var safe := PackedStringArray()
 	for font_name: String in preferred:

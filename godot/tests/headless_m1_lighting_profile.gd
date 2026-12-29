@@ -9,9 +9,10 @@ extends SceneTree
 ## 1. 100% readback parity across all 4 tiers (Low / Medium / High / Ultra) between
 ##    SeedQualityProfile, SeedVisualBudget, SeedPerfTelemetryV2, and SeedLightingFrame
 ##    (including live DirectionalLight3D, WorldEnvironment, and Viewport readback).
-## 2. High tier RTX 4060 1080p60 target contract (AgX tonemapper, 4096 4-split 200m
-##    shadows, 0.65m micro-voxel SSAO, medium SSIL, SSR max_steps=48, SDFGI off +
-##    candidate_4cascade 0.25m safe-skip on headless/compatibility, weather-driven fog).
+## 2. High tier RTX 4060 1080p60 target contract (AgX tonemapper, 2048 2-split 135m
+##    shadows, 0.55m micro-voxel SSAO, SSIL off on High / high on Ultra, SSR max_steps=28
+##    on High / 48 on Ultra, SDFGI off + candidate_4cascade 0.25m safe-skip on headless/compat)
+##    plus Ultra showcase contract (4096 4-split 320m shadows, 0.60m SSAO, SSIL on).
 ## 3. Mutually exclusive temporal AA contract (native -> TAA + screen_space_aa DISABLED;
 ##    scaled -> FSR2 + use_taa false + screen_space_aa DISABLED; NEVER double temporal AA).
 ## 4. All 6 independent all-conditions lighting presets (`dawn_clear`, `noon_clear`,
@@ -214,6 +215,7 @@ func _test_2_high_tier_contract_and_sdfgi_ablation() -> void:
 	var world_env: WorldEnvironment = rig["world_env"] as WorldEnvironment
 
 	var high_p: Dictionary = SeedQualityProfile.get_profile("High")
+	var ultra_p: Dictionary = SeedQualityProfile.get_profile("Ultra")
 
 	# Tonemapper: AgX (fallback Filmic if engine enum differs)
 	var pref_tm: int = SeedQualityProfile.get_preferred_tonemap_mode()
@@ -223,23 +225,30 @@ func _test_2_high_tier_contract_and_sdfgi_ablation() -> void:
 	else:
 		_expect(pref_tm == Environment.TONE_MAPPER_FILMIC, "Fallback selects Environment.TONE_MAPPER_FILMIC")
 
-	# Directional shadow: 4096, 4 splits, 200m (inside 180..220m range)
-	_expect(int(high_p["directional_shadow_size"]) == 4096, "High directional_shadow_size == 4096")
-	_expect(int(high_p["directional_shadow_splits"]) == 4, "High directional_shadow_splits == 4")
+	# Directional shadow: High RTX 4060 1080p60 (2048, 2 splits, 135m); Ultra full showcase (4096, 4 splits, 320m)
+	_expect(int(high_p["directional_shadow_size"]) == 2048, "High directional_shadow_size == 2048")
+	_expect(int(high_p["directional_shadow_splits"]) == 2, "High directional_shadow_splits == 2")
 	var high_sh_dist: float = float(high_p["directional_shadow_max_distance_m"])
-	_expect(absf(high_sh_dist - 200.0) < 0.01 and high_sh_dist >= 180.0 and high_sh_dist <= 220.0, "High shadow max_distance == 200.0m in [180, 220]m")
+	_expect(absf(high_sh_dist - 135.0) < 0.01 and high_sh_dist >= 120.0 and high_sh_dist <= 160.0, "High shadow max_distance == 135.0m in [120, 160]m")
+	_expect(int(ultra_p["directional_shadow_size"]) == 4096, "Ultra directional_shadow_size == 4096")
+	_expect(int(ultra_p["directional_shadow_splits"]) == 4, "Ultra directional_shadow_splits == 4")
+	_expect(absf(float(ultra_p["directional_shadow_max_distance_m"]) - 320.0) < 0.01, "Ultra shadow max_distance == 320.0m")
 
-	# SSAO: tight PEEPER micro-voxel contact radius from SeedWorldgenConfig in [0.5, 0.9]
+	# SSAO: tight micro-voxel contact radius (High 0.55m for RTX 4060 1080p60; Ultra 0.60m from lighting_peeper SSOT)
 	_expect(bool(high_p["ssao_enabled"]), "High SSAO enabled")
 	var ssao_r: float = float(high_p["ssao_radius"])
-	var expected_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
-	_expect(absf(ssao_r - expected_ssao_r) < 0.005 and ssao_r >= 0.5 and ssao_r <= 0.9, "High SSAO radius == %.2fm in [0.5, 0.9]m (got %.3f)" % [expected_ssao_r, ssao_r])
+	_expect(absf(ssao_r - 0.55) < 0.005 and ssao_r >= 0.5 and ssao_r <= 0.9, "High SSAO radius == 0.55m in [0.5, 0.9]m (got %.3f)" % ssao_r)
+	var ultra_ssao_r: float = float(ultra_p["ssao_radius"])
+	var expected_ultra_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
+	_expect(absf(ultra_ssao_r - expected_ultra_ssao_r) < 0.005 and ultra_ssao_r >= 0.5 and ultra_ssao_r <= 0.9, "Ultra SSAO radius == %.2fm in [0.5, 0.9]m (got %.3f)" % [expected_ultra_ssao_r, ultra_ssao_r])
 
-	# SSIL: enabled (medium quality)
-	_expect(bool(high_p["ssil_enabled"]) and str(high_p["ssil_mode"]) == "medium", "High SSIL enabled at medium quality")
+	# SSIL: off on High for RTX 4060 1080p60 budget; enabled on Ultra showcase tier
+	_expect(not bool(high_p["ssil_enabled"]) and str(high_p["ssil_mode"]) == "off", "High disables SSIL for RTX 4060 1080p60 budget")
+	_expect(bool(ultra_p["ssil_enabled"]) and str(ultra_p["ssil_mode"]) == "high", "Ultra enables SSIL at high quality")
 
-	# SSR: enabled (max_steps = 48)
-	_expect(bool(high_p["ssr_enabled"]) and int(high_p["ssr_max_steps"]) == 48, "High SSR enabled with max_steps == 48")
+	# SSR: enabled (High max_steps = 28 for RTX 4060 1080p60; Ultra max_steps = 48)
+	_expect(bool(high_p["ssr_enabled"]) and int(high_p["ssr_max_steps"]) == 28, "High SSR enabled with max_steps == 28")
+	_expect(bool(ultra_p["ssr_enabled"]) and int(ultra_p["ssr_max_steps"]) == 48, "Ultra SSR enabled with max_steps == 48")
 
 	# SDFGI: off by default, candidate_4cascade config exposes 4 cascades, 0.25m, occlusion enabled
 	_expect(str(high_p["sdfgi_mode"]) == "off" and not bool(high_p["sdfgi_enabled"]), "High SDFGI defaults to off")

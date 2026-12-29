@@ -199,6 +199,10 @@ var _interior_root: Node3D = null
 
 static var _shared_rules_index_cache: Dictionary = {}
 
+
+static func clear_static_cache() -> void:
+	_shared_rules_index_cache.clear()
+
 var _prototype_cache: Dictionary = {}
 var _cell_solve_cache: Dictionary = {}
 var _cell_merged_mesh_cache: Dictionary = {}

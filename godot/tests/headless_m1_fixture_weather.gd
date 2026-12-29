@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path godot --script res://tests/headless_m1_fixture_weather.gd
 ##
 ## Verifies:
-##   1. Selective local shadow budget (Low=0, Medium=1, High=3, Ultra=4) + hysteresis
+##   1. Selective local shadow budget (Low=0, Medium=1, High=2, Ultra=4) + hysteresis
 ##      + twin-arm same-prop deduplication + dual-paraboloid budget discipline.
 ##   2. Weather/time-scaled volumetric fog energy (0.65..1.10 when active, 0.0 in clear day)
 ##      and window/shopfront/lantern emissive curves across all 6 canonical conditions.
@@ -149,8 +149,8 @@ func _test_shadow_budget_and_hysteresis() -> void:
 	var paper_sock: Array[Dictionary] = [_make_socket("paper", Vector3(0.0, 2.0, 0.0), "paper_lantern", 1.0, 6.0)]
 	pool.register_fixture(street, "paper_row", "paper_00", Transform3D(Basis.IDENTITY, Vector3(0.2, 0.0, 0.2)), paper_sock, "city")
 
-	# Verify strict tier shadow caps: Low=0, Medium=1, High=3, Ultra=4
-	var expected_caps := {"Low": 0, "Medium": 1, "High": 3, "Ultra": 4}
+	# Verify strict tier shadow caps: Low=0, Medium=1, High=2, Ultra=4 (matching SeedQualityProfile)
+	var expected_caps := {"Low": 0, "Medium": 1, "High": 2, "Ultra": 4}
 	for tier_name: String in ["Low", "Medium", "High", "Ultra"]:
 		pool.update_viewer(Vector3.ZERO, tier_name, -14.0)
 		var st: Dictionary = pool.get_stats()

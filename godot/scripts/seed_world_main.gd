@@ -76,6 +76,12 @@ const MicroLandscapeRuntimeScript = preload("res://scripts/seed_micro_landscape_
 const ReliefSkylineScript = preload("res://scripts/seed_relief_skyline.gd")
 const CreatureAnimatorScript = preload("res://scripts/creature_animator.gd")
 const HabitatRenderer = preload("res://scripts/seed_habitat_renderer.gd")
+const PropDresserScript = preload("res://scripts/seed_prop_dresser.gd")
+const CapitalMasterplanLoaderScript = preload("res://scripts/v5_capital_masterplan_loader.gd")
+const NpcEcologyRuntimeScript = preload("res://scripts/seed_npc_ecology_runtime.gd")
+const EcotoneLayoutScript = preload("res://scripts/seed_ecotone_layout.gd")
+const SurfacePatchStreamerScript = preload("res://scripts/seed_surface_patch_streamer.gd")
+const FreeportPlayerThemeScript = preload("res://scripts/player_ui/freeport_player_theme.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -1389,15 +1395,13 @@ static func _release_all_static_caches() -> void:
 	MicroLandscapeRuntimeScript.clear_static_cache()
 	ReliefSkylineScript.clear_static_cache()
 	CreatureAnimatorScript.clear_static_cache()
-	var habitat_script: Script = HabitatRenderer
-	if habitat_script != null:
-		if habitat_script.has_method(&"clear_static_cache"):
-			habitat_script.call(&"clear_static_cache")
-		else:
-			for _m: Dictionary in habitat_script.get_script_method_list():
-				if str(_m.get("name", "")) == "clear_static_cache":
-					habitat_script.call(&"clear_static_cache")
-					break
+	HabitatRenderer.clear_static_cache()
+	PropDresserScript.clear_static_cache()
+	CapitalMasterplanLoaderScript.clear_static_cache()
+	NpcEcologyRuntimeScript.clear_static_cache()
+	EcotoneLayoutScript.clear_static_cache()
+	SurfacePatchStreamerScript.clear_static_cache()
+	FreeportPlayerThemeScript.clear_static_cache()
 
 
 func _input(event: InputEvent) -> void:

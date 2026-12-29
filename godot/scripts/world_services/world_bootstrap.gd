@@ -1226,10 +1226,16 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			init_catalog_spawner_registry()
 		"npc_ecology_populate":
 			init_npc_ecology_phase(_boot_deferred_world_layout)
-			if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
-				w._hydrator.call("trim_non_static_lru")
-			if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-				w._hydrator.call("trim_lru_to", 144, false)
+			SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
+			if w._hydrator != null:
+				if w._hydrator.has_method("set_lru_capacity"):
+					w._hydrator.call("set_lru_capacity", 32)
+				if w._hydrator.has_method("set_lru_vram_budget_mb"):
+					w._hydrator.call("set_lru_vram_budget_mb", 96.0)
+				if w._hydrator.has_method("trim_non_static_lru"):
+					w._hydrator.call("trim_non_static_lru")
+				if w._hydrator.has_method("trim_lru_to"):
+					w._hydrator.call("trim_lru_to", 32, false)
 		"track_b6_audio":
 			var mb6: Dictionary = start_boot_phase()
 			w.call("_init_track_b6_audio_director")
@@ -1436,10 +1442,16 @@ func init_world_and_ecology() -> void:
 	if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
 		w._hydrator.call("clear_prepared_visuals")
 	init_npc_ecology_phase(world_layout)
-	if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
-		w._hydrator.call("trim_non_static_lru")
-	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-		w._hydrator.call("trim_lru_to", 144, false)
+	SeedAssetHydrator.set_shared_static_caps(48, 128 * SeedAssetHydrator.BYTES_PER_MIB)
+	if w._hydrator != null:
+		if w._hydrator.has_method("set_lru_capacity"):
+			w._hydrator.call("set_lru_capacity", 32)
+		if w._hydrator.has_method("set_lru_vram_budget_mb"):
+			w._hydrator.call("set_lru_vram_budget_mb", 96.0)
+		if w._hydrator.has_method("trim_non_static_lru"):
+			w._hydrator.call("trim_non_static_lru")
+		if w._hydrator.has_method("trim_lru_to"):
+			w._hydrator.call("trim_lru_to", 32, false)
 
 	# Dynamic binding to Track B6-B9 converged living-world runtimes
 	var m_b69: Dictionary = start_boot_phase()

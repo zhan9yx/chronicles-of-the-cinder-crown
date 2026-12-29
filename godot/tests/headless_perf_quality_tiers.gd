@@ -22,8 +22,9 @@ extends SceneTree
 ##   5. SeedSunshineCloudsBridge caps High <= 96 steps (lighting <= 12, scale >= 2)
 ##      and Ultra <= 140 steps (lighting <= 16, scale >= 2).
 ##   6. Flagship hall FocalDaisLight routes through SeedFixtureLighting global
-##      shadow-caster budget (Low=0, Med<=1, High<=3, Ultra<=4), disables shadows
-##      out of range or when outranked, and auto-registers on tree entry.
+##      shadow-caster budget (Low=0, Med<=1, High<=2, Ultra<=4) with strict parity
+##      against SeedQualityProfile.fixture_shadow_lights_max across all 4 tiers,
+##      disables shadows out of range or when outranked, and auto-registers on tree entry.
 ##   7. Strict orphan_delta == 0 and root_delta == 0 after full teardown.
 
 const FixtureLightingScript: Script = preload("res://scripts/seed_fixture_lighting.gd")
@@ -81,9 +82,17 @@ func _run() -> void:
 
 
 func _test_1_quality_tiers_and_rtx4060_guardrails() -> void:
-	# 1. All 4 tiers enforce msaa_3d == 0 when use_taa == true & zero double temporal AA
+	# 1. All 4 tiers enforce msaa_3d == 0 when use_taa == true, zero double temporal AA,
+	#    and strict SeedFixtureLighting.TIER_POLICY shadow_cap parity with SeedQualityProfile
 	for tier: String in SeedQualityProfile.QUALITY_TIERS:
 		var prof: Dictionary = SeedQualityProfile.get_profile(tier)
+		var fl_tier: Dictionary = FixtureLightingScript.TIER_POLICY[tier] as Dictionary
+		_expect(
+			int(fl_tier["shadow_cap"]) == int(prof["fixture_shadow_lights_max"]),
+			"Tier %s SeedFixtureLighting.TIER_POLICY shadow_cap (%d) == SeedQualityProfile fixture_shadow_lights_max (%d)" % [
+				tier, int(fl_tier["shadow_cap"]), int(prof["fixture_shadow_lights_max"])
+			]
+		)
 		if bool(prof["use_taa"]):
 			_expect(int(prof["msaa_3d"]) == 0, "Tier %s enforces msaa_3d == 0 when use_taa == true (got %d)" % [tier, int(prof["msaa_3d"])])
 			_expect(int(prof["screen_space_aa"]) == 0, "Tier %s disables FXAA when use_taa == true" % tier)

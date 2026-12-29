@@ -304,7 +304,7 @@ func _run_quality_tier_persistence_check() -> void:
 	var is_headless_dummy: bool = DisplayServer.get_name().to_lower() == "headless"
 	var expected_specs: Dictionary = {
 		"Low": {
-			"shadow_dist": 110.0,
+			"shadow_dist": 80.0,
 			"shadow_size": 1024,
 			"shadow_blend_splits": false,
 			"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
@@ -317,12 +317,12 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": false,
 		},
 		"Medium": {
-			"shadow_dist": 150.0,
+			"shadow_dist": 110.0,
 			"shadow_size": 2048,
-			"shadow_blend_splits": true,
+			"shadow_blend_splits": false,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 			"vf_enabled": true,
-			"vf_length": 128.0,
+			"vf_length": 96.0,
 			"ssao": true,
 			"ssil": false,
 			"sdfgi": false,
@@ -330,14 +330,14 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": true,
 		},
 		"High": {
-			"shadow_dist": 200.0,
-			"shadow_size": 4096,
-			"shadow_blend_splits": true,
-			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
+			"shadow_dist": 135.0,
+			"shadow_size": 2048,
+			"shadow_blend_splits": false,
+			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 			"vf_enabled": true,
-			"vf_length": 192.0,
+			"vf_length": 128.0,
 			"ssao": true,
-			"ssil": true,
+			"ssil": false,
 			"sdfgi": false,
 			"ssr": true,
 			"glow": true,
@@ -381,9 +381,11 @@ func _run_quality_tier_persistence_check() -> void:
 		_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s ssr_enabled == %s" % [tier_name, str(spec["ssr"])])
 		_expect(env.glow_enabled == bool(spec["glow"]), "Tier %s glow_enabled == %s" % [tier_name, str(spec["glow"])])
 		if tier_name == "High":
-			var exp_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
-			_expect(absf(env.ssao_radius - exp_ssao_r) < 0.01 and env.ssao_intensity >= 1.50 and env.ssao_intensity <= 2.10, "High tier micro-voxel contact SSAO radius=%.2f intensity in [1.50, 2.10] (got r=%.3f i=%.3f)" % [exp_ssao_r, env.ssao_radius, env.ssao_intensity])
+			_expect(absf(env.ssao_radius - 0.55) < 0.01 and env.ssao_intensity >= 1.50 and env.ssao_intensity <= 2.10, "High tier micro-voxel contact SSAO radius=0.55 intensity in [1.50, 2.10] (got r=%.3f i=%.3f)" % [env.ssao_radius, env.ssao_intensity])
 			_expect(env.volumetric_fog_density <= 0.0032, "High tier volumetric_fog_density <= 0.0032 (got %.5f)" % env.volumetric_fog_density)
+		elif tier_name == "Ultra":
+			var exp_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
+			_expect(absf(env.ssao_radius - exp_ssao_r) < 0.01 and env.ssao_intensity >= 1.60 and env.ssao_intensity <= 2.20, "Ultra tier micro-voxel contact SSAO radius=%.2f intensity in [1.60, 2.20] (got r=%.3f i=%.3f)" % [exp_ssao_r, env.ssao_radius, env.ssao_intensity])
 
 		# Now hammer BOTH weather controllers across 8 subsequent weather ticks (including hardcoded "high" apply_frame!)
 		var weather_seq: Array[String] = ["Overcast", "Rain", "Storm", "Snow", "ValleyMist", "Clear", "Overcast", "Clear"]

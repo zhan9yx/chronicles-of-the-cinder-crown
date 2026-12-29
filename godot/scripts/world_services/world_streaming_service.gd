@@ -1667,6 +1667,7 @@ func _compact_v7_post_mount_staging() -> void:
 			_v7_site_solution["foundations"] = slim
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.has_method("compact_transient_packets"):
 		_city_composition_runtime.call("compact_transient_packets")
+	SeedMountainCity.clear_v6_asset_cache()
 
 
 func init_v5_micro_landscape_habitat(support_fn: Callable) -> void:
