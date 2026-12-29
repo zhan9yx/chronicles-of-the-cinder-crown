@@ -498,7 +498,7 @@
           "slot_role": "wing",
           "asset_id": "c7_homeb_lizardfolk_fen_dugout_landing",
           "fallback_asset_ids": [
-            "c10_cst_saltworker_thatch_shade"
+            "c7_homeb_lizardfolk_smokefish_bamboo_hut"
           ],
           "local_pos_xz": [
             9,
@@ -2116,7 +2116,7 @@
           "slot_role": "wing",
           "asset_id": "c10_rdw_highway_relay_pavilion",
           "fallback_asset_ids": [
-            "c10_frm_herb_stonegrid_bed"
+            "c7_town_market_stalls_t1"
           ],
           "local_pos_xz": [
             9,
@@ -2925,7 +2925,7 @@
           "slot_role": "wing",
           "asset_id": "c7_town_defense_palisade_t1",
           "fallback_asset_ids": [
-            "c11_mch_icehouse_pulley_hoist"
+            "c6_homeland_dwarf_ore_market_stall"
           ],
           "local_pos_xz": [
             9,
@@ -3734,7 +3734,7 @@
           "slot_role": "wing",
           "asset_id": "c7_town_quarry_t1",
           "fallback_asset_ids": [
-            "c10_alp_snowclad_granite_megalith"
+            "c7_homeb_giantkin_mossstone_sheepfold"
           ],
           "local_pos_xz": [
             9,
@@ -5357,7 +5357,7 @@
           "slot_role": "wing",
           "asset_id": "c8_str_fishmarket_boardwalk",
           "fallback_asset_ids": [
-            "c10_frm_irrigated_rice_paddy"
+            "c6_homeland_harbor_canvas_seafood_stall"
           ],
           "local_pos_xz": [
             9,
@@ -6169,7 +6169,7 @@
           "slot_role": "wing",
           "asset_id": "c1_lab_enclave_sunken_crown_cistern_ward",
           "fallback_asset_ids": [
-            "c10_udk_ruin_cliff_plank_catwalk"
+            "c6_homeland_dwarf_ore_market_stall"
           ],
           "local_pos_xz": [
             9,
@@ -8775,7 +8775,7 @@
         {
           "slot_id": "wing_east_shop",
           "slot_role": "wing",
-          "asset_id": "c10_frm_herb_stonegrid_bed",
+          "asset_id": "c1_rural_shanty_thatch_lean_to_hovel",
           "fallback_asset_ids": [
             "c10_rdw_highway_relay_pavilion"
           ],
@@ -8787,11 +8787,11 @@
           "yaw_deg": -90,
           "scale": 1,
           "footprint_xz_m": [
-            3.07,
-            2.98
+            9.44,
+            8.25
           ],
-          "height_m": 1.66,
-          "story_band": "prop_only",
+          "height_m": 7.69,
+          "story_band": "1_story",
           "clearance_m": 0.35
         },
         {
@@ -9064,7 +9064,7 @@
           "slot_role": "wing",
           "asset_id": "c10_rdw_highway_relay_pavilion",
           "fallback_asset_ids": [
-            "c10_frm_herb_stonegrid_bed"
+            "c1_rural_shanty_thatch_lean_to_hovel"
           ],
           "local_pos_xz": [
             12,

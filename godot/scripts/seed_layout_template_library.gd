@@ -525,17 +525,26 @@ static func instantiate_layout_spec(
 				"story_ok": bool(resolved.get("story_ok", false)),
 			})
 
-	# Transform settlement enclosure polygon into world XZ
+	# Transform settlement enclosure polygon and gate opening into world XZ
 	var enclosure_world_xz: Array[Vector2] = []
+	var gate_opening_world_xz: Variant = null
+	var gate_width_m: float = 0.0
 	var enc_v: Variant = tpl.get("enclosure", null)
 	if enc_v is Dictionary:
-		var poly_v: Variant = (enc_v as Dictionary).get("perimeter_polygon_local_xz", [])
+		var enc_d: Dictionary = enc_v as Dictionary
+		var poly_v: Variant = enc_d.get("perimeter_polygon_local_xz", [])
 		if poly_v is Array:
 			for pt_v: Variant in (poly_v as Array):
 				if pt_v is Array and (pt_v as Array).size() >= 2:
 					var pa: Array = pt_v as Array
 					var rp: Vector3 = rot_basis * Vector3(float(pa[0]), 0.0, float(pa[1]))
 					enclosure_world_xz.append(Vector2(origin.x + rp.x, origin.z + rp.z))
+		var gate_pt_v: Variant = enc_d.get("gate_opening_local_xz", null)
+		if gate_pt_v is Array and (gate_pt_v as Array).size() >= 2:
+			var ga: Array = gate_pt_v as Array
+			var rg: Vector3 = rot_basis * Vector3(float(ga[0]), 0.0, float(ga[1]))
+			gate_opening_world_xz = Vector2(origin.x + rg.x, origin.z + rg.z)
+		gate_width_m = float(enc_d.get("gate_width_m", 0.0))
 
 	# Transform monster lair patrol anchors into world space
 	var patrol_world: Array[Dictionary] = []
@@ -594,6 +603,8 @@ static func instantiate_layout_spec(
 		"yaw_rad": yaw_rad,
 		"placements": placements,
 		"enclosure_world_xz": enclosure_world_xz,
+		"gate_opening_world_xz": gate_opening_world_xz,
+		"gate_width_m": gate_width_m,
 		"patrol_anchors_world": patrol_world,
 		"loot_and_clue_sockets_world": sockets_world,
 		"missing_asset_ids": missing_assets,

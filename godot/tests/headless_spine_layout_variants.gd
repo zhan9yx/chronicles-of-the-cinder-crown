@@ -183,8 +183,13 @@ func _run() -> void:
 			"%s max_height_m %.2fm <= tier cap %.2fm" % [tid, float(tpl.get("max_height_m", 999.0)), tier_cap])
 		for slot_v: Variant in (tpl.get("slots", []) as Array):
 			var s: Dictionary = slot_v as Dictionary
+			var srole: String = str(s.get("slot_role", ""))
 			var aid: String = str(s.get("asset_id", ""))
 			var pool_e: Dictionary = LayoutLib.get_asset_pool_entry(aid)
+			if srole in ["anchor", "wing", "market_stall"]:
+				var cat: String = str(pool_e.get("category", ""))
+				_check(cat in ["building", "complex"],
+					"%s %s (%s) must be building/complex (got %s)" % [tid, srole, aid, cat])
 			var bh: float = (pool_e.get("boundsM", Vector3.ZERO) as Vector3).y
 			if tier == "hamlet":
 				max_hamlet_height = maxf(max_hamlet_height, bh)
@@ -291,6 +296,14 @@ func _run() -> void:
 		var placements: Array = inst.get("placements", []) as Array
 		_check(placements.size() >= 10, "instantiated settlement %s emits >= 10 slots (got %d)" % [tier, placements.size()])
 		_check((inst.get("enclosure_world_xz", []) as Array).size() >= 4, "instantiated settlement %s emits transformed enclosure" % tier)
+		var gate_world: Variant = inst.get("gate_opening_world_xz", null)
+		var gate_w: float = float(inst.get("gate_width_m", 0.0))
+		var enc_src: Dictionary = chosen.get("enclosure", {}) as Dictionary
+		var gl_arr: Array = enc_src.get("gate_opening_local_xz", [0.0, 0.0]) as Array
+		var exp_g3: Vector3 = Basis(Vector3.UP, oblique_yaw) * Vector3(float(gl_arr[0]), 0.0, float(gl_arr[1]))
+		var exp_g2 := Vector2(sample_origin.x + exp_g3.x, sample_origin.z + exp_g3.z)
+		_check(gate_world is Vector2 and (gate_world as Vector2).distance_to(exp_g2) < 0.01 and gate_w > 0.0,
+			"instantiated settlement %s emits transformed gate_opening_world_xz and gate_width_m=%.2fm" % [tier, gate_w])
 		var y_min: float = INF
 		var y_max: float = -INF
 		for pl_v: Variant in placements:
