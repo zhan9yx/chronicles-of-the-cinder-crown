@@ -1266,6 +1266,13 @@ function v7MixHex(a, b, t) {
   return (r << 16) | (g << 8) | bl;
 }
 
+function v7WarmSubsurfaceShade(hex, factor = 0.80) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * factor * 1.035)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * factor * 0.985)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * factor * 0.945)));
+  return (r << 16) | (g << 8) | b;
+}
+
 function v7Tone(hex, x, y, z, amp = 0.026) {
   const h = (v7Hash3(x, y, z) - 0.5) * 2.0 * amp;
   return v7ShadeHex(hex, 1.0 + h);
@@ -1809,13 +1816,48 @@ function buildV7NeckSegment(dims, pal, species = {}) {
   const g = v7MakeGrid(w, h, w, dims.handPitchM);
   const isDragon = species.draconicSnout === true;
   const isMyconid = species.mushroomCap === true;
+  // Scale-invariant warm subsurface sub-chin AO (~21% luma drop under jaw overhang,
+  // smoothly tapering to base skin & subtle sternocleidomastoid/clavicle contour at y=0)
+  const subChinDeep = v7WarmSubsurfaceShade(pal.skin, 0.77);
+  const neckClavicle = v7WarmSubsurfaceShade(pal.skin, 0.90);
+  const cx = w * 0.5;
   const skinCol = (x, y, z) => {
     if (isDragon && z >= w - 2 && x >= 1 && x <= w - 2) {
-      return y % 2 === 0 ? v7ShadeHex(pal.bellyPlate, 0.88) : pal.bellyPlate;
+      const base = y % 2 === 0 ? v7ShadeHex(pal.bellyPlate, 0.88) : pal.bellyPlate;
+      return y >= h - 3 ? v7ShadeHex(base, 0.86) : base;
     }
-    if (isDragon) return v7ScaleTone(pal.skin, pal.skinHi, pal.skinShade, x, y, z);
+    if (isDragon) {
+      const base = v7ScaleTone(pal.skin, pal.skinHi, pal.skinShade, x, y, z);
+      return y >= h - 3 ? v7WarmSubsurfaceShade(base, 0.84) : base;
+    }
     if (isMyconid && y === 0 && (x + z) % 2 === 0) return v7Tone(0x4F7A6C, x, y, z, 0.04);
-    return v7Tone(pal.skin, x, y, z, 0.018);
+
+    const ax = Math.abs(x + 0.5 - cx);
+    const isFront = z >= w - 2;
+    const isSide = ax >= cx - 1.15;
+    let col = pal.skin;
+
+    if (y >= h - 2) {
+      // Tucked directly beneath chin & mandible underside
+      col = subChinDeep;
+    } else if (y === h - 3) {
+      // Primary visible upper-neck collar directly below overhanging chin/jawline
+      const underChinOval = isFront && ax <= 1.85 ? 0.96 : (isSide ? 0.84 : 0.78);
+      col = v7MixHex(pal.skin, subChinDeep, underChinOval);
+    } else if (y === h - 4) {
+      // Mid-neck smooth anatomical taper + gentle cylindrical side wrap
+      const centerTaper = isFront && ax <= 1.65 ? 0.48 : (isSide ? 0.36 : 0.24);
+      col = v7MixHex(pal.skin, subChinDeep, centerTaper);
+    } else {
+      // Lower neck / clavicle base: sternocleidomastoid tendons stay at clean base skin,
+      // subtle warm hollow in center suprasternal notch & outer cylindrical sides
+      if (isFront && ax <= 0.95) {
+        col = v7MixHex(pal.skin, neckClavicle, 0.58);
+      } else if (isSide) {
+        col = v7MixHex(pal.skin, neckClavicle, 0.48);
+      }
+    }
+    return col;
   };
   const matFn = (x, y, z) => (isMyconid && y === 0 && (x + z) % 2 === 0 ? 'foliage' : 'skin_living');
   v7FillBox(g, 0, 0, 0, w - 1, h - 1, w - 1, skinCol, matFn);

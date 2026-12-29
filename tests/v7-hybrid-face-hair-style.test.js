@@ -35,6 +35,9 @@ import {
   FacialExpressionRig,
   OPTION3_EXPRESSION_STATES,
 } from '../src/engine/hybrid/FacialExpressionLayer3D.js';
+import {
+  buildV7HumanoidSegments,
+} from '../src/avatar/ReusableHumanoidAnatomyCore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -607,5 +610,63 @@ test('10. HUMANOID_V7_OPTION3_SPEC.md and data/asset_standards/humanoids.v1.json
     'curtain_wolf',
   ]) {
     assert.ok(specMd.includes(token), `HUMANOID_V7_OPTION3_SPEC.md missing expected token: ${token}`);
+  }
+});
+
+test('11. Anatomical sub-chin & upper-neck warm AO separates chin cleanly off neck across skin tones & all 8 face shapes', () => {
+  const luma = (hex) => {
+    const r = (hex >>> 16) & 255;
+    const g = (hex >>> 8) & 255;
+    const b = hex & 255;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const skinTones = ['#f4d3b8', '#e4b590', '#c68c63', '#6d432c'];
+  for (const toneHex of skinTones) {
+    const baseNum = parseInt(toneHex.slice(1), 16);
+    const derived = deriveHarmonizedFacialColors(toneHex, '#663c26');
+    const drop = 1 - luma(derived.subChinAo) / luma(baseNum);
+    assert.ok(drop >= 0.14 && drop <= 0.24, `${toneHex}: subChinAo luma drop ${(drop * 100).toFixed(1)}% outside 14-24%`);
+    const subR = (derived.subChinAo >>> 16) & 255;
+    const subB = derived.subChinAo & 255;
+    const baseR = (baseNum >>> 16) & 255;
+    const baseB = baseNum & 255;
+    assert.ok(subR / Math.max(1, subB) >= baseR / Math.max(1, baseB), `${toneHex}: subChinAo must stay warm (never cool grey)`);
+
+    // Verify V7 neck segment carries smooth warm sub-chin AO ramp from top (under chin) to collarbone (y=0)
+    const seg = buildV7HumanoidSegments({ gender: 'male', palette: { skin: baseNum } });
+    const ng = seg.segments.neck.grid;
+    const cx = Math.floor(ng.dimX * 0.5);
+    const frontZ = ng.dimZ - 1;
+    const topUnderChin = ng.get(cx, ng.dimY - 3, frontZ) & 0xffffff;
+    const midNeck = ng.get(cx, ng.dimY - 4, frontZ) & 0xffffff;
+    const baseTendon = ng.get(Math.min(ng.dimX - 2, cx + 1), 0, frontZ) & 0xffffff;
+    const upperDrop = 1 - luma(topUnderChin) / luma(baseNum);
+    assert.ok(upperDrop >= 0.14 && upperDrop <= 0.24, `${toneHex}: upper neck AO drop ${(upperDrop * 100).toFixed(1)}% outside 14-24%`);
+    assert.ok(luma(topUnderChin) < luma(midNeck), `${toneHex}: upper neck must be darker than mid neck`);
+    assert.ok(luma(midNeck) < luma(baseTendon), `${toneHex}: mid neck must taper lighter toward clavicle base`);
+  }
+
+  // Verify chin cleanly overhangs front neck by >= 2 micro-voxels (>= 2.5 cm) across ALL 8 face shapes
+  const maleBody = buildV7HumanoidSegments({ gender: 'male' });
+  const neckFrontZ = (maleBody.dims.vox.neckW * 0.5) * maleBody.dims.handPitchM;
+  const headOffsetZ = 0.008 * maleBody.dims.headPitchScale;
+  for (const f of OPTION3_FACE_SHAPES_8) {
+    const built = buildOption3HeadGrid({ faceShapeId: f.id, hairstyleId: 'clean_shaved', gender: 'male' });
+    let maxChinZ = -1;
+    const yChin = 8 + 1;
+    for (let x = 14; x <= 19; x += 1) {
+      for (let z = built.grid.dimZ - 1; z >= 18; z -= 1) {
+        if (built.grid.get(x, yChin, z) !== 0) {
+          if (z > maxChinZ) maxChinZ = z;
+          break;
+        }
+      }
+    }
+    const chinWorldZ = (maxChinZ + 1 - built.pivot[2]) * 0.0125 + headOffsetZ;
+    const overhangM = chinWorldZ - neckFrontZ;
+    assert.ok(
+      overhangM >= 0.025,
+      `Face ${f.id} chin overhang ${(overhangM * 100).toFixed(2)} cm must be >= 2.5 cm (2 micro-voxels)`
+    );
   }
 });

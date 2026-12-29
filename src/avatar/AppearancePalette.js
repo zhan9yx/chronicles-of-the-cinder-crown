@@ -421,6 +421,10 @@ export function deriveHarmonizedFacialColors(skinHex, hairBaseHex) {
   const skinShade = shiftTempHexNum(shadeHexNum(skinNum, 0.88), 0.12);
   const skinDeepShade = shiftTempHexNum(shadeHexNum(skinNum, 0.80), 0.08);
   const skinHi = mixHexNum(skinNum, 0xfff5e8, 0.15);
+  // Scale-invariant warm subsurface ambient occlusion under overhanging chin & upper neck (~19% luma drop, warm flesh bounce)
+  const [sr, sg, sb] = rgbOfHexNum(skinNum);
+  const subChinAo = packRgbNum(sr * 0.80 * 1.035, sg * 0.80 * 0.985, sb * 0.80 * 0.945);
+  const neckClavicleShade = packRgbNum(sr * 0.90 * 1.018, sg * 0.90 * 0.992, sb * 0.90 * 0.972);
   const browShadowSkin = mixHexNum(skinNum, skinShade, 0.58);
   const lidCrease = mixHexNum(skinNum, skinShade, 0.46);
   const shutterLidCrease = mixHexNum(skinNum, skinShade, 0.36);
@@ -433,6 +437,8 @@ export function deriveHarmonizedFacialColors(skinHex, hairBaseHex) {
     skinShade,
     skinDeepShade,
     skinHi,
+    subChinAo,
+    neckClavicleShade,
     browShadowSkin,
     lidCrease,
     shutterLidCrease,
@@ -442,6 +448,8 @@ export function deriveHarmonizedFacialColors(skinHex, hairBaseHex) {
     skinShadeHex: hexNumberToString(skinShade),
     skinDeepShadeHex: hexNumberToString(skinDeepShade),
     skinHiHex: hexNumberToString(skinHi),
+    subChinAoHex: hexNumberToString(subChinAo),
+    neckClavicleShadeHex: hexNumberToString(neckClavicleShade),
     browShadowSkinHex: hexNumberToString(browShadowSkin),
     lidCreaseHex: hexNumberToString(lidCrease),
     shutterLidCreaseHex: hexNumberToString(shutterLidCrease),

@@ -613,6 +613,19 @@ static func _derive_harmonized_facial_colors(skin: Color, hair_base: Color) -> D
 	var skin_shade := _shift_temp_color(_shade_color(skin, 0.88), 0.12)
 	var skin_deep := _shift_temp_color(_shade_color(skin, 0.80), 0.08)
 	var skin_hi := skin.lerp(Color("#fff5e8"), 0.15)
+	# Scale-invariant warm subsurface ambient occlusion under overhanging chin & upper neck (~19% luma drop)
+	var sub_chin_ao := Color(
+		clampf(skin.r * 0.80 * 1.035, 0.0, 1.0),
+		clampf(skin.g * 0.80 * 0.985, 0.0, 1.0),
+		clampf(skin.b * 0.80 * 0.945, 0.0, 1.0),
+		1.0
+	)
+	var neck_clavicle := Color(
+		clampf(skin.r * 0.90 * 1.018, 0.0, 1.0),
+		clampf(skin.g * 0.90 * 0.992, 0.0, 1.0),
+		clampf(skin.b * 0.90 * 0.972, 0.0, 1.0),
+		1.0
+	)
 	var lid_crease := skin.lerp(skin_shade, 0.48)
 	return {
 		"brow_main": brow_main,
@@ -621,6 +634,8 @@ static func _derive_harmonized_facial_colors(skin: Color, hair_base: Color) -> D
 		"skin_shade": skin_shade,
 		"skin_deep": skin_deep,
 		"skin_hi": skin_hi,
+		"sub_chin_ao": sub_chin_ao,
+		"neck_clavicle": neck_clavicle,
 		"lid_crease": lid_crease,
 	}
 
@@ -921,6 +936,8 @@ static func _build_v7_option3_face_meshes(spec: Dictionary) -> Dictionary:
 	var skin_hi: Color = facial["skin_hi"]
 	var skin_sh: Color = facial["skin_shade"]
 	var skin_deep: Color = facial["skin_deep"]
+	var sub_chin_ao: Color = facial["sub_chin_ao"]
+	var neck_clavicle: Color = facial["neck_clavicle"]
 	var brow_main: Color = facial["brow_main"]
 	var brow_soft: Color = facial["brow_soft"]
 	var lash_col: Color = facial["lash_col"]
@@ -983,9 +1000,9 @@ static func _build_v7_option3_face_meshes(spec: Dictionary) -> Dictionary:
 		# Option-B stereoscopic 90-degree front profile (chin step, lip plane, brow ridge, forehead slope)
 		var zf := float(Z_FACE)
 		if ly == 0:
-			zf = float(Z_FACE) - 1.4 + chin_bias * 0.5
+			zf = float(Z_FACE) - 1.15 + chin_bias * 0.5
 		elif ly == 1:
-			zf = float(Z_FACE) - 0.2 + chin_bias * 0.5
+			zf = float(Z_FACE) + 0.05 + chin_bias * 0.5
 		elif ly == 2:
 			zf = float(Z_FACE) - 0.65
 		elif ly == 3 or ly == 4:
@@ -1023,15 +1040,25 @@ static func _build_v7_option3_face_meshes(spec: Dictionary) -> Dictionary:
 				var ax := absf((float(x) + 0.5) - CX)
 				var x_norm := ax / (hw + 0.22)
 				if pow(x_norm, exp_x) + z_pow <= 1.02:
-					var col := skin.lerp(skin_sh, 0.40) if ly <= 1 else skin
-					if ly >= 4 and ly <= 6 and ax >= hw - 1.6 and z >= Z_FACE - 4:
-						col = col.lerp(skin_sh, 0.30)
+					var col := skin
+					if ly == 0:
+						var is_front_rim := z >= Z_FACE - 2 and ax <= hw - 1.2
+						col = skin.lerp(sub_chin_ao, 0.30 if is_front_rim else 0.66)
+					elif ly == 1:
+						if z >= Z_FACE - 1 and ax <= 2.4:
+							col = skin.lerp(skin_hi, 0.10)
+						else:
+							var jaw_roll := _smoothstep(hw - 2.4, hw + 0.1, ax) * 0.28 + _smoothstep(float(Z_FACE - 1), float(Z_FACE - 4), float(z)) * 0.14
+							if jaw_roll > 0.02:
+								col = skin.lerp(sub_chin_ao, minf(0.42, jaw_roll))
+					elif ly >= 4 and ly <= 6 and ax >= hw - 1.6 and z >= Z_FACE - 4:
+						col = col.lerp(skin_sh, 0.14)
 					elif ly >= 8 and ly <= 9 and ax >= 4.2 and ax <= 6.0 and z >= Z_FACE - 1:
-						col = col.lerp(skin_hi, 0.22)
-					elif ly == 2 and ax <= 2.0 and z >= Z_FACE - 1:
-						col = col.lerp(skin_deep, 0.28)
-					elif ly >= 15 and z >= Z_FACE - 2:
 						col = col.lerp(skin_hi, 0.12)
+					elif ly == 2 and ax <= 2.0 and z >= Z_FACE - 1:
+						col = col.lerp(skin_deep, 0.22)
+					elif ly >= 15 and z >= Z_FACE - 2:
+						col = col.lerp(skin_hi, 0.10)
 					_vox_set(cells, colors, channels, active, x, y, z, col, "skin_living")
 
 	# Seal orbital side-walls & clean front facial plane so eyeballs NEVER peek out 90-degree temples
@@ -1052,12 +1079,25 @@ static func _build_v7_option3_face_meshes(spec: Dictionary) -> Dictionary:
 				if _vox_get(cells, tx, y, tz) == 0:
 					_vox_set(cells, colors, channels, active, tx, y, tz, skin_sh, "skin_living")
 
-	# Seamless neck stub connecting cleanly below chin (y = Y_BASE - 3 .. Y_BASE - 1)
+	# Seamless neck stub with anatomical warm sub-chin AO gradient tapering smoothly toward clavicle
 	for ny in range(Y_BASE - 3, Y_BASE):
 		for nz in range(Z_BACK + 4, Z_BACK + 10):
 			for nx in range(14, 20):
-				if absf((float(nx) + 0.5) - CX) + absf(float(nz) - float(Z_BACK + 6.5)) <= 4.2:
-					_vox_set(cells, colors, channels, active, nx, ny, nz, skin_sh, "skin_living")
+				var nax := absf((float(nx) + 0.5) - CX)
+				if nax + absf(float(nz) - float(Z_BACK + 6.5)) <= 4.2:
+					var is_front_n := nz >= Z_BACK + 7
+					var is_side_n := nax >= 2.2
+					var ncol := skin
+					if ny == Y_BASE - 1:
+						ncol = skin.lerp(sub_chin_ao, 0.96 if (is_front_n and nax <= 1.8) else 0.84)
+					elif ny == Y_BASE - 2:
+						ncol = skin.lerp(sub_chin_ao, 0.48 if (is_front_n and nax <= 1.6) else (0.36 if is_side_n else 0.24))
+					else:
+						if is_front_n and nax <= 1.0:
+							ncol = skin.lerp(neck_clavicle, 0.56)
+						elif is_side_n:
+							ncol = skin.lerp(neck_clavicle, 0.44)
+					_vox_set(cells, colors, channels, active, nx, ny, nz, ncol, "skin_living")
 
 	# Sculpted Ears (tucked human ears OR long graceful elven ears)
 	var ear_anchor_x := int(round(_face_half_width(face_shape, 9)))
@@ -2602,6 +2642,7 @@ func apply_to(rig: AvatarRig, recipe: Dictionary, prepared: Dictionary, chin_y :
 				var segment := MeshInstance3D.new()
 				segment.name = channel
 				segment.mesh = parts[slot][channel]
+				segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 				segment.material_override = _material_for_channel(channel)
 				node.add_child(segment)
 		for segment: MeshInstance3D in node.get_children():

@@ -3537,20 +3537,31 @@ function opt3FindById(list, id, aliases = null, defaultId = null) {
  * front profile, sealed orbital temple walls, and clean smooth macro skin shading (ZERO hash3 noise!).
  */
 function opt3SculptCraniumAndProfile(g, faceDef, isM, skinHex, facialCols, forceElvenEars = false) {
-  const { skinShade, skinDeepShade, skinHi } = facialCols;
+  const { skinShade, skinDeepShade, skinHi, subChinAo } = facialCols;
+  const subChinCol = subChinAo ?? skinDeepShade;
 
   const smoothSkinColor = (x, y, z, hwAtRow) => {
     const ly = y - OPT3_Y_BASE;
     const ax = Math.abs((x + 0.5) - OPT3_CX);
     let col = skinHex;
+    const hw = hwAtRow ?? faceDef.widths(clamp(ly, 0, 19), isM);
 
-    // Gentle under-chin shadow (smooth ramp at ly <= 1)
-    if (ly <= 1) {
-      col = opt3MixHex(col, skinShade, smoothstep(2.0, 0.0, ly) * 0.38);
+    // Anatomical sub-chin & lower jawline contour (warm subsurface shadow under the chin rim,
+    // luminous chin tip at ly=1 catching key light so the head pops cleanly in 3D off the neck!)
+    if (ly === 0) {
+      const isFrontRim = z >= OPT3_Z_FACE - 2 && ax <= hw - 1.2;
+      col = opt3MixHex(col, subChinCol, isFrontRim ? 0.30 : 0.66);
+    } else if (ly === 1) {
+      if (z >= OPT3_Z_FACE - 1 && ax <= 2.4) {
+        // Subtle chin-tip highlight sitting immediately above the shaded upper neck
+        col = opt3MixHex(col, skinHi, 0.10);
+      } else {
+        const jawRoll = smoothstep(hw - 2.4, hw + 0.1, ax) * 0.28 + smoothstep(OPT3_Z_FACE - 1, OPT3_Z_FACE - 4, z) * 0.14;
+        if (jawRoll > 0.02) col = opt3MixHex(col, subChinCol, Math.min(0.42, jawRoll));
+      }
     }
 
     // Soft smoothstepped warm temple/jaw wrap around outer lateral contour (ZERO blocky cheek boxes!)
-    const hw = hwAtRow ?? faceDef.widths(clamp(ly, 0, 19), isM);
     const wrapAmt = smoothstep(hw - 1.9, hw + 0.25, ax) * smoothstep(OPT3_Z_FACE - 5, OPT3_Z_FACE - 1, z) * 0.14;
     if (wrapAmt > 0.01) {
       col = opt3MixHex(col, skinShade, wrapAmt);
@@ -3600,8 +3611,8 @@ function opt3SculptCraniumAndProfile(g, faceDef, isM, skinHex, facialCols, force
     const chinPush = faceDef.chinForwardBias || 0;
     const browPush = (isM ? 0.45 : 0.1) + (faceDef.browRidgeBias || 0);
     let zf = OPT3_Z_FACE;
-    if (ly === 0) zf = OPT3_Z_FACE - 1.4 + chinPush * 0.5;
-    else if (ly === 1) zf = OPT3_Z_FACE - 0.2 + chinPush * 0.5;
+    if (ly === 0) zf = OPT3_Z_FACE - 1.15 + chinPush * 0.5;
+    else if (ly === 1) zf = OPT3_Z_FACE + 0.05 + chinPush * 0.5;
     else if (ly === 2) zf = OPT3_Z_FACE - 0.65;
     else if (ly === 3 || ly === 4) zf = OPT3_Z_FACE + 0.12;
     else if (ly >= 5 && ly <= 10) zf = OPT3_Z_FACE;
