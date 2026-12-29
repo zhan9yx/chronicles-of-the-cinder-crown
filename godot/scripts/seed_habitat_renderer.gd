@@ -62,6 +62,7 @@ const DEFAULT_MAX_ROOT_EMBED_M: float = 0.20
 
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const DEMAND_PLANNER_SCRIPT: Script = preload("res://scripts/terrain_services/tile_demand_planner.gd")
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const WORLD_ATLAS_PATH: String = "res://data/world_atlas_v1.json"
 
@@ -472,6 +473,7 @@ func configure_ecological_zones(plan_json: String, plan_digest: String) -> void:
 			bounds = bounds.expand(p)
 		_ecological_zones.append({
 			"id": id,
+			"biome": str(zone.get("biome", "whispering_forest")),
 			"profile": _ecological_profile_name(str(zone.get("biome", ""))),
 			"bounds": bounds.grow(0.001),
 			"polygon": polygon,
@@ -494,6 +496,33 @@ func _ecological_profile_name(biome: String) -> String:
 		"riparian_bank", "riparian", "marsh":
 			return "riparian"
 	return "meadow"
+
+
+func _habitat_layer_name(lyr: int) -> StringName:
+	match lyr:
+		LAYER_CANOPY_TREE, LAYER_SAPLING:
+			return &"canopy"
+		LAYER_SHRUB:
+			return &"understory"
+		LAYER_GRASS_CLUMP, LAYER_WILDFLOWER:
+			return &"groundcover"
+		LAYER_BOULDER:
+			return &"lithic"
+		_:
+			return &"canopy"
+
+
+func _resolve_habitat_biome_at(pos: Vector3, fallback_biome: String, use_zones: bool) -> String:
+	if use_zones:
+		var xz := Vector2(pos.x, pos.z)
+		for zone: Dictionary in _ecological_zones:
+			var bounds: Rect2 = zone["bounds"]
+			var polygon: PackedVector2Array = zone["polygon"]
+			if bounds.has_point(xz) and Geometry2D.is_point_in_polygon(xz, polygon):
+				var zb: String = str(zone.get("biome", ""))
+				if not zb.is_empty():
+					return zb
+	return fallback_biome if not fallback_biome.is_empty() else "whispering_forest"
 
 
 func _ground_cover_profile(
@@ -1155,6 +1184,10 @@ func _install_habitat_tile(
 	var exclusion_usec: int = 0
 	var support_usec: int = 0
 
+	var packet_biome: String = str(packet.get("biome_id", packet.get("biome", "whispering_forest")))
+	if FloraPolicy.owner_of(&"capital_relief_near", true, &"habitat_canopy") != &"seed_micro_landscape_runtime":
+		return null
+
 	for i: int in range(count):
 		if install != null and (i & 127) == 0:
 			if profile_live:
@@ -1168,6 +1201,11 @@ func _install_habitat_tile(
 		var sp: String = raw_species[i]
 		var lyr: int = raw_layers[i]
 		var pos: Vector3 = raw_positions[i]
+		var biome_s: String = _resolve_habitat_biome_at(pos, packet_biome, use_ecological_zones)
+		var lyr_sn: StringName = _habitat_layer_name(lyr)
+		var pzone: StringName = FloraPolicy.zone_at(Vector2(pos.x, pos.z), {"biome": biome_s, "elevation_m": pos.y})
+		if not FloraPolicy.admit(StringName(sp), StringName(biome_s), pzone, lyr_sn):
+			sp = FloraPolicy.resolve_admitted_species(StringName(sp), StringName(biome_s), pzone, lyr_sn)
 		var yaw: float = raw_yaws[i] if i < raw_yaws.size() else 0.0
 		var sc: float = maxf(raw_scales[i] if i < raw_scales.size() else 1.0, 0.1)
 		var cr: float = raw_crowns[i] if i < raw_crowns.size() else (3.2 * sc)

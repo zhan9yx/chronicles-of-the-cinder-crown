@@ -1,5 +1,7 @@
 extends RefCounted
 
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
+
 ## Pure presentation planning for the exterior solver. Neither the active streaming
 ## window nor the graphics tier participates in these decisions.
 static func is_camp_cell(chunk: Vector2i, seed_value: int) -> bool:
@@ -767,7 +769,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "wayshrine", "entries": ["c10_run_roadside_earth_shrine", "c10_rdw_night_guide_stone_lantern", "c10_dsv_twisted_golden_poplar", "c10_dsv_camelthorn_scrub_patch"]},
 	],
 	"wind_grassland": [
-		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_run_weathered_saint_statue", "c10_bir_golden_autumn_sugar_maple", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_run_weathered_saint_statue", "eco_can_scots_pine_windswept_crown", "eco_can_steppe_sagebrush_tussock_group"]},
 		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
 		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
 		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "mc_lit_wilderness_trail_cairn_lantern", "c10_bir_woodedge_crooked_locust", "c10_bir_marigold_dandelion_tuft"]},
@@ -806,7 +808,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "weathered_ruins", "entries": ["c9_clu_bell_hung_withered_altar", "c9_clu_faceless_moss_statues", "c10_bir_vine_draped_ancient_elm", "c10_bir_broadleaf_wood_fern_clump"]},
 		{"archetype": "herb_glade", "entries": ["mc_node_luminous_herb_cluster", "c5_flr_mossy_buttress_ancient_stump", "c5_flr_hollow_fallen_log_bracket_fungi", "c10_bir_hydrangea_bloom_shrub"]},
 		{"archetype": "wayshrine", "entries": ["c10_run_moss_roof_prayer_pavilion", "c9_clu_snuffed_stone_lanterns", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_amber_barberry_thicket"]},
-		{"archetype": "abandoned_camp", "entries": ["c11_trp_moss_stone_refuge_hut", "mc_wild_campfire_log_ring_kit", "c10_bir_golden_autumn_sugar_maple", "c10_bir_blueberry_fruiting_bush"]},
+		{"archetype": "abandoned_camp", "entries": ["c11_trp_moss_stone_refuge_hut", "mc_wild_campfire_log_ring_kit", "c10_bir_mossy_old_beech_tree", "c10_bir_blueberry_fruiting_bush"]},
 	],
 	"mist_marsh": [
 		{"archetype": "weathered_ruins", "entries": ["c10_run_ancient_aqueduct_pier", "c10_bir_waterside_weeping_willow", "c1_flora_mistfen_glow_cattail_reed", "c10_bir_broadleaf_wood_fern_clump"]},
@@ -816,20 +818,20 @@ const WILD_POI_TEMPLATES: Dictionary = {
 	],
 	"alluvial": [
 		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_rdw_roadside_blessing_shrine", "c1_flora_summer_canopy_white_oak", "c10_bir_clover_wildflower_sward"]},
-		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
-		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c5_flr_spring_blossom_cherry_tree", "c1_flora_dawn_briar_rose_bush"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c1_flora_summer_canopy_white_oak", "c1_flora_dawn_briar_rose_bush"]},
 		{"archetype": "abandoned_camp", "entries": ["mc_wild_explorer_canvas_tent", "c5_bio_harvest_golden_haystack_fork", "c10_rdw_shaded_traveler_bench", "c6_home_red_apple_tree"]},
 	],
 	"windward_meadows": [
 		{"archetype": "ruined_watchtower", "entries": ["mc_wild_wooden_watchtower_post", "c8_lnd_overgrown_boundary_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward"]},
 		{"archetype": "wayshrine", "entries": ["c5_bio_roadside_moss_cairn_wayshrine", "c10_run_red_ribbon_wishing_stone", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_bluebell_meadow_tuft"]},
 		{"archetype": "abandoned_camp", "entries": ["c9_clu_overturned_gilded_coach", "c9_clu_warm_unattended_hearth", "c11_trp_expedition_two_wheel_cart", "c10_bir_wild_briar_rose_hedge"]},
-		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_glade_white_daisy_patch", "c10_bir_fruited_wild_cherry_tree", "c10_bir_hydrangea_bloom_shrub"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_glade_white_daisy_patch", "c6_home_red_apple_tree", "c10_bir_hydrangea_bloom_shrub"]},
 	],
 	"eastmere_lowlands": [
 		{"archetype": "weathered_ruins", "entries": ["c10_run_half_collapsed_cloister", "c10_run_weathered_relief_wall", "c10_bir_towering_silver_poplar", "c10_bir_clover_wildflower_sward"]},
-		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c10_bir_marigold_dandelion_tuft", "c10_bir_fruited_wild_cherry_tree", "c10_bir_viburnum_white_bloom_shrub"]},
-		{"archetype": "wayshrine", "entries": ["c10_run_bluestone_fruit_altar", "c10_rdw_roadside_blessing_shrine", "c5_flr_spring_blossom_cherry_tree", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c10_bir_marigold_dandelion_tuft", "c10_bir_verdant_tulip_poplar", "c10_bir_viburnum_white_bloom_shrub"]},
+		{"archetype": "wayshrine", "entries": ["c10_run_bluestone_fruit_altar", "c10_rdw_roadside_blessing_shrine", "c1_flora_summer_canopy_white_oak", "c10_bir_glade_white_daisy_patch"]},
 		{"archetype": "rocky_cairn", "entries": ["c8_lnd_boulder_windbreak_hollow", "mc_wild_granite_boulder_cluster_mossy", "c10_bir_woodedge_crooked_locust", "eco_can_hawthorn_hedgerow_dense"]},
 	],
 	"coastal_bay": [
@@ -839,9 +841,9 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "abandoned_camp", "entries": ["c10_cst_saltworker_thatch_shade", "c10_cst_ironpan_salt_hearth", "c10_cst_burlap_salt_barrow", "c10_cst_swaying_seareed_clump"]},
 	],
 	"basalt_gorge": [
-		{"archetype": "standing_stones", "entries": ["c9_clu_lodestone_hover_array", "c8_lnd_basalt_pillar_cluster", "c10_dsv_ash_charred_snag_trunk", "c10_dsv_obsidian_blade_cluster"]},
+		{"archetype": "standing_stones", "entries": ["c9_clu_lodestone_hover_array", "c8_lnd_basalt_pillar_cluster", "@volcanic_charred_snag_1", "c10_dsv_obsidian_blade_cluster"]},
 		{"archetype": "rocky_cairn", "entries": ["lf_det_volcanic_obsidian_dyke_outcrop", "lf_det_volcanic_scoria_boulder_field", "c10_dsv_hematite_vein_outcrop", "c10_dsv_fire_moss_basalt_boulder"]},
-		{"archetype": "weathered_ruins", "entries": ["c10_run_headless_shield_colossus", "c8_lnd_collapsed_beacon_mound", "eco_can_volcanic_ash_charred_snag", "c10_dsv_porous_pumice_scree_heap"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_headless_shield_colossus", "c8_lnd_collapsed_beacon_mound", "@volcanic_charred_snag_0", "c10_dsv_porous_pumice_scree_heap"]},
 		{"archetype": "abandoned_camp", "entries": ["c11_trp_magma_shield_basalt_shelter", "c10_run_stone_hand_brazier", "c10_dsv_basalt_hex_column_cluster", "c10_alp_wind_eroded_shale_outcrop"]},
 	],
 	"alpine_snowpeak": [
@@ -850,7 +852,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "ruined_watchtower", "entries": ["c10_run_castle_turret_ruin", "c10_run_stone_hand_brazier", "c10_alp_snowcap_ironthorn_cypress", "c10_alp_tundra_purple_heather"]},
 	],
 	"highland_steppe": [
-		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple", "c10_run_weathered_saint_statue", "eco_can_steppe_sagebrush_tussock_group"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_broken_pillar_colonnade", "eco_can_scots_pine_windswept_crown", "c10_run_weathered_saint_statue", "eco_can_steppe_sagebrush_tussock_group"]},
 		{"archetype": "abandoned_camp", "entries": ["c9_clu_snapped_banner_camp", "mc_wild_campfire_log_ring_kit", "c9_clu_arrow_riddled_signpost", "eco_can_scots_pine_windswept_crown"]},
 		{"archetype": "standing_stones", "entries": ["c10_run_giant_sundial_monolith_arc", "c10_run_crossroad_windward_stele", "c8_lnd_boulder_windbreak_hollow", "eco_can_highland_heather_gorse_patch"]},
 	],
@@ -871,7 +873,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 	],
 	"wildflower_meadow": [
 		{"archetype": "wayshrine", "entries": ["mc_wild_wayside_shrine_kiosk", "c10_alp_cliff_welcome_pine", "c10_bir_clover_wildflower_sward", "c10_rdw_roadside_blessing_shrine"]},
-		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c5_flr_golden_ginkgo_fan_canopy", "c10_bir_glade_white_daisy_patch"]},
+		{"archetype": "weathered_ruins", "entries": ["mc_wild_ruined_archway_frame", "c8_lnd_broken_pillar_altar_knoll", "c10_bir_tiered_canopy_ancient_oak", "c10_bir_glade_white_daisy_patch"]},
 		{"archetype": "herb_glade", "entries": ["c1_flora_apothecary_sage_herb_bed", "c10_bir_marigold_dandelion_tuft", "c1_flora_summer_canopy_white_oak", "c1_flora_dawn_briar_rose_bush"]},
 	],
 }
@@ -924,7 +926,22 @@ static func resolve_biome_belt(point: Vector2, atlas: Dictionary, fallback_biome
 	return {"belt_id": "", "biome_id": best_biome}
 
 
+static func _resolve_poi_entry(raw_id: String, biome: String, point: Vector2) -> String:
+	var entry_id: String = raw_id
+	if entry_id.begins_with("@volcanic_charred_snag"):
+		var snags: PackedStringArray = FloraPolicy.species_group(&"volcanic_charred_snags")
+		if not snags.is_empty():
+			var idx: int = 1 if entry_id.ends_with("_1") and snags.size() > 1 else 0
+			entry_id = snags[idx]
+		else:
+			entry_id = "c10_alp_ridge_lightning_pine"
+	var pzone: StringName = FloraPolicy.zone_at(point, {"biome": biome, "elevation_m": 40.0})
+	return FloraPolicy.resolve_admitted_species(StringName(entry_id), StringName(biome), pzone, &"poi_setpiece")
+
+
 static func wild_cluster(cell: Vector2i, seed_value: int, biome: String, belt_id: String = "") -> Array[Dictionary]:
+	if FloraPolicy.owner_of(&"regional_ecotone", true, &"poi_setpiece") != &"seed_wilderness_composition":
+		return []
 	var mix := _cluster_mix(cell, seed_value)
 	if mix < 0:
 		return []
@@ -946,11 +963,176 @@ static func wild_cluster(cell: Vector2i, seed_value: int, biome: String, belt_id
 	for i in entries.size():
 		var local_pos: Vector2 = positions[i % positions.size()] as Vector2
 		var point := anchor + local_pos.rotated(angle)
-		var lot := _lot(str(entries[i]), point.x, point.y, -angle + float(i) * 0.23, "wilderness")
+		var resolved_id: String = _resolve_poi_entry(str(entries[i]), biome, point)
+		var lot := _lot(resolved_id, point.x, point.y, -angle + float(i) * 0.23, "wilderness")
 		lot["poi_archetype"] = archetype
 		lot["biome_belt"] = pool_key
 		lots.append(lot)
 	return lots
+
+
+## Pure, config-driven roadside & bridgehead verge ecology cluster planner.
+## Reads spacing, shoulder bands, hedgerow ratio, and bridgehead approach length
+## from `SeedWorldgenConfig.get_section("terraces").road_verge` and filters every
+## species strictly via `SeedFloraPolicy.filter_palette` / `admit`.
+static func plan_road_verge_clusters(
+	road_sections_list: Array,
+	river_sections_list: Array,
+	seed_value: int,
+	biome_resolver: Callable = Callable()
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if road_sections_list.is_empty():
+		return out
+	var cfg: Dictionary = FloraPolicy.road_verge_config()
+	var shoulder_band: Array = cfg.get("regional_shoulder_band_m", [1.8, 12.0]) as Array
+	var band_min: float = float(shoulder_band[0]) if shoulder_band.size() >= 1 else 1.8
+	var band_max: float = float(shoulder_band[1]) if shoulder_band.size() >= 2 else 12.0
+	var bridgehead_len_m: float = float(cfg.get("bridgehead_approach_length_m", 18.0))
+	var clump_spacing: Array = cfg.get("regional_clump_spacing_m", [8.0, 16.0]) as Array
+	var min_clusters_per_100m: int = maxi(int(cfg.get("min_verge_clusters_per_100m", 8)), 1)
+	var hedgerow_ratio: float = clampf(float(cfg.get("hedgerow_and_low_wall_ratio", 0.55)), 0.0, 1.0)
+	var spacing_m: float = clampf(
+		minf(float(clump_spacing[0]) if clump_spacing.size() >= 1 else 8.0, 100.0 / maxf(float(min_clusters_per_100m) * 0.5, 1.0)),
+		5.5,
+		16.0
+	)
+
+	var base_canopy_pool: Array = [
+		"c1_flora_summer_canopy_white_oak",
+		"c10_bir_tiered_canopy_ancient_oak",
+		"c10_bir_mossy_old_beech_tree",
+		"c10_bir_verdant_tulip_poplar",
+		"eco_can_scots_pine_windswept_crown",
+	]
+	var base_shrub_pool: Array = [
+		"eco_can_hawthorn_hedgerow_dense",
+		"c10_bir_hazelnut_broadleaf_shrub",
+		"c10_bir_blueberry_fruiting_bush",
+		"eco_can_bramble_blackberry_thicket",
+		"c10_bir_woodshade_honeysuckle_bush",
+	]
+	var base_ground_pool: Array = [
+		"c10_bir_broadleaf_wood_fern_clump",
+		"c10_bir_clover_wildflower_sward",
+		"c10_bir_bluebell_meadow_tuft",
+		"c10_bir_glade_white_daisy_patch",
+		"c10_bir_forest_floor_moss_boulder",
+	]
+
+	var seg_i: int = 0
+	for sec_v: Variant in road_sections_list:
+		if not (sec_v is Dictionary):
+			continue
+		var sec: Dictionary = sec_v as Dictionary
+		if bool(sec.get("river", false)):
+			continue
+		var a: Vector2 = sec.get("a", Vector2.ZERO) as Vector2
+		var b: Vector2 = sec.get("b", Vector2.ZERO) as Vector2
+		var seg_len: float = a.distance_to(b)
+		if seg_len < 3.0:
+			continue
+		var dir: Vector2 = (b - a) / seg_len
+		var perp := Vector2(-dir.y, dir.x)
+		var side_a: Vector2 = sec.get("side_a", perp * 3.5) as Vector2
+		var side_b: Vector2 = sec.get("side_b", perp * 3.5) as Vector2
+		var half_w: float = maxf((side_a.length() + side_b.length()) * 0.5, 2.5)
+		var steps: int = maxi(1, int(ceil(seg_len / spacing_m)))
+		for si: int in range(steps):
+			var t: float = (float(si) + 0.5) / float(steps)
+			var center_pt: Vector2 = a.lerp(b, t)
+			var is_bridgehead: bool = false
+			for riv_v: Variant in river_sections_list:
+				if riv_v is Dictionary:
+					var riv: Dictionary = riv_v as Dictionary
+					var ra: Vector2 = riv.get("a", Vector2.ZERO) as Vector2
+					var rb: Vector2 = riv.get("b", Vector2.ZERO) as Vector2
+					var closest_r: Vector2 = Geometry2D.get_closest_point_to_segment(center_pt, ra, rb)
+					if center_pt.distance_to(closest_r) <= bridgehead_len_m:
+						is_bridgehead = true
+						break
+			var biome_s: String = "wildflower_meadow"
+			if biome_resolver.is_valid():
+				var resolved_b: Variant = biome_resolver.call(center_pt)
+				if not str(resolved_b).is_empty():
+					biome_s = str(resolved_b)
+			var biome_sn := StringName(biome_s)
+			var pzone: StringName = FloraPolicy.zone_at(center_pt, {"biome": biome_s, "elevation_m": 40.0})
+			var canopy_pal: Array = FloraPolicy.filter_palette(base_canopy_pool, biome_sn, pzone, &"canopy")
+			var shrub_pal: Array = FloraPolicy.filter_palette(base_shrub_pool, biome_sn, pzone, &"understory")
+			var ground_pal: Array = FloraPolicy.filter_palette(base_ground_pool, biome_sn, pzone, &"groundcover")
+
+			for side_sgn: float in [-1.0, 1.0]:
+				var h_base: int = seg_i * 97 + si * 31 + (7 if side_sgn > 0.0 else 13)
+				var u0: float = eco_unit(seed_value, h_base, int(center_pt.x), 8311)
+				var u1: float = eco_unit(seed_value, h_base, int(center_pt.y), 8317)
+				var u_hedge: float = eco_unit(seed_value, h_base, si, 8329)
+
+				# 1. Inner shoulder: hedgerow shrub or wildflower/fern clump
+				var inner_lat: float = half_w + lerpf(band_min, minf(band_min + 2.8, band_max * 0.5), u0)
+				var inner_pt: Vector2 = center_pt + perp * side_sgn * inner_lat
+				var use_shrub: bool = u_hedge < hedgerow_ratio or is_bridgehead
+				var inner_pal: Array = shrub_pal if use_shrub else ground_pal
+				var inner_lyr: StringName = &"understory" if use_shrub else &"groundcover"
+				var inner_id: String = str(inner_pal[posmod(h_base, inner_pal.size())])
+				if FloraPolicy.admit(StringName(inner_id), biome_sn, pzone, inner_lyr):
+					out.append({
+						"point": inner_pt,
+						"yaw": atan2(dir.x, dir.y) + (u1 - 0.5) * 0.65,
+						"scale": lerpf(0.88, 1.18, u1),
+						"entry_id": inner_id,
+						"layer": inner_lyr,
+						"biome": biome_sn,
+						"zone": pzone,
+						"is_bridgehead": is_bridgehead,
+						"role": "bridgehead_hedgerow" if is_bridgehead else "road_verge_shrub",
+					})
+
+				# 2. Companion fern / moss boulder / wildflower tucked right beside inner shrub
+				var comp_pt: Vector2 = inner_pt + dir * lerpf(-1.6, 1.6, u1) + perp * side_sgn * 0.9
+				var comp_id: String = str(ground_pal[posmod(h_base + 3, ground_pal.size())])
+				if FloraPolicy.admit(StringName(comp_id), biome_sn, pzone, &"groundcover"):
+					out.append({
+						"point": comp_pt,
+						"yaw": TAU * u0,
+						"scale": lerpf(0.82, 1.14, u0),
+						"entry_id": comp_id,
+						"layer": &"groundcover",
+						"biome": biome_sn,
+						"zone": pzone,
+						"is_bridgehead": is_bridgehead,
+						"role": "road_verge_groundcover",
+					})
+
+				# 3. Outer shoulder grouped canopy grove (2-3 clustered trees at bridgeheads / scenic intervals,
+				#    never lonely single isolated trees on a bare verge)
+				var emit_grove: bool = is_bridgehead or (posmod(si + seg_i + (0 if side_sgn < 0.0 else 1), 2) == 0)
+				if emit_grove and not canopy_pal.is_empty():
+					var tree_count: int = 3 if is_bridgehead else 2
+					var outer_lat: float = half_w + lerpf(maxf(band_min + 2.8, band_max * 0.42), band_max, u1)
+					var grove_center: Vector2 = center_pt + perp * side_sgn * outer_lat
+					for ti: int in range(tree_count):
+						var ang: float = (float(ti) / float(tree_count)) * TAU + u0 * PI
+						var r_off: float = 0.0 if ti == 0 else lerpf(2.8, 4.4, eco_unit(seed_value, h_base + ti, si, 8353))
+						var t_pt: Vector2 = grove_center + Vector2(cos(ang), sin(ang)) * r_off
+						var closest_seg: Vector2 = Geometry2D.get_closest_point_to_segment(t_pt, a, b)
+						if t_pt.distance_to(closest_seg) < half_w + band_min + 1.4:
+							t_pt += perp * side_sgn * (band_min + 2.0)
+						var tree_id: String = str(canopy_pal[posmod(h_base + ti, canopy_pal.size())])
+						if FloraPolicy.admit(StringName(tree_id), biome_sn, pzone, &"canopy"):
+							out.append({
+								"point": t_pt,
+								"yaw": TAU * eco_unit(seed_value, h_base + ti, si, 8369),
+								"scale": lerpf(0.92, 1.24, eco_unit(seed_value, h_base + ti, si, 8377)),
+								"entry_id": tree_id,
+								"layer": &"canopy",
+								"biome": biome_sn,
+								"zone": pzone,
+								"is_bridgehead": is_bridgehead,
+								"role": "bridgehead_grove" if is_bridgehead else "road_verge_grove",
+							})
+		seg_i += 1
+	return out
 
 
 # ---------------------------------------------------------------------------

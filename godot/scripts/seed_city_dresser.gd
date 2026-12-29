@@ -21,6 +21,7 @@ const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const Round5City = preload("res://scripts/seed_round5_city.gd")
 const Expansion = preload("res://scripts/seed_city_expansion.gd")
 const PlazaRuntime = preload("res://scripts/v5_plaza_runtime.gd")
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
 const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
@@ -33,13 +34,15 @@ const HYDROMILL_SLICE_Z_MAX: float = -420.0
 const V05_ACTIVE_DISTRICT_CENTER_XZ: Vector2 = Vector2(-310.0, -500.0)
 const V05_ACTIVE_NEAR_RADIUS_M: float = 220.0
 
-# Prioritized real catalog trees & shrubs (`WP-V03-CATALOG`) auto-discovered on disk
+# Prioritized real catalog evergreen urban street trees (`WP-V03-CATALOG`) filtered via
+# SeedFloraPolicy. Curated garden/park blossom & autumn accents are fetched dynamically from
+# SeedFloraPolicy.species_group() only inside policy-approved `urban_garden` / `urban_park` zones.
 const CATALOG_TREE_POOL: Array[String] = [
 	"c1_flora_summer_canopy_white_oak",
 	"c10_bir_tiered_canopy_ancient_oak",
-	"c5_flr_autumn_crimson_maple_tree",
-	"c5_flr_spring_blossom_cherry_tree",
-	"c5_flr_golden_ginkgo_fan_canopy",
+	"c10_bir_verdant_tulip_poplar",
+	"c10_bir_mossy_old_beech_tree",
+	"c10_bir_buttress_giant_whitebirch",
 	"c10_bir_waterside_weeping_willow",
 	"c6_home_red_apple_tree",
 	"c10_alp_cliff_welcome_pine",
@@ -543,6 +546,7 @@ var _fluid_basins_out: Array = []
 var _district_counts: Dictionary = {}
 var _unique_entry_ids: Dictionary = {}
 var _available_catalog_trees: Array[String] = []
+var _available_garden_trees: Array[String] = []
 var _available_catalog_shrubs: Array[String] = []
 var _placed_catalog_trees_count: int = 0
 var _hydromill_slice_prop_count: int = 0
@@ -632,6 +636,7 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 	_district_counts.clear()
 	_unique_entry_ids.clear()
 	_available_catalog_trees.clear()
+	_available_garden_trees.clear()
 	_available_catalog_shrubs.clear()
 	_placed_catalog_trees_count = 0
 	_hydromill_slice_prop_count = 0
@@ -1337,7 +1342,8 @@ func dress_capital(
 	# 2e. Gracefully plant real catalog trees & shrubs along avenues and plazas in legacy v0.4 mode.
 	#     DEF-04: In v0.5 mode, trees/shrubs/wildflowers/grass belong strictly to SeedHabitatRenderer
 	#     (crown-proxy LOD <= 250k budget); never scatter duplicate un-decimated LOD0 flora MultiMeshes!
-	if not _relief_v5_active and not _available_catalog_trees.is_empty():
+	if not _relief_v5_active and not _available_catalog_trees.is_empty() \
+			and FloraPolicy.owner_of(&"capital_relief_near", _relief_v5_active, &"urban") == &"seed_city_dresser":
 		_dress_catalog_avenue_and_plaza_trees(terraces, rng)
 
 	# Infill goes last so neither old save IDs nor old entrance locations move.
@@ -2214,14 +2220,26 @@ func _dress_terrace_avenues(
 	var benches: Array = theme["benches"] as Array
 	var clutter: Array = theme["clutter"] as Array
 
-	# East-West central avenue curbside lanterns, planters, benches & storm drains
+	var verge_cfg: Dictionary = FloraPolicy.road_verge_config()
+	var u_band: Array = verge_cfg.get("urban_shoulder_band_m", [1.2, 6.5]) as Array
+	var u_space: Array = verge_cfg.get("urban_prop_spacing_m", [5.5, 11.0]) as Array
+	var min_clusters: int = maxi(int(verge_cfg.get("min_verge_clusters_per_100m", 8)), 1)
+	var hedge_ratio: float = clampf(float(verge_cfg.get("hedgerow_and_low_wall_ratio", 0.55)), 0.0, 1.0)
+	var band_min: float = float(u_band[0]) if u_band.size() >= 1 else 1.2
+	var band_max: float = float(u_band[1]) if u_band.size() >= 2 else 6.5
+	var space_max: float = float(u_space[1]) if u_space.size() >= 2 else 11.0
+	var curb_step_m: float = clampf(minf(space_max, 100.0 / float(min_clusters)), 6.5, 12.5)
+	var curb_inner_m: float = 5.6 + band_min
+	var curb_outer_m: float = 5.6 + clampf(band_min + (band_max - band_min) * 0.62, 3.2, band_max)
+
+	# East-West central avenue curbside lanterns, planters, bollards, benches & outer verge clusters
 	if span_x >= 56.0 and span_z >= 44.0:
-		var step_ew: float = 20.0 if span_x <= 420.0 else 26.0
-		var ax: float = x_min + 14.0
+		var step_ew: float = curb_step_m if span_x <= 420.0 else minf(curb_step_m * 1.25, 14.0)
+		var ax: float = x_min + 12.0
 		var idx: int = 0
-		while ax <= x_max - 14.0:
+		while ax <= x_max - 12.0:
 			for side: float in [-1.0, 1.0]:
-				var az: float = mid_z + side * 6.8
+				var az: float = mid_z + side * curb_inner_m
 				var yaw: float = 0.0 if side < 0.0 else PI
 				var slot: int = (idx + (0 if side < 0.0 else 2)) % 4
 				var eid: String = ""
@@ -2235,6 +2253,11 @@ func _dress_terrace_avenues(
 					eid = str(clutter[rng.randi() % clutter.size()])
 				var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
 				_try_place_prop(eid, zone_id, tid, "avenue_curb", mode, Vector3(ax, top_y, az), yaw, t, all_terraces, 1.0)
+				# Wide urban shoulder band: pair outer curb planters/hedges, crates/barrels, or benches
+				if span_z >= 56.0:
+					var outer_z: float = mid_z + side * curb_outer_m
+					var outer_eid: String = str(planters[(idx + 1) % planters.size()]) if (float((idx * 7 + (1 if side > 0.0 else 3)) % 10) / 10.0 < hedge_ratio) else str(clutter[(idx + 2) % clutter.size()])
+					_try_place_prop(outer_eid, zone_id, tid, "urban_verge_shoulder", "multimesh", Vector3(ax + 1.8 * side, top_y, outer_z), yaw, t, all_terraces, 1.0)
 				# Flush iron storm drainage grate on curb gutter every second bay
 				if idx % 2 == 0 and side > 0.0:
 					_try_place_prop(
@@ -2252,18 +2275,22 @@ func _dress_terrace_avenues(
 			ax += step_ew
 			idx += 1
 
-	# North-South cross-avenue curbs
+	# North-South cross-avenue curbs & wide verge shoulders
 	if span_z >= 70.0 and span_x >= 56.0:
-		var step_ns: float = 22.0 if span_z <= 260.0 else 28.0
-		var az: float = z_min + 14.0
+		var step_ns: float = curb_step_m if span_z <= 260.0 else minf(curb_step_m * 1.25, 14.0)
+		var az: float = z_min + 12.0
 		var idx: int = 0
-		while az <= z_max - 14.0:
+		while az <= z_max - 12.0:
 			if absf(az - mid_z) > 10.0:
 				for side: float in [-1.0, 1.0]:
-					var ax: float = mid_x + side * 6.8
+					var ax: float = mid_x + side * curb_inner_m
 					var yaw: float = (PI * 0.5) if side < 0.0 else (-PI * 0.5)
 					var eid: String = str(lamps[idx % lamps.size()]) if ((idx + (0 if side < 0.0 else 1)) % 2 == 0) else str(planters[idx % planters.size()])
 					_try_place_prop(eid, zone_id, tid, "avenue_curb", "multimesh", Vector3(ax, top_y, az), yaw, t, all_terraces, 1.0)
+					if span_x >= 68.0 and idx % 2 == 1:
+						var outer_x: float = mid_x + side * curb_outer_m
+						var outer_eid: String = str(benches[idx % benches.size()]) if (idx % 4 == 1) else str(clutter[idx % clutter.size()])
+						_try_place_prop(outer_eid, zone_id, tid, "urban_verge_shoulder", "multimesh", Vector3(outer_x, top_y, az + 1.5 * side), yaw, t, all_terraces, 1.0)
 			az += step_ns
 			idx += 1
 
@@ -3155,12 +3182,23 @@ func _catalog_glb_exists(entry_id: String) -> bool:
 
 func _discover_available_catalog_flora() -> void:
 	_available_catalog_trees.clear()
+	_available_garden_trees.clear()
 	_available_catalog_shrubs.clear()
-	for tid: String in CATALOG_TREE_POOL:
-		if _catalog_glb_exists(tid):
+	var base_trees: Array = FloraPolicy.filter_palette(CATALOG_TREE_POOL, &"coastal_bay", &"evergreen_temperate", &"urban")
+	for tid_v: Variant in base_trees:
+		var tid: String = str(tid_v)
+		if FloraPolicy.admit(StringName(tid), &"coastal_bay", &"evergreen_temperate", &"urban") and _catalog_glb_exists(tid):
 			_available_catalog_trees.append(tid)
-	for sid: String in CATALOG_SHRUB_POOL:
-		if _catalog_glb_exists(sid):
+	# Curated urban garden/park accents admitted strictly inside urban_garden / urban_park zones.
+	for grp_sn: StringName in [&"blossom_shrine_trees", &"autumn_grove_trees"]:
+		var z_sn: StringName = &"urban_garden" if grp_sn == &"blossom_shrine_trees" else &"urban_park"
+		for gid: String in FloraPolicy.species_group(grp_sn):
+			if FloraPolicy.admit(StringName(gid), &"coastal_bay", z_sn, &"urban") and _catalog_glb_exists(gid):
+				_available_garden_trees.append(gid)
+	var base_shrubs: Array = FloraPolicy.filter_palette(CATALOG_SHRUB_POOL, &"coastal_bay", &"evergreen_temperate", &"understory")
+	for sid_v: Variant in base_shrubs:
+		var sid: String = str(sid_v)
+		if FloraPolicy.admit(StringName(sid), &"coastal_bay", &"evergreen_temperate", &"understory") and _catalog_glb_exists(sid):
 			_available_catalog_shrubs.append(sid)
 
 
@@ -3231,6 +3269,13 @@ func _dress_hydromill_vertical_slice_hero_zone(terraces: Array, rng: RandomNumbe
 func _dress_catalog_avenue_and_plaza_trees(terraces: Array, rng: RandomNumberGenerator) -> void:
 	if _available_catalog_trees.is_empty():
 		return
+	if FloraPolicy.owner_of(&"capital_relief_near", _relief_v5_active, &"urban") != &"seed_city_dresser":
+		return
+	var verge_cfg: Dictionary = FloraPolicy.road_verge_config()
+	var u_band: Array = verge_cfg.get("urban_shoulder_band_m", [1.2, 6.5]) as Array
+	var u_space: Array = verge_cfg.get("urban_prop_spacing_m", [5.5, 11.0]) as Array
+	var band_max: float = float(u_band[1]) if u_band.size() >= 2 else 6.5
+	var space_max: float = float(u_space[1]) if u_space.size() >= 2 else 11.0
 	for t_raw: Variant in terraces:
 		if not (t_raw is Dictionary):
 			continue
@@ -3249,21 +3294,151 @@ func _dress_catalog_avenue_and_plaza_trees(terraces: Array, rng: RandomNumberGen
 		if span_x < 42.0 or span_z < 36.0:
 			continue
 
+		var is_garden_plaza: bool = zone_id in ["Zone E", "Zone F"]
+		var urban_zone: StringName = &"urban_garden" if is_garden_plaza else &"evergreen_temperate"
+		var active_trees: Array[String] = _available_catalog_trees.duplicate()
+		if is_garden_plaza and not _available_garden_trees.is_empty():
+			for gtid: String in _available_garden_trees:
+				if FloraPolicy.admit(StringName(gtid), &"coastal_bay", urban_zone, &"urban"):
+					active_trees.append(gtid)
 		var mid_z: float = (z_min + z_max) * 0.5
-		var step_x: float = 28.0 if zone_id in ["Zone B", "Zone C", "Zone D"] else 38.0
-		var ax: float = x_min + 18.0
+		var step_x: float = clampf(space_max * 1.65, 14.0, 20.0) if zone_id in ["Zone B", "Zone C", "Zone D"] else clampf(space_max * 2.1, 18.0, 26.0)
+		var tree_lat_m: float = 5.6 + clampf(band_max * 0.85, 4.5, band_max)
+		var ax: float = x_min + 14.0
 		var idx: int = 0
-		while ax <= x_max - 18.0:
+		while ax <= x_max - 14.0:
 			for side: float in [-1.0, 1.0]:
-				var az: float = mid_z + side * 11.5
-				var tree_id: String = _available_catalog_trees[(idx + (0 if side < 0.0 else 3)) % _available_catalog_trees.size()]
+				var az: float = mid_z + side * tree_lat_m
+				var tree_id: String = active_trees[(idx + (0 if side < 0.0 else 3)) % active_trees.size()]
+				if not FloraPolicy.admit(StringName(tree_id), &"coastal_bay", urban_zone, &"urban"):
+					tree_id = FloraPolicy.resolve_admitted_species(StringName(tree_id), &"coastal_bay", urban_zone, &"urban")
 				var sc: float = rng.randf_range(0.88, 1.12)
 				var placed_tree: bool = _try_place_prop(tree_id, zone_id, tid, "avenue_tree", "multimesh", Vector3(ax, top_y, az), rng.randf_range(0.0, TAU), t, terraces, sc)
-				if placed_tree and not _available_catalog_shrubs.is_empty() and idx % 2 == 0:
+				if placed_tree and not _available_catalog_shrubs.is_empty():
 					var sh_id: String = _available_catalog_shrubs[idx % _available_catalog_shrubs.size()]
-					_try_place_prop(sh_id, zone_id, tid, "tree_understory_shrub", "multimesh", Vector3(ax + 2.1, top_y, az + side * 1.4), rng.randf_range(0.0, TAU), t, terraces, 1.0)
+					if FloraPolicy.admit(StringName(sh_id), &"coastal_bay", urban_zone, &"understory"):
+						_try_place_prop(sh_id, zone_id, tid, "tree_understory_shrub", "multimesh", Vector3(ax + 2.1, top_y, az + side * 1.4), rng.randf_range(0.0, TAU), t, terraces, 1.0)
 			ax += step_x
 			idx += 1
+
+
+## Pure, config-driven urban street-verge & bridge-approach cluster planner.
+## Enriches wide urban road shoulders with sculpted street trees, low planter curbs,
+## lantern posts, bollards, benches, and stacked crates/barrels while preserving
+## clear pedestrian/cart travel lanes and strictly enforcing `SeedFloraPolicy.admit()`.
+static func plan_urban_road_verge_clusters(
+	street_segments: Array,
+	biome: StringName = &"coastal_bay",
+	urban_zone: StringName = &"evergreen_temperate",
+	seed_value: int = 20261221
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if FloraPolicy.owner_of(&"capital_relief_near", true, &"urban") != &"seed_city_dresser":
+		return out
+	if street_segments.is_empty():
+		return out
+	var cfg: Dictionary = FloraPolicy.road_verge_config()
+	var u_band: Array = cfg.get("urban_shoulder_band_m", [1.2, 6.5]) as Array
+	var u_space: Array = cfg.get("urban_prop_spacing_m", [5.5, 11.0]) as Array
+	var min_clusters_per_100m: int = maxi(int(cfg.get("min_verge_clusters_per_100m", 8)), 1)
+	var hedge_ratio: float = clampf(float(cfg.get("hedgerow_and_low_wall_ratio", 0.55)), 0.0, 1.0)
+	var band_min: float = float(u_band[0]) if u_band.size() >= 1 else 1.2
+	var band_max: float = float(u_band[1]) if u_band.size() >= 2 else 6.5
+	var space_min: float = float(u_space[0]) if u_space.size() >= 1 else 5.5
+	var space_max: float = float(u_space[1]) if u_space.size() >= 2 else 11.0
+	var spacing_m: float = clampf(
+		minf(space_max, 100.0 / maxf(float(min_clusters_per_100m) * 0.5, 1.0)),
+		space_min,
+		space_max
+	)
+
+	var candidate_trees: Array = CATALOG_TREE_POOL.duplicate()
+	if String(urban_zone) == "urban_garden":
+		for gid: String in FloraPolicy.species_group(&"blossom_shrine_trees"):
+			candidate_trees.append(gid)
+	elif String(urban_zone) == "urban_park":
+		for gid: String in FloraPolicy.species_group(&"autumn_grove_trees"):
+			candidate_trees.append(gid)
+	var admitted_trees: Array = FloraPolicy.filter_palette(candidate_trees, biome, urban_zone, &"urban")
+	var admitted_shrubs: Array = FloraPolicy.filter_palette(CATALOG_SHRUB_POOL, biome, urban_zone, &"understory")
+	var lamps: Array[String] = ["c10_urb_twinarm_iron_lamppost", "c10_urb_brass_windproof_lamp", "c10_rdw_night_guide_stone_lantern"]
+	var planters: Array[String] = ["c10_urb_stone_step_planter_pair", "c10_urb_claypot_geranium_box", "c8_str_wallbase_planter_steps"]
+	var benches: Array[String] = ["c10_urb_stoneslab_alley_bench", "c9_exh_wrought_seaview_bench", "c10_rdw_shaded_traveler_bench"]
+	var bollards_clutter: Array[String] = ["c10_urb_bluestone_low_bollard", "c10_urb_roped_cargo_crate_pile", "c10_urb_oak_ale_cask_stack"]
+
+	var seg_idx: int = 0
+	for seg_v: Variant in street_segments:
+		if not (seg_v is Dictionary):
+			continue
+		var seg: Dictionary = seg_v as Dictionary
+		var a: Vector2 = seg.get("a", Vector2.ZERO) as Vector2
+		var b: Vector2 = seg.get("b", Vector2.ZERO) as Vector2
+		var width_m: float = maxf(float(seg.get("width_m", 7.0)), 4.0)
+		var half_w: float = width_m * 0.5
+		var seg_len: float = a.distance_to(b)
+		if seg_len < 4.0:
+			continue
+		var dir: Vector2 = (b - a) / seg_len
+		var perp := Vector2(-dir.y, dir.x)
+		var steps: int = maxi(1, int(ceil(seg_len / spacing_m)))
+		for si: int in range(steps):
+			var t: float = (float(si) + 0.5) / float(steps)
+			var mid: Vector2 = a.lerp(b, t)
+			for side_sgn: float in [-1.0, 1.0]:
+				var h: int = abs((seed_value ^ (seg_idx * 131 + si * 37 + (11 if side_sgn > 0.0 else 23))))
+				var yaw: float = atan2(-perp.x * side_sgn, -perp.y * side_sgn)
+				var inner_lat: float = half_w + band_min
+				var inner_pt: Vector2 = mid + perp * side_sgn * inner_lat
+				var slot: int = (seg_idx + si + (0 if side_sgn < 0.0 else 2)) % 4
+				var inner_eid: String = ""
+				var inner_role: String = ""
+				match slot:
+					0:
+						inner_eid = lamps[h % lamps.size()]
+						inner_role = "urban_verge_lantern"
+					1:
+						inner_eid = planters[h % planters.size()]
+						inner_role = "urban_verge_planter"
+					2:
+						inner_eid = benches[h % benches.size()]
+						inner_role = "urban_verge_bench"
+					_:
+						inner_eid = bollards_clutter[h % bollards_clutter.size()]
+						inner_role = "urban_verge_bollard_or_cargo"
+				out.append({
+					"point": inner_pt,
+					"yaw": yaw,
+					"entry_id": inner_eid,
+					"role": inner_role,
+					"layer": &"urban",
+					"lateral_from_edge_m": band_min,
+				})
+				var outer_lat_from_edge: float = clampf(band_min + (band_max - band_min) * 0.58, band_min + 1.2, band_max)
+				var outer_pt: Vector2 = mid + perp * side_sgn * (half_w + outer_lat_from_edge)
+				if (si + seg_idx) % 2 == 0 and not admitted_trees.is_empty():
+					var tid: String = str(admitted_trees[h % admitted_trees.size()])
+					if FloraPolicy.admit(StringName(tid), biome, urban_zone, &"urban"):
+						out.append({
+							"point": outer_pt,
+							"yaw": float(h % 360) * PI / 180.0,
+							"entry_id": tid,
+							"role": "urban_verge_tree",
+							"layer": &"urban",
+							"lateral_from_edge_m": outer_lat_from_edge,
+						})
+				elif float(h % 100) / 100.0 < hedge_ratio and not admitted_shrubs.is_empty():
+					var sid: String = str(admitted_shrubs[h % admitted_shrubs.size()])
+					if FloraPolicy.admit(StringName(sid), biome, urban_zone, &"understory"):
+						out.append({
+							"point": outer_pt,
+							"yaw": yaw,
+							"entry_id": sid,
+							"role": "urban_verge_hedge",
+							"layer": &"understory",
+							"lateral_from_edge_m": outer_lat_from_edge,
+						})
+		seg_idx += 1
+	return out
 
 
 func _vec3(raw: Variant) -> Vector3:
@@ -3785,6 +3960,17 @@ func _v5_query_support(px: float, pz: float, ref_y: float, max_drop_m: float = 8
 func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 	if not _relief_v5_support_fn.is_valid() or _v5_street_edges.is_empty():
 		return
+	if FloraPolicy.owner_of(&"capital_relief_near", _relief_v5_active, &"urban") != &"seed_city_dresser":
+		return
+
+	var verge_cfg: Dictionary = FloraPolicy.road_verge_config()
+	var u_band: Array = verge_cfg.get("urban_shoulder_band_m", [1.2, 6.5]) as Array
+	var u_space: Array = verge_cfg.get("urban_prop_spacing_m", [5.5, 11.0]) as Array
+	var band_min: float = float(u_band[0]) if u_band.size() >= 1 else 1.2
+	var band_max: float = float(u_band[1]) if u_band.size() >= 2 else 6.5
+	var step_m: float = clampf(float(u_space[0]) if u_space.size() >= 1 else 5.5, 5.0, 7.5)
+	var bridge_approach_m: float = float(verge_cfg.get("bridgehead_approach_length_m", 18.0))
+	var hedge_ratio: float = clampf(float(verge_cfg.get("hedgerow_and_low_wall_ratio", 0.55)), 0.0, 1.0)
 
 	var street_lamps: Array[String] = [
 		"c10_urb_brass_windproof_lamp",
@@ -3828,17 +4014,59 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 		var kind: String = str(se["kind"])
 		var layer: int = int(se["layer"])
 		var eid_edge: String = str(se["id"]).to_lower()
-		# Never place props on elevated bridges, stair flights, or underpass throats
-		if kind == "switchback_bridge" or kind == "stair_street" or layer > 0:
-			edge_idx += 1
-			continue
-		if eid_edge.find("bridge") != -1 or eid_edge.find("under") != -1 or eid_edge.find("arch") != -1 or eid_edge.find("vault") != -1:
-			edge_idx += 1
-			continue
-
 		var pts: Array[Vector3] = se["pts"] as Array[Vector3]
 		var w_m: float = float(se["width_m"])
 		var half_w: float = w_m * 0.5
+		# Dress dry bridgehead approach flanks just off bridge ends, never on the bridge deck itself.
+		if kind == "switchback_bridge" or eid_edge.find("bridge") != -1:
+			if pts.size() >= 2:
+				var end_pairs: Array = [
+					{"origin": pts[0], "out_dir": Vector2(pts[0].x - pts[1].x, pts[0].z - pts[1].z)},
+					{"origin": pts[pts.size() - 1], "out_dir": Vector2(pts[pts.size() - 1].x - pts[pts.size() - 2].x, pts[pts.size() - 1].z - pts[pts.size() - 2].z)},
+				]
+				for ep_i: int in range(end_pairs.size()):
+					var ep: Dictionary = end_pairs[ep_i] as Dictionary
+					var o3: Vector3 = ep["origin"] as Vector3
+					var out2: Vector2 = ep["out_dir"] as Vector2
+					if out2.length_squared() < 1e-4:
+						continue
+					out2 = out2.normalized()
+					var perp_b := Vector2(-out2.y, out2.x)
+					var app_d: float = 2.6
+					var app_i: int = 0
+					while app_d <= bridge_approach_m:
+						for side_sgn: float in [-1.0, 1.0]:
+							var prop_b: String = street_lamps[(edge_idx + app_i) % street_lamps.size()] if (app_i % 3 == 0) else (
+								street_planters[(edge_idx + app_i) % street_planters.size()] if (app_i % 3 == 1) else street_benches[(edge_idx + app_i) % street_benches.size()]
+							)
+							var lat_b: float = half_w + maxf(band_min, 1.2) + 0.65
+							var bx: float = o3.x + out2.x * app_d + perp_b.x * side_sgn * lat_b
+							var bz: float = o3.z + out2.y * app_d + perp_b.y * side_sgn * lat_b
+							var yaw_b: float = atan2(-perp_b.x * side_sgn, -perp_b.y * side_sgn)
+							_try_place_prop_v5_regrounded(
+								prop_b,
+								"Zone C",
+								"v05_bridgehead_%s" % str(se["id"]),
+								"v05_bridgehead_approach",
+								"multimesh",
+								bx,
+								bz,
+								o3.y,
+								yaw_b,
+								false
+							)
+						app_d += step_m
+						app_i += 1
+			edge_idx += 1
+			continue
+		# Never place props on stair flights or underpass throats
+		if kind == "stair_street" or layer > 0:
+			edge_idx += 1
+			continue
+		if eid_edge.find("under") != -1 or eid_edge.find("arch") != -1 or eid_edge.find("vault") != -1:
+			edge_idx += 1
+			continue
+
 		var seg_sample_i: int = 0
 		for i: int in range(pts.size() - 1):
 			var a: Vector3 = pts[i]
@@ -3849,8 +4077,8 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 				continue
 			var dir2: Vector2 = delta_xz / seg_len
 			var perp2 := Vector2(-dir2.y, dir2.x)
-			var dist: float = 2.8
-			while dist <= seg_len - 2.8:
+			var dist: float = 2.6
+			while dist <= seg_len - 2.6:
 				var t: float = dist / seg_len
 				var mid_p: Vector3 = a.lerp(b, t)
 				for side_sgn: float in [-1.0, 1.0]:
@@ -3873,7 +4101,7 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 						prop_eid = street_clutter[(edge_idx + seg_sample_i) % street_clutter.size()]
 
 					var est_r: float = _estimate_prop_radius(prop_eid, mode)
-					var offsets: Array[float] = [half_w + est_r + 0.45, half_w + est_r + 1.25]
+					var offsets: Array[float] = [half_w + est_r + maxf(0.45, band_min * 0.45), half_w + est_r + band_min + 0.55]
 					var allow_sw: Array[bool] = [false, false]
 					if w_m >= 6.5 and est_r <= 0.80:
 						offsets.append(half_w - 0.55)
@@ -3895,7 +4123,22 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 							allow_sw[oi]
 						):
 							break
-				dist += 6.5
+					# Outer urban shoulder dressing where road verge exceeds open curb clearance
+					var outer_lat: float = half_w + clampf(band_min + (band_max - band_min) * 0.48, 2.6, band_max)
+					var outer_eid: String = street_planters[(edge_idx + seg_sample_i + 1) % street_planters.size()] if (float((edge_idx + seg_sample_i * 3) % 10) / 10.0 < hedge_ratio) else street_clutter[(edge_idx + seg_sample_i + 2) % street_clutter.size()]
+					_try_place_prop_v5_regrounded(
+						outer_eid,
+						"Zone C",
+						"v05_street_%s" % str(se["id"]),
+						"v05_hillside_verge_shoulder",
+						"multimesh",
+						mid_p.x + perp2.x * side_sgn * outer_lat,
+						mid_p.z + perp2.y * side_sgn * outer_lat,
+						mid_p.y,
+						face_yaw + rng.randf_range(-0.12, 0.12),
+						false
+					)
+				dist += step_m
 				seg_sample_i += 1
 		edge_idx += 1
 

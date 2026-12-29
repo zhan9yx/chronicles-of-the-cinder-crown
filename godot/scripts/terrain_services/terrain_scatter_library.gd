@@ -2,7 +2,7 @@ extends RefCounted
 
 const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
 const MESH_UPLOADER = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
-const ECOTONE_LAYOUT = preload("res://scripts/seed_ecotone_layout.gd")
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
 
 ## Scatter asset library owned by the TerrainMeshUploader slice of SeedTerrainStreamer.
 ##
@@ -12,15 +12,6 @@ const ECOTONE_LAYOUT = preload("res://scripts/seed_ecotone_layout.gd")
 
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
-
-# Mirrored from SeedEcotoneStream.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES:
-# flat-soil-disc stick saplings and leafless snags are strictly excluded from living canopy scatter.
-const NON_CANOPY_FLAT_DISC_OR_SNAG_TREES: Dictionary = {
-	"eco_can_birch_grove_slender_clump": true,
-	"eco_can_broadleaf_edge_sapling_trio": true,
-	"eco_can_mossy_deadwood_snag_tall": true,
-	"eco_can_volcanic_ash_charred_snag": true,
-}
 
 # Ordered real-catalog GLB pools (res://assets/catalog/<id>.glb) verified against
 # godot/data/full_catalog_registry.json (worldBakeRoute == "world_glb", glbRelPath != "").
@@ -233,6 +224,15 @@ var _catalog_pool_variants: Dictionary = {}
 var _catalog_mesh_cache: Dictionary = {}
 var _foliage_sim_time_s: float = 0.0
 var _player_trample_pos: Vector3 = Vector3(0.0, -10000.0, 0.0)
+var _relief_v5_active: bool = false
+
+
+func set_relief_v5_active(active: bool) -> void:
+	_relief_v5_active = active
+
+
+func is_relief_v5_active() -> bool:
+	return _relief_v5_active
 
 
 func set_player_trample_position(player_pos: Vector3) -> void:
@@ -514,12 +514,57 @@ static func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Di
 	return {"mesh": am, "vertex_count": out_pos.size()}
 
 
+static func _policy_context_for_pool(pool_key: String) -> Dictionary:
+	match pool_key:
+		"tree_basalt":
+			return {"biome": &"basalt_gorge", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_silverwood_shrine":
+			return {"biome": &"whispering_forest", "zone": &"silverwood_shrine", "layer": &"canopy"}
+		"tree_autumn_grove":
+			return {"biome": &"whispering_forest", "zone": &"autumn_grove", "layer": &"canopy"}
+		"tree_alpine":
+			return {"biome": &"alpine_snowpeak", "zone": &"alpine_conifer", "layer": &"canopy"}
+		"tree_coastal":
+			return {"biome": &"coastal_bay", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_canyon":
+			return {"biome": &"terracotta_canyon", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_marsh":
+			return {"biome": &"marsh_fen", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_steppe":
+			return {"biome": &"highland_steppe", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_forest":
+			return {"biome": &"whispering_forest", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"tree_meadow":
+			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"canopy"}
+		"shrub_alpine":
+			return {"biome": &"alpine_snowpeak", "zone": &"alpine_conifer", "layer": &"understory"}
+		"shrub_arid":
+			return {"biome": &"terracotta_canyon", "zone": &"evergreen_temperate", "layer": &"understory"}
+		"shrub_coastal":
+			return {"biome": &"coastal_bay", "zone": &"evergreen_temperate", "layer": &"understory"}
+		"shrub", "shrub_evergreen":
+			return {"biome": &"whispering_forest", "zone": &"evergreen_temperate", "layer": &"understory"}
+		"grass_alpine":
+			return {"biome": &"alpine_snowpeak", "zone": &"alpine_conifer", "layer": &"groundcover"}
+		"grass_coastal":
+			return {"biome": &"coastal_bay", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		"grass_tuft":
+			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"groundcover"}
+		_:
+			return {"biome": &"wildflower_meadow", "zone": &"evergreen_temperate", "layer": &"lithic"}
+
+
 func _try_load_catalog_pool_variants(pool_key: String) -> Array[Dictionary]:
-	var pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
+	var raw_pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
+	var pctx: Dictionary = _policy_context_for_pool(pool_key)
+	var bio_sn: StringName = pctx["biome"] as StringName
+	var zn_sn: StringName = pctx["zone"] as StringName
+	var lyr_sn: StringName = pctx["layer"] as StringName
+	var pool: Array = FloraPolicy.filter_palette(raw_pool, bio_sn, zn_sn, lyr_sn) if not raw_pool.is_empty() else []
 	var loaded: Array[Dictionary] = []
 	for id_v: Variant in pool:
 		var cid: String = str(id_v)
-		if NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(cid):
+		if not FloraPolicy.admit(StringName(cid), bio_sn, zn_sn, lyr_sn):
 			continue
 		if _catalog_mesh_cache.has(cid):
 			var cached: Dictionary = _catalog_mesh_cache[cid] as Dictionary
@@ -795,7 +840,7 @@ static func _resolve_tree_pool_key(biome: int) -> String:
 static func _resolve_tree_pool_key_at(biome: int, pos_xz: Vector2, elev_m: float) -> String:
 	if biome in [FALLBACK.BIOME_COASTAL_BAY, FALLBACK.BIOME_TERRACOTTA_CANYON, FALLBACK.BIOME_BASALT_GORGE, FALLBACK.BIOME_MARSH_FEN]:
 		return _resolve_tree_pool_key(biome)
-	var zone: String = ECOTONE_LAYOUT.forest_palette_zone_at(pos_xz, _biome_name_for_code(biome), elev_m)
+	var zone: String = String(FloraPolicy.zone_at(pos_xz, {"biome": _biome_name_for_code(biome), "elevation_m": elev_m}))
 	match zone:
 		"alpine_conifer":
 			return "tree_alpine"
@@ -823,7 +868,7 @@ static func _resolve_shrub_pool_key_at(biome: int, pos_xz: Vector2, elev_m: floa
 	var base_key: String = _resolve_shrub_pool_key(biome)
 	if base_key != "shrub":
 		return base_key
-	var zone: String = ECOTONE_LAYOUT.forest_palette_zone_at(pos_xz, _biome_name_for_code(biome), elev_m)
+	var zone: String = String(FloraPolicy.zone_at(pos_xz, {"biome": _biome_name_for_code(biome), "elevation_m": elev_m}))
 	if zone == "evergreen_temperate":
 		return "shrub_evergreen"
 	if zone == "alpine_conifer":
@@ -862,8 +907,14 @@ func build_chunk_scatter(
 	local_masks: Array[Dictionary],
 	seed_lo: int,
 	seed_hi: int,
-	coverage: RefCounted
+	coverage: RefCounted,
+	relief_v5_active: bool = false
 ) -> Dictionary:
+	var effective_relief_v5: bool = relief_v5_active or _relief_v5_active or (
+		chunk_node != null and bool(chunk_node.get_meta("relief_v5_active", false))
+	)
+	if FloraPolicy.owner_of(&"legacy_chunk", effective_relief_v5, &"default") != &"terrain_scatter_library":
+		return {"total": 0, "ore_count": 0, "skipped_by_policy": true}
 	var stride: int = cells + 2
 	var cell_step: int = maxi(1, int(round(2.0 / cs)))
 	var boulder_buckets: Dictionary = {}
