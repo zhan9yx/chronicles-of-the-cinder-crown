@@ -247,23 +247,30 @@ float eval_cliff_strata_height(
 	float bed_seam = 1.0 - smoothstep(0.02, 0.11, min(bed_f, 1.0 - bed_f));
 	float bed_shelf = smoothstep(0.06, 0.22, bed_f) * (1.0 - smoothstep(0.82, 0.96, bed_f));
 
-	// Staggered stone-course / fracture block joints
-	float course_w = mix(1.45, 0.85, basalt_w);
-	float row_shift = mod(bed_row, 2.0) * 0.47 + (bed_rnd - 0.5) * 0.28;
-	float block_u = wall_uv.x / course_w + row_shift;
-	float block_col = floor(block_u);
-	float block_f = fract(block_u);
-	float joint_w = mix(0.045, 0.075, basalt_w);
-	float vert_joint = 1.0 - smoothstep(joint_w * 0.4, joint_w, min(block_f, 1.0 - block_f));
-	float block_id = hash21(vec2(block_col + bed_row * 0.37, bed_row * 3.1 + 5.9));
+	// WP-PERF-1: Distance-tiered micro-detail fade (full detail < 42 m, smooth fade out by 65 m)
+	float near_micro_lod = 1.0 - smoothstep(42.0, 65.0, cam_dist);
 
-	// Vertical basalt columnar fissures (gated < 90 m where sub-meter columns remain visible)
+	// Staggered stone-course / fracture block joints (sub-meter joints fade cleanly over 42..65 m)
+	float vert_joint = 0.0;
+	float block_id = 0.5;
+	if (cam_dist < 65.0 && near_micro_lod > 0.001) {
+		float course_w = mix(1.45, 0.85, basalt_w);
+		float row_shift = mod(bed_row, 2.0) * 0.47 + (bed_rnd - 0.5) * 0.28;
+		float block_u = wall_uv.x / course_w + row_shift;
+		float block_col = floor(block_u);
+		float block_f = fract(block_u);
+		float joint_w = mix(0.045, 0.075, basalt_w);
+		vert_joint = (1.0 - smoothstep(joint_w * 0.4, joint_w, min(block_f, 1.0 - block_f))) * near_micro_lod;
+		float raw_block_id = hash21(vec2(block_col + bed_row * 0.37, bed_row * 3.1 + 5.9));
+		block_id = mix(0.5, raw_block_id, near_micro_lod);
+	}
+
+	// Vertical basalt columnar fissures (full detail < 42 m, smooth fade out by 65 m)
 	float basalt_fiss = 0.0;
-	if (cam_dist < 90.0) {
-		float fiss_lod = 1.0 - smoothstep(65.0, 90.0, cam_dist);
+	if (cam_dist < 65.0 && near_micro_lod > 0.001) {
 		float fiss_coord = wall_uv.x * 1.65 + (value_noise(vec2(wall_uv.x * 0.5, wall_uv.y * 0.35)) - 0.5) * 0.35;
 		float fiss_d = min(fract(fiss_coord), 1.0 - fract(fiss_coord));
-		basalt_fiss = (1.0 - smoothstep(0.012, 0.068, fiss_d)) * (0.35 + 0.65 * basalt_w) * fiss_lod;
+		basalt_fiss = (1.0 - smoothstep(0.012, 0.068, fiss_d)) * (0.35 + 0.65 * basalt_w) * near_micro_lod;
 	}
 
 	// Diagonal / micro fracture crack network (gated < 50 m)
@@ -385,6 +392,8 @@ void fragment() {
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float detail_fade = 1.0 - smoothstep(detail_fade_start_m, max(detail_fade_end_m, detail_fade_start_m + 1.0), cam_dist);
 	float micro_fade = 1.0 - smoothstep(22.0, 130.0, cam_dist);
+	// WP-PERF-1: Distance-tiered near-field micro-detail ALU gate (full detail < 42 m, smooth fade out by 65 m)
+	float micro_detail_lod = 1.0 - smoothstep(42.0, 65.0, cam_dist);
 
 	// Unconditional screen-space derivatives (fwidth) for artifact-free procedural AA across 60-180 m
 	vec2 xz_fw = max(fwidth(v_world_pos.xz), vec2(1e-5));
@@ -392,58 +401,12 @@ void fragment() {
 	vec2 road_sd_ddy = dFdy(v_road_sd);
 	float wall_h_fw = max(fwidth(v_world_pos.x) + fwidth(v_world_pos.z), 1e-5);
 	float wall_y_fw = max(fwidth(v_world_pos.y), 1e-5);
-	vec2 stone_inv_scale = vec2(
-		1.0 / max(v07_ground_stone_unit_m, 0.25),
-		1.0 / max(v07_ground_stone_unit_m * v07_ground_stone_aspect, 0.18)
-	);
-	float cobble_aa = seed_eval_procedural_aa_from_fw(xz_fw * stone_inv_scale, cam_dist);
-	float strata_aa = seed_eval_procedural_aa_from_fw(vec2(wall_h_fw / max(v07_ground_wall_course_m, 0.25), wall_y_fw / max(v07_ground_wall_course_m * v07_ground_stone_aspect, 0.18)), cam_dist);
-	float cobble_fw_max = max(xz_fw.x * stone_inv_scale.x, xz_fw.y * stone_inv_scale.y);
 
-	// Effective micro-voxel grid scales gently on far horizon rings to avoid aliasing shimmer
-	float eff_grid = voxel_grid_size_m * mix(1.0, 2.5, is_horizon_ring);
-	float eff_step = voxel_step_edge_m * mix(1.0, 2.0, is_horizon_ring);
-	float xz_pixel = max(xz_fw.x, xz_fw.y);
-	float grain_visibility = seed_gnd_grain_visibility(xz_pixel, eff_grid);
-	float turf_visibility = seed_gnd_grain_visibility(xz_pixel * 1.45, eff_grid)
-		* (1.0 - smoothstep(35.0, 45.0, cam_dist));
-
-	// v0.7 Unified 3-frequency world-space anti-tiling field (distance-LOD gated)
-	float gnd_macro_geo = 0.5;
-	float gnd_macro_wet = 0.5;
-	float gnd_patch_wear = 0.5;
-	float gnd_patch_moss = 0.5;
-	float gnd_patch_intrusion = 0.5;
-	float gnd_voxel_grain = 0.5;
-	seed_gnd_eval_3freq_field(
-		v_world_pos,
-		cam_dist,
-		gnd_macro_geo,
-		gnd_macro_wet,
-		gnd_patch_wear,
-		gnd_patch_moss,
-		gnd_patch_intrusion,
-		gnd_voxel_grain
-	);
-
-	// Mid-scale (0.8-4 m stochastic patches) + macro (12-48 m & >50 m) world-space geological breakup
-	gnd_voxel_grain = mix(0.5, gnd_voxel_grain, seed_gnd_grain_visibility(max(xz_pixel, wall_y_fw), v07_ground_voxel_grain_m));
-	float distant_macro = smoothstep(90.0, 110.0, cam_dist);
-	float macro_str = mix(clamp(v07_ground_macro_strength, 0.0, 1.0), 1.0, distant_macro);
-	float patch_str = mix(clamp(v07_ground_patch_strength, 0.0, 1.0), 1.0, distant_macro);
-	float macro_a = (macro_str < 0.99 && cam_dist < 110.0)
-		? mix(value_noise(v_world_pos.xz * 0.042), gnd_macro_geo, macro_str)
-		: gnd_macro_geo;
-	float macro_b = (patch_str < 0.99 && cam_dist < 110.0)
-		? mix(value_noise(v_world_pos.xz * 0.135 + vec2(31.4, -19.2)), gnd_patch_intrusion, patch_str)
-		: gnd_patch_intrusion;
-	float macro_mod = mix(0.89, 1.11, macro_a * 0.62 + macro_b * 0.38);
 	vec3 geo_macro_breakup = seed_eval_macro_geological_breakup(
 		v_world_pos.xz,
 		v_world_pos.y,
 		regional_macro_breakup_strength
 	);
-	float normal_dist_lod = 1.0 - smoothstep(30.0, 40.0, cam_dist);
 
 	// Detect v0.5/v0.6 semantic channels (`use_relief_semantic_channels` OR non-zero `CUSTOM1` weights)
 	vec4 c1_pos = max(v_custom1, vec4(0.0));
@@ -462,9 +425,6 @@ void fragment() {
 	float top_micro_for_rough = 0.5;
 	float surface_porosity = 0.0;
 	float day = smoothstep(-0.08, 0.26, seed_sun_dir.y);
-
-	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
-	vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
 
 	// =========================================================================
 	// M1-07 UNIFIED NATIVE Texture2DArray PATH (Layout v2 CUSTOM2/UV2 + v1 auto-map)
@@ -543,11 +503,13 @@ void fragment() {
 
 		final_world_n = sa_res.world_normal;
 		final_albedo = sa_res.albedo;
-		if (sa_resolved_zone_id == SEED_SA_ZONE_NATURAL) {
+		if (sa_resolved_zone_id == SEED_SA_ZONE_NATURAL && cam_dist < 242.0) {
 			float sa_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
-			float bank_boost = mix(1.0, 1.32, 1.0 - smoothstep(0.72, 0.94, wn.y));
-			vec3 sa_lf_n = seed_reg_relief_normal(v_world_pos, wn, sa_landform * 0.115 * bank_boost * relief_strength);
-			final_world_n = normalize(final_world_n + (sa_lf_n - wn) * (1.0 - sa_res.puddle_mask * 0.90));
+			if (cam_dist < 66.0 && micro_detail_lod > 0.001) {
+				float bank_boost = mix(1.0, 1.32, 1.0 - smoothstep(0.72, 0.94, wn.y));
+				vec3 sa_lf_n = seed_reg_relief_normal(v_world_pos, wn, sa_landform * 0.115 * bank_boost * relief_strength);
+				final_world_n = normalize(final_world_n + (sa_lf_n - wn) * (1.0 - sa_res.puddle_mask * 0.90) * micro_detail_lod);
+			}
 			final_albedo = clamp(final_albedo * (1.0 + sa_landform * 0.26), vec3(0.004), vec3(0.95));
 		}
 		final_rough = sa_res.roughness;
@@ -598,10 +560,14 @@ void fragment() {
 		);
 		final_world_n = v1_res.world_normal;
 		final_albedo = v1_res.albedo;
-		float v1_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
-		vec3 v1_lf_n = seed_reg_relief_normal(v_world_pos, wn, v1_landform * 0.11 * relief_strength);
-		final_world_n = normalize(final_world_n + (v1_lf_n - wn) * (1.0 - v1_res.puddle_mask * 0.90));
-		final_albedo = clamp(final_albedo * (1.0 + v1_landform * 0.25), vec3(0.004), vec3(0.95));
+		if (cam_dist < 242.0) {
+			float v1_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+			if (cam_dist < 66.0 && micro_detail_lod > 0.001) {
+				vec3 v1_lf_n = seed_reg_relief_normal(v_world_pos, wn, v1_landform * 0.11 * relief_strength);
+				final_world_n = normalize(final_world_n + (v1_lf_n - wn) * (1.0 - v1_res.puddle_mask * 0.90) * micro_detail_lod);
+			}
+			final_albedo = clamp(final_albedo * (1.0 + v1_landform * 0.25), vec3(0.004), vec3(0.95));
+		}
 		final_rough = v1_res.roughness;
 		final_metal = v1_res.metallic;
 		final_spec = v1_res.specular;
@@ -610,7 +576,59 @@ void fragment() {
 		final_clearcoat = v1_res.clearcoat;
 		final_clearcoat_rough = v1_res.clearcoat_roughness;
 		surface_array_done = true;
-	} else if (semantic_active) {
+	} else {
+		// WP-PERF-1: Evaluate procedural AA & 3-frequency world-space fields ONLY in procedural fallback paths
+		// (skipped completely on the active V2 Texture2DArray terrain path).
+		vec2 stone_inv_scale = vec2(
+			1.0 / max(v07_ground_stone_unit_m, 0.25),
+			1.0 / max(v07_ground_stone_unit_m * v07_ground_stone_aspect, 0.18)
+		);
+		float cobble_aa = seed_eval_procedural_aa_from_fw(xz_fw * stone_inv_scale, cam_dist);
+		float strata_aa = seed_eval_procedural_aa_from_fw(vec2(wall_h_fw / max(v07_ground_wall_course_m, 0.25), wall_y_fw / max(v07_ground_wall_course_m * v07_ground_stone_aspect, 0.18)), cam_dist);
+		float cobble_fw_max = max(xz_fw.x * stone_inv_scale.x, xz_fw.y * stone_inv_scale.y);
+
+		// Effective micro-voxel grid scales gently on far horizon rings to avoid aliasing shimmer
+		float eff_grid = voxel_grid_size_m * mix(1.0, 2.5, is_horizon_ring);
+		float eff_step = voxel_step_edge_m * mix(1.0, 2.0, is_horizon_ring);
+		float xz_pixel = max(xz_fw.x, xz_fw.y);
+		float grain_visibility = seed_gnd_grain_visibility(xz_pixel, eff_grid);
+		float turf_visibility = seed_gnd_grain_visibility(xz_pixel * 1.45, eff_grid)
+			* (1.0 - smoothstep(35.0, 45.0, cam_dist));
+
+		// v0.7 Unified 3-frequency world-space anti-tiling field (distance-LOD gated)
+		float gnd_macro_geo = 0.5;
+		float gnd_macro_wet = 0.5;
+		float gnd_patch_wear = 0.5;
+		float gnd_patch_moss = 0.5;
+		float gnd_patch_intrusion = 0.5;
+		float gnd_voxel_grain = 0.5;
+		seed_gnd_eval_3freq_field(
+			v_world_pos,
+			cam_dist,
+			gnd_macro_geo,
+			gnd_macro_wet,
+			gnd_patch_wear,
+			gnd_patch_moss,
+			gnd_patch_intrusion,
+			gnd_voxel_grain
+		);
+
+		gnd_voxel_grain = mix(0.5, gnd_voxel_grain, seed_gnd_grain_visibility(max(xz_pixel, wall_y_fw), v07_ground_voxel_grain_m));
+		float distant_macro = smoothstep(90.0, 110.0, cam_dist);
+		float macro_str = mix(clamp(v07_ground_macro_strength, 0.0, 1.0), 1.0, distant_macro);
+		float patch_str = mix(clamp(v07_ground_patch_strength, 0.0, 1.0), 1.0, distant_macro);
+		float macro_a = (macro_str < 0.99 && cam_dist < 110.0)
+			? mix(value_noise(v_world_pos.xz * 0.042), gnd_macro_geo, macro_str)
+			: gnd_macro_geo;
+		float macro_b = (patch_str < 0.99 && cam_dist < 110.0)
+			? mix(value_noise(v_world_pos.xz * 0.135 + vec2(31.4, -19.2)), gnd_patch_intrusion, patch_str)
+			: gnd_patch_intrusion;
+		float macro_mod = mix(0.89, 1.11, macro_a * 0.62 + macro_b * 0.38);
+		float normal_dist_lod = 1.0 - smoothstep(30.0, 40.0, cam_dist);
+		vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
+		vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
+
+	if (semantic_active) {
 		// =====================================================================
 		// v0.7.0 LINEAR SEMANTIC GEOLOGICAL-STRATA TRIPLANAR PBR PATH
 		// Driven strictly by WP-070-H CUSTOM0/CUSTOM1 canonical decoder.
@@ -734,10 +752,17 @@ void fragment() {
 		if (w_rock > 0.01 || cliff_w > 0.01) {
 			float bed_scale = clamp(lith_bed_m * (semantic_strata_scale_m / 2.6), 1.5, 5.0);
 			float regional_dip = dot(v_world_pos.xz, vec2(0.024, 0.016));
-			float fault_noise = fbm2_fast(v_world_pos.xz * 0.0048 + vec2(9.1, -13.7)) - 0.5;
+			vec2 fault_uv = v_world_pos.xz * 0.0048 + vec2(9.1, -13.7);
+			float fault_base = value_noise(fault_uv);
+			float fault_n = fault_base;
+			if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+				float fault_oct2 = value_noise(fault_uv * 2.07 + vec2(17.3, 11.9));
+				fault_n = mix(fault_base, fault_base * 0.6666667 + fault_oct2 * 0.3333333, micro_detail_lod);
+			}
+			float fault_noise = fault_n - 0.5;
 			float fault_shift = (smoothstep(-0.07, 0.07, fault_noise) - 0.5) * 4.2 * semantic_fault_warp;
-			float sed_wave = (cam_dist < 140.0)
-				? (value_noise(v_world_pos.xz * 0.038 + vec2(-5.2, 14.3)) - 0.5) * 1.25 * (1.0 - smoothstep(100.0, 140.0, cam_dist))
+			float sed_wave = (cam_dist < 65.0 && micro_detail_lod > 0.001)
+				? (value_noise(v_world_pos.xz * 0.038 + vec2(-5.2, 14.3)) - 0.5) * 1.25 * micro_detail_lod
 				: 0.0;
 			float geo_y = v_world_pos.y - regional_dip - fault_shift + sed_wave;
 			bed_coord = geo_y / bed_scale;
@@ -1232,16 +1257,20 @@ void fragment() {
 		// Stepped risers (`wn.y < ground_riser_normal_y_threshold`): blend sunlit triplanar root-loam /
 		// strata earth instead of dark bank-moss stripes across gentle stepped meadows!
 		if (wn.y < clamp(ground_riser_normal_y_threshold, 0.35, 0.80) && detail_fade > 0.01 && cam_dist < 85.0 && w_cobble < 0.50 && sem_macro_slope < 0.48 && v_world_pos.y > 2.0) {
-			float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
-			float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
 			float riser_dist_lod = 1.0 - smoothstep(65.0, 85.0, cam_dist);
+			float drip_noise = (cam_dist < 65.0 && micro_detail_lod > 0.001)
+				? mix(0.5, value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y))), micro_detail_lod)
+				: 0.5;
 			vec3 warm_root_loam = mix(srgb_to_linear(vec3(0.47, 0.38, 0.27)), srgb_to_linear(vec3(0.58, 0.48, 0.35)), drip_noise);
 			float gentle_riser_w = (1.0 - smoothstep(0.32, 0.48, sem_macro_slope)) * smoothstep(2.0, 5.5, v_world_pos.y) * (1.0 - w_cobble);
 			final_albedo = mix(final_albedo, warm_root_loam, clamp(gentle_riser_w * 0.58 * riser_dist_lod, 0.0, 0.58));
-			float dist_below_lip = 1.0 - step_phase;
-			float lip_reach = 0.08 + drip_noise * 0.10;
-			float lip_fringe = (1.0 - smoothstep(0.0, lip_reach, dist_below_lip)) * gentle_riser_w * overhang_lip_shadow * detail_fade * strata_aa * (1.0 - tri_w4.y) * riser_dist_lod;
-			final_albedo = mix(final_albedo, mix(grass_col, warm_root_loam, 0.35), clamp(lip_fringe * 0.48, 0.0, 0.48));
+			if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+				float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
+				float dist_below_lip = 1.0 - step_phase;
+				float lip_reach = 0.08 + drip_noise * 0.10;
+				float lip_fringe = (1.0 - smoothstep(0.0, lip_reach, dist_below_lip)) * gentle_riser_w * overhang_lip_shadow * detail_fade * strata_aa * (1.0 - tri_w4.y) * micro_detail_lod;
+				final_albedo = mix(final_albedo, mix(grass_col, warm_root_loam, 0.35), clamp(lip_fringe * 0.48, 0.0, 0.48));
+			}
 		}
 
 		// Macro world-space geological breakup (> 50 m) + regional value harmony
@@ -1547,8 +1576,8 @@ void fragment() {
 			cliff_albedo = mix(cliff_albedo, fissure_col, clamp(eff_fissure * 0.68, 0.0, 0.78));
 
 			float lip_shadow_band = 0.0;
-			if (detail_fade > 0.01 && cam_dist < 85.0 && overhang_lip_shadow > 0.005) {
-				float lip_dist_lod = 1.0 - smoothstep(65.0, 85.0, cam_dist);
+			if (detail_fade > 0.01 && cam_dist < 65.0 && micro_detail_lod > 0.001 && overhang_lip_shadow > 0.005) {
+				float lip_dist_lod = micro_detail_lod;
 				float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
 				float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
 				float dist_below_lip = 1.0 - step_phase;
@@ -1624,13 +1653,18 @@ void fragment() {
 			final_clearcoat_rough = leg_cc_r;
 		}
 	}
+	}
 
 	if (!surface_array_done) {
-		float landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
-		float relief_depth = mix(0.18, 0.055, surface_porosity) * relief_strength;
-		vec3 landform_normal = seed_reg_relief_normal(v_world_pos, wn, landform * relief_depth);
-		final_world_n = normalize(final_world_n + landform_normal - wn);
-		final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
+		if (cam_dist < 242.0) {
+			float landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+			if (cam_dist < 66.0 && micro_detail_lod > 0.001) {
+				float relief_depth = mix(0.18, 0.055, surface_porosity) * relief_strength;
+				vec3 landform_normal = seed_reg_relief_normal(v_world_pos, wn, landform * relief_depth);
+				final_world_n = normalize(final_world_n + (landform_normal - wn) * micro_detail_lod);
+			}
+			final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
+		}
 		seed_gnd_limit_porous_sheen(surface_porosity, final_rough, final_spec, final_clearcoat);
 	}
 
@@ -1682,10 +1716,15 @@ void fragment() {
 	if (u_canopy_density > 0.001 || u_ground_duff_strength > 0.001 || length(u_sub_biome_tint - vec3(1.0)) > 0.002) {
 		float sb_floor_w = smoothstep(0.55, 0.85, wn.y);
 		if (sb_floor_w > 0.001) {
-			float sb_patch = fbm2_fast(v_world_pos.xz * 0.19 + vec2(11.3, -7.7));
+			float sb_patch = 0.5;
+			float sb_moss_n = 0.5;
+			if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+				sb_patch = mix(0.5, fbm2_fast(v_world_pos.xz * 0.19 + vec2(11.3, -7.7)), micro_detail_lod);
+				sb_moss_n = mix(0.5, value_noise(v_world_pos.xz * 0.31 + vec2(-19.1, 23.4)), micro_detail_lod);
+			}
 			float sb_duff_drive = clamp(max(u_ground_duff_strength, u_canopy_density * 0.85), 0.0, 1.0);
 			float sb_duff_mask = clamp(smoothstep(0.18, 0.82, sb_patch * 0.65 + sb_duff_drive * 0.55) * sb_duff_drive * sb_floor_w, 0.0, 0.88);
-			float sb_moss_mask = clamp(smoothstep(0.42, 0.86, value_noise(v_world_pos.xz * 0.31 + vec2(-19.1, 23.4))) * u_canopy_density * 0.62 * sb_floor_w, 0.0, 0.55);
+			float sb_moss_mask = clamp(smoothstep(0.42, 0.86, sb_moss_n) * u_canopy_density * 0.62 * sb_floor_w, 0.0, 0.55);
 			vec3 sb_duff_lin = srgb_to_linear(vec3(0.28, 0.21, 0.14)) * mix(vec3(1.0), u_sub_biome_tint, 0.45);
 			vec3 sb_moss_lin = srgb_to_linear(vec3(0.17, 0.28, 0.15)) * mix(vec3(1.0), u_sub_biome_tint, 0.30);
 			final_albedo = mix(final_albedo, sb_duff_lin, sb_duff_mask * 0.68);

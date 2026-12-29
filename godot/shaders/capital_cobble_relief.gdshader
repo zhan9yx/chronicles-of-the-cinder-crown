@@ -362,19 +362,13 @@ void fragment() {
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
 	float detail_fade = 1.0 - smoothstep(detail_fade_start_m, detail_fade_end_m, cam_dist);
 	float micro_fade = 1.0 - smoothstep(18.0, 85.0, cam_dist);
+	// WP-PERF-1: Distance-tiered near-field micro-detail ALU gate (full detail < 42 m, smooth fade out by 65 m)
+	float micro_detail_lod = 1.0 - smoothstep(42.0, 65.0, cam_dist);
 
 	// Unconditional fwidth derivatives before branches for clean Nyquist AA over 60-180 m
 	vec2 ground_fw = max(fwidth(v_world_pos.xz), vec2(1e-5));
 	vec2 wall_uv_pre = (abs(wn.x) > abs(wn.z)) ? vec2(v_world_pos.z, v_world_pos.y) : vec2(v_world_pos.x, v_world_pos.y);
 	vec2 wall_fw = max(fwidth(wall_uv_pre), vec2(1e-5));
-	float inv_stone_u = 1.0 / max(v07_ground_stone_unit_m, 0.25);
-	float inv_stone_v = 1.0 / max(v07_ground_stone_unit_m * v07_ground_stone_aspect, 0.18);
-	float inv_wall_u = 1.0 / max(v07_ground_wall_course_m, 0.25);
-	float inv_wall_v = 1.0 / max(v07_ground_wall_course_m * v07_ground_stone_aspect, 0.18);
-	float ground_cell_fw = max(ground_fw.x * inv_stone_u, ground_fw.y * inv_stone_v);
-	float wall_cell_fw = max(wall_fw.x * inv_wall_u, wall_fw.y * inv_wall_v);
-	float ground_aa = seed_eval_procedural_aa_from_fw(vec2(ground_fw.x * inv_stone_u, ground_fw.y * inv_stone_v), cam_dist);
-	float wall_aa = seed_eval_procedural_aa_from_fw(vec2(wall_fw.x * inv_wall_u, wall_fw.y * inv_wall_v), cam_dist);
 
 	int mat_id = resolve_district_mat_id(v_world_pos, v_tag_uv);
 	float role = clamp(v_tag_uv.y, 0.0, 1.0);
@@ -382,71 +376,15 @@ void fragment() {
 
 	// Convert sRGB vertex color strictly to linear space (fixing washed-out chalky stone bug!)
 	vec3 base_albedo = srgb_vertex_to_linear(v_vert_color.rgb, vec3(0.50, 0.47, 0.43));
-	vec3 reg_stone_lin = seed_regional_stone_tint_linear(regional_style_preset);
-	vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
-	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
-
-	// Shared v0.7 geological lithology palette + 3-frequency world-space anti-tiling field
-	vec3 lith_light = srgb_to_linear(vec3(0.58));
-	vec3 lith_dark = srgb_to_linear(vec3(0.34));
-	vec3 lith_vein = srgb_to_linear(vec3(0.46));
-	float lith_bed_m = 2.5;
-	float lith_basalt = 0.2;
-	float lith_sandstone = 0.1;
-	float lith_dry_rough = 0.68;
-	seed_gnd_decode_lithology(
-		v07_ground_substrate_id,
-		lith_light,
-		lith_dark,
-		lith_vein,
-		lith_bed_m,
-		lith_basalt,
-		lith_sandstone,
-		lith_dry_rough
-	);
-	vec3 lith_mid = mix(lith_dark, lith_light, 0.62);
-
-	float gnd_macro_geo = 0.5;
-	float gnd_macro_wet = 0.5;
-	float gnd_patch_wear = 0.5;
-	float gnd_patch_moss = 0.5;
-	float gnd_patch_intrusion = 0.5;
-	float gnd_voxel_grain = 0.5;
-	seed_gnd_eval_3freq_field(
-		v_world_pos,
-		cam_dist,
-		gnd_macro_geo,
-		gnd_macro_wet,
-		gnd_patch_wear,
-		gnd_patch_moss,
-		gnd_patch_intrusion,
-		gnd_voxel_grain
-	);
-
-	float style_w = clamp(v07_ground_style_blend, 0.0, 1.0);
-	float macro_str = clamp(v07_ground_macro_strength, 0.0, 1.0);
-	float macro_var = (macro_str < 0.99)
-		? mix(value_noise_2d(v_world_pos.xz * 0.065), gnd_macro_geo, macro_str)
-		: gnd_macro_geo;
 	vec3 geo_macro = seed_eval_macro_geological_breakup(
 		v_world_pos.xz,
 		v_world_pos.y,
 		regional_macro_breakup_strength
 	);
-	float grain_str = clamp(v07_ground_grain_strength, 0.0, 1.0);
-	float grain_pixel = max(max(ground_fw.x, ground_fw.y), wall_fw.y);
-	float grain_visibility = seed_gnd_grain_visibility(grain_pixel, v07_ground_voxel_grain_m);
-	gnd_voxel_grain = mix(0.5, gnd_voxel_grain, grain_visibility);
+
+	float ground_aa = 0.0;
+	float wall_aa = 0.0;
 	float micro_grain = 0.5;
-	if (cam_dist <= 45.0 && grain_visibility > 0.001) {
-		float mg_lod = 1.0 - smoothstep(35.0, 45.0, cam_dist);
-		micro_grain = gnd_voxel_grain;
-		if (grain_str < 0.99) {
-			float coarse = mix(0.5, value_noise_2d(v_world_pos.xz * micro_grain_scale), mg_lod * grain_visibility);
-			micro_grain = mix(coarse, gnd_voxel_grain, grain_str);
-		}
-	}
-	float bump_dist_lod = 1.0 - smoothstep(28.0, 36.0, cam_dist);
 	float rough = v07_ground_stone_roughness;
 	float metal = 0.0;
 	float spec = 0.48;
@@ -576,12 +514,16 @@ void fragment() {
 				: (is_quay_sa ? clamp(max(v_wet_sa, shore_wet_sa * 0.90), 0.0, 1.0) : clamp(v_wet_sa * 0.95, 0.0, 1.0));
 			float active_wet = clamp(zone_damp * wet_channel_gate * (is_gutter_sa ? 1.35 : 1.10), 0.0, 1.0);
 			if (active_wet > 0.03) {
-				float p_n = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
-					+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
-				float puddle_bias = is_gutter_sa ? 0.22 : (is_rut_sa ? 0.12 : 0.04);
-				float micro_puddle = smoothstep(0.56 - puddle_bias, 0.80 - puddle_bias, p_n)
-					* smoothstep(0.18, 0.58, active_wet)
-					* smoothstep(0.75, 0.96, wn.y);
+				float micro_puddle = 0.0;
+				if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+					float p_n = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
+						+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
+					float puddle_bias = is_gutter_sa ? 0.22 : (is_rut_sa ? 0.12 : 0.04);
+					micro_puddle = smoothstep(0.56 - puddle_bias, 0.80 - puddle_bias, p_n)
+						* smoothstep(0.18, 0.58, active_wet)
+						* smoothstep(0.75, 0.96, wn.y)
+						* micro_detail_lod;
+				}
 				albedo *= mix(1.0, 0.78, active_wet * 0.65 + micro_puddle * 0.25);
 				float damp_rough = max(mix(rough, 0.20, active_wet * 0.72), 0.18);
 				float puddle_rough = max(mix(0.14, 0.07, micro_puddle), 0.06);
@@ -626,7 +568,78 @@ void fragment() {
 		clearcoat_val = v1_res.clearcoat;
 		clearcoat_rough = v1_res.clearcoat_roughness;
 		surface_array_done = true;
-	} else if (is_top_surface) {
+	} else {
+		// WP-PERF-1: Evaluate procedural AA, lithology & 3-frequency fields ONLY in procedural fallback path
+		// (completely skipped when active V2 Texture2DArray or Facade Array owns the fragment).
+		float inv_stone_u = 1.0 / max(v07_ground_stone_unit_m, 0.25);
+		float inv_stone_v = 1.0 / max(v07_ground_stone_unit_m * v07_ground_stone_aspect, 0.18);
+		float inv_wall_u = 1.0 / max(v07_ground_wall_course_m, 0.25);
+		float inv_wall_v = 1.0 / max(v07_ground_wall_course_m * v07_ground_stone_aspect, 0.18);
+		float ground_cell_fw = max(ground_fw.x * inv_stone_u, ground_fw.y * inv_stone_v);
+		float wall_cell_fw = max(wall_fw.x * inv_wall_u, wall_fw.y * inv_wall_v);
+		ground_aa = seed_eval_procedural_aa_from_fw(vec2(ground_fw.x * inv_stone_u, ground_fw.y * inv_stone_v), cam_dist);
+		wall_aa = seed_eval_procedural_aa_from_fw(vec2(wall_fw.x * inv_wall_u, wall_fw.y * inv_wall_v), cam_dist);
+
+		vec3 reg_stone_lin = seed_regional_stone_tint_linear(regional_style_preset);
+		vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
+		vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
+
+		vec3 lith_light = srgb_to_linear(vec3(0.58));
+		vec3 lith_dark = srgb_to_linear(vec3(0.34));
+		vec3 lith_vein = srgb_to_linear(vec3(0.46));
+		float lith_bed_m = 2.5;
+		float lith_basalt = 0.2;
+		float lith_sandstone = 0.1;
+		float lith_dry_rough = 0.68;
+		seed_gnd_decode_lithology(
+			v07_ground_substrate_id,
+			lith_light,
+			lith_dark,
+			lith_vein,
+			lith_bed_m,
+			lith_basalt,
+			lith_sandstone,
+			lith_dry_rough
+		);
+		vec3 lith_mid = mix(lith_dark, lith_light, 0.62);
+
+		float gnd_macro_geo = 0.5;
+		float gnd_macro_wet = 0.5;
+		float gnd_patch_wear = 0.5;
+		float gnd_patch_moss = 0.5;
+		float gnd_patch_intrusion = 0.5;
+		float gnd_voxel_grain = 0.5;
+		seed_gnd_eval_3freq_field(
+			v_world_pos,
+			cam_dist,
+			gnd_macro_geo,
+			gnd_macro_wet,
+			gnd_patch_wear,
+			gnd_patch_moss,
+			gnd_patch_intrusion,
+			gnd_voxel_grain
+		);
+
+		float style_w = clamp(v07_ground_style_blend, 0.0, 1.0);
+		float macro_str = clamp(v07_ground_macro_strength, 0.0, 1.0);
+		float macro_var = (macro_str < 0.99 && cam_dist < 110.0)
+			? mix(value_noise_2d(v_world_pos.xz * 0.065), gnd_macro_geo, macro_str)
+			: gnd_macro_geo;
+		float grain_str = clamp(v07_ground_grain_strength, 0.0, 1.0);
+		float grain_pixel = max(max(ground_fw.x, ground_fw.y), wall_fw.y);
+		float grain_visibility = seed_gnd_grain_visibility(grain_pixel, v07_ground_voxel_grain_m);
+		gnd_voxel_grain = mix(0.5, gnd_voxel_grain, grain_visibility);
+		if (cam_dist <= 45.0 && grain_visibility > 0.001) {
+			float mg_lod = 1.0 - smoothstep(35.0, 45.0, cam_dist);
+			micro_grain = gnd_voxel_grain;
+			if (grain_str < 0.99) {
+				float coarse = mix(0.5, value_noise_2d(v_world_pos.xz * micro_grain_scale), mg_lod * grain_visibility);
+				micro_grain = mix(coarse, gnd_voxel_grain, grain_str);
+			}
+		}
+		float bump_dist_lod = 1.0 - smoothstep(28.0, 36.0, cam_dist);
+
+	if (is_top_surface) {
 		bool explicit_pattern = (v07_ground_pavement_pattern >= 0 && v07_ground_pavement_pattern <= 5);
 		bool is_grate = (!explicit_pattern) && (mat_id == 10 || role > 0.90);
 		bool is_curb_or_stair = (!explicit_pattern) && (!is_grate) && (mat_id == 9 || (role >= 0.45 && role <= 0.85));
@@ -640,22 +653,30 @@ void fragment() {
 		float special = 0.0;
 		float secondary = 0.0;
 		float eff_top_aa = detail_fade * ground_aa;
-		float h_c = eval_ground_height(
-			v_world_pos.xz,
-			mat_id,
-			role,
-			use_reusable_pattern,
-			explicit_pattern,
-			active_pattern_id,
-			pat_blend,
-			ground_cell_fw,
-			ground_aa,
-			cam_dist,
-			seam,
-			stone_id,
-			special,
-			secondary
-		);
+		float h_c = 0.8;
+		if (use_reusable_pattern || is_grate || (cam_dist < 65.0 && micro_detail_lod > 0.001)) {
+			h_c = eval_ground_height(
+				v_world_pos.xz,
+				mat_id,
+				role,
+				use_reusable_pattern,
+				explicit_pattern,
+				active_pattern_id,
+				pat_blend,
+				ground_cell_fw,
+				ground_aa,
+				cam_dist,
+				seam,
+				stone_id,
+				special,
+				secondary
+			);
+			if (!use_reusable_pattern && !is_grate) {
+				seam *= micro_detail_lod;
+				stone_id = mix(0.5, stone_id, micro_detail_lod);
+				h_c = mix(0.8, h_c, micro_detail_lod);
+			}
+		}
 
 		// Paved road wear follows the actual curb and camber across bends.
 		// Older tagged avenues still have their authored pattern-based wear.
@@ -924,9 +945,12 @@ void fragment() {
 			if (proc_wet_gate > 0.04 && metal < 0.35 && (proc_gutter_rut > 0.20 || shore_exposure > 0.5)) {
 				float p_zone = max(proc_gutter_rut, shore_exposure * 0.80);
 				float p_act = clamp(p_zone * proc_wet_gate * 1.15, 0.0, 1.0);
-				float p_noise = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
-					+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
-				float p_mask = smoothstep(0.46, 0.76, p_noise) * smoothstep(0.18, 0.58, p_act);
+				float p_mask = 0.0;
+				if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+					float p_noise = value_noise_2d(v_world_pos.xz * 0.58 + vec2(3.1, -1.7)) * 0.65
+						+ value_noise_2d(v_world_pos.xz * 1.95 + vec2(-7.4, 5.2)) * 0.35;
+					p_mask = smoothstep(0.46, 0.76, p_noise) * smoothstep(0.18, 0.58, p_act) * micro_detail_lod;
+				}
 				albedo *= mix(1.0, 0.80, p_act * 0.55 + p_mask * 0.25);
 				rough = mix(max(mix(rough, 0.20, p_act * 0.65), 0.18), max(mix(0.14, 0.07, p_mask), 0.06), p_mask);
 				spec = max(spec, mix(0.55, 0.78, clamp(p_act * 0.60 + p_mask * 0.45, 0.0, 1.0)));
@@ -945,25 +969,30 @@ void fragment() {
 		float wm_seam = 0.0;
 		float wm_id = 0.5;
 		float wm_micro = 0.5;
-		seed_gnd_eval_unified_stone(
-			wall_uv,
-			true,
-			v07_ground_style_preset,
-			v07_ground_stone_unit_m,
-			v07_ground_stone_aspect,
-			v07_ground_wall_course_m,
-			v07_ground_mortar_width,
-			v07_ground_voxel_grain_m,
-			v07_ground_antitiling_strength,
-			v07_ground_antitiling_cell_m,
-			wall_cell_fw,
-			wall_aa,
-			cam_dist,
-			wm_h,
-			wm_seam,
-			wm_id,
-			wm_micro
-		);
+		if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+			seed_gnd_eval_unified_stone(
+				wall_uv,
+				true,
+				v07_ground_style_preset,
+				v07_ground_stone_unit_m,
+				v07_ground_stone_aspect,
+				v07_ground_wall_course_m,
+				v07_ground_mortar_width,
+				v07_ground_voxel_grain_m,
+				v07_ground_antitiling_strength,
+				v07_ground_antitiling_cell_m,
+				wall_cell_fw,
+				wall_aa,
+				cam_dist,
+				wm_h,
+				wm_seam,
+				wm_id,
+				wm_micro
+			);
+			wm_seam *= micro_detail_lod;
+			wm_id = mix(0.5, wm_id, micro_detail_lod);
+			wm_micro = mix(0.5, wm_micro, micro_detail_lod);
+		}
 
 		// Gate 3-tap finite-difference wall normal perturbation strictly to cam_dist < 36.0 m
 		float bump_w = 0.050 * relief_strength * v07_ground_stone_relief_scale * eff_wall_aa * bump_dist_lod;
@@ -1001,32 +1030,38 @@ void fragment() {
 		albedo *= course_tone * (1.0 + w_jitter) * mix(0.88, 1.12, batch_macro) * geo_macro;
 
 		// Ground/waterline moisture gradient, vertical rain-soot drip streaks & climbing crevice moss
-		// Full fine-drip weathering gated to cam_dist < 110 m (saves 9 noise2/px on distant walls)
+		// WP-PERF-1: Full fine-drip weathering gated cleanly to cam_dist < 65 m (full < 42 m, smooth fade 42..65 m)
 		float w_moisture = 0.0;
 		float w_soot = 0.0;
 		float w_moss_climb = 0.0;
 		float eff_wall_waterline = max(waterline_height_m, v07_ground_waterline_y_m);
 		float zone_moss_boost = (mat_id == 1 || mat_id == 3 || mat_id == 8) ? 1.35 : 0.80;
 		if (weathering_strength > 0.005) {
-			if (cam_dist < 110.0) {
+			float above_w = max(v_world_pos.y - eff_wall_waterline, 0.0);
+			float tide_cap = 1.0 - smoothstep(0.0, 2.8, above_w);
+			float tier_y = mod(max(v_world_pos.y, 0.0), 14.0);
+			float base_sp = (1.0 - smoothstep(0.0, 2.2, tier_y)) * 0.58;
+			float far_moist = clamp(max(tide_cap, base_sp) * (0.62 + 0.55 * gnd_macro_wet), 0.0, 1.0);
+			float far_moss = clamp(smoothstep(0.38, 0.78, gnd_patch_moss) * (0.28 + 0.72 * max(tide_cap * 0.95, base_sp * 1.15)) * clamp(moss_intensity * zone_moss_boost * weathering_strength, 0.0, 1.5), 0.0, 1.0);
+			if (cam_dist < 65.0 && micro_detail_lod > 0.001) {
+				float near_moist = 0.0;
+				float near_soot = 0.0;
+				float near_moss = 0.0;
 				seed_eval_wall_weathering(
 					wall_uv,
 					v_world_pos.y,
 					eff_wall_waterline,
 					moss_intensity * zone_moss_boost * weathering_strength,
-					w_moisture,
-					w_soot,
-					w_moss_climb
+					near_moist,
+					near_soot,
+					near_moss
 				);
-				float w_fade = 1.0 - smoothstep(85.0, 110.0, cam_dist);
-				w_soot *= w_fade;
+				w_moisture = mix(far_moist, near_moist, micro_detail_lod);
+				w_soot = near_soot * micro_detail_lod;
+				w_moss_climb = mix(far_moss, near_moss, micro_detail_lod);
 			} else {
-				float above_w = max(v_world_pos.y - eff_wall_waterline, 0.0);
-				float tide_cap = 1.0 - smoothstep(0.0, 2.8, above_w);
-				float tier_y = mod(max(v_world_pos.y, 0.0), 14.0);
-				float base_sp = (1.0 - smoothstep(0.0, 2.2, tier_y)) * 0.58;
-				w_moisture = clamp(max(tide_cap, base_sp) * (0.62 + 0.55 * gnd_macro_wet), 0.0, 1.0);
-				w_moss_climb = clamp(smoothstep(0.38, 0.78, gnd_patch_moss) * (0.28 + 0.72 * max(tide_cap * 0.95, base_sp * 1.15)) * clamp(moss_intensity * zone_moss_boost * weathering_strength, 0.0, 1.5), 0.0, 1.0);
+				w_moisture = far_moist;
+				w_moss_climb = far_moss;
 			}
 		}
 
@@ -1087,6 +1122,7 @@ void fragment() {
 		rough = wall_r_out;
 		spec = wall_s_out;
 		ao_val = seed_gnd_eval_separate_proc_ao(eff_wall_seam, w_soot * 0.42 * weathering_strength, 1.0, 1.0);
+	}
 	}
 
 	if (!surface_array_done) {

@@ -41,6 +41,7 @@ const DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M: float = 0.5
 const RELIEF_TILE_QUEUE_SCRIPT = preload("res://scripts/seed_relief_tile_queue.gd")
 const CANONICAL_WATER_SHADER_PATHS: Array[String] = [
 	"res://shaders/seed_water_surface.gdshader",
+	"res://shaders/seed_water_surface_fast.gdshader",
 	"res://shaders/river_surface.gdshader",
 	"res://shaders/seed_waterfall_volume.gdshader",
 ]
@@ -5731,7 +5732,7 @@ func _classify_shader_role(mat: Material, node_path: String, mesh: Mesh) -> Stri
 			role = "capital_cobble_relief"
 		elif spath.ends_with("seed_terrain_triplanar_pbr.gdshader") or spath.ends_with("seed_terrain_surface.gdshader") or spath.ends_with("seed_horizon_surface.gdshader"):
 			role = "seed_terrain_triplanar_pbr"
-		elif spath == "res://shaders/seed_water_surface.gdshader" or spath == "res://shaders/river_surface.gdshader":
+		elif spath == "res://shaders/seed_water_surface.gdshader" or spath == "res://shaders/seed_water_surface_fast.gdshader" or spath == "res://shaders/river_surface.gdshader":
 			role = "seed_water_surface"
 		elif spath == "res://shaders/seed_waterfall_volume.gdshader":
 			role = "seed_waterfall_volume"

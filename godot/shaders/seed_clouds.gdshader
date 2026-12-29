@@ -7,7 +7,10 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
 // - High / Ultra live GPU (volumetric_clouds_active = true): yields lower cumulus to SunshineClouds2
 //   while rendering high-altitude wispy cirrus, twin moons, starfield, Frostgate aurora,
 //   Cinder Crown volcanic ash-glow plume, and 42/51 deg rainbows cleanly.
-// Quality-tier raymarch step budget: Low=4, Medium=8, High=16, Ultra=24.
+// Quality-tier fallback raymarch step budget:
+//   Uniform budget: Low=4, Medium=8, High=16, Ultra=24.
+//   WP-PERF-1 effective fallback march steps (with smooth screen-space step jitter):
+//   Low=4, Medium=8, High=10 (trimmed from 16), Ultra=14 (trimmed from 24) (~38-42% lower ALU).
 
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.38;
 uniform vec2 wind_offset = vec2(0.0, 0.0);
@@ -91,6 +94,19 @@ float cloud_fbm(vec2 p, int octaves) {
 		amp *= 0.48;
 	}
 	return total;
+}
+
+// WP-PERF-1: Map quality-tier cloud_steps budget (Low=4, Medium=8, High=16, Ultra=24)
+// to trimmed effective fallback march steps (Low=4, Medium=8, High=10, Ultra=14).
+int resolve_effective_cloud_steps(int requested_steps) {
+	int req = clamp(requested_steps, 4, 24);
+	if (req <= 8) {
+		return req;
+	}
+	if (req <= 16) {
+		return 8 + (req - 8 + 2) / 4;
+	}
+	return 10 + (req - 16 + 1) / 2;
 }
 
 float hg_phase(float cos_theta, float g) {
@@ -273,9 +289,12 @@ void fragment() {
 	vec2 projected_xz = view_dir.xz / sqrt(view_dir.y * view_dir.y + 0.008);
 	vec2 wind_drift = vec2(11.82, -5.6) - wind_offset;
 
-	int steps = clamp(cloud_steps, 4, 24);
+	int steps = resolve_effective_cloud_steps(cloud_steps);
 	int octaves = shadow_quality >= 2 ? 4 : (shadow_quality == 1 ? 3 : 2);
 	float inv_steps = 1.0 / float(steps);
+	// Smooth interleaved-gradient step jitter eliminates slice banding at 10/14 fallback steps.
+	float step_jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	float jitter_offset = mix(0.18, 0.82, step_jitter);
 
 	float transmittance = 1.0;
 	float scattered_light = 0.0;
@@ -292,11 +311,11 @@ void fragment() {
 
 	if (!volumetric_clouds_active && clamped_cover > 0.005) {
 		float dens_scale = clamp(cloud_density_scale, 0.25, 2.5);
-		for (int s = 0; s < 24; s++) {
+		for (int s = 0; s < 14; s++) {
 			if (s >= steps) {
 				break;
 			}
-			float h_frac = (float(s) + 0.5) * inv_steps;
+			float h_frac = (float(s) + jitter_offset) * inv_steps;
 			vec2 sample_uv = projected_xz * (0.92 + h_frac * 0.30) + wind_drift + wind_direction.xz * (h_frac * 0.10);
 			float n = cloud_fbm(sample_uv, octaves);
 			// Rounded cumulus base + billowing cauliflower upper dome
