@@ -493,7 +493,14 @@ static func _fb_push_riser(
 
 
 ## Mounts a legacy WP-V02-A chunk surface (stepped ArrayMesh + receiver layer) off-tree.
-static func new_legacy_chunk_node(cx: int, cz: int, mesh_data: Dictionary, material: Material) -> Dictionary:
+static func new_legacy_chunk_node(
+	cx: int,
+	cz: int,
+	mesh_data: Dictionary,
+	material: Material,
+	lod: int = 0,
+	cast_shadows: bool = true
+) -> Dictionary:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = mesh_data["positions"] as PackedVector3Array
@@ -509,11 +516,22 @@ static func new_legacy_chunk_node(cx: int, cz: int, mesh_data: Dictionary, mater
 	chunk_node.name = "TerrainChunk_%d_%d" % [cx, cz]
 	chunk_node.position = Vector3(float(cx) * FALLBACK.CHUNK_SIZE_M, 0.0, float(cz) * FALLBACK.CHUNK_SIZE_M)
 
+	var eff_lod: int = int(mesh_data.get("lod", lod))
+	var allow_shadow: bool = (
+		cast_shadows
+		and bool(mesh_data.get("cast_shadow", true))
+		and not bool(mesh_data.get("is_far_chunk", false))
+		and eff_lod < 2
+	)
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
 	mesh_inst.name = "VoxelSurfaceMesh"
 	mesh_inst.mesh = array_mesh
 	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
-	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mesh_inst.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if allow_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	chunk_node.add_child(mesh_inst)
 	return {"node": chunk_node, "mesh_inst": mesh_inst}
 
@@ -540,7 +558,12 @@ static func new_relief_tile_node(pkt: Dictionary, tx: int, tz: int, lod: int, pk
 	mesh_inst.name = "VoxelSurfaceMesh"
 	mesh_inst.set_meta("relief_category", "terrain")
 	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
-	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Coarse distant terrain LOD chunks (lod >= 2) skip shadow-cascade rasterization.
+	mesh_inst.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if lod < 2
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	return {"tile_node": tile_node, "mesh_inst": mesh_inst}
 
 

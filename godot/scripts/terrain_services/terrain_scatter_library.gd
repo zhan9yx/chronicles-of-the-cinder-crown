@@ -1175,11 +1175,68 @@ func _attach_scatter_multimesh(
 	mmi.multimesh = mm
 	if _scatter_materials.has(mesh_key) and _scatter_materials[mesh_key] != null:
 		mmi.material_override = _scatter_materials[mesh_key] as Material
-	var is_grass: bool = mesh_key.begins_with("grass_") or node_name.contains("Grass")
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_grass else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	if is_grass:
-		mmi.visibility_range_begin = 0.0
-		mmi.visibility_range_end = 68.0
+	var key_low: String = mesh_key.to_lower()
+	var name_low: String = node_name.to_lower()
+	var is_grass: bool = key_low.begins_with("grass_") or name_low.contains("grass")
+	var is_wildflower_or_pebble: bool = (
+		key_low.contains("wildflower")
+		or key_low.contains("flower")
+		or key_low.contains("pebble")
+		or name_low.contains("wildflower")
+		or name_low.contains("flower")
+		or name_low.contains("pebble")
+	)
+	var is_shrub: bool = key_low.begins_with("shrub") or name_low.contains("shrub")
+	var is_small_rock_or_ore: bool = (
+		key_low.contains("ore")
+		or key_low.contains("outcrop")
+		or name_low.contains("ore")
+		or name_low.contains("outcrop")
+	)
+	var is_boulder: bool = key_low.begins_with("boulder") or name_low.contains("boulder")
+	var is_non_tree_cover: bool = is_grass or is_wildflower_or_pebble or is_shrub or is_small_rock_or_ore or is_boulder
+	# Check direct catalog trees BEFORE `_canopy`/`_trunk` suffix matching so real species IDs
+	# such as `c5_flr_golden_ginkgo_fan_canopy` are never misclassified as procedural canopies.
+	var is_tree_direct: bool = (
+		not is_non_tree_cover
+		and (
+			(name_low.contains("tree_") and not name_low.ends_with("_trunks") and not name_low.ends_with("_canopies"))
+			or (key_low.begins_with("tree_") and not key_low.ends_with("_trunk") and not key_low.ends_with("_canopy"))
+			or key_low.begins_with("c1_flora_")
+			or key_low.begins_with("c5_flr_")
+			or key_low.begins_with("c10_bir_")
+			or key_low.begins_with("c10_alp_")
+			or key_low.begins_with("c10_cst_")
+			or key_low.begins_with("c10_dsv_")
+			or key_low.begins_with("eco_can_")
+		)
+	)
+	var is_tree_trunk: bool = not is_tree_direct and (key_low.ends_with("_trunk") or name_low.ends_with("_trunks"))
+	var is_tree_canopy: bool = not is_tree_direct and (key_low.ends_with("_canopy") or name_low.ends_with("_canopies"))
+
+	# Large boulders, direct catalog trees, and close/mid procedural tree trunks+canopies (<= 95m)
+	# cast shadows; grass, wildflowers, pebbles, shrubs, and small rocks/ores/outcrops disable shadows.
+	var casts_shadow: bool = is_boulder or is_tree_direct or is_tree_trunk or is_tree_canopy
+	mmi.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if casts_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	var vis_end: float = 75.0
+	if is_wildflower_or_pebble:
+		vis_end = 55.0
+	elif is_grass:
+		vis_end = 64.0
+	elif is_shrub:
+		vis_end = 72.0
+	elif is_small_rock_or_ore:
+		vis_end = 82.0
+	elif is_boulder or is_tree_trunk or is_tree_canopy or is_tree_direct:
+		vis_end = 95.0
+	mmi.visibility_range_begin = 0.0
+	mmi.visibility_range_end = vis_end
+	mmi.visibility_range_end_margin = 10.0
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	parent_node.add_child(mmi)
 	return items.size()
 

@@ -57,6 +57,7 @@ const HORIZON_DETAIL_CULL_EXTENT_M: float = 6.5
 const HORIZON_SILHOUETTE_MIN_PARTS: int = 3
 const HORIZON_SILHOUETTE_MAX_PARTS: int = 5
 const SKYLINE_PROTECTED_HORIZON_M: float = 2600.0
+const STREAM_EVAL_MOVE_THRESHOLD_SQ: float = 1.0
 
 const QUALITY_HORIZON_MAX_M: Dictionary = {
 	"Low": 650.0,
@@ -93,6 +94,14 @@ var _tier_just_changed: bool = false
 var _horizon_max_m: float = 1650.0
 var _sim_clock_s: float = 0.0
 var _last_camera_pos: Vector3 = Vector3.ZERO
+var _last_eval_camera_pos: Vector3 = Vector3(INF, INF, INF)
+var _last_eval_tier: String = ""
+var _dirty_version: int = 1
+var _last_eval_dirty_version: int = 0
+var _last_eval_building_count: int = -1
+var _last_eval_prop_count: int = -1
+var _last_eval_multimesh_count: int = -1
+var _streaming_dirty: bool = true
 var _primary_zone: String = "Zone C"
 
 # Per-zone definitions & hysteresis residency state: zone_id -> Dictionary
@@ -130,6 +139,11 @@ func _exit_tree() -> void:
 	detach_and_clear()
 
 
+func mark_dirty() -> void:
+	_dirty_version += 1
+	_streaming_dirty = true
+
+
 func detach_world_stream() -> void:
 	_world_stream = null
 	_hydrator = null
@@ -138,6 +152,12 @@ func detach_world_stream() -> void:
 	_multimesh_records.clear()
 	_fixture_zone_map.clear()
 	_attached = false
+	_last_eval_camera_pos = Vector3(INF, INF, INF)
+	_last_eval_tier = ""
+	_last_eval_building_count = -1
+	_last_eval_prop_count = -1
+	_last_eval_multimesh_count = -1
+	mark_dirty()
 
 
 func detach_and_clear() -> void:
@@ -152,6 +172,14 @@ func detach_and_clear() -> void:
 	_tier_just_changed = false
 	_sim_clock_s = 0.0
 	_last_camera_pos = Vector3.ZERO
+	_last_eval_camera_pos = Vector3(INF, INF, INF)
+	_last_eval_tier = ""
+	_dirty_version = 1
+	_last_eval_dirty_version = 0
+	_last_eval_building_count = -1
+	_last_eval_prop_count = -1
+	_last_eval_multimesh_count = -1
+	_streaming_dirty = true
 	_primary_zone = "Zone C"
 	_zones.clear()
 	_building_records.clear()
@@ -245,8 +273,9 @@ func set_quality_tier(quality_tier: String) -> String:
 	_apply_quality_tier(quality_tier)
 	if _quality_tier != prev_tier:
 		_tier_just_changed = true
+		mark_dirty()
 	if _attached and _initialized_pass:
-		update_streaming(_last_camera_pos, _quality_tier, 0.0, false)
+		update_streaming(_last_camera_pos, _quality_tier, 0.0, false, _quality_tier != prev_tier)
 	return _quality_tier
 
 
@@ -432,7 +461,13 @@ func resolve_zone_for_position(world_pos: Vector3) -> String:
 	return best_zone
 
 
-func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: float = 0.0, include_report: bool = true) -> Dictionary:
+func update_streaming(
+	camera_pos: Vector3,
+	quality_tier: String = "",
+	delta: float = 0.0,
+	include_report: bool = true,
+	force: bool = false
+) -> Dictionary:
 	if not _attached or _world_stream == null or not is_instance_valid(_world_stream):
 		return get_metrics() if include_report else {}
 
@@ -441,10 +476,31 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	if not clean_tier.is_empty() and clean_tier != _quality_tier:
 		_apply_quality_tier(clean_tier)
 		tier_changed = true
+		mark_dirty()
 	_tier_just_changed = false
 
 	var dt: float = clampf(delta, 0.0, 0.25)
 	_sim_clock_s += dt
+
+	var b_count: int = _building_records.size()
+	var p_count: int = _prop_records.size()
+	var m_count: int = _multimesh_records.size()
+	var need_eval: bool = (
+		force
+		or not _initialized_pass
+		or _streaming_dirty
+		or tier_changed
+		or _quality_tier != _last_eval_tier
+		or _dirty_version != _last_eval_dirty_version
+		or b_count != _last_eval_building_count
+		or p_count != _last_eval_prop_count
+		or m_count != _last_eval_multimesh_count
+		or not _last_eval_camera_pos.is_finite()
+		or camera_pos.distance_squared_to(_last_eval_camera_pos) >= STREAM_EVAL_MOVE_THRESHOLD_SQ
+	)
+	if not need_eval:
+		return get_metrics() if include_report else {}
+
 	var step_travel_xz: float = 0.0
 	if _initialized_pass:
 		step_travel_xz = Vector2(
@@ -452,6 +508,13 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 			camera_pos.z - _last_camera_pos.z
 		).length()
 	_last_camera_pos = camera_pos
+	_last_eval_camera_pos = camera_pos
+	_last_eval_tier = _quality_tier
+	_last_eval_dirty_version = _dirty_version
+	_last_eval_building_count = b_count
+	_last_eval_prop_count = p_count
+	_last_eval_multimesh_count = m_count
+	_streaming_dirty = false
 
 	# 1. Evaluate hysteresis-buffered residency across all 7 zones
 	_active_zones.clear()
@@ -882,6 +945,7 @@ func _index_world_stream_scene_graph() -> void:
 	_skyline_protected_total = 0
 	_skyline_protected_visible = 0
 	_skyline_protected_ids.clear()
+	mark_dirty()
 
 	# 1. Hero Landmarks (L01..L20) — all monumental skyline silhouettes!
 	var landmarks_root: Node = _world_stream.get_node_or_null("HeroLandmarks")
@@ -1041,6 +1105,7 @@ func _register_building_node(bnode: Node3D, is_monumental: bool, zone_override: 
 	if _zones.has(zid):
 		var z: Dictionary = _zones[zid] as Dictionary
 		z["buildings_total"] = int(z.get("buildings_total", 0)) + 1
+	mark_dirty()
 
 
 func _register_prop_node(pnode: Node3D, zone_override: String = "", is_border_transition: bool = false) -> void:
@@ -1082,6 +1147,7 @@ func _register_prop_node(pnode: Node3D, zone_override: String = "", is_border_tr
 	if _zones.has(zid):
 		var z: Dictionary = _zones[zid] as Dictionary
 		z["props_total"] = int(z.get("props_total", 0)) + 1
+	mark_dirty()
 
 
 func _register_multimesh_node(mmi: MultiMeshInstance3D, is_border_transition: bool) -> void:
@@ -1100,6 +1166,7 @@ func _register_multimesh_node(mmi: MultiMeshInstance3D, is_border_transition: bo
 	if not zid.is_empty() and _zones.has(zid):
 		var z: Dictionary = _zones[zid] as Dictionary
 		z["props_total"] = int(z.get("props_total", 0)) + inst_cnt
+	mark_dirty()
 
 
 # ============================================================================

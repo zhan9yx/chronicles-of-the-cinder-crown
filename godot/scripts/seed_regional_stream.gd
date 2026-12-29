@@ -3544,7 +3544,13 @@ func _horizontal_dist_to_focus(target_node: Node3D, fallback_node: Node3D) -> fl
 		if p3.length_squared() < 1e-4 and mi.mesh != null:
 			var maabb: AABB = mi.mesh.get_aabb()
 			if maabb.has_volume():
-				p3 = (target_node.global_transform * maabb.get_center()) if target_node.is_inside_tree() else maabb.get_center()
+				if target_node.is_inside_tree():
+					p3 = target_node.global_transform * maabb.get_center()
+				elif fallback_node != null:
+					var base_p: Vector3 = fallback_node.global_position if fallback_node.is_inside_tree() else fallback_node.position
+					p3 = base_p + maabb.get_center()
+				else:
+					p3 = maabb.get_center()
 			elif target_node.is_inside_tree():
 				p3 = target_node.global_position
 		elif target_node.is_inside_tree():
@@ -3560,18 +3566,22 @@ func _visibility(node: Node3D) -> void:
 	var rrole: String = str(node.get_meta("regional_role", ""))
 	var is_masterplan: bool = rrole == "capital_masterplan"
 	var is_footpath: bool = rrole in ["wilderness_footpath", "town_door_footpath", "market_square_relief", "town_agricultural_belt", "settlement_terrace_ground"]
+	var is_backdrop_root: bool = rrole in ["town_backdrop_foliage", "town_backdrop_tree", "town_backdrop_shrub"]
 	var major: bool = node.get_meta("regional_building", false) or bool(node.get_meta("modular_bridge", false)) \
-		or rrole in ["town_backdrop_foliage", "town_cottage_yard", "town_gate"]
-	var far := 560.0 if is_masterplan else (360.0 if is_footpath else (292.0 if major else (252.0 if node.has_meta("route") else 158.0)))
+		or rrole in ["town_cottage_yard", "town_gate"]
+	var far := 560.0 if is_masterplan else (360.0 if is_footpath else (240.0 if is_backdrop_root else (292.0 if major else (252.0 if node.has_meta("route") else 158.0))))
 	var high: bool = _tier.to_lower() in ["high", "ultra"]
 	if node is GeometryInstance3D:
 		var gi_root: GeometryInstance3D = node as GeometryInstance3D
+		gi_root.visibility_range_begin = 0.0
 		gi_root.visibility_range_end = far
 		gi_root.visibility_range_end_margin = 18.0
 		gi_root.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		var root_cutoff: float = _shadow_cutoff_for_role(node, rrole)
+		if not major:
+			root_cutoff = minf(root_cutoff, 95.0)
 		gi_root.set_meta("shadow_cutoff_m", root_cutoff)
-		if is_footpath or rrole in ["town_backdrop_shrub", "town_verge_wall"]:
+		if is_footpath or is_backdrop_root or rrole in ["town_backdrop_shrub", "town_verge_wall"] or str(gi_root.name).begins_with("MM_Backdrop_"):
 			gi_root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif _horizontal_dist_to_focus(node, node) > root_cutoff:
 			gi_root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3580,13 +3590,26 @@ func _visibility(node: Node3D) -> void:
 		else:
 			gi_root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mesh: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
-		mesh.visibility_range_end = far
-		mesh.visibility_range_end_margin = 14.0
-		mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		var mrole: String = str(mesh.get_meta("regional_role", rrole))
+		var is_backdrop_tree: bool = mrole == "town_backdrop_tree" or (str(mesh.name).begins_with("MM_Backdrop_") and mrole != "town_backdrop_shrub")
+		var is_backdrop_shrub: bool = mrole == "town_backdrop_shrub"
+		var mesh_far: float = 240.0 if is_backdrop_tree else (140.0 if is_backdrop_shrub else far)
+		mesh.visibility_range_begin = 0.0
+		mesh.visibility_range_end = mesh_far
+		mesh.visibility_range_end_margin = 16.0 if is_backdrop_tree else 14.0
+		mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		var cutoff: float = _shadow_cutoff_for_role(node, mrole)
+		if not major:
+			cutoff = minf(cutoff, 95.0)
 		mesh.set_meta("shadow_cutoff_m", cutoff)
-		if is_footpath or mrole in ["town_backdrop_shrub", "settlement_terrace_ground", "town_verge_wall"]:
+		var is_backdrop_mm: bool = (
+			is_backdrop_root
+			or is_backdrop_tree
+			or is_backdrop_shrub
+			or mrole in ["town_backdrop_foliage", "town_backdrop_tree", "town_backdrop_shrub", "settlement_terrace_ground", "town_verge_wall", "town_verge_hedge", "town_verge_flora"]
+			or str(mesh.name).begins_with("MM_Backdrop_")
+		)
+		if is_footpath or is_backdrop_mm:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif _horizontal_dist_to_focus(mesh, node) > cutoff:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -5647,7 +5670,7 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 		var xforms: Array[Transform3D] = rec["xforms"] as Array[Transform3D]
 		if xforms.is_empty():
 			continue
-		var extracted: Dictionary = _hydrator.call("extract_multimesh_parts", aid) as Dictionary
+		var extracted: Dictionary = _extract_backdrop_lod_parts(aid, 1)
 		var raw_parts: Variant = extracted.get("parts", [])
 		if not bool(extracted.get("ok", false)) or not (raw_parts is Array) or (raw_parts as Array).is_empty():
 			continue
@@ -5694,7 +5717,11 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 			mmi.name = "MM_Backdrop_%s_%d" % [aid, p_idx]
 			mmi.multimesh = mm
 			mmi.custom_aabb = union_aabb
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_tree else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_begin = 0.0
+			mmi.visibility_range_end = 240.0 if is_tree else 140.0
+			mmi.visibility_range_end_margin = 16.0 if is_tree else 14.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if mat_res != null:
 				mmi.material_override = mat_res
 			mmi.set_meta("entry_id", aid)
@@ -5729,6 +5756,87 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 	_refresh_town_infra_summary(group)
 	_visibility(fol_root)
 	return true
+
+
+func _extract_backdrop_lod_parts(aid: String, target_lod: int = 1) -> Dictionary:
+	# Village backdrop ring trees sit 40-74m from town centers; using LOD1 cuts
+	# triangle count ~7x vs LOD0 while preserving full sculpted voxel silhouettes.
+	if target_lod > 0 and _hydrator != null and _hydrator.has_method("hydrate_asset"):
+		var hres_v: Variant = _hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, {
+			"collision": false,
+			"as_creature": false,
+			"node_name": "MMBackdropExtract_%s" % aid,
+		})
+		if hres_v is Dictionary:
+			var hres: Dictionary = hres_v as Dictionary
+			var root_node: Node3D = hres.get("node", null) as Node3D
+			var lod_nodes_v: Variant = hres.get("lod_nodes", {})
+			var lod_parts: Array[Dictionary] = []
+			if root_node != null and lod_nodes_v is Dictionary:
+				var lod_nodes: Dictionary = lod_nodes_v as Dictionary
+				var chosen: Array = lod_nodes.get(target_lod, []) as Array
+				if not chosen.is_empty():
+					var visited_ids: Dictionary = {}
+					for ln_v: Variant in chosen:
+						if ln_v is Node3D and is_instance_valid(ln_v):
+							var rel_xf: Transform3D = _backdrop_relative_xform(root_node, ln_v as Node3D)
+							_collect_backdrop_mesh_parts(ln_v as Node3D, rel_xf, lod_parts, visited_ids)
+			if root_node != null and is_instance_valid(root_node):
+				root_node.free()
+			if not lod_parts.is_empty():
+				return {"ok": true, "parts": lod_parts}
+	return _hydrator.call("extract_multimesh_parts", aid) as Dictionary
+
+
+static func _backdrop_relative_xform(ancestor: Node3D, node: Node3D) -> Transform3D:
+	var chain: Array[Transform3D] = []
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			chain.append((cur as Node3D).transform)
+		cur = cur.get_parent()
+	var xf := Transform3D.IDENTITY
+	for i: int in range(chain.size() - 1, -1, -1):
+		xf = xf * chain[i]
+	return xf
+
+
+static func _collect_backdrop_mesh_parts(
+	node: Node,
+	acc_xf: Transform3D,
+	out_parts: Array[Dictionary],
+	visited_ids: Dictionary = {}
+) -> void:
+	var nid: int = node.get_instance_id()
+	if visited_ids.has(nid):
+		return
+	visited_ids[nid] = true
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var mesh_out: Mesh = mi.mesh
+			var sc: int = mesh_out.get_surface_count()
+			var mat_override: Material = mi.material_override
+			if mat_override == null:
+				var needs_dup: bool = false
+				for si: int in range(sc):
+					if mi.get_active_material(si) != mesh_out.surface_get_material(si):
+						needs_dup = true
+						break
+				if needs_dup:
+					mesh_out = mesh_out.duplicate(false)
+					for si: int in range(sc):
+						var am: Material = mi.get_active_material(si)
+						if am != null:
+							mesh_out.surface_set_material(si, am)
+			out_parts.append({
+				"mesh": mesh_out,
+				"local_xform": acc_xf,
+				"material": mat_override,
+			})
+	for ch: Node in node.get_children():
+		var next_xf: Transform3D = acc_xf * (ch as Node3D).transform if ch is Node3D else acc_xf
+		_collect_backdrop_mesh_parts(ch, next_xf, out_parts, visited_ids)
 
 
 # ============================================================================

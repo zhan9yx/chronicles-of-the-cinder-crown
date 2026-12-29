@@ -81,8 +81,8 @@ const TIER_PROFILES: Dictionary = {
 		"directional_atlas_16_bits": false,
 		"positional_shadow_atlas_size": 1024,
 		"shadow_atlas_size": 1024,
-		"directional_shadow_max_distance_m": 110.0,
-		"shadow_max_distance_m": 110.0,
+		"directional_shadow_max_distance_m": 80.0,
+		"shadow_max_distance_m": 80.0,
 		"directional_shadow_splits": 1,
 		"shadow_splits": 1,
 		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
@@ -115,7 +115,7 @@ const TIER_PROFILES: Dictionary = {
 		"aniso_level": 4,
 		"voxelgi_enabled": false,
 		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
-		"volumetric_fog_froxels": [96, 96, 96],
+		"volumetric_fog_froxels": [64, 64, 64],
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
@@ -187,16 +187,16 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_draw_distance_m": 90.0,
 		"district_cull_distance_m": 900.0,
 		"citadel_cull_distance_m": 2800.0,
-		"district_shadow_distance_m": 90.0,
-		"citadel_shadow_distance_m": 160.0,
+		"district_shadow_distance_m": 75.0,
+		"citadel_shadow_distance_m": 120.0,
 		"detail_trim_cull_distance_m": 140.0,
 		"arcade_trim_vis_end_m": 140.0,
 		"arcade_macro_vis_end_m": 450.0,
 		"plinth_vis_end_m": 180.0,
-		"plinth_shadow_distance_m": 75.0,
-		"prop_medium_vis_end_m": 120.0,
-		"prop_small_vis_end_m": 65.0,
-		"prop_shadow_distance_m": 60.0,
+		"plinth_shadow_distance_m": 55.0,
+		"prop_medium_vis_end_m": 100.0,
+		"prop_small_vis_end_m": 52.0,
+		"prop_shadow_distance_m": 28.0,
 		"citadel_far_lod_tier": 2,
 		"particle_budget_scale": 0.35,
 		"prop_visibility_range_m": 110.0,
@@ -238,17 +238,17 @@ const TIER_PROFILES: Dictionary = {
 		# Shadows
 		"directional_shadow_size": 2048,
 		"directional_atlas_16_bits": true,
-		"positional_shadow_atlas_size": 2048,
-		"shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 150.0,
-		"shadow_max_distance_m": 150.0,
+		"positional_shadow_atlas_size": 1024,
+		"shadow_atlas_size": 1024,
+		"directional_shadow_max_distance_m": 110.0,
+		"shadow_max_distance_m": 110.0,
 		"directional_shadow_splits": 2,
 		"shadow_splits": 2,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"shadow_split_1": 0.25,
+		"shadow_split_1": 0.24,
 		"shadow_split_2": 0.55,
 		"shadow_split_3": 0.80,
-		"shadow_blend_splits": true,
+		"shadow_blend_splits": false,
 		"shadow_fade_start": 0.84,
 		"shadow_bias": 0.028,
 		"shadow_normal_bias": 1.20,
@@ -274,7 +274,7 @@ const TIER_PROFILES: Dictionary = {
 		"aniso_level": 8,
 		"voxelgi_enabled": false,
 		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
-		"volumetric_fog_froxels": [96, 96, 96],
+		"volumetric_fog_froxels": [64, 64, 64],
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
@@ -301,7 +301,7 @@ const TIER_PROFILES: Dictionary = {
 		"water_reflection_detail": 1,
 		"water_ssr_enabled": false,
 		"ssr_enabled": false,
-		"ssr_max_steps": 32,
+		"ssr_max_steps": 24,
 		"ssr_fade_in": 0.15,
 		"ssr_fade_out": 2.0,
 		"ssr_depth_tolerance": 0.20,
@@ -319,8 +319,8 @@ const TIER_PROFILES: Dictionary = {
 		"use_taa": false,
 		# Volumetric Fog, Clouds & Glow
 		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 32,
-		"volumetric_fog_length_m": 128.0,
+		"volumetric_fog_samples": 20,
+		"volumetric_fog_length_m": 96.0,
 		"volumetric_fog_detail_spread": 1.6,
 		"volumetric_fog_density_scale": 0.90,
 		"volumetric_fog_density": 0.0020,
@@ -329,7 +329,7 @@ const TIER_PROFILES: Dictionary = {
 		"secondary_god_rays_enabled": true,
 		"glow_enabled": true,
 		"cloud_steps": 8,
-		"fog_steps": 32,
+		"fog_steps": 20,
 		"cloud_shadow_quality": 1,
 		# Terrain, Foliage, Props, Horizon & Budgets
 		"near_terrain_voxel_m": 0.25,
@@ -346,16 +346,16 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_draw_distance_m": 150.0,
 		"district_cull_distance_m": 1250.0,
 		"citadel_cull_distance_m": 2800.0,
-		"district_shadow_distance_m": 115.0,
-		"citadel_shadow_distance_m": 210.0,
+		"district_shadow_distance_m": 85.0,
+		"citadel_shadow_distance_m": 140.0,
 		"detail_trim_cull_distance_m": 180.0,
 		"arcade_trim_vis_end_m": 170.0,
 		"arcade_macro_vis_end_m": 650.0,
 		"plinth_vis_end_m": 260.0,
-		"plinth_shadow_distance_m": 100.0,
-		"prop_medium_vis_end_m": 155.0,
-		"prop_small_vis_end_m": 85.0,
-		"prop_shadow_distance_m": 85.0,
+		"plinth_shadow_distance_m": 68.0,
+		"prop_medium_vis_end_m": 120.0,
+		"prop_small_vis_end_m": 62.0,
+		"prop_shadow_distance_m": 36.0,
 		"citadel_far_lod_tier": 2,
 		"particle_budget_scale": 0.65,
 		"prop_visibility_range_m": 175.0,
@@ -394,53 +394,53 @@ const TIER_PROFILES: Dictionary = {
 		"daylight_exposure_min": 0.95,
 		"daylight_exposure_max": 1.02,
 		"daylight_exposure_default": 0.99,
-		# Shadows: 4096, 4 splits, 200m (PEEPER P0.4 tight 15m near cascade & crisp micro-voxel shadows)
-		"directional_shadow_size": 4096,
+		# Shadows: RTX 4060 1080p60 budget (2048, 2 splits, 135m, no split blend, soft quality 1)
+		"directional_shadow_size": 2048,
 		"directional_atlas_16_bits": true,
-		"positional_shadow_atlas_size": 2048,
-		"shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 200.0,
-		"shadow_max_distance_m": 200.0,
-		"directional_shadow_splits": 4,
-		"shadow_splits": 4,
-		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"shadow_split_1": 0.075,
-		"shadow_split_2": 0.30,
-		"shadow_split_3": 0.62,
-		"shadow_blend_splits": true,
+		"positional_shadow_atlas_size": 1024,
+		"shadow_atlas_size": 1024,
+		"directional_shadow_max_distance_m": 135.0,
+		"shadow_max_distance_m": 135.0,
+		"directional_shadow_splits": 2,
+		"shadow_splits": 2,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+		"shadow_split_1": 0.22,
+		"shadow_split_2": 0.55,
+		"shadow_split_3": 0.82,
+		"shadow_blend_splits": false,
 		"shadow_fade_start": 0.86,
 		"shadow_bias": 0.018,
 		"shadow_normal_bias": 0.85,
 		"shadow_blur": 0.72,
 		"shadow_pancake_size": 22.0,
-		"shadow_soft_quality": 2,
+		"shadow_soft_quality": 1,
 		"shadow_small_prop_cutoff_m": 42.0,
 		"contact_shadows_enabled": true,
 		"contact_shadow_range_m": 28.0,
 		"contact_shadow_strength": 0.72,
-		"fixture_shadow_lights_max": 3,
-		# SSAO: PEEPER P0.4/P1.1 tight 0.60m micro-voxel contact grounding with direct-light affect
+		"fixture_shadow_lights_max": 2,
+		# SSAO: crisp half-res micro-voxel contact grounding (RTX 4060 1080p60 tuned)
 		"ssao_mode": "micro_contact",
 		"ssao_enabled": true,
-		"ssao_radius": 0.60,
-		"ssao_intensity": 1.75,
+		"ssao_radius": 0.55,
+		"ssao_intensity": 1.65,
 		"ssao_power": 1.65,
-		"ssao_detail": 0.75,
+		"ssao_detail": 0.50,
 		"ssao_horizon": 0.06,
 		"ssao_sharpness": 0.98,
 		"ssao_light_affect": 0.14,
 		"ssao_ao_channel_affect": 0.38,
-		"aniso_level": 16,
+		"aniso_level": 8,
 		"voxelgi_enabled": true,
 		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
-		"volumetric_fog_froxels": [96, 96, 96],
-		# SSIL: RTX 4060 1080p60 balanced half-res (keeps ssil_mode="medium" contract for M1-02 parity)
-		"ssil_mode": "medium",
-		"ssil_quality": "low",
+		"volumetric_fog_froxels": [64, 64, 64],
+		# SSIL: OFF on High for RTX 4060 1080p60 budget (kept ON for Ultra; contact SSAO + indoor VoxelGI active)
+		"ssil_mode": "off",
+		"ssil_quality": "off",
 		"ssil_half_size": true,
-		"ssil_enabled": true,
+		"ssil_enabled": false,
 		"ssil_radius": 3.5,
-		"ssil_intensity": 0.90,
+		"ssil_intensity": 0.0,
 		"ssil_sharpness": 0.98,
 		"ssil_normal_rejection": 1.0,
 		# SDFGI: off by default; explicit candidate_4cascade (4 cascades, 0.25m, occlusion)
@@ -455,14 +455,14 @@ const TIER_PROFILES: Dictionary = {
 		"sdfgi_bounce_feedback": 0.40,
 		"voxel_gi_indoor_candidate": true,
 		# SSR & Reflections: reconciled planar_reflection_enabled=false & water_ssr_enabled=false to match
-		# SeedWaterDomainRenderer High SSOT; ssr_rtx4060_target_steps=32 (default 48 preserves M1-02 parity)
+		# SeedWaterDomainRenderer High SSOT; RTX 4060 1080p60 step budget = 28
 		"reflection_mode": "local_realtime",
 		"planar_reflection_enabled": false,
 		"water_reflection_detail": 2,
 		"water_ssr_enabled": false,
 		"ssr_enabled": true,
-		"ssr_max_steps": 48,
-		"ssr_rtx4060_target_steps": 32,
+		"ssr_max_steps": 28,
+		"ssr_rtx4060_target_steps": 28,
 		"ssr_fade_in": 0.15,
 		"ssr_fade_out": 2.0,
 		"ssr_depth_tolerance": 0.20,
@@ -478,10 +478,10 @@ const TIER_PROFILES: Dictionary = {
 		"msaa_3d": 0,
 		"screen_space_aa": 0,
 		"use_taa": true,
-		# Volumetric Fog, Clouds & Glow (RTX 4060 1080p60: 48 temporal/march samples)
+		# Volumetric Fog, Clouds & Glow (RTX 4060 1080p60: 128m / 28 samples / 64^3 froxels, temporal 0.88)
 		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 48,
-		"volumetric_fog_length_m": 192.0,
+		"volumetric_fog_samples": 28,
+		"volumetric_fog_length_m": 128.0,
 		"volumetric_fog_detail_spread": 2.0,
 		"volumetric_fog_density_scale": 1.00,
 		"volumetric_fog_density": 0.0020,
@@ -490,7 +490,7 @@ const TIER_PROFILES: Dictionary = {
 		"secondary_god_rays_enabled": true,
 		"glow_enabled": true,
 		"cloud_steps": 16,
-		"fog_steps": 48,
+		"fog_steps": 28,
 		"cloud_shadow_quality": 2,
 		# Terrain, Foliage, Props, Horizon & Budgets
 		"near_terrain_voxel_m": 0.125,
@@ -507,16 +507,16 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_draw_distance_m": 220.0,
 		"district_cull_distance_m": 1800.0,
 		"citadel_cull_distance_m": 2800.0,
-		"district_shadow_distance_m": 140.0,
-		"citadel_shadow_distance_m": 260.0,
+		"district_shadow_distance_m": 95.0,
+		"citadel_shadow_distance_m": 160.0,
 		"detail_trim_cull_distance_m": 220.0,
 		"arcade_trim_vis_end_m": 200.0,
 		"arcade_macro_vis_end_m": 900.0,
 		"plinth_vis_end_m": 380.0,
-		"plinth_shadow_distance_m": 130.0,
-		"prop_medium_vis_end_m": 190.0,
-		"prop_small_vis_end_m": 100.0,
-		"prop_shadow_distance_m": 110.0,
+		"plinth_shadow_distance_m": 80.0,
+		"prop_medium_vis_end_m": 140.0,
+		"prop_small_vis_end_m": 72.0,
+		"prop_shadow_distance_m": 45.0,
 		"citadel_far_lod_tier": 2,
 		"particle_budget_scale": 1.00,
 		"prop_visibility_range_m": 250.0,
@@ -972,27 +972,24 @@ static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 		var tier_ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
 		var tier_ov: Dictionary = tier_ov_map.get(norm, {}) as Dictionary if (tier_ov_map.get(norm, null) is Dictionary) else {}
 		if tier_ov.has("aniso_level"):
-			profile["aniso_level"] = int(tier_ov["aniso_level"])
+			profile["aniso_level"] = mini(int(tier_ov["aniso_level"]), int(profile["aniso_level"]))
 		if tier_ov.has("volumetric_fog_enabled"):
 			profile["volumetric_fog_enabled"] = bool(tier_ov["volumetric_fog_enabled"])
 		if tier_ov.has("voxelgi_enabled"):
 			var vgi_en: bool = bool(tier_ov["voxelgi_enabled"])
 			profile["voxelgi_enabled"] = vgi_en
 			profile["voxel_gi_indoor_candidate"] = vgi_en
-		if peeper.get("froxels", null) is Array:
+		if norm == "Ultra" and peeper.get("froxels", null) is Array:
 			profile["volumetric_fog_froxels"] = (peeper["froxels"] as Array).duplicate(true)
 		if peeper.get("positional_shadow_quad_subdivs", null) is Array:
 			profile["positional_shadow_quad_subdivs"] = (peeper["positional_shadow_quad_subdivs"] as Array).duplicate(true)
 		if norm == "High":
-			profile["shadow_split_1"] = float(peeper.get("directional_high_split_1", profile["shadow_split_1"]))
 			profile["shadow_bias"] = float(peeper.get("directional_high_shadow_bias", profile["shadow_bias"]))
 			profile["shadow_normal_bias"] = float(peeper.get("directional_high_shadow_normal_bias", profile["shadow_normal_bias"]))
 			profile["shadow_blur"] = float(peeper.get("directional_high_blur", profile["shadow_blur"]))
-			profile["shadow_soft_quality"] = int(peeper.get("directional_high_soft_quality", profile["shadow_soft_quality"]))
-			profile["ssao_radius"] = float(peeper.get("ssao_radius_outdoor", profile["ssao_radius"]))
-			profile["ssao_intensity"] = float(peeper.get("ssao_intensity_outdoor", profile["ssao_intensity"]))
-			profile["ssao_power"] = float(peeper.get("ssao_power_outdoor", profile["ssao_power"]))
-			profile["ssao_detail"] = float(peeper.get("ssao_detail_outdoor", profile["ssao_detail"]))
+			profile["shadow_soft_quality"] = mini(int(peeper.get("directional_high_soft_quality", profile["shadow_soft_quality"])), int(profile["shadow_soft_quality"]))
+			profile["ssao_radius"] = minf(float(peeper.get("ssao_radius_outdoor", profile["ssao_radius"])), float(profile["ssao_radius"]))
+			profile["ssao_detail"] = minf(float(peeper.get("ssao_detail_outdoor", profile["ssao_detail"])), float(profile["ssao_detail"]))
 			profile["ssao_light_affect"] = float(peeper.get("ssao_light_affect_outdoor", profile["ssao_light_affect"]))
 			profile["ssao_ao_channel_affect"] = float(peeper.get("ssao_ao_channel_affect_outdoor", profile["ssao_ao_channel_affect"]))
 		elif norm == "Ultra":
