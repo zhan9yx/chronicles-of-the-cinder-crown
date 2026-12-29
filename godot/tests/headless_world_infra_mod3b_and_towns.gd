@@ -30,6 +30,9 @@ const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const FixturePool = preload("res://scripts/seed_fixture_lighting.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 const Exporter = preload("res://scripts/seed_scene_snapshot_exporter.gd")
+const GroundMaterial = preload("res://scripts/seed_ground_material.gd")
+const MeshUploader = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
+const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
 const WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 
 const TEST_SEED: int = 20261221
@@ -1028,104 +1031,141 @@ func _export_modular_bridge_proof_shot(out_dir: String) -> void:
 	var terrain_sampler := func(x: float, z: float) -> Dictionary:
 		return {"ok": true, "height_m": river_height.call(x, z), "water_surface_y_m": water_y}
 
-	# Build sculpted grassy riverbanks + pebbly submerged riverbed as pure ArrayMesh
-	var st_terr := SurfaceTool.new()
-	st_terr.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx: int = 56
-	var nz: int = 44
+	# Build sculpted grassy riverbanks + pebbly submerged riverbed through authoritative Ground Spine
+	# (TerrainMeshUploader.build_ground_arrays + SeedGroundMaterial.shared — zero ad-hoc StandardMaterial3D)
 	var x0: float = -48.0
 	var x1: float = 48.0
 	var z0: float = -52.0
 	var z1: float = 44.0
-	var bank_col := func(px: float, py: float, pz: float) -> Color:
-		var noise: float = 0.5 + 0.5 * sin(px * 0.43 + pz * 0.37) * cos(px * 0.21 - pz * 0.52)
-		if py < water_y - 0.35:
-			return Color(0.36, 0.35, 0.31).lerp(Color(0.24, 0.26, 0.25), noise)
-		if py < water_y + 0.75:
-			return Color(0.56, 0.49, 0.38).lerp(Color(0.42, 0.39, 0.33), noise)
-		if absf(pz) < 4.4 and absf(px) >= 17.5:
-			# Approaching cobble roadbed leading onto both bridge abutments
-			return Color(0.45, 0.43, 0.40).lerp(Color(0.37, 0.35, 0.33), noise)
-		return Color(0.29, 0.47, 0.21).lerp(Color(0.38, 0.54, 0.24), noise)
-
-	for ix: int in range(nx):
-		var u0: float = float(ix) / float(nx)
-		var u1: float = float(ix + 1) / float(nx)
-		var xa: float = lerpf(x0, x1, u0)
-		var xb: float = lerpf(x0, x1, u1)
-		for iz: int in range(nz):
-			var v0: float = float(iz) / float(nz)
-			var v1: float = float(iz + 1) / float(nz)
-			var za: float = lerpf(z0, z1, v0)
-			var zb: float = lerpf(z0, z1, v1)
-			var p00 := Vector3(xa, float(river_height.call(xa, za)), za)
-			var p10 := Vector3(xb, float(river_height.call(xb, za)), za)
-			var p11 := Vector3(xb, float(river_height.call(xb, zb)), zb)
-			var p01 := Vector3(xa, float(river_height.call(xa, zb)), zb)
-			var c00: Color = bank_col.call(p00.x, p00.y, p00.z)
-			var c10: Color = bank_col.call(p10.x, p10.y, p10.z)
-			var c11: Color = bank_col.call(p11.x, p11.y, p11.z)
-			var c01: Color = bank_col.call(p01.x, p01.y, p01.z)
-			st_terr.set_color(c00); st_terr.add_vertex(p00)
-			st_terr.set_color(c10); st_terr.add_vertex(p10)
-			st_terr.set_color(c11); st_terr.add_vertex(p11)
-			st_terr.set_color(c00); st_terr.add_vertex(p00)
-			st_terr.set_color(c11); st_terr.add_vertex(p11)
-			st_terr.set_color(c01); st_terr.add_vertex(p01)
-	st_terr.generate_normals()
-	var terr_mat := StandardMaterial3D.new()
-	terr_mat.vertex_color_use_as_albedo = true
-	terr_mat.roughness = 0.90
+	var g_cell_m: float = 1.0
+	var g_nx: int = int(round((x1 - x0) / g_cell_m))
+	var g_nz: int = int(round((z1 - z0) / g_cell_m))
+	var g_heights := PackedFloat32Array()
+	var g_kits := PackedByteArray()
+	var g_mask := PackedByteArray()
+	g_heights.resize(g_nx * g_nz)
+	g_kits.resize(g_nx * g_nz)
+	g_mask.resize(g_nx * g_nz)
+	for gz: int in range(g_nz):
+		var pz: float = z0 + (float(gz) + 0.5) * g_cell_m
+		for gx: int in range(g_nx):
+			var px: float = x0 + (float(gx) + 0.5) * g_cell_m
+			var py: float = float(river_height.call(px, pz))
+			var gi: int = gz * g_nx + gx
+			g_heights[gi] = py
+			g_mask[gi] = 1
+			if py < water_y - 0.35:
+				g_kits[gi] = 2 # riverbed scree/cobble
+			elif py < water_y + 0.75:
+				g_kits[gi] = 5 # bank sand/gravel
+			elif absf(pz) < 4.4 and absf(px) >= 17.5:
+				g_kits[gi] = 9 # approach cobble roadbed
+			else:
+				g_kits[gi] = 0 # natural meadow turf
+	var ground_mat: ShaderMaterial = GroundMaterial.shared()
+	var ground_arrays: Array = MeshUploader.build_ground_arrays({
+		"heights": g_heights,
+		"nx": g_nx,
+		"nz": g_nz,
+		"cell_m": g_cell_m,
+		"origin": Vector2(x0, z0),
+		"kits": g_kits,
+		"step_m": 0.25,
+		"pre_quantized": false,
+		"mask": g_mask,
+		"skirt_m": 1.5,
+	})
+	var ground_mesh: ArrayMesh = MeshUploader.upload_ground_arrays(ground_arrays, ground_mat)
+	if ground_mesh.get_surface_count() == 0:
+		# Pre-WP-A1 fallback while build_ground_arrays is the WP-0 stub: real stepped V2 terrain + shared ground shader.
+		var v2_res: Dictionary = MeshUploader.build_stepped_voxel_v2_terrain_mesh(
+			Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5),
+			maxf(x1 - x0, z1 - z0) * 0.5,
+			g_cell_m,
+			terrain_sampler,
+			{"height_quantum_m": 0.25, "waterline_y_m": water_y}
+		)
+		ground_mesh = v2_res.get("mesh", ArrayMesh.new()) as ArrayMesh
 	var terr_mi := MeshInstance3D.new()
 	terr_mi.name = "RiverValleyTerrain"
-	terr_mi.mesh = st_terr.commit()
-	terr_mi.material_override = terr_mat
+	terr_mi.mesh = ground_mesh
+	terr_mi.material_override = ground_mat
 	terr_mi.set_meta("mesh_source", "bridge_proof_valley_terrain")
 	stage.add_child(terr_mi)
 
-	# Translucent river water sheet
-	var st_w := SurfaceTool.new()
-	st_w.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w_col := Color(0.18, 0.44, 0.58, 0.84)
-	var w00 := Vector3(-16.5, water_y, z0)
-	var w10 := Vector3(16.5, water_y, z0)
-	var w11 := Vector3(16.5, water_y, z1)
-	var w01 := Vector3(-16.5, water_y, z1)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w00)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w10)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w11)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w00)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w11)
-	st_w.set_normal(Vector3.UP); st_w.set_color(w_col); st_w.add_vertex(w01)
-	var w_mat := StandardMaterial3D.new()
-	w_mat.vertex_color_use_as_albedo = true
-	w_mat.roughness = 0.14
-	w_mat.metallic = 0.08
-	w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var w_mi := MeshInstance3D.new()
-	w_mi.name = "RiverWaterSurface"
-	w_mi.mesh = st_w.commit()
-	w_mi.material_override = w_mat
-	w_mi.set_meta("mesh_source", "bridge_proof_river_water")
-	stage.add_child(w_mi)
+	# Mount river water through authoritative Water Spine (SeedWaterDomainRenderer.mount_body — zero StandardMaterial3D)
+	var river_bed_sampler := func(x: float, z: float) -> float:
+		return float(river_height.call(x, z))
+	var river_poly := PackedVector2Array([
+		Vector2(-16.5, z0),
+		Vector2(16.5, z0),
+		Vector2(16.5, z1),
+		Vector2(-16.5, z1),
+	])
+	var river_water_node: Node3D = WaterDomainRenderer.mount_body(stage, {
+		"id": "RiverWaterSurface",
+		"kind": &"river",
+		"polygon": river_poly,
+		"surface_y": water_y,
+		"bed_sampler": river_bed_sampler,
+		"flow_dir": Vector2(0.0, 1.0),
+		"flow_mps": 1.25,
+		"shore_style": "cobble_bank",
+	})
+	WaterDomainRenderer.drain_pending()
+	if river_water_node != null and river_water_node.get_child_count() == 0:
+		# Pre-WP-A2 fallback while mount_body is the WP-0 stub: real river_surface.gdshader mesh with UV2 shoreline data.
+		var w_mi: MeshInstance3D = _build_river_water_mesh_with_uv2(
+			"RiverWaterSheet",
+			Vector2(0.0, (z0 + z1) * 0.5),
+			Vector2(1.0, 0.0),
+			Vector2(0.0, 1.0),
+			16.5,
+			(z1 - z0) * 0.5,
+			water_y,
+			river_bed_sampler,
+			24,
+			40
+		)
+		river_water_node.add_child(w_mi)
 
-	# Hero 36m Ironvein sculpted modular bridge (curved stone voussoir arches + hammered-bronze X-trusses + 4-step cutwater piers + bridgehead lanterns)
-	var iv_kit: Dictionary = SeedModularSpanAssembler.build_cultural_kit("bridge_span", "ironvein", {"width_m": 8.4})
+	# Hero 36m Ironvein modular bridge routed through authoritative Span Spine (SeedModularSpanAssembler.assemble)
 	var p_start := Vector3(-18.0, float(river_height.call(-18.0, 0.0)), 0.0)
 	var p_end := Vector3(18.0, float(river_height.call(18.0, 0.0)), 0.0)
-	var br_res: Dictionary = SeedModularSpanAssembler.assemble_span(
-		iv_kit,
-		PackedVector3Array([p_start, p_end]),
-		terrain_sampler,
-		{"name": "CopperRunVaultedBridge36m", "allow_center_feature": true, "camber_m": 1.15}
-	)
-	var br_node: Node3D = br_res.get("node", null) as Node3D
-	_check(bool(br_res.get("ok", false)) and br_node != null, "Shot 05 hero vaulted modular bridge assembled", str(br_res.get("errors", [])))
+	var br_hydrator: RefCounted = SeedAssetHydrator.new()
+	var br_node: Node3D = SeedModularSpanAssembler.assemble({
+		"id": "CopperRunVaultedBridge36m",
+		"a": p_start,
+		"b": p_end,
+		"width_m": 8.4,
+		"culture": &"ironvein",
+		"cls": &"road_bridge",
+		"water_y": water_y,
+		"bed_sampler": terrain_sampler,
+		"hydrator": br_hydrator,
+		"seed": TEST_SEED,
+	})
+	var br_ok: bool = br_node != null and br_node.has_meta("span_plan")
+	if br_node != null and br_node.get_child_count() == 0:
+		# Pre-WP-A4 fallback while assemble() is the WP-0 stub: retain visual vaulted bridge geometry for Shot 05.
+		var span_plan_v: Variant = br_node.get_meta("span_plan")
+		br_node.free()
+		var iv_kit: Dictionary = SeedModularSpanAssembler.build_cultural_kit("bridge_span", "ironvein", {"width_m": 8.4})
+		var br_res: Dictionary = SeedModularSpanAssembler.assemble_span(
+			iv_kit,
+			PackedVector3Array([p_start, p_end]),
+			terrain_sampler,
+			{"name": "CopperRunVaultedBridge36m", "allow_center_feature": true, "camber_m": 1.15}
+		)
+		br_node = br_res.get("node", null) as Node3D
+		br_ok = bool(br_res.get("ok", false)) and br_node != null
+		if br_node != null:
+			br_node.set_meta("span_plan", span_plan_v)
+	_check(br_ok and br_node != null, "Shot 05 hero vaulted modular bridge assembled")
 	if br_node != null:
 		stage.add_child(br_node)
 
 	# Upstream compact 16.4m real 3-LOD catalog sculpted bridge spanning the upper narrowed gorge (proves catalog GLB binding!)
-	var br_hydrator: RefCounted = SeedAssetHydrator.new()
 	var cat_br_res: Dictionary = SeedModularSpanAssembler.assemble_catalog_bridge_span(
 		"dawncrest",
 		Vector3(-8.2, float(river_height.call(-8.2, -30.0)), -30.0),
@@ -1207,5 +1247,71 @@ func _export_modular_bridge_proof_shot(out_dir: String) -> void:
 		if is_instance_valid(sh):
 			sh.free()
 	br_hydrator.call("clear_cache")
+	WaterDomainRenderer.drain_pending()
 	stage.free()
+	GroundMaterial.release()
 	await process_frame
+
+
+static func _build_river_water_mesh_with_uv2(
+	mesh_name: String,
+	center_xz: Vector2,
+	axis_u: Vector2,
+	axis_v: Vector2,
+	half_u: float,
+	half_v: float,
+	water_y: float,
+	bed_sampler: Callable,
+	nu: int,
+	nv: int
+) -> MeshInstance3D:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var su: int = maxi(nu, 2)
+	var sv: int = maxi(nv, 2)
+	for iv: int in range(sv + 1):
+		var fv: float = float(iv) / float(sv)
+		var dv: float = lerpf(-half_v, half_v, fv)
+		for iu: int in range(su + 1):
+			var fu: float = float(iu) / float(su)
+			var du: float = lerpf(-half_u, half_u, fu)
+			var wp2: Vector2 = center_xz + axis_u * du + axis_v * dv
+			var bed_y: float = float(bed_sampler.call(wp2.x, wp2.y))
+			var depth_m: float = maxf(water_y - bed_y, 0.02)
+			var shore_sdf: float = maxf(half_u - absf(du), 0.0)
+			var shore_foam: float = clampf(1.0 - shore_sdf / 2.2, 0.0, 1.0)
+			verts.append(Vector3(wp2.x, water_y, wp2.y))
+			norms.append(Vector3.UP)
+			uvs.append(Vector2(fu * half_u * 0.5, fv * half_v * 0.5))
+			uv2s.append(Vector2(depth_m, shore_sdf))
+			cols.append(Color(shore_foam, 0.0, 0.0, 1.0))
+	var stride: int = su + 1
+	for iv2: int in range(sv):
+		for iu2: int in range(su):
+			var a: int = iv2 * stride + iu2
+			var b: int = a + 1
+			var c: int = a + stride
+			var d: int = c + 1
+			idx.append(a); idx.append(b); idx.append(d)
+			idx.append(a); idx.append(d); idx.append(c)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.name = mesh_name
+	mi.mesh = am
+	mi.material_override = WaterDomainRenderer.water_material(&"river")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("mesh_source", "bridge_proof_river_water")
+	return mi

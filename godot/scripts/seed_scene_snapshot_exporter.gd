@@ -39,6 +39,11 @@ const INTERIOR_KIT_MANIFEST_PATH: String = "res://assets/interior_kits/interior_
 const INTERIOR_BINDING_V1_PATH: String = "res://../data/asset_standards/interior_binding.v1.json"
 const DEFAULT_MAX_HORIZON_ANCHOR_DRIFT_M: float = 0.5
 const RELIEF_TILE_QUEUE_SCRIPT = preload("res://scripts/seed_relief_tile_queue.gd")
+const CANONICAL_WATER_SHADER_PATHS: Array[String] = [
+	"res://shaders/seed_water_surface.gdshader",
+	"res://shaders/river_surface.gdshader",
+	"res://shaders/seed_waterfall_volume.gdshader",
+]
 const SURFACE_ZONE_NAMES: Array[String] = [
 	"natural",
 	"carriageway",
@@ -3700,6 +3705,8 @@ func _build_dynamic_surface_record(
 		"visibility_reason": visibility_reason,
 		"surface_revision": node_rev,
 		"shader_path": shader_path,
+		"uniform_hash": str(mat_fid.get("uniform_hash", "")),
+		"is_water_surface": is_canonical_water_shader_path(shader_path),
 		"shader_params": shader_params,
 		"material_class": mat_class,
 		"has_uv": has_uv,
@@ -4796,6 +4803,19 @@ static func inspect_material_fidelity(
 								albedo_tex_dims = t_info["dims"] as Array[int]
 								albedo_tex_png_b64 = str(t_info["png_base64"])
 					shader_params[uname] = _json_safe_variant(uval)
+			# Also capture any explicitly set shader_parameter/* properties (headless DummyRenderer safety)
+			for prop_raw: Variant in sm.get_property_list():
+				if not (prop_raw is Dictionary):
+					continue
+				var pname: String = str((prop_raw as Dictionary).get("name", ""))
+				if not pname.begins_with("shader_parameter/"):
+					continue
+				var uname_p: String = pname.substr("shader_parameter/".length())
+				if uname_p.is_empty() or shader_params.has(uname_p):
+					continue
+				var pval: Variant = sm.get_shader_parameter(uname_p)
+				if pval != null:
+					shader_params[uname_p] = _json_safe_variant(pval)
 			# Fallback for Dummy/headless Shader uniform list when shader uniforms are queried directly
 			if alpha_mode == "scissor" and albedo_tex_png_b64.is_empty():
 				for fallback_tex_u: String in ["albedo_tex", "albedo_texture", "texture_albedo", "cutout_tex"]:
@@ -4927,6 +4947,11 @@ static func inspect_material_fidelity(
 		}
 	if not explicit_material_source.is_empty():
 		key_sig_parts["explicit_material_source"] = explicit_material_source
+	var uniform_hash: String = _sha256_canonical({
+		"shader_path": shader_path,
+		"material_class": mat_class,
+		"params": shader_params,
+	})
 	var short_hash: String = _sha256_canonical(key_sig_parts).substr(0, 10)
 	var domain_suffix: String = ("::" + water_domain) if not water_domain.is_empty() else ""
 	var cut_suffix: String = (":%.2f" % alpha_cutoff) if alpha_mode == "scissor" else ""
@@ -4937,6 +4962,8 @@ static func inspect_material_fidelity(
 		"material_class": mat_class,
 		"shader_role": shader_role,
 		"shader_path": shader_path,
+		"uniform_hash": uniform_hash,
+		"is_water_surface": is_canonical_water_shader_path(shader_path),
 		"water_domain": water_domain,
 		"alpha_mode": alpha_mode,
 		"alpha_cutoff": _r4(alpha_cutoff),
@@ -5097,6 +5124,8 @@ func _inspect_and_register_material(
 			"texture_hashes": (fid.get("texture_hashes", {}) as Dictionary).duplicate(true),
 			"shader_role": role,
 			"shader_path": str(fid["shader_path"]),
+			"uniform_hash": str(fid.get("uniform_hash", "")),
+			"is_water_surface": bool(fid.get("is_water_surface", false)),
 			"water_domain": domain,
 			"alpha_mode": str(fid["alpha_mode"]),
 			"alpha_cutoff": float(fid["alpha_cutoff"]),
@@ -5148,6 +5177,8 @@ func _export_material_manifest() -> Dictionary:
 			"kind": str(entry.get("kind", "standard")),
 			"shader_role": str(entry.get("shader_role", "")),
 			"shader_path": str(entry.get("shader_path", "")),
+			"uniform_hash": str(entry.get("uniform_hash", "")),
+			"is_water_surface": bool(entry.get("is_water_surface", false)),
 			"material_source": str(entry.get("material_source", "fallback")),
 			"surface_array_source": str(entry.get("surface_array_source", "none")),
 			"use_surface_array": bool(entry.get("use_surface_array", false)),
@@ -5479,16 +5510,35 @@ static func _encode_small_procedural_texture_png(tex: Texture2D, max_extent: int
 	}
 
 
+static func is_canonical_water_shader_path(shader_path: String) -> bool:
+	var p: String = shader_path.strip_edges().to_lower()
+	if p.is_empty():
+		return false
+	for canonical: String in CANONICAL_WATER_SHADER_PATHS:
+		if p == canonical.to_lower():
+			return true
+	return false
+
+
+static func is_canonical_water_material(mat: Material) -> bool:
+	if mat is ShaderMaterial:
+		var sm: ShaderMaterial = mat as ShaderMaterial
+		if sm.shader != null:
+			return is_canonical_water_shader_path(sm.shader.resource_path)
+	return false
+
+
 static func _infer_water_domain_static(node_path: String, shader_role: String, geo: GeometryInstance3D) -> String:
+	# Strictly shader-derived: never classify non-water shaders (e.g. StandardMaterial3D) as a water domain.
+	if shader_role != "seed_water_surface" and shader_role != "seed_waterfall_volume":
+		return ""
 	if geo != null and geo.has_meta("water_domain"):
 		var wd: String = str(geo.get_meta("water_domain", "")).strip_edges().to_lower()
 		if not wd.is_empty():
 			return wd
 	var p: String = node_path.to_lower()
-	if shader_role == "seed_waterfall_volume" or p.contains("waterfall"):
+	if shader_role == "seed_waterfall_volume":
 		return "waterfall"
-	if shader_role != "seed_water_surface" and not p.contains("water"):
-		return ""
 	if p.contains("waterwheel") or p.contains("paddlewheel"):
 		return ""
 	if p.contains("outersea") or p.contains("ocean") or p.contains("horizonbaywater"):
@@ -5681,9 +5731,9 @@ func _classify_shader_role(mat: Material, node_path: String, mesh: Mesh) -> Stri
 			role = "capital_cobble_relief"
 		elif spath.ends_with("seed_terrain_triplanar_pbr.gdshader") or spath.ends_with("seed_terrain_surface.gdshader") or spath.ends_with("seed_horizon_surface.gdshader"):
 			role = "seed_terrain_triplanar_pbr"
-		elif spath.ends_with("seed_water_surface.gdshader") or spath.ends_with("river_surface.gdshader"):
+		elif spath == "res://shaders/seed_water_surface.gdshader" or spath == "res://shaders/river_surface.gdshader":
 			role = "seed_water_surface"
-		elif spath.ends_with("seed_waterfall_volume.gdshader"):
+		elif spath == "res://shaders/seed_waterfall_volume.gdshader":
 			role = "seed_waterfall_volume"
 		elif spath.ends_with("seed_flora_sprig_wind.gdshader") or spath.ends_with("vegetation_wind.gdshader"):
 			role = "seed_flora_sprig_wind"
@@ -5791,9 +5841,9 @@ func _infer_surface_domain(node_path: String, shader_role: String) -> String:
 		return "mountain_city_masonry"
 	if shader_role == "capital_cobble_relief" or p.contains("capitalterrace"):
 		return "capital_terrace"
-	if shader_role == "seed_waterfall_volume" or p.contains("waterfall"):
+	if shader_role == "seed_waterfall_volume":
 		return "waterfall"
-	if shader_role == "seed_water_surface" or p.contains("water"):
+	if shader_role == "seed_water_surface":
 		return "water"
 	if shader_role == "seed_flora_sprig_wind" or p.contains("vegchunk") or p.contains("foliage") or p.contains("flora") or p.contains("seedhabitatrenderer"):
 		return "flora"
@@ -6897,6 +6947,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 	var material_manifest_exported: Dictionary = _export_material_manifest()
 	var material_bindings: Array = material_manifest_exported.get("bindings", []) as Array
 	_finalize_material_bindings(material_manifest_exported, array_meshes, multimeshes)
+	var exported_surfaces_sidecar: Array[Dictionary] = _build_exported_surface_sidecar(array_meshes, multimeshes)
 	var v2_stats: Dictionary = _build_v2_surface_channel_stats()
 	var surface_channels_summary: Dictionary = _build_surface_material_channels_summary()
 	var light_state_dict: Dictionary = snap_parsed.get("light_state", {}) as Dictionary
@@ -6935,6 +6986,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"refinement_readiness": refinement_readiness,
 		"material_manifest": material_manifest_exported,
 		"material_bindings": material_bindings,
+		"exported_surfaces": exported_surfaces_sidecar,
 		"surface_material_channels": surface_channels_summary,
 		"v2_surface_channel_stats": v2_stats,
 		"live_scene_audit": live_scene_audit,
@@ -6993,6 +7045,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"effective_lighting": effective_lighting,
 		"scene_environment": scene_environment,
 		"surface_material_channels": surface_channels_summary,
+		"exported_surfaces": exported_surfaces_sidecar,
 		"v2_surface_channel_stats": v2_stats,
 		"live_scene_audit": live_scene_audit,
 		"surface_revision": surface_revision,
@@ -7945,8 +7998,6 @@ func _serialize_dump_mesh_instance(
 	var is_v5_terrain: bool = (not is_surface_patch) and (path_lower.contains("proceduralterrainchunks") or nname == "VoxelSurfaceMesh")
 	var is_horizon_terrain: bool = (nname == "TerrainSkirtMesh" or (path_lower.contains("horizonring") and not path_lower.contains("water")))
 	var is_masonry: bool = path_lower.contains("mountaincitypatch")
-	var is_water: bool = path_lower.contains("water") and not path_lower.contains("waterfall") and not path_lower.contains("waterwheel")
-	var is_waterfall: bool = path_lower.contains("waterfall")
 
 	var surfaces: Array[Dictionary] = _serialize_dump_mesh_surfaces(
 		mesh, mi.material_override, mi, nname, parent_name, node_path, xf, is_v5_terrain or is_horizon_terrain or is_surface_patch
@@ -7957,6 +8008,8 @@ func _serialize_dump_mesh_instance(
 	var tris: int = 0
 	var has_sem: bool = false
 	var has_v2: bool = false
+	var has_water_surface: bool = false
+	var has_waterfall_surface: bool = false
 	var agg_zone_ids: Dictionary = {}
 	var dominant_zone_id: int = -1
 	var dominant_zone_verts: int = -1
@@ -7969,6 +8022,10 @@ func _serialize_dump_mesh_instance(
 			has_sem = true
 		if bool(sf.get("has_v2_surface_channels", false)):
 			has_v2 = true
+		if bool(sf.get("is_water_surface", false)):
+			has_water_surface = true
+			if str(sf.get("shader_path", "")).strip_edges().to_lower() == "res://shaders/seed_waterfall_volume.gdshader":
+				has_waterfall_surface = true
 		for zid_v: Variant in (sf.get("surface_zone_ids", []) as Array):
 			agg_zone_ids[int(zid_v)] = true
 		var sf_dom_id: int = int(sf.get("dominant_surface_zone_id", -1))
@@ -7978,7 +8035,10 @@ func _serialize_dump_mesh_instance(
 			dominant_zone_verts = sf_v_cnt
 
 	var category: String = "other"
-	if is_surface_patch:
+	if has_water_surface:
+		category = "water"
+		tri_telemetry["water"] = int(tri_telemetry["water"]) + tris
+	elif is_surface_patch:
 		category = "surface_patch"
 		tri_telemetry["surface_patch"] = int(tri_telemetry.get("surface_patch", 0)) + tris
 		mesh_counts["surface_patches"] = int(mesh_counts.get("surface_patches", 0)) + 1
@@ -7996,9 +8056,6 @@ func _serialize_dump_mesh_instance(
 		category = "masonry"
 		tri_telemetry["masonry"] = int(tri_telemetry["masonry"]) + tris
 		mesh_counts["masonry_meshes"] = int(mesh_counts["masonry_meshes"]) + 1
-	elif is_water or is_waterfall:
-		category = "water"
-		tri_telemetry["water"] = int(tri_telemetry["water"]) + tris
 	elif path_lower.contains("capitalterrace"):
 		category = "capital_outer"
 		tri_telemetry["capital_outer"] = int(tri_telemetry["capital_outer"]) + tris
@@ -8010,7 +8067,7 @@ func _serialize_dump_mesh_instance(
 		_v2_surface_mesh_count += 1
 		mesh_counts["v2_surface_meshes"] = int(mesh_counts.get("v2_surface_meshes", 0)) + 1
 
-	var tag: String = "surface_patch" if is_surface_patch else _infer_dump_tag(nname, parent_name, path_lower)
+	var tag: String = "waterfall" if has_waterfall_surface else ("water" if has_water_surface else ("surface_patch" if is_surface_patch else _infer_dump_tag(nname, parent_name, path_lower)))
 	var ring_idx: int = int(mi.get_meta("horizon_ring_index", parent_n.get_meta("horizon_ring_index", 0) if parent_n != null else 0))
 	var lod_idx: int = int(mi.get_meta("lod", mi.get_meta("lod_level", parent_n.get_meta("lod", 0) if parent_n != null else 0)))
 	var node_rev: int = int(mi.get_meta("surface_revision", mi.get_meta("revision", parent_n.get_meta("revision", default_rev) if parent_n != null else default_rev)))
@@ -8044,6 +8101,9 @@ func _serialize_dump_mesh_instance(
 		"horizon_ring_index": ring_idx,
 		"lod_index": lod_idx,
 		"material_key": str(sf0.get("material_key", "")),
+		"shader_path": str(sf0.get("shader_path", "")),
+		"uniform_hash": str(sf0.get("uniform_hash", "")),
+		"is_water_surface": has_water_surface,
 		"material_binding_index": int(sf0.get("material_binding_index", -1)),
 		"material_source": str(sf0.get("material_source", "fallback")),
 		"surface_array_source": str(sf0.get("surface_array_source", "none")),
@@ -8295,14 +8355,9 @@ func _serialize_dump_mesh_surfaces(
 			secondary_kit_layers.append(int(sk))
 		secondary_kit_layers.sort()
 
-		var is_water_surface: bool = (
-			nname.to_lower().begins_with("water_")
-			or parent_name.contains("Water")
-			or node_path.contains("WaterfrontShoreline")
-			or node_path.contains("SeedContinuousWaterSections")
-			or (mat_res is ShaderMaterial and (mat_res as ShaderMaterial).shader != null and str((mat_res as ShaderMaterial).shader.resource_path).to_lower().contains("water"))
-			or (mi != null and bool(mi.get_meta("is_water_surface", false)))
-		)
+		# Carbon Patch 10: classify water STRICTLY by canonical shader path — NEVER by node name or metadata!
+		var surface_shader_path: String = str(mat_fid.get("shader_path", ""))
+		var is_water_surface: bool = is_canonical_water_shader_path(surface_shader_path)
 		var is_interior_surface: bool = (
 			bool(mat_fid.get("use_interior_array", false))
 			or str(mat_fid.get("shader_role", "")) == "seed_interior_surface"
@@ -8367,6 +8422,7 @@ func _serialize_dump_mesh_surfaces(
 			"has_semantic_channels": has_sem,
 			"has_v2_surface_channels": is_v2_surface and has_v2_complete,
 			"is_v2_surface": is_v2_surface,
+			"is_water_surface": is_water_surface,
 			"is_interior_array": is_interior_surface,
 			"is_sunbeam_shaft": is_sunbeam_shaft,
 			"surface_zone_ids": surface_zone_ids,
@@ -8377,6 +8433,8 @@ func _serialize_dump_mesh_surfaces(
 			"primary_kit_layers": primary_kit_layers,
 			"secondary_kit_layers": secondary_kit_layers,
 			"material_key": str(mat_fid["material_key"]),
+			"shader_path": surface_shader_path,
+			"uniform_hash": str(mat_fid.get("uniform_hash", "")),
 			"material_binding_index": -1,
 			"material_source": str(mat_fid.get("material_source", "fallback")),
 			"surface_array_source": str(mat_fid.get("surface_array_source", "none")),
@@ -8986,14 +9044,8 @@ func _as_f32_custom(v: Variant) -> PackedFloat32Array:
 
 func _infer_dump_tag(nname: String, parent_name: String, path_lower: String) -> String:
 	var s: String = (nname + " " + parent_name + " " + path_lower).to_lower()
-	if s.contains("paddlewheel") or s.contains("waterwheel") or s.contains("trough") or s.contains("bucket"):
-		if s.contains("waterdisc") or s.contains("watersurface"):
-			return "water"
-		return "prop"
-	if s.contains("waterfall"):
-		return "waterfall"
-	if s.contains("horizonbaywater") or s.contains("harborbaywater") or s.contains("outersea") or s.contains("watersurface") or s.contains("canalwater"):
-		return "water"
+	# Water and waterfall tags are assigned strictly from canonical shader paths in _serialize_dump_mesh_node,
+	# never inferred from node names here.
 	if s.contains("horizonring") or nname == "TerrainSkirtMesh":
 		return "horizon"
 	if s.contains("proceduralterrainchunks") or nname == "VoxelSurfaceMesh":
@@ -9014,8 +9066,12 @@ func _extract_dump_material_hint(
 	has_sem: bool
 ) -> Dictionary:
 	var alpha_m: String = str(mat_fid.get("alpha_mode", "opaque"))
+	var mat_shader_path: String = str(mat_fid.get("shader_path", ""))
 	var out: Dictionary = {
 		"material_key": str(mat_fid.get("material_key", "")),
+		"shader_path": mat_shader_path,
+		"uniform_hash": str(mat_fid.get("uniform_hash", "")),
+		"is_water_surface": is_canonical_water_shader_path(mat_shader_path),
 		"material_source": str(mat_fid.get("material_source", "fallback")),
 		"surface_array_source": str(mat_fid.get("surface_array_source", "none")),
 		"use_surface_array": bool(mat_fid.get("use_surface_array", false)),
@@ -9038,11 +9094,11 @@ func _extract_dump_material_hint(
 		var sm: ShaderMaterial = mat as ShaderMaterial
 		var spath: String = sm.shader.resource_path.to_lower() if sm.shader != null else ""
 		var scode: String = sm.shader.code if sm.shader != null else ""
-		if spath.contains("waterfall"):
+		if spath == "res://shaders/seed_waterfall_volume.gdshader":
 			out["shaderKind"] = "waterfall"
 			out["translucent"] = true
 			out["double_sided"] = true
-		elif spath.contains("water"):
+		elif is_canonical_water_shader_path(spath):
 			out["shaderKind"] = "water"
 			out["translucent"] = true
 			out["double_sided"] = true
@@ -9478,6 +9534,50 @@ static func _finalize_material_bindings(
 			sf2["material_binding_index"] = int(m_entry2.get("material_binding_index", -1))
 		if not m_surfs.is_empty() and m_surfs[0] is Dictionary:
 			mm["material_binding_index"] = int((m_surfs[0] as Dictionary).get("material_binding_index", -1))
+
+
+static func _build_exported_surface_sidecar(
+	array_meshes: Array[Dictionary],
+	multimeshes: Array[Dictionary]
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for am: Dictionary in array_meshes:
+		var npath: String = str(am.get("node_path", ""))
+		var cat: String = str(am.get("category", ""))
+		var surfs: Array = am.get("surfaces", []) as Array
+		for si: int in range(surfs.size()):
+			if not (surfs[si] is Dictionary):
+				continue
+			var sf: Dictionary = surfs[si] as Dictionary
+			out.append({
+				"kind": "array_mesh",
+				"node_path": npath,
+				"surface_index": si,
+				"category": cat,
+				"is_water_surface": bool(sf.get("is_water_surface", false)),
+				"material_key": str(sf.get("material_key", "")),
+				"shader_path": str(sf.get("shader_path", "")),
+				"uniform_hash": str(sf.get("uniform_hash", "")),
+			})
+	for mm: Dictionary in multimeshes:
+		var mpath: String = str(mm.get("node_path", ""))
+		var mcat: String = str(mm.get("category", ""))
+		var msurfs: Array = mm.get("surfaces", []) as Array
+		for si2: int in range(msurfs.size()):
+			if not (msurfs[si2] is Dictionary):
+				continue
+			var sf2: Dictionary = msurfs[si2] as Dictionary
+			out.append({
+				"kind": "multimesh",
+				"node_path": mpath,
+				"surface_index": si2,
+				"category": mcat,
+				"is_water_surface": bool(sf2.get("is_water_surface", false)),
+				"material_key": str(sf2.get("material_key", "")),
+				"shader_path": str(sf2.get("shader_path", "")),
+				"uniform_hash": str(sf2.get("uniform_hash", "")),
+			})
+	return out
 
 
 func _audit_live_horizon_state(hz: Node, cam_pos: Vector3, expected_rings: int) -> Dictionary:

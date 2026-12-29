@@ -13,6 +13,7 @@
 // NOT native Godot Forward+ GPU. Never simulates SSR or real GPU frame timings.
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +25,9 @@
 #include <thread>
 #include <unordered_set>
 #include <vector>
+
+#include "water_waves.gen.h"
+#include "worldgen_tuning.gen.h"
 
 using namespace std;
 
@@ -971,113 +975,377 @@ inline V applyTangentNormal(V wn, V T, V B, V tn, float strength) {
 }
 
 // ============================================================================
-// WP-WATER-SHORE-GROUND-CRAFT: Ground/Shoreline Noise, Pebble Relief,
-// Local Waterline Region Index, and Multi-Octave Water Ripple / Caustic Optics
+// WP-A8 SINGLE-SPINE WATER PARITY: Unbounded WaterTriGrid CSR Spatial Grid,
+// Nyquist Pixel-Footprint Wave Attenuation + Roughness Conversion, and Ground Noise
 // ============================================================================
-struct WaterRegion {
-    float min_x = 1e9f, max_x = -1e9f;
-    float min_z = 1e9f, max_z = -1e9f;
-    float y_m = 0.0f;
-    double sum_y = 0.0;
-    uint32_t tri_count = 0;
+struct WaterSample {
+    float shore_u = 0.0f;
+    float depth_v = 0.0f;
+    float water_y = 0.0f;
+    uint32_t body = 0;
+    bool has_shore = false;
 };
 
-struct WaterRegionIndex {
-    vector<WaterRegion> regions;
+struct WaterTri {
+    float x0 = 0.0f, y0 = 0.0f, z0 = 0.0f, u0 = 0.0f, v0 = 0.0f;
+    float x1 = 0.0f, y1 = 0.0f, z1 = 0.0f, u1 = 0.0f, v1 = 0.0f;
+    float x2 = 0.0f, y2 = 0.0f, z2 = 0.0f, u2 = 0.0f, v2 = 0.0f;
+    float min_x = 0.0f, max_x = 0.0f, min_z = 0.0f, max_z = 0.0f;
+    float avg_y = 0.0f;
+    uint32_t body = 0;
+    bool has_shore = false;
+};
+
+inline float distSqPointSegment2D(float px, float pz, float ax, float az, float bx, float bz) {
+    float abx = bx - ax;
+    float abz = bz - az;
+    float len2 = abx * abx + abz * abz;
+    if (len2 <= 1e-12f) {
+        float dx = px - ax, dz = pz - az;
+        return dx * dx + dz * dz;
+    }
+    float t = sat(((px - ax) * abx + (pz - az) * abz) / len2);
+    float cx = ax + abx * t;
+    float cz = az + abz * t;
+    float dx = px - cx, dz = pz - cz;
+    return dx * dx + dz * dz;
+}
+
+inline bool evalWaterTriBaryXZ(float x, float z, const WaterTri& t, float& out_b0, float& out_b1, float& out_b2) {
+    constexpr float kAabbEps = 1e-4f;
+    if (x < t.min_x - kAabbEps || x > t.max_x + kAabbEps ||
+        z < t.min_z - kAabbEps || z > t.max_z + kAabbEps) {
+        return false;
+    }
+    float v0x = t.x1 - t.x0, v0z = t.z1 - t.z0;
+    float v1x = t.x2 - t.x0, v1z = t.z2 - t.z0;
+    float det = v0x * v1z - v1x * v0z;
+    if (fabsf(det) < 1e-8f) return false;
+    float inv_det = 1.0f / det;
+    float px = x - t.x0, pz = z - t.z0;
+    float b1 = (px * v1z - v1x * pz) * inv_det;
+    float b2 = (v0x * pz - px * v0z) * inv_det;
+    float b0 = 1.0f - b1 - b2;
+    constexpr float kBaryEps = -1e-5f;
+    if (b0 < kBaryEps || b1 < kBaryEps || b2 < kBaryEps) return false;
+    float cb0 = sat(b0), cb1 = sat(b1), cb2 = sat(b2);
+    float bsum = cb0 + cb1 + cb2;
+    if (bsum > 1e-8f) {
+        float inv_s = 1.0f / bsum;
+        cb0 *= inv_s;
+        cb1 *= inv_s;
+        cb2 *= inv_s;
+    }
+    out_b0 = cb0;
+    out_b1 = cb1;
+    out_b2 = cb2;
+    return true;
+}
+
+inline float distPointToWaterTriXZ(float px, float pz, const WaterTri& t) {
+    float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f;
+    if (evalWaterTriBaryXZ(px, pz, t, b0, b1, b2)) return 0.0f;
+    float d0 = distSqPointSegment2D(px, pz, t.x0, t.z0, t.x1, t.z1);
+    float d1 = distSqPointSegment2D(px, pz, t.x1, t.z1, t.x2, t.z2);
+    float d2 = distSqPointSegment2D(px, pz, t.x2, t.z2, t.x0, t.z0);
+    return sqrtf(min({d0, d1, d2}));
+}
+
+// Replaces legacy WaterRegionIndex (no 128 cap, no 48m cap, no region merging).
+// Two-pass CSR spatial grid over all water triangles with exact barycentric UV2 sampling.
+class WaterTriGrid {
+public:
+    static constexpr float kCell = seed_worldgen_tuning::kWaterTriGridCellM;
+    static constexpr uint32_t kLargeTriCellThreshold = 256u;
+    static constexpr uint64_t kMaxGridCells = 4000000ULL;
+    static constexpr float kGridPad = 1e-3f;
+
+    vector<WaterTri> tris;
+    vector<uint32_t> cell_start;
+    vector<uint32_t> tri_ids;
+    vector<uint32_t> large_tri_ids;
     float all_min_x = 1e9f, all_max_x = -1e9f;
     float all_min_z = 1e9f, all_max_z = -1e9f;
+    float origin_x = 0.0f, origin_z = 0.0f;
+    float cell_size = kCell;
+    int nx = 0, nz = 0;
+    bool built = false;
+
+    void clear() {
+        tris.clear();
+        cell_start.clear();
+        tri_ids.clear();
+        large_tri_ids.clear();
+        all_min_x = 1e9f; all_max_x = -1e9f;
+        all_min_z = 1e9f; all_max_z = -1e9f;
+        origin_x = 0.0f; origin_z = 0.0f;
+        cell_size = kCell;
+        nx = 0; nz = 0;
+        built = false;
+    }
+
+    void addWaterTri(const WaterTri& wt) {
+        all_min_x = min(all_min_x, wt.min_x);
+        all_max_x = max(all_max_x, wt.max_x);
+        all_min_z = min(all_min_z, wt.min_z);
+        all_max_z = max(all_max_z, wt.max_z);
+        tris.push_back(wt);
+        built = false;
+    }
 
     void addTriangle(const V5Triangle& t) {
-        float tx0 = min({t.v[0].p[0], t.v[1].p[0], t.v[2].p[0]});
-        float tx1 = max({t.v[0].p[0], t.v[1].p[0], t.v[2].p[0]});
-        float tz0 = min({t.v[0].p[2], t.v[1].p[2], t.v[2].p[2]});
-        float tz1 = max({t.v[0].p[2], t.v[1].p[2], t.v[2].p[2]});
-        float ty = (t.v[0].p[1] + t.v[1].p[1] + t.v[2].p[1]) * (1.0f / 3.0f);
-        all_min_x = min(all_min_x, tx0);
-        all_max_x = max(all_max_x, tx1);
-        all_min_z = min(all_min_z, tz0);
-        all_max_z = max(all_max_z, tz1);
+        WaterTri wt;
+        wt.x0 = t.v[0].p[0]; wt.y0 = t.v[0].p[1]; wt.z0 = t.v[0].p[2];
+        wt.u0 = t.v[0].uv2[0]; wt.v0 = t.v[0].uv2[1];
+        wt.x1 = t.v[1].p[0]; wt.y1 = t.v[1].p[1]; wt.z1 = t.v[1].p[2];
+        wt.u1 = t.v[1].uv2[0]; wt.v1 = t.v[1].uv2[1];
+        wt.x2 = t.v[2].p[0]; wt.y2 = t.v[2].p[1]; wt.z2 = t.v[2].p[2];
+        wt.u2 = t.v[2].uv2[0]; wt.v2 = t.v[2].uv2[1];
+        wt.min_x = min({wt.x0, wt.x1, wt.x2});
+        wt.max_x = max({wt.x0, wt.x1, wt.x2});
+        wt.min_z = min({wt.z0, wt.z1, wt.z2});
+        wt.max_z = max({wt.z0, wt.z1, wt.z2});
+        wt.avg_y = (wt.y0 + wt.y1 + wt.y2) * (1.0f / 3.0f);
+        wt.body = t.owner_num_id;
+        wt.has_shore = (fabsf(wt.u0) > 1e-4f || fabsf(wt.v0) > 1e-4f ||
+                        fabsf(wt.u1) > 1e-4f || fabsf(wt.v1) > 1e-4f ||
+                        fabsf(wt.u2) > 1e-4f || fabsf(wt.v2) > 1e-4f);
+        addWaterTri(wt);
+    }
 
-        int best_i = -1;
-        float best_score = 1e9f;
-        for (int i = 0; i < int(regions.size()); i++) {
-            const WaterRegion& r = regions[i];
-            float dy = fabsf(ty - r.y_m);
-            if (dy > 0.42f) continue;
-            float nx0 = min(r.min_x, tx0), nx1 = max(r.max_x, tx1);
-            float nz0 = min(r.min_z, tz0), nz1 = max(r.max_z, tz1);
-            if ((nx1 - nx0) > 48.0f || (nz1 - nz0) > 48.0f) continue;
-            float dx = max(0.0f, max(r.min_x - tx1, tx0 - r.max_x));
-            float dz = max(0.0f, max(r.min_z - tz1, tz0 - r.max_z));
-            float hd = hypotf(dx, dz);
-            if (hd <= 18.0f) {
-                float score = hd + dy * 12.0f;
-                if (score < best_score) {
-                    best_score = score;
-                    best_i = i;
+    void build() {
+        cell_start.clear();
+        tri_ids.clear();
+        large_tri_ids.clear();
+        nx = 0;
+        nz = 0;
+        cell_size = kCell;
+        built = true;
+        if (tris.empty()) return;
+
+        float span_x = max(1.0f, all_max_x - all_min_x);
+        float span_z = max(1.0f, all_max_z - all_min_z);
+        double est_nx = floor(double(span_x) / double(cell_size)) + 2.0;
+        double est_nz = floor(double(span_z) / double(cell_size)) + 2.0;
+        if (est_nx * est_nz > double(kMaxGridCells)) {
+            cell_size = max(kCell, float(ceil(sqrt((double(span_x) * double(span_z)) / double(kMaxGridCells / 2ULL)))));
+        }
+
+        origin_x = floorf((all_min_x - kGridPad) / cell_size) * cell_size;
+        origin_z = floorf((all_min_z - kGridPad) / cell_size) * cell_size;
+        nx = max(1, int(floorf(((all_max_x + kGridPad) - origin_x) / cell_size)) + 1);
+        nz = max(1, int(floorf(((all_max_z + kGridPad) - origin_z) / cell_size)) + 1);
+
+        const size_t cell_count = size_t(nx) * size_t(nz);
+        const float inv_cell = 1.0f / cell_size;
+
+        // Pass 1: count triangle references per cell; route giant horizon tris to large_tri_ids.
+        vector<uint32_t> counts(cell_count, 0u);
+        vector<uint8_t> is_large(tris.size(), 0u);
+        for (size_t i = 0; i < tris.size(); i++) {
+            const WaterTri& wt = tris[i];
+            int cx0 = clamp(int(floorf(((wt.min_x - kGridPad) - origin_x) * inv_cell)), 0, nx - 1);
+            int cx1 = clamp(int(floorf(((wt.max_x + kGridPad) - origin_x) * inv_cell)), 0, nx - 1);
+            int cz0 = clamp(int(floorf(((wt.min_z - kGridPad) - origin_z) * inv_cell)), 0, nz - 1);
+            int cz1 = clamp(int(floorf(((wt.max_z + kGridPad) - origin_z) * inv_cell)), 0, nz - 1);
+            uint64_t footprint = uint64_t(cx1 - cx0 + 1) * uint64_t(cz1 - cz0 + 1);
+            if (footprint > uint64_t(kLargeTriCellThreshold)) {
+                is_large[i] = 1u;
+                large_tri_ids.push_back(uint32_t(i));
+                continue;
+            }
+            for (int cz = cz0; cz <= cz1; cz++) {
+                size_t row = size_t(cz) * size_t(nx);
+                for (int cx = cx0; cx <= cx1; cx++) {
+                    counts[row + size_t(cx)]++;
                 }
             }
         }
-        if (best_i >= 0) {
-            WaterRegion& r = regions[best_i];
-            r.min_x = min(r.min_x, tx0);
-            r.max_x = max(r.max_x, tx1);
-            r.min_z = min(r.min_z, tz0);
-            r.max_z = max(r.max_z, tz1);
-            r.sum_y += double(ty);
-            r.tri_count += 1;
-            r.y_m = float(r.sum_y / double(r.tri_count));
-        } else if (regions.size() < 128) {
-            WaterRegion nr;
-            nr.min_x = tx0; nr.max_x = tx1;
-            nr.min_z = tz0; nr.max_z = tz1;
-            nr.y_m = ty;
-            nr.sum_y = double(ty);
-            nr.tri_count = 1;
-            regions.push_back(nr);
-        } else {
-            // Saturated fallback: merge into closest-Y region
-            int cy_i = 0;
-            float cy_d = 1e9f;
-            for (int i = 0; i < int(regions.size()); i++) {
-                float d = fabsf(ty - regions[i].y_m);
-                if (d < cy_d) { cy_d = d; cy_i = i; }
+
+        // Prefix sum into CSR cell_start
+        cell_start.resize(cell_count + 1u, 0u);
+        uint32_t total = 0u;
+        for (size_t c = 0; c < cell_count; c++) {
+            cell_start[c] = total;
+            total += counts[c];
+        }
+        cell_start[cell_count] = total;
+
+        // Pass 2: scatter triangle indices into packed CSR tri_ids
+        tri_ids.resize(total);
+        vector<uint32_t> cursor(cell_start.begin(), cell_start.begin() + cell_count);
+        for (size_t i = 0; i < tris.size(); i++) {
+            if (is_large[i]) continue;
+            const WaterTri& wt = tris[i];
+            int cx0 = clamp(int(floorf(((wt.min_x - kGridPad) - origin_x) * inv_cell)), 0, nx - 1);
+            int cx1 = clamp(int(floorf(((wt.max_x + kGridPad) - origin_x) * inv_cell)), 0, nx - 1);
+            int cz0 = clamp(int(floorf(((wt.min_z - kGridPad) - origin_z) * inv_cell)), 0, nz - 1);
+            int cz1 = clamp(int(floorf(((wt.max_z + kGridPad) - origin_z) * inv_cell)), 0, nz - 1);
+            for (int cz = cz0; cz <= cz1; cz++) {
+                size_t row = size_t(cz) * size_t(nx);
+                for (int cx = cx0; cx <= cx1; cx++) {
+                    tri_ids[cursor[row + size_t(cx)]++] = uint32_t(i);
+                }
             }
-            WaterRegion& r = regions[cy_i];
-            r.min_x = min(r.min_x, tx0);
-            r.max_x = max(r.max_x, tx1);
-            r.min_z = min(r.min_z, tz0);
-            r.max_z = max(r.max_z, tz1);
-            r.sum_y += double(ty);
-            r.tri_count += 1;
-            r.y_m = float(r.sum_y / double(r.tri_count));
         }
     }
 
-    inline bool empty() const { return regions.empty(); }
+    inline bool empty() const { return tris.empty(); }
+    inline size_t triCount() const { return tris.size(); }
+    inline size_t cellCount() const { return size_t(nx) * size_t(nz); }
+    inline float cellSize() const { return cell_size; }
+
+    inline bool sample(float x, float z, WaterSample& out) const {
+        if (tris.empty()) return false;
+        if (x < all_min_x - kGridPad || x > all_max_x + kGridPad ||
+            z < all_min_z - kGridPad || z > all_max_z + kGridPad) {
+            return false;
+        }
+        bool hit = false;
+        uint32_t best_ti = 0xFFFFFFFFu;
+        bool best_has_shore = false;
+        float best_y = -1e9f;
+
+        auto testTri = [&](uint32_t ti) {
+            const WaterTri& wt = tris[ti];
+            float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f;
+            if (!evalWaterTriBaryXZ(x, z, wt, b0, b1, b2)) return;
+            float wy = b0 * wt.y0 + b1 * wt.y1 + b2 * wt.y2;
+            bool better = false;
+            if (!hit) {
+                better = true;
+            } else if (wt.has_shore != best_has_shore) {
+                better = wt.has_shore;
+            } else if (wy > best_y + 1e-4f) {
+                better = true;
+            } else if (fabsf(wy - best_y) <= 1e-4f && ti < best_ti) {
+                better = true;
+            }
+            if (better) {
+                hit = true;
+                best_ti = ti;
+                best_has_shore = wt.has_shore;
+                best_y = wy;
+                out.shore_u = b0 * wt.u0 + b1 * wt.u1 + b2 * wt.u2;
+                out.depth_v = b0 * wt.v0 + b1 * wt.v1 + b2 * wt.v2;
+                out.water_y = wy;
+                out.body = wt.body;
+                out.has_shore = wt.has_shore;
+            }
+        };
+
+        if (nx > 0 && nz > 0) {
+            float inv_cell = 1.0f / cell_size;
+            int cx = int(floorf((x - origin_x) * inv_cell));
+            int cz = int(floorf((z - origin_z) * inv_cell));
+            if (cx >= 0 && cx < nx && cz >= 0 && cz < nz) {
+                size_t c = size_t(cz) * size_t(nx) + size_t(cx);
+                uint32_t begin = cell_start[c];
+                uint32_t end = cell_start[c + 1u];
+                for (uint32_t k = begin; k < end; k++) {
+                    testTri(tri_ids[k]);
+                }
+            }
+        }
+        for (uint32_t ti : large_tri_ids) {
+            testTri(ti);
+        }
+        return hit;
+    }
+
+    inline bool sampleBruteForce(float x, float z, WaterSample& out) const {
+        if (tris.empty()) return false;
+        bool hit = false;
+        uint32_t best_ti = 0xFFFFFFFFu;
+        bool best_has_shore = false;
+        float best_y = -1e9f;
+        for (uint32_t ti = 0; ti < uint32_t(tris.size()); ti++) {
+            const WaterTri& wt = tris[ti];
+            float b0 = 0.0f, b1 = 0.0f, b2 = 0.0f;
+            if (!evalWaterTriBaryXZ(x, z, wt, b0, b1, b2)) continue;
+            float wy = b0 * wt.y0 + b1 * wt.y1 + b2 * wt.y2;
+            bool better = false;
+            if (!hit) {
+                better = true;
+            } else if (wt.has_shore != best_has_shore) {
+                better = wt.has_shore;
+            } else if (wy > best_y + 1e-4f) {
+                better = true;
+            } else if (fabsf(wy - best_y) <= 1e-4f && ti < best_ti) {
+                better = true;
+            }
+            if (better) {
+                hit = true;
+                best_ti = ti;
+                best_has_shore = wt.has_shore;
+                best_y = wy;
+                out.shore_u = b0 * wt.u0 + b1 * wt.u1 + b2 * wt.u2;
+                out.depth_v = b0 * wt.v0 + b1 * wt.v1 + b2 * wt.v2;
+                out.water_y = wy;
+                out.body = wt.body;
+                out.has_shore = wt.has_shore;
+            }
+        }
+        return hit;
+    }
 
     inline bool queryLocalWaterY(V wp, float margin_m, float& out_water_y, float& out_horiz_dist) const {
-        if (regions.empty()) return false;
+        if (tris.empty()) return false;
         if (wp.x < all_min_x - margin_m || wp.x > all_max_x + margin_m ||
             wp.z < all_min_z - margin_m || wp.z > all_max_z + margin_m) {
             return false;
         }
+        WaterSample direct;
+        if (sample(wp.x, wp.z, direct)) {
+            out_water_y = direct.water_y;
+            out_horiz_dist = 0.0f;
+            return true;
+        }
+
+        float best_score = 1e9f;
         float best_d = margin_m + 1.0f;
-        float best_dy = 1e9f;
         float best_y = 0.0f;
         bool found = false;
-        for (const WaterRegion& r : regions) {
-            float dx = max(0.0f, max(r.min_x - wp.x, wp.x - r.max_x));
-            float dz = max(0.0f, max(r.min_z - wp.z, wp.z - r.max_z));
-            float d = hypotf(dx, dz);
-            if (d > margin_m) continue;
-            float dy = fabsf(wp.y - r.y_m);
-            if (!found || d + 0.15f * dy < best_d + 0.15f * best_dy) {
+
+        auto testNear = [&](uint32_t ti) {
+            const WaterTri& wt = tris[ti];
+            float adx = max(0.0f, max(wt.min_x - wp.x, wp.x - wt.max_x));
+            float adz = max(0.0f, max(wt.min_z - wp.z, wp.z - wt.max_z));
+            float aabb_d = hypotf(adx, adz);
+            if (aabb_d > margin_m) return;
+            float dy = fabsf(wp.y - wt.avg_y);
+            if (found && aabb_d + 0.15f * dy >= best_score) return;
+            float d = distPointToWaterTriXZ(wp.x, wp.z, wt);
+            if (d > margin_m) return;
+            float score = d + 0.15f * dy;
+            if (!found || score < best_score) {
+                best_score = score;
                 best_d = d;
-                best_dy = dy;
-                best_y = r.y_m;
+                best_y = wt.avg_y;
                 found = true;
             }
+        };
+
+        if (nx > 0 && nz > 0) {
+            float inv_cell = 1.0f / cell_size;
+            int cx0 = clamp(int(floorf((wp.x - margin_m - origin_x) * inv_cell)), 0, nx - 1);
+            int cx1 = clamp(int(floorf((wp.x + margin_m - origin_x) * inv_cell)), 0, nx - 1);
+            int cz0 = clamp(int(floorf((wp.z - margin_m - origin_z) * inv_cell)), 0, nz - 1);
+            int cz1 = clamp(int(floorf((wp.z + margin_m - origin_z) * inv_cell)), 0, nz - 1);
+            for (int cz = cz0; cz <= cz1; cz++) {
+                size_t row = size_t(cz) * size_t(nx);
+                for (int cx = cx0; cx <= cx1; cx++) {
+                    size_t c = row + size_t(cx);
+                    uint32_t begin = cell_start[c];
+                    uint32_t end = cell_start[c + 1u];
+                    for (uint32_t k = begin; k < end; k++) {
+                        testNear(tri_ids[k]);
+                    }
+                }
+            }
+        }
+        for (uint32_t ti : large_tri_ids) {
+            testNear(ti);
         }
         if (!found) return false;
         out_water_y = best_y;
@@ -1168,53 +1436,53 @@ inline void pebbleVoronoi(float px, float py, float& out_dome, float& out_id, V2
     out_grad = V2{best_dx * inv_r * rim_slope, best_dy * inv_r * rim_slope};
 }
 
-// Multi-octave directional stream flow + wind capillary ripple normal for CPU PBR water replay
-inline V evalCpuWaterRippleNormal(const Config& cfg, V wp, V base_wn, float depth_m, float cam_dist) {
-    float wl = hypotf(cfg.wind_direction.x, cfg.wind_direction.z);
-    V2 fdir = (wl > 1e-4f) ? V2{cfg.wind_direction.x / wl, cfg.wind_direction.z / wl} : V2{0.80f, 0.60f};
-    V2 fperp{-fdir.y, fdir.x};
-    float t = cfg.time_sec;
+// Pixel-footprint Nyquist wave normal & sub-pixel slope variance -> GGX roughness conversion.
+// Shares exact wave octave table and Nyquist constants with GPU (`seed_water_waves.gdshaderinc`)
+// via auto-generated `water_waves.gen.h` and `worldgen_tuning.gen.h`.
+struct WaterWaveEval {
+    V normal{0.0f, 1.0f, 0.0f};
+    float alpha = seed_worldgen_tuning::kWaterBaseRoughnessAlpha0;
+};
 
-    float fine_aa = 1.0f - smoothstepF(24.0f, 115.0f, cam_dist);
-    float mid_aa = 1.0f - smoothstepF(55.0f, 260.0f, cam_dist);
-    float shallow_boost = 1.0f + 0.32f * (1.0f - smoothstepF(0.12f, 1.45f, depth_m));
-
-    auto evalH = [&](float wx, float wz) -> float {
-        float u = wx * fdir.x + wz * fdir.y;
-        float v = wx * fperp.x + wz * fperp.y;
-        float warp = (groundNoise(wx * 0.24f + 2.1f, wz * 0.24f - 3.4f) - 0.5f) * 1.45f;
-        // Octave 1: Macro river swell (~3.4m, gentle silky liquid undulations)
-        float h1 = (groundNoise((u + warp) * 0.31f - t * 0.35f, (v - warp * 0.55f) * 0.48f) - 0.5f) * 0.048f
-                 + sinf((u * 1.40f + v * 0.42f + warp * 1.5f) - t * 0.85f) * 0.011f;
-        // Octave 2: Elongated stream riffles (~1.15m, cross-angled ~28 deg)
-        float h2 = 0.0f;
-        if (mid_aa > 0.01f) {
-            float u2 = u * 0.88f - v * 0.47f;
-            float v2 = u * 0.47f + v * 0.88f;
-            float r_a = groundNoise(u2 * 0.86f - t * 0.75f + 5.1f, v2 * 1.35f + 2.3f) - 0.5f;
-            float r_b = groundNoise(v2 * 1.10f + t * 0.55f - 7.4f, u2 * 0.78f + 4.9f) - 0.5f;
-            h2 = (r_a * 0.58f + r_b * 0.42f) * (0.024f * mid_aa * shallow_boost);
-        }
-        // Octave 3: Soft silky wind capillary ripples (~0.58m, painterly liquid shimmer)
-        float h3 = 0.0f;
-        if (fine_aa > 0.01f) {
-            float c_a = groundNoise(wx * 1.65f + t * 1.05f + 11.2f, wz * 2.05f - t * 0.75f - 6.7f) - 0.5f;
-            float c_b = groundNoise(wx * 2.15f - wz * 1.35f - t * 0.85f, wx * 1.35f + wz * 2.15f + 3.8f) - 0.5f;
-            h3 = (c_a * 0.55f + c_b * 0.45f) * (0.0062f * fine_aa);
-        }
-        return h1 + h2 + h3;
-    };
-
-    const float eps = 0.095f;
-    float hx_p = evalH(wp.x + eps, wp.z);
-    float hx_n = evalH(wp.x - eps, wp.z);
-    float hz_p = evalH(wp.x, wp.z + eps);
-    float hz_n = evalH(wp.x, wp.z - eps);
-    float gx = clamp((hx_p - hx_n) / (2.0f * eps), -0.125f, 0.125f);
-    float gz = clamp((hz_p - hz_n) / (2.0f * eps), -0.125f, 0.125f);
-
+inline WaterWaveEval evalCpuWaterWaves(
+    const Config& cfg,
+    V wp,
+    V base_wn,
+    V view_dir,
+    float cam_dist
+) {
     V up_n = (base_wn.y > 0.2f) ? base_wn : V{0.0f, 1.0f, 0.0f};
-    return (up_n + V{-gx, 0.0f, -gz}).unit();
+    float pixelAngle = 1.0f / max(cfg.focal, 1.0f);
+    float fpPerp = max(cam_dist * pixelAngle, 0.002f);
+    float cosView = max(fabsf(up_n.dot(view_dir)), seed_water_waves::kWaterMinCosView);
+    float fpLong = fpPerp / cosView;
+
+    float vh_len = hypotf(view_dir.x, view_dir.z);
+    V2 viewHoriz = (vh_len > 1e-4f) ? V2{view_dir.x / vh_len, view_dir.z / vh_len} : V2{0.0f, 1.0f};
+
+    V2 slope{0.0f, 0.0f};
+    float lost = 0.0f;
+    for (int i = 0; i < seed_water_waves::kWaterWaveCount; i++) {
+        const seed_water_waves::WaveOctave& o = seed_water_waves::kWaterWaves[i];
+        V2 d{o.dx, o.dz};
+        float fp = mixF(fpPerp, fpLong, fabsf(d.dot(viewHoriz)));
+        float w = 1.0f - smoothstepF(
+            seed_water_waves::kWaterNyquistStart,
+            seed_water_waves::kWaterNyquistEnd,
+            fp / o.lambda
+        );
+        float theta = o.k * (d.x * wp.x + d.y * wp.z) - o.speed * cfg.time_sec + o.phase;
+        float dhdtheta = o.k * o.amp * cosf(theta);
+        slope.x += (w * dhdtheta) * d.x;
+        slope.y += (w * dhdtheta) * d.y;
+        float ka = o.k * o.amp;
+        lost += (1.0f - w * w) * 0.5f * ka * ka;
+    }
+
+    float alpha0 = seed_worldgen_tuning::kWaterBaseRoughnessAlpha0;
+    float alpha = clamp(sqrtf(alpha0 * alpha0 + 2.0f * lost), alpha0, 0.92f);
+    V normal = (up_n + V{-slope.x, 0.0f, -slope.y}).unit();
+    return {normal, alpha};
 }
 
 // Dual-layer sunlit shallow riverbed caustic ridge web
@@ -1755,7 +2023,7 @@ void evaluateInteriorArrayV1(
 void evaluateSurfaceArrayV2(
     const TexPack& pack,
     const Config& cfg,
-    const WaterRegionIndex& water_regions,
+    const WaterTriGrid& water_grid,
     V world_pos,
     V dp_dx, V dp_dy,
     V wn,
@@ -1891,10 +2159,11 @@ void evaluateSurfaceArrayV2(
     float clearcoat_rough = 0.16f;
     V final_wn = comb_wn;
 
-    // Stepped micro-voxel vertical riser strata on ALL natural terrain steps (`wn.y < 0.45`):
-    // Calibrated sunlit-daylight soil/clay/strata/moss reflectance so BOTH sunlit AND shadowed
+    // Stepped micro-voxel vertical riser strata on ALL natural terrain steps (`wn.y < kGroundVerticalRiserNormalYThreshold`):
+    // Calibrated sunlit-daylight soil/clay/strata reflectance so BOTH sunlit AND shadowed
     // 0.25m terrace risers show rich layered earth & jagged mossy-grass overhang lips (NEVER pitch black!).
-    bool is_step_riser = (zone_id == ZONE_NATURAL && pri_layer <= 5 && wn.y < 0.45f);
+    bool is_natural_riser_kit = (pri_layer <= 5 || pri_layer == seed_worldgen_tuning::kGroundRiserKitRootLoam);
+    bool is_step_riser = (zone_id == ZONE_NATURAL && is_natural_riser_kit && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
     if (is_step_riser) {
         float horiz_c = (fabsf(wn.x) >= fabsf(wn.z)) ? world_pos.z : world_pos.x;
         float rcx = floorf(horiz_c * 16.0f);
@@ -1919,8 +2188,10 @@ void evaluateSurfaceArrayV2(
         V lip_moss = srgbToLinearV({0.30f, 0.48f, 0.21f}) * mixF(0.88f, 1.14f, q_step);
         riser_col = mixV(riser_col, lip_moss, turf_lip * 0.90f);
 
-        albedo = mixV(albedo, riser_col, 0.88f);
-        rough_out = mixF(rough_out, mixF(0.88f, 0.76f, q_step), 0.78f);
+        // Preserve triplanar Kit 14 / Kit 1 strata texture while lifting shadowed risers cleanly
+        float strata_mix = (pri_layer == seed_worldgen_tuning::kGroundRiserKitRootLoam || pri_layer == seed_worldgen_tuning::kGroundRiserKitBedrockStrata) ? 0.58f : 0.82f;
+        albedo = mixV(albedo, riser_col, strata_mix);
+        rough_out = mixF(rough_out, mixF(0.88f, 0.76f, q_step), 0.72f);
         // Subtle micro-voxel clod & overhanging turf-lip chamfer normal (+Y sky-fill & grazing bevel catchlight)
         float bevel_up = mixF(0.24f, 0.52f, smoothstepF(0.58f, 0.92f, step_phase));
         V horiz_t = (fabsf(wn.x) >= fabsf(wn.z)) ? V{0.0f, 0.0f, 1.0f} : V{1.0f, 0.0f, 0.0f};
@@ -1935,9 +2206,9 @@ void evaluateSurfaceArrayV2(
     //   0..0.68m above water: Wet & dry Voronoi river pebbles + warm sand pockets
     //   0.52..1.28m above water: Mossy stepped riverbank loam & root-earth transition
     //   > 1.15m above water: Lush crisp stepped micro-voxel green meadow terraces!
-    if (zone_id == ZONE_NATURAL && pri_layer <= 5 && snow_w < 0.75f) {
+    if (zone_id == ZONE_NATURAL && is_natural_riser_kit && snow_w < 0.75f) {
         float local_water_y = 0.0f, water_hdist = 1e9f;
-        bool near_water = water_regions.queryLocalWaterY(world_pos, 18.0f, local_water_y, water_hdist);
+        bool near_water = water_grid.queryLocalWaterY(world_pos, 18.0f, local_water_y, water_hdist);
         bool wet_hint = (!near_water && terrain_wetness > 0.14f);
         if (near_water || wet_hint) {
             float near_water_fade = near_water
@@ -3247,7 +3518,7 @@ bool writeRawRgb(const string& path, const vector<uint8_t>& buf) {
     return ok;
 }
 
-int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, const char* interiorTexPackPath = nullptr) {
+int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, const char* interiorTexPackPath = nullptr, bool strictWater = false) {
     TexPack pack;
     if (!pack.load(texPackPath)) {
         cerr << "V5-04: failed to load surface kit texture pack: " << texPackPath << "\n";
@@ -3387,8 +3658,11 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
     size_t num_pix = size_t(cfg.W) * size_t(cfg.H);
     vector<VisPixel> vis(num_pix);
     vector<VisPixel> water_vis(num_pix);
-    WaterRegionIndex water_regions;
+    WaterTriGrid water_grid;
     bool any_water_in_scene = false;
+    bool has_scene_opaque_floor = false;
+    float scene_min_opaque_y = 1e9f;
+    atomic<uint64_t> water_missing_shore{0};
     vector<DrawTri> draw_tris;
     draw_tris.reserve(65536);
 
@@ -3442,9 +3716,15 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         for (size_t i = 0; i < nread; i++) {
             const V5Triangle& t = io_buf[i];
             if (t.category == 1) {
-                water_regions.addTriangle(t);
+                water_grid.addTriangle(t);
                 chunk_has_water = true;
                 any_water_in_scene = true;
+            } else if (t.category != 8) {
+                float min_ty = min({t.v[0].p[1], t.v[1].p[1], t.v[2].p[1]});
+                if (!has_scene_opaque_floor || min_ty < scene_min_opaque_y) {
+                    scene_min_opaque_y = min_ty;
+                    has_scene_opaque_floor = true;
+                }
             }
             clipAndProjectV5Triangle(cfg, t, chunk_tris);
         }
@@ -3520,6 +3800,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
     }
     if (ferror(file)) { fclose(file); return 15; }
     fclose(file);
+    water_grid.build();
 
     // Allocate requested AOV output buffers
     vector<uint8_t> out_beauty, out_albedo, out_normal, out_rough, out_kit, out_owner, out_depth;
@@ -3639,7 +3920,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 }
             }
             evaluateSurfaceArrayV2(
-                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 road_sd, drsd_dx, drsd_dy, zone_id, grade_id, pri_k, sec_k,
                 col4, terrain_wet, surf
             );
@@ -3648,45 +3929,43 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             float blend_w = 0.0f;
             mapTerrainV1Kits(c0, c1, world_pos.y, pri_k, sec_k, blend_w);
             int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
-            bool in_greyharbor_bounds = (world_pos.x >= -760.0f && world_pos.x <= 760.0f
-                && world_pos.z >= -1480.0f && world_pos.z <= 140.0f);
+            // Carbon Patch 10: Global RETAINING_MASONRY (`wn.y < 0.56 && pri_k == 7`) -> Kit 6 / Kit 12
+            // everywhere, with zero hardcoded Greyharbor bounding box and zero synthesized arch painting.
             bool steep_retaining_wall = (wn.y < 0.56f)
-                && (pri_k == 7 || (in_greyharbor_bounds && pri_k == 3 && (lith_id == 0 || lith_id == 7)));
+                && (pri_k == seed_worldgen_tuning::kGroundRetainingMasonryPriorityKit);
+            // Carbon Patch 2: On vertical terrain step risers (`wn.y < kGroundVerticalRiserNormalYThreshold`),
+            // render triplanar root-loam / bedrock strata (`Kit 14` / `Kit 1` from worldgen_tuning.gen.h)
+            // instead of painting dark green-black `bank_moss` stripes across meadow terraces.
+            bool is_vertical_step_riser = (!steep_retaining_wall)
+                && (wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold)
+                && (pri_k <= 5);
             if (steep_retaining_wall) {
-                pri_k = 6;
-                sec_k = 12;
+                pri_k = seed_worldgen_tuning::kGroundRiserKitRetainingPrimary;
+                sec_k = seed_worldgen_tuning::kGroundRiserKitRetainingSecondary;
                 blend_w = 0.30f;
+            } else if (is_vertical_step_riser) {
+                float strata_mix = sat(c0.z * 0.65f + (1.0f - sat(c0.w)) * 0.35f);
+                pri_k = (pri_k == 2 || pri_k == 3)
+                    ? seed_worldgen_tuning::kGroundRiserKitBedrockStrata
+                    : seed_worldgen_tuning::kGroundRiserKitRootLoam;
+                sec_k = (pri_k == seed_worldgen_tuning::kGroundRiserKitRootLoam)
+                    ? seed_worldgen_tuning::kGroundRiserKitBedrockStrata
+                    : seed_worldgen_tuning::kGroundRiserKitRootLoam;
+                blend_w = clamp(0.25f + strata_mix * 0.45f, 0.25f, 0.70f);
             }
             V4 v1_col{1.0f, 1.0f, 1.0f, blend_w};
             evaluateSurfaceArrayV2(
-                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
                 ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf
             );
             if (steep_retaining_wall) {
-                float h_coord = (fabsf(wn.z) >= fabsf(wn.x)) ? world_pos.x : world_pos.z;
-                float bay_u = (h_coord / 6.0f) - floorf(h_coord / 6.0f);
-                float tier_v = (world_pos.y / 5.2f) - floorf(world_pos.y / 5.2f);
-                float pilaster = 1.0f - smoothstepF(0.08f, 0.14f, min(bay_u, 1.0f - bay_u));
-                float cornice = 1.0f - smoothstepF(0.07f, 0.13f, min(tier_v, 1.0f - tier_v));
-                float bay_dx = (bay_u - 0.5f) * 2.0f;
-                float in_arch_rec = (1.0f - smoothstepF(0.58f, 0.68f, fabsf(bay_dx)))
-                    * smoothstepF(0.14f, 0.22f, tier_v)
-                    * (1.0f - smoothstepF(0.76f, 0.84f, tier_v + 0.18f * bay_dx * bay_dx));
-                float trim_mask = max(pilaster, cornice);
-                V dressed_limestone = srgbToLinearV({0.79f, 0.74f, 0.64f});
-                V warm_trim = srgbToLinearV({0.88f, 0.83f, 0.73f});
-                V arch_recess = srgbToLinearV({0.58f, 0.54f, 0.47f});
-                V base_stone = mixV(surf.albedo * V{1.32f, 1.25f, 1.12f}, dressed_limestone, 0.48f);
-                base_stone = mixV(base_stone, arch_recess, in_arch_rec * 0.42f * (1.0f - trim_mask));
-                base_stone = mixV(base_stone, warm_trim, trim_mask * 0.52f);
-                surf.albedo = {clamp(base_stone.x, 0.0f, 0.96f), clamp(base_stone.y, 0.0f, 0.96f), clamp(base_stone.z, 0.0f, 0.96f)};
-                surf.ao = clamp(surf.ao * mixF(1.0f, 0.80f, in_arch_rec * (1.0f - trim_mask)), 0.35f, 1.0f);
-                V tang_h = (fabsf(wn.z) >= fabsf(wn.x)) ? V{1.0f, 0.0f, 0.0f} : V{0.0f, 0.0f, 1.0f};
-                float pil_slope = (bay_u < 0.14f ? 1.0f : (bay_u > 0.86f ? -1.0f : 0.0f)) * pilaster * 0.22f;
-                float cor_slope = (tier_v < 0.13f ? -1.0f : (tier_v > 0.87f ? 1.0f : 0.0f)) * cornice * 0.28f;
-                surf.world_normal = (surf.world_normal + tang_h * pil_slope + V{0.0f, cor_slope, 0.0f}).unit();
-                surf.kit_id = 6;
+                surf.kit_id = seed_worldgen_tuning::kGroundRiserKitRetainingPrimary;
+            } else if (is_vertical_step_riser) {
+                float patch_r = distantField(world_pos.x / 18.0f + world_pos.y * 0.14f, world_pos.z / 18.0f - 4.2f);
+                V riser_tint = mixV(V{0.92f, 0.90f, 0.86f}, V{1.08f, 1.04f, 0.96f}, patch_r);
+                surf.albedo = satV(surf.albedo * riser_tint);
+                surf.ao = max(surf.ao, 0.82f);
             } else {
                 if (col4.x + col4.y + col4.z > 0.01f) {
                     surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.22f);
@@ -3695,8 +3974,9 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 float patch_b = distantField(world_pos.x / 11.5f - 13.7f, world_pos.z / 11.5f + 4.9f);
                 float patch_m = 0.62f * patch_a + 0.38f * patch_b;
                 float is_veg_kit = (pri_k == 0 || pri_k == 4) ? 1.0f : ((sec_k == 0 || sec_k == 4) ? blend_w * 0.65f : 0.0f);
-                bool gentle_turf_bank = (is_veg_kit > 0.05f) && (wn.y >= 0.55f || (wn.y >= -0.05f && c0.z < 0.36f));
-                if (gentle_turf_bank) {
+                bool gentle_turf_top = (is_veg_kit > 0.05f)
+                    && (wn.y >= seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold);
+                if (gentle_turf_top) {
                     V lush_em{0.78f, 1.18f, 0.72f};
                     V warm_sun{1.16f, 1.14f, 0.78f};
                     V moss_pine_duff{0.095f, 0.148f, 0.048f};
@@ -3706,10 +3986,6 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     if (pri_k == 4) {
                         V duff_col = mixV(humus_warm, moss_pine_duff, smoothstepF(0.20f, 0.72f, patch_m));
                         base_veg = mixV(base_veg, duff_col * (0.86f + 0.28f * patch_b), 0.58f);
-                    }
-                    if (wn.y < 0.55f) {
-                        V bank_moss = mixV(V{0.088f, 0.132f, 0.044f}, V{0.132f, 0.105f, 0.062f}, 0.42f + 0.35f * (1.0f - patch_m));
-                        base_veg = mixV(base_veg, bank_moss * (0.88f + 0.24f * patch_b), 0.55f);
                     }
                     surf.albedo = satV(mixV(surf.albedo, base_veg, is_veg_kit * 0.80f));
                 } else if ((pri_k == 2 || pri_k == 3) && lith_id != 1) {
@@ -3746,7 +4022,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 }
             }
             evaluateSurfaceArrayV2(
-                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                pack, cfg, water_grid, world_pos, dp_dx, dp_dy, wn, cam_dist,
                 V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
                 cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf
             );
@@ -3792,9 +4068,9 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             surf.ao_light_affect = 0.20f;
             surf.kit_id = -1;
             // Capillary waterline darkening on bridge piers / masonry footings touching water
-            if ((tri.category == 0 || tri.category == 7) && !water_regions.empty()) {
+            if ((tri.category == 0 || tri.category == 7) && !water_grid.empty()) {
                 float p_wy = 0.0f, p_hd = 1e9f;
-                if (water_regions.queryLocalWaterY(world_pos, 3.2f, p_wy, p_hd)) {
+                if (water_grid.queryLocalWaterY(world_pos, 3.2f, p_wy, p_hd)) {
                     float h_pier = world_pos.y - p_wy;
                     if (h_pier <= 0.52f && h_pier >= -5.0f) {
                         float pn = groundNoise(world_pos.x * 1.8f + 2.1f, world_pos.z * 1.8f - 3.7f);
@@ -3913,7 +4189,9 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         V amb_diff = (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * env_diff_light * combined_ao;
         // Physically grounded indirect sunlit terrace bounce onto vertical natural terrain step risers
         // (matches Godot Forward+ sky/meadow bounce so shadowed 0.25m risers read as warm shaded earth, never ink black!)
-        if ((tri.mat_flags & FLAG_SURFACE_ARRAY_V2) && wn.y < 0.45f && cfg.daylight_factor > 0.05f && cfg.sun_energy > 0.1f) {
+        if ((tri.mat_flags & (FLAG_SURFACE_ARRAY_V2 | FLAG_SURFACE_ARRAY_V1_TERRAIN))
+            && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold
+            && cfg.daylight_factor > 0.05f && cfg.sun_energy > 0.1f) {
             float bounce_vis = clamp(0.50f + 0.50f * combined_ao, 0.40f, 1.0f);
             V meadow_bounce_irr = cfg.sun_color_lin * V{0.84f, 0.88f, 0.72f} * (cfg.sun_energy * 0.145f * cfg.daylight_factor * bounce_vis);
             amb_diff = amb_diff + (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * meadow_bounce_irr;
@@ -4091,8 +4369,34 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     under = shadeOpaqueHit(x, y, vp, ray_dir, want_beauty);
                 }
 
-                float raw_depth_m = has_opaque ? max(0.0f, water_pos.y - under.world_pos.y) : ((w_uv2.x > 0.02f) ? w_uv2.x : 5.5f);
-                float ray_path = has_opaque ? max(0.02f, (under.world_pos - water_pos).len()) : max(raw_depth_m * 1.45f, 8.0f);
+                // Exact UV2 shoreline presence check with CSR WaterTriGrid fallback (zero magic 5.5m depth!)
+                bool tri_has_shore = (
+                    fabsf(wv0.uv2[0]) > 1e-4f || fabsf(wv0.uv2[1]) > 1e-4f ||
+                    fabsf(wv1.uv2[0]) > 1e-4f || fabsf(wv1.uv2[1]) > 1e-4f ||
+                    fabsf(wv2.uv2[0]) > 1e-4f || fabsf(wv2.uv2[1]) > 1e-4f
+                );
+                V2 eff_uv2 = w_uv2;
+                bool has_vertex_shore_attr = tri_has_shore;
+                if (!has_vertex_shore_attr) {
+                    WaterSample ws;
+                    if (water_grid.sample(water_pos.x, water_pos.z, ws) && ws.has_shore) {
+                        eff_uv2 = V2{ws.shore_u, ws.depth_v};
+                        has_vertex_shore_attr = true;
+                    }
+                }
+                if (!has_vertex_shore_attr) {
+                    water_missing_shore.fetch_add(1, std::memory_order_relaxed);
+                }
+
+                float traced_bed_depth_m = has_opaque
+                    ? max(0.0f, water_pos.y - under.world_pos.y)
+                    : (has_scene_opaque_floor ? max(0.0f, water_pos.y - scene_min_opaque_y) : 0.0f);
+                float raw_depth_m = has_opaque
+                    ? traced_bed_depth_m
+                    : ((has_vertex_shore_attr && eff_uv2.x > 0.02f) ? eff_uv2.x : traced_bed_depth_m);
+                float ray_path = has_opaque
+                    ? max(0.02f, (under.world_pos - water_pos).len())
+                    : max(raw_depth_m * 1.45f, 0.02f);
 
                 // Organic meandering waterline edge in the ultra-shallow feather zone (no razor-straight geometric seam)
                 float edge_n = (groundFbm2(water_pos.x * 1.15f + 2.3f, water_pos.z * 1.15f - 4.1f) - 0.5f) * 0.22f
@@ -4106,8 +4410,10 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 }
 
                 float cam_dist = (water_pos - cfg.eye).len();
-                V N_w = evalCpuWaterRippleNormal(cfg, water_pos, water_wn, depth_m, cam_dist);
-                float spec_rough = mixF(0.115f, 0.185f, smoothstepF(16.0f, 110.0f, cam_dist));
+                V view_to_cam = ray_dir * (-1.0f);
+                WaterWaveEval wave_eval = evalCpuWaterWaves(cfg, water_pos, water_wn, view_to_cam, cam_dist);
+                V N_w = wave_eval.normal;
+                float spec_rough = wave_eval.alpha;
 
                 // 3-stop Beer-Lambert depth-graded water volume tint
                 V col_shallow = srgbToLinearV({0.14f, 0.50f, 0.52f});
@@ -4128,7 +4434,6 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 float shore_foam = sat(max(edge_contact * 0.78f, lacy_foam * 0.72f));
 
                 // Include vertex shoreline attributes ONLY when mesh carries SeedShorelineMesh UV2 shoreline data
-                bool has_vertex_shore_attr = (w_uv2.x > 0.001f || fabsf(w_uv2.y) > 0.001f);
                 if (has_vertex_shore_attr && w_col4.w > 0.001f) {
                     shore_foam = sat(max(shore_foam, w_col4.x * smoothstepF(0.28f, 0.76f, froth) * 0.85f));
                 }
@@ -4228,10 +4533,11 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     V inscatter = volume_lit * (V{1.0f, 1.0f, 1.0f} - beer_tr * (has_opaque ? 0.88f : 0.0f));
                     V water_body = transmitted + inscatter;
 
-                    // Grounded Schlick Fresnel reflection (F0=0.02) using silky rippled N_w + roughness-softened sky dome
-                    float ndotv = clamp(N_w.dot(Vdir), 0.02f, 1.0f);
-                    float fresnel_cap = cfg.is_night ? 0.22f : 0.72f;
-                    float fresnel = clamp(0.02f + 0.98f * powf(1.0f - ndotv, 5.0f), 0.02f, fresnel_cap);
+                    // Grounded Schlick Fresnel reflection using Nyquist-filtered wave normal & alpha-driven sky lookup
+                    float ndotv = clamp(N_w.dot(Vdir), seed_water_waves::kWaterMinCosView, 1.0f);
+                    float f0 = seed_worldgen_tuning::kWaterFresnelF0;
+                    float fresnel_cap = cfg.is_night ? seed_worldgen_tuning::kWaterNightFresnelCap : 0.72f;
+                    float fresnel = clamp(f0 + (1.0f - f0) * powf(1.0f - ndotv, 5.0f), f0, fresnel_cap);
                     float shore_alpha = has_opaque ? smoothstepF(0.006f, 0.075f, depth_m) : 1.0f;
                     fresnel *= mixF(0.24f, 1.0f, shore_alpha);
 
@@ -4239,8 +4545,11 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     V R_sky = (Rdir.y < 0.015f) ? V{Rdir.x, 0.018f, Rdir.z}.unit() : Rdir;
                     V sky_refl_sharp = sampleLivingSkyLinear(cfg, cloud_noise, R_sky, false);
                     V sky_refl_soft = sampleSkyDomeLinear(cfg, R_sky);
-                    // Blend micro-roughness sky dome so reflected clouds look softly shimmering, never blotchy camo
-                    V sky_refl = mixV(sky_refl_sharp, sky_refl_soft, 0.50f);
+                    // Roughness-driven sky prefilter lookup (replaces legacy fixed 50% flat sky mix)
+                    float refl_soft_w = smoothstepF(seed_worldgen_tuning::kWaterBaseRoughnessAlpha0, 0.36f, spec_rough);
+                    float refl_irr_w = smoothstepF(0.28f, 0.82f, spec_rough);
+                    V sky_refl = mixV(sky_refl_sharp, sky_refl_soft, refl_soft_w);
+                    sky_refl = mixV(sky_refl, sky_irr_w, refl_irr_w * 0.55f);
 
                     float bank_angle = 1.0f - smoothstepF(0.01f, 0.24f, max(0.0f, Rdir.y));
                     float bank_prox = has_opaque ? (1.0f - smoothstepF(0.45f, 3.40f, depth_m)) : 0.22f;
@@ -4292,6 +4601,15 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         for (auto& th : workers) th.join();
     }
 
+    uint64_t missing_shore_count = water_missing_shore.load(std::memory_order_relaxed);
+    if (missing_shore_count > 0) {
+        cerr << "V5-04: water_missing_shore=" << missing_shore_count << "\n";
+        if (strictWater) {
+            cerr << "V5-04: --strict-water failed (water_missing_shore > 0)\n";
+            return 19;
+        }
+    }
+
     string prefix(outPrefix);
     bool ok = true;
     if (cfg.aov_mask & AOV_BEAUTY)    ok = ok && writeRawRgb(prefix + ".beauty.rgb", out_beauty);
@@ -4304,22 +4622,214 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
     return ok ? 0 : 16;
 }
 
+int runSelfTest() {
+    // 1. Validate generated SSOT headers match expected tuning invariants
+    if (seed_water_waves::kWaterWaveCount != 8 ||
+        fabsf(seed_worldgen_tuning::kWaterTriGridCellM - 32.0f) > 1e-4f ||
+        fabsf(seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold - 0.55f) > 1e-4f ||
+        seed_worldgen_tuning::kGroundRiserKitRootLoam != 14 ||
+        seed_worldgen_tuning::kGroundRiserKitBedrockStrata != 1 ||
+        seed_worldgen_tuning::kGroundRetainingMasonryPriorityKit != 7) {
+        cerr << "SELF_TEST_FAIL: generated tuning header mismatch\n";
+        return 31;
+    }
+
+    // 2. Build multi-body unbounded WaterTriGrid spanning > 2720m x 900m with > 200 distinct bodies
+    //    (proves no 128-region cap, no 48m bbox cap, shoreline-over-sheet priority, and giant-tri overflow).
+    WaterTriGrid grid;
+    auto pushQuad = [&](float x0, float z0, float x1, float z1, float y,
+                        float u00, float v00, float u10, float v10,
+                        float u11, float v11, float u01, float v01,
+                        uint32_t body_id) {
+        V5Triangle t1{};
+        t1.category = 1;
+        t1.owner_num_id = body_id;
+        t1.v[0].p[0] = x0; t1.v[0].p[1] = y; t1.v[0].p[2] = z0; t1.v[0].uv2[0] = u00; t1.v[0].uv2[1] = v00;
+        t1.v[1].p[0] = x1; t1.v[1].p[1] = y; t1.v[1].p[2] = z0; t1.v[1].uv2[0] = u10; t1.v[1].uv2[1] = v10;
+        t1.v[2].p[0] = x1; t1.v[2].p[1] = y; t1.v[2].p[2] = z1; t1.v[2].uv2[0] = u11; t1.v[2].uv2[1] = v11;
+        grid.addTriangle(t1);
+
+        V5Triangle t2{};
+        t2.category = 1;
+        t2.owner_num_id = body_id;
+        t2.v[0].p[0] = x0; t2.v[0].p[1] = y; t2.v[0].p[2] = z0; t2.v[0].uv2[0] = u00; t2.v[0].uv2[1] = v00;
+        t2.v[1].p[0] = x1; t2.v[1].p[1] = y; t2.v[1].p[2] = z1; t2.v[1].uv2[0] = u11; t2.v[1].uv2[1] = v11;
+        t2.v[2].p[0] = x0; t2.v[2].p[1] = y; t2.v[2].p[2] = z1; t2.v[2].uv2[0] = u01; t2.v[2].uv2[1] = v01;
+        grid.addTriangle(t2);
+    };
+
+    // Harbor open sheet (600m x 360m, no UV2) + overlapping shoreline band (with UV2)
+    for (int iz = 0; iz < 12; iz++) {
+        for (int ix = 0; ix < 20; ix++) {
+            float x0 = -300.0f + ix * 30.0f;
+            float z0 = -180.0f + iz * 30.0f;
+            pushQuad(x0, z0, x0 + 30.0f, z0 + 30.0f, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 1001u);
+        }
+    }
+    for (int ix = 0; ix < 40; ix++) {
+        float x0 = -280.0f + ix * 14.0f;
+        float z0 = -180.0f;
+        pushQuad(x0, z0, x0 + 14.0f, z0 + 16.0f, 0.0f,
+                 0.2f, 0.0f, 0.4f, 0.1f, 3.8f, 16.0f, 3.6f, 15.9f, 1002u);
+    }
+    // Winding river corridor across 2720m span at varied elevation
+    for (int seg = 0; seg < 68; seg++) {
+        float x0 = -1360.0f + seg * 40.0f;
+        float x1 = x0 + 40.0f;
+        float zc0 = 180.0f + sinf(float(seg) * 0.18f) * 90.0f;
+        float zc1 = 180.0f + sinf(float(seg + 1) * 0.18f) * 90.0f;
+        float y = 12.0f + float(seg) * 0.12f;
+        V5Triangle a{}, b{};
+        a.category = 1; a.owner_num_id = 2000u + uint32_t(seg);
+        b.category = 1; b.owner_num_id = 2000u + uint32_t(seg);
+        a.v[0].p[0] = x0; a.v[0].p[1] = y; a.v[0].p[2] = zc0 - 18.0f; a.v[0].uv2[0] = 0.4f; a.v[0].uv2[1] = 0.2f;
+        a.v[1].p[0] = x1; a.v[1].p[1] = y; a.v[1].p[2] = zc1 - 18.0f; a.v[1].uv2[0] = 0.5f; a.v[1].uv2[1] = 0.3f;
+        a.v[2].p[0] = x1; a.v[2].p[1] = y; a.v[2].p[2] = zc1 + 18.0f; a.v[2].uv2[0] = 3.2f; a.v[2].uv2[1] = 17.5f;
+        b.v[0] = a.v[0];
+        b.v[1] = a.v[2];
+        b.v[2].p[0] = x0; b.v[2].p[1] = y; b.v[2].p[2] = zc0 + 18.0f; b.v[2].uv2[0] = 3.1f; b.v[2].uv2[1] = 17.2f;
+        grid.addTriangle(a);
+        grid.addTriangle(b);
+    }
+    // 220 distinct small ponds across the map (proves zero 128-region cap)
+    for (int p = 0; p < 220; p++) {
+        float px = -1300.0f + float(p % 22) * 118.0f;
+        float pz = -420.0f + float(p / 22) * 85.0f;
+        float py = 2.0f + float(p % 13) * 1.15f;
+        pushQuad(px, pz, px + 14.0f, pz + 11.0f, py,
+                 0.3f, 0.1f, 0.8f, 0.5f, 1.9f, 5.4f, 1.2f, 4.9f, 3000u + uint32_t(p));
+    }
+    // Large outer-sea triangle exercising large_tri_ids overflow path
+    pushQuad(-1360.0f, -450.0f, -660.0f, -150.0f, -0.5f,
+             12.0f, 120.0f, 8.0f, 80.0f, 9.0f, 90.0f, 13.0f, 130.0f, 9001u);
+
+    grid.build();
+
+    // 10,000-point deterministic CSR vs brute-force parity test
+    uint32_t rng = 0x5EED2026u;
+    auto nextF = [&]() -> float {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        return float(rng & 0x00FFFFFFu) / 16777216.0f;
+    };
+
+    constexpr int kTestPoints = 10000;
+    int hits = 0;
+    int misses = 0;
+    int mismatches = 0;
+    for (int i = 0; i < kTestPoints; i++) {
+        float px = 0.0f, pz = 0.0f;
+        if (i < 500) {
+            // Exact grid cell boundaries
+            int cx = int(nextF() * float(grid.nx + 2)) - 1;
+            int cz = int(nextF() * float(grid.nz + 2)) - 1;
+            px = grid.origin_x + float(cx) * grid.cellSize();
+            pz = grid.origin_z + float(cz) * grid.cellSize();
+        } else {
+            px = -1420.0f + nextF() * 2840.0f;
+            pz = -490.0f + nextF() * 980.0f;
+        }
+        WaterSample s_csr{}, s_bf{};
+        bool h_csr = grid.sample(px, pz, s_csr);
+        bool h_bf = grid.sampleBruteForce(px, pz, s_bf);
+        if (h_csr != h_bf) {
+            mismatches++;
+            continue;
+        }
+        if (h_csr) {
+            hits++;
+            if (s_csr.body != s_bf.body ||
+                s_csr.has_shore != s_bf.has_shore ||
+                fabsf(s_csr.shore_u - s_bf.shore_u) > 1e-6f ||
+                fabsf(s_csr.depth_v - s_bf.depth_v) > 1e-6f ||
+                fabsf(s_csr.water_y - s_bf.water_y) > 1e-6f) {
+                mismatches++;
+            }
+        } else {
+            misses++;
+        }
+    }
+
+    if (mismatches > 0 || hits < 1500 || misses < 1000) {
+        cerr << "SELF_TEST_FAIL: WaterTriGrid parity mismatches=" << mismatches
+             << " hits=" << hits << " misses=" << misses << "\n";
+        return 32;
+    }
+
+    // 3. Nyquist pixel-footprint wave attenuation & variance-to-roughness monotonicity check
+    Config cfg;
+    cfg.W = 1920;
+    cfg.H = 1080;
+    cfg.fov = 60.0f;
+    cfg.focal = cfg.H * 0.5f / tanf(cfg.fov * kPi / 360.0f);
+    cfg.time_sec = 2.75f;
+    V grazing_view = V{0.0f, sinf(5.0f * kPi / 180.0f), cosf(5.0f * kPi / 180.0f)}.unit();
+    V wp_probe{17.3f, 0.0f, -42.1f};
+    WaterWaveEval w15  = evalCpuWaterWaves(cfg, wp_probe, V{0, 1, 0}, grazing_view, 15.0f);
+    WaterWaveEval w115 = evalCpuWaterWaves(cfg, wp_probe, V{0, 1, 0}, grazing_view, 115.0f);
+    WaterWaveEval w260 = evalCpuWaterWaves(cfg, wp_probe, V{0, 1, 0}, grazing_view, 260.0f);
+    WaterWaveEval w800 = evalCpuWaterWaves(cfg, wp_probe, V{0, 1, 0}, grazing_view, 800.0f);
+    float slope_260 = hypotf(w260.normal.x, w260.normal.z);
+    if (w15.alpha < seed_worldgen_tuning::kWaterBaseRoughnessAlpha0 - 1e-5f ||
+        w15.alpha > w115.alpha + 1e-5f ||
+        w115.alpha > w260.alpha + 1e-5f ||
+        w260.alpha > w800.alpha + 1e-5f ||
+        w800.alpha <= w15.alpha + 0.01f ||
+        slope_260 < 1e-3f) {
+        cerr << "SELF_TEST_FAIL: Nyquist wave roughness/swell check failed"
+             << " a15=" << w15.alpha << " a115=" << w115.alpha
+             << " a260=" << w260.alpha << " a800=" << w800.alpha
+             << " slope260=" << slope_260 << "\n";
+        return 33;
+    }
+
+    cout << "WATER_TRI_GRID_PARITY_OK points=" << kTestPoints
+         << " hits=" << hits << " misses=" << misses
+         << " tris=" << grid.triCount() << " cells=" << grid.cellCount()
+         << " mismatches=" << mismatches << "\n";
+    cout << "NYQUIST_WAVES_OK alpha_15m=" << w15.alpha
+         << " alpha_115m=" << w115.alpha
+         << " alpha_260m=" << w260.alpha
+         << " alpha_800m=" << w800.alpha
+         << " swell_260m_slope=" << slope_260 << "\n";
+    cout << "ROUND4_CPU_SELF_TEST_PASS\n";
+    return 0;
+}
+
 } // namespace v5_pbr
 
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 2) {
+    if (argc == 2 && (string(argv[1]) == "--self-test" || string(argv[1]) == "--self-test-water-grid")) {
+        return v5_pbr::runSelfTest();
+    }
+    if (argc == 2 && argv[1][0] != '-') {
         return legacy_v1::runLegacy(argv[1]);
     }
-    if (argc == 5 && string(argv[1]) == "--v5") {
-        return v5_pbr::runV5(argv[2], argv[3], argv[4], nullptr);
-    }
-    if (argc == 7 && string(argv[1]) == "--v5" && string(argv[5]) == "--interior-texpack") {
-        return v5_pbr::runV5(argv[2], argv[3], argv[4], argv[6]);
+    if (argc >= 5 && string(argv[1]) == "--v5") {
+        const char* triPath = argv[2];
+        const char* texPackPath = argv[3];
+        const char* outPrefix = argv[4];
+        const char* interiorTexPackPath = nullptr;
+        bool strictWater = false;
+        for (int i = 5; i < argc; i++) {
+            string tok(argv[i]);
+            if (tok == "--interior-texpack" && i + 1 < argc) {
+                interiorTexPackPath = argv[++i];
+            } else if (tok == "--strict-water") {
+                strictWater = true;
+            } else {
+                cerr << "Unknown argument: " << tok << "\n";
+                return 2;
+            }
+        }
+        return v5_pbr::runV5(triPath, texPackPath, outPrefix, interiorTexPackPath, strictWater);
     }
     cerr << "Usage:\n"
+         << "  Self-test: " << argv[0] << " --self-test\n"
          << "  Legacy v1: " << argv[0] << " <v1_triangles.tri>\n"
-         << "  V5-04 PBR: " << argv[0] << " --v5 <v5_triangles.tri> <surface_kits.bin> <out_prefix> [--interior-texpack <interior_kits.bin>]\n";
+         << "  V5-04 PBR: " << argv[0] << " --v5 <v5_triangles.tri> <surface_kits.bin> <out_prefix> [--interior-texpack <interior_kits.bin>] [--strict-water]\n";
     return 2;
 }

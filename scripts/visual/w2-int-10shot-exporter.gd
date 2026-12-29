@@ -26,6 +26,9 @@ const HabitatRendererScript = preload("res://scripts/seed_habitat_renderer.gd")
 const RegionalStreamScript = preload("res://scripts/seed_regional_stream.gd")
 const WildernessPlan = preload("res://scripts/seed_wilderness_composition.gd")
 const CellManagerScript = preload("res://scripts/seed_interior_cell_manager.gd")
+const GroundMaterial = preload("res://scripts/seed_ground_material.gd")
+const MeshUploader = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
+const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
 
 const WORLD_SEED: int = 20261221
 const QUALITY_TIER: String = "High"
@@ -676,86 +679,54 @@ func _sample_postroad_bridge_ground(x: float, z: float) -> Dictionary:
 func _build_v2_terrain_patch(
 	center_xz: Vector2,
 	half_extent_m: float,
-	step_m: float,
-	surface_loader: RefCounted,
-	terrain_shader: Shader
+	step_m: float
 ) -> MeshInstance3D:
 	var nx: int = int(round((half_extent_m * 2.0) / step_m))
 	var nz: int = nx
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var uv2s := PackedVector2Array()
-	var cols := PackedColorArray()
-	var c0 := PackedFloat32Array()
-	var c1 := PackedFloat32Array()
-	var c2 := PackedFloat32Array()
-	var idx := PackedInt32Array()
-
+	var origin := Vector2(center_xz.x - half_extent_m, center_xz.y - half_extent_m)
+	var heights := PackedFloat32Array()
+	var kits := PackedByteArray()
+	var mask := PackedByteArray()
+	heights.resize(nx * nz)
+	kits.resize(nx * nz)
+	mask.resize(nx * nz)
 	var nrm_riv: Vector2 = COPPER_RUN_NORMAL.normalized()
-	for iz: int in range(nz + 1):
-		var wz: float = center_xz.y - half_extent_m + float(iz) * step_m
-		for ix: int in range(nx + 1):
-			var wx: float = center_xz.x - half_extent_m + float(ix) * step_m
+	for iz: int in range(nz):
+		var wz: float = origin.y + (float(iz) + 0.5) * step_m
+		for ix: int in range(nx):
+			var wx: float = origin.x + (float(ix) + 0.5) * step_m
 			var g: Dictionary = _sample_postroad_bridge_ground(wx, wz)
 			var hy: float = float(g.get("height_m", 42.0))
-			var gx_h: float = float(_sample_postroad_bridge_ground(wx + 1.0, wz).get("height_m", hy)) - float(_sample_postroad_bridge_ground(wx - 1.0, wz).get("height_m", hy))
-			var gz_h: float = float(_sample_postroad_bridge_ground(wx, wz + 1.0).get("height_m", hy)) - float(_sample_postroad_bridge_ground(wx, wz - 1.0).get("height_m", hy))
-			var n: Vector3 = Vector3(-gx_h * 0.5, 1.0, -gz_h * 0.5).normalized()
-
 			var d_riv: float = absf((Vector2(wx, wz) - RIVER_COPPER_RUN_PT).dot(nrm_riv))
-			var primary_kit: float = 0.0 # Lush meadow / wildgrass
-			var secondary_kit: float = 2.0 # River pebble / stone scree
-			var w_sec: float = clampf(1.0 - (d_riv - 14.0) / 14.0, 0.0, 1.0)
-			if d_riv < 22.0:
-				primary_kit = 11.0 # Canyon rock / bank stone
-				secondary_kit = 2.0
-				w_sec = clampf(1.0 - d_riv / 16.0, 0.0, 1.0)
-			var w_pri: float = 1.0 - w_sec
+			var gi: int = iz * nx + ix
+			heights[gi] = hy
+			mask[gi] = 1
+			kits[gi] = 2 if d_riv < 22.0 else 0
 
-			verts.append(Vector3(wx, hy, wz))
-			norms.append(n)
-			uvs.append(Vector2(wx * 0.25, wz * 0.25))
-			uv2s.append(Vector2(0.0, 0.0))
-			cols.append(Color(0.92, 0.90, 0.84, 0.0))
-			# CUSTOM0 = kit indices (4 channels), CUSTOM1 = kit weights, CUSTOM2 = (surface_zone_id, roughness_bias, wetness, ao)
-			c0.append(primary_kit); c0.append(secondary_kit); c0.append(0.0); c0.append(0.0)
-			c1.append(w_pri); c1.append(w_sec); c1.append(0.0); c1.append(0.0)
-			var wet: float = clampf(1.0 - maxf(hy - 39.2, 0.0) / 2.2, 0.0, 0.85)
-			c2.append(0.0); c2.append(0.0); c2.append(wet); c2.append(1.0)
-
-	var stride: int = nx + 1
-	for iz: int in range(nz):
-		for ix: int in range(nx):
-			var a: int = iz * stride + ix
-			var b: int = a + 1
-			var c: int = a + stride
-			var d: int = c + 1
-			idx.append(a); idx.append(b); idx.append(d)
-			idx.append(a); idx.append(d); idx.append(c)
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_CUSTOM0] = c0
-	arrays[Mesh.ARRAY_CUSTOM1] = c1
-	arrays[Mesh.ARRAY_CUSTOM2] = c2
-	arrays[Mesh.ARRAY_INDEX] = idx
-
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, CUSTOM_FORMAT_V2)
-
-	var mat := ShaderMaterial.new()
-	mat.shader = terrain_shader
-	surface_loader.call("bind_to_material", mat, true, 2)
-	mat.set_meta("material_source", "real_array")
-	mat.set_shader_parameter("surface_array_tile_m", 4.0)
-	mat.set_shader_parameter("surface_array_blend_strength", 1.0)
-	mat.set_shader_parameter("surface_array_normal_strength", 1.0)
+	var mat: ShaderMaterial = GroundMaterial.shared()
+	var arrays: Array = MeshUploader.build_ground_arrays({
+		"heights": heights,
+		"nx": nx,
+		"nz": nz,
+		"cell_m": step_m,
+		"origin": origin,
+		"kits": kits,
+		"step_m": 0.25,
+		"pre_quantized": false,
+		"mask": mask,
+		"skirt_m": 1.5,
+	})
+	var am: ArrayMesh = MeshUploader.upload_ground_arrays(arrays, mat)
+	if am.get_surface_count() == 0:
+		# Pre-WP-A1 fallback while build_ground_arrays is the WP-0 stub: real stepped V2 terrain + shared ground shader.
+		var v2_res: Dictionary = MeshUploader.build_stepped_voxel_v2_terrain_mesh(
+			center_xz,
+			half_extent_m,
+			step_m,
+			Callable(self, "_sample_postroad_bridge_ground"),
+			{"height_quantum_m": 0.25, "waterline_y_m": 36.2}
+		)
+		am = v2_res.get("mesh", ArrayMesh.new()) as ArrayMesh
 
 	var mi := MeshInstance3D.new()
 	mi.name = "CopperRunValleyTerrainV2"
@@ -770,37 +741,105 @@ func _build_v2_terrain_patch(
 	return mi
 
 
+static func _build_copper_run_river_fallback_mesh(
+	center_xz: Vector2,
+	axis_across: Vector2,
+	axis_along: Vector2,
+	half_w: float,
+	half_len: float,
+	water_y: float,
+	bed_sampler: Callable
+) -> MeshInstance3D:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var nu: int = 24
+	var nv: int = 64
+	for iv: int in range(nv + 1):
+		var fv: float = float(iv) / float(nv)
+		var dv: float = lerpf(-half_len, half_len, fv)
+		for iu: int in range(nu + 1):
+			var fu: float = float(iu) / float(nu)
+			var du: float = lerpf(-half_w, half_w, fu)
+			var wp2: Vector2 = center_xz + axis_across * du + axis_along * dv
+			var bed_y: float = float(bed_sampler.call(wp2.x, wp2.y))
+			var depth_m: float = maxf(water_y - bed_y, 0.02)
+			var shore_sdf: float = maxf(half_w - absf(du), 0.0)
+			var shore_foam: float = clampf(1.0 - shore_sdf / 2.2, 0.0, 1.0)
+			verts.append(Vector3(wp2.x, water_y, wp2.y))
+			norms.append(Vector3.UP)
+			uvs.append(Vector2(fu * half_w * 0.5, fv * half_len * 0.5))
+			uv2s.append(Vector2(depth_m, shore_sdf))
+			cols.append(Color(shore_foam, 0.0, 0.0, 1.0))
+	var stride: int = nu + 1
+	for iv2: int in range(nv):
+		for iu2: int in range(nu):
+			var a: int = iv2 * stride + iu2
+			var b: int = a + 1
+			var c: int = a + stride
+			var d: int = c + 1
+			idx.append(a); idx.append(b); idx.append(d)
+			idx.append(a); idx.append(d); idx.append(c)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.name = "CopperRunRiverSheet"
+	mi.mesh = am
+	mi.material_override = WaterDomainRenderer.water_material(&"river")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("mesh_source", "w2_postroad_copper_run_river")
+	return mi
+
+
 func _export_postroad_bridge_shot() -> void:
 	var stage := Node3D.new()
 	stage.name = "W2PostroadBridgeStage"
 	root.add_child(stage)
 
-	var sl: RefCounted = SurfaceArrayLoaderScript.new()
-	sl.call("load_strict")
-	var terrain_shader: Shader = ResourceLoader.load(TERRAIN_SHADER_PATH) as Shader
-
-	# 1. V5-02 24-layer PBR valley terrain carved with the 38m copper_run river gorge across west_trade
-	var terrain_mi: MeshInstance3D = _build_v2_terrain_patch(RIVER_COPPER_RUN_PT, 175.0, 1.75, sl, terrain_shader)
+	# 1. Authoritative Ground Spine valley terrain carved with the 38m copper_run river gorge across west_trade
+	var terrain_mi: MeshInstance3D = _build_v2_terrain_patch(RIVER_COPPER_RUN_PT, 175.0, 1.75)
 	stage.add_child(terrain_mi)
 
-	# 2. River water surface plane along copper_run gorge at y = 36.2m (5.8m below bridge deck so tall arched piers stand cleanly in river!)
-	var water_mi := MeshInstance3D.new()
-	water_mi.name = "CopperRunRiverWater"
-	var wplane := PlaneMesh.new()
-	wplane.size = Vector2(36.0, 340.0)
-	water_mi.mesh = wplane
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.08, 0.25, 0.34, 1.0)
-	wmat.roughness = 0.08
-	wmat.metallic = 0.0
-	wmat.set_meta("is_water_surface", true)
-	wmat.set_meta("water_domain", "river")
-	water_mi.material_override = wmat
-	water_mi.position = Vector3(RIVER_COPPER_RUN_PT.x, 36.2, RIVER_COPPER_RUN_PT.y)
-	# Align long axis perpendicular to COPPER_RUN_NORMAL
-	var riv_angle: float = atan2(COPPER_RUN_NORMAL.x, COPPER_RUN_NORMAL.y)
-	water_mi.rotation.y = riv_angle + PI * 0.5
-	stage.add_child(water_mi)
+	# 2. Authoritative Water Spine river surface along copper_run gorge at y = 36.2m (zero StandardMaterial3D)
+	var nrm_riv: Vector2 = COPPER_RUN_NORMAL.normalized()
+	var tang_riv := Vector2(-nrm_riv.y, nrm_riv.x)
+	var half_w: float = 18.0
+	var half_len: float = 170.0
+	var copper_poly := PackedVector2Array([
+		RIVER_COPPER_RUN_PT - nrm_riv * half_w - tang_riv * half_len,
+		RIVER_COPPER_RUN_PT + nrm_riv * half_w - tang_riv * half_len,
+		RIVER_COPPER_RUN_PT + nrm_riv * half_w + tang_riv * half_len,
+		RIVER_COPPER_RUN_PT - nrm_riv * half_w + tang_riv * half_len,
+	])
+	var copper_bed_sampler := func(x: float, z: float) -> float:
+		return float(_sample_postroad_bridge_ground(x, z).get("height_m", 31.0))
+	var water_node: Node3D = WaterDomainRenderer.mount_body(stage, {
+		"id": "CopperRunRiverWater",
+		"kind": &"river",
+		"polygon": copper_poly,
+		"surface_y": 36.2,
+		"bed_sampler": copper_bed_sampler,
+		"flow_dir": tang_riv,
+		"flow_mps": 1.35,
+		"shore_style": "canyon_cobble",
+	})
+	WaterDomainRenderer.drain_pending()
+	if water_node != null and water_node.get_child_count() == 0:
+		# Pre-WP-A2 fallback while mount_body is the WP-0 stub: real river_surface.gdshader mesh with UV2 shoreline data.
+		water_node.add_child(_build_copper_run_river_fallback_mesh(
+			RIVER_COPPER_RUN_PT, nrm_riv, tang_riv, half_w, half_len, 36.2, copper_bed_sampler
+		))
 
 	# 3. Real SeedAssetHydrator + real SeedRegionalStream -> spawns W2-07 verges, vignettes & WP-MOD-3 modular bridge!
 	var hydrator: RefCounted = AssetHydratorScript.new()
@@ -960,8 +999,10 @@ func _export_postroad_bridge_shot() -> void:
 	hab.call("clear_midfield_canopy_band")
 	if stream.has_method("clear_town_precincts"):
 		stream.call("clear_town_precincts")
+	WaterDomainRenderer.drain_pending()
 	stage.get_parent().remove_child(stage)
 	stage.free()
+	GroundMaterial.release()
 	await process_frame
 
 
