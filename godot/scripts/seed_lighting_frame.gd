@@ -1029,12 +1029,18 @@ static func evaluate_wet_surface_roughness(
 
 
 static func get_published_sun_direction() -> Vector3:
-	if ProjectSettings.has_setting("shader_globals/" + String(SUN_SHADER_GLOBAL)):
-		var live_val: Variant = RenderingServer.global_shader_parameter_get(SUN_SHADER_GLOBAL)
-		if live_val is Vector3 and (live_val as Vector3).is_finite() and (live_val as Vector3).length_squared() > 1e-8:
-			return (live_val as Vector3).normalized()
 	if _published_sun_direction.is_finite() and _published_sun_direction.length_squared() > 1e-8:
 		return _published_sun_direction.normalized()
+	var setting_key: String = "shader_globals/" + String(SUN_SHADER_GLOBAL)
+	if ProjectSettings.has_setting(setting_key):
+		if Engine.is_editor_hint():
+			var live_val: Variant = RenderingServer.global_shader_parameter_get(SUN_SHADER_GLOBAL)
+			if live_val is Vector3 and (live_val as Vector3).is_finite() and (live_val as Vector3).length_squared() > 1e-8:
+				return (live_val as Vector3).normalized()
+		var raw_cfg: Variant = ProjectSettings.get_setting(setting_key)
+		var fallback_v: Variant = raw_cfg.get("value", Vector3.ZERO) if raw_cfg is Dictionary else raw_cfg
+		if fallback_v is Vector3 and (fallback_v as Vector3).is_finite() and (fallback_v as Vector3).length_squared() > 1e-8:
+			return (fallback_v as Vector3).normalized()
 	return Vector3.ZERO
 
 
@@ -1158,8 +1164,9 @@ static func sync_effective_atmosphere(world_env: WorldEnvironment, sun_light: Di
 		)
 	)
 	if needs_publish:
-		RenderingServer.global_shader_parameter_set(SUN_SHADER_GLOBAL, direction)
-		_published_sun_direction = direction
+		var norm_dir: Vector3 = direction.normalized()
+		RenderingServer.global_shader_parameter_set(SUN_SHADER_GLOBAL, norm_dir)
+		_published_sun_direction = norm_dir
 
 	var published_dir: Vector3 = get_published_sun_direction()
 	if published_dir.length_squared() <= 1e-8:
@@ -1504,7 +1511,8 @@ static func resolve_condition_id(
 		solar_elev_rad = float(weather_state["solar_elevation_rad"])
 
 	var sun_h: float = sin(solar_elev_rad)
-	var is_night_clock: bool = (sun_h < -0.05) if has_explicit_elev else (tod < 5.2 or tod >= 19.5)
+	var is_golden_dusk_tod: bool = (tod >= 17.0 and tod <= 18.5)
+	var is_night_clock: bool = (sun_h < (-0.18 if is_golden_dusk_tod else -0.05)) if has_explicit_elev else (tod < 5.2 or tod >= 19.5)
 	if is_night_clock:
 		return "night"
 
@@ -1921,17 +1929,45 @@ static func resolve_all_conditions_frame(
 	var default_az: float = float(preset_cfg.get("default_azimuth_deg", DEFAULT_SUN_AZIMUTH_DEG))
 	var azimuth_deg: float = float(options.get("sun_azimuth_degrees", clock_state.get("sun_azimuth_degrees", weather_state.get("sun_azimuth_degrees", default_az))))
 	var solar_elev_rad: float = 0.0
+	var has_caller_solar_elev: bool = false
 	if clock_state.has("solar_elevation_rad") and bool(clock_state.get("has_explicit_solar_elevation", true)):
 		solar_elev_rad = clampf(float(clock_state["solar_elevation_rad"]), -PI * 0.5, PI * 0.5)
+		has_caller_solar_elev = true
 	elif weather_state.has("solar_elevation_rad") and bool(weather_state.get("has_explicit_solar_elevation", true)):
 		solar_elev_rad = clampf(float(weather_state["solar_elevation_rad"]), -PI * 0.5, PI * 0.5)
+		has_caller_solar_elev = true
 	elif use_preset_hour or bool(options.get("use_preset_sun_elevation", false)):
 		solar_elev_rad = deg_to_rad(float(preset_cfg["default_elevation_deg"]))
 	else:
 		solar_elev_rad = compute_solar_elevation_rad_from_hour(tod_h)
 
+	var is_overcast_or_rain: bool = (
+		condition_id in ["overcast", "rain"]
+		or preset_id in ["overcast", "rain", "overcast_rain"]
+	)
+	var is_explicit_dusk_preset: bool = has_explicit_preset and not is_overcast_or_rain and (preset_id in ["dusk", "sundown_golden"] or condition_id == "dusk")
+	var is_golden_dusk_hour: bool = (
+		not use_preset_hour
+		and tod_h >= 17.0
+		and tod_h <= 18.5
+		and condition_id != "night"
+		and preset_id != "night"
+		and preset_id != "wet_night"
+	)
+	# Keep golden dusk (17:00..18:30 or explicit dusk/sundown_golden preset) above the valley rim
+	# so 17:45 dusk stays warm and readable instead of dipping behind surrounding ridges into midnight.
+	if is_explicit_dusk_preset and not use_preset_hour:
+		var dusk_preset_floor_deg: float = lerpf(12.5, 8.5, clampf((tod_h - 17.0) / 1.5, 0.0, 1.0)) if (tod_h >= 17.0 and tod_h <= 18.5) else minf(float(preset_cfg["default_elevation_deg"]), 14.5)
+		solar_elev_rad = maxf(solar_elev_rad, deg_to_rad(dusk_preset_floor_deg))
+	elif is_golden_dusk_hour and (not has_caller_solar_elev or solar_elev_rad >= -0.18):
+		var golden_floor_deg: float = lerpf(12.5, 8.5, clampf((tod_h - 17.0) / 1.5, 0.0, 1.0))
+		solar_elev_rad = maxf(solar_elev_rad, deg_to_rad(golden_floor_deg))
+	elif (not use_preset_hour) and (not has_caller_solar_elev) and tod_h > 18.5 and tod_h < 19.5:
+		var post_dusk_t: float = clampf((tod_h - 18.5) / 1.0, 0.0, 1.0)
+		solar_elev_rad = lerpf(deg_to_rad(8.5), compute_solar_elevation_rad_from_hour(19.5), post_dusk_t)
+
 	var sun_height: float = sin(solar_elev_rad)
-	var is_night: bool = (not anomalous_active) and (sun_height < -0.05 or (condition_id == "night" and use_preset_hour))
+	var is_night: bool = (not anomalous_active) and (not is_explicit_dusk_preset) and (sun_height < -0.05 or (condition_id == "night" and use_preset_hour))
 	var raw_daylight: float = clampf((sun_height + 0.08) / 0.52, 0.0, 1.0)
 	if is_night:
 		raw_daylight = clampf((sun_height + 0.14) / 0.18, 0.0, 0.04)
@@ -2056,7 +2092,23 @@ static func resolve_all_conditions_frame(
 		# Smooth dusk-to-night twilight endpoints so solar elevation crossing -0.05 has zero flash
 		# while keeping moonlit twilight streets and skyline clearly readable (never crushed #000000).
 		var is_wet_night_preset: bool = (preset_id == "wet_night") or (is_night and (weather_id in ["rain", "storm"] or rain_intensity >= 0.25))
-		if is_night or (sun_height < 0.17 and not has_explicit_preset):
+		var is_golden_dusk_protected: bool = (
+			not is_night
+			and not is_overcast_or_rain
+			and (
+				is_explicit_dusk_preset
+				or is_golden_dusk_hour
+				or preset_id in ["dusk", "sundown_golden"]
+			)
+		)
+		var is_overcast_dusk_hour: bool = (
+			not is_night
+			and is_overcast_or_rain
+			and not use_preset_hour
+			and tod_h >= 17.0
+			and tod_h <= 18.5
+		)
+		if is_night or (sun_height < 0.17 and not has_explicit_preset and not is_golden_dusk_protected and not is_overcast_dusk_hour):
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
@@ -2083,6 +2135,22 @@ static func resolve_all_conditions_frame(
 			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
 			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
 			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
+		elif is_overcast_dusk_hour:
+			# Keep overcast/rain at 17:00..18:30 gently readable without ever boosting sun_energy above midday overcast/rain.
+			var ov_t: float = lerpf(0.76, 1.0, smoothstep(-0.05, 0.17, sun_height))
+			sun_energy = maxf(sun_energy * ov_t, 0.35)
+			ambient_energy = maxf(ambient_energy * lerpf(0.82, 1.0, ov_t), 0.28)
+			sky_energy_mult = maxf(sky_energy_mult * lerpf(0.82, 1.0, ov_t), 0.54)
+			effective_daylight = maxf(effective_daylight, 0.28)
+		elif is_golden_dusk_protected:
+			# Preserve warm golden-hour readability across 17:00..18:30 & explicit dusk/sundown_golden presets
+			# (never crush dusk 17:45 down to dark midnight luminance).
+			if sun_height < 0.17:
+				var dusk_t: float = lerpf(0.84, 1.0, smoothstep(-0.05, 0.17, sun_height))
+				sun_energy = maxf(sun_energy * dusk_t, 1.65)
+				ambient_energy = maxf(ambient_energy * lerpf(0.88, 1.0, dusk_t), 0.30)
+				sky_energy_mult = maxf(sky_energy_mult * lerpf(0.88, 1.0, dusk_t), 0.72)
+			effective_daylight = maxf(effective_daylight, 0.42)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
 		var an: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary

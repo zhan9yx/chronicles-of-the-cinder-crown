@@ -4,7 +4,7 @@ extends SceneTree
 ## Authoritative Runtime Scene Snapshot Exporter (`SeedSceneSnapshotExporter`).
 ##
 ## Boots the real official entry (`desktop_main.tscn` -> `LaunchMenu` -> `SeedWorldMain`),
-## exports a live scene snapshot JSON to `/tmp/v03_snapshot_test.json` (or `V03_SNAPSHOT_OUT`),
+## exports a live scene snapshot JSON to `user://test_tmp/v03_snapshot_test.json` (or `V03_SNAPSHOT_OUT`),
 ## verifies:
 ##   1. Schema completeness (camera, lighting_and_atmosphere, glb_instances,
 ##      multimesh_batches, dynamic_surfaces, first_person_viewmodel, hud_snapshot,
@@ -19,7 +19,7 @@ extends SceneTree
 
 const DESKTOP_MAIN_SCENE = preload("res://scenes/desktop_main.tscn")
 const SnapshotExporter = preload("res://scripts/seed_scene_snapshot_exporter.gd")
-const DEFAULT_OUT_PATH: String = "/tmp/v03_snapshot_test.json"
+const DEFAULT_OUT_PATH: String = "user://test_tmp/v03_snapshot_test.json"
 
 var _checks: int = 0
 var _failures: Array[String] = []
@@ -113,7 +113,8 @@ func _phase_export_and_verify_snapshot() -> void:
 
 	var out_path: String = OS.get_environment("V03_SNAPSHOT_OUT").strip_edges()
 	if out_path.is_empty():
-		out_path = DEFAULT_OUT_PATH
+		out_path = ProjectSettings.globalize_path(DEFAULT_OUT_PATH)
+	DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())
 
 	# 1. Authoritative export to disk (default 1P Hydro-Mill state)
 	var t0: int = Time.get_ticks_usec()

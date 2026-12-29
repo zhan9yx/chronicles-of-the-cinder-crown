@@ -275,7 +275,7 @@ func _phase_0_setup_and_shader_contracts() -> void:
 	if hz_mat != null and hz_mat.shader != null:
 		var code: String = hz_mat.shader.code
 		_check(code.contains("seed_eval_strata_riser_mask("), "Horizon shader uses shared world-coordinate strata phase helper")
-		_check(code.contains("FOG = seed_eval_aerial_fog_output("), "Horizon shader writes fallback fog strictly to post-lighting FOG")
+		_check(not code.contains("FOG =") and not code.contains("FOG="), "Horizon shader uses native WorldEnvironment fog with zero custom FOG = writes")
 		_check(not code.contains("ALBEDO = mix(ALBEDO"), "Horizon shader delivers unbaked raw mountain albedo (zero ALBEDO fog bake)")
 		_check(not code.contains("sin(dip_y"), "Horizon shader has zero horizontal zebra striping")
 

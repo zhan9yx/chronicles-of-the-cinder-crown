@@ -35,6 +35,11 @@ param(
     [string]$Profile = "both",
     [string]$Cameras = "",
     [string]$Conditions = "",
+    [ValidateSet("vulkan", "d3d12", "opengl3")]
+    [string]$RenderingDriver = "vulkan",
+    [ValidateSet("safe", "unsafe", "separate")]
+    [string]$RenderThread = "safe",
+    [switch]$Fullscreen,
     [switch]$BuildRelease,
     [switch]$LowRam,
     [switch]$AllowUnoptimizedDll,
@@ -277,6 +282,28 @@ if (-not $DryRun) {
     New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 }
 
+function Test-PrimaryMonitorIs1080p {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+        $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        if ($bounds -and $bounds.Width -eq 1920 -and $bounds.Height -eq 1080) {
+            return $true
+        }
+        return $false
+    } catch {
+        try {
+            $vc = Get-CimInstance -ClassName Win32_VideoController -ErrorAction SilentlyContinue |
+                Where-Object { $_.CurrentHorizontalResolution -gt 0 -and $_.CurrentVerticalResolution -gt 0 } |
+                Select-Object -First 1
+            if ($vc -and $vc.CurrentHorizontalResolution -eq 1920 -and $vc.CurrentVerticalResolution -eq 1080) {
+                return $true
+            }
+        } catch {
+        }
+    }
+    return $false
+}
+
 function Invoke-DeliveryCapturePass {
     param(
         [string]$PassProfile,
@@ -290,7 +317,21 @@ function Invoke-DeliveryCapturePass {
     $godotArgs = New-Object System.Collections.Generic.List[string]
     $godotArgs.Add("--path")
     $godotArgs.Add($GodotDir)
+    $godotArgs.Add("--rendering-driver")
+    $godotArgs.Add($RenderingDriver)
+    $godotArgs.Add("--render-thread")
+    $godotArgs.Add($RenderThread)
     if ($PassProfile -eq "native_1080p") {
+        # On 1920x1080 panels, --fullscreen prevents the Windows taskbar/chrome from cropping 1920x1080 to ~1886x1061.
+        # On >1080p panels (e.g. 2560x1440 / 2560x1600 / 4K), --fullscreen would override --resolution in Godot 4,
+        # so use --windowed --position 0,0 --resolution 1920x1080 (paired with in-engine borderless mode).
+        if ($Fullscreen -or (Test-PrimaryMonitorIs1080p)) {
+            $godotArgs.Add("--fullscreen")
+        } else {
+            $godotArgs.Add("--windowed")
+        }
+        $godotArgs.Add("--position")
+        $godotArgs.Add("0,0")
         $godotArgs.Add("--resolution")
         $godotArgs.Add("1920x1080")
     }

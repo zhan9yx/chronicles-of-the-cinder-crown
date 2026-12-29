@@ -329,32 +329,7 @@ void fragment() {
 	AO = ao_cal.x;
 	AO_LIGHT_AFFECT = ao_cal.y;
 	EMISSION = emission;
-	if (aerial_fog_enabled) {
-		// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
-		float transmittance = 1.0;
-		vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
-			CAMERA_POSITION_WORLD,
-			v_world_pos,
-			aerial_fog_enabled,
-			aerial_beta0,
-			aerial_scale_height_m,
-			aerial_near_start_m,
-			seed_sun_dir,
-			aerial_air_color,
-			aerial_sun_inscatter_color,
-			360.0,
-			4500.0,
-			0.0,
-			aerial_air_color,
-			night_sky_color,
-			aerial_sun_inscatter_color,
-			seed_sun_dir,
-			daylight_factor,
-			0.0,
-			transmittance
-		);
-		FOG = aerial_fog_out;
-	}
+	// Native WorldEnvironment fog owns extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 
 	if (quality_tier >= 1) {
 		CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);

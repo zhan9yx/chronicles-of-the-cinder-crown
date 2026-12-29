@@ -5,7 +5,7 @@ extends SceneTree
 ## runs the authoritative Rust Hydro-Mill vertical-slice cycle (accept -> open sluice ->
 ## step real physics -> grind >= 3 real flour sacks -> 2-trip bucket scoop/pour),
 ## and exports:
-##   1. SeedSceneSnapshotExporter JSON ($V03_PROOF_SNAPSHOT or /tmp/v03_proof_snapshot.json)
+##   1. SeedSceneSnapshotExporter JSON ($V03_PROOF_SNAPSHOT or user://test_tmp/v03_proof_snapshot.json)
 ##   2. Live world dump JSON + binary vertex buffers ($V03_PROOF_WORLD_JSON / .bin)
 ##      covering ALL real cobblestone terraces, slice masonry architecture, aqueduct,
 ##      SluiceGate archway/portcullis/winch, waterfall, Harbor Bay water, 4-ring PBR
@@ -79,10 +79,12 @@ func _drive_live_hydromill_and_export() -> void:
 
 	var snap_path: String = OS.get_environment("V03_PROOF_SNAPSHOT").strip_edges()
 	if snap_path.is_empty():
-		snap_path = "/tmp/v03_proof_snapshot.json"
+		snap_path = ProjectSettings.globalize_path("user://test_tmp/v03_proof_snapshot.json")
+	DirAccess.make_dir_recursive_absolute(snap_path.get_base_dir())
 	var dump_json_path: String = OS.get_environment("V03_PROOF_WORLD_JSON").strip_edges()
 	if dump_json_path.is_empty():
-		dump_json_path = "/tmp/v03_proof_world.json"
+		dump_json_path = ProjectSettings.globalize_path("user://test_tmp/v03_proof_world.json")
+	DirAccess.make_dir_recursive_absolute(dump_json_path.get_base_dir())
 	var dump_bin_path: String = dump_json_path.replace(".json", ".bin")
 
 	# 1. Export authoritative SeedSceneSnapshotExporter JSON

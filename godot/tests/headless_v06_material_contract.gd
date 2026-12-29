@@ -391,7 +391,7 @@ func _validate_common_shader_contract(
 	label: String,
 	shader_path: String,
 	required_legacy: Array[String],
-	uses_native_fog: bool = false
+	uses_native_fog: bool = true
 ) -> Shader:
 	_check(ResourceLoader.exists(shader_path), "%s exists (%s)" % [label, shader_path])
 	var sh: Shader = ResourceLoader.load(shader_path) as Shader
@@ -417,8 +417,8 @@ func _validate_common_shader_contract(
 		_check(custom_fog_tokens.search(clean_code) == null,
 			"%s accepts native Environment fog without a material-level fog pass" % label)
 	else:
-		_check(clean_code.contains("FOG =") and clean_code.contains("if (aerial_fog_enabled)"),
-			"%s preserves opt-in Godot 4 post-lighting FOG" % label)
+		_check(not clean_code.contains("FOG =") and not clean_code.contains("FOG="),
+			"%s avoids custom FOG = writes (Vulkan FOG_USED safety)" % label)
 	_check(
 		not clean_code.contains("final_albedo = eval_aerial_perspective")
 		and not clean_code.contains("mix(night_grounded, aerial_col")
@@ -469,10 +469,10 @@ func _phase_0_verify_palette_include_and_shaders() -> void:
 		"capital_cobble_relief", COBBLE_SHADER_PATH, REQUIRED_COBBLE_LEGACY_UNIFORMS, true
 	)
 	var sh_voxel: Shader = _validate_common_shader_contract(
-		"voxel_atlas", VOXEL_SHADER_PATH, REQUIRED_VOXEL_LEGACY_UNIFORMS
+		"voxel_atlas", VOXEL_SHADER_PATH, REQUIRED_VOXEL_LEGACY_UNIFORMS, true
 	)
 	var sh_surface: Shader = _validate_common_shader_contract(
-		"seed_surface", SURFACE_SHADER_PATH, REQUIRED_SURFACE_LEGACY_UNIFORMS
+		"seed_surface", SURFACE_SHADER_PATH, REQUIRED_SURFACE_LEGACY_UNIFORMS, true
 	)
 
 	# Shader-specific architectural contracts

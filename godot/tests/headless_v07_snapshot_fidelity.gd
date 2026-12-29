@@ -995,7 +995,7 @@ func _test_5_effective_lighting_horizon_divergence_and_unsupported() -> void:
 
 func _test_6_refinement_readiness_wp070d_and_v6_streamer() -> void:
 	print("[6/7] refinement_readiness (WP-070-D hooks & stream_relief_v6_around priority)...")
-	var tmp_root: String = "/tmp/v07_snapshot_fidelity_test"
+	var tmp_root: String = ProjectSettings.globalize_path("user://test_tmp/v07_snapshot_fidelity_test_%d" % OS.get_process_id())
 	_rm_dir_recursive(tmp_root)
 
 	# Subtest 6A: WP-070-D ready world + v6 streamer

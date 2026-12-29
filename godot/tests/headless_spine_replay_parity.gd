@@ -54,7 +54,7 @@ func _run() -> void:
 
 	var base_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
-	var tmp_dir: String = "/tmp/wp_a8_spine_replay_parity_%d" % OS.get_process_id()
+	var tmp_dir: String = ProjectSettings.globalize_path("user://test_tmp/wp_a8_spine_replay_parity_%d" % OS.get_process_id())
 	_rm_dir_recursive(tmp_dir)
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 
@@ -303,11 +303,13 @@ func _test_3_round4_cpu_build_parity_and_strict_water(tmp_dir: String) -> void:
 	cf.store_string(stdin_cfg)
 	cf.close()
 
+	var q := func(p: String) -> String:
+		return "'" + p.replace("'", "'\\''") + "'"
 	var miss_out: Array = []
 	var miss_prefix: String = tmp_dir.path_join("out_miss")
 	var miss_rc: int = OS.execute("sh", [
 		"-c",
-		"\"%s\" --v5 \"%s\" \"%s\" \"%s\" --strict-water < \"%s\"" % [exe_path, tri_missing_path, tex_path, miss_prefix, cfg_path],
+		"%s --v5 %s %s %s --strict-water < %s" % [q.call(exe_path), q.call(tri_missing_path), q.call(tex_path), q.call(miss_prefix), q.call(cfg_path)],
 	], miss_out, true)
 	var miss_txt: String = "\n".join(miss_out)
 	_check(miss_rc != 0 and miss_txt.contains("water_missing_shore="),
@@ -317,7 +319,7 @@ func _test_3_round4_cpu_build_parity_and_strict_water(tmp_dir: String) -> void:
 	var ok_prefix: String = tmp_dir.path_join("out_ok")
 	var ok_rc: int = OS.execute("sh", [
 		"-c",
-		"\"%s\" --v5 \"%s\" \"%s\" \"%s\" --strict-water < \"%s\"" % [exe_path, tri_valid_path, tex_path, ok_prefix, cfg_path],
+		"%s --v5 %s %s %s --strict-water < %s" % [q.call(exe_path), q.call(tri_valid_path), q.call(tex_path), q.call(ok_prefix), q.call(cfg_path)],
 	], ok_out, true)
 	var ok_txt: String = "\n".join(ok_out)
 	_check(ok_rc == 0 and not ok_txt.contains("water_missing_shore="),
