@@ -30,6 +30,7 @@ const TILE_DEMAND_PLANNER = preload("res://scripts/terrain_services/tile_demand_
 const TILE_JOB_DISPATCHER = preload("res://scripts/terrain_services/tile_job_dispatcher.gd")
 const TILE_RESIDENT_CACHE = preload("res://scripts/terrain_services/tile_resident_cache.gd")
 const TERRAIN_MESH_UPLOADER = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
+const SEED_GROUND_MATERIAL = preload("res://scripts/seed_ground_material.gd")
 const TERRAIN_COLLISION_SERVICE = preload("res://scripts/terrain_services/terrain_collision_service.gd")
 const TERRAIN_DIAGNOSTICS = preload("res://scripts/terrain_services/terrain_diagnostics.gd")
 const TERRAIN_FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
@@ -1217,7 +1218,7 @@ func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
 
 func _ensure_shared_resources() -> void:
 	if _terrain_material == null:
-		_terrain_material = TERRAIN_MESH_UPLOADER.create_terrain_pbr_material(false)
+		_terrain_material = SEED_GROUND_MATERIAL.shared()
 	_scatter_lib.ensure_scatter_resources(_foliage_sim_time_s)
 
 
@@ -1267,6 +1268,17 @@ func _build_stepped_chunk_mesh_fallback(
 	origin_z: float
 ) -> Dictionary:
 	return TERRAIN_MESH_UPLOADER.build_stepped_chunk_mesh_fallback(_seed_lo, _seed_hi, padded_heights, padded_biomes, origin_x, origin_z)
+
+
+## Single-spine local ground patch helpers (worker-safe arrays + main-thread upload).
+func build_ground_patch_arrays(req: Dictionary) -> Array:
+	return TERRAIN_MESH_UPLOADER.build_ground_arrays(req)
+
+
+func build_ground_patch_mesh(req: Dictionary, material: Material = null) -> ArrayMesh:
+	var arrays: Array = TERRAIN_MESH_UPLOADER.build_ground_arrays(req)
+	var eff_mat: Material = material if material != null else (_terrain_material if _terrain_material != null else SEED_GROUND_MATERIAL.shared())
+	return TERRAIN_MESH_UPLOADER.upload_ground_arrays(arrays, eff_mat)
 
 
 # ==============================================================================
@@ -1378,7 +1390,9 @@ func configure_relief_v5(
 	})
 	_init_chunk_jobs_node()
 
-	_terrain_material = TERRAIN_MESH_UPLOADER.create_relief_semantic_material()
+	_terrain_material = SEED_GROUND_MATERIAL.shared()
+	if _terrain_material is ShaderMaterial:
+		(_terrain_material as ShaderMaterial).set_shader_parameter("use_relief_semantic_channels", true)
 
 	_v5_tiles_root = Node3D.new()
 	_v5_tiles_root.name = "ProceduralTerrainChunks"

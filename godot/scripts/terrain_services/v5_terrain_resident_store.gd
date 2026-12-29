@@ -12,6 +12,7 @@ const TILE_RESIDENT_CACHE = preload("res://scripts/terrain_services/tile_residen
 const TERRAIN_MESH_UPLOADER = preload("res://scripts/terrain_services/terrain_mesh_uploader.gd")
 const TERRAIN_COLLISION_SERVICE = preload("res://scripts/terrain_services/terrain_collision_service.gd")
 const TERRAIN_DIAGNOSTICS = preload("res://scripts/terrain_services/terrain_diagnostics.gd")
+const SEED_GROUND_MATERIAL = preload("res://scripts/seed_ground_material.gd")
 
 const MAX_CACHED_TILE_MESHES: int = 256
 const COLLIDER_SLICE_THRESHOLD_TRIS: int = TERRAIN_COLLISION_SERVICE.COLLIDER_SLICE_THRESHOLD_TRIS
@@ -87,7 +88,8 @@ func get_or_build_array_mesh(pkt: Dictionary, cache_key: String, material: Mater
 				"cache_hit": true,
 			}
 
-	var built: Dictionary = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, material)
+	var eff_mat: Material = material if material != null else SEED_GROUND_MATERIAL.shared()
+	var built: Dictionary = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, eff_mat)
 	var amesh: ArrayMesh = built["mesh"]
 	if amesh == null:
 		return {"mesh": null, "vertex_count": 0, "triangle_count": 0, "cache_hit": false}
@@ -135,7 +137,8 @@ func build_tile_mesh_node(
 			cache_hit = true
 
 	if not cache_hit:
-		var amesh: ArrayMesh = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, material)["mesh"]
+		var eff_mat: Material = material if material != null else SEED_GROUND_MATERIAL.shared()
+		var amesh: ArrayMesh = TERRAIN_MESH_UPLOADER.build_relief_array_mesh(pkt, eff_mat)["mesh"]
 		if amesh != null:
 			mesh_inst.mesh = amesh
 			if not digest_str.is_empty():
@@ -173,7 +176,8 @@ func begin_staging_tile(host, pkt: Dictionary, nl_sig: String, is_urgent: bool) 
 	if staging_tiles.has(tkey):
 		abort_staging_job(tkey, false, host._v5_queue, host._refinement_ctrl.scheduler)
 
-	var built: Dictionary = build_tile_mesh_node(pkt, tx, tz, lod, pkt_rev, host._terrain_material, host._lru_tick)
+	var eff_mat: Material = host._terrain_material if host._terrain_material != null else SEED_GROUND_MATERIAL.shared()
+	var built: Dictionary = build_tile_mesh_node(pkt, tx, tz, lod, pkt_rev, eff_mat, host._lru_tick)
 	var tile_node: Node3D = built["tile_node"] as Node3D
 	var mesh_inst: MeshInstance3D = built["mesh_inst"] as MeshInstance3D
 	swap_seq += 1
@@ -441,7 +445,8 @@ func install_tile_atomic(host, pkt: Dictionary, nl_sig: String, is_sync: bool) -
 	var col_tri_count: int = collider_tris.size() / 3
 
 	# Phase 1: Construct the ArrayMesh and physics shape off-tree.
-	var built: Dictionary = build_tile_mesh_node(pkt, tx, tz, lod, pkt_rev, host._terrain_material, host._lru_tick)
+	var eff_mat: Material = host._terrain_material if host._terrain_material != null else SEED_GROUND_MATERIAL.shared()
+	var built: Dictionary = build_tile_mesh_node(pkt, tx, tz, lod, pkt_rev, eff_mat, host._lru_tick)
 	var tile_node: Node3D = built["tile_node"] as Node3D
 	var mesh_inst: MeshInstance3D = built["mesh_inst"] as MeshInstance3D
 	var vcount: int = int(built["vertex_count"])
@@ -590,7 +595,8 @@ func install_tile_packet_compat(host, pkt: Dictionary, allow_staged: bool = fals
 			and is_instance_valid(existing_node)
 		)
 		if same_collider:
-			var mesh_out: Dictionary = get_or_build_array_mesh(pkt, cache_key, host._terrain_material, host._lru_tick)
+			var eff_mat: Material = host._terrain_material if host._terrain_material != null else SEED_GROUND_MATERIAL.shared()
+			var mesh_out: Dictionary = get_or_build_array_mesh(pkt, cache_key, eff_mat, host._lru_tick)
 			var amesh: ArrayMesh = mesh_out.get("mesh", null) as ArrayMesh
 			cache_hit = bool(mesh_out.get("cache_hit", false))
 			if amesh != null:

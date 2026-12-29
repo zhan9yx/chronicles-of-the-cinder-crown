@@ -62,6 +62,7 @@ uniform float v07_ground_stone_relief_scale : hint_range(0.25, 2.0) = 1.08;
 
 // Three-frequency world-space detail & stochastic anti-tiling controls (Astra Section 5.4)
 uniform float v07_ground_macro_scale_m : hint_range(12.0, 48.0) = 26.0;
+uniform vec3 ground_macro_sweep_wavelengths_m = vec3(18.0, 29.0, 48.0);
 uniform float v07_ground_macro_strength : hint_range(0.0, 1.0) = 0.65;
 uniform float v07_ground_patch_scale_m : hint_range(0.8, 4.0) = 2.1;
 uniform float v07_ground_patch_strength : hint_range(0.0, 1.0) = 0.74;
@@ -404,9 +405,13 @@ void seed_gnd_eval_3freq_field(
 	out float out_patch_intrusion,
 	out float out_voxel_grain
 ) {
-	// Precomputed constant rotations (0.645 rad, 0.510 rad, -0.830 rad, atan(0.5)) -> 0 trig ALU
-	const float C_M2 = 0.79909450;
-	const float S_M2 = 0.60120544;
+	// Precomputed irrational-angle constant rotations (23 deg, 67 deg, -38 deg, 29 deg, -47 deg, atan(0.5)) -> 0 trig ALU
+	const float C_S1 = 0.92050485;
+	const float S_S1 = 0.39073113;
+	const float C_S2 = 0.39073113;
+	const float S_S2 = 0.92050485;
+	const float C_S3 = 0.78801075;
+	const float S_S3 = -0.61566148;
 	const float C_P1 = 0.87274410;
 	const float S_P1 = 0.48817796;
 	const float C_P2 = 0.67487576;
@@ -414,18 +419,26 @@ void seed_gnd_eval_3freq_field(
 	const float C_PY = 0.89442719;
 	const float S_PY = 0.44721360;
 
-	// Frequency 1: Macro geology & wetness regions (12-48 m, golden-ratio dual 2-octave bands)
-	float macro_m = clamp(v07_ground_macro_scale_m, 12.0, 48.0);
-	float inv_m1 = 1.0 / macro_m;
-	float inv_m2 = 1.0 / clamp(macro_m * 1.6180339, 12.0, 48.0);
-	vec2 mp1 = world_pos.xz * inv_m1 + vec2(world_pos.y * 0.015, -world_pos.y * 0.011);
-	float mg_a = seed_gnd_fbm2(mp1);
-	vec2 wp2 = world_pos.xz * inv_m2 + vec2((mg_a - 0.5) * 0.32, (0.5 - mg_a) * 0.26);
-	vec2 mp2 = vec2(C_M2 * wp2.x - S_M2 * wp2.y, S_M2 * wp2.x + C_M2 * wp2.y) + vec2(27.4, -19.8);
-	float mg_b = seed_gnd_fbm2(mp2);
+	// Frequency 1: Mutually rotated incommensurate macro sweep (18 / 29 / 48 m from worldgen_tuning.v1.json)
+	// with zero linear world_pos.y phase ramp so terraced hills never exhibit contour banding or periodic stripes.
+	float lam_scale = clamp(v07_ground_macro_scale_m, 12.0, 48.0) / 26.0;
+	float inv_l1 = 1.0 / max(ground_macro_sweep_wavelengths_m.x * lam_scale, 6.0);
+	float inv_l2 = 1.0 / max(ground_macro_sweep_wavelengths_m.y * lam_scale, 10.0);
+	float inv_l3 = 1.0 / max(ground_macro_sweep_wavelengths_m.z * lam_scale, 16.0);
 
-	out_macro_geo = clamp(mg_a * 0.58 + mg_b * 0.42, 0.0, 1.0);
-	out_macro_wet = clamp(mg_b * 0.66 + (1.0 - mg_a) * 0.34, 0.0, 1.0);
+	vec2 r3 = vec2(C_S3 * world_pos.x - S_S3 * world_pos.z, S_S3 * world_pos.x + C_S3 * world_pos.z);
+	float mg_l = seed_gnd_noise2(r3 * inv_l3 + vec2(11.7, -23.4));
+
+	vec2 r2 = vec2(C_S2 * world_pos.x - S_S2 * world_pos.z, S_S2 * world_pos.x + C_S2 * world_pos.z);
+	vec2 mp2 = r2 * inv_l2 + vec2((mg_l - 0.5) * 0.42, (0.5 - mg_l) * 0.36) + vec2(27.4, -19.8);
+	float mg_a = seed_gnd_fbm2(mp2);
+
+	vec2 r1 = vec2(C_S1 * world_pos.x - S_S1 * world_pos.z, S_S1 * world_pos.x + C_S1 * world_pos.z);
+	vec2 mp1 = r1 * inv_l1 + vec2((mg_a - 0.5) * 0.34, (mg_l - 0.5) * 0.28) + vec2(-15.3, 33.1);
+	float mg_b = seed_gnd_fbm2(mp1);
+
+	out_macro_geo = clamp(mg_l * 0.30 + mg_a * 0.42 + mg_b * 0.28, 0.0, 1.0);
+	out_macro_wet = clamp(mg_a * 0.54 + (1.0 - mg_b) * 0.26 + mg_l * 0.20, 0.0, 1.0);
 
 	// Frequency 2: Domain-warped, rotated mid-scale patches (0.8-4.0 m)
 	// Fades cleanly into macro geology beyond 90-110 m where 1-4 m patches are sub-pixel.
@@ -1711,16 +1724,26 @@ vec3 seed_gnd_eval_natural_meadow_craft(
 	vec2 vpos_q = mix(vpos250, mix(vpos125, vpos062, aa062), max(aa062, aa125));
 	vec2 sample_xz = mix(world_pos.xz, vpos_q, max(max(aa062, aa125), aa250 * 0.80));
 
-	float wx = seed_gnd_noise2(sample_xz * 0.042 + vec2(17.1, -9.4)) - 0.5;
-	float wz = seed_gnd_noise2(sample_xz * 0.042 + vec2(-13.7, 23.2)) - 0.5;
-	vec2 wp = sample_xz + vec2(wx, wz) * 5.8;
+	// Retuned mutually-rotated incommensurate macro sweep (18 / 29 / 48 m from worldgen_tuning.v1.json)
+	// Breaks up flat meadows organically with zero axis-aligned periodicity or terraced-hill striping.
+	float inv_w18 = 1.0 / max(ground_macro_sweep_wavelengths_m.x, 6.0);
+	float inv_w29 = 1.0 / max(ground_macro_sweep_wavelengths_m.y, 10.0);
+	float inv_w48 = 1.0 / max(ground_macro_sweep_wavelengths_m.z, 16.0);
+	vec2 p48 = vec2(sample_xz.x * 0.78801075 + sample_xz.y * 0.61566148, -sample_xz.x * 0.61566148 + sample_xz.y * 0.78801075);
+	float wx = seed_gnd_noise2(p48 * inv_w48 + vec2(17.1, -9.4)) - 0.5;
+	float wz = seed_gnd_noise2(p48 * inv_w48 + vec2(-13.7, 23.2)) - 0.5;
+	vec2 wp = sample_xz + vec2(wx, wz) * 6.4;
 
-	// Landscape macro sweep (18-48m) + voxel-stepped botanical patches (3-10m, zero periodicity)
-	float broad_swell = seed_gnd_noise2(wp * 0.044 + vec2(3.7, 11.9));
+	vec2 wp_r23 = vec2(wp.x * 0.92050485 - wp.y * 0.39073113, wp.x * 0.39073113 + wp.y * 0.92050485);
+	vec2 wp_r67 = vec2(wp.x * 0.39073113 - wp.y * 0.92050485, wp.x * 0.92050485 + wp.y * 0.39073113);
+	float swell_48 = seed_gnd_noise2(p48 * inv_w48 + vec2(3.7, 11.9));
+	float swell_29 = seed_gnd_noise2(wp_r67 * inv_w29 + vec2(-19.4, 8.2));
+	float swell_18 = seed_gnd_noise2(wp_r23 * inv_w18 + vec2(23.1, -14.6));
+	float broad_swell = clamp(swell_48 * 0.32 + swell_29 * 0.42 + swell_18 * 0.26, 0.0, 1.0);
 	vec2 wp_rot = vec2(wp.x * 0.819 - wp.y * 0.574, wp.x * 0.574 + wp.y * 0.819);
-	float mid_glade = seed_gnd_noise2(wp_rot * 0.135 + vec2(-19.4, 8.2));
-	float clover_pocket = seed_gnd_noise2(wp * 0.34 - vec2(7.3, 15.8));
-	float ragged_field = seed_gnd_noise2(wp_rot * 0.78 + vec2(21.4, -33.7));
+	float mid_glade = seed_gnd_noise2(wp_rot * (inv_w18 * 2.15) + vec2(-19.4, 8.2));
+	float clover_pocket = seed_gnd_noise2(wp_r23 * 0.31 - vec2(7.3, 15.8));
+	float ragged_field = seed_gnd_noise2(wp_rot * 0.74 + vec2(21.4, -33.7));
 
 	// Aperiodic per-voxel Teardown turf grain (6.25cm, 12.5cm & 25cm integer cell hashes)
 	float h062_v = seed_gnd_hash21(cell062 + vec2(31.1, -17.9));
@@ -1749,12 +1772,13 @@ vec3 seed_gnd_eval_natural_meadow_craft(
 	vec3 loam_peek = seed_gnd_srgb_to_linear(vec3(0.312, 0.248, 0.162));
 
 	float slope_amt = clamp(1.0 - world_normal.y, 0.0, 1.0);
-	// Quantized jagged patch thresholds: crisp ragged voxel transitions (never smooth blobs!)
-	float dry_sig = broad_swell * 0.54 + mid_glade * 0.46 + slope_amt * 0.92 + (vox_hue - 0.5) * 0.15 * aa250;
+	float gentle_slope_dry = smoothstep(0.08, 0.42, slope_amt) * 0.36;
+	// Quantized jagged patch thresholds: crisp ragged voxel transitions (never periodic hill stripes!)
+	float dry_sig = broad_swell * 0.58 + mid_glade * 0.42 + gentle_slope_dry + (vox_hue - 0.5) * 0.15 * aa250;
 	float dry_mask = smoothstep(0.46, 0.74, dry_sig) * (1.0 - clamp(wetness_01, 0.0, 1.0) * 0.78);
-	float clover_sig = clover_pocket * 0.64 + (1.0 - mid_glade) * 0.36 + (vox_val - 0.5) * 0.16 * aa250;
+	float clover_sig = clover_pocket * 0.62 + (1.0 - mid_glade) * 0.38 + (vox_val - 0.5) * 0.16 * aa250;
 	float clover_mask = smoothstep(0.44, 0.70, clover_sig) * (1.0 - dry_mask * 0.52);
-	float trough_mask = 1.0 - smoothstep(0.20, 0.54, broad_swell * 0.56 + mid_glade * 0.44);
+	float trough_mask = 1.0 - smoothstep(0.20, 0.54, broad_swell * 0.58 + mid_glade * 0.42);
 
 	vec3 col = mix(emerald_turf, moss_trough, trough_mask * 0.68);
 	col = mix(col, clover_green, clover_mask * 0.60);

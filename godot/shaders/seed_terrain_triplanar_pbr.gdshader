@@ -83,6 +83,7 @@ varying vec4 v_custom0;
 varying vec4 v_custom1;
 varying vec2 v_road_sd;
 varying float v_custom2_z_raw;
+varying float v_custom2_w_raw;
 varying flat int v_surface_zone_id;
 varying flat int v_road_grade_id;
 varying flat vec2 v_kit_layers;
@@ -373,6 +374,7 @@ void vertex() {
 	v_custom1 = CUSTOM1;
 	v_road_sd = CUSTOM2.xy;
 	v_custom2_z_raw = CUSTOM2.z;
+	v_custom2_w_raw = CUSTOM2.w;
 	v_surface_zone_id = int(floor(CUSTOM2.z + 0.5));
 	v_road_grade_id = int(floor(CUSTOM2.w + 0.5));
 	v_kit_layers = UV2;
@@ -465,13 +467,19 @@ void fragment() {
 	vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
 
 	// =========================================================================
-	// M1-07 UNIFIED NATIVE Texture2DArray PATH (Layout v2 CUSTOM2/UV2 + v1 map)
+	// M1-07 UNIFIED NATIVE Texture2DArray PATH (Layout v2 CUSTOM2/UV2 + v1 auto-map)
 	// Completely bypasses the conflicting random-rotated 0.64m procedural
 	// cobble overlay when `use_surface_array` is enabled.
+	// Automatically detects V1 Rust Relief tiles (CUSTOM0/1 present, UV2/CUSTOM2
+	// unset) so Rust Relief V5/V6 tiles and V2 ground patches share one material!
 	// =========================================================================
 	bool surface_array_done = false;
 	int sa_resolved_zone_id = v_surface_zone_id;
-	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
+	bool has_v2_attribs = (dot(v_kit_layers, v_kit_layers) > 0.001)
+		|| (dot(v_road_sd, v_road_sd) > 1e-6)
+		|| (abs(v_custom2_z_raw) > 0.001)
+		|| (abs(v_custom2_w_raw) > 0.001);
+	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version) && (has_v2_attribs || semantic_active)) {
 		int sa_lith_id = 0;
 		float sa_wetness = 0.0;
 		float sa_macro_slope = 0.0;
@@ -486,30 +494,44 @@ void fragment() {
 			sa_soil_depth,
 			sa_sem_w
 		);
-		// Recover shore wetness when a natural terrain mesh packs wetness (0..1) into CUSTOM2.z
-		// while leaving CUSTOM2.xy == (0, 0), preventing degenerate road-zone tile cutoffs.
+		vec2 sa_kits_in = v_kit_layers;
+		vec4 sa_vcol_in = v_vert_color;
+		int sa_grade_in = v_road_grade_id;
+		float sa_v1_baked_ao = 1.0;
 		float sa_eff_wetness = sa_wetness;
-		seed_sa_resolve_natural_zone_wetness(
-			v_road_sd,
-			road_sd_ddx,
-			road_sd_ddy,
-			v_surface_zone_id,
-			v_custom2_z_raw,
-			v_kit_layers.x,
-			sa_wetness,
-			sa_resolved_zone_id,
-			sa_eff_wetness
-		);
+		if (!has_v2_attribs && semantic_active) {
+			// Live Rust Relief V5/V6 V1 tile on shared V2 material: decode semantic channels cleanly
+			vec3 v1_kits = seed_sa_map_terrain_v1_kits(sa_sem_w, sa_lith_id, v_world_pos.y, sa_soil_depth);
+			sa_kits_in = v1_kits.xy;
+			sa_resolved_zone_id = SEED_SA_ZONE_NATURAL;
+			sa_grade_in = 3;
+			sa_v1_baked_ao = (v_vert_color.a > 0.005) ? clamp(v_vert_color.a, 0.25, 1.0) : 1.0;
+			sa_vcol_in = vec4(1.0, 1.0, 1.0, v1_kits.z);
+		} else {
+			// Recover shore wetness when a natural terrain mesh packs wetness (0..1) into CUSTOM2.z
+			// while leaving CUSTOM2.xy == (0, 0), preventing degenerate road-zone tile cutoffs.
+			seed_sa_resolve_natural_zone_wetness(
+				v_road_sd,
+				road_sd_ddx,
+				road_sd_ddy,
+				v_surface_zone_id,
+				v_custom2_z_raw,
+				v_kit_layers.x,
+				sa_wetness,
+				sa_resolved_zone_id,
+				sa_eff_wetness
+			);
+		}
 		float sa_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
 		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
 			v_world_pos,
 			wn,
 			cam_dist,
-			v_road_sd,
+			has_v2_attribs ? v_road_sd : vec2(0.0),
 			sa_resolved_zone_id,
-			v_road_grade_id,
-			v_kit_layers,
-			v_vert_color,
+			sa_grade_in,
+			sa_kits_in,
+			sa_vcol_in,
 			sa_eff_wetness,
 			wetness_global,
 			geo_macro_breakup,
@@ -531,7 +553,7 @@ void fragment() {
 		final_rough = sa_res.roughness;
 		final_metal = sa_res.metallic;
 		final_spec = sa_res.specular;
-		final_ao = sa_res.ao;
+		final_ao = (!has_v2_attribs && semantic_active) ? clamp(sa_res.ao * sa_v1_baked_ao, 0.22, 1.0) : sa_res.ao;
 		final_ao_light_affect = sa_res.ao_light_affect;
 		final_clearcoat = sa_res.clearcoat;
 		final_clearcoat_rough = sa_res.clearcoat_roughness;
@@ -628,13 +650,15 @@ void fragment() {
 		float w_moss_duff = sem_w.z;
 		float w_special = sem_w.w;
 
-		// Steep vertical walls and arch/cave undersides NEVER render meadow grass blades
-		float wall_or_ceiling = 1.0 - smoothstep(0.45, 0.72, wn.y);
+		// Steep vertical walls, step risers and arch/cave undersides NEVER render meadow grass blades
+		// or dark moss stripes across gentle stepped meadows; route into rock strata + warm root-loam!
+		float riser_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
+		float wall_or_ceiling = 1.0 - smoothstep(riser_thresh - 0.10, min(riser_thresh + 0.17, 0.92), wn.y);
 		if (wall_or_ceiling > 0.001 && w_grass > 0.001) {
 			float shifted = w_grass * wall_or_ceiling;
 			w_grass -= shifted;
-			w_rock += shifted * (0.78 - 0.28 * sem_wetness);
-			w_moss_duff += shifted * (0.22 + 0.28 * sem_wetness);
+			w_rock += shifted * (0.68 - 0.16 * sem_wetness);
+			w_moss_duff += shifted * (0.32 + 0.16 * sem_wetness);
 		}
 
 		// Disambiguate `w_special` (`cobble_sand_snow`) cleanly into alpine snow, coastal sand, or masonry
@@ -1205,16 +1229,19 @@ void fragment() {
 		float edge_weight = detail_fade * mix(0.35, 1.0, cobble_aa) * mix(1.0, 0.35, is_horizon_ring);
 		final_albedo *= mix(1.0, chamfer_shade, 0.45 * edge_weight * tri_w4.y);
 
-		// Hanging top-lip moss/turf fringe on stepped risers (gated by distance, slope & non-cobble)
-		if (tri_w4.y < 0.85 && detail_fade > 0.01 && cam_dist < 85.0 && w_cobble < 0.99 && sem_macro_slope < 0.48 && v_world_pos.y > 2.0) {
+		// Stepped risers (`wn.y < ground_riser_normal_y_threshold`): blend sunlit triplanar root-loam /
+		// strata earth instead of dark bank-moss stripes across gentle stepped meadows!
+		if (wn.y < clamp(ground_riser_normal_y_threshold, 0.35, 0.80) && detail_fade > 0.01 && cam_dist < 85.0 && w_cobble < 0.50 && sem_macro_slope < 0.48 && v_world_pos.y > 2.0) {
 			float step_phase = fract(v_world_pos.y / max(eff_step, 0.5));
 			float drip_noise = value_noise(vec2(v_world_pos.x * 2.2 + v_world_pos.z * 2.2, floor(v_world_pos.y)));
+			float riser_dist_lod = 1.0 - smoothstep(65.0, 85.0, cam_dist);
+			vec3 warm_root_loam = mix(srgb_to_linear(vec3(0.47, 0.38, 0.27)), srgb_to_linear(vec3(0.58, 0.48, 0.35)), drip_noise);
+			float gentle_riser_w = (1.0 - smoothstep(0.32, 0.48, sem_macro_slope)) * smoothstep(2.0, 5.5, v_world_pos.y) * (1.0 - w_cobble);
+			final_albedo = mix(final_albedo, warm_root_loam, clamp(gentle_riser_w * 0.58 * riser_dist_lod, 0.0, 0.58));
 			float dist_below_lip = 1.0 - step_phase;
-			float lip_reach = 0.10 + drip_noise * 0.14;
-			float turf_lip_ok = (1.0 - smoothstep(0.32, 0.48, sem_macro_slope)) * smoothstep(2.0, 5.5, v_world_pos.y);
-			float lip_dist_lod = 1.0 - smoothstep(65.0, 85.0, cam_dist);
-			float lip_fringe = (1.0 - smoothstep(0.0, lip_reach, dist_below_lip)) * turf_lip_ok * overhang_lip_shadow * detail_fade * strata_aa * (1.0 - tri_w4.y) * lip_dist_lod;
-			final_albedo = mix(final_albedo, mix(velvet_moss, grass_col, 0.5), clamp(lip_fringe * 0.62 * (1.0 - w_cobble), 0.0, 0.62));
+			float lip_reach = 0.08 + drip_noise * 0.10;
+			float lip_fringe = (1.0 - smoothstep(0.0, lip_reach, dist_below_lip)) * gentle_riser_w * overhang_lip_shadow * detail_fade * strata_aa * (1.0 - tri_w4.y) * riser_dist_lod;
+			final_albedo = mix(final_albedo, mix(grass_col, warm_root_loam, 0.35), clamp(lip_fringe * 0.48, 0.0, 0.48));
 		}
 
 		// Macro world-space geological breakup (> 50 m) + regional value harmony

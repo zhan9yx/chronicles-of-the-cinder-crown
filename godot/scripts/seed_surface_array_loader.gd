@@ -149,6 +149,49 @@ const KIT_FORBIDDEN_MATERIALS: Dictionary = {
 
 static var _srgb_to_lin_lut: PackedFloat32Array = PackedFloat32Array()
 static var _lin_to_srgb_lut: PackedByteArray = PackedByteArray()
+static var _shared_strict_loader: SeedSurfaceArrayLoader = null
+static var _shared_strict_decode_count: int = 0
+
+
+static func get_shared_strict(manifest_path: String = DEFAULT_MANIFEST_PATH) -> SeedSurfaceArrayLoader:
+	if (
+		manifest_path == DEFAULT_MANIFEST_PATH
+		and _shared_strict_loader != null
+		and _shared_strict_loader.is_ready()
+		and _shared_strict_loader.strict_verified
+	):
+		return _shared_strict_loader
+	var loader := SeedSurfaceArrayLoader.new()
+	if loader.load_strict(manifest_path):
+		if manifest_path == DEFAULT_MANIFEST_PATH:
+			_shared_strict_loader = loader
+			_shared_strict_decode_count += 1
+	return loader
+
+
+static func has_shared_strict() -> bool:
+	return (
+		_shared_strict_loader != null
+		and _shared_strict_loader.is_ready()
+		and _shared_strict_loader.strict_verified
+	)
+
+
+static func set_shared_strict(loader: SeedSurfaceArrayLoader) -> void:
+	if loader != null and loader.is_ready() and loader.strict_verified:
+		_shared_strict_loader = loader
+
+
+static func get_shared_decode_count() -> int:
+	return _shared_strict_decode_count
+
+
+static func reset_shared_decode_count() -> void:
+	_shared_strict_decode_count = 0
+
+
+static func release_shared() -> void:
+	_shared_strict_loader = null
 
 var surface_albedo: Texture2DArray = null
 var surface_normal: Texture2DArray = null
@@ -722,7 +765,10 @@ func _load_layer_image(
 		src.resize(target_res, target_res, Image.INTERPOLATE_NEAREST)
 	if src.has_mipmaps():
 		src.clear_mipmaps()
-	return generate_box_mip_image(src.get_data(), target_res, target_res, is_normal, is_srgb)
+	var mip_err: Error = src.generate_mipmaps(is_normal)
+	if mip_err != OK:
+		return generate_box_mip_image(src.get_data(), target_res, target_res, is_normal, is_srgb)
+	return src
 
 
 func _upload_texture_arrays(
