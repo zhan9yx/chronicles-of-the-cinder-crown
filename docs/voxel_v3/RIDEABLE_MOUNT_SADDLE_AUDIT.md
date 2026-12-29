@@ -53,10 +53,10 @@ Every rideable mount supports all **8** parametric micro-voxel swappable 3D sadd
 | 6 | `crt_mount_cinder_ashmane_nightmare` | `equine` | `torso` | 1.457 | `[0, 0.372, -0.0037]` | `0.62 / 0.62 / 0.9374` | `none` | `saddle_copperanvil_iron` |
 | 7 | `crt_mount_silverwoods_starlight_unicorn` | `equine` | `torso` | 1.35 | `[0, 0.33, -0.018]` | `0.54 / 0.54 / 0.891` | `none` | `saddle_noble_ceremonial` |
 | 8 | `mnt_stp_armored_steppe_steed` | `equine` | `spine` | 1.26 | `[0, 0.24, -0.0444]` | `0.5 / 0.52 / 0.4216` | `none` | `saddle_steppe_nomad` |
-| 9 | `c9_pet_coral_bay_camel` | `camelid` | `torso` | 1.645 | `[0, 0.595, -0.0675]` | `0.66 / 0.835 / 0.8424` | `single (0.33)` | `saddle_caravan_pack` |
-| 10 | `c9_pet_goldstripe_dune_camel` | `camelid` | `torso` | 1.8043 | `[0, 0.5293, 0.0103]` | `0.714 / 0.8522 / 0.6358` | `single (0.255)` | `saddle_caravan_pack` |
-| 11 | `crt_desert_armored_dune_camel_charger` | `camelid` | `torso` | 1.645 | `[0, 0.595, -0.0675]` | `0.66 / 0.835 / 0.8424` | `single (0.33)` | `saddle_caravan_pack` |
-| 12 | `mnt_des_caravan_dromedary_camel` | `camelid` | `spine` | 1.585 | `[0, 0.529, -0.0206]` | `0.55 / 0.815 / 0.4937` | `single (0.308)` | `saddle_caravan_pack` |
+| 9 | `c9_pet_coral_bay_camel` | `camelid` | `torso` | 1.6587 | `[0, 0.6087, -0.0536]` | `0.66 / 0.8487 / 0.8736` | `single (0.36)` | `saddle_caravan_pack` |
+| 10 | `c9_pet_goldstripe_dune_camel` | `camelid` | `torso` | 1.8043 | `[0, 0.5293, 0.0131]` | `0.714 / 0.8353 / 0.5236` | `single (0.255)` | `saddle_caravan_pack` |
+| 11 | `crt_desert_armored_dune_camel_charger` | `camelid` | `torso` | 1.6587 | `[0, 0.6087, -0.0536]` | `0.66 / 0.8487 / 0.8736` | `single (0.36)` | `saddle_caravan_pack` |
+| 12 | `mnt_des_caravan_dromedary_camel` | `camelid` | `spine` | 1.5792 | `[0, 0.5232, 0.0161]` | `0.55 / 0.8092 / 0.48` | `single (0.22)` | `saddle_caravan_pack` |
 | 13 | `mnt_alp_frosthorn_pack_yak` | `bovine_yak` | `spine` | 1.22 | `[0, 0.32, -0.0292]` | `0.66 / 0.86 / 0.4488` | `none` | `saddle_caravan_pack` |
 | 14 | `c6_mnt_ironhorn_battle_ram` | `caprine_ram` | `torso` | 0.949 | `[0, 0.286, 0.1404]` | `0.637 / 0.546 / 0.5304` | `none` | `saddle_caravan_pack` |
 | 15 | `crt_karst_crystalback_dire_ram` | `caprine_ram` | `torso` | 1.216 | `[0, 0.352, 0.016]` | `0.8 / 0.672 / 0.8467` | `none` | `saddle_leather_scout` |
@@ -90,3 +90,4 @@ All 34 stripped mounts were rendered in 3-view contact sheets (**Bare Wild 3/4**
 - `sheet_03_rams_boars_wolf_drake_lizard.png` (mounts 15–21)
 - `sheet_04_hippogriff_striders_glider_lizards.png` (mounts 22–28) — caught & fixed leftover pelvis cantle/canteen on `c9_pet_redplume_swift_strider` and tuned crystal clearance on `c9_pet_gloomcrystal_cavern_lizard`, then re-rendered and re-verified clean
 - `sheet_05_gryphon_striders_salamander_toad_beetle.png` (mounts 29–34)
+- `sheet_06_camels_blended_humps.png` (all 6 camels × 4 angles: Bare 3/4, Bare Side, Bare Back-3/4, Equipped Default Swappable Saddle 3/4 — verified organically blended integrated `anatomicalProfile` humps across all single-hump dromedaries and twin-hump Bactrian camels with zero pasted ellipsoid seams)

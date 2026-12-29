@@ -207,9 +207,11 @@ function hash3(x, y, z) {
 
 const TORSO = anatomicalProfile([
   { z: -40, cy: 78, rx: 10, ryTop: 10, ryBot: 9 },
-  { z: -24, cy: 80, rx: 16, ryTop: 15.5, ryBot: 15.5 },
-  { z: 0, cy: 81, rx: 19, ryTop: 18.5, ryBot: 18.5 },
-  { z: 22, cy: 82, rx: 18, ryTop: 18, ryBot: 17.5 },
+  { z: -26, cy: 80, rx: 16, ryTop: 16.5, ryBot: 15.5 },
+  { z: -12, cy: 80.5, rx: 18.2, ryTop: 26.5, ryBot: 17.5, dorsalKeel: 0.18 },
+  { z: 0, cy: 81, rx: 19.2, ryTop: 38.0, ryBot: 18.5, dorsalKeel: 0.24 },
+  { z: 14, cy: 81.5, rx: 18.6, ryTop: 27.5, ryBot: 18.0, dorsalKeel: 0.18 },
+  { z: 26, cy: 82, rx: 17.2, ryTop: 18.8, ryBot: 17.0 },
   { z: 38, cy: 83, rx: 13.5, ryTop: 14.5, ryBot: 13.5 },
 ]);
 
@@ -223,9 +225,14 @@ const HEAD = anatomicalProfile([
 const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.1, 0.24, 337);
 
 function shadeCoral(x, y, z) {
+  const h = hash3(x, y, z);
   if (y < 68) return { color: PAL.belly, mat: 'fur' };
-  if (y > 98) return { color: PAL.crest, mat: 'fur' };
-  return { color: hash3(x, y, z) > 0.62 ? PAL.coralDark : PAL.coral, mat: 'fur' };
+  if (y > 104) {
+    const t = Math.min(1, (y - 104) / 14) + (h - 0.5) * 0.45;
+    if (t > 0.7) return { color: PAL.crest, mat: 'fur' };
+    if (t > 0.35) return { color: PAL.coralDark, mat: 'fur' };
+  }
+  return { color: h > 0.62 ? PAL.coralDark : PAL.coral, mat: 'fur' };
 }
 
 function buildCoralBayCamelRig(assetId = ASSET_ID, ctx = {}) {
@@ -250,23 +257,13 @@ function buildCoralBayCamelRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 79, -22], [-25, 54, -46], [25, 108, 12], ({ loft }) => {
+  part('pelvis', 'root', [0, 79, -22], [-25, 54, -46], [25, 124, 12], ({ loft }) => {
     loft(TORSO, -40, -2, shadeCoral, { relief: coatRel, maxReliefPad: 1.6, capStart: true, capEnd: true });
   });
 
-  part('torso', 'pelvis', [0, 81, -2], [-28, 54, -22], [28, 134, 42], ({ loft, plug, sweep }) => {
+  part('torso', 'pelvis', [0, 81, -2], [-28, 54, -22], [28, 128, 42], ({ loft, plug }) => {
     plug(TORSO, -2, -1, 0.35, PAL.coralDark, 2);
     loft(TORSO, -2, 38, shadeCoral, { relief: coatRel, maxReliefPad: 1.6 });
-    // Single tall sweeping dromedary hump centered along spine
-    sweep(
-      [
-        { x: 0, y: 95, z: -2, rx: 14.0, ry: 17.5 },
-        { x: 0, y: 112, z: 0, rx: 10.5, ry: 14.0 },
-        { x: 0, y: 124, z: 1, rx: 6.0, ry: 8.0 },
-      ],
-      (x, y) => ({ color: y > 116 ? PAL.crest : hash3(x, y, 0) > 0.5 ? PAL.coralDark : PAL.coral, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
   });
 
   part('neck_0', 'torso', [0, 80, 34], [-18, 56, 28], [18, 124, 68], ({ sweep }) => {

@@ -181,10 +181,11 @@ const P_OASIS = Object.freeze({
 function buildCamelProfile() {
   return anatomicalProfile([
     { z: -22, cy: 36.0, rx: 4.8, ryTop: 5.8, ryBot: 5.2, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -14, cy: 36.8, rx: 8.8, ryTop: 9.8, ryBot: 8.2, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -4, cy: 35.8, rx: 9.6, ryTop: 11.4, ryBot: 9.6, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 6, cy: 36.4, rx: 10.2, ryTop: 11.8, ryBot: 10.0, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 16, cy: 36.8, rx: 9.2, ryTop: 10.0, ryBot: 9.4, station: ANATOMY_STATIONS.withers_crest },
+    { z: -15, cy: 36.6, rx: 8.8, ryTop: 10.6, ryBot: 8.4, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -8, cy: 36.4, rx: 9.8, ryTop: 15.8, ryBot: 9.4, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.22 },
+    { z: 0, cy: 36.2, rx: 10.4, ryTop: 21.4, ryBot: 10.0, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
+    { z: 8, cy: 36.4, rx: 10.2, ryTop: 16.2, ryBot: 10.0, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.22 },
+    { z: 16, cy: 36.8, rx: 9.2, ryTop: 10.8, ryBot: 9.4, station: ANATOMY_STATIONS.withers_crest },
     { z: 22, cy: 36.2, rx: 6.4, ryTop: 7.4, ryBot: 7.4, station: ANATOMY_STATIONS.chest_keel },
   ]);
 }
@@ -224,22 +225,27 @@ export function buildDesertDuneCamelVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: pure bare dromedary barrel + tall muscular hump ('fur') ready for swappable saddles
+      // 1. Torso: pure bare dromedary barrel with organically blended single hump ('fur') ready for swappable saddles
       part('torso', 'root', [0, 35, 0], [-16, 16, -26], [16, 62, 26], 'fur', ({ loft, symEllipsoid }) => {
         loft(
           profile,
           -21,
           21,
           (x, y, z, v) => {
-            if (v > 0.35) return { color: pal.coatLight(x, y, z), mat: 'fur' };
+            // Smooth feathered gradient up the blended hump crest — zero abrupt color step
+            const tuft = ((Math.imul(x, 73) ^ Math.imul(y, 131) ^ Math.imul(z, 197)) & 15) / 15;
+            if (v > 0.78 && Math.abs(z) <= 10) {
+              const crestW = (v - 0.78) / 0.22 + (tuft - 0.5) * 0.45;
+              if (crestW > 0.72) return { color: pal.maneDark(x, y, z), mat: 'fur' };
+              if (crestW > 0.36) return { color: pal.coatDark(x, y, z), mat: 'fur' };
+            }
+            if (v > 0.35) return { color: tuft > 0.68 ? pal.coatMid(x, y, z) : pal.coatLight(x, y, z), mat: 'fur' };
             if (v < -0.5) return { color: pal.coatDark(x, y, z), mat: 'fur' };
             return { color: pal.coatMid(x, y, z), mat: 'fur' };
           },
           { capStart: true, capEnd: true },
         );
 
-        // Tall muscular iconic dromedary hump rising firmly out of mid-spine
-        symEllipsoid(0, 48, 0, 7.6, 8.8, 9.5, (x, y, z) => (y >= 52 ? pal.maneDark(x, y, z) : pal.coatMid(x, y, z)), 'fur');
         // Shaggy chest callus pad protecting breastbone
         symEllipsoid(0, 29, 20, 4.6, 4.2, 3.8, pal.kneePad, 'fur');
       });

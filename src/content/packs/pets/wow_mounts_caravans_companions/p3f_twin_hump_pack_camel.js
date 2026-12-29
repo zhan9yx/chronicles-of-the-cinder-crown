@@ -211,11 +211,15 @@ function hash3(x, y, z) {
 }
 
 const TORSO = anatomicalProfile([
-  { z: -42, cy: 76, rx: 10, ryTop: 10, ryBot: 9 },
-  { z: -26, cy: 78, rx: 17, ryTop: 16, ryBot: 16 },
-  { z: -2, cy: 79, rx: 19.5, ryTop: 19, ryBot: 19 },
-  { z: 22, cy: 80, rx: 19, ryTop: 18, ryBot: 18 },
-  { z: 38, cy: 81, rx: 14, ryTop: 15, ryBot: 14 },
+  { z: -42, cy: 76, rx: 10.5, ryTop: 10.5, ryBot: 9 },
+  { z: -32, cy: 77.5, rx: 15.5, ryTop: 17.5, ryBot: 14.5 },
+  { z: -20, cy: 78.5, rx: 18.8, ryTop: 34.5, ryBot: 17.5, dorsalKeel: 0.26 },
+  { z: -9, cy: 79, rx: 19.2, ryTop: 22.0, ryBot: 18.5, dorsalKeel: 0.14 },
+  { z: -2, cy: 79, rx: 19.5, ryTop: 18.8, ryBot: 19.0 },
+  { z: 5, cy: 79.5, rx: 19.4, ryTop: 23.0, ryBot: 18.8, dorsalKeel: 0.14 },
+  { z: 15, cy: 80, rx: 19.0, ryTop: 36.5, ryBot: 18.2, dorsalKeel: 0.26 },
+  { z: 27, cy: 80.5, rx: 17.0, ryTop: 21.0, ryBot: 16.5 },
+  { z: 38, cy: 81, rx: 14.0, ryTop: 15.0, ryBot: 14.0 },
 ]);
 
 const HEAD = anatomicalProfile([
@@ -228,9 +232,14 @@ const HEAD = anatomicalProfile([
 const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.1, 0.24, 317);
 
 function shadeCamel(x, y, z) {
+  const h = hash3(x, y, z);
   if (y < 66) return { color: PAL.belly, mat: 'fur' };
-  if (y > 96) return { color: PAL.crest, mat: 'fur' };
-  return { color: hash3(x, y, z) > 0.62 ? PAL.coatDark : PAL.coat, mat: 'fur' };
+  if (y > 98) {
+    const crestW = Math.min(1, (y - 98) / 16) + (h - 0.5) * 0.45;
+    if (crestW > 0.72) return { color: PAL.crest, mat: 'fur' };
+    if (crestW > 0.36) return { color: PAL.coatDark, mat: 'fur' };
+  }
+  return { color: h > 0.62 ? PAL.coatDark : PAL.coat, mat: 'fur' };
 }
 
 function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
@@ -256,32 +265,13 @@ function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
   const isBare = ctx?.saddleMode === 'bare' || Boolean(ctx?.bareback);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 122, -2], ({ loft, sweep }) => {
-    loft(TORSO, -42, -4, shadeCamel, { relief: coatRel, maxReliefPad: 1.6 });
-    sweep(
-      [
-        { x: 0, y: 92, z: -20, rx: 11.5, ry: 11.5 },
-        { x: 0, y: 105, z: -20, rx: 9.0, ry: 9.0 },
-        { x: 0, y: 116, z: -20, rx: 5.2, ry: 5.2 },
-      ],
-      (x, y) => ({ color: y > 107 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
+  part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 122, -2], ({ loft }) => {
+    loft(TORSO, -42, -4, shadeCamel, { relief: coatRel, maxReliefPad: 1.8 });
   });
 
-  part('torso', 'pelvis', [0, 79, -4], [-30, 52, -16], [30, 126, 42], ({ loft, plug, sweep }) => {
+  part('torso', 'pelvis', [0, 79, -4], [-30, 52, -16], [30, 126, 42], ({ loft, plug }) => {
     plug(TORSO, -4, -1, 0.35, PAL.coatDark, 2);
-    loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 1.6 });
-    // Front hump
-    sweep(
-      [
-        { x: 0, y: 94, z: 14, rx: 12.0, ry: 12.0 },
-        { x: 0, y: 108, z: 14, rx: 9.5, ry: 9.5 },
-        { x: 0, y: 119, z: 14, rx: 5.5, ry: 5.5 },
-      ],
-      (x, y) => ({ color: y > 110 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
-      { capStart: true, capEnd: true }
-    );
+    loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 1.8 });
   });
 
   // Decoupled swappable caravan saddle cloth & twin panniers between humps (controlled by ctx?.saddleMode !== 'bare')

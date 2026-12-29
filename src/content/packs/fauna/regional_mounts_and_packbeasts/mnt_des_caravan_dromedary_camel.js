@@ -334,11 +334,12 @@ function drawFusedRing(point, sec, z, rAdd, mat, colorFn) {
 function buildCamelProfile() {
   return anatomicalProfile([
     { z: -26, cy: 50.0, rx: 4.0, ryTop: 5.0, ryBot: 5.5, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -21, cy: 49.5, rx: 8.6, ryTop: 9.0, ryBot: 9.6, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -13, cy: 49.0, rx: 10.6, ryTop: 10.8, ryBot: 11.4, station: ANATOMY_STATIONS.muscular_croup },
-    { z: -2, cy: 48.0, rx: 11.8, ryTop: 11.6, ryBot: 13.0, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 9, cy: 47.5, rx: 12.2, ryTop: 12.0, ryBot: 13.6, station: ANATOMY_STATIONS.deep_ribcage },
-    { z: 18, cy: 48.2, rx: 11.2, ryTop: 12.2, ryBot: 13.2, station: ANATOMY_STATIONS.withers_crest },
+    { z: -21, cy: 49.5, rx: 8.6, ryTop: 9.2, ryBot: 9.6, station: ANATOMY_STATIONS.muscular_croup },
+    { z: -13, cy: 49.0, rx: 10.6, ryTop: 12.2, ryBot: 11.4, station: ANATOMY_STATIONS.muscular_croup, dorsalKeel: 0.14 },
+    { z: -7, cy: 48.6, rx: 11.5, ryTop: 18.2, ryBot: 12.4, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.22 },
+    { z: 1, cy: 48.0, rx: 12.2, ryTop: 25.5, ryBot: 13.2, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
+    { z: 10, cy: 47.8, rx: 12.0, ryTop: 18.4, ryBot: 13.6, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.22 },
+    { z: 18, cy: 48.2, rx: 11.2, ryTop: 12.6, ryBot: 13.2, station: ANATOMY_STATIONS.withers_crest },
     { z: 25, cy: 48.5, rx: 8.8, ryTop: 9.6, ryBot: 10.4, station: ANATOMY_STATIONS.chest_keel },
     { z: 29, cy: 47.5, rx: 5.6, ryTop: 6.4, ryBot: 7.0, station: ANATOMY_STATIONS.chest_keel },
   ]);
@@ -346,8 +347,14 @@ function buildCamelProfile() {
 
 function makeCoatShader(pal) {
   return (x, y, z, v) => {
+    const tuft = ((Math.imul(x, 73) ^ Math.imul(y, 131) ^ Math.imul(z, 197)) & 15) / 15;
     if (v < -0.56) return { color: pal.coatBelly(x, y, z), mat: 'fur' };
-    if (v > 0.64 && z >= -18 && z <= 20) return { color: pal.humpWool(x, y, z), mat: 'fur' };
+    // Gradual feathered wool crest along the integrated hump ridge (zero horizontal step!)
+    if (v > 0.72 && z >= -14 && z <= 16) {
+      const crestW = (v - 0.72) / 0.28 + (tuft - 0.5) * 0.42;
+      if (crestW > 0.62) return { color: pal.humpWool(x, y, z), mat: 'fur' };
+      if (crestW > 0.28) return { color: pal.coatMain(x, y, z), mat: 'fur' };
+    }
     if (z <= -14 && v > 0.2) return { color: pal.coatMain(x, y, z), mat: 'fur' };
     if (v > 0.25) return { color: pal.coatLight(x, y, z), mat: 'fur' };
     if (v < -0.18) return { color: pal.coatDark(x, y, z), mat: 'fur' };
@@ -517,53 +524,34 @@ export function buildCaravanDromedaryCamelVisual(ctx = {}) {
     'root',
     [0, 49, -15],
     [evenLo(-14), evenLo(32), evenLo(-28)],
-    [14, 64, -4],
+    [14, 72, -4],
     ({ loft, plug }) => {
       plug(profile, -9, 1, 0.45, () => ({ color: pal.coatDark(0, 49, -9), mat: 'fur' }), 2);
       loft(profile, -25, -8, coatShade, { capStart: true, capEnd: false });
     }
   );
 
-  // 2. Spine + proud single camel hump (1 draw: 'fur') — clean bare dromedary ready for swappable saddles
+  // 2. Spine + organically blended single dromedary hump (1 draw: 'fur') — clean bare dromedary ready for swappable saddles
   part(
     'spine',
     'hips',
     [0, 48, 0],
     [evenLo(-16), evenLo(26), evenLo(-14)],
     [16, 80, 18],
-    ({ loft, plug, point }) => {
+    ({ loft, plug }) => {
       plug(profile, -9, -1, 0.45, () => ({ color: pal.coatDark(0, 49, -9), mat: 'fur' }), 2);
       plug(profile, 14, 1, 0.45, () => ({ color: pal.coatDark(0, 48, 14), mat: 'fur' }), 2);
       loft(profile, -10, 15, coatShade, { capStart: false, capEnd: false });
-
-      // Proud single dromedary fat hump fused cleanly onto spine (`z = -10..11`, peak y = 76)
-      for (let z = -10; z <= 11; z += 1) {
-        const nz = (z - 0.5) / 10.5;
-        const hProfile = Math.max(0, 1 - nz * nz);
-        const hHeight = 16 * Math.pow(hProfile, 0.85);
-        const rxH = Math.max(3, 8.8 * Math.pow(hProfile, 0.55));
-        const baseY = 58;
-        const peakY = Math.round(baseY + hHeight);
-        for (let y = baseY - 2; y <= peakY; y += 1) {
-          const vH = (y - baseY) / Math.max(1, hHeight);
-          const taper = Math.max(0.28, 1 - Math.max(0, vH) * 0.58);
-          const w = Math.round(rxH * taper);
-          for (let x = -w; x <= w; x += 1) {
-            const col = y >= peakY - 2 ? pal.humpWool(x, y, z) : pal.coatMain(x, y, z);
-            point(x, y, z, col, 'fur');
-          }
-        }
-      }
     }
   );
 
-  // 3. Chest (1 draw: 'fur') + breast-collar & tufted wool chest patch
+  // 3. Chest (1 draw: 'fur') + smooth shoulder-to-hump transition & tufted wool chest patch
   part(
     'chest',
     'spine',
     [0, 48, 16],
     [evenLo(-15), evenLo(30), evenLo(8)],
-    [15, 65, 32],
+    [15, 72, 32],
     ({ loft, plug, point }) => {
       plug(profile, 14, -1, 0.45, () => ({ color: pal.coatDark(0, 48, 14), mat: 'fur' }), 2);
       plug(profile, 26, 1, 0.45, () => ({ color: pal.coatDark(0, 48, 26), mat: 'fur' }), 2);

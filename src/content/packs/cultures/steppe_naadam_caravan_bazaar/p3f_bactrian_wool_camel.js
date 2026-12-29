@@ -205,11 +205,15 @@ function hash3(x, y, z) {
 }
 
 const TORSO = anatomicalProfile([
-  { z: -42, cy: 76, rx: 10, ryTop: 10, ryBot: 9 },
-  { z: -26, cy: 78, rx: 17, ryTop: 16, ryBot: 16 },
-  { z: -2, cy: 79, rx: 20, ryTop: 19, ryBot: 19 },
-  { z: 22, cy: 80, rx: 19, ryTop: 18, ryBot: 18 },
-  { z: 38, cy: 81, rx: 14, ryTop: 15, ryBot: 14 },
+  { z: -42, cy: 76, rx: 10.5, ryTop: 10.5, ryBot: 9 },
+  { z: -32, cy: 77.5, rx: 15.8, ryTop: 17.8, ryBot: 14.5 },
+  { z: -20, cy: 78.5, rx: 19.0, ryTop: 35.5, ryBot: 17.8, dorsalKeel: 0.25 },
+  { z: -9, cy: 79, rx: 19.6, ryTop: 22.5, ryBot: 18.8, dorsalKeel: 0.14 },
+  { z: -2, cy: 79, rx: 20.0, ryTop: 19.0, ryBot: 19.0 },
+  { z: 5, cy: 79.5, rx: 19.6, ryTop: 23.5, ryBot: 18.8, dorsalKeel: 0.14 },
+  { z: 15, cy: 80, rx: 19.2, ryTop: 37.5, ryBot: 18.2, dorsalKeel: 0.25 },
+  { z: 27, cy: 80.5, rx: 17.2, ryTop: 21.5, ryBot: 16.5 },
+  { z: 38, cy: 81, rx: 14.0, ryTop: 15.0, ryBot: 14.0 },
 ]);
 
 const HEAD = anatomicalProfile([
@@ -239,7 +243,10 @@ function shadeCamel(x, y, z) {
     const chestFactor = Math.max(0, Math.min(1, (z - 18) / 20)) * Math.max(0, Math.min(1, (78 - y) / 16));
     return shadeWoolBlend(x, y, z, 0.22 + chestFactor * 0.45);
   }
-  if (y > 95) return { color: h > 0.45 ? PAL.woolCrest : PAL.coatDark, mat: 'wool' };
+  if (y > 96) {
+    const humpFactor = Math.max(0, Math.min(1, (y - 96) / 18));
+    return shadeWoolBlend(x, y, z, 0.24 + humpFactor * 0.54);
+  }
   return { color: h > 0.65 ? PAL.coatDark : h > 0.32 ? PAL.woolMid : PAL.coat, mat: 'wool' };
 }
 
@@ -265,33 +272,13 @@ function buildBactrianCamelRig(assetId = ASSET_ID, ctx = {}) {
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
-  part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 124, -2], ({ loft, sweep }) => {
-    loft(TORSO, -42, -4, shadeCamel, { relief: coatRel, maxReliefPad: 1.8 });
-    // Rear shaggy wool hump anchored solidly on pelvis
-    sweep(
-      [
-        { x: 0, y: 92, z: -20, rx: 12.0, ry: 12.0 },
-        { x: 0, y: 106, z: -20, rx: 9.5, ry: 9.5 },
-        { x: 0, y: 117, z: -20, rx: 5.5, ry: 5.5 },
-      ],
-      (x, y, z) => ({ color: y > 107 ? PAL.woolCrest : hash3(x, y, z) > 0.45 ? PAL.coatDark : PAL.coat, mat: 'wool' }),
-      { capStart: true, capEnd: true, relief: coatRel, maxReliefPad: 2.2 }
-    );
+  part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 124, -2], ({ loft }) => {
+    loft(TORSO, -42, -4, shadeCamel, { relief: coatRel, maxReliefPad: 2.0 });
   });
 
-  part('torso', 'pelvis', [0, 79, -4], [-28, 52, -14], [28, 128, 42], ({ loft, plug, sweep }) => {
+  part('torso', 'pelvis', [0, 79, -4], [-28, 52, -14], [28, 128, 42], ({ loft, plug }) => {
     plug(TORSO, -4, -1, 0.35, PAL.coatDark, 2);
-    loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 1.8 });
-    // Front shaggy wool hump anchored solidly on torso
-    sweep(
-      [
-        { x: 0, y: 94, z: 14, rx: 12.5, ry: 12.5 },
-        { x: 0, y: 109, z: 14, rx: 10.0, ry: 10.0 },
-        { x: 0, y: 120, z: 14, rx: 5.8, ry: 5.8 },
-      ],
-      (x, y, z) => ({ color: y > 110 ? PAL.woolCrest : hash3(x, y, z) > 0.45 ? PAL.coatDark : PAL.coat, mat: 'wool' }),
-      { capStart: true, capEnd: true, relief: coatRel, maxReliefPad: 2.2 }
-    );
+    loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 2.0 });
   });
 
   // Iconic swooping S-curved Bactrian camel neck with smoothly feathered wool throat beard

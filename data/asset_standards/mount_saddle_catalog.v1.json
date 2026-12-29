@@ -1738,13 +1738,7 @@
       "delegatedTo": null,
       "hasBakedSaddle": false,
       "nativeHasBakedSaddle": false,
-      "bakedTackSignals": [
-        "pommel",
-        "saddle-blanket",
-        "saddle-frame",
-        "pannier",
-        "鞍毯"
-      ],
+      "bakedTackSignals": [],
       "speciesHumpType": "double",
       "voxelSizeM": 0.016,
       "boundsM": [
@@ -1758,17 +1752,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.736,
-          0.296
+          0.32,
+          0.0442
         ],
-        "torsoBackY": 0.768,
-        "saddleAnchorZ": 0.616,
-        "backLengthM": 0.5928,
-        "torsoWidthM": 0.672,
-        "girthHeightM": 1.04,
+        "torsoBackY": 1.504,
+        "saddleAnchorZ": -0.3718,
+        "backLengthM": 0.4813,
+        "torsoWidthM": 0.656,
+        "girthHeightM": 0.592,
         "mountClass": "camelid",
         "humpType": "double",
-        "humpClearance": 0.15,
+        "humpClearance": 0.28,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -1802,17 +1796,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.72,
-          0.28
+          0.304,
+          0.0442
         ],
-        "torsoBackY": 0.752,
-        "saddleAnchorZ": 0.6,
-        "backLengthM": 0.6136,
-        "torsoWidthM": 0.656,
-        "girthHeightM": 1.024,
+        "torsoBackY": 1.568,
+        "saddleAnchorZ": -0.3718,
+        "backLengthM": 0.4813,
+        "torsoWidthM": 0.64,
+        "girthHeightM": 0.592,
         "mountClass": "camelid",
         "humpType": "double",
-        "humpClearance": 0.15,
+        "humpClearance": 0.264,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -1890,17 +1884,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.595,
-          -0.0675
+          0.6087,
+          -0.0536
         ],
-        "torsoBackY": 1.645,
-        "saddleAnchorZ": -0.3075,
-        "backLengthM": 0.8424,
+        "torsoBackY": 1.6587,
+        "saddleAnchorZ": -0.2936,
+        "backLengthM": 0.8736,
         "torsoWidthM": 0.66,
-        "girthHeightM": 0.835,
+        "girthHeightM": 0.8487,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.33,
+        "humpClearance": 0.36,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -1935,13 +1929,13 @@
         "anchorLocal": [
           0,
           0.5293,
-          0.0103
+          0.0131
         ],
         "torsoBackY": 1.8043,
-        "saddleAnchorZ": -0.3807,
-        "backLengthM": 0.6358,
+        "saddleAnchorZ": -0.3779,
+        "backLengthM": 0.5236,
         "torsoWidthM": 0.714,
-        "girthHeightM": 0.8522,
+        "girthHeightM": 0.8353,
         "mountClass": "camelid",
         "humpType": "single",
         "humpClearance": 0.255,
@@ -1978,17 +1972,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.595,
-          -0.0675
+          0.6087,
+          -0.0536
         ],
-        "torsoBackY": 1.645,
-        "saddleAnchorZ": -0.3075,
-        "backLengthM": 0.8424,
+        "torsoBackY": 1.6587,
+        "saddleAnchorZ": -0.2936,
+        "backLengthM": 0.8736,
         "torsoWidthM": 0.66,
-        "girthHeightM": 0.835,
+        "girthHeightM": 0.8487,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.33,
+        "humpClearance": 0.36,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -2022,17 +2016,17 @@
         "torsoBoneName": "spine",
         "anchorLocal": [
           0,
-          0.529,
-          -0.0206
+          0.5232,
+          0.0161
         ],
-        "torsoBackY": 1.585,
-        "saddleAnchorZ": -0.3396,
-        "backLengthM": 0.4937,
+        "torsoBackY": 1.5792,
+        "saddleAnchorZ": -0.3029,
+        "backLengthM": 0.48,
         "torsoWidthM": 0.55,
-        "girthHeightM": 0.815,
+        "girthHeightM": 0.8092,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.308,
+        "humpClearance": 0.22,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
