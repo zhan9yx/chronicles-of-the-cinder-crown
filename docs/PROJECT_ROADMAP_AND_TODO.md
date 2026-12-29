@@ -48,11 +48,15 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
 
 ## 2. Active Queue & Next-Stage Roadmap
 
+### Active Worldcraft & Asset Harvest Workstreams (In Progress)
+
+- [ ] **5-Capital & Procedural Block-Template Overhaul + Randomized Multi-Location Visual QA Sweep**: Compose all 5 capitals and procedural settlements from reusable, road-aligned enclosed architectural block templates (sanctuary precincts, residential courtyard compounds, commercial frontage rows, farmstead clusters, lair camps), and verify via closed-loop independent Visual QA subagent sweeps across randomized multi-location viewpoints (capitals, districts, towns, villages, roads, biomes) before user delivery.
+- [ ] **Cloud Whiteboard Harvest (`I6-W07`/`I6-W08` + Latest)**: Harvest, validate, and integrate completed cloud whiteboard batches (`I6-W07`, `I6-W08`, and latest deliveries across `MAT-G01` garnishes, `COMMON-01..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams) into canonical catalog pools, runtime packs, and vessel recipes.
+
 ### Next Gameplay & World Life Extensions (Hooked onto Live Spines)
 
 - [ ] **NPC Profession Overlays & Stat Profiles**: Populate gameplay equipment overlays and stat tables on top of the reserved `profession_overlays` and `stat_profiles` slots in `data/characters/npc_demographic_rules.v1.json` and `NpcPopulationRegistry`.
 - [ ] **Hostile Humanoid & Monster Variants**: Wire the reserved `hostile_mob_profiles` slot into camp/lair encounters (`CampLair` enclosures + `SeedNpcEcologyRuntime` collective camp AI).
-- [ ] **Cloud Asset Harvest Integration**: Integrate completed cloud whiteboard batches (`MAT-G01` garnishes, `COMMON-01..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams) into catalog pools and vessel recipes.
 
 ---
 
@@ -100,4 +104,5 @@ Run before integrating any stage or cross-engine milestone into `main`:
 - [x] Live SceneTree census via `godot --headless` running `headless_spine_census.gd` (46/46, `orphan_delta=0`)
 - [x] Headless solo boot and frame-budget gate via `godot --headless` running `headless_boot_perf_budget.gd` (58/58, `interactive_ms=3404.8`, `orphan_delta=0`)
 - [x] `cargo test --workspace` (1088 passed, 0 failed, 0 warnings)
+- [ ] Closed-loop independent Visual QA subagent review across randomized multi-location viewpoints (capitals, districts, towns, villages, roads, biomes)
 - [ ] RTX 4060 desktop capture verification (1080p/1440p 60+ FPS, VRAM within 8 GB budget, native GPU desktop pass)
