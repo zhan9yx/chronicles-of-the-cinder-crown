@@ -296,3 +296,81 @@ static func owner_of(spatial_domain: StringName, relief_v5_active: bool, layer: 
 			return &"seed_city_dresser"
 		return &"seed_micro_landscape_runtime"
 	return &""
+
+
+## Pure, deterministic Zone-Aware Botanical Intention Mask.
+## Expresses ecological & urbanistic botanical intent rather than crude binary
+## "none in towns / everywhere in wilds" suppression:
+##   - `active_roadway` / `market_plaza` -> `0.0` (zero weeds poking through cobblestones)
+##   - `urban_courtyard_park` / `sanctuary_garden` -> curated ornamental canopy/hedges/beds,
+##     minimal wild weeds (`canopy ~0.45`, `understory ~0.55`, `wild_weeds 0.05`)
+##   - `village_fringe_ruin` -> transitional hedgerows, climbing shrubs & meadow flowers (~0.65)
+##   - `wilderness_core` -> full biome-scaled multi-tier density (`1.0` lush, `0.35` arid/volcanic)
+static func botanical_density_multiplier(
+	ecological_niche: StringName,
+	biome: StringName,
+	layer: StringName = &"canopy"
+) -> float:
+	var niche: String = String(ecological_niche).strip_edges().to_lower()
+	var norm_bio: String = _normalize_biome(biome)
+	var lyr: String = String(layer).strip_edges().to_lower()
+
+	# 1. Active cobblestone roadways & market plazas: strictly zero spontaneous flora
+	if niche in ["active_roadway", "roadway", "carriageway", "market_plaza", "plaza", "cobble_plaza"]:
+		return 0.0
+
+	var is_arid_or_volcanic: bool = norm_bio in ["terracotta_canyon", "basalt_gorge"]
+	var is_alpine: bool = norm_bio == "alpine_snowpeak"
+	var is_steppe_or_coast: bool = norm_bio in ["highland_steppe", "coastal_bay"]
+
+	# 2. Urban courtyard parks & sanctuary gardens: curated irrigated ornamental planting
+	if niche in ["urban_courtyard_park", "sanctuary_garden", "urban_garden", "urban_park", "courtyard_garden"]:
+		if lyr in ["wild_weeds", "weeds", "weed"]:
+			return 0.05
+		var park_bio_scale: float = 0.80 if is_arid_or_volcanic else (0.88 if is_alpine else (0.94 if is_steppe_or_coast else 1.0))
+		var sanctuary_boost: float = 1.08 if niche == "sanctuary_garden" else 1.0
+		var base_val: float = 0.45
+		if lyr in ["understory", "shrub", "hedge", "hedgerow"]:
+			base_val = 0.55
+		elif lyr in ["groundcover", "flowerbed", "ornamental", "grass"]:
+			base_val = 0.42
+		elif lyr in ["canopy", "tree", "urban", "habitat_canopy", ""]:
+			base_val = 0.45
+		return clampf(base_val * park_bio_scale * sanctuary_boost, 0.0, 1.0)
+
+	# 3. Village fringes, rural lanes & ruin margins: transitional hedgerows & wildflowers
+	if niche in ["village_fringe_ruin", "village_fringe", "rural_fringe", "ruin_overgrowth", "town_outskirts"]:
+		var fringe_bio_scale: float = 0.55 if is_arid_or_volcanic else (0.74 if is_alpine else (0.86 if is_steppe_or_coast else 1.0))
+		var base_fringe: float = 0.65
+		if lyr in ["understory", "shrub", "hedge", "hedgerow"]:
+			base_fringe = 0.68
+		elif lyr in ["canopy", "tree", "habitat_canopy"]:
+			base_fringe = 0.62
+		elif lyr in ["wild_weeds", "weeds", "groundcover", "agrarian", ""]:
+			base_fringe = 0.65
+		return clampf(base_fringe * fringe_bio_scale, 0.0, 1.0)
+
+	# 4. Wilderness core (default): full biome-scaled multi-tier natural density
+	if is_arid_or_volcanic:
+		return 0.35
+	if is_alpine:
+		return 0.62
+	if is_steppe_or_coast:
+		return 0.82
+	return 1.0
+
+
+## Classifies a spatial sample into its canonical botanical ecological niche.
+static func classify_ecological_niche(
+	in_active_road_or_plaza: bool,
+	in_urban_courtyard_or_sanctuary: bool,
+	town_distance_m: float,
+	is_ruin: bool = false
+) -> StringName:
+	if in_active_road_or_plaza:
+		return &"active_roadway"
+	if in_urban_courtyard_or_sanctuary:
+		return &"urban_courtyard_park"
+	if is_ruin or (town_distance_m >= 0.0 and town_distance_m < 85.0):
+		return &"village_fringe_ruin"
+	return &"wilderness_core"

@@ -240,8 +240,269 @@ static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> A
 
 
 const SECONDARY_TOWNS_CONFIG_PATH := "res://data/regional_towns/secondary_towns_v1.json"
+const FULL_CATALOG_REGISTRY_PATH := "res://data/full_catalog_registry.json"
 static var _secondary_towns_loaded: bool = false
 static var _secondary_towns_cache: Dictionary = {}
+static var _catalog_bounds_loaded: bool = false
+static var _catalog_bounds_cache: Dictionary = {}
+
+
+static func _ensure_catalog_bounds_cache() -> void:
+	if _catalog_bounds_loaded:
+		return
+	_catalog_bounds_loaded = true
+	_catalog_bounds_cache = {}
+	if not FileAccess.file_exists(FULL_CATALOG_REGISTRY_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FULL_CATALOG_REGISTRY_PATH))
+	if parsed is Dictionary:
+		for row_v: Variant in ((parsed as Dictionary).get("entries", []) as Array):
+			if not (row_v is Dictionary):
+				continue
+			var row: Dictionary = row_v as Dictionary
+			var eid: String = str(row.get("id", "")).strip_edges()
+			var b: Variant = row.get("boundsM", null)
+			if not eid.is_empty() and b is Array and (b as Array).size() >= 3:
+				var ba: Array = b as Array
+				_catalog_bounds_cache[eid] = Vector3(float(ba[0]), float(ba[1]), float(ba[2]))
+
+
+static func asset_bounds_m(entry_id: String) -> Vector3:
+	_ensure_catalog_bounds_cache()
+	if _catalog_bounds_cache.has(entry_id):
+		return _catalog_bounds_cache[entry_id] as Vector3
+	return Vector3.ZERO
+
+
+static func asset_height_m(entry_id: String) -> float:
+	var b: Vector3 = asset_bounds_m(entry_id)
+	return b.y if b.y > 0.0 else 0.0
+
+
+## Spec-First Settlement Scale Contract matching Rust `SettlementScaleSpec`:
+## defines height caps, story caps, road width, style family, and enclosure style
+## across `camp_lair`, `hamlet`, `village`, `market_town`, `fortified_town`, and `capital_district`.
+static func settlement_scale_spec(
+	scale_tier: StringName,
+	biome: String = "wildflower_meadow"
+) -> Dictionary:
+	var tier_s: String = String(scale_tier).strip_edges().to_lower()
+	var style_family: String = "meadow_rural_half_timber"
+	match biome:
+		"coastal_bay":
+			style_family = "maritime_timber_stone"
+		"whispering_forest":
+			style_family = "sylvan_half_timber"
+		"highland_steppe":
+			style_family = "steppe_hearth_timber"
+		"alpine_snowpeak":
+			style_family = "alpine_larch_masonry"
+		"terracotta_canyon":
+			style_family = "canyon_adobe_terracotta"
+		"marsh_fen":
+			style_family = "fenland_stilt_slate"
+		"basalt_gorge":
+			style_family = "basalt_forge_stone"
+		_:
+			style_family = "meadow_rural_half_timber"
+
+	match tier_s:
+		"camp_lair", "camp":
+			return {
+				"scale_tier": &"camp_lair",
+				"max_building_height_m": 6.5,
+				"max_stories": 1,
+				"road_width_m": 2.4,
+				"style_family": style_family,
+				"enclosure_style": "palisade_totem_ring",
+			}
+		"hamlet", "post_station":
+			return {
+				"scale_tier": &"hamlet",
+				"max_building_height_m": 8.5,
+				"max_stories": 1,
+				"road_width_m": 4.2,
+				"style_family": style_family,
+				"enclosure_style": "split_rail_fence",
+			}
+		"village":
+			return {
+				"scale_tier": &"village",
+				"max_building_height_m": 10.5,
+				"max_stories": 2,
+				"road_width_m": 5.4,
+				"style_family": style_family,
+				"enclosure_style": "hedgerow_and_stone",
+			}
+		"market_town", "town":
+			return {
+				"scale_tier": &"market_town",
+				"max_building_height_m": 12.5,
+				"max_stories": 2,
+				"road_width_m": 6.4,
+				"style_family": style_family,
+				"enclosure_style": "low_stone_wall",
+			}
+		"fortified_town":
+			return {
+				"scale_tier": &"fortified_town",
+				"max_building_height_m": 15.0,
+				"max_stories": 3,
+				"road_width_m": 7.2,
+				"style_family": style_family,
+				"enclosure_style": "dressed_stone_curtain",
+			}
+		_:
+			return {
+				"scale_tier": &"capital_district",
+				"max_building_height_m": 48.0,
+				"max_stories": 5,
+				"road_width_m": 8.5,
+				"style_family": style_family,
+				"enclosure_style": "ashlar_precinct_wall",
+			}
+
+
+## Enforces Spec-First asset bounds (`boundsM.y <= spec.max_building_height_m`) and
+## tier/style coherence so rural hamlets, villages, and camps never spawn oversized
+## multi-story citadel watchtowers or urban tenements.
+static func resolve_scale_matched_building(
+	entry_id: String,
+	role: String,
+	scale_tier: StringName,
+	biome: String = "wildflower_meadow"
+) -> String:
+	var spec: Dictionary = settlement_scale_spec(scale_tier, biome)
+	var max_h: float = float(spec.get("max_building_height_m", 10.5))
+	var tier_sn: StringName = spec.get("scale_tier", &"village") as StringName
+	var cur_h: float = asset_height_m(entry_id)
+	var is_oversized_citadel_piece: bool = (
+		tier_sn in [&"camp_lair", &"hamlet", &"village"]
+		and (entry_id.contains("watchtower") or entry_id.contains("citadel") or entry_id.contains("spire"))
+	)
+	if not is_oversized_citadel_piece and cur_h > 0.0 and cur_h <= max_h:
+		return entry_id
+
+	var candidates: Array[String] = []
+	match tier_sn:
+		&"camp_lair":
+			candidates = [
+				"mc_wild_explorer_canvas_tent",
+				"c7_town_defense_palisade_t1",
+				"c8_str_fishmarket_boardwalk",
+			]
+		&"hamlet":
+			match role:
+				"watch", "civic":
+					candidates = ["c8_str_nightwatch_booth", "c7_town_quarry_t1", "c7_town_lumber_t1"]
+				"trade", "market":
+					candidates = ["c7_town_market_stalls_t1", "c6_homeland_dwarf_ore_market_stall", "c8_str_nightwatch_booth"]
+				"stable", "farmhouse":
+					candidates = ["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral", "c7_town_lumber_t1"]
+				_:
+					candidates = ["c1_rural_shanty_thatch_lean_to_hovel", "c6_homeland_orc_hide_yurt_lodge", "c1_rural_ruined_watchpost_charred_cottage"]
+		&"village":
+			match role:
+				"watch":
+					# Scale-appropriate rural timber/stone village hall / guard-inn (`<= 9.5m`)
+					candidates = ["c7_town_guild_t1", "c8_str_nightwatch_booth", "c6_guild_frontier_camp_cabin"]
+				"trade":
+					if biome == "terracotta_canyon" or biome == "basalt_gorge":
+						candidates = ["c6_homeland_dwarf_copperfurnace_smithy", "c9_blp_reopened_hearth_smithy", "c8_shop_brocade_tailor_atelier"]
+					elif biome == "whispering_forest":
+						candidates = ["c3_eb_bld_canopy_herb_tea_house", "c8_shop_brocade_tailor_atelier", "c6_homeland_human_wheat_market_pavilion"]
+					else:
+						candidates = ["c8_shop_brocade_tailor_atelier", "c9_blp_reopened_hearth_smithy", "c6_homeland_human_wheat_market_pavilion"]
+				"housing":
+					if biome == "alpine_snowpeak":
+						candidates = ["c6_guild_frontier_camp_cabin", "c1_rural_ironthorn_larch_snowroof_cabin", "c7_town_housing_cottage_t1"]
+					elif biome == "marsh_fen" or biome == "coastal_bay":
+						candidates = ["c1_rural_greyharbor_saltpan_fisher_cot", "c7_town_housing_cottage_t1"]
+					else:
+						candidates = ["c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1", "c1_rural_orchard_cider_courtyard_homestead"]
+				"farmhouse":
+					candidates = ["c7_town_granary_t1", "c1_rural_orchard_cider_courtyard_homestead", "c6_guild_homestead_timber_granary"]
+				"stable":
+					candidates = ["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral"]
+				_:
+					candidates = ["c7_town_civic_well_pavilion", "c7_town_guild_t1", "c7_town_housing_cottage_t1"]
+		_:
+			# MarketTown / FortifiedTown: keep within max_h while favoring cultural halls/watchhouses
+			match role:
+				"watch":
+					candidates = ["c7_town_defense_watchtower_t1", "c7_town_guild_t1", "c8_str_nightwatch_booth"]
+				"farmhouse":
+					candidates = ["c7_town_granary_t1", "c6_guild_homestead_timber_granary"]
+				_:
+					candidates = ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+
+	for cand: String in candidates:
+		var ch: float = asset_height_m(cand)
+		if ch > 0.0 and ch <= max_h:
+			return cand
+	return candidates[0] if not candidates.is_empty() else entry_id
+
+
+## Spec-First procedural Monster / Bandit `CampLair` ring generator:
+## central den / campfire hearth + radial inward-facing tent/den shelters + bounded
+## octagonal perimeter palisade/totem enclosure with a clean approach gateway.
+static func camp_lair_plan(
+	center: Vector2,
+	radius_m: float,
+	biome: String,
+	seed_value: int,
+	approach_yaw: float = 0.0
+) -> Dictionary:
+	var spec: Dictionary = settlement_scale_spec(&"camp_lair", biome)
+	var max_h: float = float(spec["max_building_height_m"])
+	var eff_r: float = clampf(radius_m, 22.0, 48.0)
+	var ring_r: float = clampf(eff_r * 0.68, 13.5, 22.0)
+	var tent_r: float = clampf(eff_r * 0.34, 7.8, 12.2)
+
+	var hearth_entry: String = "mc_wild_campfire_log_ring_kit"
+	var tent_entry: String = resolve_scale_matched_building("mc_wild_explorer_canvas_tent", "camp_tent", &"camp_lair", biome)
+	var palisade_entry: String = resolve_scale_matched_building("c7_town_defense_palisade_t1", "watch", &"camp_lair", biome)
+
+	var lots: Array[Dictionary] = []
+	var hearth_lot := _lot(hearth_entry, 0.0, 0.0, approach_yaw, "lair_hearth")
+	hearth_lot["point"] = center
+	lots.append(hearth_lot)
+
+	var shelter_count: int = 4 + (abs(seed_value) % 3)
+	for si: int in range(shelter_count):
+		var ang: float = approach_yaw + deg_to_rad(42.0 + float(si) * (276.0 / float(shelter_count)))
+		var pos: Vector2 = center + Vector2(cos(ang), sin(ang)) * tent_r
+		var inward_yaw: float = atan2(center.x - pos.x, center.y - pos.y)
+		var slot_lot := _lot(tent_entry, 0.0, 0.0, inward_yaw, "camp_tent")
+		slot_lot["point"] = pos
+		slot_lot["max_height_m"] = max_h
+		lots.append(slot_lot)
+
+	var enclosure_bounds: Array = []
+	var ring_sides: int = 8
+	for ri: int in range(ring_sides):
+		var deg_off: float = 22.5 + float(ri) * (360.0 / float(ring_sides))
+		var ang: float = approach_yaw + deg_to_rad(deg_off)
+		var vx: float = center.x + cos(ang) * ring_r
+		var vz: float = center.y + sin(ang) * ring_r
+		enclosure_bounds.append([snappedf(vx, 0.01), snappedf(vz, 0.01)])
+		# Leave approach gateway open along approach_yaw (ri == 0 / last edge)
+		if ri > 0 and ri < ring_sides - 1:
+			var seg_lot := _lot(palisade_entry, 0.0, 0.0, ang + PI * 0.5, "lair_palisade")
+			seg_lot["point"] = Vector2(vx, vz)
+			seg_lot["max_height_m"] = max_h
+			lots.append(seg_lot)
+
+	var gate_pos: Vector2 = center + Vector2(cos(approach_yaw), sin(approach_yaw)) * ring_r
+	return {
+		"scale_spec": spec,
+		"center": center,
+		"radius_m": eff_r,
+		"enclosure_radius_m": ring_r,
+		"enclosure_bounds": enclosure_bounds,
+		"gate_position": gate_pos,
+		"lots": lots,
+	}
 
 
 static func load_secondary_towns_config() -> Dictionary:
@@ -359,11 +620,14 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			"c6_homeland_human_postroad_stable",
 			"c9_blp_renewed_stone_watchtower",
 		]
+		var town_scale_spec: Dictionary = settlement_scale_spec(&"market_town", biome)
 		for bi: int in range(building_slots.size()):
-			var b_entry: String = str(roster[bi]) if bi < roster.size() else fallback_blds[bi]
 			var slot: Dictionary = building_slots[bi]
+			var slot_role: String = str(slot["role"])
+			var raw_entry: String = str(roster[bi]) if bi < roster.size() else fallback_blds[bi]
+			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, &"market_town", biome)
 			var lp: Vector2 = slot["pos"] as Vector2
-			lots.append(_lot(b_entry, lp.x, lp.y, float(slot["yaw"]), str(slot["role"])))
+			lots.append(_lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role))
 
 		# Structured Market Square / Town Commons side-plaza (all items tightly ON cobblestone apron!)
 		var well_id: String = str(ms_spec.get("well_asset_id", "c8_str_stepped_stone_well"))
@@ -457,7 +721,9 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 
 		# Ring 3: Working agricultural transition belt directly behind cottages
 		# (continuous connected paddock rails are built via WP-MOD-3B fence_span — ZERO gappy 2m fence props!)
-		var farm_entry: String = str(town_cfg.get("farmhouseAssetId", "c7_town_granary_t1"))
+		var farm_entry: String = resolve_scale_matched_building(
+			str(town_cfg.get("farmhouseAssetId", "c7_town_granary_t1")), "farmhouse", &"market_town", biome
+		)
 		lots.append(_lot(farm_entry, 1.0, 41.0, PI, "farmhouse"))
 		var pump_lot := _lot("c10_frm_castiron_lever_pump_well", -6.8, 39.5, PI, "farm")
 		pump_lot["dry_shell_only"] = true
@@ -484,6 +750,7 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		return {
 			"lots": lots,
 			"town_config": town_cfg,
+			"scale_spec": town_scale_spec,
 			"market_square_enabled": true,
 			"market_square_center": sq_world,
 			"market_square_radius_m": cobble_r,
@@ -517,23 +784,27 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		"highland_steppe":
 			trade = "c6_homeland_human_postroad_stable"
 	var is_caravan_pilot: bool = town and site_id == "town_caravan_crossing"
+	var pilot_scale_tier: StringName = &"village" if is_caravan_pilot else (&"market_town" if town else &"capital_district")
+	var pilot_scale_spec: Dictionary = settlement_scale_spec(pilot_scale_tier, biome)
 	var pilot_ms_spec: Dictionary = settlement_market_square(site, roads) if is_caravan_pilot else {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
-	var pilot_well := _lot("c7_town_civic_well_pavilion", 0.0, -14.5 if is_caravan_pilot else -14.0, 0.0, "civic")
+	var pilot_well_entry: String = resolve_scale_matched_building("c7_town_civic_well_pavilion", "civic", pilot_scale_tier, biome)
+	var pilot_well := _lot(pilot_well_entry, 0.0, -14.5 if is_caravan_pilot else -14.0, 0.0, "civic")
 	pilot_well["dry_shell_only"] = true
 	if is_caravan_pilot:
 		pilot_well["market_square_well"] = true
 		pilot_well["needs_adaptive_plinth"] = true
 	# Exact 9-building count preserved for town_caravan_crossing (8 here + 1 farmhouse below == 9!),
-	# tightened to 6-10m organic hamlet courtyard spacing with zero overlaps and zero road intrusions!
+	# enforced through Spec-First scale filtering (`village <= 10.5m`, watch/hall `<= 9.5m`)
+	# so NO oversized 14.25m citadel watchtower or 11-12m urban buildings intrude into a rural village!
 	var lots: Array[Dictionary] = [
 		pilot_well,
-		_lot("c7_town_market_stalls_t1", 0.0, 14.5 if is_caravan_pilot else 14.0, PI, "market"),
-		_lot(trade, -16.5 if is_caravan_pilot else -21.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "trade"),
-		_lot("c8_shop_redbrick_hearth_bakery", 17.0 if is_caravan_pilot else 21.0, 15.0 if is_caravan_pilot else 16.0, PI, "trade"),
-		_lot("c7_town_housing_rowhouse_t2", 17.5 if is_caravan_pilot else 22.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "housing"),
-		_lot(lodge, -17.0 if is_caravan_pilot else -22.0, 15.5 if is_caravan_pilot else 17.0, PI, "housing"),
-		_lot("c6_homeland_human_postroad_stable", -32.5 if is_caravan_pilot else -43.0, -15.0, 0.0, "stable"),
-		_lot("c9_blp_renewed_stone_watchtower", 32.5 if is_caravan_pilot else 44.0, 16.0 if is_caravan_pilot else 19.0, PI, "watch"),
+		_lot(resolve_scale_matched_building("c7_town_market_stalls_t1", "market", pilot_scale_tier, biome), 0.0, 14.5 if is_caravan_pilot else 14.0, PI, "market"),
+		_lot(resolve_scale_matched_building(trade, "trade", pilot_scale_tier, biome), -16.5 if is_caravan_pilot else -21.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "trade"),
+		_lot(resolve_scale_matched_building("c8_shop_redbrick_hearth_bakery", "trade", pilot_scale_tier, biome), 17.0 if is_caravan_pilot else 21.0, 15.0 if is_caravan_pilot else 16.0, PI, "trade"),
+		_lot(resolve_scale_matched_building("c7_town_housing_rowhouse_t2", "housing", pilot_scale_tier, biome), 17.5 if is_caravan_pilot else 22.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "housing"),
+		_lot(resolve_scale_matched_building(lodge, "housing", pilot_scale_tier, biome), -17.0 if is_caravan_pilot else -22.0, 15.5 if is_caravan_pilot else 17.0, PI, "housing"),
+		_lot(resolve_scale_matched_building("c6_homeland_human_postroad_stable", "stable", pilot_scale_tier, biome), -32.5 if is_caravan_pilot else -43.0, -15.0, 0.0, "stable"),
+		_lot(resolve_scale_matched_building("c9_blp_renewed_stone_watchtower", "watch", pilot_scale_tier, biome), 32.5 if is_caravan_pilot else 44.0, 16.0 if is_caravan_pilot else 19.0, PI, "watch"),
 	]
 	if is_caravan_pilot:
 		# Ring 1 Market Courtyard Hub: ALL stalls, handcart, benches, lamps, noticeboard & crates
@@ -596,7 +867,9 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				lots.append(_lot("c7_town_housing_rowhouse_t2", side * (39 + i * 18), -95, 0, "housing"))
 	# Ring 3: Farmstead & working agricultural belt behind cottages.
 	# Continuous connected WP-MOD-3B paddock rails replace legacy disconnected 2m fence segments!
-	lots.append(_lot("c9_blp_windmill_granary_estate" if orchard else lodge, 0.0, 44.5 if is_caravan_pilot else 53.0, PI, "farmhouse"))
+	var pilot_farm_raw: String = "c9_blp_windmill_granary_estate" if orchard else lodge
+	var pilot_farm_entry: String = resolve_scale_matched_building(pilot_farm_raw, "farmhouse", pilot_scale_tier, biome)
+	lots.append(_lot(pilot_farm_entry, 0.0, 44.5 if is_caravan_pilot else 53.0, PI, "farmhouse"))
 	var pilot_pump := _lot("c10_frm_castiron_lever_pump_well", -9.5 if is_caravan_pilot else 6.0, 39.5 if is_caravan_pilot else 36.0, PI, "farm")
 	pilot_pump["dry_shell_only"] = true
 	lots.append(pilot_pump)
@@ -653,6 +926,7 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 	return {
 		"lots": lots,
 		"town_config": town_cfg,
+		"scale_spec": pilot_scale_spec,
 		"market_square_enabled": bool(pilot_ms_spec.get("enabled", false)),
 		"market_square_center": pilot_ms_spec.get("center", Vector2.INF),
 		"market_square_radius_m": float(pilot_ms_spec.get("radius_m", 0.0)),

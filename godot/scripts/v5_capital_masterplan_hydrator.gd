@@ -3849,17 +3849,7 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictio
 			if e2.distance_to(c_xz) <= r_outer_plaza + 8.0:
 				plaza_obstacles.append({"xz": e2, "r": 2.6})
 
-		var entry_angles: Array[float] = []
-		for seg: Dictionary in (clearance_idx.get("road_segs", []) as Array):
-			var sa: Vector3 = seg["a"] as Vector3
-			var sb: Vector3 = seg["b"] as Vector3
-			if absf(sa.y - center.y) > 2.5 and absf(sb.y - center.y) > 2.5:
-				continue
-			for ep: Vector3 in [sa, sb]:
-				var rel := Vector2(ep.x - center.x, ep.z - center.z)
-				var d_ep: float = rel.length()
-				if d_ep >= r_outer_plaza * 0.55 and d_ep <= r_outer_plaza + 12.0:
-					entry_angles.append(atan2(rel.y, rel.x))
+		var entry_angles: Array[float] = StreetReliefBuilder.collect_plaza_road_entry_angles(center, r_outer_plaza, clearance_idx)
 		for cam_it: Dictionary in (clearance_idx.get("cameras", []) as Array):
 			var eye: Vector3 = cam_it["eye"] as Vector3
 			if absf(float(cam_it["pave_y"]) - center.y) <= 2.5:
@@ -6476,7 +6466,8 @@ func _build_capital_precincts_and_terrace_infill(
 			continue
 		var r: Dictionary = r_raw as Dictionary
 		var cs: Dictionary = r.get("crossSection", {}) as Dictionary
-		var hw: float = float(cs.get("carriagewayWidthM", 6.0)) * 0.5 + float(cs.get("gutterWidthM", 0.0)) + float(cs.get("curbWidthM", 0.0))
+		var hs: Dictionary = StreetReliefBuilder.resolve_human_scale_cross_section(r, cs)
+		var hw: float = float(hs["k_out"])
 		var pts: Array = r.get("centerlineXYZ", []) as Array
 		var rid: String = str(r.get("id", ""))
 		for k: int in range(pts.size() - 1):
@@ -6616,9 +6607,41 @@ func _build_capital_precincts_and_terrace_infill(
 	)
 
 	var road_verge_cnt: int = 0
+	var oriented_compound_map: Dictionary = {}
+	var oriented_compound_order: Array[String] = []
 	for ip: Dictionary in infill_placements:
-		if str(ip.get("anchor_kind", "")) == "road_verge":
+		var ak: String = str(ip.get("anchor_kind", ""))
+		if ak == "road_verge":
 			road_verge_cnt += 1
+		elif ak == "oriented_compound":
+			var ocid: String = str(ip.get("compound_id", ""))
+			if not ocid.is_empty():
+				if not oriented_compound_map.has(ocid):
+					oriented_compound_order.append(ocid)
+					oriented_compound_map[ocid] = {
+						"compound_id": ocid,
+						"compound_type": str(ip.get("compound_type", "residential_compound")),
+						"district_id": str(ip.get("district_id", "")),
+						"tier_class": str(ip.get("tier_class", "")),
+						"aligned_road_id": str(ip.get("aligned_road_id", "")),
+						"road_tangent_xz": ip.get("road_tangent_xz", [1.0, 0.0]),
+						"max_angle_error_deg": 0.0,
+						"enclosure_bounds_xz": ip.get("enclosure_bounds_xz", []),
+						"placement_count": 0,
+						"wall_count": 0,
+						"wing_count": 0,
+					}
+				var rec_oc: Dictionary = oriented_compound_map[ocid] as Dictionary
+				rec_oc["placement_count"] = int(rec_oc["placement_count"]) + 1
+				rec_oc["max_angle_error_deg"] = maxf(float(rec_oc["max_angle_error_deg"]), float(ip.get("angle_error_deg", 0.0)))
+				var r_s: String = str(ip.get("role", ""))
+				if r_s.contains("wall") or r_s.contains("pier"):
+					rec_oc["wall_count"] = int(rec_oc["wall_count"]) + 1
+				elif r_s.contains("rowhouse") or r_s.contains("wing") or r_s.contains("pavilion"):
+					rec_oc["wing_count"] = int(rec_oc["wing_count"]) + 1
+	var oriented_compounds_list: Array[Dictionary] = []
+	for ocid: String in oriented_compound_order:
+		oriented_compounds_list.append(oriented_compound_map[ocid] as Dictionary)
 
 	var coverage: Dictionary = TerracePlan.measure_terrace_coverage(
 		terrace_bands,
@@ -6644,10 +6667,13 @@ func _build_capital_precincts_and_terrace_infill(
 		"total_placements": int(infill_mount.get("instances", 0)),
 		"multimesh_batches": int(infill_mount.get("multimesh_batches", 0)),
 		"road_verge_count": road_verge_cnt,
+		"oriented_compound_count": oriented_compounds_list.size(),
+		"oriented_compounds": oriented_compounds_list,
 		"coverage": coverage,
 	}
 	compound_root.set_meta("precinct_compounds", comp_summary)
 	infill_root.set_meta("terrace_infill", infill_summary)
+	infill_root.set_meta("oriented_compounds", oriented_compounds_list)
 	return {
 		"precinct_compounds": comp_summary,
 		"terrace_infill": infill_summary,

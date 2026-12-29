@@ -19,6 +19,7 @@ const MeshUploader = preload("res://scripts/terrain_services/terrain_mesh_upload
 const TerracePlan = preload("res://scripts/seed_terrace_plan.gd")
 const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
 const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
+const FloraPolicy = preload("res://scripts/seed_flora_policy.gd")
 const ROAD_SHADER = preload("res://shaders/capital_cobble_relief.gdshader")
 signal terrain_exclusions_changed(source_id: String, records: Array)
 
@@ -1066,6 +1067,11 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 	var biome: String = str(detail.get("biome_id", "wildflower_meadow"))
 	var center := Vector2(float(detail.get("x", 0.0)), float(detail.get("z", 0.0)))
 	var layout: Dictionary = detail.get("layout", {}) as Dictionary
+	var scale_spec_v: Variant = layout.get("scale_spec", {})
+	var scale_spec_d: Dictionary = scale_spec_v as Dictionary if (scale_spec_v is Dictionary) else {}
+	var proc_scale_tier: StringName = StringName(str(scale_spec_d.get("scale_tier",
+		"camp_lair" if tier == "camp" else ("hamlet" if tier == "post_station" else "village")
+	)))
 	var lots: Array[Dictionary] = []
 	var cottage_entry := "c7_town_housing_cottage_t1"
 	var lodge_entry := "c6_homeland_human_birch_farmhouse"
@@ -1155,10 +1161,29 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 		elif ci == 1:
 			entry = "c7_town_granary_t1"
 			role = "farmhouse"
+		entry = Plan.resolve_scale_matched_building(entry, role, proc_scale_tier, biome)
 		if _near_road(pt, _half_bounds(entry).length() + 0.6):
 			continue
 		lots.append({"entry": entry, "point": pt, "yaw": yaw, "role": role,
 			"reservation_id": "%s/plot_%d" % [sid, ci]})
+	if tier == "camp":
+		var enc_arr: Array = layout.get("enclosures", []) as Array
+		for enc_v: Variant in enc_arr:
+			if not (enc_v is Dictionary):
+				continue
+			var enc_d: Dictionary = enc_v as Dictionary
+			if str(enc_d.get("kind", "")) != "camp_lair_ring":
+				continue
+			var verts: Array = enc_d.get("vertices", []) as Array
+			var pal_entry: String = Plan.resolve_scale_matched_building("c7_town_defense_palisade_t1", "watch", &"camp_lair", biome)
+			for vi: int in range(1, maxi(1, verts.size() - 1)):
+				var vp: Array = verts[vi] as Array
+				if vp.size() >= 2:
+					var p2 := Vector2(float(vp[0]), float(vp[1]))
+					if not _near_road(p2, _half_bounds(pal_entry).length() + 0.5):
+						var tang_yaw: float = atan2(p2.y - center.y, p2.x - center.x) + PI * 0.5
+						lots.append({"entry": pal_entry, "point": p2, "yaw": tang_yaw, "role": "farm",
+							"reservation_id": "%s/lair_ring_%d" % [sid, vi]})
 	var stalls: Array = layout.get("stalls", []) as Array
 	for si: int in range(mini(stalls.size(), 3)):
 		var st: Dictionary = stalls[si] as Dictionary
@@ -5419,14 +5444,19 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 	]
 	var is_caravan: bool = site_id == "town_caravan_crossing"
 	var culvert_world: Vector2 = center + Vector2(13.5, 42.0).rotated(axis_ang)
+	var site_biome_sn := StringName(str(site.get("biome_id", site.get("biome", town_cfg.get("biome", "wildflower_meadow")))))
+	var roadway_mask: float = FloraPolicy.botanical_density_multiplier(&"active_roadway", site_biome_sn, &"canopy")
+	var plaza_mask: float = FloraPolicy.botanical_density_multiplier(&"market_plaza", site_biome_sn, &"canopy")
+	var fringe_tree_mult: float = FloraPolicy.botanical_density_multiplier(&"village_fringe_ruin", site_biome_sn, &"canopy")
+	var fringe_shrub_mult: float = FloraPolicy.botanical_density_multiplier(&"village_fringe_ruin", site_biome_sn, &"understory")
 
 	var is_spot_clear := func(pt: Vector2, is_tree: bool) -> bool:
 		if not _outside.call(pt):
 			return false
 		var road_buf: float = 5.8 if is_tree else 4.2
-		if _near_road(pt, road_buf):
+		if roadway_mask <= 0.0 and _near_road(pt, road_buf):
 			return false
-		if sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_r + (5.2 if is_tree else 3.4):
+		if plaza_mask <= 0.0 and sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_r + (5.2 if is_tree else 3.4):
 			return false
 		if is_caravan and pt.distance_to(culvert_world) < 6.5:
 			return false
@@ -5467,11 +5497,12 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 	var phase: float = float(town_h & 0x3ff) * 0.00614
 
 	# 1. Lush clustered village-framing woodland backdrop trees (outer r=38..76m + intimate shade r=26..38m)
-	if not tree_pool.is_empty():
-		const TREE_SLOTS: int = 58
-		for ti: int in range(TREE_SLOTS):
+	# Modulated by Zone-Aware Botanical Intention Mask (`village_fringe_ruin`) per biome!
+	if not tree_pool.is_empty() and fringe_tree_mult > 0.0:
+		var tree_slots: int = clampi(int(round(58.0 * clampf(fringe_tree_mult / 0.62, 0.78, 1.12))), 46, 64)
+		for ti: int in range(tree_slots):
 			var h: int = _hash_i32(ti, town_h, 0x62a9)
-			var ang: float = (float(ti) / float(TREE_SLOTS)) * TAU + (float((h >> 3) % 100) * 0.0008 - 0.04)
+			var ang: float = (float(ti) / float(tree_slots)) * TAU + (float((h >> 3) % 100) * 0.0008 - 0.04)
 			var grove_wave: float = 0.5 + 0.5 * sin(ang * 3.0 + phase)
 			var is_inner_shade: bool = (ti % 7 == 0)
 			var rad: float
@@ -5504,9 +5535,9 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 			(species_xforms[tid]["xforms"] as Array[Transform3D]).append(xf)
 
 	# 2. Dense hedgerow shrubs & mossy woodland boulders tucked beneath the backdrop trees & orchard edges
-	if not shrub_pool.is_empty():
-		const SHRUB_SLOTS: int = 44
-		for si: int in range(SHRUB_SLOTS):
+	if not shrub_pool.is_empty() and fringe_shrub_mult > 0.0:
+		var shrub_slots: int = clampi(int(round(44.0 * clampf(fringe_shrub_mult / 0.68, 0.85, 1.12))), 38, 50)
+		for si: int in range(shrub_slots):
 			var h: int = _hash_i32(si, town_h ^ 0x19d3, 0x41c7)
 			var pt: Vector2
 			if si < placed_trees.size():
@@ -5515,7 +5546,7 @@ func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_gro
 				var sang: float = float((h >> 4) % 360) * PI / 180.0
 				pt = base_t + Vector2(cos(sang), sin(sang)) * (2.6 + float((h >> 10) % 24) * 0.1)
 			else:
-				var ang: float = (float(si) / float(SHRUB_SLOTS)) * TAU + float((h >> 3) % 60) * 0.002
+				var ang: float = (float(si) / float(shrub_slots)) * TAU + float((h >> 3) % 60) * 0.002
 				var rad: float = 34.0 + float((h >> 8) % 380) * 0.1
 				pt = center + Vector2(cos(ang), sin(ang)) * rad
 			if not is_spot_clear.call(pt, false):

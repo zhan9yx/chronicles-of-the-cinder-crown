@@ -136,6 +136,23 @@ const _ECOTONE_BIOME_ALIASES: Dictionary = {
 static var _static_atlas_loaded: bool = false
 static var _static_atlas: Dictionary = {}
 static var _probe_points_cache: Dictionary = {}
+static var _flora_policy_script: Script = null
+
+
+static func _get_flora_policy() -> Script:
+	if _flora_policy_script == null:
+		_flora_policy_script = ResourceLoader.load("res://scripts/seed_flora_policy.gd") as Script
+	return _flora_policy_script
+
+
+static func _dominant_biome_from_weights(weights: PackedFloat32Array) -> StringName:
+	var best_i: int = 6
+	var best_w: float = -1.0
+	for i: int in range(mini(weights.size(), BIOMES.size())):
+		if weights[i] > best_w:
+			best_w = weights[i]
+			best_i = i
+	return StringName(BIOMES[best_i])
 
 var _atlas: Dictionary
 var _seed_value: int
@@ -241,7 +258,13 @@ func weights_at(point: Vector2) -> PackedFloat32Array:
 	return weights
 
 
-func density(point: Vector2, tall: bool, weights: PackedFloat32Array, town_distance: float) -> float:
+func density(
+	point: Vector2,
+	tall: bool,
+	weights: PackedFloat32Array,
+	town_distance: float,
+	ecological_niche: StringName = &""
+) -> float:
 	var rate := 0.0
 	var rates: Array = CANOPY_DENSITY if tall else UNDERSTORY_DENSITY
 	for i in weights.size():
@@ -252,7 +275,32 @@ func density(point: Vector2, tall: bool, weights: PackedFloat32Array, town_dista
 		rate = rate * lerpf(0.14, 1.62, grove) + 0.14 * town_edge * grove
 	else:
 		rate *= lerpf(0.62, 1.25, 1.0 - grove)
+	if not String(ecological_niche).is_empty():
+		var fp: Script = _get_flora_policy()
+		if fp != null:
+			var dom_bio: StringName = _dominant_biome_from_weights(weights)
+			var lyr: StringName = &"canopy" if tall else &"understory"
+			var mult: float = float(fp.call("botanical_density_multiplier", ecological_niche, dom_bio, lyr))
+			rate *= mult
 	return clampf(rate, 0.0, 0.91)
+
+
+func density_for_niche(
+	point: Vector2,
+	layer: StringName,
+	weights: PackedFloat32Array,
+	town_distance: float,
+	ecological_niche: StringName
+) -> float:
+	var lyr_s: String = String(layer).strip_edges().to_lower()
+	var is_tall: bool = lyr_s in ["canopy", "tree", "urban", "habitat_canopy"]
+	var base_rate: float = density(point, is_tall, weights, town_distance, &"")
+	var fp: Script = _get_flora_policy()
+	if fp == null:
+		return base_rate
+	var dom_bio: StringName = _dominant_biome_from_weights(weights)
+	var mult: float = float(fp.call("botanical_density_multiplier", ecological_niche, dom_bio, layer))
+	return clampf(base_rate * mult, 0.0, 0.91)
 
 
 func biome_at(weights: PackedFloat32Array, roll: float) -> String:

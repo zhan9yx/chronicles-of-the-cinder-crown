@@ -84,6 +84,11 @@ const PLAZA_GUTTER_OUT_R_M: float = 4.82
 const PLAZA_RADIAL_RIB_HEIGHT_M: float = 0.032
 const PLAZA_DAIS_STEP1_Y_M: float = 0.125
 const PLAZA_DAIS_STEP2_Y_M: float = 0.245
+const PLAZA_CLIP_RIM_PAD_M: float = 0.015
+const PLAZA_THROAT_BLEND_M: float = 2.60
+const PLAZA_THROAT_FLARE_M: float = 1.65
+const HUMAN_SCALE_CEREMONIAL_CW_MAX_M: float = 6.8
+const HUMAN_SCALE_STANDARD_CW_MAX_M: float = 6.2
 
 # Wave 6 Visual Polish #5: Harbour Quays, Timber Fender Pilings, Mooring Bollards & Stair/Bridge Parapets
 const QUAY_COPING_HEIGHT_M: float = 0.18
@@ -165,6 +170,8 @@ static func empty_metrics() -> Dictionary:
 		"parapet_capstone_count": 0,
 		"scupper_notch_count": 0,
 		"wheel_guard_plinth_count": 0,
+		"plaza_clipped_quads": 0,
+		"plaza_throat_fillets": 0,
 		"relief_triangles": 0,
 	}
 
@@ -198,6 +205,8 @@ static func merge_metrics(dst: Dictionary, src: Dictionary) -> void:
 		"parapet_capstone_count",
 		"scupper_notch_count",
 		"wheel_guard_plinth_count",
+		"plaza_clipped_quads",
+		"plaza_throat_fillets",
 		"relief_triangles",
 	]:
 		dst[k] = int(dst.get(k, 0)) + int(src.get(k, 0))
@@ -667,9 +676,10 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 		var r: Dictionary = r_raw as Dictionary
 		var rid: String = str(r.get("id", ""))
 		var cs: Dictionary = r.get("crossSection", {}) as Dictionary
-		var hw: float = maxf(float(cs.get("carriagewayWidthM", 6.4)), 2.0) * 0.5
-		var gw: float = maxf(float(cs.get("gutterWidthM", 0.4)), 0.0)
-		var kw: float = maxf(float(cs.get("curbWidthM", 0.3)), 0.0)
+		var hs: Dictionary = resolve_human_scale_cross_section(r, cs)
+		var hw: float = float(hs["hw"])
+		var gw: float = float(hs["gw"])
+		var kw: float = float(hs["kw"])
 		var pts: Array = r.get("centerlineXYZ", []) as Array
 		for i: int in range(pts.size() - 1):
 			var pa: Array = pts[i] as Array
@@ -681,8 +691,10 @@ static func build_clearance_index(masterplan: Dictionary) -> Dictionary:
 				"a": va,
 				"b": vb,
 				"hw": hw,
-				"g_out": hw + gw,
-				"k_out": hw + gw + kw,
+				"g_out": float(hs["g_out"]),
+				"k_out": float(hs["k_out"]),
+				"s_out": float(hs["s_out"]),
+				"f_out": float(hs["f_out"]),
 				"sloped": absf(vb.y - va.y) > 0.25,
 			})
 
@@ -897,6 +909,8 @@ static func eval_terrace_point_y(
 		if wx < float(dep["min_x"]) or wx > float(dep["max_x"]) or wz < float(dep["min_z"]) or wz > float(dep["max_z"]):
 			continue
 		if str(dep["kind"]) == "road":
+			if point_in_any_plaza(Vector3(wx, datum_y, wz), clearance_idx, -0.05):
+				continue
 			var a: Vector3 = dep["a"] as Vector3
 			var b: Vector3 = dep["b"] as Vector3
 			var hit: Dictionary = _point_dist_to_seg_xz(p2, Vector2(a.x, a.z), Vector2(b.x, b.z))
@@ -2285,6 +2299,485 @@ static func _emit_grand_stair_and_bridge_parapets(
 
 
 # ============================================================================
+# Human-Scale Cross-Section & Exact Road-vs-Circular-Plaza Clipping Helpers
+# ============================================================================
+
+## Tightens overly broad airport-runway carriageways (e.g. 9.0-10.6m slabs) down to
+## human-scale stone carriageways (<= 6.8m ceremonial / <= 6.2m standard) while
+## reallocating the exact freed half-width into wider raised pedestrian sidewalks
+## so total road footprint `f_out` remains invariant with zero wall/building gaps.
+static func resolve_human_scale_cross_section(r: Dictionary, cs: Dictionary) -> Dictionary:
+	var kind: String = str(r.get("kind", "commercial_street"))
+	var is_ceremonial: bool = bool(r.get("isCeremonialAxis", false))
+	var raw_cw: float = maxf(float(cs.get("carriagewayWidthM", 6.4)), 2.0)
+	var gw: float = maxf(float(cs.get("gutterWidthM", 0.4)), 0.0)
+	var kw: float = maxf(float(cs.get("curbWidthM", 0.3)), 0.0)
+	var raw_sw: float = maxf(float(cs.get("sidewalkWidthM", 1.4)), 0.0)
+	var fw: float = maxf(float(cs.get("frontageApronWidthM", 0.0)), 0.0)
+
+	var eff_cw: float = raw_cw
+	var eff_sw: float = raw_sw
+	if kind != "grand_stair_spine":
+		var cap_cw: float = HUMAN_SCALE_CEREMONIAL_CW_MAX_M if is_ceremonial else HUMAN_SCALE_STANDARD_CW_MAX_M
+		if raw_cw > cap_cw:
+			var freed_half: float = (raw_cw - cap_cw) * 0.5
+			eff_cw = cap_cw
+			eff_sw = raw_sw + freed_half
+
+	var hw: float = eff_cw * 0.5
+	var g_out: float = hw + gw
+	var k_out: float = g_out + kw
+	var s_out: float = k_out + eff_sw
+	var f_out: float = s_out + fw
+	return {
+		"cw": eff_cw,
+		"raw_cw": raw_cw,
+		"gw": gw,
+		"kw": kw,
+		"sw": eff_sw,
+		"raw_sw": raw_sw,
+		"fw": fw,
+		"hw": hw,
+		"g_out": g_out,
+		"k_out": k_out,
+		"s_out": s_out,
+		"f_out": f_out,
+	}
+
+
+static func _find_relevant_plazas_for_segment(
+	p_a: Vector3,
+	p_b: Vector3,
+	half_total: float,
+	clearance_idx: Dictionary
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var a2 := Vector2(p_a.x, p_a.z)
+	var b2 := Vector2(p_b.x, p_b.z)
+	for pl: Dictionary in (clearance_idx.get("plazas", []) as Array):
+		var c: Vector3 = pl["center"] as Vector3
+		if minf(absf(p_a.y - c.y), absf(p_b.y - c.y)) > 2.4:
+			continue
+		var r_out: float = float(pl["r_out"])
+		var hit: Dictionary = _point_dist_to_seg_xz(Vector2(c.x, c.z), a2, b2)
+		if float(hit["dist"]) <= r_out + half_total + PLAZA_THROAT_BLEND_M + 2.0:
+			out.append(pl)
+	return out
+
+
+static func _ray_circle_intersections_xz(
+	a: Vector3,
+	b: Vector3,
+	cx: float,
+	cz: float,
+	radius: float
+) -> Array[float]:
+	var dx: float = b.x - a.x
+	var dz: float = b.z - a.z
+	var fx: float = a.x - cx
+	var fz: float = a.z - cz
+	var qa: float = dx * dx + dz * dz
+	if qa < 1e-10:
+		return []
+	var qb: float = 2.0 * (fx * dx + fz * dz)
+	var qc: float = fx * fx + fz * fz - radius * radius
+	var disc: float = qb * qb - 4.0 * qa * qc
+	if disc < 0.0:
+		return []
+	var sdisc: float = sqrt(maxf(disc, 0.0))
+	var inv2a: float = 0.5 / qa
+	var t1: float = (-qb - sdisc) * inv2a
+	var t2: float = (-qb + sdisc) * inv2a
+	var roots: Array[float] = []
+	if t1 >= 0.0 and t1 <= 1.0:
+		roots.append(t1)
+	if t2 >= 0.0 and t2 <= 1.0 and absf(t2 - t1) > 1e-5:
+		roots.append(t2)
+	roots.sort()
+	return roots
+
+
+static func _snap_vert_to_circle_xz(v: Vector3, cx: float, cz: float, radius: float) -> Vector3:
+	var rx: float = v.x - cx
+	var rz: float = v.z - cz
+	var d: float = sqrt(rx * rx + rz * rz)
+	if d < 1e-6:
+		return Vector3(cx + radius, v.y, cz)
+	if d < radius:
+		var sc: float = radius / d
+		return Vector3(cx + rx * sc, v.y, cz + rz * sc)
+	return v
+
+
+static func _blend_vert_y_near_plazas(
+	v: Vector3,
+	plazas: Array[Dictionary],
+	is_skirt_bottom: bool = false
+) -> Vector3:
+	var out_v: Vector3 = v
+	for pl: Dictionary in plazas:
+		var c: Vector3 = pl["center"] as Vector3
+		if absf(out_v.y - c.y) > 2.2:
+			continue
+		var r_out: float = float(pl["r_out"])
+		var d: float = Vector2(out_v.x - c.x, out_v.z - c.z).length()
+		var dr: float = d - r_out
+		if dr >= -0.02 and dr < PLAZA_THROAT_BLEND_M:
+			var t: float = clampf(dr / PLAZA_THROAT_BLEND_M, 0.0, 1.0)
+			var w: float = 1.0 - (t * t * (3.0 - 2.0 * t))
+			var target_y: float = (c.y - 0.025) if is_skirt_bottom else (c.y + 0.0075)
+			out_v.y = lerpf(out_v.y, target_y, w)
+	return out_v
+
+
+static func _clip_poly_against_circle(
+	poly: Array[Dictionary],
+	cx: float,
+	cz: float,
+	r_clip: float,
+	cy: float
+) -> Dictionary:
+	if poly.size() < 3:
+		return {"poly": [] as Array[Dictionary], "clipped": false}
+	var inside_flags: Array[bool] = []
+	var inside_cnt: int = 0
+	var any_same_y: bool = false
+	for item: Dictionary in poly:
+		var p: Vector3 = item["p"] as Vector3
+		if absf(p.y - cy) <= 2.4:
+			any_same_y = true
+		var is_in: bool = Vector2(p.x - cx, p.z - cz).length() < r_clip - 1e-4
+		inside_flags.append(is_in)
+		if is_in:
+			inside_cnt += 1
+	if not any_same_y:
+		return {"poly": poly, "clipped": false}
+	if inside_cnt == poly.size():
+		return {"poly": [] as Array[Dictionary], "clipped": true}
+
+	var out: Array[Dictionary] = []
+	var did_clip: bool = inside_cnt > 0
+	var n: int = poly.size()
+	for i: int in range(n):
+		var cur: Dictionary = poly[i]
+		var nxt: Dictionary = poly[(i + 1) % n]
+		var pa: Vector3 = cur["p"] as Vector3
+		var pb: Vector3 = nxt["p"] as Vector3
+		var c2a: Vector4 = cur["c2"] as Vector4
+		var c2b: Vector4 = nxt["c2"] as Vector4
+		var in_a: bool = inside_flags[i]
+		var in_b: bool = inside_flags[(i + 1) % n]
+
+		if not in_a and not in_b:
+			out.append(cur)
+			# Guard chord-grazing edge whose endpoints sit just outside r_clip
+			var roots: Array[float] = _ray_circle_intersections_xz(pa, pb, cx, cz, r_clip)
+			if roots.size() == 2 and (roots[1] - roots[0]) > 0.02:
+				did_clip = true
+				for rt: float in roots:
+					var hp: Vector3 = _snap_vert_to_circle_xz(pa.lerp(pb, rt), cx, cz, r_clip)
+					out.append({"p": hp, "c2": c2a.lerp(c2b, rt), "rim": true})
+		elif not in_a and in_b:
+			out.append(cur)
+			var roots_e: Array[float] = _ray_circle_intersections_xz(pa, pb, cx, cz, r_clip)
+			var te: float = roots_e[0] if not roots_e.is_empty() else 0.5
+			var hp_e: Vector3 = _snap_vert_to_circle_xz(pa.lerp(pb, te), cx, cz, r_clip)
+			out.append({"p": hp_e, "c2": c2a.lerp(c2b, te), "rim": true})
+		elif in_a and not in_b:
+			var roots_x: Array[float] = _ray_circle_intersections_xz(pa, pb, cx, cz, r_clip)
+			var tx: float = roots_x[roots_x.size() - 1] if not roots_x.is_empty() else 0.5
+			var hp_x: Vector3 = _snap_vert_to_circle_xz(pa.lerp(pb, tx), cx, cz, r_clip)
+			out.append({"p": hp_x, "c2": c2a.lerp(c2b, tx), "rim": true})
+
+	# Insert an exact rim midpoint on any consecutive rim chord > 0.75m so the
+	# straight triangle edge stays strictly outside r_out!
+	if did_clip and out.size() >= 3:
+		var refined: Array[Dictionary] = []
+		var m: int = out.size()
+		for j: int in range(m):
+			var va_d: Dictionary = out[j]
+			var vb_d: Dictionary = out[(j + 1) % m]
+			refined.append(va_d)
+			if bool(va_d.get("rim", false)) and bool(vb_d.get("rim", false)):
+				var p0: Vector3 = va_d["p"] as Vector3
+				var p1: Vector3 = vb_d["p"] as Vector3
+				if Vector2(p0.x - p1.x, p0.z - p1.z).length() > 0.72:
+					var pm: Vector3 = _snap_vert_to_circle_xz(p0.lerp(p1, 0.5), cx, cz, r_clip)
+					refined.append({
+						"p": pm,
+						"c2": (va_d["c2"] as Vector4).lerp(vb_d["c2"] as Vector4, 0.5),
+						"rim": true,
+					})
+		out = refined
+
+	return {"poly": out, "clipped": did_clip}
+
+
+static func _clip_and_push_road_quad_outside_plazas(
+	buf: V2ReliefBuffer,
+	v00: Vector3, v01: Vector3, v11: Vector3, v10: Vector3,
+	nrm: Vector3,
+	tint: Color,
+	uv2: Vector2,
+	c2_00: Vector4, c2_01: Vector4, c2_11: Vector4, c2_10: Vector4,
+	wet: float,
+	plazas: Array[Dictionary],
+	is_skirt_bottom: bool,
+	metrics: Dictionary
+) -> void:
+	if plazas.is_empty():
+		push_quad(buf, v00, v01, v11, v10, nrm, tint, uv2, c2_00, c2_01, c2_11, c2_10, wet)
+		return
+
+	# Quick reject when this quad is far from all segment-relevant plazas
+	var near_any: bool = false
+	var q_center: Vector3 = (v00 + v01 + v11 + v10) * 0.25
+	var q_rad: float = maxf(
+		maxf(q_center.distance_to(v00), q_center.distance_to(v01)),
+		maxf(q_center.distance_to(v11), q_center.distance_to(v10))
+	)
+	for pl: Dictionary in plazas:
+		var c: Vector3 = pl["center"] as Vector3
+		var r_out: float = float(pl["r_out"])
+		if Vector2(q_center.x - c.x, q_center.z - c.z).length() <= r_out + q_rad + PLAZA_THROAT_BLEND_M + 0.5:
+			near_any = true
+			break
+	if not near_any:
+		push_quad(buf, v00, v01, v11, v10, nrm, tint, uv2, c2_00, c2_01, c2_11, c2_10, wet)
+		return
+
+	var lat_w: float = maxf(v00.distance_to(v10), v01.distance_to(v11))
+	var lat_divs: int = clampi(int(ceil(lat_w / 0.80)), 1, 6)
+	var any_clipped: bool = false
+
+	for li: int in range(lat_divs):
+		var ua: float = float(li) / float(lat_divs)
+		var ub: float = float(li + 1) / float(lat_divs)
+		var p00: Vector3 = v00.lerp(v10, ua)
+		var p01: Vector3 = v01.lerp(v11, ua)
+		var p11: Vector3 = v01.lerp(v11, ub)
+		var p10: Vector3 = v00.lerp(v10, ub)
+		var q2_00: Vector4 = c2_00.lerp(c2_10, ua)
+		var q2_01: Vector4 = c2_01.lerp(c2_11, ua)
+		var q2_11: Vector4 = c2_01.lerp(c2_11, ub)
+		var q2_10: Vector4 = c2_00.lerp(c2_10, ub)
+
+		var poly: Array[Dictionary] = [
+			{"p": p00, "c2": q2_00, "rim": false},
+			{"p": p01, "c2": q2_01, "rim": false},
+			{"p": p11, "c2": q2_11, "rim": false},
+			{"p": p10, "c2": q2_10, "rim": false},
+		]
+		var hit_plaza: Dictionary = {}
+		for pl: Dictionary in plazas:
+			var c: Vector3 = pl["center"] as Vector3
+			var r_clip: float = float(pl["r_out"]) + PLAZA_CLIP_RIM_PAD_M
+			var res: Dictionary = _clip_poly_against_circle(poly, c.x, c.z, r_clip, c.y)
+			poly = res["poly"] as Array[Dictionary]
+			if bool(res["clipped"]):
+				any_clipped = true
+				hit_plaza = pl
+			if poly.size() < 3:
+				break
+		if poly.size() < 3:
+			continue
+
+		# Blend elevation cleanly to match plaza outer apron at the rim, and ensure
+		# every vertex satisfies dist_xz >= r_out + PLAZA_CLIP_RIM_PAD_M.
+		for vi: int in range(poly.size()):
+			var pv: Vector3 = poly[vi]["p"] as Vector3
+			for pl: Dictionary in plazas:
+				var c: Vector3 = pl["center"] as Vector3
+				if absf(pv.y - c.y) <= 2.4:
+					pv = _snap_vert_to_circle_xz(pv, c.x, c.z, float(pl["r_out"]) + PLAZA_CLIP_RIM_PAD_M)
+			pv = _blend_vert_y_near_plazas(pv, plazas, is_skirt_bottom)
+			poly[vi]["p"] = pv
+
+		# Fan from the exterior vertex farthest from the clipping plaza center so
+		# concave rim chords never cut across the circular plaza interior!
+		var pivot_i: int = 0
+		if not hit_plaza.is_empty():
+			var hc: Vector3 = hit_plaza["center"] as Vector3
+			var best_d2: float = -1.0
+			for vi: int in range(poly.size()):
+				var pv: Vector3 = poly[vi]["p"] as Vector3
+				var d2: float = Vector2(pv.x - hc.x, pv.z - hc.z).length_squared()
+				if d2 > best_d2:
+					best_d2 = d2
+					pivot_i = vi
+
+		var pv0: Vector3 = poly[pivot_i]["p"] as Vector3
+		var pc0: Vector4 = poly[pivot_i]["c2"] as Vector4
+		var pn: int = poly.size()
+		for k: int in range(1, pn - 1):
+			var d1: Dictionary = poly[(pivot_i + k) % pn]
+			var d2: Dictionary = poly[(pivot_i + k + 1) % pn]
+			push_tri(buf, pv0, d1["p"] as Vector3, d2["p"] as Vector3, nrm, tint, uv2, pc0, d1["c2"] as Vector4, d2["c2"] as Vector4, wet)
+
+	if any_clipped:
+		metrics["plaza_clipped_quads"] = int(metrics.get("plaza_clipped_quads", 0)) + 1
+
+
+## Emits flush, tangent-flared dressed-stone throat aprons wherever a road endpoint
+## meets a circular plaza perimeter, eliminating triangular rim gaps while keeping
+## 100% of apron vertices strictly outside `outerRadiusM`.
+static func _emit_plaza_throat_fillets(
+	buf: V2ReliefBuffer,
+	pts: Array[Vector3],
+	rights: Array[Vector3],
+	half_total: float,
+	grade_id: float,
+	clearance_idx: Dictionary,
+	metrics: Dictionary
+) -> void:
+	if pts.size() < 2:
+		return
+	var endpoints: Array[Dictionary] = [
+		{
+			"ep": pts[0],
+			"dir_into": (pts[0] - pts[1]),
+			"right": rights[0],
+		},
+		{
+			"ep": pts[pts.size() - 1],
+			"dir_into": (pts[pts.size() - 1] - pts[pts.size() - 2]),
+			"right": rights[rights.size() - 1],
+		},
+	]
+	var uv2_throat := Vector2(float(KIT_ASHLAR_CEREMONIAL), float(KIT_SIDEWALK_FLAGSTONE))
+	var throat_tint := Color(0.95, 0.94, 0.91, 0.12)
+	var z_throat: float = float(ZONE_FRONTAGE)
+
+	for ep_rec: Dictionary in endpoints:
+		var ep: Vector3 = ep_rec["ep"] as Vector3
+		var d_raw: Vector3 = ep_rec["dir_into"] as Vector3
+		var dir2 := Vector2(d_raw.x, d_raw.z)
+		if dir2.length_squared() < 1e-6:
+			continue
+		dir2 = dir2.normalized()
+		var r_raw: Vector3 = ep_rec["right"] as Vector3
+		var r2 := Vector2(r_raw.x, r_raw.z)
+		if r2.length_squared() < 1e-6:
+			r2 = Vector2(-dir2.y, dir2.x)
+		else:
+			r2 = r2.normalized()
+
+		for pl: Dictionary in (clearance_idx.get("plazas", []) as Array):
+			var c: Vector3 = pl["center"] as Vector3
+			if absf(ep.y - c.y) > 2.2:
+				continue
+			var r_out: float = float(pl["r_out"])
+			var r_rim: float = r_out + PLAZA_CLIP_RIM_PAD_M
+			var c2 := Vector2(c.x, c.z)
+			var ep2 := Vector2(ep.x, ep.z)
+			var d_ep: float = ep2.distance_to(c2)
+			if d_ep > r_out + half_total + 3.0 or d_ep < r_out * 0.45:
+				continue
+
+			var y_apron: float = c.y + 0.0075
+			var n_strips: int = 14
+			var half_span: float = half_total + PLAZA_THROAT_FLARE_M
+			var back_pts: Array[Vector2] = []
+			var rim_pts: Array[Vector2] = []
+
+			for si: int in range(n_strips + 1):
+				var u: float = float(si) / float(n_strips)
+				var lat: float = lerpf(-half_span, half_span, u)
+				var flare_excess: float = maxf(0.0, absf(lat) - half_total) / maxf(PLAZA_THROAT_FLARE_M, 0.01)
+				var q_end: Vector2 = ep2 + r2 * lat - dir2 * (flare_excess * 1.45)
+				var rel_q: Vector2 = q_end - c2
+				var dq: float = rel_q.length()
+				var q_back: Vector2 = q_end
+				var q_rim: Vector2
+				if dq < r_rim + 0.02:
+					# Clipped side: step backward along -dir2 until right on r_rim
+					var roots_b: Array[float] = _ray_circle_intersections_xz(
+						Vector3(q_end.x, y_apron, q_end.y),
+						Vector3(q_end.x - dir2.x * (half_span + r_out), y_apron, q_end.y - dir2.y * (half_span + r_out)),
+						c.x, c.z, r_rim
+					)
+					if not roots_b.is_empty():
+						var tb: float = roots_b[0]
+						q_rim = q_end - dir2 * (tb * (half_span + r_out))
+					else:
+						q_rim = c2 + (rel_q.normalized() if dq > 1e-4 else Vector2(1.0, 0.0)) * r_rim
+					q_back = q_rim - dir2 * (0.28 + flare_excess * 1.2)
+				else:
+					var rad_dir: Vector2 = rel_q / dq
+					q_rim = c2 + rad_dir * r_rim
+					# Cap throat radial reach so extreme oblique outer wings taper cleanly
+					if dq > r_rim + half_total + 2.4:
+						q_back = c2 + rad_dir * (r_rim + half_total + 2.4)
+				# Hard guarantee: every throat vertex strictly outside r_rim
+				if q_back.distance_to(c2) < r_rim:
+					q_back = c2 + (q_back - c2).normalized() * r_rim
+				if q_rim.distance_to(c2) < r_rim:
+					q_rim = c2 + (q_rim - c2).normalized() * r_rim
+				back_pts.append(q_back)
+				rim_pts.append(q_rim)
+
+			var emitted_any: bool = false
+			for si: int in range(n_strips):
+				var b0: Vector2 = back_pts[si]
+				var b1: Vector2 = back_pts[si + 1]
+				var r0: Vector2 = rim_pts[si]
+				var r1: Vector2 = rim_pts[si + 1]
+				if b0.distance_to(r0) < 0.03 and b1.distance_to(r1) < 0.03:
+					continue
+				var vb0 := Vector3(b0.x, y_apron, b0.y)
+				var vb1 := Vector3(b1.x, y_apron, b1.y)
+				var vr1 := Vector3(r1.x, y_apron, r1.y)
+				var vr0 := Vector3(r0.x, y_apron, r0.y)
+				push_quad(
+					buf, vb0, vb1, vr1, vr0,
+					Vector3.UP, throat_tint, uv2_throat,
+					Vector4(b0.x - c.x, b0.y - c.z, z_throat, grade_id),
+					Vector4(b1.x - c.x, b1.y - c.z, z_throat, grade_id),
+					Vector4(r1.x - c.x, r1.y - c.z, z_throat, grade_id),
+					Vector4(r0.x - c.x, r0.y - c.z, z_throat, grade_id),
+					0.06
+				)
+				emitted_any = true
+			if emitted_any:
+				metrics["plaza_throat_fillets"] = int(metrics.get("plaza_throat_fillets", 0)) + 1
+
+
+## Computes full angular entry-opening targets along a circular plaza rim for all
+## approaching road mouths (including oblique approaches) so plaza rim curbs open
+## cleanly across every road throat without placing blocks inside the carriageway.
+static func collect_plaza_road_entry_angles(
+	center: Vector3,
+	r_outer_plaza: float,
+	clearance_idx: Dictionary
+) -> Array[float]:
+	var angles: Array[float] = []
+	var c2 := Vector2(center.x, center.z)
+	for seg: Dictionary in (clearance_idx.get("road_segs", []) as Array):
+		var sa: Vector3 = seg["a"] as Vector3
+		var sb: Vector3 = seg["b"] as Vector3
+		if absf(sa.y - center.y) > 2.5 and absf(sb.y - center.y) > 2.5:
+			continue
+		var dir2 := Vector2(sb.x - sa.x, sb.z - sa.z)
+		if dir2.length_squared() < 1e-6:
+			continue
+		dir2 = dir2.normalized()
+		var r2 := Vector2(-dir2.y, dir2.x)
+		var half_w: float = float(seg.get("s_out", float(seg.get("k_out", 4.5)) + 1.8))
+		for ep: Vector3 in [sa, sb]:
+			var rel := Vector2(ep.x - center.x, ep.z - center.z)
+			var d_ep: float = rel.length()
+			if d_ep >= r_outer_plaza * 0.55 and d_ep <= r_outer_plaza + 12.0:
+				angles.append(atan2(rel.y, rel.x))
+				# Add left/right throat flank angles so oblique wide throats stay cleanly open
+				for lat_f: float in [-0.72, -0.36, 0.36, 0.72]:
+					var q: Vector2 = Vector2(ep.x, ep.z) + r2 * (lat_f * half_w)
+					var rq: Vector2 = q - c2
+					if rq.length() > 1.0:
+						angles.append(atan2(rq.y, rq.x))
+	return angles
+
+
+# ============================================================================
 # Full 3D Profiled Road + Micro-Relief Builder (for Masterplan Hydrator)
 # ============================================================================
 
@@ -2306,15 +2799,16 @@ static func build_road_and_relief_buffers(
 	var use_road_profile: bool = bool(road_profile.get("use_biome_profile", false))
 
 	var cs: Dictionary = r.get("crossSection", {}) as Dictionary
-	var cw: float = maxf(float(cs.get("carriagewayWidthM", 6.4)), 2.0)
+	var hs: Dictionary = resolve_human_scale_cross_section(r, cs)
+	var cw: float = float(hs["cw"])
 	var cw_layer: int = int(cs.get("carriagewayLayer", KIT_COBBLE_COMMERCIAL))
-	var gw: float = maxf(float(cs.get("gutterWidthM", 0.4)), 0.0)
+	var gw: float = float(hs["gw"])
 	var gw_layer: int = int(cs.get("gutterLayer", KIT_GUTTER_CHANNEL_STONE))
-	var kw: float = maxf(float(cs.get("curbWidthM", 0.3)), 0.0)
+	var kw: float = float(hs["kw"])
 	var kw_layer: int = int(cs.get("curbLayer", KIT_CURB_DRESSED_STONE))
-	var sw: float = maxf(float(cs.get("sidewalkWidthM", 1.4)), 0.0)
+	var sw: float = float(hs["sw"])
 	var sw_layer: int = int(cs.get("sidewalkLayer", KIT_SIDEWALK_FLAGSTONE))
-	var fw: float = maxf(float(cs.get("frontageApronWidthM", 0.0)), 0.0)
+	var fw: float = float(hs["fw"])
 	var fw_layer: int = int(cs.get("frontageApronLayer", KIT_FRONTAGE_APRON_TILE))
 
 	var cw_zone: int = ZONE_CARRIAGEWAY
@@ -2449,10 +2943,12 @@ static func build_road_and_relief_buffers(
 		var seg_level: bool = absf(p_end.y - p_start.y) <= 0.25
 		var seg_slope: float = absf(p_end.y - p_start.y) / seg_horiz_len
 		var is_stair_run: bool = (not seg_level) and kind == "grand_stair_spine"
-		var sub_steps: int = clampi(int(ceil(seg_len / 10.0)), 1, 28)
+		var seg_plazas: Array[Dictionary] = _find_relevant_plazas_for_segment(p_start, p_end, half_total, clearance_idx)
+		var sub_steps: int = clampi(int(ceil(seg_len / (1.4 if not seg_plazas.is_empty() else 10.0))), 1, 96 if not seg_plazas.is_empty() else 28)
 
 		# ------------------------------------------------------------------
 		# 1. Emit Profiled Road Ribbon Quads (+ Parapets & Viaduct Piers)
+		#    Strictly clipped outside every circular plaza perimeter!
 		# ------------------------------------------------------------------
 		for st: int in range(sub_steps):
 			var ta: float = float(st) / float(sub_steps)
@@ -2485,9 +2981,10 @@ static func build_road_and_relief_buffers(
 				var zf: float = float(b_zone)
 				# Vertical risers encode (s, y_m) in CUSTOM2.xy so texels never stretch
 				var is_riser: bool = absf(dy1 - dy0) > absf(d1 - d0) * 1.15
+				var is_outer_skirt: bool = (dy0 < -0.05 and dy1 >= 0.0) or (dy1 < -0.05 and dy0 >= 0.0)
 				var u0: float = dy0 if is_riser else d0
 				var u1: float = dy1 if is_riser else d1
-				push_quad(
+				_clip_and_push_road_quad_outside_plazas(
 					road_buf, v00, v01, v11, v10, nrm,
 					band["tint"] as Color,
 					Vector2(float(b_pri), float(b_sec)),
@@ -2495,7 +2992,10 @@ static func build_road_and_relief_buffers(
 					Vector4(sb, u0, zf, grade_id),
 					Vector4(sb, u1, zf, grade_id),
 					Vector4(sa, u1, zf, grade_id),
-					float(band.get("wet", 0.0))
+					float(band.get("wet", 0.0)),
+					seg_plazas,
+					is_outer_skirt,
+					metrics
 				)
 
 			# Preserve continuous parapet cheek-walls for rampart_approach; grand_stair_spine,
@@ -2515,6 +3015,9 @@ static func build_road_and_relief_buffers(
 					var b_in: Vector3 = pb + rb * c_in
 					var a_out: Vector3 = pa + ra * c_out
 					var b_out: Vector3 = pb + rb * c_out
+					if not seg_plazas.is_empty():
+						if point_in_any_plaza(a_in, clearance_idx, 0.35) or point_in_any_plaza(b_in, clearance_idx, 0.35) or point_in_any_plaza(a_out, clearance_idx, 0.35) or point_in_any_plaza(b_out, clearance_idx, 0.35):
+							continue
 					var top_off := Vector3(0.0, para_h, 0.0)
 					push_quad(road_buf, a_in + top_off, b_in + top_off, b_out + top_off, a_out + top_off,
 						Vector3.UP, para_cap_col, para_cap_uv2,
@@ -2542,22 +3045,29 @@ static func build_road_and_relief_buffers(
 				var lt1: Vector3 = pb - rb * wall_half_w + Vector3(0.0, 0.004, 0.0)
 				var lb0: Vector3 = lt0 - Vector3(0.0, skirt_drop, 0.0)
 				var lb1: Vector3 = lt1 - Vector3(0.0, skirt_drop, 0.0)
-				push_quad(road_buf, lt0, lt1, lb1, lb0, -ra, wall_tint, uv2_wall,
-					Vector4(sa, lt0.y, float(ZONE_NATURAL), 1.0), Vector4(sb, lt1.y, float(ZONE_NATURAL), 1.0),
-					Vector4(sb, lb1.y, float(ZONE_NATURAL), 1.0), Vector4(sa, lb0.y, float(ZONE_NATURAL), 1.0))
+				var left_in_plaza: bool = (not seg_plazas.is_empty()) and (point_in_any_plaza(lt0, clearance_idx, 0.25) or point_in_any_plaza(lt1, clearance_idx, 0.25))
+				if not left_in_plaza:
+					push_quad(road_buf, lt0, lt1, lb1, lb0, -ra, wall_tint, uv2_wall,
+						Vector4(sa, lt0.y, float(ZONE_NATURAL), 1.0), Vector4(sb, lt1.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sb, lb1.y, float(ZONE_NATURAL), 1.0), Vector4(sa, lb0.y, float(ZONE_NATURAL), 1.0))
 				var rt0: Vector3 = pa + ra * wall_half_w + Vector3(0.0, 0.004, 0.0)
 				var rt1: Vector3 = pb + rb * wall_half_w + Vector3(0.0, 0.004, 0.0)
 				var rb0: Vector3 = rt0 - Vector3(0.0, skirt_drop, 0.0)
 				var rb1: Vector3 = rt1 - Vector3(0.0, skirt_drop, 0.0)
-				push_quad(road_buf, rt1, rt0, rb0, rb1, ra, wall_tint, uv2_wall,
-					Vector4(sb, rt1.y, float(ZONE_NATURAL), 1.0), Vector4(sa, rt0.y, float(ZONE_NATURAL), 1.0),
-					Vector4(sa, rb0.y, float(ZONE_NATURAL), 1.0), Vector4(sb, rb1.y, float(ZONE_NATURAL), 1.0))
-				if st % 2 == 0:
+				var right_in_plaza: bool = (not seg_plazas.is_empty()) and (point_in_any_plaza(rt0, clearance_idx, 0.25) or point_in_any_plaza(rt1, clearance_idx, 0.25))
+				if not right_in_plaza:
+					push_quad(road_buf, rt1, rt0, rb0, rb1, ra, wall_tint, uv2_wall,
+						Vector4(sb, rt1.y, float(ZONE_NATURAL), 1.0), Vector4(sa, rt0.y, float(ZONE_NATURAL), 1.0),
+						Vector4(sa, rb0.y, float(ZONE_NATURAL), 1.0), Vector4(sb, rb1.y, float(ZONE_NATURAL), 1.0))
+				var pier_stride: int = 8 if not seg_plazas.is_empty() else 2
+				if st % pier_stride == 0:
 					var p_mid: Vector3 = pa.lerp(pb, 0.5)
 					var r_mid: Vector3 = ra.lerp(rb, 0.5).normalized()
 					var f_mid: Vector3 = (pb - pa).normalized()
 					for side_p: float in [-1.0, 1.0]:
 						var pc: Vector3 = p_mid + r_mid * (side_p * (half_total + 0.35))
+						if not seg_plazas.is_empty() and point_in_any_plaza(pc, clearance_idx, 1.45):
+							continue
 						push_beveled_box(road_buf, pc, f_mid, r_mid * side_p, 1.7, 1.1,
 							-skirt_drop, 0.02 if kind in ["grand_stair_spine", "bridge_span", "keep_causeway"] else 0.15,
 							v_pier_pri, v_pier_sec, ZONE_NATURAL, v_pier_col, 0.0, 0.08)
@@ -2612,7 +3122,7 @@ static func build_road_and_relief_buffers(
 				for side_i: int in [-1, 1]:
 					var side_f: float = float(side_i)
 					var cb_pos: Vector3 = p_b + dir_r_seg * (side_f * curb_center_d)
-					if point_in_any_plaza(cb_pos, clearance_idx, 0.25):
+					if point_in_any_plaza(cb_pos, clearance_idx, 0.90):
 						continue
 					if point_in_other_road_carriageway(cb_pos, rid, clearance_idx, 0.25):
 						continue
@@ -2648,7 +3158,7 @@ static func build_road_and_relief_buffers(
 					if not skip_g:
 						var gp: Vector3 = p_start.lerp(p_end, g_s / seg_horiz_len) + dir_r_seg * (side_f * grate_d)
 						gp.y += GUTTER_INVERT_Y_M
-						if not point_in_any_plaza(gp, clearance_idx, 0.6) and not point_in_other_road_carriageway(gp, rid, clearance_idx, 0.4) and not point_inside_building_xz(gp, clearance_idx, 0.3):
+						if not point_in_any_plaza(gp, clearance_idx, 0.95) and not point_in_other_road_carriageway(gp, rid, clearance_idx, 0.4) and not point_inside_building_xz(gp, clearance_idx, 0.3):
 							_emit_storm_drain_grate(relief_buf, gp, dir_f_seg, dir_r_seg, 1.12, grate_wid, grade_id)
 							metrics["storm_grate_count"] = int(metrics["storm_grate_count"]) + 1
 					g_s += grate_pitch
@@ -2883,6 +3393,8 @@ static func build_road_and_relief_buffers(
 			merge_metrics(metrics, q_built["metrics"] as Dictionary)
 
 		road_segments += 1
+
+	_emit_plaza_throat_fillets(road_buf, pts, rights, half_total, grade_id, clearance_idx, metrics)
 
 	metrics["relief_triangles"] = relief_buf.idx.size() / 3
 	return {

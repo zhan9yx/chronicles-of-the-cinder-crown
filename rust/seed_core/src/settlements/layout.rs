@@ -29,6 +29,100 @@ const SALT_DRESS: u64 = 0x1A70_0000_0000_0004;
 const SALT_INTERIOR: u64 = 0x1A70_0000_0000_0005;
 const SALT_HAMLET: u64 = 0x1A70_0000_0000_0006;
 
+/// Spec-first settlement scale tier controlling height ceilings, story caps,
+/// street widths, architectural style families, and oriented compound parcels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettlementScaleTier {
+    CampLair,
+    Hamlet,
+    Village,
+    MarketTown,
+    FortifiedTown,
+    CapitalDistrict,
+}
+
+impl SettlementScaleTier {
+    pub const ALL: [Self; 6] = [
+        Self::CampLair,
+        Self::Hamlet,
+        Self::Village,
+        Self::MarketTown,
+        Self::FortifiedTown,
+        Self::CapitalDistrict,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CampLair => "camp_lair",
+            Self::Hamlet => "hamlet",
+            Self::Village => "village",
+            Self::MarketTown => "market_town",
+            Self::FortifiedTown => "fortified_town",
+            Self::CapitalDistrict => "capital_district",
+        }
+    }
+
+    pub const fn max_building_height_m(self) -> f64 {
+        match self {
+            Self::CampLair => 6.5,
+            Self::Hamlet => 8.5,
+            Self::Village => 10.5,
+            Self::MarketTown => 12.5,
+            Self::FortifiedTown => 15.0,
+            Self::CapitalDistrict => 48.0,
+        }
+    }
+
+    pub const fn max_stories(self) -> u8 {
+        match self {
+            Self::CampLair | Self::Hamlet => 1,
+            Self::Village | Self::MarketTown => 2,
+            Self::FortifiedTown => 3,
+            Self::CapitalDistrict => 5,
+        }
+    }
+
+    pub const fn road_width_m(self) -> f64 {
+        match self {
+            Self::CampLair => 2.4,
+            Self::Hamlet => 4.2,
+            Self::Village => 5.4,
+            Self::MarketTown => 6.4,
+            Self::FortifiedTown => 7.2,
+            Self::CapitalDistrict => 8.5,
+        }
+    }
+}
+
+/// Oriented walled parcel / compound specification (residential compound, sanctuary
+/// precinct, market block, cottage yard, or bounded monster/bandit `camp_lair_ring`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CompoundParcelSpec {
+    pub id: String,
+    pub kind: &'static str,
+    pub center: [f64; 2],
+    pub half_extent: [f64; 2],
+    /// Radians aligned strictly orthogonally (`<= 5 deg`) to the nearest road/lane tangent.
+    pub yaw_rad: f64,
+    /// Closed perimeter enclosure polygon (stone compound wall, hedge, or palisade/totem ring).
+    pub enclosure_bounds: Vec<[f64; 2]>,
+    pub gate_position: Option<[f64; 2]>,
+    pub max_structure_height_m: f64,
+}
+
+/// Spec-first scale, architectural coherence, and oriented compound parcel contract
+/// attached to every resolved settlement layout.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SettlementScaleSpec {
+    pub scale_tier: SettlementScaleTier,
+    pub max_building_height_m: f64,
+    pub max_stories: u8,
+    pub road_width_m: f64,
+    pub style_family: &'static str,
+    pub compound_parcels: Vec<CompoundParcelSpec>,
+}
+
 /// Neutral semantic archetype for procedural villages and hamlets.
 /// Strictly decoupled from any provisional city or lore names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -377,6 +471,9 @@ pub struct SettlementLayout {
     /// Per-plot terraced grading plan preserving natural hillside slope (no giant pancakes).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub terracing: Option<TerracedSitePlan>,
+    /// Spec-first scale, height/story caps, style family, and road-aligned compound parcels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale_spec: Option<SettlementScaleSpec>,
 }
 
 pub(crate) fn grade_width_m(grade: RoadGrade) -> f64 {
@@ -637,7 +734,7 @@ pub fn capital_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &CityBluep
         ));
     }
     let (dressing_seed, interior_seed) = seeds(seed, bp.site_id);
-    SettlementLayout {
+    let mut layout = SettlementLayout {
         districts,
         landmarks,
         arterials,
@@ -652,7 +749,17 @@ pub fn capital_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &CityBluep
         dressing_seed,
         interior_seed,
         ..SettlementLayout::default()
-    }
+    };
+    layout.scale_spec = Some(build_scale_spec_for_layout(
+        bp.site_id,
+        SettlementScaleTier::CapitalDistrict,
+        style_family_for_biome(site.biome_id),
+        center,
+        r,
+        &layout,
+        0.0,
+    ));
+    layout
 }
 
 fn concentric(
@@ -729,7 +836,14 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         &mut reserved,
     );
     let (dressing_seed, interior_seed) = seeds(seed, id);
-    SettlementLayout {
+    let town_scale_tier = if bp.population >= 1_800 {
+        SettlementScaleTier::FortifiedTown
+    } else if bp.population >= 900 {
+        SettlementScaleTier::MarketTown
+    } else {
+        SettlementScaleTier::Village
+    };
+    let mut layout = SettlementLayout {
         districts: concentric(
             r,
             &[
@@ -756,7 +870,17 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         dressing_seed,
         interior_seed,
         ..SettlementLayout::default()
-    }
+    };
+    layout.scale_spec = Some(build_scale_spec_for_layout(
+        id,
+        town_scale_tier,
+        style_family_for_biome(site.biome_id),
+        center,
+        r,
+        &layout,
+        0.0,
+    ));
+    layout
 }
 
 // ---------------------------------------------------------------------------
@@ -1929,6 +2053,31 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
                     &layout.courtyard_greens,
                 ));
             }
+            // Bounded perimeter palisade / totem enclosure ring with clear approach gateway!
+            let palisade_r = (r * 0.68).clamp(13.5, 22.0);
+            let ring_sides = 8usize;
+            let ring_verts: Vec<[f64; 2]> = (0..ring_sides)
+                .map(|i| {
+                    let deg = normalize_deg(
+                        primary_bearing + 22.5 + i as f64 * (360.0 / ring_sides as f64),
+                    );
+                    polar(center, deg, palisade_r)
+                })
+                .collect();
+            let gate_pos = polar(center, primary_bearing, palisade_r);
+            layout.enclosures.push(YardEnclosure {
+                id: format!("{id}_lair_palisade"),
+                owner_plot_id: format!("{id}_heart"),
+                kind: "camp_lair_ring",
+                fence_style: "palisade_totem_ring",
+                vertices: ring_verts,
+                closed: true,
+                gate: Some(GateOpening {
+                    position: gate_pos,
+                    width_m: 3.2,
+                    edge_index: ring_sides - 1,
+                }),
+            });
         }
     }
 
@@ -1945,7 +2094,269 @@ pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
     let (dressing_seed, interior_seed) = seeds(seed, id);
     layout.dressing_seed = dressing_seed;
     layout.interior_seed = interior_seed;
+
+    let proc_scale_tier = match tier {
+        SettlementTier::Camp => SettlementScaleTier::CampLair,
+        SettlementTier::PostStation => SettlementScaleTier::Hamlet,
+        SettlementTier::Village => {
+            if r < 68.0 {
+                SettlementScaleTier::Hamlet
+            } else {
+                SettlementScaleTier::Village
+            }
+        }
+        SettlementTier::Town => SettlementScaleTier::MarketTown,
+        SettlementTier::Capital => SettlementScaleTier::CapitalDistrict,
+    };
+    layout.scale_spec = Some(build_scale_spec_for_layout(
+        id,
+        proc_scale_tier,
+        style_family_for_biome(biome),
+        center,
+        r,
+        &layout,
+        primary_bearing,
+    ));
     layout
+}
+
+/// Canonical architectural style family keyed from biome.
+pub const fn style_family_for_biome(biome: MultiBiomeId) -> &'static str {
+    match biome {
+        MultiBiomeId::CoastalBay => "maritime_timber_stone",
+        MultiBiomeId::WhisperingForest => "sylvan_half_timber",
+        MultiBiomeId::HighlandSteppe => "steppe_hearth_timber",
+        MultiBiomeId::AlpineSnowpeak => "alpine_larch_masonry",
+        MultiBiomeId::TerracottaCanyon => "canyon_adobe_terracotta",
+        MultiBiomeId::MarshFen => "fenland_stilt_slate",
+        MultiBiomeId::WildflowerMeadow => "meadow_rural_half_timber",
+        MultiBiomeId::BasaltGorge => "basalt_forge_stone",
+    }
+}
+
+/// Nearest road/lane horizontal tangent yaw (radians) to `pt` across arterials and lanes.
+fn nearest_road_tangent_yaw_rad(
+    pt: [f64; 2],
+    arterials: &[Lane],
+    lanes: &[Lane],
+    fallback_deg: f64,
+) -> f64 {
+    let mut best_d = f64::INFINITY;
+    let mut best_tan = [
+        fallback_deg.to_radians().cos(),
+        fallback_deg.to_radians().sin(),
+    ];
+    for l in arterials.iter().chain(lanes.iter()) {
+        if l.points.len() < 2 {
+            continue;
+        }
+        let (_, d, tan) = project_to_polyline(pt, &l.points);
+        if d < best_d {
+            best_d = d;
+            best_tan = tan;
+        }
+    }
+    best_tan[0].atan2(best_tan[1])
+}
+
+/// Constructs a closed 4-corner oriented enclosure polygon from center, half extents, and `yaw_rad`.
+fn oriented_rect_bounds(center: [f64; 2], half_extent: [f64; 2], yaw_rad: f64) -> Vec<[f64; 2]> {
+    let (s, c) = yaw_rad.sin_cos();
+    let right = [c, -s];
+    let fwd = [s, c];
+    let [hx, hz] = half_extent;
+    let pt = |lx: f64, lz: f64| {
+        [
+            center[0] + lx * right[0] + lz * fwd[0],
+            center[1] + lx * right[1] + lz * fwd[1],
+        ]
+    };
+    vec![pt(-hx, -hz), pt(hx, -hz), pt(hx, hz), pt(-hx, hz)]
+}
+
+/// Builds the spec-first [`SettlementScaleSpec`] with tangent-aligned [`CompoundParcelSpec`]
+/// blocks for any settlement tier (including bounded `CampLair` palisade/totem enclosures).
+pub fn build_scale_spec_for_layout(
+    id: &str,
+    scale_tier: SettlementScaleTier,
+    style_family: &'static str,
+    center: [f64; 2],
+    r: f64,
+    layout: &SettlementLayout,
+    primary_bearing_deg: f64,
+) -> SettlementScaleSpec {
+    let max_h = scale_tier.max_building_height_m();
+    let mut parcels: Vec<CompoundParcelSpec> = Vec::new();
+
+    if scale_tier == SettlementScaleTier::CampLair {
+        // Prefer the layout's camp_lair_ring enclosure when already built, otherwise synthesize one.
+        if let Some(enc) = layout.enclosures.iter().find(|e| e.kind == "camp_lair_ring") {
+            let yaw_rad = nearest_road_tangent_yaw_rad(
+                center,
+                &layout.arterials,
+                &layout.lanes,
+                primary_bearing_deg,
+            );
+            let ring_r = (r * 0.68).clamp(13.5, 22.0);
+            parcels.push(CompoundParcelSpec {
+                id: enc.id.clone(),
+                kind: "camp_lair_ring",
+                center,
+                half_extent: [ring_r, ring_r],
+                yaw_rad,
+                enclosure_bounds: enc.vertices.clone(),
+                gate_position: enc.gate.as_ref().map(|g| g.position),
+                max_structure_height_m: max_h,
+            });
+        } else {
+            let ring_r = (r * 0.68).clamp(13.5, 22.0);
+            let yaw_rad = primary_bearing_deg.to_radians();
+            let ring_verts: Vec<[f64; 2]> = (0..8)
+                .map(|i| polar(center, normalize_deg(primary_bearing_deg + 22.5 + i as f64 * 45.0), ring_r))
+                .collect();
+            parcels.push(CompoundParcelSpec {
+                id: format!("{id}_lair_palisade"),
+                kind: "camp_lair_ring",
+                center,
+                half_extent: [ring_r, ring_r],
+                yaw_rad,
+                enclosure_bounds: ring_verts,
+                gate_position: Some(polar(center, primary_bearing_deg, ring_r)),
+                max_structure_height_m: max_h,
+            });
+        }
+    } else if !layout.enclosures.is_empty() {
+        for enc in &layout.enclosures {
+            if enc.vertices.len() < 3 {
+                continue;
+            }
+            let n = enc.vertices.len() as f64;
+            let cx = enc.vertices.iter().map(|v| v[0]).sum::<f64>() / n;
+            let cz = enc.vertices.iter().map(|v| v[1]).sum::<f64>() / n;
+            let c_pt = [cx, cz];
+            let mut max_dx = 2.0_f64;
+            let mut max_dz = 2.0_f64;
+            for v in &enc.vertices {
+                max_dx = max_dx.max((v[0] - cx).abs());
+                max_dz = max_dz.max((v[1] - cz).abs());
+            }
+            let yaw_rad = nearest_road_tangent_yaw_rad(
+                c_pt,
+                &layout.arterials,
+                &layout.lanes,
+                primary_bearing_deg,
+            );
+            parcels.push(CompoundParcelSpec {
+                id: enc.id.clone(),
+                kind: enc.kind,
+                center: c_pt,
+                half_extent: [max_dx, max_dz],
+                yaw_rad,
+                enclosure_bounds: enc.vertices.clone(),
+                gate_position: enc.gate.as_ref().map(|g| g.position),
+                max_structure_height_m: max_h,
+            });
+        }
+    } else if !layout.blocks.is_empty() {
+        for (bi, blk) in layout.blocks.iter().take(6).enumerate() {
+            let yaw_rad = nearest_road_tangent_yaw_rad(
+                blk.position,
+                &layout.arterials,
+                &layout.lanes,
+                blk.yaw_deg,
+            );
+            let he = [blk.half_extent[0] + 1.5, blk.half_extent[1] + 1.5];
+            let kind = if bi == 0 {
+                "market_block"
+            } else {
+                "residential_compound"
+            };
+            let bounds = oriented_rect_bounds(blk.position, he, yaw_rad);
+            let gate = Some([
+                blk.position[0] + yaw_rad.sin() * he[1],
+                blk.position[1] + yaw_rad.cos() * he[1],
+            ]);
+            parcels.push(CompoundParcelSpec {
+                id: format!("{id}_compound_{bi}"),
+                kind,
+                center: blk.position,
+                half_extent: he,
+                yaw_rad,
+                enclosure_bounds: bounds,
+                gate_position: gate,
+                max_structure_height_m: max_h,
+            });
+        }
+    } else {
+        // Capital district compound blocks anchored cleanly along district mid-radii.
+        for (di, d) in layout.districts.iter().filter(|d| d.inner_m > 0.0).take(6).enumerate() {
+            let mid_deg = 0.5 * (d.start_deg + d.end_deg);
+            let mid_r = 0.5 * (d.inner_m + d.outer_m);
+            let c_pt = polar(center, mid_deg, mid_r);
+            let yaw_rad = nearest_road_tangent_yaw_rad(
+                c_pt,
+                &layout.arterials,
+                &layout.lanes,
+                mid_deg + 90.0,
+            );
+            let he = [14.0, 11.0];
+            let kind = match d.archetype {
+                DistrictArchetype::Market => "market_block",
+                DistrictArchetype::Citadel => "sanctuary_precinct",
+                _ => "residential_compound",
+            };
+            let bounds = oriented_rect_bounds(c_pt, he, yaw_rad);
+            let gate = Some([
+                c_pt[0] + yaw_rad.sin() * he[1],
+                c_pt[1] + yaw_rad.cos() * he[1],
+            ]);
+            parcels.push(CompoundParcelSpec {
+                id: format!("{id}_{}_compound_{di}", d.id),
+                kind,
+                center: c_pt,
+                half_extent: he,
+                yaw_rad,
+                enclosure_bounds: bounds,
+                gate_position: gate,
+                max_structure_height_m: max_h,
+            });
+        }
+    }
+
+    SettlementScaleSpec {
+        scale_tier,
+        max_building_height_m: max_h,
+        max_stories: scale_tier.max_stories(),
+        road_width_m: scale_tier.road_width_m(),
+        style_family,
+        compound_parcels: parcels,
+    }
+}
+
+/// Dedicated spec-first Monster / Bandit `CampLair` ring layout generator:
+/// central den & campfire + inward-facing tent/den ring + bounded perimeter
+/// palisade/totem ring enclosure strictly capped to `CampLair` scale (`<= 6.5m`).
+#[allow(clippy::too_many_arguments)]
+pub fn camp_lair_layout<F: Fn(f64, f64) -> f64>(
+    seed: u64,
+    id: &str,
+    center: [f64; 2],
+    r: f64,
+    biome: MultiBiomeId,
+    approach_bearings: &[f64],
+    height_at: F,
+) -> SettlementLayout {
+    procedural_layout_with_sampler(
+        seed,
+        id,
+        SettlementTier::Camp,
+        center,
+        r.clamp(22.0, 48.0),
+        HamletArchetype::ForestClearingHamlet,
+        biome,
+        approach_bearings,
+        height_at,
+    )
 }
 
 fn push(out: &mut Vec<FacilityCount>, kind: FacilityKind, count: u32) {
@@ -2062,5 +2473,91 @@ pub fn supply_hook(id: &str, tier: SettlementTier, population: u32, produces: &[
         food_demand_per_day: population * 2,
         storage_capacity: population * 2 * storage_days,
         garrison,
+    }
+}
+
+#[cfg(test)]
+mod scale_spec_tests {
+    use super::*;
+
+    #[test]
+    fn scale_tiers_enforce_monotonic_height_story_and_road_budgets() {
+        let tiers = SettlementScaleTier::ALL;
+        for w in tiers.windows(2) {
+            assert!(w[0].max_building_height_m() < w[1].max_building_height_m());
+            assert!(w[0].max_stories() <= w[1].max_stories());
+            assert!(w[0].road_width_m() < w[1].road_width_m());
+        }
+        assert!(SettlementScaleTier::CampLair.max_building_height_m() <= 6.5);
+        assert!(SettlementScaleTier::Hamlet.max_building_height_m() <= 8.5);
+        assert!(SettlementScaleTier::Village.max_building_height_m() <= 10.5);
+    }
+
+    #[test]
+    fn camp_lair_layout_builds_bounded_palisade_totem_ring_and_central_den() {
+        let center = [240.0, -320.0];
+        let lair = camp_lair_layout(
+            20261221,
+            "lair_wolf_hollow",
+            center,
+            34.0,
+            MultiBiomeId::WhisperingForest,
+            &[42.0],
+            |x, z| 38.0 + 0.04 * (x - center[0]) - 0.03 * (z - center[1]),
+        );
+        let spec = lair.scale_spec.as_ref().expect("camp lair scale_spec");
+        assert_eq!(spec.scale_tier, SettlementScaleTier::CampLair);
+        assert!(spec.max_building_height_m <= 6.5);
+        assert_eq!(spec.max_stories, 1);
+        assert_eq!(spec.compound_parcels.len(), 1);
+        let ring = &spec.compound_parcels[0];
+        assert_eq!(ring.kind, "camp_lair_ring");
+        assert!(ring.enclosure_bounds.len() >= 6);
+        assert!(ring.gate_position.is_some());
+        assert!(lair.landmarks.iter().any(|l| l.kind == "campfire"));
+        assert!(lair
+            .enclosures
+            .iter()
+            .any(|e| e.closed && e.kind == "camp_lair_ring" && e.fence_style == "palisade_totem_ring"));
+        assert!(lair.cottages.len() >= 3);
+    }
+
+    #[test]
+    fn village_and_hamlet_scale_specs_emit_tangent_aligned_compound_parcels() {
+        let center = [-680.0, 410.0];
+        let village = procedural_layout_with_sampler(
+            77,
+            "hamlet_caravan_test",
+            SettlementTier::Village,
+            center,
+            82.0,
+            HamletArchetype::TimberCrossroads,
+            MultiBiomeId::WildflowerMeadow,
+            &[25.0],
+            |x, _z| 44.0 + 0.05 * (x - center[0]),
+        );
+        let spec = village.scale_spec.as_ref().expect("village scale_spec");
+        assert_eq!(spec.scale_tier, SettlementScaleTier::Village);
+        assert!(spec.max_building_height_m <= 10.5);
+        assert_eq!(spec.style_family, "meadow_rural_half_timber");
+        assert!(!spec.compound_parcels.is_empty());
+        for parcel in &spec.compound_parcels {
+            assert!(parcel.enclosure_bounds.len() >= 4);
+            assert!(parcel.max_structure_height_m <= 10.5);
+            // Verify yaw_rad matches nearest lane tangent within 5 degrees
+            let expected = nearest_road_tangent_yaw_rad(
+                parcel.center,
+                &village.arterials,
+                &village.lanes,
+                25.0,
+            );
+            let diff_deg = ((parcel.yaw_rad - expected).to_degrees() + 540.0).rem_euclid(360.0) - 180.0;
+            assert!(
+                diff_deg.abs() <= 5.0,
+                "parcel {} yaw error {:.2} deg > 5 deg",
+                parcel.id,
+                diff_deg.abs()
+            );
+        }
     }
 }
