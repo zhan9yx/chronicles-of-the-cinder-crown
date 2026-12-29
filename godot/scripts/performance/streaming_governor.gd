@@ -44,6 +44,7 @@ const THROTTLE_NAMES: Dictionary = {
 
 const RECOVERY_HYSTERESIS_FRAMES: int = 6
 const NEAR_PLAYER_RESERVE_FLOOR_MS: float = 0.50
+const MIN_COMMITS_PER_FRAME: int = 1
 
 ## Structural and gameplay determinism guarantees that MUST remain 100% invariant
 ## across Low / Medium / High / Ultra quality presets and under all throttle states.
@@ -235,9 +236,27 @@ func get_throttle_state() -> Dictionary:
 		"allow_visible_foreground": allow_foreground,
 		"allow_background_prewarm": allow_prewarm,
 		"max_promotions_per_frame": max_promotions,
+		"min_commits_per_frame": MIN_COMMITS_PER_FRAME,
 		"max_threaded_loads": max_conc,
 		"determinism_invariants": DETERMINISM_INVARIANTS.duplicate(true),
 	}
+
+
+func get_min_commits_per_frame() -> int:
+	return MIN_COMMITS_PER_FRAME
+
+
+## Forward-progress commit floor: even under THROTTLE_HARD, callers committing
+## already-built ready packets are guaranteed at least MIN_COMMITS_PER_FRAME (>= 1)
+## commit per frame so bounded streaming queues can never deadlock. Subsequent commits
+## on the same frame still strictly obey the throttle-scaled effective CPU budget.
+func can_commit_ready_unit(committed_this_frame: int, estimated_ms: float = 0.0) -> bool:
+	if committed_this_frame < MIN_COMMITS_PER_FRAME:
+		return true
+	if not _frame_budget_active:
+		return true
+	var safe_est: float = maxf(0.0, estimated_ms)
+	return (_frame_spent_ms + safe_est) <= (_frame_effective_budget_ms + 0.0001)
 
 
 func is_priority_allowed_under_throttle(priority_class: int) -> bool:
@@ -305,6 +324,7 @@ func get_frame_budget_status() -> Dictionary:
 		"throttle_level": _throttle_level,
 		"throttle_name": get_throttle_name(),
 		"effective_budget_ms": snappedf(_frame_effective_budget_ms, 0.001),
+		"min_commits_per_frame": MIN_COMMITS_PER_FRAME,
 		"spent_ms": snappedf(_frame_spent_ms, 0.001),
 		"remaining_ms": snappedf(get_remaining_budget_ms(), 0.001),
 		"wall_elapsed_ms": snappedf(wall_ms, 0.001),

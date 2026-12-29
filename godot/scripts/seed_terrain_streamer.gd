@@ -1491,8 +1491,9 @@ func prepare_terrain_destination(world_pos: Vector3) -> bool:
 	_v5_destination_pos = world_pos
 	_v5_destination_requested_revision = _v5_revision
 	if not is_terrain_collision_ready(world_pos):
+		var qcfg: Dictionary = _get_v5_quality_config()
 		var lod: int = _get_v5_exact_support_lod(tile.x, tile.y)
-		var neighbor_lods: Array[int] = [lod, lod, lod, lod]
+		var neighbor_lods: Array[int] = _compute_v5_neighbor_lods(tile.x, tile.y, tile, qcfg)
 		_v5_queue.enqueue_urgent_tile(tile.x, tile.y, lod, neighbor_lods, _last_center_chunk, _v5_last_heading_xz)
 		_readiness_tracker.invalidate()
 	return true
@@ -1570,6 +1571,12 @@ func _stream_relief_around_core(
 		or _v5_revision != _v5_last_enqueued_revision
 		or _quality_tier != _v5_last_enqueued_tier
 	)
+	if ring_needs_enqueue or focus_tile_changed:
+		_v5_canonical_support_lods.clear()
+		_v5_queue.prune_pending_outside(focus_tile, outer_r + 1, _v5_destination_key)
+		if not _resident_store.staging_tiles.is_empty():
+			_resident_store.purge_stale_staging_jobs(_v5_revision, _v5_queue, _refinement_ctrl.scheduler)
+			_resident_store.prune_distant_staging_jobs(focus_tile, keep_r, _v5_destination_key, _v5_queue, _refinement_ctrl.scheduler)
 
 	# 2. Synchronous immediate ring on spawn / missing underfoot guarantee
 	var sync_built_this_call: int = 0
@@ -1585,44 +1592,51 @@ func _stream_relief_around_core(
 			continue
 		var target_lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
 		var sync_lod: int = _get_v5_exact_support_lod(tx, tz) if is_underfoot else maxi(1, target_lod)
-		var pkt_v: Variant = _v5_world_gen_node.call("build_relief_tile_sync", tx, tz, sync_lod)
-		if pkt_v is Dictionary and bool((pkt_v as Dictionary).get("ok", false)):
-			var same_nl: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature([sync_lod, sync_lod, sync_lod, sync_lod])
-			if _resident_store.install_tile_atomic(self, pkt_v as Dictionary, same_nl, true):
+		var sync_nl: Array[int] = _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg)
+		var sync_built: Dictionary = _build_v5_sync_tile_packet(tx, tz, sync_lod, sync_nl)
+		if not sync_built.is_empty():
+			var built_pkt: Dictionary = sync_built["packet"] as Dictionary
+			var built_nl_sig: String = str(sync_built["neighbor_sig"])
+			if _resident_store.install_tile_atomic(self, built_pkt, built_nl_sig, true):
 				sync_built_this_call += 1
 				_resident_store.sync_builds += 1
 				_readiness_tracker.invalidate()
+				if not bool(sync_built.get("stitched", true)):
+					_v5_queue.enqueue_urgent_tile(tx, tz, sync_lod, sync_nl, focus_tile, _v5_last_heading_xz)
+				_requeue_border_neighbors_if_stitch_stale(tx, tz, focus_tile, qcfg)
 
 	# 3. Poll completed async packets from Rust worker pool
 	if prof:
 		stage_start = _readiness_tracker.record_stage("terrain_support", stage_start)
 	var polled_count: int = 0
 	var staged_count: int = 0
-	if _v5_queue.get_inflight_count() > 0:
+	if _v5_queue.get_inflight_count() > 0 or _v5_queue.has_unpolled_pruned_inflight():
 		var poll_limit: int = STREAM_BUDGET.POLL_BATCH if interactive_mode else 48
 		var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", poll_limit)
 		if polled_v is Array:
 			var polled: Array = polled_v
 			polled_count = polled.size()
 			if polled_count > 0:
-				staged_count = int(_v5_queue.stage_polled_packets(polled, focus_tile)["staged"])
+				staged_count = int(_v5_queue.stage_polled_packets(polled, focus_tile, outer_r + 1, _v5_destination_key)["staged"])
 				_readiness_tracker.invalidate()
+			else:
+				_v5_queue.note_empty_poll()
 		_sync_v5_revision_from_rust()
-	if not _resident_store.staging_tiles.is_empty():
-		if ring_needs_enqueue or focus_tile_changed:
-			_resident_store.purge_stale_staging_jobs(_v5_revision, _v5_queue, _refinement_ctrl.scheduler)
-			_resident_store.prune_distant_staging_jobs(focus_tile, keep_r, _v5_destination_key, _v5_queue, _refinement_ctrl.scheduler)
+		if _v5_queue.get_inflight_count() > 0:
+			_v5_queue.sweep_stale_inflight()
 
 	# 4. Budgeted main-thread atomic installation with strict wall-clock guard
+	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
 	var commit_t0_usec: int = Time.get_ticks_usec()
 	var committed_this_call: int = 0
 	var commit_work_units: int = 0
 	var max_loop_steps: int = 8 if interactive_mode else 24
 	for _step_i: int in range(max_loop_steps):
 		var wall_elapsed_ms: float = float(Time.get_ticks_usec() - frame_t0_usec) / 1000.0
-		if commit_work_units > 0 and wall_elapsed_ms >= budget_ms * (0.75 if interactive_mode else 0.85):
+		if commit_work_units >= gov.get_min_commits_per_frame() and wall_elapsed_ms >= budget_ms * (0.75 if interactive_mode else 0.85):
 			break
-		if commit_work_units == 0 and sync_built_this_call > 0 and wall_elapsed_ms >= budget_ms:
+		var ready_backing_up: bool = _v5_queue.peek_ready_count() > 0 or not _resident_store.staging_tiles.is_empty()
+		if commit_work_units == 0 and sync_built_this_call > 0 and wall_elapsed_ms >= budget_ms and not ready_backing_up:
 			break
 		var advanced_any: bool = false
 		if not _resident_store.staging_tiles.is_empty():
@@ -1630,6 +1644,8 @@ func _stream_relief_around_core(
 			if not best_sk.is_empty():
 				var sjob: Dictionary = _resident_store.staging_tiles[best_sk] as Dictionary
 				var job_urgent: bool = bool(sjob.get("urgent", false))
+				var job_tx: int = int(sjob.get("tile_x", 0))
+				var job_tz: int = int(sjob.get("tile_z", 0))
 				var est_slice_ms: float = TERRAIN_COLLISION_SERVICE.estimate_staging_step_ms(sjob)
 				if _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, job_urgent, est_slice_ms):
 					var step_t0_usec: int = Time.get_ticks_usec()
@@ -1642,6 +1658,7 @@ func _stream_relief_around_core(
 						if bool(step_out.get("finalized", false)):
 							committed_this_call += 1
 							_resident_store.async_commits += 1
+							_requeue_border_neighbors_if_stitch_stale(job_tx, job_tz, focus_tile, qcfg)
 						continue
 
 		var staged_rec: Dictionary = _v5_queue.pop_next_budgeted_ready_packet(
@@ -1675,10 +1692,10 @@ func _stream_relief_around_core(
 				advanced_any = true
 				_readiness_tracker.invalidate()
 				_v5_queue.record_tile_install_ms(float(Time.get_ticks_usec() - tile_t0_usec) / 1000.0)
+				_requeue_border_neighbors_if_stitch_stale(packet_tile.x, packet_tile.y, focus_tile, qcfg)
 		if not advanced_any:
 			break
 
-	var gov: SeedStreamingGovernor = _ensure_streaming_governor()
 	if _rust_chunk_jobs_active:
 		_poll_rust_chunk_jobs(STREAM_BUDGET.POLL_BATCH if interactive_mode else 48, "relief_v5")
 
@@ -1692,7 +1709,6 @@ func _stream_relief_around_core(
 	var dispatched_rust: int = 0
 	var previous_focus_tile: Vector2i = _v5_last_enqueued_focus_tile
 	if ring_needs_enqueue:
-		_v5_queue.prune_pending_outside(focus_tile, outer_r + 1)
 		if _rust_chunk_jobs_active and _chunk_jobs_node != null and is_instance_valid(_chunk_jobs_node) and _chunk_jobs_node.has_method("cancel_outside_radius"):
 			_chunk_jobs_node.call("cancel_outside_radius", focus_tile.x, 0, focus_tile.y, outer_r + 1)
 		_v5_ring_offsets = _stream_budget.ring_offsets(outer_r)
@@ -2165,6 +2181,88 @@ func _compute_v5_neighbor_lods(tx: int, tz: int, focus_tile: Vector2i, qcfg: Dic
 	]
 
 
+func _build_v5_sync_tile_packet(
+	tx: int,
+	tz: int,
+	sync_lod: int,
+	neighbor_lods: Array[int]
+) -> Dictionary:
+	var eff_nl: Array[int] = RELIEF_TILE_QUEUE_SCRIPT.effective_neighbor_lods(sync_lod, neighbor_lods)
+	var same_nl_sig: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature([sync_lod, sync_lod, sync_lod, sync_lod])
+	var target_nl_sig: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature(eff_nl)
+	var needs_stitch: bool = (target_nl_sig != same_nl_sig)
+	if needs_stitch and _v5_world_gen_node.has_method("request_surface_tile_v7"):
+		var nl_untyped: Array = []
+		for v: int in eff_nl:
+			nl_untyped.append(v)
+		var v7_pkt_v: Variant = _v5_world_gen_node.call("request_surface_tile_v7", tx, tz, {
+			"lod": sync_lod,
+			"neighbor_lods": nl_untyped,
+			"refine": false,
+		})
+		if v7_pkt_v is Dictionary and bool((v7_pkt_v as Dictionary).get("ok", false)):
+			return {
+				"packet": v7_pkt_v as Dictionary,
+				"neighbor_sig": target_nl_sig,
+				"stitched": true,
+			}
+	var pkt_v: Variant = _v5_world_gen_node.call("build_relief_tile_sync", tx, tz, sync_lod)
+	if pkt_v is Dictionary and bool((pkt_v as Dictionary).get("ok", false)):
+		return {
+			"packet": pkt_v as Dictionary,
+			"neighbor_sig": same_nl_sig,
+			"stitched": not needs_stitch,
+		}
+	return {}
+
+
+func _requeue_border_neighbors_if_stitch_stale(
+	tx: int,
+	tz: int,
+	focus_tile: Vector2i,
+	qcfg: Dictionary
+) -> int:
+	if _v5_queue == null:
+		return 0
+	var outer_r: int = int(qcfg.get("lod3_radius", 7))
+	var outer_r_sq: int = outer_r * outer_r
+	var requeue_reqs: Array[Dictionary] = []
+	var cardinals: Array[Vector2i] = [
+		Vector2i(tx - 1, tz),
+		Vector2i(tx + 1, tz),
+		Vector2i(tx, tz - 1),
+		Vector2i(tx, tz + 1),
+	]
+	for nc: Vector2i in cardinals:
+		var dx: int = nc.x - focus_tile.x
+		var dz: int = nc.y - focus_tile.y
+		var d2: int = dx * dx + dz * dz
+		if d2 > outer_r_sq:
+			continue
+		var nkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(nc.x, nc.y)
+		if not _resident_store.resident_tiles.has(nkey):
+			continue
+		if _refinement_ctrl.has_current_refinement(nc.x, nc.y, _resident_store, _v5_revision, _quality_tier):
+			continue
+		var nrec: Dictionary = _resident_store.resident_tiles[nkey] as Dictionary
+		var target_lod: int = _compute_v5_target_lod(nc.x, nc.y, focus_tile, qcfg)
+		var target_nl: Array[int] = _compute_v5_neighbor_lods(nc.x, nc.y, focus_tile, qcfg)
+		var eff_nl: Array[int] = RELIEF_TILE_QUEUE_SCRIPT.effective_neighbor_lods(target_lod, target_nl)
+		var target_sig: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature(eff_nl)
+		if int(nrec.get("lod", -1)) == target_lod and str(nrec.get("neighbor_sig", "")) == target_sig:
+			continue
+		requeue_reqs.append({
+			"tile_x": nc.x,
+			"tile_z": nc.y,
+			"lod": target_lod,
+			"neighbor_lods": target_nl,
+			"urgent": d2 <= 4,
+		})
+	if requeue_reqs.is_empty():
+		return 0
+	return _v5_queue.enqueue_requests(requeue_reqs, focus_tile, _v5_last_heading_xz)
+
+
 func _sync_v5_revision_from_rust() -> void:
 	if _v5_world_gen_node == null or not is_instance_valid(_v5_world_gen_node):
 		return
@@ -2334,10 +2432,18 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 	var safe_fov: float = float(res["fov_y_deg"])
 	var safe_vp: Vector2i = res["viewport_size"] as Vector2i
 
+	var prev_chunk: Vector2i = _last_center_chunk
 	_last_camera_pos = focus_pos
 	_v5_last_focus_pos = focus_pos
 	_v5_has_focus = true
 	_last_center_chunk = world_to_chunk(focus_pos)
+	if _relief_v5_active and _v5_queue != null and _last_center_chunk != prev_chunk:
+		var qcfg: Dictionary = _get_v5_quality_config()
+		var outer_r: int = int(qcfg["lod3_radius"])
+		var keep_r: int = outer_r + maxi(1, int(qcfg["evict_pad"]))
+		_v5_queue.prune_pending_outside(_last_center_chunk, outer_r + 1, _v5_destination_key)
+		if not _resident_store.staging_tiles.is_empty():
+			_resident_store.prune_distant_staging_jobs(_last_center_chunk, keep_r, _v5_destination_key, _v5_queue, _refinement_ctrl.scheduler)
 	var fwd_xz := Vector2(cam_fwd.x, cam_fwd.z)
 	if fwd_xz.length_squared() > 1e-4:
 		_v5_last_heading_xz = fwd_xz.normalized()
