@@ -411,10 +411,15 @@ func _test_6_shoreline_sections_and_transition_skirt() -> void:
 	var pmesh: ArrayMesh = skirt.get("pebble_mesh", null) as ArrayMesh
 	var boulders: Array = skirt.get("boulder_transforms", []) as Array
 	var reeds: Array = skirt.get("reed_transforms", []) as Array
-	_expect(pmesh != null and pmesh.get_surface_count() > 0, "Organic pebble skirt ArrayMesh emitted with non-zero surface")
+	var shrubs: Array = skirt.get("shrub_transforms", []) as Array
+	var lilies: Array = skirt.get("lily_transforms", []) as Array
+	var driftwoods: Array = skirt.get("driftwood_transforms", []) as Array
+	_expect(pmesh != null and pmesh.get_surface_count() > 0, "Organic pebble/driftwood skirt ArrayMesh emitted with non-zero surface")
 	_expect(int(skirt.get("skirt_triangle_count", 0)) > 0, "Pebble skirt triangle count > 0 (got %d)" % int(skirt.get("skirt_triangle_count", 0)))
 	_expect(boulders.size() > 0, "Bank boulders emitted along organic shoreline (count=%d)" % boulders.size())
-	_expect(reeds.size() > 0, "Shoreline reed tufts emitted along organic shoreline (count=%d)" % reeds.size())
+	_expect(reeds.size() > 0, "Clustered shoreline reed tufts emitted in marsh coves (count=%d)" % reeds.size())
+	_expect(shrubs.size() > 0, "Overhanging riverside shrubs/ferns emitted on bank terraces (count=%d)" % shrubs.size())
+	_expect(lilies.size() > 0 or driftwoods.size() > 0, "Calm-eddy water lilies (%d) / driftwood logs (%d) emitted" % [lilies.size(), driftwoods.size()])
 
 	var rid_before: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	var host := Node3D.new()
@@ -428,7 +433,13 @@ func _test_6_shoreline_sections_and_transition_skirt() -> void:
 	var skirt_root: Node3D = shore_mesh.attach_shoreline_skirt(host, skirt)
 	_expect(skirt_root != null and is_instance_valid(skirt_root), "attach_shoreline_skirt returned valid Node3D container")
 	var skirt_draw_nodes: int = skirt_root.get_child_count() if skirt_root != null else 999
-	_expect(skirt_draw_nodes >= 1 and skirt_draw_nodes <= 3, "Shoreline transition skirt bounded to <= 3 draw-call nodes (got %d)" % skirt_draw_nodes)
+	var skirt_mm_nodes: int = 0
+	if skirt_root != null:
+		for ch: Node in skirt_root.get_children():
+			if ch is MultiMeshInstance3D:
+				skirt_mm_nodes += 1
+	_expect(skirt_mm_nodes >= 1 and skirt_mm_nodes <= 4, "Shoreline ecology MultiMesh draw calls strictly <= 4 (got %d)" % skirt_mm_nodes)
+	_expect(skirt_draw_nodes >= 1 and skirt_draw_nodes <= 5, "Shoreline transition skirt total child nodes <= 5 (got %d)" % skirt_draw_nodes)
 
 	shore_mesh.detach_sections()
 	_expect(host.get_child_count() == 0, "detach_sections() cleanly detached all water & skirt child nodes (remaining=%d)" % host.get_child_count())
@@ -442,6 +453,10 @@ func _test_6_shoreline_sections_and_transition_skirt() -> void:
 	_summary["skirt_triangles"] = int(skirt.get("skirt_triangle_count", 0))
 	_summary["skirt_boulders"] = boulders.size()
 	_summary["skirt_reeds"] = reeds.size()
+	_summary["skirt_shrubs"] = shrubs.size()
+	_summary["skirt_lilies"] = lilies.size()
+	_summary["skirt_driftwood"] = driftwoods.size()
+	_summary["skirt_mm_nodes"] = skirt_mm_nodes
 	_summary["skirt_draw_nodes"] = skirt_draw_nodes
 
 
@@ -499,3 +514,13 @@ func _test_7_terrain_fallback_and_uploader_determinism() -> void:
 
 	_summary["terrain_fallback_tris"] = int(mesh_a.get("triangle_count", 0))
 	_summary["terrain_color_buckets"] = unique_buckets.size()
+
+	# Also verify true stepped micro-voxel V2 terrain builder emits crisp vertical risers
+	var test_sampler := func(wx: float, wz: float) -> Dictionary:
+		return {"height_m": 2.0 + sin(wx * 0.14) * 1.8 + cos(wz * 0.11) * 1.4}
+	var stepped_v2: Dictionary = TerrainMeshUploader.build_stepped_voxel_v2_terrain_mesh(
+		Vector2.ZERO, 12.0, 1.0, test_sampler, {"height_quantum_m": 0.25, "waterline_y_m": 1.0}
+	)
+	_expect(bool(stepped_v2.get("ok", false)), "TerrainMeshUploader.build_stepped_voxel_v2_terrain_mesh succeeded")
+	_expect(int(stepped_v2.get("riser_quad_count", 0)) > 0, "Stepped V2 voxel terrain emits real vertical risers (count=%d)" % int(stepped_v2.get("riser_quad_count", 0)))
+	_summary["stepped_v2_riser_quads"] = int(stepped_v2.get("riser_quad_count", 0))

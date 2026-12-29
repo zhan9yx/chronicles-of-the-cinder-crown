@@ -3927,7 +3927,9 @@ static func build_river_corridor_domain(river_spec: Dictionary) -> Dictionary:
 				wetness_arr[idx] = 1.0
 			else:
 				var inland_d: float = -signed_sd
-				var bank_h: float = 0.08 + inland_d * 0.28
+				# Gentle, natural asymmetric riverbank slope (~8-12 deg inner gravel bar, ~14-18 deg outer cut-bank)
+				var bank_slope_tan: float = 0.16 if (across - meander_off) < 0.0 else 0.25
+				var bank_h: float = 0.06 + inland_d * bank_slope_tan
 				var bank_y: float = water_datum_y_m + bank_h
 				if has_bed_sampler and is_finite(samp_y):
 					bank_y = maxf(samp_y, water_datum_y_m + 0.06)

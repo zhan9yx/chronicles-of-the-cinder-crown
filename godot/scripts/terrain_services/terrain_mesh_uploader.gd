@@ -592,3 +592,230 @@ static func build_relief_array_mesh(pkt: Dictionary, material: Material) -> Dict
 	if material != null:
 		amesh.surface_set_material(0, material)
 	return {"mesh": amesh, "vertex_count": vcount, "triangle_count": tri_count}
+
+
+## Quantizes continuous terrain elevation onto crisp micro-voxel terrace steps (0.25m-0.50m).
+static func quantize_terrace_height_m(raw_y: float, height_quantum_m: float = 0.25) -> float:
+	var q: float = clampf(height_quantum_m, 0.0625, 1.0)
+	return floor(raw_y / q + 0.5) * q
+
+
+## Builds a true stepped micro-voxel V2 `ArrayMesh` (full `UV2` + `CUSTOM0/1/2` RGBA_FLOAT
+## contract for `seed_terrain_triplanar_pbr.gdshader` and V5-03 CPU PBR replay) with crisp
+## quantized horizontal terraces (`0.25m-0.50m`) and real vertical riser walls exposing
+## layered root-loam soil, strata, and river cobbles between steps.
+static func build_stepped_voxel_v2_terrain_mesh(
+	center_xz: Vector2,
+	half_extent_m: float,
+	cell_size_m: float,
+	sampler: Callable,
+	options: Dictionary = {}
+) -> Dictionary:
+	var cs: float = maxf(cell_size_m, 0.25)
+	var h_quantum: float = clampf(float(options.get("height_quantum_m", 0.25)), 0.0625, 1.0)
+	var waterline_y: float = float(options.get("waterline_y_m", -999.0))
+	var nx: int = clampi(int(round((half_extent_m * 2.0) / cs)), 2, 512)
+	var nz: int = nx
+	var origin_x: float = center_xz.x - float(nx) * cs * 0.5
+	var origin_z: float = center_xz.y - float(nz) * cs * 0.5
+
+	# Sample & quantize column heights + slope/wetness metadata with 1-cell border padding
+	var pw: int = nx + 2
+	var ph: int = nz + 2
+	var q_heights := PackedFloat32Array()
+	var raw_heights := PackedFloat32Array()
+	q_heights.resize(pw * ph)
+	raw_heights.resize(pw * ph)
+	for pz: int in range(ph):
+		var wz: float = origin_z + (float(pz - 1) + 0.5) * cs
+		for px: int in range(pw):
+			var wx: float = origin_x + (float(px - 1) + 0.5) * cs
+			var g: Dictionary = sampler.call(wx, wz) as Dictionary
+			var ry: float = float(g.get("height_m", 0.0))
+			var idx_p: int = pz * pw + px
+			raw_heights[idx_p] = ry
+			q_heights[idx_p] = quantize_terrace_height_m(ry, h_quantum)
+
+	# 2-pass morphological isolated-speckle filter: removes stray 1-cell & 2-cell quantization pimples/holes
+	# where >= 3 of 4 cardinal neighbors share a different terrace level, producing crisp sweeping contours!
+	for _fp: int in range(2):
+		var q_clean := q_heights.duplicate()
+		for iz_f: int in range(1, ph - 1):
+			for ix_f: int in range(1, pw - 1):
+				var idx_f: int = iz_f * pw + ix_f
+				var hc: float = q_heights[idx_f]
+				var hw: float = q_heights[idx_f - 1]
+				var he: float = q_heights[idx_f + 1]
+				var hn: float = q_heights[idx_f - pw]
+				var hs: float = q_heights[idx_f + pw]
+				var diff_cnt: int = 0
+				if absf(hc - hw) > 0.04: diff_cnt += 1
+				if absf(hc - he) > 0.04: diff_cnt += 1
+				if absf(hc - hn) > 0.04: diff_cnt += 1
+				if absf(hc - hs) > 0.04: diff_cnt += 1
+				if diff_cnt >= 3:
+					var nb_arr: Array[float] = [hw, he, hn, hs]
+					nb_arr.sort()
+					# If at least 3 neighbors agree (nb_arr[0]==nb_arr[2] or nb_arr[1]==nb_arr[3]), snap to majority!
+					if absf(nb_arr[0] - nb_arr[2]) < 0.04:
+						q_clean[idx_f] = nb_arr[0]
+					elif absf(nb_arr[1] - nb_arr[3]) < 0.04:
+						q_clean[idx_f] = nb_arr[3]
+		q_heights = q_clean
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var cols := PackedColorArray()
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var c2 := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	var riser_quad_count: int = 0
+	var top_quad_count: int = 0
+
+	var push_v2_quad := func(
+		v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3,
+		n: Vector3,
+		uv0: Vector2, uv1: Vector2, uv2_v: Vector2, uv3: Vector2,
+		kit_pair: Vector2,
+		col_top: Color, col_bot: Color,
+		wet: float, slope_n: float, sec_blend: float
+	) -> void:
+		var base: int = verts.size()
+		verts.append(v0); verts.append(v1); verts.append(v2); verts.append(v3)
+		norms.append(n); norms.append(n); norms.append(n); norms.append(n)
+		uvs.append(uv0); uvs.append(uv1); uvs.append(uv2_v); uvs.append(uv3)
+		uv2s.append(kit_pair); uv2s.append(kit_pair); uv2s.append(kit_pair); uv2s.append(kit_pair)
+		cols.append(col_top); cols.append(col_top); cols.append(col_bot); cols.append(col_bot)
+		for _vi: int in range(4):
+			c0.append(0.0); c0.append(wet); c0.append(slope_n); c0.append(0.65)
+			c1.append(1.0 - sec_blend); c1.append(sec_blend); c1.append(0.0); c1.append(0.0)
+			# Pack valid natural zone (0) cleanly in CUSTOM2.z (wetness carried in CUSTOM0.y)
+			c2.append(0.0); c2.append(0.0); c2.append(0.0); c2.append(1.0)
+		indices.append(base); indices.append(base + 1); indices.append(base + 2)
+		indices.append(base); indices.append(base + 2); indices.append(base + 3)
+
+	for iz: int in range(nz):
+		var pz: int = iz + 1
+		var z0: float = origin_z + float(iz) * cs
+		var z1: float = z0 + cs
+		for ix: int in range(nx):
+			var px: int = ix + 1
+			var x0: float = origin_x + float(ix) * cs
+			var x1: float = x0 + cs
+			var idx_p: int = pz * pw + px
+			var y_top: float = q_heights[idx_p]
+			var h_w: float = q_heights[idx_p - 1]
+			var h_e: float = q_heights[idx_p + 1]
+			var h_n: float = q_heights[idx_p - pw]
+			var h_s: float = q_heights[idx_p + pw]
+
+			var h_above: float = y_top - waterline_y
+			var has_water: bool = waterline_y > -500.0
+			var wet: float = clampf(1.0 - maxf(h_above, 0.0) / 1.15, 0.0, 0.96) if has_water else 0.0
+			var sec_blend: float = clampf(1.0 - maxf(h_above, 0.0) / 1.25, 0.0, 1.0) if has_water else 0.0
+
+			# Subtle ambient crease darkening when nestled beside a higher neighbor terrace step
+			var higher_nb: int = 0
+			if h_w > y_top + 0.04:
+				higher_nb += 1
+			if h_e > y_top + 0.04:
+				higher_nb += 1
+			if h_n > y_top + 0.04:
+				higher_nb += 1
+			if h_s > y_top + 0.04:
+				higher_nb += 1
+			var step_ao: float = clampf(1.0 - float(higher_nb) * 0.032, 0.88, 1.0)
+			var top_col := Color(0.98 * step_ao, 0.97 * step_ao, 0.94 * step_ao, sec_blend)
+			var top_kits := Vector2(0.0, 2.0)
+
+			# Clockwise from above (+Y normal) flat micro-voxel terrace top quad
+			push_v2_quad.call(
+				Vector3(x0, y_top, z0), Vector3(x1, y_top, z0),
+				Vector3(x1, y_top, z1), Vector3(x0, y_top, z1),
+				Vector3.UP,
+				Vector2(x0 * 0.25, z0 * 0.25), Vector2(x1 * 0.25, z0 * 0.25),
+				Vector2(x1 * 0.25, z1 * 0.25), Vector2(x0 * 0.25, z1 * 0.25),
+				top_kits, top_col, top_col, wet, 0.0, sec_blend
+			)
+			top_quad_count += 1
+
+			# Emit true vertical micro-voxel riser quads exposing layered soil/strata/cobbles
+			# Keep vertex tint clean/bright so shadowed risers never double-darken to black!
+			var riser_kits := Vector2(2.0, 3.0) if (has_water and h_above <= 0.72) else Vector2(1.0, 3.0)
+			var riser_sec: float = clampf(0.24 + (1.0 - clampf(h_above / 1.25, 0.0, 1.0)) * 0.36, 0.20, 0.62) if has_water else 0.24
+			var r_top_col := Color(1.0, 0.99, 0.96, riser_sec)
+			var r_bot_col := Color(0.94, 0.92, 0.88, riser_sec)
+
+			if y_top > h_w + 0.04:
+				push_v2_quad.call(
+					Vector3(x0, y_top, z0), Vector3(x0, y_top, z1),
+					Vector3(x0, h_w, z1), Vector3(x0, h_w, z0),
+					Vector3.LEFT,
+					Vector2(z0 * 0.25, y_top * 0.25), Vector2(z1 * 0.25, y_top * 0.25),
+					Vector2(z1 * 0.25, h_w * 0.25), Vector2(z0 * 0.25, h_w * 0.25),
+					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
+				)
+				riser_quad_count += 1
+			if y_top > h_e + 0.04:
+				push_v2_quad.call(
+					Vector3(x1, y_top, z1), Vector3(x1, y_top, z0),
+					Vector3(x1, h_e, z0), Vector3(x1, h_e, z1),
+					Vector3.RIGHT,
+					Vector2(z1 * 0.25, y_top * 0.25), Vector2(z0 * 0.25, y_top * 0.25),
+					Vector2(z0 * 0.25, h_e * 0.25), Vector2(z1 * 0.25, h_e * 0.25),
+					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
+				)
+				riser_quad_count += 1
+			if y_top > h_n + 0.04:
+				push_v2_quad.call(
+					Vector3(x1, y_top, z0), Vector3(x0, y_top, z0),
+					Vector3(x0, h_n, z0), Vector3(x1, h_n, z0),
+					Vector3.FORWARD,
+					Vector2(x1 * 0.25, y_top * 0.25), Vector2(x0 * 0.25, y_top * 0.25),
+					Vector2(x0 * 0.25, h_n * 0.25), Vector2(x1 * 0.25, h_n * 0.25),
+					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
+				)
+				riser_quad_count += 1
+			if y_top > h_s + 0.04:
+				push_v2_quad.call(
+					Vector3(x0, y_top, z1), Vector3(x1, y_top, z1),
+					Vector3(x1, h_s, z1), Vector3(x0, h_s, z1),
+					Vector3.BACK,
+					Vector2(x0 * 0.25, y_top * 0.25), Vector2(x1 * 0.25, y_top * 0.25),
+					Vector2(x1 * 0.25, h_s * 0.25), Vector2(x0 * 0.25, h_s * 0.25),
+					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
+				)
+				riser_quad_count += 1
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_CUSTOM0] = c0
+	arrays[Mesh.ARRAY_CUSTOM1] = c1
+	arrays[Mesh.ARRAY_CUSTOM2] = c2
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	var custom_flags: int = (
+		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	)
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, custom_flags)
+	return {
+		"ok": true,
+		"mesh": am,
+		"vertex_count": verts.size(),
+		"triangle_count": indices.size() / 3,
+		"top_quad_count": top_quad_count,
+		"riser_quad_count": riser_quad_count,
+		"height_quantum_m": h_quantum,
+		"cell_size_m": cs,
+	}

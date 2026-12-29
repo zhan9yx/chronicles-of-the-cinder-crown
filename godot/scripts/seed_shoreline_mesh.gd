@@ -625,6 +625,7 @@ func build_shoreline_transition_skirt(
 	var datum_y: float = float(parsed["water_datum_y_m"])
 
 	var sdf_grid: PackedFloat32Array = parsed["signed_shore_distance_m"] as PackedFloat32Array
+	var seabed_grid: PackedFloat32Array = parsed["seabed_y_m"] as PackedFloat32Array
 	var wet_grid: PackedByteArray = parsed["connected_wet_mask"] as PackedByteArray
 	var blocked_grid: PackedByteArray = parsed["blocked_mask"] as PackedByteArray
 	var protected_grid: PackedByteArray = parsed["protected_mask"] as PackedByteArray
@@ -639,8 +640,13 @@ func build_shoreline_transition_skirt(
 	var skirt_seed: int = int(options.get("seed", 104729))
 	var boulder_spacing_m: float = maxf(float(options.get("boulder_spacing_m", 3.2)), 1.0)
 	var reed_spacing_m: float = maxf(float(options.get("reed_spacing_m", 1.85)), 0.65)
-	var max_boulders: int = maxi(int(options.get("max_boulders", 360)), 0)
-	var max_reeds: int = maxi(int(options.get("max_reeds", 640)), 0)
+	var shrub_spacing_m: float = maxf(float(options.get("shrub_spacing_m", 3.6)), 1.2)
+	var lily_spacing_m: float = maxf(float(options.get("lily_spacing_m", 3.4)), 1.2)
+	var max_boulders: int = maxi(int(options.get("max_boulders", 420)), 0)
+	var max_reeds: int = maxi(int(options.get("max_reeds", 720)), 0)
+	var max_shrubs: int = maxi(int(options.get("max_shrubs", 260)), 0)
+	var max_lilies: int = maxi(int(options.get("max_lilies", 240)), 0)
+	var max_driftwood: int = maxi(int(options.get("max_driftwood", 36)), 0)
 	var pier_clearance_m: float = maxf(float(options.get("pier_clearance_m", 2.2)), 0.5)
 	var pier_points: Array[Dictionary] = _parse_pier_clearances(options.get("pier_positions_xz", domain.get("pier_positions_xz", [])), pier_clearance_m)
 	var open_end_planes: Array[Dictionary] = []
@@ -814,8 +820,14 @@ func build_shoreline_transition_skirt(
 
 	var boulder_transforms: Array[Transform3D] = []
 	var reed_transforms: Array[Transform3D] = []
+	var shrub_transforms: Array[Transform3D] = []
+	var lily_transforms: Array[Transform3D] = []
+	var driftwood_transforms: Array[Transform3D] = []
 	var boulder_cells: Dictionary = {}
 	var reed_cells: Dictionary = {}
+	var shrub_cells: Dictionary = {}
+	var lily_cells: Dictionary = {}
+	var driftwood_cells: Dictionary = {}
 
 	# 5 stepped micro-voxel profile stations: [lateral_offset_m, height_rel_water_m, wet_capillary_01]
 	# Sculpted submerged shallow river-pebble shoal + narrow waterline meniscus tucked cleanly
@@ -890,53 +902,143 @@ func build_shoreline_transition_skirt(
 				uv2s.append(Vector2(dy, wet_01))
 				cols.append(final_c)
 
-			# Deterministic half-submerged bank boulder & shoreline reed placement
+			# Organic non-uniform clustered shoreline ecology (ZERO uniform soldier-lines!):
+			# Alternates naturally between marshy reed/lily coves, open stony gravel beaches with
+			# weathered driftwood & mossy boulder outcrops, and terraced overhanging riverside shrubs/ferns.
 			if safe_atten > 0.45:
-				# Natural clustered boulder outcrops & single river rocks right along visible shallow waterline
-				var b_cluster: float = 0.5 + 0.5 * sin(p_org.x * 0.19 + p_org.y * 0.14 + float(skirt_seed % 199))
+				var seed_ph: float = float(skirt_seed % 733) * 0.017
+				# Low-frequency domain-warped habitat fields (wavelength ~16-30m) create distinct coves vs beaches
+				var wx_h: float = sin(p_org.x * 0.055 + p_org.y * 0.041 + seed_ph) * 4.5
+				var wz_h: float = cos(p_org.x * 0.048 - p_org.y * 0.062 - seed_ph * 1.3) * 4.5
+				var hp: Vector2 = p_org + Vector2(wx_h, wz_h)
+				var marsh_cove: float = clampf(0.5 + 0.34 * sin(hp.x * 0.14 + hp.y * 0.11) + 0.24 * cos(hp.x * 0.27 - hp.y * 0.22 + 1.1), 0.0, 1.0)
+				var rock_point: float = clampf(0.5 + 0.36 * cos(hp.x * 0.16 - hp.y * 0.13 + 2.3) + 0.22 * sin(hp.x * 0.31 + hp.y * 0.19), 0.0, 1.0)
+				var shrub_grove: float = clampf(0.5 + 0.35 * sin(hp.x * 0.12 - hp.y * 0.17 + 0.7) + 0.25 * cos(hp.x * 0.24 + hp.y * 0.26 - 0.9), 0.0, 1.0)
+				var eddy_cove: float = clampf(marsh_cove * 0.72 + (1.0 - rock_point) * 0.38, 0.0, 1.0)
+
+				# 1. Clustered varied-scale mossy river boulders & cobble outcrops (0.35m cobbles -> 1.75m outcrops)
 				var h_b: float = _shore_hash21(p_org * 0.73 + Vector2(float(skirt_seed % 997), 19.3))
-				if boulder_transforms.size() < max_boulders and (h_b > lerpf(0.64, 0.28, b_cluster)):
+				if boulder_transforms.size() < max_boulders and rock_point > 0.34 and h_b > lerpf(0.76, 0.26, rock_point):
 					var b_cell := Vector2i(int(floor(p_org.x / boulder_spacing_m)), int(floor(p_org.y / boulder_spacing_m)))
 					if not boulder_cells.has(b_cell):
-						var b_off: float = lerpf(-0.95, 0.38, _shore_hash21(p_org * 1.13 + Vector2(4.1, 2.7)))
+						var b_off: float = lerpf(-1.25, 1.35, _shore_hash21(p_org * 1.13 + Vector2(4.1, 2.7)))
 						var b_pt: Vector2 = p_org + bank_n * b_off
 						if not _is_point_blocked_for_prop(b_pt, blocking_polys, protected_vols, pier_points, datum_y, 1.05):
 							boulder_cells[b_cell] = true
+							var ground_by: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, b_pt, datum_y)
+							var b_y: float = maxf(ground_by - 0.06, datum_y - 0.20) if b_off >= -0.15 else (datum_y + lerpf(-0.22, 0.04, clampf((b_off + 1.25) / 1.10, 0.0, 1.0)))
 							var yaw: float = _shore_hash21(b_pt * 2.17) * TAU
-							var tilt_x: float = (_shore_hash21(b_pt * 3.11) - 0.5) * 0.22
-							var tilt_z: float = (_shore_hash21(b_pt * 4.37) - 0.5) * 0.22
-							var sx: float = lerpf(0.72, 1.65, _shore_hash21(b_pt * 1.91 + Vector2(9.1, 0.4)))
-							var sy: float = lerpf(0.46, 0.94, _shore_hash21(b_pt * 2.53 + Vector2(0.7, 6.2)))
-							var sz: float = sx * lerpf(0.72, 1.22, _shore_hash21(b_pt * 3.71))
-							var b_y: float = datum_y + lerpf(-0.14, 0.24, clampf((b_off + 0.95) / 1.33, 0.0, 1.0))
+							var tilt_x: float = (_shore_hash21(b_pt * 3.11) - 0.5) * 0.24
+							var tilt_z: float = (_shore_hash21(b_pt * 4.37) - 0.5) * 0.24
+							var sx: float = lerpf(0.55, 1.72, _shore_hash21(b_pt * 1.91 + Vector2(9.1, 0.4)))
+							var sy: float = lerpf(0.38, 0.96, _shore_hash21(b_pt * 2.53 + Vector2(0.7, 6.2)))
+							var sz: float = sx * lerpf(0.70, 1.24, _shore_hash21(b_pt * 3.71))
 							var b_basis: Basis = Basis.from_euler(Vector3(tilt_x, yaw, tilt_z)).scaled(Vector3(sx, sy, sz))
 							boulder_transforms.append(Transform3D(b_basis, Vector3(b_pt.x, b_y, b_pt.y)))
-							# Occasional companion smaller cobble beside main boulder for organic rock clusters
-							if boulder_transforms.size() < max_boulders and b_cluster > 0.58:
-								var c_ang: float = yaw + 1.35
-								var c_pt: Vector2 = b_pt + Vector2(cos(c_ang), sin(c_ang)) * (sx * 0.58 + 0.25)
+							# Organic cluster of 1-3 companion cobbles around main rock outcrop
+							var comp_n: int = 1 + int(floor(_shore_hash21(b_pt * 4.13) * 2.6)) if rock_point > 0.56 else 1
+							for ci: int in range(comp_n):
+								if boulder_transforms.size() >= max_boulders:
+									break
+								var c_ang: float = yaw + 1.15 + float(ci) * 1.95 + (_shore_hash21(b_pt * (2.3 + float(ci))) - 0.5) * 0.7
+								var c_rad: float = sx * lerpf(0.48, 0.82, _shore_hash21(b_pt * 5.1 + Vector2(float(ci), 2.1))) + 0.18
+								var c_pt: Vector2 = b_pt + Vector2(cos(c_ang), sin(c_ang)) * c_rad
 								if not _is_point_blocked_for_prop(c_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.85):
-									var csx: float = sx * 0.54
-									var csy: float = sy * 0.56
-									var cb: Basis = Basis.from_euler(Vector3(-tilt_z, yaw + 1.9, tilt_x)).scaled(Vector3(csx, csy, csx * 0.88))
-									boulder_transforms.append(Transform3D(cb, Vector3(c_pt.x, b_y - 0.08, c_pt.y)))
+									var c_gy: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, c_pt, b_y)
+									var csx: float = sx * lerpf(0.34, 0.62, _shore_hash21(c_pt * 3.7))
+									var csy: float = sy * lerpf(0.38, 0.66, _shore_hash21(c_pt * 2.9))
+									var cb: Basis = Basis.from_euler(Vector3(-tilt_z, yaw + 1.7 + float(ci), tilt_x)).scaled(Vector3(csx, csy, csx * 0.88))
+									boulder_transforms.append(Transform3D(cb, Vector3(c_pt.x, minf(maxf(c_gy - 0.05, datum_y - 0.16), b_y + 0.14), c_pt.y)))
 
-				var r_cluster: float = 0.5 + 0.5 * cos(p_org.x * 0.16 - p_org.y * 0.21 + 1.3)
+				# 2. Organic marsh-cove reed/sedge/cattail clusters ONLY inside marsh coves (wide open stony beaches stay bare!)
 				var h_r: float = _shore_hash21(p_org * 1.09 + Vector2(31.7, float(skirt_seed % 509)))
-				if reed_transforms.size() < max_reeds and (h_r > lerpf(0.50, 0.14, r_cluster)):
-					var r_cell := Vector2i(int(floor(p_org.x / reed_spacing_m)), int(floor(p_org.y / reed_spacing_m)))
+				if reed_transforms.size() < max_reeds and marsh_cove > 0.48 and h_r > lerpf(0.84, 0.24, (marsh_cove - 0.48) / 0.52):
+					var r_cell := Vector2i(int(floor(p_org.x / (reed_spacing_m * 1.45))), int(floor(p_org.y / (reed_spacing_m * 1.45))))
 					if not reed_cells.has(r_cell):
-						var r_off: float = lerpf(-0.92, 0.34, _shore_hash21(p_org * 1.71 + Vector2(2.3, 8.9)))
-						var r_pt: Vector2 = p_org + bank_n * r_off
-						if not _is_point_blocked_for_prop(r_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.90):
-							reed_cells[r_cell] = true
-							var r_yaw: float = _shore_hash21(r_pt * 3.19) * TAU
-							var lean: float = (_shore_hash21(r_pt * 2.41) - 0.5) * 0.20
-							var r_xz: float = lerpf(0.95, 1.62, _shore_hash21(r_pt * 1.83 + Vector2(5.1, 1.7)))
-							var r_y_scale: float = lerpf(1.08, 1.92, _shore_hash21(r_pt * 2.97 + Vector2(1.4, 9.3)))
-							var r_y: float = datum_y + lerpf(-0.12, 0.22, clampf((r_off + 0.92) / 1.26, 0.0, 1.0))
-							var r_basis: Basis = Basis.from_euler(Vector3(lean, r_yaw, -lean * 0.6)).scaled(Vector3(r_xz, r_y_scale, r_xz))
-							reed_transforms.append(Transform3D(r_basis, Vector3(r_pt.x, r_y, r_pt.y)))
+						reed_cells[r_cell] = true
+						# Emit irregular 2-5 clump colony scattered both in shallow water AND damp bank edge (ZERO straight line!)
+						var clump_cnt: int = 2 + int(floor(_shore_hash21(p_org * 2.77) * 3.6))
+						var tang_shore := Vector2(-bank_n.y, bank_n.x)
+						for ri: int in range(clump_cnt):
+							if reed_transforms.size() >= max_reeds:
+								break
+							var r_h1: float = _shore_hash21(p_org * (1.71 + float(ri) * 0.43) + Vector2(2.3 + float(ri) * 3.1, 8.9))
+							var r_h2: float = _shore_hash21(p_org * (2.19 + float(ri) * 0.37) + Vector2(-5.7, 4.1 + float(ri) * 2.3))
+							var r_off: float = lerpf(-1.55, 1.05, r_h1)
+							var r_along_jit: float = (r_h2 - 0.5) * 2.4
+							var r_pt: Vector2 = p_org + bank_n * r_off + tang_shore * r_along_jit
+							if not _is_point_blocked_for_prop(r_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.90):
+								var r_yaw: float = _shore_hash21(r_pt * 3.19) * TAU
+								var lean: float = (_shore_hash21(r_pt * 2.41) - 0.5) * 0.28
+								var r_xz: float = lerpf(0.62, 1.58, _shore_hash21(r_pt * 1.83 + Vector2(5.1, 1.7)))
+								# Wide height variety: short 0.45m sedges mixed with tall 1.75m reeds
+								var r_y_scale: float = lerpf(0.45, 1.78, pow(_shore_hash21(r_pt * 2.97 + Vector2(1.4, 9.3)), 1.25))
+								var r_gy: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, r_pt, datum_y)
+								var r_y: float = maxf(r_gy - 0.06, datum_y - 0.14) if r_off > 0.0 else (datum_y + lerpf(-0.14, 0.04, clampf((r_off + 1.55) / 1.55, 0.0, 1.0)))
+								var r_basis: Basis = Basis.from_euler(Vector3(lean, r_yaw, -lean * 0.65)).scaled(Vector3(r_xz, r_y_scale, r_xz))
+								reed_transforms.append(Transform3D(r_basis, Vector3(r_pt.x, r_y, r_pt.y)))
+
+				# 3. Overhanging riverside micro-voxel ferns, leafy wildflower shrubs & sedge clumps seated on grassy/loam terraces!
+				var h_s: float = _shore_hash21(p_org * 0.89 + Vector2(-17.3, float(skirt_seed % 613)))
+				if shrub_transforms.size() < max_shrubs and shrub_grove > 0.36 and h_s > lerpf(0.76, 0.24, shrub_grove):
+					var s_cell := Vector2i(int(floor(p_org.x / shrub_spacing_m)), int(floor(p_org.y / shrub_spacing_m)))
+					if not shrub_cells.has(s_cell):
+						var s_off: float = lerpf(2.8, 7.6, _shore_hash21(p_org * 1.53 + Vector2(11.7, -3.4)))
+						var s_pt: Vector2 = p_org + bank_n * s_off
+						var s_gy: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, s_pt, datum_y + 0.60)
+						if s_gy >= datum_y + 0.38 and not _is_point_blocked_for_prop(s_pt, blocking_polys, protected_vols, pier_points, datum_y, 1.25):
+							shrub_cells[s_cell] = true
+							var s_yaw: float = _shore_hash21(s_pt * 2.83) * TAU
+							var s_xz: float = lerpf(0.72, 1.18, _shore_hash21(s_pt * 1.47 + Vector2(3.3, 7.1)))
+							var s_y_sc: float = lerpf(0.68, 1.12, _shore_hash21(s_pt * 2.11 + Vector2(-4.1, 1.9)))
+							var s_basis: Basis = Basis.from_euler(Vector3(0.0, s_yaw, 0.0)).scaled(Vector3(s_xz, s_y_sc, s_xz * lerpf(0.84, 1.16, _shore_hash21(s_pt * 3.1))))
+							shrub_transforms.append(Transform3D(s_basis, Vector3(s_pt.x, s_gy - 0.04, s_pt.y)))
+							# Companion smaller wildflower fern beside main shrub
+							if shrub_transforms.size() < max_shrubs and shrub_grove > 0.56:
+								var fs_ang: float = s_yaw + 2.1
+								var fs_pt: Vector2 = s_pt + Vector2(cos(fs_ang), sin(fs_ang)) * lerpf(0.75, 1.45, _shore_hash21(s_pt * 4.7))
+								var fs_gy: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, fs_pt, s_gy)
+								if fs_gy >= datum_y + 0.34 and not _is_point_blocked_for_prop(fs_pt, blocking_polys, protected_vols, pier_points, datum_y, 1.0):
+									var fs_b: Basis = Basis.from_euler(Vector3(0.0, s_yaw + 1.4, 0.0)).scaled(Vector3(s_xz * 0.65, s_y_sc * 0.60, s_xz * 0.68))
+									shrub_transforms.append(Transform3D(fs_b, Vector3(fs_pt.x, fs_gy - 0.04, fs_pt.y)))
+
+				# 4. Calm-eddy floating water-lily pad clusters with tiny pale lotus blossoms in quiet coves
+				var h_l: float = _shore_hash21(p_org * 0.97 + Vector2(43.1, -21.7))
+				if lily_transforms.size() < max_lilies and eddy_cove > 0.52 and h_l > 0.54:
+					var l_cell := Vector2i(int(floor(p_org.x / lily_spacing_m)), int(floor(p_org.y / lily_spacing_m)))
+					if not lily_cells.has(l_cell):
+						lily_cells[l_cell] = true
+						var pad_cnt: int = 2 + int(floor(_shore_hash21(p_org * 3.31) * 3.4))
+						var tang_l := Vector2(-bank_n.y, bank_n.x)
+						for li: int in range(pad_cnt):
+							if lily_transforms.size() >= max_lilies:
+								break
+							var l_off: float = lerpf(-3.10, -0.75, _shore_hash21(p_org * (1.3 + float(li) * 0.5) + Vector2(6.1, -2.9)))
+							var l_al: float = (_shore_hash21(p_org * (2.1 + float(li) * 0.4) + Vector2(-3.7, 9.1)) - 0.5) * 2.6
+							var l_pt: Vector2 = p_org + bank_n * l_off + tang_l * l_al
+							if not _is_point_blocked_for_prop(l_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.80):
+								var l_yaw: float = _shore_hash21(l_pt * 4.19) * TAU
+								var l_sc: float = lerpf(0.68, 1.38, _shore_hash21(l_pt * 2.37 + Vector2(1.9, 5.3)))
+								var l_basis: Basis = Basis.from_euler(Vector3(0.0, l_yaw, 0.0)).scaled(Vector3(l_sc, 1.0, l_sc))
+								lily_transforms.append(Transform3D(l_basis, Vector3(l_pt.x, datum_y + 0.025, l_pt.y)))
+
+				# 5. Occasional weathered mossy micro-voxel driftwood logs resting cleanly along open stony gravel bars
+				var h_d: float = _shore_hash21(p_org * 0.41 + Vector2(-29.3, 13.7))
+				if driftwood_transforms.size() < max_driftwood and marsh_cove < 0.56 and h_d > 0.84:
+					var d_cell := Vector2i(int(floor(p_org.x / 9.5)), int(floor(p_org.y / 9.5)))
+					if not driftwood_cells.has(d_cell):
+						var d_off: float = lerpf(0.15, 1.75, _shore_hash21(p_org * 1.91))
+						var d_pt: Vector2 = p_org + bank_n * d_off
+						if not _is_point_blocked_for_prop(d_pt, blocking_polys, protected_vols, pier_points, datum_y, 1.50):
+							driftwood_cells[d_cell] = true
+							var d_gy: float = _sample_seabed_bilinear(seabed_grid, bounds, w, h, cs, d_pt, datum_y + 0.08)
+							var tang_ang: float = atan2(-bank_n.x, bank_n.y) + (_shore_hash21(d_pt * 2.71) - 0.5) * 0.65
+							var d_len: float = lerpf(1.75, 2.85, _shore_hash21(d_pt * 3.17))
+							var d_rad: float = lerpf(0.13, 0.19, _shore_hash21(d_pt * 1.63))
+							var d_pos := Vector3(d_pt.x, maxf(d_gy + d_rad * 0.42, datum_y + 0.05), d_pt.y)
+							var d_xf := Transform3D(Basis.from_euler(Vector3(0.0, tang_ang, 0.0)), d_pos)
+							driftwood_transforms.append(d_xf)
+							tri_count += _append_micro_voxel_driftwood_log(verts, norms, uvs, cols, indices, d_pos, tang_ang, d_len, d_rad)
 
 		# Emit triangles connecting adjacent profile rings with positive +Y winding
 		for si: int in range(sub_steps):
@@ -969,6 +1071,9 @@ func build_shoreline_transition_skirt(
 		"pebble_mesh": pebble_mesh,
 		"boulder_transforms": boulder_transforms,
 		"reed_transforms": reed_transforms,
+		"shrub_transforms": shrub_transforms,
+		"lily_transforms": lily_transforms,
+		"driftwood_transforms": driftwood_transforms,
 		"contour_segment_count": raw_segments.size(),
 		"skirt_vertex_count": verts.size(),
 		"skirt_triangle_count": tri_count,
@@ -976,8 +1081,9 @@ func build_shoreline_transition_skirt(
 	}
 
 
-## Mounts the pebble skirt `MeshInstance3D` + compact batched `MultiMeshInstance3D`
-## micro-voxel bank boulders and reed tufts (<= 3 draw calls total!), tracked inside
+## Mounts the pebble/driftwood static `MeshInstance3D` + compact batched `MultiMeshInstance3D`
+## micro-voxel bank boulders, clustered marsh reeds/sedge, overhanging riverside shrubs/ferns,
+## and calm-eddy water lilies (<= 4 MultiMesh draw calls total!), tracked inside
 ## `SeedShorelineMesh` and freed synchronously inside `detach_sections()` with 0 leaks.
 func attach_shoreline_skirt(
 	parent_node: Node3D,
@@ -1081,6 +1187,68 @@ func attach_shoreline_skirt(
 			r_mmi.material_override = def_reed
 		_attached_skirt_root.add_child(r_mmi)
 		_attached_skirt_nodes.append(r_mmi)
+
+	# MultiMesh draw call 3: Batched overhanging riverside micro-voxel shrubs, ferns & wildflowers
+	var shrubs_raw: Variant = skirt.get("shrub_transforms", [])
+	if shrubs_raw is Array and not (shrubs_raw as Array).is_empty():
+		var s_arr: Array = shrubs_raw as Array
+		var s_mm := MultiMesh.new()
+		s_mm.transform_format = MultiMesh.TRANSFORM_3D
+		s_mm.mesh = _build_micro_voxel_riverside_shrub_mesh()
+		s_mm.instance_count = s_arr.size()
+		for i: int in range(s_arr.size()):
+			s_mm.set_instance_transform(i, s_arr[i] as Transform3D)
+		var s_mmi := MultiMeshInstance3D.new()
+		s_mmi.name = "ShorelineRiversideShrubs"
+		s_mmi.multimesh = s_mm
+		s_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		s_mmi.set_meta("instance_transforms", s_arr.duplicate())
+		var s_comb := AABB()
+		for si: int in range(s_arr.size()):
+			var sxf: Transform3D = s_arr[si] as Transform3D
+			var sa := AABB(sxf.origin - Vector3(1.8, 0.5, 1.8), Vector3(3.6, 2.6, 3.6))
+			s_comb = sa if si == 0 else s_comb.merge(sa)
+		s_mm.custom_aabb = s_comb
+		s_mmi.custom_aabb = s_comb
+		var def_shrub := StandardMaterial3D.new()
+		def_shrub.vertex_color_use_as_albedo = true
+		def_shrub.cull_mode = BaseMaterial3D.CULL_DISABLED
+		def_shrub.roughness = 0.74
+		def_shrub.metallic = 0.0
+		s_mmi.material_override = def_shrub
+		_attached_skirt_root.add_child(s_mmi)
+		_attached_skirt_nodes.append(s_mmi)
+
+	# MultiMesh draw call 4: Batched calm-eddy floating micro-voxel water-lily pad clusters
+	var lilies_raw: Variant = skirt.get("lily_transforms", [])
+	if lilies_raw is Array and not (lilies_raw as Array).is_empty():
+		var l_arr: Array = lilies_raw as Array
+		var l_mm := MultiMesh.new()
+		l_mm.transform_format = MultiMesh.TRANSFORM_3D
+		l_mm.mesh = _build_micro_voxel_water_lily_mesh()
+		l_mm.instance_count = l_arr.size()
+		for i: int in range(l_arr.size()):
+			l_mm.set_instance_transform(i, l_arr[i] as Transform3D)
+		var l_mmi := MultiMeshInstance3D.new()
+		l_mmi.name = "ShorelineWaterLilies"
+		l_mmi.multimesh = l_mm
+		l_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l_mmi.set_meta("instance_transforms", l_arr.duplicate())
+		var l_comb := AABB()
+		for li: int in range(l_arr.size()):
+			var lxf: Transform3D = l_arr[li] as Transform3D
+			var la := AABB(lxf.origin - Vector3(1.0, 0.2, 1.0), Vector3(2.0, 0.6, 2.0))
+			l_comb = la if li == 0 else l_comb.merge(la)
+		l_mm.custom_aabb = l_comb
+		l_mmi.custom_aabb = l_comb
+		var def_lily := StandardMaterial3D.new()
+		def_lily.vertex_color_use_as_albedo = true
+		def_lily.cull_mode = BaseMaterial3D.CULL_DISABLED
+		def_lily.roughness = 0.34
+		def_lily.metallic = 0.0
+		l_mmi.material_override = def_lily
+		_attached_skirt_root.add_child(l_mmi)
+		_attached_skirt_nodes.append(l_mmi)
 
 	return _attached_skirt_root
 
@@ -1217,10 +1385,10 @@ static func _build_micro_voxel_boulder_mesh() -> ArrayMesh:
 	var rings_y: Array[float] = [-0.28, -0.04, 0.24, 0.44]
 	var rings_r: Array[float] = [0.46, 0.56, 0.44, 0.20]
 	var rings_col: Array[Color] = [
-		Color(0.20, 0.22, 0.20, 1.0), # wet submerged dark stone base
-		Color(0.26, 0.28, 0.25, 1.0), # damp waterline granite
-		Color(0.36, 0.39, 0.32, 1.0), # mossy shoulder
-		Color(0.34, 0.42, 0.26, 1.0), # mossy sunlit crown
+		Color(0.26, 0.28, 0.26, 1.0), # wet submerged dark river stone base
+		Color(0.36, 0.38, 0.34, 1.0), # damp waterline granite
+		Color(0.48, 0.50, 0.43, 1.0), # sunlit weathered boulder shoulder
+		Color(0.42, 0.52, 0.30, 1.0), # sunlit mossy crown
 	]
 	var segs: int = 8
 	var ring_pts: Array[Array] = []
@@ -1345,6 +1513,243 @@ static func _build_micro_voxel_reed_tuft_mesh() -> ArrayMesh:
 			st.add_vertex(c_top - side * cw)
 
 	return st.commit()
+
+
+static func _sample_seabed_bilinear(
+	seabed_grid: PackedFloat32Array,
+	bounds: Array[float],
+	w: int,
+	h: int,
+	cs: float,
+	pt: Vector2,
+	fallback_y: float
+) -> float:
+	if seabed_grid.size() < w * h or w < 1 or h < 1:
+		return fallback_y
+	var gx: float = clampf((pt.x - bounds[0]) / maxf(cs, 0.05) - 0.5, 0.0, float(w - 1))
+	var gz: float = clampf((pt.y - bounds[1]) / maxf(cs, 0.05) - 0.5, 0.0, float(h - 1))
+	var x0: int = mini(int(floor(gx)), w - 1)
+	var z0: int = mini(int(floor(gz)), h - 1)
+	var x1: int = mini(x0 + 1, w - 1)
+	var z1: int = mini(z0 + 1, h - 1)
+	var fx: float = gx - float(x0)
+	var fz: float = gz - float(z0)
+	var y00: float = seabed_grid[z0 * w + x0]
+	var y10: float = seabed_grid[z0 * w + x1]
+	var y01: float = seabed_grid[z1 * w + x0]
+	var y11: float = seabed_grid[z1 * w + x1]
+	var y_a: float = lerpf(y00, y10, fx)
+	var y_b: float = lerpf(y01, y11, fx)
+	var res: float = lerpf(y_a, y_b, fz)
+	return res if is_finite(res) else fallback_y
+
+
+static func _append_box_to_st(st: SurfaceTool, center: Vector3, half_ext: Vector3, col: Color) -> void:
+	var x0: float = center.x - half_ext.x
+	var x1: float = center.x + half_ext.x
+	var y0: float = center.y - half_ext.y
+	var y1: float = center.y + half_ext.y
+	var z0: float = center.z - half_ext.z
+	var z1: float = center.z + half_ext.z
+	var faces: Array[Array] = [
+		[Vector3.UP, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), col.lightened(0.08)],
+		[Vector3.LEFT, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(x0, y0, z0), col.darkened(0.10)],
+		[Vector3.RIGHT, Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), col.darkened(0.06)],
+		[Vector3.FORWARD, Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(x1, y0, z0), col.darkened(0.08)],
+		[Vector3.BACK, Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(x0, y0, z1), col.darkened(0.14)],
+	]
+	for f: Array in faces:
+		var fn: Vector3 = f[0] as Vector3
+		var fc: Color = f[5] as Color
+		st.set_normal(fn)
+		st.set_color(fc); st.add_vertex(f[1] as Vector3)
+		st.set_color(fc); st.add_vertex(f[2] as Vector3)
+		st.set_color(fc); st.add_vertex(f[3] as Vector3)
+		st.set_color(fc); st.add_vertex(f[1] as Vector3)
+		st.set_color(fc); st.add_vertex(f[3] as Vector3)
+		st.set_color(fc); st.add_vertex(f[4] as Vector3)
+
+
+static func _build_micro_voxel_riverside_shrub_mesh() -> ArrayMesh:
+	# Delicate Teardown-grade micro-voxel riverside fern + airy woody leafy shrub + marsh-marigold wildflowers
+	# (ZERO giant chunky slabs — crisp 0.06-0.095m micro-voxel leaf clusters + arching fern frond blades!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var deep_fol := Color(0.16, 0.32, 0.13, 1.0)
+	var mid_fol := Color(0.25, 0.45, 0.17, 1.0)
+	var sun_fol := Color(0.38, 0.55, 0.21, 1.0)
+	var fern_tip := Color(0.46, 0.60, 0.24, 1.0)
+	var bloom_gold := Color(0.92, 0.78, 0.20, 1.0)
+	var bloom_ivory := Color(0.94, 0.92, 0.80, 1.0)
+	var stem_wood := Color(0.34, 0.25, 0.16, 1.0)
+
+	# 1. 10 graceful outward-arching fern fronds radiating from the root crown
+	var frond_cnt: int = 10
+	for fi: int in range(frond_cnt):
+		var ang: float = float(fi) * (TAU / float(frond_cnt)) + 0.19 * float(fi % 3)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-sin(ang), 0.0, cos(ang))
+		var flen: float = 0.56 + 0.22 * float((fi * 3) % 4) / 3.0
+		var fh: float = 0.34 + 0.18 * float((fi * 2 + 1) % 3) / 2.0
+		var p0 := dir * 0.05 + Vector3(0.0, 0.02, 0.0)
+		var p1 := dir * (flen * 0.48) + Vector3(0.0, fh * 0.85, 0.0)
+		var p2 := dir * (flen * 0.84) + Vector3(0.0, fh * 0.92, 0.0)
+		var p3 := dir * flen + Vector3(0.0, fh * 0.52, 0.0)
+		var w0: float = 0.055
+		var w1: float = 0.115
+		var w2: float = 0.078
+		var nf: Vector3 = (Vector3.UP * 0.85 + dir * 0.35).normalized()
+		var c_base: Color = deep_fol if fi % 2 == 0 else mid_fol.darkened(0.08)
+		var c_mid: Color = mid_fol if fi % 2 == 0 else sun_fol.darkened(0.06)
+
+		st.set_normal(nf)
+		# Segment 0 -> 1
+		st.set_color(c_base); st.add_vertex(p0 - side * w0)
+		st.set_color(c_base); st.add_vertex(p0 + side * w0)
+		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
+		st.set_color(c_base); st.add_vertex(p0 - side * w0)
+		st.set_color(c_mid);  st.add_vertex(p1 + side * w1)
+		st.set_color(c_mid);  st.add_vertex(p1 - side * w1)
+		# Segment 1 -> 2
+		st.set_color(c_mid);    st.add_vertex(p1 - side * w1)
+		st.set_color(c_mid);    st.add_vertex(p1 + side * w1)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
+		st.set_color(c_mid);    st.add_vertex(p1 - side * w1)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
+		st.set_color(sun_fol);  st.add_vertex(p2 - side * w2)
+		# Tapered drooping fern tip 2 -> 3
+		st.set_color(sun_fol);  st.add_vertex(p2 - side * w2)
+		st.set_color(sun_fol);  st.add_vertex(p2 + side * w2)
+		st.set_color(fern_tip); st.add_vertex(p3)
+
+	# 2. Compact woody branching twigs + 16 airy 6.25-9.5cm micro-voxel foliage leaf sprigs (birch-grade crispness!)
+	_append_box_to_st(st, Vector3(0.0, 0.14, 0.0), Vector3(0.06, 0.16, 0.06), stem_wood)
+	_append_box_to_st(st, Vector3(-0.14, 0.24, 0.09), Vector3(0.04, 0.14, 0.04), stem_wood)
+	_append_box_to_st(st, Vector3(0.15, 0.22, -0.08), Vector3(0.04, 0.13, 0.04), stem_wood)
+
+	var sprigs: Array[Array] = [
+		[Vector3(-0.22, 0.34,  0.14), Vector3(0.095, 0.075, 0.090), deep_fol],
+		[Vector3(-0.10, 0.42,  0.22), Vector3(0.085, 0.070, 0.085), mid_fol],
+		[Vector3( 0.24, 0.32, -0.14), Vector3(0.095, 0.075, 0.090), deep_fol],
+		[Vector3( 0.12, 0.40, -0.22), Vector3(0.085, 0.070, 0.080), mid_fol],
+		[Vector3(-0.04, 0.48,  0.02), Vector3(0.105, 0.080, 0.100), mid_fol],
+		[Vector3( 0.18, 0.46,  0.12), Vector3(0.090, 0.075, 0.085), sun_fol],
+		[Vector3(-0.18, 0.50, -0.10), Vector3(0.090, 0.075, 0.085), sun_fol],
+		[Vector3( 0.04, 0.58, -0.08), Vector3(0.080, 0.065, 0.080), sun_fol],
+		[Vector3(-0.08, 0.62,  0.08), Vector3(0.075, 0.060, 0.075), fern_tip],
+		[Vector3( 0.28, 0.40,  0.04), Vector3(0.075, 0.060, 0.075), mid_fol],
+		[Vector3(-0.30, 0.38, -0.04), Vector3(0.075, 0.060, 0.075), mid_fol],
+		[Vector3( 0.08, 0.36,  0.26), Vector3(0.080, 0.065, 0.080), deep_fol],
+		[Vector3(-0.14, 0.34, -0.24), Vector3(0.080, 0.065, 0.080), deep_fol],
+		[Vector3( 0.14, 0.54, -0.14), Vector3(0.070, 0.060, 0.070), sun_fol],
+		[Vector3(-0.22, 0.46,  0.18), Vector3(0.070, 0.060, 0.070), sun_fol],
+		[Vector3( 0.00, 0.68,  0.00), Vector3(0.065, 0.055, 0.065), fern_tip],
+	]
+	for sp: Array in sprigs:
+		_append_box_to_st(st, sp[0] as Vector3, sp[1] as Vector3, sp[2] as Color)
+
+	# 3. Delicate 1-voxel golden marsh-marigold & cream wildflower buds perched on outer tips
+	_append_box_to_st(st, Vector3(-0.20, 0.59, -0.10), Vector3(0.045, 0.045, 0.045), bloom_gold)
+	_append_box_to_st(st, Vector3( 0.21, 0.55,  0.14), Vector3(0.045, 0.045, 0.045), bloom_gold)
+	_append_box_to_st(st, Vector3( 0.06, 0.67, -0.10), Vector3(0.042, 0.042, 0.042), bloom_ivory)
+	_append_box_to_st(st, Vector3(-0.27, 0.54,  0.19), Vector3(0.042, 0.042, 0.042), bloom_gold)
+	_append_box_to_st(st, Vector3( 0.30, 0.48,  0.05), Vector3(0.040, 0.040, 0.040), bloom_ivory)
+	return st.commit()
+
+
+static func _build_micro_voxel_water_lily_mesh() -> ArrayMesh:
+	# Compact cluster of 3 notched floating micro-voxel water-lily pads + 1 tiny pale lotus blossom
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pad_dark := Color(0.14, 0.34, 0.15, 1.0)
+	var pad_light := Color(0.22, 0.44, 0.18, 1.0)
+	var lotus_col := Color(0.92, 0.84, 0.86, 1.0)
+	var lotus_core := Color(0.92, 0.78, 0.28, 1.0)
+
+	var pads: Array[Array] = [
+		[Vector3(0.0, 0.0, 0.0), 0.30, 0.0, pad_light],
+		[Vector3(0.46, 0.0, 0.24), 0.22, 1.8, pad_dark],
+		[Vector3(-0.34, 0.0, 0.36), 0.19, 3.6, pad_light.darkened(0.06)],
+	]
+	for pd: Array in pads:
+		var pc: Vector3 = pd[0] as Vector3
+		var pr: float = float(pd[1])
+		var rot0: float = float(pd[2])
+		var pcol: Color = pd[3] as Color
+		var segs: int = 7
+		for si: int in range(segs):
+			# Leave classic lily-pad notch gap on 1 wedge
+			var a0: float = rot0 + float(si) * (TAU * 0.88 / float(segs))
+			var a1: float = rot0 + float(si + 1) * (TAU * 0.88 / float(segs))
+			var p1 := pc + Vector3(cos(a0) * pr, 0.0, sin(a0) * pr)
+			var p2 := pc + Vector3(cos(a1) * pr, 0.0, sin(a1) * pr)
+			st.set_normal(Vector3.UP)
+			st.set_color(pcol.darkened(0.08)); st.add_vertex(pc)
+			st.set_color(pcol); st.add_vertex(p1)
+			st.set_color(pcol); st.add_vertex(p2)
+	# Tiny micro-voxel pale lotus blossom sitting on primary lily pad
+	_append_box_to_st(st, Vector3(0.02, 0.055, -0.02), Vector3(0.075, 0.055, 0.075), lotus_col)
+	_append_box_to_st(st, Vector3(0.02, 0.105, -0.02), Vector3(0.04, 0.04, 0.04), lotus_core)
+	return st.commit()
+
+
+static func _append_micro_voxel_driftwood_log(
+	verts: PackedVector3Array,
+	norms: PackedVector3Array,
+	uvs: PackedVector2Array,
+	cols: PackedColorArray,
+	indices: PackedInt32Array,
+	center_pos: Vector3,
+	yaw: float,
+	length_m: float,
+	radius_m: float
+) -> int:
+	# World-scale weathered grey-tan mossy micro-voxel driftwood trunk + crooked broken root fork
+	# (Rigid rotation only — zero non-uniform scale distortion!)
+	var bark_sun := Color(0.54, 0.48, 0.40, 1.0)
+	var bark_mid := Color(0.42, 0.36, 0.29, 1.0)
+	var bark_wet := Color(0.32, 0.27, 0.21, 1.0)
+	var moss_top := Color(0.28, 0.44, 0.19, 1.0)
+	var xf := Transform3D(Basis(Vector3.UP, yaw), center_pos)
+	var hl: float = length_m * 0.5
+	var r: float = radius_m
+	# 4 stepped crooked bark segments + mossy ridge + stubby broken side branch
+	var parts: Array[Array] = [
+		[Vector3(-hl * 0.64, 0.00,  0.00), Vector3(hl * 0.36, r * 1.00, r * 1.05), bark_sun],
+		[Vector3(-hl * 0.08, 0.02,  0.03), Vector3(hl * 0.34, r * 0.92, r * 0.96), bark_mid],
+		[Vector3( hl * 0.44, 0.01, -0.02), Vector3(hl * 0.32, r * 0.82, r * 0.86), bark_wet],
+		[Vector3( hl * 0.84, -0.01, -0.04), Vector3(hl * 0.18, r * 0.66, r * 0.68), bark_mid],
+		[Vector3( hl * 0.12, r * 0.88, r * 0.92), Vector3(hl * 0.14, r * 0.48, r * 0.72), bark_sun.darkened(0.08)],
+		[Vector3(-hl * 0.22, r * 0.98, 0.02), Vector3(hl * 0.28, r * 0.24, r * 0.54), moss_top],
+	]
+	var tris_added: int = 0
+	for p: Array in parts:
+		var c: Vector3 = p[0] as Vector3
+		var h: Vector3 = p[1] as Vector3
+		var col: Color = p[2] as Color
+		var x0: float = c.x - h.x; var x1: float = c.x + h.x
+		var y0: float = c.y - h.y; var y1: float = c.y + h.y
+		var z0: float = c.z - h.z; var z1: float = c.z + h.z
+		var faces: Array[Array] = [
+			[Vector3.UP, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), col.lightened(0.08)],
+			[Vector3.LEFT, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(x0, y0, z0), col.darkened(0.10)],
+			[Vector3.RIGHT, Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), col.darkened(0.06)],
+			[Vector3.FORWARD, Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(x1, y0, z0), col.darkened(0.08)],
+			[Vector3.BACK, Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(x0, y0, z1), col.darkened(0.12)],
+		]
+		for f: Array in faces:
+			var base: int = verts.size()
+			var wn: Vector3 = (xf.basis * (f[0] as Vector3)).normalized()
+			var fc: Color = f[5] as Color
+			for vi: int in range(1, 5):
+				verts.append(xf * (f[vi] as Vector3))
+				norms.append(wn)
+				uvs.append(Vector2(0.5, 0.5))
+				cols.append(fc)
+			indices.append(base); indices.append(base + 1); indices.append(base + 2)
+			indices.append(base); indices.append(base + 2); indices.append(base + 3)
+			tris_added += 2
+	return tris_added
 
 
 # ------------------------------------------------------------------------------

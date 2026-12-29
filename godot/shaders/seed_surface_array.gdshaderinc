@@ -857,10 +857,11 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		float bw_fine = seed_gnd_noise2(world_pos.xz * 0.72 + vec2(7.7, 29.3)) - 0.5;
 		float bank_warp = bw_coarse * 0.58 + bw_mid * 0.30 + bw_fine * 0.12;
 
-		float warped_wet = clamp(eff_wet_in + bank_warp * 0.30 * smoothstep(0.02, 0.20, eff_wet_in), 0.0, 1.0);
-		float slope_loam = 1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085);
-		float wet_loam = smoothstep(0.04, 0.24, warped_wet) * (1.0 - smoothstep(0.48, 0.84, warped_wet));
-		float loam_w = clamp(max(slope_loam * 0.84, wet_loam * 0.90) * strat_str, 0.0, 0.90);
+		float warped_wet = clamp(eff_wet_in + bank_warp * 0.24 * smoothstep(0.04, 0.24, eff_wet_in), 0.0, 1.0);
+		bool is_step_riser = (wn.y < 0.45);
+		float slope_loam = is_step_riser ? 0.0 : (1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085));
+		float wet_loam = smoothstep(0.14, 0.42, warped_wet) * (1.0 - smoothstep(0.62, 0.90, warped_wet));
+		float loam_w = clamp(max(slope_loam * 0.80, wet_loam * 0.86) * strat_str, 0.0, 0.86);
 
 		if (loam_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SOIL)) > 0.5) {
 			vec3 loam_alb;
@@ -872,17 +873,17 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 				loam_alb, loam_wn, loam_ormh
 			);
 			// Warm bank loam & root-clod soil interlocking organically with turf
-			loam_alb *= mix(vec3(0.92, 0.90, 0.86), vec3(1.12, 1.06, 0.96), clamp(0.5 + bw_mid, 0.0, 1.0));
+			loam_alb *= mix(vec3(0.94, 0.92, 0.88), vec3(1.14, 1.08, 0.98), clamp(0.5 + bw_mid, 0.0, 1.0));
 			float lh_bias = (loam_ormh.a - comb_ormh.a) * 0.24;
-			float eff_loam = clamp(loam_w + lh_bias * smoothstep(0.05, 0.25, loam_w) * (1.0 - smoothstep(0.75, 0.95, loam_w)), 0.0, 0.90);
+			float eff_loam = clamp(loam_w + lh_bias * smoothstep(0.05, 0.25, loam_w) * (1.0 - smoothstep(0.75, 0.95, loam_w)), 0.0, 0.86);
 			comb_alb = mix(comb_alb, loam_alb, eff_loam);
 			comb_ormh = mix(comb_ormh, loam_ormh, eff_loam);
 			comb_wn = normalize(mix(comb_wn, loam_wn, eff_loam));
 		}
 
-		float shore_scree_w = smoothstep(0.14, 0.56, warped_wet) * strat_str;
-		float steep_bank_w = (1.0 - smoothstep(0.56, 0.76, wn.y + bank_warp * 0.065)) * strat_str;
-		float scree_w = clamp(max(shore_scree_w * 0.90, steep_bank_w * 0.82), 0.0, 0.92);
+		float shore_scree_w = smoothstep(0.42, 0.78, warped_wet) * strat_str;
+		float steep_bank_w = is_step_riser ? 0.0 : ((1.0 - smoothstep(0.56, 0.76, wn.y + bank_warp * 0.065)) * strat_str);
+		float scree_w = clamp(max(shore_scree_w * 0.90, steep_bank_w * 0.78), 0.0, 0.92);
 
 		if (scree_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SCREE)) > 0.5) {
 			vec3 sc_alb;
@@ -894,18 +895,45 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 				sc_alb, sc_wn, sc_ormh
 			);
 			// Blend warm river sand/silt pockets on gentler wet shores and weathered rock on steeper bank cuts
-			float silt_pocket = smoothstep(0.02, 0.42, bw_coarse + bw_mid * 0.5) * smoothstep(0.78, 0.94, wn.y) * smoothstep(0.16, 0.58, warped_wet);
-			vec3 river_sand_lin = srgb_to_linear(vec3(0.57, 0.50, 0.39)) * mix(0.88, 1.12, clamp(0.5 + bw_fine, 0.0, 1.0));
-			vec3 bank_rock_lin = srgb_to_linear(vec3(0.36, 0.38, 0.40)) * mix(0.86, 1.14, clamp(0.5 + bw_mid, 0.0, 1.0));
-			float rock_cut = (1.0 - smoothstep(0.52, 0.74, wn.y + bank_warp * 0.05)) * 0.55;
+			float silt_pocket = smoothstep(0.02, 0.42, bw_coarse + bw_mid * 0.5) * smoothstep(0.78, 0.94, wn.y) * smoothstep(0.32, 0.70, warped_wet);
+			vec3 river_sand_lin = srgb_to_linear(vec3(0.60, 0.53, 0.41)) * mix(0.88, 1.12, clamp(0.5 + bw_fine, 0.0, 1.0));
+			vec3 bank_rock_lin = srgb_to_linear(vec3(0.44, 0.46, 0.47)) * mix(0.86, 1.14, clamp(0.5 + bw_mid, 0.0, 1.0));
+			float rock_cut = (1.0 - smoothstep(0.52, 0.74, wn.y + bank_warp * 0.05)) * 0.50;
 			sc_alb = mix(sc_alb, river_sand_lin, clamp(silt_pocket * 0.62, 0.0, 0.65));
-			sc_alb = mix(sc_alb, bank_rock_lin, clamp(rock_cut, 0.0, 0.55));
+			sc_alb = mix(sc_alb, bank_rock_lin, clamp(rock_cut, 0.0, 0.50));
 			// Crisp micro-pebble normal relief along river scree
 			float sh_bias = (sc_ormh.a - comb_ormh.a) * 0.28;
-			float eff_scree = clamp(scree_w + sh_bias * smoothstep(0.05, 0.25, scree_w) * (1.0 - smoothstep(0.75, 0.95, scree_w)), 0.0, 0.94);
+			float eff_scree = clamp(scree_w + sh_bias * smoothstep(0.05, 0.25, scree_w) * (1.0 - smoothstep(0.75, 0.95, scree_w)), 0.0, 0.92);
 			comb_alb = mix(comb_alb, sc_alb, eff_scree);
 			comb_ormh = mix(comb_ormh, sc_ormh, eff_scree);
 			comb_wn = normalize(mix(comb_wn, sc_wn, eff_scree));
+		}
+
+		// Stepped micro-voxel vertical riser strata (wn.y < 0.45):
+		// Calibrated sunlit-daylight earth/clay/stone/moss reflectance so BOTH sunlit & shadowed risers
+		// read as rich layered micro-voxel soil with a jagged overhanging green turf lip (never crushed black!).
+		if (is_step_riser) {
+			float horiz_c = (abs(wn.x) >= abs(wn.z)) ? world_pos.z : world_pos.x;
+			vec2 rc = floor(vec2(horiz_c, world_pos.y) * 16.0);
+			float rh_v = seed_gnd_hash21(rc + vec2(17.3, -23.7));
+			float rh_s = seed_gnd_hash21(vec2(floor(rc.y * 0.5), 41.9));
+			float q_step = floor(rh_v * 4.0) * 0.3333;
+			vec3 dark_loam = srgb_to_linear(vec3(0.46, 0.37, 0.26));
+			vec3 warm_earth = srgb_to_linear(vec3(0.60, 0.50, 0.36));
+			vec3 strata_stone = srgb_to_linear(vec3(0.56, 0.57, 0.55));
+			vec3 riser_col = mix(dark_loam, warm_earth, rh_s * 0.62 + q_step * 0.38);
+			riser_col = mix(riser_col, strata_stone, smoothstep(0.56, 0.86, rh_v) * 0.46);
+			// Jagged overhanging mossy turf lip along the top ~6.25cm (1 micro-voxel) of each 0.25m step
+			float step_phase = fract(world_pos.y * 4.0);
+			float lip_jit = (seed_gnd_hash21(vec2(rc.x, floor(world_pos.y * 4.0) + 9.1)) - 0.5) * 0.16;
+			float turf_lip = step(0.76 + lip_jit, step_phase) * (1.0 - smoothstep(0.55, 0.88, warped_wet));
+			vec3 lip_moss = srgb_to_linear(vec3(0.30, 0.48, 0.21)) * mix(0.88, 1.14, q_step);
+			riser_col = mix(riser_col * mix(0.86, 1.14, q_step), lip_moss, turf_lip * 0.90);
+			comb_alb = mix(comb_alb, riser_col, 0.84 * strat_str);
+			float bevel_up = mix(0.24, 0.52, smoothstep(0.58, 0.92, step_phase));
+			vec3 horiz_t = (abs(wn.x) >= abs(wn.z)) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+			comb_wn = normalize(wn + vec3(0.0, bevel_up, 0.0) + horiz_t * ((rh_v - 0.5) * 0.24));
+			comb_ormh.r = max(comb_ormh.r, mix(0.90, 1.0, step_phase));
 		}
 
 		// Capillary wet-bank collar (+0.38m above water): intense darkened wet bank rim

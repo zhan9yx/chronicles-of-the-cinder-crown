@@ -1891,8 +1891,50 @@ void evaluateSurfaceArrayV2(
     float clearcoat_rough = 0.16f;
     V final_wn = comb_wn;
 
+    // Stepped micro-voxel vertical riser strata on ALL natural terrain steps (`wn.y < 0.45`):
+    // Calibrated sunlit-daylight soil/clay/strata/moss reflectance so BOTH sunlit AND shadowed
+    // 0.25m terrace risers show rich layered earth & jagged mossy-grass overhang lips (NEVER pitch black!).
+    bool is_step_riser = (zone_id == ZONE_NATURAL && pri_layer <= 5 && wn.y < 0.45f);
+    if (is_step_riser) {
+        float horiz_c = (fabsf(wn.x) >= fabsf(wn.z)) ? world_pos.z : world_pos.x;
+        float rcx = floorf(horiz_c * 16.0f);
+        float rcy = floorf(world_pos.y * 16.0f);
+        float rh_v = groundHash21(rcx + 17.3f, rcy - 23.7f);
+        float rh_s = groundHash21(floorf(rcy * 0.5f), 41.9f);
+        float q_step = floorf(rh_v * 4.0f) * 0.333333f;
+
+        V dark_loam    = srgbToLinearV({0.46f, 0.37f, 0.26f});
+        V warm_earth   = srgbToLinearV({0.60f, 0.50f, 0.36f});
+        V strata_stone = srgbToLinearV({0.56f, 0.57f, 0.55f});
+        V riser_col = mixV(dark_loam, warm_earth, rh_s * 0.62f + q_step * 0.38f);
+        riser_col = mixV(riser_col, strata_stone, smoothstepF(0.56f, 0.86f, rh_v) * 0.46f);
+        riser_col = riser_col * mixF(0.86f, 1.14f, q_step);
+
+        // Jagged mossy-grass turf overhang lip along the top ~6.25cm (1 micro-voxel) of each 0.25m step
+        float step_y4 = world_pos.y * 4.0f;
+        float step_phase = step_y4 - floorf(step_y4);
+        float lip_jit = (groundHash21(rcx, floorf(step_y4) + 9.1f) - 0.5f) * 0.16f;
+        float dry_bank_gate = 1.0f - smoothstepF(0.55f, 0.88f, terrain_wetness);
+        float turf_lip = (step_phase >= (0.76f + lip_jit)) ? dry_bank_gate : 0.0f;
+        V lip_moss = srgbToLinearV({0.30f, 0.48f, 0.21f}) * mixF(0.88f, 1.14f, q_step);
+        riser_col = mixV(riser_col, lip_moss, turf_lip * 0.90f);
+
+        albedo = mixV(albedo, riser_col, 0.88f);
+        rough_out = mixF(rough_out, mixF(0.88f, 0.76f, q_step), 0.78f);
+        // Subtle micro-voxel clod & overhanging turf-lip chamfer normal (+Y sky-fill & grazing bevel catchlight)
+        float bevel_up = mixF(0.24f, 0.52f, smoothstepF(0.58f, 0.92f, step_phase));
+        V horiz_t = (fabsf(wn.x) >= fabsf(wn.z)) ? V{0.0f, 0.0f, 1.0f} : V{1.0f, 0.0f, 0.0f};
+        float clod_nx = (rh_v - 0.5f) * 0.24f;
+        final_wn = (wn + V{0.0f, bevel_up, 0.0f} + horiz_t * clod_nx).unit();
+        // Keep step riser AO high so screen-space contact AO never crushes shadowed risers black
+        comb_ormh.x = max(comb_ormh.x, mixF(0.88f, 1.0f, step_phase));
+    }
+
     // Organic Multi-Zone Riverbank & Shoreline Stratification on Natural Terrain
-    // Transitions seamlessly: Meadow Top -> Upper Bank Loam/Moss Lip -> Lower Bank Pebble/Sand/Cobble Apron -> Capillary Wet Collar
+    // Transitions seamlessly across gentle 8-18 deg terraced banks:
+    //   0..0.68m above water: Wet & dry Voronoi river pebbles + warm sand pockets
+    //   0.52..1.28m above water: Mossy stepped riverbank loam & root-earth transition
+    //   > 1.15m above water: Lush crisp stepped micro-voxel green meadow terraces!
     if (zone_id == ZONE_NATURAL && pri_layer <= 5 && snow_w < 0.75f) {
         float local_water_y = 0.0f, water_hdist = 1e9f;
         bool near_water = water_regions.queryLocalWaterY(world_pos, 18.0f, local_water_y, water_hdist);
@@ -1901,51 +1943,57 @@ void evaluateSurfaceArrayV2(
             float near_water_fade = near_water
                 ? (1.0f - smoothstepF(7.5f, 18.0f, water_hdist))
                 : smoothstepF(0.14f, 0.55f, terrain_wetness);
-            float h_above = near_water ? (world_pos.y - local_water_y) : mixF(2.1f, -0.15f, sat(terrain_wetness));
-            if (near_water_fade > 0.005f && h_above <= 5.2f && h_above >= -6.5f) {
+            float h_above = near_water ? (world_pos.y - local_water_y) : mixF(1.45f, -0.15f, sat(terrain_wetness));
+            if (near_water_fade > 0.005f && h_above <= 3.6f && h_above >= -6.5f) {
                 // Quantize bank transition edge gently onto 25cm voxel clods so grass overhangs loam crisply
                 float bx_q = (floorf(world_pos.x * 4.0f) + 0.5f) * 0.25f;
                 float bz_q = (floorf(world_pos.z * 4.0f) + 0.5f) * 0.25f;
                 float bank_n1 = groundFbm2(bx_q * 0.14f + 3.1f, bz_q * 0.14f - 5.7f);
                 float bank_n2 = groundNoise(bx_q * 0.56f - 8.3f, bz_q * 0.56f + 2.4f);
-                float bank_vox_jit = (groundHash21(floorf(world_pos.x * 4.0f), floorf(world_pos.z * 4.0f)) - 0.5f) * 0.28f;
-                float bank_warp = (bank_n1 - 0.5f) * 1.05f + (bank_n2 - 0.5f) * 0.34f + bank_vox_jit;
+                float bank_vox_jit = (groundHash21(floorf(world_pos.x * 4.0f), floorf(world_pos.z * 4.0f)) - 0.5f) * 0.22f;
+                float bank_warp = (bank_n1 - 0.5f) * 0.42f + (bank_n2 - 0.5f) * 0.18f + bank_vox_jit;
                 float h_org = h_above + bank_warp;
 
-                float slope_steep = 1.0f - smoothstepF(0.62f, 0.93f, wn.y);
+                // On vertical risers (`is_step_riser`), keep upper bank earth/strata visible rather than forcing dark cobbles up the entire hill
+                float slope_steep = is_step_riser ? 0.0f : (1.0f - smoothstepF(0.62f, 0.93f, wn.y));
                 float loam_band = max(
-                    (1.0f - smoothstepF(1.05f, 2.85f, h_org)),
-                    slope_steep * (1.0f - smoothstepF(1.55f, 3.40f, h_org)) * 0.92f
+                    (1.0f - smoothstepF(0.55f, 1.32f, h_org)),
+                    slope_steep * (1.0f - smoothstepF(0.90f, 1.85f, h_org)) * 0.85f
                 ) * near_water_fade;
 
                 float pebble_band = sat(max(
-                    1.0f - smoothstepF(0.28f, 1.50f, h_org),
+                    1.0f - smoothstepF(0.18f, 0.72f, h_org),
                     max(
-                        slope_steep * (1.0f - smoothstepF(0.65f, 1.95f, h_org)) * 0.78f,
-                        smoothstepF(0.42f, 0.86f, terrain_wetness) * 0.75f * (1.0f - smoothstepF(1.10f, 2.35f, h_org))
+                        slope_steep * (1.0f - smoothstepF(0.35f, 0.92f, h_org)) * 0.70f,
+                        smoothstepF(0.58f, 0.92f, terrain_wetness) * 0.65f * (1.0f - smoothstepF(0.45f, 0.95f, h_org))
                     )
                 )) * near_water_fade;
+                if (is_step_riser) {
+                    // Lower waterline step risers show damp river cobble strata; upper risers keep rich earth/turf lip!
+                    pebble_band *= (1.0f - smoothstepF(0.35f, 0.78f, h_above));
+                    loam_band *= (1.0f - smoothstepF(0.75f, 1.35f, h_above)) * 0.45f;
+                }
 
                 V ty_s = V{1.0f, 0.0f, 0.0f} - wn * wn.x;
                 ty_s = (ty_s.len2() > 1e-6f) ? ty_s.unit() : V{1.0f, 0.0f, 0.0f};
                 V by_s = V{0.0f, 0.0f, 1.0f} - wn * wn.z;
                 by_s = (by_s.len2() > 1e-6f) ? by_s.unit() : V{0.0f, 0.0f, 1.0f};
 
-                // Zone 2: Upper Bank Lip & Moderate Slope (Kit 1 soil + warm bank loam + mossy root edge)
+                // Zone 2: Upper Bank Lip & Mossy Loam Transition (Kit 1 soil + warm bank loam + mossy turf edge)
                 if (loam_band > 0.008f) {
                     V soil_alb, soil_wn;
                     V4 soil_ormh;
                     sampleNaturalLayer(pack, cfg, world_pos, wn, inv_tile, 1, lod_fade,
                                        ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, soil_alb, soil_wn, soil_ormh);
-                    V warm_loam = srgbToLinearV({0.36f, 0.29f, 0.20f});
-                    V moss_root = srgbToLinearV({0.20f, 0.30f, 0.13f});
-                    float moss_lip = smoothstepF(0.85f, 2.10f, h_org) * smoothstepF(0.32f, 0.74f, bank_n1);
-                    V bank_earth = mixV(mixV(soil_alb, warm_loam, 0.36f), moss_root, moss_lip * 0.48f);
-                    bank_earth = bank_earth * (0.86f + 0.28f * bank_n2);
-                    albedo = mixV(albedo, bank_earth, loam_band * 0.82f);
-                    final_wn = mixV(final_wn, soil_wn, loam_band * 0.72f).unit();
-                    rough_out = mixF(rough_out, clamp(soil_ormh.y, 0.72f, 0.92f), loam_band * 0.75f);
-                    comb_ormh.x = mixF(comb_ormh.x, soil_ormh.x, loam_band * 0.65f);
+                    V warm_loam = srgbToLinearV({0.46f, 0.37f, 0.26f});
+                    V moss_root = srgbToLinearV({0.25f, 0.40f, 0.16f});
+                    float moss_lip = smoothstepF(0.45f, 1.15f, h_org) * smoothstepF(0.26f, 0.72f, bank_n1);
+                    V bank_earth = mixV(mixV(soil_alb, warm_loam, 0.46f), moss_root, moss_lip * 0.56f);
+                    bank_earth = bank_earth * (0.88f + 0.24f * bank_n2);
+                    albedo = mixV(albedo, bank_earth, loam_band * 0.76f);
+                    final_wn = mixV(final_wn, soil_wn, loam_band * 0.65f).unit();
+                    rough_out = mixF(rough_out, clamp(soil_ormh.y, 0.74f, 0.92f), loam_band * 0.72f);
+                    comb_ormh.x = mixF(comb_ormh.x, max(soil_ormh.x, 0.80f), loam_band * 0.55f);
                 }
 
                 // Zone 3: Lower Bank Pebble & Sand/Silt Apron + Submerged Riverbed (Kit 2 scree + Kit 5 sand + Kit 3 cobble + Voronoi pebbles)
@@ -1967,56 +2015,56 @@ void evaluateSurfaceArrayV2(
                     // Procedural multi-scale Voronoi river pebbles & cobbles with crisp 3D relief even in full direct sunlight
                     float fine_p_dome = 0.5f, fine_p_id = 0.5f;
                     V2 fine_p_grad{0.0f, 0.0f};
-                    pebbleVoronoi(world_pos.x * 2.65f + 1.7f, world_pos.z * 2.65f - 2.9f, fine_p_dome, fine_p_id, fine_p_grad);
+                    pebbleVoronoi(world_pos.x * 2.85f + 1.7f, world_pos.z * 2.85f - 2.9f, fine_p_dome, fine_p_id, fine_p_grad);
 
                     float cob_p_dome = 0.5f, cob_p_id = 0.5f;
                     V2 cob_p_grad{0.0f, 0.0f};
-                    pebbleVoronoi(world_pos.x * 1.10f - 4.3f, world_pos.z * 1.10f + 6.1f, cob_p_dome, cob_p_id, cob_p_grad);
+                    pebbleVoronoi(world_pos.x * 1.18f - 4.3f, world_pos.z * 1.18f + 6.1f, cob_p_dome, cob_p_id, cob_p_grad);
 
-                    float cobble_mix = smoothstepF(0.26f, 0.76f, bank_n1) * (0.48f + 0.52f * (1.0f - smoothstepF(-0.4f, 1.1f, h_org)));
-                    float p_dome = mixF(fine_p_dome, cob_p_dome, cobble_mix * 0.62f);
-                    float p_id = mixF(fine_p_id, cob_p_id, cobble_mix * 0.62f);
-                    V2 p_grad = fine_p_grad * (1.0f - cobble_mix * 0.42f) + cob_p_grad * (cobble_mix * 0.72f);
+                    float cobble_mix = smoothstepF(0.28f, 0.76f, bank_n1) * (0.45f + 0.55f * (1.0f - smoothstepF(-0.3f, 0.65f, h_org)));
+                    float p_dome = mixF(fine_p_dome, cob_p_dome, cobble_mix * 0.58f);
+                    float p_id = mixF(fine_p_id, cob_p_id, cobble_mix * 0.58f);
+                    V2 p_grad = fine_p_grad * (1.0f - cobble_mix * 0.42f) + cob_p_grad * (cobble_mix * 0.68f);
                     pebble_dome_out = p_dome;
 
-                    // Distinct natural river-stone mineral variety (dark river basalt, cool slate, warm granite, pale quartz)
-                    // + deep damp inter-stone silt/moss crevices so stones pop crisply on BOTH sunlit & shadowed banks!
-                    V peb_dark  = srgbToLinearV({0.17f, 0.19f, 0.21f});
-                    V peb_slate = srgbToLinearV({0.28f, 0.32f, 0.35f});
-                    V peb_warm  = srgbToLinearV({0.46f, 0.40f, 0.32f});
-                    V peb_pale  = srgbToLinearV({0.58f, 0.55f, 0.48f});
+                    // Distinct natural river-stone mineral variety (warm sandstone, slate, granite, quartz)
+                    // + damp sand/silt crevices so cobbles read crisp & warm without clipping dark!
+                    V peb_dark  = srgbToLinearV({0.26f, 0.28f, 0.30f});
+                    V peb_slate = srgbToLinearV({0.36f, 0.39f, 0.41f});
+                    V peb_warm  = srgbToLinearV({0.52f, 0.46f, 0.36f});
+                    V peb_pale  = srgbToLinearV({0.64f, 0.60f, 0.52f});
                     V peb_col = (p_id < 0.32f)
                         ? mixV(peb_dark, peb_slate, p_id / 0.32f)
                         : ((p_id < 0.70f)
                             ? mixV(peb_slate, peb_warm, (p_id - 0.32f) / 0.38f)
                             : mixV(peb_warm, peb_pale, (p_id - 0.70f) / 0.30f));
 
-                    // Damp dark interstitial silt & moss crevices between individual river cobbles
-                    float shoal_sand = smoothstepF(0.88f, 0.98f, wn.y) * smoothstepF(0.35f, 0.78f, bank_n2);
-                    V base_gravel = mixV(mixV(scree_alb, cob_alb, cobble_mix * 0.56f), sand_alb * V{0.76f, 0.74f, 0.70f}, shoal_sand * 0.42f);
-                    V silt_crevice = srgbToLinearV({0.135f, 0.125f, 0.100f});
-                    V stone_face = mixV(base_gravel, peb_col, 0.76f) * (0.84f + 0.32f * p_dome);
-                    V pebble_albedo = mixV(silt_crevice, stone_face, smoothstepF(0.14f, 0.56f, p_dome));
+                    float shoal_sand = smoothstepF(0.84f, 0.98f, wn.y) * smoothstepF(0.28f, 0.74f, bank_n2);
+                    V base_gravel = mixV(mixV(scree_alb, cob_alb, cobble_mix * 0.52f), sand_alb * V{0.84f, 0.80f, 0.74f}, shoal_sand * 0.52f);
+                    V silt_crevice = srgbToLinearV({0.22f, 0.20f, 0.16f});
+                    V stone_face = mixV(base_gravel, peb_col, 0.74f) * (0.86f + 0.28f * p_dome);
+                    V pebble_albedo = mixV(silt_crevice, stone_face, smoothstepF(0.14f, 0.54f, p_dome));
 
-                    albedo = mixV(albedo, pebble_albedo, pebble_band * 0.94f);
-                    V base_peb_wn = mixV(scree_wn, sand_wn, shoal_sand * 0.35f).unit();
-                    float peb_n_gain = (0.44f + 0.22f * cobble_mix) * (0.28f + 0.72f * lod_fade);
+                    albedo = mixV(albedo, pebble_albedo, pebble_band * 0.92f);
+                    V base_peb_wn = mixV(scree_wn, sand_wn, shoal_sand * 0.40f).unit();
+                    float peb_n_gain = (0.40f + 0.20f * cobble_mix) * (0.28f + 0.72f * lod_fade);
                     V peb_wn = (base_peb_wn + ty_s * (-p_grad.x * peb_n_gain) + by_s * (-p_grad.y * peb_n_gain)).unit();
-                    final_wn = mixV(final_wn, peb_wn, pebble_band * 0.90f).unit();
-                    rough_out = mixF(rough_out, mixF(0.86f, 0.58f, p_dome), pebble_band * 0.88f);
-                    comb_ormh.x = mixF(comb_ormh.x, mixF(0.56f, 1.0f, p_dome), pebble_band * 0.78f);
+                    final_wn = mixV(final_wn, peb_wn, pebble_band * 0.86f).unit();
+                    rough_out = mixF(rough_out, mixF(0.86f, 0.58f, p_dome), pebble_band * 0.86f);
+                    comb_ormh.x = mixF(comb_ormh.x, mixF(0.68f, 1.0f, p_dome), pebble_band * 0.70f);
                 }
 
-                // Zone 4: Capillary Wet-Bank Collar (-0.25m .. +0.52m above waterline, organically perturbed,
+                // Zone 4: Capillary Wet-Bank Collar (-0.25m .. +0.38m above waterline, organically perturbed,
                 // plus full wet darkening below waterline) — unmistakably crisp on BOTH sunlit & shadowed banks!
-                float cap_h = 0.50f + (bank_n2 - 0.5f) * 0.22f + (bank_n1 - 0.5f) * 0.12f;
+                float cap_h = 0.36f + (bank_n2 - 0.5f) * 0.16f + (bank_n1 - 0.5f) * 0.08f;
                 float capillary_w = (h_above <= 0.04f)
                     ? near_water_fade
-                    : (1.0f - smoothstepF(0.04f, max(0.16f, cap_h), h_above)) * near_water_fade;
+                    : (1.0f - smoothstepF(0.04f, max(0.14f, cap_h), h_above)) * near_water_fade;
                 float shore_wet = sat(capillary_w * (1.0f - snow_w * 0.90f));
                 if (shore_wet > 0.005f) {
-                    // Rich porous wet river-stone darkening (~46-54% darker) + wet capillary water-film sheen
-                    float wet_dark = mixF(1.0f, mixF(0.52f, 0.44f, 1.0f - pebble_dome_out), shore_wet);
+                    // Rich porous wet river-stone darkening (gentler on vertical risers so shadowed banks never crush black!)
+                    float wet_floor = is_step_riser ? 0.68f : mixF(0.56f, 0.48f, 1.0f - pebble_dome_out);
+                    float wet_dark = mixF(1.0f, wet_floor, shore_wet);
                     albedo = albedo * wet_dark;
                     float wet_r = mixF(0.25f, 0.15f, pebble_dome_out);
                     rough_out = mixF(rough_out, wet_r, shore_wet * 0.94f);
@@ -3863,6 +3911,13 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
         V F_env = F0 + (F_max - F0) * powf(1.0f - ndotv, 5.0f);
 
         V amb_diff = (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * env_diff_light * combined_ao;
+        // Physically grounded indirect sunlit terrace bounce onto vertical natural terrain step risers
+        // (matches Godot Forward+ sky/meadow bounce so shadowed 0.25m risers read as warm shaded earth, never ink black!)
+        if ((tri.mat_flags & FLAG_SURFACE_ARRAY_V2) && wn.y < 0.45f && cfg.daylight_factor > 0.05f && cfg.sun_energy > 0.1f) {
+            float bounce_vis = clamp(0.50f + 0.50f * combined_ao, 0.40f, 1.0f);
+            V meadow_bounce_irr = cfg.sun_color_lin * V{0.84f, 0.88f, 0.72f} * (cfg.sun_energy * 0.145f * cfg.daylight_factor * bounce_vis);
+            amb_diff = amb_diff + (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * meadow_bounce_irr;
+        }
         V amb_spec = F_env * refl_env * (0.45f + 0.55f * combined_ao) * (1.0f - 0.55f * surf.roughness);
         if (surf.clearcoat > 0.005f) {
             float f_cc = (0.04f + 0.96f * powf(1.0f - ndotv, 5.0f)) * surf.clearcoat;
