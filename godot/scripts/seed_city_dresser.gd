@@ -3314,13 +3314,19 @@ func _dress_catalog_avenue_and_plaza_trees(terraces: Array, rng: RandomNumberGen
 
 		var is_garden_plaza: bool = zone_id in ["Zone E", "Zone F"]
 		var urban_zone: StringName = &"urban_garden" if is_garden_plaza else &"evergreen_temperate"
+		var ecological_niche: StringName = &"sanctuary_garden" if is_garden_plaza else &"urban_courtyard_park"
+		var canopy_mult: float = FloraPolicy.botanical_density_multiplier(ecological_niche, &"coastal_bay", &"canopy")
+		var shrub_mult: float = FloraPolicy.botanical_density_multiplier(ecological_niche, &"coastal_bay", &"understory")
+		if canopy_mult <= 0.0:
+			continue
 		var active_trees: Array[String] = _available_catalog_trees.duplicate()
 		if is_garden_plaza and not _available_garden_trees.is_empty():
 			for gtid: String in _available_garden_trees:
 				if FloraPolicy.admit(StringName(gtid), &"coastal_bay", urban_zone, &"urban"):
 					active_trees.append(gtid)
 		var mid_z: float = (z_min + z_max) * 0.5
-		var step_x: float = clampf(space_max * 1.65, 14.0, 20.0) if zone_id in ["Zone B", "Zone C", "Zone D"] else clampf(space_max * 2.1, 18.0, 26.0)
+		var base_step_x: float = clampf(space_max * 1.65, 14.0, 20.0) if zone_id in ["Zone B", "Zone C", "Zone D"] else clampf(space_max * 2.1, 18.0, 26.0)
+		var step_x: float = clampf(base_step_x / clampf(canopy_mult / 0.45, 0.70, 1.25), 14.0, 28.0)
 		var tree_lat_m: float = 5.6 + clampf(band_max * 0.85, 4.5, band_max)
 		var ax: float = x_min + 14.0
 		var idx: int = 0
@@ -3332,7 +3338,7 @@ func _dress_catalog_avenue_and_plaza_trees(terraces: Array, rng: RandomNumberGen
 					tree_id = FloraPolicy.resolve_admitted_species(StringName(tree_id), &"coastal_bay", urban_zone, &"urban")
 				var sc: float = rng.randf_range(0.88, 1.12)
 				var placed_tree: bool = _try_place_prop(tree_id, zone_id, tid, "avenue_tree", "multimesh", Vector3(ax, top_y, az), rng.randf_range(0.0, TAU), t, terraces, sc)
-				if placed_tree and not _available_catalog_shrubs.is_empty():
+				if placed_tree and shrub_mult > 0.0 and not _available_catalog_shrubs.is_empty():
 					var sh_id: String = _available_catalog_shrubs[idx % _available_catalog_shrubs.size()]
 					if FloraPolicy.admit(StringName(sh_id), &"coastal_bay", urban_zone, &"understory"):
 						_try_place_prop(sh_id, zone_id, tid, "tree_understory_shrub", "multimesh", Vector3(ax + 2.1, top_y, az + side * 1.4), rng.randf_range(0.0, TAU), t, terraces, 1.0)
@@ -3348,7 +3354,8 @@ static func plan_urban_road_verge_clusters(
 	street_segments: Array,
 	biome: StringName = &"coastal_bay",
 	urban_zone: StringName = &"evergreen_temperate",
-	seed_value: int = 20261221
+	seed_value: int = 20261221,
+	ecological_niche: StringName = &"urban_courtyard_park"
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if FloraPolicy.owner_of(&"capital_relief_near", true, &"urban") != &"seed_city_dresser":
@@ -3360,6 +3367,9 @@ static func plan_urban_road_verge_clusters(
 	var u_space: Array = cfg.get("urban_prop_spacing_m", [5.5, 11.0]) as Array
 	var min_clusters_per_100m: int = maxi(int(cfg.get("min_verge_clusters_per_100m", 8)), 1)
 	var hedge_ratio: float = clampf(float(cfg.get("hedgerow_and_low_wall_ratio", 0.55)), 0.0, 1.0)
+	var canopy_mask: float = FloraPolicy.botanical_density_multiplier(ecological_niche, biome, &"canopy")
+	var shrub_mask: float = FloraPolicy.botanical_density_multiplier(ecological_niche, biome, &"understory")
+	var eff_hedge_ratio: float = clampf(hedge_ratio * clampf(shrub_mask / 0.55, 0.0, 1.25), 0.0, 1.0)
 	var band_min: float = float(u_band[0]) if u_band.size() >= 1 else 1.2
 	var band_max: float = float(u_band[1]) if u_band.size() >= 2 else 6.5
 	var space_min: float = float(u_space[0]) if u_space.size() >= 1 else 5.5
@@ -3433,7 +3443,7 @@ static func plan_urban_road_verge_clusters(
 				})
 				var outer_lat_from_edge: float = clampf(band_min + (band_max - band_min) * 0.58, band_min + 1.2, band_max)
 				var outer_pt: Vector2 = mid + perp * side_sgn * (half_w + outer_lat_from_edge)
-				if (si + seg_idx) % 2 == 0 and not admitted_trees.is_empty():
+				if canopy_mask > 0.0 and (si + seg_idx) % 2 == 0 and not admitted_trees.is_empty():
 					var tid: String = str(admitted_trees[h % admitted_trees.size()])
 					if FloraPolicy.admit(StringName(tid), biome, urban_zone, &"urban"):
 						out.append({
@@ -3442,9 +3452,10 @@ static func plan_urban_road_verge_clusters(
 							"entry_id": tid,
 							"role": "urban_verge_tree",
 							"layer": &"urban",
+							"ecological_niche": ecological_niche,
 							"lateral_from_edge_m": outer_lat_from_edge,
 						})
-				elif float(h % 100) / 100.0 < hedge_ratio and not admitted_shrubs.is_empty():
+				elif shrub_mask > 0.0 and float(h % 100) / 100.0 < eff_hedge_ratio and not admitted_shrubs.is_empty():
 					var sid: String = str(admitted_shrubs[h % admitted_shrubs.size()])
 					if FloraPolicy.admit(StringName(sid), biome, urban_zone, &"understory"):
 						out.append({
@@ -3453,6 +3464,7 @@ static func plan_urban_road_verge_clusters(
 							"entry_id": sid,
 							"role": "urban_verge_hedge",
 							"layer": &"understory",
+							"ecological_niche": ecological_niche,
 							"lateral_from_edge_m": outer_lat_from_edge,
 						})
 		seg_idx += 1
