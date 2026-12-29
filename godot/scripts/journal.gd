@@ -68,7 +68,6 @@ var life_panels: Node = null
 var _native_bridge: Node = null
 var _tab_bar: HBoxContainer = null
 var _quest_rows_box: VBoxContainer = null
-var _empty_state_label: Label = null
 
 
 func _ready() -> void:

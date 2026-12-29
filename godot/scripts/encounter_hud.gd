@@ -49,6 +49,7 @@ var last_failure_reason: String = ""
 var last_presented_snapshot: Dictionary = {}
 var _available_target_ids: Array[String] = []
 var _last_encounter_view: Dictionary = {}
+var _buttons_wired: bool = false
 
 @onready var combat_feedback: CombatFeedback = get_node_or_null("CombatFeedback") as CombatFeedback
 @onready var _root_control: Control = get_node_or_null("RootControl") as Control
@@ -165,27 +166,32 @@ func _apply_unified_theme() -> void:
 
 
 func _wire_buttons() -> void:
-	if _target_prev_btn != null and not _target_prev_btn.pressed.is_connected(cycle_target):
-		_target_prev_btn.pressed.connect(func() -> void:
-			cycle_target(-1)
-			if not _last_encounter_view.is_empty():
-				present(_last_encounter_view, {"target_id": selected_target_id, "skill_id": selected_skill_id})
-		)
-	if _target_next_btn != null and not _target_next_btn.pressed.is_connected(cycle_target):
-		_target_next_btn.pressed.connect(func() -> void:
-			cycle_target(1)
-			if not _last_encounter_view.is_empty():
-				present(_last_encounter_view, {"target_id": selected_target_id, "skill_id": selected_skill_id})
-		)
+	if _buttons_wired:
+		return
+	_buttons_wired = true
+	if _target_prev_btn != null:
+		_target_prev_btn.pressed.connect(_on_cycle_target_pressed.bind(-1))
+	if _target_next_btn != null:
+		_target_next_btn.pressed.connect(_on_cycle_target_pressed.bind(1))
 	if _confirm_btn != null:
-		_confirm_btn.pressed.connect(func() -> void:
-			request_confirm(pending_command_seq + 1)
-		)
+		_confirm_btn.pressed.connect(_on_confirm_pressed)
 	if _cancel_btn != null:
-		_cancel_btn.pressed.connect(func() -> void:
-			cancel_action("user_cancel")
-			_sync_action_state_label()
-		)
+		_cancel_btn.pressed.connect(_on_cancel_pressed)
+
+
+func _on_cycle_target_pressed(step: int) -> void:
+	cycle_target(step)
+	if not _last_encounter_view.is_empty():
+		present(_last_encounter_view, {"target_id": selected_target_id, "skill_id": selected_skill_id})
+
+
+func _on_confirm_pressed() -> void:
+	request_confirm(pending_command_seq + 1)
+
+
+func _on_cancel_pressed() -> void:
+	cancel_action("user_cancel")
+	_sync_action_state_label()
 
 
 func _apply_clean_defaults() -> void:
