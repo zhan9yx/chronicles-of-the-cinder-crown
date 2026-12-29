@@ -320,6 +320,131 @@ func present_entity_state(
 	return plan
 
 
+## Cross-spine synergy bridge (WP-MATTER <-> WP-STATUS-CHEMISTRY):
+## Consumes a thermal ΔT payload from `SeedVesselFillSpine.get_thermal_vfx_signal()`
+## and drives unified micro-voxel culinary steam / cool frost mist / forge shimmer
+## through `CombatVfxActors` MultiMesh pools with zero duplicate particle systems.
+func present_vessel_thermal_signal(
+	sig: Dictionary,
+	vfx_host: Node,
+	delta: float
+) -> Dictionary:
+	ensure_schemas_loaded()
+	var vessel_id: String = str(sig.get("vessel_id", "")).strip_edges()
+	var entity_key: String = "vessel:" + (vessel_id if not vessel_id.is_empty() else "anon")
+	var is_active: bool = bool(sig.get("ok", false)) and bool(sig.get("active", false)) and float(sig.get("fill_ratio", 0.0)) > 0.002
+	if not is_active:
+		_pulse_accum_by_entity.erase(entity_key)
+		return {
+			"ok": true,
+			"vessel_id": vessel_id,
+			"active": false,
+			"vfx_kind": str(sig.get("vfx_kind", "none")),
+			"particles_emitted": 0,
+			"particle_cues": [],
+		}
+
+	var vfx_kind: String = str(sig.get("vfx_kind", "none")).strip_edges().to_lower()
+	var mcls_raw: String = str(sig.get("matter_class", "liquid")).strip_edges().to_lower()
+	var matter_temp_c: float = float(sig.get("matter_temp_c", 20.0))
+	var ambient_temp_c: float = float(sig.get("ambient_temp_c", 18.0))
+	var delta_t_c: float = float(sig.get("delta_t_c", matter_temp_c - ambient_temp_c))
+	var intensity_01: float = clampf(float(sig.get("intensity_01", 0.5)), 0.0, 1.0)
+	var world_pos: Vector3 = sig.get("world_emitter_pos", Vector3.ZERO) as Vector3
+
+	var state_tags: Array[String] = []
+	var status_matter_class: String = "culinary_food" if mcls_raw == "viscous" else "liquid"
+	var host_archetype: String = "food_item"
+
+	match vfx_kind:
+		"heat_shimmer_embers":
+			state_tags = ["burning", "hot_thermal"]
+			status_matter_class = "stone_ice"
+			host_archetype = "hearth_prop"
+		"rising_steam":
+			state_tags = ["hot_thermal", "steamed"]
+			status_matter_class = "culinary_food" if mcls_raw == "viscous" else "liquid"
+			host_archetype = "food_item"
+		"cool_condensation_mist":
+			state_tags = ["cold_thermal", "chilled"]
+			status_matter_class = "culinary_food" if mcls_raw == "viscous" else "liquid"
+			host_archetype = "food_item"
+		"luminous_motes":
+			state_tags = ["refreshed"]
+			status_matter_class = "liquid"
+			host_archetype = "food_item"
+		_:
+			return {
+				"ok": true,
+				"vessel_id": vessel_id,
+				"active": false,
+				"vfx_kind": vfx_kind,
+				"particles_emitted": 0,
+				"particle_cues": [],
+			}
+
+	var plan: Dictionary = resolve_visual_plan(
+		state_tags,
+		status_matter_class,
+		host_archetype,
+		matter_temp_c,
+		ambient_temp_c,
+		0.0,
+		1.0
+	)
+	var cues_arr: Array = plan.get("particle_cues", []) as Array
+	if cues_arr.is_empty():
+		# Bridge gentle near-threshold vessel ΔT cues (e.g. chilled 6C drink in 28C summer or 20..25C steam)
+		if vfx_kind == "cool_condensation_mist" and delta_t_c <= -10.0:
+			cues_arr.append({
+				"cue_id": "frost_mist",
+				"count": clampi(int(round(2.0 + intensity_01 * 4.0)), 2, 6),
+				"intensity": clampf(intensity_01, 0.25, 0.95),
+				"opacity": clampf(0.32 + intensity_01 * 0.44, 0.30, 0.78),
+				"sink_speed": -0.60,
+				"scale_base": 0.11,
+			})
+			plan["rule_id"] = "vessel_cool_condensation_mist"
+		elif vfx_kind == "rising_steam" and delta_t_c >= 20.0:
+			cues_arr.append({
+				"cue_id": "steam_wisp",
+				"count": clampi(int(round(2.0 + intensity_01 * 3.0)), 2, 5),
+				"intensity": clampf(intensity_01, 0.20, 0.85),
+				"opacity": clampf(0.28 + intensity_01 * 0.48, 0.26, 0.76),
+				"rise_speed": 0.54 + intensity_01 * 0.36,
+				"scale_base": 0.095,
+			})
+			plan["rule_id"] = "vessel_rising_steam"
+		elif vfx_kind == "luminous_motes":
+			cues_arr.append({
+				"cue_id": "steam_wisp",
+				"count": 2,
+				"intensity": clampf(intensity_01, 0.25, 0.85),
+				"opacity": 0.55,
+				"rise_speed": 0.42,
+				"scale_base": 0.065,
+			})
+			plan["rule_id"] = "vessel_luminous_motes"
+		plan["particle_cues"] = cues_arr
+
+	_last_plan_by_entity[entity_key] = plan
+	var spawned: int = 0
+	if not cues_arr.is_empty():
+		var accum: float = float(_pulse_accum_by_entity.get(entity_key, PULSE_INTERVAL_S)) + maxf(0.0, delta)
+		if accum >= PULSE_INTERVAL_S:
+			accum = fmod(accum, PULSE_INTERVAL_S)
+			spawned = emit_plan_particles(plan, world_pos, vfx_host)
+		_pulse_accum_by_entity[entity_key] = accum
+	else:
+		_pulse_accum_by_entity.erase(entity_key)
+
+	plan["vessel_id"] = vessel_id
+	plan["vfx_kind"] = vfx_kind
+	plan["active"] = true
+	plan["particles_emitted"] = spawned
+	return plan
+
+
 func get_last_plan(entity_id: String) -> Dictionary:
 	if _last_plan_by_entity.has(entity_id):
 		return (_last_plan_by_entity[entity_id] as Dictionary).duplicate(true)

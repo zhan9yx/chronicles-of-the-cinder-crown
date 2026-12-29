@@ -241,10 +241,179 @@ static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> A
 
 const SECONDARY_TOWNS_CONFIG_PATH := "res://data/regional_towns/secondary_towns_v1.json"
 const FULL_CATALOG_REGISTRY_PATH := "res://data/full_catalog_registry.json"
+const WORLD_ASSET_POOL_PATH := "res://data/world_asset_pool_v1.json"
+const SETTLEMENT_TIER_RANK: Dictionary = {
+	"camp_lair": 0,
+	"hamlet": 1,
+	"village": 2,
+	"market_town": 3,
+	"fortified_town": 4,
+	"capital_district": 5,
+}
 static var _secondary_towns_loaded: bool = false
 static var _secondary_towns_cache: Dictionary = {}
 static var _catalog_bounds_loaded: bool = false
 static var _catalog_bounds_cache: Dictionary = {}
+static var _world_tags_loaded: bool = false
+static var _world_tags_cache: Dictionary = {}
+
+
+static func _ensure_world_tags_cache() -> void:
+	if _world_tags_loaded:
+		return
+	_world_tags_loaded = true
+	_world_tags_cache = {}
+	if not FileAccess.file_exists(WORLD_ASSET_POOL_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_ASSET_POOL_PATH))
+	if not (parsed is Dictionary):
+		return
+	for row_v: Variant in ((parsed as Dictionary).get("entries", []) as Array):
+		if not (row_v is Dictionary):
+			continue
+		var row: Dictionary = row_v as Dictionary
+		var aid: String = str(row.get("assetId", "")).strip_edges()
+		if aid.is_empty():
+			continue
+		var w_v: Variant = row.get("world", {})
+		var w: Dictionary = w_v as Dictionary if (w_v is Dictionary) else {}
+		var tiers_arr: Array[String] = []
+		var raw_tiers: Variant = w.get("settlementTiers", [])
+		if raw_tiers is Array:
+			for t_v: Variant in (raw_tiers as Array):
+				var ts: String = str(t_v).strip_edges().to_lower()
+				if not ts.is_empty():
+					tiers_arr.append(ts)
+		var b_vec := Vector3.ZERO
+		var b_raw: Variant = row.get("boundsM", null)
+		if b_raw is Array and (b_raw as Array).size() >= 3:
+			var ba: Array = b_raw as Array
+			b_vec = Vector3(float(ba[0]), float(ba[1]), float(ba[2]))
+		_world_tags_cache[aid] = {
+			"settlementTiers": tiers_arr,
+			"storyBand": str(w.get("storyBand", "")).strip_edges().to_lower(),
+			"styleFamily": str(w.get("styleFamily", "")).strip_edges().to_lower(),
+			"compoundRole": str(w.get("compoundRole", "")).strip_edges().to_lower(),
+			"role": str(w.get("role", "")).strip_edges().to_lower(),
+			"boundsM": b_vec,
+		}
+
+
+static func asset_world_tags(entry_id: String) -> Dictionary:
+	_ensure_world_tags_cache()
+	var clean: String = entry_id.strip_edges()
+	if _world_tags_cache.has(clean):
+		return (_world_tags_cache[clean] as Dictionary).duplicate(true)
+	return {}
+
+
+static func story_band_max_stories(story_band: String) -> int:
+	match story_band.strip_edges().to_lower():
+		"prop_only":
+			return 0
+		"1_story":
+			return 1
+		"2_story":
+			return 2
+		"3_story":
+			return 3
+		"monumental":
+			return 5
+		_:
+			return 0
+
+
+static func preferred_style_families_for_biome(biome: String) -> Array[String]:
+	match biome.strip_edges().to_lower():
+		"whispering_forest":
+			return ["sylvan_organic", "rural_timber_thatch", "half_timber_town", "neutral_universal"]
+		"alpine_snowpeak":
+			return ["alpine_slate", "rural_timber_thatch", "dressed_stone_civic", "neutral_universal"]
+		"terracotta_canyon":
+			return ["sunstone_arcade", "volcanic_forge", "rural_timber_thatch", "neutral_universal"]
+		"basalt_gorge":
+			return ["volcanic_forge", "fortification_keep", "dressed_stone_civic", "neutral_universal"]
+		"coastal_bay", "marsh_fen":
+			return ["coastal_maritime", "rural_timber_thatch", "half_timber_town", "neutral_universal"]
+		"highland_steppe":
+			return ["rural_timber_thatch", "sunstone_arcade", "ruin_lair", "neutral_universal"]
+		_:
+			return ["rural_timber_thatch", "half_timber_town", "sunstone_arcade", "dressed_stone_civic", "neutral_universal"]
+
+
+static func preferred_compound_roles_for_slot(role: String) -> Array[String]:
+	match role.strip_edges().to_lower():
+		"civic", "watch":
+			return ["precinct_anchor", "standalone"]
+		"trade", "market", "farmhouse":
+			return ["flanking_wing", "standalone"]
+		"stable":
+			return ["street_verge", "flanking_wing", "standalone"]
+		"camp_tent":
+			return ["lair_den", "standalone"]
+		"lair_palisade":
+			return ["perimeter_wall", "standalone"]
+		_:
+			return ["standalone", "flanking_wing"]
+
+
+## Evaluates whether an asset satisfies both geometric bounds (`boundsM`) and the
+## enriched `WP-TAGS-SPEC` metadata (`settlementTiers`, `storyBand`, `styleFamily`, `compoundRole`).
+static func asset_matches_settlement_spec(
+	entry_id: String,
+	scale_tier: StringName,
+	max_height_m: float,
+	max_stories: int,
+	role: String = ""
+) -> Dictionary:
+	var tier_s: String = String(scale_tier).strip_edges().to_lower()
+	var target_rank: int = int(SETTLEMENT_TIER_RANK.get(tier_s, 3))
+	var tags: Dictionary = asset_world_tags(entry_id)
+	var cur_h: float = asset_height_m(entry_id)
+	if cur_h <= 0.0 and tags.has("boundsM"):
+		cur_h = (tags["boundsM"] as Vector3).y
+	var height_ok: bool = cur_h > 0.0 and cur_h <= max_height_m
+
+	var story_band: String = str(tags.get("storyBand", ""))
+	var style_family: String = str(tags.get("styleFamily", ""))
+	var compound_role: String = str(tags.get("compoundRole", ""))
+	var tiers: Array = tags.get("settlementTiers", []) as Array
+
+	var story_ok: bool = story_band.is_empty() or story_band_max_stories(story_band) <= max_stories
+	var exact_tier: bool = tiers.has(tier_s)
+	var tier_ok: bool = true
+	if not tiers.is_empty():
+		if target_rank <= 2:
+			# Rural tiers (camp_lair / hamlet / village) enforce strict settlementTiers membership
+			tier_ok = exact_tier
+		else:
+			# MarketTown+ accepts exact tier or smaller rustic tiers, rejecting strictly urban-only tiers
+			var min_rank: int = 99
+			for t_v: Variant in tiers:
+				min_rank = mini(min_rank, int(SETTLEMENT_TIER_RANK.get(str(t_v), 99)))
+			tier_ok = exact_tier or (min_rank <= target_rank)
+
+	var is_rural_fort_mismatch: bool = (
+		target_rank <= 2
+		and style_family == "fortification_keep"
+		and compound_role != "perimeter_wall"
+		and (role != "lair_palisade")
+	)
+	if is_rural_fort_mismatch:
+		tier_ok = false
+
+	return {
+		"ok": height_ok and story_ok and tier_ok,
+		"height_ok": height_ok,
+		"story_ok": story_ok,
+		"tier_ok": tier_ok,
+		"exact_tier": exact_tier,
+		"height_m": cur_h,
+		"story_band": story_band,
+		"style_family": style_family,
+		"compound_role": compound_role,
+		"settlement_tiers": tiers,
+	}
 
 
 static func _ensure_catalog_bounds_cache() -> void:
@@ -363,9 +532,10 @@ static func settlement_scale_spec(
 			}
 
 
-## Enforces Spec-First asset bounds (`boundsM.y <= spec.max_building_height_m`) and
-## tier/style coherence so rural hamlets, villages, and camps never spawn oversized
-## multi-story citadel watchtowers or urban tenements.
+## Enforces Spec-First asset bounds (`boundsM.y <= spec.max_building_height_m`) AND
+## enriched `WP-TAGS-SPEC` metadata (`settlementTiers`, `storyBand`, `styleFamily`,
+## `compoundRole` from `world_asset_pool_v1.json`) so rural hamlets, villages, and camps
+## never spawn oversized multi-story citadel watchtowers or mismatched urban tenements.
 static func resolve_scale_matched_building(
 	entry_id: String,
 	role: String,
@@ -374,13 +544,14 @@ static func resolve_scale_matched_building(
 ) -> String:
 	var spec: Dictionary = settlement_scale_spec(scale_tier, biome)
 	var max_h: float = float(spec.get("max_building_height_m", 10.5))
+	var max_stories: int = int(spec.get("max_stories", 2))
 	var tier_sn: StringName = spec.get("scale_tier", &"village") as StringName
-	var cur_h: float = asset_height_m(entry_id)
 	var is_oversized_citadel_piece: bool = (
 		tier_sn in [&"camp_lair", &"hamlet", &"village"]
 		and (entry_id.contains("watchtower") or entry_id.contains("citadel") or entry_id.contains("spire"))
 	)
-	if not is_oversized_citadel_piece and cur_h > 0.0 and cur_h <= max_h:
+	var spec_eval: Dictionary = asset_matches_settlement_spec(entry_id, tier_sn, max_h, max_stories, role)
+	if not is_oversized_citadel_piece and bool(spec_eval.get("ok", false)):
 		return entry_id
 
 	var candidates: Array[String] = []
@@ -389,30 +560,30 @@ static func resolve_scale_matched_building(
 			candidates = [
 				"mc_wild_explorer_canvas_tent",
 				"c7_town_defense_palisade_t1",
-				"c8_str_fishmarket_boardwalk",
+				"c1_rural_shanty_thatch_lean_to_hovel",
 			]
 		&"hamlet":
 			match role:
 				"watch", "civic":
-					candidates = ["c8_str_nightwatch_booth", "c7_town_quarry_t1", "c7_town_lumber_t1"]
+					candidates = ["c7_town_quarry_t1", "c7_town_lumber_t1", "c8_str_nightwatch_booth"]
 				"trade", "market":
-					candidates = ["c7_town_market_stalls_t1", "c6_homeland_dwarf_ore_market_stall", "c8_str_nightwatch_booth"]
+					candidates = ["c7_town_market_stalls_t1", "c6_homeland_dwarf_ore_market_stall", "c7_town_quarry_t1"]
 				"stable", "farmhouse":
 					candidates = ["c6_homeland_human_postroad_stable", "c1_rural_steppe_birch_felt_relay_corral", "c7_town_lumber_t1"]
 				_:
-					candidates = ["c1_rural_shanty_thatch_lean_to_hovel", "c6_homeland_orc_hide_yurt_lodge", "c1_rural_ruined_watchpost_charred_cottage"]
+					candidates = ["c1_rural_shanty_thatch_lean_to_hovel", "c6_homeland_orc_hide_yurt_lodge", "c7_town_lumber_t1"]
 		&"village":
 			match role:
 				"watch":
 					# Scale-appropriate rural timber/stone village hall / guard-inn (`<= 9.5m`)
-					candidates = ["c7_town_guild_t1", "c8_str_nightwatch_booth", "c6_guild_frontier_camp_cabin"]
+					candidates = ["c7_town_guild_t1", "c6_guild_frontier_camp_cabin", "c8_str_nightwatch_booth"]
 				"trade":
 					if biome == "terracotta_canyon" or biome == "basalt_gorge":
 						candidates = ["c6_homeland_dwarf_copperfurnace_smithy", "c9_blp_reopened_hearth_smithy", "c8_shop_brocade_tailor_atelier"]
 					elif biome == "whispering_forest":
 						candidates = ["c3_eb_bld_canopy_herb_tea_house", "c8_shop_brocade_tailor_atelier", "c6_homeland_human_wheat_market_pavilion"]
 					else:
-						candidates = ["c8_shop_brocade_tailor_atelier", "c9_blp_reopened_hearth_smithy", "c6_homeland_human_wheat_market_pavilion"]
+						candidates = ["c7_homeb_halfling_thatch_jam_kitchen", "c8_shop_brocade_tailor_atelier", "c9_blp_reopened_hearth_smithy", "c6_homeland_human_wheat_market_pavilion"]
 				"housing":
 					if biome == "alpine_snowpeak":
 						candidates = ["c6_guild_frontier_camp_cabin", "c1_rural_ironthorn_larch_snowroof_cabin", "c7_town_housing_cottage_t1"]
@@ -435,6 +606,28 @@ static func resolve_scale_matched_building(
 					candidates = ["c7_town_granary_t1", "c6_guild_homestead_timber_granary"]
 				_:
 					candidates = ["c7_town_guild_t1", "c1_prem_sunmeadow_walled_courtyard_cottage", "c7_town_housing_cottage_t1"]
+
+	var pref_styles: Array[String] = preferred_style_families_for_biome(biome)
+	var pref_comp_roles: Array[String] = preferred_compound_roles_for_slot(role)
+	var best_cand: String = ""
+	var best_score: int = -999
+	for idx: int in range(candidates.size()):
+		var cand: String = candidates[idx]
+		var ev: Dictionary = asset_matches_settlement_spec(cand, tier_sn, max_h, max_stories, role)
+		if not bool(ev.get("ok", false)):
+			continue
+		var score: int = 100 - idx * 3
+		if bool(ev.get("exact_tier", false)):
+			score += 20
+		if pref_styles.has(str(ev.get("style_family", ""))):
+			score += 8
+		if pref_comp_roles.has(str(ev.get("compound_role", ""))):
+			score += 6
+		if score > best_score:
+			best_score = score
+			best_cand = cand
+	if not best_cand.is_empty():
+		return best_cand
 
 	for cand: String in candidates:
 		var ch: float = asset_height_m(cand)

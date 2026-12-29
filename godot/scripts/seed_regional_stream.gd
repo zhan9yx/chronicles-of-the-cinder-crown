@@ -1162,10 +1162,20 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 			entry = "c7_town_granary_t1"
 			role = "farmhouse"
 		entry = Plan.resolve_scale_matched_building(entry, role, proc_scale_tier, biome)
+		var entry_tags: Dictionary = Plan.asset_world_tags(entry)
 		if _near_road(pt, _half_bounds(entry).length() + 0.6):
 			continue
-		lots.append({"entry": entry, "point": pt, "yaw": yaw, "role": role,
-			"reservation_id": "%s/plot_%d" % [sid, ci]})
+		lots.append({
+			"entry": entry,
+			"point": pt,
+			"yaw": yaw,
+			"role": role,
+			"reservation_id": "%s/plot_%d" % [sid, ci],
+			"story_band": str(entry_tags.get("storyBand", "")),
+			"style_family": str(entry_tags.get("styleFamily", "")),
+			"compound_role": str(entry_tags.get("compoundRole", "")),
+			"settlement_tiers": entry_tags.get("settlementTiers", []),
+		})
 	if tier == "camp":
 		var enc_arr: Array = layout.get("enclosures", []) as Array
 		for enc_v: Variant in enc_arr:
@@ -1175,15 +1185,25 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 			if str(enc_d.get("kind", "")) != "camp_lair_ring":
 				continue
 			var verts: Array = enc_d.get("vertices", []) as Array
-			var pal_entry: String = Plan.resolve_scale_matched_building("c7_town_defense_palisade_t1", "watch", &"camp_lair", biome)
+			var pal_entry: String = Plan.resolve_scale_matched_building("c7_town_defense_palisade_t1", "lair_palisade", &"camp_lair", biome)
+			var pal_tags: Dictionary = Plan.asset_world_tags(pal_entry)
 			for vi: int in range(1, maxi(1, verts.size() - 1)):
 				var vp: Array = verts[vi] as Array
 				if vp.size() >= 2:
 					var p2 := Vector2(float(vp[0]), float(vp[1]))
 					if not _near_road(p2, _half_bounds(pal_entry).length() + 0.5):
 						var tang_yaw: float = atan2(p2.y - center.y, p2.x - center.x) + PI * 0.5
-						lots.append({"entry": pal_entry, "point": p2, "yaw": tang_yaw, "role": "farm",
-							"reservation_id": "%s/lair_ring_%d" % [sid, vi]})
+						lots.append({
+							"entry": pal_entry,
+							"point": p2,
+							"yaw": tang_yaw,
+							"role": "farm",
+							"reservation_id": "%s/lair_ring_%d" % [sid, vi],
+							"story_band": str(pal_tags.get("storyBand", "")),
+							"style_family": str(pal_tags.get("styleFamily", "")),
+							"compound_role": str(pal_tags.get("compoundRole", "")),
+							"settlement_tiers": pal_tags.get("settlementTiers", []),
+						})
 	var stalls: Array = layout.get("stalls", []) as Array
 	for si: int in range(mini(stalls.size(), 3)):
 		var st: Dictionary = stalls[si] as Dictionary

@@ -624,6 +624,11 @@ function createCleanFixtureRoot() {
   writeTmpFile(dir, 'godot/scripts/seed_terrace_plan.gd', 'class_name SeedTerracePlan\nstatic func infill(a,b,c,d,e): return []\n');
   writeTmpFile(dir, 'godot/scripts/v5_capital_masterplan_hydrator.gd', 'class_name V5CapitalMasterplanHydrator\nstatic func mount_once(p, k): return null\n');
   writeTmpFile(dir, 'godot/scripts/seed_lighting_frame.gd', 'class_name SeedLightingFrame\nfunc request_profile(o, m): pass\n');
+  writeTmpFile(dir, 'godot/scripts/seed_status_vfx_presenter.gd', 'class_name SeedStatusVfxPresenter\nfunc present_entity_state(a,b,c,d,e,f,g,h,i,j,k,l): return {}\n');
+  writeTmpFile(dir, 'godot/scripts/seed_vessel_fill_spine.gd', 'class_name SeedVesselFillSpine\nfunc mount_vessel(s, p): return {}\n');
+  writeTmpFile(dir, 'godot/scripts/npc_population/npc_population_registry.gd', 'extends RefCounted\nfunc generate(s, c, o): return true\n');
+  writeTmpFile(dir, 'godot/scripts/npc_appearance_presenter.gd', 'class_name NpcAppearancePresenter\nfunc resolve_npc_identity(r): return {}\n');
+  writeTmpFile(dir, 'godot/scripts/seed_npc_ecology_runtime.gd', 'class_name SeedNpcEcologyRuntime\nfunc step_visuals(d, s, p): pass\n');
   writeTmpFile(dir, 'godot/scripts/studio_stage_set.gd', 'func f(env):\n\tenv.fog_enabled = false\n');
   writeTmpFile(dir, 'godot/scripts/seed_atmosphere_weather_v2.gd', 'func f(env):\n\tenv.fog_density = 0.01\n');
   writeTmpFile(
@@ -638,6 +643,11 @@ function createCleanFixtureRoot() {
       'const TP = preload("res://scripts/seed_terrace_plan.gd")',
       'const HYD = preload("res://scripts/v5_capital_masterplan_hydrator.gd")',
       'const LF = preload("res://scripts/seed_lighting_frame.gd")',
+      'const SVP = preload("res://scripts/seed_status_vfx_presenter.gd")',
+      'const VFS = preload("res://scripts/seed_vessel_fill_spine.gd")',
+      'const NPR = preload("res://scripts/npc_population/npc_population_registry.gd")',
+      'const NAP = preload("res://scripts/npc_appearance_presenter.gd")',
+      'const NER = preload("res://scripts/seed_npc_ecology_runtime.gd")',
       'func boot():',
       '\tGM.shared()',
       '\tTMU.build_ground_arrays({})',
@@ -648,6 +658,16 @@ function createCleanFixtureRoot() {
       '\tHYD.mount_once(null, &"k")',
       '\tvar lf = LF.new()',
       '\tlf.request_profile(&"x", {})',
+      '\tvar svp = SVP.new()',
+      '\tsvp.present_entity_state("p", Vector3.ZERO, null, [], "organic_flesh", "living_actor", 20.0, 20.0, 0.0, 1.0, null, 0.1)',
+      '\tvar vfs = VFS.new()',
+      '\tvfs.mount_vessel(null, {})',
+      '\tvar npr = NPR.new()',
+      '\tnpr.generate(1, 10, {})',
+      '\tvar nap = NAP.new()',
+      '\tnap.resolve_npc_identity({})',
+      '\tvar ner = NER.new()',
+      '\tner.step_visuals(0.1, {}, Vector3.ZERO)',
     ].join('\n')
   );
   writeTmpFile(dir, 'godot/tests/headless_clean_fixture.gd', 'func test():\n\tvar x = 1\n');

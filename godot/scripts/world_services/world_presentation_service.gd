@@ -1433,7 +1433,10 @@ func step_track_a3_and_fallback_creatures(delta: float) -> void:
 				"hour": float(w._world_minutes) / 60.0,
 				"skip_npc_visuals": true,
 			})
-		w._npc_ecology.call("step_visuals", delta, w._last_sim_state, p_pos_eco)
+		if w._npc_ecology is SeedNpcEcologyRuntime:
+			(w._npc_ecology as SeedNpcEcologyRuntime).step_visuals(delta, w._last_sim_state, p_pos_eco)
+		else:
+			w._npc_ecology.call("step_visuals", delta, w._last_sim_state, p_pos_eco)
 		return
 
 	var t_sec: float = float(Time.get_ticks_msec()) * 0.001

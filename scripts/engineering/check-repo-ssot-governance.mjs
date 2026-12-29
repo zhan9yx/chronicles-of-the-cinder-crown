@@ -28,6 +28,7 @@ export const CHARACTER_MIRROR_FILES = Object.freeze([
   'rig_profiles.json',
   'steppe_outfits.json',
   'cultural_wardrobes.json',
+  'npc_demographic_rules.v1.json',
 ]);
 
 export const MOTION_MIRROR_FILES = Object.freeze([
@@ -45,6 +46,21 @@ export const COMPILED_MOTION_MIRROR = Object.freeze({
 export const WORLDGEN_MIRROR_FILES = Object.freeze([
   'worldgen_tuning.v1.json',
   'span_catalog.v1.json',
+]);
+
+export const WORLDGEN_SUBDIR_MIRROR_FILES = Object.freeze([
+  'ecology_spawn_pools.v1.json',
+]);
+
+export const EFFECTS_MIRROR_FILES = Object.freeze([
+  'status_effects.v1.json',
+  'chemistry_reactions.v1.json',
+  'state_vfx_rules.v1.json',
+]);
+
+export const MATTER_MIRROR_FILES = Object.freeze([
+  'matter_materials.v1.json',
+  'vessel_recipes.v1.json',
 ]);
 
 export const HYGIENE_SCAN_FILES = Object.freeze([
@@ -179,6 +195,27 @@ export function buildMirrorSpecs() {
       group: 'worldgen',
       source: `data/worldgen/${file}`,
       target: `godot/data/${file}`,
+    });
+  }
+  for (const file of WORLDGEN_SUBDIR_MIRROR_FILES) {
+    specs.push({
+      group: 'worldgen_ecology',
+      source: `data/worldgen/${file}`,
+      target: `godot/data/worldgen/${file}`,
+    });
+  }
+  for (const file of EFFECTS_MIRROR_FILES) {
+    specs.push({
+      group: 'effects',
+      source: `data/effects/${file}`,
+      target: `godot/data/effects/${file}`,
+    });
+  }
+  for (const file of MATTER_MIRROR_FILES) {
+    specs.push({
+      group: 'matter',
+      source: `data/matter/${file}`,
+      target: `godot/data/matter/${file}`,
     });
   }
   return specs;

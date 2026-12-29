@@ -18,7 +18,22 @@ extends SceneTree
 ##   9. Clean teardown (orphan_delta == 0, node_delta == 0, nav_delta == 0)
 
 const WORLD_MAIN_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
+const WildernessCompositionScript = preload("res://scripts/seed_wilderness_composition.gd")
+const SeedVesselFillSpineScript = preload("res://scripts/seed_vessel_fill_spine.gd")
+const SeedStatusVfxPresenterScript = preload("res://scripts/seed_status_vfx_presenter.gd")
+const SeedNpcEcologyRuntimeScript = preload("res://scripts/seed_npc_ecology_runtime.gd")
 const WORLD_SEED: int = 20261221
+const ALL_NINE_ECOLOGY_GUILDS: Array[String] = [
+	"fish_school_flock",
+	"dog_companion_life",
+	"cat_playful_stalk",
+	"spider_web_ambush",
+	"insect_forage_swarm",
+	"avian_flock_perch",
+	"herd_graze_sentinel",
+	"pack_flank_hunt",
+	"amphibian_chorus_ambush",
+]
 const APPROVED_WATER_SHADERS: PackedStringArray = [
 	"res://shaders/seed_water_surface.gdshader",
 	"res://shaders/river_surface.gdshader",
@@ -430,15 +445,206 @@ func _run() -> void:
 		var compound_placements: int = int(comp_meta.get("total_placements", 0))
 		_check(compound_count > 0 and compound_placements > 0,
 			"Capital multi-level flagship precinct compounds active (compounds=%d, placements=%d)" % [compound_count, compound_placements])
+
+		# 8e. V6StreetReliefBuilder zero circular plaza intrusion on mounted capital
+		var roads_node: Node = cap_a.get_node_or_null("Roads")
+		var acropolis_center := Vector3(344.0, 136.0, -1086.0)
+		var acropolis_r: float = 16.0
+		var acropolis_intrusions: int = 0
+		var clipped_quads: int = 0
+		if roads_node != null:
+			var rstack: Array[Node] = [roads_node]
+			while not rstack.is_empty():
+				var rcur: Node = rstack.pop_back()
+				if rcur is MeshInstance3D and (rcur as MeshInstance3D).mesh != null:
+					var rmi: MeshInstance3D = rcur as MeshInstance3D
+					var rm_meta: Variant = rmi.get_meta("street_relief_metrics", {})
+					if rm_meta is Dictionary and not str(rmi.name).begins_with("RoadRelief_"):
+						clipped_quads += int((rm_meta as Dictionary).get("plaza_clipped_quads", 0))
+					var rxf: Transform3D = rmi.global_transform
+					for rsi: int in range(rmi.mesh.get_surface_count()):
+						var rarrs: Array = rmi.mesh.surface_get_arrays(rsi)
+						var rverts: PackedVector3Array = rarrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+						for rlv: Vector3 in rverts:
+							var rwv: Vector3 = rxf * rlv
+							if absf(rwv.y - acropolis_center.y) <= 2.2:
+								if Vector2(rwv.x - acropolis_center.x, rwv.z - acropolis_center.z).length() < acropolis_r - 0.002:
+									acropolis_intrusions += 1
+				for rch: Node in rcur.get_children():
+					rstack.append(rch)
+		_check(roads_node != null and acropolis_intrusions == 0 and clipped_quads > 0,
+			"V6StreetReliefBuilder zero circular plaza intrusion on mounted capital (intrusions=%d, clipped_quads=%d)" % [acropolis_intrusions, clipped_quads])
+
 		V5CapitalMasterplanHydrator.teardown_scene(cap_a)
 	root.remove_child(cap_stage)
 	cap_stage.free()
+
+	# 8b-8f. Cross-Spine Mega-Wave Live Reachability Census (ZERO dead / disconnected spines!)
+	# (a) SeedVesselFillSpine + Matter <-> Status Thermal ΔT Bridge
+	var vessel_spine: SeedVesselFillSpineScript = world._svc_interaction.get_vessel_fill_spine() if world._svc_interaction != null else null
+	_check(vessel_spine != null and is_instance_valid(vessel_spine) and vessel_spine.is_inside_tree(),
+		"SeedWorldMain reaches live SeedVesselFillSpine mounted in SceneTree")
+
+	# (b) SeedStatusVfxPresenter + Unified Status & Chemistry Bridge
+	var status_presenter: SeedStatusVfxPresenterScript = world._svc_combat.get_status_vfx_presenter() if world._svc_combat != null else null
+	_check(status_presenter != null and is_instance_valid(status_presenter) and status_presenter.is_inside_tree(),
+		"SeedWorldMain reaches live SeedStatusVfxPresenter mounted in SceneTree")
+	if status_presenter != null:
+		var sp_stats: Dictionary = status_presenter.get_presenter_stats()
+		_check(int(sp_stats.get("status_count", 0)) >= 19 and int(sp_stats.get("reaction_count", 0)) >= 7 and int(sp_stats.get("vfx_rule_count", 0)) >= 16,
+			"SeedStatusVfxPresenter loaded full SSOT registries (statuses=%d, reactions=%d, rules=%d)" % [
+				int(sp_stats.get("status_count", 0)), int(sp_stats.get("reaction_count", 0)), int(sp_stats.get("vfx_rule_count", 0))
+			])
+	if vessel_spine != null and status_presenter != null and world._svc_interaction != null and world._svc_combat != null:
+		var bridge_stage := Node3D.new()
+		bridge_stage.name = "CensusThermalBridgeStage"
+		world.add_child(bridge_stage)
+		var p_pos_b: Vector3 = world.player.global_position if (world.player != null and is_instance_valid(world.player)) else Vector3.ZERO
+		bridge_stage.global_position = p_pos_b + Vector3(1.2, 0.9, 0.0)
+		var mug_shell := Node3D.new()
+		mug_shell.name = "CensusHotCocoaMug"
+		bridge_stage.add_child(mug_shell)
+		var cold_shell := Node3D.new()
+		cold_shell.name = "CensusCitrusMintCup"
+		bridge_stage.add_child(cold_shell)
+		var m_cocoa: Dictionary = world._svc_interaction.mount_world_vessel(mug_shell, {
+			"id": "census_hot_cocoa",
+			"closedShell": true,
+			"defaultRecipe": "hot_cocoa_foam_marshmallow",
+			"cavityShape": "cylinder",
+			"radius_m": 0.048,
+			"height_m": 0.095,
+			"bind_ledger": false,
+		})
+		var m_cold: Dictionary = world._svc_interaction.mount_world_vessel(cold_shell, {
+			"id": "census_citrus_mint",
+			"closedShell": true,
+			"defaultRecipe": "citrus_mint_infusion",
+			"cavityShape": "cylinder",
+			"radius_m": 0.045,
+			"height_m": 0.11,
+			"bind_ledger": false,
+		})
+		world._svc_interaction.step_vessel_fills(0.42, 4.0)
+		var cocoa_plan: Dictionary = status_presenter.get_last_plan("vessel:census_hot_cocoa")
+		world._svc_interaction.step_vessel_fills(0.42, 32.0)
+		var cold_plan: Dictionary = status_presenter.get_last_plan("vessel:census_citrus_mint")
+		var post_stats: Dictionary = status_presenter.get_presenter_stats()
+		var cue_map: Dictionary = post_stats.get("emissions_by_cue", {}) as Dictionary
+		_check(bool(m_cocoa.get("ok", false)) and bool(m_cold.get("ok", false)),
+			"Mounted live hot cocoa & cold citrus-mint vessels via WorldInteractionService")
+		_check(int(cue_map.get("steam_wisp", 0)) > 0 and str(cocoa_plan.get("rule_id", "")) == "culinary_steam_heavy",
+			"Matter <-> Status Thermal ΔT bridge emits culinary steam_wisp for hot cocoa (rule=%s, steam=%d)" % [
+				str(cocoa_plan.get("rule_id", "")), int(cue_map.get("steam_wisp", 0))
+			])
+		_check(int(cue_map.get("frost_mist", 0)) > 0 and not (cold_plan.get("particle_cues", []) as Array).is_empty(),
+			"Matter <-> Status Thermal ΔT bridge emits cool frost_mist for cold drink in 32C ambient (rule=%s, frost=%d)" % [
+				str(cold_plan.get("rule_id", "")), int(cue_map.get("frost_mist", 0))
+			])
+		world._svc_interaction.unmount_world_vessel("census_hot_cocoa")
+		world._svc_interaction.unmount_world_vessel("census_citrus_mint")
+		world.remove_child(bridge_stage)
+		bridge_stage.free()
+		# Verify unified status chemistry reaction live on WorldCombatService
+		world._svc_combat.clear_all_statuses()
+		world._svc_combat.apply_status("oiled", 8.0, 1.0, "census_probe", "", Color(0, 0, 0, 0), false)
+		var rx_res: Dictionary = world._svc_combat.apply_status("burning", 8.0, 1.0, "census_probe", "", Color(0, 0, 0, 0), false)
+		_check(not (rx_res.get("reaction", {}) as Dictionary).is_empty() and world._svc_combat.has_status("burning"),
+			"Unified WorldCombatService chemistry triggers oiled + burning reaction cleanly")
+		world._svc_combat.clear_all_statuses()
+
+	# (c) NpcPopulationRegistry live multi-dimensional demographics (sex x age_cohort, 0 forbidden combos)
+	var live_eco: Node = world._npc_ecology
+	_check(live_eco != null and is_instance_valid(live_eco) and live_eco.is_inside_tree(),
+		"SeedWorldMain reaches live SeedNpcEcologyRuntime mounted in SceneTree")
+	if live_eco != null and live_eco.has_method("get_npc_population"):
+		var npc_pop: Node = live_eco.call("get_npc_population") as Node
+		var reg: RefCounted = npc_pop.get("registry") as RefCounted if (npc_pop != null and is_instance_valid(npc_pop)) else null
+		_check(reg != null, "SeedWorldMain reaches live NpcPopulationRegistry via SeedNpcEcologyRuntime")
+		if reg != null:
+			var sex_col: PackedStringArray = reg.get("sex") as PackedStringArray
+			var age_col: PackedStringArray = reg.get("age_cohort") as PackedStringArray
+			var beard_col: PackedStringArray = reg.get("beard_id") as PackedStringArray
+			var races_arr: PackedStringArray = reg.get("races") as PackedStringArray
+			var race_idx_col: PackedInt32Array = reg.get("race_index") as PackedInt32Array
+			var male_n: int = 0
+			var female_n: int = 0
+			var child_n: int = 0
+			var adult_n: int = 0
+			var elder_n: int = 0
+			var forbidden_combos: int = 0
+			for ri: int in range(sex_col.size()):
+				var sx: String = sex_col[ri]
+				var ac: String = age_col[ri] if ri < age_col.size() else ""
+				var bd: String = beard_col[ri] if ri < beard_col.size() else ""
+				var r_i: int = race_idx_col[ri] if ri < race_idx_col.size() else -1
+				var rc: String = races_arr[r_i] if (r_i >= 0 and r_i < races_arr.size()) else ""
+				if sx == "male":
+					male_n += 1
+				elif sx == "female":
+					female_n += 1
+				match ac:
+					"child":
+						child_n += 1
+						if not bd.is_empty() and bd != "none":
+							forbidden_combos += 1
+					"adult", "young_adult", "middle_aged":
+						adult_n += 1
+					"elder":
+						elder_n += 1
+				if sx == "female" and not bd.is_empty() and bd != "none" and not rc.contains("dwarf"):
+					forbidden_combos += 1
+			_check(sex_col.size() >= 1000 and age_col.size() == sex_col.size() and male_n > 0 and female_n > 0 and child_n > 0 and elder_n > 0,
+				"Live NpcPopulationRegistry populated multi-dimensional demographics (n=%d, M=%d, F=%d, child=%d, elder=%d)" % [
+					sex_col.size(), male_n, female_n, child_n, elder_n
+				])
+			_check(forbidden_combos == 0, "Live NpcPopulationRegistry has 0 forbidden demographic combos (got %d)" % forbidden_combos)
+
+	# (d) SeedNpcEcologyRuntime 9/9 guilds & 15 spawn pools
+	var eco_pools: Dictionary = SeedNpcEcologyRuntimeScript.get_ecology_spawn_pools()
+	_check(eco_pools.size() >= 15, "SeedNpcEcologyRuntime SSOT ecology_spawn_pools has >= 15 pools (got %d)" % eco_pools.size())
+	if live_eco != null and live_eco.has_method("classify_creature_ecology_guild"):
+		var probe_specs: Array[Dictionary] = [
+			{"species_id": "carp", "family_id": "fish", "archetype": "fish_aquatic", "habitat_domain": "water"},
+			{"species_id": "shepherd_dog", "family_id": "dog", "archetype": "quadruped"},
+			{"species_id": "calico_cat", "family_id": "cat", "archetype": "quadruped"},
+			{"species_id": "cave_spider", "family_id": "spider", "archetype": "crustacean_arachnid"},
+			{"species_id": "honeybee", "family_id": "bee", "archetype": "avian_winged"},
+			{"species_id": "sparrow", "family_id": "sparrow", "archetype": "avian_winged"},
+			{"species_id": "deer_stag", "family_id": "deer", "archetype": "quadruped"},
+			{"species_id": "grey_wolf", "family_id": "wolf", "archetype": "quadruped"},
+			{"species_id": "marsh_frog", "family_id": "frog", "archetype": "amphibian"},
+		]
+		var guilds_seen: Dictionary = {}
+		for ps: Dictionary in probe_specs:
+			guilds_seen[str(live_eco.call("classify_creature_ecology_guild", ps))] = true
+		var missing_guilds: Array[String] = []
+		for req_g: String in ALL_NINE_ECOLOGY_GUILDS:
+			if not guilds_seen.has(req_g):
+				missing_guilds.append(req_g)
+		_check(missing_guilds.is_empty(), "Live SeedNpcEcologyRuntime classifies all 9/9 Living Ecosystem guilds (missing=%s)" % str(missing_guilds))
+
+	# (e2) WP-TAGS-SPEC <-> Urban/Settlement Spec-First live consumption check
+	var wt_tags: Dictionary = WildernessCompositionScript.asset_world_tags("c9_blp_renewed_stone_watchtower")
+	var wt_village_eval: Dictionary = WildernessCompositionScript.asset_matches_settlement_spec("c9_blp_renewed_stone_watchtower", &"village", 10.5, 2, "watch")
+	var wt_resolved: String = WildernessCompositionScript.resolve_scale_matched_building("c9_blp_renewed_stone_watchtower", "watch", &"village", "wildflower_meadow")
+	_check(
+		str(wt_tags.get("storyBand", "")) == "3_story"
+		and str(wt_tags.get("styleFamily", "")) == "fortification_keep"
+		and not bool(wt_village_eval.get("ok", true))
+		and wt_resolved != "c9_blp_renewed_stone_watchtower"
+		and WildernessCompositionScript.asset_height_m(wt_resolved) <= 9.5,
+		"WP-TAGS-SPEC live-consumed by Spec-First settlement filter (watchtower rejected for village -> %s @ %.2fm)" % [
+			wt_resolved, WildernessCompositionScript.asset_height_m(wt_resolved)
+		]
+	)
 
 	# 9. Clean teardown & zero-leak verification
 	world.cleanup()
 	root.remove_child(world)
 	world.free()
 	SeedWaterDomainRenderer.drain_pending()
+	SeedVesselFillSpineScript.release_static_caches()
 	SeedGroundMaterial.release()
 	SeedWorldgenConfig.release()
 	SeedLightingFrame.reset_diagnostics()

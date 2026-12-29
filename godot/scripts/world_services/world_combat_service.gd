@@ -85,6 +85,8 @@ var _equipment_durability: Dictionary = {
 var _status_dot_accum: Dictionary = {}
 var _last_chemistry_reactions: Array[Dictionary] = []
 var _last_ambient_temp_c: float = 18.0
+var _last_vessel_vfx_frame: int = -1
+var _last_vessel_vfx_stats: Dictionary = {}
 
 # M3-07 / M3-08 Tactical camera, feedback & combat ecology loop
 var _combat_camera: CombatCamera = null
@@ -715,6 +717,53 @@ func get_status_vfx_presenter() -> StatusVfxPresenterScript:
 			attach_owned_node(_status_vfx_presenter, _context.world_root)
 	_ensure_status_schemas_indexed()
 	return _status_vfx_presenter
+
+
+func get_last_ambient_temp_c() -> float:
+	return _last_ambient_temp_c
+
+
+func present_vessel_thermal_signal(sig: Dictionary, delta: float = 0.0) -> Dictionary:
+	var w: Variant = _world()
+	var vfx_host: Node = null
+	if w is Object and is_instance_valid(w):
+		var vp: Variant = (w as Object).get("vfx_pool")
+		if vp is Node and is_instance_valid(vp):
+			vfx_host = vp as Node
+	if bool(sig.get("active", false)):
+		_last_vessel_vfx_frame = Engine.get_process_frames()
+	return get_status_vfx_presenter().present_vessel_thermal_signal(sig, vfx_host, delta)
+
+
+func sync_vessel_thermal_vfx(delta: float, ambient_temp_c: float = NAN) -> Dictionary:
+	var frame_id: int = Engine.get_process_frames()
+	if frame_id > 0 and frame_id == _last_vessel_vfx_frame and delta <= 0.25:
+		return _last_vessel_vfx_stats.duplicate(true)
+	var interaction_svc: Variant = _peer(&"world_interaction")
+	if interaction_svc == null or not interaction_svc.has_method("get_vessel_fill_spine"):
+		return {"vessels_checked": 0, "active_vessels": 0, "particles_emitted": 0}
+	var spine_v: Variant = interaction_svc.call("get_vessel_fill_spine")
+	if spine_v == null or not is_instance_valid(spine_v) or not spine_v.has_method("list_vessel_ids"):
+		return {"vessels_checked": 0, "active_vessels": 0, "particles_emitted": 0}
+	var amb: float = _last_ambient_temp_c if is_nan(ambient_temp_c) else ambient_temp_c
+	var vids: Array = spine_v.call("list_vessel_ids") as Array
+	var active_n: int = 0
+	var emitted_n: int = 0
+	for vid_v: Variant in vids:
+		var vid: String = str(vid_v)
+		var sig: Dictionary = spine_v.call("get_thermal_vfx_signal", vid, amb) as Dictionary
+		if bool(sig.get("active", false)):
+			active_n += 1
+		var plan: Dictionary = present_vessel_thermal_signal(sig, delta)
+		emitted_n += int(plan.get("particles_emitted", 0))
+	_last_vessel_vfx_frame = frame_id
+	_last_vessel_vfx_stats = {
+		"vessels_checked": vids.size(),
+		"active_vessels": active_n,
+		"particles_emitted": emitted_n,
+		"ambient_temp_c": amb,
+	}
+	return _last_vessel_vfx_stats.duplicate(true)
 
 
 func _ensure_status_schemas_indexed() -> void:
@@ -2422,6 +2471,7 @@ func update_environment_and_buffs(delta: float) -> void:
 					w.vfx_pool,
 					env_dt
 				)
+	sync_vessel_thermal_vfx(env_dt, temp_c)
 
 	if w._using_v04_wardrobe_sync and w._wardrobe_1p_sync != null and is_instance_valid(w._wardrobe_1p_sync):
 		var env_wet: float = 1.0 if (_unified_statuses.has("wet") or _unified_statuses.has("soaked") or w_id == "rain") else 0.0

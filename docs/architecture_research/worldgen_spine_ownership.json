@@ -146,6 +146,75 @@
       "entry_points": [
         { "class": "SeedLightingFrame", "method": "request_profile", "file": "godot/scripts/seed_lighting_frame.gd" }
       ]
+    },
+    "status_chemistry": {
+      "owners": [
+        "godot/scripts/seed_status_vfx_presenter.gd",
+        "godot/scripts/world_services/world_combat_service.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/combat_vfx_actors.gd",
+        "godot/scripts/seed_hud.gd",
+        "godot/scripts/world_services/world_society_service.gd",
+        "godot/shaders/voxel_atlas.gdshader",
+        "data/effects/status_effects.v1.json",
+        "godot/data/effects/status_effects.v1.json",
+        "data/effects/chemistry_reactions.v1.json",
+        "godot/data/effects/chemistry_reactions.v1.json",
+        "data/effects/state_vfx_rules.v1.json",
+        "godot/data/effects/state_vfx_rules.v1.json",
+        "rust/seed_core/src/status.rs"
+      ],
+      "entry_points": [
+        { "class": "SeedStatusVfxPresenter", "method": "present_entity_state", "file": "godot/scripts/seed_status_vfx_presenter.gd" }
+      ]
+    },
+    "matter_fill": {
+      "owners": [
+        "godot/scripts/seed_vessel_fill_spine.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/world_services/world_interaction_service.gd",
+        "godot/scripts/fluid_interaction.gd",
+        "godot/shaders/seed_matter_surface.gdshader",
+        "data/matter/matter_materials.v1.json",
+        "godot/data/matter/matter_materials.v1.json",
+        "data/matter/vessel_recipes.v1.json",
+        "godot/data/matter/vessel_recipes.v1.json"
+      ],
+      "entry_points": [
+        { "class": "SeedVesselFillSpine", "method": "mount_vessel", "file": "godot/scripts/seed_vessel_fill_spine.gd" }
+      ]
+    },
+    "npc_demographics": {
+      "owners": [
+        "godot/scripts/npc_population/npc_population_registry.gd",
+        "godot/scripts/npc_appearance_presenter.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/npc_population/npc_population_runtime.gd",
+        "data/characters/npc_demographic_rules.v1.json",
+        "godot/data/characters/npc_demographic_rules.v1.json",
+        "data/characters/appearance.schema.json",
+        "src/avatar/RaceAppearanceAdapter.js"
+      ],
+      "entry_points": [
+        { "class": "NpcPopulationRegistry", "method": "generate", "file": "godot/scripts/npc_population/npc_population_registry.gd" },
+        { "class": "NpcAppearancePresenter", "method": "resolve_npc_identity", "file": "godot/scripts/npc_appearance_presenter.gd" }
+      ]
+    },
+    "npc_ecology": {
+      "owners": [
+        "godot/scripts/seed_npc_ecology_runtime.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/world_services/world_presentation_service.gd",
+        "data/worldgen/ecology_spawn_pools.v1.json",
+        "godot/data/worldgen/ecology_spawn_pools.v1.json"
+      ],
+      "entry_points": [
+        { "class": "SeedNpcEcologyRuntime", "method": "step_visuals", "file": "godot/scripts/seed_npc_ecology_runtime.gd" }
+      ]
     }
   },
   "config_loader": "godot/scripts/seed_worldgen_config.gd",

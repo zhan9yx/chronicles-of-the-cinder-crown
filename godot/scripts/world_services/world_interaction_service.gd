@@ -169,22 +169,37 @@ func hydrate_world_vessels_in_subtree(scan_root: Node) -> int:
 	return hydrated
 
 
-func step_vessel_fills(delta: float) -> void:
+func step_vessel_fills(delta: float, ambient_override_c: float = NAN) -> void:
 	if _vessel_fill_spine == null or not is_instance_valid(_vessel_fill_spine):
 		return
 	if _vessel_fill_spine.get_vessel_count() <= 0:
 		return
 	var cam_pos := Vector3.ZERO
 	var ambient_c: float = _vessel_fill_spine.get_ambient_temperature_c()
-	var w: Variant = _world()
-	if w is Object and is_instance_valid(w):
-		var pl_v: Variant = (w as Object).get("player")
+	var combat_svc: Variant = _peer(&"world_combat")
+	if not is_nan(ambient_override_c):
+		ambient_c = ambient_override_c
+	else:
+		var got_ambient: bool = false
+		var w: Variant = _world()
+		if w is Object and is_instance_valid(w):
+			var atmo_v: Variant = (w as Object).get("atmo_ctrl")
+			if atmo_v is Object and is_instance_valid(atmo_v) and (atmo_v as Object).has_method("get_ambient_temp_c"):
+				ambient_c = float((atmo_v as Object).call("get_ambient_temp_c"))
+				got_ambient = true
+		if not got_ambient and combat_svc != null and combat_svc.has_method("get_last_ambient_temp_c"):
+			ambient_c = float(combat_svc.call("get_last_ambient_temp_c"))
+	var w_cam: Variant = _world()
+	if w_cam is Object and is_instance_valid(w_cam):
+		var pl_v: Variant = (w_cam as Object).get("player")
 		if pl_v is Node3D and is_instance_valid(pl_v):
 			cam_pos = (pl_v as Node3D).global_position
-		var atmo_v: Variant = (w as Object).get("atmo_ctrl")
-		if atmo_v is Object and is_instance_valid(atmo_v) and (atmo_v as Object).has_method("get_ambient_temp_c"):
-			ambient_c = float((atmo_v as Object).call("get_ambient_temp_c"))
 	_vessel_fill_spine.step_vessels(cam_pos, delta, ambient_c)
+	if combat_svc != null and combat_svc.has_method("present_vessel_thermal_signal"):
+		for vid: String in _vessel_fill_spine.list_vessel_ids():
+			var sig: Dictionary = _vessel_fill_spine.get_thermal_vfx_signal(vid, ambient_c)
+			if bool(sig.get("active", false)):
+				combat_svc.call("present_vessel_thermal_signal", sig, delta)
 
 
 func get_vessel_fill_diagnostics() -> Dictionary:

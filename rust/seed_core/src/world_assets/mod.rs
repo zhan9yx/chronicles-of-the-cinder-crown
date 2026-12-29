@@ -144,6 +144,16 @@ pub struct WorldTags {
     pub integration: Integration,
     #[serde(deserialize_with = "Option::deserialize")]
     pub rarity: Option<Rarity>,
+    #[serde(default)]
+    pub settlement_tiers: Vec<String>,
+    #[serde(default)]
+    pub story_band: Option<String>,
+    #[serde(default)]
+    pub footprint_class: Option<String>,
+    #[serde(default)]
+    pub style_family: Option<String>,
+    #[serde(default)]
+    pub compound_role: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -185,6 +195,16 @@ struct Dictionary {
     surfaces: Vec<String>,
     alignments: Vec<String>,
     base_profiles: Vec<String>,
+    #[serde(default)]
+    settlement_tiers: Vec<String>,
+    #[serde(default)]
+    story_bands: Vec<String>,
+    #[serde(default)]
+    footprint_classes: Vec<String>,
+    #[serde(default)]
+    style_families: Vec<String>,
+    #[serde(default)]
+    compound_roles: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -297,6 +317,27 @@ impl WorldAsset {
         }
         if reviewed && tags.rarity.is_none() {
             return Err(invalid("missing reviewed rarity"));
+        }
+        if !dictionary.settlement_tiers.is_empty()
+            && tags.settlement_tiers.iter().enumerate().any(|(i, v)| {
+                !dictionary.settlement_tiers.contains(v) || tags.settlement_tiers[..i].contains(v)
+            })
+        {
+            return Err(invalid("settlementTiers"));
+        }
+        for (key, value, allowed) in [
+            ("storyBand", &tags.story_band, &dictionary.story_bands),
+            (
+                "footprintClass",
+                &tags.footprint_class,
+                &dictionary.footprint_classes,
+            ),
+            ("styleFamily", &tags.style_family, &dictionary.style_families),
+            ("compoundRole", &tags.compound_role, &dictionary.compound_roles),
+        ] {
+            if !allowed.is_empty() && value.as_ref().is_some_and(|v| !allowed.contains(v)) {
+                return Err(invalid(key));
+            }
         }
         if !positive_bounds(self.bounds_m)
             || placement

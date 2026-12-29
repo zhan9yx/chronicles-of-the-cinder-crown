@@ -1501,8 +1501,9 @@ func resolve_npc_identity(
 		clampi(int(m_range[1]) if m_range.size() >= 2 else 1060, 980, 1060)
 	)
 	var height_scale: float = clampf(float(height_permille) / 1000.0, 0.58, 1.14)
-	var recipe_height_permille: int = clampi(height_permille, 880, 1140)
-	var recipe_height_scale: float = clampf(float(recipe_height_permille) / 1000.0, 0.88, 1.14)
+	var recipe_h_floor: int = 920 if base_stature_m < 1.50 else 900
+	var recipe_height_permille: int = clampi(height_permille, recipe_h_floor, 1140)
+	var recipe_height_scale: float = clampf(float(recipe_height_permille) / 1000.0, float(recipe_h_floor) / 1000.0, 1.14)
 	var height_cm: int = clampi(int(round(base_stature_m * 100.0 * height_scale)), 60, 260)
 	var recipe_height_cm: int = clampi(int(round(base_stature_m * 100.0 * recipe_height_scale)), 80, 260)
 	var body_archetype: String = "petite" if height_permille <= 940 else ("stout" if (height_permille >= 1065 or shoulder_permille >= 1090) else "standard")
@@ -3927,19 +3928,21 @@ func _ensure_hub_garment_registered(
 ) -> Dictionary:
 	if not _is_hub_ready():
 		return {"ok": false, "error": "hub_not_ready"}
-	var reg_mode: String = "%s_L%d" % ["small" if is_small_stature else "standard", clampi(int(plan.get("layer", 2)), 1, 4)]
+	var host_slot: String = str(plan.get("host_slot", "upper_outfit"))
+	var mount_slots: Array = (plan.get("mount_slots", ["outer_top"]) as Array).duplicate()
+	var layer: int = clampi(int(plan.get("layer", 2)), 1, 4)
+	var reg_mode: String = "%s_L%d" % ["small" if is_small_stature else "standard", layer]
 	if str(_registered_hub_garments.get(garment_id, "")) == reg_mode:
 		return {"ok": true, "cached": true}
 
-	var layer: int = clampi(int(plan.get("layer", 2)), 1, 4)
 	var bounds: Array = LAYER_CLEARANCE_BOUNDS_M.get(layer, [0.018, 0.030]) as Array
+	var r6_meta: Dictionary = plan.get("r6_wardrobe", {}) as Dictionary if (plan.get("r6_wardrobe", null) is Dictionary) else {}
+	var base_offset_m: float = float(plan.get("shell_offset_m", r6_meta.get("layer_clearance_m", LAYER_DEFAULT_CLEARANCE_M.get(layer, 0.023))))
 	var offset_m: float = clampf(
-		float(plan.get("shell_offset_m", LAYER_DEFAULT_CLEARANCE_M.get(layer, 0.023))),
+		base_offset_m,
 		float(bounds[0]),
 		float(bounds[1])
 	)
-	var host_slot: String = str(plan.get("host_slot", "upper_outfit"))
-	var mount_slots: Array = (plan.get("mount_slots", ["outer_top"]) as Array).duplicate()
 	var req_bones: Array = []
 	for b_raw: Variant in (plan.get("required_bones", ["chest"]) as Array):
 		var bs: String = str(b_raw)
@@ -3952,7 +3955,8 @@ func _ensure_hub_garment_registered(
 	var req_sockets: Array = (plan.get("required_sockets", []) as Array).duplicate()
 	var cov_mask: Array = []
 	var clearance_map: Dictionary = {}
-	for r_raw: Variant in (plan.get("coverage_mask", []) as Array):
+	var raw_mask_v: Variant = plan.get("coverage_mask", plan.get("body_mask", []))
+	for r_raw: Variant in (raw_mask_v as Array if raw_mask_v is Array else []):
 		var rs: String = str(r_raw)
 		if PROTECTED_BODY_MASK_REGIONS.has(rs):
 			continue
