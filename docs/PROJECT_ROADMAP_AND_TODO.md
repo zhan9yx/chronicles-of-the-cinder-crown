@@ -60,6 +60,12 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
   - **`WP-RTX4060-5` (Clouds, Dusk Fixtures & Camera NPC LOD)**: Fixed `SunshineCloudsCompute.glsl` overcast red-brown/darkness and noon blow-out with daylight-gated night floor and High step budget `52/7/12`; wired `v6_prepared` streetlamp registration and fixture telemetry aliases; locked explicit lighting presets in capture; switched NPC LOD & fixture anchor to live `Camera3D` with teleport hydrator LRU trim.
   - **`WP-RTX4060-6` (Watertight Ramp Geometry & Dry Harbor Quay Stone)**: Built watertight steep stepped risers with outward normals, ear-clipped plaza-road triangulation, stair/ramp bollard exclusion, `commit_mesh` array-length guard, and weathered dark harbor quay stone with dry specular clamp (`v5_masterplan/headless_v6_street_relief`: 426/426 PASS).
   - **Cross-Package Alignment & Full Serial Verification**: Synced `SeedFixtureLighting.TIER_POLICY["High"]["shadow_cap"] = 2` with strict 4-tier `SeedQualityProfile` parity (`headless_perf_quality_tiers`: 148/148 PASS), aligned lighting suites (`headless_m1_lighting_profile`: 779/779, `headless_v06_lighting`: 656/656, `headless_v5_14_lighting_env`: 216/216, `headless_m1_fixture_weather`: 206/206), added post-mount `v6` cache compaction + pre-dresser hydrator bounds (`headless_boot_perf_budget` solo: 58/58 PASS, `interactive_ms=3037.2`, `convergence_ms=21033.8`, `sync_boot_ms=16876.7`, `peak_static_mb=3367.2 MB`, `orphan_delta=0`).
+- **Catalog Wiring (`COMMON-01`/`COMMON-03`), `CR-01..04` Compare Staging & Showcase Gen 59 (`WP-CATALOG-COMMON-WIRING` + `WP-CR0104-COMPARE-STAGE` + `WP-CATALOG-CR0104-GEN59-DEPLOY`) (DONE)**:
+  - Registered +60 `COMMON-01` & `COMMON-03` everyday staples and starter melee weapons across `manifest.json`, `full_catalog_registry.json`, `world_asset_pool_v1.json`, `world_tag_reviews.v1.json`, `armory_v1.json`, `prop_surface_index.json`, `vessel_recipes.v1.json`, and `content_manifest.v1.json` (333 packs, 4,150 live assets, 3,134 Tier-1 catalog, 354 armory, 0 stale `descriptorMetrics`), and incrementally baked all 60 desktop GLBs into `godot/assets/catalog/` (`3,134/3,134` 5-stage 100% coverage, `2,909/2,909` `world_glb`).
+  - Staged all 60/60 rebuilt `CR-01..04` creatures in Showcase side-by-side compare mode (`?compare60=1`) with 19/19 bare-back decoupled mount saddle guards and synchronized dual-rig playback.
+  - Deployed **Showcase Gen 59** (`origin/gh-pages@459953c4`) with `carry-forward-pages-assets.mjs --keep 2` (443 chunks carried, 224 expired, 333/333 packs & 4,150 assets indexed, 60/60 CR shadow chunks bundled, 8/8 `showcase-all-packs-load` PASS):
+    - Portal: `https://zhan9yx.github.io/chronicles-of-the-cinder-crown/`
+    - 60-Pair CR-01..04 Compare: `https://zhan9yx.github.io/chronicles-of-the-cinder-crown/asset-viewer.html?compare60=1`
 
 ---
 
@@ -67,8 +73,8 @@ For permanent engineering rules, see [`CLAUDE.md`](../CLAUDE.md). For orchestrat
 
 ### Active Worldcraft, Showcase & Hardware Verification Workstreams (Open Backlog)
 
-- [ ] **`COMMON-01` / `COMMON-03` Catalog & GLB Registration + Showcase Gen 59**: Register newly harvested `COMMON-01` and `COMMON-03` everyday/starter items into canonical catalog registries, bake GLBs, and publish Showcase Gen 59.
-- [ ] **`CR-01..04` Showcase Compare & Saddle Strip**: Complete Showcase comparison views and saddle-strip validation for reworked `CR-01..04` creature batches.
+- [x] **`COMMON-01` / `COMMON-03` Catalog & GLB Registration + Showcase Gen 59**: Registered +60 `COMMON-01` and `COMMON-03` everyday/starter items (333 packs / 4,150 live assets / 3,134 Tier-1 catalog / 354 armory), incrementally baked all 60 desktop GLBs, and published Showcase Gen 59 (`origin/gh-pages@459953c4`).
+- [x] **`CR-01..04` Showcase Compare & Saddle Strip**: Staged all 60/60 rebuilt `CR-01..04` creatures in Showcase `?compare60=1` with 19/19 bare-back decoupled mount saddle guards (`https://zhan9yx.github.io/chronicles-of-the-cinder-crown/asset-viewer.html?compare60=1`).
 - [ ] **Incoming RTX 4060 Real-GPU Re-Test & Benchmark Sign-Off**: Pull post-`WP-RTX4060-1..6` `main` on Windows 11 + RTX 4060 and verify 12-camera native 1080p High acceptance (`exact_rgb0_pct < 1%`, `stream_timed_out=false`, CPU/GPU `<= 16.67 ms`, Commit `<= 6.5 GB`, VRAM `<= 4.5 GB`, 0 crashes, `6/6` perf gates PASS).
 - [ ] **Cloud Whiteboard Harvest (Remaining Active Waves)**: Harvest, validate, and integrate upcoming cloud whiteboard batches across `MAT-G01` garnishes, `COMMON-02/04..10` everyday/starter items, `MOD-*` modular snap-kits, and `I6`/`INT`/`TER`/`EXT`/`FLR`/`FAC` architecture streams into canonical catalog pools, runtime packs, and vessel recipes.
 
@@ -117,8 +123,8 @@ Run before integrating any stage or cross-engine milestone into `main`:
 
 - [x] `npm run eng:ssot-governance -- --strict` (27/27 mirror parity, 0 `ParticleProcessMaterial`, `S1-S11 == 0`, hygiene)
 - [x] `node scripts/engineering/check-worldgen-spines.mjs --strict` (`total_violations=0`, 12/12 self-tests)
-- [x] `npm run eng:world-tags -- --strict` (3074/3074 reviewed, `watchtowerGuardOk=true`, 0 errors)
-- [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3074 scanned, 0 violations)
+- [x] `npm run eng:world-tags -- --strict` (3134/3134 reviewed, `watchtowerGuardOk=true`, 0 errors)
+- [x] `node scripts/engineering/check-world-semantics.mjs --strict` (3134 scanned, 0 violations)
 - [x] `node scripts/engineering/check-copy-and-ip.mjs --strict` (0 errors)
 - [x] `node scripts/engineering/check-capital-masterplan.mjs` (0 errors, 0 warnings)
 - [x] Live SceneTree census via `godot --headless` running `headless_spine_census.gd` (`orphan_delta=0`)
