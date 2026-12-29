@@ -2,6 +2,9 @@ extends Node3D
 
 const Solar = preload("res://scripts/city_lighting.gd")
 const GROUP := &"seed_fixture_lighting"
+const POOLED_FOCAL_GROUP := &"seed_pooled_focal_light"
+const FOCAL_DEFAULT_SHADOW_RANGE_M := 28.0
+const FOCAL_PRIORITY_BIAS_PER_LEVEL_M := 2.0
 const CELL_M := 24.0
 const RESELECT_DISTANCE_M := 1.5
 const SHADOW_HYSTERESIS_M := 2.5
@@ -208,6 +211,7 @@ void fragment() {
 var _owners: Dictionary = {}
 var _sockets: Dictionary = {}
 var _cells: Dictionary = {}
+var _pooled_focal_lights: Dictionary = {}
 var _omnis: Array[OmniLight3D] = []
 var _fog_volumes: Array[FogVolume] = []
 var _lenses: MultiMeshInstance3D
@@ -263,10 +267,99 @@ static func classify_hierarchy_role(kind: String, explicit_role: String = "") ->
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	_adopt_scene_pooled_focal_lights()
 
 
 func _exit_tree() -> void:
 	shutdown()
+
+
+## Routes external focal lights (e.g. Grand Flagship Hall dais OmniLight3Ds) through
+## the single global shadow-caster budget (`<= 0` Low / `<= 1` Med / `<= 3` High / `<= 4` Ultra).
+## `priority`: lower integer = higher shadow priority (`0` = primary focal, matching HIERARCHY_POLICY).
+## `shadow_range_m`: maximum viewer distance in meters at which this light may hold a shadow slot.
+func register_pooled_focal_light(
+	light: Light3D,
+	priority: int = 0,
+	shadow_range_m: float = FOCAL_DEFAULT_SHADOW_RANGE_M
+) -> bool:
+	if light == null or not is_instance_valid(light):
+		_rejected_registrations += 1
+		return false
+	if not is_finite(shadow_range_m) or shadow_range_m < 0.0:
+		_rejected_registrations += 1
+		return false
+	var light_id: int = light.get_instance_id()
+	var key: String = "focal/%d/%s" % [light_id, str(light.name)]
+	# Immediately enforce pooled state so an unpooled shadow pass never leaks before refresh
+	light.shadow_enabled = false
+	if light is OmniLight3D:
+		(light as OmniLight3D).omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	light.set_meta("pooled_focal_shadow", true)
+	light.set_meta("pooled_focal_priority", maxi(0, priority))
+	light.set_meta("pooled_focal_shadow_range_m", shadow_range_m)
+	light.set_meta("pooled_focal_key", key)
+	if not _pooled_focal_lights.has(light_id):
+		var exit_cb := Callable(self, "_remove_pooled_focal_light").bind(light_id)
+		if not light.tree_exiting.is_connected(exit_cb):
+			light.tree_exiting.connect(exit_cb, CONNECT_ONE_SHOT)
+		if not light.visibility_changed.is_connected(_queue_refresh):
+			light.visibility_changed.connect(_queue_refresh)
+	_pooled_focal_lights[light_id] = {
+		"id": light_id,
+		"key": key,
+		"light": light,
+		"priority": maxi(0, priority),
+		"shadow_range_m": shadow_range_m,
+		"order_key": "focal/%012d/%s" % [light_id, str(light.name)],
+	}
+	_queue_refresh()
+	return true
+
+
+func unregister_pooled_focal_light(light: Light3D) -> bool:
+	if light == null:
+		return false
+	var light_id: int = light.get_instance_id()
+	if is_instance_valid(light):
+		light.shadow_enabled = false
+	if not _pooled_focal_lights.has(light_id):
+		return false
+	_remove_pooled_focal_light(light_id)
+	return true
+
+
+func get_pooled_focal_light_count() -> int:
+	return _pooled_focal_lights.size()
+
+
+func _remove_pooled_focal_light(light_id: int) -> void:
+	if not _pooled_focal_lights.has(light_id):
+		return
+	var rec: Dictionary = _pooled_focal_lights[light_id] as Dictionary
+	var key: String = str(rec.get("key", ""))
+	var light_v: Variant = rec.get("light", null)
+	if light_v is Light3D and is_instance_valid(light_v):
+		(light_v as Light3D).shadow_enabled = false
+	_pooled_focal_lights.erase(light_id)
+	if not key.is_empty():
+		_shadow_keys.erase(key)
+	_queue_refresh()
+
+
+func _adopt_scene_pooled_focal_lights() -> void:
+	if not is_inside_tree():
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	for node: Node in tree.get_nodes_in_group(POOLED_FOCAL_GROUP):
+		if node is Light3D and is_instance_valid(node):
+			var light := node as Light3D
+			if not _pooled_focal_lights.has(light.get_instance_id()):
+				var prio: int = int(light.get_meta("pooled_focal_priority", 0))
+				var rng_m: float = float(light.get_meta("pooled_focal_shadow_range_m", FOCAL_DEFAULT_SHADOW_RANGE_M))
+				register_pooled_focal_light(light, prio, rng_m)
 
 
 func register_fixture(owner: Node3D, entry_id: String, placement_id: String, placement: Transform3D,
@@ -632,7 +725,7 @@ func update_viewer(
 		for rec: Dictionary in _materials.values():
 			_apply_material_power(rec)
 	var moved := not _last_viewer.is_finite() or _last_viewer.distance_squared_to(viewer) > RESELECT_DISTANCE_M * RESELECT_DISTANCE_M
-	if _dirty or tier_changed or power_changed or fog_changed or condition_changed or (moved and _fixture_power > 0.0):
+	if _dirty or tier_changed or power_changed or fog_changed or condition_changed or (moved and (_fixture_power > 0.0 or not _pooled_focal_lights.is_empty())):
 		_refresh(viewer)
 	elif moved:
 		_last_viewer = viewer
@@ -649,47 +742,85 @@ func _is_shadow_eligible(rec: Dictionary) -> bool:
 	return kind in SHADOW_ELIGIBLE_KINDS
 
 
-func _select_shadow_casters(omni_entries: Array[Dictionary]) -> Dictionary:
+func _select_shadow_casters(omni_entries: Array[Dictionary], viewer: Vector3 = Vector3.INF) -> Dictionary:
 	var shadow_cap: int = int(_policy.get("shadow_cap", 0))
 	var shadow_distance: float = float(_policy.get("shadow_distance", 0.0))
 	var omni_distance: float = float(_policy.get("omni_distance", 42.0))
-	if shadow_cap <= 0 or shadow_distance <= 0.0 or _fixture_power <= 0.001 or omni_entries.is_empty():
+	if shadow_cap <= 0:
+		return {}
+	var has_exterior_cands: bool = shadow_distance > 0.0 and _fixture_power > 0.001 and not omni_entries.is_empty()
+	var has_focal_cands: bool = viewer.is_finite() and not _pooled_focal_lights.is_empty()
+	if not has_exterior_cands and not has_focal_cands:
 		return {}
 
 	var eligible: Array[Dictionary] = []
-	for item: Dictionary in omni_entries:
-		var rec: Dictionary = item["socket"]
-		if not _is_shadow_eligible(rec):
-			continue
-		var owner_node: Node3D = rec.get("owner") as Node3D
-		if not is_instance_valid(owner_node) or not owner_node.is_inside_tree():
-			continue
-		var key: String = str(rec["key"])
-		var dist: float = float(item["distance"])
-		var was_shadow: bool = _shadow_keys.has(key)
-		var max_dist: float = minf(omni_distance, shadow_distance + (SHADOW_HYSTERESIS_M if was_shadow else 0.0))
-		if dist > max_dist:
-			continue
-		var role: String = str(rec.get("hierarchy_role", "primary_street"))
-		var role_cfg: Dictionary = HIERARCHY_POLICY.get(role, HIERARCHY_POLICY["primary_street"])
-		var role_bias_m: float = float(role_cfg.get("shadow_priority_bias_m", 0.0))
-		var effective_dist: float = (maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist) + role_bias_m
-		eligible.append({
-			"key": key,
-			"socket": rec,
-			"distance": dist,
-			"effective_dist": effective_dist,
-			"was_shadow": was_shadow,
-			"position": (rec["world_transform"] as Transform3D).origin,
-			"placement_group": "%d/%s" % [owner_node.get_instance_id(), str(rec["placement_id"])],
-		})
+	if has_exterior_cands:
+		for item: Dictionary in omni_entries:
+			var rec: Dictionary = item["socket"]
+			if not _is_shadow_eligible(rec):
+				continue
+			var owner_node: Node3D = rec.get("owner") as Node3D
+			if not is_instance_valid(owner_node) or not owner_node.is_inside_tree():
+				continue
+			var key: String = str(rec["key"])
+			var dist: float = float(item["distance"])
+			var was_shadow: bool = _shadow_keys.has(key)
+			var max_dist: float = minf(omni_distance, shadow_distance + (SHADOW_HYSTERESIS_M if was_shadow else 0.0))
+			if dist > max_dist:
+				continue
+			var role: String = str(rec.get("hierarchy_role", "primary_street"))
+			var role_cfg: Dictionary = HIERARCHY_POLICY.get(role, HIERARCHY_POLICY["primary_street"])
+			var role_bias_m: float = float(role_cfg.get("shadow_priority_bias_m", 0.0))
+			var effective_dist: float = (maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist) + role_bias_m
+			eligible.append({
+				"key": key,
+				"order_key": str(rec["order_key"]),
+				"distance": dist,
+				"effective_dist": effective_dist,
+				"was_shadow": was_shadow,
+				"position": (rec["world_transform"] as Transform3D).origin,
+				"placement_group": "%d/%s" % [owner_node.get_instance_id(), str(rec["placement_id"])],
+			})
+
+	if has_focal_cands:
+		for frec: Dictionary in _pooled_focal_lights.values():
+			var fl: Light3D = frec.get("light") as Light3D
+			if fl == null or not is_instance_valid(fl) or not fl.is_inside_tree() or not fl.is_visible_in_tree():
+				continue
+			if fl.light_energy <= 0.001:
+				continue
+			var pos: Vector3 = fl.global_position
+			if not pos.is_finite():
+				continue
+			var fkey: String = str(frec["key"])
+			var dist: float = viewer.distance_to(pos)
+			var was_shadow: bool = _shadow_keys.has(fkey)
+			var range_m: float = float(frec.get("shadow_range_m", FOCAL_DEFAULT_SHADOW_RANGE_M))
+			if range_m <= 0.0:
+				range_m = shadow_distance
+			if range_m <= 0.0:
+				continue
+			var max_dist: float = range_m + (SHADOW_HYSTERESIS_M if was_shadow else 0.0)
+			if dist > max_dist:
+				continue
+			var prio_bias_m: float = float(int(frec.get("priority", 0))) * FOCAL_PRIORITY_BIAS_PER_LEVEL_M
+			var effective_dist: float = (maxf(0.0, dist - SHADOW_HYSTERESIS_M) if was_shadow else dist) + prio_bias_m
+			eligible.append({
+				"key": fkey,
+				"order_key": str(frec["order_key"]),
+				"distance": dist,
+				"effective_dist": effective_dist,
+				"was_shadow": was_shadow,
+				"position": pos,
+				"placement_group": "focal/%d" % int(frec["id"]),
+			})
 
 	eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if not is_equal_approx(float(a["effective_dist"]), float(b["effective_dist"])):
 			return float(a["effective_dist"]) < float(b["effective_dist"])
 		if bool(a["was_shadow"]) != bool(b["was_shadow"]):
 			return bool(a["was_shadow"])
-		return str(a["socket"]["order_key"]) < str(b["socket"]["order_key"])
+		return str(a["order_key"]) < str(b["order_key"])
 	)
 
 	var selected: Dictionary = {}
@@ -741,6 +872,14 @@ func _purge_stale_owners() -> void:
 			stale_ids.append(int(owner_id))
 	for sid: int in stale_ids:
 		_remove_owner(sid)
+	var stale_focal_ids: Array[int] = []
+	for fid: Variant in _pooled_focal_lights.keys():
+		var frec: Dictionary = _pooled_focal_lights[fid] as Dictionary
+		var fl: Variant = frec.get("light", null)
+		if fl == null or not is_instance_valid(fl):
+			stale_focal_ids.append(int(fid))
+	for sfid: int in stale_focal_ids:
+		_remove_pooled_focal_light(sfid)
 
 
 func _refresh(viewer: Vector3) -> void:
@@ -759,18 +898,18 @@ func _refresh(viewer: Vector3) -> void:
 	var wet_01: float = clampf(float(_weather_context.get("wetness_01", _weather_context.get("wetness", 0.0))), 0.0, 1.0)
 	var rain_01: float = clampf(float(_weather_context.get("rain_intensity_01", _weather_context.get("rain_intensity", 0.0))), 0.0, 1.0)
 	var next_shadow_keys: Dictionary = {}
+	var omni_entries: Array[Dictionary] = []
+	var omni_by_index: Dictionary = {}
+	var candidates: Array[Dictionary] = []
+	var capped_count: int = 0
+	var visual_distance: float = _policy["visual_distance"]
+	var omni_distance: float = _policy["omni_distance"]
+	var shadow_distance: float = float(_policy.get("shadow_distance", 0.0))
 	if _fixture_power > 0.0 and not _sockets.is_empty():
-		var visual_distance: float = _policy["visual_distance"]
-		var omni_distance: float = _policy["omni_distance"]
-		var shadow_distance: float = float(_policy.get("shadow_distance", 0.0))
-		var local_inverse := global_transform.affine_inverse()
-		var candidates := _nearby_sockets(viewer, visual_distance)
+		candidates = _nearby_sockets(viewer, visual_distance)
 		if not candidates.is_empty():
 			_ensure_visual_buffers()
-
-		var capped_count: int = mini(candidates.size(), int(_policy["visual_cap"]))
-		var omni_entries: Array[Dictionary] = []
-		var omni_by_index: Dictionary = {}
+		capped_count = mini(candidates.size(), int(_policy["visual_cap"]))
 		for index in capped_count:
 			var candidate: Dictionary = candidates[index]
 			var rec: Dictionary = candidate["socket"]
@@ -780,10 +919,12 @@ func _refresh(viewer: Vector3) -> void:
 				omni_entries.append(entry)
 				omni_by_index[index] = entry
 
-		next_shadow_keys = _select_shadow_casters(omni_entries)
-		if not _same_key_set(next_shadow_keys, _shadow_keys):
-			_shadow_swaps += 1
+	next_shadow_keys = _select_shadow_casters(omni_entries, viewer)
+	if not _same_key_set(next_shadow_keys, _shadow_keys):
+		_shadow_swaps += 1
 
+	if capped_count > 0:
+		var local_inverse := global_transform.affine_inverse()
 		for index in capped_count:
 			var candidate: Dictionary = candidates[index]
 			var rec: Dictionary = candidate["socket"]
@@ -878,6 +1019,12 @@ func _refresh(viewer: Vector3) -> void:
 				"volumetric_fog_energy": _volumetric_fog_energy if native else 0.0,
 			})
 	_shadow_keys = next_shadow_keys
+	for frec: Dictionary in _pooled_focal_lights.values():
+		var fl: Light3D = frec.get("light") as Light3D
+		if fl == null or not is_instance_valid(fl):
+			continue
+		var fkey: String = str(frec["key"])
+		fl.shadow_enabled = fl.is_inside_tree() and fl.is_visible_in_tree() and next_shadow_keys.has(fkey)
 	for index in range(omni_count, _omnis.size()):
 		_omnis[index].hide()
 		_omnis[index].light_energy = 0.0
@@ -1177,6 +1324,13 @@ func audit_fixture_bindings() -> Dictionary:
 					shadow_positions_by_group[group_id] = []
 				shadow_positions_by_group[group_id].append(pos)
 
+	var active_focal_shadow := 0
+	for frec: Dictionary in _pooled_focal_lights.values():
+		var fl: Light3D = frec.get("light") as Light3D
+		if fl != null and is_instance_valid(fl) and fl.is_inside_tree() and fl.is_visible_in_tree() and fl.shadow_enabled:
+			active_focal_shadow += 1
+			active_shadow += 1
+
 	var shadow_cap: int = int(_policy.get("shadow_cap", 0))
 	var shadow_budget_ok: bool = active_shadow <= shadow_cap
 	if not shadow_budget_ok:
@@ -1190,8 +1344,10 @@ func audit_fixture_bindings() -> Dictionary:
 		"ok": duplicate_shadow_lights == 0 and unmatched_fixtures == 0 and orphan_lights == 0 and shadow_budget_ok,
 		"quality_tier": _tier,
 		"registered_sockets": _sockets.size(),
+		"registered_pooled_focal_lights": _pooled_focal_lights.size(),
 		"active_omni_lights": active_omni,
 		"active_shadow_lights": active_shadow,
+		"active_focal_shadow_lights": active_focal_shadow,
 		"active_fog_volumes": active_fog_vols,
 		"shadow_cap": shadow_cap,
 		"shadow_budget_respected": shadow_budget_ok,
@@ -1228,6 +1384,11 @@ func shutdown() -> Dictionary:
 			_halos.get_parent().remove_child(_halos)
 		_halos.free()
 	_halos = null
+	for frec: Dictionary in _pooled_focal_lights.values():
+		var fl: Variant = frec.get("light", null)
+		if fl is Light3D and is_instance_valid(fl):
+			(fl as Light3D).shadow_enabled = false
+	_pooled_focal_lights.clear()
 	_owners.clear()
 	_sockets.clear()
 	_cells.clear()
@@ -1262,6 +1423,12 @@ func get_stats() -> Dictionary:
 			active_omni += 1
 			if light.shadow_enabled:
 				active_shadow += 1
+	var active_focal_shadow := 0
+	for frec: Dictionary in _pooled_focal_lights.values():
+		var fl: Light3D = frec.get("light") as Light3D
+		if fl != null and is_instance_valid(fl) and fl.is_inside_tree() and fl.is_visible_in_tree() and fl.shadow_enabled:
+			active_focal_shadow += 1
+			active_shadow += 1
 	var active_fog_vols := 0
 	for fv: FogVolume in _fog_volumes:
 		if fv != null and is_instance_valid(fv) and fv.visible:
@@ -1274,6 +1441,7 @@ func get_stats() -> Dictionary:
 		"sun_elevation_deg": _solar_elevation_deg,
 		"quality_tier": _tier,
 		"registered_sockets": _sockets.size(),
+		"registered_pooled_focal_lights": _pooled_focal_lights.size(),
 		"registered_by_area": areas,
 		"registered_by_kind": kinds,
 		"registered_by_source": sources,
@@ -1281,6 +1449,7 @@ func get_stats() -> Dictionary:
 		"rejected_registrations": _rejected_registrations,
 		"active_omni_lights": active_omni,
 		"active_shadow_lights": active_shadow,
+		"active_focal_shadow_lights": active_focal_shadow,
 		"shadow_cap": int(_policy.get("shadow_cap", 0)),
 		"shadow_distance_m": float(_policy.get("shadow_distance", 0.0)),
 		"shadow_hysteresis_m": SHADOW_HYSTERESIS_M,
