@@ -1884,7 +1884,7 @@ function stageProcedural({
     if (hasHead) mark('head', stageChainPitchYaw(compiled.head, mask, weight, -0.1 * env, -0.1 * rub * env, 0));
   } else if (key === 'startle') {
     const spike = phase === 'enter' ? 1 - Math.pow(1 - u, 3) : phase === 'hold' ? 1 : 1 - smooth(u);
-    const quiver = phase === 'hold' ? 0.03 * Math.sin(TAU * 8 * u + phaseRad) : 0;
+    const quiver = phase === 'hold' ? 0.025 * Math.sin(TAU * 1.5 * u + phaseRad) * (1 - 0.5 * u) : 0;
     const yaw = targetYaw(targetLocal);
     if (hasLegs) mark('legs', stageLegsFlex(compiled.legs, mask, weight, spike, -0.38, 0.62, -0.24, 0.1));
     stageStartleAxial({

@@ -325,6 +325,8 @@ export const JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.3, 0.45], ry: [-0.35, 0.35], rz: [-0.2, 0.2] }),
   head: jointLimits('head', false, { rx: [-0.32, 0.42], ry: [-0.42, 0.42], rz: [-0.22, 0.22] }),
   jaw: jointLimits('jaw', false, { rx: [-0.08, 0.65], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
+  vocal_sac: jointLimits('vocal_sac', false, { rx: [-0.22, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.15, 0.15], ry: [-0.15, 0.15], rz: [-0.12, 0.12] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.3, 0.3], rz: [-0.35, 0.35] }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.75, 0.02], ry: [-0.2, 0.2], rz: [-0.2, 0.2] }),
@@ -618,21 +620,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated wide lower frog jaw + plump creamy vocal throat sac + internal tongue trough
+  // 5. JAW: Articulated wide lower frog jaw + internal tongue trough
   partMat('jaw', 'head', [0, 17, 17], [-9, 10, 14], [9, 19, 29], ({ point, clear, loft }) => {
     loft(FROG_PROFILE, 17, 28, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if ((Math.abs(x) >= 3 || z >= 23) && (c === PAL.tongue || c === PAL.gum || c === PAL.palate)) return PAL.throatSac;
       return c;
-    });
-    // Inflated creamy vocal throat sac bulging beneath the chin
-    fillBox(point, -6, 11, 15, 6, 15, 24, (x, y, z) => {
-      const dx = x / 6.0;
-      const dy = (y - 13.5) / 2.6;
-      const dz = (z - 19.5) / 4.8;
-      if (dx * dx + dy * dy + dz * dz > 1.0) return null;
-      return y <= 12 ? PAL.bellyCream : PAL.throatSac;
     });
     // Contoured internal tongue trough strictly inside jaw behind chin (z=19..22, x=-2..2, zero exterior bleed)
     for (let z = 19; z <= 22; z += 1) {
@@ -641,7 +635,32 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const floorY = 17 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
         for (let y = floorY + 1; y <= 19; y += 1) clear(x, y, z);
         point(x, floorY, z, PAL.tongue);
-        for (let y = 12; y < floorY; y += 1) point(x, y, z, PAL.throatSac);
+        for (let y = 13; y < floorY; y += 1) point(x, y, z, PAL.throatSac);
+      }
+    }
+  });
+
+  // 5b. VOCAL_SAC: Inflatable pale butter-cream vocal throat sac tucked beneath chin
+  partMat('vocal_sac', 'jaw', [0, 15, 17], [-7, 10, 14], [7, 16, 25], ({ point }) => {
+    fillBox(point, -6, 11, 15, 6, 15, 24, (x, y, z) => {
+      const dx = x / 6.0;
+      const dy = (y - 13.5) / 2.6;
+      const dz = (z - 19.5) / 4.8;
+      if (dx * dx + dy * dy + dz * dz > 1.0) return null;
+      return y <= 12 ? PAL.bellyCream : PAL.throatSac;
+    });
+  });
+
+  // 5c. TONGUE: Elastic voxel tongue parented to head (strictly inside closed mouth along +Z, retracted at rest)
+  partMat('tongue', 'head', [0, 16, 18], [-3, 15, 18], [3, 18, 26], ({ point }) => {
+    for (let z = 18; z <= 25; z += 1) {
+      const isTip = z >= 24;
+      const halfW = z === 24 ? 2 : 1;
+      for (let y = 16; y <= 17; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          point(x, y, z, col);
+        }
       }
     }
   });
@@ -776,6 +795,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   const handle = rigHandle.complete();
   handle.motionFit = MOTION_FIT;
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);

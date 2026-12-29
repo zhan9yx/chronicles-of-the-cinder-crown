@@ -308,6 +308,7 @@ const TOAD_JOINT_LIMITS = Object.freeze({
   venom_sac: jointLimits('venom_sac', false, { rx: [-0.18, 0.18], ry: [-0.14, 0.14], rz: [-0.10, 0.10], bend: 0.20 }),
   head: jointLimits('head', false, { rx: [-0.28, 0.26], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.36 }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.78], ry: [-0.04, 0.04], rz: [-0.04, 0.04], bend: 0.78 }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1], bend: 0.3 }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.58, 0.58], ry: [-0.24, 0.24], rz: [-0.28, 0.28], bend: 0.62 }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.36], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.42 }),
   paw_FL: jointLimits('paw_FL', false, { rx: [-0.45, 0.45], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.48 }),
@@ -633,8 +634,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     drawVenomWartPod(draw, 0, 25.2, 11.0, 2.4);
   });
 
-  // 4. VENOM_SAC (enormous inflatable bioluminescent purple bellowing vocal/venom sac)
-  part('venom_sac', 'spine_2', [0, 11, 18], [-13, 3, 9], [13, 17, 30], (draw) => {
+  // 4. VENOM_SAC (enormous inflatable bioluminescent purple bellowing vocal/venom sac, upper-rear pivot)
+  part('venom_sac', 'spine_2', [0, 12, 16], [-13, 3, 9], [13, 17, 30], (draw) => {
     // Huge translucent glowing violet-magenta throat balloon under the wide chin
     fillEllipsoid(draw, 0, 9.8, 20.0, 10.6, 5.6, 8.6, shadeVenomSac);
     fillEllipsoid(draw, 0, 7.6, 21.4, 8.2, 3.6, 6.8, shadeVenomSac);
@@ -668,19 +669,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
   });
 
-  // 6. JAW (enormous wide gaping lower toad jaw with protruding sticky crimson-pink tongue)
+  // 6. JAW (enormous wide gaping lower toad jaw)
   part('jaw', 'head', hinge, [-12, 10, 18], [12, 16, 40], (draw) => {
     draw.loft(toadProfile, 19, 32, mouth.lower);
     mouth.dentition(draw, false);
+  });
 
-    // Coiled sticky crimson-pink frog tongue tucked cleanly inside the closed lower jaw
-    draw.rod(
-      [
-        [0, 13.4, 23.5, 1.5],
-        [0, 13.2, 26.5, 1.2],
-      ],
-      PAL.tongueWhip,
-    );
+  // 6b. TONGUE (elastic pink/crimson voxel tongue parented to head along +Z, retracted at rest)
+  part('tongue', 'head', [0, 14, 22], [-4, 13, 22], [4, 17, 30], (draw) => {
+    for (let z = 22; z <= 29; z += 1) {
+      const isTip = z >= 27;
+      const halfW = isTip && z <= 28 ? 2 : 1;
+      for (let y = 14; y <= 15; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          draw.point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 7-12. STOCKY PROPPING WEBBED FORELIMBS (FL / FR)
@@ -764,6 +770,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const handle = model.complete();
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
 
   // Analytic world-Y grounder for webbed amphibian paws (zero `three` imports).
   const _pawBones = ['paw_FL', 'paw_FR', 'paw_BL', 'paw_BR', 'leg_FL_lower', 'leg_FR_lower', 'leg_BL_lower', 'leg_BR_lower'];
@@ -866,7 +878,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
   };
 
-  // Dynamic bellowing venom-sac inflation & grounded amphibian locomotion overlay
+  // Grounded amphibian locomotion overlay (delegates roar/special/attack jaw, venom_sac & tongue cleanly to CreatureMotionDriver)
   const baseAnimate = handle.animate;
   handle.animate = (t, action = 'idle', dt = 0.016) => {
     _verifiedMotionState = null;
@@ -879,111 +891,76 @@ function _w7b_orig_buildVisual(ctx = {}) {
       key === 'prowl' ||
       key === 'backstep' ||
       key === 'attack_charge';
-    const isAttack =
-      key === 'attack' ||
-      key === 'attack_bite' ||
-      key === 'roar' ||
-      key === 'special';
-    const isSleep = key === 'sleep' || key === 'death';
 
-    if (isMoving || isAttack) {
+    if (isMoving) {
+      const savedTongueScale = j.tongue?.scale ? { ...j.tongue.scale } : null;
+      const savedSacScale = j.venom_sac?.scale ? { ...j.venom_sac.scale } : null;
       _resetToadJoints();
+      if (j.tongue && savedTongueScale) j.tongue.scale = savedTongueScale;
+      if (j.venom_sac && savedSacScale) j.venom_sac.scale = savedSacScale;
       const isRun = key === 'run' || key === 'attack_charge';
       const isProwl = key === 'prowl';
       const isBack = key === 'backstep';
       const dir = isBack ? -1 : 1;
-      const freq = isRun ? 6.6 : isProwl ? 3.2 : isAttack ? 4.4 : 4.8;
+      const freq = isRun ? 6.6 : isProwl ? 3.2 : 4.8;
       const ph = t * freq * dir;
 
-      if (isMoving) {
-        // Lumbering amphibian crawl / bound: alternating diagonal prop with coiled hind push
-        const sL = Math.sin(ph);
-        const sR = Math.sin(ph + Math.PI);
-        const lLift = Math.max(0, Math.sin(ph));
-        const rLift = Math.max(0, Math.sin(ph + Math.PI));
-        const fHipAmp = isRun ? 0.24 : isProwl ? 0.14 : 0.18;
-        const fKneeAmp = isRun ? 0.18 : 0.12;
-        const hHipAmp = isRun ? 0.34 : isProwl ? 0.18 : 0.24;
-        const hKneeAmp = isRun ? 0.36 : 0.24;
+      // Lumbering amphibian crawl / bound: alternating diagonal prop with coiled hind push
+      const sL = Math.sin(ph);
+      const sR = Math.sin(ph + Math.PI);
+      const lLift = Math.max(0, Math.sin(ph));
+      const rLift = Math.max(0, Math.sin(ph + Math.PI));
+      const fHipAmp = isRun ? 0.24 : isProwl ? 0.14 : 0.18;
+      const fKneeAmp = isRun ? 0.18 : 0.12;
+      const hHipAmp = isRun ? 0.34 : isProwl ? 0.18 : 0.24;
+      const hKneeAmp = isRun ? 0.36 : 0.24;
 
-        const pitch = (isRun ? -0.04 : 0.0) + 0.025 * Math.sin(ph * 2);
-        if (j.spine_0) {
-          j.spine_0.rotation.x = pitch;
-          j.spine_0.rotation.y = 0.04 * sL;
-          j.spine_0.rotation.z = 0.025 * Math.cos(ph);
-        }
-        if (j.spine_1) {
-          j.spine_1.rotation.x = -pitch * 0.4;
-          j.spine_1.rotation.y = -0.04 * sL;
-        }
-        if (j.spine_2) {
-          j.spine_2.rotation.x = -pitch * 0.4;
-          j.spine_2.rotation.y = -0.03 * sL;
-        }
-        if (j.head) {
-          j.head.rotation.x = -0.04 + 0.03 * Math.sin(ph * 2);
-          j.head.rotation.y = 0.04 * sL;
-        }
-
-        // Forelimbs: gentle propping stride, strictly rx >= 0 and <= 0.18 rad (zero forward hyperflex)
-        const setFore = (tag, swing, lift) => {
-          const up = j[`leg_${tag}_upper`];
-          const lo = j[`leg_${tag}_lower`];
-          const pw = j[`paw_${tag}`];
-          const uRx = -fHipAmp * swing;
-          const lRx = fKneeAmp * lift;
-          if (up) up.rotation.x = uRx;
-          if (lo) lo.rotation.x = lRx;
-          if (pw) pw.rotation.x = -(pitch * 0.2 + uRx + lRx);
-        };
-        setFore('FL', sL, lLift);
-        setFore('FR', sR, rLift);
-
-        // Coiled frog hindlimbs: strictly negative lower flex (rx <= 0, quadruped hind polarity)
-        const setHind = (tag, swing, lift) => {
-          const up = j[`leg_${tag}_upper`];
-          const lo = j[`leg_${tag}_lower`];
-          const pw = j[`paw_${tag}`];
-          const uRx = hHipAmp * swing;
-          const lRx = -hKneeAmp * lift;
-          if (up) up.rotation.x = uRx;
-          if (lo) lo.rotation.x = lRx;
-          if (pw) pw.rotation.x = -(pitch + uRx + lRx);
-        };
-        setHind('BL', sR, rLift);
-        setHind('BR', sL, lLift);
-      } else {
-        // Bellowing venom-sac lunge / tongue-snap strike (grounded stance)
-        const dur = 1.25;
-        const u = (((t % dur) + dur) % dur) / dur;
-        const w = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0;
-        const strike = u >= 0.35 && u <= 0.88 ? Math.sin(((u - 0.35) / 0.53) * Math.PI) : 0;
-        const env = strike * strike * (3 - 2 * strike);
-        const wEnv = w * w * (3 - 2 * w);
-        const pitch = -0.08 * wEnv + 0.05 * env;
-        if (j.spine_0) {
-          j.spine_0.rotation.x = pitch;
-          j.spine_0.position.z = j.spine_0.pivotLocal.z - 0.03 * wEnv + 0.10 * env;
-        }
-        if (j.spine_1) j.spine_1.rotation.x = -0.06 * wEnv + 0.04 * env;
-        if (j.spine_2) j.spine_2.rotation.x = -0.08 * wEnv + 0.06 * env;
-        if (j.head) j.head.rotation.x = -0.14 * wEnv + 0.08 * env;
-        if (j.jaw) j.jaw.rotation.x = 0.08 + 0.56 * env + 0.18 * wEnv;
-        for (const tag of ['FL', 'FR']) {
-          const uRx = -0.10 * wEnv + 0.08 * env;
-          const lRx = 0.12 * env;
-          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
-          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
-          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch * 0.2 + uRx + lRx);
-        }
-        for (const tag of ['BL', 'BR']) {
-          const uRx = 0.12 * wEnv - 0.14 * env;
-          const lRx = -0.18 * wEnv;
-          if (j[`leg_${tag}_upper`]) j[`leg_${tag}_upper`].rotation.x = uRx;
-          if (j[`leg_${tag}_lower`]) j[`leg_${tag}_lower`].rotation.x = lRx;
-          if (j[`paw_${tag}`]) j[`paw_${tag}`].rotation.x = -(pitch + uRx + lRx);
-        }
+      const pitch = (isRun ? -0.04 : 0.0) + 0.025 * Math.sin(ph * 2);
+      if (j.spine_0) {
+        j.spine_0.rotation.x = pitch;
+        j.spine_0.rotation.y = 0.04 * sL;
+        j.spine_0.rotation.z = 0.025 * Math.cos(ph);
       }
+      if (j.spine_1) {
+        j.spine_1.rotation.x = -pitch * 0.4;
+        j.spine_1.rotation.y = -0.04 * sL;
+      }
+      if (j.spine_2) {
+        j.spine_2.rotation.x = -pitch * 0.4;
+        j.spine_2.rotation.y = -0.03 * sL;
+      }
+      if (j.head) {
+        j.head.rotation.x = -0.04 + 0.03 * Math.sin(ph * 2);
+        j.head.rotation.y = 0.04 * sL;
+      }
+
+      // Forelimbs: gentle propping stride, strictly rx >= 0 and <= 0.18 rad (zero forward hyperflex)
+      const setFore = (tag, swing, lift) => {
+        const up = j[`leg_${tag}_upper`];
+        const lo = j[`leg_${tag}_lower`];
+        const pw = j[`paw_${tag}`];
+        const uRx = -fHipAmp * swing;
+        const lRx = fKneeAmp * lift;
+        if (up) up.rotation.x = uRx;
+        if (lo) lo.rotation.x = lRx;
+        if (pw) pw.rotation.x = -(pitch * 0.2 + uRx + lRx);
+      };
+      setFore('FL', sL, lLift);
+      setFore('FR', sR, rLift);
+
+      // Coiled frog hindlimbs: strictly negative lower flex (rx <= 0, quadruped hind polarity)
+      const setHind = (tag, swing, lift) => {
+        const up = j[`leg_${tag}_upper`];
+        const lo = j[`leg_${tag}_lower`];
+        const pw = j[`paw_${tag}`];
+        const uRx = hHipAmp * swing;
+        const lRx = -hKneeAmp * lift;
+        if (up) up.rotation.x = uRx;
+        if (lo) lo.rotation.x = lRx;
+        if (pw) pw.rotation.x = -(pitch + uRx + lRx);
+      };
+      setHind('BL', sR, rLift);
+      setHind('BR', sL, lLift);
 
       // Ground spine_0 exactly so the lowest paw vertex rests flush on y = 0.000m (zero sink/hover)
       if (j.spine_0?.position) {
@@ -1007,20 +984,6 @@ function _w7b_orig_buildVisual(ctx = {}) {
           { id: 'BR', distanceM: 0 },
         ],
       };
-    }
-
-    const sacNode = handle.joints?.venom_sac?.group ?? handle.joints?.venom_sac;
-    if (sacNode && sacNode.scale) {
-      const isBellow =
-        key === 'roar' ||
-        key === 'special' ||
-        key === 'attack' ||
-        key === 'attack_bite';
-      const freq = isBellow ? 5.6 : 2.3;
-      const amp = isSleep ? 0.03 : isBellow ? 0.22 : 0.09;
-      const baseScale = isBellow ? 1.22 : isSleep ? 0.88 : 1.02;
-      const pulse = baseScale + Math.sin(t * freq) * amp;
-      sacNode.scale.set(pulse, pulse * (isBellow ? 1.08 : 1.0), pulse);
     }
     return out;
   };

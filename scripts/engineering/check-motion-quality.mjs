@@ -736,7 +736,35 @@ export const THRESHOLDS = Object.freeze({
   attackChargeMinLegRangeDeg: 15.0,
   attackTemplateMaxCosine: 0.90,
   ogreToGoblinMinWindupRatio: 1.45,
+  // Rule 9: Anti-Glitch flee smoothness & amphibian anatomy gate
+  fleeSampleHz: 60,
+  fleeSampleDurationSec: 2.0,
+  fleeMaxAxialAngVelRadS: 14.0,
+  fleeMaxLimbAngVelRadS: 22.0,
+  fleeMaxTorsoRollP2pRad: 0.35,
+  fleeMaxTorsoYawP2pRad: 0.45,
+  fleeMaxSignFlipRateHz: 7.0,
+  fleeMaxNonMainDetachM: 1e-3,
+  nonSlimeMaxScaleDrift: 0.02,
+  amphibianTongueRetractedMaxScale: 0.01,
+  amphibianTongueExtendedMinScaleZ: 1.5,
 });
+
+const FLEE_SAMPLE_HZ = THRESHOLDS.fleeSampleHz;
+const FLEE_SAMPLE_DT = 1 / FLEE_SAMPLE_HZ;
+const FLEE_AUDIT_CLIPS = Object.freeze([
+  'flee',
+  'flee_panic',
+  'cower_scurry_flee',
+  'stotting_flee',
+  'rout',
+]);
+const VOCAL_SAC_JOINT_RE = /^(?:throat_sac|vocal_sac|venom_sac|cheek_sac|cheek_sac_[lr])$/i;
+const TONGUE_JOINT_RE = /^tongue(?:_\w+)?$/i;
+const LEGACY_SPASTIC_FLEE_PATTERNS = Object.freeze([
+  Object.freeze({ id: 'godot_panic_wave_2_5x', re: /sin\s*\(\s*ph\s*\*\s*2\.5\s*\)/ }),
+  Object.freeze({ id: 'flee_spastic_8_2_tempo', re: /(?:flee_panic|flee|rout)[^\n]*:\s*\r?\n\s*return\s+8\.2\s*\*\s*tempo_scale/ }),
+]);
 
 const EXCLUDED_NON_LOCOMOTION_PACKS = new Set([
   'pack_c7_race_facial_expressions',
@@ -783,6 +811,7 @@ const USAGE = [
   '  --sample             Audit 12 representative benchmark species at 30 Hz',
   '  --entry <id>         Audit one or more exact catalog entry IDs (repeatable)',
   '  --all                Audit all enabled articulated creatures across the catalog',
+  '  --strict-flee-parity Fail parity check if Godot/Rust still contain legacy spastic flee patterns',
   '  --lod <0|1>          LOD level for catalog builds (default: 1)',
   '  --json               Emit machine-readable JSON to stdout',
   '  --help               Print usage and exit 0',
@@ -798,18 +827,20 @@ function round3(v) {
 
 function inferCladeBucket(id, archetype) {
   const s = String(id || '').toLowerCase();
-  if (/(?:wolf|fox|hound|dog|warg)/.test(s)) return 'canid';
-  if (/(?:bear|strigibear)/.test(s)) return 'ursine';
-  if (/(?:deer|stag|elk|moose)/.test(s)) return 'cervid';
-  if (/(?:boar|piglet)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
-  if (/(?:cattle|buffalo|bison|sheep|goat|rhino)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
-  if (/(?:horse|donkey|pony|mule)/.test(s)) return 'equine';
-  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|harpy|wyvern)/.test(s) || /(?:^|_)hen(?:_|$)/.test(s) || archetype === 'avian' || archetype === 'avian_winged') return 'avian';
-  if (/(?:frog|toad)/.test(s)) return 'amphibian';
-  if (/(?:spider|crab|scorpion|mantis|beetle)/.test(s) || archetype === 'arachnid' || archetype === 'crustacean_arachnid') return 'arachnid';
-  if (/(?:ogre|troll|cyclops|colossus|giant)/.test(s)) return 'brute_colossus';
+  if (/(?:wolf|fox|hound|dog|warg|coyote|jackal|hyena|fenrir)/.test(s)) return 'canid';
+  if (/(?:lion|tiger|leopard|panther|lynx|cougar|cheetah|sabertooth|caracal|serval|jaguar|ocelot|puma|feline)/.test(s) || /(?:^|_)cat(?:_|$)/.test(s)) return 'feline';
+  if (/(?:bear|strigibear|owlbear)/.test(s)) return 'ursine';
+  if (/(?:deer|stag|elk|moose|reindeer)/.test(s)) return 'cervid';
+  if (/(?:boar|piglet|warthog)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
+  if (/(?:cattle|buffalo|bison|sheep|goat|rhino|ibex|yak|oryx|aurochs|mammoth)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
+  if (/(?:horse|donkey|pony|mule|zebra)/.test(s)) return 'equine';
+  if (!/mandrake|albatross|strigid|phoenix|owl|roc|bat|hawk|eagle|falcon|bird|gryphon|griffin/.test(s) && /(?:wyvern|drake|dragon|basilisk|hydra)/.test(s)) return 'drake_reptile';
+  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|albatross|strigid|phoenix|harpy|griffin|gryphon)/.test(s) || /(?:^|_)(?:hen|roc|bat)(?:_|$)/.test(s) || archetype === 'avian' || archetype === 'avian_winged') return 'avian';
+  if (/(?:frog|toad|bullfrog|salamander|newt|axolotl|amphibian)/.test(s) || /(?:^|_)olm(?:_|$)/.test(s)) return 'amphibian';
+  if (/(?:spider|crab|scorpion|mantis|beetle|scarab|lobster|crayfish|centipede|millipede)/.test(s) || archetype === 'arachnid' || archetype === 'crustacean_arachnid') return 'arachnid';
+  if (/(?:ogre|troll|cyclops|colossus|giant|treant|golem|automaton|juggernaut)/.test(s)) return 'brute_colossus';
   if (/(?:goblin|kobold|orc|boarfolk|bandit|human|elf|dwarf|skeleton)/.test(s) || archetype === 'biped') return 'humanoid';
-  if (/(?:slime|ghost|elemental)/.test(s) || archetype === 'floating_ethereal' || archetype === 'slime_elemental') return 'slime_ethereal';
+  if (/(?:slime|ghost|elemental|ooze)/.test(s) || archetype === 'floating_ethereal' || archetype === 'slime_elemental') return 'slime_ethereal';
   return archetype || 'other';
 }
 
@@ -865,6 +896,19 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
   const torsoJoints = joints.filter((j) => /^(?:torso|chest|pelvis|body)$/.test(j.name));
   const jawJoint = joints.find((j) => j.name === 'jaw' || j.name === 'beak_lower') || null;
   const tailJoints = joints.filter((j) => /^tail_/.test(j.name));
+  const axialJoints = joints.filter((j) => /^(?:torso|chest|pelvis|body|head|neck)/.test(j.name));
+  const limbJoints = joints.filter((j) => /^(?:leg|arm|wing|claw|pincer)_/.test(j.name));
+  const scaleBodyJoints = joints.filter((j) => /^(?:root|pelvis|torso|chest|body|spine)/.test(j.name));
+  const tongueJoints = joints.filter((j) => TONGUE_JOINT_RE.test(j.name));
+  const vocalSacJoints = joints.filter((j) => VOCAL_SAC_JOINT_RE.test(j.name));
+  const isSlimeOrGel =
+    preset === 'gel' ||
+    clade === 'slime_ethereal' ||
+    /(?:slime|ooze|jelly)/i.test(entryId);
+  const isAmphibianRig =
+    clade === 'amphibian' ||
+    preset === 'amphibian' ||
+    /(?:frog|toad|bullfrog|amphibian)/i.test(entryId);
 
   const issues = [];
   const pushIssue = (rule, detail, value, limit) => {
@@ -1172,7 +1216,7 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
         }
       }
       // Sample compact 12-frame kinematic attack signature for cross-clade template collapse check
-      if (clip === 'attack' && f % 5 === 0 && attackSignature.length < 12 * 9) {
+      if (clip === 'attack' && f % 5 === 0 && attackSignature.length < 12 * 13) {
         const dyNorm = mainJoint ? (mainJoint.position.y - mainJoint.pivotLocal.y) / heightM : 0;
         const dzNorm = mainJoint ? (mainJoint.position.z - mainJoint.pivotLocal.z) / lengthM : 0;
         const tRx = torsoJoints.reduce((s, j) => s + j.rotation.x, 0);
@@ -1182,7 +1226,11 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
         const jRx = jawJoint ? jawJoint.rotation.x : 0;
         const legRx = legJoints.length ? legJoints[0].rotation.x : 0;
         const tailRy = tailJoints.length ? tailJoints[0].rotation.y : 0;
-        attackSignature.push(dyNorm, dzNorm, tRx, tRy, hRx, hRy, jRx, legRx, tailRy);
+        const wingRz = wingAll.length ? wingAll[0].rotation.z : 0;
+        const armRx = armLowers.length ? armLowers[0].rotation.x : 0;
+        const tongueExt = tongueJoints.length ? Math.min(2.0, Math.max(0, (tongueJoints[0].scale?.z ?? 0) - 0.5) * 0.35) : 0;
+        const sacPuff = vocalSacJoints.length ? Math.min(2.0, Math.max(0, Math.max(vocalSacJoints[0].scale?.x ?? 1, vocalSacJoints[0].scale?.y ?? 1) - 1) * 1.5) : 0;
+        attackSignature.push(dyNorm, dzNorm, tRx, tRy, hRx, hRy, jRx, legRx, tailRy, wingRz, armRx, tongueExt, sacPuff);
       }
     }
     if (clip === 'attack_charge' && legJoints.length > 0) {
@@ -1231,6 +1279,270 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
     );
   }
 
+  // Rule 9: Anti-Glitch flee smoothness (60 Hz over 2.0s) & Amphibian anatomy invariants
+  const fleeFrames = opts.fleeFrames ?? Math.round(THRESHOLDS.fleeSampleDurationSec * FLEE_SAMPLE_HZ);
+  const fleeDurSec = Math.max(FLEE_SAMPLE_DT, (fleeFrames - 1) * FLEE_SAMPLE_DT);
+  let maxFleeAxialAngVelRadS = 0;
+  let maxFleeLimbAngVelRadS = 0;
+  let maxFleeTorsoRollP2pRad = 0;
+  let maxFleeTorsoYawP2pRad = 0;
+  let maxFleeSignFlipRateHz = 0;
+  let maxFleeNonMainDetachM = 0;
+  let fleeMainOutOfBounds = false;
+  let maxNonSlimeScaleDrift = 0;
+  let maxTongueRetractedScale = 0;
+  let maxTongueExtendedScaleZ = 0;
+  let maxVocalSacCroakScale = vocalSacJoints.length ? 1 : null;
+
+  const measureNonSlimeScale = () => {
+    if (isSlimeOrGel) return;
+    for (const j of scaleBodyJoints) {
+      const sc = j.scale;
+      if (!sc) continue;
+      const drift = Math.max(
+        Math.abs((sc.x ?? 1) - 1),
+        Math.abs((sc.y ?? 1) - 1),
+        Math.abs((sc.z ?? 1) - 1),
+      );
+      if (drift > maxNonSlimeScaleDrift) maxNonSlimeScaleDrift = drift;
+    }
+  };
+
+  for (const clip of FLEE_AUDIT_CLIPS) {
+    const prevRot = new Map();
+    const rollMin = new Map();
+    const rollMax = new Map();
+    const yawMin = new Map();
+    const yawMax = new Map();
+    const prevRollSign = new Map();
+    const prevYawSign = new Map();
+    const rollFlips = new Map();
+    const yawFlips = new Map();
+
+    for (let f = 0; f < fleeFrames; f += 1) {
+      const t = f * FLEE_SAMPLE_DT;
+      handle.animate(t, clip, { distance: 5, actionElapsed: t });
+      measureNonSlimeScale();
+
+      for (const j of axialJoints) {
+        const cur = [j.rotation?.x ?? 0, j.rotation?.y ?? 0, j.rotation?.z ?? 0];
+        if (prevRot.has(j.name)) {
+          const prev = prevRot.get(j.name);
+          const v = Math.max(
+            Math.abs(cur[0] - prev[0]),
+            Math.abs(cur[1] - prev[1]),
+            Math.abs(cur[2] - prev[2]),
+          ) / FLEE_SAMPLE_DT;
+          if (v > maxFleeAxialAngVelRadS) maxFleeAxialAngVelRadS = v;
+        }
+        prevRot.set(j.name, cur);
+      }
+
+      for (const j of limbJoints) {
+        const cur = [j.rotation?.x ?? 0, j.rotation?.y ?? 0, j.rotation?.z ?? 0];
+        if (prevRot.has(j.name)) {
+          const prev = prevRot.get(j.name);
+          const v = Math.max(
+            Math.abs(cur[0] - prev[0]),
+            Math.abs(cur[1] - prev[1]),
+            Math.abs(cur[2] - prev[2]),
+          ) / FLEE_SAMPLE_DT;
+          if (v > maxFleeLimbAngVelRadS) maxFleeLimbAngVelRadS = v;
+        }
+        prevRot.set(j.name, cur);
+      }
+
+      for (const j of torsoJoints) {
+        const ry = j.rotation?.y ?? 0;
+        const rz = j.rotation?.z ?? 0;
+        rollMin.set(j.name, Math.min(rollMin.get(j.name) ?? Infinity, rz));
+        rollMax.set(j.name, Math.max(rollMax.get(j.name) ?? -Infinity, rz));
+        yawMin.set(j.name, Math.min(yawMin.get(j.name) ?? Infinity, ry));
+        yawMax.set(j.name, Math.max(yawMax.get(j.name) ?? -Infinity, ry));
+        if (f > 0) {
+          const prev = prevRot.get(j.name);
+          // Note: prevRot already updated above for axialJoints; store dedicated per-axis prev in rollPrev/yawPrev below
+          void prev;
+        }
+      }
+
+      for (const j of joints) {
+        if (!j || j.name === 'root') continue;
+        if (!j.main && j.pivotLocal && !VOCAL_SAC_JOINT_RE.test(j.name)) {
+          const d = Math.hypot(
+            (j.position?.x ?? j.pivotLocal.x) - j.pivotLocal.x,
+            (j.position?.y ?? j.pivotLocal.y) - j.pivotLocal.y,
+            (j.position?.z ?? j.pivotLocal.z) - j.pivotLocal.z,
+          );
+          if (d > maxFleeNonMainDetachM) maxFleeNonMainDetachM = d;
+        }
+        if (j.main && j.pivotLocal) {
+          const dy = (j.position?.y ?? j.pivotLocal.y) - j.pivotLocal.y;
+          const dz = (j.position?.z ?? j.pivotLocal.z) - j.pivotLocal.z;
+          if (!Number.isFinite(dy) || !Number.isFinite(dz) || dy / heightM < -0.20 || Math.abs(dz) / lungeRefM > 1.25) {
+            fleeMainOutOfBounds = true;
+          }
+        }
+      }
+
+      for (const tg of tongueJoints) {
+        if (!tg.scale) continue;
+        const m = Math.max(tg.scale.x ?? 1, tg.scale.y ?? 1, tg.scale.z ?? 1);
+        if (m > maxTongueRetractedScale) maxTongueRetractedScale = m;
+      }
+    }
+
+    // Second concise pass over torsoJoints for exact roll/yaw angular velocity sign-flip rate
+    const prevTorsoYaw = new Map();
+    const prevTorsoRoll = new Map();
+    for (let f = 0; f < fleeFrames; f += 1) {
+      const t = f * FLEE_SAMPLE_DT;
+      handle.animate(t, clip, { distance: 5, actionElapsed: t });
+      for (const j of torsoJoints) {
+        const ry = j.rotation?.y ?? 0;
+        const rz = j.rotation?.z ?? 0;
+        if (prevTorsoRoll.has(j.name)) {
+          const vr = (rz - prevTorsoRoll.get(j.name)) / FLEE_SAMPLE_DT;
+          if (Math.abs(vr) > 0.15) {
+            const sgn = Math.sign(vr);
+            if (prevRollSign.has(j.name) && prevRollSign.get(j.name) !== sgn) {
+              rollFlips.set(j.name, (rollFlips.get(j.name) ?? 0) + 1);
+            }
+            prevRollSign.set(j.name, sgn);
+          }
+        }
+        if (prevTorsoYaw.has(j.name)) {
+          const vy = (ry - prevTorsoYaw.get(j.name)) / FLEE_SAMPLE_DT;
+          if (Math.abs(vy) > 0.15) {
+            const sgn = Math.sign(vy);
+            if (prevYawSign.has(j.name) && prevYawSign.get(j.name) !== sgn) {
+              yawFlips.set(j.name, (yawFlips.get(j.name) ?? 0) + 1);
+            }
+            prevYawSign.set(j.name, sgn);
+          }
+        }
+        prevTorsoRoll.set(j.name, rz);
+        prevTorsoYaw.set(j.name, ry);
+      }
+    }
+
+    for (const j of torsoJoints) {
+      const rP2p = (rollMax.get(j.name) ?? 0) - (rollMin.get(j.name) ?? 0);
+      const yP2p = (yawMax.get(j.name) ?? 0) - (yawMin.get(j.name) ?? 0);
+      if (rP2p > maxFleeTorsoRollP2pRad) maxFleeTorsoRollP2pRad = rP2p;
+      if (yP2p > maxFleeTorsoYawP2pRad) maxFleeTorsoYawP2pRad = yP2p;
+      const rRate = (rollFlips.get(j.name) ?? 0) / fleeDurSec;
+      const yRate = (yawFlips.get(j.name) ?? 0) / fleeDurSec;
+      if (rRate > maxFleeSignFlipRateHz) maxFleeSignFlipRateHz = rRate;
+      if (yRate > maxFleeSignFlipRateHz) maxFleeSignFlipRateHz = yRate;
+    }
+  }
+
+  // Non-slime scale thrashing across croak & attack + amphibian tongue/vocal_sac invariants
+  for (const clip of ['idle', 'croak', 'attack']) {
+    const frames = 45;
+    for (let f = 0; f < frames; f += 1) {
+      const t = f * SAMPLE_DT;
+      handle.animate(t, clip, { distance: 5, actionElapsed: t });
+      measureNonSlimeScale();
+      if (clip === 'croak') {
+        for (const sac of vocalSacJoints) {
+          if (sac.scale) {
+            maxVocalSacCroakScale = Math.max(
+              maxVocalSacCroakScale ?? 1,
+              sac.scale.x ?? 1,
+              sac.scale.y ?? 1,
+              sac.scale.z ?? 1,
+            );
+          }
+        }
+      }
+      if (clip === 'idle' || clip === 'croak') {
+        for (const tg of tongueJoints) {
+          if (!tg.scale) continue;
+          const m = Math.max(tg.scale.x ?? 1, tg.scale.y ?? 1, tg.scale.z ?? 1);
+          if (m > maxTongueRetractedScale) maxTongueRetractedScale = m;
+        }
+      }
+      if (clip === 'attack' && (isAmphibianRig || tongueJoints.length > 0)) {
+        for (const tg of tongueJoints) {
+          if (!tg.scale) continue;
+          if ((tg.scale.z ?? 0) > maxTongueExtendedScaleZ) maxTongueExtendedScaleZ = tg.scale.z ?? 0;
+        }
+      }
+    }
+  }
+  if (tongueJoints.length > 0) {
+    for (let f = 0; f < 45; f += 1) {
+      const t = f * SAMPLE_DT;
+      handle.animate(t, 'tongue_lash', { distance: 5, actionElapsed: t });
+      measureNonSlimeScale();
+      for (const tg of tongueJoints) {
+        if (!tg.scale) continue;
+        if ((tg.scale.z ?? 0) > maxTongueExtendedScaleZ) maxTongueExtendedScaleZ = tg.scale.z ?? 0;
+      }
+    }
+  }
+
+  if (
+    maxFleeAxialAngVelRadS > THRESHOLDS.fleeMaxAxialAngVelRadS ||
+    maxFleeLimbAngVelRadS > THRESHOLDS.fleeMaxLimbAngVelRadS
+  ) {
+    pushIssue(
+      'flee_spastic_angular_velocity',
+      `Flee angular velocity exceeded smooth bounds (axial=${round2(maxFleeAxialAngVelRadS)} rad/s <= ${THRESHOLDS.fleeMaxAxialAngVelRadS}, limb=${round2(maxFleeLimbAngVelRadS)} rad/s <= ${THRESHOLDS.fleeMaxLimbAngVelRadS})`,
+      { axialRadS: round2(maxFleeAxialAngVelRadS), limbRadS: round2(maxFleeLimbAngVelRadS) },
+      { axialRadS: THRESHOLDS.fleeMaxAxialAngVelRadS, limbRadS: THRESHOLDS.fleeMaxLimbAngVelRadS }
+    );
+  }
+  if (
+    maxFleeTorsoRollP2pRad > THRESHOLDS.fleeMaxTorsoRollP2pRad ||
+    maxFleeTorsoYawP2pRad > THRESHOLDS.fleeMaxTorsoYawP2pRad
+  ) {
+    pushIssue(
+      'flee_torso_roll_yaw_excess',
+      `Flee torso oscillation exceeded bounds (rollP2p=${round3(maxFleeTorsoRollP2pRad)} <= ${THRESHOLDS.fleeMaxTorsoRollP2pRad}, yawP2p=${round3(maxFleeTorsoYawP2pRad)} <= ${THRESHOLDS.fleeMaxTorsoYawP2pRad})`,
+      { rollP2pRad: round3(maxFleeTorsoRollP2pRad), yawP2pRad: round3(maxFleeTorsoYawP2pRad) },
+      { rollP2pRad: THRESHOLDS.fleeMaxTorsoRollP2pRad, yawP2pRad: THRESHOLDS.fleeMaxTorsoYawP2pRad }
+    );
+  }
+  if (maxFleeSignFlipRateHz > THRESHOLDS.fleeMaxSignFlipRateHz) {
+    pushIssue(
+      'flee_high_freq_jitter',
+      `Flee torso roll/yaw angular velocity sign-flip rate ${round2(maxFleeSignFlipRateHz)} Hz exceeds ${THRESHOLDS.fleeMaxSignFlipRateHz} Hz`,
+      round2(maxFleeSignFlipRateHz),
+      THRESHOLDS.fleeMaxSignFlipRateHz
+    );
+  }
+  if (maxFleeNonMainDetachM > THRESHOLDS.fleeMaxNonMainDetachM || fleeMainOutOfBounds) {
+    pushIssue(
+      'flee_bone_detachment',
+      `Flee detached socket or drove main bone out of bounds (nonMainDetach=${round3(maxFleeNonMainDetachM)}m, mainOob=${fleeMainOutOfBounds})`,
+      { nonMainDetachM: round3(maxFleeNonMainDetachM), mainOutOfBounds: fleeMainOutOfBounds },
+      THRESHOLDS.fleeMaxNonMainDetachM
+    );
+  }
+  if (!isSlimeOrGel && maxNonSlimeScaleDrift > THRESHOLDS.nonSlimeMaxScaleDrift) {
+    pushIssue(
+      'non_slime_scale_thrashing',
+      `Non-slime body/torso/pelvis/root scale drifted by ${round3(maxNonSlimeScaleDrift)} (> ${THRESHOLDS.nonSlimeMaxScaleDrift})`,
+      round3(maxNonSlimeScaleDrift),
+      THRESHOLDS.nonSlimeMaxScaleDrift
+    );
+  }
+  if (
+    tongueJoints.length > 0 &&
+    (maxTongueRetractedScale > THRESHOLDS.amphibianTongueRetractedMaxScale ||
+      maxTongueExtendedScaleZ < THRESHOLDS.amphibianTongueExtendedMinScaleZ)
+  ) {
+    pushIssue(
+      'amphibian_tongue_invariant_violation',
+      `Amphibian tongue invariant failed (retractedMax=${round3(maxTongueRetractedScale)} <= ${THRESHOLDS.amphibianTongueRetractedMaxScale}, extendedMaxZ=${round2(maxTongueExtendedScaleZ)} >= ${THRESHOLDS.amphibianTongueExtendedMinScaleZ})`,
+      { retractedMax: round3(maxTongueRetractedScale), extendedMaxZ: round2(maxTongueExtendedScaleZ) },
+      { retractedMax: THRESHOLDS.amphibianTongueRetractedMaxScale, extendedMaxZ: THRESHOLDS.amphibianTongueExtendedMinScaleZ }
+    );
+  }
+
   return {
     entryId,
     clade,
@@ -1257,6 +1569,16 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
       maxAttackPelvisPitchDeg: round2(maxAttackPelvisPitchDeg),
       maxAttackLungeFrac: round3(maxAttackLungeFrac),
       attackChargeLegRangeDeg,
+      fleeMaxAxialAngVelRadS: round2(maxFleeAxialAngVelRadS),
+      fleeMaxLimbAngVelRadS: round2(maxFleeLimbAngVelRadS),
+      fleeMaxTorsoRollP2pRad: round3(maxFleeTorsoRollP2pRad),
+      fleeMaxTorsoYawP2pRad: round3(maxFleeTorsoYawP2pRad),
+      fleeMaxSignFlipRateHz: round2(maxFleeSignFlipRateHz),
+      fleeMaxNonMainDetachM: round3(maxFleeNonMainDetachM),
+      nonSlimeMaxScaleDrift: round3(maxNonSlimeScaleDrift),
+      tongueRetractedMaxScale: tongueJoints.length ? round3(maxTongueRetractedScale) : null,
+      tongueExtendedMaxScaleZ: tongueJoints.length ? round2(maxTongueExtendedScaleZ) : null,
+      vocalSacCroakMaxScale: maxVocalSacCroakScale != null ? round2(maxVocalSacCroakScale) : null,
     },
     attackSignature,
     issues,
@@ -1488,6 +1810,49 @@ export function checkGodotRustActivityParity(repoRoot = REPO_ROOT) {
   };
 }
 
+/**
+ * Scans a source file string for legacy spastic flee patterns (`sin(ph * 2.5)`, `8.2 * tempo_scale`).
+ */
+export function scanLegacySpasticFleeSource(sourceText, fileLabel = 'source') {
+  const hits = [];
+  const text = String(sourceText || '');
+  for (const pat of LEGACY_SPASTIC_FLEE_PATTERNS) {
+    if (pat.re.test(text)) {
+      hits.push({ file: fileLabel, pattern: pat.id });
+    }
+  }
+  return { ok: hits.length === 0, hits };
+}
+
+/**
+ * Rule 9b: Cross-engine source audit verifying Godot `creature_animator.gd` and Rust `motion_v2`
+ * do not contain legacy spastic `sin(ph * 2.5)` / `8.2 * tempo_scale` flee thrashing.
+ */
+export function checkCrossEngineFleeParity(repoRoot = REPO_ROOT) {
+  const hits = [];
+  const godotRel = 'godot/scripts/creature_animator.gd';
+  const godotAbs = path.join(repoRoot, godotRel);
+  if (fs.existsSync(godotAbs)) {
+    const res = scanLegacySpasticFleeSource(fs.readFileSync(godotAbs, 'utf8'), godotRel);
+    hits.push(...res.hits);
+  }
+  const rustDir = path.join(repoRoot, 'rust/seed_core/src/motion_v2');
+  if (fs.existsSync(rustDir)) {
+    for (const ent of fs.readdirSync(rustDir, { withFileTypes: true })) {
+      if (ent.isFile() && ent.name.endsWith('.rs')) {
+        const rel = path.join('rust/seed_core/src/motion_v2', ent.name);
+        const res = scanLegacySpasticFleeSource(fs.readFileSync(path.join(rustDir, ent.name), 'utf8'), rel);
+        hits.push(...res.hits);
+      }
+    }
+  }
+  return {
+    ok: hits.length === 0,
+    legacyPatternCount: hits.length,
+    legacyPatterns: hits,
+  };
+}
+
 function makeSyntheticJoint(name, main = false, pivotY = 0) {
   return {
     name,
@@ -1495,6 +1860,7 @@ function makeSyntheticJoint(name, main = false, pivotY = 0) {
     pivotLocal: { x: 0, y: pivotY, z: 0 },
     position: { x: 0, y: pivotY, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
   };
 }
 
@@ -1508,6 +1874,7 @@ function makeSyntheticCreature({
   availableActions = ['idle', 'walk', 'run', 'attack', 'attack_charge', 'fly_flap'],
   hasWings = false,
   hasArms = true,
+  hasAmphibianOrgans = false,
   animateFn,
 }) {
   const joints = [
@@ -1538,6 +1905,12 @@ function makeSyntheticCreature({
       makeSyntheticJoint('wing_R_wrist', false, 0.0)
     );
   }
+  if (hasAmphibianOrgans) {
+    joints.push(
+      makeSyntheticJoint('vocal_sac', false, -0.02),
+      makeSyntheticJoint('tongue', false, 0.0),
+    );
+  }
   const byName = Object.fromEntries(joints.map((j) => [j.name, j]));
   return {
     assetId: id,
@@ -1555,6 +1928,9 @@ function makeSyntheticCreature({
         j.rotation.x = 0;
         j.rotation.y = 0;
         j.rotation.z = 0;
+        j.scale.x = 1;
+        j.scale.y = 1;
+        j.scale.z = 1;
       }
       animateFn(byName, t, clip, params);
     },
@@ -1875,6 +2251,122 @@ export function runSelfCheck() {
     detail: shimCheck,
   });
 
+  // 6. Rule 9: Anti-glitch flee smoothness & amphibian anatomy pass/fail fixtures + source scanner check
+  const cleanFrog = makeSyntheticCreature({
+    id: 'fixture_clean_frog',
+    archetype: 'quadruped',
+    preset: 'amphibian',
+    heightM: 0.22,
+    lengthM: 0.26,
+    windup: 0.22,
+    hasWings: false,
+    hasArms: false,
+    hasAmphibianOrgans: true,
+    availableActions: ['idle', 'walk', 'run', 'attack', 'croak', 'tongue_lash', 'flee'],
+    animateFn(j, t, clip) {
+      const phi = 2 * Math.PI * 1.65 * t;
+      const u = (t % 1.0 + 1.0) % 1.0;
+      // Default retracted tongue on every non-tongue clip
+      j.tongue.scale.x = 0.001;
+      j.tongue.scale.y = 0.001;
+      j.tongue.scale.z = 0.001;
+      if (clip === 'idle') {
+        const p = 0.14 + 0.04 * Math.sin(2 * Math.PI * 1.2 * t);
+        j.vocal_sac.scale.x = 1 + 0.58 * p;
+        j.vocal_sac.scale.y = 1 + 0.52 * p;
+        j.vocal_sac.scale.z = 1 + 0.52 * p;
+      } else if (clip === 'croak') {
+        const s = Math.sin(Math.PI * u);
+        const p = s * s;
+        j.vocal_sac.scale.x = 1 + 0.58 * p;
+        j.vocal_sac.scale.y = 1 + 0.52 * p;
+        j.vocal_sac.scale.z = 1 + 0.52 * p;
+        j.vocal_sac.position.y = j.vocal_sac.pivotLocal.y - 0.08 * 0.22 * p;
+        j.head.rotation.x = -0.18 * p;
+        j.jaw.rotation.x = 0;
+      } else if (clip === 'attack' || clip === 'tongue_lash') {
+        if (u >= 0.18 && u < 0.78) {
+          j.jaw.rotation.x = 0.72;
+          j.tongue.scale.x = 1.0;
+          j.tongue.scale.y = 0.88;
+          j.tongue.scale.z = 5.0 * Math.sin(Math.PI * (u - 0.18) / 0.60);
+        }
+      } else if (FLEE_AUDIT_CLIPS.includes(clip)) {
+        const arc = Math.pow(Math.max(0, Math.sin(Math.PI * ((t * 1.65) % 1))), 1.6);
+        j.pelvis.position.y += 0.18 * 0.22 * arc;
+        j.pelvis.rotation.x = -0.16 * arc;
+        j.torso.rotation.y = 0.04 * Math.sin(phi * 0.5);
+        j.torso.rotation.z = 0.04 * Math.sin(phi * 0.5);
+        j.leg_L_upper.rotation.x = 0.40 * arc;
+        j.leg_R_upper.rotation.x = 0.40 * arc;
+      }
+    },
+  });
+
+  const badSpasticFrog = makeSyntheticCreature({
+    id: 'fixture_bad_spastic_flee_frog',
+    archetype: 'quadruped',
+    preset: 'amphibian',
+    heightM: 0.22,
+    lengthM: 0.26,
+    windup: 0.22,
+    hasWings: false,
+    hasArms: false,
+    hasAmphibianOrgans: true,
+    availableActions: ['idle', 'walk', 'run', 'attack', 'croak', 'tongue_lash', 'flee'],
+    animateFn(j, t, clip) {
+      if (clip === 'idle' || clip === 'croak') {
+        // Bad bloated torso + stuck-out tongue!
+        j.torso.scale.x = 1.35;
+        j.torso.scale.y = 1.35;
+        j.tongue.scale.z = 1.2;
+      } else if (clip === 'attack' || clip === 'tongue_lash') {
+        // Tongue fails to extend
+        j.tongue.scale.z = 0.2;
+      } else if (FLEE_AUDIT_CLIPS.includes(clip)) {
+        // Spastic 2.5x high-frequency thrashing + excessive roll/yaw + detached non-main limb!
+        const panic = Math.sin(2 * Math.PI * 6.5 * t);
+        j.torso.rotation.z = 0.45 * panic;
+        j.torso.rotation.y = 0.55 * panic;
+        j.leg_L_upper.rotation.x = 1.2 * panic;
+        j.leg_L_upper.position.y = j.leg_L_upper.pivotLocal.y + 0.08;
+      }
+    },
+  });
+
+  const passFrogRes = evaluateCreatureHandle(cleanFrog.assetId, cleanFrog);
+  const failFrogRes = evaluateCreatureHandle(badSpasticFrog.assetId, badSpasticFrog);
+  const failFrogRules = new Set(failFrogRes.issues.map((i) => i.rule));
+  const expectedRule9Fail = [
+    'flee_spastic_angular_velocity',
+    'flee_torso_roll_yaw_excess',
+    'flee_high_freq_jitter',
+    'flee_bone_detachment',
+    'non_slime_scale_thrashing',
+    'amphibian_tongue_invariant_violation',
+  ];
+  const missedRule9 = expectedRule9Fail.filter((r) => !failFrogRules.has(r));
+  const cleanSrcScan = scanLegacySpasticFleeSource('var arc: float = pow(maxf(0.0, sin(PI * u)), 1.6)', 'clean.gd');
+  const badSrcScan = scanLegacySpasticFleeSource('var panic_wave = sin(ph * 2.5)\n"flee_panic", "rout":\n\treturn 8.2 * tempo_scale', 'bad.src');
+  const fleeSourceParity = checkCrossEngineFleeParity();
+
+  checks.push({
+    name: 'rule9_anti_glitch_flee_and_amphibian_fixtures',
+    ok:
+      passFrogRes.issues.length === 0 &&
+      missedRule9.length === 0 &&
+      cleanSrcScan.ok &&
+      badSrcScan.hits.length === 2,
+    detail: {
+      passFrogIssues: passFrogRes.issues.length,
+      failFrogCaught: [...failFrogRules],
+      missedRule9,
+      sourceScannerCleanOk: cleanSrcScan.ok,
+      sourceScannerCaught: badSrcScan.hits.map((h) => h.pattern),
+      liveCrossEngineFleeParity: fleeSourceParity,
+    },
+  });
+
   const allOk = checks.every((c) => c.ok);
   return {
     mode: 'self-check',
@@ -1907,7 +2399,7 @@ export async function loadEnabledCatalogMap() {
   return byId;
 }
 
-export async function auditCatalogEntries(entryIds, lodLevel, includeParity = true) {
+export async function auditCatalogEntries(entryIds, lodLevel, includeParity = true, strictFleeParity = false) {
   const byId = await loadEnabledCatalogMap();
   const targetEntries = [];
   const missingIds = [];
@@ -1956,6 +2448,18 @@ export async function auditCatalogEntries(entryIds, lodLevel, includeParity = tr
 
   const cohort = evaluateCohortChecks(results);
   const parity = includeParity ? checkGodotRustActivityParity() : null;
+  const fleeSourceParity = includeParity ? checkCrossEngineFleeParity() : null;
+  if (strictFleeParity && fleeSourceParity && !fleeSourceParity.ok && parity) {
+    parity.issues.push({
+      entryId: 'cross_engine_flee_parity',
+      rule: 'flee_legacy_spastic_source',
+      severity: 'error',
+      detail: `${fleeSourceParity.legacyPatternCount} legacy spastic flee pattern(s) remain in Godot/Rust`,
+      value: fleeSourceParity.legacyPatterns,
+      limit: 0,
+    });
+    parity.ok = false;
+  }
 
   const byRule = {};
   const allIssues = [];
@@ -2001,6 +2505,7 @@ export async function auditCatalogEntries(entryIds, lodLevel, includeParity = tr
       ogreGoblinWindupRatio: cohort.ogreGoblinWindupRatio,
     },
     parity,
+    fleeSourceParity,
     entries: results.map(({ attackSignature, ...rest }) => rest),
   };
 }
@@ -2055,6 +2560,7 @@ async function main() {
         'parity-only': { type: 'boolean', default: false },
         sample: { type: 'boolean', default: false },
         all: { type: 'boolean', default: false },
+        'strict-flee-parity': { type: 'boolean', default: false },
         entry: { type: 'string', multiple: true, default: [] },
         lod: { type: 'string', default: '1' },
         json: { type: 'boolean', default: false },
@@ -2098,7 +2604,7 @@ async function main() {
   } else {
     const lodLevel = opts.lod === '0' ? 0 : 1;
     const ids = mode === 'all' ? 'ALL' : mode === 'sample' ? [...BENCHMARK_SAMPLE_IDS] : opts.entry;
-    report = { mode, ...(await auditCatalogEntries(ids, lodLevel, true)) };
+    report = { mode, ...(await auditCatalogEntries(ids, lodLevel, true, opts['strict-flee-parity'])) };
   }
 
   if (opts.json) {

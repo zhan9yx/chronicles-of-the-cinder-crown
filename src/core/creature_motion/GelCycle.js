@@ -1,6 +1,9 @@
 // Apex height as a fraction of bind height. Non-travelling actions keep a
 // planted base. Only a grounded gel uses this path, never a hovering actor.
-const hops={prowl:.06,backstep:.1,walk:.12,run:.32,pulse:.23,special:.23,jump:.5,attack_pounce:.5};
+const hops={
+  prowl:.06,backstep:.1,walk:.12,run:.32,pulse:.23,special:.23,jump:.5,attack_pounce:.5,
+  flee:.26,flee_panic:.28,cower_scurry_flee:.22,stotting_flee:.34,stotting_flee_leap:.36,rout:.30,retreat:.22,
+};
 
 // S8: Slime attack & attack_charge launch-compression deformation specs.
 const attackSlams={

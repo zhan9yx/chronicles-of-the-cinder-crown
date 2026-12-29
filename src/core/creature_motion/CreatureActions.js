@@ -704,6 +704,453 @@ export function getExtendedCreatureClip(key) {
   return isExtendedCreatureClip(key) ? EXTENDED_CREATURE_CLIPS[key] : null;
 }
 
+const REVAMP_ARCHETYPES_ALL = Object.freeze([
+  'quadruped',
+  'biped',
+  'avian_winged',
+  'crustacean_arachnid',
+  'aquatic',
+  'serpentine',
+  'gel',
+  'floating_ethereal',
+]);
+
+/**
+ * Frozen Track #8 revamp clips (amphibian vocal-sac/tongue-lash, bear maul, and 10-clade smooth flee).
+ * Kept strictly separate from frozen base/species/BotW/expansion maps to preserve exact backward-compatible key counts.
+ */
+export const REVAMP_ACTION_CLIPS = Object.freeze({
+  croak: Object.freeze({
+    key: 'croak',
+    label: 'Vocal Sac Croak',
+    duration: 1.4,
+    loop: true,
+    fallback: 'idle',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_vocal',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  throat_sac_croak: Object.freeze({
+    key: 'throat_sac_croak',
+    label: 'Throat Sac Croak',
+    duration: 1.4,
+    loop: true,
+    fallback: 'idle',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_vocal',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  throat_puff: Object.freeze({
+    key: 'throat_puff',
+    label: 'Throat Sac Puff',
+    duration: 1.35,
+    loop: true,
+    fallback: 'idle',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_vocal',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  bellow: Object.freeze({
+    key: 'bellow',
+    label: 'Vocal Bellow',
+    duration: 1.45,
+    loop: false,
+    fallback: 'roar',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'amphibian_vocal',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  intimidate: Object.freeze({
+    key: 'intimidate',
+    label: 'Intimidate Display',
+    duration: 1.45,
+    loop: false,
+    fallback: 'roar',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'amphibian_vocal',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  tongue_lash: Object.freeze({
+    key: 'tongue_lash',
+    label: 'Tongue Lash',
+    duration: 1.0,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_attack',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  tongue_snap: Object.freeze({
+    key: 'tongue_snap',
+    label: 'Tongue Snap',
+    duration: 1.0,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_attack',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  tongue_snap_lunge: Object.freeze({
+    key: 'tongue_snap_lunge',
+    label: 'Tongue Snap Lunge',
+    duration: 1.0,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped']),
+    category: 'amphibian_attack',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  snatch: Object.freeze({
+    key: 'snatch',
+    label: 'Tongue Snatch',
+    duration: 1.0,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped', 'biped']),
+    category: 'amphibian_attack',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  bear_maul: Object.freeze({
+    key: 'bear_maul',
+    label: 'Bear Rear Maul',
+    duration: 1.32,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped', 'biped']),
+    category: 'bear_combat',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  maul: Object.freeze({
+    key: 'maul',
+    label: 'Heavy Claw Maul',
+    duration: 1.32,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped', 'biped']),
+    category: 'bear_combat',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  swipe: Object.freeze({
+    key: 'swipe',
+    label: 'Sweeping Claw Swipe',
+    duration: 1.24,
+    loop: false,
+    fallback: 'attack',
+    archetypes: Object.freeze(['quadruped', 'biped']),
+    category: 'bear_combat',
+    group: 'revamp_signature',
+    usesGelDeform: false,
+  }),
+  flee: Object.freeze({
+    key: 'flee',
+    label: 'Escape Flee',
+    duration: 1.0,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  flee_panic: Object.freeze({
+    key: 'flee_panic',
+    label: 'Urgent Escape Flee',
+    duration: 1.0,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  cower_scurry_flee: Object.freeze({
+    key: 'cower_scurry_flee',
+    label: 'Low Scurry Flee',
+    duration: 1.0,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  stotting_flee: Object.freeze({
+    key: 'stotting_flee',
+    label: 'Bounding Stotting Flee',
+    duration: 1.15,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  stotting_flee_leap: Object.freeze({
+    key: 'stotting_flee_leap',
+    label: 'Bounding Stotting Leap',
+    duration: 1.15,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  rout: Object.freeze({
+    key: 'rout',
+    label: 'Full Tilt Rout',
+    duration: 1.0,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+  retreat: Object.freeze({
+    key: 'retreat',
+    label: 'Guarded Retreat',
+    duration: 1.05,
+    loop: true,
+    fallback: 'run',
+    archetypes: REVAMP_ARCHETYPES_ALL,
+    category: 'flee',
+    group: 'revamp_flee',
+    usesGelDeform: false,
+  }),
+});
+
+export const SIGNATURE_AND_FLEE_CLIPS = REVAMP_ACTION_CLIPS;
+
+const FLEE_CLIP_SET = new Set([
+  'flee',
+  'flee_panic',
+  'cower_scurry_flee',
+  'stotting_flee',
+  'stotting_flee_leap',
+  'rout',
+  'retreat',
+]);
+const AMPHIBIAN_VOCAL_CLIP_SET = new Set([
+  'croak',
+  'throat_sac_croak',
+  'throat_puff',
+  'bellow',
+  'intimidate',
+]);
+const TONGUE_LASH_CLIP_SET = new Set([
+  'tongue_lash',
+  'tongue_snap',
+  'tongue_snap_lunge',
+  'snatch',
+]);
+const BEAR_MAUL_CLIP_SET = new Set(['bear_maul', 'maul', 'swipe']);
+export const VOCAL_SAC_BONE_RE = /^(?:throat_sac|vocal_sac|venom_sac|cheek_sac|cheek_sac_[lr])$/i;
+export const TONGUE_BONE_RE = /^tongue(?:_\w+)?$/i;
+
+export function isRevampActionClip(key) {
+  return typeof key === 'string' && Object.hasOwn(REVAMP_ACTION_CLIPS, key);
+}
+
+export function getRevampActionClip(key) {
+  return isRevampActionClip(key) ? REVAMP_ACTION_CLIPS[key] : null;
+}
+
+export function isFleeActionClip(key) {
+  return typeof key === 'string' && FLEE_CLIP_SET.has(key);
+}
+
+export function isAmphibianVocalClip(key) {
+  return typeof key === 'string' && AMPHIBIAN_VOCAL_CLIP_SET.has(key);
+}
+
+export function isTongueLashClip(key) {
+  return typeof key === 'string' && TONGUE_LASH_CLIP_SET.has(key);
+}
+
+export function isBearMaulClip(key) {
+  return typeof key === 'string' && BEAR_MAUL_CLIP_SET.has(key);
+}
+
+export function isAmphibianDna(dna, meta = null) {
+  if (meta?.speciesTaxonomy?.clade === 'amphibian_frog') return true;
+  if (meta?.preset === 'amphibian' || dna?.presetHint === 'amphibian') return true;
+  if (dna?.attackStyle === 'tongue_snap' || dna?.clade === 'amphibian' || dna?.subClade === 'amphibian') return true;
+  const text = `${meta?.id ?? ''} ${meta?.assetId ?? ''} ${meta?.name ?? ''} ${Array.isArray(meta?.tags) ? meta.tags.join(' ') : ''}`;
+  return /(?:frog|toad|bullfrog|amphibian)/i.test(text);
+}
+
+/** Smooth C2 inflation envelope for amphibian vocal-sac croak/bellow/idle breathing. */
+export function sampleAmphibianVocalEnvelope(clip, elapsed, isAmphibian = true) {
+  const t = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  if (isAmphibianVocalClip(clip) || (isAmphibian && (clip === 'roar' || clip === 'special'))) {
+    const dur = clip === 'bellow' || clip === 'intimidate' || clip === 'roar' ? 1.45 : 1.40;
+    const u = phase01(t, dur);
+    if (clip === 'bellow' || clip === 'intimidate' || clip === 'roar') {
+      const up = u < 0.22 ? smooth(u / 0.22) : 1;
+      const dn = u > 0.76 ? 1 - smooth((u - 0.76) / 0.24) : 1;
+      const crest = 0.92 + 0.08 * sin(TAU * 2 * u);
+      const puff = clampVal(up * dn * crest, 0, 1);
+      return { puff, mouthClosed: isAmphibian, active: true };
+    }
+    // Rhythmic two-pulse C2 croak envelope
+    let p1 = 0;
+    let p2 = 0;
+    if (u >= 0.04 && u <= 0.50) {
+      const s = sin(PI * (u - 0.04) / 0.46);
+      p1 = s * s;
+    }
+    if (u >= 0.52 && u <= 0.96) {
+      const s = sin(PI * (u - 0.52) / 0.44);
+      p2 = 0.86 * s * s;
+    }
+    return { puff: clampVal(Math.max(p1, p2), 0, 1), mouthClosed: true, active: true };
+  }
+  if (isAmphibian && clip === 'idle') {
+    // Calm breathing throat pulse (~1.2 Hz, p in [0.10, 0.18])
+    const puff = 0.14 + 0.04 * sin(TAU * 1.2 * t);
+    return { puff, mouthClosed: true, active: false };
+  }
+  return { puff: 0, mouthClosed: false, active: false };
+}
+
+/**
+ * 5-phase amphibian tongue-lash choreography over normalized phase u in [0, 1]:
+ *   0.00-0.18 Aim & Crouch Coil (tongue retracted 0.001)
+ *   0.18-0.36 Jaw Open Wide + Explosive Tongue Shoot along +Z (scale.z -> 5.2)
+ *   0.36-0.56 Sticky Impact Hold (jaw wide open, tongue ~5.15 with subtle tug)
+ *   0.56-0.78 Elastic Snap-Back (tongue retracts to 0.001 BEFORE jaw closes)
+ *   0.78-1.00 Mouth Close & Swallow Settle (tongue 0.001, brief vocal-sac swallow pulse)
+ */
+function setJointScale(joint, x, y, z) {
+  if (!joint) return;
+  if (joint.scale && typeof joint.scale.set === 'function') {
+    joint.scale.set(x, y, z);
+  } else if (joint.scale && typeof joint.scale === 'object') {
+    joint.scale.x = x;
+    joint.scale.y = y;
+    joint.scale.z = z;
+    if (typeof joint.scale.set !== 'function') {
+      joint.scale.set = function set(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; };
+    }
+    if (typeof joint.scale.setScalar !== 'function') {
+      joint.scale.setScalar = function setScalar(s) { this.x = s; this.y = s; this.z = s; return this; };
+    }
+  } else {
+    joint.scale = {
+      x, y, z,
+      set(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; return this; },
+      setScalar(s) { this.x = s; this.y = s; this.z = s; return this; },
+    };
+  }
+}
+
+export function sampleTongueLashPhase(elapsed, duration = 1.0) {
+  const dur = Number.isFinite(duration) && duration > 1e-4 ? duration : 1.0;
+  const u = phase01(Number.isFinite(elapsed) ? elapsed : 0, dur);
+  let coil = 0;
+  let shoot = 0;
+  let hold = 0;
+  let retract = 0;
+  let swallow = 0;
+  let jawOpen = 0;
+  let sx = 0.001;
+  let sy = 0.001;
+  let sz = 0.001;
+  let vocalSwallow = 0;
+
+  if (u < 0.18) {
+    const k = u / 0.18;
+    coil = smooth(k);
+    jawOpen = 0.22 * smooth(Math.max(0, (k - 0.45) / 0.55));
+  } else if (u < 0.36) {
+    const k = (u - 0.18) / 0.18;
+    const easeOut = 1 - Math.pow(1 - k, 3);
+    coil = 1 - smooth(k);
+    shoot = easeOut;
+    jawOpen = 0.22 + 0.78 * smooth(Math.min(1, k / 0.65));
+    sx = 1.0;
+    sy = 0.88;
+    sz = 0.001 + (5.2 - 0.001) * easeOut;
+  } else if (u < 0.56) {
+    const k = (u - 0.36) / 0.20;
+    hold = 1;
+    jawOpen = 0.96 + 0.04 * sin(PI * k);
+    sx = 1.0;
+    sy = 0.88;
+    sz = 5.15 + 0.22 * sin(TAU * k);
+  } else if (u < 0.78) {
+    const k = (u - 0.56) / 0.22;
+    retract = smooth(k);
+    const kLen = smooth(Math.min(1, k / 0.78));
+    const kTip = smooth(Math.max(0, (k - 0.70) / 0.30));
+    sx = 1.0 * (1 - kTip) + 0.001 * kTip;
+    sy = 0.88 * (1 - kTip) + 0.001 * kTip;
+    sz = 5.15 * (1 - kLen) + 0.001 * kLen;
+    // Keep jaw wide open while tongue zips back inside, then start closing
+    jawOpen = k < 0.60 ? 0.96 - 0.10 * (k / 0.60) : 0.86 * (1 - smooth((k - 0.60) / 0.40) * 0.68);
+  } else {
+    const k = (u - 0.78) / 0.22;
+    swallow = smooth(k);
+    jawOpen = 0.28 * (1 - smooth(Math.min(1, k / 0.55)));
+    const swSin = sin(PI * k);
+    vocalSwallow = 0.28 * swSin * swSin;
+  }
+
+  const active = u >= 0.18 && u < 0.78;
+  if (!active) {
+    sx = 0.001;
+    sy = 0.001;
+    sz = 0.001;
+  }
+
+  return {
+    u,
+    active,
+    coil,
+    shoot,
+    hold,
+    retract,
+    swallow,
+    jawOpen: clampVal(jawOpen, 0, 1),
+    tongueScale: { x: sx, y: sy, z: sz },
+    vocalSwallow,
+  };
+}
+
+/** Resolve one of the 10 smooth flee locomotion clades. */
+export function resolveFleeClade(dna = null, idOrArchetype = '', preset = '') {
+  const sub = dna?.subClade ?? '';
+  const clade = dna?.clade ?? '';
+  const arch = normalizeArchetypeKey(dna?.archetype ?? idOrArchetype ?? 'quadruped');
+  const p = preset || dna?.presetHint || '';
+  if (p === 'gel' || arch === 'gel' || sub === 'slime' || clade === 'slime_ethereal') {
+    return arch === 'floating_ethereal' && sub !== 'slime' ? 'avian' : 'slime';
+  }
+  if (p === 'amphibian' || sub === 'amphibian' || clade === 'amphibian' || sub === 'hopper_mammal') return 'hopper';
+  if (sub === 'multi_limb') return 'multi_limb';
+  if (sub === 'treant_golem' || clade === 'brute_colossus' || dna?.archetype === 'colossal_boss') return 'treant_golem';
+  if (arch === 'crustacean_arachnid' || p === 'arachnid' || clade === 'arachnid' || sub === 'spider' || sub === 'scorpion' || sub === 'crab' || sub === 'beetle') {
+    return 'arachnid';
+  }
+  if (arch === 'serpentine' || sub === 'serpent') return 'serpent';
+  if (arch === 'aquatic' || p === 'aquatic' || sub === 'aquatic') return 'aquatic';
+  if (arch === 'avian_winged' || p === 'avian' || clade === 'avian' || sub === 'bat' || sub === 'drake') return 'avian';
+  if (arch === 'biped' || p === 'humanoid' || p === 'digitigrade_biped' || clade === 'humanoid') return 'biped';
+  return 'quadruped';
+}
+
 const COMMON_REACTIONS = Object.freeze(['hit_flinch', 'stagger', 'death']);
 const BIPED_CAMP_LIFE = Object.freeze(Object.keys(BOTW_CAMP_CLIPS));
 const EMPTY_CAMP_LIFE = Object.freeze([]);
@@ -932,7 +1379,29 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
     }
     return rest+(max-rest)*clampVal(open,0,1);
   }
+  if(isFleeActionClip(key)) {
+    return rest;
+  }
+  if(isAmphibianVocalClip(key)) {
+    if (isAmphibianDna(dna)) return 0;
+    const dur = key === 'bellow' || key === 'intimidate' ? 1.45 : 1.40;
+    const u = phase01(t, dur);
+    open = smooth(u / 0.22) * (1 - smooth((u - 0.75) / 0.25));
+    return rest + (max - rest) * clampVal(open, 0, 1);
+  }
+  if(isTongueLashClip(key) || (key === 'attack' && dna?.attackStyle === 'tongue_snap')) {
+    const dur = isTongueLashClip(key) ? 1.0 : Math.max(0.28, (w + s + r) || 1.0);
+    const tl = sampleTongueLashPhase(t, dur);
+    return rest + (max - rest) * tl.jawOpen;
+  }
+  if(isBearMaulClip(key) || (key === 'attack' && dna?.attackStyle === 'bear_maul')) {
+    const dur = isBearMaulClip(key) ? 1.32 : Math.max(0.5, (w + s + r) || 1.32);
+    const u = phase01(t, dur);
+    const rearEnv = bellWindow(u, 0.04, 0.72);
+    return rest + (max - rest) * clampVal(0.84 * rearEnv, 0, 1);
+  }
   if(key==='roar') {
+    if (isAmphibianDna(dna)) return 0;
     const u=t%1;
     open=smooth(u/.22)*(1-smooth((u-.75)/.25))*(.96+.04*sin(22*u));
   } else if(key==='attack_breath') {
@@ -1027,15 +1496,15 @@ function resolveLimitAwareLegSign(b, d, front) {
   return canonicalLegBendSign(b, d, front);
 }
 
-function applyLegPitchSafe(b, d, front, upperDelta, lowerFlexMag = null) {
+function applyLegPitchSafe(b, d, front, upperDelta, lowerFlexMag = null, upperRange = null) {
   const r = b.joint.rotation;
   const limRx = b.joint.limits?.rx;
   if (!b.lower) {
     // Cap upper leg pitch so hip/shoulder sockets never tear open during attack or collapse
     const next = r.x + upperDelta;
-    let clamped = !front && d?.archetype === 'quadruped'
-      ? Math.max(-0.56, Math.min(0.44, next))
-      : Math.max(-0.78, Math.min(0.58, next));
+    const lo = upperRange ? upperRange[0] : (!front && d?.archetype === 'quadruped' ? -0.56 : -0.78);
+    const hi = upperRange ? upperRange[1] : (!front && d?.archetype === 'quadruped' ? 0.44 : 0.58);
+    let clamped = Math.max(lo, Math.min(hi, next));
     if (limRx) clamped = clampVal(clamped, limRx[0], limRx[1]);
     r.x = clamped;
   } else {
@@ -1270,51 +1739,55 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
     }
 
     case 'bear_rear_roar': {
-      const rear = 0.20 + 0.80 * (sin(PI * u) ** 0.78);
-      const bellow = sin(6 * PI * u) * rear;
-      const swipe = sin(4 * PI * u) * rear;
+      // Sustained dramatic upright rear-up peak (~ -0.98 rad combined pelvis+torso), wide roaring jaw,
+      // chest-heave shudder, high wide threatening forelegs, then heavy grounded all-fours drop.
+      const rise = u < 0.24 ? smooth(u / 0.24) : u < 0.74 ? 1 : 1 - smooth((u - 0.74) / 0.26);
+      const rear = 0.16 + 0.84 * rise;
+      const heave = sin(4 * PI * u) * rise;
+      const sway = sin(2 * PI * u) * rise;
+      const settleDrop = bellWindow(u, 0.72, 1.0);
       if (body) {
-        // Keep hind paws planted flush on y=0 while rearing torso/pelvis upward
-        p.y += (arch === 'biped' ? 0 : -Math.min(0.025, 0.02 * H)) * rear;
-        p.z -= 0.06 * L * rear;
-        r.x += (arch === 'biped' ? -0.22 : -0.62) * rear;
-        r.y += 0.14 * swipe;
-        r.z += 0.06 * bellow;
+        p.y += (arch === 'biped' ? 0 : (0.08 * H * rise - Math.min(0.035, 0.03 * H) * settleDrop));
+        p.z -= 0.07 * L * rear;
+        r.x += (arch === 'biped' ? -0.22 : -0.62) * rear + 0.06 * settleDrop;
+        r.y += 0.12 * sway;
+        r.z += 0.05 * heave;
       }
       if (torso) {
-        r.x += -0.32 * rear;
-        r.y += 0.16 * swipe;
+        r.x += -0.36 * rear + 0.05 * heave;
+        r.y += 0.16 * sway;
       }
       if (neck) {
-        r.x += -0.34 * rear * share;
-        r.y += 0.18 * bellow * share;
+        // Counter-pitch head forward to glare at target while roaring
+        r.x += (arch === 'biped' ? -0.26 : 0.36) * rear * share - 0.08 * heave * share;
+        r.y += 0.16 * sway * share;
       }
       if (ear) {
-        r.x += 0.24 * rear;
-        r.z += s * 0.16 * rear;
+        r.x += 0.26 * rear;
+        r.z += s * 0.18 * rear;
       }
       if (leg && !foot) {
         if (front && arch !== 'biped') {
           if (!b.lower) {
-            r.x = clampVal(r.x - 0.78 * rear + s * 0.20 * swipe, -1.35, 0.6);
-            r.z += s * (0.48 * rear + 0.10 * swipe);
+            r.x = clampVal(r.x - 1.06 * rear + s * 0.14 * sway, -1.35, 0.6);
+            r.z += s * (0.44 * rear + 0.08 * heave);
             r.y += s * 0.18 * rear;
           } else {
-            applyLegPitchSafe(b, d, true, 0, 0.48 * rear);
+            applyLegPitchSafe(b, d, true, 0, 0.56 * rear);
           }
         } else {
-          // Counter-rotate hind thigh slightly forward so hind legs remain vertical under reared pelvis
-          applyLegPitchSafe(b, d, false, (arch === 'biped' ? -0.20 : 0.44) * rear, 0.28 * rear);
+          // Hind legs stand like grounded pillars carrying the reared bear's weight
+          applyLegPitchSafe(b, d, false, (arch === 'biped' ? -0.18 : 0.60) * rear, 0.24 * rear + 0.16 * settleDrop, [-0.56, 0.72]);
         }
       } else if (foot) {
-        r.x += (front ? 0.28 : -0.18) * rear;
+        r.x += (front ? 0.30 : -0.18) * rear;
       }
       if (arm) {
-        applyArmSafe(b, -1.05 * rear + s * 0.22 * swipe, s * 0.24 * rear, s * 0.52 * rear, 0.58 * rear);
+        applyArmSafe(b, -1.10 * rear + s * 0.18 * sway, s * 0.24 * rear, s * 0.48 * rear, 0.58 * rear);
       }
       if (tail) {
         r.x += 0.24 * rear;
-        r.y += 0.18 * swipe;
+        r.y += 0.14 * sway;
       }
       break;
     }
@@ -1367,7 +1840,7 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
         r.x += gel.rot[0];
         r.y += gel.rot[1];
         r.z += gel.rot[2];
-        joint.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+        setJointScale(joint, gel.scale[0], gel.scale[1], gel.scale[2]);
       } else if (role === 'core') {
         r.x += gel.coreRot[0];
         r.y += gel.coreRot[1];
@@ -2418,7 +2891,7 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
         r.x += gel.rot[0];
         r.y += gel.rot[1];
         r.z += gel.rot[2];
-        joint.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+        setJointScale(joint, gel.scale[0], gel.scale[1], gel.scale[2]);
       }
       if (torso) {
         r.x += -0.20 * wail + 0.08 * cos(phi);
@@ -2457,7 +2930,7 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
         r.x += gel.rot[0];
         r.y += gel.rot[1];
         r.z += gel.rot[2];
-        joint.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+        setJointScale(joint, gel.scale[0], gel.scale[1], gel.scale[2]);
       }
       if (torso) {
         r.x += 0.22 * charge - 0.28 * burst;
@@ -2611,138 +3084,777 @@ export function applySpeciesAuthenticPose(clip, b, d, elapsed, beat, dims) {
   return true;
 }
 
-function applyAttackStyle(style, b, d, load, f, dims) {
-  const { joint, role, side: s } = b;
+/**
+ * Dedicated, smooth, anti-glitch 10-clade flee evaluator (`flee`, `flee_panic`, `cower_scurry_flee`,
+ * `stotting_flee`, `stotting_flee_leap`, `rout`, `retreat`).
+ * Strictly enforces:
+ *   - Bounded cycle frequency <= 2.4 Hz (zero 2.5x harmonic stacking)
+ *   - Smooth C2 waveforms (pow(sin(pi*u), 1.6) flight arcs, zero sharp abs(sin) cusps)
+ *   - Bounded torso roll <= 0.14 rad amp (<= 0.28 rad p2p), yaw <= 0.16 rad amp
+ *   - Calm 0.35 Hz over-the-shoulder glance (max +/-0.26 rad head yaw)
+ *   - Zero non-slime torso/pelvis/root scale distortion; zero elbow/knee inversion.
+ */
+export function applySmoothFleePose(clip, b, d, elapsed, dims) {
+  if (!b?.joint || b.joint.name === 'root') return false;
+  const { joint, role, segment: seg } = b;
+  const name = joint.name || '';
+  const r = joint.rotation;
+  const p = joint.position;
+  const body = Boolean(b.main);
+  const torso = Boolean(b.body) && !body;
+  const neck = role === 'neck' || role === 'head';
+  const isHead = role === 'head' || name === 'head';
+  const tail = role === 'tail' || role === 'segment' || role === 'abdomen';
+  const arm = role === 'arm';
+  const leg = isLegLikeBone(b);
+  const foot = isFootLikeBone(b);
+  const wing = role === 'wing' || /^wing_/.test(name);
+  const ear = role === 'ear';
+  const fin = role === 'fin' || /^fin_/.test(name);
+  const s = resolveBoneSide(b);
+  const hind = isHindLimbBone(b, d);
+  const front = !hind;
+  const share = b.share ?? 1;
+  const H = dims.heightM;
+  const L = dims.lengthM;
+  const pivotY = joint.pivotLocal?.y ?? 0;
+  const t = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+
+  const fleeClade = resolveFleeClade(d, d?.archetype, d?.presetHint);
+  const isStotting = clip === 'stotting_flee' || clip === 'stotting_flee_leap';
+  const isCower = clip === 'cower_scurry_flee';
+  const isRout = clip === 'rout';
+  const isRetreat = clip === 'retreat';
+
+  // Calm low-frequency over-the-shoulder glance (0.35 Hz, strictly <= 0.26 rad)
+  const glanceYaw = (isRetreat ? 0.25 : isRout ? 0.12 : 0.22) * sin(TAU * 0.35 * t);
+
+  const baseFreqByClade = {
+    quadruped: isStotting ? 1.65 : isRetreat ? 1.85 : 2.05,
+    biped: isRetreat ? 1.85 : isRout ? 2.15 : 2.00,
+    avian: isRetreat ? 2.05 : 2.25,
+    hopper: isStotting ? 1.55 : 1.65,
+    arachnid: isRetreat ? 2.00 : 2.20,
+    serpent: isRetreat ? 1.60 : 1.80,
+    aquatic: isRetreat ? 1.70 : 1.90,
+    slime: 1.65,
+    multi_limb: 2.00,
+    treant_golem: 1.18,
+  };
+  const freq = Math.min(2.38, baseFreqByClade[fleeClade] ?? 2.00);
+  const phi = TAU * freq * t;
+  const u = phase01(t, 1 / freq);
+  // C2 smooth flight/bound arc: zero derivative at u=0 and u=1 (no abs(sin) cusps)
+  const c2Arc = Math.pow(Math.max(0, sin(PI * u)), 1.6);
+  const c2Bounce = 0.5 - 0.5 * cos(phi);
+  const wave = sin(phi);
+  const cosWave = cos(phi);
+
+  switch (fleeClade) {
+    case 'quadruped': {
+      const leanPitch = isCower ? 0.16 : isRout ? 0.15 : 0.10;
+      const liftAmp = isStotting ? 0.18 : 0.06;
+      const strideAmp = isStotting ? 0.48 : 0.62;
+      if (body) {
+        p.y += liftAmp * H * c2Arc - 0.025 * H * (1 - c2Arc);
+        p.z += 0.04 * L * sin(phi - 0.3);
+        r.x += leanPitch + (isStotting ? 0.10 : 0.08) * cosWave;
+        r.y += 0.06 * wave;
+        r.z += 0.05 * wave;
+      }
+      if (torso) {
+        r.x += 0.07 + 0.07 * cosWave;
+        r.y += -0.06 * wave;
+        r.z += -0.04 * wave;
+      }
+      if (neck) {
+        r.x += (isCower ? 0.18 : -0.10) * share - 0.05 * cosWave * share;
+        r.y += (isHead ? glanceYaw : glanceYaw * 0.45) * share;
+      }
+      if (ear) {
+        r.x += 0.28;
+        r.z += s * -0.14;
+      }
+      if (leg && !foot) {
+        // Coordinated rotary gallop/bound: paired forelegs offset from paired hindlegs
+        const legPhase = phi + (front ? 0 : PI) + (s > 0 ? 0.38 : 0);
+        const legSwing = sin(legPhase);
+        const legFlex = 0.5 + 0.5 * sin(legPhase + 0.6);
+        const stotTuck = isStotting ? (front ? -0.35 : 0.32) * c2Arc : 0;
+        applyLegPitchSafe(b, d, front, strideAmp * legSwing + stotTuck, (0.28 + 0.34 * legFlex));
+      } else if (foot) {
+        r.x += -0.18 * wave;
+      }
+      if (tail) {
+        r.x += isRout ? -0.24 : 0.12 + 0.08 * cosWave;
+        r.y += 0.18 * sin(phi - seg * 0.55);
+      }
+      break;
+    }
+
+    case 'biped': {
+      const leanPitch = isCower ? 0.22 : isRout ? 0.18 : 0.14;
+      if (body) {
+        p.y += 0.045 * H * c2Bounce - 0.02 * H;
+        r.x += leanPitch + 0.04 * cosWave;
+        r.y += 0.09 * wave;
+        r.z += 0.04 * wave;
+      }
+      if (torso) {
+        r.x += (isCower ? 0.14 : 0.08) + 0.04 * cosWave;
+        r.y += -0.10 * wave;
+        r.z += -0.03 * wave;
+      }
+      if (neck) {
+        r.x += (isCower ? 0.16 : -0.06) * share;
+        r.y += (isHead ? glanceYaw : glanceYaw * 0.4) * share;
+      }
+      if (leg && !foot) {
+        const legPhase = phi + (s < 0 ? 0 : PI);
+        const swing = sin(legPhase);
+        const lift = Math.max(0, -swing);
+        applyLegPitchSafe(b, d, false, 0.58 * swing, 0.22 + 0.62 * lift);
+      } else if (foot) {
+        const legPhase = phi + (s < 0 ? 0 : PI);
+        r.x += -0.16 * sin(legPhase);
+      }
+      if (arm) {
+        // Opposite-phase rhythmic running arm pump, forearm strictly <= 0
+        const armPhase = phi + (s < 0 ? PI : 0);
+        const pump = sin(armPhase);
+        const baseRaise = isCower ? -0.52 : -0.28;
+        applyArmSafe(b, baseRaise + 0.56 * pump, s * 0.08 * pump, s * (isCower ? 0.18 : 0.10), 0.72 + 0.22 * (0.5 + 0.5 * pump));
+      }
+      if (tail) {
+        r.x += 0.10;
+        r.y += 0.16 * sin(phi - seg * 0.5);
+      }
+      break;
+    }
+
+    case 'avian': {
+      const bank = 0.07 * sin(phi * 0.5);
+      if (body) {
+        p.y += 0.07 * H * c2Arc + 0.04 * H;
+        r.x += 0.14 + 0.05 * cosWave;
+        r.y += 0.04 * sin(phi * 0.5);
+        r.z += bank;
+      }
+      if (torso) {
+        r.x += 0.06;
+      }
+      if (neck) {
+        r.x += -0.14 * share;
+        r.y += (isHead ? glanceYaw * 0.85 : glanceYaw * 0.35) * share;
+      }
+      if (wing) {
+        const j = b.fold ?? 0;
+        const flap = sin(phi - j * 0.42);
+        const stroke = [0.68, 0.32, 0.26, 0.16][j] ?? 0.35;
+        r.y = s * (j === 0 ? 0.06 : 0);
+        r.z = s * ((j === 0 ? 0.24 : -0.05) + stroke * flap);
+        r.x = j === 0 ? 0.08 * cos(phi) : 0;
+      }
+      if (leg && !foot) {
+        const legPhase = phi + (s < 0 ? 0 : PI);
+        const swing = sin(legPhase);
+        // Avian knee polarity is -X; tuck slightly back during wing-assisted flutter dash
+        applyLegPitchSafe(b, d, false, 0.24 + 0.34 * swing, 0.42 + 0.24 * Math.max(0, swing));
+      }
+      if (tail) {
+        r.x += -0.10 + 0.06 * cosWave;
+        r.y += 0.08 * sin(phi * 0.5);
+      }
+      break;
+    }
+
+    case 'hopper': {
+      // C2 smooth periodic bounding hop bursts (frogs, toads, rabbits, hares, kangaroos), ZERO torso scale bloat!
+      const cosHalf = cos(PI * u);
+      const crouch = cosHalf * cosHalf;
+      const launch = c2Arc;
+      if (body) {
+        p.y += 0.18 * H * launch - Math.min(0.03, 0.04 * H) * crouch;
+        p.z += 0.08 * L * sin(phi - 0.4);
+        r.x += -0.18 * launch + 0.12 * crouch;
+        r.y += 0.03 * sin(phi * 0.5);
+        r.z += 0.03 * sin(phi * 0.5);
+      }
+      if (torso) {
+        r.x += -0.10 * launch + 0.08 * crouch;
+      }
+      if (neck) {
+        r.x += (0.10 * launch - 0.08 * crouch) * share;
+        r.y += (isHead ? glanceYaw * 0.65 : 0) * share;
+      }
+      if (leg && !foot) {
+        if (front) {
+          // Forelegs reach forward to catch landing, tuck cleanly in mid-flight
+          applyLegPitchSafe(b, d, true, -0.36 * launch + 0.18 * crouch, 0.22 + 0.36 * crouch);
+        } else {
+          // Hind legs extend strongly on spring launch, coil smoothly on landing absorption
+          applyLegPitchSafe(b, d, false, 0.42 * launch - 0.32 * crouch, 0.18 + 0.52 * crouch);
+        }
+      } else if (foot) {
+        r.x += front ? -0.18 * launch : 0.24 * launch;
+      }
+      if (tail) {
+        r.x += 0.16 * launch;
+      }
+      break;
+    }
+
+    case 'arachnid': {
+      // Ultra-stable low carapace + smooth tripod alternating scurry (roll <= 0.06, yaw <= 0.08)
+      if (body) {
+        p.y += 0.015 * H * c2Bounce;
+        r.x += 0.05;
+        r.y += 0.05 * wave;
+        r.z += 0.04 * wave;
+      }
+      if (torso) {
+        r.y += -0.04 * wave;
+        r.z += -0.02 * wave;
+      }
+      if (neck) {
+        r.y += 0.10 * sin(TAU * 0.35 * t) * share;
+      }
+      if (leg && !foot) {
+        const tripod = ((seg + (s < 0 ? 0 : 1)) % 2 === 0) ? 0 : PI;
+        const scurry = sin(phi + tripod);
+        const lift = 0.5 + 0.5 * sin(phi + tripod);
+        if (b.lower) {
+          r.x = Math.max(0, r.x + 0.24 * lift);
+        } else {
+          r.y += s * 0.26 * scurry;
+          r.z += s * (0.14 + 0.20 * lift);
+        }
+      }
+      if (arm) {
+        applyArmSafe(b, -0.22, s * 0.14 * wave, s * 0.16, 0.38);
+      }
+      if (tail) {
+        r.x += -0.08;
+        r.y += 0.10 * sin(phi - seg * 0.45);
+      }
+      break;
+    }
+
+    case 'serpent': {
+      // Smooth traveling lateral S-wave slither propagating monotonically down spine/tail
+      if (body) {
+        r.y += 0.10 * sin(phi);
+        r.z += 0.03 * cosWave;
+      }
+      if (torso) {
+        r.y += 0.14 * sin(phi - 0.5);
+      }
+      if (neck) {
+        r.x += -0.08 * share;
+        r.y += -0.10 * sin(phi + 0.3) * share;
+      }
+      if (role === 'spine' || tail) {
+        const lag = (seg + 1) * 0.65;
+        r.y += 0.38 * sin(phi - lag);
+        r.z += 0.04 * cos(phi - lag);
+      }
+      break;
+    }
+
+    case 'aquatic': {
+      // Smooth rhythmic caudal tail-beat escape dart with pectoral stabilization
+      if (body) {
+        p.y += 0.02 * H * sin(phi * 0.5);
+        r.x += 0.04 * cosWave;
+        r.y += 0.08 * wave;
+        r.z += 0.05 * wave;
+      }
+      if (torso) {
+        r.y += 0.12 * sin(phi - 0.45);
+      }
+      if (tail || role === 'spine') {
+        const lag = (seg + 1) * 0.72;
+        r.y += 0.36 * sin(phi - lag);
+        r.z += 0.06 * sin(phi - lag);
+      }
+      if (fin) {
+        r.z += s * (0.18 + 0.14 * cosWave);
+      }
+      break;
+    }
+
+    case 'slime': {
+      // Q-elastic rapid escape hops (ONLY clade allowed elastic body scale!)
+      const sy = 1 - 0.16 * (1 - c2Arc) + 0.22 * c2Arc;
+      const spread = 1 / Math.sqrt(Math.max(0.5, sy));
+      if (body) {
+        p.y += 0.18 * H * c2Arc;
+        r.x += 0.12 * c2Arc - 0.04 * (1 - c2Arc);
+        r.z += 0.04 * sin(phi * 0.5);
+        setJointScale(joint, spread, sy, spread);
+      }
+      break;
+    }
+
+    case 'multi_limb': {
+      // Smooth metachronal traveling wave along limbs with level body
+      if (body) {
+        p.y += 0.015 * H * c2Bounce;
+        r.y += 0.05 * wave;
+        r.z += 0.03 * wave;
+      }
+      if (leg && !foot) {
+        const metaPhase = phi - seg * 0.55 + (s < 0 ? 0 : PI * 0.5);
+        const lift = 0.5 + 0.5 * sin(metaPhase);
+        if (b.lower) r.x = Math.max(0, r.x + 0.22 * lift);
+        else {
+          r.y += s * 0.24 * cos(metaPhase);
+          r.z += s * (0.12 + 0.18 * lift);
+        }
+      }
+      if (tail || role === 'spine') {
+        r.y += 0.18 * sin(phi - (seg + 1) * 0.5);
+      }
+      break;
+    }
+
+    case 'treant_golem': {
+      // Weighty lumbering retreat (~1.18 Hz), heavy arm counter-swing, zero light jitter
+      if (body) {
+        p.y += 0.025 * H * c2Bounce - 0.018 * H;
+        r.x += 0.10 + 0.04 * cosWave;
+        r.y += 0.08 * wave;
+        r.z += 0.05 * wave;
+      }
+      if (torso) {
+        r.x += 0.08 + 0.04 * cosWave;
+        r.y += -0.09 * wave;
+        r.z += -0.04 * wave;
+      }
+      if (neck) {
+        r.y += (isHead ? glanceYaw * 0.75 : glanceYaw * 0.3) * share;
+      }
+      if (leg && !foot) {
+        const legPhase = phi + (s < 0 ? 0 : PI);
+        const swing = sin(legPhase);
+        applyLegPitchSafe(b, d, false, 0.42 * swing, 0.20 + 0.38 * Math.max(0, -swing));
+      }
+      if (arm) {
+        const armPhase = phi + (s < 0 ? PI : 0);
+        const swing = sin(armPhase);
+        applyArmSafe(b, -0.18 + 0.42 * swing, 0, s * 0.12, 0.48 + 0.18 * (0.5 + 0.5 * swing));
+      }
+      break;
+    }
+
+    default:
+      break;
+  }
+
+  if (body) {
+    if (p.y - pivotY < -0.14 * H) p.y = pivotY - 0.14 * H;
+    if (d?.archetype === 'serpentine' && d.rooted === true && joint.pivotLocal) {
+      p.x = joint.pivotLocal.x;
+      p.y = joint.pivotLocal.y;
+      p.z = joint.pivotLocal.z;
+    }
+  }
+  return true;
+}
+
+/**
+ * Amphibian vocal-sac inflation & jaw-open extending tongue-lash anatomical pose evaluator.
+ * - NEVER scales torso/pelvis/root on any amphibian (strictly scale = 1,1,1).
+ * - Always hides `tongue` (`scale = 0.001`) on every non-tongue clip and outside `u in [0.18, 0.78]`.
+ * - Gracefully skips missing `vocal_sac` / `tongue` bones on mounts (still drives clean jaw/head/torso).
+ */
+export function applyAmphibianAnatomyPose(clip, b, d, elapsed, dims, isAmphibian = true, cycleDur = null) {
+  if (!b?.joint || b.joint.name === 'root') return false;
+  const { joint, role } = b;
+  const name = joint.name || '';
+  const r = joint.rotation;
+  const p = joint.position;
+  const H = dims?.heightM ?? 0.35;
+  const L = dims?.lengthM ?? 0.40;
+  const share = b.share ?? 1;
+  const isVocalBone = role === 'vocal_sac' || VOCAL_SAC_BONE_RE.test(name);
+  const isTongueBone = role === 'tongue' || TONGUE_BONE_RE.test(name);
+  const isJawBone = role === 'jaw' || name === 'jaw';
+  const isHeadBone = role === 'head' || name === 'head';
+  const isTorsoBone = (role === 'torso' || role === 'chest' || name === 'torso' || name === 'chest');
+  const isBodyMain = Boolean(b.main);
+
+  const isTongueAction =
+    isTongueLashClip(clip) ||
+    (clip === 'attack' && (d?.attackStyle === 'tongue_snap' || isAmphibian));
+  const dur = cycleDur ?? (isTongueLashClip(clip) ? 1.0 : Math.max(0.28, (d?.windup ?? 0.22) + (d?.strike ?? 0.11) + (d?.recovery ?? 0.26)));
+
+  // 1. Tongue bone invariant (retracted 0.001 unless actively shooting/holding/retracting in [0.18, 0.78])
+  if (isTongueBone) {
+    if (isTongueAction) {
+      const tl = sampleTongueLashPhase(elapsed, dur);
+      setJointScale(joint, tl.tongueScale.x, tl.tongueScale.y, tl.tongueScale.z);
+      r.x = 0;
+      r.y = 0;
+      r.z = 0;
+    } else {
+      setJointScale(joint, 0.001, 0.001, 0.001);
+      r.x = 0;
+      r.y = 0;
+      r.z = 0;
+    }
+    return true;
+  }
+
+  // 2. Vocal-sac inflation (croak/bellow/intimidate/amphibian roar & special, calm idle breathing, or post-lash swallow)
+  const vocal = sampleAmphibianVocalEnvelope(clip, elapsed, isAmphibian);
+  let puff = vocal.puff;
+  let tonguePhase = null;
+  if (isTongueAction) {
+    tonguePhase = sampleTongueLashPhase(elapsed, dur);
+    puff = Math.max(puff, tonguePhase.vocalSwallow);
+  }
+
+  if (isVocalBone) {
+    const pv = joint.pivotLocal;
+    if (puff > 1e-4) {
+      setJointScale(joint, 1 + 0.58 * puff, 1 + 0.52 * puff, 1 + 0.52 * puff);
+      if (pv) {
+        p.x = pv.x;
+        p.y = pv.y - 0.08 * H * puff;
+        p.z = pv.z + 0.04 * H * puff;
+      }
+    } else {
+      setJointScale(joint, 1, 1, 1);
+      if (pv) {
+        p.x = pv.x;
+        p.y = pv.y;
+        p.z = pv.z;
+      }
+    }
+    return true;
+  }
+
+  // 3. Complementary croak / bellow / intimidate body/head/jaw pose (even on mounts lacking vocal_sac bones!)
+  if (vocal.active && isAmphibian) {
+    if (isTorsoBone && !isBodyMain) {
+      r.x -= 0.14 * puff;
+    } else if (isBodyMain) {
+      r.x -= 0.10 * puff;
+    }
+    if (isHeadBone) {
+      r.x -= 0.18 * puff * share;
+    }
+    if (isJawBone && vocal.mouthClosed) {
+      r.x = 0;
+    }
+    return true;
+  }
+
+  // 4. Complementary tongue-lash jaw opening (ensuring wide open jaw on both fitted and unfitted frogs/toads)
+  if (isTongueAction && isAmphibian && tonguePhase) {
+    if (isJawBone) {
+      const limMax = joint.limits?.rx?.[1] ?? 0.72;
+      const openTarget = Math.min(limMax, 0.74) * tonguePhase.jawOpen;
+      r.x = clampVal(openTarget, joint.limits?.rx?.[0] ?? 0, limMax);
+      return true;
+    }
+    if (isTongueLashClip(clip)) {
+      const { coil, shoot, hold, retract } = tonguePhase;
+      const lunge = Math.max(shoot, hold * (1 + 0.12 * sin(PI * (tonguePhase.u - 0.36) / 0.20)), (1 - retract) * (retract > 0 ? 0.65 : 0));
+      if (isBodyMain) {
+        const pvY = joint.pivotLocal?.y ?? 0;
+        p.y = Math.max(pvY - 0.12 * H, p.y - 0.07 * H * coil - 0.03 * H * lunge);
+        p.z += -0.04 * L * coil + 0.18 * L * lunge;
+        r.x += 0.12 * coil - 0.08 * lunge;
+      }
+      if (isTorsoBone && !isBodyMain) {
+        r.x += 0.14 * coil + 0.06 * lunge;
+      }
+      if (isHeadBone || role === 'neck') {
+        r.x += (-0.12 * coil + 0.10 * lunge) * share;
+      }
+      if (isLegLikeBone(b) && !isFootLikeBone(b)) {
+        const front = isFrontLimb(b, d);
+        applyLegPitchSafe(b, d, front, front ? (-0.18 * coil + 0.14 * lunge) : (0.28 * coil - 0.20 * lunge), 0.26 * (coil + lunge));
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function applyAttackStyle(style, b, d, load, f, dims, elapsed = 0, cycleDur = null) {
+  const { joint, role, side: s, segment: seg } = b;
   const r = joint.rotation, p = joint.position;
   const body = b.main;
   const neck = role === 'neck' || role === 'head';
-  const tail = role === 'tail' || role === 'segment';
-  const arm = role === 'arm';
+  const isHead = role === 'head' || joint.name === 'head';
+  const tail = role === 'tail' || role === 'segment' || role === 'abdomen';
+  const arm = role === 'arm' || role === 'pincer' || role === 'claw';
   const leg = role === 'leg';
   const wing = role === 'wing';
+  const ear = role === 'ear';
   const front = isFrontLimb(b, d);
   const share = b.share ?? 1;
   const H = dims.heightM;
   const L = dims.lengthM;
   const lungeL = dims.lungeRefM ?? L;
   const kin = ATTACK_STYLES[style] ?? ATTACK_STYLES.nimble_stab;
+  const sub = d?.subClade ?? '';
 
   switch (style) {
     case 'antler_gore':
-      if (body) { p.z += kin.lungeFrac * L * f - 0.09 * L * load; p.y -= 0.06 * H * load; r.x += 0.18 * load + 0.12 * f; r.y += -0.22 * load + 0.36 * f; }
-      if (b.body && !body) { r.x += 0.14 * load; r.y += -0.18 * load + 0.30 * f; }
-      if (neck) { r.x += (0.55 * load - 0.65 * f) * share; r.y += (-0.45 * load + 0.72 * f) * share; r.z += -0.24 * f * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.26 * load + 0.18 * f : 0.18 * load - 0.22 * f); }
-      if (tail) { r.y += 0.38 * f; r.x += 0.22 * f; }
+      // Antlered deer/elk/stag: lower head then sweep wide laterally in an antler-hook arc + forehoof stomp
+      if (body) { p.z += kin.lungeFrac * L * f - 0.09 * L * load; p.y -= 0.06 * H * load; r.x += 0.20 * load + 0.12 * f; r.y += -0.26 * load + 0.40 * f; }
+      if (b.body && !body) { r.x += 0.16 * load; r.y += -0.22 * load + 0.34 * f; }
+      if (neck) { r.x += (0.60 * load - 0.68 * f) * share; r.y += (-0.52 * load + 0.78 * f) * share; r.z += -0.28 * f * share; }
+      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.34 * load + 0.24 * f : 0.20 * load - 0.24 * f, front ? 0.32 * load : 0.18 * f); }
+      if (tail) { r.y += 0.42 * f; r.x += 0.24 * f; }
       break;
     case 'horn_butt':
-      if (body) { p.z += kin.lungeFrac * L * f - 0.10 * L * load; p.y -= kin.dropFrac * H * load; r.x += 0.26 * load + 0.22 * f; }
-      if (b.body && !body) { r.x += 0.22 * load + 0.16 * f; }
-      if (neck) { r.x += (0.68 * load + 0.20 * f) * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.25 * load + 0.20 * f : 0.22 * load - 0.14 * f); }
-      if (tail) { r.x -= 0.25 * load; }
+      // Horned/armored chargers: drop head so horns aim straight forward + hard hind-leg ram impact
+      if (body) { p.z += kin.lungeFrac * L * f - 0.11 * L * load; p.y -= kin.dropFrac * H * load; r.x += 0.28 * load + 0.24 * f; }
+      if (b.body && !body) { r.x += 0.24 * load + 0.18 * f; }
+      if (neck) { r.x += (0.72 * load + 0.24 * f) * share; }
+      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.28 * load + 0.22 * f : 0.26 * load - 0.18 * f, 0.22 * (load + f)); }
+      if (tail) { r.x -= 0.26 * load; }
       break;
     case 'hoof_kick':
-      if (body) { p.z += -0.12 * L * load + kin.lungeFrac * L * f; p.y += 0.04 * H * f - 0.05 * H * load; r.x += 0.42 * load + 0.28 * f; }
-      if (neck) { r.x += (0.25 * load + 0.10 * f) * share; r.y += -0.30 * f * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? (-0.18 * load) : (-0.32 * load + 0.46 * f), front ? 0.08 * load : 0.36 * f); }
-      if (tail) { r.x += 0.45 * f; r.y += 0.35 * f; }
+      // Equids: crisp weight shift forward onto planted forelegs + neck dip -> powerful twin hind-leg buck kick
+      if (body) { p.z += -0.12 * L * load + kin.lungeFrac * L * f; p.y += 0.06 * H * f - 0.05 * H * load; r.x += 0.42 * load + 0.30 * f; }
+      if (b.body && !body) { r.x += 0.16 * load + 0.12 * f; }
+      if (neck) { r.x += (0.30 * load + 0.14 * f) * share; r.y += -0.26 * f * share; }
+      if (leg) {
+        applyLegPitchSafe(
+          b,
+          d,
+          front,
+          front ? (-0.20 * load) : (-0.30 * load + 0.58 * f),
+          front ? 0.10 * load : 0.42 * f,
+          front ? null : [-0.56, 0.72],
+        );
+      }
+      if (tail) { r.x += 0.48 * f; r.y += 0.34 * f; }
       break;
     case 'bear_maul':
-      if (body) { p.y += 0.12 * H * load - 0.04 * H * f; p.z += kin.lungeFrac * L * f - 0.08 * L * load; r.x += -0.52 * load + 0.35 * f; r.y += -0.42 * load + 0.64 * f; }
-      if (b.body && !body) { r.x += -0.24 * load + 0.20 * f; r.y += -0.28 * load + 0.42 * f; }
-      if (neck) { r.x += (-0.30 * load + 0.22 * f) * share; r.y += 0.28 * f * share; }
-      if ((arm || (leg && front))) {
-        if (b.lower && arm) r.x = Math.min(r.x, -0.35 * load - 0.18 * f);
-        else if (leg) applyLegPitchSafe(b, d, front, s < 0 ? -0.68 * load + 0.48 * f : -0.28 * load + 0.18 * f);
-        else r.x += (s < 0 ? -0.95 * load + 0.75 * f : -0.35 * load + 0.22 * f);
+      // Bears / owlbears / strigibears: dramatic upright rear-up (~ -0.98 rad combined) with high flared forepaws
+      // -> explosive forward lunge & wide sweeping diagonal forepaw claw swipe -> grounded heavy settle
+      if (body) {
+        p.y += 0.13 * H * load - 0.03 * H * f;
+        p.z += -0.12 * L * load + kin.lungeFrac * L * f;
+        r.x += -0.62 * load + 0.18 * f;
+        r.y += -0.20 * load + 0.34 * f;
+        r.z += -0.08 * load + 0.12 * f;
       }
-      if (tail) { r.y -= 0.25 * f; }
+      if (b.body && !body) {
+        r.x += -0.36 * load + 0.22 * f;
+        r.y += -0.32 * load + 0.48 * f;
+      }
+      if (neck) {
+        // Counter-pitch head forward to glare at target while roaring
+        r.x += (0.44 * load - 0.16 * f) * share;
+        r.y += (0.20 * load - 0.24 * f) * share;
+      }
+      if (leg) {
+        if (front) {
+          if (!b.lower) {
+            applyLegPitchSafe(b, d, true, s > 0 ? (-1.08 * load + 0.62 * f) : (-0.94 * load + 0.16 * f), null, [-1.25, 0.72]);
+            r.y += s > 0 ? (-0.30 * load + 0.54 * f) : (0.12 * load);
+            r.z += s > 0 ? (0.44 * load - 0.30 * f) : (-0.40 * load + 0.10 * f);
+          } else {
+            applyLegPitchSafe(b, d, true, 0, 0.60 * load + 0.22 * f);
+          }
+        } else {
+          // Hind pillars counter-pitch upright so hind paws stay planted at y=0
+          applyLegPitchSafe(b, d, false, 0.60 * load - 0.14 * f, 0.20 * load + 0.14 * f, [-0.56, 0.72]);
+        }
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.52 * load - 0.20 * f);
+        else {
+          r.x += s > 0 ? (-1.12 * load + 0.78 * f) : (-0.88 * load + 0.24 * f);
+          r.y += s > 0 ? (-0.28 * load + 0.56 * f) : (0.14 * load);
+          r.z += s * (0.44 * load - 0.22 * f);
+        }
+      }
+      if (tail) { r.y -= 0.26 * f; r.x += 0.20 * load; }
       break;
     case 'canid_lunge_bite':
-      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.10 * L * load; r.x += 0.14 * load - 0.18 * f; }
-      if (neck) { r.x += (-0.28 * load + 0.38 * f) * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? 0.24 * load - 0.38 * f : -0.24 * load + 0.28 * f, 0.24 * (load + f)); }
-      if (tail) { r.y += -0.35 * load + 0.50 * f; }
+      // Canines: low shoulder stalk crouch, pinned ears -> rapid forward lunge with snapping bite + side-to-side tug
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.11 * L * load; r.x += 0.16 * load - 0.18 * f; }
+      if (b.body && !body) { r.x += 0.18 * load - 0.14 * f; }
+      if (neck) {
+        const tug = isHead ? 0.24 * sin(PI * 2 * f) * f : 0;
+        r.x += (-0.30 * load + 0.42 * f) * share;
+        r.y += tug * share;
+      }
+      if (ear) { r.x += 0.38 * load + 0.22 * f; r.z += s * -0.18 * load; }
+      if (leg) { applyLegPitchSafe(b, d, front, front ? 0.26 * load - 0.40 * f : -0.26 * load + 0.30 * f, 0.26 * (load + f)); }
+      if (tail) { r.y += -0.38 * load + 0.52 * f; }
       break;
     case 'feline_pounce_rake':
-      if (body) { p.y += 0.24 * H * f - kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.11 * L * load; r.x += 0.22 * load - 0.28 * f; }
-      if (neck) { r.x += (-0.22 * load + 0.12 * f) * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.52 * load + 0.42 * f : 0.30 * load - 0.44 * f, 0.32 * (load + f)); }
-      if (tail) { r.y += 0.65 * load - 0.80 * f; r.x += 0.32 * f; }
+      // Felines: deep low crouch coil + arched spine + twitching tail -> explosive spring pounce + twin forepaw rake
+      if (body) { p.y += 0.24 * H * f - kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.12 * L * load; r.x += 0.24 * load - 0.30 * f; }
+      if (b.body && !body) { r.x += 0.22 * load - 0.24 * f; }
+      if (neck) { r.x += (-0.24 * load + 0.14 * f) * share; }
+      if (leg) {
+        applyLegPitchSafe(b, d, front, front ? -0.58 * load + 0.46 * f : 0.34 * load - 0.48 * f, 0.34 * (load + f));
+        if (front && !b.lower) r.z += s * (0.20 * load - 0.24 * f);
+      }
+      if (tail) { r.y += 0.68 * load - 0.82 * f; r.x += 0.34 * f; }
       break;
     case 'tusk_gore':
-      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.08 * L * load; r.x += 0.28 * load - 0.22 * f; r.y += 0.32 * load - 0.54 * f; r.z += 0.22 * f; }
-      if (neck) { r.x += (0.58 * load - 0.64 * f) * share; r.y += (0.36 * load - 0.68 * f) * share; r.z += 0.30 * f * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? 0.24 * load - 0.34 * f : -0.20 * load + 0.28 * f); }
-      if (tail) { r.y -= 0.48 * f; }
+      // Boars: low snout dig -> explosive upward-diagonal tusk slash
+      if (body) { p.y -= kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f - 0.09 * L * load; r.x += 0.30 * load - 0.24 * f; r.y += 0.32 * load - 0.56 * f; r.z += 0.22 * f; }
+      if (b.body && !body) { r.x += 0.22 * load - 0.20 * f; }
+      if (neck) { r.x += (0.62 * load - 0.72 * f) * share; r.y += (0.38 * load - 0.70 * f) * share; r.z += 0.32 * f * share; }
+      if (leg) { applyLegPitchSafe(b, d, front, front ? 0.26 * load - 0.36 * f : -0.22 * load + 0.30 * f); }
+      if (tail) { r.y -= 0.50 * f; }
       break;
     case 'beak_peck_spur':
-      if (body) { p.z += kin.lungeFrac * L * f - 0.06 * L * load; p.y -= kin.dropFrac * H * load; r.x += -0.14 * load + 0.32 * f; }
-      if (neck) { r.x += (-0.22 * load + 0.85 * f) * share; }
-      if (wing) { r.z += s * (0.45 * f); }
-      if (leg) { applyLegPitchSafe(b, d, front, -0.26 * load + 0.30 * f, 0.22 * (load + f)); }
-      if (tail) { r.x -= 0.40 * f; }
+      if (body) { p.z += kin.lungeFrac * L * f - 0.06 * L * load; p.y -= kin.dropFrac * H * load; r.x += -0.16 * load + 0.34 * f; }
+      if (neck) { r.x += (-0.26 * load + 0.88 * f) * share; }
+      if (wing) { r.z += s * (0.50 * f + 0.22 * load); }
+      if (leg) { applyLegPitchSafe(b, d, front, -0.28 * load + 0.32 * f, 0.24 * (load + f)); }
+      if (tail) { r.x -= 0.42 * f; }
       break;
     case 'raptor_talon_dive': {
-      // Large 4-legged bosses (e.g. Chimera Lord) perform a grounded lunging talon strike rather than airborne vaulting.
+      // Drakes/dragons: neck rears high + wings flare wide -> forward breath/roar thrust
+      // Raptors/gryphons/bats: high symmetrical wing flare -> diving swoop with talons thrusting forward + downstroke buffet
+      const isDrake = sub === 'drake';
       const isHeavyBoss = H > 1.8;
+      if (isDrake) {
+        if (body) {
+          p.y += Math.min(0.14, 0.06 * H) * load;
+          p.z += Math.min(0.36, 0.24 * L) * f - 0.08 * L * load;
+          r.x += -0.26 * load + 0.22 * f;
+        }
+        if (b.body && !body) { r.x += -0.28 * load + 0.30 * f; }
+        if (neck) { r.x += (-0.48 * load + 0.40 * f) * share; }
+        if (wing) { r.z += s * (0.92 * load + 0.35 * f); }
+        if (leg) { applyLegPitchSafe(b, d, front, front ? -0.32 * load + 0.22 * f : 0.16 * load - 0.12 * f, 0.22 * (load + f)); }
+        if (tail) { r.x += 0.36 * f; r.y += 0.28 * f; }
+        break;
+      }
       const liftY = isHeavyBoss ? Math.min(0.14, 0.045 * H) * load - Math.min(0.06, 0.02 * H) * f : (0.24 * H * load + 0.14 * H * f);
-      if (body) { p.y += liftY; p.z += Math.min(0.45, kin.lungeFrac * L) * f; r.x += isHeavyBoss ? (-0.16 * load + 0.18 * f) : (0.22 * load - 0.42 * f); }
+      if (body) { p.y += liftY; p.z += Math.min(0.45, kin.lungeFrac * L) * f; r.x += isHeavyBoss ? (-0.16 * load + 0.18 * f) : (0.22 * load - 0.44 * f); }
       if (b.body && !body) { r.x += -0.24 * load + 0.30 * f; }
-      if (neck) { r.x += (0.28 * load + 0.22 * f) * share; }
-      if (wing) { r.z += s * (0.85 * load - 0.90 * f); }
+      if (neck) { r.x += (0.28 * load + 0.26 * f) * share; }
+      if (wing) { r.z += s * (0.92 * load - 0.95 * f); }
       if (leg) {
         if (isHeavyBoss) {
           applyLegPitchSafe(b, d, front, front ? -0.34 * load + 0.24 * f : 0.14 * load - 0.12 * f, 0.20 * (load + f));
         } else {
-          applyLegPitchSafe(b, d, front, 0.22 * load - 0.62 * f, 0.42 * (load + f));
+          applyLegPitchSafe(b, d, front, 0.22 * load - 0.68 * f, 0.44 * (load + f));
         }
       }
-      if (tail) { r.x += 0.52 * f; }
+      if (tail) { r.x += 0.54 * f; }
       break;
     }
-    case 'spider_fang_stab':
-      // Keep spider pelvis low and grounded; lift front legs UPWARD (s * rz >= 0) so tarsi never jab underground!
-      if (body) { p.y += Math.min(0.05, 0.06 * H) * load - Math.min(0.03, 0.04 * H) * f; p.z += -0.08 * L * load + Math.min(0.28, kin.lungeFrac * L) * f; r.x += -0.18 * load + 0.20 * f; r.y += 0.24 * load - 0.30 * f; }
-      if (b.body && !body) { r.x += -0.26 * load + 0.34 * f; r.y += 0.28 * load - 0.36 * f; }
-      if (neck) { r.x += (-0.28 * load + 0.58 * f) * share; r.y += (0.30 * load - 0.38 * f) * share; }
+    case 'spider_fang_stab': {
+      // Sub-clade differentiation: Spider threat-rear strike, Scorpion overhead stinger whip,
+      // Crab armored sideways pincer clamp, Beetle low 6-leg brace & upward horn scoop/toss!
+      if (sub === 'scorpion') {
+        if (body) { p.z += -0.06 * L * load + Math.min(0.24, 0.22 * L) * f; r.x += -0.14 * load + 0.18 * f; }
+        if (b.body && !body) { r.x += -0.18 * load + 0.24 * f; }
+        if (arm) {
+          if (b.lower) r.x = Math.min(r.x, -0.42 * load - 0.22 * f);
+          else { r.x += -0.40 * load + 0.30 * f; r.y += s * (0.48 * load - 0.62 * f); }
+        }
+        if (tail) {
+          // Segmented tail stays arched upright during coil, then whips stinger fiercely OVERHEAD forward over prosoma
+          r.x += (-0.18 * load + 0.98 * f) * (0.58 + 0.24 * seg);
+        }
+        if (leg) {
+          if (b.lower) r.x = Math.max(0, r.x + 0.20 * load);
+          else r.z += s * (0.14 * load);
+        }
+        break;
+      }
+      if (sub === 'crab') {
+        if (body) { p.z += Math.min(0.22, 0.20 * L) * f; r.y += -0.24 * load + 0.38 * f; r.z += 0.10 * load - 0.08 * f; }
+        if (arm) {
+          if (b.lower) r.x = Math.min(r.x, -0.48 * load - 0.20 * f);
+          else { r.x += (s > 0 ? -0.64 * load + 0.46 * f : -0.32 * load); r.y += s * (0.42 * load - 0.64 * f); }
+        }
+        if (leg) {
+          if (b.lower) r.x = Math.max(0, r.x + 0.18 * load);
+          else r.z += s * (0.18 * load + 0.10 * f);
+        }
+        break;
+      }
+      if (sub === 'beetle') {
+        if (body) { p.y -= Math.min(0.05, 0.06 * H) * load; p.z += Math.min(0.26, 0.24 * L) * f - 0.06 * L * load; r.x += 0.24 * load - 0.26 * f; }
+        if (b.body && !body) { r.x += 0.28 * load - 0.42 * f; }
+        if (neck) { r.x += (0.46 * load - 0.68 * f) * share; }
+        if (leg) {
+          if (b.lower) r.x = Math.max(0, r.x + 0.26 * load);
+          else r.z += s * (0.16 * load);
+        }
+        break;
+      }
+      // Spider: rear legs stay grounded while front 2 legs rear dramatically high & wide -> downward fang/foreleg strike
+      if (body) { p.y += Math.min(0.05, 0.06 * H) * load - Math.min(0.03, 0.04 * H) * f; p.z += -0.08 * L * load + Math.min(0.28, kin.lungeFrac * L) * f; r.x += -0.20 * load + 0.22 * f; r.y += 0.24 * load - 0.30 * f; }
+      if (b.body && !body) { r.x += -0.30 * load + 0.36 * f; r.y += 0.28 * load - 0.36 * f; }
+      if (neck) { r.x += (-0.30 * load + 0.60 * f) * share; r.y += (0.30 * load - 0.38 * f) * share; }
       if (leg) {
         if (b.lower) {
-          r.x = Math.max(0, r.x + (front ? 0.38 * load + 0.18 * f : 0.14 * load));
+          r.x = Math.max(0, r.x + (front ? 0.42 * load + 0.20 * f : 0.14 * load));
         } else {
-          r.y += s * (front ? (0.28 * load - 0.34 * f) : (-0.12 * load + 0.14 * f));
-          r.z += s * (front ? (0.42 * load + 0.20 * f) : (0.08 * load));
+          r.y += s * (front ? (0.32 * load - 0.38 * f) : (-0.10 * load + 0.12 * f));
+          r.z += s * (front ? (0.56 * load + 0.18 * f) : (0.08 * load));
         }
       }
       if (tail) { r.x += -0.24 * load + 0.18 * f; r.y -= 0.32 * f; }
       break;
-    case 'tongue_snap':
-      if (body) { p.y -= kin.dropFrac * H * load; p.z += 0.14 * L * f; r.x += -0.22 * load + 0.16 * f; }
-      if (neck) { r.x += (-0.45 * load + 0.52 * f) * share; }
-      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.18 * load + 0.12 * f : 0.28 * load - 0.22 * f); }
+    }
+    case 'tongue_snap': {
+      // Authentic 5-phase frog/toad aim coil -> wide jaw + explosive tongue shoot -> sticky hold -> snap-back -> swallow
+      const dur = cycleDur ?? Math.max(0.28, (d?.windup ?? 0.22) + (d?.strike ?? 0.11) + (d?.recovery ?? 0.26));
+      const tl = sampleTongueLashPhase(elapsed, dur);
+      const lunge = Math.max(tl.shoot, tl.hold, (1 - tl.retract) * (tl.retract > 0 ? 0.65 : 0));
+      if (body) {
+        p.y -= kin.dropFrac * H * (0.85 * tl.coil + 0.35 * lunge);
+        p.z += -0.04 * L * tl.coil + 0.18 * L * lunge;
+        r.x += 0.14 * tl.coil - 0.08 * lunge;
+      }
+      if (b.body && !body) { r.x += 0.12 * tl.coil + 0.05 * lunge; }
+      if (neck) { r.x += (-0.14 * tl.coil + 0.10 * lunge) * share; }
+      if (leg) { applyLegPitchSafe(b, d, front, front ? -0.18 * tl.coil + 0.14 * lunge : 0.30 * tl.coil - 0.22 * lunge, 0.24 * (tl.coil + lunge)); }
       break;
+    }
     case 'slime_body_slam':
       if (body) { p.y += 0.26 * H * f - kin.dropFrac * H * load; p.z += kin.lungeFrac * L * f; r.x += -0.40 * load + 0.62 * f; }
       break;
     case 'tail_whip':
+      if (sub === 'serpent' || d?.archetype === 'serpentine') {
+        // Serpents/wyrms: tight S-coil lateral pullback with raised hood -> lightning-fast straight fang strike (+Z)
+        if (body) { p.z += -0.08 * L * load + 0.34 * L * f; r.x += -0.18 * load + 0.14 * f; r.y += 0.42 * load - 0.36 * f; }
+        if (b.body && !body) { r.x += -0.22 * load + 0.18 * f; r.y += -0.46 * load + 0.38 * f; }
+        if (neck) { r.x += (-0.36 * load + 0.34 * f) * share; r.y += (-0.28 * load + 0.24 * f) * share; }
+        if (tail || role === 'spine') {
+          const coilWave = sin((seg + 1) * 1.15);
+          r.y += coilWave * 0.72 * load - coilWave * 0.56 * f;
+        }
+        break;
+      }
       if (body) { p.z += kin.lungeFrac * L * f; r.y += 0.58 * load - 0.82 * f; r.z += -0.18 * f; }
       if (neck) { r.y += (-0.35 * load + 0.45 * f) * share; }
       if (tail) { r.y += (0.95 * load - 1.35 * f) * (b.sweepShare ?? 1); }
       break;
     case 'club_overhead':
-      // Keep pelvis upright and grounded; route dramatic overhead heave/slam pitch onto torso, neck, arms & flexed knees!
+      // Treants / golems / giants / ogres / trolls: massive telegraphed overhead raise -> seismic slam
       if (body) { p.y += Math.min(0.045, 0.02 * H) * load - Math.min(0.09, 0.04 * H) * f; p.z += Math.min(0.28, kin.lungeFrac * lungeL) * f - 0.05 * lungeL * load; r.x += -0.14 * load + 0.18 * f; }
-      if (b.body && !body) { r.x += -0.36 * load + 0.48 * f; }
-      if (neck) { r.x += (-0.28 * load + 0.36 * f) * share; }
+      if (b.body && !body) { r.x += -0.40 * load + 0.52 * f; }
+      if (neck) { r.x += (-0.30 * load + 0.38 * f) * share; }
       if (arm) {
-        if (b.lower) r.x = Math.min(r.x, -0.45 * load - 0.15 * f);
-        else r.x += -1.45 * load + 0.95 * f;
+        if (b.lower) r.x = Math.min(r.x, -0.46 * load - 0.16 * f);
+        else r.x += -1.50 * load + 1.02 * f;
       }
-      if (leg) { applyLegPitchSafe(b, d, front, -0.18 * load + 0.22 * f, 0.30 * (load + f)); }
+      if (leg) { applyLegPitchSafe(b, d, front, -0.18 * load + 0.22 * f, 0.32 * (load + f)); }
       break;
     case 'shield_bash':
-      // Keep pelvis grounded with minimal roll so armed skeletons/wardens never tilt rigidly sideways on straight knees.
       if (body) { p.y -= Math.min(0.08, kin.dropFrac * H) * load; p.z += Math.min(0.28, kin.lungeFrac * lungeL) * f - 0.05 * lungeL * load; r.y += -0.22 * load + 0.28 * f; r.z -= 0.06 * f; }
       if (b.body && !body) { r.y += -0.42 * load + 0.56 * f; r.z -= 0.16 * f; }
       if (neck) { r.x += (0.24 * load + 0.16 * f) * share; r.y += 0.25 * load - 0.30 * f; }
@@ -2768,13 +3880,18 @@ function applyAttackStyle(style, b, d, load, f, dims) {
 
 /** One mutable sampler per driver. Poses never move the world entity or adjudicate hits. */
 export class ActionPose {
-  sample(key,elapsed,beat,dna,dims=null) {
+  sample(key,elapsed,beat,dna,dims=null,cycleDur=null) {
     this.key=key;
     this.elapsed=elapsed;
     this.beat=beat;
     this.dna=dna;
     this.dims=dims;
-    const hit=key==='attack'||key.startsWith('attack_');
+    this.cycleDur=cycleDur;
+    const isBearClip=isBearMaulClip(key);
+    const isTongueClip=isTongueLashClip(key);
+    const isFleeClip=isFleeActionClip(key);
+    const isVocalClip=isAmphibianVocalClip(key);
+    const hit=key==='attack'||key.startsWith('attack_')||isBearClip||isTongueClip;
     const t=elapsed-dna.windup;
     const strike=hit?smooth(t/dna.strike):0;
     this.load=hit?smooth(elapsed/dna.windup)*(1-strike):0;
@@ -2785,10 +3902,16 @@ export class ActionPose {
     this.air=key==='takeoff'?rise:key==='land'?1-rise:
       key==='fly_flap'||key==='fly_glide'||key==='fly'?1:key==='attack_wing_gust'?this.load+this.force:0;
     this.isSpeciesClip = isExtendedCreatureClip(key);
-    this.extended=hit||extended.has(key)||this.isSpeciesClip;
+    this.isFleeClip = isFleeClip;
+    this.isVocalClip = isVocalClip;
+    this.isTongueClip = isTongueClip;
+    this.isBearClip = isBearClip;
+    this.isRevampClip = isFleeClip || isVocalClip || isTongueClip || isBearClip;
+    this.extended=hit||extended.has(key)||this.isSpeciesClip||this.isRevampClip;
     this.gape=jawAngle(key,elapsed,1,0,dna);
     // S6: attack_charge uses 'run' base so running legs swing >= 35 deg instead of freezing in 'idle'.
-    return this.isSpeciesClip?'idle':this.chargeTravel?'run':this.travel?'walk':this.extended?'idle':key;
+    return (this.isSpeciesClip||this.isFleeClip||this.isVocalClip||this.isTongueClip||this.isBearClip)
+      ?'idle':this.chargeTravel?'run':this.travel?'walk':this.extended?'idle':key;
   }
 
   apply(b, dims=null) {
@@ -2807,6 +3930,42 @@ export class ActionPose {
         const limMax = joint.limits?.rx?.[1] ?? 0.72;
         const limMin = joint.limits?.rx?.[0] ?? 0;
         r.x = clampVal(0.018 + (limMax - 0.018) * this.gape, limMin, limMax);
+      }
+      return;
+    }
+
+    // Smooth anti-glitch 10-clade flee evaluator
+    if (this.isFleeClip) {
+      applySmoothFleePose(k, b, d, t, resolvedDims);
+      if (role === 'tongue' || TONGUE_BONE_RE.test(joint.name || '')) {
+        setJointScale(joint, 0.001, 0.001, 0.001);
+      }
+      return;
+    }
+
+    // Dedicated amphibian vocal-sac & tongue-lash clip handling
+    if (this.isVocalClip) {
+      const isAmph = isAmphibianDna(d);
+      applyAmphibianAnatomyPose(k, b, d, t, resolvedDims, isAmph, this.cycleDur);
+      if (!isAmph && role === 'jaw') {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.018 + (limMax - 0.018) * this.gape, 0, limMax);
+      } else if (!isAmph && neck) {
+        r.x -= 0.28 * b.share * sin(phase01(t, 1.45) * PI) ** 2;
+      }
+      return;
+    }
+
+    if (this.isTongueClip) {
+      applyAmphibianAnatomyPose(k, b, d, t, resolvedDims, true, this.cycleDur ?? 1.0);
+      return;
+    }
+
+    if (this.isBearClip) {
+      applyAttackStyle('bear_maul', b, d, load, f, resolvedDims, t, this.cycleDur);
+      if (role === 'jaw') {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.018 + (limMax - 0.018) * this.gape, 0, limMax);
       }
       return;
     }
@@ -2879,7 +4038,10 @@ export class ActionPose {
 
     // S7: Clade-differentiated 16-AttackStyle dispatch for primary attack.
     if (k === 'attack' && d.attackStyle) {
-      applyAttackStyle(d.attackStyle, b, d, load, f, resolvedDims);
+      applyAttackStyle(d.attackStyle, b, d, load, f, resolvedDims, t, this.cycleDur);
+    }
+    if (role === 'vocal_sac' || role === 'tongue' || VOCAL_SAC_BONE_RE.test(joint.name || '') || TONGUE_BONE_RE.test(joint.name || '')) {
+      applyAmphibianAnatomyPose(k, b, d, t, resolvedDims, isAmphibianDna(d), this.cycleDur);
     }
 
     // Articulated rest/sleep, death collapse, hit_flinch, stagger, and surface
@@ -3243,6 +4405,30 @@ export function resolveActionPose(clip, options = {}) {
     });
   }
 
+  if (Object.hasOwn(REVAMP_ACTION_CLIPS, normalized)) {
+    const spec = REVAMP_ACTION_CLIPS[normalized];
+    const compatible = spec.archetypes.includes(canonArch);
+    const useFallback = options.strictArchetype === true && !compatible;
+    const resolvedClip = useFallback ? spec.fallback : normalized;
+    return Object.freeze({
+      ok: true,
+      key: normalized,
+      resolvedClip,
+      category: spec.category,
+      group: spec.group,
+      archetype: canonArch,
+      compatible,
+      fallback: spec.fallback,
+      usedFallback: useFallback,
+      isSpeciesClip: false,
+      isRevampClip: !useFallback,
+      duration: spec.duration,
+      loop: spec.loop,
+      label: spec.label,
+      spec,
+    });
+  }
+
   if (Object.hasOwn(actionNames, normalized)) {
     return Object.freeze({
       ok: true,
@@ -3280,7 +4466,8 @@ export function resolveActionPose(clip, options = {}) {
 
 function classifyRawJointForSample(joint, idx, allJoints) {
   const key = joint.name || `joint_${idx}`;
-  const role = key.split('_')[0];
+  const rawRole = key.split('_')[0];
+  const role = VOCAL_SAC_BONE_RE.test(key) ? 'vocal_sac' : TONGUE_BONE_RE.test(key) ? 'tongue' : rawRole;
   const segment = Number(key.match(/\d+/)?.[0] ?? 0);
   const fold = ({ shoulder: 0, inner: 1, wrist: 2, tip: 3, outer: 2 })[key.split('_').at(-1)] ?? 0;
   const side = joint.side ?? (/_(?:L|FL|BL|RL)(?:_|$)/i.test(key) ? -1 : 1);

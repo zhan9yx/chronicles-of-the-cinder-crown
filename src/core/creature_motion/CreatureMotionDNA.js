@@ -55,45 +55,70 @@ export function computeMassScale(heightM, lengthM) {
 export function inferClade(id = '', rigType = '', archetype = '') {
   const s = String(id || '').toLowerCase();
   const rawArch = String(rigType || archetype || '');
-  if (/(?:wolf|fox|hound|dog|warg)/.test(s)) return 'canid';
-  if (/(?:bear|strigibear)/.test(s)) return 'ursine';
-  if (/(?:deer|stag|elk|moose)/.test(s)) return 'cervid';
-  if (/(?:boar|piglet)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
-  if (/(?:cattle|buffalo|bison|sheep|goat|rhino)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
-  if (/(?:horse|donkey|pony|mule)/.test(s)) return 'equine';
-  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|harpy|wyvern)/.test(s) ||
-      /(?:^|_)hen(?:_|$)/.test(s) || rawArch === 'avian' || rawArch === 'avian_winged') return 'avian';
-  if (/(?:frog|toad)/.test(s)) return 'amphibian';
-  if (/(?:spider|crab|scorpion|mantis|beetle)/.test(s) || rawArch === 'arachnid' || rawArch === 'crustacean_arachnid') return 'arachnid';
-  if (/(?:ogre|troll|cyclops|colossus|giant)/.test(s)) return 'brute_colossus';
+  if (/(?:wolf|fox|hound|dog|warg|coyote|jackal|hyena|fenrir)/.test(s)) return 'canid';
+  if (/(?:lion|tiger|leopard|panther|lynx|cougar|cheetah|sabertooth|caracal|serval|jaguar|ocelot|puma|feline)/.test(s) || /(?:^|_)cat(?:_|$)/.test(s)) return 'feline';
+  if (/(?:bear|strigibear|owlbear)/.test(s)) return 'ursine';
+  if (/(?:deer|stag|elk|moose|reindeer)/.test(s)) return 'cervid';
+  if (/(?:boar|piglet|warthog)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
+  if (/(?:cattle|buffalo|bison|sheep|goat|rhino|ibex|yak|oryx|aurochs|mammoth)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
+  if (/(?:horse|donkey|pony|mule|zebra)/.test(s)) return 'equine';
+  if (!/mandrake|albatross|strigid|phoenix|owl|roc|bat|hawk|eagle|falcon|bird|gryphon|griffin/.test(s) && /(?:wyvern|drake|dragon|basilisk|hydra)/.test(s)) return 'drake_reptile';
+  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|albatross|strigid|phoenix|harpy|griffin|gryphon)/.test(s) ||
+      /(?:^|_)(?:hen|roc|bat)(?:_|$)/.test(s) || rawArch === 'avian' || rawArch === 'avian_winged') return 'avian';
+  if (/(?:frog|toad|bullfrog|salamander|newt|axolotl|amphibian)/.test(s) || /(?:^|_)olm(?:_|$)/.test(s)) return 'amphibian';
+  if (/(?:spider|crab|scorpion|mantis|beetle|scarab|lobster|crayfish|centipede|millipede)/.test(s) || rawArch === 'arachnid' || rawArch === 'crustacean_arachnid') return 'arachnid';
+  if (/(?:ogre|troll|cyclops|colossus|giant|treant|golem|automaton|juggernaut)/.test(s)) return 'brute_colossus';
   if (/(?:goblin|kobold|orc|boarfolk|bandit|human|elf|dwarf|skeleton)/.test(s) || rawArch === 'biped') return 'humanoid';
-  if (/(?:slime|ghost|elemental)/.test(s) || rawArch === 'floating_ethereal' || rawArch === 'slime_elemental') return 'slime_ethereal';
+  if (/(?:slime|ghost|elemental|ooze)/.test(s) || rawArch === 'floating_ethereal' || rawArch === 'slime_elemental') return 'slime_ethereal';
   return rawArch || 'other';
+}
+
+/** Fine-grained biological sub-clade for signature attack and flee nuances. */
+export function inferSubClade(id = '', rigType = '', archetype = '', preset = '') {
+  const s = String(id || '').toLowerCase();
+  const rawArch = String(rigType || archetype || '');
+  if (/(?:frog|toad|bullfrog|amphibian)/.test(s) || preset === 'amphibian') return 'amphibian';
+  if (/(?:rabbit|hare|bunny|kangaroo|jerboa)/.test(s)) return 'hopper_mammal';
+  if (/(?:scorpion|scorpkings?)/.test(s)) return 'scorpion';
+  if (/(?:crab|lobster|crayfish|prawn|shrimp|crustacean)/.test(s)) return 'crab';
+  if (/(?:beetle|scarab|stagbeetle)/.test(s)) return 'beetle';
+  if (/(?:centipede|millipede|octopus|squid)/.test(s)) return 'multi_limb';
+  if (/(?:spider|tarantula|weaver|arachnid)/.test(s)) return 'spider';
+  if (!/mandrake|albatross|strigid|phoenix|owl|roc|bat|hawk|eagle|falcon|bird|gryphon|griffin/.test(s) && /(?:dragon|drake|wyvern)/.test(s)) return 'drake';
+  if (/(?:snake|serpent|viper|cobra|python|boa|wyrm|worm|basilisk|hydra)/.test(s) || rawArch === 'serpentine') return 'serpent';
+  if (/(?:treant|golem|giant|ogre|troll|cyclops|colossus|yeti)/.test(s) || rawArch === 'colossal_boss') return 'treant_golem';
+  if (/(?:bear|strigibear|owlbear)/.test(s)) return 'bear';
+  if (/(?:lion|tiger|leopard|panther|lynx|cougar|cheetah|sabertooth|caracal|serval|jaguar|ocelot|puma|feline)/.test(s) || /(?:^|_)cat(?:_|$)/.test(s)) return 'feline';
+  if (/(?:wolf|fox|hound|husky|coyote|jackal|hyena|warg|fenrir|werewolf)/.test(s) || /(?:^|_)dog(?:_|$)/.test(s)) return 'canine';
+  if (/(?:slime|ooze|jelly)/.test(s) || preset === 'gel') return 'slime';
+  if (/(?:fish|shark|whale|ray|dolphin|eel|koi|trout|carp|salmon|turtle)/.test(s) || rawArch === 'aquatic' || rawArch === 'serpentine_aquatic') return 'aquatic';
+  if (/(?:bat)(?:_|$)/.test(s) || /(?:^|_)bat_/.test(s)) return 'bat';
+  return inferClade(id, rigType, archetype);
 }
 
 /** Deterministic clade-to-AttackStyle inference when an entry does not explicitly set attackStyle. */
 export function inferAttackStyle(id = '', archetype = '', preset = '', idle = '', massScale = 1.0) {
   const s = String(id || '').toLowerCase();
   if (/(?:deer|stag|elk|moose|reindeer)/.test(s)) return 'antler_gore';
-  if (/(?:cattle|buffalo|bison|goat|sheep|rhino|antelope|minotaur|satyr|goatman)/.test(s) ||
+  if (/(?:cattle|buffalo|bison|goat|sheep|rhino|antelope|minotaur|satyr|goatman|ibex|yak|oryx)/.test(s) ||
       /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'horn_butt';
   if (/(?:horse|stallion|mare|pony|donkey|mule|zebra|centaur)/.test(s)) return 'hoof_kick';
   if (/(?:bear|strigibear|owlbear)/.test(s)) return 'bear_maul';
-  if (/(?:wolf|warg|fox|hound|husky|coyote|jackal|hyena|gnoll|werewolf)/.test(s) ||
+  if (/(?:wolf|warg|fox|hound|husky|coyote|jackal|hyena|gnoll|werewolf|fenrir)/.test(s) ||
       /(?:^|_)dog(?:_|$)/.test(s)) return 'canid_lunge_bite';
-  if (/(?:lion|tiger|leopard|panther|lynx|cougar|cheetah|catfolk|ferret|weasel|otter|badger)/.test(s) ||
+  if (/(?:lion|tiger|leopard|panther|lynx|cougar|cheetah|sabertooth|caracal|serval|jaguar|ocelot|puma|catfolk|ferret|weasel|otter|badger)/.test(s) ||
       /(?:^|_)cat(?:_|$)/.test(s)) return 'feline_pounce_rake';
   if (/(?:boar|piglet|warthog|boarfolk)/.test(s) || /(?:^|_)(?:pig|hog)(?:_|$)/.test(s)) return 'tusk_gore';
   if (/(?:eagle|hawk|falcon|griffin|gryphon|harpy|wyvern|drake|dragon|cockatrice)/.test(s) ||
       /(?:^|_)(?:owl|roc|bat)(?:_|$)/.test(s)) return 'raptor_talon_dive';
   if (/(?:duck|crane|sparrow|chicken|rooster|goose|swan|bird|crow|raven|pigeon|dove|parakeet|songbird|pheasant|turkey)/.test(s) ||
       /(?:^|_)hen(?:_|$)/.test(s)) return 'beak_peck_spur';
-  if (/(?:spider|scorpion|crab|beetle|mantis|wasp|arachnid|insect|moth|dragonfly)/.test(s) ||
+  if (/(?:spider|scorpion|crab|beetle|scarab|lobster|crayfish|mantis|wasp|arachnid|insect|moth|dragonfly|centipede|millipede)/.test(s) ||
       /(?:^|_)(?:ant|bee)(?:_|$)/.test(s)) return 'spider_fang_stab';
-  if (/(?:frog|toad|salamander|newt|amphibian)/.test(s)) return 'tongue_snap';
+  if (/(?:frog|toad|bullfrog|salamander|newt|amphibian)/.test(s) || preset === 'amphibian') return 'tongue_snap';
   if (/(?:slime|ooze|jelly|elemental|wisp|ghost|wraith|specter)/.test(s) ||
       /(?:^|_)gel(?:_|$)/.test(s)) return 'slime_body_slam';
-  if (/(?:snake|serpent|viper|cobra|lizard|croc|alligator|turtle|fish|shark|whale|koi|trout|carp|salmon|squid|octopus)/.test(s) ||
+  if (/(?:snake|serpent|viper|cobra|python|boa|wyrm|worm|basilisk|hydra|lizard|croc|alligator|turtle|fish|shark|whale|koi|trout|carp|salmon|squid|octopus)/.test(s) ||
       /(?:^|_)eel(?:_|$)/.test(s)) return 'tail_whip';
   if (/(?:ogre|troll|cyclops|giant|colossus|golem|treant|brute|yeti)/.test(s)) return 'club_overhead';
   if (/(?:knight|paladin|warden|guardian|sentinel|plate_armor|living_plate|skeleton|dwarf|crusader|shield)/.test(s)) return 'shield_bash';
@@ -161,7 +186,10 @@ export function motionDNA(profile = {}, rigType, meta = null) {
   const overrideGraze = isPredatorQuad && (profile.idle === undefined || profile.idle === 'graze');
   const idleHint = overrideGraze ? 'prowl' : (profile.idle ?? baseLoc.idle ?? defaults.idle);
   const inferArch = rigType === 'winged_drake' ? 'winged_drake' : type;
-  const attackStyle = profile.attackStyle ?? inferAttackStyle(idHint, inferArch, presetHint, idleHint, massScale);
+  const rawAttackStyle = profile.attackStyle ?? inferAttackStyle(idHint, inferArch, presetHint, idleHint, massScale);
+  const isNonAmphibianAquatic = (type === 'aquatic' || rigType === 'serpentine_aquatic') &&
+    !/(?:frog|toad|bullfrog|salamander|newt|axolotl|amphibian)/i.test(idHint);
+  const attackStyle = (rawAttackStyle === 'tongue_snap' && isNonAmphibianAquatic) ? 'tail_whip' : rawAttackStyle;
 
   const styleKin = attackStyle ? ATTACK_STYLES[attackStyle] : null;
   const dna = { ...defaults, ...baseLoc, ...profile, ...(overrideGraze ? { idle: 'prowl' } : null), archetype: type, massScale };
@@ -170,6 +198,13 @@ export function motionDNA(profile = {}, rigType, meta = null) {
   if (lengthM !== null) dna.lengthM = lengthM;
   if (attackStyle) dna.attackStyle = attackStyle;
   dna.clade = inferClade(idHint, rigType, type);
+  dna.subClade = inferSubClade(idHint, rigType, type, presetHint);
+  if (presetHint) dna.presetHint = presetHint;
+  if (meta?.speciesTaxonomy?.clade === 'amphibian_frog') {
+    dna.clade = 'amphibian';
+    dna.subClade = 'amphibian';
+    if (!profile.attackStyle) dna.attackStyle = 'tongue_snap';
+  }
 
   // Apply bounded massScale timing modulation across both default and explicit pack timings.
   const clampTime = v => round3(Math.max(0.12, Math.min(1.25, v)));

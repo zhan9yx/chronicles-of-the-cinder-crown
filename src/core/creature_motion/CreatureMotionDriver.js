@@ -1,12 +1,22 @@
 import { commitJoint, jointLimits } from './JointConstraints.js';
 import {
   ActionPose,
+  TONGUE_BONE_RE,
+  VOCAL_SAC_BONE_RE,
   actionKey,
+  applyAmphibianAnatomyPose,
   applyCladeAttackDifferentiation,
   getExtendedCreatureClip,
+  isAmphibianDna,
+  isAmphibianVocalClip,
+  isBearMaulClip,
   isExtendedCreatureClip,
+  isFleeActionClip,
+  isRevampActionClip,
+  isTongueLashClip,
   sampleSpeciesGelDeform,
 } from './CreatureActions.js';
+import { isHeavyPawEligible } from './HeavyStrike.js';
 import { animationDue } from '../asset_runtime/AssetCadence.js';
 import { motionDNA, phaseFor, inferClade } from './CreatureMotionDNA.js';
 import {
@@ -575,11 +585,13 @@ function inferChannel(name, role, side) {
 
 function classify(joint, index) {
   const key = joint.name;
-  const role = key.split('_')[0];
+  const isVocalSac = VOCAL_SAC_BONE_RE.test(key);
+  const isTongue = TONGUE_BONE_RE.test(key);
+  const role = isVocalSac ? 'vocal_sac' : isTongue ? 'tongue' : key.split('_')[0];
   const segment = Number(key.match(/\d+/)?.[0] ?? 0);
   const fold = ({ shoulder: 0, inner: 1, wrist: 2, tip: 3, outer: 2 })[key.split('_').at(-1)] ?? 0;
   const side = joint.side ?? (/_(?:L|FL|BL)(?:_|$)/i.test(key) ? -1 : 1);
-  const channel = inferChannel(key, role, side);
+  const channel = (isVocalSac || isTongue) ? 'head' : inferChannel(key, role, side);
   const lowerBody = key === 'root' || /^(pelvis|leg|paw|hoof|foot|wheel)$/.test(role);
   return {
     joint,
@@ -975,6 +987,7 @@ export class CreatureMotionDriver {
     this.dna = motionDNA(profile ?? empty, handle.archetype, {
       id: handle.assetId,
       preset: handle.motionFit?.preset,
+      speciesTaxonomy: handle.speciesTaxonomy,
     });
     const fitAssetId = handle.assetId || instanceId || '';
     if (handle.motionFit && fitAssetId && handle.joints) {
@@ -1059,6 +1072,40 @@ export class CreatureMotionDriver {
       b.share = j.neckShare ?? (b.body ? 1 / trunks.length : 1);
       b.sweepShare = (b.segment + 1) / (total || 1);
       j.limits ??= jointLimits(j.name, j.main);
+      // Unlock species-authentic joint ROM on rigs whose builder-default limits were overly restrictive
+      // (e.g. bear/strigibear upright rear-up maul, scorpion overhead tail-sting whip, serpent S-coil).
+      if (j.limits && typeof j.limits === 'object') {
+        const isBearRig = this.dna.attackStyle === 'bear_maul' || this.dna.subClade === 'bear';
+        const isScorpionRig = this.dna.subClade === 'scorpion';
+        const isSerpentRig = this.dna.subClade === 'serpent' || this.dna.archetype === 'serpentine';
+        const widenLimit = (minRx, maxRx, minRy, maxRy, minRz, maxRz, minBend) => {
+          const rx = Array.isArray(j.limits.rx) ? [...j.limits.rx] : [-0.4, 0.4];
+          const ry = Array.isArray(j.limits.ry) ? [...j.limits.ry] : [-0.4, 0.4];
+          const rz = Array.isArray(j.limits.rz) ? [...j.limits.rz] : [-0.4, 0.4];
+          if (minRx !== null && rx[0] > minRx) rx[0] = minRx;
+          if (maxRx !== null && rx[1] < maxRx) rx[1] = maxRx;
+          if (minRy !== null && ry[0] > minRy) ry[0] = minRy;
+          if (maxRy !== null && ry[1] < maxRy) ry[1] = maxRy;
+          if (minRz !== null && rz[0] > minRz) rz[0] = minRz;
+          if (maxRz !== null && rz[1] < maxRz) rz[1] = maxRz;
+          const next = { ...j.limits, rx, ry, rz };
+          if (minBend !== null && (!Number.isFinite(next.bend) || next.bend < minBend)) next.bend = minBend;
+          j.limits = next;
+        };
+        if (isBearRig) {
+          if (b.main || j.name === 'pelvis') widenLimit(-0.82, 0.36, -0.36, 0.36, -0.28, 0.28, 0.88);
+          else if (b.body) widenLimit(-0.38, 0.26, -0.48, 0.48, -0.28, 0.28, 0.52);
+          else if (b.role === 'leg' && !b.lower && !b.rear) widenLimit(-1.28, 0.96, -0.66, 0.66, -0.54, 0.54, 1.38);
+          else if (b.role === 'leg' && !b.lower && b.rear) widenLimit(-0.55, 0.72, null, null, null, null, 0.78);
+        } else if (isScorpionRig) {
+          if (b.role === 'tail') widenLimit(-0.55, 0.66, -0.45, 0.45, null, null, 0.72);
+          else if (b.role === 'arm' || b.role === 'claw' || b.role === 'pincer') widenLimit(-0.60, 0.60, -0.65, 0.65, null, null, 0.72);
+        } else if (isSerpentRig) {
+          if (b.role === 'tail' || b.role === 'spine' || b.role === 'segment' || b.role === 'neck') {
+            widenLimit(-0.42, 0.42, -0.56, 0.56, null, null, 0.60);
+          }
+        }
+      }
       b.baseLimits = j.limits;
     }
     this._hasLegs = this.joints.some((b) => b.role === 'leg');
@@ -1080,6 +1127,15 @@ export class CreatureMotionDriver {
     this._hasHeadOrTail = this.joints.some(
       (b) => !b.isDuplicate && (b.role === 'head' || b.role === 'neck' || b.role === 'tail' || b.role === 'ear' || b.role === 'crest' || b.role === 'wing'),
     );
+    this._vocalSacBones = this.joints.filter((b) => !b.isDuplicate && b.role === 'vocal_sac');
+    this._tongueBones = this.joints.filter((b) => !b.isDuplicate && b.role === 'tongue');
+    this._isAmphibian = isAmphibianDna(this.dna, {
+      id: handle.assetId,
+      name: handle.name,
+      tags: handle.tags,
+      preset: handle.motionFit?.preset,
+      speciesTaxonomy: handle.speciesTaxonomy,
+    });
     this.wingBind = inferWingBind(this._profile, this.dna, handle, this.joints);
     const wingRest = this.wingBind === 'folded' ? [0.06, 0.0, -0.22, 0.04] : [0.78, -0.35, -0.72, 0.16];
     const wingTuck = this.wingBind === 'folded' ? [0.08, 0, 0, 0] : [0.76, 0.42, 0.24, 0];
@@ -1310,7 +1366,7 @@ export class CreatureMotionDriver {
   _installCustomAnimateGuard(handle) {
     if (!handle || typeof handle !== 'object' || !this._hasLegs) return;
     const arch = String(this.dna?.archetype || handle.archetype || '').toLowerCase();
-    if (arch === 'floating_ethereal' || arch === 'aquatic_swimmer' || arch === 'serpentine' || arch === 'serpentine_limbless') {
+    if (arch === 'floating_ethereal' || arch === 'aquatic' || arch === 'aquatic_swimmer' || arch === 'serpentine_aquatic' || arch === 'serpentine' || arch === 'serpentine_limbless') {
       return;
     }
     try {
@@ -1331,8 +1387,16 @@ export class CreatureMotionDriver {
             return;
           }
           const wrapped = function guardedCustomAnimate(t, rawClip = 'idle', params) {
-            const out = nextFn.call(this, t, rawClip, params);
             const clipKey = String(rawClip || 'idle').trim().toLowerCase();
+            if (
+              isRevampActionClip(clipKey) ||
+              clipKey === 'attack' ||
+              (driver._isAmphibian && (clipKey === 'roar' || clipKey === 'special')) ||
+              (driver.dna?.attackStyle === 'bear_maul' && (clipKey === 'attack_claw_l' || clipKey === 'attack_claw_r' || clipKey === 'roar'))
+            ) {
+              return driver.update(t, clipKey, params);
+            }
+            const out = nextFn.call(this, t, rawClip, params);
             const spd = Number(params?.speed ?? params?.speedMps ?? 0);
             const isIdle = (clipKey === '' || clipKey === 'idle' || clipKey === 'idle_alert' || clipKey === 'alert' || clipKey === 'stand')
               && (!Number.isFinite(spd) || Math.abs(spd) < 0.05);
@@ -1361,10 +1425,24 @@ export class CreatureMotionDriver {
                 }
               }
             }
+            const allowGel = driver.handle.motionFit?.preset === 'gel' ||
+              clipKey === 'slime_split_pulse' || clipKey === 'slime_absorb' ||
+              clipKey === 'ghost_phase_wail' || clipKey === 'elemental_core_surge';
             for (const b of driver.joints) {
               if (b.isDuplicate) continue;
               const j = b.joint;
               if (!j?.rotation) continue;
+              if (!allowGel && (j.name === 'root' || b.main || b.body) && j.scale) {
+                j.scale.x = 1;
+                j.scale.y = 1;
+                j.scale.z = 1;
+                if (j.object3D?.scale) j.object3D.scale.set(1, 1, 1);
+              }
+              if (b.role === 'tongue' || b.role === 'vocal_sac') {
+                const isTongueAtk = clipKey === 'attack' && (driver._isAmphibian || driver.dna?.attackStyle === 'tongue_snap');
+                applyAmphibianAnatomyPose(clipKey, b, driver.dna, Number.isFinite(params?.actionElapsed) ? params.actionElapsed : t, driver._dims, driver._isAmphibian, isTongueAtk ? Math.max(0.95, (driver.dna.windup + driver.dna.strike + driver.dna.recovery) || 1.0) : null);
+                commitJoint(j);
+              }
               if (b.role === 'arm' && b.lower && j.rotation.x > 0) {
                 j.rotation.x = 0;
                 if (j.object3D?.rotation) j.object3D.rotation.x = 0;
@@ -4285,7 +4363,7 @@ export class CreatureMotionDriver {
       }
     } else {
       const isSpecialSlot = clip === special || (Array.isArray(this.handle.clips) && this.handle.clips.includes(clip));
-      if (!isSpecialSlot && !creatureVocabulary.isBase(clip) && !isExtendedCreatureClip(clip) && !hasOwn(variantNames, clip) && clip !== 'preen' && clip !== 'trot' && clip !== 'gallop' && clip !== 'crouch' && clip !== 'sit' && clip !== 'lie_down') {
+      if (!isSpecialSlot && !creatureVocabulary.isBase(clip) && !isExtendedCreatureClip(clip) && !isRevampActionClip(clip) && !hasOwn(variantNames, clip) && clip !== 'preen' && clip !== 'trot' && clip !== 'gallop' && clip !== 'crouch' && clip !== 'sit' && clip !== 'lie_down') {
         const reason = dangerousKeys.has(requested) ? 'dangerous_key' : 'unknown_action';
         clipRejected.push(Object.freeze({ id: null, key: requested, solver: null, reason, fallback: 'idle' }));
         clip = 'idle';
@@ -4354,9 +4432,31 @@ export class CreatureMotionDriver {
 
     const extSpec = getExtendedCreatureClip(clip);
     const isSpeciesClip = extSpec !== null;
-    const heavy = this.handle.motionFit?.preset === 'heavy' && ['attack', 'attack_claw_l', 'attack_claw_r'].includes(clip);
-    const baseClip = this.action.sample(heavy ? 'idle' : clip, attackTime, beat, d, this._dims);
-    const windup = clip === 'attack' && elapsed < d.windup;
+    const isRevampClip = isRevampActionClip(clip);
+    const isFleeClip = isFleeActionClip(clip);
+    const isVocalClip = isAmphibianVocalClip(clip);
+    const isTongueClip = isTongueLashClip(clip);
+    const isBearClip = isBearMaulClip(clip);
+    const isAmphibianTongueAttack = isTongueClip || (clip === 'attack' && (this._isAmphibian || d.attackStyle === 'tongue_snap'));
+    const tongueCycleDur = isTongueClip ? 1.0 : Math.max(0.95, (d.windup + d.strike + d.recovery) || 1.0);
+    if (basic && isAmphibianTongueAttack && effectiveParams.attackElapsed == null && effectiveParams.actionElapsed == null) {
+      attackTime = elapsed % tongueCycleDur;
+    }
+    const heavy = isHeavyPawEligible(this.handle.motionFit, d) && ['attack', 'attack_claw_l', 'attack_claw_r', 'bear_maul', 'maul', 'swipe'].includes(clip);
+    const sampleElapsed = (isFleeClip || isVocalClip || isTongueClip)
+      ? (effectiveParams.actionElapsed ?? elapsed)
+      : isBearClip
+        ? (effectiveParams.attackElapsed ?? effectiveParams.actionElapsed ?? (elapsed % (d.windup + d.strike + d.recovery)))
+        : attackTime;
+    const baseClip = this.action.sample(
+      heavy ? 'idle' : clip,
+      sampleElapsed,
+      beat,
+      d,
+      this._dims,
+      isAmphibianTongueAttack ? tongueCycleDur : null,
+    );
+    const windup = clip === 'attack' && !isAmphibianTongueAttack && elapsed < d.windup;
     const baseTime = travelling ? beat / ((clip === 'run' ? 1.85 : 1) * this.pace) : t + this.phase;
     const isFixedRoot =
       this._fixedRoot || d.rooted === true || effectiveParams.fixedRoot === true || effectiveParams.rooted === true;
@@ -4364,16 +4464,17 @@ export class CreatureMotionDriver {
       isFixedRoot && !this.handle.fixedRoot && effectiveParams.fixedRoot !== true && effectiveParams.rooted !== true
         ? { ...effectiveParams, fixedRoot: true }
         : effectiveParams;
-    this.base(baseTime, heavy || windup ? 'idle' : clip === 'attack' ? 'attack' : baseClip, baseParams, true);
+    this.base(baseTime, heavy || windup || isRevampClip ? 'idle' : clip === 'attack' ? 'attack' : baseClip, baseParams, true);
 
     const groundedIdle =
       !travelling &&
+      !isRevampClip &&
       (clip === 'idle' || clip === 'preen' || clip === 'graze' || clip === 'guard' || clip === 'forage') &&
       this._hasLegs &&
       type !== 'floating_ethereal' &&
       type !== 'aquatic' &&
       type !== 'serpentine';
-    const motion = travelling ? 1 : (groundedIdle || isSpeciesClip) ? 0 : 0.18;
+    const motion = travelling ? 1 : (groundedIdle || isSpeciesClip || isRevampClip) ? 0 : 0.18;
     const wave = sin(beat) * motion;
     for (let i = 0; i < this.joints.length; i += 1) {
       const bone = this.joints[i];
@@ -4390,7 +4491,11 @@ export class CreatureMotionDriver {
         r.x = r.y = r.z = 0;
         continue;
       }
-      if (bone.main && !isSpeciesClip) {
+      const allowBodyScale =
+        this.handle.motionFit?.preset === 'gel' ||
+        (isSpeciesClip && Boolean(extSpec?.usesGelDeform)) ||
+        (isFleeClip && (d.subClade === 'slime' || d.clade === 'slime_ethereal'));
+      if (bone.main && !isSpeciesClip && !isRevampClip) {
         if (!isFixedRoot) {
           if (!groundedIdle) {
             p.y += d.breath * breath;
@@ -4406,12 +4511,12 @@ export class CreatureMotionDriver {
         if (type === 'biped') r.x += 0.045 * motion;
         if (type === 'quadruped') r.x += 0.034 * motion * cos(2 * beat);
       }
-      if (bone.main && !isSpeciesClip && joint.scale && this.handle.motionFit?.preset !== 'gel') {
+      if ((bone.main || bone.body) && !allowBodyScale && joint.scale) {
         joint.scale.x = 1;
         joint.scale.y = 1;
         joint.scale.z = 1;
       }
-      if (bone.body && !isSpeciesClip) {
+      if (bone.body && !isSpeciesClip && !isRevampClip) {
         r.z += d.sway * wave * bone.share;
         r.y += (bone.rear ? -1 : 1) * d.counter * wave * bone.share;
         if (groundedIdle) {
@@ -4429,7 +4534,7 @@ export class CreatureMotionDriver {
         r.x += 0.026 * breath;
         r.z += side * 0.016 * breath;
       }
-      if (bone.limb && type === 'crustacean_arachnid' && !isSpeciesClip) {
+      if (bone.limb && type === 'crustacean_arachnid' && !isSpeciesClip && !isRevampClip) {
         // Unidirectional upward swing lift (side * rz >= 0) so laterally splayed legs never plunge below y=0!
         const liftWave = Math.max(0, sin(beat + segment * 1.7));
         if (bone.lower) {
@@ -4439,9 +4544,9 @@ export class CreatureMotionDriver {
           r.y += side * motion * 0.22 * cos(beat + segment * 1.7);
         }
       }
-      if (role === 'head' && !hearing && !hand && !isSpeciesClip) r.y += d.curiosity * sin(t * 1.37 + this.phase) * pulse;
-      if ((role === 'crest' || role === 'ear') && !isSpeciesClip) r.x += 0.09 * sin(beat - d.crestLag);
-      if ((role === 'tail' || role === 'segment' || role === 'fin') && !isSpeciesClip) {
+      if (role === 'head' && !hearing && !hand && !isSpeciesClip && !isRevampClip) r.y += d.curiosity * sin(t * 1.37 + this.phase) * pulse;
+      if ((role === 'crest' || role === 'ear') && !isSpeciesClip && !isRevampClip) r.x += 0.09 * sin(beat - d.crestLag);
+      if ((role === 'tail' || role === 'segment' || role === 'fin') && !isSpeciesClip && !isRevampClip) {
         const bend = sin(beat - (segment + 1) * d.tailLag);
         r.y += d.sway * motion * bend * (type === 'serpentine' ? 1.85 : 1);
         if (type === 'aquatic') r.z += 0.075 * bend;
@@ -4499,7 +4604,62 @@ export class CreatureMotionDriver {
                 occupiedChannels: emptyArray,
               });
       }
-      this.handle.fitted.finish(t, clip, effectiveParams, d, attackTime, this.phase / tau, this._finishOptions);
+      const applyPostAmphibianAndScaleInvariants = (commitNow) => {
+        const allowGelBody =
+          this.handle.motionFit?.preset === 'gel' ||
+          (isSpeciesClip && Boolean(extSpec?.usesGelDeform)) ||
+          (isFleeClip && (d.subClade === 'slime' || d.clade === 'slime_ethereal'));
+        const amphClock = (isFleeClip || isVocalClip || isTongueClip)
+          ? sampleElapsed
+          : clip === 'attack'
+            ? attackTime
+            : t;
+        for (let i = 0; i < this.joints.length; i += 1) {
+          const b = this.joints[i];
+          if (!b || b.isDuplicate) continue;
+          const j = b.joint;
+          if (!j) continue;
+          if (!allowGelBody && (j.name === 'root' || b.main || b.body)) {
+            if (j.scale) {
+              j.scale.x = 1;
+              j.scale.y = 1;
+              j.scale.z = 1;
+              if (commitNow) commitJoint(j);
+            }
+          }
+          if (b.role === 'tongue' || b.role === 'vocal_sac') {
+            applyAmphibianAnatomyPose(
+              clip,
+              b,
+              d,
+              amphClock,
+              this._dims,
+              this._isAmphibian,
+              isAmphibianTongueAttack ? tongueCycleDur : null,
+            );
+            if (commitNow) commitJoint(j);
+          } else if (
+            this._isAmphibian &&
+            (isVocalClip || clip === 'roar' || clip === 'special' || isAmphibianTongueAttack) &&
+            (b.role === 'jaw' || b.role === 'head' || (b.role === 'torso' && !b.main))
+          ) {
+            if (b.role === 'jaw' || isVocalClip || clip === 'roar' || clip === 'special') {
+              applyAmphibianAnatomyPose(
+                clip,
+                b,
+                d,
+                amphClock,
+                this._dims,
+                true,
+                isAmphibianTongueAttack ? tongueCycleDur : null,
+              );
+              if (commitNow) commitJoint(j);
+            }
+          }
+        }
+      };
+
+      this.handle.fitted.finish(t, clip, effectiveParams, d, isBearClip ? sampleElapsed : attackTime, this.phase / tau, this._finishOptions);
       this._finishOptions.applyOverlays = null;
       if (isSpeciesClip && extSpec?.usesGelDeform && this.handle.motionFit?.preset === 'gel') {
         const gel = sampleSpeciesGelDeform(clip, attackTime, this._dims?.heightM ?? 1.0);
@@ -4513,7 +4673,9 @@ export class CreatureMotionDriver {
           if (b.main) {
             const basePivot = j.pivotLocal ?? { x: 0, y: 0, z: 0 };
             const anchorY = Number.isFinite(baseContact?.at?.[1]) ? baseContact.at[1] : -(basePivot.y || 0);
-            j.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
+            if (j.scale && typeof j.scale.set === 'function') j.scale.set(gel.scale[0], gel.scale[1], gel.scale[2]);
+            else if (j.scale && typeof j.scale === 'object') { j.scale.x = gel.scale[0]; j.scale.y = gel.scale[1]; j.scale.z = gel.scale[2]; }
+            else j.scale = { x: gel.scale[0], y: gel.scale[1], z: gel.scale[2] };
             j.position.x = basePivot.x + gel.offsetM[0];
             j.position.y = Math.max(0, -anchorY * gel.scale[1]) + gel.offsetM[1];
             j.position.z = basePivot.z + gel.offsetM[2];
@@ -4534,9 +4696,10 @@ export class CreatureMotionDriver {
           }
         }
       }
-      if (clip === 'attack' && !runOverlayPass) {
+      if (clip === 'attack' && !runOverlayPass && !isAmphibianTongueAttack) {
         applyCladeAttackDifferentiation(this.joints, this._clade, d, attackTime, this._dims, commitJoint);
       }
+      applyPostAmphibianAndScaleInvariants(true);
       if (clip === 'run' && variants?.handAction && !hand && !runOverlayPass) {
         const armRLower = this.handle.joints?.arm_R_lower;
         if (armRLower && Number.isFinite(armRLower.rotation?.x) && armRLower.rotation.x < -0.22) {
@@ -4601,8 +4764,56 @@ export class CreatureMotionDriver {
       });
     }
 
-    if (clip === 'attack' && !runOverlayPass) {
+    if (clip === 'attack' && !runOverlayPass && !isAmphibianTongueAttack) {
       applyCladeAttackDifferentiation(this.joints, this._clade, d, attackTime, this._dims, null);
+    }
+    // Enforce amphibian vocal-sac/tongue & non-slime torso scale invariants before final commit
+    {
+      const allowGelBody =
+        this.handle.motionFit?.preset === 'gel' ||
+        (isSpeciesClip && Boolean(extSpec?.usesGelDeform)) ||
+        (isFleeClip && (d.subClade === 'slime' || d.clade === 'slime_ethereal'));
+      const amphClock = (isFleeClip || isVocalClip || isTongueClip)
+        ? sampleElapsed
+        : clip === 'attack'
+          ? attackTime
+          : t;
+      for (let i = 0; i < this.joints.length; i += 1) {
+        const b = this.joints[i];
+        if (!b || b.isDuplicate) continue;
+        const j = b.joint;
+        if (!j) continue;
+        if (!allowGelBody && (j.name === 'root' || b.main || b.body) && j.scale) {
+          j.scale.x = 1;
+          j.scale.y = 1;
+          j.scale.z = 1;
+        }
+        if (b.role === 'tongue' || b.role === 'vocal_sac') {
+          applyAmphibianAnatomyPose(
+            clip,
+            b,
+            d,
+            amphClock,
+            this._dims,
+            this._isAmphibian,
+            isAmphibianTongueAttack ? tongueCycleDur : null,
+          );
+        } else if (
+          this._isAmphibian &&
+          (isVocalClip || clip === 'roar' || clip === 'special' || isAmphibianTongueAttack) &&
+          b.role === 'jaw'
+        ) {
+          applyAmphibianAnatomyPose(
+            clip,
+            b,
+            d,
+            amphClock,
+            this._dims,
+            true,
+            isAmphibianTongueAttack ? tongueCycleDur : null,
+          );
+        }
+      }
     }
     // Single final commit per unique bone per frame; root never moves or rotates.
     const unfittedArachnid = type === 'crustacean_arachnid' || type === 'arachnid';

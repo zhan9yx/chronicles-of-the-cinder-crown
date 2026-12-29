@@ -330,6 +330,8 @@ const TOAD_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck', true, { rx: [-0.36, 0.45], ry: [-0.34, 0.34], rz: [-0.20, 0.20] }),
   head: jointLimits('head', true, { rx: [-0.36, 0.44], ry: [-0.36, 0.36], rz: [-0.20, 0.20] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.56], ry: [-0.04, 0.04], rz: [-0.04, 0.04] }),
+  throat_sac: jointLimits('throat_sac', false, { rx: [-0.22, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1] }),
   tail_0: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.46, 0.46], rz: [-0.24, 0.24] }),
   tail_1: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
   tail_2: jointLimits('tail', true, { rx: [-0.44, 0.46], ry: [-0.52, 0.52], rz: [-0.24, 0.24] }),
@@ -517,9 +519,6 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
         } else if (n.name === 'jaw') {
           n.rotation.x += 0.16 * Math.max(0, Math.sin(4.0 * t));
         }
-      } else if (clip === 'roar' || clip === 'special') {
-        if (n.name === 'head') n.rotation.x -= 0.18;
-        else if (n.name === 'jaw') n.rotation.x += 0.38 + 0.10 * Math.sin(6.0 * t);
       } else if (clip === 'swim') {
         if (n.name === 'leg_BL_upper' || n.name === 'leg_BR_upper') {
           n.rotation.x += 0.45 * Math.sin(t * 4.5);
@@ -643,22 +642,9 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
     setMat(0, 19, 33, toadHeadShade(0, 19, 33, 0.4), 1);
   });
 
-  // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
+  // 5. JAW: Broad lower toad mandible + internal mucus oral trough
   partEye('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw, setMat) => {
     draw.loft(HEAD_PROFILE, 23, 37, shadeToadLowerJaw);
-
-    // Inflated pendulous vocal throat sac beneath chin
-    for (let z = 22; z <= 32; z++) {
-      const rz = 1 - Math.abs(z - 27) / 6;
-      const rx = Math.round(9 * rz);
-      const depth = Math.round(4 * rz);
-      for (let x = -rx; x <= rx; x++) {
-        for (let y = 11 - depth; y <= 13; y++) {
-          const isVein = ((x + z) & 3) === 0;
-          draw.point(x, y, z, isVein ? PAL.sacVein : PAL.sacWarm);
-        }
-      }
-    }
     // Interior-only cupped sticky mucus tongue trough on lower jaw floor (z = 30..32)
     for (let z = 30; z <= 32; z++) {
       for (let y = 14; y <= 18; y++) setMat(0, y, z, 0, 0);
@@ -672,6 +658,36 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       }
     }
     setMat(0, 13, 33, PAL.mossMain, 1);
+  });
+
+  // 5b. THROAT_SAC: Pendulous glowing lantern-spore vocal throat pouch tucked beneath chin
+  part('throat_sac', 'jaw', [0, 13, 24], [-11, 6, 20], [11, 15, 34], (draw) => {
+    for (let z = 22; z <= 32; z++) {
+      const rz = 1 - Math.abs(z - 27) / 6;
+      const rx = Math.round(9 * rz);
+      const depth = Math.round(4 * rz);
+      for (let x = -rx; x <= rx; x++) {
+        for (let y = 11 - depth; y <= 13; y++) {
+          const isVein = ((x + z) & 3) === 0;
+          const isCore = y <= 10 && Math.abs(x) <= Math.max(1, Math.floor(rx * 0.5));
+          draw.point(x, y, z, isVein ? PAL.cyanGlow : isCore ? PAL.goldBright : PAL.sacWarm);
+        }
+      }
+    }
+  });
+
+  // 5c. TONGUE: Elastic pink/crimson voxel tongue parented to head along +Z (retracted at rest)
+  part('tongue', 'head', [0, 15, 26], [-4, 14, 26], [4, 18, 35], (draw) => {
+    for (let z = 26; z <= 34; z += 1) {
+      const isTip = z >= 32;
+      const halfW = isTip && z <= 33 ? 2 : 1;
+      for (let y = 15; y <= 16; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          draw.point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 6. SYMBIOTIC 3-SEGMENT BIOLUMINESCENT SPORE-GILL TAIL CREST (`tail_0..tail_2`, `emissive_rune`)
@@ -805,11 +821,19 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
 
   const handle = kernel.complete();
 
-  // Skill 13 special material channel: bioluminescent cyan-gold spore sacs & 3-seg spore-gill tail crest
+  // Skill 13 special material channel: bioluminescent cyan-gold spore sacs, throat pouch & 3-seg spore-gill tail crest
   applyMaterialChannel(handle.joints.spore_lanterns, 'emissive_rune');
+  applyMaterialChannel(handle.joints.throat_sac, 'emissive_rune');
   applyMaterialChannel(handle.joints.tail_0, 'emissive_rune');
   applyMaterialChannel(handle.joints.tail_1, 'emissive_rune');
   applyMaterialChannel(handle.joints.tail_2, 'emissive_rune');
+
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
 
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;

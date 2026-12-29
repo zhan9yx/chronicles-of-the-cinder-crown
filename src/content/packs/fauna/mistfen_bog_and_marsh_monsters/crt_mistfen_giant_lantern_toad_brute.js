@@ -166,77 +166,22 @@ const P_OLIVE = Object.freeze({
 const TOAD_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.26, 0.24], ry: [-0.24, 0.24], rz: [-0.14, 0.14], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.36, 0.32], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.56 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
+  throat_sac: jointLimits('throat_sac', false, { rx: [-0.22, 0.26], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.28 }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1], bend: 0.3 }),
   leg_FL: jointLimits('limb', false, { rx: [-0.62, 0.62], ry: [-0.25, 0.25], rz: [-0.28, 0.28], bend: 0.72 }),
   leg_FR: jointLimits('limb', false, { rx: [-0.62, 0.62], ry: [-0.25, 0.25], rz: [-0.28, 0.28], bend: 0.72 }),
   leg_BL: jointLimits('limb', false, { rx: [-0.72, 0.72], ry: [-0.25, 0.25], rz: [-0.28, 0.28], bend: 0.8 }),
   leg_BR: jointLimits('limb', false, { rx: [-0.72, 0.72], ry: [-0.25, 0.25], rz: [-0.28, 0.28], bend: 0.8 }),
 });
 
-function attachToadMotion(handle) {
-  handle.animate = (t = 0, rawClip = 'idle', params = {}) => {
-    if (handle.isDisposed?.()) return false;
-    if (!Number.isFinite(t)) throw new RangeError('Non-finite animation time');
-    const clip = String(rawClip || 'idle').toLowerCase();
-    const actionT = Number.isFinite(params?.actionElapsed) ? params.actionElapsed : t;
-    const attackT = Number.isFinite(params?.attackElapsed) ? params.attackElapsed : actionT;
-    const croak = Math.sin(t * 2.4);
-
-    for (const [name, joint] of Object.entries(handle.joints)) {
-      const p = joint.position;
-      const r = joint.rotation;
-      const b = joint.pivotLocal;
-      p.x = b.x; p.y = b.y; p.z = b.z;
-      r.x = 0; r.y = 0; r.z = 0;
-      const isLeft = name.endsWith('_FL') || name.endsWith('_BL');
-      const isFront = name.includes('_F');
-
-      if (name === 'root') continue;
-
-      if (clip === 'idle' || clip === 'guard') {
-        if (name === 'torso') { r.x = 0.032 * croak; }
-        else if (name === 'head') { r.x = -0.05 * croak; r.y = 0.06 * Math.sin(t * 0.8); }
-      } else if (clip === 'walk' || clip === 'run') {
-        const pace = clip === 'run' ? 4.4 : 2.6;
-        const hop = Math.abs(Math.sin(t * pace));
-        const phase = (isLeft === isFront ? 0 : Math.PI);
-        if (name === 'torso') {
-          p.y += VS * (clip === 'run' ? 3.2 : 1.4) * hop;
-          r.x = clip === 'run' ? -0.14 * Math.sin(t * pace * 2) : 0.06 * Math.sin(t * pace);
-        } else if (name.startsWith('leg_')) {
-          r.x = (clip === 'run' ? 0.42 : 0.25) * Math.sin(t * pace + phase);
-        }
-      } else if (clip === 'attack') {
-        const ph = (((attackT % 1.2) + 1.2) % 1.2) / 1.2;
-        const lunge = ph < 0.4 ? -Math.sin((ph / 0.4) * Math.PI * 0.5) : Math.sin(((ph - 0.4) / 0.6) * Math.PI);
-        if (name === 'torso') { p.y += VS * 2.2 * Math.max(0, lunge); r.x = 0.16 * lunge; }
-        else if (name === 'head') { r.x = -0.18 * lunge; }
-      } else if (clip === 'roar' || clip === 'special') {
-        const pulse = Math.sin(actionT * 5.2);
-        if (name === 'torso') { p.y += VS * 0.8 * pulse; r.x = -0.14; }
-        else if (name === 'head') { r.x = -0.22 + 0.08 * pulse; }
-      } else if (clip === 'backstep') {
-        const hop = Math.abs(Math.sin(actionT * 4.2));
-        if (name === 'torso') { p.y += VS * 1.8 * hop; p.z -= VS * 0.9 * hop; }
-      } else if (clip === 'hit_flinch' || clip === 'stagger') {
-        const wob = Math.sin(actionT * 6.8);
-        if (name === 'torso') { r.z = 0.08 * wob; r.x = -0.12; }
-        else if (name === 'head') r.y = 0.14 * wob;
-      } else if (clip === 'sleep') {
-        if (name === 'torso') { p.y -= VS * 4.0; }
-        else if (name === 'head') r.x = 0.12;
-      } else if (clip === 'death') {
-        const fall = Math.min(1, Math.max(0, actionT / 0.85));
-        const e = fall * fall * (3 - 2 * fall);
-        if (name === 'torso') { r.z = 1.25 * e; p.y -= VS * 6.0 * e; }
-      }
-
-      if (joint.object3D) {
-        joint.object3D.rotation.set(r.x, r.y, r.z);
-        joint.object3D.position.set(p.x, p.y, p.z);
-      }
+function initToadRetractedTongue(handle) {
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
     }
-    return true;
-  };
+  }
 }
 
 export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
@@ -255,7 +200,7 @@ export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
     materialKeys: MATERIAL_KEYS,
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
-    postComplete: attachToadMotion,
+    postComplete: initToadRetractedTongue,
     sculpt(part) {
       // 1. Hulking warty emerald-and-ochre barrel torso + mossy lily-pad ridge + glowing flank warts (3 draws)
       part('torso', 'root', [0, 18, -2], [-24, 6, -26], [24, 46, 22], 'skin_living', ({ superellipsoid, ellipsoid, rod }) => {
@@ -323,24 +268,21 @@ export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
         }
       });
 
-      // 2. Broad blunt toad head, bulbous horizontal-slit golden eyes & colossal glowing lantern throat sac (3 draws)
-      part('head', 'torso', [0, 24, 12], [-20, 4, 2], [20, 48, 36], 'skin_living', ({ ellipsoid, box, point, rod }) => {
+      // 2. Broad blunt toad upper head & bulbous horizontal-slit golden eyes (2 draws: skin_living + eye_luminous)
+      part('head', 'torso', [0, 24, 12], [-20, 18, 2], [20, 48, 36], 'skin_living', ({ ellipsoid, box, point, rod }) => {
         // Broad squat amphibian skull centered strictly at x = -0.5 for exact LOD1 symmetry!
-        ellipsoid(-0.5, 28.0, 18.0, 14.2, 7.6, 10.6, (x, y, z) => (
-          y >= 33 ? pal.hideBright(x, y, z) : z >= 25 ? pal.hideMid(x, y, z) : pal.hideDeep(x, y, z)
-        ), 'skin_living');
-        // Blunt wide frog snout extending boldly forward
-        ellipsoid(-0.5, 25.5, 23.5, 12.6, 5.2, 8.6, (x, y, z) => (
-          y <= 22.8 ? pal.lipOchre(x, y, z) : pal.hideMid(x, y, z)
-        ), 'skin_living');
-        // Curved grimacing wide dark toad mouth crease hugging the snout contour!
-        for (let x = -11; x <= 10; x += 1) {
-          const t = (x + 0.5) / 11.0;
-          const mz = Math.round(30.8 - t * t * 5.2);
-          const my = Math.round(23.0 - Math.abs(t) * 1.4);
-          box(x, my, mz - 2, x, my, mz, pal.mouthDark, 'skin_living');
-          box(x, my - 1, mz - 3, x, my - 1, mz, pal.lipOchre, 'skin_living');
-        }
+        ellipsoid(-0.5, 28.0, 18.0, 14.2, 7.6, 10.6, (x, y, z) => {
+          if (z >= 18 && y <= 22) return null;
+          return y >= 33 ? pal.hideBright(x, y, z) : z >= 25 ? pal.hideMid(x, y, z) : pal.hideDeep(x, y, z);
+        }, 'skin_living');
+        // Blunt wide frog upper snout extending boldly forward above the articulated jaw line
+        ellipsoid(-0.5, 25.5, 23.5, 12.6, 5.2, 8.6, (x, y, z) => {
+          if (y <= 22) return null;
+          if (y === 23 && z >= 19 && z <= 27 && x >= -7 && x <= 6) return 0x4a1d28;
+          return y <= 23.5 ? pal.lipOchre(x, y, z) : pal.hideMid(x, y, z);
+        }, 'skin_living');
+        // Solid dark crimson rear oral throat bulkhead connecting skull to jaw & tongue
+        box(-8, 21, 15, 7, 26, 18, (_x, _y, z) => (z === 18 ? 0x4a1d28 : pal.hideDeep(0, 22, z)), 'skin_living');
         // Heavy rounded emerald eyelid sockets strictly behind/above bulbous golden eyes!
         for (const s of [-1, 1]) {
           const ex = -0.5 + s * 9.5;
@@ -378,8 +320,23 @@ export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
           pal.wartOchre,
           'skin_living',
         );
+      });
 
-        // COLOSSAL puffed glowing pale-amber LANTERN THROAT SAC (`emissive_rune`, veined ribs!)
+      // 2b. Articulated Lower Toad Jaw (`jaw`) hinged at rear of mouth with dark crimson oral floor (1 draw)
+      part('jaw', 'head', [0, 22, 16], [-16, 16, 12], [16, 26, 32], 'skin_living', ({ ellipsoid, box }) => {
+        // Rear condyle hinge bridge seated cleanly into skull throat bulkhead
+        box(-8, 20, 14, 7, 23, 18, pal.hideDeep, 'skin_living');
+        // Broad rounded lower mandible matching closed snout contour with zero seam bleed
+        ellipsoid(-0.5, 21.6, 22.8, 12.2, 3.0, 8.2, (x, y, z) => {
+          if (y > 22) return null;
+          if (y >= 21 && z >= 18 && z <= 27 && x >= -7 && x <= 6) return 0x4a1d28;
+          if (y === 22) return pal.lipOchre(x, y, z);
+          return y <= 19 ? pal.bellyCream(x, y, z) : pal.hideMid(x, y, z);
+        }, 'skin_living');
+      });
+
+      // 2c. Articulated Colossal Glowing Lantern Throat Sac (`throat_sac`, `emissive_rune`, 1 draw)
+      part('throat_sac', 'jaw', [0, 20, 16], [-14, 8, 10], [14, 24, 32], 'emissive_rune', ({ ellipsoid, box }) => {
         ellipsoid(-0.5, 16.5, 21.0, 10.6, 8.2, 9.6, (x, y, z, nx, ny, nz) => {
           const rib = Math.abs(Math.sin((x + 0.5) * 0.58)) < 0.2 && nz > 0.2;
           if (rib) return pal.sacRib;
@@ -388,8 +345,23 @@ export function buildMistfenGiantLanternToadBruteVisual(ctx = {}) {
           if (dist < 0.92 || ny > -0.2) return pal.sacMid;
           return pal.sacDeep;
         }, 'emissive_rune');
-        // Bridge top of glowing throat sac firmly into torso neck chest
-        box(-8, 16, 11, 7, 23, 18, pal.sacDeep, 'emissive_rune');
+        // Bridge top of glowing throat sac firmly into jaw/neck underside
+        box(-8, 16, 12, 7, 22, 18, pal.sacDeep, 'emissive_rune');
+      });
+
+      // 2d. Articulated Elastic Voxel Tongue (`tongue`) parented to head along +Z (retracted at rest, 1 draw)
+      part('tongue', 'head', [0, 22, 18], [-6, 20, 18], [6, 26, 28], 'skin_living', ({ point }) => {
+        for (let z = 18; z <= 26; z += 1) {
+          const isTip = z >= 24;
+          const xMin = isTip && z <= 25 ? -3 : -2;
+          const xMax = isTip && z <= 25 ? 2 : 1;
+          for (let y = 22; y <= 23; y += 1) {
+            for (let x = xMin; x <= xMax; x += 1) {
+              const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+              point(x, y, z, col, 'skin_living');
+            }
+          }
+        }
       });
 
       // 3-4. Heavy muscular bowed toad forelegs + broad splayed 4-toed webbed hands (`skin_living`, y = 0..2!)
@@ -493,7 +465,7 @@ export const ASSET_ENTRY = buildMistfenCreatureEntry({
   declaredPrimitives: 114,
   declaredVertices: 5700,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 10,
+  liveRigDrawCalls: 12,
   tags: ['fauna', 'creature', 'monster', 'toad', 'swamp', 'quadruped', BIOME_ID, POLITY_ID],
   combatStats: {
     level: 6,
@@ -505,7 +477,7 @@ export const ASSET_ENTRY = buildMistfenCreatureEntry({
     xpReward: 820,
   },
   sockets: Object.freeze([
-    Object.freeze({ socketId: 'lantern_throat', parentBoneId: 'head', position: Object.freeze({ x: 0, y: -0.24, z: 0.35 }), rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }), scale: Object.freeze({ x: 1, y: 1, z: 1 }), inheritScale: false }),
+    Object.freeze({ socketId: 'lantern_throat', parentBoneId: 'throat_sac', position: Object.freeze({ x: 0, y: -0.1, z: 0.16 }), rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }), scale: Object.freeze({ x: 1, y: 1, z: 1 }), inheritScale: false }),
     Object.freeze({ socketId: 'back_lily', parentBoneId: 'torso', position: Object.freeze({ x: 0, y: 0.56, z: -0.06 }), rotation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }), scale: Object.freeze({ x: 1, y: 1, z: 1 }), inheritScale: false }),
   ]),
   motionProfile: MOTION_PROFILE,
@@ -515,7 +487,7 @@ export const ASSET_ENTRY = buildMistfenCreatureEntry({
   eyeSockets: EYE_SOCKETS,
   expressionSpecCfg: {
     eyelids: { eyeWidthV: 4, eyeHeightV: 2, lashHex: '#122618', eyelidHex: '#1d4228' },
-    mouth: { bone: 'head', lipHex: '#99793b', backingHex: '#301f22' },
+    mouth: { bone: 'jaw', lipHex: '#99793b', backingHex: '#301f22' },
     overlays: { eyeGlow01: 0.85, eyeGlowHex: '#ffcb38' },
   },
   speciesTaxonomy: SPECIES_TAXONOMY,

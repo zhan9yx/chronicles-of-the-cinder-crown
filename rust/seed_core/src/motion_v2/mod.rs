@@ -23,8 +23,10 @@ pub mod stride;
 pub mod types;
 
 pub use evaluator::{
-    ExtendedCreaturePoseSample, SpeciesPoseSample, evaluate_extended_creature_pose,
-    evaluate_extended_creature_pose_by_name, evaluate_species_authentic_pose,
+    CreatureSignatureClade, CreatureSignaturePoseSample, ExtendedCreaturePoseSample,
+    SmoothFleeClade, SpeciesPoseSample, evaluate_creature_signature_pose,
+    evaluate_extended_creature_pose, evaluate_extended_creature_pose_by_name,
+    evaluate_smooth_flee_pose, evaluate_species_authentic_pose,
     evaluate_species_authentic_pose_by_name,
 };
 pub use types::{
@@ -746,6 +748,152 @@ mod tests {
         assert!(!strict_exp_on_quad.compatible);
         assert!(strict_exp_on_quad.used_fallback);
         assert_eq!(strict_exp_on_quad.resolved_clip, "special");
+    }
+
+    #[test]
+    fn frog_vocal_sac_croak_and_tongue_lash_have_zero_torso_bloat_and_authentic_timing() {
+        // Idle breathing: subtle vocal-sac pulse, tongue strictly 0, zero torso scale change
+        let idle = evaluate_creature_signature_pose("idle", "pond_green_frog", 0.25, 0.14, 0.18);
+        assert!(idle.finite);
+        assert!(idle.throat_sac_scale >= 0.05 && idle.throat_sac_scale <= 0.15);
+        assert_eq!(idle.tongue_extend, 0.0);
+        assert_eq!(idle.jaw_open_rad, 0.0);
+        assert_eq!(idle.gel_scale, [1.0, 1.0, 1.0]);
+
+        // Vocal-sac croak peak (u = 0.5 on 1.2s dur -> t = 0.6s)
+        let croak = evaluate_creature_signature_pose("throat_sac_croak", "pond_green_frog", 0.60, 0.14, 0.18);
+        assert!(croak.finite);
+        assert!(croak.throat_sac_scale >= 0.55 && croak.throat_sac_scale <= 0.65);
+        assert_eq!(croak.jaw_open_rad, 0.0);
+        assert_eq!(croak.tongue_extend, 0.0);
+        assert!(croak.torso_euler_rad[0] < -0.10);
+        assert!(croak.head_euler_rad[0] < -0.14);
+        assert_eq!(croak.gel_scale, [1.0, 1.0, 1.0]);
+
+        // Tongue-lash 5-stage curve (dur = 0.90s)
+        let aim = evaluate_creature_signature_pose("tongue_lash", "pond_green_frog", 0.08 * 0.90, 0.14, 0.18);
+        assert_eq!(aim.tongue_extend, 0.0);
+        assert!(aim.jaw_open_rad > 0.02 && aim.jaw_open_rad < 0.30);
+
+        let peak = evaluate_creature_signature_pose("tongue_lash", "pond_green_frog", 0.44 * 0.90, 0.14, 0.18);
+        assert!(peak.jaw_open_rad >= 0.68 && peak.jaw_open_rad <= 0.80);
+        assert!(peak.tongue_extend >= 0.94 && peak.tongue_extend <= 1.0);
+        assert_eq!(peak.gel_scale, [1.0, 1.0, 1.0]);
+
+        // Retraction completes BEFORE jaw closes (u = 0.72)
+        let retract = evaluate_creature_signature_pose("tongue_lash", "pond_green_frog", 0.72 * 0.90, 0.14, 0.18);
+        assert!(retract.tongue_extend <= 0.001, "tongue must retract before jaw closes");
+        assert!(retract.jaw_open_rad > 0.15, "jaw must still be closing after tongue retracts");
+
+        // Swallow pulse at settle (u = 0.89)
+        let swallow = evaluate_creature_signature_pose("tongue_lash", "pond_green_frog", 0.89 * 0.90, 0.14, 0.18);
+        assert_eq!(swallow.tongue_extend, 0.0);
+        assert!(swallow.throat_sac_scale >= 0.18 && swallow.throat_sac_scale <= 0.25);
+        assert_eq!(swallow.gel_scale, [1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn bear_rear_up_lunge_swipe_and_all_clade_signature_attacks_are_distinct_and_safe() {
+        // Bear rear-up peak (u = 0.32 on 1.45s dur)
+        let rear = evaluate_creature_signature_pose("bear_maul", "mountain_brown_bear", 0.32 * 1.45, 1.55, 2.35);
+        let combined_pitch = rear.pelvis_euler_rad[0] + rear.torso_euler_rad[0];
+        assert!(combined_pitch <= -0.85, "bear rear-up combined pitch={combined_pitch}");
+        assert!(rear.jaw_open_rad >= 0.55);
+        assert!(rear.arm_l_upper_rx_rad <= -1.0 && rear.arm_r_upper_rx_rad <= -1.0);
+        assert_eq!(rear.gel_scale, [1.0, 1.0, 1.0]);
+
+        // Bear forward lunge + sweeping claw twist (u = 0.50)
+        let lunge_r = evaluate_creature_signature_pose("attack_claw_r", "mountain_brown_bear", 0.50 * 1.45, 1.55, 2.35);
+        let lunge_l = evaluate_creature_signature_pose("attack_claw_l", "mountain_brown_bear", 0.50 * 1.45, 1.55, 2.35);
+        assert!(lunge_r.pelvis_offset_m[2] > 0.15);
+        assert!(lunge_r.torso_euler_rad[1] * lunge_l.torso_euler_rad[1] < 0.0, "left/right claw must alternate yaw");
+
+        // All clades produce finite poses and zero non-slime torso scale distortion
+        let families = [
+            ("pond_green_frog", false),
+            ("mountain_brown_bear", false),
+            ("snow_leopard", false),
+            ("grey_wolf", false),
+            ("spotted_deer", false),
+            ("bighorn_ram", false),
+            ("wild_boar", false),
+            ("domestic_horse", false),
+            ("marsh_viper_serpent", false),
+            ("crimson_dragon", false),
+            ("cave_spider", false),
+            ("dune_scorpion", false),
+            ("reef_crab", false),
+            ("iron_beetle", false),
+            ("golden_gryphon", false),
+            ("ancient_treant", false),
+            ("emerald_slime", true),
+        ];
+        for (fam, is_slime) in families {
+            let p_wind = evaluate_creature_signature_pose("attack", fam, 0.25, 1.2, 1.4);
+            let p_strike = evaluate_creature_signature_pose("attack", fam, 0.58, 1.2, 1.4);
+            assert!(p_wind.finite && p_strike.finite, "non-finite pose for {fam}");
+            if !is_slime {
+                assert_eq!(p_wind.gel_scale, [1.0, 1.0, 1.0], "non-slime {fam} distorted gel_scale");
+                assert_eq!(p_strike.gel_scale, [1.0, 1.0, 1.0], "non-slime {fam} distorted gel_scale");
+            }
+        }
+    }
+
+    #[test]
+    fn all_10_smooth_flee_clades_pass_strict_anti_glitch_bounds() {
+        let dt = 1.0_f32 / 60.0;
+        let steps = 150; // 2.5 seconds at 60 FPS
+        for clade in SmoothFleeClade::ALL {
+            assert!(clade.max_freq_hz() <= 2.4, "{} exceeds 2.4 Hz", clade.as_str());
+            let mut prev: Option<CreatureSignaturePoseSample> = None;
+            let mut min_roll = f32::INFINITY;
+            let mut max_roll = f32::NEG_INFINITY;
+            let mut min_yaw = f32::INFINITY;
+            let mut max_yaw = f32::NEG_INFINITY;
+            let mut max_torso_vel = 0.0_f32;
+            let mut max_head_vel = 0.0_f32;
+            let mut max_limb_vel = 0.0_f32;
+
+            for i in 0..steps {
+                let t = i as f32 * dt;
+                let s = evaluate_smooth_flee_pose(clade, t, 1.1, 1.3);
+                assert!(s.finite, "{} flee non-finite at t={t}", clade.as_str());
+                assert_eq!(s.tongue_extend, 0.0);
+                assert_eq!(s.throat_sac_scale, 0.0);
+                if clade != SmoothFleeClade::Slime {
+                    assert_eq!(s.gel_scale, [1.0, 1.0, 1.0], "non-slime {} distorted scale", clade.as_str());
+                }
+                let roll = s.pelvis_euler_rad[2] + s.torso_euler_rad[2];
+                let yaw = s.pelvis_euler_rad[1] + s.torso_euler_rad[1];
+                min_roll = min_roll.min(roll);
+                max_roll = max_roll.max(roll);
+                min_yaw = min_yaw.min(yaw);
+                max_yaw = max_yaw.max(yaw);
+
+                if let Some(p) = prev {
+                    let tv = ((s.torso_euler_rad[0] - p.torso_euler_rad[0]).powi(2)
+                        + (s.torso_euler_rad[1] - p.torso_euler_rad[1]).powi(2)
+                        + (s.torso_euler_rad[2] - p.torso_euler_rad[2]).powi(2))
+                    .sqrt()
+                        / dt;
+                    let hv = ((s.head_euler_rad[0] - p.head_euler_rad[0]).powi(2)
+                        + (s.head_euler_rad[1] - p.head_euler_rad[1]).powi(2)
+                        + (s.head_euler_rad[2] - p.head_euler_rad[2]).powi(2))
+                    .sqrt()
+                        / dt;
+                    let lv = (s.limb_stride_rad - p.limb_stride_rad).abs() / dt;
+                    max_torso_vel = max_torso_vel.max(tv);
+                    max_head_vel = max_head_vel.max(hv);
+                    max_limb_vel = max_limb_vel.max(lv);
+                }
+                prev = Some(s);
+            }
+            assert!(max_roll - min_roll <= 0.30, "{} roll p2p={}", clade.as_str(), max_roll - min_roll);
+            assert!(max_yaw - min_yaw <= 0.40, "{} yaw p2p={}", clade.as_str(), max_yaw - min_yaw);
+            assert!(max_torso_vel <= 14.0, "{} torso_vel={}", clade.as_str(), max_torso_vel);
+            assert!(max_head_vel <= 14.0, "{} head_vel={}", clade.as_str(), max_head_vel);
+            assert!(max_limb_vel <= 22.0, "{} limb_vel={}", clade.as_str(), max_limb_vel);
+        }
     }
 }
 

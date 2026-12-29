@@ -669,6 +669,10 @@ pub struct SpeciesPoseSample {
     pub tail_yaw_rad: f32,
     pub tail_pitch_rad: f32,
     pub gel_scale: [f32; 3],
+    #[serde(default)]
+    pub throat_sac_scale: f32,
+    #[serde(default)]
+    pub tongue_extend: f32,
     pub finite: bool,
 }
 
@@ -704,6 +708,8 @@ impl SpeciesPoseSample {
             let d = s - 1.0;
             sq += d * d;
         }
+        sq += self.throat_sac_scale * self.throat_sac_scale;
+        sq += self.tongue_extend * self.tongue_extend;
         sq.sqrt()
     }
 
@@ -730,6 +736,8 @@ impl SpeciesPoseSample {
         sq += (self.wing_flap_rad - other.wing_flap_rad).powi(2);
         sq += (self.tail_yaw_rad - other.tail_yaw_rad).powi(2);
         sq += (self.tail_pitch_rad - other.tail_pitch_rad).powi(2);
+        sq += (self.throat_sac_scale - other.throat_sac_scale).powi(2);
+        sq += (self.tongue_extend - other.tongue_extend).powi(2);
         sq.sqrt()
     }
 }
@@ -808,6 +816,8 @@ pub fn evaluate_species_authentic_pose(
     let mut tail_yaw_rad = 0.0_f32;
     let mut tail_pitch_rad = 0.0_f32;
     let mut gel_scale = [1.0_f32, 1.0, 1.0];
+    let throat_sac_scale = 0.0_f32;
+    let tongue_extend = 0.0_f32;
 
     match clip {
         SpeciesAuthenticClipId::WolfSnarlStalk => {
@@ -840,35 +850,82 @@ pub fn evaluate_species_authentic_pose(
             tail_yaw_rad = 0.24 * phi.sin();
         }
         SpeciesAuthenticClipId::BearRearRoar => {
-            let rear = 0.20 + 0.80 * (pi * u).sin().max(0.0).powf(0.78);
-            let bellow = (6.0 * pi * u).sin() * rear;
-            let swipe = (4.0 * pi * u).sin() * rear;
-            let py = if archetype == CreatureArchetypeKey::Biped {
-                0.0
-            } else {
-                -(0.025_f32.min(0.02 * h)) * rear
-            };
-            pelvis_offset_m = [0.0, py, -0.06 * l * rear];
-            pelvis_euler_rad = [
-                (if archetype == CreatureArchetypeKey::Biped {
-                    -0.22
+            // 3-phase authentic ursine rear-up -> explosive lunge & sweeping claw swipe -> grounded settle
+            let (pelv_rx, torso_rx, torso_ry, head_rx, head_ry, jaw, oz, oy, arm_l_rx, arm_r_rx, elbow_l, elbow_r, leg_flex, splay) =
+                if u < 0.34 {
+                    let r = sp_smooth(u / 0.34);
+                    let roar_vib = (8.0 * pi * u).sin() * r;
+                    let base_rx = if archetype == CreatureArchetypeKey::Biped { -0.26 } else { -0.60 };
+                    (
+                        base_rx * r,
+                        -0.38 * r,
+                        -0.14 * r,
+                        0.26 * r + 0.04 * roar_vib,
+                        0.12 * roar_vib,
+                        0.62 * r,
+                        -0.06 * l * r,
+                        if archetype == CreatureArchetypeKey::Biped { 0.0 } else { -(0.02_f32.min(0.015 * h)) * r },
+                        -1.24 * r,
+                        -1.24 * r,
+                        -0.56 * r,
+                        -0.56 * r,
+                        0.36 * r,
+                        0.26 * r,
+                    )
+                } else if u < 0.60 {
+                    let k = sp_smooth((u - 0.34) / 0.26);
+                    let base_rx = if archetype == CreatureArchetypeKey::Biped { -0.26 } else { -0.60 };
+                    let lunge_rx = base_rx + (0.16 - base_rx) * k;
+                    let swipe_arc = (pi * k).sin();
+                    (
+                        lunge_rx,
+                        -0.38 + 0.58 * k,
+                        -0.14 + 0.60 * k,
+                        0.26 * (1.0 - 0.65 * k),
+                        -0.28 * swipe_arc,
+                        0.62 * (1.0 - 0.35 * k),
+                        (-0.06 + 0.34 * k) * l,
+                        -(0.02_f32.min(0.015 * h)) * (1.0 - 0.5 * k),
+                        -1.24 + 0.96 * k,
+                        -1.24 + 1.68 * k,
+                        -0.56 + 0.28 * k,
+                        -0.56 + 0.36 * k,
+                        0.36 + 0.14 * swipe_arc,
+                        0.26 * (1.0 - 0.3 * k),
+                    )
                 } else {
-                    -0.62
-                }) * rear,
-                0.14 * swipe,
-                0.06 * bellow,
-            ];
-            torso_euler_rad = [-0.32 * rear, 0.16 * swipe, 0.0];
-            head_euler_rad = [-0.34 * rear, 0.18 * bellow, 0.0];
-            jaw_open_rad = 0.15 + 0.54 * rear * (0.86 + 0.14 * (10.0 * pi * u).sin());
-            ear_rx_rad = 0.24 * rear;
-            arm_l_upper_rx_rad = -1.05 * rear - 0.22 * swipe;
-            arm_r_upper_rx_rad = -1.05 * rear + 0.22 * swipe;
-            elbow_l_rx_rad = -0.58 * rear;
-            elbow_r_rx_rad = -0.58 * rear;
-            leg_lower_flex_rad = 0.32 * rear;
-            leg_splay_rad = 0.18 * rear;
-            tail_pitch_rad = 0.24 * rear;
+                    let k = sp_smooth((u - 0.60) / 0.40);
+                    let recoil = (pi * k).sin();
+                    (
+                        0.16 * (1.0 - k),
+                        0.20 * (1.0 - k) + 0.06 * recoil,
+                        0.46 * (1.0 - k),
+                        0.09 * (1.0 - k),
+                        0.0,
+                        0.40 * (1.0 - k),
+                        0.28 * l * (1.0 - k),
+                        -(0.025_f32.min(0.02 * h)) * recoil,
+                        -0.28 * (1.0 - k),
+                        0.44 * (1.0 - k),
+                        -0.28 * (1.0 - k),
+                        -0.20 * (1.0 - k),
+                        0.36 * (1.0 - k) + 0.16 * recoil,
+                        0.18 * (1.0 - k),
+                    )
+                };
+            pelvis_offset_m = [0.0, oy, oz];
+            pelvis_euler_rad = [pelv_rx, 0.28 * torso_ry, 0.04 * (2.0 * pi * u).sin()];
+            torso_euler_rad = [torso_rx, torso_ry, 0.0];
+            head_euler_rad = [head_rx, head_ry, 0.0];
+            jaw_open_rad = jaw;
+            ear_rx_rad = 0.22 * (1.0 - sp_smooth((u - 0.60) / 0.40));
+            arm_l_upper_rx_rad = arm_l_rx;
+            arm_r_upper_rx_rad = arm_r_rx;
+            elbow_l_rx_rad = elbow_l;
+            elbow_r_rx_rad = elbow_r;
+            leg_lower_flex_rad = leg_flex;
+            leg_splay_rad = splay;
+            tail_pitch_rad = 0.22 * (1.0 - sp_smooth((u - 0.60) / 0.40));
         }
         SpeciesAuthenticClipId::BoarMudWallow => {
             let roll = phi.sin();
@@ -1313,7 +1370,9 @@ pub fn evaluate_species_authentic_pose(
         && wing_flap_rad.is_finite()
         && wing_unfold.is_finite()
         && tail_yaw_rad.is_finite()
-        && tail_pitch_rad.is_finite();
+        && tail_pitch_rad.is_finite()
+        && throat_sac_scale.is_finite()
+        && tongue_extend.is_finite();
 
     SpeciesPoseSample {
         clip,
@@ -1338,6 +1397,8 @@ pub fn evaluate_species_authentic_pose(
         tail_yaw_rad,
         tail_pitch_rad,
         gel_scale,
+        throat_sac_scale,
+        tongue_extend,
         finite,
     }
 }
@@ -1385,6 +1446,10 @@ pub struct ExtendedCreaturePoseSample {
     pub tail_yaw_rad: f32,
     pub tail_pitch_rad: f32,
     pub gel_scale: [f32; 3],
+    #[serde(default)]
+    pub throat_sac_scale: f32,
+    #[serde(default)]
+    pub tongue_extend: f32,
     pub finite: bool,
 }
 
@@ -1415,7 +1480,9 @@ impl ExtendedCreaturePoseSample {
             + self.wing_flap_rad * self.wing_flap_rad
             + self.wing_unfold * self.wing_unfold
             + self.tail_yaw_rad * self.tail_yaw_rad
-            + self.tail_pitch_rad * self.tail_pitch_rad;
+            + self.tail_pitch_rad * self.tail_pitch_rad
+            + self.throat_sac_scale * self.throat_sac_scale
+            + self.tongue_extend * self.tongue_extend;
         sq.sqrt()
     }
 
@@ -1440,7 +1507,9 @@ impl ExtendedCreaturePoseSample {
             + (self.wing_flap_rad - other.wing_flap_rad).powi(2)
             + (self.wing_unfold - other.wing_unfold).powi(2)
             + (self.tail_yaw_rad - other.tail_yaw_rad).powi(2)
-            + (self.tail_pitch_rad - other.tail_pitch_rad).powi(2);
+            + (self.tail_pitch_rad - other.tail_pitch_rad).powi(2)
+            + (self.throat_sac_scale - other.throat_sac_scale).powi(2)
+            + (self.tongue_extend - other.tongue_extend).powi(2);
         sq.sqrt()
     }
 }
@@ -1481,6 +1550,8 @@ pub fn evaluate_extended_creature_pose(
             tail_yaw_rad: s.tail_yaw_rad,
             tail_pitch_rad: s.tail_pitch_rad,
             gel_scale: s.gel_scale,
+            throat_sac_scale: s.throat_sac_scale,
+            tongue_extend: s.tongue_extend,
             finite: s.finite,
         };
     }
@@ -1525,6 +1596,8 @@ pub fn evaluate_extended_creature_pose(
     let mut tail_yaw_rad = 0.0_f32;
     let mut tail_pitch_rad = 0.0_f32;
     let mut gel_scale = [1.0_f32; 3];
+    let throat_sac_scale = 0.0_f32;
+    let tongue_extend = 0.0_f32;
 
     match clip {
         ExtendedCreatureClipId::Wild(_) => {}
@@ -1991,7 +2064,9 @@ pub fn evaluate_extended_creature_pose(
         && wing_flap_rad.is_finite()
         && wing_unfold.is_finite()
         && tail_yaw_rad.is_finite()
-        && tail_pitch_rad.is_finite();
+        && tail_pitch_rad.is_finite()
+        && throat_sac_scale.is_finite()
+        && tongue_extend.is_finite();
 
     ExtendedCreaturePoseSample {
         clip,
@@ -2018,6 +2093,8 @@ pub fn evaluate_extended_creature_pose(
         tail_yaw_rad,
         tail_pitch_rad,
         gel_scale,
+        throat_sac_scale,
+        tongue_extend,
         finite,
     }
 }
@@ -2034,5 +2111,902 @@ pub fn evaluate_extended_creature_pose_by_name(
     Some(evaluate_extended_creature_pose(
         clip, t_sec, arch, height_m, length_m,
     ))
+}
+
+/// Clade classification for species-authentic signature actions across all major animal/monster clades.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreatureSignatureClade {
+    Amphibian,
+    Bear,
+    Feline,
+    Canine,
+    Deer,
+    HornedUngulate,
+    Boar,
+    Equine,
+    Serpent,
+    DrakeDragon,
+    Spider,
+    Scorpion,
+    Crab,
+    Beetle,
+    Avian,
+    TreantGolem,
+    Slime,
+    HumanoidBiped,
+}
+
+impl CreatureSignatureClade {
+    pub const ALL: [Self; 18] = [
+        Self::Amphibian,
+        Self::Bear,
+        Self::Feline,
+        Self::Canine,
+        Self::Deer,
+        Self::HornedUngulate,
+        Self::Boar,
+        Self::Equine,
+        Self::Serpent,
+        Self::DrakeDragon,
+        Self::Spider,
+        Self::Scorpion,
+        Self::Crab,
+        Self::Beetle,
+        Self::Avian,
+        Self::TreantGolem,
+        Self::Slime,
+        Self::HumanoidBiped,
+    ];
+
+    pub fn from_family_or_clade(raw: &str) -> Self {
+        let s = raw.trim().to_ascii_lowercase();
+        if s.contains("frog") || s.contains("toad") || s.contains("amphib") {
+            Self::Amphibian
+        } else if s.contains("bear") || s.contains("owlbear") || s.contains("strigibear") || s.contains("ursid") {
+            Self::Bear
+        } else if s.contains("slime") || s.contains("ooze") || s.contains("jelly") || s == "gel" {
+            Self::Slime
+        } else if s.contains("scorpion") {
+            Self::Scorpion
+        } else if s.contains("crab") || s.contains("lobster") || s.contains("crustacean") {
+            Self::Crab
+        } else if s.contains("beetle") || s.contains("scarab") || s.contains("stag_bug") || s.contains("mantis") {
+            Self::Beetle
+        } else if s.contains("spider") || s.contains("arachnid") {
+            Self::Spider
+        } else if s.contains("dragon") || s.contains("drake") || s.contains("wyvern") {
+            Self::DrakeDragon
+        } else if s.contains("serpent") || s.contains("snake") || s.contains("wyrm") || s.contains("viper") {
+            Self::Serpent
+        } else if s.contains("treant") || s.contains("golem") || s.contains("giant") || s.contains("ogre") || s.contains("troll") || s.contains("cyclops") {
+            Self::TreantGolem
+        } else if s.contains("horse") || s.contains("equine") || s.contains("pony") || s.contains("donkey") || s.contains("steed") {
+            Self::Equine
+        } else if s.contains("boar") || s.contains("swine") || s.contains("pig") || s.contains("hog") {
+            Self::Boar
+        } else if s.contains("deer") || s.contains("stag") || s.contains("elk") || s.contains("moose") || s.contains("cervid") {
+            Self::Deer
+        } else if s.contains("ram") || s.contains("bison") || s.contains("rhino") || s.contains("cattle") || s.contains("bull") || s.contains("ox") || s.contains("buffalo") || s.contains("goat") || s.contains("sheep") {
+            Self::HornedUngulate
+        } else if s.contains("feline") || s.contains("felid") || s.contains("cat") || s.contains("leopard") || s.contains("tiger") || s.contains("lion") || s.contains("panther") || s.contains("lynx") {
+            Self::Feline
+        } else if s.contains("wolf") || s.contains("canid") || s.contains("canine") || s.contains("hound") || s.contains("fox") || s.contains("dog") || s.contains("warg") {
+            Self::Canine
+        } else if s.contains("avian") || s.contains("bird") || s.contains("gryphon") || s.contains("griffin") || s.contains("eagle") || s.contains("hawk") || s.contains("bat") || s.contains("harpy") || s.contains("duck") || s.contains("goose") || s.contains("crane") || s.contains("sparrow") || s.contains("owl") {
+            Self::Avian
+        } else {
+            Self::HumanoidBiped
+        }
+    }
+}
+
+/// All 10 smooth locomotion clades used by anti-glitch flee evaluation across JS, Rust, and Godot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmoothFleeClade {
+    Quadruped,
+    Biped,
+    Avian,
+    Hopper,
+    Arachnid,
+    Serpent,
+    Aquatic,
+    Slime,
+    MultiLimb,
+    TreantGolem,
+}
+
+impl SmoothFleeClade {
+    pub const ALL: [Self; 10] = [
+        Self::Quadruped,
+        Self::Biped,
+        Self::Avian,
+        Self::Hopper,
+        Self::Arachnid,
+        Self::Serpent,
+        Self::Aquatic,
+        Self::Slime,
+        Self::MultiLimb,
+        Self::TreantGolem,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Quadruped => "quadruped",
+            Self::Biped => "biped",
+            Self::Avian => "avian",
+            Self::Hopper => "hopper",
+            Self::Arachnid => "arachnid",
+            Self::Serpent => "serpent",
+            Self::Aquatic => "aquatic",
+            Self::Slime => "slime",
+            Self::MultiLimb => "multi_limb",
+            Self::TreantGolem => "treant_golem",
+        }
+    }
+
+    pub fn max_freq_hz(self) -> f32 {
+        match self {
+            Self::Quadruped => 2.15,
+            Self::Biped => 2.20,
+            Self::Avian => 2.25,
+            Self::Hopper => 1.95,
+            Self::Arachnid => 2.30,
+            Self::Serpent => 1.85,
+            Self::Aquatic => 2.00,
+            Self::Slime => 1.85,
+            Self::MultiLimb => 2.10,
+            Self::TreantGolem => 1.35,
+        }
+    }
+
+    pub fn from_str_or_family(raw: &str) -> Self {
+        let s = raw.trim().to_ascii_lowercase();
+        match s.as_str() {
+            "quadruped" => return Self::Quadruped,
+            "biped" => return Self::Biped,
+            "avian" | "avian_winged" => return Self::Avian,
+            "hopper" => return Self::Hopper,
+            "arachnid" => return Self::Arachnid,
+            "serpent" | "serpentine" => return Self::Serpent,
+            "aquatic" => return Self::Aquatic,
+            "slime" | "gel" => return Self::Slime,
+            "multi_limb" | "multilimb" => return Self::MultiLimb,
+            "treant_golem" => return Self::TreantGolem,
+            _ => {}
+        }
+        if s.contains("slime") || s.contains("ooze") || s.contains("jelly") {
+            Self::Slime
+        } else if s.contains("frog") || s.contains("toad") || s.contains("rabbit") || s.contains("hare") || s.contains("hopper") {
+            Self::Hopper
+        } else if s.contains("treant") || s.contains("golem") || s.contains("giant") || s.contains("ogre") || s.contains("troll") {
+            Self::TreantGolem
+        } else if s.contains("centipede") || s.contains("beetle") || s.contains("crab") || s.contains("insect") || s.contains("ant") {
+            Self::MultiLimb
+        } else if s.contains("spider") || s.contains("scorpion") || s.contains("arachnid") {
+            Self::Arachnid
+        } else if s.contains("snake") || s.contains("serpent") || s.contains("wyrm") || s.contains("viper") {
+            Self::Serpent
+        } else if s.contains("fish") || s.contains("shark") || s.contains("whale") || s.contains("aquatic") || s.contains("octopus") {
+            Self::Aquatic
+        } else if s.contains("bird") || s.contains("avian") || s.contains("gryphon") || s.contains("griffin") || s.contains("bat") || s.contains("dragon") || s.contains("drake") || s.contains("wyvern") || s.contains("eagle") || s.contains("duck") || s.contains("goose") || s.contains("sparrow") || s.contains("harpy") {
+            Self::Avian
+        } else if s.contains("human") || s.contains("goblin") || s.contains("kobold") || s.contains("elf") || s.contains("dwarf") || s.contains("bandit") || s.contains("skeleton") || s.contains("biped") {
+            Self::Biped
+        } else {
+            Self::Quadruped
+        }
+    }
+}
+
+/// Deterministic signature action & smooth flee pose output shared with JS & Godot.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatureSignaturePoseSample {
+    pub clade: CreatureSignatureClade,
+    pub t_sec: f32,
+    pub u: f32,
+    pub pelvis_offset_m: [f32; 3],
+    pub pelvis_euler_rad: [f32; 3],
+    pub torso_euler_rad: [f32; 3],
+    pub head_euler_rad: [f32; 3],
+    pub jaw_open_rad: f32,
+    pub arm_l_upper_rx_rad: f32,
+    pub arm_r_upper_rx_rad: f32,
+    pub arm_l_splay_rz_rad: f32,
+    pub arm_r_splay_rz_rad: f32,
+    pub elbow_l_rx_rad: f32,
+    pub elbow_r_rx_rad: f32,
+    pub limb_stride_rad: f32,
+    pub leg_lower_flex_rad: f32,
+    pub leg_splay_rad: f32,
+    pub hind_hip_rx_rad: f32,
+    pub hind_knee_rx_rad: f32,
+    pub wing_flap_rad: f32,
+    pub wing_unfold: f32,
+    pub tail_yaw_rad: f32,
+    pub tail_pitch_rad: f32,
+    pub spine_wave_rad: f32,
+    pub gel_scale: [f32; 3],
+    #[serde(default)]
+    pub throat_sac_scale: f32,
+    #[serde(default)]
+    pub tongue_extend: f32,
+    pub finite: bool,
+}
+
+fn c2_smootherstep(v: f32) -> f32 {
+    let x = v.clamp(0.0, 1.0);
+    x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+}
+
+/// Evaluate species-authentic signature actions across all major clades (amphibian vocal-sac
+/// croak & jaw-open extending tongue-lash, bear rear-up lunge-swipe, feline pounce, canine
+/// snap-bite, ungulate antler/horn/tusk/buck, serpent fang lunge, drake breath, arachnid/
+/// scorpion/crab/beetle, avian talon swoop, treant/golem slam, slime Q-elastic lunge).
+pub fn evaluate_creature_signature_pose(
+    action_id: &str,
+    clade_or_family: &str,
+    t_sec: f32,
+    height_m: f32,
+    length_m: f32,
+) -> CreatureSignaturePoseSample {
+    let pi = std::f32::consts::PI;
+    let tau = std::f32::consts::TAU;
+    let act = action_id.trim().to_ascii_lowercase();
+    let clade = CreatureSignatureClade::from_family_or_clade(clade_or_family);
+    let safe_t = if t_sec.is_finite() { t_sec } else { 0.0 };
+    let h = if height_m.is_finite() { height_m.max(0.05) } else { 1.0 };
+    let l = if length_m.is_finite() { length_m.max(0.05) } else { h };
+
+    let mut pelvis_offset_m = [0.0_f32; 3];
+    let mut pelvis_euler_rad = [0.0_f32; 3];
+    let mut torso_euler_rad = [0.0_f32; 3];
+    let mut head_euler_rad = [0.0_f32; 3];
+    let mut jaw_open_rad = 0.0_f32;
+    let mut arm_l_upper_rx_rad = 0.0_f32;
+    let mut arm_r_upper_rx_rad = 0.0_f32;
+    let mut arm_l_splay_rz_rad = 0.0_f32;
+    let mut arm_r_splay_rz_rad = 0.0_f32;
+    let mut elbow_l_rx_rad = -0.18_f32;
+    let mut elbow_r_rx_rad = -0.18_f32;
+    let mut limb_stride_rad = 0.0_f32;
+    let mut leg_lower_flex_rad = 0.0_f32;
+    let mut leg_splay_rad = 0.0_f32;
+    let mut hind_hip_rx_rad = 0.0_f32;
+    let mut hind_knee_rx_rad = 0.0_f32;
+    let mut wing_flap_rad = 0.0_f32;
+    let mut wing_unfold = 0.0_f32;
+    let mut tail_yaw_rad = 0.0_f32;
+    let mut tail_pitch_rad = 0.0_f32;
+    let mut spine_wave_rad = 0.0_f32;
+    let mut gel_scale = [1.0_f32; 3];
+    let mut throat_sac_scale = 0.0_f32;
+    let mut tongue_extend = 0.0_f32;
+
+    let dur = match act.as_str() {
+        "croak" | "throat_sac_croak" | "throat_puff" | "bellow" | "intimidate"
+            if clade == CreatureSignatureClade::Amphibian
+                || matches!(act.as_str(), "croak" | "throat_sac_croak" | "throat_puff") =>
+        {
+            1.20
+        }
+        "tongue_lash" | "tongue_snap" | "tongue_snap_lunge" | "snatch" => 0.90,
+        "attack" if clade == CreatureSignatureClade::Amphibian => 0.90,
+        "bear_maul" | "bear_standing_maul" | "bear_rear_roar" | "maul" | "swipe" => 1.45,
+        "attack" | "attack_claw_l" | "attack_claw_r" if clade == CreatureSignatureClade::Bear => 1.45,
+        _ => 1.25,
+    };
+    let u = sp_phase01(safe_t, dur);
+
+    // 1. Amphibian Idle (subtle vocal-sac breathing, tongue strictly 0.0, zero torso bloat)
+    if clade == CreatureSignatureClade::Amphibian && act == "idle" {
+        let breath = 0.5 + 0.5 * (tau * u).sin();
+        throat_sac_scale = 0.06 + 0.08 * breath;
+        torso_euler_rad[0] = -0.025 * breath;
+        head_euler_rad[0] = -0.02 * breath;
+        jaw_open_rad = 0.0;
+        tongue_extend = 0.0;
+    } else if matches!(act.as_str(), "croak" | "throat_sac_croak" | "throat_puff")
+        || (clade == CreatureSignatureClade::Amphibian && matches!(act.as_str(), "bellow" | "intimidate"))
+    {
+        // 2. Amphibian Vocal-Sac Puff Croak (ZERO whole-body scale bloat, closed mouth, retracted tongue)
+        let s = (pi * u).sin().max(0.0);
+        let p = s * s; // C^2 smooth pulse 0 -> 1 -> 0
+        throat_sac_scale = 0.60 * p;
+        torso_euler_rad[0] = -0.14 * p;
+        head_euler_rad[0] = -0.18 * p;
+        jaw_open_rad = 0.0;
+        tongue_extend = 0.0;
+        leg_splay_rad = 0.08 * p;
+    } else if matches!(act.as_str(), "tongue_lash" | "tongue_snap" | "tongue_snap_lunge" | "snatch")
+        || (clade == CreatureSignatureClade::Amphibian && act == "attack")
+    {
+        // 3. Amphibian Jaw-Open Extending Tongue-Lash (5-stage authentic biomechanics)
+        if u < 0.18 {
+            // u in 0.00..0.18: crouch aim, jaw ramps up, tongue strictly 0.0
+            let k = c2_smootherstep(u / 0.18);
+            pelvis_offset_m = [0.0, -(0.06 * h).min(0.03) * k, -0.04 * l * k];
+            torso_euler_rad[0] = 0.14 * k;
+            head_euler_rad[0] = -0.10 * k;
+            jaw_open_rad = 0.24 * k;
+            tongue_extend = 0.0;
+            throat_sac_scale = 0.04 * k;
+            leg_lower_flex_rad = 0.52 * k;
+        } else if u < 0.36 {
+            // u in 0.18..0.36: jaw opens WIDE (0.68..0.80), tongue shoots 0 -> 1, slight forward head lunge
+            let k = c2_smootherstep((u - 0.18) / 0.18);
+            pelvis_offset_m = [0.0, -(0.06 * h).min(0.03) * (1.0 - 0.65 * k), (-0.04 + 0.22 * k) * l];
+            torso_euler_rad[0] = 0.14 + 0.12 * k;
+            head_euler_rad[0] = -0.10 + 0.26 * k;
+            jaw_open_rad = 0.24 + 0.54 * k;
+            tongue_extend = k;
+            throat_sac_scale = 0.04 * (1.0 - k);
+            leg_lower_flex_rad = 0.52 * (1.0 - 0.5 * k);
+        } else if u < 0.56 {
+            // u in 0.36..0.56: sticky hold at peak (tongue_extend ~ 0.94..1.0, jaw_open ~ 0.72..0.78)
+            let k = (u - 0.36) / 0.20;
+            pelvis_offset_m = [0.0, -(0.02 * h).min(0.012), 0.18 * l * (1.0 - 0.08 * k)];
+            torso_euler_rad[0] = 0.26 - 0.04 * k;
+            head_euler_rad[0] = 0.16;
+            jaw_open_rad = 0.78 - 0.05 * k;
+            tongue_extend = 1.0 - 0.05 * k;
+            leg_lower_flex_rad = 0.26;
+        } else if u < 0.78 {
+            // u in 0.56..0.78: rapid elastic snap-back (tongue -> 0.0 BEFORE jaw closes!)
+            let k_tongue = c2_smootherstep((u - 0.56) / 0.14); // hits 1.0 at u=0.70!
+            let k_jaw = c2_smootherstep((u - 0.64) / 0.14);
+            pelvis_offset_m = [0.0, -(0.02 * h).min(0.012) * (1.0 - k_jaw), 0.165 * l * (1.0 - k_jaw)];
+            torso_euler_rad[0] = 0.22 * (1.0 - k_jaw);
+            head_euler_rad[0] = 0.16 * (1.0 - k_jaw) - 0.08 * k_jaw;
+            tongue_extend = 0.95 * (1.0 - k_tongue);
+            jaw_open_rad = 0.73 * (1.0 - 0.78 * k_jaw);
+            leg_lower_flex_rad = 0.26 * (1.0 - k_jaw);
+        } else {
+            // u in 0.78..1.00: jaw -> 0, subtle swallow pulse on throat_sac_scale ~ 0.22, settle
+            let k = (u - 0.78) / 0.22;
+            let k_close = c2_smootherstep((u - 0.78) / 0.08);
+            let swallow = (pi * k).sin().max(0.0).powi(2);
+            jaw_open_rad = 0.16 * (1.0 - k_close);
+            tongue_extend = 0.0;
+            throat_sac_scale = 0.22 * swallow;
+            head_euler_rad[0] = -0.08 * (1.0 - c2_smootherstep(k));
+        }
+    } else if clade == CreatureSignatureClade::Bear
+        || matches!(act.as_str(), "bear_maul" | "bear_standing_maul" | "bear_rear_roar" | "maul" | "swipe")
+    {
+        // 4. Bear Rear-Up, Lunge & Sweeping Claw Swipe (left/right alternation on attack_claw_l/r)
+        let swipe_sign: f32 = if act == "attack_claw_l" { -1.0 } else { 1.0 };
+        if u < 0.34 {
+            let r = c2_smootherstep(u / 0.34);
+            pelvis_offset_m = [0.0, 0.12 * h * r, -0.08 * l * r];
+            pelvis_euler_rad = [-0.60 * r, -0.14 * swipe_sign * r, 0.0];
+            torso_euler_rad = [-0.38 * r, -0.22 * swipe_sign * r, 0.0];
+            head_euler_rad = [0.28 * r, 0.10 * swipe_sign * r, 0.0];
+            jaw_open_rad = 0.62 * r;
+            arm_l_upper_rx_rad = -1.26 * r;
+            arm_r_upper_rx_rad = -1.26 * r;
+            arm_l_splay_rz_rad = -0.38 * r;
+            arm_r_splay_rz_rad = 0.38 * r;
+            elbow_l_rx_rad = -0.54 * r;
+            elbow_r_rx_rad = -0.54 * r;
+            hind_hip_rx_rad = 0.56 * r;
+            hind_knee_rx_rad = 0.36 * r;
+            leg_lower_flex_rad = 0.36 * r;
+            leg_splay_rad = 0.26 * r;
+        } else if u < 0.60 {
+            let k = c2_smootherstep((u - 0.34) / 0.26);
+            let swipe_arc = (pi * k).sin();
+            pelvis_offset_m = [0.0, 0.12 * h * (1.0 - k) - (0.04 * h).min(0.06) * k, (-0.08 + 0.38 * k) * l];
+            pelvis_euler_rad = [-0.60 + 0.76 * k, (-0.14 + 0.42 * k) * swipe_sign, 0.05 * swipe_sign * swipe_arc];
+            torso_euler_rad = [-0.38 + 0.58 * k, (-0.22 + 0.68 * k) * swipe_sign, 0.06 * swipe_sign * swipe_arc];
+            head_euler_rad = [0.28 * (1.0 - 0.6 * k), -0.26 * swipe_sign * swipe_arc, 0.0];
+            jaw_open_rad = 0.62 * (1.0 - 0.30 * k);
+            if swipe_sign > 0.0 {
+                arm_r_upper_rx_rad = -1.26 + 1.80 * k;
+                arm_r_splay_rz_rad = 0.38 - 0.72 * swipe_arc;
+                arm_l_upper_rx_rad = -1.26 + 0.92 * k;
+                arm_l_splay_rz_rad = -0.38 * (1.0 - 0.4 * k);
+            } else {
+                arm_l_upper_rx_rad = -1.26 + 1.80 * k;
+                arm_l_splay_rz_rad = -0.38 + 0.72 * swipe_arc;
+                arm_r_upper_rx_rad = -1.26 + 0.92 * k;
+                arm_r_splay_rz_rad = 0.38 * (1.0 - 0.4 * k);
+            }
+            elbow_l_rx_rad = -0.54 + 0.30 * k;
+            elbow_r_rx_rad = -0.54 + 0.30 * k;
+            hind_hip_rx_rad = 0.56 * (1.0 - k) - 0.24 * k;
+            hind_knee_rx_rad = 0.36 + 0.24 * swipe_arc;
+            limb_stride_rad = 0.52 * swipe_arc;
+            leg_lower_flex_rad = 0.36 + 0.24 * swipe_arc;
+            leg_splay_rad = 0.26 * (1.0 - 0.3 * k);
+        } else {
+            let k = c2_smootherstep((u - 0.60) / 0.40);
+            let recoil = (pi * k).sin();
+            pelvis_offset_m = [0.0, -(0.04 * h).min(0.06) * (1.0 - k + 0.5 * recoil), 0.30 * l * (1.0 - k)];
+            pelvis_euler_rad = [0.16 * (1.0 - k), 0.28 * swipe_sign * (1.0 - k), 0.0];
+            torso_euler_rad = [0.20 * (1.0 - k) + 0.08 * recoil, 0.46 * swipe_sign * (1.0 - k), 0.0];
+            head_euler_rad = [0.11 * (1.0 - k), 0.0, 0.0];
+            jaw_open_rad = 0.43 * (1.0 - k);
+            if swipe_sign > 0.0 {
+                arm_r_upper_rx_rad = 0.54 * (1.0 - k);
+                arm_l_upper_rx_rad = -0.34 * (1.0 - k);
+            } else {
+                arm_l_upper_rx_rad = 0.54 * (1.0 - k);
+                arm_r_upper_rx_rad = -0.34 * (1.0 - k);
+            }
+            elbow_l_rx_rad = -0.24 * (1.0 - k);
+            elbow_r_rx_rad = -0.24 * (1.0 - k);
+            hind_hip_rx_rad = -0.24 * (1.0 - k);
+            hind_knee_rx_rad = 0.36 * (1.0 - k) + 0.16 * recoil;
+            leg_lower_flex_rad = 0.36 * (1.0 - k) + 0.16 * recoil;
+            leg_splay_rad = 0.18 * (1.0 - k);
+        }
+    } else {
+        // 5. All Other Major Clades' Authentic Signature Actions
+        match clade {
+            CreatureSignatureClade::Feline => {
+                // Deep crouch coil -> explosive spine-stretched pounce + twin paw swipe & bite
+                let coil = if u < 0.34 { c2_smootherstep(u / 0.34) } else { 1.0 - c2_smootherstep((u - 0.34) / 0.12) };
+                let pounce = sp_bell(u, 0.30, 0.72);
+                let land = sp_bell(u, 0.66, 1.0);
+                pelvis_offset_m = [0.0, -(0.11 * h).min(0.09) * coil + 0.24 * h * pounce - (0.06 * h).min(0.06) * land, (-0.08 * coil + 0.38 * pounce + 0.10 * land) * l];
+                pelvis_euler_rad = [0.22 * coil - 0.30 * pounce + 0.16 * land, 0.0, 0.0];
+                torso_euler_rad = [0.26 * coil - 0.28 * pounce + 0.14 * land, 0.0, 0.0];
+                head_euler_rad = [-0.20 * coil + 0.22 * pounce, 0.0, 0.0];
+                jaw_open_rad = 0.58 * pounce;
+                arm_l_upper_rx_rad = -1.16 * pounce;
+                arm_r_upper_rx_rad = -1.16 * pounce;
+                elbow_l_rx_rad = -(0.82 * coil + 0.24 * pounce);
+                elbow_r_rx_rad = -(0.82 * coil + 0.24 * pounce);
+                limb_stride_rad = 0.72 * pounce - 0.32 * coil;
+                leg_lower_flex_rad = 0.88 * coil + 0.24 * pounce + 0.56 * land;
+                tail_pitch_rad = -0.18 * coil + 0.44 * pounce;
+                tail_yaw_rad = 0.36 * (2.0 * pi * u).sin() * coil;
+            }
+            CreatureSignatureClade::Canine => {
+                // Low shoulder stalk -> rapid snap-bite lunge + lateral head shake
+                let stalk = if u < 0.32 { c2_smootherstep(u / 0.32) } else { 1.0 - c2_smootherstep((u - 0.32) / 0.10) };
+                let lunge = sp_bell(u, 0.28, 0.64);
+                let shake = sp_bell(u, 0.52, 0.88) * (8.0 * pi * u).sin();
+                pelvis_offset_m = [0.0, -(0.09 * h).min(0.08) * stalk + 0.05 * h * lunge, (-0.06 * stalk + 0.34 * lunge) * l];
+                torso_euler_rad = [0.24 * stalk - 0.16 * lunge, 0.18 * shake, 0.0];
+                head_euler_rad = [-0.18 * stalk + 0.24 * lunge, 0.42 * shake, 0.24 * shake];
+                jaw_open_rad = 0.68 * sp_bell(u, 0.24, 0.52) + 0.12 * sp_bell(u, 0.52, 0.85);
+                limb_stride_rad = 0.68 * lunge - 0.34 * stalk;
+                leg_lower_flex_rad = 0.78 * stalk + 0.32 * lunge;
+                tail_pitch_rad = 0.22 * lunge;
+                tail_yaw_rad = 0.30 * shake;
+            }
+            CreatureSignatureClade::Deer => {
+                // Deer lateral antler sweep + forehoof stomp
+                let load = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.14) };
+                let sweep = sp_bell(u, 0.32, 0.74);
+                let stomp = sp_bell(u, 0.60, 0.96);
+                pelvis_offset_m = [0.0, -(0.06 * h).min(0.08) * load + 0.05 * h * stomp, (-0.06 * load + 0.28 * sweep) * l];
+                torso_euler_rad = [0.28 * load - 0.20 * sweep, 0.24 * load - 0.44 * sweep, 0.0];
+                head_euler_rad = [0.64 * load - 0.46 * sweep, 0.34 * load - 0.62 * sweep, 0.28 * sweep];
+                arm_r_upper_rx_rad = -0.86 * stomp;
+                limb_stride_rad = 0.56 * sweep - 0.42 * stomp;
+                leg_lower_flex_rad = 0.58 * load + 0.72 * stomp;
+            }
+            CreatureSignatureClade::HornedUngulate => {
+                // Ram/bison/rhino lowered-head horn ram charge
+                let brace = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.12) };
+                let ram = sp_bell(u, 0.32, 0.78);
+                pelvis_offset_m = [0.0, -(0.08 * h).min(0.10) * brace, (-0.10 * brace + 0.36 * ram) * l];
+                torso_euler_rad = [0.34 * brace + 0.18 * ram, 0.0, 0.0];
+                head_euler_rad = [0.72 * brace + 0.12 * ram, 0.0, 0.0];
+                limb_stride_rad = 0.76 * (4.0 * pi * u).sin() * ram;
+                leg_lower_flex_rad = 0.64 * brace + 0.58 * ram;
+                leg_splay_rad = 0.20 * brace;
+            }
+            CreatureSignatureClade::Boar => {
+                // Boar low snout dig -> upward diagonal tusk slash
+                let dig = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.12) };
+                let slash = sp_bell(u, 0.32, 0.76);
+                pelvis_offset_m = [0.0, -(0.09 * h).min(0.08) * dig + 0.04 * h * slash, (-0.06 * dig + 0.32 * slash) * l];
+                torso_euler_rad = [0.32 * dig - 0.26 * slash, -0.22 * dig + 0.42 * slash, 0.12 * slash];
+                head_euler_rad = [0.62 * dig - 0.56 * slash, -0.28 * dig + 0.54 * slash, 0.26 * slash];
+                jaw_open_rad = 0.38 * slash;
+                limb_stride_rad = 0.58 * (4.0 * pi * u).sin() * slash;
+                leg_lower_flex_rad = 0.62 * dig + 0.44 * slash;
+            }
+            CreatureSignatureClade::Equine => {
+                // Horse forward weight shift -> explosive twin hind-leg buck kick
+                let shift = if u < 0.30 { c2_smootherstep(u / 0.30) } else { 1.0 - c2_smootherstep((u - 0.30) / 0.12) };
+                let buck = sp_bell(u, 0.26, 0.72);
+                pelvis_offset_m = [0.0, -(0.05 * h).min(0.08) * shift + 0.18 * h * buck, (0.06 * shift - 0.16 * buck) * l];
+                pelvis_euler_rad = [-0.10 * shift + 0.44 * buck, 0.0, 0.0];
+                torso_euler_rad = [0.24 * shift + 0.22 * buck, 0.0, 0.0];
+                head_euler_rad = [0.36 * shift + 0.20 * buck, 0.0, 0.0];
+                hind_hip_rx_rad = 1.05 * buck;
+                hind_knee_rx_rad = 0.88 * shift + 0.18 * buck;
+                limb_stride_rad = -0.96 * buck + 0.24 * shift;
+                leg_lower_flex_rad = 0.82 * shift + 0.20 * buck;
+                tail_pitch_rad = 0.48 * buck;
+            }
+            CreatureSignatureClade::Serpent => {
+                // Serpent S-coil lateral pullback -> lightning straight fang strike lunge
+                let coil = if u < 0.40 { c2_smootherstep(u / 0.40) } else { 1.0 - c2_smootherstep((u - 0.40) / 0.10) };
+                let strike = sp_bell(u, 0.36, 0.68);
+                pelvis_offset_m = [0.0, 0.08 * h * coil, (-0.12 * coil + 0.44 * strike) * l];
+                torso_euler_rad = [-0.30 * coil + 0.22 * strike, 0.48 * coil - 0.16 * strike, 0.0];
+                spine_wave_rad = 0.78 * coil * (2.0 * pi * u).sin() + 0.12 * strike;
+                head_euler_rad = [-0.24 * coil + 0.32 * strike, -0.36 * coil, 0.0];
+                jaw_open_rad = 0.30 * coil + 0.76 * strike;
+                tail_yaw_rad = -0.58 * coil + 0.28 * strike;
+            }
+            CreatureSignatureClade::DrakeDragon => {
+                // Drake/dragon raised-neck wing-flare wide-jaw breath projection
+                let inhale = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.12) };
+                let breath = sp_bell(u, 0.32, 0.86);
+                pelvis_offset_m = [0.0, -(0.04 * h).min(0.06) * inhale, (-0.08 * inhale + 0.18 * breath) * l];
+                pelvis_euler_rad = [-0.18 * inhale + 0.14 * breath, 0.0, 0.0];
+                torso_euler_rad = [-0.32 * inhale + 0.22 * breath, 0.20 * (2.0 * pi * u).sin() * breath, 0.0];
+                head_euler_rad = [-0.38 * inhale + 0.24 * breath, 0.28 * (2.0 * pi * u).sin() * breath, 0.0];
+                jaw_open_rad = 0.16 * inhale + 0.74 * breath;
+                wing_unfold = (0.68 * inhale + 0.96 * breath).clamp(0.0, 1.0);
+                wing_flap_rad = 0.64 * inhale + 0.92 * breath;
+                tail_pitch_rad = -0.22 * inhale + 0.30 * breath;
+                tail_yaw_rad = 0.34 * (2.0 * pi * u).sin();
+            }
+            CreatureSignatureClade::Spider => {
+                // Spider forelegs 1-2 dramatic upward threat-rear + downward fang stab (rear legs planted)
+                let rear = if u < 0.42 { c2_smootherstep(u / 0.42) } else { 1.0 - c2_smootherstep((u - 0.42) / 0.12) };
+                let stab = sp_bell(u, 0.38, 0.78);
+                pelvis_offset_m = [0.0, 0.10 * h * rear - (0.05 * h).min(0.04) * stab, (-0.05 * rear + 0.24 * stab) * l];
+                pelvis_euler_rad = [-0.46 * rear + 0.24 * stab, 0.0, 0.0];
+                torso_euler_rad = [-0.22 * rear + 0.34 * stab, 0.0, 0.0];
+                head_euler_rad = [-0.16 * rear + 0.28 * stab, 0.0, 0.0];
+                jaw_open_rad = 0.64 * rear + 0.22 * stab;
+                arm_l_upper_rx_rad = -1.12 * rear + 0.42 * stab;
+                arm_r_upper_rx_rad = -1.12 * rear + 0.42 * stab;
+                leg_splay_rad = 0.54 * rear + 0.22 * stab;
+                leg_lower_flex_rad = 0.42 * rear + 0.68 * stab;
+            }
+            CreatureSignatureClade::Scorpion => {
+                // Scorpion pincer snap + dramatic overhead curled tail-sting whip
+                let curl = if u < 0.40 { c2_smootherstep(u / 0.40) } else { 1.0 - c2_smootherstep((u - 0.40) / 0.12) };
+                let sting = sp_bell(u, 0.36, 0.74);
+                pelvis_offset_m = [0.0, -(0.04 * h).min(0.03) * curl, (-0.04 * curl + 0.20 * sting) * l];
+                torso_euler_rad = [-0.14 * curl + 0.20 * sting, 0.16 * curl - 0.16 * sting, 0.0];
+                arm_l_upper_rx_rad = -0.84 * curl - 0.32 * sting;
+                arm_r_upper_rx_rad = -0.96 * curl - 0.44 * sting;
+                elbow_l_rx_rad = -0.68 * curl;
+                elbow_r_rx_rad = -0.68 * curl;
+                tail_pitch_rad = 1.24 * curl - 1.48 * sting;
+                tail_yaw_rad = 0.18 * (2.0 * pi * u).sin();
+                leg_splay_rad = 0.46;
+            }
+            CreatureSignatureClade::Crab => {
+                // Crab low wide stance + asymmetric heavy pincer clamp
+                let cock = if u < 0.38 { c2_smootherstep(u / 0.38) } else { 1.0 - c2_smootherstep((u - 0.38) / 0.14) };
+                let clamp_s = sp_bell(u, 0.34, 0.78);
+                pelvis_offset_m = [0.04 * l * (2.0 * pi * u).sin(), -(0.04 * h).min(0.03) * cock, 0.14 * l * clamp_s];
+                torso_euler_rad = [-0.12 * cock + 0.16 * clamp_s, 0.26 * cock - 0.34 * clamp_s, 0.08 * clamp_s];
+                arm_r_upper_rx_rad = -1.12 * cock + 0.46 * clamp_s;
+                arm_l_upper_rx_rad = -0.58 * cock - 0.28 * clamp_s;
+                elbow_r_rx_rad = -(0.72 * cock + 0.34 * clamp_s);
+                elbow_l_rx_rad = -0.56;
+                leg_splay_rad = 0.58;
+            }
+            CreatureSignatureClade::Beetle => {
+                // Beetle low brace -> upward horn scoop
+                let brace = if u < 0.38 { c2_smootherstep(u / 0.38) } else { 1.0 - c2_smootherstep((u - 0.38) / 0.12) };
+                let scoop = sp_bell(u, 0.34, 0.78);
+                pelvis_offset_m = [0.0, -(0.06 * h).min(0.04) * brace + 0.06 * h * scoop, (-0.06 * brace + 0.24 * scoop) * l];
+                torso_euler_rad = [0.34 * brace - 0.42 * scoop, 0.0, 0.0];
+                head_euler_rad = [0.58 * brace - 0.74 * scoop, 0.0, 0.0];
+                leg_splay_rad = 0.44 * brace;
+                leg_lower_flex_rad = 0.64 * brace + 0.28 * scoop;
+            }
+            CreatureSignatureClade::Avian => {
+                // Symmetrical high wing flare -> forward talon swoop + downstroke buffet + beak snap
+                let flare = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.14) };
+                let swoop = sp_bell(u, 0.32, 0.76);
+                pelvis_offset_m = [0.0, 0.22 * h * flare + 0.08 * h * swoop, (-0.05 * flare + 0.36 * swoop) * l];
+                pelvis_euler_rad = [-0.26 * flare + 0.34 * swoop, 0.0, 0.0];
+                torso_euler_rad = [-0.22 * flare + 0.28 * swoop, 0.0, 0.0];
+                head_euler_rad = [-0.20 * flare + 0.42 * swoop, 0.0, 0.0];
+                jaw_open_rad = 0.24 * flare + 0.56 * swoop;
+                wing_unfold = (0.94 * flare + 0.88 * swoop).clamp(0.0, 1.0);
+                wing_flap_rad = 1.02 * flare - 0.78 * swoop;
+                limb_stride_rad = -0.84 * swoop;
+                leg_lower_flex_rad = 0.68 * flare + 0.24 * swoop;
+            }
+            CreatureSignatureClade::TreantGolem => {
+                // Massive telegraphed overhead dual-arm wind-up -> seismic ground slam + recoil
+                let heave = if u < 0.46 { c2_smootherstep(u / 0.46) } else { 1.0 - c2_smootherstep((u - 0.46) / 0.12) };
+                let slam = sp_bell(u, 0.42, 0.78);
+                let recoil = sp_bell(u, 0.72, 1.0);
+                pelvis_offset_m = [0.0, 0.05 * h * heave - (0.09 * h).min(0.14) * slam, (-0.06 * heave + 0.20 * slam) * l];
+                pelvis_euler_rad = [-0.18 * heave + 0.24 * slam, 0.0, 0.0];
+                torso_euler_rad = [-0.34 * heave + 0.46 * slam - 0.10 * recoil, 0.0, 0.0];
+                head_euler_rad = [-0.28 * heave + 0.36 * slam, 0.0, 0.0];
+                jaw_open_rad = 0.46 * slam;
+                arm_l_upper_rx_rad = -1.56 * heave + 0.72 * slam;
+                arm_r_upper_rx_rad = -1.56 * heave + 0.72 * slam;
+                elbow_l_rx_rad = -(0.68 * heave + 0.22 * slam);
+                elbow_r_rx_rad = -(0.68 * heave + 0.22 * slam);
+                leg_lower_flex_rad = 0.36 * heave + 0.72 * slam;
+            }
+            CreatureSignatureClade::Slime => {
+                // Preserve Q-elastic squash-stretch bounce & gelatinous forward splat lunge!
+                let squash = if u < 0.34 { c2_smootherstep(u / 0.34) } else { 1.0 - c2_smootherstep((u - 0.34) / 0.12) };
+                let splat = sp_bell(u, 0.30, 0.74);
+                let wobble = sp_bell(u, 0.68, 1.0) * (6.0 * pi * u).sin();
+                let sx = (1.0 + 0.26 * squash - 0.18 * splat + 0.08 * wobble).clamp(0.65, 1.48);
+                let sy = (1.0 - 0.24 * squash + 0.28 * splat - 0.08 * wobble).clamp(0.65, 1.48);
+                let sz = (1.0 + 0.12 * squash + 0.26 * splat + 0.06 * wobble).clamp(0.65, 1.48);
+                gel_scale = [sx, sy, sz];
+                pelvis_offset_m = [0.0, (0.20 * h * splat).max(0.0), (-0.06 * squash + 0.30 * splat) * l];
+                pelvis_euler_rad = [-0.16 * squash + 0.28 * splat, 0.0, 0.06 * wobble];
+            }
+            CreatureSignatureClade::HumanoidBiped | CreatureSignatureClade::Amphibian | CreatureSignatureClade::Bear => {
+                let wind = if u < 0.36 { c2_smootherstep(u / 0.36) } else { 1.0 - c2_smootherstep((u - 0.36) / 0.12) };
+                let strike = sp_bell(u, 0.32, 0.74);
+                pelvis_offset_m = [0.0, -(0.06 * h).min(0.08) * wind, (-0.06 * wind + 0.24 * strike) * l];
+                torso_euler_rad = [-0.14 * wind + 0.24 * strike, 0.36 * wind - 0.44 * strike, 0.0];
+                arm_r_upper_rx_rad = -1.28 * wind + 0.48 * strike;
+                arm_l_upper_rx_rad = -0.44 * wind - 0.24 * strike;
+                elbow_r_rx_rad = -(0.88 * wind + 0.20 * strike);
+                elbow_l_rx_rad = -0.68;
+                limb_stride_rad = 0.42 * strike;
+                leg_lower_flex_rad = 0.48 * wind + 0.40 * strike;
+            }
+        }
+    }
+
+    // Hard safety bounds: NEVER deform gel_scale on non-slimes!
+    if clade != CreatureSignatureClade::Slime {
+        gel_scale = [1.0, 1.0, 1.0];
+    }
+    pelvis_offset_m[1] = pelvis_offset_m[1].max(-0.14 * h);
+    jaw_open_rad = jaw_open_rad.clamp(0.0, 0.82);
+    elbow_l_rx_rad = elbow_l_rx_rad.clamp(-2.3562, 0.0);
+    elbow_r_rx_rad = elbow_r_rx_rad.clamp(-2.3562, 0.0);
+    leg_lower_flex_rad = leg_lower_flex_rad.clamp(0.0, 1.85);
+    throat_sac_scale = throat_sac_scale.clamp(0.0, 0.65);
+    tongue_extend = tongue_extend.clamp(0.0, 1.0);
+
+    let finite = vec3_is_finite(pelvis_offset_m)
+        && vec3_is_finite(pelvis_euler_rad)
+        && vec3_is_finite(torso_euler_rad)
+        && vec3_is_finite(head_euler_rad)
+        && vec3_is_finite(gel_scale)
+        && jaw_open_rad.is_finite()
+        && throat_sac_scale.is_finite()
+        && tongue_extend.is_finite();
+
+    CreatureSignaturePoseSample {
+        clade,
+        t_sec: safe_t,
+        u,
+        pelvis_offset_m,
+        pelvis_euler_rad,
+        torso_euler_rad,
+        head_euler_rad,
+        jaw_open_rad,
+        arm_l_upper_rx_rad,
+        arm_r_upper_rx_rad,
+        arm_l_splay_rz_rad,
+        arm_r_splay_rz_rad,
+        elbow_l_rx_rad,
+        elbow_r_rx_rad,
+        limb_stride_rad,
+        leg_lower_flex_rad,
+        leg_splay_rad,
+        hind_hip_rx_rad,
+        hind_knee_rx_rad,
+        wing_flap_rad,
+        wing_unfold,
+        tail_yaw_rad,
+        tail_pitch_rad,
+        spine_wave_rad,
+        gel_scale,
+        throat_sac_scale,
+        tongue_extend,
+        finite,
+    }
+}
+
+/// Evaluate anti-glitch C^infinity smooth flee pose across ALL 10 locomotion clades.
+/// Guarantees:
+/// - Bounded stride frequency <= 2.4 Hz (ZERO 2.5x panic harmonic!)
+/// - Smooth C^1/C^2 waveforms (ZERO abs(sin) or max(0, sin) cusps!)
+/// - Bounded torso/root roll <= 0.12 rad amplitude and yaw <= 0.14 rad amplitude
+/// - Smooth 0.35 Hz over-the-shoulder glance (<= +/- 0.26 rad head yaw)
+/// - ZERO non-slime whole-body scale distortion (`gel_scale == [1,1,1]`, `tongue_extend == 0.0`)
+pub fn evaluate_smooth_flee_pose(
+    clade: SmoothFleeClade,
+    t_sec: f32,
+    height_m: f32,
+    length_m: f32,
+) -> CreatureSignaturePoseSample {
+    let tau = std::f32::consts::TAU;
+    let safe_t = if t_sec.is_finite() { t_sec } else { 0.0 };
+    let h = if height_m.is_finite() { height_m.max(0.05) } else { 1.0 };
+    let l = if length_m.is_finite() { length_m.max(0.05) } else { h };
+
+    let freq_hz = clade.max_freq_hz().min(2.4);
+    let phi = safe_t * tau * freq_hz;
+    let s = phi.sin();
+    let c = phi.cos();
+    let smooth_bob = 0.5 - 0.5 * (2.0 * phi).cos(); // C^infinity in [0, 1], zero cusps!
+    let smooth_hop = 0.5 - 0.5 * c; // C^infinity in [0, 1], zero cusps!
+    let glance_yaw = 0.24 * (safe_t * tau * 0.35).sin(); // smooth 0.35 Hz glance, <= +/- 0.26 rad
+
+    let pelvis_offset_m: [f32; 3];
+    let pelvis_euler_rad: [f32; 3];
+    let torso_euler_rad: [f32; 3];
+    let head_euler_rad: [f32; 3];
+    let mut arm_l_upper_rx_rad = 0.0_f32;
+    let mut arm_r_upper_rx_rad = 0.0_f32;
+    let mut elbow_l_rx_rad = -0.35_f32;
+    let mut elbow_r_rx_rad = -0.35_f32;
+    let mut limb_stride_rad = 0.0_f32;
+    let mut leg_lower_flex_rad = 0.0_f32;
+    let mut leg_splay_rad = 0.0_f32;
+    let mut wing_flap_rad = 0.0_f32;
+    let mut wing_unfold = 0.0_f32;
+    let mut tail_yaw_rad = 0.0_f32;
+    let mut tail_pitch_rad = -0.28_f32;
+    let mut spine_wave_rad = 0.0_f32;
+    let mut gel_scale = [1.0_f32; 3];
+
+    let sig_clade = match clade {
+        SmoothFleeClade::Quadruped => {
+            pelvis_offset_m = [0.0, 0.09 * h * smooth_hop, 0.06 * l * s];
+            pelvis_euler_rad = [0.18 + 0.12 * c, 0.06 * s, 0.04 * s];
+            torso_euler_rad = [0.14 - 0.10 * s, -0.06 * s, 0.04 * c];
+            head_euler_rad = [-0.08 + 0.05 * c, glance_yaw, 0.0];
+            limb_stride_rad = 0.72 * s;
+            leg_lower_flex_rad = 0.56 + 0.28 * smooth_bob;
+            tail_pitch_rad = -0.34;
+            tail_yaw_rad = 0.18 * c;
+            CreatureSignatureClade::Canine
+        }
+        SmoothFleeClade::Biped => {
+            pelvis_offset_m = [0.015 * h * s, 0.055 * h * smooth_bob, 0.05 * l];
+            pelvis_euler_rad = [0.16, 0.07 * s, 0.04 * c];
+            torso_euler_rad = [0.20, -0.10 * s, 0.05 * s];
+            head_euler_rad = [-0.06, glance_yaw, 0.0];
+            limb_stride_rad = 0.76 * s;
+            leg_lower_flex_rad = 0.62 + 0.28 * smooth_bob;
+            arm_l_upper_rx_rad = -0.32 - 0.56 * s;
+            arm_r_upper_rx_rad = -0.32 + 0.56 * s;
+            elbow_l_rx_rad = -1.02;
+            elbow_r_rx_rad = -1.02;
+            CreatureSignatureClade::HumanoidBiped
+        }
+        SmoothFleeClade::Avian => {
+            pelvis_offset_m = [0.0, (0.10 + 0.08 * smooth_hop) * h, 0.06 * l];
+            pelvis_euler_rad = [0.14 - 0.06 * c, 0.04 * s, 0.06 * s];
+            torso_euler_rad = [0.16, -0.05 * s, 0.04 * c];
+            head_euler_rad = [-0.10, glance_yaw * 0.85, 0.0];
+            wing_unfold = 0.92;
+            wing_flap_rad = 0.82 * s;
+            limb_stride_rad = 0.62 * s;
+            leg_lower_flex_rad = 0.58 + 0.24 * smooth_bob;
+            tail_pitch_rad = -0.18 * s;
+            CreatureSignatureClade::Avian
+        }
+        SmoothFleeClade::Hopper => {
+            pelvis_offset_m = [0.0, 0.16 * h * smooth_hop, 0.07 * l * s];
+            pelvis_euler_rad = [0.12 - 0.18 * smooth_hop, 0.0, 0.03 * s];
+            torso_euler_rad = [0.10 - 0.14 * smooth_hop, 0.0, 0.03 * c];
+            head_euler_rad = [-0.08, glance_yaw * 0.75, 0.0];
+            limb_stride_rad = 0.66 * s;
+            leg_lower_flex_rad = 0.76 - 0.42 * smooth_hop;
+            leg_splay_rad = 0.16;
+            CreatureSignatureClade::Amphibian
+        }
+        SmoothFleeClade::Arachnid => {
+            pelvis_offset_m = [0.015 * l * s, 0.025 * h * smooth_bob, 0.04 * l];
+            pelvis_euler_rad = [0.08, 0.05 * s, 0.04 * c];
+            torso_euler_rad = [0.06, -0.06 * s, 0.03 * s];
+            head_euler_rad = [0.04, glance_yaw * 0.6, 0.0];
+            limb_stride_rad = 0.68 * s;
+            leg_lower_flex_rad = 0.52 + 0.20 * smooth_bob;
+            leg_splay_rad = 0.36;
+            CreatureSignatureClade::Spider
+        }
+        SmoothFleeClade::Serpent => {
+            pelvis_offset_m = [0.03 * l * s, 0.0, 0.05 * l];
+            pelvis_euler_rad = [0.04, 0.08 * s, 0.05 * c];
+            torso_euler_rad = [0.04, -0.10 * s, 0.04 * c];
+            spine_wave_rad = 0.54 * s;
+            head_euler_rad = [0.02, -0.08 * s + glance_yaw * 0.5, 0.0];
+            tail_yaw_rad = 0.64 * c;
+            tail_pitch_rad = 0.0;
+            CreatureSignatureClade::Serpent
+        }
+        SmoothFleeClade::Aquatic => {
+            pelvis_offset_m = [0.02 * l * s, 0.02 * h * c, 0.07 * l];
+            pelvis_euler_rad = [0.05, 0.09 * s, 0.06 * c];
+            torso_euler_rad = [0.03, -0.10 * s, 0.05 * s];
+            spine_wave_rad = 0.58 * s;
+            head_euler_rad = [0.0, glance_yaw * 0.6, 0.0];
+            tail_yaw_rad = 0.78 * c;
+            tail_pitch_rad = 0.0;
+            CreatureSignatureClade::Serpent
+        }
+        SmoothFleeClade::Slime => {
+            let stretch = 0.16 * s;
+            gel_scale = [
+                (1.0 - 0.10 * s).clamp(0.78, 1.24),
+                (1.0 + stretch).clamp(0.78, 1.24),
+                (1.0 - 0.06 * s).clamp(0.78, 1.24),
+            ];
+            pelvis_offset_m = [0.0, 0.14 * h * smooth_hop, 0.06 * l * s];
+            pelvis_euler_rad = [0.14 * c, 0.0, 0.05 * s];
+            torso_euler_rad = [0.08 * c, 0.0, 0.04 * s];
+            head_euler_rad = [0.0, glance_yaw * 0.5, 0.0];
+            CreatureSignatureClade::Slime
+        }
+        SmoothFleeClade::MultiLimb => {
+            pelvis_offset_m = [0.02 * l * s, 0.02 * h * smooth_bob, 0.05 * l];
+            pelvis_euler_rad = [0.06, 0.06 * s, 0.05 * c];
+            torso_euler_rad = [0.06, -0.07 * s, 0.04 * c];
+            spine_wave_rad = 0.28 * s;
+            head_euler_rad = [0.04, glance_yaw * 0.6, 0.0];
+            limb_stride_rad = 0.64 * s;
+            leg_lower_flex_rad = 0.46 + 0.18 * smooth_bob;
+            leg_splay_rad = 0.40;
+            CreatureSignatureClade::Beetle
+        }
+        SmoothFleeClade::TreantGolem => {
+            pelvis_offset_m = [0.025 * h * s, 0.045 * h * smooth_bob, 0.04 * l];
+            pelvis_euler_rad = [0.12, 0.07 * s, 0.07 * c];
+            torso_euler_rad = [0.14, -0.09 * s, 0.08 * s];
+            head_euler_rad = [0.04, glance_yaw * 0.7, 0.0];
+            limb_stride_rad = 0.54 * s;
+            leg_lower_flex_rad = 0.48 + 0.20 * smooth_bob;
+            arm_l_upper_rx_rad = -0.24 - 0.44 * s;
+            arm_r_upper_rx_rad = -0.24 + 0.44 * s;
+            elbow_l_rx_rad = -0.64;
+            elbow_r_rx_rad = -0.64;
+            CreatureSignatureClade::TreantGolem
+        }
+    };
+
+    let finite = vec3_is_finite(pelvis_offset_m)
+        && vec3_is_finite(pelvis_euler_rad)
+        && vec3_is_finite(torso_euler_rad)
+        && vec3_is_finite(head_euler_rad)
+        && vec3_is_finite(gel_scale);
+
+    CreatureSignaturePoseSample {
+        clade: sig_clade,
+        t_sec: safe_t,
+        u: sp_phase01(safe_t, 1.0 / freq_hz),
+        pelvis_offset_m,
+        pelvis_euler_rad,
+        torso_euler_rad,
+        head_euler_rad,
+        jaw_open_rad: 0.0,
+        arm_l_upper_rx_rad,
+        arm_r_upper_rx_rad,
+        arm_l_splay_rz_rad: 0.0,
+        arm_r_splay_rz_rad: 0.0,
+        elbow_l_rx_rad: elbow_l_rx_rad.clamp(-2.3562, 0.0),
+        elbow_r_rx_rad: elbow_r_rx_rad.clamp(-2.3562, 0.0),
+        limb_stride_rad,
+        leg_lower_flex_rad: leg_lower_flex_rad.clamp(0.0, 1.85),
+        leg_splay_rad,
+        hind_hip_rx_rad: 0.0,
+        hind_knee_rx_rad: 0.0,
+        wing_flap_rad,
+        wing_unfold,
+        tail_yaw_rad,
+        tail_pitch_rad,
+        spine_wave_rad,
+        gel_scale,
+        throat_sac_scale: 0.0,
+        tongue_extend: 0.0,
+        finite,
+    }
 }
 

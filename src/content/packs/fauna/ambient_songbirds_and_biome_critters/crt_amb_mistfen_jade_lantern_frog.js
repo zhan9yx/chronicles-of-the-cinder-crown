@@ -165,54 +165,18 @@ const P_MOSS = Object.freeze({
 const FROG_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.26, 0.26], ry: [-0.22, 0.22], rz: [-0.14, 0.14], bend: 0.34 }),
   head: jointLimits('head', false, { rx: [-0.32, 0.32], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.56 }),
-  vocal_sac: jointLimits('head', false, { rx: [-0.22, 0.22], ry: [-0.16, 0.16], rz: [-0.16, 0.16], bend: 0.3 }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.62], ry: [0, 0], rz: [0, 0] }),
+  vocal_sac: jointLimits('vocal_sac', false, { rx: [-0.22, 0.26], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.3 }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1], bend: 0.3 }),
 });
 
-function attachFrogMotion(handle) {
-  handle.animate = (t = 0, rawClip = 'idle', params = {}) => {
-    if (handle.isDisposed?.()) return false;
-    if (!Number.isFinite(t)) throw new RangeError('Non-finite animation time');
-    const clip = String(rawClip || 'idle').toLowerCase();
-    const actionT = Number.isFinite(params?.actionElapsed) ? params.actionElapsed : t;
-    const isMove = clip === 'walk' || clip === 'run';
-    const isCroak = clip === 'special' || clip === 'attack';
-    const isSleep = clip === 'sleep';
-    const freq = clip === 'run' ? 9.4 : isMove ? 5.6 : 2.1;
-
-    for (const [name, joint] of Object.entries(handle.joints)) {
-      const p = joint.position;
-      const r = joint.rotation;
-      const b = joint.pivotLocal;
-      p.x = b.x; p.y = b.y; p.z = b.z;
-      r.x = 0; r.y = 0; r.z = 0;
-
-      if (name === 'root') continue;
-      if (name === 'torso') {
-        p.y = b.y + (isMove ? 0.042 * Math.abs(Math.sin(t * freq * 0.5)) : isCroak ? 0.015 * Math.sin(actionT * 5.0) : 0);
-        r.x = isSleep ? 0.1 : isMove ? -0.22 * Math.sin(t * freq) : -0.04 * Math.sin(t * 2.5);
-      } else if (name === 'head') {
-        r.x = isSleep ? 0.12 : isCroak ? -0.18 * Math.abs(Math.sin(actionT * 4.5)) : -0.03 * Math.sin(t * 2.5);
-        r.y = isMove ? 0 : 0.12 * Math.sin(t * 0.9);
-      } else if (name === 'vocal_sac') {
-        // Gentle luminous pulsing croak throat!
-        const puff = isCroak ? Math.abs(Math.sin(actionT * 5.8)) : 0.5 + 0.5 * Math.sin(t * 2.8);
-        p.z = b.z + puff * (isCroak ? 0.022 : 0.01);
-        p.y = b.y - puff * (isCroak ? 0.014 : 0.006);
-      } else if (name === 'leg_FL' || name === 'leg_FR') {
-        if (isMove) r.x = 0.36 * Math.sin(t * freq);
-        else r.x = isSleep ? 0.18 : 0;
-      } else if (name === 'leg_BL' || name === 'leg_BR') {
-        if (isMove) r.x = -0.52 * Math.sin(t * freq);
-        else r.x = isSleep ? 0.16 : 0;
-      }
-
-      if (joint.object3D) {
-        joint.object3D.rotation.set(r.x, r.y, r.z);
-        joint.object3D.position.set(p.x, p.y, p.z);
-      }
+function initFrogRetractedTongue(handle) {
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
     }
-    return true;
-  };
+  }
 }
 
 export function buildMistfenJadeLanternFrogVisual(ctx = {}) {
@@ -231,7 +195,7 @@ export function buildMistfenJadeLanternFrogVisual(ctx = {}) {
     materialKeys: MATERIAL_KEYS,
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
-    postComplete: attachFrogMotion,
+    postComplete: initFrogRetractedTongue,
     sculpt(part) {
       // 1. Squat glossy emerald-and-gold arched frog back + cream-sage belly (2 draws: glaze + skin_living)
       part('torso', 'root', [1, 8, -2], [-10, 3, -14], [11, 16, 10], 'glaze', ({ ellipsoid }) => {
@@ -261,11 +225,13 @@ export function buildMistfenJadeLanternFrogVisual(ctx = {}) {
         }
       });
 
-      // 2. Broad smiling frog head, raised eye turrets & prominent front-mounted golden eyes (2 draws)
+      // 2. Broad smiling frog upper head, raised eye turrets & prominent front-mounted golden eyes (2 draws)
       part('head', 'torso', [1, 10, 4], [-12, 6, 0], [13, 22, 16], 'glaze', ({ ellipsoid, placeSymmetricEyePair }) => {
         ellipsoid(0.5, 11.4, 7.6, 8.2, 4.2, 5.6, (x, y, z, nx, ny) => {
+          if (y <= 9 && z >= 8) return null;
           const mx = x < 1 ? 1 - x : x;
           const n = hash3(mx, y, z, 67);
+          if (y === 10 && z >= 8 && z <= 10 && Math.abs(x - 0.5) <= 3.5) return 0x5a1e2e;
           if (y === 10 && z >= 10 && Math.abs(nx) < 0.78) return pal.lipDark(mx, y, z);
           if (y === 11 && z >= 10.5 && Math.abs(nx) < 0.85) return pal.skinGoldEdge(mx, y, z);
           if (ny > 0.55 && Math.abs(nx) < 0.24 && n > 0.45) return pal.skinGoldSpot(mx, y, z);
@@ -300,8 +266,20 @@ export function buildMistfenJadeLanternFrogVisual(ctx = {}) {
         });
       });
 
+      // 2b. Articulated Lower Frog Jaw (`jaw`) hinged at rear of mouth with recessed crimson oral floor (1 draw)
+      part('jaw', 'head', [1, 10, 6], [-10, 6, 4], [11, 12, 14], 'glaze', ({ ellipsoid, box }) => {
+        box(-4, 8, 5, 5, 10, 7, pal.skinDeep, 'glaze');
+        ellipsoid(0.5, 11.4, 7.6, 8.2, 4.2, 5.6, (x, y, z, nx) => {
+          if (y > 10 || z < 6) return null;
+          const mx = x < 1 ? 1 - x : x;
+          if (y >= 9 && z >= 7 && z <= 10 && Math.abs(x - 0.5) <= 3.5) return 0x5a1e2e;
+          if (y === 10 && (z >= 10 || Math.abs(nx) >= 0.65)) return pal.lipDark(mx, y, z);
+          return pal.skinDeep(mx, y, z);
+        }, 'glaze');
+      });
+
       // 3. Plump smooth glowing pale-jade throat vocal sac cleanly tucked beneath jaw (1 draw, zero chin Z-fighting!)
-      part('vocal_sac', 'head', [1, 8, 8], [-6, 2, 4], [7, 12, 16], 'emissive_rune', ({ ellipsoid }) => {
+      part('vocal_sac', 'jaw', [1, 8, 8], [-6, 2, 4], [7, 12, 16], 'emissive_rune', ({ ellipsoid }) => {
         ellipsoid(0.5, 6.2, 9.6, 4.4, 2.5, 3.0, (_x, y, z) => {
           if (y <= 5.8 && z >= 9.6) return pal.sacCore;
           if (z >= 9.0 && y >= 4.8) return pal.sacBright;
@@ -309,6 +287,21 @@ export function buildMistfenJadeLanternFrogVisual(ctx = {}) {
         }, 'emissive_rune');
         // Overlap collar strictly inside throat core behind lip plane
         ellipsoid(0.5, 8.6, 6.6, 4.0, 2.0, 2.2, pal.sacEdge, 'emissive_rune');
+      });
+
+      // 3b. Elastic Voxel Tongue (`tongue`) parented to head along +Z (strictly inside closed mouth, retracted at rest, 1 draw)
+      part('tongue', 'head', [1, 10, 6], [-4, 8, 6], [5, 12, 12], 'skin_living', ({ point }) => {
+        for (let z = 6; z <= 11; z += 1) {
+          const isTip = z >= 10;
+          const xMin = z === 10 ? -1 : 0;
+          const xMax = z === 10 ? 2 : 1;
+          for (let y = 9; y <= 10; y += 1) {
+            for (let x = xMin; x <= xMax; x += 1) {
+              const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+              point(x, y, z, col, 'skin_living');
+            }
+          }
+        }
       });
 
       // 4-5. Bowed emerald forelegs with large splayed webbed gripping toes & amber pads grounded at y = 0..1 (2 draws)
@@ -420,7 +413,7 @@ export const ASSET_ENTRY = buildAmbientCritterEntry({
   declaredPrimitives: 96,
   declaredVertices: 4600,
   declaredDrawCalls: 3,
-  liveRigDrawCalls: 9,
+  liveRigDrawCalls: 11,
   tags: ['fauna', 'ambient', 'critter', 'frog', 'amphibian', 'glowing', 'wetland', BIOME_ID],
   combatStats: {
     level: 1,
@@ -442,7 +435,7 @@ export const ASSET_ENTRY = buildAmbientCritterEntry({
   eyeSockets: EYE_SOCKETS,
   expressionSpecCfg: {
     eyelids: { eyeWidthV: 4, eyeHeightV: 4, lashHex: '#0e422e', eyelidHex: '#2fb36c' },
-    mouth: { bone: 'head', lipHex: '#d6961e', backingHex: '#0e422e' },
+    mouth: { bone: 'jaw', lipHex: '#d6961e', backingHex: '#0e422e' },
     overlays: { eyeGlow01: 0.42, eyeGlowHex: '#9ef5ce' },
   },
   speciesTaxonomy: SPECIES_TAXONOMY,

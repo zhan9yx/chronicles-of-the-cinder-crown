@@ -330,6 +330,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       body: { rx: [-0.22, 0.2], ry: [-0.22, 0.22], rz: [-0.16, 0.16], bend: 0.24 },
       head: { rx: [-0.28, 0.34], ry: [-0.36, 0.36], rz: [-0.18, 0.18], bend: 0.36 },
       jaw: { rx: [0, 0.56], ry: [0, 0], rz: [0, 0] },
+      vocal_sac: { rx: [-0.22, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12], bend: 0.28 },
+      tongue: { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1], bend: 0.3 },
     },
   });
 
@@ -349,20 +351,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
     );
   });
 
-  // 2. Body (chest, shoulders, vocal sac & spine socket into pelvis: z = 2..10 + deep socket plug)
+  // 2. Body (chest, shoulders & spine socket into pelvis: z = 2..10 + deep socket plug)
   const bodyPlug = loftSocketPlug(contour, 2, -1, 0.24, 2);
-  part('body', 'pelvis', [0, 11, 2], [-16, 4, bodyPlug.from - 1], [16, 22, 12], ({ loft, rod }) => {
+  part('body', 'pelvis', [0, 11, 2], [-16, 4, bodyPlug.from - 1], [16, 22, 12], ({ loft }) => {
     bodyPlug.draw(loft, sleeve);
     loft(contour, 2, 10, skin);
-    // Rounded vocal sac swelling beneath throat/chest
-    rod(
-      [
-        [-3, 6.8, 7, 2.6],
-        [0, 6.2, 8.5, 3.0],
-        [3, 6.8, 7, 2.6],
-      ],
-      pal.throat
-    );
   });
 
   // 3. Head (broad flat snout, perched golden-iris bulging eyes, upper palate & throat seal)
@@ -440,7 +433,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     });
   }
 
-  // 4. Jaw (broad frog mandible, pink tongue pad & recessed throat trough, condyle hinge socket)
+  // 4. Jaw (broad frog mandible, dark crimson oral trough, condyle hinge socket)
   part('jaw', 'head', hinge, [-14, 4, 8], [14, 15, 26], ({ loft, rod, point }) => {
     mouth.condyle({ rod });
     loft(contour, 10, 25, (x, y, z, v, u, depth) => {
@@ -448,12 +441,39 @@ function _w7b_orig_buildVisual(ctx = {}) {
       if (z >= 16 && z <= 18 && Math.abs(x) <= 3 && y >= 9) return null;
       return mouth.lower(x, y, z, v, u, depth);
     });
-    // Raised anterior fleshy frog tongue pad sloping back into the pharyngeal trough
-    for (let z = 20; z <= 22; z += 1) {
+    // Dark crimson oral cavity floor recessed behind closed lip
+    for (let z = 19; z <= 21; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        const peak = Math.abs(x) <= 1 && z <= 21 ? 11 : 10;
-        for (let y = 9; y <= peak; y += 1) {
-          point(x, y, z, pal.tongue);
+        point(x, 9, z, pal.palate);
+      }
+    }
+  });
+
+  // 4b. Articulated Vocal Sac tucked beneath chin (pivot at upper-rear under chin for clean inflation)
+  part('vocal_sac', 'jaw', [0, 8, 12], [-7, 4, 8], [7, 10, 20], ({ point }) => {
+    for (let z = 9; z <= 18; z += 1) {
+      for (let y = 5; y <= 9; y += 1) {
+        for (let x = -5; x <= 5; x += 1) {
+          const nx = x / 5.0;
+          const ny = (y - 7.0) / 2.2;
+          const nz = (z - 13.5) / 4.5;
+          if (nx * nx + ny * ny + nz * nz <= 1.0) {
+            point(x, y, z, y <= 6 ? pal.belly : pal.throat);
+          }
+        }
+      }
+    }
+  });
+
+  // 4c. Elastic Voxel Tongue parented to head (strictly inside closed mouth along +Z, retracted at rest)
+  part('tongue', 'head', [0, 10, 14], [-3, 9, 14], [3, 12, 22], ({ point }) => {
+    for (let z = 14; z <= 21; z += 1) {
+      const isTip = z >= 20;
+      const halfW = z === 20 ? 2 : 1;
+      for (let y = 10; y <= 11; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          point(x, y, z, col);
         }
       }
     }
@@ -630,7 +650,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
     );
   }
 
-  return r.complete();
+  const handle = r.complete();
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
+  return handle;
 }
 
 export const entry = _w7bWrapAssetEntry(Object.freeze({

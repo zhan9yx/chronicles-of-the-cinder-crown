@@ -209,7 +209,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   speciesClade: 'amphibian_frog',
   channels: {
     eyelids: { eyeWidthV: 4, eyeHeightV: 3, lashHex: '#1e2615', eyelidHex: '#4f6632' },
-    mouth: { bone: 'head', lipHex: '#3b4d26', backingHex: '#1e2615' },
+    mouth: { bone: 'jaw', lipHex: '#3b4d26', backingHex: '#1e2615' },
     overlays: { eyeGlow01: 0.45, eyeGlowHex: '#ffe48c' },
   },
 });
@@ -223,6 +223,7 @@ export const MOTION_PROFILE = Object.freeze({
   sway: 0.03,
   tailLag: 0.0,
   crestLag: 0.12,
+  attackStyle: 'tongue_snap',
   intelligenceTier: 'Instinct',
   emergentActions: Object.freeze(['croak_glow', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'canid',
@@ -353,10 +354,12 @@ export function buildVisual(ctx = {}) {
     point(0, 8, -14, PAL.mossDark, 'skin_living');
   });
 
-  // 2. HEAD (broad grinning toad head, golden-ringed eyes, softly glowing pale-amber/teal throat sac)
-  part('head', 'body', [0, 12, 6], [-12, 2, 2], [12, 24, 22], ({ point, ellipsoid }) => {
+  // 2. HEAD (broad grinning toad upper skull & golden-ringed eyes, 2 draws: skin_living + eye_cornea)
+  part('head', 'body', [0, 12, 6], [-12, 8, 2], [12, 24, 22], ({ point, ellipsoid }) => {
     // Broad dome head blending organically from shoulders forward to rounded snout
     ellipsoid(0, 13.0, 11.2, 8.6, 5.2, 7.6, (x, y, z, _nx, ny) => {
+      if (y <= 10 && z >= 11) return null;
+      if (y === 11 && z >= 12 && z <= 15 && Math.abs(x) <= 3) return 0x4a1d28;
       if (ny < -0.45) return PAL.bellyCream;
       // Wide grinning mouth seam along anterior equator
       if (y === 11 && z >= 12 && (Math.abs(x) >= 6 || z >= 17)) return PAL.mouthSeam;
@@ -371,17 +374,6 @@ export function buildVisual(ctx = {}) {
         y >= 17 ? PAL.wartTop : PAL.barkPatch
       ), 'skin_living');
     }
-
-    // Softly luminous pale-amber/teal inflated vocal throat sac (`emissive_rune`)
-    // Tucked snugly beneath jaw with radial amber-to-honey-to-teal lantern falloff
-    ellipsoid(0, 8.5, 13.0, 5.8, 3.8, 5.2, (x, y, z, nx, ny, nz) => {
-      const distCenter = Math.hypot(nx * 0.9, (ny + 0.05) * 0.95, nz * 0.78 - 0.18);
-      if (distCenter < 0.36) return PAL.sacCoreGold;
-      if (distCenter < 0.56) return PAL.sacAmber;
-      if (distCenter < 0.72) return PAL.sacHoney;
-      if (distCenter < 0.86) return PAL.sacTealRim;
-      return PAL.sacMistEdge;
-    }, 'emissive_rune');
 
     // Prominent raised brow turrets & golden-ringed toad eyes (X-layer symmetric for LOD1!)
     for (const s of [-1, 1]) {
@@ -411,6 +403,43 @@ export function buildVisual(ctx = {}) {
     }
   });
 
+  // 2b. JAW (articulated lower toad mandible with dark crimson oral floor, 1 draw)
+  part('jaw', 'head', [0, 11, 10], [-9, 7, 8], [9, 13, 20], ({ ellipsoid }) => {
+    ellipsoid(0, 13.0, 11.2, 8.6, 5.2, 7.6, (x, y, z, _nx, ny) => {
+      if (y > 11 || z < 9) return null;
+      if (y >= 10 && z >= 11 && z <= 15 && Math.abs(x) <= 3) return 0x4a1d28;
+      if (y === 11 && (Math.abs(x) >= 6 || z >= 16)) return PAL.mouthSeam;
+      if (ny < -0.45 || y <= 9) return PAL.bellyCream;
+      return shadeToadSkin(x, y, z, ny);
+    }, 'skin_living');
+  });
+
+  // 2c. THROAT_SAC (softly luminous pale-amber/teal firefly vocal throat sac beneath chin, 1 draw)
+  part('throat_sac', 'jaw', [0, 10, 11], [-7, 4, 7], [7, 13, 19], ({ ellipsoid }) => {
+    ellipsoid(0, 8.5, 13.0, 5.8, 3.8, 5.2, (x, y, z, nx, ny, nz) => {
+      const distCenter = Math.hypot(nx * 0.9, (ny + 0.05) * 0.95, nz * 0.78 - 0.18);
+      if (distCenter < 0.36) return PAL.sacCoreGold;
+      if (distCenter < 0.56) return PAL.sacAmber;
+      if (distCenter < 0.72) return PAL.sacHoney;
+      if (distCenter < 0.86) return PAL.sacTealRim;
+      return PAL.sacMistEdge;
+    }, 'emissive_rune');
+  });
+
+  // 2d. TONGUE (elastic pink/crimson voxel tongue parented to head along +Z, retracted at rest, 1 draw)
+  part('tongue', 'head', [0, 10, 12], [-3, 9, 12], [3, 12, 18], ({ point }) => {
+    for (let z = 12; z <= 17; z += 1) {
+      const isTip = z >= 16;
+      const halfW = z === 16 ? 2 : 1;
+      for (let y = 10; y <= 11; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          point(x, y, z, col, 'skin_living');
+        }
+      }
+    }
+  });
+
   // 3-4. Front bowed splayed toad legs strictly grounded at y = 0..1
   part('leg_fl', 'body', [-7, 9, 6], [-15, 0, 4], [-5, 13, 18], ({ point, rod }) => {
     buildToadFrontLeg(-1, point, rod);
@@ -428,6 +457,12 @@ export function buildVisual(ctx = {}) {
   });
 
   const handle = kernel.complete();
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
   const baseAnimate = handle.animate.bind(handle);
   handle.animate = (timeSec, action = 'idle', params) => {
     const t = Number.isFinite(timeSec) ? timeSec : 0;

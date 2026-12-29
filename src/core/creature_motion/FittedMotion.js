@@ -3,7 +3,7 @@ import { commitJoint } from './JointConstraints.js';
 import { resolveSupportTargets, surfaceNormal } from './SupportTargets.js';
 import { poseWorldByBone, solveGroundPose } from './ContactSolve.js';
 import { solveForage } from './ForagePose.js';
-import { sampleHeavyStrike } from './HeavyStrike.js';
+import { isHeavyPawEligible, sampleHeavyStrike } from './HeavyStrike.js';
 import { advanceStride } from './StrideClock.js';
 import { sampleGait } from './GaitLibrary.js';
 import { sampleBipedSwing } from './BipedSwing.js';
@@ -158,7 +158,9 @@ function gelPass({fit,joints,main,pose,actorWorld,clip,heightM,t,sampleGround}) 
   const m=bind[main.name], origin=point(base.at,m);
   const floor=sampleGround?.(origin.toArray());
   const normal=floor?.normal??up;
-  const rate=clip==='run'?1.8:clip==='attack_charge'?1.55:clip==='attack'?1.2:clip==='idle'?.52:1;
+  const rate=clip==='run'?1.8:clip==='attack_charge'?1.55:clip==='attack'?1.2:
+    (clip==='flee'||clip==='flee_panic'||clip==='cower_scurry_flee'||clip==='stotting_flee'||clip==='stotting_flee_leap'||clip==='rout'||clip==='retreat')?1.65:
+    clip==='idle'?.52:1;
   const cycle=sampleGelCycle({phase:fraction(t*rate),heightM,
     clip,contact:!!floor,normal});
   const inv=new Matrix4().fromArray(m).invert();
@@ -168,7 +170,9 @@ function gelPass({fit,joints,main,pose,actorWorld,clip,heightM,t,sampleGround}) 
   const scale=new Vector3().fromArray(cycle.scale);
   pose.mainDelta=target.sub(new Vector3().fromArray(base.at).multiply(scale).applyQuaternion(q)).toArray();
   pose.rotation[main.name]=xyz(new Euler().setFromQuaternion(q));
-  main.scale={x:scale.x,y:scale.y,z:scale.z};
+  if (main.scale && typeof main.scale.set === 'function') main.scale.set(scale.x, scale.y, scale.z);
+  else if (main.scale && typeof main.scale === 'object') { main.scale.x = scale.x; main.scale.y = scale.y; main.scale.z = scale.z; }
+  else main.scale = { x: scale.x, y: scale.y, z: scale.z };
   return {cycle,stage:cycle.stage,pose,ground:floor??null};
 }
 
@@ -336,11 +340,9 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
           }
         }
       } else if (!isBasePreset) {
-        // S8: Only heavy-paw predators (bear_maul, non-grazing, non-horned) may trigger HeavyStrike.
-        const allowHeavyPaw=fit.preset==='heavy' &&
-          (dna?.attackStyle ? dna.attackStyle==='bear_maul' : dna?.idle!=='graze') &&
-          !dna?.hasHorns;
-        const heavy=allowHeavyPaw && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
+        // Only heavy or plantigrade bear predators (bear_maul, non-grazing, non-horned) may trigger HeavyStrike.
+        const allowHeavyPaw=isHeavyPawEligible(fit,dna);
+        const heavy=allowHeavyPaw && ['attack','attack_claw_l','attack_claw_r','bear_maul','maul','swipe'].includes(clip);
         const browse=clip==='graze' && anchor && variants?.browseAt;
         const planted=biped && (clip==='attack' || Object.hasOwn(variantNames,clip));
         let feet=resting.has(clip)||planted||(clip==='sleep' && variants?.hearing)?standing:null;
@@ -365,7 +367,8 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
           pose.mainDelta=step.pose.mainDelta;
           feet=step.feet;
         } else if (heavy) {
-          const strike=sampleHeavyStrike({fit,pose,joints,side:clip.endsWith('_r')?'R':'L',elapsed,dna});
+          const leadSide=clip.endsWith('_l')?'L':clip.endsWith('_r')?'R':'R';
+          const strike=sampleHeavyStrike({fit,pose,joints,side:leadSide,elapsed,dna});
           pose=strike.pose;
           feet=strike.feet;
           info.stage=strike.stage;

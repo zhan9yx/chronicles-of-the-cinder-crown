@@ -18,7 +18,11 @@
 
 import { classifyMotionSpecies } from './MotionClassification.js';
 import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSupport.js';
-import { sampleCreaturePose } from './CreatureActions.js';
+import {
+  TONGUE_BONE_RE,
+  getRevampActionClip,
+  sampleCreaturePose,
+} from './CreatureActions.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
 const TAU = 2 * Math.PI;
@@ -1758,6 +1762,29 @@ export function resolveMotionV2(program, request) {
       activityId: speciesClipRule.clipId,
       speciesClipRule,
       layerId: speciesClipRule.layerId,
+      suppressedLayers: [],
+      resolvedTopology: topology,
+      speciesId: species?.speciesId ?? null,
+      species,
+      presentationMode,
+      equipment,
+      environment,
+    };
+  }
+
+  // 5c. Track #8 revamp clips (smooth 10-clade flee, amphibian vocal-sac/tongue-lash, bear maul).
+  const revampClipSpec = getRevampActionClip(rawActivity.toLowerCase());
+  if (revampClipSpec) {
+    return {
+      ok: true,
+      route: 'v2',
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      kind: 'revamp_action_clip',
+      requestedActivity: rawActivity,
+      activityId: revampClipSpec.key,
+      revampClipSpec,
+      layerId: revampClipSpec.category === 'flee' ? 'base_locomotion' : 'full_body_combat',
       suppressedLayers: [],
       resolvedTopology: topology,
       speciesId: species?.speciesId ?? null,
@@ -4806,7 +4833,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
     rootDeltaM[2] = gRes.rootDeltaM[2];
     writeEulersToPose(gRes.boneEulerXyz, 1);
     solverContacts = gRes.contacts ?? [];
-  } else if (resolved.kind === 'species_action_clip') {
+  } else if (resolved.kind === 'species_action_clip' || resolved.kind === 'revamp_action_clip') {
     pushLayer(resolved.layerId ?? 'full_body_combat');
     const topoToArch = {
       humanoid: 'biped',
@@ -5228,6 +5255,11 @@ export function applyPoseFrameV2(targetJoints, poseFrame, options = {}) {
       j.rotation.x = 0;
       j.rotation.y = 0;
       j.rotation.z = 0;
+    }
+    if (TONGUE_BONE_RE.test(j.name || '')) {
+      if (j.scale && typeof j.scale.set === 'function') j.scale.set(0.001, 0.001, 0.001);
+      else if (j.scale && typeof j.scale === 'object') { j.scale.x = 0.001; j.scale.y = 0.001; j.scale.z = 0.001; }
+      else j.scale = { x: 0.001, y: 0.001, z: 0.001 };
     }
   }
 

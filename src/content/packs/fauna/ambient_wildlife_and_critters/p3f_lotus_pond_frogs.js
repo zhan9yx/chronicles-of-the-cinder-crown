@@ -258,6 +258,8 @@ const FROG_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.24, 0.28], ry: [-0.26, 0.26], rz: [-0.2, 0.2] }),
   head: jointLimits('head', false, { rx: [-0.28, 0.38], ry: [-0.35, 0.35], rz: [-0.2, 0.2] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.65], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
+  vocal_sac: jointLimits('vocal_sac', false, { rx: [-0.22, 0.28], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }),
+  tongue: jointLimits('tongue', false, { rx: [-0.25, 0.25], ry: [-0.18, 0.18], rz: [-0.1, 0.1] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.25, 0.25], rz: [-0.3, 0.3] }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.95], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
   leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.45, 0.45], ry: [-0.15, 0.15], rz: [-0.2, 0.2] }),
@@ -370,14 +372,6 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
-    solve(n, t, clip) {
-      if (n.name === 'jaw' && (clip === 'idle' || clip === 'special')) {
-        // Gentle croaking vocal-sac pulse
-        n.rotation.x += 0.08 * Math.max(0, Math.sin(t * 3.8));
-      } else if (clip === 'attack_pounce' || clip === 'attack') {
-        if (n.name === 'jaw') n.rotation.x += 0.36 * Math.max(0, Math.sin(t * 6.0));
-      }
-    },
   });
 
   const origBone = kernel.bone.bind(kernel);
@@ -509,7 +503,7 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (wide frog lower jaw + coiled rosy-pink tongue + inflatable cream vocal sac)
+  // 4. JAW (wide frog lower jaw + internal oral trough)
   partEye('jaw', 'head', [0, 12, 8], [-10, 5, 9], [10, 15, 18], (draw, _setMat, clearMat) => {
     draw.loft(FROG_PROFILE, 9, 17, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
@@ -519,15 +513,6 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       }
       return c;
     });
-    // Plump inflatable cream-ivory vocal sac bulging under throat
-    draw.rod(
-      [
-        [-3.2, 8.8, 11.2, 3.2],
-        [0.0, 8.2, 12.0, 4.0],
-        [3.2, 8.8, 11.2, 3.2],
-      ],
-      (x, y, z) => (y <= 7 || z >= 14 ? PAL.sacGlow : PAL.sacIvory),
-    );
     // Recessed interior-only tongue trough enclosed by outer frog jaw walls and closed front lip
     for (let z = 13; z <= 14; z++) {
       for (let y = 11; y <= 15; y++) clearMat(0, y, z);
@@ -538,6 +523,32 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
         draw.point(s, 10, z, PAL.emeraldMain);
         for (let y = 13; y <= 15; y++) clearMat(s * 2, y, z);
         for (let y = 10; y <= 12; y++) draw.point(s * 2, y, z, PAL.emeraldMain);
+      }
+    }
+  });
+
+  // 4b. VOCAL_SAC (plump inflatable cream-ivory vocal sac tucked beneath chin)
+  part('vocal_sac', 'jaw', [0, 10, 10], [-8, 4, 7], [8, 12, 17], (draw) => {
+    draw.rod(
+      [
+        [-3.2, 8.8, 11.2, 3.2],
+        [0.0, 8.2, 12.0, 4.0],
+        [3.2, 8.8, 11.2, 3.2],
+      ],
+      (x, y, z) => (y <= 7 || z >= 14 ? PAL.sacGlow : PAL.sacIvory),
+    );
+  });
+
+  // 4c. TONGUE (elastic pink/crimson voxel tongue parented to head, strictly inside closed mouth along +Z)
+  part('tongue', 'head', [0, 11, 10], [-3, 10, 10], [3, 13, 16], (draw) => {
+    for (let z = 10; z <= 15; z += 1) {
+      const isTip = z >= 14;
+      const halfW = z === 14 ? 2 : 1;
+      for (let y = 11; y <= 12; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          draw.point(x, y, z, col);
+        }
       }
     }
   });
@@ -616,6 +627,12 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
 
   const handle = kernel.complete();
   handle.groundOffsetY = 0;
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;

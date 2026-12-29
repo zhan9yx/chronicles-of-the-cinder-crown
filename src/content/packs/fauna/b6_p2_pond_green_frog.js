@@ -453,15 +453,6 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: mouth.meta,
-    solve(n, t, clip) {
-      // Vocal sac inflation pulse on croak (roar/special) and steady throat pulse on idle
-      if (n.name === 'vocal_sac') {
-        const croak = clip === 'roar' || clip === 'special';
-        const pulse = croak ? 0.24 * Math.abs(Math.sin(t * 5.2)) : 0.08 * Math.abs(Math.sin(t * 2.8));
-        n.position.y -= VOXEL_SIZE * (croak ? 3.5 : 1.2) * pulse;
-        n.rotation.x += pulse;
-      }
-    },
   });
 
   const { part: add, eyeSet, eyeBox, eyeClear } = createEyeSculptor(builder);
@@ -571,14 +562,28 @@ export function build(ctx = {}) {
     }
   });
 
-  // 5. Inflatable Cream-Lime Throat Vocal Sac (`vocal_sac`)
-  add('vocal_sac', 'jaw', [0, 14, 15], [-8, 9, 10], [8, 17, 21], ({ point }) => {
+  // 5. Inflatable Cream-Lime Throat Vocal Sac (`vocal_sac`, upper-rear pivot under chin)
+  add('vocal_sac', 'jaw', [0, 15, 13], [-8, 9, 10], [8, 17, 21], ({ point }) => {
     for (let dy = -4; dy <= 2; dy += 1) {
       for (let dz = -4; dz <= 4; dz += 1) {
         for (let dx = -6; dx <= 6; dx += 1) {
           if ((dx / 6.2) ** 2 + (dy / 3.8) ** 2 + (dz / 4.4) ** 2 <= 1.0) {
             point(dx, 14 + dy, 15 + dz, dy < -1 ? BELLY_CREAM(dx, 14 + dy, 15 + dz) : VOCAL_SAC(dx, 14 + dy, 15 + dz));
           }
+        }
+      }
+    }
+  });
+
+  // 5b. Elastic Voxel Tongue parented to head (strictly inside closed mouth along +Z, retracted at rest)
+  add('tongue', 'head', [0, 16, 14], [-3, 15, 14], [3, 18, 22], ({ point }) => {
+    for (let z = 14; z <= 21; z += 1) {
+      const isTip = z >= 20;
+      const halfW = z === 20 ? 2 : 1;
+      for (let y = 16; y <= 17; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          point(x, y, z, col);
         }
       }
     }
@@ -718,6 +723,12 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
   return handle;
 }
 

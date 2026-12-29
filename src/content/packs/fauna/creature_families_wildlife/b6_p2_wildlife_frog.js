@@ -543,21 +543,8 @@ function _w7b_orig_build(ctx = {}) {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: { ...mouth.meta, back: 16, tip: 22 },
     solve(n, t, clip) {
-      const isCroak = clip === 'roar' || clip === 'special';
       const isHop = clip === 'hop' || clip === 'run' || clip === 'attack_pounce';
-      const isSnap = clip === 'attack_bite' || clip === 'graze';
-
-      if (n.name === 'vocal_sac') {
-        const pulse = isCroak
-          ? 0.5 + 0.5 * Math.sin(t * 7.5)
-          : 0.12 * (0.5 + 0.5 * Math.sin(t * 2.8));
-        const bulge = pulse * (isCroak ? 1.0 : 0.28);
-        n.position.y -= bulge * 0.006;
-        n.position.z += bulge * 0.006;
-        n.rotation.x += bulge * 0.24;
-      } else if (n.name === 'jaw' && (isSnap || isCroak)) {
-        n.rotation.x += (isSnap ? 0.52 : 0.18) * Math.max(0, Math.sin(t * (isSnap ? 8.0 : 4.5)));
-      } else if (n.name === 'torso' && isHop) {
+      if (n.name === 'torso' && isHop) {
         const arc = Math.max(0, Math.sin(t * 7.5));
         n.position.y += arc * 0.04;
         n.rotation.x -= 0.24 * Math.sin(t * 7.5);
@@ -672,11 +659,25 @@ function _w7b_orig_build(ctx = {}) {
     point(0, 7, 20, SAC_CREAM(0, 7, 20));
   });
 
-  // 4. Inflatable Cream-Yellow Vocal Sac (`vocal_sac` under throat)
-  add('vocal_sac', 'jaw', [0, 6, 15], [-6, 3, 11], [6, 9, 20], ({ point }) => {
+  // 4. Inflatable Cream-Yellow Vocal Sac (`vocal_sac` under throat, upper-rear pivot for outward inflation)
+  add('vocal_sac', 'jaw', [0, 7, 14], [-6, 3, 11], [6, 9, 20], ({ point }) => {
     fillTaperedLimb(point, 0, 6, 14, 0, 6, 17, 3.6, 3.2, (x, y, z) =>
       SAC_CREAM(x, y, z),
     );
+  });
+
+  // 4b. Elastic Voxel Tongue parented to head (strictly inside closed mouth along +Z, retracted at rest)
+  add('tongue', 'head', [0, 9, 14], [-3, 8, 14], [3, 11, 21], ({ point }) => {
+    for (let z = 14; z <= 20; z += 1) {
+      const isTip = z >= 19;
+      const halfW = z === 19 ? 2 : 1;
+      for (let y = 9; y <= 10; y += 1) {
+        for (let x = -halfW; x <= halfW; x += 1) {
+          const col = isTip ? 0xff829c : ((x + z) & 1) === 0 ? 0xd94b6a : 0xe85f7e;
+          point(x, y, z, col);
+        }
+      }
+    }
   });
 
   // 5. Splayed 3-Segment Forelegs (`leg_FL/FR_upper -> lower -> foot_FL/FR`)
@@ -789,6 +790,12 @@ function _w7b_orig_build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  if (handle.joints?.tongue) {
+    handle.joints.tongue.scale = { x: 0.001, y: 0.001, z: 0.001 };
+    if (handle.joints.tongue.object3D?.scale?.set) {
+      handle.joints.tongue.object3D.scale.set(0.001, 0.001, 0.001);
+    }
+  }
   return wrapFrogHopGait(handle);
 }
 

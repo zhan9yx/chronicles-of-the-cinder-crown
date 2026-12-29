@@ -350,6 +350,13 @@ var _wing_chains: Dictionary = {}
 var _tail_bones: PackedStringArray = PackedStringArray()
 var _core_bones: PackedStringArray = PackedStringArray()
 var _shell_bones: PackedStringArray = PackedStringArray()
+var _vocal_sac_bones: PackedStringArray = PackedStringArray()
+var _tongue_bones: PackedStringArray = PackedStringArray()
+var _vocal_sac_nodes: Array[Node3D] = []
+var _tongue_nodes: Array[Node3D] = []
+var _vocal_sac_base_pos: Dictionary = {}
+var _vocal_sac_base_scale: Dictionary = {}
+var _tongue_base_scale: Dictionary = {}
 var _leg_bend_signs: Dictionary = {}
 var _applied_bone_eulers: Dictionary = {}
 
@@ -1706,7 +1713,9 @@ func has_explicit_primitive(prim: String) -> bool:
 	if p in [
 		"forage", "drink", "howl", "sound_alarm_howl", "shake_water", "groom_shake_water",
 		"quarrel", "contest_food", "haul", "haul_cargo", "charge", "nod_off", "deep_sleep",
-		"celebrate_dance", "frustrated_stomp", "rout",
+		"celebrate_dance", "frustrated_stomp", "rout", "flee", "retreat",
+		"croak", "throat_puff", "bellow", "intimidate",
+		"tongue_lash", "tongue_snap_lunge", "snatch", "maul", "swipe",
 		"wing_mantle", "smoke_exhale", "neck_coil_intimidate", "tail_lash", "roost_fold",
 		"grazing_alert", "stotting_flee", "core_hum_idle", "hydraulic_brace", "gear_vent_steam",
 		"root_anchor_sway", "spore_shriek_pulse", "fin_hover_idle", "tail_burst_dart",
@@ -1771,7 +1780,7 @@ func apply_action_cue(cue: Dictionary) -> bool:
 		_v2_active_context = _build_v2_context_from_cue(cue)
 		return true
 
-	if _motion_library_loaded and not _motion_library_clades.is_empty() and not _family_id.is_empty():
+	if not _is_flee_primitive(prim) and _motion_library_loaded and not _motion_library_clades.is_empty() and not _family_id.is_empty():
 		var is_canonical_tpl: bool = _motion_library_templates.has(prim)
 		var enforce_here: bool = (
 			is_canonical_tpl
@@ -1914,6 +1923,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	var ear_twitch: float = 0.0
 	var shell_pulse: float = 0.0
 	var core_bob: float = 0.0
+	var throat_sac_scale: float = 0.0
+	var tongue_extend: float = 0.0
 	var grounded_legs_locked: bool = false
 	var is_attack_clip: bool = false
 	var gel_scale: Vector3 = Vector3.ONE
@@ -1927,25 +1938,44 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	_used_generic_fallback = false
 	_last_template_channels_deg.clear()
 
+	# Priority 0a: Intercept ALL flee clips BEFORE Priority 1 template lookup to eliminate
+	# 556 deg/s cower_scurry_flee thrashing and 2.5x panic harmonics across all 10 clades.
+	if _is_flee_primitive(prim):
+		return _evaluate_smooth_flee_pose(prim, chan, inten, ph)
+
+	# Priority 0b: Amphibian vocal-sac croak & tongue-lash / Bear maul signature overrides
+	# (must run BEFORE Priority 1 so legacy tongue_snap_lunge / bear_standing_maul templates do not hijack).
+	if _is_amphibian_croak_primitive(prim):
+		return _evaluate_amphibian_croak_pose(prim, chan, inten, ph)
+
+	var force_signature_attack: bool = (
+		_is_amphibian_tongue_primitive(prim)
+		or _is_bear_attack_primitive(prim)
+	)
+
 	# Priority 1: Direct Wave-7 72-template keyframe curve evaluation from motion_templates_72.json
-	if _motion_library_templates.has(prim):
+	if not force_signature_attack and _motion_library_templates.has(prim):
 		var tpl_direct: Dictionary = _motion_library_templates[prim] as Dictionary
 		if tpl_direct.has("channels") and tpl_direct["channels"] is Dictionary:
 			return _evaluate_motion_library_template_pose(prim, tpl_direct, chan, inten, ph)
 
 	# Dispatch morphological attack styles, armed monster weapon variants & generic attack
-	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim) or MONSTER_WEAPON_VARIANT_IDS.has(prim):
+	if force_signature_attack or prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim) or MONSTER_WEAPON_VARIANT_IDS.has(prim):
 		is_attack_clip = true
 		var atk: Dictionary = _evaluate_attack_pose(prim, inten, ph)
 		root_offset = atk["root_offset"] as Vector3
 		root_euler = atk["root_euler"] as Vector3
 		torso_euler = atk["torso_euler"] as Vector3
+		spine_wave = float(atk.get("spine_wave", 0.0))
 		head_pitch = float(atk["head_pitch"])
 		head_yaw = float(atk["head_yaw"])
+		head_roll = float(atk.get("head_roll", 0.0))
 		jaw_open = float(atk["jaw_open"])
 		tail_wag = float(atk["tail_wag"])
+		tail_pitch = float(atk.get("tail_pitch", 0.0))
 		limb_stride = float(atk["limb_stride"])
 		leg_knee_flex = float(atk["leg_knee_flex"])
+		leg_splay = float(atk.get("leg_splay", 0.0))
 		arm_raise_l = float(atk["arm_raise_l"])
 		arm_raise_r = float(atk["arm_raise_r"])
 		elbow_flex_l = float(atk["elbow_flex_l"])
@@ -1954,7 +1984,14 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		wing_unfold = float(atk["wing_unfold"])
 		ear_twitch = float(atk["ear_twitch"])
 		core_bob = float(atk["core_bob"])
-		for extra_k: String in ["arm_euler_l", "arm_euler_r", "forearm_euler_l", "forearm_euler_r", "monster_weapon_variant", "weapon_phase"]:
+		throat_sac_scale = float(atk.get("throat_sac_scale", 0.0))
+		tongue_extend = float(atk.get("tongue_extend", 0.0))
+		gel_scale = atk.get("gel_scale", Vector3.ONE) as Vector3
+		for extra_k: String in [
+			"arm_euler_l", "arm_euler_r", "forearm_euler_l", "forearm_euler_r",
+			"arm_splay_l", "arm_splay_r", "hind_hip_rx", "hind_knee_rx",
+			"monster_weapon_variant", "weapon_phase",
+		]:
 			if atk.has(extra_k):
 				atk_extra[extra_k] = atk[extra_k]
 	else:
@@ -1975,6 +2012,9 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				wing_flap = 0.035 * breath_wave
 				elbow_flex_l = -0.14
 				elbow_flex_r = -0.14
+				if _is_amphibian_context():
+					throat_sac_scale = 0.10 + 0.04 * breath_wave
+					tongue_extend = 0.0
 			"walk":
 				# Steady alternating stride with lateral COM shift & double-peak knee drive
 				root_offset = Vector3(0.032 * h * s * inten, 0.022 * h * absf(s) * inten, 0.0)
@@ -2172,15 +2212,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				jaw_open = (0.0 if alert_snap > 0.5 else 0.16 * absf(s2)) * inten
 				tail_pitch = (0.32 if alert_snap > 0.5 else -0.10) * inten
 			"stotting_flee":
-				# Four-legged vertical pronking bounds with white-tail flag high
-				var stot_arc: float = maxf(0.0, s)
-				root_offset = Vector3(0.0, 0.26 * h * stot_arc * inten, 0.12 * l * stot_arc * inten)
-				root_euler = Vector3((-0.26 * stot_arc + 0.18 * (1.0 - stot_arc)) * inten, 0.0, 0.0)
-				torso_euler = Vector3((-0.18 * stot_arc + 0.14 * (1.0 - stot_arc)) * inten, 0.0, 0.0)
-				limb_stride = (-0.64 * stot_arc + 0.32 * (1.0 - stot_arc)) * inten
-				leg_knee_flex = (0.22 * stot_arc + 0.88 * (1.0 - stot_arc)) * inten
-				tail_pitch = 0.68 * inten
-				ear_twitch = -0.32 * inten
+				return _evaluate_smooth_flee_pose(prim, chan, inten, ph)
 			"core_hum_idle":
 				grounded_legs_locked = true
 				core_bob = 0.04 * h * sin(ph * 1.6) * inten
@@ -2515,12 +2547,7 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				head_roll = 0.28 * s * inten
 				ear_twitch = 0.20 * c * inten
 			"throat_sac_croak":
-				grounded_legs_locked = true
-				var croak: float = pow(maxf(0.0, sin(ph * 1.8)), 2.0)
-				torso_euler = Vector3(-0.12 * croak * inten, 0.0, 0.0)
-				head_pitch = -0.22 * croak * inten
-				jaw_open = 0.34 * croak * inten
-				shell_pulse = 0.24 * croak * inten
+				return _evaluate_amphibian_croak_pose(prim, chan, inten, ph)
 			"bone_rattle_idle":
 				grounded_legs_locked = true
 				var clatter: float = sin(ph * 7.5) * pow(maxf(0.0, sin(ph * 0.9)), 3.0)
@@ -3001,33 +3028,9 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 				elbow_flex_l = -1.35 * inten
 				elbow_flex_r = -1.35 * inten
 			"flee_panic":
-				# Frantic over-the-shoulder zigzag bolt with flailing arms
-				var panic_wave: float = sin(ph * 2.5)
-				root_offset = Vector3(0.08 * l * panic_wave * inten, 0.10 * h * absf(s) * inten, 0.08 * l * s * inten)
-				root_euler = Vector3(0.16 * inten, 0.18 * panic_wave * inten, 0.14 * s * inten)
-				torso_euler = Vector3(0.14 * inten, 0.14 * panic_wave * inten, 0.10 * s * inten)
-				head_pitch = -0.14 * inten
-				head_yaw = 0.72 * s * inten
-				jaw_open = 0.42 * absf(s) * inten
-				limb_stride = 0.94 * s * inten
-				leg_knee_flex = 1.05 * inten
-				arm_raise_l = (-1.10 + 0.35 * panic_wave) * inten
-				arm_raise_r = (-1.10 - 0.35 * panic_wave) * inten
-				elbow_flex_l = -0.90 * inten
-				elbow_flex_r = -0.90 * inten
-				ear_twitch = -0.44 * inten
+				return _evaluate_smooth_flee_pose(prim, chan, inten, ph)
 			"rout":
-				# Head-down full-tilt breakaway sprint with tucked tail
-				root_offset = Vector3(0.0, 0.08 * h * absf(s) * inten, 0.14 * l * inten)
-				root_euler = Vector3(0.28 * inten, 0.0, 0.0)
-				torso_euler = Vector3(0.36 * inten, 0.0, 0.0)
-				head_pitch = 0.34 * inten
-				limb_stride = 1.02 * c * inten
-				leg_knee_flex = 1.12 * inten
-				arm_swing = -0.95 * c * inten
-				elbow_flex_l = -1.08 * inten
-				elbow_flex_r = -1.08 * inten
-				tail_pitch = -0.52 * inten
+				return _evaluate_smooth_flee_pose(prim, chan, inten, ph)
 			"roast_food":
 				# Leaning over hearth turning a roasting skewer slowly with eager sniffing bob
 				grounded_legs_locked = false
@@ -3464,6 +3467,8 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 		"ear_twitch": ear_twitch,
 		"shell_pulse": shell_pulse,
 		"core_bob": core_bob,
+		"throat_sac_scale": clampf(throat_sac_scale, 0.0, 0.65),
+		"tongue_extend": clampf(tongue_extend, 0.0, 1.0),
 		"grounded_legs_locked": grounded_legs_locked,
 		"gel_scale": gel_scale,
 	}
@@ -3564,6 +3569,8 @@ func _evaluate_motion_library_template_pose(
 		"ear_twitch": ear_vec.x,
 		"shell_pulse": 0.0,
 		"core_bob": core_trans.y,
+		"throat_sac_scale": 0.0,
+		"tongue_extend": 0.0,
 		"grounded_legs_locked": grounded_legs_locked,
 		"template_channels_deg": j_deg,
 		"template_channels_rad": j_rad,
@@ -3596,20 +3603,32 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 	var root_offset := Vector3.ZERO
 	var root_euler := Vector3.ZERO
 	var torso_euler := Vector3.ZERO
+	var spine_wave: float = 0.0
 	var head_pitch: float = 0.0
 	var head_yaw: float = 0.0
+	var head_roll: float = 0.0
 	var jaw_open: float = 0.0
 	var tail_wag: float = 0.0
+	var tail_pitch: float = 0.0
 	var limb_stride: float = 0.0
 	var leg_knee_flex: float = 0.25 * inten
+	var leg_splay: float = 0.0
 	var arm_raise_l: float = -0.15
 	var arm_raise_r: float = -0.15
+	var arm_splay_l: float = 0.0
+	var arm_splay_r: float = 0.0
 	var elbow_flex_l: float = -0.35
 	var elbow_flex_r: float = -0.35
+	var hind_hip_rx: float = 0.0
+	var hind_knee_rx: float = 0.0
 	var wing_flap: float = 0.0
 	var wing_unfold: float = 0.0
 	var ear_twitch: float = -0.25 * inten
 	var core_bob: float = 0.0
+	var throat_sac_scale: float = 0.0
+	var tongue_extend: float = 0.0
+	var gel_scale: Vector3 = Vector3.ONE
+	var u: float = clampf(t_atk / maxf(0.1, total), 0.0, 1.0)
 
 	if not mv_def.is_empty() and (prim == "attack" or prim == mv_id or prim in ["attack_charge", "attack_cleave", "attack_thrust", "attack_sweep", "attack_smash"]):
 		return _evaluate_monster_weapon_attack_pose(mv_id, mv_def, prim, inten, ph, timing, t_atk, load_w, strike_f)
@@ -3625,120 +3644,321 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 		jaw_open = 0.32 * (load_w + strike_f) * inten
 		tail_wag = 0.24 * cos(ph * 2.4) * inten
 	else:
+		var sig_clade: String = _resolve_signature_clade()
 		match style:
 			"antler_gore":
-				# Head lowered steeply, upward sweeping antler toss on strike + charging forelegs
-				root_offset = Vector3(0.0, -drop_m * load_w, lunge_m * (strike_f - 0.28 * load_w))
-				torso_euler = Vector3((0.26 * load_w - 0.18 * strike_f) * inten, (0.18 * load_w - 0.36 * strike_f) * inten, 0.0)
-				head_pitch = (0.62 * load_w - 0.42 * strike_f) * inten
-				head_yaw = (0.28 * load_w - 0.52 * strike_f) * inten
-				limb_stride = 0.45 * sin(ph * 2.0) * inten
-				leg_knee_flex = 0.55 * inten
+				# Deer: lowered head -> sweeping lateral antler sweep + forehoof stomp
+				var stomp_w: float = _sp_bell(u, 0.58, 0.96)
+				root_offset = Vector3(0.0, -drop_m * load_w + 0.04 * h * stomp_w, lunge_m * (strike_f - 0.28 * load_w))
+				torso_euler = Vector3((0.28 * load_w - 0.20 * strike_f) * inten, (0.24 * load_w - 0.44 * strike_f) * inten, 0.0)
+				head_pitch = (0.64 * load_w - 0.46 * strike_f) * inten
+				head_yaw = (0.34 * load_w - 0.62 * strike_f) * inten
+				head_roll = 0.26 * strike_f * inten
+				arm_raise_r = -0.82 * stomp_w * inten
+				limb_stride = (0.52 * sin(ph * 2.0) - 0.36 * stomp_w) * inten
+				leg_knee_flex = (0.55 + 0.42 * stomp_w) * inten
 			"horn_butt":
-				# Low braced shoulder ram, head pitched straight down, heavy neck thrust (no bear rear-up!)
+				# Ram / bison / rhino / cattle: low braced shoulder ram, head pitched straight down, heavy neck thrust
 				root_offset = Vector3(0.0, -drop_m * load_w, lunge_m * (strike_f - 0.35 * load_w))
-				torso_euler = Vector3((0.30 * load_w + 0.12 * strike_f) * inten, 0.0, 0.0)
-				head_pitch = (0.68 * load_w - 0.18 * strike_f) * inten
-				limb_stride = 0.52 * sin(ph * 2.2) * inten
-				leg_knee_flex = 0.62 * inten
+				torso_euler = Vector3((0.34 * load_w + 0.18 * strike_f) * inten, 0.0, 0.0)
+				head_pitch = (0.72 * load_w + 0.12 * strike_f) * inten
+				limb_stride = 0.64 * sin(ph * 2.2) * inten
+				leg_knee_flex = 0.64 * inten
+				leg_splay = 0.20 * load_w * inten
 			"hoof_kick":
-				# Hindquarters buck upward while forechest dips forward
-				root_offset = Vector3(0.0, 0.12 * h * strike_f - drop_m * 0.5 * load_w, -0.14 * l * strike_f)
-				root_euler = Vector3((0.36 * strike_f - 0.12 * load_w) * inten, 0.0, 0.0)
-				torso_euler = Vector3(0.22 * strike_f * inten, 0.0, 0.0)
-				limb_stride = (-0.92 * strike_f + 0.24 * load_w) * inten
-				leg_knee_flex = (0.88 * load_w + 0.20 * strike_f) * inten
-				tail_wag = 0.45 * strike_f * inten
+				# Horse: forward weight shift onto forelegs -> explosive twin hind-leg buck kick
+				var buck_w: float = _sp_bell(u, 0.26, 0.72)
+				root_offset = Vector3(0.0, 0.16 * h * buck_w - drop_m * 0.5 * load_w, (0.06 * load_w - 0.16 * buck_w) * l)
+				root_euler = Vector3((0.42 * buck_w - 0.10 * load_w) * inten, 0.0, 0.0)
+				torso_euler = Vector3((0.24 * load_w + 0.22 * buck_w) * inten, 0.0, 0.0)
+				head_pitch = (0.34 * load_w + 0.20 * buck_w) * inten
+				hind_hip_rx = 1.02 * buck_w * inten
+				hind_knee_rx = (0.86 * load_w + 0.18 * buck_w) * inten
+				limb_stride = (-0.96 * buck_w + 0.24 * load_w) * inten
+				leg_knee_flex = (0.88 * load_w + 0.20 * buck_w) * inten
+				tail_pitch = 0.48 * buck_w * inten
+				tail_wag = 0.35 * buck_w * inten
 			"bear_maul":
-				# Heavy rear-up on hind legs + sweeping overhead forepaw slam
-				root_offset = Vector3(0.0, 0.16 * h * load_w - drop_m * 0.4 * strike_f, lunge_m * (strike_f - 0.24 * load_w))
-				root_euler = Vector3((-0.44 * load_w + 0.16 * strike_f) * inten, (0.14 * load_w - 0.22 * strike_f) * inten, 0.0)
-				torso_euler = Vector3((-0.24 * load_w + 0.34 * strike_f) * inten, (0.20 * load_w - 0.38 * strike_f) * inten, 0.0)
-				arm_raise_r = (-1.15 * load_w + 0.55 * strike_f) * inten
-				arm_raise_l = (-0.62 * load_w + 0.18 * strike_f) * inten
-				elbow_flex_r = (-0.85 * load_w - 0.22 * strike_f) * inten
-				elbow_flex_l = -0.60 * inten
-				jaw_open = (0.58 * load_w + 0.22 * strike_f) * inten
+				# Authentic 3-phase bear rear-up (combined ~ -0.98 rad) -> explosive lunge & wide claw swipe -> grounded settle
+				var bear_dur: float = 1.45
+				var u_b: float = fposmod(_action_elapsed, bear_dur) / bear_dur if _active_loop_mode == "loop" else clampf(_action_elapsed / bear_dur, 0.0, 1.0)
+				if _action_elapsed <= 0.0001:
+					u_b = clampf(fposmod(ph, TAU) / TAU, 0.0, 1.0)
+				var swipe_sign: float = -1.0 if prim == "attack_claw_l" else 1.0
+				var gain_b: float = clampf(inten, 0.5, 1.25)
+				if u_b < 0.34:
+					var r_b: float = _c2_smootherstep(u_b / 0.34)
+					root_offset = Vector3(0.0, 0.12 * h * r_b, -0.08 * l * r_b)
+					root_euler = Vector3(-0.60 * r_b * gain_b, -0.14 * swipe_sign * r_b * gain_b, 0.0)
+					torso_euler = Vector3(-0.38 * r_b * gain_b, -0.22 * swipe_sign * r_b * gain_b, 0.0)
+					head_pitch = 0.28 * r_b * gain_b
+					head_yaw = 0.10 * swipe_sign * r_b * gain_b
+					jaw_open = 0.62 * r_b * gain_b
+					arm_raise_l = -1.26 * r_b * gain_b
+					arm_raise_r = -1.26 * r_b * gain_b
+					arm_splay_l = -0.38 * r_b * gain_b
+					arm_splay_r = 0.38 * r_b * gain_b
+					elbow_flex_l = -0.54 * r_b * gain_b
+					elbow_flex_r = -0.54 * r_b * gain_b
+					hind_hip_rx = 0.56 * r_b * gain_b
+					hind_knee_rx = 0.36 * r_b * gain_b
+					leg_knee_flex = 0.36 * r_b * gain_b
+					leg_splay = 0.26 * r_b * gain_b
+				elif u_b < 0.60:
+					var k_b: float = _c2_smootherstep((u_b - 0.34) / 0.26)
+					var sw_arc: float = sin(PI * k_b)
+					root_offset = Vector3(0.0, 0.12 * h * (1.0 - k_b) - drop_m * 0.5 * k_b, (-0.08 + 0.38 * k_b) * l)
+					root_euler = Vector3((-0.60 + 0.76 * k_b) * gain_b, (-0.14 + 0.42 * k_b) * swipe_sign * gain_b, 0.05 * swipe_sign * sw_arc * gain_b)
+					torso_euler = Vector3((-0.38 + 0.58 * k_b) * gain_b, (-0.22 + 0.68 * k_b) * swipe_sign * gain_b, 0.06 * swipe_sign * sw_arc * gain_b)
+					head_pitch = 0.28 * (1.0 - 0.6 * k_b) * gain_b
+					head_yaw = -0.26 * swipe_sign * sw_arc * gain_b
+					jaw_open = 0.62 * (1.0 - 0.30 * k_b) * gain_b
+					if swipe_sign > 0.0:
+						arm_raise_r = (-1.26 + 1.80 * k_b) * gain_b
+						arm_splay_r = (0.38 - 0.72 * sw_arc) * gain_b
+						arm_raise_l = (-1.26 + 0.92 * k_b) * gain_b
+						arm_splay_l = -0.38 * (1.0 - 0.4 * k_b) * gain_b
+					else:
+						arm_raise_l = (-1.26 + 1.80 * k_b) * gain_b
+						arm_splay_l = (-0.38 + 0.72 * sw_arc) * gain_b
+						arm_raise_r = (-1.26 + 0.92 * k_b) * gain_b
+						arm_splay_r = 0.38 * (1.0 - 0.4 * k_b) * gain_b
+					elbow_flex_l = (-0.54 + 0.30 * k_b) * gain_b
+					elbow_flex_r = (-0.54 + 0.30 * k_b) * gain_b
+					hind_hip_rx = (0.56 * (1.0 - k_b) - 0.24 * k_b) * gain_b
+					hind_knee_rx = (0.36 + 0.24 * sw_arc) * gain_b
+					limb_stride = 0.52 * sw_arc * gain_b
+					leg_knee_flex = (0.36 + 0.24 * sw_arc) * gain_b
+					leg_splay = 0.26 * (1.0 - 0.3 * k_b) * gain_b
+				else:
+					var k_s: float = _c2_smootherstep((u_b - 0.60) / 0.40)
+					var rec_b: float = sin(PI * k_s)
+					root_offset = Vector3(0.0, -drop_m * 0.5 * (1.0 - k_s + 0.5 * rec_b), 0.30 * l * (1.0 - k_s))
+					root_euler = Vector3(0.16 * (1.0 - k_s) * gain_b, 0.28 * swipe_sign * (1.0 - k_s) * gain_b, 0.0)
+					torso_euler = Vector3((0.20 * (1.0 - k_s) + 0.08 * rec_b) * gain_b, 0.46 * swipe_sign * (1.0 - k_s) * gain_b, 0.0)
+					head_pitch = 0.11 * (1.0 - k_s) * gain_b
+					jaw_open = 0.43 * (1.0 - k_s) * gain_b
+					if swipe_sign > 0.0:
+						arm_raise_r = 0.54 * (1.0 - k_s) * gain_b
+						arm_raise_l = -0.34 * (1.0 - k_s) * gain_b
+					else:
+						arm_raise_l = 0.54 * (1.0 - k_s) * gain_b
+						arm_raise_r = -0.34 * (1.0 - k_s) * gain_b
+					elbow_flex_l = -0.24 * (1.0 - k_s) * gain_b
+					elbow_flex_r = -0.24 * (1.0 - k_s) * gain_b
+					hind_hip_rx = -0.24 * (1.0 - k_s) * gain_b
+					hind_knee_rx = (0.36 * (1.0 - k_s) + 0.16 * rec_b) * gain_b
+					leg_knee_flex = (0.36 * (1.0 - k_s) + 0.16 * rec_b) * gain_b
+					leg_splay = 0.18 * (1.0 - k_s) * gain_b
 			"canid_lunge_bite":
-				# Coiled horizontal spring crouch -> rapid forward neck snap & jaw clamp
-				root_offset = Vector3(0.0, -drop_m * load_w + 0.06 * h * strike_f, lunge_m * (strike_f - 0.28 * load_w))
-				torso_euler = Vector3((0.18 * load_w - 0.14 * strike_f) * inten, 0.0, 0.0)
-				head_pitch = (-0.22 * load_w + 0.28 * strike_f) * inten
-				jaw_open = (0.72 * load_w + 0.08 * strike_f) * inten
-				limb_stride = (0.64 * strike_f - 0.35 * load_w) * inten
-				leg_knee_flex = (0.85 * load_w + 0.30 * strike_f) * inten
+				# Canine: low shoulder stalk -> rapid snap-bite lunge + lateral head shake
+				var shake_c: float = _sp_bell(u, 0.50, 0.88) * sin(8.0 * PI * u)
+				root_offset = Vector3(0.0, -drop_m * load_w + 0.05 * h * strike_f, lunge_m * (strike_f - 0.28 * load_w))
+				torso_euler = Vector3((0.24 * load_w - 0.16 * strike_f) * inten, 0.18 * shake_c * inten, 0.0)
+				head_pitch = (-0.20 * load_w + 0.26 * strike_f) * inten
+				head_yaw = 0.40 * shake_c * inten
+				head_roll = 0.24 * shake_c * inten
+				jaw_open = (0.70 * load_w + 0.12 * strike_f) * inten
+				limb_stride = (0.68 * strike_f - 0.34 * load_w) * inten
+				leg_knee_flex = (0.82 * load_w + 0.30 * strike_f) * inten
+				tail_wag = 0.32 * shake_c * inten
 			"feline_pounce_rake":
-				# Low stalk coil -> ballistic parabolic leap + dual forepaw rake
-				root_offset = Vector3(0.0, -drop_m * load_w + 0.22 * h * strike_f, lunge_m * (strike_f - 0.25 * load_w))
-				torso_euler = Vector3((0.24 * load_w - 0.26 * strike_f) * inten, 0.0, 0.0)
-				arm_raise_l = (-0.90 * strike_f) * inten
-				arm_raise_r = (-0.90 * strike_f) * inten
-				elbow_flex_l = (-0.75 * load_w - 0.20 * strike_f) * inten
-				elbow_flex_r = (-0.75 * load_w - 0.20 * strike_f) * inten
-				jaw_open = 0.54 * (load_w + strike_f) * inten
-				tail_wag = 0.52 * strike_f * inten
-			"tusk_gore":
-				# Low snout dip -> explosive diagonal upward tusk hook
-				root_offset = Vector3(0.0, -drop_m * load_w + 0.04 * h * strike_f, lunge_m * (strike_f - 0.24 * load_w))
-				torso_euler = Vector3((0.28 * load_w - 0.22 * strike_f) * inten, (-0.18 * load_w + 0.34 * strike_f) * inten, 0.0)
-				head_pitch = (0.52 * load_w - 0.48 * strike_f) * inten
-				head_yaw = (-0.25 * load_w + 0.48 * strike_f) * inten
-				limb_stride = 0.48 * sin(ph * 2.4) * inten
-				leg_knee_flex = 0.56 * inten
-			"beak_peck_spur":
-				# Quick flutter hop + rapid needle beak dart + spur kick
-				root_offset = Vector3(0.0, 0.14 * h * strike_f - drop_m * 0.4 * load_w, lunge_m * strike_f)
-				torso_euler = Vector3((-0.16 * load_w + 0.30 * strike_f) * inten, 0.0, 0.0)
-				head_pitch = (-0.28 * load_w + 0.58 * strike_f) * inten
-				jaw_open = (0.34 * load_w + 0.10 * strike_f) * inten
-				wing_flap = 0.72 * (load_w + strike_f) * inten
-				wing_unfold = 0.65 * (load_w + strike_f) * inten
-				limb_stride = 0.55 * strike_f * inten
-				leg_knee_flex = 0.65 * inten
-			"raptor_talon_dive":
-				# Wings flared high, talons thrust forward-down in swooping rake
-				root_offset = Vector3(0.0, 0.24 * h * load_w - drop_m * 0.3 * strike_f, lunge_m * strike_f)
-				root_euler = Vector3((-0.24 * load_w + 0.32 * strike_f) * inten, 0.0, 0.0)
-				wing_flap = (0.95 * load_w - 0.68 * strike_f) * inten
-				wing_unfold = 0.96 * inten
-				limb_stride = -0.82 * strike_f * inten
-				leg_knee_flex = 0.72 * inten
-				jaw_open = 0.48 * strike_f * inten
-			"spider_fang_stab":
-				# Cephalothorax rears up with forelegs spread, then snaps downward into fang bite
-				root_offset = Vector3(0.0, 0.08 * h * load_w - drop_m * 0.6 * strike_f, lunge_m * strike_f)
-				torso_euler = Vector3((-0.34 * load_w + 0.38 * strike_f) * inten, 0.0, 0.0)
-				jaw_open = (0.62 * load_w + 0.14 * strike_f) * inten
-				limb_stride = 0.62 * (load_w - strike_f) * inten
-				leg_knee_flex = 0.72 * inten
-			"tongue_snap":
-				# Frog/amphibian height-safe crouch (zero underground sink!) + rapid throat/jaw snap
-				root_offset = Vector3(0.0, -drop_m * load_w + 0.05 * h * strike_f, lunge_m * strike_f)
-				torso_euler = Vector3((-0.12 * load_w + 0.24 * strike_f) * inten, 0.0, 0.0)
-				head_pitch = (-0.18 * load_w + 0.22 * strike_f) * inten
-				jaw_open = (0.22 * load_w + 0.78 * strike_f) * inten
-				leg_knee_flex = (0.72 * load_w + 0.18 * strike_f) * inten
-			"slime_body_slam":
-				# Compress gelatin core, surge forward-up, then slam
-				core_bob = -drop_m * load_w + 0.22 * h * strike_f
-				root_offset = Vector3(0.0, core_bob, lunge_m * (strike_f - 0.20 * load_w))
-				root_euler = Vector3((0.28 * strike_f - 0.18 * load_w) * inten, 0.0, 0.0)
-			"tail_whip":
-				# Counter-rotate torso then whip segmented tail across wide arc
-				root_offset = Vector3(0.0, 0.0, 0.08 * l * strike_f)
-				torso_euler = Vector3(0.0, (0.42 * load_w - 0.66 * strike_f) * inten, 0.0)
-				tail_wag = (0.58 * load_w - 1.12 * strike_f) * inten
-				head_yaw = (-0.28 * load_w + 0.44 * strike_f) * inten
-			"club_overhead":
-				# Slow massive two-handed overhead windup -> crushing vertical slam
-				root_offset = Vector3(0.0, 0.06 * h * load_w - drop_m * strike_f, lunge_m * (strike_f - 0.25 * load_w))
-				torso_euler = Vector3((-0.34 * load_w + 0.48 * strike_f) * inten, (0.18 * load_w - 0.24 * strike_f) * inten, 0.0)
-				arm_raise_l = (-1.45 * load_w + 0.85 * strike_f) * inten
-				arm_raise_r = (-1.45 * load_w + 0.85 * strike_f) * inten
+				# Feline: deep crouch coil -> explosive spine-stretched pounce + twin paw swipe & bite
+				root_offset = Vector3(0.0, -drop_m * load_w + 0.24 * h * strike_f, lunge_m * (strike_f - 0.25 * load_w))
+				root_euler = Vector3((0.20 * load_w - 0.28 * strike_f) * inten, 0.0, 0.0)
+				torso_euler = Vector3((0.26 * load_w - 0.28 * strike_f) * inten, 0.0, 0.0)
+				head_pitch = (-0.20 * load_w + 0.22 * strike_f) * inten
+				arm_raise_l = (-1.14 * strike_f) * inten
+				arm_raise_r = (-1.14 * strike_f) * inten
 				elbow_flex_l = (-0.82 * load_w - 0.24 * strike_f) * inten
 				elbow_flex_r = (-0.82 * load_w - 0.24 * strike_f) * inten
+				jaw_open = (0.58 * strike_f + 0.18 * load_w) * inten
+				limb_stride = (0.72 * strike_f - 0.32 * load_w) * inten
+				leg_knee_flex = (0.88 * load_w + 0.24 * strike_f) * inten
+				tail_pitch = (-0.18 * load_w + 0.44 * strike_f) * inten
+				tail_wag = 0.48 * strike_f * inten
+			"tusk_gore":
+				# Boar: low snout dig -> explosive diagonal upward tusk slash
+				root_offset = Vector3(0.0, -drop_m * load_w + 0.04 * h * strike_f, lunge_m * (strike_f - 0.24 * load_w))
+				torso_euler = Vector3((0.32 * load_w - 0.26 * strike_f) * inten, (-0.22 * load_w + 0.42 * strike_f) * inten, 0.12 * strike_f * inten)
+				head_pitch = (0.62 * load_w - 0.56 * strike_f) * inten
+				head_yaw = (-0.28 * load_w + 0.54 * strike_f) * inten
+				head_roll = 0.26 * strike_f * inten
+				jaw_open = 0.36 * strike_f * inten
+				limb_stride = 0.54 * sin(ph * 2.4) * inten
+				leg_knee_flex = 0.60 * inten
+			"beak_peck_spur":
+				# Symmetrical high wing flare -> quick flutter hop + needle beak snap & spur kick
+				root_offset = Vector3(0.0, 0.14 * h * strike_f - drop_m * 0.4 * load_w, lunge_m * strike_f)
+				torso_euler = Vector3((-0.18 * load_w + 0.32 * strike_f) * inten, 0.0, 0.0)
+				head_pitch = (-0.28 * load_w + 0.58 * strike_f) * inten
+				jaw_open = (0.36 * load_w + 0.18 * strike_f) * inten
+				wing_flap = (0.88 * load_w - 0.56 * strike_f) * inten
+				wing_unfold = clampf(0.82 * load_w + 0.68 * strike_f, 0.0, 1.0)
+				limb_stride = 0.58 * strike_f * inten
+				leg_knee_flex = 0.65 * inten
+			"raptor_talon_dive":
+				if sig_clade == "drake_dragon":
+					# Drakes / dragons: raised-neck inhale + wide wing-flare -> wide-jaw breath projection
+					root_offset = Vector3(0.0, -drop_m * 0.5 * load_w, lunge_m * (0.65 * strike_f - 0.22 * load_w))
+					root_euler = Vector3((-0.18 * load_w + 0.14 * strike_f) * inten, 0.0, 0.0)
+					torso_euler = Vector3((-0.32 * load_w + 0.22 * strike_f) * inten, 0.20 * sin(ph * 2.0) * strike_f * inten, 0.0)
+					head_pitch = (-0.38 * load_w + 0.24 * strike_f) * inten
+					head_yaw = 0.28 * sin(ph * 2.0) * strike_f * inten
+					jaw_open = (0.18 * load_w + 0.72 * strike_f) * inten
+					wing_unfold = clampf(0.72 * load_w + 0.96 * strike_f, 0.0, 1.0)
+					wing_flap = (0.68 * load_w + 0.90 * strike_f) * inten
+					tail_pitch = (-0.22 * load_w + 0.30 * strike_f) * inten
+					tail_wag = 0.34 * sin(ph * 2.0) * inten
+				else:
+					# Avians / gryphons / bats: symmetrical high wing flare -> forward talon swoop + downstroke buffet + beak snap
+					root_offset = Vector3(0.0, 0.24 * h * load_w + 0.06 * h * strike_f, lunge_m * strike_f)
+					root_euler = Vector3((-0.26 * load_w + 0.34 * strike_f) * inten, 0.0, 0.0)
+					torso_euler = Vector3((-0.20 * load_w + 0.26 * strike_f) * inten, 0.0, 0.0)
+					head_pitch = (-0.20 * load_w + 0.40 * strike_f) * inten
+					wing_flap = (1.02 * load_w - 0.78 * strike_f) * inten
+					wing_unfold = 0.96 * inten
+					limb_stride = -0.84 * strike_f * inten
+					leg_knee_flex = (0.68 * load_w + 0.26 * strike_f) * inten
+					jaw_open = (0.24 * load_w + 0.56 * strike_f) * inten
+			"spider_fang_stab":
+				if sig_clade == "scorpion":
+					# Scorpion: pincer snap + dramatic overhead curled tail-sting whip
+					root_offset = Vector3(0.0, -drop_m * 0.4 * load_w, lunge_m * (0.75 * strike_f - 0.16 * load_w))
+					torso_euler = Vector3((-0.14 * load_w + 0.20 * strike_f) * inten, (0.16 * load_w - 0.16 * strike_f) * inten, 0.0)
+					arm_raise_l = (-0.84 * load_w - 0.32 * strike_f) * inten
+					arm_raise_r = (-0.96 * load_w - 0.44 * strike_f) * inten
+					elbow_flex_l = -0.68 * inten
+					elbow_flex_r = -0.68 * inten
+					tail_pitch = (1.24 * load_w - 1.48 * strike_f) * inten
+					tail_wag = 0.18 * sin(ph * 2.0) * inten
+					leg_splay = 0.46 * inten
+				elif sig_clade == "crab":
+					# Crab: low wide stance + asymmetric pincer clamp
+					root_offset = Vector3(0.04 * l * sin(ph * 2.0), -drop_m * 0.4 * load_w, lunge_m * 0.55 * strike_f)
+					torso_euler = Vector3((-0.12 * load_w + 0.16 * strike_f) * inten, (0.26 * load_w - 0.34 * strike_f) * inten, 0.08 * strike_f * inten)
+					arm_raise_r = (-1.12 * load_w + 0.46 * strike_f) * inten
+					arm_raise_l = (-0.58 * load_w - 0.28 * strike_f) * inten
+					elbow_flex_r = (-0.72 * load_w - 0.34 * strike_f) * inten
+					elbow_flex_l = -0.56 * inten
+					leg_splay = 0.58 * inten
+				elif sig_clade == "beetle":
+					# Beetle: low braced stance -> upward horn scoop
+					root_offset = Vector3(0.0, -drop_m * 0.7 * load_w + 0.06 * h * strike_f, lunge_m * (strike_f - 0.22 * load_w))
+					torso_euler = Vector3((0.34 * load_w - 0.42 * strike_f) * inten, 0.0, 0.0)
+					head_pitch = (0.58 * load_w - 0.74 * strike_f) * inten
+					leg_splay = 0.44 * load_w * inten
+					leg_knee_flex = (0.64 * load_w + 0.28 * strike_f) * inten
+				else:
+					# Spider: forelegs 1-2 dramatic upward threat-rear + fang stab (rear legs planted)
+					root_offset = Vector3(0.0, 0.10 * h * load_w - drop_m * 0.6 * strike_f, lunge_m * strike_f)
+					root_euler = Vector3((-0.44 * load_w + 0.22 * strike_f) * inten, 0.0, 0.0)
+					torso_euler = Vector3((-0.24 * load_w + 0.36 * strike_f) * inten, 0.0, 0.0)
+					head_pitch = (-0.16 * load_w + 0.28 * strike_f) * inten
+					arm_raise_l = (-1.12 * load_w + 0.42 * strike_f) * inten
+					arm_raise_r = (-1.12 * load_w + 0.42 * strike_f) * inten
+					jaw_open = (0.64 * load_w + 0.22 * strike_f) * inten
+					limb_stride = 0.56 * (load_w - strike_f) * inten
+					leg_splay = (0.54 * load_w + 0.22 * strike_f) * inten
+					leg_knee_flex = (0.42 * load_w + 0.68 * strike_f) * inten
+			"tongue_snap":
+				# Authentic 5-stage frog/toad jaw-open extending tongue-lash (ZERO torso scale bloat!)
+				var t_dur: float = 0.90
+				var u_t: float = fposmod(_action_elapsed, t_dur) / t_dur if _active_loop_mode == "loop" else clampf(_action_elapsed / t_dur, 0.0, 1.0)
+				if _action_elapsed <= 0.0001:
+					u_t = clampf(fposmod(ph, TAU) / TAU, 0.0, 1.0)
+				var gain_t: float = clampf(inten, 0.6, 1.2)
+				if u_t < 0.18:
+					# u in 0.00..0.18: crouch aim, jaw ramps up, tongue strictly 0.0
+					var k0: float = _c2_smootherstep(u_t / 0.18)
+					root_offset = Vector3(0.0, -minf(0.06 * h, 0.03) * k0, -0.04 * l * k0)
+					torso_euler = Vector3(0.14 * k0 * gain_t, 0.0, 0.0)
+					head_pitch = -0.10 * k0 * gain_t
+					jaw_open = 0.24 * k0 * gain_t
+					tongue_extend = 0.0
+					throat_sac_scale = 0.04 * k0
+					leg_knee_flex = 0.52 * k0
+				elif u_t < 0.36:
+					# u in 0.18..0.36: jaw opens WIDE (0.68..0.80), tongue shoots 0 -> 1, slight forward lunge
+					var k1: float = _c2_smootherstep((u_t - 0.18) / 0.18)
+					root_offset = Vector3(0.0, -minf(0.06 * h, 0.03) * (1.0 - 0.65 * k1), (-0.04 + 0.22 * k1) * l)
+					torso_euler = Vector3((0.14 + 0.12 * k1) * gain_t, 0.0, 0.0)
+					head_pitch = (-0.10 + 0.26 * k1) * gain_t
+					jaw_open = clampf((0.24 + 0.54 * k1) * gain_t, 0.0, 0.80)
+					tongue_extend = k1
+					throat_sac_scale = 0.04 * (1.0 - k1)
+					leg_knee_flex = 0.52 * (1.0 - 0.5 * k1)
+				elif u_t < 0.56:
+					# u in 0.36..0.56: sticky hold at peak
+					var k2: float = (u_t - 0.36) / 0.20
+					root_offset = Vector3(0.0, -minf(0.02 * h, 0.012), 0.18 * l * (1.0 - 0.08 * k2))
+					torso_euler = Vector3((0.26 - 0.04 * k2) * gain_t, 0.0, 0.0)
+					head_pitch = 0.16 * gain_t
+					jaw_open = clampf((0.78 - 0.05 * k2) * gain_t, 0.0, 0.80)
+					tongue_extend = 1.0 - 0.05 * k2
+					throat_sac_scale = 0.0
+					leg_knee_flex = 0.26
+				elif u_t < 0.78:
+					# u in 0.56..0.78: rapid elastic snap-back (tongue -> 0.0 BEFORE jaw closes!)
+					var k_tg: float = _c2_smootherstep((u_t - 0.56) / 0.14)
+					var k_jw: float = _c2_smootherstep((u_t - 0.64) / 0.14)
+					root_offset = Vector3(0.0, -minf(0.02 * h, 0.012) * (1.0 - k_jw), 0.165 * l * (1.0 - k_jw))
+					torso_euler = Vector3(0.22 * (1.0 - k_jw) * gain_t, 0.0, 0.0)
+					head_pitch = (0.16 * (1.0 - k_jw) - 0.08 * k_jw) * gain_t
+					tongue_extend = 0.95 * (1.0 - k_tg)
+					jaw_open = clampf(0.73 * (1.0 - 0.78 * k_jw) * gain_t, 0.0, 0.80)
+					throat_sac_scale = 0.0
+					leg_knee_flex = 0.26 * (1.0 - k_jw)
+				else:
+					# u in 0.78..1.00: jaw -> 0, subtle swallow pulse on throat_sac_scale ~ 0.22, settle
+					var k4: float = (u_t - 0.78) / 0.22
+					var k_cl: float = _c2_smootherstep((u_t - 0.78) / 0.08)
+					var sw_p: float = pow(maxf(0.0, sin(PI * k4)), 2.0)
+					jaw_open = 0.16 * (1.0 - k_cl) * gain_t
+					tongue_extend = 0.0
+					throat_sac_scale = 0.22 * sw_p
+					head_pitch = -0.08 * (1.0 - _c2_smootherstep(k4)) * gain_t
+					leg_knee_flex = 0.0
+				gel_scale = Vector3.ONE
+			"slime_body_slam":
+				# Preserve Q-elastic squash-stretch bounce & gelatinous forward splat lunge!
+				var wob: float = _sp_bell(u, 0.68, 1.0) * sin(6.0 * PI * u)
+				var sx: float = clampf(1.0 + 0.24 * load_w - 0.18 * strike_f + 0.08 * wob, 0.65, 1.48)
+				var sy: float = clampf(1.0 - 0.22 * load_w + 0.26 * strike_f - 0.08 * wob, 0.65, 1.48)
+				var sz: float = clampf(1.0 + 0.12 * load_w + 0.24 * strike_f + 0.06 * wob, 0.65, 1.48)
+				gel_scale = Vector3(sx, sy, sz)
+				core_bob = -drop_m * load_w + 0.22 * h * strike_f
+				root_offset = Vector3(0.0, maxf(0.0, core_bob), lunge_m * (strike_f - 0.20 * load_w))
+				root_euler = Vector3((0.28 * strike_f - 0.18 * load_w) * inten, 0.0, 0.06 * wob)
+			"tail_whip":
+				if sig_clade == "serpent":
+					# Serpent / wyrm: S-coil lateral pullback -> lightning straight fang strike lunge
+					root_offset = Vector3(0.0, 0.08 * h * load_w, lunge_m * (1.15 * strike_f - 0.30 * load_w))
+					torso_euler = Vector3((-0.30 * load_w + 0.22 * strike_f) * inten, (0.48 * load_w - 0.16 * strike_f) * inten, 0.0)
+					spine_wave = (0.78 * load_w * sin(ph * 2.0) + 0.12 * strike_f) * inten
+					head_pitch = (-0.24 * load_w + 0.32 * strike_f) * inten
+					head_yaw = -0.36 * load_w * inten
+					jaw_open = (0.30 * load_w + 0.74 * strike_f) * inten
+					tail_wag = (-0.58 * load_w + 0.28 * strike_f) * inten
+				else:
+					# Counter-rotate torso then whip segmented tail across wide arc
+					root_offset = Vector3(0.0, 0.0, 0.08 * l * strike_f)
+					torso_euler = Vector3(0.0, (0.42 * load_w - 0.66 * strike_f) * inten, 0.0)
+					tail_wag = (0.58 * load_w - 1.12 * strike_f) * inten
+					head_yaw = (-0.28 * load_w + 0.44 * strike_f) * inten
+			"club_overhead":
+				# Treants / golems / giants: massive telegraphed overhead dual-arm wind-up -> seismic ground slam + recoil
+				var slam_rec: float = _sp_bell(u, 0.72, 1.0)
+				root_offset = Vector3(0.0, 0.06 * h * load_w - drop_m * strike_f, lunge_m * (strike_f - 0.25 * load_w))
+				root_euler = Vector3((-0.18 * load_w + 0.24 * strike_f) * inten, 0.0, 0.0)
+				torso_euler = Vector3((-0.36 * load_w + 0.48 * strike_f - 0.10 * slam_rec) * inten, (0.14 * load_w - 0.20 * strike_f) * inten, 0.0)
+				head_pitch = (-0.28 * load_w + 0.36 * strike_f) * inten
+				arm_raise_l = (-1.56 * load_w + 0.76 * strike_f) * inten
+				arm_raise_r = (-1.56 * load_w + 0.76 * strike_f) * inten
+				elbow_flex_l = (-0.72 * load_w - 0.24 * strike_f) * inten
+				elbow_flex_r = (-0.72 * load_w - 0.24 * strike_f) * inten
 				jaw_open = 0.52 * (load_w + strike_f) * inten
-				leg_knee_flex = (0.35 * load_w + 0.65 * strike_f) * inten
+				leg_knee_flex = (0.35 * load_w + 0.72 * strike_f) * inten
 			"nimble_stab":
 				# Quick low-slung coil -> darting right-hand lunge thrust
 				root_offset = Vector3(0.0, -drop_m * 0.7 * load_w, lunge_m * (strike_f - 0.20 * load_w))
@@ -3763,24 +3983,38 @@ func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 				root_offset = Vector3(0.0, -drop_m * load_w, lunge_m * strike_f)
 				torso_euler = Vector3((-0.18 * load_w + 0.24 * strike_f) * inten, 0.0, 0.0)
 
+	if not _is_slime_context():
+		gel_scale = Vector3.ONE
+
 	return {
 		"root_offset": root_offset,
 		"root_euler": root_euler,
 		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
 		"head_pitch": head_pitch,
 		"head_yaw": head_yaw,
+		"head_roll": head_roll,
 		"jaw_open": jaw_open,
 		"tail_wag": tail_wag,
+		"tail_pitch": tail_pitch,
 		"limb_stride": limb_stride,
 		"leg_knee_flex": leg_knee_flex,
+		"leg_splay": leg_splay,
 		"arm_raise_l": arm_raise_l,
 		"arm_raise_r": arm_raise_r,
+		"arm_splay_l": arm_splay_l,
+		"arm_splay_r": arm_splay_r,
 		"elbow_flex_l": elbow_flex_l,
 		"elbow_flex_r": elbow_flex_r,
+		"hind_hip_rx": hind_hip_rx,
+		"hind_knee_rx": hind_knee_rx,
 		"wing_flap": wing_flap,
 		"wing_unfold": wing_unfold,
 		"ear_twitch": ear_twitch,
 		"core_bob": core_bob,
+		"throat_sac_scale": throat_sac_scale,
+		"tongue_extend": tongue_extend,
+		"gel_scale": gel_scale,
 	}
 
 
@@ -3825,15 +4059,28 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 	var ear_twitch: float = float(pose.get("ear_twitch", 0.0))
 	var shell_pulse: float = float(pose.get("shell_pulse", 0.0))
 	var core_bob: float = float(pose.get("core_bob", 0.0))
+	var throat_sac_scale: float = clampf(float(pose.get("throat_sac_scale", 0.0)), 0.0, 0.65)
+	var tongue_extend: float = clampf(float(pose.get("tongue_extend", 0.0)), 0.0, 1.0)
+	var arm_splay_l: float = float(pose.get("arm_splay_l", 0.0))
+	var arm_splay_r: float = float(pose.get("arm_splay_r", 0.0))
+	var hind_hip_rx: float = float(pose.get("hind_hip_rx", 0.0))
+	var hind_knee_rx: float = float(pose.get("hind_knee_rx", 0.0))
 	var legs_locked: bool = bool(pose.get("grounded_legs_locked", false))
+
+	# Enforce strict zero whole-body scale bloat on non-slimes (except explicit ethereal gel clips)
+	var allow_gel_root: bool = _is_slime_context() or str(pose.get("primitive", "")) in ["slime_split_pulse", "slime_absorb", "ghost_phase_wail", "elemental_core_surge"]
+	if not allow_gel_root:
+		_target_root.scale = Vector3.ONE
 
 	if _skeleton != null and is_instance_valid(_skeleton):
 		var tpl_rad_var: Variant = pose.get("template_channels_rad", null)
 		if tpl_rad_var is Dictionary and not (tpl_rad_var as Dictionary).is_empty():
 			_apply_template_channels_to_skeleton(tpl_rad_var as Dictionary)
+			_apply_vocal_sac_and_tongue_bones(throat_sac_scale, tongue_extend)
 			_apply_part_euler("head", Vector3(head_pitch, head_yaw, head_roll))
 			_apply_part_euler("jaw", Vector3(maxf(0.0, jaw_open), jaw_lateral, 0.0))
 			_apply_part_euler("tail", Vector3(tail_pitch, tail_wag, 0.0))
+			_apply_vocal_sac_and_tongue_nodes(throat_sac_scale, tongue_extend)
 			return
 
 		# 1. Pelvis stays strictly locked in grounded idle; torso/chest carry unloaded breathing.
@@ -3885,7 +4132,8 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			var lower_rx: float = minf(elbow_flex_l if is_left else elbow_flex_r, 0.0)
 			var upper_k: String = "arm_euler_l" if is_left else "arm_euler_r"
 			var lower_k: String = "forearm_euler_l" if is_left else "forearm_euler_r"
-			var upper_euler: Vector3 = (pose[upper_k] as Vector3) if pose.has(upper_k) else Vector3(upper_rx, 0.0, 0.0)
+			var splay_z: float = arm_splay_l if is_left else arm_splay_r
+			var upper_euler: Vector3 = (pose[upper_k] as Vector3) if pose.has(upper_k) else Vector3(upper_rx, 0.0, splay_z)
 			var lower_euler: Vector3 = (pose[lower_k] as Vector3) if pose.has(lower_k) else Vector3(lower_rx, 0.0, 0.0)
 			lower_euler.x = clampf(lower_euler.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
 			if not str(ac.get("upper", "")).is_empty():
@@ -3922,6 +4170,8 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			# Double-peak stance-yield + swing-clearance flexion (eliminates 0-deg dead-plank legs!)
 			var stance_yield: float = 0.24 * maxf(0.0, raw_swing) if absf(limb_stride) > 0.01 else 0.0
 			var knee_mag: float = clampf(leg_knee_flex * (0.28 + 0.68 * clampf(swing_lift * 1.45, 0.0, 1.0) + stance_yield), 0.0, 1.85)
+			if is_hind and hind_knee_rx > 0.001:
+				knee_mag = clampf(maxf(knee_mag, hind_knee_rx), 0.0, 1.85)
 			var lower_rx: float = bend_sign * knee_mag
 			# Guarantee exact same-sign polarity (zero knee inversion!)
 			if bend_sign > 0.0:
@@ -3931,6 +4181,16 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			var upper_rx: float = raw_swing - 0.45 * lower_rx
 			var belly_abduct: float = side_sign * 0.14 * sin(maxf(0.0, -upper_rx)) if _mass_scale > 1.25 else 0.0
 			var upper_rz: float = side_sign * leg_splay + belly_abduct
+			var use_quad_forepaw_raise: bool = (
+				not is_hind
+				and _arm_chains.is_empty()
+				and (absf(arm_splay_l) > 0.01 or absf(arm_splay_r) > 0.01 or (_is_bear_context() and (absf(arm_raise_l) > 0.25 or absf(arm_raise_r) > 0.25)))
+			)
+			if use_quad_forepaw_raise:
+				upper_rx = arm_raise_l if side_sign < 0.0 else arm_raise_r
+				upper_rz = (arm_splay_l if side_sign < 0.0 else arm_splay_r) + side_sign * leg_splay * 0.5
+			elif is_hind and absf(hind_hip_rx) > 0.001:
+				upper_rx += hind_hip_rx
 			if not upper_b.is_empty():
 				_apply_bone_euler(upper_b, Vector3(upper_rx, 0.0, upper_rz))
 			if not lower_b.is_empty():
@@ -3972,23 +4232,37 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 			var gain: float = 0.55 + 0.45 * (float(i) / float(maxi(1, tail_n - 1)))
 			_apply_bone_euler(_tail_bones[i], Vector3(tail_pitch * gain * 0.5, tail_wag * gain, 0.0))
 
-		# 10. Core & shell bones
+		# 10. Core, shell, vocal-sac & tongue bones
 		for cb: String in _core_bones:
 			_apply_bone_euler(cb, Vector3(torso_euler.x, torso_euler.y + core_bob * 0.5, torso_euler.z))
 		for sb: String in _shell_bones:
 			_apply_bone_euler(sb, Vector3(shell_pulse * 0.4, 0.0, shell_pulse * 0.2))
+		_apply_vocal_sac_and_tongue_bones(throat_sac_scale, tongue_extend)
 
 	# Fallback part-node rig synchronization
+	_apply_part_euler("torso", torso_euler)
 	_apply_part_euler("head", Vector3(head_pitch, head_yaw, head_roll))
 	_apply_part_euler("jaw", Vector3(maxf(0.0, jaw_open), jaw_lateral, 0.0))
 	_apply_part_euler("tail", Vector3(tail_pitch, tail_wag, 0.0))
+	_apply_part_euler("arm_l", Vector3(arm_raise_l + arm_swing, 0.0, arm_splay_l))
+	_apply_part_euler("arm_r", Vector3(arm_raise_r - arm_swing, 0.0, arm_splay_r))
 	var limb_val: float = 0.0 if legs_locked else limb_stride
-	_apply_part_euler("limb_fl", Vector3(limb_val, 0.0, 0.0))
-	_apply_part_euler("limb_fr", Vector3(-limb_val, 0.0, 0.0))
-	_apply_part_euler("limb_bl", Vector3(-limb_val * 0.85, 0.0, 0.0))
-	_apply_part_euler("limb_br", Vector3(limb_val * 0.85, 0.0, 0.0))
+	var quad_fore_raise_node: bool = (
+		not _part_nodes.has("arm_l")
+		and not _part_nodes.has("arm_r")
+		and (absf(arm_splay_l) > 0.01 or absf(arm_splay_r) > 0.01 or (_is_bear_context() and (absf(arm_raise_l) > 0.25 or absf(arm_raise_r) > 0.25)))
+	)
+	if quad_fore_raise_node:
+		_apply_part_euler("limb_fl", Vector3(arm_raise_l, 0.0, arm_splay_l))
+		_apply_part_euler("limb_fr", Vector3(arm_raise_r, 0.0, arm_splay_r))
+	else:
+		_apply_part_euler("limb_fl", Vector3(limb_val, 0.0, 0.0))
+		_apply_part_euler("limb_fr", Vector3(-limb_val, 0.0, 0.0))
+	_apply_part_euler("limb_bl", Vector3(-limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
+	_apply_part_euler("limb_br", Vector3(limb_val * 0.85 + hind_hip_rx, 0.0, 0.0))
 	_apply_part_euler("wing_l", Vector3(0.0, 0.0, wing_flap + wing_asym_l))
 	_apply_part_euler("wing_r", Vector3(0.0, 0.0, -(wing_flap + wing_asym_r)))
+	_apply_vocal_sac_and_tongue_nodes(throat_sac_scale, tongue_extend)
 
 
 func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
@@ -4450,8 +4724,10 @@ func _resolve_frequency(prim: String, chan: String) -> float:
 			return _breath_hz * TAU
 		"shake_water", "groom_shake_water", "shed", "dust_bathe":
 			return 5.8 * tempo_scale
-		"charge", "gallop", "startle", "flee_panic", "rout":
+		"charge", "gallop", "startle":
 			return 8.2 * tempo_scale
+		"flee", "flee_panic", "cower_scurry_flee", "stotting_flee", "stotting_flee_leap", "rout", "retreat":
+			return _resolve_smooth_flee_freq_hz() * TAU
 		"tantrum", "frustrated_stomp", "chest_beat_roar":
 			return 6.4 * tempo_scale
 		"dance", "celebrate_dance", "play_bow":
@@ -4532,7 +4808,8 @@ func _lerp_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 		"tail_wag", "tail_pitch", "limb_stride", "leg_knee_flex", "leg_splay",
 		"arm_swing", "arm_raise_l", "arm_raise_r", "elbow_flex_l", "elbow_flex_r",
 		"wing_flap", "wing_asym_l", "wing_asym_r", "wing_unfold", "wing_ruffle",
-		"ear_twitch", "shell_pulse", "core_bob",
+		"ear_twitch", "shell_pulse", "core_bob", "throat_sac_scale", "tongue_extend",
+		"arm_splay_l", "arm_splay_r", "hind_hip_rx", "hind_knee_rx",
 	]:
 		out[key] = lerpf(float(a.get(key, 0.0)), float(b.get(key, 0.0)), w)
 	for pair: Array in [
@@ -4707,6 +4984,13 @@ func _clear_skeleton_groups() -> void:
 	_tail_bones = PackedStringArray()
 	_core_bones = PackedStringArray()
 	_shell_bones = PackedStringArray()
+	_vocal_sac_bones = PackedStringArray()
+	_tongue_bones = PackedStringArray()
+	_vocal_sac_nodes.clear()
+	_tongue_nodes.clear()
+	_vocal_sac_base_pos.clear()
+	_vocal_sac_base_scale.clear()
+	_tongue_base_scale.clear()
 	_leg_bend_signs.clear()
 
 
@@ -4736,6 +5020,10 @@ func _discover_skeleton(skel: Skeleton3D) -> void:
 			_head_bone = bname
 		elif lower == "jaw" or lower == "beak_lower":
 			_jaw_bones.append(bname)
+		elif _is_vocal_sac_name(lower):
+			_vocal_sac_bones.append(bname)
+		elif _is_tongue_name(lower):
+			_tongue_bones.append(bname)
 		elif lower == "ear_l":
 			_ear_bones["L"] = bname
 		elif lower == "ear_r":
@@ -4960,6 +5248,10 @@ func _resolve_attack_style_from_primitive(prim: String) -> String:
 	if ATTACK_STYLES.has(stripped):
 		return stripped
 	match prim:
+		"tongue_lash", "tongue_snap", "tongue_snap_lunge", "snatch":
+			return "tongue_snap"
+		"bear_maul", "bear_standing_maul", "maul", "swipe":
+			return "bear_maul"
 		"attack_bite":
 			return "canid_lunge_bite"
 		"attack_pounce":
@@ -5017,7 +5309,7 @@ func _attack_style_kinematics(style: String) -> Dictionary:
 func _resolve_family_defaults(fam: String) -> Dictionary:
 	if fam.contains("frog") or fam.contains("toad"):
 		return {"archetype": "quadruped", "attack_style": "tongue_snap", "height_m": 0.12, "length_m": 0.16}
-	if fam.contains("ogre") or fam.contains("troll") or fam.contains("cyclops"):
+	if fam.contains("ogre") or fam.contains("troll") or fam.contains("cyclops") or fam.contains("treant") or fam.contains("golem") or fam.contains("giant"):
 		return {"archetype": "biped", "attack_style": "club_overhead", "height_m": 3.20, "length_m": 1.75}
 	if fam.contains("goblin") or fam.contains("kobold"):
 		return {"archetype": "biped", "attack_style": "nimble_stab", "height_m": 1.05, "length_m": 0.55}
@@ -5025,9 +5317,9 @@ func _resolve_family_defaults(fam: String) -> Dictionary:
 		return {"archetype": "avian_winged", "attack_style": "beak_peck_spur", "height_m": 0.21, "length_m": 0.28}
 	if fam.contains("chicken") or fam.contains("duck") or fam.contains("crane") or fam.contains("goose") or fam.contains("bird") or fam.contains("avian"):
 		return {"archetype": "avian_winged", "attack_style": "beak_peck_spur", "height_m": 0.48, "length_m": 0.65}
-	if fam.contains("eagle") or fam.contains("hawk") or fam.contains("harpy") or fam.contains("wyvern") or fam.contains("griffin"):
+	if fam.contains("eagle") or fam.contains("hawk") or fam.contains("harpy") or fam.contains("wyvern") or fam.contains("griffin") or fam.contains("gryphon") or fam.contains("dragon") or fam.contains("drake"):
 		return {"archetype": "avian_winged", "attack_style": "raptor_talon_dive", "height_m": 1.35, "length_m": 1.85}
-	if fam.contains("cattle") or fam.contains("sheep") or fam.contains("goat") or _has_any_word_or_substr(fam, ["buffalo", "rhino"], ["cow", "ox", "ram", "bull"]):
+	if fam.contains("cattle") or fam.contains("sheep") or fam.contains("goat") or _has_any_word_or_substr(fam, ["buffalo", "bison", "rhino"], ["cow", "ox", "ram", "bull"]):
 		return {"archetype": "quadruped", "attack_style": "horn_butt", "height_m": 1.38, "length_m": 2.20}
 	if fam.contains("deer") or fam.contains("stag") or fam.contains("moose"):
 		return {"archetype": "quadruped", "attack_style": "antler_gore", "height_m": 1.62, "length_m": 1.55}
@@ -5041,11 +5333,11 @@ func _resolve_family_defaults(fam: String) -> Dictionary:
 		return {"archetype": "quadruped", "attack_style": "canid_lunge_bite", "height_m": 0.92, "length_m": 1.65}
 	if fam.contains("leopard") or fam.contains("tiger") or fam.contains("lion") or _has_any_word_or_substr(fam, [], ["cat"]):
 		return {"archetype": "quadruped", "attack_style": "feline_pounce_rake", "height_m": 0.42, "length_m": 0.78}
-	if fam.contains("spider") or fam.contains("crab") or fam.contains("scorpion"):
+	if fam.contains("spider") or fam.contains("crab") or fam.contains("scorpion") or fam.contains("beetle"):
 		return {"archetype": "crustacean_arachnid", "attack_style": "spider_fang_stab", "height_m": 0.62, "length_m": 1.15}
-	if fam.contains("slime") or fam.contains("elemental") or fam.contains("ghost"):
+	if fam.contains("slime") or fam.contains("ooze") or fam.contains("elemental") or fam.contains("ghost"):
 		return {"archetype": "floating_ethereal", "attack_style": "slime_body_slam", "height_m": 0.78, "length_m": 0.85}
-	if fam.contains("fish") or fam.contains("shark") or fam.contains("whale") or fam.contains("snake") or fam.contains("serpent"):
+	if fam.contains("fish") or fam.contains("shark") or fam.contains("whale") or fam.contains("snake") or fam.contains("serpent") or fam.contains("wyrm"):
 		return {"archetype": "aquatic", "attack_style": "tail_whip", "height_m": 0.60, "length_m": 1.60}
 	if fam.contains("human") or fam.contains("elf") or fam.contains("dwarf") or fam.contains("bandit") or fam.contains("skeleton"):
 		return {"archetype": "biped", "attack_style": "shield_bash", "height_m": 1.75, "length_m": 0.65}
@@ -5080,26 +5372,469 @@ func _smooth01(t: float) -> float:
 func _cache_part_nodes(node: Node) -> void:
 	for child: Node in node.get_children():
 		if child is Node3D:
-			var lname: String = child.name.to_lower()
-			if lname == "head" or lname.ends_with("_head"):
-				_part_nodes["head"] = child
+			var n3: Node3D = child as Node3D
+			var lname: String = n3.name.to_lower()
+			if _is_vocal_sac_name(lname):
+				_vocal_sac_nodes.append(n3)
+				_vocal_sac_base_pos[n3.get_instance_id()] = n3.position
+				_vocal_sac_base_scale[n3.get_instance_id()] = n3.scale
+			elif _is_tongue_name(lname):
+				_tongue_nodes.append(n3)
+				_tongue_base_scale[n3.get_instance_id()] = n3.scale
+			elif lname == "torso" or lname == "chest":
+				_part_nodes["torso"] = n3
+			elif lname == "head" or lname.ends_with("_head"):
+				_part_nodes["head"] = n3
 			elif lname == "jaw":
-				_part_nodes["jaw"] = child
+				_part_nodes["jaw"] = n3
 			elif lname == "tail" or lname.begins_with("tail"):
-				_part_nodes["tail"] = child
-			elif lname == "limbfl" or lname == "limb_fl":
-				_part_nodes["limb_fl"] = child
-			elif lname == "limbfr" or lname == "limb_fr":
-				_part_nodes["limb_fr"] = child
-			elif lname == "limbbl" or lname == "limb_bl":
-				_part_nodes["limb_bl"] = child
-			elif lname == "limbbr" or lname == "limb_br":
-				_part_nodes["limb_br"] = child
+				_part_nodes["tail"] = n3
+			elif lname == "arm_l" or lname == "arm_l_upper":
+				_part_nodes["arm_l"] = n3
+			elif lname == "arm_r" or lname == "arm_r_upper":
+				_part_nodes["arm_r"] = n3
+			elif lname == "limbfl" or lname == "limb_fl" or (lname in ["leg_fl", "leg_fl_upper"] and not _part_nodes.has("limb_fl")):
+				_part_nodes["limb_fl"] = n3
+			elif lname == "limbfr" or lname == "limb_fr" or (lname in ["leg_fr", "leg_fr_upper"] and not _part_nodes.has("limb_fr")):
+				_part_nodes["limb_fr"] = n3
+			elif lname == "limbbl" or lname == "limb_bl" or (lname in ["leg_bl", "leg_bl_upper"] and not _part_nodes.has("limb_bl")):
+				_part_nodes["limb_bl"] = n3
+			elif lname == "limbbr" or lname == "limb_br" or (lname in ["leg_br", "leg_br_upper"] and not _part_nodes.has("limb_br")):
+				_part_nodes["limb_br"] = n3
 			elif lname == "wingl" or lname == "wing_l":
-				_part_nodes["wing_l"] = child
+				_part_nodes["wing_l"] = n3
 			elif lname == "wingr" or lname == "wing_r":
-				_part_nodes["wing_r"] = child
+				_part_nodes["wing_r"] = n3
 		_cache_part_nodes(child)
+
+
+func _c2_smootherstep(v: float) -> float:
+	var x: float = clampf(v, 0.0, 1.0)
+	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+
+
+func _is_vocal_sac_name(lower: String) -> bool:
+	return (
+		lower in ["throat_sac", "vocal_sac", "venom_sac", "cheek_sac", "cheek_sac_l", "cheek_sac_r"]
+		or lower.contains("throat_sac")
+		or lower.contains("vocal_sac")
+		or lower.contains("venom_sac")
+		or lower.begins_with("cheek_sac")
+	)
+
+
+func _is_tongue_name(lower: String) -> bool:
+	return lower == "tongue" or lower.begins_with("tongue_")
+
+
+func _is_amphibian_context() -> bool:
+	return (
+		_resolved_clade_id == "amphibian_frog"
+		or _family_id.contains("frog")
+		or _family_id.contains("toad")
+		or _attack_style == "tongue_snap"
+	)
+
+
+func _is_slime_context() -> bool:
+	return (
+		_resolved_clade_id == "amorphous_slime_elemental"
+		or _archetype in ["gel", "slime", "slime_elemental"]
+		or _family_id.contains("slime")
+		or _family_id.contains("ooze")
+		or _family_id.contains("jelly")
+	)
+
+
+func _is_bear_context() -> bool:
+	return (
+		_resolved_clade_id == "bear_ursid"
+		or _family_id.contains("bear")
+		or _family_id.contains("owlbear")
+		or _family_id.contains("strigibear")
+		or _attack_style == "bear_maul"
+	)
+
+
+func _is_flee_primitive(prim: String) -> bool:
+	return prim in [
+		"flee", "flee_panic", "cower_scurry_flee",
+		"stotting_flee", "stotting_flee_leap", "rout", "retreat",
+	]
+
+
+func _is_amphibian_croak_primitive(prim: String) -> bool:
+	if prim in ["throat_sac_croak", "croak", "throat_puff"]:
+		return true
+	return _is_amphibian_context() and prim in ["bellow", "intimidate"]
+
+
+func _is_amphibian_tongue_primitive(prim: String) -> bool:
+	if prim in ["tongue_lash", "tongue_snap", "tongue_snap_lunge", "snatch"]:
+		return true
+	return _is_amphibian_context() and prim == "attack"
+
+
+func _is_bear_attack_primitive(prim: String) -> bool:
+	if prim in ["bear_maul", "bear_standing_maul"]:
+		return true
+	return _is_bear_context() and prim in ["attack", "maul", "swipe", "attack_claw_l", "attack_claw_r"]
+
+
+func _resolve_signature_clade() -> String:
+	var fam: String = _family_id
+	if _is_amphibian_context():
+		return "amphibian"
+	if _is_bear_context():
+		return "bear"
+	if _is_slime_context():
+		return "slime"
+	if fam.contains("scorpion"):
+		return "scorpion"
+	if fam.contains("crab") or fam.contains("lobster") or _resolved_clade_id == "crustacean_crab":
+		return "crab"
+	if fam.contains("beetle") or fam.contains("scarab") or fam.contains("mantis"):
+		return "beetle"
+	if fam.contains("spider") or _resolved_clade_id == "arachnid_insect":
+		return "spider"
+	if fam.contains("dragon") or fam.contains("drake") or fam.contains("wyvern") or _resolved_clade_id == "dragon":
+		return "drake_dragon"
+	if fam.contains("serpent") or fam.contains("snake") or fam.contains("wyrm") or fam.contains("viper") or _resolved_clade_id == "draconic_wyrm_serpent":
+		return "serpent"
+	if fam.contains("treant") or fam.contains("golem") or fam.contains("giant") or fam.contains("ogre") or fam.contains("troll"):
+		return "treant_golem"
+	if fam.contains("horse") or fam.contains("pony") or fam.contains("donkey"):
+		return "equine"
+	if fam.contains("boar") or fam.contains("pig"):
+		return "boar"
+	if fam.contains("deer") or fam.contains("stag") or fam.contains("moose"):
+		return "deer"
+	if fam.contains("ram") or fam.contains("bison") or fam.contains("rhino") or fam.contains("cattle") or fam.contains("bull") or fam.contains("sheep") or fam.contains("goat"):
+		return "horned_ungulate"
+	if fam.contains("leopard") or fam.contains("tiger") or fam.contains("lion") or fam.contains("cat") or _resolved_clade_id == "cat_felid":
+		return "feline"
+	if fam.contains("wolf") or fam.contains("hound") or fam.contains("fox") or fam.contains("dog") or _resolved_clade_id == "wolf_canid":
+		return "canine"
+	if _archetype == "avian_winged" or fam.contains("bird") or fam.contains("gryphon") or fam.contains("griffin") or fam.contains("bat"):
+		return "avian"
+	return "humanoid"
+
+
+func _resolve_smooth_flee_clade() -> String:
+	var fam: String = _family_id
+	if _is_slime_context():
+		return "slime"
+	if _is_amphibian_context() or fam.contains("rabbit") or fam.contains("hare") or fam.contains("hopper"):
+		return "hopper"
+	if fam.contains("treant") or fam.contains("golem") or fam.contains("giant") or fam.contains("ogre") or fam.contains("troll") or _resolved_clade_id in ["botanical_treant_mandrake", "construct_golem", "ogre_troll"]:
+		return "treant_golem"
+	if fam.contains("centipede") or fam.contains("beetle") or fam.contains("crab") or fam.contains("ant") or fam.contains("insect") or _resolved_clade_id == "crustacean_crab":
+		return "multi_limb"
+	if fam.contains("spider") or fam.contains("scorpion") or _archetype == "crustacean_arachnid" or _resolved_clade_id == "arachnid_insect":
+		return "arachnid"
+	if fam.contains("snake") or fam.contains("serpent") or fam.contains("wyrm") or fam.contains("viper") or _archetype == "serpentine" or _resolved_clade_id == "draconic_wyrm_serpent":
+		return "serpent"
+	if fam.contains("fish") or fam.contains("shark") or fam.contains("whale") or fam.contains("aquatic") or fam.contains("octopus") or _archetype in ["aquatic", "serpentine_aquatic"] or _resolved_clade_id == "aquatic_swimmer":
+		return "aquatic"
+	if _archetype == "avian_winged" or fam.contains("bird") or fam.contains("avian") or fam.contains("gryphon") or fam.contains("griffin") or fam.contains("bat") or fam.contains("dragon") or fam.contains("drake") or fam.contains("wyvern") or fam.contains("harpy") or fam.contains("duck") or fam.contains("goose") or fam.contains("sparrow"):
+		return "avian"
+	if _archetype == "biped" or _is_humanoid_topology() or fam.contains("goblin") or fam.contains("kobold") or fam.contains("skeleton") or fam.contains("bandit") or fam.contains("human"):
+		return "biped"
+	return "quadruped"
+
+
+func _resolve_smooth_flee_freq_hz() -> float:
+	match _resolve_smooth_flee_clade():
+		"quadruped":
+			return 2.15
+		"biped":
+			return 2.20
+		"avian":
+			return 2.25
+		"hopper":
+			return 1.95
+		"arachnid":
+			return 2.30
+		"serpent":
+			return 1.85
+		"aquatic":
+			return 2.00
+		"slime":
+			return 1.85
+		"multi_limb":
+			return 2.10
+		"treant_golem":
+			return 1.35
+		_:
+			return 2.10
+
+
+func _evaluate_amphibian_croak_pose(prim: String, chan: String, inten: float, ph: float) -> Dictionary:
+	var croak_dur: float = 1.20
+	var u_c: float = fposmod(_action_elapsed, croak_dur) / croak_dur if _action_elapsed > 0.0001 else fposmod(ph, TAU) / TAU
+	var s_c: float = maxf(0.0, sin(PI * u_c))
+	var pulse: float = s_c * s_c
+	var gain_c: float = clampf(inten, 0.5, 1.15)
+	var sac: float = clampf(0.60 * pulse * gain_c, 0.0, 0.65)
+	return {
+		"primitive": prim,
+		"channel": chan,
+		"intensity": inten,
+		"phase": ph,
+		"root_offset": Vector3.ZERO,
+		"root_euler": Vector3.ZERO,
+		"torso_euler": Vector3(-0.14 * pulse * gain_c, 0.0, 0.0),
+		"spine_wave": 0.0,
+		"head_pitch": -0.18 * pulse * gain_c,
+		"head_yaw": 0.0,
+		"head_roll": 0.0,
+		"jaw_open": 0.0,
+		"jaw_lateral": 0.0,
+		"tail_wag": 0.0,
+		"tail_pitch": 0.0,
+		"limb_stride": 0.0,
+		"leg_knee_flex": 0.0,
+		"leg_splay": 0.08 * pulse * gain_c,
+		"arm_swing": 0.0,
+		"arm_raise_l": 0.0,
+		"arm_raise_r": 0.0,
+		"elbow_flex_l": -0.14,
+		"elbow_flex_r": -0.14,
+		"wing_flap": 0.0,
+		"wing_asym_l": 0.0,
+		"wing_asym_r": 0.0,
+		"wing_unfold": 0.0,
+		"wing_ruffle": 0.0,
+		"ear_twitch": 0.0,
+		"shell_pulse": 0.0,
+		"core_bob": 0.0,
+		"throat_sac_scale": sac,
+		"tongue_extend": 0.0,
+		"grounded_legs_locked": true,
+		"gel_scale": Vector3.ONE,
+	}
+
+
+func _evaluate_smooth_flee_pose(prim: String, chan: String, inten: float, ph: float) -> Dictionary:
+	var h: float = _body_height_m
+	var l: float = _body_length_m
+	var clade: String = _resolve_smooth_flee_clade()
+	var gain_f: float = clampf(inten, 0.35, 1.05)
+	var s: float = sin(ph)
+	var c: float = cos(ph)
+	var smooth_bob: float = 0.5 - 0.5 * cos(ph * 2.0)
+	var smooth_hop: float = 0.5 - 0.5 * c
+	var glance_yaw: float = 0.24 * sin(_eye_clock * TAU * 0.35) * gain_f
+
+	var root_offset: Vector3 = Vector3.ZERO
+	var root_euler: Vector3 = Vector3.ZERO
+	var torso_euler: Vector3 = Vector3.ZERO
+	var spine_wave: float = 0.0
+	var head_pitch: float = 0.0
+	var head_yaw: float = glance_yaw
+	var head_roll: float = 0.0
+	var tail_wag: float = 0.0
+	var tail_pitch: float = -0.28 * gain_f
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.0
+	var leg_splay: float = 0.0
+	var arm_swing: float = 0.0
+	var arm_raise_l: float = 0.0
+	var arm_raise_r: float = 0.0
+	var elbow_flex_l: float = -0.35
+	var elbow_flex_r: float = -0.35
+	var wing_flap: float = 0.0
+	var wing_unfold: float = 0.0
+	var gel_scale: Vector3 = Vector3.ONE
+
+	match clade:
+		"quadruped":
+			root_offset = Vector3(0.0, 0.09 * h * smooth_hop * gain_f, 0.06 * l * s * gain_f)
+			root_euler = Vector3((0.18 + 0.10 * c) * gain_f, 0.05 * s * gain_f, 0.04 * s * gain_f)
+			torso_euler = Vector3((0.14 - 0.08 * s) * gain_f, -0.06 * s * gain_f, 0.04 * c * gain_f)
+			head_pitch = (-0.08 + 0.04 * c) * gain_f
+			limb_stride = 0.72 * s * gain_f
+			leg_knee_flex = (0.56 + 0.24 * smooth_hop) * gain_f
+			tail_pitch = -0.34 * gain_f
+			tail_wag = 0.18 * c * gain_f
+		"biped":
+			root_offset = Vector3(0.015 * h * s * gain_f, 0.055 * h * smooth_bob * gain_f, 0.05 * l * gain_f)
+			root_euler = Vector3(0.16 * gain_f, 0.06 * s * gain_f, 0.04 * c * gain_f)
+			torso_euler = Vector3(0.20 * gain_f, -0.08 * s * gain_f, 0.04 * s * gain_f)
+			head_pitch = -0.06 * gain_f
+			limb_stride = 0.74 * s * gain_f
+			leg_knee_flex = (0.62 + 0.24 * smooth_hop) * gain_f
+			arm_raise_l = (-0.32 - 0.52 * s) * gain_f
+			arm_raise_r = (-0.32 + 0.52 * s) * gain_f
+			elbow_flex_l = -1.02 * gain_f
+			elbow_flex_r = -1.02 * gain_f
+		"avian":
+			root_offset = Vector3(0.0, (0.10 + 0.08 * smooth_hop) * h * gain_f, 0.06 * l * gain_f)
+			root_euler = Vector3((0.14 - 0.06 * c) * gain_f, 0.04 * s * gain_f, 0.05 * s * gain_f)
+			torso_euler = Vector3(0.16 * gain_f, -0.05 * s * gain_f, 0.04 * c * gain_f)
+			head_pitch = -0.10 * gain_f
+			head_yaw = glance_yaw * 0.85
+			wing_unfold = 0.92 * gain_f
+			wing_flap = 0.80 * s * gain_f
+			limb_stride = 0.60 * s * gain_f
+			leg_knee_flex = (0.58 + 0.20 * smooth_hop) * gain_f
+			tail_pitch = -0.18 * s * gain_f
+		"hopper":
+			root_offset = Vector3(0.0, 0.16 * h * smooth_hop * gain_f, 0.07 * l * s * gain_f)
+			root_euler = Vector3((0.12 - 0.16 * smooth_hop) * gain_f, 0.0, 0.03 * s * gain_f)
+			torso_euler = Vector3((0.10 - 0.12 * smooth_hop) * gain_f, 0.0, 0.03 * c * gain_f)
+			head_pitch = -0.08 * gain_f
+			head_yaw = glance_yaw * 0.75
+			limb_stride = 0.64 * s * gain_f
+			leg_knee_flex = (0.74 - 0.38 * smooth_hop) * gain_f
+			leg_splay = 0.16 * gain_f
+		"arachnid":
+			root_offset = Vector3(0.015 * l * s * gain_f, 0.025 * h * smooth_bob * gain_f, 0.04 * l * gain_f)
+			root_euler = Vector3(0.08 * gain_f, 0.05 * s * gain_f, 0.04 * c * gain_f)
+			torso_euler = Vector3(0.06 * gain_f, -0.05 * s * gain_f, 0.03 * s * gain_f)
+			head_pitch = 0.04 * gain_f
+			head_yaw = glance_yaw * 0.6
+			limb_stride = 0.66 * s * gain_f
+			leg_knee_flex = (0.52 + 0.18 * smooth_hop) * gain_f
+			leg_splay = 0.36 * gain_f
+		"serpent":
+			root_offset = Vector3(0.03 * l * s * gain_f, 0.0, 0.05 * l * gain_f)
+			root_euler = Vector3(0.04 * gain_f, 0.06 * s * gain_f, 0.04 * c * gain_f)
+			torso_euler = Vector3(0.04 * gain_f, -0.08 * s * gain_f, 0.04 * c * gain_f)
+			spine_wave = 0.52 * s * gain_f
+			head_pitch = 0.02 * gain_f
+			head_yaw = (-0.06 * s + glance_yaw * 0.5)
+			tail_wag = 0.62 * c * gain_f
+			tail_pitch = 0.0
+		"aquatic":
+			root_offset = Vector3(0.02 * l * s * gain_f, 0.02 * h * c * gain_f, 0.07 * l * gain_f)
+			root_euler = Vector3(0.05 * gain_f, 0.07 * s * gain_f, 0.05 * c * gain_f)
+			torso_euler = Vector3(0.03 * gain_f, -0.08 * s * gain_f, 0.04 * s * gain_f)
+			spine_wave = 0.56 * s * gain_f
+			head_yaw = glance_yaw * 0.6
+			tail_wag = 0.76 * c * gain_f
+			tail_pitch = 0.0
+		"slime":
+			gel_scale = Vector3(
+				clampf(1.0 - 0.10 * s * gain_f, 0.78, 1.24),
+				clampf(1.0 + 0.16 * s * gain_f, 0.78, 1.24),
+				clampf(1.0 - 0.06 * s * gain_f, 0.78, 1.24)
+			)
+			root_offset = Vector3(0.0, 0.14 * h * smooth_hop * gain_f, 0.06 * l * s * gain_f)
+			root_euler = Vector3(0.12 * c * gain_f, 0.0, 0.04 * s * gain_f)
+			torso_euler = Vector3(0.08 * c * gain_f, 0.0, 0.04 * s * gain_f)
+			head_yaw = glance_yaw * 0.5
+		"multi_limb":
+			root_offset = Vector3(0.02 * l * s * gain_f, 0.02 * h * smooth_bob * gain_f, 0.05 * l * gain_f)
+			root_euler = Vector3(0.06 * gain_f, 0.05 * s * gain_f, 0.04 * c * gain_f)
+			torso_euler = Vector3(0.06 * gain_f, -0.06 * s * gain_f, 0.04 * c * gain_f)
+			spine_wave = 0.28 * s * gain_f
+			head_pitch = 0.04 * gain_f
+			head_yaw = glance_yaw * 0.6
+			limb_stride = 0.62 * s * gain_f
+			leg_knee_flex = (0.46 + 0.16 * smooth_hop) * gain_f
+			leg_splay = 0.40 * gain_f
+		"treant_golem":
+			root_offset = Vector3(0.025 * h * s * gain_f, 0.045 * h * smooth_bob * gain_f, 0.04 * l * gain_f)
+			root_euler = Vector3(0.12 * gain_f, 0.06 * s * gain_f, 0.05 * c * gain_f)
+			torso_euler = Vector3(0.14 * gain_f, -0.07 * s * gain_f, 0.06 * s * gain_f)
+			head_pitch = 0.04 * gain_f
+			head_yaw = glance_yaw * 0.7
+			limb_stride = 0.52 * s * gain_f
+			leg_knee_flex = (0.48 + 0.18 * smooth_hop) * gain_f
+			arm_raise_l = (-0.24 - 0.42 * s) * gain_f
+			arm_raise_r = (-0.24 + 0.42 * s) * gain_f
+			elbow_flex_l = -0.64 * gain_f
+			elbow_flex_r = -0.64 * gain_f
+
+	return {
+		"primitive": prim,
+		"channel": chan,
+		"intensity": inten,
+		"phase": ph,
+		"flee_clade": clade,
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"head_roll": head_roll,
+		"jaw_open": 0.0,
+		"jaw_lateral": 0.0,
+		"tail_wag": tail_wag,
+		"tail_pitch": tail_pitch,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": leg_knee_flex,
+		"leg_splay": leg_splay,
+		"arm_swing": arm_swing,
+		"arm_raise_l": arm_raise_l,
+		"arm_raise_r": arm_raise_r,
+		"elbow_flex_l": minf(elbow_flex_l, 0.0),
+		"elbow_flex_r": minf(elbow_flex_r, 0.0),
+		"wing_flap": wing_flap,
+		"wing_asym_l": 0.0,
+		"wing_asym_r": 0.0,
+		"wing_unfold": wing_unfold,
+		"wing_ruffle": 0.0,
+		"ear_twitch": -0.32 * gain_f,
+		"shell_pulse": 0.0,
+		"core_bob": 0.0,
+		"throat_sac_scale": 0.0,
+		"tongue_extend": 0.0,
+		"grounded_legs_locked": false,
+		"gel_scale": gel_scale,
+	}
+
+
+func _apply_vocal_sac_and_tongue_bones(sac: float, tongue_ext: float) -> void:
+	if _skeleton == null or not is_instance_valid(_skeleton):
+		return
+	var sac_c: float = clampf(sac, 0.0, 0.65)
+	var tg_c: float = clampf(tongue_ext, 0.0, 1.0)
+	for vb: String in _vocal_sac_bones:
+		if not _bone_indices.has(vb):
+			continue
+		var idx: int = int(_bone_indices[vb])
+		var rest: Transform3D = _skeleton.get_bone_rest(idx)
+		var sac_scale := Vector3(1.0 + 0.58 * sac_c, 1.0 + 0.52 * sac_c, 1.0 + 0.52 * sac_c)
+		_skeleton.set_bone_pose_scale(idx, sac_scale)
+		_skeleton.set_bone_pose_position(
+			idx,
+			rest.origin + Vector3(0.0, -0.015 * _body_height_m * sac_c, 0.018 * _body_length_m * sac_c)
+		)
+	for tb: String in _tongue_bones:
+		if not _bone_indices.has(tb):
+			continue
+		var idx: int = int(_bone_indices[tb])
+		if tg_c <= 0.001:
+			_skeleton.set_bone_pose_scale(idx, Vector3(0.001, 0.001, 0.001))
+		else:
+			_skeleton.set_bone_pose_scale(idx, Vector3(1.0, 0.9, 1.0 + 4.5 * tg_c))
+
+
+func _apply_vocal_sac_and_tongue_nodes(sac: float, tongue_ext: float) -> void:
+	var sac_c: float = clampf(sac, 0.0, 0.65)
+	var tg_c: float = clampf(tongue_ext, 0.0, 1.0)
+	for vn: Node3D in _vocal_sac_nodes:
+		if vn == null or not is_instance_valid(vn):
+			continue
+		var iid: int = vn.get_instance_id()
+		var base_s: Vector3 = _vocal_sac_base_scale.get(iid, Vector3.ONE) as Vector3
+		var base_p: Vector3 = _vocal_sac_base_pos.get(iid, vn.position) as Vector3
+		vn.scale = Vector3(
+			base_s.x * (1.0 + 0.58 * sac_c),
+			base_s.y * (1.0 + 0.52 * sac_c),
+			base_s.z * (1.0 + 0.52 * sac_c)
+		)
+		vn.position = base_p + Vector3(0.0, -0.015 * _body_height_m * sac_c, 0.018 * _body_length_m * sac_c)
+	for tn: Node3D in _tongue_nodes:
+		if tn == null or not is_instance_valid(tn):
+			continue
+		if tg_c <= 0.001:
+			tn.scale = Vector3(0.001, 0.001, 0.001)
+		else:
+			tn.scale = Vector3(1.0, 0.9, 1.0 + 4.5 * tg_c)
 
 
 # ============================================================================
@@ -8301,23 +9036,56 @@ func _evaluate_species_authentic_pose(
 			tail_pitch = 0.14 + 0.05 * snarl
 			tail_wag = 0.24 * sin(phi) * gain
 		"bear_rear_roar":
-			var rear: float = 0.20 + 0.80 * pow(sin(PI * u), 0.78)
-			var bellow: float = sin(6.0 * PI * u) * rear
-			var swipe: float = sin(4.0 * PI * u) * rear
-			root_offset = Vector3(0.0, (-minf(0.025, 0.02 * h) if _archetype != "biped" else 0.0) * rear, -0.06 * l * rear)
-			root_euler = Vector3((-0.22 if _archetype == "biped" else -0.62) * rear, 0.14 * swipe, 0.06 * bellow)
-			torso_euler = Vector3(-0.32 * rear, 0.16 * swipe, 0.0)
-			head_pitch = -0.34 * rear * gain
-			head_yaw = 0.18 * bellow * gain
-			jaw_open = clampf(0.15 + 0.54 * rear * (0.86 + 0.14 * sin(10.0 * PI * u)), 0.0, 0.72) * gain
-			ear_twitch = 0.24 * rear
-			arm_raise_l = (-1.05 * rear - 0.22 * swipe) * gain
-			arm_raise_r = (-1.05 * rear + 0.22 * swipe) * gain
-			elbow_flex_l = -0.58 * rear * gain
-			elbow_flex_r = -0.58 * rear * gain
-			leg_knee_flex = 0.32 * rear * gain
-			leg_splay = 0.18 * rear
-			tail_pitch = 0.24 * rear
+			# 3-phase authentic ursine rear-up (~ -0.98 rad) -> lunge & sweeping claw swipe -> grounded settle
+			if u < 0.34:
+				var r_br: float = _c2_smootherstep(u / 0.34)
+				var rvib: float = sin(8.0 * PI * u) * r_br
+				var base_rx_b: float = -0.26 if _archetype == "biped" else -0.60
+				root_offset = Vector3(0.0, (-minf(0.02, 0.015 * h) if _archetype != "biped" else 0.0) * r_br, -0.06 * l * r_br)
+				root_euler = Vector3(base_rx_b * r_br, -0.14 * r_br, 0.04 * rvib)
+				torso_euler = Vector3(-0.38 * r_br, -0.22 * r_br, 0.0)
+				head_pitch = (0.26 * r_br + 0.04 * rvib) * gain
+				head_yaw = 0.12 * rvib * gain
+				jaw_open = clampf(0.62 * r_br, 0.0, 0.72) * gain
+				ear_twitch = 0.22 * r_br
+				arm_raise_l = -1.24 * r_br * gain
+				arm_raise_r = -1.24 * r_br * gain
+				elbow_flex_l = -0.56 * r_br * gain
+				elbow_flex_r = -0.56 * r_br * gain
+				leg_knee_flex = 0.36 * r_br * gain
+				leg_splay = 0.26 * r_br
+				tail_pitch = 0.22 * r_br
+			elif u < 0.60:
+				var k_br: float = _c2_smootherstep((u - 0.34) / 0.26)
+				var base_rx_b: float = -0.26 if _archetype == "biped" else -0.60
+				var sw_br: float = sin(PI * k_br)
+				root_offset = Vector3(0.0, (-minf(0.02, 0.015 * h) if _archetype != "biped" else 0.0) * (1.0 - 0.5 * k_br), (-0.06 + 0.34 * k_br) * l)
+				root_euler = Vector3(base_rx_b + (0.16 - base_rx_b) * k_br, (-0.14 + 0.42 * k_br), 0.05 * sw_br)
+				torso_euler = Vector3(-0.38 + 0.58 * k_br, -0.22 + 0.68 * k_br, 0.0)
+				head_pitch = 0.26 * (1.0 - 0.65 * k_br) * gain
+				head_yaw = -0.28 * sw_br * gain
+				jaw_open = clampf(0.62 * (1.0 - 0.35 * k_br), 0.0, 0.72) * gain
+				arm_raise_l = (-1.24 + 0.96 * k_br) * gain
+				arm_raise_r = (-1.24 + 1.68 * k_br) * gain
+				elbow_flex_l = (-0.56 + 0.28 * k_br) * gain
+				elbow_flex_r = (-0.56 + 0.36 * k_br) * gain
+				leg_knee_flex = (0.36 + 0.14 * sw_br) * gain
+				leg_splay = 0.26 * (1.0 - 0.3 * k_br)
+				tail_pitch = 0.22 * (1.0 - 0.4 * k_br)
+			else:
+				var k_st: float = _c2_smootherstep((u - 0.60) / 0.40)
+				var rec_st: float = sin(PI * k_st)
+				root_offset = Vector3(0.0, -minf(0.025, 0.02 * h) * rec_st, 0.28 * l * (1.0 - k_st))
+				root_euler = Vector3(0.16 * (1.0 - k_st), 0.28 * (1.0 - k_st), 0.0)
+				torso_euler = Vector3(0.20 * (1.0 - k_st) + 0.06 * rec_st, 0.46 * (1.0 - k_st), 0.0)
+				head_pitch = 0.09 * (1.0 - k_st) * gain
+				jaw_open = clampf(0.40 * (1.0 - k_st), 0.0, 0.72) * gain
+				arm_raise_l = -0.28 * (1.0 - k_st) * gain
+				arm_raise_r = 0.44 * (1.0 - k_st) * gain
+				elbow_flex_l = -0.28 * (1.0 - k_st) * gain
+				elbow_flex_r = -0.20 * (1.0 - k_st) * gain
+				leg_knee_flex = (0.36 * (1.0 - k_st) + 0.16 * rec_st) * gain
+				leg_splay = 0.18 * (1.0 - k_st)
 		"boar_mud_wallow":
 			var roll: float = sin(phi)
 			var shake: float = sin(3.0 * phi)
