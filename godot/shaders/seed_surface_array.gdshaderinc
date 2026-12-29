@@ -123,6 +123,14 @@ uniform float surface_puddle_ssr_specular : hint_range(0.50, 1.0) = 0.94;
 uniform float surface_bank_stratification_strength : hint_range(0.0, 1.0) = 0.85;
 uniform float surface_shore_capillary_height_m : hint_range(0.05, 1.5) = 0.38;
 
+// WP-A1 Ground Spine: config-driven vertical riser & retaining masonry controls (worldgen_tuning.v1.json)
+uniform float ground_riser_normal_y_threshold : hint_range(0.35, 0.80) = 0.55;
+uniform int ground_riser_root_loam_kit : hint_range(0, 23) = 14;
+uniform int ground_riser_strata_kit : hint_range(0, 23) = 1;
+uniform int ground_retaining_masonry_pri_kit : hint_range(0, 23) = 6;
+uniform int ground_retaining_masonry_sec_kit : hint_range(0, 23) = 12;
+uniform int ground_retaining_masonry_trigger_kit : hint_range(0, 23) = 7;
+
 // -----------------------------------------------------------------------------
 // 3. Public Surface Array Evaluation Struct
 // -----------------------------------------------------------------------------
@@ -775,6 +783,29 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		eff_zone = SEED_SA_ZONE_NATURAL;
 	}
 
+	// WP-A1 Ground Spine vertical-riser craft (`wn.y < ground_riser_normal_y_threshold`, config default 0.55):
+	// 1. Global retaining masonry (`pri_k == 7` -> Kit 6 / Kit 12 dressed masonry, no box-bound hacks).
+	// 2. Natural stepped-meadow risers render triplanar root-loam / strata (Kit 1 / Kit 14) instead of
+	//    stretched grass or dark bank-moss stripes.
+	float riser_ny_thresh = clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
+	bool is_vertical_riser = (wn.y < riser_ny_thresh);
+	int raw_pri_kit = int(pri_layer + 0.5);
+	bool is_retaining_masonry_riser = is_vertical_riser && (raw_pri_kit == ground_retaining_masonry_trigger_kit);
+	bool is_natural_meadow_riser = false;
+	if (is_retaining_masonry_riser) {
+		pri_layer = seed_sa_clamp_layer(float(ground_retaining_masonry_pri_kit));
+		sec_layer = seed_sa_clamp_layer(float(ground_retaining_masonry_sec_kit));
+		raw_blend = clamp(max(raw_blend, 0.30) * surface_array_blend_strength, 0.0, 1.0);
+		do_secondary = (raw_blend > 0.005) && (abs(sec_layer - pri_layer) > 0.5);
+		eff_zone = SEED_SA_ZONE_NATURAL;
+	} else if (is_vertical_riser && seed_sa_is_natural_zone(eff_zone) && (raw_pri_kit == SEED_SA_KIT_NATURAL_MEADOW || raw_pri_kit == SEED_SA_KIT_NATURAL_FOREST_DUFF)) {
+		pri_layer = seed_sa_clamp_layer(float(ground_riser_strata_kit));
+		sec_layer = seed_sa_clamp_layer(float(ground_riser_root_loam_kit));
+		raw_blend = clamp(max(raw_blend, 0.28) * surface_array_blend_strength, 0.0, 1.0);
+		do_secondary = (raw_blend > 0.005) && (abs(sec_layer - pri_layer) > 0.5);
+		is_natural_meadow_riser = true;
+	}
+
 	float eff_wet_in = clamp(terrain_wetness, 0.0, 1.0);
 	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(reg_preset);
 	vec3 craft_meadow_lin = vec3(0.11, 0.21, 0.045);
@@ -838,6 +869,10 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		}
 
 		// Height-aware interlocking stone/earth transition preserving exact 0 and 1 endpoints
+		if (is_natural_meadow_riser && int(sec_layer + 0.5) == ground_riser_root_loam_kit) {
+			// Harmonize root-loam companion sample into warm earth/clay loam tone on natural step risers
+			sec_alb = mix(sec_alb * vec3(0.76, 0.72, 0.64), srgb_to_linear(vec3(0.50, 0.41, 0.29)), 0.35);
+		}
 		float h_bias = (sec_ormh.a - pri_ormh.a) * 0.28;
 		float h_blend = smoothstep(-0.20, 0.20, (raw_blend - 0.5) + h_bias);
 		float eff_blend = clamp(mix(raw_blend, h_blend, 0.62 * smoothstep(0.0, 0.12, raw_blend) * (1.0 - smoothstep(0.88, 1.0, raw_blend))), 0.0, 1.0);
@@ -851,14 +886,14 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	// -> darkened capillary wet-bank collar (+0.38m above water, roughness 0.18..0.28).
 	float bank_capillary_collar = 0.0;
 	float strat_str = clamp(surface_bank_stratification_strength, 0.0, 1.0);
-	if (eff_zone == SEED_SA_ZONE_NATURAL && pri_layer <= 5.5 && strat_str > 0.005) {
+	if (eff_zone == SEED_SA_ZONE_NATURAL && !is_retaining_masonry_riser && pri_layer <= 5.5 && strat_str > 0.005) {
 		float bw_coarse = seed_gnd_noise2(world_pos.xz * 0.085 + vec2(11.3, -17.9)) - 0.5;
 		float bw_mid = seed_gnd_noise2(world_pos.xz * 0.24 + vec2(-23.1, 14.7) + vec2(bw_coarse * 1.4, -bw_coarse * 1.2)) - 0.5;
 		float bw_fine = seed_gnd_noise2(world_pos.xz * 0.72 + vec2(7.7, 29.3)) - 0.5;
 		float bank_warp = bw_coarse * 0.58 + bw_mid * 0.30 + bw_fine * 0.12;
 
 		float warped_wet = clamp(eff_wet_in + bank_warp * 0.24 * smoothstep(0.04, 0.24, eff_wet_in), 0.0, 1.0);
-		bool is_step_riser = (wn.y < 0.45);
+		bool is_step_riser = is_vertical_riser;
 		float slope_loam = is_step_riser ? 0.0 : (1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085));
 		float wet_loam = smoothstep(0.14, 0.42, warped_wet) * (1.0 - smoothstep(0.62, 0.90, warped_wet));
 		float loam_w = clamp(max(slope_loam * 0.80, wet_loam * 0.86) * strat_str, 0.0, 0.86);
@@ -909,30 +944,29 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 			comb_wn = normalize(mix(comb_wn, sc_wn, eff_scree));
 		}
 
-		// Stepped micro-voxel vertical riser strata (wn.y < 0.45):
-		// Calibrated sunlit-daylight earth/clay/stone/moss reflectance so BOTH sunlit & shadowed risers
-		// read as rich layered micro-voxel soil with a jagged overhanging green turf lip (never crushed black!).
+		// Stepped micro-voxel vertical riser strata (`wn.y < ground_riser_normal_y_threshold`):
+		// Sunlit triplanar root-loam soil, fine clay strata, and weathered mineral flecks (ZERO dark moss stripes!).
 		if (is_step_riser) {
 			float horiz_c = (abs(wn.x) >= abs(wn.z)) ? world_pos.z : world_pos.x;
 			vec2 rc = floor(vec2(horiz_c, world_pos.y) * 16.0);
 			float rh_v = seed_gnd_hash21(rc + vec2(17.3, -23.7));
 			float rh_s = seed_gnd_hash21(vec2(floor(rc.y * 0.5), 41.9));
 			float q_step = floor(rh_v * 4.0) * 0.3333;
-			vec3 dark_loam = srgb_to_linear(vec3(0.46, 0.37, 0.26));
+			vec3 root_loam = srgb_to_linear(vec3(0.47, 0.38, 0.27));
 			vec3 warm_earth = srgb_to_linear(vec3(0.60, 0.50, 0.36));
 			vec3 strata_stone = srgb_to_linear(vec3(0.56, 0.57, 0.55));
-			vec3 riser_col = mix(dark_loam, warm_earth, rh_s * 0.62 + q_step * 0.38);
-			riser_col = mix(riser_col, strata_stone, smoothstep(0.56, 0.86, rh_v) * 0.46);
-			// Jagged overhanging mossy turf lip along the top ~6.25cm (1 micro-voxel) of each 0.25m step
+			vec3 riser_col = mix(root_loam, warm_earth, rh_s * 0.62 + q_step * 0.38);
+			riser_col = mix(riser_col, strata_stone, smoothstep(0.58, 0.88, rh_v) * 0.44);
+			// Crisp sunlit top-edge bevel catching sky light so risers never band dark across gentle meadows
 			float step_phase = fract(world_pos.y * 4.0);
-			float lip_jit = (seed_gnd_hash21(vec2(rc.x, floor(world_pos.y * 4.0) + 9.1)) - 0.5) * 0.16;
-			float turf_lip = step(0.76 + lip_jit, step_phase) * (1.0 - smoothstep(0.55, 0.88, warped_wet));
-			vec3 lip_moss = srgb_to_linear(vec3(0.30, 0.48, 0.21)) * mix(0.88, 1.14, q_step);
-			riser_col = mix(riser_col * mix(0.86, 1.14, q_step), lip_moss, turf_lip * 0.90);
-			comb_alb = mix(comb_alb, riser_col, 0.84 * strat_str);
+			float lip_jit = (seed_gnd_hash21(vec2(rc.x, floor(world_pos.y * 4.0) + 9.1)) - 0.5) * 0.14;
+			float turf_edge = step(0.84 + lip_jit, step_phase) * (1.0 - smoothstep(0.55, 0.88, warped_wet));
+			vec3 lip_turf = mix(craft_meadow_lin, srgb_to_linear(vec3(0.35, 0.50, 0.22)), 0.45) * mix(0.92, 1.10, q_step);
+			riser_col = mix(riser_col * mix(0.88, 1.12, q_step), lip_turf, turf_edge * 0.65);
+			comb_alb = mix(comb_alb, riser_col, 0.64 * strat_str);
 			float bevel_up = mix(0.24, 0.52, smoothstep(0.58, 0.92, step_phase));
 			vec3 horiz_t = (abs(wn.x) >= abs(wn.z)) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-			comb_wn = normalize(wn + vec3(0.0, bevel_up, 0.0) + horiz_t * ((rh_v - 0.5) * 0.24));
+			comb_wn = normalize(mix(comb_wn, normalize(wn + vec3(0.0, bevel_up, 0.0) + horiz_t * ((rh_v - 0.5) * 0.24)), 0.65));
 			comb_ormh.r = max(comb_ormh.r, mix(0.90, 1.0, step_phase));
 		}
 

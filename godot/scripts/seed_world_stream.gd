@@ -21,6 +21,7 @@ const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const StreetReliefBuilder = preload("res://scripts/v6_street_relief_builder.gd")
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
+const SeedGroundMaterialScript = preload("res://scripts/seed_ground_material.gd")
 const MasterplanLoaderScript = preload("res://scripts/v5_capital_masterplan_loader.gd")
 const StreamingGovernorScript = preload("res://scripts/performance/streaming_governor.gd")
 
@@ -150,12 +151,18 @@ static var _shared_v6_surface_loader: RefCounted = null
 
 
 static func get_shared_v6_surface_loader() -> RefCounted:
+	if _shared_v6_surface_loader != null and bool(_shared_v6_surface_loader.call("is_ready")):
+		return _shared_v6_surface_loader
+	if SurfaceArrayLoaderScript.has_shared_strict():
+		_shared_v6_surface_loader = SurfaceArrayLoaderScript.get_shared_strict()
 	return _shared_v6_surface_loader
 
 
 static func set_shared_v6_surface_loader(loader: RefCounted) -> void:
 	if loader != null and bool(loader.call("is_ready")):
 		_shared_v6_surface_loader = loader
+		if loader is SeedSurfaceArrayLoader:
+			SurfaceArrayLoaderScript.set_shared_strict(loader as SeedSurfaceArrayLoader)
 
 
 static func clear_static_cache() -> void:
@@ -2375,27 +2382,13 @@ func _build_terraced_terrain(
 	terrain_mi.visibility_range_end = 2800.0
 	terrain_mi.visibility_range_end_margin = 48.0
 
-	var cobble_shader_active: bool = false
-	var loaded_shader: Shader = null
-	if ResourceLoader.exists(CAPITAL_COBBLE_SHADER_PATH):
-		var sh_res: Resource = ResourceLoader.load(CAPITAL_COBBLE_SHADER_PATH)
-		if sh_res is Shader:
-			loaded_shader = sh_res as Shader
-	if loaded_shader != null:
-		var smat: ShaderMaterial = ShaderMaterial.new()
-		smat.shader = loaded_shader
-		smat.set_shader_parameter("relief_strength", 1.10)
-		smat.set_shader_parameter("mortar_depth", 0.70)
-		smat.set_shader_parameter("moss_intensity", 0.88)
-		smat.set_shader_parameter("wheel_rut_strength", 0.75)
+	var smat: ShaderMaterial = SeedGroundMaterialScript.street()
+	var cobble_shader_active: bool = smat != null and smat.shader != null
+	if cobble_shader_active:
 		terrain_mi.material_override = smat
 		_terrace_shader_mat = smat
-		cobble_shader_active = true
 	else:
-		var terrain_mat: StandardMaterial3D = StandardMaterial3D.new()
-		terrain_mat.vertex_color_use_as_albedo = true
-		terrain_mat.roughness = 0.88
-		terrain_mi.material_override = terrain_mat
+		push_error("SeedWorldStream._build_terraced_terrain(): SeedGroundMaterial.street() unavailable for CapitalTerraceMesh")
 	_terrain_root.add_child(terrain_mi)
 	_terrain_root.set_meta(GroundContacts.FOOTPRINT_META, vegetation_exclusions)
 	_terrain_root.set_meta("retaining_articulation_audit", _last_retaining_audit)
@@ -6223,35 +6216,15 @@ func _v5_point_in_polygon_xz(p: Vector2, pts: Array[Vector2]) -> bool:
 # ============================================================================
 
 func _ensure_v6_street_relief_material() -> ShaderMaterial:
-	if _v6_street_relief_mat != null:
+	if _v6_street_relief_mat != null and is_instance_valid(_v6_street_relief_mat):
 		return _v6_street_relief_mat
-	var mat := ShaderMaterial.new()
-	if ResourceLoader.exists(V6_TERRAIN_SHADER_PATH):
-		var sh: Shader = ResourceLoader.load(V6_TERRAIN_SHADER_PATH) as Shader
-		if sh != null:
-			mat.shader = sh
-	if _v6_surface_loader == null:
-		if _shared_v6_surface_loader != null and bool(_shared_v6_surface_loader.call("is_ready")):
-			_v6_surface_loader = _shared_v6_surface_loader
-		else:
-			var sl: RefCounted = SurfaceArrayLoaderScript.new()
-			sl.call("load_strict")
-			_v6_surface_loader = sl
-			if bool(sl.call("is_ready")):
-				_shared_v6_surface_loader = sl
+	var mat: ShaderMaterial = SeedGroundMaterialScript.shared()
+	_v6_surface_loader = SeedGroundMaterialScript.get_surface_array_loader()
 	if _v6_surface_loader != null and bool(_v6_surface_loader.call("is_ready")):
-		_v6_surface_loader.call("bind_to_material", mat, true, 2)
-		mat.set_meta("material_source", "real_array")
-	else:
-		mat.set_meta("material_source", "fallback")
-	mat.set_shader_parameter("surface_array_tile_m", 4.0)
-	mat.set_shader_parameter("surface_array_blend_strength", 1.0)
-	mat.set_shader_parameter("surface_array_normal_strength", 1.0)
-	mat.set_shader_parameter("surface_array_lod_start_m", 48.0)
-	mat.set_shader_parameter("surface_array_lod_end_m", 84.0)
-	mat.set_shader_parameter("surface_plaza_use_world_center", false)
-	mat.set_shader_parameter("surface_plaza_polar_blend", 0.0)
-	mat.set_shader_parameter("wetness_global", 0.0)
+		_shared_v6_surface_loader = _v6_surface_loader
+	if mat == null:
+		push_error("SeedWorldStream._ensure_v6_street_relief_material(): SeedGroundMaterial.shared() unavailable")
+		return null
 	_v6_street_relief_mat = mat
 	return mat
 

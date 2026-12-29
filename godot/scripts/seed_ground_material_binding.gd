@@ -28,6 +28,7 @@ extends RefCounted
 const SCHEMA_VERSION: String = "seed_ground_material_binding_v07_v1"
 const SurfaceArrayLoaderScript = preload("res://scripts/seed_surface_array_loader.gd")
 const FacadeBindingScript = preload("res://scripts/v5_facade_material_binding.gd")
+const WorldgenConfigScript = preload("res://scripts/seed_worldgen_config.gd")
 const GROUND_INCLUDE_PATH: String = "res://shaders/seed_ground_material_v07.gdshaderinc"
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
@@ -985,18 +986,88 @@ func get_last_bound_summary() -> Dictionary:
 # ------------------------------------------------------------------------------
 
 ## Lazily loads and caches V5-02's strict 24-layer `surface_binding.v2.json` Texture2DArray.
+## Shares a single process-wide loader instance for the canonical manifest (zero duplicate PNG decodes).
 ## Formal/strict mode forbids silent procedural fallback.
 func ensure_strict_surface_array_loader(
 	manifest_path: String = SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH
 ) -> RefCounted:
 	if _surface_array_loader != null and bool(_surface_array_loader.call("is_ready")) and bool(_surface_array_loader.get("strict_verified")):
 		if manifest_path == SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH:
+			if _surface_array_loader is SeedSurfaceArrayLoader:
+				SurfaceArrayLoaderScript.set_shared_strict(_surface_array_loader as SeedSurfaceArrayLoader)
 			return _surface_array_loader
+	if manifest_path == SurfaceArrayLoaderScript.DEFAULT_MANIFEST_PATH:
+		var shared_loader: SeedSurfaceArrayLoader = SurfaceArrayLoaderScript.get_shared_strict(manifest_path)
+		if shared_loader != null and shared_loader.is_ready() and shared_loader.strict_verified:
+			_surface_array_loader = shared_loader
+		return shared_loader
 	var loader: RefCounted = SurfaceArrayLoaderScript.new()
 	if bool(loader.call("load_or_generate", manifest_path, SurfaceArrayLoaderScript.DEFAULT_RESOLUTION, false)):
 		_surface_array_loader = loader
 		return loader
 	return loader
+
+
+## Applies canonical `worldgen_tuning.v1.json` (`ground` section) riser & macro-sweep tuning uniforms
+## onto `material` whenever declared by its shader (zero hardcoded ceilings).
+static func apply_ground_tuning_uniforms(
+	material: ShaderMaterial,
+	ground_cfg: Dictionary = {}
+) -> void:
+	if material == null or not is_instance_valid(material) or material.shader == null:
+		return
+	var cfg: Dictionary = ground_cfg if not ground_cfg.is_empty() else WorldgenConfigScript.get_section("ground")
+	if cfg.is_empty():
+		return
+	var declared: Dictionary = _collect_shader_uniform_set(material.shader)
+	if declared.has("ground_riser_normal_y_threshold"):
+		material.set_shader_parameter(
+			"ground_riser_normal_y_threshold",
+			clampf(float(cfg.get("vertical_riser_normal_y_threshold", 0.55)), 0.35, 0.80)
+		)
+	if declared.has("ground_macro_sweep_wavelengths_m"):
+		var raw_wl: Variant = cfg.get("macro_sweep_wavelengths_m", [18.0, 29.0, 48.0])
+		if raw_wl is Array and (raw_wl as Array).size() >= 3:
+			var wl_arr: Array = raw_wl as Array
+			material.set_shader_parameter(
+				"ground_macro_sweep_wavelengths_m",
+				Vector3(
+					maxf(float(wl_arr[0]), 6.0),
+					maxf(float(wl_arr[1]), 10.0),
+					maxf(float(wl_arr[2]), 16.0)
+				)
+			)
+	var kit_idx: Dictionary = cfg.get("triplanar_riser_kit_indices", {}) as Dictionary
+	if declared.has("ground_riser_root_loam_kit"):
+		material.set_shader_parameter(
+			"ground_riser_root_loam_kit",
+			clampi(int(kit_idx.get("root_loam", 14)), 0, 23)
+		)
+	if declared.has("ground_riser_strata_kit"):
+		material.set_shader_parameter(
+			"ground_riser_strata_kit",
+			clampi(int(kit_idx.get("bedrock_strata", 1)), 0, 23)
+		)
+	if declared.has("ground_retaining_masonry_pri_kit"):
+		material.set_shader_parameter(
+			"ground_retaining_masonry_pri_kit",
+			clampi(int(kit_idx.get("retaining_masonry_primary", 6)), 0, 23)
+		)
+	if declared.has("ground_retaining_masonry_sec_kit"):
+		material.set_shader_parameter(
+			"ground_retaining_masonry_sec_kit",
+			clampi(int(kit_idx.get("retaining_masonry_secondary", 12)), 0, 23)
+		)
+	if declared.has("ground_retaining_masonry_trigger_kit"):
+		material.set_shader_parameter(
+			"ground_retaining_masonry_trigger_kit",
+			clampi(int(cfg.get("retaining_masonry_priority_kit", 7)), 0, 23)
+		)
+
+
+## Releases shared process-wide texture loader caches at world teardown.
+static func release_shared_caches() -> void:
+	SurfaceArrayLoaderScript.release_shared()
 
 
 ## Lazily loads and caches V5-13's independent 16-layer `facade_binding.v1.json` Texture2DArray.

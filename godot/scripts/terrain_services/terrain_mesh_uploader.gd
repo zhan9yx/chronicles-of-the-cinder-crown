@@ -11,9 +11,12 @@ extends "res://scripts/terrain_services/terrain_service_base.gd"
 ## - TerrainScatterLibrary (terrain_scatter_library.gd) owns all scatter resources.
 
 const FALLBACK = preload("res://scripts/terrain_services/terrain_procedural_fallback.gd")
+const SEED_GROUND_MATERIAL = preload("res://scripts/seed_ground_material.gd")
+const WORLDGEN_CONFIG = preload("res://scripts/seed_worldgen_config.gd")
 
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const CONTACT_DECAL_RECEIVER_LAYER: int = 1 << 14
+const GROUND_RISER_MIN_STEP_M: float = 0.02
 
 var _mesh_root: Node3D = null
 var _uploaded_meta: Dictionary = {}   # tile_key -> Dictionary{lod, triangle_count, edit_revision}
@@ -240,56 +243,40 @@ func _on_shutdown() -> void:
 # ------------------------------------------------------------------------------
 
 static func create_terrain_pbr_material(is_rock_scatter: bool = false) -> Material:
+	if not is_rock_scatter:
+		var shared_mat: ShaderMaterial = SEED_GROUND_MATERIAL.shared()
+		if shared_mat != null:
+			return shared_mat
+		push_error("TerrainMeshUploader.create_terrain_pbr_material(): SeedGroundMaterial.shared() failed (%s)" % TERRAIN_PBR_SHADER_PATH)
+		return null
 	if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
 		var t_shader: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
 		if t_shader != null:
 			var sm: ShaderMaterial = ShaderMaterial.new()
 			sm.shader = t_shader
 			sm.set_shader_parameter("is_horizon_ring", 0.0)
-			sm.set_shader_parameter("voxel_grid_size_m", 0.18 if is_rock_scatter else 0.25)
-			sm.set_shader_parameter("voxel_step_edge_m", 0.50 if is_rock_scatter else 1.0)
-			sm.set_shader_parameter("relief_strength", 1.15 if is_rock_scatter else 1.08)
-			sm.set_shader_parameter("strata_contrast", 0.98 if is_rock_scatter else 0.90)
-			sm.set_shader_parameter("overhang_lip_shadow", 0.52 if is_rock_scatter else 0.76)
-			sm.set_shader_parameter("turf_speckle_strength", 0.70 if is_rock_scatter else 0.92)
+			sm.set_shader_parameter("voxel_grid_size_m", 0.18)
+			sm.set_shader_parameter("voxel_step_edge_m", 0.50)
+			sm.set_shader_parameter("relief_strength", 1.15)
+			sm.set_shader_parameter("strata_contrast", 0.98)
+			sm.set_shader_parameter("overhang_lip_shadow", 0.52)
+			sm.set_shader_parameter("turf_speckle_strength", 0.70)
 			sm.set_shader_parameter("snow_sparkle_strength", 0.88)
 			sm.set_shader_parameter("wet_shore_height_m", 2.2)
 			sm.set_shader_parameter("surface_bank_stratification_strength", 0.85)
 			sm.set_shader_parameter("surface_shore_capillary_height_m", 0.38)
 			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.90
-	fb.metallic = 0.0
-	return fb
+	push_error("TerrainMeshUploader.create_terrain_pbr_material(rock_scatter): missing terrain shader %s" % TERRAIN_PBR_SHADER_PATH)
+	return null
 
 
 static func create_relief_semantic_material() -> Material:
-	if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
-		var sh: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
-		if sh != null:
-			var sm: ShaderMaterial = ShaderMaterial.new()
-			sm.shader = sh
-			sm.set_shader_parameter("is_horizon_ring", 0.0)
-			sm.set_shader_parameter("use_relief_semantic_channels", true)
-			sm.set_shader_parameter("voxel_grid_size_m", 0.25)
-			sm.set_shader_parameter("voxel_step_edge_m", 0.50)
-			sm.set_shader_parameter("relief_strength", 1.08)
-			sm.set_shader_parameter("strata_contrast", 0.90)
-			sm.set_shader_parameter("overhang_lip_shadow", 0.74)
-			sm.set_shader_parameter("semantic_strata_scale_m", 2.6)
-			sm.set_shader_parameter("semantic_fault_warp", 0.85)
-			sm.set_shader_parameter("semantic_moss_strength", 1.0)
-			sm.set_shader_parameter("semantic_contact_ao_strength", 0.78)
-			sm.set_shader_parameter("alpine_snowline_m", 178.0)
-			sm.set_shader_parameter("surface_bank_stratification_strength", 0.85)
-			sm.set_shader_parameter("surface_shore_capillary_height_m", 0.38)
-			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.88
-	fb.metallic = 0.0
-	return fb
+	var shared_mat: ShaderMaterial = SEED_GROUND_MATERIAL.shared()
+	if shared_mat != null:
+		shared_mat.set_shader_parameter("use_relief_semantic_channels", true)
+		return shared_mat
+	push_error("TerrainMeshUploader.create_relief_semantic_material(): SeedGroundMaterial.shared() failed (%s)" % TERRAIN_PBR_SHADER_PATH)
+	return null
 
 
 static func make_tile_mesh_cache_key(
@@ -602,8 +589,9 @@ static func quantize_terrace_height_m(raw_y: float, height_quantum_m: float = 0.
 
 ## Builds a true stepped micro-voxel V2 `ArrayMesh` (full `UV2` + `CUSTOM0/1/2` RGBA_FLOAT
 ## contract for `seed_terrain_triplanar_pbr.gdshader` and V5-03 CPU PBR replay) with crisp
-## quantized horizontal terraces (`0.25m-0.50m`) and real vertical riser walls exposing
-## layered root-loam soil, strata, and river cobbles between steps.
+## quantized horizontal terraces and real vertical riser walls.
+## Frozen as a thin deterministic wrapper over `build_ground_arrays` + `upload_ground_arrays`
+## so existing tests (`headless_water_shore_ground_craft.gd`) stay 100% green.
 static func build_stepped_voxel_v2_terrain_mesh(
 	center_xz: Vector2,
 	half_extent_m: float,
@@ -612,203 +600,47 @@ static func build_stepped_voxel_v2_terrain_mesh(
 	options: Dictionary = {}
 ) -> Dictionary:
 	var cs: float = maxf(cell_size_m, 0.25)
-	var h_quantum: float = clampf(float(options.get("height_quantum_m", 0.25)), 0.0625, 1.0)
+	var default_step: float = resolve_lod_step_m("walk_corridor")
+	var h_quantum: float = clampf(float(options.get("height_quantum_m", default_step)), 0.0625, 2.0)
 	var waterline_y: float = float(options.get("waterline_y_m", -999.0))
 	var nx: int = clampi(int(round((half_extent_m * 2.0) / cs)), 2, 512)
 	var nz: int = nx
 	var origin_x: float = center_xz.x - float(nx) * cs * 0.5
 	var origin_z: float = center_xz.y - float(nz) * cs * 0.5
 
-	# Sample & quantize column heights + slope/wetness metadata with 1-cell border padding
-	var pw: int = nx + 2
-	var ph: int = nz + 2
-	var q_heights := PackedFloat32Array()
-	var raw_heights := PackedFloat32Array()
-	q_heights.resize(pw * ph)
-	raw_heights.resize(pw * ph)
-	for pz: int in range(ph):
-		var wz: float = origin_z + (float(pz - 1) + 0.5) * cs
-		for px: int in range(pw):
-			var wx: float = origin_x + (float(px - 1) + 0.5) * cs
-			var g: Dictionary = sampler.call(wx, wz) as Dictionary
-			var ry: float = float(g.get("height_m", 0.0))
-			var idx_p: int = pz * pw + px
-			raw_heights[idx_p] = ry
-			q_heights[idx_p] = quantize_terrace_height_m(ry, h_quantum)
-
-	# 2-pass morphological isolated-speckle filter: removes stray 1-cell & 2-cell quantization pimples/holes
-	# where >= 3 of 4 cardinal neighbors share a different terrace level, producing crisp sweeping contours!
-	for _fp: int in range(2):
-		var q_clean := q_heights.duplicate()
-		for iz_f: int in range(1, ph - 1):
-			for ix_f: int in range(1, pw - 1):
-				var idx_f: int = iz_f * pw + ix_f
-				var hc: float = q_heights[idx_f]
-				var hw: float = q_heights[idx_f - 1]
-				var he: float = q_heights[idx_f + 1]
-				var hn: float = q_heights[idx_f - pw]
-				var hs: float = q_heights[idx_f + pw]
-				var diff_cnt: int = 0
-				if absf(hc - hw) > 0.04: diff_cnt += 1
-				if absf(hc - he) > 0.04: diff_cnt += 1
-				if absf(hc - hn) > 0.04: diff_cnt += 1
-				if absf(hc - hs) > 0.04: diff_cnt += 1
-				if diff_cnt >= 3:
-					var nb_arr: Array[float] = [hw, he, hn, hs]
-					nb_arr.sort()
-					# If at least 3 neighbors agree (nb_arr[0]==nb_arr[2] or nb_arr[1]==nb_arr[3]), snap to majority!
-					if absf(nb_arr[0] - nb_arr[2]) < 0.04:
-						q_clean[idx_f] = nb_arr[0]
-					elif absf(nb_arr[1] - nb_arr[3]) < 0.04:
-						q_clean[idx_f] = nb_arr[3]
-		q_heights = q_clean
-
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var uv2s := PackedVector2Array()
-	var cols := PackedColorArray()
-	var c0 := PackedFloat32Array()
-	var c1 := PackedFloat32Array()
-	var c2 := PackedFloat32Array()
-	var indices := PackedInt32Array()
-	var riser_quad_count: int = 0
-	var top_quad_count: int = 0
-
-	var push_v2_quad := func(
-		v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3,
-		n: Vector3,
-		uv0: Vector2, uv1: Vector2, uv2_v: Vector2, uv3: Vector2,
-		kit_pair: Vector2,
-		col_top: Color, col_bot: Color,
-		wet: float, slope_n: float, sec_blend: float
-	) -> void:
-		var base: int = verts.size()
-		verts.append(v0); verts.append(v1); verts.append(v2); verts.append(v3)
-		norms.append(n); norms.append(n); norms.append(n); norms.append(n)
-		uvs.append(uv0); uvs.append(uv1); uvs.append(uv2_v); uvs.append(uv3)
-		uv2s.append(kit_pair); uv2s.append(kit_pair); uv2s.append(kit_pair); uv2s.append(kit_pair)
-		cols.append(col_top); cols.append(col_top); cols.append(col_bot); cols.append(col_bot)
-		for _vi: int in range(4):
-			c0.append(0.0); c0.append(wet); c0.append(slope_n); c0.append(0.65)
-			c1.append(1.0 - sec_blend); c1.append(sec_blend); c1.append(0.0); c1.append(0.0)
-			# Pack valid natural zone (0) cleanly in CUSTOM2.z (wetness carried in CUSTOM0.y)
-			c2.append(0.0); c2.append(0.0); c2.append(0.0); c2.append(1.0)
-		indices.append(base); indices.append(base + 1); indices.append(base + 2)
-		indices.append(base); indices.append(base + 2); indices.append(base + 3)
-
+	var heights := PackedFloat32Array()
+	heights.resize(nx * nz)
 	for iz: int in range(nz):
-		var pz: int = iz + 1
-		var z0: float = origin_z + float(iz) * cs
-		var z1: float = z0 + cs
+		var wz: float = origin_z + (float(iz) + 0.5) * cs
 		for ix: int in range(nx):
-			var px: int = ix + 1
-			var x0: float = origin_x + float(ix) * cs
-			var x1: float = x0 + cs
-			var idx_p: int = pz * pw + px
-			var y_top: float = q_heights[idx_p]
-			var h_w: float = q_heights[idx_p - 1]
-			var h_e: float = q_heights[idx_p + 1]
-			var h_n: float = q_heights[idx_p - pw]
-			var h_s: float = q_heights[idx_p + pw]
+			var wx: float = origin_x + (float(ix) + 0.5) * cs
+			var g: Dictionary = sampler.call(wx, wz) as Dictionary
+			heights[iz * nx + ix] = float(g.get("height_m", 0.0))
 
-			var h_above: float = y_top - waterline_y
-			var has_water: bool = waterline_y > -500.0
-			var wet: float = clampf(1.0 - maxf(h_above, 0.0) / 1.15, 0.0, 0.96) if has_water else 0.0
-			var sec_blend: float = clampf(1.0 - maxf(h_above, 0.0) / 1.25, 0.0, 1.0) if has_water else 0.0
-
-			# Subtle ambient crease darkening when nestled beside a higher neighbor terrace step
-			var higher_nb: int = 0
-			if h_w > y_top + 0.04:
-				higher_nb += 1
-			if h_e > y_top + 0.04:
-				higher_nb += 1
-			if h_n > y_top + 0.04:
-				higher_nb += 1
-			if h_s > y_top + 0.04:
-				higher_nb += 1
-			var step_ao: float = clampf(1.0 - float(higher_nb) * 0.032, 0.88, 1.0)
-			var top_col := Color(0.98 * step_ao, 0.97 * step_ao, 0.94 * step_ao, sec_blend)
-			var top_kits := Vector2(0.0, 2.0)
-
-			# Clockwise from above (+Y normal) flat micro-voxel terrace top quad
-			push_v2_quad.call(
-				Vector3(x0, y_top, z0), Vector3(x1, y_top, z0),
-				Vector3(x1, y_top, z1), Vector3(x0, y_top, z1),
-				Vector3.UP,
-				Vector2(x0 * 0.25, z0 * 0.25), Vector2(x1 * 0.25, z0 * 0.25),
-				Vector2(x1 * 0.25, z1 * 0.25), Vector2(x0 * 0.25, z1 * 0.25),
-				top_kits, top_col, top_col, wet, 0.0, sec_blend
-			)
+	var arrays: Array = build_ground_arrays({
+		"heights": heights,
+		"nx": nx,
+		"nz": nz,
+		"cell_m": cs,
+		"origin": Vector2(origin_x, origin_z),
+		"step_m": h_quantum,
+		"pre_quantized": bool(options.get("pre_quantized", false)),
+		"waterline_y_m": waterline_y,
+		"skirt_m": float(options.get("skirt_m", 0.0)),
+	})
+	var am: ArrayMesh = upload_ground_arrays(arrays)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array if arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array else PackedVector3Array()
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	var top_quad_count: int = 0
+	var riser_quad_count: int = 0
+	var q_count: int = verts.size() / 4
+	for qi: int in range(q_count):
+		var n: Vector3 = norms[qi * 4]
+		if n.y >= 0.55:
 			top_quad_count += 1
-
-			# Emit true vertical micro-voxel riser quads exposing layered soil/strata/cobbles
-			# Keep vertex tint clean/bright so shadowed risers never double-darken to black!
-			var riser_kits := Vector2(2.0, 3.0) if (has_water and h_above <= 0.72) else Vector2(1.0, 3.0)
-			var riser_sec: float = clampf(0.24 + (1.0 - clampf(h_above / 1.25, 0.0, 1.0)) * 0.36, 0.20, 0.62) if has_water else 0.24
-			var r_top_col := Color(1.0, 0.99, 0.96, riser_sec)
-			var r_bot_col := Color(0.94, 0.92, 0.88, riser_sec)
-
-			if y_top > h_w + 0.04:
-				push_v2_quad.call(
-					Vector3(x0, y_top, z0), Vector3(x0, y_top, z1),
-					Vector3(x0, h_w, z1), Vector3(x0, h_w, z0),
-					Vector3.LEFT,
-					Vector2(z0 * 0.25, y_top * 0.25), Vector2(z1 * 0.25, y_top * 0.25),
-					Vector2(z1 * 0.25, h_w * 0.25), Vector2(z0 * 0.25, h_w * 0.25),
-					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
-				)
-				riser_quad_count += 1
-			if y_top > h_e + 0.04:
-				push_v2_quad.call(
-					Vector3(x1, y_top, z1), Vector3(x1, y_top, z0),
-					Vector3(x1, h_e, z0), Vector3(x1, h_e, z1),
-					Vector3.RIGHT,
-					Vector2(z1 * 0.25, y_top * 0.25), Vector2(z0 * 0.25, y_top * 0.25),
-					Vector2(z0 * 0.25, h_e * 0.25), Vector2(z1 * 0.25, h_e * 0.25),
-					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
-				)
-				riser_quad_count += 1
-			if y_top > h_n + 0.04:
-				push_v2_quad.call(
-					Vector3(x1, y_top, z0), Vector3(x0, y_top, z0),
-					Vector3(x0, h_n, z0), Vector3(x1, h_n, z0),
-					Vector3.FORWARD,
-					Vector2(x1 * 0.25, y_top * 0.25), Vector2(x0 * 0.25, y_top * 0.25),
-					Vector2(x0 * 0.25, h_n * 0.25), Vector2(x1 * 0.25, h_n * 0.25),
-					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
-				)
-				riser_quad_count += 1
-			if y_top > h_s + 0.04:
-				push_v2_quad.call(
-					Vector3(x0, y_top, z1), Vector3(x1, y_top, z1),
-					Vector3(x1, h_s, z1), Vector3(x0, h_s, z1),
-					Vector3.BACK,
-					Vector2(x0 * 0.25, y_top * 0.25), Vector2(x1 * 0.25, y_top * 0.25),
-					Vector2(x1 * 0.25, h_s * 0.25), Vector2(x0 * 0.25, h_s * 0.25),
-					riser_kits, r_top_col, r_bot_col, wet, 1.0, riser_sec
-				)
-				riser_quad_count += 1
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_CUSTOM0] = c0
-	arrays[Mesh.ARRAY_CUSTOM1] = c1
-	arrays[Mesh.ARRAY_CUSTOM2] = c2
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var custom_flags: int = (
-		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
-		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
-	)
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, custom_flags)
+		else:
+			riser_quad_count += 1
 	return {
 		"ok": true,
 		"mesh": am,
@@ -821,6 +653,46 @@ static func build_stepped_voxel_v2_terrain_mesh(
 	}
 
 
+## Resolves LOD quantization step (meters) from canonical `worldgen_tuning.v1.json` (`ground.lod_step_m`).
+static func resolve_lod_step_m(lod_or_ring: Variant = "near", ground_cfg_override: Dictionary = {}) -> float:
+	var gcfg: Dictionary = ground_cfg_override if not ground_cfg_override.is_empty() else WORLDGEN_CONFIG.get_section("ground")
+	var lod_map: Dictionary = gcfg.get("lod_step_m", {}) as Dictionary
+	var ring_key: String = "near"
+	if lod_or_ring is int:
+		match int(lod_or_ring):
+			0:
+				ring_key = "walk_corridor"
+			1:
+				ring_key = "near"
+			2:
+				ring_key = "mid"
+			_:
+				ring_key = "far"
+	elif lod_or_ring is String or lod_or_ring is StringName:
+		var raw: String = str(lod_or_ring).strip_edges().to_lower()
+		if lod_map.has(raw):
+			ring_key = raw
+		elif raw == "0" or raw == "corridor":
+			ring_key = "walk_corridor"
+		elif raw == "2":
+			ring_key = "mid"
+		elif raw == "3":
+			ring_key = "far"
+		else:
+			ring_key = "near"
+	var fallback_step: float = 0.5
+	match ring_key:
+		"walk_corridor":
+			fallback_step = 0.25
+		"near":
+			fallback_step = 0.5
+		"mid":
+			fallback_step = 1.0
+		"far":
+			fallback_step = 2.0
+	return maxf(float(lod_map.get(ring_key, fallback_step)), 0.0625)
+
+
 ## WP-0 Frozen Contract: pure round-to-nearest stepped elevation quantizer.
 static func visual_height(y: float, step_m: float) -> float:
 	if step_m <= 0.0:
@@ -829,21 +701,678 @@ static func visual_height(y: float, step_m: float) -> float:
 	return floor(y / q + 0.5) * q
 
 
-## WP-0 Frozen Contract (worker-safe): builds V2 ground surface arrays from a
-## pre-sampled height/kit grid request dictionary.
+static func _semantic_weights_for_kit(kit_id: int) -> Vector4:
+	if kit_id == 0:
+		return Vector4(1.0, 0.0, 0.0, 0.0) # natural_meadow -> grass_turf
+	if kit_id == 2 or kit_id == 3 or kit_id == 21:
+		return Vector4(0.0, 1.0, 0.0, 0.0) # scree / rock / gravel -> rock_strata
+	if kit_id == 1 or kit_id == 4 or kit_id == 20 or kit_id == 22 or kit_id == 23:
+		return Vector4(0.0, 0.0, 1.0, 0.0) # soil / forest_duff / track / mulch -> damp_earth_moss
+	return Vector4(0.0, 0.0, 0.0, 1.0) # sand / ashlar / cobble / curb / plaza / quay / stair / bridge -> special
+
+
+static func _resolve_riser_kits(
+	top_kit: int,
+	has_water: bool,
+	y_hi: float,
+	waterline_y: float,
+	has_override: bool,
+	override_pri: int,
+	override_sec: int,
+	root_loam_k: int,
+	strata_k: int,
+	ret_pri_k: int,
+	ret_sec_k: int,
+	ret_trigger_k: int
+) -> int:
+	var pri: int = strata_k
+	var sec: int = root_loam_k
+	if has_override:
+		pri = clampi(override_pri, 0, 23)
+		sec = clampi(override_sec, 0, 23)
+	elif top_kit == ret_trigger_k or (top_kit >= 6 and top_kit <= 19):
+		pri = ret_pri_k
+		sec = ret_sec_k
+	elif has_water and (y_hi - waterline_y) <= 0.72:
+		pri = 2 # natural_scree wet river cobble bank
+		sec = 3 # natural_rock
+	elif top_kit == 2 or top_kit == 3:
+		pri = 3 # natural_rock
+		sec = strata_k
+	else:
+		pri = strata_k
+		sec = root_loam_k
+	return (pri << 8) | sec
+
+
+## WP-A1 Ground Spine (pure, worker-safe): builds greedy-merged stepped V2 ground surface
+## arrays (`UV2` + `CUSTOM0/1/2` RGBA_FLOAT) from a pre-sampled height/kit grid request.
+## Uses 2D greedy coplanar top-quad merging (shared quantized `y` & kit), 1D merged vertical
+## risers across all 4 faces + optional perimeter skirt, `pre_quantized: bool` (never
+## double-quantizes Rust terraced grids), config-driven LOD `step_m`, and pre-sized
+## `Packed*Array` writes with zero per-vertex reallocation.
 ## req: {heights: PackedFloat32Array, nx, nz, cell_m, origin: Vector2,
-##       kits: PackedByteArray, step_m, pre_quantized: bool, mask: PackedByteArray, skirt_m}
+##       kits: PackedByteArray, step_m, lod_ring, pre_quantized: bool,
+##       mask: PackedByteArray, skirt_m, waterline_y_m}
 static func build_ground_arrays(req: Dictionary) -> Array:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	if req.is_empty():
 		return arrays
+
 	var heights: PackedFloat32Array = req.get("heights", PackedFloat32Array()) as PackedFloat32Array
 	var nx: int = int(req.get("nx", 0))
 	var nz: int = int(req.get("nz", 0))
-	if nx <= 0 or nz <= 0 or heights.size() < nx * nz:
+	var total_cells: int = nx * nz
+	if nx <= 0 or nz <= 0 or heights.size() < total_cells:
 		return arrays
-	# Behavior-neutral WP-0 stub; WP-A1 implements greedy coplanar V2 meshing.
+
+	var gcfg: Dictionary = req.get("ground_config", {}) as Dictionary
+	if gcfg.is_empty():
+		gcfg = WORLDGEN_CONFIG.get_section("ground")
+
+	var cell_m: float = maxf(float(req.get("cell_m", float(gcfg.get("default_cell_m", 1.0)))), 0.125)
+	var origin: Vector2 = req.get("origin", Vector2.ZERO) as Vector2
+	var pre_quantized: bool = bool(req.get("pre_quantized", false))
+	var step_m: float = 0.0
+	if req.has("step_m"):
+		step_m = maxf(float(req["step_m"]), 0.0625)
+	elif req.has("lod_ring"):
+		step_m = resolve_lod_step_m(req["lod_ring"], gcfg)
+	elif req.has("lod"):
+		step_m = resolve_lod_step_m(int(req["lod"]), gcfg)
+	else:
+		step_m = resolve_lod_step_m("near", gcfg)
+
+	var skirt_m: float = maxf(
+		float(req["skirt_m"]) if req.has("skirt_m") else float(gcfg.get("default_skirt_m", 1.5)),
+		0.0
+	)
+	var waterline_y: float = float(req.get("waterline_y_m", -999.0))
+	var has_water: bool = waterline_y > -500.0
+	var zone_id: int = clampi(int(req.get("zone_id", 0)), 0, 14)
+	var grade_id: int = maxi(int(req.get("grade_id", 1)), 1)
+	var lith_norm: float = float(clampi(int(req.get("lithology_id", 0)), 0, 7)) / 7.0
+
+	var kit_cfg: Dictionary = gcfg.get("triplanar_riser_kit_indices", {}) as Dictionary
+	var root_loam_k: int = clampi(int(kit_cfg.get("root_loam", 14)), 0, 23)
+	var strata_k: int = clampi(int(kit_cfg.get("bedrock_strata", 1)), 0, 23)
+	var ret_pri_k: int = clampi(int(kit_cfg.get("retaining_masonry_primary", 6)), 0, 23)
+	var ret_sec_k: int = clampi(int(kit_cfg.get("retaining_masonry_secondary", 12)), 0, 23)
+	var ret_trigger_k: int = clampi(int(gcfg.get("retaining_masonry_priority_kit", 7)), 0, 23)
+	var has_riser_override: bool = req.has("riser_kit")
+	var override_riser_pri: int = clampi(int(req.get("riser_kit", strata_k)), 0, 23)
+	var override_riser_sec: int = clampi(int(req.get("riser_sec_kit", root_loam_k)), 0, 23)
+
+	var kits_in: PackedByteArray = req.get("kits", PackedByteArray()) as PackedByteArray
+	var has_kits: bool = kits_in.size() >= total_cells
+	var sec_kits_in: PackedByteArray = req.get("secondary_kits", PackedByteArray()) as PackedByteArray
+	var has_sec_kits: bool = sec_kits_in.size() >= total_cells
+	var sec_blends_in: PackedFloat32Array = req.get("secondary_blends", PackedFloat32Array()) as PackedFloat32Array
+	var has_sec_blends: bool = sec_blends_in.size() >= total_cells
+	var wet_in: PackedFloat32Array = req.get("wetness", PackedFloat32Array()) as PackedFloat32Array
+	var has_wet_in: bool = wet_in.size() >= total_cells
+	var mask_in: PackedByteArray = req.get("mask", PackedByteArray()) as PackedByteArray
+	var has_mask: bool = mask_in.size() >= total_cells
+
+	# Phase 1: Precompute flat per-cell height, kit, wetness, and 64-bit merge signature arrays
+	var active := PackedByteArray()
+	active.resize(total_cells)
+	var y_grid := PackedFloat32Array()
+	y_grid.resize(total_cells)
+	var y_key := PackedInt32Array()
+	y_key.resize(total_cells)
+	var kit_pri := PackedByteArray()
+	kit_pri.resize(total_cells)
+	var kit_sec := PackedByteArray()
+	kit_sec.resize(total_cells)
+	var wet_grid := PackedFloat32Array()
+	wet_grid.resize(total_cells)
+	var wet_q_grid := PackedByteArray()
+	wet_q_grid.resize(total_cells)
+	var sec_blend_grid := PackedFloat32Array()
+	sec_blend_grid.resize(total_cells)
+	var merge_sig := PackedInt64Array()
+	merge_sig.resize(total_cells)
+
+	var active_count: int = 0
+	for i: int in range(total_cells):
+		if has_mask and mask_in[i] == 0:
+			active[i] = 0
+			continue
+		active[i] = 1
+		active_count += 1
+		var raw_y: float = heights[i]
+		var yv: float = raw_y if pre_quantized else visual_height(raw_y, step_m)
+		y_grid[i] = yv
+		var yk: int = int(round(yv * 1000.0))
+		y_key[i] = yk
+
+		var kp: int = clampi(int(kits_in[i]), 0, 23) if has_kits else 0
+		kit_pri[i] = kp
+		var ks: int = clampi(int(sec_kits_in[i]), 0, 23) if has_sec_kits else (2 if (kp == 0 and has_water) else kp)
+		kit_sec[i] = ks
+
+		var wv: float = 0.0
+		if has_wet_in:
+			wv = clampf(wet_in[i], 0.0, 1.0)
+		elif has_water:
+			wv = clampf(1.0 - maxf(yv - waterline_y, 0.0) / 1.15, 0.0, 0.96)
+		wet_grid[i] = wv
+		var wq: int = clampi(int(round(wv * 16.0)), 0, 16)
+		wet_q_grid[i] = wq
+
+		var sb: float = 0.0
+		if has_sec_blends:
+			sb = clampf(sec_blends_in[i], 0.0, 1.0)
+		elif has_water and kp == 0:
+			sb = clampf(1.0 - maxf(yv - waterline_y, 0.0) / 1.25, 0.0, 1.0)
+		sec_blend_grid[i] = sb
+		var bq: int = clampi(int(round(sb * 16.0)), 0, 16)
+
+		merge_sig[i] = (yk << 20) | (kp << 15) | (ks << 10) | (wq << 5) | bq
+
+	if active_count == 0:
+		return arrays
+
+	# Phase 2: 2D Greedy Coplanar Top-Quad Merging (shared quantized y, kit pair, wetness & blend)
+	var visited := PackedByteArray()
+	visited.resize(total_cells)
+	var top_quads := PackedInt32Array()
+	top_quads.resize(active_count * 5)
+	var top_count: int = 0
+
+	for iz: int in range(nz):
+		var row_off: int = iz * nx
+		for ix: int in range(nx):
+			var idx: int = row_off + ix
+			if active[idx] == 0 or visited[idx] != 0:
+				continue
+			var sig: int = merge_sig[idx]
+			var w: int = 1
+			while ix + w < nx:
+				var nidx: int = idx + w
+				if active[nidx] == 0 or visited[nidx] != 0 or merge_sig[nidx] != sig:
+					break
+				w += 1
+			var h: int = 1
+			while iz + h < nz:
+				var next_row: int = (iz + h) * nx + ix
+				var row_ok: bool = true
+				for kx: int in range(w):
+					var cidx: int = next_row + kx
+					if active[cidx] == 0 or visited[cidx] != 0 or merge_sig[cidx] != sig:
+						row_ok = false
+						break
+				if not row_ok:
+					break
+				h += 1
+			for kz: int in range(h):
+				var vrow: int = (iz + kz) * nx + ix
+				for kx: int in range(w):
+					visited[vrow + kx] = 1
+			var toff: int = top_count * 5
+			top_quads[toff] = ix
+			top_quads[toff + 1] = iz
+			top_quads[toff + 2] = w
+			top_quads[toff + 3] = h
+			top_quads[toff + 4] = idx
+			top_count += 1
+
+	# Phase 3: 1D Merged Vertical Risers across all 4 cardinal directions (-X, +X, -Z, +Z)
+	var max_risers: int = active_count * 4
+	var riser_i := PackedInt32Array()
+	riser_i.resize(max_risers * 6) # [dir, fixed_idx, span_start, span_len, rep_idx, kits_packed]
+	var riser_y := PackedFloat32Array()
+	riser_y.resize(max_risers * 2) # [y_hi, y_lo]
+	var riser_count: int = 0
+
+	# West (dir=0) and East (dir=1): scan columns ix, merge runs along iz
+	for dir_x: int in range(2):
+		var nb_dx: int = -1 if dir_x == 0 else 1
+		for ix: int in range(nx):
+			var nb_ix: int = ix + nb_dx
+			var nb_in_bounds: bool = nb_ix >= 0 and nb_ix < nx
+			var run_open: bool = false
+			var run_start: int = 0
+			var run_len: int = 0
+			var run_y_hi_k: int = 0
+			var run_y_lo_k: int = 0
+			var run_y_hi: float = 0.0
+			var run_y_lo: float = 0.0
+			var run_kits: int = 0
+			var run_wq: int = 0
+			var run_rep: int = 0
+
+			for iz: int in range(nz):
+				var idx: int = iz * nx + ix
+				var emits: bool = false
+				var y_hi: float = 0.0
+				var y_lo: float = 0.0
+				var y_hi_k: int = 0
+				var y_lo_k: int = 0
+				var r_kits: int = 0
+				var wq: int = 0
+				if active[idx] != 0:
+					y_hi = y_grid[idx]
+					var has_nb: bool = nb_in_bounds and active[iz * nx + nb_ix] != 0
+					if has_nb:
+						y_lo = y_grid[iz * nx + nb_ix]
+						if y_hi > y_lo + GROUND_RISER_MIN_STEP_M:
+							emits = true
+					elif skirt_m > GROUND_RISER_MIN_STEP_M:
+						y_lo = y_hi - skirt_m
+						emits = true
+					if emits:
+						y_hi_k = y_key[idx]
+						y_lo_k = int(round(y_lo * 1000.0))
+						wq = int(wet_q_grid[idx])
+						r_kits = _resolve_riser_kits(
+							int(kit_pri[idx]), has_water, y_hi, waterline_y,
+							has_riser_override, override_riser_pri, override_riser_sec,
+							root_loam_k, strata_k, ret_pri_k, ret_sec_k, ret_trigger_k
+						)
+
+				if emits:
+					if run_open and y_hi_k == run_y_hi_k and y_lo_k == run_y_lo_k and r_kits == run_kits and wq == run_wq:
+						run_len += 1
+					else:
+						if run_open:
+							var roff: int = riser_count * 6
+							riser_i[roff] = dir_x
+							riser_i[roff + 1] = ix
+							riser_i[roff + 2] = run_start
+							riser_i[roff + 3] = run_len
+							riser_i[roff + 4] = run_rep
+							riser_i[roff + 5] = run_kits
+							var ryoff: int = riser_count * 2
+							riser_y[ryoff] = run_y_hi
+							riser_y[ryoff + 1] = run_y_lo
+							riser_count += 1
+						run_open = true
+						run_start = iz
+						run_len = 1
+						run_y_hi_k = y_hi_k
+						run_y_lo_k = y_lo_k
+						run_y_hi = y_hi
+						run_y_lo = y_lo
+						run_kits = r_kits
+						run_wq = wq
+						run_rep = idx
+				elif run_open:
+					var roff2: int = riser_count * 6
+					riser_i[roff2] = dir_x
+					riser_i[roff2 + 1] = ix
+					riser_i[roff2 + 2] = run_start
+					riser_i[roff2 + 3] = run_len
+					riser_i[roff2 + 4] = run_rep
+					riser_i[roff2 + 5] = run_kits
+					var ryoff2: int = riser_count * 2
+					riser_y[ryoff2] = run_y_hi
+					riser_y[ryoff2 + 1] = run_y_lo
+					riser_count += 1
+					run_open = false
+
+			if run_open:
+				var roff3: int = riser_count * 6
+				riser_i[roff3] = dir_x
+				riser_i[roff3 + 1] = ix
+				riser_i[roff3 + 2] = run_start
+				riser_i[roff3 + 3] = run_len
+				riser_i[roff3 + 4] = run_rep
+				riser_i[roff3 + 5] = run_kits
+				var ryoff3: int = riser_count * 2
+				riser_y[ryoff3] = run_y_hi
+				riser_y[ryoff3 + 1] = run_y_lo
+				riser_count += 1
+
+	# North (dir=2) and South (dir=3): scan rows iz, merge runs along ix
+	for dir_z_off: int in range(2):
+		var dir_z: int = 2 + dir_z_off
+		var nb_dz: int = -1 if dir_z_off == 0 else 1
+		for iz: int in range(nz):
+			var nb_iz: int = iz + nb_dz
+			var nb_in_bounds: bool = nb_iz >= 0 and nb_iz < nz
+			var run_open: bool = false
+			var run_start: int = 0
+			var run_len: int = 0
+			var run_y_hi_k: int = 0
+			var run_y_lo_k: int = 0
+			var run_y_hi: float = 0.0
+			var run_y_lo: float = 0.0
+			var run_kits: int = 0
+			var run_wq: int = 0
+			var run_rep: int = 0
+
+			for ix: int in range(nx):
+				var idx: int = iz * nx + ix
+				var emits: bool = false
+				var y_hi: float = 0.0
+				var y_lo: float = 0.0
+				var y_hi_k: int = 0
+				var y_lo_k: int = 0
+				var r_kits: int = 0
+				var wq: int = 0
+				if active[idx] != 0:
+					y_hi = y_grid[idx]
+					var has_nb: bool = nb_in_bounds and active[nb_iz * nx + ix] != 0
+					if has_nb:
+						y_lo = y_grid[nb_iz * nx + ix]
+						if y_hi > y_lo + GROUND_RISER_MIN_STEP_M:
+							emits = true
+					elif skirt_m > GROUND_RISER_MIN_STEP_M:
+						y_lo = y_hi - skirt_m
+						emits = true
+					if emits:
+						y_hi_k = y_key[idx]
+						y_lo_k = int(round(y_lo * 1000.0))
+						wq = int(wet_q_grid[idx])
+						r_kits = _resolve_riser_kits(
+							int(kit_pri[idx]), has_water, y_hi, waterline_y,
+							has_riser_override, override_riser_pri, override_riser_sec,
+							root_loam_k, strata_k, ret_pri_k, ret_sec_k, ret_trigger_k
+						)
+
+				if emits:
+					if run_open and y_hi_k == run_y_hi_k and y_lo_k == run_y_lo_k and r_kits == run_kits and wq == run_wq:
+						run_len += 1
+					else:
+						if run_open:
+							var roff: int = riser_count * 6
+							riser_i[roff] = dir_z
+							riser_i[roff + 1] = iz
+							riser_i[roff + 2] = run_start
+							riser_i[roff + 3] = run_len
+							riser_i[roff + 4] = run_rep
+							riser_i[roff + 5] = run_kits
+							var ryoff: int = riser_count * 2
+							riser_y[ryoff] = run_y_hi
+							riser_y[ryoff + 1] = run_y_lo
+							riser_count += 1
+						run_open = true
+						run_start = ix
+						run_len = 1
+						run_y_hi_k = y_hi_k
+						run_y_lo_k = y_lo_k
+						run_y_hi = y_hi
+						run_y_lo = y_lo
+						run_kits = r_kits
+						run_wq = wq
+						run_rep = idx
+				elif run_open:
+					var roff2: int = riser_count * 6
+					riser_i[roff2] = dir_z
+					riser_i[roff2 + 1] = iz
+					riser_i[roff2 + 2] = run_start
+					riser_i[roff2 + 3] = run_len
+					riser_i[roff2 + 4] = run_rep
+					riser_i[roff2 + 5] = run_kits
+					var ryoff2: int = riser_count * 2
+					riser_y[ryoff2] = run_y_hi
+					riser_y[ryoff2 + 1] = run_y_lo
+					riser_count += 1
+					run_open = false
+
+			if run_open:
+				var roff3: int = riser_count * 6
+				riser_i[roff3] = dir_z
+				riser_i[roff3 + 1] = iz
+				riser_i[roff3 + 2] = run_start
+				riser_i[roff3 + 3] = run_len
+				riser_i[roff3 + 4] = run_rep
+				riser_i[roff3 + 5] = run_kits
+				var ryoff3: int = riser_count * 2
+				riser_y[ryoff3] = run_y_hi
+				riser_y[ryoff3 + 1] = run_y_lo
+				riser_count += 1
+
+	# Phase 4: Pre-size ALL output Packed*Arrays ONCE (zero .append() reallocations!)
+	var total_quads: int = top_count + riser_count
+	if total_quads <= 0:
+		return arrays
+	var total_verts: int = total_quads * 4
+	var total_indices: int = total_quads * 6
+
+	var verts := PackedVector3Array()
+	verts.resize(total_verts)
+	var norms := PackedVector3Array()
+	norms.resize(total_verts)
+	var uvs := PackedVector2Array()
+	uvs.resize(total_verts)
+	var uv2s := PackedVector2Array()
+	uv2s.resize(total_verts)
+	var cols := PackedColorArray()
+	cols.resize(total_verts)
+	var c0 := PackedFloat32Array()
+	c0.resize(total_verts * 4)
+	var c1 := PackedFloat32Array()
+	c1.resize(total_verts * 4)
+	var c2 := PackedFloat32Array()
+	c2.resize(total_verts * 4)
+	var indices := PackedInt32Array()
+	indices.resize(total_indices)
+
+	var v_cursor: int = 0
+	var i_cursor: int = 0
+	var zone_f: float = float(zone_id)
+	var grade_f: float = float(grade_id)
+
+	# Emit greedy-merged coplanar top quads
+	for qi: int in range(top_count):
+		var toff: int = qi * 5
+		var qx: int = top_quads[toff]
+		var qz: int = top_quads[toff + 1]
+		var qw: int = top_quads[toff + 2]
+		var qh: int = top_quads[toff + 3]
+		var rep: int = top_quads[toff + 4]
+
+		var x0: float = origin.x + float(qx) * cell_m
+		var x1: float = origin.x + float(qx + qw) * cell_m
+		var z0: float = origin.y + float(qz) * cell_m
+		var z1: float = origin.y + float(qz + qh) * cell_m
+		var yt: float = y_grid[rep]
+		var kp: int = int(kit_pri[rep])
+		var ks: int = int(kit_sec[rep])
+		var wet: float = wet_grid[rep]
+		var sb: float = sec_blend_grid[rep]
+		var kit_pair := Vector2(float(kp), float(ks))
+		var tcol := Color(0.98, 0.97, 0.94, sb)
+		var sem_w: Vector4 = _semantic_weights_for_kit(kp)
+
+		verts[v_cursor] = Vector3(x0, yt, z0)
+		verts[v_cursor + 1] = Vector3(x1, yt, z0)
+		verts[v_cursor + 2] = Vector3(x1, yt, z1)
+		verts[v_cursor + 3] = Vector3(x0, yt, z1)
+
+		norms[v_cursor] = Vector3.UP
+		norms[v_cursor + 1] = Vector3.UP
+		norms[v_cursor + 2] = Vector3.UP
+		norms[v_cursor + 3] = Vector3.UP
+
+		uvs[v_cursor] = Vector2(x0 * 0.25, z0 * 0.25)
+		uvs[v_cursor + 1] = Vector2(x1 * 0.25, z0 * 0.25)
+		uvs[v_cursor + 2] = Vector2(x1 * 0.25, z1 * 0.25)
+		uvs[v_cursor + 3] = Vector2(x0 * 0.25, z1 * 0.25)
+
+		uv2s[v_cursor] = kit_pair
+		uv2s[v_cursor + 1] = kit_pair
+		uv2s[v_cursor + 2] = kit_pair
+		uv2s[v_cursor + 3] = kit_pair
+
+		cols[v_cursor] = tcol
+		cols[v_cursor + 1] = tcol
+		cols[v_cursor + 2] = tcol
+		cols[v_cursor + 3] = tcol
+
+		var c_base: int = v_cursor * 4
+		for vi: int in range(4):
+			var co: int = c_base + vi * 4
+			c0[co] = lith_norm
+			c0[co + 1] = wet
+			c0[co + 2] = 0.0
+			c0[co + 3] = 0.65
+			c1[co] = sem_w.x
+			c1[co + 1] = sem_w.y
+			c1[co + 2] = sem_w.z
+			c1[co + 3] = sem_w.w
+			c2[co] = 0.0
+			c2[co + 1] = 0.0
+			c2[co + 2] = zone_f
+			c2[co + 3] = grade_f
+
+		indices[i_cursor] = v_cursor
+		indices[i_cursor + 1] = v_cursor + 1
+		indices[i_cursor + 2] = v_cursor + 2
+		indices[i_cursor + 3] = v_cursor
+		indices[i_cursor + 4] = v_cursor + 2
+		indices[i_cursor + 5] = v_cursor + 3
+		v_cursor += 4
+		i_cursor += 6
+
+	# Emit 1D merged vertical risers
+	for ri: int in range(riser_count):
+		var roff: int = ri * 6
+		var rdir: int = riser_i[roff]
+		var fixed_idx: int = riser_i[roff + 1]
+		var span_start: int = riser_i[roff + 2]
+		var span_len: int = riser_i[roff + 3]
+		var rep: int = riser_i[roff + 4]
+		var kits_p: int = riser_i[roff + 5]
+		var ryoff: int = ri * 2
+		var y_hi: float = riser_y[ryoff]
+		var y_lo: float = riser_y[ryoff + 1]
+
+		var r_pri: int = (kits_p >> 8) & 0xFF
+		var r_sec: int = kits_p & 0xFF
+		var wet: float = wet_grid[rep]
+		var r_blend: float = clampf(0.28 + wet * 0.24, 0.24, 0.60)
+		var kit_pair := Vector2(float(r_pri), float(r_sec))
+		var r_top_col := Color(1.0, 0.99, 0.96, r_blend)
+		var r_bot_col := Color(0.94, 0.92, 0.88, r_blend)
+		var sem_w: Vector4 = _semantic_weights_for_kit(r_pri)
+
+		var v0: Vector3
+		var v1: Vector3
+		var v2: Vector3
+		var v3: Vector3
+		var n: Vector3
+		var uv0: Vector2
+		var uv1: Vector2
+		var uv2_v: Vector2
+		var uv3: Vector2
+
+		if rdir == 0: # West (-X)
+			var fx: float = origin.x + float(fixed_idx) * cell_m
+			var za: float = origin.y + float(span_start) * cell_m
+			var zb: float = origin.y + float(span_start + span_len) * cell_m
+			v0 = Vector3(fx, y_hi, za)
+			v1 = Vector3(fx, y_hi, zb)
+			v2 = Vector3(fx, y_lo, zb)
+			v3 = Vector3(fx, y_lo, za)
+			n = Vector3.LEFT
+			uv0 = Vector2(za * 0.25, y_hi * 0.25)
+			uv1 = Vector2(zb * 0.25, y_hi * 0.25)
+			uv2_v = Vector2(zb * 0.25, y_lo * 0.25)
+			uv3 = Vector2(za * 0.25, y_lo * 0.25)
+		elif rdir == 1: # East (+X)
+			var fx: float = origin.x + float(fixed_idx + 1) * cell_m
+			var za: float = origin.y + float(span_start) * cell_m
+			var zb: float = origin.y + float(span_start + span_len) * cell_m
+			v0 = Vector3(fx, y_hi, zb)
+			v1 = Vector3(fx, y_hi, za)
+			v2 = Vector3(fx, y_lo, za)
+			v3 = Vector3(fx, y_lo, zb)
+			n = Vector3.RIGHT
+			uv0 = Vector2(zb * 0.25, y_hi * 0.25)
+			uv1 = Vector2(za * 0.25, y_hi * 0.25)
+			uv2_v = Vector2(za * 0.25, y_lo * 0.25)
+			uv3 = Vector2(zb * 0.25, y_lo * 0.25)
+		elif rdir == 2: # North (-Z)
+			var fz: float = origin.y + float(fixed_idx) * cell_m
+			var xa: float = origin.x + float(span_start) * cell_m
+			var xb: float = origin.x + float(span_start + span_len) * cell_m
+			v0 = Vector3(xb, y_hi, fz)
+			v1 = Vector3(xa, y_hi, fz)
+			v2 = Vector3(xa, y_lo, fz)
+			v3 = Vector3(xb, y_lo, fz)
+			n = Vector3.FORWARD
+			uv0 = Vector2(xb * 0.25, y_hi * 0.25)
+			uv1 = Vector2(xa * 0.25, y_hi * 0.25)
+			uv2_v = Vector2(xa * 0.25, y_lo * 0.25)
+			uv3 = Vector2(xb * 0.25, y_lo * 0.25)
+		else: # South (+Z)
+			var fz: float = origin.y + float(fixed_idx + 1) * cell_m
+			var xa: float = origin.x + float(span_start) * cell_m
+			var xb: float = origin.x + float(span_start + span_len) * cell_m
+			v0 = Vector3(xa, y_hi, fz)
+			v1 = Vector3(xb, y_hi, fz)
+			v2 = Vector3(xb, y_lo, fz)
+			v3 = Vector3(xa, y_lo, fz)
+			n = Vector3.BACK
+			uv0 = Vector2(xa * 0.25, y_hi * 0.25)
+			uv1 = Vector2(xb * 0.25, y_hi * 0.25)
+			uv2_v = Vector2(xb * 0.25, y_lo * 0.25)
+			uv3 = Vector2(xa * 0.25, y_lo * 0.25)
+
+		verts[v_cursor] = v0
+		verts[v_cursor + 1] = v1
+		verts[v_cursor + 2] = v2
+		verts[v_cursor + 3] = v3
+
+		norms[v_cursor] = n
+		norms[v_cursor + 1] = n
+		norms[v_cursor + 2] = n
+		norms[v_cursor + 3] = n
+
+		uvs[v_cursor] = uv0
+		uvs[v_cursor + 1] = uv1
+		uvs[v_cursor + 2] = uv2_v
+		uvs[v_cursor + 3] = uv3
+
+		uv2s[v_cursor] = kit_pair
+		uv2s[v_cursor + 1] = kit_pair
+		uv2s[v_cursor + 2] = kit_pair
+		uv2s[v_cursor + 3] = kit_pair
+
+		cols[v_cursor] = r_top_col
+		cols[v_cursor + 1] = r_top_col
+		cols[v_cursor + 2] = r_bot_col
+		cols[v_cursor + 3] = r_bot_col
+
+		var c_base: int = v_cursor * 4
+		for vi: int in range(4):
+			var co: int = c_base + vi * 4
+			c0[co] = lith_norm
+			c0[co + 1] = wet
+			c0[co + 2] = 1.0
+			c0[co + 3] = 0.55
+			c1[co] = sem_w.x
+			c1[co + 1] = sem_w.y
+			c1[co + 2] = sem_w.z
+			c1[co + 3] = sem_w.w
+			c2[co] = 0.0
+			c2[co + 1] = 0.0
+			c2[co + 2] = zone_f
+			c2[co + 3] = grade_f
+
+		indices[i_cursor] = v_cursor
+		indices[i_cursor + 1] = v_cursor + 1
+		indices[i_cursor + 2] = v_cursor + 2
+		indices[i_cursor + 3] = v_cursor
+		indices[i_cursor + 4] = v_cursor + 2
+		indices[i_cursor + 5] = v_cursor + 3
+		v_cursor += 4
+		i_cursor += 6
+
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_CUSTOM0] = c0
+	arrays[Mesh.ARRAY_CUSTOM1] = c1
+	arrays[Mesh.ARRAY_CUSTOM2] = c2
+	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays
 
 

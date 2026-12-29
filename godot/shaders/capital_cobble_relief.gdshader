@@ -69,6 +69,8 @@ varying vec4 v_vert_color;
 varying vec2 v_tag_uv;
 varying vec4 v_custom0;
 varying vec2 v_road_sd;
+varying float v_custom2_z_raw;
+varying float v_custom2_w_raw;
 varying flat int v_surface_zone_id;
 varying flat int v_road_grade_id;
 varying flat vec2 v_kit_layers;
@@ -348,6 +350,8 @@ void vertex() {
 	v_tag_uv = UV;
 	v_custom0 = CUSTOM0;
 	v_road_sd = CUSTOM2.xy;
+	v_custom2_z_raw = CUSTOM2.z;
+	v_custom2_w_raw = CUSTOM2.w;
 	v_surface_zone_id = int(floor(CUSTOM2.z + 0.5));
 	v_road_grade_id = int(floor(CUSTOM2.w + 0.5));
 	v_kit_layers = UV2;
@@ -374,7 +378,7 @@ void fragment() {
 
 	int mat_id = resolve_district_mat_id(v_world_pos, v_tag_uv);
 	float role = clamp(v_tag_uv.y, 0.0, 1.0);
-	bool is_top_surface = wn.y >= 0.55;
+	bool is_top_surface = wn.y >= clamp(ground_riser_normal_y_threshold, 0.35, 0.80);
 
 	// Convert sRGB vertex color strictly to linear space (fixing washed-out chalky stone bug!)
 	vec3 base_albedo = srgb_vertex_to_linear(v_vert_color.rgb, vec3(0.50, 0.47, 0.43));
@@ -501,6 +505,10 @@ void fragment() {
 		clearcoat_rough = fa_res.clearcoat_roughness;
 		surface_array_done = true;
 	} else if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
+		bool has_v2_attribs = (dot(v_kit_layers, v_kit_layers) > 0.001)
+			|| (dot(v_road_sd, v_road_sd) > 1e-6)
+			|| (abs(v_custom2_z_raw) > 0.001)
+			|| (abs(v_custom2_w_raw) > 0.001);
 		float eff_waterline_sa = max(waterline_height_m, v07_ground_waterline_y_m);
 		bool is_quay_sa = (v_surface_zone_id == SEED_SA_ZONE_QUAY || mat_id == 1 || mat_id == 8);
 		bool is_gutter_sa = (v_surface_zone_id == SEED_SA_ZONE_GUTTER);
@@ -510,15 +518,34 @@ void fragment() {
 		float v_wet_sa = clamp(v_custom0.y, 0.0, 1.0);
 		float local_wet_sa = clamp(max(v_wet_sa, shore_wet_sa * 0.78), 0.0, 1.0);
 		float eff_global_wet_sa = clamp(max(wetness_global, max(shore_wet_sa * 0.55, night_dew_sa * 0.24 * v_wet_sa)), 0.0, 1.0);
+		vec2 sa_kits_c = v_kit_layers;
+		int sa_zone_c = v_surface_zone_id;
+		int sa_grade_c = v_road_grade_id;
+		vec4 sa_col_c = v_vert_color;
+		if (!has_v2_attribs) {
+			// Legacy V1 CapitalTerraceMesh rendered via shared V2 street material: map district/role & retaining risers
+			int cap_kit = seed_sa_map_capital_v1_kit(mat_id, role);
+			int cap_sec = cap_kit;
+			float cap_blend = 0.0;
+			if (!is_top_surface && mat_id != 10 && mat_id != 7) {
+				cap_kit = (mat_id == 9 || role >= 0.45) ? ground_retaining_masonry_sec_kit : ground_retaining_masonry_pri_kit;
+				cap_sec = ground_retaining_masonry_sec_kit;
+				cap_blend = 0.28;
+			}
+			sa_kits_c = vec2(float(cap_kit), float(cap_sec));
+			sa_zone_c = (mat_id == 6 && is_top_surface) ? SEED_SA_ZONE_PLAZA : SEED_SA_ZONE_NATURAL;
+			sa_grade_c = 0;
+			sa_col_c = vec4(1.0, 1.0, 1.0, cap_blend);
+		}
 		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
 			v_world_pos,
 			wn,
 			cam_dist,
-			v_road_sd,
-			v_surface_zone_id,
-			v_road_grade_id,
-			v_kit_layers,
-			v_vert_color,
+			has_v2_attribs ? v_road_sd : vec2(0.0),
+			sa_zone_c,
+			sa_grade_c,
+			sa_kits_c,
+			sa_col_c,
 			local_wet_sa,
 			eff_global_wet_sa,
 			geo_macro,
