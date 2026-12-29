@@ -1237,8 +1237,11 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 		"v07_prop_dresser_wilderness":
 			var m_pd: Dictionary = start_boot_phase()
 			streaming.init_v07_prop_dresser_and_wilderness()
-			if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-				w._hydrator.call("trim_lru_to", 48)
+			if w._hydrator != null:
+				if w._hydrator.has_method("set_quality_tier"):
+					w._hydrator.call("set_quality_tier", w._quality_tier)
+				if w._hydrator.has_method("trim_lru_to"):
+					w._hydrator.call("trim_lru_to", 48)
 			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 		"wire_wave1_subsystems":
 			var m_w1: Dictionary = start_boot_phase()
@@ -1317,8 +1320,11 @@ func _finalize_converged_boot() -> void:
 		w.call("_sync_live_visual_focus_from_player", true)
 		if w._v7_style_preset_code != w.V07_DEFAULT_STYLE_PRESET:
 			w.call("apply_visual_style_preset", w._v7_style_preset_code)
-	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-		w._hydrator.call("trim_lru_to", 48, true)
+	if w._hydrator != null:
+		if w._hydrator.has_method("set_quality_tier"):
+			w._hydrator.call("set_quality_tier", w._quality_tier)
+		if w._hydrator.has_method("trim_lru_to"):
+			w._hydrator.call("trim_lru_to", 48, true)
 	w.call("_refresh_hud_panels")
 
 
@@ -1349,6 +1355,12 @@ func init_world_and_ecology() -> void:
 					w._hydrator.call("set_production_strict_character_assets", true)
 				if w._hydrator.has_method("set_quality_tier"):
 					w._hydrator.call("set_quality_tier", w._quality_tier)
+				# Avoid mid-boot LRU byte-cap thrashing across repeated capital placements
+				# (prevents duplicate GLB/PNG decodes for already-mounted assets; exact
+				# quality-tier VRAM budget is restored at post-boot trim_lru_to(48)).
+				if w._hydrator.has_method("set_lru_vram_budget_mb") and w._hydrator.has_method("get_lru_vram_budget_bytes"):
+					var tier_vram_mb: float = float(w._hydrator.call("get_lru_vram_budget_bytes")) / 1048576.0
+					w._hydrator.call("set_lru_vram_budget_mb", maxf(2400.0, tier_vram_mb))
 	end_boot_phase("1a_hydrator_init", m_hyd)
 
 	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry (deferred in progressive boot)
@@ -1403,8 +1415,11 @@ func init_world_and_ecology() -> void:
 	end_boot_phase("3d_v02_micro_landscape", m_ml)
 	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
-	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-		w._hydrator.call("trim_lru_to", 48)
+	if w._hydrator != null:
+		if w._hydrator.has_method("set_quality_tier"):
+			w._hydrator.call("set_quality_tier", w._quality_tier)
+		if w._hydrator.has_method("trim_lru_to"):
+			w._hydrator.call("trim_lru_to", 48)
 	end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 	if is_instance_valid(w._native_visibility):
 		w._native_visibility.bind(w.world_stream_root, w.player)
