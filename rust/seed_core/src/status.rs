@@ -1,10 +1,15 @@
-//! Universal status and buff system supporting arbitrary targets, per-source
-//! serial updates/stacking/replace-stronger/independent expiry, idempotent tick
-//! watermarks across snapshot restore, tag-based elemental interactions,
-//! periodic tick effects, and read-only chemistry status proposals.
+//! Universal status, buff, continuous physical thermal (`ΔT`), elemental chemistry
+//! reaction, polymorphic channel routing, and equipment durability spine.
+//!
+//! Supports arbitrary targets, per-source serial updates/stacking/replace-stronger/
+//! independent expiry, idempotent tick watermarks across snapshot restore, tag-based
+//! elemental interactions, periodic tick effects, Newton exponential thermal decay,
+//! 23+ composable status effects (plus legacy aliases), deterministic chemistry
+//! reactions, polymorphic `(Entity × Channel)` resolution, and `durability_01`.
 
 use crate::chemistry::{ChemistryEvent, ElementState};
 use crate::entity::{EntityId, TargetRef};
+use crate::surface_state::{MAX_TEMP_C, MIN_TEMP_C};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
@@ -72,8 +77,8 @@ pub struct StatusInstance {
     pub source_key: Option<String>,
 }
 
-/// Pure status application proposal produced by legacy `chemistry` without
-/// directly mutating `StatusStore`.
+/// Pure status application proposal produced by chemistry or channel routing
+/// without directly mutating `StatusStore`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StatusProposal {
     pub target: TargetRef,
@@ -114,6 +119,514 @@ pub struct StatusTickOutput {
     pub expired: bool,
 }
 
+/// High-level host archetype used for polymorphic channel and VFX routing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum HostArchetype {
+    #[default]
+    LivingActor,
+    FoodItem,
+    HearthProp,
+    WoodProp,
+    MetalEquipment,
+    LiquidHazard,
+    Garment,
+    Shield,
+}
+
+/// Material class paired with `HostArchetype` for context-aware thermal and VFX rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum MatterClass {
+    #[default]
+    OrganicFlesh,
+    CulinaryFood,
+    Liquid,
+    WoodFuel,
+    Metal,
+    ClothLeather,
+    StoneIce,
+}
+
+/// Polymorphic interaction channel separating consumption, contact, hits, ticks, and wear.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InteractionChannel {
+    OnConsume,
+    OnContact,
+    OnHit,
+    OnTick,
+    OnWear,
+}
+
+/// Continuous per-entity physical state tracking thermal relaxation toward `ambient_temp_c`,
+/// surface moisture, oil coating, and equipment `durability_01`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PhysicalState {
+    pub temperature_c: f32,
+    pub wetness_01: f32,
+    #[serde(default)]
+    pub oil_01: f32,
+    #[serde(default = "default_one_f32")]
+    pub durability_01: f32,
+    #[serde(default = "default_ignition_c")]
+    pub ignition_c: f32,
+    #[serde(default = "default_thermal_rate")]
+    pub thermal_rate_per_s: f32,
+    #[serde(default)]
+    pub archetype: HostArchetype,
+    #[serde(default)]
+    pub matter_class: MatterClass,
+}
+
+fn default_one_f32() -> f32 {
+    1.0
+}
+
+fn default_ignition_c() -> f32 {
+    220.0
+}
+
+fn default_thermal_rate() -> f32 {
+    0.08
+}
+
+impl Default for PhysicalState {
+    fn default() -> Self {
+        Self {
+            temperature_c: 20.0,
+            wetness_01: 0.0,
+            oil_01: 0.0,
+            durability_01: 1.0,
+            ignition_c: default_ignition_c(),
+            thermal_rate_per_s: default_thermal_rate(),
+            archetype: HostArchetype::LivingActor,
+            matter_class: MatterClass::OrganicFlesh,
+        }
+    }
+}
+
+impl PhysicalState {
+    pub fn new(temperature_c: f32, archetype: HostArchetype, matter_class: MatterClass) -> Self {
+        let mut s = Self {
+            temperature_c,
+            archetype,
+            matter_class,
+            ..Self::default()
+        };
+        s.clamp_in_place();
+        s
+    }
+
+    pub fn clamp_in_place(&mut self) {
+        self.temperature_c = sanitize_clamp(self.temperature_c, MIN_TEMP_C, MAX_TEMP_C, 20.0);
+        self.wetness_01 = sanitize_clamp(self.wetness_01, 0.0, 1.0, 0.0);
+        self.oil_01 = sanitize_clamp(self.oil_01, 0.0, 1.0, 0.0);
+        self.durability_01 = sanitize_clamp(self.durability_01, 0.0, 1.0, 1.0);
+        self.ignition_c = sanitize_clamp(self.ignition_c, 60.0, 1200.0, 220.0);
+        self.thermal_rate_per_s = sanitize_clamp(self.thermal_rate_per_s, 0.001, 4.0, 0.08);
+    }
+
+    /// Exact Newton exponential cooling/heating toward `ambient_temp_c`:
+    /// `T(t + dt) = T_amb + (T(t) - T_amb) * exp(-k * dt)`.
+    pub fn step_newton_thermal(&mut self, ambient_temp_c: f32, dt_s: f32) {
+        self.clamp_in_place();
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return;
+        }
+        let amb = sanitize_clamp(ambient_temp_c, MIN_TEMP_C, MAX_TEMP_C, 20.0);
+        let decay = (-self.thermal_rate_per_s * dt_s).exp();
+        self.temperature_c = amb + (self.temperature_c - amb) * decay;
+        if self.temperature_c > 12.0 && self.wetness_01 > 0.0 {
+            let dry_rate = 0.02 + ((self.temperature_c - 12.0) / 180.0).clamp(0.0, 0.35);
+            self.wetness_01 = (self.wetness_01 - dry_rate * dt_s).clamp(0.0, 1.0);
+        }
+        self.clamp_in_place();
+    }
+
+    /// Ambient-relative thermal gradient `ΔT = entity_temp_c - ambient_temp_c`.
+    pub fn delta_t_c(&self, ambient_temp_c: f32) -> f32 {
+        let amb = sanitize_clamp(ambient_temp_c, MIN_TEMP_C, MAX_TEMP_C, 20.0);
+        self.temperature_c - amb
+    }
+
+    /// Effective ignition threshold in deg C (oiled surfaces ignite much earlier).
+    pub fn effective_ignition_c(&self) -> f32 {
+        if self.oil_01 >= 0.2 {
+            self.ignition_c.min(120.0)
+        } else {
+            self.ignition_c
+        }
+    }
+
+    /// True ONLY when both temperature reaches ignition AND wetness is below 0.2.
+    /// Keeps `burning` cleanly separated from hot non-igniting states (e.g. 75°C hot soup).
+    pub fn can_ignite(&self) -> bool {
+        self.temperature_c >= self.effective_ignition_c() && self.wetness_01 < 0.2
+    }
+
+    /// True when wet surface freezes at or below 0°C.
+    pub fn can_freeze(&self) -> bool {
+        self.wetness_01 >= 0.25 && self.temperature_c <= 0.0
+    }
+
+    /// Apply wear delta to equipment `durability_01` and return remaining normalized durability.
+    pub fn apply_wear(&mut self, wear_delta: f32) -> f32 {
+        if wear_delta.is_finite() && wear_delta > 0.0 {
+            self.durability_01 = (self.durability_01 - wear_delta).clamp(0.0, 1.0);
+        }
+        self.durability_01
+    }
+
+    /// Repair equipment `durability_01` by `restore_delta`.
+    pub fn repair(&mut self, restore_delta: f32) -> f32 {
+        if restore_delta.is_finite() && restore_delta > 0.0 {
+            self.durability_01 = (self.durability_01 + restore_delta).clamp(0.0, 1.0);
+        }
+        self.durability_01
+    }
+}
+
+/// Deterministic elemental chemistry interaction kinds aligned with `chemistry_reactions.v1.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChemistryReactionKind {
+    SteamExtinguish,
+    ChainArc,
+    FlareBurst,
+    MeltWet,
+    ShatterBonus,
+    FlashFreeze,
+    WebIgnite,
+}
+
+/// Structured result emitted when a chemistry reaction resolves on a target.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChemistryReactionOutcome {
+    pub reaction: ChemistryReactionKind,
+    pub cancelled_statuses: Vec<String>,
+    pub spawned_statuses: Vec<String>,
+    pub damage_multiplier: f32,
+    pub chain_radius_m: f32,
+    pub temp_delta_c: f32,
+    pub vfx_cue: String,
+}
+
+/// Output from polymorphic `(PhysicalState × HostArchetype × InteractionChannel)` routing.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ChannelResolution {
+    pub proposals: Vec<StatusProposal>,
+    pub contact_damage: f32,
+    pub damage_kind: String,
+    pub durability_delta: f32,
+    pub notes: Vec<String>,
+}
+
+/// Resolve polymorphic status/damage/wear outcomes for `(state, target_archetype, channel)`.
+pub fn resolve_channel_effect(
+    state: &PhysicalState,
+    target: TargetRef,
+    target_archetype: HostArchetype,
+    channel: InteractionChannel,
+    payload_tag: &str,
+    source_key: &str,
+) -> ChannelResolution {
+    let mut out = ChannelResolution::default();
+    let tag = payload_tag.trim().to_ascii_lowercase().replace(['-', ' '], "_");
+    let src = if source_key.trim().is_empty() {
+        "channel:default".to_string()
+    } else {
+        source_key.to_string()
+    };
+
+    match channel {
+        InteractionChannel::OnConsume => {
+            if state.archetype == HostArchetype::FoodItem || state.matter_class == MatterClass::CulinaryFood {
+                if state.temperature_c > 85.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "scalded".to_string(),
+                        duration_ticks: Some(120),
+                        potency: 1.0,
+                        source_key: src.clone(),
+                        reason: "consume_overheated_food".to_string(),
+                    });
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "well_fed".to_string(),
+                        duration_ticks: Some(300),
+                        potency: 0.5,
+                        source_key: src,
+                        reason: "consume_food_reduced".to_string(),
+                    });
+                    out.contact_damage = 4.0;
+                    out.damage_kind = "damage_scald".to_string();
+                    out.notes.push("food_scalded".to_string());
+                } else if state.temperature_c >= 45.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "warmed".to_string(),
+                        duration_ticks: Some(360),
+                        potency: 1.0,
+                        source_key: src.clone(),
+                        reason: "consume_hot_food".to_string(),
+                    });
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "well_fed".to_string(),
+                        duration_ticks: Some(720),
+                        potency: 1.35,
+                        source_key: src,
+                        reason: "consume_hot_food_boosted".to_string(),
+                    });
+                    out.notes.push("food_warmed_boost".to_string());
+                } else if state.temperature_c <= 8.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "refreshed".to_string(),
+                        duration_ticks: Some(420),
+                        potency: 1.0,
+                        source_key: src.clone(),
+                        reason: "consume_cold_drink".to_string(),
+                    });
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "well_fed".to_string(),
+                        duration_ticks: Some(600),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "consume_chilled_food".to_string(),
+                    });
+                    out.notes.push("food_refreshed".to_string());
+                } else {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "well_fed".to_string(),
+                        duration_ticks: Some(600),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "consume_food".to_string(),
+                    });
+                }
+            }
+        }
+        InteractionChannel::OnContact => match state.archetype {
+            HostArchetype::LiquidHazard => {
+                if state.temperature_c >= 450.0 {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "burning".to_string(),
+                        duration_ticks: Some(180),
+                        potency: 1.4,
+                        source_key: src,
+                        reason: "contact_lava".to_string(),
+                    });
+                    out.contact_damage = 14.0;
+                    out.damage_kind = "damage_fire".to_string();
+                } else if state.temperature_c >= 75.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "scalded".to_string(),
+                        duration_ticks: Some(140),
+                        potency: 1.15,
+                        source_key: src.clone(),
+                        reason: "contact_boiling_liquid".to_string(),
+                    });
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "wet".to_string(),
+                        duration_ticks: Some(160),
+                        potency: 0.85,
+                        source_key: src,
+                        reason: "contact_boiling_wet".to_string(),
+                    });
+                    out.contact_damage = 8.0;
+                    out.damage_kind = "damage_scald".to_string();
+                } else if state.temperature_c <= 0.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "wet".to_string(),
+                        duration_ticks: Some(180),
+                        potency: 0.9,
+                        source_key: src.clone(),
+                        reason: "contact_freezing_water".to_string(),
+                    });
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "chilled".to_string(),
+                        duration_ticks: Some(180),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "contact_freezing_chill".to_string(),
+                    });
+                    out.contact_damage = 2.0;
+                    out.damage_kind = "damage_cold".to_string();
+                } else {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "wet".to_string(),
+                        duration_ticks: Some(160),
+                        potency: 0.75,
+                        source_key: src,
+                        reason: "contact_liquid".to_string(),
+                    });
+                }
+            }
+            HostArchetype::HearthProp | HostArchetype::WoodProp => {
+                if state.can_ignite() {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "burning".to_string(),
+                        duration_ticks: Some(140),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "contact_ignited_hearth".to_string(),
+                    });
+                    out.contact_damage = 6.0;
+                    out.damage_kind = "damage_fire".to_string();
+                } else if state.temperature_c >= 40.0 {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "warmed".to_string(),
+                        duration_ticks: Some(120),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "contact_warm_hearth".to_string(),
+                    });
+                }
+            }
+            _ => {
+                if state.can_ignite() {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "burning".to_string(),
+                        duration_ticks: Some(120),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "contact_ignited_surface".to_string(),
+                    });
+                    out.contact_damage = 5.0;
+                    out.damage_kind = "damage_fire".to_string();
+                }
+            }
+        },
+        InteractionChannel::OnHit => {
+            let mapped = match tag.as_str() {
+                "slash" | "bleed" | "bleeding" => Some("bleeding"),
+                "rend" | "grievous" | "grievous_wound" => Some("grievous_wound"),
+                "lightning" | "shock" | "shocked" => Some("shocked"),
+                "silence" | "silenced" | "mute" => Some("silenced"),
+                "bash" | "concuss" | "stun" | "stunned" => Some("stunned"),
+                "venom" | "envenomed" => Some("envenomed"),
+                "poison" | "poisoned" => Some("poisoned"),
+                "silk" | "web" | "webbed" => Some("webbed"),
+                "oil" | "oiled" => Some("oiled"),
+                "water" | "wet" => Some("wet"),
+                "soak" | "soaked" => Some("soaked"),
+                "frost" | "ice" => {
+                    if state.wetness_01 >= 0.25 {
+                        Some("frozen")
+                    } else {
+                        Some("chilled")
+                    }
+                }
+                "fire" | "burning" => {
+                    if state.wetness_01 < 0.2 {
+                        Some("burning")
+                    } else {
+                        Some("steamed")
+                    }
+                }
+                _ => None,
+            };
+            if let Some(status_id) = mapped {
+                out.proposals.push(StatusProposal {
+                    target,
+                    status_id: status_id.to_string(),
+                    duration_ticks: None,
+                    potency: 1.0,
+                    source_key: src,
+                    reason: format!("on_hit:{tag}"),
+                });
+            }
+        }
+        InteractionChannel::OnTick => {
+            if state.can_ignite() {
+                out.proposals.push(StatusProposal {
+                    target: target.clone(),
+                    status_id: "burning".to_string(),
+                    duration_ticks: Some(160),
+                    potency: 1.0,
+                    source_key: src.clone(),
+                    reason: "thermal_ignition".to_string(),
+                });
+            }
+            if state.can_freeze() {
+                out.proposals.push(StatusProposal {
+                    target: target.clone(),
+                    status_id: "frozen".to_string(),
+                    duration_ticks: Some(100),
+                    potency: 1.0,
+                    source_key: src.clone(),
+                    reason: "thermal_freeze".to_string(),
+                });
+            } else if target_archetype == HostArchetype::LivingActor {
+                if state.temperature_c <= -8.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "frostbitten".to_string(),
+                        duration_ticks: Some(180),
+                        potency: 1.0,
+                        source_key: src.clone(),
+                        reason: "thermal_frostbite".to_string(),
+                    });
+                } else if state.temperature_c <= 4.0 {
+                    out.proposals.push(StatusProposal {
+                        target: target.clone(),
+                        status_id: "chilled".to_string(),
+                        duration_ticks: Some(160),
+                        potency: 1.0,
+                        source_key: src.clone(),
+                        reason: "thermal_chill".to_string(),
+                    });
+                } else if state.temperature_c >= 42.0 && !state.can_ignite() {
+                    out.proposals.push(StatusProposal {
+                        target,
+                        status_id: "overheated".to_string(),
+                        duration_ticks: Some(160),
+                        potency: 1.0,
+                        source_key: src,
+                        reason: "thermal_overheat".to_string(),
+                    });
+                }
+            }
+        }
+        InteractionChannel::OnWear => {
+            let wear = match tag.as_str() {
+                "weapon_strike" | "strike" => 0.015,
+                "weapon_crit" | "crit" => 0.025,
+                "tool_mine" | "mine" => 0.020,
+                "shield_block" | "block" => 0.025,
+                "shield_parry" | "parry" => 0.005,
+                "shield_guard_break" | "guard_break" => 0.060,
+                "armor_hit" | "hit" => 0.018,
+                "garment_weather" | "weather" => 0.004,
+                "acid_corrosion" | "acid" => 0.045,
+                _ => match target_archetype {
+                    HostArchetype::Shield => 0.025,
+                    HostArchetype::Garment => 0.006,
+                    HostArchetype::MetalEquipment => 0.015,
+                    _ => 0.010,
+                },
+            };
+            out.durability_delta = wear;
+            out.notes.push(format!("wear:{tag}:{wear:.4}"));
+        }
+    }
+
+    out
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StatusRegistry {
     definitions: BTreeMap<String, StatusDefinition>,
@@ -124,11 +637,13 @@ impl StatusRegistry {
         Self::default()
     }
 
-    /// Construct a registry preloaded with core elemental and meal statuses:
-    /// `wet`, `burning`, `chilled`, `frozen`, `shocked`, and `warm_meal`.
+    /// Construct a registry preloaded with all 23 canonical statuses from
+    /// `data/effects/status_effects.v1.json` plus backward-compatible built-ins
+    /// (`warm_meal`, `warm_broth`, `frost_resist`, `warm_hearth`, `steamed`).
     pub fn with_builtin_rules() -> Self {
         let mut registry = Self::new();
 
+        // --- Elemental / Thermal (10) ---
         registry.register(StatusDefinition {
             id: "wet".to_string(),
             stack_policy: StackPolicy::Refresh,
@@ -162,6 +677,44 @@ impl StatusRegistry {
         });
 
         registry.register(StatusDefinition {
+            id: "soaked".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 260,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "shock_vulnerability".to_string(),
+                    add: 0.0,
+                    mul: 2.0,
+                },
+                StatMod {
+                    stat_key: "fire_resist".to_string(),
+                    add: 0.0,
+                    mul: 1.5,
+                },
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.92,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: -7.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "water_droplets".to_string(),
+                intensity: 1.0,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "water".to_string(),
+                "wet".to_string(),
+                "soaked".to_string(),
+            ],
+            cancels_tags: vec!["fire".to_string(), "burning".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
             id: "burning".to_string(),
             stack_policy: StackPolicy::Stack,
             max_stacks: 3,
@@ -186,6 +739,7 @@ impl StatusRegistry {
                 "frozen".to_string(),
                 "chilled".to_string(),
                 "cold".to_string(),
+                "webbed".to_string(),
             ],
             blocked_by_tags: Vec::new(),
         });
@@ -216,15 +770,58 @@ impl StatusRegistry {
         });
 
         registry.register(StatusDefinition {
+            id: "frostbitten".to_string(),
+            stack_policy: StackPolicy::Stack,
+            max_stacks: 2,
+            default_duration_ticks: 200,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.70,
+                },
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 0.65,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "damage_cold".to_string(),
+                magnitude: 2.5,
+                interval_ticks: 25,
+            }],
+            ambient_temp_delta_c: -18.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "frost_mist".to_string(),
+                intensity: 0.85,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "cold".to_string(),
+                "frostbitten".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: vec!["warmth".to_string(), "fire".to_string()],
+        });
+
+        registry.register(StatusDefinition {
             id: "frozen".to_string(),
             stack_policy: StackPolicy::Refresh,
             max_stacks: 1,
             default_duration_ticks: 100,
-            stat_mods: vec![StatMod {
-                stat_key: "move_speed".to_string(),
-                add: 0.0,
-                mul: 0.0,
-            }],
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.0,
+                },
+                StatMod {
+                    stat_key: "shatter_vulnerability".to_string(),
+                    add: 0.0,
+                    mul: 1.8,
+                },
+            ],
             tick_effects: Vec::new(),
             ambient_temp_delta_c: -25.0,
             vfx_cues: vec![VfxCue {
@@ -235,13 +832,200 @@ impl StatusRegistry {
                 "elemental".to_string(),
                 "cold".to_string(),
                 "frozen".to_string(),
+                "crowd_control".to_string(),
             ],
             cancels_tags: vec![
                 "wet".to_string(),
+                "soaked".to_string(),
                 "burning".to_string(),
                 "fire".to_string(),
             ],
             blocked_by_tags: vec!["warmth".to_string()],
+        });
+
+        registry.register(StatusDefinition {
+            id: "scalded".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 120,
+            stat_mods: vec![StatMod {
+                stat_key: "move_speed".to_string(),
+                add: 0.0,
+                mul: 0.90,
+            }],
+            tick_effects: vec![TickEffect {
+                kind: "damage_scald".to_string(),
+                magnitude: 3.0,
+                interval_ticks: 20,
+            }],
+            ambient_temp_delta_c: 18.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "steam_wisp".to_string(),
+                intensity: 0.85,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "heat".to_string(),
+                "scalded".to_string(),
+            ],
+            cancels_tags: vec!["chilled".to_string(), "frozen".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "oiled".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 240,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "fire_vulnerability".to_string(),
+                    add: 0.0,
+                    mul: 1.8,
+                },
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.90,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "oiled".to_string(),
+                intensity: 0.75,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "flammable".to_string(),
+                "oiled".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "warmed".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 360,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "cold_resist".to_string(),
+                    add: 18.0,
+                    mul: 1.0,
+                },
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 1.12,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 10.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "steam_wisp".to_string(),
+                intensity: 0.35,
+            }],
+            tags: vec![
+                "buff".to_string(),
+                "warmth".to_string(),
+                "warmed".to_string(),
+            ],
+            cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "overheated".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 180,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 0.65,
+                },
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.90,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "damage_heat".to_string(),
+                magnitude: 1.8,
+                interval_ticks: 30,
+            }],
+            ambient_temp_delta_c: 16.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "steam_wisp".to_string(),
+                intensity: 0.45,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "heat".to_string(),
+                "overheated".to_string(),
+            ],
+            cancels_tags: vec!["chilled".to_string(), "frostbitten".to_string()],
+            blocked_by_tags: vec!["cooled".to_string()],
+        });
+
+        // --- Combat / Skill / Ecology (8) ---
+        registry.register(StatusDefinition {
+            id: "bleeding".to_string(),
+            stack_policy: StackPolicy::Stack,
+            max_stacks: 3,
+            default_duration_ticks: 160,
+            stat_mods: Vec::new(),
+            tick_effects: vec![TickEffect {
+                kind: "damage_bleed".to_string(),
+                magnitude: 3.5,
+                interval_ticks: 20,
+            }],
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "bleeding".to_string(),
+                intensity: 0.85,
+            }],
+            tags: vec![
+                "combat".to_string(),
+                "wound".to_string(),
+                "bleeding".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "grievous_wound".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 200,
+            stat_mods: vec![StatMod {
+                stat_key: "healing_received".to_string(),
+                add: 0.0,
+                mul: 0.5,
+            }],
+            tick_effects: vec![TickEffect {
+                kind: "damage_bleed".to_string(),
+                magnitude: 1.5,
+                interval_ticks: 30,
+            }],
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "grievous_wound".to_string(),
+                intensity: 0.9,
+            }],
+            tags: vec![
+                "combat".to_string(),
+                "wound".to_string(),
+                "grievous_wound".to_string(),
+                "anti_heal".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
         });
 
         registry.register(StatusDefinition {
@@ -268,11 +1052,313 @@ impl StatusRegistry {
                 "elemental".to_string(),
                 "electric".to_string(),
                 "shocked".to_string(),
+                "interrupt".to_string(),
             ],
             cancels_tags: Vec::new(),
             blocked_by_tags: Vec::new(),
         });
 
+        registry.register(StatusDefinition {
+            id: "silenced".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 100,
+            stat_mods: vec![StatMod {
+                stat_key: "spell_cast_allowed".to_string(),
+                add: 0.0,
+                mul: 0.0,
+            }],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "silenced".to_string(),
+                intensity: 0.85,
+            }],
+            tags: vec![
+                "combat".to_string(),
+                "arcane".to_string(),
+                "silenced".to_string(),
+                "crowd_control".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "stunned".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 50,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 0.0,
+                },
+                StatMod {
+                    stat_key: "action_allowed".to_string(),
+                    add: 0.0,
+                    mul: 0.0,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "stunned".to_string(),
+                intensity: 1.0,
+            }],
+            tags: vec![
+                "combat".to_string(),
+                "stunned".to_string(),
+                "crowd_control".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "poisoned".to_string(),
+            stack_policy: StackPolicy::Stack,
+            max_stacks: 3,
+            default_duration_ticks: 220,
+            stat_mods: vec![StatMod {
+                stat_key: "stamina_regen".to_string(),
+                add: 0.0,
+                mul: 0.88,
+            }],
+            tick_effects: vec![TickEffect {
+                kind: "damage_poison".to_string(),
+                magnitude: 2.8,
+                interval_ticks: 25,
+            }],
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "poisoned".to_string(),
+                intensity: 0.8,
+            }],
+            tags: vec![
+                "ecology".to_string(),
+                "toxin".to_string(),
+                "poisoned".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "envenomed".to_string(),
+            stack_policy: StackPolicy::Stack,
+            max_stacks: 3,
+            default_duration_ticks: 240,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 0.80,
+                },
+                StatMod {
+                    stat_key: "healing_received".to_string(),
+                    add: 0.0,
+                    mul: 0.75,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "damage_poison".to_string(),
+                magnitude: 4.5,
+                interval_ticks: 20,
+            }],
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "poisoned".to_string(),
+                intensity: 1.0,
+            }],
+            tags: vec![
+                "ecology".to_string(),
+                "toxin".to_string(),
+                "envenomed".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "webbed".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 120,
+            stat_mods: vec![StatMod {
+                stat_key: "move_speed".to_string(),
+                add: 0.0,
+                mul: 0.25,
+            }],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "webbed".to_string(),
+                intensity: 0.85,
+            }],
+            tags: vec![
+                "ecology".to_string(),
+                "flammable".to_string(),
+                "webbed".to_string(),
+                "crowd_control".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: vec!["fire".to_string()],
+        });
+
+        // --- Sustenance / Boons (5) ---
+        registry.register(StatusDefinition {
+            id: "well_fed".to_string(),
+            stack_policy: StackPolicy::Stack,
+            max_stacks: 3,
+            default_duration_ticks: 600,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 1.15,
+                },
+                StatMod {
+                    stat_key: "attack_power".to_string(),
+                    add: 4.0,
+                    mul: 1.0,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "heal_hp".to_string(),
+                magnitude: 1.5,
+                interval_ticks: 40,
+            }],
+            ambient_temp_delta_c: 2.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "hearth_satiety".to_string(),
+                intensity: 0.35,
+            }],
+            tags: vec![
+                "food".to_string(),
+                "buff".to_string(),
+                "well_fed".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "refreshed".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 420,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 1.25,
+                },
+                StatMod {
+                    stat_key: "heat_resist".to_string(),
+                    add: 18.0,
+                    mul: 1.0,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: -6.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "frost_mist".to_string(),
+                intensity: 0.25,
+            }],
+            tags: vec![
+                "food".to_string(),
+                "buff".to_string(),
+                "cooled".to_string(),
+                "refreshed".to_string(),
+            ],
+            cancels_tags: vec!["overheated".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "hasted".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 240,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "move_speed".to_string(),
+                    add: 0.0,
+                    mul: 1.28,
+                },
+                StatMod {
+                    stat_key: "attack_speed".to_string(),
+                    add: 0.0,
+                    mul: 1.20,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "hasted".to_string(),
+                intensity: 0.55,
+            }],
+            tags: vec!["buff".to_string(), "hasted".to_string()],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "fortified".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 300,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "armor_rating".to_string(),
+                    add: 20.0,
+                    mul: 1.0,
+                },
+                StatMod {
+                    stat_key: "damage_taken".to_string(),
+                    add: 0.0,
+                    mul: 0.80,
+                },
+            ],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "fortified".to_string(),
+                intensity: 0.5,
+            }],
+            tags: vec!["buff".to_string(), "fortified".to_string()],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "blade_quenched".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 1200,
+            stat_mods: vec![StatMod {
+                stat_key: "attack_power".to_string(),
+                add: 0.0,
+                mul: 1.20,
+            }],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 0.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "blade_quenched".to_string(),
+                intensity: 0.5,
+            }],
+            tags: vec![
+                "buff".to_string(),
+                "weapon".to_string(),
+                "blade_quenched".to_string(),
+            ],
+            cancels_tags: Vec::new(),
+            blocked_by_tags: Vec::new(),
+        });
+
+        // --- Legacy / session built-ins preserved for 100% compatibility ---
         registry.register(StatusDefinition {
             id: "warm_meal".to_string(),
             stack_policy: StackPolicy::Refresh,
@@ -310,6 +1396,135 @@ impl StatusRegistry {
             blocked_by_tags: Vec::new(),
         });
 
+        registry.register(StatusDefinition {
+            id: "warm_broth".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 500,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "cold_resist".to_string(),
+                    add: 20.0,
+                    mul: 1.0,
+                },
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 1.25,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "heal_hp".to_string(),
+                magnitude: 2.5,
+                interval_ticks: 30,
+            }],
+            ambient_temp_delta_c: 12.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "warm_steam".to_string(),
+                intensity: 0.5,
+            }],
+            tags: vec![
+                "food".to_string(),
+                "buff".to_string(),
+                "warmth".to_string(),
+                "warm_broth".to_string(),
+            ],
+            cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "frost_resist".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 600,
+            stat_mods: vec![StatMod {
+                stat_key: "cold_resist".to_string(),
+                add: 35.0,
+                mul: 1.0,
+            }],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 14.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "amber_ward".to_string(),
+                intensity: 0.55,
+            }],
+            tags: vec![
+                "food".to_string(),
+                "buff".to_string(),
+                "warmth".to_string(),
+                "cold_resist".to_string(),
+                "frost_resist".to_string(),
+            ],
+            cancels_tags: vec![
+                "chilled".to_string(),
+                "cold".to_string(),
+                "frozen".to_string(),
+            ],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "warm_hearth".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 120,
+            stat_mods: vec![
+                StatMod {
+                    stat_key: "cold_resist".to_string(),
+                    add: 25.0,
+                    mul: 1.0,
+                },
+                StatMod {
+                    stat_key: "stamina_regen".to_string(),
+                    add: 0.0,
+                    mul: 1.15,
+                },
+            ],
+            tick_effects: vec![TickEffect {
+                kind: "heal_hp".to_string(),
+                magnitude: 1.0,
+                interval_ticks: 40,
+            }],
+            ambient_temp_delta_c: 18.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "hearth_glow".to_string(),
+                intensity: 0.45,
+            }],
+            tags: vec![
+                "environment".to_string(),
+                "warmth".to_string(),
+                "warm_hearth".to_string(),
+            ],
+            cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
+        registry.register(StatusDefinition {
+            id: "steamed".to_string(),
+            stack_policy: StackPolicy::Refresh,
+            max_stacks: 1,
+            default_duration_ticks: 120,
+            stat_mods: vec![StatMod {
+                stat_key: "cold_resist".to_string(),
+                add: 10.0,
+                mul: 1.0,
+            }],
+            tick_effects: Vec::new(),
+            ambient_temp_delta_c: 6.0,
+            vfx_cues: vec![VfxCue {
+                cue_id: "steam_plume".to_string(),
+                intensity: 0.7,
+            }],
+            tags: vec![
+                "elemental".to_string(),
+                "steam".to_string(),
+                "steamed".to_string(),
+            ],
+            cancels_tags: vec!["frozen".to_string()],
+            blocked_by_tags: Vec::new(),
+        });
+
         registry
     }
 
@@ -338,6 +1553,10 @@ pub struct StatusStore {
     last_step_tick: Option<u64>,
     #[serde(default)]
     expired_instance_ids: BTreeSet<u64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    physical_states: BTreeMap<String, PhysicalState>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    equipment_durability: BTreeMap<String, f32>,
 }
 
 impl StatusStore {
@@ -510,6 +1729,229 @@ impl StatusStore {
         })
     }
 
+    /// Evaluate and execute deterministic chemistry reactions for `incoming_tag` against
+    /// active statuses on `target` (`burning+wet`, `burning+oiled`, `shocked+wet`,
+    /// `frozen+fire`, `frozen+blunt`, `wet+frost`, `webbed+fire`).
+    pub fn evaluate_chemistry_reaction(
+        &mut self,
+        registry: &StatusRegistry,
+        target: &TargetRef,
+        incoming_tag: &str,
+        now_tick: u64,
+    ) -> Option<ChemistryReactionOutcome> {
+        let tag = incoming_tag.trim().to_ascii_lowercase().replace(['-', ' '], "_");
+        let has_burning = self.has_status(target, "burning");
+        let has_wet = self.has_status(target, "wet") || self.has_status(target, "soaked");
+        let has_oiled = self.has_status(target, "oiled");
+        let has_frozen = self.has_status(target, "frozen");
+        let has_shocked = self.has_status(target, "shocked");
+        let has_webbed = self.has_status(target, "webbed");
+
+        let is_water = matches!(tag.as_str(), "wet" | "soaked" | "water");
+        let is_fire = matches!(tag.as_str(), "burning" | "fire");
+        let is_shock = matches!(tag.as_str(), "shocked" | "lightning" | "electric");
+        let is_oil = matches!(tag.as_str(), "oiled" | "oil");
+        let is_blunt = matches!(
+            tag.as_str(),
+            "blunt" | "heavy_physical" | "bash" | "earth" | "hammer"
+        );
+        let is_frost = matches!(tag.as_str(), "frost" | "ice" | "frozen");
+
+        // Priority 100: burning + wet -> steam_extinguish
+        if (has_burning && is_water) || (has_wet && is_fire) {
+            self.remove_status(target, "burning");
+            if registry.contains("steamed") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "steamed",
+                    now_tick,
+                    Some(120),
+                    1.0,
+                    None,
+                    Some("reaction:steam_extinguish".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::SteamExtinguish,
+                cancelled_statuses: vec!["burning".to_string()],
+                spawned_statuses: vec!["steamed".to_string()],
+                damage_multiplier: 1.35,
+                chain_radius_m: 0.0,
+                temp_delta_c: -160.0,
+                vfx_cue: "steam_wisp".to_string(),
+            });
+        }
+
+        // Priority 95: burning + oiled -> flare_burst
+        if (has_oiled && is_fire) || (has_burning && is_oil) {
+            self.remove_status(target, "oiled");
+            if registry.contains("burning") {
+                for _ in 0..2 {
+                    let _ = self.apply_with_source(
+                        registry,
+                        target.clone(),
+                        "burning",
+                        now_tick,
+                        Some(180),
+                        1.6,
+                        None,
+                        Some("reaction:flare_burst".to_string()),
+                    );
+                }
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::FlareBurst,
+                cancelled_statuses: vec!["oiled".to_string()],
+                spawned_statuses: vec!["burning".to_string()],
+                damage_multiplier: 1.75,
+                chain_radius_m: 3.5,
+                temp_delta_c: 180.0,
+                vfx_cue: "burning".to_string(),
+            });
+        }
+
+        // Priority 90: shocked + wet -> chain_arc
+        if (has_wet && is_shock) || (has_shocked && is_water) {
+            if registry.contains("shocked") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "shocked",
+                    now_tick,
+                    Some(70),
+                    1.5,
+                    None,
+                    Some("reaction:chain_arc".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::ChainArc,
+                cancelled_statuses: Vec::new(),
+                spawned_statuses: vec!["shocked".to_string()],
+                damage_multiplier: 1.5,
+                chain_radius_m: 6.5,
+                temp_delta_c: 8.0,
+                vfx_cue: "shocked".to_string(),
+            });
+        }
+
+        // Priority 85: frozen + blunt -> shatter_bonus
+        if has_frozen && is_blunt {
+            self.remove_status(target, "frozen");
+            if registry.contains("bleeding") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "bleeding",
+                    now_tick,
+                    Some(120),
+                    1.0,
+                    None,
+                    Some("reaction:shatter_bonus".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::ShatterBonus,
+                cancelled_statuses: vec!["frozen".to_string()],
+                spawned_statuses: vec!["bleeding".to_string()],
+                damage_multiplier: 1.8,
+                chain_radius_m: 0.0,
+                temp_delta_c: 4.0,
+                vfx_cue: "frost_mist".to_string(),
+            });
+        }
+
+        // Priority 80: frozen + fire -> melt_wet
+        if has_frozen && is_fire {
+            self.remove_status(target, "frozen");
+            if registry.contains("wet") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "wet",
+                    now_tick,
+                    Some(180),
+                    0.85,
+                    None,
+                    Some("reaction:melt_wet".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::MeltWet,
+                cancelled_statuses: vec!["frozen".to_string()],
+                spawned_statuses: vec!["wet".to_string()],
+                damage_multiplier: 1.4,
+                chain_radius_m: 0.0,
+                temp_delta_c: 22.0,
+                vfx_cue: "steam_wisp".to_string(),
+            });
+        }
+
+        // Priority 75: wet + frost -> flash_freeze
+        if has_wet && is_frost {
+            self.remove_status(target, "wet");
+            self.remove_status(target, "soaked");
+            if registry.contains("frozen") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "frozen",
+                    now_tick,
+                    Some(100),
+                    1.0,
+                    None,
+                    Some("reaction:flash_freeze".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::FlashFreeze,
+                cancelled_statuses: vec!["wet".to_string(), "soaked".to_string()],
+                spawned_statuses: vec!["frozen".to_string()],
+                damage_multiplier: 1.25,
+                chain_radius_m: 0.0,
+                temp_delta_c: -24.0,
+                vfx_cue: "frost_mist".to_string(),
+            });
+        }
+
+        // Priority 70: webbed + fire -> web_ignite
+        if has_webbed && is_fire {
+            self.remove_status(target, "webbed");
+            if registry.contains("burning") {
+                let _ = self.apply_with_source(
+                    registry,
+                    target.clone(),
+                    "burning",
+                    now_tick,
+                    Some(160),
+                    1.2,
+                    None,
+                    Some("reaction:web_ignite".to_string()),
+                );
+            }
+            return Some(ChemistryReactionOutcome {
+                reaction: ChemistryReactionKind::WebIgnite,
+                cancelled_statuses: vec!["webbed".to_string()],
+                spawned_statuses: vec!["burning".to_string()],
+                damage_multiplier: 1.35,
+                chain_radius_m: 2.0,
+                temp_delta_c: 95.0,
+                vfx_cue: "burning".to_string(),
+            });
+        }
+
+        None
+    }
+
+    /// Remove all instances of `status_id` from `target`.
+    pub fn remove_status(&mut self, target: &TargetRef, status_id: &str) -> bool {
+        let before = self.instances.len();
+        self.instances
+            .retain(|inst| !(&inst.target == target && inst.status_id == status_id));
+        self.instances.len() != before
+    }
+
     /// Apply a single chemistry/external `StatusProposal` through the authoritative store.
     pub fn apply_proposal(
         &mut self,
@@ -558,6 +2000,104 @@ impl StatusStore {
                 && inst.source_key.as_deref() == Some(source_key))
         });
         self.instances.len() != before
+    }
+
+    /// Track or update a continuous `PhysicalState` for `target_key`.
+    pub fn set_physical_state(&mut self, target_key: impl Into<String>, mut state: PhysicalState) {
+        state.clamp_in_place();
+        self.physical_states.insert(target_key.into(), state);
+    }
+
+    pub fn physical_state(&self, target_key: &str) -> Option<&PhysicalState> {
+        self.physical_states.get(target_key)
+    }
+
+    pub fn physical_state_mut(&mut self, target_key: &str) -> Option<&mut PhysicalState> {
+        self.physical_states.get_mut(target_key)
+    }
+
+    pub fn physical_states(&self) -> &BTreeMap<String, PhysicalState> {
+        &self.physical_states
+    }
+
+    /// Advance Newton thermal relaxation for all tracked `PhysicalState`s and return
+    /// any deterministic thermal status proposals (ignition strictly requires `can_ignite()`).
+    pub fn step_physical_states(
+        &mut self,
+        ambient_temp_c: f32,
+        dt_s: f32,
+    ) -> Vec<(String, ChannelResolution)> {
+        let mut resolutions = Vec::new();
+        for (key, phys) in &mut self.physical_states {
+            phys.step_newton_thermal(ambient_temp_c, dt_s);
+            let target = target_ref_from_key(key);
+            let res = resolve_channel_effect(
+                phys,
+                target,
+                phys.archetype,
+                InteractionChannel::OnTick,
+                "thermal_tick",
+                "phys:thermal_tick",
+            );
+            if !res.proposals.is_empty() {
+                resolutions.push((key.clone(), res));
+            }
+        }
+        resolutions
+    }
+
+    /// Degrade normalized `durability_01` for an equipment slot (`weapon`, `shield`, `armor`, `tool`, `garment`).
+    pub fn degrade_equipment(&mut self, slot_key: &str, wear_delta: f32) -> f32 {
+        let cur = self.equipment_durability.get(slot_key).copied().unwrap_or(1.0);
+        let delta = if wear_delta.is_finite() && wear_delta > 0.0 {
+            wear_delta
+        } else {
+            0.0
+        };
+        let next = (cur - delta).clamp(0.0, 1.0);
+        self.equipment_durability.insert(slot_key.to_string(), next);
+        next
+    }
+
+    /// Restore normalized `durability_01` for an equipment slot.
+    pub fn repair_equipment(&mut self, slot_key: &str, restore_delta: f32) -> f32 {
+        let cur = self.equipment_durability.get(slot_key).copied().unwrap_or(1.0);
+        let delta = if restore_delta.is_finite() && restore_delta > 0.0 {
+            restore_delta
+        } else {
+            0.0
+        };
+        let next = (cur + delta).clamp(0.0, 1.0);
+        self.equipment_durability.insert(slot_key.to_string(), next);
+        next
+    }
+
+    pub fn equipment_durability_01(&self, slot_key: &str) -> f32 {
+        self.equipment_durability
+            .get(slot_key)
+            .copied()
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0)
+    }
+
+    pub fn equipment_durabilities(&self) -> &BTreeMap<String, f32> {
+        &self.equipment_durability
+    }
+
+    /// True if `target` is currently blocked from casting spells (`silenced` or `stunned`/`frozen`).
+    pub fn is_silenced(&self, target: &TargetRef) -> bool {
+        self.has_status(target, "silenced")
+    }
+
+    /// True if `target` is currently disabled from acting (`stunned` or `frozen`).
+    pub fn is_stunned(&self, target: &TargetRef) -> bool {
+        self.has_status(target, "stunned") || self.has_status(target, "frozen")
+    }
+
+    /// Combined healing received multiplier (`0.5` under `grievous_wound`).
+    pub fn healing_multiplier(&self, registry: &StatusRegistry, target: &TargetRef) -> f32 {
+        self.stat_multiplier(registry, target, "healing_received")
+            .clamp(0.0, 4.0)
     }
 
     /// Advance status timers to `now_tick`, emit periodic tick effects, and prune expired statuses.
@@ -916,7 +2456,7 @@ pub fn bridge_status_to_chemistry(
             continue;
         }
         match inst.status_id.as_str() {
-            "wet" => {
+            "wet" | "soaked" => {
                 has_wet = true;
                 max_wet_potency = max_wet_potency.max(inst.potency);
             }
@@ -927,13 +2467,13 @@ pub fn bridge_status_to_chemistry(
             "frozen" => {
                 has_frozen = true;
             }
-            "chilled" => {
+            "chilled" | "frostbitten" => {
                 has_chilled = true;
             }
             "shocked" => {
                 has_shocked = true;
             }
-            "warm_meal" => {
+            "warm_meal" | "warmed" => {
                 has_warm_meal = true;
             }
             _ => {}
@@ -973,6 +2513,221 @@ pub fn bridge_status_to_chemistry(
     element.electrified = has_shocked;
 }
 
+fn target_ref_from_key(key: &str) -> TargetRef {
+    if let Some(rest) = key.strip_prefix("entity:") {
+        if let Ok(id) = rest.parse::<u64>() {
+            return TargetRef::Entity(EntityId(id));
+        }
+    }
+    if let Some(rest) = key.strip_prefix("item:") {
+        return TargetRef::ItemInstance(rest.to_string());
+    }
+    if let Some(rest) = key.strip_prefix("food:") {
+        return TargetRef::FoodServing(rest.to_string());
+    }
+    TargetRef::Region(key.to_string())
+}
+
+fn sanitize_clamp(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(min, max)
+    } else {
+        fallback.clamp(min, max)
+    }
+}
+
 fn has_tag_overlap(lhs: &[String], rhs: &[String]) -> bool {
     lhs.iter().any(|tag| rhs.iter().any(|other| tag == other))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registry_contains_all_23_canonical_statuses() {
+        let reg = StatusRegistry::with_builtin_rules();
+        let required = [
+            "burning",
+            "frozen",
+            "chilled",
+            "frostbitten",
+            "scalded",
+            "wet",
+            "soaked",
+            "oiled",
+            "warmed",
+            "overheated",
+            "bleeding",
+            "grievous_wound",
+            "shocked",
+            "silenced",
+            "stunned",
+            "poisoned",
+            "envenomed",
+            "webbed",
+            "well_fed",
+            "refreshed",
+            "hasted",
+            "fortified",
+            "blade_quenched",
+        ];
+        assert!(reg.definitions().len() >= 23);
+        for id in required {
+            assert!(reg.contains(id), "missing required status definition: {id}");
+        }
+    }
+
+    #[test]
+    fn physical_state_newton_thermal_and_burning_separation() {
+        let mut soup = PhysicalState::new(75.0, HostArchetype::FoodItem, MatterClass::CulinaryFood);
+        assert!(!soup.can_ignite(), "75C hot soup must NOT ignite burning");
+        assert!((soup.delta_t_c(-5.0) - 80.0).abs() < 1e-4);
+        assert!((soup.delta_t_c(40.0) - 35.0).abs() < 1e-4);
+
+        let initial_temp = soup.temperature_c;
+        soup.step_newton_thermal(-5.0, 10.0);
+        assert!(
+            soup.temperature_c < initial_temp && soup.temperature_c > -5.0,
+            "Newton cooling must exponentially decay toward ambient (-5C)"
+        );
+
+        let mut wet_wood = PhysicalState::new(260.0, HostArchetype::WoodProp, MatterClass::WoodFuel);
+        wet_wood.wetness_01 = 0.6;
+        assert!(
+            !wet_wood.can_ignite(),
+            "wetness >= 0.2 must block ignition even above 220C"
+        );
+        wet_wood.wetness_01 = 0.1;
+        assert!(
+            wet_wood.can_ignite(),
+            "dry surface at >= ignition_c must ignite burning"
+        );
+    }
+
+    #[test]
+    fn chemistry_reactions_matrix_deterministic() {
+        let reg = StatusRegistry::with_builtin_rules();
+        let mut store = StatusStore::new();
+        let target = TargetRef::Entity(EntityId(7));
+
+        // 1. burning + wet -> steam_extinguish
+        store.apply(&reg, target.clone(), "burning", 10, Some(100), 1.0, None).unwrap();
+        let r1 = store.evaluate_chemistry_reaction(&reg, &target, "wet", 12).expect("steam extinguish");
+        assert_eq!(r1.reaction, ChemistryReactionKind::SteamExtinguish);
+        assert!(!store.has_status(&target, "burning"));
+        assert!(store.has_status(&target, "steamed"));
+
+        // 2. shocked + wet -> chain_arc
+        store.apply(&reg, target.clone(), "wet", 15, Some(100), 1.0, None).unwrap();
+        let r2 = store.evaluate_chemistry_reaction(&reg, &target, "shocked", 16).expect("chain arc");
+        assert_eq!(r2.reaction, ChemistryReactionKind::ChainArc);
+        assert!(r2.chain_radius_m > 0.0);
+        assert!((r2.damage_multiplier - 1.5).abs() < 1e-5);
+
+        // 3. burning + oiled -> flare_burst
+        let target2 = TargetRef::Entity(EntityId(8));
+        store.apply(&reg, target2.clone(), "oiled", 20, Some(100), 1.0, None).unwrap();
+        let r3 = store.evaluate_chemistry_reaction(&reg, &target2, "burning", 21).expect("flare burst");
+        assert_eq!(r3.reaction, ChemistryReactionKind::FlareBurst);
+        assert!(!store.has_status(&target2, "oiled"));
+        assert!(store.has_status(&target2, "burning"));
+        assert!((r3.damage_multiplier - 1.75).abs() < 1e-5);
+
+        // 4. frozen + blunt -> shatter_bonus
+        let target3 = TargetRef::Entity(EntityId(9));
+        store.apply(&reg, target3.clone(), "frozen", 30, Some(100), 1.0, None).unwrap();
+        let r4 = store.evaluate_chemistry_reaction(&reg, &target3, "blunt", 31).expect("shatter bonus");
+        assert_eq!(r4.reaction, ChemistryReactionKind::ShatterBonus);
+        assert!(!store.has_status(&target3, "frozen"));
+        assert!((r4.damage_multiplier - 1.8).abs() < 1e-5);
+
+        // 5. frozen + fire -> melt_wet
+        let target4 = TargetRef::Entity(EntityId(10));
+        store.apply(&reg, target4.clone(), "frozen", 40, Some(100), 1.0, None).unwrap();
+        let r5 = store.evaluate_chemistry_reaction(&reg, &target4, "fire", 41).expect("melt wet");
+        assert_eq!(r5.reaction, ChemistryReactionKind::MeltWet);
+        assert!(!store.has_status(&target4, "frozen"));
+        assert!(store.has_status(&target4, "wet"));
+    }
+
+    #[test]
+    fn polymorphic_channels_and_combat_constraints() {
+        let reg = StatusRegistry::with_builtin_rules();
+        let mut store = StatusStore::new();
+        let hero = TargetRef::Entity(EntityId(1));
+
+        // on_consume: warm food -> warmed + boosted well_fed
+        let warm_soup = PhysicalState::new(72.0, HostArchetype::FoodItem, MatterClass::CulinaryFood);
+        let c_warm = resolve_channel_effect(
+            &warm_soup,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnConsume,
+            "soup",
+            "meal:soup",
+        );
+        assert!(c_warm.proposals.iter().any(|p| p.status_id == "warmed"));
+        assert!(c_warm.proposals.iter().any(|p| p.status_id == "well_fed" && p.potency > 1.2));
+
+        // on_consume: scorching food (>85C) -> scalded
+        let hot_soup = PhysicalState::new(96.0, HostArchetype::FoodItem, MatterClass::CulinaryFood);
+        let c_scald = resolve_channel_effect(
+            &hot_soup,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnConsume,
+            "soup",
+            "meal:hot_soup",
+        );
+        assert!(c_scald.proposals.iter().any(|p| p.status_id == "scalded"));
+        assert!(c_scald.contact_damage > 0.0);
+
+        // on_contact: boiling liquid & lava
+        let boiling = PhysicalState::new(94.0, HostArchetype::LiquidHazard, MatterClass::Liquid);
+        let c_boil = resolve_channel_effect(
+            &boiling,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnContact,
+            "boiling",
+            "env:boiling",
+        );
+        assert!(c_boil.proposals.iter().any(|p| p.status_id == "scalded"));
+        assert!(c_boil.contact_damage >= 8.0);
+
+        let lava = PhysicalState::new(900.0, HostArchetype::LiquidHazard, MatterClass::Liquid);
+        let c_lava = resolve_channel_effect(
+            &lava,
+            hero.clone(),
+            HostArchetype::LivingActor,
+            InteractionChannel::OnContact,
+            "lava",
+            "env:lava",
+        );
+        assert!(c_lava.proposals.iter().any(|p| p.status_id == "burning"));
+        assert!(c_lava.contact_damage >= 14.0);
+
+        // on_hit: grievous_wound halves healing; silenced blocks cast; stunned disables action
+        store.apply(&reg, hero.clone(), "grievous_wound", 10, Some(100), 1.0, None).unwrap();
+        assert!((store.healing_multiplier(&reg, &hero) - 0.5).abs() < 1e-5);
+        store.apply(&reg, hero.clone(), "silenced", 10, Some(100), 1.0, None).unwrap();
+        assert!(store.is_silenced(&hero));
+        store.apply(&reg, hero.clone(), "stunned", 10, Some(100), 1.0, None).unwrap();
+        assert!(store.is_stunned(&hero));
+
+        // on_wear: equipment durability degradation
+        let shield_phys = PhysicalState::new(20.0, HostArchetype::Shield, MatterClass::Metal);
+        let w_block = resolve_channel_effect(
+            &shield_phys,
+            TargetRef::ItemInstance("player_shield".to_string()),
+            HostArchetype::Shield,
+            InteractionChannel::OnWear,
+            "shield_block",
+            "combat:block",
+        );
+        assert!(w_block.durability_delta > 0.0);
+        let after = store.degrade_equipment("shield", w_block.durability_delta);
+        assert!(after < 1.0 && (after - (1.0 - w_block.durability_delta)).abs() < 1e-5);
+    }
 }

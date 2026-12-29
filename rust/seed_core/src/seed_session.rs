@@ -64,9 +64,7 @@ use crate::session_tx::{
     TxOp,
 };
 use crate::sim_log::SimLog;
-use crate::status::{
-    StackPolicy, StatMod, StatusDefinition, StatusRegistry, StatusStore, TickEffect, VfxCue,
-};
+use crate::status::{StatusRegistry, StatusStore};
 use crate::structure::MaterialStrengthTable;
 use crate::surface_state::{SurfaceCellState, WeatherInput};
 use crate::taxonomy::{CombatRole, Rank, SubTag, UnitTaxonomy};
@@ -331,174 +329,7 @@ fn default_material_registry() -> MaterialRegistry {
 }
 
 fn default_session_status_registry() -> StatusRegistry {
-    let mut registry = StatusRegistry::with_builtin_rules();
-
-    registry.register(StatusDefinition {
-        id: "well_fed".to_string(),
-        stack_policy: StackPolicy::Stack,
-        max_stacks: 3,
-        default_duration_ticks: 600,
-        stat_mods: vec![
-            StatMod {
-                stat_key: "stamina_regen".to_string(),
-                add: 0.0,
-                mul: 1.15,
-            },
-            StatMod {
-                stat_key: "attack_power".to_string(),
-                add: 4.0,
-                mul: 1.0,
-            },
-        ],
-        tick_effects: vec![TickEffect {
-            kind: "heal_hp".to_string(),
-            magnitude: 1.5,
-            interval_ticks: 40,
-        }],
-        ambient_temp_delta_c: 2.0,
-        vfx_cues: vec![VfxCue {
-            cue_id: "hearth_satiety".to_string(),
-            intensity: 0.35,
-        }],
-        tags: vec![
-            "food".to_string(),
-            "buff".to_string(),
-            "well_fed".to_string(),
-        ],
-        cancels_tags: Vec::new(),
-        blocked_by_tags: Vec::new(),
-    });
-
-    registry.register(StatusDefinition {
-        id: "warm_broth".to_string(),
-        stack_policy: StackPolicy::Refresh,
-        max_stacks: 1,
-        default_duration_ticks: 500,
-        stat_mods: vec![
-            StatMod {
-                stat_key: "cold_resist".to_string(),
-                add: 20.0,
-                mul: 1.0,
-            },
-            StatMod {
-                stat_key: "stamina_regen".to_string(),
-                add: 0.0,
-                mul: 1.25,
-            },
-        ],
-        tick_effects: vec![TickEffect {
-            kind: "heal_hp".to_string(),
-            magnitude: 2.5,
-            interval_ticks: 30,
-        }],
-        ambient_temp_delta_c: 12.0,
-        vfx_cues: vec![VfxCue {
-            cue_id: "warm_steam".to_string(),
-            intensity: 0.5,
-        }],
-        tags: vec![
-            "food".to_string(),
-            "buff".to_string(),
-            "warmth".to_string(),
-            "warm_broth".to_string(),
-        ],
-        cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
-        blocked_by_tags: Vec::new(),
-    });
-
-    registry.register(StatusDefinition {
-        id: "frost_resist".to_string(),
-        stack_policy: StackPolicy::Refresh,
-        max_stacks: 1,
-        default_duration_ticks: 600,
-        stat_mods: vec![StatMod {
-            stat_key: "cold_resist".to_string(),
-            add: 35.0,
-            mul: 1.0,
-        }],
-        tick_effects: Vec::new(),
-        ambient_temp_delta_c: 14.0,
-        vfx_cues: vec![VfxCue {
-            cue_id: "amber_ward".to_string(),
-            intensity: 0.55,
-        }],
-        tags: vec![
-            "food".to_string(),
-            "buff".to_string(),
-            "warmth".to_string(),
-            "cold_resist".to_string(),
-            "frost_resist".to_string(),
-        ],
-        cancels_tags: vec![
-            "chilled".to_string(),
-            "cold".to_string(),
-            "frozen".to_string(),
-        ],
-        blocked_by_tags: Vec::new(),
-    });
-
-    registry.register(StatusDefinition {
-        id: "warm_hearth".to_string(),
-        stack_policy: StackPolicy::Refresh,
-        max_stacks: 1,
-        default_duration_ticks: 120,
-        stat_mods: vec![
-            StatMod {
-                stat_key: "cold_resist".to_string(),
-                add: 25.0,
-                mul: 1.0,
-            },
-            StatMod {
-                stat_key: "stamina_regen".to_string(),
-                add: 0.0,
-                mul: 1.15,
-            },
-        ],
-        tick_effects: vec![TickEffect {
-            kind: "heal_hp".to_string(),
-            magnitude: 1.0,
-            interval_ticks: 40,
-        }],
-        ambient_temp_delta_c: 18.0,
-        vfx_cues: vec![VfxCue {
-            cue_id: "hearth_glow".to_string(),
-            intensity: 0.45,
-        }],
-        tags: vec![
-            "environment".to_string(),
-            "warmth".to_string(),
-            "warm_hearth".to_string(),
-        ],
-        cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
-        blocked_by_tags: Vec::new(),
-    });
-
-    registry.register(StatusDefinition {
-        id: "steamed".to_string(),
-        stack_policy: StackPolicy::Refresh,
-        max_stacks: 1,
-        default_duration_ticks: 120,
-        stat_mods: vec![StatMod {
-            stat_key: "cold_resist".to_string(),
-            add: 10.0,
-            mul: 1.0,
-        }],
-        tick_effects: Vec::new(),
-        ambient_temp_delta_c: 6.0,
-        vfx_cues: vec![VfxCue {
-            cue_id: "steam_plume".to_string(),
-            intensity: 0.7,
-        }],
-        tags: vec![
-            "elemental".to_string(),
-            "steam".to_string(),
-            "steamed".to_string(),
-        ],
-        cancels_tags: vec!["frozen".to_string()],
-        blocked_by_tags: Vec::new(),
-    });
-
-    registry
+    StatusRegistry::with_builtin_rules()
 }
 
 fn default_session_profession_catalog() -> ProfessionCatalog {
@@ -2712,7 +2543,23 @@ impl SeedSession {
             }
         }
 
-        // 7. Statuses, atomic leases, combat, quests, and economy restocks.
+        // 7. Continuous Newton thermal physical states, statuses, atomic leases, combat, quests, and economy restocks.
+        if !self.status_store.physical_states().is_empty() {
+            let thermal_resolutions = self
+                .status_store
+                .step_physical_states(wframe.temperature_c, dt_s as f32);
+            for (_key, resolution) in thermal_resolutions {
+                for proposal in resolution.proposals {
+                    if self.status_registry.contains(&proposal.status_id) {
+                        let _ = self.status_store.apply_proposal(
+                            &self.status_registry,
+                            &proposal,
+                            now_tick,
+                        );
+                    }
+                }
+            }
+        }
         let tick_outputs = self.status_store.step(&self.status_registry, now_tick);
         for output in tick_outputs {
             let payload = serde_json::to_string(&output).unwrap_or_else(|_| "{}".to_string());
@@ -3460,6 +3307,20 @@ impl SeedSession {
             .unwrap_or_else(|| self.clock.ambient_temp_c());
 
         map.insert("active_buffs".to_string(), Value::Array(active_buffs));
+        if !self.status_store.equipment_durabilities().is_empty() {
+            map.insert(
+                "equipment_durability".to_string(),
+                serde_json::to_value(self.status_store.equipment_durabilities())
+                    .unwrap_or_else(|_| json!({})),
+            );
+        }
+        if !self.status_store.physical_states().is_empty() {
+            map.insert(
+                "physical_states".to_string(),
+                serde_json::to_value(self.status_store.physical_states())
+                    .unwrap_or_else(|_| json!({})),
+            );
+        }
         map.insert("npc_schedules".to_string(), Value::Array(npc_schedules));
         map.insert("npc_rumors".to_string(), Value::Array(npc_rumors));
         map.insert("ecology_states".to_string(), Value::Array(ecology_states));
@@ -3984,6 +3845,40 @@ impl SeedSession {
                     }],
                     vec![slice.into()],
                     vec![canonical.into()],
+                ))
+            }
+            "degrade_equipment" => {
+                let slot_key = cmd
+                    .body
+                    .get("slot_key")
+                    .or_else(|| cmd.body.get("slot"))
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.slot_key",
+                            self.revision,
+                            false,
+                        )
+                    })?;
+                let wear_delta = cmd
+                    .body
+                    .get("wear_delta")
+                    .and_then(Value::as_f64)
+                    .filter(|v| v.is_finite() && *v >= 0.0)
+                    .unwrap_or(0.015);
+                Ok((
+                    vec![TxOp {
+                        slice: "status".to_string(),
+                        kind: "degrade_equipment".to_string(),
+                        payload: json!({
+                            "slot_key": slot_key.trim().to_ascii_lowercase(),
+                            "wear_delta": wear_delta,
+                        }),
+                    }],
+                    vec![format!("status:equipment:{}", slot_key.trim().to_ascii_lowercase())],
+                    vec!["equipment_degraded".to_string()],
                 ))
             }
             "apply_status" | "trigger_buff" => {
@@ -4608,6 +4503,32 @@ impl SeedSession {
                     audience: Audience::Public,
                 };
                 Ok((value, Some(patch)))
+            }
+            ("status", "degrade_equipment") => {
+                let slot_key = op
+                    .payload
+                    .get("slot_key")
+                    .and_then(Value::as_str)
+                    .unwrap_or("weapon");
+                let wear_delta = op
+                    .payload
+                    .get("wear_delta")
+                    .and_then(Value::as_f64)
+                    .map(|v| v as f32)
+                    .unwrap_or(0.015);
+                let remaining = self.status_store.degrade_equipment(slot_key, wear_delta);
+                let val = json!({
+                    "slot_key": slot_key,
+                    "durability_01": remaining,
+                    "wear_01": 1.0 - remaining,
+                });
+                let patch = DeltaPatch {
+                    domain: "status".to_string(),
+                    key: format!("equipment:{slot_key}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
             }
             ("status", "apply_status") => {
                 let entity_id = op
@@ -8295,6 +8216,24 @@ fn normalize_status_id(raw: &str) -> String {
         "warmmeal" | "warm_meal" => "warm_meal".to_string(),
         "steam" | "steamed" => "steamed".to_string(),
         "cold" | "chilled" => "chilled".to_string(),
+        "frostbite" | "frostbitten" | "hypothermia_cold" => "frostbitten".to_string(),
+        "scald" | "scalded" => "scalded".to_string(),
+        "soak" | "soaked" => "soaked".to_string(),
+        "oil" | "oiled" => "oiled".to_string(),
+        "warm" | "warmed" => "warmed".to_string(),
+        "overheat" | "overheated" | "desert_heatstroke" => "overheated".to_string(),
+        "bleed" | "bleeding" => "bleeding".to_string(),
+        "grievous" | "grievous_wound" => "grievous_wound".to_string(),
+        "shock" | "shocked" | "electrified" => "shocked".to_string(),
+        "silence" | "silenced" | "mute" => "silenced".to_string(),
+        "stun" | "stunned" => "stunned".to_string(),
+        "poison" | "poisoned" | "mire_miasma" | "ash_choke" => "poisoned".to_string(),
+        "venom" | "envenomed" => "envenomed".to_string(),
+        "web" | "webbed" => "webbed".to_string(),
+        "refresh" | "refreshed" => "refreshed".to_string(),
+        "haste" | "hasted" => "hasted".to_string(),
+        "fortify" | "fortified" => "fortified".to_string(),
+        "bladequenched" | "blade_quenched" => "blade_quenched".to_string(),
         _ => norm,
     }
 }

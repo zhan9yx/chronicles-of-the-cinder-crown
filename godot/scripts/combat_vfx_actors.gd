@@ -31,6 +31,8 @@ const MM_MODE_MANA_SPIRAL: int = 2
 const MM_MODE_RISING_PETAL: int = 3
 const MM_MODE_FLUTTER_SNOW: int = 4
 const MM_MODE_ACID_FIZZ: int = 5
+const MM_MODE_ORBIT_HALO: int = 6
+const MM_MODE_SINKING_MIST: int = 7
 
 const ACTOR_KINDS: Array[String] = [
 	"slash_arc",
@@ -403,7 +405,7 @@ func spawn_shards(
 		var sc: float = scale_base * lerpf(0.72, 1.38, _randf01())
 
 		alive_arr[slot_i] = 1
-		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_ACID_FIZZ)
+		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_SINKING_MIST)
 		pos_arr[slot_i] = origin + Vector3(rx * 0.14, absf(ry) * 0.12, rz * 0.14)
 		vel_arr[slot_i] = launch_dir * spd
 		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
@@ -813,6 +815,342 @@ func spawn_elemental_particle_swarm(
 	return total
 
 
+## Unified status, thermal ΔT, and chemistry micro-voxel particle emitter built strictly
+## on existing MultiMeshInstance3D banks (ZERO ParticleProcessMaterial).
+func spawn_status_particles(
+	cue_id: String,
+	origin: Vector3,
+	count: int = 6,
+	intensity: float = 1.0,
+	params: Dictionary = {}
+) -> int:
+	if not _initialized:
+		initialize()
+	if _mm_banks.size() <= 4:
+		return 0
+	var norm: String = cue_id.strip_edges().to_lower()
+	var safe_orig: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var eff_int: float = clampf(intensity, 0.05, 2.0)
+	var eff_count: int = clampi(int(round(float(maxi(count, 1)) * clampf(eff_int, 0.35, 1.6))), 1, 24)
+	var opacity: float = clampf(float(params.get("opacity", 0.85)), 0.08, 1.0)
+	var scale_base: float = clampf(float(params.get("scale_base", 0.10)), 0.03, 0.38)
+	var total: int = 0
+
+	match norm:
+		"steam_wisp", "steamed", "warm_steam":
+			var rise_spd: float = clampf(float(params.get("rise_speed", 0.92)), 0.2, 3.2)
+			var base_tint: Color = Color(0.95, 0.97, 1.0, opacity)
+			var custom_tint: Variant = params.get("smoke_tint", null)
+			if custom_tint is Array and (custom_tint as Array).size() >= 3:
+				var ct: Array = custom_tint as Array
+				base_tint = Color(float(ct[0]), float(ct[1]), float(ct[2]), opacity)
+			total += spawn_smoke_plume(
+				safe_orig + Vector3(0.0, 0.12, 0.0),
+				eff_count,
+				0.26,
+				base_tint,
+				Color(base_tint.r, base_tint.g, base_tint.b, opacity * 0.85),
+				rise_spd,
+				Vector2(0.75, 1.45),
+				scale_base
+			)
+		"frost_mist", "chilled", "frozen", "frostbitten":
+			var sink_spd: float = clampf(float(params.get("sink_speed", -0.62)), -2.4, -0.12)
+			total += _spawn_status_bank_batch(
+				3,
+				safe_orig + Vector3(0.0, 0.22, 0.0),
+				eff_count,
+				MM_MODE_SINKING_MIST,
+				Color(0.78, 0.94, 1.0, opacity),
+				Color(0.56, 0.84, 0.98, 0.0),
+				0.34,
+				Vector2(0.72, 1.38),
+				scale_base,
+				sink_spd,
+				-0.25,
+				0.28,
+				2.4
+			)
+		"bleeding":
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.95, 0.0),
+				eff_count,
+				MM_MODE_BALLISTIC,
+				Color(0.84, 0.09, 0.12, opacity),
+				Color(0.46, 0.04, 0.06, 0.0),
+				0.28,
+				Vector2(0.32, 0.68),
+				minf(scale_base, 0.075),
+				1.8,
+				-9.8,
+				Vector3(0.0, -0.4, 0.0)
+			)
+		"grievous_wound":
+			var haze_n: int = maxi(2, eff_count - 2)
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.85, 0.0),
+				haze_n,
+				MM_MODE_SMOKE_PLUME,
+				Color(0.56, 0.04, 0.10, opacity),
+				Color(0.24, 0.02, 0.05, 0.0),
+				0.36,
+				Vector2(0.58, 1.12),
+				scale_base * 1.15,
+				0.72,
+				0.18,
+				Vector3.UP
+			)
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.95, 0.0),
+				2,
+				MM_MODE_BALLISTIC,
+				Color(0.86, 0.10, 0.14, 0.95),
+				Color(0.42, 0.03, 0.06, 0.0),
+				0.24,
+				Vector2(0.30, 0.56),
+				0.062,
+				1.6,
+				-9.6,
+				Vector3.DOWN
+			)
+		"shocked", "electric_arc":
+			total += spawn_shards(
+				"diamond_spark",
+				safe_orig + Vector3(0.0, 1.0, 0.0),
+				eff_count,
+				Vector3.UP,
+				Color(0.58, 0.90, 1.0, opacity),
+				Vector2(3.6, 8.4),
+				Vector2(0.12, 0.28),
+				minf(scale_base, 0.09),
+				-4.5
+			)
+			var flick_s: float = float(params.get("flicker_hz", 12.0))
+			if flick_s > 0.0:
+				spawn_flash_light(safe_orig + Vector3(0.0, 1.1, 0.0), Color(0.45, 0.82, 1.0, 1.0), 1.8 * eff_int, 4.5, 0.16, flick_s)
+		"silenced":
+			total += _spawn_status_bank_batch(
+				4,
+				safe_orig + Vector3(0.0, 1.42, 0.0),
+				eff_count,
+				MM_MODE_ORBIT_HALO,
+				Color(0.60, 0.36, 0.96, opacity),
+				Color(0.36, 0.18, 0.72, 0.0),
+				0.48,
+				Vector2(0.75, 1.25),
+				minf(scale_base, 0.082),
+				0.04,
+				0.0,
+				0.46,
+				3.4
+			)
+		"stunned":
+			total += _spawn_status_bank_batch(
+				2,
+				safe_orig + Vector3(0.0, 1.82, 0.0),
+				eff_count,
+				MM_MODE_ORBIT_HALO,
+				Color(1.0, 0.88, 0.34, opacity),
+				Color(1.0, 0.64, 0.16, 0.0),
+				0.38,
+				Vector2(0.80, 1.35),
+				minf(scale_base, 0.088),
+				0.02,
+				0.0,
+				0.38,
+				6.2
+			)
+		"poisoned", "envenomed":
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.55, 0.0),
+				eff_count,
+				MM_MODE_ACID_FIZZ,
+				Color(0.46, 0.96, 0.20, opacity),
+				Color(0.72, 0.28, 0.88, 0.0),
+				0.44,
+				Vector2(0.50, 1.05),
+				minf(scale_base, 0.082),
+				1.15,
+				0.0,
+				Vector3.UP
+			)
+		"burning", "hearth_flame", "flame_aura":
+			var is_hearth: bool = (norm == "hearth_flame")
+			var ember_n: int = maxi(3, int(round(float(eff_count) * 0.65)))
+			var smoke_n: int = maxi(1, eff_count - ember_n)
+			var rise_f: float = clampf(float(params.get("rise_speed", 1.9 if is_hearth else 2.15)), 0.8, 3.8)
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.35 if is_hearth else 0.75, 0.0),
+				ember_n,
+				MM_MODE_RISING_PETAL,
+				Color(1.0, 0.78, 0.24, opacity),
+				Color(1.0, 0.28, 0.05, 0.0),
+				0.34 if is_hearth else 0.48,
+				Vector2(0.45, 0.98),
+				scale_base * 0.92,
+				rise_f,
+				0.0,
+				Vector3.UP
+			)
+			total += spawn_smoke_plume(
+				safe_orig + Vector3(0.0, 0.55 if is_hearth else 0.95, 0.0),
+				smoke_n,
+				0.28,
+				Color(0.15, 0.13, 0.14, opacity * 0.72),
+				Color(1.0, 0.42, 0.12, opacity * 0.65),
+				rise_f * 0.78,
+				Vector2(0.55, 1.15),
+				scale_base * 1.45
+			)
+			var flick_hz: float = float(params.get("flicker_hz", 7.5 if is_hearth else 9.0))
+			if flick_hz > 0.0:
+				spawn_flash_light(
+					safe_orig + Vector3(0.0, 0.85, 0.0),
+					Color(1.0, 0.56, 0.18, 1.0),
+					(2.2 if is_hearth else 1.7) * eff_int,
+					6.5 if is_hearth else 4.8,
+					0.24,
+					flick_hz
+				)
+		"oiled":
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.80, 0.0),
+				eff_count,
+				MM_MODE_BALLISTIC,
+				Color(0.14, 0.11, 0.08, opacity),
+				Color(0.08, 0.06, 0.04, 0.0),
+				0.30,
+				Vector2(0.32, 0.65),
+				0.062,
+				1.2,
+				-8.5,
+				Vector3.DOWN
+			)
+		"webbed":
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.85, 0.0),
+				eff_count,
+				MM_MODE_FLUTTER_SNOW,
+				Color(0.92, 0.95, 1.0, opacity),
+				Color(0.76, 0.82, 0.92, 0.0),
+				0.48,
+				Vector2(0.65, 1.25),
+				0.068,
+				0.18,
+				0.0,
+				Vector3.UP
+			)
+		_:
+			total += _spawn_flek_batch(
+				safe_orig + Vector3(0.0, 0.60, 0.0),
+				eff_count,
+				MM_MODE_RISING_PETAL,
+				Color(0.94, 0.88, 0.62, opacity),
+				Color(0.94, 0.88, 0.62, 0.0),
+				0.45,
+				Vector2(0.52, 1.05),
+				scale_base,
+				0.95,
+				0.0,
+				Vector3.UP
+			)
+	return total
+
+
+func _spawn_status_bank_batch(
+	bank_idx: int,
+	origin: Vector3,
+	count: int,
+	mode: int,
+	start_color: Color,
+	end_color: Color,
+	spread_r: float,
+	life_range: Vector2,
+	scale_base: float,
+	vert_speed: float,
+	gravity: float,
+	orbit_radius: float,
+	orbit_speed: float
+) -> int:
+	if bank_idx < 0 or bank_idx >= _mm_banks.size():
+		return 0
+	var bank: Dictionary = _mm_banks[bank_idx]
+	var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+	var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
+	var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
+	var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
+	var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
+	var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+	var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
+	var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
+	var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
+	var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
+	var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
+	var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+	var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+	var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+	var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
+	var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+	var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
+	var cursor: int = int(bank["cursor"])
+	var cap: int = alive_arr.size()
+	var n: int = clampi(count, 1, 24)
+	var spawned: int = 0
+
+	for i: int in range(n):
+		var slot_i: int = cursor % cap
+		cursor = (cursor + 1) % cap
+		var was_alive: bool = alive_arr[slot_i] == 1
+		var ang: float = (float(i) / float(n)) * TAU + _randf01() * 0.28
+		var rad: float = orbit_radius if mode == MM_MODE_ORBIT_HALO else (clampf(spread_r, 0.06, 3.0) * sqrt(_randf01()))
+		var lf: float = lerpf(life_range.x, life_range.y, _randf01())
+
+		alive_arr[slot_i] = 1
+		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_SINKING_MIST)
+		pos_arr[slot_i] = origin + Vector3(cos(ang) * rad, 0.0 if mode == MM_MODE_ORBIT_HALO else (_randf01() * 0.14), sin(ang) * rad)
+		vel_arr[slot_i] = Vector3(cos(ang) * 0.24, vert_speed * lerpf(0.75, 1.25, _randf01()), sin(ang) * 0.24)
+		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
+		ang_arr[slot_i] = Vector3(_randf_signed() * 2.4, _randf_signed() * 3.2, _randf_signed() * 2.4)
+		anchor_arr[slot_i] = origin
+		age_arr[slot_i] = 0.0
+		life_arr[slot_i] = maxf(0.14, lf)
+		scale_arr[slot_i] = maxf(0.03, scale_base * lerpf(0.82, 1.22, _randf01()))
+		grav_arr[slot_i] = gravity
+		floor_arr[slot_i] = origin.y - 1.4
+		orbit_r_arr[slot_i] = rad
+		orbit_a_arr[slot_i] = ang
+		orbit_w_arr[slot_i] = orbit_speed
+		col_arr[slot_i] = start_color
+		end_col_arr[slot_i] = end_color
+		if not was_alive:
+			_active_shard_count += 1
+		spawned += 1
+
+	bank["alive"] = alive_arr
+	bank["mode"] = mode_arr
+	bank["pos"] = pos_arr
+	bank["vel"] = vel_arr
+	bank["rot"] = rot_arr
+	bank["ang_vel"] = ang_arr
+	bank["anchor"] = anchor_arr
+	bank["age"] = age_arr
+	bank["life"] = life_arr
+	bank["scale"] = scale_arr
+	bank["gravity"] = grav_arr
+	bank["floor_y"] = floor_arr
+	bank["orbit_radius"] = orbit_r_arr
+	bank["orbit_angle"] = orbit_a_arr
+	bank["orbit_speed"] = orbit_w_arr
+	bank["color"] = col_arr
+	bank["end_color"] = end_col_arr
+	bank["cursor"] = cursor
+	var mmi: MultiMeshInstance3D = bank["node"] as MultiMeshInstance3D
+	if mmi != null and is_instance_valid(mmi):
+		mmi.visible = true
+	_mm_banks[bank_idx] = bank
+	return spawned
+
+
 func _spawn_flek_batch(
 	origin: Vector3,
 	count: int,
@@ -859,7 +1197,7 @@ func _spawn_flek_batch(
 		var sc: float = scale_base * lerpf(0.72, 1.38, _randf01())
 
 		alive_arr[slot_i] = 1
-		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_ACID_FIZZ)
+		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_SINKING_MIST)
 		pos_arr[slot_i] = origin + Vector3(cos(ang) * rad, _randf01() * 0.24, sin(ang) * rad)
 		if mode == MM_MODE_BALLISTIC:
 			var sp_v := Vector3(_randf_signed(), absf(_randf_signed()) * 0.85 + 0.25, _randf_signed()).normalized()
@@ -1530,6 +1868,28 @@ func _step_multimesh_banks(dt: float) -> void:
 				s_now = scale_arr[i] * pop_scale
 				c = col_arr[i].lerp(end_col_arr[i], smoothstep(0.25, 0.95, t))
 				c.a = clampf((1.0 - smoothstep(0.75, 1.0, t)) * col_arr[i].a, 0.0, 1.0)
+			elif inst_mode == MM_MODE_ORBIT_HALO:
+				# Orbiting golden stun stars / muted arcane silence ring around actor anchor
+				var ang_oh: float = orbit_a_arr[i] + orbit_w_arr[i] * dt
+				orbit_a_arr[i] = ang_oh
+				var rad_oh: float = maxf(0.18, orbit_r_arr[i])
+				var anc_oh: Vector3 = anchor_arr[i]
+				pos = Vector3(anc_oh.x + cos(ang_oh) * rad_oh, anc_oh.y + sin(ang_oh * 2.0) * 0.04 + vel.y * next_age, anc_oh.z + sin(ang_oh) * rad_oh)
+				pos_arr[i] = pos
+				s_now = scale_arr[i] * (0.85 + 0.25 * sin(t * PI)) * (1.0 - smoothstep(0.78, 1.0, t))
+				c = col_arr[i].lerp(end_col_arr[i], smoothstep(0.55, 1.0, t))
+				c.a = clampf((1.0 - smoothstep(0.72, 1.0, t)) * col_arr[i].a, 0.0, 1.0)
+			elif inst_mode == MM_MODE_SINKING_MIST:
+				# Sinking cool condensation frost mist around chilled drinks/ice in warm air
+				var ang_sm: float = orbit_a_arr[i] + orbit_w_arr[i] * dt
+				orbit_a_arr[i] = ang_sm
+				vel.y += grav_arr[i] * dt
+				pos += Vector3(vel.x * dt + cos(ang_sm) * 0.14 * dt, vel.y * dt, vel.z * dt + sin(ang_sm) * 0.14 * dt)
+				pos_arr[i] = pos
+				vel_arr[i] = vel
+				s_now = scale_arr[i] * (0.78 + t * 0.95) * (1.0 - smoothstep(0.72, 1.0, t))
+				c = col_arr[i].lerp(end_col_arr[i], smoothstep(0.28, 0.95, t))
+				c.a = clampf((1.0 - smoothstep(0.58, 1.0, t)) * col_arr[i].a, 0.0, 1.0)
 			else:
 				vel.y += grav_arr[i] * dt
 				pos += vel * dt

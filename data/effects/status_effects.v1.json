@@ -1,0 +1,689 @@
+{
+  "schema": "seed.status_effects.v1",
+  "version": 1,
+  "tick_rate_hz": 20,
+  "thermal_defaults": {
+    "default_ambient_temp_c": 20.0,
+    "default_ignition_c": 220.0,
+    "oiled_ignition_c": 120.0,
+    "ignition_max_wetness_01": 0.2,
+    "freeze_temp_c": 0.0,
+    "freeze_min_wetness_01": 0.25,
+    "default_newton_rate_per_s": 0.08
+  },
+  "statuses": [
+    {
+      "id": "burning",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "灼烧",
+      "icon_kind": "flame",
+      "color_hex": "#ff5a26",
+      "stack_policy": "Stack",
+      "max_stacks": 3,
+      "default_duration_ticks": 160,
+      "ambient_temp_delta_c": 45.0,
+      "requires_ignition": true,
+      "ignition_min_temp_c": 220.0,
+      "ignition_max_wetness_01": 0.2,
+      "spreads_to_flammable": true,
+      "stat_mods": [],
+      "tick_effects": [
+        { "kind": "damage_fire", "magnitude": 4.0, "interval_ticks": 20 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "burning", "intensity": 0.9 }
+      ],
+      "tags": ["elemental", "fire", "burning"],
+      "cancels_tags": ["frozen", "chilled", "cold", "webbed"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "frozen",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "冻结",
+      "icon_kind": "ice_crystal",
+      "color_hex": "#66d9ff",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 100,
+      "ambient_temp_delta_c": -25.0,
+      "disables_action": true,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.0 },
+        { "stat_key": "shatter_vulnerability", "add": 0.0, "mul": 1.8 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "frost_mist", "intensity": 1.0 }
+      ],
+      "tags": ["elemental", "cold", "frozen", "crowd_control"],
+      "cancels_tags": ["wet", "soaked", "burning", "fire"],
+      "blocked_by_tags": ["warmth"]
+    },
+    {
+      "id": "chilled",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "受寒",
+      "icon_kind": "snowflake",
+      "color_hex": "#84d4f7",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 180,
+      "ambient_temp_delta_c": -12.0,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.75 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "frost_mist", "intensity": 0.5 }
+      ],
+      "tags": ["elemental", "cold", "chilled"],
+      "cancels_tags": [],
+      "blocked_by_tags": ["warmth", "fire"]
+    },
+    {
+      "id": "frostbitten",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "冻伤",
+      "icon_kind": "frostbite",
+      "color_hex": "#4aa8e8",
+      "stack_policy": "Stack",
+      "max_stacks": 2,
+      "default_duration_ticks": 200,
+      "ambient_temp_delta_c": -18.0,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.7 },
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 0.65 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_cold", "magnitude": 2.5, "interval_ticks": 25 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "frost_mist", "intensity": 0.85 }
+      ],
+      "tags": ["elemental", "cold", "frostbitten"],
+      "cancels_tags": [],
+      "blocked_by_tags": ["warmth", "fire"]
+    },
+    {
+      "id": "scalded",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "烫伤",
+      "icon_kind": "steam_scald",
+      "color_hex": "#ff8c52",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 120,
+      "ambient_temp_delta_c": 18.0,
+      "requires_ignition": false,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.9 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_scald", "magnitude": 3.0, "interval_ticks": 20 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "steam_wisp", "intensity": 0.85 }
+      ],
+      "tags": ["elemental", "heat", "scalded"],
+      "cancels_tags": ["chilled", "frozen"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "wet",
+      "category": "elemental_thermal",
+      "polarity": "neutral",
+      "label_zh": "潮湿",
+      "icon_kind": "droplet",
+      "color_hex": "#3da6f5",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 200,
+      "ambient_temp_delta_c": -4.0,
+      "stat_mods": [
+        { "stat_key": "shock_vulnerability", "add": 0.0, "mul": 1.5 },
+        { "stat_key": "fire_resist", "add": 0.0, "mul": 1.25 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "water_droplets", "intensity": 0.6 }
+      ],
+      "tags": ["elemental", "water", "wet"],
+      "cancels_tags": ["fire", "burning"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "soaked",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "浸透",
+      "icon_kind": "droplet_heavy",
+      "color_hex": "#1e7bd6",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 260,
+      "ambient_temp_delta_c": -7.0,
+      "stat_mods": [
+        { "stat_key": "shock_vulnerability", "add": 0.0, "mul": 2.0 },
+        { "stat_key": "fire_resist", "add": 0.0, "mul": 1.5 },
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.92 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "water_droplets", "intensity": 1.0 }
+      ],
+      "tags": ["elemental", "water", "wet", "soaked"],
+      "cancels_tags": ["fire", "burning"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "oiled",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "浸油",
+      "icon_kind": "oil_drop",
+      "color_hex": "#735a38",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 240,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "fire_vulnerability", "add": 0.0, "mul": 1.8 },
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.9 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "oiled", "intensity": 0.75 }
+      ],
+      "tags": ["elemental", "flammable", "oiled"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "warmed",
+      "category": "elemental_thermal",
+      "polarity": "buff",
+      "label_zh": "暖意",
+      "icon_kind": "hearth",
+      "color_hex": "#f59d42",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 360,
+      "ambient_temp_delta_c": 10.0,
+      "stat_mods": [
+        { "stat_key": "cold_resist", "add": 18.0, "mul": 1.0 },
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 1.12 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "steam_wisp", "intensity": 0.35 }
+      ],
+      "tags": ["buff", "warmth", "warmed"],
+      "cancels_tags": ["chilled", "cold"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "overheated",
+      "category": "elemental_thermal",
+      "polarity": "debuff",
+      "label_zh": "酷暑",
+      "icon_kind": "sun_heat",
+      "color_hex": "#e86434",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 180,
+      "ambient_temp_delta_c": 16.0,
+      "stat_mods": [
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 0.65 },
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.9 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_heat", "magnitude": 1.8, "interval_ticks": 30 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "steam_wisp", "intensity": 0.45 }
+      ],
+      "tags": ["elemental", "heat", "overheated"],
+      "cancels_tags": ["chilled", "frostbitten"],
+      "blocked_by_tags": ["cooled"]
+    },
+    {
+      "id": "bleeding",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "流血",
+      "icon_kind": "bleed",
+      "color_hex": "#d92b36",
+      "stack_policy": "Stack",
+      "max_stacks": 3,
+      "default_duration_ticks": 160,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [],
+      "tick_effects": [
+        { "kind": "damage_bleed", "magnitude": 3.5, "interval_ticks": 20 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "bleeding", "intensity": 0.85 }
+      ],
+      "tags": ["combat", "wound", "bleeding"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "grievous_wound",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "重伤",
+      "icon_kind": "grievous",
+      "color_hex": "#a8192e",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 200,
+      "ambient_temp_delta_c": 0.0,
+      "healing_multiplier": 0.5,
+      "stat_mods": [
+        { "stat_key": "healing_received", "add": 0.0, "mul": 0.5 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_bleed", "magnitude": 1.5, "interval_ticks": 30 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "grievous_wound", "intensity": 0.9 }
+      ],
+      "tags": ["combat", "wound", "grievous_wound", "anti_heal"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "shocked",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "感电",
+      "icon_kind": "lightning",
+      "color_hex": "#66ccff",
+      "stack_policy": "ReplaceStronger",
+      "max_stacks": 1,
+      "default_duration_ticks": 60,
+      "ambient_temp_delta_c": 0.0,
+      "interrupts_action": true,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.65 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_shock", "magnitude": 5.0, "interval_ticks": 15 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "shocked", "intensity": 0.95 }
+      ],
+      "tags": ["elemental", "electric", "shocked", "interrupt"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "silenced",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "沉默",
+      "icon_kind": "silence",
+      "color_hex": "#9261e6",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 100,
+      "ambient_temp_delta_c": 0.0,
+      "blocks_spell_cast": true,
+      "stat_mods": [
+        { "stat_key": "spell_cast_allowed", "add": 0.0, "mul": 0.0 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "silenced", "intensity": 0.85 }
+      ],
+      "tags": ["combat", "arcane", "silenced", "crowd_control"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "stunned",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "眩晕",
+      "icon_kind": "stun",
+      "color_hex": "#ffd452",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 50,
+      "ambient_temp_delta_c": 0.0,
+      "disables_action": true,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.0 },
+        { "stat_key": "action_allowed", "add": 0.0, "mul": 0.0 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "stunned", "intensity": 1.0 }
+      ],
+      "tags": ["combat", "stunned", "crowd_control"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "poisoned",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "中毒",
+      "icon_kind": "poison",
+      "color_hex": "#6fd930",
+      "stack_policy": "Stack",
+      "max_stacks": 3,
+      "default_duration_ticks": 220,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 0.88 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_poison", "magnitude": 2.8, "interval_ticks": 25 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "poisoned", "intensity": 0.8 }
+      ],
+      "tags": ["ecology", "toxin", "poisoned"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "envenomed",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "剧毒",
+      "icon_kind": "venom",
+      "color_hex": "#4ee639",
+      "stack_policy": "Stack",
+      "max_stacks": 3,
+      "default_duration_ticks": 240,
+      "ambient_temp_delta_c": 0.0,
+      "healing_multiplier": 0.75,
+      "stat_mods": [
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 0.8 },
+        { "stat_key": "healing_received", "add": 0.0, "mul": 0.75 }
+      ],
+      "tick_effects": [
+        { "kind": "damage_poison", "magnitude": 4.5, "interval_ticks": 20 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "poisoned", "intensity": 1.0 }
+      ],
+      "tags": ["ecology", "toxin", "envenomed"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "webbed",
+      "category": "combat_skill_ecology",
+      "polarity": "debuff",
+      "label_zh": "蛛网",
+      "icon_kind": "web",
+      "color_hex": "#dce4f0",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 120,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 0.25 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "webbed", "intensity": 0.85 }
+      ],
+      "tags": ["ecology", "flammable", "webbed", "crowd_control"],
+      "cancels_tags": [],
+      "blocked_by_tags": ["fire"]
+    },
+    {
+      "id": "well_fed",
+      "category": "sustenance_boon",
+      "polarity": "buff",
+      "label_zh": "饱腹",
+      "icon_kind": "meal",
+      "color_hex": "#75db72",
+      "stack_policy": "Stack",
+      "max_stacks": 3,
+      "default_duration_ticks": 600,
+      "ambient_temp_delta_c": 2.0,
+      "stat_mods": [
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 1.15 },
+        { "stat_key": "attack_power", "add": 4.0, "mul": 1.0 }
+      ],
+      "tick_effects": [
+        { "kind": "heal_hp", "magnitude": 1.5, "interval_ticks": 40 }
+      ],
+      "vfx_cues": [
+        { "cue_id": "hearth_satiety", "intensity": 0.35 }
+      ],
+      "tags": ["food", "buff", "well_fed"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "refreshed",
+      "category": "sustenance_boon",
+      "polarity": "buff",
+      "label_zh": "清凉",
+      "icon_kind": "refresh",
+      "color_hex": "#6ee8d6",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 420,
+      "ambient_temp_delta_c": -6.0,
+      "stat_mods": [
+        { "stat_key": "stamina_regen", "add": 0.0, "mul": 1.25 },
+        { "stat_key": "heat_resist", "add": 18.0, "mul": 1.0 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "frost_mist", "intensity": 0.25 }
+      ],
+      "tags": ["food", "buff", "cooled", "refreshed"],
+      "cancels_tags": ["overheated"],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "hasted",
+      "category": "sustenance_boon",
+      "polarity": "buff",
+      "label_zh": "迅捷",
+      "icon_kind": "haste",
+      "color_hex": "#ffe07d",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 240,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "move_speed", "add": 0.0, "mul": 1.28 },
+        { "stat_key": "attack_speed", "add": 0.0, "mul": 1.2 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "hasted", "intensity": 0.55 }
+      ],
+      "tags": ["buff", "hasted"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "fortified",
+      "category": "sustenance_boon",
+      "polarity": "buff",
+      "label_zh": "坚壁",
+      "icon_kind": "shield",
+      "color_hex": "#c9a86a",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 300,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "armor_rating", "add": 20.0, "mul": 1.0 },
+        { "stat_key": "damage_taken", "add": 0.0, "mul": 0.8 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "fortified", "intensity": 0.5 }
+      ],
+      "tags": ["buff", "fortified"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    },
+    {
+      "id": "blade_quenched",
+      "category": "sustenance_boon",
+      "polarity": "buff",
+      "label_zh": "水淬锋芒",
+      "icon_kind": "blade",
+      "color_hex": "#f5c747",
+      "stack_policy": "Refresh",
+      "max_stacks": 1,
+      "default_duration_ticks": 1200,
+      "ambient_temp_delta_c": 0.0,
+      "stat_mods": [
+        { "stat_key": "attack_power", "add": 0.0, "mul": 1.2 }
+      ],
+      "tick_effects": [],
+      "vfx_cues": [
+        { "cue_id": "blade_quenched", "intensity": 0.5 }
+      ],
+      "tags": ["buff", "weapon", "blade_quenched"],
+      "cancels_tags": [],
+      "blocked_by_tags": []
+    }
+  ],
+  "channel_rules": {
+    "on_consume": [
+      {
+        "archetype": "food_item",
+        "min_temp_c": 85.01,
+        "max_temp_c": 2500.0,
+        "statuses": [
+          { "status_id": "scalded", "potency": 1.0, "duration_ticks": 120 },
+          { "status_id": "well_fed", "potency": 0.5, "duration_ticks": 300 }
+        ],
+        "contact_damage": 4.0,
+        "damage_kind": "damage_scald"
+      },
+      {
+        "archetype": "food_item",
+        "min_temp_c": 45.0,
+        "max_temp_c": 85.0,
+        "statuses": [
+          { "status_id": "warmed", "potency": 1.0, "duration_ticks": 360 },
+          { "status_id": "well_fed", "potency": 1.35, "duration_ticks": 720 }
+        ],
+        "contact_damage": 0.0,
+        "damage_kind": ""
+      },
+      {
+        "archetype": "food_item",
+        "min_temp_c": -50.0,
+        "max_temp_c": 8.0,
+        "statuses": [
+          { "status_id": "refreshed", "potency": 1.0, "duration_ticks": 420 },
+          { "status_id": "well_fed", "potency": 1.0, "duration_ticks": 600 }
+        ],
+        "contact_damage": 0.0,
+        "damage_kind": ""
+      },
+      {
+        "archetype": "food_item",
+        "min_temp_c": 8.01,
+        "max_temp_c": 44.99,
+        "statuses": [
+          { "status_id": "well_fed", "potency": 1.0, "duration_ticks": 600 }
+        ],
+        "contact_damage": 0.0,
+        "damage_kind": ""
+      }
+    ],
+    "on_contact": [
+      {
+        "archetype": "liquid_hazard",
+        "min_temp_c": 450.0,
+        "max_temp_c": 2500.0,
+        "statuses": [
+          { "status_id": "burning", "potency": 1.4, "duration_ticks": 180 }
+        ],
+        "contact_damage": 14.0,
+        "damage_kind": "damage_fire"
+      },
+      {
+        "archetype": "liquid_hazard",
+        "min_temp_c": 75.0,
+        "max_temp_c": 449.99,
+        "statuses": [
+          { "status_id": "scalded", "potency": 1.15, "duration_ticks": 140 },
+          { "status_id": "wet", "potency": 0.85, "duration_ticks": 160 }
+        ],
+        "contact_damage": 8.0,
+        "damage_kind": "damage_scald"
+      },
+      {
+        "archetype": "liquid_hazard",
+        "min_temp_c": -50.0,
+        "max_temp_c": 0.0,
+        "statuses": [
+          { "status_id": "wet", "potency": 0.9, "duration_ticks": 180 },
+          { "status_id": "chilled", "potency": 1.0, "duration_ticks": 180 }
+        ],
+        "contact_damage": 2.0,
+        "damage_kind": "damage_cold"
+      },
+      {
+        "archetype": "hearth_prop",
+        "min_temp_c": 220.0,
+        "max_temp_c": 2500.0,
+        "statuses": [
+          { "status_id": "burning", "potency": 1.0, "duration_ticks": 140 }
+        ],
+        "contact_damage": 6.0,
+        "damage_kind": "damage_fire"
+      }
+    ],
+    "on_hit": {
+      "slash": "bleeding",
+      "bleed": "bleeding",
+      "rend": "grievous_wound",
+      "grievous": "grievous_wound",
+      "grievous_wound": "grievous_wound",
+      "lightning": "shocked",
+      "shock": "shocked",
+      "silence": "silenced",
+      "mute": "silenced",
+      "bash": "stunned",
+      "concuss": "stunned",
+      "stun": "stunned",
+      "poison": "poisoned",
+      "venom": "envenomed",
+      "silk": "webbed",
+      "web": "webbed",
+      "oil": "oiled",
+      "water": "wet",
+      "frost": "chilled",
+      "fire": "burning"
+    },
+    "on_wear": {
+      "weapon_strike": 0.015,
+      "weapon_crit": 0.025,
+      "tool_mine": 0.02,
+      "shield_block": 0.025,
+      "shield_parry": 0.005,
+      "shield_guard_break": 0.06,
+      "armor_hit": 0.018,
+      "garment_weather": 0.004,
+      "acid_corrosion": 0.045,
+      "worn_threshold_01": 0.55,
+      "damaged_threshold_01": 0.25
+    }
+  }
+}

@@ -82,6 +82,8 @@ var _last_world_event_decision: Dictionary = {}
 var _last_world_event_tick: Dictionary = {}
 var _current_sub_biome_id: String = "dawncrest_alluvial_farmland"
 var _world_event_sim_accum: float = 0.0
+var _env_hazard_eval_accum: float = 0.0
+var _last_env_hazard_report: Dictionary = {}
 var _inventory: Dictionary = {
 	"arrow": 36,
 	"bolt": 18,
@@ -4284,6 +4286,139 @@ func _fallback_evaluate_environmental_hazard_and_shelter(payload: Dictionary) ->
 	}
 
 
+func _map_world_weather_to_front(weather_id: String, sub_biome_id: String, season: String) -> String:
+	var w_norm: String = weather_id.strip_edges().to_lower()
+	match w_norm:
+		"alpine_blizzard", "blizzard", "snow", "snowstorm", "frost":
+			return "alpine_blizzard"
+		"volcanic_ashfall", "ashfall", "ash":
+			return "volcanic_ashfall"
+		"mire_fog", "fog", "mist", "miasma":
+			return "mire_fog"
+		"canyon_heatwave", "heatwave", "drought", "scorching":
+			return "canyon_heatwave"
+		"coastal_gale", "gale", "storm", "thunderstorm":
+			return "coastal_gale"
+		"gentle_rain", "rain", "drizzle":
+			return "gentle_rain"
+		_:
+			if sub_biome_id == "alpine_frost_ridge" and season == "deep_winter":
+				return "alpine_blizzard"
+			if sub_biome_id == "amber_canyon_badlands" and season == "high_summer":
+				return "canyon_heatwave"
+			if sub_biome_id == "cinder_charred_thicket":
+				return "volcanic_ashfall"
+			if sub_biome_id == "mistfen_willow_mire":
+				return "mire_fog"
+			return "clear_sky"
+
+
+func _resolve_world_season(day_index: int) -> String:
+	var season_idx: int = posmod(int(day_index / 30), 4)
+	match season_idx:
+		0: return "spring_bloom"
+		1: return "high_summer"
+		2: return "harvest_autumn"
+		_: return "deep_winter"
+
+
+func _resolve_combat_service_peer() -> Variant:
+	var peer: Variant = _peer(&"world_combat")
+	if peer != null and is_instance_valid(peer):
+		return peer
+	var w: Variant = _world()
+	if w != null:
+		var wc: Variant = w.get("_svc_combat")
+		if wc != null and is_instance_valid(wc):
+			return wc
+	return null
+
+
+func step_live_environmental_hazards(delta: float, overrides: Dictionary = {}) -> Dictionary:
+	var w: Variant = _world()
+	var combat_svc: Variant = _resolve_combat_service_peer()
+	var sub_biome_id: String = str(overrides.get("sub_biome_id", _current_sub_biome_id)).strip_edges().to_lower()
+	if sub_biome_id.is_empty():
+		sub_biome_id = "dawncrest_alluvial_farmland"
+	var day_index: int = maxi(0, int(overrides.get("day_index", int(w._world_day) if w != null else 0)))
+	var season: String = _weather_normalize_season(overrides.get("season", _resolve_world_season(day_index)))
+	var raw_weather: String = str(overrides.get("weather_front", overrides.get("weather_id", _current_weather_id)))
+	var front: String = _map_world_weather_to_front(raw_weather, sub_biome_id, season)
+	var hour_f: float = float(overrides.get("hour", float(w._world_minutes) / 60.0 if w != null else 12.0))
+	var is_night: bool = bool(overrides.get("is_night", hour_f < 6.0 or hour_f >= 20.0))
+	var near_hearth: bool = bool(overrides.get("near_hearth_or_fire", false))
+	var wet_factor: float = clampf(float(overrides.get("wet_factor_01", 0.0)), 0.0, 1.0)
+	if combat_svc != null:
+		if not overrides.has("near_hearth_or_fire") and combat_svc.has_method("has_status"):
+			near_hearth = bool(combat_svc.call("has_status", "warm_hearth"))
+		if not overrides.has("wet_factor_01"):
+			if combat_svc.has_method("get_player_physical_state"):
+				var pstate: Dictionary = combat_svc.call("get_player_physical_state") as Dictionary
+				wet_factor = clampf(float(pstate.get("wetness_01", wet_factor)), 0.0, 1.0)
+			elif combat_svc.has_method("has_status"):
+				if bool(combat_svc.call("has_status", "soaked")):
+					wet_factor = 0.95
+				elif bool(combat_svc.call("has_status", "wet")):
+					wet_factor = 0.65
+
+	var req: Dictionary = {
+		"sub_biome_id": sub_biome_id,
+		"season": season,
+		"weather_front": front,
+		"shelter": str(overrides.get("shelter", "open_wilderness")),
+		"is_night": is_night,
+		"near_hearth_or_fire": near_hearth,
+		"wet_factor_01": wet_factor,
+		"lantern_lit": bool(overrides.get("lantern_lit", false)),
+		"mantle_equipped": bool(overrides.get("mantle_equipped", false)),
+		"mantle_kind": str(overrides.get("mantle_kind", "")),
+		"gear_insulation_01": clampf(float(overrides.get("gear_insulation_01", 0.0)), 0.0, 1.0),
+		"exposure_minutes": maxf(1.0, float(overrides.get("exposure_minutes", 30.0))),
+	}
+	if overrides.has("hazard_kind"):
+		req["hazard_kind"] = str(overrides["hazard_kind"])
+	if overrides.has("active_event"):
+		req["active_event"] = str(overrides["active_event"])
+
+	var report: Dictionary = evaluate_environmental_hazard_and_shelter(req)
+	var applied_statuses: Array[String] = []
+	if bool(report.get("ok", false)) and combat_svc != null and combat_svc.has_method("apply_status"):
+		var hazard_kind: String = str(report.get("hazard_kind", "none"))
+		var eff_sev: float = float(report.get("effective_hazard_severity_01", 0.0))
+		var eff_temp_c: float = float(report.get("effective_temp_c", 18.0))
+		var is_safe: bool = bool(report.get("is_safe_refuge", true))
+		var dur_s: float = clampf(4.0 + eff_sev * 8.0 + maxf(0.0, delta), 4.0, 14.0)
+		if not is_safe and eff_sev > 0.18 and hazard_kind != "none":
+			match hazard_kind:
+				"hypothermia_cold":
+					var cold_id: String = "frostbitten" if (eff_sev >= 0.55 or eff_temp_c <= -5.0) else "chilled"
+					combat_svc.call("apply_status", cold_id, dur_s, eff_sev, "env:hypothermia_cold")
+					applied_statuses.append(cold_id)
+				"desert_heatstroke":
+					combat_svc.call("apply_status", "overheated", dur_s, eff_sev, "env:desert_heatstroke")
+					applied_statuses.append("overheated")
+				"ash_choke":
+					combat_svc.call("apply_status", "poisoned", dur_s, eff_sev, "env:ash_choke")
+					applied_statuses.append("poisoned")
+					if eff_sev >= 0.55:
+						combat_svc.call("apply_status", "silenced", minf(dur_s, 6.0), eff_sev, "env:ash_choke")
+						applied_statuses.append("silenced")
+				"mire_miasma":
+					combat_svc.call("apply_status", "poisoned", dur_s, eff_sev, "env:mire_miasma")
+					applied_statuses.append("poisoned")
+				"gale_visibility":
+					if eff_temp_c <= 8.0 and wet_factor >= 0.25:
+						combat_svc.call("apply_status", "chilled", dur_s, eff_sev, "env:gale_visibility")
+						applied_statuses.append("chilled")
+	report["applied_statuses"] = applied_statuses
+	_last_env_hazard_report = report.duplicate(true)
+	return report
+
+
+func get_last_environmental_hazard_report() -> Dictionary:
+	return _last_env_hazard_report.duplicate(true)
+
+
 func compute_seasonal_harvest_yields(request: Dictionary = {}) -> Dictionary:
 	var payload: Dictionary = request.duplicate(true)
 	if not payload.has("world_seed"):
@@ -5730,6 +5865,15 @@ func step_society_schedules(delta: float) -> void:
 			step_town_social_crowd("freeport", crowd_phase, w_id, crowd_alert, crowd_actors, crowd_anchors, maxi(0, _last_tick))
 
 	_current_weather_id = w_id.strip_edges().to_lower()
+	_env_hazard_eval_accum += delta
+	if _env_hazard_eval_accum >= 1.0:
+		var hz_dt: float = _env_hazard_eval_accum
+		_env_hazard_eval_accum = 0.0
+		step_live_environmental_hazards(hz_dt, {
+			"weather_id": _current_weather_id,
+			"hour": hour_f,
+			"day_index": maxi(0, int(w._world_day)),
+		})
 	if _npc_population_active and _npc_ecology != null and is_instance_valid(_npc_ecology):
 		var cur_q: String = str(w._quality_tier)
 		if cur_q != _npc_population_quality:
@@ -6400,6 +6544,8 @@ func cleanup_society_runtime() -> void:
 	_last_world_event_decision.clear()
 	_last_world_event_tick.clear()
 	_world_event_sim_accum = 0.0
+	_env_hazard_eval_accum = 0.0
+	_last_env_hazard_report.clear()
 	_current_sub_biome_id = "dawncrest_alluvial_farmland"
 
 

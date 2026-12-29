@@ -9,6 +9,7 @@ extends "res://scripts/world_services/world_service_base.gd"
 const CombatCameraScript = preload("res://scripts/combat_camera.gd")
 const CombatFeedbackScript = preload("res://scripts/combat_feedback.gd")
 const EffectRoutesScript = preload("res://scripts/effect_routes.gd")
+const StatusVfxPresenterScript = preload("res://scripts/seed_status_vfx_presenter.gd")
 const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const WorldServiceRegistryScript = preload("res://scripts/world_services/world_service_registry.gd")
 const TRACK_B8_DESTRUCTION_FIRE_PATH: String = "res://scripts/seed_destruction_fire_runtime.gd"
@@ -50,11 +51,40 @@ const DISTRICT_BIOMES: Dictionary = {
 	"wilds_camp": {"name": "城外冷杉荒野", "base_temp_c": 14.0},
 }
 
-# M1-11 canonical state keys
+# M1-11 canonical state keys (ONE unified status spine synchronized with Rust StatusStore)
 var _mode_turn_based: bool = false
 var _lock_target_id: String = ""
-var _active_buffs: Dictionary = {} # buff_id -> int(remaining_ticks)
+var _unified_statuses: Dictionary = {} # status_id -> unified status entry
+var _hud_buffs: Dictionary:
+	get:
+		return _unified_statuses
+	set(v):
+		_unified_statuses = v if v != null else {}
 var _command_seq: int = 0
+var _status_vfx_presenter: StatusVfxPresenterScript = null
+var _status_defs_by_id: Dictionary = {}
+var _chemistry_reactions: Array[Dictionary] = []
+var _player_physical_state: Dictionary = {
+	"temperature_c": 20.0,
+	"wetness_01": 0.0,
+	"oil_01": 0.0,
+	"ignition_c": 220.0,
+	"thermal_rate_per_s": 0.08,
+	"archetype": "living_actor",
+	"matter_class": "organic_flesh",
+	"ambient_temp_c": 20.0,
+	"delta_t_c": 0.0,
+}
+var _equipment_durability: Dictionary = {
+	"weapon": 1.0,
+	"shield": 1.0,
+	"armor": 1.0,
+	"tool": 1.0,
+	"garment": 1.0,
+}
+var _status_dot_accum: Dictionary = {}
+var _last_chemistry_reactions: Array[Dictionary] = []
+var _last_ambient_temp_c: float = 18.0
 
 # M3-07 / M3-08 Tactical camera, feedback & combat ecology loop
 var _combat_camera: CombatCamera = null
@@ -102,14 +132,13 @@ const SPELL_STAGE_SPEEDS_MPS: Dictionary = {
 var _destruction_fire: Node = null
 var _using_track_b8_destruction: bool = false
 
-# Playable hotbar, mana, weapon bonus, HUD buffs & lock-on single-owner state
+# Playable hotbar, mana, weapon bonus & lock-on single-owner state
 var _active_hotbar_slot: int = 1
 var _mana: float = 100.0
 var _max_mana: float = 100.0
 var _spell_cast_id: int = 100
 var _weapon_bonus_pct: int = 0
 var _rust_skirmish_hits: int = 0
-var _hud_buffs: Dictionary = {}
 var _env_refresh_accum: float = 0.0
 var _locked_creature_ref: Dictionary = {}
 
@@ -534,10 +563,16 @@ func _on_player_defense_resolved(result: Dictionary) -> void:
 		"forward": fwd,
 		"element": "holy" if outcome == "parry" else "physical",
 	})
-	if outcome == "parry" and w != null and w.hud != null and w.player != null:
-		w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "PERFECT PARRY!", Color(1.0, 0.92, 0.42, 1.0), 1.45, w.player.camera)
-	elif outcome == "guard_break" and w != null and w.hud != null and w.player != null:
-		w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "GUARD BREAK!", Color(1.0, 0.36, 0.24, 1.0), 1.35, w.player.camera)
+	if outcome == "parry":
+		degrade_equipment("shield", 0.005, "shield_parry")
+		if w != null and w.hud != null and w.player != null:
+			w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "PERFECT PARRY!", Color(1.0, 0.92, 0.42, 1.0), 1.45, w.player.camera)
+	elif outcome == "block":
+		degrade_equipment("shield", 0.025, "shield_block")
+	elif outcome == "guard_break":
+		degrade_equipment("shield", 0.060, "shield_guard_break")
+		if w != null and w.hud != null and w.player != null:
+			w.hud.spawn_world_popup(pos + Vector3(0.0, 0.7, 0.0), "GUARD BREAK!", Color(1.0, 0.36, 0.24, 1.0), 1.35, w.player.camera)
 
 
 func dispatch_weapon_action_feedback(
@@ -668,7 +703,607 @@ func apply_buff(buff_id: String, duration_ticks: int) -> void:
 	var clean: String = buff_id.strip_edges()
 	if clean.is_empty() or duration_ticks <= 0:
 		return
-	_active_buffs[clean] = duration_ticks
+	apply_status(clean, float(duration_ticks) / 20.0, 1.0, "buff_tick")
+
+
+func get_status_vfx_presenter() -> StatusVfxPresenterScript:
+	if _status_vfx_presenter == null or not is_instance_valid(_status_vfx_presenter):
+		_status_vfx_presenter = StatusVfxPresenterScript.new()
+		_status_vfx_presenter.name = "SeedStatusVfxPresenter"
+		_status_vfx_presenter.ensure_schemas_loaded()
+		if _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+			attach_owned_node(_status_vfx_presenter, _context.world_root)
+	_ensure_status_schemas_indexed()
+	return _status_vfx_presenter
+
+
+func _ensure_status_schemas_indexed() -> void:
+	if not _status_defs_by_id.is_empty() and not _chemistry_reactions.is_empty():
+		return
+	var presenter: StatusVfxPresenterScript = _status_vfx_presenter
+	if presenter == null or not is_instance_valid(presenter):
+		presenter = StatusVfxPresenterScript.new()
+		presenter.ensure_schemas_loaded()
+		var st_schema_tmp: Dictionary = presenter.get_status_schema()
+		var rx_schema_tmp: Dictionary = presenter.get_reactions_schema()
+		presenter.free()
+		_index_status_and_reaction_schemas(st_schema_tmp, rx_schema_tmp)
+		return
+	presenter.ensure_schemas_loaded()
+	_index_status_and_reaction_schemas(presenter.get_status_schema(), presenter.get_reactions_schema())
+
+
+func _index_status_and_reaction_schemas(st_schema: Dictionary, rx_schema: Dictionary) -> void:
+	_status_defs_by_id.clear()
+	var statuses_v: Variant = st_schema.get("statuses", [])
+	if statuses_v is Array:
+		for s_raw: Variant in (statuses_v as Array):
+			if s_raw is Dictionary:
+				var sd: Dictionary = (s_raw as Dictionary).duplicate(true)
+				var sid: String = str(sd.get("id", "")).strip_edges().to_lower()
+				if not sid.is_empty():
+					_status_defs_by_id[sid] = sd
+	_chemistry_reactions.clear()
+	var rx_v: Variant = rx_schema.get("reactions", [])
+	if rx_v is Array:
+		for r_raw: Variant in (rx_v as Array):
+			if r_raw is Dictionary:
+				_chemistry_reactions.append((r_raw as Dictionary).duplicate(true))
+	_chemistry_reactions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("priority", 0)) > int(b.get("priority", 0))
+	)
+
+
+static func normalize_status_id(raw_id: String) -> String:
+	var norm: String = raw_id.strip_edges().to_lower().replace("-", "_").replace(" ", "_")
+	match norm:
+		"cold":
+			return "chilled"
+		"frostbite", "hypothermia_cold":
+			return "frostbitten"
+		"desert_heatstroke", "heatstroke", "overheat":
+			return "overheated"
+		"mire_miasma", "miasma":
+			return "poisoned"
+		"ash_choke":
+			return "poisoned"
+		"scald":
+			return "scalded"
+		"soak":
+			return "soaked"
+		"oil":
+			return "oiled"
+		"warm":
+			return "warmed"
+		"bleed":
+			return "bleeding"
+		"grievous", "rend":
+			return "grievous_wound"
+		"shock", "electrified":
+			return "shocked"
+		"silence", "mute":
+			return "silenced"
+		"stun", "concuss":
+			return "stunned"
+		"venom":
+			return "envenomed"
+		"web", "silk":
+			return "webbed"
+		"refresh":
+			return "refreshed"
+		"haste":
+			return "hasted"
+		"fortify":
+			return "fortified"
+		_:
+			return norm
+
+
+func has_status(status_id: String) -> bool:
+	var norm: String = normalize_status_id(status_id)
+	return _unified_statuses.has(norm) or _unified_statuses.has(status_id)
+
+
+func remove_status(status_id: String) -> bool:
+	var norm: String = normalize_status_id(status_id)
+	var removed: bool = _unified_statuses.erase(norm)
+	if status_id != norm:
+		removed = _unified_statuses.erase(status_id) or removed
+	_status_dot_accum.erase(norm)
+	return removed
+
+
+func clear_all_statuses() -> void:
+	_unified_statuses.clear()
+	_status_dot_accum.clear()
+	_last_chemistry_reactions.clear()
+	_player_physical_state["wetness_01"] = 0.0
+	_player_physical_state["oil_01"] = 0.0
+
+
+func evaluate_chemistry_event(incoming_tag: String) -> Dictionary:
+	_ensure_status_schemas_indexed()
+	var rx: Dictionary = _evaluate_chemistry_reaction_on_player(incoming_tag)
+	if rx.is_empty():
+		return {"triggered": false, "id": "", "bonus_damage_multiplier": 1.0}
+	_last_chemistry_reactions.append(rx)
+	while _last_chemistry_reactions.size() > 16:
+		_last_chemistry_reactions.remove_at(0)
+	var w_rx: Variant = _world()
+	var p_pos_rx: Vector3 = w_rx.player.global_position if (w_rx != null and w_rx.player != null and is_instance_valid(w_rx.player)) else Vector3.ZERO
+	if w_rx != null and w_rx.vfx_pool != null and is_instance_valid(w_rx.vfx_pool):
+		get_status_vfx_presenter().emit_chemistry_reaction_burst(rx, p_pos_rx, w_rx.vfx_pool)
+	for cid_v: Variant in (rx.get("cancels_statuses", []) as Array):
+		remove_status(str(cid_v))
+	var rx_id: String = str(rx.get("id", ""))
+	var t_delta: float = float(rx.get("temp_delta_c", 0.0))
+	_player_physical_state["temperature_c"] = clampf(float(_player_physical_state.get("temperature_c", 20.0)) + t_delta, -273.15, 2500.0)
+	var spawned_ids: Array = rx.get("spawned_statuses", []) as Array
+	var bonus_stacks: int = int(rx.get("bonus_stacks", 0))
+	var pot_mul: float = float(rx.get("potency_multiplier", 1.0))
+	for sid_v: Variant in spawned_ids:
+		var sid_s: String = str(sid_v)
+		var passes: int = maxi(1, bonus_stacks if sid_s == "burning" and bonus_stacks > 0 else 1)
+		for _p: int in range(passes):
+			_upsert_unified_status(sid_s, -1.0, pot_mul, "reaction:" + rx_id, "", Color(0, 0, 0, 0))
+	var out: Dictionary = rx.duplicate(true)
+	out["triggered"] = true
+	return out
+
+
+func get_unified_statuses() -> Dictionary:
+	return _unified_statuses.duplicate(true)
+
+
+func is_player_silenced() -> bool:
+	return has_status("silenced")
+
+
+func is_player_stunned() -> bool:
+	return has_status("stunned") or has_status("frozen")
+
+
+func get_player_healing_multiplier() -> float:
+	var mul: float = 1.0
+	if has_status("grievous_wound"):
+		mul *= 0.5
+	if has_status("envenomed"):
+		mul *= 0.75
+	return clampf(mul, 0.0, 4.0)
+
+
+func apply_player_healing(hp_delta: float, stamina_delta: float = 0.0) -> Dictionary:
+	var heal_mul: float = get_player_healing_multiplier()
+	var eff_hp: float = (hp_delta * heal_mul) if hp_delta > 0.0 else hp_delta
+	var w: Variant = _world()
+	if w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("restore_vitals"):
+		w.player.restore_vitals(eff_hp, stamina_delta)
+	return {
+		"ok": true,
+		"raw_hp_delta": hp_delta,
+		"effective_hp_delta": eff_hp,
+		"healing_multiplier": heal_mul,
+		"stamina_delta": stamina_delta,
+	}
+
+
+func get_player_physical_state() -> Dictionary:
+	return _player_physical_state.duplicate(true)
+
+
+func set_player_physical_state(patch: Dictionary) -> Dictionary:
+	for k_v: Variant in patch.keys():
+		var k: String = str(k_v)
+		_player_physical_state[k] = patch[k_v]
+	_player_physical_state["temperature_c"] = clampf(float(_player_physical_state.get("temperature_c", 20.0)), -273.15, 2500.0)
+	_player_physical_state["wetness_01"] = clampf(float(_player_physical_state.get("wetness_01", 0.0)), 0.0, 1.0)
+	_player_physical_state["oil_01"] = clampf(float(_player_physical_state.get("oil_01", 0.0)), 0.0, 1.0)
+	_player_physical_state["delta_t_c"] = snappedf(
+		float(_player_physical_state["temperature_c"]) - float(_player_physical_state.get("ambient_temp_c", _last_ambient_temp_c)),
+		0.01
+	)
+	return get_player_physical_state()
+
+
+static func step_entity_thermal(phys: Dictionary, ambient_temp_c: float, dt_s: float) -> Dictionary:
+	var out: Dictionary = phys.duplicate(true)
+	var t_cur: float = clampf(float(out.get("temperature_c", 20.0)), -273.15, 2500.0)
+	var wet: float = clampf(float(out.get("wetness_01", 0.0)), 0.0, 1.0)
+	var oil: float = clampf(float(out.get("oil_01", 0.0)), 0.0, 1.0)
+	var ig_c: float = clampf(float(out.get("ignition_c", 220.0)), 60.0, 1200.0)
+	var rate: float = clampf(float(out.get("thermal_rate_per_s", 0.08)), 0.001, 4.0)
+	var amb: float = clampf(ambient_temp_c, -273.15, 2500.0)
+	if dt_s > 0.0:
+		var decay: float = exp(-rate * dt_s)
+		t_cur = amb + (t_cur - amb) * decay
+		if t_cur > 12.0 and wet > 0.0:
+			var dry_rate: float = 0.02 + clampf((t_cur - 12.0) / 180.0, 0.0, 0.35)
+			wet = clampf(wet - dry_rate * dt_s, 0.0, 1.0)
+	var eff_ig: float = minf(ig_c, 120.0) if oil >= 0.2 else ig_c
+	out["temperature_c"] = t_cur
+	out["wetness_01"] = wet
+	out["oil_01"] = oil
+	out["ignition_c"] = ig_c
+	out["ambient_temp_c"] = amb
+	out["delta_t_c"] = snappedf(t_cur - amb, 0.01)
+	out["can_ignite"] = (t_cur >= eff_ig) and (wet < 0.2)
+	out["can_freeze"] = (wet >= 0.25) and (t_cur <= 0.0)
+	return out
+
+
+func degrade_equipment(slot_id: String, wear_delta: float, reason: String = "combat_wear") -> Dictionary:
+	var slot: String = slot_id.strip_edges().to_lower()
+	if slot.is_empty():
+		slot = "weapon"
+	var cur: float = clampf(float(_equipment_durability.get(slot, 1.0)), 0.0, 1.0)
+	var delta_w: float = maxf(0.0, wear_delta)
+	var next_d: float = clampf(cur - delta_w, 0.0, 1.0)
+	_equipment_durability[slot] = next_d
+	var wear_01: float = clampf(1.0 - next_d, 0.0, 1.0)
+	var w: Variant = _world()
+	if w != null and w.has_method("submit_runtime_command"):
+		w.call("submit_runtime_command", "degrade_equipment", {
+			"slot_key": slot,
+			"wear_delta": delta_w,
+			"reason": reason,
+		})
+	return {
+		"ok": true,
+		"slot": slot,
+		"durability_01": snappedf(next_d, 0.0001),
+		"durability_wear_01": snappedf(wear_01, 0.0001),
+		"worn": next_d < 0.55,
+		"damaged": next_d < 0.25,
+		"broken": next_d <= 0.0,
+		"reason": reason,
+	}
+
+
+func repair_equipment(slot_id: String, restore_delta: float = 1.0) -> Dictionary:
+	var slot: String = slot_id.strip_edges().to_lower()
+	if slot.is_empty():
+		slot = "weapon"
+	var cur: float = clampf(float(_equipment_durability.get(slot, 1.0)), 0.0, 1.0)
+	var next_d: float = clampf(cur + maxf(0.0, restore_delta), 0.0, 1.0)
+	_equipment_durability[slot] = next_d
+	return {
+		"ok": true,
+		"slot": slot,
+		"durability_01": snappedf(next_d, 0.0001),
+		"durability_wear_01": snappedf(1.0 - next_d, 0.0001),
+	}
+
+
+func get_equipment_durability(slot_id: String) -> float:
+	return clampf(float(_equipment_durability.get(slot_id.strip_edges().to_lower(), 1.0)), 0.0, 1.0)
+
+
+func get_all_equipment_durability() -> Dictionary:
+	return _equipment_durability.duplicate(true)
+
+
+func apply_status(
+	status_id: String,
+	duration_s: float = -1.0,
+	potency: float = 1.0,
+	source: String = "combat",
+	label_override: String = "",
+	color_override: Color = Color(0.0, 0.0, 0.0, 0.0),
+	sync_runtime: bool = true
+) -> Dictionary:
+	_ensure_status_schemas_indexed()
+	var norm_id: String = normalize_status_id(status_id)
+	if norm_id.is_empty():
+		return {"ok": false, "reason": "empty_status_id"}
+	var def: Dictionary = _status_defs_by_id.get(norm_id, {}) as Dictionary
+
+	# 1. Evaluate deterministic chemistry reactions first
+	var rx: Dictionary = _evaluate_chemistry_reaction_on_player(norm_id)
+	if not rx.is_empty():
+		_last_chemistry_reactions.append(rx)
+		while _last_chemistry_reactions.size() > 16:
+			_last_chemistry_reactions.remove_at(0)
+		var w_rx: Variant = _world()
+		var p_pos_rx: Vector3 = w_rx.player.global_position if (w_rx != null and w_rx.player != null and is_instance_valid(w_rx.player)) else Vector3.ZERO
+		if w_rx != null and w_rx.vfx_pool != null and is_instance_valid(w_rx.vfx_pool):
+			get_status_vfx_presenter().emit_chemistry_reaction_burst(rx, p_pos_rx, w_rx.vfx_pool)
+		var sfx_id: String = str(rx.get("sfx_cue", ""))
+		if w_rx != null and not sfx_id.is_empty():
+			w_rx.call("_play_sfx", sfx_id, p_pos_rx)
+		for cid_v: Variant in (rx.get("cancels_statuses", []) as Array):
+			remove_status(str(cid_v))
+		var rx_id: String = str(rx.get("id", ""))
+		var spawned_ids: Array = rx.get("spawned_statuses", []) as Array
+		var bonus_stacks: int = int(rx.get("bonus_stacks", 0))
+		var pot_mul: float = float(rx.get("potency_multiplier", 1.0))
+		var t_delta: float = float(rx.get("temp_delta_c", 0.0))
+		_player_physical_state["temperature_c"] = clampf(float(_player_physical_state.get("temperature_c", 20.0)) + t_delta, -273.15, 2500.0)
+		for sid_v: Variant in spawned_ids:
+			var sid_s: String = str(sid_v)
+			var passes: int = maxi(1, bonus_stacks if sid_s == "burning" and bonus_stacks > 0 else 1)
+			for _p: int in range(passes):
+				_upsert_unified_status(sid_s, duration_s, potency * pot_mul, "reaction:" + rx_id, "", Color(0, 0, 0, 0))
+		if sync_runtime:
+			_sync_status_to_rust_runtime(norm_id, duration_s, potency, source)
+		return {
+			"ok": true,
+			"status_id": norm_id,
+			"reaction": rx,
+			"spawned_statuses": spawned_ids,
+			"cancelled_statuses": rx.get("cancels_statuses", []),
+		}
+
+	# 2. Check blocked_by_tags
+	var blocked_tags: Array = def.get("blocked_by_tags", []) as Array
+	if not blocked_tags.is_empty():
+		for existing_id_v: Variant in _unified_statuses.keys():
+			var existing_def: Dictionary = _status_defs_by_id.get(str(existing_id_v), {}) as Dictionary
+			var existing_tags: Array = existing_def.get("tags", []) as Array
+			for bt: Variant in blocked_tags:
+				if existing_tags.has(str(bt)):
+					return {"ok": false, "blocked": true, "blocked_by": str(existing_id_v), "status_id": norm_id}
+
+	# 3. Cancel conflicting statuses via cancels_tags
+	var cancelled: Array[String] = []
+	var cancels_tags: Array = def.get("cancels_tags", []) as Array
+	if not cancels_tags.is_empty():
+		for existing_id_v: Variant in _unified_statuses.keys():
+			var eid: String = str(existing_id_v)
+			var existing_def: Dictionary = _status_defs_by_id.get(eid, {}) as Dictionary
+			var existing_tags: Array = existing_def.get("tags", []) as Array
+			var should_cancel: bool = false
+			for ct: Variant in cancels_tags:
+				if eid == str(ct) or existing_tags.has(str(ct)):
+					should_cancel = true
+					break
+			if should_cancel:
+				cancelled.append(eid)
+		for cid: String in cancelled:
+			remove_status(cid)
+
+	var entry: Dictionary = _upsert_unified_status(norm_id, duration_s, potency, source, label_override, color_override)
+	_apply_status_physical_side_effects(norm_id)
+	if sync_runtime:
+		_sync_status_to_rust_runtime(norm_id, duration_s, potency, source)
+	return {
+		"ok": true,
+		"status_id": norm_id,
+		"entry": entry,
+		"cancelled_statuses": cancelled,
+		"reaction": {},
+	}
+
+
+func _upsert_unified_status(
+	norm_id: String,
+	duration_s: float,
+	potency: float,
+	source: String,
+	label_override: String,
+	color_override: Color
+) -> Dictionary:
+	var def: Dictionary = _status_defs_by_id.get(norm_id, {}) as Dictionary
+	var default_dur_s: float = float(def.get("default_duration_ticks", 160)) / 20.0
+	var is_perm: bool = (duration_s < 0.0 and not label_override.is_empty() and norm_id == "blade_quenched")
+	var eff_dur: float = -1.0 if is_perm else (duration_s if duration_s > 0.0 else default_dur_s)
+	var stack_policy: String = str(def.get("stack_policy", "Refresh"))
+	var max_stacks: int = maxi(1, int(def.get("max_stacks", 1)))
+	var label_s: String = label_override if not label_override.strip_edges().is_empty() else str(def.get("label_zh", norm_id))
+	var col_hex: String = str(def.get("color_hex", "#8de1cf"))
+	var col: Color = color_override if color_override.a > 0.01 else Color(col_hex)
+	var stacks: int = 1
+	var eff_potency: float = maxf(0.1, potency)
+
+	if _unified_statuses.has(norm_id):
+		var prev: Dictionary = _unified_statuses[norm_id] as Dictionary
+		var prev_stacks: int = maxi(1, int(prev.get("stacks", 1)))
+		var prev_pot: float = float(prev.get("potency", 1.0))
+		if stack_policy == "ReplaceStronger" and eff_potency < prev_pot:
+			return prev
+		if stack_policy == "Stack":
+			stacks = mini(max_stacks, prev_stacks + 1)
+		eff_potency = maxf(eff_potency, prev_pot)
+		if eff_dur > 0.0 and float(prev.get("remaining_s", 0.0)) > eff_dur:
+			eff_dur = float(prev.get("remaining_s", eff_dur))
+
+	var entry: Dictionary = {
+		"id": norm_id,
+		"label": label_s,
+		"remaining_s": eff_dur,
+		"duration_s": eff_dur if eff_dur > 0.0 else default_dur_s,
+		"stacks": stacks,
+		"potency": eff_potency,
+		"color": col,
+		"source": source,
+		"polarity": str(def.get("polarity", "buff")),
+		"icon_kind": str(def.get("icon_kind", norm_id)),
+		"category": str(def.get("category", "general")),
+	}
+	_unified_statuses[norm_id] = entry
+	return entry
+
+
+func _apply_status_physical_side_effects(norm_id: String) -> void:
+	match norm_id:
+		"wet":
+			_player_physical_state["wetness_01"] = maxf(float(_player_physical_state.get("wetness_01", 0.0)), 0.55)
+		"soaked":
+			_player_physical_state["wetness_01"] = 1.0
+		"oiled":
+			_player_physical_state["oil_01"] = 0.85
+		"burning":
+			_player_physical_state["wetness_01"] = 0.0
+			_player_physical_state["temperature_c"] = maxf(float(_player_physical_state.get("temperature_c", 20.0)), 260.0)
+		"frozen":
+			_player_physical_state["temperature_c"] = minf(float(_player_physical_state.get("temperature_c", 20.0)), -5.0)
+		"chilled", "frostbitten":
+			_player_physical_state["temperature_c"] = minf(float(_player_physical_state.get("temperature_c", 20.0)), 2.0)
+
+
+func _evaluate_chemistry_reaction_on_player(incoming_tag: String) -> Dictionary:
+	var tag: String = incoming_tag.strip_edges().to_lower()
+	for rx: Dictionary in _chemistry_reactions:
+		var existing_any: Array = rx.get("existing_any", []) as Array
+		var incoming_any: Array = rx.get("incoming_any", []) as Array
+		var sym: bool = bool(rx.get("symmetric", false))
+		var fwd_match: bool = incoming_any.has(tag) and _player_has_any_status(existing_any)
+		var rev_match: bool = sym and existing_any.has(tag) and _player_has_any_status(incoming_any)
+		if fwd_match or rev_match:
+			return rx.duplicate(true)
+	return {}
+
+
+func _player_has_any_status(ids: Array) -> bool:
+	for id_v: Variant in ids:
+		var sid: String = str(id_v).strip_edges().to_lower()
+		if _unified_statuses.has(sid):
+			return true
+	return false
+
+
+func _sync_status_to_rust_runtime(status_id: String, duration_s: float, potency: float, source: String) -> void:
+	var w: Variant = _world()
+	if w == null or not w.has_method("submit_runtime_command"):
+		return
+	var rt: Variant = w.get("_runtime_node")
+	if rt == null or not is_instance_valid(rt):
+		return
+	var ticks: int = maxi(20, int(round(maxf(duration_s, 1.0) * 20.0)))
+	w.call("submit_runtime_command", "apply_status", {
+		"entity_id": 1,
+		"status_id": status_id,
+		"duration_ticks": ticks,
+		"potency": potency,
+		"source_key": source,
+	})
+
+
+func resolve_channel_interaction(
+	source_state: Dictionary,
+	target_archetype: String,
+	channel: String,
+	payload_tag: String = "",
+	apply_to_player: bool = true
+) -> Dictionary:
+	_ensure_status_schemas_indexed()
+	var ch: String = channel.strip_edges().to_lower()
+	var arch: String = str(source_state.get("archetype", target_archetype)).strip_edges().to_lower()
+	var temp_c: float = float(source_state.get("temperature_c", 20.0))
+	var wet_01: float = clampf(float(source_state.get("wetness_01", 0.0)), 0.0, 1.0)
+	var oil_01: float = clampf(float(source_state.get("oil_01", 0.0)), 0.0, 1.0)
+	var ig_c: float = minf(float(source_state.get("ignition_c", 220.0)), 120.0) if oil_01 >= 0.2 else float(source_state.get("ignition_c", 220.0))
+	var can_ignite: bool = (temp_c >= ig_c) and (wet_01 < 0.2)
+	var tag: String = payload_tag.strip_edges().to_lower().replace("-", "_").replace(" ", "_")
+
+	var applied_statuses: Array[Dictionary] = []
+	var contact_damage: float = 0.0
+	var damage_kind: String = ""
+	var wear_result: Dictionary = {}
+	var reaction_out: Dictionary = {}
+
+	var presenter: StatusVfxPresenterScript = get_status_vfx_presenter()
+	var schema_channels: Dictionary = presenter.get_status_schema().get("channel_rules", {}) as Dictionary
+
+	match ch:
+		"on_consume":
+			var rules_c: Array = schema_channels.get("on_consume", []) as Array
+			for r_raw: Variant in rules_c:
+				if not (r_raw is Dictionary):
+					continue
+				var r: Dictionary = r_raw as Dictionary
+				if str(r.get("archetype", "")) != arch:
+					continue
+				if temp_c >= float(r.get("min_temp_c", -9999.0)) and temp_c <= float(r.get("max_temp_c", 9999.0)):
+					contact_damage = float(r.get("contact_damage", 0.0))
+					damage_kind = str(r.get("damage_kind", ""))
+					for st_raw: Variant in (r.get("statuses", []) as Array):
+						if st_raw is Dictionary:
+							var sd: Dictionary = st_raw as Dictionary
+							var sid: String = str(sd.get("status_id", ""))
+							var dur_s: float = float(sd.get("duration_ticks", 300)) / 20.0
+							var pot: float = float(sd.get("potency", 1.0))
+							applied_statuses.append({"status_id": sid, "duration_s": dur_s, "potency": pot})
+							if apply_to_player:
+								apply_status(sid, dur_s, pot, "channel:on_consume")
+					break
+		"on_contact":
+			var rules_ct: Array = schema_channels.get("on_contact", []) as Array
+			var matched_ct: bool = false
+			for r_raw: Variant in rules_ct:
+				if not (r_raw is Dictionary):
+					continue
+				var r: Dictionary = r_raw as Dictionary
+				if str(r.get("archetype", "")) != arch:
+					continue
+				if temp_c >= float(r.get("min_temp_c", -9999.0)) and temp_c <= float(r.get("max_temp_c", 9999.0)):
+					if arch == "hearth_prop" and not can_ignite:
+						continue
+					matched_ct = true
+					contact_damage = float(r.get("contact_damage", 0.0))
+					damage_kind = str(r.get("damage_kind", ""))
+					for st_raw: Variant in (r.get("statuses", []) as Array):
+						if st_raw is Dictionary:
+							var sd: Dictionary = st_raw as Dictionary
+							var sid: String = str(sd.get("status_id", ""))
+							var dur_s: float = float(sd.get("duration_ticks", 160)) / 20.0
+							var pot: float = float(sd.get("potency", 1.0))
+							applied_statuses.append({"status_id": sid, "duration_s": dur_s, "potency": pot})
+							if apply_to_player:
+								apply_status(sid, dur_s, pot, "channel:on_contact")
+					break
+			if not matched_ct and arch == "liquid_hazard":
+				applied_statuses.append({"status_id": "wet", "duration_s": 8.0, "potency": 0.75})
+				if apply_to_player:
+					apply_status("wet", 8.0, 0.75, "channel:on_contact")
+		"on_hit":
+			var hit_map: Dictionary = schema_channels.get("on_hit", {}) as Dictionary
+			var mapped_id: String = str(hit_map.get(tag, normalize_status_id(tag)))
+			if tag in ["blunt", "heavy_physical", "hammer"]:
+				var rx_blunt: Dictionary = _evaluate_chemistry_reaction_on_player(tag)
+				if not rx_blunt.is_empty():
+					reaction_out = rx_blunt
+					if apply_to_player:
+						apply_status(tag, 6.0, 1.0, "channel:on_hit")
+			elif not mapped_id.is_empty() and _status_defs_by_id.has(mapped_id):
+				applied_statuses.append({"status_id": mapped_id, "duration_s": -1.0, "potency": 1.0})
+				if apply_to_player:
+					var res_h: Dictionary = apply_status(mapped_id, -1.0, 1.0, "channel:on_hit")
+					if res_h.has("reaction") and not (res_h["reaction"] as Dictionary).is_empty():
+						reaction_out = res_h["reaction"] as Dictionary
+		"on_tick":
+			if can_ignite:
+				applied_statuses.append({"status_id": "burning", "duration_s": 8.0, "potency": 1.0})
+				if apply_to_player:
+					apply_status("burning", 8.0, 1.0, "channel:on_tick")
+			elif wet_01 >= 0.25 and temp_c <= 0.0:
+				applied_statuses.append({"status_id": "frozen", "duration_s": 5.0, "potency": 1.0})
+				if apply_to_player:
+					apply_status("frozen", 5.0, 1.0, "channel:on_tick")
+		"on_wear":
+			var wear_map: Dictionary = schema_channels.get("on_wear", {}) as Dictionary
+			var wear_val: float = float(wear_map.get(tag, 0.015))
+			var slot_name: String = "shield" if (target_archetype == "shield" or tag.begins_with("shield")) else ("garment" if target_archetype == "garment" else ("tool" if tag.begins_with("tool") else "weapon"))
+			wear_result = degrade_equipment(slot_name, wear_val, "channel:on_wear:" + tag)
+
+	if apply_to_player and contact_damage > 0.0:
+		var w_dmg: Variant = _world()
+		if w_dmg != null and w_dmg.player != null and is_instance_valid(w_dmg.player) and w_dmg.player.has_method("apply_damage"):
+			w_dmg.player.apply_damage(contact_damage)
+
+	return {
+		"ok": true,
+		"channel": ch,
+		"archetype": arch,
+		"applied_statuses": applied_statuses,
+		"contact_damage": contact_damage,
+		"damage_kind": damage_kind,
+		"wear": wear_result,
+		"reaction": reaction_out,
+	}
+
+
+func get_last_chemistry_reactions() -> Array[Dictionary]:
+	return _last_chemistry_reactions.duplicate(true)
 
 
 func submit_combat_action(action_kind: String, payload: Dictionary = {}) -> Dictionary:
@@ -1604,23 +2239,51 @@ func step_combat_and_focus_fx(delta: float) -> void:
 
 
 func apply_player_buff(buff_id: String, label: String, duration_s: float, color: Color) -> void:
-	_hud_buffs[buff_id] = {
-		"id": buff_id,
-		"label": label,
-		"remaining_s": duration_s,
-		"color": color,
-	}
+	apply_status(buff_id, duration_s, 1.0, "world_buff", label, color)
+
+
+func _step_status_dots(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var w: Variant = _world()
+	var has_player: bool = w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("apply_damage")
+	for sid_v: Variant in _unified_statuses.keys():
+		var sid: String = str(sid_v)
+		var def: Dictionary = _status_defs_by_id.get(sid, {}) as Dictionary
+		var tick_effects: Array = def.get("tick_effects", []) as Array
+		if tick_effects.is_empty():
+			continue
+		var entry: Dictionary = _unified_statuses[sid] as Dictionary
+		var stacks: int = maxi(1, int(entry.get("stacks", 1)))
+		var potency: float = maxf(0.1, float(entry.get("potency", 1.0)))
+		var accum: float = float(_status_dot_accum.get(sid, 0.0)) + delta
+		for te_raw: Variant in tick_effects:
+			if not (te_raw is Dictionary):
+				continue
+			var te: Dictionary = te_raw as Dictionary
+			var interval_s: float = maxf(0.25, float(te.get("interval_ticks", 20)) / 20.0)
+			if accum >= interval_s:
+				accum -= interval_s
+				var kind: String = str(te.get("kind", ""))
+				var mag: float = float(te.get("magnitude", 0.0)) * float(stacks) * potency
+				if kind.begins_with("damage_") and has_player and mag > 0.0:
+					w.player.apply_damage(mag)
+				elif kind == "heal_hp" and mag > 0.0:
+					apply_player_healing(mag, 0.0)
+		_status_dot_accum[sid] = accum
 
 
 func update_environment_and_buffs(delta: float) -> void:
 	var w: Variant = _world()
 	if w == null:
 		return
+	_ensure_status_schemas_indexed()
 	if delta > 0.0:
+		_step_status_dots(delta)
 		var expired: Array[String] = []
-		for bid_raw: Variant in _hud_buffs.keys():
+		for bid_raw: Variant in _unified_statuses.keys():
 			var bid: String = str(bid_raw)
-			var b: Dictionary = _hud_buffs[bid] as Dictionary
+			var b: Dictionary = _unified_statuses[bid] as Dictionary
 			var rem: float = float(b.get("remaining_s", -1.0))
 			if rem > 0.0:
 				rem -= delta
@@ -1628,13 +2291,15 @@ func update_environment_and_buffs(delta: float) -> void:
 					expired.append(bid)
 				else:
 					b["remaining_s"] = rem
-					_hud_buffs[bid] = b
+					_unified_statuses[bid] = b
 		for ek: String in expired:
-			_hud_buffs.erase(ek)
+			_unified_statuses.erase(ek)
+			_status_dot_accum.erase(ek)
 
 	_env_refresh_accum += delta
 	if delta > 0.0 and _env_refresh_accum < 0.25:
 		return
+	var env_dt: float = _env_refresh_accum if delta > 0.0 else 0.0
 	_env_refresh_accum = 0.0
 
 	var p_pos: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
@@ -1674,9 +2339,12 @@ func update_environment_and_buffs(delta: float) -> void:
 	var hour_f: float = float(w._world_minutes) / 60.0
 	var diurnal: float = -4.5 if (hour_f < 6.0 or hour_f > 20.0) else (2.5 if (hour_f >= 11.0 and hour_f <= 16.0) else 0.0)
 	temp_c += diurnal + float(w_info.get("temp_offset_c", 0.0))
+	_last_ambient_temp_c = temp_c
 
 	if w_id == "rain" or (w.hydro_anchor != null and p_pos.distance_to(w.hydro_anchor.global_position) < 4.5 and bool(w._sluice_open)):
 		apply_player_buff("wet", "Wet", 8.0, Color(0.24, 0.64, 0.96, 1.0))
+		if env_dt > 0.0:
+			degrade_equipment("garment", 0.002 * env_dt, "rain_wear")
 
 	var near_hearth: bool = false
 	for b: Dictionary in _braziers:
@@ -1690,14 +2358,21 @@ func update_environment_and_buffs(delta: float) -> void:
 			if h_state == "Burning":
 				near_hearth = true
 				temp_c += 18.0
-				apply_player_buff("burning", "Burning", 5.0, Color(1.0, 0.32, 0.12, 1.0))
+				_player_physical_state["temperature_c"] = maxf(float(_player_physical_state.get("temperature_c", 20.0)), 240.0)
+				if float(_player_physical_state.get("wetness_01", 0.0)) < 0.2:
+					apply_player_buff("burning", "Burning", 5.0, Color(1.0, 0.32, 0.12, 1.0))
 			elif h_state == "Warm Hearth":
 				near_hearth = true
 	if near_hearth:
 		temp_c += 6.5
 		apply_player_buff("warm_hearth", "Warm Hearth", 6.0, Color(0.98, 0.56, 0.20, 1.0))
 	elif temp_c <= 10.5:
-		apply_player_buff("cold", "Cold", 6.0, Color(0.52, 0.84, 0.98, 1.0))
+		apply_player_buff("chilled", "Cold", 6.0, Color(0.52, 0.84, 0.98, 1.0))
+
+	if env_dt > 0.0:
+		_player_physical_state = step_entity_thermal(_player_physical_state, temp_c, env_dt)
+		if bool(_player_physical_state.get("can_freeze", false)) and not has_status("frozen"):
+			apply_status("frozen", 5.0, 1.0, "env:thermal_freeze")
 
 	if w._station_economy != null and is_instance_valid(w._station_economy) and w._station_economy.has_method("get_active_food_buffs"):
 		var fbuffs: Array = w._station_economy.call("get_active_food_buffs") as Array
@@ -1705,14 +2380,51 @@ func update_environment_and_buffs(delta: float) -> void:
 			if fb_raw is Dictionary:
 				var fb: Dictionary = fb_raw as Dictionary
 				var fbid: String = str(fb.get("buff_id", ""))
-				if not fbid.is_empty() and not _hud_buffs.has(fbid):
+				if not fbid.is_empty() and not _unified_statuses.has(fbid):
 					apply_player_buff(fbid, str(fb.get("label_zh", fbid)), float(fb.get("duration_s", 180.0)), Color(0.46, 0.88, 0.44, 1.0))
 
 	if _weapon_bonus_pct > 0:
 		apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
 
+	# Tick live SeedStatusVfxPresenter for player, lit braziers, and afflicted creatures
+	var presenter: StatusVfxPresenterScript = get_status_vfx_presenter()
+	var player_tags: Array = _unified_statuses.keys()
+	var player_visual: Node3D = w._hero_avatar_rig_v2 as Node3D if (w.get("_hero_avatar_rig_v2") is Node3D) else (w.player as Node3D)
+	presenter.present_entity_state(
+		"player",
+		p_pos,
+		player_visual,
+		player_tags,
+		"organic_flesh",
+		"living_actor",
+		float(_player_physical_state.get("temperature_c", temp_c)),
+		temp_c,
+		float(_player_physical_state.get("wetness_01", 0.0)),
+		get_equipment_durability("garment"),
+		w.vfx_pool,
+		env_dt
+	)
+	for b_item: Dictionary in _braziers:
+		if bool(b_item.get("lit", false)):
+			var bpos: Vector3 = b_item.get("pos", Vector3.ZERO) as Vector3
+			if p_pos.distance_squared_to(bpos) <= 900.0:
+				presenter.present_entity_state(
+					"brazier:" + str(b_item.get("id", "")),
+					bpos + Vector3(0.0, 0.85, 0.0),
+					null,
+					["burning"],
+					"wood_fuel",
+					"hearth_prop",
+					380.0,
+					temp_c,
+					0.0,
+					1.0,
+					w.vfx_pool,
+					env_dt
+				)
+
 	if w._using_v04_wardrobe_sync and w._wardrobe_1p_sync != null and is_instance_valid(w._wardrobe_1p_sync):
-		var env_wet: float = 1.0 if (_hud_buffs.has("wet") or w_id == "rain") else 0.0
+		var env_wet: float = 1.0 if (_unified_statuses.has("wet") or _unified_statuses.has("soaked") or w_id == "rain") else 0.0
 		if w._wardrobe_1p_sync.has_method("set_environmental_wetness") and (delta == 0.0
 				or not w._wardrobe_1p_sync.has_method("get_wetness_01")
 				or float(w._wardrobe_1p_sync.call("get_wetness_01")) != env_wet):
@@ -1720,8 +2432,8 @@ func update_environment_and_buffs(delta: float) -> void:
 
 	if w.hud != null:
 		var list: Array[Dictionary] = []
-		for bid_raw: Variant in _hud_buffs.keys():
-			list.append(_hud_buffs[bid_raw] as Dictionary)
+		for bid_raw: Variant in _unified_statuses.keys():
+			list.append(_unified_statuses[bid_raw] as Dictionary)
 		if w._using_v04_vessel_helm and w._vessel_helm_ctrl != null and is_instance_valid(w._vessel_helm_ctrl) and w._vessel_helm_ctrl.has_method("get_sailing_hud_state"):
 			var shud: Dictionary = w._vessel_helm_ctrl.call("get_sailing_hud_state") as Dictionary
 			if bool(shud.get("wind_buff_active", false)):
@@ -1927,6 +2639,8 @@ func get_selected_spell_school() -> String:
 
 
 func on_player_skill_cast(slot_index: int, _skill_name: String = "") -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "slot_index": slot_index}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false, "reason": "world_unavailable"}
@@ -1968,6 +2682,8 @@ func on_dodge_cancelled_attack() -> void:
 
 
 func trigger_primary_action() -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "slot": _active_hotbar_slot}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -2038,6 +2754,7 @@ func trigger_primary_action() -> Dictionary:
 					"combo_step": _slot1_combo_step,
 					"is_finisher": is_finisher,
 				})
+			degrade_equipment("weapon", 0.015 if did_hit else 0.004, "weapon_strike")
 			submit_canonical_melee_attack(base_dmg, did_hit, active_combat_set, "longsword_slash", "physical")
 			return {
 				"ok": true,
@@ -2077,6 +2794,7 @@ func trigger_primary_action() -> Dictionary:
 				fb_m.play_weapon_style(mine_seq, "2h_hammer", "impact", {
 					"origin": origin, "forward": forward, "world_pos": origin + forward * 2.2,
 				})
+			degrade_equipment("tool", 0.020 if mine_hit else 0.006, "tool_mine")
 			submit_canonical_melee_attack(mine_dmg, mine_hit, "2h_hammer", "pickaxe_mine", "physical")
 			return {"ok": true, "slot": 5, "action": "pickaxe_mine", "action_seq": mine_seq, "destruction": mine_dest}
 		6:
@@ -2108,6 +2826,8 @@ func trigger_primary_action() -> Dictionary:
 
 
 func trigger_primary_release() -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "slot": _active_hotbar_slot}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -2146,6 +2866,7 @@ func trigger_primary_release() -> Dictionary:
 		fb.play_weapon_style(rel_seq, "bow_ranged", "impact", {
 			"origin": origin, "forward": forward, "world_pos": target_pos, "charge": charge,
 		})
+	degrade_equipment("weapon", 0.010, "bow_release")
 	submit_canonical_melee_attack(bow_dmg, bool(hit_res.get("hit", false)), "bow_ranged", "longbow_shot", "physical")
 	return {
 		"ok": true,
@@ -2236,6 +2957,8 @@ func submit_canonical_melee_attack(
 
 
 func trigger_alternate_action() -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "slot": _active_hotbar_slot}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -2253,7 +2976,8 @@ func trigger_alternate_action() -> Dictionary:
 			if w.player != null:
 				if w.player.has_method("trigger_viewmodel_action"):
 					w.player.trigger_viewmodel_action("guard")
-				w.player.restore_vitals(4.0, 12.0)
+				apply_player_healing(4.0, 12.0)
+			degrade_equipment("shield", 0.008, "guard_stance")
 			if w.hud != null:
 				w.hud.push_log("长剑格挡架势: 恢复少量体力与护盾。", "action")
 			w.call("submit_runtime_command", "combat_action", {"actor": "hero", "action": "guard"})
@@ -2356,6 +3080,13 @@ func cast_spell_school(
 	forward: Vector3,
 	hit_point: Vector3 = Vector3.INF
 ) -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "school_id": school_id}
+	if is_player_silenced():
+		var w_sil: Variant = _world()
+		if w_sil != null and w_sil.hud != null:
+			w_sil.hud.show_toast("处于沉默状态，无法施法", 1.4)
+		return {"ok": false, "reason": "silenced", "school_id": school_id}
 	var norm: String = CombatFeedbackScript.normalize_spell_school(school_id)
 	if norm.is_empty():
 		return {"ok": false, "reason": "unknown_spell_school", "school_id": school_id}
@@ -2388,9 +3119,9 @@ func cast_spell_school(
 	if norm == "earth":
 		apply_destruction_impact(target_pt, 3.0, dmg, "physical")
 	elif norm == "nature" and w.player != null:
-		w.player.restore_vitals(18.0, 10.0)
+		apply_player_healing(18.0, 10.0)
 	elif norm == "holy" and w.player != null:
-		w.player.restore_vitals(6.0, 4.0)
+		apply_player_healing(6.0, 4.0)
 
 	var hit_res: Dictionary = apply_elemental_hit(origin, forward, dmg, norm)
 	var did_hit: bool = bool(hit_res.get("hit", false))
@@ -2427,6 +3158,10 @@ func cast_spell_school(
 
 
 func cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "school_id": "water"}
+	if is_player_silenced():
+		return {"ok": false, "reason": "silenced", "school_id": "water"}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -2484,6 +3219,10 @@ func cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 
 
 func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "school_id": "fire"}
+	if is_player_silenced():
+		return {"ok": false, "reason": "silenced", "school_id": "fire"}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -2530,6 +3269,10 @@ func cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 
 
 func cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
+	if is_player_stunned():
+		return {"ok": false, "reason": "stunned", "school_id": "frost"}
+	if is_player_silenced():
+		return {"ok": false, "reason": "silenced", "school_id": "frost"}
 	var w: Variant = _world()
 	if w == null:
 		return {"ok": false}
@@ -3038,7 +3781,11 @@ func cleanup_combat_runtime() -> void:
 	_braziers.clear()
 	_fallback_creatures.clear()
 	_night_eye_materials.clear()
-	_hud_buffs.clear()
+	_unified_statuses.clear()
+	_status_dot_accum.clear()
+	_last_chemistry_reactions.clear()
+	if _status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter):
+		_status_vfx_presenter.shutdown()
 	_locked_creature_ref.clear()
 	_blade_ribbon_timer = 0.0
 	_blade_ribbon_active = false
@@ -3057,7 +3804,27 @@ func cleanup_combat_runtime() -> void:
 func _on_configure(context: WorldContext) -> Error:
 	_mode_turn_based = false
 	_lock_target_id = ""
-	_active_buffs.clear()
+	_unified_statuses.clear()
+	_status_dot_accum.clear()
+	_last_chemistry_reactions.clear()
+	_player_physical_state = {
+		"temperature_c": 20.0,
+		"wetness_01": 0.0,
+		"oil_01": 0.0,
+		"ignition_c": 220.0,
+		"thermal_rate_per_s": 0.08,
+		"archetype": "living_actor",
+		"matter_class": "organic_flesh",
+		"ambient_temp_c": 20.0,
+		"delta_t_c": 0.0,
+	}
+	_equipment_durability = {
+		"weapon": 1.0,
+		"shield": 1.0,
+		"armor": 1.0,
+		"tool": 1.0,
+		"garment": 1.0,
+	}
 	_command_seq = 0
 	_effect_route_event_seq = 0
 	_selected_spell_school = "frost"
@@ -3080,32 +3847,52 @@ func _on_configure(context: WorldContext) -> Error:
 	_combat_feedback.name = "CombatFeedback"
 	_effect_routes = EffectRoutesScript.new()
 	_effect_routes.name = "CombatEffectRoutes"
+	_status_vfx_presenter = StatusVfxPresenterScript.new()
+	_status_vfx_presenter.name = "SeedStatusVfxPresenter"
+	_status_vfx_presenter.ensure_schemas_loaded()
+	_ensure_status_schemas_indexed()
 	if context.world_root != null and is_instance_valid(context.world_root):
 		attach_owned_node(_combat_camera, context.world_root)
 		attach_owned_node(_combat_feedback, context.world_root)
 		attach_owned_node(_effect_routes, context.world_root)
+		attach_owned_node(_status_vfx_presenter, context.world_root)
 	_wire_combat_feedback_signals()
 	return OK
 
 
 func _on_tick_simulation(_tick: int) -> void:
-	var expired: Array[String] = []
-	for buff_id: String in _active_buffs.keys():
-		var rem: int = int(_active_buffs[buff_id]) - 1
-		if rem <= 0:
-			expired.append(buff_id)
-		else:
-			_active_buffs[buff_id] = rem
-	for buff_id: String in expired:
-		_active_buffs.erase(buff_id)
+	if _world() == null and not _unified_statuses.is_empty():
+		var dt_tick: float = 1.0 / 20.0
+		var expired: Array[String] = []
+		for buff_id: String in _unified_statuses.keys():
+			var rec: Dictionary = _unified_statuses[buff_id] as Dictionary
+			var rem: float = float(rec.get("remaining_s", -1.0))
+			if rem > 0.0:
+				rem -= dt_tick
+				if rem <= 0.0:
+					expired.append(buff_id)
+				else:
+					rec["remaining_s"] = rem
+					_unified_statuses[buff_id] = rec
+		for buff_id: String in expired:
+			_unified_statuses.erase(buff_id)
+			_status_dot_accum.erase(buff_id)
 
 
 func _on_capture_state() -> Dictionary:
+	var serial_buffs: Dictionary = {}
+	for sid_v: Variant in _unified_statuses.keys():
+		var sid: String = str(sid_v)
+		var rec: Dictionary = _unified_statuses[sid] as Dictionary
+		var rem_s: float = float(rec.get("remaining_s", -1.0))
+		serial_buffs[sid] = -1 if rem_s < 0.0 else maxi(1, int(round(rem_s * 20.0)))
 	var out: Dictionary = {
 		"mode_turn_based": _mode_turn_based,
 		"lock_target_id": _lock_target_id,
-		"active_buffs": _active_buffs.duplicate(true),
+		"active_buffs": serial_buffs,
 		"command_seq": _command_seq,
+		"player_physical_state": _player_physical_state.duplicate(true),
+		"equipment_durability": _equipment_durability.duplicate(true),
 	}
 	if not _companion_stances.is_empty():
 		out["companion_stances"] = _companion_stances.duplicate(true)
@@ -3115,7 +3902,18 @@ func _on_capture_state() -> Dictionary:
 func _on_restore_state(data: Dictionary) -> Error:
 	_mode_turn_based = bool(data.get("mode_turn_based", false))
 	_lock_target_id = str(data.get("lock_target_id", ""))
-	_active_buffs = (data.get("active_buffs", {}) as Dictionary).duplicate(true)
+	_unified_statuses.clear()
+	_status_dot_accum.clear()
+	var saved_buffs: Dictionary = data.get("active_buffs", {}) as Dictionary
+	for sid_v: Variant in saved_buffs.keys():
+		var sid: String = str(sid_v)
+		var ticks: int = int(saved_buffs[sid_v])
+		var dur_s: float = -1.0 if ticks < 0 else float(ticks) / 20.0
+		_upsert_unified_status(sid, dur_s, 1.0, "restore", "", Color(0, 0, 0, 0))
+	if data.has("player_physical_state") and data["player_physical_state"] is Dictionary:
+		_player_physical_state = (data["player_physical_state"] as Dictionary).duplicate(true)
+	if data.has("equipment_durability") and data["equipment_durability"] is Dictionary:
+		_equipment_durability = (data["equipment_durability"] as Dictionary).duplicate(true)
 	_command_seq = maxi(0, int(data.get("command_seq", 0)))
 	_companion_stances = (data.get("companion_stances", {}) as Dictionary).duplicate(true)
 	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("set_companion_stance"):
@@ -3131,6 +3929,11 @@ func _on_restore_state(data: Dictionary) -> Error:
 
 func _on_shutdown() -> void:
 	cleanup_combat_runtime()
+	if _status_vfx_presenter != null and is_instance_valid(_status_vfx_presenter):
+		_status_vfx_presenter.shutdown()
+		if _status_vfx_presenter.get_parent() == null:
+			_status_vfx_presenter.free()
+	_status_vfx_presenter = null
 	if _effect_routes != null and is_instance_valid(_effect_routes) and _effect_routes.get_parent() == null:
 		_effect_routes.free()
 	_effect_routes = null

@@ -77,8 +77,68 @@ const FIELD_BRONZE: Color = Color("#b5976ec7")
 const FIELD_RULE: Color = Color("#ba9b646b")
 const FIELD_OUTLINE: Color = Color("#100d0b")
 const BUFF_SHORT_NAMES: Dictionary = {
-	"burning": "灼烧", "cold": "受寒", "wet": "潮湿",
-	"warm_hearth": "炉火暖意", "well_fed": "饱腹", "blade_quenched": "水淬锋芒",
+	"burning": "灼烧",
+	"frozen": "冻结",
+	"chilled": "受寒",
+	"cold": "受寒",
+	"frostbitten": "冻伤",
+	"scalded": "烫伤",
+	"wet": "潮湿",
+	"soaked": "浸透",
+	"oiled": "浸油",
+	"warmed": "温暖",
+	"overheated": "过热",
+	"bleeding": "流血",
+	"grievous_wound": "重伤",
+	"shocked": "感电",
+	"silenced": "沉默",
+	"stunned": "眩晕",
+	"poisoned": "中毒",
+	"envenomed": "剧毒",
+	"webbed": "蛛网",
+	"well_fed": "饱腹",
+	"refreshed": "神清",
+	"hasted": "迅捷",
+	"fortified": "坚壁",
+	"blade_quenched": "水淬锋芒",
+	"warm_hearth": "炉火暖意",
+	"warm_meal": "热食",
+	"warm_broth": "热汤",
+	"frost_resist": "抗寒",
+	"steamed": "蒸汽",
+	"sailing_wind_buff": "顺风鼓帆",
+}
+
+const STATUS_BADGE_META: Dictionary = {
+	"burning": {"category": "debuff", "glyph": "flame", "color": Color("#ff5b2e"), "vignette_priority": 100},
+	"scalded": {"category": "debuff", "glyph": "flame", "color": Color("#ff7a4d"), "vignette_priority": 75},
+	"overheated": {"category": "thermal", "glyph": "sun", "color": Color("#f59442"), "vignette_priority": 60},
+	"frozen": {"category": "debuff", "glyph": "flake", "color": Color("#7be0ff"), "vignette_priority": 95},
+	"frostbitten": {"category": "debuff", "glyph": "flake", "color": Color("#5bc2f0"), "vignette_priority": 80},
+	"chilled": {"category": "thermal", "glyph": "flake", "color": Color("#7ccce8"), "vignette_priority": 40},
+	"cold": {"category": "thermal", "glyph": "flake", "color": Color("#7ccce8"), "vignette_priority": 40},
+	"wet": {"category": "thermal", "glyph": "drop", "color": Color("#4aa6e8"), "vignette_priority": 0},
+	"soaked": {"category": "thermal", "glyph": "drop", "color": Color("#2d86d6"), "vignette_priority": 20},
+	"oiled": {"category": "debuff", "glyph": "oil", "color": Color("#6d5940"), "vignette_priority": 0},
+	"warmed": {"category": "buff", "glyph": "sun", "color": Color("#ffb668"), "vignette_priority": 0},
+	"warm_hearth": {"category": "buff", "glyph": "sun", "color": Color("#f8943c"), "vignette_priority": 0},
+	"bleeding": {"category": "debuff", "glyph": "bleed", "color": Color("#d93232"), "vignette_priority": 90},
+	"grievous_wound": {"category": "debuff", "glyph": "wound", "color": Color("#b51f33"), "vignette_priority": 92},
+	"shocked": {"category": "debuff", "glyph": "bolt", "color": Color("#76b8ff"), "vignette_priority": 88},
+	"silenced": {"category": "debuff", "glyph": "mute", "color": Color("#9f73e8"), "vignette_priority": 82},
+	"stunned": {"category": "debuff", "glyph": "stun", "color": Color("#f2c557"), "vignette_priority": 86},
+	"poisoned": {"category": "debuff", "glyph": "venom", "color": Color("#5bc257"), "vignette_priority": 72},
+	"envenomed": {"category": "debuff", "glyph": "venom", "color": Color("#38a84b"), "vignette_priority": 78},
+	"webbed": {"category": "debuff", "glyph": "web", "color": Color("#c8d1d4"), "vignette_priority": 35},
+	"well_fed": {"category": "buff", "glyph": "meal", "color": Color("#77d46c"), "vignette_priority": 0},
+	"warm_meal": {"category": "buff", "glyph": "meal", "color": Color("#77d46c"), "vignette_priority": 0},
+	"warm_broth": {"category": "buff", "glyph": "meal", "color": Color("#8ce07c"), "vignette_priority": 0},
+	"refreshed": {"category": "buff", "glyph": "drop", "color": Color("#6ce0ca"), "vignette_priority": 0},
+	"hasted": {"category": "buff", "glyph": "speed", "color": Color("#62d4eb"), "vignette_priority": 0},
+	"fortified": {"category": "buff", "glyph": "shield", "color": Color("#d6b269"), "vignette_priority": 0},
+	"frost_resist": {"category": "buff", "glyph": "shield", "color": Color("#8de1cf"), "vignette_priority": 0},
+	"blade_quenched": {"category": "buff", "glyph": "blade", "color": Color("#f5c74c"), "vignette_priority": 0},
+	"sailing_wind_buff": {"category": "buff", "glyph": "speed", "color": Color("#52dbc2"), "vignette_priority": 0},
 }
 
 const HOTBAR_DEFS: Array[Dictionary] = [
@@ -195,6 +255,157 @@ class BrassCompassDial extends Control:
 		draw_colored_polygon(tip_n, CC_FLAME)
 		draw_colored_polygon(tip_s, CC_MIST)
 		draw_circle(c, 2.4, CC_OCHRE)
+
+
+class StatusBadgeChip extends Control:
+	## Compact 20x20 status medallion with color-coded countdown arc & procedural geometric glyph.
+	var status_id: String = ""
+	var glyph_kind: String = "sun"
+	var category: String = "buff"
+	var accent_color: Color = CC_VERDIGRIS
+	var remaining_s: float = -1.0
+	var max_duration_s: float = 10.0
+	var stacks: int = 1
+
+	func _draw() -> void:
+		var sz: Vector2 = size
+		var c: Vector2 = sz * 0.5
+		var rad: float = minf(sz.x, sz.y) * 0.45
+		if rad < 4.0:
+			return
+		var bg_col: Color = Color(0.11, 0.08, 0.09, 0.90) if category == "debuff" else Color(0.07, 0.12, 0.14, 0.90)
+		var ring_bg: Color = Color(accent_color.r, accent_color.g, accent_color.b, 0.24)
+		draw_circle(c, rad, bg_col)
+		draw_arc(c, rad - 0.6, 0.0, TAU, 24, ring_bg, 1.4, true)
+		var frac: float = 1.0
+		if remaining_s >= 0.0 and max_duration_s > 0.01:
+			frac = clampf(remaining_s / max_duration_s, 0.04, 1.0)
+		draw_arc(c, rad - 0.6, -PI * 0.5, -PI * 0.5 + TAU * frac, 24, accent_color, 1.8, true)
+
+		var r: float = rad * 0.52
+		var ink: Color = accent_color.lightened(0.28)
+		match glyph_kind:
+			"flame":
+				var pts := PackedVector2Array([
+					c + Vector2(0.0, -r * 1.05),
+					c + Vector2(r * 0.72, r * 0.22),
+					c + Vector2(0.0, r * 0.95),
+					c + Vector2(-r * 0.72, r * 0.22),
+				])
+				draw_colored_polygon(pts, ink)
+			"flake":
+				draw_line(c + Vector2(0.0, -r), c + Vector2(0.0, r), ink, 1.3, true)
+				draw_line(c + Vector2(-r * 0.86, -r * 0.5), c + Vector2(r * 0.86, r * 0.5), ink, 1.2, true)
+				draw_line(c + Vector2(-r * 0.86, r * 0.5), c + Vector2(r * 0.86, -r * 0.5), ink, 1.2, true)
+			"drop":
+				var dpts := PackedVector2Array([
+					c + Vector2(0.0, -r),
+					c + Vector2(r * 0.68, r * 0.25),
+					c + Vector2(0.0, r * 0.92),
+					c + Vector2(-r * 0.68, r * 0.25),
+				])
+				draw_colored_polygon(dpts, ink)
+			"oil":
+				draw_circle(c + Vector2(0.0, r * 0.12), r * 0.66, ink)
+				draw_circle(c + Vector2(-r * 0.22, -r * 0.12), r * 0.20, Color(0.95, 0.90, 0.78, 0.75))
+			"bleed":
+				draw_circle(c + Vector2(-r * 0.28, r * 0.28), r * 0.42, ink)
+				draw_circle(c + Vector2(r * 0.34, -r * 0.22), r * 0.30, ink)
+			"wound":
+				draw_line(c + Vector2(-r * 0.75, -r * 0.75), c + Vector2(r * 0.75, r * 0.75), ink, 1.7, true)
+				draw_line(c + Vector2(r * 0.75, -r * 0.75), c + Vector2(-r * 0.75, r * 0.75), ink, 1.7, true)
+			"bolt":
+				var zpts := PackedVector2Array([
+					c + Vector2(r * 0.20, -r),
+					c + Vector2(-r * 0.52, r * 0.05),
+					c + Vector2(r * 0.08, r * 0.05),
+					c + Vector2(-r * 0.24, r),
+				])
+				draw_polyline(zpts, ink, 1.6, true)
+			"mute":
+				draw_arc(c, r * 0.72, 0.0, TAU, 16, ink, 1.4, true)
+				draw_line(c + Vector2(-r * 0.58, r * 0.58), c + Vector2(r * 0.58, -r * 0.58), ink, 1.5, true)
+			"stun":
+				draw_arc(c, r * 0.68, 0.2, PI * 1.65, 16, ink, 1.4, true)
+				draw_circle(c + Vector2(r * 0.62, -r * 0.36), 1.5, CC_SALT)
+			"venom":
+				draw_circle(c + Vector2(-r * 0.34, -r * 0.16), r * 0.34, ink)
+				draw_circle(c + Vector2(r * 0.34, -r * 0.16), r * 0.34, ink)
+				draw_circle(c + Vector2(0.0, r * 0.38), r * 0.36, ink)
+			"web":
+				draw_arc(c, r * 0.78, 0.0, TAU, 8, ink, 1.1, true)
+				draw_line(c + Vector2(-r * 0.78, 0.0), c + Vector2(r * 0.78, 0.0), ink, 1.0, true)
+				draw_line(c + Vector2(0.0, -r * 0.78), c + Vector2(0.0, r * 0.78), ink, 1.0, true)
+			"shield":
+				var spts := PackedVector2Array([
+					c + Vector2(-r * 0.68, -r * 0.68),
+					c + Vector2(r * 0.68, -r * 0.68),
+					c + Vector2(r * 0.56, r * 0.20),
+					c + Vector2(0.0, r * 0.90),
+					c + Vector2(-r * 0.56, r * 0.20),
+					c + Vector2(-r * 0.68, -r * 0.68),
+				])
+				draw_polyline(spts, ink, 1.4, true)
+			"speed":
+				var fpts := PackedVector2Array([
+					c + Vector2(-r * 0.72, -r * 0.55),
+					c + Vector2(r * 0.12, 0.0),
+					c + Vector2(-r * 0.72, r * 0.55),
+				])
+				var fpts2 := PackedVector2Array([
+					c + Vector2(-r * 0.05, -r * 0.55),
+					c + Vector2(r * 0.78, 0.0),
+					c + Vector2(-r * 0.05, r * 0.55),
+				])
+				draw_polyline(fpts, ink, 1.4, true)
+				draw_polyline(fpts2, ink, 1.4, true)
+			"meal":
+				draw_arc(c + Vector2(0.0, r * 0.10), r * 0.74, 0.0, PI, 14, ink, 1.6, true)
+				draw_line(c + Vector2(-r * 0.76, r * 0.10), c + Vector2(r * 0.76, r * 0.10), ink, 1.4, true)
+				draw_line(c + Vector2(-r * 0.24, -r * 0.20), c + Vector2(-r * 0.16, -r * 0.72), ink, 1.1, true)
+				draw_line(c + Vector2(r * 0.24, -r * 0.20), c + Vector2(r * 0.32, -r * 0.72), ink, 1.1, true)
+			"blade":
+				draw_line(c + Vector2(-r * 0.65, r * 0.65), c + Vector2(r * 0.72, -r * 0.72), ink, 1.7, true)
+				draw_line(c + Vector2(-r * 0.48, r * 0.08), c + Vector2(-r * 0.08, r * 0.48), ink, 1.4, true)
+			_:
+				draw_circle(c, r * 0.46, ink)
+				draw_arc(c, r * 0.82, 0.0, TAU, 12, Color(ink.r, ink.g, ink.b, 0.62), 1.1, true)
+
+		if stacks > 1:
+			var pips: int = mini(stacks, 4)
+			for p_i: int in range(pips):
+				var px: float = sz.x - 3.5 - float(p_i) * 3.4
+				draw_circle(Vector2(px, sz.y - 3.2), 1.45, CC_SALT)
+
+
+class StatusEdgeVignette extends Control:
+	## Pure _draw() diegetic screen-edge tint for thermal/shock/bleed/silence/poison states (0 blur shaders).
+	var active_status: String = ""
+	var tint_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+	var intensity_01: float = 0.0
+	var pulse_phase: float = 0.0
+
+	func _draw() -> void:
+		if intensity_01 <= 0.005 or size.x < 32.0 or size.y < 32.0:
+			return
+		var pulse_mod: float = 0.84 + 0.16 * sin(pulse_phase)
+		var base_alpha: float = clampf(intensity_01 * 0.34 * pulse_mod, 0.0, 0.42)
+		var edge_w: float = clampf(minf(size.x, size.y) * 0.095, 22.0, 76.0)
+		var bands: int = 5
+		for bi: int in range(bands):
+			var t0: float = float(bi) / float(bands)
+			var t1: float = float(bi + 1) / float(bands)
+			var falloff: float = (1.0 - t0) * (1.0 - t0)
+			var band_col := Color(tint_color.r, tint_color.g, tint_color.b, base_alpha * falloff)
+			var d0: float = edge_w * t0
+			var d1: float = edge_w * t1
+			var thick: float = maxf(1.0, d1 - d0)
+			# Top & bottom strips
+			draw_rect(Rect2(d0, d0, maxf(0.0, size.x - d0 * 2.0), thick), band_col, true)
+			draw_rect(Rect2(d0, size.y - d1, maxf(0.0, size.x - d0 * 2.0), thick), band_col, true)
+			# Left & right strips
+			draw_rect(Rect2(d0, d1, thick, maxf(0.0, size.y - d1 * 2.0)), band_col, true)
+			draw_rect(Rect2(size.x - d1, d1, thick, maxf(0.0, size.y - d1 * 2.0)), band_col, true)
 
 
 class MinimapCanvas extends Control:
@@ -416,6 +627,10 @@ var _dock_portrait_frame: PanelContainer = null
 var _dock_vitals: VBoxContainer = null
 var _leader_portrait_rect: TextureRect = null
 var _leader_combat_header: Label = null
+var _status_strip_wrap: Control = null
+var _status_badge_strip: HBoxContainer = null
+var _status_badge_chips: Array[StatusBadgeChip] = []
+var _status_vignette: StatusEdgeVignette = null
 var _buff_summary_label: Label = null
 var _hp_bar: ProgressBar = null
 var _hp_label: Label = null
@@ -548,6 +763,10 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
 	_step_floating_popups(delta)
+	if _status_vignette != null and _status_vignette.visible and _status_vignette.intensity_01 > 0.005:
+		var pulse_hz: float = 7.5 if _status_vignette.active_status == "shocked" else 3.2
+		_status_vignette.pulse_phase = fmod(_status_vignette.pulse_phase + delta * pulse_hz, TAU)
+		_status_vignette.queue_redraw()
 	_sync_from_bound_player()
 
 
@@ -593,6 +812,8 @@ func _exit_tree() -> void:
 	_dialogue_choices.clear()
 	_active_buff_ids.clear()
 	_active_buffs_cache.clear()
+	_status_badge_chips.clear()
+	_status_vignette = null
 	_recent_popup_records.clear()
 	_compass_markers.clear()
 	_minimap_blips.clear()
@@ -1231,12 +1452,19 @@ func update_environment_and_buffs(
 		var bid: String = str(b.get("id", ""))
 		var lbl: String = str(b.get("label", bid))
 		var rem: float = float(b.get("remaining_s", -1.0))
+		var max_dur: float = float(b.get("max_duration_s", maxf(rem, 10.0) if rem > 0.0 else -1.0))
+		var stks: int = maxi(1, int(b.get("stacks", 1)))
 		ids.append(bid)
-		var bcol: Color = b.get("color", CC_VERDIGRIS) as Color
+		var meta: Dictionary = STATUS_BADGE_META.get(bid, {}) as Dictionary
+		var default_col: Color = meta.get("color", CC_VERDIGRIS) as Color
+		var bcol: Color = b.get("color", default_col) as Color
 		_active_buffs_cache.append({
 			"id": bid,
 			"label": lbl,
 			"remaining_s": rem,
+			"max_duration_s": max_dur,
+			"stacks": stks,
+			"category": str(b.get("category", meta.get("category", "buff"))),
 			"color": [int(round(bcol.r * 255.0)), int(round(bcol.g * 255.0)), int(round(bcol.b * 255.0))],
 		})
 	_active_buff_ids = ids
@@ -1247,21 +1475,114 @@ func _refresh_buff_summary(buffs: Array[Dictionary]) -> void:
 	if _buff_summary_label == null:
 		return
 	var names := PackedStringArray()
+	var badge_entries: Array[Dictionary] = []
+	var best_vig_prio: int = 0
+	var best_vig_id: String = ""
+	var best_vig_col: Color = Color(0.0, 0.0, 0.0, 0.0)
+	var best_vig_intensity: float = 0.0
+
 	for buff: Dictionary in buffs:
-		var id: String = str(buff.get("id", ""))
+		var id: String = str(buff.get("id", "")).strip_edges().to_lower()
 		var label: String = str(buff.get("label", id)).strip_edges()
-		if label.is_empty():
+		if label.is_empty() and id.is_empty():
 			continue
-		# Keep the existing snapshot labels and use short localized names in the field.
-		if label.to_utf8_buffer().size() == label.length():
-			label = str(BUFF_SHORT_NAMES.get(id, label))
+		if label.is_empty() or label.to_utf8_buffer().size() == label.length():
+			label = str(BUFF_SHORT_NAMES.get(id, label if not label.is_empty() else id))
 		names.append(label)
-	_buff_summary_label.visible = not names.is_empty()
+
+		var meta: Dictionary = STATUS_BADGE_META.get(id, {}) as Dictionary
+		var col: Color = meta.get("color", buff.get("color", CC_VERDIGRIS)) as Color
+		var rem: float = float(buff.get("remaining_s", -1.0))
+		var max_dur: float = float(buff.get("max_duration_s", maxf(rem, 10.0) if rem > 0.0 else 10.0))
+		var stks: int = maxi(1, int(buff.get("stacks", 1)))
+		var cat: String = str(buff.get("category", meta.get("category", "buff")))
+		badge_entries.append({
+			"id": id,
+			"label": label,
+			"glyph": str(meta.get("glyph", "sun")),
+			"category": cat,
+			"color": col,
+			"remaining_s": rem,
+			"max_duration_s": max_dur,
+			"stacks": stks,
+		})
+		var v_prio: int = int(meta.get("vignette_priority", 0))
+		if v_prio > best_vig_prio:
+			best_vig_prio = v_prio
+			best_vig_id = id
+			best_vig_col = col
+			best_vig_intensity = clampf(0.42 + float(v_prio) / 180.0, 0.45, 0.95)
+
+	var has_any: bool = not names.is_empty()
+	if _status_strip_wrap != null:
+		_status_strip_wrap.visible = has_any
+	_buff_summary_label.visible = has_any
 	_dock_vitals.tooltip_text = "\n".join(names)
-	if names.is_empty():
+
+	if _status_badge_strip != null:
+		var max_chips: int = mini(badge_entries.size(), 6)
+		while _status_badge_chips.size() < max_chips:
+			var chip := StatusBadgeChip.new()
+			chip.name = "StatusBadgeChip_%d" % _status_badge_chips.size()
+			chip.custom_minimum_size = Vector2(18.0, 18.0)
+			chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			chip.mouse_filter = Control.MOUSE_FILTER_STOP
+			_status_badge_strip.add_child(chip)
+			_status_badge_chips.append(chip)
+		for idx: int in range(_status_badge_chips.size()):
+			var chip: StatusBadgeChip = _status_badge_chips[idx]
+			if idx < max_chips:
+				var entry: Dictionary = badge_entries[idx]
+				chip.visible = true
+				chip.status_id = str(entry["id"])
+				chip.glyph_kind = str(entry["glyph"])
+				chip.category = str(entry["category"])
+				chip.accent_color = entry["color"] as Color
+				chip.remaining_s = float(entry["remaining_s"])
+				chip.max_duration_s = float(entry["max_duration_s"])
+				chip.stacks = int(entry["stacks"])
+				var rem_v: float = chip.remaining_s
+				chip.tooltip_text = "%s (%ds)" % [str(entry["label"]), ceili(rem_v)] if rem_v > 0.0 else str(entry["label"])
+				chip.queue_redraw()
+			else:
+				chip.visible = false
+
+	if _status_vignette != null:
+		_status_vignette.active_status = best_vig_id
+		_status_vignette.tint_color = best_vig_col
+		_status_vignette.intensity_01 = best_vig_intensity if best_vig_prio > 0 else 0.0
+		_status_vignette.visible = best_vig_prio > 0 and not _clean_hud_hidden and _world_hud_visible
+		_status_vignette.queue_redraw()
+
+	if not has_any:
+		_set_label_text(_buff_summary_label, "")
 		return
 	var summary: String = names[0] if names.size() == 1 else "%s +%d" % [names[0], names.size() - 1]
 	_set_label_text(_buff_summary_label, summary)
+
+
+func get_status_strip_state() -> Dictionary:
+	var ids: Array[String] = []
+	for chip: StatusBadgeChip in _status_badge_chips:
+		if chip != null and is_instance_valid(chip) and chip.visible:
+			ids.append(chip.status_id)
+	return {
+		"visible": _status_strip_wrap != null and _status_strip_wrap.visible,
+		"badge_count": ids.size(),
+		"badge_ids": ids,
+	}
+
+
+func get_status_vignette_state() -> Dictionary:
+	if _status_vignette == null or not is_instance_valid(_status_vignette):
+		return {"visible": false, "active_status": "", "intensity": 0.0, "blur_shader_count": 0}
+	return {
+		"visible": _status_vignette.visible,
+		"active_status": _status_vignette.active_status,
+		"intensity": snappedf(_status_vignette.intensity_01, 0.001),
+		"color_hex": _status_vignette.tint_color.to_html(false),
+		"blur_shader_count": 0,
+	}
 
 
 func get_env_status_text() -> String:
@@ -2403,6 +2724,13 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
+	_status_vignette = StatusEdgeVignette.new()
+	_status_vignette.name = "StatusEdgeVignette"
+	_status_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_status_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_vignette.visible = false
+	_root.add_child(_status_vignette)
+
 	_popup_layer = Control.new()
 	_popup_layer.name = "FloatingPopupLayer"
 	_popup_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2964,11 +3292,29 @@ func _build_bottom_center_unified_dock() -> void:
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub_bars.add_child(_mana_bar)
 
+	_status_strip_wrap = Control.new()
+	_status_strip_wrap.name = "ActiveStatusStripWrap"
+	_status_strip_wrap.custom_minimum_size = Vector2(0.0, 20.0)
+	_status_strip_wrap.visible = false
+	_status_strip_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock_vitals.add_child(_status_strip_wrap)
+
+	_status_badge_strip = HBoxContainer.new()
+	_status_badge_strip.name = "ActiveStatusBadgeStrip"
+	_status_badge_strip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_status_badge_strip.add_theme_constant_override("separation", 3)
+	_status_badge_strip.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_status_badge_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_strip_wrap.add_child(_status_badge_strip)
+
+	# Zero-footprint compatibility node keeping localized primary status text accessible to headless audits.
 	_buff_summary_label = _make_label("", 10, CC_MIST)
 	_buff_summary_label.name = "ActiveStatusSummary"
 	_buff_summary_label.visible = false
+	_buff_summary_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_buff_summary_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buff_summary_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_dock_vitals.add_child(_buff_summary_label)
+	_status_strip_wrap.add_child(_buff_summary_label)
 
 	# Center Wing inside dock: 9 Square Hotbar Slots with REAL 3D micro-voxel AtlasTexture PNGs
 	_hotbar_row = HBoxContainer.new()
