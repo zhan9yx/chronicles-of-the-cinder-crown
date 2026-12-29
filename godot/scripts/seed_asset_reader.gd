@@ -9,6 +9,25 @@ const CVOX_PALETTE_ENTRY_BYTES: int = 6
 const CVOX_RLE_RUN_BYTES: int = 8
 const GLB_HEADER_BYTES: int = 12
 
+const IMPORT_COMPRESS_LOSSLESS: int = 0
+const IMPORT_COMPRESS_LOSSY: int = 1
+const IMPORT_COMPRESS_VRAM_COMPRESSED: int = 2
+const IMPORT_COMPRESS_VRAM_UNCOMPRESSED: int = 3
+const IMPORT_COMPRESS_BASIS_UNIVERSAL: int = 4
+const LOSSLESS_DATA_MAP_TOKENS: Array[String] = [
+	"_mat_rg8_ba",
+	"_ao4",
+	"_coverage_emissive",
+	"_mat_id",
+]
+const ATLAS_SHADER_TEXTURE_PARAMS: Array[String] = [
+	"albedo_ao_tex",
+	"mat_rg8_ba_tex",
+	"ao4_tex",
+	"coverage_emissive_tex",
+	"mat_id_tex",
+]
+
 
 func read_pck_bytes(res_path: String) -> PackedByteArray:
 	var clean_path: String = res_path.strip_edges()
@@ -383,3 +402,402 @@ func _make_error(code: String, message: String, part_id: String, lod: int) -> Di
 		"lod": lod,
 		"bytes": PackedByteArray(),
 	}
+
+
+# =============================================================================
+# WP-PERF-3: Albedo-Only VRAM .import Inspection & Texture/Mesh Byte Estimation
+# =============================================================================
+
+static func is_lossless_data_map_path(asset_path: String) -> bool:
+	var low: String = asset_path.strip_edges().to_lower()
+	if low.is_empty():
+		return false
+	for tok: String in LOSSLESS_DATA_MAP_TOKENS:
+		if low.contains(tok):
+			return true
+	return false
+
+
+static func is_albedo_vram_eligible_path(asset_path: String) -> bool:
+	var low: String = asset_path.strip_edges().to_lower()
+	if low.is_empty() or is_lossless_data_map_path(low):
+		return false
+	return low.ends_with("_albedo_ao.png")
+
+
+func inspect_png_import_vram_status(png_path: String) -> Dictionary:
+	var clean: String = png_path.strip_edges()
+	var blocked: bool = is_lossless_data_map_path(clean)
+	var eligible: bool = is_albedo_vram_eligible_path(clean)
+	var out: Dictionary = {
+		"path": clean,
+		"eligible": eligible,
+		"data_map_blocked": blocked,
+		"has_import": false,
+		"compress_mode": -1,
+		"high_quality": false,
+		"mipmaps_generate": false,
+		"vram_texture": false,
+		"ctex_path": "",
+		"ctex_exists": false,
+		"is_vram_compressed": false,
+		"use_vram_loader": false,
+	}
+	if blocked or not eligible:
+		return out
+
+	var import_path: String = clean + ".import"
+	var imp_text: String = ""
+	if FileAccess.file_exists(import_path):
+		imp_text = FileAccess.get_file_as_string(import_path)
+	elif not clean.begins_with("res://") and not clean.begins_with("user://"):
+		var abs_imp: String = ProjectSettings.globalize_path(import_path)
+		if FileAccess.file_exists(abs_imp):
+			imp_text = FileAccess.get_file_as_string(abs_imp)
+
+	if not imp_text.is_empty():
+		out["has_import"] = true
+		var section: String = ""
+		var compress_mode: int = -1
+		var high_quality: bool = false
+		var mipmaps_generate: bool = false
+		var vram_texture: bool = false
+		var ctex_path: String = ""
+		for raw_line: String in imp_text.split("\n"):
+			var line: String = raw_line.strip_edges()
+			if line.is_empty() or line.begins_with(";"):
+				continue
+			if line.begins_with("[") and line.ends_with("]"):
+				section = line.substr(1, line.length() - 2).strip_edges().to_lower()
+				continue
+			if section == "remap":
+				if line.begins_with("path="):
+					ctex_path = line.substr(5).strip_edges().trim_prefix("\"").trim_suffix("\"")
+				elif line.contains("\"vram_texture\""):
+					var colon_idx: int = line.find(":")
+					if colon_idx >= 0:
+						var v_str: String = line.substr(colon_idx + 1).strip_edges().trim_suffix(",").to_lower()
+						vram_texture = (v_str == "true")
+			elif section == "params":
+				if line.begins_with("compress/mode="):
+					compress_mode = int(line.substr(14).strip_edges())
+				elif line.begins_with("compress/high_quality="):
+					high_quality = (line.substr(22).strip_edges().to_lower() == "true")
+				elif line.begins_with("mipmaps/generate="):
+					mipmaps_generate = (line.substr(17).strip_edges().to_lower() == "true")
+
+		var ctex_exists: bool = false
+		if not ctex_path.is_empty():
+			ctex_exists = FileAccess.file_exists(ctex_path) or FileAccess.file_exists(ProjectSettings.globalize_path(ctex_path))
+		var is_vram_comp: bool = (compress_mode == IMPORT_COMPRESS_VRAM_COMPRESSED and vram_texture and ctex_exists)
+		out["compress_mode"] = compress_mode
+		out["high_quality"] = high_quality
+		out["mipmaps_generate"] = mipmaps_generate
+		out["vram_texture"] = vram_texture
+		out["ctex_path"] = ctex_path
+		out["ctex_exists"] = ctex_exists
+		out["is_vram_compressed"] = is_vram_comp
+		out["use_vram_loader"] = is_vram_comp and clean.begins_with("res://")
+		return out
+
+	# Exported PCK path: .png.import is stripped and remapped to CompressedTexture2D inside .godot/imported.
+	if clean.begins_with("res://") and not FileAccess.file_exists(clean) and ResourceLoader.exists(clean, "CompressedTexture2D"):
+		out["ctex_exists"] = true
+		out["use_vram_loader"] = true
+	return out
+
+
+func load_albedo_texture_prefer_vram(png_path: String) -> Dictionary:
+	var clean: String = png_path.strip_edges()
+	if is_lossless_data_map_path(clean):
+		return {
+			"ok": false,
+			"reason": "lossless_data_map_forbidden",
+			"texture": null,
+			"source": "blocked",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+		}
+	if not is_albedo_vram_eligible_path(clean):
+		return {
+			"ok": false,
+			"reason": "not_albedo_ao",
+			"texture": null,
+			"source": "ineligible",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+		}
+
+	var status: Dictionary = inspect_png_import_vram_status(clean)
+	if not bool(status.get("use_vram_loader", false)):
+		return {
+			"ok": false,
+			"reason": "no_vram_ctex",
+			"texture": null,
+			"source": "fallback_raw_png",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+			"import_status": status,
+		}
+
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return {
+			"ok": false,
+			"reason": "off_main_thread",
+			"texture": null,
+			"source": "fallback_raw_png",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+			"import_status": status,
+		}
+
+	var loaded: Resource = ResourceLoader.load(clean, "Texture2D")
+	if not (loaded is Texture2D):
+		return {
+			"ok": false,
+			"reason": "resource_load_failed",
+			"texture": null,
+			"source": "fallback_raw_png",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+			"import_status": status,
+		}
+
+	var tex: Texture2D = loaded as Texture2D
+	var w: int = tex.get_width()
+	var h: int = tex.get_height()
+	if w <= 0 or h <= 0:
+		return {
+			"ok": false,
+			"reason": "empty_texture",
+			"texture": null,
+			"source": "fallback_raw_png",
+			"vram_bytes": 0,
+			"has_mipmaps": false,
+			"import_status": status,
+		}
+
+	var is_comp: bool = bool(status.get("is_vram_compressed", false))
+	var has_mips: bool = bool(status.get("mipmaps_generate", true))
+	var bpp: float = 1.0 if is_comp else 4.0
+	if not bool(status.get("has_import", false)) and tex is CompressedTexture2D:
+		var probe_img: Image = tex.get_image()
+		if probe_img != null and not probe_img.is_empty():
+			is_comp = probe_img.is_compressed()
+			has_mips = probe_img.has_mipmaps()
+			bpp = format_bytes_per_pixel(probe_img.get_format())
+	var mip_mul: float = (4.0 / 3.0) if has_mips else 1.0
+	var est_bytes: int = int(ceili(float(w * h) * bpp * mip_mul))
+	tex.set_meta("estimated_vram_bytes", est_bytes)
+	tex.set_meta("vram_compressed", is_comp)
+	tex.set_meta("albedo_has_mipmaps", has_mips)
+	if tex.resource_name.is_empty():
+		tex.resource_name = clean.get_file().get_basename()
+	return {
+		"ok": true,
+		"reason": "",
+		"texture": tex,
+		"source": "vram_ctex" if is_comp else "imported_ctex",
+		"vram_bytes": est_bytes,
+		"has_mipmaps": has_mips,
+		"import_status": status,
+	}
+
+
+static func format_bytes_per_pixel(fmt: Image.Format) -> float:
+	match fmt:
+		Image.FORMAT_L8, Image.FORMAT_R8:
+			return 1.0
+		Image.FORMAT_LA8, Image.FORMAT_RG8, Image.FORMAT_RGBA4444, Image.FORMAT_RGB565, Image.FORMAT_RH:
+			return 2.0
+		Image.FORMAT_RGB8:
+			return 3.0
+		Image.FORMAT_RGBA8, Image.FORMAT_RF, Image.FORMAT_RGH, Image.FORMAT_RGBE9995:
+			return 4.0
+		Image.FORMAT_RGBH:
+			return 6.0
+		Image.FORMAT_RGF, Image.FORMAT_RGBAH:
+			return 8.0
+		Image.FORMAT_RGBF:
+			return 12.0
+		Image.FORMAT_RGBAF:
+			return 16.0
+		Image.FORMAT_DXT1, Image.FORMAT_RGTC_R, Image.FORMAT_ETC, Image.FORMAT_ETC2_R11, Image.FORMAT_ETC2_RGB8, Image.FORMAT_ETC2_RGB8A1:
+			return 0.5
+		Image.FORMAT_DXT3, Image.FORMAT_DXT5, Image.FORMAT_RGTC_RG, Image.FORMAT_BPTC_RGBA, Image.FORMAT_BPTC_RGBF, Image.FORMAT_BPTC_RGBFU, Image.FORMAT_ETC2_RG11, Image.FORMAT_ETC2_RGBA8, Image.FORMAT_ASTC_4x4, Image.FORMAT_ASTC_4x4_HDR:
+			return 1.0
+		Image.FORMAT_ASTC_8x8, Image.FORMAT_ASTC_8x8_HDR:
+			return 0.25
+		_:
+			return 4.0
+
+
+static func estimate_image_vram_bytes(img: Image) -> int:
+	if img == null or img.is_empty():
+		return 0
+	var data_sz: int = img.get_data_size()
+	if data_sz > 0:
+		return data_sz
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	if w <= 0 or h <= 0:
+		return 0
+	var bpp: float = format_bytes_per_pixel(img.get_format())
+	var mip_mul: float = (4.0 / 3.0) if img.has_mipmaps() else 1.0
+	return int(ceili(float(w * h) * bpp * mip_mul))
+
+
+static func estimate_texture_vram_bytes(tex: Texture2D, allow_gpu_readback: bool = false) -> int:
+	if tex == null:
+		return 0
+	if tex.has_meta("estimated_vram_bytes"):
+		return maxi(0, int(tex.get_meta("estimated_vram_bytes")))
+	var w: int = tex.get_width()
+	var h: int = tex.get_height()
+	if w <= 0 or h <= 0:
+		return 0
+	if w <= 1 and h <= 1:
+		return 4
+	if allow_gpu_readback and OS.get_thread_caller_id() == OS.get_main_thread_id() and tex is ImageTexture:
+		var img: Image = (tex as ImageTexture).get_image()
+		if img != null and not img.is_empty():
+			var exact: int = estimate_image_vram_bytes(img)
+			tex.set_meta("estimated_vram_bytes", exact)
+			return exact
+	if tex is CompressedTexture2D:
+		var is_vram_comp: bool = bool(tex.get_meta("vram_compressed", false))
+		var bpp: float = 1.0 if is_vram_comp else 4.0
+		var has_mips: bool = bool(tex.get_meta("albedo_has_mipmaps", true))
+		return int(ceili(float(w * h) * bpp * ((4.0 / 3.0) if has_mips else 1.0)))
+	return w * h * 4
+
+
+static func estimate_mesh_vram_bytes(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var total: int = 0
+	var sc: int = mesh.get_surface_count()
+	if mesh is ArrayMesh:
+		var am: ArrayMesh = mesh as ArrayMesh
+		for s_idx: int in range(sc):
+			var vcount: int = am.surface_get_array_len(s_idx)
+			var icount: int = am.surface_get_array_index_len(s_idx)
+			var fmt: int = am.surface_get_format(s_idx)
+			var stride: int = 0
+			if fmt & Mesh.ARRAY_FORMAT_VERTEX:
+				stride += 12
+			if fmt & Mesh.ARRAY_FORMAT_NORMAL:
+				stride += 4
+			if fmt & Mesh.ARRAY_FORMAT_TANGENT:
+				stride += 4
+			if fmt & Mesh.ARRAY_FORMAT_COLOR:
+				stride += 4
+			if fmt & Mesh.ARRAY_FORMAT_TEX_UV:
+				stride += 8
+			if fmt & Mesh.ARRAY_FORMAT_TEX_UV2:
+				stride += 8
+			if fmt & Mesh.ARRAY_FORMAT_BONES:
+				stride += 8
+			if fmt & Mesh.ARRAY_FORMAT_WEIGHTS:
+				stride += 8
+			if stride == 0 and vcount > 0:
+				stride = 24
+			var idx_bytes: int = icount * (2 if vcount <= 65535 else 4)
+			total += vcount * stride + idx_bytes
+	else:
+		total = maxi(1, sc) * 1024
+	return total
+
+
+static func _accumulate_material_textures(
+	mat: Material,
+	seen_tex_ids: Dictionary,
+	exclude_rids: Dictionary,
+	allow_gpu_readback: bool
+) -> int:
+	if mat == null:
+		return 0
+	var total: int = 0
+	if mat is ShaderMaterial:
+		var sm: ShaderMaterial = mat as ShaderMaterial
+		for pname: String in ATLAS_SHADER_TEXTURE_PARAMS:
+			var tv: Variant = sm.get_shader_parameter(pname)
+			if tv is Texture2D:
+				total += _accumulate_single_texture(tv as Texture2D, seen_tex_ids, exclude_rids, allow_gpu_readback)
+	elif mat is BaseMaterial3D:
+		var bm: BaseMaterial3D = mat as BaseMaterial3D
+		for t_opt: Texture2D in [
+			bm.albedo_texture,
+			bm.normal_texture,
+			bm.roughness_texture,
+			bm.metallic_texture,
+			bm.ao_texture,
+			bm.emission_texture,
+		]:
+			if t_opt != null:
+				total += _accumulate_single_texture(t_opt, seen_tex_ids, exclude_rids, allow_gpu_readback)
+	return total
+
+
+static func _accumulate_single_texture(
+	tex: Texture2D,
+	seen_tex_ids: Dictionary,
+	exclude_rids: Dictionary,
+	allow_gpu_readback: bool
+) -> int:
+	if tex == null:
+		return 0
+	var rid_id: int = tex.get_rid().get_id()
+	var dedup_key: int = rid_id if rid_id != 0 else tex.get_instance_id()
+	if exclude_rids.has(dedup_key) or seen_tex_ids.has(dedup_key):
+		return 0
+	seen_tex_ids[dedup_key] = true
+	return estimate_texture_vram_bytes(tex, allow_gpu_readback)
+
+
+static func estimate_node_vram_bytes(
+	root: Node,
+	extra_textures: Array = [],
+	exclude_rids: Dictionary = {},
+	allow_gpu_readback: bool = true
+) -> int:
+	var total: int = 0
+	var seen_meshes: Dictionary = {}
+	var seen_tex_ids: Dictionary = {}
+	var seen_mats: Dictionary = {}
+
+	if root != null and is_instance_valid(root):
+		var stack: Array[Node] = [root]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur == null or not is_instance_valid(cur):
+				continue
+			if cur is MeshInstance3D:
+				var mi: MeshInstance3D = cur as MeshInstance3D
+				if mi.material_override != null:
+					var moid: int = mi.material_override.get_instance_id()
+					if not seen_mats.has(moid):
+						seen_mats[moid] = true
+						total += _accumulate_material_textures(mi.material_override, seen_tex_ids, exclude_rids, allow_gpu_readback)
+				if mi.mesh != null:
+					var mesh_rid_id: int = mi.mesh.get_rid().get_id()
+					var mesh_key: int = mesh_rid_id if mesh_rid_id != 0 else mi.mesh.get_instance_id()
+					if not seen_meshes.has(mesh_key):
+						seen_meshes[mesh_key] = true
+						total += estimate_mesh_vram_bytes(mi.mesh)
+					var sc: int = mi.mesh.get_surface_count()
+					for s_idx: int in range(sc):
+						var ov: Material = mi.get_surface_override_material(s_idx)
+						var smat: Material = ov if ov != null else mi.mesh.surface_get_material(s_idx)
+						if smat != null:
+							var smid: int = smat.get_instance_id()
+							if not seen_mats.has(smid):
+								seen_mats[smid] = true
+								total += _accumulate_material_textures(smat, seen_tex_ids, exclude_rids, allow_gpu_readback)
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+
+	for extra_v: Variant in extra_textures:
+		if extra_v is Texture2D:
+			total += _accumulate_single_texture(extra_v as Texture2D, seen_tex_ids, exclude_rids, allow_gpu_readback)
+	return total
