@@ -6,8 +6,11 @@ extends RefCounted
 ## mounted across all 7 slots with concentric layer clearance and safe body occlusion.
 const MATRIX_PATH := "res://data/wardrobe_index_v1.json"
 const BAKE_PATH := "res://data/wardrobe_runtime_v1.json"
+const Fitter := preload("res://scripts/wearable_fitter.gd")
 const MotionVerdicts := preload("res://scripts/wardrobe_motion/seed_wardrobe_motion_verdicts.gd")
 const MotionDriver := preload("res://scripts/wardrobe_motion/seed_wardrobe_motion_driver.gd")
+const V7_STYLE_ID := "teardown_v7_option3"
+const V7_HAND_PITCH_M := 0.015625
 const AASIMAR := "c2_rc_race_dawn_aasimar"
 const HALO_NODE := "R6AasimarHalo"
 const MAX_BAKE_BYTES := 32 * 1024 * 1024
@@ -15,6 +18,50 @@ const MAX_CACHED_VISUALS := 256
 const MAX_CACHED_PART_TEMPLATES := 512
 const STUDIO_SLOTS: Array[String] = ["headwear_hat", "face_accessory", "upper_outfit",
 	"lower_outfit", "waist_ornament", "cloak_backpiece", "footwear_shoes"]
+const V7_STUDIO_SLOTS_8: Array[String] = ["headwear_hat", "face_accessory", "upper_outfit",
+	"lower_outfit", "waist_ornament", "cloak_backpiece", "footwear_shoes", "gloves"]
+const V7_CGRIP_GLOVE_CATALOG: Dictionary = {
+	"glove_fingerless_travel_leather": {
+		"name_zh": "行旅露指皮手套", "primary": "#6b472b", "secondary": "#402a1a",
+		"roughness": 0.68, "metallic": 0.05, "fingerless": true, "cuff_rows": 2,
+		"cultures": ["freeport", "steppe_nomad", "emerald_bough", "morningstar"],
+	},
+	"glove_wool_lined_frost_mitts": {
+		"name_zh": "雪原绒里厚手套", "primary": "#5b514a", "secondary": "#d8d1c5",
+		"roughness": 0.84, "metallic": 0.0, "fingerless": false, "cuff_rows": 3,
+		"cultures": ["ironthorn", "steppe_nomad", "copperanvil"],
+	},
+	"glove_silk_ceremonial_dress_gloves": {
+		"name_zh": "礼仪丝绸长手套", "primary": "#dfd5c3", "secondary": "#c9a452",
+		"roughness": 0.52, "metallic": 0.12, "fingerless": false, "cuff_rows": 3,
+		"cultures": ["morningstar", "freeport", "astral_high_elf"],
+	},
+	"glove_ranger_archery_bracer_gloves": {
+		"name_zh": "游侠挽弓护手", "primary": "#3f593b", "secondary": "#6d482b",
+		"roughness": 0.66, "metallic": 0.08, "fingerless": true, "cuff_rows": 3,
+		"cultures": ["emerald_bough", "steppe_nomad", "freeport"],
+	},
+	"glove_forged_iron_vanguard_gauntlets": {
+		"name_zh": "精铁先锋手铠", "primary": "#646c75", "secondary": "#3b2c23",
+		"roughness": 0.32, "metallic": 0.82, "fingerless": false, "cuff_rows": 3,
+		"cultures": ["morningstar", "ironthorn", "copperanvil"],
+	},
+	"glove_gilded_paladin_plate_gauntlets": {
+		"name_zh": "鎏金圣骑板甲护手", "primary": "#b8bfc9", "secondary": "#d1a345",
+		"roughness": 0.26, "metallic": 0.88, "fingerless": false, "cuff_rows": 3,
+		"cultures": ["morningstar", "dawn_aasimar"],
+	},
+	"glove_arcane_runethread_caster_wraps": {
+		"name_zh": "奥术符纹施法手套", "primary": "#33476b", "secondary": "#63c8d4",
+		"roughness": 0.56, "metallic": 0.18, "fingerless": true, "cuff_rows": 2,
+		"cultures": ["freeport", "mistfen", "morningstar"],
+	},
+	"glove_brass_riveted_smithing_gauntlets": {
+		"name_zh": "黄铜铆钉铁匠护手", "primary": "#5a3d2b", "secondary": "#c08d3e",
+		"roughness": 0.58, "metallic": 0.42, "fingerless": false, "cuff_rows": 3,
+		"cultures": ["copperanvil", "freeport", "ironthorn"],
+	},
+}
 const ALWAYS_VISIBLE_REGIONS: Array[String] = ["HEAD", "NECK", "HAND_L", "HAND_R"]
 const LAYER_CLEARANCE_M: Dictionary = {
 	1: 0.008, # base
@@ -139,7 +186,19 @@ static func _extract_four_layer_bone_transforms(four_layer: Dictionary) -> Dicti
 
 static func has_item(asset_id: String) -> bool:
 	_read_index()
-	return _cases.has(asset_id)
+	return _cases.has(asset_id) or V7_CGRIP_GLOVE_CATALOG.has(asset_id)
+
+
+static func is_v7_cgrip_glove(asset_id: String) -> bool:
+	return V7_CGRIP_GLOVE_CATALOG.has(asset_id)
+
+
+static func v7_cgrip_glove_ids() -> Array[String]:
+	var out: Array[String] = []
+	for k: Variant in V7_CGRIP_GLOVE_CATALOG.keys():
+		out.append(str(k))
+	out.sort()
+	return out
 
 
 static func _baked_item(asset_id: String) -> Dictionary:
@@ -270,6 +329,8 @@ static func _filter_safe_occlusion_regions(race_id: String, raw_regions: Variant
 
 static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "", body_profile: Variant = {}) -> Dictionary:
 	_read_index()
+	if V7_CGRIP_GLOVE_CATALOG.has(asset_id):
+		return _inspect_v7_cgrip_glove(race_id, asset_id, host_slot)
 	var record: Dictionary = _cases.get(asset_id, {})
 	var item: Dictionary = record.get("item", {})
 	var row: Dictionary = record.get("by_race", {}).get(race_id, {})
@@ -362,6 +423,10 @@ static func inspect_fit(race_id: String, asset_id: String, host_slot: String = "
 static func options_for(race_id: String, host_slot: String, body_profile: Variant = {}) -> Array[Dictionary]:
 	_read_index()
 	var options: Array[Dictionary] = []
+	if host_slot == "gloves":
+		for gid: String in v7_cgrip_glove_ids():
+			options.append(_inspect_v7_cgrip_glove(race_id, gid, "gloves"))
+		return options
 	for id: String in _cases:
 		var item: Dictionary = _cases[id]["item"]
 		var item_slot := str(item.get("hostSlot", ""))
@@ -369,6 +434,47 @@ static func options_for(race_id: String, host_slot: String, body_profile: Varian
 		if item_slot == host_slot or (host_slot == "cloak_backpiece" and mount_slot == "shawl"):
 			options.append(inspect_fit(race_id, id, host_slot, body_profile))
 	return options
+
+
+static func _inspect_v7_cgrip_glove(race_id: String, asset_id: String, host_slot: String = "") -> Dictionary:
+	var spec: Dictionary = V7_CGRIP_GLOVE_CATALOG.get(asset_id, {}) as Dictionary
+	var slot_ok: bool = host_slot.is_empty() or host_slot == "gloves"
+	var race_known: bool = _races.has(race_id) or not _baked_race(race_id).is_empty() or race_id.begins_with("c2_rc_race_")
+	var ok: bool = not spec.is_empty() and slot_ok and race_known
+	var reason: String = ""
+	if spec.is_empty():
+		reason = "unknown_wardrobe_item"
+	elif not slot_ok:
+		reason = "wardrobe_host_slot_mismatch"
+	elif not race_known:
+		reason = "unknown_wardrobe_race"
+	return {
+		"ok": ok,
+		"race_id": race_id,
+		"id": asset_id,
+		"asset_id": asset_id,
+		"name_zh": str(spec.get("name_zh", asset_id)),
+		"cultures": (spec.get("cultures", []) as Array).duplicate(),
+		"host_slot": "gloves",
+		"mount_slots": ["glove.L", "glove.R"],
+		"layer": 2,
+		"fit_status": "native_fit" if ok else "unverified",
+		"m3_fit_status": "verified_layered_fit" if ok else "unverified",
+		"m3_reason": reason,
+		"runtime_status": "v7_cgrip_native" if ok else "unavailable",
+		"reason": reason,
+		"dye_channels": {"cloth_primary": "primary_dye", "cloth_secondary": "secondary_dye"},
+		"bind_bones": ["hand.L", "hand.R"],
+		"bone_transforms": {},
+		"occlusion_regions": [],
+		"layer_clearance_m": 0.008,
+		"motion_verdict": "",
+		"motion_verified": ok,
+		"cloth_motion_driver": false,
+		"v7_style_id": V7_STYLE_ID,
+		"v7_pitch_m": V7_HAND_PITCH_M,
+		"gloves_native": true,
+	}
 
 
 static func conflict_reason(first_asset: String, second_asset: String) -> String:
@@ -381,7 +487,7 @@ static func conflict_reason(first_asset: String, second_asset: String) -> String
 
 
 static func _dyes_for(asset_id: String, supplied: Dictionary) -> Dictionary:
-	var allowed: Array = _baked_item(asset_id).get("dye_channels", {}).values()
+	var allowed: Array = ["primary_dye", "secondary_dye"] if V7_CGRIP_GLOVE_CATALOG.has(asset_id) else _baked_item(asset_id).get("dye_channels", {}).values()
 	var normalized := {}
 	for channel: String in ["primary_dye", "secondary_dye"]:
 		var short := "primary" if channel == "primary_dye" else "secondary"
@@ -398,6 +504,63 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 		return result
 	if instance_id.strip_edges().is_empty():
 		return {"ok": false, "reason": "missing_wardrobe_instance_id", "asset_id": asset_id}
+	var resolved_dyes := _dyes_for(asset_id, dyes)
+	if V7_CGRIP_GLOVE_CATALOG.has(asset_id):
+		var v7_glove_meta: Dictionary = Fitter.build_v7_adaptation_metadata(
+			{"item_id": asset_id, "host_slot": "gloves", "mount_slots": ["glove.L", "glove.R"]},
+			"gloves",
+			["glove.L", "glove.R"]
+		)
+		result.plan = {
+			"item_id": asset_id,
+			"item_instance_id": instance_id,
+			"host_slot": "gloves",
+			"mount_slots": ["glove.L", "glove.R"],
+			"layer": 2,
+			"opt_tier": "G-OPT1",
+			"required_bones": ["hand.L", "hand.R"],
+			"bone_parts": [
+				{
+					"part_id": "v7_cgrip_glove_l",
+					"source_part_name": "V7CGripGlove_L",
+					"bone": "hand.L",
+					"mesh_resource_or_glb": "v7_cgrip_glove://L/" + asset_id,
+					"bone_transform": {},
+					"layer_clearance_m": 0.008,
+					"v7_cgrip_side": "L",
+					"v7_pitch_m": V7_HAND_PITCH_M,
+				},
+				{
+					"part_id": "v7_cgrip_glove_r",
+					"source_part_name": "V7CGripGlove_R",
+					"bone": "hand.R",
+					"mesh_resource_or_glb": "v7_cgrip_glove://R/" + asset_id,
+					"bone_transform": {},
+					"layer_clearance_m": 0.008,
+					"v7_cgrip_side": "R",
+					"v7_pitch_m": V7_HAND_PITCH_M,
+				},
+			],
+			"body_mask": [],
+			"palette_overrides": resolved_dyes,
+			"v7_style_id": V7_STYLE_ID,
+			"v7_pitch_m": V7_HAND_PITCH_M,
+			"v7_adaptation": v7_glove_meta,
+			"v7_wardrobe": {
+				"style_id": V7_STYLE_ID,
+				"race_id": race_id,
+				"gloves_native": true,
+				"cgrip_articulated": true,
+				"pitch_m": V7_HAND_PITCH_M,
+			},
+			"r6_wardrobe": {
+				"race_id": race_id,
+				"body_profile": body_profile.duplicate(true) if body_profile is Dictionary else {},
+				"runtime_status": "v7_cgrip_native",
+				"layer_clearance_m": 0.008,
+			},
+		}
+		return result
 	var baked := _baked_item(asset_id)
 	var pair: Dictionary = baked.get("pairs", {}).get(race_id, {})
 	var pair_xforms: Dictionary = pair.get("bone_transforms", {}) if pair.get("bone_transforms") is Dictionary else {}
@@ -442,7 +605,19 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 				"bone_transform": xf,
 				"layer_clearance_m": result.layer_clearance_m,
 			})
-	var resolved_dyes := _dyes_for(asset_id, dyes)
+	var v7_meta: Dictionary = Fitter.build_v7_adaptation_metadata(
+		{"item_id": asset_id, "host_slot": result.host_slot, "mount_slots": result.mount_slots, "bind_bones": required_bones},
+		result.host_slot,
+		result.mount_slots
+	)
+	var hair_coex: Dictionary = {}
+	if result.host_slot == "headwear_hat":
+		var h_tier: String = str(v7_meta.get("hair_coexistence_tier", "OPEN_CROWN"))
+		hair_coex = {
+			"tier": h_tier,
+			"render_variant": str(v7_meta.get("hair_render_variant", "hair.default")),
+			"hidden_regions": ["scalp_crown", "scalp_sides"] if h_tier in ["BRIMMED_HAT", "HOOD_COWL", "FULL_HELM"] else [],
+		}
 	result.plan = {
 		"item_id": asset_id,
 		"item_instance_id": instance_id,
@@ -453,7 +628,11 @@ static func make_mount_plan(race_id: String, asset_id: String, instance_id: Stri
 		"required_bones": required_bones,
 		"bone_parts": bone_parts,
 		"body_mask": result.occlusion_regions.duplicate(),
+		"hair_coexistence": hair_coex,
 		"palette_overrides": resolved_dyes,
+		"v7_style_id": V7_STYLE_ID,
+		"v7_pitch_m": float(v7_meta.get("target_pitch_m", Fitter.V7_GARMENT_PITCH_M)),
+		"v7_adaptation": v7_meta,
 		"cloth_motion": {
 			"enabled": is_motion_cloth,
 			"driver": "seed_wardrobe_motion_driver",
@@ -499,7 +678,14 @@ static func resolve_plan_for_rig(plan: Dictionary, skeleton: Skeleton3D) -> Dict
 		var xf: Dictionary = part.get("bone_transform", {}) if part.get("bone_transform") is Dictionary else {}
 		var layer_clearance: float = float(part.get("layer_clearance_m", result.layer_clearance_m))
 		var is_identity := xf.is_empty() or bool(xf.get("is_identity", true))
-		if bool(part.get("cloth_motion", false)) or mesh_path.begins_with("motion_cloth://"):
+		if mesh_path.begins_with("v7_cgrip_glove://"):
+			var g_side: String = str(part.get("v7_cgrip_side", "L" if bone.ends_with(".L") else "R"))
+			var glove_tpl := _v7_cgrip_glove_template(str(plan.get("item_id", "")), g_side, race_id)
+			if glove_tpl == null:
+				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
+			part.mesh_resource_or_glb = glove_tpl
+			part.local_offset = Vector3.ZERO
+		elif bool(part.get("cloth_motion", false)) or mesh_path.begins_with("motion_cloth://"):
 			var cloth_tpl := _motion_cloth_template(str(plan.get("item_id", "")), race_id, layer_clearance)
 			if cloth_tpl == null:
 				return {"ok": false, "reason": "invalid_wardrobe_mesh"}
@@ -526,6 +712,133 @@ static func resolve_plan_for_rig(plan: Dictionary, skeleton: Skeleton3D) -> Dict
 			part.mesh_resource_or_glb = part_template
 			part.local_offset = Vector3.ZERO
 	return result
+
+
+## Builds a genuine 1.5625 cm V7 articulated C-grip sculpted voxel glove mesh
+## (wrist cuff, palm wrap, separated thumb guard, curled 4-digit shell — ZERO BoxMesh).
+static func build_v7_cgrip_glove_mesh(side: String, glove_id: String, primary_hex: String = "", secondary_hex: String = "") -> ArrayMesh:
+	var spec: Dictionary = V7_CGRIP_GLOVE_CATALOG.get(glove_id, V7_CGRIP_GLOVE_CATALOG["glove_fingerless_travel_leather"]) as Dictionary
+	var p_col := Color.from_string(primary_hex if not primary_hex.is_empty() else str(spec.get("primary", "#6b472b")), Color("#6b472b"))
+	var s_col := Color.from_string(secondary_hex if not secondary_hex.is_empty() else str(spec.get("secondary", "#402a1a")), Color("#402a1a"))
+	var is_left := side.to_upper() == "L"
+	var x_sign := 1.0 if is_left else -1.0
+	var fingerless := bool(spec.get("fingerless", false))
+	var cuff_rows := clampi(int(spec.get("cuff_rows", 2)), 2, 3)
+	var vox := V7_HAND_PITCH_M
+	# Sparse 1.5625 cm voxel grid relative to hand.L / hand.R wrist pivot
+	var grid: Dictionary = {}
+	# 1. Sculpted wrist cuff (above & around wrist pivot)
+	for cy: int in range(0, cuff_rows):
+		for cx: int in range(-2, 3):
+			for cz: int in range(-2, 3):
+				if abs(cx) == 2 and abs(cz) == 2:
+					continue
+				if abs(cx) < 2 and abs(cz) < 2:
+					continue
+				grid[Vector3i(cx, cy, cz)] = 1 if cy == cuff_rows - 1 else 0
+	# 2. Palm back + side wrap around C-grip pocket
+	for py: int in range(-4, 0):
+		for px: int in range(-2, 3):
+			for pz: int in range(-2, 2):
+				var is_back := pz == -2
+				var is_outer := (px == -2 and is_left) or (px == 2 and not is_left)
+				var is_inner_top := ((px == 2 and is_left) or (px == -2 and not is_left)) and py >= -2
+				if is_back or is_outer or is_inner_top:
+					grid[Vector3i(px, py, pz)] = 0
+	# 3. Articulated thumb-split guard (medial + forward C-grip cleft)
+	var thumb_x := int(2.0 * x_sign)
+	for ty: int in range(-4, -1):
+		grid[Vector3i(thumb_x, ty, 1)] = 0
+		grid[Vector3i(thumb_x, ty, 2)] = 1 if ty == -2 else 0
+	# 4. Curled 4-digit C-grip finger wrap (stops at knuckle if fingerless)
+	var finger_min_y := -5 if fingerless else -7
+	for fy: int in range(finger_min_y, -3):
+		for fx: int in range(-2, 2):
+			var gx := fx if is_left else -fx
+			grid[Vector3i(gx, fy, -1)] = 0
+			if not fingerless and fy <= -6:
+				grid[Vector3i(gx, fy, 0)] = 0
+				grid[Vector3i(gx, fy, 1)] = 1 if fy == -7 else 0
+	# Bake exposed faces into two surfaces (0 = cloth_primary, 1 = cloth_secondary)
+	var faces := [
+		[Vector3i(1, 0, 0), Vector3(1, 0, 0), 0.90, [Vector3(1, 0, 1), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(1, 1, 1)]],
+		[Vector3i(-1, 0, 0), Vector3(-1, 0, 0), 0.84, [Vector3(0, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 1), Vector3(0, 1, 0)]],
+		[Vector3i(0, 1, 0), Vector3(0, 1, 0), 1.00, [Vector3(0, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, 0), Vector3(0, 1, 0)]],
+		[Vector3i(0, -1, 0), Vector3(0, -1, 0), 0.74, [Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 1), Vector3(0, 0, 1)]],
+		[Vector3i(0, 0, 1), Vector3(0, 0, 1), 0.96, [Vector3(0, 0, 1), Vector3(1, 0, 1), Vector3(1, 1, 1), Vector3(0, 1, 1)]],
+		[Vector3i(0, 0, -1), Vector3(0, 0, -1), 0.80, [Vector3(1, 0, 0), Vector3(0, 0, 0), Vector3(0, 1, 0), Vector3(1, 1, 0)]],
+	]
+	var mesh := ArrayMesh.new()
+	for surf_idx: int in range(2):
+		var verts := PackedVector3Array()
+		var norms := PackedVector3Array()
+		var cols := PackedColorArray()
+		var base_c := p_col if surf_idx == 0 else s_col
+		for cell_v: Variant in grid.keys():
+			if int(grid[cell_v]) != surf_idx:
+				continue
+			var cell: Vector3i = cell_v as Vector3i
+			var origin := Vector3(float(cell.x) - 0.5, float(cell.y) - 0.5, float(cell.z) - 0.5) * vox
+			for f: Array in faces:
+				if grid.has(cell + (f[0] as Vector3i)):
+					continue
+				var nrm: Vector3 = f[1]
+				var sh: float = float(f[2])
+				var fc := Color(base_c.r * sh, base_c.g * sh, base_c.b * sh, 1.0)
+				var q: Array = f[3]
+				var p0: Vector3 = origin + (q[0] as Vector3) * vox
+				var p1: Vector3 = origin + (q[1] as Vector3) * vox
+				var p2: Vector3 = origin + (q[2] as Vector3) * vox
+				var p3: Vector3 = origin + (q[3] as Vector3) * vox
+				verts.append(p0); verts.append(p1); verts.append(p2)
+				verts.append(p0); verts.append(p2); verts.append(p3)
+				for _k: int in range(6):
+					norms.append(nrm)
+					cols.append(fc)
+		if verts.is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = verts
+		arr[Mesh.ARRAY_NORMAL] = norms
+		arr[Mesh.ARRAY_COLOR] = cols
+		var s_idx := mesh.get_surface_count()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mat := StandardMaterial3D.new()
+		mat.resource_name = "cloth_primary" if surf_idx == 0 else "cloth_secondary"
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = float(spec.get("roughness", 0.65))
+		mat.metallic = float(spec.get("metallic", 0.08))
+		mesh.surface_set_material(s_idx, mat)
+	return mesh
+
+
+static func _v7_cgrip_glove_template(glove_id: String, side: String, race_id: String) -> PackedScene:
+	var cache_key := "v7_cgrip_glove|%s|%s|%s" % [glove_id, side, race_id]
+	if _part_template_cache.has(cache_key):
+		return _part_template_cache[cache_key]
+	var wrapper := Node3D.new()
+	wrapper.name = "V7CGripGlove_%s_%s" % [side, glove_id]
+	wrapper.set_meta("v7_style_id", V7_STYLE_ID)
+	wrapper.set_meta("v7_cgrip_glove", true)
+	wrapper.set_meta("v7_pitch_m", V7_HAND_PITCH_M)
+	wrapper.set_meta("glove_id", glove_id)
+	var mi := MeshInstance3D.new()
+	mi.name = "V7CGripGloveMesh_" + side
+	mi.mesh = build_v7_cgrip_glove_mesh(side, glove_id)
+	mi.set_meta("v7_cgrip_glove", true)
+	mi.set_meta("palette_channel", "cloth_primary")
+	wrapper.add_child(mi)
+	mi.owner = wrapper
+	var packed := PackedScene.new()
+	var ok := packed.pack(wrapper) == OK
+	wrapper.free()
+	if not ok:
+		return null
+	if _part_template_cache.size() >= MAX_CACHED_PART_TEMPLATES:
+		_part_template_cache.erase(_part_template_cache.keys()[0])
+	_part_template_cache[cache_key] = packed
+	return packed
 
 
 static func _motion_cloth_template(asset_id: String, race_id: String, layer_clearance_m: float) -> PackedScene:
@@ -698,7 +1011,7 @@ static func _bone_part_template(
 ## The fitted shell keeps its own materials. Override only declared textile
 ## surfaces, per instance, with the authored vertex colours still active.
 static func apply_dyes_to_mount(node: Node, asset_id: String, dyes: Dictionary) -> void:
-	var channels: Dictionary = _baked_item(asset_id).get("dye_channels", {})
+	var channels: Dictionary = {"cloth_primary": "primary_dye", "cloth_secondary": "secondary_dye"} if V7_CGRIP_GLOVE_CATALOG.has(asset_id) else _baked_item(asset_id).get("dye_channels", {})
 	var pending: Array[Node] = [node]
 	node.set_meta("wardrobe_sync_managed", true)
 	node.set_meta("r6_wardrobe_asset_id", asset_id)
@@ -998,6 +1311,8 @@ static func _make_fitted_body(path: String, bindings: Dictionary, skeleton: Skel
 	var body := Node3D.new()
 	body.name = "R6FittedBody"
 	body.set_meta("r6_body_race_id", race_id)
+	body.set_meta("v7_style_id", V7_STYLE_ID)
+	body.set_meta("canonical_v7", true)
 	body.set_meta("r6_halo_detached", race_id == AASIMAR)
 	body.set_meta("preserve_authored_materials", true)
 	for part_name: String in bindings:

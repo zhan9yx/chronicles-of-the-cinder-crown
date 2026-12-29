@@ -17,6 +17,17 @@ extends Node
 signal assembly_changed(snapshot: Dictionary)
 
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
+const CANONICAL_STYLE_ID: String = "teardown_v7_option3"
+const V7_WARDROBE_SLOTS_8: Array[String] = [
+	"upper_outfit",
+	"lower_outfit",
+	"footwear_shoes",
+	"waist_ornament",
+	"cloak_backpiece",
+	"headwear_hat",
+	"face_accessory",
+	"gloves",
+]
 const PROTECTED_BODY_MASK_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
 
 const HOST_SLOT_ALLOWED_MOUNTS: Dictionary = {
@@ -237,7 +248,12 @@ func prepare_batch(
 
 func _resolve_wardrobe_plan(plan: Dictionary) -> Dictionary:
 	if not plan.has("r6_wardrobe"):
-		if Wardrobe.has_item(WearableFitter.extract_plan_item_id(plan)) and not bool(plan.get("legacy_cultural_base", false)):
+		var pid: String = WearableFitter.extract_plan_item_id(plan)
+		var has_direct_v7_geo: bool = (
+			Wardrobe.is_v7_cgrip_glove(pid)
+			and (plan.has("bone_parts") or plan.has("rigid_sockets") or plan.has("v7_wardrobe"))
+		)
+		if Wardrobe.has_item(pid) and not has_direct_v7_geo and not bool(plan.get("legacy_cultural_base", false)):
 			return {"ok": false, "error": "missing_wardrobe_fit_plan", "reason": "missing_wardrobe_fit_plan"}
 		return {"ok": true, "plan": plan}
 	var resolved := Wardrobe.resolve_plan_for_rig(plan, avatar_rig.skeleton if is_instance_valid(avatar_rig) else null)
@@ -481,6 +497,8 @@ func simulate_loadout_transition(
 		}
 		if plan.has("r6_wardrobe"):
 			rec["r6_wardrobe"] = (plan["r6_wardrobe"] as Dictionary).duplicate(true)
+		if plan.has("v7_wardrobe"):
+			rec["v7_wardrobe"] = (plan["v7_wardrobe"] as Dictionary).duplicate(true)
 		next_records[inst_id] = rec
 		for ms2: String in mount_slots:
 			next_slots["L%d:%s" % [layer, ms2]] = inst_id
@@ -557,8 +575,10 @@ func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: in
 			next_hair.get("hidden_regions", []) as Array
 		)
 		for record: Dictionary in _mounted_records.values():
-			if record.has("r6_wardrobe"):
+			if record.has("r6_wardrobe") or record.has("v7_wardrobe"):
 				_apply_authored_materials(record)
+		if wearable_fitter != null and is_instance_valid(wearable_fitter) and wearable_fitter.has_method("sync_l1_footwear_boot_visibility"):
+			wearable_fitter.sync_l1_footwear_boot_visibility(avatar_rig)
 		_v7_seam_guard_report = avatar_rig.get_v7_seam_status()
 
 	return {
@@ -585,6 +605,10 @@ func step(delta: float, velocity: Vector3 = Vector3.ZERO, wind: Vector3 = Vector
 func get_assembly_snapshot() -> Dictionary:
 	return {
 		"actor_id": actor_id,
+		"style_id": CANONICAL_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
+		"v7_eight_slot_ready": true,
 		"revision": _revision,
 		"mounted_count": _mounted_records.size(),
 		"mounted_items": _mounted_records.duplicate(true),
@@ -693,39 +717,53 @@ func _sim_remove_record(
 func _derive_hair_coexistence_state(records: Dictionary) -> Dictionary:
 	var saved_hair: String = avatar_rig.get_saved_hairstyle_id() if (avatar_rig != null and is_instance_valid(avatar_rig)) else ""
 	var chosen_variant: String = "hair.default"
+	var chosen_tier: String = "OPEN_CROWN"
+	var best_prio: int = int(WearableFitter.V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
 	var chosen_hw_id: String = ""
 	var hidden_regs: Array[String] = []
 
 	for iid_v: Variant in records.keys():
 		var rec: Dictionary = records[iid_v] as Dictionary
 		var ms_list: Array = rec.get("mount_slots", []) as Array
+		var host_slot: String = str(rec.get("host_slot", "")).strip_edges()
 		var is_helmet: bool = ms_list.has("helmet")
 		var is_hat: bool = ms_list.has("hat")
 		var is_crown: bool = ms_list.has("crown")
-		if not (is_helmet or is_hat or is_crown):
+		if not (is_helmet or is_hat or is_crown or host_slot == "headwear_hat"):
 			continue
-		chosen_hw_id = str(rec.get("item_id", iid_v))
+		var item_id: String = str(rec.get("item_id", iid_v))
 		var hc: Dictionary = rec.get("hair_coexistence", {}) as Dictionary
+		var tier: String = WearableFitter.classify_v7_hair_coexistence_tier(item_id, rec)
 		var explicit_var: String = str(hc.get("render_variant", hc.get("renderVariant", hc.get("mode", "")))).strip_edges()
+		var candidate_var: String = str(WearableFitter.V7_HAIR_VARIANT_BY_TIER.get(tier, "hair.default"))
 		if not explicit_var.is_empty() and AvatarRig.HAIR_RENDER_VARIANTS.has(explicit_var):
-			chosen_variant = explicit_var
-		elif is_helmet:
-			chosen_variant = "hair.under_helmet"
-		elif is_hat:
-			chosen_variant = "hair.under_hat"
-		else:
-			chosen_variant = "hair.default"
+			candidate_var = explicit_var
+			if explicit_var == "hair.under_helmet":
+				tier = "FULL_HELM"
+			elif explicit_var == "hair.under_hood":
+				tier = "HOOD_COWL"
+			elif explicit_var == "hair.under_hat":
+				tier = "BRIMMED_HAT"
+		elif is_helmet and tier != "FULL_HELM":
+			tier = "FULL_HELM"
+			candidate_var = "hair.under_helmet"
+		var prio: int = int(WearableFitter.V7_HAIR_TIER_PRIORITY.get(tier, 0))
+		if prio > best_prio or (prio == best_prio and chosen_hw_id.is_empty()):
+			best_prio = prio
+			chosen_tier = tier
+			chosen_variant = candidate_var
+			chosen_hw_id = item_id
 		var hr_raw: Variant = hc.get("hidden_regions", hc.get("hiddenRegions", hc.get("hiddenHairRegions", [])))
 		if hr_raw is Array or hr_raw is PackedStringArray:
 			for r_v: Variant in hr_raw:
 				var rs: String = str(r_v).strip_edges()
 				if not rs.is_empty() and not hidden_regs.has(rs):
 					hidden_regs.append(rs)
-		break
 
 	return {
 		"saved_hairstyle_id": saved_hair,
 		"active_hairstyle_id": saved_hair,
+		"hair_coexistence_tier": chosen_tier,
 		"render_variant": chosen_variant,
 		"hidden_regions": hidden_regs,
 		"active_headwear_item_id": chosen_hw_id,

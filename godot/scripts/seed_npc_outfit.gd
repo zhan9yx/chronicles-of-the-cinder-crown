@@ -29,6 +29,16 @@ const V7_EXTENDED_WEAR_PERMILLE := {
 	"waist_ornament": 700, "cloak_backpiece": 450, "headwear_hat": 650,
 	"face_accessory": 350, "gloves": 600,
 }
+const V7_DEFAULT_GLOVE_IDS: Array[String] = [
+	"glove_fingerless_travel_leather",
+	"glove_wool_lined_frost_mitts",
+	"glove_silk_ceremonial_dress_gloves",
+	"glove_ranger_archery_bracer_gloves",
+	"glove_forged_iron_vanguard_gauntlets",
+	"glove_gilded_paladin_plate_gauntlets",
+	"glove_arcane_runethread_caster_wraps",
+	"glove_brass_riveted_smithing_gauntlets",
+]
 
 static var _slot_options: Dictionary = {} # "race|slot" -> Array[Dictionary]
 
@@ -126,8 +136,9 @@ static func v7_eight_slot_loadout(
 		if wear >= int(V7_EXTENDED_WEAR_PERMILLE.get(slot, 500)):
 			continue
 		var free: Array = slot_options(race_id, slot).duplicate()
-		if free.is_empty() and slot == "gloves" and not extra_glove_ids.is_empty():
-			for gid_v: Variant in extra_glove_ids:
+		var glove_pool: Array = extra_glove_ids if not extra_glove_ids.is_empty() else V7_DEFAULT_GLOVE_IDS
+		if free.is_empty() and slot == "gloves" and not glove_pool.is_empty():
+			for gid_v: Variant in glove_pool:
 				var gid: String = str(gid_v).strip_edges()
 				if not gid.is_empty():
 					free.append({"id": gid, "host_slot": "gloves", "cultures": []})
@@ -199,6 +210,8 @@ static func resolve_npc_v7_presentation(loadout: Dictionary, saved_hairstyle_id:
 	active_slots.sort()
 	return {
 		"style_id": Fitter.V7_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
 		"saved_hairstyle_id": saved_hairstyle_id,
 		"hairstyle_mutated": false,
 		"hair_coexistence_tier": best_tier,
@@ -217,7 +230,7 @@ static func resolve_npc_v7_presentation(loadout: Dictionary, saved_hairstyle_id:
 static func validate_loadout(race_id: String, loadout: Dictionary) -> Dictionary:
 	var outfit := {}
 	for slot: String in loadout:
-		if not slot in LOADOUT_ORDER:
+		if not slot in SLOTS:
 			return {"ok": false, "reason": "wardrobe_host_slot_mismatch", "host_slot": slot}
 		outfit[slot] = {"asset_id": loadout[slot]}
 	return Wardrobe.validate_outfit({"raceId": race_id, "bodyProfile": {}}, outfit)

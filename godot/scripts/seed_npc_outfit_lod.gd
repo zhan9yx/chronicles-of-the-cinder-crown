@@ -10,12 +10,18 @@ enum Band { NEAR, MID, FAR, CULLED }
 ## range rigs keep only the silhouette-defining layers.
 const HERO_SLOTS: Array[String] = ["upper_outfit", "lower_outfit", "footwear_shoes",
 		"waist_ornament", "cloak_backpiece", "headwear_hat", "face_accessory"]
+const V7_HERO_SLOTS_8: Array[String] = ["upper_outfit", "lower_outfit", "footwear_shoes",
+		"waist_ornament", "cloak_backpiece", "headwear_hat", "face_accessory", "gloves"]
 const REDUCED_SLOTS: Array[String] = ["upper_outfit", "lower_outfit", "headwear_hat"]
 const REDUCED_ANIM_STEP_S := 1.0 / 10.0
 
 
 static func presentation_slots(hero: bool) -> Array[String]:
 	return HERO_SLOTS if hero else REDUCED_SLOTS
+
+
+static func presentation_slots_v7(hero: bool) -> Array[String]:
+	return V7_HERO_SLOTS_8 if hero else REDUCED_SLOTS
 
 
 static func band(distance: float) -> int:
@@ -128,6 +134,7 @@ static func _batch(npc: Dictionary, parts: Array) -> void:
 		return
 	var batch := MeshInstance3D.new()
 	batch.name = "NpcOutfitBatch"
+	batch.set_meta("v7_style_id", "teardown_v7_option3")
 	batch.mesh = mesh
 	batch.material_override = parts[0].material_override
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

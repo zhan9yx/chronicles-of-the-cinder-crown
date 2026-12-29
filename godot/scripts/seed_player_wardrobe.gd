@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## The bag owns unworn items, and the shared mount transaction owns worn ones.
-## Supports simultaneous 7-slot multi-bone dressing, concentric layer stacking,
-## per-bone local transforms, and coverable-body occlusion sync/restoration.
+## Supports simultaneous 8-slot V7 multi-bone dressing (including sculpted C-grip gloves),
+## concentric layer stacking, per-bone local transforms, and coverable-body occlusion sync/restoration.
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const Fitter := preload("res://scripts/wearable_fitter.gd")
 const SLOT_NAMES := {
@@ -35,7 +35,7 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 		if slot.is_empty():
 			continue
 		worn[slot] = entry
-		if entry.has("r6_wardrobe"):
+		if entry.has("r6_wardrobe") or entry.has("v7_wardrobe"):
 			outfit[slot] = {"asset_id": entry["item_id"]}
 	var actor: RefCounted = world.get("_studio_actor")
 	var op: String = str(request.get("op", ""))
@@ -86,7 +86,7 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 
 	if op == "unequip":
 		var entry: Dictionary = worn.get(slot, {})
-		if not entry.has("r6_wardrobe") or entry["item_id"] != id:
+		if (not entry.has("r6_wardrobe") and not entry.has("v7_wardrobe")) or entry["item_id"] != id:
 			return _reject("worn_item_not_found")
 		outfit.erase(slot)
 		var visual: Dictionary = actor.call("apply_live", recipe, outfit)
@@ -113,7 +113,7 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 	return _reject("invalid_wardrobe_request")
 
 
-## Atomically equips a multi-slot (up to 7-slot) outfit from inventory.
+## Atomically equips a multi-slot (up to 8-slot V7) outfit from inventory.
 ## Rolls back completely on any slot conflict, fit failure, or transaction abort.
 static func _handle_equip_set(
 	world: Node,
@@ -217,7 +217,7 @@ static func _handle_unequip_all(
 	var returned: Array[Dictionary] = []
 	for slot: String in outfit:
 		var entry: Dictionary = worn.get(slot, {})
-		if entry.has("r6_wardrobe"):
+		if entry.has("r6_wardrobe") or entry.has("v7_wardrobe"):
 			remove_ids.append(str(entry["item_instance_id"]))
 			returned.append(entry)
 	if remove_ids.is_empty():
@@ -351,12 +351,16 @@ static func _profile(inventory: Dictionary, race: String, body: Variant, worn: D
 	return {
 		"items": items,
 		"equipment": equipment,
+		"style_id": Fitter.V7_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
 		"v7_cage_id": str(v7_state.get("v7_cage_id", "v7_option3_standard")),
 		"v7_pitch_m": Fitter.V7_GARMENT_PITCH_M,
 		"hair_coexistence_tier": str(v7_state.get("hair_coexistence_tier", "OPEN_CROWN")),
 		"hair_render_variant": str(v7_state.get("hair_render_variant", "hair.default")),
 		"split_skirt": bool(v7_state.get("split_skirt_active", false)),
 		"footwear_l1": bool(v7_state.get("footwear_l1_active", false)),
+		"gloves_equipped": bool(v7_state.get("gloves_equipped", false)),
 		"v7_state": v7_state,
 	}
 

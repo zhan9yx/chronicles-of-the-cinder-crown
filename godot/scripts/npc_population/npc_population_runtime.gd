@@ -16,6 +16,10 @@ const Tier = preload("res://scripts/npc_population/npc_tier_policy.gd")
 const Impostors = preload("res://scripts/npc_population/npc_impostor_batch.gd")
 const RigPool = preload("res://scripts/npc_population/npc_rig_pool.gd")
 const OutfitLOD = preload("res://scripts/seed_npc_outfit_lod.gd")
+const FitterV7 = preload("res://scripts/wearable_fitter.gd")
+const FacialChannelsScript = preload("res://scripts/facial_channels.gd")
+const V7_STYLE_ID := "teardown_v7_option3"
+const V7_FACE_STYLE := "v7_option3"
 const SNAPSHOT_VERSION := 1
 const CLASSIFY_INTERVAL_S := 0.25
 const MEDIUM_STEP_S := 0.2
@@ -64,6 +68,8 @@ var _appearance_cache: Dictionary = {}
 var _weather_id: String = "clear"
 var _station_context: Dictionary = {} # npc_id -> action_name
 var _active_action_by_id: Dictionary = {} # live rigged npc_id -> active action key
+var _v7_impostor_mesh_upgraded: bool = false
+var _v7_crowd_blink_stage: Dictionary = {} # npc_id -> last Option-B blink stage (0..3)
 
 
 func setup(world_seed: int, count: int = Registry.DEFAULT_COUNT, options: Dictionary = {}) -> bool:
@@ -100,6 +106,7 @@ func _install(built: Registry, options: Dictionary) -> void:
 	_impostors.name = "NpcImpostors"
 	add_child(_impostors)
 	_impostors.configure(int(_profile.impostor_cap))
+	_upgrade_impostors_to_v7_silhouette()
 	for i: int in n:
 		_pos[i] = authoritative_position(i)
 		_yaw[i] = _travel_yaw(i)
@@ -123,9 +130,13 @@ func teardown() -> void:
 	_at.resize(0)
 	_focus.clear()
 	_appearance_cache.clear()
+	if _appearance != null:
+		_appearance.teardown_all()
 	_appearance = null
 	_station_context.clear()
 	_active_action_by_id.clear()
+	_v7_crowd_blink_stage.clear()
+	_v7_impostor_mesh_upgraded = false
 	_weather_id = "clear"
 	registry = Registry.new()
 	_sim.resize(0)
@@ -381,6 +392,10 @@ func _apply_vis(i: int, tier: int) -> void:
 		handle.anim_accum = OutfitLOD.REDUCED_ANIM_STEP_S
 	elif previous <= Tier.Vis.REDUCED_OUTFIT:
 		_active_action_by_id.erase(id)
+		_v7_crowd_blink_stage.erase(id)
+		var old_handle: Dictionary = _pool.get_handle(id)
+		if not old_handle.is_empty():
+			_detach_v7_crowd_head(old_handle)
 		_pool.release(id)
 	tier_changed.emit(id, _sim[i], tier)
 
@@ -442,10 +457,25 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 	var blend_s: float = float(choreo.get("blend_s", -1.0))
 	_active_action_by_id[npc_id] = action if upper_action.is_empty() else "%s+%s" % [action, upper_action]
 	_pool.step(npc_id, step_dt, action, wind, upper_action, upper_weight, expression, blend_s)
-	if _appearance != null and registry.posture_stoop_deg[i] > 0.01:
-		var rig: AvatarRig = handle.get("rig", null) as AvatarRig
-		if rig != null and is_instance_valid(rig):
-			_appearance.apply_demographic_posture(rig, registry.posture_stoop_deg[i], true)
+	var rig_live: AvatarRig = handle.get("rig", null) as AvatarRig
+	if rig_live != null and is_instance_valid(rig_live):
+		if _appearance != null and registry.posture_stoop_deg[i] > 0.01:
+			_appearance.apply_demographic_posture(rig_live, registry.posture_stoop_deg[i], true)
+		if _vis[i] == Tier.Vis.HERO_7SLOT:
+			var blink_cycle: float = fposmod(float(handle.get("expr_clock", 0.0)) + float(i % 19) * 0.37, 4.2)
+			var b_stage: int = 0
+			if blink_cycle > 3.92 and blink_cycle < 4.10:
+				var bt: float = 1.0 - absf((blink_cycle - 4.01) / 0.09)
+				b_stage = clampi(int(round(bt * 3.0)), 0, 3)
+			if int(_v7_crowd_blink_stage.get(npc_id, -1)) != b_stage:
+				_v7_crowd_blink_stage[npc_id] = b_stage
+				var b_sample: Dictionary = FacialChannelsScript.sample_option3_expression(
+					str(handle.get("active_expression", "neutral")), 0.0, float(b_stage) / 3.0
+				)
+				if rig_live.skeleton != null:
+					FacialChannelsScript.apply_option3_expression_to_skeleton(rig_live.skeleton, b_sample)
+				root.set_meta("v7_blink_stage", b_stage)
+				root.set_meta("v7_blink_mode", str(b_sample.get("blink_mode", "open")))
 
 
 func _publish_impostors() -> void:
@@ -514,10 +544,37 @@ func _resident(i: int) -> Dictionary:
 func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
 	var appearance := _appearance_of(i)
 	var rig: AvatarRig = handle.get("rig", null) as AvatarRig
+	var v7_head_ok := false
+	var hair_tier := "OPEN_CROWN"
 	if rig != null and is_instance_valid(rig) and _appearance != null:
 		_appearance.apply_demographic_rig_scale(rig, appearance, true)
+		var body_node: Node3D = handle.get("body", null) as Node3D
+		if body_node != null and is_instance_valid(body_node):
+			body_node.set_meta("v7_style_id", V7_STYLE_ID)
+			body_node.set_meta("canonical_v7", true)
+			for child in body_node.get_children():
+				if child is BoneAttachment3D and (child as BoneAttachment3D).bone_name == "head":
+					(child as BoneAttachment3D).visible = false
+		var h_res: Dictionary = _appearance.mount_v7_option3_head_on_rig(rig, appearance, 0, "neutral")
+		v7_head_ok = bool(h_res.get("ok", false))
+		var loadout: Dictionary = registry.loadout_of(i)
+		var hw_id: String = str(loadout.get("headwear_hat", ""))
+		if not hw_id.is_empty():
+			hair_tier = FitterV7.classify_v7_hair_coexistence_tier(hw_id, {"host_slot": "headwear_hat"})
+			var h_var: String = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(hair_tier, "hair.default"))
+			var hidden_regs: Array = ["scalp_crown", "scalp_sides"] if hair_tier in ["HOOD_COWL", "FULL_HELM"] else (["scalp_crown"] if hair_tier == "BRIMMED_HAT" else [])
+			rig.apply_hair_coexistence(h_var, hw_id, hidden_regs)
 	var root: Node3D = handle.get("root", null) as Node3D
 	if root != null and is_instance_valid(root):
+		root.set_meta("v7_style_id", V7_STYLE_ID)
+		root.set_meta("face_style", V7_FACE_STYLE)
+		root.set_meta("canonical_v7", true)
+		root.set_meta("legacy_fallback_active", false)
+		root.set_meta("v7_option3_head", v7_head_ok)
+		root.set_meta("v7_option_b_blink", true)
+		root.set_meta("v7_sub_chin_ao", true)
+		root.set_meta("hair_coexistence_tier", hair_tier)
+		root.set_meta("option3_presets", (appearance.get("option3_presets", {}) as Dictionary).duplicate(true))
 		root.set_meta("sex", str(appearance.get("sex", "")))
 		root.set_meta("age_cohort", str(appearance.get("age_cohort", "")))
 		root.set_meta("face_preset_id", str(appearance.get("face_preset_id", "")))
@@ -536,6 +593,112 @@ func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
 		root.set_meta("profession_id", str(appearance.get("profession_id", "")))
 		root.set_meta("stat_profile_id", str(appearance.get("stat_profile_id", "")))
 		root.set_meta("hostile_variant_id", str(appearance.get("hostile_variant_id", "")))
+
+
+func _detach_v7_crowd_head(handle: Dictionary) -> void:
+	var rig: AvatarRig = handle.get("rig", null) as AvatarRig
+	if rig != null and is_instance_valid(rig):
+		for slot_s: String in ["face", "hair", "beard", "brow", "ears", "eye_patch", "nose_patch", "mouth_patch", "mark_patch", "face_accessory", "species_crest"]:
+			rig.detach_modular_part(slot_s, true)
+	var body_node: Node3D = handle.get("body", null) as Node3D
+	if body_node != null and is_instance_valid(body_node):
+		for child in body_node.get_children():
+			if child is BoneAttachment3D and (child as BoneAttachment3D).bone_name == "head":
+				(child as BoneAttachment3D).visible = true
+
+
+func _upgrade_impostors_to_v7_silhouette() -> void:
+	if _impostors == null or not is_instance_valid(_impostors):
+		return
+	var mm: MultiMesh = _impostors.get("multimesh") as MultiMesh
+	if mm == null:
+		return
+	var existing_mat: Material = null
+	if mm.mesh != null and mm.mesh.get_surface_count() > 0:
+		existing_mat = mm.mesh.surface_get_material(0)
+	var v7_mesh: ArrayMesh = _build_v7_impostor_silhouette_mesh(existing_mat)
+	mm.mesh = v7_mesh
+	_impostors.set_meta("v7_style_id", V7_STYLE_ID)
+	_impostors.set_meta("canonical_v7_impostor", true)
+	_v7_impostor_mesh_upgraded = true
+
+
+## Proportional V7 Teardown multi-voxel silhouette (4W bilateral boots, 3x3 shins/arms,
+## 4x4 thighs, tapered 9W chest/pelvis, circular-chamfered neck, Option-3 curved head
+## + fuller hair crown) scaled to 1.0 unit stature so MultiMesh impostors match V7 rigs.
+static func _build_v7_impostor_silhouette_mesh(existing_mat: Material = null) -> ArrayMesh:
+	# [center_norm, size_norm, shade_mul, uv_zone] matching V7 landmark ratios
+	# uv_zone: (0,0) legs/boots (darker dye), (1,0) torso/arms (primary dye), (0,1) neck/head (race tint)
+	const V7_SEGMENTS := [
+		# Bilateral 4W chunky boots + ankles
+		[Vector3(-0.055, 0.036, 0.014), Vector3(0.072, 0.072, 0.115), 0.72, Vector2(0.0, 0.0)],
+		[Vector3(0.055, 0.036, 0.014), Vector3(0.072, 0.072, 0.115), 0.72, Vector2(0.0, 0.0)],
+		# 3x3 shins
+		[Vector3(-0.055, 0.168, 0.0), Vector3(0.055, 0.198, 0.058), 0.80, Vector2(0.0, 0.0)],
+		[Vector3(0.055, 0.168, 0.0), Vector3(0.055, 0.198, 0.058), 0.80, Vector2(0.0, 0.0)],
+		# 4x4 thighs
+		[Vector3(-0.058, 0.370, 0.0), Vector3(0.074, 0.210, 0.076), 0.86, Vector2(0.0, 0.0)],
+		[Vector3(0.058, 0.370, 0.0), Vector3(0.074, 0.210, 0.076), 0.86, Vector2(0.0, 0.0)],
+		# Tapered 9W pelvis & waist & chest
+		[Vector3(0.0, 0.520, 0.0), Vector3(0.172, 0.100, 0.112), 0.90, Vector2(1.0, 0.0)],
+		[Vector3(0.0, 0.620, 0.0), Vector3(0.156, 0.110, 0.104), 0.94, Vector2(1.0, 0.0)],
+		[Vector3(0.0, 0.745, 0.0), Vector3(0.198, 0.155, 0.122), 1.00, Vector2(1.0, 0.0)],
+		# Bilateral shoulders, 3x3 arms & C-grip hands
+		[Vector3(-0.132, 0.790, 0.0), Vector3(0.068, 0.072, 0.068), 0.96, Vector2(1.0, 0.0)],
+		[Vector3(0.132, 0.790, 0.0), Vector3(0.068, 0.072, 0.068), 0.96, Vector2(1.0, 0.0)],
+		[Vector3(-0.145, 0.650, 0.008), Vector3(0.054, 0.220, 0.056), 0.88, Vector2(1.0, 0.0)],
+		[Vector3(0.145, 0.650, 0.008), Vector3(0.054, 0.220, 0.056), 0.88, Vector2(1.0, 0.0)],
+		[Vector3(-0.146, 0.515, 0.018), Vector3(0.044, 0.062, 0.052), 0.92, Vector2(0.0, 1.0)],
+		[Vector3(0.146, 0.515, 0.018), Vector3(0.044, 0.062, 0.052), 0.92, Vector2(0.0, 1.0)],
+		# Chamfered neck with warm sub-chin AO shade
+		[Vector3(0.0, 0.845, 0.002), Vector3(0.058, 0.050, 0.058), 0.82, Vector2(0.0, 1.0)],
+		# Option-3 1.25cm head envelope + fuller Option-A lateral/crown hair silhouette
+		[Vector3(0.0, 0.915, 0.008), Vector3(0.118, 0.122, 0.120), 0.98, Vector2(0.0, 1.0)],
+		[Vector3(0.0, 0.955, -0.006), Vector3(0.144, 0.088, 0.142), 0.78, Vector2(0.0, 1.0)],
+	]
+	const FACES := [
+		[Vector3(1, 0, 0), 0.90, [Vector3(1, -1, 1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(1, 1, 1)]],
+		[Vector3(-1, 0, 0), 0.84, [Vector3(-1, -1, -1), Vector3(-1, -1, 1), Vector3(-1, 1, 1), Vector3(-1, 1, -1)]],
+		[Vector3(0, 1, 0), 1.00, [Vector3(-1, 1, 1), Vector3(1, 1, 1), Vector3(1, 1, -1), Vector3(-1, 1, -1)]],
+		[Vector3(0, -1, 0), 0.74, [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, -1, 1), Vector3(-1, -1, 1)]],
+		[Vector3(0, 0, 1), 0.96, [Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(1, 1, 1), Vector3(-1, 1, 1)]],
+		[Vector3(0, 0, -1), 0.80, [Vector3(1, -1, -1), Vector3(-1, -1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -1)]],
+	]
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	for seg: Array in V7_SEGMENTS:
+		var c: Vector3 = seg[0]
+		var half: Vector3 = (seg[1] as Vector3) * 0.5
+		var shade_base: float = float(seg[2])
+		var uv_z: Vector2 = seg[3]
+		for f: Array in FACES:
+			var nrm: Vector3 = f[0]
+			var s: float = shade_base * float(f[1])
+			var col := Color(s, s, s, 1.0)
+			var q: Array = f[2]
+			var p0 := c + Vector3((q[0] as Vector3).x * half.x, (q[0] as Vector3).y * half.y, (q[0] as Vector3).z * half.z)
+			var p1 := c + Vector3((q[1] as Vector3).x * half.x, (q[1] as Vector3).y * half.y, (q[1] as Vector3).z * half.z)
+			var p2 := c + Vector3((q[2] as Vector3).x * half.x, (q[2] as Vector3).y * half.y, (q[2] as Vector3).z * half.z)
+			var p3 := c + Vector3((q[3] as Vector3).x * half.x, (q[3] as Vector3).y * half.y, (q[3] as Vector3).z * half.z)
+			verts.append(p0); verts.append(p1); verts.append(p2)
+			verts.append(p0); verts.append(p2); verts.append(p3)
+			for _k: int in range(6):
+				norms.append(nrm)
+				cols.append(col)
+				uvs.append(uv_z)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if existing_mat != null:
+		mesh.surface_set_material(0, existing_mat)
+	return mesh
 
 
 ## Face, hair, demographics and palette choices come from the canonical
@@ -577,6 +740,14 @@ func _appearance_of(i: int) -> Dictionary:
 	overrides["cloth_primary"] = registry.primary_color[i]
 	overrides["cloth_secondary"] = registry.secondary_color[i]
 	var entry := {
+		"race_id": registry.race_of(i),
+		"style_id": V7_STYLE_ID,
+		"face_style": V7_FACE_STYLE,
+		"skin_tone_hex": str(identity.get("skin_tone_hex", "#dfb18b")),
+		"hair_color_hex": str(identity.get("hair_color_hex", "#663c26")),
+		"eye_iris_hex": str(identity.get("eye_iris_hex", "#3882c6")),
+		"lip_color_hex": str(identity.get("lip_color_hex", "#c9886a")),
+		"ear_horn_attachment_id": str(identity.get("ear_horn_attachment_id", "")),
 		"sex": str(identity.get("sex", registry.sex_of(i))),
 		"age_cohort": str(identity.get("age_cohort", registry.age_cohort_of(i))),
 		"height_scale": float(identity.get("height_scale", float(registry.height_permille[i]) * 0.001)),
@@ -696,6 +867,8 @@ func get_summary() -> Dictionary:
 		viss[Tier.VIS_NAMES[t]] = vis_counts[t]
 	return {
 		"resident_count": registry.count, "world_seed": registry.world_seed, "roster_digest": registry.digest,
+		"style_id": V7_STYLE_ID, "canonical_v7": true, "legacy_fallback_active": false,
+		"v7_impostor_mesh_upgraded": _v7_impostor_mesh_upgraded,
 		"quality": quality, "budgets": _profile.duplicate(), "sim": sims, "vis": viss,
 		"sim_nodes": _sim_nodes.size(), "live_rigs": _pool.live_count() if _pool != null else 0,
 		"spare_rigs": _pool.spare_count() if _pool != null else 0,
@@ -703,6 +876,27 @@ func get_summary() -> Dictionary:
 		"mount_failures": (_pool.mount_failures.duplicate() if _pool != null else []),
 		"sim_transitions": sim_transitions, "vis_transitions": vis_transitions,
 		"world_hours": world_hours,
+	}
+
+
+func get_v7_crowd_summary() -> Dictionary:
+	var live_v7_heads := 0
+	if _pool != null:
+		for lid: Variant in _pool.live_ids():
+			var h: Dictionary = _pool.get_handle(str(lid))
+			var hr: Node3D = h.get("root", null) as Node3D
+			if hr != null and is_instance_valid(hr) and bool(hr.get_meta("v7_option3_head", false)):
+				live_v7_heads += 1
+	return {
+		"canonical_v7": true,
+		"style_id": V7_STYLE_ID,
+		"face_style": V7_FACE_STYLE,
+		"legacy_fallback_active": false,
+		"v7_impostor_mesh_upgraded": _v7_impostor_mesh_upgraded,
+		"live_rigs": _pool.live_count() if _pool != null else 0,
+		"live_v7_option3_heads": live_v7_heads,
+		"race_count": registry.races.size(),
+		"resident_count": registry.count,
 	}
 
 

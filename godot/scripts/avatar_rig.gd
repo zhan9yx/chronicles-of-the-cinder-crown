@@ -41,6 +41,8 @@ const SPLIT_SKIRT_BONES_2: Array = [
 	"skirt_B",
 ]
 
+const CANONICAL_STYLE_ID: String = "teardown_v7_option3"
+const CANONICAL_FACE_STYLE: String = "v7_option3"
 const V7_BODY_PITCH_M: float = 0.03125
 const V7_HAND_PITCH_M: float = 0.015625
 const V7_HEAD_OPTION3_PITCH_M: float = 0.0125
@@ -112,6 +114,7 @@ const PROTECTED_BODY_MASK_REGIONS_4: Array = [
 const HAIR_RENDER_VARIANTS: Array = [
 	"hair.default",
 	"hair.under_hat",
+	"hair.under_hood",
 	"hair.under_helmet",
 	"hair.hidden_regions",
 ]
@@ -411,6 +414,7 @@ var pelvis_pose_offset: Vector3 = Vector3.ZERO
 var motion_v2_enabled: bool = false
 var _uses_relative_rest_pose: bool = false
 var rig_version: String = "avatar20_face5_v2"
+var style_id: String = CANONICAL_STYLE_ID
 var proportion_spec_version: String = "v7_teardown_27b"
 var active_race_id: String = "c2_rc_race_morningstar_human"
 var active_stature_m: float = V7_REFERENCE_STATURE_M
@@ -445,7 +449,11 @@ var _blend_duration_s: float = 0.0
 
 func _ready() -> void:
 	if skeleton == null:
-		initialize_rig(profile_id)
+		initialize_rig_v2(profile_id, {
+			"include_facial_bones": true,
+			"include_split_skirt_bones": true,
+			"enable_motion_v2": true,
+		})
 
 
 func _get_active_scale_factors() -> Dictionary:
@@ -2047,7 +2055,14 @@ func initialize_rig_v2(p_profile_id: String = "standard", options: Dictionary = 
 		set_motion_v2_enabled(true)
 
 	sync_v7_seam_guards(active_race_id, active_stature_m)
+	style_id = CANONICAL_STYLE_ID
+	set_meta("canonical_character_style", CANONICAL_STYLE_ID)
+	set_meta("canonical_face_style", CANONICAL_FACE_STYLE)
+	set_meta("v7_single_standard", true)
 	base_res["rig_version"] = rig_version
+	base_res["style_id"] = CANONICAL_STYLE_ID
+	base_res["canonical_v7"] = true
+	base_res["legacy_fallback_active"] = false
 	base_res["proportion_spec_version"] = proportion_spec_version
 	base_res["stature_m"] = active_stature_m
 	base_res["bone_count"] = skeleton.get_bone_count() if skeleton != null else 0
@@ -2056,6 +2071,28 @@ func initialize_rig_v2(p_profile_id: String = "standard", options: Dictionary = 
 	base_res["motion_v2_enabled"] = motion_v2_enabled
 	base_res["combat_set_count"] = COMBAT_SETS_14.size() if motion_v2_enabled else 1
 	return base_res
+
+
+func is_canonical_v7() -> bool:
+	return style_id == CANONICAL_STYLE_ID and proportion_spec_version == "v7_teardown_27b" and skeleton != null and skeleton.get_bone_count() >= 27
+
+
+func get_v7_unification_status() -> Dictionary:
+	var bc: int = skeleton.get_bone_count() if skeleton != null else 0
+	var has_facial: bool = has_bone_name("jaw") and has_bone_name("eyelid.L") and has_bone_name("eyelid.R") and has_bone_name("brow.L") and has_bone_name("brow.R")
+	var has_skirt: bool = has_bone_name("skirt_F") and has_bone_name("skirt_B")
+	return {
+		"canonical_v7": style_id == CANONICAL_STYLE_ID and proportion_spec_version == "v7_teardown_27b" and bc >= 27 and has_facial and has_skirt,
+		"style_id": style_id,
+		"face_style": CANONICAL_FACE_STYLE,
+		"proportion_spec_version": proportion_spec_version,
+		"bone_count": bc,
+		"has_facial_bones": has_facial,
+		"has_split_skirt_bones": has_skirt,
+		"hair_coexistence_variants": HAIR_RENDER_VARIANTS.duplicate(),
+		"legacy_fallback_active": false,
+		"pivots_intact": verify_pivots_intact(),
+	}
 
 
 func initialize_rig_for_race(race_id: String, options: Dictionary = {}) -> Dictionary:
@@ -2502,6 +2539,11 @@ func apply_hair_coexistence(
 	var target_variant_key: String = norm_variant
 	if norm_variant == "hair.hidden_regions":
 		target_variant_key = "hair.default"
+	elif norm_variant == "hair.under_hood" and not _hair_variant_nodes.has("hair.under_hood"):
+		if _hair_variant_nodes.has("hair.under_hat"):
+			target_variant_key = "hair.under_hat"
+		elif _hair_variant_nodes.has("hair.under_helmet"):
+			target_variant_key = "hair.under_helmet"
 	if not _hair_variant_nodes.has(target_variant_key) and _hair_variant_nodes.has("hair.default"):
 		target_variant_key = "hair.default"
 

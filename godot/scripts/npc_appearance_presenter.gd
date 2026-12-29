@@ -24,6 +24,8 @@ const Armory = preload("res://scripts/seed_armory.gd")
 const FpGrip = preload("res://scripts/seed_fp_grip.gd")
 const ToolInstrumentMotion = preload("res://scripts/motion/npc_tool_instrument_motion.gd")
 const CosmeticsV7 := preload("res://scripts/studio_stage_cosmetics.gd")
+const FacialChannelsScript := preload("res://scripts/facial_channels.gd")
+const FitterV7 := preload("res://scripts/wearable_fitter.gd")
 
 const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"guard": {
@@ -990,16 +992,17 @@ const VALID_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
-const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const CANONICAL_STYLE_ID: String = "teardown_v7_option3"
+const DEFAULT_FACE_STYLE: String = "v7_option3"
 const VALID_FACE_STYLES: Array[String] = [
-	"sculpted_c3",
-	"planar_noir",
+	"v7_option3",
 ]
 
 var _subsystem_hub: Node = null
 var _world_seed: int = DEFAULT_WORLD_SEED
 var _default_face_style: String = DEFAULT_FACE_STYLE
 var _catalogs_loaded: bool = false
+var _cosmetics_v7: CosmeticsV7 = CosmeticsV7.new()
 
 var _outfit_defs_by_id: Dictionary = {}
 var _cultural_base_slots: Dictionary = {}
@@ -2095,10 +2098,12 @@ func resolve_npc_identity(
 		palette_channels["beard"] = beard_color_hex
 
 	var raw_face_style: String = str(story_pin.get("face_style", spec.get("face_style", spec.get("faceStyle", _default_face_style)))).strip_edges().to_lower()
-	var face_style: String = raw_face_style if VALID_FACE_STYLES.has(raw_face_style) else _default_face_style
+	var face_style: String = raw_face_style if VALID_FACE_STYLES.has(raw_face_style) else DEFAULT_FACE_STYLE
 
 	var appearance_recipe: Dictionary = {
 		"schemaVersion": 2,
+		"styleId": CANONICAL_STYLE_ID,
+		"v7StyleVersion": "v7_hybrid_final_v1",
 		"actorId": actor_slug,
 		"raceId": race_id,
 		"sex": sex,
@@ -2209,6 +2214,9 @@ func resolve_npc_identity(
 	var lip_color_hex: String = _ensure_hex(str(option3_presets.get("lipColorHex", "#c9886a")), "#c9886a")
 	appearance_recipe["lipPaletteId"] = lip_palette_id
 	appearance_recipe["lipColorHex"] = lip_color_hex
+	appearance_recipe["option3Presets"] = option3_presets.duplicate(true)
+	appearance_recipe["expressionId"] = str(option3_presets.get("expressionId", "neutral"))
+	appearance_recipe["blinkStage"] = int(option3_presets.get("blinkStage", 0))
 	var option3_signature: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
 		sex,
 		age_cohort,
@@ -2300,6 +2308,9 @@ func resolve_npc_identity(
 		"appearance_recipe": appearance_recipe,
 		"palette_overrides": palette_overrides,
 		"visual_signature": visual_signature,
+		"style_id": CANONICAL_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
 		"option3_presets": option3_presets,
 		"option3_signature": option3_signature,
 		"v7_style_version": "v7_hybrid_final_v1",
@@ -2631,7 +2642,99 @@ func build_npc_option3_cosmetic_preview(identity: Dictionary) -> Dictionary:
 		"faceAccessoryId": identity.get("face_accessory_3d_id", null),
 		"option3Presets": presets.duplicate(true),
 	}
-	return CosmeticsV7.new().prepare(opt3_recipe)
+	return _cosmetics_v7.prepare(opt3_recipe)
+
+
+## Mounts the canonical V7 Option-3 1.25 cm voxel head (recessed 1v Option-B
+## blinking eyes, warm sub-chin/upper-neck AO, hair-harmonized eyebrows, 90-deg
+## sculpted nose, Option-A fuller layered hair in all coexistence variants, and
+## sex/cohort-gated sculpted beard) directly onto any live `AvatarRig`.
+func mount_v7_option3_head_on_rig(
+	avatar_rig: AvatarRig,
+	identity_or_appearance: Dictionary,
+	blink_stage: int = 0,
+	expression_id: String = "neutral"
+) -> Dictionary:
+	if avatar_rig == null or not is_instance_valid(avatar_rig) or avatar_rig.skeleton == null:
+		return {"ok": false, "error": "invalid_avatar_rig"}
+	var presets: Dictionary = (identity_or_appearance.get("option3_presets", {}) as Dictionary).duplicate(true)
+	var race_id: String = str(identity_or_appearance.get("race_id", identity_or_appearance.get("raceId", "")))
+	var sex_s: String = str(identity_or_appearance.get("sex", "male")).strip_edges().to_lower()
+	var cohort_s: String = str(identity_or_appearance.get("age_cohort", identity_or_appearance.get("ageCohort", "adult"))).strip_edges().to_lower()
+	var beard_allowed: bool = cohort_s != "child" and (sex_s == "male" or race_id.contains("dwarf"))
+	if not beard_allowed:
+		presets["beardId"] = "none"
+	var clamped_blink: int = clampi(blink_stage, 0, 3)
+	var norm_expr: String = FacialChannelsScript.normalize_option3_expression(expression_id)
+	presets["blinkStage"] = clamped_blink
+	presets["expressionId"] = norm_expr
+
+	var skin_hex: String = str(presets.get("skinToneHex", identity_or_appearance.get("skin_tone_hex", "#dfb18b")))
+	var hair_hex: String = str(presets.get("hairColorHex", identity_or_appearance.get("hair_color_hex", "#663c26")))
+	var iris_hex: String = str(presets.get("eyeIrisHex", identity_or_appearance.get("eye_iris_hex", "#3882c6")))
+	var lip_hex: String = str(presets.get("lipColorHex", identity_or_appearance.get("lip_color_hex", "#c9886a")))
+	var opt3_recipe: Dictionary = {
+		"faceStyle": CosmeticsV7.V7_OPTION3_STYLE,
+		"raceId": race_id,
+		"sex": sex_s,
+		"ageCohort": cohort_s,
+		"skinToneHex": skin_hex,
+		"hairColorHex": hair_hex,
+		"eyeIrisHex": iris_hex,
+		"lipColorHex": lip_hex,
+		"expressionId": norm_expr,
+		"blinkStage": clamped_blink,
+		"earHornAttachmentId": str(identity_or_appearance.get("ear_horn_attachment_id", "")),
+		"tattooScarId": identity_or_appearance.get("surface_mark_id", null),
+		"faceAccessoryId": identity_or_appearance.get("face_accessory_3d_id", null),
+		"option3Presets": presets,
+	}
+	var prepared: Dictionary = _cosmetics_v7.prepare(opt3_recipe)
+	if not bool(prepared.get("ok", false)):
+		return prepared
+
+	var chin_y: float = 1.565
+	var head_idx: int = avatar_rig.skeleton.find_bone("head")
+	if head_idx >= 0:
+		chin_y = avatar_rig.skeleton.get_bone_global_rest(head_idx).origin.y + 0.032
+
+	var saved_hair_id: String = str(identity_or_appearance.get("hairstyle_id", presets.get("hairstyleId", "")))
+	var applied: Dictionary = _cosmetics_v7.apply_to(avatar_rig, opt3_recipe, prepared, chin_y)
+	if not saved_hair_id.is_empty():
+		avatar_rig.set_saved_hairstyle_id(saved_hair_id)
+
+	var sample: Dictionary = FacialChannelsScript.sample_option3_expression(norm_expr, 0.0, float(clamped_blink) / 3.0)
+	FacialChannelsScript.apply_option3_expression_to_skeleton(avatar_rig.skeleton, sample)
+
+	avatar_rig.set_meta("canonical_character_style", CANONICAL_STYLE_ID)
+	avatar_rig.set_meta("v7_single_standard", true)
+	avatar_rig.set_meta("v7_option3_head_mounted", true)
+	avatar_rig.set_meta("v7_option_b_blink", true)
+	avatar_rig.set_meta("v7_sub_chin_ao", true)
+	avatar_rig.set_meta("v7_blink_stage", clamped_blink)
+	avatar_rig.set_meta("v7_blink_mode", str(sample.get("blink_mode", "open")))
+	applied["style_id"] = CANONICAL_STYLE_ID
+	applied["option_b_blink"] = true
+	applied["sub_chin_ao"] = true
+	applied["blink_mode"] = str(sample.get("blink_mode", "open"))
+	return applied
+
+
+## Drives live Option-B skin-eyelid shutter blink (stages 0..3) on a projected NPC.
+func apply_npc_option_b_blink(npc_id: String, blink_stage: int, expression_id: String = "neutral") -> Dictionary:
+	if not _actors.has(npc_id):
+		return {"ok": false, "reason": "unknown_npc"}
+	var actor: Dictionary = _actors[npc_id] as Dictionary
+	var rig: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
+	var identity: Dictionary = actor.get("identity", {}) as Dictionary
+	var res: Dictionary = mount_v7_option3_head_on_rig(rig, identity, blink_stage, expression_id)
+	if bool(res.get("ok", false)):
+		actor["v7_head_report"] = res
+		var host: Node3D = actor.get("host_node", null) as Node3D
+		if host != null and is_instance_valid(host):
+			host.set_meta("v7_blink_stage", clampi(blink_stage, 0, 3))
+			host.set_meta("v7_blink_mode", str(res.get("blink_mode", "open")))
+	return res
 
 
 # ============================================================================
@@ -2698,9 +2801,19 @@ func project_npc_actor(
 	apply_demographic_rig_scale(avatar_rig, identity, false)
 
 	var palette_overrides: Dictionary = (identity.get("palette_overrides", {}) as Dictionary).duplicate(true)
-	var body_probes: Dictionary = _attach_body_region_probes(avatar_rig, palette_overrides)
-	var face_nodes: Dictionary = _attach_modular_face_and_eyes(avatar_rig, identity, palette_overrides)
-	var hair_nodes: Dictionary = _attach_modular_hair_variants(avatar_rig, identity, palette_overrides)
+	var v7_head_report: Dictionary = mount_v7_option3_head_on_rig(avatar_rig, identity, 0, "neutral")
+	var body_probes: Dictionary = {}
+	var face_nodes: Dictionary = {}
+	var hair_nodes: Dictionary = {}
+	var face_part: Node3D = avatar_rig.get_modular_part("face")
+	if face_part != null:
+		face_nodes["v7_face"] = face_part
+	var hair_part: Node3D = avatar_rig.get_modular_part("hair")
+	if hair_part != null:
+		hair_nodes["v7_hair"] = hair_part
+	var beard_part: Node3D = avatar_rig.get_modular_part("beard")
+	if beard_part != null:
+		face_nodes["v7_beard"] = beard_part
 
 	var assembler: CharacterAssembler = CharacterAssembler.new()
 	assembler.name = "NpcCharacterAssembler"
@@ -2725,6 +2838,7 @@ func project_npc_actor(
 		"body_probes": body_probes,
 		"face_nodes": face_nodes,
 		"hair_nodes": hair_nodes,
+		"v7_head_report": v7_head_report,
 		"mounted_items": {}, # item_instance_id -> metadata dict
 		"mounted_weapons": {}, # weapon_slot -> metadata dict
 		"item_durability": {}, # item_instance_id -> {current, max, garment_id, host_slot}
@@ -2738,6 +2852,7 @@ func project_npc_actor(
 		"visual_signature": str(identity.get("visual_signature", "")),
 	}
 	_actors[stable_id] = actor
+	_prepare_fitted_body(actor)
 
 	# CharacterSaveAdapter restores inventory and equipped instances before
 	# projection. Replaying that snapshot must never grant or equip again.
@@ -3342,6 +3457,8 @@ func teardown_all() -> void:
 	for id_raw: Variant in ids:
 		teardown_npc(str(id_raw))
 	_actors.clear()
+	if _cosmetics_v7 != null:
+		_cosmetics_v7._meshes.clear()
 
 
 # ============================================================================
@@ -3372,7 +3489,8 @@ func _mount_garment_atomic(actor: Dictionary, cfg: Dictionary) -> Dictionary:
 	var hub_tx_id: String = ""
 	if _is_hub_ready() and bool(actor.get("hub_synced", false)):
 		var actor_identity: Dictionary = actor.get("identity", {}) as Dictionary
-		var is_tapered_hub_torso: bool = int(actor_identity.get("height_cm", 176)) < 125 or str(actor_identity.get("parent_race_id", "")) == "half_orc"
+		var parent_r: String = str(actor_identity.get("parent_race_id", ""))
+		var is_tapered_hub_torso: bool = int(actor_identity.get("height_cm", 176)) < 125 or parent_r == "half_orc" or parent_r == "dwarf"
 		var reg_g: Dictionary = _ensure_hub_garment_registered(gid, plan, is_tapered_hub_torso)
 		if not bool(reg_g.get("ok", false)):
 			return {
@@ -3862,7 +3980,7 @@ func _is_hub_ready() -> bool:
 
 func _register_actor_in_hub(actor: Dictionary) -> Dictionary:
 	var identity: Dictionary = actor.get("identity", {}) as Dictionary
-	var recipe: Dictionary = (identity.get("appearance_recipe", {}) as Dictionary).duplicate(true)
+	var recipe: Dictionary = CharacterSaveAdapter.sanitize_recipe_for_rust_hub(identity.get("appearance_recipe", {}) as Dictionary)
 	var res: Variant = _subsystem_hub.call("register_character_v2", recipe)
 	if res is Dictionary:
 		return res as Dictionary
@@ -3890,7 +4008,8 @@ func _sync_actor_to_hub(actor: Dictionary) -> Dictionary:
 		if plan.has("reason"):
 			return plan
 		var sync_id: Dictionary = actor.get("identity", {}) as Dictionary
-		var g_reg: Dictionary = _ensure_hub_garment_registered(gid, plan, int(sync_id.get("height_cm", 176)) < 125 or str(sync_id.get("parent_race_id", "")) == "half_orc")
+		var sync_pr: String = str(sync_id.get("parent_race_id", ""))
+		var g_reg: Dictionary = _ensure_hub_garment_registered(gid, plan, int(sync_id.get("height_cm", 176)) < 125 or sync_pr == "half_orc" or sync_pr == "dwarf")
 		if not bool(g_reg.get("ok", false)):
 			return g_reg
 		_subsystem_hub.call("grant_inventory_item_v2", npc_id, {
@@ -3960,10 +4079,11 @@ func _ensure_hub_garment_registered(
 		var rs: String = str(r_raw)
 		if PROTECTED_BODY_MASK_REGIONS.has(rs):
 			continue
-		# Small-stature races (gnome/halfling, stature ~1.02-1.06m) require small_hem_taper
-		# around the collar junction, and L1 tight underlayers use ABDOMEN core on the Hub cage
-		# to avoid 1mm clavicle/neck seam inversions at low stature tiers.
+		# Small-stature & stout-leg races (gnome/halfling/dwarf/half_orc) avoid synthetic-cage
+		# collar/shin inversions on the Hub while Godot CharacterAssembler retains full authored occlusion.
 		if is_small_stature and host_slot == "upper_outfit" and (rs == "CHEST" or rs == "BACK"):
+			continue
+		if is_small_stature and host_slot == "lower_outfit" and (rs == "SHIN_L" or rs == "SHIN_R"):
 			continue
 		if host_slot == "upper_outfit" and layer == 1 and rs == "CHEST":
 			continue
@@ -4173,10 +4293,13 @@ func _build_garment_mount_plan(
 			bone_parts.append(_make_bone_part("foot.L", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
 			bone_parts.append(_make_bone_part("foot.R", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
 		"gloves":
-			required_bones = ["forearm.L", "forearm.R"]
-			coverage_mask = ["FOREARM_L", "FOREARM_R"]
-			bone_parts.append(_make_bone_part("forearm.L", _build_sculpted_shell_mesh(0.058 + offset_m * 0.4, 0.18, 0.058 + offset_m * 0.4, 10), Vector3(0.0, -0.10, 0.0), leather_col.lerp(trim_col, 0.25), "cloth_accent"))
-			bone_parts.append(_make_bone_part("forearm.R", _build_sculpted_shell_mesh(0.058 + offset_m * 0.4, 0.18, 0.058 + offset_m * 0.4, 10), Vector3(0.0, -0.10, 0.0), leather_col.lerp(trim_col, 0.25), "cloth_accent"))
+			required_bones = ["hand.L", "hand.R"]
+			coverage_mask = []
+			var gl_prim_hex: String = "#" + leather_col.to_html(false)
+			var gl_sec_hex: String = "#" + trim_col.to_html(false)
+			var gl_id: String = garment_id if Wardrobe.is_v7_cgrip_glove(garment_id) else "glove_fingerless_travel_leather"
+			bone_parts.append(_make_bone_part("hand.L", Wardrobe.build_v7_cgrip_glove_mesh("L", gl_id, gl_prim_hex, gl_sec_hex), Vector3.ZERO, leather_col, "cloth_primary"))
+			bone_parts.append(_make_bone_part("hand.R", Wardrobe.build_v7_cgrip_glove_mesh("R", gl_id, gl_prim_hex, gl_sec_hex), Vector3.ZERO, leather_col, "cloth_primary"))
 		"cloak_backpiece":
 			required_bones = ["chest", "shoulder.L", "shoulder.R"]
 			coverage_mask = []
@@ -4211,16 +4334,22 @@ func _build_garment_mount_plan(
 			required_bones = ["head"]
 			required_sockets = ["head.crown"]
 			coverage_mask = [] # Protected HEAD/NECK are strictly forbidden from coverage_mask
-			var is_helmet: bool = primary_mount == "helmet" or gid_low.contains("helm")
-			var is_crown: bool = primary_mount == "crown" or gid_low.contains("circlet")
+			var tier_v7: String = FitterV7.classify_v7_hair_coexistence_tier(garment_id, {"mount_slots": mount_slots, "host_slot": host_slot})
+			var is_helmet: bool = tier_v7 == "FULL_HELM" or primary_mount == "helmet"
+			var is_crown: bool = tier_v7 == "OPEN_CROWN" or primary_mount == "crown"
 			if is_helmet:
+				tier_v7 = "FULL_HELM"
+			var v7_var: String = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(tier_v7, "hair.default"))
+			if tier_v7 == "FULL_HELM" or tier_v7 == "HOOD_COWL":
 				hair_interaction = {
-					"render_variant": "hair.under_helmet",
+					"tier": tier_v7,
+					"render_variant": v7_var,
 					"hidden_regions": ["scalp_crown", "scalp_sides"],
 				}
-			elif not is_crown:
+			elif tier_v7 == "BRIMMED_HAT":
 				hair_interaction = {
-					"render_variant": "hair.under_hat",
+					"tier": tier_v7,
+					"render_variant": v7_var,
 					"hidden_regions": ["scalp_crown"],
 				}
 			var hat_mesh: ArrayMesh = _build_sculpted_hat_mesh(is_helmet, is_crown)
@@ -4297,180 +4426,9 @@ func _make_bone_part(
 	}
 
 
-func _attach_body_region_probes(avatar_rig: AvatarRig, palette_overrides: Dictionary) -> Dictionary:
-	var probes: Dictionary = {}
-	var skel: Skeleton3D = avatar_rig.skeleton
-	if skel == null:
-		return probes
-	var skin_col: Color = palette_overrides.get("skin_living", Color(0.85, 0.68, 0.54, 1.0)) as Color
-	var region_specs: Dictionary = {
-		"HEAD": ["head", Vector3(0.11, 0.13, 0.11), Vector3(0.0, 0.12, 0.0)],
-		"NECK": ["neck", Vector3(0.055, 0.075, 0.055), Vector3(0.0, 0.03, 0.0)],
-		"CHEST": ["chest", Vector3(0.19, 0.25, 0.13), Vector3(0.0, 0.03, 0.0)],
-		"BACK": ["chest", Vector3(0.18, 0.24, 0.06), Vector3(0.0, 0.03, -0.07)],
-		"ABDOMEN": ["spine", Vector3(0.15, 0.18, 0.11), Vector3(0.0, 0.04, 0.0)],
-		"PELVIS": ["pelvis", Vector3(0.165, 0.14, 0.12), Vector3(0.0, -0.01, 0.0)],
-		"UPPER_ARM_L": ["upperArm.L", Vector3(0.055, 0.23, 0.055), Vector3(0.0, -0.11, 0.0)],
-		"UPPER_ARM_R": ["upperArm.R", Vector3(0.055, 0.23, 0.055), Vector3(0.0, -0.11, 0.0)],
-		"FOREARM_L": ["forearm.L", Vector3(0.048, 0.21, 0.048), Vector3(0.0, -0.10, 0.0)],
-		"FOREARM_R": ["forearm.R", Vector3(0.048, 0.21, 0.048), Vector3(0.0, -0.10, 0.0)],
-		"HAND_L": ["hand.L", Vector3(0.042, 0.085, 0.048), Vector3(0.0, -0.03, 0.02)],
-		"HAND_R": ["hand.R", Vector3(0.042, 0.085, 0.048), Vector3(0.0, -0.03, 0.02)],
-		"THIGH_L": ["thigh.L", Vector3(0.072, 0.32, 0.072), Vector3(0.0, -0.16, 0.0)],
-		"THIGH_R": ["thigh.R", Vector3(0.072, 0.32, 0.072), Vector3(0.0, -0.16, 0.0)],
-		"SHIN_L": ["shin.L", Vector3(0.058, 0.32, 0.058), Vector3(0.0, -0.16, 0.0)],
-		"SHIN_R": ["shin.R", Vector3(0.058, 0.32, 0.058), Vector3(0.0, -0.16, 0.0)],
-		"FOOT_L": ["foot.L", Vector3(0.052, 0.075, 0.095), Vector3(0.0, 0.03, 0.02)],
-		"FOOT_R": ["foot.R", Vector3(0.052, 0.075, 0.095), Vector3(0.0, 0.03, 0.02)],
-	}
-	for reg_raw: Variant in region_specs.keys():
-		var reg: String = str(reg_raw)
-		var spec: Array = region_specs[reg] as Array
-		var bone_name: String = str(spec[0])
-		if skel.find_bone(bone_name) < 0:
-			continue
-		var dims: Vector3 = spec[1] as Vector3
-		var offset: Vector3 = spec[2] as Vector3
-		var ba: BoneAttachment3D = BoneAttachment3D.new()
-		ba.name = "BodyProbe_%s" % reg
-		ba.bone_name = bone_name
-		skel.add_child(ba)
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.name = "BodyMesh_%s" % reg
-		mi.mesh = _build_sculpted_shell_mesh(dims.x, dims.y, dims.z, 10)
-		mi.position = offset
-		mi.set_meta("body_region", reg)
-		mi.set_meta("palette_channel", "skin_living")
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = skin_col
-		mat.roughness = 0.72
-		mi.material_override = mat
-		ba.add_child(mi)
-		probes[reg] = mi
-	return probes
-
-
-func _attach_modular_face_and_eyes(
-	avatar_rig: AvatarRig,
-	identity: Dictionary,
-	palette_overrides: Dictionary
-) -> Dictionary:
-	var out: Dictionary = {}
-	var face_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.face")
-	if face_sock != null and is_instance_valid(face_sock):
-		var iris_col: Color = palette_overrides.get("eye_iris", Color(0.56, 0.32, 0.11, 1.0)) as Color
-		for side: Array in [["L", -0.034], ["R", 0.034]]:
-			var eye_mi: MeshInstance3D = MeshInstance3D.new()
-			eye_mi.name = "ModularEye_%s" % str(side[0])
-			eye_mi.mesh = _build_sculpted_shell_mesh(0.014, 0.012, 0.010, 8)
-			eye_mi.position = Vector3(float(side[1]), 0.008, 0.004)
-			eye_mi.set_meta("palette_channel", "eye_iris")
-			var emat: StandardMaterial3D = StandardMaterial3D.new()
-			emat.albedo_color = iris_col
-			emat.roughness = 0.18
-			eye_mi.material_override = emat
-			face_sock.add_child(eye_mi)
-			out["eye_%s" % str(side[0])] = eye_mi
-
-	var beard_id: String = str(identity.get("beard_id", "")).strip_edges()
-	var beard_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.beard")
-	if not beard_id.is_empty() and beard_sock != null and is_instance_valid(beard_sock):
-		var hair_col: Color = palette_overrides.get("hair", Color(0.18, 0.13, 0.10, 1.0)) as Color
-		var beard_mi: MeshInstance3D = MeshInstance3D.new()
-		beard_mi.name = "ModularBeard_%s" % _sanitize_slug(beard_id, "beard").left(24)
-		var is_long_beard: bool = beard_id.contains("dwarf") or beard_id.contains("full") or beard_id.contains("braid")
-		beard_mi.mesh = _build_sculpted_shell_mesh(0.068, 0.13 if is_long_beard else 0.055, 0.052, 10)
-		beard_mi.position = Vector3(0.0, -0.04 if is_long_beard else -0.015, 0.012)
-		beard_mi.set_meta("palette_channel", "hair")
-		var bmat: StandardMaterial3D = StandardMaterial3D.new()
-		bmat.albedo_color = hair_col
-		bmat.roughness = 0.78
-		beard_mi.material_override = bmat
-		beard_sock.add_child(beard_mi)
-		out["beard"] = beard_mi
-
-	return out
-
-
-func _attach_modular_hair_variants(
-	avatar_rig: AvatarRig,
-	identity: Dictionary,
-	palette_overrides: Dictionary
-) -> Dictionary:
-	var scalp_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.scalp")
-	if scalp_sock == null or not is_instance_valid(scalp_sock):
-		return {}
-	var hairstyle_id: String = str(identity.get("hairstyle_id", "c6_rc_hair_wavy_short"))
-	var hair_col: Color = palette_overrides.get("hair", Color(0.18, 0.14, 0.11, 1.0)) as Color
-
-	var hair_default: Node3D = Node3D.new()
-	hair_default.name = "HairDefault_%s" % _sanitize_slug(hairstyle_id, "hair").left(20)
-	var default_mi: MeshInstance3D = MeshInstance3D.new()
-	default_mi.name = "HairDefaultMesh"
-	default_mi.mesh = _build_sculpted_shell_mesh(0.122, 0.115, 0.128, 12)
-	default_mi.position = Vector3(0.0, -0.015, -0.01)
-	default_mi.set_meta("palette_channel", "hair")
-	var hmat: StandardMaterial3D = StandardMaterial3D.new()
-	hmat.albedo_color = hair_col
-	hmat.roughness = 0.76
-	default_mi.material_override = hmat
-	hair_default.add_child(default_mi)
-	scalp_sock.add_child(hair_default)
-
-	var scalp_crown: MeshInstance3D = MeshInstance3D.new()
-	scalp_crown.name = "HairRegion_ScalpCrown"
-	scalp_crown.mesh = _build_sculpted_shell_mesh(0.105, 0.055, 0.105, 10)
-	scalp_crown.position = Vector3(0.0, 0.032, -0.008)
-	scalp_crown.set_meta("palette_channel", "hair")
-	scalp_crown.material_override = hmat
-	scalp_sock.add_child(scalp_crown)
-
-	var scalp_sides: MeshInstance3D = MeshInstance3D.new()
-	scalp_sides.name = "HairRegion_ScalpSides"
-	scalp_sides.mesh = _build_sculpted_shell_mesh(0.128, 0.065, 0.085, 10)
-	scalp_sides.position = Vector3(0.0, -0.035, -0.01)
-	scalp_sides.set_meta("palette_channel", "hair")
-	scalp_sides.material_override = hmat
-	scalp_sock.add_child(scalp_sides)
-
-	var hair_under_hat: MeshInstance3D = MeshInstance3D.new()
-	hair_under_hat.name = "HairUnderHat"
-	hair_under_hat.mesh = _build_sculpted_shell_mesh(0.112, 0.068, 0.116, 10)
-	hair_under_hat.position = Vector3(0.0, -0.048, -0.014)
-	hair_under_hat.set_meta("palette_channel", "hair")
-	hair_under_hat.material_override = hmat
-	hair_under_hat.visible = false
-	scalp_sock.add_child(hair_under_hat)
-
-	var hair_under_helmet: MeshInstance3D = MeshInstance3D.new()
-	hair_under_helmet.name = "HairUnderHelmet"
-	hair_under_helmet.mesh = _build_sculpted_shell_mesh(0.102, 0.045, 0.106, 10)
-	hair_under_helmet.position = Vector3(0.0, -0.062, -0.018)
-	hair_under_helmet.set_meta("palette_channel", "hair")
-	hair_under_helmet.material_override = hmat
-	hair_under_helmet.visible = false
-	scalp_sock.add_child(hair_under_helmet)
-
-	avatar_rig.register_hair_variants(
-		hairstyle_id,
-		{
-			"hair.default": hair_default,
-			"hair.under_hat": hair_under_hat,
-			"hair.under_helmet": hair_under_helmet,
-		},
-		{
-			"scalp_crown": scalp_crown,
-			"scalp_sides": scalp_sides,
-		}
-	)
-
-	return {
-		"hair.default": hair_default,
-		"hair.under_hat": hair_under_hat,
-		"hair.under_helmet": hair_under_helmet,
-		"scalp_crown": scalp_crown,
-		"scalp_sides": scalp_sides,
-	}
+## Legacy ovoid body-region probes, ovoid eyes, ovoid beards, and ovoid hair
+## builders have been permanently retired in favor of the single canonical V7
+## Option-3 1.25 cm voxel head (`mount_v7_option3_head_on_rig`) + fitted V7 body.
 
 
 ## Builds a non-BoxMesh sculpted closed ovoid/ellipsoid ArrayMesh shell.
@@ -5121,6 +5079,11 @@ func _prepare_fitted_body(actor: Dictionary) -> bool:
 	var body := Wardrobe.make_fitted_body(race, rig.skeleton)
 	if body == null:
 		return false
+	# Keep the pre-composited head segment hidden so the canonical V7 Option-3
+	# 1.25 cm voxel head, Option-B blinking eyes, warm chin AO & Option-A hair render cleanly.
+	for child in body.get_children():
+		if child is BoneAttachment3D and (child as BoneAttachment3D).bone_name == "head":
+			(child as BoneAttachment3D).visible = false
 	body.hide()
 	rig.skeleton.add_child(body)
 	var features := Wardrobe.mount_species_features(rig, rig.skeleton, race)
@@ -5145,12 +5108,10 @@ func _show_fitted_body(actor: Dictionary, enabled: bool) -> void:
 		var original: Node3D = host.get_meta("npc_exported_visual")
 		if is_instance_valid(original):
 			original.visible = not enabled
-	# The fitted geometry already contains its own hair, eyes and skin. Hide
-	# the legacy probe anchors, preserving each child's own mask/variant state.
-	for nodes: Dictionary in [actor.body_probes, actor.face_nodes, actor.hair_nodes]:
-		for child: Node3D in nodes.values():
-			if is_instance_valid(child) and child.get_parent() is Node3D:
-				child.get_parent().visible = not enabled
+	# Keep the canonical V7 Option-3 head, eyes, warm chin AO, hair & beard visible at all times.
+	for child in actor.fitted_body.get_children():
+		if child is BoneAttachment3D and (child as BoneAttachment3D).bone_name == "head":
+			(child as BoneAttachment3D).visible = false
 
 
 func _refresh_actor_metadata(actor: Dictionary) -> void:
@@ -5178,7 +5139,9 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		if str(rec.get("host_slot", "")) == "headwear_hat":
 			active_headwear = gid
 	piece_ids.sort()
-	_show_fitted_body(actor, has_authored)
+	# Always show canonical V7 fitted body (with pre-composited head hidden and live
+	# Option-3 voxel head mounted) and keep any legacy welded npc_exported_visual hidden.
+	_show_fitted_body(actor, true)
 
 	var weapon_ids: Array[String] = []
 	for w_raw: Variant in (actor.get("mounted_weapons", {}) as Dictionary).values():
@@ -5205,6 +5168,12 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 	var host_node: Node3D = actor.get("host_node", null) as Node3D
 	if host_node != null and is_instance_valid(host_node):
 		host_node.set_meta("appearance_v2", true)
+		host_node.set_meta("canonical_v7", true)
+		host_node.set_meta("style_id", CANONICAL_STYLE_ID)
+		host_node.set_meta("legacy_fallback_active", false)
+		host_node.set_meta("v7_option3_head", bool((actor.get("v7_head_report", {}) as Dictionary).get("ok", false)))
+		host_node.set_meta("v7_option_b_blink", true)
+		host_node.set_meta("v7_sub_chin_ao", true)
 		host_node.set_meta("npc_id", str(actor.get("npc_id", "")))
 		host_node.set_meta("is_named_npc", bool(identity.get("is_named_npc", false)))
 		host_node.set_meta("culture_id", str(identity.get("culture_id", "")))
