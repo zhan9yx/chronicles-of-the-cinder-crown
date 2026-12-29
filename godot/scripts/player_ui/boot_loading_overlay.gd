@@ -5,12 +5,10 @@ extends CanvasLayer
 ##
 ## Visual & UX contract:
 ## - Single location title Label in Freeport serif display typography (zero fixed-width faces).
-## - Single tactile progress bar (warm FLAME to OCHRE gradient on TRACK_BG with HAIRLINE border).
-## - Crisp single elevation shadow (--cc-lift) with zero blur shaders and zero secondary copy.
+## - Single tactile progress bar (warm FLAME to OCHRE gradient on TRACK_BG with aged-brass border).
+## - Crisp single elevation shadow with zero blur shaders and zero secondary copy.
 ## - Strictly non-blocking (MOUSE_FILTER_IGNORE on every control) with clean zero-orphan teardown.
 
-const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
-const FreeportTheme = preload("res://themes/freeport_sundown_theme.gd")
 const PlayerTheme = preload("res://scripts/player_ui/freeport_player_theme.gd")
 
 const OVERLAY_LAYER: int = 120
@@ -90,7 +88,7 @@ func show_loading(location_title: String = DEFAULT_LOCATION_TITLE, initial_progr
 	_dismissed = false
 	_fading_out = false
 
-	var clean_title: String = location_title.strip_edges()
+	var clean_title: String = PlayerTheme.sanitize_copy(location_title)
 	_location_title = clean_title if not clean_title.is_empty() else DEFAULT_LOCATION_TITLE
 	if _title_label != null:
 		_title_label.text = _location_title
@@ -116,7 +114,7 @@ func set_progress(progress_01: float, location_title: String = "") -> void:
 	if clamped > _target_progress:
 		_target_progress = clamped
 
-	var clean_title: String = location_title.strip_edges()
+	var clean_title: String = PlayerTheme.sanitize_copy(location_title)
 	if not clean_title.is_empty():
 		set_location_title(clean_title)
 
@@ -126,7 +124,7 @@ func set_progress(progress_01: float, location_title: String = "") -> void:
 
 func set_location_title(title: String) -> void:
 	_ensure_built()
-	var clean_title: String = title.strip_edges()
+	var clean_title: String = PlayerTheme.sanitize_copy(title)
 	if clean_title.is_empty():
 		return
 	_location_title = clean_title
@@ -214,23 +212,23 @@ func _ensure_built() -> void:
 	_root.name = "BootOverlayRoot"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	FreeportTheme.apply_to_root(_root)
+	PlayerTheme.apply_to_control(_root)
 	add_child(_root)
 
 	_backdrop_rect = ColorRect.new()
 	_backdrop_rect.name = "BackdropScrim"
 	_backdrop_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backdrop_rect.color = Tokens.NIGHT
+	_backdrop_rect.color = PlayerTheme.NIGHT
 	_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_backdrop_rect)
 
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.56, 0.84, 1.0])
 	grad.colors = PackedColorArray([
-		Color(Tokens.NIGHT, 0.96),
-		Color(Tokens.OVERLAY_START, 0.94),
-		Color(Tokens.SEA, 0.90),
-		Color(Tokens.NIGHT, 0.98),
+		Color(PlayerTheme.NIGHT, 0.96),
+		Color(PlayerTheme.OVERLAY_START, 0.94),
+		Color(PlayerTheme.SEA, 0.90),
+		Color(PlayerTheme.NIGHT, 0.98),
 	])
 	var grad_tex := GradientTexture2D.new()
 	grad_tex.gradient = grad
@@ -253,8 +251,8 @@ func _ensure_built() -> void:
 	lower_third.anchor_right = 1.0
 	lower_third.anchor_top = 0.64
 	lower_third.anchor_bottom = 0.92
-	lower_third.offset_left = 24.0
-	lower_third.offset_right = -24.0
+	lower_third.offset_left = float(PlayerTheme.SPACE_XL)
+	lower_third.offset_right = -float(PlayerTheme.SPACE_XL)
 	lower_third.offset_top = 0.0
 	lower_third.offset_bottom = 0.0
 	lower_third.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -275,7 +273,7 @@ func _ensure_built() -> void:
 
 	var stack := VBoxContainer.new()
 	stack.name = "ContentStack"
-	stack.add_theme_constant_override(&"separation", Tokens.SPACE_3)
+	stack.add_theme_constant_override(&"separation", PlayerTheme.SPACE_MD)
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.add_child(stack)
 
@@ -285,24 +283,17 @@ func _ensure_built() -> void:
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title_font := FontVariation.new()
-	title_font.base_font = Tokens.get_display_font()
-	title_font.spacing_glyph = 3
-	_title_label.add_theme_font_override(&"font", title_font)
-	_title_label.add_theme_font_size_override(&"font_size", Tokens.FONT_SIZE_H1)
-	_title_label.add_theme_color_override(&"font_color", Tokens.SALT)
-	_title_label.add_theme_color_override(&"font_shadow_color", Color("#031117cc"))
+	_title_label.add_theme_font_override(&"font", PlayerTheme.make_display_variation(3))
+	_title_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_H1)
+	_title_label.add_theme_color_override(&"font_color", PlayerTheme.SALT)
+	_title_label.add_theme_color_override(&"font_shadow_color", PlayerTheme.SHADOW_TEXT)
 	_title_label.add_theme_constant_override(&"shadow_offset_y", 2)
 	_title_label.add_theme_constant_override(&"shadow_outline_size", 2)
-	Tokens.configure_single_line_label(_title_label, true)
+	PlayerTheme.configure_single_line_label(_title_label, true)
 	stack.add_child(_title_label)
 
-	_hairline_rule = ColorRect.new()
+	_hairline_rule = PlayerTheme.make_divider(PlayerTheme.BRASS_HAIRLINE)
 	_hairline_rule.name = "HairlineRule"
-	_hairline_rule.custom_minimum_size = Vector2(0.0, 1.0)
-	_hairline_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hairline_rule.color = Tokens.HAIRLINE
-	_hairline_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(_hairline_rule)
 
 	_progress_bar = ProgressBar.new()
@@ -324,32 +315,20 @@ func _ensure_built() -> void:
 
 
 func _make_focal_plate_style() -> StyleBoxFlat:
-	var sb: StyleBoxFlat = Tokens.make_hud_plate(true, Color(0.0, 0.0, 0.0, 0.0), Tokens.SPACE_6, Tokens.SPACE_5)
-	sb.border_color = Tokens.HAIRLINE
-	return sb
+	return PlayerTheme.glass_plate(Vector2(float(PlayerTheme.SPACE_XL), float(PlayerTheme.SPACE_LG)), Color.TRANSPARENT, PlayerTheme.RADIUS_MD, true)
 
 
 func _make_progress_track_style() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Tokens.TRACK_BG
-	sb.anti_aliasing = true
-	sb.set_corner_radius_all(Tokens.RADIUS_SM)
-	sb.set_border_width_all(1)
-	sb.border_color = Tokens.HAIRLINE
-	sb.content_margin_left = 0.0
-	sb.content_margin_top = 0.0
-	sb.content_margin_right = 0.0
-	sb.content_margin_bottom = 0.0
-	return sb
+	return PlayerTheme.plate(PlayerTheme.TRACK_BG, PlayerTheme.BRASS_HAIRLINE, Vector2.ZERO, PlayerTheme.RADIUS_SM, 1)
 
 
 func _make_progress_fill_style() -> StyleBoxTexture:
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
 	grad.colors = PackedColorArray([
-		Tokens.FLAME,
-		Tokens.OCHRE,
-		Tokens.OCHRE.lerp(Tokens.SALT, 0.25),
+		PlayerTheme.FLAME,
+		PlayerTheme.OCHRE,
+		PlayerTheme.OCHRE.lerp(PlayerTheme.SALT, 0.25),
 	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
@@ -386,7 +365,7 @@ func _collect_display_font_names() -> Array[String]:
 			for fam: String in (resolved as SystemFont).font_names:
 				names.append(fam)
 	if names.is_empty():
-		for fam: String in Tokens.DISPLAY_FONT_NAMES:
+		for fam: String in PlayerTheme.DISPLAY_FAMILIES:
 			names.append(fam)
 	return names
 

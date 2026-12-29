@@ -14,8 +14,24 @@ extends CanvasLayer
 ##   and real spent AP/resources.
 ## - Audio/shake/trail feedback consumes ONLY published action sequence numbers via CombatFeedback.
 
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
+
 const MIN_FONT_SCALE: float = 1.0
 const MAX_FONT_SCALE: float = 1.5
+
+const ACTION_STATE_LABELS: Dictionary = {
+	"Idle": "待机",
+	"Selecting": "选技",
+	"Aiming": "瞄准",
+	"PendingConfirm": "待确认",
+	"Settled": "已结算",
+	"Cancelled": "已取消",
+}
+
+const COMBAT_MODE_LABELS: Dictionary = {
+	"realtime": "实时",
+	"turn_based": "回合",
+}
 
 var combat_mode: String = "realtime"
 var action_state: String = "Idle"
@@ -33,8 +49,18 @@ var last_failure_reason: String = ""
 var last_presented_snapshot: Dictionary = {}
 var _available_target_ids: Array[String] = []
 var _last_encounter_view: Dictionary = {}
+var _buttons_wired: bool = false
 
 @onready var combat_feedback: CombatFeedback = get_node_or_null("CombatFeedback") as CombatFeedback
+@onready var _root_control: Control = get_node_or_null("RootControl") as Control
+@onready var _turn_order_panel: PanelContainer = get_node_or_null("RootControl/TopTurnOrderPanel") as PanelContainer
+@onready var _player_vitals_panel: PanelContainer = get_node_or_null("RootControl/PlayerVitalsPanel") as PanelContainer
+@onready var _target_panel: PanelContainer = get_node_or_null("RootControl/TargetPanel") as PanelContainer
+@onready var _cast_hazard_panel: PanelContainer = get_node_or_null("RootControl/CastAndHazardPanel") as PanelContainer
+@onready var _party_panel: PanelContainer = get_node_or_null("RootControl/PartyCommandPanel") as PanelContainer
+@onready var _action_bar_panel: PanelContainer = get_node_or_null("RootControl/ActionBarPanel") as PanelContainer
+@onready var _accessibility_banner: PanelContainer = get_node_or_null("RootControl/AccessibilityBanner") as PanelContainer
+
 @onready var _turn_order_label: Label = get_node_or_null("RootControl/TopTurnOrderPanel/TurnOrderRow/TurnOrderLabel") as Label
 @onready var _hp_label: Label = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox/HpLabel") as Label
 @onready var _hp_bar: ProgressBar = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox/HpBar") as ProgressBar
@@ -44,6 +70,8 @@ var _last_encounter_view: Dictionary = {}
 @onready var _resource_label: Label = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox/ResourceLabel") as Label
 @onready var _status_chips_label: Label = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox/StatusChipsLabel") as Label
 @onready var _part_break_label: Label = get_node_or_null("RootControl/PlayerVitalsPanel/VitalsBox/PartBreakLabel") as Label
+@onready var _target_prev_btn: Button = get_node_or_null("RootControl/TargetPanel/TargetBox/TargetHeaderRow/TargetSwitchPrevButton") as Button
+@onready var _target_next_btn: Button = get_node_or_null("RootControl/TargetPanel/TargetBox/TargetHeaderRow/TargetSwitchNextButton") as Button
 @onready var _target_name_label: Label = get_node_or_null("RootControl/TargetPanel/TargetBox/TargetHeaderRow/TargetNameLabel") as Label
 @onready var _target_hp_bar: ProgressBar = get_node_or_null("RootControl/TargetPanel/TargetBox/TargetHpBar") as ProgressBar
 @onready var _target_shield_bar: ProgressBar = get_node_or_null("RootControl/TargetPanel/TargetBox/TargetShieldBar") as ProgressBar
@@ -56,12 +84,179 @@ var _last_encounter_view: Dictionary = {}
 @onready var _party_cmd_label: Label = get_node_or_null("RootControl/PartyCommandPanel/PartyBox/PartyCommandLabel") as Label
 @onready var _squad_summary_label: Label = get_node_or_null("RootControl/PartyCommandPanel/PartyBox/SquadSummaryLabel") as Label
 @onready var _action_state_label: Label = get_node_or_null("RootControl/ActionBarPanel/ActionBox/ActionStateLabel") as Label
+@onready var _confirm_btn: Button = get_node_or_null("RootControl/ActionBarPanel/ActionBox/ActionSlotsRow/ConfirmActionButton") as Button
+@onready var _cancel_btn: Button = get_node_or_null("RootControl/ActionBarPanel/ActionBox/ActionSlotsRow/CancelActionButton") as Button
 @onready var _accessibility_cue_label: Label = get_node_or_null("RootControl/AccessibilityBanner/AccessibilityBox/AccessibilityCueLabel") as Label
 @onready var _feedback_overlay_label: Label = get_node_or_null("RootControl/AccessibilityBanner/AccessibilityBox/FeedbackOverlayLabel") as Label
 
 signal command_submitted(command: Dictionary)
 signal action_settled(receipt: Dictionary)
 signal mode_switched(new_mode: String, preserved_target: String, preserved_skill: String)
+
+
+func _ready() -> void:
+	_apply_unified_theme()
+	_wire_buttons()
+	_apply_clean_defaults()
+
+
+func _apply_unified_theme() -> void:
+	if _root_control != null:
+		PlayerTheme.apply_to_control(_root_control)
+
+	for panel: PanelContainer in [
+		_turn_order_panel,
+		_player_vitals_panel,
+		_target_panel,
+		_cast_hazard_panel,
+		_party_panel,
+		_action_bar_panel,
+		_accessibility_banner,
+	]:
+		if panel != null:
+			var accent: Color = PlayerTheme.FLAME if panel == _cast_hazard_panel else Color.TRANSPARENT
+			panel.add_theme_stylebox_override(&"panel", PlayerTheme.glass_plate(Vector2(14.0, 10.0), accent, PlayerTheme.RADIUS_MD, true))
+
+	PlayerTheme.style_meter_bar(_hp_bar, PlayerTheme.HP_FILL, PlayerTheme.HP_BG, 10.0)
+	PlayerTheme.style_meter_bar(_shield_bar, PlayerTheme.SHIELD_FILL, PlayerTheme.TRACK_BG, 6.0)
+	PlayerTheme.style_meter_bar(_poise_bar, PlayerTheme.POISE_FILL, PlayerTheme.TRACK_BG, 6.0)
+	PlayerTheme.style_meter_bar(_target_hp_bar, PlayerTheme.HP_FILL, PlayerTheme.HP_BG, 10.0)
+	PlayerTheme.style_meter_bar(_target_shield_bar, PlayerTheme.SHIELD_FILL, PlayerTheme.TRACK_BG, 6.0)
+	PlayerTheme.style_meter_bar(_target_poise_bar, PlayerTheme.POISE_FILL, PlayerTheme.TRACK_BG, 6.0)
+	PlayerTheme.style_meter_bar(_cast_bar, PlayerTheme.OCHRE, PlayerTheme.TRACK_BG, 8.0)
+
+	if _target_prev_btn != null:
+		_target_prev_btn.text = "‹"
+		_target_prev_btn.custom_minimum_size = Vector2(36.0, PlayerTheme.CONTROL_H)
+		PlayerTheme.style_button(_target_prev_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_BODY)
+	if _target_next_btn != null:
+		_target_next_btn.text = "›"
+		_target_next_btn.custom_minimum_size = Vector2(36.0, PlayerTheme.CONTROL_H)
+		PlayerTheme.style_button(_target_next_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_BODY)
+	if _confirm_btn != null:
+		PlayerTheme.style_button(_confirm_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	if _cancel_btn != null:
+		PlayerTheme.style_button(_cancel_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+
+	if _turn_order_label != null:
+		_turn_order_label.add_theme_font_override(&"font", PlayerTheme.get_display_font())
+		_turn_order_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_BODY)
+		_turn_order_label.add_theme_color_override(&"font_color", PlayerTheme.OCHRE)
+	if _target_name_label != null:
+		_target_name_label.add_theme_font_override(&"font", PlayerTheme.get_display_font())
+		_target_name_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_H3)
+		_target_name_label.add_theme_color_override(&"font_color", PlayerTheme.SALT)
+	for lbl: Label in [_hp_label, _ap_label, _party_cmd_label, _action_state_label]:
+		if lbl != null:
+			lbl.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_UI)
+			lbl.add_theme_color_override(&"font_color", PlayerTheme.SALT)
+	for subtle: Label in [_resource_label, _status_chips_label, _part_break_label, _target_parts_label, _squad_summary_label, _hit_pred_label]:
+		if subtle != null:
+			subtle.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_CAPTION)
+			subtle.add_theme_color_override(&"font_color", PlayerTheme.MIST)
+	if _hazard_label != null:
+		_hazard_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_UI)
+		_hazard_label.add_theme_color_override(&"font_color", PlayerTheme.STATUS_DANGER)
+	if _cast_label != null:
+		_cast_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_UI)
+		_cast_label.add_theme_color_override(&"font_color", PlayerTheme.OCHRE)
+	if _accessibility_cue_label != null:
+		_accessibility_cue_label.add_theme_font_size_override(&"font_size", PlayerTheme.FONT_UI)
+		_accessibility_cue_label.add_theme_color_override(&"font_color", PlayerTheme.STATUS_WARN)
+
+
+func _wire_buttons() -> void:
+	if _buttons_wired:
+		return
+	_buttons_wired = true
+	if _target_prev_btn != null:
+		_target_prev_btn.pressed.connect(_on_cycle_target_pressed.bind(-1))
+	if _target_next_btn != null:
+		_target_next_btn.pressed.connect(_on_cycle_target_pressed.bind(1))
+	if _confirm_btn != null:
+		_confirm_btn.pressed.connect(_on_confirm_pressed)
+	if _cancel_btn != null:
+		_cancel_btn.pressed.connect(_on_cancel_pressed)
+
+
+func _on_cycle_target_pressed(step: int) -> void:
+	cycle_target(step)
+	if not _last_encounter_view.is_empty():
+		present(_last_encounter_view, {"target_id": selected_target_id, "skill_id": selected_skill_id})
+
+
+func _on_confirm_pressed() -> void:
+	request_confirm(pending_command_seq + 1)
+
+
+func _on_cancel_pressed() -> void:
+	cancel_action("user_cancel")
+	_sync_action_state_label()
+
+
+func _apply_clean_defaults() -> void:
+	if _turn_order_label != null:
+		_turn_order_label.text = "回合排序  待命"
+	if _hp_label != null:
+		_hp_label.text = "生命 100 / 100"
+	if _ap_label != null:
+		_ap_label.text = "行动点 2 / 2"
+	if _resource_label != null:
+		_resource_label.text = "精力 100  魔力 50"
+	if _status_chips_label != null:
+		_status_chips_label.text = ""
+		_status_chips_label.visible = false
+	if _part_break_label != null:
+		_part_break_label.text = ""
+		_part_break_label.visible = false
+	if _target_name_label != null:
+		_target_name_label.text = "未选目标"
+	if _target_parts_label != null:
+		_target_parts_label.text = ""
+		_target_parts_label.visible = false
+	if _cast_label != null:
+		_cast_label.text = ""
+		_cast_label.visible = false
+	if _cast_bar != null:
+		_cast_bar.visible = false
+	if _hazard_label != null:
+		_hazard_label.text = ""
+		_hazard_label.visible = false
+	if _hit_pred_label != null:
+		_hit_pred_label.text = ""
+		_hit_pred_label.visible = false
+	if _cast_hazard_panel != null:
+		_cast_hazard_panel.visible = false
+	if _party_cmd_label != null:
+		_party_cmd_label.text = "队友  自由协同"
+	if _squad_summary_label != null:
+		_squad_summary_label.text = ""
+		_squad_summary_label.visible = false
+	if _feedback_overlay_label != null:
+		_feedback_overlay_label.visible = false
+	if _accessibility_banner != null:
+		_accessibility_banner.visible = false
+	_sync_action_state_label()
+
+
+func _format_action_state() -> String:
+	return str(ACTION_STATE_LABELS.get(action_state, PlayerTheme.humanize_identifier(action_state)))
+
+
+func _format_combat_mode() -> String:
+	return str(COMBAT_MODE_LABELS.get(combat_mode, PlayerTheme.humanize_identifier(combat_mode)))
+
+
+func _sync_action_state_label() -> void:
+	if _action_state_label != null:
+		_action_state_label.text = "%s  %s" % [_format_action_state(), _format_combat_mode()]
+
+
+func _humanize_list(items: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	for item: Variant in items:
+		out.append(PlayerTheme.humanize_identifier(str(item)))
+	return out
 
 
 ## Read-only HUD presentation entry point required by Blueprint §3.4 310B:
@@ -89,31 +284,36 @@ func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
 	var cooldowns: Dictionary = player.get("cooldowns", {})
 
 	if _hp_label != null:
-		_hp_label.text = "生命: %d / %d | 护盾: %d" % [int(round(hp)), int(round(max_hp)), int(round(shield))]
+		var hp_str: String = "生命 %d / %d" % [int(round(hp)), int(round(max_hp))]
+		_hp_label.text = ("%s  护盾 %d" % [hp_str, int(round(shield))]) if shield > 0.5 else hp_str
 	if _hp_bar != null:
 		_hp_bar.max_value = max_hp
 		_hp_bar.value = clampf(hp, 0.0, max_hp)
 	if _shield_bar != null:
 		_shield_bar.max_value = max_shield
 		_shield_bar.value = clampf(shield, 0.0, max_shield)
+		_shield_bar.visible = shield > 0.5
 	if _poise_bar != null:
 		_poise_bar.max_value = max_poise
 		_poise_bar.value = clampf(poise, 0.0, max_poise)
 	if _ap_label != null:
-		_ap_label.text = "行动点: %d / %d (已消耗 %d)" % [ap, max_ap, real_spent_ap]
+		var ap_str: String = "行动点 %d / %d" % [ap, max_ap]
+		_ap_label.text = ("%s  已用 %d" % [ap_str, real_spent_ap]) if real_spent_ap > 0 else ap_str
 	if _resource_label != null:
-		_resource_label.text = "资源: 精力 %d | 魔力 %d" % [stamina, mana]
+		_resource_label.text = "精力 %d  魔力 %d" % [stamina, mana]
 	if _status_chips_label != null:
-		_status_chips_label.text = "状态: " + ("无" if statuses.is_empty() else ", ".join(_to_string_array(statuses)))
+		_status_chips_label.visible = not statuses.is_empty()
+		_status_chips_label.text = "" if statuses.is_empty() else "  ".join(_humanize_list(statuses))
 	if _part_break_label != null:
-		_part_break_label.text = "部位: " + ("完好" if broken_parts.is_empty() else "破损(" + ", ".join(_to_string_array(broken_parts)) + ")")
+		_part_break_label.visible = not broken_parts.is_empty()
+		_part_break_label.text = "" if broken_parts.is_empty() else "受损  " + "、".join(_humanize_list(broken_parts))
 
-	# Turn order (always visible)
+	# Turn order (always visible when non-empty; crisp human labels in UI, raw IDs in snapshot)
 	var turn_order: Array = encounter_view.get("turn_order", [])
 	var turn_order_names: PackedStringArray = _to_string_array(turn_order)
-	var turn_order_text: String = "回合排序: " + ("待命" if turn_order_names.is_empty() else " -> ".join(turn_order_names))
+	var display_order: PackedStringArray = _humanize_list(turn_order)
 	if _turn_order_label != null:
-		_turn_order_label.text = turn_order_text
+		_turn_order_label.text = "回合排序  " + ("待命" if display_order.is_empty() else " → ".join(display_order))
 
 	# Targets & selection
 	var targets: Array = encounter_view.get("targets", [])
@@ -128,57 +328,71 @@ func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
 	var sel_skill_id: String = str(selection.get("skill_id", selected_skill_id))
 	var chosen_target: Dictionary = _find_target(targets, sel_target_id)
 	if _target_name_label != null:
-		_target_name_label.text = "目标: " + (str(chosen_target.get("name", sel_target_id)) if not chosen_target.is_empty() else "未选中")
+		if chosen_target.is_empty():
+			_target_name_label.text = "未选目标"
+		else:
+			var raw_tname: String = str(chosen_target.get("name", sel_target_id))
+			_target_name_label.text = PlayerTheme.humanize_identifier(raw_tname)
 	if _target_hp_bar != null and not chosen_target.is_empty():
 		_target_hp_bar.max_value = maxf(1.0, float(chosen_target.get("max_hp", 100.0)))
 		_target_hp_bar.value = clampf(float(chosen_target.get("hp", 0.0)), 0.0, _target_hp_bar.max_value)
 	if _target_shield_bar != null and not chosen_target.is_empty():
+		var t_shield: float = float(chosen_target.get("shield", 0.0))
 		_target_shield_bar.max_value = maxf(1.0, float(chosen_target.get("max_shield", 100.0)))
-		_target_shield_bar.value = clampf(float(chosen_target.get("shield", 0.0)), 0.0, _target_shield_bar.max_value)
+		_target_shield_bar.value = clampf(t_shield, 0.0, _target_shield_bar.max_value)
+		_target_shield_bar.visible = t_shield > 0.5
 	if _target_poise_bar != null and not chosen_target.is_empty():
 		_target_poise_bar.max_value = maxf(1.0, float(chosen_target.get("max_poise", 100.0)))
 		_target_poise_bar.value = clampf(float(chosen_target.get("poise", 0.0)), 0.0, _target_poise_bar.max_value)
-	if _target_parts_label != null and not chosen_target.is_empty():
-		var t_parts: Array = chosen_target.get("broken_parts", [])
-		_target_parts_label.text = "目标部位: " + ("完好" if t_parts.is_empty() else "破损(" + ", ".join(_to_string_array(t_parts)) + ")")
+	if _target_parts_label != null:
+		var t_parts: Array = chosen_target.get("broken_parts", []) if not chosen_target.is_empty() else []
+		_target_parts_label.visible = not t_parts.is_empty()
+		_target_parts_label.text = "" if t_parts.is_empty() else "部位破损  " + "、".join(_humanize_list(t_parts))
 
 	# Deterministic read-only hit prediction (ZERO RNG)
 	var hit_prediction: Dictionary = _compute_hit_prediction_readonly(player, chosen_target, sel_skill_id, cooldowns)
+	var hit_valid: bool = bool(hit_prediction.get("valid", false))
 	if _hit_pred_label != null:
-		if bool(hit_prediction.get("valid", false)):
-			_hit_pred_label.text = "命中预测: %d%% | 预计伤害 %d | 射程 %s" % [
+		if hit_valid:
+			_hit_pred_label.text = "命中 %d%%  伤害 %d  %s" % [
 				int(hit_prediction.get("hit_chance_pct", 0)),
 				int(hit_prediction.get("expected_damage", 0)),
-				"可达" if bool(hit_prediction.get("in_range", false)) else "超距",
+				"射程内" if bool(hit_prediction.get("in_range", false)) else "超距",
 			]
+			_hit_pred_label.visible = true
 		else:
-			_hit_pred_label.text = "命中预测: " + str(hit_prediction.get("reason", "--"))
+			_hit_pred_label.text = ""
+			_hit_pred_label.visible = false
 
-	# Cast bar & danger zones
+	# Cast bar & danger zones (disclose on demand — zero idle clutter)
 	var cast_bar: Dictionary = encounter_view.get("cast_bar", {})
 	var cast_active: bool = bool(cast_bar.get("active", false))
-	var cast_skill: String = str(cast_bar.get("skill_name", ""))
+	var cast_skill: String = PlayerTheme.humanize_identifier(str(cast_bar.get("skill_name", "")))
 	var cast_prog: float = clampf(float(cast_bar.get("progress01", 0.0)), 0.0, 1.0)
 	if _cast_label != null:
-		_cast_label.text = ("施法条: %s (%d%%)" % [cast_skill, int(round(cast_prog * 100.0))]) if cast_active else "施法条: 无"
+		_cast_label.visible = cast_active
+		_cast_label.text = ("%s  %d%%" % [cast_skill, int(round(cast_prog * 100.0))]) if cast_active else ""
 	if _cast_bar != null:
+		_cast_bar.visible = cast_active
 		_cast_bar.max_value = 100.0
 		_cast_bar.value = cast_prog * 100.0 if cast_active else 0.0
 
 	var danger_zones: Array = encounter_view.get("danger_zones", [])
-	var hazard_text: String = "危险区: 安全" if danger_zones.is_empty() else ("危险区: %d 处警报" % danger_zones.size())
 	if _hazard_label != null:
-		_hazard_label.text = hazard_text
+		_hazard_label.visible = not danger_zones.is_empty()
+		_hazard_label.text = "" if danger_zones.is_empty() else ("危险区警报  %d 处" % danger_zones.size())
+	if _cast_hazard_panel != null:
+		_cast_hazard_panel.visible = cast_active or (not danger_zones.is_empty()) or hit_valid
 
 	# Party commands
 	var party_commands: Array = encounter_view.get("party_commands", [])
-	var party_cmd_text: String = "队友命令: " + ("自由协同" if party_commands.is_empty() else ", ".join(_to_string_array(party_commands)))
 	if _party_cmd_label != null:
-		_party_cmd_label.text = party_cmd_text
+		_party_cmd_label.text = "队友  " + ("自由协同" if party_commands.is_empty() else "、".join(_humanize_list(party_commands)))
 	if _squad_summary_label != null:
-		_squad_summary_label.text = "四队状态: %d 项激活指令" % party_commands.size()
+		_squad_summary_label.visible = not party_commands.is_empty()
+		_squad_summary_label.text = "" if party_commands.is_empty() else ("已下达 %d 项指令" % party_commands.size())
 
-	# Accessibility text cue
+	# Accessibility text cue (visible banner only when an actionable warning is active)
 	var cues: PackedStringArray = PackedStringArray()
 	if not danger_zones.is_empty():
 		cues.append("前方存在危险区")
@@ -187,15 +401,17 @@ func present(encounter_view: Dictionary, selection: Dictionary) -> Dictionary:
 	if not broken_parts.is_empty():
 		cues.append("自身部位受损")
 	if not last_failure_reason.is_empty():
-		cues.append("上次操作失败:" + last_failure_reason)
-	var accessibility_cue: String = "无障碍提示: " + ("就绪" if cues.is_empty() else "; ".join(cues))
+		cues.append("操作未生效  " + PlayerTheme.humanize_identifier(last_failure_reason))
+	var accessibility_cue: String = "无障碍提示: " + ("就绪" if cues.is_empty() else "  ".join(cues))
 	if _accessibility_cue_label != null:
-		_accessibility_cue_label.text = accessibility_cue
+		_accessibility_cue_label.text = "  ".join(cues) if not cues.is_empty() else ""
+	if _accessibility_banner != null:
+		_accessibility_banner.visible = not cues.is_empty()
 
-	if _action_state_label != null:
-		_action_state_label.text = "状态: %s | 模式: %s" % [action_state, combat_mode]
+	_sync_action_state_label()
 	if _feedback_overlay_label != null and combat_feedback != null:
-		_feedback_overlay_label.text = "反馈延迟: %d ms" % combat_feedback.last_input_to_feedback_ms
+		_feedback_overlay_label.text = "%d ms" % combat_feedback.last_input_to_feedback_ms
+		_feedback_overlay_label.visible = false
 
 	last_presented_snapshot = {
 		"mode": combat_mode,
@@ -234,6 +450,7 @@ func begin_select(skill_id: String) -> Dictionary:
 	selected_skill_id = skill_id
 	action_state = "Selecting"
 	last_failure_reason = ""
+	_sync_action_state_label()
 	return {"ok": true, "state": action_state, "skill_id": selected_skill_id}
 
 
@@ -250,6 +467,7 @@ func begin_aim(target_id: String) -> Dictionary:
 	selected_target_id = target_id
 	action_state = "Aiming"
 	last_failure_reason = ""
+	_sync_action_state_label()
 	return {"ok": true, "state": action_state, "skill_id": selected_skill_id, "target_id": selected_target_id}
 
 
@@ -304,6 +522,7 @@ func request_confirm(
 	pending_input_timestamp_ms = input_timestamp_ms
 	emitted_command_count += 1
 	last_failure_reason = ""
+	_sync_action_state_label()
 
 	var cmd: Dictionary = {
 		"command_seq": command_seq,
@@ -353,6 +572,7 @@ func settle_action(
 		action_state = "Cancelled"
 		last_failure_reason = failure_reason if not failure_reason.is_empty() else "ActionRejected"
 
+	_sync_action_state_label()
 	var latency_ms: int = maxi(0, feedback_timestamp_ms - pending_input_timestamp_ms) if feedback_timestamp_ms >= pending_input_timestamp_ms else 0
 	var receipt: Dictionary = {
 		"ok": ok,
@@ -371,6 +591,7 @@ func cancel_action(reason: String = "user_cancel") -> Dictionary:
 	action_state = "Cancelled"
 	pending_command_seq = 0
 	last_failure_reason = reason
+	_sync_action_state_label()
 	return {"ok": true, "state": action_state, "reason": reason}
 
 
@@ -379,8 +600,7 @@ func switch_combat_mode(new_mode: String) -> Dictionary:
 	if new_mode != "realtime" and new_mode != "turn_based":
 		return {"ok": false, "reason": "InvalidCombatMode", "mode": combat_mode}
 	combat_mode = new_mode
-	if _action_state_label != null:
-		_action_state_label.text = "状态: %s | 模式: %s" % [action_state, combat_mode]
+	_sync_action_state_label()
 	mode_switched.emit(combat_mode, selected_target_id, selected_skill_id)
 	return {
 		"ok": true,
@@ -396,7 +616,7 @@ func set_accessibility_options(p_high_contrast: bool, p_font_scale: float) -> Di
 	high_contrast_enabled = p_high_contrast
 	font_scale = clampf(p_font_scale, MIN_FONT_SCALE, MAX_FONT_SCALE)
 	var scaled_size: int = int(round(14.0 * font_scale))
-	var fg_color: Color = Color(1.0, 1.0, 1.0, 1.0) if high_contrast_enabled else Color(0.92, 0.90, 0.84, 1.0)
+	var fg_color: Color = Color.WHITE if high_contrast_enabled else PlayerTheme.SALT
 	for lbl in [
 		_turn_order_label,
 		_hp_label,
@@ -409,8 +629,8 @@ func set_accessibility_options(p_high_contrast: bool, p_font_scale: float) -> Di
 		_accessibility_cue_label,
 	]:
 		if lbl != null:
-			lbl.add_theme_font_size_override("font_size", scaled_size)
-			lbl.add_theme_color_override("font_color", fg_color)
+			lbl.add_theme_font_size_override(&"font_size", scaled_size)
+			lbl.add_theme_color_override(&"font_color", fg_color)
 	return {
 		"high_contrast": high_contrast_enabled,
 		"font_scale": font_scale,

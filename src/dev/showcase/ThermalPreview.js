@@ -432,9 +432,9 @@ export function attachThermalPreview(converted, assetId, now = () => performance
 
     const actorEffect = actorProjection?.active?.[0] || null;
     const actorPart = actorEffect
-      ? ` | ${actorEffect.effectId === 'actor.warmth' ? '保暖' : '消暑'} ${Math.ceil(actorEffect.remainingSec)} 秒`
+      ? `；${actorEffect.effectId === 'actor.warmth' ? '保暖' : '消暑'} ${Math.ceil(actorEffect.remainingSec)} 秒`
       : '';
-    return envPart ? `${envPart} | ${dishPart}${actorPart}` : `${dishPart}${actorPart}`;
+    return envPart ? `${envPart}；${dishPart}${actorPart}` : `${dishPart}${actorPart}`;
   }
 
   converted.previewNote = warm

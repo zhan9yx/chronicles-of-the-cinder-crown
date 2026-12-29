@@ -34,7 +34,7 @@ function attachHeroWardrobeStage(handle, viewer) {
   };
   const garments = model.garments.map(g => g.name || g.id);
   const status = model.fitted.report.passed
-    ? (garments.length ? '可穿戴实装 | 已穿戴 ' + garments.length + ' 件' : '角色素体')
+    ? (garments.length ? '可穿戴实装（已穿戴 ' + garments.length + ' 件）' : '角色素体')
     : '试穿存在干涉，待适配';
   // Re-enter the standard selection path: switching back to the base must
   // restore masked body regions, not simply hide the outer meshes.

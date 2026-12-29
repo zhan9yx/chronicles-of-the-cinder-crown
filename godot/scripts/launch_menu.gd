@@ -10,8 +10,7 @@ signal world_seed_changed(world_seed: int)
 signal starting_origin_changed(origin_id: String, origin_info: Dictionary)
 signal quit_requested()
 
-const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
-const FreeportTheme = preload("res://themes/freeport_sundown_theme.gd")
+const PlayerTheme = preload("res://scripts/player_ui/freeport_player_theme.gd")
 const TitleArt = preload("res://scripts/seed_title_art.gd")
 const CHARACTER_STUDIO_SCENE = preload("res://scenes/character_customizer.tscn")
 const StudioFlow = preload("res://scripts/seed_studio_flow.gd")
@@ -25,9 +24,9 @@ const QUICKSAVE_PATH: String = "user://saves/quicksave.json"
 const VERSION_TAG: String = "v0.7.0"
 
 const BLADE_TEXT: Color = Color("#e4e8db")
-const BRONZE: Color = Color("#b08759")
-const DIM_TEXT: Color = Color("#a7bbb9")
-const SCRIM: Color = Color("#071620")
+const BRONZE: Color = PlayerTheme.BRASS
+const DIM_TEXT: Color = PlayerTheme.MIST
+const SCRIM: Color = PlayerTheme.NIGHT
 
 enum Page { TITLE, WORLD, ARCHIVE, SETTINGS }
 
@@ -399,7 +398,7 @@ func get_freeport_ui_metadata() -> Dictionary:
 
 
 func _mount_backdrop() -> void:
-	background_rect.color = Tokens.NIGHT
+	background_rect.color = PlayerTheme.NIGHT
 	_key_art_rect = TextureRect.new()
 	_key_art_rect.name = "FreeportKeyArtBackdrop"
 	_key_art_rect.mouse_filter = MOUSE_FILTER_IGNORE
@@ -450,32 +449,30 @@ func _add_backdrop_gradient(node_name: String, gradient: Gradient, vertical: boo
 
 
 func _configure_theme() -> void:
-	FreeportTheme.apply_to_root(self)
+	PlayerTheme.apply_to_control(self)
 	set_meta("freeport_theme", true)
 	menu_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	# The title strokes, crown and rules each sit on their own transparent layer.
 	var title_face := FontVariation.new()
-	title_face.base_font = Tokens.get_display_font()
+	title_face.base_font = PlayerTheme.get_display_font()
 	title_face.variation_embolden = 0.55
 	title_face.spacing_glyph = 3
 	title_label.add_theme_font_override("font", title_face)
-	title_label.add_theme_color_override("font_color", Color("#ffe1aa"))
-	title_label.add_theme_color_override("font_outline_color", Color("#775134"))
-	title_label.add_theme_color_override("font_shadow_color", Color("#040e15e6"))
+	title_label.add_theme_color_override("font_color", PlayerTheme.OCHRE.lerp(PlayerTheme.SALT, 0.35))
+	title_label.add_theme_color_override("font_outline_color", PlayerTheme.BRONZE)
+	title_label.add_theme_color_override("font_shadow_color", PlayerTheme.SHADOW_TEXT)
 	title_label.add_theme_constant_override("outline_size", 2)
 	title_label.add_theme_constant_override("shadow_offset_y", 4)
 	title_label.add_theme_constant_override("shadow_outline_size", 4)
-	var subtitle_face := FontVariation.new()
-	subtitle_face.base_font = Tokens.get_display_font()
-	subtitle_face.spacing_glyph = 1
+	var subtitle_face := PlayerTheme.make_display_variation(1)
 	subtitle_label.add_theme_font_override("font", subtitle_face)
-	subtitle_label.add_theme_color_override("font_color", Tokens.PAPER)
+	subtitle_label.add_theme_color_override("font_color", PlayerTheme.PAPER)
 
 	_blade_buttons = [load_game_btn, new_game_btn, _load_archive_btn, _multiplayer_blade_btn, settings_btn]
 	_title_actions = [load_game_btn, new_game_btn, _load_archive_btn, _multiplayer_blade_btn, _world_setup_btn, settings_btn, exit_btn]
-	var bronze_texture := _make_blade_texture(Color("#563a25"))
-	var vermilion_texture := _make_blade_texture(Tokens.RUST)
+	var bronze_texture := _make_blade_texture(PlayerTheme.BEVEL.lightened(0.08))
+	var vermilion_texture := _make_blade_texture(PlayerTheme.RUST)
 	for button: Button in _title_actions:
 		var is_resume: bool = button == load_game_btn
 		var is_primary: bool = button == new_game_btn
@@ -486,8 +483,8 @@ func _configure_theme() -> void:
 		quiet.content_margin_right = 18.0
 		quiet.content_margin_bottom = 15.0 if is_resume else 0.0
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_override("font", Tokens.get_display_font())
-		button.add_theme_color_override("font_color", Tokens.SALT if is_resume else BLADE_TEXT)
+		button.add_theme_font_override("font", PlayerTheme.get_display_font())
+		button.add_theme_color_override("font_color", PlayerTheme.SALT if is_resume else BLADE_TEXT)
 		button.add_theme_color_override("font_disabled_color", DIM_TEXT)
 		button.add_theme_stylebox_override("normal", selected if is_resume else quiet)
 		button.add_theme_stylebox_override("hover", action if is_primary else selected)
@@ -497,18 +494,24 @@ func _configure_theme() -> void:
 		_attach_focus_mark(button, is_resume, selected if is_resume else quiet, action if is_primary else selected)
 
 	_multiplayer_availability.add_theme_color_override("font_color", DIM_TEXT)
-	_save_preview.add_theme_color_override("font_color", Tokens.PAPER)
+	_save_preview.add_theme_color_override("font_color", PlayerTheme.PAPER)
 	for header: Label in [_world_header, _archive_header, settings_header]:
-		header.add_theme_font_override("font", Tokens.get_display_font())
-		header.add_theme_color_override("font_color", Tokens.OCHRE)
+		header.add_theme_font_override("font", PlayerTheme.get_display_font())
+		header.add_theme_color_override("font_color", PlayerTheme.OCHRE)
 	for label: Label in [race_label, world_seed_label, quality_tier_label, _archive_summary]:
-		label.add_theme_color_override("font_color", Tokens.PAPER)
-	_start_configured_btn.theme_type_variation = &"VermilionActionButton"
-	_archive_load_btn.theme_type_variation = &"VermilionActionButton"
-	_archive_details.add_theme_stylebox_override("panel", _make_plate(14.0, 12.0))
-	_edition_plaque.add_theme_stylebox_override("panel", _make_plate(12.0, 5.0))
-	_edition_label.add_theme_color_override("font_color", Tokens.PAPER)
-	status_label.add_theme_color_override("font_color", Tokens.OCHRE)
+		label.add_theme_color_override("font_color", PlayerTheme.PAPER)
+	PlayerTheme.style_option_button(race_option, PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	PlayerTheme.style_option_button(quality_option, PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	PlayerTheme.style_line_edit(world_seed_input, PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	PlayerTheme.style_button(random_seed_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	PlayerTheme.style_button(_start_configured_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	PlayerTheme.style_button(_archive_load_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	for back_btn: Button in [_world_back_btn, _archive_back_btn, _settings_back_btn]:
+		PlayerTheme.style_button(back_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	_archive_details.add_theme_stylebox_override("panel", _make_plate(float(PlayerTheme.SPACE_LG), float(PlayerTheme.SPACE_MD)))
+	_edition_plaque.add_theme_stylebox_override("panel", _make_plate(float(PlayerTheme.SPACE_MD), float(PlayerTheme.SPACE_XS + 1)))
+	_edition_label.add_theme_color_override("font_color", PlayerTheme.PAPER)
+	status_label.add_theme_color_override("font_color", PlayerTheme.OCHRE)
 
 
 func _make_blade_texture(fill: Color) -> Texture2D:
@@ -538,24 +541,14 @@ func _blade_style(texture: Texture2D, is_resume: bool) -> StyleBoxTexture:
 
 
 func _blade_focus() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
+	var style := PlayerTheme.plate(Color.TRANSPARENT, PlayerTheme.OCHRE, Vector2.ZERO, 0, 0)
 	style.draw_center = false
-	style.border_color = Tokens.OCHRE
 	style.border_width_left = 2
 	return style
 
 
 func _make_plate(pad_x: float, pad_y: float) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Tokens.NIGHT, 0.95)
-	style.border_color = BRONZE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = pad_x
-	style.content_margin_right = pad_x
-	style.content_margin_top = pad_y
-	style.content_margin_bottom = pad_y
-	return style
+	return PlayerTheme.plate(PlayerTheme.OBSIDIAN_DEEP, PlayerTheme.BRASS_BORDER, Vector2(pad_x, pad_y), PlayerTheme.RADIUS_MD, 1)
 
 
 func _attach_focus_mark(button: Button, is_resume: bool, rest: StyleBox, active: StyleBoxTexture) -> void:
@@ -599,15 +592,16 @@ func _mount_origin_selector() -> void:
 	_origin_row = HBoxContainer.new()
 	_origin_row.name = "OriginSelectRow"
 	_origin_row.visible = false
-	_origin_row.add_theme_constant_override("separation", 10)
+	_origin_row.add_theme_constant_override("separation", PlayerTheme.SPACE_SM)
 	_origin_label = Label.new()
 	_origin_label.name = "OriginLabel"
 	_origin_label.text = "启程据点"
-	_origin_label.add_theme_color_override("font_color", Tokens.PAPER)
+	_origin_label.add_theme_color_override("font_color", PlayerTheme.PAPER)
 	_origin_row.add_child(_origin_label)
 	_origin_option = OptionButton.new()
 	_origin_option.name = "OriginOption"
 	_origin_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PlayerTheme.style_option_button(_origin_option, PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
 	for orig: Dictionary in _starting_origins:
 		_origin_option.add_item(str(orig.get("name_zh", orig.get("id", ""))))
 	_origin_row.add_child(_origin_option)
@@ -735,11 +729,14 @@ func _reflow_layout() -> void:
 	_multiplayer_availability.add_theme_font_size_override("font_size", maxi(10, roundi(12.0 * unit)))
 	for header: Label in [_world_header, _archive_header, settings_header]:
 		header.add_theme_font_size_override("font_size", maxi(16, roundi(22.0 * unit)))
-	for field: Control in [race_option, world_seed_input, random_seed_btn, quality_option, _start_configured_btn, _world_back_btn, _archive_load_btn, _archive_back_btn, _settings_back_btn]:
-		field.custom_minimum_size.y = blade_height
-		field.add_theme_font_size_override("font_size", maxi(11, roundi(15.0 * unit)))
-	for label: Label in [race_label, world_seed_label, quality_tier_label, status_label, _archive_summary]:
-		label.add_theme_font_size_override("font_size", maxi(11, roundi(15.0 * unit)))
+	var control_height := maxf(PlayerTheme.CONTROL_H, blade_height) if not compact else blade_height
+	for field: Control in [race_option, _origin_option, world_seed_input, random_seed_btn, quality_option, _start_configured_btn, _world_back_btn, _archive_load_btn, _archive_back_btn, _settings_back_btn]:
+		if field != null:
+			field.custom_minimum_size.y = control_height
+			field.add_theme_font_size_override("font_size", maxi(11, roundi(15.0 * unit)))
+	for label: Label in [race_label, _origin_label, world_seed_label, quality_tier_label, status_label, _archive_summary]:
+		if label != null:
+			label.add_theme_font_size_override("font_size", maxi(11, roundi(15.0 * unit)))
 
 	_edition_plaque.visible = width >= 720.0 and height >= 440.0
 	_edition_label.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 * unit)))
@@ -808,9 +805,9 @@ func _render_diagnostics() -> void:
 	var save_text := "SeedSaveNode 已加载" if bool(_diagnostics.get("save_loaded", false)) else "本地文件存档"
 	var catalog_count: int = int(_diagnostics.get("catalog_count", 0))
 	var save_status: String = str(_diagnostics.get("quicksave_summary", _save_preview_data.get("summary", "未发现快速存档")))
-	diagnostics_label.text = "引擎: %s | GPU: %s\n仿真内核: %s | 存档内核: %s\n资产目录: %d 件 (%s) | 快速存档: %s" % [
+	diagnostics_label.text = "引擎 %s  GPU %s\n仿真内核 %s  存档内核 %s\n资产目录 %d 件  快速存档 %s" % [
 		_diagnostics.get("engine", "Godot"), _diagnostics.get("gpu", ""), runtime_text, save_text,
-		catalog_count, _diagnostics.get("catalog_source", ""), save_status,
+		catalog_count, save_status,
 	]
 
 
@@ -865,13 +862,13 @@ func _refresh_save_preview() -> void:
 	_archive_load_btn.visible = available
 	_save_preview.text = str(_save_preview_data["summary"])
 	if available:
-		_save_preview.add_theme_color_override("font_color", Tokens.PAPER)
+		_save_preview.add_theme_color_override("font_color", PlayerTheme.PAPER)
 		_archive_summary.text = _format_archive_summary(_save_preview_data)
 	else:
 		_save_preview.add_theme_color_override("font_color", DIM_TEXT)
 		_archive_summary.text = (
-			"快速存档无法读取。" if _save_preview_data["reason"] == "corrupt_quicksave"
-			else "暂无快速存档。进入世界后可按 F5 保存进度。"
+			"快速存档无法读取" if _save_preview_data["reason"] == "corrupt_quicksave"
+			else "暂无快速存档"
 		)
 	_render_diagnostics()
 

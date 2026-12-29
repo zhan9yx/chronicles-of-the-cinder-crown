@@ -2,9 +2,7 @@ extends Control
 ## Transparent title ornaments drawn independently of the key art and localized text.
 
 const Tokens = preload("res://themes/freeport_sundown_tokens.gd")
-const COPPER: Color = Color("#a6794e")
-const BRASS: Color = Color("#dcb27b")
-const BEVEL: Color = Color("#3c281d")
+const PlayerTheme = preload("res://scripts/player_ui/freeport_player_theme.gd")
 
 enum Ornament { CROWN, RULE, FOCUS }
 
@@ -29,8 +27,8 @@ func _draw() -> void:
 		Ornament.FOCUS:
 			var center := size * 0.5
 			var radius := clampf(size.x * 0.285, 4.0, 8.0)
-			_draw_lozenge(center, radius, Tokens.OCHRE)
-			draw_colored_polygon(_lozenge(center, radius * 0.56), Tokens.FLAME)
+			_draw_lozenge(center, radius, PlayerTheme.OCHRE)
+			draw_colored_polygon(_lozenge(center, radius * 0.56), PlayerTheme.FLAME)
 
 
 func _draw_crown() -> void:
@@ -47,26 +45,26 @@ func _draw_crown() -> void:
 		var curl := PackedVector2Array()
 		for point: Vector2 in curve.get_baked_points():
 			curl.append(center + point * unit)
-		draw_polyline(curl, BRASS, maxf(1.0, 1.15 * unit), true)
+		draw_polyline(curl, PlayerTheme.BRASS, maxf(1.0, 1.15 * unit), true)
 		var outer := PackedVector2Array([
 			center + Vector2(60 * side, 0) * unit,
 			center + Vector2(88 * side, -8) * unit,
 			center + Vector2(110 * side, -2) * unit,
 		])
-		draw_polyline(outer, COPPER, 1.0, true)
+		draw_polyline(outer, PlayerTheme.COPPER, 1.0, true)
 	if _crown != null:
 		var crest_size := Vector2(88, 74) * unit
 		var crest_pos := Vector2(center.x - crest_size.x * 0.5, size.y - crest_size.y)
-		draw_texture_rect(_crown, Rect2(crest_pos + Vector2(0, 2), crest_size), false, BEVEL)
+		draw_texture_rect(_crown, Rect2(crest_pos + Vector2(0, 2), crest_size), false, PlayerTheme.BEVEL)
 		draw_texture_rect(_crown, Rect2(crest_pos, crest_size), false)
 
 
 func _draw_rule() -> void:
 	var center := size * 0.5
 	_draw_rail(center, 20.0)
-	_draw_lozenge(center, 6.0, BRASS)
-	_draw_lozenge(center + Vector2(-10, 0), 3.0, COPPER)
-	_draw_lozenge(center + Vector2(10, 0), 3.0, COPPER)
+	_draw_lozenge(center, 6.0, PlayerTheme.BRASS)
+	_draw_lozenge(center + Vector2(-10, 0), 3.0, PlayerTheme.COPPER)
+	_draw_lozenge(center + Vector2(10, 0), 3.0, PlayerTheme.COPPER)
 
 
 func _draw_rail(center: Vector2, gap: float) -> void:
@@ -76,9 +74,9 @@ func _draw_rail(center: Vector2, gap: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		var outside := center + Vector2(edge * side, 0)
 		var inside := center + Vector2(gap * side, 0)
-		draw_line(outside + Vector2.DOWN, inside + Vector2.DOWN, BEVEL, 1.0, true)
-		draw_line(outside, inside, COPPER, 1.0, true)
-		_draw_lozenge(outside, 3.0, BRASS)
+		draw_line(outside + Vector2.DOWN, inside + Vector2.DOWN, PlayerTheme.BEVEL, 1.0, true)
+		draw_line(outside, inside, PlayerTheme.COPPER, 1.0, true)
+		_draw_lozenge(outside, 3.0, PlayerTheme.BRASS)
 
 
 func _draw_lozenge(center: Vector2, radius: float, color: Color) -> void:

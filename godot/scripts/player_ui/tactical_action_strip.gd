@@ -10,8 +10,6 @@ const GROUP_GAP := 12.0
 const RAIL_W := 88.0
 const RAIL_H := 4.0
 const PAD := Vector2(10.0, 7.0)
-const PLATE := Color("#071c25e6")
-const SPENT := Color("#2e4a50")
 
 var action := 1
 var max_action := 1
@@ -61,22 +59,22 @@ func _refresh_size() -> void:
 
 
 func _draw() -> void:
-	draw_style_box(Tokens.plate(PLATE, Tokens.HAIRLINE, Vector2.ZERO, 3), Rect2(Vector2.ZERO, size))
+	draw_style_box(Tokens.plate(Tokens.OBSIDIAN_PLATE, Tokens.BRASS_HAIRLINE, Vector2.ZERO, Tokens.RADIUS_MD, 1), Rect2(Vector2.ZERO, size))
 	var x := PAD.x
 	var cy := size.y * 0.5
 	for i: int in range(max_action):
-		var fill := Tokens.VERDIGRIS if i < action else SPENT
+		var fill := Tokens.VERDIGRIS if i < action else Tokens.SPENT
 		draw_circle(Vector2(x + PIP * 0.5, cy), PIP * 0.5, fill)
 		x += PIP + GAP
 	x += GROUP_GAP - GAP
 	for i: int in range(max_bonus):
-		var fill := Tokens.OCHRE if i < bonus else SPENT
+		var fill := Tokens.OCHRE if i < bonus else Tokens.SPENT
 		var c := Vector2(x + PIP * 0.5, cy)
 		var r := PIP * 0.55
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), fill)
 		x += PIP + GAP
 	x += GROUP_GAP - GAP
 	var rail := Rect2(x, cy - RAIL_H * 0.5, RAIL_W, RAIL_H)
-	draw_rect(rail, SPENT)
+	draw_rect(rail, Tokens.SPENT)
 	var ratio := movement / max_movement if max_movement > 0.0 else 0.0
 	draw_rect(Rect2(rail.position, Vector2(RAIL_W * ratio, RAIL_H)), Tokens.FLAME)

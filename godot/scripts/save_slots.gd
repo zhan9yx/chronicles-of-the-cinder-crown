@@ -13,6 +13,8 @@ extends Node
 ## - cold_start_repair(save_dir) cleans up orphaned/truncated .tmp files and recovers
 ##   corrupted/missing .seed slots from verified .bak files.
 
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
+
 const SLOT_MAGIC: String = "SEED_SLOT_V1"
 const SLOT_SCHEMA_VERSION: int = 4
 
@@ -469,3 +471,151 @@ func inspect_character_slot(slot: String, adapter: CharacterSaveAdapter = null) 
 	val_res["slot"] = slot
 	val_res["outer_payload_sha256"] = str(slot_read.get("payload_sha256", ""))
 	return val_res
+
+
+# =============================================================================
+# Unified FreeportPlayerTheme Save-Slot Presentation (Zero Technical Jargon)
+# =============================================================================
+
+func describe_slot_for_ui(slot: String) -> Dictionary:
+	var slot_label: String = PlayerTheme.humanize_identifier(slot)
+	if not _is_valid_slot_name(slot):
+		return {
+			"slot": slot,
+			"slot_label": slot_label,
+			"status_label": "无效档案",
+			"status_color": PlayerTheme.STATUS_DANGER,
+			"summary_line": "档案位不可用",
+			"can_load": false,
+		}
+	var live_path: String = _slot_path(save_dir, slot, "seed")
+	if not FileAccess.file_exists(live_path):
+		return {
+			"slot": slot,
+			"slot_label": slot_label,
+			"status_label": "空档",
+			"status_color": PlayerTheme.MIST,
+			"summary_line": "尚未记录旅途",
+			"can_load": false,
+		}
+	var slot_read: Dictionary = read_slot(slot)
+	if not bool(slot_read.get("ok", false)):
+		return {
+			"slot": slot,
+			"slot_label": slot_label,
+			"status_label": "待修复",
+			"status_color": PlayerTheme.STATUS_WARN,
+			"summary_line": "存档文件异常",
+			"can_load": false,
+		}
+	var payload: Dictionary = slot_read.get("payload", {}) as Dictionary
+	var location: String = str(payload.get("district_label", payload.get("location_label", ""))).strip_edges()
+	if location.is_empty():
+		var player_dict: Variant = payload.get("player", {})
+		if player_dict is Dictionary:
+			location = str((player_dict as Dictionary).get("district_label", "")).strip_edges()
+	var character: String = str(payload.get("character_label", payload.get("character_name", ""))).strip_edges()
+	var parts: PackedStringArray = PackedStringArray()
+	if not character.is_empty():
+		parts.append(PlayerTheme.humanize_identifier(character))
+	if not location.is_empty():
+		parts.append(PlayerTheme.humanize_identifier(location))
+	var tick_val: int = int(payload.get("sim_tick", payload.get("tick", -1)))
+	if tick_val >= 0:
+		parts.append("第 %d 刻" % tick_val)
+	var summary_line: String = "  ".join(parts) if not parts.is_empty() else "灰帆港旅途档案"
+	return {
+		"slot": slot,
+		"slot_label": slot_label,
+		"status_label": "可读取",
+		"status_color": PlayerTheme.VERDIGRIS,
+		"summary_line": PlayerTheme.sanitize_copy(summary_line),
+		"can_load": true,
+	}
+
+
+func list_slot_summaries(slot_names: Array[String] = ["slot_01", "slot_02", "slot_03"]) -> Array[Dictionary]:
+	var summaries: Array[Dictionary] = []
+	for slot_name: String in slot_names:
+		summaries.append(describe_slot_for_ui(slot_name))
+	return summaries
+
+
+func build_slot_card(summary: Dictionary, on_load: Callable = Callable(), on_save: Callable = Callable()) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "SaveSlotCard_" + str(summary.get("slot", "slot"))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var can_load: bool = bool(summary.get("can_load", false))
+	card.add_theme_stylebox_override(&"panel", PlayerTheme.glass_plate(Vector2(14.0, 10.0), PlayerTheme.VERDIGRIS if can_load else Color.TRANSPARENT, PlayerTheme.RADIUS_MD, false))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", PlayerTheme.SPACE_MD)
+	card.add_child(row)
+
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override(&"separation", PlayerTheme.SPACE_XS)
+	row.add_child(info_col)
+
+	var top_line := HBoxContainer.new()
+	top_line.add_theme_constant_override(&"separation", PlayerTheme.SPACE_SM)
+	info_col.add_child(top_line)
+
+	var title := PlayerTheme.make_label(str(summary.get("slot_label", "档案")), PlayerTheme.FONT_H3, PlayerTheme.SALT, true)
+	PlayerTheme.configure_single_line_label(title, true)
+	top_line.add_child(title)
+	top_line.add_child(PlayerTheme.make_status_pill(str(summary.get("status_label", "空档")), summary.get("status_color", PlayerTheme.MIST) as Color, true))
+
+	var detail := PlayerTheme.make_label(str(summary.get("summary_line", "尚未记录旅途")), PlayerTheme.FONT_CAPTION, PlayerTheme.MIST, false)
+	PlayerTheme.configure_single_line_label(detail, true)
+	info_col.add_child(detail)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override(&"separation", PlayerTheme.SPACE_SM)
+	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(actions)
+
+	var slot_id: String = str(summary.get("slot", ""))
+	if can_load:
+		var load_btn := Button.new()
+		load_btn.name = "LoadSlotButton"
+		load_btn.text = "读取"
+		PlayerTheme.style_button(load_btn, &"primary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+		if on_load.is_valid():
+			load_btn.pressed.connect(on_load.bind(slot_id))
+		actions.add_child(load_btn)
+
+	var save_btn := Button.new()
+	save_btn.name = "SaveSlotButton"
+	save_btn.text = "覆盖保存" if can_load else "保存进度"
+	PlayerTheme.style_button(save_btn, &"secondary", PlayerTheme.CONTROL_H, PlayerTheme.FONT_UI)
+	if on_save.is_valid():
+		save_btn.pressed.connect(on_save.bind(slot_id))
+	actions.add_child(save_btn)
+
+	return card
+
+
+func build_slot_list_panel(
+	slot_names: Array[String] = ["slot_01", "slot_02", "slot_03"],
+	on_load: Callable = Callable(),
+	on_save: Callable = Callable()
+) -> PanelContainer:
+	var root := PanelContainer.new()
+	root.name = "SaveSlotsPanel"
+	PlayerTheme.apply_to_control(root)
+	root.add_theme_stylebox_override(&"panel", PlayerTheme.glass_plate(Vector2(16.0, 16.0), PlayerTheme.BRASS_BORDER, PlayerTheme.RADIUS_MD, true))
+
+	var stack := VBoxContainer.new()
+	stack.name = "SaveSlotsStack"
+	stack.add_theme_constant_override(&"separation", PlayerTheme.SPACE_MD)
+	root.add_child(stack)
+
+	var heading := PlayerTheme.make_label("旅途档案", PlayerTheme.FONT_H2, PlayerTheme.OCHRE, true)
+	stack.add_child(heading)
+	stack.add_child(PlayerTheme.make_divider())
+
+	for summary: Dictionary in list_slot_summaries(slot_names):
+		stack.add_child(build_slot_card(summary, on_load, on_save))
+
+	return root

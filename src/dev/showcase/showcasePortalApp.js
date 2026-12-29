@@ -70,19 +70,19 @@ function renderPortalMetrics(metrics, cachedCatalog) {
   const galleryMetaEl = document.getElementById('wing-gallery-meta');
   if (galleryMetaEl) {
     const entryCount = Number(metrics.entryCount) || Number(cachedCatalog?.entryCount) || 0;
-    const entryPart = entryCount > 0 ? ` | ${entryCount.toLocaleString()} 件展品` : '';
-    galleryMetaEl.textContent = `${metrics.packCount} 个素材包 | ${metrics.domainCount} 类工艺域${entryPart}`;
+    const entryPart = entryCount > 0 ? `，共 ${entryCount.toLocaleString()} 件展品` : '';
+    galleryMetaEl.textContent = `${metrics.packCount} 个素材包，${metrics.domainCount} 类工艺域${entryPart}`;
   }
 
   const storiesMetaEl = document.getElementById('wing-stories-meta');
   if (storiesMetaEl) {
-    const titlePart = metrics.latestStoryTitle ? ` | ${metrics.latestStoryTitle}` : '';
-    storiesMetaEl.textContent = `${metrics.storyCount} 篇原始初稿 | ${metrics.storySectionTotal} 节正文${titlePart}`;
+    const titlePart = metrics.latestStoryTitle ? `（${metrics.latestStoryTitle}）` : '';
+    storiesMetaEl.textContent = `${metrics.storyCount} 篇原始初稿，${metrics.storySectionTotal} 节正文${titlePart}`;
   }
 
   const codexMetaEl = document.getElementById('wing-codex-meta');
   if (codexMetaEl) {
-    codexMetaEl.textContent = `${metrics.codexCount} 条五层词条 | ${metrics.assetBoundCount} 件关联模型 | ${metrics.worldBibleCount} 篇世界志`;
+    codexMetaEl.textContent = `${metrics.codexCount} 条五层词条，${metrics.assetBoundCount} 件关联模型，${metrics.worldBibleCount} 篇世界志`;
   }
 }
 
