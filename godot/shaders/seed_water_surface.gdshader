@@ -17,6 +17,7 @@ render_mode cull_disabled, depth_draw_opaque, blend_mix;
 //   - Preserves 100% of legacy uniforms and defaults for zero regression.
 
 #include "res://shaders/seed_horizon_aerial.gdshaderinc"
+#include "res://shaders/seed_water_waves.gdshaderinc"
 
 uniform int render_style : hint_range(0, 1) = 0;
 
@@ -114,6 +115,8 @@ uniform vec3 city_silhouette_color : source_color = vec3(0.20, 0.17, 0.16);
 uniform float city_silhouette_height : hint_range(0.0, 0.6) = 0.24;
 uniform float city_silhouette_strength : hint_range(0.0, 1.0) = 0.72;
 uniform float night_fresnel_cap : hint_range(0.05, 0.45) = 0.22;
+uniform float base_roughness_alpha0 : hint_range(0.01, 0.35) = 0.045;
+uniform float nyquist_wave_strength : hint_range(0.0, 2.0) = 1.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -168,14 +171,17 @@ vec2 value_noise_grad(vec2 p) {
 	return vec2(dx, dy);
 }
 
-// 3-octave cross-faded dual-phase swell + wind-chop + capillary normal perturbation
+// 3-octave cross-faded dual-phase chop + capillary normal combined with
+// canonical 8-octave Nyquist pixel-footprint swell slope (0.56m..38m wavelengths).
 vec3 eval_multi_octave_water_normal(
 	vec3 base_n,
 	vec2 eval_xz,
 	vec2 vel_xz,
 	float channel,
 	float open_sea,
-	float view_distance,
+	float fp_perp,
+	float fp_long,
+	vec2 nyquist_slope,
 	out float out_ripple_scalar
 ) {
 	float dir_len = length(wind_dir_xz);
@@ -187,10 +193,11 @@ vec3 eval_multi_octave_water_normal(
 	vec2 axis = d_len > 0.05 ? (drift / d_len) : w_dir;
 	vec2 axis_perp = vec2(-axis.y, axis.x);
 
-	// Distance-antialiased octave weights
-	float aa_macro = mix(1.0, 0.45, smoothstep(140.0, 420.0, view_distance));
-	float aa_mid = 1.0 - smoothstep(65.0, 220.0, view_distance);
-	float aa_fine = (1.0 - smoothstep(26.0, 120.0, view_distance)) * (reflection_tier >= 1 ? 1.0 : 0.45);
+	// Pixel-footprint Nyquist octave weights (replaces fixed distance cutoffs so 8-40m swells survive past 115m)
+	float fp_eff = max(fp_perp, fp_long * 0.65);
+	float aa_macro = 1.0 - smoothstep(SEED_WATER_NYQUIST_START, SEED_WATER_NYQUIST_END, fp_eff / 3.6);
+	float aa_mid = 1.0 - smoothstep(SEED_WATER_NYQUIST_START, SEED_WATER_NYQUIST_END, fp_eff / 1.15);
+	float aa_fine = (1.0 - smoothstep(SEED_WATER_NYQUIST_START, SEED_WATER_NYQUIST_END, fp_eff / 0.38)) * (reflection_tier >= 1 ? 1.0 : 0.45);
 
 	// Dual-phase bounded cycles prevent flow filament stretching during long sessions
 	float p_m0 = fract(sim_time * 0.24);
@@ -233,8 +240,10 @@ vec3 eval_multi_octave_water_normal(
 	}
 
 	float wind_energy = clamp(0.72 + wind_speed_mps * 0.065, 0.70, 1.62);
-	float style_amp = (render_style == 1 ? 0.13 : 0.26) * mix(0.74, 1.02, open_sea) * wind_energy;
-	vec3 perturbed = normalize(base_n + vec3(-total_grad.x, 0.0, -total_grad.y) * style_amp);
+	float style_amp = (render_style == 1 ? 0.13 : 0.24) * mix(0.74, 1.02, open_sea) * wind_energy;
+	float nyquist_gain = (render_style == 1 ? 0.55 : 1.0) * mix(0.68, 1.18, open_sea) * clamp(0.65 + wind_speed_mps * 0.08, 0.55, 1.55) * nyquist_wave_strength;
+	vec2 combined_slope = total_grad * style_amp + nyquist_slope * nyquist_gain;
+	vec3 perturbed = normalize(base_n + vec3(-combined_slope.x, 0.0, -combined_slope.y));
 	if (render_style == 1) {
 		vec3 snapped = normalize(floor(perturbed * 5.0 + 0.5) / 5.0 + vec3(0.0, 0.001, 0.0));
 		perturbed = normalize(mix(perturbed, snapped, voxel_normal_snap * 0.65));
@@ -515,7 +524,8 @@ void vertex() {
 	}
 
 	VERTEX.y += h_c;
-	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(world_n, 0.0)).xyz);
+	// RTX 4060 Perf Win: orthonormal model basis transpose replaces per-vertex 4x4 matrix inversion
+	NORMAL = normalize(transpose(mat3(MODEL_MATRIX)) * world_n);
 
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = world_n;
@@ -571,13 +581,25 @@ void fragment() {
 	float speed = length(v_vel_xz);
 	float channel = smoothstep(0.04, 0.54, frag_inflow_foam) * smoothstep(0.015, 0.35, speed);
 	float open_sea = smoothstep(1.2, 5.5, frag_bathy_depth) * (1.0 - channel);
-	float view_distance = length(CAMERA_POSITION_WORLD - v_world_pos);
+	vec3 cam_delta = CAMERA_POSITION_WORLD - v_world_pos;
+	float view_distance = length(cam_delta);
+	vec3 world_v = view_distance > 1e-5 ? (cam_delta / view_distance) : vec3(0.0, 1.0, 0.0);
+	// Evaluate screen-space pixel footprint & 8-octave Nyquist waves in uniform control flow
+	vec2 dpdx_xz = dFdx(v_world_pos.xz);
+	vec2 dpdy_xz = dFdy(v_world_pos.xz);
+	float fp_len_x = length(dpdx_xz);
+	float fp_len_y = length(dpdy_xz);
+	float fp_perp = max(min(fp_len_x, fp_len_y), 0.002);
+	float fp_long = max(max(fp_len_x, fp_len_y), fp_perp);
+	vec2 nyquist_slope = vec2(0.0);
+	float nyquist_alpha = base_roughness_alpha0;
+	seed_eval_water_waves_gpu(v_world_pos, sim_time, world_v, base_roughness_alpha0, nyquist_slope, nyquist_alpha);
 	float detail = 1.0 - smoothstep(45.0, 155.0, view_distance);
 	vec3 world_n = normalize(v_world_normal);
 	if (!FRONT_FACING) {
 		world_n = -world_n;
 	}
-	// 3-octave cross-faded dual-phase swell + wind-chop + capillary normal perturbation
+	// Combined 8-octave Nyquist swell + pixel-footprint-filtered chop & capillary normal
 	float ripple = 0.5;
 	world_n = eval_multi_octave_water_normal(
 		world_n,
@@ -585,14 +607,16 @@ void fragment() {
 		v_vel_xz,
 		channel,
 		open_sea,
-		view_distance,
+		fp_perp,
+		fp_long,
+		nyquist_slope,
 		ripple
 	);
 
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 	NORMAL = view_n;
-	vec3 world_v = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	float ndotv = clamp(dot(world_n, world_v), 0.0, 1.0);
+	float alpha_norm = clamp((nyquist_alpha - base_roughness_alpha0) / max(0.18 - base_roughness_alpha0, 0.04), 0.0, 1.0);
 
 	// Reconstruct scene depth behind water surface (reverse-Z Forward+ safe)
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
@@ -677,26 +701,34 @@ void fragment() {
 
 	vec3 refl_dir = reflect(-world_v, world_n);
 	vec3 fallback_reflect = eval_sky_and_city_reflection(refl_dir, sun_n, day);
+	// Convert lost sub-pixel slope variance (nyquist_alpha) into softened sky reflection (never flat mirror)
+	vec3 soft_sky_hemi = mix(
+		sky_night_reflect * 0.90,
+		mix(mix(sky_day_reflect, sky_horizon_reflect, 0.38), sky_zenith_reflect, 0.34),
+		day
+	);
+	fallback_reflect = mix(fallback_reflect, soft_sky_hemi, alpha_norm * 0.52);
 	vec3 final_reflect = fallback_reflect;
 
-	// High / Ultra planar reflection viewport blend with smooth border feathering
+	// High / Ultra planar reflection viewport blend with smooth border feathering & roughness mip blur
 	if (has_planar_reflection_tex && reflection_tier >= 2) {
 		vec2 planar_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(world_n.x, world_n.z) * reflection_distortion;
 		vec2 border = min(planar_uv, vec2(1.0) - planar_uv);
 		float edge_fade = smoothstep(0.0, 0.06, min(border.x, border.y));
-		vec3 planar_col = texture(reflection_tex, clamp(planar_uv, vec2(0.002), vec2(0.998))).rgb;
+		vec3 planar_col = textureLod(reflection_tex, clamp(planar_uv, vec2(0.002), vec2(0.998)), alpha_norm * 3.0).rgb;
 		// Clamp planar reflection radiance at night so bright emissives never blow out dark harbor water
 		planar_col = min(planar_col, vec3(mix(0.35, 4.5, day)));
-		float planar_mix = clamp(edge_fade * (reflection_tier >= 3 ? 0.94 : 0.85), 0.0, 0.95);
+		float planar_mix = clamp(edge_fade * (reflection_tier >= 3 ? 0.94 : 0.85) * mix(1.0, 0.72, alpha_norm), 0.0, 0.95);
 		final_reflect = mix(fallback_reflect, planar_col, planar_mix);
 	}
 
-	// Physically bounded sun specular glint (strictly zero at night -> zero neon over-glitter!)
+	// Physically bounded sun specular glint (broadens cleanly with nyquist_alpha; strictly zero at night)
 	vec3 half_vec = normalize(sun_n + world_v);
 	float ndoth = clamp(dot(world_n, half_vec), 0.0, 1.0);
-	float glint_exp = render_style == 1 ? 64.0 : (reflection_tier >= 2 ? 220.0 : 140.0);
+	float base_glint_exp = render_style == 1 ? 64.0 : (reflection_tier >= 2 ? 220.0 : 140.0);
+	float glint_exp = mix(base_glint_exp, 32.0, alpha_norm);
 	float glint_gate = day * smoothstep(0.04, 0.24, sun_elev) * clamp(sun_energy / 2.6, 0.0, 1.45) * exposure_norm;
-	float sun_glint_scalar = min(pow(ndoth, glint_exp) * glint_gate * 1.15, sun_glint_cap);
+	float sun_glint_scalar = min(pow(ndoth, glint_exp) * glint_gate * mix(1.15, 0.72, alpha_norm), sun_glint_cap);
 	vec3 sun_glint = sun_color * sun_glint_scalar;
 
 	// Shore distance wave-lap foam, pier contact foam, inflow aeration, and dynamic wakes
@@ -727,8 +759,9 @@ void fragment() {
 
 	// Subtle daytime caustic + bounded sun-glint only; strictly near-zero emission at night
 	EMISSION = (caustic_contrib * 0.14 + sun_glint * 0.28) * (1.0 - final_foam) * day;
-	float rough_water = mix(0.065, 0.16, open_sea * smoothstep(0.0, 12.0, wind_speed_mps)) + 0.08 * (1.0 - detail);
-	ROUGHNESS = mix(render_style == 1 ? 0.14 : rough_water, 0.44, final_foam);
+	// Nyquist variance-to-roughness: lost sub-pixel ripple energy elevates effective GGX roughness
+	float rough_water = clamp(nyquist_alpha + 0.045 * open_sea * smoothstep(0.0, 12.0, wind_speed_mps), base_roughness_alpha0, 0.45);
+	ROUGHNESS = mix(render_style == 1 ? max(0.14, rough_water) : rough_water, 0.44, final_foam);
 	METALLIC = 0.0;
 	SPECULAR = clamp(mix(mix(0.24, 0.88, day), 0.25, final_foam), 0.12, 0.92);
 	float base_alpha = clamp(mix(0.64, 0.96, max(effective_depth_blend, fresnel)) + final_foam * 0.22, 0.52, 0.98);

@@ -3054,6 +3054,7 @@ func cleanup() -> void:
 	if _cleaned_up:
 		return
 	_cleaned_up = true
+	SeedWaterDomainRenderer.drain_pending()
 
 	_retire_active_visual_site_internal(_active_site_revision, false)
 	if _frontage_runtime != null:

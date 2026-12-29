@@ -1239,13 +1239,14 @@ func sync_planar_reflection_camera(main_camera: Camera3D, water_plane_y: float =
 
 	var within_range_and_view: bool = (dist_to_water <= PLANAR_REFLECTION_MAX_CAM_DIST_M) and looking_toward_water
 	_planar_sync_frame += 1
+	var update_stride: int = _get_planar_reflection_stride()
 	var viewport_updated: bool = false
 	if _planar_viewport != null and is_instance_valid(_planar_viewport):
 		if DisplayServer.get_name() == "headless":
 			_planar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		elif within_range_and_view:
 			var wake_from_idle: bool = not _planar_last_was_active
-			if wake_from_idle or (_planar_sync_frame % PLANAR_REFLECTION_UPDATE_STRIDE) == 0:
+			if wake_from_idle or (_planar_sync_frame % update_stride) == 0:
 				_planar_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 				_planar_viewport_updates += 1
 				viewport_updated = true
@@ -1306,6 +1307,8 @@ func get_reflection_rig_status() -> Dictionary:
 		"reflection_mode": str(cfg["reflection_mode"]),
 		"planar_reflection_enabled": bool(cfg["planar_reflection_enabled"]),
 		"planar_resolution": int(cfg["planar_resolution"]),
+		"planar_viewport_size": _planar_viewport.size.x if has_vp else 0,
+		"planar_update_stride": _get_planar_reflection_stride(),
 		"ssr_enabled": bool(cfg["ssr_enabled"]),
 		"has_planar_viewport": has_vp,
 		"has_planar_camera": has_cam,
@@ -2171,7 +2174,8 @@ func _rebuild_reflection_rig_for_tier() -> void:
 	_reflection_parent.add_child(_reflection_rig_root)
 
 	if want_planar:
-		var res: int = maxi(int(cfg["planar_resolution"]), 128)
+		var max_vp_size: int = _get_planar_reflection_max_size()
+		var res: int = clampi(int(cfg["planar_resolution"]), 128, max_vp_size)
 		_planar_viewport = SubViewport.new()
 		_planar_viewport.name = "PlanarReflectionViewport"
 		_planar_viewport.size = Vector2i(res, res)
@@ -4076,73 +4080,90 @@ static func build_river_corridor_domain(river_spec: Dictionary) -> Dictionary:
 ## Creates a calibrated `ShaderMaterial` wired to `river_surface.gdshader` with
 ## `use_vertex_shoreline_data = true` and profile-tuned Beer-Lambert optics,
 ## multi-octave flow ripples, shallow bed translucency, and shore/pier foam.
+## Reads canonical parameters from `SeedWorldgenConfig.get_section("water")` when present.
 static func create_river_surface_material(profile_id: String = "temperate_river") -> ShaderMaterial:
 	var key: String = profile_id.strip_edges().to_lower()
-	var prof: Dictionary = WILDERNESS_WATER_PROFILES.get("temperate_river", {}) as Dictionary
-	if WILDERNESS_WATER_PROFILES.has(key):
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var cfg_prof: Dictionary = _resolve_config_water_profile(key, "temperate_river")
+	var prof: Dictionary = {}
+	if not cfg_prof.is_empty():
+		prof = cfg_prof
+	elif WILDERNESS_WATER_PROFILES.has(key):
 		prof = WILDERNESS_WATER_PROFILES[key] as Dictionary
 	else:
 		var resolved: String = resolve_wilderness_water_archetype(profile_id)
-		if WILDERNESS_WATER_PROFILES.has(resolved):
-			prof = WILDERNESS_WATER_PROFILES[resolved] as Dictionary
+		prof = WILDERNESS_WATER_PROFILES.get(resolved, WILDERNESS_WATER_PROFILES.get("temperate_river", {})) as Dictionary
+
+	var alpha0: float = float(prof.get("base_roughness", wcfg.get("base_roughness_alpha0", 0.05)))
+	var night_cap: float = float(prof.get("night_fresnel_cap", wcfg.get("night_fresnel_cap", 0.22)))
 
 	var mat := ShaderMaterial.new()
 	mat.shader = ResourceLoader.load(RIVER_SURFACE_SHADER_PATH) as Shader
-	mat.set_meta("water_profile_id", str(prof.get("archetype_id", "temperate_river")))
+	mat.set_meta("water_profile_id", str(prof.get("archetype_id", key if not key.is_empty() else "temperate_river")))
 	mat.set_meta("is_water_surface", true)
 
 	mat.set_shader_parameter("use_vertex_shoreline_data", true)
 	mat.set_shader_parameter("optics_tier", 3)
 	mat.set_shader_parameter("mpm_seam_edge_x", -1.0e8)
 	mat.set_shader_parameter("water_ior", float(prof.get("water_ior", 1.333)))
-	mat.set_shader_parameter("absorption_coeff", prof.get("absorption_coeff", Vector3(0.46, 0.16, 0.08)))
-	mat.set_shader_parameter("max_absorption_depth_m", float(prof.get("max_absorption_depth_m", 4.8)))
-	mat.set_shader_parameter("shallow_tint", prof.get("shallow_tint", Color(0.18, 0.54, 0.49, 1.0)))
-	mat.set_shader_parameter("mid_teal_tint", prof.get("mid_teal_tint", Color(0.06, 0.30, 0.35, 1.0)))
-	mat.set_shader_parameter("deep_tint", prof.get("deep_tint", Color(0.025, 0.13, 0.21, 1.0)))
-	mat.set_shader_parameter("foam_color", prof.get("foam_color", Color(0.91, 0.96, 0.99, 1.0)))
-	mat.set_shader_parameter("ripple_amplitude", float(prof.get("wave_amplitude_m", 0.040)))
+	mat.set_shader_parameter("absorption_coeff", _cfg_vec3(prof.get("absorption_coeff"), Vector3(0.44, 0.17, 0.09)))
+	mat.set_shader_parameter("max_absorption_depth_m", float(prof.get("max_absorption_depth_m", 4.5)))
+	mat.set_shader_parameter("shallow_tint", _cfg_color(prof.get("shallow_tint"), Color(0.18, 0.56, 0.52, 1.0)))
+	mat.set_shader_parameter("mid_teal_tint", _cfg_color(prof.get("mid_teal_tint"), Color(0.06, 0.31, 0.35, 1.0)))
+	mat.set_shader_parameter("deep_tint", _cfg_color(prof.get("deep_tint"), Color(0.025, 0.13, 0.19, 1.0)))
+	mat.set_shader_parameter("foam_color", _cfg_color(prof.get("foam_color"), Color(0.90, 0.95, 0.97, 1.0)))
+	mat.set_shader_parameter("ripple_amplitude", float(prof.get("wave_amplitude_m", 0.034)))
 	mat.set_shader_parameter("flow_normal_strength", float(prof.get("flow_normal_strength", 0.38)))
 	mat.set_shader_parameter("flow_phase_speed", float(prof.get("flow_phase_speed", 0.72)))
-	mat.set_shader_parameter("bank_foam_width_m", float(prof.get("shore_foam_distance_m", 1.65)))
-	mat.set_shader_parameter("pier_foam_strength", float(prof.get("pier_foam_strength", 1.10)))
-	mat.set_shader_parameter("caustic_strength", float(prof.get("caustic_strength", 0.85)))
+	mat.set_shader_parameter("bank_foam_width_m", float(prof.get("shore_foam_distance_m", 1.4)))
+	mat.set_shader_parameter("pier_foam_strength", float(prof.get("pier_foam_strength", 0.88)))
+	mat.set_shader_parameter("caustic_strength", float(prof.get("caustic_strength", 0.92)))
 	mat.set_shader_parameter("refraction_strength", float(prof.get("refraction_strength", 0.032)))
 	mat.set_shader_parameter("shallow_refraction_boost", float(prof.get("shallow_refraction_boost", 0.38)))
 	mat.set_shader_parameter("shore_edge_alpha_min", float(prof.get("shore_edge_alpha_min", 0.24)))
 	mat.set_shader_parameter("weir_cascade_threshold_mps", float(prof.get("weir_cascade_threshold_mps", 1.55)))
 	mat.set_shader_parameter("weir_aeration_strength", float(prof.get("weir_aeration_strength", 1.05)))
-	mat.set_shader_parameter("night_fresnel_cap", float(prof.get("night_fresnel_cap", 0.22)))
+	mat.set_shader_parameter("night_fresnel_cap", night_cap)
+	mat.set_shader_parameter("base_roughness_alpha0", alpha0)
 	return mat
 
 
 ## Creates a calibrated `ShaderMaterial` wired to `seed_water_surface.gdshader` with
-## `use_vertex_shoreline_data = true` and profile-tuned harbor/lake/coast optics.
+## `use_vertex_shoreline_data = true` and profile-tuned harbor/sea/basin/trough optics.
+## Reads canonical parameters from `SeedWorldgenConfig.get_section("water")` when present.
 static func create_water_surface_material(profile_id: String = "harbor_coastal") -> ShaderMaterial:
 	var key: String = profile_id.strip_edges().to_lower()
-	var prof: Dictionary = HARBOR_COASTAL_PROFILE
-	if key != "harbor_coastal" and not key.is_empty():
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var cfg_prof: Dictionary = _resolve_config_water_profile(key, "harbor_sea")
+	var prof: Dictionary = {}
+	if not cfg_prof.is_empty():
+		prof = cfg_prof
+	elif key != "harbor_coastal" and not key.is_empty():
 		if WILDERNESS_WATER_PROFILES.has(key):
 			prof = WILDERNESS_WATER_PROFILES[key] as Dictionary
 		else:
 			var resolved: String = resolve_wilderness_water_archetype(profile_id)
-			if WILDERNESS_WATER_PROFILES.has(resolved):
-				prof = WILDERNESS_WATER_PROFILES[resolved] as Dictionary
+			prof = WILDERNESS_WATER_PROFILES.get(resolved, HARBOR_COASTAL_PROFILE) as Dictionary
+	else:
+		prof = HARBOR_COASTAL_PROFILE
+
+	var alpha0: float = float(prof.get("base_roughness", wcfg.get("base_roughness_alpha0", 0.045)))
+	var night_cap: float = float(prof.get("night_fresnel_cap", wcfg.get("night_fresnel_cap", 0.22)))
 
 	var mat := ShaderMaterial.new()
 	mat.shader = ResourceLoader.load(WATER_SURFACE_SHADER_PATH) as Shader
-	mat.set_meta("water_profile_id", str(prof.get("archetype_id", "harbor_coastal")))
+	mat.set_meta("water_profile_id", str(prof.get("archetype_id", key if not key.is_empty() else "harbor_sea")))
 	mat.set_meta("is_water_surface", true)
 
 	mat.set_shader_parameter("render_style", 0)
 	mat.set_shader_parameter("use_vertex_shoreline_data", true)
 	mat.set_shader_parameter("water_ior", float(prof.get("water_ior", 1.333)))
-	mat.set_shader_parameter("absorption_coeff", prof.get("absorption_coeff", Vector3(0.46, 0.15, 0.07)))
+	mat.set_shader_parameter("absorption_coeff", _cfg_vec3(prof.get("absorption_coeff"), Vector3(0.46, 0.15, 0.07)))
 	mat.set_shader_parameter("max_absorption_depth_m", float(prof.get("max_absorption_depth_m", 6.5)))
-	mat.set_shader_parameter("shallow_tint", prof.get("shallow_tint", Color(0.15, 0.58, 0.60, 1.0)))
-	mat.set_shader_parameter("mid_teal_tint", prof.get("mid_teal_tint", Color(0.055, 0.29, 0.37, 1.0)))
-	mat.set_shader_parameter("deep_tint", prof.get("deep_tint", Color(0.02, 0.11, 0.20, 1.0)))
-	mat.set_shader_parameter("foam_color", prof.get("foam_color", Color(0.91, 0.96, 0.99, 1.0)))
+	mat.set_shader_parameter("shallow_tint", _cfg_color(prof.get("shallow_tint"), Color(0.15, 0.58, 0.60, 1.0)))
+	mat.set_shader_parameter("mid_teal_tint", _cfg_color(prof.get("mid_teal_tint"), Color(0.055, 0.29, 0.37, 1.0)))
+	mat.set_shader_parameter("deep_tint", _cfg_color(prof.get("deep_tint"), Color(0.02, 0.11, 0.20, 1.0)))
+	mat.set_shader_parameter("foam_color", _cfg_color(prof.get("foam_color"), Color(0.91, 0.96, 0.99, 1.0)))
 	mat.set_shader_parameter("caustic_strength", float(prof.get("caustic_strength", 0.88)))
 	mat.set_shader_parameter("shore_foam_distance_m", float(prof.get("shore_foam_distance_m", 2.4)))
 	mat.set_shader_parameter("pier_foam_strength", float(prof.get("pier_foam_strength", 1.05)))
@@ -4150,42 +4171,812 @@ static func create_water_surface_material(profile_id: String = "harbor_coastal")
 	mat.set_shader_parameter("refraction_strength", float(prof.get("refraction_strength", 0.032)))
 	mat.set_shader_parameter("shallow_refraction_boost", float(prof.get("shallow_refraction_boost", 0.36)))
 	mat.set_shader_parameter("shore_edge_alpha_min", float(prof.get("shore_edge_alpha_min", 0.24)))
-	mat.set_shader_parameter("night_fresnel_cap", float(prof.get("night_fresnel_cap", 0.22)))
+	mat.set_shader_parameter("night_fresnel_cap", night_cap)
+	mat.set_shader_parameter("base_roughness_alpha0", alpha0)
+	return mat
+
+
+## Authoritative factory for volumetric waterfall curtains (`seed_waterfall_volume.gdshader`),
+## keeping water shader path references strictly owned by `SeedWaterDomainRenderer` (Rule S2).
+static func waterfall_material(profile_id: String = "waterfall_cascade") -> ShaderMaterial:
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES.get(profile_id, WILDERNESS_WATER_PROFILES["waterfall_cascade"]) as Dictionary
+	var mat := ShaderMaterial.new()
+	mat.shader = ResourceLoader.load(WATERFALL_VOLUME_SHADER_PATH) as Shader
+	mat.set_meta("water_profile_id", profile_id)
+	mat.set_meta("is_water_surface", true)
+	mat.set_shader_parameter("curtain_thickness_m", float(prof.get("curtain_thickness_m", 0.82)))
+	mat.set_shader_parameter("fall_speed_mps", float(prof.get("fall_speed_mps", 8.4)))
+	mat.set_shader_parameter("drop_height_m", float(prof.get("drop_height_m", 6.0)))
+	mat.set_shader_parameter("aeration_core_strength", float(prof.get("aeration_core_strength", 1.05)))
+	mat.set_shader_parameter("plunge_mist_height_01", float(prof.get("plunge_mist_height_01", 0.32)))
 	return mat
 
 
 static var _pending_body_tasks: Array[int] = []
+static var _pending_body_jobs: Array[Dictionary] = []
 
 
-## WP-0 Frozen Contract: authoritative single-spine water material selector.
-## harbor|sea|basin|trough -> seed_water_surface.gdshader ; river|canal -> river_surface.gdshader
+static func _get_planar_reflection_max_size() -> int:
+	var guardrails: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	return maxi(int(guardrails.get("ultra_planar_reflection_size", 512)), 128)
+
+
+static func _get_planar_reflection_stride() -> int:
+	var guardrails: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	return maxi(int(guardrails.get("ultra_planar_reflection_stride", PLANAR_REFLECTION_UPDATE_STRIDE)), 1)
+
+
+static func _cfg_vec3(v: Variant, fallback: Vector3) -> Vector3:
+	if v is Vector3:
+		return v as Vector3
+	if v is Array and (v as Array).size() >= 3:
+		var a: Array = v as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return fallback
+
+
+static func _cfg_color(v: Variant, fallback: Color) -> Color:
+	if v is Color:
+		return v as Color
+	if v is Array:
+		var a: Array = v as Array
+		if a.size() >= 4:
+			return Color(float(a[0]), float(a[1]), float(a[2]), float(a[3]))
+		if a.size() >= 3:
+			return Color(float(a[0]), float(a[1]), float(a[2]), 1.0)
+	return fallback
+
+
+static func _map_kind_to_config_profile_key(kind_lower: String) -> String:
+	match kind_lower:
+		"harbor", "harbor_sea", "harbor_coastal", "sea", "ocean", "bay", "coast", "":
+			return "harbor_sea"
+		"basin", "lake", "pond", "pool":
+			return "basin"
+		"trough", "mill_trough", "quench_trough", "fountain":
+			return "trough"
+		"river", "temperate_river", "stream", "brook":
+			return "temperate_river"
+		"alpine_river", "mountain_river":
+			return "alpine_river"
+		"canal", "channel", "millrace", "aqueduct":
+			return "canal"
+		_:
+			return kind_lower
+
+
+static func _resolve_config_water_profile(kind_lower: String, default_key: String) -> Dictionary:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var profiles: Dictionary = wcfg.get("profiles", {}) as Dictionary
+	if profiles.is_empty():
+		return {}
+	var mapped: String = _map_kind_to_config_profile_key(kind_lower)
+	if profiles.has(mapped) and profiles[mapped] is Dictionary:
+		var d: Dictionary = (profiles[mapped] as Dictionary).duplicate(true)
+		d["archetype_id"] = mapped
+		return d
+	if not default_key.is_empty() and profiles.has(default_key) and profiles[default_key] is Dictionary:
+		var dd: Dictionary = (profiles[default_key] as Dictionary).duplicate(true)
+		dd["archetype_id"] = default_key
+		return dd
+	return {}
+
+
+## WP-A2 Single-Spine Water Material Factory:
+##   harbor|sea|basin|trough -> res://shaders/seed_water_surface.gdshader
+##   river|canal             -> res://shaders/river_surface.gdshader
+## Parameterized strictly from `SeedWorldgenConfig.get_section("water")` profiles.
 static func water_material(kind: StringName) -> ShaderMaterial:
 	var k: String = String(kind).strip_edges().to_lower()
-	match k:
-		"river", "temperate_river", "alpine_river", "canal", "stream":
-			return create_river_surface_material(k)
-		_:
-			return create_water_surface_material(k if not k.is_empty() else "harbor_coastal")
+	var mapped: String = _map_kind_to_config_profile_key(k)
+	var cfg_prof: Dictionary = _resolve_config_water_profile(mapped, "")
+	var role: String = str(cfg_prof.get("shader_role", ""))
+	if role == "river" or mapped in ["temperate_river", "alpine_river", "canal"] or k in ["river", "canal", "stream", "brook"]:
+		var rmat: ShaderMaterial = create_river_surface_material(mapped)
+		rmat.set_meta("water_kind", k if not k.is_empty() else "river")
+		return rmat
+	var wmat: ShaderMaterial = create_water_surface_material(mapped if not mapped.is_empty() else "harbor_sea")
+	wmat.set_meta("water_kind", k if not k.is_empty() else "harbor")
+	return wmat
 
 
-## WP-0 Frozen Contract: mounts a water body under `parent` (behavior-neutral stub;
-## WP-A2 implements immediate open sheet + worker shoreline band with UV2).
+## WP-A2 Single-Spine Water Body Mounter:
+## Builds at most `max_surfaces_per_body` (2) surfaces per body:
+##   1. `OpenSheet` (~`open_sheet_cell_m` from config) — mounted IMMEDIATELY on main thread.
+##   2. `ShorelineBand` (~`shoreline_band_cell_m` / `shoreline_band_width_m` from config) —
+##      built asynchronously on `WorkerThreadPool` and uploaded safely on the main thread
+##      (with freed-parent guard).
+## BOTH surfaces carry exact `UV2` (`bed_depth_m`, `signed_shore_distance_m`) and `COLOR`
+## (`shore_foam`, `pier_foam`, `wetness`, `edge_fade`) matching `SeedShorelineMesh`.
 static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
+	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
+	var band_width_m: float = maxf(float(wcfg.get("shoreline_band_width_m", 12.0)), 0.5)
+	var band_cell_m: float = maxf(float(wcfg.get("shoreline_band_cell_m", 2.0)), 0.25)
+	var open_cell_m: float = maxf(float(wcfg.get("open_sheet_cell_m", 24.0)), band_cell_m)
+	var max_surfaces: int = maxi(int(wcfg.get("max_surfaces_per_body", 2)), 1)
+
+	var body_id: String = str(body.get("id", "water_body")).strip_edges()
+	if body_id.is_empty():
+		body_id = "water_body"
+	var kind_sn: StringName = StringName(str(body.get("kind", "harbor")).strip_edges().to_lower())
+	var kind_str: String = String(kind_sn)
+	var surface_y: float = float(body.get("surface_y", body.get("water_datum_y_m", 0.0)))
+	var flow_dir: Vector2 = _to_vec2(body.get("flow_dir", Vector2(0.0, 1.0)), Vector2(0.0, 1.0))
+	if flow_dir.length_squared() > 1e-6:
+		flow_dir = flow_dir.normalized()
+	else:
+		flow_dir = Vector2(0.0, 1.0)
+	var flow_mps: float = maxf(float(body.get("flow_mps", 0.0)), 0.0)
+	var shore_style: String = str(body.get("shore_style", "natural")).strip_edges().to_lower()
+	var synchronous: bool = bool(body.get("synchronous", false))
+	var custom_surface_name: String = str(body.get("surface_node_name", "")).strip_edges()
+
 	var node := Node3D.new()
-	var body_id: String = str(body.get("id", "water_body"))
-	node.name = body_id
+	node.name = body_id.validate_node_name()
 	node.set_meta("water_body_id", body_id)
-	node.set_meta("water_kind", str(body.get("kind", "harbor")))
+	node.set_meta("water_kind", kind_str)
+	node.set_meta("water_surface_y", surface_y)
+	node.set_meta("water_shore_style", shore_style)
+	node.set_meta("water_max_surfaces", max_surfaces)
+	node.set_meta("is_water_spine_body", true)
+
+	var parent_id: int = 0
 	if parent != null and is_instance_valid(parent):
 		parent.add_child(node)
+		parent_id = parent.get_instance_id()
+
+	var poly: PackedVector2Array = _parse_body_polygon_xz(body)
+	if poly.size() < 3:
+		node.set_meta("water_surface_count", 0)
+		return node
+
+	var mat: ShaderMaterial = body.get("material", null) as ShaderMaterial
+	if mat == null:
+		mat = water_material(kind_sn)
+	mat.set_shader_parameter("use_vertex_shoreline_data", true)
+
+	# Compute polygon AABB
+	var min_x: float = INF
+	var min_z: float = INF
+	var max_x: float = -INF
+	var max_z: float = -INF
+	for p: Vector2 in poly:
+		min_x = minf(min_x, p.x)
+		min_z = minf(min_z, p.y)
+		max_x = maxf(max_x, p.x)
+		max_z = maxf(max_z, p.y)
+
+	var span_x: float = maxf(max_x - min_x, 0.25)
+	var span_z: float = maxf(max_z - min_z, 0.25)
+	var min_span: float = minf(span_x, span_z)
+	var origin_v3 := Vector3(0.5 * (min_x + max_x), surface_y, 0.5 * (min_z + max_z))
+	node.position = origin_v3
+
+	# Bind body domain bounds onto material (river/canal & coastal shaders read domain_origin/size)
+	mat.set_shader_parameter("domain_origin_xz", Vector2(min_x, min_z))
+	mat.set_shader_parameter("domain_size_xz", Vector2(span_x, span_z))
+	if mat.shader != null and mat.shader.resource_path == RIVER_SURFACE_SHADER_PATH:
+		mat.set_shader_parameter("bank_bounds_xz", Vector4(min_x, min_z, max_x, max_z))
+		if flow_mps > 0.01:
+			mat.set_shader_parameter("channel_slope_gradient", flow_dir * minf(flow_mps * 0.02, 0.08))
+	else:
+		mat.set_shader_parameter("water_datum_y_m", surface_y)
+	node.set_meta("water_material", mat)
+
+	var cfg_prof: Dictionary = _resolve_config_water_profile(kind_str, "harbor_sea")
+	var shore_foam_w: float = maxf(float(cfg_prof.get("shore_foam_distance_m", 1.6)), 0.35)
+	var default_max_depth: float = maxf(float(cfg_prof.get("max_absorption_depth_m", 4.5)) * 0.72, 0.65)
+	var min_depth_m: float = 0.02
+	var masonry_shore: bool = shore_style in ["quay", "masonry", "seawall", "pier", "stone", "canal"]
+
+	# Determine adaptive fine band cell & coarse open-sheet cell aligned by integer subdivision
+	var eff_band_cell: float = minf(band_cell_m, maxf(min_span / 6.0, 0.25))
+	var eff_band_w: float = minf(band_width_m, min_span * 0.45)
+	var subdiv: int = clampi(int(round(open_cell_m / eff_band_cell)), 1, 12)
+	var eff_open_cell: float = eff_band_cell * float(subdiv)
+	if min_span < band_width_m * 2.2:
+		# Narrow or compact body (canal/river/basin/trough): keep coarse grid tight so band hugs polygon
+		subdiv = clampi(int(ceil(minf(span_x, span_z) / eff_band_cell)), 2, 6)
+		eff_open_cell = eff_band_cell * float(subdiv)
+
+	var pad: float = eff_band_cell
+	var gx0: float = min_x - pad
+	var gz0: float = min_z - pad
+	var cw: int = clampi(int(ceil((span_x + pad * 2.0) / eff_open_cell)), 1, 256)
+	var ch: int = clampi(int(ceil((span_z + pad * 2.0) / eff_open_cell)), 1, 256)
+	var gw: int = cw + 1
+	var gh: int = ch + 1
+
+	# Compute exact signed distance to polygon at all coarse corners on main thread (very fast)
+	var coarse_sdf := PackedFloat32Array()
+	coarse_sdf.resize(gw * gh)
+	for iz: int in range(gh):
+		var wz: float = gz0 + float(iz) * eff_open_cell
+		for ix: int in range(gw):
+			var wx: float = gx0 + float(ix) * eff_open_cell
+			coarse_sdf[iz * gw + ix] = _signed_dist_to_packed_polygon(Vector2(wx, wz), poly)
+
+	# Partition coarse cells into disjoint OpenSheet vs ShorelineBand sets
+	var open_cells := PackedInt32Array()
+	var band_cells := PackedInt32Array()
+	var allow_split: bool = (max_surfaces >= 2) and (min_span >= band_width_m * 2.2)
+
+	for iz: int in range(ch):
+		var cz0: float = gz0 + float(iz) * eff_open_cell
+		var cz1: float = cz0 + eff_open_cell
+		for ix: int in range(cw):
+			var cx0: float = gx0 + float(ix) * eff_open_cell
+			var cx1: float = cx0 + eff_open_cell
+			var s00: float = coarse_sdf[iz * gw + ix]
+			var s10: float = coarse_sdf[iz * gw + (ix + 1)]
+			var s11: float = coarse_sdf[(iz + 1) * gw + (ix + 1)]
+			var s01: float = coarse_sdf[(iz + 1) * gw + ix]
+			var min_s: float = minf(minf(s00, s10), minf(s11, s01))
+			var max_s: float = maxf(maxf(s00, s10), maxf(s11, s01))
+
+			var cell_overlaps_poly: bool = (max_s >= 0.0) or _cell_overlaps_polygon_edges(cx0, cz0, cx1, cz1, poly)
+			if not cell_overlaps_poly:
+				continue
+
+			var is_open: bool = allow_split and (min_s >= band_width_m) and not _cell_overlaps_polygon_edges(
+				cx0 - band_width_m, cz0 - band_width_m, cx1 + band_width_m, cz1 + band_width_m, poly
+			)
+			if is_open:
+				open_cells.append(ix)
+				open_cells.append(iz)
+			else:
+				band_cells.append(ix)
+				band_cells.append(iz)
+
+	# Pre-sample optional bed_sampler on main thread into a pure PackedFloat32Array so worker threads
+	# NEVER touch GDScript Callables or Nodes (100% Godot 4 WorkerThreadPool safe!).
+	var bed_sampler: Callable = body.get("bed_sampler", Callable()) as Callable if (body.get("bed_sampler", null) is Callable) else Callable()
+	var has_bed_sampler: bool = bed_sampler.is_valid()
+	var bed_w: int = 0
+	var bed_h: int = 0
+	var bed_step_x: float = 1.0
+	var bed_step_z: float = 1.0
+	var bed_grid := PackedFloat32Array()
+	if has_bed_sampler:
+		var bed_target_step: float = maxf(eff_band_cell, maxf(span_x, span_z) / 64.0)
+		bed_w = clampi(int(ceil(span_x / bed_target_step)) + 1, 2, 65)
+		bed_h = clampi(int(ceil(span_z / bed_target_step)) + 1, 2, 65)
+		bed_step_x = span_x / float(bed_w - 1)
+		bed_step_z = span_z / float(bed_h - 1)
+		bed_grid.resize(bed_w * bed_h)
+		var arg_cnt: int = bed_sampler.get_argument_count()
+		for bz: int in range(bed_h):
+			var wz: float = min_z + float(bz) * bed_step_z
+			for bx: int in range(bed_w):
+				var wx: float = min_x + float(bx) * bed_step_x
+				var raw_y: Variant = bed_sampler.call(Vector2(wx, wz)) if arg_cnt == 1 else bed_sampler.call(wx, wz)
+				var by: float = float(raw_y) if (raw_y is float or raw_y is int) else (surface_y - default_max_depth)
+				bed_grid[bz * bed_w + bx] = by if is_finite(by) else (surface_y - default_max_depth)
+
+	var surface_count: int = 0
+
+	# 1. Mount OpenSheet IMMEDIATELY on main thread (when open interior cells exist)
+	if not open_cells.is_empty():
+		var open_arrays: Array = _build_open_sheet_arrays(
+			open_cells, gx0, gz0, eff_open_cell, gw, coarse_sdf,
+			min_x, min_z, span_x, span_z, origin_v3, surface_y,
+			bed_grid, bed_w, bed_h, bed_step_x, bed_step_z,
+			shore_foam_w, min_depth_m, default_max_depth, masonry_shore
+		)
+		if not open_arrays.is_empty():
+			var open_mi: MeshInstance3D = _upload_water_body_surface(
+				node,
+				custom_surface_name if (not custom_surface_name.is_empty() and band_cells.is_empty()) else "OpenSheet",
+				open_arrays,
+				mat,
+				"open_sheet"
+			)
+			if open_mi != null:
+				surface_count += 1
+
+	# 2. Build ShorelineBand asynchronously on WorkerThreadPool (or synchronously if explicitly requested)
+	if not band_cells.is_empty():
+		var band_name: String = custom_surface_name if not custom_surface_name.is_empty() else "ShorelineBand"
+		var payload: Dictionary = {
+			"polygon": poly,
+			"band_cells": band_cells,
+			"gx0": gx0,
+			"gz0": gz0,
+			"open_cell_m": eff_open_cell,
+			"subdiv": subdiv,
+			"min_x": min_x,
+			"min_z": min_z,
+			"span_x": span_x,
+			"span_z": span_z,
+			"origin_v3": origin_v3,
+			"surface_y": surface_y,
+			"bed_grid": bed_grid,
+			"bed_w": bed_w,
+			"bed_h": bed_h,
+			"bed_step_x": bed_step_x,
+			"bed_step_z": bed_step_z,
+			"shore_foam_w": shore_foam_w,
+			"min_depth_m": min_depth_m,
+			"default_max_depth": default_max_depth,
+			"masonry_shore": masonry_shore,
+			"arrays": [],
+			"done": false,
+		}
+		if synchronous:
+			_run_shoreline_band_worker(payload)
+			var arrs: Array = payload.get("arrays", []) as Array
+			if not arrs.is_empty():
+				var band_mi: MeshInstance3D = _upload_water_body_surface(node, band_name, arrs, mat, "shoreline_band")
+				if band_mi != null:
+					surface_count += 1
+		else:
+			var task_id: int = WorkerThreadPool.add_task(
+				_run_shoreline_band_worker_and_notify.bind(payload),
+				false,
+				"WaterShorelineBand:%s" % body_id
+			)
+			_pending_body_jobs.append({
+				"task_id": task_id,
+				"body_root_id": node.get_instance_id(),
+				"parent_id": parent_id,
+				"surface_name": band_name,
+				"material": mat,
+				"payload": payload,
+			})
+
+	node.set_meta("water_surface_count", surface_count)
 	return node
 
 
-## WP-0 Frozen Contract: drains all pending WorkerThreadPool shoreline mesh tasks.
-## Called from WorldBootstrap.flush_pending_boot_work() and teardown.
+## Non-blocking main-thread upload of any completed WorkerThreadPool shoreline band tasks.
+static func poll_pending() -> int:
+	if _pending_body_jobs.is_empty():
+		return 0
+	var remaining: Array[Dictionary] = []
+	var uploaded_count: int = 0
+	for job: Dictionary in _pending_body_jobs:
+		var tid: int = int(job.get("task_id", -1))
+		if tid >= 0 and not WorkerThreadPool.is_task_completed(tid):
+			remaining.append(job)
+			continue
+		if tid >= 0:
+			WorkerThreadPool.wait_for_task_completion(tid)
+		if _finalize_body_job_on_main_thread(job):
+			uploaded_count += 1
+	_pending_body_jobs = remaining
+	return uploaded_count
+
+
+## WP-A2 Contract: joins all pending WorkerThreadPool shoreline mesh tasks and uploads
+## completed meshes safely on the main thread (discarding any whose parent/body was freed).
+## Called from `WorldBootstrap.flush_pending_boot_work()` and teardown -> 0 orphan leaks.
 static func drain_pending() -> void:
+	var jobs: Array[Dictionary] = _pending_body_jobs.duplicate()
+	_pending_body_jobs.clear()
+	for job: Dictionary in jobs:
+		var tid: int = int(job.get("task_id", -1))
+		if tid >= 0:
+			WorkerThreadPool.wait_for_task_completion(tid)
+		_finalize_body_job_on_main_thread(job)
 	for task_id: int in _pending_body_tasks:
 		if task_id >= 0:
 			WorkerThreadPool.wait_for_task_completion(task_id)
 	_pending_body_tasks.clear()
+
+
+static func get_pending_job_count() -> int:
+	return _pending_body_jobs.size() + _pending_body_tasks.size()
+
+
+static func _finalize_body_job_on_main_thread(job: Dictionary) -> bool:
+	var root_id: int = int(job.get("body_root_id", 0))
+	if root_id == 0:
+		return false
+	var root_obj: Object = instance_from_id(root_id)
+	if root_obj == null or not is_instance_valid(root_obj) or not (root_obj is Node3D):
+		return false
+	var parent_id: int = int(job.get("parent_id", 0))
+	if parent_id != 0:
+		var par_obj: Object = instance_from_id(parent_id)
+		if par_obj == null or not is_instance_valid(par_obj):
+			return false
+	var body_node: Node3D = root_obj as Node3D
+	var payload: Dictionary = job.get("payload", {}) as Dictionary
+	var arrs: Array = payload.get("arrays", []) as Array
+	if arrs.is_empty():
+		return false
+	var mat: ShaderMaterial = job.get("material", null) as ShaderMaterial
+	var surf_name: String = str(job.get("surface_name", "ShorelineBand"))
+	var mi: MeshInstance3D = _upload_water_body_surface(body_node, surf_name, arrs, mat, "shoreline_band")
+	if mi != null:
+		body_node.set_meta("water_surface_count", int(body_node.get_meta("water_surface_count", 0)) + 1)
+		return true
+	return false
+
+
+static func _upload_water_body_surface(
+	body_node: Node3D,
+	surface_name: String,
+	arrays: Array,
+	mat: ShaderMaterial,
+	role: String
+) -> MeshInstance3D:
+	if body_node == null or not is_instance_valid(body_node) or arrays.is_empty():
+		return null
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	if verts.is_empty() or indices.is_empty():
+		return null
+	var amesh := ArrayMesh.new()
+	amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if mat != null:
+		amesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = surface_name
+	mi.mesh = amesh
+	if mat != null:
+		mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("water_surface_role", role)
+	mi.set_meta("uses_vertex_shore_attributes", true)
+	body_node.add_child(mi)
+	return mi
+
+
+static func _run_shoreline_band_worker_and_notify(payload: Dictionary) -> void:
+	_run_shoreline_band_worker(payload)
+	SeedWaterDomainRenderer.poll_pending.call_deferred()
+
+
+static func _run_shoreline_band_worker(payload: Dictionary) -> void:
+	var poly: PackedVector2Array = payload["polygon"] as PackedVector2Array
+	var band_cells: PackedInt32Array = payload["band_cells"] as PackedInt32Array
+	var gx0: float = float(payload["gx0"])
+	var gz0: float = float(payload["gz0"])
+	var open_cell_m: float = float(payload["open_cell_m"])
+	var subdiv: int = maxi(int(payload["subdiv"]), 1)
+	var min_x: float = float(payload["min_x"])
+	var min_z: float = float(payload["min_z"])
+	var span_x: float = float(payload["span_x"])
+	var span_z: float = float(payload["span_z"])
+	var origin_v3: Vector3 = payload["origin_v3"] as Vector3
+	var surface_y: float = float(payload["surface_y"])
+	var bed_grid: PackedFloat32Array = payload["bed_grid"] as PackedFloat32Array
+	var bed_w: int = int(payload["bed_w"])
+	var bed_h: int = int(payload["bed_h"])
+	var bed_step_x: float = float(payload["bed_step_x"])
+	var bed_step_z: float = float(payload["bed_step_z"])
+	var shore_foam_w: float = float(payload["shore_foam_w"])
+	var min_depth_m: float = float(payload["min_depth_m"])
+	var default_max_depth: float = float(payload["default_max_depth"])
+	var masonry_shore: bool = bool(payload["masonry_shore"])
+
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	var sub_step: float = open_cell_m / float(subdiv)
+	var pair_count: int = band_cells.size() / 2
+	for ci: int in range(pair_count):
+		var cix: int = band_cells[ci * 2]
+		var ciz: int = band_cells[ci * 2 + 1]
+		var bx0: float = gx0 + float(cix) * open_cell_m
+		var bz0: float = gz0 + float(ciz) * open_cell_m
+
+		# Precompute sub-grid corner SDF & depth for this coarse band cell
+		var sw: int = subdiv + 1
+		var s_sdf := PackedFloat32Array()
+		var s_dep := PackedFloat32Array()
+		s_sdf.resize(sw * sw)
+		s_dep.resize(sw * sw)
+		for sz: int in range(sw):
+			var wz: float = bz0 + float(sz) * sub_step
+			for sx: int in range(sw):
+				var wx: float = bx0 + float(sx) * sub_step
+				var si: int = sz * sw + sx
+				var sd: float = _signed_dist_to_packed_polygon(Vector2(wx, wz), poly)
+				s_sdf[si] = sd
+				s_dep[si] = _eval_body_depth(
+					wx, wz, maxf(sd, 0.0), min_x, min_z, span_x, span_z,
+					surface_y, bed_grid, bed_w, bed_h, bed_step_x, bed_step_z,
+					min_depth_m, default_max_depth
+				)
+
+		for sz: int in range(subdiv):
+			var pz0: float = bz0 + float(sz) * sub_step
+			var pz1: float = pz0 + sub_step
+			for sx: int in range(subdiv):
+				var px0: float = bx0 + float(sx) * sub_step
+				var px1: float = px0 + sub_step
+				var k0: int = sz * sw + sx
+				var k1: int = sz * sw + (sx + 1)
+				var k2: int = (sz + 1) * sw + (sx + 1)
+				var k3: int = (sz + 1) * sw + sx
+
+				var pts: Array[Vector2] = [
+					Vector2(px0, pz0),
+					Vector2(px1, pz0),
+					Vector2(px1, pz1),
+					Vector2(px0, pz1),
+				]
+				var sdfs: Array[float] = [s_sdf[k0], s_sdf[k1], s_sdf[k2], s_sdf[k3]]
+				var deps: Array[float] = [s_dep[k0], s_dep[k1], s_dep[k2], s_dep[k3]]
+
+				var mask: int = 0
+				for k: int in range(4):
+					if sdfs[k] >= 0.0:
+						mask |= (1 << k)
+				if mask == 0:
+					continue
+
+				if mask == 15:
+					var vi: Array[int] = []
+					for k: int in range(4):
+						vi.append(_append_body_vertex(
+							verts, normals, uvs, uv2s, colors,
+							pts[k].x, pts[k].y, origin_v3, min_x, min_z, span_x, span_z,
+							deps[k], sdfs[k], shore_foam_w, masonry_shore
+						))
+					_append_body_tri(verts, indices, vi[0], vi[1], vi[2])
+					_append_body_tri(verts, indices, vi[0], vi[2], vi[3])
+					continue
+
+				# Marching-squares polygon clip strictly to `sdf >= 0.0`
+				var poly_idx: Array[int] = []
+				for k: int in range(4):
+					var nk: int = (k + 1) % 4
+					var w_cur: bool = sdfs[k] >= 0.0
+					var w_nxt: bool = sdfs[nk] >= 0.0
+					if w_cur:
+						poly_idx.append(_append_body_vertex(
+							verts, normals, uvs, uv2s, colors,
+							pts[k].x, pts[k].y, origin_v3, min_x, min_z, span_x, span_z,
+							deps[k], sdfs[k], shore_foam_w, masonry_shore
+						))
+					if w_cur != w_nxt:
+						var denom: float = sdfs[k] - sdfs[nk]
+						var t: float = clampf(sdfs[k] / denom, 0.0, 1.0) if absf(denom) > 1e-6 else 0.5
+						var cp: Vector2 = pts[k].lerp(pts[nk], t)
+						var cd: float = maxf(lerpf(deps[k], deps[nk], t), min_depth_m)
+						poly_idx.append(_append_body_vertex(
+							verts, normals, uvs, uv2s, colors,
+							cp.x, cp.y, origin_v3, min_x, min_z, span_x, span_z,
+							cd, 0.0, shore_foam_w, masonry_shore
+						))
+				if poly_idx.size() >= 3:
+					for ti: int in range(1, poly_idx.size() - 1):
+						_append_body_tri(verts, indices, poly_idx[0], poly_idx[ti], poly_idx[ti + 1])
+
+	if not indices.is_empty():
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		payload["arrays"] = arrays
+	payload["done"] = true
+
+
+static func _build_open_sheet_arrays(
+	open_cells: PackedInt32Array,
+	gx0: float,
+	gz0: float,
+	open_cell_m: float,
+	gw: int,
+	coarse_sdf: PackedFloat32Array,
+	min_x: float,
+	min_z: float,
+	span_x: float,
+	span_z: float,
+	origin_v3: Vector3,
+	surface_y: float,
+	bed_grid: PackedFloat32Array,
+	bed_w: int,
+	bed_h: int,
+	bed_step_x: float,
+	bed_step_z: float,
+	shore_foam_w: float,
+	min_depth_m: float,
+	default_max_depth: float,
+	masonry_shore: bool
+) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	var pair_count: int = open_cells.size() / 2
+	for ci: int in range(pair_count):
+		var ix: int = open_cells[ci * 2]
+		var iz: int = open_cells[ci * 2 + 1]
+		var x0: float = gx0 + float(ix) * open_cell_m
+		var z0: float = gz0 + float(iz) * open_cell_m
+		var x1: float = x0 + open_cell_m
+		var z1: float = z0 + open_cell_m
+
+		var pts: Array[Vector2] = [
+			Vector2(x0, z0),
+			Vector2(x1, z0),
+			Vector2(x1, z1),
+			Vector2(x0, z1),
+		]
+		var sdfs: Array[float] = [
+			maxf(coarse_sdf[iz * gw + ix], 0.0),
+			maxf(coarse_sdf[iz * gw + (ix + 1)], 0.0),
+			maxf(coarse_sdf[(iz + 1) * gw + (ix + 1)], 0.0),
+			maxf(coarse_sdf[(iz + 1) * gw + ix], 0.0),
+		]
+		var vi: Array[int] = []
+		for k: int in range(4):
+			var d_m: float = _eval_body_depth(
+				pts[k].x, pts[k].y, sdfs[k], min_x, min_z, span_x, span_z,
+				surface_y, bed_grid, bed_w, bed_h, bed_step_x, bed_step_z,
+				min_depth_m, default_max_depth
+			)
+			vi.append(_append_body_vertex(
+				verts, normals, uvs, uv2s, colors,
+				pts[k].x, pts[k].y, origin_v3, min_x, min_z, span_x, span_z,
+				d_m, sdfs[k], shore_foam_w, masonry_shore
+			))
+		_append_body_tri(verts, indices, vi[0], vi[1], vi[2])
+		_append_body_tri(verts, indices, vi[0], vi[2], vi[3])
+
+	if indices.is_empty():
+		return []
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+static func _append_body_vertex(
+	verts: PackedVector3Array,
+	normals: PackedVector3Array,
+	uvs: PackedVector2Array,
+	uv2s: PackedVector2Array,
+	colors: PackedColorArray,
+	wx: float,
+	wz: float,
+	origin_v3: Vector3,
+	min_x: float,
+	min_z: float,
+	span_x: float,
+	span_z: float,
+	depth_m: float,
+	sdf_m: float,
+	shore_foam_w: float,
+	masonry_shore: bool
+) -> int:
+	var idx: int = verts.size()
+	verts.append(Vector3(wx - origin_v3.x, 0.0, wz - origin_v3.z))
+	normals.append(Vector3.UP)
+	uvs.append(Vector2(clampf((wx - min_x) / span_x, 0.0, 1.0), clampf((wz - min_z) / span_z, 0.0, 1.0)))
+	var safe_d: float = maxf(depth_m, 0.02)
+	var safe_s: float = maxf(sdf_m, 0.0)
+	uv2s.append(Vector2(safe_d, safe_s))
+	var shore_foam: float = pow(clampf(1.0 - safe_s / maxf(shore_foam_w, 0.35), 0.0, 1.0), 1.45)
+	var pier_foam: float = (shore_foam * 0.85) if masonry_shore else (shore_foam * 0.25)
+	var edge_fade: float = clampf(safe_s / 1.5, 0.0, 1.0)
+	colors.append(Color(clampf(shore_foam, 0.0, 1.0), clampf(pier_foam, 0.0, 1.0), 1.0, edge_fade))
+	return idx
+
+
+static func _append_body_tri(verts: PackedVector3Array, indices: PackedInt32Array, i0: int, i1: int, i2: int) -> void:
+	var a: Vector3 = verts[i0]
+	var b: Vector3 = verts[i1]
+	var c: Vector3 = verts[i2]
+	var cross_y: float = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
+	if absf(cross_y) <= 1e-8:
+		return
+	if cross_y > 0.0:
+		indices.append(i0)
+		indices.append(i1)
+		indices.append(i2)
+	else:
+		indices.append(i0)
+		indices.append(i2)
+		indices.append(i1)
+
+
+static func _eval_body_depth(
+	wx: float,
+	wz: float,
+	sdf_m: float,
+	min_x: float,
+	min_z: float,
+	span_x: float,
+	span_z: float,
+	surface_y: float,
+	bed_grid: PackedFloat32Array,
+	bed_w: int,
+	bed_h: int,
+	bed_step_x: float,
+	bed_step_z: float,
+	min_depth_m: float,
+	default_max_depth: float
+) -> float:
+	if not bed_grid.is_empty() and bed_w >= 2 and bed_h >= 2:
+		var fx: float = clampf((wx - min_x) / maxf(bed_step_x, 1e-4), 0.0, float(bed_w - 1))
+		var fz: float = clampf((wz - min_z) / maxf(bed_step_z, 1e-4), 0.0, float(bed_h - 1))
+		var x0: int = int(floor(fx))
+		var z0: int = int(floor(fz))
+		var x1: int = mini(x0 + 1, bed_w - 1)
+		var z1: int = mini(z0 + 1, bed_h - 1)
+		var tx: float = fx - float(x0)
+		var tz: float = fz - float(z0)
+		var bed_y: float = _bilerp(bed_grid, z0 * bed_w + x0, z0 * bed_w + x1, z1 * bed_w + x0, z1 * bed_w + x1, tx, tz)
+		return maxf(surface_y - bed_y, min_depth_m)
+	var ref_r: float = maxf(minf(span_x, span_z) * 0.45, 1.0)
+	var t: float = clampf(sdf_m / ref_r, 0.0, 1.0)
+	return maxf(lerpf(minf(0.14, default_max_depth * 0.35), default_max_depth, pow(t, 0.78)), min_depth_m)
+
+
+static func _parse_body_polygon_xz(body: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var raw: Variant = body.get("polygon", body.get("polygon_xz", PackedVector2Array()))
+	if raw is PackedVector2Array:
+		return raw as PackedVector2Array
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if item is Vector2:
+				out.append(item as Vector2)
+			elif item is Array and (item as Array).size() >= 2:
+				var a: Array = item as Array
+				out.append(Vector2(float(a[0]), float(a[1])))
+		if out.size() >= 3:
+			return out
+	if body.has("bounds_xz") and body["bounds_xz"] is Array and (body["bounds_xz"] as Array).size() >= 4:
+		var b: Array = body["bounds_xz"] as Array
+		out.append(Vector2(float(b[0]), float(b[1])))
+		out.append(Vector2(float(b[2]), float(b[1])))
+		out.append(Vector2(float(b[2]), float(b[3])))
+		out.append(Vector2(float(b[0]), float(b[3])))
+	return out
+
+
+static func _signed_dist_to_packed_polygon(p: Vector2, poly: PackedVector2Array) -> float:
+	var n: int = poly.size()
+	if n < 3:
+		return -1.0
+	var inside: bool = false
+	var min_d: float = INF
+	var j: int = n - 1
+	for i: int in range(n):
+		var pi: Vector2 = poly[i]
+		var pj: Vector2 = poly[j]
+		if (pi.y > p.y) != (pj.y > p.y):
+			var x_cross: float = (pj.x - pi.x) * (p.y - pi.y) / (pj.y - pi.y) + pi.x
+			if p.x < x_cross:
+				inside = not inside
+		var ab: Vector2 = pi - pj
+		var lsq: float = ab.length_squared()
+		var seg_d: float = p.distance_to(pj) if lsq <= 1e-8 else p.distance_to(pj + ab * clampf((p - pj).dot(ab) / lsq, 0.0, 1.0))
+		if seg_d < min_d:
+			min_d = seg_d
+		j = i
+	return min_d if inside else -min_d
+
+
+static func _cell_overlaps_polygon_edges(x0: float, z0: float, x1: float, z1: float, poly: PackedVector2Array) -> bool:
+	var n: int = poly.size()
+	for i: int in range(n):
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % n]
+		if maxf(a.x, b.x) < x0 or minf(a.x, b.x) > x1 or maxf(a.y, b.y) < z0 or minf(a.y, b.y) > z1:
+			continue
+		return true
+	return false
 
