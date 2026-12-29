@@ -183,6 +183,9 @@ func build_pages(
 		var cov_img: Image = Image.create_from_data(pw, ph, false, Image.FORMAT_RGBA8, cov_rgba)
 		if albedo_img == null or mat_img == null or cov_img == null:
 			return _pages_error("image_create_failed", "Failed to create Image from page %d bytes" % p_idx, node_rev, chunk_key)
+		# PEEPER P0.2: Native C++ mipmaps on albedo_ao ONLY; mat_rg8_ba & coverage_emissive stay bit-exact!
+		if pw >= 2 and ph >= 2:
+			albedo_img.generate_mipmaps()
 
 		page_textures.append({
 			"width": pw,
@@ -563,6 +566,9 @@ func _create_atlas_material(albedo_bytes: PackedByteArray, mat_bytes: PackedByte
 		expected_len = w * h * 4
 
 	var albedo_img: Image = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, safe_albedo)
+	# PEEPER P0.2: Native C++ mipmaps on albedo_ao ONLY; mat_id stays bit-exact!
+	if albedo_img != null and w >= 2 and h >= 2:
+		albedo_img.generate_mipmaps()
 	var albedo_tex: ImageTexture = ImageTexture.create_from_image(albedo_img)
 
 	var has_mat_tex: bool = mat_bytes.size() == expected_len

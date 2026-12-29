@@ -112,6 +112,10 @@ const TIER_PROFILES: Dictionary = {
 		"ssao_sharpness": 0.95,
 		"ssao_light_affect": 0.08,
 		"ssao_ao_channel_affect": 0.50,
+		"aniso_level": 4,
+		"voxelgi_enabled": false,
+		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
+		"volumetric_fog_froxels": [96, 96, 96],
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
@@ -264,8 +268,12 @@ const TIER_PROFILES: Dictionary = {
 		"ssao_detail": 0.55,
 		"ssao_horizon": 0.06,
 		"ssao_sharpness": 0.96,
-		"ssao_light_affect": 0.07,
-		"ssao_ao_channel_affect": 0.55,
+		"ssao_light_affect": 0.12,
+		"ssao_ao_channel_affect": 0.42,
+		"aniso_level": 8,
+		"voxelgi_enabled": false,
+		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
+		"volumetric_fog_froxels": [96, 96, 96],
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
@@ -384,7 +392,7 @@ const TIER_PROFILES: Dictionary = {
 		"daylight_exposure_min": 0.95,
 		"daylight_exposure_max": 1.02,
 		"daylight_exposure_default": 0.99,
-		# Shadows: 4096, 4 splits, 200m (crisp 5cm step & foliage dappled shadows)
+		# Shadows: 4096, 4 splits, 200m (PEEPER P0.4 tight 15m near cascade & crisp micro-voxel shadows)
 		"directional_shadow_size": 4096,
 		"directional_atlas_16_bits": true,
 		"positional_shadow_atlas_size": 2048,
@@ -394,32 +402,36 @@ const TIER_PROFILES: Dictionary = {
 		"directional_shadow_splits": 4,
 		"shadow_splits": 4,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"shadow_split_1": 0.10,
+		"shadow_split_1": 0.075,
 		"shadow_split_2": 0.30,
 		"shadow_split_3": 0.62,
 		"shadow_blend_splits": true,
 		"shadow_fade_start": 0.86,
-		"shadow_bias": 0.022,
-		"shadow_normal_bias": 1.05,
-		"shadow_blur": 1.10,
+		"shadow_bias": 0.018,
+		"shadow_normal_bias": 0.85,
+		"shadow_blur": 0.72,
 		"shadow_pancake_size": 22.0,
-		"shadow_soft_quality": 3,
+		"shadow_soft_quality": 2,
 		"shadow_small_prop_cutoff_m": 42.0,
 		"contact_shadows_enabled": true,
 		"contact_shadow_range_m": 28.0,
 		"contact_shadow_strength": 0.72,
 		"fixture_shadow_lights_max": 3,
-		# SSAO: tight 0.65m micro-voxel contact radius (0.5..0.9m band)
+		# SSAO: PEEPER P0.4/P1.1 tight 0.60m micro-voxel contact grounding with direct-light affect
 		"ssao_mode": "micro_contact",
 		"ssao_enabled": true,
-		"ssao_radius": 0.65,
-		"ssao_intensity": 1.65,
-		"ssao_power": 1.55,
-		"ssao_detail": 0.65,
+		"ssao_radius": 0.60,
+		"ssao_intensity": 1.75,
+		"ssao_power": 1.65,
+		"ssao_detail": 0.75,
 		"ssao_horizon": 0.06,
 		"ssao_sharpness": 0.98,
-		"ssao_light_affect": 0.06,
-		"ssao_ao_channel_affect": 0.60,
+		"ssao_light_affect": 0.14,
+		"ssao_ao_channel_affect": 0.38,
+		"aniso_level": 16,
+		"voxelgi_enabled": true,
+		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
+		"volumetric_fog_froxels": [96, 96, 96],
 		# SSIL: enabled (medium quality)
 		"ssil_mode": "medium",
 		"ssil_quality": "medium",
@@ -553,27 +565,31 @@ const TIER_PROFILES: Dictionary = {
 		"shadow_split_3": 0.5625,
 		"shadow_blend_splits": true,
 		"shadow_fade_start": 0.88,
-		"shadow_bias": 0.020,
-		"shadow_normal_bias": 1.00,
-		"shadow_blur": 1.10,
+		"shadow_bias": 0.018,
+		"shadow_normal_bias": 0.85,
+		"shadow_blur": 0.72,
 		"shadow_pancake_size": 26.0,
-		"shadow_soft_quality": 4,
+		"shadow_soft_quality": 3,
 		"shadow_small_prop_cutoff_m": 64.0,
 		"contact_shadows_enabled": true,
 		"contact_shadow_range_m": 40.0,
 		"contact_shadow_strength": 0.78,
 		"fixture_shadow_lights_max": 4,
-		# SSAO: tight 0.60m micro-voxel contact radius
+		# SSAO: tight 0.60m micro-voxel contact radius with PEEPER direct-light affect
 		"ssao_mode": "high_micro_contact",
 		"ssao_enabled": true,
 		"ssao_radius": 0.60,
 		"ssao_intensity": 1.80,
-		"ssao_power": 1.60,
-		"ssao_detail": 0.70,
+		"ssao_power": 1.65,
+		"ssao_detail": 0.75,
 		"ssao_horizon": 0.06,
 		"ssao_sharpness": 0.98,
-		"ssao_light_affect": 0.05,
-		"ssao_ao_channel_affect": 0.62,
+		"ssao_light_affect": 0.14,
+		"ssao_ao_channel_affect": 0.38,
+		"aniso_level": 16,
+		"voxelgi_enabled": true,
+		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
+		"volumetric_fog_froxels": [96, 96, 96],
 		# SSIL: high quality
 		"ssil_mode": "high",
 		"ssil_quality": "high",
@@ -605,14 +621,15 @@ const TIER_PROFILES: Dictionary = {
 		"ssr_depth_tolerance": 0.20,
 		"water_caustic_strength_scale": 1.20,
 		"water_refraction_strength_scale": 1.15,
-		# Anti-Aliasing: native TAA + optional 2x MSAA; scaled FSR2 (use_taa false, msaa 0)
+		# Anti-Aliasing: RTX 4060 guardrail disallows MSAA+TAA stacking (msaa_3d = 0 when use_taa = true;
+		# MSAA 2x/configured only if TAA is explicitly disabled). Scaled -> FSR2 (use_taa false, msaa 0).
 		"aa_quality_rank": 3,
 		"aa_native_mode": "taa",
 		"aa_scaled_mode": "fsr2",
 		"scaling_3d_scale": 1.0,
 		"scaling_3d_mode": Viewport.SCALING_3D_MODE_BILINEAR,
 		"fsr2_enabled": false,
-		"msaa_3d": 1,
+		"msaa_3d": 0,
 		"screen_space_aa": 0,
 		"use_taa": true,
 		# Volumetric Fog, Clouds & Glow
@@ -843,13 +860,29 @@ static func probe_sdfgi_renderer_support() -> Dictionary:
 
 ## Resolves the mutually exclusive anti-aliasing and 3D scaling contract.
 ## - Native resolution (`scaling_3d_scale >= 0.99`) on High/Ultra: `use_taa = true`,
-##   `screen_space_aa = DISABLED`, `scaling_3d_mode = BILINEAR`, `fsr2_enabled = false`.
+##   `screen_space_aa = DISABLED`, `scaling_3d_mode = BILINEAR`, `fsr2_enabled = false`,
+##   and `msaa_3d = 0` whenever `perf_guardrails.disallow_msaa_with_taa == true` (NEVER stacks MSAA + TAA!).
+##   Only enables configured MSAA (`msaa_3d = 2` on Ultra) when TAA is explicitly disabled via options.
 ## - Scaled resolution (`scaling_3d_scale < 0.99`) on Medium/High/Ultra: `scaling_3d_mode = FSR2`,
 ##   `fsr2_enabled = true`, `use_taa = false`, `screen_space_aa = DISABLED`, `msaa_3d = 0`.
 ## NEVER enables double temporal AA (`use_taa` AND `FSR2` simultaneously).
-static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0) -> Dictionary:
+static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0, options: Dictionary = {}) -> Dictionary:
 	var norm: String = normalize_quality_tier(tier)
 	var base: Dictionary = TIER_PROFILES[norm] as Dictionary
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var perf: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	var tier_ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
+	var tier_ov: Dictionary = tier_ov_map.get(norm, {}) as Dictionary if (tier_ov_map.get(norm, null) is Dictionary) else {}
+	var disallow_msaa_with_taa: bool = bool(perf.get("disallow_msaa_with_taa", true))
+	var taa_explicitly_disabled: bool = (
+		(options.has("use_taa") and not bool(options["use_taa"]))
+		or bool(options.get("disable_taa", false))
+	)
+	var default_tier_msaa: int = int(peeper.get("msaa_3d_ultra", 2)) if norm == "Ultra" else (
+		int(peeper.get("msaa_3d_high", 0)) if norm == "High" else int(base.get("msaa_3d", 0))
+	)
+	var cfg_msaa: int = int(tier_ov.get("msaa_3d", default_tier_msaa))
+
 	var clamped_scale: float = clampf(scaling_3d_scale, 0.5, 1.0)
 	var is_native: bool = clamped_scale >= 0.99
 	var fsr2_mode: int = get_fsr2_scaling_mode()
@@ -858,21 +891,29 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0) -> 
 	var aa_mode: String = str(base.get("aa_native_mode", "off"))
 	var use_taa: bool = false
 	var ssaa: int = int(Viewport.SCREEN_SPACE_AA_DISABLED)
-	var msaa_3d: int = int(base.get("msaa_3d", 0))
+	var msaa_3d: int = int(Viewport.MSAA_DISABLED)
 	var scale_mode: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
 	var fsr2_enabled: bool = false
 
 	if is_native:
 		clamped_scale = 1.0
-		if aa_mode == "taa":
+		if aa_mode == "taa" and not taa_explicitly_disabled:
 			use_taa = true
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+			msaa_3d = int(Viewport.MSAA_DISABLED) if disallow_msaa_with_taa else cfg_msaa
+		elif aa_mode == "taa" and taa_explicitly_disabled:
+			use_taa = false
+			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+			msaa_3d = cfg_msaa
+			aa_mode = "msaa" if msaa_3d > 0 else "off"
 		elif aa_mode == "fxaa":
 			use_taa = false
 			ssaa = int(Viewport.SCREEN_SPACE_AA_FXAA)
+			msaa_3d = int(Viewport.MSAA_DISABLED)
 		else:
 			use_taa = false
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+			msaa_3d = int(Viewport.MSAA_DISABLED)
 	else:
 		var want_scaled: String = str(base.get("aa_scaled_mode", "bilinear"))
 		if want_scaled == "fsr2" and fsr2_available:
@@ -888,6 +929,7 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0) -> 
 			fsr2_enabled = false
 			use_taa = false
 			ssaa = int(Viewport.SCREEN_SPACE_AA_DISABLED)
+			msaa_3d = int(Viewport.MSAA_DISABLED)
 
 	var double_temporal: bool = use_taa and fsr2_enabled
 	return {
@@ -902,19 +944,62 @@ static func resolve_aa_contract(tier: String, scaling_3d_scale: float = 1.0) -> 
 		"use_taa": use_taa,
 		"screen_space_aa": ssaa,
 		"msaa_3d": msaa_3d,
+		"disallow_msaa_with_taa": disallow_msaa_with_taa,
 		"double_temporal_aa": double_temporal,
 	}
 
 
 ## Returns a complete, immutable-copy quality profile for `tier` with optional
-## explicit feature flags (`sdfgi_mode`, `scaling_3d_scale`).
+## explicit feature flags (`sdfgi_mode`, `scaling_3d_scale`, `use_taa`, `disable_taa`).
+## Dynamically overlays SSOT `lighting_peeper` & `perf_guardrails` sections from `SeedWorldgenConfig`.
 static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 	var norm: String = normalize_quality_tier(tier)
 	var profile: Dictionary = (TIER_PROFILES[norm] as Dictionary).duplicate(true)
 
+	# Overlay canonical SSOT tuning (`worldgen_tuning.v1.json`)
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var perf: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	if not peeper.is_empty():
+		var tier_ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
+		var tier_ov: Dictionary = tier_ov_map.get(norm, {}) as Dictionary if (tier_ov_map.get(norm, null) is Dictionary) else {}
+		if tier_ov.has("aniso_level"):
+			profile["aniso_level"] = int(tier_ov["aniso_level"])
+		if tier_ov.has("volumetric_fog_enabled"):
+			profile["volumetric_fog_enabled"] = bool(tier_ov["volumetric_fog_enabled"])
+		if tier_ov.has("voxelgi_enabled"):
+			var vgi_en: bool = bool(tier_ov["voxelgi_enabled"])
+			profile["voxelgi_enabled"] = vgi_en
+			profile["voxel_gi_indoor_candidate"] = vgi_en
+		if peeper.get("froxels", null) is Array:
+			profile["volumetric_fog_froxels"] = (peeper["froxels"] as Array).duplicate(true)
+		if peeper.get("positional_shadow_quad_subdivs", null) is Array:
+			profile["positional_shadow_quad_subdivs"] = (peeper["positional_shadow_quad_subdivs"] as Array).duplicate(true)
+		if norm == "High":
+			profile["shadow_split_1"] = float(peeper.get("directional_high_split_1", profile["shadow_split_1"]))
+			profile["shadow_bias"] = float(peeper.get("directional_high_shadow_bias", profile["shadow_bias"]))
+			profile["shadow_normal_bias"] = float(peeper.get("directional_high_shadow_normal_bias", profile["shadow_normal_bias"]))
+			profile["shadow_blur"] = float(peeper.get("directional_high_blur", profile["shadow_blur"]))
+			profile["shadow_soft_quality"] = int(peeper.get("directional_high_soft_quality", profile["shadow_soft_quality"]))
+			profile["ssao_radius"] = float(peeper.get("ssao_radius_outdoor", profile["ssao_radius"]))
+			profile["ssao_intensity"] = float(peeper.get("ssao_intensity_outdoor", profile["ssao_intensity"]))
+			profile["ssao_power"] = float(peeper.get("ssao_power_outdoor", profile["ssao_power"]))
+			profile["ssao_detail"] = float(peeper.get("ssao_detail_outdoor", profile["ssao_detail"]))
+			profile["ssao_light_affect"] = float(peeper.get("ssao_light_affect_outdoor", profile["ssao_light_affect"]))
+			profile["ssao_ao_channel_affect"] = float(peeper.get("ssao_ao_channel_affect_outdoor", profile["ssao_ao_channel_affect"]))
+		elif norm == "Ultra":
+			profile["shadow_bias"] = float(peeper.get("directional_high_shadow_bias", profile["shadow_bias"]))
+			profile["shadow_normal_bias"] = float(peeper.get("directional_high_shadow_normal_bias", profile["shadow_normal_bias"]))
+			profile["shadow_blur"] = float(peeper.get("directional_high_blur", profile["shadow_blur"]))
+			profile["ssao_light_affect"] = float(peeper.get("ssao_light_affect_outdoor", profile["ssao_light_affect"]))
+			profile["ssao_ao_channel_affect"] = float(peeper.get("ssao_ao_channel_affect_outdoor", profile["ssao_ao_channel_affect"]))
+	if not perf.is_empty():
+		profile["disallow_msaa_with_taa"] = bool(perf.get("disallow_msaa_with_taa", true))
+		profile["indoor_max_shadow_hearths"] = int(perf.get("indoor_max_shadow_hearths", 2))
+		profile["enable_occlusion_culling"] = bool(perf.get("enable_occlusion_culling", true))
+
 	# Resolve AA & scaling contract deterministically
 	var scale_req: float = float(options.get("scaling_3d_scale", profile.get("scaling_3d_scale", 1.0)))
-	var aa: Dictionary = resolve_aa_contract(norm, scale_req)
+	var aa: Dictionary = resolve_aa_contract(norm, scale_req, options)
 	profile["aa_mode"] = str(aa["aa_mode"])
 	profile["scaling_3d_scale"] = float(aa["scaling_3d_scale"])
 	profile["scaling_3d_mode"] = int(aa["scaling_3d_mode"])
@@ -923,6 +1008,7 @@ static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 	profile["use_taa"] = bool(aa["use_taa"])
 	profile["screen_space_aa"] = int(aa["screen_space_aa"])
 	profile["msaa_3d"] = int(aa["msaa_3d"])
+	profile["disallow_msaa_with_taa"] = bool(aa["disallow_msaa_with_taa"])
 	profile["double_temporal_aa"] = bool(aa["double_temporal_aa"])
 
 	# Resolve SDFGI feature flag / ablation toggle ("off" | "candidate_4cascade")

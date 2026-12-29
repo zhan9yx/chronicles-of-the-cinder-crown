@@ -38,6 +38,7 @@ const RoomCustomizerScript = preload("res://scripts/room_customizer.gd")
 const RoomStreamScript = preload("res://scripts/room_stream.gd")
 const AcousticPortalsScript = preload("res://scripts/acoustic_portals.gd")
 const CityLightingScript = preload("res://scripts/city_lighting.gd")
+const INTERIOR_LIGHTING_PROFILE_OWNER: StringName = &"interior_cell"
 
 const SUB_ZONE_ARCHETYPE_MAP: Dictionary = {
 	"wine_cellar": "warehouse_cellar",
@@ -68,6 +69,8 @@ var _room_stream: RoomStream = null
 var _owns_room_stream: bool = false
 var _acoustics: AcousticPortals = null
 var _city_lighting: CityLighting = null
+var _lighting_frame: SeedLightingFrame = null
+var _lighting_profile_active: bool = false
 
 var _portals_root: Node3D = null
 var _cells_root: Node3D = null
@@ -97,8 +100,11 @@ func configure(
 	hydrator: SeedAssetHydrator = null,
 	room_stream: RoomStream = null,
 	prop_dresser: SeedPropDresser = null,
-	room_customizer: RoomCustomizer = null
+	room_customizer: RoomCustomizer = null,
+	lighting_frame: SeedLightingFrame = null
 ) -> void:
+	if lighting_frame != null:
+		_lighting_frame = lighting_frame
 	if hydrator != null:
 		if _owns_hydrator and _hydrator != null and _hydrator != hydrator:
 			_hydrator.clear_cache()
@@ -135,6 +141,8 @@ func _ensure_subsystems() -> void:
 		_city_lighting = CityLightingScript.new()
 		_city_lighting.name = "InteriorCellCityLighting"
 		add_child(_city_lighting)
+	if _lighting_frame == null:
+		_lighting_frame = SeedLightingFrame.new()
 	if _room_stream == null or not is_instance_valid(_room_stream):
 		_room_stream = RoomStreamScript.new()
 		_room_stream.name = "InteriorCellRoomStream"
@@ -238,6 +246,18 @@ func get_room_customizer() -> RoomCustomizer:
 func get_shell_kit() -> ShellKitScript:
 	_ensure_subsystems()
 	return _shell_kit
+
+
+func set_lighting_frame(lighting_frame: SeedLightingFrame) -> void:
+	if _lighting_profile_active and _lighting_frame != null and _lighting_frame != lighting_frame:
+		_lighting_frame.withdraw_profile(INTERIOR_LIGHTING_PROFILE_OWNER)
+		_lighting_profile_active = false
+	_lighting_frame = lighting_frame
+
+
+func get_lighting_frame() -> SeedLightingFrame:
+	_ensure_subsystems()
+	return _lighting_frame
 
 
 func get_material_binding():
@@ -782,6 +802,9 @@ func _mount_cell_internal(
 	var shell_opts: Dictionary = opts.duplicate(true)
 	if not shell_opts.has("include_architectural_props"):
 		shell_opts["include_architectural_props"] = false
+	if not shell_opts.has("quality_tier"):
+		shell_opts["quality_tier"] = "High"
+	shell_opts["is_indoors"] = true
 	var shell_info: Dictionary = _shell_kit.build_interior_shell(room_arch, shell_opts)
 	if not bool(shell_info.get("ok", false)):
 		_free_node_clean(cell_root)
@@ -807,6 +830,7 @@ func _mount_cell_internal(
 		shell_info,
 		_prop_dresser
 	)
+	_prepare_static_gi_and_bake(cell_root, shell_info)
 
 	# 4. Mount interior Exit / Return-to-Parent Door Portal Area3D at South doorway
 	var exit_local: Vector3 = shell_info.get("exit_door_local", Vector3(0.0, 0.0, dims.z * 0.5 - 0.5)) as Vector3
@@ -886,7 +910,19 @@ func _mount_cell_internal(
 	)
 	_last_acoustic_result = (ac_prop[0] as Dictionary) if not ac_prop.is_empty() else {}
 
-	# 9. Resolve CityLighting indoor exposure profile (interior_ratio_01 = 1.0)
+	# 9. Route indoor exposure/ambient/fog through sole Environment writer `SeedLightingFrame.request_profile`
+	var peeper_cfg: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var indoor_amb_mul: float = float(peeper_cfg.get("indoor_ambient_scale", 0.18))
+	if _lighting_frame != null:
+		_lighting_frame.request_profile(INTERIOR_LIGHTING_PROFILE_OWNER, {
+			"fog_density_mul": 0.35,
+			"fog_height_offset_m": cell_origin.y,
+			"ambient_mul": indoor_amb_mul,
+			"exposure_bias": 0.04,
+			"is_indoors": true,
+			"enclosure_01": 1.0,
+		})
+		_lighting_profile_active = true
 	_last_lighting_profile = _city_lighting.apply_light_profile("Zone B", "clear", {
 		"quality_tier": str(opts.get("quality_tier", "High")),
 		"interior_ratio_01": 1.0,
@@ -947,6 +983,10 @@ func _mount_cell_internal(
 		"draw_calls": int(dress_info.get("draw_calls", 2)),
 		"collider_count": int(collider_stats.get("total", shell_info.get("collider_count", 0))),
 		"light_count": int(shell_info.get("light_count", 0)),
+		"shadow_hearth_count": int(shell_info.get("shadow_hearth_count", 0)),
+		"voxel_gi": shell_info.get("voxel_gi", null),
+		"reflection_probe": shell_info.get("reflection_probe", null),
+		"fog_volume": shell_info.get("fog_volume", null),
 		"persisted_swaps_applied": persisted_swaps_applied,
 		"shell_info": shell_info,
 		"dress_info": dress_info,
@@ -986,6 +1026,11 @@ func _mount_cell_internal(
 		"draw_calls": int(_active_cell["draw_calls"]),
 		"collider_count": int(_active_cell["collider_count"]),
 		"light_count": int(_active_cell["light_count"]),
+		"shadow_hearth_count": int(_active_cell["shadow_hearth_count"]),
+		"has_voxel_gi": _active_cell.get("voxel_gi", null) != null,
+		"has_reflection_probe": _active_cell.get("reflection_probe", null) != null,
+		"has_fog_volume": _active_cell.get("fog_volume", null) != null,
+		"lighting_profile_owner": String(INTERIOR_LIGHTING_PROFILE_OWNER),
 		"sub_portals": mounted_sub_portals.duplicate(true),
 		"persisted_swaps_applied": persisted_swaps_applied,
 		"prewarmed": bool(_active_cell["prewarmed"]),
@@ -1151,6 +1196,10 @@ func exit_building(player_node: Node3D = null, opts: Dictionary = {}) -> Diction
 	_cell_stack.clear()
 	var freed_nodes: int = _teardown_active_cell("exit_building")
 
+	# Withdraw indoor lighting profile from SeedLightingFrame (sole Environment writer)
+	if _lighting_frame != null and _lighting_profile_active:
+		_lighting_frame.withdraw_profile(INTERIOR_LIGHTING_PROFILE_OWNER)
+		_lighting_profile_active = false
 	# Restore exterior CityLighting profile
 	if _city_lighting != null:
 		_last_lighting_profile = _city_lighting.apply_light_profile("Zone B", "clear", {
@@ -1381,6 +1430,9 @@ func restore_state(snapshot: Dictionary, player_node: Node3D = null) -> Dictiona
 			"restored_stack_depth": _cell_stack.size(),
 			"enter": enter_res,
 		}
+	if _lighting_frame != null and _lighting_profile_active:
+		_lighting_frame.withdraw_profile(INTERIOR_LIGHTING_PROFILE_OWNER)
+		_lighting_profile_active = false
 	return {"ok": true, "restored_inside": "", "restored_sub_zone_id": "", "restored_stack_depth": 0}
 
 
@@ -1427,6 +1479,10 @@ func cleanup() -> void:
 	if _acoustics != null:
 		_acoustics.clear()
 		_acoustics = null
+	if _lighting_frame != null and _lighting_profile_active:
+		_lighting_frame.withdraw_profile(INTERIOR_LIGHTING_PROFILE_OWNER)
+	_lighting_profile_active = false
+	_lighting_frame = null
 	_free_node_clean(_city_lighting)
 	_city_lighting = null
 
@@ -1434,6 +1490,26 @@ func cleanup() -> void:
 		_hydrator.clear_cache()
 	_hydrator = null
 	_owns_hydrator = false
+
+
+static func _prepare_static_gi_and_bake(cell_root: Node3D, shell_info: Dictionary) -> void:
+	if cell_root == null or not is_instance_valid(cell_root):
+		return
+	var stack: Array[Node] = [cell_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur is GeometryInstance3D and not (cur is Decal):
+			var gi: GeometryInstance3D = cur as GeometryInstance3D
+			if gi.gi_mode != GeometryInstance3D.GI_MODE_STATIC:
+				gi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	var vgi: VoxelGI = shell_info.get("voxel_gi", null) as VoxelGI
+	if vgi == null or not is_instance_valid(vgi):
+		return
+	var is_headless: bool = OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"
+	if not is_headless and RenderingServer.get_rendering_device() != null and cell_root.is_inside_tree():
+		vgi.bake(cell_root)
 
 
 static func _free_node_clean(node: Node) -> void:

@@ -19,7 +19,8 @@ render_mode cull_back, depth_draw_opaque;
 //   - Post-lighting linear HDR `FOG` output (strict no-op when aerial_fog_enabled == false).
 //
 // albedo_ao_tex: RGB = sRGB voxel albedo (un-occluded, auto-linearized), A = baked 26-neighborhood AO.
-uniform sampler2D albedo_ao_tex : source_color, filter_nearest, repeat_disable;
+// PEEPER P0.2: Nearest + clamped mipmaps + 16x anisotropic filtering on albedo ONLY; data maps stay strictly nearest.
+uniform sampler2D albedo_ao_tex : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
 // mat_rg8_ba_tex: linear data -> R = semantic_material_id low byte, G = high byte (u16), B = roughness, A = metallic.
 uniform sampler2D mat_rg8_ba_tex : filter_nearest, repeat_disable;
 // ao4_tex: linear data -> R = ao00, G = ao10, B = ao11, A = ao01 (exact 4-corner per-voxel AO).
@@ -67,6 +68,14 @@ instance uniform float ground_fusion_strength : hint_range(0.0, 1.0) = 0.72;
 uniform float default_roughness : hint_range(0.0, 1.0) = 0.70;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// PEEPER P0.2 / P1.2: Gutter-safe mip cap on albedo_ao_tex & authored wood/lacquer gloss preservation threshold.
+uniform float albedo_mip_max_lod : hint_range(0.0, 6.0) = 2.5;
+uniform float wood_gloss_preserve_below : hint_range(0.15, 0.65) = 0.42;
+// PEEPER P1.3: Opt-in figure-ground silhouette rim & proximity interactable accent (zero-cost no-op when 0.0).
+instance uniform float actor_rim_strength : hint_range(0.0, 1.0) = 0.0;
+instance uniform vec3 actor_rim_color : source_color = vec3(0.86, 0.92, 1.0);
+instance uniform float actor_rim_tint : hint_range(0.0, 1.0) = 0.65;
+instance uniform float interact_highlight_01 : hint_range(0.0, 1.0) = 0.0;
 
 // Procedural living eye / eyelid / skin channels (semantic IDs 30=eye_cornea, 31=eyelid_skin, 32=skin_living, 33=eye_luminous).
 uniform float eye_blink_closed : hint_range(0.0, 1.0) = 0.0;
@@ -119,7 +128,19 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 albedo_ao = texture(albedo_ao_tex, UV);
+	vec2 albedo_sz = vec2(textureSize(albedo_ao_tex, 0));
+	vec2 albedo_ddx = dFdx(UV);
+	vec2 albedo_ddy = dFdy(UV);
+	float max_grad = exp2(clamp(albedo_mip_max_lod, 0.0, 6.0)) / max(max(albedo_sz.x, albedo_sz.y), 1.0);
+	float gx = length(albedo_ddx);
+	float gy = length(albedo_ddy);
+	if (gx > max_grad) {
+		albedo_ddx *= max_grad / gx;
+	}
+	if (gy > max_grad) {
+		albedo_ddy *= max_grad / gy;
+	}
+	vec4 albedo_ao = textureGrad(albedo_ao_tex, UV, albedo_ddx, albedo_ddy);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
 	float surface_ao = texel_ao;
 	if (use_ao4_tex) {
@@ -170,6 +191,8 @@ void fragment() {
 		coverage_val = clamp(cov_emi.r, 0.0, 1.0);
 		emission_mask = max(emission_mask, clamp(cov_emi.g, 0.0, 1.0));
 	}
+
+	float authored_roughness = roughness_val;
 
 	// Unified v0.6 semantic PBR calibration aligned with regional_palette_v06.json (IDs 1..33).
 	vec2 cal_pbr = seed_calibrate_semantic_pbr(semantic_mat_id, roughness_val, specular_val, metallic_val);
@@ -267,7 +290,18 @@ void fragment() {
 		float emit_atten = 1.0 - smoothstep(0.05, 0.35, emission_mask);
 		base_albedo *= mix(vec3(1.0), vr.albedo_mul * vr.wet_darken, emit_atten);
 		float target_rough = mix(vr.roughness, vr.wet_roughness, clamp(max(wet, 1.0 - vr.wet_darken) * 1.15, 0.0, 1.0));
-		roughness_val = mix(roughness_val, target_rough, 0.72 * emit_atten);
+		vec3 gloss_res = seed_vr_preserve_authored_gloss(
+			semantic_mat_id,
+			min(authored_roughness, roughness_val),
+			target_rough,
+			0.72 * emit_atten,
+			wood_gloss_preserve_below
+		);
+		roughness_val = mix(roughness_val, gloss_res.x, emit_atten);
+		if (gloss_res.y > 0.001) {
+			clearcoat_val = max(clearcoat_val, gloss_res.y * emit_atten);
+			clearcoat_rough = min(clearcoat_rough, gloss_res.z);
+		}
 		specular_val = mix(specular_val, vr.specular, 0.75 * emit_atten);
 		if (vr.metallic > 0.5) {
 			metallic_val = max(metallic_val, vr.metallic);
@@ -515,6 +549,25 @@ void fragment() {
 		specular_val = 0.40;
 	}
 
+	// PEEPER P1.3: Opt-in figure-ground actor silhouette rim & proximity interactable Fresnel accent.
+	float rim_out = 0.0;
+	float rim_tint_out = 0.0;
+	if (actor_rim_strength > 0.001 || interact_highlight_01 > 0.001) {
+		float fg_ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		if (actor_rim_strength > 0.001) {
+			float ar_s = clamp(actor_rim_strength, 0.0, 1.0);
+			float fresnel_rim = pow(1.0 - fg_ndotv, 3.2) * ar_s;
+			extra_emission += actor_rim_color * fresnel_rim * 0.42;
+			rim_out = clamp(0.28 * (ar_s / 0.24), 0.0, 0.45);
+			rim_tint_out = clamp(actor_rim_tint, 0.0, 1.0);
+		}
+		if (interact_highlight_01 > 0.001) {
+			float ih_s = clamp(interact_highlight_01, 0.0, 1.0);
+			float ih_fresnel = pow(1.0 - fg_ndotv, 2.5) * ih_s;
+			extra_emission += srgb_to_linear(vec3(1.0, 0.84, 0.42)) * ih_fresnel * 0.25;
+		}
+	}
+
 	// Single-pass physically grounded AO: ALBEDO stays un-occluded so AO never double-darkens crevices.
 	vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, vr_ao_mul, ao_weight);
 	baked_ao = ao_cal.x;
@@ -525,6 +578,8 @@ void fragment() {
 	SPECULAR = clamp(specular_val, 0.0, 1.0);
 	CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);
 	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);
+	RIM = rim_out;
+	RIM_TINT = rim_tint_out;
 	AO = baked_ao;
 	AO_LIGHT_AFFECT = ao_cal.y;
 	EMISSION = base_albedo * emission_mask * emissive_strength + extra_emission;

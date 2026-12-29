@@ -105,6 +105,7 @@ var _voxel_translucent_shader: Shader = null
 var _eye_mat_id_tex: ImageTexture = null
 var _luminous_eye_mat_id_tex: ImageTexture = null
 var _white_albedo_ao_tex: ImageTexture = null
+static var _actor_foot_contact_tex: Texture2D = null
 var _hydration_counts: Dictionary = {
 	"catalog": 0,
 	"m1_samples": 0,
@@ -762,6 +763,7 @@ func clear_cache() -> void:
 	_eye_mat_id_tex = null
 	_luminous_eye_mat_id_tex = null
 	_white_albedo_ao_tex = null
+	_actor_foot_contact_tex = null
 	_hydration_counts = {
 		"catalog": 0,
 		"m1_samples": 0,
@@ -1032,8 +1034,15 @@ func hydrate_asset(
 	var kinetic_parts: Array = _extract_kinetic_parts(clean_id, asset_root, meta, opts)
 
 	var animator: CreatureAnimator = null
+	var actor_foot_decal: Decal = null
+	var hero_micro_fill: OmniLight3D = null
 	if as_creature:
 		animator = _attach_creature_animator(asset_root, clean_id, meta, bounds, opts)
+		_apply_actor_figure_ground_rim(visual_node, opts)
+		if not bool(opts.get("disable_foot_contact_decal", false)):
+			actor_foot_decal = _attach_actor_foot_contact_decal(asset_root, bounds, opts)
+		if bool(opts.get("is_hero", opts.get("hero_micro_fill", false))):
+			hero_micro_fill = attach_hero_micro_fill(asset_root, opts)
 
 	var wearable_fitter: WearableFitter = null
 	var wearables_raw: Variant = opts.get("wearables", [])
@@ -1067,6 +1076,8 @@ func hydrate_asset(
 		"interactables": interactables,
 		"kinetic_parts": kinetic_parts,
 		"animator": animator,
+		"actor_foot_decal": actor_foot_decal,
+		"hero_micro_fill": hero_micro_fill,
 		"eye_sockets": eye_sockets,
 		"eye_materials": eye_materials,
 		"wearable_fitter": wearable_fitter,
@@ -2290,7 +2301,7 @@ static func _resolve_atlas_page_textures_static(
 	if emb_cov_emi == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null):
 		sib_cov_emi = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache)
 
-	var final_albedo: Texture2D = emb_albedo if emb_albedo != null else sib_albedo
+	var final_albedo: Texture2D = _ensure_albedo_mipmaps_static(emb_albedo if emb_albedo != null else sib_albedo)
 	var final_mat_rg8: Texture2D = emb_mat_rg8 if emb_mat_rg8 != null else sib_mat_rg8
 	var final_ao4: Texture2D = emb_ao4 if emb_ao4 != null else sib_ao4
 	var final_cov_emi: Texture2D = emb_cov_emi if emb_cov_emi != null else sib_cov_emi
@@ -2368,6 +2379,28 @@ func _find_sibling_atlas_png(
 	return _find_sibling_atlas_png_static(glb_dir, stems, page_key, channel_suffix, _asset_reader, _sibling_texture_cache)
 
 
+static func _ensure_albedo_mipmaps_static(tex: Texture2D) -> Texture2D:
+	if tex == null or not (tex is ImageTexture):
+		return tex
+	var itex: ImageTexture = tex as ImageTexture
+	var img: Image = itex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	if img.has_mipmaps() or img.get_width() < 2 or img.get_height() < 2:
+		return tex
+	var mip_img: Image = img.duplicate() as Image
+	if mip_img == null:
+		return tex
+	# PEEPER P0.2: Native C++ Image.generate_mipmaps() on albedo_ao ONLY (zero GDScript pixel loops!).
+	if mip_img.generate_mipmaps() != OK:
+		return tex
+	var out_tex: ImageTexture = ImageTexture.create_from_image(mip_img)
+	if out_tex == null:
+		return tex
+	out_tex.resource_name = itex.resource_name
+	return out_tex
+
+
 static func _find_sibling_atlas_png_static(
 	glb_dir: String,
 	stems: Array[String],
@@ -2378,22 +2411,24 @@ static func _find_sibling_atlas_png_static(
 ) -> ImageTexture:
 	if glb_dir.is_empty() or page_key.is_empty():
 		return null
+	var want_mips: bool = (channel_suffix == "albedo_ao")
 	for stem: String in stems:
 		var cand: String = glb_dir.path_join("%s_%s_%s.png" % [stem, page_key, channel_suffix])
-		var loaded: ImageTexture = _load_lossless_png_texture_static(cand, asset_reader, sibling_cache)
+		var loaded: ImageTexture = _load_lossless_png_texture_static(cand, asset_reader, sibling_cache, want_mips)
 		if loaded != null:
 			return loaded
 	return null
 
 
-func _load_lossless_png_texture(path: String) -> ImageTexture:
-	return _load_lossless_png_texture_static(path, _asset_reader, _sibling_texture_cache)
+func _load_lossless_png_texture(path: String, generate_mips: bool = false) -> ImageTexture:
+	return _load_lossless_png_texture_static(path, _asset_reader, _sibling_texture_cache, generate_mips)
 
 
 static func _load_lossless_png_texture_static(
 	path: String,
 	asset_reader: SeedAssetReader,
-	sibling_cache: Dictionary
+	sibling_cache: Dictionary,
+	generate_mips: bool = false
 ) -> ImageTexture:
 	if path.is_empty():
 		return null
@@ -2416,6 +2451,9 @@ static func _load_lossless_png_texture_static(
 		return null
 	if img.get_format() != Image.FORMAT_RGBA8:
 		img.convert(Image.FORMAT_RGBA8)
+	# PEEPER P0.2: Native C++ mipmaps ONLY for albedo_ao; mat_rg8_ba / ao4 / coverage_emissive stay un-mipped bit-exact!
+	if generate_mips and img.get_width() >= 2 and img.get_height() >= 2:
+		img.generate_mipmaps()
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	if tex != null:
 		tex.resource_name = path.get_file().get_basename()
@@ -2997,6 +3035,10 @@ func _build_or_get_atlas_shader_material(
 		template_sm.set_shader_parameter("default_roughness", 0.84)
 		template_sm.set_shader_parameter("default_metallic", 0.0)
 		template_sm.set_shader_parameter("albedo_tint", tint)
+		template_sm.set_shader_parameter(
+			"wood_gloss_preserve_below",
+			float(SeedWorldgenConfig.get_value("lighting_peeper", "wood_gloss_preserve_below", 0.42))
+		)
 		template_sm.set_meta("atlas_page_key", page_key)
 		template_sm.set_meta("render_pass", pass_mode)
 		template_sm.set_meta("render_bucket", bucket)
@@ -3968,7 +4010,8 @@ func register_building_door_portals(
 	extra: Dictionary = {}
 ) -> Array[Dictionary]:
 	var registered: Array[Dictionary] = []
-	if cell_manager == null or not cell_manager.has_method("register_door_portal"):
+	var is_known_manager: bool = (cell_manager is SeedInteriorCellManager)
+	if cell_manager == null or (not is_known_manager and not cell_manager.has_method("register_door_portal")):
 		return registered
 	var portals_raw: Variant = hydrated_result.get("door_portals", [])
 	if not (portals_raw is Array):
@@ -5450,3 +5493,103 @@ func get_hydration_telemetry() -> Dictionary:
 	stats["evictions"] = _evictions
 	stats["config"] = _hydration_cfg.duplicate()
 	return stats
+
+
+## PEEPER P1.3: Opt-in figure-ground silhouette rim for actors/creatures (zero-cost no-op on architecture).
+static func _apply_actor_figure_ground_rim(visual_node: Node3D, opts: Dictionary = {}) -> int:
+	if visual_node == null or not is_instance_valid(visual_node):
+		return 0
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var is_indoors: bool = bool(opts.get("is_indoors", false))
+	var is_night: bool = bool(opts.get("is_night", false))
+	var default_rim: float = float(peeper.get("actor_rim_strength_indoor_night", 0.38)) if (is_indoors or is_night) else float(peeper.get("actor_rim_strength_outdoor", 0.24))
+	var rim_s: float = clampf(float(opts.get("actor_rim_strength", default_rim)), 0.0, 1.0)
+	var rim_t: float = clampf(float(opts.get("actor_rim_tint", peeper.get("actor_rim_tint", 0.65))), 0.0, 1.0)
+	var default_col: Color = Color(0.82, 0.90, 1.0, 1.0) if is_indoors else (
+		Color(1.0, 0.84, 0.62, 1.0) if is_night else Color(0.86, 0.92, 1.0, 1.0)
+	)
+	var rim_col: Color = opts.get("actor_rim_color", default_col) as Color if (opts.get("actor_rim_color", null) is Color) else default_col
+	var updated: int = 0
+	var stack: Array[Node] = [visual_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			mi.set_instance_shader_parameter("actor_rim_strength", rim_s)
+			mi.set_instance_shader_parameter("actor_rim_tint", rim_t)
+			mi.set_instance_shader_parameter("actor_rim_color", rim_col)
+			updated += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return updated
+
+
+static func _get_actor_foot_contact_texture() -> Texture2D:
+	if _actor_foot_contact_tex != null:
+		return _actor_foot_contact_tex
+	var grad := Gradient.new()
+	grad.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.05, 0.04, 0.03, 1.0),
+		Color(0.05, 0.04, 0.03, 0.55),
+		Color(0.05, 0.04, 0.03, 0.0),
+	])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.fill = GradientTexture2D.FILL_RADIAL
+	gtex.fill_from = Vector2(0.5, 0.5)
+	gtex.fill_to = Vector2(0.5, 0.0)
+	gtex.width = 32
+	gtex.height = 32
+	_actor_foot_contact_tex = gtex
+	return _actor_foot_contact_tex
+
+
+static func _attach_actor_foot_contact_decal(asset_root: Node3D, bounds: AABB, opts: Dictionary = {}) -> Decal:
+	if asset_root == null or not is_instance_valid(asset_root):
+		return null
+	var span: float = clampf(maxf(bounds.size.x, bounds.size.z) * 1.05, 0.55, 2.2)
+	var decal := Decal.new()
+	decal.name = "ActorFootContactDecal"
+	decal.position = Vector3(0.0, 0.04, 0.0)
+	decal.size = Vector3(span, 0.45, span)
+	decal.texture_albedo = _get_actor_foot_contact_texture()
+	decal.modulate = Color(1.0, 1.0, 1.0, clampf(float(opts.get("foot_contact_opacity", 0.46)), 0.0, 1.0))
+	decal.cull_mask = 1 << 14
+	decal.normal_fade = 0.45
+	decal.upper_fade = 0.65
+	decal.lower_fade = 0.65
+	decal.distance_fade_enabled = true
+	decal.distance_fade_begin = 28.0
+	decal.distance_fade_length = 14.0
+	asset_root.add_child(decal)
+	return decal
+
+
+## PEEPER P1.3: Attaches a non-shadowing, zero-volumetric-fog hero micro-fill OmniLight3D.
+static func attach_hero_micro_fill(actor_root: Node3D, opts: Dictionary = {}) -> OmniLight3D:
+	if actor_root == null or not is_instance_valid(actor_root):
+		return null
+	var existing: OmniLight3D = actor_root.get_node_or_null("HeroMicroFillLight") as OmniLight3D
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var dark_or_indoor: bool = bool(opts.get("is_indoors", false)) or bool(opts.get("is_night", false))
+	var fill_energy: float = float(opts.get(
+		"hero_micro_fill_energy",
+		float(peeper.get("hero_micro_fill_energy_night_indoor", 0.42)) if dark_or_indoor else 0.0
+	))
+	var fill_range: float = float(opts.get("hero_micro_fill_range_m", peeper.get("hero_micro_fill_range_m", 2.6)))
+	var light: OmniLight3D = existing if existing != null else OmniLight3D.new()
+	light.name = "HeroMicroFillLight"
+	light.position = Vector3(0.0, 1.35, 0.35)
+	light.light_color = Color(0.96, 0.94, 0.90, 1.0)
+	light.light_energy = maxf(fill_energy, 0.0)
+	light.omni_range = clampf(fill_range, 0.5, 6.0)
+	light.omni_attenuation = 2.0
+	light.shadow_enabled = false
+	light.light_volumetric_fog_energy = 0.0
+	light.light_bake_mode = Light3D.BAKE_DISABLED
+	light.visible = light.light_energy > 0.005
+	if existing == null:
+		actor_root.add_child(light)
+	return light

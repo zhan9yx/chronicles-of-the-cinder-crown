@@ -209,6 +209,7 @@ var _owners: Dictionary = {}
 var _sockets: Dictionary = {}
 var _cells: Dictionary = {}
 var _omnis: Array[OmniLight3D] = []
+var _fog_volumes: Array[FogVolume] = []
 var _lenses: MultiMeshInstance3D
 var _halos: MultiMeshInstance3D
 var _materials: Dictionary = {}
@@ -620,6 +621,9 @@ func update_viewer(
 		_policy = TIER_POLICY[_tier]
 		while _omnis.size() > int(_policy["omni_cap"]):
 			_omnis.pop_back().free()
+		var fv_cap: int = _fog_volume_cap_for_tier(_tier)
+		while _fog_volumes.size() > fv_cap:
+			_fog_volumes.pop_back().free()
 		if int(_policy["shadow_cap"]) == 0:
 			_shadow_keys.clear()
 	if power_changed or emissive_changed or condition_changed:
@@ -746,6 +750,14 @@ func _refresh(viewer: Vector3) -> void:
 	_purge_stale_owners()
 	_active.clear()
 	var omni_count := 0
+	var fog_vol_count := 0
+	var fog_vol_cap := _fog_volume_cap_for_tier(_tier)
+	var peeper := SeedWorldgenConfig.get_section("lighting_peeper")
+	var ext_shadow_bias: float = float(peeper.get("exterior_fixture_shadow_bias", 0.035))
+	var ext_shadow_normal_bias: float = float(peeper.get("exterior_fixture_shadow_normal_bias", 0.75))
+	var ext_shadow_blur: float = float(peeper.get("exterior_fixture_shadow_blur", 0.75))
+	var wet_01: float = clampf(float(_weather_context.get("wetness_01", _weather_context.get("wetness", 0.0))), 0.0, 1.0)
+	var rain_01: float = clampf(float(_weather_context.get("rain_intensity_01", _weather_context.get("rain_intensity", 0.0))), 0.0, 1.0)
 	var next_shadow_keys: Dictionary = {}
 	if _fixture_power > 0.0 and not _sockets.is_empty():
 		var visual_distance: float = _policy["visual_distance"]
@@ -810,9 +822,9 @@ func _refresh(viewer: Vector3) -> void:
 				light.light_volumetric_fog_energy = _volumetric_fog_energy
 				light.shadow_enabled = casts_shadow
 				light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-				light.shadow_bias = 0.06
-				light.shadow_normal_bias = 1.2
-				light.shadow_blur = 1.15
+				light.shadow_bias = ext_shadow_bias
+				light.shadow_normal_bias = ext_shadow_normal_bias
+				light.shadow_blur = ext_shadow_blur
 				light.distance_fade_enabled = true
 				light.distance_fade_begin = omni_distance * 0.72
 				light.distance_fade_shadow = maxf(2.0, shadow_distance * 0.85)
@@ -825,6 +837,28 @@ func _refresh(viewer: Vector3) -> void:
 				light.set_meta("fixture_owner_id", int(rec.get("owner_instance_id", 0)))
 				light.show()
 				omni_count += 1
+				# PEEPER P0.4/P2.1: Pooled hero streetlamp/harbor ellipsoid FogVolume around primary fixtures
+				var is_hero_fog_candidate: bool = (
+					fog_vol_cap > 0
+					and fog_vol_count < fog_vol_cap
+					and _volumetric_fog_energy > 0.01
+					and (casts_shadow or role == "primary_street")
+				)
+				if is_hero_fog_candidate:
+					var fv := _ensure_fog_volume(fog_vol_count)
+					var kind_str: String = str(rec.get("kind", "fixture"))
+					var pool_radius_m: float = 7.0 if kind_str == "harbor_beacon" else clampf(float(rec["radius"]) * 0.55, 4.5, 6.5)
+					fv.global_position = world_transform.origin
+					fv.size = Vector3(pool_radius_m * 2.0, pool_radius_m * 1.55, pool_radius_m * 2.0)
+					var fm: FogMaterial = fv.material as FogMaterial
+					if fm != null:
+						var wet_haze: float = clampf(maxf(rain_01, wet_01 * 0.85), 0.0, 1.0)
+						fm.density = lerpf(0.012, 0.028, wet_haze) * _fixture_power
+						fm.albedo = Color(0.96, 0.86, 0.70, 1.0).lerp(tint, 0.35)
+						fm.edge_fade = 0.65
+					fv.set_meta("fixture_socket_key", rec["key"])
+					fv.show()
+					fog_vol_count += 1
 
 			_active.append({
 				"entry_id": rec["entry_id"],
@@ -851,6 +885,12 @@ func _refresh(viewer: Vector3) -> void:
 		_omnis[index].light_volumetric_fog_energy = 0.0
 		_omnis[index].set_meta("fixture_socket_key", "")
 		_omnis[index].set_meta("fixture_hierarchy_role", "")
+	for fidx in range(fog_vol_count, _fog_volumes.size()):
+		_fog_volumes[fidx].hide()
+		var fmat: FogMaterial = _fog_volumes[fidx].material as FogMaterial
+		if fmat != null:
+			fmat.density = 0.0
+		_fog_volumes[fidx].set_meta("fixture_socket_key", "")
 	if _lenses != null:
 		_lenses.multimesh.visible_instance_count = _active.size()
 		_halos.multimesh.visible_instance_count = _active.size()
@@ -878,15 +918,50 @@ func _nearby_sockets(viewer: Vector3, distance_m: float) -> Array[Dictionary]:
 	return candidates
 
 
+func _fog_volume_cap_for_tier(tier_name: String) -> int:
+	var peeper := SeedWorldgenConfig.get_section("lighting_peeper")
+	var ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
+	var ov: Dictionary = ov_map.get(tier_name, {}) as Dictionary if (ov_map.get(tier_name, null) is Dictionary) else {}
+	if not bool(ov.get("volumetric_fog_enabled", tier_name != "Low")):
+		return 0
+	match tier_name:
+		"Ultra":
+			return 4
+		"High":
+			return 3
+		"Medium":
+			return 2
+		_:
+			return 0
+
+
+func _ensure_fog_volume(index: int) -> FogVolume:
+	if index == _fog_volumes.size():
+		var fv := FogVolume.new()
+		fv.name = "HeroFixtureFogVolume_%02d" % index
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		fv.size = Vector3(11.0, 8.5, 11.0)
+		var fm := FogMaterial.new()
+		fm.density = 0.0
+		fm.albedo = Color(0.96, 0.86, 0.70, 1.0)
+		fm.edge_fade = 0.65
+		fv.material = fm
+		fv.hide()
+		add_child(fv)
+		_fog_volumes.append(fv)
+	return _fog_volumes[index]
+
+
 func _ensure_omni(index: int) -> OmniLight3D:
 	if index == _omnis.size():
+		var peeper := SeedWorldgenConfig.get_section("lighting_peeper")
 		var light := OmniLight3D.new()
 		light.name = "FixtureLight_%02d" % index
 		light.shadow_enabled = false
 		light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-		light.shadow_bias = 0.06
-		light.shadow_normal_bias = 1.2
-		light.shadow_blur = 1.15
+		light.shadow_bias = float(peeper.get("exterior_fixture_shadow_bias", 0.035))
+		light.shadow_normal_bias = float(peeper.get("exterior_fixture_shadow_normal_bias", 0.75))
+		light.shadow_blur = float(peeper.get("exterior_fixture_shadow_blur", 0.75))
 		light.light_bake_mode = Light3D.BAKE_DISABLED
 		light.light_volumetric_fog_energy = _volumetric_fog_energy
 		light.light_specular = 0.40
@@ -1107,12 +1182,17 @@ func audit_fixture_bindings() -> Dictionary:
 	if not shadow_budget_ok:
 		violations.append("shadow_budget_exceeded:%d>%d" % [active_shadow, shadow_cap])
 
+	var active_fog_vols := 0
+	for fv: FogVolume in _fog_volumes:
+		if fv != null and is_instance_valid(fv) and fv.visible:
+			active_fog_vols += 1
 	return {
 		"ok": duplicate_shadow_lights == 0 and unmatched_fixtures == 0 and orphan_lights == 0 and shadow_budget_ok,
 		"quality_tier": _tier,
 		"registered_sockets": _sockets.size(),
 		"active_omni_lights": active_omni,
 		"active_shadow_lights": active_shadow,
+		"active_fog_volumes": active_fog_vols,
 		"shadow_cap": shadow_cap,
 		"shadow_budget_respected": shadow_budget_ok,
 		"duplicate_shadow_lights": duplicate_shadow_lights,
@@ -1132,6 +1212,12 @@ func shutdown() -> Dictionary:
 				light.get_parent().remove_child(light)
 			light.free()
 	_omnis.clear()
+	for fv: FogVolume in _fog_volumes:
+		if fv != null and is_instance_valid(fv):
+			if fv.get_parent() != null:
+				fv.get_parent().remove_child(fv)
+			fv.free()
+	_fog_volumes.clear()
 	if _lenses != null and is_instance_valid(_lenses):
 		if _lenses.get_parent() != null:
 			_lenses.get_parent().remove_child(_lenses)
@@ -1176,6 +1262,10 @@ func get_stats() -> Dictionary:
 			active_omni += 1
 			if light.shadow_enabled:
 				active_shadow += 1
+	var active_fog_vols := 0
+	for fv: FogVolume in _fog_volumes:
+		if fv != null and is_instance_valid(fv) and fv.visible:
+			active_fog_vols += 1
 	return {
 		"phase": Solar.fixture_phase(_solar_elevation_deg),
 		"condition_id": _condition_id,
@@ -1203,6 +1293,8 @@ func get_stats() -> Dictionary:
 		"active_halos": _active.size(),
 		"omni_pool_size": _omnis.size(),
 		"omni_cap": _policy["omni_cap"],
+		"active_fog_volumes": active_fog_vols,
+		"fog_volume_pool_size": _fog_volumes.size(),
 		"visual_cap": _policy["visual_cap"],
 		"selection_updates": _selection_updates,
 		"active_fixtures": _active.duplicate(true),
