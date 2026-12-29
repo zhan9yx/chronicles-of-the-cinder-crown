@@ -40,13 +40,23 @@
         "arcade_pavilion": "c9_cap_dc_vaulted_grain_arcade",
         "gatehouse": "c5_civ_twin_turret_portcullis_gatehouse"
       },
+      "rowVarietyPool": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c5_prem_golden_crust_brick_oven_bakery",
+        "c8_shop_brocade_tailor_atelier",
+        "c8_shop_hundred_herb_apothecary",
+        "c5_prem_antiquarian_vellum_bookshop",
+        "c1_prem_canal_hearth_two_story_tavern",
+        "c3_gh_bld_coral_arcade_customs_house"
+      ],
       "walls": {
         "wall_segment": "sw_conn_village_low_dry_stone_wall",
-        "colonnade_segment": "sw_conn_highcity_colonnade_link",
+        "colonnade_segment": "sw_conn_village_low_dry_stone_wall",
         "party_wall": "sw_conn_courtyard_gate_iron_arch",
         "courtyard_gate": "sw_conn_courtyard_gate_iron_arch",
-        "shop_connector": "sw_conn_highcity_colonnade_link",
-        "fort_curtain": "sw_conn_highcity_colonnade_link"
+        "shop_connector": "sw_conn_village_low_dry_stone_wall",
+        "fort_curtain": "sw_conn_village_low_dry_stone_wall"
       },
       "props": {
         "balustrade": "mc_urb_canal_balustrade_4m",
@@ -56,7 +66,9 @@
         "courtyard_statue": "mc_civ_statue_harbor_navigator",
         "tree": "c1_flora_summer_canopy_white_oak",
         "tree_alt": "eco_can_orchard_apple_tree_gnarled",
+        "tree_c": "c10_bir_tiered_canopy_ancient_oak",
         "tree_collar": "u_sec_treepit_raised_granite_collar",
+        "garden_bed": "c9_exh_stepped_bloom_planter",
         "bench": "c9_exh_wrought_seaview_bench",
         "bench_alt": "c10_urb_stoneslab_alley_bench",
         "streetlamp": "mc_lit_arched_boulevard_streetlamp",
@@ -82,32 +94,52 @@
         "manor": "c3_ca_bld_stepped_gable_assay_guildhall",
         "shop_a": "c6_homeland_dwarf_copperfurnace_smithy",
         "shop_b": "c8_shop_irongrate_exchange_house",
-        "shop_c": "c8_shop_heavy_armor_fitting_hall",
+        "shop_c": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
         "shop_d": "c9_blp_reopened_hearth_smithy",
         "tavern": "c9_cap_iv_stone_vault_alehall",
         "guild_wing": "c7_homeb_duergar_quench_hammer_forge",
-        "keep_barracks": "c7_town_quarry_t2",
+        "keep_barracks": "c7_homeb_duergar_blackstone_kiln",
         "watchtower": "c7_town_defense_beacontower_t2",
         "arcade_pavilion": "c3_ca_bld_geothermal_malt_brewhouse",
         "gatehouse": "c5_civ_twin_turret_portcullis_gatehouse"
       },
+      "rowVarietyPool": [
+        "c6_homeland_dwarf_greystone_house",
+        "c1_rural_copperanvil_kiln_t_stonehouse",
+        "c3_ca_bld_stepped_gable_assay_guildhall",
+        "c6_homeland_dwarf_copperfurnace_smithy",
+        "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+        "c7_homeb_duergar_quench_hammer_forge",
+        "c7_homeb_duergar_blackstone_kiln",
+        "c7_homeb_duergar_rail_ore_depot",
+        "c3_ca_bld_geothermal_malt_brewhouse",
+        "c9_cap_iv_stone_vault_alehall",
+        "c9_cap_iv_veinsilver_assay_vault",
+        "c1_lab_obsidian_geothermal_forge_hut",
+        "c6_guild_blacksmith_forge_yard",
+        "c1_prem_copperanvil_blast_smithy_workshop"
+      ],
       "walls": {
         "wall_segment": "sw_conn_village_low_dry_stone_wall",
-        "colonnade_segment": "sw_conn_highcity_colonnade_link",
+        "colonnade_segment": "sw_conn_village_low_dry_stone_wall",
         "party_wall": "sw_conn_courtyard_gate_iron_arch",
         "courtyard_gate": "sw_conn_courtyard_gate_iron_arch",
-        "shop_connector": "sw_conn_highcity_colonnade_link",
-        "fort_curtain": "sw_conn_alley_arch_bridge_single"
+        "shop_connector": "sw_conn_village_low_dry_stone_wall",
+        "fort_curtain": "sw_conn_village_low_dry_stone_wall"
       },
       "props": {
         "balustrade": "mc_urb_canal_balustrade_4m",
         "hedge_planter": "u_sec_planter_low_ashlar_hedgebox",
-        "step_planter": "c10_urb_stone_step_planter_pair",
+        "step_planter": "c11_mch_veinsilver_assay_crucible",
         "courtyard_fountain": "mc_civ_statue_guild_smith_plinth",
         "courtyard_statue": "mc_civ_statue_guild_smith_plinth",
         "tree": "eco_can_scots_pine_windswept_crown",
         "tree_alt": "c10_alp_cliff_welcome_pine",
+        "tree_c": "eco_can_scots_pine_windswept_crown",
         "tree_collar": "u_sec_treepit_iron_grille_square",
+        "garden_bed": "c11_mch_twin_gear_bellows_forge",
+        "yard_machinery_a": "c11_mch_water_drop_forge_hammer",
+        "yard_machinery_b": "c4_ca_furn_double_horn_mithril_anvil_station",
         "bench": "c10_urb_stoneslab_alley_bench",
         "bench_alt": "c3_it_furn_ironbound_pine_feast_bench_table",
         "streetlamp": "c10_urb_twinarm_iron_lamppost",
@@ -129,26 +161,40 @@
       "citadelFacadeBindingLayer": 7,
       "structures": {
         "rowhouse": "c1_prem_sunmeadow_walled_courtyard_cottage",
-        "rowhouse_alt": "c7_town_housing_rowhouse_t2",
+        "rowhouse_alt": "c9_cap_dc_vaulted_grain_arcade",
         "manor": "c3_ms_bld_griffin_chancery_manor",
         "shop_a": "c4_ms_prem_sunwheat_bakery_teahouse",
-        "shop_b": "c8_shop_brocade_tailor_atelier",
+        "shop_b": "c8_str_spice_driedfruit_arcade",
         "shop_c": "c1_prem_astral_vellum_scriptorium_shop",
         "shop_d": "c8_shop_chord_lute_atelier",
-        "tavern": "c7_town_tavern_t3",
+        "tavern": "c9_blp_wheatsheaf_festive_hall",
         "guild_wing": "c3_ms_bld_abbey_meadery_cloister",
-        "keep_barracks": "c7_town_lord_manor_t2",
-        "watchtower": "c9_blp_renewed_stone_watchtower",
-        "arcade_pavilion": "c9_cap_dc_vaulted_grain_arcade",
+        "keep_barracks": "c5_civ_vaulted_colonnade_arcade_market",
+        "watchtower": "c9_blp_garland_ribbon_belltower",
+        "arcade_pavilion": "c9_fpt_skylit_market_arcade",
         "gatehouse": "c5_civ_twin_turret_portcullis_gatehouse"
       },
+      "rowVarietyPool": [
+        "c1_prem_sunmeadow_walled_courtyard_cottage",
+        "c4_ms_prem_sunwheat_bakery_teahouse",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c3_ms_bld_abbey_meadery_cloister",
+        "c9_cap_dc_vaulted_grain_arcade",
+        "c8_str_spice_driedfruit_arcade",
+        "c9_blp_wheatsheaf_festive_hall",
+        "c5_prem_golden_crust_brick_oven_bakery",
+        "c8_shop_redbrick_hearth_bakery",
+        "c1_prem_astral_vellum_scriptorium_shop",
+        "c8_shop_chord_lute_atelier",
+        "c9_blp_brickoven_bakery_branch"
+      ],
       "walls": {
         "wall_segment": "sw_conn_village_low_dry_stone_wall",
-        "colonnade_segment": "sw_conn_highcity_colonnade_link",
+        "colonnade_segment": "sw_conn_village_low_dry_stone_wall",
         "party_wall": "sw_conn_courtyard_gate_iron_arch",
         "courtyard_gate": "sw_conn_courtyard_gate_iron_arch",
-        "shop_connector": "sw_conn_highcity_colonnade_link",
-        "fort_curtain": "sw_conn_highcity_colonnade_link"
+        "shop_connector": "sw_conn_village_low_dry_stone_wall",
+        "fort_curtain": "sw_conn_village_low_dry_stone_wall"
       },
       "props": {
         "balustrade": "mc_urb_canal_balustrade_4m",
@@ -158,7 +204,9 @@
         "courtyard_statue": "mc_civ_statue_founder_equestrian",
         "tree": "c1_flora_summer_canopy_white_oak",
         "tree_alt": "c10_bir_tiered_canopy_ancient_oak",
+        "tree_c": "c10_bir_verdant_tulip_poplar",
         "tree_collar": "u_sec_treepit_raised_granite_collar",
+        "garden_bed": "c9_exh_stepped_bloom_planter",
         "bench": "mc_civ_curved_plaza_bench_pair",
         "bench_alt": "c9_exh_wrought_seaview_bench",
         "streetlamp": "mc_lit_arched_boulevard_streetlamp",
@@ -193,13 +241,29 @@
         "arcade_pavilion": "c9_blp_glasshouse_tea_parlor",
         "gatehouse": "c5_civ_twin_turret_portcullis_gatehouse"
       },
+      "rowVarietyPool": [
+        "c6_homeland_elf_bough_cottage",
+        "c1_rural_emeraldbough_apiary_curved_lodge",
+        "c3_eb_bld_canopy_herb_tea_house",
+        "c4_eb_prem_moonpetal_perfumery_boutique",
+        "c4_eb_bld_silverloom_brocade_atelier",
+        "c1_prem_emeraldbough_silk_florist_pavilion",
+        "c5_prem_sunlit_bay_florist_conservatory",
+        "c9_blp_glasshouse_tea_parlor",
+        "c9_blp_whitebirch_spring_villa",
+        "c6_homeland_elf_root_teapost",
+        "c9_fpt_glass_alchemy_orangery",
+        "c9_cap_wb_lattice_flora_conservatory",
+        "c1_civic_emeraldbough_conservatory_herbarium",
+        "c5_rur_beekeeper_lavender_apiary_cottage"
+      ],
       "walls": {
         "wall_segment": "sw_conn_village_low_dry_stone_wall",
-        "colonnade_segment": "sw_conn_highcity_colonnade_link",
+        "colonnade_segment": "sw_conn_village_wattle_gate_connector",
         "party_wall": "sw_conn_village_wattle_gate_connector",
         "courtyard_gate": "sw_conn_village_wattle_gate_connector",
-        "shop_connector": "sw_conn_highcity_colonnade_link",
-        "fort_curtain": "sw_conn_highcity_colonnade_link"
+        "shop_connector": "sw_conn_village_wattle_gate_connector",
+        "fort_curtain": "sw_conn_village_low_dry_stone_wall"
       },
       "props": {
         "balustrade": "mc_urb_canal_balustrade_4m",
@@ -208,8 +272,13 @@
         "courtyard_fountain": "c10_urb_octagonal_water_basin",
         "courtyard_statue": "c9_exh_stepped_bloom_planter",
         "tree": "c10_bir_buttress_giant_whitebirch",
-        "tree_alt": "c10_bir_verdant_tulip_poplar",
+        "tree_alt": "c10_bir_tiered_canopy_ancient_oak",
+        "tree_c": "c10_bir_verdant_tulip_poplar",
+        "tree_d": "c10_bir_twin_trunk_silverbirch",
         "tree_collar": "u_sec_treepit_raised_granite_collar",
+        "garden_bed": "c10_frm_herb_stonegrid_bed",
+        "trellis_canopy": "c10_urb_bamboo_shade_canopy",
+        "bloom_shrub": "c10_bir_hydrangea_bloom_shrub",
         "bench": "c10_rdw_shaded_traveler_bench",
         "bench_alt": "c9_exh_wrought_seaview_bench",
         "streetlamp": "c10_rdw_night_guide_stone_lantern",
@@ -244,13 +313,28 @@
         "arcade_pavilion": "c6_guild_mercenary_drill_hall",
         "gatehouse": "c5_civ_twin_turret_portcullis_gatehouse"
       },
+      "rowVarietyPool": [
+        "c1_rural_ironthorn_larch_snowroof_cabin",
+        "c6_guild_frontier_camp_cabin",
+        "c3_it_bld_smoked_larch_pelt_storehouse",
+        "c4_it_bld_timber_hotspring_bath_barracks",
+        "c9_cap_fg_thickwall_supply_armory",
+        "c1_prem_ironthorn_fur_armory_trading_hall",
+        "c8_shop_hunter_taxidermy_lodge",
+        "c8_shop_heavy_armor_fitting_hall",
+        "c9_blp_huntgear_tannery_branch",
+        "c6_guild_mercenary_drill_hall",
+        "c6_guild_tannery_drying_shed",
+        "c9_blp_reopened_hearth_smithy",
+        "c9_blp_highland_hearth_manor"
+      ],
       "walls": {
         "wall_segment": "sw_conn_village_low_dry_stone_wall",
-        "colonnade_segment": "sw_conn_highcity_colonnade_link",
+        "colonnade_segment": "sw_conn_village_low_dry_stone_wall",
         "party_wall": "sw_conn_courtyard_gate_iron_arch",
         "courtyard_gate": "sw_conn_courtyard_gate_iron_arch",
-        "shop_connector": "sw_conn_highcity_colonnade_link",
-        "fort_curtain": "sw_conn_alley_arch_bridge_single"
+        "shop_connector": "sw_conn_village_low_dry_stone_wall",
+        "fort_curtain": "sw_conn_village_low_dry_stone_wall"
       },
       "props": {
         "balustrade": "mc_urb_canal_balustrade_4m",
@@ -259,13 +343,16 @@
         "courtyard_fountain": "c8_str_stepped_stone_well",
         "courtyard_statue": "mc_civ_statue_founder_equestrian",
         "tree": "c10_alp_rime_silver_spruce",
-        "tree_alt": "c10_alp_snowcap_ironthorn_cypress",
+        "tree_alt": "c10_alp_heavy_snow_tower_fir",
+        "tree_c": "c10_alp_snowcap_ironthorn_cypress",
+        "tree_d": "c1_flora_winter_snowladen_larch",
         "tree_collar": "u_sec_treepit_raised_granite_collar",
+        "garden_bed": "c10_alp_snow_redberry_shrub",
         "bench": "c10_urb_stoneslab_alley_bench",
         "bench_alt": "c3_it_furn_ironbound_pine_feast_bench_table",
         "streetlamp": "c10_urb_twinarm_iron_lamppost",
         "streetlamp_alt": "mc_lit_single_arm_iron_streetlamp",
-        "brazier": "mc_lit_gatehouse_stone_fire_bowl",
+        "brazier": "mc_lit_plaza_tripod_iron_brazier",
         "market_stall": "c10_rdw_peddler_awning_pack_stall",
         "awning": "c10_urb_striped_market_awning",
         "cafe_table": "c3_it_furn_ironbound_pine_feast_bench_table",
@@ -273,7 +360,7 @@
         "barrel_cask": "c10_urb_oak_ale_cask_stack",
         "signpost": "c10_rdw_fourway_wood_signpost",
         "bollard": "u_sec_curb_bollard_iron_pair",
-        "military_prop": "c6_mnt_ironclad_supply_cart"
+        "military_prop": "c11_veh_ironthorn_heavy_caisson"
       }
     }
   },
@@ -704,34 +791,34 @@
       "category": "procedural_rural",
       "displayName": "Rural Farmstead Cluster",
       "packMode": "farmstead_l",
-      "footprintM": [26.0, 24.0],
-      "partyWallSpacingM": [1.4, 3.0],
+      "footprintM": [32.0, 28.0],
+      "partyWallSpacingM": [3.0, 4.8],
       "maxCurbSetbackM": 2.4,
       "maxYawErrorDeg": 2.0,
       "maxHeightM": 9.5,
       "enclosingPerimeter": true,
       "streetEdgeFace": "+z",
       "structures": [
-        { "slotId": "farm_cottage", "slotKey": "cottage", "role": "housing", "localPosXZ": [-5.8, -4.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_barn", "slotKey": "barn_granary", "role": "farmhouse", "localPosXZ": [6.4, -3.8], "localYawDeg": -90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_stable", "slotKey": "stable", "role": "stable", "localPosXZ": [-6.8, 5.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 }
+        { "slotId": "farm_cottage", "slotKey": "cottage", "role": "housing", "localPosXZ": [-8.2, -6.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_barn", "slotKey": "barn_granary", "role": "farmhouse", "localPosXZ": [8.4, -5.2], "localYawDeg": -90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_stable", "slotKey": "stable", "role": "stable", "localPosXZ": [-8.8, 7.6], "localYawDeg": 90.0, "elevationOffsetM": 0.0 }
       ],
       "perimeterWalls": [
-        { "slotId": "farm_gate", "slotKey": "village_gate", "role": "farm", "localPosXZ": [2.2, 10.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_fence_s1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-4.2, 10.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_fence_s2", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [8.6, 10.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_fence_e1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [12.0, 5.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_fence_w1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-12.2, -0.5], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_fence_n1", "slotKey": "stone_wall", "role": "farm", "localPosXZ": [0.4, -10.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 }
+        { "slotId": "farm_gate", "slotKey": "village_gate", "role": "farm", "localPosXZ": [2.2, 12.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_fence_s1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-4.2, 12.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_fence_s2", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [8.6, 12.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_fence_e1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [14.4, 5.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_fence_w1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-14.8, 0.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_fence_n1", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [0.4, -12.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 }
       ],
       "courtyardProps": [
-        { "slotId": "farm_well", "slotKey": "well", "propRole": "dry_fountain", "surfaceZone": "frontage", "localPosXZ": [0.4, 2.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_cart", "slotKey": "cart", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [5.8, 4.6], "localYawDeg": 24.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_haystack", "slotKey": "haystack", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [9.4, 2.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_firewood", "slotKey": "firewood", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [-1.2, -2.4], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_trough", "slotKey": "trough", "propRole": "planter", "surfaceZone": "frontage", "localPosXZ": [-2.2, 5.4], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_lantern", "slotKey": "lantern", "propRole": "streetlamp", "surfaceZone": "frontage", "localPosXZ": [-1.4, 9.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "farm_tree", "slotKey": "tree", "propRole": "tree_canopy", "surfaceZone": "greenbelt", "localPosXZ": [9.2, -9.2], "localYawDeg": 40.0, "elevationOffsetM": 0.0 }
+        { "slotId": "farm_well", "slotKey": "well", "propRole": "dry_fountain", "surfaceZone": "frontage", "localPosXZ": [0.6, 2.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_cart", "slotKey": "cart", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [6.8, 5.6], "localYawDeg": 24.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_haystack", "slotKey": "haystack", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [11.0, 2.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_firewood", "slotKey": "firewood", "propRole": "cargo_crate", "surfaceZone": "frontage", "localPosXZ": [-1.2, -3.4], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_trough", "slotKey": "trough", "propRole": "planter", "surfaceZone": "frontage", "localPosXZ": [-2.2, 6.4], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_lantern", "slotKey": "lantern", "propRole": "streetlamp", "surfaceZone": "frontage", "localPosXZ": [-1.4, 10.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "farm_tree", "slotKey": "tree", "propRole": "tree_canopy", "surfaceZone": "greenbelt", "localPosXZ": [11.2, -10.8], "localYawDeg": 40.0, "elevationOffsetM": 0.0 }
       ]
     },
     "hamlet_green_block": {
@@ -740,25 +827,25 @@
       "category": "procedural_rural",
       "displayName": "Hamlet Village Green Block",
       "packMode": "hamlet_green",
-      "footprintM": [36.0, 30.0],
-      "partyWallSpacingM": [1.2, 2.8],
+      "footprintM": [44.0, 36.0],
+      "partyWallSpacingM": [3.0, 4.6],
       "maxCurbSetbackM": 2.0,
       "maxYawErrorDeg": 2.0,
       "maxHeightM": 9.5,
       "enclosingPerimeter": true,
       "streetEdgeFace": "+z",
       "structures": [
-        { "slotId": "green_hall_n", "slotKey": "village_hall", "role": "watch", "localPosXZ": [0.0, -10.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_shop_w", "slotKey": "village_shop", "role": "trade", "localPosXZ": [-13.2, -4.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_cottage_e", "slotKey": "cottage", "role": "housing", "localPosXZ": [13.2, -4.2], "localYawDeg": -90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_cottage_sw", "slotKey": "cottage_alt", "role": "housing", "localPosXZ": [-12.6, 8.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_barn_se", "slotKey": "barn_granary", "role": "farmhouse", "localPosXZ": [12.6, 8.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 }
+        { "slotId": "green_hall_n", "slotKey": "village_hall", "role": "watch", "localPosXZ": [0.0, -13.6], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_shop_w", "slotKey": "village_shop", "role": "trade", "localPosXZ": [-16.0, -5.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_cottage_e", "slotKey": "cottage", "role": "housing", "localPosXZ": [16.0, -5.2], "localYawDeg": -90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_cottage_sw", "slotKey": "cottage_alt", "role": "housing", "localPosXZ": [-15.2, 9.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_barn_se", "slotKey": "barn_granary", "role": "farmhouse", "localPosXZ": [15.2, 9.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 }
       ],
       "perimeterWalls": [
-        { "slotId": "green_wall_nw", "slotKey": "stone_wall", "role": "farm", "localPosXZ": [-8.8, -11.4], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_wall_ne", "slotKey": "stone_wall", "role": "farm", "localPosXZ": [8.8, -11.4], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_fence_w", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-16.8, 2.2], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
-        { "slotId": "green_fence_e", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [16.8, 2.2], "localYawDeg": -90.0, "elevationOffsetM": 0.0 }
+        { "slotId": "green_fence_nw", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-9.6, -13.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_fence_ne", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [9.6, -13.8], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_fence_w", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [-19.4, 2.4], "localYawDeg": 90.0, "elevationOffsetM": 0.0 },
+        { "slotId": "green_fence_e", "slotKey": "fence_wall", "role": "farm", "localPosXZ": [19.4, 2.4], "localYawDeg": -90.0, "elevationOffsetM": 0.0 }
       ],
       "courtyardProps": [
         { "slotId": "green_well_c", "slotKey": "well", "propRole": "dry_fountain", "surfaceZone": "plaza", "localPosXZ": [0.0, 0.2], "localYawDeg": 0.0, "elevationOffsetM": 0.0 },

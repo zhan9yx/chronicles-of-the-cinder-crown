@@ -980,9 +980,9 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			var blot := _lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role)
 			blot["template_id"] = str(slot["template_id"])
 			lots.append(blot)
-		# Low stone courtyard wall returns linking the north civic row corners to the side arcades
+		# Rustic timber fence returns linking the north civic row corners to the side arcades
 		var rpal: Dictionary = get_rural_biome_palette(biome)
-		var wall_link: String = str(rpal.get("stone_wall", "sw_conn_village_low_dry_stone_wall"))
+		var wall_link: String = str(rpal.get("fence_wall", "mc_wild_split_rail_pasture_fence"))
 		lots.append(_lot(wall_link, -20.4, -30.5, -PI * 0.5, "farm"))
 		lots.append(_lot(wall_link, 20.4, -30.5, PI * 0.5, "farm"))
 

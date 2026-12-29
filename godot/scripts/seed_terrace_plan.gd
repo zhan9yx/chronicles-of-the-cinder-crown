@@ -590,8 +590,12 @@ static func _score_asset_for_role(asset_id: String, role_key: String, culture: S
 	if not declared_role.is_empty():
 		match role_key:
 			"enclosure_wall":
-				if declared_role in ["retaining_arcade", "streetwall_connector", "planter", "market_arcade"]:
-					score += 45
+				if declared_role in ["retaining_arcade", "streetwall_connector", "planter", "bollard"]:
+					score += 48
+				if low.contains("low_dry_stone_wall") or low.contains("balustrade") or low.contains("hedgebox") or low.contains("parapet") or low.contains("fence") or low.contains("stone_wall"):
+					score += 65
+				if low.contains("arcade_market") or low.contains("colonnade_link") or low.contains("shophouse") or low.contains("rowhouse") or low.contains("guardhouse") or low.contains("manor") or low.contains("tavern") or low.contains("atelier") or low.contains("villa") or low.contains("hall") or low.contains("cottage"):
+					score -= 140
 			"flanking_wing":
 				if declared_role in ["watchtower", "guild_hall", "artisan_workshop", "noble_manor", "commercial_shophouse", "residential_rowhouse", "tavern_inn", "customs_hall", "park_gazebo"]:
 					score += 42
@@ -610,6 +614,8 @@ static func _score_asset_for_role(asset_id: String, role_key: String, culture: S
 			"verge_furniture":
 				if declared_role in ["bench", "bollard", "streetlamp", "signpost", "planter", "seating", "seating_table", "market_stall"]:
 					score += 46
+	if low.contains("colonnade_link"):
+		score -= 220
 	# Apply cultural affinity bonus so each archetype picks distinct architectural vocabulary.
 	var c_toks: Array = CULTURE_AFFINITY_TOKENS.get(culture, []) as Array
 	for ctok: String in c_toks:
@@ -1188,11 +1194,17 @@ static func build_precinct_compounds(
 				return false
 			if not host_band.is_empty():
 				var hb_poly: PackedVector2Array = host_band.get("polygon", PackedVector2Array()) as PackedVector2Array
+				var active_poly: PackedVector2Array = hb_poly
 				if hb_poly.size() >= 3 and not _point_in_polygon(Vector2(wp.x, wp.z), hb_poly):
 					# Allow spillover into any valid neighboring terrace band, just never into void/water.
 					var alt_band: Dictionary = _find_band_for_point(Vector2(wp.x, wp.z), eff_y, terrace_bands)
 					if alt_band.is_empty():
 						return false
+					active_poly = alt_band.get("polygon", PackedVector2Array()) as PackedVector2Array
+				# Strictly inset inside outer terrace parapet edges so ZERO wings, walls,
+				# or retaining plinths ever sit on or overhang a cliff/parapet wall!
+				if active_poly.size() >= 3 and _point_to_polygon_edge_dist(Vector2(wp.x, wp.z), active_poly) < rad_m + 1.8:
+					return false
 			var world_pos := Vector3(wp.x, eff_y, wp.z)
 			placements.append(_make_placement(
 				asset_id,
@@ -2176,7 +2188,7 @@ static func infill(
 			var gz: float = z0 + 3.0
 			while gz <= z1 - 3.0:
 				var pt := Vector2(gx, gz)
-				if _point_in_polygon(pt, poly):
+				if _point_in_polygon(pt, poly) and _point_to_polygon_edge_dist(pt, poly) >= 2.6:
 					var gy: float = guard.sample_ground_y(gx, gz, band_y)
 					if not guard.is_in_water(gx, gz, gy, 2.0):
 						var best_d: float = 9999.0

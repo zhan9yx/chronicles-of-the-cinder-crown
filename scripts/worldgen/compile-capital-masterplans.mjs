@@ -95,16 +95,18 @@ const WATER_RECTS_BY_CITY = {
 };
 
 // Exact Greyharbor solid walkable terrace slabs matching V5CapitalMasterplanHydrator._build_district_terraces()
+// Inset >= 5.5m inside every outer crenelated parapet wall so ZERO buildings overhang or clip parapets!
 const GREYHARBOR_SOLID_SLABS = [
-  { id: 'slab_acropolis_crown', district: 'acropolis_citadel', x0: 160, x1: 476, z0: -1250, z1: -1048, y: 136, tier: 'citadel' },
-  { id: 'slab_keep_bastion', district: 'acropolis_citadel', x0: 502, x1: 622, z0: -1250, z1: -1124, y: 152, tier: 'citadel' },
-  { id: 'slab_rampart_upper', district: 'inner_rampart_crescent', x0: 94, x1: 356, z0: -1014, z1: -816, y: 78, tier: 'inner_city' },
-  { id: 'slab_guild_west', district: 'artisan_guild_terrace', x0: -181, x1: 102, z0: -802, z1: -558, y: 42, tier: 'guild' },
-  { id: 'slab_guild_east', district: 'artisan_guild_terrace', x0: 166, x1: 326, z0: -802, z1: -530, y: 36, tier: 'guild' },
-  { id: 'slab_guild_spine', district: 'artisan_guild_terrace', x0: 108, x1: 201, z0: -802, z1: -592, y: 44, tier: 'guild' },
-  { id: 'slab_lower_city_mkt', district: 'market_plaza', x0: -130, x1: 240, z0: -586, z1: -414, y: 12, tier: 'market' },
-  { id: 'slab_customs_quay', district: 'customs_quay', x0: 150, x1: 256, z0: -260, z1: -70, y: 2, tier: 'harbor' },
-  { id: 'slab_west_wharf', district: 'harbor_sea_gate', x0: -314, x1: -146, z0: -260, z1: -66, y: 2, tier: 'harbor' },
+  { id: 'slab_acropolis_crown', district: 'acropolis_citadel', x0: 162.5, x1: 473.5, z0: -1248.5, z1: -1052.5, y: 136, tier: 'citadel' },
+  { id: 'slab_high_reservoir', district: 'acropolis_citadel', x0: 298.0, x1: 390.0, z0: -1334.0, z1: -1258.0, y: 148, tier: 'citadel' },
+  { id: 'slab_keep_bastion', district: 'acropolis_citadel', x0: 504.5, x1: 619.5, z0: -1248.5, z1: -1126.5, y: 152, tier: 'citadel' },
+  { id: 'slab_rampart_upper', district: 'inner_rampart_crescent', x0: 96.5, x1: 353.5, z0: -1011.5, z1: -818.5, y: 78, tier: 'inner_city' },
+  { id: 'slab_guild_west', district: 'artisan_guild_terrace', x0: -178.5, x1: 99.5, z0: -799.5, z1: -560.5, y: 42, tier: 'guild' },
+  { id: 'slab_guild_east', district: 'artisan_guild_terrace', x0: 168.5, x1: 323.5, z0: -799.5, z1: -532.5, y: 36, tier: 'guild' },
+  { id: 'slab_guild_spine', district: 'artisan_guild_terrace', x0: 110.5, x1: 198.5, z0: -799.5, z1: -594.5, y: 44, tier: 'guild' },
+  { id: 'slab_lower_city_mkt', district: 'market_plaza', x0: -130.0, x1: 240.0, z0: -586.0, z1: -414.0, y: 12, tier: 'market' },
+  { id: 'slab_customs_quay', district: 'customs_quay', x0: 152.0, x1: 254.0, z0: -258.0, z1: -72.0, y: 2, tier: 'harbor' },
+  { id: 'slab_west_wharf', district: 'harbor_sea_gate', x0: -312.0, x1: -148.0, z0: -258.0, z1: -68.0, y: 2, tier: 'harbor' },
 ];
 
 // Protected Citadel Skyline Sightlines (Greyharbor H3/V1 -> L18/L20)
@@ -288,6 +290,13 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
 
   function computeOuterSolidSlabs() {
     const out = [];
+    let minCityElev = Infinity;
+    for (const d of mp.districts || []) {
+      const eb = d.elevationBandM || [0, 0];
+      if (eb[0] < minCityElev) minCityElev = eb[0];
+    }
+    if (!Number.isFinite(minCityElev)) minCityElev = 0;
+
     for (const d of mp.districts || []) {
       const tierBoxes = new Map();
       const addBox = (yVal, bx0, bx1, bz0, bz1) => {
@@ -306,58 +315,131 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
         if (b.district !== d.id) continue;
         if (b.role === 'grand_stair' || String(b.assetId || '').includes('stair_spine')) continue;
         const fp = b.footprintM || [4, 4, 4];
-        const hs = Math.max(fp[0], fp[1]) * 0.5 + 8.0;
+        const hs = Math.max(fp[0], fp[1]) * 0.5 + 4.0;
         addBox(b.posM[1], b.posM[0] - hs, b.posM[0] + hs, b.posM[2] - hs, b.posM[2] + hs);
       }
       for (const p of mp.props || []) {
         if (p.district !== d.id) continue;
         if (String(p.clusterId || '').startsWith('harbor_vessel_')) continue;
-        addBox(p.posM[1], p.posM[0] - 6.0, p.posM[0] + 6.0, p.posM[2] - 6.0, p.posM[2] + 6.0);
+        addBox(p.posM[1], p.posM[0] - 3.5, p.posM[0] + 3.5, p.posM[2] - 3.5, p.posM[2] + 3.5);
       }
       for (const pl of mp.plazas || []) {
         if (pl.district !== d.id) continue;
-        const ro = (pl.outerRadiusM || 14.0) + 10.0;
+        const ro = (pl.outerRadiusM || 14.0) + 6.0;
         addBox(pl.centerXYZ[1], pl.centerXYZ[0] - ro, pl.centerXYZ[0] + ro, pl.centerXYZ[2] - ro, pl.centerXYZ[2] + ro);
       }
       for (const cam of mp.masterplan_cameras || []) {
         if (cam.district !== d.id || cam.cameraMode === 'panorama') continue;
         const py = cam.pavementYM ?? d.elevationBandM[0];
-        addBox(py, cam.eyeM[0] - 8.0, cam.eyeM[0] + 8.0, cam.eyeM[2] - 8.0, cam.eyeM[2] + 8.0);
+        addBox(py, cam.eyeM[0] - 6.5, cam.eyeM[0] + 6.5, cam.eyeM[2] - 6.5, cam.eyeM[2] + 6.5);
       }
+      const db = d.boundsXZ || null;
       for (const [yk, tb] of tierBoxes.entries()) {
-        // Hydrator expands each tierBox by ±6.0m; keep compiled blocks strictly inside the
-        // rendered slab (`±4.5m`) so buildings sit solidly on the existing terrace deck
-        // right up to the parapet without expanding any slab outward!
-        const sx0 = tb.x0 - 4.5;
-        const sx1 = tb.x1 + 4.5;
-        const sz0 = tb.z0 - 4.5;
-        const sz1 = tb.z1 + 4.5;
-        if (sx1 - sx0 >= 16.0 && sz1 - sz0 >= 16.0) {
-          out.push({
-            id: `slab_${d.id}_y${Math.round(tb.y)}`,
-            district: d.id,
-            x0: sx0,
-            x1: sx1,
-            z0: sz0,
-            z1: sz1,
-            y: tb.y,
-            tier: d.archetype,
-          });
+        // Matches V5CapitalMasterplanHydrator._build_district_terraces() exact outer-capital padding
+        // (`bld +4.0, prop +3.5, slab ±3.5`, clamped to boundsXZ ± 4.0m on elevated decks) so
+        // ZERO useless 14-20m empty concrete halos remain outside outermost buildings!
+        let renderX0 = tb.x0 - 3.5;
+        let renderX1 = tb.x1 + 3.5;
+        let renderZ0 = tb.z0 - 3.5;
+        let renderZ1 = tb.z1 + 3.5;
+        if (db && db.length >= 4 && tb.y > minCityElev + 1.5) {
+          renderX0 = Math.max(renderX0, db[0] - 4.0);
+          renderZ0 = Math.max(renderZ0, db[1] - 4.0);
+          renderX1 = Math.min(renderX1, db[2] + 4.0);
+          renderZ1 = Math.min(renderZ1, db[3] + 4.0);
+          if (cityId === 'capital_morningstar_dawncrest' && d.id === 'dawncrest_chancery_promenade') {
+            if (tb.y >= 21.5) renderZ1 = Math.min(renderZ1, 882.0);
+            else if (tb.y >= 19.5) renderZ1 = Math.min(renderZ1, 903.5);
+          }
+        }
+        const inset = (tb.y > minCityElev + 1.5) ? 3.2 : 2.4;
+        out.push({
+          id: `slab_${d.id}_y${Math.round(tb.y)}`,
+          district: d.id,
+          x0: renderX0 + inset,
+          x1: renderX1 - inset,
+          z0: renderZ0 + inset,
+          z1: renderZ1 - inset,
+          renderX0,
+          renderX1,
+          renderZ0,
+          renderZ1,
+          y: tb.y,
+          tier: d.archetype,
+        });
+      }
+    }
+    // Relax inset strictly along interior edges where another same-elevation slab abuts (no parapet/cliff!),
+    // eliminating dead 8-14m cracks between neighboring same-elevation districts!
+    for (const s of out) {
+      for (const o of out) {
+        if (o === s || Math.abs(o.y - s.y) > 0.5) continue;
+        const zOverlaps = Math.min(s.renderZ1, o.renderZ1) - Math.max(s.renderZ0, o.renderZ0) > 12.0;
+        const xOverlaps = Math.min(s.renderX1, o.renderX1) - Math.max(s.renderX0, o.renderX0) > 12.0;
+        if (zOverlaps) {
+          if (o.renderX0 <= s.renderX1 + 4.0 && o.renderX1 >= s.renderX1 - 8.0) s.x1 = Math.max(s.x1, s.renderX1 - 0.5);
+          if (o.renderX1 >= s.renderX0 - 4.0 && o.renderX0 <= s.renderX0 + 8.0) s.x0 = Math.min(s.x0, s.renderX0 + 0.5);
+        }
+        if (xOverlaps) {
+          if (o.renderZ0 <= s.renderZ1 + 4.0 && o.renderZ1 >= s.renderZ1 - 8.0) s.z1 = Math.max(s.z1, s.renderZ1 - 0.5);
+          if (o.renderZ1 >= s.renderZ0 - 4.0 && o.renderZ0 <= s.renderZ0 + 8.0) s.z0 = Math.min(s.z0, s.renderZ0 + 0.5);
         }
       }
     }
-    return out;
+    // Add explicit bridge support pad on Morningstar's flat y=18 terrace linking Sunmeadow Market & Auction Promenade
+    if (cityId === 'capital_morningstar_dawncrest') {
+      out.push({
+        id: 'slab_dawncrest_central_court_y18',
+        district: 'dawncrest_auction_promenade',
+        x0: 3960.0,
+        x1: 4075.0,
+        z0: 907.5,
+        z1: 936.0,
+        renderX0: 3955.0,
+        renderX1: 4080.0,
+        renderZ0: 904.0,
+        renderZ1: 942.0,
+        y: 18.0,
+        tier: 'market',
+      });
+    }
+    return out.filter((s) => (s.x1 - s.x0) >= 12.0 && (s.z1 - s.z0) >= 12.0);
   }
 
-  let solidSlabs = (cityId === 'pilot_port_hydro_megacity')
-    ? GREYHARBOR_SOLID_SLABS.map((s) => ({ ...s }))
+  const solidSlabs = (cityId === 'pilot_port_hydro_megacity')
+    ? GREYHARBOR_SOLID_SLABS.map((s) => ({ ...s, renderX0: s.x0 - 5.5, renderX1: s.x1 + 5.5, renderZ0: s.z0 - 5.5, renderZ1: s.z1 + 5.5 }))
     : computeOuterSolidSlabs();
 
+  // Refresh outer slabs strictly clamped to boundsXZ after Pass 3 so Passes 5 & 6 fill every rendered apron!
   function refreshSolidSlabs() {
-    if (cityId !== 'pilot_port_hydro_megacity') {
-      solidSlabs.length = 0;
-      for (const s of computeOuterSolidSlabs()) solidSlabs.push(s);
+    if (cityId === 'pilot_port_hydro_megacity') return;
+    const fresh = computeOuterSolidSlabs();
+    solidSlabs.length = 0;
+    for (const s of fresh) solidSlabs.push(s);
+  }
+
+  // Reject any building intruding on or sitting flush against a higher/lower elevation retaining step!
+  function hitsElevationStep(box, y, margin = 3.8) {
+    for (const s of solidSlabs) {
+      if (Math.abs(s.y - y) < 1.5) continue;
+      // If a HIGHER terrace slab overlaps or abuts this lower-tier building box, reject!
+      if (s.y > y + 1.2) {
+        if (box.x1 + margin > s.renderX0 && box.x0 - margin < s.renderX1 &&
+            box.z1 + margin > s.renderZ0 && box.z0 - margin < s.renderZ1) {
+          return true;
+        }
+      }
     }
+    return false;
+  }
+
+  function hasNearbySameAsset(assetId, px, pz, y, radiusM = 19.0) {
+    for (const { b } of buildings) {
+      if (b.assetId !== assetId) continue;
+      if (Math.abs(b.posM[1] - y) > 6.0) continue;
+      if (Math.hypot(b.posM[0] - px, b.posM[2] - pz) < radiusM) return true;
+    }
+    return false;
   }
 
   // Helper: check if all 4 corners + center of `box` are supported by solid slabs at matching elevation
@@ -391,7 +473,7 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     return centerSlab;
   }
 
-  function hitsFlagshipCorridor(box, y, margin = 1.0) {
+  function hitsFlagshipCorridor(box, y, margin = 5.2) {
     for (const fh of flagshipHalls) {
       if (Math.abs(y - fh.pos[1]) > 4.5) continue;
       if (aabbOverlapsXZ(box, fh.box, 0) || aabbDistanceXZ(box, fh.box) < margin) return true;
@@ -403,7 +485,7 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
       const fwd = rx * fh.fx + rz * fh.fz;
       const lat = Math.abs(rx * (-fh.fz) + rz * fh.fx);
       const br = Math.hypot(box.hx, box.hz);
-      if (fwd >= -2.5 - br && fwd <= 22.0 + br && lat <= fh.portalW * 0.5 + 2.4 + br) {
+      if (fwd >= -2.5 - br && fwd <= 24.0 + br && lat <= fh.portalW * 0.5 + 3.0 + br) {
         return true;
       }
     }
@@ -503,9 +585,10 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     }
     const slab = findSupportingSlab(box, posM[1], preferredDistrict);
     if (!slab) return null;
+    if (hitsElevationStep(box, posM[1], opts.stepMargin ?? 3.8)) return null;
     if (hitsWater(box, posM[1])) return null;
     if (hitsProtectedOrInfra(box, posM[1])) return null;
-    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? 1.2)) return null;
+    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? 5.2)) return null;
     if (hitsCameras(box, true)) return null;
 
     // Against roads (must stay clear of carriageway + gutter + curb + 0.35m)
@@ -560,9 +643,10 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     const box = rotatedAabbXZ(posM, footprintM, yawDeg);
     const slab = findSupportingSlab(box, posM[1], preferredDistrict);
     if (!slab) return null;
+    if (hitsElevationStep(box, posM[1], 1.8)) return null;
     if (hitsWater(box, posM[1])) return null;
     if (hitsProtectedOrInfra(box, posM[1])) return null;
-    if (hitsFlagshipCorridor(box, posM[1], 0.85)) return null;
+    if (hitsFlagshipCorridor(box, posM[1], 2.2)) return null;
     if (hitsCameras(box, false)) return null;
 
     // Against roads (>= halfCarriage + 0.38m)
@@ -769,6 +853,18 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     return best;
   }
 
+  function minPropDistXZ(px, pz, y) {
+    let best = Infinity;
+    for (const { box } of props) {
+      if (Math.abs(y - box.y0) > 4.5) continue;
+      const cx = Math.max(box.x0, Math.min(box.x1, px));
+      const cz = Math.max(box.z0, Math.min(box.z1, pz));
+      const d = Math.hypot(px - cx, pz - cz);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
   return {
     buildings,
     props,
@@ -784,6 +880,8 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     tryAddProp,
     tryAddCoSeatedTreeAndCollar,
     minBuildingDistXZ,
+    minPropDistXZ,
+    hasNearbySameAsset,
   };
 }
 
@@ -803,11 +901,60 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
   mp.buildings = (mp.buildings || []).filter((b) => !String(b.id || '').startsWith('blk_'));
   mp.props = (mp.props || []).filter((p) => !String(p.id || '').startsWith('blk_prop_'));
 
+  // Purge ALL culturally mismatched pastel-teal turret granaries (`c7_town_granary_t3`) from Ironthorn
+  if (cityId === 'capital_ironthorn_frostgate') {
+    const rep = catalogById.get('c3_it_bld_smoked_larch_pelt_storehouse');
+    if (rep && rep.worldBakeRoute === 'world_glb') {
+      for (const b of mp.buildings) {
+        if (b.assetId === 'c7_town_granary_t3') {
+          b.assetId = rep.id;
+          b.footprintM = [round3(rep.boundsM[0]), round3(rep.boundsM[2]), round3(rep.boundsM[1])];
+        }
+      }
+    }
+  }
+
   const baseBldCount = mp.buildings.length;
   const basePropCount = mp.props.length;
 
   const idx = buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz);
   const facLayer = (tier) => (tier === 'citadel' ? palette.citadelFacadeBindingLayer : palette.facadeBindingLayer);
+
+  const varietyPool = (Array.isArray(palette.rowVarietyPool) && palette.rowVarietyPool.length >= 4)
+    ? palette.rowVarietyPool
+    : [
+        palette.structures.rowhouse,
+        palette.structures.rowhouse_alt,
+        palette.structures.manor,
+        palette.structures.shop_a,
+        palette.structures.shop_b,
+        palette.structures.shop_c,
+        palette.structures.tavern,
+        palette.structures.guild_wing,
+      ].filter(Boolean);
+
+  function pickVariedAsset(pool, seedIdx, px, pz, y, prevAid = '') {
+    const n = pool.length;
+    if (n === 0) return resolvePaletteSlot(palette, 'structure', 'rowhouse');
+    // Tier 1: distinct from prevAid AND no identical asset within 18m
+    for (let k = 0; k < n; k++) {
+      const aid = pool[(seedIdx + k) % n];
+      if (aid === prevAid) continue;
+      if (!idx.hasNearbySameAsset(aid, px, pz, y, 18.0)) return aid;
+    }
+    // Tier 2: distinct from prevAid AND no identical asset within 11m
+    for (let k = 0; k < n; k++) {
+      const aid = pool[(seedIdx + k) % n];
+      if (aid === prevAid) continue;
+      if (!idx.hasNearbySameAsset(aid, px, pz, y, 11.0)) return aid;
+    }
+    // Tier 3: strictly distinct from immediate neighbor
+    for (let k = 0; k < n; k++) {
+      const aid = pool[(seedIdx + k) % n];
+      if (aid !== prevAid) return aid;
+    }
+    return pool[seedIdx % n];
+  }
 
   const blockStats = {
     sanctuary_precinct_block: 0,
@@ -816,6 +963,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
     citadel_bailey_compound: 0,
     residential_courtyard_compound: 0,
     pocket_courtyard: 0,
+    landscaped_terrace_park: 0,
   };
 
   let blockSeq = 1;
@@ -867,11 +1015,13 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
   }
 
   // =========================================================================
-  // PASS 1: `sanctuary_precinct_block` around ALL Grand Flagship Halls &
-  //         major standalone civic/citadel monuments!
+  // PASS 1: `sanctuary_precinct_block` around ALL Grand Flagship Halls!
+  //         Strictly respects >= 5.0m flagship clearance halo AND uses low
+  //         continuous walls/hedges/trees/braziers (ZERO standalone floating white arches!).
   // =========================================================================
   const sancTmpl = templates.sanctuary_precinct_block;
-  for (const fh of idx.flagshipHalls) {
+  for (let fhi = 0; fhi < idx.flagshipHalls.length; fhi++) {
+    const fh = idx.flagshipHalls[fhi];
     const blockId = `blk_sanctuary_${fh.id}`;
     const y = fh.pos[1];
     const yaw = fh.yawDeg;
@@ -880,87 +1030,69 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
     const fl = facLayer('citadel');
     let placedParts = 0;
 
-    // 1a. Symmetrical flanking cloister wings tightly hugging both flanks (`2.4m` colonnade gap!)
-    const wingAsset = resolvePaletteSlot(palette, 'structure', 'guild_wing');
-    const wingFp = idx.footprintFor(wingAsset);
-    const wingLat = hw + wingFp[1] * 0.5 + 2.4;
+    // 1a. Symmetrical flanking cloister wings cleanly separated >= 5.4m from flagship walls!
+    let prevWing = '';
     for (const side of [-1, 1]) {
-      for (const lz of [hd * 0.22, -hd * 0.45]) {
+      for (const lz of [hd * 0.25, -hd * 0.52]) {
+        const wingAid = pickVariedAsset(varietyPool, fhi * 3 + (side < 0 ? 0 : 2) + (lz < 0 ? 1 : 0), fh.pos[0], fh.pos[2], y, prevWing);
+        const wingFp = idx.footprintFor(wingAid);
+        const wingLat = hw + wingFp[1] * 0.5 + 5.8;
         const [wx, wz] = localToWorldXZ(fh.pos[0], fh.pos[2], yaw, side * wingLat, lz);
         if (idx.tryAddBuilding({
           prefix: 'sanc_wing',
-          assetId: wingAsset,
+          assetId: wingAid,
           district: fh.district,
           lotId: `${blockId}_wing_${side < 0 ? 'w' : 'e'}`,
           posM: [wx, y, wz],
           yawDeg: yaw + (side < 0 ? 90 : -90),
           role: 'guild_hall',
           facadeBindingLayer: fl,
-          opts: { flagshipMargin: 1.5 },
+          opts: { flagshipMargin: 5.0 },
         })) {
+          prevWing = wingAid;
           placedParts++;
         }
       }
     }
 
-    // 1b. Continuous 3-sided colonnade & stone perimeter wall framing the sanctuary forecourt & rear garden
-    const colAsset = resolvePaletteSlot(palette, 'wall', 'colonnade_segment');
-    const colFp = idx.footprintFor(colAsset);
-    const wallStep = colFp[0] + 0.55;
-    const frontZ = hd + 6.5;
+    // 1b. Continuous low courtyard garden borders, balustrades, hedges & shade trees
+    //     framing the sanctuary forecourt & flanks (ZERO standalone floating white arches!)
+    const lowWallAsset = resolvePaletteSlot(palette, 'wall', 'wall_segment');
+    const lowWallFp = idx.footprintFor(lowWallAsset);
+    const wallStep = lowWallFp[0] + 0.45;
+    const frontZ = hd + 7.2;
     for (const side of [-1, 1]) {
-      for (let k = 0; k < 3; k++) {
-        const lx = side * (fh.portalW * 0.5 + 4.4 + k * wallStep);
+      for (let k = 0; k < 2; k++) {
+        const lx = side * (fh.portalW * 0.5 + 5.4 + k * wallStep);
         const [wx, wz] = localToWorldXZ(fh.pos[0], fh.pos[2], yaw, lx, frontZ);
-        if (idx.tryAddBuilding({
-          prefix: 'sanc_col',
-          assetId: colAsset,
+        if (idx.tryAddProp({
+          prefix: 'sanc_bal',
+          assetId: resolvePaletteSlot(palette, 'prop', k === 0 ? 'hedge_planter' : 'balustrade'),
           district: fh.district,
-          lotId: `${blockId}_front_col_${side < 0 ? 'w' : 'e'}_${k}`,
+          clusterId: blockId,
+          propRole: k === 0 ? 'planter' : 'bollard',
+          surfaceZone: 'plaza',
           posM: [wx, y, wz],
           yawDeg: yaw,
-          role: 'acropolis_colonnade',
-          facadeBindingLayer: fl,
-          opts: { flagshipMargin: 1.0 },
         })) {
           placedParts++;
         }
       }
-      // Side perimeter returns
-      const sideX = hw + 6.2;
-      for (const lz of [hd + 2.8, -hd - 2.8]) {
+      // Sanctuary flank shade trees + braziers cleanly clear of flagship walls
+      const sideX = hw + 4.8;
+      for (const lz of [hd * 0.65, -hd * 0.15, -hd * 0.85]) {
         const [wx, wz] = localToWorldXZ(fh.pos[0], fh.pos[2], yaw, side * sideX, lz);
-        if (idx.tryAddBuilding({
-          prefix: 'sanc_side',
-          assetId: colAsset,
+        if (idx.tryAddCoSeatedTreeAndCollar({
+          prefix: 'sanc_grove',
+          treeAssetId: resolvePaletteSlot(palette, 'prop', lz < 0 ? 'tree_alt' : 'tree'),
+          collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
           district: fh.district,
-          lotId: `${blockId}_side_${side < 0 ? 'w' : 'e'}`,
+          clusterId: blockId,
           posM: [wx, y, wz],
-          yawDeg: yaw + (side < 0 ? 90 : -90),
-          role: 'streetwall_connector',
-          facadeBindingLayer: fl,
-          opts: { flagshipMargin: 1.0 },
+          yawDeg: yaw + (side < 0 ? 45 : -45),
         })) {
-          placedParts++;
+          placedParts += 2;
         }
-      }
-    }
-    // Rear colonnade screen behind apse
-    const rearZ = -(hd + 5.8);
-    for (const rx of [-wallStep, 0, wallStep]) {
-      const [wx, wz] = localToWorldXZ(fh.pos[0], fh.pos[2], yaw, rx, rearZ);
-      if (idx.tryAddBuilding({
-        prefix: 'sanc_rear',
-        assetId: colAsset,
-        district: fh.district,
-        lotId: `${blockId}_rear`,
-        posM: [wx, y, wz],
-        yawDeg: yaw + 180,
-        role: 'acropolis_colonnade',
-        facadeBindingLayer: fl,
-        opts: { flagshipMargin: 1.0 },
-      })) {
-        placedParts++;
       }
     }
 
@@ -971,24 +1103,19 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
 
   // =========================================================================
   // PASS 2: `civic_plaza_enclosure` wrapping EVERY circular plaza rim!
-  //         Frames plazas with tight radial/orthogonal arcades, pavilions,
-  //         colonnades, balustrades, trees & benches (leaving road throats open!).
+  //         Frames plazas with varied architectural arcades/pavilions + lush
+  //         shade trees, planters, balustrades & benches (ZERO floating white arches!).
   // =========================================================================
-  const plazaArcAssets = [
-    { key: 'arcade_pavilion', role: 'market_arcade' },
-    { key: 'guild_wing', role: 'guild_hall' },
-    { key: 'manor', role: 'noble_manor' },
-    { key: 'rowhouse_alt', role: 'commercial_shophouse' },
-  ];
-  for (const pl of mp.plazas || []) {
+  const plazaArcRoles = ['market_arcade', 'guild_hall', 'noble_manor', 'commercial_shophouse'];
+  for (let pli = 0; pli < (mp.plazas || []).length; pli++) {
+    const pl = mp.plazas[pli];
     const [pcx, pcy, pcz] = pl.centerXYZ;
     const pr = pl.outerRadiusM;
     const blockId = `blk_plaza_enc_${pl.id}`;
     const fl = facLayer(pl.district.includes('acropolis') || pl.district.includes('sanctuary') || pl.district.includes('citadel') ? 'citadel' : 'market');
     let placedInPlaza = 0;
+    let prevPlazaAid = '';
 
-    // Try 12 angular sectors (30 deg steps + 45 deg diagonals) so diagonal corners around
-    // road-crossed plazas (like plaza_acropolis_colonnade) always receive architectural enclosure!
     const sectorDegs = [35, 145, 215, 325, 0, 90, 180, 270, 58, 122, 238, 302];
     for (let si = 0; si < sectorDegs.length; si++) {
       const angDeg = sectorDegs[si];
@@ -996,11 +1123,12 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       const ux = Math.sin(angRad);
       const uz = Math.cos(angRad);
       const inwardYaw = normYawDeg(angDeg + 180);
-      const spec = plazaArcAssets[si % plazaArcAssets.length];
-      const aid = resolvePaletteSlot(palette, 'structure', spec.key);
+      const probeX = pcx + ux * (pr + 8.0);
+      const probeZ = pcz + uz * (pr + 8.0);
+      const aid = pickVariedAsset(varietyPool, pli * 5 + si * 2, probeX, probeZ, pcy, prevPlazaAid);
+      const role = plazaArcRoles[si % plazaArcRoles.length];
       const fp = idx.footprintFor(aid);
 
-      // Compute exact rotated AABB half-extent so corner clears plaza outerRadiusM by ~0.75m!
       const testBox = rotatedAabbXZ([0, pcy, 0], fp, inwardYaw);
       const diagExtra = Math.abs(ux) * testBox.hx + Math.abs(uz) * testBox.hz;
       const radialDist = pr + diagExtra + 0.85;
@@ -1014,12 +1142,11 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         lotId: `${blockId}_sec_${si}`,
         posM: [wx, pcy, wz],
         yawDeg: inwardYaw,
-        role: spec.role,
+        role,
         facadeBindingLayer: fl,
         opts: { plazaMargin: 0.45, roadClearExtra: 0.55 },
       });
       if (!bRec) {
-        // Fallback 1: orthogonal yaw snapped to nearest 90 deg (minimizes AABB corner overhang!)
         const orthoYaw = normYawDeg(Math.round(inwardYaw / 90) * 90);
         const oBox = rotatedAabbXZ([0, pcy, 0], fp, orthoYaw);
         const oRad = pr + Math.abs(ux) * oBox.hx + Math.abs(uz) * oBox.hz + 0.90;
@@ -1030,31 +1157,39 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           lotId: `${blockId}_sec_${si}`,
           posM: [pcx + ux * oRad, pcy, pcz + uz * oRad],
           yawDeg: orthoYaw,
-          role: spec.role,
+          role,
           facadeBindingLayer: fl,
           opts: { plazaMargin: 0.45, roadClearExtra: 0.55 },
         });
       }
       if (bRec) {
+        prevPlazaAid = aid;
         placedInPlaza++;
       } else {
-        // Fallback 2: sculpted architectural colonnade arcade screen hugging the plaza rim!
-        const colAid = resolvePaletteSlot(palette, 'wall', 'colonnade_segment');
-        const colFp = idx.footprintFor(colAid);
-        const cBox = rotatedAabbXZ([0, pcy, 0], colFp, inwardYaw);
-        const colDist = pr + Math.abs(ux) * cBox.hx + Math.abs(uz) * cBox.hz + 0.70;
-        if (idx.tryAddBuilding({
-          prefix: 'plaza_col',
-          assetId: colAid,
+        // Architectural landscape rim: co-seated shade tree + planter + balustrade (NEVER a floating white arch!)
+        const tx = pcx + ux * (pr + 2.4);
+        const tz = pcz + uz * (pr + 2.4);
+        if (idx.tryAddCoSeatedTreeAndCollar({
+          prefix: 'plaza_grove',
+          treeAssetId: resolvePaletteSlot(palette, 'prop', si % 2 === 0 ? 'tree' : 'tree_alt'),
+          collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
           district: pl.district,
-          lotId: `${blockId}_col_${si}`,
-          posM: [pcx + ux * colDist, pcy, pcz + uz * colDist],
+          clusterId: blockId,
+          posM: [tx, pcy, tz],
           yawDeg: inwardYaw,
-          role: 'acropolis_colonnade',
-          facadeBindingLayer: fl,
-          opts: { plazaMargin: 0.40, roadClearExtra: 0.50 },
         })) {
           placedInPlaza++;
+        } else {
+          idx.tryAddProp({
+            prefix: 'plaza_hedge',
+            assetId: resolvePaletteSlot(palette, 'prop', 'hedge_planter'),
+            district: pl.district,
+            clusterId: blockId,
+            propRole: 'planter',
+            surfaceZone: 'plaza',
+            posM: [pcx + ux * (pr + 1.4), pcy, pcz + uz * (pr + 1.4)],
+            yawDeg: inwardYaw,
+          });
         }
       }
 
@@ -1154,13 +1289,17 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       const faceZ = -nz * side;
       const faceYawDeg = normYawDeg(radToDeg(Math.atan2(faceX, faceZ)));
       let sCursor = 3.5;
-      let pickIdx = (si * 3 + (side > 0 ? 2 : 0)) % seqPool.length;
+      let pickIdx = (si * 3 + (side > 0 ? 4 : 0)) % varietyPool.length;
       let rowPlaced = 0;
       let propTick = 0;
+      let lastRowAid = '';
 
       while (sCursor < seg.len - 4.0) {
+        const probeS = sCursor + 5.5;
+        const probeX = seg.a[0] + seg.ux * probeS + nx * side * (seg.halfRoadCurb + 6.0);
+        const probeZ = seg.a[2] + seg.uz * probeS + nz * side * (seg.halfRoadCurb + 6.0);
         const spec = seqPool[pickIdx % seqPool.length];
-        const aid = resolvePaletteSlot(palette, 'structure', spec.key);
+        const aid = pickVariedAsset(varietyPool, pickIdx, probeX, probeZ, y, lastRowAid);
         const fp = idx.footprintFor(aid);
         const bw = fp[0];
         const bd = fp[1];
@@ -1189,6 +1328,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         });
 
         if (bRec) {
+          lastRowAid = aid;
           rowPlaced++;
           pickIdx++;
           // Add sidewalk frontage props (awnings, stalls, cafe tables, barrels, lamps) offset cleanly from entrance!
@@ -1245,11 +1385,11 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           propTick++;
           sCursor += bw + partyGapM;
         } else {
-          // Try a narrower real shop/townhouse before stepping — NEVER line bare streets with lone arches!
-          const slimAid = resolvePaletteSlot(palette, 'structure', isCitadel ? 'manor' : 'shop_b');
+          // Try a different varied real shop/townhouse before stepping — NEVER repeat clones or drop lone arches!
+          const slimAid = pickVariedAsset(varietyPool, pickIdx + 3, probeX, probeZ, y, lastRowAid || aid);
           const slimFp = idx.footprintFor(slimAid);
           const slimCenter = sCursor + slimFp[0] * 0.5;
-          if (slimAid !== aid && slimCenter + slimFp[0] * 0.5 <= seg.len - 1.5) {
+          if (slimAid !== aid && slimAid !== lastRowAid && slimCenter + slimFp[0] * 0.5 <= seg.len - 1.5) {
             const cLat = seg.halfRoadCurb + curbSetback + slimFp[1] * 0.5;
             const cwx = seg.a[0] + seg.ux * slimCenter + nx * side * cLat;
             const cwz = seg.a[2] + seg.uz * slimCenter + nz * side * cLat;
@@ -1264,8 +1404,10 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
               facadeBindingLayer: fl,
               opts: { roadClearExtra: 0.42, plazaMargin: 0.55 },
             })) {
+              lastRowAid = slimAid;
               rowPlaced++;
               sCursor += slimFp[0] + partyGapM;
+              pickIdx++;
               continue;
             }
           }
@@ -1401,17 +1543,18 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
   const laneStepZ = blockSpanZ + 4.2;
 
   const isGreyharbor = cityId === 'pilot_port_hydro_megacity';
-  const maxBuildingsTarget = isGreyharbor ? 880 : 680;
+  const maxBuildingsTarget = isGreyharbor ? 1160 : 980;
   const slabBudgets = {
-    slab_acropolis_crown: 14,
-    slab_keep_bastion: 6,
-    slab_rampart_upper: 11,
-    slab_guild_west: 16,
-    slab_guild_east: 9,
-    slab_guild_spine: 4,
-    slab_lower_city_mkt: 10,
-    slab_customs_quay: 5,
-    slab_west_wharf: 6,
+    slab_acropolis_crown: 28,
+    slab_high_reservoir: 14,
+    slab_keep_bastion: 12,
+    slab_rampart_upper: 18,
+    slab_guild_west: 18,
+    slab_guild_east: 14,
+    slab_guild_spine: 6,
+    slab_lower_city_mkt: 14,
+    slab_customs_quay: 6,
+    slab_west_wharf: 8,
   };
 
   // Priority order: sparse upper citadel/acropolis & inner-city/guild slabs first!
@@ -1421,7 +1564,7 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
   });
 
   // 5a. Full U/O-shaped Walled Residential Courtyard Compounds ("小区 / 合院")
-  //     plus compact 4-house courtyard blocks so EVERY district bay gets real multi-building fabric!
+  //     with strict per-slot architectural variety (ZERO adjacent copy-paste clones!)
   for (const slab of sortedSlabs) {
     if (mp.buildings.length >= maxBuildingsTarget) break;
     const fl = facLayer(slab.tier);
@@ -1429,15 +1572,15 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
     const slabD = slab.z1 - slab.z0;
     if (slabW < 18 || slabD < 18) continue;
 
-    const maxOnSlab = slabBudgets[slab.id] ?? 10;
+    const maxOnSlab = slabBudgets[slab.id] ?? 22;
     let placedOnSlab = 0;
 
     // Sort candidate centers closest to roads / open slabs (prefer high-visibility street-front parcels first!)
     const candidates = [];
-    const stepGx = Math.max(12.0, laneStepX * 0.44);
-    const stepGz = Math.max(11.0, laneStepZ * 0.44);
-    for (let gx = slab.x0 + 10; gx <= slab.x1 - 10; gx += stepGx) {
-      for (let gz = slab.z0 + 9; gz <= slab.z1 - 9; gz += stepGz) {
+    const stepGx = Math.max(11.0, laneStepX * 0.42);
+    const stepGz = Math.max(10.0, laneStepZ * 0.42);
+    for (let gx = slab.x0 + 9; gx <= slab.x1 - 9; gx += stepGx) {
+      for (let gz = slab.z0 + 8; gz <= slab.z1 - 8; gz += stepGz) {
         const nr = idx.nearestRoadForPoint(gx, gz, slab.y);
         const roadDist = nr ? nr.dist : 60.0;
         candidates.push({ gx, gz, nr, roadDist });
@@ -1453,13 +1596,13 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       // Enforce crisp urban lane spacing between neighboring courtyard blocks
       let tooCloseToSibling = false;
       for (const cc of committedCenters) {
-        if (Math.hypot(gx - cc[0], gz - cc[1]) < Math.min(laneStepX, laneStepZ) * 0.78) {
+        if (Math.hypot(gx - cc[0], gz - cc[1]) < Math.min(laneStepX, laneStepZ) * 0.72) {
           tooCloseToSibling = true;
           break;
         }
       }
       if (tooCloseToSibling) continue;
-      if (idx.minBuildingDistXZ(gx, gz, slab.y) < 8.5) continue;
+      if (idx.minBuildingDistXZ(gx, gz, slab.y) < 7.5) continue;
 
       let yaw = 0;
       if (nr) {
@@ -1473,20 +1616,27 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       }
 
       const blockId = `blk_courtyard_${slab.district}_${blockSeq++}`;
+      const baseSeed = blockSeq * 5;
+      const v0 = pickVariedAsset(varietyPool, baseSeed + 0, gx, gz, slab.y, '');
+      const v1 = pickVariedAsset(varietyPool, baseSeed + 1, gx, gz, slab.y, v0);
+      const v2 = pickVariedAsset(varietyPool, baseSeed + 2, gx, gz, slab.y, v1);
+      const v3 = pickVariedAsset(varietyPool, baseSeed + 3, gx, gz, slab.y, v2);
+      const v4 = pickVariedAsset(varietyPool, baseSeed + 4, gx, gz, slab.y, v3);
+
       const fullSpecs = [
-        { sid: 'rear_c', aid: manorA, role: 'noble_manor', lx: 0, lz: -courtHalfZ, lyaw: 0 },
-        { sid: 'rear_w', aid: rowA, role: 'residential_rowhouse', lx: -rearShiftX, lz: -courtHalfZ, lyaw: 0 },
-        { sid: 'rear_e', aid: rowB, role: 'residential_rowhouse', lx: rearShiftX, lz: -courtHalfZ, lyaw: 0 },
-        { sid: 'front_w', aid: rowB, role: 'residential_rowhouse', lx: -frontShiftX, lz: courtHalfZ, lyaw: 0 },
-        { sid: 'front_e', aid: rowA, role: 'residential_rowhouse', lx: frontShiftX, lz: courtHalfZ, lyaw: 0 },
+        { sid: 'rear_c', aid: v0, role: 'noble_manor', lx: 0, lz: -courtHalfZ, lyaw: 0, isFront: false },
+        { sid: 'rear_w', aid: v1, role: 'residential_rowhouse', lx: -rearShiftX, lz: -courtHalfZ, lyaw: 0, isFront: false },
+        { sid: 'rear_e', aid: v2, role: 'residential_rowhouse', lx: rearShiftX, lz: -courtHalfZ, lyaw: 0, isFront: false },
+        { sid: 'front_w', aid: v3, role: 'residential_rowhouse', lx: -frontShiftX, lz: courtHalfZ, lyaw: 0, isFront: true },
+        { sid: 'front_e', aid: v4, role: 'residential_rowhouse', lx: frontShiftX, lz: courtHalfZ, lyaw: 0, isFront: true },
       ];
       const compactShiftX = (fpA[0] * 0.5 + fpB[0] * 0.5 + 0.65) * 0.5;
       const compactHalfZ = Math.max(fpA[1], fpB[1]) * 0.5 + 3.4;
       const compactSpecs = [
-        { sid: 'rear_w', aid: rowA, role: 'residential_rowhouse', lx: -compactShiftX, lz: -compactHalfZ, lyaw: 0 },
-        { sid: 'rear_e', aid: rowB, role: 'residential_rowhouse', lx: compactShiftX, lz: -compactHalfZ, lyaw: 0 },
-        { sid: 'front_w', aid: wingA, role: 'artisan_workshop', lx: -compactShiftX, lz: compactHalfZ, lyaw: 0 },
-        { sid: 'front_e', aid: rowA, role: 'residential_rowhouse', lx: compactShiftX, lz: compactHalfZ, lyaw: 0 },
+        { sid: 'rear_w', aid: v0, role: 'residential_rowhouse', lx: -compactShiftX, lz: -compactHalfZ, lyaw: 0, isFront: false },
+        { sid: 'rear_e', aid: v1, role: 'residential_rowhouse', lx: compactShiftX, lz: -compactHalfZ, lyaw: 0, isFront: false },
+        { sid: 'front_w', aid: v2, role: 'artisan_workshop', lx: -compactShiftX, lz: compactHalfZ, lyaw: 0, isFront: true },
+        { sid: 'front_e', aid: v3, role: 'residential_rowhouse', lx: compactShiftX, lz: compactHalfZ, lyaw: 0, isFront: true },
       ];
 
       let chosenSpecs = fullSpecs;
@@ -1514,11 +1664,16 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       }
 
       let placedStructs = 0;
+      let frontPlaced = 0;
+      let lastPlacedAid = '';
       for (const ls of chosenSpecs) {
         const [wx, wz] = localToWorldXZ(gx, gz, yaw, ls.lx, ls.lz);
+        const effAid = idx.hasNearbySameAsset(ls.aid, wx, wz, slab.y, 16.0)
+          ? pickVariedAsset(varietyPool, baseSeed + placedStructs + 2, wx, wz, slab.y, lastPlacedAid)
+          : ls.aid;
         if (idx.tryAddBuilding({
           prefix: 'court',
-          assetId: ls.aid,
+          assetId: effAid,
           district: slab.district,
           lotId: `${blockId}_${ls.sid}`,
           posM: [wx, slab.y, wz],
@@ -1526,23 +1681,28 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           role: ls.role,
           facadeBindingLayer: fl,
         })) {
+          lastPlacedAid = effAid;
           placedStructs++;
+          if (ls.isFront) frontPlaced++;
         }
       }
 
       if (placedStructs >= 2) {
-        const gateZ = chosenHalfZ + fpA[1] * 0.30;
-        const [gwx, gwz] = localToWorldXZ(gx, gz, yaw, 0, gateZ);
-        idx.tryAddBuilding({
-          prefix: 'court_gate',
-          assetId: gateAsset,
-          district: slab.district,
-          lotId: `${blockId}_gate`,
-          posM: [gwx, slab.y, gwz],
-          yawDeg: yaw,
-          role: 'streetwall_connector',
-          facadeBindingLayer: fl,
-        });
+        // ONLY mount an integrated courtyard entry arch when BOTH front flanking buildings exist!
+        if (frontPlaced >= 2) {
+          const gateZ = chosenHalfZ + fpA[1] * 0.30;
+          const [gwx, gwz] = localToWorldXZ(gx, gz, yaw, 0, gateZ);
+          idx.tryAddBuilding({
+            prefix: 'court_gate',
+            assetId: gateAsset,
+            district: slab.district,
+            lotId: `${blockId}_gate`,
+            posM: [gwx, slab.y, gwz],
+            yawDeg: yaw,
+            role: 'streetwall_connector',
+            facadeBindingLayer: fl,
+          });
+        }
         for (const side of [-1, 1]) {
           const [swx, swz] = localToWorldXZ(gx, gz, yaw, side * chosenWallX, 0);
           idx.tryAddBuilding({
@@ -1565,28 +1725,28 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
   }
 
   // 5b. Dense 2-to-3-House Walled Townhouse & Pocket Courtyard Sweep eliminating
-  //     EVERY remaining bare concrete void (`minBuildingDistXZ >= 9.0m`) across all slabs!
+  //     EVERY remaining buildable bare concrete void (`minBuildingDistXZ >= 7.2m`) across all slabs!
   const slimShopB = resolvePaletteSlot(palette, 'structure', 'shop_b');
   const fpSlim = idx.footprintFor(slimShopB);
   const pairShiftX = fpA[0] * 0.5 + fpB[0] * 0.5 + 0.65;
   const slimPairShiftX = fpSlim[0] * 0.5 + fpM[0] * 0.5 + 0.65;
-  const maxTotalCap = maxBuildingsTarget + 160;
+  const maxTotalCap = maxBuildingsTarget + 320;
   for (const slab of sortedSlabs) {
     if (mp.buildings.length >= maxTotalCap) break;
     const fl = facLayer(slab.tier);
-    const maxPockets = isGreyharbor ? (slab.tier === 'citadel' ? 28 : 24) : 28;
+    const maxPockets = isGreyharbor ? (slab.tier === 'citadel' ? 76 : 42) : 64;
     let pocketsPlaced = 0;
     const blockedPts = [];
 
     for (let iter = 0; iter < maxPockets * 5 && pocketsPlaced < maxPockets && mp.buildings.length < maxTotalCap; iter++) {
       // Find the single largest empty concrete void on this slab!
       let bestPt = null;
-      let bestClear = 9.0;
-      for (let gx = slab.x0 + 6; gx <= slab.x1 - 6; gx += 6.0) {
-        for (let gz = slab.z0 + 6; gz <= slab.z1 - 6; gz += 6.0) {
+      let bestClear = 6.5;
+      for (let gx = slab.x0 + 4.5; gx <= slab.x1 - 4.5; gx += 4.8) {
+        for (let gz = slab.z0 + 4.5; gz <= slab.z1 - 4.5; gz += 4.8) {
           let isBlocked = false;
           for (const bp of blockedPts) {
-            if (Math.hypot(gx - bp[0], gz - bp[1]) < 5.5) {
+            if (Math.hypot(gx - bp[0], gz - bp[1]) < 5.0) {
               isBlocked = true;
               break;
             }
@@ -1595,10 +1755,10 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           const d = idx.minBuildingDistXZ(gx, gz, slab.y);
           if (d > bestClear) {
             const nr = idx.nearestRoadForPoint(gx, gz, slab.y);
-            if (nr && nr.dist < nr.seg.halfRoadCurb + 4.4) continue;
+            if (nr && nr.dist < nr.seg.halfRoadCurb + 4.2) continue;
             let inPlaza = false;
             for (const pl of mp.plazas || []) {
-              if (Math.abs(slab.y - pl.centerXYZ[1]) <= 3.5 && Math.hypot(gx - pl.centerXYZ[0], gz - pl.centerXYZ[2]) < pl.outerRadiusM + 4.8) {
+              if (Math.abs(slab.y - pl.centerXYZ[1]) <= 3.5 && Math.hypot(gx - pl.centerXYZ[0], gz - pl.centerXYZ[2]) < pl.outerRadiusM + 4.6) {
                 inPlaza = true;
                 break;
               }
@@ -1626,19 +1786,21 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
       const blockId = `blk_pocket_${slab.district}_${blockSeq++}`;
       let yaw = baseYaw;
       let placedCnt = 0;
-      // Try baseYaw first, then orthogonal baseYaw+90 so tight edge/corner aprons always fit a 2-3 house terrace row!
+      let prevPockAid = '';
       for (const tryYaw of [baseYaw, normYawDeg(baseYaw + 90)]) {
         yaw = tryYaw;
-        const candidatesSpec = [
-          { suf: 'a', aid: (blockSeq % 2 === 0) ? rowA : wingA, lx: -pairShiftX * 0.5, lz: -1.6 },
-          { suf: 'b', aid: (blockSeq % 3 === 0) ? manorA : rowB, lx: pairShiftX * 0.5, lz: -1.6 },
-          { suf: 'c', aid: slimShopB, lx: pairShiftX * 1.45, lz: -1.6 },
+        const offsets = [
+          { suf: 'a', lx: -pairShiftX * 0.5, lz: -1.6 },
+          { suf: 'b', lx: pairShiftX * 0.5, lz: -1.6 },
+          { suf: 'c', lx: pairShiftX * 1.45, lz: -1.6 },
         ];
-        for (const cs of candidatesSpec) {
+        for (let oi = 0; oi < offsets.length; oi++) {
+          const cs = offsets[oi];
           const [wx, wz] = localToWorldXZ(gx, gz, yaw, cs.lx, cs.lz);
+          const pAid = pickVariedAsset(varietyPool, blockSeq * 3 + oi, wx, wz, slab.y, prevPockAid);
           if (idx.tryAddBuilding({
             prefix: 'pock',
-            assetId: cs.aid,
+            assetId: pAid,
             district: slab.district,
             lotId: `${blockId}_${cs.suf}`,
             posM: [wx, slab.y, wz],
@@ -1646,26 +1808,27 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
             role: 'residential_rowhouse',
             facadeBindingLayer: fl,
           })) {
+            prevPockAid = pAid;
             placedCnt++;
           }
         }
         if (placedCnt > 0) break;
-        // Compact centered slim pair fallback for narrow 14-18m terrace aprons
-        for (const cs2 of [
-          { suf: 'sa', aid: slimShopB, lx: -slimPairShiftX * 0.5, lz: 0.0 },
-          { suf: 'sb', aid: manorA, lx: slimPairShiftX * 0.5, lz: 0.0 },
-        ]) {
-          const [wx, wz] = localToWorldXZ(gx, gz, yaw, cs2.lx, cs2.lz);
+        // Compact centered slim pair fallback for narrow terrace aprons
+        for (let oi = 0; oi < 2; oi++) {
+          const lx = (oi === 0 ? -1 : 1) * slimPairShiftX * 0.5;
+          const [wx, wz] = localToWorldXZ(gx, gz, yaw, lx, 0.0);
+          const pAid = pickVariedAsset(varietyPool, blockSeq * 3 + oi + 4, wx, wz, slab.y, prevPockAid);
           if (idx.tryAddBuilding({
             prefix: 'pock',
-            assetId: cs2.aid,
+            assetId: pAid,
             district: slab.district,
-            lotId: `${blockId}_${cs2.suf}`,
+            lotId: `${blockId}_s${oi}`,
             posM: [wx, slab.y, wz],
             yawDeg: yaw,
             role: 'residential_rowhouse',
             facadeBindingLayer: fl,
           })) {
+            prevPockAid = pAid;
             placedCnt++;
           }
         }
@@ -1684,10 +1847,10 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
           role: 'streetwall_connector',
           facadeBindingLayer: fl,
         });
-        const [tx, tz] = localToWorldXZ(gx, gz, yaw, -3.2, 4.6);
+        const [tx, tz] = localToWorldXZ(gx, gz, yaw, -3.4, 4.6);
         idx.tryAddCoSeatedTreeAndCollar({
           prefix: 'pock',
-          treeAssetId: resolvePaletteSlot(palette, 'prop', 'tree'),
+          treeAssetId: resolvePaletteSlot(palette, 'prop', (blockSeq % 2 === 0) ? 'tree' : 'tree_alt'),
           collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
           district: slab.district,
           clusterId: blockId,
@@ -1722,6 +1885,247 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
         blockedPts.push([gx, gz]);
       }
     }
+  }
+
+  // =========================================================================
+  // PASS 6: Deliberate Landscaped Terraced Parks, Cloister Gardens & Cultural
+  //         Work Yards eliminating EVERY remaining bare flat concrete slab!
+  //         - Emeraldbough: lush sylvan birch/oak groves, herb beds, bloom planters & trellises
+  //         - Copperanvil: volcanic forge yards (ore carts, bellows forges, anvils, braziers & cranes)
+  //         - Morningstar: sunlit colonnaded sanctuary gardens, shade oaks, planters & market stalls
+  //         - Ironthorn: alpine snow-spruce/fir groves, braziers, supply caissons & feast benches
+  //         - Greyharbor: Mediterranean walled promenade gardens, shade oaks, hedges & benches
+  // =========================================================================
+  // Refresh slabs one final time so Pass 6 landscapes EVERY rendered perimeter apron cleanly!
+  idx.refreshSolidSlabs();
+  const parkSlabs = [...idx.solidSlabs].sort((a, b) => {
+    const score = (s) => (s.tier === 'citadel' ? 4 : s.tier === 'inner_city' ? 3 : s.tier === 'guild' ? 2 : 1);
+    return score(b) - score(a);
+  });
+  const isSylvan = archetypeKey === 'sylvan_cloister';
+  const isVolcanic = archetypeKey === 'volcanic_forge';
+  const isAlpine = archetypeKey === 'alpine_bastion';
+  const isSunstone = archetypeKey === 'sunstone_arcade';
+  const treeKeys = ['tree', 'tree_alt', 'tree_c', 'tree_d'].filter((k) => palette.props[k]);
+  const collarAsset = resolvePaletteSlot(palette, 'prop', 'tree_collar');
+  const maxParkProps = isSylvan ? 2600 : (isVolcanic || isAlpine ? 2200 : 2200);
+  let parkPropsAdded = 0;
+
+  for (const slab of parkSlabs) {
+    if (parkPropsAdded >= maxParkProps) break;
+    const stepP = isSylvan ? 4.4 : (isVolcanic || isAlpine ? 5.2 : 5.4);
+    let parkNodesOnSlab = 0;
+    const maxParkNodesOnSlab = isSylvan ? 380 : 340;
+
+    for (let gx = slab.x0 + 2.0; gx <= slab.x1 - 2.0 && parkPropsAdded < maxParkProps && parkNodesOnSlab < maxParkNodesOnSlab; gx += stepP) {
+      for (let gz = slab.z0 + 2.0; gz <= slab.z1 - 2.0 && parkPropsAdded < maxParkProps && parkNodesOnSlab < maxParkNodesOnSlab; gz += stepP) {
+        const bDist = idx.minBuildingDistXZ(gx, gz, slab.y);
+        const pDist = idx.minPropDistXZ(gx, gz, slab.y);
+        if (bDist < (isSylvan ? 2.9 : 3.4) || pDist < (isSylvan ? 2.4 : 2.8)) continue;
+
+        const nr = idx.nearestRoadForPoint(gx, gz, slab.y);
+        if (nr && nr.dist < nr.seg.halfRoadCurb + 1.6) continue;
+        let inPlazaEvent = false;
+        for (const pl of mp.plazas || []) {
+          if (Math.abs(slab.y - pl.centerXYZ[1]) <= 3.5 && Math.hypot(gx - pl.centerXYZ[0], gz - pl.centerXYZ[2]) < pl.outerRadiusM + 1.5) {
+            inPlazaEvent = true;
+            break;
+          }
+        }
+        if (inPlazaEvent) continue;
+
+        const cellHash = Math.abs(Math.round(gx * 7 + gz * 13)) % 12;
+        const blockId = `blk_park_${slab.district}_${blockSeq++}`;
+        let parkYaw = 0;
+        if (nr) {
+          parkYaw = normYawDeg(radToDeg(Math.atan2(nr.seg.ux, nr.seg.uz)));
+        }
+
+        if (isVolcanic) {
+          // Industrial forge yard: ore carts, bellows forges, drop hammers, anvils, braziers & cliff pines
+          let ok = false;
+          if (cellHash % 5 === 0) {
+            ok = idx.tryAddCoSeatedTreeAndCollar({
+              prefix: 'park',
+              treeAssetId: resolvePaletteSlot(palette, 'prop', treeKeys[cellHash % treeKeys.length]),
+              collarAssetId: collarAsset,
+              district: slab.district,
+              clusterId: blockId,
+              posM: [gx, slab.y, gz],
+              yawDeg: cellHash * 31,
+            });
+          } else {
+            const vChoices = [
+              { key: 'cargo_crate', role: 'cargo_crate' },
+              { key: 'garden_bed', role: 'shopfront_display' },
+              { key: 'yard_machinery_a', role: 'shopfront_display' },
+              { key: 'yard_machinery_b', role: 'shopfront_display' },
+              { key: 'brazier', role: 'gate_brazier' },
+              { key: 'hedge_planter', role: 'planter' },
+              { key: 'barrel_cask', role: 'barrel_cask' },
+            ];
+            const pick = vChoices[cellHash % vChoices.length];
+            ok = !!idx.tryAddProp({
+              prefix: 'park',
+              assetId: resolvePaletteSlot(palette, 'prop', pick.key),
+              district: slab.district,
+              clusterId: blockId,
+              propRole: pick.role,
+              surfaceZone: 'frontage',
+              posM: [gx, slab.y, gz],
+              yawDeg: parkYaw + (cellHash % 4) * 90,
+            });
+          }
+          if (ok) {
+            parkPropsAdded++;
+            parkNodesOnSlab++;
+          }
+        } else if (isSylvan) {
+          // Lush botanical canopy groves + herb beds + bloom planters + bamboo shade trellises + stone lanterns
+          let ok = false;
+          if (cellHash % 2 === 0 || cellHash === 3 || cellHash === 9) {
+            ok = idx.tryAddCoSeatedTreeAndCollar({
+              prefix: 'park',
+              treeAssetId: resolvePaletteSlot(palette, 'prop', treeKeys[cellHash % treeKeys.length]),
+              collarAssetId: collarAsset,
+              district: slab.district,
+              clusterId: blockId,
+              posM: [gx, slab.y, gz],
+              yawDeg: cellHash * 37,
+            });
+            // Nest a lush bloom shrub or bench right beside the grove tree
+            if (ok) {
+              parkPropsAdded += 2;
+              idx.tryAddProp({
+                prefix: 'park_sub',
+                assetId: resolvePaletteSlot(palette, 'prop', cellHash % 4 === 0 ? 'bloom_shrub' : 'garden_bed'),
+                district: slab.district,
+                clusterId: blockId,
+                propRole: 'planter',
+                surfaceZone: 'frontage',
+                posM: [gx + 3.2, slab.y, gz + 1.8],
+                yawDeg: parkYaw,
+              });
+            }
+          } else {
+            const sChoices = [
+              { key: 'garden_bed', role: 'planter' },
+              { key: 'trellis_canopy', role: 'striped_awning' },
+              { key: 'step_planter', role: 'planter' },
+              { key: 'hedge_planter', role: 'planter' },
+              { key: 'bench', role: 'bench' },
+              { key: 'streetlamp', role: 'streetlamp' },
+            ];
+            const pick = sChoices[cellHash % sChoices.length];
+            ok = !!idx.tryAddProp({
+              prefix: 'park',
+              assetId: resolvePaletteSlot(palette, 'prop', pick.key),
+              district: slab.district,
+              clusterId: blockId,
+              propRole: pick.role,
+              surfaceZone: 'plaza',
+              posM: [gx, slab.y, gz],
+              yawDeg: parkYaw,
+            });
+            if (ok) parkPropsAdded++;
+          }
+          if (ok) parkNodesOnSlab++;
+        } else if (isAlpine) {
+          // Cold snow-evergreen groves + garrison supply caissons + braziers + feast benches
+          let ok = false;
+          if (cellHash % 3 !== 2) {
+            ok = idx.tryAddCoSeatedTreeAndCollar({
+              prefix: 'park',
+              treeAssetId: resolvePaletteSlot(palette, 'prop', treeKeys[cellHash % treeKeys.length]),
+              collarAssetId: collarAsset,
+              district: slab.district,
+              clusterId: blockId,
+              posM: [gx, slab.y, gz],
+              yawDeg: cellHash * 29,
+            });
+            if (ok) parkPropsAdded += 2;
+          } else {
+            const aChoices = [
+              { key: 'brazier', role: 'gate_brazier' },
+              { key: 'military_prop', role: 'cargo_crate' },
+              { key: 'bench_alt', role: 'bench' },
+              { key: 'cargo_crate', role: 'cargo_crate' },
+              { key: 'hedge_planter', role: 'planter' },
+            ];
+            const pick = aChoices[cellHash % aChoices.length];
+            ok = !!idx.tryAddProp({
+              prefix: 'park',
+              assetId: resolvePaletteSlot(palette, 'prop', pick.key),
+              district: slab.district,
+              clusterId: blockId,
+              propRole: pick.role,
+              surfaceZone: 'plaza',
+              posM: [gx, slab.y, gz],
+              yawDeg: parkYaw,
+            });
+            if (ok) parkPropsAdded++;
+          }
+          if (ok) parkNodesOnSlab++;
+        } else {
+          // Morningstar & Greyharbor: Mediterranean/Sunstone terraced promenade gardens + stalls + shade oaks
+          let ok = false;
+          if (cellHash % 3 === 0 || cellHash % 3 === 1) {
+            ok = idx.tryAddCoSeatedTreeAndCollar({
+              prefix: 'park',
+              treeAssetId: resolvePaletteSlot(palette, 'prop', treeKeys[cellHash % treeKeys.length]),
+              collarAssetId: collarAsset,
+              district: slab.district,
+              clusterId: blockId,
+              posM: [gx, slab.y, gz],
+              yawDeg: cellHash * 41,
+            });
+            if (ok) {
+              parkPropsAdded += 2;
+              idx.tryAddProp({
+                prefix: 'park_sub',
+                assetId: resolvePaletteSlot(palette, 'prop', (cellHash % 2 === 0) ? 'hedge_planter' : 'bench'),
+                district: slab.district,
+                clusterId: blockId,
+                propRole: (cellHash % 2 === 0) ? 'planter' : 'bench',
+                surfaceZone: 'plaza',
+                posM: [gx + 3.0, slab.y, gz - 1.6],
+                yawDeg: parkYaw,
+              });
+            }
+          } else {
+            const gChoices = isSunstone
+              ? [
+                  { key: 'market_stall', role: 'market_stall' },
+                  { key: 'cafe_table', role: 'seating_table' },
+                  { key: 'step_planter', role: 'planter' },
+                  { key: 'bench', role: 'bench' },
+                  { key: 'balustrade', role: 'bollard' },
+                ]
+              : [
+                  { key: 'hedge_planter', role: 'planter' },
+                  { key: 'step_planter', role: 'planter' },
+                  { key: 'bench', role: 'bench' },
+                  { key: 'cafe_table', role: 'seating_table' },
+                  { key: 'balustrade', role: 'bollard' },
+                ];
+            const pick = gChoices[cellHash % gChoices.length];
+            ok = !!idx.tryAddProp({
+              prefix: 'park',
+              assetId: resolvePaletteSlot(palette, 'prop', pick.key),
+              district: slab.district,
+              clusterId: blockId,
+              propRole: pick.role,
+              surfaceZone: 'plaza',
+              posM: [gx, slab.y, gz],
+              yawDeg: parkYaw,
+            });
+            if (ok) parkPropsAdded++;
+          }
+          if (ok) parkNodesOnSlab++;
+        }
+      }
+    }
+    if (parkNodesOnSlab > 0) blockStats.landscaped_terrace_park++;
   }
 
   return {

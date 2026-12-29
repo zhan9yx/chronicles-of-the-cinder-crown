@@ -558,6 +558,7 @@ func _export_procedural_village_shot(shot_id: String) -> void:
 	var chosen_tier: String = "village"
 	var used_rust_settlement: bool = false
 
+	var nearest_road_pt: Vector2 = center_xz + Vector2(0.0, 26.0)
 	if ClassDB.class_exists(&"SeedSettlementNode"):
 		var snode: Node = ClassDB.instantiate(&"SeedSettlementNode") as Node
 		if snode != null:
@@ -575,17 +576,24 @@ func _export_procedural_village_shot(shot_id: String) -> void:
 					var pt := Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0)))
 					if pt.distance_to(Vector2(0.0, -520.0)) <= 1200.0:
 						continue
-					# Prefer a real Rust procedural village close to an atlas regional road in meadow/forest!
+					# Prefer a real Rust procedural village directly beside an atlas postroad (18..48m)
+					# so BOTH the continuous dirt postroad AND branching village footpaths frame cleanly!
 					var rd_dist: float = 9999.0
+					var best_cp: Vector2 = pt
 					for sec: Dictionary in sections_p:
 						var cp: Vector2 = Geometry2D.get_closest_point_to_segment(pt, sec.a, sec.b)
-						rd_dist = minf(rd_dist, pt.distance_to(cp))
+						var dd: float = pt.distance_to(cp)
+						if dd < rd_dist:
+							rd_dist = dd
+							best_cp = cp
 					var bio_cand: String = str(it.get("biome_id", "wildflower_meadow"))
 					var bio_pen: float = 0.0 if bio_cand in ["wildflower_meadow", "whispering_forest"] else 280.0
-					var sc: float = rd_dist + bio_pen
+					var dist_pen: float = absf(rd_dist - 30.0) if rd_dist >= 16.0 else (45.0 - rd_dist) * 3.0
+					var sc: float = dist_pen + bio_pen
 					if sc < best_score:
 						best_score = sc
 						center_xz = pt
+						nearest_road_pt = best_cp
 						biome_id = bio_cand
 						chosen_id = str(it.get("id", chosen_id))
 						used_rust_settlement = true
@@ -668,8 +676,13 @@ func _export_procedural_village_shot(shot_id: String) -> void:
 	_attach_outdoor_lighting(stage, Vector3(center_xz.x, base_y, center_xz.y), 0.62)
 	await process_frame
 
-	var eye_v := Vector3(center_xz.x + 38.0, base_y + 28.0, center_xz.y + 42.0)
-	var tgt_v := Vector3(center_xz.x - 4.0, base_y + 3.0, center_xz.y - 8.0)
+	var to_road: Vector2 = (nearest_road_pt - center_xz)
+	var rd_dir: Vector2 = to_road.normalized() if to_road.length_squared() > 1.0 else Vector2(0.65, 0.76)
+	var rd_side := Vector2(-rd_dir.y, rd_dir.x)
+	var eye_p2: Vector2 = center_xz + rd_dir * 46.0 + rd_side * 28.0
+	var tgt_p2: Vector2 = center_xz + rd_dir * 4.0
+	var eye_v := Vector3(eye_p2.x, base_y + 30.0, eye_p2.y)
+	var tgt_v := Vector3(tgt_p2.x, base_y + 2.5, tgt_p2.y)
 	await _export_shot_from_root(
 		shot_id,
 		stage,

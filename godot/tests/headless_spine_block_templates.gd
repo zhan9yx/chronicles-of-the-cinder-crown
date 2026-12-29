@@ -268,6 +268,41 @@ func _run() -> void:
 		var tight_ratio: float = float(party_wall_pairs) / float(maxi(1, blk_blds.size()))
 		_check(tight_ratio >= 0.72, "%s compiled buildings form tight cohesive urban clusters (>= 72%% within 4m eaves gap, got %.1f%%)" % [cid, tight_ratio * 100.0])
 
+		# QA anti-regression checks: ZERO standalone floating white arches, ZERO mismatched pastel granary in Ironthorn,
+		# and strict adjacent building variety (ZERO identical clone trios within 16m)!
+		var floating_white_arches: int = 0
+		var mismatched_it_assets: int = 0
+		var adjacent_clone_pairs: int = 0
+		for bi_c: Dictionary in blk_blds:
+			var aid_c: String = str(bi_c.get("assetId", ""))
+			if aid_c == "sw_conn_highcity_colonnade_link":
+				floating_white_arches += 1
+		if cid == "capital_ironthorn_frostgate":
+			for b_all_v: Variant in blds:
+				if str((b_all_v as Dictionary).get("assetId", "")) == "c7_town_granary_t3":
+					mismatched_it_assets += 1
+		for i_v: int in range(blk_blds.size()):
+			var ba_v: Dictionary = blk_blds[i_v]
+			var aid_a: String = str(ba_v.get("assetId", ""))
+			if aid_a.contains("wall") or aid_a.contains("gate") or aid_a.contains("colonnade"):
+				continue
+			var pa_v: Array = ba_v.get("posM", [0.0, 0.0, 0.0]) as Array
+			var near_same: int = 0
+			for j_v: int in range(i_v + 1, blk_blds.size()):
+				var bb_v: Dictionary = blk_blds[j_v]
+				if str(bb_v.get("assetId", "")) != aid_a:
+					continue
+				var pb_v: Array = bb_v.get("posM", [0.0, 0.0, 0.0]) as Array
+				if absf(float(pa_v[1]) - float(pb_v[1])) > 5.0:
+					continue
+				if Vector2(float(pa_v[0]) - float(pb_v[0]), float(pa_v[2]) - float(pb_v[2])).length() < 15.0:
+					near_same += 1
+			if near_same >= 2:
+				adjacent_clone_pairs += 1
+		_check(floating_white_arches == 0, "%s has ZERO compiled floating white classical arches (got %d)" % [cid, floating_white_arches])
+		_check(mismatched_it_assets == 0, "%s has ZERO mismatched pastel granary assets (got %d)" % [cid, mismatched_it_assets])
+		_check(adjacent_clone_pairs == 0, "%s has ZERO identical 3-clone building clusters within 15m (got %d)" % [cid, adjacent_clone_pairs])
+
 		# Hydrate and check block_templates_summary + MultiMesh batch budgets
 		var res: Dictionary = hydrator.call("hydrate_masterplan", mp, {
 			"with_collision": false,

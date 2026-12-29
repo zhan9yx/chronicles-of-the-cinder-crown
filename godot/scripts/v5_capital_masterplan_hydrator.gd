@@ -2307,36 +2307,36 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 		return {
 			"use_biome_profile": true,
 			"articulate_v6_relief": true,
-			"wall_pri": 16,
+			"wall_pri": 13,
 			"wall_sec": 19,
-			"wall_tint": Color(0.56, 0.60, 0.66, 0.24),
-			"wall_alt_tint": Color(0.62, 0.66, 0.72, 0.20),
-			"plinth_pri": 16,
-			"plinth_sec": 3,
-			"plinth_tint": Color(0.44, 0.48, 0.54, 0.30),
-			"pilaster_pri": 19,
+			"wall_tint": Color(0.30, 0.39, 0.56, 0.34),
+			"wall_alt_tint": Color(0.36, 0.45, 0.62, 0.30),
+			"plinth_pri": 13,
+			"plinth_sec": 19,
+			"plinth_tint": Color(0.24, 0.32, 0.46, 0.42),
+			"pilaster_pri": 13,
 			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.70, 0.74, 0.80, 0.16),
-			"recess_pri": 16,
-			"recess_sec": 12,
-			"recess_tint": Color(0.28, 0.31, 0.36, 0.34),
-			"stringcourse_pri": 12,
-			"stringcourse_sec": 16,
-			"stringcourse_tint": Color(0.76, 0.80, 0.86, 0.14),
-			"coping_pri": 12,
-			"coping_sec": 6,
-			"coping_tint": Color(0.94, 0.97, 1.00, 0.10),
-			"parapet_wall_pri": 16,
+			"pilaster_tint": Color(0.46, 0.54, 0.70, 0.24),
+			"recess_pri": 13,
+			"recess_sec": 19,
+			"recess_tint": Color(0.20, 0.26, 0.38, 0.42),
+			"stringcourse_pri": 13,
+			"stringcourse_sec": 12,
+			"stringcourse_tint": Color(0.50, 0.58, 0.72, 0.22),
+			"coping_pri": 6,
+			"coping_sec": 12,
+			"coping_tint": Color(1.16, 1.22, 1.34, 0.12),
+			"parapet_wall_pri": 13,
 			"parapet_wall_sec": 19,
-			"parapet_wall_tint": Color(0.58, 0.62, 0.68, 0.20),
-			"parapet_cap_pri": 12,
-			"parapet_cap_sec": 6,
-			"parapet_cap_tint": Color(0.94, 0.97, 1.00, 0.10),
-			"viaduct_pri": 16,
+			"parapet_wall_tint": Color(0.32, 0.41, 0.58, 0.32),
+			"parapet_cap_pri": 6,
+			"parapet_cap_sec": 12,
+			"parapet_cap_tint": Color(1.16, 1.22, 1.34, 0.12),
+			"viaduct_pri": 13,
 			"viaduct_sec": 19,
-			"viaduct_tint": Color(0.55, 0.58, 0.64, 0.22),
-			"foliage_tint": Color(0.42, 0.54, 0.46, 0.18),
-			"soil_tint": Color(0.36, 0.34, 0.32, 0.26),
+			"viaduct_tint": Color(0.32, 0.40, 0.56, 0.32),
+			"foliage_tint": Color(0.24, 0.42, 0.34, 0.24),
+			"soil_tint": Color(0.28, 0.31, 0.36, 0.30),
 			"pier_spacing_m": 5.2,
 			"arch_style": "pointed",
 			"has_crenellations": true,
@@ -2348,36 +2348,36 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 		return {
 			"use_biome_profile": true,
 			"articulate_v6_relief": true,
-			"wall_pri": 16,
-			"wall_sec": 12,
-			"wall_tint": Color(0.58, 0.54, 0.52, 0.24),
-			"wall_alt_tint": Color(0.64, 0.60, 0.56, 0.20),
-			"plinth_pri": 16,
-			"plinth_sec": 11,
-			"plinth_tint": Color(0.44, 0.42, 0.44, 0.28),
+			"wall_pri": 11,
+			"wall_sec": 3,
+			"wall_tint": Color(0.24, 0.22, 0.24, 0.56),
+			"wall_alt_tint": Color(0.30, 0.27, 0.28, 0.50),
+			"plinth_pri": 11,
+			"plinth_sec": 3,
+			"plinth_tint": Color(0.20, 0.18, 0.20, 0.60),
 			"pilaster_pri": 19,
-			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.73, 0.68, 0.62, 0.16),
-			"recess_pri": 16,
-			"recess_sec": 12,
-			"recess_tint": Color(0.26, 0.24, 0.25, 0.36),
+			"pilaster_sec": 11,
+			"pilaster_tint": Color(0.34, 0.29, 0.26, 0.45),
+			"recess_pri": 11,
+			"recess_sec": 3,
+			"recess_tint": Color(0.16, 0.14, 0.15, 0.55),
 			"stringcourse_pri": 11,
-			"stringcourse_sec": 16,
-			"stringcourse_tint": Color(0.46, 0.44, 0.47, 0.24),
-			"coping_pri": 12,
-			"coping_sec": 6,
-			"coping_tint": Color(0.86, 0.79, 0.68, 0.14),
-			"parapet_wall_pri": 16,
-			"parapet_wall_sec": 12,
-			"parapet_wall_tint": Color(0.60, 0.57, 0.55, 0.20),
-			"parapet_cap_pri": 12,
-			"parapet_cap_sec": 6,
-			"parapet_cap_tint": Color(0.85, 0.78, 0.68, 0.14),
-			"viaduct_pri": 16,
-			"viaduct_sec": 12,
-			"viaduct_tint": Color(0.60, 0.57, 0.55, 0.22),
-			"foliage_tint": Color(0.46, 0.46, 0.26, 0.22),
-			"soil_tint": Color(0.36, 0.28, 0.22, 0.26),
+			"stringcourse_sec": 19,
+			"stringcourse_tint": Color(0.42, 0.33, 0.24, 0.40),
+			"coping_pri": 19,
+			"coping_sec": 11,
+			"coping_tint": Color(0.46, 0.36, 0.26, 0.36),
+			"parapet_wall_pri": 11,
+			"parapet_wall_sec": 3,
+			"parapet_wall_tint": Color(0.26, 0.24, 0.25, 0.54),
+			"parapet_cap_pri": 19,
+			"parapet_cap_sec": 11,
+			"parapet_cap_tint": Color(0.48, 0.38, 0.27, 0.34),
+			"viaduct_pri": 11,
+			"viaduct_sec": 3,
+			"viaduct_tint": Color(0.26, 0.24, 0.25, 0.52),
+			"foliage_tint": Color(0.40, 0.38, 0.22, 0.26),
+			"soil_tint": Color(0.28, 0.22, 0.18, 0.32),
 			"pier_spacing_m": 5.4,
 			"arch_style": "corbelled",
 			"has_crenellations": true,
@@ -2390,35 +2390,35 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 			"use_biome_profile": true,
 			"articulate_v6_relief": true,
 			"wall_pri": 12,
-			"wall_sec": 8,
-			"wall_tint": Color(0.84, 0.88, 0.80, 0.22),
-			"wall_alt_tint": Color(0.89, 0.92, 0.85, 0.18),
-			"plinth_pri": 8,
-			"plinth_sec": 0,
-			"plinth_tint": Color(0.58, 0.68, 0.54, 0.28),
+			"wall_sec": 0,
+			"wall_tint": Color(0.72, 0.90, 0.68, 0.36),
+			"wall_alt_tint": Color(0.78, 0.94, 0.74, 0.30),
+			"plinth_pri": 0,
+			"plinth_sec": 8,
+			"plinth_tint": Color(0.34, 0.62, 0.28, 0.54),
 			"pilaster_pri": 13,
 			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.94, 0.96, 0.91, 0.12),
-			"recess_pri": 8,
+			"pilaster_tint": Color(0.86, 0.95, 0.80, 0.22),
+			"recess_pri": 0,
 			"recess_sec": 12,
-			"recess_tint": Color(0.46, 0.52, 0.44, 0.30),
+			"recess_tint": Color(0.32, 0.52, 0.30, 0.46),
 			"stringcourse_pri": 13,
-			"stringcourse_sec": 8,
-			"stringcourse_tint": Color(0.90, 0.93, 0.86, 0.14),
+			"stringcourse_sec": 0,
+			"stringcourse_tint": Color(0.84, 0.94, 0.78, 0.24),
 			"coping_pri": 6,
 			"coping_sec": 12,
-			"coping_tint": Color(0.97, 0.98, 0.94, 0.10),
+			"coping_tint": Color(0.92, 0.98, 0.86, 0.16),
 			"parapet_wall_pri": 12,
-			"parapet_wall_sec": 8,
-			"parapet_wall_tint": Color(0.85, 0.89, 0.81, 0.18),
+			"parapet_wall_sec": 0,
+			"parapet_wall_tint": Color(0.74, 0.91, 0.70, 0.34),
 			"parapet_cap_pri": 6,
 			"parapet_cap_sec": 12,
-			"parapet_cap_tint": Color(0.96, 0.97, 0.93, 0.10),
+			"parapet_cap_tint": Color(0.92, 0.98, 0.86, 0.16),
 			"viaduct_pri": 12,
-			"viaduct_sec": 8,
-			"viaduct_tint": Color(0.82, 0.86, 0.78, 0.22),
-			"foliage_tint": Color(0.24, 0.54, 0.22, 0.14),
-			"soil_tint": Color(0.32, 0.27, 0.18, 0.24),
+			"viaduct_sec": 0,
+			"viaduct_tint": Color(0.74, 0.90, 0.70, 0.34),
+			"foliage_tint": Color(0.20, 0.56, 0.20, 0.16),
+			"soil_tint": Color(0.28, 0.24, 0.16, 0.26),
 			"pier_spacing_m": 5.2,
 			"arch_style": "pointed",
 			"has_crenellations": false,
@@ -2430,36 +2430,36 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 		return {
 			"use_biome_profile": true,
 			"articulate_v6_relief": true,
-			"wall_pri": 13,
-			"wall_sec": 12,
-			"wall_tint": Color(0.93, 0.89, 0.81, 0.16),
-			"wall_alt_tint": Color(0.97, 0.93, 0.85, 0.14),
-			"plinth_pri": 12,
-			"plinth_sec": 16,
-			"plinth_tint": Color(0.80, 0.76, 0.67, 0.22),
+			"wall_pri": 6,
+			"wall_sec": 5,
+			"wall_tint": Color(1.20, 0.88, 0.48, 0.44),
+			"wall_alt_tint": Color(1.26, 0.94, 0.54, 0.38),
+			"plinth_pri": 5,
+			"plinth_sec": 6,
+			"plinth_tint": Color(0.96, 0.72, 0.38, 0.42),
 			"pilaster_pri": 6,
-			"pilaster_sec": 13,
-			"pilaster_tint": Color(0.99, 0.96, 0.88, 0.10),
-			"recess_pri": 12,
-			"recess_sec": 16,
-			"recess_tint": Color(0.56, 0.51, 0.43, 0.28),
+			"pilaster_sec": 5,
+			"pilaster_tint": Color(1.28, 0.98, 0.58, 0.30),
+			"recess_pri": 5,
+			"recess_sec": 12,
+			"recess_tint": Color(0.74, 0.52, 0.28, 0.44),
 			"stringcourse_pri": 6,
-			"stringcourse_sec": 12,
-			"stringcourse_tint": Color(0.98, 0.94, 0.85, 0.12),
+			"stringcourse_sec": 5,
+			"stringcourse_tint": Color(1.30, 1.02, 0.62, 0.24),
 			"coping_pri": 6,
-			"coping_sec": 12,
-			"coping_tint": Color(1.00, 0.98, 0.91, 0.10),
-			"parapet_wall_pri": 13,
-			"parapet_wall_sec": 12,
-			"parapet_wall_tint": Color(0.95, 0.91, 0.83, 0.14),
+			"coping_sec": 5,
+			"coping_tint": Color(1.34, 1.08, 0.68, 0.18),
+			"parapet_wall_pri": 6,
+			"parapet_wall_sec": 5,
+			"parapet_wall_tint": Color(1.18, 0.88, 0.50, 0.40),
 			"parapet_cap_pri": 6,
-			"parapet_cap_sec": 12,
-			"parapet_cap_tint": Color(1.00, 0.98, 0.92, 0.10),
-			"viaduct_pri": 13,
-			"viaduct_sec": 12,
-			"viaduct_tint": Color(0.92, 0.88, 0.80, 0.16),
-			"foliage_tint": Color(0.32, 0.52, 0.24, 0.16),
-			"soil_tint": Color(0.38, 0.30, 0.20, 0.24),
+			"parapet_cap_sec": 5,
+			"parapet_cap_tint": Color(1.32, 1.06, 0.66, 0.18),
+			"viaduct_pri": 6,
+			"viaduct_sec": 5,
+			"viaduct_tint": Color(1.18, 0.88, 0.50, 0.40),
+			"foliage_tint": Color(0.28, 0.54, 0.22, 0.18),
+			"soil_tint": Color(0.42, 0.32, 0.20, 0.26),
 			"pier_spacing_m": 5.4,
 			"arch_style": "semicircular",
 			"has_crenellations": false,
@@ -2790,6 +2790,10 @@ func _build_district_terraces(
 				tb["z0"] = minf(float(tb["z0"]), bz0)
 				tb["z1"] = maxf(float(tb["z1"]), bz1)
 
+		var use_full_pad: bool = is_greyharbor or did == "dawncrest_south_grain_gate"
+		var bld_pad: float = 8.0 if use_full_pad else 4.0
+		var prop_pad: float = 6.0 if use_full_pad else 3.5
+		var slab_pad: float = 6.0 if use_full_pad else 3.5
 		for b_raw: Variant in buildings:
 			var b: Dictionary = b_raw as Dictionary
 			if str(b.get("district", "")) != did:
@@ -2799,7 +2803,7 @@ func _build_district_terraces(
 				continue
 			var pos: Array = b.get("posM", [0.0, 0.0, 0.0]) as Array
 			var fp: Array = b.get("footprintM", [4.0, 4.0, 4.0]) as Array
-			var half_span: float = maxf(float(fp[0]), float(fp[1])) * 0.5 + 8.0
+			var half_span: float = maxf(float(fp[0]), float(fp[1])) * 0.5 + bld_pad
 			add_box.call(float(pos[1]), float(pos[0]) - half_span, float(pos[0]) + half_span, float(pos[2]) - half_span, float(pos[2]) + half_span)
 
 		for p_raw: Variant in props:
@@ -2809,18 +2813,18 @@ func _build_district_terraces(
 			if str(p.get("clusterId", "")).begins_with("harbor_vessel_"):
 				continue
 			var pos: Array = p.get("posM", [0.0, 0.0, 0.0]) as Array
-			add_box.call(float(pos[1]), float(pos[0]) - 6.0, float(pos[0]) + 6.0, float(pos[2]) - 6.0, float(pos[2]) + 6.0)
+			add_box.call(float(pos[1]), float(pos[0]) - prop_pad, float(pos[0]) + prop_pad, float(pos[2]) - prop_pad, float(pos[2]) + prop_pad)
 
 		for pl_raw: Variant in plazas:
 			var pl: Dictionary = pl_raw as Dictionary
 			if str(pl.get("district", "")) != did:
 				continue
 			var c: Array = pl.get("centerXYZ", [0.0, 0.0, 0.0]) as Array
-			var r_out: float = float(pl.get("outerRadiusM", 14.0)) + 10.0
+			var r_out: float = float(pl.get("outerRadiusM", 14.0)) + (10.0 if is_greyharbor else 6.0)
 			add_box.call(float(c[1]), float(c[0]) - r_out, float(c[0]) + r_out, float(c[2]) - r_out, float(c[2]) + r_out)
 
 		# Also ensure cameras standing in this district have solid pavement beneath their feet
-		var cam_pad: float = 14.0 if is_greyharbor else 8.0
+		var cam_pad: float = 14.0 if is_greyharbor else 6.5
 		for cam_raw: Variant in (masterplan.get("masterplan_cameras", []) as Array):
 			var cam: Dictionary = cam_raw as Dictionary
 			if str(cam.get("district", "")) != did:
@@ -2835,13 +2839,26 @@ func _build_district_terraces(
 		var use_profile: bool = bool(profile.get("use_biome_profile", false))
 		var y_keys: Array = tier_boxes.keys()
 		y_keys.sort()
+		var d_bounds: Array = d.get("boundsXZ", []) as Array
 		for yk_v: Variant in y_keys:
 			var tb: Dictionary = tier_boxes[yk_v] as Dictionary
 			var y_top: float = float(tb["y"]) - 0.025
-			var x0: float = float(tb["x0"]) - 6.0
-			var x1: float = float(tb["x1"]) + 6.0
-			var z0: float = float(tb["z0"]) - 6.0
-			var z1: float = float(tb["z1"]) + 6.0
+			var x0: float = float(tb["x0"]) - slab_pad
+			var x1: float = float(tb["x1"]) + slab_pad
+			var z0: float = float(tb["z0"]) - slab_pad
+			var z1: float = float(tb["z1"]) + slab_pad
+			# Keep elevated district slabs strictly inside their district footprint so a higher
+			# terrace step never spills across a lower district's paved cross-street or houses!
+			if not is_greyharbor and d_bounds.size() >= 4 and float(tb["y"]) > min_city_elev + 1.5:
+				x0 = maxf(x0, float(d_bounds[0]) - 4.0)
+				z0 = maxf(z0, float(d_bounds[1]) - 4.0)
+				x1 = minf(x1, float(d_bounds[2]) + 4.0)
+				z1 = minf(z1, float(d_bounds[3]) + 4.0)
+				if city_id == "capital_morningstar_dawncrest" and did == "dawncrest_chancery_promenade":
+					if float(tb["y"]) >= 21.5:
+						z1 = minf(z1, 882.0)
+					elif float(tb["y"]) >= 19.5:
+						z1 = minf(z1, 903.5)
 			var drop_m: float = clampf(maxf(DEFAULT_TERRACE_DROP_M, y_top * 0.45), 14.0, 64.0)
 			var side_layer: int = int(profile.get("wall_pri", 12)) if use_profile else (12 if (arch in ["citadel", "inner_city", "market"]) else 3)
 			var eff_fac_layer: int = int(profile.get("facade_layer", fac_layer)) if use_profile else fac_layer
@@ -2999,10 +3016,10 @@ func _create_terrace_slab_mesh(
 					var m_wave: float = sin((xa + xb) * 0.093 + (za + zb) * 0.071) * 0.6 + cos((xa + xb) * 0.047 - (za + zb) * 0.089) * 0.4
 					var mul: float = 1.0 + m_wave * mottle_amp
 					cell_tint = Color(
-						clampf(top_tint.r * mul, 0.18, 1.35),
-						clampf(top_tint.g * mul, 0.18, 1.35),
-						clampf(top_tint.b * mul, 0.18, 1.35),
-						clampf(top_tint.a + maxf(0.0, -m_wave) * 0.08, 0.04, 0.55)
+						clampf(top_tint.r * mul, 0.18, 1.42),
+						clampf(top_tint.g * mul, 0.18, 1.42),
+						clampf(top_tint.b * mul, 0.18, 1.42),
+						clampf(top_tint.a + maxf(0.0, -m_wave) * 0.08, 0.04, 0.68)
 					)
 				_v2_push_quad(
 					b,
@@ -3042,10 +3059,10 @@ func _create_terrace_slab_mesh(
 					var mul_v: float = 1.0 + mw * mottle_amp
 					var oc: Color = top_buf.col[vi]
 					top_buf.col[vi] = Color(
-						clampf(oc.r * mul_v, 0.18, 1.35),
-						clampf(oc.g * mul_v, 0.18, 1.35),
-						clampf(oc.b * mul_v, 0.18, 1.35),
-						clampf(oc.a + maxf(0.0, -mw) * 0.08, 0.04, 0.55)
+						clampf(oc.r * mul_v, 0.18, 1.42),
+						clampf(oc.g * mul_v, 0.18, 1.42),
+						clampf(oc.b * mul_v, 0.18, 1.42),
+						clampf(oc.a + maxf(0.0, -mw) * 0.08, 0.04, 0.68)
 					)
 		_append_relief_buffer(b, top_buf)
 
@@ -5220,6 +5237,14 @@ func _sanitize_waterfront_road_alignments(masterplan: Dictionary) -> Dictionary:
 					pts_w[0] = p0_w
 					r["centerlineXYZ"] = pts_w
 					sanitized_roads.append(rid)
+			elif rid == "road_rampart_to_acropolis_ascent":
+				# Terminate the sloped rampart ascent cleanly flush at y=136m right at Terrace_acropolis_crown's
+				# south parapet edge (z=-1046) so zero concrete trench/wedge cuts into the acropolis deck!
+				var pts_a: Array = (r.get("centerlineXYZ", []) as Array).duplicate(true)
+				if pts_a.size() >= 4 and pts_a[2] is Array and (pts_a[2] as Array).size() >= 3:
+					pts_a[2] = [305.0, 136.0, -1046.0]
+					r["centerlineXYZ"] = pts_a
+					sanitized_roads.append(rid)
 
 			# Working maritime port paving on Customs Quay & Sea Gate roads (ZERO commercial terracotta,
 			# ZERO repeating oval-puddle layer 16!). Commercial Boulevard remains 100% untouched.
@@ -5238,7 +5263,7 @@ func _sanitize_waterfront_road_alignments(masterplan: Dictionary) -> Dictionary:
 				changed_cs = true
 		elif city_id == "capital_ironthorn_frostgate":
 			var is_approach: bool = rid.contains("pass") or rid.contains("climb") or rid.contains("approach")
-			cs["carriagewayLayer"] = 9 if is_approach else 7
+			cs["carriagewayLayer"] = 19 if is_approach else 7
 			cs["gutterLayer"] = 11
 			cs["curbLayer"] = 12
 			cs["sidewalkLayer"] = 19
@@ -5403,36 +5428,36 @@ static func _get_terrace_deck_style(city_id: String, district_id: String, defaul
 		}
 	if city_id == "capital_ironthorn_frostgate":
 		return {
-			"top_layer": 13,
-			"sec_layer": 19,
-			"tint": Color(0.62, 0.67, 0.74, 0.28),
+			"top_layer": 19,
+			"sec_layer": 13,
+			"tint": Color(0.46, 0.54, 0.66, 0.38),
 			"uv_scale": 0.66,
 			"mottle": 0.06,
 		}
 	if city_id == "capital_copperanvil_ironvein":
 		var is_work_yard: bool = district_id.contains("foundry") or district_id.contains("forge") or district_id.contains("kiln")
 		return {
-			"top_layer": 21 if is_work_yard else 19,
-			"sec_layer": 19 if is_work_yard else 11,
-			"tint": Color(0.46, 0.44, 0.45, 0.34) if is_work_yard else Color(0.54, 0.51, 0.50, 0.26),
+			"top_layer": 19,
+			"sec_layer": 3,
+			"tint": Color(0.28, 0.27, 0.29, 0.42) if is_work_yard else Color(0.32, 0.30, 0.32, 0.38),
 			"uv_scale": 0.68,
-			"mottle": 0.065,
+			"mottle": 0.06,
 		}
 	if city_id == "capital_morningstar_dawncrest":
 		return {
 			"top_layer": 6,
-			"sec_layer": 13,
-			"tint": Color(1.02, 0.94, 0.78, 0.16),
+			"sec_layer": 5,
+			"tint": Color(1.20, 0.92, 0.54, 0.38),
 			"uv_scale": 0.65,
 			"mottle": 0.045,
 		}
 	if city_id == "capital_emeraldbough_whitebirch":
 		return {
 			"top_layer": 13,
-			"sec_layer": 8,
-			"tint": Color(0.92, 0.96, 0.87, 0.26),
+			"sec_layer": 0,
+			"tint": Color(0.62, 0.84, 0.52, 0.48),
 			"uv_scale": 0.72,
-			"mottle": 0.05,
+			"mottle": 0.055,
 		}
 	return {
 		"top_layer": default_top,
@@ -6548,10 +6573,22 @@ func _build_capital_precincts_and_terrace_infill(
 				var pfx: String = str(pm[0])
 				if lot_id.begins_with(pfx) or bid.begins_with(pfx):
 					matched_fam = str(pm[1])
-					# Group siblings sharing the same block stem (`blk_courtyard_<dist>_<idx>`, `blk_sanctuary_<hall>`)
+					# Group siblings sharing the exact compiled blockId stem (matching props' clusterId!)
 					var parts: PackedStringArray = lot_id.split("_")
 					if pfx == "blk_courtyard_" or pfx == "blk_bailey_" or pfx == "blk_pocket_":
-						if parts.size() >= 4:
+						var matched_suf: bool = false
+						for csuf: String in [
+							"_rear_c", "_rear_w", "_rear_e", "_front_w", "_front_e",
+							"_sidewall_w", "_sidewall_e", "_wall_front", "_gate",
+							"_keep", "_barracks_w", "_barracks_e", "_watch_nw", "_watch_ne",
+							"_wall_n", "_wall_w", "_wall_e", "_wall_s_w", "_wall_s_e",
+							"_a", "_b", "_c", "_s0", "_s1",
+						]:
+							if lot_id.ends_with(csuf):
+								group_key = lot_id.substr(0, lot_id.length() - csuf.length())
+								matched_suf = true
+								break
+						if not matched_suf and parts.size() >= 4:
 							group_key = "_".join(parts.slice(0, parts.size() - 1))
 					elif pfx == "blk_sanctuary_":
 						for suf: String in ["_wing_w", "_wing_e", "_front_col", "_side_w", "_side_e", "_rear"]:
@@ -6763,6 +6800,8 @@ func _build_capital_precincts_and_terrace_infill(
 		var max_err: float = 0.0
 		var ref_rid: String = ""
 		var ref_tan := Vector2(1.0, 0.0)
+		var sum_x: float = 0.0
+		var sum_z: float = 0.0
 		for cb_v: Variant in cl_blds:
 			var cb: Dictionary = cb_v as Dictionary
 			var bp: Array = cb.get("posM", [0.0, 0.0, 0.0]) as Array
@@ -6775,12 +6814,21 @@ func _build_capital_precincts_and_terrace_infill(
 			max_x = maxf(max_x, bx + br)
 			min_z = minf(min_z, bz - br)
 			max_z = maxf(max_z, bz + br)
+			sum_x += bx
+			sum_z += bz
 			avg_y += by
-			var ti: Dictionary = TerracePlan.nearest_road_tangent_info(Vector2(bx, bz), by, road_segs_for_align)
-			if bool(ti.get("found", false)):
-				ref_rid = str(ti.get("road_id", ref_rid))
-				ref_tan = ti.get("tangent_xz", ref_tan) as Vector2
-				max_err = maxf(max_err, TerracePlan.angular_orthogonal_error_deg(deg_to_rad(float(cb.get("yawDeg", 0.0))), ref_tan))
+		var cent_x: float = sum_x / float(cl_blds.size())
+		var cent_z: float = sum_z / float(cl_blds.size())
+		var cent_y: float = avg_y / float(cl_blds.size())
+		var ti_cent: Dictionary = TerracePlan.nearest_road_tangent_info(Vector2(cent_x, cent_z), cent_y, road_segs_for_align)
+		if bool(ti_cent.get("found", false)):
+			ref_rid = str(ti_cent.get("road_id", ref_rid))
+			ref_tan = ti_cent.get("tangent_xz", ref_tan) as Vector2
+			for cb_v2: Variant in cl_blds:
+				var cb2: Dictionary = cb_v2 as Dictionary
+				max_err = maxf(max_err, TerracePlan.angular_orthogonal_error_deg(deg_to_rad(float(cb2.get("yawDeg", 0.0))), ref_tan))
+		else:
+			max_err = 99.0
 		if max_err <= 5.0 and is_finite(min_x):
 			var cl_dist: String = str(cl_rec.get("district_id", ""))
 			var cl_tier: String = "citadel" if (cl_dist.contains("acropolis") or cl_dist.contains("citadel") or cl_dist.contains("sanctuary")) else "artisan"
