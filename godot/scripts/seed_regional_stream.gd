@@ -5776,10 +5776,11 @@ func _extract_backdrop_lod_parts(aid: String, target_lod: int = 1) -> Dictionary
 				var lod_nodes: Dictionary = lod_nodes_v as Dictionary
 				var chosen: Array = lod_nodes.get(target_lod, []) as Array
 				if not chosen.is_empty():
+					var visited_ids: Dictionary = {}
 					for ln_v: Variant in chosen:
 						if ln_v is Node3D and is_instance_valid(ln_v):
 							var rel_xf: Transform3D = _backdrop_relative_xform(root_node, ln_v as Node3D)
-							_collect_backdrop_mesh_parts(ln_v as Node3D, rel_xf, lod_parts)
+							_collect_backdrop_mesh_parts(ln_v as Node3D, rel_xf, lod_parts, visited_ids)
 			if root_node != null and is_instance_valid(root_node):
 				root_node.free()
 			if not lod_parts.is_empty():
@@ -5800,7 +5801,16 @@ static func _backdrop_relative_xform(ancestor: Node3D, node: Node3D) -> Transfor
 	return xf
 
 
-static func _collect_backdrop_mesh_parts(node: Node, acc_xf: Transform3D, out_parts: Array[Dictionary]) -> void:
+static func _collect_backdrop_mesh_parts(
+	node: Node,
+	acc_xf: Transform3D,
+	out_parts: Array[Dictionary],
+	visited_ids: Dictionary = {}
+) -> void:
+	var nid: int = node.get_instance_id()
+	if visited_ids.has(nid):
+		return
+	visited_ids[nid] = true
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
@@ -5826,7 +5836,7 @@ static func _collect_backdrop_mesh_parts(node: Node, acc_xf: Transform3D, out_pa
 			})
 	for ch: Node in node.get_children():
 		var next_xf: Transform3D = acc_xf * (ch as Node3D).transform if ch is Node3D else acc_xf
-		_collect_backdrop_mesh_parts(ch, next_xf, out_parts)
+		_collect_backdrop_mesh_parts(ch, next_xf, out_parts, visited_ids)
 
 
 # ============================================================================

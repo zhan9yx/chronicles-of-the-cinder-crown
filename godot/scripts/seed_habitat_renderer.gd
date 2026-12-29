@@ -321,11 +321,6 @@ var _proxy_rock_mat: Material = null
 var _midfield_canopy_mat: Material = null
 static var _habitat_proxy_shader_cull: Shader = null
 static var _habitat_proxy_shader_nocull: Shader = null
-
-
-static func clear_static_cache() -> void:
-	_habitat_proxy_shader_cull = null
-	_habitat_proxy_shader_nocull = null
 var _grass_card_mesh: ArrayMesh = null
 var _wildflower_card_mesh: ArrayMesh = null
 var _grass_carpet_mesh: ArrayMesh = null
@@ -3681,6 +3676,11 @@ func _compute_root_embedment_m(layer: int, slope_rad: float, instance_id: int) -
 # (Pure indexed ArrayMesh — ZERO BoxMesh primitives!)
 # ==============================================================================
 
+static func clear_static_cache() -> void:
+	_habitat_proxy_shader_cull = null
+	_habitat_proxy_shader_nocull = null
+
+
 static func _make_habitat_proxy_material(roughness: float, metallic: float = 0.0, cull_disabled: bool = false) -> ShaderMaterial:
 	var sh: Shader = _habitat_proxy_shader_nocull if cull_disabled else _habitat_proxy_shader_cull
 	if sh == null:
@@ -5379,7 +5379,7 @@ func _build_midfield_multi_lobe_crown_mesh() -> ArrayMesh:
 	var col: Array = []
 	var idx: Array = []
 
-	# 1. Narrow grounded tapered trunk (y = -0.15..0.38); warm bark tint reads earthy brown under green instance colors.
+	# 1. Narrow grounded tapered trunk (y = -0.15..0.38); neutral cool bark avoids warm reddish cast on alpine/snow trees.
 	_append_frustum_prism(
 		pos, nrm, col, idx,
 		Vector3(0.0, -0.15, 0.0),
@@ -5387,8 +5387,8 @@ func _build_midfield_multi_lobe_crown_mesh() -> ArrayMesh:
 		0.095,
 		0.065,
 		4,
-		Color(0.92, 0.38, 0.26, 1.0),
-		Color(0.98, 0.44, 0.30, 1.0),
+		Color(0.62, 0.54, 0.46, 1.0),
+		Color(0.70, 0.62, 0.54, 1.0),
 		false,
 		false,
 		0.0

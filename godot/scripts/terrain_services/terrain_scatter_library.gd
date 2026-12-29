@@ -1194,13 +1194,29 @@ func _attach_scatter_multimesh(
 		or name_low.contains("outcrop")
 	)
 	var is_boulder: bool = key_low.begins_with("boulder") or name_low.contains("boulder")
-	var is_tree_trunk: bool = key_low.ends_with("_trunk") or name_low.ends_with("_trunks")
-	var is_tree_canopy: bool = key_low.ends_with("_canopy") or name_low.ends_with("_canopies")
-	var is_tree_direct: bool = (key_low.begins_with("tree_") or name_low.contains("tree_")) and not is_tree_trunk and not is_tree_canopy
+	var is_non_tree_cover: bool = is_grass or is_wildflower_or_pebble or is_shrub or is_small_rock_or_ore or is_boulder
+	# Check direct catalog trees BEFORE `_canopy`/`_trunk` suffix matching so real species IDs
+	# such as `c5_flr_golden_ginkgo_fan_canopy` are never misclassified as procedural canopies.
+	var is_tree_direct: bool = (
+		not is_non_tree_cover
+		and (
+			(name_low.contains("tree_") and not name_low.ends_with("_trunks") and not name_low.ends_with("_canopies"))
+			or (key_low.begins_with("tree_") and not key_low.ends_with("_trunk") and not key_low.ends_with("_canopy"))
+			or key_low.begins_with("c1_flora_")
+			or key_low.begins_with("c5_flr_")
+			or key_low.begins_with("c10_bir_")
+			or key_low.begins_with("c10_alp_")
+			or key_low.begins_with("c10_cst_")
+			or key_low.begins_with("c10_dsv_")
+			or key_low.begins_with("eco_can_")
+		)
+	)
+	var is_tree_trunk: bool = not is_tree_direct and (key_low.ends_with("_trunk") or name_low.ends_with("_trunks"))
+	var is_tree_canopy: bool = not is_tree_direct and (key_low.ends_with("_canopy") or name_low.ends_with("_canopies"))
 
-	# Only large boulders and tree trunks / close direct trees cast shadows;
-	# wildflowers, pebbles, grass, shrubs, small rocks/ores, and distant canopies disable shadows.
-	var casts_shadow: bool = is_boulder or is_tree_trunk or is_tree_direct
+	# Large boulders, direct catalog trees, and close/mid procedural tree trunks+canopies (<= 95m)
+	# cast shadows; grass, wildflowers, pebbles, shrubs, and small rocks/ores/outcrops disable shadows.
+	var casts_shadow: bool = is_boulder or is_tree_direct or is_tree_trunk or is_tree_canopy
 	mmi.cast_shadow = (
 		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if casts_shadow
