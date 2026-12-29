@@ -382,14 +382,63 @@ func _verify_studio_and_customizer_gate() -> void:
 	_check(not bool(child_beard_rej.get("ok", true)), "Child cohort rejects light_stubble")
 	_check(bool(studio.select_age_cohort("adult").get("ok", false)) and bool(studio.select_sex("male").get("ok", false)), "Restore adult male in customizer")
 
-	# 8th wardrobe slot (gloves) UI & persistence
+	# 8th wardrobe slot (gloves) UI & persistence (zero internal spec jargon!)
 	studio.select_tab("wardrobe")
 	await process_frame
-	_check(studio.find_child("V7GlovesSection", true, false) != null and studio.find_child("Glove_glove_fingerless_travel_leather", true, false) is Button, "Wardrobe tab exposes canonical V7 C-grip glove controls")
+	var gl_hdr_lbl := studio.find_child("V7GlovesSection", true, false) as Label
+	_check(gl_hdr_lbl != null and gl_hdr_lbl.text == "护手" and studio.find_child("Glove_glove_fingerless_travel_leather", true, false) is Button, "Wardrobe tab exposes clean '护手' heading (zero internal jargon) and glove controls")
 	var gl_res := studio.select_wardrobe_piece("gloves", "glove_fingerless_travel_leather")
 	_check(bool(gl_res.get("ok", false)), "Customizer selects 8th wardrobe slot V7 C-grip gloves")
 	var eff := studio.get_effective_v7_recipe()
 	_check(str((eff.get("wardrobe", {}) as Dictionary).get("gloves", {}).get("asset_id", "")) == "glove_fingerless_travel_leather", "Effective V7 recipe carries 8th-slot gloves")
+
+	# Confirm tab idempotency: running _polish_v7_studio_ui() twice must NEVER duplicate Summary_Sex / Summary_AgeCohort
+	studio.select_tab("confirm")
+	await process_frame
+	studio._polish_v7_studio_ui()
+	studio._polish_v7_studio_ui()
+	var sum_sex_nodes := studio.find_children("Summary_Sex*", "Label", true, false)
+	var sum_coh_nodes := studio.find_children("Summary_AgeCohort*", "Label", true, false)
+	_check(sum_sex_nodes.size() == 1 and sum_coh_nodes.size() == 1, "Confirm summary Sex & AgeCohort labels stay strictly idempotent (no duplicates)", "sex=%d coh=%d" % [sum_sex_nodes.size(), sum_coh_nodes.size()])
+
+	# Chronological LIFO interleaving undo/redo across V7 edits and draft edits + Undo/Redo button disabled sync
+	var orig_skin: String = str(studio.draft.get_draft_recipe().get("skinToneHex", ""))
+	var target_skin := ""
+	var target_skin_id := ""
+	for spal: Dictionary in studio.draft.get_skin_palettes_for_race():
+		var shx: String = str(spal.get("skinBase", ""))
+		if not shx.is_empty() and shx.to_lower() != orig_skin.to_lower():
+			target_skin = shx
+			target_skin_id = str(spal.get("id", shx))
+			break
+	var orig_face: String = str(studio.get_option3_state().get("faceShapeId", "oval_balanced"))
+	var target_face := "angular_heroic" if orig_face != "angular_heroic" else "soft_round"
+	var undo_btn := studio.find_child("Undo", true, false) as Button
+	var redo_btn := studio.find_child("Redo", true, false) as Button
+	# Step 1 (V7): sex -> female
+	_check(bool(studio.select_sex("female").get("ok", false)), "Interleave step 1 (V7 sex -> female)")
+	# Step 2 (draft): skin tone change
+	_check(not target_skin_id.is_empty() and bool(studio.select_skin_color(target_skin_id).get("ok", false)), "Interleave step 2 (draft skin tone)")
+	# Step 3 (V7): face shape change
+	_check(bool(studio.select_face_preset(target_face).get("ok", false)), "Interleave step 3 (V7 face preset)")
+	_check(is_instance_valid(undo_btn) and not undo_btn.disabled and is_instance_valid(redo_btn) and redo_btn.disabled, "Undo enabled & Redo disabled after interleaved edits")
+	# Undo #1 must revert Step 3 (face shape) ONLY, leaving skin & sex intact
+	_check(bool(studio.undo_edit().get("ok", false)), "Chronological Undo #1 succeeds")
+	_check(str(studio.get_option3_state().get("faceShapeId", "")) == orig_face and str(studio.draft.get_draft_recipe().get("skinToneHex", "")).to_lower() == target_skin.to_lower() and studio.get_sex() == "female",
+		"Undo #1 reverts Step 3 (V7 face) while preserving Step 2 (draft skin) and Step 1 (V7 sex)")
+	_check(is_instance_valid(redo_btn) and not redo_btn.disabled, "Redo button enabled after Undo #1")
+	# Undo #2 must revert Step 2 (draft skin) ONLY, leaving Step 1 (sex == female) intact
+	_check(bool(studio.undo_edit().get("ok", false)), "Chronological Undo #2 succeeds")
+	_check(str(studio.draft.get_draft_recipe().get("skinToneHex", "")).to_lower() == orig_skin.to_lower() and studio.get_sex() == "female",
+		"Undo #2 reverts Step 2 (draft skin) while preserving Step 1 (V7 sex)")
+	# Undo #3 must revert Step 1 (V7 sex -> male)
+	_check(bool(studio.undo_edit().get("ok", false)), "Chronological Undo #3 succeeds")
+	_check(studio.get_sex() == "male", "Undo #3 reverts Step 1 (V7 sex -> male)")
+	# Redo all 3 in exact forward chronological order
+	_check(bool(studio.redo_edit().get("ok", false)) and studio.get_sex() == "female", "Chronological Redo #1 re-applies Step 1 (V7 sex)")
+	_check(bool(studio.redo_edit().get("ok", false)) and str(studio.draft.get_draft_recipe().get("skinToneHex", "")).to_lower() == target_skin.to_lower(), "Chronological Redo #2 re-applies Step 2 (draft skin)")
+	_check(bool(studio.redo_edit().get("ok", false)) and str(studio.get_option3_state().get("faceShapeId", "")) == target_face, "Chronological Redo #3 re-applies Step 3 (V7 face)")
+	_check(is_instance_valid(redo_btn) and redo_btn.disabled, "Redo button disabled once redo timeline drained")
 
 	# Walk EVERY tab UI tree to enforce CLAUDE.md §7 (0 legacy toggles, 0 middots, 0 emoji, 0 面容风格, 0 helper prose)
 	var legacy_toggle_hits := 0

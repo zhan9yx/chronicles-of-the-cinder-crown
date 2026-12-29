@@ -76,8 +76,11 @@ var _age_cohort := "adult"
 var _v7_gloves_id := ""
 var _active_face_style := DEFAULT_FACE_STYLE
 var _external_cosmetics: CosmeticsScript = CosmeticsScript.new()
-var _v7_undo_stack: Array[Dictionary] = []
-var _v7_redo_stack: Array[Dictionary] = []
+var _undo_timeline: Array[Dictionary] = []
+var _redo_timeline: Array[Dictionary] = []
+var _last_v7_snapshot: Dictionary = {}
+var _last_draft_undo_depth: int = 0
+var _suppress_draft_history_capture: bool = false
 var _v7_committed_state: Dictionary = {}
 var _option3_state := {
 	"faceShapeId": "oval_balanced",
@@ -210,10 +213,11 @@ func open_customizer(
 	_face_tab = "features"
 	_blink_stage = 0
 	_init_option3_from_recipe(initial_recipe if not initial_recipe.is_empty() else draft.get_draft_recipe())
+	_suppress_draft_history_capture = true
 	_enforce_demographic_beard_gate()
-	_v7_undo_stack.clear()
-	_v7_redo_stack.clear()
+	_suppress_draft_history_capture = false
 	_v7_committed_state = _capture_v7_state()
+	_reset_history_baseline()
 	_show_outfit = true
 	_resume_fitting = false
 	_ui.reset_session()
@@ -229,7 +233,6 @@ func open_customizer(
 	set_preview_expression("neutral")
 	set_preview_lighting("daylight")
 	select_tab("face" if draft.mirror_mode else "race")
-	_polish_v7_studio_ui()
 	return result
 
 
@@ -336,11 +339,35 @@ func _restore_v7_state(snap: Dictionary) -> void:
 		_option3_state = (snap["option3_state"] as Dictionary).duplicate(true)
 
 
-func _push_v7_undo() -> void:
-	_v7_undo_stack.append(_capture_v7_state())
-	if _v7_undo_stack.size() > 64:
-		_v7_undo_stack.pop_front()
-	_v7_redo_stack.clear()
+func _reset_history_baseline() -> void:
+	_undo_timeline.clear()
+	_redo_timeline.clear()
+	_last_v7_snapshot = _capture_v7_state()
+	_last_draft_undo_depth = draft.get_undo_depth() if draft != null else 0
+
+
+func _commit_v7_history_entry(v7_before: Dictionary, draft_depth_before: int) -> void:
+	var cur_depth: int = draft.get_undo_depth() if draft != null else 0
+	var d_steps: int = maxi(0, cur_depth - draft_depth_before)
+	var kind: String = "both" if d_steps > 0 else "v7"
+	_undo_timeline.append({
+		"kind": kind,
+		"v7_before": v7_before.duplicate(true),
+		"draft_steps": d_steps,
+	})
+	if _undo_timeline.size() > 64:
+		_undo_timeline.pop_front()
+	_redo_timeline.clear()
+	_last_draft_undo_depth = cur_depth
+	_last_v7_snapshot = _capture_v7_state()
+
+
+func can_undo_edit() -> bool:
+	return not _undo_timeline.is_empty() or (draft != null and draft.can_undo())
+
+
+func can_redo_edit() -> bool:
+	return not _redo_timeline.is_empty() or (draft != null and draft.can_redo())
 
 
 func get_effective_v7_recipe() -> Dictionary:
@@ -522,6 +549,9 @@ func select_voice(id: String) -> Dictionary:
 func randomize_appearance() -> Dictionary:
 	if _show_outfit and not draft.get_studio_wardrobe().is_empty():
 		set_preview_outfit_visible(false)
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
+	_suppress_draft_history_capture = true
 	var result := draft.randomize_cosmetics()
 	if bool(result.get("ok", false)):
 		var f_keys := CosmeticsScript.OPTION3_FACE_SHAPES.keys()
@@ -547,9 +577,13 @@ func randomize_appearance() -> Dictionary:
 		var lpal: Dictionary = CosmeticsScript.OPTION3_LIP_COLORS[randi() % CosmeticsScript.OPTION3_LIP_COLORS.size()]
 		_option3_state["lipColorId"] = str(lpal["id"])
 		_option3_state["lipColorHex"] = str(lpal["lip"])
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(result, "已随机搭配面容、发型与颜色，可撤销")
 	return result
 
@@ -569,9 +603,14 @@ func select_sex(sex_id: String) -> Dictionary:
 	var clean: String = sex_id.strip_edges().to_lower()
 	if not SEX_OPTIONS.has(clean):
 		return {"ok": false, "code": "invalid_sex"}
-	_push_v7_undo()
-	_sex = clean
-	_enforce_demographic_beard_gate()
+	if _sex != clean:
+		var v7_before := _capture_v7_state()
+		var d_before: int = draft.get_undo_depth() if draft != null else 0
+		_suppress_draft_history_capture = true
+		_sex = clean
+		_enforce_demographic_beard_gate()
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 	if _open:
 		_refresh_ui()
 		_sync_preview_rig()
@@ -586,9 +625,14 @@ func select_age_cohort(cohort_id: String) -> Dictionary:
 	var clean: String = cohort_id.strip_edges().to_lower()
 	if not ALL_AGE_COHORTS.has(clean):
 		return {"ok": false, "code": "invalid_age_cohort"}
-	_push_v7_undo()
-	_age_cohort = clean
-	_enforce_demographic_beard_gate()
+	if _age_cohort != clean:
+		var v7_before := _capture_v7_state()
+		var d_before: int = draft.get_undo_depth() if draft != null else 0
+		_suppress_draft_history_capture = true
+		_age_cohort = clean
+		_enforce_demographic_beard_gate()
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 	if _open:
 		_refresh_ui()
 		_sync_preview_rig()
@@ -604,8 +648,11 @@ func select_wardrobe_piece(slot: String, asset_id: String) -> Dictionary:
 			var bad_g := {"ok": false, "code": "unknown_glove_item"}
 			_handle_mutation_result(bad_g, "")
 			return bad_g
-		_push_v7_undo()
-		_v7_gloves_id = clean_g
+		if _v7_gloves_id != clean_g:
+			var v7_before := _capture_v7_state()
+			var d_before: int = draft.get_undo_depth() if draft != null else 0
+			_v7_gloves_id = clean_g
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
@@ -626,11 +673,19 @@ func set_wardrobe_dye(slot: String, channel: String, color: String) -> Dictionar
 
 
 func select_race(race_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_race(race_id)
 	if bool(res.get("ok", false)):
 		_enforce_demographic_beard_gate()
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
-			_polish_v7_studio_ui()
+			_refresh_ui()
+			_sync_preview_rig()
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已切换种族血统")
 	return res
 
@@ -660,24 +715,38 @@ func set_body_morphs(shoulder_pm: int, waist_pm: int, hip_pm: int, muscle_pm: in
 
 
 func select_face_preset(face_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_FACE_SHAPES.has(face_id):
-		_option3_state["faceShapeId"] = face_id
+		if str(_option3_state.get("faceShapeId", "")) != face_id:
+			_option3_state["faceShapeId"] = face_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "faceShapeId": face_id, "face_style": get_active_face_style()}
 		_handle_mutation_result(res_o3, "已更换脸型")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_face_preset(face_id)
 	if bool(res.get("ok", false)):
 		_option3_state["faceShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_FACE.get(face_id, _option3_state["faceShapeId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_FACE.has(face_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_FACE[face_id])
 		_option3_state["faceShapeId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "faceShapeId": mapped, "face_style": get_active_face_style()}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换脸型")
 	return res
 
@@ -699,47 +768,75 @@ func select_face_style(style_id: String) -> Dictionary:
 
 
 func select_hairstyle(hair_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_HAIRSTYLES.has(hair_id):
-		_option3_state["hairstyleId"] = hair_id
+		if str(_option3_state.get("hairstyleId", "")) != hair_id:
+			_option3_state["hairstyleId"] = hair_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "hairstyleId": hair_id}
 		_handle_mutation_result(res_o3, "已更换发型")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_hairstyle(hair_id)
 	if bool(res.get("ok", false)):
 		_option3_state["hairstyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_HAIR.get(hair_id, _option3_state["hairstyleId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_HAIR.has(hair_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_HAIR[hair_id])
 		_option3_state["hairstyleId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "hairstyleId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换发型")
 	return res
 
 
 func select_eyebrow(brow_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_EYEBROWS.has(brow_id):
-		_option3_state["eyebrowId"] = brow_id
+		if str(_option3_state.get("eyebrowId", "")) != brow_id:
+			_option3_state["eyebrowId"] = brow_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "eyebrowId": brow_id}
 		_handle_mutation_result(res_o3, "已更换眉形")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_eyebrow(brow_id)
 	if bool(res.get("ok", false)):
 		_option3_state["eyebrowId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BROW.get(brow_id, _option3_state["eyebrowId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_BROW.has(brow_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_BROW[brow_id])
 		_option3_state["eyebrowId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "eyebrowId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换眉形")
 	return res
 
@@ -755,27 +852,43 @@ func select_beard(beard_id: Variant) -> Dictionary:
 		}
 		_handle_mutation_result(blocked, "")
 		return blocked
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_BEARDS.has(clean_b):
-		_push_v7_undo()
+		_suppress_draft_history_capture = true
+		var changed: bool = str(_option3_state.get("beardId", "none")) != clean_b
 		_option3_state["beardId"] = clean_b
 		if clean_b == "none":
 			draft.set_beard(null)
+		_suppress_draft_history_capture = false
+		if changed or (draft != null and draft.get_undo_depth() > d_before):
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "beardId": clean_b}
 		_handle_mutation_result(res_o3, "已更新胡须")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_beard(beard_id)
 	if bool(res.get("ok", false)):
 		_option3_state["beardId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BEARD.get(clean_b, "none"))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_BEARD.has(clean_b):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_BEARD[clean_b])
 		_option3_state["beardId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "beardId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更新胡须")
 	return res
 
@@ -793,24 +906,38 @@ func select_tattoo_scar(mark_id: Variant) -> Dictionary:
 
 
 func select_eye_shape(eye_shape_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_EYE_SHAPES.has(eye_shape_id):
-		_option3_state["eyeShapeId"] = eye_shape_id
+		if str(_option3_state.get("eyeShapeId", "")) != eye_shape_id:
+			_option3_state["eyeShapeId"] = eye_shape_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "eyeShapeId": eye_shape_id}
 		_handle_mutation_result(res_o3, "已更换眼型")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_eye_shape(eye_shape_id)
 	if bool(res.get("ok", false)):
 		_option3_state["eyeShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_EYE.get(eye_shape_id, _option3_state["eyeShapeId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_EYE.has(eye_shape_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_EYE[eye_shape_id])
 		_option3_state["eyeShapeId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "eyeShapeId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换眼型")
 	return res
 
@@ -822,47 +949,75 @@ func select_eye_pupil_style(pupil_style: String) -> Dictionary:
 
 
 func select_nose_style(nose_style_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_NOSES.has(nose_style_id):
-		_option3_state["noseStyleId"] = nose_style_id
+		if str(_option3_state.get("noseStyleId", "")) != nose_style_id:
+			_option3_state["noseStyleId"] = nose_style_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "noseStyleId": nose_style_id}
 		_handle_mutation_result(res_o3, "已更换鼻型")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_nose_style(nose_style_id)
 	if bool(res.get("ok", false)):
 		_option3_state["noseStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_NOSE.get(nose_style_id, _option3_state["noseStyleId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_NOSE.has(nose_style_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_NOSE[nose_style_id])
 		_option3_state["noseStyleId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "noseStyleId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换鼻型")
 	return res
 
 
 func select_mouth_style(mouth_style_id: String) -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if CosmeticsScript.OPTION3_MOUTHS.has(mouth_style_id):
-		_option3_state["mouthStyleId"] = mouth_style_id
+		if str(_option3_state.get("mouthStyleId", "")) != mouth_style_id:
+			_option3_state["mouthStyleId"] = mouth_style_id
+			_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		var res_o3 := {"ok": true, "mouthStyleId": mouth_style_id}
 		_handle_mutation_result(res_o3, "已更换唇形")
 		return res_o3
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_mouth_style(mouth_style_id)
 	if bool(res.get("ok", false)):
 		_option3_state["mouthStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_MOUTH.get(mouth_style_id, _option3_state["mouthStyleId"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 	elif CosmeticsScript.LEGACY_TO_OPT3_MOUTH.has(mouth_style_id):
 		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_MOUTH[mouth_style_id])
 		_option3_state["mouthStyleId"] = mapped
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		res = {"ok": true, "mouthStyleId": mapped}
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更换唇形")
 	return res
 
@@ -874,6 +1029,8 @@ func select_lip_color(hex_or_id: String) -> Dictionary:
 		if str(entry["id"]) == clean or str(entry["lip"]).to_lower() == clean:
 			matched = entry
 			break
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	if matched.is_empty():
 		if clean.begins_with("#") and clean.length() == 7:
 			_option3_state["lipColorHex"] = clean
@@ -884,6 +1041,7 @@ func select_lip_color(hex_or_id: String) -> Dictionary:
 	else:
 		_option3_state["lipColorId"] = str(matched["id"])
 		_option3_state["lipColorHex"] = str(matched["lip"])
+	_commit_v7_history_entry(v7_before, d_before)
 	if _open:
 		_refresh_ui()
 		_sync_preview_rig()
@@ -906,38 +1064,64 @@ func select_skin_color(hex_or_id: String) -> Dictionary:
 
 func select_hair_color(hex_or_id: String) -> Dictionary:
 	var key := hex_or_id.strip_edges().to_lower()
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	for entry: Dictionary in CosmeticsScript.OPTION3_HAIR_COLORS:
 		if str(entry["id"]) == key or str(entry["base"]).to_lower() == key:
+			_suppress_draft_history_capture = true
 			_option3_state["hairColorId"] = str(entry["id"])
 			_option3_state["hairColorHex"] = str(entry["base"])
-			var res_hex: Dictionary = draft.set_hair_color(str(entry["base"]))
-			if not bool(res_hex.get("ok", false)) and _open:
+			draft.set_hair_color(str(entry["base"]))
+			_suppress_draft_history_capture = false
+			_commit_v7_history_entry(v7_before, d_before)
+			if _open:
 				_refresh_ui()
 				_sync_preview_rig()
 			_handle_mutation_result({"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}, "已更新发色")
 			return {"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_hair_color(hex_or_id)
 	if bool(res.get("ok", false)):
 		_option3_state["hairColorHex"] = str(draft.get_draft_recipe().get("hairColorHex", _option3_state["hairColorHex"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更新发色")
 	return res
 
 
 func select_eye_iris_color(hex_or_id: String) -> Dictionary:
 	var key := hex_or_id.strip_edges().to_lower()
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
 	for entry: Dictionary in CosmeticsScript.OPTION3_IRIS_COLORS:
 		if str(entry["id"]) == key or str(entry["iris"]).to_lower() == key:
+			_suppress_draft_history_capture = true
 			_option3_state["irisColorId"] = str(entry["id"])
 			_option3_state["eyeIrisHex"] = str(entry["iris"])
-			var res_hex: Dictionary = draft.set_eye_iris_color(str(entry["iris"]))
-			if not bool(res_hex.get("ok", false)) and _open:
+			draft.set_eye_iris_color(str(entry["iris"]))
+			_suppress_draft_history_capture = false
+			_commit_v7_history_entry(v7_before, d_before)
+			if _open:
 				_refresh_ui()
 				_sync_preview_rig()
 			_handle_mutation_result({"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}, "已更新瞳色")
 			return {"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.set_eye_iris_color(hex_or_id)
 	if bool(res.get("ok", false)):
 		_option3_state["eyeIrisHex"] = str(draft.get_draft_recipe().get("eyeIrisHex", _option3_state["eyeIrisHex"]))
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已更新瞳色")
 	return res
 
@@ -1051,16 +1235,41 @@ func set_preview_expression(expr_id: String) -> Dictionary:
 
 
 func undo_edit() -> Dictionary:
-	if not _v7_undo_stack.is_empty():
-		_v7_redo_stack.append(_capture_v7_state())
-		_restore_v7_state(_v7_undo_stack.pop_back())
+	if not _undo_timeline.is_empty():
+		var entry: Dictionary = _undo_timeline.pop_back()
+		var v7_now := _capture_v7_state()
+		var kind: String = str(entry.get("kind", "v7"))
+		var d_steps: int = int(entry.get("draft_steps", 1 if kind == "draft" else 0))
+		_suppress_draft_history_capture = true
+		var draft_undone: int = 0
+		if (kind == "draft" or kind == "both") and draft != null:
+			for _s: int in range(maxi(1, d_steps)):
+				var u_res: Dictionary = draft.undo()
+				if bool(u_res.get("ok", false)):
+					draft_undone += 1
+		if entry.get("v7_before") is Dictionary:
+			_restore_v7_state(entry["v7_before"] as Dictionary)
+		_suppress_draft_history_capture = false
+		_last_draft_undo_depth = draft.get_undo_depth() if draft != null else 0
+		_last_v7_snapshot = _capture_v7_state()
+		_redo_timeline.append({
+			"kind": kind,
+			"v7_after": v7_now,
+			"draft_steps": draft_undone if kind != "v7" else 0,
+		})
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		_set_footer_status("已撤销上一步修改", Tokens.OCHRE)
-		return {"ok": true, "recipe": get_effective_v7_recipe()}
-	var res: Dictionary = draft.undo()
+		return {"ok": true, "kind": kind, "recipe": get_effective_v7_recipe()}
+	_suppress_draft_history_capture = true
+	var res: Dictionary = draft.undo() if draft != null else {"ok": false, "code": "nothing_to_undo"}
+	_suppress_draft_history_capture = false
+	_last_draft_undo_depth = draft.get_undo_depth() if draft != null else 0
 	if bool(res.get("ok", false)):
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 		_set_footer_status("已撤销上一步修改", Tokens.OCHRE)
 	else:
 		_set_footer_status("暂无可撤销记录", Tokens.MIST)
@@ -1068,16 +1277,41 @@ func undo_edit() -> Dictionary:
 
 
 func redo_edit() -> Dictionary:
-	if not _v7_redo_stack.is_empty():
-		_v7_undo_stack.append(_capture_v7_state())
-		_restore_v7_state(_v7_redo_stack.pop_back())
+	if not _redo_timeline.is_empty():
+		var entry: Dictionary = _redo_timeline.pop_back()
+		var v7_now := _capture_v7_state()
+		var kind: String = str(entry.get("kind", "v7"))
+		var d_steps: int = int(entry.get("draft_steps", 1 if kind == "draft" else 0))
+		_suppress_draft_history_capture = true
+		var draft_redone: int = 0
+		if (kind == "draft" or kind == "both") and draft != null:
+			for _s: int in range(maxi(1, d_steps)):
+				var r_res: Dictionary = draft.redo()
+				if bool(r_res.get("ok", false)):
+					draft_redone += 1
+		if entry.get("v7_after") is Dictionary:
+			_restore_v7_state(entry["v7_after"] as Dictionary)
+		_suppress_draft_history_capture = false
+		_last_draft_undo_depth = draft.get_undo_depth() if draft != null else 0
+		_last_v7_snapshot = _capture_v7_state()
+		_undo_timeline.append({
+			"kind": kind,
+			"v7_before": v7_now,
+			"draft_steps": draft_redone if kind != "v7" else 0,
+		})
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
 		_set_footer_status("已重做修改", Tokens.OCHRE)
-		return {"ok": true, "recipe": get_effective_v7_recipe()}
-	var res: Dictionary = draft.redo()
+		return {"ok": true, "kind": kind, "recipe": get_effective_v7_recipe()}
+	_suppress_draft_history_capture = true
+	var res: Dictionary = draft.redo() if draft != null else {"ok": false, "code": "nothing_to_redo"}
+	_suppress_draft_history_capture = false
+	_last_draft_undo_depth = draft.get_undo_depth() if draft != null else 0
 	if bool(res.get("ok", false)):
+		if _open:
+			_refresh_ui()
+			_sync_preview_rig()
 		_set_footer_status("已重做修改", Tokens.OCHRE)
 	else:
 		_set_footer_status("暂无可重做记录", Tokens.MIST)
@@ -1085,6 +1319,9 @@ func redo_edit() -> Dictionary:
 
 
 func reset_to_default() -> Dictionary:
+	var v7_before := _capture_v7_state()
+	var d_before: int = draft.get_undo_depth() if draft != null else 0
+	_suppress_draft_history_capture = true
 	var res: Dictionary = draft.reset_to_default()
 	if bool(res.get("ok", false)):
 		_sex = "male"
@@ -1092,17 +1329,20 @@ func reset_to_default() -> Dictionary:
 		_v7_gloves_id = ""
 		_init_option3_from_recipe(draft.get_draft_recipe())
 		_enforce_demographic_beard_gate()
+		_suppress_draft_history_capture = false
+		_commit_v7_history_entry(v7_before, d_before)
 		if _open:
 			_refresh_ui()
 			_sync_preview_rig()
+	else:
+		_suppress_draft_history_capture = false
 	_handle_mutation_result(res, "已恢复默认外观")
 	return res
 
 
 func cancel_changes() -> Dictionary:
 	_restore_v7_state(_v7_committed_state)
-	_v7_undo_stack.clear()
-	_v7_redo_stack.clear()
+	_reset_history_baseline()
 	close_customizer(true)
 	return {"ok": true, "recipe": draft.get_committed_recipe(), "committed_mutated": false, "actor_id": draft.actor_id, "revision": draft.committed_revision}
 
@@ -1128,8 +1368,7 @@ func confirm_changes(cmd_id: String = "") -> Dictionary:
 		result = draft.commit(_bound_hub, cmd_id)
 	if result.get("ok", false):
 		_v7_committed_state = _capture_v7_state()
-		_v7_undo_stack.clear()
-		_v7_redo_stack.clear()
+		_reset_history_baseline()
 		result["style_id"] = CANONICAL_STYLE_ID
 		result["face_style"] = DEFAULT_FACE_STYLE
 		result["v7_recipe"] = v7_snapshot
@@ -1147,6 +1386,20 @@ func confirm_changes(cmd_id: String = "") -> Dictionary:
 
 
 func _on_draft_changed(snapshot: Dictionary) -> void:
+	if not _suppress_draft_history_capture and draft != null:
+		var cur_depth: int = draft.get_undo_depth()
+		if cur_depth > _last_draft_undo_depth:
+			var d_steps: int = cur_depth - _last_draft_undo_depth
+			_undo_timeline.append({
+				"kind": "draft",
+				"v7_before": _last_v7_snapshot.duplicate(true),
+				"draft_steps": d_steps,
+			})
+			if _undo_timeline.size() > 64:
+				_undo_timeline.pop_front()
+			_redo_timeline.clear()
+		_last_draft_undo_depth = cur_depth
+		_last_v7_snapshot = _capture_v7_state()
 	if _open:
 		_refresh_ui()
 		_sync_preview_rig()
@@ -1214,7 +1467,7 @@ func _polish_v7_studio_ui() -> void:
 			rn.get_parent().remove_child(rn)
 			rn.free()
 
-	# Clean any legacy "面容风格" row inside Confirm summary folio
+	# Clean any legacy "面容风格" row inside Confirm summary folio (idempotent in-place update)
 	var folio: Node = page.get_node_or_null("PaperFolio")
 	if is_instance_valid(folio):
 		var sheet := folio.get_child(0) as VBoxContainer if folio.get_child_count() > 0 else null
@@ -1223,18 +1476,22 @@ func _polish_v7_studio_ui() -> void:
 				if sl is Label and (sl as Label).text.begins_with("面容风格"):
 					sheet.remove_child(sl)
 					sl.free()
-			var sex_line := Label.new()
-			sex_line.name = "Summary_Sex"
+			var sex_line: Label = sheet.get_node_or_null("Summary_Sex") as Label
+			if not is_instance_valid(sex_line):
+				sex_line = Label.new()
+				sex_line.name = "Summary_Sex"
+				sex_line.add_theme_color_override("font_color", Tokens.INK)
+				sex_line.add_theme_font_size_override("font_size", 14)
+				sheet.add_child(sex_line)
 			sex_line.text = "性别    %s" % str(SEX_OPTIONS.get(_sex, "男性"))
-			sex_line.add_theme_color_override("font_color", Tokens.INK)
-			sex_line.add_theme_font_size_override("font_size", 14)
-			sheet.add_child(sex_line)
-			var cohort_line := Label.new()
-			cohort_line.name = "Summary_AgeCohort"
+			var cohort_line: Label = sheet.get_node_or_null("Summary_AgeCohort") as Label
+			if not is_instance_valid(cohort_line):
+				cohort_line = Label.new()
+				cohort_line.name = "Summary_AgeCohort"
+				cohort_line.add_theme_color_override("font_color", Tokens.INK)
+				cohort_line.add_theme_font_size_override("font_size", 14)
+				sheet.add_child(cohort_line)
 			cohort_line.text = "年龄    %s" % str(AGE_COHORT_OPTIONS.get(_age_cohort, "壮年"))
-			cohort_line.add_theme_color_override("font_color", Tokens.INK)
-			cohort_line.add_theme_font_size_override("font_size", 14)
-			sheet.add_child(cohort_line)
 
 	# Inject canonical V7 Sex & Age Cohort selectors on the "race" tab
 	if _active_tab == "race" and page.get_node_or_null("V7SexGrid") == null:
@@ -1283,11 +1540,11 @@ func _polish_v7_studio_ui() -> void:
 			cbtn.pressed.connect(select_age_cohort.bind(ck))
 			coh_grid.add_child(cbtn)
 
-	# Inject 8th canonical V7 wardrobe slot (sculpted C-grip gloves) on "wardrobe" tab
+	# Inject 8th canonical V7 wardrobe slot (gloves) on "wardrobe" tab
 	if _active_tab == "wardrobe" and page.get_node_or_null("V7GlovesSection") == null:
 		var gl_hdr := Label.new()
 		gl_hdr.name = "V7GlovesSection"
-		gl_hdr.text = "护手（V7 C-Grip）"
+		gl_hdr.text = "护手"
 		gl_hdr.add_theme_color_override("font_color", Tokens.OCHRE)
 		gl_hdr.add_theme_font_size_override("font_size", 14)
 		page.add_child(gl_hdr)
@@ -1315,6 +1572,14 @@ func _polish_v7_studio_ui() -> void:
 			gbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			gbtn.pressed.connect(select_wardrobe_piece.bind("gloves", gid))
 			gl_grid.add_child(gbtn)
+
+	# Keep Undo / Redo footer buttons synced with the unified chronological timeline
+	var undo_btn: Button = _ui.get("_undo") as Button
+	if is_instance_valid(undo_btn):
+		undo_btn.disabled = not can_undo_edit()
+	var redo_btn: Button = _ui.get("_redo") as Button
+	if is_instance_valid(redo_btn):
+		redo_btn.disabled = not can_redo_edit()
 
 	# Guarantee zero spaced middots across all visible UI labels
 	var walk: Array[Node] = [_ui]
