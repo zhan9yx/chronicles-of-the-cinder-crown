@@ -1336,9 +1336,14 @@ func mount_v7_visual_site_phase(progressive_mount: bool = false) -> void:
 		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
 		if _v6_composition_active:
 			refresh_v07_bearing_audit()
+			t_aud = Time.get_ticks_usec()
+			if w._svc_presentation != null and w._svc_presentation.has_method("register_v5_streetwall_fixture_lights"):
+				w._svc_presentation.register_v5_streetwall_fixture_lights()
+			t_lgt = Time.get_ticks_usec()
 			w._v5_init_order_trace.append("v6_city_composition_mounted")
-		t_aud = Time.get_ticks_usec()
-		t_lgt = t_aud
+		else:
+			t_aud = t_mnt
+			t_lgt = t_mnt
 	if not w._v5_init_order_trace.has("city_and_hydro_nodes_configured"):
 		w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
 	_compact_v7_post_mount_staging()

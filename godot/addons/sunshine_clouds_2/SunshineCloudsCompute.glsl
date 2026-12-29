@@ -515,8 +515,8 @@ void main() {
 	float smallNoiseMultiplier = genericData.data.small_noise_strength;
 
 	float coverage = genericData.data.cloud_coverage * 1.01;
-	float lightingdensityMultiplier = genericData.data.cloud_lighting_power;
-	lightingdensityMultiplier += lightingdensityMultiplier * 3.0 * coverage;
+	float clampedCoverage = clamp(coverage, 0.0, 1.0);
+	float lightingdensityMultiplier = genericData.data.cloud_lighting_power * (1.0 + 0.45 * clampedCoverage);
 
 	vec4 aobase = genericData.data.ambientGroundLightColor;
 	
@@ -720,14 +720,16 @@ void main() {
 					float sunUpWeight = directionalLightSunUpPower[lightI].r;
 
 					int thislightingStepCount = min(int(directionalLights[lightI].direction.w), lightingStepCount);
-					float henyeygreenstein =  pow(HenyeyGreenstein(genericData.data.anisotropy, directionalLightSunUpPower[lightI].b), mix(1.0, 2.0, 1.0 - genericData.data.anisotropy)); 
-					float densitySample = sampleLighting(thislightingStepCount, curPos, extralargeNoisePos, largeNoisePos, mediumNoisePos, smallNoisePos, sundir, densityMultiplier * lightingdensityMultiplier, sunUpWeight, lightingStepDistance, cloudceiling, cloudfloor, extralargenoiseScale, largenoiseScale, mediumnoiseScale, smallnoiseScale, coverage, smallNoiseMultiplier, curlPower, curLod);
-					densitySample = BeersLaw(lightingStepDistance, densitySample * henyeygreenstein);
-					//densitySample = Powder(lightingStepDistance, densitySample);
-					float thisStepLightingWeight = (pow(densitySample, lightingSharpness)) * sunUpWeight;
-					
+					float henyeygreenstein = pow(HenyeyGreenstein(genericData.data.anisotropy, directionalLightSunUpPower[lightI].b), mix(1.0, 2.0, 1.0 - genericData.data.anisotropy));
+					float rawDensitySample = sampleLighting(thislightingStepCount, curPos, extralargeNoisePos, largeNoisePos, mediumNoisePos, smallNoisePos, sundir, densityMultiplier * lightingdensityMultiplier, sunUpWeight, lightingStepDistance, cloudceiling, cloudfloor, extralargenoiseScale, largenoiseScale, mediumnoiseScale, smallnoiseScale, coverage, smallNoiseMultiplier, curlPower, curLod);
+					float singleScatter = BeersLaw(lightingStepDistance, rawDensitySample * henyeygreenstein);
+					float multiScatter = BeersLaw(lightingStepDistance * 0.22, rawDensitySample * 0.22) * mix(0.24, 0.48, clampedCoverage);
+					float diffuseFloor = mix(0.08, 0.26, clampedCoverage);
+					float densitySample = max(singleScatter, max(multiScatter, diffuseFloor));
+					float thisStepLightingWeight = pow(clamp(densitySample, 0.0, 1.0), lightingSharpness) * sunUpWeight;
 
-					lightColor.rgb += pow(directionalLights[lightI].color.rgb * directionalLights[lightI].color.a * thisStepLightingWeight, vec3(2.2)) * powderEffect;
+					vec3 directRadiance = directionalLights[lightI].color.rgb * (directionalLights[lightI].color.a * 0.55) * thisStepLightingWeight * powderEffect;
+					lightColor.rgb += directRadiance;
 					directionalLightSunUpPower[lightI].g += directionalLights[lightI].color.a * thisStepLightingWeight;
 					// if (thislightingStepCount > 0){
 					// 	float henyeygreenstein =  pow(HenyeyGreenstein(genericData.data.anisotropy, directionalLightSunUpPower[lightI].b), mix(1.0, 2.0, 1.0 - genericData.data.anisotropy)); 
@@ -785,7 +787,7 @@ void main() {
 						lightDistanceWeight = pointLights[lightI].color.a * pow((1.0 - lightDistanceWeight), 2.2) * densitySample;
 
 
-						lightColor.rgb += pow(pointLights[lightI].color.rgb * lightDistanceWeight, vec3(2.2));
+						lightColor.rgb += pointLights[lightI].color.rgb * lightDistanceWeight;
 					}
 				}
 				
@@ -836,14 +838,18 @@ void main() {
 
 	density *= clamp(smoothstep(maxstep * stepCount, minstep * stepCount, traveledDistance), 0.0, 1.0);
 
-	ambient = clamp(ambient / lightingSamples, 0.0, 1.0);
-	paintedColor = clamp(paintedColor / lightingSamples, 0.0, 1.0);
+	float safeSamples = max(lightingSamples, 1.0);
+	ambient = clamp(ambient / safeSamples, 0.0, 1.0);
+	paintedColor = lightingSamples > 0.0 ? clamp(paintedColor / safeSamples, 0.0, 1.0) : vec3(1.0);
 
-
-	vec3 ambientLight = genericData.data.ambientLightColor.rgb * totalLightPower;
-	ambientLight = mix(ambientLight, ambientLight * aobase.rgb, ambient * aobase.a) * paintedColor;
-	lightColor.rgb += ambientLight;
-	// lightColor.rgb = ambientLight + clamp(lightColor.rgb / lightingSamples, vec3(0.0), vec3(1.0));
+	float daylightFactor = clamp(totalLightPower / 0.5, 0.0, 1.0);
+	float coverageFloor = mix(0.10, mix(0.35, 0.80, clampedCoverage), daylightFactor);
+	float ambientPower = clamp(max(totalLightPower, coverageFloor), 0.0, 1.45);
+	vec3 ambientLight = genericData.data.ambientLightColor.rgb * ambientPower;
+	ambientLight = mix(ambientLight, ambientLight * mix(vec3(1.0), aobase.rgb, 0.45), ambient * aobase.a) * mix(vec3(1.0), paintedColor, 0.35);
+	lightColor.rgb = max(lightColor.rgb + ambientLight, vec3(0.0));
+	// Soft HDR highlight roll-off to prevent blinding white forward-scattering blowouts at noon.
+	lightColor.rgb = lightColor.rgb / (vec3(1.0) + 0.15 * lightColor.rgb);
 	lightColor.a = density;
 
 	vec3 physicalFogColor = lightColor.rgb;
