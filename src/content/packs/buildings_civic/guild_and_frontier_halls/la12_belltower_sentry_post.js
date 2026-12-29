@@ -222,9 +222,56 @@ function blockTone(base, x, y, z, amp = 0.08, sx = 4, sy = 3, sz = 4) {
   return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
 }
 
+const MAT_BY_HEX = new Map([
+  [PAL.foundMain, 'ashlar'],
+  [PAL.foundAlt, 'ashlar'],
+  [PAL.mossPlinth, 'foliage'],
+  [PAL.quoinStone, 'ashlar'],
+  [PAL.stoneLight, 'ashlar'],
+  [PAL.wallCream, 'plaster'],
+  [PAL.wallWarm, 'plaster'],
+  [PAL.timberDark, 'timber'],
+  [PAL.timberMid, 'timber'],
+  [PAL.floorA, 'timber'],
+  [PAL.floorB, 'timber'],
+  [PAL.threshold, 'ashlar'],
+  [PAL.shutter, 'timber'],
+  [PAL.awningRed, 'fabric'],
+  [PAL.awningCream, 'fabric'],
+  [PAL.lanternGlow, 'emissive_rune'],
+  [PAL.emberGlow, 'emissive_rune'],
+  [PAL.bronzeDark, 'brass'],
+  [PAL.bronzeMid, 'brass'],
+  [PAL.bronzeBright, 'brass'],
+  [PAL.steel, 'iron'],
+  [PAL.roofMain, 'tile'],
+  [PAL.roofAlt, 'tile'],
+  [PAL.roofRidge, 'brass'],
+  [PAL.iron, 'iron'],
+  [PAL.bannerBlue, 'fabric'],
+]);
+const MAT_ALIAS = new Map([
+  ['glow', 'emissive_rune'],
+  ['emissive_lamp', 'emissive_rune'],
+  ['wood', 'timber'],
+  ['bronze', 'brass'],
+  ['steel', 'iron'],
+  ['cloth', 'fabric'],
+  ['stone_ashlar', 'ashlar'],
+  ['roof', 'tile'],
+  ['slate', 'tile'],
+  ['shingle', 'tile'],
+  ['moss', 'foliage'],
+]);
+function resolveMat(mat, color) {
+  if (typeof mat === 'string' && mat.length > 0) return MAT_ALIAS.get(mat) || mat;
+  if (typeof color === 'number') return MAT_BY_HEX.get(color) || 'ashlar';
+  return 'ashlar';
+}
+
 function setVox(g, x, y, z, color, mat = null) {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
-  g.set(x, y, z, color, mat);
+  g.set(x, y, z, color, resolveMat(mat, color));
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
@@ -234,11 +281,12 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   const yb = Math.min(DIM_Y - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(DIM_Z - 1, Math.max(z0, z1));
+  const isFn = typeof colorFn === 'function';
   for (let y = ya; y <= yb; y++) {
     for (let z = za; z <= zb; z++) {
       for (let x = xa; x <= xb; x++) {
-        const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        g.set(x, y, z, c, mat);
+        const c = isFn ? colorFn(x, y, z) : colorFn;
+        g.set(x, y, z, c, resolveMat(mat, isFn ? colorFn : c));
       }
     }
   }
@@ -815,6 +863,10 @@ function buildBelfryAndSpireRoof(g) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, resolveMat(m, c));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, resolveMat(m, c));
   const glassPanes = [];
   const clothParts = [];
 

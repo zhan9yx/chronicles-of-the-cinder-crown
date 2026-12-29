@@ -100,11 +100,19 @@ export const spec = Object.freeze({
   minY: +(-(GRADE * VS)).toFixed(5),
 });
 
+const MAT_BY_FN = new WeakMap();
+const MAT_BY_COLOR = new Map([
+  [0xffc864, 'emissive_rune'],
+  [0xffaa44, 'emissive_rune'],
+  [0xffd27a, 'emissive_rune'],
+  [0xffcf70, 'emissive_rune'],
+]);
+
 function makeMossBoulder(loHex, hiHex, mossHex) {
   const base = paint('ashlar', hiHex);
   const dark = shadeColorHex(loHex, 0.86);
   const moss = paint('plaster', mossHex);
-  return (x, y, z) => {
+  const fn = (x, y, z) => {
     const course = Math.floor(y / 7);
     const seam = (((x + z + course * 5) % 15) + 15) % 15;
     const mossPatch = (((x * 13 + z * 29 + y * 11) % 17) + 17) % 17;
@@ -112,21 +120,29 @@ function makeMossBoulder(loHex, hiHex, mossHex) {
     if (mossPatch < 3 && y < PLATE - 6) return moss(x, y, z);
     return base(x, y, z);
   };
+  MAT_BY_FN.set(fn, 'stone');
+  return fn;
 }
 
 function makeTimber(hex) {
   const base = paint('timber', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'timber');
+  return fn;
 }
 
 function makeThatch(hex) {
   const base = paint('tile', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'thatch');
+  return fn;
 }
 
 function makeMetal(hex) {
   const base = paint('metal', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'forged_metal');
+  return fn;
 }
 
 function makeGridMapper(g) {
@@ -611,6 +627,13 @@ function buildShellSpec(mapper, glassSpecs) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1)
+    ? ((typeof c === 'function' ? MAT_BY_FN.get(c) : MAT_BY_COLOR.get(c)) ?? 'stone')
+    : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
   const pal = {
     mossWall: makeMossBoulder(0x5e6456, 0x868c7e, 0x4e6e44),
     plinth: makeMossBoulder(0x464a42, 0x62685c, 0x3f5c38),

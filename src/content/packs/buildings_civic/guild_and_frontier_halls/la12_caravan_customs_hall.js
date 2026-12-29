@@ -245,6 +245,37 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const P = createPalette(lodLevel);
   const g = grid(224, 186, 186, VS);
+  const PAL_MAT = new Map([
+    [P.foundationDark, 'ashlar'],
+    [P.foundationMid, 'ashlar'],
+    [P.quoinStone, 'ashlar'],
+    [P.thresholdStone, 'ashlar'],
+    [P.mossPlinth, 'foliage'],
+    [P.wallPrimary, 'plaster'],
+    [P.wallSecondary, 'plaster'],
+    [P.timberDark, 'timber'],
+    [P.timberMid, 'timber'],
+    [P.plankLight, 'timber'],
+    [P.floorTileA, 'tile'],
+    [P.floorTileB, 'tile'],
+    [P.roofMain, 'tile'],
+    [P.roofAlt, 'tile'],
+    [P.roofRidge, 'tile'],
+    [P.shutterNavy, 'timber'],
+    [P.ironDark, MAT_METAL],
+    [P.ironPlate, MAT_METAL],
+    [P.brassGold, 'brass'],
+    [P.bronzeMid, 'brass'],
+    [P.hearthBrick, 'stone'],
+    [P.emberGlow, MAT_LAMP],
+    [P.lanternGlow, MAT_LAMP],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'tile');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'tile');
 
   const a = PLAN_A; // 22
   const b = PLAN_B; // 158

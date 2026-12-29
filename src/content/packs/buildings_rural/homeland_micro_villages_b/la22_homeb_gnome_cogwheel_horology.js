@@ -319,6 +319,33 @@ function buildCogwheelMainDialGrid() {
 
 function buildGnomeHorologyVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const horoMatMap = new Map([
+    [PAL.stoneDeep, 'ashlar'],
+    [PAL.plinth, 'ashlar'],
+    [PAL.quoin, 'ashlar'],
+    [PAL.cobble, 'stone'],
+    [PAL.plaster, 'plaster'],
+    [PAL.plasterWarm, 'plaster'],
+    [PAL.oak, 'timber'],
+    [PAL.oakDark, 'timber'],
+    [PAL.plank, 'timber'],
+    [PAL.plankDark, 'timber'],
+    [PAL.patinaRoof, 'tile'],
+    [PAL.patinaDark, 'tile'],
+    [PAL.shutterTeal, 'timber'],
+    [PAL.awningTeal, 'fabric'],
+    [PAL.awningGold, 'fabric'],
+    [PAL.iron, 'iron'],
+    [PAL.brass, 'brass'],
+    [PAL.copper, 'brass'],
+    [PAL.emberGlow, 'emissive_rune'],
+    [PAL.lanternGlow, 'emissive_rune'],
+  ]);
+  const _origHoroBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => {
+    const rawMat = mat ?? horoMatMap.get(col) ?? 'ashlar';
+    return _origHoroBox(x0, y0, z0, x1, y1, z1, col, rawMat === 'emissive_lamp' ? 'emissive_rune' : rawMat);
+  };
   const glassPanes = [];
   const clothParts = [];
 

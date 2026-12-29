@@ -192,6 +192,35 @@ function buildShutteredLatticeWindow(g, opts) {
 function _s2w6BaseBuild(id, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel >= 1) || false;
   const g = grid(W, H, D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  const fnMat = new Map([
+    [PALETTE.foundation, 'ashlar'],
+    [PALETTE.fieldstone, 'ashlar'],
+    [PALETTE.stoneLight, 'ashlar'],
+    [PALETTE.stoneDark, 'ashlar'],
+    [PALETTE.joint, 'ashlar'],
+    [PALETTE.logMid, 'timber'],
+    [PALETTE.logLight, 'timber'],
+    [PALETTE.logDark, 'timber'],
+    [PALETTE.chink, 'plaster'],
+    [PALETTE.shingle, 'tile'],
+    [PALETTE.shingleDark, 'tile'],
+    [PALETTE.shutter, 'timber'],
+    [PALETTE.iron, 'iron'],
+    [PALETTE.gold, 'brass'],
+  ]);
+  const hexMat = new Map([[PALETTE.lamp, 'emissive_rune']]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat === 'emissive_lamp' ? 'emissive_rune' : mat;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
   const paneRecords = [];
   const bannerRecords = [];
 

@@ -219,17 +219,62 @@ function carveArchedWindow(g, face, plane, center, sillY, halfW, rectH, archR, f
   }
 }
 
+const MAT_HEX_LA23 = new Map([
+  [0x525561, 'ashlar'], // stoneFound
+  [0x808594, 'ashlar'], // stoneQuoin
+  [0x4e6152, 'foliage'], // mossPlinth
+  [0xe8dfd0, 'plaster'], // plaster
+  [0x593c28, 'timber'], // timber
+  [0x422b1c, 'timber'], // timberDark
+  [0xb59876, 'timber'], // floorWood
+  [0x91764a, 'timber'], // threshold
+  [0x5e3b47, 'timber'], // shutterC
+  [0x78384a, 'fabric'], // burgundy
+  [0xf2df9e, 'fabric'], // creamGold
+  [0xf0c456, 'brass'], // brassHi
+  [0xc99f4c, 'brass'], // brassMid
+  [0xc28346, 'brass'], // brassDark
+  [0x2e313b, 'forged_metal'], // iron
+  [0x3b3530, 'metal'], // pin-ring stud
+  [0x406961, 'tile'], // copperRoof
+  [0x457369, 'tile'], // copperRoof base
+  [0x405469, 'tile'], // copperSlate
+  [0xffcf59, 'emissive_rune'], // lampGlow
+  [0xf4efe1, 'glaze'], // ivoryKey
+  [0x69422b, 'fabric'], // leatherBellows
+  [0x67c7d4, 'glass'],
+  [0x8ccad9, 'glass'],
+  [0x8ea4a8, 'glass'],
+  [0x9cd8e3, 'glass'],
+  [0x8b3a2e, 'tile'],
+]);
+
+function resolveMatLa23(mat, color, matFnMap) {
+  if (mat === 'emissive_lamp') return 'emissive_rune';
+  if (mat) return mat;
+  if (typeof color === 'function') return matFnMap.get(color) || 'ashlar';
+  return MAT_HEX_LA23.get(color) || 'ashlar';
+}
+
 function buildPipeOrganHouse(g, ctx = {}) {
   const coarse = (ctx.lodLevel || 0) >= 1;
+  const matFnMap = new WeakMap();
+  const tagMat = (val, key) => {
+    if (typeof val === 'function') matFnMap.set(val, key);
+    return val;
+  };
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, resolveMatLa23(mat, color, matFnMap));
 
   // Palette anchored directly to homelandVillagesBSpecs.js (c7_homeb_gnome_brass_pipe_organ_house)
-  const stoneFound = coarse ? 0x525561 : paint('ashlar', 0x525561);
-  const stoneQuoin = coarse ? 0x808594 : paint('ashlar', 0x808594);
+  const stoneFound = coarse ? 0x525561 : tagMat(paint('ashlar', 0x525561), 'ashlar');
+  const stoneQuoin = coarse ? 0x808594 : tagMat(paint('ashlar', 0x808594), 'ashlar');
   const mossPlinth = 0x4e6152;
-  const plaster = coarse ? 0xe8dfd0 : paint('plaster', 0xe8dfd0);
+  const plaster = coarse ? 0xe8dfd0 : tagMat(paint('plaster', 0xe8dfd0), 'plaster');
   const timber = 0x593c28;
   const timberDark = 0x422b1c;
-  const floorWood = coarse ? 0xb59876 : paint('timber', 0xb59876);
+  const floorWood = coarse ? 0xb59876 : tagMat(paint('timber', 0xb59876), 'timber');
   const threshold = 0x91764a;
   const shutterC = 0x5e3b47;
   const burgundy = 0x78384a;
@@ -238,7 +283,7 @@ function buildPipeOrganHouse(g, ctx = {}) {
   const brassMid = 0xc99f4c;
   const brassDark = 0xc28346;
   const iron = 0x2e313b;
-  const copperRoof = coarse ? 0x406961 : paint('tile', 0x457369);
+  const copperRoof = coarse ? 0x406961 : tagMat(paint('tile', 0x457369), 'tile');
   const copperSlate = 0x405469;
   const lampGlow = 0xffcf59;
   const ivoryKey = 0xf4efe1;
@@ -781,12 +826,12 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(196, 208, 160, VS);
   buildPipeOrganHouse(g, ctx);
   // Solid mounting bars at exact top pin edges of all 6 banners & interior acoustic drapes
-  g.box(CX - 28, F2_FLOOR + 5, PLAN_D - 1, CX - 16, F2_FLOOR + 9, PLAN_D + 3, 0x593c28);
-  g.box(CX + 16, F2_FLOOR + 5, PLAN_D - 1, CX + 28, F2_FLOOR + 9, PLAN_D + 3, 0x593c28);
-  g.box(CX - 25, F2_FLOOR + 43, PLAN_D - 1, CX - 15, F2_FLOOR + 47, PLAN_D + 3, 0x593c28);
-  g.box(CX + 15, F2_FLOOR + 43, PLAN_D - 1, CX + 25, F2_FLOOR + 47, PLAN_D + 3, 0x593c28);
-  g.box(CX - 23, F1_FLOOR + 35, PLAN_C + 2, CX - 13, F1_FLOOR + 39, PLAN_C + 6, 0x593c28);
-  g.box(CX + 13, F1_FLOOR + 35, PLAN_C + 2, CX + 23, F1_FLOOR + 39, PLAN_C + 6, 0x593c28);
+  g.box(CX - 28, F2_FLOOR + 5, PLAN_D - 1, CX - 16, F2_FLOOR + 9, PLAN_D + 3, 0x593c28, 'timber');
+  g.box(CX + 16, F2_FLOOR + 5, PLAN_D - 1, CX + 28, F2_FLOOR + 9, PLAN_D + 3, 0x593c28, 'timber');
+  g.box(CX - 25, F2_FLOOR + 43, PLAN_D - 1, CX - 15, F2_FLOOR + 47, PLAN_D + 3, 0x593c28, 'timber');
+  g.box(CX + 15, F2_FLOOR + 43, PLAN_D - 1, CX + 25, F2_FLOOR + 47, PLAN_D + 3, 0x593c28, 'timber');
+  g.box(CX - 23, F1_FLOOR + 35, PLAN_C + 2, CX - 13, F1_FLOOR + 39, PLAN_C + 6, 0x593c28, 'timber');
+  g.box(CX + 13, F1_FLOOR + 35, PLAN_C + 2, CX + 23, F1_FLOOR + 39, PLAN_C + 6, 0x593c28, 'timber');
   // Contrasting iron pin-ring studs at banner tops so vertices exist right at cloth pin anchors
   for (const [bx, by, bz] of [
     [CX - 22, F2_FLOOR + 7, PLAN_D + 1],

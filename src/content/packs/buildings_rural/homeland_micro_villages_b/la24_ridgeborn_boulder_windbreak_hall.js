@@ -228,6 +228,52 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     warmStone: 0x7d766b,
     lampGlow: shadeColorHex(0xffcf66, 1.0),
   };
+  {
+    const matByFn = new Map([
+      [mat.boulderBase, 'stone'],
+      [mat.boulderCap, 'stone'],
+      [mat.boulderWall, 'stone'],
+      [mat.boulderDark, 'stone'],
+    ]);
+    const matByHex = new Map([
+      [mat.trim, 'ashlar'], [mat.trimDark, 'ashlar'], [mat.warmStone, 'stone'],
+      [mat.timber, 'timber'], [mat.timberDark, 'timber'], [mat.timberLight, 'timber'], [mat.firewood, 'endgrain'],
+      [mat.iron, 'iron'],
+      [mat.roofSlab, 'tile'], [mat.roofRidge, 'tile'],
+      [mat.lampGlow, 'emissive_rune'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'stone', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'stone') : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
 
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);

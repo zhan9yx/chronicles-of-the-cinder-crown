@@ -1,6 +1,16 @@
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { MASTER, finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+const _lockRoofWithMat = (targetGrid, opts) => {
+  const _roofG = new Proxy(targetGrid, {
+    get(t, p) {
+      if (p === 'box') return (x0, y0, z0, x1, y1, z1, c, k = 'tile') => t.box(x0, y0, z0, x1, y1, z1, c, k);
+      const v = t[p];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  return lockRoof(_roofG, opts);
+};
 
 export const entryId = 'c6_guild_carpenter_sawmill_yard';
 
@@ -129,10 +139,10 @@ function shiftHandleByGrade(handle, gradeMeters) {
 }
 
 function addWorkshopLantern(g, x, y, z, mat) {
-  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron);
-  g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.iron);
-  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.lampGlow, 'emissive_lamp');
-  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.brass);
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.iron, 'iron');
+  g.box(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, mat.iron, 'iron');
+  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.lampGlow, 'emissive_rune');
+  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.brass, 'brass');
 }
 
 function carveTimberGridWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassPanes, local) {
@@ -147,17 +157,17 @@ function carveTimberGridWindow(g, face, wallCoord, centerAlong, y0, halfW, heigh
 
     g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
-    g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.timberDark);
-    g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.timber);
-    g.box(centerAlong + halfW - 1, y0 - 4, wallCoord, centerAlong + halfW + 1, y0 - 2, wallCoord + out * 2, mat.timber);
+    g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.timberDark, 'timber');
+    g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.timber, 'timber');
+    g.box(centerAlong + halfW - 1, y0 - 4, wallCoord, centerAlong + halfW + 1, y0 - 2, wallCoord + out * 2, mat.timber, 'timber');
 
-    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.timber);
-    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.timber);
-    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 3, wallCoord + out * 3, mat.timberDark);
+    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.timber, 'timber');
+    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.timber, 'timber');
+    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 3, wallCoord + out * 3, mat.timberDark, 'timber');
 
     const barZ = wallCoord - out;
-    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.timberDark);
-    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.timberDark);
+    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.timberDark, 'timber');
+    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.timberDark, 'timber');
 
     const gz = wallCoord - out * 2;
     glassPanes.push({
@@ -174,17 +184,17 @@ function carveTimberGridWindow(g, face, wallCoord, centerAlong, y0, halfW, heigh
 
     g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
-    g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.timberDark);
-    g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.timber);
-    g.box(wallCoord, y0 - 4, centerAlong + halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong + halfW + 1, mat.timber);
+    g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.timberDark, 'timber');
+    g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.timber, 'timber');
+    g.box(wallCoord, y0 - 4, centerAlong + halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong + halfW + 1, mat.timber, 'timber');
 
-    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.timber);
-    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.timber);
-    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 3, y1 + 3, centerAlong + halfW + 2, mat.timberDark);
+    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.timber, 'timber');
+    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.timber, 'timber');
+    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 3, y1 + 3, centerAlong + halfW + 2, mat.timberDark, 'timber');
 
     const barX = wallCoord - out;
-    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.timberDark);
-    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.timberDark);
+    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.timberDark, 'timber');
+    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.timberDark, 'timber');
 
     const gx = wallCoord - out * 2;
     glassPanes.push({
@@ -205,17 +215,17 @@ function addShingleDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) 
   const z0 = Math.min(zFace, zBack);
   const z1 = Math.max(zFace, zBack);
 
-  g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.plaster);
+  g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.plaster, 'plaster');
   g.clearBox(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
   g.clearBox(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
 
-  g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.timberDark);
-  g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
+  g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.timberDark, 'timber');
+  g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark, 'timber');
   for (let step = 0; step <= halfW + 2; step += 1) {
     const ry = baseY + h + step;
     const span = halfW + 2 - step;
-    g.box(cx - span, ry, z0 - 1, cx + span, ry, z1 + 1, mat.roofShingle);
-    g.box(cx - span, ry, zFace + outSign, cx + span, ry, zFace + outSign * 2, mat.timberDark);
+    g.box(cx - span, ry, z0 - 1, cx + span, ry, z1 + 1, mat.roofShingle, 'tile');
+    g.box(cx - span, ry, zFace + outSign, cx + span, ry, zFace + outSign * 2, mat.timberDark, 'timber');
   }
 
   glassPanes.push({
@@ -237,11 +247,11 @@ function addChevronBrace(g, face, wallCoord, u0, u1, y0, y1, mat) {
     const ur = Math.round(u1 - (u1 - midU) * t);
     const y = y0 + i;
     if (face === 'front' || face === 'rear') {
-      g.box(ul - 1, y, wallCoord + out, ul + 1, y, wallCoord + out * 2, mat.timber);
-      g.box(ur - 1, y, wallCoord + out, ur + 1, y, wallCoord + out * 2, mat.timber);
+      g.box(ul - 1, y, wallCoord + out, ul + 1, y, wallCoord + out * 2, mat.timber, 'timber');
+      g.box(ur - 1, y, wallCoord + out, ur + 1, y, wallCoord + out * 2, mat.timber, 'timber');
     } else {
-      g.box(wallCoord + out, y, ul - 1, wallCoord + out * 2, y, ul + 1, mat.timber);
-      g.box(wallCoord + out, y, ur - 1, wallCoord + out * 2, y, ur + 1, mat.timber);
+      g.box(wallCoord + out, y, ul - 1, wallCoord + out * 2, y, ul + 1, mat.timber, 'timber');
+      g.box(wallCoord + out, y, ur - 1, wallCoord + out * 2, y, ur + 1, mat.timber, 'timber');
     }
   }
 }
@@ -274,84 +284,88 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     lampGlow: shadeColorHex(0xffd06b, 1.0),
   };
 
-  const stampFront = wallFrame(g, 'front', PLAN_D);
-  const stampRear = wallFrame(g, 'rear', PLAN_C);
-  const stampLeft = wallFrame(g, 'left', PLAN_A);
-  const stampRight = wallFrame(g, 'right', PLAN_B);
+  const _stampFrontRaw = wallFrame(g, 'front', PLAN_D);
+  const stampFront = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampFrontRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampRearRaw = wallFrame(g, 'rear', PLAN_C);
+  const stampRear = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampRearRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampLeftRaw = wallFrame(g, 'left', PLAN_A);
+  const stampLeft = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampLeftRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampRightRaw = wallFrame(g, 'right', PLAN_B);
+  const stampRight = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampRightRaw(u0, v0, d0, u1, v1, d1, c, k);
 
   // =========================================================================
   // 1. HEAVY TIMBER-AND-STONE SAWMILL PLINTH, PORCH FOOTINGS & LOADING RAMP (TO gy=0)
   // =========================================================================
-  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinth);
-  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 6, PLAN_D + 5, mat.plinth);
-  g.box(PLAN_A - 4, GRADE - 2, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinthCap);
+  g.box(PLAN_A - 4, 0, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinth, 'ashlar');
+  g.box(PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 6, PLAN_D + 5, mat.plinth, 'ashlar');
+  g.box(PLAN_A - 4, GRADE - 2, PLAN_C - 4, PLAN_B + 4, GRADE, PLAN_D + 4, mat.plinthCap, 'ashlar');
 
   // Front open sawmill porch deck & solid stone column footings grounded to gy=0.
   const porchX0 = PLAN_A + 10;
   const porchX1 = PLAN_B - 10;
   const porchZ1 = PLAN_D + 20;
-  g.box(porchX0, 0, PLAN_D + 1, porchX1, GRADE - 2, porchZ1, mat.plinth);
-  g.box(porchX0, GRADE - 1, PLAN_D + 1, porchX1, GRADE, porchZ1, mat.floorWood);
-  g.box(porchX0 - 1, GRADE - 2, porchZ1 - 1, porchX1 + 1, GRADE, porchZ1 + 1, mat.timberDark);
+  g.box(porchX0, 0, PLAN_D + 1, porchX1, GRADE - 2, porchZ1, mat.plinth, 'ashlar');
+  g.box(porchX0, GRADE - 1, PLAN_D + 1, porchX1, GRADE, porchZ1, mat.floorWood, 'timber');
+  g.box(porchX0 - 1, GRADE - 2, porchZ1 - 1, porchX1 + 1, GRADE, porchZ1 + 1, mat.timberDark, 'timber');
 
   // Wide front timber-and-stone loading ramp grounded to gy=0.
   for (let step = 0; step < 12; step += 1) {
     const h = Math.max(2, GRADE - step);
-    g.box(PLAN_MID - 22, 0, porchZ1 + 1 + step, PLAN_MID + 22, h, porchZ1 + 1 + step, mat.plinth);
-    g.box(PLAN_MID - 22, h, porchZ1 + 1 + step, PLAN_MID + 22, h, porchZ1 + 1 + step, mat.timberLight);
+    g.box(PLAN_MID - 22, 0, porchZ1 + 1 + step, PLAN_MID + 22, h, porchZ1 + 1 + step, mat.plinth, 'ashlar');
+    g.box(PLAN_MID - 22, h, porchZ1 + 1 + step, PLAN_MID + 22, h, porchZ1 + 1 + step, mat.timberLight, 'timber');
   }
   for (const rx of [PLAN_MID - 24, PLAN_MID + 22]) {
-    g.box(rx, 0, porchZ1 + 1, rx + 2, GRADE + 3, porchZ1 + 12, mat.plinthCap);
+    g.box(rx, 0, porchZ1 + 1, rx + 2, GRADE + 3, porchZ1 + 12, mat.plinthCap, 'ashlar');
   }
 
   // Rear lumber delivery apron grounded to gy=0.
-  g.box(PLAN_MID - 20, 0, PLAN_C - 14, PLAN_MID + 20, GRADE, PLAN_C - 1, mat.plinth);
-  g.box(PLAN_MID - 21, GRADE - 1, PLAN_C - 14, PLAN_MID + 21, GRADE, PLAN_C - 1, mat.plinthCap);
+  g.box(PLAN_MID - 20, 0, PLAN_C - 14, PLAN_MID + 20, GRADE, PLAN_C - 1, mat.plinth, 'ashlar');
+  g.box(PLAN_MID - 21, GRADE - 1, PLAN_C - 14, PLAN_MID + 21, GRADE, PLAN_C - 1, mat.plinthCap, 'ashlar');
 
   // =========================================================================
   // 2. MAIN 2-STORY SHELL (STONE 1F + HALF-TIMBERED PLASTER 2F) & FLOOR SLABS
   // =========================================================================
-  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone);
-  g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster);
+  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone, 'ashlar');
+  g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster, 'plaster');
 
   g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
   g.clearBox(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
 
-  g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone);
-  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
+  g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone, 'stone');
+  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood, 'timber');
   for (let bx = PLAN_A + 12; bx <= PLAN_B - 12; bx += 16) {
-    g.box(bx - 1, FLOOR_2 - 4, PLAN_C + 4, bx + 1, FLOOR_2 - 3, PLAN_D - 4, mat.timberDark);
-    g.box(bx - 1, PLATE - 3, PLAN_C + 4, bx + 1, PLATE - 1, PLAN_D - 4, mat.timberDark);
+    g.box(bx - 1, FLOOR_2 - 4, PLAN_C + 4, bx + 1, FLOOR_2 - 3, PLAN_D - 4, mat.timberDark, 'timber');
+    g.box(bx - 1, PLATE - 3, PLAN_C + 4, bx + 1, PLATE - 1, PLAN_D - 4, mat.timberDark, 'timber');
   }
 
   // Timber belt course & eaves cornice with projecting joist corbels.
   for (const by of [FLOOR_2, PLATE]) {
-    g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark);
+    g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark, 'timber');
     g.clearBox(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
   }
-  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
+  g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood, 'timber');
 
   for (let jx = PLAN_A + 6; jx <= PLAN_B - 6; jx += 10) {
-    g.box(jx - 1, FLOOR_2 - 5, PLAN_D + 1, jx + 1, FLOOR_2 - 2, PLAN_D + 4, mat.timber);
-    g.box(jx - 1, FLOOR_2 - 5, PLAN_C - 4, jx + 1, FLOOR_2 - 2, PLAN_C - 1, mat.timber);
-    g.box(jx - 1, PLATE - 5, PLAN_D + 1, jx + 1, PLATE - 2, PLAN_D + 5, mat.timberDark);
-    g.box(jx - 1, PLATE - 5, PLAN_C - 5, jx + 1, PLATE - 2, PLAN_C - 1, mat.timberDark);
+    g.box(jx - 1, FLOOR_2 - 5, PLAN_D + 1, jx + 1, FLOOR_2 - 2, PLAN_D + 4, mat.timber, 'timber');
+    g.box(jx - 1, FLOOR_2 - 5, PLAN_C - 4, jx + 1, FLOOR_2 - 2, PLAN_C - 1, mat.timber, 'timber');
+    g.box(jx - 1, PLATE - 5, PLAN_D + 1, jx + 1, PLATE - 2, PLAN_D + 5, mat.timberDark, 'timber');
+    g.box(jx - 1, PLATE - 5, PLAN_C - 5, jx + 1, PLATE - 2, PLAN_C - 1, mat.timberDark, 'timber');
   }
   for (let jz = PLAN_C + 6; jz <= PLAN_D - 6; jz += 10) {
-    g.box(PLAN_A - 4, FLOOR_2 - 5, jz - 1, PLAN_A - 1, FLOOR_2 - 2, jz + 1, mat.timber);
-    g.box(PLAN_B + 1, FLOOR_2 - 5, jz - 1, PLAN_B + 4, FLOOR_2 - 2, jz + 1, mat.timber);
-    g.box(PLAN_A - 5, PLATE - 5, jz - 1, PLAN_A - 1, PLATE - 2, jz + 1, mat.timberDark);
-    g.box(PLAN_B + 1, PLATE - 5, jz - 1, PLAN_B + 5, PLATE - 2, jz + 1, mat.timberDark);
+    g.box(PLAN_A - 4, FLOOR_2 - 5, jz - 1, PLAN_A - 1, FLOOR_2 - 2, jz + 1, mat.timber, 'timber');
+    g.box(PLAN_B + 1, FLOOR_2 - 5, jz - 1, PLAN_B + 4, FLOOR_2 - 2, jz + 1, mat.timber, 'timber');
+    g.box(PLAN_A - 5, PLATE - 5, jz - 1, PLAN_A - 1, PLATE - 2, jz + 1, mat.timberDark, 'timber');
+    g.box(PLAN_B + 1, PLATE - 5, jz - 1, PLAN_B + 5, PLATE - 2, jz + 1, mat.timberDark, 'timber');
   }
 
   // 2F Vertical timber posts & chevron diagonal bracing trusses (木构人字斜撑桁架).
   for (let tx = PLAN_A; tx <= PLAN_B; tx += 24) {
-    g.box(tx - 1, FLOOR_2 + 1, PLAN_D - 1, tx + 1, PLATE - 2, PLAN_D + 2, mat.timberDark);
-    g.box(tx - 1, FLOOR_2 + 1, PLAN_C - 2, tx + 1, PLATE - 2, PLAN_C + 1, mat.timberDark);
+    g.box(tx - 1, FLOOR_2 + 1, PLAN_D - 1, tx + 1, PLATE - 2, PLAN_D + 2, mat.timberDark, 'timber');
+    g.box(tx - 1, FLOOR_2 + 1, PLAN_C - 2, tx + 1, PLATE - 2, PLAN_C + 1, mat.timberDark, 'timber');
   }
   for (let tz = PLAN_C; tz <= PLAN_D; tz += 26) {
-    g.box(PLAN_A - 2, FLOOR_2 + 1, tz - 1, PLAN_A + 1, PLATE - 2, tz + 1, mat.timberDark);
-    g.box(PLAN_B - 1, FLOOR_2 + 1, tz - 1, PLAN_B + 2, PLATE - 2, tz + 1, mat.timberDark);
+    g.box(PLAN_A - 2, FLOOR_2 + 1, tz - 1, PLAN_A + 1, PLATE - 2, tz + 1, mat.timberDark, 'timber');
+    g.box(PLAN_B - 1, FLOOR_2 + 1, tz - 1, PLAN_B + 2, PLATE - 2, tz + 1, mat.timberDark, 'timber');
   }
   addChevronBrace(g, 'front', PLAN_D, PLAN_A + 2, PLAN_A + 22, FLOOR_2 + 2, FLOOR_2 + 14, mat);
   addChevronBrace(g, 'front', PLAN_D, PLAN_B - 22, PLAN_B - 2, FLOOR_2 + 2, FLOOR_2 + 14, mat);
@@ -401,66 +415,66 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // Heavy oak porch columns on stone plinths + transverse truss beams + sloped shingle roof.
   const porchPosts = [porchX0 + 3, PLAN_MID - 32, PLAN_MID - 16, PLAN_MID + 16, PLAN_MID + 32, porchX1 - 3];
   for (const px of porchPosts) {
-    g.box(px - 3, GRADE + 1, porchZ1 - 5, px + 3, GRADE + 7, porchZ1, mat.plinthCap);
-    g.box(px - 2, GRADE + 7, porchZ1 - 4, px + 2, 54, porchZ1 - 1, mat.timberDark);
-    g.box(px - 1, 52, PLAN_D + 1, px + 1, 55, porchZ1, mat.timber);
+    g.box(px - 3, GRADE + 1, porchZ1 - 5, px + 3, GRADE + 7, porchZ1, mat.plinthCap, 'ashlar');
+    g.box(px - 2, GRADE + 7, porchZ1 - 4, px + 2, 54, porchZ1 - 1, mat.timberDark, 'timber');
+    g.box(px - 1, 52, PLAN_D + 1, px + 1, 55, porchZ1, mat.timber, 'timber');
     // Diagonal knee braces on porch posts.
     for (let s = 0; s < 8; s += 1) {
-      g.box(px - 1, 44 + s, porchZ1 - 4 - s, px + 1, 45 + s, porchZ1 - 3 - s, mat.timberLight);
+      g.box(px - 1, 44 + s, porchZ1 - 4 - s, px + 1, 45 + s, porchZ1 - 3 - s, mat.timberLight, 'timber');
     }
   }
   // Porch header beam & sloped wood-shingle porch roof.
-  g.box(porchX0, 52, porchZ1 - 4, porchX1, 55, porchZ1, mat.timberDark);
+  g.box(porchX0, 52, porchZ1 - 4, porchX1, 55, porchZ1, mat.timberDark, 'timber');
   for (let dz = 1; dz <= 21; dz += 1) {
     const ry = 65 - Math.floor(dz * 0.48);
-    g.box(porchX0 - 2, ry, PLAN_D + dz, porchX1 + 2, ry + 1, PLAN_D + dz, mat.roofShingle);
+    g.box(porchX0 - 2, ry, PLAN_D + dz, porchX1 + 2, ry + 1, PLAN_D + dz, mat.roofShingle, 'tile');
   }
 
   // Detailed Gear & Circular Saw Frame (精雕齿轮锯架) mounted on the front-left porch bay.
   const sawX = PLAN_MID - 44;
   const sawZ = PLAN_D + 10;
-  g.box(sawX - 8, FLOOR_1 + 1, sawZ - 4, sawX + 8, FLOOR_1 + 11, sawZ + 4, mat.timberDark);
+  g.box(sawX - 8, FLOOR_1 + 1, sawZ - 4, sawX + 8, FLOOR_1 + 11, sawZ + 4, mat.timberDark, 'timber');
   g.clearBox(sawX - 5, FLOOR_1 + 1, sawZ - 3, sawX + 5, FLOOR_1 + 8, sawZ + 3);
-  g.box(sawX - 9, FLOOR_1 + 11, sawZ - 5, sawX + 9, FLOOR_1 + 12, sawZ + 5, mat.timberLight);
+  g.box(sawX - 9, FLOOR_1 + 11, sawZ - 5, sawX + 9, FLOOR_1 + 12, sawZ + 5, mat.timberLight, 'timber');
   // Circular steel saw blade & iron drive gear.
   for (let dy = -5; dy <= 5; dy += 1) {
     for (let dx = -5; dx <= 5; dx += 1) {
       const r2 = dx * dx + dy * dy;
       if (r2 <= 27 && r2 >= 4) {
-        g.box(sawX + dx, FLOOR_1 + 14 + dy, sawZ, sawX + dx, FLOOR_1 + 14 + dy, sawZ, mat.steel);
+        g.box(sawX + dx, FLOOR_1 + 14 + dy, sawZ, sawX + dx, FLOOR_1 + 14 + dy, sawZ, mat.steel, 'forged_metal');
       }
     }
   }
-  g.box(sawX - 1, FLOOR_1 + 13, sawZ - 2, sawX + 1, FLOOR_1 + 15, sawZ + 5, mat.iron);
+  g.box(sawX - 1, FLOOR_1 + 13, sawZ - 2, sawX + 1, FLOOR_1 + 15, sawZ + 5, mat.iron, 'iron');
   // Timber log resting on the saw carriage.
-  g.box(sawX - 10, FLOOR_1 + 13, sawZ - 3, sawX - 2, FLOOR_1 + 16, sawZ - 1, mat.logBark);
-  g.box(sawX - 10, FLOOR_1 + 13, sawZ - 3, sawX - 10, FLOOR_1 + 16, sawZ - 1, mat.logEnd);
+  g.box(sawX - 10, FLOOR_1 + 13, sawZ - 3, sawX - 2, FLOOR_1 + 16, sawZ - 1, mat.logBark, 'timber');
+  g.box(sawX - 10, FLOOR_1 + 13, sawZ - 3, sawX - 10, FLOOR_1 + 16, sawZ - 1, mat.logEnd, 'endgrain');
 
   // Projecting 2F Timber Pulley Hoist Jib (悬挑木梁滑轮吊臂) above central porch.
-  g.box(PLAN_MID - 2, PLATE - 8, PLAN_D - 4, PLAN_MID + 2, PLATE - 4, PLAN_D + 22, mat.timberDark);
+  g.box(PLAN_MID - 2, PLATE - 8, PLAN_D - 4, PLAN_MID + 2, PLATE - 4, PLAN_D + 22, mat.timberDark, 'timber');
   for (let s = 0; s < 14; s += 1) {
-    g.box(PLAN_MID - 1, PLATE - 21 + s, PLAN_D + 2 + s, PLAN_MID + 1, PLATE - 19 + s, PLAN_D + 3 + s, mat.timber);
+    g.box(PLAN_MID - 1, PLATE - 21 + s, PLAN_D + 2 + s, PLAN_MID + 1, PLATE - 19 + s, PLAN_D + 3 + s, mat.timber, 'timber');
   }
   // Small gable hood over hoist beam.
   for (let s = 0; s <= 9; s += 1) {
     const span = 9 - s;
-    g.box(PLAN_MID - span, PLATE - 3 + s, PLAN_D - 2, PLAN_MID + span, PLATE - 3 + s, PLAN_D + 23, mat.roofShingle);
+    g.box(PLAN_MID - span, PLATE - 3 + s, PLAN_D - 2, PLAN_MID + span, PLATE - 3 + s, PLAN_D + 23, mat.roofShingle, 'tile');
   }
   // Forged iron pulley wheel & hanging hoist rope with timber sling hook.
-  g.box(PLAN_MID - 2, PLATE - 13, PLAN_D + 16, PLAN_MID + 2, PLATE - 9, PLAN_D + 20, mat.iron);
-  g.box(PLAN_MID, FLOOR_2 + 12, PLAN_D + 18, PLAN_MID, PLATE - 13, PLAN_D + 18, mat.rope);
-  g.box(PLAN_MID - 2, FLOOR_2 + 8, PLAN_D + 17, PLAN_MID + 2, FLOOR_2 + 12, PLAN_D + 19, mat.iron);
+  g.box(PLAN_MID - 2, PLATE - 13, PLAN_D + 16, PLAN_MID + 2, PLATE - 9, PLAN_D + 20, mat.iron, 'iron');
+  g.box(PLAN_MID, FLOOR_2 + 12, PLAN_D + 18, PLAN_MID, PLATE - 13, PLAN_D + 18, mat.rope, 'fabric');
+  g.box(PLAN_MID - 2, FLOOR_2 + 8, PLAN_D + 17, PLAN_MID + 2, FLOOR_2 + 12, PLAN_D + 19, mat.iron, 'iron');
 
   // Carpenter's Square & Guild Signboard (木工规矩招牌) on front-right porch post.
   const signX = porchX1 - 3;
   const signY = 46;
-  g.box(signX, signY + 4, porchZ1, signX, signY + 5, porchZ1 + 14, mat.iron);
-  g.box(signX, signY + 1, porchZ1 + 4, signX, signY + 4, porchZ1 + 4, mat.iron);
-  g.box(signX, signY + 1, porchZ1 + 12, signX, signY + 4, porchZ1 + 12, mat.iron);
-  g.box(signX - 1, signY - 11, porchZ1 + 2, signX + 1, signY + 1, porchZ1 + 14, mat.timberDark);
+  g.box(signX, signY + 4, porchZ1, signX, signY + 5, porchZ1 + 14, mat.iron, 'iron');
+  g.box(signX, signY + 1, porchZ1 + 4, signX, signY + 4, porchZ1 + 4, mat.iron, 'iron');
+  g.box(signX, signY + 1, porchZ1 + 12, signX, signY + 4, porchZ1 + 12, mat.iron, 'iron');
+  g.box(signX - 1, signY - 11, porchZ1 + 2, signX + 1, signY + 1, porchZ1 + 14, mat.timberDark, 'timber');
   // Brass L-shaped carpenter's square relief on signboard.
-  g.box(signX - 2, signY - 9, porchZ1 + 5, signX + 2, signY - 2, porchZ1 + 6, mat.brass);
-  g.box(signX - 2, signY - 9, porchZ1 + 5, signX + 2, signY - 8, porchZ1 + 11, mat.brass);
+  g.box(signX - 2, signY - 9, porchZ1 + 5, signX + 2, signY - 2, porchZ1 + 6, mat.brass, 'brass');
+  g.box(signX - 2, signY - 9, porchZ1 + 5, signX + 2, signY - 8, porchZ1 + 11, mat.brass, 'brass');
 
   // Warm exposed-core workshop lanterns (`emissive_lamp`).
   addWorkshopLantern(g, PLAN_MID - 16, 46, porchZ1 - 2, mat);
@@ -476,13 +490,13 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const shedZ1 = PLAN_D - 18;
   // Solid stone yard piers under the log storage shed grounded to gy=0.
   for (const sz of [shedZ0 + 2, 86, shedZ1 - 2]) {
-    g.box(shedX0, 0, sz - 3, PLAN_A - 1, GRADE, sz + 3, mat.plinth);
-    g.box(shedX0, GRADE - 1, sz - 3, PLAN_A - 1, GRADE, sz + 3, mat.plinthCap);
+    g.box(shedX0, 0, sz - 3, PLAN_A - 1, GRADE, sz + 3, mat.plinth, 'ashlar');
+    g.box(shedX0, GRADE - 1, sz - 3, PLAN_A - 1, GRADE, sz + 3, mat.plinthCap, 'ashlar');
     // Shed timber posts.
-    g.box(shedX0 + 1, GRADE + 1, sz - 1, shedX0 + 3, 48, sz + 1, mat.timberDark);
+    g.box(shedX0 + 1, GRADE + 1, sz - 1, shedX0 + 3, 48, sz + 1, mat.timberDark, 'timber');
   }
   // Stacked timber logs on wooden rack cradle.
-  g.box(shedX0 + 2, GRADE + 1, shedZ0 + 6, PLAN_A - 2, GRADE + 4, shedZ1 - 6, mat.timberDark);
+  g.box(shedX0 + 2, GRADE + 1, shedZ0 + 6, PLAN_A - 2, GRADE + 4, shedZ1 - 6, mat.timberDark, 'timber');
   const logRows = [
     { y: GRADE + 5, xList: [shedX0 + 4, shedX0 + 10, PLAN_A - 5] },
     { y: GRADE + 10, xList: [shedX0 + 7, PLAN_A - 8] },
@@ -490,15 +504,15 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   ];
   for (const row of logRows) {
     for (const lx of row.xList) {
-      g.box(lx - 2, row.y, shedZ0 + 8, lx + 2, row.y + 4, shedZ1 - 8, mat.logBark);
-      g.box(lx - 1, row.y + 1, shedZ0 + 8, lx + 1, row.y + 3, shedZ0 + 8, mat.logEnd);
-      g.box(lx - 1, row.y + 1, shedZ1 - 8, lx + 1, row.y + 3, shedZ1 - 8, mat.logEnd);
+      g.box(lx - 2, row.y, shedZ0 + 8, lx + 2, row.y + 4, shedZ1 - 8, mat.logBark, 'timber');
+      g.box(lx - 1, row.y + 1, shedZ0 + 8, lx + 1, row.y + 3, shedZ0 + 8, mat.logEnd, 'endgrain');
+      g.box(lx - 1, row.y + 1, shedZ1 - 8, lx + 1, row.y + 3, shedZ1 - 8, mat.logEnd, 'endgrain');
     }
   }
   // Sloped wood-shingle lean-to shed roof over log rack.
   for (let dx = 1; dx <= 20; dx += 1) {
     const ry = 60 - Math.floor(dx * 0.55);
-    g.box(PLAN_A - dx, ry, shedZ0 - 2, PLAN_A - dx, ry + 1, shedZ1 + 2, mat.roofShingle);
+    g.box(PLAN_A - dx, ry, shedZ0 - 2, PLAN_A - dx, ry + 1, shedZ1 + 2, mat.roofShingle, 'tile');
   }
 
   // =========================================================================
@@ -527,44 +541,44 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   for (const px of [78, 142]) {
     for (const pz of [68, 104]) {
-      g.box(px - 2, FLOOR_1 + 1, pz - 2, px + 2, FLOOR_2 - 3, pz + 2, mat.timberDark);
-      g.box(px - 2, FLOOR_2 + 1, pz - 2, px + 2, PLATE - 2, pz + 2, mat.timber);
+      g.box(px - 2, FLOOR_1 + 1, pz - 2, px + 2, FLOOR_2 - 3, pz + 2, mat.timberDark, 'timber');
+      g.box(px - 2, FLOOR_2 + 1, pz - 2, px + 2, PLATE - 2, pz + 2, mat.timber, 'timber');
     }
   }
 
   // 1F Central Heavy Sawmill Table & Planing Workbench.
-  g.box(92, FLOOR_1 + 1, 76, 128, FLOOR_1 + 12, 92, mat.timberDark);
+  g.box(92, FLOOR_1 + 1, 76, 128, FLOOR_1 + 12, 92, mat.timberDark, 'timber');
   g.clearBox(96, FLOOR_1 + 1, 78, 124, FLOOR_1 + 9, 90);
-  g.box(91, FLOOR_1 + 12, 75, 129, FLOOR_1 + 13, 93, mat.timberLight);
-  g.box(109, FLOOR_1 + 13, 80, 111, FLOOR_1 + 20, 88, mat.steel);
+  g.box(91, FLOOR_1 + 12, 75, 129, FLOOR_1 + 13, 93, mat.timberLight, 'timber');
+  g.box(109, FLOOR_1 + 13, 80, 111, FLOOR_1 + 20, 88, mat.steel, 'forged_metal');
   // Planing bench & neatly stacked cut lumber planks along east wall.
-  g.box(PLAN_B - 20, FLOOR_1 + 1, 66, PLAN_B - 8, FLOOR_1 + 12, 108, mat.timber);
-  g.box(PLAN_B - 19, FLOOR_1 + 13, 70, PLAN_B - 9, FLOOR_1 + 15, 104, mat.lumberCut);
+  g.box(PLAN_B - 20, FLOOR_1 + 1, 66, PLAN_B - 8, FLOOR_1 + 12, 108, mat.timber, 'timber');
+  g.box(PLAN_B - 19, FLOOR_1 + 13, 70, PLAN_B - 9, FLOOR_1 + 15, 104, mat.lumberCut, 'endgrain');
 
   // Interior timber staircase (1F -> 2F) in northwest bay with stairwell opening.
   g.clearBox(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 84);
   for (let step = 0; step < 26; step += 1) {
     const sy = FLOOR_1 + 1 + step * 2;
     const sz = 82 - step;
-    g.box(46, FLOOR_1 + 1, sz, 60, sy, sz + 1, mat.timberDark);
-    g.box(46, sy, sz, 60, sy + 1, sz + 1, mat.timberLight);
+    g.box(46, FLOOR_1 + 1, sz, 60, sy, sz + 1, mat.timberDark, 'timber');
+    g.box(46, sy, sz, 60, sy + 1, sz + 1, mat.timberLight, 'timber');
   }
-  g.box(61, FLOOR_2 + 1, 46, 62, FLOOR_2 + 13, 84, mat.timber);
+  g.box(61, FLOOR_2 + 1, 46, 62, FLOOR_2 + 13, 84, mat.timber, 'timber');
   g.clearBox(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 82);
 
   // 2F Fine Mortise-and-Tenon Joinery Bench & Cured-Lumber Storage Racks.
-  g.box(90, FLOOR_2 + 1, 76, 130, FLOOR_2 + 12, 96, mat.timberDark);
+  g.box(90, FLOOR_2 + 1, 76, 130, FLOOR_2 + 12, 96, mat.timberDark, 'timber');
   g.clearBox(94, FLOOR_2 + 1, 78, 126, FLOOR_2 + 9, 94);
-  g.box(89, FLOOR_2 + 12, 75, 131, FLOOR_2 + 13, 97, mat.lumberCut);
+  g.box(89, FLOOR_2 + 12, 75, 131, FLOOR_2 + 13, 97, mat.lumberCut, 'endgrain');
   // Cured-lumber horizontal storage racks along east wall.
   for (const ry of [FLOOR_2 + 6, FLOOR_2 + 16, FLOOR_2 + 26]) {
-    g.box(PLAN_B - 18, ry, 54, PLAN_B - 6, ry + 2, 114, mat.lumberCut);
+    g.box(PLAN_B - 18, ry, 54, PLAN_B - 6, ry + 2, 114, mat.lumberCut, 'endgrain');
   }
 
   // =========================================================================
   // 8. STEEP PITCHED WOOD-SHINGLE ROOF & RIDGE BEAM
   // =========================================================================
-  lockRoof(g, {
+  _lockRoofWithMat(g, {
     x0: PLAN_A,
     x1: PLAN_B,
     z0: PLAN_C,
@@ -578,7 +592,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     wall: mat.plaster,
     over: 6,
   });
-  g.box(PLAN_A + 38, PLATE + 42, 85, PLAN_B - 38, PLATE + 44, 87, mat.roofRidge);
+  g.box(PLAN_A + 38, PLATE + 42, 85, PLAN_B - 38, PLATE + 44, 87, mat.roofRidge, 'tile');
 
   // =========================================================================
   // 9. COMPUTE OCCUPIED CENTER & CARVE 25 TRUE GLASS WINDOWS + 4 DORMERS + 6 BANNERS

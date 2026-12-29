@@ -212,6 +212,34 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     rope: 0xc2ad84,
     lamp: 0xffdc82,
   };
+  const depotMatMap = new Map([
+    [pal.plinth, 'stone'],
+    [pal.stone, 'ashlar'],
+    [pal.stoneDark, 'ashlar'],
+    [pal.trim, 'ashlar'],
+    [pal.plaster, 'plaster'],
+    [pal.floorStone, 'stone'],
+    [pal.floorAlt, 'stone'],
+    [pal.timber, 'timber'],
+    [pal.timberLight, 'timber'],
+    [pal.plank, 'timber'],
+    [pal.tile, 'tile'],
+    [pal.tileAlt, 'tile'],
+    [pal.crate, 'timber'],
+    [pal.sack, 'fabric'],
+    [pal.clothBlue, 'fabric'],
+    [pal.clothGold, 'fabric'],
+    [pal.medRed, 'fabric'],
+    [pal.copper, 'brass'],
+    [pal.iron, 'iron'],
+    [pal.rope, 'fabric'],
+    [pal.lamp, 'emissive_rune'],
+  ]);
+  const _origDepotBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => {
+    const rawMat = mat ?? depotMatMap.get(col) ?? 'ashlar';
+    return _origDepotBox(x0, y0, z0, x1, y1, z1, col, rawMat === 'emissive_lamp' ? 'emissive_rune' : rawMat);
+  };
 
   const rawPanes = [];
   const rawCloths = [];

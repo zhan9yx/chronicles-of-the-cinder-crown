@@ -255,6 +255,38 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) & 255;
 }
 
+const LA32_HEX_MAT = new Map([
+  [0x444b52, 'forged_metal'],
+  [0x4a3b2e, 'timber'],
+  [0x4b3322, 'timber'],
+  [0x524234, 'tile'],
+  [0x564c44, 'stone'],
+  [0x5c4a3a, 'timber'],
+  [0x64594e, 'stone'],
+  [0x6e4a31, 'timber'],
+  [0x6f6358, 'ashlar'],
+  [0x7b6b59, 'ashlar'],
+  [0x7c261d, 'fabric'],
+  [0x8d8072, 'ashlar'],
+  [0x9d3428, 'fabric'],
+  [0xc88d36, 'brass'],
+  [0xc89a3c, 'brass'],
+  [0xc9b494, 'fabric'],
+  [0xd0c4ac, 'fabric'],
+  [0xd2a44c, 'brass'],
+  [0xd6cab4, 'fabric'],
+  [0xdcc494, 'fabric'],
+  [0xdcd2be, 'fabric'],
+  [0xe86c2c, 'emissive_rune'],
+]);
+
+function resolveMatLa32(mat, col) {
+  if (mat === 'wood') return 'timber';
+  if (mat === 'emissive_lamp') return 'emissive_rune';
+  if (mat) return mat;
+  return LA32_HEX_MAT.get(col) || 'ashlar';
+}
+
 function setBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
   const bx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -267,7 +299,7 @@ function setBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
     for (let z = bz0; z <= bz1; z++) {
       for (let x = bx0; x <= bx1; x++) {
         const col = isFn ? colorOrFn(x, y, z) : colorOrFn;
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, col, resolveMatLa32(mat, col));
       }
     }
   }
@@ -311,6 +343,10 @@ function pickShingle(x, y, z, coarse) {
 function buildStationVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, resolveMatLa32(m, c));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, resolveMatLa32(m, c));
   const glassPanes = [];
   const clothParts = [];
 
@@ -360,7 +396,7 @@ function buildStationVoxels(lodLevel) {
         const isCarpet = d2 <= 28 * 28 && d2 >= 10 * 10;
         const isGoldBorder = !coarse && (Math.abs(Math.sqrt(d2) - 27) < 1.2 || Math.abs(Math.sqrt(d2) - 12) < 1.0);
         const col = isGoldBorder ? 0xc88d36 : isCarpet ? 0x9d3428 : 0xc9b494;
-        g.set(x, FLOOR_Y, z, col, isCarpet ? undefined : 'wood');
+        g.set(x, FLOOR_Y, z, col, isCarpet ? 'fabric' : 'timber');
       }
     }
   }
@@ -390,7 +426,7 @@ function buildStationVoxels(lodLevel) {
               col = (y >> 1) % 2 === 0 ? 0x9d3428 : 0x7c261d;
             }
           }
-          g.set(x, y, z, col, mat);
+          g.set(x, y, z, col, resolveMatLa32(mat, col));
         }
       }
     }
@@ -439,7 +475,7 @@ function buildStationVoxels(lodLevel) {
             col = 0x6e4a31;
             mat = 'wood';
           }
-          g.set(x, y, z, col, mat);
+          g.set(x, y, z, col, resolveMatLa32(mat, col));
         }
       }
     }
@@ -452,7 +488,7 @@ function buildStationVoxels(lodLevel) {
         const dist = Math.hypot(x - YURT_CX, z - YURT_CZ);
         if (dist <= 13 && dist >= 9) {
           const isGilt = y >= DOME_TOP_Y + 2;
-          g.set(x, y, z, isGilt ? 0xc89a3c : 0x4b3322, isGilt ? 'metal' : 'wood');
+          g.set(x, y, z, isGilt ? 0xc89a3c : 0x4b3322, isGilt ? 'brass' : 'timber');
         }
       }
     }

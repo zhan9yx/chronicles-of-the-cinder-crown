@@ -51,7 +51,7 @@ const GRID_H = 192;
 const GRID_D = 156;
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -668,7 +668,7 @@ function buildShellSpec(mapper) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isFar = (ctx.lodLevel ?? 0) >= 1;
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
 
   const pal = {
     darkSlate: makeBandStone(0x3a3742, 0x2e2b36),
@@ -684,6 +684,25 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     wroughtIron: makeBandTimber(0x2b2d34),
     spectralLamp: () => 0xb4e8ff,
   };
+  const semMatByFn = new Map([
+    [pal.darkSlate, 'stone'],
+    [pal.slatePlinth, 'stone'],
+    [pal.slateWall, 'ashlar'],
+    [pal.slateTrim, 'ashlar'],
+    [pal.flagstone, 'ashlar'],
+    [pal.purpleSlate, 'tile'],
+    [pal.darkTimber, 'timber'],
+    [pal.warmTimber, 'timber'],
+    [pal.tomeSpine, 'fabric'],
+    [pal.wormwood, 'foliage'],
+    [pal.wroughtIron, 'iron'],
+    [pal.spectralLamp, 'emissive_rune'],
+  ]);
+  const resolveSemMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (semMatByFn.get(c) || 'ashlar');
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => origSet(x, y, z, c, resolveSemMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => origBox(x0, y0, z0, x1, y1, z1, c, resolveSemMat(c, m));
 
   const glassSpecs = [];
   buildDemonSlateCottage(g, pal, glassSpecs, isFar);

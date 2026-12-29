@@ -272,6 +272,33 @@ function drawEmaPlaqueRack(g, x0, x1, y0, z0) {
 
 function buildMossRoofPrayerPavilionVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const PAL_MAT = new Map([
+    [PAL.bluestoneDark, 'ashlar'],
+    [PAL.bluestone, 'ashlar'],
+    [PAL.bluestoneSlab, 'ashlar'],
+    [PAL.sumeruTrim, 'ashlar'],
+    [PAL.cobble, 'tile'],
+    [PAL.forestMoss, 'foliage'],
+    [PAL.mossLush, 'foliage'],
+    [PAL.mossLime, 'foliage'],
+    [PAL.cedarDark, 'timber'],
+    [PAL.cedarWarm, 'timber'],
+    [PAL.plaqueWood, 'timber'],
+    [PAL.shingleWood, 'tile'],
+    [PAL.shingleDark, 'tile'],
+    [PAL.crimsonSilk, 'silk'],
+    [PAL.bronze, 'brass'],
+    [PAL.brass, 'brass'],
+    [PAL.iron, 'forged_metal'],
+    [PAL.lanternGlow, MAT_LAMP],
+    [PAL.emberGlow, MAT_LAMP],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'ashlar');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'ashlar');
   const glassPanes = [];
   const clothParts = [];
 

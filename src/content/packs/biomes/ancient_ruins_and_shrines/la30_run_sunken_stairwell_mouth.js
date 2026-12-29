@@ -558,6 +558,40 @@ function buildRuinedCrownAndCarveFlue(g) {
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const hexMat = new Map([
+    [PAL.bluestoneDeep, 'ashlar'],
+    [PAL.bluestoneMid, 'ashlar'],
+    [PAL.bluestoneAshlar, 'ashlar'],
+    [PAL.bluestoneLight, 'ashlar'],
+    [PAL.abyssStone, 'stone'],
+    [PAL.sandstoneDark, 'ashlar'],
+    [PAL.sandstoneMid, 'ashlar'],
+    [PAL.sandstoneLight, 'ashlar'],
+    [PAL.turfDark, 'foliage'],
+    [PAL.mossMid, 'foliage'],
+    [PAL.mossBright, 'foliage'],
+    [PAL.vineDark, 'foliage'],
+    [PAL.bronzePatina, 'brass'],
+    [PAL.goldAged, 'brass'],
+    [PAL.ironDark, 'forged_metal'],
+    [PAL.waystoneCyan, 'emissive_rune'],
+    [PAL.hearthEmber, 'emissive_rune'],
+    [PAL.bannerCrimson, 'fabric'],
+    [PAL.bannerTeal, 'fabric'],
+    [PAL.glassDusty, 'glass'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat === 'emissive_lamp' ? 'emissive_rune' : mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
   const frames = {
     front: wallFrame(g, 'front', PLAN_D),
     rear: wallFrame(g, 'rear', PLAN_C),

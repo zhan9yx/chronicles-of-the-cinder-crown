@@ -239,22 +239,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const glassSpecs = [];
 
   // Palette: clean pale field stone + white/cream canvas + warm timber + crimson healer emblem + copper barrels
-  const plinthStone = paint('ashlar', 0x94938c); // fieldstone_plinth
-  const dwarfStone = paint('ashlar', 0xbdbab0); // moisture_proof_dwarf_wall
-  const trimStone = paint('ashlar', 0xe2dfd5); // dressed_stone_trim
-  const jointStone = paint('ashlar', 0x8f8c82); // mortar_joint_stone
-  const darkTimber = paint('timber', 0x5b422d); // structural_oak_post
-  const warmTimber = paint('timber', 0x856241); // pine_truss_timber
-  const whiteCanvas = paint('silk', 0xeeeae0); // heavy_medical_canvas
-  const creamCanvas = paint('silk', 0xdcd4c2); // weathered_tent_canvas
-  const healerCrimson = paint('silk', 0xa82e2b); // triage_crimson_emblem
-  const herbGreen = paint('thatch', 0x4a7a52); // dried_medicinal_herbs
-  const forgedIron = paint('metal', 0x32373c); // forged_iron
-  const brightCopper = paint('metal', 0xb67242); // riveted_copper_barrel
-  const brassTrim = paint('metal', 0xc29b45); // cast_brass_fittings
-  const wardFloor = paint('ashlar', 0xbab6aa); // sanitized_flagstone
-  const linenWhite = paint('silk', 0xf2efe6); // cot_linen
-  const woolBlanket = paint('silk', 0x6e8591); // field_wool_blanket
+  const matOf = new WeakMap();
+  const tag = (fn, matKey) => { matOf.set(fn, matKey); return fn; };
+  const origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey) => {
+    const resolved = matKey === 'emissive_lamp' ? 'emissive_rune'
+      : (matKey || (typeof colorHex === 'function' ? matOf.get(colorHex) : (colorHex === 0x6ea6b8 ? 'glass' : undefined)) || 'ashlar');
+    return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved);
+  };
+  const plinthStone = tag(paint('ashlar', 0x94938c), 'ashlar'); // fieldstone_plinth
+  const dwarfStone = tag(paint('ashlar', 0xbdbab0), 'ashlar'); // moisture_proof_dwarf_wall
+  const trimStone = tag(paint('ashlar', 0xe2dfd5), 'ashlar'); // dressed_stone_trim
+  const jointStone = tag(paint('ashlar', 0x8f8c82), 'ashlar'); // mortar_joint_stone
+  const darkTimber = tag(paint('timber', 0x5b422d), 'timber'); // structural_oak_post
+  const warmTimber = tag(paint('timber', 0x856241), 'timber'); // pine_truss_timber
+  const whiteCanvas = tag(paint('silk', 0xeeeae0), 'fabric'); // heavy_medical_canvas
+  const creamCanvas = tag(paint('silk', 0xdcd4c2), 'fabric'); // weathered_tent_canvas
+  const healerCrimson = tag(paint('silk', 0xa82e2b), 'fabric'); // triage_crimson_emblem
+  const herbGreen = tag(paint('thatch', 0x4a7a52), 'foliage'); // dried_medicinal_herbs
+  const forgedIron = tag(paint('metal', 0x32373c), 'forged_metal'); // forged_iron
+  const brightCopper = tag(paint('metal', 0xb67242), 'brass'); // riveted_copper_barrel
+  const brassTrim = tag(paint('metal', 0xc29b45), 'brass'); // cast_brass_fittings
+  const wardFloor = tag(paint('ashlar', 0xbab6aa), 'ashlar'); // sanitized_flagstone
+  const linenWhite = tag(paint('silk', 0xf2efe6), 'fabric'); // cot_linen
+  const woolBlanket = tag(paint('silk', 0x6e8591), 'fabric'); // field_wool_blanket
 
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   // Moisture-proof medical flagstone plinth, colonnade pier bases, side utility pads, and stretcher ramps

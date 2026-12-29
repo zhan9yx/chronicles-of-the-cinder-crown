@@ -506,6 +506,50 @@ function addLancetWindow(g, face, plane, uCenter, yBot, w, h, coarse, glassPanes
 function buildVaultVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  {
+    const matByHex = new Map([
+      [0x313542, 'stone'], [0x393d4a, 'stone'], [0x474c5c, 'stone'], [0x5c6273, 'stone'], [0x7a8196, 'ashlar'],
+      [0xe8e5dd, 'ashlar'], [0xcfcbbd, 'ashlar'], [0xb8b3a4, 'ashlar'],
+      [0x4a3b32, 'timber'], [0x695346, 'timber'],
+      [0x485063, 'tile'], [0x383e4f, 'tile'],
+      [0xdbae4b, 'brass'], [0xc9a24b, 'brass'], [0x8f6f33, 'brass'],
+      [0x424857, 'forged_metal'], [0xbad2eb, 'metal'],
+      [0xb8e6fc, 'glass'],
+      [0xffe89c, 'emissive_rune'],
+      [0x2f375e, 'silk'], [0x2d5aa8, 'glaze'], [0x264e59, 'fabric'], [0xefe3ba, 'fabric'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'ashlar', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        const resolved = typeof colorHex === 'function' ? 'ashlar' : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
   const glassPanes = [];
   const clothParts = [];
 

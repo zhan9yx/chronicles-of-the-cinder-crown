@@ -217,7 +217,7 @@ function drawApothecaryLantern(g, cx, topY, cz, bronzeHex, lampHex) {
   // Hex-style glazed lantern cap
   g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, bronzeHex, 'forged_metal');
   // Jade-amber glazed lamp core
-  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_lamp');
+  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_rune');
   // Bottom bronze tassel cap
   g.box(cx - 1, topY - 12, cz - 1, cx + 1, topY - 11, cz + 1, bronzeHex, 'forged_metal');
 }
@@ -246,9 +246,9 @@ function carveLatticeWindow(g, face, plane, uCenter, yBot, wHalf, hCells, frameF
     const p0 = Math.min(pA, pB);
     const p1 = Math.max(pA, pB);
     if (isZFace) {
-      g.box(u0, y0, p0, u1, y1, p1, mat, kind);
+      g.box(u0, y0, p0, u1, y1, p1, mat, kind || 'ashlar');
     } else {
-      g.box(p0, y0, u0, p1, y1, u1, mat, kind);
+      g.box(p0, y0, u0, p1, y1, u1, mat, kind || 'ashlar');
     }
   };
 
@@ -288,8 +288,8 @@ function carveLatticeWindow(g, face, plane, uCenter, yBot, wHalf, hCells, frameF
 }
 
 function drawHerbTray(g, x0, y0, z0, x1, z1, bambooFn, herbHex) {
-  g.box(x0, y0, z0, x1, y0 + 1, z1, bambooFn);
-  g.box(x0 + 1, y0 + 2, z0 + 1, x1 - 1, y0 + 2, z1 - 1, herbHex);
+  g.box(x0, y0, z0, x1, y0 + 1, z1, bambooFn, 'timber');
+  g.box(x0 + 1, y0 + 2, z0 + 1, x1 - 1, y0 + 2, z1 - 1, herbHex, 'foliage');
 }
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
@@ -325,74 +325,78 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // ---------------------------------------------------------------------------
   // 1. SOLID GROUNDED BLUESTONE PLINTH & ENTRY STEPS (100% solid down to gy = 0)
   // ---------------------------------------------------------------------------
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, bluestone);
-  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, bluestoneDark);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, bluestone, 'ashlar');
+  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, bluestoneDark, 'stone');
   // Interior 1F flagstone floor & rear workshop stone floor
-  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, bluestone);
+  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, bluestone, 'ashlar');
   // Front entry stone porch & steps (solid down to gy = 0)
-  g.box(MID - 20, 0, D + 5, MID + 20, GRADE - 2, D + 9, bluestone);
-  g.box(MID - 22, 0, D + 10, MID + 22, GRADE - 5, D + 13, bluestoneDark);
+  g.box(MID - 20, 0, D + 5, MID + 20, GRADE - 2, D + 9, bluestone, 'ashlar');
+  g.box(MID - 22, 0, D + 10, MID + 22, GRADE - 5, D + 13, bluestoneDark, 'stone');
   // Flanking stone porch cheek piers down to gy = 0
-  g.box(MID - 24, 0, D + 4, MID - 20, GRADE + 7, D + 10, bluestoneDark);
-  g.box(MID + 20, 0, D + 4, MID + 24, GRADE + 7, D + 10, bluestoneDark);
+  g.box(MID - 24, 0, D + 4, MID - 20, GRADE + 7, D + 10, bluestoneDark, 'stone');
+  g.box(MID + 20, 0, D + 4, MID + 24, GRADE + 7, D + 10, bluestoneDark, 'stone');
 
   // ---------------------------------------------------------------------------
   // 2. MAIN 2-STORY STRUCTURAL SHELL (1F Bluestone Dado + Plaster, 2F Timber-Plaster)
   // ---------------------------------------------------------------------------
   // 1F walls (y = GRADE+1..FLOOR2)
   // Front wall (z = D-3..D)
-  g.box(A, GRADE + 1, D - 3, B, GRADE + 16, D, bluestone);
-  g.box(A, GRADE + 17, D - 3, B, FLOOR2, D, plaster);
+  g.box(A, GRADE + 1, D - 3, B, GRADE + 16, D, bluestone, 'ashlar');
+  g.box(A, GRADE + 17, D - 3, B, FLOOR2, D, plaster, 'plaster');
   // Rear wall (z = C..C+3)
-  g.box(A, GRADE + 1, C, B, GRADE + 16, C + 3, bluestone);
-  g.box(A, GRADE + 17, C, B, FLOOR2, C + 3, plaster);
+  g.box(A, GRADE + 1, C, B, GRADE + 16, C + 3, bluestone, 'ashlar');
+  g.box(A, GRADE + 17, C, B, FLOOR2, C + 3, plaster, 'plaster');
   // Left wall (x = A..A+3)
-  g.box(A, GRADE + 1, C, A + 3, GRADE + 16, D, bluestone);
-  g.box(A, GRADE + 17, C, A + 3, FLOOR2, D, plaster);
+  g.box(A, GRADE + 1, C, A + 3, GRADE + 16, D, bluestone, 'ashlar');
+  g.box(A, GRADE + 17, C, A + 3, FLOOR2, D, plaster, 'plaster');
   // Right wall (x = B-3..B)
-  g.box(B - 3, GRADE + 1, C, B, GRADE + 16, D, bluestone);
-  g.box(B - 3, GRADE + 17, C, B, FLOOR2, D, plaster);
+  g.box(B - 3, GRADE + 1, C, B, GRADE + 16, D, bluestone, 'ashlar');
+  g.box(B - 3, GRADE + 17, C, B, FLOOR2, D, plaster, 'plaster');
 
   // 2F timber floor deck (y = FLOOR2-2..FLOOR2) with stairwell cutout & chimney flue cutout
-  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, floorTimber);
+  g.box(A + 3, FLOOR2 - 2, C + 3, B - 3, FLOOR2, D - 3, floorTimber, 'timber');
   // Carve stairwell opening on rear-left (x = A+10..A+26, z = C+8..C+46)
   g.clearBox(A + 10, FLOOR2 - 3, C + 8, A + 26, FLOOR2 + 1, C + 46);
 
   // 2F walls (y = FLOOR2+1..PLATE)
-  g.box(A, FLOOR2 + 1, D - 3, B, PLATE, D, plaster);
-  g.box(A, FLOOR2 + 1, C, B, PLATE, C + 3, plaster);
-  g.box(A, FLOOR2 + 1, C, A + 3, PLATE, D, plaster);
-  g.box(B - 3, FLOOR2 + 1, C, B, PLATE, D, plaster);
+  g.box(A, FLOOR2 + 1, D - 3, B, PLATE, D, plaster, 'plaster');
+  g.box(A, FLOOR2 + 1, C, B, PLATE, C + 3, plaster, 'plaster');
+  g.box(A, FLOOR2 + 1, C, A + 3, PLATE, D, plaster, 'plaster');
+  g.box(B - 3, FLOOR2 + 1, C, B, PLATE, D, plaster, 'plaster');
 
   // Horizontal dark-lacquer timber belt courses on all 4 facades
   for (const by of [GRADE + 16, FLOOR2 - 2, FLOOR2 + 2, PLATE - 3]) {
-    g.box(A - 1, by, D - 4, B + 1, by + 2, D + 1, timber);
-    g.box(A - 1, by, C - 1, B + 1, by + 2, C + 4, timber);
-    g.box(A - 1, by, C - 1, A + 4, by + 2, D + 1, timber);
-    g.box(B - 4, by, C - 1, B + 1, by + 2, D + 1, timber);
+    g.box(A - 1, by, D - 4, B + 1, by + 2, D + 1, timber, 'timber');
+    g.box(A - 1, by, C - 1, B + 1, by + 2, C + 4, timber, 'timber');
+    g.box(A - 1, by, C - 1, A + 4, by + 2, D + 1, timber, 'timber');
+    g.box(B - 4, by, C - 1, B + 1, by + 2, D + 1, timber, 'timber');
   }
 
   // ---------------------------------------------------------------------------
   // 3. FOUR-FACADE STEPPED BLUESTONE PIERS & LACQUER TIMBER PILASTERS (gy = 0)
   // ---------------------------------------------------------------------------
-  const frontWF = wallFrame(g, 'front', D);
-  const rearWF = wallFrame(g, 'rear', C);
-  const leftWF = wallFrame(g, 'left', A);
-  const rightWF = wallFrame(g, 'right', B);
+  const _frontWFRaw = wallFrame(g, 'front', D);
+  const frontWF = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _frontWFRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _rearWFRaw = wallFrame(g, 'rear', C);
+  const rearWF = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _rearWFRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _leftWFRaw = wallFrame(g, 'left', A);
+  const leftWF = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _leftWFRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _rightWFRaw = wallFrame(g, 'right', B);
+  const rightWF = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _rightWFRaw(u0, v0, d0, u1, v1, d1, c, k);
 
   for (const px of [A, A + 34, B - 34, B]) {
     steppedPier(frontWF, { center: px, base: 0, spring: FLOOR2, half: 4, stone: bluestoneDark, trim: timber });
-    g.box(px - 2, FLOOR2 + 1, D - 2, px + 2, PLATE + 2, D + 2, timber);
+    g.box(px - 2, FLOOR2 + 1, D - 2, px + 2, PLATE + 2, D + 2, timber, 'timber');
   }
   for (const px of [A, A + 28, MID, B - 28, B]) {
     steppedPier(rearWF, { center: px, base: 0, spring: FLOOR2, half: 4, stone: bluestoneDark, trim: timber });
-    g.box(px - 2, FLOOR2 + 1, C - 2, px + 2, PLATE + 2, C + 2, timber);
+    g.box(px - 2, FLOOR2 + 1, C - 2, px + 2, PLATE + 2, C + 2, timber, 'timber');
   }
   for (const pz of [C, C + 32, D - 32, D]) {
     steppedPier(leftWF, { center: pz, base: 0, spring: FLOOR2, half: 4, stone: bluestoneDark, trim: timber });
-    g.box(A - 2, FLOOR2 + 1, pz - 2, A + 2, PLATE + 2, pz + 2, timber);
+    g.box(A - 2, FLOOR2 + 1, pz - 2, A + 2, PLATE + 2, pz + 2, timber, 'timber');
     steppedPier(rightWF, { center: pz, base: 0, spring: FLOOR2, half: 4, stone: bluestoneDark, trim: timber });
-    g.box(B - 2, FLOOR2 + 1, pz - 2, B + 2, PLATE + 2, pz + 2, timber);
+    g.box(B - 2, FLOOR2 + 1, pz - 2, B + 2, PLATE + 2, pz + 2, timber, 'timber');
   }
 
   // ---------------------------------------------------------------------------
@@ -411,8 +415,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     key: brassHex,
   });
   // Timber portal jambs
-  g.box(MID - 13, GRADE + 1, D - 4, MID - 11, GRADE + 32, D + 2, timber);
-  g.box(MID + 11, GRADE + 1, D - 4, MID + 13, GRADE + 32, D + 2, timber);
+  g.box(MID - 13, GRADE + 1, D - 4, MID - 11, GRADE + 32, D + 2, timber, 'timber');
+  g.box(MID + 11, GRADE + 1, D - 4, MID + 13, GRADE + 32, D + 2, timber, 'timber');
 
   // Projecting iron bracket & hanging copper gourd signboard (悬壶招牌)
   g.box(MID - 2, GRADE + 44, D + 1, MID + 2, GRADE + 46, D + 16, bronzeHex, 'forged_metal');
@@ -422,73 +426,73 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Front flanking herb-display planter boxes grounded to gy = 0
   for (const bx of [A + 10, B - 28]) {
-    g.box(bx, 0, D + 2, bx + 18, GRADE + 12, D + 9, bluestoneDark);
-    g.box(bx + 1, GRADE + 13, D + 3, bx + 17, GRADE + 15, D + 8, herbSage);
-    g.box(bx + 4, GRADE + 16, D + 4, bx + 8, GRADE + 18, D + 7, herbSpore);
-    g.box(bx + 11, GRADE + 16, D + 4, bx + 15, GRADE + 17, D + 7, herbGold);
+    g.box(bx, 0, D + 2, bx + 18, GRADE + 12, D + 9, bluestoneDark, 'stone');
+    g.box(bx + 1, GRADE + 13, D + 3, bx + 17, GRADE + 15, D + 8, herbSage, 'foliage');
+    g.box(bx + 4, GRADE + 16, D + 4, bx + 8, GRADE + 18, D + 7, herbSpore, 'foliage');
+    g.box(bx + 11, GRADE + 16, D + 4, bx + 15, GRADE + 17, D + 7, herbGold, 'foliage');
   }
 
   // ---------------------------------------------------------------------------
   // 5. PROJECTING 2F BAMBOO HERB-DRYING GALLERIES (挑出晾草竹廊) ON FRONT/LEFT/RIGHT
   // ---------------------------------------------------------------------------
   // Front 2F cantilevered bamboo gallery (z = D+1..D+12, x = A+2..B-2)
-  g.box(A + 2, FLOOR2 - 2, D + 1, B - 2, FLOOR2, D + 12, timberTrim);
+  g.box(A + 2, FLOOR2 - 2, D + 1, B - 2, FLOOR2, D + 12, timberTrim, 'timber');
   // Diagonal timber corbel brackets under front gallery
   for (const bx of [A + 6, A + 34, MID - 14, MID + 14, B - 34, B - 6]) {
     for (let s = 0; s <= 9; s += 1) {
-      g.box(bx - 1, FLOOR2 - 12 + s, D + 1 + s, bx + 1, FLOOR2 - 10 + s, D + 2 + s, timber);
+      g.box(bx - 1, FLOOR2 - 12 + s, D + 1 + s, bx + 1, FLOOR2 - 10 + s, D + 2 + s, timber, 'timber');
     }
   }
   // Bamboo railing & drying posts along front gallery
-  g.box(A + 2, FLOOR2 + 12, D + 11, B - 2, FLOOR2 + 13, D + 12, bamboo);
-  g.box(A + 2, FLOOR2 + 6, D + 11, B - 2, FLOOR2 + 7, D + 12, bamboo);
+  g.box(A + 2, FLOOR2 + 12, D + 11, B - 2, FLOOR2 + 13, D + 12, bamboo, 'timber');
+  g.box(A + 2, FLOOR2 + 6, D + 11, B - 2, FLOOR2 + 7, D + 12, bamboo, 'timber');
   for (let gx = A + 2; gx <= B - 2; gx += 12) {
-    g.box(gx, FLOOR2 + 1, D + 11, gx + 1, FLOOR2 + 15, D + 12, bamboo);
+    g.box(gx, FLOOR2 + 1, D + 11, gx + 1, FLOOR2 + 15, D + 12, bamboo, 'timber');
   }
   // Woven bamboo herb-drying trays on front gallery
-  drawHerbTray(g, A + 8, FLOOR2 + 1, D + 3, A + 26, D + 9, bamboo, herbSage);
-  drawHerbTray(g, B - 26, FLOOR2 + 1, D + 3, B - 8, D + 9, bamboo, herbGold);
+  drawHerbTray(g, A + 8, FLOOR2 + 1, D + 3, A + 26, D + 9, bamboo, herbSage, 'foliage');
+  drawHerbTray(g, B - 26, FLOOR2 + 1, D + 3, B - 8, D + 9, bamboo, herbGold, 'foliage');
 
   // Left 2F cantilevered bamboo drying gallery (x = A-10..A-1, z = C+6..D-6)
-  g.box(A - 10, FLOOR2 - 2, C + 6, A - 1, FLOOR2, D - 6, timberTrim);
+  g.box(A - 10, FLOOR2 - 2, C + 6, A - 1, FLOOR2, D - 6, timberTrim, 'timber');
   for (const bz of [C + 10, C + 36, D - 36, D - 10]) {
     for (let s = 0; s <= 8; s += 1) {
-      g.box(A - 2 - s, FLOOR2 - 10 + s, bz - 1, A - 1 - s, FLOOR2 - 8 + s, bz + 1, timber);
+      g.box(A - 2 - s, FLOOR2 - 10 + s, bz - 1, A - 1 - s, FLOOR2 - 8 + s, bz + 1, timber, 'timber');
     }
   }
-  g.box(A - 10, FLOOR2 + 12, C + 6, A - 9, FLOOR2 + 13, D - 6, bamboo);
-  g.box(A - 10, FLOOR2 + 6, C + 6, A - 9, FLOOR2 + 7, D - 6, bamboo);
+  g.box(A - 10, FLOOR2 + 12, C + 6, A - 9, FLOOR2 + 13, D - 6, bamboo, 'timber');
+  g.box(A - 10, FLOOR2 + 6, C + 6, A - 9, FLOOR2 + 7, D - 6, bamboo, 'timber');
   for (let gz = C + 6; gz <= D - 6; gz += 12) {
-    g.box(A - 10, FLOOR2 + 1, gz, A - 9, FLOOR2 + 15, gz + 1, bamboo);
+    g.box(A - 10, FLOOR2 + 1, gz, A - 9, FLOOR2 + 15, gz + 1, bamboo, 'timber');
   }
-  drawHerbTray(g, A - 8, FLOOR2 + 1, C + 14, A - 3, C + 32, bamboo, herbSpore);
-  drawHerbTray(g, A - 8, FLOOR2 + 1, D - 32, A - 3, D - 14, bamboo, herbSage);
+  drawHerbTray(g, A - 8, FLOOR2 + 1, C + 14, A - 3, C + 32, bamboo, herbSpore, 'foliage');
+  drawHerbTray(g, A - 8, FLOOR2 + 1, D - 32, A - 3, D - 14, bamboo, herbSage, 'foliage');
 
   // Right 2F cantilevered bamboo drying gallery (x = B+1..B+10, z = C+6..D-6)
-  g.box(B + 1, FLOOR2 - 2, C + 6, B + 10, FLOOR2, D - 6, timberTrim);
+  g.box(B + 1, FLOOR2 - 2, C + 6, B + 10, FLOOR2, D - 6, timberTrim, 'timber');
   for (const bz of [C + 10, C + 36, D - 36, D - 10]) {
     for (let s = 0; s <= 8; s += 1) {
-      g.box(B + 1 + s, FLOOR2 - 10 + s, bz - 1, B + 2 + s, FLOOR2 - 8 + s, bz + 1, timber);
+      g.box(B + 1 + s, FLOOR2 - 10 + s, bz - 1, B + 2 + s, FLOOR2 - 8 + s, bz + 1, timber, 'timber');
     }
   }
-  g.box(B + 9, FLOOR2 + 12, C + 6, B + 10, FLOOR2 + 13, D - 6, bamboo);
-  g.box(B + 9, FLOOR2 + 6, C + 6, B + 10, FLOOR2 + 7, D - 6, bamboo);
+  g.box(B + 9, FLOOR2 + 12, C + 6, B + 10, FLOOR2 + 13, D - 6, bamboo, 'timber');
+  g.box(B + 9, FLOOR2 + 6, C + 6, B + 10, FLOOR2 + 7, D - 6, bamboo, 'timber');
   for (let gz = C + 6; gz <= D - 6; gz += 12) {
-    g.box(B + 9, FLOOR2 + 1, gz, B + 10, FLOOR2 + 15, gz + 1, bamboo);
+    g.box(B + 9, FLOOR2 + 1, gz, B + 10, FLOOR2 + 15, gz + 1, bamboo, 'timber');
   }
-  drawHerbTray(g, B + 3, FLOOR2 + 1, C + 14, B + 8, C + 32, bamboo, herbGold);
-  drawHerbTray(g, B + 3, FLOOR2 + 1, D - 32, B + 8, D - 14, bamboo, herbSpore);
+  drawHerbTray(g, B + 3, FLOOR2 + 1, C + 14, B + 8, C + 32, bamboo, herbGold, 'foliage');
+  drawHerbTray(g, B + 3, FLOOR2 + 1, D - 32, B + 8, D - 14, bamboo, herbSpore, 'foliage');
 
   // Rear 2F timber drying-rack balcony rail & herb shelf (for strong rear relief)
-  g.box(A + 8, FLOOR2 - 2, C - 8, B - 28, FLOOR2, C - 1, timberTrim);
+  g.box(A + 8, FLOOR2 - 2, C - 8, B - 28, FLOOR2, C - 1, timberTrim, 'timber');
   for (const bx of [A + 12, A + 36, MID, B - 32]) {
     for (let s = 0; s <= 6; s += 1) {
-      g.box(bx - 1, FLOOR2 - 8 + s, C - 1 - s, bx + 1, FLOOR2 - 6 + s, C - s, timber);
+      g.box(bx - 1, FLOOR2 - 8 + s, C - 1 - s, bx + 1, FLOOR2 - 6 + s, C - s, timber, 'timber');
     }
   }
-  g.box(A + 8, FLOOR2 + 11, C - 8, B - 28, FLOOR2 + 12, C - 7, bamboo);
+  g.box(A + 8, FLOOR2 + 11, C - 8, B - 28, FLOOR2 + 12, C - 7, bamboo, 'timber');
   for (let gx = A + 8; gx <= B - 28; gx += 12) {
-    g.box(gx, FLOOR2 + 1, C - 8, gx + 1, FLOOR2 + 14, C - 7, bamboo);
+    g.box(gx, FLOOR2 + 1, C - 8, gx + 1, FLOOR2 + 14, C - 7, bamboo, 'timber');
   }
 
   // ---------------------------------------------------------------------------
@@ -537,14 +541,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     // Concave Mistfen roof sweep
     const ySurf = Math.round(ridgeY - Math.pow(t, 0.85) * (ridgeY - PLATE));
     const matFn = dist <= 3 ? ridgeTile : blueTile;
-    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, matFn);
+    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, matFn, 'tile');
     if (dist % 14 === 0 && dist > 0) {
-      g.box(A - overhangX - 1, ySurf - 2, gz - 1, B + overhangX + 1, ySurf, gz + 1, timber);
+      g.box(A - overhangX - 1, ySurf - 2, gz - 1, B + overhangX + 1, ySurf, gz + 1, timber, 'timber');
     }
   }
 
   // Heavy glazed ridge beam
-  g.box(A - overhangX - 2, ridgeY + 1, MID_Z - 2, B + overhangX + 2, ridgeY + 5, MID_Z + 2, ridgeTile);
+  g.box(A - overhangX - 2, ridgeY + 1, MID_Z - 2, B + overhangX + 2, ridgeY + 5, MID_Z + 2, ridgeTile, 'tile');
 
   // Three Copper Gourd Ridge Finials (center + left & right gable peaks)
   drawCopperGourd(g, MID, ridgeY + 5, MID_Z, copperHex, brassHex);
@@ -557,8 +561,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgeY - Math.pow(t, 0.85) * (ridgeY - PLATE));
     if (ySurf > PLATE + 2) {
-      g.box(A, PLATE + 1, gz, A + 3, ySurf, gz, plaster);
-      g.box(B - 3, PLATE + 1, gz, B, ySurf, gz, plaster);
+      g.box(A, PLATE + 1, gz, A + 3, ySurf, gz, plaster, 'plaster');
+      g.box(B - 3, PLATE + 1, gz, B, ySurf, gz, plaster, 'plaster');
     }
   }
   carveLatticeWindow(g, 'left', A, MID_Z, PLATE + 6, 7, 14, timber, timberTrim, glassSpecs);
@@ -566,12 +570,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Front & Rear central roof dormers with lattice windows (+2 panes -> 22 total)
   // Front dormer (z = D-6..D+4)
-  g.box(MID - 12, PLATE + 4, D - 10, MID + 12, PLATE + 24, D + 2, plaster);
-  g.box(MID - 14, PLATE + 24, D - 12, MID + 14, PLATE + 27, D + 5, blueTile);
+  g.box(MID - 12, PLATE + 4, D - 10, MID + 12, PLATE + 24, D + 2, plaster, 'plaster');
+  g.box(MID - 14, PLATE + 24, D - 12, MID + 14, PLATE + 27, D + 5, blueTile, 'tile');
   carveLatticeWindow(g, 'front', D + 2, MID, PLATE + 8, 6, 12, timber, timberTrim, glassSpecs);
   // Rear dormer (z = C-2..C+10)
-  g.box(MID - 12, PLATE + 4, C - 2, MID + 12, PLATE + 24, C + 10, plaster);
-  g.box(MID - 14, PLATE + 24, C - 5, MID + 14, PLATE + 27, C + 12, blueTile);
+  g.box(MID - 12, PLATE + 4, C - 2, MID + 12, PLATE + 24, C + 10, plaster, 'plaster');
+  g.box(MID - 14, PLATE + 24, C - 5, MID + 14, PLATE + 27, C + 12, blueTile, 'tile');
   carveLatticeWindow(g, 'rear', C - 2, MID, PLATE + 8, 6, 12, timber, timberTrim, glassSpecs);
 
   // ---------------------------------------------------------------------------
@@ -579,65 +583,65 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   //    (Real hollow firebox & hollow flue all the way up; zero static flame/smoke)
   // ---------------------------------------------------------------------------
   // Solid stone hearth foundation down to gy = 0
-  g.box(CHIM_X - 8, 0, CHIM_Z - 8, CHIM_X + 8, GRADE + 4, CHIM_Z + 8, bluestoneDark);
+  g.box(CHIM_X - 8, 0, CHIM_Z - 8, CHIM_X + 8, GRADE + 4, CHIM_Z + 8, bluestoneDark, 'stone');
   // Firebrick furnace firebox body (y = GRADE+5..GRADE+26)
-  g.box(CHIM_X - 7, GRADE + 5, CHIM_Z - 7, CHIM_X + 7, GRADE + 26, CHIM_Z + 7, firebrick);
+  g.box(CHIM_X - 7, GRADE + 5, CHIM_Z - 7, CHIM_X + 7, GRADE + 26, CHIM_Z + 7, firebrick, 'ashlar');
   // Continuous bluestone masonry chimney stack rising through 2F and roof to CHIM_TOP_Y
-  g.box(CHIM_X - 5, GRADE + 27, CHIM_Z - 5, CHIM_X + 5, CHIM_TOP_Y, CHIM_Z + 5, bluestone);
+  g.box(CHIM_X - 5, GRADE + 27, CHIM_Z - 5, CHIM_X + 5, CHIM_TOP_Y, CHIM_Z + 5, bluestone, 'ashlar');
   // Carve REAL HOLLOW FIREBOX chamber opening toward the workshop (+z face, zero static flame)
   g.clearBox(CHIM_X - 4, GRADE + 6, CHIM_Z - 3, CHIM_X + 4, GRADE + 20, CHIM_Z + 8);
   // Carve REAL CONTINUOUS HOLLOW FLUE shaft from firebox all the way out the chimney top
   g.clearBox(CHIM_X - 2, GRADE + 20, CHIM_Z - 2, CHIM_X + 2, CHIM_TOP_Y + 4, CHIM_Z + 2);
   // Elevated copper-hooded vented chimney cap (4 corner piers + hood leaving open smoke vents)
-  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, CHIM_Z - 5, CHIM_X - 4, CHIM_TOP_Y + 6, CHIM_Z - 4, bluestoneDark);
-  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, CHIM_Z - 5, CHIM_X + 5, CHIM_TOP_Y + 6, CHIM_Z - 4, bluestoneDark);
-  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, CHIM_Z + 4, CHIM_X - 4, CHIM_TOP_Y + 6, CHIM_Z + 5, bluestoneDark);
-  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, CHIM_Z + 4, CHIM_X + 5, CHIM_TOP_Y + 6, CHIM_Z + 5, bluestoneDark);
+  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, CHIM_Z - 5, CHIM_X - 4, CHIM_TOP_Y + 6, CHIM_Z - 4, bluestoneDark, 'stone');
+  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, CHIM_Z - 5, CHIM_X + 5, CHIM_TOP_Y + 6, CHIM_Z - 4, bluestoneDark, 'stone');
+  g.box(CHIM_X - 5, CHIM_TOP_Y + 1, CHIM_Z + 4, CHIM_X - 4, CHIM_TOP_Y + 6, CHIM_Z + 5, bluestoneDark, 'stone');
+  g.box(CHIM_X + 4, CHIM_TOP_Y + 1, CHIM_Z + 4, CHIM_X + 5, CHIM_TOP_Y + 6, CHIM_Z + 5, bluestoneDark, 'stone');
   g.box(CHIM_X - 6, CHIM_TOP_Y + 6, CHIM_Z - 6, CHIM_X + 6, CHIM_TOP_Y + 8, CHIM_Z + 6, copperHex, 'forged_metal');
 
   // Copper alembic distillation boiler & condenser coil beside firebox (x = CHIM_X-18..CHIM_X-8)
-  g.box(CHIM_X - 16, GRADE + 1, CHIM_Z - 4, CHIM_X - 9, GRADE + 10, CHIM_Z + 4, bluestone);
+  g.box(CHIM_X - 16, GRADE + 1, CHIM_Z - 4, CHIM_X - 9, GRADE + 10, CHIM_Z + 4, bluestone, 'ashlar');
   g.box(CHIM_X - 15, GRADE + 11, CHIM_Z - 3, CHIM_X - 10, GRADE + 22, CHIM_Z + 3, copperHex, 'forged_metal');
   g.box(CHIM_X - 14, GRADE + 23, CHIM_Z - 2, CHIM_X - 11, GRADE + 27, CHIM_Z + 2, brassHex, 'forged_metal');
   // Swan-neck copper vapor pipe connecting boiler to condenser bench
   g.box(CHIM_X - 24, GRADE + 25, CHIM_Z, CHIM_X - 13, GRADE + 26, CHIM_Z + 1, copperHex, 'forged_metal');
   g.box(CHIM_X - 24, GRADE + 14, CHIM_Z, CHIM_X - 23, GRADE + 25, CHIM_Z + 1, copperHex, 'forged_metal');
   // Condenser cooling vat
-  g.box(CHIM_X - 27, GRADE + 1, CHIM_Z - 3, CHIM_X - 20, GRADE + 14, CHIM_Z + 4, timberTrim);
+  g.box(CHIM_X - 27, GRADE + 1, CHIM_Z - 3, CHIM_X - 20, GRADE + 14, CHIM_Z + 4, timberTrim, 'timber');
 
   // ---------------------------------------------------------------------------
   // 9. WALKABLE 1F & 2F INTERIOR FURNISHINGS & TIMBER STAIRCASE
   // ---------------------------------------------------------------------------
   // 1F Apothecary Sales Counter (front-left)
-  g.box(A + 10, GRADE + 1, D - 30, A + 44, GRADE + 14, D - 22, timber);
-  g.box(A + 9, GRADE + 15, D - 31, A + 45, GRADE + 16, D - 21, timberTrim);
+  g.box(A + 10, GRADE + 1, D - 30, A + 44, GRADE + 14, D - 22, timber, 'timber');
+  g.box(A + 9, GRADE + 15, D - 31, A + 45, GRADE + 16, D - 21, timberTrim, 'timber');
   // Brass mortar & apothecary scale on counter
   g.box(A + 16, GRADE + 17, D - 28, A + 20, GRADE + 20, D - 24, brassHex, 'forged_metal');
   g.box(A + 32, GRADE + 17, D - 27, A + 33, GRADE + 24, D - 26, brassHex, 'forged_metal');
   g.box(A + 29, GRADE + 23, D - 27, A + 36, GRADE + 24, D - 26, brassHex, 'forged_metal');
 
   // 1F Hundred-Drawer Herb Cabinet (百子药柜) along left interior wall
-  g.box(A + 4, GRADE + 1, C + 48, A + 12, GRADE + 42, D - 36, herbCabinetFn);
-  g.box(A + 4, GRADE + 42, C + 47, A + 13, GRADE + 44, D - 35, timber);
+  g.box(A + 4, GRADE + 1, C + 48, A + 12, GRADE + 42, D - 36, herbCabinetFn, 'timber');
+  g.box(A + 4, GRADE + 42, C + 47, A + 13, GRADE + 44, D - 35, timber, 'timber');
 
   // 1F -> 2F Interior Timber Staircase (along rear-left, rising from z = C+46 toward z = C+8)
   const stairSteps = 13;
   for (let s = 0; s < stairSteps; s += 1) {
     const sy = GRADE + 1 + s * 4;
     const sz = C + 45 - s * 3;
-    g.box(A + 11, sy, sz - 2, A + 25, sy + 3, sz, floorTimber);
+    g.box(A + 11, sy, sz - 2, A + 25, sy + 3, sz, floorTimber, 'timber');
   }
   // Stair handrail on 2F landing
-  g.box(A + 26, FLOOR2 + 1, C + 8, A + 27, FLOOR2 + 14, C + 46, timber);
+  g.box(A + 26, FLOOR2 + 1, C + 8, A + 27, FLOOR2 + 14, C + 46, timber, 'timber');
 
   // 2F Herb-Drying Loft Interior Racks & Alchemy Scroll Table
-  g.box(B - 38, FLOOR2 + 1, D - 36, B - 12, FLOOR2 + 14, D - 24, timberTrim);
-  drawHerbTray(g, B - 36, FLOOR2 + 15, D - 34, B - 14, D - 26, bamboo, herbSage);
-  g.box(A + 36, FLOOR2 + 1, C + 8, A + 64, FLOOR2 + 32, C + 15, timber);
+  g.box(B - 38, FLOOR2 + 1, D - 36, B - 12, FLOOR2 + 14, D - 24, timberTrim, 'timber');
+  drawHerbTray(g, B - 36, FLOOR2 + 15, D - 34, B - 14, D - 26, bamboo, herbSage, 'foliage');
+  g.box(A + 36, FLOOR2 + 1, C + 8, A + 64, FLOOR2 + 32, C + 15, timber, 'timber');
   g.clearBox(A + 38, FLOOR2 + 4, C + 9, A + 62, FLOOR2 + 15, C + 16);
   g.clearBox(A + 38, FLOOR2 + 18, C + 9, A + 62, FLOOR2 + 29, C + 16);
-  drawHerbTray(g, A + 40, FLOOR2 + 5, C + 10, A + 60, C + 14, bamboo, herbSpore);
-  drawHerbTray(g, A + 40, FLOOR2 + 19, C + 10, A + 60, C + 14, bamboo, herbGold);
+  drawHerbTray(g, A + 40, FLOOR2 + 5, C + 10, A + 60, C + 14, bamboo, herbSpore, 'foliage');
+  drawHerbTray(g, A + 40, FLOOR2 + 19, C + 10, A + 60, C + 14, bamboo, herbGold, 'foliage');
 
   // ---------------------------------------------------------------------------
   // 10. GLAZED APOTHECARY LANTERNS (琉璃药灯, emissive_lamp)

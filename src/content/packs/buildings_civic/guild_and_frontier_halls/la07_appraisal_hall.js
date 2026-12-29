@@ -499,6 +499,70 @@ function buildDeskScale(g, x, y, z, P) {
 function _s2w6BaseBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const P = buildPalette();
+  {
+    const matByFn = new Map([
+      [P.wallAshlar, 'ashlar'],
+      [P.plinthStone, 'stone'],
+      [P.roofSlate, 'tile'],
+      [P.floorCheck, 'ashlar'],
+      [P.oakPlank, 'timber'],
+      [P.ashlarDetail, 'ashlar'],
+      [P.timberGrain, 'timber'],
+      [P.brassMetal, 'brass'],
+      [P.plasterCoat, 'plaster'],
+    ]);
+    const matByHex = new Map([
+      [P.foundation, 'stone'], [P.foundationAlt, 'stone'], [P.mossPlinth, 'foliage'],
+      [P.quoin, 'ashlar'], [P.quoinLight, 'ashlar'], [P.vaultStone, 'stone'],
+      [P.wallPrimary, 'ashlar'], [P.wallSecondary, 'ashlar'], [P.wallWarm, 'ashlar'], [P.wallShadow, 'ashlar'],
+      [P.plasterWarm, 'plaster'], [P.plasterShade, 'plaster'],
+      [P.timberDark, 'timber'], [P.timberMid, 'timber'], [P.timberLight, 'timber'], [P.threshold, 'timber'],
+      [P.floorA, 'ashlar'], [P.floorB, 'ashlar'],
+      [P.shutter, 'timber'], [P.shutterLight, 'timber'],
+      [P.awningNavy, 'fabric'], [P.awningCream, 'fabric'],
+      [P.lanternGlow, 'emissive_rune'], [P.emberGlow, 'emissive_rune'],
+      [P.foliageGreen, 'foliage'], [P.foliageDark, 'foliage'],
+      [P.brassBright, 'brass'], [P.brassAntique, 'brass'], [P.brassDark, 'brass'],
+      [P.roofMain, 'tile'], [P.roofAlt, 'tile'], [P.roofDeep, 'tile'],
+      [P.iron, 'iron'], [P.ironLight, 'forged_metal'],
+      [P.parchment, 'fabric'],
+      [P.relicRuby, 'glaze'], [P.relicSapphire, 'glaze'], [P.relicEmerald, 'glaze'],
+      [P.bookCrimson, 'fabric'], [P.bookIndigo, 'fabric'],
+      [P.glassTint, 'glass'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'ashlar', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const isDefaultMat = (m) => m == null || m === 1;
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'ashlar') : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const front = wallFrame(g, 'front', d);

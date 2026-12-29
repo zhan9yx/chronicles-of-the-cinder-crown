@@ -623,6 +623,49 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   buildReedLodgeBody(g, frames, isLod1, panesRaw, clothRaw);
   buildReedRoofAndCarveFlue(g);
 
+  // Assign canonical semantic materials to slot-1 voxels (zero geometry/RGB change)
+  if (g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+    const _pal = [
+      [0x2f3831, 'soil'], [0x3f4a42, 'stone'], [0x5e6958, 'stone'],
+      [0x456944, 'foliage'], [0x488248, 'foliage'], [0x2e572e, 'foliage'],
+      [0x9c8b67, 'thatch'], [0x807152, 'thatch'], [0x6e5c3d, 'thatch'], [0x85704b, 'thatch'], [0x54452d, 'thatch'],
+      [0x382d20, 'timber'], [0x4a3d2c, 'timber'], [0x6b5a3f, 'timber'], [0x8a7554, 'timber'], [0x9e6c42, 'timber'],
+      [0xd9d2be, 'ashlar'],
+      [0x425941, 'fabric'], [0x4b6e46, 'fabric'], [0xd4c8a5, 'fabric'],
+      [0x9cd4a6, 'glass'],
+      [0xc9f26e, 'emissive_rune'], [0xff8c2e, 'emissive_rune'],
+      [0x333830, 'iron'],
+    ];
+    const _cache = new Map();
+    const _matId = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const cells = g.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (!c || (c >>> 24) !== 1) continue;
+      const rgb = c & 0xffffff;
+      let id = _cache.get(rgb);
+      if (id === undefined) {
+        const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+        let best = 'thatch', bestD = 1e12;
+        for (let p = 0; p < _pal.length; p++) {
+          const ph = _pal[p][0];
+          const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = _pal[p][1]; }
+        }
+        id = _matId(best);
+        _cache.set(rgb, id);
+      }
+      cells[i] = ((id & 0xff) << 24) | rgb;
+    }
+  }
+
   ctx.inspectGrid?.(g, 'root');
 
   const h = finish(id, g, ctx, {

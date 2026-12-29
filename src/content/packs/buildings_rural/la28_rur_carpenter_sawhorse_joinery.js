@@ -284,6 +284,35 @@ function addJoineryWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
 
 function buildCarpenterJoineryVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const joineryMatMap = new Map([
+    [PAL.stoneDeep, 'stone'],
+    [PAL.plinth, 'ashlar'],
+    [PAL.wainscot, 'ashlar'],
+    [PAL.quoin, 'ashlar'],
+    [PAL.cobble, 'stone'],
+    [PAL.wall, 'plaster'],
+    [PAL.wallUpper, 'plaster'],
+    [PAL.timber, 'timber'],
+    [PAL.timberDark, 'timber'],
+    [PAL.pinePlank, 'timber'],
+    [PAL.endgrain, 'endgrain'],
+    [PAL.shingle, 'tile'],
+    [PAL.shingleDark, 'tile'],
+    [PAL.shutter, 'timber'],
+    [PAL.brick, 'ashlar'],
+    [PAL.brickDark, 'ashlar'],
+    [PAL.canvas, 'fabric'],
+    [PAL.bannerOchre, 'fabric'],
+    [PAL.iron, 'iron'],
+    [PAL.brass, 'brass'],
+    [PAL.emberGlow, 'emissive_rune'],
+    [PAL.lanternGlow, 'emissive_rune'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const resolvedMat = mat === 'emissive_lamp' ? 'emissive_rune' : (mat ?? joineryMatMap.get(colorOrFn) ?? 'timber');
+    return _origBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
+  };
   const glassPanes = [];
   const clothParts = [];
 

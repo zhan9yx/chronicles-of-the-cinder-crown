@@ -327,10 +327,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iy1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  const resolvedKey = key || 'timber';
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, color, key);
+        g.set(x, y, z, color, resolvedKey);
       }
     }
   }
@@ -365,7 +366,7 @@ function setBandedBluestone(g, x0, y0, z0, x1, y1, z1, coarse) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, coarse ? pickBluestone(y, true) : P_BLUESTONE(x, y, z), undefined);
+        g.set(x, y, z, coarse ? pickBluestone(y, true) : P_BLUESTONE(x, y, z), 'ashlar');
       }
     }
   }
@@ -381,7 +382,7 @@ function setBandedLime(g, x0, y0, z0, x1, y1, z1, coarse) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, coarse ? pickLime(y, true) : P_LIME(x, y, z), undefined);
+        g.set(x, y, z, coarse ? pickLime(y, true) : P_LIME(x, y, z), 'plaster');
       }
     }
   }
@@ -460,6 +461,9 @@ function addBambooLatticeWindow(g, face, plane, uCenter, vBottom, w, h, coarse, 
 function buildApothecaryVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  g.materialKeys[0] = 'timber';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('timber', 1);
   const glassPanes = [];
   const clothParts = [];
 

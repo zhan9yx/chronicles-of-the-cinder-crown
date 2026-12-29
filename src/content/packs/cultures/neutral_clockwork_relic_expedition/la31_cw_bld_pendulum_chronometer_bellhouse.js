@@ -528,6 +528,48 @@ function addClockDial(g, face, plane, uCenter, vCenter, radius, coarse, glassPan
 function buildBellhouseVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  {
+    const matByHex = new Map([
+      [0xc2b7a6, 'ashlar'], [0xd6ccb9, 'ashlar'], [0x5b5963, 'stone'],
+      [0x874c3c, 'ashlar'], [0x9e5b49, 'ashlar'],
+      [0x333842, 'iron'],
+      [0xb86d3e, 'metal'], [0xd9a84a, 'brass'], [0xebc05c, 'brass'], [0x4b7d6f, 'metal'],
+      [0x69462f, 'timber'],
+      [0x3f4650, 'tile'], [0x525a66, 'tile'],
+      [0xffe599, 'emissive_rune'], [0xff8232, 'emissive_rune'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'ashlar', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        const resolved = typeof colorHex === 'function' ? 'ashlar' : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
   const glassPanes = [];
   const clothParts = [];
 

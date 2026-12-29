@@ -263,6 +263,27 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const mortarGrey = paint('plaster', 0xbdbcb4); // lime_mortar_trough
   const flagStone = paint('ashlar', 0x8e8a80); // interior_flagstone
 
+  const matByColor = new Map([
+    [plinthStone, 'stone'],
+    [agedAshlar, 'ashlar'],
+    [freshAshlar, 'ashlar'],
+    [trimStone, 'ashlar'],
+    [jointStone, 'stone'],
+    [scaffoldPole, 'timber'],
+    [freshPlank, 'timber'],
+    [darkTimber, 'timber'],
+    [forgedIron, 'iron'],
+    [brassPulley, 'brass'],
+    [slateRoof, 'tile'],
+    [mortarGrey, 'plaster'],
+    [flagStone, 'ashlar'],
+  ]);
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1) ? (matByColor.get(c) ?? 'ashlar') : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
+
   // 1. Deep Grounded Plinth (y = 0..GRADE, 100% solid to gy = 0)
   // Main building foundation, 4-sided scaffold pole stone pads, and front/rear mortar work terraces
   g.box(A - 14, 0, C - 14, B + 14, GRADE, D_WALL + 14, plinthStone);

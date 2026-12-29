@@ -748,6 +748,41 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(GX, GY, GZ, VS);
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const hexMat = new Map([
+    [PAL.plinthDark, 'ashlar'],
+    [PAL.slateQuoin, 'ashlar'],
+    [PAL.slateMid, 'ashlar'],
+    [PAL.alabaster, 'plaster'],
+    [PAL.alabasterShade, 'plaster'],
+    [PAL.alabasterBright, 'plaster'],
+    [PAL.roofBlue, 'tile'],
+    [PAL.roofBlueAlt, 'tile'],
+    [PAL.roofBlueLight, 'tile'],
+    [PAL.walnut, 'timber'],
+    [PAL.shelfOak, 'timber'],
+    [PAL.vellum, 'fabric'],
+    [PAL.brass, 'brass'],
+    [PAL.gold, 'brass'],
+    [PAL.iron, 'forged_metal'],
+    [PAL.starGlow, 'emissive_rune'],
+    [PAL.cyanGlow, 'emissive_rune'],
+    [PAL.emberGlow, 'emissive_rune'],
+    [PAL.bannerBlue, 'silk'],
+    [PAL.bannerGold, 'silk'],
+    [PAL.moss, 'foliage'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0) return m === 'emissive_lamp' ? 'emissive_rune' : m;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m = 1) => origSet(x, y, z, col, resolveMat(col, m));
   const glassPanes = [];
   const clothParts = [];
 

@@ -1146,6 +1146,52 @@ function _s2w6BaseBuild(ctx = {}) {
   g.clearBox(36, 11, 58, 52, 18, 74);
   g.clearBox(8, 6, 66, 16, 12, 92);
 
+  // Assign canonical semantic materials to slot-1 voxels (zero geometry/RGB change)
+  if (g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+    const _pal = [
+      [0x71857a, 'ashlar'], [0x8d9b8f, 'ashlar'], [0xaab5a5, 'ashlar'], [0x67736a, 'stone'],
+      [0x8e9985, 'ashlar'], [0x6a7564, 'stone'],
+      [0x446e49, 'foliage'], [0x2f5737, 'foliage'], [0x408552, 'foliage'], [0x285935, 'foliage'], [0x7fa36f, 'foliage'],
+      [0x9c4d31, 'tile'], [0xc9704b, 'tile'], [0x8a3a32, 'tile'],
+      [0x3d4a3a, 'timber'], [0x57614e, 'timber'], [0x6b523b, 'timber'], [0x5e4631, 'timber'],
+      [0x8f6f4c, 'timber'], [0x70553a, 'timber'], [0x2f5746, 'timber'],
+      [0x4c9e87, 'metal'], [0x357a67, 'metal'], [0x69baa3, 'metal'],
+      [0xb86d42, 'brass'], [0xc29848, 'brass'], [0xdeb662, 'brass'],
+      [0x28332e, 'iron'],
+      [0x2b694e, 'fabric'], [0xdce0cc, 'fabric'], [0x6e447d, 'fabric'], [0xe8dec3, 'plaster'],
+      [0x4be09b, 'glass'], [0x9e63cc, 'glass'], [0xf0a83c, 'glass'],
+      [0xffe07a, 'emissive_rune'], [0xff8c2b, 'emissive_rune'],
+    ];
+    const _cache = new Map();
+    const _matId = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const cells = g.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (!c || (c >>> 24) !== 1) continue;
+      const rgb = c & 0xffffff;
+      let id = _cache.get(rgb);
+      if (id === undefined) {
+        const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+        let best = 'stone', bestD = 1e12;
+        for (let p = 0; p < _pal.length; p++) {
+          const ph = _pal[p][0];
+          const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = _pal[p][1]; }
+        }
+        id = _matId(best);
+        _cache.set(rgb, id);
+      }
+      cells[i] = ((id & 0xff) << 24) | rgb;
+    }
+  }
+
   return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,

@@ -239,6 +239,42 @@ function buildCiderPressBarn(g, ctx = {}) {
   const ironDark = 0x2b2f36;
   const lampWarm = 0xffcc5c;
   const emberGlow = 0xff7a2b;
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  const fnMat = new Map();
+  if (typeof plinthStone === 'function') fnMat.set(plinthStone, 'ashlar');
+  if (typeof wainscotStone === 'function') fnMat.set(wainscotStone, 'ashlar');
+  if (typeof barnWall === 'function') fnMat.set(barnWall, 'timber');
+  if (typeof oakPlank === 'function') fnMat.set(oakPlank, 'timber');
+  if (typeof roofShingle === 'function') fnMat.set(roofShingle, 'tile');
+  const hexMat = new Map([
+    [0x5c544a, 'ashlar'],
+    [0x786f62, 'ashlar'],
+    [quoinStone, 'ashlar'],
+    [0xb04d34, 'timber'],
+    [timberDark, 'timber'],
+    [0x94663e, 'timber'],
+    [oakLight, 'timber'],
+    [0x68462f, 'tile'],
+    [shutterGreen, 'timber'],
+    [hearthBrick, 'ashlar'],
+    [appleRed, 'foliage'],
+    [appleGold, 'foliage'],
+    [copperKettle, 'brass'],
+    [ironDark, 'forged_metal'],
+    [lampWarm, 'emissive_rune'],
+    [emberGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0) return m === 'emissive_lamp' ? 'emissive_rune' : m;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m = 1) => origSet(x, y, z, col, resolveMat(col, m));
 
   // =========================================================================
   // 1. DEEP 1.0M GROUNDED FIELDSTONE PLINTH & EAST PRESSING YARD DECK

@@ -65,8 +65,8 @@ const HUB_Y = 149;
 const HUB_Z = 116;
 
 const MAT_METAL = 'forged_metal';
-const MAT_GLASS = 'emissive_lamp';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_GLASS = 'glass';
+const MAT_LAMP = 'emissive_rune';
 
 export const facadePlan = Object.freeze({
   a: 22,
@@ -1248,6 +1248,64 @@ function buildWalkableInteriorsAndProps(g, P) {
 function _s2w6BaseBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL);
   const P = makePainters();
+  g.materialKeys[0] = 'ashlar';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('ashlar', 1);
+  const semMatByFn = new Map([
+    [P.plinthDark, 'stone'],
+    [P.stoneAshlar, 'ashlar'],
+    [P.plaster, 'plaster'],
+    [P.timber, 'timber'],
+    [P.shingle, 'tile'],
+    [P.brass, 'brass'],
+  ]);
+  const semMatByHex = new Map([
+    [P.plinthMid, 'stone'],
+    [P.plinthCap, 'stone'],
+    [P.mossPlinth, 'foliage'],
+    [P.mossDark, 'foliage'],
+    [P.stoneFlat, 'ashlar'],
+    [P.stoneWarm, 'ashlar'],
+    [P.stoneShadow, 'ashlar'],
+    [P.plasterMid, 'plaster'],
+    [P.quoin, 'ashlar'],
+    [P.quoinDark, 'ashlar'],
+    [P.cornice, 'ashlar'],
+    [P.millstoneLight, 'stone'],
+    [P.millstoneDark, 'stone'],
+    [P.timberFlat, 'timber'],
+    [P.timberDark, 'timber'],
+    [P.timberLight, 'timber'],
+    [P.plankA, 'timber'],
+    [P.plankB, 'timber'],
+    [P.floorStoneA, 'ashlar'],
+    [P.floorStoneB, 'ashlar'],
+    [P.shingleAlt, 'tile'],
+    [P.roofRidge, 'tile'],
+    [P.shutter, 'timber'],
+    [P.shutterDark, 'timber'],
+    [P.awningGreen, 'fabric'],
+    [P.awningCream, 'fabric'],
+    [P.sailCanvas, 'fabric'],
+    [P.sailHem, 'fabric'],
+    [P.sackLinen, 'fabric'],
+    [P.sackShadow, 'fabric'],
+    [P.grainBarrel, 'timber'],
+    [P.wheatGold, 'thatch'],
+    [P.foliage, 'foliage'],
+    [P.foliageDark, 'foliage'],
+    [P.iron, 'iron'],
+    [P.ironBright, 'forged_metal'],
+    [P.brassFlat, 'brass'],
+    [P.glass, 'glass'],
+    [P.glassWarm, 'emissive_rune'],
+    [P.lamp, 'emissive_rune'],
+  ]);
+  const resolveSemMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (typeof c === 'function' ? (semMatByFn.get(c) || 'ashlar') : (semMatByHex.get(c) || 'ashlar'));
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => origSet(x, y, z, c, resolveSemMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => origBox(x0, y0, z0, x1, y1, z1, c, resolveSemMat(c, m));
   const glassSpecs = [];
   const clothSpecs = [];
 

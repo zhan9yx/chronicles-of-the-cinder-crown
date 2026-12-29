@@ -284,6 +284,39 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) & 255;
 }
 
+const LA33_HEX_MAT = new Map([
+  [0x26486b, 'glaze'],
+  [0x354a56, 'tile'],
+  [0x3d444a, 'forged_metal'],
+  [0x3e5562, 'tile'],
+  [0x3f2515, 'timber'],
+  [0x4b6472, 'tile'],
+  [0x50595c, 'ashlar'],
+  [0x5c6669, 'ashlar'],
+  [0x667073, 'ashlar'],
+  [0x6c4428, 'timber'],
+  [0x886b42, 'timber'],
+  [0x8b3a2e, 'tile'],
+  [0x8b5d37, 'timber'],
+  [0x8ea4a8, 'glass'],
+  [0x9ec4d4, 'glass'],
+  [0xa69b88, 'ashlar'],
+  [0xc7beac, 'ashlar'],
+  [0xc99638, 'brass'],
+  [0xcfc6b5, 'ashlar'],
+  [0xd5cdbc, 'ashlar'],
+  [0xdca742, 'brass'],
+  [0xe2d9c5, 'plaster'],
+  [0xf07828, 'emissive_rune'],
+]);
+
+function resolveMatLa33(mat, col) {
+  if (mat === 'wood') return 'timber';
+  if (mat === 'emissive_lamp') return 'emissive_rune';
+  if (mat) return mat;
+  return LA33_HEX_MAT.get(col) || 'ashlar';
+}
+
 function setBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
   const bx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -296,7 +329,7 @@ function setBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
     for (let z = bz0; z <= bz1; z++) {
       for (let x = bx0; x <= bx1; x++) {
         const col = isFn ? colorOrFn(x, y, z) : colorOrFn;
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, col, resolveMatLa33(mat, col));
       }
     }
   }
@@ -351,6 +384,10 @@ function drawBeam3D(g, x0, y0, z0, x1, y1, z1, radius, col, mat) {
 function buildDrydockVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, resolveMatLa33(m, c));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, resolveMatLa33(m, c));
   const glassPanes = [];
   const clothParts = [];
 

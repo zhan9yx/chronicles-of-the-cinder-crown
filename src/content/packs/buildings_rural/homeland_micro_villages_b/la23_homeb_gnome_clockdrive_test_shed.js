@@ -208,9 +208,44 @@ function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
   return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
 }
 
+const PAL_MAT = new Map([
+  [PAL.foundDark, 'ashlar'],
+  [PAL.foundMid, 'ashlar'],
+  [PAL.quoinStone, 'ashlar'],
+  [PAL.stoneTrim, 'ashlar'],
+  [PAL.wallCream, 'plaster'],
+  [PAL.wallWarm, 'plaster'],
+  [PAL.timberDark, 'timber'],
+  [PAL.floorOakA, 'timber'],
+  [PAL.floorOakB, 'timber'],
+  [PAL.copperDark, 'tile'],
+  [PAL.copperMid, 'tile'],
+  [PAL.copperTeal, 'tile'],
+  [PAL.brassDark, 'brass'],
+  [PAL.brassMid, 'brass'],
+  [PAL.brassBright, 'brass'],
+  [PAL.ironDark, MAT_METAL],
+  [PAL.ironSteel, MAT_METAL],
+  [PAL.awningCopper, 'fabric'],
+  [PAL.awningCream, 'fabric'],
+  [PAL.gaugeWhite, 'plaster'],
+  [PAL.gaugeRed, 'fabric'],
+  [PAL.lampGlow, MAT_LAMP],
+  [PAL.boilerFlame, MAT_LAMP],
+  [PAINT_COPPER, 'tile'],
+  [PAINT_WALL, 'plaster'],
+  [PAINT_QUOIN, 'ashlar'],
+  [PAINT_BRASS, 'brass'],
+  [PAINT_BRASS_HI, 'brass'],
+]);
+
+function resolveMat(colorOrFn, mat) {
+  return mat ?? PAL_MAT.get(colorOrFn) ?? 'ashlar';
+}
+
 function setVox(g, x, y, z, color, mat = null) {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
-  g.set(x, y, z, color, mat);
+  g.set(x, y, z, color, resolveMat(color, mat));
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
@@ -220,11 +255,12 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   const yb = Math.min(DIM_Y - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(DIM_Z - 1, Math.max(z0, z1));
+  const resolved = resolveMat(colorFn, mat);
   for (let y = ya; y <= yb; y++) {
     for (let z = za; z <= zb; z++) {
       for (let x = xa; x <= xb; x++) {
         const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        g.set(x, y, z, c, mat);
+        g.set(x, y, z, c, resolved);
       }
     }
   }
@@ -629,6 +665,12 @@ function buildClockworkRigsBoilerAndBasin(g, glassPanes) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, resolveMat(color, key));
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, resolveMat(color, key));
   const glassPanes = [];
   const clothParts = [];
 

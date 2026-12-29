@@ -119,8 +119,10 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
+const LA12_MAT_MAP = new WeakMap();
+
 function makeMaterials() {
-  return {
+  const m = {
     stoneDeep: paint('ashlar', 0x45423f), // rough_stone_foundation
     stoneMid: paint('ashlar', 0x595552), // dressed_masonry_base
     stoneLight: paint('ashlar', 0x8c847d), // carved_stone_trim
@@ -138,19 +140,38 @@ function makeMaterials() {
     brassGold: paint('metal', 0xe09b3e), // cast_brass_fixture
     hearthGlow: () => 0xffb845, // emissive_hearth_glow
   };
+  LA12_MAT_MAP.set(m.stoneDeep, 'ashlar');
+  LA12_MAT_MAP.set(m.stoneMid, 'ashlar');
+  LA12_MAT_MAP.set(m.stoneLight, 'ashlar');
+  LA12_MAT_MAP.set(m.mossStone, 'stone');
+  LA12_MAT_MAP.set(m.plasterWarm, 'plaster');
+  LA12_MAT_MAP.set(m.plasterShade, 'plaster');
+  LA12_MAT_MAP.set(m.oakDark, 'timber');
+  LA12_MAT_MAP.set(m.oakWarm, 'timber');
+  LA12_MAT_MAP.set(m.oakPlank, 'timber');
+  LA12_MAT_MAP.set(m.oakLight, 'timber');
+  LA12_MAT_MAP.set(m.shutterRed, 'timber');
+  LA12_MAT_MAP.set(m.roofTile, 'tile');
+  LA12_MAT_MAP.set(m.roofRidge, 'tile');
+  LA12_MAT_MAP.set(m.ironDark, 'iron');
+  LA12_MAT_MAP.set(m.brassGold, 'brass');
+  LA12_MAT_MAP.set(m.hearthGlow, 'emissive_rune');
+  return m;
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const rawMat = mat ?? LA12_MAT_MAP.get(colFn) ?? 'ashlar';
+  const resolvedMat = rawMat === 'emissive_lamp' ? 'emissive_rune' : rawMat;
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+        g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, resolvedMat);
       }
     }
   }
@@ -355,10 +376,11 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   fillRegion(g, a + 5, GRADE, c + 5, b - 5, GRADE + 1, d - 5, m.oakPlank);
   fillRegion(g, a + 5, GRADE, midZ - 22, a + 24, GRADE + 1, midZ + 22, m.stoneLight);
 
-  const frontStamp = wallFrame(g, 'front', d);
-  const rearStamp = wallFrame(g, 'rear', c);
-  const leftStamp = wallFrame(g, 'left', a);
-  const rightStamp = wallFrame(g, 'right', b);
+  const wrapStamp = (fn) => (u0, v0, d0, u1, v1, d1, col, mat) => fn(u0, v0, d0, u1, v1, d1, col, mat ?? 'ashlar');
+  const frontStamp = wrapStamp(wallFrame(g, 'front', d));
+  const rearStamp = wrapStamp(wallFrame(g, 'rear', c));
+  const leftStamp = wrapStamp(wallFrame(g, 'left', a));
+  const rightStamp = wrapStamp(wallFrame(g, 'right', b));
 
   for (const bx of [a + 8, a + 44, b - 44, b - 8]) {
     steppedPier(frontStamp, { center: bx, base: GRADE, spring: FLOOR2_Y - 3, half: 3, stone: m.stoneMid, trim: m.stoneLight });
@@ -426,7 +448,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   fillRegion(g, 14, GRADE, chZ0, a + 5, FLOOR2_Y + 2, chZ1, m.stoneMid);
 
   // Sculpted Gothic/guild vertical stone flue ribs & stepped weathering ledges on 1F chimney breast
-  const chStamp1F = wallFrame(g, 'left', 14);
+  const chStamp1F = wrapStamp(wallFrame(g, 'left', 14));
   steppedPier(chStamp1F, { center: midZ - 14, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: m.stoneDeep, trim: m.stoneLight });
   steppedPier(chStamp1F, { center: midZ + 14, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: m.stoneDeep, trim: m.stoneLight });
   for (const wy of [GRADE + 22, GRADE + 38, FLOOR2_Y - 4]) {
@@ -447,7 +469,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // Tapering upper chimney stack rising cleanly through 2F & steep roof to y = 180
   fillRegion(g, 17, FLOOR2_Y + 3, midZ - 14, a + 4, PLATE_Y + 8, midZ + 14, m.stoneMid);
-  const chStamp2F = wallFrame(g, 'left', 17);
+  const chStamp2F = wrapStamp(wallFrame(g, 'left', 17));
   steppedPier(chStamp2F, { center: midZ - 10, base: FLOOR2_Y + 3, spring: PLATE_Y - 2, half: 2, stone: m.stoneDeep, trim: m.stoneLight });
   steppedPier(chStamp2F, { center: midZ + 10, base: FLOOR2_Y + 3, spring: PLATE_Y - 2, half: 2, stone: m.stoneDeep, trim: m.stoneLight });
   for (const wy of [FLOOR2_Y + 2, FLOOR2_Y + 18, FLOOR2_Y + 34, PLATE_Y - 2]) {

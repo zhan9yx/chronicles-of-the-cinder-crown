@@ -1003,6 +1003,28 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
   const mugwortGreen = bldCoursePalette(0x4f704a, 6, 6);
   const bronze = bldCoursePalette(0xba8f44, 6, 6);
 
+  const dyeMatMap = new WeakMap([
+    [bluestone, 'ashlar'],
+    [stoneFloor, 'stone'],
+    [warmLime, 'plaster'],
+    [bambooCulm, 'timber'],
+    [purpleBamboo, 'timber'],
+    [deckPlank, 'timber'],
+    [reedRoof, 'thatch'],
+    [indigoDeep, 'fabric'],
+    [indigoMid, 'fabric'],
+    [batikCream, 'fabric'],
+    [madderRed, 'fabric'],
+    [turmericGold, 'fabric'],
+    [mugwortGreen, 'fabric'],
+    [bronze, 'brass'],
+  ]);
+  const _origDyeBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const resolvedMat = mat === MAT_SOLID || mat == null ? (dyeMatMap.get(colorOrFn) ?? 'stone') : mat;
+    return _origDyeBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
+  };
+
   // 1. -2.40m 密封防潮青石与苦竹桩基 + 0.00m 染坊主台基甲板（保持精确 span = [182, 154, 140]）
   sculptSealedMarshPlinth(g, { x0: 8, x1: W - 8, z0: 8, z1: D - 8, topY: 39, edgePiers: true });
   g.box(16, 37, 18, 171, 40, 129, stoneFloor, MAT_SOLID);
@@ -1023,7 +1045,7 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
   // 煎染炉膛与西北角高耸青石排汽烟囱（铜釜合并至 MAT_SOLID，整栋 4 DC）
   g.box(26, 41, 28, 46, 56, 46, bluestone, MAT_SOLID);
   g.box(30, 43, 44, 42, 49, 48, 0xff7a22, MAT_COAL);
-  lathe(g, 36, 37, [[56, 7.5], [62, 9.0], [66, 7.5]], bronze, MAT_SOLID);
+  lathe(g, 36, 37, [[56, 7.5], [62, 9.0], [66, 7.5]], bronze, 'brass');
   g.box(22, 41, 24, 35, 148, 37, bluestone, MAT_SOLID);
   g.box(20, 144, 22, 37, 148, 39, purpleBamboo, MAT_SOLID);
   g.clearBox(26, 138, 28, 31, 149, 33);
@@ -1054,10 +1076,10 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
     [66, 113, batikCream],
   ];
   for (const [vx, vz, dyeCol] of vatSpecs) {
-    lathe(g, vx, vz, [[41, 7.2], [47, 7.8], [52, 7.4]], bluestone, MAT_SOLID);
-    lathe(g, vx, vz, [[43, 5.2], [50, 5.4]], dyeCol, MAT_SOLID);
+    lathe(g, vx, vz, [[41, 7.2], [47, 7.8], [52, 7.4]], bluestone, 'ashlar');
+    lathe(g, vx, vz, [[43, 5.2], [50, 5.4]], dyeCol, 'fabric');
     if (!isLod1) {
-      strand(g, [[vx - 2, 49, vz], [vx + 4, 58, vz + 2]], bambooCulm, 1.0, MAT_SOLID);
+      strand(g, [[vx - 2, 49, vz], [vx + 4, 58, vz + 2]], bambooCulm, 1.0, 'timber');
     }
   }
   g.box(18, 41, 127, 74, 51, 128, purpleBamboo, MAT_SOLID);
@@ -1072,7 +1094,7 @@ function buildIndigoDyeworksDryingPavilionV3(id, ctx) {
       g.box(px - 1, 47, pz - 1, px + 2, 96, pz + 2, purpleBamboo, MAT_SOLID);
       if (!isLod1) {
         for (const s of [-1, 1]) {
-          strand(g, [[px, 84, pz], [px + s * 7, 95, pz]], bambooCulm, 1.1, MAT_SOLID);
+          strand(g, [[px, 84, pz], [px + s * 7, 95, pz]], bambooCulm, 1.1, 'timber');
         }
       }
     }

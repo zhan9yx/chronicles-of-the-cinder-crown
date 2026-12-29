@@ -374,6 +374,24 @@ function addGerWindow(g, face, plane, uCenter, vBottom, w, h, coarse, glassPanes
 function buildPavilionVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  const PAL_MAT = new Map([
+    [0x605048, 'ashlar'],
+    [0x887868, 'ashlar'],
+    [0x785030, 'timber'],
+    [0xc8b090, 'timber'],
+    [0x583820, 'timber'],
+    [0xe2b244, 'brass'],
+    [0x903028, 'fabric'],
+    [0xe0d8c8, 'fabric'],
+    [0xd4cbb8, 'fabric'],
+    [0x389088, 'glaze'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'fabric');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'fabric');
   const glassPanes = [];
   const clothParts = [];
 

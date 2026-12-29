@@ -194,6 +194,54 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     crimson: 0x9e292e,
     lamp: 0xffd26e,
   };
+  {
+    const matByFn = new Map([
+      [pal.stone, 'ashlar'],
+      [pal.stoneDark, 'ashlar'],
+    ]);
+    const matByHex = new Map([
+      [pal.plinth, 'stone'], [pal.trim, 'ashlar'],
+      [pal.floorStone, 'stone'], [pal.floorAlt, 'stone'],
+      [pal.timber, 'timber'], [pal.timberLight, 'timber'],
+      [pal.rope, 'fabric'],
+      [pal.copper, 'metal'], [pal.copperLight, 'metal'],
+      [pal.bronze, 'brass'], [pal.bronzeDark, 'brass'], [pal.gold, 'brass'],
+      [pal.iron, 'iron'], [pal.crimson, 'fabric'],
+      [pal.lamp, 'emissive_rune'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'ashlar', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const isDefaultMat = (m) => m == null || m === 1;
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'ashlar') : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
 
   const rawPanes = [];
   const rawCloths = [];

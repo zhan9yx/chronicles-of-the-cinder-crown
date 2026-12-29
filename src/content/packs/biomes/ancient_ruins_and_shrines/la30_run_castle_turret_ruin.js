@@ -42,7 +42,7 @@ const GRADE = 16; // 16 * 0.0625m = 1.00m solid granite foundation skirt -> minY
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 160;
 const DIM_Y = 152;
@@ -578,6 +578,59 @@ function buildRuinedCrownAndCarveFlue(g) {
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys[0] = 'ashlar';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('ashlar', 1);
+  const semMatByFn = new Map([
+    [SURF.graniteDeep, 'ashlar'],
+    [SURF.graniteMid, 'ashlar'],
+    [SURF.graniteAshlar, 'ashlar'],
+    [SURF.graniteLight, 'ashlar'],
+    [SURF.flagstoneA, 'ashlar'],
+    [SURF.flagstoneB, 'ashlar'],
+    [weatheredGranite, 'ashlar'],
+    [SURF.mossDark, 'foliage'],
+    [SURF.mossMid, 'foliage'],
+    [SURF.lichenLight, 'foliage'],
+    [SURF.creeperDeep, 'foliage'],
+    [SURF.creeperRed, 'foliage'],
+    [SURF.creeperBright, 'foliage'],
+    [SURF.creeperAmber, 'foliage'],
+    [crimsonCreeper, 'foliage'],
+    [SURF.ironRusted, 'forged_metal'],
+    [SURF.ironDark, 'iron'],
+    [SURF.timberOld, 'timber'],
+    [SURF.timberLight, 'timber'],
+  ]);
+  const semMatByHex = new Map([
+    [PAL.graniteDeep, 'ashlar'],
+    [PAL.graniteMid, 'ashlar'],
+    [PAL.graniteAshlar, 'ashlar'],
+    [PAL.graniteLight, 'ashlar'],
+    [PAL.flagstoneA, 'ashlar'],
+    [PAL.flagstoneB, 'ashlar'],
+    [PAL.mossDark, 'foliage'],
+    [PAL.mossMid, 'foliage'],
+    [PAL.lichenLight, 'foliage'],
+    [PAL.creeperDeep, 'foliage'],
+    [PAL.creeperRed, 'foliage'],
+    [PAL.creeperBright, 'foliage'],
+    [PAL.creeperAmber, 'foliage'],
+    [PAL.ironRusted, 'forged_metal'],
+    [PAL.ironDark, 'iron'],
+    [PAL.timberOld, 'timber'],
+    [PAL.timberLight, 'timber'],
+    [PAL.bannerCrimson, 'fabric'],
+    [PAL.bannerLinen, 'fabric'],
+    [PAL.glassDusty, 'glass'],
+    [PAL.brazierGlow, 'emissive_rune'],
+    [PAL.hearthEmber, 'emissive_rune'],
+  ]);
+  const resolveSemMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (typeof c === 'function' ? (semMatByFn.get(c) || 'ashlar') : (semMatByHex.get(c) || 'ashlar'));
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => origSet(x, y, z, c, resolveSemMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => origBox(x0, y0, z0, x1, y1, z1, c, resolveSemMat(c, m));
   const frames = {
     front: wallFrame(g, 'front', PLAN_D),
     rear: wallFrame(g, 'rear', PLAN_C),

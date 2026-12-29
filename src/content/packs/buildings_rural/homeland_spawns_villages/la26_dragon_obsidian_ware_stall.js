@@ -246,21 +246,59 @@ function addEmberLamp(g, x, yTop, z, dropCells, bronzeColor, obsidianColor) {
   g.box(x - 1, yTop - dropCells - 3, z - 1, x + 1, yTop - dropCells - 2, z + 1, 0xf57e33, 'emissive_lamp');
 }
 
+const LA26_HEX_MAT = new Map([
+  [0x1f1d24, 'ashlar'],
+  [0x27282c, 'forged_metal'],
+  [0x282530, 'tile'],
+  [0x2a242c, 'ashlar'],
+  [0x302b3a, 'ashlar'],
+  [0x403e44, 'ashlar'],
+  [0x514e57, 'ashlar'],
+  [0x74707a, 'ashlar'],
+  [0x7a592b, 'brass'],
+  [0x882420, 'fabric'],
+  [0x8b3a2e, 'tile'],
+  [0x8d2320, 'fabric'],
+  [0x8ea4a8, 'glass'],
+  [0x9b2a22, 'fabric'],
+  [0xb68942, 'brass'],
+  [0xc8c0d4, 'glass'],
+  [0xd96b27, 'emissive_rune'],
+  [0xf57e33, 'emissive_rune'],
+]);
+
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
+  const matFnMap = new WeakMap();
+  const tagMat = (val, key) => {
+    if (typeof val === 'function') matFnMap.set(val, key);
+    return val;
+  };
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => {
+    const resolved =
+      mat === 'emissive_lamp'
+        ? 'emissive_rune'
+        : mat
+          ? mat
+          : typeof color === 'function'
+            ? matFnMap.get(color) || 'ashlar'
+            : LA26_HEX_MAT.get(color) || 'ashlar';
+    return _origBox(x0, y0, z0, x1, y1, z1, color, resolved);
+  };
 
   // Palette: 1-voxel paint() semantic materials (ashlar, brass, forged_metal, tile, fabric)
-  const basaltPlinth = paint('ashlar', 0x403e44);
-  const basaltWall = paint('ashlar', 0x514e57);
-  const ashTrim = paint('ashlar', 0x74707a);
-  const obsidianCore = paint('ashlar', 0x1f1d24);
-  const obsidianGloss = paint('ashlar', 0x302b3a);
-  const bronzeGold = paint('metal', 0xb68942);
-  const darkBronze = paint('metal', 0x7a592b);
-  const forgedIron = solidTone(0x27282c);
-  const roofObsidian = paint('tile', 0x282530);
-  const crimsonCloth = paint('silk', 0x882420);
-  const emberGem = paint('metal', 0xd96b27);
+  const basaltPlinth = tagMat(paint('ashlar', 0x403e44), 'ashlar');
+  const basaltWall = tagMat(paint('ashlar', 0x514e57), 'ashlar');
+  const ashTrim = tagMat(paint('ashlar', 0x74707a), 'ashlar');
+  const obsidianCore = tagMat(paint('ashlar', 0x1f1d24), 'ashlar');
+  const obsidianGloss = tagMat(paint('ashlar', 0x302b3a), 'ashlar');
+  const bronzeGold = tagMat(paint('metal', 0xb68942), 'brass');
+  const darkBronze = tagMat(paint('metal', 0x7a592b), 'brass');
+  const forgedIron = tagMat(solidTone(0x27282c), 'forged_metal');
+  const roofObsidian = tagMat(paint('tile', 0x282530), 'tile');
+  const crimsonCloth = tagMat(paint('silk', 0x882420), 'fabric');
+  const emberGem = tagMat(paint('metal', 0xd96b27), 'emissive_rune');
 
   // 1. Grounded Basalt Plinth, Obsidian Corner Bases, Counter Pedestals & Steps (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, basaltPlinth);

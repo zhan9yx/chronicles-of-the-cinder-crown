@@ -387,9 +387,63 @@ function stampBarnLantern(g, x, y, z, outDx, outDz, P) {
   g.box(x - 2, y, z - 2, x + 2, y, z + 2, P.iron, 'forged_metal');
 }
 
+function _attachSemanticMatResolver(g, matMap, fallback = 'timber') {
+  const resolveMat = (col, mat) => {
+    if (mat !== undefined && mat !== null && mat !== 1 && mat !== 'matte_voxel' && mat !== 'unknown_solid' && mat !== 'matte') {
+      return mat;
+    }
+    return matMap.get(col) ?? fallback;
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, mat) => origSet(x, y, z, col, resolveMat(col, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  if (origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat) => origEllipsoid(cx, cy, cz, rx, ry, rz, col, resolveMat(col, mat));
+  }
+}
+
 function _s2w6BaseBuild(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_M);
   const P = makePalette();
+  _attachSemanticMatResolver(g, new Map([
+    [P.stone, 'stone'],
+    [P.stoneDark, 'stone'],
+    [P.stoneCap, 'ashlar'],
+    [P.stoneCapLight, 'ashlar'],
+    [P.stoneThreshold, 'ashlar'],
+    [P.moss, 'foliage'],
+    [P.wallPlank, 'timber'],
+    [P.wallBatten, 'timber'],
+    [P.wallTrimCream, 'plaster'],
+    [P.wallTrimShadow, 'plaster'],
+    [P.timberDark, 'timber'],
+    [P.timberMid, 'timber'],
+    [P.timberLight, 'timber'],
+    [P.timberGrain, 'timber'],
+    [P.floorA, 'timber'],
+    [P.floorB, 'timber'],
+    [P.shutterDark, 'timber'],
+    [P.shutterSlat, 'timber'],
+    [P.roofShake, 'tile'],
+    [P.roofRidge, 'timber'],
+    [P.iron, 'iron'],
+    [P.ironHighlight, 'forged_metal'],
+    [P.brass, 'brass'],
+    [P.rope, 'fabric'],
+    [P.burlap, 'fabric'],
+    [P.burlapDark, 'fabric'],
+    [P.wheat, 'thatch'],
+    [P.wheatBind, 'fabric'],
+    [P.awningA, 'fabric'],
+    [P.awningB, 'fabric'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.lanternCore, 'emissive_rune'],
+    [P.foliageGreen, 'foliage'],
+    [P.foliageDark, 'foliage'],
+    [P.glassTint, 'glass'],
+  ]), 'timber');
   const glassPanes = [];
   const clothParts = [];
 

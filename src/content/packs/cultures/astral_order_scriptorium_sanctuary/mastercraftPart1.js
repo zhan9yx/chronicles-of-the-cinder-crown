@@ -2495,6 +2495,68 @@ function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 1
   return handle;
 }
 
+const _SUNDIAL_SCRIPTORIUM_PAL_MAT = Object.freeze([
+  [0x263244, 'ashlar'],
+  [0x3b4b61, 'ashlar'],
+  [0x4c5d75, 'ashlar'],
+  [0xe8e4dc, 'ashlar'],
+  [0xdad5ca, 'ashlar'],
+  [0xc7c1b3, 'ashlar'],
+  [0xdcd6c8, 'ashlar'],
+  [0x1d2d47, 'tile'],
+  [0x273d60, 'tile'],
+  [0x1e3a8a, 'tile'],
+  [0x473324, 'timber'],
+  [0x6c4f38, 'timber'],
+  [0xefe3be, 'plaster'],
+  [0xc29944, 'brass'],
+  [0xe4ba54, 'brass'],
+  [0x1e3766, 'fabric'],
+  [0xdfd6c0, 'fabric'],
+  [0x3b82f6, 'glass'],
+  [0x45c4f5, 'emissive_rune'],
+  [0xf5c864, 'emissive_rune'],
+  [0xff7c2e, 'emissive_rune'],
+]);
+
+function _remapSundialScriptoriumSlot1(g) {
+  if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+  if (!Array.isArray(g.materialKeys) || g.materialKeys[0] !== 'matte_voxel') return;
+  const cache = new Map();
+  const pickMatId = (rgb) => {
+    let cached = cache.get(rgb);
+    if (cached !== undefined) return cached;
+    const r = (rgb >> 16) & 0xff;
+    const gr = (rgb >> 8) & 0xff;
+    const b = rgb & 0xff;
+    let bestKey = 'ashlar';
+    let bestDist = Infinity;
+    for (let i = 0; i < _SUNDIAL_SCRIPTORIUM_PAL_MAT.length; i += 1) {
+      const [hex, key] = _SUNDIAL_SCRIPTORIUM_PAL_MAT[i];
+      const dr = r - ((hex >> 16) & 0xff);
+      const dg = gr - ((hex >> 8) & 0xff);
+      const db = b - (hex & 0xff);
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestKey = key;
+      }
+    }
+    cached = g._resolveMatId(bestKey);
+    cache.set(rgb, cached);
+    return cached;
+  };
+  const cells = g.cells;
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (v !== 0 && (v >>> 24) === 1) {
+      const rgb = v & 0xffffff;
+      const matId = pickMatId(rgb);
+      cells[i] = (((matId & 0xff) << 24) | rgb) >>> 0;
+    }
+  }
+}
+
 function _la28Spec(mod, span, aliasDims = false) {
   const rawSpec = mod?.spec || {};
   const vs = rawSpec.voxelSizeMeters ?? rawSpec.voxelSize ?? _LA28_VS;
@@ -2517,6 +2579,9 @@ function _la28Spec(mod, span, aliasDims = false) {
       const runCtx = {
         ...(ctx && typeof ctx === 'object' ? ctx : {}),
         inspectGrid(g, tag) {
+          if (mod?.entryId === 'c4_as_bld_celestial_sundial_scriptorium') {
+            _remapSundialScriptoriumSlot1(g);
+          }
           const out = prevInspect?.(g, tag);
           if (g && g.W === undefined && g.dimX !== undefined && Object.isExtensible(g)) {
             g.W = g.dimX;

@@ -609,6 +609,47 @@ function buildCozyInteriorFurnishings(g) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
+  const hexMat = new Map([
+    [PAL.plinthA, 'ashlar'],
+    [PAL.plinthB, 'ashlar'],
+    [PAL.mossPlinth, 'foliage'],
+    [PAL.quoin, 'ashlar'],
+    [PAL.wallPrimary, 'plaster'],
+    [PAL.wallSecondary, 'plaster'],
+    [PAL.timber, 'timber'],
+    [PAL.timberLight, 'timber'],
+    [PAL.floorA, 'timber'],
+    [PAL.floorB, 'timber'],
+    [PAL.threshold, 'stone'],
+    [PAL.doorGreen, 'timber'],
+    [PAL.awningA, 'fabric'],
+    [PAL.awningB, 'fabric'],
+    [PAL.turfMain, 'foliage'],
+    [PAL.turfAlt, 'foliage'],
+    [PAL.turfDark, 'foliage'],
+    [PAL.earthRidge, 'soil'],
+    [PAL.brickA, 'ashlar'],
+    [PAL.brickB, 'ashlar'],
+    [PAL.brass, 'brass'],
+    [PAL.iron, 'forged_metal'],
+    [PAL.windowGlow, 'emissive_rune'],
+    [PAL.lanternGlow, 'emissive_rune'],
+    [PAL.pumpkin, 'foliage'],
+    [PAL.blossom, 'foliage'],
+    [PAL.daisyWhite, 'foliage'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat === 'emissive_lamp' ? 'emissive_rune' : mat;
+    if (typeof col === 'function' && col._matKey) return col._matKey;
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'plaster';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
   const glassRaw = [];
   const clothRaw = [];
 

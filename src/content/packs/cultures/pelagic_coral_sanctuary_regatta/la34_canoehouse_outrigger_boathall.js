@@ -292,6 +292,27 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const shellIvory = paint('plaster', 0xe6dfd1); // carved_shell_ivory
   const canoeHull = paint('timber', 0x693a23); // carved_outrigger_hull
 
+  const matByColor = new Map([
+    [basaltPlinth, 'stone'],
+    [coralTrim, 'ashlar'],
+    [jointStone, 'stone'],
+    [driftwoodDark, 'timber'],
+    [driftwoodMain, 'timber'],
+    [driftwoodPale, 'timber'],
+    [wallWeave, 'thatch'],
+    [deckWood, 'timber'],
+    [palmRoof, 'thatch'],
+    [coralRed, 'plaster'],
+    [lagoonTeal, 'plaster'],
+    [shellIvory, 'ashlar'],
+    [canoeHull, 'timber'],
+  ]);
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1) ? (matByColor.get(c) ?? 'timber') : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
+
   // 1. Grounded Volcanic Basalt Dock Plinth & Twin Slipway Quays (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, basaltPlinth);
   // Twin front basalt slipway quays flanking the central canoe launch mouth (`gy = 0..GRADE`)

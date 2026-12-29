@@ -306,6 +306,50 @@ function _buildRoomKitBase(ctx = {}) {
     curtainIndigo: 0x325b78,
     terracottaPot: 0xba5d3f,
   };
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const fnMat = new Map([
+    [P.coralDark, 'ashlar'],
+    [P.coralMid, 'ashlar'],
+    [P.dryPanBed, 'stone'],
+    [P.teakPlank, 'timber'],
+    [P.wallLime, 'plaster'],
+  ]);
+  const hexMat = new Map([
+    [P.coralLight, 'ashlar'],
+    [P.saltWhite, 'sand'],
+    [P.saltCrystal, 'sand'],
+    [P.teakDark, 'timber'],
+    [P.teakMid, 'timber'],
+    [P.teakBleached, 'timber'],
+    [P.wallClapboard, 'timber'],
+    [P.shutterTeal, 'timber'],
+    [P.shutterDeep, 'timber'],
+    [P.bambooLight, 'timber'],
+    [P.bambooDark, 'timber'],
+    [P.thatchBase, 'thatch'],
+    [P.thatchAlt, 'thatch'],
+    [P.shingleWeather, 'tile'],
+    [P.ridgeCap, 'tile'],
+    [P.ironDark, 'iron'],
+    [P.bronzeMid, 'brass'],
+    [P.windowGlow, 'emissive_rune'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.sailCream, 'fabric'],
+    [P.netHemp, 'fabric'],
+    [P.curtainIndigo, 'fabric'],
+    [P.terracottaPot, 'glaze'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0) return m === 'emissive_lamp' ? 'emissive_rune' : m;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m = 1) => origSet(x, y, z, col, resolveMat(col, m));
 
   const glassSpecs = [];
   const clothSpecs = [];

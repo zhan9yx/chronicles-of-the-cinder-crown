@@ -265,6 +265,24 @@ const SURF = Object.freeze({
   verdigrisBronze: paint('metal', 0x4e8c78),
 });
 
+const SURF_MAT = new Map([
+  [SURF.sandstone, 'ashlar'],
+  [SURF.sandstoneShade, 'ashlar'],
+  [SURF.sandstoneWarm, 'ashlar'],
+  [SURF.ashlarMid, 'ashlar'],
+  [SURF.ashlarDark, 'ashlar'],
+  [SURF.ashlarLight, 'ashlar'],
+  [SURF.flagWalk, 'ashlar'],
+  [SURF.flagGarth, 'ashlar'],
+  [SURF.terracotta, 'tile'],
+  [SURF.terracottaDark, 'tile'],
+  [SURF.slateRoof, 'tile'],
+  [SURF.mossDark, 'foliage'],
+  [SURF.mossBright, 'foliage'],
+  [SURF.cedar, 'timber'],
+  [SURF.verdigrisBronze, 'brass'],
+]);
+
 function pickSandstone(y, coarse) {
   if (coarse) return SURF.sandstone;
   const b = Math.floor(y / 6) % 3;
@@ -291,10 +309,11 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   const isFn = typeof color === 'function';
+  const matKey = key === 'glow' ? 'emissive_rune' : (key || SURF_MAT.get(color) || 'ashlar');
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, isFn ? color(x, y, z) : color, key);
+        g.set(x, y, z, isFn ? color(x, y, z) : color, matKey);
       }
     }
   }
@@ -327,7 +346,7 @@ function setBandedSandstone(g, x0, y0, z0, x1, y1, z1, coarse) {
     const col = pickSandstone(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, undefined);
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, 'ashlar');
       }
     }
   }
@@ -344,7 +363,7 @@ function setBandedAshlar(g, x0, y0, z0, x1, y1, z1, coarse) {
     const col = pickAshlar(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, undefined);
+        g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, 'ashlar');
       }
     }
   }
@@ -416,6 +435,11 @@ function addLancetWindow(g, face, plane, uCenter, vBottom, w, h, coarse, glassPa
 function buildCloisterVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
   const g = grid(W, H, D, VS);
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  const _normMat = (c, m) => (m === 'glow' ? 'emissive_rune' : m === 'wood' ? 'timber' : (m || SURF_MAT.get(c) || 'ashlar'));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _normMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _normMat(c, m));
   const glassPanes = [];
   const clothParts = [];
 
@@ -456,12 +480,12 @@ function buildCloisterVoxels(lodLevel) {
         setBox(g, x, DECK_Y + 1, z, x, BASIN_FLOOR_Y, z, SURF.ashlarMid, undefined);
         if (oct >= innerR) {
           setBandedSandstone(g, x, BASIN_FLOOR_Y + 1, z, x, BASIN_RIM_Y - 1, z, coarse);
-          g.set(x, BASIN_RIM_Y, z, SURF.sandstone(x, BASIN_RIM_Y, z), undefined);
+          g.set(x, BASIN_RIM_Y, z, SURF.sandstone(x, BASIN_RIM_Y, z), 'ashlar');
         }
       }
       if (oct === outerR + 1) {
-        g.set(x, BASIN_RIM_Y, z, SURF.sandstoneShade(x, BASIN_RIM_Y, z), undefined);
-        g.set(x, DECK_Y + 1, z, SURF.ashlarDark(x, DECK_Y + 1, z), undefined);
+        g.set(x, BASIN_RIM_Y, z, SURF.sandstoneShade(x, BASIN_RIM_Y, z), 'ashlar');
+        g.set(x, DECK_Y + 1, z, SURF.ashlarDark(x, DECK_Y + 1, z), 'ashlar');
       }
     }
   }

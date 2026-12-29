@@ -211,6 +211,23 @@ function carveTowerWatchWindow(g, face, wallCoord, centerAlong, y0, halfW, heigh
   }
 }
 
+function _attachSemanticMatResolver(g, matMap, fallback = 'ashlar') {
+  const resolveMat = (col, m) => {
+    if (m !== undefined && m !== null && m !== 1 && m !== 'matte_voxel' && m !== 'unknown_solid' && m !== 'matte') {
+      return m;
+    }
+    return matMap.get(col) ?? fallback;
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, m) => origSet(x, y, z, col, resolveMat(col, m));
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  if (origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, m) => origEllipsoid(cx, cy, cz, rx, ry, rz, col, resolveMat(col, m));
+  }
+}
+
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(184, 232, 192, VS);
 
@@ -232,6 +249,25 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     floorWood: 0x6b4b2e,
     lampGlow: shadeColorHex(0xffcf66, 1.0),
   };
+
+  _attachSemanticMatResolver(g, new Map([
+    [mat.bastionBase, 'ashlar'],
+    [mat.bastionCap, 'ashlar'],
+    [mat.stone, 'ashlar'],
+    [mat.stoneDark, 'stone'],
+    [mat.trim, 'ashlar'],
+    [mat.trimDark, 'stone'],
+    [mat.timber, 'timber'],
+    [mat.timberDark, 'timber'],
+    [mat.timberLight, 'timber'],
+    [mat.firewood, 'timber'],
+    [mat.iron, 'iron'],
+    [mat.ironRim, 'forged_metal'],
+    [mat.bronze, 'brass'],
+    [mat.floorStone, 'ashlar'],
+    [mat.floorWood, 'timber'],
+    [mat.lampGlow, 'emissive_rune'],
+  ]), 'ashlar');
 
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);

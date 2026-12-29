@@ -638,6 +638,47 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     clothPartCount: clothParts.length,
   });
 
+  // Assign canonical semantic materials to slot-1 voxels (zero geometry/RGB change)
+  if (g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+    const _pal = [
+      [0x4e555b, 'stone'], [0x6c7278, 'stone'], [0x948d80, 'ashlar'], [0x797367, 'ashlar'], [0x76726a, 'stone'],
+      [0xd1c5b0, 'plaster'], [0xb8af9d, 'ashlar'], [0x8f8778, 'ashlar'],
+      [0x5c3f26, 'timber'], [0x3f2a18, 'timber'], [0x7d5838, 'timber'], [0x6e4d30, 'timber'],
+      [0x8a643f, 'timber'], [0x59371e, 'timber'], [0x634024, 'timber'],
+      [0x2d3238, 'iron'], [0x4a6e6a, 'metal'], [0xcf9e3a, 'brass'],
+      [0xb5955d, 'fabric'],
+      [0x3a525e, 'tile'], [0x273942, 'tile'],
+    ];
+    const _cache = new Map();
+    const _matId = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const cells = g.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (!c || (c >>> 24) !== 1) continue;
+      const rgb = c & 0xffffff;
+      let id = _cache.get(rgb);
+      if (id === undefined) {
+        const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+        let best = 'stone', bestD = 1e12;
+        for (let p = 0; p < _pal.length; p++) {
+          const ph = _pal[p][0];
+          const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = _pal[p][1]; }
+        }
+        id = _matId(best);
+        _cache.set(rgb, id);
+      }
+      cells[i] = ((id & 0xff) << 24) | rgb;
+    }
+  }
+
   const handle = finish(id, g, ctx, {
     craftTier: MASTER,
     interiorMode: 'procedural',

@@ -304,6 +304,54 @@ function _buildRoomKitBase(ctx = {}) {
     windowGlow: 0xffda80,
     lanternGlow: 0xffe8a6,
   };
+  {
+    const matByFn = new Map([
+      [P.earthBase, 'soil'], [P.earthYard, 'soil'],
+      [P.cobbleTrack, 'stone'], [P.steppeStone, 'stone'], [P.steppeStoneDark, 'stone'],
+      [P.timberDark, 'timber'], [P.timberWarm, 'timber'],
+      [P.feltCream, 'fabric'], [P.feltOchre, 'fabric'], [P.feltTan, 'fabric'],
+      [P.hayGold, 'thatch'], [P.hayWarm, 'thatch'],
+    ]);
+    const matByHex = new Map([
+      [P.limestoneTrim, 'ashlar'],
+      [P.birchBarkLight, 'timber'], [P.birchBarkMid, 'timber'], [P.birchKnot, 'endgrain'],
+      [P.timberDarkFlat, 'timber'], [P.timberWarmFlat, 'timber'], [P.shutterIndigo, 'timber'],
+      [P.feltBand, 'fabric'], [P.crimsonTrim, 'fabric'], [P.ochreAccent, 'fabric'], [P.leatherSaddle, 'fabric'],
+      [P.ironDark, 'iron'], [P.bronze, 'brass'], [P.bronzeBright, 'brass'],
+      [P.windowGlow, 'emissive_rune'], [P.lanternGlow, 'emissive_rune'],
+    ]);
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'timber', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'timber') : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (matKey == null || matKey === 1) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
 
   const glassSpecs = [];
   const clothSpecs = [];

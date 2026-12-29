@@ -240,26 +240,66 @@ function buildAntlerTrophy(g, cx, cy, zPlane, scale, antlerC, plaqueC, ironC) {
   }
 }
 
+const LA28_HEX_MAT = new Map([
+  [0x2b2f36, 'forged_metal'], // ironDark
+  [0x2d4f3c, 'timber'], // shutterGreen
+  [0x332115, 'timber'], // timberDark
+  [0x373b42, 'ashlar'], // plinthStone
+  [0x3d4d42, 'tile'], // roofShingle
+  [0x496645, 'foliage'], // mossGreen
+  [0x4b5059, 'ashlar'], // wainscotStone
+  [0x5e412b, 'timber'], // plankWood band
+  [0x5e6470, 'ashlar'], // quoinStone
+  [0x6e4f35, 'timber'],
+  [0x6f4e34, 'timber'], // plankWood
+  [0x734438, 'ashlar'], // hearthBrick
+  [0x7c5c40, 'timber'], // logWall
+  [0x8b3a2e, 'tile'],
+  [0x8ea4a8, 'glass'],
+  [0x9e7c58, 'endgrain'], // logEndgrain
+  [0xa8764c, 'fabric'], // hideTan
+  [0xf0eadc, 'glaze'], // antlerBone
+  [0xff7a2f, 'emissive_rune'], // emberGlow
+  [0xffc864, 'emissive_rune'], // lampWarm
+  [0xffd58c, 'emissive_rune'],
+  [0xffe4a8, 'emissive_rune'],
+]);
+
+function resolveMatLa28(mat, color, matFnMap) {
+  if (mat === 'emissive_lamp') return 'emissive_rune';
+  if (mat) return mat;
+  if (typeof color === 'function') return matFnMap.get(color) || 'ashlar';
+  return LA28_HEX_MAT.get(color) || 'ashlar';
+}
+
 function buildForesterCabin(g, ctx = {}) {
   const coarse = (ctx.lodLevel || 0) >= 1;
+  const matFnMap = new WeakMap();
+  const tagMat = (val, key) => {
+    if (typeof val === 'function') matFnMap.set(val, key);
+    return val;
+  };
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, resolveMatLa28(mat, color, matFnMap));
 
   // Woodland Pine Log, Fieldstone & Snow-Stag Antler Palette (1-voxel paint(): ashlar, timber, tile, thatch)
-  const plinthStone = coarse ? 0x373b42 : stoneBand(0x373b42, 0x2b2f36, 8, 5);
-  const wainscotStone = coarse ? 0x4b5059 : paint('ashlar', 0x4b5059);
+  const plinthStone = coarse ? 0x373b42 : tagMat(stoneBand(0x373b42, 0x2b2f36, 8, 5), 'ashlar');
+  const wainscotStone = coarse ? 0x4b5059 : tagMat(paint('ashlar', 0x4b5059), 'ashlar');
   const quoinStone = 0x5e6470;
-  const logWall = coarse ? 0x7c5c40 : paint('timber', 0x7c5c40);
+  const logWall = coarse ? 0x7c5c40 : tagMat(paint('timber', 0x7c5c40), 'timber');
   const logEndgrain = 0x9e7c58;
   const timberDark = 0x332115;
-  const plankWood = coarse ? 0x6f4e34 : plankBand(0x6f4e34, 0x5e412b, 6);
-  const roofShingle = coarse ? 0x3d4d42 : paint('tile', 0x3d4d42);
-  const shutterGreen = paint('timber', 0x2d4f3c);
-  const hearthBrick = paint('ashlar', 0x734438);
+  const plankWood = coarse ? 0x6f4e34 : tagMat(plankBand(0x6f4e34, 0x5e412b, 6), 'timber');
+  const roofShingle = coarse ? 0x3d4d42 : tagMat(paint('tile', 0x3d4d42), 'tile');
+  const shutterGreen = tagMat(paint('timber', 0x2d4f3c), 'timber');
+  const hearthBrick = tagMat(paint('ashlar', 0x734438), 'ashlar');
   const antlerBone = 0xf0eadc;
   const ironDark = 0x2b2f36;
   const lampWarm = 0xffc864;
   const emberGlow = 0xff7a2f;
-  const hideTan = paint('silk', 0xa8764c);
-  const mossGreen = paint('thatch', 0x496645);
+  const hideTan = tagMat(paint('silk', 0xa8764c), 'fabric');
+  const mossGreen = tagMat(paint('thatch', 0x496645), 'foliage');
 
   // =========================================================================
   // 1. DEEP GROUNDED FIELDSTONE PLINTH & FRONT COVERED PORCH DECK

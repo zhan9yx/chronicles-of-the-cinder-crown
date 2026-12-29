@@ -155,17 +155,18 @@ function makeBandShingle(baseHex, mossHex) {
   };
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const resolvedMat = mat === 1 || mat == null ? g._palMat?.get(colFn) : mat;
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+        g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, resolvedMat);
       }
     }
   }
@@ -198,10 +199,11 @@ function stampTrunkColumn(g, cx, cz, y0, y1, rBase, rTop, pal) {
         if (dx * dx + dz * dz <= r * r + 0.35) {
           const x = cx + dx;
           const z = cz + dz;
-          const col = y < GRADE - 1 && dx * dx + dz * dz > (r - 1.4) * (r - 1.4)
+          const isBoulder = y < GRADE - 1 && dx * dx + dz * dz > (r - 1.4) * (r - 1.4);
+          const col = isBoulder
             ? pal.boulderFoot(x, y, z)
             : pal.barkLog(x, y, z);
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, isBoulder ? 'ashlar' : 'timber');
         }
       }
     }
@@ -849,6 +851,30 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     brass: makeBandTimber(0xd2a242),
     lamp: () => 0xffda86,
   };
+  const PAL_MAT = new Map([
+    [pal.boulderFoot, 'ashlar'],
+    [pal.mossStone, 'ashlar'],
+    [pal.mossTop, 'foliage'],
+    [pal.barkLog, 'timber'],
+    [pal.honeyCedar, 'timber'],
+    [pal.rattan, 'timber'],
+    [pal.barkPlaster, 'plaster'],
+    [pal.floorTimber, 'timber'],
+    [pal.barkShingle, 'tile'],
+    [pal.quiverLeather, 'fabric'],
+    [pal.berryCluster, 'foliage'],
+    [pal.parchment, 'fabric'],
+    [pal.iron, MAT_METAL],
+    [pal.brass, 'brass'],
+    [pal.lamp, MAT_LAMP],
+  ]);
+  g._palMat = PAL_MAT;
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'timber');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'timber');
 
   const glassSpecs = [];
   buildCatfolkLookoutLodge(g, pal, glassSpecs, isFar);

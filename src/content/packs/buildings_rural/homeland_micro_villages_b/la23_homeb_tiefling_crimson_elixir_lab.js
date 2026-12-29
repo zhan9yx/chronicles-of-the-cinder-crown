@@ -637,8 +637,53 @@ function buildInteriorAlchemyLabAndStairs(g, glassRaw) {
   }
 }
 
+const _SEM_MAT_BY_COL = new Map([
+  [PAL.plinthA, 'ashlar'],
+  [PAL.plinthB, 'stone'],
+  [PAL.mossPlinth, 'foliage'],
+  [PAL.quoin, 'ashlar'],
+  [PAL.wallPrimary, 'plaster'],
+  [PAL.wallSecondary, 'plaster'],
+  [PAL.timberIron, 'iron'],
+  [PAL.iron, 'iron'],
+  [PAL.shutter, 'timber'],
+  [PAL.floorA, 'ashlar'],
+  [PAL.floorB, 'stone'],
+  [PAL.threshold, 'ashlar'],
+  [PAL.windowAmber, 'glass'],
+  [PAL.lanternGlow, 'emissive_rune'],
+  [PAL.crimsonBanner, 'fabric'],
+  [PAL.parchmentGold, 'plaster'],
+  [PAL.copper, 'brass'],
+  [PAL.elixirRed, 'emissive_rune'],
+  [PAL.roofMain, 'tile'],
+  [PAL.roofAlt, 'tile'],
+  [PAL.roofRidge, 'tile'],
+  [PAL.herbGreen, 'foliage'],
+  [PAL.herbDark, 'foliage'],
+  [undefined, 'brass'],
+]);
+
+function _attachSemanticMatResolver(g) {
+  const resolveMat = (col, m) => {
+    if (m !== undefined && m !== null && m !== 1 && m !== 'matte_voxel' && m !== 'unknown_solid' && m !== 'matte') {
+      return m;
+    }
+    return _SEM_MAT_BY_COL.get(col) ?? 'ashlar';
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, m) => origSet(x, y, z, col, resolveMat(col, m));
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  if (origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, m) => origEllipsoid(cx, cy, cz, rx, ry, rz, col, resolveMat(col, m));
+  }
+}
+
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  _attachSemanticMatResolver(g);
   const glassRaw = [];
   const clothRaw = [];
 

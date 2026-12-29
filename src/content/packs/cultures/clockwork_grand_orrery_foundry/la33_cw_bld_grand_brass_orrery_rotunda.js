@@ -41,7 +41,7 @@ const GRADE = 16;
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 // Octagonal rotunda shell bounds (voxels)
 const A = 40;
@@ -680,6 +680,33 @@ function shiftMeshBuffersY(handle, offsetY) {
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const P = createPalette();
+  g.materialKeys[0] = 'ashlar';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('ashlar', 1);
+  const semMatByFn = new Map([
+    [P.graniteDark, 'stone'],
+    [P.graniteTrim, 'ashlar'],
+    [P.redBrick, 'ashlar'],
+    [P.ashlarCream, 'ashlar'],
+    [P.walnutFloor, 'timber'],
+    [P.walnutDark, 'timber'],
+    [P.verdigris, 'brass'],
+    [P.verdigrisDark, 'brass'],
+    [P.darkIron, 'iron'],
+    [P.agedBrass, 'brass'],
+    [P.brightBrass, 'brass'],
+    [P.copperPipe, 'brass'],
+  ]);
+  const semMatByHex = new Map([
+    [P.sunGlowHex, 'emissive_rune'],
+    [P.furnaceHex, 'emissive_rune'],
+    [P.cyanLampHex, 'emissive_rune'],
+  ]);
+  const resolveSemMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (typeof c === 'function' ? (semMatByFn.get(c) || 'ashlar') : (semMatByHex.get(c) || 'ashlar'));
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => origSet(x, y, z, c, resolveSemMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => origBox(x0, y0, z0, x1, y1, z1, c, resolveSemMat(c, m));
   const glassPanes = [];
 
   buildPlinthAndOctagonalShell(g, P);

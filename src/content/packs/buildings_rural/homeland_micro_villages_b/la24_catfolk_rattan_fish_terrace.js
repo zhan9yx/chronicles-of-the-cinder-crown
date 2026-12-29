@@ -253,9 +253,51 @@ function buildLantern(g, cx, cy, cz) {
   g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.rattanMid);
 }
 
+const PALETTE_MAT_KEY = new Map([
+  [PALETTE.riverStone, 'ashlar'],
+  [PALETTE.stoneMid, 'ashlar'],
+  [PALETTE.stoneLight, 'ashlar'],
+  [PALETTE.stoneJoint, 'ashlar'],
+  [PALETTE.timberDark, 'timber'],
+  [PALETTE.timberMid, 'timber'],
+  [PALETTE.timberWarm, 'timber'],
+  [PALETTE.rattanLight, 'thatch'],
+  [PALETTE.rattanMid, 'thatch'],
+  [PALETTE.rattanDark, 'thatch'],
+  [PALETTE.bambooPale, 'timber'],
+  [PALETTE.bambooGreen, 'timber'],
+  [PALETTE.plasterCream, 'plaster'],
+  [PALETTE.thatchLight, 'thatch'],
+  [PALETTE.thatchDark, 'thatch'],
+  [PALETTE.fishSilver, 'scale'],
+  [PALETTE.fishBlue, 'scale'],
+  [PALETTE.fishGold, 'scale'],
+  [PALETTE.terracotta, 'tile'],
+  [PALETTE.tealTrim, 'timber'],
+  [PALETTE.bronze, 'brass'],
+  [PALETTE.lamp, 'emissive_rune'],
+  [0x4b878c, 'glaze'],
+  [0x8b3a2e, 'tile'],
+  [0x8ea4a8, 'glass'],
+  [0xd47b52, 'tile'],
+  [0xd9efe8, 'glass'],
+  [0xe8b954, 'brass'],
+  [0xeadbc0, 'plaster'],
+]);
+
 function _s2w6BaseBuild(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => {
+    const resolved =
+      mat === 'emissive_lamp'
+        ? 'emissive_rune'
+        : mat
+          ? mat
+          : PALETTE_MAT_KEY.get(color) || 'ashlar';
+    return _origBox(x0, y0, z0, x1, y1, z1, color, resolved);
+  };
   const paneRecords = [];
   const clothRecords = [];
 

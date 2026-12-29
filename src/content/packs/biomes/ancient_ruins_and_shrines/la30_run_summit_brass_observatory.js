@@ -256,9 +256,23 @@ const SURF = Object.freeze({
   iron: paint('metal', PAL.iron),
 });
 
+const MAT_STONE = 'stone';
+const MAT_ASHLAR = 'ashlar';
+const MAT_TILE = 'tile';
+const MAT_MOSS = 'foliage';
+
+function inferSurfMat(colOrFn) {
+  if (colOrFn === SURF.graniteDark || colOrFn === SURF.graniteBase) return MAT_STONE;
+  if (colOrFn === SURF.starSlate || colOrFn === SURF.starSlateLight) return MAT_TILE;
+  if (colOrFn === SURF.moss) return MAT_MOSS;
+  if (colOrFn === SURF.brass || colOrFn === SURF.brassDark || colOrFn === SURF.verdigris || colOrFn === SURF.verdigrisDark || colOrFn === SURF.copper) return 'brass';
+  if (colOrFn === SURF.iron) return 'iron';
+  return MAT_ASHLAR;
+}
+
 function setVox(g, x, y, z, col, mat = null) {
   if (x < 0 || x >= GX || y < 0 || y >= GY || z < 0 || z >= GZ) return;
-  g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, mat);
+  g.set(x, y, z, typeof col === 'function' ? col(x, y, z) : col, mat ?? inferSurfMat(col));
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
@@ -269,10 +283,11 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(GZ - 1, Math.max(z0, z1));
   const isFn = typeof colOrFn === 'function';
+  const resolvedMat = mat ?? inferSurfMat(colOrFn);
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, isFn ? colOrFn(x, y, z) : colOrFn, mat);
+        g.set(x, y, z, isFn ? colOrFn(x, y, z) : colOrFn, resolvedMat);
       }
     }
   }
@@ -421,10 +436,14 @@ function buildOctagonalDrumHearthAndStair(g, glassList) {
     }
   }
   // ArchitecturalRelief cardinal drum portal arches & engaged stepped piers
-  const southFrame = wallFrame(g, 'front', CZ + 54);
-  const northFrame = wallFrame(g, 'rear', CZ - 54);
-  const eastFrame = wallFrame(g, 'right', CX + 54);
-  const westFrame = wallFrame(g, 'left', CX - 54);
+  const matFrame = (face, plane) => {
+    const wf = wallFrame(g, face, plane);
+    return (u0, v0, d0, u1, v1, d1, c, k) => wf(u0, v0, d0, u1, v1, d1, c, k ?? inferSurfMat(c));
+  };
+  const southFrame = matFrame('front', CZ + 54);
+  const northFrame = matFrame('rear', CZ - 54);
+  const eastFrame = matFrame('right', CX + 54);
+  const westFrame = matFrame('left', CX - 54);
   archRing(southFrame, { center: CX, spring: archTop - 16, radius: 16, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.brass });
   archRing(northFrame, { center: CX, spring: archTop - 16, radius: 16, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.brass });
   archRing(eastFrame, { center: CZ, spring: archTop - 16, radius: 13, thickness: 3, depth: 4, stone: SURF.graniteTrim, joint: SURF.graniteDark, key: SURF.verdigris });

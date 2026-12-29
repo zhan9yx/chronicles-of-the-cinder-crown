@@ -177,19 +177,61 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+const COARSE_MAT = new WeakMap();
+const INN_MAT_BY_COLOR = new Map([
+  [0xc4b9a3, 'ashlar'], // limestoneQuoin
+  [0xdfd6c3, 'ashlar'], // limestoneBright
+  [0x615b52, 'stone'], // mortarJoint
+  [0x452d1b, 'timber'], // oakDarkFlat
+  [0x69462a, 'timber'], // oakBeamFlat
+  [0x8f643d, 'timber'], // oakPlankFlat
+  [0xb04d32, 'tile'], // clayTile
+  [0xc76042, 'tile'], // clayTileAlt
+  [0x8a3822, 'tile'], // clayRidge
+  [0x345e47, 'timber'], // shutterGreen
+  [0x244232, 'timber'], // shutterDark
+  [0x262b30, 'iron'], // ironDark
+  [0x3b424a, 'iron'], // ironMid
+  [0xc99642, 'brass'], // bronze
+  [0xffda82, 'emissive_rune'], // windowGlow
+  [0xffe7a3, 'emissive_rune'], // lanternGlow
+  [0x9c2e2b, 'fabric'], // awningCrimson
+  [0xf2ead6, 'fabric'], // awningCream
+  [0xdca742, 'fabric'], // pennantGold
+  [0x3d6e3a, 'foliage'], // foliageBox
+  [0xd94e52, 'foliage'], // bloomRed
+  [0x2b2927, 'stone'], // hearthCharcoal
+]);
+
+function inferInnMat(color) {
+  if (typeof color === 'function') return COARSE_MAT.get(color) ?? 'ashlar';
+  return INN_MAT_BY_COLOR.get(color) ?? 'ashlar';
+}
+
+function matFrame(g, face, plane) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key) => wf(
+    u0, v0, d0, u1, v1, d1, color,
+    (key === null || key === undefined || key === 1) ? inferInnMat(color) : key,
+  );
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
   const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
   const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.box(ax, ay, az, bx, by, bz, color, mat);
+  const resolvedMat = (mat === null || mat === undefined || mat === 1) ? inferInnMat(color) : mat;
+  g.box(ax, ay, az, bx, by, bz, color, resolvedMat);
 }
 
 function coarsePaint(kind, base, step = 12) {
   const fn = paint(kind, base);
-  return (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
+  const out = (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
+  COARSE_MAT.set(out, kind);
+  return out;
 }
 
 function addLeadedWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P, glassSpecs, withShutters = true) {
@@ -379,7 +421,7 @@ function __arch46OrigBuild(ctx = {}) {
   }
   // Stone arcade spandrel wall & open semicircular limestone arches across all 5 bays
   clampBox(g, 20, 42, 155, 196, 59, 159, P.fieldstone);
-  const fArcade = wallFrame(g, 'front', 159);
+  const fArcade = matFrame(g, 'front', 159);
   for (const [cx, rad] of [[41, 13], [74, 12], [108, 14], [142, 12], [175, 13]]) {
     // Carve open semicircular arch underneath each bay
     for (let dx = -rad; dx <= rad; dx += 1) {
@@ -399,10 +441,10 @@ function __arch46OrigBuild(ctx = {}) {
   }
 
   // Ground-floor facade relief on Rear (c), Left (a), Right (b), and inner Front wall (d)
-  const f1Front = wallFrame(g, 'front', d);
-  const f1Rear = wallFrame(g, 'rear', c);
-  const f1Left = wallFrame(g, 'left', a);
-  const f1Right = wallFrame(g, 'right', b);
+  const f1Front = matFrame(g, 'front', d);
+  const f1Rear = matFrame(g, 'rear', c);
+  const f1Left = matFrame(g, 'left', a);
+  const f1Right = matFrame(g, 'right', b);
 
   for (const [stamp, u0, u1] of [
     [f1Front, a, b],
@@ -502,10 +544,10 @@ function __arch46OrigBuild(ctx = {}) {
   }
 
   // Half-timber framing & shuttered leaded casement windows on ALL 4 jettied 2F facades
-  const f2Front = wallFrame(g, 'front', jD);
-  const f2Rear = wallFrame(g, 'rear', jC);
-  const f2Left = wallFrame(g, 'left', jA);
-  const f2Right = wallFrame(g, 'right', jB);
+  const f2Front = matFrame(g, 'front', jD);
+  const f2Rear = matFrame(g, 'rear', jC);
+  const f2Left = matFrame(g, 'left', jA);
+  const f2Right = matFrame(g, 'right', jB);
 
   for (const [stamp, u0, u1] of [
     [f2Front, jA, jB],
@@ -657,7 +699,7 @@ function __arch46OrigBuild(ctx = {}) {
   }
   clampBox(g, dcx - 1, 142, 128, dcx + 1, 144, 162, P.clayRidge);
   // Dormer front leaded mullion attic window
-  const fDormer = wallFrame(g, 'front', 158);
+  const fDormer = matFrame(g, 'front', 158);
   addLeadedWindow(g, fDormer, 'front', 158, dcx, 112, 7, 14, P, glassSpecs, false);
 
   // Hanging Forged-Iron Waystation Inn Signboard projecting from Southwest jetty corner (x = 4..14, y = 66..84, z = 156)

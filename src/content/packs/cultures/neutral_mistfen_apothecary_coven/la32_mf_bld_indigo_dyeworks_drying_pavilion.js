@@ -294,7 +294,7 @@ function buildMarshPlinthAndDryBasins(g) {
           const dist = Math.hypot(dx, dz);
           if (dist <= 6.2 && Math.abs(dx) + Math.abs(dz) <= 8.5) {
             if (dy <= 1 || dist >= 4.3) {
-              g.set(vx + dx, FLOOR1_Y + 1 + dy, vz + dz, dy === 10 ? PAL.stoneDeck : PAL.bluestoneMid);
+              g.set(vx + dx, FLOOR1_Y + 1 + dy, vz + dz, dy === 10 ? PAL.stoneDeck : PAL.bluestoneMid, dy === 10 ? 'stone' : 'ashlar');
             }
           }
         }
@@ -376,9 +376,11 @@ function buildWestBoilingHallAndFlue(g, glassRaw) {
   }
 
   // Stepped corner & bay piers via ArchitecturalRelief wallFrame + steppedPier
-  const frontW = wallFrame(g, 'front', D);
-  const rearW = wallFrame(g, 'rear', C);
-  const leftW = wallFrame(g, 'left', A);
+  const wrapLa32Stamp = (fn) => (u0, v0, d0, u1, v1, d1, col, mat) =>
+    fn(u0, v0, d0, u1, v1, d1, col, mat ?? (col === PAL.purpleBamboo ? 'timber' : 'ashlar'));
+  const frontW = wrapLa32Stamp(wallFrame(g, 'front', D));
+  const rearW = wrapLa32Stamp(wallFrame(g, 'rear', C));
+  const leftW = wrapLa32Stamp(wallFrame(g, 'left', A));
   for (const px of [A + 3, A + 32, SPLIT_X - 3]) {
     steppedPier(frontW, { center: px, base: FLOOR1_Y + 1, spring: PLATE_Y - 3, half: 2, stone: PAL.bluestoneMid, trim: PAL.purpleBamboo });
     steppedPier(rearW, { center: px, base: FLOOR1_Y + 1, spring: PLATE_Y - 3, half: 2, stone: PAL.bluestoneMid, trim: PAL.purpleBamboo });
@@ -602,6 +604,38 @@ function measureOccupied(g) {
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const la32MatMap = new Map([
+    [bluestoneCourse, 'ashlar'],
+    [limeCourse, 'plaster'],
+    [reedRoofCourse, 'thatch'],
+    [PAL.bluestoneDeep, 'stone'],
+    [PAL.bluestoneMid, 'ashlar'],
+    [PAL.stoneDeck, 'stone'],
+    [PAL.warmLimeA, 'plaster'],
+    [PAL.warmLimeB, 'plaster'],
+    [PAL.bambooCulm, 'timber'],
+    [PAL.bambooLight, 'timber'],
+    [PAL.purpleBamboo, 'timber'],
+    [PAL.deckPlank, 'timber'],
+    [PAL.reedDark, 'thatch'],
+    [PAL.reedMid, 'thatch'],
+    [PAL.bronzeVat, 'brass'],
+    [PAL.ironDark, 'iron'],
+    [PAL.indigoDeep, 'fabric'],
+    [PAL.indigoMid, 'fabric'],
+    [PAL.indigoMist, 'fabric'],
+    [PAL.batikCream, 'fabric'],
+    [PAL.madderRed, 'fabric'],
+    [PAL.turmericGold, 'fabric'],
+    [PAL.lanternWarm, 'emissive_rune'],
+    [PAL.jadeGlow, 'emissive_rune'],
+    [PAL.hearthEmber, 'emissive_rune'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const resolvedMat = mat === 'emissive_lamp' ? 'emissive_rune' : (mat ?? la32MatMap.get(colorOrFn) ?? 'ashlar');
+    return _origBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
+  };
   const glassRaw = [];
   const clothRaw = [];
 

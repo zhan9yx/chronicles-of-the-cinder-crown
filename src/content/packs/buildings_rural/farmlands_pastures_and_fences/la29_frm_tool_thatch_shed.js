@@ -904,6 +904,49 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   buildWestRainwaterBasinAndNorthHoist(g, clothParts);
   buildWalkableInteriorAndHayloft(g);
 
+  // Assign canonical semantic materials to slot-1 voxels (zero geometry/RGB change)
+  if (g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+    const _pal = [
+      [0x55606e, 'stone'], [0x6c7886, 'ashlar'], [0x83909e, 'ashlar'], [0x7b7870, 'stone'], [0x67655e, 'stone'],
+      [0xd8c6a4, 'plaster'], [0xcfb993, 'plaster'],
+      [0x4e301c, 'timber'], [0x3b2314, 'timber'], [0x825836, 'timber'], [0x9b6b43, 'timber'], [0x6c4628, 'timber'],
+      [0xc6923c, 'thatch'], [0xa37429, 'thatch'], [0xdaa851, 'thatch'], [0x7c541b, 'thatch'], [0xdca840, 'thatch'], [0xb98526, 'thatch'],
+      [0x8c4d3b, 'tile'], [0xb55d38, 'tile'],
+      [0xc7b185, 'fabric'], [0xb89f74, 'fabric'],
+      [0x2b313a, 'iron'], [0xc8993c, 'brass'],
+      [0xffd27a, 'emissive_rune'], [0xff7626, 'emissive_rune'],
+      [0x4d7438, 'foliage'],
+    ];
+    const _cache = new Map();
+    const _matId = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const cells = g.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (!c || (c >>> 24) !== 1) continue;
+      const rgb = c & 0xffffff;
+      let id = _cache.get(rgb);
+      if (id === undefined) {
+        const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+        let best = 'timber', bestD = 1e12;
+        for (let p = 0; p < _pal.length; p++) {
+          const ph = _pal[p][0];
+          const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = _pal[p][1]; }
+        }
+        id = _matId(best);
+        _cache.set(rgb, id);
+      }
+      cells[i] = ((id & 0xff) << 24) | rgb;
+    }
+  }
+
   ctx.inspectGrid?.(g, 'root');
 
   const h = finish(id, g, ctx, {

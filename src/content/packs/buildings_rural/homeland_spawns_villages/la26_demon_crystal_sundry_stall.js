@@ -302,9 +302,49 @@ function buildSlopedAwningCanopy(g, x0, x1, zWall, outDepth, yWallTop) {
   }
 }
 
+const _SEM_MAT_BY_COL = new Map([
+  [PALETTE.slateDeep, 'ashlar'],
+  [PALETTE.slateMid, 'ashlar'],
+  [PALETTE.slateLight, 'ashlar'],
+  [PALETTE.stoneTrim, 'ashlar'],
+  [PALETTE.ironDark, 'iron'],
+  [PALETTE.silverTrim, 'metal'],
+  [PALETTE.violetRoof, 'tile'],
+  [PALETTE.violetDark, 'tile'],
+  [PALETTE.violetTileHi, 'tile'],
+  [PALETTE.awningViolet, 'silk'],
+  [PALETTE.awningLilac, 'silk'],
+  [PALETTE.amethystBright, 'glaze'],
+  [PALETTE.amethystDeep, 'glaze'],
+  [PALETTE.cyanDust, 'sand'],
+  [PALETTE.goldDust, 'sand'],
+  [PALETTE.woodDark, 'timber'],
+  [PALETTE.woodWarm, 'timber'],
+  [PALETTE.parchment, 'plaster'],
+  [PALETTE.lampGlow, 'emissive_rune'],
+]);
+
+function _attachSemanticMatResolver(g) {
+  const resolveMat = (col, m) => {
+    if (m !== undefined && m !== null && m !== 1 && m !== 'matte_voxel' && m !== 'unknown_solid' && m !== 'matte') {
+      return m;
+    }
+    return _SEM_MAT_BY_COL.get(col) ?? 'ashlar';
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, m) => origSet(x, y, z, col, resolveMat(col, m));
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  if (origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, m) => origEllipsoid(cx, cy, cz, rx, ry, rz, col, resolveMat(col, m));
+  }
+}
+
 function _s2w6BaseBuild(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
+  _attachSemanticMatResolver(g);
   const paneRecords = [];
   const clothRecords = [];
 

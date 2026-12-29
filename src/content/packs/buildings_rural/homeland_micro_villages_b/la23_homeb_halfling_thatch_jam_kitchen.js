@@ -275,6 +275,38 @@ function addCottageWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes, withFlo
 
 function buildHalflingJamKitchenVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const palMatMap = new Map([
+    [PAL.stoneDeep, 'stone'],
+    [PAL.plinth, 'stone'],
+    [PAL.quoin, 'ashlar'],
+    [PAL.cobble, 'stone'],
+    [PAL.plaster, 'plaster'],
+    [PAL.plasterWarm, 'plaster'],
+    [PAL.brick, 'ashlar'],
+    [PAL.brickDark, 'ashlar'],
+    [PAL.oak, 'timber'],
+    [PAL.oakDark, 'timber'],
+    [PAL.plank, 'timber'],
+    [PAL.plankDark, 'timber'],
+    [PAL.thatch, 'thatch'],
+    [PAL.thatchDark, 'thatch'],
+    [PAL.shutterRed, 'timber'],
+    [PAL.doorGreen, 'timber'],
+    [PAL.vineGreen, 'foliage'],
+    [PAL.vineDark, 'foliage'],
+    [PAL.berryJar, 'glaze'],
+    [PAL.honeyJar, 'glaze'],
+    [PAL.plumJar, 'glaze'],
+    [PAL.awningRed, 'fabric'],
+    [PAL.awningCream, 'fabric'],
+    [PAL.iron, 'iron'],
+    [PAL.copper, 'brass'],
+  ]);
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1) ? (palMatMap.get(c) ?? 'ashlar') : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
   const glassPanes = [];
   const clothParts = [];
 

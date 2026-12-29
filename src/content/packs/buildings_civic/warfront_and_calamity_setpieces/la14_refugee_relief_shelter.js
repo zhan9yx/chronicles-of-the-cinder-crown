@@ -257,6 +257,44 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     crateWood: 0x805b38,
     lampGlow: shadeColorHex(0xffd26e, 1.0),
   };
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  const fnMat = new Map([
+    [mat.rubbleBase, 'ashlar'],
+    [mat.rubbleCap, 'ashlar'],
+    [mat.stoneWall, 'ashlar'],
+    [mat.stoneDark, 'ashlar'],
+    [mat.timberBoard, 'plaster'],
+  ]);
+  const hexMat = new Map([
+    [mat.trim, 'ashlar'],
+    [mat.trimDark, 'ashlar'],
+    [mat.timber, 'timber'],
+    [mat.timberDark, 'timber'],
+    [mat.timberLight, 'timber'],
+    [mat.iron, 'iron'],
+    [mat.brass, 'brass'],
+    [mat.tarpOlive, 'fabric'],
+    [mat.tarpTan, 'fabric'],
+    [mat.roofShingle, 'tile'],
+    [mat.roofRidge, 'tile'],
+    [mat.floorWood, 'timber'],
+    [mat.linen, 'fabric'],
+    [mat.blanketRed, 'fabric'],
+    [mat.blanketBlue, 'fabric'],
+    [mat.crateWood, 'timber'],
+    [mat.lampGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0) return m === 'emissive_lamp' ? 'emissive_rune' : m;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m = 1) => origSet(x, y, z, col, resolveMat(col, m));
 
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);

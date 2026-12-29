@@ -39,7 +39,7 @@ const GRADE = 16; // 1.00m solid subterranean basalt foundation -> minY = -1.0m
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 188;
 const DIM_Y = 212;
@@ -237,9 +237,34 @@ function blockTone(base, x, y, z, amp = 0.05, sx = 6, sy = 4, sz = 6) {
   return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
 }
 
+const SEM_MAT_BY_HEX = new Map([
+  [PAL.foundDark, 'stone'],
+  [PAL.foundMid, 'stone'],
+  [PAL.basaltA, 'ashlar'],
+  [PAL.basaltB, 'ashlar'],
+  [PAL.basaltQuoin, 'ashlar'],
+  [PAL.basaltLight, 'ashlar'],
+  [PAL.floorA, 'ashlar'],
+  [PAL.floorB, 'ashlar'],
+  [PAL.ironDark, 'iron'],
+  [PAL.ironPlate, 'forged_metal'],
+  [PAL.ironSteel, 'forged_metal'],
+  [PAL.bronzeDark, 'brass'],
+  [PAL.bronzeBright, 'brass'],
+  [PAL.coalBlack, 'stone'],
+  [PAL.fireCore, 'emissive_rune'],
+  [PAL.fireMid, 'emissive_rune'],
+  [PAL.fireDeep, 'emissive_rune'],
+  [PAL.curtainRust, 'fabric'],
+  [PAL.curtainAsh, 'fabric'],
+  [PAL.roofDark, 'tile'],
+  [PAL.roofAlt, 'tile'],
+]);
+
 function setVox(g, x, y, z, color, mat = null) {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
-  g.set(x, y, z, color, mat);
+  const resolvedMat = mat || SEM_MAT_BY_HEX.get(color) || 'ashlar';
+  g.set(x, y, z, color, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
@@ -249,11 +274,12 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
   const yb = Math.min(DIM_Y - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(DIM_Z - 1, Math.max(z0, z1));
+  const fnMat = mat || (typeof colorFn === 'function' ? (colorFn === PAINT_IRON ? 'iron' : colorFn === PAINT_BRONZE ? 'brass' : colorFn === PAINT_ROOF ? 'tile' : 'ashlar') : (SEM_MAT_BY_HEX.get(colorFn) || 'ashlar'));
   for (let y = ya; y <= yb; y++) {
     for (let z = za; z <= zb; z++) {
       for (let x = xa; x <= xb; x++) {
         const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
-        g.set(x, y, z, c, mat);
+        g.set(x, y, z, c, mat || SEM_MAT_BY_HEX.get(c) || fnMat);
       }
     }
   }
@@ -653,6 +679,9 @@ function buildRoofAndEastLoadingShed(g, glassPanes) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys[0] = 'ashlar';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('ashlar', 1);
   const glassPanes = [];
   const clothParts = [];
 

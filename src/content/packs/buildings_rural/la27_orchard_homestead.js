@@ -729,6 +729,50 @@ function __arch46OrigBuild(ctx = {}) {
     })
   );
 
+  // Assign canonical semantic materials to slot-1 voxels (zero geometry/RGB change)
+  if (g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+    const _pal = [
+      [0x676157, 'ashlar'], [0x857d70, 'ashlar'], [0x9c9484, 'ashlar'], [0x8c8475, 'ashlar'],
+      [0xdcd1bc, 'ashlar'], [0xbcb099, 'ashlar'], [0x766e60, 'stone'], [0x6f6a63, 'stone'],
+      [0xf0e7d4, 'plaster'],
+      [0xc26140, 'tile'], [0x96452b, 'tile'], [0xb35536, 'tile'], [0xc96947, 'tile'], [0xa2523c, 'tile'],
+      [0x4b3320, 'timber'], [0x734e30, 'timber'], [0x966c42, 'timber'], [0x805632, 'timber'],
+      [0x456b46, 'timber'], [0x2c472d, 'timber'],
+      [0x386a34, 'foliage'], [0x5c944c, 'foliage'], [0xd63c38, 'foliage'], [0xefc044, 'foliage'],
+      [0x2f353d, 'forged_metal'], [0xc99640, 'brass'],
+      [0xffd982, 'emissive_rune'], [0xffe49e, 'emissive_rune'],
+      [0xf4ecda, 'fabric'], [0xc97b38, 'fabric'], [0x4c7248, 'fabric'],
+    ];
+    const _cache = new Map();
+    const _matId = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const cells = g.cells;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (!c || (c >>> 24) !== 1) continue;
+      const rgb = c & 0xffffff;
+      let id = _cache.get(rgb);
+      if (id === undefined) {
+        const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+        let best = 'ashlar', bestD = 1e12;
+        for (let p = 0; p < _pal.length; p++) {
+          const ph = _pal[p][0];
+          const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestD) { bestD = d; best = _pal[p][1]; }
+        }
+        id = _matId(best);
+        _cache.set(rgb, id);
+      }
+      cells[i] = ((id & 0xff) << 24) | rgb;
+    }
+  }
+
   return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,

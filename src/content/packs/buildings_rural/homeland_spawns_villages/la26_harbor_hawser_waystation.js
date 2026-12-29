@@ -241,6 +241,28 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     brass: paint('metal', 0xc29842),
     nauticalGlow: shadeColorHex(0xffd275, 1.0),
   };
+  const PAL_MAT = new Map([
+    [mat.quayDark, 'ashlar'],
+    [mat.quayStone, 'ashlar'],
+    [mat.quayCap, 'ashlar'],
+    [mat.plaster, 'plaster'],
+    [mat.shipTimber, 'timber'],
+    [mat.tarOak, 'timber'],
+    [mat.deckPlank, 'timber'],
+    [mat.slateShingle, 'tile'],
+    [mat.shingleDark, 'tile'],
+    [mat.hempRope, 'fabric'],
+    [mat.ropeDark, 'fabric'],
+    [mat.iron, 'forged_metal'],
+    [mat.brass, 'brass'],
+    [mat.nauticalGlow, 'emissive_lamp'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'timber');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'timber');
 
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);

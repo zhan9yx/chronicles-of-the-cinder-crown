@@ -230,6 +230,57 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const coarse = lodLevel >= 1;
   const P = createPalette(lodLevel);
   const g = grid(168, 184, 168, VS);
+  {
+    const matByFn = new Map();
+    if (typeof P.basaltMid === 'function') matByFn.set(P.basaltMid, 'stone');
+    if (typeof P.obsidian === 'function') matByFn.set(P.obsidian, 'ashlar');
+    if (typeof P.slateDeck === 'function') matByFn.set(P.slateDeck, 'ashlar');
+    if (typeof P.capIndigo === 'function') matByFn.set(P.capIndigo, 'tile');
+    if (typeof P.capTeal === 'function') matByFn.set(P.capTeal, 'tile');
+    const matByHex = new Map([
+      [P.basaltDeep, 'stone'], [P.veinSilver, 'metal'], [P.ironDark, 'iron'],
+      [P.fungalGill, 'foliage'], [P.fungalStem, 'foliage'],
+      [P.glowCyan, 'emissive_rune'], [P.glowAqua, 'emissive_rune'],
+      [P.violetSilk, 'silk'], [P.silverSilk, 'silk'], [P.basinFloor, 'stone'],
+    ]);
+    if (typeof P.basaltMid === 'number') matByHex.set(P.basaltMid, 'stone');
+    if (typeof P.obsidian === 'number') matByHex.set(P.obsidian, 'ashlar');
+    if (typeof P.slateDeck === 'number') matByHex.set(P.slateDeck, 'ashlar');
+    if (typeof P.capIndigo === 'number') matByHex.set(P.capIndigo, 'tile');
+    if (typeof P.capTeal === 'number') matByHex.set(P.capTeal, 'tile');
+    const paletteRgb = [...matByHex.entries()].map(([h, m]) => [(h >> 16) & 255, (h >> 8) & 255, h & 255, m]);
+    const pickHex = (h) => {
+      const k = h & 0xffffff;
+      const exact = matByHex.get(k);
+      if (exact) return exact;
+      const r = (k >> 16) & 255, gr = (k >> 8) & 255, b = k & 255;
+      let best = 'stone', bestD = Infinity;
+      for (const [pr, pg, pb, m] of paletteRgb) {
+        const d = (r - pr) ** 2 + (gr - pg) ** 2 + (b - pb) ** 2;
+        if (d < bestD) { bestD = d; best = m; }
+      }
+      return best;
+    };
+    const isDefaultMat = (m) => m == null || m === 1;
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'stone') : pickHex(colorHex);
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        return origSet(x, y, z, colorHex, activeMat || pickHex(colorHex));
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
 
   const a = PLAN_A; // 20
   const b = PLAN_B; // 148

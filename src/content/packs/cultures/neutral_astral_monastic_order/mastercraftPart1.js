@@ -2606,6 +2606,45 @@ function _la28Spec(mod, span, aliasDims = false) {
       const runCtx = {
         ...(ctx && typeof ctx === 'object' ? ctx : {}),
         inspectGrid(g, tag) {
+          if (id === 'c3_as_bld_alabaster_zenith_observatory' && g?.cells && g._matIndexByKey && Array.isArray(g.materialKeys)) {
+            const _pal = [
+              [0xe4e1d8, 'ashlar'], [0xcac6bc, 'ashlar'], [0x475569, 'ashlar'],
+              [0xd6d2c7, 'plaster'],
+              [0x5f7d4e, 'foliage'], [0x4d7c0f, 'foliage'],
+              [0x243247, 'tile'], [0x1e3a5f, 'tile'],
+              [0x4a3728, 'timber'], [0x785a40, 'timber'],
+              [0xc9a34e, 'brass'], [0xeab308, 'brass'],
+              [0x38bdf8, 'glass'],
+            ];
+            const _cache = new Map();
+            const _matId = (k) => {
+              if (!g._matIndexByKey.has(k)) {
+                g.materialKeys.push(k);
+                g._matIndexByKey.set(k, g.materialKeys.length);
+              }
+              return g._matIndexByKey.get(k);
+            };
+            const cells = g.cells;
+            for (let i = 0; i < cells.length; i++) {
+              const c = cells[i];
+              if (!c || (c >>> 24) !== 1) continue;
+              const rgb = c & 0xffffff;
+              let mid = _cache.get(rgb);
+              if (mid === undefined) {
+                const r = (rgb >> 16) & 255, gg = (rgb >> 8) & 255, b = rgb & 255;
+                let best = 'ashlar', bestD = 1e12;
+                for (let p = 0; p < _pal.length; p++) {
+                  const ph = _pal[p][0];
+                  const dr = r - ((ph >> 16) & 255), dg = gg - ((ph >> 8) & 255), db = b - (ph & 255);
+                  const d = dr * dr + dg * dg + db * db;
+                  if (d < bestD) { bestD = d; best = _pal[p][1]; }
+                }
+                mid = _matId(best);
+                _cache.set(rgb, mid);
+              }
+              cells[i] = ((mid & 0xff) << 24) | rgb;
+            }
+          }
           const out = prevInspect?.(g, tag);
           if (g && g.W === undefined && g.dimX !== undefined && Object.isExtensible(g)) {
             g.W = g.dimX;

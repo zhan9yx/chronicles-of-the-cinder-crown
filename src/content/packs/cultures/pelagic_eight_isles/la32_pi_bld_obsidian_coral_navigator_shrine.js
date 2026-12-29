@@ -816,6 +816,45 @@ function shiftMeshBuffersY(handle, offsetY) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const P = createPalette();
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
+  const fnMat = new Map([
+    [P.obsidianDark, 'ashlar'],
+    [P.obsidianMid, 'ashlar'],
+    [P.obsidianTrim, 'ashlar'],
+    [P.coralWhite, 'ashlar'],
+    [P.coralCream, 'plaster'],
+    [P.coralPink, 'ashlar'],
+    [P.coralRose, 'ashlar'],
+    [P.coralDeep, 'ashlar'],
+    [P.lagoonJade, 'tile'],
+    [P.seaTeal, 'tile'],
+    [P.pearlNacre, 'glaze'],
+    [P.driftTeak, 'timber'],
+    [P.koaPlank, 'timber'],
+    [P.koaDark, 'timber'],
+    [P.thatchRoof, 'thatch'],
+    [P.thatchShade, 'thatch'],
+    [P.bronzeMetal, 'brass'],
+    [P.goldTrim, 'brass'],
+    [P.bannerTeal, 'silk'],
+    [P.bannerCoral, 'silk'],
+  ]);
+  const hexMat = new Map([
+    [P.emberHex, 'emissive_rune'],
+    [P.beaconGlowHex, 'emissive_rune'],
+    [P.starGlowHex, 'emissive_rune'],
+  ]);
+  const resolveMat = (col, m) => {
+    if (typeof m === 'string' && m.length > 0) return m === 'emissive_lamp' ? 'emissive_rune' : m;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    if (typeof col === 'number' && hexMat.has(col)) return hexMat.get(col);
+    return 'ashlar';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, m = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  g.set = (x, y, z, col, m = 1) => origSet(x, y, z, col, resolveMat(col, m));
   const glassPanes = [];
 
   buildPlinthAndDeck(g, P);

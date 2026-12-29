@@ -276,6 +276,33 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const rattanBasket = solidTone(0xb8965c);
   const bronzeTrim = solidTone(0x8c6d3b);
   const ropeFiber = solidTone(0xc2a978);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  const fnMat = new Map([
+    [plinthStone, 'ashlar'],
+    [dryWallStone, 'ashlar'],
+    [trimStone, 'ashlar'],
+    [jointStone, 'ashlar'],
+    [darkTimber, 'timber'],
+    [dugoutWood, 'timber'],
+    [bambooPole, 'timber'],
+    [reedPlaster, 'plaster'],
+    [palmThatch, 'thatch'],
+    [deepThatch, 'thatch'],
+    [plankWalk, 'timber'],
+    [rattanBasket, 'thatch'],
+    [bronzeTrim, 'brass'],
+    [ropeFiber, 'fabric'],
+  ]);
+  const resolveMat = (col, mat) => {
+    if (typeof mat === 'string' && mat.length > 0) return mat === 'emissive_lamp' ? 'emissive_rune' : mat;
+    if (typeof col === 'function' && fnMat.has(col)) return fnMat.get(col);
+    return 'timber';
+  };
+  const origBox = g.box.bind(g);
+  const origSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat = 1) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, mat));
+  g.set = (x, y, z, col, mat = 1) => origSet(x, y, z, col, resolveMat(col, mat));
 
   // 1. Deep Grounded Plinth & Dry-Laid Quay Foundation (y = 0..GRADE, 100% solid to gy = 0)
   g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, plinthStone);

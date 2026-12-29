@@ -212,6 +212,33 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     gold: 0xdcb24c,
     lamp: 0xffd97d,
   };
+  const PAL_MAT = new Map([
+    [pal.plinth, 'ashlar'],
+    [pal.stone, 'ashlar'],
+    [pal.stoneDark, 'ashlar'],
+    [pal.trim, 'ashlar'],
+    [pal.canvasCream, 'fabric'],
+    [pal.canvasStripe, 'fabric'],
+    [pal.crimson, 'fabric'],
+    [pal.timber, 'timber'],
+    [pal.timberLight, 'timber'],
+    [pal.parquetA, 'timber'],
+    [pal.parquetB, 'timber'],
+    [pal.sandTerrain, 'sand'],
+    [pal.sandRidge, 'sand'],
+    [pal.leather, 'fabric'],
+    [pal.rope, 'fabric'],
+    [pal.iron, 'forged_metal'],
+    [pal.bronze, 'brass'],
+    [pal.gold, 'brass'],
+    [pal.lamp, 'emissive_lamp'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'timber');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'timber');
 
   const rawPanes = [];
   const rawCloths = [];

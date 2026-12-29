@@ -176,7 +176,7 @@ function fillOctagon(g, cx, cz, y0, y1, radius, colorFn, innerRadius = 0, matKey
 
 function addWarningBeacon(g, x, y, z, bronze, lamp) {
   g.box(x - 1, y + 3, z - 1, x + 1, y + 4, z + 1, bronze, 'forged_metal');
-  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, lamp, 'emissive_lamp');
+  g.box(x - 1, y, z - 1, x + 1, y + 2, z + 1, lamp, 'emissive_rune');
   g.box(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, bronze, 'forged_metal');
 }
 
@@ -604,7 +604,7 @@ function buildShellSpec(mapper, glassSpecs) {
 }
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
-  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS, materialKeys: ['ashlar'] });
   const pal = {
     stoneWall: makeAshlar(0x686e74, 0x9098a0),
     plinth: makeAshlar(0x444950, 0x5d646d),
@@ -617,6 +617,23 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     chartBlue: () => 0x264c72,
     lamp: () => 0xff9e44,
   };
+  const semMatByFn = new Map([
+    [pal.stoneWall, 'ashlar'],
+    [pal.plinth, 'stone'],
+    [pal.quoin, 'ashlar'],
+    [pal.darkOak, 'timber'],
+    [pal.floorTimber, 'timber'],
+    [pal.castIron, 'forged_metal'],
+    [pal.bronzeDome, 'tile'],
+    [pal.brass, 'brass'],
+    [pal.chartBlue, 'fabric'],
+    [pal.lamp, 'emissive_rune'],
+  ]);
+  const resolveSemMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (semMatByFn.get(c) || 'ashlar');
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => origSet(x, y, z, c, resolveSemMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => origBox(x0, y0, z0, x1, y1, z1, c, resolveSemMat(c, m));
 
   const glassSpecs = [];
   buildObservatoryPavilion(g, pal, glassSpecs);

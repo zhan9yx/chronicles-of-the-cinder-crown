@@ -249,6 +249,36 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+const PAL_MAT_BY_COLOR = new Map([
+  [PAL.stoneDeep, 'stone'],
+  [PAL.plinthA, 'stone'],
+  [PAL.plinthB, 'stone'],
+  [PAL.cobbleSlip, 'stone'],
+  [PAL.quoin, 'ashlar'],
+  [PAL.timberTar, 'timber'],
+  [PAL.timberWeathered, 'timber'],
+  [PAL.timberPlank, 'timber'],
+  [PAL.shutterTeal, 'timber'],
+  [PAL.corkFloat, 'timber'],
+  [PAL.skiffWood, 'timber'],
+  [PAL.wallPlaster, 'plaster'],
+  [PAL.wallAged, 'plaster'],
+  [PAL.shingleMain, 'tile'],
+  [PAL.shingleAlt, 'tile'],
+  [PAL.netHemp, 'fabric'],
+  [PAL.sailCream, 'fabric'],
+  [PAL.sailBlue, 'fabric'],
+  [PAL.quiltRed, 'fabric'],
+  [PAL.iron, 'iron'],
+  [PAL.brass, 'brass'],
+  [PAL.lanternGlow, 'emissive_rune'],
+  [PAL.hearthGlow, 'emissive_rune'],
+]);
+
+function inferPalMat(col) {
+  return PAL_MAT_BY_COLOR.get(col) ?? 'ashlar';
+}
+
 function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
@@ -256,10 +286,11 @@ function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const resolvedMat = mat ?? inferPalMat(col);
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, col, mat);
+        g.set(x, y, z, col, resolvedMat);
       }
     }
   }
@@ -323,7 +354,7 @@ function buildFoundationDryBoatSlipAndSkiff(g) {
   for (let y = 0; y <= GRADE; y += 1) {
     for (let z = C - 10; z <= D + 18; z += 1) {
       for (let x = A - 10; x <= B + 10; x += 1) {
-        g.set(x, y, z, stoneTone(x, y, z));
+        g.set(x, y, z, stoneTone(x, y, z), 'stone');
       }
     }
   }
@@ -332,7 +363,7 @@ function buildFoundationDryBoatSlipAndSkiff(g) {
     for (let z = C - 4; z <= D + 14; z += 1) {
       for (let x = A - 4; x <= B + 4; x += 1) {
         const plank = Math.floor(x / 4) % 2 === 0 ? PAL.timberPlank : PAL.timberWeathered;
-        g.set(x, y, z, y === FLOOR1_Y ? plank : stoneTone(x, y, z));
+        g.set(x, y, z, y === FLOOR1_Y ? plank : stoneTone(x, y, z), y === FLOOR1_Y ? 'timber' : 'stone');
       }
     }
   }
@@ -371,16 +402,18 @@ function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
     const isStoneBase = y <= FLOOR1_Y + 14;
     for (let x = A; x <= B; x += 1) {
       const col = isStoneBase ? stoneTone(x, y, D) : (y % 5 === 0 ? PAL.timberTar : PAL.timberWeathered);
+      const wallMat = isStoneBase ? 'stone' : 'timber';
       for (let t = 0; t < 5; t += 1) {
-        g.set(x, y, C + t, col);
-        g.set(x, y, D - t, col);
+        g.set(x, y, C + t, col, wallMat);
+        g.set(x, y, D - t, col, wallMat);
       }
     }
     for (let z = C; z <= D; z += 1) {
       const col = isStoneBase ? stoneTone(A, y, z) : (y % 5 === 0 ? PAL.timberTar : PAL.timberWeathered);
+      const wallMat = isStoneBase ? 'stone' : 'timber';
       for (let t = 0; t < 5; t += 1) {
-        g.set(A + t, y, z, col);
-        g.set(B - t, y, z, col);
+        g.set(A + t, y, z, col, wallMat);
+        g.set(B - t, y, z, col, wallMat);
       }
     }
   }
@@ -409,7 +442,7 @@ function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
   box(g, jA, jB, FLOOR2_Y - 3, FLOOR2_Y, jC, jD, PAL.timberTar);
   for (let z = C + 5; z <= D - 5; z += 1) {
     for (let x = A + 5; x <= B - 5; x += 1) {
-      g.set(x, FLOOR2_Y, z, z % 6 === 0 ? PAL.timberTar : PAL.timberPlank);
+      g.set(x, FLOOR2_Y, z, z % 6 === 0 ? PAL.timberTar : PAL.timberPlank, 'timber');
     }
   }
   // Carved oak jetty corbel brackets on all 4 elevations
@@ -431,18 +464,22 @@ function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
     const isRail = y <= FLOOR2_Y + 2 || y === FLOOR2_Y + 20 || y >= PLATE_Y - 2;
     for (let x = jA; x <= jB; x += 1) {
       const isPost = Math.abs((x - jA) % 20) <= 1 || x <= jA + 3 || x >= jB - 3;
-      const col = isRail || isPost ? PAL.timberWeathered : PAL.wallPlaster;
+      const isWood = isRail || isPost;
+      const col = isWood ? PAL.timberWeathered : PAL.wallPlaster;
+      const colMat = isWood ? 'timber' : 'plaster';
       for (let t = 0; t < 4; t += 1) {
-        g.set(x, y, jC + t, t === 0 ? col : PAL.wallAged);
-        g.set(x, y, jD - t, t === 0 ? col : PAL.wallAged);
+        g.set(x, y, jC + t, t === 0 ? col : PAL.wallAged, t === 0 ? colMat : 'plaster');
+        g.set(x, y, jD - t, t === 0 ? col : PAL.wallAged, t === 0 ? colMat : 'plaster');
       }
     }
     for (let z = jC; z <= jD; z += 1) {
       const isPost = Math.abs((z - jC) % 16) <= 1 || z <= jC + 3 || z >= jD - 3;
-      const col = isRail || isPost ? PAL.timberWeathered : PAL.wallPlaster;
+      const isWood = isRail || isPost;
+      const col = isWood ? PAL.timberWeathered : PAL.wallPlaster;
+      const colMat = isWood ? 'timber' : 'plaster';
       for (let t = 0; t < 4; t += 1) {
-        g.set(jA + t, y, z, t === 0 ? col : PAL.wallAged);
-        g.set(jB - t, y, z, t === 0 ? col : PAL.wallAged);
+        g.set(jA + t, y, z, t === 0 ? col : PAL.wallAged, t === 0 ? colMat : 'plaster');
+        g.set(jB - t, y, z, t === 0 ? col : PAL.wallAged, t === 0 ? colMat : 'plaster');
       }
     }
   }
@@ -506,10 +543,14 @@ function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
   }
 
   // 3. Four-Facade Stepped Fieldstone Piers & Shuttered Lakeside Windows
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const matFrame = (face, plane) => {
+    const wf = wallFrame(g, face, plane);
+    return (u0, v0, d0, u1, v1, d1, c, k) => wf(u0, v0, d0, u1, v1, d1, c, k ?? inferPalMat(c));
+  };
+  const frontStamp = matFrame('front', D);
+  const rearStamp = matFrame('rear', C);
+  const leftStamp = matFrame('left', A);
+  const rightStamp = matFrame('right', B);
   for (const px of [A + 4, 96, B - 4]) {
     steppedPier(frontStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });
     steppedPier(rearStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });

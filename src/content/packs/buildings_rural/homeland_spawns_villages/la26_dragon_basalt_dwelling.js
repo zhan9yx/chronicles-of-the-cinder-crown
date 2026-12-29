@@ -210,6 +210,28 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     emberGlow: shadeColorHex(0xff9a3d, 1.0),
   };
 
+  const dwellingMatMap = new Map([
+    [mat.basaltBase, 'ashlar'],
+    [mat.basaltDark, 'ashlar'],
+    [mat.basaltWall, 'ashlar'],
+    [mat.basaltCap, 'ashlar'],
+    [mat.obsidian, 'stone'],
+    [mat.floorSlab, 'ashlar'],
+    [mat.copper, 'brass'],
+    [mat.copperBright, 'brass'],
+    [mat.roofScale, 'tile'],
+    [mat.roofTrim, 'tile'],
+    [mat.ironwood, 'timber'],
+    [mat.ironwoodLight, 'timber'],
+    [mat.iron, 'iron'],
+    [mat.emberGlow, 'emissive_rune'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, m) => {
+    const resolvedMat = m === 'emissive_lamp' ? 'emissive_rune' : (m ?? dwellingMatMap.get(colorOrFn) ?? 'ashlar');
+    return _origBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
+  };
+
   const stampFront = wallFrame(g, 'front', PLAN_D);
   const stampRear = wallFrame(g, 'rear', PLAN_C);
   const stampLeft = wallFrame(g, 'left', PLAN_A);

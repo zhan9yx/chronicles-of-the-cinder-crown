@@ -37,7 +37,7 @@ const GRADE = 16; // 16 * 0.0625m = 1.00m solid river-cobble foundation -> minY 
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 168;
 const DIM_Y = 148;
@@ -267,25 +267,26 @@ function shingleRoof(x, y, z) {
  */
 function buildFoundationAndDryCreek(g) {
   // Continuous solid sub-grade footing across the full footprint (`y = 0..17`)
-  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, PAL.cobbleDark);
-  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, mossyCobble);
-  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, PAL.cobbleLight);
+  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, PAL.cobbleDark, 'stone');
+  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, mossyCobble, 'stone');
+  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, PAL.cobbleLight, 'ashlar');
 
   // Carve the East Creek Millrace Channel 100% DRY & HOLLOW (`x = 136..156, z = 12..DIM_Z - 12, y = 9..18`)
   // Channel stone bed remains solid at `y = 0..8`; banks remain solid on west (`x <= 135`) and east (`x >= 157`)
   g.clear(136, 9, 12, 156, 20, DIM_Z - 12);
   // Dressed stone channel curbing along east & west banks
-  g.box(133, 16, 12, 135, 19, DIM_Z - 12, PAL.cobbleLight);
-  g.box(157, 16, 12, 160, 19, DIM_Z - 12, PAL.cobbleLight);
+  g.box(133, 16, 12, 135, 19, DIM_Z - 12, PAL.cobbleLight, 'ashlar');
+  g.box(157, 16, 12, 160, 19, DIM_Z - 12, PAL.cobbleLight, 'ashlar');
 
   // Dry stone footbridge / sluice weir spanning north end of creek (`z = 14..24`)
-  g.box(132, 18, 14, 160, 21, 24, mossyCobble);
-  g.box(134, 22, 14, 158, 25, 16, PAL.timberOak);
-  g.box(134, 22, 22, 158, 25, 24, PAL.timberOak);
+  g.box(132, 18, 14, 160, 21, 24, mossyCobble, 'stone');
+  g.box(134, 22, 14, 158, 25, 16, PAL.timberOak, 'timber');
+  g.box(134, 22, 22, 158, 25, 24, PAL.timberOak, 'timber');
 
   // Warm oak plank interior floor & front porch deck (`y = 18`)
   g.box(PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D + 14, (x, y, z) =>
-    ((x >> 2) & 1) === 0 ? PAL.floorPlankA : PAL.floorPlankB
+    ((x >> 2) & 1) === 0 ? PAL.floorPlankA : PAL.floorPlankB,
+    'timber'
   );
 }
 
@@ -294,12 +295,12 @@ function buildFoundationAndDryCreek(g) {
  */
 function buildWaterwheelAndDryFlume(g, isLod1) {
   // Outer stone-and-timber axle bearing pier grounded solidly on the dry creek bed (`y = 8..42`)
-  g.box(148, 8, 64, 154, 34, 74, mossyCobble);
-  g.box(149, 35, 65, 153, 42, 73, PAL.timberDark);
+  g.box(148, 8, 64, 154, 34, 74, mossyCobble, 'stone');
+  g.box(149, 35, 65, 153, 42, 73, PAL.timberDark, 'timber');
   g.box(148, 36, 66, 154, 40, 72, PAL.ironDark, MAT_METAL);
 
   // Heavy horizontal iron-banded oak drive axle piercing East wall into millstone hall (`y = 36..40, z = 67..71`)
-  g.box(106, 36, 67, 151, 40, 71, PAL.timberOak);
+  g.box(106, 36, 67, 151, 40, 71, PAL.timberOak, 'timber');
   g.box(133, 35, 66, 135, 41, 72, PAL.ironDark, MAT_METAL);
   g.box(146, 35, 66, 148, 41, 72, PAL.ironDark, MAT_METAL);
 
@@ -316,8 +317,8 @@ function buildWaterwheelAndDryFlume(g, isLod1) {
         const y = cy + dy;
         const z = cz + dz;
         if (y >= 12 && y < DIM_Y - 4 && z >= 12 && z < DIM_Z - 12) {
-          g.box(136, y, z, 137, y, z, PAL.timberOak);
-          g.box(145, y, z, 146, y, z, PAL.timberOak);
+          g.box(136, y, z, 137, y, z, PAL.timberOak, 'timber');
+          g.box(145, y, z, 146, y, z, PAL.timberOak, 'timber');
         }
       }
     }
@@ -331,8 +332,8 @@ function buildWaterwheelAndDryFlume(g, isLod1) {
     for (let t = 0; t <= rOuter; t++) {
       const y = Math.round(cy + sy * t);
       const z = Math.round(cz + sz * t);
-      g.box(136, y - 1, z - 1, 138, y + 1, z + 1, PAL.timberDark);
-      g.box(144, y - 1, z - 1, 146, y + 1, z + 1, PAL.timberDark);
+      g.box(136, y - 1, z - 1, 138, y + 1, z + 1, PAL.timberDark, 'timber');
+      g.box(144, y - 1, z - 1, 146, y + 1, z + 1, PAL.timberDark, 'timber');
     }
   }
   // 16 horizontal stepped oak water-paddles spanning between rims (`x = 136..146`)
@@ -341,23 +342,23 @@ function buildWaterwheelAndDryFlume(g, isLod1) {
     const ang = (i / paddleCount) * Math.PI * 2;
     const py = Math.round(cy + Math.sin(ang) * 19);
     const pz = Math.round(cz + Math.cos(ang) * 19);
-    g.box(136, py - 1, pz - 1, 146, py + 1, pz + 1, PAL.timberLight);
+    g.box(136, py - 1, pz - 1, 146, py + 1, pz + 1, PAL.timberLight, 'timber');
   }
 
   // Raised Dry-Carved Timber Headrace Sluice Flume (`x = 138..146, z = 14..54, y = 44..50`)
   // Supported by sturdy timber trestle bents anchored on dry creek bed (`y = 8..44`)
   for (const tz of [18, 32, 46]) {
-    g.box(137, 8, tz - 1, 139, 44, tz + 1, PAL.timberDark);
-    g.box(145, 8, tz - 1, 147, 44, tz + 1, PAL.timberDark);
-    g.box(137, 26, tz - 1, 147, 28, tz + 1, PAL.timberOak);
-    g.box(137, 42, tz - 1, 147, 44, tz + 1, PAL.timberOak);
+    g.box(137, 8, tz - 1, 139, 44, tz + 1, PAL.timberDark, 'timber');
+    g.box(145, 8, tz - 1, 147, 44, tz + 1, PAL.timberDark, 'timber');
+    g.box(137, 26, tz - 1, 147, 28, tz + 1, PAL.timberOak, 'timber');
+    g.box(137, 42, tz - 1, 147, 44, tz + 1, PAL.timberOak, 'timber');
   }
   // Flume trough walls & bottom, carved 100% DRY & HOLLOW inside (`x = 139..145, y = 45..50`)
-  g.box(138, 44, 14, 146, 50, 54, paint('timber', PAL.timberOak));
+  g.box(138, 44, 14, 146, 50, 54, paint('timber', PAL.timberOak), 'timber');
   g.clear(139, 45, 14, 145, 51, 55);
   // Sluice control gate frame at north end (`z = 22`)
-  g.box(137, 44, 21, 138, 60, 23, PAL.timberDark);
-  g.box(146, 44, 21, 147, 60, 23, PAL.timberDark);
+  g.box(137, 44, 21, 138, 60, 23, PAL.timberDark, 'timber');
+  g.box(146, 44, 21, 147, 60, 23, PAL.timberDark, 'timber');
   g.box(137, 58, 21, 147, 60, 23, PAL.ironDark, MAT_METAL);
 }
 
@@ -373,13 +374,13 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
     [PLAN_A, PLAN_C, PLAN_A + 3, PLAN_D],
     [PLAN_B - 3, PLAN_C, PLAN_B, PLAN_D],
   ]) {
-    g.box(x0, 18, z0, x1, 48, z1, mossyCobble);
-    g.box(x0, 49, z0, x1, PLATE, z1, creamPlaster);
+    g.box(x0, 18, z0, x1, 48, z1, mossyCobble, 'stone');
+    g.box(x0, 49, z0, x1, PLATE, z1, creamPlaster, 'plaster');
   }
 
   // Sculpted oak timber jetty / stringcourse beams (`y = 48..51` & `y = 88..92`)
-  g.box(PLAN_A - 2, 48, PLAN_C - 2, PLAN_B + 2, 51, PLAN_D + 2, PAL.timberOak);
-  g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 92, PLAN_D + 2, PAL.timberDark);
+  g.box(PLAN_A - 2, 48, PLAN_C - 2, PLAN_B + 2, 51, PLAN_D + 2, PAL.timberOak, 'timber');
+  g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 92, PLAN_D + 2, PAL.timberDark, 'timber');
 
   // Hollow out walkable interior mill hall
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
@@ -396,16 +397,16 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
 
   // Half-timbered vertical & diagonal oak wall framing + eaves corbel brackets on all 4 faces
   for (const cx of [36, 62, 90, 116]) {
-    g.box(cx - 1, 51, PLAN_D - 1, cx + 1, 88, PLAN_D + 2, PAL.timberOak);
-    g.box(cx - 1, 51, PLAN_C - 2, cx + 1, 88, PLAN_C + 1, PAL.timberOak);
-    g.box(cx - 2, 82, PLAN_D + 1, cx + 2, 91, PLAN_D + 4, PAL.timberDark);
-    g.box(cx - 2, 82, PLAN_C - 4, cx + 2, 91, PLAN_C - 1, PAL.timberDark);
+    g.box(cx - 1, 51, PLAN_D - 1, cx + 1, 88, PLAN_D + 2, PAL.timberOak, 'timber');
+    g.box(cx - 1, 51, PLAN_C - 2, cx + 1, 88, PLAN_C + 1, PAL.timberOak, 'timber');
+    g.box(cx - 2, 82, PLAN_D + 1, cx + 2, 91, PLAN_D + 4, PAL.timberDark, 'timber');
+    g.box(cx - 2, 82, PLAN_C - 4, cx + 2, 91, PLAN_C - 1, PAL.timberDark, 'timber');
   }
   for (const cz of [38, 69, 98]) {
-    g.box(PLAN_A - 2, 51, cz - 1, PLAN_A + 1, 88, cz + 1, PAL.timberOak);
-    g.box(PLAN_B - 1, 51, cz - 1, PLAN_B + 2, 88, cz + 1, PAL.timberOak);
-    g.box(PLAN_A - 4, 82, cz - 2, PLAN_A - 1, 91, cz + 2, PAL.timberDark);
-    g.box(PLAN_B + 1, 82, cz - 2, PLAN_B + 4, 91, cz + 2, PAL.timberDark);
+    g.box(PLAN_A - 2, 51, cz - 1, PLAN_A + 1, 88, cz + 1, PAL.timberOak, 'timber');
+    g.box(PLAN_B - 1, 51, cz - 1, PLAN_B + 2, 88, cz + 1, PAL.timberOak, 'timber');
+    g.box(PLAN_A - 4, 82, cz - 2, PLAN_A - 1, 91, cz + 2, PAL.timberDark, 'timber');
+    g.box(PLAN_B + 1, 82, cz - 2, PLAN_B + 4, 91, cz + 2, PAL.timberDark, 'timber');
   }
 
   // --- SOUTH FRONT ROUND-ARCHED HALFLING DOOR & COVERED VERANDA WITH OAT SACKS ---
@@ -422,19 +423,19 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
   });
   // Veranda timber columns & pitched porch brow (`x = 50..102, z = PLAN_D..PLAN_D + 13`)
   for (const vx of [52, 66, 86, 100]) {
-    g.box(vx - 1, 19, PLAN_D + 11, vx + 1, 58, PLAN_D + 13, PAL.timberOak);
-    g.box(vx - 2, 19, PLAN_D + 10, vx + 2, 23, PLAN_D + 14, PAL.cobbleLight);
+    g.box(vx - 1, 19, PLAN_D + 11, vx + 1, 58, PLAN_D + 13, PAL.timberOak, 'timber');
+    g.box(vx - 2, 19, PLAN_D + 10, vx + 2, 23, PLAN_D + 14, PAL.cobbleLight, 'ashlar');
   }
-  g.box(48, 57, PLAN_D, 104, 61, PLAN_D + 15, PAL.timberDark);
-  g.box(50, 61, PLAN_D, 102, 65, PLAN_D + 11, shingleRoof);
-  g.box(52, 65, PLAN_D, 100, 68, PLAN_D + 7, shingleRoof);
+  g.box(48, 57, PLAN_D, 104, 61, PLAN_D + 15, PAL.timberDark, 'timber');
+  g.box(50, 61, PLAN_D, 102, 65, PLAN_D + 11, shingleRoof, 'tile');
+  g.box(52, 65, PLAN_D, 100, 68, PLAN_D + 7, shingleRoof, 'tile');
   // Porch balustrade & plump stacked oat/flour sacks + wooden sieve barrels on veranda deck
-  g.box(52, 26, PLAN_D + 11, 66, 28, PLAN_D + 13, PAL.timberLight);
-  g.box(86, 26, PLAN_D + 11, 100, 28, PLAN_D + 13, PAL.timberLight);
-  g.box(54, 19, PLAN_D + 3, 62, 27, PLAN_D + 9, PAL.grainSack);
-  g.box(56, 28, PLAN_D + 4, 61, 33, PLAN_D + 8, PAL.grainGold);
-  g.box(90, 19, PLAN_D + 3, 98, 28, PLAN_D + 9, PAL.timberLight); // grain barrel
-  g.box(91, 29, PLAN_D + 4, 97, 30, PLAN_D + 8, PAL.grainSack); // heaped flour
+  g.box(52, 26, PLAN_D + 11, 66, 28, PLAN_D + 13, PAL.timberLight, 'timber');
+  g.box(86, 26, PLAN_D + 11, 100, 28, PLAN_D + 13, PAL.timberLight, 'timber');
+  g.box(54, 19, PLAN_D + 3, 62, 27, PLAN_D + 9, PAL.grainSack, 'fabric');
+  g.box(56, 28, PLAN_D + 4, 61, 33, PLAN_D + 8, PAL.grainGold, 'thatch');
+  g.box(90, 19, PLAN_D + 3, 98, 28, PLAN_D + 9, PAL.timberLight, 'timber'); // grain barrel
+  g.box(91, 29, PLAN_D + 4, 97, 30, PLAN_D + 8, PAL.grainSack, 'fabric'); // heaped flour
 
   // Warm honey hanging porch lanterns
   for (const [lx, ly, lz] of [
@@ -460,48 +461,48 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
     joint: PAL.cobbleDark,
     key: PAL.timberOak,
   });
-  g.box(58, 19, PLAN_C - 9, 61, 56, PLAN_C - 6, PAL.timberOak);
-  g.box(91, 19, PLAN_C - 9, 94, 56, PLAN_C - 6, PAL.timberOak);
-  g.box(56, 55, PLAN_C - 11, 96, 59, PLAN_C, PAL.timberDark);
-  g.box(58, 59, PLAN_C - 9, 94, 63, PLAN_C, shingleRoof);
+  g.box(58, 19, PLAN_C - 9, 61, 56, PLAN_C - 6, PAL.timberOak, 'timber');
+  g.box(91, 19, PLAN_C - 9, 94, 56, PLAN_C - 6, PAL.timberOak, 'timber');
+  g.box(56, 55, PLAN_C - 11, 96, 59, PLAN_C, PAL.timberDark, 'timber');
+  g.box(58, 59, PLAN_C - 9, 94, 63, PLAN_C, shingleRoof, 'tile');
   // Projecting upper grain hoist beam on North & East gables (100% 6-connected)
-  g.box(MID_X - 2, 82, PLAN_C - 12, MID_X + 2, 86, PLAN_C + 2, PAL.timberDark);
+  g.box(MID_X - 2, 82, PLAN_C - 12, MID_X + 2, 86, PLAN_C + 2, PAL.timberDark, 'timber');
   g.box(MID_X - 1, 68, PLAN_C - 10, MID_X + 1, 82, PLAN_C - 9, PAL.ironDark, MAT_METAL);
-  g.box(MID_X - 3, 62, PLAN_C - 12, MID_X + 3, 69, PLAN_C - 7, PAL.grainSack);
+  g.box(MID_X - 3, 62, PLAN_C - 12, MID_X + 3, 69, PLAN_C - 7, PAL.grainSack, 'fabric');
 
   // --- WEST PROJECTING COBBLESTONE BAKING HEARTH & CHIMNEY + WOODSHED LEAN-TO ---
   // Massive stepped river-cobble chimney (`x = 12..24, z = 56..70, y = 18..HEARTH_FLUE.topY`)
-  g.box(12, 18, 56, 24, 62, 70, mossyCobble);
-  g.box(13, 63, 57, 23, 108, 69, mossyCobble);
-  g.box(13, 109, 58, 22, HEARTH_FLUE.topY, 68, PAL.cobbleLight);
+  g.box(12, 18, 56, 24, 62, 70, mossyCobble, 'stone');
+  g.box(13, 63, 57, 23, 108, 69, mossyCobble, 'stone');
+  g.box(13, 109, 58, 22, HEARTH_FLUE.topY, 68, PAL.cobbleLight, 'ashlar');
   g.box(12, HEARTH_FLUE.topY - 2, 57, 23, HEARTH_FLUE.topY, 69, PAL.ironDark, MAT_METAL);
   // Open baking hearth firebox facing east into gristmill hall (`y = 20..32`)
   g.clear(16, 20, 60, 26, 32, 66);
   g.box(16, 20, 61, 20, 22, 65, PAL.hearthEmber, MAT_LAMP);
   // West firewood storage lean-to (`x = 11..20, z = 28..52, y = 19..46`)
-  g.box(11, 19, 28, 13, 42, 30, PAL.timberOak);
-  g.box(11, 19, 50, 13, 42, 52, PAL.timberOak);
-  g.box(10, 42, 26, 20, 46, 54, shingleRoof);
-  g.box(13, 19, 31, 19, 31, 49, paint('timber', PAL.timberLight)); // stacked cordwood logs
+  g.box(11, 19, 28, 13, 42, 30, PAL.timberOak, 'timber');
+  g.box(11, 19, 50, 13, 42, 52, PAL.timberOak, 'timber');
+  g.box(10, 42, 26, 20, 46, 54, shingleRoof, 'tile');
+  g.box(13, 19, 31, 19, 31, 49, paint('timber', PAL.timberLight), 'timber'); // stacked cordwood logs
 
   // --- WALKABLE INTERIOR MILLSTONES, GRAIN LOFT & SOLID OAK STAIR ---
   // Twin circular millstones driven by the East waterwheel shaft (`x = 100..118, z = 60..78`)
-  g.box(100, 19, 60, 118, 27, 78, paint('timber', PAL.timberOak)); // millstone hurst frame
-  g.box(102, 28, 62, 116, 34, 76, PAL.millstone); // bedstone & runner stone
-  g.box(106, 35, 66, 112, 43, 72, PAL.timberLight); // wooden grain feed hopper
+  g.box(100, 19, 60, 118, 27, 78, paint('timber', PAL.timberOak), 'timber'); // millstone hurst frame
+  g.box(102, 28, 62, 116, 34, 76, PAL.millstone, 'stone'); // bedstone & runner stone
+  g.box(106, 35, 66, 112, 43, 72, PAL.timberLight, 'timber'); // wooden grain feed hopper
   // Interior grain storage loft deck (`LOFT_Y = 64, z = 28..68`) with balustrade
-  g.box(24, LOFT_Y, 28, 128, LOFT_Y + 2, 68, PAL.floorPlankB);
-  g.box(24, LOFT_Y + 3, 66, 128, LOFT_Y + 11, 68, PAL.timberOak);
+  g.box(24, LOFT_Y, 28, 128, LOFT_Y + 2, 68, PAL.floorPlankB, 'timber');
+  g.box(24, LOFT_Y + 3, 66, 128, LOFT_Y + 11, 68, PAL.timberOak, 'timber');
   g.clear(26, LOFT_Y + 4, 66, 126, LOFT_Y + 9, 68);
   for (let rx = 30; rx <= 122; rx += 12) {
-    g.box(rx, LOFT_Y + 3, 66, rx + 2, LOFT_Y + 11, 68, PAL.timberDark);
+    g.box(rx, LOFT_Y + 3, 66, rx + 2, LOFT_Y + 11, 68, PAL.timberDark, 'timber');
   }
   // Solid stepped oak staircase along southwest interior wall (`x = 26..38, z = 102..70`)
   for (let step = 0; step < 15; step++) {
     const sy = 19 + step * 3;
     const sz = 102 - step * 2;
-    g.box(26, 19, sz - 1, 38, sy + 2, sz + 1, PAL.timberOak);
-    g.box(26, sy + 2, sz - 1, 38, sy + 2, sz + 1, PAL.floorPlankA);
+    g.box(26, 19, sz - 1, 38, sy + 2, sz + 1, PAL.timberOak, 'timber');
+    g.box(26, sy + 2, sz - 1, 38, sy + 2, sz + 1, PAL.floorPlankA, 'timber');
   }
   g.clear(26, LOFT_Y, 64, 39, LOFT_Y + 20, 74);
 
@@ -510,20 +511,20 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
     if (face === 'front' || face === 'rear') {
       const zMin = outwardSign > 0 ? wallPos - 2 : wallPos;
       const zMax = outwardSign > 0 ? wallPos : wallPos + 2;
-      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.timberOak);
+      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.timberOak, 'timber');
       g.clear(u0, y0, zMin - 1, u1, y1, zMax + 1);
       // Emerald green shutters flanking window
       const zShut = wallPos + outwardSign * 2;
-      g.box(u0 - 5, y0, zShut, u0 - 2, y1, zShut, PAL.shutterGreen);
-      g.box(u1 + 2, y0, zShut, u1 + 5, y1, zShut, PAL.shutterGreen);
+      g.box(u0 - 5, y0, zShut, u0 - 2, y1, zShut, PAL.shutterGreen, 'timber');
+      g.box(u1 + 2, y0, zShut, u1 + 5, y1, zShut, PAL.shutterGreen, 'timber');
       // Flowerbox with moss/foliage beneath sill
-      g.box(u0 - 1, y0 - 4, zShut - outwardSign, u1 + 1, y0 - 2, zShut + outwardSign, PAL.timberDark);
-      g.box(u0, y0 - 2, zShut, u1, y0 - 1, zShut, PAL.foliageLight);
+      g.box(u0 - 1, y0 - 4, zShut - outwardSign, u1 + 1, y0 - 2, zShut + outwardSign, PAL.timberDark, 'timber');
+      g.box(u0, y0 - 2, zShut, u1, y0 - 1, zShut, PAL.foliageLight, 'foliage');
       // Mullion cross
       const um = (u0 + u1) >> 1;
       const ym = (y0 + y1) >> 1;
-      g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberLight);
-      g.box(u0, ym, wallPos, u1, ym, wallPos, PAL.timberLight);
+      g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberLight, 'timber');
+      g.box(u0, ym, wallPos, u1, ym, wallPos, PAL.timberLight, 'timber');
       panesRaw.push({
         cx: toX((u0 + u1) * 0.5),
         cy: toY((y0 + y1) * 0.5),
@@ -536,17 +537,17 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
     } else {
       const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
       const xMax = outwardSign > 0 ? wallPos : wallPos + 2;
-      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.timberOak);
+      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.timberOak, 'timber');
       g.clear(xMin - 1, y0, u0, xMax + 1, y1, u1);
       const xShut = wallPos + outwardSign * 2;
-      g.box(xShut, y0, u0 - 5, xShut, y1, u0 - 2, PAL.shutterGreen);
-      g.box(xShut, y0, u1 + 2, xShut, y1, u1 + 5, PAL.shutterGreen);
-      g.box(xShut - outwardSign, y0 - 4, u0 - 1, xShut + outwardSign, y0 - 2, u1 + 1, PAL.timberDark);
-      g.box(xShut, y0 - 2, u0, xShut, y0 - 1, u1, PAL.foliageLight);
+      g.box(xShut, y0, u0 - 5, xShut, y1, u0 - 2, PAL.shutterGreen, 'timber');
+      g.box(xShut, y0, u1 + 2, xShut, y1, u1 + 5, PAL.shutterGreen, 'timber');
+      g.box(xShut - outwardSign, y0 - 4, u0 - 1, xShut + outwardSign, y0 - 2, u1 + 1, PAL.timberDark, 'timber');
+      g.box(xShut, y0 - 2, u0, xShut, y0 - 1, u1, PAL.foliageLight, 'foliage');
       const um = (u0 + u1) >> 1;
       const ym = (y0 + y1) >> 1;
-      g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberLight);
-      g.box(wallPos, ym, u0, wallPos, ym, u1, PAL.timberLight);
+      g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberLight, 'timber');
+      g.box(wallPos, ym, u0, wallPos, ym, u1, PAL.timberLight, 'timber');
       panesRaw.push({
         cx: toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
         cy: toY((y0 + y1) * 0.5),
@@ -602,8 +603,8 @@ function buildMillCottageBody(g, frames, isLod1, panesRaw, clothRaw) {
   if (!isLod1) {
     // Climbing ivy tufts along mossy stone plinth corners
     for (const [ix, iz] of [[PLAN_A - 1, PLAN_D + 1], [PLAN_B + 1, PLAN_D + 1], [PLAN_A - 1, PLAN_C - 1]]) {
-      g.box(ix - 1, 19, iz - 1, ix + 1, 36, iz + 1, PAL.foliageDark);
-      g.box(ix - 1, 28, iz - 1, ix + 1, 44, iz + 1, PAL.foliageLight);
+      g.box(ix - 1, 19, iz - 1, ix + 1, 36, iz + 1, PAL.foliageDark, 'foliage');
+      g.box(ix - 1, 28, iz - 1, ix + 1, 44, iz + 1, PAL.foliageLight, 'foliage');
     }
   }
 }
@@ -621,39 +622,39 @@ function buildGableRoofAndCarveFlue(g) {
     const z1 = PLAN_D + 6 - zInset;
     if (z0 > z1) break;
     // Solid gable infill walls on West & East ends
-    g.box(PLAN_A, y0, Math.max(PLAN_C, z0 + 4), PLAN_A + 3, y0 + 1, Math.min(PLAN_D, z1 - 4), creamPlaster);
-    g.box(PLAN_B - 3, y0, Math.max(PLAN_C, z0 + 4), PLAN_B, y0 + 1, Math.min(PLAN_D, z1 - 4), creamPlaster);
+    g.box(PLAN_A, y0, Math.max(PLAN_C, z0 + 4), PLAN_A + 3, y0 + 1, Math.min(PLAN_D, z1 - 4), creamPlaster, 'plaster');
+    g.box(PLAN_B - 3, y0, Math.max(PLAN_C, z0 + 4), PLAN_B, y0 + 1, Math.min(PLAN_D, z1 - 4), creamPlaster, 'plaster');
     // Overhanging shingle roof courses
-    g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 1, z0 + 3, shingleRoof);
-    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_B + 6, y0 + 1, z1, shingleRoof);
+    g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 1, z0 + 3, shingleRoof, 'tile');
+    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_B + 6, y0 + 1, z1, shingleRoof, 'tile');
     // Carved timber bargeboards on West & East gable overhangs
-    g.box(PLAN_A - 6, y0, z0, PLAN_A - 4, y0 + 2, z0 + 3, PAL.timberDark);
-    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_A - 4, y0 + 2, z1, PAL.timberDark);
-    g.box(PLAN_B + 4, y0, z0, PLAN_B + 6, y0 + 2, z0 + 3, PAL.timberDark);
-    g.box(PLAN_B + 4, y0, z1 - 3, PLAN_B + 6, y0 + 2, z1, PAL.timberDark);
+    g.box(PLAN_A - 6, y0, z0, PLAN_A - 4, y0 + 2, z0 + 3, PAL.timberDark, 'timber');
+    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_A - 4, y0 + 2, z1, PAL.timberDark, 'timber');
+    g.box(PLAN_B + 4, y0, z0, PLAN_B + 6, y0 + 2, z0 + 3, PAL.timberDark, 'timber');
+    g.box(PLAN_B + 4, y0, z1 - 3, PLAN_B + 6, y0 + 2, z1, PAL.timberDark, 'timber');
     if (z1 - z0 <= 6) {
-      g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 2, z1, PAL.roofRidge);
+      g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 2, z1, PAL.roofRidge, 'tile');
       break;
     }
   }
   // Cap the top ridge cleanly
-  g.box(PLAN_A - 6, 134, MID_Z - 3, PLAN_B + 6, 137, MID_Z + 3, PAL.roofRidge);
+  g.box(PLAN_A - 6, 134, MID_Z - 3, PLAN_B + 6, 137, MID_Z + 3, PAL.roofRidge, 'tile');
   // Decorative carved timber ridge finials
-  g.box(PLAN_A - 6, 134, MID_Z - 1, PLAN_A - 4, 142, MID_Z + 1, PAL.timberDark);
-  g.box(PLAN_B + 4, 134, MID_Z - 1, PLAN_B + 6, 142, MID_Z + 1, PAL.timberDark);
+  g.box(PLAN_A - 6, 134, MID_Z - 1, PLAN_A - 4, 142, MID_Z + 1, PAL.timberDark, 'timber');
+  g.box(PLAN_B + 4, 134, MID_Z - 1, PLAN_B + 6, 142, MID_Z + 1, PAL.timberDark, 'timber');
 
   // Twin Pitched Dormers on South & North roof slopes (`x = 64..88, y = 96..118`)
   for (const [z0, z1] of [[PLAN_D - 14, PLAN_D + 2], [PLAN_C - 2, PLAN_C + 14]]) {
-    g.box(64, 96, z0, 88, 110, z1, creamPlaster);
-    g.box(63, 96, z0, 65, 110, z1, PAL.timberOak);
-    g.box(87, 96, z0, 89, 110, z1, PAL.timberOak);
+    g.box(64, 96, z0, 88, 110, z1, creamPlaster, 'plaster');
+    g.box(63, 96, z0, 65, 110, z1, PAL.timberOak, 'timber');
+    g.box(87, 96, z0, 89, 110, z1, PAL.timberOak, 'timber');
     for (let ds = 0; ds <= 7; ds++) {
-      g.box(62 + ds * 2, 110 + ds, z0 - 2, 90 - ds * 2, 111 + ds, z1 + 2, shingleRoof);
+      g.box(62 + ds * 2, 110 + ds, z0 - 2, 90 - ds * 2, 111 + ds, z1 + 2, shingleRoof, 'tile');
     }
   }
 
   // Re-assert West cobblestone chimney stack cleanly through the roof overhang
-  g.box(13, 90, 58, 22, HEARTH_FLUE.topY, 68, PAL.cobbleLight);
+  g.box(13, 90, 58, 22, HEARTH_FLUE.topY, 68, PAL.cobbleLight, 'ashlar');
   g.box(12, HEARTH_FLUE.topY - 2, 57, 23, HEARTH_FLUE.topY, 69, PAL.ironDark, MAT_METAL);
 
   // FINAL PASS: Carve the West Baking Hearth Flue 100% unobstructed from hearth to open sky!
@@ -664,10 +665,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
-    front: wallFrame(g, 'front', PLAN_D),
-    rear: wallFrame(g, 'rear', PLAN_C),
-    left: wallFrame(g, 'left', PLAN_A),
-    right: wallFrame(g, 'right', PLAN_B),
+    front: ((_w) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _w(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'front', PLAN_D)),
+    rear: ((_w) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _w(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'rear', PLAN_C)),
+    left: ((_w) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _w(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'left', PLAN_A)),
+    right: ((_w) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _w(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'right', PLAN_B)),
   };
 
   const panesRaw = [];

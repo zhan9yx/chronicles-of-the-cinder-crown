@@ -311,6 +311,28 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const sporeIndigo = solidTone(0x48588f);
   const clayCrock = solidTone(0x8c593c);
 
+  const matByColor = new Map([
+    [bluestonePlinth, 'stone'],
+    [bluestoneWall, 'ashlar'],
+    [trimBluestone, 'ashlar'],
+    [jointStone, 'stone'],
+    [darkBamboo, 'timber'],
+    [bitterBamboo, 'timber'],
+    [paleBamboo, 'timber'],
+    [wovenPlaster, 'plaster'],
+    [deckBamboo, 'timber'],
+    [thatchRoof, 'thatch'],
+    [rattanBasket, 'timber'],
+    [herbEmerald, 'foliage'],
+    [sporeIndigo, 'foliage'],
+    [clayCrock, 'glaze'],
+  ]);
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1) ? (matByColor.get(c) ?? 'timber') : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
+
   // 1. Grounded Bluestone Bridge Piers & Waterside Foundation Plinth (100% solid to gy = 0)
   g.box(A - 6, 0, C - 6, B + 6, GRADE, D_WALL + 6, bluestonePlinth);
   // Front waterside gallery deck foundation & bluestone approach steps grounded to gy = 0

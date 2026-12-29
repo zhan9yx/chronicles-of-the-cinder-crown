@@ -264,8 +264,47 @@ function drawDraftingTable(g, x0, y0, z0) {
   g.box(x0 + 15, y0 + 14, z0 + 3, x0 + 17, y0 + 15, z0 + 9, PAL.agedBrass, MAT_METAL);
 }
 
+const _SEM_MAT_BY_COL = new Map([
+  [PAL.deepPlinth, 'ashlar'],
+  [PAL.stoneQuoin, 'ashlar'],
+  [PAL.ashlarUpper, 'plaster'],
+  [PAL.cobble, 'tile'],
+  [PAL.brickWall, 'ashlar'],
+  [PAL.brickBand, 'ashlar'],
+  [PAL.walnutFloor, 'timber'],
+  [PAL.oakLight, 'timber'],
+  [PAL.slateRoof, 'tile'],
+  [PAL.slateDark, 'tile'],
+  [PAL.verdigrisRoof, 'tile'],
+  [PAL.darkIron, 'iron'],
+  [PAL.redCopper, 'brass'],
+  [PAL.agedBrass, 'brass'],
+  [PAL.blueprintPaper, 'plaster'],
+  [PAL.blueprintLine, 'plaster'],
+  [PAL.lanternGlow, 'emissive_rune'],
+  [PAL.emberGlow, 'emissive_rune'],
+]);
+
+function _attachSemanticMatResolver(g) {
+  const resolveMat = (col, m) => {
+    if (m !== undefined && m !== null && m !== 1 && m !== 'matte_voxel' && m !== 'unknown_solid' && m !== 'matte') {
+      return m;
+    }
+    return _SEM_MAT_BY_COL.get(col) ?? 'ashlar';
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, m) => origSet(x, y, z, col, resolveMat(col, m));
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => origBox(x0, y0, z0, x1, y1, z1, col, resolveMat(col, m));
+  if (origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, m) => origEllipsoid(cx, cy, cz, rx, ry, rz, col, resolveMat(col, m));
+  }
+}
+
 function buildSkylightTrussDraftingHallVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  _attachSemanticMatResolver(g);
   const glassPanes = [];
   const clothParts = [];
 

@@ -318,7 +318,18 @@ function pickSlate(y, coarse) {
   return Math.floor(y / 3) % 2 === 0 ? 0x485058 : 0x58626c;
 }
 
+function resolveLa33Mat(color, key) {
+  if (key === 'wood') return 'timber';
+  if (key === 'glow') return 'emissive_rune';
+  if (key === 'metal') return color === 0x383840 ? 'iron' : 'brass';
+  if (key !== undefined && key !== null) return key;
+  if (color === 0x485058 || color === 0x58626c) return 'tile';
+  if (color === 0x686070) return 'ashlar';
+  return 'stone';
+}
+
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
+  const mat = resolveLa33Mat(color, key);
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
   const iy0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -328,7 +339,7 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, color, key);
+        g.set(x, y, z, color, mat);
       }
     }
   }
@@ -363,7 +374,7 @@ function setBandedBrick(g, x0, y0, z0, x1, y1, z1, coarse) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, coarse ? pickBrick(y, true) : P_BRICK(x, y, z), undefined);
+        g.set(x, y, z, coarse ? pickBrick(y, true) : P_BRICK(x, y, z), 'ashlar');
       }
     }
   }
@@ -379,14 +390,15 @@ function setBandedPlaster(g, x0, y0, z0, x1, y1, z1, coarse) {
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, coarse ? pickPlaster(y, true) : P_PLASTER(x, y, z), undefined);
+        g.set(x, y, z, coarse ? pickPlaster(y, true) : P_PLASTER(x, y, z), 'plaster');
       }
     }
   }
 }
 
 function addCopperWindow(g, face, plane, uCenter, vBottom, w, h, coarse, glassPanes) {
-  const stamp = wallFrame(g, face, plane);
+  const rawStamp = wallFrame(g, face, plane);
+  const stamp = (u0, v0, d0, u1, v1, d1, col, key) => rawStamp(u0, v0, d0, u1, v1, d1, col, resolveLa33Mat(col, key));
   const hw = Math.floor(w / 2);
   const u0 = uCenter - hw;
   const u1 = uCenter + hw;
@@ -490,9 +502,10 @@ function buildShopVoxels(lodLevel) {
   }
 
   // Stepped corner stone buttresses
-  const frontStamp = wallFrame(g, 'front', SH_Z1);
-  const rearStamp = wallFrame(g, 'rear', SH_Z0);
-  const leftStamp = wallFrame(g, 'left', SH_X0);
+  const wrapLa33Stamp = (fn) => (u0, v0, d0, u1, v1, d1, col, key) => fn(u0, v0, d0, u1, v1, d1, col, resolveLa33Mat(col, key));
+  const frontStamp = wrapLa33Stamp(wallFrame(g, 'front', SH_Z1));
+  const rearStamp = wrapLa33Stamp(wallFrame(g, 'rear', SH_Z0));
+  const leftStamp = wrapLa33Stamp(wallFrame(g, 'left', SH_X0));
   steppedPier(frontStamp, { center: 22, base: DECK_Y, spring: 72, half: 3, stone: 0x686070, trim: 0xb86838 });
   steppedPier(frontStamp, { center: 142, base: DECK_Y, spring: 72, half: 3, stone: 0x686070, trim: 0xb86838 });
   steppedPier(rearStamp, { center: 26, base: DECK_Y, spring: 112, half: 3, stone: 0x686070, trim: 0xb86838 });

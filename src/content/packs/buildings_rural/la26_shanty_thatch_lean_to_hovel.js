@@ -151,15 +151,15 @@ function buildNailedSlatWindow(g, { face, plane, centerU, y0, halfW, height, pan
     const zMin = Math.min(plane - 3, plane + outDir * 2);
     const zMax = Math.max(plane - 3, plane + outDir * 2);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW + 1, y0 + 1, plane - outDir * 2, centerU + halfW - 1, y1 - 1, plane - outDir * 2, PALETTE.lampOil, 'emissive_lamp');
+    g.box(centerU - halfW + 1, y0 + 1, plane - outDir * 2, centerU + halfW - 1, y1 - 1, plane - outDir * 2, PALETTE.lampOil, 'emissive_rune');
     // Rough nailed timber sill, uneven overhanging lintel & side battens
-    g.box(centerU - halfW - 3, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, PALETTE.plankOld);
-    g.box(centerU - halfW - 2, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * 3, PALETTE.plankDark);
-    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * 2, PALETTE.plankWeathered);
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * 2, PALETTE.plankPatch);
+    g.box(centerU - halfW - 3, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, PALETTE.plankOld, 'timber');
+    g.box(centerU - halfW - 2, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * 3, PALETTE.plankDark, 'timber');
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * 2, PALETTE.plankWeathered, 'timber');
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * 2, PALETTE.plankPatch, 'timber');
     // Nailed cross-slat mullions (slightly asymmetric rustic feel)
-    g.box(centerU - 1, y0, plane, centerU - 1, y1, plane + outDir, PALETTE.plankDark);
-    g.box(centerU - halfW, midY + 1, plane, centerU + halfW, midY + 1, plane + outDir, PALETTE.plankOld);
+    g.box(centerU - 1, y0, plane, centerU - 1, y1, plane + outDir, PALETTE.plankDark, 'timber');
+    g.box(centerU - halfW, midY + 1, plane, centerU + halfW, midY + 1, plane + outDir, PALETTE.plankOld, 'timber');
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
@@ -173,13 +173,13 @@ function buildNailedSlatWindow(g, { face, plane, centerU, y0, halfW, height, pan
     const xMin = Math.min(plane - 3, plane + outDir * 2);
     const xMax = Math.max(plane - 3, plane + outDir * 2);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - outDir * 2, y0 + 1, centerU - halfW + 1, plane - outDir * 2, y1 - 1, centerU + halfW - 1, PALETTE.lampOil, 'emissive_lamp');
-    g.box(plane - 1, y0 - 2, centerU - halfW - 3, plane + outDir * 3, y0 - 1, centerU + halfW + 2, PALETTE.plankOld);
-    g.box(plane - 1, y1 + 1, centerU - halfW - 2, plane + outDir * 3, y1 + 3, centerU + halfW + 3, PALETTE.plankDark);
-    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * 2, y1, centerU - halfW, PALETTE.plankWeathered);
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir * 2, y1, centerU + halfW + 2, PALETTE.plankPatch);
-    g.box(plane, y0, centerU - 1, plane + outDir, y1, centerU - 1, PALETTE.plankDark);
-    g.box(plane, midY + 1, centerU - halfW, plane + outDir, midY + 1, centerU + halfW, PALETTE.plankOld);
+    g.box(plane - outDir * 2, y0 + 1, centerU - halfW + 1, plane - outDir * 2, y1 - 1, centerU + halfW - 1, PALETTE.lampOil, 'emissive_rune');
+    g.box(plane - 1, y0 - 2, centerU - halfW - 3, plane + outDir * 3, y0 - 1, centerU + halfW + 2, PALETTE.plankOld, 'timber');
+    g.box(plane - 1, y1 + 1, centerU - halfW - 2, plane + outDir * 3, y1 + 3, centerU + halfW + 3, PALETTE.plankDark, 'timber');
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * 2, y1, centerU - halfW, PALETTE.plankWeathered, 'timber');
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * 2, y1, centerU + halfW + 2, PALETTE.plankPatch, 'timber');
+    g.box(plane, y0, centerU - 1, plane + outDir, y1, centerU - 1, PALETTE.plankDark, 'timber');
+    g.box(plane, midY + 1, centerU - halfW, plane + outDir, midY + 1, centerU + halfW, PALETTE.plankOld, 'timber');
     paneRecords.push({
       x: plane + outDir * 0.2,
       y: (y0 + y1) * 0.5,
@@ -193,21 +193,21 @@ function buildNailedSlatWindow(g, { face, plane, centerU, y0, halfW, height, pan
 }
 
 function buildHookedOilLamp(g, cx, cy, cz) {
-  g.box(cx, cy + 3, cz, cx, cy + 7, cz, PALETTE.rustIron, 'metal');
-  g.box(cx - 2, cy + 2, cz - 2, cx + 2, cy + 2, cz + 2, PALETTE.rustIron, 'metal');
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, PALETTE.lampOil, 'emissive_lamp');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.rustIron, 'metal');
+  g.box(cx, cy + 3, cz, cx, cy + 7, cz, PALETTE.rustIron, 'iron');
+  g.box(cx - 2, cy + 2, cz - 2, cx + 2, cy + 2, cz + 2, PALETTE.rustIron, 'iron');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + 1, PALETTE.lampOil, 'emissive_rune');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.rustIron, 'iron');
 }
 
 function buildCrookedPropPost(g, xBase, zBase, dxLean, dzLean, topY) {
   // Grounded stone footing block solid down to gy = 0
-  g.box(xBase - 2, 0, zBase - 2, xBase + 2, FLOOR_Y + 3, zBase + 2, PALETTE.rubbleMid);
+  g.box(xBase - 2, 0, zBase - 2, xBase + 2, FLOOR_Y + 3, zBase + 2, PALETTE.rubbleMid, 'stone');
   const steps = Math.max(1, topY - FLOOR_Y);
   for (let sy = 0; sy <= steps; sy++) {
     const t = sy / steps;
     const cx = Math.round(xBase + dxLean * t);
     const cz = Math.round(zBase + dzLean * t);
-    g.box(cx - 1, FLOOR_Y + sy, cz - 1, cx + 1, FLOOR_Y + sy, cz + 1, sy % 6 === 0 ? PALETTE.plankDark : PALETTE.plankOld);
+    g.box(cx - 1, FLOOR_Y + sy, cz - 1, cx + 1, FLOOR_Y + sy, cz + 1, sy % 6 === 0 ? PALETTE.plankDark : PALETTE.plankOld, 'timber');
   }
 }
 
@@ -246,71 +246,75 @@ function __arch46OrigBuild(id, ctx = {}) {
     clayStove: coarsePaint('ashlar', PALETTE.clayStove, 10),
   };
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const _frontStampRaw = wallFrame(g, 'front', D_WALL);
+  const frontStamp = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _frontStampRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _rearStampRaw = wallFrame(g, 'rear', C);
+  const rearStamp = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _rearStampRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _leftStampRaw = wallFrame(g, 'left', A);
+  const leftStamp = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _leftStampRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _rightStampRaw = wallFrame(g, 'right', B);
+  const rightStamp = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _rightStampRaw(u0, v0, d0, u1, v1, d1, c, k);
 
   // 1. Grounded Rubble-Stone & Rammed-Earth Low Plinth + Threshold Slabs (100% solid to gy = 0)
-  g.box(A - 3, 0, C - 3, B + 3, FLOOR_Y + 4, D_WALL + 3, CP.mudBase);
+  g.box(A - 3, 0, C - 3, B + 3, FLOOR_Y + 4, D_WALL + 3, CP.mudBase, 'soil');
   for (let sy = 2; sy <= FLOOR_Y + 2; sy += 4) {
-    g.box(A - 4, sy, C - 4, B + 4, sy + 1, D_WALL + 4, sy % 8 === 2 ? CP.rubbleDark : CP.rubbleMid);
+    g.box(A - 4, sy, C - 4, B + 4, sy + 1, D_WALL + 4, sy % 8 === 2 ? CP.rubbleDark : CP.rubbleMid, 'stone');
   }
   // Uneven rustic stone threshold slabs at Front entry grounded to gy = 0
   for (let s = 0; s < 4; s++) {
     const sy = FLOOR_Y - 3 + s;
     const sz = D_WALL + 4 + (3 - s) * 2;
-    g.box(MID_X - 13 + (s % 2), 0, sz, MID_X + 13 - (s % 2), sy, sz + 1, s % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleMid);
+    g.box(MID_X - 13 + (s % 2), 0, sz, MID_X + 13 - (s % 2), sy, sz + 1, s % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleMid, 'stone');
   }
 
   // 2. Patchwork Weathered Plank & Cracked Rammed-Earth Walls (Rear rises higher for lean-to roof slope!)
   const rearTopY = PLATE + 24;
   // Front wall (height = PLATE)
-  g.box(A, FLOOR_Y + 5, D_WALL - 4, B, PLATE, D_WALL, CP.cobWall);
+  g.box(A, FLOOR_Y + 5, D_WALL - 4, B, PLATE, D_WALL, CP.cobWall, 'plaster');
   // Rear wall (rises to rearTopY = 100 for asymmetric lean-to pitch) + upper timber gable framing
-  g.box(A, FLOOR_Y + 5, C, B, rearTopY, C + 4, CP.cobWall);
-  g.box(A - 1, rearTopY - 3, C - 1, B + 1, rearTopY, C + 1, CP.plankDark);
+  g.box(A, FLOOR_Y + 5, C, B, rearTopY, C + 4, CP.cobWall, 'plaster');
+  g.box(A - 1, rearTopY - 3, C - 1, B + 1, rearTopY, C + 1, CP.plankDark, 'timber');
   for (let gx = A + 14; gx <= B - 14; gx += 18) {
-    g.box(gx, PLATE - 2, C - 2, gx + 2, rearTopY - 2, C, CP.plankOld);
+    g.box(gx, PLATE - 2, C - 2, gx + 2, rearTopY - 2, C, CP.plankOld, 'timber');
   }
   // Left & Right sloped gable walls matching lean-to roof slope from rearTopY down to PLATE
   for (let gz = C; gz <= D_WALL; gz++) {
     const t = (gz - C) / (D_WALL - C);
     const wallTop = Math.round(rearTopY - t * (rearTopY - PLATE));
-    g.box(A, FLOOR_Y + 5, gz, A + 4, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall);
-    g.box(B - 4, FLOOR_Y + 5, gz, B, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall);
+    g.box(A, FLOOR_Y + 5, gz, A + 4, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall, 'plaster');
+    g.box(B - 4, FLOOR_Y + 5, gz, B, wallTop, gz, gz % 7 < 2 ? CP.cobCrack : CP.cobWall, 'plaster');
   }
 
   // Carve walkable single-room interior & lay packed-dirt + rough plank floor
   g.clearBox(A + 5, FLOOR_Y + 1, C + 5, B - 5, PLATE - 2, D_WALL - 5);
-  g.box(A + 4, FLOOR_Y, C + 4, B - 4, FLOOR_Y, D_WALL - 4, CP.mudBase);
+  g.box(A + 4, FLOOR_Y, C + 4, B - 4, FLOOR_Y, D_WALL - 4, CP.mudBase, 'soil');
   for (let gx = A + 10; gx <= B - 10; gx += 7) {
-    g.box(gx, FLOOR_Y, C + 12, gx + 4, FLOOR_Y, D_WALL - 12, gx % 14 === 0 ? CP.plankOld : CP.plankWeathered);
+    g.box(gx, FLOOR_Y, C + 12, gx + 4, FLOOR_Y, D_WALL - 12, gx % 14 === 0 ? CP.plankOld : CP.plankWeathered, 'timber');
   }
 
   // Patched timber wainscot boards & mismatched nailed repair planks protruding 1-2 voxels on all 4 facades
   for (let wy = FLOOR_Y + 6; wy <= FLOOR_Y + 20; wy += 4) {
     const col = wy % 8 === 6 ? CP.plankOld : CP.plankWeathered;
-    g.box(A - 1, wy, D_WALL - 1, B + 1, wy + 2, D_WALL + 1, col);
-    g.box(A - 1, wy, C - 1, B + 1, wy + 2, C + 1, col);
-    g.box(A - 1, wy, C - 1, A + 1, wy + 2, D_WALL + 1, col);
-    g.box(B - 1, wy, C - 1, B + 1, wy + 2, D_WALL + 1, col);
+    g.box(A - 1, wy, D_WALL - 1, B + 1, wy + 2, D_WALL + 1, col, 'timber');
+    g.box(A - 1, wy, C - 1, B + 1, wy + 2, C + 1, col, 'timber');
+    g.box(A - 1, wy, C - 1, A + 1, wy + 2, D_WALL + 1, col, 'timber');
+    g.box(B - 1, wy, C - 1, B + 1, wy + 2, D_WALL + 1, col, 'timber');
   }
   // Horizontal brace rails & crooked nailed patch boards at MID_Y and upper wall
   for (const by of [MID_Y - 1, PLATE - 4]) {
-    g.box(A - 2, by, D_WALL - 1, B + 2, by + 2, D_WALL + 2, CP.plankDark);
-    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 1, CP.plankDark);
-    g.box(A - 2, by, C - 2, A + 1, by + 2, D_WALL + 2, CP.plankDark);
-    g.box(B - 1, by, C - 2, B + 2, by + 2, D_WALL + 2, CP.plankDark);
+    g.box(A - 2, by, D_WALL - 1, B + 2, by + 2, D_WALL + 2, CP.plankDark, 'timber');
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 1, CP.plankDark, 'timber');
+    g.box(A - 2, by, C - 2, A + 1, by + 2, D_WALL + 2, CP.plankDark, 'timber');
+    g.box(B - 1, by, C - 2, B + 2, by + 2, D_WALL + 2, CP.plankDark, 'timber');
   }
   // Vertical mismatched plank battens & rustic repair patches across all 4 walls
   for (let rx = A + 10; rx <= B - 10; rx += 10) {
-    g.box(rx, FLOOR_Y + 8, D_WALL, rx + 1, PLATE - 2, D_WALL + 2, rx % 20 === 0 ? CP.plankPatch : CP.plankOld);
-    g.box(rx, FLOOR_Y + 8, C - 2, rx + 1, PLATE - 2, C, rx % 20 === 0 ? CP.plankPatch : CP.plankOld);
+    g.box(rx, FLOOR_Y + 8, D_WALL, rx + 1, PLATE - 2, D_WALL + 2, rx % 20 === 0 ? CP.plankPatch : CP.plankOld, 'timber');
+    g.box(rx, FLOOR_Y + 8, C - 2, rx + 1, PLATE - 2, C, rx % 20 === 0 ? CP.plankPatch : CP.plankOld, 'timber');
   }
   for (let rz = C + 10; rz <= D_WALL - 10; rz += 10) {
-    g.box(A - 2, FLOOR_Y + 8, rz, A, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld);
-    g.box(B, FLOOR_Y + 8, rz, B + 2, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld);
+    g.box(A - 2, FLOOR_Y + 8, rz, A, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld, 'timber');
+    g.box(B, FLOOR_Y + 8, rz, B + 2, PLATE - 2, rz + 1, rz % 20 === 0 ? CP.plankPatch : CP.plankOld, 'timber');
   }
 
   // 3. Stepped Rustic Timber Corner Posts & Crooked Diagonal Prop Posts (grounded to gy = 0)
@@ -377,10 +381,10 @@ function __arch46OrigBuild(id, ctx = {}) {
   });
 
   // Rear-East Corner Mud-Stone Stove + Crooked Clay/Iron Stovepipe Chimney (solid base to gy = 0, hollow flue to open sky!)
-  g.box(B - 16, 0, C + 4, B - 4, FLOOR_Y + 16, C + 18, PALETTE.clayStove);
-  g.box(B - 14, FLOOR_Y + 17, C + 6, B - 6, FLOOR_Y + 26, C + 16, PALETTE.rubbleMid);
+  g.box(B - 16, 0, C + 4, B - 4, FLOOR_Y + 16, C + 18, PALETTE.clayStove, 'plaster');
+  g.box(B - 14, FLOOR_Y + 17, C + 6, B - 6, FLOOR_Y + 26, C + 16, PALETTE.rubbleMid, 'stone');
   // Stovepipe chimney rising through roof slope up to y = 122
-  g.box(B - 13, FLOOR_Y + 26, C + 7, B - 7, 122, C + 13, PALETTE.rustIron, 'metal');
+  g.box(B - 13, FLOOR_Y + 26, C + 7, B - 7, 122, C + 13, PALETTE.rustIron, 'iron');
   // Clean EMPTY stove firebox opening westward + CONTINUOUS HOLLOW FLUE straight to open sky (y = 126)
   g.clearBox(B - 17, FLOOR_Y + 3, C + 8, B - 8, FLOOR_Y + 13, C + 14);
   g.clearBox(B - 11, FLOOR_Y + 13, C + 9, B - 9, 126, C + 11);
@@ -390,7 +394,7 @@ function __arch46OrigBuild(id, ctx = {}) {
   const shedX1 = A - 1;
   const shedZ0 = 56;
   const shedZ1 = 120;
-  g.box(shedX0, 0, shedZ0, shedX1, FLOOR_Y, shedZ1, PALETTE.mudBase);
+  g.box(shedX0, 0, shedZ0, shedX1, FLOOR_Y, shedZ1, PALETTE.mudBase, 'soil');
   for (const sz of [shedZ0 + 2, MID_Z, shedZ1 - 2]) {
     buildCrookedPropPost(g, shedX0 + 1, sz, 1, 0, FLOOR_Y + 32);
   }
@@ -398,16 +402,16 @@ function __arch46OrigBuild(id, ctx = {}) {
   for (let i = 0; i <= 16; i++) {
     const sy = FLOOR_Y + 31 + Math.floor(i * 0.7);
     const jag = (i % 3 === 0) ? 1 : 0;
-    g.box(shedX0 - 2 + i, sy, shedZ0 - 2 - jag, shedX0 - 1 + i, sy + 2, shedZ1 + 2 + jag, i % 4 === 0 ? PALETTE.reedMat : PALETTE.thatchWeathered);
+    g.box(shedX0 - 2 + i, sy, shedZ0 - 2 - jag, shedX0 - 1 + i, sy + 2, shedZ1 + 2 + jag, i % 4 === 0 ? PALETTE.reedMat : PALETTE.thatchWeathered, 'thatch');
   }
   // Stacked rough brushwood logs & leaning broken plank crates under side lean-to
   for (let row = 0; row < 3; row++) {
     const ly = FLOOR_Y + 1 + row * 4;
     for (let lz = shedZ0 + 6; lz <= 92; lz += 4) {
-      g.box(shedX0 + 4, ly, lz, shedX1 - 2, ly + 2, lz + 2, (lz + row) % 2 === 0 ? PALETTE.plankOld : PALETTE.plankDark);
+      g.box(shedX0 + 4, ly, lz, shedX1 - 2, ly + 2, lz + 2, (lz + row) % 2 === 0 ? PALETTE.plankOld : PALETTE.plankDark, 'timber');
     }
   }
-  g.box(shedX0 + 4, FLOOR_Y + 1, 98, shedX1 - 3, FLOOR_Y + 11, 114, PALETTE.plankWeathered);
+  g.box(shedX0 + 4, FLOOR_Y + 1, 98, shedX1 - 3, FLOOR_Y + 11, 114, PALETTE.plankWeathered, 'timber');
 
   // 6. Nailed-Frame Rustic Pass-Through Real Glass Windows (16 glassPanes >= 14)
   // Front Facade: 2 lower + 2 upper clerestory (4 glassPanes)
@@ -508,11 +512,11 @@ function __arch46OrigBuild(id, ctx = {}) {
       const col = isReedBand
         ? CP.reedMat
         : ((gz % 6 === 0) ? CP.thatchDark : ((gx + gz) % 3 === 0 ? CP.thatchWeathered : CP.thatchDry));
-      g.box(gx, baseRoofY, gz, Math.min(B + 6, gx + 3), baseRoofY + 3 + wave, gz, col);
+      g.box(gx, baseRoofY, gz, Math.min(B + 6, gx + 3), baseRoofY + 3 + wave, gz, col, 'thatch');
     }
     // Exposed crooked dark timber roof purlins under the thatch
     if (gz % 16 === 0) {
-      g.box(A - 7, baseRoofY - 2, gz, B + 7, baseRoofY - 1, gz + 1, CP.plankDark);
+      g.box(A - 7, baseRoofY - 2, gz, B + 7, baseRoofY - 1, gz + 1, CP.plankDark, 'timber');
     }
   }
   // Re-clear stovepipe hollow flue straight through roof slope to open sky!
@@ -538,16 +542,16 @@ function __arch46OrigBuild(id, ctx = {}) {
 
   // 9. Walkable Interior: Plank Sleeping Cot, Firewood Pile, Cracked Terracotta Jars & Hooked Oil Lamps
   // Rough plank sleeping cot along West inner wall
-  g.box(A + 7, FLOOR_Y + 1, 56, A + 24, FLOOR_Y + 7, 88, PALETTE.plankOld);
-  g.box(A + 8, FLOOR_Y + 8, 58, A + 23, FLOOR_Y + 10, 86, PALETTE.reedMat);
+  g.box(A + 7, FLOOR_Y + 1, 56, A + 24, FLOOR_Y + 7, 88, PALETTE.plankOld, 'timber');
+  g.box(A + 8, FLOOR_Y + 8, 58, A + 23, FLOOR_Y + 10, 86, PALETTE.reedMat, 'thatch');
   // Indoor firewood bundle near the empty mud-stone stove
-  g.box(B - 28, FLOOR_Y + 1, C + 8, B - 19, FLOOR_Y + 8, C + 18, PALETTE.plankDark);
+  g.box(B - 28, FLOOR_Y + 1, C + 8, B - 19, FLOOR_Y + 8, C + 18, PALETTE.plankDark, 'timber');
   // Cracked terracotta storage jars & rough wooden stool
   for (const [jx, jz] of [[A + 12, 114], [A + 20, 120], [B - 14, 116]]) {
-    g.box(jx - 3, FLOOR_Y + 1, jz - 3, jx + 3, FLOOR_Y + 9, jz + 3, PALETTE.terracotta);
+    g.box(jx - 3, FLOOR_Y + 1, jz - 3, jx + 3, FLOOR_Y + 9, jz + 3, PALETTE.terracotta, 'tile');
     g.clearBox(jx - 1, FLOOR_Y + 7, jz - 1, jx + 1, FLOOR_Y + 10, jz + 1);
   }
-  g.box(88, FLOOR_Y + 1, 78, 106, FLOOR_Y + 9, 92, PALETTE.plankWeathered);
+  g.box(88, FLOOR_Y + 1, 78, 106, FLOOR_Y + 9, 92, PALETTE.plankWeathered, 'timber');
 
   // Hooked rusted-iron oil lamps (emissive_lamp) inside hovel & flanking front doorway
   buildHookedOilLamp(g, MID_X, PLATE - 14, MID_Z);

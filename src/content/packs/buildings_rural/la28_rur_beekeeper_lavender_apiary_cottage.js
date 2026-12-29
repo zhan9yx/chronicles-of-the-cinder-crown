@@ -82,7 +82,7 @@ const FLUE_Z1 = 73;
 const CHIM_TOP_Y = 164;
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 export const facadePlan = Object.freeze({
   a: A,
@@ -275,9 +275,48 @@ function blockTone(base, x, y, z, amp = 0.055, sx = 8, sy = 6, sz = 8) {
   return shadeColorHex(base, 1 + delta);
 }
 
+const SEM_MAT_BY_HEX = new Map([
+  [PAL.plinth, 'stone'],
+  [PAL.wainscot, 'ashlar'],
+  [PAL.quoin, 'ashlar'],
+  [PAL.cobble, 'stone'],
+  [PAL.cobbleAlt, 'stone'],
+  [PAL.wall, 'plaster'],
+  [PAL.wallUpper, 'plaster'],
+  [PAL.timber, 'timber'],
+  [PAL.timberDark, 'timber'],
+  [PAL.plank, 'timber'],
+  [PAL.plankLight, 'timber'],
+  [PAL.roof, 'thatch'],
+  [PAL.roofAlt, 'thatch'],
+  [PAL.roofLight, 'thatch'],
+  [PAL.ridgeCap, 'thatch'],
+  [PAL.shutter, 'timber'],
+  [PAL.brick, 'ashlar'],
+  [PAL.foliage, 'foliage'],
+  [PAL.bloomA, 'foliage'],
+  [PAL.bloomB, 'foliage'],
+  [PAL.bloomDeep, 'foliage'],
+  [PAL.hiveGold, 'timber'],
+  [PAL.hiveMint, 'timber'],
+  [PAL.hiveRose, 'timber'],
+  [PAL.hiveLilac, 'timber'],
+  [PAL.hiveCream, 'timber'],
+  [PAL.terracotta, 'glaze'],
+  [PAL.honeyAmber, 'glaze'],
+  [PAL.iron, 'iron'],
+  [PAL.brass, 'brass'],
+  [PAL.copper, 'brass'],
+  [PAL.lampGlow, 'emissive_rune'],
+  [PAL.emberGlow, 'emissive_rune'],
+  [PAL.linen, 'fabric'],
+  [PAL.linenTrim, 'fabric'],
+  [PAL.stoneRim, 'ashlar'],
+]);
+
 function setVox(g, x, y, z, col, mat = null) {
   if (x < 0 || x >= GX || y < 0 || y >= GY || z < 0 || z >= GZ) return;
-  g.set(x, y, z, col, mat);
+  g.set(x, y, z, col, mat || SEM_MAT_BY_HEX.get(col) || 'plaster');
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
@@ -291,7 +330,8 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, isFn ? colOrFn(x, y, z) : colOrFn, mat);
+        const c = isFn ? colOrFn(x, y, z) : colOrFn;
+        g.set(x, y, z, c, mat || SEM_MAT_BY_HEX.get(c) || 'plaster');
       }
     }
   }
@@ -952,6 +992,9 @@ function buildWalkableInteriorAndLoft(g) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(GX, GY, GZ, VS);
+  g.materialKeys[0] = 'ashlar';
+  g._matIndexByKey.clear();
+  g._matIndexByKey.set('ashlar', 1);
   const glassPanes = [];
   const clothParts = [];
 

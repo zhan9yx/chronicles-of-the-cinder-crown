@@ -272,6 +272,41 @@ function addPointedWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes, tint = 
 
 function buildTieflingTavernVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  {
+    const matByFn = new Map([
+      [PAL.stoneDeep, 'ashlar'], [PAL.plinth, 'ashlar'], [PAL.quoin, 'ashlar'],
+      [PAL.cobble, 'tile'],
+      [PAL.wallTerracotta, 'plaster'], [PAL.wallShade, 'plaster'],
+      [PAL.iron, 'iron'], [PAL.ironPlate, 'forged_metal'], [PAL.brass, 'brass'],
+      [PAL.timberDark, 'timber'], [PAL.plank, 'timber'], [PAL.plankDark, 'timber'], [PAL.shutterCrimson, 'timber'],
+      [PAL.awningCrimson, 'silk'], [PAL.awningGold, 'silk'],
+      [PAL.obsidianRoof, 'tile'], [PAL.obsidianAlt, 'tile'], [PAL.ridgeCrimson, 'tile'],
+      [PAL.spiceSaffron, 'glaze'], [PAL.spiceChili, 'glaze'], [PAL.spiceClove, 'glaze'],
+    ]);
+    const matByHex = new Map([
+      [PAL.emberGlow, 'emissive_rune'],
+      [PAL.lanternGlow, 'emissive_rune'],
+    ]);
+    const isDefaultMat = (m) => m == null || m === 1;
+    const origBox = g.box.bind(g);
+    const origSet = g.set.bind(g);
+    let activeMat = null;
+    g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        const resolved = typeof colorHex === 'function' ? (matByFn.get(colorHex) || 'ashlar') : (matByHex.get(colorHex & 0xffffff) || 'stone');
+        const prev = activeMat;
+        activeMat = resolved;
+        try { return origBox(x0, y0, z0, x1, y1, z1, colorHex, resolved); } finally { activeMat = prev; }
+      }
+      return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    };
+    g.set = (x, y, z, colorHex, matKey = 1) => {
+      if (isDefaultMat(matKey)) {
+        return origSet(x, y, z, colorHex, activeMat || matByHex.get(colorHex & 0xffffff) || 'stone');
+      }
+      return origSet(x, y, z, colorHex, matKey);
+    };
+  }
   const glassPanes = [];
   const clothParts = [];
 

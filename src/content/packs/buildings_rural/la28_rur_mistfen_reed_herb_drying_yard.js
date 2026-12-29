@@ -564,6 +564,39 @@ function buildReedThatchRoofAndCarveFlue(g) {
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const PAL_MAT = new Map([
+    [PAL.plinthDark, 'ashlar'],
+    [PAL.plinthMid, 'ashlar'],
+    [PAL.wainscot, 'ashlar'],
+    [PAL.quoinStone, 'ashlar'],
+    [PAL.wallSage, 'plaster'],
+    [PAL.wallWarm, 'plaster'],
+    [PAL.timberDark, 'timber'],
+    [PAL.timberMid, 'timber'],
+    [PAL.plankLight, 'timber'],
+    [PAL.plankDark, 'timber'],
+    [PAL.roofOlive, 'thatch'],
+    [PAL.roofAlt, 'thatch'],
+    [PAL.roofRidge, 'thatch'],
+    [PAL.shutterOlive, 'timber'],
+    [PAL.foliageGreen, 'foliage'],
+    [PAL.foliageDark, 'foliage'],
+    [PAL.herbLavender, 'foliage'],
+    [PAL.herbMistLime, 'foliage'],
+    [PAL.herbGold, 'foliage'],
+    [PAL.clothOlive, 'fabric'],
+    [PAL.clothLinen, 'fabric'],
+    [PAL.windowMist, 'glass'],
+    [PAL.lanternWarm, MAT_LAMP],
+    [PAL.kilnEmber, MAT_LAMP],
+    [PAL.ironDark, MAT_METAL],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'timber');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'timber');
   const frames = {
     front: wallFrame(g, 'front', PLAN_D),
     rear: wallFrame(g, 'rear', PLAN_C),

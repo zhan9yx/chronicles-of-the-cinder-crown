@@ -111,35 +111,53 @@ export const spec = Object.freeze({
   minY: +(-(GRADE * VS)).toFixed(5),
 });
 
+const MAT_BY_FN = new WeakMap();
+const MAT_BY_COLOR = new Map([
+  [0xffc864, 'emissive_rune'],
+  [0xffaa44, 'emissive_rune'],
+  [0xffd27a, 'emissive_rune'],
+  [0xffcf70, 'emissive_rune'],
+]);
+
 function makeAshlar(loHex, hiHex) {
   const base = paint('ashlar', hiHex);
   const dark = shadeColorHex(loHex, 0.88);
-  return (x, y, z) => {
+  const fn = (x, y, z) => {
     const course = Math.floor(y / 6);
     const seam = (((x + z + course * 5) % 14) + 14) % 14;
     if (y % 6 === 0 || seam === 0) return dark;
     return base(x, y, z);
   };
+  MAT_BY_FN.set(fn, 'ashlar');
+  return fn;
 }
 
 function makePlaster(hex) {
   const base = paint('plaster', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'plaster');
+  return fn;
 }
 
 function makeTimber(hex) {
   const base = paint('timber', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'timber');
+  return fn;
 }
 
 function makeTile(hex) {
   const base = paint('tile', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'tile');
+  return fn;
 }
 
 function makeMetal(hex) {
   const base = paint('metal', hex);
-  return (x, y, z) => base(x, y, z);
+  const fn = (x, y, z) => base(x, y, z);
+  MAT_BY_FN.set(fn, 'forged_metal');
+  return fn;
 }
 
 function makeGridMapper(g) {
@@ -880,6 +898,13 @@ function buildShellSpec(mapper, glassSpecs) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const resolveMat = (c, m) => (m === null || m === undefined || m === 1)
+    ? ((typeof c === 'function' ? MAT_BY_FN.get(c) : MAT_BY_COLOR.get(c)) ?? 'ashlar')
+    : m;
+  const rawBox = g.box.bind(g);
+  const rawSet = g.set.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
+  g.set = (x, y, z, c, m) => rawSet(x, y, z, c, resolveMat(c, m));
   const pal = {
     stoneWall: makeAshlar(0x746e66, 0x9c9488),
     plinth: makeAshlar(0x4b4844, 0x65615b),

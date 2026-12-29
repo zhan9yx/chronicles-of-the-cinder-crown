@@ -658,6 +658,39 @@ function measureOccupied(g) {
 
 function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const PAL_MAT = new Map([
+    [PAL.seawallDeep, 'ashlar'],
+    [PAL.seawallMid, 'ashlar'],
+    [PAL.coralBright, 'ashlar'],
+    [PAL.coralMid, 'ashlar'],
+    [PAL.coralPilaster, 'ashlar'],
+    [PAL.marbleLight, 'ashlar'],
+    [PAL.marbleDark, 'ashlar'],
+    [PAL.seaBlueDome, 'glaze'],
+    [PAL.verdigrisTile, 'glaze'],
+    [PAL.copperRib, 'brass'],
+    [PAL.mahoganyDark, 'timber'],
+    [PAL.mahoganyWarm, 'timber'],
+    [PAL.brassAged, 'brass'],
+    [PAL.brassBright, 'brass'],
+    [PAL.navyBanner, 'silk'],
+    [PAL.crimsonBanner, 'silk'],
+    [PAL.skyGlass, 'glass'],
+    [PAL.amberGlow, MAT_LAMP],
+    [PAL.hearthEmber, MAT_LAMP],
+    [PAINT_SEAWALL, 'ashlar'],
+    [PAINT_CORAL, 'ashlar'],
+    [PAINT_DOME, 'glaze'],
+    [seawallCourse, 'ashlar'],
+    [coralCourse, 'ashlar'],
+    [domeCourse, 'glaze'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) =>
+    _origBox(x0, y0, z0, x1, y1, z1, color, key ?? PAL_MAT.get(color) ?? 'ashlar');
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, color, key) =>
+    _origSet(x, y, z, color, key ?? PAL_MAT.get(color) ?? 'ashlar');
   const glassRaw = [];
   const clothRaw = [];
 

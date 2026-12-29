@@ -751,6 +751,26 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     lamp: () => 0xffd984,
   };
 
+  const palMatMap = new WeakMap([
+    [pal.mossStone, 'stone'],
+    [pal.boulderFoot, 'stone'],
+    [pal.barkLog, 'timber'],
+    [pal.honeyCedar, 'timber'],
+    [pal.rattan, 'timber'],
+    [pal.barkPlaster, 'plaster'],
+    [pal.floorTimber, 'timber'],
+    [pal.mossShingle, 'thatch'],
+    [pal.woodShingle, 'timber'],
+    [pal.brass, 'brass'],
+    [pal.hammockCloth, 'fabric'],
+    [pal.lamp, 'emissive_rune'],
+  ]);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
+    const resolvedMat = mat === 'emissive_lamp' ? 'emissive_rune' : (mat ?? palMatMap.get(colorOrFn) ?? 'timber');
+    return _origBox(x0, y0, z0, x1, y1, z1, colorOrFn, resolvedMat);
+  };
+
   const glassSpecs = [];
   buildCatfolkCanopyHouse(g, pal, glassSpecs);
 

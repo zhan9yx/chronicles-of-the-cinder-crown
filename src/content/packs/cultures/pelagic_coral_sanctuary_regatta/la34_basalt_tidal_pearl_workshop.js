@@ -1,6 +1,16 @@
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { MASTER, finish, grid, lockRoof, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+const _lockRoofWithMat = (targetGrid, opts) => {
+  const _roofG = new Proxy(targetGrid, {
+    get(t, p) {
+      if (p === 'box') return (x0, y0, z0, x1, y1, z1, c, k = 'tile') => t.box(x0, y0, z0, x1, y1, z1, c, k);
+      const v = t[p];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  return lockRoof(_roofG, opts);
+};
 
 export const entryId = 'c4_pi_bld_basalt_tidal_pearl_workshop';
 
@@ -146,17 +156,17 @@ function shiftHandleByGrade(handle, gradeMeters) {
 }
 
 function addPearlLantern(g, x, y, z, mat) {
-  g.box(x, y + 3, z, x, y + 6, z, mat.driftwoodDark);
-  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.shellTrim);
-  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.pearlGlow, 'emissive_lamp');
-  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.motherOfPearl);
+  g.box(x, y + 3, z, x, y + 6, z, mat.driftwoodDark, 'timber');
+  g.box(x - 2, y + 2, z - 2, x + 2, y + 3, z + 2, mat.shellTrim, 'glaze');
+  g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, mat.pearlGlow, 'emissive_rune');
+  g.box(x - 2, y - 2, z - 2, x + 2, y - 2, z + 2, mat.motherOfPearl, 'glaze');
 }
 
 function addShellCarvingDisplay(g, cx, y0, cz, mat) {
-  g.box(cx - 4, y0, cz - 3, cx + 4, y0 + 2, cz + 3, mat.driftwoodDark);
-  g.box(cx - 3, y0 + 2, cz - 2, cx + 3, y0 + 6, cz + 2, mat.motherOfPearl);
-  g.box(cx - 1, y0 + 6, cz - 1, cx + 1, y0 + 8, cz + 1, mat.pearlWhite);
-  g.box(cx + 3, y0 + 2, cz - 1, cx + 4, y0 + 5, cz + 1, mat.coralPink);
+  g.box(cx - 4, y0, cz - 3, cx + 4, y0 + 2, cz + 3, mat.driftwoodDark, 'timber');
+  g.box(cx - 3, y0 + 2, cz - 2, cx + 3, y0 + 6, cz + 2, mat.motherOfPearl, 'glaze');
+  g.box(cx - 1, y0 + 6, cz - 1, cx + 1, y0 + 8, cz + 1, mat.pearlWhite, 'glaze');
+  g.box(cx + 3, y0 + 2, cz - 1, cx + 4, y0 + 5, cz + 1, mat.coralPink, 'stone');
 }
 
 function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassPanes, local) {
@@ -171,16 +181,16 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
 
     g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
-    g.box(centerAlong - halfW - 2, y0 - 1, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 2, mat.basaltCap);
-    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.driftwoodDark);
-    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.driftwoodDark);
-    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 2, wallCoord + out * 2, mat.motherOfPearl);
+    g.box(centerAlong - halfW - 2, y0 - 1, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 2, mat.basaltCap, 'ashlar');
+    g.box(centerAlong - halfW - 1, y0, wallCoord, centerAlong - halfW, y1 + 1, wallCoord + out * 2, mat.driftwoodDark, 'timber');
+    g.box(centerAlong + halfW, y0, wallCoord, centerAlong + halfW + 1, y1 + 1, wallCoord + out * 2, mat.driftwoodDark, 'timber');
+    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 2, wallCoord + out * 2, mat.motherOfPearl, 'glaze');
 
     const barZ = wallCoord + out;
-    g.box(centerAlong - halfW + 2, y0 + 2, wallCoord - out * 2, centerAlong + halfW - 2, y1 - 2, wallCoord - out * 2, mat.pearlGlow, 'emissive_lamp');
-    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.motherOfPearl);
-    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.motherOfPearl);
-    g.box(centerAlong - 2, y0 + Math.floor(height * 0.5) - 2, barZ, centerAlong + 2, y0 + Math.floor(height * 0.5) + 2, barZ, mat.tealAccent);
+    g.box(centerAlong - halfW + 2, y0 + 2, wallCoord - out * 2, centerAlong + halfW - 2, y1 - 2, wallCoord - out * 2, mat.pearlGlow, 'emissive_rune');
+    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.motherOfPearl, 'glaze');
+    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.motherOfPearl, 'glaze');
+    g.box(centerAlong - 2, y0 + Math.floor(height * 0.5) - 2, barZ, centerAlong + 2, y0 + Math.floor(height * 0.5) + 2, barZ, mat.tealAccent, 'glaze');
 
     const gz = wallCoord - out;
     glassPanes.push({
@@ -197,16 +207,16 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
 
     g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
-    g.box(wallCoord - out, y0 - 1, centerAlong - halfW - 2, wallCoord + out * 2, y0, centerAlong + halfW + 2, mat.basaltCap);
-    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.driftwoodDark);
-    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.driftwoodDark);
-    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 2, y1 + 2, centerAlong + halfW + 2, mat.motherOfPearl);
+    g.box(wallCoord - out, y0 - 1, centerAlong - halfW - 2, wallCoord + out * 2, y0, centerAlong + halfW + 2, mat.basaltCap, 'ashlar');
+    g.box(wallCoord, y0, centerAlong - halfW - 1, wallCoord + out * 2, y1 + 1, centerAlong - halfW, mat.driftwoodDark, 'timber');
+    g.box(wallCoord, y0, centerAlong + halfW, wallCoord + out * 2, y1 + 1, centerAlong + halfW + 1, mat.driftwoodDark, 'timber');
+    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 2, y1 + 2, centerAlong + halfW + 2, mat.motherOfPearl, 'glaze');
 
     const barX = wallCoord + out;
-    g.box(wallCoord - out * 2, y0 + 2, centerAlong - halfW + 2, wallCoord - out * 2, y1 - 2, centerAlong + halfW - 2, mat.pearlGlow, 'emissive_lamp');
-    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.motherOfPearl);
-    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.motherOfPearl);
-    g.box(barX, y0 + Math.floor(height * 0.5) - 2, centerAlong - 2, barX, y0 + Math.floor(height * 0.5) + 2, centerAlong + 2, mat.tealAccent);
+    g.box(wallCoord - out * 2, y0 + 2, centerAlong - halfW + 2, wallCoord - out * 2, y1 - 2, centerAlong + halfW - 2, mat.pearlGlow, 'emissive_rune');
+    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.motherOfPearl, 'glaze');
+    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.motherOfPearl, 'glaze');
+    g.box(barX, y0 + Math.floor(height * 0.5) - 2, centerAlong - 2, barX, y0 + Math.floor(height * 0.5) + 2, centerAlong + 2, mat.tealAccent, 'glaze');
 
     const gx = wallCoord - out;
     glassPanes.push({
@@ -239,24 +249,28 @@ export function build(id = entryId, ctx = {}) {
     pearlGlow: shadeColorHex(0xffe9b3, 1.0),
   };
 
-  const stampFront = wallFrame(g, 'front', PLAN_D);
-  const stampRear = wallFrame(g, 'rear', PLAN_C);
-  const stampLeft = wallFrame(g, 'left', PLAN_A);
-  const stampRight = wallFrame(g, 'right', PLAN_B);
+  const _stampFrontRaw = wallFrame(g, 'front', PLAN_D);
+  const stampFront = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampFrontRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampRearRaw = wallFrame(g, 'rear', PLAN_C);
+  const stampRear = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampRearRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampLeftRaw = wallFrame(g, 'left', PLAN_A);
+  const stampLeft = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampLeftRaw(u0, v0, d0, u1, v1, d1, c, k);
+  const _stampRightRaw = wallFrame(g, 'right', PLAN_B);
+  const stampRight = (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => _stampRightRaw(u0, v0, d0, u1, v1, d1, c, k);
 
   // =========================================================================
   // 1. VOLCANIC BASALT REEF PLINTH, STEPS & DRY-MASONRY TIDAL PEARL TANKS (TO gy=0)
   // =========================================================================
-  g.box(PLAN_A - 7, 0, PLAN_C - 7, PLAN_B + 7, 6, PLAN_D + 7, mat.basaltBase);
-  g.box(PLAN_A - 5, 6, PLAN_C - 5, PLAN_B + 5, GRADE - 1, PLAN_D + 5, mat.basaltDark);
-  g.box(PLAN_A - 5, GRADE - 1, PLAN_C - 5, PLAN_B + 5, GRADE, PLAN_D + 5, mat.basaltCap);
-  g.box(PLAN_A + 2, FLOOR_1, PLAN_C + 2, PLAN_B - 2, FLOOR_1, PLAN_D - 2, mat.basaltWall);
+  g.box(PLAN_A - 7, 0, PLAN_C - 7, PLAN_B + 7, 6, PLAN_D + 7, mat.basaltBase, 'stone');
+  g.box(PLAN_A - 5, 6, PLAN_C - 5, PLAN_B + 5, GRADE - 1, PLAN_D + 5, mat.basaltDark, 'stone');
+  g.box(PLAN_A - 5, GRADE - 1, PLAN_C - 5, PLAN_B + 5, GRADE, PLAN_D + 5, mat.basaltCap, 'ashlar');
+  g.box(PLAN_A + 2, FLOOR_1, PLAN_C + 2, PLAN_B - 2, FLOOR_1, PLAN_D - 2, mat.basaltWall, 'ashlar');
 
   // Central basalt reef entry steps grounded solidly to gy=0.
   for (let step = 0; step < 5; step += 1) {
     const sy = Math.max(2, GRADE - step * 2 - 2);
-    g.box(PLAN_MID - 20, 0, PLAN_D + 5 + step * 2, PLAN_MID + 20, sy, PLAN_D + 6 + step * 2, mat.basaltBase);
-    g.box(PLAN_MID - 20, sy, PLAN_D + 5 + step * 2, PLAN_MID + 20, sy, PLAN_D + 6 + step * 2, mat.basaltCap);
+    g.box(PLAN_MID - 20, 0, PLAN_D + 5 + step * 2, PLAN_MID + 20, sy, PLAN_D + 6 + step * 2, mat.basaltBase, 'stone');
+    g.box(PLAN_MID - 20, sy, PLAN_D + 5 + step * 2, PLAN_MID + 20, sy, PLAN_D + 6 + step * 2, mat.basaltCap, 'ashlar');
   }
 
   // Twin Front Dry-Masonry Tidal Pearl-Cultivation Stone Tanks (`正面干砌潮汐养珠空石槽`, 100% solid to gy=0, ZERO water voxels!).
@@ -265,39 +279,39 @@ export function build(id = entryId, ctx = {}) {
     [PLAN_MID + 24, PLAN_B - 6, PLAN_B - 8, PLAN_MID + 26],
   ]) {
     // Solid basalt foundation & raised dry-masonry stone tank walls (`rimY = +8 * VS`).
-    g.box(tx0, 0, PLAN_D, tx1, GRADE + 8, PLAN_D + 16, mat.basaltBase);
-    g.box(tx0 - 1, GRADE + 7, PLAN_D, tx1 + 1, GRADE + 8, PLAN_D + 17, mat.basaltCap);
+    g.box(tx0, 0, PLAN_D, tx1, GRADE + 8, PLAN_D + 16, mat.basaltBase, 'stone');
+    g.box(tx0 - 1, GRADE + 7, PLAN_D, tx1 + 1, GRADE + 8, PLAN_D + 17, mat.basaltCap, 'ashlar');
     // Carve dry stone basin cavity down to `FLOOR_1 - 2` (`floorY = -2 * VS`), completely empty of water!
     g.clear(tx0 + 2, FLOOR_1 - 2, PLAN_D + 2, tx1 - 2, GRADE + 10, PLAN_D + 14);
     // Tidal stone inlet & outlet sluice notches.
     g.clear(inletX - 1, FLOOR_1 + 4, PLAN_D + 7, inletX + 1, FLOOR_1 + 7, PLAN_D + 9);
     g.clear(outletX - 1, FLOOR_1 + 1, PLAN_D + 14, outletX + 1, FLOOR_1 + 4, PLAN_D + 17);
     // Coral accents perched on outer stone tank rim corners.
-    g.box(tx0, GRADE + 9, PLAN_D + 14, tx0 + 2, GRADE + 12, PLAN_D + 16, mat.coralPink);
-    g.box(tx1 - 2, GRADE + 9, PLAN_D + 14, tx1, GRADE + 12, PLAN_D + 16, mat.coralOchre);
+    g.box(tx0, GRADE + 9, PLAN_D + 14, tx0 + 2, GRADE + 12, PLAN_D + 16, mat.coralPink, 'stone');
+    g.box(tx1 - 2, GRADE + 9, PLAN_D + 14, tx1, GRADE + 12, PLAN_D + 16, mat.coralOchre, 'stone');
   }
 
   // =========================================================================
   // 2. REAR ENCLOSED SHELL-CARVING MASTER WORKSHOP (z = PLAN_C .. PARTITION_Z)
   // =========================================================================
-  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, PLATE, PARTITION_Z, mat.basaltWall);
+  g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, PLATE, PARTITION_Z, mat.basaltWall, 'ashlar');
   g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 3, PARTITION_Z - 4);
   // Wide interior doorway connecting rear carving workshop to front tidal arcade.
   g.clear(PLAN_MID - 10, FLOOR_1 + 1, PARTITION_Z - 5, PLAN_MID + 10, FLOOR_1 + 32, PARTITION_Z + 2);
-  g.box(PLAN_MID - 12, FLOOR_1 + 1, PARTITION_Z - 2, PLAN_MID - 10, FLOOR_1 + 33, PARTITION_Z + 1, mat.driftwoodDark);
-  g.box(PLAN_MID + 10, FLOOR_1 + 1, PARTITION_Z - 2, PLAN_MID + 12, FLOOR_1 + 33, PARTITION_Z + 1, mat.driftwoodDark);
-  g.box(PLAN_MID - 13, FLOOR_1 + 32, PARTITION_Z - 2, PLAN_MID + 13, FLOOR_1 + 35, PARTITION_Z + 1, mat.driftwood);
+  g.box(PLAN_MID - 12, FLOOR_1 + 1, PARTITION_Z - 2, PLAN_MID - 10, FLOOR_1 + 33, PARTITION_Z + 1, mat.driftwoodDark, 'timber');
+  g.box(PLAN_MID + 10, FLOOR_1 + 1, PARTITION_Z - 2, PLAN_MID + 12, FLOOR_1 + 33, PARTITION_Z + 1, mat.driftwoodDark, 'timber');
+  g.box(PLAN_MID - 13, FLOOR_1 + 32, PARTITION_Z - 2, PLAN_MID + 13, FLOOR_1 + 35, PARTITION_Z + 1, mat.driftwood, 'timber');
 
   // Basalt stringcourses, coral frieze & rear stepped piers grounded to gy=0.
-  g.box(PLAN_A - 2, 46, PLAN_C - 2, PLAN_B + 2, 48, PARTITION_Z + 1, mat.basaltCap);
+  g.box(PLAN_A - 2, 46, PLAN_C - 2, PLAN_B + 2, 48, PARTITION_Z + 1, mat.basaltCap, 'ashlar');
   g.clear(PLAN_A + 4, 46, PLAN_C + 4, PLAN_B - 4, 48, PARTITION_Z - 4);
-  g.box(PLAN_A - 2, 62, PLAN_C - 2, PLAN_B + 2, 64, PARTITION_Z + 1, mat.driftwoodDark);
+  g.box(PLAN_A - 2, 62, PLAN_C - 2, PLAN_B + 2, 64, PARTITION_Z + 1, mat.driftwoodDark, 'timber');
   g.clear(PLAN_A + 4, 62, PLAN_C + 4, PLAN_B - 4, 64, PARTITION_Z - 4);
   g.clear(PLAN_MID - 12, FLOOR_1 + 1, PARTITION_Z - 5, PLAN_MID + 12, FLOOR_1 + 38, PARTITION_Z + 2);
   g.clear(PLAN_MID - 16, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 16, FLOOR_1 + 38, PLAN_D + 5);
   for (const bx of [PLAN_A + 14, PLAN_A + 46, PLAN_MID - 16, PLAN_MID + 16, PLAN_B - 46, PLAN_B - 14]) {
     steppedPier(stampRear, { center: bx, base: 0, spring: 46, half: 3, stone: mat.basaltDark, trim: mat.basaltCap });
-    g.box(bx - 2, 47, PLAN_C - 3, bx + 2, PLATE, PLAN_C, mat.driftwoodDark);
+    g.box(bx - 2, 47, PLAN_C - 3, bx + 2, PLATE, PLAN_C, mat.driftwoodDark, 'timber');
   }
 
   // =========================================================================
@@ -305,22 +319,22 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   const frontPostsX = [PLAN_A + 2, PLAN_A + 26, PLAN_A + 50, PLAN_MID - 20, PLAN_MID + 20, PLAN_B - 50, PLAN_B - 26, PLAN_B - 2];
   for (const px of frontPostsX) {
-    g.box(px - 4, 0, PLAN_D - 4, px + 4, GRADE + 12, PLAN_D + 4, mat.basaltBase);
-    g.box(px - 5, GRADE + 12, PLAN_D - 5, px + 5, GRADE + 14, PLAN_D + 5, mat.basaltCap);
-    g.box(px - 2, GRADE + 14, PLAN_D - 2, px + 2, PLATE, PLAN_D + 2, mat.basaltDark);
-    g.box(px - 3, GRADE + 28, PLAN_D - 3, px + 3, GRADE + 30, PLAN_D + 3, mat.driftwood);
-    g.box(px - 3, PLATE - 18, PLAN_D - 3, px + 3, PLATE - 15, PLAN_D + 4, mat.driftwood);
-    g.box(px - 3, PLATE - 8, PLAN_D - 3, px + 3, PLATE, PLAN_D + 3, mat.driftwoodDark);
+    g.box(px - 4, 0, PLAN_D - 4, px + 4, GRADE + 12, PLAN_D + 4, mat.basaltBase, 'stone');
+    g.box(px - 5, GRADE + 12, PLAN_D - 5, px + 5, GRADE + 14, PLAN_D + 5, mat.basaltCap, 'ashlar');
+    g.box(px - 2, GRADE + 14, PLAN_D - 2, px + 2, PLATE, PLAN_D + 2, mat.basaltDark, 'stone');
+    g.box(px - 3, GRADE + 28, PLAN_D - 3, px + 3, GRADE + 30, PLAN_D + 3, mat.driftwood, 'timber');
+    g.box(px - 3, PLATE - 18, PLAN_D - 3, px + 3, PLATE - 15, PLAN_D + 4, mat.driftwood, 'timber');
+    g.box(px - 3, PLATE - 8, PLAN_D - 3, px + 3, PLATE, PLAN_D + 3, mat.driftwoodDark, 'timber');
   }
 
   // Side basalt arcade columns & rear stepped piers (100% solid to gy=0).
   for (const sx of [PLAN_A + 2, PLAN_B - 2]) {
     for (const sz of [PARTITION_Z, 104]) {
-      g.box(sx - 4, 0, sz - 4, sx + 4, GRADE + 12, sz + 4, mat.basaltBase);
-      g.box(sx - 5, GRADE + 12, sz - 5, sx + 5, GRADE + 14, sz + 5, mat.basaltCap);
-      g.box(sx - 2, GRADE + 14, sz - 2, sx + 2, PLATE, sz + 2, mat.basaltDark);
-      g.box(sx - 3, GRADE + 28, sz - 3, sx + 3, GRADE + 30, sz + 3, mat.driftwood);
-      g.box(sx - 3, PLATE - 8, sz - 3, sx + 3, PLATE, sz + 3, mat.driftwoodDark);
+      g.box(sx - 4, 0, sz - 4, sx + 4, GRADE + 12, sz + 4, mat.basaltBase, 'stone');
+      g.box(sx - 5, GRADE + 12, sz - 5, sx + 5, GRADE + 14, sz + 5, mat.basaltCap, 'ashlar');
+      g.box(sx - 2, GRADE + 14, sz - 2, sx + 2, PLATE, sz + 2, mat.basaltDark, 'stone');
+      g.box(sx - 3, GRADE + 28, sz - 3, sx + 3, GRADE + 30, sz + 3, mat.driftwood, 'timber');
+      g.box(sx - 3, PLATE - 8, sz - 3, sx + 3, PLATE, sz + 3, mat.driftwoodDark, 'timber');
     }
   }
   for (const bz of [PLAN_C + 12, PLAN_C + 26]) {
@@ -329,15 +343,15 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Heavy driftwood ring-beam & projecting coastal rafter-tail brackets around all 4 eaves.
-  g.box(PLAN_A - 3, PLATE - 6, PLAN_C - 3, PLAN_B + 3, PLATE, PLAN_D + 3, mat.driftwoodDark);
+  g.box(PLAN_A - 3, PLATE - 6, PLAN_C - 3, PLAN_B + 3, PLATE, PLAN_D + 3, mat.driftwoodDark, 'timber');
   g.clear(PLAN_A + 3, PLATE - 6, PLAN_C + 3, PLAN_B - 3, PLATE, PLAN_D - 3);
   for (let cx = PLAN_A + 6; cx <= PLAN_B - 6; cx += 10) {
-    g.box(cx - 1, PLATE - 9, PLAN_D + 1, cx + 1, PLATE - 6, PLAN_D + 5, mat.driftwood);
-    g.box(cx - 1, PLATE - 9, PLAN_C - 5, cx + 1, PLATE - 6, PLAN_C - 1, mat.driftwood);
+    g.box(cx - 1, PLATE - 9, PLAN_D + 1, cx + 1, PLATE - 6, PLAN_D + 5, mat.driftwood, 'timber');
+    g.box(cx - 1, PLATE - 9, PLAN_C - 5, cx + 1, PLATE - 6, PLAN_C - 1, mat.driftwood, 'timber');
   }
   for (let cz = PLAN_C + 6; cz <= PLAN_D - 6; cz += 10) {
-    g.box(PLAN_A - 5, PLATE - 9, cz - 1, PLAN_A - 1, PLATE - 6, cz + 1, mat.driftwood);
-    g.box(PLAN_B + 1, PLATE - 9, cz - 1, PLAN_B + 5, PLATE - 6, cz + 1, mat.driftwood);
+    g.box(PLAN_A - 5, PLATE - 9, cz - 1, PLAN_A - 1, PLATE - 6, cz + 1, mat.driftwood, 'timber');
+    g.box(PLAN_B + 1, PLATE - 9, cz - 1, PLAN_B + 5, PLATE - 6, cz + 1, mat.driftwood, 'timber');
   }
 
   // Volcanic basalt & coral-keyed arcade arches across Front, Left & Right open bays.
@@ -355,9 +369,9 @@ export function build(id = entryId, ctx = {}) {
   }
   // Overhead driftwood transom rail & hanging mother-of-pearl wind-chime shells.
   for (const [x0, x1] of [[PLAN_A + 4, PLAN_MID - 22], [PLAN_MID + 22, PLAN_B - 4]]) {
-    g.box(x0, PLATE - 21, PLAN_D - 1, x1, PLATE - 18, PLAN_D + 3, mat.driftwoodDark);
+    g.box(x0, PLATE - 21, PLAN_D - 1, x1, PLATE - 18, PLAN_D + 3, mat.driftwoodDark, 'timber');
     for (let sx = x0 + 6; sx <= x1 - 6; sx += 8) {
-      g.box(sx - 1, PLATE - 27, PLAN_D + 1, sx + 1, PLATE - 21, PLAN_D + 2, mat.motherOfPearl);
+      g.box(sx - 1, PLATE - 27, PLAN_D + 1, sx + 1, PLATE - 21, PLAN_D + 2, mat.motherOfPearl, 'glaze');
     }
   }
   for (const cz of [91, 117]) {
@@ -385,32 +399,32 @@ export function build(id = entryId, ctx = {}) {
 
   // Dual-side & front shell-carving display counters (`贝雕展台`, 100% solid stone bases down to gy=0).
   for (const [x0, x1] of [[PLAN_A + 8, PLAN_MID - 24], [PLAN_MID + 24, PLAN_B - 8]]) {
-    g.box(x0, 0, PLAN_D - 8, x1, GRADE + 12, PLAN_D - 1, mat.basaltDark);
-    g.box(x0 - 1, GRADE + 12, PLAN_D - 9, x1 + 1, GRADE + 14, PLAN_D, mat.driftwood);
+    g.box(x0, 0, PLAN_D - 8, x1, GRADE + 12, PLAN_D - 1, mat.basaltDark, 'stone');
+    g.box(x0 - 1, GRADE + 12, PLAN_D - 9, x1 + 1, GRADE + 14, PLAN_D, mat.driftwood, 'timber');
     addShellCarvingDisplay(g, x0 + 10, GRADE + 15, PLAN_D - 4, mat);
     addShellCarvingDisplay(g, x1 - 10, GRADE + 15, PLAN_D - 4, mat);
   }
   for (const [sideX, outSign] of [[PLAN_A, -1], [PLAN_B, 1]]) {
     const x0 = Math.min(sideX - outSign * 6, sideX + outSign * 4);
     const x1 = Math.max(sideX - outSign * 6, sideX + outSign * 4);
-    g.box(x0, 0, PARTITION_Z + 6, x1, GRADE + 12, PLAN_D - 8, mat.basaltDark);
-    g.box(x0 - 1, GRADE + 12, PARTITION_Z + 5, x1 + 1, GRADE + 14, PLAN_D - 7, mat.driftwood);
+    g.box(x0, 0, PARTITION_Z + 6, x1, GRADE + 12, PLAN_D - 8, mat.basaltDark, 'stone');
+    g.box(x0 - 1, GRADE + 12, PARTITION_Z + 5, x1 + 1, GRADE + 14, PLAN_D - 7, mat.driftwood, 'timber');
     addShellCarvingDisplay(g, sideX, GRADE + 15, PARTITION_Z + 16, mat);
     addShellCarvingDisplay(g, sideX, GRADE + 15, PLAN_D - 18, mat);
-    g.box(Math.min(sideX - outSign, sideX + outSign * 3), PLATE - 21, PARTITION_Z + 4, Math.max(sideX - outSign, sideX + outSign * 3), PLATE - 18, PLAN_D - 4, mat.driftwoodDark);
+    g.box(Math.min(sideX - outSign, sideX + outSign * 3), PLATE - 21, PARTITION_Z + 4, Math.max(sideX - outSign, sideX + outSign * 3), PLATE - 18, PLAN_D - 4, mat.driftwoodDark, 'timber');
   }
 
   // =========================================================================
   // 4. WALKABLE INTERIOR: SHELL-CARVING BENCH, PEARL SORTING RACKS & PEARL LANTERNS
   // =========================================================================
-  g.box(PLAN_A + 10, FLOOR_1 + 1, PLAN_C + 8, PLAN_A + 38, FLOOR_1 + 12, PLAN_C + 18, mat.driftwoodDark);
-  g.box(PLAN_A + 9, FLOOR_1 + 12, PLAN_C + 7, PLAN_A + 39, FLOOR_1 + 13, PLAN_C + 19, mat.driftwood);
+  g.box(PLAN_A + 10, FLOOR_1 + 1, PLAN_C + 8, PLAN_A + 38, FLOOR_1 + 12, PLAN_C + 18, mat.driftwoodDark, 'timber');
+  g.box(PLAN_A + 9, FLOOR_1 + 12, PLAN_C + 7, PLAN_A + 39, FLOOR_1 + 13, PLAN_C + 19, mat.driftwood, 'timber');
   addShellCarvingDisplay(g, PLAN_A + 22, FLOOR_1 + 14, PLAN_C + 13, mat);
-  g.box(PLAN_B - 38, FLOOR_1 + 1, PLAN_C + 8, PLAN_B - 10, FLOOR_1 + 24, PLAN_C + 16, mat.driftwoodDark);
-  g.box(PLAN_B - 36, FLOOR_1 + 8, PLAN_C + 9, PLAN_B - 12, FLOOR_1 + 12, PLAN_C + 16, mat.motherOfPearl);
-  g.box(PLAN_B - 36, FLOOR_1 + 16, PLAN_C + 9, PLAN_B - 12, FLOOR_1 + 20, PLAN_C + 16, mat.coralPink);
+  g.box(PLAN_B - 38, FLOOR_1 + 1, PLAN_C + 8, PLAN_B - 10, FLOOR_1 + 24, PLAN_C + 16, mat.driftwoodDark, 'timber');
+  g.box(PLAN_B - 36, FLOOR_1 + 8, PLAN_C + 9, PLAN_B - 12, FLOOR_1 + 12, PLAN_C + 16, mat.motherOfPearl, 'glaze');
+  g.box(PLAN_B - 36, FLOOR_1 + 16, PLAN_C + 9, PLAN_B - 12, FLOOR_1 + 20, PLAN_C + 16, mat.coralPink, 'stone');
   for (const bx of [PLAN_A + 26, PLAN_MID - 20, PLAN_MID + 20, PLAN_B - 26]) {
-    g.box(bx - 2, PLATE - 5, PLAN_C + 4, bx + 2, PLATE - 2, PLAN_D - 2, mat.driftwood);
+    g.box(bx - 2, PLATE - 5, PLAN_C + 4, bx + 2, PLATE - 2, PLAN_D - 2, mat.driftwood, 'timber');
   }
 
   // Mother-of-Pearl Hanging Lanterns (`珍珠母贝提灯`, `emissive_lamp`).
@@ -426,7 +440,7 @@ export function build(id = entryId, ctx = {}) {
   // =========================================================================
   // 5. SHELL-SCALE UPSWEPT ROOF, CORAL-REEF RIDGE CREST & SKYLIGHT CUPOLA
   // =========================================================================
-  lockRoof(g, {
+  _lockRoofWithMat(g, {
     x0: PLAN_A,
     x1: PLAN_B,
     z0: PLAN_C,
@@ -441,19 +455,19 @@ export function build(id = entryId, ctx = {}) {
     over: 7,
   });
   // Pearl-trimmed eaves border & branching coral-reef stone ridge crest (`珊瑚礁石饰脊`).
-  g.box(PLAN_A - 7, PLATE + 1, PLAN_D + 4, PLAN_B + 7, PLATE + 3, PLAN_D + 7, mat.motherOfPearl);
-  g.box(PLAN_A - 7, PLATE + 1, PLAN_C - 7, PLAN_B + 7, PLATE + 3, PLAN_C - 4, mat.motherOfPearl);
-  g.box(PLAN_A - 7, PLATE + 31, 85, PLAN_B + 7, PLATE + 35, 87, mat.coralPink);
+  g.box(PLAN_A - 7, PLATE + 1, PLAN_D + 4, PLAN_B + 7, PLATE + 3, PLAN_D + 7, mat.motherOfPearl, 'glaze');
+  g.box(PLAN_A - 7, PLATE + 1, PLAN_C - 7, PLAN_B + 7, PLATE + 3, PLAN_C - 4, mat.motherOfPearl, 'glaze');
+  g.box(PLAN_A - 7, PLATE + 31, 85, PLAN_B + 7, PLATE + 35, 87, mat.coralPink, 'stone');
   for (let rx = PLAN_A; rx <= PLAN_B; rx += 12) {
-    g.box(rx - 1, PLATE + 35, 85, rx + 1, PLATE + 40, 87, (rx % 24 === 0) ? mat.coralPink : mat.coralOchre);
+    g.box(rx - 1, PLATE + 35, 85, rx + 1, PLATE + 40, 87, (rx % 24 === 0) ? mat.coralPink : mat.coralOchre, 'stone');
   }
 
   // Coastal gable trusses & pearl finial spires on Left & Right gables.
   for (const gx of [PLAN_A - 1, PLAN_B + 1]) {
-    g.box(gx, PLATE, 85, gx, PLATE + 31, 87, mat.driftwoodDark);
-    g.box(gx, PLATE + 11, 66, gx, PLATE + 13, 106, mat.driftwood);
-    g.box(gx, PLATE + 21, 75, gx, PLATE + 23, 97, mat.driftwood);
-    g.box(gx - 1, PLATE + 35, 85, gx + 1, PLATE + 42, 87, mat.pearlWhite);
+    g.box(gx, PLATE, 85, gx, PLATE + 31, 87, mat.driftwoodDark, 'timber');
+    g.box(gx, PLATE + 11, 66, gx, PLATE + 13, 106, mat.driftwood, 'timber');
+    g.box(gx, PLATE + 21, 75, gx, PLATE + 23, 97, mat.driftwood, 'timber');
+    g.box(gx - 1, PLATE + 35, 85, gx + 1, PLATE + 42, 87, mat.pearlWhite, 'glaze');
   }
 
   // Central Driftwood Coastal Skylight Cupola straddling the ridge (adds 6 clerestory glassPanes).
@@ -463,13 +477,13 @@ export function build(id = entryId, ctx = {}) {
   const cupZ1 = 96;
   const cupBase = PLATE + 22;
   const cupPlate = PLATE + 44;
-  g.box(cupX0, cupBase, cupZ0, cupX1, cupPlate, cupZ1, mat.driftwood);
+  g.box(cupX0, cupBase, cupZ0, cupX1, cupPlate, cupZ1, mat.driftwood, 'timber');
   g.clear(cupX0 + 3, cupBase + 2, cupZ0 + 3, cupX1 - 3, cupPlate - 2, cupZ1 - 3);
   for (const cx of [cupX0, PLAN_MID - 10, PLAN_MID + 10, cupX1]) {
-    g.box(cx - 1, cupBase, cupZ0 - 1, cx + 1, cupPlate, cupZ0 + 1, mat.driftwoodDark);
-    g.box(cx - 1, cupBase, cupZ1 - 1, cx + 1, cupPlate, cupZ1 + 1, mat.driftwoodDark);
+    g.box(cx - 1, cupBase, cupZ0 - 1, cx + 1, cupPlate, cupZ0 + 1, mat.driftwoodDark, 'timber');
+    g.box(cx - 1, cupBase, cupZ1 - 1, cx + 1, cupPlate, cupZ1 + 1, mat.driftwoodDark, 'timber');
   }
-  lockRoof(g, {
+  _lockRoofWithMat(g, {
     x0: cupX0,
     x1: cupX1,
     z0: cupZ0,
@@ -484,8 +498,8 @@ export function build(id = entryId, ctx = {}) {
     over: 4,
   });
   // Carved pearl-orb finial crowning the cupola peak.
-  g.box(PLAN_MID - 1, cupPlate + 12, 85, PLAN_MID + 1, cupPlate + 18, 87, mat.coralOchre);
-  g.box(PLAN_MID - 2, cupPlate + 18, 84, PLAN_MID + 2, cupPlate + 22, 88, mat.pearlWhite);
+  g.box(PLAN_MID - 1, cupPlate + 12, 85, PLAN_MID + 1, cupPlate + 18, 87, mat.coralOchre, 'stone');
+  g.box(PLAN_MID - 2, cupPlate + 18, 84, PLAN_MID + 2, cupPlate + 22, 88, mat.pearlWhite, 'glaze');
 
   // =========================================================================
   // 6. COMPUTE OCCUPIED CENTER & CARVE 18 SHELL-LATTICE WINDOWS + 14 CLOTH AWNINGS/FLAGS

@@ -375,6 +375,53 @@ function __arch46OrigBuild(ctx = {}) {
     bronze: 0xc49442,
   };
 
+  const _semMatMap = new Map([
+    [P.plinthDark, 'stone'],
+    [P.wallStone, 'ashlar'],
+    [P.stoneQuoin, 'ashlar'],
+    [P.stoneCap, 'ashlar'],
+    [P.mortarJoint, 'stone'],
+    [P.cobbleYard, 'ashlar'],
+    [P.plasterWarm, 'plaster'],
+    [P.timberDark, 'timber'],
+    [P.timberDarkFlat, 'timber'],
+    [P.timberMid, 'timber'],
+    [P.timberMidFlat, 'timber'],
+    [P.timberLight, 'timber'],
+    [P.timberLightFlat, 'timber'],
+    [P.floorPlank, 'timber'],
+    [P.shinglePrimary, 'tile'],
+    [P.shingleAlt, 'tile'],
+    [P.shingleCap, 'tile'],
+    [P.terracottaFlat, 'tile'],
+    [P.shutterOlive, 'timber'],
+    [P.shutterDark, 'timber'],
+    [P.wheatGold, 'thatch'],
+    [P.wheatBright, 'thatch'],
+    [P.sackLinen, 'fabric'],
+    [P.sackRope, 'fabric'],
+    [P.sailCanvas, 'fabric'],
+    [P.sailTrim, 'fabric'],
+    [P.windowGlow, 'emissive_rune'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.millstoneGrey, 'stone'],
+    [P.iron, 'iron'],
+    [P.bronze, 'brass'],
+  ]);
+  const _resolveMat = (col, m) => (
+    m !== undefined && m !== null && m !== 1 && m !== 'matte_voxel' && m !== 'unknown_solid' && m !== 'matte'
+      ? m
+      : (_semMatMap.get(col) ?? 'ashlar')
+  );
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  const _origEllipsoid = typeof g.ellipsoid === 'function' ? g.ellipsoid.bind(g) : null;
+  g.set = (x, y, z, col, m) => _origSet(x, y, z, col, _resolveMat(col, m));
+  g.box = (x0, y0, z0, x1, y1, z1, col, m) => _origBox(x0, y0, z0, x1, y1, z1, col, _resolveMat(col, m));
+  if (_origEllipsoid) {
+    g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, m) => _origEllipsoid(cx, cy, cz, rx, ry, rz, col, _resolveMat(col, m));
+  }
+
   const glassSpecs = [];
   const clothSpecs = [];
 

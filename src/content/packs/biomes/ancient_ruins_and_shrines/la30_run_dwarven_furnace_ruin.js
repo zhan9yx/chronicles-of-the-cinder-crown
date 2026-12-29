@@ -250,6 +250,27 @@ const SURF = Object.freeze({
   mossGreen: paint('fur', PAL.mossGreen),
 });
 
+const LA30_MAT_MAP = new Map([
+  [SURF.basaltA, 'ashlar'],
+  [SURF.basaltB, 'ashlar'],
+  [SURF.basaltDeep, 'stone'],
+  [SURF.basaltTrim, 'ashlar'],
+  [SURF.rubbleStone, 'stone'],
+  [SURF.bronzeRust, 'brass'],
+  [SURF.verdigris, 'brass'],
+  [SURF.ironRusted, 'iron'],
+  [SURF.ironDark, 'iron'],
+  [SURF.slagViolet, 'stone'],
+  [SURF.slagBright, 'stone'],
+  [SURF.mossGreen, 'foliage'],
+  [PAL.emberGlow, 'emissive_rune'],
+  [PAL.sconceAmber, 'emissive_rune'],
+]);
+
+function inferLa30Mat(col) {
+  return LA30_MAT_MAP.get(col) ?? 'stone';
+}
+
 function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
@@ -258,10 +279,12 @@ function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
   const za = Math.max(0, Math.min(z0, z1));
   const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
   const isFn = typeof col === 'function';
+  const rawMat = mat ?? inferLa30Mat(col);
+  const resolvedMat = rawMat === 'emissive_lamp' ? 'emissive_rune' : rawMat;
   for (let y = ya; y <= yb; y += 1) {
     for (let z = za; z <= zb; z += 1) {
       for (let x = xa; x <= xb; x += 1) {
-        g.set(x, y, z, isFn ? col(x, y, z) : col, mat);
+        g.set(x, y, z, isFn ? col(x, y, z) : col, resolvedMat);
       }
     }
   }
@@ -329,7 +352,7 @@ function buildFoundationRubbleAndQuenchTrough(g) {
   for (let y = 0; y <= GRADE; y += 1) {
     for (let z = C - 10; z <= D + 14; z += 1) {
       for (let x = A - 10; x <= B + 10; x += 1) {
-        g.set(x, y, z, y < GRADE - 4 ? SURF.basaltDeep(x, y, z) : basaltTone(x, y, z));
+        g.set(x, y, z, y < GRADE - 4 ? SURF.basaltDeep(x, y, z) : basaltTone(x, y, z), y < GRADE - 4 ? 'stone' : 'ashlar');
       }
     }
   }
@@ -339,10 +362,20 @@ function buildFoundationRubbleAndQuenchTrough(g) {
       for (let x = A - 4; x <= B + 4; x += 1) {
         const tile = (Math.floor(x / 7) + Math.floor(z / 7)) % 5;
         let col = basaltTone(x, y, z);
+        let mat = 'ashlar';
         if (y === FLOOR1_Y) {
-          col = tile === 0 ? SURF.basaltTrim(x, FLOOR1_Y, z) : tile === 4 ? SURF.mossGreen(x, FLOOR1_Y, z) : SURF.basaltB(x, FLOOR1_Y, z);
+          if (tile === 0) {
+            col = SURF.basaltTrim(x, FLOOR1_Y, z);
+            mat = 'ashlar';
+          } else if (tile === 4) {
+            col = SURF.mossGreen(x, FLOOR1_Y, z);
+            mat = 'foliage';
+          } else {
+            col = SURF.basaltB(x, FLOOR1_Y, z);
+            mat = 'stone';
+          }
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, mat);
       }
     }
   }
@@ -379,18 +412,20 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
       const frontCap = x > 144 ? PLATE_Y - 12 + ((x * 7) % 7) : PLATE_Y - ((x * 3) % 5);
       const rearCap = PLATE_Y - ((x * 5) % 4);
       const col = isBand ? SURF.basaltTrim : basaltTone;
+      const mat = isBand ? 'ashlar' : 'stone';
       for (let t = 0; t < 6; t += 1) {
-        if (y <= rearCap) g.set(x, y, C + t, col);
-        if (y <= frontCap) g.set(x, y, D - t, col);
+        if (y <= rearCap) g.set(x, y, C + t, col, mat);
+        if (y <= frontCap) g.set(x, y, D - t, col, mat);
       }
     }
     for (let z = C; z <= D; z += 1) {
       const westCap = PLATE_Y - ((z * 3) % 5);
       const eastCap = z > 96 ? PLATE_Y - 16 + ((z * 5) % 7) : PLATE_Y - 4 - ((z * 3) % 5);
       const col = isBand ? SURF.basaltTrim : basaltTone;
+      const mat = isBand ? 'ashlar' : 'stone';
       for (let t = 0; t < 6; t += 1) {
-        if (y <= westCap) g.set(A + t, y, z, col);
-        if (y <= eastCap) g.set(B - t, y, z, col);
+        if (y <= westCap) g.set(A + t, y, z, col, mat);
+        if (y <= eastCap) g.set(B - t, y, z, col, mat);
       }
     }
   }
@@ -447,10 +482,11 @@ function buildRuinedDwarvenWallsAndDucts(g, glassRaw, clothRaw) {
   }
 
   // Stepped Basalt Corner Buttress Piers on all 4 Elevations
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapStamp = (fn) => (u0, v0, d0, u1, v1, d1, col, mat) => fn(u0, v0, d0, u1, v1, d1, col, mat ?? inferLa30Mat(col));
+  const frontStamp = wrapStamp(wallFrame(g, 'front', D));
+  const rearStamp = wrapStamp(wallFrame(g, 'rear', C));
+  const leftStamp = wrapStamp(wallFrame(g, 'left', A));
+  const rightStamp = wrapStamp(wallFrame(g, 'right', B));
   for (const px of [A + 5, 76, 140, B - 5]) {
     steppedPier(frontStamp, { center: px, base: GRADE, spring: CATWALK_Y + 14, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
     steppedPier(rearStamp, { center: px, base: GRADE, spring: CATWALK_Y + 18, half: 5, stone: SURF.basaltA, trim: SURF.basaltTrim });
