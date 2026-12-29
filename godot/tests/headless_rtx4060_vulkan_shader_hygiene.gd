@@ -255,6 +255,23 @@ func _phase_d_dusk_exposure_not_crushed() -> void:
 		_check(hor_col.r > hor_col.b + 0.15, "%s sky horizon stays warm golden (r > b + 0.15)" % lbl, "r=%.3f b=%.3f" % [hor_col.r, hor_col.b])
 		_check(float(metrics_d.get("daylight_factor", 0.0)) >= 0.40, "%s daylight_factor >= 0.40" % lbl, "got=%.3f" % float(metrics_d.get("daylight_factor", 0.0)))
 
+	# Overcast & rain at 18.08h MUST NOT jump brighter than midday overcast/rain while keeping ambient readable
+	var f_ov_noon: Dictionary = SeedLightingFrame.resolve_lighting_frame(13.5, {"weather_id": "overcast", "cloud_cover": 0.78}, "High", {})
+	var f_ov_dusk: Dictionary = SeedLightingFrame.resolve_lighting_frame(18.08, {"weather_id": "overcast", "cloud_cover": 0.78}, "High", {})
+	var ov_noon_sun: float = float((f_ov_noon.get("sun", {}) as Dictionary).get("energy", 99.0))
+	var ov_dusk_sun: float = float((f_ov_dusk.get("sun", {}) as Dictionary).get("energy", 99.0))
+	var ov_dusk_amb: float = float((f_ov_dusk.get("ambient", {}) as Dictionary).get("energy", 0.0))
+	_check(ov_dusk_sun <= ov_noon_sun + 0.001, "Overcast at 18:05h never jumps brighter than midday overcast", "dusk=%.3f noon=%.3f" % [ov_dusk_sun, ov_noon_sun])
+	_check(ov_dusk_amb >= 0.28, "Overcast at 18:05h keeps ambient gently readable (>= 0.28)", "got=%.3f" % ov_dusk_amb)
+
+	var f_rain_noon: Dictionary = SeedLightingFrame.resolve_lighting_frame(14.5, {"weather_id": "rain", "cloud_cover": 0.90, "rain_intensity": 0.80}, "High", {})
+	var f_rain_dusk: Dictionary = SeedLightingFrame.resolve_lighting_frame(18.08, {"weather_id": "rain", "cloud_cover": 0.90, "rain_intensity": 0.80}, "High", {})
+	var rain_noon_sun: float = float((f_rain_noon.get("sun", {}) as Dictionary).get("energy", 99.0))
+	var rain_dusk_sun: float = float((f_rain_dusk.get("sun", {}) as Dictionary).get("energy", 99.0))
+	var rain_dusk_amb: float = float((f_rain_dusk.get("ambient", {}) as Dictionary).get("energy", 0.0))
+	_check(rain_dusk_sun <= rain_noon_sun + 0.001, "Rain at 18:05h never jumps brighter than midday rain", "dusk=%.3f noon=%.3f" % [rain_dusk_sun, rain_noon_sun])
+	_check(rain_dusk_amb >= 0.28, "Rain at 18:05h keeps ambient gently readable (>= 0.28)", "got=%.3f" % rain_dusk_amb)
+
 	# Control check: 22.5h night MUST remain genuinely nocturnal
 	var f_night: Dictionary = SeedLightingFrame.resolve_lighting_frame(22.5, {"weather_id": "clear", "cloud_cover": 0.15}, "High", {})
 	var night_metrics: Dictionary = f_night.get("metrics", {}) as Dictionary

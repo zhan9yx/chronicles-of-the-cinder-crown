@@ -1941,7 +1941,11 @@ static func resolve_all_conditions_frame(
 	else:
 		solar_elev_rad = compute_solar_elevation_rad_from_hour(tod_h)
 
-	var is_explicit_dusk_preset: bool = has_explicit_preset and (preset_id in ["dusk", "sundown_golden"] or condition_id == "dusk")
+	var is_overcast_or_rain: bool = (
+		condition_id in ["overcast", "rain"]
+		or preset_id in ["overcast", "rain", "overcast_rain"]
+	)
+	var is_explicit_dusk_preset: bool = has_explicit_preset and not is_overcast_or_rain and (preset_id in ["dusk", "sundown_golden"] or condition_id == "dusk")
 	var is_golden_dusk_hour: bool = (
 		not use_preset_hour
 		and tod_h >= 17.0
@@ -2090,13 +2094,21 @@ static func resolve_all_conditions_frame(
 		var is_wet_night_preset: bool = (preset_id == "wet_night") or (is_night and (weather_id in ["rain", "storm"] or rain_intensity >= 0.25))
 		var is_golden_dusk_protected: bool = (
 			not is_night
+			and not is_overcast_or_rain
 			and (
 				is_explicit_dusk_preset
 				or is_golden_dusk_hour
 				or preset_id in ["dusk", "sundown_golden"]
 			)
 		)
-		if is_night or (sun_height < 0.17 and not has_explicit_preset and not is_golden_dusk_protected):
+		var is_overcast_dusk_hour: bool = (
+			not is_night
+			and is_overcast_or_rain
+			and not use_preset_hour
+			and tod_h >= 17.0
+			and tod_h <= 18.5
+		)
+		if is_night or (sun_height < 0.17 and not has_explicit_preset and not is_golden_dusk_protected and not is_overcast_dusk_hour):
 			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
 			if is_night and condition_id == "night" and (use_preset_hour or preset_id == "wet_night"):
 				twilight = 0.0
@@ -2123,6 +2135,13 @@ static func resolve_all_conditions_frame(
 			vf_anisotropy = lerpf(0.56 if is_wet_night_preset else 0.50, vf_anisotropy, twilight)
 			god_ray_energy = lerpf(0.32 if is_wet_night_preset else 0.38, god_ray_energy, twilight)
 			lantern_lift = lerpf(night_lantern_lift, lantern_lift, twilight)
+		elif is_overcast_dusk_hour:
+			# Keep overcast/rain at 17:00..18:30 gently readable without ever boosting sun_energy above midday overcast/rain.
+			var ov_t: float = lerpf(0.76, 1.0, smoothstep(-0.05, 0.17, sun_height))
+			sun_energy = maxf(sun_energy * ov_t, 0.35)
+			ambient_energy = maxf(ambient_energy * lerpf(0.82, 1.0, ov_t), 0.28)
+			sky_energy_mult = maxf(sky_energy_mult * lerpf(0.82, 1.0, ov_t), 0.54)
+			effective_daylight = maxf(effective_daylight, 0.28)
 		elif is_golden_dusk_protected:
 			# Preserve warm golden-hour readability across 17:00..18:30 & explicit dusk/sundown_golden presets
 			# (never crush dusk 17:45 down to dark midnight luminance).
