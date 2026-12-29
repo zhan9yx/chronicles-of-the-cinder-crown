@@ -8,6 +8,10 @@
 use serde::Serialize;
 
 use super::catalog::{CityBlueprint, TownBlueprint};
+use super::terrain::{
+    build_terraced_site_plan, riser_kind_for_biome, sample_macro_gradient, TerracePadInput,
+    TerracePadRole, TerracedSitePlan, TerrainSurveyor,
+};
 use super::{
     bearing_deg, dist, hash_str, hash_words, polar, unit, FacilityKind, ResourceKind,
     SettlementTier,
@@ -16,12 +20,234 @@ use crate::relief::road_detail::RoadGrade;
 use crate::relief::street_section::StreetCrossSectionProfile;
 use crate::urban_grammar::DistrictArchetype;
 use crate::world_gen::atlas::{Site, WorldAtlas};
+use crate::world_gen::MultiBiomeId;
 
 const SALT_LANES: u64 = 0x1A70_0000_0000_0001;
 const SALT_SHOPS: u64 = 0x1A70_0000_0000_0002;
 const SALT_PLOTS: u64 = 0x1A70_0000_0000_0003;
 const SALT_DRESS: u64 = 0x1A70_0000_0000_0004;
 const SALT_INTERIOR: u64 = 0x1A70_0000_0000_0005;
+const SALT_HAMLET: u64 = 0x1A70_0000_0000_0006;
+
+/// Neutral semantic archetype for procedural villages and hamlets.
+/// Strictly decoupled from any provisional city or lore names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HamletArchetype {
+    HamletAgrarian,
+    TimberCrossroads,
+    RiverMillVillage,
+    AlpineOutpost,
+    OasisCaravanserai,
+    CoastalFishingVillage,
+    ForestClearingHamlet,
+}
+
+impl HamletArchetype {
+    pub const ALL: [Self; 7] = [
+        Self::HamletAgrarian,
+        Self::TimberCrossroads,
+        Self::RiverMillVillage,
+        Self::AlpineOutpost,
+        Self::OasisCaravanserai,
+        Self::CoastalFishingVillage,
+        Self::ForestClearingHamlet,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::HamletAgrarian => "hamlet_agrarian",
+            Self::TimberCrossroads => "timber_crossroads",
+            Self::RiverMillVillage => "river_mill_village",
+            Self::AlpineOutpost => "alpine_outpost",
+            Self::OasisCaravanserai => "oasis_caravanserai",
+            Self::CoastalFishingVillage => "coastal_fishing_village",
+            Self::ForestClearingHamlet => "forest_clearing_hamlet",
+        }
+    }
+
+    pub const fn default_biome(self) -> MultiBiomeId {
+        match self {
+            Self::HamletAgrarian | Self::TimberCrossroads => MultiBiomeId::WildflowerMeadow,
+            Self::RiverMillVillage => MultiBiomeId::MarshFen,
+            Self::AlpineOutpost => MultiBiomeId::AlpineSnowpeak,
+            Self::OasisCaravanserai => MultiBiomeId::TerracottaCanyon,
+            Self::CoastalFishingVillage => MultiBiomeId::CoastalBay,
+            Self::ForestClearingHamlet => MultiBiomeId::WhisperingForest,
+        }
+    }
+
+    const fn heart_landmark_kind(self) -> &'static str {
+        match self {
+            Self::OasisCaravanserai => "caravanserai_well",
+            Self::ForestClearingHamlet | Self::AlpineOutpost => "shrine",
+            _ => "well",
+        }
+    }
+
+    const fn anchor_kinds(self) -> [&'static str; 3] {
+        match self {
+            Self::HamletAgrarian => ["inn", "granary", "smithy"],
+            Self::TimberCrossroads => ["inn", "smithy", "stable"],
+            Self::RiverMillVillage => ["mill", "inn", "granary"],
+            Self::AlpineOutpost => ["lodge", "smithy", "storehouse"],
+            Self::OasisCaravanserai => ["caravanserai", "granary", "smithy"],
+            Self::CoastalFishingVillage => ["smokehouse", "inn", "boathouse"],
+            Self::ForestClearingHamlet => ["lodge", "woodshop", "granary"],
+        }
+    }
+
+    const fn footpath_surface(self) -> &'static str {
+        match self {
+            Self::AlpineOutpost | Self::OasisCaravanserai | Self::CoastalFishingVillage => {
+                "stepping_stone"
+            }
+            Self::RiverMillVillage => "gravel_path",
+            Self::HamletAgrarian | Self::TimberCrossroads | Self::ForestClearingHamlet => {
+                "packed_dirt"
+            }
+        }
+    }
+
+    const fn courtyard_surface(self) -> &'static str {
+        match self {
+            Self::AlpineOutpost | Self::OasisCaravanserai => "flagstone_court",
+            Self::CoastalFishingVillage | Self::RiverMillVillage => "gravel_yard",
+            _ => "cobble_and_clover",
+        }
+    }
+
+    const fn fence_style(self) -> &'static str {
+        match self {
+            Self::AlpineOutpost | Self::CoastalFishingVillage => "dry_stone_wall",
+            Self::OasisCaravanserai => "low_adobe_wall",
+            Self::RiverMillVillage => "wattle_hurdle",
+            Self::HamletAgrarian | Self::TimberCrossroads | Self::ForestClearingHamlet => {
+                "split_rail_fence"
+            }
+        }
+    }
+
+    const fn crop_kinds(self) -> [&'static str; 3] {
+        match self {
+            Self::HamletAgrarian => ["wheat_strip", "barley_terrace", "vegetable_beds"],
+            Self::TimberCrossroads => ["oat_strip", "root_crop_rows", "vegetable_beds"],
+            Self::RiverMillVillage => ["flax_patch", "wheat_strip", "herb_terrace"],
+            Self::AlpineOutpost => ["rye_terrace", "root_crop_rows", "herb_terrace"],
+            Self::OasisCaravanserai => ["date_irrigation_bed", "barley_terrace", "herb_terrace"],
+            Self::CoastalFishingVillage => ["sea_kale_bed", "root_crop_rows", "barley_terrace"],
+            Self::ForestClearingHamlet => ["herb_terrace", "vegetable_beds", "root_crop_rows"],
+        }
+    }
+
+    const fn orchard_kinds(self) -> [&'static str; 2] {
+        match self {
+            Self::HamletAgrarian | Self::TimberCrossroads => ["apple_orchard", "pear_grove"],
+            Self::RiverMillVillage => ["willow_osier_bed", "pear_grove"],
+            Self::AlpineOutpost => ["pine_nut_grove", "hardy_plum_grove"],
+            Self::OasisCaravanserai => ["date_palm_grove", "fig_terrace_grove"],
+            Self::CoastalFishingVillage => ["olive_terrace", "windbreak_fig_grove"],
+            Self::ForestClearingHamlet => ["berry_coppice", "hazelnut_grove"],
+        }
+    }
+
+    const fn hedgerow_kind(self) -> &'static str {
+        match self {
+            Self::AlpineOutpost => "dry_stone_boundary",
+            Self::OasisCaravanserai => "adobe_windbreak_hedge",
+            Self::CoastalFishingVillage => "coastal_tamarisk",
+            Self::ForestClearingHamlet => "bramble_border",
+            Self::RiverMillVillage => "willow_hedgerow",
+            Self::HamletAgrarian | Self::TimberCrossroads => "hawthorn_hedgerow",
+        }
+    }
+}
+
+/// One named ring of the 5-ring organic hamlet grammar.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SettlementRingSpec {
+    pub ring_index: u8,
+    pub id: &'static str,
+    pub inner_m: f64,
+    pub outer_m: f64,
+}
+
+/// Compact central square, well court or relay yard (never a giant plateau).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CourtyardGreen {
+    pub id: String,
+    pub kind: &'static str,
+    pub center: [f64; 2],
+    pub half_extent: [f64; 2],
+    pub yaw_deg: f64,
+    pub surface_kind: &'static str,
+}
+
+/// Deterministic door-to-road footpath connecting a building/stall entrance cleanly to a
+/// village lane or courtyard square.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FootpathSegment {
+    pub id: String,
+    pub target_id: String,
+    pub connected_lane_id: String,
+    pub surface_kind: &'static str,
+    pub width_m: f64,
+    pub points: Vec<[f64; 2]>,
+    pub length_m: f64,
+}
+
+/// Gate break aligned along a closed yard enclosure where a footpath enters.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GateOpening {
+    pub position: [f64; 2],
+    pub width_m: f64,
+    pub edge_index: usize,
+}
+
+/// Continuous closed polygon fence or low stone wall wrapping a cottage yard or paddock.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct YardEnclosure {
+    pub id: String,
+    pub owner_plot_id: String,
+    pub kind: &'static str,
+    pub fence_style: &'static str,
+    pub vertices: Vec<[f64; 2]>,
+    pub closed: bool,
+    pub gate: Option<GateOpening>,
+}
+
+/// Contour-aligned terraced crop strip in the outer working agricultural ring.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FarmPlot {
+    pub id: String,
+    pub crop_kind: &'static str,
+    pub center: [f64; 2],
+    pub half_extent: [f64; 2],
+    pub yaw_deg: f64,
+    pub terrace_elevation_m: f64,
+    pub has_retaining_riser: bool,
+    pub adjacent_cottage_id: Option<String>,
+}
+
+/// Working orchard or coppice grove hugging the agricultural ring.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct OrchardGrove {
+    pub id: String,
+    pub tree_kind: &'static str,
+    pub center: [f64; 2],
+    pub half_extent: [f64; 2],
+    pub yaw_deg: f64,
+    pub tree_positions: Vec<[f64; 2]>,
+}
+
+/// Continuous perimeter hedgerow or windbreak wall framing the village into surrounding hills.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HedgerowSpan {
+    pub id: String,
+    pub foliage_kind: &'static str,
+    pub width_m: f64,
+    pub points: Vec<[f64; 2]>,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct District {
@@ -131,6 +357,26 @@ pub struct SettlementLayout {
     pub shop_mix: Vec<ShopCount>,
     pub dressing_seed: u64,
     pub interior_seed: u64,
+    /// Neutral semantic archetype for organic hamlets/villages (`None` for fixed capitals/towns).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hamlet_archetype: Option<HamletArchetype>,
+    /// Explicit 5-ring concentric grammar metadata for terraced organic settlements.
+    pub rings: Vec<SettlementRingSpec>,
+    /// Compact central square, well court or relay yard pads.
+    pub courtyard_greens: Vec<CourtyardGreen>,
+    /// Deterministic door-to-road footpaths connecting every building/stall to lanes or squares.
+    pub footpaths: Vec<FootpathSegment>,
+    /// Continuous closed garden and livestock paddock fence polygons.
+    pub enclosures: Vec<YardEnclosure>,
+    /// Contour-aligned terraced agricultural plots hugging the rear of cottage yards.
+    pub farm_plots: Vec<FarmPlot>,
+    /// Working orchard and coppice groves in the outer agricultural transition belt.
+    pub orchard_groves: Vec<OrchardGrove>,
+    /// Perimeter hedgerows and windbreaks framing the hamlet into surrounding hills.
+    pub perimeter_hedgerows: Vec<HedgerowSpan>,
+    /// Per-plot terraced grading plan preserving natural hillside slope (no giant pancakes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terracing: Option<TerracedSitePlan>,
 }
 
 pub(crate) fn grade_width_m(grade: RoadGrade) -> f64 {
@@ -405,6 +651,7 @@ pub fn capital_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &CityBluep
         shop_mix: shop_mix(seed, bp.site_id, bp.population),
         dressing_seed,
         interior_seed,
+        ..SettlementLayout::default()
     }
 }
 
@@ -508,10 +755,295 @@ pub fn town_layout(seed: u64, chart: &WorldAtlas, site: &Site, bp: &TownBlueprin
         shop_mix: shop_mix(seed, id, bp.population),
         dressing_seed,
         interior_seed,
+        ..SettlementLayout::default()
     }
 }
 
-/// Procedural village / post station / camp layout.
+// ---------------------------------------------------------------------------
+// 5-Ring Organic Terraced Hamlet / Village / Post Station / Camp Grammar
+// ---------------------------------------------------------------------------
+
+#[inline]
+fn normalize_deg(d: f64) -> f64 {
+    d.rem_euclid(360.0)
+}
+
+#[inline]
+fn angle_diff_deg(a: f64, b: f64) -> f64 {
+    ((a - b + 540.0).rem_euclid(360.0) - 180.0).abs()
+}
+
+/// Yaw angle (degrees) whose local `+v = [-sin(yaw), cos(yaw)]` points along `front`.
+#[inline]
+fn yaw_from_front(front: [f64; 2]) -> f64 {
+    let len = front[0].hypot(front[1]).max(1e-9);
+    let (fx, fz) = (front[0] / len, front[1] / len);
+    (-fx).atan2(fz).to_degrees().rem_euclid(360.0)
+}
+
+#[inline]
+fn axes_from_yaw(yaw_deg: f64) -> ([f64; 2], [f64; 2]) {
+    let a = yaw_deg.to_radians();
+    ([a.cos(), a.sin()], [-a.sin(), a.cos()])
+}
+
+/// Closest point on segment `a..b` to `p`, returning `(point, distance_m, unit_tangent)`.
+fn project_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> ([f64; 2], f64, [f64; 2]) {
+    let dx = b[0] - a[0];
+    let dz = b[1] - a[1];
+    let len2 = dx * dx + dz * dz;
+    if len2 <= 1e-12 {
+        return (a, dist(p, a), [1.0, 0.0]);
+    }
+    let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / len2).clamp(0.0, 1.0);
+    let foot = [a[0] + dx * t, a[1] + dz * t];
+    let len = len2.sqrt();
+    (foot, dist(p, foot), [dx / len, dz / len])
+}
+
+/// Nearest point along a polyline `points`, returning `(point, distance_m, unit_tangent)`.
+fn project_to_polyline(p: [f64; 2], points: &[[f64; 2]]) -> ([f64; 2], f64, [f64; 2]) {
+    let mut best_pt = points.first().copied().unwrap_or(p);
+    let mut best_d = f64::INFINITY;
+    let mut best_tan = [1.0, 0.0];
+    for seg in points.windows(2) {
+        let (pt, d, tan) = project_to_segment(p, seg[0], seg[1]);
+        if d < best_d {
+            best_pt = pt;
+            best_d = d;
+            best_tan = tan;
+        }
+    }
+    (best_pt, best_d, best_tan)
+}
+
+/// Sample a point and unit tangent at arc-length `s_m` along a polyline.
+fn sample_polyline_at(points: &[[f64; 2]], s_m: f64) -> Option<([f64; 2], [f64; 2])> {
+    if points.len() < 2 {
+        return None;
+    }
+    let mut acc = 0.0_f64;
+    for seg in points.windows(2) {
+        let len = dist(seg[0], seg[1]);
+        if len <= 1e-9 {
+            continue;
+        }
+        if s_m <= acc + len {
+            let t = ((s_m - acc) / len).clamp(0.0, 1.0);
+            let pt = [
+                seg[0][0] + (seg[1][0] - seg[0][0]) * t,
+                seg[0][1] + (seg[1][1] - seg[0][1]) * t,
+            ];
+            let tan = [(seg[1][0] - seg[0][0]) / len, (seg[1][1] - seg[0][1]) / len];
+            return Some((pt, tan));
+        }
+        acc += len;
+    }
+    let last = points.len() - 1;
+    let len = dist(points[last - 1], points[last]).max(1e-9);
+    Some((
+        points[last],
+        [
+            (points[last][0] - points[last - 1][0]) / len,
+            (points[last][1] - points[last - 1][1]) / len,
+        ],
+    ))
+}
+
+fn polyline_length(points: &[[f64; 2]]) -> f64 {
+    points.windows(2).map(|s| dist(s[0], s[1])).sum()
+}
+
+/// Nearest point on any lane carriageway edge or courtyard green perimeter.
+fn nearest_lane_connection(
+    p: [f64; 2],
+    lanes: &[Lane],
+    greens: &[CourtyardGreen],
+) -> (String, [f64; 2], f64) {
+    let mut best_id = String::new();
+    let mut best_pt = p;
+    let mut best_d = f64::INFINITY;
+    for l in lanes {
+        let (pt, d, _) = project_to_polyline(p, &l.points);
+        let edge_d = (d - l.width_m * 0.5).max(0.0);
+        if edge_d < best_d {
+            best_d = edge_d;
+            best_id = l.id.clone();
+            // Anchor cleanly onto the lane centerline/verge point so graph connectivity is exact.
+            best_pt = pt;
+        }
+    }
+    for g in greens {
+        let d = dist(p, g.center);
+        let r = g.half_extent[0].min(g.half_extent[1]);
+        let edge_d = (d - r).max(0.0);
+        if edge_d < best_d {
+            best_d = edge_d;
+            best_id = g.id.clone();
+            if d > 1e-6 && d > r {
+                let scale = r / d;
+                best_pt = [
+                    g.center[0] + (p[0] - g.center[0]) * scale,
+                    g.center[1] + (p[1] - g.center[1]) * scale,
+                ];
+            } else {
+                best_pt = p;
+            }
+        }
+    }
+    (best_id, best_pt, best_d)
+}
+
+/// Minimum clearance from `p` to any lane carriageway edge (negative if inside road).
+fn lane_edge_clearance(p: [f64; 2], lanes: &[Lane]) -> f64 {
+    let mut best = f64::INFINITY;
+    for l in lanes {
+        let (_, d, _) = project_to_polyline(p, &l.points);
+        best = best.min(d - l.width_m * 0.5);
+    }
+    best
+}
+
+/// Build a gentle curved lane arm starting at `center` and extending along `bearing_deg`
+/// out to `length_m`, with organic lateral sway so villages avoid rigid ruler-straight grids.
+fn curved_arm(
+    center: [f64; 2],
+    bearing: f64,
+    length_m: f64,
+    sway_m: f64,
+    steps: usize,
+) -> Vec<[f64; 2]> {
+    let n = steps.max(3);
+    let a = bearing.to_radians();
+    let dir = [a.cos(), a.sin()];
+    let perp = [-a.sin(), a.cos()];
+    (0..=n)
+        .map(|i| {
+            let t = i as f64 / n as f64;
+            let s = length_m * t;
+            // Smooth S-curve: zero offset at square center & far approach endpoint.
+            let lat = sway_m * (t * std::f64::consts::PI).sin();
+            [
+                center[0] + dir[0] * s + perp[0] * lat,
+                center[1] + dir[1] * s + perp[1] * lat,
+            ]
+        })
+        .collect()
+}
+
+/// Build an organic closed garden enclosure around a cottage plot with an explicit gate
+/// opening aligned to its street-facing front door footpath.
+fn build_cottage_enclosure(
+    plot: &Plot,
+    idx: usize,
+    fence_style: &'static str,
+    lanes: &[Lane],
+    seed: u64,
+    salt: i64,
+) -> YardEnclosure {
+    let (u, v) = axes_from_yaw(plot.yaw_deg);
+    let h = hash_words(seed, SALT_HAMLET ^ 0x33, &[salt, idx as i64]);
+    let side_pad = 1.6 + 1.2 * unit(h);
+    let back_pad = 4.2 + 2.8 * unit(h.rotate_left(17));
+    let raw_front = 1.0 + 0.5 * unit(h.rotate_left(31));
+    let lane_clear = lane_edge_clearance(plot.position, lanes);
+    let front_pad = raw_front.min((lane_clear - plot.half_extent[1] - 0.35).max(0.45));
+    let w = plot.half_extent[0] + side_pad;
+    let b = plot.half_extent[1] + back_pad;
+    let f = plot.half_extent[1] + front_pad;
+    let pt = |lu: f64, lv: f64| {
+        [
+            plot.position[0] + lu * u[0] + lv * v[0],
+            plot.position[1] + lu * u[1] + lv * v[1],
+        ]
+    };
+    let vertices = vec![pt(-w, -b), pt(w, -b), pt(w, f), pt(-w, f)];
+    let gate_pos = pt(0.0, f);
+    YardEnclosure {
+        id: format!("{}_yard", plot.id),
+        owner_plot_id: plot.id.clone(),
+        kind: "cottage_garden",
+        fence_style,
+        vertices,
+        closed: true,
+        gate: Some(GateOpening {
+            position: gate_pos,
+            width_m: 1.6,
+            edge_index: 2,
+        }),
+    }
+}
+
+/// Build a closed rectangular paddock enclosure (for livestock or post-station horses).
+#[allow(clippy::too_many_arguments)]
+fn build_paddock_enclosure(
+    id: String,
+    owner_plot_id: String,
+    kind: &'static str,
+    fence_style: &'static str,
+    center: [f64; 2],
+    half_extent: [f64; 2],
+    yaw_deg: f64,
+) -> YardEnclosure {
+    let (u, v) = axes_from_yaw(yaw_deg);
+    let [hx, hz] = half_extent;
+    let pt = |lu: f64, lv: f64| [center[0] + lu * u[0] + lv * v[0], center[1] + lu * u[1] + lv * v[1]];
+    let vertices = vec![pt(-hx, -hz), pt(hx, -hz), pt(hx, hz), pt(-hx, hz)];
+    YardEnclosure {
+        id,
+        owner_plot_id,
+        kind,
+        fence_style,
+        vertices,
+        closed: true,
+        gate: Some(GateOpening {
+            position: pt(0.0, hz),
+            width_m: 2.4,
+            edge_index: 2,
+        }),
+    }
+}
+
+/// Build a door-to-road footpath for a building/stall, routing through its yard gate when present.
+fn build_footpath(
+    target_id: &str,
+    idx: usize,
+    door: [f64; 2],
+    gate: Option<[f64; 2]>,
+    surface_kind: &'static str,
+    width_m: f64,
+    lanes: &[Lane],
+    greens: &[CourtyardGreen],
+) -> FootpathSegment {
+    let (lane_id, lane_pt, _) = nearest_lane_connection(gate.unwrap_or(door), lanes, greens);
+    let mut points = vec![door];
+    if let Some(g) = gate {
+        if dist(door, g) > 0.15 {
+            points.push(g);
+        }
+    }
+    if points.last().is_none_or(|&last| dist(last, lane_pt) > 0.1) {
+        points.push(lane_pt);
+    }
+    if points.len() < 2 {
+        points.push(lane_pt);
+    }
+    let length_m = polyline_length(&points);
+    FootpathSegment {
+        id: format!("{target_id}_path_{idx}"),
+        target_id: target_id.to_string(),
+        connected_lane_id: lane_id,
+        surface_kind,
+        width_m,
+        points,
+        length_m,
+    }
+}
+
+/// Procedural village / post station / camp layout (backward-compatible entry point).
+///
+/// Uses the full 5-ring organic hamlet grammar and per-plot terracing solver with a
+/// gentle default hillside profile when no live [`TerrainSurveyor`] is provided.
 pub fn procedural_layout(
     seed: u64,
     id: &str,
@@ -519,22 +1051,99 @@ pub fn procedural_layout(
     center: [f64; 2],
     r: f64,
 ) -> SettlementLayout {
-    let mut reserved: Vec<([f64; 2], f64)> = vec![(center, 4.0)];
+    let salt = hash_str(id) as i64;
+    let h = hash_words(seed, SALT_HAMLET, &[salt]);
+    let archetype = match tier {
+        SettlementTier::PostStation => HamletArchetype::TimberCrossroads,
+        SettlementTier::Camp => HamletArchetype::ForestClearingHamlet,
+        _ => HamletArchetype::ALL[(h % HamletArchetype::ALL.len() as u64) as usize],
+    };
+    let slope_dir = 360.0 * unit(h.rotate_left(19));
+    let slope_grade = 0.055;
+    let a = slope_dir.to_radians();
+    let (gx, gz) = (-a.cos() * slope_grade, -a.sin() * slope_grade);
+    procedural_layout_with_sampler(
+        seed,
+        id,
+        tier,
+        center,
+        r,
+        archetype,
+        archetype.default_biome(),
+        &[],
+        move |x, z| 40.0 + (x - center[0]) * gx + (z - center[1]) * gz,
+    )
+}
+
+/// Procedural settlement layout resolved directly against the live [`TerrainSurveyor`]
+/// and regional corridor approach bearings.
+#[allow(clippy::too_many_arguments)]
+pub fn procedural_layout_on_terrain(
+    seed: u64,
+    id: &str,
+    tier: SettlementTier,
+    center: [f64; 2],
+    r: f64,
+    archetype: HamletArchetype,
+    biome: MultiBiomeId,
+    approach_bearings: &[f64],
+    surveyor: &TerrainSurveyor,
+) -> SettlementLayout {
+    procedural_layout_with_sampler(
+        seed,
+        id,
+        tier,
+        center,
+        r,
+        archetype,
+        biome,
+        approach_bearings,
+        |x, z| surveyor.height_m(x, z),
+    )
+}
+
+/// Core deterministic organic 5-ring settlement generator parameterized by any height
+/// sampler `height_at(x, z)` so both live atlas terrain and synthetic hillsides/valleys
+/// can be solved and verified identically.
+#[allow(clippy::too_many_arguments)]
+pub fn procedural_layout_with_sampler<F: Fn(f64, f64) -> f64>(
+    seed: u64,
+    id: &str,
+    tier: SettlementTier,
+    center: [f64; 2],
+    r: f64,
+    archetype: HamletArchetype,
+    biome: MultiBiomeId,
+    approach_bearings: &[f64],
+    height_at: F,
+) -> SettlementLayout {
+    let salt = hash_str(id) as i64;
+    let h0 = hash_words(seed, SALT_HAMLET, &[salt]);
+    let (slope_grade, downhill_deg) = sample_macro_gradient(center, r * 0.75, &height_at);
+    // Contour runs perpendicular to the downhill slope azimuth so streets and farm terraces
+    // hug the hillside naturally instead of plunging straight downhill.
+    let contour_deg = if slope_grade > 1e-4 {
+        normalize_deg(downhill_deg + 90.0)
+    } else {
+        360.0 * unit(h0.rotate_left(11))
+    };
+    let primary_bearing = approach_bearings
+        .first()
+        .copied()
+        .map(normalize_deg)
+        .unwrap_or(contour_deg);
+
     let mut layout = SettlementLayout {
-        landmarks: vec![Landmark {
-            id: format!("{id}_heart"),
-            kind: match tier {
-                SettlementTier::Camp => "campfire",
-                _ => "well",
-            }
-            .to_string(),
-            position: center,
-            narrative: false,
-        }],
+        hamlet_archetype: Some(archetype),
         ..SettlementLayout::default()
     };
+    let mut pad_inputs: Vec<TerracePadInput> = Vec::new();
+    let mut reserved: Vec<([f64; 2], f64)> = Vec::new();
+
     match tier {
         SettlementTier::Village => {
+            // Preserve the 2-district outer contract (`village_core` + `village_fields`)
+            // while publishing explicit 5-ring organic hamlet geometry in `layout.rings`.
             layout.districts = concentric(
                 r,
                 &[
@@ -542,70 +1151,797 @@ pub fn procedural_layout(
                     ("village_fields", DistrictArchetype::Outskirts, 0.48, 1.0),
                 ],
             );
-            layout.cottages = scatter(
-                seed,
-                id,
-                "cottage",
+            layout.rings = vec![
+                SettlementRingSpec {
+                    ring_index: 1,
+                    id: "core_square",
+                    inner_m: 0.0,
+                    outer_m: (0.16 * r).clamp(9.5, 13.5),
+                },
+                SettlementRingSpec {
+                    ring_index: 2,
+                    id: "inner_craft_cluster",
+                    inner_m: (0.16 * r).clamp(9.5, 13.5),
+                    outer_m: (0.34 * r).clamp(21.0, 29.0),
+                },
+                SettlementRingSpec {
+                    ring_index: 3,
+                    id: "cottage_yards",
+                    inner_m: (0.28 * r).clamp(18.0, 24.0),
+                    outer_m: (0.54 * r).clamp(34.0, 50.0),
+                },
+                SettlementRingSpec {
+                    ring_index: 4,
+                    id: "agricultural_belt",
+                    inner_m: (0.48 * r).clamp(32.0, 46.0),
+                    outer_m: (0.82 * r).clamp(54.0, 82.0),
+                },
+                SettlementRingSpec {
+                    ring_index: 5,
+                    id: "perimeter_hedgerow",
+                    inner_m: (0.78 * r).clamp(52.0, 76.0),
+                    outer_m: 0.96 * r,
+                },
+            ];
+
+            // --- Ring 1: Village Square, Well/Shrine & Organic Lane Network ---
+            let green_hx = 6.2 + 1.6 * unit(h0.rotate_left(7));
+            let green_hz = 5.4 + 1.4 * unit(h0.rotate_left(13));
+            let green_id = format!("{id}_village_green");
+            layout.courtyard_greens.push(CourtyardGreen {
+                id: green_id.clone(),
+                kind: if archetype == HamletArchetype::OasisCaravanserai {
+                    "caravanserai_court"
+                } else {
+                    "village_green"
+                },
                 center,
-                count_in(seed, id, "cottage", 5, 14),
-                (0.12 * r, 0.44 * r),
-                ([3.5, 3.0], [5.0, 4.0]),
-                &mut reserved,
-            );
-            layout.fields = scatter(
-                seed,
-                id,
-                "field",
+                half_extent: [green_hx, green_hz],
+                yaw_deg: primary_bearing,
+                surface_kind: archetype.courtyard_surface(),
+            });
+            pad_inputs.push(TerracePadInput {
+                id: green_id.clone(),
+                role: TerracePadRole::CourtyardGreen,
                 center,
-                count_in(seed, id, "field", 2, 5),
-                (0.62 * r, 0.80 * r),
-                ([10.0, 7.0], [16.0, 11.0]),
-                &mut reserved,
+                half_extent: [green_hx, green_hz],
+                yaw_deg: primary_bearing,
+                blend_margin_m: 3.0,
+                riser_kind: riser_kind_for_biome(biome, TerracePadRole::CourtyardGreen),
+            });
+
+            // Place central well/shrine neatly off-axis inside the green so traffic passes cleanly.
+            let heart_pos = polar(center, normalize_deg(primary_bearing + 90.0), 1.8);
+            layout.landmarks.push(Landmark {
+                id: format!("{id}_heart"),
+                kind: archetype.heart_landmark_kind().to_string(),
+                position: heart_pos,
+                narrative: false,
+            });
+            reserved.push((center, green_hx.max(green_hz) + 1.5));
+
+            // Main spine lane (two curved arms meeting at the village square).
+            let sway_main = (unit(h0.rotate_left(23)) - 0.5) * 6.5;
+            let exit_bearing = normalize_deg(
+                primary_bearing + 180.0 + (unit(h0.rotate_left(29)) - 0.5) * 26.0,
             );
-            layout.stalls = scatter(
-                seed,
-                id,
-                "stall",
-                center,
-                count_in(seed, id, "stall", 0, 2),
-                (6.0, 0.10 * r),
-                ([1.3, 1.0], [2.0, 1.6]),
-                &mut reserved,
-            );
+            let arm_in = curved_arm(center, primary_bearing, r * 0.96, sway_main, 6);
+            let arm_out = curved_arm(center, exit_bearing, r * 0.66, -sway_main * 0.7, 5);
+            let mut main_pts: Vec<[f64; 2]> = arm_in.iter().copied().rev().collect();
+            main_pts.extend(arm_out.iter().copied().skip(1));
+            layout.lanes.push(Lane {
+                id: format!("{id}_lane_main"),
+                grade: RoadGrade::Rural,
+                width_m: 4.0,
+                points: main_pts,
+                fixed: false,
+            });
+
+            // Cross / contour pedestrian lane branching off the village square.
+            let branch_left_deg = normalize_deg(primary_bearing + 88.0 + (unit(h0.rotate_left(37)) - 0.5) * 18.0);
+            let branch_right_deg = normalize_deg(primary_bearing - 88.0 + (unit(h0.rotate_left(41)) - 0.5) * 18.0);
+            let branch_len = (r * 0.44).clamp(26.0, 42.0);
+            let arm_left = curved_arm(center, branch_left_deg, branch_len, sway_main * 0.5, 4);
+            let arm_right = curved_arm(center, branch_right_deg, branch_len, -sway_main * 0.45, 4);
+            let mut cross_pts: Vec<[f64; 2]> = arm_left.iter().copied().rev().collect();
+            cross_pts.extend(arm_right.iter().copied().skip(1));
+            layout.lanes.push(Lane {
+                id: format!("{id}_lane_contour"),
+                grade: RoadGrade::Trail,
+                width_m: 2.8,
+                points: cross_pts,
+                fixed: false,
+            });
+
+            // Extra regional corridor approaches get their own dedicated spur lane into the square.
+            let mut gateway_bearings: Vec<f64> = vec![primary_bearing, exit_bearing];
+            for (ai, &ab) in approach_bearings.iter().skip(1).enumerate() {
+                let nb = normalize_deg(ab);
+                if gateway_bearings.iter().all(|&g| angle_diff_deg(g, nb) > 18.0) {
+                    gateway_bearings.push(nb);
+                    let spur_arm = curved_arm(center, nb, r * 0.96, 0.0, 5);
+                    layout.lanes.push(Lane {
+                        id: format!("{id}_lane_approach_{ai}"),
+                        grade: RoadGrade::Rural,
+                        width_m: 3.6,
+                        points: spur_arm,
+                        fixed: false,
+                    });
+                }
+            }
+
+            // Market stalls tightly tucked on the rim of the village green facing inward.
+            let stall_target = count_in(seed, id, "stall", 2, 4);
+            let mut stall_idx = 0usize;
+            for k in 0..12_i64 {
+                if layout.stalls.len() >= stall_target {
+                    break;
+                }
+                let sh = hash_words(seed, SALT_HAMLET ^ 0x11, &[salt, k]);
+                let b = normalize_deg(primary_bearing + 38.0 + k as f64 * 72.0 + (unit(sh) - 0.5) * 24.0);
+                let sr = (green_hx.max(green_hz) + 1.8).max(7.2) + 2.2 * unit(sh.rotate_left(13));
+                let pos = polar(center, b, sr);
+                let hx = 1.4 + 0.5 * unit(sh.rotate_left(23));
+                let hz = 1.1 + 0.4 * unit(sh.rotate_left(31));
+                let br = hx.hypot(hz);
+                if lane_edge_clearance(pos, &layout.lanes) < br + 0.4 {
+                    continue;
+                }
+                if reserved
+                    .iter()
+                    .skip(1)
+                    .any(|&(p, pr)| dist(p, pos) < pr + br + 1.4)
+                {
+                    continue;
+                }
+                let front = [center[0] - pos[0], center[1] - pos[1]];
+                let yaw = yaw_from_front(front);
+                let stall_id = format!("{id}_stall_{stall_idx}");
+                reserved.push((pos, br));
+                let (_, v) = axes_from_yaw(yaw);
+                let door = [pos[0] + v[0] * (hz + 0.25), pos[1] + v[1] * (hz + 0.25)];
+                layout.stalls.push(Plot {
+                    id: stall_id.clone(),
+                    kind: "stall",
+                    position: pos,
+                    half_extent: [hx, hz],
+                    yaw_deg: yaw,
+                });
+                layout.footpaths.push(build_footpath(
+                    &stall_id,
+                    stall_idx,
+                    door,
+                    None,
+                    archetype.footpath_surface(),
+                    1.2,
+                    &layout.lanes,
+                    &layout.courtyard_greens,
+                ));
+                stall_idx += 1;
+            }
+
+            // --- Ring 2 & 3: Tight Human-Scale Inner Core + Cottage Yards (4-10m spacing) ---
+            let anchor_kinds = archetype.anchor_kinds();
+            let target_buildings = count_in(seed, id, "cottage", 7, 11);
+            let arms: [&Vec<[f64; 2]>; 4] = [&arm_in, &arm_out, &arm_left, &arm_right];
+            let arm_lane_half_w = [2.0_f64, 2.0, 1.4, 1.4];
+
+            // Track per-(arm, side) cursor distance `s_m` along the arm so consecutive
+            // cottages step along the street with cozy 4.0-9.0m yard gaps.
+            let mut cursor_s = [[10.5_f64; 2]; 4];
+            let mut placed_idx = 0usize;
+
+            for slot in 0..(target_buildings * 6) {
+                if layout.cottages.len() >= target_buildings {
+                    break;
+                }
+                let arm_i = slot % 4;
+                let side_i = (slot / 4) % 2;
+                let side_sign = if side_i == 0 { 1.0 } else { -1.0 };
+                let s_cur = cursor_s[arm_i][side_i];
+                let arm_max = polyline_length(arms[arm_i]) - 6.0;
+                if s_cur > arm_max.min(r * 0.50) {
+                    continue;
+                }
+                let bh = hash_words(seed, SALT_HAMLET ^ 0x22, &[salt, slot as i64]);
+                let is_anchor = placed_idx < anchor_kinds.len();
+                let kind = if is_anchor {
+                    anchor_kinds[placed_idx]
+                } else {
+                    "cottage"
+                };
+                let (hx, hz) = if is_anchor {
+                    (
+                        4.2 + 0.8 * unit(bh),
+                        3.4 + 0.6 * unit(bh.rotate_left(13)),
+                    )
+                } else {
+                    (
+                        3.4 + 0.9 * unit(bh),
+                        2.8 + 0.7 * unit(bh.rotate_left(13)),
+                    )
+                };
+                let Some((pt_on_lane, tan)) = sample_polyline_at(arms[arm_i], s_cur) else {
+                    continue;
+                };
+                let normal = [-tan[1] * side_sign, tan[0] * side_sign];
+                let setback = 1.6 + 1.0 * unit(bh.rotate_left(23));
+                let offset = arm_lane_half_w[arm_i] + hz + setback;
+                let pos = [
+                    pt_on_lane[0] + normal[0] * offset,
+                    pt_on_lane[1] + normal[1] * offset,
+                ];
+                let br = hx.hypot(hz);
+
+                if dist(center, pos) + br > r * 0.58
+                    || lane_edge_clearance(pos, &layout.lanes) < hz + 0.85
+                    || reserved
+                        .iter()
+                        .any(|&(p, pr)| dist(p, pos) < pr + br + 1.6)
+                {
+                    // Nudge only slightly past local obstacle instead of creating a huge gap.
+                    cursor_s[arm_i][side_i] = s_cur + 2.4;
+                    continue;
+                }
+                let gap_m = 3.8 + 3.0 * unit(bh.rotate_left(37));
+                cursor_s[arm_i][side_i] = s_cur + hx * 2.0 + gap_m;
+                let front = [-normal[0], -normal[1]];
+                let jitter_yaw = (unit(bh.rotate_left(47)) - 0.5) * 10.0;
+                let yaw = normalize_deg(yaw_from_front(front) + jitter_yaw);
+                let plot_id = format!("{id}_{kind}_{placed_idx}");
+                reserved.push((pos, br));
+                let plot = Plot {
+                    id: plot_id.clone(),
+                    kind,
+                    position: pos,
+                    half_extent: [hx, hz],
+                    yaw_deg: yaw,
+                };
+                // Tight individual building pad (never macro pancake flattening).
+                pad_inputs.push(TerracePadInput {
+                    id: plot_id.clone(),
+                    role: TerracePadRole::BuildingPad,
+                    center: pos,
+                    half_extent: [hx + 1.0, hz + 1.0],
+                    yaw_deg: yaw,
+                    blend_margin_m: 2.4,
+                    riser_kind: riser_kind_for_biome(biome, TerracePadRole::BuildingPad),
+                });
+
+                // Attach a continuous closed yard garden polygon to every cottage/house.
+                let enclosure = build_cottage_enclosure(
+                    &plot,
+                    placed_idx,
+                    archetype.fence_style(),
+                    &layout.lanes,
+                    seed,
+                    salt,
+                );
+                let gate_pos = enclosure.gate.as_ref().map(|g| g.position);
+                layout.enclosures.push(enclosure);
+
+                // Connect front door -> yard gate -> village lane via deterministic footpath.
+                let (_, v) = axes_from_yaw(yaw);
+                let door = [pos[0] + v[0] * (hz + 0.3), pos[1] + v[1] * (hz + 0.3)];
+                layout.footpaths.push(build_footpath(
+                    &plot_id,
+                    placed_idx,
+                    door,
+                    gate_pos,
+                    archetype.footpath_surface(),
+                    1.45,
+                    &layout.lanes,
+                    &layout.courtyard_greens,
+                ));
+
+                layout.cottages.push(plot);
+                placed_idx += 1;
+            }
+
+            // Add 1-2 closed shared livestock paddocks tucked behind the first anchor buildings.
+            let paddock_target = count_in(seed, id, "paddock", 1, 2);
+            let mut paddocks_placed = 0usize;
+            for (ci, cottage) in layout.cottages.iter().enumerate() {
+                if paddocks_placed >= paddock_target {
+                    break;
+                }
+                let (_, v) = axes_from_yaw(cottage.yaw_deg);
+                let phx = 5.5 + 1.5 * unit(hash_words(seed, SALT_HAMLET ^ 0x44, &[salt, ci as i64]));
+                let phz = 4.2 + 1.2 * unit(hash_words(seed, SALT_HAMLET ^ 0x45, &[salt, ci as i64]));
+                let back_offset = cottage.half_extent[1] + 7.5 + phz;
+                let p_center = [
+                    cottage.position[0] - v[0] * back_offset,
+                    cottage.position[1] - v[1] * back_offset,
+                ];
+                let p_br = phx.hypot(phz);
+                if dist(center, p_center) + p_br > r * 0.78 {
+                    continue;
+                }
+                if lane_edge_clearance(p_center, &layout.lanes) < p_br + 1.0 {
+                    continue;
+                }
+                if reserved
+                    .iter()
+                    .any(|&(p, pr)| dist(p, p_center) < pr + p_br + 1.2)
+                {
+                    continue;
+                }
+                reserved.push((p_center, p_br));
+                layout.enclosures.push(build_paddock_enclosure(
+                    format!("{id}_paddock_{paddocks_placed}"),
+                    cottage.id.clone(),
+                    "livestock_paddock",
+                    archetype.fence_style(),
+                    p_center,
+                    [phx, phz],
+                    contour_deg,
+                ));
+                paddocks_placed += 1;
+            }
+
+            // --- Ring 4: Contour-Aligned Terraced Crop Fields & Orchard Groves ---
+            // Place orchard groves and crop strips across 24 fine angular sectors x 2 rings
+            // so compact hamlets with multiple incoming lanes always populate both rings.
+            let crop_kinds = archetype.crop_kinds();
+            let farm_target = count_in(seed, id, "field", 3, 6);
+            let mut farm_idx = 0usize;
+            for pass in 0..2_i64 {
+                for sector in 0..24_i64 {
+                    if layout.farm_plots.len() >= farm_target {
+                        break;
+                    }
+                    let fh = hash_words(seed, SALT_HAMLET ^ 0x55, &[salt, pass, sector]);
+                    let b = normalize_deg(
+                        primary_bearing
+                            + 18.0
+                            + sector as f64 * (360.0 / 24.0)
+                            + (unit(fh) - 0.5) * 10.0,
+                    );
+                    let fr = if pass == 0 {
+                        r * (0.58 + 0.16 * unit(fh.rotate_left(13)))
+                    } else {
+                        r * (0.64 + 0.14 * unit(fh.rotate_left(13)))
+                    };
+                    let f_center = polar(center, b, fr);
+                    let (hx, hz) = if pass == 0 {
+                        (
+                            6.8 + 3.4 * unit(fh.rotate_left(23)),
+                            3.8 + 1.8 * unit(fh.rotate_left(31)),
+                        )
+                    } else {
+                        (
+                            5.4 + 2.0 * unit(fh.rotate_left(23)),
+                            3.4 + 1.2 * unit(fh.rotate_left(31)),
+                        )
+                    };
+                    let br = hx.hypot(hz);
+                    if dist(center, f_center) + br > r * 0.89 {
+                        continue;
+                    }
+                    if lane_edge_clearance(f_center, &layout.lanes) < br + 1.0 {
+                        continue;
+                    }
+                    if reserved
+                        .iter()
+                        .any(|&(p, pr)| dist(p, f_center) < pr + br + 1.0)
+                    {
+                        continue;
+                    }
+                    // Align long axis of terraced crop strip parallel to hillside contours.
+                    let yaw = normalize_deg(contour_deg + (unit(fh.rotate_left(41)) - 0.5) * 12.0);
+                    let fid = format!("{id}_field_{farm_idx}");
+                    let crop_kind = crop_kinds[farm_idx % crop_kinds.len()];
+                    let adjacent_cottage_id = layout
+                        .cottages
+                        .iter()
+                        .min_by(|a, b| {
+                            dist(a.position, f_center).total_cmp(&dist(b.position, f_center))
+                        })
+                        .map(|c| c.id.clone());
+                    reserved.push((f_center, br));
+                    layout.fields.push(Plot {
+                        id: fid.clone(),
+                        kind: "field",
+                        position: f_center,
+                        half_extent: [hx, hz],
+                        yaw_deg: yaw,
+                    });
+                    layout.farm_plots.push(FarmPlot {
+                        id: fid.clone(),
+                        crop_kind,
+                        center: f_center,
+                        half_extent: [hx, hz],
+                        yaw_deg: yaw,
+                        terrace_elevation_m: height_at(f_center[0], f_center[1]),
+                        has_retaining_riser: false,
+                        adjacent_cottage_id,
+                    });
+                    pad_inputs.push(TerracePadInput {
+                        id: fid,
+                        role: TerracePadRole::FarmTerrace,
+                        center: f_center,
+                        half_extent: [hx, hz],
+                        yaw_deg: yaw,
+                        blend_margin_m: 3.4,
+                        riser_kind: riser_kind_for_biome(biome, TerracePadRole::FarmTerrace),
+                    });
+                    farm_idx += 1;
+                }
+            }
+
+            // Orchard groves flanking the terraced crop strips.
+            let orchard_kinds = archetype.orchard_kinds();
+            let orchard_target = count_in(seed, id, "orchard", 1, 3);
+            let mut orchard_idx = 0usize;
+            for pass in 0..2_i64 {
+                for sector in 0..24_i64 {
+                    if layout.orchard_groves.len() >= orchard_target {
+                        break;
+                    }
+                    let oh = hash_words(seed, SALT_HAMLET ^ 0x66, &[salt, pass, sector]);
+                    let b = normalize_deg(
+                        primary_bearing
+                            + 32.0
+                            + sector as f64 * (360.0 / 24.0)
+                            + (unit(oh) - 0.5) * 12.0,
+                    );
+                    let or_r = if pass == 0 {
+                        r * (0.56 + 0.18 * unit(oh.rotate_left(13)))
+                    } else {
+                        r * (0.68 + 0.12 * unit(oh.rotate_left(13)))
+                    };
+                    let o_center = polar(center, b, or_r);
+                    let (hx, hz) = if pass == 0 {
+                        (
+                            5.4 + 2.4 * unit(oh.rotate_left(21)),
+                            4.0 + 1.8 * unit(oh.rotate_left(29)),
+                        )
+                    } else {
+                        (4.4, 3.4)
+                    };
+                    let br = hx.hypot(hz);
+                    if dist(center, o_center) + br > r * 0.90 {
+                        continue;
+                    }
+                    if lane_edge_clearance(o_center, &layout.lanes) < br + 0.8 {
+                        continue;
+                    }
+                    if reserved
+                        .iter()
+                        .any(|&(p, pr)| dist(p, o_center) < pr + br + 0.8)
+                    {
+                        continue;
+                    }
+                    let yaw = normalize_deg(contour_deg + (unit(oh.rotate_left(37)) - 0.5) * 14.0);
+                    let (u, v) = axes_from_yaw(yaw);
+                    let mut tree_positions = Vec::new();
+                    let cols = ((hx * 2.0 / 4.2).floor() as i32).clamp(2, 4);
+                    let rows = ((hz * 2.0 / 4.0).floor() as i32).clamp(2, 3);
+                    for ri in 0..rows {
+                        for ci in 0..cols {
+                            let th = hash_words(
+                                seed,
+                                SALT_HAMLET ^ 0x67,
+                                &[salt, pass, sector, ri as i64, ci as i64],
+                            );
+                            let lu = -hx
+                                + 1.2
+                                + (ci as f64 + 0.5) * ((hx * 2.0 - 2.4) / cols as f64)
+                                + (unit(th) - 0.5) * 0.6;
+                            let lv = -hz
+                                + 1.1
+                                + (ri as f64 + 0.5) * ((hz * 2.0 - 2.2) / rows as f64)
+                                + (unit(th.rotate_left(17)) - 0.5) * 0.6;
+                            let tp = [
+                                o_center[0] + lu * u[0] + lv * v[0],
+                                o_center[1] + lu * u[1] + lv * v[1],
+                            ];
+                            if lane_edge_clearance(tp, &layout.lanes) > 1.2 {
+                                tree_positions.push(tp);
+                            }
+                        }
+                    }
+                    if tree_positions.len() < 4 {
+                        continue;
+                    }
+                    let oid = format!("{id}_orchard_{orchard_idx}");
+                    reserved.push((o_center, br));
+                    layout.orchard_groves.push(OrchardGrove {
+                        id: oid.clone(),
+                        tree_kind: orchard_kinds[orchard_idx % orchard_kinds.len()],
+                        center: o_center,
+                        half_extent: [hx, hz],
+                        yaw_deg: yaw,
+                        tree_positions,
+                    });
+                    pad_inputs.push(TerracePadInput {
+                        id: oid,
+                        role: TerracePadRole::OrchardTerrace,
+                        center: o_center,
+                        half_extent: [hx, hz],
+                        yaw_deg: yaw,
+                        blend_margin_m: 3.2,
+                        riser_kind: riser_kind_for_biome(biome, TerracePadRole::OrchardTerrace),
+                    });
+                    orchard_idx += 1;
+                }
+            }
+
+            // --- Ring 5: Perimeter Hedgerows & Windbreaks with Clean Road Gateways ---
+            let hedge_r = r * 0.89;
+            let hedge_kind = archetype.hedgerow_kind();
+            let mut span_pts: Vec<[f64; 2]> = Vec::new();
+            let mut span_idx = 0usize;
+            let samples = 48usize;
+            for k in 0..=samples {
+                let deg = k as f64 * (360.0 / samples as f64);
+                let near_gate = gateway_bearings.iter().any(|&g| angle_diff_deg(deg, g) < 13.0);
+                let hh = hash_words(seed, SALT_HAMLET ^ 0x77, &[salt, k as i64]);
+                let rad = hedge_r * (0.96 + 0.06 * unit(hh));
+                let pt = polar(center, deg, rad);
+                let on_lane = lane_edge_clearance(pt, &layout.lanes) < 2.2;
+                if near_gate || on_lane {
+                    if span_pts.len() >= 3 {
+                        layout.perimeter_hedgerows.push(HedgerowSpan {
+                            id: format!("{id}_hedgerow_{span_idx}"),
+                            foliage_kind: hedge_kind,
+                            width_m: 2.2,
+                            points: std::mem::take(&mut span_pts),
+                        });
+                        span_idx += 1;
+                    } else {
+                        span_pts.clear();
+                    }
+                } else {
+                    span_pts.push(pt);
+                }
+            }
+            if span_pts.len() >= 3 {
+                layout.perimeter_hedgerows.push(HedgerowSpan {
+                    id: format!("{id}_hedgerow_{span_idx}"),
+                    foliage_kind: hedge_kind,
+                    width_m: 2.2,
+                    points: span_pts,
+                });
+            }
         }
         SettlementTier::PostStation => {
             layout.districts = concentric(
                 r,
                 &[("post_yard", DistrictArchetype::Outskirts, 0.0, 1.0)],
             );
-            layout.cottages = scatter(
-                seed,
-                id,
-                "relay_building",
+            layout.rings = vec![
+                SettlementRingSpec {
+                    ring_index: 1,
+                    id: "relay_yard",
+                    inner_m: 0.0,
+                    outer_m: 0.30 * r,
+                },
+                SettlementRingSpec {
+                    ring_index: 2,
+                    id: "relay_buildings",
+                    inner_m: 0.30 * r,
+                    outer_m: 0.68 * r,
+                },
+                SettlementRingSpec {
+                    ring_index: 3,
+                    id: "corral_and_windbreak",
+                    inner_m: 0.68 * r,
+                    outer_m: 0.96 * r,
+                },
+            ];
+            let yard_id = format!("{id}_relay_yard");
+            layout.courtyard_greens.push(CourtyardGreen {
+                id: yard_id.clone(),
+                kind: "relay_yard",
                 center,
-                3,
-                (0.25 * r, 0.6 * r),
-                ([5.0, 4.0], [8.0, 6.0]),
-                &mut reserved,
-            );
+                half_extent: [6.5, 5.5],
+                yaw_deg: primary_bearing,
+                surface_kind: "gravel_yard",
+            });
+            pad_inputs.push(TerracePadInput {
+                id: yard_id,
+                role: TerracePadRole::CourtyardGreen,
+                center,
+                half_extent: [6.5, 5.5],
+                yaw_deg: primary_bearing,
+                blend_margin_m: 2.6,
+                riser_kind: riser_kind_for_biome(biome, TerracePadRole::CourtyardGreen),
+            });
+            layout.landmarks.push(Landmark {
+                id: format!("{id}_heart"),
+                kind: "well".to_string(),
+                position: polar(center, normalize_deg(primary_bearing + 90.0), 1.6),
+                narrative: false,
+            });
+            let spur_pts = curved_arm(center, primary_bearing, r * 0.94, 0.0, 4);
+            layout.lanes.push(Lane {
+                id: format!("{id}_lane_entry"),
+                grade: RoadGrade::Rural,
+                width_m: 4.0,
+                points: spur_pts,
+                fixed: false,
+            });
+            let relay_specs: [(&str, f64, [f64; 2]); 3] = [
+                ("relay_stable", 115.0, [5.8, 4.2]),
+                ("relay_inn", 215.0, [5.4, 4.0]),
+                ("relay_watch", 300.0, [3.6, 3.6]),
+            ];
+            for (i, &(kind, rel_deg, half_extent)) in relay_specs.iter().enumerate() {
+                let b = normalize_deg(primary_bearing + rel_deg);
+                let pos = polar(center, b, (0.36 * r).clamp(13.0, 17.5));
+                let front = [center[0] - pos[0], center[1] - pos[1]];
+                let yaw = yaw_from_front(front);
+                let pid = format!("{id}_{kind}_{i}");
+                let plot = Plot {
+                    id: pid.clone(),
+                    kind,
+                    position: pos,
+                    half_extent,
+                    yaw_deg: yaw,
+                };
+                pad_inputs.push(TerracePadInput {
+                    id: pid.clone(),
+                    role: TerracePadRole::RelayPad,
+                    center: pos,
+                    half_extent: [half_extent[0] + 0.9, half_extent[1] + 0.9],
+                    yaw_deg: yaw,
+                    blend_margin_m: 2.2,
+                    riser_kind: riser_kind_for_biome(biome, TerracePadRole::RelayPad),
+                });
+                let (_, v) = axes_from_yaw(yaw);
+                let door = [
+                    pos[0] + v[0] * (half_extent[1] + 0.3),
+                    pos[1] + v[1] * (half_extent[1] + 0.3),
+                ];
+                layout.footpaths.push(build_footpath(
+                    &pid,
+                    i,
+                    door,
+                    None,
+                    "gravel_path",
+                    1.5,
+                    &layout.lanes,
+                    &layout.courtyard_greens,
+                ));
+                layout.cottages.push(plot);
+            }
+            // Horse corral attached behind the stable.
+            if let Some(stable) = layout.cottages.first() {
+                let (_, v) = axes_from_yaw(stable.yaw_deg);
+                let corral_center = [
+                    stable.position[0] - v[0] * (stable.half_extent[1] + 6.5),
+                    stable.position[1] - v[1] * (stable.half_extent[1] + 6.5),
+                ];
+                layout.enclosures.push(build_paddock_enclosure(
+                    format!("{id}_horse_corral"),
+                    stable.id.clone(),
+                    "corral",
+                    "split_rail_fence",
+                    corral_center,
+                    [6.0, 4.5],
+                    stable.yaw_deg,
+                ));
+            }
+            // Perimeter windbreak around back of relay yard.
+            let back_arc: Vec<[f64; 2]> = (0..=10)
+                .map(|k| {
+                    let deg = normalize_deg(primary_bearing + 50.0 + k as f64 * 26.0);
+                    polar(center, deg, r * 0.88)
+                })
+                .collect();
+            layout.perimeter_hedgerows.push(HedgerowSpan {
+                id: format!("{id}_windbreak_0"),
+                foliage_kind: archetype.hedgerow_kind(),
+                width_m: 2.0,
+                points: back_arc,
+            });
         }
         _ => {
             layout.districts = concentric(
                 r,
                 &[("camp_ground", DistrictArchetype::Outskirts, 0.0, 1.0)],
             );
-            layout.cottages = scatter(
-                seed,
-                id,
-                "tent",
+            layout.rings = vec![
+                SettlementRingSpec {
+                    ring_index: 1,
+                    id: "camp_hearth",
+                    inner_m: 0.0,
+                    outer_m: 0.25 * r,
+                },
+                SettlementRingSpec {
+                    ring_index: 2,
+                    id: "tent_ring",
+                    inner_m: 0.25 * r,
+                    outer_m: 0.72 * r,
+                },
+            ];
+            let hearth_id = format!("{id}_hearth_ring");
+            layout.courtyard_greens.push(CourtyardGreen {
+                id: hearth_id.clone(),
+                kind: "camp_hearth_ring",
                 center,
-                count_in(seed, id, "tent", 3, 8),
-                (0.2 * r, 0.7 * r),
-                ([1.6, 1.4], [2.6, 2.0]),
-                &mut reserved,
-            );
+                half_extent: [4.2, 4.2],
+                yaw_deg: primary_bearing,
+                surface_kind: "packed_earth",
+            });
+            pad_inputs.push(TerracePadInput {
+                id: hearth_id,
+                role: TerracePadRole::CampClearing,
+                center,
+                half_extent: [4.2, 4.2],
+                yaw_deg: primary_bearing,
+                blend_margin_m: 1.6,
+                riser_kind: riser_kind_for_biome(biome, TerracePadRole::CampClearing),
+            });
+            layout.landmarks.push(Landmark {
+                id: format!("{id}_heart"),
+                kind: "campfire".to_string(),
+                position: center,
+                narrative: false,
+            });
+            layout.lanes.push(Lane {
+                id: format!("{id}_camp_trail"),
+                grade: RoadGrade::Trail,
+                width_m: 2.2,
+                points: curved_arm(center, primary_bearing, r * 0.90, 0.0, 3),
+                fixed: false,
+            });
+            let tent_count = count_in(seed, id, "tent", 3, 7);
+            for k in 0..tent_count {
+                let th = hash_words(seed, SALT_HAMLET ^ 0x88, &[salt, k as i64]);
+                let b = normalize_deg(
+                    primary_bearing + 40.0 + k as f64 * (280.0 / tent_count.max(1) as f64),
+                );
+                let tr = (8.5 + 4.5 * unit(th)).min(r * 0.56);
+                let pos = polar(center, b, tr);
+                let hx = 1.8 + 0.7 * unit(th.rotate_left(13));
+                let hz = 1.5 + 0.5 * unit(th.rotate_left(27));
+                let front = [center[0] - pos[0], center[1] - pos[1]];
+                let yaw = yaw_from_front(front);
+                let tid = format!("{id}_tent_{k}");
+                layout.cottages.push(Plot {
+                    id: tid.clone(),
+                    kind: "tent",
+                    position: pos,
+                    half_extent: [hx, hz],
+                    yaw_deg: yaw,
+                });
+                pad_inputs.push(TerracePadInput {
+                    id: tid.clone(),
+                    role: TerracePadRole::CampClearing,
+                    center: pos,
+                    half_extent: [hx + 0.5, hz + 0.5],
+                    yaw_deg: yaw,
+                    blend_margin_m: 1.2,
+                    riser_kind: riser_kind_for_biome(biome, TerracePadRole::CampClearing),
+                });
+                let (_, v) = axes_from_yaw(yaw);
+                let door = [pos[0] + v[0] * (hz + 0.2), pos[1] + v[1] * (hz + 0.2)];
+                layout.footpaths.push(build_footpath(
+                    &tid,
+                    k,
+                    door,
+                    None,
+                    "packed_dirt",
+                    1.0,
+                    &layout.lanes,
+                    &layout.courtyard_greens,
+                ));
+            }
         }
     }
+
+    // Solve per-plot terraced stepping against the natural terrain sampler (NO macro pancakes).
+    let terracing = build_terraced_site_plan(id, center, r, biome, &pad_inputs, height_at);
+    for fp in &mut layout.farm_plots {
+        if let Some(pad) = terracing.pad(&fp.id) {
+            fp.terrace_elevation_m = pad.pad_elevation_m;
+            fp.has_retaining_riser = pad.needs_retaining_riser;
+        }
+    }
+    layout.terracing = Some(terracing);
+
     let (dressing_seed, interior_seed) = seeds(seed, id);
     layout.dressing_seed = dressing_seed;
     layout.interior_seed = interior_seed;

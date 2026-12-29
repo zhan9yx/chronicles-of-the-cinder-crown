@@ -39,19 +39,24 @@ pub use catalog::{
     QuestAnchorSpec, TownBlueprint, TownIdentity, TransportRole,
 };
 pub use layout::{
-    District, FacilityCount, Landmark, Lane, Plot, QuestAnchor, SettlementLayout, ShopCount,
-    SupplyHook, WaterwayRef,
+    procedural_layout, procedural_layout_on_terrain, procedural_layout_with_sampler,
+    CourtyardGreen, District, FacilityCount, FarmPlot, FootpathSegment, GateOpening,
+    HamletArchetype, HedgerowSpan, Landmark, Lane, OrchardGrove, Plot, QuestAnchor,
+    SettlementLayout, SettlementRingSpec, ShopCount, SupplyHook, WaterwayRef, YardEnclosure,
 };
 pub use network::{
     Corridor, CorridorClip, CorridorKind, NetworkNode, NetworkNodeKind, ReachabilityReport,
     TradeRoute, TransportNetwork,
 };
 pub use placement::{
-    resolve_procedural_in_region, ProceduralCandidate, MAX_PROCEDURAL_SPACING_M,
-    PROCEDURAL_CELL_M,
+    hamlet_archetype_for_probe, resolve_procedural_in_region, ProceduralCandidate,
+    MAX_PROCEDURAL_SPACING_M, PROCEDURAL_CELL_M,
 };
 pub use terrain::{
-    exclusion_generator_label, LandformExclusion, SegmentSurvey, TerrainProbe, TerrainSurveyor,
+    build_terraced_site_plan, exclusion_generator_label, riser_kind_for_biome,
+    sample_macro_gradient, LandformExclusion, RetainingRiser, RetainingRiserKind, SegmentSurvey,
+    TerracePad, TerracePadInput, TerracePadRole, TerracedSitePlan, TerrainProbe, TerrainSurveyor,
+    MAX_SINGLE_RISER_HEIGHT_M, MIN_BUILDING_RISER_M, MIN_FARM_RISER_M,
 };
 pub use world::{DistrictHit, Settlement, SettlementWorld};
 

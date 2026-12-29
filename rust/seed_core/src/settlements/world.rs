@@ -5,11 +5,13 @@ use serde_json::{json, Value};
 
 use super::catalog::{capital_blueprints, town_blueprints, TransportRole};
 use super::layout::{
-    capital_layout, facilities, procedural_layout, supply_hook, town_layout, FacilityCount,
-    SettlementLayout,
+    capital_layout, facilities, procedural_layout_on_terrain, supply_hook, town_layout,
+    FacilityCount, HamletArchetype, SettlementLayout,
 };
 use super::network::{CorridorClip, ReachabilityReport, TradeRoute, TransportNetwork};
-use super::placement::{procedural_name, resolve_procedural_in_region};
+use super::placement::{
+    hamlet_archetype_for_probe, procedural_name, resolve_procedural_in_region,
+};
 use super::terrain::{LandformExclusion, TerrainProbe, TerrainSurveyor};
 use super::{
     bearing_deg, dist, hash_str, hash_words, unit, FacilityKind, QualityTier, RegionRect,
@@ -214,6 +216,7 @@ impl SettlementWorld {
             RegionRect::from_bounds(chart.bounds).expanded(1.0),
         );
         procedural.sort_by(|a, b| (a.tier, &a.id).cmp(&(b.tier, &b.id)));
+        let mut proc_meta: Vec<(String, HamletArchetype)> = Vec::with_capacity(procedural.len());
         for c in procedural {
             let u = unit(hash_words(seed, SALT_POPULATION, &[hash_str(&c.id) as i64]));
             let population = match c.tier {
@@ -222,6 +225,12 @@ impl SettlementWorld {
                 _ => 6 + (20.0 * u).round() as u32,
             };
             let produces = [c.economy];
+            let archetype = hamlet_archetype_for_probe(c.tier, &c.probe, c.economy);
+            let identity = match c.tier {
+                SettlementTier::Village => archetype.as_str().to_string(),
+                _ => format!("{}_{}", c.economy.as_str(), c.tier.as_str()),
+            };
+            proc_meta.push((c.id.clone(), archetype));
             settlements.push(Settlement {
                 display_name: procedural_name(seed, &c.id, c.tier),
                 tier: c.tier,
@@ -232,7 +241,7 @@ impl SettlementWorld {
                 radius_m: c.radius_m,
                 elevation_m: c.probe.height_m,
                 biome_id: c.probe.biome.id_str(),
-                identity: format!("{}_{}", c.economy.as_str(), c.tier.as_str()),
+                identity,
                 transport_role: if c.tier == SettlementTier::PostStation {
                     TransportRole::Waystation
                 } else {
@@ -242,7 +251,7 @@ impl SettlementWorld {
                 population,
                 facilities: facilities(c.tier, population, None, c.probe.near_water, c.economy),
                 supply: supply_hook(&c.id, c.tier, population, &produces),
-                layout: procedural_layout(seed, &c.id, c.tier, [c.x, c.z], c.radius_m),
+                layout: SettlementLayout::default(),
                 road_id: c.road_id.clone(),
                 survey: Some(c.probe),
                 id: c.id,
@@ -263,6 +272,34 @@ impl SettlementWorld {
         if !isolated_pruned.is_empty() {
             settlements.retain(|s| !isolated_pruned.contains(&s.id));
             network = TransportNetwork::build(&surveyor, &settlements);
+        }
+
+        // Finalize procedural settlement layouts against live terrain contours and the
+        // resolved external corridor approach bearings so internal village lanes meet
+        // regional roads seamlessly and every pad steps along the hillside gradient.
+        for s in &mut settlements {
+            if s.fixed {
+                continue;
+            }
+            let archetype = proc_meta
+                .iter()
+                .find(|(id, _)| id == &s.id)
+                .map_or(HamletArchetype::HamletAgrarian, |(_, a)| *a);
+            let biome = s
+                .survey
+                .map_or_else(|| archetype.default_biome(), |p| p.biome);
+            let approach_bearings = network.approach_bearings_for(&s.id);
+            s.layout = procedural_layout_on_terrain(
+                seed,
+                &s.id,
+                s.tier,
+                [s.x, s.z],
+                s.radius_m,
+                archetype,
+                biome,
+                &approach_bearings,
+                &surveyor,
+            );
         }
         let mut trade_routes = Vec::new();
         let capitals: Vec<&Settlement> =
@@ -311,6 +348,19 @@ impl SettlementWorld {
             return None;
         }
         self.settlements.iter().find(|s| s.contains(x, z))
+    }
+
+    /// Evaluate per-plot terraced elevation at `(x, z)` given `natural_height_m`.
+    /// Outside individual building/courtyard/agricultural pads and their narrow contour
+    /// blend skirts, returns `natural_height_m` untouched (no macro plateau flattening).
+    pub fn sample_terraced_elevation(&self, x: f64, z: f64, natural_height_m: f64) -> f64 {
+        let Some(s) = self.settlement_at(x, z) else {
+            return natural_height_m;
+        };
+        match &s.layout.terracing {
+            Some(plan) => plan.sample_terraced_elevation(natural_height_m, x, z),
+            None => natural_height_m,
+        }
     }
 
     /// Nearest settlement center, optionally restricted to one tier; ties keep list order.

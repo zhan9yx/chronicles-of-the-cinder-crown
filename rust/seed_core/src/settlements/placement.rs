@@ -10,6 +10,7 @@
 
 use serde::Serialize;
 
+use super::layout::HamletArchetype;
 use super::terrain::{TerrainProbe, TerrainSurveyor};
 use super::{dist, hash_str, hash_words, unit, RegionRect, ResourceKind, SettlementTier};
 use crate::world_gen::MultiBiomeId;
@@ -229,6 +230,37 @@ fn common_ok(
     true
 }
 
+/// Classify a procedural settlement into a neutral, biome/terrain-driven hamlet archetype
+/// without relying on provisional city or lore names.
+pub fn hamlet_archetype_for_probe(
+    tier: SettlementTier,
+    p: &TerrainProbe,
+    economy: ResourceKind,
+) -> HamletArchetype {
+    if p.coastal || economy == ResourceKind::Fish || p.biome == MultiBiomeId::CoastalBay {
+        return HamletArchetype::CoastalFishingVillage;
+    }
+    if p.biome == MultiBiomeId::AlpineSnowpeak
+        || p.biome == MultiBiomeId::BasaltGorge
+        || p.height_m >= 210.0
+    {
+        return HamletArchetype::AlpineOutpost;
+    }
+    if p.biome == MultiBiomeId::TerracottaCanyon || (p.humidity < 0.25 && p.temperature_c > 18.0) {
+        return HamletArchetype::OasisCaravanserai;
+    }
+    if p.near_water || p.river_distance_m <= 420.0 || p.biome == MultiBiomeId::MarshFen {
+        return HamletArchetype::RiverMillVillage;
+    }
+    if p.biome == MultiBiomeId::WhisperingForest || economy == ResourceKind::Timber {
+        return HamletArchetype::ForestClearingHamlet;
+    }
+    if tier == SettlementTier::PostStation || p.road_distance_m <= 650.0 {
+        return HamletArchetype::TimberCrossroads;
+    }
+    HamletArchetype::HamletAgrarian
+}
+
 fn score_village(p: &TerrainProbe) -> Option<f64> {
     if p.footprint_grade > 0.18
         || p.center_grade > 0.14
@@ -244,7 +276,13 @@ fn score_village(p: &TerrainProbe) -> Option<f64> {
     if !p.near_water && p.humidity < 0.05 && p.river_distance_m > 1_500.0 {
         return None;
     }
-    let flat = 1.0 - p.footprint_grade / 0.18;
+    // Reward gentle rolling/terraceable hillsides (~2.5-8.5% grade) just as warmly as
+    // flat basins so villages hug real terraced hills instead of hunting dead-flat pans.
+    let terrace_fit = if p.footprint_grade <= 0.085 {
+        0.92 + 0.08 * (1.0 - ((p.footprint_grade - 0.045).abs() / 0.045).min(1.0))
+    } else {
+        0.92 * (1.0 - (p.footprint_grade - 0.085) / 0.095).max(0.0)
+    };
     let water = if p.near_water {
         1.0
     } else if p.river_distance_m < 1_500.0 {
@@ -253,7 +291,7 @@ fn score_village(p: &TerrainProbe) -> Option<f64> {
         0.3
     };
     let road = 1.0 - p.road_distance_m.min(4_000.0) / 4_000.0;
-    Some(0.35 * flat + 0.25 * water + 0.25 * village_fertility(p.biome) + 0.15 * road)
+    Some(0.35 * terrace_fit + 0.25 * water + 0.25 * village_fertility(p.biome) + 0.15 * road)
 }
 
 fn score_camp(p: &TerrainProbe) -> Option<f64> {
@@ -302,7 +340,7 @@ fn cell_candidates(
                 let z = cz as f64 * PROCEDURAL_CELL_M + margin + span * unit(h.rotate_left(29) ^ 0xA5A5);
                 let ru = unit(hash_words(seed, SALT_RADIUS, &[cx, cz, slot, tier as i64]));
                 let r = match tier {
-                    SettlementTier::Village => 80.0 + 50.0 * ru,
+                    SettlementTier::Village => 68.0 + 34.0 * ru,
                     _ => 40.0 + 20.0 * ru,
                 };
                 let p = surveyor.probe(x, z, r);

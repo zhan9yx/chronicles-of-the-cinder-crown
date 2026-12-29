@@ -19,7 +19,7 @@ use serde::Serialize;
 use super::layout::grade_width_m;
 use super::terrain::TerrainSurveyor;
 use super::world::Settlement;
-use super::{dist, q_mm, QualityTier, RegionRect, SettlementTier};
+use super::{bearing_deg, dist, q_mm, QualityTier, RegionRect, SettlementTier};
 use crate::relief::road_detail::RoadGrade;
 use crate::relief::street_section::SurfaceZone;
 
@@ -575,6 +575,36 @@ impl TransportNetwork {
 
     pub fn node_index(&self, id: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.id == id)
+    }
+
+    /// Deterministic outgoing compass bearings (atlas degrees) of all corridors touching
+    /// `settlement_id`, sorted and deduplicated within 3 degrees. Used so procedural
+    /// village lane spines and perimeter hedgerow gateways align seamlessly with external
+    /// spur/link roads.
+    pub fn approach_bearings_for(&self, settlement_id: &str) -> Vec<f64> {
+        let mut bearings = Vec::new();
+        for c in &self.corridors {
+            if c.points.len() < 2 {
+                continue;
+            }
+            if c.from_id == settlement_id {
+                bearings.push(bearing_deg(c.points[0], c.points[1]));
+            } else if c.to_id == settlement_id {
+                let last = c.points.len() - 1;
+                bearings.push(bearing_deg(c.points[last], c.points[last - 1]));
+            }
+        }
+        bearings.sort_by(f64::total_cmp);
+        let mut deduped: Vec<f64> = Vec::with_capacity(bearings.len());
+        for b in bearings {
+            if deduped
+                .iter()
+                .all(|&prev| ((b - prev + 540.0).rem_euclid(360.0) - 180.0).abs() >= 3.0)
+            {
+                deduped.push(b);
+            }
+        }
+        deduped
     }
 
     /// Nodes reachable from `start` over corridors (`false` everywhere if out of range).

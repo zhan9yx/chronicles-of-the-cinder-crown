@@ -145,3 +145,369 @@ fn m2_05_unit_region_rect_ownership_is_half_open() {
     assert_eq!(QualityTier::from_code(99), QualityTier::Ultra);
     assert_eq!(SettlementTier::parse("post_station"), Some(SettlementTier::PostStation));
 }
+
+fn polygon_area(verts: &[[f64; 2]]) -> f64 {
+    let mut sum = 0.0;
+    for i in 0..verts.len() {
+        let a = verts[i];
+        let b = verts[(i + 1) % verts.len()];
+        sum += a[0] * b[1] - b[0] * a[1];
+    }
+    0.5 * sum.abs()
+}
+
+fn min_dist_to_polyline(p: [f64; 2], pts: &[[f64; 2]]) -> f64 {
+    pts.windows(2)
+        .map(|seg| {
+            let (a, b) = (seg[0], seg[1]);
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let len2 = dx * dx + dz * dz;
+            if len2 <= 1e-12 {
+                dist(p, a)
+            } else {
+                let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / len2).clamp(0.0, 1.0);
+                dist(p, [a[0] + dx * t, a[1] + dz * t])
+            }
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn wp_rust_settlement_terraced_stepping_preserves_hillside_gradient_no_pancake() {
+    let center = [1_200.0, -850.0];
+    let radius_m = 82.0;
+    // Rolling 8.5% sloped hillside with gentle cross-valley undulation.
+    let hillside = |x: f64, z: f64| {
+        let dx = x - center[0];
+        let dz = z - center[1];
+        64.0 + 0.075 * dx + 0.04 * dz + 1.1 * (dx * 0.035).sin() * (dz * 0.028).cos()
+    };
+
+    for (idx, &archetype) in HamletArchetype::ALL.iter().enumerate() {
+        let id = format!("test_hill_{}", archetype.as_str());
+        let layout = procedural_layout_with_sampler(
+            42 + idx as u64,
+            &id,
+            SettlementTier::Village,
+            center,
+            radius_m,
+            archetype,
+            archetype.default_biome(),
+            &[35.0],
+            hillside,
+        );
+        let plan = layout.terracing.as_ref().expect("terracing plan");
+        assert!(plan.macro_flattening_disabled, "{id}: must disable giant flat pancakes");
+        assert!(
+            plan.elevation_span_m >= 2.0,
+            "{id}: sloped hillside must preserve >= 2m per-plot elevation spread, got {:.2}m",
+            plan.elevation_span_m
+        );
+        assert!(
+            plan.max_flat_pad_radius_m < radius_m * 0.25,
+            "{id}: individual pads must remain tight (got {:.1}m vs radius {radius_m}m)",
+            plan.max_flat_pad_radius_m
+        );
+        assert!(
+            !plan.retaining_risers.is_empty(),
+            "{id}: sloped village must emit retaining stone/timber risers"
+        );
+        for riser in &plan.retaining_risers {
+            assert!(
+                riser.height_m > 0.0 && riser.height_m <= MAX_SINGLE_RISER_HEIGHT_M + 1e-6,
+                "{id}: riser {} height {:.2}m exceeds cap",
+                riser.id,
+                riser.height_m
+            );
+            assert!(riser.top_elevation_m > riser.base_elevation_m);
+        }
+
+        // Inside every individual pad center, elevation equals the level pad height.
+        for pad in &plan.pads {
+            let nat = hillside(pad.center[0], pad.center[1]);
+            let sampled = plan.sample_terraced_elevation(nat, pad.center[0], pad.center[1]);
+            assert!(
+                (sampled - pad.pad_elevation_m).abs() < 1e-6,
+                "{id} pad {}: sampled {sampled} != pad {}",
+                pad.id,
+                pad.pad_elevation_m
+            );
+        }
+
+        // Outside all pad blend skirts (e.g. perimeter hills inside the village disc),
+        // natural hillside terrain is completely untouched (zero pancake flattening).
+        let mut untouched_samples = 0usize;
+        for deg in (0..360).step_by(15) {
+            let pt = polar(center, f64::from(deg), radius_m * 0.94);
+            let outside_all = plan
+                .pads
+                .iter()
+                .all(|pad| pad.signed_distance_m(pt[0], pt[1]) >= pad.blend_margin_m);
+            if outside_all {
+                let nat = hillside(pt[0], pt[1]);
+                let sampled = plan.sample_terraced_elevation(nat, pt[0], pt[1]);
+                assert!(
+                    (sampled - nat).abs() < 1e-9,
+                    "{id}: hill outside pad skirts was altered ({sampled} vs {nat})"
+                );
+                untouched_samples += 1;
+            }
+        }
+        assert!(untouched_samples >= 8, "{id}: expected untouched hillside apron samples");
+    }
+}
+
+#[test]
+fn wp_rust_settlement_five_ring_cohesive_spacing_footpaths_enclosures_and_framing() {
+    let center = [300.0, 400.0];
+    let radius_m = 80.0;
+    let slope = |x: f64, z: f64| 28.0 + 0.05 * (x - center[0]) - 0.03 * (z - center[1]);
+
+    for (idx, &archetype) in HamletArchetype::ALL.iter().enumerate() {
+        let id = format!("hamlet_case_{idx}");
+        let layout = procedural_layout_with_sampler(
+            1337 + idx as u64,
+            &id,
+            SettlementTier::Village,
+            center,
+            radius_m,
+            archetype,
+            archetype.default_biome(),
+            &[20.0, 205.0],
+            slope,
+        );
+
+        // 1. Neutral semantic archetype & 5 explicit rings (while preserving 2 districts).
+        assert_eq!(layout.hamlet_archetype, Some(archetype));
+        assert_eq!(layout.districts.len(), 2);
+        let ring_ids: Vec<&str> = layout.rings.iter().map(|r| r.id).collect();
+        assert_eq!(
+            ring_ids,
+            vec![
+                "core_square",
+                "inner_craft_cluster",
+                "cottage_yards",
+                "agricultural_belt",
+                "perimeter_hedgerow",
+            ]
+        );
+        assert!(!layout.courtyard_greens.is_empty());
+        assert!(layout.lanes.len() >= 2, "{id}: expected main + contour branch lanes");
+
+        // 2. Cozy human-scale cluster spacing: every building has a close neighbor (<= 16m wall gap)
+        //    and average nearest-neighbor wall gap is tight (<= 10m), not sparse lone boxes.
+        assert!(layout.cottages.len() >= 6, "{id}: got {} cottages", layout.cottages.len());
+        let mut wall_gaps = Vec::new();
+        for (i, a) in layout.cottages.iter().enumerate() {
+            let nearest_gap = layout
+                .cottages
+                .iter()
+                .enumerate()
+                .filter(|&(j, _)| j != i)
+                .map(|(_, b)| {
+                    (dist(a.position, b.position) - a.bounding_radius() - b.bounding_radius())
+                        .max(0.0)
+                })
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                nearest_gap <= 14.0,
+                "{id} {}: building stranded {:.1}m from nearest neighbor",
+                a.id,
+                nearest_gap
+            );
+            wall_gaps.push(nearest_gap);
+        }
+        let mean_gap = wall_gaps.iter().sum::<f64>() / wall_gaps.len() as f64;
+        assert!(
+            mean_gap <= 10.0,
+            "{id}: village core too sparse (mean wall gap {mean_gap:.2}m > 10m)"
+        );
+
+        // 3. Zero disconnected buildings or stalls: every single cottage & stall has a footpath
+        //    whose endpoint lands cleanly on a lane or courtyard green.
+        for building in layout.cottages.iter().chain(&layout.stalls) {
+            let fp = layout
+                .footpaths
+                .iter()
+                .find(|f| f.target_id == building.id)
+                .unwrap_or_else(|| panic!("{id}: missing footpath for {}", building.id));
+            assert!(fp.points.len() >= 2 && fp.length_m > 0.0, "{}", fp.id);
+            let start_d = dist(fp.points[0], building.position);
+            assert!(
+                start_d <= building.bounding_radius() + 1.2,
+                "{}: footpath start detached ({start_d:.2}m)",
+                fp.id
+            );
+            let end = *fp.points.last().unwrap();
+            let on_lane = layout
+                .lanes
+                .iter()
+                .map(|l| min_dist_to_polyline(end, &l.points))
+                .fold(f64::INFINITY, f64::min);
+            let on_green = layout
+                .courtyard_greens
+                .iter()
+                .map(|g| (dist(end, g.center) - g.half_extent[0].min(g.half_extent[1])).max(0.0))
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                on_lane.min(on_green) <= 0.25,
+                "{}: footpath endpoint does not meet lane or green (d={:.2}m)",
+                fp.id,
+                on_lane.min(on_green)
+            );
+        }
+
+        // 4. Continuous closed yard/paddock enclosures: zero floating disconnected segments.
+        assert!(
+            layout.enclosures.len() >= layout.cottages.len(),
+            "{id}: every cottage must carry a closed yard enclosure"
+        );
+        for enc in &layout.enclosures {
+            assert!(enc.closed, "{}: enclosure must be closed polygon", enc.id);
+            assert!(enc.vertices.len() >= 4, "{}: polygon too small", enc.id);
+            assert!(polygon_area(&enc.vertices) >= 20.0, "{}: degenerate polygon", enc.id);
+            assert!(
+                layout.cottages.iter().any(|c| c.id == enc.owner_plot_id),
+                "{}: floating enclosure with unknown owner {}",
+                enc.id,
+                enc.owner_plot_id
+            );
+            let gate = enc.gate.as_ref().expect("yard gate opening");
+            assert!(gate.edge_index < enc.vertices.len());
+            assert!(gate.width_m >= 1.2);
+        }
+
+        // 5. Outer working agricultural & framing ring: farm_plots, orchard_groves, hedgerows.
+        assert!(layout.farm_plots.len() >= 3, "{id}: expected >= 3 terraced farm plots");
+        assert_eq!(layout.fields.len(), layout.farm_plots.len());
+        assert!(
+            !layout.orchard_groves.is_empty(),
+            "{id}: expected >= 1 orchard grove in agricultural ring"
+        );
+        for grove in &layout.orchard_groves {
+            assert!(grove.tree_positions.len() >= 4, "{}: sparse orchard", grove.id);
+        }
+        assert!(
+            !layout.perimeter_hedgerows.is_empty(),
+            "{id}: expected perimeter hedgerows framing village edge"
+        );
+        for h in &layout.perimeter_hedgerows {
+            assert!(h.points.len() >= 3 && h.width_m > 0.0, "{}", h.id);
+        }
+    }
+}
+
+#[test]
+fn wp_rust_settlement_world_villages_are_terraced_connected_and_neutral() {
+    let expected_archetypes: Vec<&str> = HamletArchetype::ALL.iter().map(|a| a.as_str()).collect();
+    for seed in [7_u64, 42_u64] {
+        let world = SettlementWorld::resolve(seed, QualityTier::Medium);
+        let villages: Vec<&Settlement> = world.settlements_of_tier(SettlementTier::Village).collect();
+        assert!(villages.len() >= 5);
+        let mut sloped_with_elevation_spread = 0usize;
+        for v in &villages {
+            assert!(
+                expected_archetypes.contains(&v.identity.as_str()),
+                "village {} identity {} must be a neutral semantic archetype",
+                v.id,
+                v.identity
+            );
+            let plan = v.layout.terracing.as_ref().expect("village terracing");
+            assert!(plan.macro_flattening_disabled);
+            assert!(plan.max_flat_pad_radius_m < v.radius_m * 0.30);
+            if plan.macro_slope_grade >= 0.025 && plan.elevation_span_m >= 1.5 {
+                sloped_with_elevation_spread += 1;
+            }
+            assert!(!v.layout.lanes.is_empty(), "{} missing internal lanes", v.id);
+            assert!(
+                v.layout.footpaths.len() >= v.layout.cottages.len() + v.layout.stalls.len(),
+                "{} missing footpaths",
+                v.id
+            );
+            assert!(
+                v.layout.enclosures.len() >= v.layout.cottages.len(),
+                "{} missing closed enclosures",
+                v.id
+            );
+            assert!(!v.layout.farm_plots.is_empty(), "{} missing farm plots", v.id);
+            assert!(!v.layout.orchard_groves.is_empty(), "{} missing orchard groves", v.id);
+            assert!(
+                !v.layout.perimeter_hedgerows.is_empty(),
+                "{} missing perimeter hedgerows",
+                v.id
+            );
+            // World-level terraced query matches plan directly.
+            let sample = world.sample_terraced_elevation(v.x, v.z, v.elevation_m);
+            assert!(sample.is_finite());
+        }
+        assert!(
+            sloped_with_elevation_spread >= 1,
+            "seed {seed}: expected sloped world villages to preserve terraced elevation spread"
+        );
+    }
+}
+
+#[test]
+fn wp_rust_settlement_post_station_camp_and_contour_blend_smoothness() {
+    let center = [-420.0, 610.0];
+    let sloped = |x: f64, z: f64| 52.0 + 0.08 * (x - center[0]) - 0.05 * (z - center[1]);
+
+    let post = procedural_layout_with_sampler(
+        99,
+        "relay_test_0",
+        SettlementTier::PostStation,
+        center,
+        42.0,
+        HamletArchetype::TimberCrossroads,
+        crate::world_gen::MultiBiomeId::HighlandSteppe,
+        &[15.0],
+        sloped,
+    );
+    assert_eq!(post.cottages.len(), 3);
+    assert_eq!(post.footpaths.len(), 3);
+    assert!(post.enclosures.iter().any(|e| e.closed && e.kind == "corral"));
+    assert!(!post.perimeter_hedgerows.is_empty());
+    let post_plan = post.terracing.as_ref().expect("post terracing");
+    assert!(post_plan.macro_flattening_disabled);
+    assert!(post_plan.elevation_span_m >= 1.0);
+
+    let camp = procedural_layout_with_sampler(
+        101,
+        "camp_test_0",
+        SettlementTier::Camp,
+        center,
+        45.0,
+        HamletArchetype::ForestClearingHamlet,
+        crate::world_gen::MultiBiomeId::WhisperingForest,
+        &[210.0],
+        sloped,
+    );
+    assert!(camp.cottages.len() >= 3);
+    assert_eq!(camp.footpaths.len(), camp.cottages.len());
+    let camp_plan = camp.terracing.as_ref().expect("camp terracing");
+    assert!(camp_plan.macro_flattening_disabled);
+
+    // Verify smooth contour-blend skirt around a building pad (no cliff jumps).
+    let pad = post_plan
+        .pads
+        .iter()
+        .find(|p| p.role == TerracePadRole::RelayPad)
+        .expect("relay pad");
+    let a = pad.yaw_deg.to_radians();
+    let dir = [a.cos(), a.sin()];
+    let mut prev_h: Option<f64> = None;
+    for step in 0..=40 {
+        let d_out = (step as f64 / 40.0) * (pad.blend_margin_m + 2.0);
+        let px = pad.center[0] + dir[0] * (pad.half_extent[0] + d_out);
+        let pz = pad.center[1] + dir[1] * (pad.half_extent[0] + d_out);
+        let h = post_plan.sample_terraced_elevation(sloped(px, pz), px, pz);
+        assert!(h.is_finite());
+        if let Some(prev) = prev_h {
+            assert!(
+                (h - prev).abs() < 0.35,
+                "discontinuous jump across contour blend skirt ({prev} -> {h})"
+            );
+        }
+        prev_h = Some(h);
+    }
+}

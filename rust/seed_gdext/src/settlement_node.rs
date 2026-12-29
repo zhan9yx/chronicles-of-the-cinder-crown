@@ -198,6 +198,31 @@ impl SeedSettlementNode {
         }
     }
 
+    /// Read-only per-plot terraced grading plan for a settlement (`null` if none).
+    #[func]
+    pub fn get_settlement_terrace_json(&self, id: GString) -> GString {
+        let Some(world) = &self.world else {
+            return fail("not_resolved");
+        };
+        match world.settlement(&id.to_string()) {
+            Some(s) => out(&json!({ "ok": true, "terracing": s.layout.terracing })),
+            None => fail("unknown_settlement"),
+        }
+    }
+
+    /// Evaluate per-plot terraced elevation at `(x, z)` given `natural_height_m`.
+    /// Returns `natural_height_m` untouched outside individual pads and contour skirts.
+    #[func]
+    pub fn sample_terraced_elevation(&self, x: f64, z: f64, natural_height_m: f64) -> f64 {
+        if !x.is_finite() || !z.is_finite() || !natural_height_m.is_finite() {
+            return natural_height_m;
+        }
+        match &self.world {
+            Some(world) => world.sample_terraced_elevation(x, z, natural_height_m),
+            None => natural_height_m,
+        }
+    }
+
     /// Corridor pieces clipped to a world region.
     #[func]
     pub fn get_road_corridors_in_region(&self, min_x: f64, min_z: f64, max_x: f64, max_z: f64) -> GString {
