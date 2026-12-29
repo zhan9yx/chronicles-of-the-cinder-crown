@@ -3630,7 +3630,6 @@ void vertex() {
 
 void fragment() {
 	vec3 wn = normalize(v_world_normal);
-	float day = clamp(daylight_factor, 0.0, 1.0);
 	float cam_dist = length(v_world_pos - CAMERA_POSITION_WORLD);
 	float fine_fade = 1.0 - smoothstep(450.0, 1750.0, cam_dist);
 
@@ -3723,16 +3722,7 @@ void fragment() {
 	// Subtle procedural crag crevice AO (concavities gently shaded, sunlit peaks preserved)
 	float crag_ao = clamp(mix(0.76, 1.0, smoothstep(0.18, 0.68, h_c)) + snow_mask * 0.14, 0.70, 1.0);
 
-	// Astra Section 6.2 height-exponential atmospheric scattering written to Godot 4 post-lighting FOG
-	// (NEVER mixed into ALBEDO so shadowed faces stay crisp and converge naturally to sky radiance!)
-	float transmittance = 1.0;
-	FOG = seed_eval_aerial_fog_output(
-		CAMERA_POSITION_WORLD,
-		v_world_pos,
-		day,
-		night_sky_color,
-		transmittance
-	);
+	// Native WorldEnvironment fog owns atmospheric extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_wn, 0.0)).xyz);
 	ALBEDO = clamp(surf_col, vec3(0.008), vec3(0.96));
@@ -3814,14 +3804,7 @@ void fragment() {
 	vec3 base_lin = seed_srgb_to_linear(max(v_vert_color.rgb, vec3(0.04)));
 	float crown_grad = clamp(v_world_normal.y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 shaded = base_lin * mix(0.76, 1.12, crown_grad);
-	float t_out = 1.0;
-	FOG = seed_eval_aerial_fog_output(
-		CAMERA_POSITION_WORLD,
-		v_world_pos,
-		clamp(daylight_factor, 0.0, 1.0),
-		night_sky_color,
-		t_out
-	);
+	// Native WorldEnvironment fog owns extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 	ALBEDO = clamp(shaded, vec3(0.01), vec3(0.92));
 	ROUGHNESS = 0.78;
 	METALLIC = 0.0;
@@ -5086,8 +5069,40 @@ func _build_v5_ring_quadtree(
 
 	var min_y: float = INF
 	var max_y: float = -INF
-	var surface_tri_budget_indices: int = maxi(600, int(floor(float(ring_tri_cap) * 0.88)) * 3)
 	var max_tri_indices: int = ring_tri_cap * 3
+	# Pre-count exposed border/cutout skirt edges so downward stitch skirts always receive reserved index budget
+	var estimated_skirt_edges: int = 0
+	for scid: int in final_leaves:
+		var slvl: int = c_lvl[scid]
+		var sunit: int = 1 << (max_level - slvl)
+		var scx: int = c_gx[scid] / sunit
+		var scz: int = c_gz[scid] / sunit
+		var sf_n: bool = false
+		var sf_e: bool = false
+		var sf_s: bool = false
+		var sf_w: bool = false
+		if slvl < max_level and sunit >= 2:
+			var sflvl: int = slvl + 1
+			var sfx0: int = scx * 2
+			var sfz0: int = scz * 2
+			sf_n = leaf_lookup.has(_pack_quad_key(sflvl, sfx0, sfz0 - 1)) or leaf_lookup.has(_pack_quad_key(sflvl, sfx0 + 1, sfz0 - 1))
+			sf_s = leaf_lookup.has(_pack_quad_key(sflvl, sfx0, sfz0 + 2)) or leaf_lookup.has(_pack_quad_key(sflvl, sfx0 + 1, sfz0 + 2))
+			sf_w = leaf_lookup.has(_pack_quad_key(sflvl, sfx0 - 1, sfz0)) or leaf_lookup.has(_pack_quad_key(sflvl, sfx0 - 1, sfz0 + 1))
+			sf_e = leaf_lookup.has(_pack_quad_key(sflvl, sfx0 + 2, sfz0)) or leaf_lookup.has(_pack_quad_key(sflvl, sfx0 + 2, sfz0 + 1))
+		if not sf_n and not _has_neighbor_same_or_coarser(leaf_lookup, slvl, scx, scz - 1):
+			estimated_skirt_edges += 1
+		if not sf_e and not _has_neighbor_same_or_coarser(leaf_lookup, slvl, scx + 1, scz):
+			estimated_skirt_edges += 1
+		if not sf_s and not _has_neighbor_same_or_coarser(leaf_lookup, slvl, scx, scz + 1):
+			estimated_skirt_edges += 1
+		if not sf_w and not _has_neighbor_same_or_coarser(leaf_lookup, slvl, scx - 1, scz):
+			estimated_skirt_edges += 1
+	var min_skirt_reserve_indices: int = int(ceil(float(ring_tri_cap) * 0.16)) * 3
+	var skirt_reserve_indices: int = mini(
+		maxi(min_skirt_reserve_indices, estimated_skirt_edges * 6),
+		int(floor(float(max_tri_indices) * 0.40))
+	)
+	var surface_tri_budget_indices: int = maxi(600, max_tri_indices - skirt_reserve_indices)
 
 	for cid: int in final_leaves:
 		if indices.size() + 24 > surface_tri_budget_indices:
@@ -5254,11 +5269,28 @@ func _build_v5_ring_quadtree(
 		custom1[c_base + 2] = w_moss
 		custom1[c_base + 3] = w_snow
 
-	# 6. Emit downward stitch skirts along exposed boundaries/cutouts within strict triangle budget
-	for si: int in range(skirt_va.size()):
-		if indices.size() + 6 > max_tri_indices:
-			break
-		_append_v5_skirt_quad(skirt_va[si], skirt_vb[si], skirt_nrm[si], skirt_drop, positions, normals, colors, custom0, custom1, indices)
+	# 6. Emit downward stitch skirts along exposed boundaries/cutouts using reserved index budget
+	#    (ensures steep stepped terrain & cutout edges always close seamlessly without raw gaps).
+	var skirt_needed_indices: int = skirt_va.size() * 6
+	var skirt_limit_indices: int = max_tri_indices
+	if indices.size() + skirt_needed_indices > skirt_limit_indices:
+		# Prioritize steepest / highest-relief boundary edges first if a synthetic tight cap is hit
+		var skirt_order: Array[int] = []
+		skirt_order.resize(skirt_va.size())
+		for si: int in range(skirt_va.size()):
+			skirt_order[si] = si
+		skirt_order.sort_custom(func(a: int, b: int) -> bool:
+			var ya: float = absf(positions[skirt_va[a]].y - positions[skirt_vb[a]].y) + maxf(positions[skirt_va[a]].y, positions[skirt_vb[a]].y) * 0.15
+			var yb: float = absf(positions[skirt_va[b]].y - positions[skirt_vb[b]].y) + maxf(positions[skirt_va[b]].y, positions[skirt_vb[b]].y) * 0.15
+			return ya > yb
+		)
+		for si: int in skirt_order:
+			if indices.size() + 6 > skirt_limit_indices:
+				break
+			_append_v5_skirt_quad(skirt_va[si], skirt_vb[si], skirt_nrm[si], skirt_drop, positions, normals, colors, custom0, custom1, indices)
+	else:
+		for si: int in range(skirt_va.size()):
+			_append_v5_skirt_quad(skirt_va[si], skirt_vb[si], skirt_nrm[si], skirt_drop, positions, normals, colors, custom0, custom1, indices)
 
 	return {
 		"ok": not positions.is_empty() and not indices.is_empty(),

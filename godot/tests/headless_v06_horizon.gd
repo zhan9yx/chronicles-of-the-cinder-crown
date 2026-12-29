@@ -265,7 +265,7 @@ func _phase_0_setup_and_shader_fog_contract() -> void:
 		var scode: String = hz_mat.shader.code
 		_check(not scode.contains(" \u00b7 "), "Horizon shader obeys character hygiene")
 		_check(scode.contains("seed_srgb_to_linear("), "Horizon shader linearizes sRGB vertex colors via seed_srgb_to_linear")
-		_check(scode.contains("FOG = seed_eval_aerial_fog_output("), "Horizon shader writes Astra 6.2 haze to Godot 4 post-lighting FOG output")
+		_check(not scode.contains("FOG =") and not scode.contains("FOG="), "Horizon shader uses native WorldEnvironment fog with zero custom FOG = writes")
 		_check(not scode.contains("seed_apply_unified_aerial_perspective("), "Horizon shader no longer bakes aerial perspective into ALBEDO")
 		_check(not scode.contains("ALBEDO = mix(ALBEDO"), "Horizon shader has zero ALBEDO = mix(ALBEDO, ...) haze")
 		_check(scode.contains("NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_wn"), "Horizon shader applies multi-scale world-space alpine rock-crag micro-normals")

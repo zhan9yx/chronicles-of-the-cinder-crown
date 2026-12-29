@@ -234,9 +234,5 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = mix(0.68, 0.28, eff_plunge_collar) * mix(0.32, 1.0, day);
 	ALPHA = final_alpha;
-
-	if (aerial_fog_enabled) {
-		float aerial_t = 1.0;
-		FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
-	}
+	// Native WorldEnvironment fog owns extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 }

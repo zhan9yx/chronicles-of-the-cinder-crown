@@ -786,10 +786,6 @@ void fragment() {
 		} else {
 			ALPHA = base_alpha_r;
 		}
-
-		if (aerial_fog_enabled) {
-			float aerial_t = 1.0;
-			FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
-		}
+		// Native WorldEnvironment fog owns extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 	}
 }

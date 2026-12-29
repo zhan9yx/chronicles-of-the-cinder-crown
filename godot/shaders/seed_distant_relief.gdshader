@@ -398,23 +398,7 @@ void fragment() {
 	float total_wet = clamp(max(weather_rain_wetness, max(vert_wet * 0.65, splash_zone * 0.85)), 0.0, 1.0) * (1.0 - snow);
 	final_albedo *= mix(1.0, 0.74, total_wet);
 
-	// Weather-driven post-lighting aerial perspective (crisp & clear on sunny noon;
-	// strict no-op when weather_aerial_strength == 0.0 so native WorldEnvironment fog owns single-pass).
-	if (weather_aerial_strength > 0.001) {
-		vec3 delta = world_p - CAMERA_POSITION_WORLD;
-		float dist = length(delta);
-		vec3 vdir = (dist > 1e-4) ? (delta / dist) : vec3(0.0, 0.0, -1.0);
-		float d_eff = max(dist - 240.0, 0.0);
-		float clarity = clamp(weather_aerial_clarity, 0.0, 1.0);
-		float overcast_boost = mix(0.45, 1.35, clamp(weather_overcast, 0.0, 1.0));
-		float beta = weather_aerial_strength * 0.00055 * mix(1.45, 0.55, clarity) * overcast_boost;
-		float height_att = exp(-max(world_p.y, 0.0) / 360.0);
-		float fog_alpha = clamp(1.0 - exp(-beta * d_eff * (0.35 + 0.65 * height_att)), 0.0, 0.88);
-		float fwd = pow(max(dot(vdir, sun_n), 0.0), 4.0) * (1.0 - weather_overcast * 0.75) * clamp(daylight_factor, 0.0, 1.0);
-		vec3 day_air = mix(weather_air_tint, weather_sun_tint, clamp(fwd * 0.42, 0.0, 0.55));
-		vec3 fog_rgb = mix(night_air_tint, day_air, clamp(daylight_factor, 0.0, 1.0));
-		FOG = vec4(max(fog_rgb, vec3(0.0)), fog_alpha);
-	}
+	// Native WorldEnvironment fog owns aerial extinction (no custom material fog write; avoids Vulkan FOG_USED black-out).
 
 	// Single-pass exposure-stable AO (AO_LIGHT_AFFECT strictly <= 0.24).
 	float crag_crevice = (1.0 - spur) * (1.0 - gully);

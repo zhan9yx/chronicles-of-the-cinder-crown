@@ -35,6 +35,10 @@ param(
     [string]$Profile = "both",
     [string]$Cameras = "",
     [string]$Conditions = "",
+    [ValidateSet("vulkan", "d3d12", "opengl3")]
+    [string]$RenderingDriver = "vulkan",
+    [ValidateSet("safe", "unsafe", "separate")]
+    [string]$RenderThread = "safe",
     [switch]$BuildRelease,
     [switch]$LowRam,
     [switch]$AllowUnoptimizedDll,
@@ -290,7 +294,15 @@ function Invoke-DeliveryCapturePass {
     $godotArgs = New-Object System.Collections.Generic.List[string]
     $godotArgs.Add("--path")
     $godotArgs.Add($GodotDir)
+    $godotArgs.Add("--rendering-driver")
+    $godotArgs.Add($RenderingDriver)
+    $godotArgs.Add("--render-thread")
+    $godotArgs.Add($RenderThread)
     if ($PassProfile -eq "native_1080p") {
+        # Fullscreen at 0,0 prevents Windows taskbar/chrome from cropping 1920x1080 to ~1886x1061.
+        $godotArgs.Add("--fullscreen")
+        $godotArgs.Add("--position")
+        $godotArgs.Add("0,0")
         $godotArgs.Add("--resolution")
         $godotArgs.Add("1920x1080")
     }

@@ -88,7 +88,7 @@ func _run() -> void:
 	var orphan_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var root_before: int = root.get_child_count()
 
-	var tmp_dir: String = "/tmp/wp_perf_1_shader_lod_%d" % OS.get_process_id()
+	var tmp_dir: String = ProjectSettings.globalize_path("user://test_tmp/wp_perf_1_shader_lod_%d" % OS.get_process_id())
 	_rm_dir_recursive(tmp_dir)
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 

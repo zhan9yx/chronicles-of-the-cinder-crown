@@ -557,7 +557,7 @@ func _run() -> void:
 		if i + 1 < args.size() and args[i] == "--out-dir":
 			_keep_out_dir = args[i + 1]
 
-	var tmp_base: String = _keep_out_dir if not _keep_out_dir.is_empty() else "/tmp/v5_03_snapshot_channels_test"
+	var tmp_base: String = _keep_out_dir if not _keep_out_dir.is_empty() else ProjectSettings.globalize_path("user://test_tmp/v5_03_snapshot_channels_test_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(tmp_base)
 
 	await process_frame
