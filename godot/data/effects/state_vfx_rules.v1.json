@@ -1,0 +1,461 @@
+{
+  "schema": "seed.state_vfx_rules.v1",
+  "version": 1,
+  "rules": [
+    {
+      "id": "culinary_steam_heavy",
+      "priority": 100,
+      "state_tags_any": ["hot_thermal", "warmed", "steamed"],
+      "matter_classes_any": ["culinary_food", "liquid"],
+      "host_archetypes_any": ["food_item"],
+      "min_entity_temp_c": 45.0,
+      "min_delta_t_c": 60.0,
+      "particle_cues": [
+        {
+          "cue_id": "steam_wisp",
+          "count": 6,
+          "intensity": 1.0,
+          "opacity": 0.88,
+          "rise_speed": 0.95,
+          "scale_base": 0.14
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.15,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "culinary_steam_faint",
+      "priority": 95,
+      "state_tags_any": ["hot_thermal", "warmed", "steamed"],
+      "matter_classes_any": ["culinary_food", "liquid"],
+      "host_archetypes_any": ["food_item"],
+      "min_entity_temp_c": 45.0,
+      "min_delta_t_c": 25.0,
+      "max_delta_t_c": 59.99,
+      "particle_cues": [
+        {
+          "cue_id": "steam_wisp",
+          "count": 2,
+          "intensity": 0.28,
+          "opacity": 0.3,
+          "rise_speed": 0.52,
+          "scale_base": 0.09
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.1,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "sinking_frost_mist",
+      "priority": 94,
+      "state_tags_any": ["cold_thermal", "chilled", "frozen", "refreshed"],
+      "matter_classes_any": ["culinary_food", "liquid", "stone_ice"],
+      "host_archetypes_any": ["food_item", "liquid_hazard", "wood_prop", "metal_equipment"],
+      "max_entity_temp_c": 4.0,
+      "max_delta_t_c": -22.0,
+      "particle_cues": [
+        {
+          "cue_id": "frost_mist",
+          "count": 5,
+          "intensity": 0.85,
+          "opacity": 0.72,
+          "sink_speed": -0.65,
+          "scale_base": 0.13
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.48,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.25,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "dry_frost_only",
+      "priority": 92,
+      "state_tags_any": ["cold_thermal", "chilled", "frozen"],
+      "matter_classes_any": ["culinary_food", "liquid", "stone_ice"],
+      "host_archetypes_any": ["food_item", "liquid_hazard", "wood_prop", "metal_equipment"],
+      "max_entity_temp_c": 4.0,
+      "min_delta_t_c": -21.99,
+      "particle_cues": [],
+      "shader_overlays": {
+        "frost_01": 0.68,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "hearth_flame_embers_smoke",
+      "priority": 90,
+      "state_tags_any": ["burning"],
+      "matter_classes_any": ["wood_fuel", "stone_ice"],
+      "host_archetypes_any": ["hearth_prop", "wood_prop"],
+      "particle_cues": [
+        {
+          "cue_id": "hearth_flame",
+          "count": 8,
+          "intensity": 1.0,
+          "opacity": 0.94,
+          "rise_speed": 1.9,
+          "scale_base": 0.12,
+          "flicker_hz": 7.5
+        },
+        {
+          "cue_id": "steam_wisp",
+          "count": 3,
+          "intensity": 0.55,
+          "opacity": 0.42,
+          "rise_speed": 1.45,
+          "scale_base": 0.18,
+          "smoke_tint": [0.16, 0.14, 0.15]
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.55,
+        "heat_glow_01": 0.85,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 7.5,
+      "emits_flame": true
+    },
+    {
+      "id": "actor_engulfed_flame",
+      "priority": 88,
+      "state_tags_any": ["burning"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "burning",
+          "count": 10,
+          "intensity": 1.0,
+          "opacity": 0.96,
+          "rise_speed": 2.15,
+          "scale_base": 0.1
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.32,
+        "heat_glow_01": 0.72,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.55,
+        "actor_rim_color": [1.0, 0.38, 0.12]
+      },
+      "light_flicker_hz": 9.0,
+      "emits_flame": true
+    },
+    {
+      "id": "actor_frozen_rime",
+      "priority": 84,
+      "state_tags_any": ["frozen"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather", "metal"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "frost_mist",
+          "count": 4,
+          "intensity": 0.75,
+          "opacity": 0.65,
+          "sink_speed": -0.55,
+          "scale_base": 0.11
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.92,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.3,
+        "actor_rim_strength": 0.48,
+        "actor_rim_color": [0.45, 0.86, 1.0]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_chilled_frostbite",
+      "priority": 80,
+      "state_tags_any": ["frostbitten", "chilled"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "frost_mist",
+          "count": 3,
+          "intensity": 0.55,
+          "opacity": 0.48,
+          "sink_speed": -0.45,
+          "scale_base": 0.09
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.52,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.12,
+        "actor_rim_strength": 0.3,
+        "actor_rim_color": [0.58, 0.88, 1.0]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_shocked_arc",
+      "priority": 78,
+      "state_tags_any": ["shocked"],
+      "matter_classes_any": ["organic_flesh", "metal", "cloth_leather"],
+      "host_archetypes_any": ["living_actor", "metal_equipment"],
+      "particle_cues": [
+        {
+          "cue_id": "shocked",
+          "count": 8,
+          "intensity": 0.95,
+          "opacity": 1.0,
+          "scale_base": 0.085
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.62,
+        "actor_rim_color": [0.48, 0.82, 1.0]
+      },
+      "light_flicker_hz": 14.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_grievous_wound",
+      "priority": 76,
+      "state_tags_any": ["grievous_wound"],
+      "matter_classes_any": ["organic_flesh"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "grievous_wound",
+          "count": 6,
+          "intensity": 0.9,
+          "opacity": 0.84,
+          "scale_base": 0.1
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.15,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.15,
+        "actor_rim_strength": 0.5,
+        "actor_rim_color": [0.76, 0.08, 0.16]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_bleeding",
+      "priority": 74,
+      "state_tags_any": ["bleeding"],
+      "matter_classes_any": ["organic_flesh"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "bleeding",
+          "count": 6,
+          "intensity": 0.85,
+          "opacity": 0.95,
+          "scale_base": 0.065
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.1,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.1,
+        "actor_rim_strength": 0.36,
+        "actor_rim_color": [0.88, 0.14, 0.18]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_silenced",
+      "priority": 72,
+      "state_tags_any": ["silenced"],
+      "matter_classes_any": ["organic_flesh"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "silenced",
+          "count": 8,
+          "intensity": 0.85,
+          "opacity": 0.88,
+          "scale_base": 0.075
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.44,
+        "actor_rim_color": [0.58, 0.34, 0.92]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_stunned",
+      "priority": 70,
+      "state_tags_any": ["stunned"],
+      "matter_classes_any": ["organic_flesh"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "stunned",
+          "count": 6,
+          "intensity": 1.0,
+          "opacity": 1.0,
+          "scale_base": 0.08
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.42,
+        "actor_rim_color": [1.0, 0.84, 0.32]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_poisoned_slime",
+      "priority": 68,
+      "state_tags_any": ["envenomed", "poisoned"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather"],
+      "host_archetypes_any": ["living_actor"],
+      "particle_cues": [
+        {
+          "cue_id": "poisoned",
+          "count": 6,
+          "intensity": 0.85,
+          "opacity": 0.9,
+          "scale_base": 0.075
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.65,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.25,
+        "actor_rim_strength": 0.4,
+        "actor_rim_color": [0.42, 0.95, 0.22]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_oiled_slick",
+      "priority": 64,
+      "state_tags_any": ["oiled"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather", "wood_fuel", "metal"],
+      "host_archetypes_any": ["living_actor", "wood_prop", "metal_equipment"],
+      "particle_cues": [
+        {
+          "cue_id": "oiled",
+          "count": 4,
+          "intensity": 0.65,
+          "opacity": 0.82,
+          "scale_base": 0.06
+        }
+      ],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.72,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.55,
+        "actor_rim_strength": 0.18,
+        "actor_rim_color": [0.45, 0.34, 0.18]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "actor_wet_soaked",
+      "priority": 60,
+      "state_tags_any": ["soaked", "wet"],
+      "matter_classes_any": ["organic_flesh", "cloth_leather", "metal", "wood_fuel"],
+      "host_archetypes_any": ["living_actor", "garment", "metal_equipment", "shield"],
+      "particle_cues": [],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.78,
+        "actor_rim_strength": 0.18,
+        "actor_rim_color": [0.46, 0.78, 1.0]
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    },
+    {
+      "id": "equipment_durability_wear",
+      "priority": 40,
+      "state_tags_any": ["worn", "damaged", "broken"],
+      "matter_classes_any": ["metal", "cloth_leather", "wood_fuel"],
+      "host_archetypes_any": ["metal_equipment", "shield", "garment"],
+      "particle_cues": [],
+      "shader_overlays": {
+        "frost_01": 0.0,
+        "slime_01": 0.0,
+        "char_01": 0.0,
+        "heat_glow_01": 0.0,
+        "wetness_factor": 0.0,
+        "actor_rim_strength": 0.0
+      },
+      "light_flicker_hz": 0.0,
+      "emits_flame": false
+    }
+  ]
+}

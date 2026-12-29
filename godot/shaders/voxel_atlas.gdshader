@@ -49,6 +49,11 @@ instance uniform float instance_wetness : hint_range(0.0, 1.0) = 0.0;
 uniform float snow_cover_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float char_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float heat_glow_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float frost_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float slime_01 : hint_range(0.0, 1.0) = 0.0;
+uniform float durability_wear_01 : hint_range(0.0, 1.0) = 0.0;
+// Per-instance packed status overlays (x=frost_01, y=slime_01, z=durability_wear_01, w=heat_glow_01)
+instance uniform vec4 instance_status_overlay = vec4(0.0);
 uniform float exposure_factor : hint_range(0.05, 3.0) = 1.0;
 uniform int quality_tier : hint_range(0, 3) = 2;
 // Opt in only on the urban building batch. Other users of this atlas retain
@@ -402,14 +407,47 @@ void fragment() {
 		roughness_val = mix(roughness_val, 0.86, c_w);
 		metallic_val = mix(metallic_val, 0.0, c_w);
 	}
-	if (heat_glow_01 > 0.001 && !is_living_eye_or_skin) {
-		float h = clamp(heat_glow_01, 0.0, 1.0);
+	float eff_heat_glow = clamp(max(heat_glow_01, instance_status_overlay.w), 0.0, 1.0);
+	if (eff_heat_glow > 0.001 && !is_living_eye_or_skin) {
+		float h = eff_heat_glow;
 		vec3 c_lo = srgb_to_linear(vec3(0.45, 0.05, 0.015));
 		vec3 c_mid = srgb_to_linear(vec3(1.0, 0.36, 0.06));
 		vec3 c_hi = srgb_to_linear(vec3(1.0, 0.86, 0.45));
 		vec3 ember = mix(mix(vec3(0.0), c_lo, smoothstep(0.0, 0.35, h)), c_mid, smoothstep(0.25, 0.72, h));
 		ember = mix(ember, c_hi, smoothstep(0.68, 1.0, h));
 		extra_emission += ember * (h * h * 4.4);
+	}
+	float eff_frost = clamp(max(frost_01, instance_status_overlay.x), 0.0, 1.0);
+	if (eff_frost > 0.001 && !is_living_eye_or_skin) {
+		float rime_n = seed_reg_noise2(v_world_pos.xz * 4.5 + vec2(v_world_pos.y * 3.1, -v_world_pos.y * 2.3));
+		float frost_w = clamp(eff_frost * mix(0.62, 1.0, smoothstep(0.22, 0.78, rime_n)), 0.0, 1.0);
+		vec3 frost_col = srgb_to_linear(vec3(0.76, 0.90, 0.98));
+		base_albedo = mix(base_albedo, frost_col, frost_w * 0.76);
+		roughness_val = mix(roughness_val, 0.30, frost_w * 0.65);
+		metallic_val = mix(metallic_val, 0.0, frost_w * 0.75);
+		specular_val = mix(specular_val, 0.74, frost_w * 0.65);
+		clearcoat_val = max(clearcoat_val, frost_w * 0.48);
+		clearcoat_rough = min(clearcoat_rough, 0.14);
+	}
+	float eff_slime = clamp(max(slime_01, instance_status_overlay.y), 0.0, 1.0);
+	if (eff_slime > 0.001 && !is_living_eye_or_skin) {
+		float slick_n = seed_reg_noise2(v_world_pos.xz * 3.8 + vec2(v_world_pos.y * 2.6, -v_world_pos.x * 1.4));
+		float slime_w = clamp(eff_slime * mix(0.55, 1.0, smoothstep(0.18, 0.82, slick_n)), 0.0, 1.0);
+		vec3 slime_col = srgb_to_linear(vec3(0.16, 0.34, 0.14));
+		base_albedo = mix(base_albedo * 0.78, slime_col, slime_w * 0.52);
+		roughness_val = mix(roughness_val, 0.14, slime_w * 0.82);
+		specular_val = mix(specular_val, 0.82, slime_w * 0.70);
+		clearcoat_val = max(clearcoat_val, slime_w * 0.85);
+		clearcoat_rough = min(clearcoat_rough, 0.06);
+	}
+	float eff_wear = clamp(max(durability_wear_01, instance_status_overlay.z), 0.0, 1.0);
+	if (eff_wear > 0.001 && !is_living_eye_or_skin) {
+		float scuff_n = seed_reg_noise2(v_local_pos.xz * 11.5 + vec2(v_local_pos.y * 8.7, v_local_pos.z * 5.3));
+		float wear_mask = clamp(eff_wear * smoothstep(0.25, 0.85, scuff_n + eff_wear * 0.45), 0.0, 1.0);
+		vec3 tarnish_col = srgb_to_linear(vec3(0.24, 0.21, 0.19));
+		base_albedo = mix(base_albedo, tarnish_col, wear_mask * 0.62);
+		roughness_val = mix(roughness_val, 0.86, wear_mask * 0.75);
+		metallic_val *= (1.0 - wear_mask * 0.48);
 	}
 
 	// Living eye cornea (ID 30): Distance-Adaptive Option 2 (Near LOD0 Rev C3) +
