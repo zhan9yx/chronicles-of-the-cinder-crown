@@ -33,6 +33,9 @@ signal equipment_instance_synced(weapon_state: Dictionary)
 signal wetness_synced(wetness_01: float, summary: Dictionary)
 
 const SCHEMA_VERSION: int = 1
+const V7_STYLE_ID: String = "teardown_v7_option3"
+const V7_BODY_PITCH_M: float = 0.03125
+const V7_HAND_PITCH_M: float = 0.015625
 const Armory := preload("res://scripts/seed_armory.gd")
 const ThirdArmory := preload("res://scripts/seed_third_armory.gd")
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
@@ -1709,8 +1712,45 @@ func transfer_formal_garment(action: Dictionary) -> Dictionary:
 func equip_garment(item_id: String, slot_override: String = "", emit_toast: bool = true) -> Dictionary:
 	var asset_id := item_id.strip_edges()
 	if Wardrobe.has_item(asset_id):
-		var slot_names := {"head": "headwear_hat", "torso": "upper_outfit", "legs": "lower_outfit",
-			"boots": "footwear_shoes", "cloak": "cloak_backpiece"}
+		var slot_names := {
+			"head": "headwear_hat", "face": "face_accessory", "torso": "upper_outfit",
+			"legs": "lower_outfit", "waist": "waist_ornament", "boots": "footwear_shoes",
+			"cloak": "cloak_backpiece", "glove": "gloves", "gloves": "gloves",
+		}
+		if Wardrobe.is_v7_cgrip_glove(asset_id):
+			_equipped_slots["glove"] = asset_id
+			var g_spec: Dictionary = Wardrobe.V7_CGRIP_GLOVE_CATALOG.get(asset_id, {}) as Dictionary
+			var g_tier: String = "half_finger" if bool(g_spec.get("fingerless", false)) else "full_leather"
+			_active_glove_style = g_tier
+			if not _dynamic_garment_specs.has(asset_id):
+				var p_col := Color.from_string(str(g_spec.get("primary", "#6b472b")), Color("#6b472b"))
+				var s_col := Color.from_string(str(g_spec.get("secondary", "#402a1a")), Color("#402a1a"))
+				_dynamic_garment_specs[asset_id] = {
+					"id": asset_id,
+					"slot": "glove",
+					"name_en": asset_id,
+					"name_zh": str(g_spec.get("name_zh", asset_id)),
+					"glove_style": g_tier,
+					"mount_slots": ["glove_l", "glove_r"],
+					"primary_color": [p_col.r, p_col.g, p_col.b, 1.0],
+					"accent_color": [s_col.r, s_col.g, s_col.b, 1.0],
+					"roughness": float(g_spec.get("roughness", 0.65)),
+					"metallic": float(g_spec.get("metallic", 0.08)),
+					"v7_cgrip_glove": true,
+					"v7_style_id": V7_STYLE_ID,
+				}
+			var g_snap: Dictionary = sync_all(emit_toast)
+			outfit_item_equipped.emit("glove", asset_id, g_snap)
+			return {
+				"ok": true,
+				"slot": "glove",
+				"item_id": asset_id,
+				"name_zh": str(g_spec.get("name_zh", asset_id)),
+				"v7_cgrip_glove": true,
+				"style_id": V7_STYLE_ID,
+				"glove_style": _active_glove_style,
+				"snapshot": g_snap,
+			}
 		return transfer_formal_garment({"kind": "equip", "item_id": asset_id, "slot": slot_names.get(slot_override, slot_override)})
 	var resolved_id: String = _resolve_garment_id_instance(item_id, slot_override)
 	if resolved_id.is_empty():
@@ -3013,6 +3053,10 @@ func get_wardrobe_snapshot() -> Dictionary:
 	return {
 		"schema": "seed_wardrobe_1p_sync_v1",
 		"schema_version": SCHEMA_VERSION,
+		"style_id": V7_STYLE_ID,
+		"canonical_v7": true,
+		"v7_hand_pitch_m": V7_HAND_PITCH_M,
+		"legacy_prism_fallback_active": false,
 		"attached": _attached,
 		"sync_revision": _sync_revision,
 		"equipped_slots": _equipped_slots.duplicate(true),
@@ -3030,6 +3074,23 @@ func get_wardrobe_snapshot() -> Dictionary:
 		"xpbd_cape_config": _active_cape_config.duplicate(true),
 		"xpbd_cape_audit": _last_cape_audit.duplicate(true),
 		"wearable_fitter_summary": fitter_summary,
+	}
+
+
+func get_v7_1p_sync_status() -> Dictionary:
+	var hands_root: Node3D = _find_fp_hands_root()
+	return {
+		"canonical_v7": true,
+		"style_id": V7_STYLE_ID,
+		"body_pitch_m": V7_BODY_PITCH_M,
+		"hand_pitch_m": V7_HAND_PITCH_M,
+		"cgrip_gloves_supported": true,
+		"cgrip_glove_catalog_count": Wardrobe.V7_CGRIP_GLOVE_CATALOG.size(),
+		"legacy_prism_fallback_active": false,
+		"glove_style": _active_glove_style,
+		"equipped_glove_id": str(_equipped_slots.get("glove", "glove_none")),
+		"fp_hands_bound": hands_root != null and is_instance_valid(hands_root),
+		"fp_sync_mode": _fp_last_sync_mode,
 	}
 
 
@@ -3347,7 +3408,7 @@ func _sync_single_3p_slot(slot: String) -> void:
 				piece_perch_ridge = bool(br_prof.get("perch_ridge", false))
 
 		var g_node: Node3D = null
-		if not catalog_id.is_empty() and mount_slots.size() == 1:
+		if not catalog_id.is_empty():
 			g_node = _try_hydrate_catalog_3p_garment(catalog_id, piece_item_id, mslot)
 		if g_node == null:
 			g_node = _build_sculpted_3p_garment_node(
@@ -3550,11 +3611,36 @@ func _build_sculpted_3p_garment_node(
 	var is_cloak: bool = mount_slot == "cloak" or mount_slot == "cape"
 
 	if is_glove:
-		var rx_g: float = maxf(0.032, dims.x * 0.44)
-		var rz_g: float = maxf(0.024, dims.z * 0.44)
-		var half_g: float = maxf(0.045, dims.y * 0.48)
-		_append_tapered_prism(st_body, Vector3(0.0, half_g, 0.0), Vector3(0.0, -half_g, 0.0), Vector2(rx_g, rz_g), Vector2(rx_g * 0.88, rz_g * 0.84), 10, neutral_hi, neutral_lo)
-		_append_tapered_prism(st_trim, Vector3(0.0, half_g * 0.92, 0.0), Vector3(0.0, half_g * 0.65, 0.0), Vector2(rx_g * 1.08, rz_g * 1.08), Vector2(rx_g * 1.04, rz_g * 1.04), 10, neutral_hi, neutral_lo)
+		var side_g: String = "L" if mslot_is_left(mount_slot) else "R"
+		var glove_mesh: ArrayMesh = Wardrobe.build_v7_cgrip_glove_mesh(
+			side_g,
+			garment_id if Wardrobe.is_v7_cgrip_glove(garment_id) else "glove_fingerless_travel_leather",
+			"#" + primary_col.to_html(false),
+			"#" + accent_col.to_html(false)
+		)
+		var g_mi := MeshInstance3D.new()
+		g_mi.name = "V7CGripGloveMesh_%s" % mount_slot
+		g_mi.mesh = glove_mesh
+		var g_mat := StandardMaterial3D.new()
+		g_mat.vertex_color_use_as_albedo = true
+		g_mat.albedo_color = primary_col
+		g_mat.roughness = clampf(roughness_val, 0.04, 1.0)
+		g_mat.metallic = clampf(metallic_val, 0.0, 1.0)
+		g_mat.clearcoat_enabled = clearcoat_val > 0.01
+		g_mat.clearcoat = clampf(clearcoat_val, 0.0, 1.0)
+		g_mat.clearcoat_roughness = lerpf(0.28, 0.05, clampf(maxf(clearcoat_val, _environmental_wetness), 0.0, 1.0))
+		g_mat.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
+		g_mat.set_meta("synced_hex", "#" + primary_col.to_html(false))
+		g_mi.material_override = g_mat
+		g_mi.set_meta("garment_part", "body")
+		g_mi.set_meta("v7_cgrip_glove", true)
+		g_mi.set_meta("v7_pitch_m", V7_HAND_PITCH_M)
+		g_mi.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
+		root.add_child(g_mi)
+		root.set_meta("v7_style_id", V7_STYLE_ID)
+		root.set_meta("v7_cgrip_glove", true)
+		root.set_meta("hydrated_from", "v7_cgrip_voxel_arraymesh")
+		return root
 	elif is_bracer:
 		var r_top: float = maxf(0.036, dims.x * 0.50)
 		var r_bot: float = maxf(0.030, dims.x * 0.42)
@@ -3668,8 +3754,15 @@ func _build_sculpted_3p_garment_node(
 	mi_trim.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
 	root.add_child(mi_trim)
 
-	root.set_meta("hydrated_from", "sculpted_procedural_arraymesh")
+	root.set_meta("v7_style_id", V7_STYLE_ID)
+	root.set_meta("v7_pitch_m", V7_HAND_PITCH_M if is_bracer else V7_BODY_PITCH_M)
+	root.set_meta("hydrated_from", "v7_voxel_arraymesh")
 	return root
+
+
+static func mslot_is_left(mount_slot: String) -> bool:
+	var low := mount_slot.strip_edges().to_lower()
+	return low.ends_with("_l") or low.ends_with(".l") or low.contains("left")
 
 
 func _append_tapered_prism(
@@ -4212,6 +4305,11 @@ func _apply_fp_material_overrides(overrides: Dictionary) -> void:
 	elif saw_standard:
 		_fp_last_sync_mode = "procedural_standard_material"
 
+	hands_root.set_meta("v7_style_id", V7_STYLE_ID)
+	hands_root.set_meta("v7_hand_pitch_m", V7_HAND_PITCH_M)
+	hands_root.set_meta("v7_cgrip_hands", true)
+	hands_root.set_meta("v7_glove_id", str(_equipped_slots.get("glove", "glove_none")))
+	hands_root.set_meta("v7_glove_style", _active_glove_style)
 	hands_root.set_meta("wardrobe_1p_sync_state", overrides.duplicate(true))
 	hands_root.set_meta("wardrobe_1p_sync_mode", _fp_last_sync_mode)
 	hands_root.set_meta("wardrobe_1p_synced_mesh_count", _fp_synced_mesh_count)

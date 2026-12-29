@@ -25,12 +25,22 @@ extends RefCounted
 
 const CHARACTER_SCHEMA_VERSION: int = 2
 const CANONICAL_RIG_VERSION_V2: String = "avatar20_face5_v2"
+const CANONICAL_STYLE_ID: String = "teardown_v7_option3"
+const V7_STYLE_VERSION: String = "v7_hybrid_final_v1"
 const DEFAULT_CATALOG_VERSION: String = "2026.12.22-v2"
 const LEGACY_CHANCELLOR_SURCOAT_ID: String = "c3_ms_garment_suncrest_chancellor_surcoat"
 const LEGACY_FALLBACK_WORLD_SEED: String = "legacy_cinder_crown_default_seed"
 const DEFAULT_GENERATOR_VERSION: int = 1
 const HUB_EXPECTED_SCHEMA_VERSION: int = 1
 const NpcOutfit = preload("res://scripts/seed_npc_outfit.gd")
+const CosmeticsV7 = preload("res://scripts/studio_stage_cosmetics.gd")
+const FitterV7 = preload("res://scripts/wearable_fitter.gd")
+const VALID_SEXES: Array[String] = ["male", "female"]
+const VALID_AGE_COHORTS: Array[String] = ["child", "young_adult", "adult", "middle_aged", "elder"]
+const VALID_V7_EXPRESSIONS: Array[String] = [
+	"neutral", "happy", "laugh", "angry", "determined", "surprised",
+	"sad", "smirk", "fear", "sleepy", "talking", "blink_closed",
+]
 
 const HEIGHT_PERMILLE_MIN: int = 880
 const HEIGHT_PERMILLE_MAX: int = 1140
@@ -53,10 +63,15 @@ const VALID_EYE_PUPIL_STYLES: Array[String] = [
 	"glowing_core",
 ]
 
-const DEFAULT_FACE_STYLE: String = "sculpted_c3"
+const DEFAULT_FACE_STYLE: String = "v7_option3"
 const VALID_FACE_STYLES: Array[String] = [
+	"v7_option3",
+]
+const LEGACY_MIGRATABLE_FACE_STYLES: Array[String] = [
 	"sculpted_c3",
 	"planar_noir",
+	"option_a",
+	"option_b",
 ]
 
 const DEFAULT_EYE_SHAPE_ID: String = "almond_neutral_01"
@@ -1136,17 +1151,50 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 		}
 
 	if recipe.has("faceStyle") and recipe["faceStyle"] != null:
-		var face_style: String = str(recipe["faceStyle"])
-		if not VALID_FACE_STYLES.has(face_style):
+		var face_style: String = str(recipe["faceStyle"]).strip_edges().to_lower()
+		if not VALID_FACE_STYLES.has(face_style) and not LEGACY_MIGRATABLE_FACE_STYLES.has(face_style):
 			return {
 				"ok": false,
 				"code": "invalid_face_style",
 				"error": "Invalid faceStyle '%s'" % face_style,
 			}
 
+	if recipe.has("sex") and recipe["sex"] != null:
+		var sex_s: String = str(recipe["sex"]).strip_edges().to_lower()
+		if not VALID_SEXES.has(sex_s):
+			return {
+				"ok": false,
+				"code": "invalid_sex",
+				"error": "Invalid sex '%s'" % sex_s,
+			}
+	if recipe.has("ageCohort") and recipe["ageCohort"] != null:
+		var ac_s: String = str(recipe["ageCohort"]).strip_edges().to_lower()
+		if not VALID_AGE_COHORTS.has(ac_s):
+			return {
+				"ok": false,
+				"code": "invalid_age_cohort",
+				"error": "Invalid ageCohort '%s'" % ac_s,
+			}
+	if recipe.has("lipColorHex") and recipe["lipColorHex"] != null and not str(recipe["lipColorHex"]).strip_edges().is_empty():
+		var lip_hex: String = str(recipe["lipColorHex"])
+		if not is_valid_hex_color(lip_hex):
+			return {
+				"ok": false,
+				"code": "invalid_hex_color",
+				"error": "Invalid hex color at recipe.lipColorHex: '%s'" % lip_hex,
+			}
+	if recipe.has("expressionId") and recipe["expressionId"] != null:
+		var ex_s: String = str(recipe["expressionId"]).strip_edges().to_lower()
+		if not ex_s.is_empty() and not VALID_V7_EXPRESSIONS.has(ex_s):
+			return {
+				"ok": false,
+				"code": "invalid_expression",
+				"error": "Invalid expressionId '%s'" % ex_s,
+			}
+
 	if recipe.has("eyeShapeId") and recipe["eyeShapeId"] != null:
 		var eye_shape: String = str(recipe["eyeShapeId"])
-		if not VALID_EYE_SHAPE_IDS.has(eye_shape):
+		if not VALID_EYE_SHAPE_IDS.has(eye_shape) and not CosmeticsV7.OPTION3_EYE_SHAPES.has(eye_shape):
 			return {
 				"ok": false,
 				"code": "invalid_eye_shape",
@@ -1154,7 +1202,7 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 			}
 	if recipe.has("noseStyleId") and recipe["noseStyleId"] != null:
 		var nose_style: String = str(recipe["noseStyleId"])
-		if not VALID_NOSE_STYLE_IDS.has(nose_style):
+		if not VALID_NOSE_STYLE_IDS.has(nose_style) and not CosmeticsV7.OPTION3_NOSES.has(nose_style):
 			return {
 				"ok": false,
 				"code": "invalid_nose_style",
@@ -1162,7 +1210,7 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 			}
 	if recipe.has("mouthStyleId") and recipe["mouthStyleId"] != null:
 		var mouth_style: String = str(recipe["mouthStyleId"])
-		if not VALID_MOUTH_STYLE_IDS.has(mouth_style):
+		if not VALID_MOUTH_STYLE_IDS.has(mouth_style) and not CosmeticsV7.OPTION3_MOUTHS.has(mouth_style):
 			return {
 				"ok": false,
 				"code": "invalid_mouth_style",
@@ -1215,16 +1263,64 @@ func validate_appearance_recipe(recipe: Dictionary) -> Dictionary:
 
 
 static func normalize_8axis_recipe_fields(recipe: Dictionary) -> Dictionary:
+	return normalize_v7_recipe(recipe)
+
+
+## Auto-migrates any legacy or partial AppearanceRecipe cleanly into the single
+## canonical V7 Option-3 schema (`teardown_v7_option3` / `v7_option3`), preserving
+## sex, ageCohort, all 12+ Option-3 facial channels, and demographic beard gating.
+static func normalize_v7_recipe(recipe: Dictionary) -> Dictionary:
 	var out: Dictionary = recipe.duplicate(true)
-	var fs_v: Variant = out.get("faceStyle", null)
-	var fs_clean: String = DEFAULT_FACE_STYLE if (fs_v == null or str(fs_v).strip_edges().is_empty()) else str(fs_v).strip_edges().to_lower()
-	out["faceStyle"] = fs_clean if VALID_FACE_STYLES.has(fs_clean) else DEFAULT_FACE_STYLE
+	out["styleId"] = CANONICAL_STYLE_ID
+	out["v7StyleVersion"] = V7_STYLE_VERSION
+	out["faceStyle"] = DEFAULT_FACE_STYLE
+
+	var raw_sex: String = str(out.get("sex", "male")).strip_edges().to_lower()
+	out["sex"] = raw_sex if VALID_SEXES.has(raw_sex) else "male"
+	var raw_cohort: String = str(out.get("ageCohort", out.get("age_cohort", "adult"))).strip_edges().to_lower()
+	out["ageCohort"] = raw_cohort if VALID_AGE_COHORTS.has(raw_cohort) else "adult"
+	out.erase("age_cohort")
+
+	var race_id: String = str(out.get("raceId", ""))
+	var is_dwarf: bool = race_id.contains("dwarf")
+	var beard_allowed: bool = out["ageCohort"] != "child" and (out["sex"] == "male" or is_dwarf)
+	if not beard_allowed:
+		out["beardId"] = null
+
+	var spec: Dictionary = CosmeticsV7.resolve_option3_spec(out)
+	var opt3_beard: String = str(spec.get("beard", "none")) if beard_allowed else "none"
+	var hpal: Dictionary = CosmeticsV7.find_option3_hair_color(str(spec.get("hair_hex", "#663c26")))
+	var ipal: Dictionary = CosmeticsV7.find_option3_iris_color(str(spec.get("iris_hex", "#3882c6")))
+	var lpal: Dictionary = CosmeticsV7.find_option3_lip_color(str(spec.get("lip_hex", "#c9886a")))
+	var opt3: Dictionary = {
+		"faceShapeId": str(spec.get("face_shape", "oval_balanced")),
+		"hairstyleId": str(spec.get("hairstyle", "tousled_bangs")),
+		"beardId": opt3_beard,
+		"hairColorId": str(hpal.get("id", "chestnut_warm")),
+		"hairColorHex": str(spec.get("hair_hex", "#663c26")),
+		"eyebrowId": str(spec.get("eyebrow", "soft_straight")),
+		"eyeShapeId": str(spec.get("eye_shape", "standard_almond_4x2")),
+		"irisColorId": str(ipal.get("id", "sapphire_blue")),
+		"eyeIrisHex": str(spec.get("iris_hex", "#3882c6")),
+		"noseStyleId": str(spec.get("nose", "straight_classic")),
+		"mouthStyleId": str(spec.get("mouth", "natural_thin")),
+		"lipColorId": str(lpal.get("id", "natural_warm")),
+		"lipColorHex": str(spec.get("lip_hex", "#c9886a")),
+		"expressionId": str(spec.get("expression", "neutral")),
+		"blinkStage": clampi(int(spec.get("blink_stage", 0)), 0, 3),
+		"pointedEars": bool(spec.get("pointed_ears", false)),
+	}
+	out["option3Presets"] = opt3
+	out["lipColorHex"] = str(opt3["lipColorHex"])
+	out["expressionId"] = str(opt3["expressionId"])
+	out["blinkStage"] = int(opt3["blinkStage"])
+
 	var es_v: Variant = out.get("eyeShapeId", null)
-	out["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID if (es_v == null or str(es_v).strip_edges().is_empty()) else str(es_v).strip_edges()
+	out["eyeShapeId"] = str(opt3["eyeShapeId"]) if (es_v == null or str(es_v).strip_edges().is_empty()) else str(es_v).strip_edges()
 	var ns_v: Variant = out.get("noseStyleId", null)
-	out["noseStyleId"] = DEFAULT_NOSE_STYLE_ID if (ns_v == null or str(ns_v).strip_edges().is_empty()) else str(ns_v).strip_edges()
+	out["noseStyleId"] = str(opt3["noseStyleId"]) if (ns_v == null or str(ns_v).strip_edges().is_empty()) else str(ns_v).strip_edges()
 	var ms_v: Variant = out.get("mouthStyleId", null)
-	out["mouthStyleId"] = DEFAULT_MOUTH_STYLE_ID if (ms_v == null or str(ms_v).strip_edges().is_empty()) else str(ms_v).strip_edges()
+	out["mouthStyleId"] = str(opt3["mouthStyleId"]) if (ms_v == null or str(ms_v).strip_edges().is_empty()) else str(ms_v).strip_edges()
 	var fa_v: Variant = out.get("faceAccessoryId", null)
 	if fa_v == null or str(fa_v).strip_edges().is_empty() or str(fa_v).strip_edges().to_lower() == "none":
 		out["faceAccessoryId"] = null
@@ -1668,6 +1764,13 @@ func migrate_legacy_payload(legacy_payload: Dictionary, target_slot_id: String =
 		progress["selected_character_id"] = str(hero_recipe["raceId"])
 
 	# 6. Build and seal canonical v2 snapshot
+	for sid_norm: Variant in migrated_records.keys():
+		if migrated_records[sid_norm] is Dictionary:
+			var rec_norm: Dictionary = migrated_records[sid_norm] as Dictionary
+			if rec_norm.has("appearanceRecipe") and rec_norm["appearanceRecipe"] is Dictionary:
+				rec_norm["appearanceRecipe"] = normalize_v7_recipe(rec_norm["appearanceRecipe"] as Dictionary)
+				migrated_records[sid_norm] = canonicalize_json(rec_norm)
+
 	var snapshot: Dictionary = _build_sealed_v2_snapshot(
 		slot_id,
 		world_seed,
@@ -1762,25 +1865,46 @@ func _extract_legacy_actor_entries(payload: Dictionary, world_seed: String) -> A
 		return entries
 
 	if has_player_world_fields:
+		var player_src: Dictionary = payload["player"] as Dictionary if (payload.has("player") and payload["player"] is Dictionary) else {}
+		var sel_char: String = str(player_src.get("selected_character_id", payload.get("selected_character_id", "race_morningstar_human")))
+		var p_race: String = str(player_src.get("race_id", player_src.get("raceId", payload.get("race_id", sel_char))))
 		var player_entry: Dictionary = {
-			"actor_id": str(payload.get("actor_id", "player_hero")),
+			"actor_id": str(player_src.get("actor_id", player_src.get("actorId", payload.get("actor_id", "player_hero")))),
 			"is_player": true,
 			"is_named_npc": false,
 			"world_seed": world_seed,
-			"selected_character_id": str(payload.get("selected_character_id", "race_morningstar_human")),
-			"race_id": str(payload.get("race_id", payload.get("selected_character_id", "race_morningstar_human"))),
-			"culture_id": str(payload.get("culture_id", "")),
-			"role": str(payload.get("role", "scout" if str(payload.get("selected_character_id", "")).contains("steppe") else "civilian")),
-			"preserve_story_equipment": bool(payload.get("preserve_story_equipment", false)),
+			"selected_character_id": sel_char,
+			"race_id": p_race,
+			"culture_id": str(player_src.get("culture_id", payload.get("culture_id", ""))),
+			"role": str(player_src.get("role", payload.get("role", "scout" if sel_char.contains("steppe") else "civilian"))),
+			"preserve_story_equipment": bool(player_src.get("preserve_story_equipment", payload.get("preserve_story_equipment", false))),
 		}
 		if payload.has("wardrobe_sync_state") and payload["wardrobe_sync_state"] is Dictionary:
 			player_entry["wardrobe_sync_state"] = (payload["wardrobe_sync_state"] as Dictionary).duplicate(true)
+		elif player_src.has("wardrobe_sync_state") and player_src["wardrobe_sync_state"] is Dictionary:
+			player_entry["wardrobe_sync_state"] = (player_src["wardrobe_sync_state"] as Dictionary).duplicate(true)
 		if payload.has("equipped_slots") and payload["equipped_slots"] is Dictionary:
 			player_entry["equipped_slots"] = (payload["equipped_slots"] as Dictionary).duplicate(true)
+		elif player_src.has("equipped_slots") and player_src["equipped_slots"] is Dictionary:
+			player_entry["equipped_slots"] = (player_src["equipped_slots"] as Dictionary).duplicate(true)
 		if payload.has("equipped_item_ids") and payload["equipped_item_ids"] is Array:
 			player_entry["equipped_item_ids"] = (payload["equipped_item_ids"] as Array).duplicate(true)
+		elif player_src.has("equipped_item_ids") and player_src["equipped_item_ids"] is Array:
+			player_entry["equipped_item_ids"] = (player_src["equipped_item_ids"] as Array).duplicate(true)
 		if payload.has("story_override") and payload["story_override"] is Dictionary:
 			player_entry["story_override"] = (payload["story_override"] as Dictionary).duplicate(true)
+		for carry_k: String in [
+			"sex", "ageCohort", "age_cohort", "appearance_recipe", "appearanceRecipe",
+			"facePresetId", "face_preset_id", "hairstyleId", "hairstyle_id", "eyebrowId", "eyebrow_id",
+			"beardId", "beard_id", "eyeShapeId", "eye_shape_id", "noseStyleId", "nose_style_id",
+			"mouthStyleId", "mouth_style_id", "lipColorHex", "lip_color_hex", "skinToneHex", "skin_tone_hex",
+			"hairColorHex", "hair_color_hex", "eyeIrisHex", "eye_iris_hex", "faceStyle", "face_style",
+			"expressionId", "blinkStage", "option3Presets", "option3_presets", "wardrobe",
+		]:
+			if player_src.has(carry_k):
+				player_entry[carry_k] = canonicalize_json(player_src[carry_k])
+			elif payload.has(carry_k):
+				player_entry[carry_k] = canonicalize_json(payload[carry_k])
 		entries.append(player_entry)
 
 	# World-save NPC lists (`npcs` / `legacy_npcs`)
@@ -1865,13 +1989,29 @@ func _migrate_single_legacy_actor(
 	var pool: Dictionary = cr.get("pool", {}) as Dictionary
 	var gen_ver: int = maxi(1, int(entry.get("generator_version", entry.get("generatorVersion", DEFAULT_GENERATOR_VERSION))))
 
-	# 3. Deterministically construct canonical AppearanceRecipeV2
+	# 3. Deterministically construct canonical V7 Option-3 AppearanceRecipe
+	var merged_ovr: Dictionary = story_ovr.duplicate(true)
+	var legacy_app_raw: Variant = entry.get("appearance_recipe", entry.get("appearanceRecipe", {}))
+	if legacy_app_raw is Dictionary:
+		for lk: Variant in (legacy_app_raw as Dictionary).keys():
+			if not merged_ovr.has(lk):
+				merged_ovr[lk] = (legacy_app_raw as Dictionary)[lk]
+	for top_k: String in [
+		"sex", "ageCohort", "age_cohort", "facePresetId", "face_preset_id", "hairstyleId", "hairstyle_id",
+		"eyebrowId", "eyebrow_id", "beardId", "beard_id", "eyeShapeId", "eye_shape_id",
+		"noseStyleId", "nose_style_id", "mouthStyleId", "mouth_style_id", "lipColorHex", "lip_color_hex",
+		"skinToneHex", "skin_tone_hex", "hairColorHex", "hair_color_hex", "eyeIrisHex", "eye_iris_hex",
+		"faceStyle", "face_style", "expressionId", "blinkStage", "option3Presets", "option3_presets",
+	]:
+		if entry.has(top_k) and not merged_ovr.has(top_k):
+			merged_ovr[top_k] = entry[top_k]
+
 	var recipe: Dictionary = _build_deterministic_recipe(
 		world_seed,
 		stable_id,
 		normalized_race_id,
 		gen_ver,
-		story_ovr
+		merged_ovr
 	)
 
 	# 4. Select deterministic culture-matched baseline outfit (honoring story forced_outfit_id)
@@ -2075,17 +2215,15 @@ func _build_deterministic_recipe(
 	elif race_id.contains("halfling"):
 		rig_profile = "halfling_rivervale"
 
-	var face_style_id: String = str(story_ovr.get("face_style", story_ovr.get("faceStyle", DEFAULT_FACE_STYLE))).strip_edges().to_lower()
-	if not VALID_FACE_STYLES.has(face_style_id):
-		face_style_id = DEFAULT_FACE_STYLE
+	var face_style_id: String = DEFAULT_FACE_STYLE
 	var eye_shape_id: String = str(story_ovr.get("eye_shape_id", story_ovr.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID))).strip_edges()
-	if not VALID_EYE_SHAPE_IDS.has(eye_shape_id):
+	if not VALID_EYE_SHAPE_IDS.has(eye_shape_id) and not CosmeticsV7.OPTION3_EYE_SHAPES.has(eye_shape_id):
 		eye_shape_id = DEFAULT_EYE_SHAPE_ID
 	var nose_style_id: String = str(story_ovr.get("nose_style_id", story_ovr.get("noseStyleId", DEFAULT_NOSE_STYLE_ID))).strip_edges()
-	if not VALID_NOSE_STYLE_IDS.has(nose_style_id):
+	if not VALID_NOSE_STYLE_IDS.has(nose_style_id) and not CosmeticsV7.OPTION3_NOSES.has(nose_style_id):
 		nose_style_id = DEFAULT_NOSE_STYLE_ID
 	var mouth_style_id: String = str(story_ovr.get("mouth_style_id", story_ovr.get("mouthStyleId", DEFAULT_MOUTH_STYLE_ID))).strip_edges()
-	if not VALID_MOUTH_STYLE_IDS.has(mouth_style_id):
+	if not VALID_MOUTH_STYLE_IDS.has(mouth_style_id) and not CosmeticsV7.OPTION3_MOUTHS.has(mouth_style_id):
 		mouth_style_id = DEFAULT_MOUTH_STYLE_ID
 	var face_acc_raw: Variant = story_ovr.get("face_accessory_id", story_ovr.get("faceAccessoryId", null))
 	var face_acc_val: Variant = null
@@ -2093,11 +2231,28 @@ func _build_deterministic_recipe(
 		var fa_str: String = str(face_acc_raw).strip_edges()
 		if VALID_FACE_ACCESSORY_IDS.has(fa_str):
 			face_acc_val = fa_str
+	var sex_val: String = str(story_ovr.get("sex", "male")).strip_edges().to_lower()
+	if not VALID_SEXES.has(sex_val):
+		sex_val = "male"
+	var cohort_val: String = str(story_ovr.get("ageCohort", story_ovr.get("age_cohort", "adult"))).strip_edges().to_lower()
+	if not VALID_AGE_COHORTS.has(cohort_val):
+		cohort_val = "adult"
+	var beard_raw: Variant = story_ovr.get("beard_id", story_ovr.get("beardId", null))
+	var beard_val: Variant = null
+	if beard_raw != null and not str(beard_raw).strip_edges().is_empty() and str(beard_raw).strip_edges().to_lower() != "none":
+		beard_val = str(beard_raw).strip_edges()
+	var eyebrow_id: String = str(story_ovr.get("eyebrow_id", story_ovr.get("eyebrowId", "brow_natural_01"))).strip_edges()
+	if not is_valid_slug(eyebrow_id):
+		eyebrow_id = "brow_natural_01"
 
 	var rec_out: Dictionary = {
 		"schemaVersion": CHARACTER_SCHEMA_VERSION,
+		"styleId": CANONICAL_STYLE_ID,
+		"v7StyleVersion": V7_STYLE_VERSION,
 		"actorId": stable_id,
 		"raceId": race_id,
+		"sex": sex_val,
+		"ageCohort": cohort_val,
 		"rigVersion": CANONICAL_RIG_VERSION_V2,
 		"rigProfileId": rig_profile,
 		"bodyProfile": {
@@ -2116,8 +2271,8 @@ func _build_deterministic_recipe(
 		"noseStyleId": nose_style_id,
 		"mouthStyleId": mouth_style_id,
 		"hairstyleId": hairstyle_id,
-		"eyebrowId": "brow_natural_01",
-		"beardId": null,
+		"eyebrowId": eyebrow_id,
+		"beardId": beard_val,
 		"earHornAttachmentId": null,
 		"faceAccessoryId": face_acc_val,
 		"skinToneHex": skin_hex,
@@ -2130,7 +2285,18 @@ func _build_deterministic_recipe(
 		"generatorVersion": gen_ver,
 		"revision": 1,
 	}
-	return rec_out
+	var legacy_opt3: Variant = story_ovr.get("option3Presets", story_ovr.get("option3_presets", null))
+	if legacy_opt3 is Dictionary:
+		rec_out["option3Presets"] = (legacy_opt3 as Dictionary).duplicate(true)
+	if story_ovr.has("lipColorHex") or story_ovr.has("lip_color_hex"):
+		var lh: String = str(story_ovr.get("lipColorHex", story_ovr.get("lip_color_hex", "")))
+		if is_valid_hex_color(lh):
+			rec_out["lipColorHex"] = lh
+	if story_ovr.has("expressionId"):
+		rec_out["expressionId"] = str(story_ovr.get("expressionId", "neutral"))
+	if story_ovr.has("blinkStage"):
+		rec_out["blinkStage"] = int(story_ovr.get("blinkStage", 0))
+	return normalize_v7_recipe(rec_out)
 
 
 func _build_loadout_from_outfit(stable_id: String, recipe: Dictionary, outfit: Dictionary) -> Dictionary:
@@ -2234,29 +2400,37 @@ static func _evict_conflicting_slots(loadout: Dictionary, target_layer: int, tar
 static func _update_hair_coexistence_state(loadout: Dictionary, recipe: Dictionary) -> void:
 	var worn_layers: Dictionary = loadout.get("wornLayers", {}) as Dictionary
 	var headwear_item: Variant = null
+	var best_tier: String = "OPEN_CROWN"
+	var best_prio: int = int(FitterV7.V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
 	var render_variant: String = "hair.default"
 	var hidden_regions: Array = []
 
-	for l_key: String in ["L3", "L2"]:
+	for l_key: String in ["L4", "L3", "L2", "L1"]:
 		var bucket: Dictionary = worn_layers.get(l_key, {}) as Dictionary
-		if bucket.has("helmet"):
-			headwear_item = str((bucket["helmet"] as Dictionary).get("itemInstanceId", ""))
-			render_variant = "hair.under_helmet"
-			hidden_regions = ["scalp_crown", "scalp_sides"]
-			break
-		if bucket.has("hat"):
-			headwear_item = str((bucket["hat"] as Dictionary).get("itemInstanceId", ""))
-			render_variant = "hair.under_hat"
-			hidden_regions = ["scalp_crown"]
-			break
-		if bucket.has("crown"):
-			headwear_item = str((bucket["crown"] as Dictionary).get("itemInstanceId", ""))
-			render_variant = "hair.default"
-			hidden_regions = []
-			break
+		for slot_name: String in ["helmet", "hat", "crown"]:
+			if not bucket.has(slot_name):
+				continue
+			var item_d: Dictionary = bucket[slot_name] as Dictionary
+			var gid: String = str(item_d.get("garmentId", item_d.get("itemInstanceId", "")))
+			var tier: String = FitterV7.classify_v7_hair_coexistence_tier(gid, {"mount_slots": [slot_name], "host_slot": "headwear_hat"})
+			if slot_name == "helmet" and tier != "FULL_HELM":
+				tier = "FULL_HELM"
+			var prio: int = int(FitterV7.V7_HAIR_TIER_PRIORITY.get(tier, 0))
+			if prio > best_prio or (prio == best_prio and headwear_item == null):
+				best_prio = prio
+				best_tier = tier
+				headwear_item = str(item_d.get("itemInstanceId", gid))
+				render_variant = str(FitterV7.V7_HAIR_VARIANT_BY_TIER.get(tier, "hair.default"))
+				if tier == "FULL_HELM" or tier == "HOOD_COWL":
+					hidden_regions = ["scalp_crown", "scalp_sides"]
+				elif tier == "BRIMMED_HAT":
+					hidden_regions = ["scalp_crown"]
+				else:
+					hidden_regions = []
 
 	loadout["hairState"] = {
 		"activeHairstyleId": str(recipe.get("hairstyleId", "c6_rc_hair_wavy_short")),
+		"hairCoexistenceTier": best_tier,
 		"renderVariant": render_variant,
 		"hiddenRegions": hidden_regions,
 		"activeHeadwearItemId": headwear_item,
@@ -2481,6 +2655,13 @@ func export_character_snapshot(
 	for pk: Variant in extra_progress.keys():
 		merged_progress[str(pk)] = canonicalize_json(extra_progress[pk])
 
+	for sid_norm: Variant in merged_records.keys():
+		if merged_records[sid_norm] is Dictionary:
+			var rec_norm: Dictionary = merged_records[sid_norm] as Dictionary
+			if rec_norm.has("appearanceRecipe") and rec_norm["appearanceRecipe"] is Dictionary:
+				rec_norm["appearanceRecipe"] = normalize_v7_recipe(rec_norm["appearanceRecipe"] as Dictionary)
+				merged_records[sid_norm] = canonicalize_json(rec_norm)
+
 	var snapshot: Dictionary = _build_sealed_v2_snapshot(
 		eff_slot,
 		eff_seed,
@@ -2518,7 +2699,10 @@ static func _preserve_studio_fields(record: Dictionary, prior: Dictionary) -> vo
 	var prior_recipe: Variant = prior.get("appearanceRecipe")
 	if not (recipe is Dictionary and prior_recipe is Dictionary):
 		return
-	for field: String in ["originId", "voiceId", "wardrobe"]:
+	for field: String in [
+		"originId", "voiceId", "wardrobe", "styleId", "v7StyleVersion", "faceStyle",
+		"sex", "ageCohort", "option3Presets", "lipColorHex", "expressionId", "blinkStage",
+	]:
 		if prior_recipe.has(field) and not recipe.has(field):
 			recipe[field] = canonicalize_json(prior_recipe[field])
 
@@ -2588,6 +2772,17 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 	# JSON.parse_string returns floating point numbers even for schema version
 	# and permille fields. Restore exact integers before calling typed Rust APIs.
 	var next_records: Dictionary = canonicalize_json(validated_snapshot.get("records", {}))
+	var v7_upgraded_count: int = 0
+	for nk_v: Variant in next_records.keys():
+		if next_records[nk_v] is Dictionary:
+			var nrec: Dictionary = next_records[nk_v] as Dictionary
+			if nrec.has("appearanceRecipe") and nrec["appearanceRecipe"] is Dictionary:
+				var raw_r: Dictionary = nrec["appearanceRecipe"] as Dictionary
+				var was_v7: bool = str(raw_r.get("styleId", "")) == CANONICAL_STYLE_ID and str(raw_r.get("faceStyle", "")) == DEFAULT_FACE_STYLE and raw_r.has("option3Presets") and raw_r.has("sex") and raw_r.has("ageCohort")
+				nrec["appearanceRecipe"] = normalize_v7_recipe(raw_r)
+				if not was_v7:
+					v7_upgraded_count += 1
+				next_records[nk_v] = canonicalize_json(nrec)
 	var hub_snap_v: Variant = validated_snapshot.get("hub_state_snapshot", null)
 
 	if hub != null and is_instance_valid(hub):
@@ -2639,6 +2834,9 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 	return {
 		"ok": true,
 		"character_schema_version": CHARACTER_SCHEMA_VERSION,
+		"style_id": CANONICAL_STYLE_ID,
+		"canonical_v7": true,
+		"v7_upgraded_count": v7_upgraded_count,
 		"migrated_from_legacy": migrated_from_legacy,
 		"source_version": str(migration_report.get("source_version", "2")) if migrated_from_legacy else "2",
 		"slot_id": _slot_id,
@@ -2660,6 +2858,23 @@ func import_character_snapshot(raw_input: Variant, hub: Node = null, target_slot
 	}
 
 
+## Projects a canonical V7 Option-3 recipe onto the frozen Rust `seed_core` v2
+## serde enum boundary without mutating the canonical GDScript V7 recipe.
+static func sanitize_recipe_for_rust_hub(recipe: Dictionary) -> Dictionary:
+	var out: Dictionary = recipe.duplicate(true)
+	out["faceStyle"] = "sculpted_c3"
+	var eye_s: String = str(out.get("eyeShapeId", DEFAULT_EYE_SHAPE_ID))
+	if not VALID_EYE_SHAPE_IDS.has(eye_s):
+		out["eyeShapeId"] = DEFAULT_EYE_SHAPE_ID
+	var nose_s: String = str(out.get("noseStyleId", DEFAULT_NOSE_STYLE_ID))
+	if not VALID_NOSE_STYLE_IDS.has(nose_s):
+		out["noseStyleId"] = DEFAULT_NOSE_STYLE_ID
+	var mouth_s: String = str(out.get("mouthStyleId", DEFAULT_MOUTH_STYLE_ID))
+	if not VALID_MOUTH_STYLE_IDS.has(mouth_s):
+		out["mouthStyleId"] = DEFAULT_MOUTH_STYLE_ID
+	return out
+
+
 func _sync_records_into_hub(hub: Node, records: Dictionary) -> bool:
 	if hub == null or not is_instance_valid(hub):
 		return true
@@ -2674,7 +2889,7 @@ func _sync_records_into_hub(hub: Node, records: Dictionary) -> bool:
 	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
 	for k_v: Variant in keys:
 		var rec: Dictionary = records[k_v] as Dictionary
-		var recipe: Dictionary = (rec.get("appearanceRecipe", {}) as Dictionary).duplicate(true)
+		var recipe: Dictionary = sanitize_recipe_for_rust_hub(rec.get("appearanceRecipe", {}) as Dictionary)
 		var res_v: Variant = hub.call("register_character_v2", recipe)
 		if res_v is Dictionary and not bool((res_v as Dictionary).get("ok", false)):
 			if str((res_v as Dictionary).get("code", "")) == "bridge_unavailable":

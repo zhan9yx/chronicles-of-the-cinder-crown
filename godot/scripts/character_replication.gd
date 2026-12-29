@@ -22,6 +22,9 @@ extends RefCounted
 const PROTOCOL_VERSION: int = 2
 const CHARACTER_SCHEMA_VERSION: int = 2
 const CANONICAL_RIG_VERSION_V2: String = "avatar20_face5_v2"
+const CANONICAL_STYLE_ID: String = "teardown_v7_option3"
+const CANONICAL_FACE_STYLE: String = "v7_option3"
+const V7_STYLE_VERSION: String = "v7_hybrid_final_v1"
 const DEFAULT_CATALOG_VERSION: String = "2026.12.22-v2"
 
 const PACKET_FULL_SNAPSHOT: String = "character_public_snapshot"
@@ -31,16 +34,32 @@ const PACKET_EQUIPMENT_MUTATION: String = "character_equipment_mutation_request"
 
 const ALLOWED_RECIPE_PUBLIC_KEYS: Array[String] = [
 	"schemaVersion",
+	"styleId",
+	"v7StyleVersion",
 	"actorId",
 	"raceId",
 	"subraceId",
+	"sex",
+	"ageCohort",
 	"rigVersion",
 	"rigProfileId",
+	"buildId",
+	"originId",
 	"bodyProfile",
 	"heightScale",
 	"heightCm",
 	"facePresetId",
+	"faceStyle",
+	"eyeShapeId",
+	"noseStyleId",
+	"mouthStyleId",
+	"lipColorId",
+	"lipColorHex",
+	"lipPaletteId",
+	"faceAccessoryId",
 	"hairstyleId",
+	"hairColorId",
+	"irisColorId",
 	"eyebrowId",
 	"beardId",
 	"earHornAttachmentId",
@@ -53,6 +72,9 @@ const ALLOWED_RECIPE_PUBLIC_KEYS: Array[String] = [
 	"beardColorHex",
 	"tattooScarId",
 	"marks",
+	"expressionId",
+	"blinkStage",
+	"option3Presets",
 	"paletteIds",
 	"paletteChannels",
 	"voiceId",
@@ -147,7 +169,19 @@ const FORBIDDEN_PRIVATE_WIRE_KEYS: Array[String] = [
 
 const ALLOWED_PATCH_FIELDS: Array[String] = [
 	"facePresetId",
+	"faceStyle",
+	"sex",
+	"ageCohort",
+	"eyeShapeId",
+	"noseStyleId",
+	"mouthStyleId",
+	"lipColorId",
+	"lipColorHex",
+	"lipPaletteId",
+	"faceAccessoryId",
 	"hairstyleId",
+	"hairColorId",
+	"irisColorId",
 	"eyebrowId",
 	"beardId",
 	"earHornAttachmentId",
@@ -159,6 +193,9 @@ const ALLOWED_PATCH_FIELDS: Array[String] = [
 	"eyebrowColorHex",
 	"beardColorHex",
 	"tattooScarId",
+	"expressionId",
+	"blinkStage",
+	"option3Presets",
 	"paletteIds",
 	"paletteChannels",
 ]
@@ -304,6 +341,24 @@ static func _sanitize_public_recipe(raw_recipe: Dictionary, stable_id: String) -
 	out["schemaVersion"] = CHARACTER_SCHEMA_VERSION
 	out["actorId"] = stable_id
 	out["rigVersion"] = CANONICAL_RIG_VERSION_V2
+	out["styleId"] = CANONICAL_STYLE_ID
+	out["v7StyleVersion"] = V7_STYLE_VERSION
+	out["faceStyle"] = CANONICAL_FACE_STYLE
+	if out.has("sex"):
+		var sx: String = str(out["sex"]).strip_edges().to_lower()
+		out["sex"] = sx if CharacterSaveAdapter.VALID_SEXES.has(sx) else "male"
+	else:
+		out["sex"] = "male"
+	if out.has("ageCohort"):
+		var ac: String = str(out["ageCohort"]).strip_edges().to_lower()
+		out["ageCohort"] = ac if CharacterSaveAdapter.VALID_AGE_COHORTS.has(ac) else "adult"
+	else:
+		out["ageCohort"] = "adult"
+	var race_s: String = str(out.get("raceId", ""))
+	if out["ageCohort"] == "child" or (out["sex"] == "female" and not race_s.contains("dwarf")):
+		out["beardId"] = null
+		if out.get("option3Presets") is Dictionary:
+			(out["option3Presets"] as Dictionary)["beardId"] = "none"
 	return CharacterSaveAdapter.canonicalize_json(out) as Dictionary
 
 
@@ -783,6 +838,8 @@ func validate_and_apply_client_mutation(
 		if hub != null and is_instance_valid(hub) and hub.has_method("update_character_appearance"):
 			var cmd_id: String = str(request.get("cmd_id", "net_app_%s_%d" % [actor_id, _seq + 1]))
 			var hub_edit: Dictionary = validated_patch.duplicate(true)
+			if hub_edit.has("faceStyle"):
+				hub_edit["faceStyle"] = "sculpted_c3"
 			hub_edit["expected_revision"] = cur_app_rev
 			var hub_res_v: Variant = hub.call("update_character_appearance", cmd_id, actor_id, hub_edit)
 			if hub_res_v is Dictionary:
@@ -801,6 +858,9 @@ func validate_and_apply_client_mutation(
 		var next_recipe: Dictionary = (next_pub["appearance_recipe"] as Dictionary).duplicate(true)
 		for k_s: String in validated_patch.keys():
 			next_recipe[k_s] = validated_patch[k_s]
+		next_recipe["styleId"] = CANONICAL_STYLE_ID
+		next_recipe["v7StyleVersion"] = V7_STYLE_VERSION
+		next_recipe["faceStyle"] = CANONICAL_FACE_STYLE
 		var next_rev: int = cur_app_rev + 1
 		next_recipe["revision"] = next_rev
 		next_pub["appearance_recipe"] = next_recipe

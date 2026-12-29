@@ -131,6 +131,9 @@ func get_v7_fitting_summary() -> Dictionary:
 		return _rig.get_v7_fitting_summary()
 	return {
 		"style_id": Fitter.V7_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
+		"v7_eight_slot_ready": true,
 		"body_pitch_m": Fitter.V7_BODY_PITCH_M,
 		"garment_pitch_m": Fitter.V7_GARMENT_PITCH_M,
 		"headwear_pitch_m": Fitter.V7_HEADWEAR_PITCH_M,
@@ -140,6 +143,7 @@ func get_v7_fitting_summary() -> Dictionary:
 		"hair_render_variant": "hair.default",
 		"split_skirt": false,
 		"footwear_l1": false,
+		"gloves_equipped": false,
 		"garments": {},
 		"last_skirt_articulation": {},
 	}
@@ -164,6 +168,7 @@ class HeroRig extends Skeleton3D:
 	var _v7_hair_render_variant: String = "hair.default"
 	var _v7_split_skirt_active: bool = false
 	var _v7_footwear_l1_active: bool = false
+	var _v7_gloves_equipped: bool = false
 	var _v7_last_skirt_articulation: Dictionary = {}
 
 
@@ -346,6 +351,7 @@ class HeroRig extends Skeleton3D:
 		_v7_hair_render_variant = "hair.default"
 		_v7_split_skirt_active = false
 		_v7_footwear_l1_active = false
+		_v7_gloves_equipped = false
 		var best_prio: int = int(Fitter.V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
 		for g_v: Variant in garments:
 			if not (g_v is Dictionary):
@@ -359,15 +365,17 @@ class HeroRig extends Skeleton3D:
 					host_slot = "headwear_hat"
 				elif mount_slot in ["mask", "eyes", "ear.L", "ear.R", "horn.L", "horn.R"]:
 					host_slot = "face_accessory"
+				elif mount_slot in ["under_top", "outer_top", "armor_chest"]:
+					host_slot = "upper_outfit"
 				elif mount_slot in ["foot.L", "foot.R", "footwear", "boots"]:
 					host_slot = "footwear_shoes"
-				elif mount_slot in ["glove.L", "glove.R", "gloves"]:
+				elif mount_slot in ["glove.L", "glove.R", "gloves", "bracer.L", "bracer.R"]:
 					host_slot = "gloves"
-				elif mount_slot in ["skirt", "outer_bottom", "under_bottom"]:
+				elif mount_slot in ["skirt", "outer_bottom", "under_bottom", "greaves"]:
 					host_slot = "lower_outfit"
 				elif mount_slot in ["cape", "cloak", "shawl", "back_accessory"]:
 					host_slot = "cloak_backpiece"
-				elif mount_slot in ["belt", "waist", "sash", "apron"]:
+				elif mount_slot in ["belt", "belt.L", "belt.R", "waist", "sash", "apron"]:
 					host_slot = "waist_ornament"
 			var mslots: Array = [mount_slot] if not mount_slot.is_empty() else []
 			var v7a: Dictionary = Fitter.build_v7_adaptation_metadata(g, host_slot, mslots)
@@ -377,6 +385,7 @@ class HeroRig extends Skeleton3D:
 				"hair_render_variant": str(v7a.get("hair_render_variant", "hair.default")),
 				"split_skirt": bool(v7a.get("split_skirt", false)),
 				"footwear_l1": bool(v7a.get("footwear_l1", false)),
+				"gloves_native": bool(v7a.get("gloves_native", host_slot == "gloves")),
 				"host_slot": host_slot,
 			}
 			_v7_garment_metadata[gid] = g_entry
@@ -391,6 +400,8 @@ class HeroRig extends Skeleton3D:
 				_v7_split_skirt_active = true
 			if bool(g_entry["footwear_l1"]):
 				_v7_footwear_l1_active = true
+			if host_slot == "gloves" or bool(g_entry["gloves_native"]):
+				_v7_gloves_equipped = true
 
 
 	func _sync_split_skirt_from_pose() -> void:
@@ -437,6 +448,9 @@ class HeroRig extends Skeleton3D:
 	func get_v7_fitting_summary() -> Dictionary:
 		return {
 			"style_id": Fitter.V7_STYLE_ID,
+			"canonical_v7": true,
+			"legacy_fallback_active": false,
+			"v7_eight_slot_ready": true,
 			"body_pitch_m": Fitter.V7_BODY_PITCH_M,
 			"garment_pitch_m": Fitter.V7_GARMENT_PITCH_M,
 			"headwear_pitch_m": Fitter.V7_HEADWEAR_PITCH_M,
@@ -446,6 +460,7 @@ class HeroRig extends Skeleton3D:
 			"hair_render_variant": _v7_hair_render_variant,
 			"split_skirt": _v7_split_skirt_active,
 			"footwear_l1": _v7_footwear_l1_active,
+			"gloves_equipped": _v7_gloves_equipped,
 			"garments": _v7_garment_metadata.duplicate(true),
 			"last_skirt_articulation": _v7_last_skirt_articulation.duplicate(true),
 		}

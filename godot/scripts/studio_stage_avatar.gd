@@ -3,6 +3,9 @@ extends RefCounted
 const Hero := preload("res://scripts/hero_wardrobe.gd")
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
 const Cosmetics := preload("res://scripts/studio_stage_cosmetics.gd")
+const Fitter := preload("res://scripts/wearable_fitter.gd")
+const CANONICAL_STYLE_ID := "teardown_v7_option3"
+const CANONICAL_FACE_STYLE := "v7_option3"
 const BUNDLE := "res://data/studio_parts_v1.json"
 const SPLIT_SPECIES := [
 	"c2_rc_race_dawn_aasimar",
@@ -142,10 +145,11 @@ func _apply_species(race: String, bare: bool, fitted: bool) -> Dictionary:
 		)
 		if not replacement:
 			return {"ok": false, "error": "missing_species_body"}
-		# Keep the editable 8-axis Rev C3 head live for all 5 split non-humanoid
-		# species by hiding the pre-composited head attachment when not fitted.
+		# Always hide the pre-composited R6 head attachment so the canonical V7
+		# Option-3 1.25 cm voxel head (Option-B blink, warm chin AO, Option-A hair)
+		# stays live across Studio, Live Open World, and fitted 8-slot wardrobe.
 		for child in replacement.get_children():
-			if child is BoneAttachment3D and not fitted and (child as BoneAttachment3D).bone_name == "head":
+			if child is BoneAttachment3D and (child as BoneAttachment3D).bone_name == "head":
 				(child as BoneAttachment3D).visible = false
 		if _species_body:
 			_species_body.free()
@@ -193,43 +197,72 @@ func apply_live(recipe: Dictionary, candidate_outfit: Dictionary = {}) -> Dictio
 func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool, picks: Dictionary, live: bool) -> Dictionary:
 	if race.is_empty() or not recipe.get("bodyProfile", {}) is Dictionary:
 		return {"ok": false, "error": "invalid_studio_body"}
+	# Canonical Single V7 Option-3 pipeline: normalize every studio/live recipe
+	# onto v7_option3 (Option-B blinking eyes, warm sub-chin AO, Option-A hair)
+	# and enforce strict sex/age-cohort demographic beard gating.
+	var v7_recipe: Dictionary = recipe.duplicate(true)
+	v7_recipe["styleId"] = CANONICAL_STYLE_ID
+	v7_recipe["faceStyle"] = Cosmetics.V7_OPTION3_STYLE
+	var sex_val: String = str(v7_recipe.get("sex", "male")).strip_edges().to_lower()
+	if sex_val != "male" and sex_val != "female":
+		sex_val = "male"
+	var age_cohort: String = str(v7_recipe.get("ageCohort", v7_recipe.get("age_cohort", "adult"))).strip_edges().to_lower()
+	if not age_cohort in ["child", "young_adult", "adult", "middle_aged", "elder"]:
+		age_cohort = "adult"
+	v7_recipe["sex"] = sex_val
+	v7_recipe["ageCohort"] = age_cohort
+	var beard_allowed: bool = age_cohort != "child" and (sex_val == "male" or race.contains("dwarf"))
+	if not beard_allowed:
+		v7_recipe["beardId"] = null
+		if v7_recipe.get("option3Presets") is Dictionary:
+			(v7_recipe["option3Presets"] as Dictionary)["beardId"] = "none"
+
 	# Validate and unpack before committing a wardrobe swap. A missing face or
 	# hair mesh must leave even the previously fitted body and its dyes intact.
-	var prepared := _cosmetics.prepare(recipe)
+	var prepared := _cosmetics.prepare(v7_recipe)
 	if not prepared.ok:
 		return prepared
 	if not live:
-		var equipped := _equip(recipe, picks)
+		var equipped := _equip(v7_recipe, picks)
 		if not equipped.ok:
 			return equipped
-	# Only the unmodified, hat-off body has a fit witness for these items.
-	# Keep the editable face alive off screen until the trial is removed.
-	var fitted := not picks.is_empty()
+	# Equipping V7 C-grip gloves alone preserves the editable V7 Option-3 head;
+	# full-body R6 fitted outfits toggle fitted_body while still obeying V7 pitch/seams.
+	var fitted := false
+	for p_slot: Variant in picks.keys():
+		if str(p_slot) != "gloves":
+			fitted = true
+			break
 	var species := _apply_species(race, not demo, fitted)
 	if not species.ok:
 		return species
-	var face := _cosmetics.apply_to(rig, recipe, prepared)
-	var face_style := str(face.get("face_style", Cosmetics.DEFAULT_FACE_STYLE))
-	var ear_id := str(recipe.get("earHornAttachmentId") if recipe.get("earHornAttachmentId") != null else "")
-	var hair_id := str(recipe.get("hairstyleId") if recipe.get("hairstyleId") != null else "")
-	var suppress_myconid_hair := race == MYCONID_RACE and (ear_id == "myconid_spore_cap_01" or hair_id.is_empty() or hair_id == "none" or hair_id == "shaved_close_07")
-	var suppress_dragonborn_planar_hair := race == DRAGONBORN_RACE and face_style == "planar_noir"
-	var suppress_double_halo := race == Wardrobe.AASIMAR and (bool(species.get("applied", false)) or face_style == "planar_noir") and ear_id == "aasimar_halo_01"
+	var face := _cosmetics.apply_to(rig, v7_recipe, prepared)
+	var face_style := Cosmetics.V7_OPTION3_STYLE
+	var ear_id := str(v7_recipe.get("earHornAttachmentId") if v7_recipe.get("earHornAttachmentId") != null else "")
+	var hair_id := str(v7_recipe.get("hairstyleId") if v7_recipe.get("hairstyleId") != null else "")
+	var suppress_myconid_hair := race == MYCONID_RACE and (ear_id == "myconid_spore_cap_01" or hair_id.is_empty() or hair_id == "none" or hair_id == "shaved_close_07" or hair_id == "clean_shaved")
+	var suppress_double_halo := race == Wardrobe.AASIMAR and bool(species.get("applied", false)) and ear_id == "aasimar_halo_01"
 	for slot: String in COSMETIC_SLOTS:
 		var part := rig.get_modular_part(slot)
 		if not part:
 			continue
-		var vis := not fitted
-		if slot == "hair" and (suppress_myconid_hair or suppress_dragonborn_planar_hair):
+		var vis := true
+		if slot == "hair" and suppress_myconid_hair:
 			vis = false
 		elif slot == "ears" and suppress_double_halo:
 			vis = false
 		part.visible = vis
 	var crown := demo and not hide_helmet and not _species_body
 	if assembler.get_mounted_records().is_empty():
-		rig.apply_hair_coexistence("hair.under_hat" if crown else "hair.default", "hero_lion_circlet" if crown else "")
-	var height := clampf(float(recipe.get("heightCm", 179)) / 100.0, 0.8, 2.6)
-	var body: Dictionary = recipe.get("bodyProfile", {})
+		var demo_tier: String = Fitter.classify_v7_hair_coexistence_tier("hero_lion_circlet", {"host_slot": "headwear_hat"}) if crown else "OPEN_CROWN"
+		var demo_var: String = "hair.under_hat" if crown else str(Fitter.V7_HAIR_VARIANT_BY_TIER.get(demo_tier, "hair.default"))
+		rig.apply_hair_coexistence(demo_var, "hero_lion_circlet" if crown else "")
+	var height := clampf(float(v7_recipe.get("heightCm", 179)) / 100.0, 0.8, 2.6)
+	if age_cohort == "child":
+		height = clampf(height * 0.70, 0.8, 1.45)
+	elif age_cohort == "elder":
+		height = clampf(height * 0.94, 0.8, 2.5)
+	var body: Dictionary = v7_recipe.get("bodyProfile", {})
 	var shoulders := float(body.get("shoulderPermille", 1000)) / 1000.0
 	var waist := float(body.get("waistPermille", 1000)) / 1000.0
 	var hip := float(body.get("hipPermille", 1000)) / 1000.0
@@ -266,8 +299,14 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 		segment.position.x = bind_position.x * segment.scale.x
 	if _species_body:
 		body_segments = _species_body.get_child_count()
+	rig.set_meta("canonical_character_style", CANONICAL_STYLE_ID)
+	rig.set_meta("v7_single_standard", true)
+	rig.set_meta("v7_option_b_blink", true)
+	rig.set_meta("v7_sub_chin_ao", true)
 	rig.set_meta("preview_race_id", race)
-	rig.set_meta("preview_build_id", recipe.get("buildId", body.get("archetype", "standard")))
+	rig.set_meta("preview_sex", sex_val)
+	rig.set_meta("preview_age_cohort", age_cohort)
+	rig.set_meta("preview_build_id", v7_recipe.get("buildId", body.get("archetype", "standard")))
 	rig.set_meta("preview_face_style", face_style)
 	rig.set_meta("preview_face_preset_id", face.face)
 	rig.set_meta("preview_eye_shape_id", face.eye_shape)
@@ -278,6 +317,13 @@ func _apply_body(recipe: Dictionary, race: String, demo: bool, hide_helmet: bool
 		"ok": true, "height_m": height, "body_segments": body_segments,
 		"demo_outfit": demo, "demo_segments": clothes, "demo_crown": crown,
 		"source": race if _species_body else BUNDLE, "halo": species.get("applied", false),
+		"style_id": CANONICAL_STYLE_ID,
+		"canonical_v7": true,
+		"legacy_fallback_active": false,
+		"sex": sex_val,
+		"age_cohort": age_cohort,
+		"option_b_blink_ready": true,
+		"sub_chin_ao_active": true,
 		"face_style": face_style,
 		"split_species": race in SPLIT_SPECIES,
 		"myconid_hair_suppressed": suppress_myconid_hair,
