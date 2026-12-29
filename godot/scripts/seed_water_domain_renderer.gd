@@ -38,6 +38,7 @@ const WILDERNESS_WATER_ARCHETYPES: Array[String] = [
 	"karst_echo_basin",
 	"marsh_fen_pool",
 	"brook_crossing",
+	"temperate_river",
 	"waterfall_cascade",
 ]
 
@@ -170,6 +171,36 @@ const WILDERNESS_WATER_PROFILES: Dictionary = {
 		"plunge_pool_enabled": false,
 		"steam_active": false,
 	},
+	"temperate_river": {
+		"archetype_id": "temperate_river",
+		"shader_role": "river",
+		"shader_path": RIVER_SURFACE_SHADER_PATH,
+		"default_radius_xz": Vector2(12.0, 40.0),
+		"depth_min_m": 0.05,
+		"depth_max_m": 2.80,
+		"water_ior": 1.333,
+		"absorption_coeff": Vector3(0.46, 0.16, 0.08),
+		"max_absorption_depth_m": 4.8,
+		"shallow_tint": Color(0.18, 0.54, 0.49, 1.0),
+		"mid_teal_tint": Color(0.06, 0.30, 0.35, 1.0),
+		"deep_tint": Color(0.025, 0.13, 0.21, 1.0),
+		"foam_color": Color(0.91, 0.96, 0.99, 1.0),
+		"caustic_strength": 0.85,
+		"shore_foam_distance_m": 1.65,
+		"pier_foam_strength": 1.10,
+		"wave_amplitude_m": 0.040,
+		"flow_speed_mps": 1.15,
+		"flow_normal_strength": 0.38,
+		"flow_phase_speed": 0.72,
+		"weir_cascade_threshold_mps": 1.55,
+		"weir_aeration_strength": 1.05,
+		"refraction_strength": 0.032,
+		"shallow_refraction_boost": 0.38,
+		"shore_edge_alpha_min": 0.24,
+		"night_fresnel_cap": 0.22,
+		"plunge_pool_enabled": false,
+		"steam_active": false,
+	},
 	"waterfall_cascade": {
 		"archetype_id": "waterfall_cascade",
 		"shader_role": "waterfall",
@@ -237,6 +268,27 @@ const LOCAL_STAMPS_NON_WATER_IDS: Array[String] = [
 	"c8_lnd_sulfur_fumarole_vent",
 	"c9_clu_vitrified_lightning_pit",
 ]
+
+const HARBOR_COASTAL_PROFILE: Dictionary = {
+	"archetype_id": "harbor_coastal",
+	"shader_role": "water",
+	"shader_path": WATER_SURFACE_SHADER_PATH,
+	"water_ior": 1.333,
+	"absorption_coeff": Vector3(0.46, 0.15, 0.07),
+	"max_absorption_depth_m": 6.5,
+	"shallow_tint": Color(0.15, 0.58, 0.60, 1.0),
+	"mid_teal_tint": Color(0.055, 0.29, 0.37, 1.0),
+	"deep_tint": Color(0.02, 0.11, 0.20, 1.0),
+	"foam_color": Color(0.91, 0.96, 0.99, 1.0),
+	"caustic_strength": 0.88,
+	"shore_foam_distance_m": 2.4,
+	"pier_foam_strength": 1.05,
+	"wave_amplitude_m": 0.052,
+	"refraction_strength": 0.032,
+	"shallow_refraction_boost": 0.36,
+	"shore_edge_alpha_min": 0.24,
+	"night_fresnel_cap": 0.22,
+}
 
 const SLUICE_DRY_EPSILON: float = 0.0001
 const MIN_NON_CONSTANT_DEPTH_RANGE_M: float = 0.5
@@ -2310,6 +2362,8 @@ func _push_lighting_uniforms() -> void:
 		rmat.set_shader_parameter("sky_reflect_tint", sky_top.lerp(sky_hor, 0.45))
 		rmat.set_shader_parameter("sky_night_reflect", sky_night)
 		rmat.set_shader_parameter("city_silhouette_color", sil_col)
+		rmat.set_shader_parameter("wind_dir_xz", wind_dir)
+		rmat.set_shader_parameter("wind_speed_mps", wind_spd)
 		rmat.set_shader_parameter("aerial_fog_enabled", aerial_on)
 		rmat.set_shader_parameter("aerial_near_start_m", aerial_start)
 
@@ -2349,6 +2403,7 @@ func _push_wake_uniforms() -> void:
 		rmat.set_shader_parameter("wave_time", _sim_time_s)
 		rmat.set_shader_parameter("boat_pos_speed", _vessel_wake)
 		rmat.set_shader_parameter("splash_source", _splash_impulse)
+		rmat.set_shader_parameter("pier_ripple_source", _pier_ripple_source)
 
 	# The atmosphere also advances this clock. Changing the gate alone must
 	# never rewind the falling streaks to the last domain bind time.
@@ -3074,6 +3129,8 @@ static func resolve_wilderness_water_archetype(archetype_or_stamp_id: String) ->
 		return "karst_echo_basin"
 	if low.contains("marsh") or low.contains("fen") or low.contains("reed") or low.contains("conch") or low.contains("shoal"):
 		return "marsh_fen_pool"
+	if low.contains("temperate_river") or low.contains("river"):
+		return "temperate_river"
 	if low.contains("brook") or low.contains("stream") or low.contains("creek") or low.contains("crossing"):
 		return "brook_crossing"
 	if low.contains("waterfall") or low.contains("cascade") or low.contains("fount") or low.contains("upflow"):
@@ -3586,4 +3643,511 @@ func get_wilderness_pool_stats() -> Dictionary:
 		"active_wilderness_domains": _wilderness_domains.size(),
 		"zero_per_tile_recompilation": _wilderness_shader_loads <= 3 and _wilderness_material_pool.size() <= WILDERNESS_WATER_ARCHETYPES.size() + 1,
 	}
+
+
+# ------------------------------------------------------------------------------
+# Track #10: Reusable River Corridor Domain & Calibrated Surface Material Factories
+# ------------------------------------------------------------------------------
+
+## Builds a complete authoritative non-constant bathymetry, signed shore distance,
+## flow velocity, shore foam, pier contact foam & wake, and capillary wetness domain
+## for ANY river/valley crossing, directly consumable by `bind_water_domain(...)`,
+## `SeedShorelineMesh.build_render_sections(...)`, and
+## `SeedShorelineMesh.build_shoreline_transition_skirt(...)`.
+static func build_river_corridor_domain(river_spec: Dictionary) -> Dictionary:
+	var domain_id: String = str(river_spec.get("domain_id", "river_corridor")).strip_edges()
+	if domain_id.is_empty():
+		domain_id = "river_corridor"
+
+	var center_xz: Vector2 = _to_vec2(river_spec.get("center_xz", Vector2.ZERO), Vector2.ZERO)
+	var axis_raw: Vector2 = _to_vec2(river_spec.get("axis_dir_xz", Vector2(0.0, 1.0)), Vector2(0.0, 1.0))
+	var axis_dir: Vector2 = axis_raw.normalized() if axis_raw.length_squared() > 1e-6 else Vector2(0.0, 1.0)
+	var perp_dir := Vector2(-axis_dir.y, axis_dir.x)
+
+	var length_m: float = maxf(float(river_spec.get("length_m", 80.0)), 8.0)
+	var half_width_m: float = maxf(float(river_spec.get("half_width_m", 12.0)), 2.0)
+	var water_datum_y_m: float = float(river_spec.get("water_datum_y_m", 0.0))
+	var max_depth_m: float = maxf(float(river_spec.get("max_depth_m", 2.8)), 0.85)
+	var min_edge_depth_m: float = clampf(float(river_spec.get("min_edge_depth_m", 0.05)), 0.02, max_depth_m * 0.35)
+	var flow_speed_mps: float = maxf(float(river_spec.get("flow_speed_mps", 1.15)), 0.05)
+	var cell_size_m: float = clampf(float(river_spec.get("cell_size_m", 1.5)), 0.5, 8.0)
+	var meander_amp_m: float = clampf(float(river_spec.get("meander_amp_m", minf(half_width_m * 0.22, 3.2))), 0.0, half_width_m * 0.65)
+	var bank_margin_m: float = maxf(float(river_spec.get("bank_margin_m", maxf(half_width_m * 0.55, 4.5))), cell_size_m * 2.0)
+	var shore_foam_w: float = maxf(float(river_spec.get("shore_foam_width_m", 1.65)), 0.35)
+	var wet_band_w: float = maxf(float(river_spec.get("wetness_band_width_m", 2.6)), 0.5)
+	var wet_rise_m: float = maxf(float(river_spec.get("wetness_rise_m", 0.38)), 0.15)
+	var default_pier_r: float = maxf(float(river_spec.get("pier_radius_m", 1.35)), 0.4)
+
+	var has_bed_sampler: bool = river_spec.has("bed_sampler") and river_spec["bed_sampler"] is Callable and (river_spec["bed_sampler"] as Callable).is_valid()
+	var bed_sampler: Callable = river_spec.get("bed_sampler", Callable()) as Callable if has_bed_sampler else Callable()
+
+	# Normalize bridge pier positions
+	var piers: Array[Dictionary] = []
+	var piers_raw: Variant = river_spec.get("pier_positions_xz", [])
+	if piers_raw is Array:
+		for item: Variant in (piers_raw as Array):
+			if item is Vector2:
+				piers.append({"pos": item as Vector2, "radius_m": default_pier_r})
+			elif item is Array and (item as Array).size() >= 2:
+				var a: Array = item as Array
+				piers.append({"pos": Vector2(float(a[0]), float(a[1])), "radius_m": default_pier_r})
+			elif item is Dictionary:
+				var d: Dictionary = item as Dictionary
+				var ppos: Vector2 = _to_vec2(d.get("position_xz", d.get("pos_xz", Vector2.ZERO)), Vector2.ZERO)
+				var prad: float = maxf(float(d.get("radius_m", default_pier_r)), 0.4)
+				piers.append({"pos": ppos, "radius_m": prad})
+
+	# Compute axis-aligned world bounds covering the rotated river corridor + meander + bank margins
+	var half_len: float = length_m * 0.5
+	var total_half_w: float = half_width_m + meander_amp_m + bank_margin_m
+	var corners: Array[Vector2] = [
+		center_xz - axis_dir * half_len - perp_dir * total_half_w,
+		center_xz + axis_dir * half_len - perp_dir * total_half_w,
+		center_xz + axis_dir * half_len + perp_dir * total_half_w,
+		center_xz - axis_dir * half_len + perp_dir * total_half_w,
+	]
+	var min_x: float = INF
+	var min_z: float = INF
+	var max_x: float = -INF
+	var max_z: float = -INF
+	for c: Vector2 in corners:
+		min_x = minf(min_x, c.x)
+		min_z = minf(min_z, c.y)
+		max_x = maxf(max_x, c.x)
+		max_z = maxf(max_z, c.y)
+
+	var grid_w: int = clampi(int(ceil((max_x - min_x) / cell_size_m)), 8, 256)
+	var grid_h: int = clampi(int(ceil((max_z - min_z) / cell_size_m)), 8, 256)
+	var bounds: Array[float] = [
+		min_x,
+		min_z,
+		min_x + float(grid_w) * cell_size_m,
+		min_z + float(grid_h) * cell_size_m,
+	]
+
+	var total: int = grid_w * grid_h
+	var depth_arr := PackedFloat32Array()
+	var seabed_arr := PackedFloat32Array()
+	var sdf_arr := PackedFloat32Array()
+	var wet_arr := PackedFloat32Array()
+	var vx_arr := PackedFloat32Array()
+	var vz_arr := PackedFloat32Array()
+	var sfoam_arr := PackedFloat32Array()
+	var pfoam_arr := PackedFloat32Array()
+	var ifoam_arr := PackedFloat32Array()
+	var ao_arr := PackedFloat32Array()
+	var wetness_arr := PackedFloat32Array()
+	depth_arr.resize(total)
+	seabed_arr.resize(total)
+	sdf_arr.resize(total)
+	wet_arr.resize(total)
+	vx_arr.resize(total)
+	vz_arr.resize(total)
+	sfoam_arr.resize(total)
+	pfoam_arr.resize(total)
+	ifoam_arr.resize(total)
+	ao_arr.resize(total)
+	wetness_arr.resize(total)
+
+	var respect_terrain_banks: bool = bool(river_spec.get("respect_terrain_banks", has_bed_sampler))
+	var terrain_bed_arr := PackedFloat32Array()
+	terrain_bed_arr.resize(total)
+	var is_wet_arr := PackedByteArray()
+	is_wet_arr.resize(total)
+
+	for iz: int in range(grid_h):
+		var wz: float = bounds[1] + (float(iz) + 0.5) * cell_size_m
+		for ix: int in range(grid_w):
+			var wx: float = bounds[0] + (float(ix) + 0.5) * cell_size_m
+			var idx: int = iz * grid_w + ix
+			var rel: Vector2 = Vector2(wx, wz) - center_xz
+			var along: float = rel.dot(axis_dir)
+			var across: float = rel.dot(perp_dir)
+
+			# Organic bank meander + gentle width breathing along corridor
+			var meander_off: float = (sin(along * 0.055) * 0.68 + sin(along * 0.135 + 1.1) * 0.32) * meander_amp_m
+			var local_hw: float = half_width_m * (1.0 + 0.09 * sin(along * 0.08 + 0.4) + 0.04 * cos(along * 0.19 - 0.7))
+			var bank_nudge: float = 0.32 * sin(along * 0.24 + (1.4 if across >= meander_off else -0.9))
+			var lat_from_center: float = absf(across - meander_off)
+			var shore_sd_lat: float = (local_hw + bank_nudge) - lat_from_center
+			var end_sd: float = half_len - absf(along)
+			var signed_sd: float = minf(shore_sd_lat, end_sd)
+
+			var samp_y: float = INF
+			if has_bed_sampler:
+				var sy_v: float = float(bed_sampler.call(wx, wz))
+				if is_finite(sy_v):
+					samp_y = sy_v
+			terrain_bed_arr[idx] = samp_y
+
+			var cell_wet: bool = signed_sd > 0.0
+			if cell_wet and respect_terrain_banks and is_finite(samp_y):
+				# Clip water strictly to actual submerged terrain banks (zero tunneling inside dry hillsides!)
+				cell_wet = (samp_y <= water_datum_y_m + 0.04)
+			is_wet_arr[idx] = 1 if cell_wet else 0
+			sdf_arr[idx] = signed_sd
+
+	# When terrain banks clip the channel, recompute true signed lateral shore distance to real wet/dry bank contour
+	if has_bed_sampler and respect_terrain_banks:
+		var dist_to_dry := PackedFloat32Array()
+		var dist_to_wet := PackedFloat32Array()
+		dist_to_dry.resize(total)
+		dist_to_wet.resize(total)
+		var big_d: float = maxf(half_width_m, half_len) * 2.0 + 32.0
+		for idx: int in range(total):
+			if is_wet_arr[idx] != 0:
+				dist_to_dry[idx] = big_d
+				dist_to_wet[idx] = 0.0
+			else:
+				dist_to_dry[idx] = 0.0
+				dist_to_wet[idx] = big_d
+		# Exclude open upstream/downstream end boundary cells from acting as fake dry shore walls
+		var diag_d: float = cell_size_m * 1.41421356
+		for iz: int in range(grid_h):
+			for ix: int in range(grid_w):
+				var idx: int = iz * grid_w + ix
+				var dd: float = dist_to_dry[idx]
+				var dw: float = dist_to_wet[idx]
+				if ix > 0:
+					dd = minf(dd, dist_to_dry[idx - 1] + cell_size_m)
+					dw = minf(dw, dist_to_wet[idx - 1] + cell_size_m)
+				if iz > 0:
+					dd = minf(dd, dist_to_dry[idx - grid_w] + cell_size_m)
+					dw = minf(dw, dist_to_wet[idx - grid_w] + cell_size_m)
+					if ix > 0:
+						dd = minf(dd, dist_to_dry[idx - grid_w - 1] + diag_d)
+						dw = minf(dw, dist_to_wet[idx - grid_w - 1] + diag_d)
+					if ix + 1 < grid_w:
+						dd = minf(dd, dist_to_dry[idx - grid_w + 1] + diag_d)
+						dw = minf(dw, dist_to_wet[idx - grid_w + 1] + diag_d)
+				dist_to_dry[idx] = dd
+				dist_to_wet[idx] = dw
+		for iz_r: int in range(grid_h - 1, -1, -1):
+			for ix_r: int in range(grid_w - 1, -1, -1):
+				var idx: int = iz_r * grid_w + ix_r
+				var dd: float = dist_to_dry[idx]
+				var dw: float = dist_to_wet[idx]
+				if ix_r + 1 < grid_w:
+					dd = minf(dd, dist_to_dry[idx + 1] + cell_size_m)
+					dw = minf(dw, dist_to_wet[idx + 1] + cell_size_m)
+				if iz_r + 1 < grid_h:
+					dd = minf(dd, dist_to_dry[idx + grid_w] + cell_size_m)
+					dw = minf(dw, dist_to_wet[idx + grid_w] + cell_size_m)
+					if ix_r > 0:
+						dd = minf(dd, dist_to_dry[idx + grid_w - 1] + diag_d)
+						dw = minf(dw, dist_to_wet[idx + grid_w - 1] + diag_d)
+					if ix_r + 1 < grid_w:
+						dd = minf(dd, dist_to_dry[idx + grid_w + 1] + diag_d)
+						dw = minf(dw, dist_to_wet[idx + grid_w + 1] + diag_d)
+				dist_to_dry[idx] = dd
+				dist_to_wet[idx] = dw
+		for idx: int in range(total):
+			if is_wet_arr[idx] != 0:
+				sdf_arr[idx] = maxf(dist_to_dry[idx] - cell_size_m * 0.45, 0.05)
+			else:
+				sdf_arr[idx] = -maxf(dist_to_wet[idx] - cell_size_m * 0.45, 0.05)
+
+	for iz: int in range(grid_h):
+		var wz: float = bounds[1] + (float(iz) + 0.5) * cell_size_m
+		for ix: int in range(grid_w):
+			var wx: float = bounds[0] + (float(ix) + 0.5) * cell_size_m
+			var idx: int = iz * grid_w + ix
+			var rel: Vector2 = Vector2(wx, wz) - center_xz
+			var along: float = rel.dot(axis_dir)
+			var across: float = rel.dot(perp_dir)
+
+			var meander_off: float = (sin(along * 0.055) * 0.68 + sin(along * 0.135 + 1.1) * 0.32) * meander_amp_m
+			var local_hw: float = half_width_m * (1.0 + 0.09 * sin(along * 0.08 + 0.4) + 0.04 * cos(along * 0.19 - 0.7))
+			var signed_sd: float = sdf_arr[idx]
+			var samp_y: float = terrain_bed_arr[idx]
+
+			if is_wet_arr[idx] != 0:
+				var edge_t: float = clampf(signed_sd / maxf(local_hw * 0.75, 0.5), 0.0, 1.0)
+				# Natural river cross-section: shallow pebbled shelf -> deep thalweg
+				var bed_undul: float = 0.08 * sin(along * 0.21 + across * 0.33) * edge_t
+				var carved_depth: float = clampf(
+					lerpf(min_edge_depth_m, max_depth_m, pow(edge_t, 0.78)) + bed_undul,
+					min_edge_depth_m,
+					max_depth_m + 0.25
+				)
+				var bed_y: float = water_datum_y_m - carved_depth
+				if has_bed_sampler and is_finite(samp_y):
+					if respect_terrain_banks:
+						bed_y = minf(samp_y, water_datum_y_m - min_edge_depth_m)
+						carved_depth = maxf(water_datum_y_m - bed_y, min_edge_depth_m)
+					else:
+						bed_y = minf(samp_y, bed_y)
+						carved_depth = maxf(water_datum_y_m - bed_y, min_edge_depth_m)
+
+				# Directed river velocity: fastest in thalweg, calmer near pebbled banks
+				var vel_profile: float = 0.38 + 0.62 * pow(edge_t, 0.55)
+				var vel: Vector2 = axis_dir * (flow_speed_mps * vel_profile)
+
+				# Bridge pier wake & contact foam rings + downstream eddy trail
+				var pier_f: float = 0.0
+				var pier_ao: float = 0.0
+				for pier: Dictionary in piers:
+					var ppos: Vector2 = pier["pos"] as Vector2
+					var prad: float = float(pier["radius_m"])
+					var pr_rel: Vector2 = Vector2(wx, wz) - ppos
+					var p_along: float = pr_rel.dot(axis_dir)
+					var p_across: float = pr_rel.dot(perp_dir)
+					var radial_d: float = pr_rel.length()
+					# Upstream stagnation ring + collar foam around pier masonry
+					var collar_d: float = maxf(radial_d - prad, 0.0)
+					var collar_f: float = exp(-collar_d * 0.95)
+					# Downstream V-wake & turbulent eddy tail behind pier
+					var wake_f: float = 0.0
+					if p_along > 0.0 and p_along < prad * 8.5:
+						var wake_hw: float = prad * (1.05 + p_along * 0.16)
+						var lat_w: float = exp(-pow(absf(p_across) / maxf(wake_hw, 0.5), 2.0))
+						var tail_w: float = exp(-p_along / maxf(prad * 3.8, 1.5))
+						wake_f = lat_w * tail_w * 0.88
+					pier_f = maxf(pier_f, clampf(maxf(collar_f, wake_f), 0.0, 1.0))
+					pier_ao = maxf(pier_ao, clampf(exp(-collar_d * 0.72) * 0.68, 0.0, 0.75))
+					# Subtle local streamline deflection around pier
+					if radial_d < prad * 2.4 and radial_d > 1e-4:
+						var side_sign: float = 1.0 if p_across >= 0.0 else -1.0
+						var deflect_w: float = 1.0 - radial_d / (prad * 2.4)
+						vel += perp_dir * (side_sign * flow_speed_mps * 0.35 * deflect_w)
+
+				var bank_prox_f: float = pow(clampf(1.0 - signed_sd / shore_foam_w, 0.0, 1.0), 1.45)
+				var shallow_f: float = (1.0 - clampf(carved_depth / 0.45, 0.0, 1.0)) * 0.55
+
+				depth_arr[idx] = carved_depth
+				seabed_arr[idx] = bed_y
+				sdf_arr[idx] = signed_sd
+				wet_arr[idx] = 1.0
+				vx_arr[idx] = vel.x
+				vz_arr[idx] = vel.y
+				sfoam_arr[idx] = clampf(maxf(bank_prox_f, shallow_f), 0.0, 1.0)
+				pfoam_arr[idx] = pier_f
+				ifoam_arr[idx] = clampf(pier_f * 0.55 + clampf((flow_speed_mps - 1.0) * 0.25, 0.0, 0.45), 0.0, 1.0)
+				ao_arr[idx] = pier_ao
+				wetness_arr[idx] = 1.0
+			else:
+				var inland_d: float = -signed_sd
+				var bank_h: float = 0.08 + inland_d * 0.28
+				var bank_y: float = water_datum_y_m + bank_h
+				if has_bed_sampler and is_finite(samp_y):
+					bank_y = maxf(samp_y, water_datum_y_m + 0.06)
+				var wh: float = 1.0 - _smoothstep(0.0, wet_band_w, inland_d)
+				var wv: float = 1.0 - _smoothstep(0.0, wet_rise_m, maxf(bank_y - water_datum_y_m, 0.0))
+
+				depth_arr[idx] = 0.0
+				seabed_arr[idx] = bank_y
+				sdf_arr[idx] = signed_sd
+				wet_arr[idx] = 0.0
+				vx_arr[idx] = 0.0
+				vz_arr[idx] = 0.0
+				sfoam_arr[idx] = 0.0
+				pfoam_arr[idx] = 0.0
+				ifoam_arr[idx] = 0.0
+				ao_arr[idx] = 0.0
+				wetness_arr[idx] = clampf(wh * wv, 0.0, 1.0)
+
+	# Authoritative upstream & downstream seed portals on river centerline for zero-leak hydro-connectivity
+	var up_off: float = (sin(-half_len * 0.72 * 0.055) * 0.68 + sin(-half_len * 0.72 * 0.135 + 1.1) * 0.32) * meander_amp_m
+	var dn_off: float = (sin(half_len * 0.72 * 0.055) * 0.68 + sin(half_len * 0.72 * 0.135 + 1.1) * 0.32) * meander_amp_m
+	var up_portal_pos: Vector2 = center_xz - axis_dir * (half_len * 0.72) + perp_dir * up_off
+	var dn_portal_pos: Vector2 = center_xz + axis_dir * (half_len * 0.72) + perp_dir * dn_off
+	var seed_portals: Array[Dictionary] = [
+		{
+			"id": "%s_portal_upstream" % domain_id,
+			"kind": "river_inflow",
+			"position_xz": [up_portal_pos.x, up_portal_pos.y],
+			"water_surface_y_m": water_datum_y_m,
+			"seed_radius_m": maxf(half_width_m * 0.65, cell_size_m * 2.0),
+			"sluice_controlled": false,
+			"sluice_open_fraction": 1.0,
+		},
+		{
+			"id": "%s_portal_downstream" % domain_id,
+			"kind": "river_outflow",
+			"position_xz": [dn_portal_pos.x, dn_portal_pos.y],
+			"water_surface_y_m": water_datum_y_m,
+			"seed_radius_m": maxf(half_width_m * 0.65, cell_size_m * 2.0),
+			"sluice_controlled": false,
+			"sluice_open_fraction": 1.0,
+		},
+	]
+
+	var pier_wakes: Array[Dictionary] = []
+	for pi: int in range(piers.size()):
+		var p_rec: Dictionary = piers[pi]
+		var p_pos: Vector2 = p_rec["pos"] as Vector2
+		pier_wakes.append({
+			"id": "%s_pier_%02d" % [domain_id, pi],
+			"kind": "pier",
+			"position_xz": [p_pos.x, p_pos.y],
+			"speed_mps": clampf(flow_speed_mps * 0.65, 0.35, 1.4),
+			"radius_m": maxf(float(p_rec["radius_m"]) * 2.4, 2.2),
+		})
+
+	var depth_data: Dictionary = {
+		"source": "river_corridor_domain",
+		"domain_id": domain_id,
+		"width": grid_w,
+		"height": grid_h,
+		"bounds_xz": bounds,
+		"cell_size_m": cell_size_m,
+		"water_datum_y_m": water_datum_y_m,
+		"water_depth_m": depth_arr,
+		"seabed_y_m": seabed_arr,
+		"max_absorption_depth_m": maxf(max_depth_m * 1.65, 3.8),
+	}
+	var velocity_data: Dictionary = {
+		"velocity_x_mps": vx_arr,
+		"velocity_z_mps": vz_arr,
+		"channel_slope_gradient": axis_dir * 0.018,
+	}
+	var shoreline_data: Dictionary = {
+		"domain_id": domain_id,
+		"bounds_xz": bounds,
+		"shore_distance_m": sdf_arr,
+		"wet_mask": wet_arr,
+		"shore_foam_01": sfoam_arr,
+		"pier_foam_01": pfoam_arr,
+		"inflow_foam_01": ifoam_arr,
+		"shadow_ao_01": ao_arr,
+		"wetness_01": wetness_arr,
+		"shore_foam_width_m": shore_foam_w,
+		"wetness_band_width_m": wet_band_w,
+		"wetness_rise_m": wet_rise_m,
+		"near_shore_refinement_band_m": maxf(half_width_m * 0.85, cell_size_m * 4.0),
+		"seed_portals": seed_portals,
+		"pier_positions_xz": piers_raw if piers_raw is Array else [],
+		"protected_fluid_volumes": river_spec.get("protected_fluid_volumes", river_spec.get("protected_volumes", [])),
+	}
+	var wakes_data: Dictionary = {
+		"sim_time": float(river_spec.get("sim_time", 0.0)),
+		"wakes": pier_wakes,
+		"sluice_open": false,
+		"discharge_rate": 0.0,
+	}
+
+	var up_end_pt: Vector2 = center_xz - axis_dir * half_len
+	var dn_end_pt: Vector2 = center_xz + axis_dir * half_len
+	var open_end_planes: Array[Dictionary] = [
+		{"point_xz": [up_end_pt.x, up_end_pt.y], "outward_xz": [-axis_dir.x, -axis_dir.y]},
+		{"point_xz": [dn_end_pt.x, dn_end_pt.y], "outward_xz": [axis_dir.x, axis_dir.y]},
+	]
+
+	var out: Dictionary = {
+		"ok": true,
+		"domain_id": domain_id,
+		"archetype_id": "temperate_river",
+		"bounds_xz": bounds,
+		"width": grid_w,
+		"height": grid_h,
+		"cell_size_m": cell_size_m,
+		"water_datum_y_m": water_datum_y_m,
+		"min_water_depth_m": 0.02,
+		"shore_foam_width_m": shore_foam_w,
+		"wetness_band_width_m": wet_band_w,
+		"wetness_rise_m": wet_rise_m,
+		"near_shore_refinement_band_m": maxf(half_width_m * 0.85, cell_size_m * 4.0),
+		"seabed_y_m": seabed_arr,
+		"water_depth_m": depth_arr,
+		"signed_shore_distance_m": sdf_arr,
+		"wet_mask": wet_arr,
+		"shore_foam_01": sfoam_arr,
+		"pier_foam_01": pfoam_arr,
+		"inflow_foam_01": ifoam_arr,
+		"shadow_ao_01": ao_arr,
+		"wetness_01": wetness_arr,
+		"velocity_x_mps": vx_arr,
+		"velocity_z_mps": vz_arr,
+		"seed_portals": seed_portals,
+		"open_end_planes": open_end_planes,
+		"pier_positions_xz": piers_raw if piers_raw is Array else [],
+		"protected_fluid_volumes": river_spec.get("protected_fluid_volumes", river_spec.get("protected_volumes", [])),
+		"structures": river_spec.get("structures", []),
+		"depth_data": depth_data,
+		"velocity_data": velocity_data,
+		"shoreline_data": shoreline_data,
+		"wakes_data": wakes_data,
+	}
+	return out
+
+
+## Creates a calibrated `ShaderMaterial` wired to `river_surface.gdshader` with
+## `use_vertex_shoreline_data = true` and profile-tuned Beer-Lambert optics,
+## multi-octave flow ripples, shallow bed translucency, and shore/pier foam.
+static func create_river_surface_material(profile_id: String = "temperate_river") -> ShaderMaterial:
+	var key: String = profile_id.strip_edges().to_lower()
+	var prof: Dictionary = WILDERNESS_WATER_PROFILES.get("temperate_river", {}) as Dictionary
+	if WILDERNESS_WATER_PROFILES.has(key):
+		prof = WILDERNESS_WATER_PROFILES[key] as Dictionary
+	else:
+		var resolved: String = resolve_wilderness_water_archetype(profile_id)
+		if WILDERNESS_WATER_PROFILES.has(resolved):
+			prof = WILDERNESS_WATER_PROFILES[resolved] as Dictionary
+
+	var mat := ShaderMaterial.new()
+	mat.shader = ResourceLoader.load(RIVER_SURFACE_SHADER_PATH) as Shader
+	mat.set_meta("water_profile_id", str(prof.get("archetype_id", "temperate_river")))
+	mat.set_meta("is_water_surface", true)
+
+	mat.set_shader_parameter("use_vertex_shoreline_data", true)
+	mat.set_shader_parameter("optics_tier", 3)
+	mat.set_shader_parameter("mpm_seam_edge_x", -1.0e8)
+	mat.set_shader_parameter("water_ior", float(prof.get("water_ior", 1.333)))
+	mat.set_shader_parameter("absorption_coeff", prof.get("absorption_coeff", Vector3(0.46, 0.16, 0.08)))
+	mat.set_shader_parameter("max_absorption_depth_m", float(prof.get("max_absorption_depth_m", 4.8)))
+	mat.set_shader_parameter("shallow_tint", prof.get("shallow_tint", Color(0.18, 0.54, 0.49, 1.0)))
+	mat.set_shader_parameter("mid_teal_tint", prof.get("mid_teal_tint", Color(0.06, 0.30, 0.35, 1.0)))
+	mat.set_shader_parameter("deep_tint", prof.get("deep_tint", Color(0.025, 0.13, 0.21, 1.0)))
+	mat.set_shader_parameter("foam_color", prof.get("foam_color", Color(0.91, 0.96, 0.99, 1.0)))
+	mat.set_shader_parameter("ripple_amplitude", float(prof.get("wave_amplitude_m", 0.040)))
+	mat.set_shader_parameter("flow_normal_strength", float(prof.get("flow_normal_strength", 0.38)))
+	mat.set_shader_parameter("flow_phase_speed", float(prof.get("flow_phase_speed", 0.72)))
+	mat.set_shader_parameter("bank_foam_width_m", float(prof.get("shore_foam_distance_m", 1.65)))
+	mat.set_shader_parameter("pier_foam_strength", float(prof.get("pier_foam_strength", 1.10)))
+	mat.set_shader_parameter("caustic_strength", float(prof.get("caustic_strength", 0.85)))
+	mat.set_shader_parameter("refraction_strength", float(prof.get("refraction_strength", 0.032)))
+	mat.set_shader_parameter("shallow_refraction_boost", float(prof.get("shallow_refraction_boost", 0.38)))
+	mat.set_shader_parameter("shore_edge_alpha_min", float(prof.get("shore_edge_alpha_min", 0.24)))
+	mat.set_shader_parameter("weir_cascade_threshold_mps", float(prof.get("weir_cascade_threshold_mps", 1.55)))
+	mat.set_shader_parameter("weir_aeration_strength", float(prof.get("weir_aeration_strength", 1.05)))
+	mat.set_shader_parameter("night_fresnel_cap", float(prof.get("night_fresnel_cap", 0.22)))
+	return mat
+
+
+## Creates a calibrated `ShaderMaterial` wired to `seed_water_surface.gdshader` with
+## `use_vertex_shoreline_data = true` and profile-tuned harbor/lake/coast optics.
+static func create_water_surface_material(profile_id: String = "harbor_coastal") -> ShaderMaterial:
+	var key: String = profile_id.strip_edges().to_lower()
+	var prof: Dictionary = HARBOR_COASTAL_PROFILE
+	if key != "harbor_coastal" and not key.is_empty():
+		if WILDERNESS_WATER_PROFILES.has(key):
+			prof = WILDERNESS_WATER_PROFILES[key] as Dictionary
+		else:
+			var resolved: String = resolve_wilderness_water_archetype(profile_id)
+			if WILDERNESS_WATER_PROFILES.has(resolved):
+				prof = WILDERNESS_WATER_PROFILES[resolved] as Dictionary
+
+	var mat := ShaderMaterial.new()
+	mat.shader = ResourceLoader.load(WATER_SURFACE_SHADER_PATH) as Shader
+	mat.set_meta("water_profile_id", str(prof.get("archetype_id", "harbor_coastal")))
+	mat.set_meta("is_water_surface", true)
+
+	mat.set_shader_parameter("render_style", 0)
+	mat.set_shader_parameter("use_vertex_shoreline_data", true)
+	mat.set_shader_parameter("water_ior", float(prof.get("water_ior", 1.333)))
+	mat.set_shader_parameter("absorption_coeff", prof.get("absorption_coeff", Vector3(0.46, 0.15, 0.07)))
+	mat.set_shader_parameter("max_absorption_depth_m", float(prof.get("max_absorption_depth_m", 6.5)))
+	mat.set_shader_parameter("shallow_tint", prof.get("shallow_tint", Color(0.15, 0.58, 0.60, 1.0)))
+	mat.set_shader_parameter("mid_teal_tint", prof.get("mid_teal_tint", Color(0.055, 0.29, 0.37, 1.0)))
+	mat.set_shader_parameter("deep_tint", prof.get("deep_tint", Color(0.02, 0.11, 0.20, 1.0)))
+	mat.set_shader_parameter("foam_color", prof.get("foam_color", Color(0.91, 0.96, 0.99, 1.0)))
+	mat.set_shader_parameter("caustic_strength", float(prof.get("caustic_strength", 0.88)))
+	mat.set_shader_parameter("shore_foam_distance_m", float(prof.get("shore_foam_distance_m", 2.4)))
+	mat.set_shader_parameter("pier_foam_strength", float(prof.get("pier_foam_strength", 1.05)))
+	mat.set_shader_parameter("wave_amplitude_m", float(prof.get("wave_amplitude_m", 0.052)))
+	mat.set_shader_parameter("refraction_strength", float(prof.get("refraction_strength", 0.032)))
+	mat.set_shader_parameter("shallow_refraction_boost", float(prof.get("shallow_refraction_boost", 0.36)))
+	mat.set_shader_parameter("shore_edge_alpha_min", float(prof.get("shore_edge_alpha_min", 0.24)))
+	mat.set_shader_parameter("night_fresnel_cap", float(prof.get("night_fresnel_cap", 0.22)))
+	return mat
 

@@ -923,7 +923,11 @@ void seed_gnd_eval_wetness_response(
 ) {
 	float above_water = max(world_pos.y - waterline_y_m, 0.0);
 	float band_h = max(wet_band_h_m, 0.25);
-	float shore_capillary = (1.0 - smoothstep(band_h * 0.08, band_h, above_water)) * clamp(shore_exposure, 0.0, 1.0);
+	float warped_above = max(above_water + (patch_wet_01 - 0.5) * 0.18, 0.0);
+	float cap_fringe_h = min(0.38, band_h * 0.55);
+	float capillary_core = (1.0 - smoothstep(0.0, cap_fringe_h, warped_above)) * clamp(shore_exposure, 0.0, 1.0);
+	float upper_splash = (1.0 - smoothstep(cap_fringe_h * 0.65, band_h, warped_above)) * clamp(shore_exposure, 0.0, 1.0) * 0.62;
+	float shore_capillary = max(capillary_core, upper_splash);
 	float tide_mod = 0.78 + 0.22 * patch_wet_01;
 	float drainage = smoothstep(0.26, 0.74, macro_wet_01 * 0.56 + patch_wet_01 * 0.44);
 	float water_supply = max(max(sem_wetness, global_wetness), shore_capillary);
@@ -937,17 +941,19 @@ void seed_gnd_eval_wetness_response(
 	);
 	out_eff_wet = eff_wet;
 
-	// Physically grounded wet stone darkening (internal reflection in damp pores, never black)
+	// Physically grounded wet stone/bank darkening (crisp +0.38m capillary fringe + smooth upper splash taper)
 	float dark_amt = clamp(v07_ground_wet_darkening, 0.0, 0.85);
-	out_albedo_scale = mix(1.0, 1.0 - dark_amt, eff_wet * 0.88);
+	float cap_boost = clamp(capillary_core * 0.14, 0.0, 0.14);
+	out_albedo_scale = mix(1.0, clamp(1.0 - dark_amt * 0.84 - cap_boost, 0.46, 1.0), eff_wet);
 
-	// Calibrated wet stone roughness (0.18-0.32) & Fresnel sheen
-	float target_wet_r = clamp(v07_ground_wet_roughness + (micro_grain - 0.5) * 0.06, 0.16, 0.34);
-	float wet_spec_target = mix(0.58, 0.88, clamp(v07_ground_wet_spec_boost, 0.0, 1.0));
+	// Calibrated wet stone/bank roughness (0.18-0.28 in capillary collar, 0.18-0.32 general wet) & Fresnel sheen
+	float target_wet_r = clamp(mix(v07_ground_wet_roughness, 0.20, capillary_core * 0.55) + (micro_grain - 0.5) * 0.05, 0.18, 0.32);
+	float wet_spec_target = mix(0.62, 0.86, clamp(max(v07_ground_wet_spec_boost, capillary_core * 0.85), 0.0, 1.0));
 	out_roughness = mix(dry_rough, target_wet_r, eff_wet * 0.90);
 	out_specular = mix(dry_spec, wet_spec_target, eff_wet * 0.88);
-	out_clearcoat = smoothstep(0.63, 0.96, eff_wet) * 0.58 * clamp(v07_ground_wet_spec_boost, 0.0, 1.0);
-	out_clearcoat_rough = mix(0.24, 0.06, eff_wet);
+	float cc_gate = max(smoothstep(0.55, 0.94, eff_wet), capillary_core * 0.82);
+	out_clearcoat = cc_gate * 0.52 * clamp(v07_ground_wet_spec_boost, 0.0, 1.0);
+	out_clearcoat_rough = mix(0.22, 0.08, max(eff_wet, capillary_core));
 }
 
 void seed_gnd_limit_porous_sheen(float porous, inout float roughness, inout float specular, inout float coat) {
@@ -1669,11 +1675,100 @@ void seed_gnd_shade_road_pavement_pattern(
 }
 
 // -----------------------------------------------------------------------------
-// 11. M1-07 Surface Array Procedural Cobble Conflict Guard
+// 11. M1-07 Surface Array Procedural Cobble Conflict Guard & Natural Meadow Craft
 //     Suppresses the legacy random-rotated 0.64 m world-space procedural cobble
 //     overlay whenever native Texture2DArray Layout v2 is active so there is
 //     never a dual fighting stone grid on roads, sidewalks, curbs, or plazas.
 // -----------------------------------------------------------------------------
 bool seed_gnd_allow_procedural_cobble_overlay(bool surface_array_enabled, int layout_version) {
 	return !(surface_array_enabled && layout_version >= 2);
+}
+
+// Shared non-periodic botanical meadow craft synthesizer (zero fbm3, zero loops,
+// zero 4m wallpaper striping) reused by Texture2DArray v2 & legacy terrain paths.
+// Produces sunlit olive-emerald swells, deep clover glades, warm dry-grass crowns,
+// mossy shadow troughs, wind-swept blade micro-grain, and subtle soil peeks.
+vec3 seed_gnd_eval_natural_meadow_craft(
+	vec3 world_pos,
+	vec3 world_normal,
+	float wetness_01,
+	float cam_dist,
+	vec3 reg_foliage_lin,
+	float harmony_str
+) {
+	float wx = seed_gnd_noise2(world_pos.xz * 0.042 + vec2(17.1, -9.4)) - 0.5;
+	float wz = seed_gnd_noise2(world_pos.xz * 0.042 + vec2(-13.7, 23.2)) - 0.5;
+	vec2 wp = world_pos.xz + vec2(wx, wz) * 5.8;
+
+	// Landscape macro sweep (18-48m) + botanical mid patches (3-10m, rotated non-aligned)
+	float broad_swell = seed_gnd_noise2(wp * 0.044 + vec2(3.7, 11.9));
+	vec2 wp_rot = vec2(wp.x * 0.819 - wp.y * 0.574, wp.x * 0.574 + wp.y * 0.819);
+	float mid_glade = seed_gnd_noise2(wp_rot * 0.135 + vec2(-19.4, 8.2));
+	float clover_pocket = seed_gnd_noise2(wp * 0.34 - vec2(7.3, 15.8));
+
+	float near_w = 1.0 - smoothstep(28.0, 74.0, cam_dist);
+	float fine_w = 1.0 - smoothstep(14.0, 44.0, cam_dist);
+	// Crisp multi-directional grass-tuft & blade clusters (eliminates airbrushed smoothness while keeping zero periodicity)
+	float clump_a = (near_w > 0.01) ? seed_gnd_noise2(wp_rot * 1.35 + vec2(31.2, -14.6)) : 0.5;
+	float clump_b = (near_w > 0.01) ? seed_gnd_noise2(wp * 2.45 - vec2(17.8, 22.3)) : 0.5;
+	float tuft_ridge = 1.0 - abs(clump_a * 2.0 - 1.0);
+	float blade_a = (fine_w > 0.01) ? seed_gnd_noise2(vec2(world_pos.x * 4.8 + world_pos.z * 1.4, world_pos.z * 1.9 - world_pos.x * 1.4)) : 0.5;
+	float blade_b = (fine_w > 0.01) ? seed_gnd_noise2(vec2(world_pos.x * 2.1 - world_pos.z * 5.2, world_pos.z * 5.2 + world_pos.x * 2.1)) : 0.5;
+	float blade_fine = mix(0.5, blade_a * 0.52 + blade_b * 0.48, fine_w);
+	float clump_var = mix(0.5, clump_a * 0.46 + clump_b * 0.34 + tuft_ridge * 0.20, near_w);
+
+	vec3 moss_trough = seed_gnd_srgb_to_linear(vec3(0.155, 0.285, 0.125));
+	vec3 emerald_turf = seed_gnd_srgb_to_linear(vec3(0.265, 0.425, 0.165));
+	vec3 clover_green = seed_gnd_srgb_to_linear(vec3(0.195, 0.375, 0.172));
+	vec3 dry_upland = seed_gnd_srgb_to_linear(vec3(0.455, 0.475, 0.205));
+	vec3 loam_peek = seed_gnd_srgb_to_linear(vec3(0.305, 0.245, 0.165));
+
+	float slope_amt = clamp(1.0 - world_normal.y, 0.0, 1.0);
+	float dry_mask = smoothstep(0.44, 0.82, broad_swell * 0.56 + mid_glade * 0.44 + slope_amt * 0.95)
+		* (1.0 - clamp(wetness_01, 0.0, 1.0) * 0.78);
+	float clover_mask = smoothstep(0.40, 0.80, clover_pocket * 0.64 + (1.0 - mid_glade) * 0.36) * (1.0 - dry_mask * 0.50);
+	float trough_mask = 1.0 - smoothstep(0.16, 0.56, broad_swell * 0.56 + mid_glade * 0.44);
+
+	vec3 col = mix(emerald_turf, moss_trough, trough_mask * 0.68);
+	col = mix(col, clover_green, clover_mask * 0.58);
+	col = mix(col, dry_upland, dry_mask * 0.62);
+	// Crisp sunlit grass-tip highlights & deeper inter-tuft botanical shading
+	float tip_hi = smoothstep(0.60, 0.92, clump_b * 0.55 + blade_fine * 0.45) * near_w;
+	float tuft_crevice = (1.0 - smoothstep(0.16, 0.48, clump_a * 0.62 + blade_fine * 0.38)) * near_w;
+	col = mix(col, col * vec3(1.18, 1.15, 0.96), tip_hi * 0.55);
+	col *= mix(1.0, 0.76, tuft_crevice * 0.65);
+	// Subtle wildflower & dandelion micro-flecks in sunny clover pockets
+	float fl_seed = seed_gnd_noise2(world_pos.xz * 7.8 + vec2(9.4, -14.1));
+	float blossom_hint = smoothstep(0.84, 0.95, fl_seed * 0.65 + blade_fine * 0.35) * clover_mask * fine_w * 0.42;
+	vec3 fl_col = mix(seed_gnd_srgb_to_linear(vec3(0.76, 0.72, 0.34)), seed_gnd_srgb_to_linear(vec3(0.84, 0.83, 0.74)), step(0.5, clump_b));
+	col = mix(col, fl_col, blossom_hint);
+	col *= mix(0.85, 1.16, clump_var * 0.56 + blade_fine * 0.44);
+
+	float earth_hint = smoothstep(0.68, 0.92, slope_amt * 1.45 + (1.0 - clover_pocket) * 0.32) * 0.34;
+	col = mix(col, loam_peek, clamp(earth_hint, 0.0, 0.38));
+	col = mix(col, reg_foliage_lin * mix(0.86, 1.14, clump_var), clamp(harmony_str * 0.34, 0.0, 0.34));
+	return col;
+}
+
+// Completely eliminates baked cow-pie ovals, charcoal outlines, white dots, and 4m
+// brightness-gradient stripes in layer 0 meadow albedo, retaining only a subtle
+// outlier-masked high-frequency luminance ripple over non-periodic botanical meadow craft.
+vec3 seed_gnd_harmonize_meadow_texel(vec3 raw_lin, vec3 craft_meadow_lin, float detail_keep) {
+	float r = raw_lin.r;
+	float g = raw_lin.g;
+	float b = raw_lin.b;
+	float max_c = max(r, max(g, b));
+	float rg_ratio = r / max(g, 0.005);
+
+	float brown_blob = smoothstep(0.74, 0.90, rg_ratio) * (1.0 - smoothstep(0.11, 0.19, g));
+	float dot_or_grey = max(
+		smoothstep(0.075, 0.124, b),
+		max(smoothstep(0.32, 0.46, max_c), smoothstep(0.80, 0.92, rg_ratio))
+	);
+	float dark_outline = 1.0 - smoothstep(0.070, 0.138, g);
+	float outlier = clamp(max(brown_blob, max(dot_or_grey, dark_outline)), 0.0, 1.0);
+
+	float keep = clamp(detail_keep, 0.0, 1.0);
+	float blade_ratio = clamp(g / 0.215, 0.93, 1.07);
+	return craft_meadow_lin * mix(1.0, blade_ratio, keep * (1.0 - outlier) * 0.45);
 }

@@ -34,6 +34,8 @@ const DEFAULT_SECTION_SIZE_M: float = 160.0
 const DEFAULT_WETNESS_BAND_WIDTH_M: float = 3.5
 const DEFAULT_WETNESS_RISE_M: float = 1.25
 const DEFAULT_SHORE_FOAM_WIDTH_M: float = 2.4
+const DEFAULT_CAPILLARY_WET_BAND_HEIGHT_M: float = 0.38
+const DEFAULT_SKIRT_MEANDER_AMP_M: float = 0.68
 
 
 class _MeshAcc extends RefCounted:
@@ -57,6 +59,8 @@ class _MeshAcc extends RefCounted:
 
 var _attached_root: Node3D = null
 var _attached_meshes: Array[MeshInstance3D] = []
+var _attached_skirt_root: Node3D = null
+var _attached_skirt_nodes: Array[Node3D] = []
 var _last_build_report: Dictionary = {}
 
 
@@ -507,7 +511,7 @@ func attach_sections(
 	water_material: ShaderMaterial = null,
 	canal_material: ShaderMaterial = null
 ) -> Array[MeshInstance3D]:
-	detach_sections()
+	_detach_water_section_nodes()
 	if parent_node == null or not is_instance_valid(parent_node):
 		return []
 
@@ -540,8 +544,7 @@ func attach_sections(
 	return _attached_meshes.duplicate()
 
 
-## Synchronous zero-orphan teardown of all attached water section nodes.
-func detach_sections() -> void:
+func _detach_water_section_nodes() -> void:
 	for mi: MeshInstance3D in _attached_meshes:
 		if mi != null and is_instance_valid(mi):
 			mi.material_override = null
@@ -552,6 +555,796 @@ func detach_sections() -> void:
 			_attached_root.get_parent().remove_child(_attached_root)
 		_attached_root.free()
 	_attached_root = null
+
+
+## Synchronous zero-orphan teardown of any attached shoreline transition skirt nodes.
+func detach_shoreline_skirt() -> void:
+	for n: Node3D in _attached_skirt_nodes:
+		if n != null and is_instance_valid(n):
+			if n is MeshInstance3D:
+				var mi: MeshInstance3D = n as MeshInstance3D
+				mi.material_override = null
+				mi.mesh = null
+			elif n is MultiMeshInstance3D:
+				var mmi: MultiMeshInstance3D = n as MultiMeshInstance3D
+				mmi.material_override = null
+				if mmi.multimesh != null:
+					mmi.multimesh.mesh = null
+					mmi.multimesh = null
+	_attached_skirt_nodes.clear()
+	if _attached_skirt_root != null and is_instance_valid(_attached_skirt_root):
+		if _attached_skirt_root.get_parent() != null:
+			_attached_skirt_root.get_parent().remove_child(_attached_skirt_root)
+		_attached_skirt_root.free()
+	_attached_skirt_root = null
+
+
+## Synchronous zero-orphan teardown of all attached water section and shoreline skirt nodes.
+func detach_sections() -> void:
+	_detach_water_section_nodes()
+	detach_shoreline_skirt()
+
+
+# ------------------------------------------------------------------------------
+# Track #10: Organic Shoreline Transition Skirt (Pebble Apron, Boulders & Reeds)
+# ------------------------------------------------------------------------------
+
+## Extracts exact Marching-Squares shoreline zero-contour (`sdf == 0`) edges from
+## `_resolve_authoritative_domain(domain)`, perturbs them organically with deterministic
+## multi-frequency micro-meander, and emits a batched stepped micro-voxel wet river-pebble
+## / sand / silt shoreline apron (`-0.35m` to `+0.55m` with darkened wet capillary collar
+## `0..+0.38m`), plus deterministic shoreline boulder and reed/sedge cluster transforms
+## respecting `blocking_polys`, `protected_volumes`, and pier clearances.
+func build_shoreline_transition_skirt(
+	domain: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var parsed: Dictionary = _resolve_authoritative_domain(domain)
+	var wet_band_h: float = clampf(
+		float(options.get("wet_band_height_m", DEFAULT_CAPILLARY_WET_BAND_HEIGHT_M)),
+		0.15,
+		0.65
+	)
+	if not bool(parsed.get("ok", false)):
+		return {
+			"ok": false,
+			"error": str(parsed.get("error", "invalid_water_domain")),
+			"pebble_mesh": null,
+			"boulder_transforms": [] as Array[Transform3D],
+			"reed_transforms": [] as Array[Transform3D],
+			"contour_segment_count": 0,
+			"skirt_vertex_count": 0,
+			"skirt_triangle_count": 0,
+			"wet_band_height_m": wet_band_h,
+		}
+
+	var bounds: Array[float] = parsed["bounds_xz"] as Array[float]
+	var w: int = int(parsed["width"])
+	var h: int = int(parsed["height"])
+	var cs: float = float(parsed["cell_size_m"])
+	var datum_y: float = float(parsed["water_datum_y_m"])
+
+	var sdf_grid: PackedFloat32Array = parsed["signed_shore_distance_m"] as PackedFloat32Array
+	var wet_grid: PackedByteArray = parsed["connected_wet_mask"] as PackedByteArray
+	var blocked_grid: PackedByteArray = parsed["blocked_mask"] as PackedByteArray
+	var protected_grid: PackedByteArray = parsed["protected_mask"] as PackedByteArray
+	var blocking_polys: Array[Dictionary] = parsed["blocking_polys"] as Array[Dictionary]
+	var protected_vols: Array[Dictionary] = parsed["protected_volumes"] as Array[Dictionary]
+
+	var meander_amp: float = clampf(
+		float(options.get("meander_amp_m", DEFAULT_SKIRT_MEANDER_AMP_M)),
+		0.0,
+		0.95
+	)
+	var skirt_seed: int = int(options.get("seed", 104729))
+	var boulder_spacing_m: float = maxf(float(options.get("boulder_spacing_m", 3.2)), 1.0)
+	var reed_spacing_m: float = maxf(float(options.get("reed_spacing_m", 1.85)), 0.65)
+	var max_boulders: int = maxi(int(options.get("max_boulders", 360)), 0)
+	var max_reeds: int = maxi(int(options.get("max_reeds", 640)), 0)
+	var pier_clearance_m: float = maxf(float(options.get("pier_clearance_m", 2.2)), 0.5)
+	var pier_points: Array[Dictionary] = _parse_pier_clearances(options.get("pier_positions_xz", domain.get("pier_positions_xz", [])), pier_clearance_m)
+	var open_end_planes: Array[Dictionary] = []
+	var oep_raw: Variant = options.get("open_end_planes", domain.get("open_end_planes", []))
+	if oep_raw is Array:
+		for item: Variant in (oep_raw as Array):
+			if item is Dictionary:
+				var d: Dictionary = item as Dictionary
+				var pt: Vector2 = _to_vec2(d.get("point_xz", Vector2.ZERO), Vector2.ZERO)
+				var out_d: Vector2 = _to_vec2(d.get("outward_xz", Vector2.ZERO), Vector2.ZERO)
+				if out_d.length_squared() > 1e-6:
+					open_end_planes.append({"point": pt, "outward": out_d.normalized()})
+	var open_end_margin_m: float = maxf(cs * 1.85, 3.6)
+
+	# 1. Build corner SDF grid `(w + 1) x (h + 1)` aligned with `build_render_sections`
+	var gw: int = w + 1
+	var gh: int = h + 1
+	var c_sdf := PackedFloat32Array()
+	c_sdf.resize(gw * gh)
+	for gz: int in range(gh):
+		var wz: float = bounds[1] + float(gz) * cs
+		for gx: int in range(gw):
+			var wx: float = bounds[0] + float(gx) * cs
+			var cidx: int = gz * gw + gx
+			var sum_sdf: float = 0.0
+			var cnt: int = 0
+			var wet_cnt: int = 0
+			var prot_cnt: int = 0
+			var blk_cnt: int = 0
+			for dz: int in [-1, 0]:
+				var cz: int = gz + dz
+				if cz < 0 or cz >= h:
+					continue
+				for dx: int in [-1, 0]:
+					var cx: int = gx + dx
+					if cx < 0 or cx >= w:
+						continue
+					var cell_i: int = cz * w + cx
+					sum_sdf += sdf_grid[cell_i]
+					cnt += 1
+					if wet_grid[cell_i] != 0:
+						wet_cnt += 1
+					if protected_grid[cell_i] != 0:
+						prot_cnt += 1
+					if blocked_grid[cell_i] != 0:
+						blk_cnt += 1
+			var avg_sdf: float = sum_sdf / float(maxi(cnt, 1))
+			var exact_phi: float = _eval_exact_csg_phi(Vector2(wx, wz), avg_sdf, blocking_polys, protected_vols, datum_y)
+			var exact_blocked: bool = (prot_cnt == cnt and cnt > 0) or (blk_cnt == cnt and cnt > 0) or (exact_phi < 0.0 and exact_phi < avg_sdf)
+			if exact_blocked or wet_cnt == 0:
+				c_sdf[cidx] = minf(exact_phi, -0.05)
+			else:
+				c_sdf[cidx] = exact_phi
+
+	# 2. Extract Marching-Squares zero-contour (`sdf == 0`) segments with dry-outward normals
+	var raw_segments: Array[Dictionary] = []
+	for iz: int in range(h):
+		var z0: float = bounds[1] + float(iz) * cs
+		var z1: float = z0 + cs
+		for ix: int in range(w):
+			var x0: float = bounds[0] + float(ix) * cs
+			var x1: float = x0 + cs
+			var s0: float = c_sdf[iz * gw + ix]
+			var s1: float = c_sdf[iz * gw + (ix + 1)]
+			var s2: float = c_sdf[(iz + 1) * gw + (ix + 1)]
+			var s3: float = c_sdf[(iz + 1) * gw + ix]
+
+			var mask: int = 0
+			if s0 >= 0.0:
+				mask |= 1
+			if s1 >= 0.0:
+				mask |= 2
+			if s2 >= 0.0:
+				mask |= 4
+			if s3 >= 0.0:
+				mask |= 8
+			if mask == 0 or mask == 15:
+				continue
+
+			var p0 := Vector2(x0, z0)
+			var p1 := Vector2(x1, z0)
+			var p2 := Vector2(x1, z1)
+			var p3 := Vector2(x0, z1)
+
+			var e_top: Vector2 = _contour_edge_lerp(p0, p1, s0, s1)
+			var e_right: Vector2 = _contour_edge_lerp(p1, p2, s1, s2)
+			var e_bot: Vector2 = _contour_edge_lerp(p2, p3, s2, s3)
+			var e_left: Vector2 = _contour_edge_lerp(p3, p0, s3, s0)
+
+			var pairs: Array[Array] = []
+			match mask:
+				1, 14:
+					pairs.append([e_left, e_top])
+				2, 13:
+					pairs.append([e_top, e_right])
+				3, 12:
+					pairs.append([e_left, e_right])
+				4, 11:
+					pairs.append([e_right, e_bot])
+				5:
+					var c_phi5: float = 0.25 * (s0 + s1 + s2 + s3)
+					if c_phi5 >= 0.0:
+						pairs.append([e_left, e_bot])
+						pairs.append([e_top, e_right])
+					else:
+						pairs.append([e_left, e_top])
+						pairs.append([e_right, e_bot])
+				6, 9:
+					pairs.append([e_top, e_bot])
+				7, 8:
+					pairs.append([e_left, e_bot])
+				10:
+					var c_phi10: float = 0.25 * (s0 + s1 + s2 + s3)
+					if c_phi10 >= 0.0:
+						pairs.append([e_left, e_top])
+						pairs.append([e_right, e_bot])
+					else:
+						pairs.append([e_top, e_right])
+						pairs.append([e_left, e_bot])
+
+			# Outward dry-bank direction is `-grad(sdf)` (wet + -> dry -)
+			var dry_grad := Vector2(-((s1 + s2) - (s0 + s3)), -((s2 + s3) - (s0 + s1)))
+			for seg_pair: Array in pairs:
+				var pa: Vector2 = seg_pair[0] as Vector2
+				var pb: Vector2 = seg_pair[1] as Vector2
+				var seg_v: Vector2 = pb - pa
+				var seg_len: float = seg_v.length()
+				if seg_len < 0.05:
+					continue
+				var tang: Vector2 = seg_v / seg_len
+				var cand_n := Vector2(-tang.y, tang.x)
+				if dry_grad.length_squared() > 1e-8 and cand_n.dot(dry_grad) < 0.0:
+					cand_n = -cand_n
+					var tmp_p: Vector2 = pa
+					pa = pb
+					pb = tmp_p
+				var mid: Vector2 = 0.5 * (pa + pb)
+				if _is_point_excluded_for_skirt(mid, blocking_polys, protected_vols, datum_y, 0.35):
+					continue
+				# Skip open upstream/downstream river corridor end-caps so no fake dam ever spawns across open water
+				var near_open_end: bool = false
+				for oep: Dictionary in open_end_planes:
+					var o_pt: Vector2 = oep["point"] as Vector2
+					var o_dir: Vector2 = oep["outward"] as Vector2
+					var signed_end: float = (mid - o_pt).dot(o_dir)
+					if signed_end > -open_end_margin_m:
+						near_open_end = true
+						break
+				if near_open_end:
+					continue
+				# Also skip segments strictly riding the outer rectangular grid boundary of an open-water domain
+				if ix == 0 or ix >= w - 1 or iz == 0 or iz >= h - 1:
+					var edge_tol: float = cs * 0.65
+					if mid.x <= bounds[0] + edge_tol or mid.x >= bounds[2] - edge_tol or mid.y <= bounds[1] + edge_tol or mid.y >= bounds[3] - edge_tol:
+						continue
+				raw_segments.append({
+					"a": pa,
+					"b": pb,
+					"normal": cand_n,
+					"length": seg_len,
+				})
+
+	# 3. Build stepped micro-voxel wet river-pebble / sand / silt apron & capillary collar mesh
+	#    plus deterministic bank boulder & reed/sedge transforms
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var cols := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	var boulder_transforms: Array[Transform3D] = []
+	var reed_transforms: Array[Transform3D] = []
+	var boulder_cells: Dictionary = {}
+	var reed_cells: Dictionary = {}
+
+	# 5 stepped micro-voxel profile stations: [lateral_offset_m, height_rel_water_m, wet_capillary_01]
+	# Sculpted submerged shallow river-pebble shoal + narrow waterline meniscus tucked cleanly
+	# below dry bank terrain so the terrain's own Voronoi pebble/loam stratification shines with zero z-fighting.
+	var profile: Array[Array] = [
+		[-1.35, -0.42, 1.00],
+		[-0.55, -0.18, 1.00],
+		[-0.10, -0.04, 1.00],
+		[0.24, -0.06, 0.96],
+		[0.64, -0.24, 0.88],
+	]
+	var station_cnt: int = profile.size()
+	var along_accum: float = 0.0
+	var tri_count: int = 0
+
+	for seg: Dictionary in raw_segments:
+		var pa: Vector2 = seg["a"] as Vector2
+		var pb: Vector2 = seg["b"] as Vector2
+		var bank_n: Vector2 = seg["normal"] as Vector2
+		var seg_len: float = float(seg["length"])
+		var sub_steps: int = clampi(int(ceil(seg_len / 1.15)), 1, 8)
+		var ring_starts: Array[int] = []
+
+		for si: int in range(sub_steps + 1):
+			var frac: float = float(si) / float(sub_steps)
+			var base_p: Vector2 = pa.lerp(pb, frac)
+			var along_m: float = along_accum + frac * seg_len
+
+			# Deterministic organic micro-meander (attenuated cleanly near quays/piers/protected vols)
+			var safe_atten: float = _skirt_clearance_attenuation(base_p, blocking_polys, protected_vols, pier_points, datum_y)
+			var meander_off: float = _eval_shore_meander_m(base_p, meander_amp, skirt_seed) * safe_atten
+			var width_scale: float = (0.86 + 0.30 * _shore_hash21(base_p * 0.31 + Vector2(1.7, -2.3))) * lerpf(0.55, 1.0, safe_atten)
+			var p_org: Vector2 = base_p + bank_n * meander_off
+
+			ring_starts.append(verts.size())
+			for k: int in range(station_cnt):
+				var st: Array = profile[k] as Array
+				var lat_m: float = float(st[0]) * width_scale
+				var raw_dy: float = float(st[1])
+				# Subtle micro-voxel height quantization (0.0625m steps) with organic gravel relief
+				var micro_relief: float = (_shore_hash21(p_org * 1.9 + Vector2(float(k) * 3.7, 1.1)) - 0.5) * 0.075
+				var dy: float = snappedf(clampf(raw_dy + micro_relief, -0.35, 0.55), 0.0625)
+				var wet_01: float = float(st[2])
+				var wp2: Vector2 = p_org + bank_n * lat_m
+				var wy: float = datum_y + dy
+
+				# Outward-tilted bank normal for crisp sunlit shoreline pebble readability
+				var slope_tilt: float = 0.22 if k == 0 else (0.30 if k < station_cnt - 1 else 0.18)
+				var vn: Vector3 = Vector3(-bank_n.x * slope_tilt, 1.0, -bank_n.y * slope_tilt).normalized()
+
+				# Organic wet submerged river-pebble / dark slate shoal tones (matches wet bank pebbles)
+				var peb_h: float = _shore_hash21(wp2 * 1.45 + Vector2(7.3, 11.9))
+				var silt_h: float = _shore_hash21(wp2 * 0.42 - Vector2(3.1, 5.7))
+				var dry_gravel := Color(0.36, 0.33, 0.27, 1.0)
+				var slate_pebble := Color(0.24, 0.26, 0.26, 1.0)
+				var warm_sand := Color(0.38, 0.34, 0.25, 1.0)
+				var base_c: Color = slate_pebble.lerp(dry_gravel, smoothstep(0.18, 0.82, peb_h))
+				base_c = base_c.lerp(warm_sand, silt_h * 0.38)
+				# Capillary darkening strongest from submerged shelf up to +wet_band_height_m (+0.38m)
+				var cap_zone: float = 1.0 - _smoothstep(0.0, wet_band_h + 0.10, maxf(dy, 0.0))
+				var wet_darken: float = clampf(wet_01 * (0.45 + 0.55 * cap_zone), 0.0, 1.0)
+				var final_c := Color(
+					base_c.r * lerpf(1.0, 0.54, wet_darken),
+					base_c.g * lerpf(1.0, 0.57, wet_darken),
+					base_c.b * lerpf(1.0, 0.55, wet_darken),
+					1.0
+				)
+
+				verts.append(Vector3(wp2.x, wy, wp2.y))
+				norms.append(vn)
+				uvs.append(Vector2(along_m * 0.5, float(k) / float(station_cnt - 1)))
+				uv2s.append(Vector2(dy, wet_01))
+				cols.append(final_c)
+
+			# Deterministic half-submerged bank boulder & shoreline reed placement
+			if safe_atten > 0.45:
+				# Natural clustered boulder outcrops & single river rocks right along visible shallow waterline
+				var b_cluster: float = 0.5 + 0.5 * sin(p_org.x * 0.19 + p_org.y * 0.14 + float(skirt_seed % 199))
+				var h_b: float = _shore_hash21(p_org * 0.73 + Vector2(float(skirt_seed % 997), 19.3))
+				if boulder_transforms.size() < max_boulders and (h_b > lerpf(0.64, 0.28, b_cluster)):
+					var b_cell := Vector2i(int(floor(p_org.x / boulder_spacing_m)), int(floor(p_org.y / boulder_spacing_m)))
+					if not boulder_cells.has(b_cell):
+						var b_off: float = lerpf(-0.95, 0.38, _shore_hash21(p_org * 1.13 + Vector2(4.1, 2.7)))
+						var b_pt: Vector2 = p_org + bank_n * b_off
+						if not _is_point_blocked_for_prop(b_pt, blocking_polys, protected_vols, pier_points, datum_y, 1.05):
+							boulder_cells[b_cell] = true
+							var yaw: float = _shore_hash21(b_pt * 2.17) * TAU
+							var tilt_x: float = (_shore_hash21(b_pt * 3.11) - 0.5) * 0.22
+							var tilt_z: float = (_shore_hash21(b_pt * 4.37) - 0.5) * 0.22
+							var sx: float = lerpf(0.72, 1.65, _shore_hash21(b_pt * 1.91 + Vector2(9.1, 0.4)))
+							var sy: float = lerpf(0.46, 0.94, _shore_hash21(b_pt * 2.53 + Vector2(0.7, 6.2)))
+							var sz: float = sx * lerpf(0.72, 1.22, _shore_hash21(b_pt * 3.71))
+							var b_y: float = datum_y + lerpf(-0.14, 0.24, clampf((b_off + 0.95) / 1.33, 0.0, 1.0))
+							var b_basis: Basis = Basis.from_euler(Vector3(tilt_x, yaw, tilt_z)).scaled(Vector3(sx, sy, sz))
+							boulder_transforms.append(Transform3D(b_basis, Vector3(b_pt.x, b_y, b_pt.y)))
+							# Occasional companion smaller cobble beside main boulder for organic rock clusters
+							if boulder_transforms.size() < max_boulders and b_cluster > 0.58:
+								var c_ang: float = yaw + 1.35
+								var c_pt: Vector2 = b_pt + Vector2(cos(c_ang), sin(c_ang)) * (sx * 0.58 + 0.25)
+								if not _is_point_blocked_for_prop(c_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.85):
+									var csx: float = sx * 0.54
+									var csy: float = sy * 0.56
+									var cb: Basis = Basis.from_euler(Vector3(-tilt_z, yaw + 1.9, tilt_x)).scaled(Vector3(csx, csy, csx * 0.88))
+									boulder_transforms.append(Transform3D(cb, Vector3(c_pt.x, b_y - 0.08, c_pt.y)))
+
+				var r_cluster: float = 0.5 + 0.5 * cos(p_org.x * 0.16 - p_org.y * 0.21 + 1.3)
+				var h_r: float = _shore_hash21(p_org * 1.09 + Vector2(31.7, float(skirt_seed % 509)))
+				if reed_transforms.size() < max_reeds and (h_r > lerpf(0.50, 0.14, r_cluster)):
+					var r_cell := Vector2i(int(floor(p_org.x / reed_spacing_m)), int(floor(p_org.y / reed_spacing_m)))
+					if not reed_cells.has(r_cell):
+						var r_off: float = lerpf(-0.92, 0.34, _shore_hash21(p_org * 1.71 + Vector2(2.3, 8.9)))
+						var r_pt: Vector2 = p_org + bank_n * r_off
+						if not _is_point_blocked_for_prop(r_pt, blocking_polys, protected_vols, pier_points, datum_y, 0.90):
+							reed_cells[r_cell] = true
+							var r_yaw: float = _shore_hash21(r_pt * 3.19) * TAU
+							var lean: float = (_shore_hash21(r_pt * 2.41) - 0.5) * 0.20
+							var r_xz: float = lerpf(0.95, 1.62, _shore_hash21(r_pt * 1.83 + Vector2(5.1, 1.7)))
+							var r_y_scale: float = lerpf(1.08, 1.92, _shore_hash21(r_pt * 2.97 + Vector2(1.4, 9.3)))
+							var r_y: float = datum_y + lerpf(-0.12, 0.22, clampf((r_off + 0.92) / 1.26, 0.0, 1.0))
+							var r_basis: Basis = Basis.from_euler(Vector3(lean, r_yaw, -lean * 0.6)).scaled(Vector3(r_xz, r_y_scale, r_xz))
+							reed_transforms.append(Transform3D(r_basis, Vector3(r_pt.x, r_y, r_pt.y)))
+
+		# Emit triangles connecting adjacent profile rings with positive +Y winding
+		for si: int in range(sub_steps):
+			var r0: int = ring_starts[si]
+			var r1: int = ring_starts[si + 1]
+			for k: int in range(station_cnt - 1):
+				var i00: int = r0 + k
+				var i01: int = r0 + k + 1
+				var i10: int = r1 + k
+				var i11: int = r1 + k + 1
+				tri_count += _append_upward_tri(verts, indices, i00, i10, i11)
+				tri_count += _append_upward_tri(verts, indices, i00, i11, i01)
+
+		along_accum += seg_len
+
+	var pebble_mesh: ArrayMesh = null
+	if not indices.is_empty():
+		pebble_mesh = ArrayMesh.new()
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = cols
+		arrays[Mesh.ARRAY_INDEX] = indices
+		pebble_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	return {
+		"ok": true,
+		"pebble_mesh": pebble_mesh,
+		"boulder_transforms": boulder_transforms,
+		"reed_transforms": reed_transforms,
+		"contour_segment_count": raw_segments.size(),
+		"skirt_vertex_count": verts.size(),
+		"skirt_triangle_count": tri_count,
+		"wet_band_height_m": wet_band_h,
+	}
+
+
+## Mounts the pebble skirt `MeshInstance3D` + compact batched `MultiMeshInstance3D`
+## micro-voxel bank boulders and reed tufts (<= 3 draw calls total!), tracked inside
+## `SeedShorelineMesh` and freed synchronously inside `detach_sections()` with 0 leaks.
+func attach_shoreline_skirt(
+	parent_node: Node3D,
+	skirt: Dictionary,
+	bank_material: Material = null,
+	boulder_material: Material = null,
+	reed_material: Material = null
+) -> Node3D:
+	detach_shoreline_skirt()
+	if parent_node == null or not is_instance_valid(parent_node):
+		return null
+	if skirt.is_empty() or not bool(skirt.get("ok", false)):
+		return null
+
+	_attached_skirt_root = Node3D.new()
+	_attached_skirt_root.name = "SeedShorelineTransitionSkirt"
+	parent_node.add_child(_attached_skirt_root)
+
+	# Draw call 1: Batched wet river-pebble / sand / silt shoreline apron
+	var pmesh: ArrayMesh = skirt.get("pebble_mesh", null) as ArrayMesh
+	if pmesh != null and pmesh.get_surface_count() > 0:
+		var apron_mi := MeshInstance3D.new()
+		apron_mi.name = "ShorelinePebbleApron"
+		apron_mi.mesh = pmesh
+		apron_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if bank_material != null:
+			apron_mi.material_override = bank_material
+		else:
+			var def_bank := StandardMaterial3D.new()
+			def_bank.vertex_color_use_as_albedo = true
+			def_bank.roughness = 0.44
+			def_bank.metallic = 0.0
+			def_bank.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			apron_mi.material_override = def_bank
+		_attached_skirt_root.add_child(apron_mi)
+		_attached_skirt_nodes.append(apron_mi)
+
+	# Draw call 2: Batched half-submerged mossy/wet shoreline boulders
+	var boulders_raw: Variant = skirt.get("boulder_transforms", [])
+	if boulders_raw is Array and not (boulders_raw as Array).is_empty():
+		var b_arr: Array = boulders_raw as Array
+		var b_mm := MultiMesh.new()
+		b_mm.transform_format = MultiMesh.TRANSFORM_3D
+		b_mm.mesh = _build_micro_voxel_boulder_mesh()
+		b_mm.instance_count = b_arr.size()
+		for i: int in range(b_arr.size()):
+			b_mm.set_instance_transform(i, b_arr[i] as Transform3D)
+		var b_mmi := MultiMeshInstance3D.new()
+		b_mmi.name = "ShorelineBankBoulders"
+		b_mmi.multimesh = b_mm
+		b_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		b_mmi.set_meta("instance_transforms", b_arr.duplicate())
+		var b_comb := AABB()
+		for bi: int in range(b_arr.size()):
+			var bxf: Transform3D = b_arr[bi] as Transform3D
+			var ba := AABB(bxf.origin - Vector3(1.5, 1.5, 1.5), Vector3(3.0, 3.0, 3.0))
+			b_comb = ba if bi == 0 else b_comb.merge(ba)
+		b_mm.custom_aabb = b_comb
+		b_mmi.custom_aabb = b_comb
+		if boulder_material != null:
+			b_mmi.material_override = boulder_material
+		else:
+			var def_boulder := StandardMaterial3D.new()
+			def_boulder.vertex_color_use_as_albedo = true
+			def_boulder.roughness = 0.56
+			def_boulder.metallic = 0.0
+			b_mmi.material_override = def_boulder
+		_attached_skirt_root.add_child(b_mmi)
+		_attached_skirt_nodes.append(b_mmi)
+
+	# Draw call 3: Batched shoreline reed/sedge/cattail margin clusters
+	var reeds_raw: Variant = skirt.get("reed_transforms", [])
+	if reeds_raw is Array and not (reeds_raw as Array).is_empty():
+		var r_arr: Array = reeds_raw as Array
+		var r_mm := MultiMesh.new()
+		r_mm.transform_format = MultiMesh.TRANSFORM_3D
+		r_mm.mesh = _build_micro_voxel_reed_tuft_mesh()
+		r_mm.instance_count = r_arr.size()
+		for i: int in range(r_arr.size()):
+			r_mm.set_instance_transform(i, r_arr[i] as Transform3D)
+		var r_mmi := MultiMeshInstance3D.new()
+		r_mmi.name = "ShorelineReedClusters"
+		r_mmi.multimesh = r_mm
+		r_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r_mmi.set_meta("instance_transforms", r_arr.duplicate())
+		var r_comb := AABB()
+		for ri: int in range(r_arr.size()):
+			var rxf: Transform3D = r_arr[ri] as Transform3D
+			var ra := AABB(rxf.origin - Vector3(1.2, 0.5, 1.2), Vector3(2.4, 2.5, 2.4))
+			r_comb = ra if ri == 0 else r_comb.merge(ra)
+		r_mm.custom_aabb = r_comb
+		r_mmi.custom_aabb = r_comb
+		if reed_material != null:
+			r_mmi.material_override = reed_material
+		else:
+			var def_reed := StandardMaterial3D.new()
+			def_reed.vertex_color_use_as_albedo = true
+			def_reed.cull_mode = BaseMaterial3D.CULL_DISABLED
+			def_reed.roughness = 0.68
+			def_reed.metallic = 0.0
+			r_mmi.material_override = def_reed
+		_attached_skirt_root.add_child(r_mmi)
+		_attached_skirt_nodes.append(r_mmi)
+
+	return _attached_skirt_root
+
+
+static func _contour_edge_lerp(pa: Vector2, pb: Vector2, sa: float, sb: float) -> Vector2:
+	var denom: float = sa - sb
+	var t: float = clampf(sa / denom, 0.0, 1.0) if absf(denom) > 1e-6 else 0.5
+	return pa.lerp(pb, t)
+
+
+static func _shore_hash21(p: Vector2) -> float:
+	var x: float = sin(p.x * 127.1 + p.y * 311.7) * 43758.5453123
+	return x - floor(x)
+
+
+static func _eval_shore_meander_m(pt: Vector2, amp_m: float, seed_val: int) -> float:
+	if amp_m <= 1e-5:
+		return 0.0
+	var phase_s: float = float(seed_val % 1021) * 0.13
+	var s1: float = sin(pt.x * 0.17 + pt.y * 0.13 + phase_s)
+	var s2: float = sin(pt.x * 0.43 - pt.y * 0.37 + 1.9 + phase_s * 1.7)
+	var s3: float = cos(pt.x * 0.89 + pt.y * 0.71 - 0.6)
+	return clampf((s1 * 0.55 + s2 * 0.30 + s3 * 0.15) * amp_m, -0.95, 0.95)
+
+
+static func _parse_pier_clearances(raw: Variant, default_clearance_m: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (raw is Array):
+		return out
+	for item: Variant in (raw as Array):
+		if item is Vector2:
+			out.append({"pos": item as Vector2, "radius_m": default_clearance_m})
+		elif item is Array and (item as Array).size() >= 2:
+			var a: Array = item as Array
+			out.append({"pos": Vector2(float(a[0]), float(a[1])), "radius_m": default_clearance_m})
+		elif item is Dictionary:
+			var d: Dictionary = item as Dictionary
+			var pos: Vector2 = _to_vec2(d.get("position_xz", d.get("pos_xz", Vector2.ZERO)), Vector2.ZERO)
+			var r: float = maxf(float(d.get("radius_m", default_clearance_m)), 0.5)
+			out.append({"pos": pos, "radius_m": r})
+	return out
+
+
+static func _is_point_excluded_for_skirt(
+	pt: Vector2,
+	blocking_polys: Array[Dictionary],
+	protected_vols: Array[Dictionary],
+	datum_y: float,
+	margin_m: float
+) -> bool:
+	for pv: Dictionary in protected_vols:
+		if _point_in_protected_vol_xz(pt, pv, datum_y):
+			return true
+	for bp: Dictionary in blocking_polys:
+		var poly: Array[Vector2] = bp["polygon"] as Array[Vector2]
+		if _point_in_polygon(pt, poly) or _point_to_polygon_boundary_dist(pt, poly) < margin_m:
+			return true
+	return false
+
+
+static func _is_point_blocked_for_prop(
+	pt: Vector2,
+	blocking_polys: Array[Dictionary],
+	protected_vols: Array[Dictionary],
+	pier_points: Array[Dictionary],
+	datum_y: float,
+	margin_m: float
+) -> bool:
+	if _is_point_excluded_for_skirt(pt, blocking_polys, protected_vols, datum_y, margin_m):
+		return true
+	for pp: Dictionary in pier_points:
+		var ppos: Vector2 = pp["pos"] as Vector2
+		var prad: float = float(pp["radius_m"])
+		if pt.distance_to(ppos) < prad + margin_m:
+			return true
+	return false
+
+
+static func _skirt_clearance_attenuation(
+	pt: Vector2,
+	blocking_polys: Array[Dictionary],
+	protected_vols: Array[Dictionary],
+	pier_points: Array[Dictionary],
+	datum_y: float
+) -> float:
+	var min_d: float = 999.0
+	for bp: Dictionary in blocking_polys:
+		var poly: Array[Vector2] = bp["polygon"] as Array[Vector2]
+		if _point_in_polygon(pt, poly):
+			return 0.0
+		min_d = minf(min_d, _point_to_polygon_boundary_dist(pt, poly))
+	for pv: Dictionary in protected_vols:
+		if _point_in_protected_vol_xz(pt, pv, datum_y):
+			return 0.0
+		var b: Array = pv["bounds_xz"] as Array
+		var dx: float = maxf(maxf(float(b[0]) - pt.x, pt.x - float(b[2])), 0.0)
+		var dz: float = maxf(maxf(float(b[1]) - pt.y, pt.y - float(b[3])), 0.0)
+		min_d = minf(min_d, sqrt(dx * dx + dz * dz))
+	for pp: Dictionary in pier_points:
+		var ppos: Vector2 = pp["pos"] as Vector2
+		var prad: float = float(pp["radius_m"])
+		min_d = minf(min_d, maxf(pt.distance_to(ppos) - prad, 0.0))
+	return _smoothstep(0.4, 2.6, min_d)
+
+
+static func _append_upward_tri(
+	verts: PackedVector3Array,
+	indices: PackedInt32Array,
+	i0: int,
+	i1: int,
+	i2: int
+) -> int:
+	var a: Vector3 = verts[i0]
+	var b: Vector3 = verts[i1]
+	var c: Vector3 = verts[i2]
+	var cross_y: float = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
+	if absf(cross_y) <= 1e-8:
+		return 0
+	if cross_y > 0.0:
+		indices.append(i0)
+		indices.append(i1)
+		indices.append(i2)
+	else:
+		indices.append(i0)
+		indices.append(i2)
+		indices.append(i1)
+	return 1
+
+
+static func _build_micro_voxel_boulder_mesh() -> ArrayMesh:
+	# Faceted 3-tier sculpted wet mossy river boulder (unit radius ~0.55m, flat-shaded facets)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings_y: Array[float] = [-0.28, -0.04, 0.24, 0.44]
+	var rings_r: Array[float] = [0.46, 0.56, 0.44, 0.20]
+	var rings_col: Array[Color] = [
+		Color(0.20, 0.22, 0.20, 1.0), # wet submerged dark stone base
+		Color(0.26, 0.28, 0.25, 1.0), # damp waterline granite
+		Color(0.36, 0.39, 0.32, 1.0), # mossy shoulder
+		Color(0.34, 0.42, 0.26, 1.0), # mossy sunlit crown
+	]
+	var segs: int = 8
+	var ring_pts: Array[Array] = []
+	for ri: int in range(rings_y.size()):
+		var row: Array[Vector3] = []
+		var r_base: float = rings_r[ri]
+		var y_v: float = rings_y[ri]
+		for si: int in range(segs):
+			var ang: float = float(si) * TAU / float(segs) + float(ri) * 0.22
+			var facet_r: float = r_base * (0.86 + 0.24 * sin(float(si) * 2.3 + float(ri) * 1.7))
+			row.append(Vector3(cos(ang) * facet_r, y_v, sin(ang) * facet_r))
+		ring_pts.append(row)
+
+	for ri: int in range(rings_y.size() - 1):
+		var a_row: Array = ring_pts[ri] as Array
+		var b_row: Array = ring_pts[ri + 1] as Array
+		var ca: Color = rings_col[ri]
+		var cb: Color = rings_col[ri + 1]
+		for si: int in range(segs):
+			var ns: int = (si + 1) % segs
+			var v00: Vector3 = a_row[si] as Vector3
+			var v10: Vector3 = a_row[ns] as Vector3
+			var v11: Vector3 = b_row[ns] as Vector3
+			var v01: Vector3 = b_row[si] as Vector3
+			var n_tri1: Vector3 = (v10 - v00).cross(v11 - v00).normalized()
+			if n_tri1.dot(v00) < 0.0:
+				n_tri1 = -n_tri1
+			st.set_normal(n_tri1)
+			st.set_color(ca)
+			st.add_vertex(v00)
+			st.set_color(ca)
+			st.add_vertex(v10)
+			st.set_color(cb)
+			st.add_vertex(v11)
+			st.set_color(ca)
+			st.add_vertex(v00)
+			st.set_color(cb)
+			st.add_vertex(v11)
+			st.set_color(cb)
+			st.add_vertex(v01)
+
+	# Cap top crown
+	var top_row: Array = ring_pts[rings_y.size() - 1] as Array
+	var apex := Vector3(0.0, 0.50, 0.0)
+	var c_top: Color = rings_col[rings_y.size() - 1]
+	for si: int in range(segs):
+		var ns: int = (si + 1) % segs
+		st.set_normal(Vector3.UP)
+		st.set_color(c_top)
+		st.add_vertex(top_row[si] as Vector3)
+		st.set_color(c_top)
+		st.add_vertex(top_row[ns] as Vector3)
+		st.set_color(c_top.lightened(0.08))
+		st.add_vertex(apex)
+
+	return st.commit()
+
+
+static func _build_micro_voxel_reed_tuft_mesh() -> ArrayMesh:
+	# Multi-blade organic shoreline reed/sedge & cattail tuft (11 splayed arching blades + 3 cattail seed heads)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var root_col := Color(0.14, 0.23, 0.10, 1.0)
+	var mid_col := Color(0.24, 0.40, 0.15, 1.0)
+	var tip_col := Color(0.45, 0.51, 0.22, 1.0)
+	var cattail_col := Color(0.30, 0.18, 0.10, 1.0)
+
+	var blade_count: int = 11
+	for bi: int in range(blade_count):
+		var ang: float = float(bi) * (TAU / float(blade_count)) + 0.28 * float(bi % 3)
+		var rad_off: float = 0.05 + 0.19 * float(bi % 4) * 0.35
+		var bx: float = cos(ang) * rad_off
+		var bz: float = sin(ang) * rad_off
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-sin(ang), 0.0, cos(ang))
+		var h_blade: float = 0.72 + 0.46 * float((bi * 3 + 1) % 5) / 4.0
+		var arch: float = 0.20 + 0.18 * float(bi % 3) * 0.5
+		var w0: float = 0.062
+		var w1: float = 0.038
+
+		var p0 := Vector3(bx, -0.08, bz)
+		var p1 := Vector3(bx, h_blade * 0.52, bz) + dir * (arch * 0.40)
+		var p2 := Vector3(bx, h_blade, bz) + dir * arch
+		var n_blade: Vector3 = (dir + Vector3(0.0, 0.42, 0.0)).normalized()
+
+		# Lower blade quad
+		st.set_normal(n_blade)
+		st.set_color(root_col)
+		st.add_vertex(p0 - side * w0)
+		st.set_color(root_col)
+		st.add_vertex(p0 + side * w0)
+		st.set_color(mid_col)
+		st.add_vertex(p1 + side * w1)
+
+		st.set_color(root_col)
+		st.add_vertex(p0 - side * w0)
+		st.set_color(mid_col)
+		st.add_vertex(p1 + side * w1)
+		st.set_color(mid_col)
+		st.add_vertex(p1 - side * w1)
+
+		# Tapered upper tip triangle
+		st.set_color(mid_col)
+		st.add_vertex(p1 - side * w1)
+		st.set_color(mid_col)
+		st.add_vertex(p1 + side * w1)
+		st.set_color(tip_col)
+		st.add_vertex(p2)
+
+		# Add compact brown cattail seed head on 3 tallest stalks
+		if bi == 1 or bi == 5 or bi == 8:
+			var c_bot: Vector3 = p1.lerp(p2, 0.34)
+			var c_top: Vector3 = p1.lerp(p2, 0.76)
+			var cw: float = 0.048
+			st.set_normal(n_blade)
+			st.set_color(cattail_col)
+			st.add_vertex(c_bot - side * cw)
+			st.add_vertex(c_bot + side * cw)
+			st.add_vertex(c_top + side * cw)
+			st.add_vertex(c_bot - side * cw)
+			st.add_vertex(c_top + side * cw)
+			st.add_vertex(c_top - side * cw)
+
+	return st.commit()
 
 
 # ------------------------------------------------------------------------------

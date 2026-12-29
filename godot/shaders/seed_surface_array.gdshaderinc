@@ -119,6 +119,10 @@ uniform float surface_puddle_roughness_min : hint_range(0.02, 0.15) = 0.05;
 uniform float surface_puddle_roughness_max : hint_range(0.08, 0.25) = 0.15;
 uniform float surface_puddle_ssr_specular : hint_range(0.50, 1.0) = 0.94;
 
+// Natural riverbank stratification & shoreline capillary collar controls (WP-WATER-SHORE-GROUND-CRAFT)
+uniform float surface_bank_stratification_strength : hint_range(0.0, 1.0) = 0.85;
+uniform float surface_shore_capillary_height_m : hint_range(0.05, 1.5) = 0.38;
+
 // -----------------------------------------------------------------------------
 // 3. Public Surface Array Evaluation Struct
 // -----------------------------------------------------------------------------
@@ -165,6 +169,33 @@ bool seed_sa_is_road_aligned_zone(int zone_id) {
 		|| (zone_id == SEED_SA_ZONE_CROSSING)
 		|| (zone_id == SEED_SA_ZONE_STAIRS)
 		|| (zone_id == SEED_SA_ZONE_BRIDGE);
+}
+
+// Guards against terrain meshes that pack shore wetness (0..1) into CUSTOM2.z
+// while leaving CUSTOM2.xy == (0, 0). Recovers natural zone & wetness cleanly.
+void seed_sa_resolve_natural_zone_wetness(
+	vec2 road_sd,
+	vec2 ddx_sd,
+	vec2 ddy_sd,
+	int raw_zone_id,
+	float custom2_z_raw,
+	float raw_pri_layer,
+	float in_wetness,
+	out int out_zone_id,
+	out float out_wetness
+) {
+	bool road_uv_valid = (dot(road_sd, road_sd) > 1e-6)
+		|| (dot(ddx_sd, ddx_sd) + dot(ddy_sd, ddy_sd) > 1e-8);
+	out_zone_id = raw_zone_id;
+	out_wetness = clamp(in_wetness, 0.0, 1.0);
+	if (!road_uv_valid && raw_zone_id != SEED_SA_ZONE_PLAZA) {
+		if (raw_pri_layer <= 5.5 && custom2_z_raw > 0.001 && custom2_z_raw <= 1.05) {
+			out_zone_id = SEED_SA_ZONE_NATURAL;
+			out_wetness = max(out_wetness, clamp(custom2_z_raw, 0.0, 1.0));
+		} else if (seed_sa_is_road_aligned_zone(raw_zone_id)) {
+			out_zone_id = SEED_SA_ZONE_NATURAL;
+		}
+	}
 }
 
 float seed_sa_clamp_layer(float raw_layer) {
@@ -262,25 +293,187 @@ void seed_sa_sample_planar_grad(
 ) {
 	vec3 coord = vec3(uv, layer_idx);
 	vec3 alb_fine = textureGrad(surface_albedo_arr, coord, uv_ddx, uv_ddy).rgb;
-	vec3 alb_macro = textureLod(surface_albedo_arr, coord, 4.5).rgb;
+	// Sample 1x1 mean mip (lod 7.5) + smooth continuous world-space variation so distant
+	// surfaces never degrade into 40cm nearest-filtered mip 4 mosaic blocks.
+	vec3 mean_coord = vec3(0.5, 0.5, layer_idx);
+	float macro_var = mix(0.93, 1.07, seed_gnd_noise2(uv * 0.42 + vec2(3.7, -9.1)));
+	vec3 alb_macro = textureLod(surface_albedo_arr, mean_coord, 7.5).rgb * macro_var;
 	out_albedo = mix(alb_macro, alb_fine, lod_fade);
 
 	vec4 n_raw = textureGrad(surface_normal_arr, coord, uv_ddx, uv_ddy);
 	out_ts_normal = normalize(mix(vec3(0.0, 0.0, 1.0), seed_sa_decode_normal(n_raw), lod_fade));
 
 	vec4 ormh_fine = textureGrad(surface_ormh_arr, coord, uv_ddx, uv_ddy);
-	vec4 ormh_macro = textureLod(surface_ormh_arr, coord, 4.5);
+	vec4 ormh_macro = textureLod(surface_ormh_arr, mean_coord, 7.5);
 	out_ormh = mix(ormh_macro, ormh_fine, lod_fade);
+}
+
+// Harmonizes per-layer natural kit outlier blobs (e.g. scree yellow-ochre edge patches)
+// and computes smooth grid-free macro targets for natural kits 0..5.
+vec3 seed_sa_clean_natural_kit_albedo(vec3 raw_lin, float layer_idx, vec3 craft_meadow_lin, float detail_keep) {
+	if (layer_idx < 0.5) {
+		return seed_gnd_harmonize_meadow_texel(raw_lin, craft_meadow_lin, detail_keep);
+	}
+	if (layer_idx > 1.5 && layer_idx < 2.5) {
+		// Neutralize bright yellow-ochre edge blotches on layer 2 (natural_scree) into cool river pebble slate
+		float yellow_blob = smoothstep(1.32, 1.58, raw_lin.r / max(raw_lin.b, 0.005))
+			* smoothstep(1.18, 1.42, raw_lin.g / max(raw_lin.b, 0.005))
+			* smoothstep(0.11, 0.18, raw_lin.r);
+		vec3 slate_pebble = vec3(0.118, 0.128, 0.136);
+		return mix(raw_lin, slate_pebble, clamp(yellow_blob, 0.0, 1.0));
+	}
+	return raw_lin;
+}
+
+vec3 seed_sa_natural_far_macro_albedo(vec2 uv_plane, float layer_idx, vec3 craft_meadow_lin) {
+	if (layer_idx < 0.5) {
+		return craft_meadow_lin;
+	}
+	vec3 mean_alb = textureLod(surface_albedo_arr, vec3(0.5, 0.5, layer_idx), 7.5).rgb;
+	float n_a = seed_gnd_noise2(uv_plane * 0.34 + vec2(11.3, -17.9));
+	float n_b = seed_gnd_noise2(uv_plane * 0.92 + vec2(-23.4, 7.2));
+	float tone = mix(0.86, 1.14, n_a * 0.65 + n_b * 0.35);
+	vec3 chroma = vec3(1.0 + (n_a - 0.5) * 0.08, 1.0 + (n_b - 0.5) * 0.04, 1.0 - (n_a - 0.5) * 0.09);
+	return mean_alb * tone * chroma;
+}
+
+// Deterministic 3-vertex simplex-triangle hex lattice for zero-periodicity stochastic tiling
+// (Heitz & Neyret / Deliot 2019: 3 taps, zero loops, completely eliminates wallpaper striping).
+void seed_sa_hex_simplex(vec2 p, out vec2 v1, out vec2 v2, out vec2 v3, out vec3 weights) {
+	vec2 sp = vec2(p.x * 1.15470054, p.y - p.x * 0.57735027);
+	vec2 f = floor(sp);
+	vec2 fr = sp - f;
+	if (fr.x + fr.y <= 1.0) {
+		v1 = f;
+		v2 = f + vec2(1.0, 0.0);
+		v3 = f + vec2(0.0, 1.0);
+		weights = vec3(1.0 - fr.x - fr.y, fr.x, fr.y);
+	} else {
+		v1 = f + vec2(1.0, 1.0);
+		v2 = f + vec2(1.0, 0.0);
+		v3 = f + vec2(0.0, 1.0);
+		weights = vec3(fr.x + fr.y - 1.0, 1.0 - fr.y, 1.0 - fr.x);
+	}
+}
+
+void seed_sa_hex_tap_xform(vec2 cell_id, vec2 uv, vec2 ddx, vec2 ddy, out vec2 out_uv, out vec2 out_ddx, out vec2 out_ddy, out vec2 out_cs) {
+	float h1 = seed_gnd_hash21(cell_id * 1.37 + vec2(11.3, 27.9));
+	float h2 = seed_gnd_hash21(cell_id * 2.13 + vec2(-19.7, 5.1));
+	float ang = floor(seed_gnd_hash21(cell_id * 3.41 + vec2(7.3, -13.1)) * 6.0) * 1.04719755;
+	float c = cos(ang);
+	float s = sin(ang);
+	out_cs = vec2(c, s);
+	out_uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y) + vec2(h1, h2) * 3.17;
+	out_ddx = vec2(c * ddx.x - s * ddx.y, s * ddx.x + c * ddx.y);
+	out_ddy = vec2(c * ddy.x - s * ddy.y, s * ddy.x + c * ddy.y);
+}
+
+// Non-periodic stochastic hex-tiling natural planar sampler with zero 4m wallpaper repetition,
+// zero mowed-lawn striping, and zero 40cm nearest-mip grid blocks on hillsides and riverbanks.
+void seed_sa_sample_natural_organic_plane(
+	vec2 uv,
+	vec2 uv_ddx,
+	vec2 uv_ddy,
+	float layer_idx,
+	float nat_lod_fade,
+	vec3 craft_meadow_lin,
+	out vec3 out_albedo,
+	out vec3 out_ts_normal,
+	out vec4 out_ormh
+) {
+	// Screen-space UV footprint fade: smoothly transition into continuous world-space macro
+	// before nearest-filtered mip 3..5 mosaic blocks ever appear on grazing slopes or far banks.
+	float px_uv_fp = max(length(uv_ddx), length(uv_ddy));
+	float fp_fade = 1.0 - smoothstep(0.022, 0.056, px_uv_fp);
+	float eff_detail = clamp(nat_lod_fade * fp_fade, 0.0, 1.0);
+
+	vec3 alb_macro = seed_sa_natural_far_macro_albedo(uv, layer_idx, craft_meadow_lin);
+	vec4 ormh_macro = (layer_idx < 0.5)
+		? vec4(0.94, 0.82, 0.16, 0.52)
+		: textureLod(surface_ormh_arr, vec3(0.5, 0.5, layer_idx), 7.5);
+	if (eff_detail <= 0.005) {
+		out_albedo = alb_macro;
+		out_ts_normal = vec3(0.0, 0.0, 1.0);
+		out_ormh = ormh_macro;
+		return;
+	}
+
+	// Kit 0 (natural_meadow): 100% non-periodic botanical meadow synthesis with clean procedural
+	// grass-tuft & clover micro-normals (completely eliminates 4m wallpaper striping, cow-pie ovals,
+	// black outline rings, and crater normal bumps at EVERY camera distance).
+	if (layer_idx < 0.5) {
+		float tuft_c = seed_gnd_noise2(uv * 7.8 + vec2(3.1, -8.4));
+		float tuft_px = seed_gnd_noise2((uv + vec2(0.032, 0.0)) * 7.8 + vec2(3.1, -8.4));
+		float tuft_py = seed_gnd_noise2((uv + vec2(0.0, 0.032)) * 7.8 + vec2(3.1, -8.4));
+		float clover_m = seed_gnd_noise2(uv * 2.8 - vec2(11.3, 4.7));
+		float clover_px = seed_gnd_noise2((uv + vec2(0.075, 0.0)) * 2.8 - vec2(11.3, 4.7));
+		float clover_py = seed_gnd_noise2((uv + vec2(0.0, 0.075)) * 2.8 - vec2(11.3, 4.7));
+		vec2 g_tuft = vec2(tuft_px - tuft_c, tuft_py - tuft_c) * 2.35
+			+ vec2(clover_px - clover_m, clover_py - clover_m) * 1.25;
+		vec3 tn_fine = normalize(vec3(-g_tuft.x * 0.48, -g_tuft.y * 0.48, 1.0));
+		float turf_h = clamp(tuft_c * 0.58 + clover_m * 0.42, 0.0, 1.0);
+		vec4 ormh_fine = vec4(mix(0.84, 1.0, turf_h), mix(0.76, 0.90, 1.0 - turf_h), 0.16, turf_h);
+		out_albedo = craft_meadow_lin;
+		out_ormh = mix(ormh_macro, ormh_fine, eff_detail);
+		out_ts_normal = normalize(mix(vec3(0.0, 0.0, 1.0), tn_fine, eff_detail));
+		return;
+	}
+
+	// Clamp gradient magnitude so textureGrad never jumps into coarse nearest-mip blocks
+	float g_scale = min(1.0, 0.022 / max(px_uv_fp, 1e-5));
+	vec2 ddx_s = uv_ddx * g_scale;
+	vec2 ddy_s = uv_ddy * g_scale;
+
+	// True 3-vertex stochastic hex-tiling for natural kits 1..5 (soil, scree, cobble, moss, sand)
+	vec2 h_v1, h_v2, h_v3;
+	vec3 h_w;
+	seed_sa_hex_simplex(uv * 0.52, h_v1, h_v2, h_v3, h_w);
+
+	vec2 uv1, ddx1, ddy1, cs1;
+	vec2 uv2, ddx2, ddy2, cs2;
+	vec2 uv3, ddx3, ddy3, cs3;
+	seed_sa_hex_tap_xform(h_v1, uv, ddx_s, ddy_s, uv1, ddx1, ddy1, cs1);
+	seed_sa_hex_tap_xform(h_v2, uv, ddx_s, ddy_s, uv2, ddx2, ddy2, cs2);
+	seed_sa_hex_tap_xform(h_v3, uv, ddx_s, ddy_s, uv3, ddx3, ddy3, cs3);
+
+	vec3 alb1 = seed_sa_clean_natural_kit_albedo(textureGrad(surface_albedo_arr, vec3(uv1, layer_idx), ddx1, ddy1).rgb, layer_idx, craft_meadow_lin, eff_detail);
+	vec3 alb2 = seed_sa_clean_natural_kit_albedo(textureGrad(surface_albedo_arr, vec3(uv2, layer_idx), ddx2, ddy2).rgb, layer_idx, craft_meadow_lin, eff_detail);
+	vec3 alb3 = seed_sa_clean_natural_kit_albedo(textureGrad(surface_albedo_arr, vec3(uv3, layer_idx), ddx3, ddy3).rgb, layer_idx, craft_meadow_lin, eff_detail);
+
+	vec4 ormh1 = textureGrad(surface_ormh_arr, vec3(uv1, layer_idx), ddx1, ddy1);
+	vec4 ormh2 = textureGrad(surface_ormh_arr, vec3(uv2, layer_idx), ddx2, ddy2);
+	vec4 ormh3 = textureGrad(surface_ormh_arr, vec3(uv3, layer_idx), ddx3, ddy3);
+
+	vec3 r1 = seed_sa_decode_normal(textureGrad(surface_normal_arr, vec3(uv1, layer_idx), ddx1, ddy1));
+	vec3 r2 = seed_sa_decode_normal(textureGrad(surface_normal_arr, vec3(uv2, layer_idx), ddx2, ddy2));
+	vec3 r3 = seed_sa_decode_normal(textureGrad(surface_normal_arr, vec3(uv3, layer_idx), ddx3, ddy3));
+	vec3 tn1 = normalize(vec3(cs1.x * r1.x + cs1.y * r1.y, -cs1.y * r1.x + cs1.x * r1.y, r1.z));
+	vec3 tn2 = normalize(vec3(cs2.x * r2.x + cs2.y * r2.y, -cs2.y * r2.x + cs2.x * r2.y, r2.z));
+	vec3 tn3 = normalize(vec3(cs3.x * r3.x + cs3.y * r3.y, -cs3.y * r3.x + cs3.x * r3.y, r3.z));
+
+	// Height-sharpened smooth stochastic hex weights prevent ghosting while removing all periodicity
+	vec3 bw = pow(max(h_w, vec3(1e-4)), vec3(3.0)) * (vec3(0.45) + vec3(ormh1.a, ormh2.a, ormh3.a) * 0.55);
+	bw /= max(bw.x + bw.y + bw.z, 1e-4);
+
+	vec3 alb_fine = alb1 * bw.x + alb2 * bw.y + alb3 * bw.z;
+	vec4 ormh_fine = ormh1 * bw.x + ormh2 * bw.y + ormh3 * bw.z;
+	vec3 tn_fine = normalize(tn1 * bw.x + tn2 * bw.y + tn3 * bw.z);
+
+	out_albedo = mix(alb_macro, alb_fine, eff_detail);
+	out_ormh = mix(ormh_macro, ormh_fine, eff_detail);
+	out_ts_normal = normalize(mix(vec3(0.0, 0.0, 1.0), tn_fine, eff_detail));
 }
 
 // Samples natural terrain: cheap single planar XZ projection when flat (`n.y >= threshold`),
 // smoothly switching to weight-guarded triplanar projection ONLY on steep slopes (`n.y < threshold`).
-void seed_sa_sample_natural_layer(
+// Uses dual-scale rotated anti-tiling & cow-pie elimination for natural kits (0..5).
+void seed_sa_sample_natural_layer_craft(
 	vec3 world_pos,
 	vec3 world_n,
 	float inv_tile,
 	float layer_idx,
 	float lod_fade,
+	vec3 craft_meadow_lin,
 	vec2 ddx_xz,
 	vec2 ddy_xz,
 	vec2 ddx_zy,
@@ -291,11 +484,16 @@ void seed_sa_sample_natural_layer(
 	out vec3 out_world_normal,
 	out vec4 out_ormh
 ) {
+	bool is_natural_kit = (layer_idx <= 5.5);
 	vec2 uv_y = world_pos.xz * inv_tile;
 	vec3 alb_y;
 	vec3 tn_y;
 	vec4 ormh_y;
-	seed_sa_sample_planar_grad(uv_y, ddx_xz, ddy_xz, layer_idx, lod_fade, alb_y, tn_y, ormh_y);
+	if (is_natural_kit) {
+		seed_sa_sample_natural_organic_plane(uv_y, ddx_xz, ddy_xz, layer_idx, lod_fade, craft_meadow_lin, alb_y, tn_y, ormh_y);
+	} else {
+		seed_sa_sample_planar_grad(uv_y, ddx_xz, ddy_xz, layer_idx, lod_fade, alb_y, tn_y, ormh_y);
+	}
 
 	// Top-down world normal from XZ tangent space
 	vec3 wn_y = normalize(vec3(
@@ -327,7 +525,11 @@ void seed_sa_sample_natural_layer(
 		vec3 alb_x;
 		vec3 tn_x;
 		vec4 ormh_x;
-		seed_sa_sample_planar_grad(uv_x, ddx_zy, ddy_zy, layer_idx, lod_fade, alb_x, tn_x, ormh_x);
+		if (is_natural_kit) {
+			seed_sa_sample_natural_organic_plane(uv_x, ddx_zy, ddy_zy, layer_idx, lod_fade, craft_meadow_lin, alb_x, tn_x, ormh_x);
+		} else {
+			seed_sa_sample_planar_grad(uv_x, ddx_zy, ddy_zy, layer_idx, lod_fade, alb_x, tn_x, ormh_x);
+		}
 		vec3 wn_x = normalize(vec3(
 			world_n.x,
 			world_n.y + tn_x.y * surface_array_normal_strength,
@@ -343,7 +545,11 @@ void seed_sa_sample_natural_layer(
 		vec3 alb_z;
 		vec3 tn_z;
 		vec4 ormh_z;
-		seed_sa_sample_planar_grad(uv_z, ddx_xy, ddy_xy, layer_idx, lod_fade, alb_z, tn_z, ormh_z);
+		if (is_natural_kit) {
+			seed_sa_sample_natural_organic_plane(uv_z, ddx_xy, ddy_xy, layer_idx, lod_fade, craft_meadow_lin, alb_z, tn_z, ormh_z);
+		} else {
+			seed_sa_sample_planar_grad(uv_z, ddx_xy, ddy_xy, layer_idx, lod_fade, alb_z, tn_z, ormh_z);
+		}
 		vec3 wn_z = normalize(vec3(
 			world_n.x - tn_z.x * sign(world_n.z) * surface_array_normal_strength,
 			world_n.y + tn_z.y * surface_array_normal_strength,
@@ -357,6 +563,35 @@ void seed_sa_sample_natural_layer(
 	out_albedo = mix(alb_y, alb_acc, tri_blend);
 	out_ormh = mix(ormh_y, ormh_acc, tri_blend);
 	out_world_normal = normalize(mix(wn_y, normalize(wn_acc), tri_blend));
+}
+
+// Backward-compatible signature wrapper for seed_sa_sample_natural_layer
+void seed_sa_sample_natural_layer(
+	vec3 world_pos,
+	vec3 world_n,
+	float inv_tile,
+	float layer_idx,
+	float lod_fade,
+	vec2 ddx_xz,
+	vec2 ddy_xz,
+	vec2 ddx_zy,
+	vec2 ddy_zy,
+	vec2 ddx_xy,
+	vec2 ddy_xy,
+	out vec3 out_albedo,
+	out vec3 out_world_normal,
+	out vec4 out_ormh
+) {
+	vec3 def_meadow = seed_gnd_eval_natural_meadow_craft(
+		world_pos, world_n, 0.0, 0.0,
+		seed_regional_foliage_tint_linear(regional_style_preset),
+		regional_harmony_strength
+	);
+	seed_sa_sample_natural_layer_craft(
+		world_pos, world_n, inv_tile, layer_idx, lod_fade, def_meadow,
+		ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
+		out_albedo, out_world_normal, out_ormh
+	);
 }
 
 // Samples plaza zone (zoneId == 8) using derivative-continuous polar/radial medallion UV
@@ -478,6 +713,8 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	float lod_start = max(surface_array_lod_start_m, 8.0);
 	float lod_end = max(surface_array_lod_end_m, lod_start + 2.0);
 	float lod_fade = 1.0 - smoothstep(lod_start, lod_end, cam_dist);
+	// Extended natural terrain fade (56..120m) prevents premature blocky far-bank degradation
+	float nat_lod_fade = 1.0 - smoothstep(max(lod_start, 56.0), max(lod_end, 120.0), cam_dist);
 
 	// Unconditional screen-space derivatives before any branch (hardware quad-safe!)
 	vec2 uv_world_xz = world_pos.xz * inv_tile;
@@ -506,24 +743,43 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	float raw_blend = clamp(vertex_color_linear.a * surface_array_blend_strength, 0.0, 1.0);
 	bool do_secondary = (raw_blend > 0.005) && (abs(sec_layer - pri_layer) > 0.5);
 
+	// Degenerate road_sd guard: if road_sd and its screen derivatives are zero, NEVER sample
+	// constant uv_road = (0,0) across a riverbank or natural slope. Fall back to natural world-space!
+	bool road_uv_valid = (dot(road_sd, road_sd) > 1e-6)
+		|| (dot(ddx_road, ddx_road) + dot(ddy_road, ddy_road) > 1e-8);
+	int eff_zone = zone_id;
+	if (seed_sa_is_road_aligned_zone(zone_id) && !road_uv_valid) {
+		eff_zone = SEED_SA_ZONE_NATURAL;
+	}
+
+	float eff_wet_in = clamp(terrain_wetness, 0.0, 1.0);
+	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(reg_preset);
+	vec3 craft_meadow_lin = vec3(0.11, 0.21, 0.045);
+	if (seed_sa_is_natural_zone(eff_zone) && (pri_layer <= 5.5 || (do_secondary && sec_layer <= 5.5))) {
+		craft_meadow_lin = seed_gnd_eval_natural_meadow_craft(
+			world_pos, wn, eff_wet_in, cam_dist, reg_foliage_lin, reg_harmony
+		);
+	}
+
 	vec3 pri_alb = vec3(0.5);
 	vec3 pri_wn = wn;
 	vec4 pri_ormh = vec4(1.0, 0.68, 0.5, 0.5);
 	vec2 active_uv = uv_world_xz;
 
-	if (zone_id == SEED_SA_ZONE_PLAZA) {
+	if (eff_zone == SEED_SA_ZONE_PLAZA) {
 		seed_sa_sample_plaza_layer(
 			plaza_rel, plaza_dp_dx, plaza_dp_dy, wn, tile_m, pri_layer, lod_fade,
 			pri_alb, pri_wn, pri_ormh, active_uv
 		);
-	} else if (seed_sa_is_road_aligned_zone(zone_id)) {
+	} else if (seed_sa_is_road_aligned_zone(eff_zone) && road_uv_valid) {
 		vec3 pri_tn;
 		seed_sa_sample_planar_grad(uv_road, ddx_road, ddy_road, pri_layer, lod_fade, pri_alb, pri_tn, pri_ormh);
 		pri_wn = normalize(wn + (road_t * pri_tn.x + road_b * pri_tn.y) * surface_array_normal_strength);
 		active_uv = uv_road;
 	} else {
-		seed_sa_sample_natural_layer(
-			world_pos, wn, inv_tile, pri_layer, lod_fade,
+		float use_lod = (pri_layer <= 5.5) ? nat_lod_fade : lod_fade;
+		seed_sa_sample_natural_layer_craft(
+			world_pos, wn, inv_tile, pri_layer, use_lod, craft_meadow_lin,
 			ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
 			pri_alb, pri_wn, pri_ormh
 		);
@@ -540,18 +796,19 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		vec4 sec_ormh = pri_ormh;
 		vec2 sec_cell_uv = active_uv;
 
-		if (zone_id == SEED_SA_ZONE_PLAZA) {
+		if (eff_zone == SEED_SA_ZONE_PLAZA) {
 			seed_sa_sample_plaza_layer(
 				plaza_rel, plaza_dp_dx, plaza_dp_dy, wn, tile_m, sec_layer, lod_fade,
 				sec_alb, sec_wn, sec_ormh, sec_cell_uv
 			);
-		} else if (seed_sa_is_road_aligned_zone(zone_id)) {
+		} else if (seed_sa_is_road_aligned_zone(eff_zone) && road_uv_valid) {
 			vec3 sec_tn;
 			seed_sa_sample_planar_grad(uv_road, ddx_road, ddy_road, sec_layer, lod_fade, sec_alb, sec_tn, sec_ormh);
 			sec_wn = normalize(wn + (road_t * sec_tn.x + road_b * sec_tn.y) * surface_array_normal_strength);
 		} else {
-			seed_sa_sample_natural_layer(
-				world_pos, wn, inv_tile, sec_layer, lod_fade,
+			float sec_lod = (sec_layer <= 5.5) ? nat_lod_fade : lod_fade;
+			seed_sa_sample_natural_layer_craft(
+				world_pos, wn, inv_tile, sec_layer, sec_lod, craft_meadow_lin,
 				ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
 				sec_alb, sec_wn, sec_ormh
 			);
@@ -566,6 +823,79 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		comb_wn = normalize(mix(pri_wn, sec_wn, eff_blend));
 	}
 
+	// Organic domain-warped riverbank & shoreline stratification for natural terrain:
+	// meadow turf -> warm bank earth/loam (Kit 1) -> river pebbles/scree & warm sand/rock (Kit 2/5/3)
+	// -> darkened capillary wet-bank collar (+0.38m above water, roughness 0.18..0.28).
+	float bank_capillary_collar = 0.0;
+	float strat_str = clamp(surface_bank_stratification_strength, 0.0, 1.0);
+	if (eff_zone == SEED_SA_ZONE_NATURAL && pri_layer <= 5.5 && strat_str > 0.005) {
+		float bw_coarse = seed_gnd_noise2(world_pos.xz * 0.085 + vec2(11.3, -17.9)) - 0.5;
+		float bw_mid = seed_gnd_noise2(world_pos.xz * 0.24 + vec2(-23.1, 14.7) + vec2(bw_coarse * 1.4, -bw_coarse * 1.2)) - 0.5;
+		float bw_fine = seed_gnd_noise2(world_pos.xz * 0.72 + vec2(7.7, 29.3)) - 0.5;
+		float bank_warp = bw_coarse * 0.58 + bw_mid * 0.30 + bw_fine * 0.12;
+
+		float warped_wet = clamp(eff_wet_in + bank_warp * 0.30 * smoothstep(0.02, 0.20, eff_wet_in), 0.0, 1.0);
+		float slope_loam = 1.0 - smoothstep(0.76, 0.93, wn.y + bank_warp * 0.085);
+		float wet_loam = smoothstep(0.04, 0.24, warped_wet) * (1.0 - smoothstep(0.48, 0.84, warped_wet));
+		float loam_w = clamp(max(slope_loam * 0.84, wet_loam * 0.90) * strat_str, 0.0, 0.90);
+
+		if (loam_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SOIL)) > 0.5) {
+			vec3 loam_alb;
+			vec3 loam_wn;
+			vec4 loam_ormh;
+			seed_sa_sample_natural_layer_craft(
+				world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SOIL), nat_lod_fade, craft_meadow_lin,
+				ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
+				loam_alb, loam_wn, loam_ormh
+			);
+			// Warm bank loam & root-clod soil interlocking organically with turf
+			loam_alb *= mix(vec3(0.92, 0.90, 0.86), vec3(1.12, 1.06, 0.96), clamp(0.5 + bw_mid, 0.0, 1.0));
+			float lh_bias = (loam_ormh.a - comb_ormh.a) * 0.24;
+			float eff_loam = clamp(loam_w + lh_bias * smoothstep(0.05, 0.25, loam_w) * (1.0 - smoothstep(0.75, 0.95, loam_w)), 0.0, 0.90);
+			comb_alb = mix(comb_alb, loam_alb, eff_loam);
+			comb_ormh = mix(comb_ormh, loam_ormh, eff_loam);
+			comb_wn = normalize(mix(comb_wn, loam_wn, eff_loam));
+		}
+
+		float shore_scree_w = smoothstep(0.14, 0.56, warped_wet) * strat_str;
+		float steep_bank_w = (1.0 - smoothstep(0.56, 0.76, wn.y + bank_warp * 0.065)) * strat_str;
+		float scree_w = clamp(max(shore_scree_w * 0.90, steep_bank_w * 0.82), 0.0, 0.92);
+
+		if (scree_w > 0.015 && abs(pri_layer - float(SEED_SA_KIT_NATURAL_SCREE)) > 0.5) {
+			vec3 sc_alb;
+			vec3 sc_wn;
+			vec4 sc_ormh;
+			seed_sa_sample_natural_layer_craft(
+				world_pos, wn, inv_tile, float(SEED_SA_KIT_NATURAL_SCREE), nat_lod_fade, craft_meadow_lin,
+				ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy,
+				sc_alb, sc_wn, sc_ormh
+			);
+			// Blend warm river sand/silt pockets on gentler wet shores and weathered rock on steeper bank cuts
+			float silt_pocket = smoothstep(0.02, 0.42, bw_coarse + bw_mid * 0.5) * smoothstep(0.78, 0.94, wn.y) * smoothstep(0.16, 0.58, warped_wet);
+			vec3 river_sand_lin = srgb_to_linear(vec3(0.57, 0.50, 0.39)) * mix(0.88, 1.12, clamp(0.5 + bw_fine, 0.0, 1.0));
+			vec3 bank_rock_lin = srgb_to_linear(vec3(0.36, 0.38, 0.40)) * mix(0.86, 1.14, clamp(0.5 + bw_mid, 0.0, 1.0));
+			float rock_cut = (1.0 - smoothstep(0.52, 0.74, wn.y + bank_warp * 0.05)) * 0.55;
+			sc_alb = mix(sc_alb, river_sand_lin, clamp(silt_pocket * 0.62, 0.0, 0.65));
+			sc_alb = mix(sc_alb, bank_rock_lin, clamp(rock_cut, 0.0, 0.55));
+			// Crisp micro-pebble normal relief along river scree
+			float sh_bias = (sc_ormh.a - comb_ormh.a) * 0.28;
+			float eff_scree = clamp(scree_w + sh_bias * smoothstep(0.05, 0.25, scree_w) * (1.0 - smoothstep(0.75, 0.95, scree_w)), 0.0, 0.94);
+			comb_alb = mix(comb_alb, sc_alb, eff_scree);
+			comb_ormh = mix(comb_ormh, sc_ormh, eff_scree);
+			comb_wn = normalize(mix(comb_wn, sc_wn, eff_scree));
+		}
+
+		// Capillary wet-bank collar (+0.38m above water): intense darkened wet bank rim
+		float cap_h = clamp(surface_shore_capillary_height_m, 0.05, 1.5);
+		float cap_scale = clamp(0.38 / cap_h, 0.35, 2.0);
+		float wet_collar = smoothstep(clamp(0.46 / cap_scale, 0.16, 0.72), clamp(0.84 / cap_scale, 0.44, 0.96), warped_wet);
+		float coast_above = world_pos.y - v07_ground_waterline_y_m;
+		float coast_collar = (eff_wet_in > 0.04 || pri_layer > 4.5)
+			? (1.0 - smoothstep(0.0, cap_h, max(coast_above + bank_warp * 0.12, 0.0))) * smoothstep(-2.5, -0.1, coast_above)
+			: 0.0;
+		bank_capillary_collar = clamp(max(wet_collar, coast_collar) * strat_str, 0.0, 1.0);
+	}
+
 	// Apply authored linear vertex base tint (neutral white when unset/zero)
 	vec3 lin_tint = (dot(vertex_color_linear.rgb, vec3(1.0)) > 0.005)
 		? clamp(vertex_color_linear.rgb, vec3(0.25), vec3(1.65))
@@ -574,10 +904,10 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 
 	// Unified M1-08 micro-voxel material response (shared with buildings & props across all 6 conditions)
 	int pri_kit_i = int(pri_layer + 0.5);
-	int sem_id = seed_sa_kit_to_semantic_id(pri_kit_i, zone_id);
+	int sem_id = seed_sa_kit_to_semantic_id(pri_kit_i, eff_zone);
 	vec3 local_cell = vec3(active_uv.x * 80.0, world_pos.y * 20.0, active_uv.y * 80.0);
 	float dampness = clamp(
-		max(clamp(terrain_wetness, 0.0, 1.0), max(clamp(global_wetness, 0.0, 1.0), clamp(puddle_fill_01, 0.0, 1.0) * 0.85)),
+		max(eff_wet_in, max(clamp(global_wetness, 0.0, 1.0), clamp(puddle_fill_01, 0.0, 1.0) * 0.85)),
 		0.0,
 		1.0
 	);
@@ -592,9 +922,10 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	);
 
 	// Restrained micro-voxel albedo modulation + distance-filtered macro breakup + exposure guard
-	vec3 albedo = comb_alb * mix(vec3(1.0), vr.albedo_mul, 0.50 * lod_fade) * macro_breakup;
+	float vr_lod = (seed_sa_is_natural_zone(eff_zone) && pri_layer <= 5.5) ? nat_lod_fade : lod_fade;
+	vec3 albedo = comb_alb * mix(vec3(1.0), vr.albedo_mul, 0.50 * vr_lod) * macro_breakup;
 	// Subtle grade differentiation (ceremonial grade 0 slightly brighter honed stone; rural grade 4+ dustier)
-	if (grade_id == 0 && zone_id != SEED_SA_ZONE_NATURAL) {
+	if (grade_id == 0 && eff_zone != SEED_SA_ZONE_NATURAL) {
 		albedo *= vec3(1.04, 1.03, 1.01);
 	}
 	albedo = seed_regional_exposure_albedo_guard(
@@ -611,7 +942,7 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	float specular = vr.specular;
 
 	// Subtle micro-bevel normal refinement from seed_surface_response (< 28m, zero shimmer)
-	vec3 final_wn = normalize(comb_wn + vr.normal_bevel * (0.45 * lod_fade));
+	vec3 final_wn = normalize(comb_wn + vr.normal_bevel * (0.45 * vr_lod));
 
 	// Dynamic snow dusting on upward-facing surfaces
 	float snow_w = clamp(snow_cover_01, 0.0, 1.0) * smoothstep(0.62, 0.90, wn.y) * clamp(0.45 + comb_ormh.a * 0.55, 0.0, 1.0);
@@ -625,11 +956,12 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 	// Physically grounded dry/wet puddle & Shadows-of-Doubt SSR response:
 	// - Bright noon sun (wetness=0, puddle_fill_01=0) stays 100% dry & textured
 	// - Rain/dampness darkens wet crevices ~30% and drops active puddle roughness to 0.05-0.15
+	// - Capillary wet-bank collar (+0.38m above water) darkens porous bank 38-46% with roughness 0.18-0.28
 	float eff_damp = dampness * (1.0 - snow_w * 0.85);
 	float flat_up = smoothstep(0.78, 0.94, wn.y);
 	float puddle_cap = clamp(comb_ormh.b, 0.0, 1.0) * flat_up;
-	float puddle_supply = clamp(puddle_fill_01 * 1.15 + clamp(terrain_wetness, 0.0, 1.0) * 0.45 + rain_intensity_01 * 0.25, 0.0, 1.0);
-	float puddle_active_gate = smoothstep(0.05, 0.24, max(puddle_fill_01, clamp(terrain_wetness, 0.0, 1.0) * 0.65));
+	float puddle_supply = clamp(puddle_fill_01 * 1.15 + eff_wet_in * 0.45 + rain_intensity_01 * 0.25, 0.0, 1.0);
+	float puddle_active_gate = smoothstep(0.05, 0.24, max(puddle_fill_01, eff_wet_in * 0.65));
 	float puddle_mask = smoothstep(0.26, 0.66, puddle_cap * puddle_supply) * puddle_active_gate * (1.0 - snow_w * 0.90);
 
 	float rough_out = dry_rough;
@@ -648,6 +980,17 @@ SeedSurfaceArrayResult seed_sa_evaluate_v2(
 		specular = mix(specular, max(specular, 0.78), eff_damp * 0.72 * (1.0 - metallic * 0.5));
 		clearcoat = smoothstep(0.45, 0.92, eff_damp) * 0.42 * (1.0 - metallic * 0.65);
 		clearcoat_rough = mix(0.22, 0.08, eff_damp);
+	}
+
+	if (bank_capillary_collar > 0.005) {
+		float cap_w = bank_capillary_collar * (1.0 - snow_w * 0.85) * (1.0 - metallic * 0.70);
+		// Porous capillary wet bank darkening (~38-46% total wet-bank darkening, crisp sheen)
+		albedo *= mix(1.0, 0.64, cap_w);
+		float cap_rough = clamp(mix(0.28, 0.18, cap_w) + (comb_ormh.g - 0.5) * 0.04, 0.18, 0.28);
+		rough_out = mix(rough_out, min(rough_out, cap_rough), cap_w);
+		specular = mix(specular, mix(0.78, 0.86, cap_w), cap_w);
+		clearcoat = max(clearcoat, mix(0.36, 0.48, cap_w) * smoothstep(0.12, 0.85, cap_w));
+		clearcoat_rough = min(clearcoat_rough, mix(0.18, 0.10, cap_w));
 	}
 
 	if (puddle_mask > 0.005) {

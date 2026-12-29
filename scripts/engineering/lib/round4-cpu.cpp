@@ -556,6 +556,128 @@ struct TexPack {
         ormh = mixV4(sampleOrmhMip(layer, m0, u, v), sampleOrmhMip(layer, m1, u, v), frac);
     }
 
+    inline const uint8_t* texelPtrAt(int layer, int channel, int mip, int ix, int iy) const {
+        int l = clamp(layer, 0, int(layer_count) - 1);
+        int m = clamp(mip, 0, int(mip_count) - 1);
+        uint32_t w = mip_w[m], h = mip_h[m];
+        int wx = ix % int(w); if (wx < 0) wx += int(w);
+        int wy = iy % int(h); if (wy < 0) wy += int(h);
+        size_t off = size_t(l) * layer_stride + size_t(channel) * channel_stride + mip_rel_off[m]
+                     + (size_t(wy) * size_t(w) + size_t(wx)) * 4;
+        return pixels.data() + off;
+    }
+
+    inline V sampleAlbedoMipBilinear(int layer, int mip, float u, float v) const {
+        int m = clamp(mip, 0, int(mip_count) - 1);
+        uint32_t w = mip_w[m], h = mip_h[m];
+        float fu = u - floorf(u);
+        float fv = v - floorf(v);
+        float gx = fu * float(w) - 0.5f;
+        float gy = fv * float(h) - 0.5f;
+        int x0 = int(floorf(gx)), y0 = int(floorf(gy));
+        float tx = gx - float(x0), ty = gy - float(y0);
+        const uint8_t* p00 = texelPtrAt(layer, 0, m, x0, y0);
+        const uint8_t* p10 = texelPtrAt(layer, 0, m, x0 + 1, y0);
+        const uint8_t* p01 = texelPtrAt(layer, 0, m, x0, y0 + 1);
+        const uint8_t* p11 = texelPtrAt(layer, 0, m, x0 + 1, y0 + 1);
+        V c00{srgb_lut[p00[0]], srgb_lut[p00[1]], srgb_lut[p00[2]]};
+        V c10{srgb_lut[p10[0]], srgb_lut[p10[1]], srgb_lut[p10[2]]};
+        V c01{srgb_lut[p01[0]], srgb_lut[p01[1]], srgb_lut[p01[2]]};
+        V c11{srgb_lut[p11[0]], srgb_lut[p11[1]], srgb_lut[p11[2]]};
+        return mixV(mixV(c00, c10, tx), mixV(c01, c11, tx), ty);
+    }
+
+    inline V sampleNormalMipBilinear(int layer, int mip, float u, float v) const {
+        int m = clamp(mip, 0, int(mip_count) - 1);
+        uint32_t w = mip_w[m], h = mip_h[m];
+        float fu = u - floorf(u);
+        float fv = v - floorf(v);
+        float gx = fu * float(w) - 0.5f;
+        float gy = fv * float(h) - 0.5f;
+        int x0 = int(floorf(gx)), y0 = int(floorf(gy));
+        float tx = gx - float(x0), ty = gy - float(y0);
+        auto decN = [](const uint8_t* p) -> V {
+            return {p[0] * (2.0f / 255.0f) - 1.0f, p[1] * (2.0f / 255.0f) - 1.0f, p[2] * (2.0f / 255.0f) - 1.0f};
+        };
+        V n00 = decN(texelPtrAt(layer, 1, m, x0, y0));
+        V n10 = decN(texelPtrAt(layer, 1, m, x0 + 1, y0));
+        V n01 = decN(texelPtrAt(layer, 1, m, x0, y0 + 1));
+        V n11 = decN(texelPtrAt(layer, 1, m, x0 + 1, y0 + 1));
+        V ts = mixV(mixV(n00, n10, tx), mixV(n01, n11, tx), ty);
+        float l2 = ts.len2();
+        if (l2 < 1e-5f) return {0.0f, 0.0f, 1.0f};
+        return ts * (1.0f / sqrtf(l2));
+    }
+
+    inline V4 sampleOrmhMipBilinear(int layer, int mip, float u, float v) const {
+        int m = clamp(mip, 0, int(mip_count) - 1);
+        uint32_t w = mip_w[m], h = mip_h[m];
+        float fu = u - floorf(u);
+        float fv = v - floorf(v);
+        float gx = fu * float(w) - 0.5f;
+        float gy = fv * float(h) - 0.5f;
+        int x0 = int(floorf(gx)), y0 = int(floorf(gy));
+        float tx = gx - float(x0), ty = gy - float(y0);
+        constexpr float inv = 1.0f / 255.0f;
+        auto decO = [](const uint8_t* p) -> V4 {
+            return {p[0] * inv, p[1] * inv, p[2] * inv, p[3] * inv};
+        };
+        V4 o00 = decO(texelPtrAt(layer, 2, m, x0, y0));
+        V4 o10 = decO(texelPtrAt(layer, 2, m, x0 + 1, y0));
+        V4 o01 = decO(texelPtrAt(layer, 2, m, x0, y0 + 1));
+        V4 o11 = decO(texelPtrAt(layer, 2, m, x0 + 1, y0 + 1));
+        return mixV4(mixV4(o00, o10, tx), mixV4(o01, o11, tx), ty);
+    }
+
+    inline void sampleLodBilinear(int layer, float u, float v, float lod, V& alb, V& tn, V4& ormh) const {
+        float clod = clamp(lod, 0.0f, float(mip_count - 1));
+        int m0 = int(floorf(clod));
+        int m1 = min(m0 + 1, int(mip_count) - 1);
+        float frac = clod - float(m0);
+        if (frac < 1e-4f || m0 == m1) {
+            alb = sampleAlbedoMipBilinear(layer, m0, u, v);
+            tn = sampleNormalMipBilinear(layer, m0, u, v);
+            ormh = sampleOrmhMipBilinear(layer, m0, u, v);
+            return;
+        }
+        alb = mixV(sampleAlbedoMipBilinear(layer, m0, u, v), sampleAlbedoMipBilinear(layer, m1, u, v), frac);
+        tn = mixV(sampleNormalMipBilinear(layer, m0, u, v), sampleNormalMipBilinear(layer, m1, u, v), frac).unit();
+        ormh = mixV4(sampleOrmhMipBilinear(layer, m0, u, v), sampleOrmhMipBilinear(layer, m1, u, v), frac);
+    }
+
+    void sampleGradBilinear(int layer, V2 uv, V2 ddx, V2 ddy, V& alb, V& tn, V4& ormh) const {
+        float bw = float(base_res);
+        float rx = hypotf(ddx.x * bw, ddx.y * bw);
+        float ry = hypotf(ddy.x * bw, ddy.y * bw);
+        float rmax = max(rx, ry);
+        float rmin = min(rx, ry);
+        if (rmax <= 0.75f || (rmax <= rmin * 1.5f)) {
+            float lod = (rmax <= 1e-8f) ? 0.0f : max(0.0f, log2f(rmax));
+            sampleLodBilinear(layer, uv.x, uv.y, lod, alb, tn, ormh);
+            return;
+        }
+        float ratio = clamp(rmax / max(rmin, 1e-4f), 1.0f, 4.0f);
+        int taps = clamp(int(ceilf(ratio)), 1, 4);
+        float lod = max(0.0f, log2f(max(rmax / float(taps), 1e-8f)));
+        V2 major = (rx >= ry) ? ddx : ddy;
+        V alb_acc{0, 0, 0};
+        V tn_acc{0, 0, 0};
+        V4 ormh_acc{0, 0, 0, 0};
+        float inv_taps = 1.0f / float(taps);
+        for (int i = 0; i < taps; i++) {
+            float s = (float(i) + 0.5f) * inv_taps - 0.5f;
+            V a_t, n_t;
+            V4 o_t;
+            sampleLodBilinear(layer, uv.x + major.x * s, uv.y + major.y * s, lod, a_t, n_t, o_t);
+            alb_acc = alb_acc + a_t;
+            tn_acc = tn_acc + n_t;
+            ormh_acc = ormh_acc + o_t;
+        }
+        alb = alb_acc * inv_taps;
+        tn = (tn_acc.len2() > 1e-6f) ? tn_acc.unit() : V{0, 0, 1};
+        ormh = ormh_acc * inv_taps;
+    }
+
     // Matches Godot `filter_nearest_mipmap_anisotropic` + `repeat_enable`
     // Exact 1-tap nearest at mip 0 for magnification/1:1, with up to 4-tap anisotropy at grazing angles.
     void sampleGrad(int layer, V2 uv, V2 ddx, V2 ddy, V& alb, V& tn, V4& ormh) const {
@@ -848,6 +970,265 @@ inline V applyTangentNormal(V wn, V T, V B, V tn, float strength) {
     return (w.len2() > 1e-8f) ? w.unit() : wn;
 }
 
+// ============================================================================
+// WP-WATER-SHORE-GROUND-CRAFT: Ground/Shoreline Noise, Pebble Relief,
+// Local Waterline Region Index, and Multi-Octave Water Ripple / Caustic Optics
+// ============================================================================
+struct WaterRegion {
+    float min_x = 1e9f, max_x = -1e9f;
+    float min_z = 1e9f, max_z = -1e9f;
+    float y_m = 0.0f;
+    double sum_y = 0.0;
+    uint32_t tri_count = 0;
+};
+
+struct WaterRegionIndex {
+    vector<WaterRegion> regions;
+    float all_min_x = 1e9f, all_max_x = -1e9f;
+    float all_min_z = 1e9f, all_max_z = -1e9f;
+
+    void addTriangle(const V5Triangle& t) {
+        float tx0 = min({t.v[0].p[0], t.v[1].p[0], t.v[2].p[0]});
+        float tx1 = max({t.v[0].p[0], t.v[1].p[0], t.v[2].p[0]});
+        float tz0 = min({t.v[0].p[2], t.v[1].p[2], t.v[2].p[2]});
+        float tz1 = max({t.v[0].p[2], t.v[1].p[2], t.v[2].p[2]});
+        float ty = (t.v[0].p[1] + t.v[1].p[1] + t.v[2].p[1]) * (1.0f / 3.0f);
+        all_min_x = min(all_min_x, tx0);
+        all_max_x = max(all_max_x, tx1);
+        all_min_z = min(all_min_z, tz0);
+        all_max_z = max(all_max_z, tz1);
+
+        int best_i = -1;
+        float best_score = 1e9f;
+        for (int i = 0; i < int(regions.size()); i++) {
+            const WaterRegion& r = regions[i];
+            float dy = fabsf(ty - r.y_m);
+            if (dy > 0.42f) continue;
+            float nx0 = min(r.min_x, tx0), nx1 = max(r.max_x, tx1);
+            float nz0 = min(r.min_z, tz0), nz1 = max(r.max_z, tz1);
+            if ((nx1 - nx0) > 48.0f || (nz1 - nz0) > 48.0f) continue;
+            float dx = max(0.0f, max(r.min_x - tx1, tx0 - r.max_x));
+            float dz = max(0.0f, max(r.min_z - tz1, tz0 - r.max_z));
+            float hd = hypotf(dx, dz);
+            if (hd <= 18.0f) {
+                float score = hd + dy * 12.0f;
+                if (score < best_score) {
+                    best_score = score;
+                    best_i = i;
+                }
+            }
+        }
+        if (best_i >= 0) {
+            WaterRegion& r = regions[best_i];
+            r.min_x = min(r.min_x, tx0);
+            r.max_x = max(r.max_x, tx1);
+            r.min_z = min(r.min_z, tz0);
+            r.max_z = max(r.max_z, tz1);
+            r.sum_y += double(ty);
+            r.tri_count += 1;
+            r.y_m = float(r.sum_y / double(r.tri_count));
+        } else if (regions.size() < 128) {
+            WaterRegion nr;
+            nr.min_x = tx0; nr.max_x = tx1;
+            nr.min_z = tz0; nr.max_z = tz1;
+            nr.y_m = ty;
+            nr.sum_y = double(ty);
+            nr.tri_count = 1;
+            regions.push_back(nr);
+        } else {
+            // Saturated fallback: merge into closest-Y region
+            int cy_i = 0;
+            float cy_d = 1e9f;
+            for (int i = 0; i < int(regions.size()); i++) {
+                float d = fabsf(ty - regions[i].y_m);
+                if (d < cy_d) { cy_d = d; cy_i = i; }
+            }
+            WaterRegion& r = regions[cy_i];
+            r.min_x = min(r.min_x, tx0);
+            r.max_x = max(r.max_x, tx1);
+            r.min_z = min(r.min_z, tz0);
+            r.max_z = max(r.max_z, tz1);
+            r.sum_y += double(ty);
+            r.tri_count += 1;
+            r.y_m = float(r.sum_y / double(r.tri_count));
+        }
+    }
+
+    inline bool empty() const { return regions.empty(); }
+
+    inline bool queryLocalWaterY(V wp, float margin_m, float& out_water_y, float& out_horiz_dist) const {
+        if (regions.empty()) return false;
+        if (wp.x < all_min_x - margin_m || wp.x > all_max_x + margin_m ||
+            wp.z < all_min_z - margin_m || wp.z > all_max_z + margin_m) {
+            return false;
+        }
+        float best_d = margin_m + 1.0f;
+        float best_dy = 1e9f;
+        float best_y = 0.0f;
+        bool found = false;
+        for (const WaterRegion& r : regions) {
+            float dx = max(0.0f, max(r.min_x - wp.x, wp.x - r.max_x));
+            float dz = max(0.0f, max(r.min_z - wp.z, wp.z - r.max_z));
+            float d = hypotf(dx, dz);
+            if (d > margin_m) continue;
+            float dy = fabsf(wp.y - r.y_m);
+            if (!found || d + 0.15f * dy < best_d + 0.15f * best_dy) {
+                best_d = d;
+                best_dy = dy;
+                best_y = r.y_m;
+                found = true;
+            }
+        }
+        if (!found) return false;
+        out_water_y = best_y;
+        out_horiz_dist = best_d;
+        return true;
+    }
+};
+
+inline float groundHash21(float px, float py) {
+    float hx = floorf(px) * 0.1031f;
+    float hy = floorf(py) * 0.1030f;
+    float hz = floorf(px) * 0.0973f;
+    hx -= floorf(hx);
+    hy -= floorf(hy);
+    hz -= floorf(hz);
+    float d = hx * (hy + 33.33f) + hy * (hz + 33.33f) + hz * (hx + 33.33f);
+    hx += d; hy += d; hz += d;
+    float v = (hx + hy) * hz;
+    return v - floorf(v);
+}
+
+inline float groundNoise(float px, float py) {
+    float ix = floorf(px), iy = floorf(py);
+    float fx = px - ix, fy = py - iy;
+    float ux = fx * fx * (3.0f - 2.0f * fx);
+    float uy = fy * fy * (3.0f - 2.0f * fy);
+    float a = groundHash21(ix, iy);
+    float b = groundHash21(ix + 1.0f, iy);
+    float c = groundHash21(ix, iy + 1.0f);
+    float d = groundHash21(ix + 1.0f, iy + 1.0f);
+    return mixF(mixF(a, b, ux), mixF(c, d, ux), uy);
+}
+
+inline float groundFbm2(float px, float py) {
+    float n0 = groundNoise(px, py);
+    float rx = px * 1.68f - py * 1.18f + 13.7f;
+    float ry = px * 1.18f + py * 1.68f - 9.3f;
+    float n1 = groundNoise(rx, ry);
+    return n0 * 0.65f + n1 * 0.35f;
+}
+
+inline float groundFbm3(float px, float py) {
+    float n0 = groundNoise(px, py);
+    float rx1 = px * 1.72f - py * 1.14f + 7.1f;
+    float ry1 = px * 1.14f + py * 1.72f - 4.9f;
+    float n1 = groundNoise(rx1, ry1);
+    float rx2 = rx1 * 1.75f - ry1 * 1.12f - 11.3f;
+    float ry2 = rx1 * 1.12f + ry1 * 1.75f + 8.6f;
+    float n2 = groundNoise(rx2, ry2);
+    return n0 * 0.56f + n1 * 0.29f + n2 * 0.15f;
+}
+
+// Fast 3x3 jittered Voronoi river-pebble & cobble relief field
+inline void pebbleVoronoi(float px, float py, float& out_dome, float& out_id, V2& out_grad) {
+    float ix = floorf(px), iy = floorf(py);
+    float fx = px - ix, fy = py - iy;
+    float d1 = 9.0f, d2 = 9.0f;
+    float best_dx = 0.0f, best_dy = 0.0f;
+    float best_id = 0.5f;
+    for (int oy = -1; oy <= 1; oy++) {
+        for (int ox = -1; ox <= 1; ox++) {
+            float cx = ix + float(ox);
+            float cy = iy + float(oy);
+            float rx = 0.16f + 0.68f * groundHash21(cx + 1.3f, cy + 7.9f);
+            float ry = 0.16f + 0.68f * groundHash21(cx + 19.7f, cy + 3.1f);
+            float dx = (float(ox) + rx) - fx;
+            float dy = (float(oy) + ry) - fy;
+            float dist2 = dx * dx + dy * dy;
+            if (dist2 < d1) {
+                d2 = d1;
+                d1 = dist2;
+                best_dx = dx;
+                best_dy = dy;
+                best_id = groundHash21(cx + 31.1f, cy + 11.7f);
+            } else if (dist2 < d2) {
+                d2 = dist2;
+            }
+        }
+    }
+    float r1 = sqrtf(max(d1, 1e-6f));
+    float r2 = sqrtf(max(d2, 1e-6f));
+    float edge = sat((r2 - r1) * 2.8f);
+    out_dome = sat((1.0f - smoothstepF(0.06f, 0.56f, r1)) * (0.35f + 0.65f * edge));
+    out_id = best_id;
+    // Outward slope away from pebble crown (normal tilts opposite to vector toward center)
+    float inv_r = 1.0f / max(r1, 0.08f);
+    float rim_slope = smoothstepF(0.06f, 0.42f, r1) * (1.0f - smoothstepF(0.45f, 0.64f, r1));
+    out_grad = V2{best_dx * inv_r * rim_slope, best_dy * inv_r * rim_slope};
+}
+
+// Multi-octave directional stream flow + wind capillary ripple normal for CPU PBR water replay
+inline V evalCpuWaterRippleNormal(const Config& cfg, V wp, V base_wn, float depth_m, float cam_dist) {
+    float wl = hypotf(cfg.wind_direction.x, cfg.wind_direction.z);
+    V2 fdir = (wl > 1e-4f) ? V2{cfg.wind_direction.x / wl, cfg.wind_direction.z / wl} : V2{0.80f, 0.60f};
+    V2 fperp{-fdir.y, fdir.x};
+    float t = cfg.time_sec;
+
+    float fine_aa = 1.0f - smoothstepF(24.0f, 115.0f, cam_dist);
+    float mid_aa = 1.0f - smoothstepF(55.0f, 260.0f, cam_dist);
+    float shallow_boost = 1.0f + 0.32f * (1.0f - smoothstepF(0.12f, 1.45f, depth_m));
+
+    auto evalH = [&](float wx, float wz) -> float {
+        float u = wx * fdir.x + wz * fdir.y;
+        float v = wx * fperp.x + wz * fperp.y;
+        float warp = (groundNoise(wx * 0.24f + 2.1f, wz * 0.24f - 3.4f) - 0.5f) * 1.45f;
+        // Octave 1: Macro river swell (~3.4m, gentle silky liquid undulations)
+        float h1 = (groundNoise((u + warp) * 0.31f - t * 0.35f, (v - warp * 0.55f) * 0.48f) - 0.5f) * 0.048f
+                 + sinf((u * 1.40f + v * 0.42f + warp * 1.5f) - t * 0.85f) * 0.011f;
+        // Octave 2: Elongated stream riffles (~1.15m, cross-angled ~28 deg)
+        float h2 = 0.0f;
+        if (mid_aa > 0.01f) {
+            float u2 = u * 0.88f - v * 0.47f;
+            float v2 = u * 0.47f + v * 0.88f;
+            float r_a = groundNoise(u2 * 0.86f - t * 0.75f + 5.1f, v2 * 1.35f + 2.3f) - 0.5f;
+            float r_b = groundNoise(v2 * 1.10f + t * 0.55f - 7.4f, u2 * 0.78f + 4.9f) - 0.5f;
+            h2 = (r_a * 0.58f + r_b * 0.42f) * (0.024f * mid_aa * shallow_boost);
+        }
+        // Octave 3: Soft silky wind capillary ripples (~0.58m, painterly liquid shimmer)
+        float h3 = 0.0f;
+        if (fine_aa > 0.01f) {
+            float c_a = groundNoise(wx * 1.65f + t * 1.05f + 11.2f, wz * 2.05f - t * 0.75f - 6.7f) - 0.5f;
+            float c_b = groundNoise(wx * 2.15f - wz * 1.35f - t * 0.85f, wx * 1.35f + wz * 2.15f + 3.8f) - 0.5f;
+            h3 = (c_a * 0.55f + c_b * 0.45f) * (0.0062f * fine_aa);
+        }
+        return h1 + h2 + h3;
+    };
+
+    const float eps = 0.095f;
+    float hx_p = evalH(wp.x + eps, wp.z);
+    float hx_n = evalH(wp.x - eps, wp.z);
+    float hz_p = evalH(wp.x, wp.z + eps);
+    float hz_n = evalH(wp.x, wp.z - eps);
+    float gx = clamp((hx_p - hx_n) / (2.0f * eps), -0.125f, 0.125f);
+    float gz = clamp((hz_p - hz_n) / (2.0f * eps), -0.125f, 0.125f);
+
+    V up_n = (base_wn.y > 0.2f) ? base_wn : V{0.0f, 1.0f, 0.0f};
+    return (up_n + V{-gx, 0.0f, -gz}).unit();
+}
+
+// Dual-layer sunlit shallow riverbed caustic ridge web
+inline float evalCpuWaterCaustics(V wp, V ripple_n, float time_sec) {
+    float wx = wp.x + ripple_n.x * 0.65f;
+    float wz = wp.z + ripple_n.z * 0.65f;
+    float n1 = groundNoise(wx * 1.95f + time_sec * 0.45f + 3.1f, wz * 1.95f - time_sec * 0.30f - 2.4f);
+    float n2 = groundNoise(wx * 2.45f - wz * 1.35f - time_sec * 0.35f + 8.7f, wx * 1.35f + wz * 2.45f + time_sec * 0.40f);
+    float r1 = 1.0f - fabsf(n1 * 2.0f - 1.0f);
+    float r2 = 1.0f - fabsf(n2 * 2.0f - 1.0f);
+    float web = powf(sat(min(r1, r2) * 0.72f + (r1 * r2) * 0.45f), 3.6f);
+    return sat(web * 1.65f);
+}
+
 inline void samplePlanarLayer(
     const TexPack& pack,
     int layer,
@@ -870,10 +1251,94 @@ inline void samplePlanarLayer(
     }
     V alb_macro, tn_macro;
     V4 ormh_macro;
-    pack.sampleLod(layer, uv.x, uv.y, 4.5f, alb_macro, tn_macro, ormh_macro);
+    pack.sampleLodBilinear(layer, uv.x, uv.y, 4.0f, alb_macro, tn_macro, ormh_macro);
     out_alb = mixV(alb_macro, alb_fine, lod_fade);
     out_tn = mixV(V{0.0f, 0.0f, 1.0f}, tn_fine, lod_fade).unit();
     out_ormh = mixV4(ormh_macro, ormh_fine, lod_fade);
+}
+
+inline void sampleNaturalPlanarBilinear(
+    const TexPack& pack,
+    int layer,
+    V2 uv,
+    V2 ddx,
+    V2 ddy,
+    float lod_fade,
+    V& out_alb,
+    V& out_tn,
+    V4& out_ormh
+) {
+    V alb_fine, tn_fine;
+    V4 ormh_fine;
+    pack.sampleGradBilinear(layer, uv, ddx, ddy, alb_fine, tn_fine, ormh_fine);
+    if (lod_fade >= 0.9999f) {
+        out_alb = alb_fine;
+        out_tn = tn_fine;
+        out_ormh = ormh_fine;
+        return;
+    }
+    V alb_macro, tn_macro;
+    V4 ormh_macro;
+    pack.sampleLodBilinear(layer, uv.x, uv.y, 3.6f, alb_macro, tn_macro, ormh_macro);
+    out_alb = mixV(alb_macro, alb_fine, lod_fade);
+    out_tn = mixV(V{0.0f, 0.0f, 1.0f}, tn_fine, lod_fade).unit();
+    out_ormh = mixV4(ormh_macro, ormh_fine, lod_fade);
+}
+
+inline void sampleNaturalHexStochastic(
+    const TexPack& pack,
+    int layer,
+    V2 uv,
+    V2 ddx,
+    V2 ddy,
+    float lod_fade,
+    V& out_alb,
+    V& out_tn,
+    V4& out_ormh
+) {
+    // 3-vertex simplex-triangle stochastic hex tiling (zero periodic striping on any natural kit)
+    float sx = uv.x * 0.52f * 1.15470054f;
+    float sy = uv.y * 0.52f - uv.x * 0.52f * 0.57735027f;
+    float fx = floorf(sx), fy = floorf(sy);
+    float rx = sx - fx, ry = sy - fy;
+    float vx[3], vy[3], w[3];
+    if (rx + ry <= 1.0f) {
+        vx[0] = fx;        vy[0] = fy;        w[0] = 1.0f - rx - ry;
+        vx[1] = fx + 1.0f; vy[1] = fy;        w[1] = rx;
+        vx[2] = fx;        vy[2] = fy + 1.0f; w[2] = ry;
+    } else {
+        vx[0] = fx + 1.0f; vy[0] = fy + 1.0f; w[0] = rx + ry - 1.0f;
+        vx[1] = fx + 1.0f; vy[1] = fy;        w[1] = 1.0f - ry;
+        vx[2] = fx;        vy[2] = fy + 1.0f; w[2] = 1.0f - rx;
+    }
+    V alb_t[3], tn_t[3];
+    V4 ormh_t[3];
+    float bw[3];
+    float wsum = 0.0f;
+    for (int k = 0; k < 3; k++) {
+        float h1 = groundHash21(vx[k] * 1.37f + 11.3f, vy[k] * 1.37f + 27.9f);
+        float h2 = groundHash21(vx[k] * 2.13f - 19.7f, vy[k] * 2.13f + 5.1f);
+        float ang = floorf(groundHash21(vx[k] * 3.41f + 7.3f, vy[k] * 3.41f - 13.1f) * 6.0f) * 1.04719755f;
+        float ca = cosf(ang), sa = sinf(ang);
+        V2 uvk{ca * uv.x - sa * uv.y + h1 * 3.17f, sa * uv.x + ca * uv.y + h2 * 3.17f};
+        V2 ddxk{ca * ddx.x - sa * ddx.y, sa * ddx.x + ca * ddx.y};
+        V2 ddyk{ca * ddy.x - sa * ddy.y, sa * ddy.x + ca * ddy.y};
+        V raw_tn;
+        sampleNaturalPlanarBilinear(pack, layer, uvk, ddxk, ddyk, lod_fade, alb_t[k], raw_tn, ormh_t[k]);
+        tn_t[k] = V{ca * raw_tn.x + sa * raw_tn.y, -sa * raw_tn.x + ca * raw_tn.y, raw_tn.z}.unit();
+        float wk = max(w[k], 1e-4f);
+        bw[k] = (wk * wk * wk) * (0.45f + ormh_t[k].w * 0.55f);
+        wsum += bw[k];
+    }
+    float inv_w = 1.0f / max(wsum, 1e-4f);
+    out_alb = (alb_t[0] * bw[0] + alb_t[1] * bw[1] + alb_t[2] * bw[2]) * inv_w;
+    out_ormh = {
+        (ormh_t[0].x * bw[0] + ormh_t[1].x * bw[1] + ormh_t[2].x * bw[2]) * inv_w,
+        (ormh_t[0].y * bw[0] + ormh_t[1].y * bw[1] + ormh_t[2].y * bw[2]) * inv_w,
+        (ormh_t[0].z * bw[0] + ormh_t[1].z * bw[1] + ormh_t[2].z * bw[2]) * inv_w,
+        (ormh_t[0].w * bw[0] + ormh_t[1].w * bw[1] + ormh_t[2].w * bw[2]) * inv_w,
+    };
+    out_tn = (tn_t[0] * bw[0] + tn_t[1] * bw[1] + tn_t[2] * bw[2]).unit();
 }
 
 inline void sampleNaturalLayer(
@@ -891,19 +1356,94 @@ inline void sampleNaturalLayer(
     V& out_wn,
     V4& out_ormh
 ) {
-    V2 uv_y{world_pos.x * inv_tile, world_pos.z * inv_tile};
-    V alb_y, tn_y;
-    V4 ormh_y;
-    samplePlanarLayer(pack, layer, uv_y, ddx_xz, ddy_xz, lod_fade, alb_y, tn_y, ormh_y);
-
     V ty = V{1.0f, 0.0f, 0.0f} - wn * wn.x;
     ty = (ty.len2() > 1e-6f) ? ty.unit() : V{1.0f, 0.0f, 0.0f};
     V by = V{0.0f, 0.0f, 1.0f} - wn * wn.z;
     by = (by.len2() > 1e-6f) ? by.unit() : V{0.0f, 0.0f, 1.0f};
-    V wn_y = applyTangentNormal(wn, ty, by, tn_y, cfg.normal_strength);
+
+    V alb_y{0.25f, 0.35f, 0.16f};
+    V wn_y = wn;
+    V4 ormh_y{0.94f, 0.82f, 0.16f, 0.52f};
+
+    // Kit 0 (natural_meadow): 100% zero-periodicity botanical meadow craft synthesis —
+    // completely eliminates repeating brown cow-pie ovals, horizontal/vertical mowed-lawn wallpaper
+    // stripes, blocky foreground PNG squares, charcoal outlines, and crater normal bumps!
+    if (layer == 0) {
+        // Domain-warped organic multi-scale meadow swells & botanical patches (zero grid alignment)
+        float mw_x = (groundNoise(world_pos.x * 0.042f + 13.7f, world_pos.z * 0.042f - 9.2f) - 0.5f) * 5.8f;
+        float mw_z = (groundNoise(world_pos.x * 0.042f - 8.4f, world_pos.z * 0.042f + 17.3f) - 0.5f) * 5.8f;
+        float mx = world_pos.x + mw_x;
+        float mz = world_pos.z + mw_z;
+        float rx = mx * 0.819f - mz * 0.574f;
+        float rz = mx * 0.574f + mz * 0.819f;
+
+        float glade_macro = groundFbm3(mx * 0.036f + 5.1f, mz * 0.036f - 8.3f);
+        float glade_mid = groundFbm2(rx * 0.125f - 11.4f, rz * 0.125f + 6.8f);
+        float clover_patch = groundNoise(mx * 0.34f + 1.9f, mz * 0.34f - 4.7f);
+        float clump_a = groundNoise(rx * 1.38f + 6.4f, rz * 1.38f - 2.8f);
+        float clump_b = groundNoise(world_pos.x * 2.55f - 7.1f, world_pos.z * 2.55f + 4.3f);
+        float blade_a = groundNoise(world_pos.x * 4.9f + world_pos.z * 1.45f - 3.2f, world_pos.z * 2.15f - world_pos.x * 1.45f + 7.5f);
+        float blade_b = groundNoise(world_pos.x * 2.1f - world_pos.z * 5.2f + 1.7f, world_pos.z * 5.2f + world_pos.x * 2.1f - 5.9f);
+        float micro_blade = groundNoise(world_pos.x * 8.8f - 4.1f, world_pos.z * 8.8f + 9.3f);
+        float blade_clump = clump_a * 0.52f + clump_b * 0.48f;
+        float tuft_fine = blade_a * 0.52f + blade_b * 0.48f;
+
+        V olive_emerald = srgbToLinearV({0.27f, 0.43f, 0.165f});
+        V lush_clover   = srgbToLinearV({0.185f, 0.375f, 0.162f});
+        V sunlit_dry    = srgbToLinearV({0.46f, 0.485f, 0.205f});
+        V mossy_trough  = srgbToLinearV({0.16f, 0.295f, 0.125f});
+        V blossom_gold  = srgbToLinearV({0.78f, 0.74f, 0.34f});
+        V blossom_white = srgbToLinearV({0.84f, 0.83f, 0.74f});
+        V loam_hint     = srgbToLinearV({0.305f, 0.245f, 0.165f});
+
+        float dry_w = smoothstepF(0.42f, 0.82f, glade_mid * 0.54f + glade_macro * 0.46f + (1.0f - wn.y) * 0.88f);
+        float clover_w = smoothstepF(0.38f, 0.80f, clover_patch * 0.64f + (1.0f - glade_mid) * 0.36f) * (1.0f - dry_w * 0.50f);
+        float trough_w = 1.0f - smoothstepF(0.16f, 0.56f, glade_macro * 0.56f + glade_mid * 0.44f);
+
+        V organic_turf = mixV(olive_emerald, mossy_trough, trough_w * 0.66f);
+        organic_turf = mixV(organic_turf, lush_clover, clover_w * 0.58f);
+        organic_turf = mixV(organic_turf, sunlit_dry, dry_w * 0.62f);
+
+        // Crisp sunlit grass-tip relief & deeper shaded inter-tuft crevices (kills airbrushed smoothness!)
+        float tip_hi = smoothstepF(0.58f, 0.92f, clump_b * 0.52f + tuft_fine * 0.48f) * lod_fade;
+        float tuft_crev = (1.0f - smoothstepF(0.16f, 0.48f, clump_a * 0.56f + tuft_fine * 0.44f)) * lod_fade;
+        organic_turf = mixV(organic_turf, organic_turf * V{1.18f, 1.15f, 0.94f}, tip_hi * 0.56f);
+        organic_turf = organic_turf * mixF(1.0f, 0.74f, tuft_crev * 0.68f);
+
+        // Delicate wildflower & clover-blossom flecks in sunny meadow pockets + warm slope earth mottling
+        float fl_hash = groundNoise(world_pos.x * 7.8f + 9.4f, world_pos.z * 7.8f - 14.1f);
+        float blossom_w = smoothstepF(0.84f, 0.95f, fl_hash * 0.66f + micro_blade * 0.34f) * clover_w * lod_fade * 0.42f;
+        V fl_col = (clump_b > 0.50f) ? blossom_white : blossom_gold;
+        organic_turf = mixV(organic_turf, fl_col, blossom_w);
+
+        float slope_earth = smoothstepF(0.68f, 0.92f, (1.0f - wn.y) * 1.45f + (1.0f - clover_patch) * 0.30f) * 0.32f;
+        organic_turf = mixV(organic_turf, loam_hint, slope_earth);
+
+        float micro_val = mixF(0.82f, 1.18f, blade_clump * 0.42f + tuft_fine * 0.36f + micro_blade * 0.22f);
+        alb_y = organic_turf * mixF(1.0f, micro_val, 0.38f + 0.62f * lod_fade);
+
+        // Crisp procedural multi-scale grass-tuft & blade micro-normals directly from geometric wn
+        if (lod_fade > 0.02f) {
+            float m_dx = groundNoise((rx + 0.22f) * 1.38f + 6.4f, rz * 1.38f - 2.8f) - clump_a;
+            float m_dz = groundNoise(rx * 1.38f + 6.4f, (rz + 0.22f) * 1.38f - 2.8f) - clump_a;
+            float f_dx = groundNoise((world_pos.x + 0.09f) * 4.9f + world_pos.z * 1.45f - 3.2f, world_pos.z * 2.15f - (world_pos.x + 0.09f) * 1.45f + 7.5f) - blade_a;
+            float f_dz = groundNoise(world_pos.x * 4.9f + (world_pos.z + 0.09f) * 1.45f - 3.2f, (world_pos.z + 0.09f) * 2.15f - world_pos.x * 1.45f + 7.5f) - blade_a;
+            float ns_m = 0.42f * lod_fade;
+            float ns_f = 0.34f * lod_fade;
+            wn_y = (wn + ty * (-(m_dx * ns_m + f_dx * ns_f)) + by * (-(m_dz * ns_m + f_dz * ns_f))).unit();
+        }
+        float turf_h = sat(blade_clump * 0.48f + tuft_fine * 0.34f + micro_blade * 0.18f);
+        ormh_y = {mixF(0.83f, 1.0f, turf_h), mixF(0.76f, 0.91f, 1.0f - turf_h), 0.16f, turf_h};
+    } else {
+        // True 3-vertex stochastic hex-tiling for natural kits 1..5 (soil, scree, cobble, moss, sand)
+        V2 uv_y{world_pos.x * inv_tile, world_pos.z * inv_tile};
+        V tn_hex;
+        sampleNaturalHexStochastic(pack, layer, uv_y, ddx_xz, ddy_xz, lod_fade, alb_y, tn_hex, ormh_y);
+        wn_y = applyTangentNormal(wn, ty, by, tn_hex, cfg.normal_strength);
+    }
 
     float ny_thresh = clamp(cfg.triplanar_ny_threshold, 0.35f, 0.90f);
-    if (wn.y >= ny_thresh) {
+    if (wn.y >= ny_thresh || layer == 0) {
         out_alb = alb_y;
         out_wn = wn_y;
         out_ormh = ormh_y;
@@ -926,7 +1466,7 @@ inline void sampleNaturalLayer(
         V2 uv_x{world_pos.z * sx * inv_tile, world_pos.y * inv_tile};
         V alb_x, tn_x;
         V4 ormh_x;
-        samplePlanarLayer(pack, layer, uv_x, ddx_zy, ddy_zy, lod_fade, alb_x, tn_x, ormh_x);
+        sampleNaturalHexStochastic(pack, layer, uv_x, ddx_zy, ddy_zy, lod_fade, alb_x, tn_x, ormh_x);
         V tx = (V{0.0f, 0.0f, sx} - wn * (wn.z * sx)).unit();
         V bx = (V{0.0f, 1.0f, 0.0f} - wn * wn.y).unit();
         V wn_x = applyTangentNormal(wn, tx, bx, tn_x, cfg.normal_strength);
@@ -940,7 +1480,7 @@ inline void sampleNaturalLayer(
         V2 uv_z{world_pos.x * (-sz) * inv_tile, world_pos.y * inv_tile};
         V alb_z, tn_z;
         V4 ormh_z;
-        samplePlanarLayer(pack, layer, uv_z, ddx_xy, ddy_xy, lod_fade, alb_z, tn_z, ormh_z);
+        sampleNaturalHexStochastic(pack, layer, uv_z, ddx_xy, ddy_xy, lod_fade, alb_z, tn_z, ormh_z);
         V tz = (V{-sz, 0.0f, 0.0f} - wn * (-wn.x * sz)).unit();
         V bz = (V{0.0f, 1.0f, 0.0f} - wn * wn.y).unit();
         V wn_z = applyTangentNormal(wn, tz, bz, tn_z, cfg.normal_strength);
@@ -1130,6 +1670,7 @@ void evaluateInteriorArrayV1(
 void evaluateSurfaceArrayV2(
     const TexPack& pack,
     const Config& cfg,
+    const WaterRegionIndex& water_regions,
     V world_pos,
     V dp_dx, V dp_dy,
     V wn,
@@ -1161,6 +1702,9 @@ void evaluateSurfaceArrayV2(
     V2 ddx_road = drsd_dx * inv_tile;
     V2 ddy_road = drsd_dy * inv_tile;
 
+    // Guard against degenerate road_sd == (0,0) (e.g. terrain CUSTOM2 wetness misdecoded as ZONE_CARRIAGEWAY)
+    bool road_uv_valid = (road_sd.dot(road_sd) > 1e-6f) || (drsd_dx.len() + drsd_dy.len() > 1e-6f);
+
     bool use_world_plaza = cfg.plaza_use_world_center || (road_sd.dot(road_sd) <= 1e-6f);
     V2 plaza_rel = use_world_plaza ? V2{world_pos.x - cfg.plaza_center_xz.x, world_pos.z - cfg.plaza_center_xz.y} : road_sd;
     V2 plaza_dp_dx = use_world_plaza ? V2{dp_dx.x, dp_dx.z} : drsd_dx;
@@ -1172,6 +1716,10 @@ void evaluateSurfaceArrayV2(
     int max_layer = max(0, int(pack.layer_count) - 1);
     int pri_layer = clamp(pri_layer_in, 0, max_layer);
     int sec_layer = clamp(sec_layer_in, 0, max_layer);
+    if (pri_layer <= 5 && !road_uv_valid && isRoadAlignedZone(zone_id)) {
+        zone_id = ZONE_NATURAL;
+    }
+    bool use_road_aligned = isRoadAlignedZone(zone_id) && road_uv_valid && !(pri_layer <= 5 && !road_uv_valid);
     float raw_blend = sat(col4_lin.w * cfg.blend_strength);
     bool do_secondary = (raw_blend > 0.005f) && (sec_layer != pri_layer);
 
@@ -1180,7 +1728,7 @@ void evaluateSurfaceArrayV2(
 
     if (zone_id == ZONE_PLAZA) {
         samplePlazaLayer(pack, cfg, plaza_rel, plaza_dp_dx, plaza_dp_dy, wn, pri_layer, lod_fade, pri_alb, pri_wn, pri_ormh);
-    } else if (isRoadAlignedZone(zone_id)) {
+    } else if (use_road_aligned) {
         V pri_tn;
         samplePlanarLayer(pack, pri_layer, uv_road, ddx_road, ddy_road, lod_fade, pri_alb, pri_tn, pri_ormh);
         pri_wn = applyTangentNormal(wn, road_t, road_b, pri_tn, cfg.normal_strength);
@@ -1199,7 +1747,7 @@ void evaluateSurfaceArrayV2(
         V4 sec_ormh = pri_ormh;
         if (zone_id == ZONE_PLAZA) {
             samplePlazaLayer(pack, cfg, plaza_rel, plaza_dp_dx, plaza_dp_dy, wn, sec_layer, lod_fade, sec_alb, sec_wn, sec_ormh);
-        } else if (isRoadAlignedZone(zone_id)) {
+        } else if (use_road_aligned) {
             V sec_tn;
             samplePlanarLayer(pack, sec_layer, uv_road, ddx_road, ddy_road, lod_fade, sec_alb, sec_tn, sec_ormh);
             sec_wn = applyTangentNormal(wn, road_t, road_b, sec_tn, cfg.normal_strength);
@@ -1258,15 +1806,148 @@ void evaluateSurfaceArrayV2(
     float clearcoat_rough = 0.16f;
     V final_wn = comb_wn;
 
+    // Organic Multi-Zone Riverbank & Shoreline Stratification on Natural Terrain
+    // Transitions seamlessly: Meadow Top -> Upper Bank Loam/Moss Lip -> Lower Bank Pebble/Sand/Cobble Apron -> Capillary Wet Collar
+    if (zone_id == ZONE_NATURAL && pri_layer <= 5 && snow_w < 0.75f) {
+        float local_water_y = 0.0f, water_hdist = 1e9f;
+        bool near_water = water_regions.queryLocalWaterY(world_pos, 18.0f, local_water_y, water_hdist);
+        bool wet_hint = (!near_water && terrain_wetness > 0.14f);
+        if (near_water || wet_hint) {
+            float near_water_fade = near_water
+                ? (1.0f - smoothstepF(7.5f, 18.0f, water_hdist))
+                : smoothstepF(0.14f, 0.55f, terrain_wetness);
+            float h_above = near_water ? (world_pos.y - local_water_y) : mixF(2.1f, -0.15f, sat(terrain_wetness));
+            if (near_water_fade > 0.005f && h_above <= 5.2f && h_above >= -6.5f) {
+                float bank_n1 = groundFbm2(world_pos.x * 0.14f + 3.1f, world_pos.z * 0.14f - 5.7f);
+                float bank_n2 = groundNoise(world_pos.x * 0.56f - 8.3f, world_pos.z * 0.56f + 2.4f);
+                float bank_warp = (bank_n1 - 0.5f) * 1.05f + (bank_n2 - 0.5f) * 0.34f;
+                float h_org = h_above + bank_warp;
+
+                float slope_steep = 1.0f - smoothstepF(0.62f, 0.93f, wn.y);
+                float loam_band = max(
+                    (1.0f - smoothstepF(1.05f, 2.85f, h_org)),
+                    slope_steep * (1.0f - smoothstepF(1.55f, 3.40f, h_org)) * 0.92f
+                ) * near_water_fade;
+
+                float pebble_band = sat(max(
+                    1.0f - smoothstepF(0.28f, 1.50f, h_org),
+                    max(
+                        slope_steep * (1.0f - smoothstepF(0.65f, 1.95f, h_org)) * 0.78f,
+                        smoothstepF(0.42f, 0.86f, terrain_wetness) * 0.75f * (1.0f - smoothstepF(1.10f, 2.35f, h_org))
+                    )
+                )) * near_water_fade;
+
+                V ty_s = V{1.0f, 0.0f, 0.0f} - wn * wn.x;
+                ty_s = (ty_s.len2() > 1e-6f) ? ty_s.unit() : V{1.0f, 0.0f, 0.0f};
+                V by_s = V{0.0f, 0.0f, 1.0f} - wn * wn.z;
+                by_s = (by_s.len2() > 1e-6f) ? by_s.unit() : V{0.0f, 0.0f, 1.0f};
+
+                // Zone 2: Upper Bank Lip & Moderate Slope (Kit 1 soil + warm bank loam + mossy root edge)
+                if (loam_band > 0.008f) {
+                    V soil_alb, soil_wn;
+                    V4 soil_ormh;
+                    sampleNaturalLayer(pack, cfg, world_pos, wn, inv_tile, 1, lod_fade,
+                                       ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, soil_alb, soil_wn, soil_ormh);
+                    V warm_loam = srgbToLinearV({0.36f, 0.29f, 0.20f});
+                    V moss_root = srgbToLinearV({0.20f, 0.30f, 0.13f});
+                    float moss_lip = smoothstepF(0.85f, 2.10f, h_org) * smoothstepF(0.32f, 0.74f, bank_n1);
+                    V bank_earth = mixV(mixV(soil_alb, warm_loam, 0.36f), moss_root, moss_lip * 0.48f);
+                    bank_earth = bank_earth * (0.86f + 0.28f * bank_n2);
+                    albedo = mixV(albedo, bank_earth, loam_band * 0.82f);
+                    final_wn = mixV(final_wn, soil_wn, loam_band * 0.72f).unit();
+                    rough_out = mixF(rough_out, clamp(soil_ormh.y, 0.72f, 0.92f), loam_band * 0.75f);
+                    comb_ormh.x = mixF(comb_ormh.x, soil_ormh.x, loam_band * 0.65f);
+                }
+
+                // Zone 3: Lower Bank Pebble & Sand/Silt Apron + Submerged Riverbed (Kit 2 scree + Kit 5 sand + Kit 3 cobble + Voronoi pebbles)
+                float pebble_dome_out = 0.5f;
+                if (pebble_band > 0.008f) {
+                    V scree_alb, scree_wn;
+                    V4 scree_ormh;
+                    sampleNaturalLayer(pack, cfg, world_pos, wn, inv_tile, 2, lod_fade,
+                                       ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, scree_alb, scree_wn, scree_ormh);
+                    V sand_alb, sand_wn;
+                    V4 sand_ormh;
+                    sampleNaturalLayer(pack, cfg, world_pos, wn, inv_tile, 5, lod_fade,
+                                       ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, sand_alb, sand_wn, sand_ormh);
+                    V cob_alb, cob_wn;
+                    V4 cob_ormh;
+                    sampleNaturalLayer(pack, cfg, world_pos, wn, inv_tile, 3, lod_fade,
+                                       ddx_xz, ddy_xz, ddx_zy, ddy_zy, ddx_xy, ddy_xy, cob_alb, cob_wn, cob_ormh);
+
+                    // Procedural multi-scale Voronoi river pebbles & cobbles with crisp 3D relief even in full direct sunlight
+                    float fine_p_dome = 0.5f, fine_p_id = 0.5f;
+                    V2 fine_p_grad{0.0f, 0.0f};
+                    pebbleVoronoi(world_pos.x * 2.65f + 1.7f, world_pos.z * 2.65f - 2.9f, fine_p_dome, fine_p_id, fine_p_grad);
+
+                    float cob_p_dome = 0.5f, cob_p_id = 0.5f;
+                    V2 cob_p_grad{0.0f, 0.0f};
+                    pebbleVoronoi(world_pos.x * 1.10f - 4.3f, world_pos.z * 1.10f + 6.1f, cob_p_dome, cob_p_id, cob_p_grad);
+
+                    float cobble_mix = smoothstepF(0.26f, 0.76f, bank_n1) * (0.48f + 0.52f * (1.0f - smoothstepF(-0.4f, 1.1f, h_org)));
+                    float p_dome = mixF(fine_p_dome, cob_p_dome, cobble_mix * 0.62f);
+                    float p_id = mixF(fine_p_id, cob_p_id, cobble_mix * 0.62f);
+                    V2 p_grad = fine_p_grad * (1.0f - cobble_mix * 0.42f) + cob_p_grad * (cobble_mix * 0.72f);
+                    pebble_dome_out = p_dome;
+
+                    // Distinct natural river-stone mineral variety (dark river basalt, cool slate, warm granite, pale quartz)
+                    // + deep damp inter-stone silt/moss crevices so stones pop crisply on BOTH sunlit & shadowed banks!
+                    V peb_dark  = srgbToLinearV({0.17f, 0.19f, 0.21f});
+                    V peb_slate = srgbToLinearV({0.28f, 0.32f, 0.35f});
+                    V peb_warm  = srgbToLinearV({0.46f, 0.40f, 0.32f});
+                    V peb_pale  = srgbToLinearV({0.58f, 0.55f, 0.48f});
+                    V peb_col = (p_id < 0.32f)
+                        ? mixV(peb_dark, peb_slate, p_id / 0.32f)
+                        : ((p_id < 0.70f)
+                            ? mixV(peb_slate, peb_warm, (p_id - 0.32f) / 0.38f)
+                            : mixV(peb_warm, peb_pale, (p_id - 0.70f) / 0.30f));
+
+                    // Damp dark interstitial silt & moss crevices between individual river cobbles
+                    float shoal_sand = smoothstepF(0.88f, 0.98f, wn.y) * smoothstepF(0.35f, 0.78f, bank_n2);
+                    V base_gravel = mixV(mixV(scree_alb, cob_alb, cobble_mix * 0.56f), sand_alb * V{0.76f, 0.74f, 0.70f}, shoal_sand * 0.42f);
+                    V silt_crevice = srgbToLinearV({0.135f, 0.125f, 0.100f});
+                    V stone_face = mixV(base_gravel, peb_col, 0.76f) * (0.84f + 0.32f * p_dome);
+                    V pebble_albedo = mixV(silt_crevice, stone_face, smoothstepF(0.14f, 0.56f, p_dome));
+
+                    albedo = mixV(albedo, pebble_albedo, pebble_band * 0.94f);
+                    V base_peb_wn = mixV(scree_wn, sand_wn, shoal_sand * 0.35f).unit();
+                    float peb_n_gain = (0.44f + 0.22f * cobble_mix) * (0.28f + 0.72f * lod_fade);
+                    V peb_wn = (base_peb_wn + ty_s * (-p_grad.x * peb_n_gain) + by_s * (-p_grad.y * peb_n_gain)).unit();
+                    final_wn = mixV(final_wn, peb_wn, pebble_band * 0.90f).unit();
+                    rough_out = mixF(rough_out, mixF(0.86f, 0.58f, p_dome), pebble_band * 0.88f);
+                    comb_ormh.x = mixF(comb_ormh.x, mixF(0.56f, 1.0f, p_dome), pebble_band * 0.78f);
+                }
+
+                // Zone 4: Capillary Wet-Bank Collar (-0.25m .. +0.52m above waterline, organically perturbed,
+                // plus full wet darkening below waterline) — unmistakably crisp on BOTH sunlit & shadowed banks!
+                float cap_h = 0.50f + (bank_n2 - 0.5f) * 0.22f + (bank_n1 - 0.5f) * 0.12f;
+                float capillary_w = (h_above <= 0.04f)
+                    ? near_water_fade
+                    : (1.0f - smoothstepF(0.04f, max(0.16f, cap_h), h_above)) * near_water_fade;
+                float shore_wet = sat(capillary_w * (1.0f - snow_w * 0.90f));
+                if (shore_wet > 0.005f) {
+                    // Rich porous wet river-stone darkening (~46-54% darker) + wet capillary water-film sheen
+                    float wet_dark = mixF(1.0f, mixF(0.52f, 0.44f, 1.0f - pebble_dome_out), shore_wet);
+                    albedo = albedo * wet_dark;
+                    float wet_r = mixF(0.25f, 0.15f, pebble_dome_out);
+                    rough_out = mixF(rough_out, wet_r, shore_wet * 0.94f);
+                    specular = mixF(specular, 0.84f, shore_wet * 0.92f);
+                    clearcoat = max(clearcoat, shore_wet * 0.48f);
+                    clearcoat_rough = mixF(clearcoat_rough, 0.09f, shore_wet);
+                }
+            }
+        }
+    }
+
     if (eff_damp > 0.005f) {
         float crevice_w = sat(0.45f + (1.0f - comb_ormh.w) * 0.35f + (1.0f - comb_ormh.x) * 0.25f);
         float damp_darken = mixF(1.0f, 0.70f, eff_damp * crevice_w);
         albedo = albedo * mixF(damp_darken, 1.0f, metallic * 0.70f);
-        float damp_rough = clamp(mixF(dry_rough, min(wet_rough_target, 0.30f), eff_damp * 0.88f), 0.18f, 0.85f);
-        rough_out = mixF(damp_rough, dry_rough, metallic * 0.65f);
+        float damp_rough = clamp(mixF(rough_out, min(wet_rough_target, 0.30f), eff_damp * 0.88f), 0.18f, 0.85f);
+        rough_out = mixF(damp_rough, rough_out, metallic * 0.65f);
         specular = mixF(specular, max(specular, 0.78f), eff_damp * 0.72f * (1.0f - metallic * 0.5f));
-        clearcoat = smoothstepF(0.45f, 0.92f, eff_damp) * 0.42f * (1.0f - metallic * 0.65f);
-        clearcoat_rough = mixF(0.22f, 0.08f, eff_damp);
+        clearcoat = max(clearcoat, smoothstepF(0.45f, 0.92f, eff_damp) * 0.42f * (1.0f - metallic * 0.65f));
+        clearcoat_rough = mixF(clearcoat_rough, 0.08f, eff_damp * 0.5f);
     }
 
     if (puddle_mask > 0.005f) {
@@ -1882,6 +2563,7 @@ void rasterProjectedBand(
     int band_y0,
     int band_y1,
     vector<VisPixel>& vis,
+    vector<VisPixel>& water_vis,
     vector<uint8_t>& band_used
 ) {
     const uint32_t count = uint32_t(chunk_tris.size());
@@ -1894,6 +2576,8 @@ void rasterProjectedBand(
         const V* a = dt.a;
         float inv_det = dt.inv_det;
         bool is_horizon = (dt.tri.category == 3);
+        bool is_water = (dt.tri.category == 1);
+        vector<VisPixel>& target_vis = is_water ? water_vis : vis;
         V p0{dt.tri.v[0].p[0], dt.tri.v[0].p[1], dt.tri.v[0].p[2]};
         V p1{dt.tri.v[1].p[0], dt.tri.v[1].p[1], dt.tri.v[1].p[2]};
         V p2{dt.tri.v[2].p[0], dt.tri.v[2].p[1], dt.tri.v[2].p[2]};
@@ -1912,7 +2596,7 @@ void rasterProjectedBand(
                 float inv_z = t * a[0].z + b * a[1].z + c * a[2].z;
                 if (inv_z <= 1e-9f) continue;
                 float depth = 1.0f / inv_z;
-                VisPixel& vp = vis[row + x];
+                VisPixel& vp = target_vis[row + x];
                 if (depth >= min(cfg.farZ, vp.z)) continue;
                 if (is_horizon) {
                     float wt = t * a[0].z * depth, wb = b * a[1].z * depth, wc = c * a[2].z * depth;
@@ -2565,6 +3249,9 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
 
     size_t num_pix = size_t(cfg.W) * size_t(cfg.H);
     vector<VisPixel> vis(num_pix);
+    vector<VisPixel> water_vis(num_pix);
+    WaterRegionIndex water_regions;
+    bool any_water_in_scene = false;
     vector<DrawTri> draw_tris;
     draw_tris.reserve(65536);
 
@@ -2593,7 +3280,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     ShadowCascade& map = cascades[ci];
                     for (size_t i = 0; i < nread; i++) {
                         const V5Triangle& t = io_buf[i];
-                        if (t.category != 8 && (t.mat_flags & FLAG_CAST_SHADOW)) {
+                        if (t.category != 8 && t.category != 1 && (t.mat_flags & FLAG_CAST_SHADOW)) {
                             rasterShadowTri(t, map);
                         }
                     }
@@ -2606,7 +3293,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                     SpotShadowMap& sm = spot_maps[si];
                     for (size_t i = 0; i < nread; i++) {
                         const V5Triangle& t = io_buf[i];
-                        if (t.category != 8 && (t.mat_flags & FLAG_CAST_SHADOW)) {
+                        if (t.category != 8 && t.category != 1 && (t.mat_flags & FLAG_CAST_SHADOW)) {
                             sm.rasterTri(t);
                         }
                     }
@@ -2614,8 +3301,15 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             }
         }
         chunk_tris.clear();
+        bool chunk_has_water = false;
         for (size_t i = 0; i < nread; i++) {
-            clipAndProjectV5Triangle(cfg, io_buf[i], chunk_tris);
+            const V5Triangle& t = io_buf[i];
+            if (t.category == 1) {
+                water_regions.addTriangle(t);
+                chunk_has_water = true;
+                any_water_in_scene = true;
+            }
+            clipAndProjectV5Triangle(cfg, t, chunk_tris);
         }
         for (auto& th : shadow_workers) th.join();
 
@@ -2627,7 +3321,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             band_used[b].assign(ct_n, 0);
         }
         if (vis_bands == 1) {
-            rasterProjectedBand(cfg, chunk_tris, 0, cfg.H, vis, band_used[0]);
+            rasterProjectedBand(cfg, chunk_tris, 0, cfg.H, vis, water_vis, band_used[0]);
         } else {
             vector<thread> vis_workers;
             vis_workers.reserve(vis_bands);
@@ -2635,13 +3329,13 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                 int y0 = (cfg.H * b) / vis_bands;
                 int y1 = (cfg.H * (b + 1)) / vis_bands;
                 vis_workers.emplace_back([&, b, y0, y1]() {
-                    rasterProjectedBand(cfg, chunk_tris, y0, y1, vis, band_used[b]);
+                    rasterProjectedBand(cfg, chunk_tris, y0, y1, vis, water_vis, band_used[b]);
                 });
             }
             for (auto& th : vis_workers) th.join();
         }
 
-        // 3. Compact only visible triangles into draw_tris and remap tagged vis pixels.
+        // 3. Compact only visible triangles into draw_tris and remap tagged vis & water_vis pixels.
         chunk_remap.assign(ct_n, 0xFFFFFFFFu);
         bool any_visible = false;
         for (size_t i = 0; i < ct_n; i++) {
@@ -2663,6 +3357,12 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
                         uint32_t idx = vis[row + x].draw_idx;
                         if (idx != 0xFFFFFFFFu && (idx & 0x80000000u)) {
                             vis[row + x].draw_idx = chunk_remap[idx & 0x7FFFFFFFu];
+                        }
+                        if (chunk_has_water) {
+                            uint32_t widx = water_vis[row + x].draw_idx;
+                            if (widx != 0xFFFFFFFFu && (widx & 0x80000000u)) {
+                                water_vis[row + x].draw_idx = chunk_remap[widx & 0x7FFFFFFFu];
+                            }
                         }
                     }
                 }
@@ -2697,479 +3397,739 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
     const float depth_ref_near = max(cfg.nearZ, 0.05f);
     const float inv_log_far = 1.0f / logf(1.0f + cfg.farZ / depth_ref_near);
 
+    struct OpaqueHitResult {
+        V hdr{0.0f, 0.0f, 0.0f};
+        SurfaceEval surf;
+        V world_pos{0.0f, 0.0f, 0.0f};
+        V wn{0.0f, 1.0f, 0.0f};
+        uint32_t category = 0;
+        uint32_t owner_num_id = 0;
+        float z = 1e9f;
+    };
+
+    auto shadeOpaqueHit = [&](int x, int y, const VisPixel& vp, V ray_dir, bool compute_beauty) -> OpaqueHitResult {
+        OpaqueHitResult res;
+        const DrawTri& dt = draw_tris[vp.draw_idx];
+        const V5Triangle& tri = dt.tri;
+        const V5Vertex& v0 = tri.v[0];
+        const V5Vertex& v1 = tri.v[1];
+        const V5Vertex& v2 = tri.v[2];
+
+        // Perspective-correct interpolation weights & exact analytic screen-space derivatives
+        float b = vp.b, c = vp.c, t = 1.0f - b - c;
+        float w0 = dt.a[0].z, w1 = dt.a[1].z, w2 = dt.a[2].z;
+        float z = vp.z;
+        float pt = t * w0 * z, pb = b * w1 * z, pc = c * w2 * z;
+
+        float db_dx = dt.my * dt.inv_det, db_dy = -dt.mx * dt.inv_det;
+        float dc_dx = -dt.ly * dt.inv_det, dc_dy = dt.lx * dt.inv_det;
+        float dt_dx = -db_dx - dc_dx, dt_dy = -db_dy - dc_dy;
+        float dD_dx = dt_dx * w0 + db_dx * w1 + dc_dx * w2;
+        float dD_dy = dt_dy * w0 + db_dy * w1 + dc_dy * w2;
+
+        auto interp1 = [&](float f0, float f1, float f2) -> float {
+            return f0 * pt + f1 * pb + f2 * pc;
+        };
+        auto interpDeriv1 = [&](float f0, float f1, float f2, float& val, float& dx_out, float& dy_out) {
+            val = f0 * pt + f1 * pb + f2 * pc;
+            float dNx = dt_dx * (f0 * w0) + db_dx * (f1 * w1) + dc_dx * (f2 * w2);
+            float dNy = dt_dy * (f0 * w0) + db_dy * (f1 * w1) + dc_dy * (f2 * w2);
+            dx_out = z * (dNx - val * dD_dx);
+            dy_out = z * (dNy - val * dD_dy);
+        };
+
+        V world_pos, dp_dx, dp_dy;
+        interpDeriv1(v0.p[0], v1.p[0], v2.p[0], world_pos.x, dp_dx.x, dp_dy.x);
+        interpDeriv1(v0.p[1], v1.p[1], v2.p[1], world_pos.y, dp_dx.y, dp_dy.y);
+        interpDeriv1(v0.p[2], v1.p[2], v2.p[2], world_pos.z, dp_dx.z, dp_dy.z);
+
+        V wn = V{
+            interp1(v0.n[0], v1.n[0], v2.n[0]),
+            interp1(v0.n[1], v1.n[1], v2.n[1]),
+            interp1(v0.n[2], v1.n[2], v2.n[2]),
+        }.unit();
+
+        V4 col4{
+            interp1(v0.col4[0], v1.col4[0], v2.col4[0]),
+            interp1(v0.col4[1], v1.col4[1], v2.col4[1]),
+            interp1(v0.col4[2], v1.col4[2], v2.col4[2]),
+            interp1(v0.col4[3], v1.col4[3], v2.col4[3]),
+        };
+        V4 c0{
+            interp1(v0.c0[0], v1.c0[0], v2.c0[0]),
+            interp1(v0.c0[1], v1.c0[1], v2.c0[1]),
+            interp1(v0.c0[2], v1.c0[2], v2.c0[2]),
+            interp1(v0.c0[3], v1.c0[3], v2.c0[3]),
+        };
+        V4 c1{
+            interp1(v0.c1[0], v1.c1[0], v2.c1[0]),
+            interp1(v0.c1[1], v1.c1[1], v2.c1[1]),
+            interp1(v0.c1[2], v1.c1[2], v2.c1[2]),
+            interp1(v0.c1[3], v1.c1[3], v2.c1[3]),
+        };
+
+        float cam_dist = (world_pos - cfg.eye).len();
+        SurfaceEval& surf = res.surf;
+        surf.emission = tri.emission;
+
+        if ((tri.mat_flags & FLAG_INTERIOR_ARRAY_V1) && has_interior_pack) {
+            V2 uv_m, duv_dx, duv_dy;
+            interpDeriv1(v0.uv[0], v1.uv[0], v2.uv[0], uv_m.x, duv_dx.x, duv_dy.x);
+            interpDeriv1(v0.uv[1], v1.uv[1], v2.uv[1], uv_m.y, duv_dx.y, duv_dy.y);
+            int layer_i = (tri.flat_kit_pri >= 0) ? tri.flat_kit_pri : int(floorf(interp1(v0.uv2[0], v1.uv2[0], v2.uv2[0]) + 0.5f));
+            int role_i = (tri.flat_zone_id >= 0) ? tri.flat_zone_id : int(floorf(interp1(v0.uv2[1], v1.uv2[1], v2.uv2[1]) + 0.5f));
+            float tile_m_i = (tri.flat_grade_id >= 50 && tri.flat_grade_id <= 1600) ? (float(tri.flat_grade_id) * 0.01f) : 4.0f;
+            evaluateInteriorArrayV1(
+                interior_pack, cfg, dp_dx, dp_dy, wn,
+                uv_m, duv_dx, duv_dy, layer_i, role_i, tile_m_i,
+                col4, tri.emission, surf
+            );
+        } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V2) {
+            V2 road_sd, drsd_dx, drsd_dy;
+            interpDeriv1(v0.c2[0], v1.c2[0], v2.c2[0], road_sd.x, drsd_dx.x, drsd_dy.x);
+            interpDeriv1(v0.c2[1], v1.c2[1], v2.c2[1], road_sd.y, drsd_dx.y, drsd_dy.y);
+            float c2z = interp1(v0.c2[2], v1.c2[2], v2.c2[2]);
+            int zone_id = (tri.flat_zone_id >= 0) ? tri.flat_zone_id : int(floorf(c2z + 0.5f));
+            int grade_id = tri.flat_grade_id;
+            int pri_k = (tri.flat_kit_pri >= 0) ? tri.flat_kit_pri : int(floorf(interp1(v0.uv2[0], v1.uv2[0], v2.uv2[0]) + 0.5f));
+            int sec_k = (tri.flat_kit_sec >= 0) ? tri.flat_kit_sec : int(floorf(interp1(v0.uv2[1], v1.uv2[1], v2.uv2[1]) + 0.5f));
+            bool road_uv_valid = (road_sd.dot(road_sd) > 1e-6f) || (drsd_dx.len() + drsd_dy.len() > 1e-6f);
+            float terrain_wet = sat(c0.y);
+            if (!road_uv_valid && tri.flat_zone_id <= 1 && pri_k <= 5) {
+                zone_id = ZONE_NATURAL;
+                if (c2z > 0.001f && c2z <= 1.0f) {
+                    terrain_wet = max(terrain_wet, sat(c2z));
+                }
+            }
+            evaluateSurfaceArrayV2(
+                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                road_sd, drsd_dx, drsd_dy, zone_id, grade_id, pri_k, sec_k,
+                col4, terrain_wet, surf
+            );
+        } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_TERRAIN) {
+            int pri_k = 0, sec_k = 0;
+            float blend_w = 0.0f;
+            mapTerrainV1Kits(c0, c1, world_pos.y, pri_k, sec_k, blend_w);
+            int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
+            bool in_greyharbor_bounds = (world_pos.x >= -760.0f && world_pos.x <= 760.0f
+                && world_pos.z >= -1480.0f && world_pos.z <= 140.0f);
+            bool steep_retaining_wall = (wn.y < 0.56f)
+                && (pri_k == 7 || (in_greyharbor_bounds && pri_k == 3 && (lith_id == 0 || lith_id == 7)));
+            if (steep_retaining_wall) {
+                pri_k = 6;
+                sec_k = 12;
+                blend_w = 0.30f;
+            }
+            V4 v1_col{1.0f, 1.0f, 1.0f, blend_w};
+            evaluateSurfaceArrayV2(
+                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
+                ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf
+            );
+            if (steep_retaining_wall) {
+                float h_coord = (fabsf(wn.z) >= fabsf(wn.x)) ? world_pos.x : world_pos.z;
+                float bay_u = (h_coord / 6.0f) - floorf(h_coord / 6.0f);
+                float tier_v = (world_pos.y / 5.2f) - floorf(world_pos.y / 5.2f);
+                float pilaster = 1.0f - smoothstepF(0.08f, 0.14f, min(bay_u, 1.0f - bay_u));
+                float cornice = 1.0f - smoothstepF(0.07f, 0.13f, min(tier_v, 1.0f - tier_v));
+                float bay_dx = (bay_u - 0.5f) * 2.0f;
+                float in_arch_rec = (1.0f - smoothstepF(0.58f, 0.68f, fabsf(bay_dx)))
+                    * smoothstepF(0.14f, 0.22f, tier_v)
+                    * (1.0f - smoothstepF(0.76f, 0.84f, tier_v + 0.18f * bay_dx * bay_dx));
+                float trim_mask = max(pilaster, cornice);
+                V dressed_limestone = srgbToLinearV({0.79f, 0.74f, 0.64f});
+                V warm_trim = srgbToLinearV({0.88f, 0.83f, 0.73f});
+                V arch_recess = srgbToLinearV({0.58f, 0.54f, 0.47f});
+                V base_stone = mixV(surf.albedo * V{1.32f, 1.25f, 1.12f}, dressed_limestone, 0.48f);
+                base_stone = mixV(base_stone, arch_recess, in_arch_rec * 0.42f * (1.0f - trim_mask));
+                base_stone = mixV(base_stone, warm_trim, trim_mask * 0.52f);
+                surf.albedo = {clamp(base_stone.x, 0.0f, 0.96f), clamp(base_stone.y, 0.0f, 0.96f), clamp(base_stone.z, 0.0f, 0.96f)};
+                surf.ao = clamp(surf.ao * mixF(1.0f, 0.80f, in_arch_rec * (1.0f - trim_mask)), 0.35f, 1.0f);
+                V tang_h = (fabsf(wn.z) >= fabsf(wn.x)) ? V{1.0f, 0.0f, 0.0f} : V{0.0f, 0.0f, 1.0f};
+                float pil_slope = (bay_u < 0.14f ? 1.0f : (bay_u > 0.86f ? -1.0f : 0.0f)) * pilaster * 0.22f;
+                float cor_slope = (tier_v < 0.13f ? -1.0f : (tier_v > 0.87f ? 1.0f : 0.0f)) * cornice * 0.28f;
+                surf.world_normal = (surf.world_normal + tang_h * pil_slope + V{0.0f, cor_slope, 0.0f}).unit();
+                surf.kit_id = 6;
+            } else {
+                if (col4.x + col4.y + col4.z > 0.01f) {
+                    surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.22f);
+                }
+                float patch_a = distantField(world_pos.x / 34.0f + 5.1f, world_pos.z / 34.0f - 8.3f);
+                float patch_b = distantField(world_pos.x / 11.5f - 13.7f, world_pos.z / 11.5f + 4.9f);
+                float patch_m = 0.62f * patch_a + 0.38f * patch_b;
+                float is_veg_kit = (pri_k == 0 || pri_k == 4) ? 1.0f : ((sec_k == 0 || sec_k == 4) ? blend_w * 0.65f : 0.0f);
+                bool gentle_turf_bank = (is_veg_kit > 0.05f) && (wn.y >= 0.55f || (wn.y >= -0.05f && c0.z < 0.36f));
+                if (gentle_turf_bank) {
+                    V lush_em{0.78f, 1.18f, 0.72f};
+                    V warm_sun{1.16f, 1.14f, 0.78f};
+                    V moss_pine_duff{0.095f, 0.148f, 0.048f};
+                    V humus_warm{0.138f, 0.114f, 0.064f};
+                    V veg_mul = mixV(lush_em, warm_sun, smoothstepF(0.28f, 0.78f, patch_m));
+                    V base_veg = surf.albedo * veg_mul;
+                    if (pri_k == 4) {
+                        V duff_col = mixV(humus_warm, moss_pine_duff, smoothstepF(0.20f, 0.72f, patch_m));
+                        base_veg = mixV(base_veg, duff_col * (0.86f + 0.28f * patch_b), 0.58f);
+                    }
+                    if (wn.y < 0.55f) {
+                        V bank_moss = mixV(V{0.088f, 0.132f, 0.044f}, V{0.132f, 0.105f, 0.062f}, 0.42f + 0.35f * (1.0f - patch_m));
+                        base_veg = mixV(base_veg, bank_moss * (0.88f + 0.24f * patch_b), 0.55f);
+                    }
+                    surf.albedo = satV(mixV(surf.albedo, base_veg, is_veg_kit * 0.80f));
+                } else if ((pri_k == 2 || pri_k == 3) && lith_id != 1) {
+                    float bed_m = distantField(world_pos.x / 18.0f + world_pos.y * 0.16f, world_pos.z / 18.0f);
+                    V rock_mul = mixV(V{0.88f, 0.90f, 0.95f}, V{1.14f, 1.10f, 1.02f}, bed_m);
+                    surf.albedo = satV(surf.albedo * rock_mul);
+                    if (wn.y >= 0.75f && world_pos.y < 155.0f && c0.z < 0.65f) {
+                        float moss_shelf = smoothstepF(0.45f, 0.82f, patch_m) * (1.0f - smoothstepF(110.0f, 155.0f, world_pos.y));
+                        surf.albedo = mixV(surf.albedo, V{0.095f, 0.145f, 0.052f}, moss_shelf * 0.42f);
+                    }
+                }
+            }
+        } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_CAPITAL) {
+            V2 tag_uv{interp1(v0.uv[0], v1.uv[0], v2.uv[0]), interp1(v0.uv[1], v1.uv[1], v2.uv[1])};
+            int mat_id = int(floorf(tag_uv.x + 0.5f));
+            float role = sat(tag_uv.y);
+            int cap_kit = mapCapitalV1Kit(mat_id, role);
+            bool is_vertical_masonry = (wn.y < 0.55f);
+            if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
+                cap_kit = (mat_id == 9 || role >= 0.45f) ? 12 : 6;
+            }
+            int cap_zone = (mat_id == 6 && wn.y >= 0.55f) ? ZONE_PLAZA : ZONE_NATURAL;
+            V4 v1_col{1.0f, 1.0f, 1.0f, 0.0f};
+            if (is_vertical_masonry || mat_id == 7 || mat_id == 4) {
+                float vsum = col4.x + col4.y + col4.z;
+                if (vsum > 0.01f) {
+                    float inv_ref = (mat_id == 7 || mat_id == 4) ? 2.5f : 3.25f;
+                    v1_col = V4{
+                        clamp(col4.x * inv_ref, 0.62f, 1.65f),
+                        clamp(col4.y * inv_ref, 0.60f, 1.62f),
+                        clamp(col4.z * inv_ref, 0.55f, 1.56f),
+                        0.0f,
+                    };
+                }
+            }
+            evaluateSurfaceArrayV2(
+                pack, cfg, water_regions, world_pos, dp_dx, dp_dy, wn, cam_dist,
+                V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
+                cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf
+            );
+            if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
+                V warm_mul = (mat_id == 9 || role >= 0.45f) ? V{1.24f, 1.20f, 1.12f} : V{1.18f, 1.14f, 1.06f};
+                surf.albedo = {
+                    clamp(surf.albedo.x * warm_mul.x, 0.0f, 0.96f),
+                    clamp(surf.albedo.y * warm_mul.y, 0.0f, 0.96f),
+                    clamp(surf.albedo.z * warm_mul.z, 0.0f, 0.96f),
+                };
+            }
+        } else if (tri.category == 3) {
+            float sem_sum = c0.x + c0.y + c0.z + c0.w + c1.x + c1.y + c1.z + c1.w;
+            if (sem_sum < 0.005f) {
+                float sunward = max(wn.dot(cfg.sun_dir), 0.0f);
+                float crown = sat(0.26f + 0.74f * sat(wn.y));
+                V needles{sat(col4.x), sat(col4.y), sat(col4.z)};
+                if (needles.x + needles.y + needles.z < 0.005f) {
+                    needles = srgbToLinearV({0.14f, 0.32f, 0.14f});
+                }
+                V warm_scale = mixV(V{0.64f, 0.76f, 0.71f}, V{1.24f, 1.12f, 0.93f}, crown * (0.79f + 0.21f * sunward));
+                surf.albedo = satV(needles * warm_scale);
+                surf.world_normal = wn;
+                surf.roughness = 0.95f;
+                surf.metallic = 0.0f;
+                surf.specular = 0.24f;
+                surf.ao = mixF(0.56f, 1.0f, crown);
+                surf.ao_light_affect = 0.22f;
+                surf.kit_id = -1;
+            } else {
+                evaluateDistantHorizonPbr(cfg, world_pos, dp_dx, dp_dy, wn, col4, c0, c1, surf);
+            }
+        } else {
+            if ((tri.mat_flags & FLAG_DOUBLE_SIDED) || wn.dot(ray_dir) > 0.0f) {
+                if (wn.dot(ray_dir) > 0.0f) wn = wn * (-1.0f);
+            }
+            surf.albedo = {sat(col4.x), sat(col4.y), sat(col4.z)};
+            surf.world_normal = wn;
+            surf.roughness = clamp(tri.base_roughness, 0.05f, 0.96f);
+            surf.metallic = sat(tri.base_metallic);
+            surf.specular = 0.48f;
+            surf.ao = clamp(tri.base_ao, 0.2f, 1.0f);
+            surf.ao_light_affect = 0.20f;
+            surf.kit_id = -1;
+            // Capillary waterline darkening on bridge piers / masonry footings touching water
+            if ((tri.category == 0 || tri.category == 7) && !water_regions.empty()) {
+                float p_wy = 0.0f, p_hd = 1e9f;
+                if (water_regions.queryLocalWaterY(world_pos, 3.2f, p_wy, p_hd)) {
+                    float h_pier = world_pos.y - p_wy;
+                    if (h_pier <= 0.52f && h_pier >= -5.0f) {
+                        float pn = groundNoise(world_pos.x * 1.8f + 2.1f, world_pos.z * 1.8f - 3.7f);
+                        float cap_lim = 0.40f + (pn - 0.5f) * 0.14f;
+                        float p_wet = (h_pier <= 0.02f) ? 1.0f : (1.0f - smoothstepF(0.02f, max(0.14f, cap_lim), h_pier));
+                        p_wet *= (1.0f - smoothstepF(1.6f, 3.2f, p_hd));
+                        if (p_wet > 0.005f) {
+                            surf.albedo = surf.albedo * mixF(1.0f, 0.58f, p_wet * (1.0f - surf.metallic * 0.65f));
+                            surf.roughness = mixF(surf.roughness, 0.26f, p_wet * 0.85f);
+                            surf.specular = mixF(surf.specular, 0.76f, p_wet * 0.80f);
+                            surf.clearcoat = max(surf.clearcoat, p_wet * 0.34f);
+                            surf.clearcoat_rough = 0.14f;
+                        }
+                    }
+                }
+            }
+        }
+
+        res.world_pos = world_pos;
+        res.wn = wn;
+        res.category = tri.category;
+        res.owner_num_id = tri.owner_num_id;
+        res.z = z;
+
+        if (!compute_beauty) return res;
+
+        V N = surf.world_normal;
+        V geom_n = wn;
+        V Vdir = ray_dir * (-1.0f);
+        if (geom_n.dot(Vdir) < 0.0f) {
+            if (tri.mat_flags & FLAG_DOUBLE_SIDED) {
+                geom_n = geom_n * (-1.0f);
+                if (N.dot(Vdir) < 0.0f) N = N * (-1.0f);
+            } else {
+                // Single-sided grazing terrain/surface: keep front-facing hemisphere instead of flipping upside down into earth
+                geom_n = (geom_n + Vdir * (0.04f - geom_n.dot(Vdir))).unit();
+            }
+        }
+        if (N.dot(Vdir) < 0.02f) {
+            N = (N + Vdir * (0.04f - N.dot(Vdir))).unit();
+        }
+
+        float ndotl_sun = sat(N.dot(cfg.sun_dir));
+        float geom_ndotl = sat(geom_n.dot(cfg.sun_dir));
+        float shadow_vis = 1.0f;
+        if (cfg.sun_shadow_enabled && tri.category != 6 && ndotl_sun > 0.001f) {
+            for (const auto& map : cascades) {
+                float f = map.visibility(world_pos, geom_n, geom_ndotl);
+                if (f >= 0.0f) { shadow_vis = f; break; }
+            }
+        }
+
+        float ss_ao = computeScreenContactAo(cfg, vis, x, y, z);
+        float combined_ao = clamp(surf.ao * ss_ao, 0.22f, 1.0f);
+        float direct_ao = mixF(1.0f, combined_ao, surf.ao_light_affect);
+
+        V sun_rad = cfg.sun_color_lin * (cfg.sun_energy * kPi * 0.72f * shadow_vis * direct_ao);
+        V direct_col = evalGgxDirect(
+            N, Vdir, cfg.sun_dir, sun_rad,
+            surf.albedo, surf.roughness, surf.metallic, surf.specular,
+            surf.clearcoat, surf.clearcoat_rough
+        );
+
+        for (size_t li = 0; li < cfg.lights.size(); li++) {
+            const auto& l = cfg.lights[li];
+            V to_l = l.pos - world_pos;
+            float d2 = to_l.len2();
+            if (d2 >= l.range * l.range) continue;
+            float d = sqrtf(max(1e-5f, d2));
+            V Ldir = to_l * (1.0f / d);
+            float dist_att = powf(sat(1.0f - d / max(l.range, 1e-4f)), max(0.25f, l.attenuation));
+            float inv_sq = 1.0f / (1.0f + 0.11f * d2);
+            float spot_att = 1.0f;
+            float spot_vis = 1.0f;
+            if (l.type == 1) {
+                float cos_a = (Ldir * (-1.0f)).dot(l.dir);
+                if (cos_a <= l.spot_cos_outer) continue;
+                float cos_inner = mixF(1.0f, l.spot_cos_outer, 0.65f);
+                spot_att = powf(sat((cos_a - l.spot_cos_outer) / max(1e-4f, cos_inner - l.spot_cos_outer)), max(0.25f, l.spot_attenuation));
+                for (const auto& sm : spot_maps) {
+                    if (sm.light_index == int(li)) {
+                        spot_vis = sm.visibility(world_pos, geom_n, 0.09f);
+                        break;
+                    }
+                }
+                if (spot_vis <= 0.001f) continue;
+            }
+            float sign_e = l.negative ? -1.0f : 1.0f;
+            V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * spot_vis * kPi * 1.15f * direct_ao);
+            V contrib = evalGgxDirect(
+                N, Vdir, Ldir, l_rad,
+                surf.albedo, surf.roughness, surf.metallic, surf.specular,
+                surf.clearcoat, surf.clearcoat_rough
+            );
+            direct_col = direct_col + contrib;
+            if ((cfg.is_night || has_interior_pack) && sign_e > 0.0f) {
+                float bounce_k = (l.type == 1) ? (0.045f * spot_vis) : 0.055f;
+                V bounce = l_rad * surf.albedo * (bounce_k * kInvPi * combined_ao);
+                direct_col = direct_col + bounce;
+            }
+        }
+
+        float hemi_t = sat(N.y * 0.5f + 0.5f);
+        V sky_irr = mixV(cfg.ground_horizon_lin, mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.55f), hemi_t);
+        V env_diff_light = mixV(cfg.ambient_color_lin, sky_irr, cfg.ambient_sky_contrib) * (cfg.ambient_energy * 0.95f);
+        V Rdir = Vdir * (-1.0f) + N * (2.0f * N.dot(Vdir));
+        V refl_sharp = sampleSkyDomeLinear(cfg, Rdir);
+        V refl_env = mixV(refl_sharp, env_diff_light, surf.roughness * surf.roughness);
+
+        float ndotv = sat(N.dot(Vdir));
+        float dielec_f0 = 0.08f * surf.specular;
+        V F0 = mixV(V{dielec_f0, dielec_f0, dielec_f0}, surf.albedo, surf.metallic);
+        V F_max{max(1.0f - surf.roughness, F0.x), max(1.0f - surf.roughness, F0.y), max(1.0f - surf.roughness, F0.z)};
+        V F_env = F0 + (F_max - F0) * powf(1.0f - ndotv, 5.0f);
+
+        V amb_diff = (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * env_diff_light * combined_ao;
+        V amb_spec = F_env * refl_env * (0.45f + 0.55f * combined_ao) * (1.0f - 0.55f * surf.roughness);
+        if (surf.clearcoat > 0.005f) {
+            float f_cc = (0.04f + 0.96f * powf(1.0f - ndotv, 5.0f)) * surf.clearcoat;
+            amb_spec = amb_spec + refl_sharp * (f_cc * (1.0f - surf.clearcoat_rough));
+        }
+
+        V hdr = direct_col + amb_diff + amb_spec + surf.albedo * surf.emission;
+
+        if (!spot_maps.empty()) {
+            float ray_len = min((world_pos - cfg.eye).len(), 14.0f);
+            if (ray_len > 0.45f) {
+                constexpr int kVolSteps = 14;
+                float dt_step = ray_len / float(kVolSteps);
+                float jitter = fmodf(float(x * 73 + y * 151), 19.0f) / 19.0f;
+                V vol_acc{0.0f, 0.0f, 0.0f};
+                for (int s = 0; s < kVolSteps; s++) {
+                    float t_s = (float(s) + jitter) * dt_step;
+                    V sp = cfg.eye + ray_dir * t_s;
+                    for (const auto& sm : spot_maps) {
+                        const auto& l = cfg.lights[sm.light_index];
+                        V from_l = sp - l.pos;
+                        float d2 = from_l.len2();
+                        if (d2 < 0.16f || d2 >= l.range * l.range) continue;
+                        float d = sqrtf(d2);
+                        float cos_a = from_l.dot(l.dir) / d;
+                        if (cos_a <= l.spot_cos_outer) continue;
+                        float cone = sat((cos_a - l.spot_cos_outer) / max(1e-4f, 1.0f - l.spot_cos_outer));
+                        if (sm.visibilityPoint(sp) <= 0.5f) continue;
+                        float dist_f = sat(1.0f - d / max(l.range, 1.0f));
+                        float phase = 0.30f + 0.70f * powf(sat(ray_dir.dot(l.dir) * 0.5f + 0.5f), 2.2f);
+                        vol_acc = vol_acc + l.color * (l.energy * powf(cone, 1.85f) * dist_f * phase * dt_step * 0.0052f);
+                    }
+                }
+                hdr = hdr + vol_acc;
+            }
+        }
+
+        res.hdr = hdr;
+        return res;
+    };
+
+    auto writePixelOutputs = [&](size_t p3, const SurfaceEval& surf, uint32_t owner_num_id, float z, V hdr_for_beauty, V world_pos, V ray_dir) {
+        if (cfg.aov_mask & AOV_ALBEDO) {
+            V srgb_a = linearToSrgbV(surf.albedo);
+            out_albedo[p3]     = floatToByte(srgb_a.x);
+            out_albedo[p3 + 1] = floatToByte(srgb_a.y);
+            out_albedo[p3 + 2] = floatToByte(srgb_a.z);
+        }
+        if (cfg.aov_mask & AOV_NORMAL) {
+            V n_enc = surf.world_normal * 0.5f + V{0.5f, 0.5f, 0.5f};
+            out_normal[p3]     = floatToByte(n_enc.x);
+            out_normal[p3 + 1] = floatToByte(n_enc.y);
+            out_normal[p3 + 2] = floatToByte(n_enc.z);
+        }
+        if (cfg.aov_mask & AOV_ROUGHNESS) {
+            uint8_t rb = floatToByte(surf.roughness);
+            out_rough[p3] = rb;
+            out_rough[p3 + 1] = rb;
+            out_rough[p3 + 2] = rb;
+        }
+        if (cfg.aov_mask & AOV_KIT_ID) {
+            if (surf.kit_id >= 0 && surf.kit_id < 24) {
+                out_kit[p3]     = kKitPalette[surf.kit_id][0];
+                out_kit[p3 + 1] = kKitPalette[surf.kit_id][1];
+                out_kit[p3 + 2] = kKitPalette[surf.kit_id][2];
+            } else {
+                out_kit[p3]     = 44;
+                out_kit[p3 + 1] = 48;
+                out_kit[p3 + 2] = 56;
+            }
+        }
+        if (cfg.aov_mask & AOV_OWNER_ID) {
+            auto oc = ownerColor(owner_num_id);
+            out_owner[p3]     = oc[0];
+            out_owner[p3 + 1] = oc[1];
+            out_owner[p3 + 2] = oc[2];
+        }
+        if (cfg.aov_mask & AOV_DEPTH) {
+            float d_vis = sat(1.0f - logf(1.0f + max(0.0f, z) / depth_ref_near) * inv_log_far);
+            uint8_t db = floatToByte(d_vis);
+            out_depth[p3] = db;
+            out_depth[p3 + 1] = db;
+            out_depth[p3 + 2] = db;
+        }
+        if (cfg.aov_mask & AOV_BEAUTY) {
+            V air_lin;
+            float fog_alpha = 0.0f;
+            evalAerialPerspective(cfg, world_pos, ray_dir, air_lin, fog_alpha);
+            if (fog_alpha > 0.0005f) {
+                hdr_for_beauty = mixV(hdr_for_beauty, air_lin, fog_alpha);
+            }
+            V srgb = agxTonemap(hdr_for_beauty, cfg.tonemap_exposure, cfg.contrast, cfg.saturation);
+            out_beauty[p3]     = floatToByte(srgb.x);
+            out_beauty[p3 + 1] = floatToByte(srgb.y);
+            out_beauty[p3 + 2] = floatToByte(srgb.z);
+        }
+    };
+
     auto shadeRows = [&](int y_begin, int y_end) {
+        const bool want_beauty = (cfg.aov_mask & AOV_BEAUTY) != 0;
         for (int y = y_begin; y < y_end; y++) {
             int row_base = y * cfg.W;
             for (int x = 0; x < cfg.W; x++) {
                 int idx = row_base + x;
                 size_t p3 = size_t(idx) * 3;
                 const VisPixel& vp = vis[idx];
+                const VisPixel& wvp = water_vis[idx];
                 V ray = cfg.fwd
                     + cfg.rightV * ((x + 0.5f - cfg.W * 0.5f) / cfg.focal)
                     + cfg.up * ((cfg.H * 0.5f - y - 0.5f) / cfg.focal);
                 V ray_dir = ray.unit();
 
-                if (vp.draw_idx == 0xFFFFFFFFu || vp.z >= 1e8f) {
-                    if (cfg.aov_mask & AOV_BEAUTY) {
+                bool has_opaque = (vp.draw_idx != 0xFFFFFFFFu && vp.z < 1e8f);
+                bool has_water_front = any_water_in_scene && (wvp.draw_idx != 0xFFFFFFFFu && wvp.z < 1e8f) && (!has_opaque || wvp.z < vp.z);
+
+                if (!has_opaque && !has_water_front) {
+                    if (want_beauty) {
                         V hdr = sampleLivingSkyLinear(cfg, cloud_noise, ray_dir, true);
                         V srgb = agxTonemap(hdr, cfg.tonemap_exposure, cfg.contrast, cfg.saturation);
                         out_beauty[p3]     = floatToByte(srgb.x);
                         out_beauty[p3 + 1] = floatToByte(srgb.y);
                         out_beauty[p3 + 2] = floatToByte(srgb.z);
                     }
-                    // Other AOVs stay (0,0,0) on sky background
                     continue;
                 }
 
-                const DrawTri& dt = draw_tris[vp.draw_idx];
-                const V5Triangle& tri = dt.tri;
-                const V5Vertex& v0 = tri.v[0];
-                const V5Vertex& v1 = tri.v[1];
-                const V5Vertex& v2 = tri.v[2];
+                if (!has_water_front) {
+                    OpaqueHitResult op = shadeOpaqueHit(x, y, vp, ray_dir, want_beauty);
+                    writePixelOutputs(p3, op.surf, op.owner_num_id, op.z, op.hdr, op.world_pos, ray_dir);
+                    continue;
+                }
 
-                // Perspective-correct interpolation weights & exact analytic screen-space derivatives
-                float b = vp.b, c = vp.c, t = 1.0f - b - c;
-                float w0 = dt.a[0].z, w1 = dt.a[1].z, w2 = dt.a[2].z;
-                float z = vp.z;
-                float pt = t * w0 * z, pb = b * w1 * z, pc = c * w2 * z;
-
-                float db_dx = dt.my * dt.inv_det, db_dy = -dt.mx * dt.inv_det;
-                float dc_dx = -dt.ly * dt.inv_det, dc_dy = dt.lx * dt.inv_det;
-                float dt_dx = -db_dx - dc_dx, dt_dy = -db_dy - dc_dy;
-                float dD_dx = dt_dx * w0 + db_dx * w1 + dc_dx * w2;
-                float dD_dy = dt_dy * w0 + db_dy * w1 + dc_dy * w2;
-
-                auto interp1 = [&](float f0, float f1, float f2) -> float {
-                    return f0 * pt + f1 * pb + f2 * pc;
-                };
-                auto interpDeriv1 = [&](float f0, float f1, float f2, float& val, float& dx_out, float& dy_out) {
-                    val = f0 * pt + f1 * pb + f2 * pc;
-                    float dNx = dt_dx * (f0 * w0) + db_dx * (f1 * w1) + dc_dx * (f2 * w2);
-                    float dNy = dt_dy * (f0 * w0) + db_dy * (f1 * w1) + dc_dy * (f2 * w2);
-                    dx_out = z * (dNx - val * dD_dx);
-                    dy_out = z * (dNy - val * dD_dy);
+                // Two-layer physically grounded water shading over actual submerged riverbed & bridge piers
+                const DrawTri& wdt = draw_tris[wvp.draw_idx];
+                const V5Triangle& wtri = wdt.tri;
+                const V5Vertex& wv0 = wtri.v[0];
+                const V5Vertex& wv1 = wtri.v[1];
+                const V5Vertex& wv2 = wtri.v[2];
+                float wb = wvp.b, wc = wvp.c, wt = 1.0f - wb - wc;
+                float ww0 = wdt.a[0].z, ww1 = wdt.a[1].z, ww2 = wdt.a[2].z;
+                float wz = wvp.z;
+                float wpt = wt * ww0 * wz, wpb = wb * ww1 * wz, wpc = wc * ww2 * wz;
+                auto winterp = [&](float f0, float f1, float f2) -> float {
+                    return f0 * wpt + f1 * wpb + f2 * wpc;
                 };
 
-                V world_pos, dp_dx, dp_dy;
-                interpDeriv1(v0.p[0], v1.p[0], v2.p[0], world_pos.x, dp_dx.x, dp_dy.x);
-                interpDeriv1(v0.p[1], v1.p[1], v2.p[1], world_pos.y, dp_dx.y, dp_dy.y);
-                interpDeriv1(v0.p[2], v1.p[2], v2.p[2], world_pos.z, dp_dx.z, dp_dy.z);
-
-                V wn = V{
-                    interp1(v0.n[0], v1.n[0], v2.n[0]),
-                    interp1(v0.n[1], v1.n[1], v2.n[1]),
-                    interp1(v0.n[2], v1.n[2], v2.n[2]),
+                V water_pos{
+                    winterp(wv0.p[0], wv1.p[0], wv2.p[0]),
+                    winterp(wv0.p[1], wv1.p[1], wv2.p[1]),
+                    winterp(wv0.p[2], wv1.p[2], wv2.p[2]),
+                };
+                V water_wn = V{
+                    winterp(wv0.n[0], wv1.n[0], wv2.n[0]),
+                    winterp(wv0.n[1], wv1.n[1], wv2.n[1]),
+                    winterp(wv0.n[2], wv1.n[2], wv2.n[2]),
                 }.unit();
-
-                V4 col4{
-                    interp1(v0.col4[0], v1.col4[0], v2.col4[0]),
-                    interp1(v0.col4[1], v1.col4[1], v2.col4[1]),
-                    interp1(v0.col4[2], v1.col4[2], v2.col4[2]),
-                    interp1(v0.col4[3], v1.col4[3], v2.col4[3]),
+                if (water_wn.y < 0.0f) water_wn = water_wn * (-1.0f);
+                V4 w_col4{
+                    winterp(wv0.col4[0], wv1.col4[0], wv2.col4[0]),
+                    winterp(wv0.col4[1], wv1.col4[1], wv2.col4[1]),
+                    winterp(wv0.col4[2], wv1.col4[2], wv2.col4[2]),
+                    winterp(wv0.col4[3], wv1.col4[3], wv2.col4[3]),
                 };
-                V4 c0{
-                    interp1(v0.c0[0], v1.c0[0], v2.c0[0]),
-                    interp1(v0.c0[1], v1.c0[1], v2.c0[1]),
-                    interp1(v0.c0[2], v1.c0[2], v2.c0[2]),
-                    interp1(v0.c0[3], v1.c0[3], v2.c0[3]),
-                };
-                V4 c1{
-                    interp1(v0.c1[0], v1.c1[0], v2.c1[0]),
-                    interp1(v0.c1[1], v1.c1[1], v2.c1[1]),
-                    interp1(v0.c1[2], v1.c1[2], v2.c1[2]),
-                    interp1(v0.c1[3], v1.c1[3], v2.c1[3]),
+                V2 w_uv2{
+                    winterp(wv0.uv2[0], wv1.uv2[0], wv2.uv2[0]),
+                    winterp(wv0.uv2[1], wv1.uv2[1], wv2.uv2[1]),
                 };
 
-                float cam_dist = (world_pos - cfg.eye).len();
-                SurfaceEval surf;
-                surf.emission = tri.emission;
+                OpaqueHitResult under;
+                if (has_opaque) {
+                    under = shadeOpaqueHit(x, y, vp, ray_dir, want_beauty);
+                }
 
-                if ((tri.mat_flags & FLAG_INTERIOR_ARRAY_V1) && has_interior_pack) {
-                    V2 uv_m, duv_dx, duv_dy;
-                    interpDeriv1(v0.uv[0], v1.uv[0], v2.uv[0], uv_m.x, duv_dx.x, duv_dy.x);
-                    interpDeriv1(v0.uv[1], v1.uv[1], v2.uv[1], uv_m.y, duv_dx.y, duv_dy.y);
-                    int layer_i = (tri.flat_kit_pri >= 0) ? tri.flat_kit_pri : int(floorf(interp1(v0.uv2[0], v1.uv2[0], v2.uv2[0]) + 0.5f));
-                    int role_i = (tri.flat_zone_id >= 0) ? tri.flat_zone_id : int(floorf(interp1(v0.uv2[1], v1.uv2[1], v2.uv2[1]) + 0.5f));
-                    float tile_m_i = (tri.flat_grade_id >= 50 && tri.flat_grade_id <= 1600) ? (float(tri.flat_grade_id) * 0.01f) : 4.0f;
-                    evaluateInteriorArrayV1(
-                        interior_pack, cfg, dp_dx, dp_dy, wn,
-                        uv_m, duv_dx, duv_dy, layer_i, role_i, tile_m_i,
-                        col4, tri.emission, surf
-                    );
-                } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V2) {
-                    V2 road_sd, drsd_dx, drsd_dy;
-                    interpDeriv1(v0.c2[0], v1.c2[0], v2.c2[0], road_sd.x, drsd_dx.x, drsd_dy.x);
-                    interpDeriv1(v0.c2[1], v1.c2[1], v2.c2[1], road_sd.y, drsd_dx.y, drsd_dy.y);
-                    int zone_id = (tri.flat_zone_id >= 0) ? tri.flat_zone_id : int(floorf(interp1(v0.c2[2], v1.c2[2], v2.c2[2]) + 0.5f));
-                    int grade_id = tri.flat_grade_id;
-                    int pri_k = (tri.flat_kit_pri >= 0) ? tri.flat_kit_pri : int(floorf(interp1(v0.uv2[0], v1.uv2[0], v2.uv2[0]) + 0.5f));
-                    int sec_k = (tri.flat_kit_sec >= 0) ? tri.flat_kit_sec : int(floorf(interp1(v0.uv2[1], v1.uv2[1], v2.uv2[1]) + 0.5f));
-                    evaluateSurfaceArrayV2(
-                        pack, cfg, world_pos, dp_dx, dp_dy, wn, cam_dist,
-                        road_sd, drsd_dx, drsd_dy, zone_id, grade_id, pri_k, sec_k,
-                        col4, sat(c0.y), surf
-                    );
-                } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_TERRAIN) {
-                    int pri_k = 0, sec_k = 0;
-                    float blend_w = 0.0f;
-                    mapTerrainV1Kits(c0, c1, world_pos.y, pri_k, sec_k, blend_w);
-                    int lith_id = clamp(int(floorf(c0.x * 7.0f + 0.5f)), 0, 7);
-                    bool in_greyharbor_bounds = (world_pos.x >= -760.0f && world_pos.x <= 760.0f
-                        && world_pos.z >= -1480.0f && world_pos.z <= 140.0f);
-                    bool steep_retaining_wall = (wn.y < 0.56f)
-                        && (pri_k == 7 || (in_greyharbor_bounds && pri_k == 3 && (lith_id == 0 || lith_id == 7)));
-                    if (steep_retaining_wall) {
-                        // Capital terraced retaining walls & steep limestone cuts render as warm dressed
-                        // limestone ashlar (Kit 6) + cornice stone (Kit 12) with rhythmic architectural
-                        // pilasters, cornice stringcourses, and warm blind-arch bays rather than flat dark slabs.
-                        pri_k = 6;
-                        sec_k = 12;
-                        blend_w = 0.30f;
-                    }
-                    V4 v1_col{1.0f, 1.0f, 1.0f, blend_w};
-                    evaluateSurfaceArrayV2(
-                        pack, cfg, world_pos, dp_dx, dp_dy, wn, cam_dist,
-                        V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
-                        ZONE_NATURAL, 3, pri_k, sec_k, v1_col, sat(c0.y), surf
-                    );
-                    if (steep_retaining_wall) {
-                        // Rhythmic dressed stone architectural relief (6.0m pilasters, 5.2m cornice bands,
-                        // recessed warm-shadow blind-arch panels) breaking up tall terraced cliff faces.
-                        float h_coord = (fabsf(wn.z) >= fabsf(wn.x)) ? world_pos.x : world_pos.z;
-                        float bay_u = (h_coord / 6.0f) - floorf(h_coord / 6.0f);
-                        float tier_v = (world_pos.y / 5.2f) - floorf(world_pos.y / 5.2f);
-                        float pilaster = 1.0f - smoothstepF(0.08f, 0.14f, min(bay_u, 1.0f - bay_u));
-                        float cornice = 1.0f - smoothstepF(0.07f, 0.13f, min(tier_v, 1.0f - tier_v));
-                        float bay_dx = (bay_u - 0.5f) * 2.0f; // [-1..1]
-                        float in_arch_rec = (1.0f - smoothstepF(0.58f, 0.68f, fabsf(bay_dx)))
-                            * smoothstepF(0.14f, 0.22f, tier_v)
-                            * (1.0f - smoothstepF(0.76f, 0.84f, tier_v + 0.18f * bay_dx * bay_dx));
-                        float trim_mask = max(pilaster, cornice);
-                        V dressed_limestone = srgbToLinearV({0.79f, 0.74f, 0.64f});
-                        V warm_trim = srgbToLinearV({0.88f, 0.83f, 0.73f});
-                        V arch_recess = srgbToLinearV({0.58f, 0.54f, 0.47f});
-                        V base_stone = mixV(surf.albedo * V{1.32f, 1.25f, 1.12f}, dressed_limestone, 0.48f);
-                        base_stone = mixV(base_stone, arch_recess, in_arch_rec * 0.42f * (1.0f - trim_mask));
-                        base_stone = mixV(base_stone, warm_trim, trim_mask * 0.52f);
-                        surf.albedo = {clamp(base_stone.x, 0.0f, 0.96f), clamp(base_stone.y, 0.0f, 0.96f), clamp(base_stone.z, 0.0f, 0.96f)};
-                        surf.ao = clamp(surf.ao * mixF(1.0f, 0.80f, in_arch_rec * (1.0f - trim_mask)), 0.35f, 1.0f);
-                        // Subtle normal bevel on pilasters & cornice ledges for crisp architectural shadow catch
-                        V tang_h = (fabsf(wn.z) >= fabsf(wn.x)) ? V{1.0f, 0.0f, 0.0f} : V{0.0f, 0.0f, 1.0f};
-                        float pil_slope = (bay_u < 0.14f ? 1.0f : (bay_u > 0.86f ? -1.0f : 0.0f)) * pilaster * 0.22f;
-                        float cor_slope = (tier_v < 0.13f ? -1.0f : (tier_v > 0.87f ? 1.0f : 0.0f)) * cornice * 0.28f;
-                        surf.world_normal = (surf.world_normal + tang_h * pil_slope + V{0.0f, cor_slope, 0.0f}).unit();
-                        surf.kit_id = 6;
-                    } else {
-                        if (col4.x + col4.y + col4.z > 0.01f) {
-                            surf.albedo = mixV(surf.albedo, V{col4.x, col4.y, col4.z}, 0.22f);
-                        }
-                        // Organic BotW/Teardown wilderness ground micro-biome modulation (sunlit meadow
-                        // glades, rich mossy forest duff, and weathered alpine limestone/granite strata).
-                        float patch_a = distantField(world_pos.x / 34.0f + 5.1f, world_pos.z / 34.0f - 8.3f);
-                        float patch_b = distantField(world_pos.x / 11.5f - 13.7f, world_pos.z / 11.5f + 4.9f);
-                        float patch_m = 0.62f * patch_a + 0.38f * patch_b;
-                        float is_veg_kit = (pri_k == 0 || pri_k == 4) ? 1.0f : ((sec_k == 0 || sec_k == 4) ? blend_w * 0.65f : 0.0f);
-                        bool gentle_turf_bank = (is_veg_kit > 0.05f) && (wn.y >= 0.55f || (wn.y >= -0.05f && c0.z < 0.36f));
-                        if (gentle_turf_bank) {
-                            V lush_em{0.78f, 1.18f, 0.72f};
-                            V warm_sun{1.16f, 1.14f, 0.78f};
-                            V moss_pine_duff{0.095f, 0.148f, 0.048f};
-                            V humus_warm{0.138f, 0.114f, 0.064f};
-                            V veg_mul = mixV(lush_em, warm_sun, smoothstepF(0.28f, 0.78f, patch_m));
-                            V base_veg = surf.albedo * veg_mul;
-                            if (pri_k == 4) {
-                                // Enrich forest duff / mossy highland terrain with organic moss & warm needle humus
-                                // instead of flat dark grey-brown blocks.
-                                V duff_col = mixV(humus_warm, moss_pine_duff, smoothstepF(0.20f, 0.72f, patch_m));
-                                base_veg = mixV(base_veg, duff_col * (0.86f + 0.28f * patch_b), 0.58f);
-                            }
-                            if (wn.y < 0.55f) {
-                                // Gentle-slope 1m voxel turf bank side: mossy earth/grass rim instead of bare slate wall
-                                V bank_moss = mixV(V{0.088f, 0.132f, 0.044f}, V{0.132f, 0.105f, 0.062f}, 0.42f + 0.35f * (1.0f - patch_m));
-                                base_veg = mixV(base_veg, bank_moss * (0.88f + 0.24f * patch_b), 0.55f);
-                            }
-                            surf.albedo = satV(mixV(surf.albedo, base_veg, is_veg_kit * 0.80f));
-                        } else if ((pri_k == 2 || pri_k == 3) && lith_id != 1) {
-                            // Subtle stratified alpine rock warmth & moss crevices on wilderness ledges
-                            float bed_m = distantField(world_pos.x / 18.0f + world_pos.y * 0.16f, world_pos.z / 18.0f);
-                            V rock_mul = mixV(V{0.88f, 0.90f, 0.95f}, V{1.14f, 1.10f, 1.02f}, bed_m);
-                            surf.albedo = satV(surf.albedo * rock_mul);
-                            if (wn.y >= 0.75f && world_pos.y < 155.0f && c0.z < 0.65f) {
-                                // Moss/lichen dusting on horizontal sub-alpine rocky shelves
-                                float moss_shelf = smoothstepF(0.45f, 0.82f, patch_m) * (1.0f - smoothstepF(110.0f, 155.0f, world_pos.y));
-                                surf.albedo = mixV(surf.albedo, V{0.095f, 0.145f, 0.052f}, moss_shelf * 0.42f);
+                float raw_depth_m = has_opaque ? max(0.0f, water_pos.y - under.world_pos.y) : ((w_uv2.x > 0.02f) ? w_uv2.x : 5.5f);
+                float ray_path = has_opaque ? max(0.02f, (under.world_pos - water_pos).len()) : max(raw_depth_m * 1.45f, 8.0f);
+
+                // Organic meandering waterline edge in the ultra-shallow feather zone (no razor-straight geometric seam)
+                float edge_n = (groundFbm2(water_pos.x * 1.15f + 2.3f, water_pos.z * 1.15f - 4.1f) - 0.5f) * 0.22f
+                             + (groundNoise(water_pos.x * 3.40f - 1.7f, water_pos.z * 3.40f + 5.9f) - 0.5f) * 0.08f;
+                float edge_zone = 1.0f - smoothstepF(0.02f, 0.28f, raw_depth_m);
+                float depth_m = max(0.0f, raw_depth_m + edge_n * edge_zone);
+
+                if (has_opaque && raw_depth_m < 0.16f && depth_m <= 0.008f) {
+                    writePixelOutputs(p3, under.surf, under.owner_num_id, under.z, under.hdr, under.world_pos, ray_dir);
+                    continue;
+                }
+
+                float cam_dist = (water_pos - cfg.eye).len();
+                V N_w = evalCpuWaterRippleNormal(cfg, water_pos, water_wn, depth_m, cam_dist);
+                float spec_rough = mixF(0.115f, 0.185f, smoothstepF(16.0f, 110.0f, cam_dist));
+
+                // 3-stop Beer-Lambert depth-graded water volume tint
+                V col_shallow = srgbToLinearV({0.14f, 0.50f, 0.52f});
+                V col_mid     = srgbToLinearV({0.055f, 0.26f, 0.33f});
+                V col_deep    = srgbToLinearV({0.022f, 0.11f, 0.19f});
+                float t_mid = smoothstepF(0.14f, 1.45f, depth_m);
+                float t_deep = smoothstepF(1.15f, 4.20f, depth_m);
+                V vol_albedo = mixV(mixV(col_shallow, col_mid, t_mid), col_deep, t_deep);
+
+                // Organic lacy shoreline foam & bridge pier / obstacle contact wake foam
+                float fn1 = groundFbm2(water_pos.x * 2.2f + 1.9f, water_pos.z * 2.2f - 3.3f);
+                float fn2 = groundNoise(water_pos.x * 6.8f - 4.7f, water_pos.z * 6.8f + 2.1f);
+                float froth = fn1 * 0.58f + fn2 * 0.42f;
+                float lap_band = 0.5f + 0.5f * sinf(depth_m * 22.0f + fn1 * 5.2f);
+                float shore_zone = 1.0f - smoothstepF(0.02f, 0.56f, depth_m);
+                float edge_contact = (1.0f - smoothstepF(0.006f, 0.11f, depth_m)) * smoothstepF(0.26f, 0.58f, froth);
+                float lacy_foam = smoothstepF(0.50f, 0.78f, froth * 0.72f + lap_band * 0.34f) * shore_zone;
+                float shore_foam = sat(max(edge_contact * 0.78f, lacy_foam * 0.72f));
+
+                // Include vertex shoreline attributes ONLY when mesh carries SeedShorelineMesh UV2 shoreline data
+                bool has_vertex_shore_attr = (w_uv2.x > 0.001f || fabsf(w_uv2.y) > 0.001f);
+                if (has_vertex_shore_attr && w_col4.w > 0.001f) {
+                    shore_foam = sat(max(shore_foam, w_col4.x * smoothstepF(0.28f, 0.76f, froth) * 0.85f));
+                }
+
+                // Bridge pier / quay piling contact bow-wave & trailing wake detection
+                float pier_foam = 0.0f;
+                if (has_opaque && (under.category == 0 || under.category == 7 || under.category == 5)
+                    && fabsf(under.wn.y) < 0.45f && depth_m < 1.15f) {
+                    float p_prox = 1.0f - smoothstepF(0.04f, 0.95f, depth_m);
+                    pier_foam = max(pier_foam, p_prox * smoothstepF(0.36f, 0.76f, froth * 0.85f + 0.15f) * 0.76f);
+                }
+                {
+                    float wl_f = hypotf(cfg.wind_direction.x, cfg.wind_direction.z);
+                    V2 flow_xz = (wl_f > 1e-4f) ? V2{cfg.wind_direction.x / wl_f, cfg.wind_direction.z / wl_f} : V2{0.80f, 0.60f};
+                    static constexpr int kPierOff[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+                    static constexpr int kPierRadii[3] = {2, 4, 7};
+                    for (int ri = 0; ri < 3; ri++) {
+                        int rad = kPierRadii[ri];
+                        for (int di = 0; di < 8; di++) {
+                            int nx = x + kPierOff[di][0] * rad;
+                            int ny = y + kPierOff[di][1] * rad;
+                            if (nx < 0 || nx >= cfg.W || ny < 0 || ny >= cfg.H) continue;
+                            const VisPixel& nvp = vis[ny * cfg.W + nx];
+                            if (nvp.draw_idx == 0xFFFFFFFFu || nvp.z >= 1e8f) continue;
+                            if (nvp.z > wz + 1.4f) continue;
+                            const V5Triangle& ntri = draw_tris[nvp.draw_idx].tri;
+                            if (ntri.category != 0 && ntri.category != 7 && ntri.category != 5) continue;
+                            if (ntri.mat_flags & (FLAG_SURFACE_ARRAY_V1_TERRAIN)) continue;
+                            float ny_avg = (ntri.v[0].n[1] + ntri.v[1].n[1] + ntri.v[2].n[1]) * (1.0f / 3.0f);
+                            if (fabsf(ny_avg) > 0.45f) continue;
+                            V nray = cfg.fwd
+                                + cfg.rightV * ((nx + 0.5f - cfg.W * 0.5f) / cfg.focal)
+                                + cfg.up * ((cfg.H * 0.5f - ny - 0.5f) / cfg.focal);
+                            V np = cfg.eye + nray * nvp.z;
+                            if (fabsf(np.y - water_pos.y) > 0.65f) continue;
+                            V d_vec = water_pos - np;
+                            float wdist = hypotf(d_vec.x, d_vec.z);
+                            if (wdist < 1.45f) {
+                                float collar = 1.0f - smoothstepF(0.06f, 0.72f, wdist);
+                                float inv_wd = 1.0f / max(wdist, 0.05f);
+                                float down_dot = (d_vec.x * flow_xz.x + d_vec.z * flow_xz.y) * inv_wd;
+                                float wake_tail = smoothstepF(0.18f, 0.85f, down_dot) * (1.0f - smoothstepF(0.22f, 1.45f, wdist)) * 0.60f;
+                                float pf = max(collar, wake_tail) * smoothstepF(0.36f, 0.78f, froth * 0.85f + 0.14f) * 0.78f;
+                                pier_foam = max(pier_foam, pf);
                             }
                         }
                     }
-                } else if (tri.mat_flags & FLAG_SURFACE_ARRAY_V1_CAPITAL) {
-                    V2 tag_uv{interp1(v0.uv[0], v1.uv[0], v2.uv[0]), interp1(v0.uv[1], v1.uv[1], v2.uv[1])};
-                    int mat_id = int(floorf(tag_uv.x + 0.5f));
-                    float role = sat(tag_uv.y);
-                    int cap_kit = mapCapitalV1Kit(mat_id, role);
-                    bool is_vertical_masonry = (wn.y < 0.55f);
-                    if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
-                        // Vertical retaining walls, pilasters, cornices & blind-arch frames render
-                        // as warm dressed limestone ashlar (Kit 6) / dressed cornice stone (Kit 12)
-                        // rather than dark road cobbles or wet harbor quay slabs.
-                        cap_kit = (mat_id == 9 || role >= 0.45f) ? 12 : 6;
-                    }
-                    int cap_zone = (mat_id == 6 && wn.y >= 0.55f) ? ZONE_PLAZA : ZONE_NATURAL;
-                    // Preserve authored vertex color contrast on vertical retaining walls & planters
-                    // (pilasters vs cornices vs recessed blind-arch panels vs timber/soil/herbs).
-                    V4 v1_col{1.0f, 1.0f, 1.0f, 0.0f};
-                    if (is_vertical_masonry || mat_id == 7 || mat_id == 4) {
-                        float vsum = col4.x + col4.y + col4.z;
-                        if (vsum > 0.01f) {
-                            // Lift warm limestone retaining walls cleanly out of shadow crush
-                            // while preserving pilaster/cornice vs recessed bay contrast.
-                            float inv_ref = (mat_id == 7 || mat_id == 4) ? 2.5f : 3.25f;
-                            v1_col = V4{
-                                clamp(col4.x * inv_ref, 0.62f, 1.65f),
-                                clamp(col4.y * inv_ref, 0.60f, 1.62f),
-                                clamp(col4.z * inv_ref, 0.55f, 1.56f),
-                                0.0f,
-                            };
-                        }
-                    }
-                    evaluateSurfaceArrayV2(
-                        pack, cfg, world_pos, dp_dx, dp_dy, wn, cam_dist,
-                        V2{0.0f, 0.0f}, V2{0.0f, 0.0f}, V2{0.0f, 0.0f},
-                        cap_zone, 0, cap_kit, cap_kit, v1_col, sat(c0.y), surf
-                    );
-                    if (is_vertical_masonry && mat_id != 10 && mat_id != 7) {
-                        // Subtle warm limestone lift for shaded south-facing retaining masonry
-                        V warm_mul = (mat_id == 9 || role >= 0.45f) ? V{1.24f, 1.20f, 1.12f} : V{1.18f, 1.14f, 1.06f};
-                        surf.albedo = {
-                            clamp(surf.albedo.x * warm_mul.x, 0.0f, 0.96f),
-                            clamp(surf.albedo.y * warm_mul.y, 0.0f, 0.96f),
-                            clamp(surf.albedo.z * warm_mul.z, 0.0f, 0.96f),
-                        };
-                    }
-                } else if (tri.category == 3) {
-                    float sem_sum = c0.x + c0.y + c0.z + c0.w + c1.x + c1.y + c1.z + c1.w;
-                    if (sem_sum < 0.005f) {
-                        // ForestBeltCanopyClusters (`seed_distant_forest.gdshader` parity):
-                        // MultiMesh conifer clusters with per-instance pine/emerald linear color in col4.
-                        float sunward = max(wn.dot(cfg.sun_dir), 0.0f);
-                        float crown = sat(0.26f + 0.74f * sat(wn.y));
-                        V needles{sat(col4.x), sat(col4.y), sat(col4.z)};
-                        if (needles.x + needles.y + needles.z < 0.005f) {
-                            needles = srgbToLinearV({0.14f, 0.32f, 0.14f});
-                        }
-                        V warm_scale = mixV(V{0.64f, 0.76f, 0.71f}, V{1.24f, 1.12f, 0.93f}, crown * (0.79f + 0.21f * sunward));
-                        surf.albedo = satV(needles * warm_scale);
-                        surf.world_normal = wn;
-                        surf.roughness = 0.95f;
-                        surf.metallic = 0.0f;
-                        surf.specular = 0.24f;
-                        surf.ao = mixF(0.56f, 1.0f, crown);
-                        surf.ao_light_affect = 0.22f;
-                        surf.kit_id = -1;
-                    } else {
-                        evaluateDistantHorizonPbr(cfg, world_pos, dp_dx, dp_dy, wn, col4, c0, c1, surf);
-                    }
-                } else {
-                    if ((tri.mat_flags & FLAG_DOUBLE_SIDED) || wn.dot(ray_dir) > 0.0f) {
-                        if (wn.dot(ray_dir) > 0.0f) wn = wn * (-1.0f);
-                    }
-                    surf.albedo = {sat(col4.x), sat(col4.y), sat(col4.z)};
-                    surf.world_normal = wn;
-                    surf.roughness = clamp(tri.base_roughness, 0.05f, 0.96f);
-                    surf.metallic = sat(tri.base_metallic);
-                    surf.specular = (tri.category == 1) ? 0.90f : 0.48f;
-                    surf.ao = clamp(tri.base_ao, 0.2f, 1.0f);
-                    surf.ao_light_affect = 0.20f;
-                    surf.kit_id = -1;
                 }
+                if (has_vertex_shore_attr && w_col4.y > 0.01f) {
+                    pier_foam = max(pier_foam, w_col4.y * smoothstepF(0.34f, 0.78f, froth) * 0.74f);
+                }
+                float total_foam = sat(max(shore_foam, pier_foam));
+                V foam_albedo = srgbToLinearV({0.90f, 0.94f, 0.96f});
 
-                // Write diagnostic AOVs
-                if (cfg.aov_mask & AOV_ALBEDO) {
-                    V srgb_a = linearToSrgbV(surf.albedo);
-                    out_albedo[p3]     = floatToByte(srgb_a.x);
-                    out_albedo[p3 + 1] = floatToByte(srgb_a.y);
-                    out_albedo[p3 + 2] = floatToByte(srgb_a.z);
-                }
-                if (cfg.aov_mask & AOV_NORMAL) {
-                    V n_enc = surf.world_normal * 0.5f + V{0.5f, 0.5f, 0.5f};
-                    out_normal[p3]     = floatToByte(n_enc.x);
-                    out_normal[p3 + 1] = floatToByte(n_enc.y);
-                    out_normal[p3 + 2] = floatToByte(n_enc.z);
-                }
-                if (cfg.aov_mask & AOV_ROUGHNESS) {
-                    uint8_t rb = floatToByte(surf.roughness);
-                    out_rough[p3] = rb;
-                    out_rough[p3 + 1] = rb;
-                    out_rough[p3 + 2] = rb;
-                }
-                if (cfg.aov_mask & AOV_KIT_ID) {
-                    if (surf.kit_id >= 0 && surf.kit_id < 24) {
-                        out_kit[p3]     = kKitPalette[surf.kit_id][0];
-                        out_kit[p3 + 1] = kKitPalette[surf.kit_id][1];
-                        out_kit[p3 + 2] = kKitPalette[surf.kit_id][2];
-                    } else {
-                        out_kit[p3]     = 44;
-                        out_kit[p3 + 1] = 48;
-                        out_kit[p3 + 2] = 56;
-                    }
-                }
-                if (cfg.aov_mask & AOV_OWNER_ID) {
-                    auto oc = ownerColor(tri.owner_num_id);
-                    out_owner[p3]     = oc[0];
-                    out_owner[p3 + 1] = oc[1];
-                    out_owner[p3 + 2] = oc[2];
-                }
-                if (cfg.aov_mask & AOV_DEPTH) {
-                    float d_vis = sat(1.0f - logf(1.0f + max(0.0f, z) / depth_ref_near) * inv_log_far);
-                    uint8_t db = floatToByte(d_vis);
-                    out_depth[p3] = db;
-                    out_depth[p3 + 1] = db;
-                    out_depth[p3 + 2] = db;
-                }
+                SurfaceEval wsurf;
+                wsurf.albedo = mixV(vol_albedo, foam_albedo, total_foam);
+                wsurf.world_normal = N_w;
+                wsurf.roughness = mixF(spec_rough, 0.74f, total_foam);
+                wsurf.metallic = 0.0f;
+                wsurf.specular = mixF(0.92f, 0.40f, total_foam);
+                wsurf.ao = 1.0f;
+                wsurf.kit_id = -1;
 
-                // Shade beauty pass (approximate GGX PBR + soft shadows + local lights + contact AO + aerial fog + AgX)
-                if (cfg.aov_mask & AOV_BEAUTY) {
-                    V N = surf.world_normal;
-                    V geom_n = wn;
+                V water_hdr{0.0f, 0.0f, 0.0f};
+                if (want_beauty) {
                     V Vdir = ray_dir * (-1.0f);
-                    if (N.dot(Vdir) < 0.0f) N = N * (-1.0f);
-                    if (geom_n.dot(Vdir) < 0.0f) geom_n = geom_n * (-1.0f);
+                    if (N_w.dot(Vdir) < 0.0f) N_w = N_w * (-1.0f);
 
-                    float ndotl_sun = sat(N.dot(cfg.sun_dir));
-                    float geom_ndotl = sat(geom_n.dot(cfg.sun_dir));
-                    float shadow_vis = 1.0f;
-                    if (cfg.sun_shadow_enabled && tri.category != 6 && ndotl_sun > 0.001f) {
+                    float water_shadow_vis = 1.0f;
+                    if (cfg.sun_shadow_enabled && cfg.sun_dir.y > 0.005f) {
                         for (const auto& map : cascades) {
-                            float f = map.visibility(world_pos, geom_n, geom_ndotl);
-                            if (f >= 0.0f) { shadow_vis = f; break; }
+                            float f = map.visibility(water_pos, water_wn, sat(water_wn.dot(cfg.sun_dir)));
+                            if (f >= 0.0f) { water_shadow_vis = f; break; }
                         }
                     }
 
-                    float ss_ao = computeScreenContactAo(cfg, vis, x, y, z);
-                    float combined_ao = clamp(surf.ao * ss_ao, 0.22f, 1.0f);
-                    float direct_ao = mixF(1.0f, combined_ao, surf.ao_light_affect);
+                    // True 3-stop Beer-Lambert absorption + sunlit shallow riverbed caustics
+                    float opt_path = min(ray_path, max(depth_m * 1.38f, 0.02f));
+                    V sigma_a{0.42f, 0.15f, 0.09f};
+                    V beer_tr{expf(-sigma_a.x * opt_path), expf(-sigma_a.y * opt_path), expf(-sigma_a.z * opt_path)};
 
-                    // Sun direct radiance (calibrated to Godot Forward+ PI-normalized light energy)
-                    V sun_rad = cfg.sun_color_lin * (cfg.sun_energy * kPi * 0.72f * shadow_vis * direct_ao);
-                    V direct_col = evalGgxDirect(
-                        N, Vdir, cfg.sun_dir, sun_rad,
-                        surf.albedo, surf.roughness, surf.metallic, surf.specular,
-                        surf.clearcoat, surf.clearcoat_rough
-                    );
+                    V sky_irr_w = mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.55f);
+                    V water_env_light = mixV(cfg.ambient_color_lin, sky_irr_w, cfg.ambient_sky_contrib) * (cfg.ambient_energy * 0.95f);
+                    V water_sun_light = cfg.sun_color_lin * (cfg.sun_energy * 0.72f * sat(N_w.dot(cfg.sun_dir)) * water_shadow_vis);
+                    V volume_lit = vol_albedo * (water_env_light + water_sun_light * 0.88f);
 
-                    // Bounded local fixture lights (omni + spot) calibrated to Godot 4 OmniLight3D/SpotLight3D falloff
-                    for (size_t li = 0; li < cfg.lights.size(); li++) {
-                        const auto& l = cfg.lights[li];
-                        V to_l = l.pos - world_pos;
-                        float d2 = to_l.len2();
-                        if (d2 >= l.range * l.range) continue;
-                        float d = sqrtf(max(1e-5f, d2));
-                        V Ldir = to_l * (1.0f / d);
-                        float dist_att = powf(sat(1.0f - d / max(l.range, 1e-4f)), max(0.25f, l.attenuation));
-                        float inv_sq = 1.0f / (1.0f + 0.11f * d2);
-                        float spot_att = 1.0f;
-                        float spot_vis = 1.0f;
-                        if (l.type == 1) {
-                            float cos_a = (Ldir * (-1.0f)).dot(l.dir);
-                            if (cos_a <= l.spot_cos_outer) continue;
-                            float cos_inner = mixF(1.0f, l.spot_cos_outer, 0.65f);
-                            spot_att = powf(sat((cos_a - l.spot_cos_outer) / max(1e-4f, cos_inner - l.spot_cos_outer)), max(0.25f, l.spot_attenuation));
-                            for (const auto& sm : spot_maps) {
-                                if (sm.light_index == int(li)) {
-                                    spot_vis = sm.visibility(world_pos, geom_n, 0.09f);
-                                    break;
-                                }
-                            }
-                            if (spot_vis <= 0.001f) continue;
-                        }
-                        float sign_e = l.negative ? -1.0f : 1.0f;
-                        V l_rad = l.color * (l.energy * sign_e * dist_att * inv_sq * spot_att * spot_vis * kPi * 1.15f * direct_ao);
-                        V contrib = evalGgxDirect(
-                            N, Vdir, Ldir, l_rad,
-                            surf.albedo, surf.roughness, surf.metallic, surf.specular,
-                            surf.clearcoat, surf.clearcoat_rough
+                    V under_lit = under.hdr;
+                    if (has_opaque && depth_m < 1.95f && !cfg.is_night && cfg.daylight_factor > 0.05f && water_shadow_vis > 0.05f) {
+                        float caustic = evalCpuWaterCaustics(under.world_pos, N_w, cfg.time_sec);
+                        float c_gate = smoothstepF(0.04f, 0.22f, depth_m)
+                            * (1.0f - smoothstepF(0.90f, 1.95f, depth_m))
+                            * water_shadow_vis * sat(cfg.daylight_factor) * sat(under.wn.y);
+                        under_lit = under_lit + cfg.sun_color_lin * (caustic * c_gate * 0.52f * cfg.sun_energy) * under.surf.albedo;
+                    }
+
+                    V transmitted = has_opaque ? (under_lit * beer_tr) : V{0.0f, 0.0f, 0.0f};
+                    V inscatter = volume_lit * (V{1.0f, 1.0f, 1.0f} - beer_tr * (has_opaque ? 0.88f : 0.0f));
+                    V water_body = transmitted + inscatter;
+
+                    // Grounded Schlick Fresnel reflection (F0=0.02) using silky rippled N_w + roughness-softened sky dome
+                    float ndotv = clamp(N_w.dot(Vdir), 0.02f, 1.0f);
+                    float fresnel_cap = cfg.is_night ? 0.22f : 0.72f;
+                    float fresnel = clamp(0.02f + 0.98f * powf(1.0f - ndotv, 5.0f), 0.02f, fresnel_cap);
+                    float shore_alpha = has_opaque ? smoothstepF(0.006f, 0.075f, depth_m) : 1.0f;
+                    fresnel *= mixF(0.24f, 1.0f, shore_alpha);
+
+                    V Rdir = Vdir * (-1.0f) + N_w * (2.0f * N_w.dot(Vdir));
+                    V R_sky = (Rdir.y < 0.015f) ? V{Rdir.x, 0.018f, Rdir.z}.unit() : Rdir;
+                    V sky_refl_sharp = sampleLivingSkyLinear(cfg, cloud_noise, R_sky, false);
+                    V sky_refl_soft = sampleSkyDomeLinear(cfg, R_sky);
+                    // Blend micro-roughness sky dome so reflected clouds look softly shimmering, never blotchy camo
+                    V sky_refl = mixV(sky_refl_sharp, sky_refl_soft, 0.50f);
+
+                    float bank_angle = 1.0f - smoothstepF(0.01f, 0.24f, max(0.0f, Rdir.y));
+                    float bank_prox = has_opaque ? (1.0f - smoothstepF(0.45f, 3.40f, depth_m)) : 0.22f;
+                    V bank_env_col = mixV(srgbToLinearV({0.10f, 0.18f, 0.085f}), cfg.ground_horizon_lin * 0.72f, 0.42f)
+                                   * (cfg.ambient_energy * 0.82f + cfg.sun_energy * 0.28f * water_shadow_vis);
+                    V water_refl = mixV(sky_refl, bank_env_col, bank_angle * (0.36f + 0.50f * bank_prox));
+                    // Shade reflection gently under bridge arches / bank overhang shadows
+                    water_refl = water_refl * mixF(0.56f, 1.0f, water_shadow_vis);
+
+                    // Bounded GGX sun specular sparkle across silky wavelets
+                    V sun_glint{0.0f, 0.0f, 0.0f};
+                    if (!cfg.is_night && water_shadow_vis > 0.01f && cfg.sun_dir.y > 0.01f) {
+                        sun_glint = evalGgxDirect(
+                            N_w, Vdir, cfg.sun_dir,
+                            cfg.sun_color_lin * (cfg.sun_energy * 1.10f * water_shadow_vis),
+                            V{0.0f, 0.0f, 0.0f}, spec_rough, 0.0f, 0.90f, 0.0f, 0.1f
                         );
-                        direct_col = direct_col + contrib;
-                        if ((cfg.is_night || has_interior_pack) && sign_e > 0.0f) {
-                            // Localized indirect bounce around hearth/lantern/window light pools
-                            float bounce_k = (l.type == 1) ? (0.045f * spot_vis) : 0.055f;
-                            V bounce = l_rad * surf.albedo * (bounce_k * kInvPi * combined_ao);
-                            direct_col = direct_col + bounce;
-                        }
+                        sun_glint = {min(sun_glint.x, 2.0f), min(sun_glint.y, 2.0f), min(sun_glint.z, 2.0f)};
                     }
 
-                    // Hemisphere diffuse + roughness-filtered sky specular IBL approximation
-                    float hemi_t = sat(N.y * 0.5f + 0.5f);
-                    V sky_irr = mixV(cfg.ground_horizon_lin, mixV(cfg.sky_horizon_lin, cfg.sky_top_lin, 0.55f), hemi_t);
-                    V env_diff_light = mixV(cfg.ambient_color_lin, sky_irr, cfg.ambient_sky_contrib) * (cfg.ambient_energy * 0.95f);
-                    V Rdir = Vdir * (-1.0f) + N * (2.0f * N.dot(Vdir));
-                    V refl_sharp = sampleSkyDomeLinear(cfg, Rdir);
-                    V refl_env = mixV(refl_sharp, env_diff_light, surf.roughness * surf.roughness);
+                    water_hdr = mixV(water_body, water_refl, fresnel) + sun_glint;
 
-                    float ndotv = sat(N.dot(Vdir));
-                    float dielec_f0 = 0.08f * surf.specular;
-                    V F0 = mixV(V{dielec_f0, dielec_f0, dielec_f0}, surf.albedo, surf.metallic);
-                    V F_max{max(1.0f - surf.roughness, F0.x), max(1.0f - surf.roughness, F0.y), max(1.0f - surf.roughness, F0.z)};
-                    V F_env = F0 + (F_max - F0) * powf(1.0f - ndotv, 5.0f);
-
-                    V amb_diff = (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * env_diff_light * combined_ao;
-                    V amb_spec = F_env * refl_env * (0.45f + 0.55f * combined_ao) * (1.0f - 0.55f * surf.roughness);
-                    if (surf.clearcoat > 0.005f) {
-                        float f_cc = (0.04f + 0.96f * powf(1.0f - ndotv, 5.0f)) * surf.clearcoat;
-                        amb_spec = amb_spec + refl_sharp * (f_cc * (1.0f - surf.clearcoat_rough));
+                    if (total_foam > 0.005f) {
+                        V foam_lit = foam_albedo * (water_env_light * 1.05f + cfg.sun_color_lin * (cfg.sun_energy * 0.78f * sat(N_w.dot(cfg.sun_dir)) * water_shadow_vis));
+                        water_hdr = mixV(water_hdr, foam_lit, total_foam * 0.78f);
                     }
 
-                    V hdr = direct_col + amb_diff + amb_spec + surf.albedo * surf.emission;
-
-                    // Teardown-style volumetric sunbeam cone in-scattering along shadowed window SpotLight3D beams
-                    if (!spot_maps.empty()) {
-                        float ray_len = min((world_pos - cfg.eye).len(), 14.0f);
-                        if (ray_len > 0.45f) {
-                            constexpr int kVolSteps = 14;
-                            float dt_step = ray_len / float(kVolSteps);
-                            float jitter = fmodf(float(x * 73 + y * 151), 19.0f) / 19.0f;
-                            V vol_acc{0.0f, 0.0f, 0.0f};
-                            for (int s = 0; s < kVolSteps; s++) {
-                                float t_s = (float(s) + jitter) * dt_step;
-                                V sp = cfg.eye + ray_dir * t_s;
-                                for (const auto& sm : spot_maps) {
-                                    const auto& l = cfg.lights[sm.light_index];
-                                    V from_l = sp - l.pos;
-                                    float d2 = from_l.len2();
-                                    if (d2 < 0.16f || d2 >= l.range * l.range) continue;
-                                    float d = sqrtf(d2);
-                                    float cos_a = from_l.dot(l.dir) / d;
-                                    if (cos_a <= l.spot_cos_outer) continue;
-                                    float cone = sat((cos_a - l.spot_cos_outer) / max(1e-4f, 1.0f - l.spot_cos_outer));
-                                    if (sm.visibilityPoint(sp) <= 0.5f) continue;
-                                    float dist_f = sat(1.0f - d / max(l.range, 1.0f));
-                                    float phase = 0.30f + 0.70f * powf(sat(ray_dir.dot(l.dir) * 0.5f + 0.5f), 2.2f);
-                                    vol_acc = vol_acc + l.color * (l.energy * powf(cone, 1.85f) * dist_f * phase * dt_step * 0.0052f);
-                                }
-                            }
-                            hdr = hdr + vol_acc;
-                        }
+                    if (has_opaque && shore_alpha < 0.999f) {
+                        water_hdr = mixV(under.hdr, water_hdr, shore_alpha);
                     }
-
-                    // Water stylized reflection boost matching category 1 (reflects living clouds/cosmos too)
-                    if (tri.category == 1) {
-                        V water_refl = (Rdir.y > 0.005f) ? sampleLivingSkyLinear(cfg, cloud_noise, Rdir, false) : refl_sharp;
-                        float f_w = 0.06f + 0.58f * powf(1.0f - ndotv, 4.0f);
-                        hdr = mixV(hdr, water_refl, f_w);
-                    }
-
-                    // Post-lighting linear HDR aerial perspective
-                    V air_lin;
-                    float fog_alpha = 0.0f;
-                    evalAerialPerspective(cfg, world_pos, ray_dir, air_lin, fog_alpha);
-                    if (fog_alpha > 0.0005f) {
-                        hdr = mixV(hdr, air_lin, fog_alpha);
-                    }
-
-                    V srgb = agxTonemap(hdr, cfg.tonemap_exposure, cfg.contrast, cfg.saturation);
-                    out_beauty[p3]     = floatToByte(srgb.x);
-                    out_beauty[p3 + 1] = floatToByte(srgb.y);
-                    out_beauty[p3 + 2] = floatToByte(srgb.z);
                 }
+
+                writePixelOutputs(p3, wsurf, wtri.owner_num_id, wz, water_hdr, water_pos, ray_dir);
             }
         }
     };

@@ -25,6 +25,7 @@ const COMPOSITE_PC_BYTES: int = 16      # 1 x 16B
 const F0_AIR_WATER: float = 0.02        # Air-water IOR 1.333 Schlick F0
 const DEFAULT_ABSORPTION: Vector3 = Vector3(0.42, 0.14, 0.06)
 const DEFAULT_REFRACT_STRENGTH: float = 0.032
+const DEFAULT_CAPILLARY_WET_HEIGHT_M: float = 0.38
 
 const QUALITY_PRESETS: Dictionary = {
 	"off": {
@@ -422,3 +423,63 @@ static func validate_beer_lambert_monotonic(
 		prev_t = cur_t
 		prev_tr = cur_tr
 	return true
+
+
+## Read-only analytical helper evaluating river/shoreline Beer-Lambert absorption,
+## shallow riverbed visibility, shoreline foam potential, and capillary wet-band height.
+## Never mutates simulation state.
+static func evaluate_river_depth_optics(
+	depth_m: float,
+	shore_dist_m: float,
+	flow_speed_mps: float,
+	absorption: Vector3 = DEFAULT_ABSORPTION
+) -> Dictionary:
+	var d: float = maxf(depth_m, 0.0)
+	var sdist: float = maxf(shore_dist_m, 0.0)
+	var spd: float = maxf(flow_speed_mps, 0.0)
+	var beer_tr: Vector3 = compute_beer_lambert_transmittance(d, absorption)
+	var beer_blend: float = clampf(1.0 - (beer_tr.y * 0.55 + beer_tr.z * 0.45), 0.0, 1.0)
+	var linear_depth_t: float = clampf(d / 6.0, 0.0, 1.0)
+	var depth_norm_01: float = clampf(lerpf(beer_blend, linear_depth_t, 0.35), 0.0, 1.0)
+
+	# Shallow pebbled riverbed visibility stays strong in 0..1.6m and fades cleanly into deep channel
+	var shallow_vis_curve: float = 1.0 - _smoothstep(0.15, 1.65, d)
+	var shallow_bed_visibility_01: float = clampf(
+		shallow_vis_curve * (beer_tr.x * 0.25 + beer_tr.y * 0.50 + beer_tr.z * 0.25),
+		0.0,
+		1.0
+	)
+
+	# Shore foam potential active near banks / shallow toes even in gentle river currents
+	var bank_prox: float = 1.0 - _smoothstep(0.0, 1.65, sdist)
+	var shallow_toe: float = 1.0 - _smoothstep(0.0, 0.38, d)
+	var current_01: float = _smoothstep(0.05, 0.85, spd)
+	var eff_current: float = maxf(current_01, 0.35)
+	var turbulence_foam: float = clampf((spd - 1.15) * 0.28, 0.0, 0.45)
+	var shore_foam_potential_01: float = clampf(
+		maxf(bank_prox, shallow_toe * 0.85) * eff_current + turbulence_foam,
+		0.0,
+		1.0
+	)
+
+	# Capillary wet-bank rise scales subtly with current energy around the 0.38m baseline
+	var capillary_wet_height_m: float = clampf(
+		DEFAULT_CAPILLARY_WET_HEIGHT_M + minf(spd * 0.045, 0.14),
+		DEFAULT_CAPILLARY_WET_HEIGHT_M,
+		0.55
+	)
+
+	return {
+		"beer_transmittance": beer_tr,
+		"depth_norm_01": depth_norm_01,
+		"shallow_bed_visibility_01": shallow_bed_visibility_01,
+		"shore_foam_potential_01": shore_foam_potential_01,
+		"capillary_wet_height_m": capillary_wet_height_m,
+	}
+
+
+static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
+	if edge1 <= edge0:
+		return 1.0 if x >= edge1 else 0.0
+	var t: float = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)

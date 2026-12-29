@@ -82,6 +82,7 @@ varying vec4 v_vert_color;
 varying vec4 v_custom0;
 varying vec4 v_custom1;
 varying vec2 v_road_sd;
+varying float v_custom2_z_raw;
 varying flat int v_surface_zone_id;
 varying flat int v_road_grade_id;
 varying flat vec2 v_kit_layers;
@@ -371,6 +372,7 @@ void vertex() {
 	v_custom0 = CUSTOM0;
 	v_custom1 = CUSTOM1;
 	v_road_sd = CUSTOM2.xy;
+	v_custom2_z_raw = CUSTOM2.z;
 	v_surface_zone_id = int(floor(CUSTOM2.z + 0.5));
 	v_road_grade_id = int(floor(CUSTOM2.w + 0.5));
 	v_kit_layers = UV2;
@@ -384,6 +386,8 @@ void fragment() {
 
 	// Unconditional screen-space derivatives (fwidth) for artifact-free procedural AA across 60-180 m
 	vec2 xz_fw = max(fwidth(v_world_pos.xz), vec2(1e-5));
+	vec2 road_sd_ddx = dFdx(v_road_sd);
+	vec2 road_sd_ddy = dFdy(v_road_sd);
 	float wall_h_fw = max(fwidth(v_world_pos.x) + fwidth(v_world_pos.z), 1e-5);
 	float wall_y_fw = max(fwidth(v_world_pos.y), 1e-5);
 	vec2 stone_inv_scale = vec2(
@@ -466,6 +470,7 @@ void fragment() {
 	// cobble overlay when `use_surface_array` is enabled.
 	// =========================================================================
 	bool surface_array_done = false;
+	int sa_resolved_zone_id = v_surface_zone_id;
 	if (use_surface_array && !seed_gnd_allow_procedural_cobble_overlay(use_surface_array, material_layout_version)) {
 		int sa_lith_id = 0;
 		float sa_wetness = 0.0;
@@ -481,17 +486,31 @@ void fragment() {
 			sa_soil_depth,
 			sa_sem_w
 		);
+		// Recover shore wetness when a natural terrain mesh packs wetness (0..1) into CUSTOM2.z
+		// while leaving CUSTOM2.xy == (0, 0), preventing degenerate road-zone tile cutoffs.
+		float sa_eff_wetness = sa_wetness;
+		seed_sa_resolve_natural_zone_wetness(
+			v_road_sd,
+			road_sd_ddx,
+			road_sd_ddy,
+			v_surface_zone_id,
+			v_custom2_z_raw,
+			v_kit_layers.x,
+			sa_wetness,
+			sa_resolved_zone_id,
+			sa_eff_wetness
+		);
 		float sa_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
 		SeedSurfaceArrayResult sa_res = seed_sa_evaluate_v2(
 			v_world_pos,
 			wn,
 			cam_dist,
 			v_road_sd,
-			v_surface_zone_id,
+			sa_resolved_zone_id,
 			v_road_grade_id,
 			v_kit_layers,
 			v_vert_color,
-			sa_wetness,
+			sa_eff_wetness,
 			wetness_global,
 			geo_macro_breakup,
 			regional_style_preset,
@@ -502,11 +521,12 @@ void fragment() {
 
 		final_world_n = sa_res.world_normal;
 		final_albedo = sa_res.albedo;
-		if (v_surface_zone_id == SEED_SA_ZONE_NATURAL) {
+		if (sa_resolved_zone_id == SEED_SA_ZONE_NATURAL) {
 			float sa_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
-			vec3 sa_lf_n = seed_reg_relief_normal(v_world_pos, wn, sa_landform * 0.08 * relief_strength);
+			float bank_boost = mix(1.0, 1.32, 1.0 - smoothstep(0.72, 0.94, wn.y));
+			vec3 sa_lf_n = seed_reg_relief_normal(v_world_pos, wn, sa_landform * 0.115 * bank_boost * relief_strength);
 			final_world_n = normalize(final_world_n + (sa_lf_n - wn) * (1.0 - sa_res.puddle_mask * 0.90));
-			final_albedo = clamp(final_albedo * (1.0 + sa_landform * 0.22), vec3(0.004), vec3(0.95));
+			final_albedo = clamp(final_albedo * (1.0 + sa_landform * 0.26), vec3(0.004), vec3(0.95));
 		}
 		final_rough = sa_res.roughness;
 		final_metal = sa_res.metallic;
@@ -517,6 +537,7 @@ void fragment() {
 		final_clearcoat_rough = sa_res.clearcoat_roughness;
 		surface_array_done = true;
 	} else if (seed_sa_is_v1_array_active()) {
+		sa_resolved_zone_id = SEED_SA_ZONE_NATURAL;
 		int v1_lith_id = 0;
 		float v1_wetness = 0.0;
 		float v1_macro_slope = 0.0;
@@ -555,6 +576,10 @@ void fragment() {
 		);
 		final_world_n = v1_res.world_normal;
 		final_albedo = v1_res.albedo;
+		float v1_landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+		vec3 v1_lf_n = seed_reg_relief_normal(v_world_pos, wn, v1_landform * 0.11 * relief_strength);
+		final_world_n = normalize(final_world_n + (v1_lf_n - wn) * (1.0 - v1_res.puddle_mask * 0.90));
+		final_albedo = clamp(final_albedo * (1.0 + v1_landform * 0.25), vec3(0.004), vec3(0.95));
 		final_rough = v1_res.roughness;
 		final_metal = v1_res.metallic;
 		final_spec = v1_res.specular;
@@ -848,8 +873,12 @@ void fragment() {
 			vec3 deep_meadow = mix(srgb_to_linear(vec3(0.19, 0.30, 0.15)), srgb_to_linear(vec3(0.25, 0.36, 0.18)), lush_patch);
 			vec3 sunlit_meadow = mix(srgb_to_linear(vec3(0.32, 0.42, 0.22)), srgb_to_linear(vec3(0.43, 0.42, 0.24)), dry_upland);
 			grass_col = mix(deep_meadow, sunlit_meadow, clamp(blade_cell * 0.72 + lush_patch * 0.28, 0.0, 1.0));
-			grass_col = mix(grass_col, reg_foliage_lin * mix(0.84, 1.16, blade_cell), clamp(regional_harmony_strength * 0.65, 0.0, 0.65));
-			grass_col *= macro_mod * mix(vec3(1.0), vec3(1.32, 1.11, 0.88), dry_upland * v07_ground_macro_strength);
+			vec3 craft_meadow = seed_gnd_eval_natural_meadow_craft(
+				v_world_pos, wn, max(sem_wetness, wetness_global), cam_dist, reg_foliage_lin, regional_harmony_strength
+			);
+			grass_col = mix(grass_col, craft_meadow, 0.52);
+			grass_col = mix(grass_col, reg_foliage_lin * mix(0.84, 1.16, blade_cell), clamp(regional_harmony_strength * 0.45, 0.0, 0.45));
+			grass_col *= macro_mod * mix(vec3(1.0), vec3(1.24, 1.09, 0.90), dry_upland * v07_ground_macro_strength);
 			// Thin soil shows warm earth through turf crevices
 			float soil_peep_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * (0.18 + 0.40 * (1.0 - sem_soil_depth)) * detail_fade;
 			grass_col = mix(grass_col, srgb_to_linear(vec3(0.28, 0.22, 0.16)), clamp(soil_peep_mask, 0.0, 0.60));
@@ -1355,7 +1384,11 @@ void fragment() {
 				vec3 sunlit_blade = top_albedo * vec3(1.14, 1.16, 0.90);
 				vec3 soil_peep = srgb_to_linear(vec3(0.27, 0.22, 0.16));
 				vec3 turf_col = mix(deep_turf, sunlit_blade, clamp(blade_cell * 0.78 + lush_patch * 0.26, 0.0, 1.0));
-				turf_col = mix(turf_col, reg_foliage_lin * mix(0.85, 1.15, blade_cell), clamp(regional_harmony_strength * 0.55, 0.0, 0.55));
+				vec3 leg_craft_meadow = seed_gnd_eval_natural_meadow_craft(
+					v_world_pos, wn, wetness_global, cam_dist, reg_foliage_lin, regional_harmony_strength
+				);
+				turf_col = mix(turf_col, leg_craft_meadow, 0.45);
+				turf_col = mix(turf_col, reg_foliage_lin * mix(0.85, 1.15, blade_cell), clamp(regional_harmony_strength * 0.45, 0.0, 0.45));
 				float soil_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * 0.28 * detail_fade;
 				turf_col = mix(turf_col, soil_peep, soil_mask);
 
@@ -1575,7 +1608,7 @@ void fragment() {
 	}
 
 	// V5-13 Dedicated 16-layer geological strata / retaining wall facade array on steep terrain cliffs
-	if (use_facade_array && (facade_apply_to_all_faces || (wn.y < 0.72 && (!use_surface_array || v_surface_zone_id == SEED_SA_ZONE_NATURAL)))) {
+	if (use_facade_array && (facade_apply_to_all_faces || (wn.y < 0.72 && (!use_surface_array || sa_resolved_zone_id == SEED_SA_ZONE_NATURAL)))) {
 		float cliff_fa_w = facade_apply_to_all_faces
 			? clamp(facade_cliff_blend, 0.0, 1.0)
 			: ((1.0 - smoothstep(0.42, 0.72, wn.y)) * clamp(facade_cliff_blend, 0.0, 1.0));

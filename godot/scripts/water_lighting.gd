@@ -353,6 +353,25 @@ static func snapshot_water_ledger_readonly(ledger: Dictionary) -> Dictionary:
 	return ledger.duplicate(true)
 
 
+## Lightweight helper for consistent shallow-riverbed caustic attenuation.
+## Preserves hard zero-fake-caustics invariants: returns strictly 0.0 when dry,
+## sun is at/below horizon, or receiver is fully occluded.
+static func evaluate_shallow_bed_caustic_gain(
+	depth_m: float,
+	sun_elev_01: float,
+	occlusion_01: float
+) -> float:
+	if depth_m <= DEPTH_EPSILON or sun_elev_01 <= 0.0 or occlusion_01 <= OCCLUSION_EPSILON:
+		return 0.0
+	var d: float = maxf(depth_m, 0.0)
+	var elev_gate: float = _smoothstep(0.02, 0.25, clampf(sun_elev_01, 0.0, 1.0))
+	var occ_vis: float = clampf(occlusion_01, 0.0, 1.0)
+	var onset: float = _smoothstep(0.015, 0.16, d)
+	var deep_fade: float = 1.0 - _smoothstep(0.85, 4.5, d)
+	var beer_att: float = exp(-0.22 * d)
+	return clampf(onset * deep_fade * beer_att * elev_gate * occ_vis, 0.0, 1.0)
+
+
 static func _safe_unit_normal(n: Vector3) -> Vector3:
 	if n.length_squared() <= 1e-8:
 		return Vector3.UP

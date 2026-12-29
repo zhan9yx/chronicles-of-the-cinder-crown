@@ -305,6 +305,11 @@ const TERRAIN_COMPAT_UNIFORMS: Array[String] = [
 	"semantic_contact_ao_strength",
 ]
 
+const SURFACE_ARRAY_CRAFT_UNIFORMS: Array[String] = [
+	"surface_bank_stratification_strength",
+	"surface_shore_capillary_height_m",
+]
+
 ## Identical full-schema preset table for all 3 Market ground visual styles (A / B / C).
 const STYLE_PRESETS: Dictionary = {
 	"A_precision_flagstone": {
@@ -361,6 +366,8 @@ const STYLE_PRESETS: Dictionary = {
 		"terrain_semantic_moss_strength": 0.55,
 		"terrain_semantic_contact_ao_strength": 0.72,
 		"terrain_wet_shore_height_m": 2.2,
+		"surface_bank_stratification_strength": 0.78,
+		"surface_shore_capillary_height_m": 0.36,
 		"default_wetness_global": 0.0,
 		"default_ground_cover": {
 			"substrate": 0,
@@ -427,6 +434,8 @@ const STYLE_PRESETS: Dictionary = {
 		"terrain_semantic_moss_strength": 1.15,
 		"terrain_semantic_contact_ao_strength": 0.82,
 		"terrain_wet_shore_height_m": 2.6,
+		"surface_bank_stratification_strength": 0.85,
+		"surface_shore_capillary_height_m": 0.38,
 		"default_wetness_global": 0.14,
 		"default_ground_cover": {
 			"substrate": 1,
@@ -493,6 +502,8 @@ const STYLE_PRESETS: Dictionary = {
 		"terrain_semantic_moss_strength": 0.95,
 		"terrain_semantic_contact_ao_strength": 0.84,
 		"terrain_wet_shore_height_m": 2.4,
+		"surface_bank_stratification_strength": 0.92,
+		"surface_shore_capillary_height_m": 0.42,
 		"default_wetness_global": 0.06,
 		"default_ground_cover": {
 			"substrate": 4,
@@ -542,6 +553,9 @@ static func get_managed_uniform_names() -> Array[String]:
 		if not out.has(u):
 			out.append(u)
 	for u: String in TERRAIN_COMPAT_UNIFORMS:
+		if not out.has(u):
+			out.append(u)
+	for u: String in SURFACE_ARRAY_CRAFT_UNIFORMS:
 		if not out.has(u):
 			out.append(u)
 	return out
@@ -701,6 +715,8 @@ static func validate_packet(packet: Dictionary) -> Dictionary:
 		["stone_roughness", 0.45, 0.86],
 		["wet_roughness", 0.14, 0.38],
 		["strata_emphasis", 0.0, 1.5],
+		["bank_stratification_strength", 0.0, 1.0],
+		["shore_capillary_height_m", 0.05, 1.5],
 	]
 	for chk: Array in optional_checks:
 		var err_msg: String = _validate_optional_range(packet, str(chk[0]), float(chk[1]), float(chk[2]))
@@ -815,8 +831,10 @@ static func resolve_uniform_bundle(packet: Dictionary) -> Dictionary:
 		"regional_style_preset": int(cfg["regional_style_preset"]),
 		"regional_harmony_strength": float(cfg["regional_harmony_strength"]),
 		"regional_macro_breakup_strength": float(cfg["regional_macro_breakup_strength"]),
-		# Shared wetness global
+		# Shared wetness global & natural bank/shoreline craft controls
 		"wetness_global": wetness_global,
+		"surface_bank_stratification_strength": float(packet.get("bank_stratification_strength", cfg["surface_bank_stratification_strength"])),
+		"surface_shore_capillary_height_m": float(packet.get("shore_capillary_height_m", cfg["surface_shore_capillary_height_m"])),
 	}
 
 	var cobble_compat: Dictionary = {

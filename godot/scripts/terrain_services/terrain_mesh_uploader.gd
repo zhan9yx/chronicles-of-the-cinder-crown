@@ -254,6 +254,8 @@ static func create_terrain_pbr_material(is_rock_scatter: bool = false) -> Materi
 			sm.set_shader_parameter("turf_speckle_strength", 0.70 if is_rock_scatter else 0.92)
 			sm.set_shader_parameter("snow_sparkle_strength", 0.88)
 			sm.set_shader_parameter("wet_shore_height_m", 2.2)
+			sm.set_shader_parameter("surface_bank_stratification_strength", 0.85)
+			sm.set_shader_parameter("surface_shore_capillary_height_m", 0.38)
 			return sm
 	var fb: StandardMaterial3D = StandardMaterial3D.new()
 	fb.vertex_color_use_as_albedo = true
@@ -280,6 +282,8 @@ static func create_relief_semantic_material() -> Material:
 			sm.set_shader_parameter("semantic_moss_strength", 1.0)
 			sm.set_shader_parameter("semantic_contact_ao_strength", 0.78)
 			sm.set_shader_parameter("alpine_snowline_m", 178.0)
+			sm.set_shader_parameter("surface_bank_stratification_strength", 0.85)
+			sm.set_shader_parameter("surface_shore_capillary_height_m", 0.38)
 			return sm
 	var fb: StandardMaterial3D = StandardMaterial3D.new()
 	fb.vertex_color_use_as_albedo = true
@@ -338,7 +342,10 @@ static func build_stepped_chunk_mesh_fallback(
 			var h_s: float = padded_heights[idx + stride]
 			var max_step: float = maxf(maxf(absf(y_top - h_w), absf(y_top - h_e)), maxf(absf(y_top - h_n), absf(y_top - h_s)))
 			var jitter: float = FALLBACK.hash_2d(s_lo, s_hi, wx_cell, wz_cell, 71)
-			var top_col: Color = _fb_top_color(biome, y_top, max_step, jitter)
+			var wx_m: float = origin_x + x0 + FALLBACK.CELL_SIZE_M * 0.5
+			var wz_m: float = origin_z + z0 + FALLBACK.CELL_SIZE_M * 0.5
+			var patch_var: float = FALLBACK.vnoise_2d(s_lo, s_hi, wx_m, wz_m, 14.0, 179)
+			var top_col: Color = _fb_top_color(biome, y_top, max_step, jitter, patch_var)
 
 			var v0: Vector3 = Vector3(x0, y_top, z0)
 			var v1: Vector3 = Vector3(x1, y_top, z0)
@@ -374,25 +381,43 @@ static func build_stepped_chunk_mesh_fallback(
 	}
 
 
-static func _fb_top_color(biome: int, y: float, max_step: float, jitter: float) -> Color:
-	var tj: float = (jitter - 0.5) * 0.07
+static func _fb_top_color(biome: int, y: float, max_step: float, jitter: float, patch_var: float = 0.5) -> Color:
+	var tj: float = (jitter - 0.5) * 0.055
+	var pv: float = clampf(patch_var, 0.0, 1.0)
+	var warp_y: float = y + (pv - 0.5) * 0.65
 	if y >= 158.0:
 		return Color(clampf(0.90 + tj * 0.4, 0.0, 1.0), clampf(0.93 + tj * 0.4, 0.0, 1.0), clampf(0.97 + tj * 0.3, 0.0, 1.0), 1.0)
 	if y <= 0.2:
 		return Color(0.22, 0.27, 0.31, 1.0)
-	if y <= 2.8 and biome != FALLBACK.BIOME_BASALT_GORGE and biome != FALLBACK.BIOME_MARSH_FEN:
-		return Color(clampf(0.75 + tj, 0.0, 1.0), clampf(0.68 + tj, 0.0, 1.0), clampf(0.50 + tj, 0.0, 1.0), 1.0)
+	# Organic shoreline pebble/silt wet toe -> warm river sand/gravel bank
+	if warp_y <= 1.35 and biome != FALLBACK.BIOME_BASALT_GORGE and biome != FALLBACK.BIOME_MARSH_FEN:
+		var toe_pebble := Color(0.37, 0.35, 0.31, 1.0)
+		var wet_silt := Color(0.45, 0.40, 0.32, 1.0)
+		var c_toe: Color = toe_pebble.lerp(wet_silt, pv)
+		return Color(clampf(c_toe.r + tj, 0.0, 1.0), clampf(c_toe.g + tj, 0.0, 1.0), clampf(c_toe.b + tj, 0.0, 1.0), 1.0)
+	if warp_y <= 2.9 and biome != FALLBACK.BIOME_BASALT_GORGE and biome != FALLBACK.BIOME_MARSH_FEN:
+		var bank_sand := Color(0.71, 0.64, 0.47, 1.0)
+		var bank_gravel := Color(0.56, 0.51, 0.41, 1.0)
+		var c_bank: Color = bank_gravel.lerp(bank_sand, pv)
+		return Color(clampf(c_bank.r + tj, 0.0, 1.0), clampf(c_bank.g + tj, 0.0, 1.0), clampf(c_bank.b + tj, 0.0, 1.0), 1.0)
 	if max_step >= 2.2 and biome != FALLBACK.BIOME_TERRACOTTA_CANYON:
 		return FALLBACK.rock_color(biome)
+	# Moderate bank slopes expose warm bank earth/loam transitioning cleanly between turf and rock
+	if max_step >= 1.15 and biome != FALLBACK.BIOME_TERRACOTTA_CANYON and biome != FALLBACK.BIOME_ALPINE_SNOWPEAK:
+		var loam_t: float = clampf((max_step - 1.15) / 1.05 + (pv - 0.5) * 0.25, 0.0, 1.0)
+		var warm_loam := Color(0.39 + tj, 0.32 + tj, 0.23 + tj, 1.0)
+		var rock_c: Color = FALLBACK.rock_color(biome)
+		var c_slope: Color = warm_loam.lerp(rock_c, loam_t * 0.55)
+		return Color(clampf(c_slope.r, 0.0, 1.0), clampf(c_slope.g, 0.0, 1.0), clampf(c_slope.b, 0.0, 1.0), 1.0)
 	match biome:
 		FALLBACK.BIOME_COASTAL_BAY:
 			return Color(clampf(0.32 + tj, 0.0, 1.0), clampf(0.38 + tj, 0.0, 1.0), clampf(0.35 + tj, 0.0, 1.0), 1.0)
 		FALLBACK.BIOME_WHISPERING_FOREST:
-			return Color(clampf(0.19 + tj, 0.0, 1.0), clampf(0.38 + tj, 0.0, 1.0), clampf(0.22 + tj, 0.0, 1.0), 1.0)
+			return Color(clampf(0.19 + tj + (pv - 0.5) * 0.05, 0.0, 1.0), clampf(0.38 + tj + (pv - 0.5) * 0.06, 0.0, 1.0), clampf(0.21 + tj, 0.0, 1.0), 1.0)
 		FALLBACK.BIOME_TERRACOTTA_CANYON:
 			return Color(clampf(0.74 + tj, 0.0, 1.0), clampf(0.43 + tj, 0.0, 1.0), clampf(0.25 + tj, 0.0, 1.0), 1.0)
 		FALLBACK.BIOME_HIGHLAND_STEPPE:
-			return Color(clampf(0.46 + tj, 0.0, 1.0), clampf(0.50 + tj, 0.0, 1.0), clampf(0.30 + tj, 0.0, 1.0), 1.0)
+			return Color(clampf(0.46 + tj + (pv - 0.5) * 0.06, 0.0, 1.0), clampf(0.50 + tj + (pv - 0.5) * 0.04, 0.0, 1.0), clampf(0.29 + tj, 0.0, 1.0), 1.0)
 		FALLBACK.BIOME_BASALT_GORGE:
 			return Color(clampf(0.26 + tj, 0.0, 1.0), clampf(0.35 + tj, 0.0, 1.0), clampf(0.32 + tj, 0.0, 1.0), 1.0)
 		FALLBACK.BIOME_ALPINE_SNOWPEAK:
@@ -400,7 +425,11 @@ static func _fb_top_color(biome: int, y: float, max_step: float, jitter: float) 
 		FALLBACK.BIOME_MARSH_FEN:
 			return Color(clampf(0.24 + tj, 0.0, 1.0), clampf(0.41 + tj, 0.0, 1.0), clampf(0.29 + tj, 0.0, 1.0), 1.0)
 		_:
-			return Color(clampf(0.31 + tj, 0.0, 1.0), clampf(0.55 + tj, 0.0, 1.0), clampf(0.26 + tj, 0.0, 1.0), 1.0)
+			# Lush varied olive-emerald meadow turf with clover & sunlit dry-grass upland swells
+			var deep_turf := Color(0.25, 0.45, 0.21, 1.0)
+			var sunlit_turf := Color(0.39, 0.53, 0.25, 1.0)
+			var c_meadow: Color = deep_turf.lerp(sunlit_turf, pv)
+			return Color(clampf(c_meadow.r + tj, 0.0, 1.0), clampf(c_meadow.g + tj, 0.0, 1.0), clampf(c_meadow.b + tj, 0.0, 1.0), 1.0)
 
 
 static func _fb_push_quad(

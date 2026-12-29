@@ -169,17 +169,20 @@ void fragment() {
 		metal = mix(metal, metal * 0.25, char_w);
 	}
 
-	// 2. Wetness state: linear porous darkening, wet stone roughness (0.18-0.32), crisp water clearcoat.
+	// 2. Wetness state: linear porous darkening, capillary wet-shore sheen, wet stone roughness (0.18-0.32), crisp water clearcoat.
 	float wet = clamp(wetness_01, 0.0, 1.0);
 	if (wet > 0.001) {
-		float porous_darken = mix(1.0, mix(0.76, 0.46, clamp(porosity_01, 0.0, 1.0)), wet * (1.0 - metal));
+		float non_metal = 1.0 - metal;
+		float cap_sheen = smoothstep(0.18, 0.88, wet) * non_metal;
+		float porous_darken = mix(1.0, mix(0.74, 0.44, clamp(porosity_01, 0.0, 1.0)), wet * non_metal);
 		albedo *= porous_darken;
 		vec2 wet_pbr = seed_calibrate_stone_pbr(rough, micro_grain, wet);
-		rough = mix(rough, min(rough, wet_pbr.x), wet);
-		spec = mix(spec, wet_pbr.y, wet);
+		float cap_rough = mix(wet_pbr.x, clamp(mix(0.28, 0.18, cap_sheen), 0.18, 0.28), cap_sheen * 0.65);
+		rough = mix(rough, min(rough, cap_rough), wet);
+		spec = mix(spec, clamp(wet_pbr.y + fresnel_grazing * 0.14 * cap_sheen, 0.0, 0.90), wet);
 		if (quality_tier >= 1) {
-			clearcoat_val = max(clearcoat_val, wet * 0.72);
-			clearcoat_rough = min(clearcoat_rough, mix(0.24, 0.06, wet));
+			clearcoat_val = max(clearcoat_val, clamp(wet * 0.72 + cap_sheen * 0.08, 0.0, 0.82));
+			clearcoat_rough = min(clearcoat_rough, mix(0.22, 0.06, max(wet, cap_sheen)));
 		}
 	}
 

@@ -90,9 +90,13 @@ float seed_reg_terrain_landform(vec3 world_pos, vec3 world_normal, float cam_dis
 	float footprint = max(fw.x, fw.y);
 	float gentle_fade = (1.0 - smoothstep(118.0, 238.0, cam_dist)) * (1.0 - smoothstep(1.65, 3.8, footprint));
 	float fine_fade = (1.0 - smoothstep(52.0, 125.0, cam_dist)) * (1.0 - smoothstep(0.34, 1.20, footprint));
+	float hummock_fade = (1.0 - smoothstep(26.0, 58.0, cam_dist)) * (1.0 - smoothstep(0.14, 0.45, footprint));
 	float broad = seed_reg_noise2(p * 0.19 + vec2(11.4, 31.8)) - 0.5;
 	float fractured = seed_reg_noise2(p * 0.63 + vec2(-7.4, 19.2) + vec2(broad * 0.56, -broad * 0.68)) - 0.5;
-	return broad * gentle_fade * 0.76 + fractured * fine_fade * 0.52;
+	float hummock = (hummock_fade > 0.005)
+		? (seed_reg_noise2(p * 1.42 + vec2(19.7, -23.1) + vec2(-fractured * 0.45, fractured * 0.38)) - 0.5) * hummock_fade * 0.34
+		: 0.0;
+	return broad * gentle_fade * 0.76 + fractured * fine_fade * 0.52 + hummock;
 }
 
 vec3 seed_reg_relief_normal(vec3 position, vec3 normal, float height) {

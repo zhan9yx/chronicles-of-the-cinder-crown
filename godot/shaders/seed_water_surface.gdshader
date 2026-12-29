@@ -136,6 +136,12 @@ float hash21(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+vec2 hash22(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.xx + p3.yz) * p3.zy);
+}
+
 float value_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -145,6 +151,145 @@ float value_noise(vec2 p) {
 	float c = hash21(i + vec2(0.0, 1.0));
 	float d = hash21(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Analytical 2D value-noise gradient for crisp multi-octave water wavelets
+vec2 value_noise_grad(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	float dx = du.x * ((b - a) + (a - b - c + d) * u.y);
+	float dy = du.y * ((c - a) + (a - b - c + d) * u.x);
+	return vec2(dx, dy);
+}
+
+// 3-octave cross-faded dual-phase swell + wind-chop + capillary normal perturbation
+vec3 eval_multi_octave_water_normal(
+	vec3 base_n,
+	vec2 eval_xz,
+	vec2 vel_xz,
+	float channel,
+	float open_sea,
+	float view_distance,
+	out float out_ripple_scalar
+) {
+	float dir_len = length(wind_dir_xz);
+	vec2 w_dir = dir_len > 1e-4 ? (wind_dir_xz / dir_len) : vec2(0.85, 0.52);
+	vec2 w_perp = vec2(-w_dir.y, w_dir.x);
+
+	vec2 drift = vel_xz + w_dir * clamp(0.28 + wind_speed_mps * 0.075, 0.25, 1.35) * (1.0 - channel * 0.5);
+	float d_len = length(drift);
+	vec2 axis = d_len > 0.05 ? (drift / d_len) : w_dir;
+	vec2 axis_perp = vec2(-axis.y, axis.x);
+
+	// Distance-antialiased octave weights
+	float aa_macro = mix(1.0, 0.45, smoothstep(140.0, 420.0, view_distance));
+	float aa_mid = 1.0 - smoothstep(65.0, 220.0, view_distance);
+	float aa_fine = (1.0 - smoothstep(26.0, 120.0, view_distance)) * (reflection_tier >= 1 ? 1.0 : 0.45);
+
+	// Dual-phase bounded cycles prevent flow filament stretching during long sessions
+	float p_m0 = fract(sim_time * 0.24);
+	float p_m1 = fract(p_m0 + 0.5);
+	float bw_m = abs(p_m0 * 2.0 - 1.0);
+
+	float p_c0 = fract(sim_time * 0.42);
+	float p_c1 = fract(p_c0 + 0.5);
+	float bw_c = abs(p_c0 * 2.0 - 1.0);
+
+	// Octave 1: Broad swell (~3.6m wavelength)
+	vec2 uv_s0 = (eval_xz - drift * (p_m0 / 0.24) * 0.55) * 0.34;
+	vec2 uv_s1 = (eval_xz - drift * (p_m1 / 0.24) * 0.55) * 0.34 + vec2(4.7, 6.3);
+	vec2 g_swell = mix(value_noise_grad(uv_s0), value_noise_grad(uv_s1), bw_m) * (0.48 * aa_macro);
+
+	// Octave 2: Wind-chop / riffles (~1.15m wavelength, aligned with drift)
+	vec2 aligned_mid = vec2(dot(eval_xz, axis) * 0.92, dot(eval_xz, axis_perp) * 1.38);
+	vec2 uv_c0 = aligned_mid - vec2(p_c0 * 1.55, 0.0);
+	vec2 uv_c1 = aligned_mid - vec2(p_c1 * 1.55, 0.0) + vec2(3.4, 5.1);
+	vec2 g_chop_local = mix(value_noise_grad(uv_c0), value_noise_grad(uv_c1), bw_c) * (0.52 * aa_mid);
+	vec2 g_chop = axis * g_chop_local.x + axis_perp * g_chop_local.y;
+
+	// Scalar ripple carrier for lacy shore foam modulation
+	out_ripple_scalar = mix(value_noise(uv_c0), value_noise(uv_c1), bw_c);
+
+	vec2 total_grad = g_swell + g_chop;
+
+	// Octave 3: Fine capillary facets (~0.38m wavelength, oblique cross-wind axis)
+	if (aa_fine > 0.01) {
+		float p_f0 = fract(sim_time * 0.68);
+		float p_f1 = fract(p_f0 + 0.5);
+		float bw_f = abs(p_f0 * 2.0 - 1.0);
+		vec2 cross_axis = normalize(w_dir * 0.58 + w_perp * 0.81);
+		vec2 cross_perp = vec2(-cross_axis.y, cross_axis.x);
+		vec2 aligned_fine = vec2(dot(eval_xz, cross_axis) * 2.55, dot(eval_xz, cross_perp) * 2.85);
+		vec2 g_f0 = value_noise_grad(aligned_fine - vec2(p_f0 * 1.8, p_f0 * 0.4) + vec2(17.2, 11.9));
+		vec2 g_f1 = value_noise_grad(aligned_fine - vec2(p_f1 * 1.8, p_f1 * 0.4) + vec2(23.5, 19.1));
+		vec2 g_fine_local = mix(g_f0, g_f1, bw_f) * (0.30 * aa_fine);
+		total_grad += cross_axis * g_fine_local.x + cross_perp * g_fine_local.y;
+	}
+
+	float wind_energy = clamp(0.72 + wind_speed_mps * 0.065, 0.70, 1.62);
+	float style_amp = (render_style == 1 ? 0.13 : 0.26) * mix(0.74, 1.02, open_sea) * wind_energy;
+	vec3 perturbed = normalize(base_n + vec3(-total_grad.x, 0.0, -total_grad.y) * style_amp);
+	if (render_style == 1) {
+		vec3 snapped = normalize(floor(perturbed * 5.0 + 0.5) / 5.0 + vec3(0.0, 0.001, 0.0));
+		perturbed = normalize(mix(perturbed, snapped, voxel_normal_snap * 0.65));
+	}
+	return perturbed;
+}
+
+// Multi-scale lacy/cellular shoreline & pier foam noise
+float eval_lacy_shore_foam(vec2 xz, vec2 vel, float t) {
+	float p0 = fract(t * 0.36);
+	float p1 = fract(p0 + 0.5);
+	float bw = abs(p0 * 2.0 - 1.0);
+	vec2 drift = vel * 0.55 + wind_dir_xz * min(wind_speed_mps * 0.04, 0.35);
+	vec2 u0 = xz * 1.75 - drift * (p0 / 0.36);
+	vec2 u1 = xz * 1.75 - drift * (p1 / 0.36) + vec2(6.1, 4.3);
+	float w0 = value_noise(u0 * 0.72 + vec2(2.3, -1.7));
+	float w1 = value_noise(u1 * 0.72 + vec2(2.3, -1.7));
+	float m0 = value_noise(u0 + vec2(w0, -w0) * 0.85);
+	float m1 = value_noise(u1 + vec2(w1, -w1) * 0.85);
+	float f0 = value_noise(u0 * 3.0 + vec2(w0 * 1.6, 5.1));
+	float f1 = value_noise(u1 * 3.0 + vec2(w1 * 1.6, 5.1));
+	float fine_lace = pow(1.0 - abs(mix(f0, f1, bw) * 2.0 - 1.0), 2.1);
+	return clamp(mix(m0, m1, bw) * 0.56 + fine_lace * 0.54, 0.0, 1.0);
+}
+
+// Subtle warm submerged sand/pebble bed synthesis for shallow water (0.0..1.5m)
+vec3 eval_shallow_bed_pebbles(vec2 xz, float day, float shore_ao, float detail_w) {
+	vec2 p_uv = xz * 3.0;
+	vec2 ci = floor(p_uv);
+	vec2 cf = fract(p_uv);
+	float md = 2.0;
+	float sd = 2.0;
+	vec2 bid = ci;
+	for (int dz = -1; dz <= 1; dz++) {
+		for (int dx = -1; dx <= 1; dx++) {
+			vec2 off = vec2(float(dx), float(dz));
+			vec2 cid = ci + off;
+			vec2 jit = hash22(cid) * 0.70 + 0.15;
+			float d = length(off + jit - cf);
+			if (d < md) {
+				sd = md;
+				md = d;
+				bid = cid;
+			} else if (d < sd) {
+				sd = d;
+			}
+		}
+	}
+	float peb_edge = smoothstep(0.05, 0.24, sd - md);
+	float st = hash21(bid + vec2(13.1, 7.7));
+	float sand_v = value_noise(xz * 0.45 + vec2(2.7, -3.4));
+	vec3 sand = mix(vec3(0.38, 0.34, 0.24), vec3(0.50, 0.44, 0.31), sand_v);
+	vec3 stone = mix(vec3(0.25, 0.27, 0.25), vec3(0.46, 0.39, 0.29), smoothstep(0.2, 0.8, st));
+	vec3 bed = mix(sand * 0.78, stone, peb_edge * mix(0.25, 0.80, detail_w));
+	return bed * mix(0.20, 1.0, day) * mix(1.0, 0.58, shore_ao);
 }
 
 float eval_radial_ring(vec2 xz, vec4 src, float wave_k, float wave_omega, float spatial_decay, float time_decay, out float foam_out) {
@@ -432,22 +577,17 @@ void fragment() {
 	if (!FRONT_FACING) {
 		world_n = -world_n;
 	}
-	// Cross-fade bounded advection phases so the velocity gradient cannot
-	// stretch a flow filament indefinitely during a long play session.
-	float phase = fract(sim_time * 0.32);
-	vec2 drift = v_vel_xz + wind_dir_xz * min(wind_speed_mps * 0.055, 0.8) * (1.0 - channel);
-	vec2 uv_a = (eval_xz - drift * (phase / 0.32)) * 1.45;
-	vec2 uv_b = (eval_xz - drift * (fract(phase + 0.5) / 0.32)) * 1.45 + vec2(3.4, 5.1);
-	float blend = abs(phase * 2.0 - 1.0);
-	float ripple = mix(value_noise(uv_a), value_noise(uv_b), blend);
-	vec2 slope = vec2(ripple - 0.5, 0.0);
-	if (reflection_tier >= 2 && detail > 0.0) {
-		slope.y = mix(value_noise(uv_a + 7.3), value_noise(uv_b + 7.3), blend) - 0.5;
-	}
-	float micro_amp = (render_style == 1 ? 0.065 : 0.14) * mix(0.58, 1.0, open_sea) * detail;
-	vec2 axis = drift / max(length(drift), 0.05);
-	vec2 micro = axis * slope.x + vec2(-axis.y, axis.x) * slope.y;
-	world_n = normalize(world_n + vec3(micro.x, 0.0, micro.y) * micro_amp);
+	// 3-octave cross-faded dual-phase swell + wind-chop + capillary normal perturbation
+	float ripple = 0.5;
+	world_n = eval_multi_octave_water_normal(
+		world_n,
+		eval_xz,
+		v_vel_xz,
+		channel,
+		open_sea,
+		view_distance,
+		ripple
+	);
 
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 	NORMAL = view_n;
@@ -495,14 +635,17 @@ void fragment() {
 	// Apply subtle pier/quay overhang darkening and night luminance scaling
 	volume_tint *= mix(1.0, 0.62, frag_shore_ao) * mix(0.22, 1.0, day);
 
-	// Screen-space refracted bed color (active in Opt 2; softly stylized in Opt 1)
+	// Screen-space refracted bed color + shallow riverbed pebble/sand clarity (0.0..1.5m)
 	vec2 screen_slope = (VIEW_MATRIX * vec4(world_n.x, 0.0, world_n.z, 0.0)).xy;
 	vec2 refract_uv = clamp(SCREEN_UV + screen_slope * refraction_strength * smoothstep(0.0, 0.6, optical_depth) * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
 	vec3 refracted_scene = textureLod(screen_texture, refract_uv, 0.0).rgb * refraction_tint;
 	float shallow_clear = use_vertex_shoreline_data ? (1.0 - smoothstep(0.0, 1.8, optical_depth)) * shallow_refraction_boost : 0.0;
-	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.64) + shallow_clear, 0.0, 0.82);
+	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.66) + shallow_clear, 0.0, 0.84);
 	float bed_visible = raw_depth > 0.0 ? 1.0 - smoothstep(bed_path + 0.25, bed_path + 1.5, scene_path * max(abs(world_v.y), 0.1)) : 0.0;
-	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, refract_weight * bed_visible);
+	float shallow_pebble_w = (1.0 - smoothstep(0.15, 1.55, optical_depth)) * (render_style == 1 ? 0.40 : 0.68);
+	vec3 shallow_bed_synth = eval_shallow_bed_pebbles(eval_xz, day, frag_shore_ao, detail) * beer_transmittance;
+	vec3 absorbed_water = mix(volume_tint, shallow_bed_synth, shallow_pebble_w * (1.0 - bed_visible * 0.55));
+	absorbed_water = mix(absorbed_water, refracted_scene * beer_transmittance, refract_weight * bed_visible);
 	if (use_vertex_shoreline_data) {
 		float wet_band_t = (1.0 - smoothstep(0.0, max(shore_foam_distance_m * 1.4, 1.0), max(frag_shore_dist, 0.0))) * clamp(v_vert_shore_attr.b, 0.0, 1.0);
 		absorbed_water *= mix(1.0, 1.0 - wetness_band_darken * 0.45, wet_band_t);
@@ -510,8 +653,8 @@ void fragment() {
 
 	// Dual-layer caustics (strictly gated by daylight, shallow-to-mid depth & overhang shadow)
 	float caustic_raw = 0.0;
-	if (reflection_tier >= 2 && detail > 0.0 && day > 0.0 && optical_depth < 4.5 && caustic_strength > 0.0) {
-		caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time);
+	if (reflection_tier >= 1 && detail > 0.0 && day > 0.0 && optical_depth < 4.5 && caustic_strength > 0.0) {
+		caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time) * (reflection_tier >= 2 ? 1.0 : 0.72);
 	}
 	if (render_style == 1) {
 		caustic_raw = step(0.46, caustic_raw) * 0.85;
@@ -558,20 +701,22 @@ void fragment() {
 
 	// Shore distance wave-lap foam, pier contact foam, inflow aeration, and dynamic wakes
 	// The SDF and contact textures locate possible breaking water. Only wind,
-	// current or a physical interaction can actually aerate it.
+	// current or a physical interaction can actually aerate it (active cleanly from light breeze >= 0.5 m/s).
 	float shore_dist = max(frag_shore_dist, 0.0);
 	float dist_prox = 1.0 - smoothstep(0.0, max(shore_foam_distance_m, 0.25), shore_dist);
 	float toe = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), frag_bathy_depth);
-	float contact = max(max(dist_prox, toe * frag_shore_tex_foam), frag_pier_tex_foam * pier_foam_strength);
-	float breaker = smoothstep(0.3, 6.5, wind_speed_mps) * (1.0 - 0.68 * channel);
-	float shear = smoothstep(0.08, 1.15, speed);
-	float lap = 0.5 + 0.5 * sin(shore_dist * 4.4 + sim_time * 2.5 + ripple * 3.8);
-	float foam_noise = mix(0.5, ripple, detail);
-	float shore_foam = contact * max(breaker, shear) * smoothstep(0.37, 0.78, foam_noise * 0.6 + lap * 0.48);
-	float flow_foam = (frag_inflow_foam * shear + smoothstep(1.35, 3.2, speed)) * smoothstep(0.43, 0.78, foam_noise);
-	float wake = v_interaction_foam * (0.65 + 0.75 * foam_noise) + v_contact_foam;
-	float raw_foam = clamp((shore_foam + flow_foam * 0.82 + wake) * frag_wet_mask, 0.0, 1.0);
-	float final_foam = render_style == 1 ? step(0.42, raw_foam) * 0.92 : smoothstep(0.18, 0.82, raw_foam);
+	float contact = max(max(dist_prox, toe * max(frag_shore_tex_foam, 0.55)), frag_pier_tex_foam * pier_foam_strength);
+	float light_breeze = smoothstep(0.12, 0.50, wind_speed_mps) * 0.44 + smoothstep(0.50, 5.5, wind_speed_mps) * 0.56;
+	float breaker = light_breeze * (1.0 - 0.55 * channel);
+	float shear = smoothstep(0.06, 1.05, speed);
+	float lacy_foam = eval_lacy_shore_foam(eval_xz, v_vel_xz, sim_time);
+	float lap = 0.5 + 0.5 * sin(shore_dist * 4.6 + sim_time * 2.5 + lacy_foam * 3.8);
+	float foam_noise = mix(0.5, mix(ripple, lacy_foam, 0.72), detail);
+	float shore_foam = contact * max(breaker, shear) * smoothstep(0.32, 0.76, foam_noise * 0.64 + lap * 0.46);
+	float flow_foam = (frag_inflow_foam * shear + smoothstep(1.35, 3.2, speed)) * smoothstep(0.40, 0.78, foam_noise);
+	float wake = v_interaction_foam * (0.68 + 0.72 * foam_noise) + v_contact_foam;
+	float raw_foam = clamp((shore_foam + flow_foam * 0.84 + wake) * frag_wet_mask, 0.0, 1.0);
+	float final_foam = render_style == 1 ? step(0.42, raw_foam) * 0.92 : smoothstep(0.16, 0.80, raw_foam);
 
 	// Night-safe foam luminance (lit by ambient/moon, never self-lit neon white!)
 	vec3 foam_light = mix(sky_day_reflect, sun_color, sun_elev * (1.0 - frag_shore_ao));
