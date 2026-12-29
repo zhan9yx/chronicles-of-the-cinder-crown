@@ -1073,201 +1073,136 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 		"camp_lair" if tier == "camp" else ("hamlet" if tier == "post_station" else "village")
 	)))
 	var lots: Array[Dictionary] = []
-	var cottage_entry := "c7_town_housing_cottage_t1"
-	var lodge_entry := "c6_homeland_human_birch_farmhouse"
-	var tent_entry := "mc_wild_explorer_canvas_tent"
-	var hearth_entry := "mc_wild_campfire_log_ring_kit"
-	var shrine_entry := "c10_rdw_roadside_blessing_shrine"
-	match biome:
-		"alpine_snowpeak":
-			cottage_entry = "c6_guild_frontier_camp_cabin"
-			lodge_entry = "c9_blp_pinebough_lantern_waystation"
-			tent_entry = "c11_trp_icecavern_stove_felt_tent"
-			hearth_entry = "c10_rdw_mountain_windbreak_hearth"
-			shrine_entry = "c8_lnd_snowridge_wayfinder_cairn"
-		"terracotta_canyon":
-			cottage_entry = "c6_homeland_dwarf_greystone_house"
-			lodge_entry = "c6_homeland_dwarf_copperfurnace_smithy"
-			tent_entry = "mc_wild_explorer_canvas_tent"
-			hearth_entry = "c10_rdw_mountain_windbreak_hearth"
-			shrine_entry = "c10_run_roadside_earth_shrine"
-		"basalt_gorge":
-			cottage_entry = "c6_homeland_dragon_basalt_dwelling"
-			lodge_entry = "c11_trp_magma_shield_basalt_shelter"
-			tent_entry = "c11_trp_magma_shield_basalt_shelter"
-			hearth_entry = "c10_run_stone_hand_brazier"
-			shrine_entry = "c10_run_traveler_prayer_cairn"
-		"whispering_forest":
-			cottage_entry = "c6_homeland_elf_bough_cottage"
-			lodge_entry = "c6_homeland_elf_root_teapost"
-			tent_entry = "c8_lnd_woodland_hunter_lean_to"
-			hearth_entry = "c9_clu_warm_unattended_hearth"
-			shrine_entry = "c10_run_forester_antler_shrine"
-		"marsh_fen":
-			cottage_entry = "c6_homeland_demon_slate_cottage"
-			lodge_entry = "c6_homeland_harbor_shipwood_cot"
-			tent_entry = "c11_trp_moss_stone_refuge_hut"
-			hearth_entry = "c10_run_stone_hand_brazier"
-			shrine_entry = "c10_run_red_ribbon_wishing_stone"
-		"highland_steppe":
-			cottage_entry = "c6_homeland_orc_hide_yurt_lodge"
-			lodge_entry = "c6_homeland_human_postroad_stable"
-			tent_entry = "mc_wild_heraldic_field_pavilion_tent"
-			hearth_entry = "mc_wild_campfire_log_ring_kit"
-			shrine_entry = "c10_run_crossroad_windward_stele"
-		"coastal_bay":
-			cottage_entry = "c6_homeland_harbor_shipwood_cot"
-			lodge_entry = "c6_homeland_harbor_hawser_waystation"
-			tent_entry = "c10_cst_saltworker_thatch_shade"
-			hearth_entry = "c10_cst_ironpan_salt_hearth"
-			shrine_entry = "c10_run_pearl_diver_shell_shrine"
-	var landmarks: Array = layout.get("landmarks", []) as Array
-	for lm_i: int in range(landmarks.size()):
-		var lm: Dictionary = landmarks[lm_i] as Dictionary
-		var lp: Array = lm.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(lp[0]), float(lp[1]))
-		var lm_kind: String = str(lm.get("kind", "well"))
-		var lm_entry: String = hearth_entry if lm_kind == "campfire" else (
-			"c10_urb_windlass_street_well" if tier == "post_station" else "c7_town_civic_well_pavilion")
-		var lm_role: String = "lamp" if lm_kind == "campfire" else ("civic" if tier == "village" else "farm")
-		if not _near_road(pt, _half_bounds(lm_entry).length() + 0.6):
-			lots.append({"entry": lm_entry, "point": pt, "yaw": 0.0, "role": lm_role,
-				"reservation_id": "%s/heart_%d" % [sid, lm_i]})
-	var cottages: Array = layout.get("cottages", []) as Array
-	var max_structures: int = 8 if tier == "village" else (3 if tier == "post_station" else 5)
-	for ci: int in range(mini(cottages.size(), max_structures)):
-		var plot: Dictionary = cottages[ci] as Dictionary
-		var pp: Array = plot.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(pp[0]), float(pp[1]))
-		var yaw: float = deg_to_rad(float(plot.get("yaw_deg", 0.0)))
-		var entry: String = cottage_entry
-		var role: String = "housing"
-		if tier == "post_station":
-			if ci == 0:
-				entry = "c6_homeland_human_postroad_stable"
-				role = "stable"
-			elif ci == 1:
-				entry = lodge_entry
-				role = "trade"
-			else:
-				entry = "c7_town_defense_watchtower_t1"
-				role = "watch"
-		elif tier == "camp":
-			entry = tent_entry if ci % 2 == 0 else "mc_wild_explorer_canvas_tent"
-			role = "camp_tent"
-		elif ci == 0:
-			entry = lodge_entry
-			role = "trade"
-		elif ci == 1:
-			entry = "c7_town_granary_t1"
-			role = "farmhouse"
-		entry = Plan.resolve_scale_matched_building(entry, role, proc_scale_tier, biome)
-		var entry_tags: Dictionary = Plan.asset_world_tags(entry)
-		if _near_road(pt, _half_bounds(entry).length() + 0.6):
-			continue
-		lots.append({
-			"entry": entry,
-			"point": pt,
-			"yaw": yaw,
-			"role": role,
-			"reservation_id": "%s/plot_%d" % [sid, ci],
-			"story_band": str(entry_tags.get("storyBand", "")),
-			"style_family": str(entry_tags.get("styleFamily", "")),
-			"compound_role": str(entry_tags.get("compoundRole", "")),
-			"settlement_tiers": entry_tags.get("settlementTiers", []),
-		})
+	var placed_pts: Array[Dictionary] = []
+
+	# Align every procedural village/hamlet cleanly (<= 2 deg) to the nearest regional road tangent!
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	var block_yaw: float = -axis.angle()
+	var seed_local: int = _seed_value ^ abs(sid.hash())
+
+	var append_template_lots := func(stamped: Dictionary, tag: String) -> void:
+		var t_lots: Array = stamped.get("lots", []) as Array
+		for li: int in range(t_lots.size()):
+			var raw_l: Variant = t_lots[li]
+			if not (raw_l is Dictionary):
+				continue
+			var l: Dictionary = (raw_l as Dictionary).duplicate(true)
+			var entry: String = str(l.get("entry", ""))
+			var pt: Vector2 = l.get("point", center) as Vector2
+			if entry.is_empty():
+				continue
+			var hb: Vector2 = _half_bounds(entry)
+			var rad_m: float = maxf(maxf(hb.x, hb.y) * 0.72, 1.1)
+			var is_bld: bool = str(l.get("role", "")) in BUILDINGS
+			if _near_road(pt, rad_m + (0.45 if is_bld else 0.25)):
+				continue
+			var overlap: bool = false
+			for pp: Dictionary in placed_pts:
+				# Enforce strict >= 3.0m clear wall-to-wall spacing between village cottages/barns!
+				var min_d: float = rad_m + float(pp["r"]) + (3.0 if is_bld and bool(pp["b"]) else 0.55)
+				if pt.distance_to(pp["p"] as Vector2) < maxf(1.4, min_d):
+					overlap = true
+					break
+			if overlap:
+				continue
+			l["reservation_id"] = "%s/%s_%d" % [sid, tag, li]
+			lots.append(l)
+			placed_pts.append({"p": pt, "r": rad_m, "b": is_bld})
+
 	if tier == "camp":
-		var enc_arr: Array = layout.get("enclosures", []) as Array
-		for enc_v: Variant in enc_arr:
-			if not (enc_v is Dictionary):
-				continue
-			var enc_d: Dictionary = enc_v as Dictionary
-			if str(enc_d.get("kind", "")) != "camp_lair_ring":
-				continue
-			var verts: Array = enc_d.get("vertices", []) as Array
-			var pal_entry: String = Plan.resolve_scale_matched_building("c7_town_defense_palisade_t1", "lair_palisade", &"camp_lair", biome)
-			var pal_tags: Dictionary = Plan.asset_world_tags(pal_entry)
-			for vi: int in range(1, maxi(1, verts.size() - 1)):
-				var vp: Array = verts[vi] as Array
-				if vp.size() >= 2:
-					var p2 := Vector2(float(vp[0]), float(vp[1]))
-					if not _near_road(p2, _half_bounds(pal_entry).length() + 0.5):
-						var tang_yaw: float = atan2(p2.y - center.y, p2.x - center.x) + PI * 0.5
-						lots.append({
-							"entry": pal_entry,
-							"point": p2,
-							"yaw": tang_yaw,
-							"role": "farm",
-							"reservation_id": "%s/lair_ring_%d" % [sid, vi],
-							"story_band": str(pal_tags.get("storyBand", "")),
-							"style_family": str(pal_tags.get("styleFamily", "")),
-							"compound_role": str(pal_tags.get("compoundRole", "")),
-							"settlement_tiers": pal_tags.get("settlementTiers", []),
-						})
-	var stalls: Array = layout.get("stalls", []) as Array
-	for si: int in range(mini(stalls.size(), 3)):
-		var st: Dictionary = stalls[si] as Dictionary
-		var sp: Array = st.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(sp[0]), float(sp[1]))
-		var st_entry: String = "c10_urb_slanted_veggie_stall" if si % 2 == 0 else "c10_urb_twowheel_plank_handcart"
-		if not _near_road(pt, _half_bounds(st_entry).length() + 0.5):
-			lots.append({"entry": st_entry, "point": pt, "yaw": deg_to_rad(float(st.get("yaw_deg", 0.0))),
-				"role": "stall", "reservation_id": "%s/stall_%d" % [sid, si]})
-	var accent_specs: Array = []
-	if tier == "post_station":
-		accent_specs = [
-			{"entry": "c10_rdw_fourway_wood_signpost", "off": Vector2(5.5, 4.0), "role": "sign"},
-			{"entry": "c10_rdw_roadside_horse_trough", "off": Vector2(-5.5, 4.0), "role": "farm"},
-			{"entry": "c10_rdw_shaded_traveler_bench", "off": Vector2(6.0, -4.5), "role": "stall"},
-			{"entry": "c10_rdw_night_guide_stone_lantern", "off": Vector2(-5.0, -5.0), "role": "lamp"},
-		]
-	elif tier == "camp":
-		accent_specs = [
-			{"entry": "c11_trp_expedition_two_wheel_cart", "off": Vector2(5.5, 3.5), "role": "stall"},
-			{"entry": "c8_str_firewood_stack_corner", "off": Vector2(-4.5, 3.5), "role": "farm"},
-			{"entry": "mc_lit_camp_stake_oil_lantern", "off": Vector2(4.0, -4.5), "role": "lamp"},
-		]
+		var lair_res: Dictionary = Plan.stamp_rural_block_template(
+			"monster_lair_camp_template", center, block_yaw, biome, &"camp_lair", seed_local
+		)
+		append_template_lots.call(lair_res, "lair")
+	elif tier == "post_station":
+		var farm_res: Dictionary = Plan.stamp_rural_block_template(
+			"rural_farmstead_cluster", center, block_yaw, biome, &"hamlet", seed_local
+		)
+		append_template_lots.call(farm_res, "hamlet_farm")
 	else:
-		accent_specs = [
-			{"entry": shrine_entry, "off": Vector2(6.5, 5.5), "role": "marker"},
-			{"entry": "c10_rdw_fourway_wood_signpost", "off": Vector2(-6.5, 4.5), "role": "sign"},
-			{"entry": "c10_rdw_night_guide_stone_lantern", "off": Vector2(5.5, -5.5), "role": "lamp"},
+		# Cohesive village: central Hamlet Village Green block + adjacent Rural Farmstead Cluster!
+		var green_res: Dictionary = Plan.stamp_rural_block_template(
+			"hamlet_green_block", center, block_yaw, biome, proc_scale_tier, seed_local
+		)
+		append_template_lots.call(green_res, "green")
+		var perp := Vector2(-axis.y, axis.x).normalized()
+		var farm_off: Vector2 = perp * 38.0
+		if _near_road(center + farm_off, 14.0):
+			farm_off = -perp * 38.0
+		if not _near_road(center + farm_off, 12.0):
+			var farm_res2: Dictionary = Plan.stamp_rural_block_template(
+				"rural_farmstead_cluster", center + farm_off, block_yaw + PI, biome, proc_scale_tier, seed_local + 73
+			)
+			append_template_lots.call(farm_res2, "farmstead")
+		# Frame the cleared village green & farmstead perimeter with natural grouped orchard/grove clusters
+		var rpal: Dictionary = Plan.get_rural_biome_palette(biome)
+		var tree_entry: String = str(rpal.get("tree", "eco_can_orchard_apple_tree_gnarled"))
+		var ca: float = cos(block_yaw)
+		var sa: float = sin(block_yaw)
+		var grove_pts: Array = [
+			[-26.0, -18.0], [-22.5, -21.0], [26.0, -18.0], [22.5, -21.0],
+			[-27.5, 14.0], [-24.0, 17.5], [27.5, 14.0], [24.0, 17.5],
+			[-15.0, -24.5], [15.0, -24.5],
 		]
-	for ai: int in range(accent_specs.size()):
-		var spec: Dictionary = accent_specs[ai] as Dictionary
-		var pt: Vector2 = center + (spec["off"] as Vector2)
-		var entry: String = str(spec["entry"])
-		if not _near_road(pt, _half_bounds(entry).length() + 0.6):
-			lots.append({"entry": entry, "point": pt, "yaw": float(ai) * 0.7,
-				"role": str(spec["role"]), "reservation_id": "%s/accent_%d" % [sid, ai]})
+		for ti: int in range(grove_pts.size()):
+			var local_t: Array = grove_pts[ti]
+			var wpt: Vector2 = center + Vector2(float(local_t[0]) * ca + float(local_t[1]) * sa, -float(local_t[0]) * sa + float(local_t[1]) * ca)
+			if not _near_road(wpt, 4.5):
+				lots.append({
+					"entry": tree_entry,
+					"point": wpt,
+					"yaw": float(ti) * 0.95,
+					"role": "orchard",
+					"reservation_id": "%s/shade_tree_%d" % [sid, ti],
+				})
+
 	for lot: Dictionary in lots:
 		var rid: String = str(lot.get("reservation_id", ""))
 		if not rid.is_empty() and not _lot_reservations.has(rid):
 			var lkind := "building" if lot.role in BUILDINGS else "town_lot"
 			_reserve_lot(rid, lkind, lot)
-	if _settlement_node != null and is_instance_valid(_settlement_node):
-		lots.append({
-			"entry": "",
-			"settlement_terrace_ground": true,
-			"settlement_id": sid,
-			"site": detail,
-			"point": center,
-			"biome_id": biome,
-			"yaw": 0.0,
-			"role": "settlement_terrace_ground",
-		})
+	# Attach branching packed-earth village footpaths, rustic split-rail cottage yards, and
+	# plowed crop plots so procedural villages feel organically connected (ZERO grey verge stubs!).
 	if tier in ["village", "post_station"]:
+		var proc_cfg: Dictionary = {
+			"fenceStyle": "timber_split_rail",
+			"biome": biome,
+		}
 		lots.append({
 			"entry": "",
-			"town_road_verge_clusters": true,
+			"town_door_footpaths": true,
 			"site": detail,
-			"town_config": {},
+			"town_config": proc_cfg,
 			"point": center,
-			"market_square_enabled": false,
-			"market_square_center": Vector2.INF,
-			"market_square_radius_m": 0.0,
+			"market_square_enabled": true,
+			"market_square_center": center,
+			"market_square_radius_m": 4.2,
 			"yaw": 0.0,
-			"role": "town_verge_cluster",
+			"role": "town_door_footpath",
+		})
+		lots.append({
+			"entry": "",
+			"town_cottage_yards": true,
+			"site": detail,
+			"town_config": proc_cfg,
+			"point": center,
+			"market_square_enabled": true,
+			"market_square_center": center,
+			"market_square_radius_m": 6.5,
+			"yaw": 0.0,
+			"role": "town_cottage_yard",
+		})
+		lots.append({
+			"entry": "",
+			"town_agricultural_belt": true,
+			"site": detail,
+			"town_config": proc_cfg,
+			"point": center,
+			"market_square_enabled": true,
+			"market_square_center": center,
+			"market_square_radius_m": 10.0,
+			"yaw": 0.0,
+			"role": "town_agricultural_belt",
 		})
 	_procedural_settlement_lots[sid] = lots
 	return lots
@@ -1383,7 +1318,9 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["terrace_ground_mounted"] = false
 			elif rec.kind in ["village", "post_station", "camp"]:
 				for pjob: Dictionary in rec.jobs:
-					if pjob.get("town_road_verge_clusters", false) or pjob.get("settlement_terrace_ground", false):
+					if pjob.get("town_road_verge_clusters", false) or pjob.get("settlement_terrace_ground", false) \
+							or pjob.get("town_door_footpaths", false) or pjob.get("town_cottage_yards", false) \
+							or pjob.get("town_agricultural_belt", false):
 						var pn_v: Variant = pjob.get("node", null)
 						if pn_v != null and is_instance_valid(pn_v) and pn_v is Node:
 							var pn: Node = pn_v as Node
@@ -2337,7 +2274,7 @@ func _build_interstitial_vignette_lots(cell: Vector2i, biome_id: String) -> Dict
 
 
 func _vignette_center_is_clear(center: Vector2) -> bool:
-	return _outside.call(center) and not _near_site(center, 36.0) and not _near_road(center, 22.0) \
+	return _outside.call(center) and not _near_site(center, 78.0) and not _near_road(center, 22.0) \
 		and not _near_procedural_settlement(center, 36.0) and not _point_in_capital_masterplan(center) \
 		and Plan.is_clear(center, 18.0, _clearings, [])
 
@@ -2398,7 +2335,7 @@ func _queue_wild_cell(cell: Vector2i) -> void:
 
 
 func _wild_center_is_clear(center: Vector2) -> bool:
-	return _outside.call(center) and not _near_site(center, 24.0) and not _near_road(center, 23.0) \
+	return _outside.call(center) and not _near_site(center, 78.0) and not _near_road(center, 23.0) \
 		and not _near_procedural_settlement(center, 24.0) and not _point_in_capital_masterplan(center) \
 		and Plan.is_clear(center, 20.0, _clearings, [])
 
@@ -2480,6 +2417,17 @@ func has_baked_ecology() -> bool:
 func _ecology_blocked(point: Vector2, margin: float, cultivated: bool, sample_ground: Callable) -> int:
 	if not Plan.is_clear(point, margin, _clearings, []):
 		return 1
+	# Keep procedural village/hamlet greens cleared of uniform wild meadow polka-dot shrub scatter
+	if _near_procedural_settlement(point, margin + 4.0):
+		return 1
+	# Keep wild ecotone ruins/colonnades cleanly outside secondary town clearings (e.g. town_oak_ring)
+	if not cultivated:
+		for site: Dictionary in _atlas.get("sites", []):
+			if str(site.get("id", "")) == PILOT:
+				continue
+			var clear_r: float = minf(maxf(float(site.get("radius_m", 64.0)) - 26.0, 42.0), 86.0)
+			if point.distance_to(Vector2(float(site.x), float(site.z))) < clear_r + margin:
+				return 1
 	var first := _grid(point - Vector2.ONE * margin)
 	var last := _grid(point + Vector2.ONE * margin)
 	for z in range(first.y, last.y + 1):
@@ -4742,7 +4690,14 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	var col_pebble: Color = pal["pebble"] as Color
 	var col_pebble_moss: Color = pal["pebble_moss"] as Color
 
+	var is_proc_village: bool = str(group.get("kind", "")) in ["village", "post_station"]
 	var path_spines: Array[PackedVector2Array] = []
+	var spine_hws: Array[float] = []
+	var cottage_pts: Array[Vector2] = []
+	for bjob_c: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob_c.get("role", "")) in BUILDINGS and is_instance_valid(bjob_c.get("node", null)):
+			cottage_pts.append(bjob_c.get("point", Vector2.ZERO) as Vector2)
+
 	for bjob: Dictionary in (group.get("jobs", []) as Array):
 		if str(bjob.get("role", "")) not in BUILDINGS:
 			continue
@@ -4763,7 +4718,15 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 		var target_pt: Vector2 = road_info.get("target", Vector2.INF) as Vector2
 		var best_dist: float = float(road_info.get("dist", INF))
 
-		if sq_enabled and sq_center.is_finite() and sq_r >= 8.0:
+		if is_proc_village:
+			# Connect every village cottage directly to the central village well green (or road if closer!)
+			var to_green: Vector2 = center - door_pt
+			var green_dist: float = to_green.length()
+			if green_dist >= 2.0 and green_dist <= 52.0 and (not target_pt.is_finite() or green_dist < best_dist + 8.0):
+				var rim_v: Vector2 = center - to_green.normalized() * minf(2.6, green_dist * 0.35)
+				target_pt = rim_v
+				best_dist = door_pt.distance_to(rim_v)
+		elif sq_enabled and sq_center.is_finite() and sq_r >= 8.0:
 			var to_sq: Vector2 = sq_center - door_pt
 			var sq_dist: float = to_sq.length()
 			if sq_dist > sq_r - 0.8 and sq_dist < sq_r + 18.0 and front_dir.dot(to_sq.normalized()) > 0.28:
@@ -4773,7 +4736,7 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 					target_pt = rim_pt
 					best_dist = d_rim
 
-		if not target_pt.is_finite() or best_dist < 1.0 or best_dist > 48.0:
+		if not target_pt.is_finite() or best_dist < 1.0 or best_dist > 56.0:
 			continue
 
 		var seg_vec: Vector2 = target_pt - door_pt
@@ -4791,6 +4754,69 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 		var spine: PackedVector2Array = _smooth_footpath_polyline(ctrl, 1.35)
 		if spine.size() >= 3:
 			path_spines.append(spine)
+			spine_hws.append(0.82)
+
+	# For procedural villages, ALWAYS unite the central village well green with a real continuous
+	# packed-earth country lane (either joining a nearby atlas road <= 95m OR sweeping smoothly
+	# past the front of the village green with zero abrupt stubs!).
+	if is_proc_village:
+		var lane_info: Dictionary = _nearest_road_edge_target(center, center)
+		var lane_tgt: Vector2 = lane_info.get("target", Vector2.INF) as Vector2
+		var lane_dist: float = float(lane_info.get("dist", INF))
+		if lane_tgt.is_finite() and lane_dist >= 3.5 and lane_dist <= 95.0:
+			var ldir: Vector2 = (lane_tgt - center).normalized()
+			var lperp := Vector2(-ldir.y, ldir.x)
+			var lctrl: Array[Vector2] = [
+				center + ldir * 2.2,
+				center.lerp(lane_tgt, 0.33) + lperp * 1.1,
+				center.lerp(lane_tgt, 0.67) - lperp * 0.7,
+				lane_tgt + ldir * 1.2,
+			]
+			var lspine: PackedVector2Array = _smooth_footpath_polyline(lctrl, 1.35)
+			if lspine.size() >= 3:
+				path_spines.append(lspine)
+				spine_hws.append(1.65)
+		else:
+			# Choose the cleaner side (+perp or -perp) along the village axis for a continuous 4.0m dirt lane
+			var v_axis: Vector2 = Plan.settlement_axis(center, _sections)
+			if v_axis.length_squared() < 1e-4:
+				v_axis = Vector2(0.86, 0.51).normalized()
+			var v_perp := Vector2(-v_axis.y, v_axis.x)
+			var best_side: float = 1.0
+			var best_min_c: float = -1.0
+			for cand_s: float in [1.0, -1.0]:
+				var probe_mid: Vector2 = center + v_perp * (cand_s * 17.5)
+				var min_c: float = 999.0
+				for cp: Vector2 in cottage_pts:
+					min_c = minf(min_c, cp.distance_to(probe_mid))
+				if min_c > best_min_c:
+					best_min_c = min_c
+					best_side = cand_s
+			var lane_mid: Vector2 = center + v_perp * (best_side * 18.5)
+			var lane_ctrl: Array[Vector2] = [
+				lane_mid - v_axis * 145.0 + v_perp * (best_side * 12.0),
+				lane_mid - v_axis * 72.0 + v_perp * (best_side * 5.0),
+				lane_mid - v_axis * 32.0 + v_perp * (best_side * 1.2),
+				lane_mid,
+				lane_mid + v_axis * 32.0 + v_perp * (best_side * 2.4),
+				lane_mid + v_axis * 72.0 - v_perp * (best_side * 3.5),
+				lane_mid + v_axis * 145.0 - v_perp * (best_side * 9.0),
+			]
+			var lane_spine: PackedVector2Array = _smooth_footpath_polyline(lane_ctrl, 2.0)
+			if lane_spine.size() >= 3:
+				path_spines.append(lane_spine)
+				spine_hws.append(1.95)
+			# Connect the central village well green smoothly into the country dirt lane
+			var spur_dir: Vector2 = (lane_mid - center).normalized()
+			var spur_ctrl: Array[Vector2] = [
+				center + spur_dir * 2.4,
+				center.lerp(lane_mid, 0.5) + v_axis * 1.4,
+				lane_mid + spur_dir * 0.6,
+			]
+			var spur_spine: PackedVector2Array = _smooth_footpath_polyline(spur_ctrl, 1.35)
+			if spur_spine.size() >= 3:
+				path_spines.append(spur_spine)
+				spine_hws.append(1.15)
 
 	if path_spines.is_empty():
 		group["town_door_footpaths"] = 0
@@ -4801,6 +4827,7 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 	var sampled_paths: Array = []
 	for p_idx: int in range(path_spines.size()):
 		var spine: PackedVector2Array = path_spines[p_idx]
+		var base_hw: float = spine_hws[p_idx] if p_idx < spine_hws.size() else 0.80
 		var n: int = spine.size()
 		var rows_data: Array = []
 		var phase: float = float(p_idx) * 1.37
@@ -4819,8 +4846,8 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 			if fwd.length_squared() < 1e-4:
 				fwd = Vector2.RIGHT
 			var right := Vector2(-fwd.y, fwd.x)
-			# 1.40m..1.80m worn cottage footpath width (half_w: 0.70m..0.90m)
-			var hw: float = clampf(0.78 + 0.08 * sin(accum_s * 0.35 + phase), 0.70, 0.90)
+			# Cottage footpaths ~1.6m wide; procedural village country dirt lane ~3.9m wide!
+			var hw: float = clampf(base_hw + 0.08 * sin(accum_s * 0.35 + phase), maxf(0.68, base_hw - 0.12), base_hw + 0.14)
 			var support := PackedFloat32Array()
 			for ratio: float in [-1.0, 0.0, 1.0]:
 				var probe: Vector2 = pt + right * (hw * ratio)
@@ -4835,9 +4862,9 @@ func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_groun
 		sampled_paths.append(rows_data)
 
 	var nat_kit: float = float(_biome_natural_kit_id(biome_id))
-	var kit_tread := Vector2(V2_KIT_BEATEN_DIRT, V2_KIT_GRAVEL)
+	var kit_tread := Vector2(V2_KIT_GRAVEL, V2_KIT_SOIL)
 	var kit_shoulder := Vector2(V2_KIT_GRAVEL, nat_kit)
-	var kit_skirt := Vector2(nat_kit, V2_KIT_BEATEN_DIRT)
+	var kit_skirt := Vector2(nat_kit, V2_KIT_SOIL)
 	var kit_pebble := Vector2(V2_KIT_SCREE, V2_KIT_ROCK)
 	var acc := V2SurfaceAcc.new()
 
@@ -6347,23 +6374,22 @@ func _build_town_road_verge_clusters(job: Dictionary, group: Dictionary, sample_
 
 				if is_wall_hedge_slot:
 					wall_hedge_clusters += 1
-					# Low dry-stone shoulder wall stretch along inner verge + dense hedgerow/boulder cluster
-					var wall_p: Vector2 = base_p + right * (side_s * (hw + band_min + 0.55))
-					if is_verge_clear.call(wall_p, band_min):
-						var gw: Dictionary = sample_ground.call(wall_p.x, wall_p.y)
-						if bool(gw.get("pending", false)):
-							return false
-						if Plan.dry_site(gw, 28.0, 0.08) and is_finite(float(gw.height_m)):
-							var wp3 := Vector3(wall_p.x, float(gw.height_m), wall_p.y)
-							if prev_wall_pt.is_finite() and prev_wall_pt.distance_to(wp3) <= step_m * 1.45:
-								wall_runs.append([prev_wall_pt, wp3])
-								wall_segments += 1
+					# Use lush natural roadside hedgerow/shrub/boulder clusters when catalog assets are
+					# available (ZERO disconnected floating concrete curb bars beside dirt country roads!).
+					if hedge_pool.is_empty():
+						var wall_p: Vector2 = base_p + right * (side_s * (hw + band_min + 0.55))
+						if group.kind == "town" and is_verge_clear.call(wall_p, band_min):
+							var gw: Dictionary = sample_ground.call(wall_p.x, wall_p.y)
+							if bool(gw.get("pending", false)):
+								return false
+							if Plan.dry_site(gw, 28.0, 0.08) and is_finite(float(gw.height_m)):
+								var wp3 := Vector3(wall_p.x, float(gw.height_m), wall_p.y)
+								if prev_wall_pt.is_finite() and prev_wall_pt.distance_to(wp3) <= step_m * 1.35:
+									wall_runs.append([prev_wall_pt, wp3])
+									wall_segments += 1
+								prev_wall_pt = wp3
 							else:
-								var seg_a: Vector2 = wall_p - fwd * 1.55
-								var seg_b: Vector2 = wall_p + fwd * 1.55
-								wall_runs.append([Vector3(seg_a.x, wp3.y, seg_a.y), Vector3(seg_b.x, wp3.y, seg_b.y)])
-								wall_segments += 1
-							prev_wall_pt = wp3
+								prev_wall_pt = Vector3.INF
 						else:
 							prev_wall_pt = Vector3.INF
 					else:
@@ -6814,7 +6840,7 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 		var all_outside := true
 		var max_wy := -INF
 		var min_hy := INF
-		for ratio: float in [-1.0, 0.0, 1.0]:
+		for ratio: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 			var pos := center + side * ratio
 			var sample: Dictionary = sample_ground.call(pos.x, pos.y)
 			if sample.get("pending", false):
@@ -6834,7 +6860,7 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 				break
 			support.append(hy)
 		row_supports.append(support)
-		row_dry.append(1 if support.size() == 3 else 0)
+		row_dry.append(1 if support.size() == 5 else 0)
 		row_outside.append(1 if all_outside else 0)
 		row_water_y.append(max_wy)
 		row_ground_y.append(min_hy)
@@ -6843,24 +6869,34 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 	var owned_by_relief: bool = is_postroad_relief_owned(str(section.get("route", ""))) \
 		or _point_in_capital_masterplan(mid_section)
 
-	var road_pos := PackedVector3Array()
-	var road_nrm := PackedVector3Array()
-	var road_col := PackedColorArray()
-	var road_uv := PackedVector2Array()
-	var road_idx := PackedInt32Array()
-	var cuts := [-1.0, -0.84, -0.55, -0.33, 0.33, 0.55, 0.84, 1.0]
-	var gravel := [Color("70674f"), Color("8e846f"), Color("a49c88"), Color("9d9482"),
-		Color("9d9482"), Color("a49c88"), Color("8e846f"), Color("70674f")]
-	var town_stone := [Color("716d58"), Color("8e8a79"), Color("a5a293"), Color("aba69a"),
-		Color("aba69a"), Color("a5a293"), Color("8e8a79"), Color("716d58")]
+	var road_acc := V2SurfaceAcc.new()
+	# 9-column V2 packed-earth/gravel cross-section with tucked -0.22m embankment skirts and
+	# clean +0.135..+0.185m crown lift using genuine V2 gravel+soil kits (21, 1) — ZERO legacy
+	# layer-20 diagonal green grass zebra stripes, while keeping UV.x = 7.0 & ROAD_SHADER ABI!
+	var cuts := [-1.22, -0.96, -0.72, -0.38, 0.0, 0.38, 0.72, 0.96, 1.22]
+	var y_lifts := [-0.22, 0.055, 0.135, 0.165, 0.185, 0.165, 0.135, 0.055, -0.22]
+	var gravel := [Color("6b704e"), Color("8b8064"), Color("a49478"), Color("b2a286"), Color("b8a88c"),
+		Color("b2a286"), Color("a49478"), Color("8b8064"), Color("6b704e")]
+	var town_stone := [Color("727556"), Color("948d78"), Color("aba492"), Color("b6afa0"), Color("bcb5a7"),
+		Color("b6afa0"), Color("aba492"), Color("948d78"), Color("727556")]
+	var mid_sample_r: Dictionary = sample_ground.call(mid_section.x, mid_section.y)
+	var nat_kit_r: float = float(_biome_natural_kit_id(str(mid_sample_r.get("biome_id", mid_sample_r.get("biome", "wildflower_meadow")))))
+	var kit_road_tread := Vector2(V2_KIT_GRAVEL, V2_KIT_SOIL)
+	var kit_road_town := Vector2(V2_KIT_GRAVEL, V2_KIT_COBBLE)
+	var kit_road_shoulder := Vector2(V2_KIT_GRAVEL, nat_kit_r)
+	var kit_road_skirt := Vector2(nat_kit_r, V2_KIT_SOIL)
 	var previous := PackedFloat32Array()
-	var count := 0
+	var prev_verts: Array[Vector3] = []
+	var prev_norms: Array[Vector3] = []
+	var prev_cols: Array[Color] = []
+	var prev_uvs: Array[Vector2] = []
 	var triangles := 0
 	if not owned_by_relief:
 		for row in range(rows + 1):
 			var support: PackedFloat32Array = row_supports[row] as PackedFloat32Array
-			if support.size() != 3:
+			if support.size() != 5:
 				previous.clear()
+				prev_verts.clear()
 				continue
 			var center: Vector2 = row_centers[row]
 			var side: Vector2 = row_sides[row]
@@ -6868,35 +6904,58 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 			for site: Dictionary in _atlas.get("sites", []):
 				if site.id != PILOT:
 					street = maxf(street, 1.0 - smoothstep(17.0, 94.0, center.distance_to(Vector2(site.x, site.z))))
-			var join := not previous.is_empty()
-			for col in 3:
-				if join and absf(support[col] - previous[col]) > 0.45:
+			var join := not previous.is_empty() and prev_verts.size() == cuts.size()
+			for col in 5:
+				if join and absf(support[col] - previous[col]) > 0.48:
 					join = false
-			var variation := (sin(center.x * 0.023 + center.y * 0.037) + 1.0) * 0.038
-			var cross_grade := (support[2] - support[0]) / (2.0 * side.length())
-			var forward_grade := (support[1] - previous[1]) / 1.5 if join else 0.0
+			var variation := (sin(center.x * 0.023 + center.y * 0.037) + 1.0) * 0.032
+			var cross_grade := (support[4] - support[0]) / (2.0 * side.length())
+			var forward_grade := (support[2] - previous[2]) / 1.5 if join else 0.0
 			var horizontal: Vector2 = side.normalized() * cross_grade + section.a.direction_to(section.b) * forward_grade
 			var normal := Vector3(-horizontal.x, 1.0, -horizontal.y).normalized()
+			var cur_verts: Array[Vector3] = []
+			var cur_norms: Array[Vector3] = []
+			var cur_cols: Array[Color] = []
+			var cur_uvs: Array[Vector2] = []
 			for col in cuts.size():
 				var r: float = cuts[col]
 				var xz := center + side * r
-				var y := lerpf(support[1], support[0] if r < 0.0 else support[2], absf(r))
-				road_col.append((gravel[col] as Color).lerp(town_stone[col], street).darkened(variation))
-				# Shared pavement shader reads a material zone and the worn-carriageway role.
-				road_uv.append(Vector2(7.0, lerpf(0.38, 0.16, absf(r))))
-				road_nrm.append(normal)
-				road_pos.append(Vector3(xz.x, y + 0.022 + (1.0 - absf(r)) * 0.016, xz.y))
-				if col > 0 and join:
-					var a := count - cuts.size() - 1
-					road_idx.append(a)
-					road_idx.append(count - 1)
-					road_idx.append(count)
-					road_idx.append(a)
-					road_idx.append(count)
-					road_idx.append(a + 1)
+				var rc: float = clampf(r, -1.0, 1.0)
+				var u_idx: float = (rc + 1.0) * 2.0 # maps [-1..1] -> [0..4] across 5 sampled ground points
+				var i0: int = clampi(int(floor(u_idx)), 0, 3)
+				var y := lerpf(support[i0], support[i0 + 1], clampf(u_idx - float(i0), 0.0, 1.0))
+				cur_cols.append((gravel[col] as Color).lerp(town_stone[col], street).darkened(variation))
+				cur_uvs.append(Vector2(7.0, lerpf(0.38, 0.14, minf(absf(r), 1.0))))
+				cur_norms.append(normal)
+				cur_verts.append(Vector3(xz.x, y + float(y_lifts[col]), xz.y))
+			if join:
+				var tread_kit: Vector2 = kit_road_town if street > 0.55 else kit_road_tread
+				for col_i: int in range(cuts.size() - 1):
+					var q_kit: Vector2
+					var q_blend: float
+					if col_i == 0 or col_i == cuts.size() - 2:
+						q_kit = kit_road_skirt
+						q_blend = 0.42
+					elif col_i == 1 or col_i == cuts.size() - 3:
+						q_kit = kit_road_shoulder
+						q_blend = 0.34
+					else:
+						q_kit = tread_kit
+						q_blend = 0.30 if street <= 0.55 else 0.24
+					_v2_push_quad_verts(
+						road_acc,
+						prev_verts[col_i], prev_verts[col_i + 1], cur_verts[col_i + 1], cur_verts[col_i],
+						prev_norms[col_i], prev_norms[col_i + 1], cur_norms[col_i + 1], cur_norms[col_i],
+						prev_cols[col_i], prev_cols[col_i + 1], cur_cols[col_i + 1], cur_cols[col_i],
+						prev_uvs[col_i], prev_uvs[col_i + 1], cur_uvs[col_i + 1], cur_uvs[col_i],
+						q_kit, Vector4(0.0, 0.12, 0.88, 0.0), Vector4(0.0, 0.0, 0.0, 0.72), q_blend
+					)
 					triangles += 2
-				count += 1
 			previous = support
+			prev_verts = cur_verts
+			prev_norms = cur_norms
+			prev_cols = cur_cols
+			prev_uvs = cur_uvs
 
 	# Detect genuine river/ravine gaps bounded by dry abutments and span them
 	# with WP-MOD-3 SeedModularSpanAssembler (owned deterministically by the
@@ -6930,7 +6989,7 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 		var dist_before: float = 0.0
 		if gap_start > 0 and row_dry[gap_start - 1] == 1:
 			span_a = row_centers[gap_start - 1]
-			y_a = (row_supports[gap_start - 1] as PackedFloat32Array)[1]
+			y_a = (row_supports[gap_start - 1] as PackedFloat32Array)[2]
 		else:
 			var back_probe: Dictionary = _probe_bridge_bank(section.a, -sec_dir, half_w, sample_ground)
 			if bool(back_probe.get("pending", false)):
@@ -6951,7 +7010,7 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 		var dist_after: float = 0.0
 		if gap_end < rows and row_dry[gap_end + 1] == 1:
 			span_b = row_centers[gap_end + 1]
-			y_b = (row_supports[gap_end + 1] as PackedFloat32Array)[1]
+			y_b = (row_supports[gap_end + 1] as PackedFloat32Array)[2]
 		else:
 			var fwd_probe: Dictionary = _probe_bridge_bank(section.b, sec_dir, half_w, sample_ground)
 			if bool(fwd_probe.get("pending", false)):
@@ -6991,19 +7050,14 @@ func _pave(section: Dictionary, group: Dictionary, sample_ground: Callable) -> b
 
 	_clear_surface(section, group)
 	if triangles > 0:
-		var road_arrays: Array = []
-		road_arrays.resize(Mesh.ARRAY_MAX)
-		road_arrays[Mesh.ARRAY_VERTEX] = road_pos
-		road_arrays[Mesh.ARRAY_NORMAL] = road_nrm
-		road_arrays[Mesh.ARRAY_COLOR] = road_col
-		road_arrays[Mesh.ARRAY_TEX_UV] = road_uv
-		road_arrays[Mesh.ARRAY_INDEX] = road_idx
-		var road_mesh: ArrayMesh = MeshUploader.upload_ground_arrays(road_arrays, _road_material)
+		var road_mesh: ArrayMesh = _v2_commit_mesh(road_acc, _road_material)
 		var stone := MeshInstance3D.new()
 		stone.name = "GradedRoad"
 		stone.mesh = road_mesh
 		stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stone.set_meta("route", section.route)
+		stone.set_meta("material_layout_version", 2)
+		stone.set_meta("has_v2_surface_channels", true)
 		group.root.add_child(stone)
 		group.surface = stone
 		group.paving = triangles

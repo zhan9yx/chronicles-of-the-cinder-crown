@@ -13,6 +13,10 @@ extends RefCounted
 ##   - `SeedRegionalStream` (terraced regional settlements)
 
 const WorldgenConfigScript = preload("res://scripts/seed_worldgen_config.gd")
+const URBAN_BLOCK_TEMPLATES_PATH: String = "res://data/worldgen/urban_block_templates.v1.json"
+
+static var _block_templates_loaded: bool = false
+static var _block_templates_cache: Dictionary = {}
 
 const ARCHETYPE_MARITIME: StringName = &"maritime_harbor"
 const ARCHETYPE_SUNSTONE: StringName = &"sunstone_arcade"
@@ -124,6 +128,58 @@ static func _verge_cfg() -> Dictionary:
 	var tcfg: Dictionary = _terrace_cfg()
 	var rv: Variant = tcfg.get("road_verge", {})
 	return rv as Dictionary if (rv is Dictionary) else {}
+
+
+## Loads and caches the unified Architectural Block-Template SSOT (`urban_block_templates.v1.json`).
+static func load_block_templates() -> Dictionary:
+	if _block_templates_loaded:
+		return _block_templates_cache
+	_block_templates_loaded = true
+	_block_templates_cache = {}
+	if not FileAccess.file_exists(URBAN_BLOCK_TEMPLATES_PATH):
+		return _block_templates_cache
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(URBAN_BLOCK_TEMPLATES_PATH))
+	if raw is Dictionary:
+		_block_templates_cache = raw as Dictionary
+	return _block_templates_cache
+
+
+static func clear_static_cache() -> void:
+	_block_templates_loaded = false
+	_block_templates_cache = {}
+
+
+static func get_block_template(template_id: String) -> Dictionary:
+	var doc: Dictionary = load_block_templates()
+	var tmpls: Variant = doc.get("templates", {})
+	if tmpls is Dictionary and (tmpls as Dictionary).has(template_id):
+		var t: Variant = (tmpls as Dictionary)[template_id]
+		if t is Dictionary:
+			return t as Dictionary
+	return {}
+
+
+static func list_block_template_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	var doc: Dictionary = load_block_templates()
+	var tmpls: Variant = doc.get("templates", {})
+	if tmpls is Dictionary:
+		var keys: Array = (tmpls as Dictionary).keys()
+		keys.sort()
+		for k: Variant in keys:
+			out.append(str(k))
+	return out
+
+
+static func get_culture_block_palette(culture_archetype: StringName) -> Dictionary:
+	var doc: Dictionary = load_block_templates()
+	var pals: Variant = doc.get("culturalPalettes", {})
+	var key: String = String(culture_archetype)
+	if pals is Dictionary and (pals as Dictionary).has(key):
+		var p: Variant = (pals as Dictionary)[key]
+		if p is Dictionary:
+			return p as Dictionary
+	return {}
 
 
 static func _deterministic_hash(a: int, b: int, c: int = 0) -> int:
@@ -534,11 +590,17 @@ static func _score_asset_for_role(asset_id: String, role_key: String, culture: S
 	if not declared_role.is_empty():
 		match role_key:
 			"enclosure_wall":
-				if declared_role in ["retaining_arcade", "streetwall_connector", "planter", "market_arcade"]:
-					score += 45
+				if declared_role in ["retaining_arcade", "streetwall_connector", "planter", "bollard"]:
+					score += 48
+				if low.contains("low_dry_stone_wall") or low.contains("balustrade") or low.contains("hedgebox") or low.contains("parapet") or low.contains("fence") or low.contains("stone_wall"):
+					score += 65
+				if low.contains("arcade_market") or low.contains("colonnade_link") or low.contains("shophouse") or low.contains("rowhouse") or low.contains("guardhouse") or low.contains("manor") or low.contains("tavern") or low.contains("atelier") or low.contains("villa") or low.contains("hall") or low.contains("cottage"):
+					score -= 140
 			"flanking_wing":
 				if declared_role in ["watchtower", "guild_hall", "artisan_workshop", "noble_manor", "commercial_shophouse", "residential_rowhouse", "tavern_inn", "customs_hall", "park_gazebo"]:
 					score += 42
+				if low.contains("bridgehead_customs_guardhouse"):
+					score -= 120
 			"threshold_beacon":
 				if declared_role in ["gate_brazier", "harbor_beacon", "streetlamp", "bollard", "signpost"]:
 					score += 48
@@ -554,6 +616,8 @@ static func _score_asset_for_role(asset_id: String, role_key: String, culture: S
 			"verge_furniture":
 				if declared_role in ["bench", "bollard", "streetlamp", "signpost", "planter", "seating", "seating_table", "market_stall"]:
 					score += 46
+	if low.contains("colonnade_link"):
+		score -= 220
 	# Apply cultural affinity bonus so each archetype picks distinct architectural vocabulary.
 	var c_toks: Array = CULTURE_AFFINITY_TOKENS.get(culture, []) as Array
 	for ctok: String in c_toks:
@@ -956,7 +1020,10 @@ static func build_precinct_compounds(
 	var off_flank: float = float(offsets.get("flanking_cloister", -0.75))
 	var off_main: float = float(offsets.get("main_podium", 0.0))
 	var off_rear: float = float(offsets.get("rear_bastion_or_garden", 1.25))
+	var sanc_tmpl: Dictionary = get_block_template("sanctuary_precinct_block")
 	var target_wall_cov: float = float(pcfg.get("enclosing_wall_coverage_ratio", 0.72))
+	if sanc_tmpl.has("enclosingWallCoverageTarget"):
+		target_wall_cov = maxf(target_wall_cov, float(sanc_tmpl["enclosingWallCoverageTarget"]))
 	var min_flank: int = maxi(2, int(pcfg.get("min_flanking_structures", 2)))
 	var max_flank: int = maxi(min_flank, int(pcfg.get("max_flanking_structures", 6)))
 	var min_focal_props: int = maxi(4, int(pcfg.get("courtyard_focal_props_min", 4)))
@@ -1029,6 +1096,9 @@ static func build_precinct_compounds(
 			"yaw_rad": deg_to_rad(yaw_deg),
 			"portal_w": maxf(portal_w, 4.4),
 			"is_flagship": is_flagship,
+			"compiled_wings": int(lm.get("compiled_wings", 0)),
+			"compiled_walls": int(lm.get("compiled_walls", 0)),
+			"compiled_focals": int(lm.get("compiled_focals", 0)),
 			"priority": (1000.0 if is_flagship else 0.0) + maxf(fw, fd),
 		})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1097,11 +1167,11 @@ static func build_precinct_compounds(
 		var compound_id: String = "precinct_%s" % lm_id
 		var placements: Array[Dictionary] = []
 		var retaining_plinths: Array[Dictionary] = []
-		var placed_walls: int = 0
-		var planned_walls: int = 0
-		var placed_wings: int = 0
-		var placed_focals: int = 0
-		var has_threshold: bool = false
+		var placed_walls: int = int(lm.get("compiled_walls", 0))
+		var planned_walls: int = placed_walls
+		var placed_wings: int = int(lm.get("compiled_wings", 0))
+		var placed_focals: int = int(lm.get("compiled_focals", 0))
+		var has_threshold: bool = placed_walls >= 2
 		var active_tier_ys: Dictionary = {}
 		active_tier_ys["main_podium"] = snappedf(y_main, 0.05)
 
@@ -1126,11 +1196,17 @@ static func build_precinct_compounds(
 				return false
 			if not host_band.is_empty():
 				var hb_poly: PackedVector2Array = host_band.get("polygon", PackedVector2Array()) as PackedVector2Array
+				var active_poly: PackedVector2Array = hb_poly
 				if hb_poly.size() >= 3 and not _point_in_polygon(Vector2(wp.x, wp.z), hb_poly):
 					# Allow spillover into any valid neighboring terrace band, just never into void/water.
 					var alt_band: Dictionary = _find_band_for_point(Vector2(wp.x, wp.z), eff_y, terrace_bands)
 					if alt_band.is_empty():
 						return false
+					active_poly = alt_band.get("polygon", PackedVector2Array()) as PackedVector2Array
+				# Strictly inset inside outer terrace parapet edges so ZERO wings, walls,
+				# or retaining plinths ever sit on or overhang a cliff/parapet wall!
+				if active_poly.size() >= 3 and _point_to_polygon_edge_dist(Vector2(wp.x, wp.z), active_poly) < rad_m + 1.8:
+					return false
 			var world_pos := Vector3(wp.x, eff_y, wp.z)
 			placements.append(_make_placement(
 				asset_id,
@@ -1196,7 +1272,7 @@ static func build_precinct_compounds(
 			planned_walls += 1
 			if try_place_local.call(
 				slot["xz"] as Vector2, "entry_forecourt", y_forecourt, wall_id,
-				"precinct_enclosing_wall", float(slot["yaw"]), 1.6, 3.2, Vector3(0.75, 0.72, 0.75), true
+				"precinct_enclosing_wall", float(slot["yaw"]), 1.6, 3.2, Vector3(0.92, 0.90, 0.92), true
 			):
 				placed_walls += 1
 
@@ -1227,8 +1303,11 @@ static func build_precinct_compounds(
 				placed_focals += 1
 
 		# --- TIER 2: Flanking Cloister / Side Pavilions (2..6 paired wings on staggered elevation) ---
+		# If compiled masterplan block templates ALREADY placed >= min_flank verified wings around
+		# this landmark, do NOT jam extra raised MultiMesh buildings onto its flanks!
 		var flank_z_slots: Array[float] = [hd * 0.25, -hd * 0.45, hd * 0.72]
-		var desired_flanks: int = clampi(4 if bool(lm["is_flagship"]) else 2, min_flank, max_flank)
+		var desired_flanks: int = min_flank if placed_wings >= min_flank else clampi(4 if bool(lm["is_flagship"]) else 2, min_flank, max_flank)
+		var safe_wing_lat: float = maxf(wing_lat, hw + 9.2)
 		for fz: float in flank_z_slots:
 			if placed_wings >= desired_flanks:
 				break
@@ -1236,11 +1315,11 @@ static func build_precinct_compounds(
 				if placed_wings >= desired_flanks:
 					break
 				var placed_this: bool = false
-				for lat_try: float in [wing_lat, wing_lat + 3.2, hw + 3.6]:
+				for lat_try: float in [safe_wing_lat, safe_wing_lat + 3.6, safe_wing_lat + 7.2]:
 					if try_place_local.call(
 						Vector2(side * lat_try, fz),
 						"flanking_cloister", y_flank, wing_id, "precinct_flanking_wing",
-						side * -PI * 0.5, 2.6, 6.8, Vector3(0.68, 0.74, 0.68), true
+						side * -PI * 0.5, 4.4, 7.2, Vector3(0.88, 0.90, 0.88), true
 					):
 						placed_wings += 1
 						placed_this = true
@@ -1248,9 +1327,9 @@ static func build_precinct_compounds(
 				# Add lateral enclosing wall between flanking wings
 				planned_walls += 1
 				if placed_this and try_place_local.call(
-					Vector2(side * (wing_lat + 0.5), fz - 4.2),
+					Vector2(side * (safe_wing_lat + 0.5), fz - 4.2),
 					"flanking_cloister", y_flank, wall_id, "precinct_enclosing_wall",
-					side * -PI * 0.5, 1.5, 3.2, Vector3(0.75, 0.72, 0.75), true
+					side * -PI * 0.5, 1.5, 3.2, Vector3(0.90, 0.88, 0.90), true
 				):
 					placed_walls += 1
 
@@ -1261,17 +1340,17 @@ static func build_precinct_compounds(
 					if placed_wings >= min_flank:
 						break
 					if try_place_local.call(
-						Vector2(side * (hw + 3.8), z_try),
+						Vector2(side * (hw + 7.4), z_try),
 						"flanking_cloister", y_flank, wing_id, "precinct_flanking_wing",
-						side * -PI * 0.5, 1.75, 5.5, Vector3(0.55, 0.62, 0.55), true
+						side * -PI * 0.5, 3.4, 6.2, Vector3(0.82, 0.84, 0.82), true
 					):
 						placed_wings += 1
 
 		# --- TIER 3: Rear Raised Bastion / Terraced Sanctuary Garden (+1.25m on dressed stone podium) ---
 		var rear_slots: Array[Dictionary] = [
 			{"xz": Vector2(0.0, -rear_dist), "asset": focal_id, "role": "precinct_rear_focal", "rad": 1.5, "h": 4.2, "scale": Vector3(1.1, 1.1, 1.1)},
-			{"xz": Vector2(-hw * 0.65, -(rear_dist + 1.2)), "asset": wall_id, "role": "precinct_enclosing_wall", "rad": 1.6, "h": 3.4, "scale": Vector3(0.78, 0.76, 0.78)},
-			{"xz": Vector2(hw * 0.65, -(rear_dist + 1.2)), "asset": wall_id, "role": "precinct_enclosing_wall", "rad": 1.6, "h": 3.4, "scale": Vector3(0.78, 0.76, 0.78)},
+			{"xz": Vector2(-hw * 0.65, -(rear_dist + 1.2)), "asset": wall_id, "role": "precinct_enclosing_wall", "rad": 1.6, "h": 3.4, "scale": Vector3(0.92, 0.90, 0.92)},
+			{"xz": Vector2(hw * 0.65, -(rear_dist + 1.2)), "asset": wall_id, "role": "precinct_enclosing_wall", "rad": 1.6, "h": 3.4, "scale": Vector3(0.92, 0.90, 0.92)},
 			{"xz": Vector2(-hw * 0.95, -rear_dist + 1.5), "asset": beacon_id, "role": "precinct_rear_lantern", "rad": 1.0, "h": 3.8, "scale": Vector3.ONE},
 			{"xz": Vector2(hw * 0.95, -rear_dist + 1.5), "asset": beacon_id, "role": "precinct_rear_lantern", "rad": 1.0, "h": 3.8, "scale": Vector3.ONE},
 		]
@@ -1352,6 +1431,35 @@ static func build_precinct_compounds(
 					):
 						placed_focals += 1
 
+		# Guarantee >= 2 distinct physical elevation tiers via compact raised stone-plinth lanterns/planters
+		# (NEVER oversized building wings!) when compiled masterplan blocks already provide flanking wings.
+		if active_tier_ys.size() < 3 or placements.is_empty():
+			var tier_beacons: Array[Dictionary] = [
+				{"xz": Vector2(-(hw + 6.6), hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(hw + 6.6, hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(-(hw + 6.6), -hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(hw + 6.6, -hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(-(hw * 0.85), -(hd + 5.2)), "tier": "rear_bastion_or_garden", "y": y_rear},
+				{"xz": Vector2(hw * 0.85, -(hd + 5.2)), "tier": "rear_bastion_or_garden", "y": y_rear},
+				{"xz": Vector2(-(portal_hw + 4.8), hd + 6.5), "tier": "entry_forecourt", "y": y_forecourt},
+				{"xz": Vector2(portal_hw + 4.8, hd + 6.5), "tier": "entry_forecourt", "y": y_forecourt},
+			]
+			for tb_s: Dictionary in tier_beacons:
+				if active_tier_ys.size() >= 3 and placements.size() >= 2:
+					break
+				var tb_tier: String = str(tb_s["tier"])
+				if active_tier_ys.has(tb_tier) and placements.size() >= 2:
+					continue
+				if try_place_local.call(
+					tb_s["xz"] as Vector2,
+					tb_tier,
+					float(tb_s["y"]),
+					beacon_id,
+					"precinct_courtyard_focal",
+					0.0, 0.78, 3.0, Vector3(0.88, 0.88, 0.88), true
+				):
+					placed_focals += 1
+
 		# Count distinct physical elevation levels actually realized across the compound (>= 0.35m apart).
 		var realized_ys: Array[float] = []
 		for yv: Variant in active_tier_ys.values():
@@ -1380,6 +1488,7 @@ static func build_precinct_compounds(
 			compounds_out.append({
 				"compound_id": compound_id,
 				"landmark_id": lm_id,
+				"template_id": "sanctuary_precinct_block",
 				"is_flagship_hall": bool(lm["is_flagship"]),
 				"district_id": str(lm["district_id"]),
 				"culture_archetype": String(culture_archetype),
@@ -1726,87 +1835,107 @@ static func plan_oriented_compounds(
 			var road_tan: Vector2 = t_info["tangent_xz"] as Vector2
 			var road_id: String = str(t_info["road_id"])
 
-			# Choose semantic compound archetype for this terrace band
+			# Choose semantic compound archetype + SSOT block template for this terrace band
 			var comp_type: String = "residential_compound"
+			var tmpl_id: String = "residential_courtyard_compound"
 			if tier_cls == "citadel" or dist_id.contains("acropolis") or dist_id.contains("sanctuary"):
 				comp_type = "sanctuary_precinct" if (band_placed % 2 == 0) else "residential_compound"
+				tmpl_id = "sanctuary_precinct_block" if comp_type == "sanctuary_precinct" else "residential_courtyard_compound"
 			elif tier_cls == "mid" and (dist_id.contains("market") or dist_id.contains("commercial") or dist_id.contains("quay")):
 				comp_type = "market_block" if (band_placed == 0) else "residential_compound"
+				tmpl_id = "commercial_frontage_row" if comp_type == "market_block" else "residential_courtyard_compound"
 
-			var hw: float = 10.5 if comp_type == "sanctuary_precinct" else 9.6
+			var tmpl_def: Dictionary = get_block_template(tmpl_id)
+			var hw: float = 10.4 if comp_type == "sanctuary_precinct" else 9.6
 			var hd: float = 8.8 if comp_type == "sanctuary_precinct" else 8.2
+			if tmpl_def.has("footprintM") and tmpl_def["footprintM"] is Array and (tmpl_def["footprintM"] as Array).size() >= 2:
+				var tfp: Array = tmpl_def["footprintM"] as Array
+				hw = clampf(float(tfp[0]) * 0.34, 8.2, 11.2)
+				hd = clampf(float(tfp[1]) * 0.34, 7.2, 9.6)
 			var comp_basis := Basis(Vector3.UP, yaw_rad)
 			var comp_origin := Vector3(c_xz.x, cy, c_xz.y)
 			var comp_xform := Transform3D(comp_basis, comp_origin)
 
 			# Verify all 4 parcel corners lie strictly inside host terrace polygon, dry, and clear of roads/plazas!
-			var corners_local: Array[Vector2] = [
-				Vector2(-hw, -hd),
-				Vector2(hw, -hd),
-				Vector2(hw, hd),
-				Vector2(-hw, hd),
-			]
+			# Fall back to a compact courtyard footprint (7.6x6.8m) on dense pre-compiled terraces.
 			var corners_world: Array[Vector2] = []
-			var parcel_ok: bool = guard.is_clear(c_xz.x, cy, c_xz.y, 4.5, 6.0, 0.75, 1.4, false)
-			if parcel_ok:
-				for cl: Vector2 in corners_local:
-					var cw: Vector3 = comp_xform * Vector3(cl.x, 0.0, cl.y)
-					var cw2 := Vector2(cw.x, cw.z)
-					corners_world.append(cw2)
-					if not _point_in_polygon(cw2, poly):
-						parcel_ok = false
-						break
-					var cgy: float = guard.sample_ground_y(cw.x, cw.z, cy)
-					if absf(cgy - cy) > 2.0 or guard.is_in_water(cw.x, cw.z, cgy, 2.0):
-						parcel_ok = false
-						break
-					# Corners must never touch roads or plazas
-					if not guard.is_clear(cw.x, cgy, cw.z, 1.4, 3.6, 0.45, 1.4, false):
-						parcel_ok = false
-						break
+			var parcel_ok: bool = false
+			for scale_try: float in [1.0, 0.78]:
+				var try_hw: float = hw * scale_try
+				var try_hd: float = hd * scale_try
+				var corners_local: Array[Vector2] = [
+					Vector2(-try_hw, -try_hd),
+					Vector2(try_hw, -try_hd),
+					Vector2(try_hw, try_hd),
+					Vector2(-try_hw, try_hd),
+				]
+				var tmp_world: Array[Vector2] = []
+				var ok_try: bool = guard.is_clear(c_xz.x, cy, c_xz.y, 4.0 * scale_try, 6.0, 0.65, 1.35, false)
+				if ok_try:
+					for cl: Vector2 in corners_local:
+						var cw: Vector3 = comp_xform * Vector3(cl.x, 0.0, cl.y)
+						var cw2 := Vector2(cw.x, cw.z)
+						tmp_world.append(cw2)
+						if not _point_in_polygon(cw2, poly):
+							ok_try = false
+							break
+						var cgy: float = guard.sample_ground_y(cw.x, cw.z, cy)
+						if absf(cgy - cy) > 2.0 or guard.is_in_water(cw.x, cw.z, cgy, 2.0):
+							ok_try = false
+							break
+						# Corners must never touch roads or plazas
+						if not guard.is_clear(cw.x, cgy, cw.z, 1.25, 3.6, 0.40, 1.35, false):
+							ok_try = false
+							break
+				if ok_try:
+					hw = try_hw
+					hd = try_hd
+					corners_world = tmp_world
+					parcel_ok = true
+					break
 			if not parcel_ok:
 				continue
 
-			# Assemble structured compound blueprint (walls, gate piers, inward wings, central garden/market court)
+			# Assemble structured compound blueprint at realistic architectural scale (0.86-0.98, NO toy 0.64x boxes!)
 			var comp_id: String = "%s_%s_%d" % [comp_type, dist_id, placed_total]
 			var slots: Array[Dictionary] = []
 			# 1. Entrance Gatehouse Arch Piers facing fronting road (+hd)
-			slots.append({"xz": Vector2(-2.8, hd), "lyaw": 0.0, "aid": beacon_id, "role": "compound_entrance_pier", "rad": 0.95, "h": 3.8, "sc": Vector3(1.05, 1.05, 1.05), "cat": "gate"})
-			slots.append({"xz": Vector2(2.8, hd), "lyaw": 0.0, "aid": beacon_id, "role": "compound_entrance_pier", "rad": 0.95, "h": 3.8, "sc": Vector3(1.05, 1.05, 1.05), "cat": "gate"})
-			# 2. Orthogonal 4-sided Perimeter Enclosure Walls (0 / +-90 / 180 deg)
-			slots.append({"xz": Vector2(-hw + 2.4, hd), "lyaw": 0.0, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(hw - 2.4, hd), "lyaw": 0.0, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(-hw, hd * 0.35), "lyaw": PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(hw, hd * 0.35), "lyaw": -PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(-hw, -hd * 0.42), "lyaw": PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(hw, -hd * 0.42), "lyaw": -PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(-hw * 0.48, -hd), "lyaw": PI, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
-			slots.append({"xz": Vector2(hw * 0.48, -hd), "lyaw": PI, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.2, "sc": Vector3(0.72, 0.70, 0.72), "cat": "wall"})
+			slots.append({"xz": Vector2(-2.6, hd), "lyaw": 0.0, "aid": beacon_id, "role": "compound_entrance_pier", "rad": 0.95, "h": 3.8, "sc": Vector3(1.05, 1.05, 1.05), "cat": "gate"})
+			slots.append({"xz": Vector2(2.6, hd), "lyaw": 0.0, "aid": beacon_id, "role": "compound_entrance_pier", "rad": 0.95, "h": 3.8, "sc": Vector3(1.05, 1.05, 1.05), "cat": "gate"})
+			# 2. Continuous Orthogonal 4-sided Perimeter Enclosure Walls (0 / +-90 / 180 deg)
+			slots.append({"xz": Vector2(-hw + 2.2, hd), "lyaw": 0.0, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(hw - 2.2, hd), "lyaw": 0.0, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(-hw, hd * 0.35), "lyaw": PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(hw, hd * 0.35), "lyaw": -PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(-hw, -hd * 0.42), "lyaw": PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(hw, -hd * 0.42), "lyaw": -PI * 0.5, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(-hw * 0.48, -hd), "lyaw": PI, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
+			slots.append({"xz": Vector2(hw * 0.48, -hd), "lyaw": PI, "aid": wall_id, "role": "compound_enclosure_wall", "rad": 1.35, "h": 3.4, "sc": Vector3(0.90, 0.88, 0.90), "cat": "wall"})
 
 			# 3. Compound Interior Buildings / Wings + Courtyard Gardens/Stalls
 			if comp_type == "sanctuary_precinct":
-				slots.append({"xz": Vector2(-(hw - 3.3), -0.8), "lyaw": PI * 0.5, "aid": wing_id, "role": "sanctuary_colonnade_wing", "rad": 2.4, "h": 6.6, "sc": Vector3(0.68, 0.72, 0.68), "cat": "wing"})
-				slots.append({"xz": Vector2(hw - 3.3, -0.8), "lyaw": -PI * 0.5, "aid": wing_id, "role": "sanctuary_colonnade_wing", "rad": 2.4, "h": 6.6, "sc": Vector3(0.68, 0.72, 0.68), "cat": "wing"})
-				slots.append({"xz": Vector2(0.0, -(hd - 3.2)), "lyaw": 0.0, "aid": wing_id, "role": "sanctuary_pavilion", "rad": 2.6, "h": 7.0, "sc": Vector3(0.72, 0.76, 0.72), "cat": "wing"})
+				slots.append({"xz": Vector2(-(hw - 3.0), -0.6), "lyaw": PI * 0.5, "aid": wing_id, "role": "sanctuary_colonnade_wing", "rad": 2.4, "h": 7.2, "sc": Vector3(0.92, 0.94, 0.92), "cat": "wing"})
+				slots.append({"xz": Vector2(hw - 3.0, -0.6), "lyaw": -PI * 0.5, "aid": wing_id, "role": "sanctuary_colonnade_wing", "rad": 2.4, "h": 7.2, "sc": Vector3(0.92, 0.94, 0.92), "cat": "wing"})
+				slots.append({"xz": Vector2(0.0, -(hd - 3.0)), "lyaw": 0.0, "aid": wing_id, "role": "sanctuary_pavilion", "rad": 2.6, "h": 7.6, "sc": Vector3(0.96, 0.96, 0.96), "cat": "wing"})
 				slots.append({"xz": Vector2(0.0, 1.2), "lyaw": 0.0, "aid": focal_id, "role": "sanctuary_courtyard_focal", "rad": 1.35, "h": 3.8, "sc": Vector3.ONE, "cat": "garden"})
-				slots.append({"xz": Vector2(-3.2, 2.8), "lyaw": 0.0, "aid": garden_id, "role": "sanctuary_garden_bed", "rad": 1.1, "h": 3.2, "sc": Vector3(0.92, 0.92, 0.92), "cat": "garden"})
-				slots.append({"xz": Vector2(3.2, 2.8), "lyaw": 0.0, "aid": garden_id, "role": "sanctuary_garden_bed", "rad": 1.1, "h": 3.2, "sc": Vector3(0.92, 0.92, 0.92), "cat": "garden"})
+				slots.append({"xz": Vector2(-3.0, 2.6), "lyaw": 0.0, "aid": garden_id, "role": "sanctuary_garden_bed", "rad": 1.1, "h": 3.2, "sc": Vector3(0.96, 0.96, 0.96), "cat": "garden"})
+				slots.append({"xz": Vector2(3.0, 2.6), "lyaw": 0.0, "aid": garden_id, "role": "sanctuary_garden_bed", "rad": 1.1, "h": 3.2, "sc": Vector3(0.96, 0.96, 0.96), "cat": "garden"})
 			elif comp_type == "market_block":
-				slots.append({"xz": Vector2(-3.8, -(hd - 3.2)), "lyaw": 0.0, "aid": wing_id, "role": "market_guild_wing", "rad": 2.4, "h": 6.4, "sc": Vector3(0.66, 0.70, 0.66), "cat": "wing"})
-				slots.append({"xz": Vector2(3.8, -(hd - 3.2)), "lyaw": 0.0, "aid": wing_id, "role": "market_guild_wing", "rad": 2.4, "h": 6.4, "sc": Vector3(0.66, 0.70, 0.66), "cat": "wing"})
-				slots.append({"xz": Vector2(-4.4, 2.2), "lyaw": PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
-				slots.append({"xz": Vector2(4.4, 2.2), "lyaw": -PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
-				slots.append({"xz": Vector2(-4.4, -1.6), "lyaw": PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
-				slots.append({"xz": Vector2(4.4, -1.6), "lyaw": -PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
+				slots.append({"xz": Vector2(-3.5, -(hd - 3.0)), "lyaw": 0.0, "aid": wing_id, "role": "market_guild_wing", "rad": 2.4, "h": 7.0, "sc": Vector3(0.90, 0.92, 0.90), "cat": "wing"})
+				slots.append({"xz": Vector2(3.5, -(hd - 3.0)), "lyaw": 0.0, "aid": wing_id, "role": "market_guild_wing", "rad": 2.4, "h": 7.0, "sc": Vector3(0.90, 0.92, 0.90), "cat": "wing"})
+				slots.append({"xz": Vector2(-4.0, 2.0), "lyaw": PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
+				slots.append({"xz": Vector2(4.0, 2.0), "lyaw": -PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
+				slots.append({"xz": Vector2(-4.0, -1.5), "lyaw": PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
+				slots.append({"xz": Vector2(4.0, -1.5), "lyaw": -PI * 0.5, "aid": stall_id, "role": "market_block_stall", "rad": 1.15, "h": 3.0, "sc": Vector3.ONE, "cat": "garden"})
 				slots.append({"xz": Vector2(0.0, 0.8), "lyaw": 0.0, "aid": focal_id, "role": "market_court_focal", "rad": 1.25, "h": 3.6, "sc": Vector3.ONE, "cat": "garden"})
 			else:
-				# `residential_compound` ("小区"): inward-facing rowhouses around a shared courtyard garden!
-				slots.append({"xz": Vector2(0.0, -(hd - 3.2)), "lyaw": 0.0, "aid": wing_id, "role": "compound_rowhouse_north", "rad": 2.5, "h": 6.6, "sc": Vector3(0.68, 0.72, 0.68), "cat": "wing"})
-				slots.append({"xz": Vector2(-(hw - 3.2), 0.2), "lyaw": PI * 0.5, "aid": wing_id, "role": "compound_rowhouse_west", "rad": 2.3, "h": 6.2, "sc": Vector3(0.64, 0.68, 0.64), "cat": "wing"})
-				slots.append({"xz": Vector2(hw - 3.2, 0.2), "lyaw": -PI * 0.5, "aid": wing_id, "role": "compound_rowhouse_east", "rad": 2.3, "h": 6.2, "sc": Vector3(0.64, 0.68, 0.64), "cat": "wing"})
+				# `residential_compound` ("小区 / 合院"): inward-facing townhouses at real scale around shared garden!
+				slots.append({"xz": Vector2(0.0, -(hd - 3.0)), "lyaw": 0.0, "aid": wing_id, "role": "compound_rowhouse_north", "rad": 2.5, "h": 7.2, "sc": Vector3(0.92, 0.94, 0.92), "cat": "wing"})
+				slots.append({"xz": Vector2(-(hw - 3.0), 0.2), "lyaw": PI * 0.5, "aid": wing_id, "role": "compound_rowhouse_west", "rad": 2.3, "h": 6.8, "sc": Vector3(0.88, 0.90, 0.88), "cat": "wing"})
+				slots.append({"xz": Vector2(hw - 3.0, 0.2), "lyaw": -PI * 0.5, "aid": wing_id, "role": "compound_rowhouse_east", "rad": 2.3, "h": 6.8, "sc": Vector3(0.88, 0.90, 0.88), "cat": "wing"})
 				slots.append({"xz": Vector2(0.0, 1.4), "lyaw": 0.0, "aid": focal_id, "role": "compound_courtyard_garden_focal", "rad": 1.25, "h": 3.6, "sc": Vector3.ONE, "cat": "garden"})
-				slots.append({"xz": Vector2(-3.0, 2.8), "lyaw": 0.0, "aid": garden_id, "role": "compound_courtyard_garden", "rad": 1.05, "h": 3.2, "sc": Vector3(0.90, 0.90, 0.90), "cat": "garden"})
-				slots.append({"xz": Vector2(3.0, 2.8), "lyaw": 0.0, "aid": garden_id, "role": "compound_courtyard_garden", "rad": 1.05, "h": 3.2, "sc": Vector3(0.90, 0.90, 0.90), "cat": "garden"})
+				slots.append({"xz": Vector2(-2.8, 2.6), "lyaw": 0.0, "aid": garden_id, "role": "compound_courtyard_garden", "rad": 1.05, "h": 3.2, "sc": Vector3(0.95, 0.95, 0.95), "cat": "garden"})
+				slots.append({"xz": Vector2(2.8, 2.6), "lyaw": 0.0, "aid": garden_id, "role": "compound_courtyard_garden", "rad": 1.05, "h": 3.2, "sc": Vector3(0.95, 0.95, 0.95), "cat": "garden"})
 				slots.append({"xz": Vector2(0.0, -1.6), "lyaw": 0.0, "aid": stall_id, "role": "compound_courtyard_bench", "rad": 1.0, "h": 2.6, "sc": Vector3.ONE, "cat": "garden"})
 
 			# Validate sub-placements against strict road/plaza/building/doorway/camera clearance
@@ -1887,6 +2016,7 @@ static func plan_oriented_compounds(
 			compounds_out.append({
 				"compound_id": comp_id,
 				"compound_type": comp_type,
+				"template_id": tmpl_id,
 				"district_id": dist_id,
 				"tier_class": tier_cls,
 				"culture_archetype": String(culture_archetype),
@@ -2092,7 +2222,7 @@ static func infill(
 			var gz: float = z0 + 3.0
 			while gz <= z1 - 3.0:
 				var pt := Vector2(gx, gz)
-				if _point_in_polygon(pt, poly):
+				if _point_in_polygon(pt, poly) and _point_to_polygon_edge_dist(pt, poly) >= 2.6:
 					var gy: float = guard.sample_ground_y(gx, gz, band_y)
 					if not guard.is_in_water(gx, gz, gy, 2.0):
 						var best_d: float = 9999.0
@@ -2158,24 +2288,21 @@ static func infill(
 				pick_role = "terrace_retaining_bay"
 				pick_rad = 1.9
 				pick_h = 3.4
-				pick_scale = Vector3(0.78, 0.76, 0.78)
-			elif best_clear >= 10.5 and edge_d >= 6.5 and h_u < 0.34 and (tier_cls == "artisan" or tier_cls == "citadel"):
-				pick_aid = asset_civic
-				pick_role = "terrace_secondary_civic"
-				pick_rad = 3.6
-				pick_h = 7.4
-				pick_scale = Vector3(0.72, 0.76, 0.72)
-			elif h_u < 0.62:
+				pick_scale = Vector3(0.92, 0.90, 0.92)
+			elif h_u < 0.68:
+				# NEVER drop isolated Monopoly single houses on bare slabs — all buildings
+				# live inside multi-building architectural block templates or walled compounds!
+				# Remaining compact pockets receive cohesive road-aligned courtyard gardens!
 				pick_aid = asset_garden
 				pick_role = "terrace_walled_garden"
 				pick_rad = 1.8
 				pick_h = 4.5
-			elif h_u < 0.80:
+			elif h_u < 0.84:
 				pick_aid = asset_focal
 				pick_role = "terrace_courtyard_focal"
 				pick_rad = 1.6
 				pick_h = 3.8
-			elif h_u < 0.91:
+			elif h_u < 0.93:
 				pick_aid = asset_lantern
 				pick_role = "terrace_lantern_pier"
 				pick_rad = 1.0
