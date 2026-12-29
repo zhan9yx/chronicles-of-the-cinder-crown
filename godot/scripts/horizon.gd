@@ -255,8 +255,8 @@ const SUBBIOME_HORIZON_CANOPY_PROFILES: Dictionary = {
 		"max_snow": 0.18,
 	},
 	"ancient_dense_pinewood": {
-		"color_a": Color(0.12, 0.31, 0.15, 1.0),
-		"color_b": Color(0.18, 0.39, 0.18, 1.0),
+		"color_a": Color(0.17, 0.39, 0.18, 1.0),
+		"color_b": Color(0.25, 0.47, 0.21, 1.0),
 		"density": 0.86,
 		"height_m": 13.0,
 		"age_variance": 0.38,
@@ -3843,99 +3843,215 @@ void fragment() {
 		_forest_belt_material = fmat
 
 	if _forest_crown_mesh == null:
-		# Multi-Tiered Stepped Voxel-Canopy Cluster Mesh (grounded bark trunk core +
-		# 5 overlapping 2-tier stepped voxel canopy lobes, crisp faceted normals so distant
-		# tree belts read unmistakably as layered voxel forests rather than blobby pyramids!).
-		var v_pos := PackedVector3Array()
-		var v_idx := PackedInt32Array()
-		var v_nrm := PackedVector3Array()
+		_forest_crown_mesh = _build_v07_forest_crown_mesh(_forest_belt_material)
 
-		# Central grounded trunk core sinking to y=-0.55 so clusters never float on steep slopes
-		var trunk_r_bot: float = 0.15
-		var trunk_r_top: float = 0.10
-		var trunk_base: int = v_pos.size()
-		for ti: int in range(4):
-			var th: float = TAU * float(ti) / 4.0 + 0.39
-			var dir_v := Vector3(cos(th), 0.0, sin(th))
-			v_pos.append(Vector3(0.0, -0.55, 0.0) + dir_v * trunk_r_bot)
-			v_nrm.append(dir_v)
-		var trunk_top: int = v_pos.size()
-		for ti: int in range(4):
-			var th: float = TAU * float(ti) / 4.0 + 0.39
-			var dir_v := Vector3(cos(th), 0.0, sin(th))
-			v_pos.append(Vector3(0.0, 0.24, 0.0) + dir_v * trunk_r_top)
-			v_nrm.append(dir_v)
-		for ti: int in range(4):
-			var nti: int = (ti + 1) % 4
-			var b0: int = trunk_base + ti
-			var b1: int = trunk_base + nti
-			var t0: int = trunk_top + ti
-			var t1: int = trunk_top + nti
-			v_idx.append_array(PackedInt32Array([b0, t0, t1, b0, t1, b1]))
 
-		var lobes: Array[Dictionary] = [
-			{"cx": 0.00, "cz": 0.00, "bot": 0.14, "mid": 0.56, "upp": 0.82, "top": 1.00, "rb": 0.38, "rm": 0.44, "ru": 0.28, "rot": 0.18},
-			{"cx": -0.34, "cz": -0.18, "bot": 0.06, "mid": 0.44, "upp": 0.66, "top": 0.80, "rb": 0.34, "rm": 0.39, "ru": 0.24, "rot": 0.72},
-			{"cx": 0.32, "cz": -0.22, "bot": 0.10, "mid": 0.50, "upp": 0.74, "top": 0.88, "rb": 0.35, "rm": 0.40, "ru": 0.25, "rot": 1.24},
-			{"cx": 0.06, "cz": 0.34, "bot": 0.06, "mid": 0.42, "upp": 0.62, "top": 0.76, "rb": 0.34, "rm": 0.38, "ru": 0.23, "rot": 1.86},
-			{"cx": -0.26, "cz": 0.24, "bot": 0.02, "mid": 0.36, "upp": 0.54, "top": 0.68, "rb": 0.30, "rm": 0.34, "ru": 0.21, "rot": 2.41},
-		]
-		for lb: Dictionary in lobes:
-			var cx: float = float(lb["cx"])
-			var cz: float = float(lb["cz"])
-			var y_bot: float = float(lb["bot"])
-			var y_mid: float = float(lb["mid"])
-			var y_upp: float = float(lb["upp"])
-			var y_top: float = float(lb["top"])
-			var rb: float = float(lb["rb"])
-			var rm: float = float(lb["rm"])
-			var ru: float = float(lb["ru"])
-			var rot: float = float(lb["rot"])
-			var sides: int = 4
-			var r_bot_start: int = v_pos.size()
-			for i: int in range(sides):
-				var theta: float = TAU * float(i) / float(sides) + rot
-				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
-				v_pos.append(Vector3(cx, y_bot, cz) + ax_v * rb)
-				v_nrm.append((ax_v * 0.94 - Vector3.UP * 0.12).normalized())
-			var r_mid_start: int = v_pos.size()
-			for i: int in range(sides):
-				var theta: float = TAU * float(i) / float(sides) + rot + 0.22
-				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
-				v_pos.append(Vector3(cx, y_mid, cz) + ax_v * rm)
-				v_nrm.append((ax_v * 0.80 + Vector3.UP * 0.60).normalized())
-			var r_upp_start: int = v_pos.size()
-			for i: int in range(sides):
-				var theta: float = TAU * float(i) / float(sides) + rot + 0.52
-				var ax_v := Vector3(cos(theta), 0.0, sin(theta))
-				v_pos.append(Vector3(cx, y_upp, cz) + ax_v * ru)
-				v_nrm.append((ax_v * 0.58 + Vector3.UP * 0.82).normalized())
-			var apex_idx: int = v_pos.size()
-			v_pos.append(Vector3(cx, y_top, cz))
-			v_nrm.append(Vector3.UP)
-			for i: int in range(sides):
-				var ni: int = (i + 1) % sides
-				var b0: int = r_bot_start + i
-				var b1: int = r_bot_start + ni
-				var m0: int = r_mid_start + i
-				var m1: int = r_mid_start + ni
-				var u0: int = r_upp_start + i
-				var u1: int = r_upp_start + ni
-				# Tier 1 lower crown skirt -> wider mid shelf
-				v_idx.append_array(PackedInt32Array([b0, m0, m1, b0, m1, b1]))
-				# Tier 2 mid shelf -> stepped upper voxel tier
-				v_idx.append_array(PackedInt32Array([m0, u0, u1, m0, u1, m1]))
-				# Stepped crown cap
-				v_idx.append_array(PackedInt32Array([apex_idx, u0, u1]))
-		var arr: Array = []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = v_pos
-		arr[Mesh.ARRAY_NORMAL] = v_nrm
-		arr[Mesh.ARRAY_INDEX] = v_idx
-		var cm := ArrayMesh.new()
-		cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		cm.surface_set_material(0, _forest_belt_material)
-		_forest_crown_mesh = cm
+static func _forest_add_tri(
+	v_pos: PackedVector3Array,
+	v_nrm: PackedVector3Array,
+	v_col: PackedColorArray,
+	v_idx: PackedInt32Array,
+	p0: Vector3,
+	p1: Vector3,
+	p2: Vector3,
+	desired_nrm: Vector3,
+	c0: Color,
+	c1: Color,
+	c2: Color
+) -> void:
+	var cross_12: Vector3 = (p1 - p0).cross(p2 - p0)
+	if cross_12.length_squared() < 1e-10:
+		return
+	var nrm: Vector3 = desired_nrm.normalized() if desired_nrm.length_squared() > 1e-8 else (-cross_12).normalized()
+	var base: int = v_pos.size()
+	# Godot 4 ArrayMesh front-face is CW when viewed from outside:
+	# (p1 - p0).cross(p2 - p0).dot(outward_nrm) < 0 so cull_back NEVER culls front walls.
+	if cross_12.dot(nrm) > 0.0:
+		v_pos.append(p0)
+		v_pos.append(p2)
+		v_pos.append(p1)
+		v_col.append(c0)
+		v_col.append(c2)
+		v_col.append(c1)
+	else:
+		v_pos.append(p0)
+		v_pos.append(p1)
+		v_pos.append(p2)
+		v_col.append(c0)
+		v_col.append(c1)
+		v_col.append(c2)
+	v_nrm.append(nrm)
+	v_nrm.append(nrm)
+	v_nrm.append(nrm)
+	v_idx.append(base)
+	v_idx.append(base + 1)
+	v_idx.append(base + 2)
+
+
+static func _forest_add_quad(
+	v_pos: PackedVector3Array,
+	v_nrm: PackedVector3Array,
+	v_col: PackedColorArray,
+	v_idx: PackedInt32Array,
+	p0: Vector3,
+	p1: Vector3,
+	p2: Vector3,
+	p3: Vector3,
+	desired_nrm: Vector3,
+	c0: Color,
+	c1: Color,
+	c2: Color,
+	c3: Color
+) -> void:
+	_forest_add_tri(v_pos, v_nrm, v_col, v_idx, p0, p1, p2, desired_nrm, c0, c1, c2)
+	_forest_add_tri(v_pos, v_nrm, v_col, v_idx, p0, p2, p3, desired_nrm, c0, c2, c3)
+
+
+static func _forest_shade_col(base: Color, nrm: Vector3, vert_t: float) -> Color:
+	var n: Vector3 = nrm.normalized() if nrm.length_squared() > 1e-6 else Vector3.UP
+	var sun_dot: float = n.dot(Vector3(0.48, 0.74, -0.46).normalized())
+	var dir_mul: float = 1.0 + sun_dot * 0.14
+	if n.y < -0.35:
+		dir_mul = 0.72
+	var ao_mul: float = lerpf(0.76, 1.06, clampf(vert_t, 0.0, 1.0))
+	var f: float = dir_mul * ao_mul
+	return Color(
+		clampf(base.r * f * (1.03 if sun_dot > 0.12 else 0.96), 0.04, 1.0),
+		clampf(base.g * f, 0.04, 1.0),
+		clampf(base.b * f * (0.97 if sun_dot > 0.12 else 1.04), 0.04, 1.0),
+		1.0
+	)
+
+
+static func _forest_add_tier_prism(
+	v_pos: PackedVector3Array,
+	v_nrm: PackedVector3Array,
+	v_col: PackedColorArray,
+	v_idx: PackedInt32Array,
+	center_base: Vector3,
+	r_bot: float,
+	r_top: float,
+	height: float,
+	sides: int,
+	yaw: float,
+	col_bot: Color,
+	col_top: Color,
+	cap_bottom: bool,
+	cap_top: bool
+) -> void:
+	var b_pts: Array[Vector3] = []
+	var t_pts: Array[Vector3] = []
+	b_pts.resize(sides)
+	t_pts.resize(sides)
+	for s: int in range(sides):
+		var a: float = TAU * float(s) / float(sides) + yaw
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		b_pts[s] = center_base + Vector3(ca * r_bot, 0.0, sa * r_bot)
+		t_pts[s] = center_base + Vector3(ca * r_top, height, sa * r_top)
+	var slope_y: float = clampf((r_bot - r_top) / maxf(height, 0.05), -0.45, 0.72)
+	for s: int in range(sides):
+		var ns: int = (s + 1) % sides
+		var mid_a: float = TAU * (float(s) + 0.5) / float(sides) + yaw
+		var nrm := Vector3(cos(mid_a), slope_y, sin(mid_a)).normalized()
+		var cb: Color = _forest_shade_col(col_bot, nrm, 0.20)
+		var ct: Color = _forest_shade_col(col_top, nrm, 0.90)
+		_forest_add_quad(v_pos, v_nrm, v_col, v_idx, b_pts[s], b_pts[ns], t_pts[ns], t_pts[s], nrm, cb, cb, ct, ct)
+	if cap_bottom and r_bot > 0.02:
+		var c_bot_pt: Vector3 = center_base
+		var c_dn: Color = _forest_shade_col(col_bot.darkened(0.16), Vector3.DOWN, 0.05)
+		for s: int in range(sides):
+			var ns: int = (s + 1) % sides
+			_forest_add_tri(v_pos, v_nrm, v_col, v_idx, c_bot_pt, b_pts[ns], b_pts[s], Vector3.DOWN, c_dn, c_dn, c_dn)
+	if cap_top and r_top > 0.02:
+		var c_top_pt: Vector3 = center_base + Vector3(0.0, height, 0.0)
+		var c_up: Color = _forest_shade_col(col_top, Vector3.UP, 1.0)
+		for s: int in range(sides):
+			var ns: int = (s + 1) % sides
+			_forest_add_tri(v_pos, v_nrm, v_col, v_idx, c_top_pt, t_pts[s], t_pts[ns], Vector3.UP, c_up, c_up, c_up)
+
+
+static func _forest_add_crown_cap(
+	v_pos: PackedVector3Array,
+	v_nrm: PackedVector3Array,
+	v_col: PackedColorArray,
+	v_idx: PackedInt32Array,
+	center_base: Vector3,
+	radius: float,
+	height: float,
+	sides: int,
+	yaw: float,
+	col_base: Color,
+	col_tip: Color
+) -> void:
+	var apex: Vector3 = center_base + Vector3(0.0, height, 0.0)
+	var ring: Array[Vector3] = []
+	ring.resize(sides)
+	for s: int in range(sides):
+		var a: float = TAU * float(s) / float(sides) + yaw
+		ring[s] = center_base + Vector3(cos(a) * radius, 0.0, sin(a) * radius)
+	var slope_y: float = maxf(0.45, radius / maxf(height, 0.06))
+	for s: int in range(sides):
+		var ns: int = (s + 1) % sides
+		var mid_a: float = TAU * (float(s) + 0.5) / float(sides) + yaw
+		var nrm := Vector3(cos(mid_a), slope_y, sin(mid_a)).normalized()
+		var cb: Color = _forest_shade_col(col_base, nrm, 0.55)
+		var ct: Color = _forest_shade_col(col_tip, nrm, 1.0)
+		_forest_add_tri(v_pos, v_nrm, v_col, v_idx, ring[s], ring[ns], apex, nrm, cb, cb, ct)
+
+
+static func _build_v07_forest_crown_mesh(mat: Material) -> ArrayMesh:
+	# Sculpted 3-tree mixed woodland voxel grove cluster:
+	# - Slender visible brown trunks sinking to y=-0.55 (zero slope float) and rising cleanly
+	#   above the ground plane before the canopy skirts begin.
+	# - 6-sided multi-tiered rounded oak + tapered conifer crowns with organic width taper,
+	#   strict Godot 4 CW outward winding, faceted normals, and top-lit/under-shaded vertex colors.
+	var v_pos := PackedVector3Array()
+	var v_nrm := PackedVector3Array()
+	var v_col := PackedColorArray()
+	var v_idx := PackedInt32Array()
+
+	# Warm woody bark tint multiplier (reads distinctly brown even under green MultiMesh instance_color)
+	var bark_bot := Color(0.76, 0.34, 0.20, 1.0)
+	var bark_top := Color(0.94, 0.44, 0.27, 1.0)
+	# Foliage value/warmth gradient multipliers (modulated by per-instance sub-biome green)
+	var fol_low := Color(0.74, 0.80, 0.72, 1.0)
+	var fol_mid := Color(0.88, 0.93, 0.84, 1.0)
+	var fol_upp := Color(0.96, 0.99, 0.90, 1.0)
+	var fol_tip := Color(1.00, 1.00, 0.94, 1.0)
+
+	# 1. Hero central broadleaf oak crown (visible trunk up to y=0.40 + 3 stepped rounded voxel tiers)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(0.0, -0.55, 0.0), 0.105, 0.068, 0.96, 5, 0.20, bark_bot, bark_top, false, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(0.0, 0.36, 0.0), 0.33, 0.42, 0.22, 6, 0.12, fol_low, fol_mid, true, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(0.0, 0.56, 0.0), 0.39, 0.33, 0.22, 6, 0.64, fol_mid, fol_upp, true, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(0.0, 0.76, 0.0), 0.29, 0.20, 0.15, 6, 0.30, fol_upp, fol_tip, true, false)
+	_forest_add_crown_cap(v_pos, v_nrm, v_col, v_idx, Vector3(0.0, 0.90, 0.0), 0.21, 0.12, 6, 0.30, fol_upp, fol_tip)
+
+	# 2. Secondary flanking tapered spruce/conifer companion (+0.31, -0.19) with 4 layered bough tiers
+	var p2 := Vector3(0.31, 0.0, -0.19)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p2.x, -0.55, p2.z), 0.082, 0.052, 0.87, 5, 0.75, bark_bot, bark_top, false, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p2.x, 0.29, p2.z), 0.32, 0.24, 0.18, 6, 0.42, fol_low, fol_mid, true, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p2.x, 0.45, p2.z), 0.26, 0.18, 0.17, 6, 0.94, fol_mid, fol_upp, true, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p2.x, 0.60, p2.z), 0.19, 0.12, 0.15, 6, 0.18, fol_upp, fol_tip, true, false)
+	_forest_add_crown_cap(v_pos, v_nrm, v_col, v_idx, Vector3(p2.x, 0.74, p2.z), 0.13, 0.15, 6, 0.50, fol_upp, fol_tip)
+
+	# 3. Tertiary shorter rounded broadleaf companion (-0.28, +0.21) for organic asymmetric grove outline
+	var p3 := Vector3(-0.28, 0.0, 0.21)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, -0.55, p3.z), 0.076, 0.050, 0.83, 5, 1.40, bark_bot, bark_top, false, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, 0.26, p3.z), 0.26, 0.32, 0.18, 6, 1.05, fol_low, fol_mid, true, false)
+	_forest_add_tier_prism(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, 0.42, p3.z), 0.29, 0.21, 0.18, 6, 1.56, fol_mid, fol_upp, true, false)
+	_forest_add_crown_cap(v_pos, v_nrm, v_col, v_idx, Vector3(p3.x, 0.59, p3.z), 0.22, 0.14, 6, 1.22, fol_upp, fol_tip)
+
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v_pos
+	arr[Mesh.ARRAY_NORMAL] = v_nrm
+	arr[Mesh.ARRAY_COLOR] = v_col
+	arr[Mesh.ARRAY_INDEX] = v_idx
+	var cm := ArrayMesh.new()
+	cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	cm.surface_set_material(0, mat)
+	return cm
 
 
 # ------------------------------------------------------------------------------

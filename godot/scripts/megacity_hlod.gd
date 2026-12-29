@@ -2238,8 +2238,8 @@ static func _place_multi_arch_aqueduct(
 
 		built_spans += 1
 
-	# Anchor BOTH endpoints solidly into massive battered stone abutment bastion towers descending -24m
-	# into the hillside so NO aqueduct/viaduct ever terminates abruptly in thin air!
+	# Anchor BOTH endpoints solidly into stepped battered stone abutment piers descending -24m
+	# into the hillside with sculpted cornice & hipped cap so NO aqueduct/viaduct ends in a plain box!
 	if built_spans > 0 and first_built_k >= 0 and last_built_k >= 0:
 		var abut_endpoints: Array[Array] = [
 			[pts[first_built_k], first_yaw, -1.0],
@@ -2249,22 +2249,23 @@ static func _place_multi_arch_aqueduct(
 			var ap: Vector2 = ae[0] as Vector2
 			var ayaw: float = float(ae[1])
 			var asign: float = float(ae[2])
-			var aw: float = width * 2.10
-			var ad: float = width * 1.90
+			var aw: float = width * 1.48
+			var ad: float = width * 1.38
 			var agy: float = _sample_footprint_min_y(ctx, ap.x, ap.y, aw * 0.65, ad * 0.65)
-			var atop_y: float = maxf(deck_y + 3.2, agy + 8.5)
+			var atop_y: float = maxf(deck_y + 1.35, agy + 5.5)
 			var abot_y: float = agy - 24.0
-			var ah: float = maxf(10.0, atop_y - abot_y)
-			# Stepped battered abutment plinth + bastion tower body + cornice cap
-			_add_box(arch_buf, Vector3(ap.x, abot_y, ap.y), aw + 2.4, 26.5, ad + 2.4, ayaw, col_stone.darkened(0.12), col_stone.darkened(0.06), 0.60, true)
+			var ah: float = maxf(8.0, atop_y - abot_y)
+			# Battered lower plinth + tapered stone abutment pier + coping cornice + low hipped stone cap
+			_add_tapered_prism(arch_buf, Vector3(ap.x, abot_y, ap.y), aw * 0.86, ad * 0.86, aw * 0.72, ad * 0.72, 25.5, 4, ayaw, col_stone.darkened(0.12), col_stone.darkened(0.05), true, 0.60)
 			_add_box(arch_buf, Vector3(ap.x, abot_y, ap.y), aw, ah, ad, ayaw, col_stone, col_stone.lightened(0.04), 0.68, true)
-			_add_box(roof_buf, Vector3(ap.x, atop_y - 0.3, ap.y), aw + 1.2, 1.25, ad + 1.2, ayaw, col_coping, col_coping.lightened(0.10), 0.82, true)
-			# Terraced hillside wing-wall buttress stepping downward into the terrain behind the abutment
+			_add_box(roof_buf, Vector3(ap.x, atop_y - 0.2, ap.y), aw + 0.9, 0.95, ad + 0.9, ayaw, col_coping, col_coping.lightened(0.10), 0.82, true)
+			_add_hip_roof(roof_buf, Vector3(ap.x, atop_y + 0.70, ap.y), aw + 0.4, ad + 0.4, 2.0, ayaw, col_coping.darkened(0.06), 0.35)
+			# Terraced hillside wing-wall buttress stepping smoothly down into the terrain behind the abutment
 			var cy_a: float = cos(ayaw)
 			var sy_a: float = sin(ayaw)
-			var wing_p: Vector3 = _xf_pt(Vector3(ap.x, abot_y, ap.y), asign * (aw * 0.72), 0.0, 0.0, cy_a, sy_a)
-			var wing_h: float = maxf(8.0, (deck_y - 1.5) - abot_y)
-			_add_box(arch_buf, wing_p, aw * 0.85, wing_h, ad * 0.76, ayaw, col_stone.darkened(0.06), col_coping, 0.64, true)
+			var wing_p: Vector3 = _xf_pt(Vector3(ap.x, abot_y, ap.y), asign * (aw * 0.74), 0.0, 0.0, cy_a, sy_a)
+			var wing_h: float = maxf(6.0, (deck_y - 2.6) - abot_y)
+			_add_box(arch_buf, wing_p, aw * 0.82, wing_h, ad * 0.72, ayaw, col_stone.darkened(0.06), col_coping, 0.64, true)
 
 	var counts: Dictionary = ctx["counts"] as Dictionary
 	if iron_viaduct:
@@ -2353,51 +2354,80 @@ static func _place_mesa_or_crag(
 	var skirt: float = 18.0
 
 	if style == "sandstone_mesa":
-		# 4-tier horizontal sedimentary strata flat-topped mesa
-		var h0: float = skirt + use_h * 0.28
-		var h1: float = use_h * 0.26
-		var h2: float = use_h * 0.24
-		var h3: float = use_h * 0.22
-		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.18, rz * 1.18, rx * 0.96, rz * 0.96, h0, 8, yaw, col_base.darkened(0.14), col_base, true, 0.62)
-		var y1: float = gy - skirt + h0 - 0.5
-		_add_tapered_prism(cliff_buf, Vector3(wx, y1, wz), rx * 0.90, rz * 0.90, rx * 0.86, rz * 0.86, h1 + 0.5, 8, yaw + 0.14, col_mid.darkened(0.10), col_mid, true, 0.72)
-		var y2: float = y1 + h1
-		# Slightly projecting harder terracotta sandstone ledge
-		_add_tapered_prism(cliff_buf, Vector3(wx, y2, wz), rx * 0.88, rz * 0.88, rx * 0.80, rz * 0.80, h2, 8, yaw + 0.08, col_base.lightened(0.06), col_mid.lightened(0.08), true, 0.76)
-		var y3: float = y2 + h2 - 0.4
-		# Sun-bleached flat-topped cap
-		_add_tapered_prism(cliff_buf, Vector3(wx, y3, wz), rx * 0.78, rz * 0.78, rx * 0.72, rz * 0.72, h3 + 0.4, 8, yaw + 0.22, col_top.darkened(0.06), col_top, true, 0.84)
-	elif style == "alpine_crag":
-		# Jagged faceted obsidian-slate base + sharp frost-snow alpine horn peaks
+		# Sculpted asymmetric Mediterranean sunstone escarpment & terraced hillside knoll
+		# with vegetated olive-turf crest and flanking rocky shoulder spurs (blends organically
+		# into rolling green hills instead of giant flat-grey cylindrical monolith blocks).
+		var cy: float = cos(yaw)
+		var sy: float = sin(yaw)
+		var col_turf := Color(0.30, 0.45, 0.21, 1.0)
+		var col_turf_sun := Color(0.38, 0.51, 0.24, 1.0)
+		# Broad sloped lower hillside rock apron hugging the slope
 		var h0: float = skirt + use_h * 0.42
-		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.15, rz * 1.15, rx * 0.78, rz * 0.78, h0, 6, yaw, col_base.darkened(0.18), col_base, true, 0.62)
+		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.18, rz * 1.06, rx * 0.82, rz * 0.74, h0, 7, yaw, col_base.darkened(0.08), col_mid, true, 0.70)
+		# Stepped sun-warmed travertine escarpment shelf offset gently uphill
+		var y1: float = gy - skirt + h0 - 0.6
+		var mid_off: Vector3 = _xf_pt(Vector3(wx, y1, wz), -rx * 0.08, 0.0, -rz * 0.06, cy, sy)
+		var h1: float = use_h * 0.36
+		_add_tapered_prism(cliff_buf, mid_off, rx * 0.78, rz * 0.68, rx * 0.58, rz * 0.50, h1 + 0.6, 7, yaw + 0.24, col_mid, col_top, true, 0.78)
+		# Gently sloped verdant olive-grass hill crest crowning the limestone terrace
+		var y2: float = y1 + h1 - 0.3
+		_add_tapered_prism(cliff_buf, Vector3(mid_off.x, y2, mid_off.z), rx * 0.60, rz * 0.52, rx * 0.44, rz * 0.38, use_h * 0.20 + 0.3, 7, yaw + 0.42, col_turf, col_turf_sun, true, 0.86)
+		# Asymmetric east & west rocky hillside shoulder spurs tapering down into the grass
+		var sp_r: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), rx * 0.56, 0.0, rz * 0.14, cy, sy)
+		_add_tapered_prism(cliff_buf, sp_r, rx * 0.66, rz * 0.56, rx * 0.36, rz * 0.32, skirt + use_h * 0.54, 6, yaw + 0.55, col_base, col_top.lerp(col_turf, 0.45), true, 0.72)
+		_add_pyramid_cap(cliff_buf, Vector3(sp_r.x, gy + use_h * 0.52, sp_r.z), rx * 0.38, rz * 0.34, use_h * 0.16, 6, yaw + 0.55, col_turf, col_turf_sun, Vector3(rx * 0.06, 0.0, 0.0))
+		var sp_l: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), -rx * 0.54, 0.0, -rz * 0.18, cy, sy)
+		_add_tapered_prism(cliff_buf, sp_l, rx * 0.58, rz * 0.52, rx * 0.30, rz * 0.26, skirt + use_h * 0.44, 6, yaw - 0.48, col_base.darkened(0.05), col_mid.lerp(col_turf, 0.38), true, 0.72)
+		_add_pyramid_cap(cliff_buf, Vector3(sp_l.x, gy + use_h * 0.42, sp_l.z), rx * 0.32, rz * 0.28, use_h * 0.14, 6, yaw - 0.48, col_turf, col_turf_sun, Vector3(-rx * 0.05, 0.0, 0.0))
+	elif style == "alpine_crag":
+		# Jagged faceted obsidian-slate base + sharp frost-snow alpine horn peaks + flanking buttresses
+		var cy: float = cos(yaw)
+		var sy: float = sin(yaw)
+		var h0: float = skirt + use_h * 0.42
+		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.15, rz * 1.15, rx * 0.74, rz * 0.70, h0, 6, yaw, col_base.darkened(0.18), col_base, true, 0.62)
 		var y1: float = gy - skirt + h0 - 1.0
-		_add_tapered_prism(cliff_buf, Vector3(wx, y1, wz), rx * 0.76, rz * 0.76, rx * 0.46, rz * 0.46, use_h * 0.30, 6, yaw + 0.32, col_mid.darkened(0.10), col_mid, true, 0.74)
+		_add_tapered_prism(cliff_buf, Vector3(wx, y1, wz), rx * 0.72, rz * 0.68, rx * 0.42, rz * 0.40, use_h * 0.30, 6, yaw + 0.32, col_mid.darkened(0.10), col_mid, true, 0.74)
 		var y2: float = y1 + use_h * 0.28
-		_add_pyramid_cap(cliff_buf, Vector3(wx, y2, wz), rx * 0.50, rz * 0.50, use_h * 0.34, 6, yaw + 0.45, col_mid.lightened(0.10), col_top, Vector3(rng.randf_range(-rx * 0.18, rx * 0.18), 0.0, rng.randf_range(-rz * 0.18, rz * 0.18)))
-		# Secondary flanking shoulder crag
-		var sh_off: Vector3 = _xf_pt(Vector3(wx, gy - skirt + use_h * 0.20, wz), rx * 0.45, 0.0, rz * 0.22, cos(yaw), sin(yaw))
-		_add_pyramid_cap(cliff_buf, sh_off, rx * 0.44, rz * 0.44, use_h * 0.56, 5, yaw + 1.1, col_base, col_top.darkened(0.06))
+		_add_pyramid_cap(cliff_buf, Vector3(wx, y2, wz), rx * 0.46, rz * 0.44, use_h * 0.36, 6, yaw + 0.45, col_mid.lightened(0.10), col_top, Vector3(rng.randf_range(-rx * 0.18, rx * 0.18), 0.0, rng.randf_range(-rz * 0.18, rz * 0.18)))
+		# Asymmetric flanking shoulder crags
+		var sh_off: Vector3 = _xf_pt(Vector3(wx, gy - skirt + use_h * 0.20, wz), rx * 0.48, 0.0, rz * 0.22, cy, sy)
+		_add_pyramid_cap(cliff_buf, sh_off, rx * 0.46, rz * 0.42, use_h * 0.56, 5, yaw + 1.1, col_base, col_top.darkened(0.06))
+		var sh_off2: Vector3 = _xf_pt(Vector3(wx, gy - skirt + use_h * 0.12, wz), -rx * 0.46, 0.0, -rz * 0.20, cy, sy)
+		_add_pyramid_cap(cliff_buf, sh_off2, rx * 0.42, rz * 0.38, use_h * 0.46, 5, yaw - 0.9, col_base.darkened(0.06), col_mid.lightened(0.08))
 	elif style == "volcanic_caldera":
-		# Sharp jagged charcoal-basalt caldera spire + restrained molten fissure vein
+		# Sharp jagged charcoal-basalt caldera spire + twin shoulder fins + restrained molten fissure vein
+		var cy: float = cos(yaw)
+		var sy: float = sin(yaw)
 		var h0: float = skirt + use_h * 0.45
-		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.12, rz * 1.12, rx * 0.74, rz * 0.74, h0, 6, yaw, col_base.darkened(0.22), col_base, true, 0.60)
+		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.12, rz * 1.12, rx * 0.70, rz * 0.68, h0, 6, yaw, col_base.darkened(0.22), col_base, true, 0.60)
 		var y1: float = gy - skirt + h0 - 1.5
-		_add_pyramid_cap(cliff_buf, Vector3(wx, y1, wz), rx * 0.74, rz * 0.74, use_h * 0.58, 6, yaw + 0.35, col_mid, col_top, Vector3(rng.randf_range(-rx * 0.22, rx * 0.22), 0.0, rng.randf_range(-rz * 0.22, rz * 0.22)))
-		var sh2: Vector3 = _xf_pt(Vector3(wx, gy - 8.0, wz), -rx * 0.42, 0.0, rz * 0.28, cos(yaw), sin(yaw))
+		_add_pyramid_cap(cliff_buf, Vector3(wx, y1, wz), rx * 0.72, rz * 0.68, use_h * 0.58, 6, yaw + 0.35, col_mid, col_top, Vector3(rng.randf_range(-rx * 0.22, rx * 0.22), 0.0, rng.randf_range(-rz * 0.22, rz * 0.22)))
+		var sh2: Vector3 = _xf_pt(Vector3(wx, gy - 8.0, wz), -rx * 0.44, 0.0, rz * 0.28, cy, sy)
 		_add_pyramid_cap(cliff_buf, sh2, rx * 0.50, rz * 0.42, use_h * 0.68, 5, yaw + 1.4, col_base, col_mid)
+		var sh3: Vector3 = _xf_pt(Vector3(wx, gy - 10.0, wz), rx * 0.46, 0.0, -rz * 0.24, cy, sy)
+		_add_pyramid_cap(cliff_buf, sh3, rx * 0.42, rz * 0.38, use_h * 0.52, 5, yaw - 1.1, col_base.darkened(0.08), col_mid)
 		# Restrained glowing lava fissure ribbon along lower cliff cleft
 		if rng.randf() < 0.72:
-			var f_pos: Vector3 = _xf_pt(Vector3(wx, gy + use_h * 0.14, wz), rx * 0.62, 0.0, 0.0, cos(yaw), sin(yaw))
+			var f_pos: Vector3 = _xf_pt(Vector3(wx, gy + use_h * 0.14, wz), rx * 0.62, 0.0, 0.0, cy, sy)
 			_add_box(glow_buf, f_pos, 1.6, use_h * 0.22, rx * 0.42, yaw + 0.3, col_glow, col_glow.lightened(0.2), 0.95, true)
 	else:
-		# Coastal granite cliff or mossy limestone outcrop (3 stepped tiers)
-		var h0: float = skirt + use_h * 0.42
-		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.15, rz * 1.15, rx * 0.90, rz * 0.90, h0, 7, yaw, col_base.darkened(0.14), col_base, true, 0.64)
-		var y1: float = gy - skirt + h0 - 0.5
-		_add_tapered_prism(cliff_buf, Vector3(wx, y1, wz), rx * 0.86, rz * 0.86, rx * 0.72, rz * 0.72, use_h * 0.34, 7, yaw + 0.28, col_mid.darkened(0.08), col_mid, true, 0.74)
-		var y2: float = y1 + use_h * 0.32
-		_add_tapered_prism(cliff_buf, Vector3(wx, y2, wz), rx * 0.68, rz * 0.68, rx * 0.56, rz * 0.56, use_h * 0.26, 7, yaw + 0.55, col_top.darkened(0.05), col_top, true, 0.84)
+		# Sculpted asymmetric coastal granite headland or mossy limestone ridge spur (NO flat wedding-cake drums!)
+		var cy: float = cos(yaw)
+		var sy: float = sin(yaw)
+		var h0: float = skirt + use_h * 0.44
+		_add_tapered_prism(cliff_buf, Vector3(wx, gy - skirt, wz), rx * 1.14, rz * 1.04, rx * 0.78, rz * 0.70, h0, 7, yaw, col_base.darkened(0.12), col_base, true, 0.66)
+		var y1: float = gy - skirt + h0 - 0.6
+		var crest_off: Vector3 = _xf_pt(Vector3(wx, y1, wz), -rx * 0.10, 0.0, rz * 0.05, cy, sy)
+		_add_tapered_prism(cliff_buf, crest_off, rx * 0.74, rz * 0.66, rx * 0.50, rz * 0.44, use_h * 0.32 + 0.6, 7, yaw + 0.30, col_mid.darkened(0.06), col_mid, true, 0.74)
+		var y2: float = y1 + use_h * 0.30
+		_add_pyramid_cap(cliff_buf, Vector3(crest_off.x, y2, crest_off.z), rx * 0.54, rz * 0.48, use_h * 0.26, 7, yaw + 0.55, col_top.darkened(0.04), col_top.lightened(0.08), Vector3(rx * 0.08, 0.0, -rz * 0.06))
+		# Asymmetric flanking rocky shoulder spurs descending naturally into the terrain slope
+		var flk_a: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), rx * 0.52, 0.0, -rz * 0.16, cy, sy)
+		_add_tapered_prism(cliff_buf, flk_a, rx * 0.62, rz * 0.54, rx * 0.34, rz * 0.30, skirt + use_h * 0.52, 6, yaw + 0.72, col_base.darkened(0.08), col_mid, true, 0.68)
+		_add_pyramid_cap(cliff_buf, Vector3(flk_a.x, gy + use_h * 0.50, flk_a.z), rx * 0.36, rz * 0.32, use_h * 0.20, 6, yaw + 0.72, col_top.darkened(0.05), col_top)
+		var flk_b: Vector3 = _xf_pt(Vector3(wx, gy - skirt, wz), -rx * 0.48, 0.0, rz * 0.22, cy, sy)
+		_add_tapered_prism(cliff_buf, flk_b, rx * 0.54, rz * 0.48, rx * 0.28, rz * 0.26, skirt + use_h * 0.40, 6, yaw - 0.64, col_base.darkened(0.10), col_mid.darkened(0.04), true, 0.68)
+		_add_pyramid_cap(cliff_buf, Vector3(flk_b.x, gy + use_h * 0.38, flk_b.z), rx * 0.30, rz * 0.28, use_h * 0.16, 6, yaw - 0.64, col_top.darkened(0.08), col_top)
 
 	var counts: Dictionary = ctx["counts"] as Dictionary
 	counts["mesas_crags"] = int(counts["mesas_crags"]) + 1
@@ -2628,22 +2658,29 @@ static func _populate_dawncrest_backdrop(ctx: Dictionary) -> void:
 	_place_watchtower(ctx, 4405.0, 765.0, 6.0, 22.0, 0.25, col_wall, col_coping, col_terra, col_win_lit, false, false)
 	_place_watchtower(ctx, 3648.0, 835.0, 6.0, 22.0, -0.20, col_wall, col_coping, col_terra, col_win_lit, false, false)
 
-	# E. Sun-Bleached Stratified Sandstone Mesas crowned with Beacon Watchtowers (full 360°)
+	# E. Sculpted Sunstone Terraced Escarpments & Mediterranean Hilltop Vineyard Estates (full 360°)
+	# Low-slung organic limestone/sandstone knolls crowned with clustered terracotta vineyard villas,
+	# slender campanile watchtowers, dry-stone terrace walls, and cypress groves (NEVER giant flat drums!).
 	var mesa_specs: Array[Array] = [
-		[3620.0, 295.0, 56.0, 42.0, 58.0, 0.22, true],
-		[3835.0, 245.0, 68.0, 48.0, 74.0, -0.18, true],
-		[4065.0, 218.0, 74.0, 50.0, 80.0, 0.14, true],
-		[4295.0, 255.0, 66.0, 46.0, 68.0, -0.25, true],
-		[4515.0, 340.0, 58.0, 44.0, 62.0, 0.38, true],
-		[4585.0, 640.0, 62.0, 48.0, 56.0, 1.30, false],
-		[4565.0, 985.0, 58.0, 46.0, 52.0, 1.72, true],
-		[3445.0, 520.0, 58.0, 46.0, 60.0, 1.40, false],
-		[3425.0, 895.0, 64.0, 48.0, 58.0, 1.65, true],
-		[3680.0, 1385.0, 54.0, 40.0, 44.0, 0.30, false],
-		[4020.0, 1435.0, 62.0, 44.0, 50.0, 0.06, true],
-		[4340.0, 1390.0, 56.0, 42.0, 46.0, -0.24, false],
+		[3615.0, 325.0, 34.0, 26.0, 18.0, 0.26, true],
+		[3835.0, 268.0, 40.0, 30.0, 22.0, -0.22, true],
+		[4075.0, 242.0, 42.0, 30.0, 24.0, 0.14, true],
+		[4315.0, 288.0, 38.0, 28.0, 20.0, -0.28, true],
+		[4525.0, 365.0, 34.0, 26.0, 19.0, 0.38, false],
+		[4585.0, 640.0, 38.0, 30.0, 22.0, 1.30, false],
+		[4565.0, 985.0, 36.0, 28.0, 20.0, 1.72, true],
+		[3445.0, 520.0, 38.0, 30.0, 22.0, 1.40, false],
+		[3425.0, 895.0, 40.0, 30.0, 21.0, 1.65, true],
+		[3680.0, 1385.0, 34.0, 26.0, 18.0, 0.30, false],
+		[4020.0, 1435.0, 38.0, 28.0, 20.0, 0.06, true],
+		[4340.0, 1390.0, 34.0, 26.0, 18.0, -0.24, false],
 	]
 	_place_watchtower(ctx, 4020.0, 1275.0, 6.0, 22.0, 0.08, col_wall, col_coping, col_terra, col_win_lit, false, false)
+	var hill_cyp_cols: Array[Color] = [
+		Color(0.16, 0.36, 0.16, 1.0),
+		Color(0.22, 0.41, 0.18, 1.0),
+		Color(0.32, 0.46, 0.22, 1.0),
+	]
 	for ms: Array in mesa_specs:
 		var mx: float = float(ms[0])
 		var mz: float = float(ms[1])
@@ -2651,19 +2688,51 @@ static func _populate_dawncrest_backdrop(ctx: Dictionary) -> void:
 		var mrz: float = float(ms[3])
 		var mh: float = float(ms[4])
 		var myaw: float = float(ms[5])
-		var add_beacon: bool = bool(ms[6])
-		if _place_mesa_or_crag(ctx, mx, mz, mrx, mrz, mh, myaw, "sandstone_mesa", col_mesa_bot, col_mesa_mid, col_mesa_top) and add_beacon:
-			# Place sandstone beacon watchtower atop the flat mesa cap
+		var add_estate: bool = bool(ms[6])
+		if _place_mesa_or_crag(ctx, mx, mz, mrx, mrz, mh, myaw, "sandstone_mesa", col_mesa_bot, col_mesa_mid, col_mesa_top) and add_estate:
+			# Crown the hilltop promontory with a cohesive Mediterranean hilltop vineyard estate:
+			# slender sunstone campanile watchtower + 2 flanking terracotta villas + dry-stone courtyard terrace
 			var gy_m: float = _sample_footprint_min_y(ctx, mx, mz, mrx * 0.65, mrz * 0.65)
-			var cap_y: float = gy_m + mh - 1.2
+			var cap_y: float = gy_m + mh * 0.94
+			var cy_m: float = cos(myaw)
+			var sy_m: float = sin(myaw)
 			var arch_buf: _BackdropMeshBuf = ctx["arch"] as _BackdropMeshBuf
 			var roof_buf: _BackdropMeshBuf = ctx["roof"] as _BackdropMeshBuf
 			var glow_buf: _BackdropMeshBuf = ctx["glow"] as _BackdropMeshBuf
-			_add_tapered_prism(arch_buf, Vector3(mx, cap_y - 3.0, mz), 5.4, 5.4, 4.4, 4.4, 21.0, 4, myaw, col_aqua, col_wall, true, 0.74)
-			_add_box(roof_buf, Vector3(mx, cap_y + 17.5, mz), 7.8, 1.8, 7.8, myaw, col_coping, col_coping.lightened(0.1), 0.80, true)
-			_add_pyramid_cap(glow_buf, Vector3(mx, cap_y + 19.3, mz), 2.1, 2.1, 2.8, 4, myaw, col_win_lit, Color(1.0, 0.94, 0.65))
+			# Stepped stone estate terrace courtyard wall along the front brow
+			var wall_p: Vector3 = _xf_pt(Vector3(mx, cap_y - 3.6, mz), 0.0, 0.0, mrz * 0.22, cy_m, sy_m)
+			_add_box(arch_buf, wall_p, mrx * 0.88, 5.2, 2.2, myaw, col_plinth, col_coping, 0.72, true)
+			_add_box(roof_buf, Vector3(wall_p.x, cap_y + 1.5, wall_p.z), mrx * 0.90, 0.65, 2.6, myaw, col_coping, col_coping.lightened(0.08), 0.84, true)
+			# Main vineyard manor house beside the tower (warm cream stone + terracotta hipped roof)
+			var v1_p: Vector3 = _xf_pt(Vector3(mx, cap_y - 2.4, mz), -mrx * 0.20, 0.0, -mrz * 0.04, cy_m, sy_m)
+			_add_box(arch_buf, v1_p, 14.5, 11.2, 10.5, myaw + 0.06, col_wall, col_wall, 0.76, false)
+			_add_box(roof_buf, Vector3(v1_p.x, cap_y + 8.4, v1_p.z), 15.1, 0.65, 11.1, myaw + 0.06, col_coping, col_coping.lightened(0.1), 0.84, true)
+			_add_hip_roof(roof_buf, Vector3(v1_p.x, cap_y + 9.0, v1_p.z), 14.5, 10.5, 4.4, myaw + 0.06, col_terra, 0.75)
+			_add_window_quad(glow_buf, Vector3(v1_p.x, 0.0, v1_p.z), -3.2, cap_y + 5.2, 5.36, 1.5, 2.2, 0, myaw + 0.06, col_win_lit)
+			_add_window_quad(arch_buf, Vector3(v1_p.x, 0.0, v1_p.z), 3.2, cap_y + 5.2, 5.36, 1.5, 2.2, 0, myaw + 0.06, col_win_dark)
+			# Secondary lower terraced wine-press wing on the opposite shoulder
+			var v2_p: Vector3 = _xf_pt(Vector3(mx, cap_y - 4.0, mz), mrx * 0.26, 0.0, mrz * 0.06, cy_m, sy_m)
+			_add_box(arch_buf, v2_p, 11.5, 9.6, 8.8, myaw - 0.12, col_wall.darkened(0.04), col_wall, 0.74, false)
+			_add_hip_roof(roof_buf, Vector3(v2_p.x, cap_y + 5.6, v2_p.z), 11.5, 8.8, 3.6, myaw - 0.12, col_terra.darkened(0.06), 0.65)
+			# Slender sunstone campanile bell-tower anchoring the hilltop estate silhouette
+			var tw_p: Vector3 = _xf_pt(Vector3(mx, cap_y - 2.6, mz), mrx * 0.06, 0.0, -mrz * 0.10, cy_m, sy_m)
+			var tw_h: float = 21.5
+			_add_tapered_prism(arch_buf, tw_p, 4.1, 4.1, 3.3, 3.3, tw_h, 4, myaw, col_aqua, col_wall, true, 0.74)
+			_add_box(roof_buf, Vector3(tw_p.x, tw_p.y + tw_h * 0.58, tw_p.z), 6.2, 0.75, 6.2, myaw, col_coping, col_coping.lightened(0.08), 0.82, true)
+			_add_box(roof_buf, Vector3(tw_p.x, tw_p.y + tw_h - 0.8, tw_p.z), 6.6, 1.4, 6.6, myaw, col_coping, col_coping.lightened(0.10), 0.82, true)
+			_add_pyramid_cap(roof_buf, Vector3(tw_p.x, tw_p.y + tw_h + 0.55, tw_p.z), 5.2, 5.2, 5.4, 4, myaw, col_terra, col_terra.lightened(0.12))
+			_add_box(glow_buf, Vector3(tw_p.x, tw_p.y + tw_h - 3.6, tw_p.z), 2.1, 2.2, 2.1, myaw, col_win_lit, Color(1.0, 0.94, 0.65), 0.96, true)
 			var counts: Dictionary = ctx["counts"] as Dictionary
 			counts["towers"] = int(counts["towers"]) + 1
+			counts["villas"] = int(counts["villas"]) + 2
+			# Ring the rocky shoulder slopes with cypress spires & olive clusters
+			for ci: int in range(7):
+				var cang: float = myaw + (float(ci) / 7.0) * TAU + rng.randf_range(-0.22, 0.22)
+				var crad: float = maxf(mrx, mrz) * rng.randf_range(0.88, 1.32)
+				var cx_f: float = mx + cos(cang) * crad
+				var cz_f: float = mz + sin(cang) * crad
+				var is_ol_h: bool = (ci % 2 == 1)
+				_try_add_flora(ctx, cx_f, cz_f, rng.randf_range(7.2, 11.4) if is_ol_h else rng.randf_range(3.8, 5.6), rng.randf_range(9.5, 14.0) if is_ol_h else rng.randf_range(15.0, 22.5), rng.randf_range(0.0, TAU), hill_cyp_cols[ci % hill_cyp_cols.size()], is_ol_h, 2.8)
 
 	# F. Dense Golden Cypress Spires & Mediterranean Olive Groves (330+ trees, heavy North/NE coverage)
 	var cyp_cols: Array[Color] = [
