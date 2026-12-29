@@ -136,6 +136,8 @@ var _stream_env: Dictionary = {
 var _troughs: Array[Dictionary] = []
 var _receipts: Dictionary = {}
 var _uids: Dictionary = {}
+var _matter_ids: Dictionary = {}
+var _gdext_bucket_sources: Dictionary = {}
 var _total_ground_spill_mg: int = 0
 
 
@@ -203,13 +205,153 @@ func register_container_store(store_id: String, capacity_liters: float, initial_
 	var cap_mg: int = maxi(int(round(capacity_liters * rho * 1000.0)), 1)
 	var init_mg: int = clampi(int(round(initial_liters * rho * 1000.0)), 0, cap_mg)
 	var ok_fb: bool = _fallback.register_store(store_id, liquid_kind, cap_mg, init_mg)
+	if ok_fb:
+		_matter_ids[store_id] = liquid_kind
 	if _using_gdext and _gdext_ledger != null:
-		_gdext_ledger.call("register_water_store_mg", store_id, liquid_kind, cap_mg, init_mg)
+		_gdext_ledger.call("register_water_store_mg", store_id, _ledger_bucket_for_matter(liquid_kind), cap_mg, init_mg)
 	if init_mg > 0:
 		_uids[store_id] = _derive_uid(store_id, liquid_kind, 0)
 	else:
 		_uids[store_id] = 0
 	return ok_fb
+
+
+## Register an integer-milligram matter store for any neutral matter_id from
+## `matter_materials.v1.json` while preserving exact 0-mg conservation across
+## both SeedFluidLedgerNode GDExtension and the 64-bit fallback ledger.
+func register_matter_store(id: String, matter_id: String, cap_mg: int, init_mg: int = 0) -> bool:
+	ensure_initialized()
+	var clean_id: String = id.strip_edges()
+	var clean_matter: String = matter_id.strip_edges()
+	if clean_id.is_empty() or cap_mg <= 0 or init_mg < 0 or init_mg > cap_mg:
+		return false
+	if clean_matter.is_empty():
+		clean_matter = "clear_water"
+	var ok_fb: bool = _fallback.register_store(clean_id, clean_matter, cap_mg, init_mg)
+	if not ok_fb:
+		return false
+	_matter_ids[clean_id] = clean_matter
+	if _using_gdext and _gdext_ledger != null:
+		var ledger_bucket: String = _ledger_bucket_for_matter(clean_matter)
+		_gdext_ledger.call("register_water_store_mg", clean_id, ledger_bucket, cap_mg, init_mg)
+	if init_mg > 0:
+		_uids[clean_id] = _derive_uid(clean_id, clean_matter, _sim_tick)
+	else:
+		_uids[clean_id] = 0
+	return true
+
+
+func has_store(store_id: String) -> bool:
+	return _fallback.has_store(store_id)
+
+
+func get_store_cap_mg(store_id: String) -> int:
+	return _fallback.get_cap_mg(store_id)
+
+
+func get_store_matter_id(store_id: String) -> String:
+	return str(_matter_ids.get(store_id, "clear_water"))
+
+
+func get_fill_ratio(id: String) -> float:
+	var cap_mg: int = _fallback.get_cap_mg(id)
+	if cap_mg <= 0:
+		return 0.0
+	var mass_mg: int = maxi(get_store_mass_mg(id), 0)
+	return clampf(float(mass_mg) / float(cap_mg), 0.0, 1.0)
+
+
+func pour_between_stores(from_id: String, to_id: String, amount_mg: int, port_id: String = "rim") -> Dictionary:
+	ensure_initialized()
+	if amount_mg <= 0 or from_id == to_id or not _fallback.has_store(from_id) or not _fallback.has_store(to_id):
+		return {
+			"ok": false,
+			"from_id": from_id,
+			"to_id": to_id,
+			"accepted_mg": 0,
+			"spill_to_sink_mg": 0,
+			"conservation_error_mg": get_conservation_error_mg(),
+		}
+	_sim_tick += 1
+	var avail_mg: int = maxi(get_store_mass_mg(from_id), 0)
+	var req_mg: int = mini(amount_mg, avail_mg)
+	if req_mg <= 0:
+		return {
+			"ok": true,
+			"from_id": from_id,
+			"to_id": to_id,
+			"accepted_mg": 0,
+			"spill_to_sink_mg": 0,
+			"from_mass_mg": get_store_mass_mg(from_id),
+			"to_mass_mg": get_store_mass_mg(to_id),
+			"from_fill_ratio": get_fill_ratio(from_id),
+			"to_fill_ratio": get_fill_ratio(to_id),
+			"conservation_error_mg": get_conservation_error_mg(),
+		}
+	var dst_was_empty: bool = maxi(get_store_mass_mg(to_id), 0) == 0
+	var src_matter: String = get_store_matter_id(from_id)
+	var xfer: Dictionary = _ledger_transfer(from_id, to_id, req_mg, port_id)
+	var accepted: int = int(xfer.get("accepted_mg", 0))
+	var spill: int = int(xfer.get("spill_to_sink_mg", 0))
+	_total_ground_spill_mg += spill
+	if dst_was_empty and accepted > 0:
+		_matter_ids[to_id] = src_matter
+		_uids[to_id] = _derive_uid(to_id, src_matter, _sim_tick)
+	if maxi(get_store_mass_mg(from_id), 0) == 0:
+		_uids[from_id] = 0
+	return {
+		"ok": true,
+		"from_id": from_id,
+		"to_id": to_id,
+		"matter_id": get_store_matter_id(to_id),
+		"accepted_mg": accepted,
+		"spill_to_sink_mg": spill,
+		"from_mass_mg": maxi(get_store_mass_mg(from_id), 0),
+		"to_mass_mg": maxi(get_store_mass_mg(to_id), 0),
+		"from_fill_ratio": get_fill_ratio(from_id),
+		"to_fill_ratio": get_fill_ratio(to_id),
+		"conservation_error_mg": get_conservation_error_mg(),
+	}
+
+
+func inject_matter_mg(store_id: String, matter_id: String, amount_mg: int) -> Dictionary:
+	ensure_initialized()
+	if amount_mg <= 0 or not _fallback.has_store(store_id):
+		return {"ok": false, "accepted_mg": 0, "spill_to_sink_mg": 0, "conservation_error_mg": get_conservation_error_mg()}
+	_sim_tick += 1
+	var clean_matter: String = matter_id.strip_edges()
+	if clean_matter.is_empty():
+		clean_matter = get_store_matter_id(store_id)
+	var was_empty: bool = maxi(get_store_mass_mg(store_id), 0) == 0
+	var inj: Dictionary = _ledger_inject_external(store_id, clean_matter, amount_mg)
+	var acc: int = int(inj.get("accepted_mg", 0))
+	var spl: int = int(inj.get("spill_to_sink_mg", 0))
+	_total_ground_spill_mg += spl
+	if was_empty and acc > 0:
+		_matter_ids[store_id] = clean_matter
+		_uids[store_id] = _derive_uid(store_id, clean_matter, _sim_tick)
+	return {
+		"ok": true,
+		"store_id": store_id,
+		"matter_id": get_store_matter_id(store_id),
+		"accepted_mg": acc,
+		"spill_to_sink_mg": spl,
+		"mass_mg": maxi(get_store_mass_mg(store_id), 0),
+		"fill_ratio": get_fill_ratio(store_id),
+		"conservation_error_mg": get_conservation_error_mg(),
+	}
+
+
+func drain_matter_mg(store_id: String, amount_mg: int) -> int:
+	ensure_initialized()
+	if amount_mg <= 0 or not _fallback.has_store(store_id):
+		return 0
+	_sim_tick += 1
+	var drained: int = _ledger_drain_to_sink(store_id, amount_mg)
+	_total_ground_spill_mg += drained
+	if maxi(get_store_mass_mg(store_id), 0) == 0:
+		_uids[store_id] = 0
+	return drained
 
 
 func register_trough(
@@ -693,10 +835,35 @@ func _route_outflow_ballistic(origin: Vector3, v0: Vector3, stream_r: float, tot
 	return allocs
 
 
+func _ensure_gdext_source_store(bucket: String) -> String:
+	if bucket == "water":
+		return WORLD_SOURCE_STORE_ID
+	if _gdext_bucket_sources.has(bucket):
+		return str(_gdext_bucket_sources[bucket])
+	var src_id: String = "__world_stream_source_%s__" % bucket
+	if _using_gdext and _gdext_ledger != null:
+		_gdext_ledger.call("register_water_store_mg", src_id, bucket, WORLD_SOURCE_CAP_MG, WORLD_SOURCE_CAP_MG)
+	_gdext_bucket_sources[bucket] = src_id
+	return src_id
+
+
+func _ledger_bucket_for_matter(matter_id: String) -> String:
+	var lc: String = matter_id.strip_edges().to_lower()
+	if lc in ["oil", "lamp_oil", "cooking_oil", "melted_tallow_wax"]:
+		return "oil"
+	if lc in ["brine", "dye", "indigo_dye", "squid_ink"]:
+		return "brine"
+	if lc in ["molten", "magma", "lava", "molten_iron", "molten_gold", "hearth_ember_bed"]:
+		return "molten"
+	return "water"
+
+
 func _ledger_inject_external(store_id: String, kind: String, amount_mg: int) -> Dictionary:
 	var fb_res: Dictionary = _fallback.inject_external(store_id, kind, amount_mg)
 	if _using_gdext and _gdext_ledger != null and amount_mg > 0:
-		var tid: int = int(_gdext_ledger.call("reserve_transfer_mg", "inflow:" + store_id, WORLD_SOURCE_STORE_ID, store_id, amount_mg, _sim_tick))
+		var bucket: String = _ledger_bucket_for_matter(kind)
+		var src_store: String = _ensure_gdext_source_store(bucket)
+		var tid: int = int(_gdext_ledger.call("reserve_transfer_mg", "inflow:" + store_id, src_store, store_id, amount_mg, _sim_tick))
 		if tid > 0:
 			_gdext_ledger.call("settle_transfer_mg", tid, int(fb_res["accepted_mg"]), int(fb_res["spill_to_sink_mg"]), "")
 	return fb_res
@@ -723,12 +890,28 @@ func _ledger_drain_to_sink(store_id: String, amount_mg: int) -> int:
 
 func _density_for_kind(kind: String) -> float:
 	match kind.to_lower():
-		"oil":
-			return 850.0
-		"brine", "dye":
+		"oil", "cooking_oil":
+			return 915.0 if kind.to_lower() == "cooking_oil" else 850.0
+		"lamp_oil":
+			return 820.0
+		"hot_cocoa":
+			return 1045.0
+		"thick_stew":
+			return 1085.0
+		"honey":
+			return 1420.0
+		"brine", "dye", "indigo_dye":
 			return 1120.0
 		"molten", "magma", "lava":
 			return 2600.0
+		"molten_iron":
+			return 6980.0
+		"molten_gold":
+			return 17310.0
+		"wheat_grain":
+			return 770.0
+		"rich_loam_soil":
+			return 1280.0
 		_:
 			return 1000.0
 

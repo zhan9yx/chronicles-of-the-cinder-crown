@@ -1,0 +1,383 @@
+{
+  "schema_version": "vessel_recipes_v1",
+  "mount_modes": [
+    "buoyant_surface",
+    "rim_clip",
+    "submerged_bed",
+    "heap_top"
+  ],
+  "recipes": {
+    "hot_cocoa_foam_marshmallow": {
+      "id": "hot_cocoa_foam_marshmallow",
+      "domain": "beverages_and_food",
+      "matter_id": "hot_cocoa",
+      "surface_layer": "milk_foam",
+      "surface_layer_strength": 0.84,
+      "default_fill_ratio": 0.84,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "marshmallow_cube",
+          "mount_mode": "buoyant_surface",
+          "count": 4,
+          "item_density_kg_m3": 240.0,
+          "shape": "beveled_cube",
+          "size_m": [0.022, 0.018, 0.022],
+          "albedo_rgb": [0.96, 0.93, 0.89],
+          "roughness": 0.76,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.46
+        }
+      ]
+    },
+    "citrus_mint_infusion": {
+      "id": "citrus_mint_infusion",
+      "domain": "beverages_and_food",
+      "matter_id": "clear_water",
+      "surface_layer": "frost_rim",
+      "surface_layer_strength": 0.52,
+      "default_fill_ratio": 0.82,
+      "temp_override_c": 6.0,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "lemon_slice",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 620.0,
+          "shape": "citrus_disc",
+          "size_m": [0.044, 0.008, 0.044],
+          "albedo_rgb": [0.95, 0.84, 0.24],
+          "roughness": 0.34,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.38
+        },
+        {
+          "id": "mint_sprig",
+          "mount_mode": "rim_clip",
+          "count": 1,
+          "item_density_kg_m3": 480.0,
+          "shape": "leaf_sprig",
+          "size_m": [0.026, 0.048, 0.018],
+          "albedo_rgb": [0.22, 0.56, 0.26],
+          "roughness": 0.68,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "rim_angle_deg": 35.0,
+          "rim_inset_frac": 0.94,
+          "rim_vertical_offset_m": 0.0
+        }
+      ]
+    },
+    "hearth_herb_stew": {
+      "id": "hearth_herb_stew",
+      "domain": "beverages_and_food",
+      "matter_id": "thick_stew",
+      "surface_layer": "cream_swirl",
+      "surface_layer_strength": 0.58,
+      "default_fill_ratio": 0.78,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "meat_chunk",
+          "mount_mode": "buoyant_surface",
+          "count": 4,
+          "item_density_kg_m3": 930.0,
+          "shape": "chunk",
+          "size_m": [0.032, 0.024, 0.028],
+          "albedo_rgb": [0.42, 0.22, 0.14],
+          "roughness": 0.54,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.52
+        },
+        {
+          "id": "root_veg_cube",
+          "mount_mode": "buoyant_surface",
+          "count": 3,
+          "item_density_kg_m3": 890.0,
+          "shape": "beveled_cube",
+          "size_m": [0.024, 0.020, 0.024],
+          "albedo_rgb": [0.84, 0.44, 0.16],
+          "roughness": 0.48,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.48
+        },
+        {
+          "id": "herb_sprig",
+          "mount_mode": "buoyant_surface",
+          "count": 2,
+          "item_density_kg_m3": 460.0,
+          "shape": "leaf_sprig",
+          "size_m": [0.030, 0.008, 0.020],
+          "albedo_rgb": [0.24, 0.50, 0.22],
+          "roughness": 0.66,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.34
+        }
+      ]
+    },
+    "tavern_ale_tankard": {
+      "id": "tavern_ale_tankard",
+      "domain": "beverages_and_food",
+      "matter_id": "frothy_ale",
+      "surface_layer": "ale_froth",
+      "surface_layer_strength": 0.90,
+      "default_fill_ratio": 0.86,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": []
+    },
+    "healing_draught_vial": {
+      "id": "healing_draught_vial",
+      "domain": "alchemy_ink_and_dye",
+      "matter_id": "healing_elixir",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.76,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "luminous_spore",
+          "mount_mode": "buoyant_surface",
+          "count": 5,
+          "item_density_kg_m3": 780.0,
+          "shape": "spore_orb",
+          "size_m": [0.009, 0.009, 0.009],
+          "albedo_rgb": [1.0, 0.78, 0.82],
+          "roughness": 0.28,
+          "metallic": 0.0,
+          "emission_rgb": [1.0, 0.36, 0.42],
+          "emission_energy": 2.2,
+          "radial_spread_frac": 0.48
+        }
+      ]
+    },
+    "courtyard_petal_fountain": {
+      "id": "courtyard_petal_fountain",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.80,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": true,
+      "garnishes": [
+        {
+          "id": "floating_petal",
+          "mount_mode": "buoyant_surface",
+          "count": 14,
+          "item_density_kg_m3": 280.0,
+          "shape": "petal_flake",
+          "size_m": [0.048, 0.006, 0.034],
+          "albedo_rgb": [0.94, 0.72, 0.78],
+          "roughness": 0.62,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.72
+        },
+        {
+          "id": "water_lantern",
+          "mount_mode": "buoyant_surface",
+          "count": 3,
+          "item_density_kg_m3": 440.0,
+          "shape": "lantern_float",
+          "size_m": [0.16, 0.14, 0.16],
+          "albedo_rgb": [0.96, 0.86, 0.68],
+          "roughness": 0.52,
+          "metallic": 0.0,
+          "emission_rgb": [1.0, 0.68, 0.24],
+          "emission_energy": 1.9,
+          "radial_spread_frac": 0.56
+        }
+      ]
+    },
+    "hydro_stone_trough": {
+      "id": "hydro_stone_trough",
+      "domain": "civic_and_environmental_water",
+      "matter_id": "clear_water",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.0,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": true,
+      "garnishes": []
+    },
+    "forge_molten_crucible": {
+      "id": "forge_molten_crucible",
+      "domain": "cooking_and_forge",
+      "matter_id": "molten_iron",
+      "surface_layer": "slag_crust",
+      "surface_layer_strength": 0.86,
+      "default_fill_ratio": 0.72,
+      "heap_bump_m": 0.016,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "slag_island",
+          "mount_mode": "buoyant_surface",
+          "count": 4,
+          "item_density_kg_m3": 2650.0,
+          "shape": "chunk",
+          "size_m": [0.075, 0.022, 0.062],
+          "albedo_rgb": [0.16, 0.14, 0.13],
+          "roughness": 0.86,
+          "metallic": 0.22,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.54
+        }
+      ]
+    },
+    "grain_sack_wheat": {
+      "id": "grain_sack_wheat",
+      "domain": "granular_and_bulk_storage",
+      "matter_id": "wheat_grain",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.86,
+      "heap_bump_m": 0.09,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "wheat_ear_scatter",
+          "mount_mode": "heap_top",
+          "count": 6,
+          "item_density_kg_m3": 770.0,
+          "shape": "grain_tuft",
+          "size_m": [0.038, 0.014, 0.016],
+          "albedo_rgb": [0.82, 0.68, 0.32],
+          "roughness": 0.76,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.58
+        }
+      ]
+    },
+    "coin_chest_hoard": {
+      "id": "coin_chest_hoard",
+      "domain": "granular_and_bulk_storage",
+      "matter_id": "gold_coins",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.80,
+      "heap_bump_m": 0.07,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "sovereign_coin_stack",
+          "mount_mode": "heap_top",
+          "count": 10,
+          "item_density_kg_m3": 10800.0,
+          "shape": "coin_disc",
+          "size_m": [0.030, 0.012, 0.030],
+          "albedo_rgb": [0.92, 0.76, 0.24],
+          "roughness": 0.26,
+          "metallic": 0.94,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.66
+        },
+        {
+          "id": "gemstone_bauble",
+          "mount_mode": "heap_top",
+          "count": 3,
+          "item_density_kg_m3": 3500.0,
+          "shape": "faceted_gem",
+          "size_m": [0.028, 0.022, 0.028],
+          "albedo_rgb": [0.84, 0.16, 0.24],
+          "roughness": 0.14,
+          "metallic": 0.0,
+          "emission_rgb": [0.65, 0.10, 0.18],
+          "emission_energy": 0.35,
+          "radial_spread_frac": 0.45
+        }
+      ]
+    },
+    "herb_planter_box": {
+      "id": "herb_planter_box",
+      "domain": "botanical_planters",
+      "matter_id": "rich_loam_soil",
+      "surface_layer": "none",
+      "surface_layer_strength": 0.0,
+      "default_fill_ratio": 0.85,
+      "heap_bump_m": 0.04,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "planted_herb_socket",
+          "mount_mode": "heap_top",
+          "count": 5,
+          "item_density_kg_m3": 650.0,
+          "shape": "herb_tuft",
+          "size_m": [0.085, 0.14, 0.085],
+          "albedo_rgb": [0.24, 0.48, 0.22],
+          "roughness": 0.72,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.68,
+          "socket_role": "herb_plant_socket"
+        },
+        {
+          "id": "garden_pebble",
+          "mount_mode": "submerged_bed",
+          "count": 4,
+          "item_density_kg_m3": 2450.0,
+          "shape": "chunk",
+          "size_m": [0.036, 0.022, 0.030],
+          "albedo_rgb": [0.46, 0.44, 0.40],
+          "roughness": 0.74,
+          "metallic": 0.0,
+          "emission_rgb": [0.0, 0.0, 0.0],
+          "emission_energy": 0.0,
+          "radial_spread_frac": 0.60
+        }
+      ]
+    },
+    "tallow_oil_lamp": {
+      "id": "tallow_oil_lamp",
+      "domain": "lighting_and_fuel",
+      "matter_id": "lamp_oil",
+      "surface_layer": "oil_sheen",
+      "surface_layer_strength": 0.80,
+      "default_fill_ratio": 0.74,
+      "heap_bump_m": 0.0,
+      "macro_buoyant_capable": false,
+      "garnishes": [
+        {
+          "id": "wick_ember",
+          "mount_mode": "rim_clip",
+          "count": 1,
+          "item_density_kg_m3": 520.0,
+          "shape": "wick_flame",
+          "size_m": [0.014, 0.032, 0.014],
+          "albedo_rgb": [0.98, 0.66, 0.22],
+          "roughness": 0.30,
+          "metallic": 0.0,
+          "emission_rgb": [1.0, 0.56, 0.12],
+          "emission_energy": 3.1,
+          "rim_angle_deg": 0.0,
+          "rim_inset_frac": 0.0,
+          "rim_vertical_offset_m": 0.0
+        }
+      ]
+    }
+  }
+}
