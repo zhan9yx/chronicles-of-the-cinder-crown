@@ -19,24 +19,24 @@ const VOLUMETRIC_ELIGIBLE_TIERS: Array[String] = ["High", "Ultra"]
 
 const TIER_PRESETS: Dictionary = {
 	"High": {
-		"resolution_scale": 2, # Quarter-res compute with temporal reprojection
-		"max_step_count": 140.0,
-		"max_lighting_steps": 16.0,
-		"accumulation_decay": 0.72,
+		"resolution_scale": 2, # Quarter-res compute with smooth temporal reprojection (RTX 4060 1080p60)
+		"max_step_count": 96.0,
+		"max_lighting_steps": 12.0,
+		"accumulation_decay": 0.78,
 		"blur_power": 2.0,
 		"blur_quality": 1.0,
 		"min_step_distance": 320.0,
 		"max_step_distance": 520.0,
 	},
 	"Ultra": {
-		"resolution_scale": 1, # Half-res compute with crisp volumetric detail
-		"max_step_count": 220.0,
-		"max_lighting_steps": 24.0,
-		"accumulation_decay": 0.76,
+		"resolution_scale": 2, # Quarter-res temporal upscaled for RTX 4060 128-bit memory bandwidth
+		"max_step_count": 140.0,
+		"max_lighting_steps": 16.0,
+		"accumulation_decay": 0.80,
 		"blur_power": 1.6,
 		"blur_quality": 2.0,
-		"min_step_distance": 240.0,
-		"max_step_distance": 420.0,
+		"min_step_distance": 260.0,
+		"max_step_distance": 460.0,
 	},
 }
 
@@ -63,6 +63,13 @@ static func is_headless_runtime() -> bool:
 static func is_tier_eligible(tier: String) -> bool:
 	var norm: String = SeedLightingFrame.normalize_quality_tier(tier)
 	return norm in VOLUMETRIC_ELIGIBLE_TIERS
+
+
+static func get_tier_preset(tier: String) -> Dictionary:
+	var norm: String = SeedLightingFrame.normalize_quality_tier(tier)
+	if TIER_PRESETS.has(norm):
+		return (TIER_PRESETS[norm] as Dictionary).duplicate(true)
+	return (TIER_PRESETS["High"] as Dictionary).duplicate(true)
 
 
 static func validate_addon_shaders() -> Dictionary:

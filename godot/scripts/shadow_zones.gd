@@ -1,8 +1,9 @@
 class_name ShadowZones
 extends Node
 
-## Ticket 409B: DirectionalLight3D 4-split cascade shadow zone planner and
-## far-ring baked ambient/horizon occlusion (> 600m) for the tiered megacity.
+## Ticket 409B / WP-PERF-2: DirectionalLight3D 4-split cascade shadow zone planner and
+## far-ring baked ambient/horizon occlusion aligned with SeedQualityProfile budgets
+## (High 200m, Ultra 320m) for the tiered megacity.
 ## Enforces strict split monotonicity (split1 < split2 < split3 < split4) and
 ## deterministic bias clamping to avoid peter-panning and shadow acne.
 
@@ -19,33 +20,33 @@ const MAX_NORMAL_BIAS: float = 2.20
 
 const TIER_PRESETS: Dictionary = {
 	"low": {
-		"splits_m": [12.0, 48.0, 145.0, 420.0],
-		"shadow_blur": 1.4,
+		"splits_m": [10.0, 28.0, 65.0, 110.0],
+		"shadow_blur": 1.0,
 		"fade_start": 0.80,
 		"baked_ao_strength": 0.72,
 		"horizon_occlusion_strength": 0.68,
 		"cascade_resolution_px": 1024,
 	},
 	"med": {
-		"splits_m": [15.0, 60.0, 180.0, 520.0],
-		"shadow_blur": 1.15,
+		"splits_m": [12.0, 38.0, 88.0, 150.0],
+		"shadow_blur": 1.08,
 		"fade_start": 0.84,
 		"baked_ao_strength": 0.65,
 		"horizon_occlusion_strength": 0.62,
 		"cascade_resolution_px": 2048,
 	},
 	"high": {
-		"splits_m": [15.0, 60.0, 180.0, 600.0],
-		"shadow_blur": 1.0,
-		"fade_start": 0.88,
+		"splits_m": [15.0, 50.0, 115.0, 200.0],
+		"shadow_blur": 0.72,
+		"fade_start": 0.86,
 		"baked_ao_strength": 0.58,
 		"horizon_occlusion_strength": 0.56,
-		"cascade_resolution_px": 2048,
+		"cascade_resolution_px": 4096,
 	},
 	"ultra": {
-		"splits_m": [15.0, 60.0, 180.0, 600.0],
-		"shadow_blur": 0.85,
-		"fade_start": 0.90,
+		"splits_m": [22.0, 80.0, 180.0, 320.0],
+		"shadow_blur": 0.72,
+		"fade_start": 0.88,
 		"baked_ao_strength": 0.55,
 		"horizon_occlusion_strength": 0.52,
 		"cascade_resolution_px": 4096,
@@ -155,12 +156,12 @@ func apply_to_light(light: DirectionalLight3D, config: Dictionary) -> Dictionary
 
 	light.shadow_enabled = true
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	light.directional_shadow_max_distance = float(config.get("max_distance_m", 600.0))
-	light.directional_shadow_split_1 = float(config.get("shadow_split_1", 0.025))
-	light.directional_shadow_split_2 = float(config.get("shadow_split_2", 0.10))
-	light.directional_shadow_split_3 = float(config.get("shadow_split_3", 0.30))
+	light.directional_shadow_max_distance = float(config.get("max_distance_m", 200.0))
+	light.directional_shadow_split_1 = float(config.get("shadow_split_1", 0.075))
+	light.directional_shadow_split_2 = float(config.get("shadow_split_2", 0.25))
+	light.directional_shadow_split_3 = float(config.get("shadow_split_3", 0.575))
 	light.directional_shadow_blend_splits = bool(config.get("blend_splits", true))
-	light.directional_shadow_fade_start = float(config.get("fade_start", 0.88))
+	light.directional_shadow_fade_start = float(config.get("fade_start", 0.86))
 	light.shadow_bias = float(config.get("shadow_bias", 0.03))
 	light.shadow_normal_bias = float(config.get("shadow_normal_bias", 1.1))
 	light.shadow_blur = float(config.get("shadow_blur", 1.0))

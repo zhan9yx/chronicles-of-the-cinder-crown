@@ -833,6 +833,7 @@ static func hydrate_capital_flagship_halls(
 	var with_collision: bool = bool(options.get("with_collision", false))
 	var with_lighting: bool = bool(options.get("with_lighting", true))
 	var with_sunbeams: bool = bool(options.get("with_sunbeams", true))
+	var fixture_lighting: Node = options.get("fixture_lighting", null) as Node
 
 	var halls_root := Node3D.new()
 	halls_root.name = "GrandFlagshipHalls"
@@ -858,7 +859,8 @@ static func hydrate_capital_flagship_halls(
 			with_sunbeams,
 			local_aabb_cache,
 			errors,
-			missing_glbs
+			missing_glbs,
+			fixture_lighting
 		)
 		halls_report.append(h_res)
 		total_shell_draws += int(h_res.get("shell_draw_calls", 0))
@@ -902,6 +904,46 @@ static func _snap(v: float) -> float:
 	return round(v / VOXEL_SIZE_M) * VOXEL_SIZE_M
 
 
+static func _on_pooled_focal_light_tree_entered(light_id: int) -> void:
+	var obj: Object = instance_from_id(light_id)
+	if not (obj is Light3D) or not is_instance_valid(obj):
+		return
+	var light := obj as Light3D
+	if not light.is_inside_tree():
+		return
+	var tree: SceneTree = light.get_tree()
+	if tree == null:
+		return
+	var pool: Node = tree.get_first_node_in_group(&"seed_fixture_lighting")
+	if pool != null and is_instance_valid(pool) and pool.has_method("register_pooled_focal_light"):
+		var prio: int = int(light.get_meta("pooled_focal_priority", 0))
+		var rng_m: float = float(light.get_meta("pooled_focal_shadow_range_m", 28.0))
+		pool.call("register_pooled_focal_light", light, prio, rng_m)
+
+
+static func _route_focal_light_to_shadow_pool(
+	light: Light3D,
+	fixture_lighting: Node,
+	priority: int,
+	shadow_range_m: float
+) -> void:
+	if light == null or not is_instance_valid(light):
+		return
+	light.shadow_enabled = false
+	light.set_meta("pooled_focal_shadow", true)
+	light.set_meta("pooled_focal_priority", priority)
+	light.set_meta("pooled_focal_shadow_range_m", shadow_range_m)
+	light.add_to_group(&"seed_pooled_focal_light")
+	if fixture_lighting != null and is_instance_valid(fixture_lighting) and fixture_lighting.has_method("register_pooled_focal_light"):
+		fixture_lighting.call("register_pooled_focal_light", light, priority, shadow_range_m)
+		return
+	var cb := Callable(SeedGrandFlagshipHalls, "_on_pooled_focal_light_tree_entered").bind(light.get_instance_id())
+	if not light.tree_entered.is_connected(cb):
+		light.tree_entered.connect(cb)
+	if light.is_inside_tree():
+		_on_pooled_focal_light_tree_entered(light.get_instance_id())
+
+
 static func _build_single_flagship_hall(
 	spec: Dictionary,
 	parent: Node3D,
@@ -912,7 +954,8 @@ static func _build_single_flagship_hall(
 	with_sunbeams: bool,
 	local_aabb_cache: Dictionary,
 	out_errors: Array[String],
-	out_missing: Array[String]
+	out_missing: Array[String],
+	fixture_lighting: Node = null
 ) -> Dictionary:
 	var hid: String = str(spec["id"])
 	var display_name: String = str(spec["display_name"])
@@ -1227,6 +1270,7 @@ static func _build_single_flagship_hall(
 		var warm_col: Color = spec.get("warm_light", Color(1.0, 0.74, 0.38)) as Color
 		var sky_col: Color = spec.get("sky_glow", Color(0.82, 0.92, 1.0)) as Color
 
+		var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
 		var dais_light := OmniLight3D.new()
 		dais_light.name = "FocalDaisLight"
 		dais_light.position = Vector3(0.0, dais_top_y + 3.2, -hd + 4.5)
@@ -1234,8 +1278,15 @@ static func _build_single_flagship_hall(
 		dais_light.light_energy = 5.2 if str(spec["archetype"]) == "great_forge" else 3.8
 		dais_light.omni_range = 18.0
 		dais_light.omni_attenuation = 1.35
-		dais_light.shadow_enabled = true
+		dais_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		dais_light.shadow_bias = float(peeper.get("hearth_shadow_bias", 0.02))
+		dais_light.shadow_normal_bias = float(peeper.get("hearth_shadow_normal_bias", 0.45))
+		dais_light.shadow_blur = float(peeper.get("hearth_shadow_blur", 0.65))
+		dais_light.shadow_enabled = false
+		dais_light.set_meta("flagship_hall_id", hid)
 		lights_root.add_child(dais_light)
+		var focal_shadow_range_m: float = clampf(maxf(W, D) * 1.1, 24.0, 34.0)
+		_route_focal_light_to_shadow_pool(dais_light, fixture_lighting, 0, focal_shadow_range_m)
 
 		var nave_fill := OmniLight3D.new()
 		nave_fill.name = "NaveChandelierFill"

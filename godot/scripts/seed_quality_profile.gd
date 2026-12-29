@@ -119,6 +119,7 @@ const TIER_PROFILES: Dictionary = {
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
+		"ssil_half_size": true,
 		"ssil_enabled": false,
 		"ssil_radius": 3.5,
 		"ssil_intensity": 0.0,
@@ -277,6 +278,7 @@ const TIER_PROFILES: Dictionary = {
 		# SSIL
 		"ssil_mode": "off",
 		"ssil_quality": "off",
+		"ssil_half_size": true,
 		"ssil_enabled": false,
 		"ssil_radius": 4.0,
 		"ssil_intensity": 0.0,
@@ -317,7 +319,7 @@ const TIER_PROFILES: Dictionary = {
 		"use_taa": false,
 		# Volumetric Fog, Clouds & Glow
 		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 48,
+		"volumetric_fog_samples": 32,
 		"volumetric_fog_length_m": 128.0,
 		"volumetric_fog_detail_spread": 1.6,
 		"volumetric_fog_density_scale": 0.90,
@@ -327,7 +329,7 @@ const TIER_PROFILES: Dictionary = {
 		"secondary_god_rays_enabled": true,
 		"glow_enabled": true,
 		"cloud_steps": 8,
-		"fog_steps": 48,
+		"fog_steps": 32,
 		"cloud_shadow_quality": 1,
 		# Terrain, Foliage, Props, Horizon & Budgets
 		"near_terrain_voxel_m": 0.25,
@@ -432,12 +434,13 @@ const TIER_PROFILES: Dictionary = {
 		"voxelgi_enabled": true,
 		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
 		"volumetric_fog_froxels": [96, 96, 96],
-		# SSIL: enabled (medium quality)
+		# SSIL: RTX 4060 1080p60 balanced half-res (keeps ssil_mode="medium" contract for M1-02 parity)
 		"ssil_mode": "medium",
-		"ssil_quality": "medium",
+		"ssil_quality": "low",
+		"ssil_half_size": true,
 		"ssil_enabled": true,
-		"ssil_radius": 4.5,
-		"ssil_intensity": 1.05,
+		"ssil_radius": 3.5,
+		"ssil_intensity": 0.90,
 		"ssil_sharpness": 0.98,
 		"ssil_normal_rejection": 1.0,
 		# SDFGI: off by default; explicit candidate_4cascade (4 cascades, 0.25m, occlusion)
@@ -451,13 +454,15 @@ const TIER_PROFILES: Dictionary = {
 		"sdfgi_energy": 0.90,
 		"sdfgi_bounce_feedback": 0.40,
 		"voxel_gi_indoor_candidate": true,
-		# SSR: enabled (max_steps = 48) for wet stone / harbor / metal reflections
+		# SSR & Reflections: reconciled planar_reflection_enabled=false & water_ssr_enabled=false to match
+		# SeedWaterDomainRenderer High SSOT; ssr_rtx4060_target_steps=32 (default 48 preserves M1-02 parity)
 		"reflection_mode": "local_realtime",
-		"planar_reflection_enabled": true,
+		"planar_reflection_enabled": false,
 		"water_reflection_detail": 2,
-		"water_ssr_enabled": true,
+		"water_ssr_enabled": false,
 		"ssr_enabled": true,
 		"ssr_max_steps": 48,
+		"ssr_rtx4060_target_steps": 32,
 		"ssr_fade_in": 0.15,
 		"ssr_fade_out": 2.0,
 		"ssr_depth_tolerance": 0.20,
@@ -473,9 +478,9 @@ const TIER_PROFILES: Dictionary = {
 		"msaa_3d": 0,
 		"screen_space_aa": 0,
 		"use_taa": true,
-		# Volumetric Fog, Clouds & Glow
+		# Volumetric Fog, Clouds & Glow (RTX 4060 1080p60: 48 temporal/march samples)
 		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 64,
+		"volumetric_fog_samples": 48,
 		"volumetric_fog_length_m": 192.0,
 		"volumetric_fog_detail_spread": 2.0,
 		"volumetric_fog_density_scale": 1.00,
@@ -485,7 +490,7 @@ const TIER_PROFILES: Dictionary = {
 		"secondary_god_rays_enabled": true,
 		"glow_enabled": true,
 		"cloud_steps": 16,
-		"fog_steps": 64,
+		"fog_steps": 48,
 		"cloud_shadow_quality": 2,
 		# Terrain, Foliage, Props, Horizon & Budgets
 		"near_terrain_voxel_m": 0.125,
@@ -590,32 +595,36 @@ const TIER_PROFILES: Dictionary = {
 		"voxelgi_enabled": true,
 		"positional_shadow_quad_subdivs": [1, 2, 2, 4],
 		"volumetric_fog_froxels": [96, 96, 96],
-		# SSIL: high quality
+		# SSIL: crisp half-res quality without blowing 8 GB 128-bit memory bandwidth
 		"ssil_mode": "high",
-		"ssil_quality": "high",
+		"ssil_quality": "medium",
+		"ssil_half_size": true,
 		"ssil_enabled": true,
-		"ssil_radius": 5.5,
-		"ssil_intensity": 1.20,
+		"ssil_radius": 4.5,
+		"ssil_intensity": 1.10,
 		"ssil_sharpness": 0.98,
 		"ssil_normal_rejection": 1.0,
-		# SDFGI: candidate_4cascade active by default on Ultra (safely skipped on headless/compat)
+		# SDFGI: candidate_4cascade active by default on Ultra with 8 GB-safe 0.35m min cell size
+		# (4 cascades ~358m aligned with 320m shadow max distance; safely skipped on headless/compat)
 		"sdfgi_mode": "candidate_4cascade",
 		"sdfgi_enabled": true,
 		"sdfgi_optional_allowed": true,
 		"sdfgi_cascades": 4,
-		"sdfgi_min_cell_size": 0.25,
+		"sdfgi_min_cell_size": 0.35,
+		"sdfgi_max_distance_m": 320.0,
 		"sdfgi_use_occlusion": true,
 		"sdfgi_read_sky_light": true,
 		"sdfgi_energy": 0.92,
 		"sdfgi_bounce_feedback": 0.42,
 		"voxel_gi_indoor_candidate": true,
-		# SSR & Reflections
+		# SSR & Reflections (Ultra capped at 48 steps for RTX 4060 8 GB bandwidth)
 		"reflection_mode": "high_quality",
 		"planar_reflection_enabled": true,
 		"water_reflection_detail": 3,
 		"water_ssr_enabled": true,
 		"ssr_enabled": true,
-		"ssr_max_steps": 64,
+		"ssr_max_steps": 48,
+		"ssr_rtx4060_target_steps": 48,
 		"ssr_fade_in": 0.15,
 		"ssr_fade_out": 2.0,
 		"ssr_depth_tolerance": 0.20,
@@ -632,9 +641,9 @@ const TIER_PROFILES: Dictionary = {
 		"msaa_3d": 0,
 		"screen_space_aa": 0,
 		"use_taa": true,
-		# Volumetric Fog, Clouds & Glow
+		# Volumetric Fog, Clouds & Glow (RTX 4060 8 GB tuned: 64 samples instead of 96)
 		"volumetric_fog_enabled": true,
-		"volumetric_fog_samples": 96,
+		"volumetric_fog_samples": 64,
 		"volumetric_fog_length_m": 240.0,
 		"volumetric_fog_detail_spread": 2.6,
 		"volumetric_fog_density_scale": 1.08,
@@ -644,7 +653,7 @@ const TIER_PROFILES: Dictionary = {
 		"secondary_god_rays_enabled": true,
 		"glow_enabled": true,
 		"cloud_steps": 24,
-		"fog_steps": 96,
+		"fog_steps": 64,
 		"cloud_shadow_quality": 3,
 		# Terrain, Foliage, Props, Horizon & Budgets
 		"near_terrain_voxel_m": 0.0625,
@@ -1028,6 +1037,14 @@ static func get_profile(tier: String, options: Dictionary = {}) -> Dictionary:
 		else:
 			profile["sdfgi_mode"] = "off"
 			profile["sdfgi_enabled"] = false
+
+	# Optional RTX 4060 strict SSR step cap override (clamps High SSR <= 32 on demand without breaking M1-02 parity)
+	if bool(options.get("rtx4060_strict_budget", false)):
+		var target_ssr: int = int(profile.get("ssr_rtx4060_target_steps", profile.get("ssr_max_steps", 32)))
+		profile["ssr_max_steps"] = mini(int(profile.get("ssr_max_steps", target_ssr)), target_ssr)
+	elif options.has("ssr_max_steps_cap"):
+		var cap_steps: int = maxi(8, int(options["ssr_max_steps_cap"]))
+		profile["ssr_max_steps"] = mini(int(profile.get("ssr_max_steps", cap_steps)), cap_steps)
 
 	profile["sdfgi_candidate"] = get_sdfgi_candidate_config(norm)
 	var tm_mode: int = get_preferred_tonemap_mode()
