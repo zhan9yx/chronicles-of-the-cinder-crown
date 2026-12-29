@@ -12,11 +12,22 @@ const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const WorldPool = preload("res://scripts/seed_world_asset_pool.gd")
 
+const BYTES_PER_MIB: int = 1048576
+const MAX_LOD2_TRIMESH_TRIS: int = 16384
+const MAX_CONVEX_SOURCE_VERTS: int = 16384
+
 const QUALITY_TIER_LRU_BUDGETS: Dictionary = {
 	"Low": 128,
-	"Medium": 256,
-	"High": 512,
-	"Ultra": 1024,
+	"Medium": 192,
+	"High": 256,
+	"Ultra": 384,
+}
+
+const QUALITY_TIER_VRAM_BYTE_BUDGETS: Dictionary = {
+	"Low": 384 * 1048576,
+	"Medium": 640 * 1048576,
+	"High": 900 * 1048576,
+	"Ultra": 1200 * 1048576,
 }
 
 const SIZE_CLASS_RANK: Dictionary = {
@@ -82,13 +93,18 @@ var _full_registry: Dictionary = {}
 var _full_registry_loaded: bool = false
 var _baked_index: Dictionary = {}
 var _baked_index_built: bool = false
-var _lru_capacity: int = 512
+var _lru_capacity: int = 256
+var _lru_vram_budget_bytes: int = 900 * 1048576
+var _lru_estimated_vram_bytes: int = 0
+var _lru_vram_bytes_by_key: Dictionary = {} # cache_key: String -> int estimated VRAM bytes
+var _lru_pinned_keys: Dictionary = {} # cache_key: String -> int pin refcount
 var _lru_generation: int = 0
 var _lru_timestamps: Dictionary = {} # cache_key: String -> monotonic generation int
 var _lru_scene_cache: Dictionary = {}
 var _cache_hits: int = 0
 var _cache_misses: int = 0
 var _evictions: int = 0
+var _lru_byte_evictions: int = 0
 var _fallback_resolves: int = 0
 var _meta_cache: Dictionary = {}
 var _glb_bytes_cache: Dictionary = {}
@@ -96,7 +112,18 @@ var _packed_scene_cache: Dictionary = {}
 var _atlas_bundle_cache: Dictionary = {}
 var _sibling_texture_cache: Dictionary = {}
 var _static_material_cache: Dictionary = {}
-var _trimesh_collider_cache: Dictionary = {} # "glb_path|sx,sy,sz" -> ConcavePolygonShape3D
+var _lru_material_keys: Dictionary = {} # cache_key -> Dictionary { mat_key: true }
+var _material_key_owners: Dictionary = {} # mat_key -> Dictionary { cache_key: true }
+var _lru_sibling_keys: Dictionary = {} # cache_key -> Dictionary { sib_path: true }
+var _sibling_key_owners: Dictionary = {} # sib_path -> Dictionary { cache_key: true }
+var _trimesh_collider_cache: Dictionary = {} # "glb_path|sx,sy,sz|mode" -> Array[Dictionary] of Shape3D entries
+var _shader_material_template_hits: int = 0
+var _shader_material_template_misses: int = 0
+var _vram_albedo_ctex_loads: int = 0
+var _raw_albedo_png_loads: int = 0
+var _collider_lod2_hits: int = 0
+var _collider_convex_fallbacks: int = 0
+var _collider_box_fallbacks: int = 0
 var _visual_loads: Dictionary = {} # path -> _VisualPrepTask or null (ResourceLoader threaded)
 var _prepared_visuals: Dictionary = {}
 var _voxel_shader: Shader = null
@@ -148,6 +175,8 @@ static var _shared_static_scene_cache: Dictionary = {} # glb_path -> {packed_sce
 static var _shared_static_lru_ts: Dictionary = {} # glb_path -> monotonic gen
 static var _shared_static_lru_gen: int = 0
 static var _shared_static_lru_cap: int = 48
+static var _shared_static_vram_bytes: int = 0
+static var _shared_static_vram_cap_bytes: int = 384 * 1048576
 static var _tiny_opaque_cov_png: PackedByteArray = PackedByteArray()
 static var _tiny_zero_ao4_png: PackedByteArray = PackedByteArray()
 static var _shared_opaque_cov_tex: ImageTexture = null
@@ -161,6 +190,7 @@ static func clear_static_cache() -> void:
 	_shared_static_scene_cache.clear()
 	_shared_static_lru_ts.clear()
 	_shared_static_lru_gen = 0
+	_shared_static_vram_bytes = 0
 	_tiny_opaque_cov_png = PackedByteArray()
 	_tiny_zero_ao4_png = PackedByteArray()
 	_shared_opaque_cov_tex = null
@@ -203,6 +233,7 @@ static func _compact_ao4_texture_rgba4444(tex: Texture2D) -> Texture2D:
 	img.convert(Image.FORMAT_RGBA4444)
 	var out_tex := ImageTexture.create_from_image(img)
 	out_tex.resource_name = tex.resource_name
+	out_tex.set_meta("estimated_vram_bytes", SeedAssetReader.estimate_image_vram_bytes(img))
 	return out_tex
 
 
@@ -317,24 +348,39 @@ static func _strip_redundant_atlas_pngs_from_glb(
 	return out
 
 
+static func _shared_static_evict(glb_path: String) -> void:
+	if not _shared_static_scene_cache.has(glb_path):
+		return
+	var old_rec: Dictionary = _shared_static_scene_cache[glb_path] as Dictionary
+	var old_bytes: int = maxi(0, int(old_rec.get("vram_bytes", 0)))
+	_shared_static_vram_bytes = maxi(0, _shared_static_vram_bytes - old_bytes)
+	_shared_static_scene_cache.erase(glb_path)
+	_shared_static_lru_ts.erase(glb_path)
+
+
 static func _shared_static_put(glb_path: String, rec: Dictionary) -> void:
 	if glb_path.is_empty():
 		return
-	if not _shared_static_scene_cache.has(glb_path):
-		while _shared_static_scene_cache.size() >= _shared_static_lru_cap:
-			var oldest_k: String = ""
-			var oldest_g: int = 0x7FFFFFFFFFFFFFFF
-			for k_v: Variant in _shared_static_scene_cache.keys():
-				var ks: String = str(k_v)
-				var g: int = int(_shared_static_lru_ts.get(ks, 0))
-				if g < oldest_g:
-					oldest_g = g
-					oldest_k = ks
-			if oldest_k.is_empty():
-				break
-			_shared_static_scene_cache.erase(oldest_k)
-			_shared_static_lru_ts.erase(oldest_k)
+	var new_bytes: int = maxi(0, int(rec.get("vram_bytes", 0)))
+	if _shared_static_scene_cache.has(glb_path):
+		_shared_static_evict(glb_path)
+	while _shared_static_scene_cache.size() >= _shared_static_lru_cap or (
+		_shared_static_vram_bytes + new_bytes > _shared_static_vram_cap_bytes
+		and not _shared_static_scene_cache.is_empty()
+	):
+		var oldest_k: String = ""
+		var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+		for k_v: Variant in _shared_static_scene_cache.keys():
+			var ks: String = str(k_v)
+			var g: int = int(_shared_static_lru_ts.get(ks, 0))
+			if g < oldest_g:
+				oldest_g = g
+				oldest_k = ks
+		if oldest_k.is_empty():
+			break
+		_shared_static_evict(oldest_k)
 	_shared_static_scene_cache[glb_path] = rec
+	_shared_static_vram_bytes += new_bytes
 	_shared_static_lru_gen += 1
 	_shared_static_lru_ts[glb_path] = _shared_static_lru_gen
 
@@ -656,21 +702,78 @@ func get_lru_capacity() -> int:
 	return _lru_capacity
 
 
+func set_lru_vram_budget_bytes(max_bytes: int) -> int:
+	_lru_vram_budget_bytes = maxi(1, max_bytes)
+	_enforce_lru_budget()
+	return _lru_vram_budget_bytes
+
+
+func set_lru_vram_budget_mb(max_mb: float) -> int:
+	return set_lru_vram_budget_bytes(int(maxf(1.0, round(max_mb * float(BYTES_PER_MIB)))))
+
+
+func get_lru_vram_budget_bytes() -> int:
+	return _lru_vram_budget_bytes
+
+
+func get_lru_estimated_vram_bytes() -> int:
+	return _lru_estimated_vram_bytes
+
+
+func get_lru_entry_vram_bytes(cache_key: String) -> int:
+	return int(_lru_vram_bytes_by_key.get(cache_key, 0))
+
+
+func pin_lru_entry(cache_key: String) -> int:
+	var clean: String = cache_key.strip_edges()
+	if clean.is_empty():
+		return 0
+	var next_cnt: int = int(_lru_pinned_keys.get(clean, 0)) + 1
+	_lru_pinned_keys[clean] = next_cnt
+	return next_cnt
+
+
+func unpin_lru_entry(cache_key: String) -> int:
+	var clean: String = cache_key.strip_edges()
+	if clean.is_empty() or not _lru_pinned_keys.has(clean):
+		return 0
+	var next_cnt: int = int(_lru_pinned_keys[clean]) - 1
+	if next_cnt <= 0:
+		_lru_pinned_keys.erase(clean)
+		_enforce_lru_budget()
+		return 0
+	_lru_pinned_keys[clean] = next_cnt
+	return next_cnt
+
+
+func is_lru_entry_pinned(cache_key: String) -> bool:
+	return int(_lru_pinned_keys.get(cache_key, 0)) > 0
+
+
 func set_quality_tier(tier: String) -> int:
 	var clean: String = tier.strip_edges().to_lower()
 	var cap: int = int(QUALITY_TIER_LRU_BUDGETS["High"])
+	var vram_cap: int = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
 	match clean:
 		"low":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Low"])
+			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Low"])
 		"medium":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Medium"])
+			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Medium"])
 		"high":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
+			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
 		"ultra":
 			cap = int(QUALITY_TIER_LRU_BUDGETS["Ultra"])
+			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["Ultra"])
 		_:
 			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
-	return set_lru_capacity(cap)
+			vram_cap = int(QUALITY_TIER_VRAM_BYTE_BUDGETS["High"])
+	_lru_capacity = maxi(1, cap)
+	_lru_vram_budget_bytes = maxi(1, vram_cap)
+	_enforce_lru_budget()
+	return _lru_capacity
 
 
 func get_hydrator_telemetry() -> Dictionary:
@@ -680,14 +783,29 @@ func get_hydrator_telemetry() -> Dictionary:
 		"baked_available": _baked_index.size(),
 		"cache_size": _lru_scene_cache.size(),
 		"shared_cache_size": _shared_static_scene_cache.size(),
+		"shared_cache_vram_bytes": _shared_static_vram_bytes,
 		"sibling_texture_cache_size": _sibling_texture_cache.size(),
 		"trimesh_collider_cache_size": _trimesh_collider_cache.size(),
+		"static_material_cache_size": _static_material_cache.size(),
 		"lru_capacity": _lru_capacity,
+		"lru_vram_budget_bytes": _lru_vram_budget_bytes,
+		"lru_vram_budget_mb": snappedf(float(_lru_vram_budget_bytes) / float(BYTES_PER_MIB), 0.01),
+		"lru_estimated_vram_bytes": _lru_estimated_vram_bytes,
+		"lru_estimated_vram_mb": snappedf(float(_lru_estimated_vram_bytes) / float(BYTES_PER_MIB), 0.01),
+		"lru_pinned_count": _lru_pinned_keys.size(),
 		"lru_generation": _lru_generation,
 		"cache_hits": _cache_hits,
 		"cache_misses": _cache_misses,
 		"evictions": _evictions,
+		"byte_evictions": _lru_byte_evictions,
 		"fallback_resolves": _fallback_resolves,
+		"shader_material_template_hits": _shader_material_template_hits,
+		"shader_material_template_misses": _shader_material_template_misses,
+		"vram_albedo_ctex_loads": _vram_albedo_ctex_loads,
+		"raw_albedo_png_loads": _raw_albedo_png_loads,
+		"collider_lod2_hits": _collider_lod2_hits,
+		"collider_convex_fallbacks": _collider_convex_fallbacks,
+		"collider_box_fallbacks": _collider_box_fallbacks,
 		"hydration_counts": _hydration_counts.duplicate(true),
 	}
 
@@ -699,13 +817,15 @@ func trim_lru_to(max_entries: int, trim_shared_cache: bool = true) -> int:
 	if overflow > 0:
 		var keys_by_age: Array[String] = []
 		for k_v: Variant in _lru_scene_cache.keys():
-			keys_by_age.append(str(k_v))
+			var ks: String = str(k_v)
+			if not is_lru_entry_pinned(ks):
+				keys_by_age.append(ks)
 		keys_by_age.sort_custom(func(a: String, b: String) -> bool:
 			return int(_lru_timestamps.get(a, 0)) < int(_lru_timestamps.get(b, 0))
 		)
 		var to_drop: int = mini(overflow, keys_by_age.size())
 		for i: int in range(to_drop):
-			_evict_lru_key(keys_by_age[i])
+			_evict_lru_key(keys_by_age[i], trim_shared_cache)
 			dropped += 1
 	# Bound process-wide shared static scene cache on final post-boot trim (preserve dedup mid-boot).
 	if trim_shared_cache:
@@ -720,8 +840,7 @@ func trim_lru_to(max_entries: int, trim_shared_cache: bool = true) -> int:
 					oldest_k = ks
 			if oldest_k.is_empty():
 				break
-			_shared_static_scene_cache.erase(oldest_k)
-			_shared_static_lru_ts.erase(oldest_k)
+			_shared_static_evict(oldest_k)
 	# Also prune any orphaned atlas bundles, raw GLB byte buffers, or prepared visuals not in LRU.
 	_prepared_visuals.clear()
 	_glb_bytes_cache.clear()
@@ -764,11 +883,15 @@ func clear_cache() -> void:
 	_baked_index.clear()
 	_baked_index_built = false
 	_lru_generation = 0
+	_lru_estimated_vram_bytes = 0
+	_lru_vram_bytes_by_key.clear()
+	_lru_pinned_keys.clear()
 	_lru_timestamps.clear()
 	_lru_scene_cache.clear()
 	_cache_hits = 0
 	_cache_misses = 0
 	_evictions = 0
+	_lru_byte_evictions = 0
 	_fallback_resolves = 0
 	_meta_cache.clear()
 	_glb_bytes_cache.clear()
@@ -776,7 +899,18 @@ func clear_cache() -> void:
 	_atlas_bundle_cache.clear()
 	_sibling_texture_cache.clear()
 	_static_material_cache.clear()
+	_lru_material_keys.clear()
+	_material_key_owners.clear()
+	_lru_sibling_keys.clear()
+	_sibling_key_owners.clear()
 	_trimesh_collider_cache.clear()
+	_shader_material_template_hits = 0
+	_shader_material_template_misses = 0
+	_vram_albedo_ctex_loads = 0
+	_raw_albedo_png_loads = 0
+	_collider_lod2_hits = 0
+	_collider_convex_fallbacks = 0
+	_collider_box_fallbacks = 0
 	_voxel_shader = null
 	_voxel_cutout_shader = null
 	_voxel_translucent_shader = null
@@ -1028,6 +1162,18 @@ func hydrate_asset(
 			shares_cached_meshes
 		)
 	asset_root.set_meta("material_summary", material_summary)
+
+	# Apply per-instance shader parameters (wetness / interact highlight) without duplicating ShaderMaterials.
+	if opts.has("instance_wetness") or opts.has("interact_highlight_01") or opts.has("instance_shader_params"):
+		var inst_params: Dictionary = {}
+		if opts.get("instance_shader_params", null) is Dictionary:
+			inst_params = (opts["instance_shader_params"] as Dictionary).duplicate(false)
+		if opts.has("instance_wetness"):
+			inst_params["instance_wetness"] = clampf(float(opts["instance_wetness"]), 0.0, 1.0)
+		if opts.has("interact_highlight_01"):
+			inst_params["interact_highlight_01"] = clampf(float(opts["interact_highlight_01"]), 0.0, 1.0)
+		if not inst_params.is_empty():
+			apply_instance_shader_params(visual_node, inst_params)
 
 	var interior_tier_info: Dictionary = classify_building_interior_tier(clean_id, meta, opts)
 	asset_root.set_meta("interior_tier", str(interior_tier_info.get("tier", "non_building")))
@@ -1745,13 +1891,95 @@ func _lru_touch(cache_key: String) -> void:
 	_lru_timestamps[cache_key] = _lru_generation
 
 
-func _evict_lru_key(cache_key: String) -> void:
+func _get_excluded_placeholder_rids() -> Dictionary:
+	var excluded: Dictionary = {}
+	for tex: Texture2D in [
+		_shared_opaque_cov_tex,
+		_shared_zero_ao4_tex,
+		_white_albedo_ao_tex,
+		_eye_mat_id_tex,
+		_luminous_eye_mat_id_tex,
+	]:
+		if tex != null:
+			var rid_id: int = tex.get_rid().get_id()
+			excluded[rid_id if rid_id != 0 else tex.get_instance_id()] = true
+	return excluded
+
+
+func _estimate_asset_vram_bytes(root_node: Node, atlas_bundle: Dictionary) -> int:
+	var extra_texs: Array = []
+	var pages_v: Variant = atlas_bundle.get("pages", null)
+	if pages_v is Dictionary:
+		for p_rec_v: Variant in (pages_v as Dictionary).values():
+			if not (p_rec_v is Dictionary):
+				continue
+			var p_rec: Dictionary = p_rec_v as Dictionary
+			for ch_k: String in ["albedo_ao", "mat_rg8_ba", "ao4", "coverage_emissive", "mat_id"]:
+				var tv: Variant = p_rec.get(ch_k, null)
+				if tv is Texture2D:
+					extra_texs.append(tv)
+	return SeedAssetReader.estimate_node_vram_bytes(
+		root_node,
+		extra_texs,
+		_get_excluded_placeholder_rids(),
+		false
+	)
+
+
+func _register_lru_material_key(cache_key: String, mat_key: String) -> void:
+	if cache_key.is_empty() or mat_key.is_empty():
+		return
+	if not _lru_material_keys.has(cache_key):
+		_lru_material_keys[cache_key] = {}
+	(_lru_material_keys[cache_key] as Dictionary)[mat_key] = true
+	if not _material_key_owners.has(mat_key):
+		_material_key_owners[mat_key] = {}
+	(_material_key_owners[mat_key] as Dictionary)[cache_key] = true
+
+
+func _register_lru_sibling_keys(cache_key: String, sib_keys: Variant) -> void:
+	if cache_key.is_empty() or not (sib_keys is Array):
+		return
+	for sk_v: Variant in (sib_keys as Array):
+		var sk: String = str(sk_v)
+		if sk.is_empty():
+			continue
+		if not _lru_sibling_keys.has(cache_key):
+			_lru_sibling_keys[cache_key] = {}
+		(_lru_sibling_keys[cache_key] as Dictionary)[sk] = true
+		if not _sibling_key_owners.has(sk):
+			_sibling_key_owners[sk] = {}
+		(_sibling_key_owners[sk] as Dictionary)[cache_key] = true
+
+
+func _evict_lru_key(cache_key: String, evict_shared: bool = true) -> void:
+	var old_bytes: int = maxi(0, int(_lru_vram_bytes_by_key.get(cache_key, 0)))
+	_lru_estimated_vram_bytes = maxi(0, _lru_estimated_vram_bytes - old_bytes)
+	_lru_vram_bytes_by_key.erase(cache_key)
+	_lru_pinned_keys.erase(cache_key)
 	_lru_timestamps.erase(cache_key)
 	_lru_scene_cache.erase(cache_key)
 	_packed_scene_cache.erase(cache_key)
 	_glb_bytes_cache.erase(cache_key)
 	_atlas_bundle_cache.erase(cache_key)
 	_meta_cache.erase(cache_key.get_basename() + ".meta.json")
+	if evict_shared:
+		_shared_static_evict(cache_key)
+
+	# Release shared ShaderMaterial/BaseMaterial3D templates whose last LRU owner was evicted.
+	if _lru_material_keys.has(cache_key):
+		var owned_mats: Dictionary = _lru_material_keys[cache_key] as Dictionary
+		_lru_material_keys.erase(cache_key)
+		for mk_v: Variant in owned_mats.keys():
+			var mk: String = str(mk_v)
+			if _material_key_owners.has(mk):
+				var owners: Dictionary = _material_key_owners[mk] as Dictionary
+				owners.erase(cache_key)
+				if owners.is_empty():
+					_material_key_owners.erase(mk)
+					_static_material_cache.erase(mk)
+			else:
+				_static_material_cache.erase(mk)
 	var mat_keys_to_drop: Array[String] = []
 	var token: String = "|%s|" % cache_key
 	for mk_raw: Variant in _static_material_cache.keys():
@@ -1760,15 +1988,32 @@ func _evict_lru_key(cache_key: String) -> void:
 			mat_keys_to_drop.append(mk)
 	for mk: String in mat_keys_to_drop:
 		_static_material_cache.erase(mk)
-	# Also evict associated sibling PNG textures & trimesh colliders so NO sub-cache grows unbounded!
+		_material_key_owners.erase(mk)
+
+	# Evict associated sibling PNG/VRAM textures cleanly (exact ownership + prefix fallback).
+	if _lru_sibling_keys.has(cache_key):
+		var owned_sibs: Dictionary = _lru_sibling_keys[cache_key] as Dictionary
+		_lru_sibling_keys.erase(cache_key)
+		for sk_v: Variant in owned_sibs.keys():
+			var sk: String = str(sk_v)
+			if _sibling_key_owners.has(sk):
+				var s_owners: Dictionary = _sibling_key_owners[sk] as Dictionary
+				s_owners.erase(cache_key)
+				if s_owners.is_empty():
+					_sibling_key_owners.erase(sk)
+					_sibling_texture_cache.erase(sk)
+			else:
+				_sibling_texture_cache.erase(sk)
 	var sib_prefix: String = cache_key.get_basename() + "_"
 	var sib_drop: Array[String] = []
 	for sk_raw: Variant in _sibling_texture_cache.keys():
 		var sk: String = str(sk_raw)
-		if sk.begins_with(sib_prefix):
+		if sk.begins_with(sib_prefix) and not _sibling_key_owners.has(sk):
 			sib_drop.append(sk)
 	for sk: String in sib_drop:
 		_sibling_texture_cache.erase(sk)
+
+	# Evict associated trimesh/convex/compound colliders so physics shapes never leak.
 	var tri_prefix: String = cache_key + "|"
 	var tri_drop: Array[String] = []
 	for tk_raw: Variant in _trimesh_collider_cache.keys():
@@ -1779,11 +2024,13 @@ func _evict_lru_key(cache_key: String) -> void:
 		_trimesh_collider_cache.erase(tk)
 
 
-func _find_oldest_lru_key() -> String:
+func _find_oldest_lru_key(skip_pinned: bool = true) -> String:
 	var oldest_key: String = ""
 	var oldest_gen: int = 0x7FFFFFFFFFFFFFFF
 	for k_v: Variant in _lru_scene_cache.keys():
 		var k: String = str(k_v)
+		if skip_pinned and is_lru_entry_pinned(k):
+			continue
 		var g: int = int(_lru_timestamps.get(k, 0))
 		if g < oldest_gen:
 			oldest_gen = g
@@ -1791,8 +2038,8 @@ func _find_oldest_lru_key() -> String:
 	return oldest_key
 
 
-func _evict_oldest_lru_entry() -> bool:
-	var oldest: String = _find_oldest_lru_key()
+func _evict_oldest_lru_entry(skip_pinned: bool = true) -> bool:
+	var oldest: String = _find_oldest_lru_key(skip_pinned)
 	if oldest.is_empty():
 		return false
 	_evict_lru_key(oldest)
@@ -1800,23 +2047,13 @@ func _evict_oldest_lru_entry() -> bool:
 
 
 func _enforce_lru_budget() -> void:
-	var overflow: int = _lru_scene_cache.size() - _lru_capacity
-	if overflow <= 0:
-		return
-	if overflow == 1:
-		if _evict_oldest_lru_entry():
-			_evictions += 1
-		return
-	var keys_by_age: Array[String] = []
-	for k_v: Variant in _lru_scene_cache.keys():
-		keys_by_age.append(str(k_v))
-	keys_by_age.sort_custom(func(a: String, b: String) -> bool:
-		return int(_lru_timestamps.get(a, 0)) < int(_lru_timestamps.get(b, 0))
-	)
-	var to_drop: int = mini(overflow, keys_by_age.size())
-	for i: int in range(to_drop):
-		_evict_lru_key(keys_by_age[i])
+	while _lru_scene_cache.size() > _lru_capacity or _lru_estimated_vram_bytes > _lru_vram_budget_bytes:
+		var over_count: bool = _lru_scene_cache.size() > _lru_capacity
+		if not _evict_oldest_lru_entry(true):
+			break
 		_evictions += 1
+		if not over_count:
+			_lru_byte_evictions += 1
 
 
 func _lru_put(
@@ -1824,23 +2061,38 @@ func _lru_put(
 	packed_scene: PackedScene,
 	atlas_bundle: Dictionary,
 	pre_normalized_static: bool = false,
-	material_summary: Dictionary = {}
+	material_summary: Dictionary = {},
+	vram_bytes: int = 0
 ) -> void:
 	if cache_key.is_empty() or packed_scene == null:
 		return
-	if not _lru_scene_cache.has(cache_key):
-		while _lru_scene_cache.size() >= _lru_capacity:
-			if not _evict_oldest_lru_entry():
+	var eff_vram_bytes: int = maxi(0, vram_bytes)
+	if _lru_scene_cache.has(cache_key):
+		var prev_bytes: int = maxi(0, int(_lru_vram_bytes_by_key.get(cache_key, 0)))
+		_lru_estimated_vram_bytes = maxi(0, _lru_estimated_vram_bytes - prev_bytes)
+	else:
+		while _lru_scene_cache.size() >= _lru_capacity or (
+			_lru_estimated_vram_bytes + eff_vram_bytes > _lru_vram_budget_bytes
+			and not _lru_scene_cache.is_empty()
+		):
+			var by_bytes: bool = (_lru_scene_cache.size() < _lru_capacity)
+			if not _evict_oldest_lru_entry(true):
 				break
 			_evictions += 1
+			if by_bytes:
+				_lru_byte_evictions += 1
 	var rec: Dictionary = {
 		"packed_scene": packed_scene,
 		"atlas_bundle": atlas_bundle,
 		"glb_path": cache_key,
 		"pre_normalized_static": pre_normalized_static,
 		"material_summary": material_summary,
+		"vram_bytes": eff_vram_bytes,
 	}
 	_lru_scene_cache[cache_key] = rec
+	_lru_vram_bytes_by_key[cache_key] = eff_vram_bytes
+	_lru_estimated_vram_bytes += eff_vram_bytes
+	_register_lru_sibling_keys(cache_key, atlas_bundle.get("sibling_cache_keys", []))
 	_lru_touch(cache_key)
 	if pre_normalized_static:
 		_shared_static_put(cache_key, rec)
@@ -1913,7 +2165,10 @@ func _instantiate_glb_with_context(
 					_cache_misses += 1
 					var shared_bundle: Dictionary = shared_rec.get("atlas_bundle", {}) as Dictionary
 					var shared_sum: Dictionary = shared_rec.get("material_summary", {}) as Dictionary
-					_lru_put(glb_path, shared_ps, shared_bundle, true, shared_sum)
+					var shared_vram: int = maxi(0, int(shared_rec.get("vram_bytes", 0)))
+					if shared_vram == 0:
+						shared_vram = _estimate_asset_vram_bytes(inst_shared, shared_bundle)
+					_lru_put(glb_path, shared_ps, shared_bundle, true, shared_sum, shared_vram)
 					return {
 						"node": inst_shared as Node3D,
 						"atlas_bundle": shared_bundle,
@@ -1975,13 +2230,15 @@ func _instantiate_glb_with_context(
 					"has_gltf_state": true,
 					"pages": {},
 					"semantic_materials_by_name": {},
+					"sibling_cache_keys": (bundle.get("sibling_cache_keys", []) as Array).duplicate(),
 					"meta_has_eye_cornea": bool(bundle.get("meta_has_eye_cornea", false)),
 					"meta_has_eye_luminous": bool(bundle.get("meta_has_eye_luminous", false)),
 					"meta_eyelid_color": bundle.get("meta_eyelid_color", null),
 				}
+				var static_vram: int = _estimate_asset_vram_bytes(r3d, slim_bundle)
 				_atlas_bundle_cache[glb_path] = slim_bundle
 				if packed_ps != null:
-					_lru_put(glb_path, packed_ps, slim_bundle, true, pre_sum)
+					_lru_put(glb_path, packed_ps, slim_bundle, true, pre_sum, static_vram)
 				return {
 					"node": r3d,
 					"atlas_bundle": slim_bundle,
@@ -1992,7 +2249,8 @@ func _instantiate_glb_with_context(
 				}
 			var packed_creature_ps := _pack_node_for_lru_cache(r3d)
 			if packed_creature_ps != null:
-				_lru_put(glb_path, packed_creature_ps, bundle, false, {})
+				var creature_vram: int = _estimate_asset_vram_bytes(r3d, bundle)
+				_lru_put(glb_path, packed_creature_ps, bundle, false, {}, creature_vram)
 			return {"node": r3d, "atlas_bundle": bundle, "shares_cached_meshes": packed_creature_ps != null, "pre_normalized": false, "cache_hit": false}
 		if root_node != null:
 			root_node.free()
@@ -2020,7 +2278,8 @@ func _instantiate_glb_with_context(
 					false
 				)
 				var norm_ps := _pack_node_for_lru_cache(inst3d)
-				_lru_put(glb_path, norm_ps if norm_ps != null else ps, ps_bundle, norm_ps != null, ps_sum)
+				var ps_vram: int = _estimate_asset_vram_bytes(inst3d, ps_bundle)
+				_lru_put(glb_path, norm_ps if norm_ps != null else ps, ps_bundle, norm_ps != null, ps_sum, ps_vram)
 				return {
 					"node": inst3d,
 					"atlas_bundle": ps_bundle,
@@ -2029,7 +2288,8 @@ func _instantiate_glb_with_context(
 					"material_summary": ps_sum,
 					"cache_hit": false,
 				}
-			_lru_put(glb_path, ps, ps_bundle, false, {})
+			var ps_cr_vram: int = _estimate_asset_vram_bytes(inst3d, ps_bundle)
+			_lru_put(glb_path, ps, ps_bundle, false, {}, ps_cr_vram)
 			return {"node": inst3d, "atlas_bundle": ps_bundle, "shares_cached_meshes": true, "pre_normalized": false, "cache_hit": false}
 		if inst != null:
 			inst.free()
@@ -2078,6 +2338,7 @@ static func _build_atlas_bundle_with_reader(
 ) -> Dictionary:
 	var pages: Dictionary = {}
 	var semantic_mats: Dictionary = {}
+	var sibling_keys_used: Array[String] = []
 	var glb_dir: String = glb_path.get_base_dir()
 	var glb_stem: String = glb_path.get_file().get_basename()
 	var stems: Array[String] = []
@@ -2134,7 +2395,8 @@ static func _build_atlas_bundle_with_reader(
 					embedded_textures,
 					embedded_by_name,
 					asset_reader,
-					sibling_cache
+					sibling_cache,
+					sibling_keys_used
 				)
 				pages[mname] = page_rec
 			elif not mname.is_empty():
@@ -2164,7 +2426,8 @@ static func _build_atlas_bundle_with_reader(
 				embedded_textures,
 				embedded_by_name,
 				asset_reader,
-				sibling_cache
+				sibling_cache,
+				sibling_keys_used
 			)
 			if sib_rec.get("albedo_ao", null) != null or sib_rec.get("mat_rg8_ba", null) != null or sib_rec.get("mat_id", null) != null:
 				pages[pk] = sib_rec
@@ -2176,6 +2439,7 @@ static func _build_atlas_bundle_with_reader(
 		"has_gltf_state": gltf_state != null,
 		"pages": pages,
 		"semantic_materials_by_name": semantic_mats,
+		"sibling_cache_keys": sibling_keys_used,
 		"meta_has_eye_cornea": _meta_has_semantic_id(meta, EYE_CORNEA_SEMANTIC_ID),
 		"meta_has_eye_luminous": _meta_has_semantic_id(meta, EYE_LUMINOUS_SEMANTIC_ID),
 		"meta_eyelid_color": _extract_meta_eyelid_color(meta),
@@ -2212,7 +2476,8 @@ func _resolve_atlas_page_textures(
 	extras: Dictionary,
 	embedded_images: Array[Texture2D],
 	embedded_textures: Array[GLTFTexture],
-	embedded_by_name: Dictionary
+	embedded_by_name: Dictionary,
+	out_sibling_keys: Array[String] = []
 ) -> Dictionary:
 	return _resolve_atlas_page_textures_static(
 		glb_dir,
@@ -2224,7 +2489,8 @@ func _resolve_atlas_page_textures(
 		embedded_textures,
 		embedded_by_name,
 		_asset_reader,
-		_sibling_texture_cache
+		_sibling_texture_cache,
+		out_sibling_keys
 	)
 
 
@@ -2238,7 +2504,8 @@ static func _resolve_atlas_page_textures_static(
 	embedded_textures: Array[GLTFTexture],
 	embedded_by_name: Dictionary,
 	asset_reader: SeedAssetReader,
-	sibling_cache: Dictionary
+	sibling_cache: Dictionary,
+	out_sibling_keys: Array[String] = []
 ) -> Dictionary:
 	# Priority 1: Embedded GLB lossless RGBA8 PNG textures already decoded in GLTFState
 	# (100% byte-identical to sibling PNGs, ZERO redundant disk I/O & ZERO duplicate RAM!).
@@ -2306,31 +2573,44 @@ static func _resolve_atlas_page_textures_static(
 		if emb_cov_emi == null and embedded_by_name.has("%s_coverage_emissive" % page_key):
 			emb_cov_emi = embedded_by_name["%s_coverage_emissive" % page_key] as Texture2D
 
+	# Priority 0 (albedo_ao ONLY): Prefer .import-backed BC7/BPTC VRAM-compressed .ctex when available!
+	# CRITICAL GUARDRAIL: mat_rg8_ba, ao4, coverage_emissive, and mat_id NEVER use VRAM compression.
+	var vram_albedo: Texture2D = _find_sibling_vram_albedo_static(
+		glb_dir,
+		stems,
+		page_key,
+		asset_reader,
+		sibling_cache,
+		out_sibling_keys
+	)
+
 	# Priority 2: Lossless sibling PNG files on disk ONLY for channels missing from GLTFState
 	# (e.g. PackedScene fallback when gltf_state == null, or legacy GLBs without embedded pages).
 	var sib_albedo: Texture2D = null
 	var sib_mat_rg8: Texture2D = null
 	var sib_ao4: Texture2D = null
 	var sib_cov_emi: Texture2D = null
-	if emb_albedo == null:
-		sib_albedo = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "albedo_ao", asset_reader, sibling_cache)
+	if vram_albedo == null and emb_albedo == null:
+		sib_albedo = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "albedo_ao", asset_reader, sibling_cache, out_sibling_keys)
 	if emb_mat_rg8 == null and emb_mat_id == null:
-		sib_mat_rg8 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "mat_rg8_ba", asset_reader, sibling_cache)
-	if emb_ao4 == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null):
-		sib_ao4 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "ao4", asset_reader, sibling_cache)
-	if emb_cov_emi == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null):
-		sib_cov_emi = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache)
+		sib_mat_rg8 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "mat_rg8_ba", asset_reader, sibling_cache, out_sibling_keys)
+	if emb_ao4 == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null or vram_albedo != null):
+		sib_ao4 = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "ao4", asset_reader, sibling_cache, out_sibling_keys)
+	if emb_cov_emi == null and (is_blueprint_rg8 or sib_mat_rg8 != null or emb_albedo == null or vram_albedo != null):
+		sib_cov_emi = _find_sibling_atlas_png_static(glb_dir, stems, page_key, "coverage_emissive", asset_reader, sibling_cache, out_sibling_keys)
 
-	var final_albedo: Texture2D = _ensure_albedo_mipmaps_static(emb_albedo if emb_albedo != null else sib_albedo)
+	var final_albedo: Texture2D = vram_albedo if vram_albedo != null else _ensure_albedo_mipmaps_static(emb_albedo if emb_albedo != null else sib_albedo)
 	var final_mat_rg8: Texture2D = emb_mat_rg8 if emb_mat_rg8 != null else sib_mat_rg8
 	var final_ao4: Texture2D = emb_ao4 if emb_ao4 != null else sib_ao4
 	var final_cov_emi: Texture2D = emb_cov_emi if emb_cov_emi != null else sib_cov_emi
 	var final_mat_id: Texture2D = emb_mat_id if final_mat_rg8 == null else null
 
-	var sib_hits: int = (1 if sib_albedo != null else 0) + (1 if sib_mat_rg8 != null else 0) + (1 if sib_ao4 != null else 0) + (1 if sib_cov_emi != null else 0)
-	var emb_hits: int = (1 if emb_albedo != null else 0) + (1 if (emb_mat_rg8 != null or emb_mat_id != null) else 0) + (1 if emb_ao4 != null else 0) + (1 if emb_cov_emi != null else 0)
+	var sib_hits: int = (1 if (sib_albedo != null or vram_albedo != null) else 0) + (1 if sib_mat_rg8 != null else 0) + (1 if sib_ao4 != null else 0) + (1 if sib_cov_emi != null else 0)
+	var emb_hits: int = (1 if (emb_albedo != null and vram_albedo == null) else 0) + (1 if (emb_mat_rg8 != null or emb_mat_id != null) else 0) + (1 if emb_ao4 != null else 0) + (1 if emb_cov_emi != null else 0)
 	var tex_source: String = "none"
-	if sib_hits > 0 and emb_hits == 0:
+	if vram_albedo != null and emb_hits == 0 and sib_hits == 1:
+		tex_source = "vram_ctex"
+	elif sib_hits > 0 and emb_hits == 0:
 		tex_source = "sibling_png"
 	elif sib_hits > 0 and emb_hits > 0:
 		tex_source = "mixed"
@@ -2395,7 +2675,7 @@ func _find_sibling_atlas_png(
 	stems: Array[String],
 	page_key: String,
 	channel_suffix: String
-) -> ImageTexture:
+) -> Texture2D:
 	return _find_sibling_atlas_png_static(glb_dir, stems, page_key, channel_suffix, _asset_reader, _sibling_texture_cache)
 
 
@@ -2411,13 +2691,46 @@ static func _ensure_albedo_mipmaps_static(tex: Texture2D) -> Texture2D:
 	if img == null or img.is_empty():
 		return tex
 	if img.has_mipmaps() or img.get_width() < 2 or img.get_height() < 2:
+		if not itex.has_meta("estimated_vram_bytes"):
+			itex.set_meta("estimated_vram_bytes", SeedAssetReader.estimate_image_vram_bytes(img))
 		return tex
 	# PEEPER P0.2: Native C++ Image.generate_mipmaps() IN-PLACE on albedo_ao ONLY
 	# so shared LOD surfaces reuse one texture with zero duplicate RAM.
 	if img.generate_mipmaps() != OK:
 		return tex
 	itex.set_image(img)
+	itex.set_meta("estimated_vram_bytes", SeedAssetReader.estimate_image_vram_bytes(img))
 	return itex
+
+
+static func _find_sibling_vram_albedo_static(
+	glb_dir: String,
+	stems: Array[String],
+	page_key: String,
+	asset_reader: SeedAssetReader,
+	sibling_cache: Dictionary,
+	out_sibling_keys: Array[String] = []
+) -> Texture2D:
+	if glb_dir.is_empty() or page_key.is_empty() or asset_reader == null:
+		return null
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return null
+	for stem: String in stems:
+		var cand: String = glb_dir.path_join("%s_%s_albedo_ao.png" % [stem, page_key])
+		if sibling_cache.has(cand):
+			var cached_v: Variant = sibling_cache[cand]
+			if cached_v is Texture2D and bool((cached_v as Texture2D).get_meta("vram_compressed", false)):
+				if not out_sibling_keys.has(cand):
+					out_sibling_keys.append(cand)
+				return cached_v as Texture2D
+		var vram_res: Dictionary = asset_reader.load_albedo_texture_prefer_vram(cand)
+		if bool(vram_res.get("ok", false)) and vram_res.get("texture", null) is Texture2D:
+			var tex: Texture2D = vram_res["texture"] as Texture2D
+			sibling_cache[cand] = tex
+			if not out_sibling_keys.has(cand):
+				out_sibling_keys.append(cand)
+			return tex
+	return null
 
 
 static func _find_sibling_atlas_png_static(
@@ -2426,20 +2739,21 @@ static func _find_sibling_atlas_png_static(
 	page_key: String,
 	channel_suffix: String,
 	asset_reader: SeedAssetReader,
-	sibling_cache: Dictionary
-) -> ImageTexture:
+	sibling_cache: Dictionary,
+	out_sibling_keys: Array[String] = []
+) -> Texture2D:
 	if glb_dir.is_empty() or page_key.is_empty():
 		return null
 	var want_mips: bool = (channel_suffix == "albedo_ao")
 	for stem: String in stems:
 		var cand: String = glb_dir.path_join("%s_%s_%s.png" % [stem, page_key, channel_suffix])
-		var loaded: ImageTexture = _load_lossless_png_texture_static(cand, asset_reader, sibling_cache, want_mips)
+		var loaded: Texture2D = _load_lossless_png_texture_static(cand, asset_reader, sibling_cache, want_mips, out_sibling_keys)
 		if loaded != null:
 			return loaded
 	return null
 
 
-func _load_lossless_png_texture(path: String, generate_mips: bool = false) -> ImageTexture:
+func _load_lossless_png_texture(path: String, generate_mips: bool = false) -> Texture2D:
 	return _load_lossless_png_texture_static(path, _asset_reader, _sibling_texture_cache, generate_mips)
 
 
@@ -2447,12 +2761,26 @@ static func _load_lossless_png_texture_static(
 	path: String,
 	asset_reader: SeedAssetReader,
 	sibling_cache: Dictionary,
-	generate_mips: bool = false
-) -> ImageTexture:
+	generate_mips: bool = false,
+	out_sibling_keys: Array[String] = []
+) -> Texture2D:
 	if path.is_empty():
 		return null
 	if sibling_cache.has(path):
-		return sibling_cache[path] as ImageTexture
+		if not out_sibling_keys.has(path):
+			out_sibling_keys.append(path)
+		return sibling_cache[path] as Texture2D
+
+	# Prefer .import-backed VRAM-compressed BC7 .ctex ONLY for albedo_ao (NEVER for data maps!).
+	var is_data_map: bool = SeedAssetReader.is_lossless_data_map_path(path)
+	if not is_data_map and generate_mips and SeedAssetReader.is_albedo_vram_eligible_path(path) and asset_reader != null:
+		var vram_res: Dictionary = asset_reader.load_albedo_texture_prefer_vram(path)
+		if bool(vram_res.get("ok", false)) and vram_res.get("texture", null) is Texture2D:
+			var vtex: Texture2D = vram_res["texture"] as Texture2D
+			sibling_cache[path] = vtex
+			if not out_sibling_keys.has(path):
+				out_sibling_keys.append(path)
+			return vtex
 
 	# Read raw PNG bytes directly (bypasses Godot .png.import fix_alpha_border/mipmaps so
 	# non-metallic pixels with alpha=0 in mat_rg8_ba stay 100% bit-exact!).
@@ -2471,12 +2799,16 @@ static func _load_lossless_png_texture_static(
 	if img.get_format() != Image.FORMAT_RGBA8:
 		img.convert(Image.FORMAT_RGBA8)
 	# PEEPER P0.2: Native C++ mipmaps ONLY for albedo_ao; mat_rg8_ba / ao4 / coverage_emissive stay un-mipped bit-exact!
-	if generate_mips and img.get_width() >= 2 and img.get_height() >= 2:
+	if generate_mips and not is_data_map and img.get_width() >= 2 and img.get_height() >= 2:
 		img.generate_mipmaps()
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	if tex != null:
 		tex.resource_name = path.get_file().get_basename()
+		tex.set_meta("estimated_vram_bytes", SeedAssetReader.estimate_image_vram_bytes(img))
+		tex.set_meta("vram_compressed", false)
 		sibling_cache[path] = tex
+		if not out_sibling_keys.has(path):
+			out_sibling_keys.append(path)
 	return tex
 
 
@@ -2840,7 +3172,19 @@ func _resolve_atlas_page_for_surface(
 		if raw_stems is Array:
 			for s: Variant in (raw_stems as Array):
 				stems.append(str(s))
-		var dyn_page: Dictionary = _resolve_atlas_page_textures(glb_dir, stems, probe_key, {}, {}, [], [], {})
+		var dyn_sib_keys: Array[String] = []
+		var dyn_page: Dictionary = _resolve_atlas_page_textures(glb_dir, stems, probe_key, {}, {}, [], [], {}, dyn_sib_keys)
+		if not dyn_sib_keys.is_empty():
+			var existing_sk: Variant = atlas_bundle.get("sibling_cache_keys", null)
+			if existing_sk is Array:
+				for sk: String in dyn_sib_keys:
+					if not (existing_sk as Array).has(sk):
+						(existing_sk as Array).append(sk)
+			else:
+				atlas_bundle["sibling_cache_keys"] = dyn_sib_keys
+			var b_glb: String = str(atlas_bundle.get("glb_path", ""))
+			if not b_glb.is_empty():
+				_register_lru_sibling_keys(b_glb, dyn_sib_keys)
 		if dyn_page.get("albedo_ao", null) != null or dyn_page.get("mat_rg8_ba", null) != null:
 			pages[probe_key] = dyn_page
 			return dyn_page
@@ -3003,15 +3347,40 @@ func _build_or_get_atlas_shader_material(
 	if shader_res == null:
 		return base_mat
 
-	var cache_key: String = "atlas|%s|%s|%s|%s" % [glb_path, page_key, pass_mode, str(page_has_eye)]
+	albedo_tex = _ensure_albedo_mipmaps_static(albedo_tex)
+	var tint: Color = Color(1.0, 1.0, 1.0, 0.76 if pass_mode == "translucent" else 1.0)
+	if base_mat is BaseMaterial3D:
+		var bm_tint: Color = (base_mat as BaseMaterial3D).albedo_color
+		tint = Color(bm_tint.r, bm_tint.g, bm_tint.b, bm_tint.a if pass_mode == "translucent" else 1.0)
+	var meta_lid_col: Variant = atlas_bundle.get("meta_eyelid_color", null)
+
+	var cache_key: String = _build_atlas_material_template_key(
+		page_key,
+		pass_mode,
+		bucket,
+		page_has_eye,
+		albedo_tex,
+		mat_rg8_tex,
+		mat_id_tex,
+		ao4_tex,
+		cov_emi_tex,
+		tint,
+		meta_lid_col
+	)
 	var template_sm: ShaderMaterial = null
-	if not glb_path.is_empty() and _static_material_cache.has(cache_key):
+	if _static_material_cache.has(cache_key):
 		template_sm = _static_material_cache[cache_key] as ShaderMaterial
+		_shader_material_template_hits += 1
 	else:
+		_shader_material_template_misses += 1
+		if albedo_tex != null:
+			if bool(albedo_tex.get_meta("vram_compressed", false)):
+				_vram_albedo_ctex_loads += 1
+			else:
+				_raw_albedo_png_loads += 1
 		template_sm = ShaderMaterial.new()
 		template_sm.shader = shader_res
 		template_sm.resource_name = page_key
-		albedo_tex = _ensure_albedo_mipmaps_static(albedo_tex)
 		template_sm.set_shader_parameter("albedo_ao_tex", albedo_tex)
 
 		if mat_rg8_tex != null:
@@ -3038,15 +3407,9 @@ func _build_or_get_atlas_shader_material(
 		else:
 			template_sm.set_shader_parameter("use_coverage_emissive_tex", false)
 
-		var tint: Color = Color(1.0, 1.0, 1.0, 0.76 if pass_mode == "translucent" else 1.0)
-		if base_mat is BaseMaterial3D:
-			var bm_tint: Color = (base_mat as BaseMaterial3D).albedo_color
-			tint = Color(bm_tint.r, bm_tint.g, bm_tint.b, bm_tint.a if pass_mode == "translucent" else 1.0)
-
 		template_sm.set_shader_parameter("use_vertex_ao4", false)
 		template_sm.set_shader_parameter("is_translucent", pass_mode == "translucent")
 		template_sm.set_shader_parameter("enable_eye_cornea", page_has_eye)
-		var meta_lid_col: Variant = atlas_bundle.get("meta_eyelid_color", null)
 		if page_has_eye and meta_lid_col is Color:
 			template_sm.set_shader_parameter("eye_eyelid_color", meta_lid_col as Color)
 		template_sm.set_shader_parameter("ao_strength", 0.78)
@@ -3064,20 +3427,24 @@ func _build_or_get_atlas_shader_material(
 		template_sm.set_meta("render_bucket", bucket)
 		template_sm.set_meta("has_eye_cornea", page_has_eye)
 		template_sm.set_meta("has_eye_luminous", page_has_luminous)
-		if not glb_path.is_empty():
-			_static_material_cache[cache_key] = template_sm
+		_static_material_cache[cache_key] = template_sm
 
-	# Share static ShaderMaterials across all non-creature props/buildings; give creatures
-	# lightweight per-instance duplicates so blink/night_glow uniforms stay isolated per actor!
+	if not glb_path.is_empty():
+		_register_lru_material_key(glb_path, cache_key)
+
+	# Share cached ShaderMaterial templates across all compatible static props, buildings,
+	# AND non-eye creature body/armor/LOD pages! Only duplicate when a creature surface
+	# genuinely requires isolated per-actor non-instance uniforms (Option B eye blink/glow).
 	var out_sm: ShaderMaterial = template_sm
-	if as_creature:
+	var needs_unique_uniforms: bool = (as_creature and page_has_eye)
+	if needs_unique_uniforms:
 		out_sm = template_sm.duplicate(false) as ShaderMaterial
 		out_sm.set_meta("atlas_page_key", page_key)
 		out_sm.set_meta("render_pass", pass_mode)
 		out_sm.set_meta("render_bucket", bucket)
 		out_sm.set_meta("has_eye_cornea", page_has_eye)
 		out_sm.set_meta("has_eye_luminous", page_has_luminous)
-		if page_has_eye and not out_eye_materials.has(out_sm):
+		if not out_eye_materials.has(out_sm):
 			out_eye_materials.append(out_sm)
 			summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
 
@@ -3112,6 +3479,65 @@ func _build_or_get_atlas_shader_material(
 		summary["texture_source"] = "mixed"
 
 	return out_sm
+
+
+static func _tex_rid_token(tex: Texture2D) -> String:
+	if tex == null:
+		return "0"
+	var rid_id: int = tex.get_rid().get_id()
+	return str(rid_id) if rid_id != 0 else ("i%d" % tex.get_instance_id())
+
+
+static func _build_atlas_material_template_key(
+	page_key: String,
+	pass_mode: String,
+	bucket: String,
+	page_has_eye: bool,
+	albedo_tex: Texture2D,
+	mat_rg8_tex: Texture2D,
+	mat_id_tex: Texture2D,
+	ao4_tex: Texture2D,
+	cov_emi_tex: Texture2D,
+	tint: Color,
+	eyelid_col: Variant
+) -> String:
+	var lid_tok: String = ""
+	if page_has_eye and eyelid_col is Color:
+		var lc: Color = eyelid_col as Color
+		lid_tok = "%d,%d,%d" % [int(round(lc.r * 255.0)), int(round(lc.g * 255.0)), int(round(lc.b * 255.0))]
+	return "atlas_tpl|%s|%s|%s|%d|%s,%s,%s,%s,%s|%d,%d,%d,%d|%s" % [
+		page_key,
+		pass_mode,
+		bucket,
+		1 if page_has_eye else 0,
+		_tex_rid_token(albedo_tex),
+		_tex_rid_token(mat_rg8_tex),
+		_tex_rid_token(mat_id_tex),
+		_tex_rid_token(ao4_tex),
+		_tex_rid_token(cov_emi_tex),
+		int(round(tint.r * 255.0)),
+		int(round(tint.g * 255.0)),
+		int(round(tint.b * 255.0)),
+		int(round(tint.a * 255.0)),
+		lid_tok,
+	]
+
+
+static func apply_instance_shader_params(root_node: Node, params: Dictionary) -> int:
+	if root_node == null or not is_instance_valid(root_node) or params.is_empty():
+		return 0
+	var updated: int = 0
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			for p_k: Variant in params.keys():
+				mi.set_instance_shader_parameter(StringName(str(p_k)), params[p_k])
+			updated += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return updated
 
 
 func _apply_semantic_pbr_to_base_material(
@@ -3682,13 +4108,40 @@ func _build_collision_body(
 		and bool(interior_tier_info.get("needs_hollow_collider", false))
 	)
 	if want_hollow:
-		var tri_added: int = _add_trimesh_walkable_colliders(body, visual_node, lod_nodes, glb_path)
+		var hollow_opts: Dictionary = {
+			"walkable_open_structure": true,
+			"allow_lod0_trimesh": bool(opts.get("allow_lod0_trimesh", false)),
+		}
+		var tri_added: int = _add_trimesh_walkable_colliders(body, visual_node, lod_nodes, glb_path, hollow_opts, bounds)
 		if tri_added > 0:
-			body.set_meta("collision_mode", "tier1_hollow_trimesh")
+			var shape_kind: String = str(body.get_meta("collision_shape_kind", "lod2_trimesh"))
+			if shape_kind == "compound_box":
+				body.set_meta("collision_mode", "tier1_hollow_frame")
+			elif shape_kind == "convex":
+				body.set_meta("collision_mode", "tier1_convex")
+			else:
+				body.set_meta("collision_mode", "tier1_hollow_trimesh")
 			return body
 		var frame_added: int = _add_hollow_open_frame_colliders(body, bounds)
 		if frame_added > 0:
 			body.set_meta("collision_mode", "tier1_hollow_frame")
+			return body
+
+	if bool(opts.get("use_mesh_collider", false)):
+		var mesh_col_added: int = _add_trimesh_walkable_colliders(
+			body,
+			visual_node,
+			lod_nodes,
+			glb_path,
+			{
+				"walkable_open_structure": false,
+				"allow_lod0_trimesh": bool(opts.get("allow_lod0_trimesh", false)),
+			},
+			bounds
+		)
+		if mesh_col_added > 0:
+			var mk_kind: String = str(body.get_meta("collision_shape_kind", "convex"))
+			body.set_meta("collision_mode", "mesh_" + mk_kind)
 			return body
 
 	var colliders_raw: Variant = meta.get("colliders", null)
@@ -3726,77 +4179,150 @@ func _build_collision_body(
 	return body
 
 
+## Prefer lightweight LOD2 trimesh -> simplified ConvexPolygonShape3D / compound BoxShape3D
+## for static props rather than falling back to heavy high-poly LOD0 concave trimesh.
+func _build_or_get_trimesh_collider(
+	visual_node: Node3D,
+	lod_nodes: Dictionary,
+	glb_path: String,
+	opts: Dictionary = {},
+	bounds: AABB = AABB()
+) -> Array[Dictionary]:
+	if visual_node == null or not is_instance_valid(visual_node):
+		return []
+
+	var vscale: Vector3 = visual_node.scale
+	var walkable_open: bool = bool(opts.get("walkable_open_structure", false))
+	var allow_lod0_trimesh: bool = bool(opts.get("allow_lod0_trimesh", false))
+	var mode_tag: String = "open" if walkable_open else "solid"
+	if allow_lod0_trimesh:
+		mode_tag += "_lod0"
+	var cache_key: String = ""
+	if not glb_path.is_empty():
+		cache_key = "%s|%.4f,%.4f,%.4f|%s" % [glb_path, vscale.x, vscale.y, vscale.z, mode_tag]
+		if _trimesh_collider_cache.has(cache_key):
+			return _trimesh_collider_cache[cache_key] as Array[Dictionary]
+
+	var built_entries: Array[Dictionary] = []
+
+	# 1. Preferred path: lightweight LOD2 concave trimesh (~1k-4k tris, ultra-fast Jolt BVH).
+	var lod2_raw: Variant = lod_nodes.get(2, [])
+	if lod2_raw is Array and not (lod2_raw as Array).is_empty():
+		var lod2_entries: Array[Dictionary] = []
+		var lod2_tris: int = 0
+		for n_raw: Variant in (lod2_raw as Array):
+			if n_raw is Node:
+				var tr: Node = n_raw as Node
+				var rel_xf: Transform3D = _compute_relative_xform_to(tr, visual_node)
+				var root_xf: Transform3D = Transform3D(visual_node.transform.basis, visual_node.transform.origin) * rel_xf
+				_collect_trimesh_shapes_recursive(tr, root_xf, lod2_entries)
+		for le: Dictionary in lod2_entries:
+			lod2_tris += int(le.get("tris", 0))
+		if not lod2_entries.is_empty() and lod2_tris <= MAX_LOD2_TRIMESH_TRIS:
+			built_entries = lod2_entries
+			_collider_lod2_hits += 1
+
+	# 2. LOD2 absent (or over triangle cap): avoid heavy high-poly LOD0 concave trimesh!
+	if built_entries.is_empty() and not allow_lod0_trimesh:
+		if walkable_open and bounds.size.length_squared() > 1e-6:
+			# Preserve walkable archway/interior clearance using compound BoxShape3D frame.
+			built_entries = _build_hollow_open_frame_collider_entries(bounds)
+			if not built_entries.is_empty():
+				_collider_box_fallbacks += 1
+		else:
+			# Static prop / solid mesh: simplified ConvexPolygonShape3D per part (falling back to compound BoxShape3D).
+			var src_roots: Array[Node] = []
+			for pref_lod: int in [1, 0]:
+				var arr: Variant = lod_nodes.get(pref_lod, [])
+				if arr is Array and not (arr as Array).is_empty():
+					for n_raw: Variant in (arr as Array):
+						if n_raw is Node:
+							src_roots.append(n_raw as Node)
+					break
+			if src_roots.is_empty():
+				src_roots.append(visual_node)
+			for sr: Node in src_roots:
+				var rel_xf: Transform3D = _compute_relative_xform_to(sr, visual_node)
+				var root_xf: Transform3D = Transform3D(visual_node.transform.basis, visual_node.transform.origin) * rel_xf
+				_collect_convex_or_box_shapes_recursive(sr, root_xf, built_entries)
+			if built_entries.is_empty() and bounds.size.length_squared() > 1e-6:
+				var fallback_box := BoxShape3D.new()
+				fallback_box.size = Vector3(maxf(bounds.size.x, 0.1), maxf(bounds.size.y, 0.1), maxf(bounds.size.z, 0.1))
+				built_entries.append({
+					"shape": fallback_box,
+					"xform": Transform3D(Basis.IDENTITY, bounds.get_center()),
+					"tris": 0,
+					"kind": "compound_box",
+				})
+				_collider_box_fallbacks += 1
+			elif not built_entries.is_empty():
+				var any_convex: bool = false
+				for be: Dictionary in built_entries:
+					if str(be.get("kind", "")) == "convex":
+						any_convex = true
+						break
+				if any_convex:
+					_collider_convex_fallbacks += 1
+				else:
+					_collider_box_fallbacks += 1
+
+	# 3. Explicit opt-in LOD1/LOD0 trimesh fallback only when allow_lod0_trimesh is requested.
+	if built_entries.is_empty() and allow_lod0_trimesh:
+		var target_roots: Array[Node] = []
+		for pref_lod: int in [2, 1, 0]:
+			var arr: Variant = lod_nodes.get(pref_lod, [])
+			if arr is Array and not (arr as Array).is_empty():
+				for n_raw: Variant in (arr as Array):
+					if n_raw is Node:
+						target_roots.append(n_raw as Node)
+				break
+		if target_roots.is_empty():
+			target_roots.append(visual_node)
+		for tr: Node in target_roots:
+			var rel_xf: Transform3D = _compute_relative_xform_to(tr, visual_node)
+			var root_xf: Transform3D = Transform3D(visual_node.transform.basis, visual_node.transform.origin) * rel_xf
+			_collect_trimesh_shapes_recursive(tr, root_xf, built_entries)
+
+	if not built_entries.is_empty() and not cache_key.is_empty():
+		_trimesh_collider_cache[cache_key] = built_entries
+	return built_entries
+
+
 func _add_trimesh_walkable_colliders(
 	body: StaticBody3D,
 	visual_node: Node3D,
 	lod_nodes: Dictionary,
-	glb_path: String
+	glb_path: String,
+	opts: Dictionary = {},
+	bounds: AABB = AABB()
 ) -> int:
-	if visual_node == null or not is_instance_valid(visual_node):
-		return 0
-
-	var vscale: Vector3 = visual_node.scale
-	var cache_key: String = ""
-	if not glb_path.is_empty():
-		cache_key = "%s|%.4f,%.4f,%.4f" % [glb_path, vscale.x, vscale.y, vscale.z]
-		if _trimesh_collider_cache.has(cache_key):
-			var cached_entries: Array = _trimesh_collider_cache[cache_key] as Array
-			var c_added: int = 0
-			var c_tris: int = 0
-			for ci: int in range(cached_entries.size()):
-				var entry: Dictionary = cached_entries[ci] as Dictionary
-				var shp: ConcavePolygonShape3D = entry.get("shape", null) as ConcavePolygonShape3D
-				if shp != null:
-					var cached_col := CollisionShape3D.new()
-					cached_col.name = "WalkableTrimeshCollider_%d" % ci
-					cached_col.shape = shp
-					cached_col.transform = entry.get("xform", Transform3D.IDENTITY) as Transform3D
-					body.add_child(cached_col)
-					c_added += 1
-					c_tris += int(entry.get("tris", 0))
-			if c_added > 0:
-				body.set_meta("collision_triangle_count", c_tris)
-				return c_added
-
-	# Prefer LOD2 (~2k-4k tris, ultra-fast C++ trimesh BVH), fallback LOD1 -> LOD0 -> whole tree.
-	var target_roots: Array[Node] = []
-	for pref_lod: int in [2, 1, 0]:
-		var arr: Variant = lod_nodes.get(pref_lod, [])
-		if arr is Array and not (arr as Array).is_empty():
-			for n_raw: Variant in (arr as Array):
-				if n_raw is Node:
-					target_roots.append(n_raw as Node)
-			break
-	if target_roots.is_empty():
-		target_roots.append(visual_node)
-
-	var built_entries: Array[Dictionary] = []
-	for tr: Node in target_roots:
-		var rel_xf: Transform3D = _compute_relative_xform_to(tr, visual_node)
-		var root_xf: Transform3D = Transform3D(visual_node.transform.basis, visual_node.transform.origin) * rel_xf
-		_collect_trimesh_shapes_recursive(tr, root_xf, built_entries)
-
+	var built_entries: Array[Dictionary] = _build_or_get_trimesh_collider(
+		visual_node,
+		lod_nodes,
+		glb_path,
+		opts,
+		bounds
+	)
 	if built_entries.is_empty():
 		return 0
 
-	if not cache_key.is_empty():
-		_trimesh_collider_cache[cache_key] = built_entries
-
 	var added_shapes: int = 0
 	var total_tris: int = 0
+	var primary_kind: String = str(built_entries[0].get("kind", "lod2_trimesh"))
 	for bi: int in range(built_entries.size()):
 		var entry: Dictionary = built_entries[bi]
-		var shp: ConcavePolygonShape3D = entry.get("shape", null) as ConcavePolygonShape3D
+		var shp: Shape3D = entry.get("shape", null) as Shape3D
 		if shp == null:
 			continue
 		var col := CollisionShape3D.new()
-		col.name = "WalkableTrimeshCollider_%d" % bi
+		col.name = str(entry.get("name", "WalkableCollider_%d" % bi))
 		col.shape = shp
 		col.transform = entry.get("xform", Transform3D.IDENTITY) as Transform3D
 		body.add_child(col)
 		added_shapes += 1
 		total_tris += int(entry.get("tris", 0))
 	body.set_meta("collision_triangle_count", total_tris)
+	body.set_meta("collision_shape_kind", primary_kind)
 	return added_shapes
 
 
@@ -3820,9 +4346,11 @@ func _collect_trimesh_shapes_recursive(node: Node, acc_xform: Transform3D, out_e
 				if fcount >= 9:
 					tri_shape.backface_collision = false
 					out_entries.append({
+						"name": "WalkableTrimeshCollider_%d" % out_entries.size(),
 						"shape": tri_shape,
 						"xform": acc_xform,
 						"tris": fcount / 3,
+						"kind": "lod2_trimesh",
 					})
 	for child: Node in node.get_children():
 		var child_xf: Transform3D = acc_xform
@@ -3831,9 +4359,63 @@ func _collect_trimesh_shapes_recursive(node: Node, acc_xform: Transform3D, out_e
 		_collect_trimesh_shapes_recursive(child, child_xf, out_entries)
 
 
-func _add_hollow_open_frame_colliders(body: StaticBody3D, bounds: AABB) -> int:
-	if bounds.size.length_squared() <= 1e-6:
+func _mesh_total_vertex_count(mesh: Mesh) -> int:
+	if mesh == null:
 		return 0
+	if mesh is ArrayMesh:
+		var am: ArrayMesh = mesh as ArrayMesh
+		var total: int = 0
+		for s_idx: int in range(am.get_surface_count()):
+			total += am.surface_get_array_len(s_idx)
+		return total
+	return 0
+
+
+func _collect_convex_or_box_shapes_recursive(node: Node, acc_xform: Transform3D, out_entries: Array[Dictionary]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var vcount: int = _mesh_total_vertex_count(mi.mesh)
+			var added_convex: bool = false
+			if vcount <= MAX_CONVEX_SOURCE_VERTS:
+				var convex_shape: ConvexPolygonShape3D = mi.mesh.create_convex_shape(true, true)
+				if convex_shape != null and convex_shape.get_points().size() >= 4:
+					out_entries.append({
+						"name": "ConvexPropCollider_%d" % out_entries.size(),
+						"shape": convex_shape,
+						"xform": acc_xform,
+						"tris": 0,
+						"kind": "convex",
+					})
+					added_convex = true
+			if not added_convex:
+				var local_box: AABB = mi.mesh.get_aabb()
+				if local_box.size.length_squared() > 1e-6:
+					var box_shape := BoxShape3D.new()
+					box_shape.size = Vector3(
+						maxf(local_box.size.x, 0.08),
+						maxf(local_box.size.y, 0.08),
+						maxf(local_box.size.z, 0.08)
+					)
+					var box_xf: Transform3D = acc_xform * Transform3D(Basis.IDENTITY, local_box.get_center())
+					out_entries.append({
+						"name": "BoxPropCollider_%d" % out_entries.size(),
+						"shape": box_shape,
+						"xform": box_xf,
+						"tris": 0,
+						"kind": "compound_box",
+					})
+	for child: Node in node.get_children():
+		var child_xf: Transform3D = acc_xform
+		if child is Node3D:
+			child_xf = acc_xform * (child as Node3D).transform
+		_collect_convex_or_box_shapes_recursive(child, child_xf, out_entries)
+
+
+func _build_hollow_open_frame_collider_entries(bounds: AABB) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if bounds.size.length_squared() <= 1e-6:
+		return entries
 	var bmin: Vector3 = bounds.position
 	var bmax: Vector3 = bounds.end
 	var bw: float = maxf(bounds.size.x, 1.2)
@@ -3844,29 +4426,27 @@ func _add_hollow_open_frame_colliders(body: StaticBody3D, bounds: AABB) -> int:
 	var roof_h: float = maxf(0.20, bmax.y - roof_y0)
 	var pillar_w: float = clampf(minf(bw, bd) * 0.08, 0.24, 0.45)
 	var pillar_h: float = maxf(0.50, roof_y0 - (bmin.y + floor_h))
-	var added: int = 0
 
-	# Walkable floor slab
-	var floor_col := CollisionShape3D.new()
-	floor_col.name = "HollowFloorSlab"
 	var floor_box := BoxShape3D.new()
 	floor_box.size = Vector3(bw, floor_h, bd)
-	floor_col.shape = floor_box
-	floor_col.position = Vector3((bmin.x + bmax.x) * 0.5, bmin.y + floor_h * 0.5, (bmin.z + bmax.z) * 0.5)
-	body.add_child(floor_col)
-	added += 1
+	entries.append({
+		"name": "HollowFloorSlab",
+		"shape": floor_box,
+		"xform": Transform3D(Basis.IDENTITY, Vector3((bmin.x + bmax.x) * 0.5, bmin.y + floor_h * 0.5, (bmin.z + bmax.z) * 0.5)),
+		"tris": 0,
+		"kind": "compound_box",
+	})
 
-	# Overhead canopy / roof slab (leaves >= 2.2m walkthrough clearance underneath)
-	var roof_col := CollisionShape3D.new()
-	roof_col.name = "HollowRoofSlab"
 	var roof_box := BoxShape3D.new()
 	roof_box.size = Vector3(bw, roof_h, bd)
-	roof_col.shape = roof_box
-	roof_col.position = Vector3((bmin.x + bmax.x) * 0.5, roof_y0 + roof_h * 0.5, (bmin.z + bmax.z) * 0.5)
-	body.add_child(roof_col)
-	added += 1
+	entries.append({
+		"name": "HollowRoofSlab",
+		"shape": roof_box,
+		"xform": Transform3D(Basis.IDENTITY, Vector3((bmin.x + bmax.x) * 0.5, roof_y0 + roof_h * 0.5, (bmin.z + bmax.z) * 0.5)),
+		"tris": 0,
+		"kind": "compound_box",
+	})
 
-	# 4 slim corner support pillars leaving center walk-through unobstructed
 	var px: float = maxf(0.35, bw * 0.5 - pillar_w * 0.5)
 	var pz: float = maxf(0.35, bd * 0.5 - pillar_w * 0.5)
 	var cx: float = (bmin.x + bmax.x) * 0.5
@@ -3879,13 +4459,30 @@ func _add_hollow_open_frame_colliders(body: StaticBody3D, bounds: AABB) -> int:
 		Vector2(cx + px, cz + pz),
 	]
 	for idx: int in range(corners.size()):
-		var p_col := CollisionShape3D.new()
-		p_col.name = "HollowCornerPillar_%d" % idx
 		var p_box := BoxShape3D.new()
 		p_box.size = Vector3(pillar_w, pillar_h, pillar_w)
-		p_col.shape = p_box
-		p_col.position = Vector3(corners[idx].x, py, corners[idx].y)
-		body.add_child(p_col)
+		entries.append({
+			"name": "HollowCornerPillar_%d" % idx,
+			"shape": p_box,
+			"xform": Transform3D(Basis.IDENTITY, Vector3(corners[idx].x, py, corners[idx].y)),
+			"tris": 0,
+			"kind": "compound_box",
+		})
+	return entries
+
+
+func _add_hollow_open_frame_colliders(body: StaticBody3D, bounds: AABB) -> int:
+	var entries: Array[Dictionary] = _build_hollow_open_frame_collider_entries(bounds)
+	var added: int = 0
+	for entry: Dictionary in entries:
+		var shp: Shape3D = entry.get("shape", null) as Shape3D
+		if shp == null:
+			continue
+		var col := CollisionShape3D.new()
+		col.name = str(entry.get("name", "HollowFrame_%d" % added))
+		col.shape = shp
+		col.transform = entry.get("xform", Transform3D.IDENTITY) as Transform3D
+		body.add_child(col)
 		added += 1
 	return added
 
@@ -5507,10 +6104,16 @@ func get_hydration_telemetry() -> Dictionary:
 	stats["results_pending_pickup"] = _hydration_results.size()
 	stats["cache_size"] = _lru_scene_cache.size()
 	stats["lru_capacity"] = _lru_capacity
+	stats["lru_vram_budget_bytes"] = _lru_vram_budget_bytes
+	stats["lru_estimated_vram_bytes"] = _lru_estimated_vram_bytes
 	stats["lru_generation"] = _lru_generation
 	stats["cache_hits"] = _cache_hits
 	stats["cache_misses"] = _cache_misses
 	stats["evictions"] = _evictions
+	stats["byte_evictions"] = _lru_byte_evictions
+	stats["sibling_texture_cache_size"] = _sibling_texture_cache.size()
+	stats["trimesh_collider_cache_size"] = _trimesh_collider_cache.size()
+	stats["static_material_cache_size"] = _static_material_cache.size()
 	stats["config"] = _hydration_cfg.duplicate()
 	return stats
 
