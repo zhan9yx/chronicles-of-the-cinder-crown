@@ -11,7 +11,7 @@
  *
  * URL query modes for interactive review & deterministic headless Chrome capture:
  *   ?preset=<id>&t=<seconds>&yaw=<deg>&elev=<deg>&lighting=day|dusk|night
- *   ?grid=all | ?grid=melee | ?grid=spells
+ *   ?grid=all | ?grid=melee | ?grid=spells | ?grid=sheet1 | ?grid=sheet2 | ?grid=sheet3 | ?grid=sheet4
  */
 
 import * as THREE from 'three';
@@ -40,18 +40,69 @@ export const LAB_MELEE_PRESETS = Object.freeze([
 ]);
 
 export const LAB_SPELL_PRESETS = Object.freeze([
-  { id: 'fire', label: '烈焰', kind: 'spell', spellId: 'firebolt', hero: 'wizard', enemy: 'goblin_raider', peakT: 0.22, sparkColor: 0xff7b22 },
-  { id: 'frost', label: '寒冰', kind: 'spell', spellId: 'cone_of_cold', hero: 'wizard', enemy: 'orc_berserker', peakT: 0.26, sparkColor: 0x7dd3fc },
-  { id: 'lightning', label: '雷电', kind: 'spell', spellId: 'chain_lightning', hero: 'wizard', enemy: 'skeleton_pikeman', peakT: 0.22, sparkColor: 0x67e8f9 },
-  { id: 'water', label: '水流', kind: 'spell', spellId: 'water_surge', hero: 'wizard', enemy: 'goblin_raider', peakT: 0.30, sparkColor: 0x38bdf8 },
-  { id: 'arcane', label: '奥术', kind: 'spell', spellId: 'magic_missile', hero: 'wizard', enemy: 'skeleton_pikeman', peakT: 0.26, sparkColor: 0xc084fc },
-  { id: 'earth', label: '大地', kind: 'spell', spellId: 'earth_quake', hero: 'wizard', enemy: 'orc_berserker', peakT: 0.30, sparkColor: 0xf59e0b },
-  { id: 'nature', label: '自然', kind: 'spell', spellId: 'nature_sylvan', hero: 'ranger', enemy: 'goblin_raider', peakT: 0.30, sparkColor: 0x34d399 },
-  { id: 'shadow', label: '暗影', kind: 'spell', spellId: 'eldritch_blast', hero: 'warlock', enemy: 'skeleton_pikeman', peakT: 0.26, sparkColor: 0xd946ef },
-  { id: 'holy', label: '圣光', kind: 'spell', spellId: 'divine_smite', hero: 'paladin', enemy: 'skeleton_pikeman', peakT: 0.26, sparkColor: 0xfef08a },
+  { id: 'fire', label: '烈焰火球', kind: 'spell', spellId: 'fireball', hero: 'wizard', enemy: 'goblin_raider', peakT: 0.36, sparkColor: 0xff7b22 },
+  { id: 'frost', label: '寒冰晶簇', kind: 'spell', spellId: 'ice_storm', hero: 'wizard', enemy: 'orc_berserker', peakT: 0.30, sparkColor: 0x38bdf8 },
+  { id: 'lightning', label: '连锁闪电', kind: 'spell', spellId: 'chain_lightning', hero: 'wizard', enemy: 'skeleton_pikeman', peakT: 0.18, sparkColor: 0x22d3ee },
+  { id: 'water', label: '水流涡涛', kind: 'spell', spellId: 'water_surge', hero: 'wizard', enemy: 'goblin_raider', peakT: 0.32, sparkColor: 0x0ea5e9 },
+  { id: 'arcane', label: '奥术光束', kind: 'spell', spellId: 'arcane_beam', hero: 'wizard', enemy: 'skeleton_pikeman', peakT: 0.24, sparkColor: 0xa855f7 },
+  { id: 'earth', label: '大地岩裂', kind: 'spell', spellId: 'earth_quake', hero: 'wizard', enemy: 'orc_berserker', peakT: 0.30, sparkColor: 0xea580c },
+  { id: 'nature', label: '圣愈结界', kind: 'spell', spellId: 'healing_word', comboBarrier: true, hero: 'ranger', enemy: 'goblin_raider', peakT: 0.30, sparkColor: 0x34d399 },
+  { id: 'shadow', label: '暗影裂隙', kind: 'spell', spellId: 'eldritch_blast', hero: 'warlock', enemy: 'skeleton_pikeman', peakT: 0.22, sparkColor: 0xd946ef },
+  { id: 'holy', label: '圣光裁决', kind: 'spell', spellId: 'divine_smite', hero: 'paladin', enemy: 'skeleton_pikeman', peakT: 0.24, sparkColor: 0xfbbf24 },
 ]);
 
 export const ALL_LAB_PRESETS = Object.freeze([...LAB_MELEE_PRESETS, ...LAB_SPELL_PRESETS]);
+
+export const LAB_PROOF_SHEETS = Object.freeze({
+  sheet1: Object.freeze({
+    cols: 2,
+    rows: 2,
+    cells: Object.freeze([
+      { presetId: 'arcane', label: 'Arcane Overlord Sigil & Helical Beam', t: 0.24, lighting: 'night' },
+      { presetId: 'holy', label: 'Holy Cathedral Mandala & Smite Shaft', t: 0.24, lighting: 'dusk' },
+      { presetId: 'shadow', label: 'Shadow Fractured Eclipse & Void Rift', t: 0.22, lighting: 'night' },
+      { presetId: 'nature', label: 'Sacred Healing Lotus & Hex Barrier', t: 0.30, lighting: 'dusk', comboBarrier: true },
+    ]),
+  }),
+  sheet2: Object.freeze({
+    cols: 2,
+    rows: 2,
+    cells: Object.freeze([
+      { presetId: 'fire', label: 'Fireball Detonation (Smoke & Embers)', t: 0.36, lighting: 'night' },
+      { presetId: 'frost', label: 'Frost Crystalline Nova (Faceted Ice)', t: 0.30, lighting: 'dusk' },
+      { presetId: 'lightning', label: 'Chain Lightning (Multi-Branch Bolts)', t: 0.18, lighting: 'night' },
+      { presetId: 'water', label: 'Hydro Surge (Swirling Wave & Foam)', t: 0.32, lighting: 'dusk' },
+    ]),
+  }),
+  sheet3: Object.freeze({
+    cols: 4,
+    rows: 2,
+    cells: Object.freeze([
+      { presetId: '1h_sword', label: '1H Sword (Precision Arc)', t: 0.14, lighting: 'dusk' },
+      { presetId: '2h_greatsword', label: '2H Greatsword (Dual Cleave)', t: 0.16, lighting: 'dusk' },
+      { presetId: '2h_hammer', label: '2H Hammer (Molten Crater)', t: 0.16, lighting: 'dusk' },
+      { presetId: 'polearm', label: 'Polearm (Helical Thrust)', t: 0.14, lighting: 'dusk' },
+      { presetId: 'dual_blades', label: 'Dual Blades (Twin X-Cross)', t: 0.14, lighting: 'dusk' },
+      { presetId: 'sword_shield_parry', label: 'Shield Parry (Hex Buckler)', t: 0.14, lighting: 'dusk' },
+      { presetId: 'bow', label: 'Longbow (Fletch Wake)', t: 0.195, lighting: 'dusk' },
+      { presetId: 'earth', label: 'Earth Seismic Basalt Spires', t: 0.30, lighting: 'dusk' },
+    ]),
+  }),
+  sheet4: Object.freeze({
+    cols: 4,
+    rows: 2,
+    cells: Object.freeze([
+      { presetId: 'fire', label: 'Fireball P1: Chant Sigil & Mana', t: 0.08, lighting: 'night' },
+      { presetId: 'fire', label: 'Fireball P2: Flame & Smoke Launch', t: 0.20, lighting: 'night' },
+      { presetId: 'fire', label: 'Fireball P3: Detonation & Smoke', t: 0.36, lighting: 'night' },
+      { presetId: 'fire', label: 'Fireball P4: Scorch Ring & Embers', t: 0.74, lighting: 'night' },
+      { presetId: 'arcane', label: 'Arcane P1: Overlord Sigil Stack', t: 0.08, lighting: 'night' },
+      { presetId: 'arcane', label: 'Arcane P2: Helical Beam Delivery', t: 0.24, lighting: 'night' },
+      { presetId: 'arcane', label: 'Arcane P3: Impact Flash & Shards', t: 0.38, lighting: 'night' },
+      { presetId: 'arcane', label: 'Arcane P4: Fading Seal & Sparkles', t: 0.74, lighting: 'night' },
+    ]),
+  }),
+});
 
 const LIGHTING_PRESETS = Object.freeze({
   day: {
@@ -120,9 +171,9 @@ function buildStylizedCourtyardStage() {
   stage.add(plinth);
 
   const tileGeo = new THREE.BoxGeometry(1.16, 0.04, 1.16);
-  const tileMatA = new THREE.MeshStandardMaterial({ color: 0x76818a, roughness: 0.82, metalness: 0.04 });
-  const tileMatB = new THREE.MeshStandardMaterial({ color: 0x606b74, roughness: 0.84, metalness: 0.04 });
-  const tileMossMat = new THREE.MeshStandardMaterial({ color: 0x587654, roughness: 0.90, metalness: 0.02 });
+  const tileMatA = new THREE.MeshStandardMaterial({ color: 0x6c7782, roughness: 0.66, metalness: 0.08 });
+  const tileMatB = new THREE.MeshStandardMaterial({ color: 0x545f69, roughness: 0.70, metalness: 0.06 });
+  const tileMossMat = new THREE.MeshStandardMaterial({ color: 0x4e6c4b, roughness: 0.84, metalness: 0.02 });
   for (let gx = -4; gx <= 4; gx++) {
     for (let gz = -2; gz <= 2; gz++) {
       const mat = Math.abs(gx) === 4 && Math.abs(gz) === 2
@@ -213,13 +264,19 @@ class CombatVfxLabController {
     this._buildUi();
     this._bindEvents();
 
-    if (this.gridMode === 'all' || this.gridMode === 'melee' || this.gridMode === 'spells') {
+    if (
+      this.gridMode === 'all' ||
+      this.gridMode === 'melee' ||
+      this.gridMode === 'spells' ||
+      Boolean(LAB_PROOF_SHEETS[this.gridMode])
+    ) {
       this._renderGridMode(this.gridMode);
       window.__COMBAT_VFX_LAB_READY__ = true;
       window.__COMBAT_VFX_LAB_INFO__ = {
         mode: `grid:${this.gridMode}`,
         meleeStyles: SEVEN_CANONICAL_MELEE_STYLES,
         spellSchools: NINE_CANONICAL_SPELL_SCHOOLS,
+        proofSheets: Object.keys(LAB_PROOF_SHEETS),
       };
       return;
     }
@@ -308,9 +365,9 @@ class CombatVfxLabController {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.16,
-        0.24,
-        1.38
+        0.22,
+        0.30,
+        1.12
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -533,18 +590,37 @@ class CombatVfxLabController {
         });
       }
     } else {
-      if (preset.id === 'arcane' || preset.id === 'holy') {
+      if (preset.id === 'arcane' || preset.id === 'holy' || preset.id === 'fire' || preset.id === 'nature') {
         this.choreographer.playAction(this.heroGroup, 'arcane_chant_cast', {
           targetPos: enemyPos,
+          suppressChantCircle: true,
         });
       }
-      this.spellDirector.spawnSpellVfx(preset.spellId, origin, target, () => {
-        this.spellDirector.triggerHitFlash(this.enemyGroup, {
-          colorHex: preset.sparkColor,
-          duration: 0.16,
-          intensity: 0.55,
+      if (preset.comboBarrier) {
+        this.spellDirector.spawnHexBarrier(new THREE.Vector3(heroPos.x, 0.92, heroPos.z), {
+          floorY: 0.02,
+          radius: 1.24,
+          duration: 0.96,
+          primaryHex: 0x10b981,
+          secondaryHex: 0x38bdf8,
+          rimHex: 0xfef08a,
         });
-      });
+        this.spellDirector.spawnSpellVfx('healing_word', origin, target, () => {
+          this.spellDirector.triggerHitFlash(this.enemyGroup, {
+            colorHex: preset.sparkColor,
+            duration: 0.14,
+            intensity: 0.28,
+          });
+        }, { casterPos: heroPos });
+      } else {
+        this.spellDirector.spawnSpellVfx(preset.spellId, origin, target, () => {
+          this.spellDirector.triggerHitFlash(this.enemyGroup, {
+            colorHex: preset.sparkColor,
+            duration: 0.14,
+            intensity: 0.30,
+          });
+        }, { casterPos: heroPos });
+      }
     }
 
     this._syncPresetButtonStates();
@@ -605,11 +681,12 @@ class CombatVfxLabController {
         secondaryHex: this.activePreset.sparkColor,
         scale: sparkScale,
         debrisCount,
+        dustKickup: id === '2h_greatsword',
       });
       this.spellDirector.triggerHitFlash(this.enemyGroup, {
         colorHex: this.activePreset.sparkColor,
         duration: 0.14,
-        intensity: 0.22,
+        intensity: 0.24,
       });
     }
   }
@@ -623,20 +700,40 @@ class CombatVfxLabController {
   }
 
   _renderGridMode(mode) {
-    const items =
-      mode === 'melee'
-        ? LAB_MELEE_PRESETS
-        : mode === 'spells'
-          ? LAB_SPELL_PRESETS
-          : ALL_LAB_PRESETS;
-    const cols = mode === 'spells' ? 3 : 4;
-    const rows = Math.ceil(items.length / cols);
+    const proofSheet = LAB_PROOF_SHEETS[mode] || null;
+    const explicitLighting = this.params.has('lighting');
+    const savedLighting = this.lightingKey;
+
+    const cells = proofSheet
+      ? proofSheet.cells.map((c) => {
+          const base = findPreset(c.presetId);
+          return {
+            preset: c.comboBarrier ? { ...base, comboBarrier: true } : base,
+            label: c.label,
+            seekT: c.t ?? base.peakT,
+            lighting: c.lighting || null,
+          };
+        })
+      : (mode === 'melee'
+          ? LAB_MELEE_PRESETS
+          : mode === 'spells'
+            ? LAB_SPELL_PRESETS
+            : ALL_LAB_PRESETS
+        ).map((p) => ({
+          preset: p,
+          label: p.label,
+          seekT: p.peakT,
+          lighting: null,
+        }));
+
+    const cols = proofSheet ? proofSheet.cols : mode === 'spells' ? 3 : 4;
+    const rows = proofSheet ? proofSheet.rows : Math.ceil(cells.length / cols);
 
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.renderer.setSize(width, height);
     this.renderer.setScissorTest(true);
-    this.renderer.setClearColor(0x0c141d, 1);
+    this.renderer.setClearColor(0x09101a, 1);
     this.renderer.clear();
 
     this.gridOverlay.innerHTML = '';
@@ -649,18 +746,22 @@ class CombatVfxLabController {
 
     const oldAspect = this.camera.aspect;
     this.camera.aspect = cellW / Math.max(1, cellH);
-    this.camera.position.set(0.85, 3.35, 5.15);
-    this.camera.lookAt(0.10, 0.92, 0.0);
+    this.camera.position.set(0.62, 3.15, 5.25);
+    this.camera.lookAt(0.10, 0.94, 0.0);
     this.camera.updateProjectionMatrix();
 
-    for (let idx = 0; idx < items.length; idx++) {
-      const preset = items[idx];
+    for (let idx = 0; idx < cells.length; idx++) {
+      const entry = cells[idx];
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const vx = col * cellW;
       const vy = height - (row + 1) * cellH;
 
-      this.playPreset(preset, preset.peakT);
+      if (!explicitLighting && entry.lighting && LIGHTING_PRESETS[entry.lighting]) {
+        this._applyLighting(entry.lighting);
+      }
+
+      this.playPreset(entry.preset, entry.seekT);
       this.renderer.setViewport(vx, vy, cellW, cellH);
       this.renderer.setScissor(vx, vy, cellW, cellH);
       this.renderer.render(this.scene, this.camera);
@@ -669,9 +770,13 @@ class CombatVfxLabController {
       cell.className = 'cvl-grid-cell';
       const badge = document.createElement('span');
       badge.className = 'cvl-grid-badge';
-      badge.textContent = preset.label;
+      badge.textContent = entry.label;
       cell.appendChild(badge);
       this.gridOverlay.appendChild(cell);
+    }
+
+    if (!explicitLighting) {
+      this._applyLighting(savedLighting);
     }
 
     this.renderer.setScissorTest(false);
@@ -785,12 +890,14 @@ class CombatVfxLabController {
   }
 }
 
-try {
-  new CombatVfxLabController();
-} catch (err) {
-  const fatal = document.getElementById('cvl-fatal');
-  const msg = document.getElementById('cvl-fatal-msg');
-  if (msg) msg.textContent = String(err?.message || err);
-  if (fatal) fatal.hidden = false;
-  console.error('CombatVfxLab init error:', err);
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  try {
+    new CombatVfxLabController();
+  } catch (err) {
+    const fatal = document.getElementById('cvl-fatal');
+    const msg = document.getElementById('cvl-fatal-msg');
+    if (msg) msg.textContent = String(err?.message || err);
+    if (fatal) fatal.hidden = false;
+    console.error('CombatVfxLab init error:', err);
+  }
 }

@@ -371,7 +371,7 @@ const SPELL_SCHOOL_ALIASES: Dictionary = {
 	"holy": "holy", "radiant": "holy", "light": "holy", "smite": "holy", "sanctify": "holy",
 }
 
-## 9 canonical spell school presentation profiles (3-stage charge -> delivery -> detonation).
+## 9 canonical spell school presentation profiles (4-phase charge -> delivery -> detonation -> aftermath).
 ## Kept strictly separate from ELEMENTAL_FAMILY_PROFILES (4 reaction families).
 const SPELL_SCHOOL_PROFILES: Dictionary = {
 	"fire": {
@@ -380,6 +380,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_orb",
 		"detonation_actor": "spell_nova",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "solar_hexagram",
+		"light_energy": 4.6,
+		"aftermath_duration_s": 1.8,
 		"route_kind": "flame",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_fire",
@@ -398,6 +402,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_orb_faceted",
 		"detonation_actor": "spell_nova",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "six_fold_star",
+		"light_energy": 3.5,
+		"aftermath_duration_s": 1.6,
 		"route_kind": "ice_shards",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_ice",
@@ -416,6 +424,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_lightning_chain",
 		"detonation_actor": "spell_lightning_chain",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "storm_octagram",
+		"light_energy": 5.4,
+		"aftermath_duration_s": 1.3,
 		"route_kind": "spell",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_lightning",
@@ -434,6 +446,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_orb",
 		"detonation_actor": "spell_zone",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "tidal_spiral",
+		"light_energy": 2.8,
+		"aftermath_duration_s": 1.5,
 		"route_kind": "splash",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_water",
@@ -452,6 +468,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_beam",
 		"detonation_actor": "spell_nova",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "celestial_astrolabe",
+		"light_energy": 4.2,
+		"aftermath_duration_s": 1.5,
 		"route_kind": "spell",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_arcane",
@@ -470,6 +490,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_pillar",
 		"detonation_actor": "overhead_slam",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "seismic_crag",
+		"light_energy": 2.6,
+		"aftermath_duration_s": 1.9,
 		"route_kind": "dust",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_earth",
@@ -488,6 +512,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_zone",
 		"detonation_actor": "spell_zone",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "sacred_mandala",
+		"light_energy": 3.4,
+		"aftermath_duration_s": 1.7,
 		"route_kind": "spell",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_nature",
@@ -506,6 +534,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_nova",
 		"detonation_actor": "spell_zone",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "fractured_eclipse",
+		"light_energy": 3.8,
+		"aftermath_duration_s": 1.8,
 		"route_kind": "spell",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_shadow",
@@ -524,6 +556,10 @@ const SPELL_SCHOOL_PROFILES: Dictionary = {
 		"charge_actor": "spell_sigil",
 		"delivery_actor": "spell_pillar",
 		"detonation_actor": "spell_nova",
+		"aftermath_actor": "spell_aftermath",
+		"sigil_motif": "cathedral_mandala",
+		"light_energy": 4.8,
+		"aftermath_duration_s": 1.6,
 		"route_kind": "spell",
 		"charge_sfx": "spell_charge",
 		"cast_sfx": "spell_holy",
@@ -962,8 +998,9 @@ func play_weapon_style(
 	return res
 
 
-## Dispatch 3-stage spell VFX/SFX/camera feedback strictly fail-closed on publish_action(action_seq).
-## `stage`: "charge" (Stage 1 sigil) | "delivery" (Stage 2 orb/beam/chain/cone/pillar/zone) | "detonation" (Stage 3 burst/reaction).
+## Dispatch 4-phase spell VFX/SFX/camera feedback strictly fail-closed on publish_action(action_seq).
+## `stage`: "charge" (Stage 1 sigil) | "delivery" (Stage 2 orb/beam/chain/cone/pillar/zone)
+##        | "detonation" (Stage 3 burst/reaction) | "aftermath" (Stage 4 lingering residue).
 func play_spell_stage(
 	action_seq: int,
 	school_id: String,
@@ -976,7 +1013,7 @@ func play_spell_stage(
 	var channel: String = "spell_" + norm_stage
 	if not is_action_published(action_seq):
 		return _dispatch(action_seq, channel, {}, input_timestamp_ms, feedback_timestamp_ms)
-	if not (norm_stage in ["charge", "delivery", "detonation"]):
+	if not (norm_stage in ["charge", "delivery", "detonation", "aftermath"]):
 		return {"ok": false, "reason": "UnknownSpellStage", "stage": stage}
 
 	var norm_school: String = normalize_spell_school(school_id)
@@ -1005,6 +1042,12 @@ func play_spell_stage(
 			shake = float(prof["shake"])
 			hitstop_s = float(prof["hitstop_s"]) if bool(payload.get("hit", true)) else 0.0
 			fov_kick = float(prof["fov_kick_deg"]) * 0.5
+		"aftermath":
+			actor_kind = str(payload.get("aftermath_actor", prof.get("aftermath_actor", "spell_aftermath")))
+			cue_id = ""
+			shake = 0.0
+			hitstop_s = 0.0
+			fov_kick = 0.0
 
 	var event_payload: Dictionary = {
 		"school_id": norm_school,
@@ -1012,6 +1055,9 @@ func play_spell_stage(
 		"actor_kind": actor_kind,
 		"cue_id": cue_id,
 		"route_kind": str(prof["route_kind"]),
+		"sigil_motif": str(prof.get("sigil_motif", "")),
+		"light_energy": float(prof.get("light_energy", 3.6)),
+		"aftermath_duration_s": float(prof.get("aftermath_duration_s", 1.5)),
 		"color": prof["color"],
 		"accent_color": prof["accent_color"],
 		"shake": shake,

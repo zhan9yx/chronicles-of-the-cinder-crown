@@ -1,13 +1,15 @@
 class_name CombatVfxActors
 extends Node3D
 
-## Track 2B + 2C: Zero-GC Pooled Procedural 3D Weapon, MultiMesh Shard & 9-School Stylized Spell VFX.
+## Track 2B + 2C + Track 14: Zero-GC Pooled Procedural 3D Weapon, 4-Bank MultiMesh & 9-School 4-Phase Spell VFX.
 ## - Dedicated hard-edged cel GDShaders (seed_vfx_slash, seed_vfx_beam_bolt, seed_vfx_volume_cel,
 ##   seed_vfx_sigil, seed_hit_flash_overlay) with hitstop-synced u_local_time.
-## - Zero ParticleProcessMaterial; zero external textures.
+## - Custom procedural mesh & MultiMesh pipelines only; zero external textures.
 ## - Multi-part sub-slot separation eliminates pinched rings and bow-tie donuts.
-## - Includes hitspark_star, hex parry buckler, 3-bank MultiMeshInstance3D debris/shard/spark pool,
-##   pooled 4-light OmniLight3D flash rig, and shared material_overlay target hit-flash helper.
+## - Includes hitspark_star, hex parry buckler, spell_barrier, spell_aftermath, spell_heal_mandala,
+##   4-bank MultiMeshInstance3D pool (chamfered_debris, faceted_shard, diamond_spark, voxel_smoke_mote),
+##   pooled 8-light OmniLight3D flash rig with optional flicker, 4-phase zero-GC spell choreography
+##   scheduler, and shared material_overlay target hit-flash helper.
 ## - Owned and torn down cleanly by VfxPool.shutdown() so active_rid_holders == 0.
 
 const SLASH_SHADER_PATH: String = "res://shaders/seed_vfx_slash.gdshader"
@@ -17,10 +19,16 @@ const SIGIL_SHADER_PATH: String = "res://shaders/seed_vfx_sigil.gdshader"
 const HIT_FLASH_SHADER_PATH: String = "res://shaders/seed_hit_flash_overlay.gdshader"
 const COMBAT_VFX_SHADER_PATH: String = "res://shaders/seed_combat_vfx.gdshader"
 
-const DEFAULT_POOL_CAPACITY: int = 32
+const DEFAULT_POOL_CAPACITY: int = 48
 const MULTIMESH_BANK_CAPACITY: int = 96
-const FLASH_LIGHT_CAPACITY: int = 4
+const FLASH_LIGHT_CAPACITY: int = 8
 const HIT_FLASH_SLOT_CAPACITY: int = 16
+const CHOREOGRAPHY_QUEUE_CAPACITY: int = 32
+
+const MM_MODE_BALLISTIC: int = 0
+const MM_MODE_SMOKE_PLUME: int = 1
+const MM_MODE_MANA_SPIRAL: int = 2
+const MM_MODE_RISING_PETAL: int = 3
 
 const ACTOR_KINDS: Array[String] = [
 	"slash_arc",
@@ -42,6 +50,9 @@ const ACTOR_KINDS: Array[String] = [
 	"spell_pillar",
 	"spell_zone",
 	"hitspark_star",
+	"spell_barrier",
+	"spell_aftermath",
+	"spell_heal_mandala",
 ]
 
 const SCHOOL_ALIASES: Dictionary = {
@@ -57,6 +68,7 @@ const SCHOOL_ALIASES: Dictionary = {
 	"poison": "poison", "venom": "poison", "acid": "poison",
 	"shadow": "shadow", "necrotic": "shadow", "umbral": "shadow", "void": "shadow",
 	"holy": "holy", "radiant": "holy", "divine": "holy", "sacred": "holy",
+	"barrier": "barrier", "ward": "barrier", "aegis": "barrier", "shield": "barrier",
 	"martial": "martial", "steel": "martial", "physical": "martial",
 	"parry": "parry",
 }
@@ -66,20 +78,23 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.16, 0.03, 0.02, 0.96),
 		"outer": Color(0.98, 0.30, 0.04, 0.96),
 		"core": Color(1.0, 0.94, 0.68, 1.0),
-		"emission": 4.2,
+		"accent": Color(1.0, 0.72, 0.18, 1.0),
+		"emission": 4.4,
 		"scroll": 5.8,
 	},
 	"frost": {
 		"shadow": Color(0.06, 0.24, 0.44, 0.95),
 		"outer": Color(0.26, 0.80, 1.0, 0.94),
 		"core": Color(0.94, 0.99, 1.0, 1.0),
-		"emission": 3.5,
+		"accent": Color(0.68, 0.94, 1.0, 1.0),
+		"emission": 3.6,
 		"scroll": 3.6,
 	},
 	"lightning": {
 		"shadow": Color(0.06, 0.16, 0.46, 0.96),
 		"outer": Color(0.26, 0.72, 1.0, 0.98),
 		"core": Color(0.96, 0.99, 1.0, 1.0),
+		"accent": Color(0.72, 0.52, 1.0, 1.0),
 		"emission": 5.4,
 		"scroll": 11.5,
 	},
@@ -87,27 +102,31 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.04, 0.22, 0.48, 0.96),
 		"outer": Color(0.08, 0.56, 0.94, 0.94),
 		"core": Color(0.92, 0.98, 1.0, 1.0),
-		"emission": 2.4,
+		"accent": Color(0.42, 0.92, 1.0, 1.0),
+		"emission": 2.6,
 		"scroll": 4.2,
 	},
 	"arcane": {
 		"shadow": Color(0.18, 0.06, 0.34, 0.95),
 		"outer": Color(0.62, 0.24, 0.98, 0.96),
 		"core": Color(0.98, 0.88, 1.0, 1.0),
-		"emission": 4.0,
+		"accent": Color(0.38, 0.86, 1.0, 1.0),
+		"emission": 4.2,
 		"scroll": 5.0,
 	},
 	"earth": {
 		"shadow": Color(0.18, 0.13, 0.09, 0.98),
 		"outer": Color(0.56, 0.42, 0.24, 0.96),
 		"core": Color(0.96, 0.86, 0.58, 1.0),
-		"emission": 1.8,
+		"accent": Color(0.92, 0.64, 0.22, 1.0),
+		"emission": 2.0,
 		"scroll": 2.8,
 	},
 	"wind": {
 		"shadow": Color(0.14, 0.34, 0.30, 0.90),
 		"outer": Color(0.42, 0.88, 0.76, 0.92),
 		"core": Color(0.92, 1.0, 0.96, 1.0),
+		"accent": Color(0.74, 0.98, 0.88, 1.0),
 		"emission": 2.6,
 		"scroll": 7.6,
 	},
@@ -115,20 +134,23 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.06, 0.22, 0.09, 0.96),
 		"outer": Color(0.18, 0.78, 0.38, 0.95),
 		"core": Color(0.86, 1.0, 0.68, 1.0),
-		"emission": 2.8,
+		"accent": Color(1.0, 0.92, 0.48, 1.0),
+		"emission": 3.0,
 		"scroll": 3.4,
 	},
 	"heal": {
 		"shadow": Color(0.08, 0.32, 0.16, 0.94),
 		"outer": Color(0.32, 0.90, 0.56, 0.94),
 		"core": Color(0.96, 1.0, 0.84, 1.0),
-		"emission": 3.4,
+		"accent": Color(1.0, 0.90, 0.42, 1.0),
+		"emission": 3.6,
 		"scroll": 2.8,
 	},
 	"poison": {
 		"shadow": Color(0.10, 0.22, 0.04, 0.96),
 		"outer": Color(0.40, 0.78, 0.12, 0.95),
 		"core": Color(0.88, 1.0, 0.52, 1.0),
+		"accent": Color(0.68, 0.96, 0.26, 1.0),
 		"emission": 2.8,
 		"scroll": 3.6,
 	},
@@ -136,6 +158,7 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.043, 0.012, 0.078, 0.98),
 		"outer": Color(0.16, 0.03, 0.28, 0.97),
 		"core": Color(0.76, 0.30, 1.0, 1.0),
+		"accent": Color(0.94, 0.26, 0.68, 1.0),
 		"emission": 3.8,
 		"scroll": 4.8,
 	},
@@ -143,13 +166,23 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.38, 0.24, 0.04, 0.95),
 		"outer": Color(1.0, 0.78, 0.16, 0.96),
 		"core": Color(1.0, 0.99, 0.86, 1.0),
-		"emission": 4.6,
+		"accent": Color(1.0, 0.92, 0.52, 1.0),
+		"emission": 4.8,
 		"scroll": 4.0,
+	},
+	"barrier": {
+		"shadow": Color(0.08, 0.28, 0.46, 0.86),
+		"outer": Color(0.32, 0.82, 1.0, 0.82),
+		"core": Color(1.0, 0.96, 0.76, 1.0),
+		"accent": Color(1.0, 0.86, 0.36, 1.0),
+		"emission": 3.8,
+		"scroll": 3.2,
 	},
 	"martial": {
 		"shadow": Color(0.12, 0.18, 0.28, 0.92),
 		"outer": Color(0.68, 0.84, 0.98, 0.92),
 		"core": Color(1.0, 0.98, 0.92, 1.0),
+		"accent": Color(0.96, 0.84, 0.48, 1.0),
 		"emission": 3.2,
 		"scroll": 5.6,
 	},
@@ -157,6 +190,7 @@ const SCHOOL_PALETTES: Dictionary = {
 		"shadow": Color(0.32, 0.18, 0.04, 0.94),
 		"outer": Color(1.0, 0.76, 0.20, 0.96),
 		"core": Color(1.0, 0.99, 0.86, 1.0),
+		"accent": Color(1.0, 0.90, 0.40, 1.0),
 		"emission": 5.0,
 		"scroll": 4.2,
 	},
@@ -174,17 +208,20 @@ var _hit_flash_material: ShaderMaterial = null
 
 var _mesh_templates: Dictionary = {} # mesh_key -> ArrayMesh
 var _slots: Array[Dictionary] = []
-var _mm_banks: Array[Dictionary] = [] # [chamfered_debris, faceted_shard, diamond_spark]
-var _flash_lights: Array[Dictionary] = [] # 4 transient OmniLight3D nodes
+var _mm_banks: Array[Dictionary] = [] # [chamfered_debris, faceted_shard, diamond_spark, voxel_smoke_mote]
+var _flash_lights: Array[Dictionary] = [] # 8 transient OmniLight3D nodes
 var _hit_flash_slots: Array[Dictionary] = [] # 16 shared material_overlay slots
+var _choreo_queue: Array[Dictionary] = [] # 32 pre-allocated deferred 4-phase spell stage slots
 
 var _initialized: bool = false
 var _is_shut_down: bool = false
 var _spawn_seq: int = 0
+var _choreo_seq: int = 0
 var _active_count: int = 0
 var _active_shard_count: int = 0
 var _active_light_count: int = 0
 var _active_flash_count: int = 0
+var _active_choreo_count: int = 0
 var _rng_state: int = 0x5A3C91E7
 
 
@@ -219,6 +256,7 @@ func initialize(capacity: int = -1) -> void:
 	_allocate_multimesh_banks()
 	_allocate_flash_lights()
 	_allocate_hit_flash_slots()
+	_allocate_choreography_queue()
 	_initialized = true
 
 
@@ -270,7 +308,8 @@ func spawn_shards(
 	life_range: Vector2 = Vector2(0.28, 0.62),
 	scale_base: float = 0.12,
 	gravity: float = -12.0,
-	floor_y: float = -1000.0
+	floor_y: float = -1000.0,
+	mode: int = MM_MODE_BALLISTIC
 ) -> int:
 	if not _initialized:
 		initialize()
@@ -279,21 +318,29 @@ func spawn_shards(
 		bank_idx = 1
 	elif bank_kind == "diamond_spark":
 		bank_idx = 2
+	elif bank_kind == "voxel_smoke_mote":
+		bank_idx = 3
 	if bank_idx >= _mm_banks.size():
 		return 0
 
 	var bank: Dictionary = _mm_banks[bank_idx]
 	var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+	var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
 	var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
 	var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
 	var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
 	var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+	var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
 	var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
 	var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
 	var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
 	var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
 	var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+	var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+	var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+	var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
 	var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+	var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
 	var cursor: int = int(bank["cursor"])
 	var cap: int = alive_arr.size()
 	var safe_dir: Vector3 = dir.normalized() if (dir.is_finite() and dir.length_squared() > 1e-6) else Vector3.UP
@@ -315,31 +362,43 @@ func spawn_shards(
 		var sc: float = scale_base * lerpf(0.72, 1.38, _randf01())
 
 		alive_arr[slot_i] = 1
+		mode_arr[slot_i] = clampi(mode, MM_MODE_BALLISTIC, MM_MODE_RISING_PETAL)
 		pos_arr[slot_i] = origin + Vector3(rx * 0.14, absf(ry) * 0.12, rz * 0.14)
 		vel_arr[slot_i] = launch_dir * spd
 		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
 		ang_arr[slot_i] = Vector3(_randf_signed() * 9.0, _randf_signed() * 9.0, _randf_signed() * 9.0)
+		anchor_arr[slot_i] = origin
 		age_arr[slot_i] = 0.0
 		life_arr[slot_i] = maxf(0.08, lf)
 		scale_arr[slot_i] = maxf(0.02, sc)
 		grav_arr[slot_i] = gravity
 		floor_arr[slot_i] = eff_floor
+		orbit_r_arr[slot_i] = 0.0
+		orbit_a_arr[slot_i] = 0.0
+		orbit_w_arr[slot_i] = 0.0
 		col_arr[slot_i] = color
+		end_col_arr[slot_i] = color
 		if not was_alive:
 			_active_shard_count += 1
 		spawned += 1
 
 	bank["alive"] = alive_arr
+	bank["mode"] = mode_arr
 	bank["pos"] = pos_arr
 	bank["vel"] = vel_arr
 	bank["rot"] = rot_arr
 	bank["ang_vel"] = ang_arr
+	bank["anchor"] = anchor_arr
 	bank["age"] = age_arr
 	bank["life"] = life_arr
 	bank["scale"] = scale_arr
 	bank["gravity"] = grav_arr
 	bank["floor_y"] = floor_arr
+	bank["orbit_radius"] = orbit_r_arr
+	bank["orbit_angle"] = orbit_a_arr
+	bank["orbit_speed"] = orbit_w_arr
 	bank["color"] = col_arr
+	bank["end_color"] = end_col_arr
 	bank["cursor"] = cursor
 	var mmi: MultiMeshInstance3D = bank["node"] as MultiMeshInstance3D
 	if mmi != null and is_instance_valid(mmi):
@@ -348,7 +407,405 @@ func spawn_shards(
 	return spawned
 
 
-func spawn_flash_light(world_pos: Vector3, color: Color, energy: float = 3.2, radius: float = 6.5, duration_s: float = 0.18) -> void:
+## Stage 1 chant helper: inward-spiraling micro-voxel mana motes orbiting into cast anchor.
+func spawn_mana_spiral(
+	origin: Vector3,
+	count: int = 12,
+	radius_m: float = 1.25,
+	color: Color = Color(0.68, 0.46, 1.0, 1.0),
+	accent_color: Color = Color(0.96, 0.92, 1.0, 1.0),
+	duration_s: float = 0.62,
+	rise_m: float = 1.35
+) -> int:
+	if not _initialized:
+		initialize()
+	if _mm_banks.size() <= 3:
+		return 0
+	var bank: Dictionary = _mm_banks[3]
+	var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+	var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
+	var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
+	var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
+	var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
+	var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+	var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
+	var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
+	var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
+	var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
+	var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
+	var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+	var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+	var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+	var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
+	var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+	var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
+	var cursor: int = int(bank["cursor"])
+	var cap: int = alive_arr.size()
+	var n: int = clampi(count, 1, 24)
+	var safe_orig: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var safe_r: float = clampf(radius_m, 0.25, 6.0)
+	var safe_dur: float = clampf(duration_s, 0.22, 2.2)
+	var spawned: int = 0
+
+	for i: int in range(n):
+		var slot_i: int = cursor % cap
+		cursor = (cursor + 1) % cap
+		var was_alive: bool = alive_arr[slot_i] == 1
+		var ang0: float = (float(i) / float(n)) * TAU + _randf01() * 0.45
+		var r0: float = safe_r * lerpf(0.68, 1.22, _randf01())
+		var lf: float = safe_dur * lerpf(0.76, 1.15, _randf01())
+		var w_rad: float = lerpf(4.4, 7.6, _randf01()) * (1.0 if (i % 2 == 0) else -1.0)
+		var start_p: Vector3 = safe_orig + Vector3(cos(ang0) * r0, _randf01() * 0.25, sin(ang0) * r0)
+
+		alive_arr[slot_i] = 1
+		mode_arr[slot_i] = MM_MODE_MANA_SPIRAL
+		pos_arr[slot_i] = start_p
+		vel_arr[slot_i] = Vector3(0.0, rise_m / maxf(lf, 0.1), 0.0)
+		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
+		ang_arr[slot_i] = Vector3(_randf_signed() * 5.0, _randf_signed() * 5.0, _randf_signed() * 5.0)
+		anchor_arr[slot_i] = safe_orig
+		age_arr[slot_i] = 0.0
+		life_arr[slot_i] = lf
+		scale_arr[slot_i] = lerpf(0.065, 0.115, _randf01())
+		grav_arr[slot_i] = 0.0
+		floor_arr[slot_i] = safe_orig.y - 2.0
+		orbit_r_arr[slot_i] = r0
+		orbit_a_arr[slot_i] = ang0
+		orbit_w_arr[slot_i] = w_rad
+		col_arr[slot_i] = color
+		end_col_arr[slot_i] = accent_color
+		if not was_alive:
+			_active_shard_count += 1
+		spawned += 1
+
+	bank["alive"] = alive_arr
+	bank["mode"] = mode_arr
+	bank["pos"] = pos_arr
+	bank["vel"] = vel_arr
+	bank["rot"] = rot_arr
+	bank["ang_vel"] = ang_arr
+	bank["anchor"] = anchor_arr
+	bank["age"] = age_arr
+	bank["life"] = life_arr
+	bank["scale"] = scale_arr
+	bank["gravity"] = grav_arr
+	bank["floor_y"] = floor_arr
+	bank["orbit_radius"] = orbit_r_arr
+	bank["orbit_angle"] = orbit_a_arr
+	bank["orbit_speed"] = orbit_w_arr
+	bank["color"] = col_arr
+	bank["end_color"] = end_col_arr
+	bank["cursor"] = cursor
+	var mmi: MultiMeshInstance3D = bank["node"] as MultiMeshInstance3D
+	if mmi != null and is_instance_valid(mmi):
+		mmi.visible = true
+	_mm_banks[3] = bank
+	return spawned
+
+
+## Stage 3/4 Teardown rising billowing charcoal-amber smoke puff plume.
+func spawn_smoke_plume(
+	origin: Vector3,
+	count: int = 8,
+	spread_r: float = 0.45,
+	smoke_color: Color = Color(0.14, 0.12, 0.13, 0.90),
+	ember_tint: Color = Color(1.0, 0.45, 0.12, 0.92),
+	rise_speed: float = 2.4,
+	life_range: Vector2 = Vector2(0.55, 1.15),
+	scale_base: float = 0.24
+) -> int:
+	if not _initialized:
+		initialize()
+	if _mm_banks.size() <= 3:
+		return 0
+	var bank: Dictionary = _mm_banks[3]
+	var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+	var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
+	var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
+	var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
+	var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
+	var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+	var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
+	var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
+	var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
+	var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
+	var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
+	var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+	var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+	var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+	var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
+	var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+	var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
+	var cursor: int = int(bank["cursor"])
+	var cap: int = alive_arr.size()
+	var n: int = clampi(count, 1, 24)
+	var safe_orig: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var safe_spread: float = clampf(spread_r, 0.08, 4.0)
+	var spawned: int = 0
+
+	for _i: int in range(n):
+		var slot_i: int = cursor % cap
+		cursor = (cursor + 1) % cap
+		var was_alive: bool = alive_arr[slot_i] == 1
+		var ang: float = _randf01() * TAU
+		var rad: float = safe_spread * sqrt(_randf01())
+		var lf: float = lerpf(life_range.x, life_range.y, _randf01())
+		var sc: float = scale_base * lerpf(0.75, 1.38, _randf01())
+		var out_v := Vector3(cos(ang) * lerpf(0.5, 2.2, _randf01()), rise_speed * lerpf(0.75, 1.35, _randf01()), sin(ang) * lerpf(0.5, 2.2, _randf01()))
+		var start_col: Color = smoke_color.lerp(ember_tint, lerpf(0.18, 0.52, _randf01()))
+
+		alive_arr[slot_i] = 1
+		mode_arr[slot_i] = MM_MODE_SMOKE_PLUME
+		pos_arr[slot_i] = safe_orig + Vector3(cos(ang) * rad, _randf01() * 0.28, sin(ang) * rad)
+		vel_arr[slot_i] = out_v
+		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
+		ang_arr[slot_i] = Vector3(_randf_signed() * 2.2, _randf_signed() * 2.2, _randf_signed() * 2.2)
+		anchor_arr[slot_i] = safe_orig
+		age_arr[slot_i] = 0.0
+		life_arr[slot_i] = maxf(0.15, lf)
+		scale_arr[slot_i] = maxf(0.05, sc)
+		grav_arr[slot_i] = 0.85
+		floor_arr[slot_i] = safe_orig.y - 2.0
+		orbit_r_arr[slot_i] = 0.0
+		orbit_a_arr[slot_i] = ang
+		orbit_w_arr[slot_i] = 0.0
+		col_arr[slot_i] = start_col
+		end_col_arr[slot_i] = smoke_color
+		if not was_alive:
+			_active_shard_count += 1
+		spawned += 1
+
+	bank["alive"] = alive_arr
+	bank["mode"] = mode_arr
+	bank["pos"] = pos_arr
+	bank["vel"] = vel_arr
+	bank["rot"] = rot_arr
+	bank["ang_vel"] = ang_arr
+	bank["anchor"] = anchor_arr
+	bank["age"] = age_arr
+	bank["life"] = life_arr
+	bank["scale"] = scale_arr
+	bank["gravity"] = grav_arr
+	bank["floor_y"] = floor_arr
+	bank["orbit_radius"] = orbit_r_arr
+	bank["orbit_angle"] = orbit_a_arr
+	bank["orbit_speed"] = orbit_w_arr
+	bank["color"] = col_arr
+	bank["end_color"] = end_col_arr
+	bank["cursor"] = cursor
+	var mmi: MultiMeshInstance3D = bank["node"] as MultiMeshInstance3D
+	if mmi != null and is_instance_valid(mmi):
+		mmi.visible = true
+	_mm_banks[3] = bank
+	return spawned
+
+
+## Stage 4 / Heal Mandala helper: gently ascending residual micro-voxel petals / sparkles.
+func spawn_rising_motes(
+	origin: Vector3,
+	count: int = 10,
+	spread_r: float = 0.95,
+	color: Color = Color(0.86, 1.0, 0.68, 1.0),
+	life_range: Vector2 = Vector2(0.65, 1.35),
+	scale_base: float = 0.09,
+	rise_speed: float = 1.15
+) -> int:
+	if not _initialized:
+		initialize()
+	if _mm_banks.size() <= 3:
+		return 0
+	var bank: Dictionary = _mm_banks[3]
+	var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+	var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
+	var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
+	var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
+	var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
+	var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+	var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
+	var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
+	var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
+	var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
+	var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
+	var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+	var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+	var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+	var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
+	var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+	var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
+	var cursor: int = int(bank["cursor"])
+	var cap: int = alive_arr.size()
+	var n: int = clampi(count, 1, 24)
+	var safe_orig: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var spawned: int = 0
+
+	for _i: int in range(n):
+		var slot_i: int = cursor % cap
+		cursor = (cursor + 1) % cap
+		var was_alive: bool = alive_arr[slot_i] == 1
+		var ang: float = _randf01() * TAU
+		var rad: float = clampf(spread_r, 0.15, 4.5) * sqrt(_randf01())
+		var lf: float = lerpf(life_range.x, life_range.y, _randf01())
+
+		alive_arr[slot_i] = 1
+		mode_arr[slot_i] = MM_MODE_RISING_PETAL
+		pos_arr[slot_i] = safe_orig + Vector3(cos(ang) * rad, _randf01() * 0.25, sin(ang) * rad)
+		vel_arr[slot_i] = Vector3(0.0, rise_speed * lerpf(0.7, 1.35, _randf01()), 0.0)
+		rot_arr[slot_i] = Vector3(_randf01() * TAU, _randf01() * TAU, _randf01() * TAU)
+		ang_arr[slot_i] = Vector3(_randf_signed() * 3.2, _randf_signed() * 3.8, _randf_signed() * 3.2)
+		anchor_arr[slot_i] = safe_orig
+		age_arr[slot_i] = 0.0
+		life_arr[slot_i] = maxf(0.20, lf)
+		scale_arr[slot_i] = scale_base * lerpf(0.7, 1.3, _randf01())
+		grav_arr[slot_i] = 0.0
+		floor_arr[slot_i] = safe_orig.y - 2.0
+		orbit_r_arr[slot_i] = lerpf(0.12, 0.36, _randf01())
+		orbit_a_arr[slot_i] = ang
+		orbit_w_arr[slot_i] = lerpf(2.2, 4.6, _randf01())
+		col_arr[slot_i] = color
+		end_col_arr[slot_i] = Color(color.r, color.g, color.b, 0.0)
+		if not was_alive:
+			_active_shard_count += 1
+		spawned += 1
+
+	bank["alive"] = alive_arr
+	bank["mode"] = mode_arr
+	bank["pos"] = pos_arr
+	bank["vel"] = vel_arr
+	bank["rot"] = rot_arr
+	bank["ang_vel"] = ang_arr
+	bank["anchor"] = anchor_arr
+	bank["age"] = age_arr
+	bank["life"] = life_arr
+	bank["scale"] = scale_arr
+	bank["gravity"] = grav_arr
+	bank["floor_y"] = floor_arr
+	bank["orbit_radius"] = orbit_r_arr
+	bank["orbit_angle"] = orbit_a_arr
+	bank["orbit_speed"] = orbit_w_arr
+	bank["color"] = col_arr
+	bank["end_color"] = end_col_arr
+	bank["cursor"] = cursor
+	var mmi: MultiMeshInstance3D = bank["node"] as MultiMeshInstance3D
+	if mmi != null and is_instance_valid(mmi):
+		mmi.visible = true
+	_mm_banks[3] = bank
+	return spawned
+
+
+## High-level 4-phase spell choreography scheduler (zero-GC pre-allocated queue).
+## Automatically sequences:
+## - Phase 1 (t = 0.0): Multi-tier counter-rotating magic circle + mana spiral + cast light pulse
+## - Phase 2 (t = charge_s): Delivery projectile / beam / lightning chain / hydro wave / mandala
+## - Phase 3 (t = impact_s): Impact detonation + shockwave ring + transient OmniLight3D + debris/sparks
+## - Phase 4 (t = impact_s + 0.05): Lingering aftermath decal + residual rising embers/smoke/sparkles
+func spawn_spell_choreography(
+	school_token: String,
+	origin: Vector3,
+	target: Vector3,
+	style_meta: Dictionary = {}
+) -> Dictionary:
+	if not _initialized:
+		initialize()
+	var norm_school: String = str(SCHOOL_ALIASES.get(school_token.strip_edges().to_lower(), ""))
+	if norm_school.is_empty():
+		return {"ok": false, "reason": "unknown_school", "school": school_token}
+
+	var safe_orig: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var safe_tgt: Vector3 = target if target.is_finite() else (safe_orig + Vector3(0.0, 0.0, -6.0))
+	var delta_v: Vector3 = safe_tgt - safe_orig
+	var dist_m: float = delta_v.length()
+	var fwd: Vector3 = (delta_v / dist_m) if dist_m > 1e-4 else Vector3(0.0, 0.0, -1.0)
+	var scale_mult: float = clampf(float(style_meta.get("scale", 1.0)), 0.25, 4.0)
+	var radius_m: float = clampf(float(style_meta.get("radius", 1.4)), 0.4, 6.0)
+
+	var charge_s: float = clampf(float(style_meta.get("charge_s", 0.16)), 0.04, 1.2)
+	var speed_mps: float = maxf(float(style_meta.get("travel_speed", 20.0)), 6.0)
+	var travel_s: float = clampf(dist_m / speed_mps, 0.10, 0.45)
+	if norm_school in ["lightning", "arcane", "holy", "nature", "heal", "barrier"]:
+		travel_s = clampf(float(style_meta.get("travel_s", 0.12)), 0.05, 0.35)
+	var impact_s: float = charge_s + travel_s
+	var aftermath_s: float = impact_s + 0.05
+
+	var phase1_kind: String = "spell_sigil"
+	var delivery_kind: String = "spell_orb"
+	var detonation_kind: String = "spell_nova"
+	match norm_school:
+		"fire":
+			delivery_kind = "spell_orb"
+			detonation_kind = "spell_nova"
+		"frost":
+			delivery_kind = "spell_orb_faceted"
+			detonation_kind = "spell_nova"
+		"lightning":
+			delivery_kind = "spell_lightning_chain"
+			detonation_kind = "spell_lightning_chain"
+		"water":
+			delivery_kind = "spell_orb"
+			detonation_kind = "spell_nova"
+		"arcane":
+			delivery_kind = "spell_beam"
+			detonation_kind = "spell_nova"
+		"earth":
+			delivery_kind = "spell_pillar"
+			detonation_kind = "overhead_slam"
+		"nature", "heal":
+			phase1_kind = "spell_heal_mandala"
+			delivery_kind = "spell_zone"
+			detonation_kind = "spell_heal_mandala"
+		"shadow":
+			delivery_kind = "spell_orb"
+			detonation_kind = "spell_nova"
+		"holy":
+			delivery_kind = "spell_pillar"
+			detonation_kind = "spell_nova"
+		"barrier":
+			phase1_kind = "spell_sigil"
+			delivery_kind = "spell_barrier"
+			detonation_kind = "spell_barrier"
+
+	# Phase 1 spawns immediately at t = 0.0
+	var p1_meta: Dictionary = {
+		"element": norm_school,
+		"radius": radius_m,
+		"scale": scale_mult,
+		"duration_s": maxf(charge_s + 0.42, 0.55),
+	}
+	var p1_res: Dictionary = _spawn_single_actor(phase1_kind, safe_orig, fwd, p1_meta)
+
+	_choreo_seq += 1
+	var delivery_pos: Vector3 = safe_tgt if delivery_kind in ["spell_pillar", "spell_zone", "spell_barrier"] else safe_orig
+	var queued: int = 1
+	if _enqueue_choreo_stage(_choreo_seq, 2, norm_school, delivery_kind, delivery_pos, safe_tgt, fwd, radius_m, scale_mult, charge_s, travel_s):
+		queued += 1
+	if _enqueue_choreo_stage(_choreo_seq, 3, norm_school, detonation_kind, safe_tgt, safe_tgt, fwd, radius_m * 1.45, scale_mult, impact_s, 0.0):
+		queued += 1
+	if _enqueue_choreo_stage(_choreo_seq, 4, norm_school, "spell_aftermath", safe_tgt, safe_tgt, fwd, radius_m * 1.35, scale_mult, aftermath_s, 0.0):
+		queued += 1
+
+	return {
+		"ok": bool(p1_res.get("ok", false)),
+		"choreography_id": _choreo_seq,
+		"school": norm_school,
+		"phases_scheduled": queued,
+		"phase1_actor": phase1_kind,
+		"delivery_actor": delivery_kind,
+		"detonation_actor": detonation_kind,
+		"aftermath_actor": "spell_aftermath",
+		"phase1_slot_id": int(p1_res.get("slot_id", -1)),
+		"charge_s": charge_s,
+		"impact_s": impact_s,
+		"aftermath_s": aftermath_s,
+	}
+
+
+func spawn_flash_light(
+	world_pos: Vector3,
+	color: Color,
+	energy: float = 3.2,
+	radius: float = 6.5,
+	duration_s: float = 0.18,
+	flicker_hz: float = 0.0
+) -> void:
 	if not _initialized:
 		initialize()
 	if _flash_lights.is_empty():
@@ -381,6 +838,7 @@ func spawn_flash_light(world_pos: Vector3, color: Color, energy: float = 3.2, ra
 	slot["elapsed"] = 0.0
 	slot["duration"] = maxf(0.05, duration_s)
 	slot["peak_energy"] = energy
+	slot["flicker_hz"] = maxf(0.0, flicker_hz)
 	_flash_lights[chosen] = slot
 	if not was_active:
 		_active_light_count += 1
@@ -451,6 +909,8 @@ func step(delta: float) -> void:
 	if dt <= 0.0:
 		return
 
+	if _active_choreo_count > 0:
+		_step_choreography_queue(dt)
 	if _active_count > 0:
 		_step_actor_slots(dt)
 	if _active_shard_count > 0:
@@ -462,7 +922,7 @@ func step(delta: float) -> void:
 
 
 func has_active_actors() -> bool:
-	return _active_count > 0 or _active_shard_count > 0 or _active_light_count > 0 or _active_flash_count > 0
+	return _active_count > 0 or _active_shard_count > 0 or _active_light_count > 0 or _active_flash_count > 0 or _active_choreo_count > 0
 
 
 func get_active_actor_count() -> int:
@@ -508,17 +968,23 @@ func get_actor_stats() -> Dictionary:
 		if bool(slot.get("active", false)):
 			var k: String = str(slot.get("actor_kind", ""))
 			active_by_kind[k] = int(active_by_kind.get(k, 0)) + 1
+	var bank_names: Array[String] = []
+	for b: Dictionary in _mm_banks:
+		bank_names.append(str(b.get("name", "")))
 	return {
 		"initialized": _initialized,
 		"pool_capacity": _slots.size(),
+		"flash_light_capacity": _flash_lights.size(),
 		"active_actors": _active_count,
 		"active_shards": _active_shard_count,
 		"active_lights": _active_light_count,
 		"active_hit_flashes": _active_flash_count,
+		"active_choreographies": _active_choreo_count,
 		"active_by_kind": active_by_kind,
 		"supported_kinds": ACTOR_KINDS,
 		"mesh_template_count": _mesh_templates.size(),
 		"multimesh_banks": _mm_banks.size(),
+		"bank_names": bank_names,
 		"active_rid_holders": get_active_rid_holder_count(),
 	}
 
@@ -526,6 +992,9 @@ func get_actor_stats() -> Dictionary:
 func shutdown() -> Dictionary:
 	if _is_shut_down and _slots.is_empty() and _mm_banks.is_empty() and _flash_lights.is_empty() and _mesh_templates.is_empty() and _hit_flash_material == null:
 		return {"active_rid_holders": 0, "active_actors": 0, "pool_capacity": 0}
+
+	_choreo_queue.clear()
+	_active_choreo_count = 0
 
 	for hs: Dictionary in _hit_flash_slots:
 		_restore_hit_flash_slot(hs)
@@ -672,7 +1141,11 @@ func _step_actor_slots(dt: float) -> void:
 		var mc: MeshInstance3D = slot["node_core"] as MeshInstance3D
 		if mc != null and is_instance_valid(mc) and bool(slot["has_core"]):
 			var core_sc: Vector3 = (slot["core_scale_from"] as Vector3).lerp(slot["core_scale_to"] as Vector3, ease_t)
-			var core_xf := Transform3D(basis_now.scaled_local(core_sc), pos_now + (slot["core_offset"] as Vector3))
+			var core_spin: float = float(slot.get("core_spin_rps", 0.0))
+			var core_basis: Basis = basis_now
+			if absf(core_spin) > 1e-4:
+				core_basis = base_basis * Basis(Vector3.UP, elapsed * core_spin * TAU)
+			var core_xf := Transform3D(core_basis.scaled_local(core_sc), pos_now + (slot["core_offset"] as Vector3))
 			if mc.is_inside_tree():
 				mc.global_transform = core_xf
 			else:
@@ -733,16 +1206,22 @@ func _step_multimesh_banks(dt: float) -> void:
 		if mm == null or mmi == null or not is_instance_valid(mmi):
 			continue
 		var alive_arr: PackedByteArray = bank["alive"] as PackedByteArray
+		var mode_arr: PackedByteArray = bank["mode"] as PackedByteArray
 		var pos_arr: PackedVector3Array = bank["pos"] as PackedVector3Array
 		var vel_arr: PackedVector3Array = bank["vel"] as PackedVector3Array
 		var rot_arr: PackedVector3Array = bank["rot"] as PackedVector3Array
 		var ang_arr: PackedVector3Array = bank["ang_vel"] as PackedVector3Array
+		var anchor_arr: PackedVector3Array = bank["anchor"] as PackedVector3Array
 		var age_arr: PackedFloat32Array = bank["age"] as PackedFloat32Array
 		var life_arr: PackedFloat32Array = bank["life"] as PackedFloat32Array
 		var scale_arr: PackedFloat32Array = bank["scale"] as PackedFloat32Array
 		var grav_arr: PackedFloat32Array = bank["gravity"] as PackedFloat32Array
 		var floor_arr: PackedFloat32Array = bank["floor_y"] as PackedFloat32Array
+		var orbit_r_arr: PackedFloat32Array = bank["orbit_radius"] as PackedFloat32Array
+		var orbit_a_arr: PackedFloat32Array = bank["orbit_angle"] as PackedFloat32Array
+		var orbit_w_arr: PackedFloat32Array = bank["orbit_speed"] as PackedFloat32Array
 		var col_arr: PackedColorArray = bank["color"] as PackedColorArray
+		var end_col_arr: PackedColorArray = bank["end_color"] as PackedColorArray
 		var is_spark: bool = (bi == 2)
 		var max_active_idx: int = -1
 		var bank_live: int = 0
@@ -751,7 +1230,8 @@ func _step_multimesh_banks(dt: float) -> void:
 			if alive_arr[i] == 0:
 				continue
 			var next_age: float = age_arr[i] + dt
-			if next_age >= life_arr[i]:
+			var lf: float = maxf(life_arr[i], 0.01)
+			if next_age >= lf:
 				alive_arr[i] = 0
 				mm.set_instance_transform(i, hidden_xf)
 				continue
@@ -759,20 +1239,59 @@ func _step_multimesh_banks(dt: float) -> void:
 			bank_live += 1
 			max_active_idx = i
 			age_arr[i] = next_age
+			var t: float = clampf(next_age / lf, 0.0, 1.0)
+			var inst_mode: int = int(mode_arr[i])
+			var pos: Vector3 = pos_arr[i]
 			var vel: Vector3 = vel_arr[i]
-			vel.y += grav_arr[i] * dt
-			var pos: Vector3 = pos_arr[i] + vel * dt
-			var fy: float = floor_arr[i]
-			if pos.y < fy:
-				pos.y = fy
-				vel.y = absf(vel.y) * 0.42
-				vel.x *= 0.72
-				vel.z *= 0.72
-			pos_arr[i] = pos
-			vel_arr[i] = vel
-
-			var t: float = clampf(next_age / maxf(life_arr[i], 0.01), 0.0, 1.0)
 			var s_now: float = scale_arr[i] * (1.0 - t * 0.78)
+			var c: Color = col_arr[i]
+
+			if inst_mode == MM_MODE_SMOKE_PLUME:
+				# Teardown rising billowing smoke: drag horizontal speed, buoyant rise, expand, cool ember->charcoal
+				var drag: float = maxf(0.15, 1.0 - dt * 2.4)
+				vel.x *= drag
+				vel.z *= drag
+				vel.y += grav_arr[i] * dt
+				pos += vel * dt
+				pos_arr[i] = pos
+				vel_arr[i] = vel
+				s_now = scale_arr[i] * (0.72 + t * 1.05) * (1.0 - smoothstep(0.74, 1.0, t))
+				c = col_arr[i].lerp(end_col_arr[i], smoothstep(0.12, 0.65, t))
+				c.a = clampf((1.0 - smoothstep(0.62, 1.0, t)) * col_arr[i].a, 0.0, 1.0)
+			elif inst_mode == MM_MODE_MANA_SPIRAL:
+				# Stage 1 chant: inward-spiraling micro-voxel mana motes
+				var ang_now: float = orbit_a_arr[i] + orbit_w_arr[i] * dt
+				orbit_a_arr[i] = ang_now
+				var r_now: float = lerpf(orbit_r_arr[i], 0.14, pow(t, 0.85))
+				var anc: Vector3 = anchor_arr[i]
+				pos = Vector3(anc.x + cos(ang_now) * r_now, pos.y + vel.y * dt, anc.z + sin(ang_now) * r_now)
+				pos_arr[i] = pos
+				s_now = scale_arr[i] * sin(clampf(t, 0.05, 0.98) * PI) * 1.15
+				c = col_arr[i].lerp(end_col_arr[i], t)
+				c.a = clampf(1.0 - t * t, 0.0, 1.0)
+			elif inst_mode == MM_MODE_RISING_PETAL:
+				# Gently rising residual embers / healing petals / sparkles with lateral sway
+				var ang_sway: float = orbit_a_arr[i] + orbit_w_arr[i] * dt
+				orbit_a_arr[i] = ang_sway
+				var sway: float = orbit_r_arr[i] * dt * 1.8
+				pos += Vector3(cos(ang_sway) * sway, vel.y * dt, sin(ang_sway) * sway)
+				pos_arr[i] = pos
+				s_now = scale_arr[i] * (0.85 + 0.35 * sin(t * PI)) * (1.0 - smoothstep(0.75, 1.0, t))
+				c = col_arr[i]
+				c.a = clampf(1.0 - smoothstep(0.55, 1.0, t), 0.0, 1.0)
+			else:
+				vel.y += grav_arr[i] * dt
+				pos += vel * dt
+				var fy: float = floor_arr[i]
+				if pos.y < fy:
+					pos.y = fy
+					vel.y = absf(vel.y) * 0.42
+					vel.x *= 0.72
+					vel.z *= 0.72
+				pos_arr[i] = pos
+				vel_arr[i] = vel
+				c.a = clampf(1.0 - t * t, 0.0, 1.0)
+
 			var b: Basis = Basis.IDENTITY
 			if is_spark and vel.length_squared() > 0.04:
 				var stretch: float = clampf(1.0 + vel.length() * 0.28, 1.0, 4.2)
@@ -783,8 +1302,6 @@ func _step_multimesh_banks(dt: float) -> void:
 				b = Basis.from_euler(r).scaled_local(Vector3(s_now, s_now, s_now))
 
 			mm.set_instance_transform(i, Transform3D(b, pos))
-			var c: Color = col_arr[i]
-			c.a = clampf(1.0 - t * t, 0.0, 1.0)
 			mm.set_instance_color(i, c)
 
 		mm.visible_instance_count = max_active_idx + 1 if max_active_idx >= 0 else 0
@@ -794,6 +1311,7 @@ func _step_multimesh_banks(dt: float) -> void:
 		bank["vel"] = vel_arr
 		bank["rot"] = rot_arr
 		bank["age"] = age_arr
+		bank["orbit_angle"] = orbit_a_arr
 		_mm_banks[bi] = bank
 		total_live += bank_live
 
@@ -817,11 +1335,52 @@ func _step_flash_lights(dt: float) -> void:
 			_flash_lights[i] = fl
 			continue
 		var rem: float = clampf(1.0 - elapsed / dur, 0.0, 1.0)
-		light.light_energy = float(fl["peak_energy"]) * rem * rem
+		var flick_hz: float = float(fl.get("flicker_hz", 0.0))
+		var flick_mult: float = 1.0
+		if flick_hz > 0.0:
+			flick_mult = 0.68 + 0.32 * absf(sin(elapsed * flick_hz * TAU))
+		light.light_energy = float(fl["peak_energy"]) * rem * rem * flick_mult
 		fl["elapsed"] = elapsed
 		_flash_lights[i] = fl
 		live += 1
 	_active_light_count = live
+
+
+func _step_choreography_queue(dt: float) -> void:
+	var live: int = 0
+	for i: int in range(_choreo_queue.size()):
+		var item: Dictionary = _choreo_queue[i]
+		if not bool(item["active"]):
+			continue
+		var rem: float = float(item["delay_s"]) - dt
+		item["delay_s"] = rem
+		if rem > 0.0:
+			_choreo_queue[i] = item
+			live += 1
+			continue
+		item["active"] = false
+		_choreo_queue[i] = item
+
+		var stage_num: int = int(item["stage"])
+		var school: String = str(item["school"])
+		var actor_kind: String = str(item["actor_kind"])
+		var pos: Vector3 = item["pos"] as Vector3
+		var tgt: Vector3 = item["target"] as Vector3
+		var fwd: Vector3 = item["forward"] as Vector3
+		var rad: float = float(item["radius"])
+		var sc: float = float(item["scale"])
+		var travel_s: float = float(item["travel_s"])
+		var meta: Dictionary = {
+			"element": school,
+			"radius": rad,
+			"scale": sc,
+		}
+		if stage_num == 2 and actor_kind in ["spell_orb", "spell_orb_faceted", "spell_beam", "spell_lightning_chain"]:
+			meta["target_pos"] = tgt
+			if travel_s > 0.01 and actor_kind in ["spell_orb", "spell_orb_faceted"]:
+				meta["travel_speed"] = maxf(pos.distance_to(tgt) / travel_s, 6.0)
+		_spawn_single_actor(actor_kind, pos, fwd, meta)
+	_active_choreo_count = live
 
 
 func _step_hit_flashes(dt: float) -> void:
@@ -962,6 +1521,7 @@ func _allocate_slot_pool(cap: int) -> void:
 			"core_offset": Vector3.ZERO,
 			"core_scale_from": Vector3.ONE,
 			"core_scale_to": Vector3.ONE,
+			"core_spin_rps": 0.0,
 			"has_sub": false,
 			"sub_pos": Vector3.ZERO,
 			"sub_drift": Vector3.ZERO,
@@ -985,6 +1545,7 @@ func _allocate_multimesh_banks() -> void:
 		["chamfered_debris", _build_chamfered_debris_mesh()],
 		["faceted_shard", _build_cross_crystal_mesh(0.14)],
 		["diamond_spark", _build_diamond_spark_mesh()],
+		["voxel_smoke_mote", _build_voxel_smoke_mote_mesh()],
 	]
 	var hidden_xf := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -9999.0, 0.0))
 	for bd: Array in bank_defs:
@@ -1017,6 +1578,8 @@ func _allocate_multimesh_banks() -> void:
 
 		var alive := PackedByteArray()
 		alive.resize(MULTIMESH_BANK_CAPACITY)
+		var mode_a := PackedByteArray()
+		mode_a.resize(MULTIMESH_BANK_CAPACITY)
 		var pos := PackedVector3Array()
 		pos.resize(MULTIMESH_BANK_CAPACITY)
 		var vel := PackedVector3Array()
@@ -1025,6 +1588,8 @@ func _allocate_multimesh_banks() -> void:
 		rot.resize(MULTIMESH_BANK_CAPACITY)
 		var ang_vel := PackedVector3Array()
 		ang_vel.resize(MULTIMESH_BANK_CAPACITY)
+		var anchor := PackedVector3Array()
+		anchor.resize(MULTIMESH_BANK_CAPACITY)
 		var age := PackedFloat32Array()
 		age.resize(MULTIMESH_BANK_CAPACITY)
 		var life := PackedFloat32Array()
@@ -1035,8 +1600,16 @@ func _allocate_multimesh_banks() -> void:
 		grav.resize(MULTIMESH_BANK_CAPACITY)
 		var fy := PackedFloat32Array()
 		fy.resize(MULTIMESH_BANK_CAPACITY)
+		var orbit_r := PackedFloat32Array()
+		orbit_r.resize(MULTIMESH_BANK_CAPACITY)
+		var orbit_a := PackedFloat32Array()
+		orbit_a.resize(MULTIMESH_BANK_CAPACITY)
+		var orbit_w := PackedFloat32Array()
+		orbit_w.resize(MULTIMESH_BANK_CAPACITY)
 		var col := PackedColorArray()
 		col.resize(MULTIMESH_BANK_CAPACITY)
+		var end_col := PackedColorArray()
+		end_col.resize(MULTIMESH_BANK_CAPACITY)
 
 		_mm_banks.append({
 			"name": bname,
@@ -1046,16 +1619,22 @@ func _allocate_multimesh_banks() -> void:
 			"material": mat,
 			"cursor": 0,
 			"alive": alive,
+			"mode": mode_a,
 			"pos": pos,
 			"vel": vel,
 			"rot": rot,
 			"ang_vel": ang_vel,
+			"anchor": anchor,
 			"age": age,
 			"life": life,
 			"scale": scale_a,
 			"gravity": grav,
 			"floor_y": fy,
+			"orbit_radius": orbit_r,
+			"orbit_angle": orbit_a,
+			"orbit_speed": orbit_w,
 			"color": col,
+			"end_color": end_col,
 		})
 
 
@@ -1076,6 +1655,7 @@ func _allocate_flash_lights() -> void:
 			"elapsed": 0.0,
 			"duration": 0.16,
 			"peak_energy": 0.0,
+			"flicker_hz": 0.0,
 		})
 
 
@@ -1092,6 +1672,72 @@ func _allocate_hit_flash_slots() -> void:
 			"duration": 0.09,
 			"color": Color.WHITE,
 		})
+
+
+func _allocate_choreography_queue() -> void:
+	_choreo_queue.clear()
+	for _i: int in range(CHOREOGRAPHY_QUEUE_CAPACITY):
+		_choreo_queue.append({
+			"active": false,
+			"choreo_id": 0,
+			"stage": 0,
+			"school": "",
+			"actor_kind": "",
+			"pos": Vector3.ZERO,
+			"target": Vector3.ZERO,
+			"forward": Vector3.FORWARD,
+			"radius": 1.0,
+			"scale": 1.0,
+			"delay_s": 0.0,
+			"travel_s": 0.0,
+		})
+	_active_choreo_count = 0
+
+
+func _enqueue_choreo_stage(
+	choreo_id: int,
+	stage: int,
+	school: String,
+	actor_kind: String,
+	pos: Vector3,
+	target: Vector3,
+	forward: Vector3,
+	radius: float,
+	scale_mult: float,
+	delay_s: float,
+	travel_s: float
+) -> bool:
+	var chosen: int = -1
+	var min_delay: float = 1e9
+	for i: int in range(_choreo_queue.size()):
+		var item: Dictionary = _choreo_queue[i]
+		if not bool(item["active"]):
+			chosen = i
+			break
+		var d: float = float(item["delay_s"])
+		if d < min_delay:
+			min_delay = d
+			chosen = i
+	if chosen < 0:
+		return false
+	var slot: Dictionary = _choreo_queue[chosen]
+	var was_active: bool = bool(slot["active"])
+	slot["active"] = true
+	slot["choreo_id"] = choreo_id
+	slot["stage"] = stage
+	slot["school"] = school
+	slot["actor_kind"] = actor_kind
+	slot["pos"] = pos
+	slot["target"] = target
+	slot["forward"] = forward
+	slot["radius"] = radius
+	slot["scale"] = scale_mult
+	slot["delay_s"] = maxf(0.001, delay_s)
+	slot["travel_s"] = travel_s
+	_choreo_queue[chosen] = slot
+	if not was_active:
+		_active_choreo_count += 1
+	return true
 
 
 func _acquire_slot_index() -> int:
@@ -1112,7 +1758,50 @@ func _acquire_slot_index() -> int:
 # Actor Spawn & 9-School Stylized Staging
 # ==============================================================================
 
-func _configure_slash_mat(smat: ShaderMaterial, pass_mode: int, use_mesh_verts: int, wake: Color, body: Color, edge: Color, energy: float, arc_rad: float, r_in: float, r_out: float, helix: float, crown: float, scroll: float) -> void:
+static func _sigil_kind_for_school(norm_school: String) -> int:
+	match norm_school:
+		"arcane":
+			return 0
+		"holy":
+			return 1
+		"barrier", "parry":
+			return 2
+		"frost":
+			return 3
+		"earth":
+			return 4
+		"fire":
+			return 5
+		"shadow":
+			return 6
+		"lightning":
+			return 7
+		"water":
+			return 8
+		"nature", "heal", "poison":
+			return 9
+		_:
+			return 0
+
+
+func _configure_slash_mat(
+	smat: ShaderMaterial,
+	pass_mode: int,
+	use_mesh_verts: int,
+	wake: Color,
+	body: Color,
+	edge: Color,
+	energy: float,
+	arc_rad: float,
+	r_in: float,
+	r_out: float,
+	helix: float,
+	crown: float,
+	scroll: float,
+	ink_color: Color = Color(0.05, 0.06, 0.12, 1.0),
+	slash_style: int = 0,
+	spark_density: float = 0.72
+) -> void:
 	smat.shader = _shader_slash if _shader_slash != null else _shader_legacy
 	smat.set_shader_parameter("u_pass_mode", pass_mode)
 	smat.set_shader_parameter("u_use_mesh_verts", use_mesh_verts)
@@ -1122,6 +1811,9 @@ func _configure_slash_mat(smat: ShaderMaterial, pass_mode: int, use_mesh_verts: 
 	smat.set_shader_parameter("u_wake_color", wake)
 	smat.set_shader_parameter("u_body_color", body)
 	smat.set_shader_parameter("u_edge_color", edge)
+	smat.set_shader_parameter("u_ink_color", ink_color)
+	smat.set_shader_parameter("u_slash_style", slash_style)
+	smat.set_shader_parameter("u_spark_density", spark_density)
 	smat.set_shader_parameter("u_emission_energy", energy)
 	smat.set_shader_parameter("u_arc_span", arc_rad)
 	smat.set_shader_parameter("u_inner_radius", r_in)
@@ -1131,7 +1823,19 @@ func _configure_slash_mat(smat: ShaderMaterial, pass_mode: int, use_mesh_verts: 
 	smat.set_shader_parameter("u_scroll_speed", scroll)
 
 
-func _configure_beam_mat(smat: ShaderMaterial, pass_mode: int, variant: int, wake: Color, body: Color, core: Color, energy: float, scroll: float, noise_sc: float = 10.0) -> void:
+func _configure_beam_mat(
+	smat: ShaderMaterial,
+	pass_mode: int,
+	variant: int,
+	wake: Color,
+	body: Color,
+	core: Color,
+	energy: float,
+	scroll: float,
+	noise_sc: float = 10.0,
+	branch_intensity: float = 0.0,
+	helix_twist: float = 0.0
+) -> void:
 	smat.shader = _shader_beam_bolt if _shader_beam_bolt != null else _shader_legacy
 	smat.set_shader_parameter("u_pass_mode", pass_mode)
 	smat.set_shader_parameter("u_style_variant", variant)
@@ -1144,9 +1848,23 @@ func _configure_beam_mat(smat: ShaderMaterial, pass_mode: int, variant: int, wak
 	smat.set_shader_parameter("u_emission_energy", energy)
 	smat.set_shader_parameter("u_scroll_speed", scroll)
 	smat.set_shader_parameter("u_noise_scale", noise_sc)
+	smat.set_shader_parameter("u_branch_intensity", branch_intensity)
+	smat.set_shader_parameter("u_helix_twist", helix_twist)
 
 
-func _configure_volume_mat(smat: ShaderMaterial, vol_kind: int, shadow_c: Color, mid_c: Color, rim_c: Color, energy: float, scroll: float = 3.8, noise_sc: float = 5.5) -> void:
+func _configure_volume_mat(
+	smat: ShaderMaterial,
+	vol_kind: int,
+	shadow_c: Color,
+	mid_c: Color,
+	rim_c: Color,
+	energy: float,
+	scroll: float = 3.8,
+	noise_sc: float = 5.5,
+	internal_glow_color: Color = Color(0.0, 0.0, 0.0, 0.0),
+	internal_glow_strength: float = 0.0,
+	hex_scale: float = 6.0
+) -> void:
 	smat.shader = _shader_volume_cel if _shader_volume_cel != null else _shader_legacy
 	smat.set_shader_parameter("u_volume_kind", vol_kind)
 	smat.set_shader_parameter("u_local_time", 0.0)
@@ -1158,9 +1876,23 @@ func _configure_volume_mat(smat: ShaderMaterial, vol_kind: int, shadow_c: Color,
 	smat.set_shader_parameter("u_emission_energy", energy)
 	smat.set_shader_parameter("u_scroll_speed", scroll)
 	smat.set_shader_parameter("u_noise_scale", noise_sc)
+	smat.set_shader_parameter("u_internal_glow_color", internal_glow_color)
+	smat.set_shader_parameter("u_internal_glow_strength", internal_glow_strength)
+	smat.set_shader_parameter("u_hex_scale", hex_scale)
 
 
-func _configure_sigil_mat(smat: ShaderMaterial, pass_mode: int, sigil_kind: int, wake: Color, core: Color, energy: float, spin: float = 2.0) -> void:
+func _configure_sigil_mat(
+	smat: ShaderMaterial,
+	pass_mode: int,
+	sigil_kind: int,
+	wake: Color,
+	core: Color,
+	energy: float,
+	spin: float = 2.0,
+	accent_color: Color = Color(1.0, 0.92, 0.65, 1.0),
+	tier_index: float = 0.0,
+	ring_density: float = 1.0
+) -> void:
 	smat.shader = _shader_sigil if _shader_sigil != null else _shader_legacy
 	smat.set_shader_parameter("u_pass_mode", pass_mode)
 	smat.set_shader_parameter("u_sigil_kind", sigil_kind)
@@ -1169,6 +1901,9 @@ func _configure_sigil_mat(smat: ShaderMaterial, pass_mode: int, sigil_kind: int,
 	smat.set_shader_parameter("u_fade_alpha", 1.0)
 	smat.set_shader_parameter("u_wake_color", wake)
 	smat.set_shader_parameter("u_core_color", core)
+	smat.set_shader_parameter("u_accent_color", accent_color)
+	smat.set_shader_parameter("u_tier_index", tier_index)
+	smat.set_shader_parameter("u_ring_density", ring_density)
 	smat.set_shader_parameter("u_emission_energy", energy)
 	smat.set_shader_parameter("u_spin_speed", spin)
 
@@ -1191,7 +1926,13 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	var target_delta: Vector3 = target_pos - safe_pos
 	safe_fwd = target_delta.normalized() if (has_target and target_delta.length_squared() > 1e-5) else safe_fwd.normalized()
 
-	var default_school: String = "parry" if kind == "parry_dome" else ("martial" if kind in ["slash_arc", "heavy_cleave", "overhead_slam", "thrust_lance", "dual_flurry_x", "shield_bash", "bow_trail", "bolt_streak", "hitspark_star"] else "arcane")
+	var default_school: String = "parry" if kind == "parry_dome" else (
+		"barrier" if kind == "spell_barrier" else (
+			"heal" if kind == "spell_heal_mandala" else (
+				"martial" if kind in ["slash_arc", "heavy_cleave", "overhead_slam", "thrust_lance", "dual_flurry_x", "shield_bash", "bow_trail", "bolt_streak", "hitspark_star"] else "arcane"
+			)
+		)
+	)
 	var school_token: String = str(style_meta.get("element", style_meta.get("school", default_school)))
 	var palette: Dictionary = resolve_school_palette(school_token)
 	var norm_school: String = str(SCHOOL_ALIASES.get(school_token.strip_edges().to_lower(), default_school))
@@ -1199,6 +1940,7 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	var shadow_col: Color = palette["shadow"] as Color
 	var outer_col: Color = style_meta.get("outer_color", palette["outer"]) as Color
 	var core_col: Color = style_meta.get("core_color", palette["core"]) as Color
+	var accent_col: Color = style_meta.get("accent_color", palette.get("accent", core_col)) as Color
 	var emission_energy: float = float(style_meta.get("emission_energy", palette["emission"]))
 	var scale_mult: float = clampf(float(style_meta.get("scale", 1.0)), 0.15, 8.0)
 	var radius: float = maxf(0.15, float(style_meta.get("radius", 1.0))) * scale_mult
@@ -1227,6 +1969,7 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	var core_offset := Vector3.ZERO
 	var core_scale_from := Vector3.ONE
 	var core_scale_to := Vector3.ONE
+	var core_spin_rps: float = 0.0
 	var has_sub: bool = false
 	var sub_pos: Vector3 = safe_pos
 	var sub_drift := Vector3.ZERO
@@ -1243,7 +1986,7 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	var sub2_spin_rps: float = 0.0
 
 	var base_basis: Basis = Basis.IDENTITY
-	if kind in ["spell_sigil", "spell_pillar", "spell_zone", "spell_nova"]:
+	if kind in ["spell_sigil", "spell_pillar", "spell_zone", "spell_nova", "spell_barrier", "spell_aftermath", "spell_heal_mandala"]:
 		var flat_fwd := Vector3(safe_fwd.x, 0.0, safe_fwd.z)
 		if flat_fwd.length_squared() > 1e-6:
 			base_basis = _basis_looking_along(flat_fwd.normalized())
@@ -1258,8 +2001,12 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 		base_basis = base_basis * Basis(Vector3.FORWARD, deg_to_rad(roll_deg))
 
 	var emit_flash_light: bool = false
-	var flash_energy: float = 3.0
-	var flash_radius: float = 5.5
+	var flash_energy: float = 3.2
+	var flash_radius: float = 5.8
+	var flash_pos: Vector3 = safe_pos
+	var flash_flicker_hz: float = 0.0
+	var school_sigil_kind: int = _sigil_kind_for_school(norm_school)
+	var ink_col: Color = Color(0.05, 0.06, 0.12, 1.0)
 
 	match kind:
 		"slash_arc":
@@ -1270,8 +2017,8 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				base_basis = _basis_looking_along(safe_fwd) * Basis(Vector3.FORWARD, deg_to_rad(roll_deg))
 			var arc_rad: float = deg_to_rad(float(style_meta.get("arc_deg", 142.0)))
 			mesh_key = "slash_unit_strip"
-			_configure_slash_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy, arc_rad, 0.48 * c_scale, 1.28 * c_scale, -0.18 if combo_step != 2 else 0.18, 0.06, scroll_speed)
-			_configure_slash_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.4, arc_rad, 0.48 * c_scale, 1.28 * c_scale, -0.18 if combo_step != 2 else 0.18, 0.06, scroll_speed)
+			_configure_slash_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy, arc_rad, 0.48 * c_scale, 1.28 * c_scale, -0.18 if combo_step != 2 else 0.18, 0.06, scroll_speed, ink_col, 0, 0.78)
+			_configure_slash_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.45, arc_rad, 0.48 * c_scale, 1.28 * c_scale, -0.18 if combo_step != 2 else 0.18, 0.06, scroll_speed, ink_col, 0, 0.78)
 			mc.mesh = _mesh_templates["slash_unit_strip"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(radius, radius, radius)
@@ -1284,26 +2031,32 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			duration = 0.34
 			if not style_meta.has("outer_color") and norm_school == "martial":
 				outer_col = Color(0.98, 0.56, 0.12, 0.96)
+			var molten_ink := Color(0.10, 0.03, 0.02, 1.0)
 			var arc_h: float = deg_to_rad(float(style_meta.get("arc_deg", 160.0)))
 			mesh_key = "slash_unit_strip"
-			_configure_slash_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy * 1.15, arc_h, 0.44, 1.58, -0.22, 0.08, scroll_speed * 1.1)
-			_configure_slash_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.55, arc_h, 0.44, 1.58, -0.22, 0.08, scroll_speed * 1.1)
+			_configure_slash_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy * 1.18, arc_h, 0.44, 1.58, -0.22, 0.08, scroll_speed * 1.1, molten_ink, 1, 1.15)
+			_configure_slash_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.6, arc_h, 0.44, 1.58, -0.22, 0.08, scroll_speed * 1.1, molten_ink, 1, 1.15)
 			mc.mesh = _mesh_templates["slash_unit_strip"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(radius, radius, radius)
-			scale_to = Vector3(radius * 1.12, radius * 1.06, radius * 1.12)
+			scale_to = Vector3(radius * 1.14, radius * 1.06, radius * 1.14)
 			core_scale_from = scale_from
 			core_scale_to = scale_to
+			var dust_origin: Vector3 = safe_pos + safe_fwd * (0.95 * radius)
+			spawn_smoke_plume(dust_origin, 6, 0.48 * radius, Color(0.46, 0.38, 0.28, 0.78), outer_col, 1.6, Vector2(0.35, 0.72), 0.20 * scale_mult)
+			spawn_shards("chamfered_debris", dust_origin, 5, safe_fwd + Vector3.UP * 0.5, Color(0.48, 0.40, 0.30, 1.0), Vector2(2.4, 5.4), Vector2(0.28, 0.54), 0.12, -13.5)
 			spawn_shards("diamond_spark", safe_pos + safe_fwd * 1.1, 10, safe_fwd, outer_col.lerp(core_col, 0.5), Vector2(3.4, 7.6), Vector2(0.18, 0.36), 0.12, -10.0)
 			emit_flash_light = true
+			flash_energy = 3.8
 
 		"overhead_slam":
 			duration = 0.44
 			if not style_meta.has("outer_color") and norm_school == "martial":
 				outer_col = Color(1.0, 0.54, 0.12, 0.96)
+			var crush_ink := Color(0.09, 0.04, 0.02, 1.0)
 			mesh_key = "overhead_slam_arc"
-			_configure_slash_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.1, 2.4, 0.45, 1.55, 0.0, 0.0, scroll_speed)
-			_configure_slash_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.5, 2.4, 0.45, 1.55, 0.0, 0.0, scroll_speed)
+			_configure_slash_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.12, 2.4, 0.45, 1.55, 0.0, 0.0, scroll_speed, crush_ink, 2, 1.25)
+			_configure_slash_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.55, 2.4, 0.45, 1.55, 0.0, 0.0, scroll_speed, crush_ink, 2, 1.25)
 			mc.mesh = _mesh_templates["overhead_slam_arc"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(radius * 0.90, radius * 0.95, radius * 0.90)
@@ -1312,82 +2065,102 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			core_scale_to = scale_to
 			# Separate properly UV'd polygonal ground crack ring sub-slot
 			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy * 0.95, 0.6)
+			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy * 0.98, 0.6, accent_col, 0.0, 1.2)
 			has_sub = true
-			sub_pos = safe_pos + Vector3(safe_fwd.x, 0.0, safe_fwd.z).normalized() * (0.95 * radius)
+			var flat_slam: Vector3 = Vector3(safe_fwd.x, 0.0, safe_fwd.z)
+			var slam_dir: Vector3 = flat_slam.normalized() if flat_slam.length_squared() > 1e-6 else Vector3.FORWARD
+			sub_pos = safe_pos + slam_dir * (0.95 * radius)
 			sub_basis = Basis.IDENTITY
 			sub_scale_from = Vector3(radius * 0.55, 1.0, radius * 0.55)
-			sub_scale_to = Vector3(radius * 1.75, 1.0, radius * 1.75)
-			# Earth / hammer chamfered stone chunks!
+			sub_scale_to = Vector3(radius * 1.85, 1.0, radius * 1.85)
+			# Billowing ground dust cluster dome
+			ms2.mesh = _mesh_templates["billow_smoke_cluster"] as ArrayMesh
+			_configure_volume_mat(smat_s2, 3, Color(0.28, 0.22, 0.16, 0.88), Color(0.54, 0.44, 0.32, 0.84), Color(0.84, 0.74, 0.58, 0.90), 0.35, 2.8, 5.0, outer_col, 0.45)
+			has_sub2 = true
+			sub2_pos = sub_pos + Vector3(0.0, 0.18, 0.0)
+			sub2_drift = Vector3(0.0, 0.85, 0.0)
+			sub2_scale_from = Vector3(radius * 0.42, radius * 0.28, radius * 0.42)
+			sub2_scale_to = Vector3(radius * 1.35, radius * 0.72, radius * 1.35)
+			spawn_smoke_plume(sub_pos + Vector3(0.0, 0.12, 0.0), 8, 0.65 * radius, Color(0.42, 0.34, 0.24, 0.84), outer_col, 2.0, Vector2(0.45, 0.88), 0.24 * scale_mult)
 			spawn_shards("chamfered_debris", sub_pos + Vector3(0.0, 0.15, 0.0), 10, Vector3.UP, Color(0.54, 0.45, 0.34, 1.0), Vector2(2.8, 6.4), Vector2(0.35, 0.72), 0.16, -14.5)
 			spawn_shards("diamond_spark", sub_pos + Vector3(0.0, 0.25, 0.0), 8, Vector3.UP, core_col, Vector2(3.5, 8.0), Vector2(0.18, 0.36), 0.12, -9.0)
 			emit_flash_light = true
-			flash_energy = 4.2
+			flash_pos = sub_pos + Vector3(0.0, 0.35, 0.0)
+			flash_energy = 4.4
 
 		"thrust_lance":
-			duration = 0.24
+			duration = 0.26
 			var lance_len: float = maxf(1.0, float(style_meta.get("length", 2.9))) * scale_mult
 			mesh_key = "thrust_lance_body"
-			_configure_beam_mat(smat, 0, 2, shadow_col, outer_col, core_col, emission_energy * 1.1, 10.5)
-			_configure_beam_mat(smat_c, 1, 2, shadow_col, outer_col, core_col, emission_energy * 1.5, 10.5)
+			_configure_beam_mat(smat, 0, 2, shadow_col, outer_col, core_col, emission_energy * 1.12, 10.5, 10.0, 0.0, 4.2)
+			_configure_beam_mat(smat_c, 1, 2, shadow_col, outer_col, core_col, emission_energy * 1.55, 10.5, 10.0, 0.0, 4.2)
 			mc.mesh = _mesh_templates["thrust_lance_body"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(radius * 0.72, radius * 0.72, lance_len * 0.65)
 			scale_to = Vector3(radius * 1.02, radius * 1.02, lance_len * 1.12)
 			core_scale_from = scale_from * Vector3(0.65, 0.65, 1.02)
 			core_scale_to = scale_to * Vector3(0.55, 0.55, 1.06)
-			# Separate properly UV'd twin shock-collar sub-slot
+			# Separate properly UV'd sonic shock-collar ring
 			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0)
+			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy * 1.05, 0.0, accent_col, 0.0, 1.15)
 			has_sub = true
-			sub_pos = safe_pos + safe_fwd * (lance_len * 0.32)
-			sub_drift = safe_fwd * (lance_len * 0.38)
+			sub_pos = safe_pos + safe_fwd * (lance_len * 0.30)
+			sub_drift = safe_fwd * (lance_len * 0.42)
 			sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
-			sub_scale_from = Vector3(radius * 0.30, 1.0, radius * 0.30)
-			sub_scale_to = Vector3(radius * 0.92, 1.0, radius * 0.92)
-			spawn_shards("diamond_spark", safe_pos + safe_fwd * lance_len * 0.7, 6, safe_fwd, core_col, Vector2(3.6, 8.2), Vector2(0.12, 0.24), 0.10, -4.0)
+			sub_scale_from = Vector3(radius * 0.28, 1.0, radius * 0.28)
+			sub_scale_to = Vector3(radius * 0.98, 1.0, radius * 0.98)
+			# Swirling helical thrust collar sheath
+			ms2.mesh = _mesh_templates["helical_beam_sheath"] as ArrayMesh
+			_configure_beam_mat(smat_s2, 0, 2, shadow_col, outer_col, core_col, emission_energy * 1.15, 12.0, 9.0, 0.0, 5.5)
+			has_sub2 = true
+			sub2_pos = safe_pos
+			sub2_basis = base_basis
+			sub2_scale_from = Vector3(radius * 0.52, radius * 0.52, lance_len * 0.55)
+			sub2_scale_to = Vector3(radius * 0.85, radius * 0.85, lance_len * 1.05)
+			spawn_shards("diamond_spark", safe_pos + safe_fwd * lance_len * 0.7, 8, safe_fwd, core_col, Vector2(3.6, 8.4), Vector2(0.12, 0.24), 0.10, -4.0)
 
 		"dual_flurry_x":
 			duration = 0.22
 			if not style_meta.has("outer_color") and norm_school == "martial":
 				outer_col = Color(0.50, 0.88, 1.0, 0.96)
+			var dual_ink := Color(0.04, 0.08, 0.14, 1.0)
 			mesh_key = "dual_flurry_x"
-			_configure_slash_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.15, 1.9, 0.48, 1.24, 0.0, 0.0, scroll_speed * 1.2)
-			_configure_slash_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.6, 1.9, 0.48, 1.24, 0.0, 0.0, scroll_speed * 1.2)
+			_configure_slash_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.15, 1.9, 0.48, 1.24, 0.0, 0.0, scroll_speed * 1.2, dual_ink, 3, 1.1)
+			_configure_slash_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.65, 1.9, 0.48, 1.24, 0.0, 0.0, scroll_speed * 1.2, dual_ink, 3, 1.1)
 			mc.mesh = _mesh_templates["dual_flurry_x"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(radius * 0.82, radius * 0.82, radius * 0.82)
 			scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 1.18)
 			core_scale_from = scale_from
 			core_scale_to = scale_to
-			spawn_shards("diamond_spark", safe_pos + safe_fwd * 0.8, 8, safe_fwd, core_col, Vector2(3.4, 7.2), Vector2(0.12, 0.26), 0.09, -6.5)
+			spawn_shards("diamond_spark", safe_pos + safe_fwd * 0.8, 10, safe_fwd, core_col, Vector2(3.4, 7.6), Vector2(0.12, 0.26), 0.09, -6.5)
 
 		"parry_dome":
-			# Curved directional hex-facet parry buckler + golden 4-point cross-star flash + expanding shock ring
+			# Curved directional faceted hex barrier buckler + golden 4-point cross-star flash + expanding shock ring
 			duration = 0.38
 			mesh_key = "parry_buckler"
-			_configure_sigil_mat(smat, 0, 2, shadow_col, core_col, emission_energy * 1.1, 1.8)
+			_configure_sigil_mat(smat, 0, 2, shadow_col, core_col, emission_energy * 1.15, 1.8, Color(1.0, 0.90, 0.40, 1.0), 0.0, 1.35)
 			scale_from = Vector3(radius * 0.72, radius * 0.72, radius * 0.72)
-			scale_to = Vector3(radius * 1.16, radius * 1.16, radius * 0.96)
+			scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 0.98)
 			# Golden 4-point cross-star flash
 			mc.mesh = _mesh_templates["hitspark_star"] as ArrayMesh
 			_configure_beam_mat(smat_c, 1, 2, outer_col, outer_col, Color(1.0, 0.99, 0.82, 1.0), 6.2, 6.0)
 			has_core = true
 			core_offset = safe_fwd * 0.14
-			core_scale_from = Vector3(radius * 1.15, radius * 1.15, radius * 0.4)
+			core_scale_from = Vector3(radius * 1.18, radius * 1.18, radius * 0.4)
 			core_scale_to = Vector3(radius * 0.22, radius * 0.22, radius * 0.2)
 			# Expanding shock ring around parry point
 			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, outer_col, core_col, 4.8, 0.0)
+			_configure_sigil_mat(smat_s, 0, 4, outer_col, core_col, 4.8, 0.0, accent_col, 0.0, 1.2)
 			has_sub = true
 			sub_pos = safe_pos
 			sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
 			sub_scale_from = Vector3(radius * 0.35, 1.0, radius * 0.35)
-			sub_scale_to = Vector3(radius * 1.85, 1.0, radius * 1.85)
+			sub_scale_to = Vector3(radius * 1.88, 1.0, radius * 1.88)
 			spawn_shards("diamond_spark", safe_pos, 14, safe_fwd, Color(1.0, 0.90, 0.38, 1.0), Vector2(4.2, 9.6), Vector2(0.18, 0.36), 0.14, -7.0)
 			emit_flash_light = true
-			flash_energy = 5.0
-			flash_radius = 7.0
+			flash_energy = 5.2
+			flash_radius = 7.2
 
 		"hitspark_star":
 			duration = 0.11
@@ -1405,13 +2178,13 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			if not style_meta.has("outer_color") and norm_school == "martial":
 				outer_col = Color(0.96, 0.78, 0.28, 0.96)
 			mesh_key = "parry_buckler"
-			_configure_sigil_mat(smat, 0, 2, shadow_col, outer_col.lerp(core_col, 0.6), emission_energy, 1.4)
+			_configure_sigil_mat(smat, 0, 2, shadow_col, outer_col.lerp(core_col, 0.6), emission_energy, 1.4, accent_col, 0.0, 1.2)
 			scale_from = Vector3(radius * 0.85, radius * 0.85, radius * 0.85)
 			scale_to = Vector3(radius * 1.35, radius * 1.18, radius * 1.25)
 			moves_pos = true
 			end_pos = safe_pos + safe_fwd * (0.95 * scale_mult)
 			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0)
+			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.1)
 			has_sub = true
 			sub_pos = safe_pos + safe_fwd * 0.4
 			sub_drift = safe_fwd * 0.9
@@ -1423,9 +2196,20 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			duration = 0.24
 			var trail_len: float = clampf(target_delta.length() if has_target else float(style_meta.get("length", 6.5)), 1.2, 26.0)
 			mesh_key = "streak_fins"
-			_configure_beam_mat(smat, 0, 3, shadow_col, outer_col, core_col, emission_energy, 12.5)
+			_configure_beam_mat(smat, 0, 3, shadow_col, outer_col, core_col, emission_energy, 12.5, 10.0, 0.0, 1.8)
 			scale_from = Vector3(0.32 * scale_mult, 0.32 * scale_mult, trail_len)
 			scale_to = Vector3(0.14 * scale_mult, 0.14 * scale_mult, trail_len)
+			# Aerodynamic fletch spiral wake + impact splinter burst
+			ms.mesh = _mesh_templates["helical_beam_sheath"] as ArrayMesh
+			_configure_beam_mat(smat_s, 0, 3, shadow_col, outer_col, core_col, emission_energy * 0.85, 13.0, 8.0, 0.0, 2.2)
+			has_sub = true
+			sub_pos = safe_pos
+			sub_basis = base_basis
+			sub_scale_from = Vector3(0.24 * scale_mult, 0.24 * scale_mult, trail_len * 0.85)
+			sub_scale_to = Vector3(0.10 * scale_mult, 0.10 * scale_mult, trail_len * 0.95)
+			var arrow_tip: Vector3 = target_pos if has_target else (safe_pos + safe_fwd * trail_len)
+			spawn_shards("faceted_shard", arrow_tip, 5, -safe_fwd + Vector3.UP * 0.35, Color(0.86, 0.78, 0.62, 0.95), Vector2(2.2, 5.2), Vector2(0.16, 0.34), 0.08, -11.0)
+			spawn_shards("diamond_spark", arrow_tip, 4, -safe_fwd, core_col, Vector2(2.6, 5.8), Vector2(0.10, 0.22), 0.08, -8.0)
 
 		"bolt_streak":
 			duration = 0.22
@@ -1433,85 +2217,97 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			if not style_meta.has("outer_color") and norm_school == "martial":
 				outer_col = Color(1.0, 0.80, 0.30, 0.96)
 			mesh_key = "streak_fins"
-			_configure_beam_mat(smat, 0, 3, shadow_col, outer_col, core_col, emission_energy * 1.2, 14.0)
+			_configure_beam_mat(smat, 0, 3, shadow_col, outer_col, core_col, emission_energy * 1.22, 14.0, 10.0, 0.0, 2.6)
 			scale_from = Vector3(0.36 * scale_mult, 0.36 * scale_mult, bolt_len)
 			scale_to = Vector3(0.15 * scale_mult, 0.15 * scale_mult, bolt_len)
 			# Separate shock collar sub-slot
 			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0)
+			_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.15)
 			has_sub = true
 			sub_pos = safe_pos + safe_fwd * 0.45
 			sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
 			sub_scale_from = Vector3(0.24 * scale_mult, 1.0, 0.24 * scale_mult)
 			sub_scale_to = Vector3(0.76 * scale_mult, 1.0, 0.76 * scale_mult)
+			var bolt_tip: Vector3 = target_pos if has_target else (safe_pos + safe_fwd * bolt_len)
+			spawn_shards("faceted_shard", bolt_tip, 6, -safe_fwd + Vector3.UP * 0.4, outer_col.lerp(core_col, 0.5), Vector2(2.8, 6.4), Vector2(0.16, 0.34), 0.09, -11.5)
+			spawn_shards("diamond_spark", bolt_tip, 6, -safe_fwd, core_col, Vector2(3.4, 7.6), Vector2(0.12, 0.24), 0.09, -8.5)
 
 		"spell_sigil":
-			# Selective school-specific windup! NO generic rune circles under fire/water/earth/shadow/nature!
-			duration = 0.62
+			# Stage 1 (Overlord / BG3 / Slime Multi-Tier Counter-Rotating Magic Circle)
+			duration = 0.68
+			mesh_key = "sigil_disc"
+			var base_spin: float = 0.48 if norm_school in ["arcane", "lightning", "fire"] else 0.34
+			_configure_sigil_mat(smat, 0, school_sigil_kind, shadow_col, core_col, emission_energy * 1.05, base_spin * 3.8, accent_col, 0.0, 1.25)
+			scale_from = Vector3(radius * 0.58, 1.0, radius * 0.58)
+			scale_to = Vector3(radius * 1.28, 1.0, radius * 1.28)
+			spin_rps = base_spin
+
+			# Counter-rotating raised mid-tier sigil ring (u_tier_index = 1.0, +0.28m)
+			mc.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+			_configure_sigil_mat(smat_c, 0, school_sigil_kind, outer_col, core_col, emission_energy * 1.15, -base_spin * 5.2, accent_col, 1.0, 1.35)
+			has_core = true
+			core_offset = Vector3(0.0, 0.28 * scale_mult, 0.0)
+			core_scale_from = Vector3(radius * 0.42, 1.0, radius * 0.42)
+			core_scale_to = Vector3(radius * 0.96, 1.0, radius * 0.96)
+			core_spin_rps = -base_spin * 1.65
+
+			# Vertical rising rune-light cylinder wall (u_tier_index = 3.0)
+			ms.mesh = _mesh_templates["rune_cylinder_wall"] as ArrayMesh
+			_configure_sigil_mat(smat_s, 0, school_sigil_kind, outer_col, core_col, emission_energy * 0.92, base_spin * 2.2, accent_col, 3.0, 1.15)
+			has_sub = true
+			sub_pos = safe_pos + Vector3(0.0, 0.04, 0.0)
+			sub_drift = Vector3(0.0, 0.16 * scale_mult, 0.0)
+			sub_basis = base_basis
+			sub_scale_from = Vector3(radius * 0.62, radius * 0.45, radius * 0.62)
+			sub_scale_to = Vector3(radius * 1.14, radius * 1.32, radius * 1.14)
+			sub_spin_rps = base_spin * 0.72
+
+			# Upper elevated seal crown / school centerpiece (+0.72m)
+			has_sub2 = true
+			sub2_pos = safe_pos + Vector3(0.0, 0.72 * scale_mult, 0.0)
+			sub2_drift = Vector3(0.0, 0.24 * scale_mult, 0.0)
+			sub2_basis = base_basis
+			sub2_spin_rps = -base_spin * 1.15
 			if norm_school == "arcane":
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 0, shadow_col, core_col, emission_energy, 2.2)
-				ms.mesh = _mesh_templates["arcane_astrolabe_ring"] as ArrayMesh
-				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.9)
-				has_sub = true
-				sub_pos = safe_pos + Vector3(0.0, 0.18, 0.0)
-				sub_basis = Basis.IDENTITY
-				sub_scale_from = Vector3(radius * 0.55, radius * 0.55, radius * 0.55)
-				sub_scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 1.18)
-				sub_spin_rps = 0.85
+				ms2.mesh = _mesh_templates["arcane_astrolabe_ring"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 5, shadow_col, outer_col, core_col, emission_energy * 0.95)
+				sub2_scale_from = Vector3(radius * 0.36, radius * 0.36, radius * 0.36)
+				sub2_scale_to = Vector3(radius * 0.86, radius * 0.86, radius * 0.86)
 			elif norm_school == "holy":
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 1, shadow_col, core_col, emission_energy, 0.8)
-				ms.mesh = _mesh_templates["holy_cross_seal"] as ArrayMesh
-				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy)
-				has_sub = true
-				sub_pos = safe_pos + Vector3(0.0, 0.08, 0.0)
-				sub_scale_from = Vector3(radius * 0.65, 1.0, radius * 0.65)
-				sub_scale_to = Vector3(radius * 1.24, 1.0, radius * 1.24)
-				sub_spin_rps = 0.35
+				ms2.mesh = _mesh_templates["holy_cross_seal"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 5, shadow_col, outer_col, core_col, emission_energy * 1.05)
+				sub2_scale_from = Vector3(radius * 0.42, 1.0, radius * 0.42)
+				sub2_scale_to = Vector3(radius * 0.88, 1.0, radius * 0.88)
 			elif norm_school == "frost":
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 3, shadow_col, core_col, emission_energy, 1.6)
-				ms.mesh = _mesh_templates["frost_snowflake"] as ArrayMesh
-				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.85)
-				has_sub = true
-				sub_pos = safe_pos + Vector3(0.0, 0.08, 0.0)
-				sub_scale_from = Vector3(radius * 0.45, 1.0, radius * 0.45)
-				sub_scale_to = Vector3(radius * 1.15, 1.0, radius * 1.15)
-				sub_spin_rps = 0.65
+				ms2.mesh = _mesh_templates["frost_snowflake"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 5, shadow_col, outer_col, core_col, emission_energy * 0.92)
+				sub2_scale_from = Vector3(radius * 0.38, 1.0, radius * 0.38)
+				sub2_scale_to = Vector3(radius * 0.88, 1.0, radius * 0.88)
 			elif norm_school == "fire":
-				# Layered ember bed + licking flame curl instead of generic rune circle
-				mesh_key = "fire_ember_bed"
-				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy * 0.9)
-				ms.mesh = _mesh_templates["flame_tongue"] as ArrayMesh
-				_configure_volume_mat(smat_s, 0, shadow_col, outer_col, core_col, emission_energy * 1.1)
-				has_sub = true
-				sub_pos = safe_pos + Vector3(0.0, 0.08, 0.0)
-				sub_drift = Vector3(0.0, 0.45, 0.0)
-				sub_scale_from = Vector3(radius * 0.55, radius * 0.45, radius * 0.55)
-				sub_scale_to = Vector3(radius * 0.95, radius * 1.25, radius * 0.95)
-			elif norm_school == "earth":
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 4, shadow_col, outer_col.lerp(core_col, 0.45), emission_energy * 0.8, 0.0)
-				spawn_shards("chamfered_debris", safe_pos, 4, Vector3.UP, shadow_col.lerp(outer_col, 0.6), Vector2(1.4, 3.2), Vector2(0.28, 0.5), 0.10, -12.0)
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, 5, shadow_col, core_col, emission_energy * 1.1, base_spin * 4.5, accent_col, 2.0, 1.3)
+				sub2_scale_from = Vector3(radius * 0.32, 1.0, radius * 0.32)
+				sub2_scale_to = Vector3(radius * 0.78, 1.0, radius * 0.78)
 			elif norm_school == "shadow":
-				mesh_key = "shadow_ash_patch"
-				_configure_volume_mat(smat, 4, Color(0.043, 0.012, 0.078, 0.98), outer_col, core_col, emission_energy)
-			elif norm_school == "nature" or norm_school == "heal" or norm_school == "poison":
-				mesh_key = "nature_moss_patch"
-				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 0.75)
-			elif norm_school == "water":
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 4, shadow_col, core_col, emission_energy * 0.85, 0.5)
-			elif norm_school == "lightning":
-				mesh_key = "lightning_vitrified_scar"
-				_configure_beam_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy, 8.0)
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, 6, Color(0.043, 0.012, 0.078, 0.98), core_col, emission_energy, -base_spin * 3.8, accent_col, 2.0, 1.3)
+				sub2_scale_from = Vector3(radius * 0.34, 1.0, radius * 0.34)
+				sub2_scale_to = Vector3(radius * 0.82, 1.0, radius * 0.82)
 			else:
-				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 0, shadow_col, core_col, emission_energy, 1.8)
-			scale_from = Vector3(radius * 0.65, 1.0, radius * 0.65)
-			scale_to = Vector3(radius * 1.24, 1.0, radius * 1.24)
-			spin_rps = 0.42 if norm_school in ["arcane", "holy", "frost"] else 0.0
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, school_sigil_kind, shadow_col, core_col, emission_energy * 0.98, base_spin * 3.4, accent_col, 2.0, 1.2)
+				sub2_scale_from = Vector3(radius * 0.34, 1.0, radius * 0.34)
+				sub2_scale_to = Vector3(radius * 0.82, 1.0, radius * 0.82)
+
+			# Inward-spiraling micro-voxel mana motes + transient cast-charge OmniLight3D pulse
+			spawn_mana_spiral(safe_pos + Vector3(0.0, 0.08, 0.0), 14, radius * 1.15, outer_col, core_col, duration * 0.9, 1.35 * scale_mult)
+			emit_flash_light = true
+			flash_energy = 2.8 if norm_school in ["water", "earth", "nature"] else 3.6
+			flash_radius = clampf(radius * 3.8, 4.0, 9.0)
+			if norm_school == "fire":
+				flash_flicker_hz = 16.0
+			elif norm_school == "lightning":
+				flash_flicker_hz = 28.0
 
 		"spell_orb", "spell_orb_faceted":
 			var is_frost_spire: bool = (kind == "spell_orb_faceted" or norm_school == "frost")
@@ -1520,9 +2316,15 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 			duration = 0.48
 			if is_frost_spire:
 				mesh_key = "frost_hex_spire"
-				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 1.05)
+				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 1.08)
 				scale_from = Vector3(radius * 0.55, radius * 0.65, radius * 0.85)
 				scale_to = Vector3(radius * 0.92, radius * 1.25, radius * 1.15)
+				mc.mesh = _mesh_templates["cross_crystal"] as ArrayMesh
+				_configure_volume_mat(smat_c, 5, outer_col, core_col, Color.WHITE, emission_energy * 1.35)
+				has_core = true
+				core_scale_from = Vector3(radius * 0.28, radius * 0.28, radius * 0.28)
+				core_scale_to = Vector3(radius * 0.48, radius * 0.48, radius * 0.48)
+				core_spin_rps = 2.4
 				ms.mesh = _mesh_templates["frost_rime_cluster"] as ArrayMesh
 				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.85)
 				has_sub = true
@@ -1531,34 +2333,62 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				sub_scale_from = Vector3(radius * 0.45, 0.7, radius * 0.45)
 				sub_scale_to = Vector3(radius * 1.1, 1.2, radius * 1.1)
 				spawn_shards("faceted_shard", safe_pos, 10, safe_fwd, outer_col.lerp(core_col, 0.5), Vector2(3.0, 6.8), Vector2(0.28, 0.58), 0.14, -10.0)
+				emit_flash_light = true
+				flash_energy = 3.2
 			elif is_water_wave:
-				# Cresting curved stylized water wave ribbon (NO soap balloon!)
+				# Sculpted swirling hydro wave ribbon + white voxel spray droplets
 				mesh_key = "water_crest_wave"
-				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.75, 4.6)
+				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.82, 4.8)
 				scale_from = Vector3(radius * 0.95, radius * 0.85, radius * 0.95)
 				scale_to = Vector3(radius * 1.45, radius * 1.18, radius * 1.25)
-				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.3, 0.0), 8, safe_fwd + Vector3.UP * 0.5, Color(0.56, 0.88, 1.0, 0.92), Vector2(2.6, 5.8), Vector2(0.26, 0.50), 0.09, -11.5)
+				mc.mesh = _mesh_templates["water_swirl_ribbon"] as ArrayMesh
+				_configure_volume_mat(smat_c, 2, outer_col, accent_col, core_col, emission_energy * 1.05, 6.2)
+				has_core = true
+				core_scale_from = Vector3(radius * 0.72, radius * 0.72, radius * 0.82)
+				core_scale_to = Vector3(radius * 1.18, radius * 1.18, radius * 1.22)
+				core_spin_rps = 2.2
+				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.3, 0.0), 10, safe_fwd + Vector3.UP * 0.5, Color(0.76, 0.95, 1.0, 0.94), Vector2(2.6, 5.8), Vector2(0.26, 0.50), 0.09, -11.5)
+				emit_flash_light = true
+				flash_energy = 2.8
 			elif is_fire_tongue:
+				# White-gold incandescent core + layered voxel flame shell + Teardown billowing charcoal-amber smoke puff
 				mesh_key = "flame_tongue"
-				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy * 1.15, 6.4)
+				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy * 1.22, 6.6)
 				scale_from = Vector3(radius * 0.65, radius * 0.65, radius * 0.95)
 				scale_to = Vector3(radius * 1.08, radius * 1.12, radius * 1.25)
-				# Dark smoke curl trailing behind flame orb
-				ms.mesh = _mesh_templates["smoke_curl"] as ArrayMesh
-				_configure_volume_mat(smat_s, 1, Color(0.08, 0.07, 0.09, 0.90), Color(0.22, 0.20, 0.24, 0.85), Color(0.45, 0.42, 0.46, 0.90), 0.3, 3.0)
+				mc.mesh = _mesh_templates["cross_crystal"] as ArrayMesh
+				_configure_volume_mat(smat_c, 0, outer_col, core_col, Color(1.0, 0.99, 0.88, 1.0), emission_energy * 1.55, 8.0)
+				has_core = true
+				core_scale_from = Vector3(radius * 0.34, radius * 0.34, radius * 0.34)
+				core_scale_to = Vector3(radius * 0.56, radius * 0.56, radius * 0.56)
+				core_spin_rps = 3.2
+				ms.mesh = _mesh_templates["billow_smoke_cluster"] as ArrayMesh
+				_configure_volume_mat(smat_s, 1, Color(0.07, 0.06, 0.07, 0.94), Color(0.18, 0.16, 0.19, 0.90), Color(0.42, 0.36, 0.34, 0.92), 0.55, 3.2, 5.5, Color(1.0, 0.42, 0.08, 1.0), 1.6)
 				has_sub = true
 				sub_pos = safe_pos - safe_fwd * 0.35
-				sub_drift = Vector3(0.0, 0.85, 0.0)
+				sub_drift = Vector3(0.0, 0.95, 0.0)
 				sub_scale_from = Vector3(radius * 0.48, radius * 0.48, radius * 0.48)
-				sub_scale_to = Vector3(radius * 1.15, radius * 1.25, radius * 1.15)
+				sub_scale_to = Vector3(radius * 1.22, radius * 1.32, radius * 1.22)
+				spawn_smoke_plume(safe_pos - safe_fwd * 0.25, 6, 0.35 * radius, Color(0.12, 0.11, 0.12, 0.88), Color(1.0, 0.48, 0.12, 0.94), 2.1, Vector2(0.45, 0.92), 0.20 * scale_mult)
+				spawn_shards("diamond_spark", safe_pos, 10, -safe_fwd + Vector3.UP * 0.3, core_col, Vector2(2.4, 6.2), Vector2(0.24, 0.52), 0.10, -7.5)
 				emit_flash_light = true
-				flash_energy = 3.8
+				flash_energy = 4.2
+				flash_flicker_hz = 18.0
 			else:
-				mesh_key = "arcane_astrolabe_ring" if norm_school == "arcane" else "cross_crystal"
+				mesh_key = "arcane_astrolabe_ring" if norm_school == "arcane" else ("shadow_crescent_void" if norm_school == "shadow" else "cross_crystal")
 				_configure_volume_mat(smat, 4 if norm_school == "shadow" else 5, shadow_col, outer_col, core_col, emission_energy)
 				scale_from = Vector3(radius * 0.52, radius * 0.52, radius * 0.52)
 				scale_to = Vector3(radius * 0.95, radius * 0.95, radius * 0.95)
 				spin_rps = 1.6
+				mc.mesh = _mesh_templates["cross_crystal"] as ArrayMesh
+				_configure_volume_mat(smat_c, 4 if norm_school == "shadow" else 5, outer_col, core_col, accent_col, emission_energy * 1.35)
+				has_core = true
+				core_scale_from = Vector3(radius * 0.28, radius * 0.28, radius * 0.28)
+				core_scale_to = Vector3(radius * 0.46, radius * 0.46, radius * 0.46)
+				core_spin_rps = -2.6
+				spawn_shards("faceted_shard", safe_pos, 8, safe_fwd, outer_col.lerp(core_col, 0.5), Vector2(2.4, 5.6), Vector2(0.24, 0.48), 0.11, -6.0)
+				emit_flash_light = true
+				flash_energy = 3.2
 			var speed: float = float(style_meta.get("travel_speed", 16.0))
 			if has_target and target_delta.length() > 0.1:
 				moves_pos = true
@@ -1571,53 +2401,79 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				duration = clampf(dist / maxf(speed, 4.0), 0.20, 1.2)
 
 		"spell_beam":
-			duration = 0.42
+			duration = 0.44
 			var beam_len: float = clampf(target_delta.length() if has_target else float(style_meta.get("length", 12.0)), 1.0, 32.0)
 			var beam_w: float = float(style_meta.get("width", 0.36)) * scale_mult
 			mesh_key = "spell_beam"
-			_configure_beam_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy, 9.5)
-			_configure_beam_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.45, 9.5)
+			_configure_beam_mat(smat, 0, 0, shadow_col, outer_col, core_col, emission_energy * 1.1, 9.5, 10.0, 0.0, 2.5)
+			_configure_beam_mat(smat_c, 1, 0, shadow_col, outer_col, core_col, emission_energy * 1.55, 9.5, 10.0, 0.0, 2.5)
 			mc.mesh = _mesh_templates["spell_beam"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(beam_w * 1.25, beam_w * 1.25, beam_len)
 			scale_to = Vector3(beam_w * 0.52, beam_w * 0.52, beam_len)
 			core_scale_from = Vector3(beam_w * 0.65, beam_w * 0.65, beam_len)
 			core_scale_to = Vector3(beam_w * 0.26, beam_w * 0.26, beam_len)
-			if norm_school == "arcane":
-				ms.mesh = _mesh_templates["arcane_astrolabe_ring"] as ArrayMesh
-				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy)
-				has_sub = true
-				sub_pos = safe_pos + safe_fwd * 0.8
-				sub_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
-				sub_scale_from = Vector3(0.55 * scale_mult, 0.55 * scale_mult, 0.55 * scale_mult)
-				sub_scale_to = Vector3(1.15 * scale_mult, 1.15 * scale_mult, 1.15 * scale_mult)
-				sub_spin_rps = 2.0
+			# Outer counter-rotating helical ribbon sheath wrapping around beam (u_helix_twist = 5.0)
+			ms.mesh = _mesh_templates["water_swirl_ribbon" if norm_school == "water" else "helical_beam_sheath"] as ArrayMesh
+			if norm_school == "water":
+				_configure_volume_mat(smat_s, 2, shadow_col, outer_col, core_col, emission_energy * 0.95, 6.0)
+			else:
+				_configure_beam_mat(smat_s, 0, 0, outer_col, accent_col, core_col, emission_energy * 1.2, 11.5, 9.0, 0.0, 5.0)
+			has_sub = true
+			sub_pos = safe_pos
+			sub_basis = base_basis
+			sub_scale_from = Vector3(beam_w * 1.65, beam_w * 1.65, beam_len)
+			sub_scale_to = Vector3(beam_w * 0.85, beam_w * 0.85, beam_len)
+			# Muzzle targeting sigil (u_sigil_kind per school)
+			ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+			_configure_sigil_mat(smat_s2, 0, school_sigil_kind, shadow_col, core_col, emission_energy * 1.15, 3.2, accent_col, 1.0, 1.25)
+			has_sub2 = true
+			sub2_pos = safe_pos + safe_fwd * 0.65
+			sub2_basis = base_basis * Basis(Vector3.RIGHT, PI * 0.5)
+			sub2_scale_from = Vector3(0.55 * scale_mult, 1.0, 0.55 * scale_mult)
+			sub2_scale_to = Vector3(1.22 * scale_mult, 1.0, 1.22 * scale_mult)
+			sub2_spin_rps = 1.8
+			var beam_end: Vector3 = target_pos if has_target else (safe_pos + safe_fwd * beam_len)
+			spawn_shards("faceted_shard", beam_end, 10, -safe_fwd + Vector3.UP * 0.4, accent_col.lerp(core_col, 0.5), Vector2(3.2, 7.6), Vector2(0.24, 0.52), 0.12, -7.0)
 			emit_flash_light = true
+			flash_pos = beam_end
+			flash_energy = 4.4
 
 		"spell_lightning_chain":
 			duration = 0.30
 			var chain_len: float = clampf(target_delta.length() if has_target else float(style_meta.get("length", 10.0)), 0.8, 28.0)
 			var chain_w: float = float(style_meta.get("width", 0.52)) * scale_mult
 			mesh_key = "lightning_zig_bolt"
-			_configure_beam_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.2, 14.0, 12.0)
-			_configure_beam_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.6, 14.0, 12.0)
+			_configure_beam_mat(smat, 0, 1, shadow_col, outer_col, core_col, emission_energy * 1.25, 14.0, 12.0, 1.4, 0.0)
+			_configure_beam_mat(smat_c, 1, 1, shadow_col, outer_col, core_col, emission_energy * 1.7, 14.0, 12.0, 1.6, 0.0)
 			mc.mesh = _mesh_templates["lightning_zig_bolt"] as ArrayMesh
 			has_core = true
 			scale_from = Vector3(chain_w, chain_w, chain_len)
 			scale_to = Vector3(chain_w * 0.68, chain_w * 0.68, chain_len)
 			core_scale_from = Vector3(chain_w * 0.55, chain_w * 0.55, chain_len)
 			core_scale_to = Vector3(chain_w * 0.32, chain_w * 0.32, chain_len)
-			# Vitrified ground scar crack at target endpoint
-			ms.mesh = _mesh_templates["lightning_vitrified_scar"] as ArrayMesh
-			_configure_beam_mat(smat_s, 0, 1, shadow_col, outer_col, core_col, emission_energy * 0.9, 6.0)
+			# Secondary crackle halo along bolt
+			ms.mesh = _mesh_templates["helical_beam_sheath"] as ArrayMesh
+			_configure_beam_mat(smat_s, 0, 1, outer_col, accent_col, core_col, emission_energy * 1.05, 16.0, 11.0, 1.2, 3.6)
 			has_sub = true
-			sub_pos = end_pos if has_target else (safe_pos + safe_fwd * chain_len)
-			sub_pos.y = safe_pos.y - 0.85 if not has_target else (target_pos.y - 0.5)
-			sub_scale_from = Vector3(0.45 * scale_mult, 1.0, 0.45 * scale_mult)
-			sub_scale_to = Vector3(1.25 * scale_mult, 1.0, 1.25 * scale_mult)
-			spawn_shards("diamond_spark", sub_pos + Vector3(0.0, 0.4, 0.0), 12, Vector3.UP, core_col, Vector2(4.2, 10.5), Vector2(0.12, 0.28), 0.12, -4.0)
+			sub_pos = safe_pos
+			sub_basis = base_basis
+			sub_scale_from = Vector3(chain_w * 0.95, chain_w * 0.95, chain_len)
+			sub_scale_to = Vector3(chain_w * 1.35, chain_w * 1.35, chain_len)
+			# Vitrified violet-cyan ground corona scar at target endpoint
+			ms2.mesh = _mesh_templates["lightning_vitrified_scar"] as ArrayMesh
+			_configure_beam_mat(smat_s2, 0, 1, shadow_col, accent_col, core_col, emission_energy * 0.95, 6.0, 10.0, 1.1, 0.0)
+			has_sub2 = true
+			var bolt_end: Vector3 = target_pos if has_target else (safe_pos + safe_fwd * chain_len)
+			sub2_pos = Vector3(bolt_end.x, (target_pos.y - 0.45) if has_target else (safe_pos.y - 0.85), bolt_end.z)
+			sub2_scale_from = Vector3(0.45 * scale_mult, 1.0, 0.45 * scale_mult)
+			sub2_scale_to = Vector3(1.35 * scale_mult, 1.0, 1.35 * scale_mult)
+			spawn_shards("diamond_spark", bolt_end + Vector3(0.0, 0.3, 0.0), 14, Vector3.UP, core_col, Vector2(4.4, 11.0), Vector2(0.12, 0.28), 0.12, -4.0)
 			emit_flash_light = true
-			flash_energy = 5.4
+			flash_pos = bolt_end
+			flash_energy = 5.6
+			flash_radius = 8.0
+			flash_flicker_hz = 32.0
 
 		"spell_cone":
 			duration = 0.48
@@ -1631,9 +2487,16 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				spawn_shards("faceted_shard", safe_pos + safe_fwd * 1.4, 14, safe_fwd, outer_col.lerp(core_col, 0.45), Vector2(4.2, 9.0), Vector2(0.28, 0.56), 0.15, -10.5)
 			elif norm_school == "water":
 				mesh_key = "water_crest_wave"
-				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.85, 5.2)
+				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.88, 5.2)
 				scale_from = Vector3(cone_w * 0.55, cone_w * 0.45, cone_len * 0.40)
 				scale_to = Vector3(cone_w * 1.15, cone_w * 0.85, cone_len * 0.90)
+				ms.mesh = _mesh_templates["water_swirl_ribbon"] as ArrayMesh
+				_configure_volume_mat(smat_s, 2, outer_col, accent_col, core_col, emission_energy, 6.0)
+				has_sub = true
+				sub_pos = safe_pos
+				sub_basis = base_basis
+				sub_scale_from = Vector3(cone_w * 0.35, cone_w * 0.35, cone_len * 0.45)
+				sub_scale_to = Vector3(cone_w * 0.82, cone_w * 0.68, cone_len * 0.92)
 			else:
 				mesh_key = "flame_tongue" if norm_school == "fire" else "spell_cone"
 				_configure_volume_mat(smat, 0 if norm_school == "fire" else 5, shadow_col, outer_col, core_col, emission_energy, 6.2)
@@ -1641,10 +2504,10 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				scale_to = Vector3(cone_w * 1.05, cone_w * 0.92, cone_len * 1.02)
 
 		"spell_nova":
-			duration = 0.52
+			duration = 0.56
 			var nova_r: float = float(style_meta.get("radius", 3.2)) * scale_mult
 			if norm_school == "shadow":
-				# Ink-black void crescent tendrils + stepped bone spikes (NO lavender soap bubble!)
+				# Obsidian-black void (u_volume_kind = 4, NEVER washed out white) + fractured eclipse sigil + bone spikes
 				mesh_key = "shadow_crescent_void"
 				_configure_volume_mat(smat, 4, Color(0.043, 0.012, 0.078, 0.98), outer_col, core_col, emission_energy * 1.15, 5.0)
 				scale_from = Vector3(nova_r * 0.35, nova_r * 0.52, nova_r * 0.35)
@@ -1656,103 +2519,301 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				sub_pos = safe_pos
 				sub_scale_from = Vector3(nova_r * 0.32, 0.08, nova_r * 0.32)
 				sub_scale_to = Vector3(nova_r * 0.48, nova_r * 0.72, nova_r * 0.48)
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, 6, Color(0.043, 0.012, 0.078, 0.98), core_col, emission_energy * 1.1, -1.6, accent_col, 0.0, 1.3)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
+				sub2_scale_from = Vector3(nova_r * 0.45, 1.0, nova_r * 0.45)
+				sub2_scale_to = Vector3(nova_r * 1.28, 1.0, nova_r * 1.28)
 				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.4, 0.0), 10, Vector3.UP, Color(0.10, 0.02, 0.18, 0.98), Vector2(2.6, 5.8), Vector2(0.32, 0.65), 0.14, -9.0)
-			elif norm_school == "fire":
-				mesh_key = "flame_tongue"
-				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy * 1.2, 6.8)
-				scale_from = Vector3(nova_r * 0.38, nova_r * 0.32, nova_r * 0.38)
-				scale_to = Vector3(nova_r * 1.12, nova_r * 1.18, nova_r * 1.12)
-				ms.mesh = _mesh_templates["smoke_curl"] as ArrayMesh
-				_configure_volume_mat(smat_s, 1, Color(0.08, 0.07, 0.08, 0.92), Color(0.24, 0.21, 0.24, 0.88), Color(0.55, 0.44, 0.36, 0.90), 0.35, 3.2)
-				has_sub = true
-				sub_pos = safe_pos + Vector3(0.0, 0.5, 0.0)
-				sub_drift = Vector3(0.0, 1.4, 0.0)
-				sub_scale_from = Vector3(nova_r * 0.35, nova_r * 0.28, nova_r * 0.35)
-				sub_scale_to = Vector3(nova_r * 0.95, nova_r * 0.92, nova_r * 0.95)
-				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.3, 0.0), 16, Vector3.UP, core_col, Vector2(3.8, 9.0), Vector2(0.28, 0.60), 0.13, -6.5)
+				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.35, 0.0), 10, Vector3.UP, core_col, Vector2(3.0, 7.2), Vector2(0.24, 0.50), 0.11, -5.0)
 				emit_flash_light = true
-				flash_energy = 4.6
+				flash_energy = 3.8
+			elif norm_school == "fire":
+				# Turbulent voxel flame eruption + Teardown billowing dark charcoal-amber smoke dome + scorched glowing ring + embers
+				mesh_key = "flame_tongue"
+				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy * 1.25, 6.8)
+				scale_from = Vector3(nova_r * 0.38, nova_r * 0.32, nova_r * 0.38)
+				scale_to = Vector3(nova_r * 1.14, nova_r * 1.22, nova_r * 1.14)
+				mc.mesh = _mesh_templates["billow_smoke_cluster"] as ArrayMesh
+				_configure_volume_mat(smat_c, 1, Color(0.06, 0.05, 0.06, 0.95), Color(0.18, 0.15, 0.17, 0.92), Color(0.48, 0.36, 0.28, 0.92), 0.65, 3.2, 5.5, Color(1.0, 0.42, 0.08, 1.0), 2.2)
+				has_core = true
+				core_offset = Vector3(0.0, 0.42 * scale_mult, 0.0)
+				core_scale_from = Vector3(nova_r * 0.36, nova_r * 0.30, nova_r * 0.36)
+				core_scale_to = Vector3(nova_r * 1.05, nova_r * 0.98, nova_r * 1.05)
+				core_spin_rps = 0.28
+				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s, 0, 5, shadow_col, core_col, emission_energy * 1.05, 0.9, accent_col, 0.0, 1.25)
+				has_sub = true
+				sub_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
+				sub_scale_from = Vector3(nova_r * 0.42, 1.0, nova_r * 0.42)
+				sub_scale_to = Vector3(nova_r * 1.32, 1.0, nova_r * 1.32)
+				ms2.mesh = _mesh_templates["fire_ember_bed"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 0, shadow_col, outer_col, core_col, emission_energy * 0.92)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.03, 0.0)
+				sub2_scale_from = Vector3(nova_r * 0.45, 1.0, nova_r * 0.45)
+				sub2_scale_to = Vector3(nova_r * 1.08, 1.0, nova_r * 1.08)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.35, 0.0), 12, nova_r * 0.42, Color(0.11, 0.10, 0.11, 0.92), Color(1.0, 0.45, 0.10, 0.96), 2.8, Vector2(0.65, 1.35), 0.28 * scale_mult)
+				spawn_shards("chamfered_debris", safe_pos + Vector3(0.0, 0.25, 0.0), 8, Vector3.UP, Color(1.0, 0.46, 0.10, 1.0), Vector2(3.0, 7.2), Vector2(0.35, 0.78), 0.12, -13.0)
+				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.3, 0.0), 16, Vector3.UP, core_col, Vector2(3.8, 9.2), Vector2(0.28, 0.62), 0.13, -6.5)
+				emit_flash_light = true
+				flash_energy = 5.0
+				flash_radius = 8.5
+				flash_flicker_hz = 20.0
 			elif norm_school == "frost":
 				mesh_key = "frost_hex_spire"
-				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy)
+				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 1.08)
 				scale_from = Vector3(nova_r * 0.42, 0.18, nova_r * 0.42)
-				scale_to = Vector3(nova_r * 0.72, nova_r * 0.92, nova_r * 0.72)
+				scale_to = Vector3(nova_r * 0.72, nova_r * 0.95, nova_r * 0.72)
 				ms.mesh = _mesh_templates["frost_rime_cluster"] as ArrayMesh
-				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.8)
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.85)
 				has_sub = true
 				sub_pos = safe_pos
 				sub_scale_from = Vector3(nova_r * 0.45, 0.5, nova_r * 0.45)
-				sub_scale_to = Vector3(nova_r * 1.15, 1.0, nova_r * 1.15)
+				sub_scale_to = Vector3(nova_r * 1.18, 1.0, nova_r * 1.18)
+				ms2.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s2, 0, 3, shadow_col, core_col, emission_energy * 0.95, 0.8, accent_col, 0.0, 1.25)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.05, 0.0)
+				sub2_scale_from = Vector3(nova_r * 0.45, 1.0, nova_r * 0.45)
+				sub2_scale_to = Vector3(nova_r * 1.26, 1.0, nova_r * 1.26)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.25, 0.0), 8, nova_r * 0.45, Color(0.62, 0.86, 0.98, 0.58), core_col, 1.3, Vector2(0.55, 1.05), 0.24 * scale_mult)
 				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.4, 0.0), 14, Vector3.UP, core_col, Vector2(3.2, 7.6), Vector2(0.32, 0.62), 0.15, -11.0)
+				emit_flash_light = true
+				flash_energy = 3.8
 			elif norm_school == "arcane":
 				mesh_key = "arcane_star_residue"
 				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy)
 				scale_from = Vector3(nova_r * 0.35, 1.0, nova_r * 0.35)
 				scale_to = Vector3(nova_r * 1.18, 1.0, nova_r * 1.18)
 				spin_rps = 0.8
+				mc.mesh = _mesh_templates["arcane_astrolabe_ring"] as ArrayMesh
+				_configure_volume_mat(smat_c, 5, outer_col, accent_col, core_col, emission_energy * 1.1)
+				has_core = true
+				core_offset = Vector3(0.0, 0.38 * scale_mult, 0.0)
+				core_scale_from = Vector3(nova_r * 0.32, nova_r * 0.32, nova_r * 0.32)
+				core_scale_to = Vector3(nova_r * 0.95, nova_r * 0.95, nova_r * 0.95)
+				core_spin_rps = -1.4
 				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-				_configure_sigil_mat(smat_s, 0, 0, shadow_col, core_col, emission_energy, 1.8)
+				_configure_sigil_mat(smat_s, 0, 0, shadow_col, core_col, emission_energy, 1.8, accent_col, 0.0, 1.3)
 				has_sub = true
 				sub_pos = safe_pos + Vector3(0.0, 0.1, 0.0)
 				sub_scale_from = Vector3(nova_r * 0.42, 1.0, nova_r * 0.42)
 				sub_scale_to = Vector3(nova_r * 1.24, 1.0, nova_r * 1.24)
 				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.5, 0.0), 12, Vector3.UP, core_col, Vector2(3.4, 7.4), Vector2(0.28, 0.54), 0.12, -5.0)
+				emit_flash_light = true
+				flash_energy = 4.2
 			elif norm_school == "water":
 				mesh_key = "water_crest_wave"
-				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.85, 4.8)
+				_configure_volume_mat(smat, 2, shadow_col, outer_col, core_col, emission_energy * 0.88, 4.8)
 				scale_from = Vector3(nova_r * 0.45, nova_r * 0.35, nova_r * 0.45)
-				scale_to = Vector3(nova_r * 1.15, nova_r * 0.72, nova_r * 1.15)
-				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.3, 0.0), 12, Vector3.UP, Color(0.62, 0.90, 1.0, 0.92), Vector2(2.8, 6.2), Vector2(0.28, 0.55), 0.09, -12.0)
+				scale_to = Vector3(nova_r * 1.18, nova_r * 0.78, nova_r * 1.18)
+				mc.mesh = _mesh_templates["water_swirl_ribbon"] as ArrayMesh
+				_configure_volume_mat(smat_c, 2, outer_col, accent_col, core_col, emission_energy, 5.8)
+				has_core = true
+				core_scale_from = Vector3(nova_r * 0.40, nova_r * 0.35, nova_r * 0.40)
+				core_scale_to = Vector3(nova_r * 1.05, nova_r * 0.68, nova_r * 1.05)
+				core_spin_rps = 1.6
+				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s, 0, 8, shadow_col, core_col, emission_energy * 0.9, 1.2, accent_col, 0.0, 1.15)
+				has_sub = true
+				sub_pos = safe_pos + Vector3(0.0, 0.05, 0.0)
+				sub_scale_from = Vector3(nova_r * 0.45, 1.0, nova_r * 0.45)
+				sub_scale_to = Vector3(nova_r * 1.32, 1.0, nova_r * 1.32)
+				spawn_shards("faceted_shard", safe_pos + Vector3(0.0, 0.3, 0.0), 14, Vector3.UP, Color(0.68, 0.93, 1.0, 0.94), Vector2(2.8, 6.4), Vector2(0.28, 0.55), 0.09, -12.0)
+				emit_flash_light = true
+				flash_energy = 3.2
 			else:
 				mesh_key = "holy_cross_seal" if norm_school == "holy" else "earth_crag_cluster"
 				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy)
 				scale_from = Vector3(nova_r * 0.45, nova_r * 0.40, nova_r * 0.45)
 				scale_to = Vector3(nova_r * 1.12, nova_r * 0.92, nova_r * 1.12)
+				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+				_configure_sigil_mat(smat_s, 0, school_sigil_kind, shadow_col, core_col, emission_energy, 0.8, accent_col, 0.0, 1.2)
+				has_sub = true
+				sub_pos = safe_pos + Vector3(0.0, 0.05, 0.0)
+				sub_scale_from = Vector3(nova_r * 0.48, 1.0, nova_r * 0.48)
+				sub_scale_to = Vector3(nova_r * 1.32, 1.0, nova_r * 1.32)
 				if norm_school == "holy":
-					spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.5, 0.0), 12, Vector3.UP, core_col, Vector2(1.8, 4.2), Vector2(0.45, 0.95), 0.12, 1.4)
+					spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.5, 0.0), 14, Vector3.UP, core_col, Vector2(1.8, 4.2), Vector2(0.45, 0.95), 0.12, 1.4)
 					emit_flash_light = true
+					flash_energy = 4.8
+				else:
+					spawn_shards("chamfered_debris", safe_pos + Vector3(0.0, 0.2, 0.0), 10, Vector3.UP, shadow_col.lerp(outer_col, 0.65), Vector2(3.2, 7.2), Vector2(0.35, 0.72), 0.15, -14.0)
+					spawn_smoke_plume(safe_pos + Vector3(0.0, 0.2, 0.0), 8, nova_r * 0.42, Color(0.44, 0.36, 0.26, 0.82), outer_col, 1.8, Vector2(0.45, 0.92), 0.24 * scale_mult)
 
 		"spell_pillar":
-			duration = 0.76
+			duration = 0.78
 			var pil_r: float = float(style_meta.get("radius", 1.35)) * scale_mult
 			var pil_h: float = float(style_meta.get("height", 8.0)) * scale_mult
 			if norm_school == "earth":
 				mesh_key = "earth_crag_cluster"
-				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 0.75)
+				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 0.78)
 				scale_from = Vector3(pil_r * 0.65, 0.15, pil_r * 0.65)
 				scale_to = Vector3(pil_r * 1.25, pil_h * 0.36, pil_r * 1.25)
 				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-				_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0)
+				_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.25)
 				has_sub = true
 				sub_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
 				sub_scale_from = Vector3(pil_r * 0.75, 1.0, pil_r * 0.75)
 				sub_scale_to = Vector3(pil_r * 1.85, 1.0, pil_r * 1.85)
+				ms2.mesh = _mesh_templates["billow_smoke_cluster"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 3, Color(0.30, 0.24, 0.18, 0.88), Color(0.56, 0.46, 0.34, 0.84), Color(0.84, 0.76, 0.62, 0.90), 0.3, 2.4)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.25, 0.0)
+				sub2_drift = Vector3(0.0, 1.1, 0.0)
+				sub2_scale_from = Vector3(pil_r * 0.55, pil_r * 0.32, pil_r * 0.55)
+				sub2_scale_to = Vector3(pil_r * 1.55, pil_r * 0.85, pil_r * 1.55)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.18, 0.0), 10, pil_r * 0.65, Color(0.42, 0.35, 0.26, 0.85), outer_col, 2.2, Vector2(0.52, 1.05), 0.26 * scale_mult)
 				spawn_shards("chamfered_debris", safe_pos + Vector3(0.0, 0.2, 0.0), 14, Vector3.UP, shadow_col.lerp(outer_col, 0.65), Vector2(3.6, 8.0), Vector2(0.38, 0.82), 0.18, -14.5)
+				emit_flash_light = true
+				flash_energy = 3.0
 			else:
-				# Holy / default fluted judgment light spear + separate base seal
+				# Cathedral light shaft (u_volume_kind = 7) + counter-rotating helical ribbons + ground sacred mandala + rising feathers
 				mesh_key = "holy_fluted_column"
-				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 1.15, -4.8)
+				_configure_volume_mat(smat, 7, shadow_col, outer_col, core_col, emission_energy * 1.2, -4.8, 5.5, core_col, 1.2)
 				scale_from = Vector3(pil_r * 0.42, pil_h * 1.08, pil_r * 0.42)
 				scale_to = Vector3(pil_r * 0.92, pil_h * 0.95, pil_r * 0.92)
 				spin_rps = 0.65
+				mc.mesh = _mesh_templates["helical_beam_sheath"] as ArrayMesh
+				_configure_beam_mat(smat_c, 0, 0, outer_col, accent_col, core_col, emission_energy * 1.15, 7.5, 9.0, 0.0, 4.5)
+				has_core = true
+				core_scale_from = Vector3(pil_r * 0.95, pil_r * 0.95, pil_h * 0.95)
+				core_scale_to = Vector3(pil_r * 1.38, pil_r * 1.38, pil_h * 0.92)
+				core_spin_rps = -1.1
 				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-				_configure_sigil_mat(smat_s, 0, 1 if norm_school == "holy" else 4, shadow_col, core_col, emission_energy, 0.5)
+				_configure_sigil_mat(smat_s, 0, 1 if norm_school == "holy" else school_sigil_kind, shadow_col, core_col, emission_energy * 1.1, 0.6, accent_col, 0.0, 1.3)
 				has_sub = true
 				sub_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
 				sub_scale_from = Vector3(pil_r * 0.75, 1.0, pil_r * 0.75)
-				sub_scale_to = Vector3(pil_r * 1.65, 1.0, pil_r * 1.65)
-				if norm_school == "holy":
-					ms2.mesh = _mesh_templates["holy_feather_mote"] as ArrayMesh
-					_configure_volume_mat(smat_s2, 5, outer_col, core_col, Color.WHITE, emission_energy)
-					has_sub2 = true
-					sub2_pos = safe_pos + Vector3(0.0, 0.6, 0.0)
-					sub2_drift = Vector3(0.0, 2.8, 0.0)
-					sub2_scale_from = Vector3(pil_r * 0.75, pil_r * 0.75, pil_r * 0.75)
-					sub2_scale_to = Vector3(pil_r * 1.05, pil_r * 1.05, pil_r * 1.05)
-					sub2_spin_rps = 1.2
-					spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.8, 0.0), 12, Vector3.UP, core_col, Vector2(1.4, 3.6), Vector2(0.50, 1.0), 0.12, 1.6)
+				sub_scale_to = Vector3(pil_r * 1.72, 1.0, pil_r * 1.72)
+				ms2.mesh = _mesh_templates["holy_feather_mote"] as ArrayMesh
+				_configure_volume_mat(smat_s2, 5, outer_col, core_col, Color.WHITE, emission_energy)
+				has_sub2 = true
+				sub2_pos = safe_pos + Vector3(0.0, 0.6, 0.0)
+				sub2_drift = Vector3(0.0, 3.0, 0.0)
+				sub2_scale_from = Vector3(pil_r * 0.75, pil_r * 0.75, pil_r * 0.75)
+				sub2_scale_to = Vector3(pil_r * 1.12, pil_r * 1.12, pil_r * 1.12)
+				sub2_spin_rps = 1.2
+				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.8, 0.0), 14, Vector3.UP, core_col, Vector2(1.4, 3.8), Vector2(0.50, 1.0), 0.12, 1.6)
 				emit_flash_light = true
-				flash_energy = 4.5
+				flash_energy = 4.8
+				flash_radius = 8.2
+
+		"spell_barrier":
+			# Faceted translucent hexagonal/runic energy dome shield + ground anchor ring + lower rune skirt
+			duration = 1.65
+			var dom_r: float = float(style_meta.get("radius", 1.85)) * scale_mult
+			mesh_key = "hex_barrier_dome"
+			_configure_volume_mat(smat, 6, shadow_col, outer_col, core_col, emission_energy * 1.1, 2.8, 6.0, accent_col, 0.9, 8.0)
+			scale_from = Vector3(dom_r * 0.65, dom_r * 0.65, dom_r * 0.65)
+			scale_to = Vector3(dom_r * 1.06, dom_r * 1.04, dom_r * 1.06)
+			spin_rps = 0.18
+			ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+			_configure_sigil_mat(smat_s, 0, 2, shadow_col, core_col, emission_energy, 0.6, accent_col, 0.0, 1.35)
+			has_sub = true
+			sub_pos = safe_pos + Vector3(0.0, 0.04, 0.0)
+			sub_scale_from = Vector3(dom_r * 0.85, 1.0, dom_r * 0.85)
+			sub_scale_to = Vector3(dom_r * 1.18, 1.0, dom_r * 1.18)
+			sub_spin_rps = -0.35
+			ms2.mesh = _mesh_templates["rune_cylinder_wall"] as ArrayMesh
+			_configure_sigil_mat(smat_s2, 0, 2, outer_col, core_col, emission_energy * 0.85, 1.2, accent_col, 3.0, 1.2)
+			has_sub2 = true
+			sub2_pos = safe_pos + Vector3(0.0, 0.04, 0.0)
+			sub2_scale_from = Vector3(dom_r * 0.96, dom_r * 0.35, dom_r * 0.96)
+			sub2_scale_to = Vector3(dom_r * 1.06, dom_r * 0.58, dom_r * 1.06)
+			sub2_spin_rps = 0.42
+			spawn_rising_motes(safe_pos + Vector3(0.0, 0.12, 0.0), 8, dom_r * 0.85, accent_col, Vector2(0.55, 1.15), 0.08, 0.95)
+			emit_flash_light = true
+			flash_energy = 2.6
+			flash_radius = clampf(dom_r * 3.2, 4.0, 8.5)
+
+		"spell_heal_mandala":
+			# Log Horizon / Slime warm golden-emerald ground mandala + counter-rotating upper tier + ascending light cylinder + micro-voxel petals
+			duration = 1.45
+			var heal_r: float = float(style_meta.get("radius", 2.2)) * scale_mult
+			var gold_accent := Color(1.0, 0.92, 0.44, 1.0)
+			mesh_key = "sigil_disc"
+			_configure_sigil_mat(smat, 0, 9, shadow_col, core_col, emission_energy * 1.05, 1.4, gold_accent, 0.0, 1.35)
+			scale_from = Vector3(heal_r * 0.55, 1.0, heal_r * 0.55)
+			scale_to = Vector3(heal_r * 1.18, 1.0, heal_r * 1.18)
+			spin_rps = 0.28
+			mc.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
+			_configure_sigil_mat(smat_c, 0, 9, outer_col, gold_accent, emission_energy * 1.1, -2.0, core_col, 1.0, 1.25)
+			has_core = true
+			core_offset = Vector3(0.0, 0.26 * scale_mult, 0.0)
+			core_scale_from = Vector3(heal_r * 0.40, 1.0, heal_r * 0.40)
+			core_scale_to = Vector3(heal_r * 0.90, 1.0, heal_r * 0.90)
+			core_spin_rps = -0.52
+			ms.mesh = _mesh_templates["rune_cylinder_wall"] as ArrayMesh
+			_configure_sigil_mat(smat_s, 0, 9, outer_col, gold_accent, emission_energy * 0.92, 1.8, core_col, 3.0, 1.2)
+			has_sub = true
+			sub_pos = safe_pos + Vector3(0.0, 0.04, 0.0)
+			sub_drift = Vector3(0.0, 0.35 * scale_mult, 0.0)
+			sub_scale_from = Vector3(heal_r * 0.65, heal_r * 0.55, heal_r * 0.65)
+			sub_scale_to = Vector3(heal_r * 1.08, heal_r * 1.45, heal_r * 1.08)
+			sub_spin_rps = 0.45
+			spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 16, heal_r * 0.85, gold_accent.lerp(outer_col, 0.45), Vector2(0.75, 1.45), 0.095, 1.35)
+			emit_flash_light = true
+			flash_energy = 3.4
+			flash_radius = clampf(heal_r * 3.4, 4.5, 9.0)
+
+		"spell_aftermath":
+			# Stage 4 lingering ground scorch / frost / rune / crack ring + slowly rising residual embers / smoke / sparkles
+			duration = 1.55
+			var aft_r: float = float(style_meta.get("radius", 2.0)) * scale_mult
+			mesh_key = "sigil_disc"
+			_configure_sigil_mat(smat, 0, school_sigil_kind, shadow_col, outer_col.lerp(core_col, 0.45), emission_energy * 0.65, 0.45, accent_col, 0.0, 0.95)
+			scale_from = Vector3(aft_r * 0.92, 1.0, aft_r * 0.92)
+			scale_to = Vector3(aft_r * 1.08, 1.0, aft_r * 1.08)
+			spin_rps = 0.08 if norm_school in ["arcane", "holy", "nature", "heal"] else 0.0
+
+			has_sub = true
+			sub_pos = safe_pos + Vector3(0.0, 0.03, 0.0)
+			sub_scale_from = Vector3(aft_r * 0.72, 1.0, aft_r * 0.72)
+			sub_scale_to = Vector3(aft_r * 0.88, 0.85, aft_r * 0.88)
+			if norm_school == "fire":
+				ms.mesh = _mesh_templates["fire_ember_bed"] as ArrayMesh
+				_configure_volume_mat(smat_s, 0, shadow_col, outer_col, core_col, emission_energy * 0.75)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.14, 0.0), 8, aft_r * 0.55, Color(0.12, 0.11, 0.12, 0.84), Color(1.0, 0.42, 0.08, 0.90), 1.45, Vector2(0.70, 1.35), 0.22 * scale_mult)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 8, aft_r * 0.6, core_col, Vector2(0.75, 1.4), 0.075, 1.15)
+			elif norm_school == "frost":
+				ms.mesh = _mesh_templates["frost_rime_cluster"] as ArrayMesh
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.70)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.12, 0.0), 8, aft_r * 0.6, core_col, Vector2(0.65, 1.25), 0.08, 0.75)
+			elif norm_school == "lightning":
+				ms.mesh = _mesh_templates["lightning_vitrified_scar"] as ArrayMesh
+				_configure_beam_mat(smat_s, 0, 1, shadow_col, accent_col, core_col, emission_energy * 0.75, 5.0, 9.0, 0.8, 0.0)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.15, 0.0), 8, aft_r * 0.5, core_col, Vector2(0.45, 0.95), 0.075, 1.2)
+			elif norm_school == "shadow":
+				ms.mesh = _mesh_templates["shadow_ash_patch"] as ArrayMesh
+				_configure_volume_mat(smat_s, 4, Color(0.043, 0.012, 0.078, 0.98), outer_col, core_col, emission_energy * 0.82)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 8, aft_r * 0.55, core_col, Vector2(0.70, 1.35), 0.08, 0.95)
+			elif norm_school == "nature" or norm_school == "heal" or norm_school == "poison":
+				ms.mesh = _mesh_templates["nature_moss_patch"] as ArrayMesh
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.72)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.12, 0.0), 10, aft_r * 0.65, accent_col, Vector2(0.75, 1.40), 0.085, 1.05)
+			elif norm_school == "earth":
+				ms.mesh = _mesh_templates["earth_crag_cluster"] as ArrayMesh
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.55)
+				sub_scale_from = Vector3(aft_r * 0.55, 0.35, aft_r * 0.55)
+				sub_scale_to = Vector3(aft_r * 0.62, 0.28, aft_r * 0.62)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.12, 0.0), 6, aft_r * 0.55, Color(0.42, 0.35, 0.26, 0.76), outer_col, 1.1, Vector2(0.65, 1.20), 0.22 * scale_mult)
+			elif norm_school == "water":
+				ms.mesh = _mesh_templates["water_swirl_ribbon"] as ArrayMesh
+				_configure_volume_mat(smat_s, 2, shadow_col, outer_col, core_col, emission_energy * 0.68, 3.2)
+				sub_scale_from = Vector3(aft_r * 0.62, 0.28, aft_r * 0.62)
+				sub_scale_to = Vector3(aft_r * 0.96, 0.18, aft_r * 0.96)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.10, 0.0), 8, aft_r * 0.6, core_col, Vector2(0.55, 1.05), 0.075, 0.85)
+			elif norm_school == "holy":
+				ms.mesh = _mesh_templates["holy_cross_seal"] as ArrayMesh
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.78)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.15, 0.0), 10, aft_r * 0.65, core_col, Vector2(0.75, 1.40), 0.085, 1.15)
+			else:
+				ms.mesh = _mesh_templates["arcane_star_residue"] as ArrayMesh
+				_configure_volume_mat(smat_s, 5, shadow_col, outer_col, core_col, emission_energy * 0.75)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.12, 0.0), 10, aft_r * 0.6, accent_col, Vector2(0.65, 1.30), 0.08, 1.05)
 
 		"spell_zone":
 			duration = 2.20
@@ -1767,10 +2828,11 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				sub_scale_from = Vector3(zone_r * 0.35, 0.25, zone_r * 0.35)
 				sub_scale_to = Vector3(zone_r * 0.52, zone_r * 0.65, zone_r * 0.52)
 				sub_spin_rps = 0.22
-				spawn_shards("diamond_spark", safe_pos + Vector3(0.0, 0.4, 0.0), 10, Vector3.UP, core_col, Vector2(1.2, 3.0), Vector2(0.55, 1.1), 0.11, 0.8)
+				spawn_rising_motes(safe_pos + Vector3(0.0, 0.25, 0.0), 12, zone_r * 0.65, accent_col, Vector2(0.75, 1.45), 0.095, 1.1)
 			elif norm_school == "fire":
 				mesh_key = "fire_ember_bed"
 				_configure_volume_mat(smat, 0, shadow_col, outer_col, core_col, emission_energy)
+				spawn_smoke_plume(safe_pos + Vector3(0.0, 0.15, 0.0), 8, zone_r * 0.5, Color(0.12, 0.11, 0.12, 0.85), outer_col, 1.7, Vector2(0.65, 1.25), 0.24 * scale_mult)
 			elif norm_school == "shadow":
 				mesh_key = "shadow_ash_patch"
 				_configure_volume_mat(smat, 4, Color(0.043, 0.012, 0.078, 0.98), outer_col, core_col, emission_energy)
@@ -1782,19 +2844,26 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 				sub_scale_to = Vector3(zone_r * 0.38, zone_r * 0.55, zone_r * 0.38)
 			elif norm_school == "water":
 				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 4, shadow_col, core_col, emission_energy * 0.85, 0.4)
+				_configure_sigil_mat(smat, 0, 8, shadow_col, core_col, emission_energy * 0.85, 0.7, accent_col, 0.0, 1.15)
+				ms.mesh = _mesh_templates["water_swirl_ribbon"] as ArrayMesh
+				_configure_volume_mat(smat_s, 2, shadow_col, outer_col, core_col, emission_energy * 0.85, 4.4)
+				has_sub = true
+				sub_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
+				sub_scale_from = Vector3(zone_r * 0.52, 0.35, zone_r * 0.52)
+				sub_scale_to = Vector3(zone_r * 0.96, 0.26, zone_r * 0.96)
+				sub_spin_rps = 0.65
 			elif norm_school == "earth":
 				mesh_key = "earth_crag_cluster"
 				_configure_volume_mat(smat, 5, shadow_col, outer_col, core_col, emission_energy * 0.72)
 				ms.mesh = _mesh_templates["sigil_disc"] as ArrayMesh
-				_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0)
+				_configure_sigil_mat(smat_s, 0, 4, shadow_col, core_col, emission_energy, 0.0, accent_col, 0.0, 1.15)
 				has_sub = true
 				sub_pos = safe_pos + Vector3(0.0, 0.06, 0.0)
 				sub_scale_from = Vector3(zone_r * 0.65, 1.0, zone_r * 0.65)
 				sub_scale_to = Vector3(zone_r * 1.15, 1.0, zone_r * 1.15)
 			else:
 				mesh_key = "sigil_disc"
-				_configure_sigil_mat(smat, 0, 1 if norm_school == "holy" else 0, shadow_col, core_col, emission_energy, 0.6)
+				_configure_sigil_mat(smat, 0, school_sigil_kind, shadow_col, core_col, emission_energy, 0.6, accent_col, 0.0, 1.15)
 			scale_from = Vector3(zone_r * 0.72, 1.0, zone_r * 0.72)
 			scale_to = Vector3(zone_r * 1.05, 1.0, zone_r * 1.05)
 
@@ -1802,7 +2871,7 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 		duration = clampf(float(style_meta["duration_s"]), 0.08, 12.0)
 
 	if emit_flash_light:
-		spawn_flash_light(safe_pos, outer_col.lerp(core_col, 0.45), flash_energy, flash_radius, minf(duration, 0.24))
+		spawn_flash_light(flash_pos, outer_col.lerp(core_col, 0.45), flash_energy, flash_radius, minf(duration, 0.28), flash_flicker_hz)
 
 	mi.mesh = _mesh_templates.get(mesh_key, _mesh_templates.get("slash_unit_strip")) as ArrayMesh
 	var init_xf := Transform3D(base_basis.scaled_local(scale_from), start_pos)
@@ -1855,6 +2924,7 @@ func _spawn_single_actor(kind: String, world_pos: Vector3, forward: Vector3, sty
 	slot["core_offset"] = core_offset
 	slot["core_scale_from"] = core_scale_from
 	slot["core_scale_to"] = core_scale_to
+	slot["core_spin_rps"] = core_spin_rps
 	slot["has_sub"] = has_sub
 	slot["sub_pos"] = sub_pos
 	slot["sub_drift"] = sub_drift
@@ -1952,6 +3022,11 @@ func _build_mesh_templates() -> void:
 	_mesh_templates["nature_moss_patch"] = _build_nature_moss_patch_mesh()
 	_mesh_templates["arcane_astrolabe_ring"] = _build_arcane_astrolabe_ring_mesh()
 	_mesh_templates["arcane_star_residue"] = _build_arcane_star_residue_mesh()
+	_mesh_templates["rune_cylinder_wall"] = _build_rune_cylinder_wall_mesh()
+	_mesh_templates["hex_barrier_dome"] = _build_hex_barrier_dome_mesh()
+	_mesh_templates["helical_beam_sheath"] = _build_helical_beam_sheath_mesh()
+	_mesh_templates["billow_smoke_cluster"] = _build_billow_smoke_cluster_mesh()
+	_mesh_templates["water_swirl_ribbon"] = _build_water_swirl_ribbon_mesh()
 
 
 func _finalize_indexed(verts: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> ArrayMesh:
@@ -2479,4 +3554,128 @@ func _build_arcane_star_residue_mesh() -> ArrayMesh:
 		var ang: float = float(i) / 8.0 * TAU
 		var r_tip: float = 0.96 if (i % 2 == 0) else 0.58
 		_push_oriented_voxel_bar(v, n, uv, idx, Vector3(0.0, 0.018, 0.0), Vector3(cos(ang) * r_tip, 0.018, sin(ang) * r_tip), 0.030, 0.016)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_voxel_smoke_mote_mesh() -> ArrayMesh:
+	# Chamfered micro-voxel cloud / mana-mote cube for MultiMesh bank 3
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	_push_voxel_box(v, n, uv, idx, -0.44, -0.44, -0.44, 0.44, 0.44, 0.44)
+	_push_voxel_box(v, n, uv, idx, -0.54, -0.26, -0.26, 0.54, 0.26, 0.26)
+	_push_voxel_box(v, n, uv, idx, -0.26, -0.54, -0.26, 0.26, 0.54, 0.26)
+	_push_voxel_box(v, n, uv, idx, -0.26, -0.26, -0.54, 0.26, 0.26, 0.54)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_rune_cylinder_wall_mesh() -> ArrayMesh:
+	# Open UV'd vertical cylinder for Stage 1 rising rune-light curtain around magic circles
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	var sides: int = 24
+	for i: int in range(sides + 1):
+		var uf: float = float(i) / float(sides)
+		var ang: float = uf * TAU
+		var ca: float = cos(ang); var sa: float = sin(ang)
+		var nv := Vector3(ca, 0.0, sa)
+		v.append(Vector3(ca, 0.0, sa)); n.append(nv); uv.append(Vector2(uf, 0.0))
+		v.append(Vector3(ca * 1.04, 1.0, sa * 1.04)); n.append(nv); uv.append(Vector2(uf, 1.0))
+	for i: int in range(sides):
+		var a: int = i * 2
+		idx.append(a); idx.append(a + 2); idx.append(a + 1)
+		idx.append(a + 1); idx.append(a + 2); idx.append(a + 3)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_hex_barrier_dome_mesh() -> ArrayMesh:
+	# Faceted geodesic/octagonal hemisphere dome for spell_barrier
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	var segs: int = 12
+	var rings: int = 4
+	for r_i: int in range(rings + 1):
+		var vf: float = float(r_i) / float(rings)
+		var phi: float = vf * PI * 0.5
+		var ring_r: float = cos(phi)
+		var y: float = sin(phi)
+		for s_i: int in range(segs + 1):
+			var uf: float = float(s_i) / float(segs)
+			var theta: float = uf * TAU
+			var px: float = cos(theta) * ring_r
+			var pz: float = sin(theta) * ring_r
+			var p := Vector3(px, y, pz)
+			v.append(p)
+			n.append(p.normalized() if p.length_squared() > 1e-6 else Vector3.UP)
+			uv.append(Vector2(uf, vf))
+	var stride: int = segs + 1
+	for r_i: int in range(rings):
+		for s_i: int in range(segs):
+			var a: int = r_i * stride + s_i
+			idx.append(a); idx.append(a + 1); idx.append(a + stride)
+			idx.append(a + 1); idx.append(a + stride + 1); idx.append(a + stride)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_helical_beam_sheath_mesh() -> ArrayMesh:
+	# Twin outer twisted helical ribbon strands wrapping around spell_beam / spell_pillar / thrust_lance
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	var segs: int = 24
+	var turns: float = 2.5
+	var ribbon_half_w: float = 0.14
+	for strand: int in range(2):
+		var base_idx: int = v.size()
+		var phase: float = float(strand) * PI
+		for i: int in range(segs + 1):
+			var u: float = float(i) / float(segs)
+			var ang: float = u * turns * TAU + phase
+			var rad: float = 0.54 + 0.14 * sin(u * PI)
+			var z: float = -u
+			var cx: float = cos(ang) * rad
+			var cy: float = sin(ang) * rad
+			var tangent_x: float = -sin(ang) * ribbon_half_w
+			var tangent_y: float = cos(ang) * ribbon_half_w
+			var nv := Vector3(cos(ang), sin(ang), 0.0)
+			v.append(Vector3(cx - tangent_x, cy - tangent_y, z)); n.append(nv); uv.append(Vector2(u, 0.0))
+			v.append(Vector3(cx + tangent_x, cy + tangent_y, z)); n.append(nv); uv.append(Vector2(u, 1.0))
+		for i: int in range(segs):
+			var a: int = base_idx + i * 2
+			idx.append(a); idx.append(a + 1); idx.append(a + 2)
+			idx.append(a + 1); idx.append(a + 3); idx.append(a + 2)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_billow_smoke_cluster_mesh() -> ArrayMesh:
+	# Multi-lobe stepped micro-voxel Teardown smoke cloud cluster
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	_push_voxel_box(v, n, uv, idx, -0.34, -0.22, -0.34, 0.34, 0.34, 0.34)
+	_push_voxel_box(v, n, uv, idx, -0.58, -0.18, -0.24, -0.16, 0.24, 0.26)
+	_push_voxel_box(v, n, uv, idx, 0.16, -0.16, -0.26, 0.58, 0.26, 0.24)
+	_push_voxel_box(v, n, uv, idx, -0.26, -0.16, 0.16, 0.26, 0.26, 0.56)
+	_push_voxel_box(v, n, uv, idx, -0.24, -0.18, -0.56, 0.24, 0.24, -0.16)
+	_push_voxel_box(v, n, uv, idx, -0.28, 0.26, -0.28, 0.28, 0.64, 0.28)
+	_push_voxel_box(v, n, uv, idx, -0.44, 0.18, 0.08, -0.06, 0.50, 0.44)
+	_push_voxel_box(v, n, uv, idx, 0.08, 0.20, -0.44, 0.44, 0.52, -0.06)
+	_push_voxel_box(v, n, uv, idx, -0.16, 0.58, -0.16, 0.16, 0.84, 0.16)
+	return _finalize_indexed(v, n, uv, idx)
+
+
+func _build_water_swirl_ribbon_mesh() -> ArrayMesh:
+	# Curved swirling hydro ribbon mesh for water_spell.gd and hydro surge
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	var segs: int = 22
+	for arm: int in range(2):
+		var base_idx: int = v.size()
+		var phase: float = float(arm) * PI
+		for i: int in range(segs + 1):
+			var u: float = float(i) / float(segs)
+			var ang: float = u * TAU * 1.45 + phase
+			var r_in: float = 0.26 + u * 0.48
+			var r_out: float = r_in + (0.16 + 0.18 * sin(u * PI))
+			var y_lo: float = u * 0.52
+			var y_hi: float = y_lo + 0.24 * sin(u * PI) + 0.06
+			var ca: float = cos(ang); var sa: float = sin(ang)
+			var nv := Vector3(ca, 0.55, sa).normalized()
+			v.append(Vector3(ca * r_in, y_lo, sa * r_in)); n.append(nv); uv.append(Vector2(u, 0.0))
+			v.append(Vector3(ca * r_out, y_hi, sa * r_out)); n.append(nv); uv.append(Vector2(u, 1.0))
+		for i: int in range(segs):
+			var a: int = base_idx + i * 2
+			idx.append(a); idx.append(a + 1); idx.append(a + 2)
+			idx.append(a + 1); idx.append(a + 3); idx.append(a + 2)
 	return _finalize_indexed(v, n, uv, idx)

@@ -1,12 +1,14 @@
 class_name CombatBladeRibbon
 extends Node3D
 
-## Track 2B: Zero-GC pooled world-space weapon blade ribbon trail (Godot 4.7 Forward+).
+## Track 2B + Track 14: Zero-GC pooled world-space weapon blade ribbon trail (Godot 4.7 Forward+).
 ## Pattern adapted from OBKF/Godot-Trail-System / EDGEFLUX Lite:
-## - Fixed pool of 6 emitters x 24 Catmull-Rom-smoothed quad segments.
+## - Fixed pool of 6 emitters x 24 Catmull-Rom-smoothed quad segments with crisp hilt->tip & tail->head taper.
 ## - Pre-allocated PackedVector3Array / PackedVector2Array / PackedFloat32Array buffers.
 ## - Dual-layer rendering: cel-quantized wake backing (u_pass_mode = 0) and
 ##   additive-equivalent HDR razor outer 12% edge (u_pass_mode = 1).
+## - Supports weapon archetypes (0=agile SAO, 1=heavy molten cleave, 2=helical thrust, 3=arrow wake)
+##   plus u_ink_color, u_spark_density, and optional fast-tip spark callback (zero node/RID allocs).
 ## - Driven strictly by hitstop-scaled fx_dt / u_local_time.
 ## - Idempotent shutdown() guarantees active_rid_holders == 0.
 
@@ -17,6 +19,41 @@ const RIBBON_SEGMENTS: int = 24
 const VERT_COUNT: int = (RIBBON_SEGMENTS + 1) * 2
 const SAMPLE_LIFETIME_S: float = 0.22
 const MIN_SAMPLE_DIST_SQ: float = 0.0004
+const TIP_SPARK_MIN_STEP_SQ: float = 0.0196
+
+const WEAPON_STYLE_INDEX: Dictionary = {
+	"agile": 0,
+	"sao": 0,
+	"sword": 0,
+	"1h_sword": 0,
+	"dagger": 0,
+	"dagger_dual": 0,
+	"slash_arc": 0,
+	"dual_flurry_x": 0,
+	"heavy": 1,
+	"molten": 1,
+	"cleave": 1,
+	"heavy_cleave": 1,
+	"overhead_slam": 1,
+	"2h_greatsword": 1,
+	"2h_hammer": 1,
+	"1h_axe": 1,
+	"1h_mace": 1,
+	"thrust": 2,
+	"helical": 2,
+	"spear": 2,
+	"lance": 2,
+	"polearm_spear": 2,
+	"thrust_lance": 2,
+	"arrow": 3,
+	"wake": 3,
+	"bow": 3,
+	"bow_ranged": 3,
+	"bow_trail": 3,
+	"crossbow": 3,
+	"bolt": 3,
+	"bolt_streak": 3,
+}
 
 @export var emitter_capacity: int = DEFAULT_EMITTER_CAPACITY
 
@@ -27,6 +64,7 @@ var _is_shut_down: bool = false
 var _active_count: int = 0
 var _seq: int = 0
 var _can_update_vertex_region: bool = true
+var _tip_spark_callback: Callable = Callable()
 
 
 func _exit_tree() -> void:
@@ -50,6 +88,25 @@ func initialize(capacity: int = -1) -> void:
 	_initialized = true
 
 
+func set_tip_spark_callback(cb: Callable) -> void:
+	_tip_spark_callback = cb
+
+
+static func resolve_weapon_style_index(style_val: Variant) -> int:
+	if style_val is int:
+		return clampi(int(style_val), 0, 3)
+	var key: String = str(style_val).strip_edges().to_lower()
+	if WEAPON_STYLE_INDEX.has(key):
+		return int(WEAPON_STYLE_INDEX[key])
+	if key.contains("heavy") or key.contains("hammer") or key.contains("greatsword") or key.contains("cleave") or key.contains("axe"):
+		return 1
+	if key.contains("thrust") or key.contains("spear") or key.contains("lance") or key.contains("polearm"):
+		return 2
+	if key.contains("arrow") or key.contains("bow") or key.contains("bolt"):
+		return 3
+	return 0
+
+
 func push_blade_sample(
 	emitter_id: String,
 	hilt_pos: Vector3,
@@ -70,6 +127,8 @@ func push_blade_sample(
 	var raw_tips: PackedVector3Array = em["raw_tips"] as PackedVector3Array
 	var raw_ages: PackedFloat32Array = em["raw_ages"] as PackedFloat32Array
 	var count: int = int(em["sample_count"])
+	var prev_tip: Vector3 = raw_tips[count - 1] if count > 0 else tip_pos
+	var tip_step_sq: float = prev_tip.distance_squared_to(tip_pos) if count > 0 else 0.0
 
 	if count > 0:
 		var last_idx: int = count - 1
@@ -84,7 +143,7 @@ func push_blade_sample(
 			em["raw_ages"] = raw_ages
 			em["emitting"] = true
 			_emitters[idx] = em
-			return {"ok": true, "emitter_index": idx, "sample_count": count, "deduped": true}
+			return {"ok": true, "emitter_index": idx, "sample_count": count, "deduped": true, "weapon_style": int(em.get("weapon_style", 0))}
 
 	if count < MAX_RAW_SAMPLES:
 		raw_hilts[count] = hilt_pos
@@ -101,6 +160,31 @@ func push_blade_sample(
 		raw_tips[MAX_RAW_SAMPLES - 1] = tip_pos
 		raw_ages[MAX_RAW_SAMPLES - 1] = 0.0
 
+	var weapon_style_idx: int = resolve_weapon_style_index(style_meta.get("weapon_style", style_meta.get("style_id", 0)))
+	var default_wake: Color = Color(0.10, 0.16, 0.24, 0.92)
+	var default_body: Color = Color(0.56, 0.80, 0.98, 0.96)
+	var default_edge: Color = Color(1.0, 0.98, 0.92, 1.0)
+	var default_ink: Color = Color(0.05, 0.06, 0.12, 1.0)
+	var default_spark_density: float = 0.65
+	if weapon_style_idx == 1:
+		default_wake = Color(0.18, 0.05, 0.02, 0.95)
+		default_body = Color(0.98, 0.44, 0.10, 0.96)
+		default_edge = Color(1.0, 0.94, 0.62, 1.0)
+		default_ink = Color(0.10, 0.02, 0.01, 1.0)
+		default_spark_density = 1.15
+	elif weapon_style_idx == 2:
+		default_wake = Color(0.08, 0.18, 0.34, 0.92)
+		default_body = Color(0.46, 0.86, 1.0, 0.96)
+		default_edge = Color(0.96, 0.99, 1.0, 1.0)
+		default_ink = Color(0.04, 0.08, 0.16, 1.0)
+		default_spark_density = 0.85
+	elif weapon_style_idx == 3:
+		default_wake = Color(0.16, 0.24, 0.32, 0.84)
+		default_body = Color(0.76, 0.92, 1.0, 0.92)
+		default_edge = Color(1.0, 0.99, 0.95, 1.0)
+		default_ink = Color(0.08, 0.12, 0.18, 1.0)
+		default_spark_density = 0.45
+
 	_seq += 1
 	em["emitter_id"] = emitter_id
 	em["active"] = true
@@ -112,13 +196,16 @@ func push_blade_sample(
 	em["raw_ages"] = raw_ages
 	em["lifetime"] = clampf(float(style_meta.get("lifetime_s", SAMPLE_LIFETIME_S)), 0.08, 0.85)
 	em["idle_fade"] = 1.0
+	em["weapon_style"] = weapon_style_idx
 
-	var wake_col: Color = style_meta.get("wake_color", Color(0.10, 0.16, 0.24, 0.92)) as Color
-	var body_col: Color = style_meta.get("body_color", Color(0.56, 0.80, 0.98, 0.96)) as Color
-	var edge_col: Color = style_meta.get("edge_color", Color(1.0, 0.98, 0.92, 1.0)) as Color
-	var emission_energy: float = float(style_meta.get("emission_energy", 3.6))
-	_apply_style_uniforms(em["mat_wake"], wake_col, body_col, edge_col, emission_energy)
-	_apply_style_uniforms(em["mat_edge"], wake_col, body_col, edge_col, emission_energy * 1.35)
+	var wake_col: Color = style_meta.get("wake_color", default_wake) as Color
+	var body_col: Color = style_meta.get("body_color", default_body) as Color
+	var edge_col: Color = style_meta.get("edge_color", default_edge) as Color
+	var ink_col: Color = style_meta.get("ink_color", default_ink) as Color
+	var spark_density: float = clampf(float(style_meta.get("spark_density", default_spark_density)), 0.0, 2.5)
+	var emission_energy: float = float(style_meta.get("emission_energy", 3.8 if weapon_style_idx == 1 else 3.6))
+	_apply_style_uniforms(em["mat_wake"], wake_col, body_col, edge_col, emission_energy, ink_col, weapon_style_idx, spark_density)
+	_apply_style_uniforms(em["mat_edge"], wake_col, body_col, edge_col, emission_energy * 1.35, ink_col, weapon_style_idx, spark_density)
 
 	if count >= 2:
 		_rebuild_ribbon_vertices(em)
@@ -128,11 +215,22 @@ func push_blade_sample(
 			mw.visible = true
 		if me != null and is_instance_valid(me):
 			me.visible = true
+		if tip_step_sq >= TIP_SPARK_MIN_STEP_SQ and spark_density > 0.05:
+			var cb: Callable = style_meta.get("spark_callback", _tip_spark_callback) as Callable
+			if cb.is_valid():
+				var tip_dir: Vector3 = (tip_pos - prev_tip).normalized()
+				cb.call(tip_pos, tip_dir, edge_col, weapon_style_idx)
 
 	_emitters[idx] = em
 	if not was_active:
 		_active_count += 1
-	return {"ok": true, "emitter_index": idx, "sample_count": count, "deduped": false}
+	return {
+		"ok": true,
+		"emitter_index": idx,
+		"sample_count": count,
+		"deduped": false,
+		"weapon_style": weapon_style_idx,
+	}
 
 
 func stop_emitter(emitter_id: String) -> void:
@@ -184,7 +282,7 @@ func step(fx_dt: float) -> void:
 			em["sample_count"] = count
 			em["raw_hilts"] = raw_hilts
 			em["raw_tips"] = raw_tips
-			em["raw_ages"] = raw_ages
+		em["raw_ages"] = raw_ages
 
 		var is_emitting: bool = bool(em["emitting"])
 		var mw: MeshInstance3D = em["node_wake"] as MeshInstance3D
@@ -296,6 +394,7 @@ func shutdown() -> Dictionary:
 
 	_emitters.clear()
 	_ribbon_shader = null
+	_tip_spark_callback = Callable()
 	_active_count = 0
 	_initialized = false
 	_is_shut_down = true
@@ -386,6 +485,7 @@ func _allocate_emitters(cap: int) -> void:
 			"local_time": 0.0,
 			"lifetime": SAMPLE_LIFETIME_S,
 			"sample_count": 0,
+			"weapon_style": 0,
 			"raw_hilts": raw_hilts,
 			"raw_tips": raw_tips,
 			"raw_ages": raw_ages,
@@ -415,6 +515,9 @@ func _create_ribbon_material(pass_mode: int) -> Material:
 		smat.set_shader_parameter("u_local_time", 0.0)
 		smat.set_shader_parameter("u_progress", 0.0)
 		smat.set_shader_parameter("u_fade_alpha", 1.0)
+		smat.set_shader_parameter("u_ink_color", Color(0.05, 0.06, 0.12, 1.0))
+		smat.set_shader_parameter("u_weapon_style", 0)
+		smat.set_shader_parameter("u_spark_density", 0.65)
 		return smat
 	var fb := StandardMaterial3D.new()
 	fb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -428,7 +531,10 @@ func _apply_style_uniforms(
 	wake_col: Color,
 	body_col: Color,
 	edge_col: Color,
-	emission_energy: float
+	emission_energy: float,
+	ink_col: Color = Color(0.05, 0.06, 0.12, 1.0),
+	weapon_style: int = 0,
+	spark_density: float = 0.65
 ) -> void:
 	if mat_val is ShaderMaterial:
 		var smat: ShaderMaterial = mat_val as ShaderMaterial
@@ -436,6 +542,9 @@ func _apply_style_uniforms(
 		smat.set_shader_parameter("u_body_color", body_col)
 		smat.set_shader_parameter("u_edge_color", edge_col)
 		smat.set_shader_parameter("u_emission_energy", emission_energy)
+		smat.set_shader_parameter("u_ink_color", ink_col)
+		smat.set_shader_parameter("u_weapon_style", weapon_style)
+		smat.set_shader_parameter("u_spark_density", spark_density)
 
 
 func _find_or_acquire_emitter(emitter_id: String) -> int:
@@ -485,8 +594,12 @@ func _rebuild_ribbon_vertices(em: Dictionary) -> void:
 	var max_idx: int = count - 1
 	var inv_seg: float = 1.0 / float(RIBBON_SEGMENTS)
 
+	var weapon_style: int = int(em.get("weapon_style", 0))
+	var hilt_pull_base: float = 0.04 if weapon_style == 1 else (0.16 if weapon_style == 3 else 0.08)
+
 	for s: int in range(RIBBON_SEGMENTS + 1):
-		var f: float = float(s) * inv_seg * float(max_idx)
+		var u: float = float(s) * inv_seg
+		var f: float = u * float(max_idx)
 		var seg_i: int = mini(int(floor(f)), max_idx - 1)
 		var local_t: float = clampf(f - float(seg_i), 0.0, 1.0)
 		var i0: int = maxi(0, seg_i - 1)
@@ -495,7 +608,13 @@ func _rebuild_ribbon_vertices(em: Dictionary) -> void:
 		var i3: int = mini(max_idx, seg_i + 2)
 		var h_pt: Vector3 = _catmull_rom(raw_hilts[i0], raw_hilts[i1], raw_hilts[i2], raw_hilts[i3], local_t)
 		var t_pt: Vector3 = _catmull_rom(raw_tips[i0], raw_tips[i1], raw_tips[i2], raw_tips[i3], local_t)
-		verts[s * 2] = h_pt
+		# Crisp anime blade taper: tail pinches smoothly toward the outer tip edge, head bevels cleanly
+		var tail_taper: float = pow(smoothstep(0.0, 0.30, u), 0.75)
+		var head_bevel: float = 1.0 - smoothstep(0.94, 1.0, u) * 0.10
+		var width_keep: float = clampf(tail_taper * head_bevel, 0.05, 1.0)
+		var inner_pull: float = clampf(1.0 - width_keep + hilt_pull_base * (1.0 - u), 0.0, 0.95)
+		var tapered_hilt: Vector3 = h_pt.lerp(t_pt, inner_pull)
+		verts[s * 2] = tapered_hilt
 		verts[s * 2 + 1] = t_pt
 
 	em["verts"] = verts

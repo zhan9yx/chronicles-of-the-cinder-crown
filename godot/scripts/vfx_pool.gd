@@ -4,7 +4,7 @@ extends Node3D
 ## Seat 213B: Forward+ Depth-Soft VFX Particle Pool (Godot 4.7)
 ## - Backward-compatible with M1 VfxPool (vertical_slice_main.gd).
 ## - Fixes the known 1-RID leak (DummyShaderE / ParticlesShaderRD) on exit by
-##   eliminating ParticleProcessMaterial, using custom ShaderMaterial pipelines
+##   eliminating built-in process particle materials, using custom ShaderMaterial pipelines
 ##   (seed_particles.gdshader + seed_soft_particle.gdshader), and executing an
 ##   idempotent teardown on shutdown(), _exit_tree(), and NOTIFICATION_PREDELETE.
 ## - Supports priority preemption when full, zero stale trail on slot reuse,
@@ -316,7 +316,7 @@ func spawn_routed_effect(
 
 
 ## Wave C3 locked API: spawns a routed GPUParticles3D burst with custom school/color/physics
-## ShaderMaterial overrides (zero ParticleProcessMaterial, zero shared-material bleed).
+## ShaderMaterial overrides (custom shader process pipeline, zero shared-material bleed).
 func spawn_styled_effect(
 	route_kind: String,
 	style_override: Dictionary,
@@ -383,8 +383,8 @@ func spawn_styled_effect(
 	return res
 
 
-## Wave C3 locked API: spawns a zero-GC pooled procedural 3D weapon-arc or spell VFX actor
-## across all 17 actor_kind geometries (owned and torn down by VfxPool.shutdown()).
+## Wave C3 + Track 14 locked API: spawns a zero-GC pooled procedural 3D weapon-arc or spell VFX actor
+## across all 22 actor_kind geometries (owned and torn down by VfxPool.shutdown()).
 func spawn_combat_actor(
 	actor_kind: String,
 	world_pos: Vector3,
@@ -396,6 +396,60 @@ func spawn_combat_actor(
 	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
 		return {"ok": false, "reason": "combat_vfx_actors_unavailable", "actor_kind": actor_kind}
 	return _combat_vfx_actors.call("spawn_actor", actor_kind, world_pos, forward, style_meta) as Dictionary
+
+
+## Track 14: High-level 4-phase spell choreography (Stage 1 sigil + mana spiral ->
+## Stage 2 delivery -> Stage 3 detonation + OmniLight3D flash -> Stage 4 aftermath).
+func spawn_spell_choreography(
+	school_token: String,
+	origin: Vector3,
+	target: Vector3,
+	style_meta: Dictionary = {}
+) -> Dictionary:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return {"ok": false, "reason": "combat_vfx_actors_unavailable", "school": school_token}
+	return _combat_vfx_actors.call("spawn_spell_choreography", school_token, origin, target, style_meta) as Dictionary
+
+
+func spawn_smoke_plume(
+	origin: Vector3,
+	count: int = 8,
+	spread_r: float = 0.45,
+	smoke_color: Color = Color(0.14, 0.12, 0.13, 0.90),
+	ember_tint: Color = Color(1.0, 0.45, 0.12, 0.92),
+	rise_speed: float = 2.4,
+	life_range: Vector2 = Vector2(0.55, 1.15),
+	scale_base: float = 0.24
+) -> int:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return 0
+	return int(_combat_vfx_actors.call("spawn_smoke_plume", origin, count, spread_r, smoke_color, ember_tint, rise_speed, life_range, scale_base))
+
+
+func spawn_mana_spiral(
+	origin: Vector3,
+	count: int = 12,
+	radius_m: float = 1.25,
+	color: Color = Color(0.68, 0.46, 1.0, 1.0),
+	accent_color: Color = Color(0.96, 0.92, 1.0, 1.0),
+	duration_s: float = 0.62,
+	rise_m: float = 1.35
+) -> int:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return 0
+	return int(_combat_vfx_actors.call("spawn_mana_spiral", origin, count, radius_m, color, accent_color, duration_s, rise_m))
+
+
+func has_active_actors() -> bool:
+	var active_actors: bool = _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors) and _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors"))
+	var active_trails: bool = _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon) and _combat_blade_ribbon.has_method("has_active_trails") and bool(_combat_blade_ribbon.call("has_active_trails"))
+	return active_actors or active_trails
 
 
 ## Track 2B: advances active 3D weapon/spell VFX actors, MultiMesh shards, lights,
@@ -449,12 +503,13 @@ func spawn_flash_light(
 	color: Color,
 	energy: float = 3.2,
 	radius: float = 6.5,
-	duration_s: float = 0.18
+	duration_s: float = 0.18,
+	flicker_hz: float = 0.0
 ) -> void:
 	_ensure_initialized()
 	_ensure_combat_vfx_actors()
 	if _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors):
-		_combat_vfx_actors.call("spawn_flash_light", world_pos, color, energy, radius, duration_s)
+		_combat_vfx_actors.call("spawn_flash_light", world_pos, color, energy, radius, duration_s, flicker_hz)
 
 
 func flash_target_hit(
@@ -662,6 +717,7 @@ func get_pool_stats() -> Dictionary:
 		"quality_tier": quality_tier,
 		"density_multiplier": get_density_multiplier(),
 		"active_rid_holders": get_active_rid_holder_count(),
+		"has_active_actors": has_active_actors(),
 		"eviction_count": _eviction_count,
 		"reuse_count": _reuse_count,
 		"combat_actor_stats": actor_stats,
@@ -868,7 +924,28 @@ func _ensure_combat_blade_ribbon() -> void:
 	ribbon.name = "CombatBladeRibbon"
 	add_child(ribbon)
 	ribbon.call("initialize")
+	if ribbon.has_method("set_tip_spark_callback"):
+		ribbon.call("set_tip_spark_callback", Callable(self, "_on_blade_tip_spark"))
 	_combat_blade_ribbon = ribbon
+
+
+func _on_blade_tip_spark(tip_pos: Vector3, tip_dir: Vector3, edge_col: Color, weapon_style: int) -> void:
+	if _is_shut_down or _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return
+	var spark_count: int = 3 if weapon_style == 1 else 2
+	var spark_scale: float = 0.10 if weapon_style == 1 else 0.075
+	_combat_vfx_actors.call(
+		"spawn_shards",
+		"diamond_spark",
+		tip_pos,
+		spark_count,
+		tip_dir,
+		edge_col,
+		Vector2(2.4, 5.8),
+		Vector2(0.10, 0.22),
+		spark_scale,
+		-8.0
+	)
 
 
 func _build_styled_spec(route_kind: String, style_override: Dictionary) -> Dictionary:

@@ -1,10 +1,14 @@
 shader_type spatial;
 render_mode blend_premul_alpha, depth_draw_never, cull_disabled, unshaded;
 
-// Track 2A: Hard-edged sweeping weapon slash crescent shader (Godot 4.7 Forward+).
-// Ports [tailT, headT] sweeping arc window + u_helix_rise + u_blade_crown from
-// src/engine/KinematicCombatAndSpellVfx3D.js (SLASH_RIBBON_VERT) aligned to Godot -Z forward.
-// Zero hint_depth_texture overhead; driven strictly by u_local_time (hitstop-scaled).
+// Track 14: Hard-edged SAO / anime-fantasy sweeping weapon slash crescent shader (Godot 4.7 Forward+).
+// Preserves [tailT, headT] sweeping crescent arc vertex shader + u_helix_rise + u_blade_crown.
+// Zero depth-texture sampling overhead; driven strictly by hitstop-scaled u_local_time.
+// u_slash_style:
+//   0 = agile SAO arc (razor cyan/silver speed-lines, crisp tip)
+//   1 = heavy molten cleave (jagged Voronoi tears, broad saturated core, heavy ember sparks)
+//   2 = overhead crush (shock-rib cross striations, thick dark ink under-edge, impact sparks)
+//   3 = dual X-cross (high-speed criss-cross glint streaks, twin razor shimmer)
 
 uniform float u_local_time = 0.0;
 uniform int u_pass_mode = 0;
@@ -26,12 +30,22 @@ uniform float u_noise_scale : hint_range(1.0, 24.0) = 8.0;
 uniform float u_scroll_speed : hint_range(-16.0, 16.0) = 7.5;
 uniform float u_erode_width : hint_range(0.025, 0.05) = 0.032;
 
+uniform vec4 u_ink_color : source_color = vec4(0.06, 0.09, 0.16, 0.95);
+uniform int u_slash_style = 0;
+uniform float u_spark_density : hint_range(0.0, 2.0) = 1.0;
+
 varying vec2 v_uv;
 
 vec2 hash22(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
 }
 
 float voronoi_streak(vec2 x) {
@@ -47,6 +61,21 @@ float voronoi_streak(vec2 x) {
 		}
 	}
 	return sqrt(min_d);
+}
+
+float slash_tail_sparks(vec2 uv, float t, float scroll, float density) {
+	if (density <= 0.01) {
+		return 0.0;
+	}
+	vec2 g = uv * vec2(16.0, 8.0) - vec2(t * scroll * 0.42, 0.0);
+	vec2 id = floor(g);
+	vec2 f = fract(g);
+	vec2 rnd = hash22(id + vec2(4.7, 9.2));
+	float keep = step(clamp(0.84 - density * 0.15, 0.45, 0.92), hash21(id + vec2(11.3, 3.9)));
+	vec2 d = (f - mix(vec2(0.20), vec2(0.80), rnd)) * vec2(0.72, 1.55);
+	float fleck = 1.0 - smoothstep(0.08, 0.15, abs(d.x) + abs(d.y));
+	float zone = smoothstep(0.06, 0.24, uv.x) * (1.0 - smoothstep(0.65, 0.88, uv.x)) * smoothstep(0.18, 0.42, uv.y);
+	return fleck * keep * zone;
 }
 
 void vertex() {
@@ -69,47 +98,103 @@ void vertex() {
 void fragment() {
 	float u = clamp(v_uv.x, 0.0, 1.0);
 	float v = clamp(v_uv.y, 0.0, 1.0);
-	float ew = clamp(u_erode_width, 0.025, 0.045);
+	float t = u_local_time;
+	float ew = clamp(u_erode_width, 0.025, 0.048);
 	float life_fade = clamp(u_fade_alpha * (1.0 - pow(clamp(u_progress, 0.0, 1.0), 2.35)), 0.0, 1.0);
 
-	float streak_cell = voronoi_streak(vec2(u * u_noise_scale - u_local_time * u_scroll_speed * 0.28, v * 5.2));
-	float fine_notch = voronoi_streak(vec2(u * 15.0 - u_local_time * u_scroll_speed * 0.40, v * 12.0));
+	// Style parameters
+	float noise_mul = 1.0;
+	float stripe_freq = 22.0;
+	float ink_thickness = 0.14;
+	float spark_mul = 1.0;
+	float razor_lo = 0.82;
 
-	float wake_cut = smoothstep(0.18 - ew, 0.18 + ew, u + (streak_cell - 0.48) * 0.24);
-	float tip_cap = 1.0 - smoothstep(0.92, 0.985, u);
-	float inner_cut = smoothstep(0.16 - ew, 0.16 + ew, v + (fine_notch - 0.5) * 0.18);
-	float outer_cap = 1.0 - smoothstep(0.97, 1.0, v);
+	if (u_slash_style == 1) {
+		// Heavy molten cleave
+		noise_mul = 0.82;
+		stripe_freq = 14.0;
+		ink_thickness = 0.20;
+		spark_mul = 1.55;
+		razor_lo = 0.78;
+	} else if (u_slash_style == 2) {
+		// Overhead crush
+		noise_mul = 0.95;
+		stripe_freq = 16.0;
+		ink_thickness = 0.22;
+		spark_mul = 1.35;
+		razor_lo = 0.80;
+	} else if (u_slash_style == 3) {
+		// Dual X-cross
+		noise_mul = 1.25;
+		stripe_freq = 28.0;
+		ink_thickness = 0.12;
+		spark_mul = 1.20;
+		razor_lo = 0.84;
+	}
+
+	float streak_cell = voronoi_streak(vec2(u * u_noise_scale * noise_mul - t * u_scroll_speed * 0.28, v * 5.2));
+	float fine_notch = voronoi_streak(vec2(u * 15.0 * noise_mul - t * u_scroll_speed * 0.40, v * 12.0));
+
+	float wake_cut = smoothstep(0.16 - ew, 0.16 + ew, u + (streak_cell - 0.48) * 0.25);
+	float tip_cap = 1.0 - smoothstep(0.925, 0.988, u);
+	float inner_field = v + (fine_notch - 0.5) * (u_slash_style == 1 ? 0.24 : 0.17);
+	float inner_cut = smoothstep(0.15 - ew, 0.15 + ew, inner_field);
+	float outer_cap = 1.0 - smoothstep(0.975, 1.0, v);
 
 	// Hard-edged dynamic cel erosion trailing behind the blade sweep
 	float tail_thr = clamp(u_progress * 0.92 - 0.16, 0.0, 0.98);
-	float tail_erode = smoothstep(tail_thr - ew, tail_thr + ew, u + (streak_cell - 0.5) * 0.22);
+	float tail_field = u + (streak_cell - 0.5) * 0.24;
+	float tail_erode = smoothstep(tail_thr - ew, tail_thr + ew, tail_field);
+	float ink_under = smoothstep(0.06, 0.12, inner_field) * (1.0 - smoothstep(0.15 + ink_thickness, 0.22 + ink_thickness, inner_field));
+	float ink_tail = smoothstep(tail_thr - ew * 2.2, tail_thr + ew * 0.3, tail_field) * (1.0 - tail_erode);
+
+	// Directional speed-line striations
+	float speed_wave = sin(v * stripe_freq - u * 8.5 - t * u_scroll_speed * 0.45);
+	if (u_slash_style == 2) {
+		// Overhead crush shock-rib cross striations
+		speed_wave = max(speed_wave, sin(u * 26.0 - v * 6.0 - t * u_scroll_speed * 0.6));
+	} else if (u_slash_style == 3) {
+		// Dual X-cross twin glint streaks
+		speed_wave = max(speed_wave, sin(v * stripe_freq + u * 11.0 - t * u_scroll_speed * 0.7));
+	}
+	float streak_stripes = step(0.14, speed_wave * 0.5 + 0.5 + u * 0.26);
+	float sparks = slash_tail_sparks(vec2(u, v), t, u_scroll_speed, u_spark_density * spark_mul);
 
 	if (u_pass_mode == 1) {
-		// Razor-sharp white-hot additive outer blade edge + leading crest
-		float razor_edge = smoothstep(0.82 - 0.025, 0.89 + 0.025, v);
-		float lead_crest = smoothstep(0.72, 0.92, u) * tip_cap * smoothstep(0.42, 0.65, v);
-		float mask = clamp((razor_edge + lead_crest * 0.92) * wake_cut * tail_erode * outer_cap * life_fade, 0.0, 1.0);
+		// Razor-sharp SAO incandescent outer blade edge + leading crest + tail spark glints
+		float razor_edge = smoothstep(razor_lo - 0.022, razor_lo + 0.048, v);
+		float lead_crest = smoothstep(0.70, 0.93, u) * tip_cap * smoothstep(0.42, 0.68, v);
+		float glint_line = step(0.84, speed_wave) * smoothstep(0.45, 0.92, u) * smoothstep(0.58, 0.88, v) * 0.55;
+		float mask = clamp(((razor_edge + lead_crest * 0.95 + glint_line) * wake_cut * tail_erode + sparks * 0.95) * outer_cap * life_fade, 0.0, 1.0);
 		if (mask <= 0.008) {
 			discard;
 		}
-		vec3 edge_rgb = mix(u_body_color.rgb, u_edge_color.rgb, 0.72 + 0.28 * razor_edge);
+		vec3 edge_rgb = mix(u_body_color.rgb, u_edge_color.rgb, clamp(0.72 + 0.28 * razor_edge + lead_crest * 0.25, 0.0, 1.0));
 		ALBEDO = vec3(0.0);
-		EMISSION = edge_rgb * u_emission_energy * (1.15 + 0.55 * lead_crest) * mask;
+		EMISSION = edge_rgb * u_emission_energy * (1.20 + 0.60 * lead_crest) * mask;
 		ALPHA = 0.0;
 	} else {
-		// Cel-quantized dark wake + crisp mid body + notch cutouts
-		float streak_stripes = step(0.16, sin(v * 20.0 - u * 7.5) * 0.5 + 0.5 + u * 0.28);
-		float body_mask = wake_cut * tip_cap * inner_cut * outer_cap * tail_erode * mix(0.48, 1.0, streak_stripes);
-		float alpha = clamp(body_mask * life_fade * mix(u_wake_color.a, u_body_color.a, v), 0.0, 1.0);
+		// Cel-quantized dark ink under-edge + saturated mid body + sharp notch cutouts + trailing sparks
+		float body_mask = wake_cut * tip_cap * inner_cut * outer_cap * tail_erode * mix(0.52, 1.0, streak_stripes);
+		float ink_backing = wake_cut * tip_cap * outer_cap * max(ink_under * tail_erode, ink_tail * inner_cut);
+		float combined = max(body_mask, max(ink_backing * 0.92, sparks));
+		float alpha = clamp(combined * life_fade * mix(u_ink_color.a, u_body_color.a, v), 0.0, 1.0);
 		if (alpha <= 0.008) {
 			discard;
 		}
-		float band_mid = smoothstep(0.36, 0.41, v + (streak_cell - 0.5) * 0.14);
-		float band_edge = smoothstep(0.84, 0.88, v);
-		vec3 col = mix(u_wake_color.rgb, u_body_color.rgb, band_mid);
-		col = mix(col, u_edge_color.rgb, band_edge * 0.65);
+
+		float band_mid = smoothstep(0.34, 0.39, v + (streak_cell - 0.5) * 0.14);
+		float band_edge = smoothstep(0.83, 0.88, v);
+		float hi_streak = step(0.78, speed_wave) * smoothstep(0.35, 0.88, u) * body_mask;
+
+		vec3 col = mix(u_ink_color.rgb, u_wake_color.rgb, body_mask);
+		col = mix(col, u_body_color.rgb, band_mid * body_mask);
+		col = mix(col, u_edge_color.rgb, clamp(band_edge * 0.72 + hi_streak * 0.35 + sparks, 0.0, 1.0));
+		col = mix(col, u_ink_color.rgb, ink_under * (1.0 - band_edge) * 0.82);
+
+		float glow_scale = mix(0.24, max(0.88, u_emission_energy * 0.52), clamp(body_mask * (0.45 + 0.55 * band_mid) + sparks, 0.0, 1.0));
 		ALBEDO = vec3(0.0);
-		EMISSION = col * max(0.85, u_emission_energy * 0.50) * alpha;
+		EMISSION = col * glow_scale * alpha;
 		ALPHA = alpha;
 	}
 }

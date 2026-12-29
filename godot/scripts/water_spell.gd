@@ -744,3 +744,203 @@ func schedule_gpu_injection(
 		"submitted": submitted,
 		"spawns": spawns,
 	}
+
+
+## Track 14 pure-data Hydro VFX descriptor builder (zero nodes or RIDs owned by WaterSpellController).
+## Maps hydro spell kinds (orb/jet/blade/wave/surge/freeze/thaw) into sculpted hydro ribbon,
+## frost phase-change, spray droplet, and blue-cyan OmniLight3D flash parameters.
+static func build_hydro_vfx_descriptor(
+	kind: String,
+	origin: Vector3,
+	target: Vector3,
+	mass_mg: int,
+	radius_m: float = 1.0
+) -> Dictionary:
+	var norm_kind: String = kind.strip_edges().to_lower()
+	var safe_origin: Vector3 = origin if origin.is_finite() else Vector3.ZERO
+	var safe_target: Vector3 = target if target.is_finite() else (safe_origin + Vector3(0.0, 0.0, -4.0))
+	var delta_vec: Vector3 = safe_target - safe_origin
+	var dist_m: float = delta_vec.length()
+	var forward: Vector3 = (delta_vec / dist_m) if dist_m > 1e-4 else Vector3(0.0, 0.0, -1.0)
+	var safe_mass_mg: int = maxi(mass_mg, 0)
+	var mass_kg: float = float(safe_mass_mg) * 1e-6
+	var safe_radius: float = clampf(radius_m if (is_finite(radius_m) and radius_m > 0.0) else 1.0, 0.25, 6.0)
+	var mass_scale: float = clampf(0.75 + log(1.0 + mass_kg) * 0.24, 0.70, 2.40)
+
+	var school: String = "water"
+	var actor_kind: String = "spell_orb"
+	var secondary_actor: String = "spell_aftermath"
+	var mesh_hint: String = "water_swirl_ribbon"
+	var shard_bank: String = "faceted_shard"
+	var droplet_color := Color(0.56, 0.90, 1.0, 0.94)
+	var light_color := Color(0.22, 0.76, 1.0, 1.0)
+	var light_energy: float = 3.0
+	var light_radius: float = clampf(4.5 + safe_radius * 1.4, 3.5, 11.0)
+	var droplet_count: int = clampi(int(round(8.0 * mass_scale)), 6, 22)
+
+	if norm_kind == "freeze":
+		school = "frost"
+		actor_kind = "spell_orb_faceted"
+		secondary_actor = "spell_nova"
+		mesh_hint = "frost_hex_spire"
+		shard_bank = "faceted_shard"
+		droplet_color = Color(0.78, 0.96, 1.0, 0.96)
+		light_color = Color(0.46, 0.92, 1.0, 1.0)
+		light_energy = 3.8
+	elif norm_kind == "thaw":
+		school = "water"
+		actor_kind = "spell_zone"
+		secondary_actor = "spell_aftermath"
+		mesh_hint = "water_swirl_ribbon"
+		shard_bank = "voxel_smoke_mote"
+		droplet_color = Color(0.76, 0.92, 0.98, 0.78)
+		light_color = Color(0.42, 0.84, 1.0, 1.0)
+		light_energy = 2.4
+	elif norm_kind in ["jet", "water_blade", "blade", "stream"]:
+		school = "water"
+		actor_kind = "spell_beam"
+		secondary_actor = "spell_cone"
+		mesh_hint = "water_swirl_ribbon"
+		shard_bank = "faceted_shard"
+		droplet_color = Color(0.68, 0.94, 1.0, 0.96)
+		light_color = Color(0.18, 0.78, 1.0, 1.0)
+		light_energy = 3.3
+	elif norm_kind in ["wave", "surge", "zone"]:
+		school = "water"
+		actor_kind = "spell_nova"
+		secondary_actor = "spell_aftermath"
+		mesh_hint = "water_crest_wave"
+		shard_bank = "faceted_shard"
+		droplet_color = Color(0.64, 0.92, 1.0, 0.95)
+		light_color = Color(0.16, 0.70, 1.0, 1.0)
+		light_energy = 3.5
+
+	return {
+		"kind": norm_kind if not norm_kind.is_empty() else "orb",
+		"school": school,
+		"actor_kind": actor_kind,
+		"secondary_actor": secondary_actor,
+		"mesh_hint": mesh_hint,
+		"origin": safe_origin,
+		"target": safe_target,
+		"forward": forward,
+		"distance_m": dist_m,
+		"mass_mg": safe_mass_mg,
+		"mass_kg": mass_kg,
+		"radius_m": safe_radius,
+		"scale": mass_scale,
+		"shard_bank": shard_bank,
+		"droplet_count": droplet_count,
+		"droplet_color": droplet_color,
+		"light_color": light_color,
+		"light_energy": light_energy,
+		"light_radius": light_radius,
+	}
+
+
+## Pure-data bridge to VfxPool (guarded strictly via has_method; owns zero nodes or RIDs).
+## Spawns sculpted hydro swirling ribbon / water blade / frost phase-change burst, voxel spray
+## droplets, and transient blue-cyan OmniLight3D flash without mutating the mass ledger.
+func trigger_hydro_vfx(
+	vfx_pool: Object,
+	kind: String,
+	origin: Vector3,
+	target: Vector3,
+	mass_mg: int,
+	radius_m: float = 1.0
+) -> Dictionary:
+	var desc: Dictionary = build_hydro_vfx_descriptor(kind, origin, target, mass_mg, radius_m)
+	if vfx_pool == null or not is_instance_valid(vfx_pool):
+		return {
+			"ok": false,
+			"reason": "vfx_pool_unavailable",
+			"descriptor": desc,
+			"droplets_spawned": 0,
+			"flash_triggered": false,
+		}
+
+	var school: String = str(desc["school"])
+	var actor_kind: String = str(desc["actor_kind"])
+	var orig: Vector3 = desc["origin"] as Vector3
+	var tgt: Vector3 = desc["target"] as Vector3
+	var fwd: Vector3 = desc["forward"] as Vector3
+	var sc: float = float(desc["scale"])
+	var rad: float = float(desc["radius_m"])
+	var style_meta: Dictionary = {
+		"element": school,
+		"school": school,
+		"target_pos": tgt,
+		"radius": rad,
+		"scale": sc,
+		"length": maxf(float(desc["distance_m"]), rad * 2.0),
+		"mesh_hint": str(desc["mesh_hint"]),
+	}
+
+	var actor_res: Dictionary = {"ok": false}
+	if vfx_pool.has_method("spawn_combat_actor"):
+		var raw_actor: Variant = vfx_pool.call("spawn_combat_actor", actor_kind, orig, fwd, style_meta)
+		if raw_actor is Dictionary:
+			actor_res = raw_actor as Dictionary
+
+	var secondary_res: Dictionary = {}
+	var sec_kind: String = str(desc["secondary_actor"])
+	if not sec_kind.is_empty() and vfx_pool.has_method("spawn_combat_actor"):
+		var sec_pos: Vector3 = tgt if actor_kind in ["spell_orb", "spell_orb_faceted", "spell_beam"] else orig
+		var sec_meta: Dictionary = {
+			"element": school,
+			"school": school,
+			"radius": rad * 1.1,
+			"scale": sc,
+		}
+		var raw_sec: Variant = vfx_pool.call("spawn_combat_actor", sec_kind, sec_pos, fwd, sec_meta)
+		if raw_sec is Dictionary:
+			secondary_res = raw_sec as Dictionary
+
+	var droplets_spawned: int = 0
+	var bank: String = str(desc["shard_bank"])
+	if bank == "voxel_smoke_mote" and vfx_pool.has_method("spawn_smoke_plume"):
+		droplets_spawned = int(vfx_pool.call(
+			"spawn_smoke_plume",
+			tgt,
+			int(desc["droplet_count"]),
+			rad * 0.55,
+			desc["droplet_color"] as Color,
+			desc["light_color"] as Color,
+			1.6,
+			Vector2(0.45, 0.90),
+			0.18 * sc
+		))
+	elif vfx_pool.has_method("spawn_shards"):
+		droplets_spawned = int(vfx_pool.call(
+			"spawn_shards",
+			bank,
+			orig.lerp(tgt, 0.5),
+			int(desc["droplet_count"]),
+			(fwd + Vector3.UP * 0.45).normalized(),
+			desc["droplet_color"] as Color,
+			Vector2(2.6, 6.4),
+			Vector2(0.24, 0.54),
+			0.095 * sc,
+			-11.5
+		))
+
+	var flash_triggered: bool = false
+	if vfx_pool.has_method("spawn_flash_light"):
+		vfx_pool.call(
+			"spawn_flash_light",
+			tgt,
+			desc["light_color"] as Color,
+			float(desc["light_energy"]),
+			float(desc["light_radius"]),
+			0.22
+		)
+		flash_triggered = true
+
+	return {
+		"ok": bool(actor_res.get("ok", false)) or droplets_spawned > 0 or flash_triggered,
+		"descriptor": desc,
+		"actor_result": actor_res,
+		"secondary_result": secondary_res,
+		"droplets_spawned": droplets_spawned,
+		"flash_triggered": flash_triggered,
+	}
