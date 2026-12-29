@@ -8,6 +8,11 @@
   "surfaces": ["ground", "rock", "road_shoulder", "floor", "wall", "ceiling", "table", "shelf", "socket", "water", "air", "body", "hand", "not_applicable"],
   "alignments": ["upright", "surface_normal", "road_tangent", "shoreline", "socket", "flow", "not_applicable"],
   "baseProfiles": ["none", "foundation", "supports", "road_verge", "path", "root", "rock", "shore", "terrain", "socket", "rig", "hull"],
+  "settlementTiers": ["camp_lair", "hamlet", "village", "market_town", "fortified_town", "capital_district"],
+  "storyBands": ["prop_only", "1_story", "2_story", "3_story", "monumental"],
+  "footprintClasses": ["micro", "small", "medium", "large", "monumental"],
+  "styleFamilies": ["rural_timber_thatch", "half_timber_town", "dressed_stone_civic", "fortification_keep", "volcanic_forge", "alpine_slate", "sunstone_arcade", "sylvan_organic", "coastal_maritime", "ruin_lair", "neutral_universal"],
+  "compoundRoles": ["standalone", "precinct_anchor", "flanking_wing", "perimeter_wall", "gatehouse", "courtyard_prop", "lair_den", "lair_totem", "street_verge"],
   "categories": {
     "biome_wonder": { "modes": ["landform_generator", "terrain_stamp", "embedded_landmark", "ecology_cluster"], "roles": ["landform", "roadside_landmark", "road_surface", "natural_landmark", "vegetation_cluster", "field_boundary"] },
     "building": { "modes": ["building_lot"], "roles": ["dwelling", "workshop", "market_stall", "harbor_warehouse", "civic_building", "fortification", "shrine", "infrastructure", "farm", "shop", "inn"] },

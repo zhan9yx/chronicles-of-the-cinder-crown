@@ -16,6 +16,24 @@
 | `world.placement.minSpacingM` | 默认 `null` 沿用引擎策略。特殊地标需要独立间距时填非负米数 |
 | `world.integration.baseProfile` | 从 `baseProfiles` 选择基底或绑定方式，确实无基底用 `none` |
 | `world.rarity` | 依出现频度和唯一性选 `common`、`uncommon`、`rare` 或 `unique`。具体密度和权重由引擎管理 |
+| `world.settlementTiers[]` | 从 `settlementTiers` 多选适用聚落/营地等级（`camp_lair`、`hamlet`、`village`、`market_town`、`fortified_town`、`capital_district`），不重复。受 `world_role_constraints.v1.json` 严格高度与职能边界约束；`previewOnlyMesh: true` 资产保持空数组 `[]` |
+| `world.storyBand` | 从 `storyBands` 选择建筑层高分档（`prop_only`、`1_story`、`2_story`、`3_story`、`monumental`），非建筑品类或微型墙饰配件固定为 `prop_only` |
+| `world.footprintClass` | 从 `footprintClasses` 按实测 `boundsM` 占地尺寸选择（`micro`、`small`、`medium`、`large`、`monumental`） |
+| `world.styleFamily` | 从 `styleFamilies` 选择中性建筑/环境风格族（`rural_timber_thatch`、`half_timber_town`、`dressed_stone_civic`、`fortification_keep`、`volcanic_forge`、`alpine_slate`、`sunstone_arcade`、`sylvan_organic`、`coastal_maritime`、`ruin_lair`、`neutral_universal`），严禁写入临时城市名 |
+| `world.compoundRole` | 从 `compoundRoles` 选择院落/营地组合职能（`standalone`、`precinct_anchor`、`flanking_wing`、`perimeter_wall`、`gatehouse`、`courtyard_prop`、`lair_den`、`lair_totem`、`street_verge`） |
+
+## 聚落等级与尺度边界约束
+
+所有受控标签键名必须保持中性语义英文（`snake_case`），禁止包含带空格中间点、表情符号或临时地名。规模边界以[语义与尺度约束](../../data/asset_standards/world_role_constraints.v1.json)的 `settlementTierConstraints` 为唯一事实源，由确定性富化器 `scripts/engineering/enrich-world-scale-tags.mjs` 生成并由 `scripts/engineering/check-world-tags.mjs` 门禁验收：
+
+| 聚落等级 | 建筑高度上限 | 允许 `storyBand` | 禁止结构特征与典型用途 |
+|---|---|---|---|
+| `camp_lair` | `<= 12.5m` | `prop_only`、`1_story`、`2_story` | 怪物巢穴、残垣断壁、骨/木图腾、帐篷、拒马、火盆、简陋棚屋与野外/深井避难营地；禁止 `3_story`、`monumental` 与正规城镇石构 |
+| `hamlet` | `<= 8.5m` | `prop_only`、`1_story` | 小型乡间村落（单层或 1.5 层农舍、谷仓、摊棚、小桥）；严禁 `fortification_keep`、`dressed_stone_civic`、`2_story`、`3_story` 与 `monumental`（如 14.25m 石砌哨塔） |
+| `village` | `<= 10.5m` | `prop_only`、`1_story`、`2_story` | 乡村与领地村庄（一至二层乡村/半木构民居、工坊、客栈、集市摊与乡间小祠）；严禁堡垒主塔、`fortification_keep`、`citadel` 区建筑、大教堂及 `3_story`/`monumental` |
+| `market_town` | `<= 16.0m` | `prop_only`、`1_story`、`2_story`、`3_story` | 商贸与行会城镇（半木构与石构商铺、客栈、仓库、市政厅与集市院落）；禁止 `monumental` |
+| `fortified_town` | `<= 22.0m` | 全档 | 设防边镇与要塞市镇（哨塔、门楼、瓮城、兵营、城墙与石构市政建筑） |
+| `capital_district` | 无上限 | 全档 | 王都与自由港城区（多层城镇建筑、条石市政厅、学院、大教堂、堡垒与纪念性地标） |
 
 未知的语义用 `null` 或空数组，保留待审状态。明确通用的亲和维度写 `["universal"]`，明确不适用写 `["not_applicable"]`，二者都必须单独使用。无空间依附的记录可以在表面和对齐字段分别写 `not_applicable`。不得把未核查的项批量填成通用或不适用。词表无法表达实际用途时，在证据清单提出新值和所需消费者，保留待审。
 
@@ -51,6 +69,11 @@
   "zones": ["rural_road", "trade_route", "settlement_edge"],
   "placement": {"surface": "road_shoulder", "alignment": "road_tangent", "slopeMaxDeg": null, "minSpacingM": null},
   "integration": {"mode": "terrain_stamp", "baseProfile": "road_verge"},
-  "rarity": "uncommon"
+  "rarity": "uncommon",
+  "settlementTiers": ["camp_lair", "hamlet", "village", "market_town"],
+  "storyBand": "prop_only",
+  "footprintClass": "small",
+  "styleFamily": "neutral_universal",
+  "compoundRole": "street_verge"
 }
 ```

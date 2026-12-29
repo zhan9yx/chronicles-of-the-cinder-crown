@@ -13,6 +13,12 @@
     "term": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
     "pendingTerm": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" },
     "affinity": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/term" } },
+    "settlementTier": { "enum": ["camp_lair", "hamlet", "village", "market_town", "fortified_town", "capital_district"] },
+    "settlementTiers": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/settlementTier" } },
+    "storyBand": { "enum": [null, "prop_only", "1_story", "2_story", "3_story", "monumental"] },
+    "footprintClass": { "enum": [null, "micro", "small", "medium", "large", "monumental"] },
+    "styleFamily": { "enum": [null, "rural_timber_thatch", "half_timber_town", "dressed_stone_civic", "fortification_keep", "volcanic_forge", "alpine_slate", "sunstone_arcade", "sylvan_organic", "coastal_maritime", "ruin_lair", "neutral_universal"] },
+    "compoundRole": { "enum": [null, "standalone", "precinct_anchor", "flanking_wing", "perimeter_wall", "gatehouse", "courtyard_prop", "lair_den", "lair_totem", "street_verge"] },
     "placement": {
       "type": "object",
       "additionalProperties": false,
@@ -44,7 +50,12 @@
         "zones": { "$ref": "#/$defs/affinity" },
         "placement": { "$ref": "#/$defs/placement" },
         "integration": { "$ref": "#/$defs/integration" },
-        "rarity": { "enum": [null, "common", "uncommon", "rare", "unique"] }
+        "rarity": { "enum": [null, "common", "uncommon", "rare", "unique"] },
+        "settlementTiers": { "$ref": "#/$defs/settlementTiers" },
+        "storyBand": { "$ref": "#/$defs/storyBand" },
+        "footprintClass": { "$ref": "#/$defs/footprintClass" },
+        "styleFamily": { "$ref": "#/$defs/styleFamily" },
+        "compoundRole": { "$ref": "#/$defs/compoundRole" }
       }
     },
     "entry": {
@@ -85,6 +96,7 @@
           "then": {
             "properties": {
               "world": {
+                "required": ["role", "biomes", "cultures", "zones", "placement", "integration", "rarity", "settlementTiers", "storyBand", "footprintClass", "styleFamily", "compoundRole"],
                 "properties": {
                   "role": { "type": "string" },
                   "biomes": { "minItems": 1 },
@@ -92,7 +104,12 @@
                   "zones": { "minItems": 1 },
                   "placement": { "properties": { "surface": { "type": "string" }, "alignment": { "type": "string" } } },
                   "integration": { "properties": { "baseProfile": { "type": "string" } } },
-                  "rarity": { "type": "string" }
+                  "rarity": { "type": "string" },
+                  "settlementTiers": { "type": "array" },
+                  "storyBand": { "type": "string" },
+                  "footprintClass": { "type": "string" },
+                  "styleFamily": { "type": "string" },
+                  "compoundRole": { "type": "string" }
                 }
               }
             }
