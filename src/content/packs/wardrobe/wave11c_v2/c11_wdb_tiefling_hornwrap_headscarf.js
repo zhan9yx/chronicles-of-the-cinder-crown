@@ -12,6 +12,14 @@ const SCARF_ID = 'c11_wdb_tiefling_hornwrap_headscarf';
 const UNIT_M = 0.01;
 const MAT_PAL = Object.freeze(['silk', 'fabric', 'brass']);
 const MAT_CODE = Object.freeze({ silk: 1, fabric: 2, brass: 3 });
+const SCARF_V7_META = Object.freeze({
+  hairCoexistenceTier: 'HOOD_COWL',
+  organCutouts: Object.freeze(['horns']),
+  hornSlotCenterY: 174,
+  hornSlotX: 6,
+  yLiftOffsetV: -0.95,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -35,6 +43,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   hairCoexistence: 'hair.under_hat',
+  v7Meta: SCARF_V7_META,
   sourceRefPath: 'src/content/packs/wardrobe/wave11c_v2/c11_wdb_tiefling_hornwrap_headscarf.js',
 });
 
@@ -68,15 +77,15 @@ function sampleScarfPalette(opts) {
 }
 
 function isInHornPort(x, y, z, cx) {
-  // Bilateral sculpted horn cutouts on upper temples (front-side brow area)
+  // Bilateral sculpted horn-exit apertures aligned with Option-3 horn roots & upward sweep (y=174..188, |dx|=4.2..9.5)
   const adx = Math.abs(x - cx);
-  return y >= 177 && y <= 182 && adx >= 5.2 && adx <= 9.2 && z >= 2 && z <= 8;
+  return y >= 174 && y <= 188 && adx >= 4.2 && adx <= 9.5 && z >= 2 && z <= 10;
 }
 
 function isHornPortBorder(x, y, z, cx) {
   const adx = Math.abs(x - cx);
   if (isInHornPort(x, y, z, cx)) return false;
-  return y >= 176 && y <= 183 && adx >= 4.0 && adx <= 10.4 && z >= 1 && z <= 9;
+  return y >= 173 && y <= 183 && adx >= 3.2 && adx <= 10.6 && z >= 1 && z <= 11;
 }
 
 function buildHeadscarfVoxels(pal) {
@@ -129,8 +138,13 @@ function buildHeadscarfVoxels(pal) {
             isGoldThread ? 'brass' : 'fabric',
           );
         } else if (isHornPortBorder(x, y, z, cx)) {
-          // Brass reinforced eyelet collars around horn ports
-          put(x, y, z, modulateColor(pal.brass, 0.86 + h * 0.24), 'brass');
+          // Raised 3D brass & silk eyelet collar rings wrapping bilateral horn-exit apertures
+          const isBrassRing = (y === 173 || y === 182 || Math.abs(dx) <= 4.6 || Math.abs(dx) >= 9.4);
+          put(x, y, z, isBrassRing ? modulateColor(pal.brass, 0.88 + h * 0.24) : modulateColor(pal.crimson, 1.06 + h * 0.14), isBrassRing ? 'brass' : 'silk');
+          if (z >= 3 && (y === 173 || y === 182 || Math.abs(dx) <= 4.4)) {
+            const outX = x + (dx < 0 ? -1 : 1);
+            put(outX, y, z, modulateColor(pal.brass, 0.94 + h * 0.18), 'brass');
+          }
         } else {
           // Draped crimson silk folds
           const stripeBand = y === 179 || y === 180;
@@ -255,6 +269,7 @@ export function build(options = {}) {
     mountSlot: 'hat',
     layer: 2,
     occludesBodyRegions: [],
+    v7Meta: SCARF_V7_META,
     wearableParts: parts,
   };
 

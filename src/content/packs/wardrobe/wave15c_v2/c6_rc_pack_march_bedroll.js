@@ -13,6 +13,12 @@ const VS = 0.01;
 const L4_M = 0.064;
 const PACK_MATS = Object.freeze(['timber', 'fabric', 'brass', 'forged_metal']);
 const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const PACK_V7_META = Object.freeze({
+  rigidBackpiece: true,
+  bindBone: 'torso',
+  trailingCloth: false,
+  v7Tier3Polished: true,
+});
 
 const PACK_CLOTH = Object.freeze([
   Object.freeze({
@@ -63,6 +69,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
   clothParts: PACK_CLOTH,
+  v7Meta: PACK_V7_META,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart2.js',
 });
 
@@ -134,6 +141,14 @@ function buildPackWearable(opts) {
       }
     }
   }
+  // Raised 3D stepped brass clasps & timber corner cleats on rear pack face (z = -26, cloth: false)
+  for (const sx of [-7, -6, 5, 6]) {
+    for (let y = 122; y <= 125; y += 1) {
+      add(sx, y, -26, grainTone(brass, sx, y, -26), 'brass', false);
+    }
+    add(sx, 118, -26, grainTone(saddleDk, sx, 118, -26), 'timber', false);
+    add(sx, 129, -26, grainTone(saddleDk, sx, 129, -26), 'timber', false);
+  }
   // Lower leather lumbar pad tucked beneath pack base (y=102..105, x=-9..8, z=-24..-14)
   for (let y = 102; y <= 105; y += 1) {
     for (let z = -24; z <= -14; z += 1) {
@@ -204,12 +219,22 @@ function buildPackWearable(opts) {
       add(-9, y, z, grainTone(saddle, -9, y, z), 'timber', false);
     }
   }
-  // Rear-left trapezius harness bolster tucked clear of left arm sweep and twisted beard
+  // Rear-left trapezius harness bolster & unbroken continuous over-shoulder strap bridge
   for (let z = -14; z <= -2; z += 1) {
     const yL = z <= -6 ? 145 : 146;
     add(-10, yL, z, grainTone(saddle, -10, yL, z), 'timber', false);
     if (z === -6) add(-10, 146, -6, grainTone(saddle, -10, 146, -6), 'timber', false);
     if (z <= -6) add(-9, yL, z, grainTone(saddleDk, -9, yL, z), 'timber', false);
+  }
+  const leftBridge = [
+    [-10, 146, -2], [-9, 146, -2], [-9, 147, -2], [-9, 147, -1], [-9, 147, 0],
+    [-9, 147, 1], [-9, 147, 2], [-9, 146, 2], [-9, 146, 3], [-9, 146, 4],
+    [-9, 146, 5], [-9, 145, 5], [-9, 145, 6], [-9, 145, 7], [-9, 145, 8], [-9, 145, 9],
+  ];
+  for (let i = 0; i < leftBridge.length; i += 1) {
+    const [bx, by, bz] = leftBridge[i];
+    const isKeeper = bz === 5;
+    add(bx, by, bz, grainTone(isKeeper ? brass : (i % 2 === 0 ? saddle : saddleDk), bx, by, bz), isKeeper ? 'brass' : 'timber', false);
   }
 
   // Continuous 6-connected right inner-collarbone harness strap clearing all 10 poses across all races
@@ -272,6 +297,7 @@ function buildPackWearable(opts) {
     occludesBodyRegions: [],
     wearableParts: [{ bone: 'chest', voxels }],
     clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    v7Meta: PACK_V7_META,
   };
   return { wearable, voxels, dyePalette };
 }

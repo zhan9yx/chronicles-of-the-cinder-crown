@@ -18,6 +18,12 @@ import {
 const ITEM_ID = 'c11_mhg_sandray_wingmembrane_cape';
 const VOXEL_M = 0.01;
 const MAT_KEYS = Object.freeze(['silk', 'scale', 'timber', 'brass']);
+const SANDRAY_V7_META = Object.freeze({
+  rigidUpperYoke: true,
+  flarePreserveScale: 0.92,
+  shoulderFlareClearanceM: 0.024,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -49,6 +55,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
+  v7Meta: SANDRAY_V7_META,
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
@@ -149,14 +156,16 @@ class SandrayMembraneLoom {
         const zClamped = Math.min(-14, zOuter);
 
         const isEdge = xn > 0.91 || y <= botY + 2 || (y >= topY - 1);
-        const isRib = ribOffsets.some((ro) => Math.abs(Math.abs(x) - ro) <= 0.7);
+        const isRib = ribOffsets.some((ro) => Math.abs(Math.abs(x) - ro) <= 0.85);
+        const isSpineRib = Math.abs(x) <= 1;
         const isEmblem = t > 0.14 && t < 0.36 && Math.abs(x) <= 4 && (Math.abs(x) + Math.abs(y - 120) <= 6);
 
-        const thick = isRib || isEmblem ? 2 : 1;
+        // Stepped 3D dorsal strut relief so wing-ribs never flatten into a plain sheet at 1.5625 cm
+        const thick = (isSpineRib || isEmblem) ? 3 : (isRib ? 3 : (isEdge ? 2 : 1));
         for (let d = 0; d < thick; d += 1) {
           const pz = zClamped - d;
-          if (isEmblem && d === thick - 1) {
-            this.stamp(x, y, pz, 'chest', 'BACK', 'brass', (x + y) % 2 === 0 ? this.pal.brassHi : this.pal.brassMid, true);
+          if (isEmblem && d >= thick - 2) {
+            this.stamp(x, y, pz, 'chest', 'BACK', 'brass', (x + y + d) % 2 === 0 ? this.pal.brassHi : this.pal.brassMid, true);
           } else if (isEdge) {
             const mat = xn > 0.94 ? 'timber' : 'scale';
             const col = mat === 'timber'
@@ -164,8 +173,15 @@ class SandrayMembraneLoom {
               : (y % 2 === 0 ? this.pal.russetMid : this.pal.russetLo);
             this.stamp(x, y, pz, 'chest', 'BACK', mat, col, true);
           } else if (isRib) {
+            const isStrutPin = d === thick - 1 && (y % 9 === 0);
             const g = SandrayMembraneLoom.grain(x, y, pz);
-            this.stamp(x, y, pz, 'chest', 'BACK', 'silk', g > 0.55 ? this.pal.ribHi : g > 0.2 ? this.pal.ribMid : this.pal.ribLo, true);
+            if (isStrutPin) {
+              this.stamp(x, y, pz, 'chest', 'BACK', 'brass', this.pal.brassHi, true);
+            } else if (d === thick - 1) {
+              this.stamp(x, y, pz, 'chest', 'BACK', 'scale', g > 0.5 ? this.pal.russetHi : this.pal.russetMid, true);
+            } else {
+              this.stamp(x, y, pz, 'chest', 'BACK', 'silk', g > 0.55 ? this.pal.ribHi : g > 0.2 ? this.pal.ribMid : this.pal.ribLo, true);
+            }
           } else {
             this.stamp(x, y, pz, 'chest', 'BACK', 'silk', this.goldTone(x, y, pz, t), true);
           }
@@ -225,15 +241,15 @@ class SandrayMembraneLoom {
         for (let dx = xStart; dx <= xEnd; dx += 1) {
           const x = side * dx;
           const xn = (dx - xStart) / Math.max(1, xEnd - xStart);
-          const zStart = -13;
-          const zEnd = -7;
+          const zStart = -15;
+          const zEnd = dx >= 15 ? -9 : -8;
           for (let z = zStart; z <= zEnd; z += 1) {
-            // Keep completely clear of body neck/shoulder/upperArm envelope
-            if (y <= 144 && Math.abs(x) <= 22 && z >= -8) continue;
-            if (y <= 145 && Math.abs(x) <= 14 && z >= -8) continue;
+            // Keep completely clear of body neck/shoulder/raised-arm envelope (shoulderFlareClearanceM: 0.024)
+            if (y <= 144 && Math.abs(x) <= 22 && z >= -9) continue;
+            if (y <= 145 && Math.abs(x) <= 14 && z >= -9) continue;
             const finCurve = (xn - 0.5) * (xn - 0.5) * 4;
-            if (z < -13 + finCurve && lift > 0.6) continue;
-            const isTrim = y === 147 || dx === xEnd;
+            if (z < -15 + finCurve && lift > 0.55) continue;
+            const isTrim = y === 147 || dx === xEnd || z === zStart;
             const g = SandrayMembraneLoom.grain(x, y, z);
             const mat = isTrim ? 'brass' : 'scale';
             const col = isTrim
@@ -276,6 +292,7 @@ function makeWearable(opts) {
     layer: 4,
     occludesBodyRegions: [],
     clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    v7Meta: SANDRAY_V7_META,
     wearableParts,
   };
 }

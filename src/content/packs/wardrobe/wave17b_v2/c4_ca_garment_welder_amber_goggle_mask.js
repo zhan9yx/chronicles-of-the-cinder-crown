@@ -22,6 +22,11 @@ const V = 0.01;
 const GAP = 0.024;
 const WM_MATS = Object.freeze(['brass', 'glass', 'fabric', 'iron']);
 const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const WELDER_V7_META = Object.freeze({
+  hairCoexistenceTier: 'OPEN_CROWN',
+  eyeWindowAlign: Object.freeze({ eyeCenterLyV: 9.5, eyeSpanX: 6.0, faceFrontLzV: 8.2 }),
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -54,6 +59,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
+  v7Meta: WELDER_V7_META,
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart1.js',
 });
 
@@ -129,8 +135,8 @@ function generateWelderVoxels(pal) {
     }
   }
 
-  // 2) Twin protruding brass welder goggle barrels with riveted bezels & glowing amber-quartz lenses
-  const eyeCenters = [-4.5, 3.5];
+  // 2) Twin protruding brass welder goggle barrels aligned squarely with Option-3 eye span (y=168.5, x=-4.8 / +3.8)
+  const eyeCenters = [-4.8, 3.8];
   for (const gx of eyeCenters) {
     const gy = 168.5;
     for (let dy = -4; dy <= 4; dy += 1) {
@@ -142,7 +148,8 @@ function generateWelderVoxels(pal) {
         for (let z = 11; z <= 15; z += 1) {
           if (r <= 2.35) {
             if (z === 13 || z === 14) {
-              const hot = dx >= 0 && dy >= 0 && r < 1.5;
+              // Crisp recessed amber-quartz glazed lens seated behind z=15 riveted brass bezel lip
+              const hot = dx <= 0 && dy >= 0 && r < 1.5;
               const col = hot ? pAmberHot(px, py, z) : (r < 1.7 ? pAmber(px, py, z) : pAmberDeep(px, py, z));
               put(px, py, z, col, 'glass');
             }
@@ -230,6 +237,7 @@ function buildWearable(opts) {
     mountSlot: 'mask',
     layer: 2,
     occludesBodyRegions: [],
+    v7Meta: WELDER_V7_META,
     wearableParts: [{ bone: 'head', voxels }],
   };
 }
@@ -259,6 +267,7 @@ function voxelsToGrid(voxels) {
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
   const wearable = buildWearable(o);
+  if (o.mode === 'wearable') return wearable;
   const lod = o.lodLevel ?? o.lod ?? 0;
   const pal = welderPalette(o);
   const g = voxelsToGrid(wearable.wearableParts[0].voxels);

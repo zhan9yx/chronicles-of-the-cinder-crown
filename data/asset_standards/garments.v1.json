@@ -7,6 +7,47 @@
   "categories": [
     "garment"
   ],
+  "v7AdaptationStandard": {
+    "styleId": "teardown_v7_option3",
+    "bodyPitchMeters": 0.03125,
+    "garmentPitchMeters": 0.015625,
+    "headwearPitchMeters": 0.0125,
+    "glovesPitchMeters": 0.015625,
+    "rigBones": 27,
+    "hairCoexistenceTiers": {
+      "OPEN_CROWN": {
+        "hairRenderVariant": "hair.default",
+        "neverMutateHairstyleId": true
+      },
+      "BRIMMED_HAT": {
+        "hairRenderVariant": "hair.under_hat",
+        "neverMutateHairstyleId": true
+      },
+      "HOOD_COWL": {
+        "hairRenderVariant": "hair.under_hood",
+        "neverMutateHairstyleId": true
+      },
+      "FULL_HELM": {
+        "hairRenderVariant": "hair.under_helmet",
+        "neverMutateHairstyleId": true
+      }
+    },
+    "splitSkirt": {
+      "autoDetect": true,
+      "bones": ["pelvis", "skirt_F", "skirt_B"],
+      "hipOverlapSubVoxels": 2
+    },
+    "footwearL1": {
+      "replacesDefaultBootShell": true,
+      "solePlaneY": 0.0,
+      "tuckBifurcatedTrousersInsideShaft": true
+    },
+    "scarfArmBleedGuard": true,
+    "saliencePinholeSeal": true,
+    "rigidBackpieceTorsoBind": true,
+    "retiredLegacyHairCount": 16,
+    "legacyHairAliasPolicy": "redirect_to_option3_24_hairstyles"
+  },
   "standards": {
     "garment.headwear": {
       "standardId": "garment.headwear",
@@ -112,6 +153,22 @@
       "allowedLayers": [2, 3, 4],
       "defaultLayer": 3,
       "maxConnectedComponents": 1
+    },
+    "garment.gloves": {
+      "standardId": "garment.gloves",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "gloves",
+      "voxelSizeMeters": 0.015625,
+      "maxVoxelSizeMeters": 0.015625,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 2,
+      "requiresPairedBilateralGloves": true,
+      "neverCulls": ["HAND_L", "HAND_R"],
+      "forbidFlatPlaneGloves": true
     }
   },
   "concentricShellLayers": {

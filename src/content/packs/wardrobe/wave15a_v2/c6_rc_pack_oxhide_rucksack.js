@@ -13,6 +13,12 @@ const CELL_M = 0.01;
 const OFFSET_M = 0.064;
 const RUCK_MATS = Object.freeze(['timber', 'fabric', 'brass', 'iron']);
 const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const RUCK_V7_META = Object.freeze({
+  rigidBackpiece: true,
+  bindBone: 'torso',
+  trailingCloth: false,
+  v7Tier3Polished: true,
+});
 
 const RUCK_CLOTH = Object.freeze([
   Object.freeze({
@@ -63,6 +69,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
   clothParts: RUCK_CLOTH,
+  v7Meta: RUCK_V7_META,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart2.js',
 });
 
@@ -170,7 +177,8 @@ function constructRucksack(cfg) {
         const lash = Math.abs(x + 7) <= 1 || Math.abs(x - 6) <= 1;
         const endCap = (x <= -14 || x >= 13) && rad < 3.0;
         if (lash) {
-          plot(x, y, z, mottleHex(strapDark, x, y, z), 'timber', false);
+          const isBuckle = z <= -25 && y >= 142 && y <= 144;
+          plot(x, y, z, mottleHex(isBuckle ? brassTone : strapDark, x, y, z), isBuckle ? 'brass' : 'timber', false);
         } else if (endCap) {
           plot(x, y, z, mottleHex(oiledCanvas, x, y, z), 'fabric', false);
         } else {
@@ -216,12 +224,22 @@ function constructRucksack(cfg) {
       plot(-9, y, z, mottleHex(oxShade, -9, y, z), 'timber', false);
     }
   }
-  // Rear-left trapezius harness bolster tucked clear of left arm sweep and twisted beard
+  // Rear-left trapezius harness bolster & unbroken continuous over-shoulder oxhide bridge
   for (let z = -14; z <= -2; z += 1) {
     const yL = z <= -6 ? 145 : 146;
     plot(-10, yL, z, mottleHex(oxShade, -10, yL, z), 'timber', false);
     if (z === -6) plot(-10, 146, -6, mottleHex(oxShade, -10, 146, -6), 'timber', false);
     if (z <= -6) plot(-9, yL, z, mottleHex(strapDark, -9, yL, z), 'timber', false);
+  }
+  const leftBridge = [
+    [-10, 146, -2], [-9, 146, -2], [-9, 147, -2], [-9, 147, -1], [-9, 147, 0],
+    [-9, 147, 1], [-9, 147, 2], [-9, 146, 2], [-9, 146, 3], [-9, 146, 4],
+    [-9, 146, 5], [-9, 145, 5], [-9, 145, 6], [-9, 145, 7], [-9, 145, 8], [-9, 145, 9],
+  ];
+  for (let i = 0; i < leftBridge.length; i += 1) {
+    const [bx, by, bz] = leftBridge[i];
+    const isIronKeep = bz === 5;
+    plot(bx, by, bz, mottleHex(isIronKeep ? ironTone : (i % 2 === 0 ? oxShade : strapDark), bx, by, bz), isIronKeep ? 'iron' : 'timber', false);
   }
 
   // Continuous 6-connected right inner-collarbone harness strap clearing all 10 poses across all races
@@ -295,6 +313,7 @@ function constructRucksack(cfg) {
     occludesBodyRegions: [],
     wearableParts: [{ bone: 'chest', voxels }],
     clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    v7Meta: RUCK_V7_META,
   };
   return { wearable, voxels, dyePalette };
 }

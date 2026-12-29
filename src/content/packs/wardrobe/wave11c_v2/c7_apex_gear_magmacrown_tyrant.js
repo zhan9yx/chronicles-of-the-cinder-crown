@@ -22,6 +22,13 @@ const VOX = 0.01;
 const MARGIN_M = 0.038;
 const CROWN_MATS = Object.freeze(['forged_metal', 'iron', 'emissive_rune', 'scale']);
 const KEEP_MASK = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const MAGMA_V7_META = Object.freeze({
+  hairCoexistenceTier: 'OPEN_CROWN',
+  organCutouts: Object.freeze(['horns']),
+  hornReliefScale: 0.96,
+  yLiftOffsetV: -0.85,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -53,6 +60,7 @@ export const ASSET_ENTRY = Object.freeze({
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   hairCoexistence: 'hair.under_hat',
+  v7Meta: MAGMA_V7_META,
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
 });
 
@@ -135,7 +143,8 @@ function forgeCrownVoxels(opts) {
       const flare = (y - 174) * 0.16;
       const rx = 11.9 + flare;
       const rz = 14.1 + flare;
-      const thick = y <= 181 ? 2 : 1;
+      const isSpireButtress = (mod12 === 0 || mod12 === 1 || mod12 === 11) && y <= 188;
+      const thick = (y <= 182 || isSpireButtress) ? 2 : 1;
       for (let d = 0; d < thick; d += 1) {
         const px = Math.round(cx + ca * (rx + d));
         const pz = Math.round(cz + sa * (rz + d));
@@ -219,6 +228,7 @@ export function buildVisual(options = {}) {
     mountSlot: 'hat',
     layer: 3,
     occludesBodyRegions: [],
+    v7Meta: MAGMA_V7_META,
     wearableParts: [{ bone: 'head', voxels }],
   };
   if (opts.mode === 'wearable') return wearable;

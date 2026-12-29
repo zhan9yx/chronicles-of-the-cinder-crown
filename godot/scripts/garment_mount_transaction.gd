@@ -114,6 +114,7 @@ func prepare(assembler: Node, request: Dictionary) -> Dictionary:
 				"staged_count": 0,
 				"replaced_ids": [],
 				"projected_refcounts": (prior.get("masked_zone_refcount", {}) as Dictionary).duplicate(true),
+				"projected_v7_state": (prior.get("v7_state", {}) as Dictionary).duplicate(true),
 			}
 		if _pending_by_cmd.has(cmd_id):
 			var p_tx_id: String = str(_pending_by_cmd[cmd_id])
@@ -169,6 +170,19 @@ func prepare(assembler: Node, request: Dictionary) -> Dictionary:
 	var projected_refcounts: Dictionary = (sim_res.get("projected_refcounts", {}) as Dictionary).duplicate(true)
 	var projected_hair: Dictionary = (sim_res.get("projected_hair_state", {}) as Dictionary).duplicate(true)
 
+	var staged_by_id: Dictionary = {}
+	for st_item: Dictionary in staged_list:
+		staged_by_id[str(st_item.get("item_instance_id", st_item.get("mount_key", "")))] = st_item
+	var baseline_records: Dictionary = assembler.call("get_mounted_records") as Dictionary
+	var baseline_v7_state: Dictionary = _compute_v7_state_from_records(baseline_records, {}, fitter, avatar_rig)
+	var projected_v7_state: Dictionary = _compute_v7_state_from_records(
+		sim_res.get("next_records", {}) as Dictionary,
+		staged_by_id,
+		fitter,
+		avatar_rig
+	)
+	var saved_hair_before: String = avatar_rig.get_saved_hairstyle_id() if (avatar_rig != null and is_instance_valid(avatar_rig)) else ""
+
 	var token: Dictionary = {
 		"ok": true,
 		"tx_id": tx_id,
@@ -183,6 +197,7 @@ func prepare(assembler: Node, request: Dictionary) -> Dictionary:
 		"remove_ids": effective_remove_ids,
 		"projected_refcounts": projected_refcounts,
 		"projected_hair_state": projected_hair,
+		"projected_v7_state": projected_v7_state,
 		"is_idempotent_replay": false,
 	}
 
@@ -196,6 +211,9 @@ func prepare(assembler: Node, request: Dictionary) -> Dictionary:
 		"expected_revision": cur_rev,
 		"staged_list": staged_list,
 		"sim_state": sim_res,
+		"baseline_v7_state": baseline_v7_state,
+		"projected_v7_state": projected_v7_state,
+		"saved_hairstyle_before": saved_hair_before,
 		"token": token,
 	}
 	_pending_by_cmd[cmd_id] = tx_id
@@ -290,6 +308,14 @@ func commit(
 	# 3. Atomically commit refcounted bodyMask, slot occupancy, hair coexistence & revision
 	var next_rev: int = cur_rev + 1
 	var apply_res: Dictionary = assembler.call("_apply_committed_transaction_state", sim_state, next_rev) as Dictionary
+	var avatar_rig: AvatarRig = pending.get("avatar_rig", null) as AvatarRig
+	var saved_hair_before: String = str(pending.get("saved_hairstyle_before", ""))
+	var saved_hair_after: String = avatar_rig.get_saved_hairstyle_id() if (avatar_rig != null and is_instance_valid(avatar_rig)) else saved_hair_before
+	var live_records: Dictionary = assembler.call("get_mounted_records") as Dictionary
+	var committed_v7_state: Dictionary = _compute_v7_state_from_records(live_records, {}, fitter, avatar_rig)
+	committed_v7_state["saved_hairstyle_mutated"] = (saved_hair_after != saved_hair_before)
+	if avatar_rig != null and is_instance_valid(avatar_rig) and fitter != null and is_instance_valid(fitter):
+		committed_v7_state["footwear_l1_active"] = fitter.is_l1_footwear_active()
 
 	var receipt: Dictionary = {
 		"ok": true,
@@ -304,6 +330,7 @@ func commit(
 		"replaced_ids": (sim_state.get("replaced_ids", []) as Array).duplicate(),
 		"masked_zone_refcount": (apply_res.get("masked_zone_refcount", {}) as Dictionary).duplicate(true),
 		"hair_state": (apply_res.get("hair_state", {}) as Dictionary).duplicate(true),
+		"v7_state": committed_v7_state,
 		"freed_nodes": freed_nodes,
 		"freed_rids": freed_rids,
 		"is_idempotent_replay": false,
@@ -335,6 +362,16 @@ func abort(tx_id: String) -> Dictionary:
 
 	var preserved_rev: int = int(assembler.call("get_revision")) if (assembler != null and is_instance_valid(assembler)) else 0
 	var preserved_ref: Dictionary = (assembler.call("get_body_mask_refcounts") as Dictionary).duplicate(true) if (assembler != null and is_instance_valid(assembler)) else {}
+	var avatar_rig: AvatarRig = pending.get("avatar_rig", null) as AvatarRig
+	var preserved_v7: Dictionary = (pending.get("baseline_v7_state", {}) as Dictionary).duplicate(true)
+	if assembler != null and is_instance_valid(assembler):
+		preserved_v7 = _compute_v7_state_from_records(
+			assembler.call("get_mounted_records") as Dictionary,
+			{},
+			fitter,
+			avatar_rig
+		)
+	var expected_rev_ab: int = int(pending.get("expected_revision", preserved_rev))
 
 	return {
 		"ok": true,
@@ -344,6 +381,8 @@ func abort(tx_id: String) -> Dictionary:
 		"discarded_nodes": discarded_nodes,
 		"preserved_revision": preserved_rev,
 		"preserved_refcounts": preserved_ref,
+		"preserved_v7_state": preserved_v7,
+		"zero_mutations": preserved_rev == expected_rev_ab,
 	}
 
 
@@ -393,3 +432,71 @@ func _compute_request_hash(
 	rem_copy.sort()
 	var payload: String = "%s|%s|add=%s|rem=%s" % [op, str(allow_replace), ";".join(summary_items), ";".join(rem_copy)]
 	return payload.sha256_text()
+
+
+func _compute_v7_state_from_records(
+	records: Dictionary,
+	staged_by_id: Dictionary,
+	fitter: WearableFitter,
+	avatar_rig: AvatarRig
+) -> Dictionary:
+	var saved_hair: String = avatar_rig.get_saved_hairstyle_id() if (avatar_rig != null and is_instance_valid(avatar_rig)) else ""
+	var best_tier: String = "OPEN_CROWN"
+	var best_prio: int = int(WearableFitter.V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
+	var source_hw_id: String = ""
+	var footwear_l1_active: bool = false
+	var split_skirt_active: bool = false
+	var gloves_equipped: bool = false
+
+	for iid_v: Variant in records.keys():
+		var iid: String = str(iid_v)
+		var rec: Dictionary = records[iid_v] as Dictionary
+		var item_id: String = str(rec.get("item_id", iid))
+		var hslot: String = str(rec.get("host_slot", "")).strip_edges().to_lower()
+		var ms_list: Array = rec.get("mount_slots", []) as Array
+
+		var v7a: Dictionary = {}
+		var split_bones: Array = []
+		if staged_by_id.has(iid):
+			var st: Dictionary = staged_by_id[iid] as Dictionary
+			v7a = (st.get("v7_adaptation", {}) as Dictionary).duplicate(true)
+			split_bones = st.get("split_skirt_bones", []) as Array
+		elif fitter != null and is_instance_valid(fitter):
+			var mrec: Dictionary = fitter.get_v2_mount_record(iid)
+			if not mrec.is_empty():
+				v7a = (mrec.get("v7_adaptation", {}) as Dictionary).duplicate(true)
+				split_bones = mrec.get("split_skirt_bones", []) as Array
+		if v7a.is_empty():
+			v7a = WearableFitter.build_v7_adaptation_metadata(rec, hslot, ms_list)
+
+		var is_hw: bool = hslot == "headwear_hat" or ms_list.has("hat") or ms_list.has("helmet") or ms_list.has("crown")
+		if is_hw:
+			var merged_hw_ctx: Dictionary = rec.duplicate(true)
+			merged_hw_ctx["v7_adaptation"] = v7a
+			var tier: String = WearableFitter.classify_v7_hair_coexistence_tier(item_id, merged_hw_ctx)
+			var prio: int = int(WearableFitter.V7_HAIR_TIER_PRIORITY.get(tier, 0))
+			if prio > best_prio or (prio == best_prio and source_hw_id.is_empty()):
+				best_tier = tier
+				best_prio = prio
+				source_hw_id = item_id
+
+		if bool(v7a.get("footwear_l1", false)) or hslot == "footwear_shoes" or ms_list.has("foot.L") or ms_list.has("foot.R") or ms_list.has("footwear"):
+			footwear_l1_active = true
+		if bool(v7a.get("split_skirt", false)) or not split_bones.is_empty():
+			split_skirt_active = true
+		if bool(v7a.get("gloves_native", false)) or hslot == "gloves" or ms_list.has("glove.L") or ms_list.has("glove.R") or ms_list.has("gloves"):
+			gloves_equipped = true
+
+	return {
+		"style_id": WearableFitter.V7_STYLE_ID,
+		"saved_hairstyle_id": saved_hair,
+		"saved_hairstyle_mutated": false,
+		"hair_coexistence_tier": best_tier,
+		"hair_render_variant": str(WearableFitter.V7_HAIR_VARIANT_BY_TIER.get(best_tier, "hair.default")),
+		"source_headwear_id": source_hw_id,
+		"preserve_beard": true,
+		"preserve_bangs": best_tier != "FULL_HELM",
+		"footwear_l1_active": footwear_l1_active,
+		"split_skirt_active": split_skirt_active,
+		"gloves_equipped": gloves_equipped,
+	}

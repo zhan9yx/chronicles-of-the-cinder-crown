@@ -37,6 +37,10 @@ const SLOT_BONE_CANDIDATES: Dictionary = {
 	"spine": ["spine", "Spine", "Spine1", "torso", "Torso", "chest", "Chest", "pelvis"],
 	"pelvis": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"skirt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"skirt_f": ["skirt_F", "pelvis"],
+	"skirt_b": ["skirt_B", "pelvis"],
+	"cape_curtain": ["capeCurtain", "chest", "torso"],
+	"gloves": ["hand.L", "hand_L", "hand.R", "hand_R"],
 	"waist": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"belt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"sash": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
@@ -100,6 +104,24 @@ const BODY_ARCHETYPE_SCALES: Dictionary = {
 }
 
 const PROTECTED_BODY_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
+
+const V7_STYLE_ID: String = "teardown_v7_option3"
+const V7_BODY_PITCH_M: float = 0.03125
+const V7_GARMENT_PITCH_M: float = 0.015625
+const V7_HEADWEAR_PITCH_M: float = 0.0125
+const V7_HAIR_COEXISTENCE_TIERS: Array[String] = ["OPEN_CROWN", "BRIMMED_HAT", "HOOD_COWL", "FULL_HELM"]
+const V7_HAIR_VARIANT_BY_TIER: Dictionary = {
+	"OPEN_CROWN": "hair.default",
+	"BRIMMED_HAT": "hair.under_hat",
+	"HOOD_COWL": "hair.under_hood",
+	"FULL_HELM": "hair.under_helmet",
+}
+const V7_HAIR_TIER_PRIORITY: Dictionary = {
+	"OPEN_CROWN": 0,
+	"BRIMMED_HAT": 1,
+	"HOOD_COWL": 2,
+	"FULL_HELM": 3,
+}
 
 const V2_ERROR_MISSING_RESOURCE: String = "missing_garment_resource"
 const V2_ERROR_PROTECTED_MASK: String = "forbidden_protected_body_mask"
@@ -166,10 +188,12 @@ const V2_MOUNT_SLOT_DEFAULT_BONES: Dictionary = {
 	"back_accessory": ["chest"],
 	"foot.L": ["foot.L"],
 	"foot.R": ["foot.R"],
+	"footwear": ["foot.L", "foot.R"],
 	"bracer.L": ["forearm.L"],
 	"bracer.R": ["forearm.R"],
 	"glove.L": ["hand.L"],
 	"glove.R": ["hand.R"],
+	"gloves": ["hand.L", "hand.R"],
 	"skirt_F": ["skirt_F"],
 	"skirt_B": ["skirt_B"],
 }
@@ -216,6 +240,10 @@ const SLOT_FALLBACK_OFFSETS: Dictionary = {
 	"shin_r": Vector3(0.11, 0.34, 0.0),
 	"foot_l": Vector3(-0.11, 0.06, 0.04),
 	"foot_r": Vector3(0.11, 0.06, 0.04),
+	"skirt_f": Vector3(0.0, 0.85, 0.09375),
+	"skirt_b": Vector3(0.0, 0.85, -0.09375),
+	"cape_curtain": Vector3(0.0, 1.32, -0.14),
+	"gloves": Vector3(-0.38, 0.92, 0.14),
 }
 
 const CLOTH_SLOTS: Array = [
@@ -1268,6 +1296,8 @@ func stage_fitted_garment_plan(
 				mount_slots.append(ms_s)
 	var palette_overrides: Dictionary = plan.get("palette_overrides", plan.get("paletteOverrides", plan.get("dye_channels", plan.get("dyeChannels", {})))) as Dictionary
 	var hair_coex: Dictionary = plan.get("hair_coexistence", plan.get("hairCoexistence", plan.get("hair_interaction", plan.get("hairInteraction", {})))) as Dictionary
+	var split_skirts_preview: Array = plan.get("split_skirt_panels", plan.get("splitSkirtPanels", [])) as Array
+	var v7_adapt: Dictionary = build_v7_adaptation_metadata(plan, host_slot, mount_slots, split_skirts_preview)
 
 	var staged: Dictionary = {
 		"ok": false,
@@ -1285,6 +1315,7 @@ func stage_fitted_garment_plan(
 		"opt_tier": opt_tier,
 		"body_mask": body_mask,
 		"hair_coexistence": hair_coex.duplicate(true),
+		"v7_adaptation": v7_adapt,
 		"palette_overrides": palette_overrides.duplicate(true),
 		"preserve_authored_materials": plan.has("r6_wardrobe"),
 		"needs_facial_bones": false,
@@ -1393,6 +1424,12 @@ func stage_fitted_garment_plan(
 			"detail": "Staging produced zero real meshes and zero valid cloth panels (empty Node3D placeholder forbidden)",
 		}
 
+	var v7_meta: Dictionary = staged.get("v7_adaptation", {}) as Dictionary
+	if not (staged["split_skirt_bones"] as Array).is_empty():
+		v7_meta["split_skirt"] = true
+	if host_slot == "gloves" or mount_slots.has("glove.L") or mount_slots.has("glove.R"):
+		v7_meta["gloves_native"] = true
+	staged["v7_adaptation"] = v7_meta
 	staged["ok"] = true
 	return staged
 
@@ -1452,6 +1489,15 @@ func commit_staged_mount(staged: Dictionary) -> Dictionary:
 	staged["committed"] = true
 	staged["mounted_nodes"] = mounted_nodes
 	_v2_mounted_garments[mount_key] = staged
+	var v7_meta_c: Dictionary = staged.get("v7_adaptation", {}) as Dictionary
+	var is_footwear_c: bool = (
+		str(staged.get("host_slot", "")) == "footwear_shoes"
+		or bool(v7_meta_c.get("footwear_l1", false))
+		or (staged.get("mount_slots", []) as Array).has("foot.L")
+		or (staged.get("mount_slots", []) as Array).has("foot.R")
+	)
+	if is_footwear_c:
+		sync_l1_footwear_boot_visibility(target_root)
 	_emit_outfit_changed_if_enabled()
 
 	return {
@@ -1466,6 +1512,7 @@ func commit_staged_mount(staged: Dictionary) -> Dictionary:
 		"attached_sockets": (staged["attached_sockets"] as Array).duplicate(),
 		"split_skirt_bones": (staged["split_skirt_bones"] as Array).duplicate(),
 		"root_fallback_count": int(staged["root_fallback_count"]),
+		"v7_adaptation": v7_meta_c.duplicate(true),
 	}
 
 
@@ -1522,6 +1569,14 @@ func unmount_garment_v2(
 	if not _v2_mounted_garments.has(mount_key):
 		return {"ok": false, "error": "mount_not_found", "mount_key": mount_key}
 	var rec: Dictionary = _v2_mounted_garments[mount_key] as Dictionary
+	var rec_target_root: Node3D = rec.get("target_root", null) as Node3D
+	var rec_v7_meta: Dictionary = rec.get("v7_adaptation", {}) as Dictionary
+	var rec_was_footwear: bool = (
+		str(rec.get("host_slot", "")) == "footwear_shoes"
+		or bool(rec_v7_meta.get("footwear_l1", false))
+		or (rec.get("mount_slots", []) as Array).has("foot.L")
+		or (rec.get("mount_slots", []) as Array).has("foot.R")
+	)
 	_v2_mounted_garments.erase(mount_key)
 
 	var freed_rids: int = 0
@@ -1555,6 +1610,8 @@ func unmount_garment_v2(
 	rec["root_children"] = []
 	rec["cloth_rigs"] = []
 	rec["committed"] = false
+	if rec_was_footwear and rec_target_root != null and is_instance_valid(rec_target_root):
+		sync_l1_footwear_boot_visibility(rec_target_root)
 	_emit_outfit_changed_if_enabled()
 	return {
 		"ok": true,
@@ -1613,6 +1670,7 @@ func get_v2_mounted_summary() -> Dictionary:
 			"attached_bones": (rec.get("attached_bones", []) as Array).duplicate(),
 			"attached_sockets": (rec.get("attached_sockets", []) as Array).duplicate(),
 			"split_skirt_bones": (rec.get("split_skirt_bones", []) as Array).duplicate(),
+			"v7_adaptation": (rec.get("v7_adaptation", {}) as Dictionary).duplicate(true),
 		}
 	return {
 		"mounted_count": items_out.size(),
@@ -2252,9 +2310,24 @@ func _stage_top_level_resource(
 	if target_bones.is_empty():
 		var req_b: Variant = plan.get("required_bones", plan.get("requiredBones", []))
 		if req_b is Array and not (req_b as Array).is_empty():
-			target_bones.append(str((req_b as Array)[0]))
+			for rb_v: Variant in req_b as Array:
+				var rb_s: String = str(rb_v).strip_edges()
+				if not rb_s.is_empty() and not target_bones.has(rb_s):
+					target_bones.append(rb_s)
 		else:
-			target_bones.append("chest")
+			var hslot_l: String = str(staged.get("host_slot", "")).strip_edges().to_lower()
+			if hslot_l == "gloves":
+				target_bones.append("hand.L")
+				target_bones.append("hand.R")
+			elif hslot_l == "footwear_shoes":
+				target_bones.append("foot.L")
+				target_bones.append("foot.R")
+			elif hslot_l == "headwear_hat" or hslot_l == "face_accessory":
+				target_bones.append("head")
+			elif hslot_l == "lower_outfit" or hslot_l == "waist_ornament":
+				target_bones.append("pelvis")
+			else:
+				target_bones.append("chest")
 
 	for idx: int in range(target_bones.size()):
 		var b_req: String = target_bones[idx]
@@ -2303,3 +2376,483 @@ static func _quat_from_variant_v2(raw: Variant) -> Quaternion:
 		var a: Array = raw as Array
 		return Quaternion(float(a[0]), float(a[1]), float(a[2]), float(a[3])).normalized()
 	return Quaternion.IDENTITY
+
+
+# ============================================================================
+# Track #16: V7 Option-3 Multi-Pitch Fitting, 4-Tier Hair Coexistence,
+# L1 Footwear Replacement & Split-Skirt / Cape Articulation
+# ============================================================================
+
+static func _normalize_v7_tier(raw: Variant) -> String:
+	var s: String = str(raw).strip_edges().to_upper()
+	if V7_HAIR_COEXISTENCE_TIERS.has(s):
+		return s
+	return ""
+
+
+static func _tier_from_hair_variant(raw_variant: String) -> String:
+	var v: String = raw_variant.strip_edges().to_lower()
+	if v == "hair.under_helmet" or v == "under_helmet" or v == "full_helm":
+		return "FULL_HELM"
+	if v == "hair.under_hood" or v == "under_hood" or v == "hood_cowl":
+		return "HOOD_COWL"
+	if v == "hair.under_hat" or v == "under_hat" or v == "brimmed_hat":
+		return "BRIMMED_HAT"
+	if v == "hair.default" or v == "open_crown" or v == "default":
+		return "OPEN_CROWN"
+	return ""
+
+
+static func classify_v7_hair_coexistence_tier(item_id: String, plan: Dictionary = {}) -> String:
+	# 1. Explicit tier metadata always takes precedence.
+	var explicit_top: String = _normalize_v7_tier(plan.get("hair_coexistence_tier", plan.get("hairCoexistenceTier", "")))
+	if not explicit_top.is_empty():
+		return explicit_top
+
+	var v7a_raw: Variant = plan.get("v7_adaptation", plan.get("v7Adaptation", plan.get("v7Meta", {})))
+	if v7a_raw is Dictionary:
+		var v7a: Dictionary = v7a_raw as Dictionary
+		var explicit_v7: String = _normalize_v7_tier(v7a.get("hair_coexistence_tier", v7a.get("hairCoexistenceTier", "")))
+		if not explicit_v7.is_empty():
+			return explicit_v7
+
+	var hc_raw: Variant = plan.get("hair_coexistence", plan.get("hairCoexistence", plan.get("hair_interaction", plan.get("hairInteraction", {}))))
+	if hc_raw is Dictionary:
+		var hc: Dictionary = hc_raw as Dictionary
+		var explicit_hc: String = _normalize_v7_tier(hc.get("tier", hc.get("hair_coexistence_tier", hc.get("hairCoexistenceTier", ""))))
+		if not explicit_hc.is_empty():
+			return explicit_hc
+		var hc_var: String = str(hc.get("render_variant", hc.get("renderVariant", hc.get("mode", "")))).strip_edges()
+		var mapped_var: String = _tier_from_hair_variant(hc_var)
+		if not mapped_var.is_empty():
+			return mapped_var
+
+	var host_slot: String = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges().to_lower()
+	if host_slot == "face_accessory":
+		return "OPEN_CROWN"
+
+	var clean_id: String = item_id.strip_edges().to_lower()
+	if clean_id.is_empty():
+		return "OPEN_CROWN"
+
+	var mount_slots: Array = []
+	var ms_raw: Variant = plan.get("mount_slots", plan.get("mountSlots", []))
+	if ms_raw is Array or ms_raw is PackedStringArray:
+		for m_v: Variant in ms_raw:
+			mount_slots.append(str(m_v).strip_edges().to_lower())
+
+	var combined: String = ("%s %s" % [clean_id, str(plan.get("name", ""))]).strip_edges().to_lower()
+	var is_heavy_crown_helm: bool = (
+		combined.contains("warcrown")
+		or combined.contains("magmacrown")
+		or combined.contains("prismdrake")
+	)
+
+	# 2. OPEN_CROWN (circlets, coronets, diadems, crowns, headbands, crests — excluding heavy warcrowns/magmacrowns)
+	if not is_heavy_crown_helm:
+		for tok: String in ["circlet", "coronet", "diadem", "crown", "headband", "crest"]:
+			if combined.contains(tok):
+				return "OPEN_CROWN"
+
+	# 3. HOOD_COWL (soft enclosures: hoods, cowls, headscarves)
+	for tok: String in ["hood", "cowl", "headscarf"]:
+		if combined.contains(tok):
+			return "HOOD_COWL"
+
+	# 4. FULL_HELM (full enclosures: helms, warcrowns, magmacrowns, ushankas, prismdrake)
+	for tok: String in ["helm", "warcrown", "magmacrown", "ushanka", "prismdrake"]:
+		if combined.contains(tok):
+			return "FULL_HELM"
+	if mount_slots.has("helmet"):
+		return "FULL_HELM"
+	if mount_slots.has("crown"):
+		return "OPEN_CROWN"
+
+	# 5. BRIMMED_HAT (default for remaining headwear_hat items & direct headwear IDs)
+	if host_slot.is_empty() or host_slot == "headwear_hat" or mount_slots.has("hat"):
+		return "BRIMMED_HAT"
+
+	return "OPEN_CROWN"
+
+
+static func resolve_v7_garment_pitch(host_slot: String, plan: Dictionary = {}) -> float:
+	var v7a_raw: Variant = plan.get("v7_adaptation", plan.get("v7Adaptation", {}))
+	if v7a_raw is Dictionary:
+		var v7a: Dictionary = v7a_raw as Dictionary
+		var raw_p: Variant = v7a.get("target_pitch_m", v7a.get("targetPitchM", null))
+		if raw_p is float or raw_p is int:
+			var pf: float = float(raw_p)
+			if is_finite(pf) and pf > 0.0:
+				return pf
+	var direct_p: Variant = plan.get("target_pitch_m", plan.get("v7_pitch_m", null))
+	if direct_p is float or direct_p is int:
+		var dpf: float = float(direct_p)
+		if is_finite(dpf) and dpf > 0.0:
+			return dpf
+	var norm_slot: String = host_slot.strip_edges().to_lower()
+	if norm_slot.is_empty():
+		norm_slot = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges().to_lower()
+	if norm_slot in ["headwear_hat", "face_accessory", "head", "hat", "helmet", "crown", "mask", "eyes", "hair"]:
+		return V7_HEADWEAR_PITCH_M
+	return V7_GARMENT_PITCH_M
+
+
+static func is_v7_rigid_backpiece(
+	item_id: String,
+	plan: Dictionary = {},
+	host_slot: String = "",
+	mount_slots: Array = []
+) -> bool:
+	var v7a_raw: Variant = plan.get("v7_adaptation", plan.get("v7Adaptation", plan.get("v7Meta", {})))
+	if v7a_raw is Dictionary and (v7a_raw as Dictionary).has("rigid_backpiece"):
+		return bool((v7a_raw as Dictionary)["rigid_backpiece"])
+	if v7a_raw is Dictionary and (v7a_raw as Dictionary).has("rigidBackpiece"):
+		return bool((v7a_raw as Dictionary)["rigidBackpiece"])
+	if plan.has("rigid_backpiece"):
+		return bool(plan["rigid_backpiece"])
+	if plan.has("rigidBackpiece"):
+		return bool(plan["rigidBackpiece"])
+
+	var norm_slot: String = host_slot.strip_edges().to_lower()
+	if norm_slot.is_empty():
+		norm_slot = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges().to_lower()
+	var id_l: String = item_id.strip_edges().to_lower()
+	if mount_slots.has("back_accessory"):
+		return true
+	if id_l.contains("pack_march_bedroll") or id_l.contains("pack_oxhide_rucksack"):
+		return true
+	if norm_slot == "cloak_backpiece" or norm_slot == "back":
+		for tok: String in ["_pack_", "backpack", "bedroll", "quiver", "satchel", "rucksack", "lantern_pack", "keg", "cask", "tank", "barrel", "scabbard", "pack_"]:
+			if id_l.contains(tok):
+				return true
+	return false
+
+
+static func is_v7_split_skirt_garment(
+	item_id: String,
+	plan: Dictionary = {},
+	host_slot: String = "",
+	mount_slots: Array = [],
+	split_skirts: Array = []
+) -> bool:
+	var v7a_raw: Variant = plan.get("v7_adaptation", plan.get("v7Adaptation", plan.get("v7Meta", {})))
+	if v7a_raw is Dictionary and (v7a_raw as Dictionary).has("split_skirt"):
+		return bool((v7a_raw as Dictionary)["split_skirt"])
+	if v7a_raw is Dictionary and (v7a_raw as Dictionary).has("splitSkirt"):
+		return bool((v7a_raw as Dictionary)["splitSkirt"])
+	if plan.has("split_skirt"):
+		return bool(plan["split_skirt"])
+	if plan.has("splitSkirt"):
+		return bool(plan["splitSkirt"])
+	if not split_skirts.is_empty():
+		return true
+	var opt_tier: String = str(plan.get("opt_tier", plan.get("optTier", ""))).strip_edges().to_upper()
+	if opt_tier == "G-OPT12" or opt_tier == "G-OPT123":
+		return true
+	for key_b: String in ["required_bones", "requiredBones", "bind_bones", "bindBones", "split_skirt_bones"]:
+		var b_raw: Variant = plan.get(key_b, [])
+		if b_raw is Array or b_raw is PackedStringArray:
+			for bv: Variant in b_raw:
+				var bs: String = str(bv)
+				if bs == "skirt_F" or bs == "skirt_B":
+					return true
+	if mount_slots.has("skirt") or mount_slots.has("skirt_F") or mount_slots.has("skirt_B"):
+		return true
+	var norm_slot: String = host_slot.strip_edges().to_lower()
+	if norm_slot.is_empty():
+		norm_slot = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges().to_lower()
+	var id_l: String = ("%s %s" % [item_id, str(plan.get("name", ""))]).strip_edges().to_lower()
+	if norm_slot == "lower_outfit" or norm_slot == "upper_outfit" or norm_slot == "skirt":
+		for tok: String in ["skirt", "dress", "kilt", "sarong", "gown", "train", "ritualskirt", "apron", "tasset", "kirtle", "robe", "deel_coat"]:
+			if id_l.contains(tok):
+				return true
+		for neg: String in ["greave", "trouser", "pant", "breech", "bloomer", "overall"]:
+			if id_l.contains(neg):
+				return false
+	return false
+
+
+static func build_v7_adaptation_metadata(
+	plan: Dictionary,
+	host_slot: String = "",
+	mount_slots: Array = [],
+	split_skirts: Array = []
+) -> Dictionary:
+	var item_id: String = extract_plan_item_id(plan)
+	var eff_slot: String = host_slot.strip_edges()
+	if eff_slot.is_empty():
+		eff_slot = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges()
+	var eff_ms: Array = mount_slots
+	if eff_ms.is_empty():
+		var ms_raw: Variant = plan.get("mount_slots", plan.get("mountSlots", []))
+		if ms_raw is Array:
+			eff_ms = ms_raw as Array
+
+	var raw_v7: Dictionary = {}
+	var v7a_in: Variant = plan.get("v7_adaptation", plan.get("v7Adaptation", {}))
+	if v7a_in is Dictionary:
+		raw_v7 = (v7a_in as Dictionary).duplicate(true)
+
+	var cage_id: String = str(raw_v7.get("cage_id", raw_v7.get("cageId", plan.get("cage_id", plan.get("cageId", "v7_option3_standard"))))).strip_edges()
+	if cage_id.is_empty():
+		cage_id = "v7_option3_standard"
+	var target_pitch_m: float = resolve_v7_garment_pitch(eff_slot, plan)
+	var is_headwear: bool = (
+		eff_slot.to_lower() == "headwear_hat"
+		or eff_ms.has("hat")
+		or eff_ms.has("helmet")
+		or eff_ms.has("crown")
+		or raw_v7.has("hair_coexistence_tier")
+		or raw_v7.has("hairCoexistenceTier")
+		or plan.has("hair_coexistence_tier")
+	)
+	var hair_tier: String = classify_v7_hair_coexistence_tier(item_id, plan) if is_headwear else "OPEN_CROWN"
+	var hair_variant: String = str(V7_HAIR_VARIANT_BY_TIER.get(hair_tier, "hair.default"))
+	var split_skirt: bool = is_v7_split_skirt_garment(item_id, plan, eff_slot, eff_ms, split_skirts)
+
+	var footwear_l1: bool = false
+	if raw_v7.has("footwear_l1"):
+		footwear_l1 = bool(raw_v7["footwear_l1"])
+	elif raw_v7.has("footwearL1"):
+		footwear_l1 = bool(raw_v7["footwearL1"])
+	elif plan.has("footwear_l1"):
+		footwear_l1 = bool(plan["footwear_l1"])
+	else:
+		footwear_l1 = (
+			eff_slot.to_lower() == "footwear_shoes"
+			or eff_ms.has("foot.L")
+			or eff_ms.has("foot.R")
+			or eff_ms.has("footwear")
+		)
+
+	var rigid_backpiece: bool = is_v7_rigid_backpiece(item_id, plan, eff_slot, eff_ms)
+
+	var gloves_native: bool = false
+	if raw_v7.has("gloves_native"):
+		gloves_native = bool(raw_v7["gloves_native"])
+	elif raw_v7.has("glovesNative"):
+		gloves_native = bool(raw_v7["glovesNative"])
+	elif plan.has("gloves_native"):
+		gloves_native = bool(plan["gloves_native"])
+	else:
+		gloves_native = (
+			eff_slot.to_lower() == "gloves"
+			or eff_ms.has("glove.L")
+			or eff_ms.has("glove.R")
+			or eff_ms.has("gloves")
+			or item_id.to_lower().begins_with("glove_")
+		)
+
+	return {
+		"style_id": V7_STYLE_ID,
+		"cage_id": cage_id,
+		"target_pitch_m": target_pitch_m,
+		"hair_coexistence_tier": hair_tier,
+		"hair_render_variant": hair_variant,
+		"split_skirt": split_skirt,
+		"footwear_l1": footwear_l1,
+		"rigid_backpiece": rigid_backpiece,
+		"gloves_native": gloves_native,
+	}
+
+
+func compute_v7_hair_coexistence_state(saved_hairstyle_id: String) -> Dictionary:
+	var best_tier: String = "OPEN_CROWN"
+	var best_prio: int = int(V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
+	var source_hw_id: String = ""
+
+	for mk_v: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk_v] as Dictionary
+		var hslot: String = str(rec.get("host_slot", "")).strip_edges().to_lower()
+		var ms_list: Array = rec.get("mount_slots", []) as Array
+		var is_hw: bool = (
+			hslot == "headwear_hat"
+			or ms_list.has("hat")
+			or ms_list.has("helmet")
+			or ms_list.has("crown")
+		)
+		if not is_hw:
+			continue
+		var item_id: String = str(rec.get("item_id", mk_v))
+		var tier: String = classify_v7_hair_coexistence_tier(item_id, rec)
+		var prio: int = int(V7_HAIR_TIER_PRIORITY.get(tier, 0))
+		if prio > best_prio or (prio == best_prio and source_hw_id.is_empty()):
+			best_tier = tier
+			best_prio = prio
+			source_hw_id = item_id
+
+	return {
+		"saved_hairstyle_id": saved_hairstyle_id,
+		"hairstyle_mutated": false,
+		"active_tier": best_tier,
+		"hair_render_variant": str(V7_HAIR_VARIANT_BY_TIER.get(best_tier, "hair.default")),
+		"preserve_beard": true,
+		"preserve_bangs": best_tier != "FULL_HELM",
+		"source_headwear_id": source_hw_id,
+	}
+
+
+func is_l1_footwear_active() -> bool:
+	for mk_v: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk_v] as Dictionary
+		var hslot: String = str(rec.get("host_slot", "")).strip_edges().to_lower()
+		var ms_list: Array = rec.get("mount_slots", []) as Array
+		var v7a: Dictionary = rec.get("v7_adaptation", {}) as Dictionary
+		if v7a.has("footwear_l1") and bool(v7a["footwear_l1"]):
+			return true
+		if hslot == "footwear_shoes" or ms_list.has("foot.L") or ms_list.has("foot.R") or ms_list.has("footwear"):
+			if not (v7a.has("footwear_l1") and not bool(v7a["footwear_l1"])):
+				return true
+	return false
+
+
+func sync_l1_footwear_boot_visibility(target_root: Node3D) -> Dictionary:
+	var l1_active: bool = is_l1_footwear_active()
+	var show_default_boots: bool = not l1_active
+	var toggled_nodes: Array[String] = []
+	var method_called: bool = false
+
+	if target_root == null or not is_instance_valid(target_root):
+		return {
+			"ok": false,
+			"footwear_l1_active": l1_active,
+			"default_boots_visible": show_default_boots,
+			"method_called": false,
+			"toggled_nodes": toggled_nodes,
+			"toggled_count": 0,
+		}
+
+	if target_root.has_method("set_default_boots_visible"):
+		target_root.call("set_default_boots_visible", show_default_boots)
+		method_called = true
+
+	# Collect mounted garment roots so we NEVER toggle a mounted stock boot itself.
+	var mounted_root_ids: Dictionary = {}
+	for mk_v: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk_v] as Dictionary
+		for mn_v: Variant in rec.get("mounted_nodes", []) as Array:
+			if mn_v is Node and is_instance_valid(mn_v):
+				mounted_root_ids[(mn_v as Node).get_instance_id()] = true
+	for fe: Dictionary in _fitted_entries:
+		var wn_v: Variant = fe.get("wearable", null)
+		if wn_v is Node and is_instance_valid(wn_v):
+			mounted_root_ids[(wn_v as Node).get_instance_id()] = true
+		var an_v: Variant = fe.get("anchor", null)
+		if an_v is Node and is_instance_valid(an_v):
+			mounted_root_ids[(an_v as Node).get_instance_id()] = true
+
+	var stack: Array[Node] = [target_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur != target_root:
+			if mounted_root_ids.has(cur.get_instance_id()):
+				continue
+			if bool(cur.get_meta("wardrobe_sync_managed", false)):
+				continue
+			if not str(cur.get_meta("garment_id", "")).strip_edges().is_empty():
+				continue
+			if cur is Node3D and _is_default_base_boot_node(cur as Node3D):
+				(cur as Node3D).visible = show_default_boots
+				toggled_nodes.append(cur.name)
+				continue
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	return {
+		"ok": true,
+		"footwear_l1_active": l1_active,
+		"default_boots_visible": show_default_boots,
+		"method_called": method_called,
+		"toggled_nodes": toggled_nodes,
+		"toggled_count": toggled_nodes.size(),
+	}
+
+
+static func _is_default_base_boot_node(node: Node3D) -> bool:
+	if bool(node.get_meta("is_default_boot", false)):
+		return true
+	if str(node.get_meta("body_part", "")).strip_edges().to_lower().contains("boot"):
+		return true
+	var n: String = str(node.name)
+	var nl: String = n.to_lower()
+	if nl.begins_with("v2bone_") or nl.begins_with("v2garment_") or nl.begins_with("v2socket_"):
+		return false
+	if n.contains("Boot") or nl.contains("boot_l") or nl.contains("boot_r") or nl.contains("boot.l") or nl.contains("boot.r") or nl.begins_with("default_boot") or nl.begins_with("base_boot"):
+		return true
+	return false
+
+
+func update_v7_split_skirt_and_cape_articulation(
+	skeleton: Skeleton3D,
+	leg_l_rx_deg: float,
+	leg_r_rx_deg: float,
+	arm_swing_deg: float = 0.0
+) -> Dictionary:
+	var min_leg: float = minf(0.0, minf(leg_l_rx_deg, leg_r_rx_deg))
+	var max_leg: float = maxf(0.0, maxf(leg_l_rx_deg, leg_r_rx_deg))
+	var skirt_f_deg: float = clampf(min_leg - 5.0, -72.0, 0.0) if min_leg < -0.01 else 0.0
+	var skirt_b_deg: float = clampf(max_leg + 5.0, 0.0, 68.0) if max_leg > 0.01 else 0.0
+
+	var stride_mag: float = maxf(absf(leg_l_rx_deg), absf(leg_r_rx_deg))
+	var walk_tilt_deg: float = 16.0 * clampf(stride_mag / 25.0, 0.0, 1.0)
+	var swing_tilt_deg: float = 20.0 * clampf(absf(arm_swing_deg) / 90.0, 0.0, 1.0)
+	var cape_tilt_deg: float = clampf(maxf(walk_tilt_deg, swing_tilt_deg), 0.0, 36.0)
+
+	var skirt_f_rad: float = deg_to_rad(skirt_f_deg)
+	var skirt_b_rad: float = deg_to_rad(skirt_b_deg)
+	var cape_tilt_rad: float = deg_to_rad(cape_tilt_deg)
+
+	var sf_idx: int = -1
+	var sb_idx: int = -1
+	var cape_idx: int = -1
+	var skel_valid: bool = skeleton != null and is_instance_valid(skeleton)
+	if skel_valid:
+		sf_idx = skeleton.find_bone("skirt_F")
+		if sf_idx >= 0:
+			skeleton.set_bone_pose_rotation(sf_idx, Quaternion.from_euler(Vector3(skirt_f_rad, 0.0, 0.0)))
+		sb_idx = skeleton.find_bone("skirt_B")
+		if sb_idx >= 0:
+			skeleton.set_bone_pose_rotation(sb_idx, Quaternion.from_euler(Vector3(skirt_b_rad, 0.0, 0.0)))
+		cape_idx = skeleton.find_bone("capeCurtain")
+		if cape_idx >= 0:
+			skeleton.set_bone_pose_rotation(cape_idx, Quaternion.from_euler(Vector3(cape_tilt_rad, 0.0, 0.0)))
+
+	var tilted_cape_nodes: int = 0
+	var rigid_backpieces_skipped: int = 0
+	for mk_v: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk_v] as Dictionary
+		var hslot: String = str(rec.get("host_slot", "")).strip_edges().to_lower()
+		var ms_list: Array = rec.get("mount_slots", []) as Array
+		var v7a: Dictionary = rec.get("v7_adaptation", {}) as Dictionary
+		var is_backpiece: bool = hslot == "cloak_backpiece" or ms_list.has("cape") or ms_list.has("shawl") or ms_list.has("back_accessory")
+		if not is_backpiece:
+			continue
+		if bool(v7a.get("rigid_backpiece", false)):
+			rigid_backpieces_skipped += 1
+			continue
+		for mn_v: Variant in rec.get("mounted_nodes", []) as Array:
+			if mn_v is BoneAttachment3D and is_instance_valid(mn_v):
+				var ba: BoneAttachment3D = mn_v as BoneAttachment3D
+				for ch: Node in ba.get_children():
+					if ch is Node3D and is_instance_valid(ch):
+						var cn: Node3D = ch as Node3D
+						if not cn.has_meta("v7_cape_rest_rot"):
+							cn.set_meta("v7_cape_rest_rot", cn.rotation)
+						var base_rot: Vector3 = cn.get_meta("v7_cape_rest_rot", Vector3.ZERO) as Vector3
+						cn.rotation = base_rot + Vector3(cape_tilt_rad, 0.0, 0.0)
+						tilted_cape_nodes += 1
+
+	return {
+		"ok": skel_valid,
+		"skirt_f_deg": skirt_f_deg,
+		"skirt_b_deg": skirt_b_deg,
+		"skirt_f_rad": skirt_f_rad,
+		"skirt_b_rad": skirt_b_rad,
+		"skirt_f_applied": sf_idx >= 0,
+		"skirt_b_applied": sb_idx >= 0,
+		"cape_tilt_deg": cape_tilt_deg,
+		"cape_tilt_rad": cape_tilt_rad,
+		"cape_bone_applied": cape_idx >= 0,
+		"tilted_cape_nodes": tilted_cape_nodes,
+		"rigid_backpieces_skipped": rigid_backpieces_skipped,
+	}

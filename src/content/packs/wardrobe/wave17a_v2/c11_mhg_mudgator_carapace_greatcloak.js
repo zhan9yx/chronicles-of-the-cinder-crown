@@ -18,8 +18,14 @@ import {
 
 const GATOR_ID = 'c11_mhg_mudgator_carapace_greatcloak';
 const UNIT_M = 0.01;
-const GATOR_MATS = Object.freeze(['scale', 'fabric', 'forged_metal', 'forged_metal', 'scale', 'brass']);
+const GATOR_MATS = Object.freeze(['scale', 'fabric', 'forged_metal', 'brass']);
 const UNCOVERED_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const GATOR_V7_META = Object.freeze({
+  rigidUpperYoke: true,
+  flarePreserveScale: 0.92,
+  shoulderFlareClearanceM: 0.024,
+  v7Tier3Polished: true,
+});
 
 const GATOR_PANEL = Object.freeze({
   pinnedEdge: 'top',
@@ -63,6 +69,7 @@ export const ASSET_ENTRY = Object.freeze({
     minClearanceM: 0.025,
     materialId: 'scale',
   })]),
+  v7Meta: GATOR_V7_META,
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
@@ -108,19 +115,21 @@ function stampScuteTile(put, sw, cx, cy, baseZ, hw, hh) {
     while (dx <= hw) {
       const dNorm = Math.abs(dx) / hw + Math.abs(dy) / hh;
       if (dNorm <= 1.2) {
-        const bulge = Math.max(0, Math.round((1.0 - dNorm * 0.72) * 3.0));
+        const bulge = Math.max(0, Math.round((1.0 - dNorm * 0.68) * 3.4));
         const keel = Math.abs(dx) <= 1 && Math.abs(dy) <= hh - 1;
-        const rim = dNorm > 0.94;
+        const rim = dNorm > 0.92;
         for (let t = 0; t <= bulge; t += 1) {
-          const pz = Math.max(-20, baseZ - t);
+          const pz = Math.max(-22, baseZ - t);
           const grain = ((cx + dx + cy + dy) & 1) === 0;
           const col = keel
             ? (dy === 0 ? sw.ridgeHi : (grain ? sw.ridge : sw.scuteHi))
             : (rim ? sw.scuteDark : (t === bulge ? (grain ? sw.scuteHi : sw.scute) : (grain ? sw.scute : sw.scuteDark)));
           put(cx + dx, cy + dy, pz, col, 'scale', 'chest', 'BACK', true);
         }
-        if (keel && dy === 0) {
-          put(cx, cy, Math.max(-20, baseZ - bulge - 1), cx === 0 ? sw.studHi : sw.stud, 'scale', 'chest', 'BACK', true);
+        if (keel && Math.abs(dy) <= 1) {
+          const bossZ = Math.max(-23, baseZ - bulge - 1);
+          const isBrassPin = dy === 0 && Math.abs(dx) === 0;
+          put(cx + dx, cy + dy, bossZ, isBrassPin ? sw.brassHi : (cx === 0 ? sw.studHi : sw.stud), isBrassPin ? 'brass' : 'scale', 'chest', 'BACK', true);
         }
       }
       dx += 1;
@@ -213,14 +222,18 @@ function buildGreatcloak(options) {
     idx += 1;
   }
 
-  // Bridge shoulder yoke cleanly into top of carapace backing
+  // Bridge shoulder yoke cleanly into top of carapace backing with stepped beveled shoulder scute flares
   for (const sgn of [-1, 1]) {
     const sb = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
     const sr = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     const bx = sgn < 0 ? -17 : 16;
-    for (let y = 138; y <= 142; y += 1) {
-      for (let z = -16; z <= -13; z += 1) {
-        put(bx, y, z, (y + z) % 2 === 0 ? sw.forged : sw.iron, 'forged_metal', sb, sr, false);
+    for (let y = 138; y <= 143; y += 1) {
+      for (let z = -17; z <= -13; z += 1) {
+        const isEdge = y === 143 || z === -17;
+        put(bx, y, z, isEdge ? sw.brass : ((y + z) % 2 === 0 ? sw.forged : sw.iron), isEdge ? 'brass' : 'forged_metal', sb, sr, false);
+        if (y >= 140 && z <= -15) {
+          put(bx + sgn, y, z, y === 143 ? sw.ridgeHi : sw.scuteHi, 'scale', sb, sr, false);
+        }
       }
     }
   }
@@ -245,6 +258,7 @@ function buildGreatcloak(options) {
       layer: 4,
       occludesBodyRegions: [],
       clothPanel: GATOR_PANEL,
+      v7Meta: GATOR_V7_META,
       wearableParts,
     },
   };

@@ -11,6 +11,11 @@ const GFS_ID = 'c7_apex_gear_gloomfungus_scythebug';
 const VOX_SIZE = 0.01;
 const GFS_MATS = Object.freeze(['scale', 'emissive_rune', 'fabric', 'iron']);
 const GFS_KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SCYTHE_V7_META = Object.freeze({
+  splitSkirt: false,
+  chitinFlarePreserve: 0.90,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -41,6 +46,7 @@ export const ASSET_ENTRY = Object.freeze({
   declaredOpenings: Object.freeze(['waist_open', 'ankle.L', 'ankle.R']),
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
+  v7Meta: SCYTHE_V7_META,
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
 });
 
@@ -136,19 +142,24 @@ function generateScythebugVoxels(shades) {
     }
   }
 
-  // Scythebug wing-plates flaring laterally on hips (joined firmly into pelvis & upper thigh)
+  // Articulated scythebug chitin wing-plates flaring laterally on hips (pelvis y=89..92, upper thigh y=74..88)
+  // Clean serrated taper clears knee/thigh articulation with zero self-overlap
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 'thigh.L' : 'thigh.R';
     const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
-    for (let y = 72; y <= 92; y++) {
-      const t = (92 - y) / 20;
-      const wingX = side < 0 ? Math.round(-20.6 - Math.sin(t * 2.2) * 2.6) : Math.round(19.6 + Math.sin(t * 2.2) * 2.6);
-      const zHalf = Math.max(2, Math.round(6.8 - t * 3.0));
+    for (let y = 74; y <= 92; y++) {
+      const t = (92 - y) / 18;
+      const flare = Math.sin(t * Math.PI * 0.78) * 2.8;
+      const wingX = side < 0 ? Math.round(-20.4 - flare) : Math.round(19.4 + flare);
+      const zHalf = Math.max(1, Math.round(6.2 * (1 - t * 0.68)));
       for (let dz = -zHalf; dz <= zHalf; dz++) {
         const z = -1 + dz;
-        const isEdge = Math.abs(dz) >= zHalf - 1 || y === 72;
-        const mat = isEdge ? 'emissive_rune' : 'scale';
-        const col = isEdge ? quantShade(shades.spore, wingX, y, z) : quantShade(shades.shell, wingX, y, z);
+        const isEdge = Math.abs(dz) === zHalf || y === 74;
+        const isRidge = Math.abs(dz) <= 1 && y >= 78 && y <= 88;
+        const mat = isEdge ? 'emissive_rune' : (isRidge ? 'iron' : 'scale');
+        const col = isEdge
+          ? quantShade(shades.spore, wingX, y, z)
+          : (isRidge ? quantShade(shades.iron, wingX, y, z) : quantShade(shades.shell, wingX, y, z));
         for (let tx = 0; tx < 2; tx++) {
           const px = wingX + (side < 0 ? -tx : tx);
           put(px, y, z, col, mat, y >= 89 ? 'pelvis' : bone, y >= 89 ? 'PELVIS' : region);
@@ -244,6 +255,21 @@ function generateScythebugVoxels(shades) {
           put(x, y, z, col, mat, bone, region);
         }
       }
+      // Sculpted lateral lower-shin chitin scythe fin (y=26..40, strictly below knee hinge y=44..45)
+      if (y >= 26 && y <= 40) {
+        const ft = (40 - y) / 14;
+        const finOut = Math.round(1.5 + Math.sin(ft * Math.PI) * 1.8);
+        const finBaseX = isLeft ? Math.round(cx - (rxIn + thick)) : Math.round(cx + (rxIn + thick));
+        const finZ = Math.round(cz - 1);
+        for (let k = 0; k <= finOut; k += 1) {
+          const fx = finBaseX + (isLeft ? -k : k);
+          const isTip = k === finOut;
+          put(fx, y, finZ, isTip ? shades.spore[1] : shades.shell[2], isTip ? 'emissive_rune' : 'scale', bone, region);
+          if (k < finOut) {
+            put(fx, y, finZ + 1, shades.shell[1], 'scale', bone, region);
+          }
+        }
+      }
     }
   }
 
@@ -274,6 +300,7 @@ function packWearable(voxels) {
     mountSlot: 'outer_bottom',
     layer: 2,
     occludesBodyRegions: [],
+    v7Meta: SCYTHE_V7_META,
     wearableParts,
   };
 }

@@ -21,6 +21,11 @@ const ASTRO_ID = 'c3_as_garment_prism_astrolabe_visor';
 const STEP = 0.01;
 const MARGIN = 0.032;
 const ASTRO_MATS = Object.freeze(['brass', 'glass', 'fabric', 'emissive_rune']);
+const ASTRO_V7_META = Object.freeze({
+  hairCoexistenceTier: 'OPEN_CROWN',
+  eyeWindowAlign: Object.freeze({ eyeCenterLyV: 9.5, eyeSpanX: 6.0, faceFrontLzV: 8.2 }),
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -50,6 +55,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
+  v7Meta: ASTRO_V7_META,
   sourceRefPath: 'src/content/packs/cultures/neutral_astral_monastic_order/astralRecipes.js',
 });
 
@@ -154,18 +160,23 @@ function sculptAstrolabeVisor(pal) {
     }
   }
 
-  // Twin projecting prismatic ocular rings on front face (z=12..13)
+  // Twin projecting prismatic ocular bezels (z=12..14) with recessed prism-glazed lenses (z=12..13)
+  // Centered squarely at y=168, x=-5 / +4 (aligns cleanly with Option-3 eyes ly=9.5)
   for (const ox of [-5, 4]) {
     for (let dy = -2; dy <= 2; dy += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         const d = Math.hypot(dx, dy);
-        if (d > 2.4) continue;
+        if (d > 2.45) continue;
         const rim = d >= 1.45;
         if (rim) {
-          stamp(ox + dx, 168 + dy, 13, dy > 0 ? c.brassBright : c.brassDark, 'brass');
-          stamp(ox + dx, 168 + dy, 12, c.brass, 'brass');
+          stamp(ox + dx, 168 + dy, 14, dy >= 0 ? c.brassBright : c.brass, 'brass');
+          stamp(ox + dx, 168 + dy, 13, dy > 0 ? c.brass : c.brassDark, 'brass');
+          stamp(ox + dx, 168 + dy, 12, c.brassDark, 'brass');
         } else {
-          stamp(ox + dx, 168 + dy, 13, dx + dy === 0 ? c.runeLight : c.cyanDeep, dx + dy === 0 ? 'emissive_rune' : 'glass');
+          // Recessed glazed optical lens seated 1 voxel inside the z=14 brass bezel lip
+          const isGlint = dx === -1 && dy === 1;
+          stamp(ox + dx, 168 + dy, 13, isGlint ? c.runeLight : c.cyanDeep, isGlint ? 'emissive_rune' : 'glass');
+          stamp(ox + dx, 168 + dy, 12, c.indigo, 'glass');
         }
       }
     }
@@ -212,6 +223,7 @@ export function build(options = {}) {
     mountSlot: 'mask',
     layer: 3,
     occludesBodyRegions: [],
+    v7Meta: ASTRO_V7_META,
     wearableParts: [{ bone: 'head', voxels }],
   };
 

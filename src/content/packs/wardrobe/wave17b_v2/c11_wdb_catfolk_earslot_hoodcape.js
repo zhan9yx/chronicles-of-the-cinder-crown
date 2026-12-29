@@ -19,6 +19,14 @@ import {
 const ITEM_ID = 'c11_wdb_catfolk_earslot_hoodcape';
 const UNIT_M = 0.01;
 const MAT_LIST = Object.freeze(['fabric', 'silk', 'fur', 'brass']);
+const HOOD_V7_META = Object.freeze({
+  hairCoexistenceTier: 'HOOD_COWL',
+  organCutouts: Object.freeze(['ears']),
+  earSlotCenterY: 171,
+  earSlotX: 8,
+  yLiftOffsetV: -0.95,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -48,6 +56,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
+  v7Meta: HOOD_V7_META,
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
 });
 
@@ -86,21 +95,33 @@ function modulateColor(hex, x, y, z) {
 }
 
 function isInsideEarAperture(dx, y, zAbs) {
-  if (y < 179 || y > 188) return false;
   const ax = Math.abs(dx);
-  // Twin symmetrical feline ear cutouts placed cleanly on upper left/right crown
-  const ex = (ax - 5.6) / 2.6;
-  const ez = (zAbs - 0.5) / 3.4;
-  return ex * ex + ez * ez <= 1.0;
+  // Twin symmetrical feline ear cutouts on upper crown + bilateral Option-3 side ear slots (y=169..174)
+  if (y >= 179 && y <= 188) {
+    const ex = (ax - 5.6) / 2.6;
+    const ez = (zAbs - 0.5) / 3.4;
+    if (ex * ex + ez * ez <= 1.0) return true;
+  }
+  if (y >= 169 && y <= 174 && ax >= 7.0 && zAbs >= -2.5 && zAbs <= 1.5) {
+    return true;
+  }
+  return false;
 }
 
 function isOnEarCuffRing(dx, y, zAbs) {
-  if (y < 178 || y > 188) return false;
   const ax = Math.abs(dx);
-  const ex = (ax - 5.6) / 2.6;
-  const ez = (zAbs - 0.5) / 3.4;
-  const d2 = ex * ex + ez * ez;
-  return d2 > 1.0 && d2 <= 2.35;
+  if (isInsideEarAperture(dx, y, zAbs)) return false;
+  if (y >= 178 && y <= 188) {
+    const ex = (ax - 5.6) / 2.6;
+    const ez = (zAbs - 0.5) / 3.4;
+    const d2 = ex * ex + ez * ez;
+    if (d2 > 1.0 && d2 <= 2.35) return true;
+  }
+  // Stitched reinforced brass/silk border framing the side ear slots (y=168..175)
+  if (y >= 168 && y <= 175 && ax >= 7.0 && zAbs >= -4.0 && zAbs <= 3.0) {
+    return true;
+  }
+  return false;
 }
 
 function constructCatfolkHood(opts) {
@@ -199,10 +220,14 @@ function constructCatfolkHood(opts) {
         const onRidge = Math.abs(dx) <= 0.7 && dz < -3.0 && y >= 166;
 
         if (onEarRim) {
-          const isBrassStitch = y % 3 === 0 && (Math.round(Math.abs(dx) + zFromHead) % 3 === 0);
+          const isBrassStitch = y % 2 === 0 && (Math.round(Math.abs(dx) + zFromHead) % 2 === 0);
           const col = isBrassStitch ? pal.brass : modulateColor(y >= 184 ? pal.fur : pal.trimHi, x, y, z);
           const mat = isBrassStitch ? 'brass' : (y >= 184 ? 'fur' : 'silk');
           setVox(x, y, z, col, mat, 'head', 'HEAD');
+          // Stepped 3D reinforced ear-slot flange protruding 1 voxel laterally on attached lower/front/rear borders
+          if (y >= 168 && y <= 172 && Math.abs(dx) >= 11.5) {
+            setVox(x + (dx < 0 ? -1 : 1), y, z, isBrassStitch ? pal.brass : modulateColor(pal.trimHi, x, y, z), isBrassStitch ? 'brass' : 'silk', 'head', 'HEAD');
+          }
         } else if (onFaceRim) {
           setVox(x, y, z, modulateColor(pal.fur, x, y, z), 'fur', 'head', 'HEAD');
         } else if (onRidge) {
@@ -295,6 +320,7 @@ export function buildVisual(options = {}) {
     mountSlot: 'hat',
     layer: 2,
     occludesBodyRegions: [],
+    v7Meta: HOOD_V7_META,
     wearableParts: parts,
   };
   if (cfg.mode === 'wearable') return wearable;

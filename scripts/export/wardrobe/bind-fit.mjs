@@ -114,29 +114,109 @@ export function duplicateBindCells(cells) {
 
 export function indexAnatomyGrid(grid, origin) {
   const { dimX, dimY, dimZ, cells, voxelSizeMeters } = grid;
-  const [originX, originY, originZ] = origin;
   const strideY = dimX * dimZ;
   if (![dimX, dimY, dimZ].every(n => Number.isInteger(n) && n > 0) ||
       !(cells instanceof Uint32Array) || cells.length !== dimY * strideY ||
-      voxelSizeMeters !== CELL_M || !origin.every(Number.isSafeInteger)) {
-    throw new Error('Expected a 1 cm anatomy grid with an integer bind origin');
+      !Number.isFinite(voxelSizeMeters) || voxelSizeMeters <= 0 ||
+      !Array.isArray(origin) || origin.length !== 3 || !origin.every(Number.isSafeInteger)) {
+    throw new Error('Expected a valid anatomy grid with positive voxelSizeMeters and an integer bind origin');
+  }
+  const [originX, originY, originZ] = origin;
+
+  // Exact fast path for legacy 1 cm anatomy grids (bit-identical with Round 6 hashes)
+  if (Math.abs(voxelSizeMeters - CELL_M) <= 1e-9) {
+    const occupancy = new Uint8Array(cells.length);
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    let voxelCount = 0;
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === 0) continue;
+      occupancy[i] = 1;
+      voxelCount++;
+      const inPlane = i % strideY;
+      const coordinates = [inPlane % dimX - originX, Math.floor(i / strideY) - originY,
+        Math.floor(inPlane / dimX) - originZ];
+      coordinates.forEach((coordinate, axis) => {
+        min[axis] = Math.min(min[axis], coordinate);
+        max[axis] = Math.max(max[axis], coordinate);
+      });
+    }
+    if (!voxelCount) throw new Error('Standalone anatomy builder returned an empty grid');
+
+    return {
+      min,
+      max,
+      voxelCount,
+      occupancySha256: createHash('sha256')
+        .update(JSON.stringify([dimX, dimY, dimZ, origin]))
+        .update(occupancy)
+        .digest('hex'),
+      solid(x, y, z) {
+        if (x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2]) return false;
+        return occupancy[(y + originY) * strideY + (z + originZ) * dimX + (x + originX)] === 1;
+      },
+    };
   }
 
-  const occupancy = new Uint8Array(cells.length);
+  // Deterministic multi-pitch V7 path (e.g. 3.125 cm, 1.25 cm, or isometric scaled Small-race grids):
+  // expand each occupied source voxel `[m0, m1)` into exact overlapping 1 cm integer cells.
+  const vs = voxelSizeMeters;
+  const outMinX = Math.floor((-originX) * vs / CELL_M + 1e-9);
+  const outMaxX = Math.max(outMinX, Math.ceil((dimX - originX) * vs / CELL_M - 1e-9) - 1);
+  const outMinY = Math.floor((-originY) * vs / CELL_M + 1e-9);
+  const outMaxY = Math.max(outMinY, Math.ceil((dimY - originY) * vs / CELL_M - 1e-9) - 1);
+  const outMinZ = Math.floor((-originZ) * vs / CELL_M + 1e-9);
+  const outMaxZ = Math.max(outMinZ, Math.ceil((dimZ - originZ) * vs / CELL_M - 1e-9) - 1);
+
+  const outDimX = outMaxX - outMinX + 1;
+  const outDimY = outMaxY - outMinY + 1;
+  const outDimZ = outMaxZ - outMinZ + 1;
+  const outStrideY = outDimX * outDimZ;
+  const occupancy = new Uint8Array(outDimX * outDimY * outDimZ);
+
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   let voxelCount = 0;
-  for (let i = 0; i < cells.length; i++) {
-    if (cells[i] === 0) continue;
-    occupancy[i] = 1;
-    voxelCount++;
-    const inPlane = i % strideY;
-    const coordinates = [inPlane % dimX - originX, Math.floor(i / strideY) - originY,
-      Math.floor(inPlane / dimX) - originZ];
-    coordinates.forEach((coordinate, axis) => {
-      min[axis] = Math.min(min[axis], coordinate);
-      max[axis] = Math.max(max[axis], coordinate);
-    });
+
+  for (let y = 0; y < dimY; y++) {
+    const yb = y * strideY;
+    const cy0Raw = Math.floor(((y - originY) * vs) / CELL_M + 1e-9);
+    const cy1Raw = Math.max(cy0Raw, Math.ceil(((y + 1 - originY) * vs) / CELL_M - 1e-9) - 1);
+    const cy0 = Math.max(outMinY, cy0Raw);
+    const cy1 = Math.min(outMaxY, cy1Raw);
+    for (let z = 0; z < dimZ; z++) {
+      const rb = yb + z * dimX;
+      const cz0Raw = Math.floor(((z - originZ) * vs) / CELL_M + 1e-9);
+      const cz1Raw = Math.max(cz0Raw, Math.ceil(((z + 1 - originZ) * vs) / CELL_M - 1e-9) - 1);
+      const cz0 = Math.max(outMinZ, cz0Raw);
+      const cz1 = Math.min(outMaxZ, cz1Raw);
+      for (let x = 0; x < dimX; x++) {
+        if (cells[rb + x] === 0) continue;
+        const cx0Raw = Math.floor(((x - originX) * vs) / CELL_M + 1e-9);
+        const cx1Raw = Math.max(cx0Raw, Math.ceil(((x + 1 - originX) * vs) / CELL_M - 1e-9) - 1);
+        const cx0 = Math.max(outMinX, cx0Raw);
+        const cx1 = Math.min(outMaxX, cx1Raw);
+        if (cx0 < min[0]) min[0] = cx0;
+        if (cx1 > max[0]) max[0] = cx1;
+        if (cy0 < min[1]) min[1] = cy0;
+        if (cy1 > max[1]) max[1] = cy1;
+        if (cz0 < min[2]) min[2] = cz0;
+        if (cz1 > max[2]) max[2] = cz1;
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const oyb = (cy - outMinY) * outStrideY;
+          for (let cz = cz0; cz <= cz1; cz++) {
+            const orb = oyb + (cz - outMinZ) * outDimX;
+            for (let cx = cx0; cx <= cx1; cx++) {
+              const idx = orb + (cx - outMinX);
+              if (occupancy[idx] === 0) {
+                occupancy[idx] = 1;
+                voxelCount++;
+              }
+            }
+          }
+        }
+      }
+    }
   }
   if (!voxelCount) throw new Error('Standalone anatomy builder returned an empty grid');
 
@@ -144,13 +224,14 @@ export function indexAnatomyGrid(grid, origin) {
     min,
     max,
     voxelCount,
+    sourceVoxelSizeMeters: vs,
     occupancySha256: createHash('sha256')
-      .update(JSON.stringify([dimX, dimY, dimZ, origin]))
+      .update(JSON.stringify([outDimX, outDimY, outDimZ, [-outMinX, -outMinY, -outMinZ]]))
       .update(occupancy)
       .digest('hex'),
     solid(x, y, z) {
       if (x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2]) return false;
-      return occupancy[(y + originY) * strideY + (z + originZ) * dimX + (x + originX)] === 1;
+      return occupancy[(y - outMinY) * outStrideY + (z - outMinZ) * outDimX + (x - outMinX)] === 1;
     },
   };
 }
@@ -380,23 +461,44 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
     return { min, max };
   };
 
+  const isMultiPitchV7 = Boolean(anatomy?.sourceVoxelSizeMeters);
+
   const buildBone = (bone, endM, regionNames, { clampY = null, insetY = 0.01, useSliceRadii = false } = {}) => {
     const originM = joints[bone] ?? [0, 0, 0];
     const { min, max } = maskBox(regionNames);
     // Measure strictly inside the bone's own core bodyMask volume (no cross-bone bleed into feet/arms/tail/halo)
     const spanY = Math.max(0.02, max[1] - min[1]);
     const yInset = Math.min(insetY, spanY * 0.15);
-    const clipMin = [min[0], (clampY ? clampY[0] : min[1]) + yInset, min[2]];
-    const clipMax = [max[0], (clampY ? clampY[1] : max[1]) - yInset, max[2]];
+    const expandHeadZ = isMultiPitchV7 && bone === 'head';
+    const clipMin = [
+      min[0],
+      (clampY ? clampY[0] : min[1]) + yInset,
+      expandHeadZ ? Math.min(min[2], anatomy.min[2] * CELL_M) : min[2],
+    ];
+    const clipMax = [
+      max[0],
+      (clampY ? clampY[1] : max[1]) - yInset,
+      expandHeadZ ? Math.max(max[2], anatomy.max[2] * CELL_M) : max[2],
+    ];
     const measured = anatomy ? measureCoreAnatomyBounds(anatomy, clipMin, clipMax) : null;
     const bMin = measured ? [measured.minM[0], clampY ? clampY[0] : min[1], measured.minM[2]] : min;
     const bMax = measured ? [measured.maxM[0], clampY ? clampY[1] : max[1], measured.maxM[2]] : max;
     const cx = measured && useSliceRadii ? measured.centroidX : 0.5 * (bMin[0] + bMax[0]);
     const cy = 0.5 * (bMin[1] + bMax[1]);
     const cz = measured && useSliceRadii ? measured.centroidZ : 0.5 * (bMin[2] + bMax[2]);
-    const rx = Math.max(0.025, measured && useSliceRadii ? measured.sliceRx : 0.5 * (bMax[0] - bMin[0]));
+    let rx = Math.max(0.025, measured && useSliceRadii ? measured.sliceRx : 0.5 * (bMax[0] - bMin[0]));
     const rzF = Math.max(0.025, measured && useSliceRadii ? measured.sliceRz : (bMax[2] - cz));
     const rzB = Math.max(0.025, measured && useSliceRadii ? measured.sliceRz : (cz - bMin[2]));
+    // On multi-pitch V7 grids, straight-hanging cylindrical limbs can clip the inner X edge of
+    // legacy splayed-arm bodyMask boxes; preserve true radial symmetry when X-clipped.
+    if (isMultiPitchV7 && measured && useSliceRadii &&
+        (bone.startsWith('forearm.') || bone.startsWith('upperArm.'))) {
+      const xClipped = Math.abs(measured.minM[0] - clipMin[0]) <= 0.015 ||
+        Math.abs(measured.maxM[0] - clipMax[0]) <= 0.015;
+      if (xClipped && rx < rzF * 0.85) {
+        rx = Math.max(rx, rzF * 0.85);
+      }
+    }
     return makeBoneSegment(bone, originM, endM, [round5(cx), round5(cy), round5(cz)], rx, rzF, rzB, bMin[1], bMax[1]);
   };
 
@@ -447,6 +549,7 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
   const head = bones.head;
   const pelvis = bones.pelvis;
   const chest = bones.chest;
+  const headZ = isMultiPitchV7 ? head.centerM[2] : 0;
 
   if (traits.has('fungal_cap_crown')) {
     protectedOrgans.push({
@@ -455,8 +558,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
       bone: 'head',
       traitTag: 'fungal_cap_crown',
       requiredAccommodation: 'fungal_cap_crown_adapter',
-      p0M: [0, head.boundsMaxM[1] - 0.08, 0],
-      p1M: [0, head.boundsMaxM[1] + 0.07, 0],
+      p0M: [0, head.boundsMaxM[1] - 0.08, headZ],
+      p1M: [0, head.boundsMaxM[1] + 0.07, headZ],
       radiusM: 0.22,
       clearanceMarginM: 0.015,
       affectedSlots: ['hat', 'helmet', 'hair'],
@@ -471,8 +574,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
         bone: 'head',
         traitTag: tag,
         requiredAccommodation: 'horn_cutout_helm',
-        p0M: [sign * 0.055, head.boundsMaxM[1] - 0.03, 0.02],
-        p1M: [sign * 0.145, head.boundsMaxM[1] + 0.11, -0.12],
+        p0M: [sign * 0.055, head.boundsMaxM[1] - 0.03, headZ + 0.02],
+        p1M: [sign * 0.145, head.boundsMaxM[1] + 0.11, headZ - 0.12],
         radiusM: 0.028,
         clearanceMarginM: 0.012,
         affectedSlots: ['hat', 'helmet'],
@@ -486,8 +589,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
       bone: 'head',
       traitTag: 'draconic_snout',
       requiredAccommodation: 'snout_open_visor',
-      p0M: [0, head.centerM[1] - 0.03, head.radiusZFrontM * 0.6],
-      p1M: [0, head.centerM[1] - 0.04, head.radiusZFrontM + 0.09],
+      p0M: [0, head.centerM[1] - 0.03, headZ + head.radiusZFrontM * 0.6],
+      p1M: [0, head.centerM[1] - 0.04, headZ + head.radiusZFrontM + 0.09],
       radiusM: 0.048,
       clearanceMarginM: 0.012,
       affectedSlots: ['mask', 'helmet'],
@@ -500,8 +603,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
       bone: 'head',
       traitTag: 'orc_tusks',
       requiredAccommodation: 'jaw_tusk_mask_clearance',
-      p0M: [-0.04, head.boundsMinM[1] + 0.04, head.radiusZFrontM - 0.01],
-      p1M: [0.04, head.boundsMinM[1] + 0.06, head.radiusZFrontM + 0.04],
+      p0M: [-0.04, head.boundsMinM[1] + 0.04, headZ + head.radiusZFrontM - 0.01],
+      p1M: [0.04, head.boundsMinM[1] + 0.06, headZ + head.radiusZFrontM + 0.04],
       radiusM: 0.024,
       clearanceMarginM: 0.008,
       affectedSlots: ['mask'],
@@ -516,8 +619,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
         bone: 'head',
         traitTag: tag,
         requiredAccommodation: 'ear_slit_hood_or_helm',
-        p0M: [sign * head.radiusXM, head.centerM[1] - 0.01, -0.01],
-        p1M: [sign * (head.radiusXM + 0.085), head.centerM[1] + 0.03, -0.04],
+        p0M: [sign * head.radiusXM, head.centerM[1] - 0.01, headZ - 0.01],
+        p1M: [sign * (head.radiusXM + 0.085), head.centerM[1] + 0.03, headZ - 0.04],
         radiusM: 0.018,
         clearanceMarginM: 0.010,
         affectedSlots: ['helmet', 'hat'],
@@ -531,8 +634,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
       bone: 'head',
       traitTag: 'aasimar_halo',
       requiredAccommodation: 'halo_crown_offset',
-      p0M: [-0.09, head.boundsMaxM[1] + 0.06, -0.05],
-      p1M: [0.09, head.boundsMaxM[1] + 0.06, -0.05],
+      p0M: [-0.09, head.boundsMaxM[1] + 0.06, headZ - 0.05],
+      p1M: [0.09, head.boundsMaxM[1] + 0.06, headZ - 0.05],
       radiusM: 0.040,
       clearanceMarginM: 0.010,
       affectedSlots: ['hat', 'helmet'],
@@ -545,8 +648,8 @@ export function measureSpeciesBodyCage(raceRecord, bodyCage, anatomy) {
       bone: 'head',
       traitTag: 'braided_beard_clearance',
       requiredAccommodation: 'beard_collar_clearance',
-      p0M: [0, head.boundsMinM[1] + 0.01, head.radiusZFrontM],
-      p1M: [0, chest.centerM[1] - 0.04, head.radiusZFrontM + 0.04],
+      p0M: [0, head.boundsMinM[1] + 0.01, headZ + head.radiusZFrontM],
+      p1M: [0, chest.centerM[1] - 0.04, headZ + head.radiusZFrontM + 0.04],
       radiusM: 0.052,
       clearanceMarginM: 0.010,
       affectedSlots: ['mask', 'shawl'],

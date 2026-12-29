@@ -16,7 +16,52 @@ export const VOXEL_SIZE_METERS = 0.010;
 export const V7_BODY_PITCH_M = 0.0625 / 2;   // 0.03125 m = 3.125 cm exact Teardown stylized body pitch
 export const V7_HAND_PITCH_M = 0.0625 / 4;   // 0.015625 m = 1.5625 cm exact C-grip hand & chamfered neck pitch
 export const V7_HEAD_PITCH_M = 0.0625 / 5;   // 0.0125 m = 1.25 cm exact Option-3 high-appeal head pitch
+export const V7_GARMENT_PITCH_M = V7_HAND_PITCH_M;  // 0.015625 m = 1.5625 cm exact bp/2 garment pitch
+export const V7_HEADWEAR_PITCH_M = V7_HEAD_PITCH_M; // 0.0125 m = 1.25 cm exact Option-3 headwear pitch
 export const V7_STYLE_ID = 'teardown_v7_option3';
+export const V7_HAIR_COEXISTENCE_TIERS = Object.freeze([
+  'OPEN_CROWN',
+  'BRIMMED_HAT',
+  'HOOD_COWL',
+  'FULL_HELM',
+]);
+export const V7_HAIR_VARIANT_BY_TIER = Object.freeze({
+  OPEN_CROWN: 'hair.default',
+  BRIMMED_HAT: 'hair.under_hat',
+  HOOD_COWL: 'hair.under_hood',
+  FULL_HELM: 'hair.under_helmet',
+});
+
+/**
+ * Resolves the canonical V7 garment resampling pitch in meters:
+ * - `headwear_hat` / `face_accessory`: `headPitchM` (`0.0125 m` nominal, race-scaled when `dims` is supplied)
+ * - all body / cloak / waist / glove / footwear garments: `handPitchM` (`0.015625 m` nominal = `bp/2`)
+ */
+export function resolveV7GarmentPitch(hostSlot, dims = null) {
+  const slot = String(hostSlot || '').trim().toLowerCase();
+  const isHeadSlot =
+    slot === 'headwear_hat' ||
+    slot === 'face_accessory' ||
+    slot === 'hat' ||
+    slot === 'helmet' ||
+    slot === 'crown' ||
+    slot === 'eyes' ||
+    slot === 'mask';
+  if (isHeadSlot) {
+    if (dims && Number.isFinite(dims.headPitchScale) && Math.abs(dims.headPitchScale - 1) < 1e-6) {
+      return V7_HEADWEAR_PITCH_M;
+    }
+    return Number.isFinite(dims?.headPitchM) && dims.headPitchM > 0
+      ? dims.headPitchM
+      : V7_HEADWEAR_PITCH_M;
+  }
+  if (dims && Number.isFinite(dims.bodyPitchScale) && Math.abs(dims.bodyPitchScale - 1) < 1e-6) {
+    return V7_GARMENT_PITCH_M;
+  }
+  return Number.isFinite(dims?.handPitchM) && dims.handPitchM > 0
+    ? dims.handPitchM
+    : V7_GARMENT_PITCH_M;
+}
 export const V7_HUMAN_BASELINE = Object.freeze({
   maleBareStatureM: 1.714,
   maleHairStatureM: 1.745,

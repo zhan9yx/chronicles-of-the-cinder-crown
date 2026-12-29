@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": 1,
+  "packId": "pack_wardrobe_c_grip_gloves",
+  "packVersion": "1.0.0",
+  "domain": "wardrobe",
+  "modulePath": "./wardrobe/c_grip_gloves/index.js",
+  "baseClassesUsed": [
+    "IsekaiRelicAndGuildArtifactBase"
+  ],
+  "cageId": "teardown_v7_option3",
+  "rigSchema": "voxel_v3_wearable",
+  "pitchContract": {
+    "voxelSizeMeters": 0.015625,
+    "handOriginMode": "hand_pivot_local",
+    "cGripOpenChannel": true,
+    "bilateralPair": true,
+    "expectedConnectedComponents": 2,
+    "preserveMask": [
+      "HEAD",
+      "NECK",
+      "HAND_L",
+      "HAND_R"
+    ]
+  },
+  "entries": [
+    {
+      "id": "glove_fingerless_travel_leather",
+      "name": "旅行露指皮手套",
+      "nameEn": "Leather Fingerless Travel Gloves",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 1,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["leather", "brass", "fabric"]
+    },
+    {
+      "id": "glove_archer_reinforced_bracer",
+      "name": "游弓加固护腕手套",
+      "nameEn": "Reinforced Archer Bracer-Gloves",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["leather", "brass", "fabric", "timber"]
+    },
+    {
+      "id": "glove_padded_gambeson_mitts",
+      "name": "绗缝衬棉护手",
+      "nameEn": "Padded Gambeson Mitts",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["fabric", "leather", "brass"]
+    },
+    {
+      "id": "glove_forged_steel_plate_gauntlets",
+      "name": "锻钢关节板甲护手",
+      "nameEn": "Forged Steel Plate Gauntlets",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["forged_metal", "iron", "brass", "leather"]
+    },
+    {
+      "id": "glove_filigree_silver_spellcaster",
+      "name": "银丝纹饰施法手套",
+      "nameEn": "Filigree Silver Spellcaster Gloves",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["silk", "forged_metal", "emissive_rune", "leather"]
+    },
+    {
+      "id": "glove_fur_lined_winter_mittens",
+      "name": "毛边冬绒连指手套",
+      "nameEn": "Fur-Lined Winter Mittens",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["fur", "leather", "fabric", "brass"]
+    },
+    {
+      "id": "glove_studded_rogue_leather",
+      "name": "铆钉轻甲皮手套",
+      "nameEn": "Studded Rogue Leather Gloves",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 2,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["leather", "iron", "brass", "fabric"]
+    },
+    {
+      "id": "glove_brass_riveted_smithing_gauntlets",
+      "name": "黄铜铆接锻造护手",
+      "nameEn": "Brass-Riveted Smithing Gauntlets",
+      "hostSlot": "gloves",
+      "slot": "gloves",
+      "mountSlot": "glove.L",
+      "mountSlots": ["glove.L", "glove.R"],
+      "layer": 3,
+      "voxelSizeMeters": 0.015625,
+      "materials": ["leather", "brass", "forged_metal", "iron"]
+    }
+  ]
+}

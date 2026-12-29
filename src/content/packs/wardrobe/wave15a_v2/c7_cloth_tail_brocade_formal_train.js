@@ -11,6 +11,13 @@ import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../
 const BROCADE_ID = 'c7_cloth_tail_brocade_formal_train';
 const CELL_SIZE = 0.01;
 const MAT_LIST = Object.freeze(['silk', 'fabric', 'brass']);
+const TRAIN_V7_META = Object.freeze({
+  splitSkirt: true,
+  rearTrain: true,
+  rearTrainMinY: 0.04,
+  rearTrainSlopeZ: -0.22,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -26,10 +33,13 @@ export const ASSET_ENTRY = Object.freeze({
   layerToken: 'L3',
   voxelSizeMeters: CELL_SIZE,
   materialId: 'silk',
+  hasSplitSkirt: true,
   expectedConnectedComponents: 1,
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   occludesBodyRegions: Object.freeze([]),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  v7Meta: TRAIN_V7_META,
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
@@ -86,7 +96,7 @@ function createBrocadeWearable(options) {
     const rxOuter = y >= 95 ? 20.0 : 20.0 + (95 - y) * 0.10;
     const rzFrontOuter = y >= 95 ? 13.2 : 13.2 + (95 - y) * 0.56;
     const rzBackOuter = y >= 95 ? 13.4 : 13.4 + (95 - y) * 0.24;
-    for (let deg = 0; deg < 360; deg += 2) {
+    for (let deg = 0; deg < 360; deg += 0.5) {
       const rad = (deg * Math.PI) / 180;
       const c0 = Math.cos(rad);
       const s0 = Math.sin(rad);
@@ -103,6 +113,9 @@ function createBrocadeWearable(options) {
         const isClasp = s0 > 0.78 && Math.abs(px + 0.5) <= 3.0 && y >= 91 && y <= 97;
         if (isEdgeTrim || isClasp) {
           stamp(px, y, pz, sw.goldSet[quantNoise(px, y, pz, 3)], 'brass', 'pelvis', 'court_belt');
+          if (isClasp && d === 0 && Math.abs(px + 0.5) <= 2.0 && y >= 92 && y <= 96) {
+            stamp(px, y, pz + 1, sw.goldSet[2], 'brass', 'pelvis', 'court_belt');
+          }
         } else {
           stamp(px, y, pz, sw.plumSet[quantNoise(px, y, pz, 3)], 'fabric', 'pelvis', 'court_girdle');
         }
@@ -140,11 +153,11 @@ function createBrocadeWearable(options) {
     }
   }
 
-  // Sweeping rear split court train (-Z), draping with a natural catenary flare (drop^2.3) so upper
-  // calf panels track within <=6 cm of shin.L/R before sweeping grandly back to z=-28 at y=18.
-  for (let y = 18; y <= 87; y += 1) {
-    const drop = (87 - y) / 69;
-    const trainZ = -13.5 - (drop ** 2.35) * 14.5;
+  // Sweeping rear split court train (-Z), draping with a natural catenary flare (drop^2.35) so upper
+  // calf panels track within <=6 cm of shin.L/R and gilded hem clears ground plane (>= 0.04m on Human/Dwarf/Elf).
+  for (let y = 20; y <= 87; y += 1) {
+    const drop = (87 - y) / 67;
+    const trainZ = -13.5 - (drop ** 2.35) * 14.0;
     const halfWidth = 19.0 + drop * 10.5;
     const boneL = y >= 45 ? 'thigh.L' : 'shin.L';
     const boneR = y >= 45 ? 'thigh.R' : 'shin.R';
@@ -158,7 +171,7 @@ function createBrocadeWearable(options) {
       const pzOuter = Math.round(trainZ + archCurve * (5.2 + drop * 4.4));
       for (let dz = 0; dz < 2; dz += 1) {
         const pz = pzOuter + dz;
-        const isGoldBorder = y <= 21 || Math.abs(Math.abs(ix + 0.5) - halfWidth) <= 1.6 || (y <= 82 && Math.abs(ix + 0.5) <= 2.3) || (y >= 83 && Math.abs(ix + 0.5) <= 3.9);
+        const isGoldBorder = y <= 23 || Math.abs(Math.abs(ix + 0.5) - halfWidth) <= 1.6 || (y <= 82 && Math.abs(ix + 0.5) <= 2.3) || (y >= 83 && Math.abs(ix + 0.5) <= 3.9);
         const isPlumInner = dz === 1 && !isGoldBorder;
         const isJacquard = ((Math.abs(ix) + y) % 9 === 0 || (Math.abs(ix) - y + 120) % 9 === 0);
         if (isGoldBorder) {
@@ -202,6 +215,7 @@ function createBrocadeWearable(options) {
     mountSlot: 'outer_bottom',
     layer: 3,
     occludesBodyRegions: [],
+    v7Meta: TRAIN_V7_META,
     wearableParts: [...grouped.entries()].map(([bone, voxels]) => ({ bone, voxels })),
   };
   return { wearable, sw, voxels: [...bucket.values()] };

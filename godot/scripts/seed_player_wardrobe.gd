@@ -4,6 +4,7 @@ extends RefCounted
 ## Supports simultaneous 7-slot multi-bone dressing, concentric layer stacking,
 ## per-bone local transforms, and coverable-body occlusion sync/restoration.
 const Wardrobe := preload("res://scripts/seed_wardrobe_runtime.gd")
+const Fitter := preload("res://scripts/wearable_fitter.gd")
 const SLOT_NAMES := {
 	"headwear_hat": "头饰",
 	"face_accessory": "面饰",
@@ -12,6 +13,7 @@ const SLOT_NAMES := {
 	"waist_ornament": "腰饰",
 	"cloak_backpiece": "披风",
 	"footwear_shoes": "鞋靴",
+	"gloves": "手套",
 }
 
 
@@ -38,7 +40,11 @@ static func handle(world: Node, request: Dictionary) -> Dictionary:
 	var actor: RefCounted = world.get("_studio_actor")
 	var op: String = str(request.get("op", ""))
 	if op == "profile":
-		return _profile(inventory, race, body, worn, outfit, actor != null)
+		var saved_hair: String = str(recipe.get("hairstyleId", recipe.get("hairstyle_id", "")))
+		if saved_hair.is_empty():
+			var hst: Dictionary = assembler.get_hair_coexistence_state()
+			saved_hair = str(hst.get("saved_hairstyle_id", ""))
+		return _profile(inventory, race, body, worn, outfit, actor != null, saved_hair)
 	if actor == null:
 		return _reject("missing_player_wardrobe_body")
 
@@ -244,13 +250,76 @@ static func _handle_unequip_all(
 
 static func _sync_occlusion(world: Node, assembler: CharacterAssembler, race: String) -> Dictionary:
 	var rig: AvatarRig = world.call("get_hero_avatar_rig_v2") if world.has_method("get_hero_avatar_rig_v2") else world.get("_hero_avatar_rig_v2")
+	var result: Dictionary = {"ok": false}
 	if is_instance_valid(rig) and is_instance_valid(rig.skeleton):
-		return Wardrobe.sync_body_occlusion(rig.skeleton, assembler.get_body_mask_refcounts(), race)
-	return {"ok": false}
+		result = Wardrobe.sync_body_occlusion(rig.skeleton, assembler.get_body_mask_refcounts(), race)
+	if is_instance_valid(assembler) and assembler.has_method("get_wearable_fitter") and is_instance_valid(rig):
+		var fitter: WearableFitter = assembler.get_wearable_fitter()
+		if is_instance_valid(fitter):
+			result["l1_footwear_sync"] = fitter.sync_l1_footwear_boot_visibility(rig)
+	return result
+
+
+static func compute_outfit_v7_state(outfit: Dictionary, saved_hairstyle_id: String = "") -> Dictionary:
+	var best_tier: String = "OPEN_CROWN"
+	var best_prio: int = int(Fitter.V7_HAIR_TIER_PRIORITY["OPEN_CROWN"])
+	var source_hw_id: String = ""
+	var footwear_l1_active: bool = false
+	var split_skirt_active: bool = false
+	var gloves_equipped: bool = false
+	var pitches_by_slot: Dictionary = {}
+
+	for slot_v: Variant in outfit.keys():
+		var slot: String = str(slot_v).strip_edges()
+		var pick: Variant = outfit[slot_v]
+		var item_id: String = ""
+		var plan_ctx: Dictionary = {"host_slot": slot}
+		if pick is String:
+			item_id = (pick as String).strip_edges()
+		elif pick is Dictionary:
+			var pd: Dictionary = pick as Dictionary
+			item_id = str(pd.get("asset_id", pd.get("item_id", pd.get("garment_id", pd.get("id", ""))))).strip_edges()
+			plan_ctx = pd.duplicate(true)
+			plan_ctx["host_slot"] = slot
+		if item_id.is_empty():
+			continue
+		plan_ctx["item_id"] = item_id
+		var v7a: Dictionary = Fitter.build_v7_adaptation_metadata(plan_ctx, slot)
+		pitches_by_slot[slot] = float(v7a.get("target_pitch_m", Fitter.resolve_v7_garment_pitch(slot, plan_ctx)))
+
+		if slot == "headwear_hat":
+			var tier: String = Fitter.classify_v7_hair_coexistence_tier(item_id, plan_ctx)
+			var prio: int = int(Fitter.V7_HAIR_TIER_PRIORITY.get(tier, 0))
+			if prio > best_prio or (prio == best_prio and source_hw_id.is_empty()):
+				best_tier = tier
+				best_prio = prio
+				source_hw_id = item_id
+		if slot == "footwear_shoes" or bool(v7a.get("footwear_l1", false)):
+			footwear_l1_active = true
+		if bool(v7a.get("split_skirt", false)):
+			split_skirt_active = true
+		if slot == "gloves" or bool(v7a.get("gloves_native", false)):
+			gloves_equipped = true
+
+	return {
+		"style_id": Fitter.V7_STYLE_ID,
+		"v7_cage_id": "v7_option3_standard",
+		"saved_hairstyle_id": saved_hairstyle_id,
+		"hairstyle_mutated": false,
+		"hair_coexistence_tier": best_tier,
+		"hair_render_variant": str(Fitter.V7_HAIR_VARIANT_BY_TIER.get(best_tier, "hair.default")),
+		"source_headwear_id": source_hw_id,
+		"preserve_beard": true,
+		"preserve_bangs": best_tier != "FULL_HELM",
+		"footwear_l1_active": footwear_l1_active,
+		"split_skirt_active": split_skirt_active,
+		"gloves_equipped": gloves_equipped,
+		"pitches_by_slot": pitches_by_slot,
+	}
 
 
 static func _profile(inventory: Dictionary, race: String, body: Variant, worn: Dictionary, outfit: Dictionary,
-		actor_ready: bool) -> Dictionary:
+		actor_ready: bool, saved_hairstyle_id: String = "") -> Dictionary:
 	var items: Array[Dictionary] = []
 	var equipment := {}
 	for slot: String in outfit:
@@ -278,11 +347,32 @@ static func _profile(inventory: Dictionary, race: String, body: Variant, worn: D
 			else:
 				item.description = "当前角色缺少此件的穿戴验证。"
 		items.append(item)
-	return {"items": items, "equipment": equipment}
+	var v7_state: Dictionary = compute_outfit_v7_state(outfit, saved_hairstyle_id)
+	return {
+		"items": items,
+		"equipment": equipment,
+		"v7_cage_id": str(v7_state.get("v7_cage_id", "v7_option3_standard")),
+		"v7_pitch_m": Fitter.V7_GARMENT_PITCH_M,
+		"hair_coexistence_tier": str(v7_state.get("hair_coexistence_tier", "OPEN_CROWN")),
+		"hair_render_variant": str(v7_state.get("hair_render_variant", "hair.default")),
+		"split_skirt": bool(v7_state.get("split_skirt_active", false)),
+		"footwear_l1": bool(v7_state.get("footwear_l1_active", false)),
+		"v7_state": v7_state,
+	}
 
 
 static func _entry(id: String, fit: Dictionary, worn: bool) -> Dictionary:
 	var slot: String = fit.host_slot
+	var v7_meta: Dictionary = Fitter.build_v7_adaptation_metadata(
+		{
+			"item_id": id,
+			"host_slot": slot,
+			"mount_slots": fit.get("mount_slots", []),
+			"bind_bones": fit.get("bind_bones", []),
+		},
+		slot,
+		fit.get("mount_slots", []) as Array
+	)
 	return {
 		"id": id,
 		"name": fit.name_zh,
@@ -293,6 +383,12 @@ static func _entry(id: String, fit: Dictionary, worn: bool) -> Dictionary:
 		"m3_fit_status": str(fit.get("m3_fit_status", "")),
 		"bind_bones": fit.get("bind_bones", []).duplicate(),
 		"occlusion_regions": fit.get("occlusion_regions", []).duplicate(),
+		"v7_cage_id": str(v7_meta.get("cage_id", "v7_option3_standard")),
+		"v7_pitch_m": float(v7_meta.get("target_pitch_m", Fitter.resolve_v7_garment_pitch(slot))),
+		"hair_coexistence_tier": str(v7_meta.get("hair_coexistence_tier", "OPEN_CROWN")),
+		"hair_render_variant": str(v7_meta.get("hair_render_variant", "hair.default")),
+		"split_skirt": bool(v7_meta.get("split_skirt", false)),
+		"footwear_l1": bool(v7_meta.get("footwear_l1", false)),
 		"action_label": "收入行囊" if worn else "穿戴",
 		"action": {"kind": "unequip" if worn else "equip", "item_id": id, "slot": slot},
 	}

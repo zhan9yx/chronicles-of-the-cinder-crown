@@ -11,6 +11,13 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const HELM_KEY = 'c8_end_gear_starfall_prismdrake';
 const UNIT = 0.01;
 const MAT_LIST = Object.freeze(['scale', 'glass', 'emissive_rune']);
+const PRISM_V7_META = Object.freeze({
+  hairCoexistenceTier: 'FULL_HELM',
+  organCutouts: Object.freeze(['horns']),
+  hornReliefScale: 0.96,
+  yLiftOffsetV: -0.85,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -43,6 +50,7 @@ export const ASSET_ENTRY = Object.freeze({
   hairCoexistence: 'hair.under_hat',
   rigSchema: 'voxel_v3_wearable',
   cageId: 'body_cage_8head_v1',
+  v7Meta: PRISM_V7_META,
   sourceRefPath: 'src/content/packs/monsters/mh_subspecies_and_endgame_gear/endgameGearSpecs.js',
 });
 
@@ -146,11 +154,14 @@ function carvePrismdrake(indigo, prism, star) {
       const wy = Math.round(176 + t * 0.95);
       const wz = Math.round(cz - 2 - t * 1.05);
       const wingCol = lerpHex(prism, star, frac * 0.8);
-      const span = t < 11 ? 2 : 1;
+      const span = t < 12 ? 2 : 1;
       for (let h = -span; h <= span; h += 1) {
         const isEdge = h === span;
         stamp(wx, wy + h, wz, tint(wingCol, isEdge ? 1.12 : 0.86 + (h + 2) * 0.06), isEdge ? 'emissive_rune' : 'glass');
         stamp(wx - side, wy + h, wz, tint(indigo, 1.04 - frac * 0.15), 'scale');
+        if (t <= 12 && Math.abs(h) <= 1) {
+          stamp(wx, wy + h, wz - 1, tint(wingCol, 0.94), isEdge ? 'emissive_rune' : 'glass');
+        }
       }
       // Secondary lower winglet spur anchored to main wing root
       if (t >= 2 && t <= 11) {
@@ -234,6 +245,7 @@ export function build(options = {}) {
     mountSlot: 'hat',
     layer: 3,
     occludesBodyRegions: [],
+    v7Meta: PRISM_V7_META,
     wearableParts: [{ bone: 'head', voxels }],
   };
   if (o.mode === 'wearable') return wearable;

@@ -20,6 +20,13 @@ const CROWN_ID = 'c11_mhg_sulfurox_bighorn_warcrown';
 const VOX = 0.01;
 const MAT_LIST = Object.freeze(['iron', 'forged_metal', 'fabric', 'brass']);
 const CLEAR_LIST = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const WARCROWN_V7_META = Object.freeze({
+  hairCoexistenceTier: 'OPEN_CROWN',
+  organCutouts: Object.freeze(['horns']),
+  hornReliefScale: 0.96,
+  yLiftOffsetV: -0.85,
+  v7Tier3Polished: true,
+});
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 3,
@@ -52,6 +59,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
+  v7Meta: WARCROWN_V7_META,
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
@@ -151,7 +159,7 @@ function generateWarcrownVoxels(rgb) {
     }
   }
 
-  // Pointed iron & brass front crest plate rising above brow (y=177..184)
+  // Pointed iron & brass front crest plate rising above brow (y=177..184) with stepped central boss
   for (let y = 177; y <= 184; y += 1) {
     const hw = Math.max(0, 4 - Math.floor((y - 177) * 0.6));
     for (let dx = -hw; dx <= hw; dx += 1) {
@@ -159,10 +167,13 @@ function generateWarcrownVoxels(rgb) {
       const pz = 13;
       emit(cx + dx, y, pz, edge ? fBrass(cx + dx, y, pz) : fIron(cx + dx, y, pz), edge ? 'brass' : 'iron');
       emit(cx + dx, y, pz - 1, fIronD(cx + dx, y, pz - 1), 'iron');
+      if (y >= 178 && y <= 181 && Math.abs(dx) <= 1) {
+        emit(cx + dx, y, pz + 1, fBrass(cx + dx, y, pz + 1), 'brass');
+      }
     }
   }
 
-  // Sweeping twin curved obsidian sulfur-ox bighorns anchored directly into side circlet
+  // Sweeping twin curved obsidian sulfur-ox bighorns anchored directly into side circlet with brass collar sockets
   for (const side of [-1, 1]) {
     const steps = 42;
     for (let s = 0; s <= steps; s += 1) {
@@ -170,20 +181,21 @@ function generateWarcrownVoxels(rgb) {
       const hx = cx + side * (11.2 + Math.sin(u * Math.PI * 0.66) * 14.2);
       const hy = 175.0 + Math.pow(u, 1.25) * 16.5 - Math.sin(u * Math.PI) * 3.5;
       const hz = cz + 1.5 + Math.sin(u * Math.PI * 0.88) * 7.8 - u * 4.5;
-      const rad = Math.max(1.0, 3.4 * (1 - u * 0.72));
+      const isCollar = s <= 3;
+      const isRing = s > 3 && s % 4 === 0 && u < 0.80;
+      const rad = Math.max(1.15, (3.4 + (isCollar ? 0.55 : (isRing ? 0.35 : 0))) * (1 - u * 0.70));
       const segs = 16;
       for (let k = 0; k < segs; k += 1) {
         const th = (k / segs) * Math.PI * 2;
         const px = hx + Math.cos(th) * rad * 0.62;
         const py = hy + Math.sin(th) * rad;
         const pz = hz + Math.cos(th) * rad * 0.86;
-        const isRing = s % 4 === 0 && u < 0.78;
         emit(
           px,
           py,
           pz,
-          isRing ? fHornR(px, py, pz) : fHorn(px, py, pz),
-          'forged_metal'
+          isCollar ? fBrass(px, py, pz) : (isRing ? fHornR(px, py, pz) : fHorn(px, py, pz)),
+          isCollar ? 'brass' : 'forged_metal'
         );
       }
       // Solid core along horn centerline so tips stay watertight
@@ -260,6 +272,7 @@ export function build(options = {}) {
     mountSlot: 'hat',
     layer: 3,
     occludesBodyRegions: [],
+    v7Meta: WARCROWN_V7_META,
     wearableParts: [{ bone: 'head', voxels }],
   };
 

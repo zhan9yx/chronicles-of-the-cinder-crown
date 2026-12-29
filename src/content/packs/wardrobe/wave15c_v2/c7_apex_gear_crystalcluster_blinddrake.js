@@ -21,6 +21,11 @@ const GRID_STEP = 0.01;
 const MATS = Object.freeze(['silk', 'glass', 'emissive_rune', 'forged_metal']);
 const MAT_CODE = Object.freeze({ silk: 1, glass: 2, emissive_rune: 3, forged_metal: 4 });
 const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const CRYSTAL_V7_META = Object.freeze({
+  dorsalReliefPreserve: 0.94,
+  heavyShellClearance: true,
+  v7Tier3Polished: true,
+});
 
 // Canonical body_cage_8head_v1 reference torso rings (cm): [y, cx, cz, halfW, frontDepth, backDepth]
 const HERO_TORSO_RINGS = Object.freeze([
@@ -108,6 +113,7 @@ export const ASSET_ENTRY = Object.freeze({
   paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'lining']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
+  v7Meta: CRYSTAL_V7_META,
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
 });
 
@@ -292,8 +298,8 @@ function generateVestment(opts = {}) {
         const qI = (ax / inRx) ** torsoPow + nzI ** torsoPow;
         if (qI < 1.0) continue;
 
-        // High flared dorsal collar stays strictly behind front/side neck above y=145 (clears jaw flares)
-        if (isHighCollar && dz > -1.8) continue;
+        // High flared dorsal collar stays strictly behind front/side neck above y=145 (clears Option-3 occiput/hair)
+        if (isHighCollar && (y > 148 || dz > -2.4)) continue;
         // Open front V-lapel collar on chest (y=134..145)
         if (y >= 134 && dz > 1.0 && ax < 1.5 + (y - 134) * 0.78) continue;
         // Front split coat-tail chevron on lower hem
@@ -308,8 +314,8 @@ function generateVestment(opts = {}) {
           const maxChestSideX = y <= 122 ? 15.6 : (y >= 143 ? 13.4 : bodyRx - 2.7);
           if (ax > maxChestSideX && dz > zLoArm && dz < zHiArm) continue;
         }
-        // Lateral arm-channel clearance on spine waist (y=93..115) clearing halfling/gnome arms
-        if (y >= 93 && y <= 115 && ax > 15.0 && dz > -6.5 && dz < 4.8) continue;
+        // Lateral arm-channel clearance on spine waist (y=93..115), keeping pewter belt (y=102..105) continuous
+        if (y >= 93 && y <= 115 && (y < 102 || y > 105) && ax > 15.0 && dz > -6.5 && dz < 4.8) continue;
 
         const isBack = dz < -1.5;
         const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (isBack ? 'BACK' : 'ABDOMEN');
@@ -357,13 +363,12 @@ function generateVestment(opts = {}) {
     }
   }
 
-  // 2. Dorsal spine amethyst-quartz crystal cluster rooted strictly on outer dorsal shell (z <= -15)
-  const dorsalGuard = (_x, _y, z) => z <= -15;
-  addPrismSpire(store, [-0.5, 134, -16], [0, 0.65, -0.78], 9, 1.9, 'chest', 'BACK', c, dorsalGuard);
-  addPrismSpire(store, [-4.5, 128, -16], [-0.20, 0.55, -0.82], 7, 1.6, 'chest', 'BACK', c, dorsalGuard);
-  addPrismSpire(store, [3.5, 129, -16], [0.20, 0.55, -0.82], 8, 1.7, 'chest', 'BACK', c, dorsalGuard);
-  // High dorsal resonance crest prism seated tight on dorsal collar back (preserves ~0.60m baseline height)
-  addPrismSpire(store, [-0.5, 146, -10.5], [0, 0.96, -0.14], 6, 1.3, 'chest', 'BACK', c, (_x, y, z) => z <= -10 && y >= 145);
+  // 2. Asymmetric dorsal amethyst-quartz crystal clusters strictly clearing neck/occiput (y <= 145, z <= -13)
+  const dorsalGuard = (_x, y, z) => y <= 145 && z <= -13;
+  addPrismSpire(store, [0.5, 134, -15.5], [0.08, 0.62, -0.78], 10, 1.95, 'chest', 'BACK', c, dorsalGuard);
+  addPrismSpire(store, [-5.2, 131, -15.5], [-0.24, 0.56, -0.79], 9, 1.75, 'chest', 'BACK', c, dorsalGuard);
+  addPrismSpire(store, [4.6, 128, -15.5], [0.24, 0.48, -0.84], 8, 1.7, 'chest', 'BACK', c, dorsalGuard);
+  addPrismSpire(store, [-2.8, 121, -15.5], [-0.14, 0.34, -0.92], 7, 1.55, 'chest', 'BACK', c, dorsalGuard);
 
   // 3. Long fitted upper-arm sleeves & crystal-crested shoulder pauldrons (upperArm.L / upperArm.R, y=112..141)
   // Zero solid shoulder.L/R voxel bricks! Asymmetric crystal spires sprout strictly outward of the pauldron.
@@ -532,6 +537,7 @@ function generateVestment(opts = {}) {
       mountSlot: 'outer_top',
       layer: 2,
       occludesBodyRegions: [],
+      v7Meta: CRYSTAL_V7_META,
       wearableParts,
     },
   };

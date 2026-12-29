@@ -11,12 +11,25 @@ import slotMapping from '../../../data/characters/slot_mapping.json' with { type
 import culturalWardrobes from '../../../data/characters/cultural_wardrobes.json' with { type: 'json' };
 import { VoxelCraftGrid } from '../../../src/core/VoxelCraftKernel.js';
 import { buildBodyCage, classifyPointToBodyRegion } from '../../../src/avatar/HumanoidBodyCage.js';
+import { buildV7HumanoidSegments } from '../../../src/avatar/ReusableHumanoidAnatomyCore.js';
+import {
+  V7_STYLE_ID,
+  adaptStockGarmentToV7,
+  buildV7TargetCage,
+  extractV7GarmentMetadata,
+  normalizeV7SemanticMaterial,
+} from '../../../src/avatar/V7WardrobeAdapter.js';
+import { getV7PlayableRacePreset } from '../../../src/content/packs/races_classes/modular_parts/v7_race_presets.js';
 import { buildExportBodyCage } from '../lib/body-cage.mjs';
 import { sculptAasimarCelestialHalo } from '../../../src/content/packs/races_classes/modular_parts/aasimar_parts.js';
 import { writeGlb } from '../lib/glb-writer.mjs';
 import { loadSemanticMaterialTable, resolveDeclaredMaterial, resolveSemanticMaterial } from '../lib/semantic-materials.mjs';
 import { detectBuilderContract, discoverWearableCatalog } from '../lib/wardrobe-catalog.mjs';
-import { compileWardrobeIndex, inspectWearableDescriptor } from './compile-wardrobe-index.mjs';
+import {
+  compileWardrobeIndex,
+  discoverStandaloneGlovesSources,
+  inspectWearableDescriptor,
+} from './compile-wardrobe-index.mjs';
 import {
   buildReferenceHeroBoneCage,
   classifyBodySurface,
@@ -182,7 +195,8 @@ function materialPbrSpec(materialKey) {
  * Preserves exact 1 cm authored voxel geometry, per-bone segmentation, and
  * per-material PBR + dye surface names at ~10x smaller git footprint than raw GLB.
  */
-function encodeVoxelQuadsPayload(namedParts) {
+function encodeVoxelQuadsPayload(namedParts, options = {}) {
+  const pitchM = Number.isFinite(options.vox) && options.vox > 0 ? options.vox : vox;
   const palette = [];
   const palMap = new Map();
   const materials = {};
@@ -277,8 +291,9 @@ function encodeVoxelQuadsPayload(namedParts) {
   assert.ok(totalQuads > 0, 'Empty voxel_quads_v1 payload');
   return {
     format: 'voxel_quads_v1',
-    vox,
+    vox: pitchM,
     stride: 11,
+    ...(options.extraMeta || {}),
     palette,
     materials,
     parts: partMeta,
@@ -648,13 +663,278 @@ async function ensureEnrichedFourLayerIndex(indexPath, checkOnly, refCage) {
   return { matrix: enriched, indexBytes: Buffer.from(serialized, 'utf8'), speciesCages };
 }
 
+const V7_BONE_KEY_TO_GODOT = Object.freeze({
+  pelvis: 'pelvis',
+  torso: 'chest',
+  neck: 'neck',
+  head: 'head',
+  armRU: 'upperArm.R',
+  armRL: 'forearm.R',
+  handR: 'hand.R',
+  armLU: 'upperArm.L',
+  armLL: 'forearm.L',
+  handL: 'hand.L',
+  legRU: 'thigh.R',
+  legRL: 'shin.R',
+  legLU: 'thigh.L',
+  legLL: 'shin.L',
+  skirtF: 'skirt_F',
+  skirtB: 'skirt_B',
+  capeCurtain: 'capeCurtain',
+});
+
+function extractBoneGridVoxels(bg) {
+  const { grid, pivot } = bg;
+  const ox = Math.round(pivot[0]);
+  const oy = Math.round(pivot[1]);
+  const oz = Math.round(pivot[2]);
+  const strideY = grid.dimX * grid.dimZ;
+  const out = [];
+  for (let y = 0; y < grid.dimY; y++) {
+    const yb = y * strideY;
+    for (let z = 0; z < grid.dimZ; z++) {
+      const rb = yb + z * grid.dimX;
+      for (let x = 0; x < grid.dimX; x++) {
+        const packed = grid.cells[rb + x];
+        if (!packed) continue;
+        const matId = (packed >>> 24) & 0xff;
+        const rawMat = grid.materialKeys[matId - 1] || 'fabric';
+        out.push({
+          x: x - ox,
+          y: y - oy,
+          z: z - oz,
+          color: packed & 0xffffff,
+          material: normalizeV7SemanticMaterial(rawMat),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+async function runV7Bake({ outDir, checkOnly, includeGloves, onlyIds }) {
+  const targetRoot = outDir ? resolve(outDir) : godot;
+  const v7AssetDir = 'assets/wardrobe_v7';
+  const catalogSources = await discoverWearableCatalog();
+  const existingIds = new Set(catalogSources.map(s => s.entryId));
+  const extraGloves = includeGloves ? await discoverStandaloneGlovesSources(existingIds) : [];
+  let sources = [...catalogSources, ...extraGloves].sort((a, b) => a.entryId.localeCompare(b.entryId));
+  if (onlyIds && onlyIds.size > 0) {
+    sources = sources.filter(s => onlyIds.has(s.entryId));
+  }
+
+  let registryById = new Map();
+  try {
+    const registry = JSON.parse(await readFile(resolve(godot, 'data/full_catalog_registry.json'), 'utf8'));
+    registryById = new Map(registry.entries.map(item => [item.id, item]));
+  } catch {
+    registryById = new Map();
+  }
+
+  // Build canonical V7 target cages for all 17 playable races (plus Human reference cage)
+  const raceCages = new Map();
+  const raceSpecies = new Map();
+  const racesOut = {};
+  for (const raceId of raceCatalog.raceOrder) {
+    const profile = raceCatalog.races[raceId];
+    const preset = getV7PlayableRacePreset(raceId);
+    const built = buildV7HumanoidSegments({ ...preset, raceId, outfitMode: 'underlayer' });
+    const cage = buildV7TargetCage(built);
+    raceCages.set(raceId, cage);
+    raceSpecies.set(raceId, preset?.species ?? null);
+    racesOut[raceId] = {
+      default_build: profile.defaultBuildId,
+      cage_id: V7_STYLE_ID,
+      body_pitch_m: built.dims.bodyPitchM,
+      garment_pitch_m: built.dims.handPitchM,
+      headwear_pitch_m: built.dims.headPitchM,
+      stature_bare_m: built.dims.landmarksM.statureBareM,
+      protected_regions: ['HAND_L', 'HAND_R', 'HEAD', 'NECK'],
+      restricted: false,
+    };
+  }
+  const refRaceId = 'c2_rc_race_morningstar_human';
+  const refCageTemplate = raceCages.get(refRaceId);
+
+  let fileCount = 0;
+  const writeOutput = async (relativePath, content) => {
+    const absPath = resolve(targetRoot, relativePath);
+    if (checkOnly) {
+      assert.equal(hash(await readFile(absPath)), hash(content), `Stale V7 wardrobe bake: ${relativePath}`);
+    } else {
+      await writeAtomically(absPath, content);
+    }
+    fileCount++;
+    return `res://${relativePath}`;
+  };
+
+  if (!checkOnly) {
+    await mkdir(resolve(targetRoot, v7AssetDir), { recursive: true });
+    await mkdir(resolve(targetRoot, 'data'), { recursive: true });
+  }
+
+  const catalogOut = {
+    schema: 1,
+    v7_schema_version: 1,
+    cage_id: V7_STYLE_ID,
+    admission_scope: 'V7 multi-pitch (1.5625 cm garments/capes/gloves, 1.25 cm headwear) full wardrobe runtime catalog',
+    pitches_m: {
+      body: 0.03125,
+      garment: 0.015625,
+      headwear: 0.0125,
+      gloves: 0.015625,
+    },
+    races: racesOut,
+    items: {},
+    mutually_exclusive: {},
+  };
+
+  let bakedItems = 0;
+  let retiredHairItems = 0;
+  const bakedSlots = new Set();
+
+  for (const source of sources) {
+    const entryId = source.entryId;
+    const descriptor = detectBuilderContract(source).invoke(entryId, { entryId, mode: 'wearable', lod: 0, lodLevel: 0 });
+    try {
+      const v7Meta = extractV7GarmentMetadata(entryId, descriptor);
+      const culture = registryById.get(entryId)?.culture;
+      const itemData = {
+        name_zh: source.name,
+        cultures: culture ? [culture] : [],
+        host_slot: descriptor.hostSlot ?? source.hostSlot,
+        mount_slot: descriptor.mountSlot ?? null,
+        layer: descriptor.layer ?? 2,
+        cage_id: V7_STYLE_ID,
+        vox: v7Meta.targetPitchM,
+        hair_coexistence_tier: v7Meta.hairCoexistenceTier,
+        hair_render_variant: v7Meta.hairRenderVariant,
+        split_skirt: v7Meta.splitSkirt,
+        footwear_l1: v7Meta.footwearL1,
+        rigid_backpiece: v7Meta.rigidBackpiece,
+        gloves_native: v7Meta.glovesNative,
+        retired_legacy_hair: v7Meta.retiredLegacyHair,
+        legacy_hair_alias_target: v7Meta.legacyHairAliasTarget,
+        pairs: {},
+      };
+      catalogOut.items[entryId] = itemData;
+
+      if (v7Meta.retiredLegacyHair) {
+        itemData.reason = 'retired_legacy_hair_alias_to_option3';
+        retiredHairItems++;
+        continue;
+      }
+
+      const freshRefCage = { ...refCageTemplate, outerEnv: { ...refCageTemplate.outerEnv } };
+      const adapted = adaptStockGarmentToV7(entryId, descriptor, freshRefCage);
+      if (adapted.totalVoxels <= 0 || adapted.boneGrids.length === 0) {
+        itemData.reason = 'v7_empty_output';
+        continue;
+      }
+
+      const namedParts = [];
+      const allVoxels = [];
+      for (let i = 0; i < adapted.boneGrids.length; i++) {
+        const bg = adapted.boneGrids[i];
+        const godotBone = V7_BONE_KEY_TO_GODOT[bg.boneKey] || bg.boneKey;
+        const voxels = extractBoneGridVoxels(bg);
+        if (voxels.length === 0) continue;
+        namedParts.push({
+          name: `${safePartName(godotBone)}_${i}`,
+          bone: godotBone,
+          voxels,
+        });
+        for (const v of voxels) allVoxels.push(v);
+      }
+      if (namedParts.length === 0) {
+        itemData.reason = 'v7_empty_output';
+        continue;
+      }
+
+      const payload = encodeVoxelQuadsPayload(namedParts, {
+        vox: adapted.targetPitchM,
+        extraMeta: {
+          cage_id: V7_STYLE_ID,
+          hair_coexistence_tier: v7Meta.hairCoexistenceTier,
+          hair_render_variant: v7Meta.hairRenderVariant,
+          split_skirt: v7Meta.splitSkirt,
+          footwear_l1: v7Meta.footwearL1,
+          rigid_backpiece: v7Meta.rigidBackpiece,
+          gloves_native: v7Meta.glovesNative,
+        },
+      });
+      itemData.bake = await writeOutput(`${v7AssetDir}/${entryId}.json`, JSON.stringify(payload) + '\n');
+      const uniqueBones = [...new Set(namedParts.map(p => p.bone))];
+      itemData.bind_bone = uniqueBones[0];
+      itemData.bind_bones = uniqueBones;
+      itemData.part_bones = Object.fromEntries(namedParts.map(p => [p.name, p.bone]));
+      itemData.allowed_host_slots = descriptor.mountSlot === 'shawl'
+        ? ['upper_outfit', 'cloak_backpiece']
+        : [itemData.host_slot];
+      itemData.dye_channels = dyeChannels(allVoxels);
+
+      for (const raceId of raceCatalog.raceOrder) {
+        const rCage = raceCages.get(raceId);
+        const rScale = round5(rCage.gp / refCageTemplate.gp);
+        const hScale = round5(rCage.hp / refCageTemplate.hp);
+        itemData.pairs[raceId] = {
+          ok: true,
+          status: v7Meta.glovesNative ? 'v7_native_fit' : 'v7_adapted_fit',
+          cage_id: V7_STYLE_ID,
+          target_pitch_m: (itemData.host_slot === 'headwear_hat' || itemData.host_slot === 'face_accessory')
+            ? rCage.hp
+            : rCage.gp,
+          pitch_scale: (itemData.host_slot === 'headwear_hat' || itemData.host_slot === 'face_accessory')
+            ? hScale
+            : rScale,
+          hides_default_boots: v7Meta.footwearL1,
+          occlusion_regions: [],
+        };
+      }
+
+      bakedItems++;
+      bakedSlots.add(itemData.host_slot);
+    } finally {
+      descriptor?.dispose?.();
+    }
+  }
+
+  await writeOutput('data/wardrobe_runtime_v1.json', JSON.stringify(catalogOut, null, 2) + '\n');
+  console.log(JSON.stringify({
+    mode: 'v7',
+    cage_id: V7_STYLE_ID,
+    outDir: targetRoot,
+    fileCount,
+    items: bakedItems,
+    retiredLegacyHair: retiredHairItems,
+    races: raceCatalog.raceOrder.length,
+    slots: [...bakedSlots].sort(),
+  }));
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
       check: { type: 'boolean' },
       'refresh-index': { type: 'boolean' },
+      v7: { type: 'boolean' },
+      'out-dir': { type: 'string' },
+      'include-gloves': { type: 'boolean' },
+      only: { type: 'string' },
     },
   });
+  if (values.v7) {
+    const onlyIds = values.only
+      ? new Set(values.only.split(',').map(s => s.trim()).filter(Boolean))
+      : null;
+    await runV7Bake({
+      outDir: values['out-dir'] || null,
+      checkOnly: Boolean(values.check),
+      includeGloves: Boolean(values['include-gloves']),
+      onlyIds,
+    });
+    return;
+  }
   const refCage = buildReferenceHeroBoneCage();
   const indexPath = resolve(godot, 'data/wardrobe_index_v1.json');
   const existingRaw = await readFile(indexPath);
