@@ -14,7 +14,10 @@ render_mode blend_premul_alpha, depth_draw_never, cull_disabled, unshaded;
 //   7 = Lightning Storm Octagram (8-point tempest star, zigzag voltage perimeter, spark-tick bands)
 //   8 = Hydro Swirling Tidal Seal (counter-spiraling logarithmic wave curls, ripple rings, droplet studs)
 //   9 = Healing / Nature Sacred Mandala (8-petal blooming lotus SDF, interwoven double ring, radiant dots)
+//  10 = Spiderweb Snare Radial Web SDF (8 radial silk spokes + 4 catenary rings + dewy silk beads)
+//  11 = Toxic Acid / Venom Ground Puddle SDF (organic undulating acid rim + fizz rings + lime bubble pops)
 // u_tier_index >= 2.5: Vertical rising rune-light cylinder curtain (fluted rune pillars + rotating bands).
+// u_vfx_tier: 1 = understated apprentice cantrip single ring, 2 = crisp adventurer sigil, 3 = full epic cathedral.
 
 uniform float u_local_time = 0.0;
 uniform int u_pass_mode = 0;
@@ -30,6 +33,7 @@ uniform float u_spin_speed : hint_range(-10.0, 10.0) = 2.0;
 uniform vec4 u_accent_color : source_color = vec4(0.55, 0.78, 1.0, 1.0);
 uniform float u_tier_index : hint_range(0.0, 3.0) = 0.0;
 uniform float u_ring_density : hint_range(0.5, 2.5) = 1.0;
+uniform int u_vfx_tier = 2;
 
 const float PI_VAL = 3.14159265;
 const float TAU_VAL = 6.28318530;
@@ -218,8 +222,96 @@ void fragment() {
 	float accent_mask = 0.0;
 	float hot_core = 0.0;
 	float dark_void = 0.0;
+	bool use_custom_bio_col = false;
+	vec3 bio_rgb = vec3(0.0);
+	float bio_emit = 1.0;
 
-	if (u_sigil_kind == 0) {
+	if (u_sigil_kind == 10) {
+		// 10 = Spiderweb Snare Radial Web SDF (8 radial spokes + 4 catenary sagging rings + dewy silk beads)
+		vec2 pw = rot2(p, sin(t * 0.8) * 0.015);
+		float ang_w = atan(pw.y, pw.x);
+		float spoke_step = TAU_VAL / 8.0;
+		float half_step = spoke_step * 0.5;
+		float sector = mod(ang_w + PI_VAL + half_step, spoke_step) - half_step;
+		float u_arc = abs(sector) / half_step; // 0 at spoke, 1 midway between spokes
+		float sag_curve = 1.0 - (1.0 - u_arc) * (1.0 - u_arc);
+
+		// 8 crisp thin radial anchor spokes
+		float spoke_dist = abs(sector) * max(r, 0.06);
+		float spokes = (1.0 - smoothstep(0.008, 0.017, spoke_dist)) * step(0.06, r) * (1.0 - smoothstep(0.95, 0.99, r));
+
+		// 4 concentric catenary sagging silk rings
+		float ring_a = sd_line_band(r, 0.24 - 0.022 * sag_curve, 0.011);
+		float ring_b = sd_line_band(r, 0.46 - 0.040 * sag_curve, 0.012);
+		float ring_c = sd_line_band(r, 0.68 - 0.056 * sag_curve, 0.012);
+		float ring_d = sd_line_band(r, 0.90 - 0.070 * sag_curve, 0.014);
+		float web_rings = clamp(ring_a + ring_b + ring_c + ring_d, 0.0, 1.0);
+
+		// Dewy intersection silk beads at spoke x ring junctions
+		vec2 sp_local = vec2(cos(sector), sin(sector)) * r;
+		float b1 = 1.0 - smoothstep(0.020, 0.032, length(sp_local - vec2(0.24, 0.0)));
+		float b2 = 1.0 - smoothstep(0.022, 0.034, length(sp_local - vec2(0.46, 0.0)));
+		float b3 = 1.0 - smoothstep(0.022, 0.034, length(sp_local - vec2(0.68, 0.0)));
+		float b4 = 1.0 - smoothstep(0.024, 0.036, length(sp_local - vec2(0.90, 0.0)));
+		float beads = clamp(b1 + b2 + b3 + b4, 0.0, 1.0);
+
+		// Subtle center hub knot
+		float hub = sd_line_band(r, 0.075, 0.012);
+
+		stencil = clamp(spokes * 0.88 + web_rings * 0.82 + beads + hub * 0.85, 0.0, 1.0);
+		hot_core = clamp(beads + hub * 0.55 + spokes * 0.35, 0.0, 1.0);
+		use_custom_bio_col = true;
+		vec3 cool_silk = vec3(0.74, 0.82, 0.92);
+		vec3 pearl_silk = vec3(0.945, 0.961, 0.976);
+		bio_rgb = mix(cool_silk, pearl_silk, clamp(spokes * 0.55 + web_rings * 0.45 + beads, 0.0, 1.0));
+		bio_emit = mix(0.72, 1.18, beads);
+	} else if (u_sigil_kind == 11) {
+		// 11 = Toxic Acid / Venom Ground Puddle SDF
+		float ang_a = atan(p.y, p.x);
+		float edge_r = 0.80
+			+ 0.095 * sin(ang_a * 3.0 + t * 0.75)
+			+ 0.055 * cos(ang_a * 5.0 - t * 1.05)
+			+ 0.035 * sin(ang_a * 8.0 + t * 1.45);
+		float puddle_body = 1.0 - smoothstep(edge_r - 0.035, edge_r + 0.020, r);
+		float puddle_rim = sd_line_band(r, edge_r, 0.026);
+
+		// Expanding concentric acid fizz rings
+		float fizz1 = sd_line_band(r, fract(t * 0.42) * edge_r, 0.018) * puddle_body;
+		float fizz2 = sd_line_band(r, fract(t * 0.42 + 0.5) * edge_r, 0.015) * puddle_body;
+		float fizz_rings = clamp(fizz1 + fizz2 * 0.85, 0.0, 1.0);
+
+		// Animated bright chartreuse-lime bubble pops across the puddle
+		vec2 bg = p * 5.2 + vec2(t * 0.14, -t * 0.11);
+		vec2 bid = floor(bg);
+		vec2 bf = fract(bg) - 0.5;
+		float bh = hash21(bid + vec2(3.7, 9.1));
+		float b_phase = fract(t * 1.35 + bh * 5.3);
+		float b_rad = mix(0.08, 0.34, b_phase);
+		float b_ring = (1.0 - smoothstep(0.03, 0.07, abs(length(bf) - b_rad))) * (1.0 - smoothstep(0.78, 1.0, b_phase)) * step(0.32, bh);
+		float b_dot = (1.0 - smoothstep(b_rad * 0.65, b_rad * 0.95, length(bf))) * (1.0 - smoothstep(0.55, 0.85, b_phase)) * step(0.48, bh);
+		float bubbles = clamp((b_ring + b_dot * 0.65) * puddle_body, 0.0, 1.0);
+
+		stencil = clamp(max(puddle_body * 0.82, max(puddle_rim, max(fizz_rings * 0.92, bubbles))), 0.0, 1.0);
+		hot_core = clamp(puddle_rim * 0.85 + fizz_rings * 0.75 + bubbles, 0.0, 1.0);
+		use_custom_bio_col = true;
+		vec3 plum_base = vec3(0.094, 0.039, 0.141);
+		vec3 emerald_acid = vec3(0.133, 0.773, 0.369);
+		vec3 lime_pop = vec3(0.745, 0.949, 0.392);
+		float acid_swirl = smoothstep(0.30, 0.72, 0.5 + 0.5 * sin(r * 10.0 - t * 2.2 + sin(ang_a * 4.0) * 1.4));
+		bio_rgb = mix(plum_base, emerald_acid, clamp(acid_swirl * 0.72 + puddle_rim * 0.65, 0.0, 1.0));
+		bio_rgb = mix(bio_rgb, lime_pop, clamp(bubbles + fizz_rings * 0.75 + puddle_rim * 0.55, 0.0, 1.0));
+		bio_emit = mix(0.32, max(1.15, u_emission_energy * 0.58), clamp(hot_core + acid_swirl * 0.25, 0.0, 1.0));
+	} else if (u_vfx_tier <= 1) {
+		// Tier 1 (Apprentice cantrip / grounded): compact single thin ring with restrained subtle compass accent
+		vec2 p_rot = rot2(p, t * u_spin_speed * 0.45);
+		float ang_c = atan(p_rot.y, p_rot.x);
+		float single_ring = sd_line_band(r, 0.78, 0.016);
+		float thin_ticks = smoothstep(0.92, 0.96, cos(ang_c * 8.0)) * step(0.68, r) * step(r, 0.77);
+		float center_pin = sd_line_band(r, 0.20, 0.012) * 0.65;
+		stencil = clamp(single_ring + thin_ticks * 0.55 + center_pin, 0.0, 1.0);
+		accent_mask = clamp(thin_ticks + center_pin, 0.0, 1.0);
+		hot_core = single_ring * 0.65;
+	} else if (u_sigil_kind == 0) {
 		// 0 = Arcane Overlord Astrolabe
 		vec2 p_out = rot2(p, t * u_spin_speed * 0.55);
 		vec2 p_mid = rot2(p, -t * u_spin_speed * 0.85);
@@ -486,15 +578,24 @@ void fragment() {
 	float diss_thr = smoothstep(0.70, 1.0, u_progress);
 	float dissolve = smoothstep(diss_thr - 0.04, diss_thr + 0.04, diss_cell + 0.06);
 
-	float alpha = clamp(stencil * draw_in * dissolve * life, 0.0, 1.0);
+	float tier_alpha_mul = (u_vfx_tier <= 1 && !use_custom_bio_col) ? 0.68 : 1.0;
+	float tier_energy_mul = (u_vfx_tier <= 1 && !use_custom_bio_col) ? 0.48 : ((u_vfx_tier >= 3) ? 1.28 : 1.0);
+
+	float alpha = clamp(stencil * draw_in * dissolve * life * tier_alpha_mul, 0.0, 1.0);
 	if (alpha <= 0.008) {
 		discard;
 	}
 
 	if (u_pass_mode == 1) {
 		ALBEDO = vec3(0.0);
-		EMISSION = u_core_color.rgb * u_emission_energy * hot_core * alpha;
+		vec3 pass1_col = use_custom_bio_col ? bio_rgb : u_core_color.rgb;
+		float pass1_energy = use_custom_bio_col ? (bio_emit * 0.95) : (u_emission_energy * tier_energy_mul);
+		EMISSION = pass1_col * pass1_energy * hot_core * alpha;
 		ALPHA = 0.0;
+	} else if (use_custom_bio_col) {
+		ALBEDO = vec3(0.0);
+		EMISSION = bio_rgb * bio_emit * alpha;
+		ALPHA = alpha;
 	} else {
 		vec3 col = mix(u_wake_color.rgb, u_accent_color.rgb, accent_mask * 0.85);
 		col = mix(col, u_core_color.rgb, hot_core * 0.86);
@@ -503,8 +604,8 @@ void fragment() {
 			col = mix(col, obsidian, dark_void * (1.0 - hot_core));
 		}
 		float energy_scale = (dark_void > 0.5)
-			? mix(max(0.85, u_emission_energy * (0.48 + 0.68 * hot_core)), 0.08, dark_void * (1.0 - hot_core))
-			: max(0.85, u_emission_energy * (0.48 + 0.68 * hot_core));
+			? mix(max(0.85, u_emission_energy * tier_energy_mul * (0.48 + 0.68 * hot_core)), 0.08, dark_void * (1.0 - hot_core))
+			: max(0.50, u_emission_energy * tier_energy_mul * (0.48 + 0.68 * hot_core));
 		ALBEDO = vec3(0.0);
 		EMISSION = col * energy_scale * alpha;
 		ALPHA = alpha;

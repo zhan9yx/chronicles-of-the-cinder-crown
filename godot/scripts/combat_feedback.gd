@@ -883,6 +883,20 @@ static func get_spell_school_profile(school_id: String) -> Dictionary:
 	return (SPELL_SCHOOL_PROFILES[norm] as Dictionary).duplicate(true)
 
 
+static func resolve_vfx_tier(meta: Dictionary, default_tier: int = 2) -> int:
+	var raw: Variant = meta.get("vfx_tier", meta.get("tier", default_tier))
+	if raw is int or raw is float:
+		return clampi(int(raw), 1, 3)
+	var tok: String = str(raw).strip_edges().to_lower()
+	if tok in ["grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
+		return 1
+	if tok in ["adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
+		return 2
+	if tok in ["epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
+		return 3
+	return clampi(default_tier, 1, 3)
+
+
 ## Dispatch differentiated physical weapon feel through the canonical published action_seq spine.
 ## `phase`: "swing" | "impact" | "parry" | "block" | "bash" | "draw" | "release" | "reload".
 func play_weapon_style(
@@ -965,10 +979,14 @@ func play_weapon_style(
 	if meta.has("actor_kind") and not str(meta["actor_kind"]).is_empty():
 		actor_kind = str(meta["actor_kind"])
 
+	var default_w_tier: int = 2 if (is_finisher or norm_phase in ["parry", "bash"]) else 1
+	var vfx_tier: int = resolve_vfx_tier(meta, default_w_tier)
+
 	var payload: Dictionary = {
 		"style_id": norm_style,
 		"phase": norm_phase,
 		"actor_kind": actor_kind,
+		"vfx_tier": vfx_tier,
 		"cue_id": cue_id,
 		"route_kind": str(prof.get("route_kind", "sparks")),
 		"combo_step": combo_step,
@@ -1049,10 +1067,13 @@ func play_spell_stage(
 			hitstop_s = 0.0
 			fov_kick = 0.0
 
+	var spell_vfx_tier: int = resolve_vfx_tier(payload, 2)
+
 	var event_payload: Dictionary = {
 		"school_id": norm_school,
 		"stage": norm_stage,
 		"actor_kind": actor_kind,
+		"vfx_tier": spell_vfx_tier,
 		"cue_id": cue_id,
 		"route_kind": str(prof["route_kind"]),
 		"sigil_motif": str(prof.get("sigil_motif", "")),

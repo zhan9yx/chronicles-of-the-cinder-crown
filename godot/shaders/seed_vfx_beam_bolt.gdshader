@@ -8,6 +8,9 @@ render_mode blend_premul_alpha, depth_draw_never, cull_disabled, unshaded;
 //   1 = Multi-Branch Jagged Lightning Bolt (stepped-voltage core + companion arc + procedural side-forks)
 //   2 = Helical Piercing Spear/Rapier Thrust Cone (spiraling wind-shear threads + Mach chevrons + needle tip)
 //   3 = Aerodynamic Bow/Crossbow Fletch-Wake Ribbon (razor needle core + twin sleek fletch wind-shears)
+//   4 = Stretched Pearlescent Spider-Silk Strand Projectile (braided multi-strand silk + glistening micro-beads)
+//   5 = Acidic Venom Sting / Spit Stream (corrosive emerald-violet razor stream + sizzling acid droplet notches)
+// u_vfx_tier: 1 = understated grounded wind-thread (restrained alpha 0.30..0.42), 2 = adventurer skill, 3 = epic HDR.
 
 uniform float u_local_time = 0.0;
 uniform int u_pass_mode = 0;
@@ -26,6 +29,7 @@ uniform float u_erode_width : hint_range(0.025, 0.05) = 0.032;
 
 uniform float u_branch_intensity : hint_range(0.0, 2.0) = 1.0;
 uniform float u_helix_twist : hint_range(0.0, 12.0) = 4.0;
+uniform int u_vfx_tier = 2;
 
 const float PI_VAL = 3.14159265;
 
@@ -77,8 +81,68 @@ void fragment() {
 	float ribbon_accent = 0.0;
 	float mask_extra = 1.0;
 	float end_taper = smoothstep(0.0, 0.05, along) * (1.0 - smoothstep(0.92, 1.0, along));
+	bool use_bio_palette = false;
+	vec3 bio_col = vec3(0.0);
+	float bio_glow = 1.0;
 
-	if (u_style_variant == 1) {
+	if (u_style_variant == 4) {
+		// 4 = Stretched Pearlescent Spider-Silk Strand Projectile (braided silvery-ivory multi-strand web + micro-beads)
+		float taper = clamp(1.0 - along * 0.45, 0.32, 1.0);
+		float s1_y = sin(along * 18.0 - t * 6.5) * 0.22 * taper;
+		float s2_y = sin(along * 18.0 - t * 6.5 + 2.0944) * 0.22 * taper;
+		float s3_y = sin(along * 18.0 - t * 6.5 + 4.1888) * 0.22 * taper;
+		float strand1 = 1.0 - smoothstep(0.045, 0.090, abs(signed_across - s1_y));
+		float strand2 = 1.0 - smoothstep(0.040, 0.085, abs(signed_across - s2_y));
+		float strand3 = 1.0 - smoothstep(0.040, 0.085, abs(signed_across - s3_y));
+		float center_taut = 1.0 - smoothstep(0.055 * taper, 0.11 * taper, across);
+
+		// Subtle glistening dew micro-beads along strand length
+		float bead_u = fract(along * 9.0 - t * 1.4) - 0.5;
+		float bead_id = floor(along * 9.0 - t * 1.4);
+		float bead_y = sin((bead_id + 0.5) / 9.0 * 18.0 - t * 6.5) * 0.16 * taper;
+		float beads = (1.0 - smoothstep(0.09, 0.16, length(vec2(bead_u * 0.75, signed_across - bead_y)))) * step(0.35, hash11(bead_id * 7.1));
+
+		core_mask = clamp(center_taut * 0.65 + beads, 0.0, 1.0);
+		outer_mask = clamp(max(center_taut, max(strand1, max(strand2, strand3))) + beads, 0.0, 1.0);
+		ribbon_accent = clamp(max(strand1, max(strand2, strand3)), 0.0, 1.0);
+		end_taper = smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.92, 1.0, along));
+
+		use_bio_palette = true;
+		vec3 cool_web = vec3(0.76, 0.83, 0.92);
+		vec3 pearl_web = vec3(0.945, 0.961, 0.976);
+		bio_col = mix(cool_web, pearl_web, clamp(core_mask * 0.75 + ribbon_accent * 0.45, 0.0, 1.0));
+		bio_glow = mix(0.78, 1.25, beads);
+	} else if (u_style_variant == 5) {
+		// 5 = Acidic Venom Sting / Spit Stream (corrosive emerald-violet needle + sizzling acid droplet notches)
+		float taper = clamp(1.0 - along * 0.72, 0.14, 1.0);
+		float wave_y = sin(along * 16.0 - t * u_scroll_speed * 0.9) * 0.16 * taper;
+		float d_acid = abs(signed_across - wave_y);
+
+		float acid_core = 1.0 - smoothstep(0.11 * taper, 0.18 * taper, d_acid);
+		float acid_sheath = 1.0 - smoothstep(0.42 * taper, 0.54 * taper, d_acid);
+
+		// Sizzling acid droplet notches trailing along the sides
+		vec2 dg = vec2(along * 14.0 - t * u_scroll_speed * 0.65, signed_across * 4.5);
+		vec2 did = floor(dg);
+		vec2 df = fract(dg) - 0.5;
+		float d_keep = step(0.62, hash21(did + vec2(4.3, 8.9)));
+		float drops = (1.0 - smoothstep(0.14, 0.24, length(df))) * d_keep * smoothstep(0.18, 0.65, across);
+		float notch = value_noise(vec2(along * 15.0 - t * u_scroll_speed * 0.7, UV.y * 6.0));
+		float fizz = smoothstep(0.26 - ew, 0.26 + ew, notch + (1.0 - along) * 0.35);
+
+		core_mask = clamp(acid_core + drops * 0.85, 0.0, 1.0);
+		outer_mask = clamp(max(acid_sheath * fizz, max(acid_core, drops)), 0.0, 1.0);
+		ribbon_accent = clamp(drops + (acid_sheath - acid_core), 0.0, 1.0);
+		end_taper = smoothstep(0.0, 0.04, along) * (1.0 - smoothstep(0.90, 1.0, along));
+
+		use_bio_palette = true;
+		vec3 plum_edge = vec3(0.11, 0.04, 0.18);
+		vec3 emerald_mid = vec3(0.133, 0.773, 0.369);
+		vec3 lime_core = vec3(0.745, 0.949, 0.392);
+		bio_col = mix(plum_edge, emerald_mid, clamp(acid_sheath * 0.85 + drops * 0.5, 0.0, 1.0));
+		bio_col = mix(bio_col, lime_core, clamp(acid_core + drops * 0.85, 0.0, 1.0));
+		bio_glow = mix(0.65, max(1.45, u_emission_energy * 0.68), clamp(core_mask + drops * 0.6, 0.0, 1.0));
+	} else if (u_style_variant == 1) {
 		// 1 = Multi-Branch Jagged Lightning Bolt
 		float frame_step = floor(t * 22.0);
 		float main_y = lightning_path(along, 14.0, frame_step, 0.42);
@@ -191,23 +255,62 @@ void fragment() {
 		ribbon_accent = clamp(max(helix1, helix2) + arcane_ticks * 0.75, 0.0, 1.0);
 	}
 
+	bool grounded_thread = (u_vfx_tier <= 1 && !use_bio_palette);
+	float tier_energy = (u_vfx_tier >= 3) ? 1.32 : 1.0;
+
 	if (u_pass_mode == 1) {
-		float razor_alpha = clamp(core_mask * end_taper * mask_extra * life, 0.0, 1.0);
-		if (razor_alpha <= 0.008) {
-			discard;
+		if (grounded_thread) {
+			// Grounded basic tier: thin understated wind-thread glint, zero neon blowout
+			float thin_core = core_mask * (1.0 - smoothstep(0.14, 0.24, across));
+			float thread_alpha = clamp(thin_core * end_taper * mask_extra * life * 0.36, 0.0, 0.38);
+			if (thread_alpha <= 0.008) {
+				discard;
+			}
+			vec3 wind_glint = mix(vec3(0.78, 0.84, 0.90), u_core_color.rgb, 0.32);
+			ALBEDO = vec3(0.0);
+			EMISSION = wind_glint * 0.58 * thread_alpha;
+			ALPHA = 0.0;
+		} else {
+			float razor_alpha = clamp(core_mask * end_taper * mask_extra * life, 0.0, 1.0);
+			if (razor_alpha <= 0.008) {
+				discard;
+			}
+			vec3 pass1_rgb = use_bio_palette ? bio_col : u_core_color.rgb;
+			float pass1_e = use_bio_palette ? (bio_glow * 1.15) : (u_emission_energy * tier_energy * (1.35 + 0.35 * ribbon_accent));
+			ALBEDO = vec3(0.0);
+			EMISSION = pass1_rgb * pass1_e * razor_alpha;
+			ALPHA = 0.0;
 		}
-		ALBEDO = vec3(0.0);
-		EMISSION = u_core_color.rgb * u_emission_energy * (1.35 + 0.35 * ribbon_accent) * razor_alpha;
-		ALPHA = 0.0;
 	} else {
-		float body_alpha = clamp(outer_mask * end_taper * mask_extra * life * mix(u_wake_color.a, u_body_color.a, max(core_mask, ribbon_accent)), 0.0, 1.0);
-		if (body_alpha <= 0.008) {
-			discard;
+		if (grounded_thread) {
+			// Grounded basic tier: clean restrained translucent wind-thread (alpha 0.30..0.42)
+			float thin_body = outer_mask * (1.0 - smoothstep(0.32, 0.52, across));
+			float body_alpha = clamp(thin_body * end_taper * mask_extra * life * mix(0.30, 0.42, core_mask), 0.0, 0.42);
+			if (body_alpha <= 0.008) {
+				discard;
+			}
+			vec3 wind_rgb = mix(vec3(0.62, 0.68, 0.76), mix(vec3(0.86, 0.90, 0.95), u_core_color.rgb, 0.30), core_mask);
+			ALBEDO = vec3(0.0);
+			EMISSION = wind_rgb * 0.60 * body_alpha;
+			ALPHA = body_alpha;
+		} else if (use_bio_palette) {
+			float body_alpha = clamp(outer_mask * end_taper * mask_extra * life * mix(0.82, 0.98, core_mask), 0.0, 1.0);
+			if (body_alpha <= 0.008) {
+				discard;
+			}
+			ALBEDO = vec3(0.0);
+			EMISSION = bio_col * bio_glow * body_alpha;
+			ALPHA = body_alpha;
+		} else {
+			float body_alpha = clamp(outer_mask * end_taper * mask_extra * life * mix(u_wake_color.a, u_body_color.a, max(core_mask, ribbon_accent)), 0.0, 1.0);
+			if (body_alpha <= 0.008) {
+				discard;
+			}
+			vec3 col = mix(u_wake_color.rgb, u_body_color.rgb, clamp(smoothstep(0.24, 0.66, 1.0 - across) + ribbon_accent * 0.65, 0.0, 1.0));
+			col = mix(col, u_core_color.rgb, core_mask * 0.92);
+			ALBEDO = vec3(0.0);
+			EMISSION = col * max(0.90, u_emission_energy * tier_energy * (0.52 + 0.72 * core_mask + 0.22 * ribbon_accent)) * body_alpha;
+			ALPHA = body_alpha;
 		}
-		vec3 col = mix(u_wake_color.rgb, u_body_color.rgb, clamp(smoothstep(0.24, 0.66, 1.0 - across) + ribbon_accent * 0.65, 0.0, 1.0));
-		col = mix(col, u_core_color.rgb, core_mask * 0.92);
-		ALBEDO = vec3(0.0);
-		EMISSION = col * max(0.90, u_emission_energy * (0.52 + 0.72 * core_mask + 0.22 * ribbon_accent)) * body_alpha;
-		ALPHA = body_alpha;
 	}
 }

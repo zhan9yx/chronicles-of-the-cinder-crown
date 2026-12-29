@@ -12,6 +12,8 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
 //   5 = Faceted Crystalline Ice / Basalt / Arcane Crystal (quantized facet specular + deep interior + glowing seam cracks)
 //   6 = Faceted Translucent Hexagonal / Runic Barrier Dome (Fresnel cathedral sheen + SDF hex lattice + impact wave)
 //   7 = Cathedral Light Pillar / Vertical Rune Shaft (fluted vertical shafts + ascending helical light ribbons)
+//   8 = Bubbling Acidic Poison Cloud / Venom Glob (toxic plum-obsidian #180a24 -> emerald #22c55e -> lime #bef264 bubbles)
+//   9 = Pearlescent Spider-Silk Cocoon / Strand Cluster (translucent pearl-ivory #eef2f6 + silk striations + lavender Fresnel)
 
 uniform float u_local_time = 0.0;
 uniform int u_volume_kind = 0;
@@ -219,7 +221,7 @@ void fragment() {
 		alpha_shape = dome_shell * dissolve_dome;
 		alpha_mul = clamp(mix(0.45, 0.96, max(fresnel, hex_lines)), 0.0, 1.0);
 		emission_rgb = col * u_emission_energy * clamp(fresnel * 0.85 + hex_lines * 0.75 + impact_wave * 0.65, 0.0, 1.35);
-	} else {
+	} else if (u_volume_kind == 7) {
 		// 7 = Cathedral Light Pillar / Vertical Rune Shaft (fluted shafts + ascending helical ribbons, never solid white)
 		float u = UV.x;
 		float v = clamp(UV.y, 0.0, 1.0);
@@ -239,6 +241,56 @@ void fragment() {
 		alpha_shape = shaft_density;
 		alpha_mul = clamp(mix(0.42, 0.92, helicals), 0.0, 1.0);
 		emission_rgb = col * u_emission_energy * clamp(0.45 + helicals * 0.75 + flutes * 0.35, 0.0, 1.35);
+	} else if (u_volume_kind == 8) {
+		// 8 = Bubbling Acidic Poison Cloud / Venom Glob
+		vec2 bubble_uv = UV * max(u_noise_scale * 1.1, 4.5) + vec2(sin(t * 0.7) * 0.22, -t * max(abs(u_scroll_speed), 1.8) * 0.48);
+		float bubble_seam = voronoi_seam(bubble_uv);
+		float bubble_pockets = 1.0 - smoothstep(0.04, 0.16, bubble_seam);
+		float bubble_domes = smoothstep(0.18, 0.48, bubble_seam);
+
+		// Rising animated caustic bubble pops
+		vec2 pop_grid = bubble_uv * 1.35;
+		vec2 pid = floor(pop_grid);
+		vec2 pf = fract(pop_grid) - 0.5;
+		float ph = hash21(pid + vec2(5.1, 13.7));
+		float p_phase = fract(t * 1.45 + ph * 4.7);
+		float p_rad = mix(0.08, 0.36, p_phase);
+		float pop_ring = (1.0 - smoothstep(0.03, 0.08, abs(length(pf) - p_rad))) * (1.0 - smoothstep(0.75, 1.0, p_phase)) * step(0.38, ph);
+
+		vec3 plum_shadow = vec3(0.094, 0.039, 0.141);
+		vec3 emerald_mid = vec3(0.133, 0.773, 0.369);
+		vec3 lime_rim = vec3(0.745, 0.949, 0.392);
+
+		float acid_cel = smoothstep(0.32, 0.42, ndl * 0.55 + bubble_domes * 0.35 + n_warp * 0.22);
+		float pocket_glow = clamp(bubble_pockets * 0.78 + pop_ring + rim_snap * 0.90, 0.0, 1.0);
+
+		col = mix(plum_shadow, emerald_mid, acid_cel);
+		col = mix(col, lime_rim, pocket_glow);
+		alpha_shape = smoothstep(erode_thr - 0.04, erode_thr + 0.04, n_warp + bubble_domes * 0.28 + 0.18);
+		alpha_mul = clamp(mix(0.84, 0.98, max(acid_cel, rim_snap)), 0.0, 1.0);
+		emission_rgb = mix(emerald_mid, lime_rim, pocket_glow) * max(0.85, u_emission_energy * 0.62) * clamp(acid_cel * 0.28 + pocket_glow * 0.95, 0.0, 1.35);
+	} else {
+		// 9 = Pearlescent Spider-Silk Cocoon / Strand Cluster
+		vec2 silk_uv = UV * max(u_noise_scale * 1.4, 5.5);
+		float warp_a = sin(silk_uv.x * 5.2 + silk_uv.y * 2.8 + n_val * 3.0);
+		float warp_b = sin(silk_uv.x * 3.4 - silk_uv.y * 6.4 - n_val * 2.4);
+		float fibers_a = smoothstep(0.52, 0.84, warp_a * 0.5 + 0.5);
+		float fibers_b = smoothstep(0.56, 0.86, warp_b * 0.5 + 0.5);
+		float woven_silk = clamp(max(fibers_a, fibers_b * 0.88), 0.0, 1.0);
+		float fine_ridge = smoothstep(0.80, 0.94, max(warp_a, warp_b));
+
+		vec3 slate_trough = vec3(0.68, 0.73, 0.82);
+		vec3 pearl_ivory = vec3(0.933, 0.949, 0.965);
+		vec3 lavender_sheen = vec3(0.82, 0.86, 0.98);
+
+		col = mix(slate_trough, pearl_ivory, clamp(band_mid * 0.55 + woven_silk * 0.65, 0.0, 1.0));
+		col = mix(col, lavender_sheen, clamp(fresnel * 0.72 + fine_ridge * 0.35, 0.0, 1.0));
+
+		float cocoon_diss = smoothstep(erode_thr - 0.04, erode_thr + 0.04, woven_silk * 0.55 + n_val * 0.45 + 0.25);
+		alpha_shape = cocoon_diss * clamp(0.42 + woven_silk * 0.52 + fresnel * 0.38, 0.0, 1.0);
+		alpha_mul = clamp(mix(0.64, 0.94, max(woven_silk, fresnel)), 0.0, 1.0);
+		// Restrained organic pearl luster (never blown-out white)
+		emission_rgb = col * clamp(0.18 + fresnel * 0.42 + fine_ridge * 0.22, 0.0, 0.85) * min(max(u_emission_energy * 0.35, 0.55), 1.25);
 	}
 
 	float final_alpha = clamp(alpha_shape * alpha_mul * u_fade_alpha, 0.0, 1.0);

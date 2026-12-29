@@ -60,6 +60,44 @@ export const SEVEN_CANONICAL_MELEE_STYLES = Object.freeze([
   'bow',
 ]);
 
+export const VFX_INTENSITY_TIERS = Object.freeze({
+  GROUNDED_BASIC: 1,
+  ADVENTURER_SKILL: 2,
+  EPIC_SUPER_TIER: 3,
+});
+
+/**
+ * Resolves explicit 3-tier VFX intensity ladder:
+ *   1 = grounded_basic (Grimgar x BotW everyday restraint)
+ *   2 = adventurer_skill (SAO x D&D crisp active skill)
+ *   3 = epic_super_tier (Overlord x BG3 x Teardown spectacle)
+ */
+export function resolveVfxTier(optionsOrTier, defaultTier = 2) {
+  const raw =
+    optionsOrTier && typeof optionsOrTier === 'object'
+      ? (optionsOrTier.vfxTier ?? optionsOrTier.tier)
+      : optionsOrTier;
+  if (raw === undefined || raw === null || raw === '') {
+    return defaultTier === 1 || defaultTier === 3 ? defaultTier : 2;
+  }
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    if (raw <= 1) return 1;
+    if (raw >= 3) return 3;
+    return 2;
+  }
+  const s = String(raw).toLowerCase().trim().replace(/[\s-]+/g, '_');
+  if (s === '1' || s === 'tier1' || s === 'tier_1' || s === 'basic' || s === 'grounded_basic' || s === 'grounded' || s === 'cantrip') {
+    return 1;
+  }
+  if (s === '3' || s === 'tier3' || s === 'tier_3' || s === 'epic' || s === 'epic_super_tier' || s === 'super_tier' || s === 'ultimate') {
+    return 3;
+  }
+  if (s === '2' || s === 'tier2' || s === 'tier_2' || s === 'skill' || s === 'adventurer_skill' || s === 'adventurer') {
+    return 2;
+  }
+  return defaultTier === 1 || defaultTier === 3 ? defaultTier : 2;
+}
+
 export const WEAPON_ART_VFX_CATALOG_7 = Object.freeze([
   'slash_gale',
   'iaido_flash',
@@ -1939,6 +1977,7 @@ class SharedVfxGeometryBank {
     this.waterWaveRibbonGeo = buildUvCurvedHydroRibbonGeometry();
     this.beamCrossRibbonGeo = buildUvCrossedBeamRibbonGeometry();
     this.bucklerDishGeo = buildUvCurvedHexDishGeometry();
+    this.spiderwebSnareGeo = buildMicroVoxelSpiderwebSnareGeometry();
 
     const schoolBank = buildV19EightSchoolVoxelGeometries();
     Object.assign(this, schoolBank);
@@ -2368,6 +2407,34 @@ function buildUvCrossedBeamRibbonGeometry() {
   return geom;
 }
 
+function buildMicroVoxelSpiderwebSnareGeometry() {
+  // 3D stepped micro-voxel 8-spoke radial spiderweb snare + 3 catenary sagging rings + anchor pegs on XZ plane
+  const positions = [];
+  const spokes = 8;
+  for (let i = 0; i < spokes; i++) {
+    const a0 = (i / spokes) * Math.PI * 2;
+    const a1 = ((i + 1) / spokes) * Math.PI * 2;
+    const c0 = Math.cos(a0);
+    const s0 = Math.sin(a0);
+    const c1 = Math.cos(a1);
+    const s1 = Math.sin(a1);
+    // Radial tension spoke
+    pushOrientedMicroVoxelBar3D(positions, c0 * 0.08, 0.025, s0 * 0.08, c0 * 0.98, 0.055, s0 * 0.98, 0.016, 0.012);
+    // Raised silk anchor peg at outer rim
+    pushMicroVoxelBox(positions, c0 * 0.94 - 0.03, 0.0, s0 * 0.94 - 0.03, c0 * 0.94 + 0.03, 0.12, s0 * 0.94 + 0.03);
+    // 3 concentric catenary sagging silk rings between spokes
+    for (const rRing of [0.34, 0.60, 0.85]) {
+      const am = (a0 + a1) * 0.5;
+      const rMid = rRing * 0.87;
+      const mx = Math.cos(am) * rMid;
+      const mz = Math.sin(am) * rMid;
+      pushOrientedMicroVoxelBar3D(positions, c0 * rRing, 0.042, s0 * rRing, mx, 0.024, mz, 0.013, 0.010);
+      pushOrientedMicroVoxelBar3D(positions, mx, 0.024, mz, c1 * rRing, 0.042, s1 * rRing, 0.013, 0.010);
+    }
+  }
+  return finalizeMicroVoxelGeometry(positions);
+}
+
 function buildUvCurvedHexDishGeometry() {
   // Gently convex circular-hex parry buckler dish facing +Z with planar UVs [0,1]x[0,1] for crisp SDF hex barrier shading
   const rings = 3;
@@ -2692,7 +2759,7 @@ export const VFX_SIGIL_SHADER = /* glsl */ `
       coreMask = smoothstep(0.18, 0.03, r) * 0.65;
       bodyTint = smoothstep(0.94, 0.15, r) * 0.26;
       darkFill = smoothstep(0.98, 0.62, r) * 0.26;
-    } else {
+    } else if (kind == 9) {
       // 9: Healing / Nature sacred 8-petal lotus mandala
       vec2 pFwd = rot2(spin * 0.55) * p;
       float lotusWave = 0.48 + 0.26 * abs(cos(atan(pFwd.y, pFwd.x) * 4.0));
@@ -2705,6 +2772,41 @@ export const VFX_SIGIL_SHADER = /* glsl */ `
       coreMask = smoothstep(0.22, 0.03, r);
       bodyTint = smoothstep(lotusWave + 0.02, 0.14, r) * 0.24;
       darkFill = smoothstep(0.97, 0.66, r) * 0.24;
+    } else if (kind == 10) {
+      // 10: Radial Spiderweb Snare SDF (8 crisp spokes + 4 catenary sagging silk rings + dewy nodes)
+      float sectorA = abs(mod(a + PI / 8.0, PI / 4.0) - PI / 8.0);
+      float spokeDist = sin(sectorA) * r;
+      float spokes = smoothstep(0.022, 0.006, spokeDist) * step(0.06, r) * step(r, 0.97);
+      float sag = 1.0 - 0.16 * (1.0 - cos(sectorA * 4.0));
+      float rSag = r / max(0.70, sag);
+      float webRings =
+        sdRing(rSag, 0.26, 0.014) +
+        sdRing(rSag, 0.48, 0.015) +
+        sdRing(rSag, 0.70, 0.016) +
+        sdRing(rSag, 0.91, 0.018);
+      float dewNodes = spokes * webRings;
+      primaryLine = clamp(spokes + webRings * 0.92, 0.0, 1.0);
+      secondaryLine = clamp(dewNodes * 1.15, 0.0, 1.0);
+      coreMask = smoothstep(0.12, 0.02, r) * 0.75;
+      bodyTint = smoothstep(0.92, 0.12, r) * 0.06;
+      darkFill = smoothstep(0.96, 0.28, r) * 0.20;
+    } else {
+      // 11: Toxic Acidic Venom Puddle SDF (undulating organic acid pool + fizz rings + chartreuse bubbles)
+      float edgeWave = 0.84 + 0.075 * sin(a * 5.0 + uTime * 1.4) + 0.045 * cos(a * 9.0 - uTime * 2.1);
+      float poolMask = smoothstep(edgeWave + 0.04, edgeWave - 0.05, r);
+      float outerAcidRim = smoothstep(0.045, 0.012, abs(r - edgeWave));
+      float fizzRing = sdRing(r + 0.03 * sin(a * 7.0 + uTime * 3.0), 0.54, 0.024);
+      vec2 bp = p * 5.2;
+      vec2 bCell = fract(bp) - 0.5;
+      float bHash = fract(sin(dot(floor(bp), vec2(127.1, 311.7))) * 43758.5453);
+      float bPhase = fract(uTime * 1.6 + bHash * 4.0);
+      float bRad = 0.08 + bPhase * 0.24;
+      float bubble = smoothstep(0.055, 0.012, abs(length(bCell) - bRad)) * (1.0 - bPhase) * poolMask;
+      primaryLine = clamp(outerAcidRim + fizzRing * 0.82, 0.0, 1.0);
+      secondaryLine = clamp(bubble * 1.15, 0.0, 1.0);
+      coreMask = smoothstep(0.32, 0.04, r) * 0.55;
+      bodyTint = poolMask * 0.34;
+      darkFill = poolMask * 0.68;
     }
 
     float linePeak = clamp(max(primaryLine, secondaryLine), 0.0, 1.0);
@@ -2926,19 +3028,49 @@ export const VFX_VOLUME_SHADER = /* glsl */ `
       return;
     }
 
-    // 7: Cathedral Light Pillar / Vertical Fluted Shaft
-    float flutes = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 7.0 + uTime * 1.5), 2.2);
-    float helixA = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 2.0 - vUv.y * 13.0 + uTime * 5.8), 4.0);
-    float helixB = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 3.0 + vUv.y * 9.5 - uTime * 4.4), 4.0);
-    float radialSoft = pow(clamp(ndotv, 0.0, 1.0), 0.85);
-    float vFade = smoothstep(0.0, 0.09, vUv.y) * (1.0 - smoothstep(0.58, 1.0, vUv.y));
+    if (kind == 7) {
+      // 7: Cathedral Light Pillar / Vertical Fluted Shaft
+      float flutes = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 7.0 + uTime * 1.5), 2.2);
+      float helixA = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 2.0 - vUv.y * 13.0 + uTime * 5.8), 4.0);
+      float helixB = pow(0.5 + 0.5 * sin(vUv.x * 6.28318 * 3.0 + vUv.y * 9.5 - uTime * 4.4), 4.0);
+      float radialSoft = pow(clamp(ndotv, 0.0, 1.0), 0.85);
+      float vFade = smoothstep(0.0, 0.09, vUv.y) * (1.0 - smoothstep(0.58, 1.0, vUv.y));
 
-    float shaftStrength = clamp(flutes * 0.62 + helixA * 0.55 + helixB * 0.40, 0.0, 1.0);
-    vec3 pillarRgb = mix(uShadowColor, uMidColor, clamp(flutes * 0.75 + 0.25, 0.0, 1.0));
-    pillarRgb = mix(pillarRgb, uRimColor * 1.28, clamp(helixA * 0.75 + radialSoft * flutes * 0.48, 0.0, 1.0));
-    float alpha = clamp((0.16 + shaftStrength * 0.56) * radialSoft * vFade * uOpacity * (1.0 - smoothstep(0.74, 1.0, p)), 0.0, 0.86);
-    if (alpha < 0.02) discard;
-    gl_FragColor = vec4(pillarRgb, alpha);
+      float shaftStrength = clamp(flutes * 0.62 + helixA * 0.55 + helixB * 0.40, 0.0, 1.0);
+      vec3 pillarRgb = mix(uShadowColor, uMidColor, clamp(flutes * 0.75 + 0.25, 0.0, 1.0));
+      pillarRgb = mix(pillarRgb, uRimColor * 1.28, clamp(helixA * 0.75 + radialSoft * flutes * 0.48, 0.0, 1.0));
+      float alpha = clamp((0.16 + shaftStrength * 0.56) * radialSoft * vFade * uOpacity * (1.0 - smoothstep(0.74, 1.0, p)), 0.0, 0.86);
+      if (alpha < 0.02) discard;
+      gl_FragColor = vec4(pillarRgb, alpha);
+      return;
+    }
+
+    if (kind == 8) {
+      // 8: Bubbling Acidic Poison Cloud / Venom Glob (plum-obsidian shadow -> emerald acid -> chartreuse bubbles)
+      float n = vfxFbm(vec2(vUv.x * 6.2 + vLocalPos.x * 1.5, vUv.y * 5.4 - uTime * 2.1));
+      float cellN = vfxNoise(vec2(vUv.x * 11.5 - uTime * 1.8, vUv.y * 10.5 - uTime * 2.6));
+      float bubbles = smoothstep(0.62, 0.86, cellN);
+      float shade = clamp(ndotl * 0.72 + (n - 0.45) * 0.36, 0.0, 1.0);
+      vec3 venomRgb = mix(uShadowColor, uMidColor, smoothstep(0.24, 0.56, shade));
+      venomRgb = mix(venomRgb, uRimColor * 1.18, clamp(bubbles * 0.82 + fresnel * 0.65, 0.0, 1.0));
+      venomRgb += uInternalGlowColor * (bubbles * 0.75 + smoothstep(0.55, 0.92, fresnel) * 0.65) * max(0.5, uInternalGlowStrength);
+      float mask = smoothstep(0.12 + p * 0.46, 0.36 + p * 0.38, n + 0.42);
+      float alpha = clamp(mask * uOpacity * (1.0 - smoothstep(0.72, 1.0, p)), 0.0, 0.95);
+      if (alpha < 0.03) discard;
+      gl_FragColor = vec4(venomRgb, alpha);
+      return;
+    }
+
+    // 9: Pearlescent Spider-Silk Cocoon / Binding Strands (translucent ivory with fibrous cross-sheen)
+    float fiberA = pow(0.5 + 0.5 * sin(vUv.x * 42.0 + vUv.y * 24.0 - uTime * 1.2), 3.0);
+    float fiberB = pow(0.5 + 0.5 * sin(vUv.x * 34.0 - vUv.y * 28.0 + uTime * 0.9), 3.0);
+    float fibers = clamp(fiberA * 0.72 + fiberB * 0.62, 0.0, 1.0);
+    float vEdge = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+    vec3 silkRgb = mix(uShadowColor, uMidColor, clamp(ndotl * 0.6 + fibers * 0.55, 0.0, 1.0));
+    silkRgb = mix(silkRgb, uRimColor * 1.16, clamp(fibers * 0.68 + fresnel * 0.72, 0.0, 1.0));
+    float alpha = clamp((0.26 + fibers * 0.52 + fresnel * 0.45) * vEdge * uOpacity * (1.0 - smoothstep(0.78, 1.0, p)), 0.0, 0.90);
+    if (alpha < 0.025) discard;
+    gl_FragColor = vec4(silkRgb, alpha);
   }
 `;
 
@@ -3049,14 +3181,47 @@ export const VFX_BEAM_BOLT_SHADER = /* glsl */ `
       return;
     }
 
-    // 3: Aerodynamic Bow / Crossbow Fletch-Wake Ribbon
-    float tailTaper = smoothstep(0.0, 0.35, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x));
-    float coreNeedle = smoothstep(0.14, 0.02, dCenter);
-    float twinShear = smoothstep(0.11, 0.02, abs(dCenter - (0.34 + 0.18 * (1.0 - vUv.x))));
-    float slipScroll = 0.62 + 0.38 * sin(vUv.x * 24.0 - uTime * 26.0);
-    vec3 col = mix(uOuterColor, uMidColor, clamp(twinShear * 0.9 + coreNeedle * 0.5, 0.0, 1.0));
-    col = mix(col, uCoreColor * min(1.40, uHdrBoost), coreNeedle);
-    float alpha = clamp((coreNeedle * 0.92 + twinShear * 0.68) * slipScroll * tailTaper * uOpacity * fadeOut, 0.0, 0.92);
+    if (variant == 3) {
+      // 3: Aerodynamic Bow / Crossbow Fletch-Wake Ribbon
+      float tailTaper = smoothstep(0.0, 0.35, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x));
+      float coreNeedle = smoothstep(0.14, 0.02, dCenter);
+      float twinShear = smoothstep(0.11, 0.02, abs(dCenter - (0.34 + 0.18 * (1.0 - vUv.x))));
+      float slipScroll = 0.62 + 0.38 * sin(vUv.x * 24.0 - uTime * 26.0);
+      vec3 col = mix(uOuterColor, uMidColor, clamp(twinShear * 0.9 + coreNeedle * 0.5, 0.0, 1.0));
+      col = mix(col, uCoreColor * min(1.40, uHdrBoost), coreNeedle);
+      float alpha = clamp((coreNeedle * 0.92 + twinShear * 0.68) * slipScroll * tailTaper * uOpacity * fadeOut, 0.0, 0.92);
+      if (alpha < 0.02) discard;
+      gl_FragColor = vec4(col, alpha);
+      return;
+    }
+
+    if (variant == 4) {
+      // 4: Stretched Pearlescent Spider-Silk Strand Projectile (braided multi-strand silk + sticky beads)
+      float endTaper = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.95, 1.0, vUv.x));
+      float s1 = smoothstep(0.09, 0.02, abs(vUv.y - (0.5 + sin(vUv.x * 16.0 - uTime * 14.0) * 0.14)));
+      float s2 = smoothstep(0.08, 0.018, abs(vUv.y - (0.5 - sin(vUv.x * 12.0 - uTime * 11.0 + 1.2) * 0.22)));
+      float s3 = smoothstep(0.07, 0.016, abs(vUv.y - (0.5 + cos(vUv.x * 19.0 - uTime * 16.0) * 0.26)));
+      float beadPhase = fract(vUv.x * 7.0 - uTime * 3.5);
+      float bead = smoothstep(0.14, 0.03, length(vec2((beadPhase - 0.5) * 0.65, vUv.y - 0.5)));
+      float strands = clamp(max(s1, max(s2 * 0.88, s3 * 0.78)) + bead * 0.9, 0.0, 1.0);
+      vec3 col = mix(uOuterColor, uMidColor, strands);
+      col = mix(col, uCoreColor * min(1.28, uHdrBoost), clamp(s1 * 0.72 + bead * 0.85, 0.0, 1.0));
+      float alpha = clamp(strands * endTaper * uOpacity * fadeOut, 0.0, 0.94);
+      if (alpha < 0.02) discard;
+      gl_FragColor = vec4(col, alpha);
+      return;
+    }
+
+    // 5: Acidic Venom Sting / Spit Stream (corrosive emerald-violet stinger jet with sizzling notches)
+    float endTaper = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
+    float jag = (boltNoise1(vUv.x * 14.0 - uTime * 18.0) - 0.5) * 0.24;
+    float dAcid = abs(vUv.y - (0.5 + jag));
+    float acidCore = smoothstep(0.14, 0.025, dAcid);
+    float acidAura = smoothstep(0.42, 0.10, dAcid);
+    float dripNotch = smoothstep(0.55, 0.85, boltNoise1(vUv.x * 26.0 - uTime * 22.0));
+    vec3 col = mix(uOuterColor, uMidColor, clamp(acidAura + dripNotch * 0.35, 0.0, 1.0));
+    col = mix(col, uCoreColor * min(1.42, uHdrBoost), clamp(acidCore + dripNotch * acidAura * 0.45, 0.0, 1.0));
+    float alpha = clamp((acidAura * 0.62 + acidCore * 0.95) * endTaper * uOpacity * fadeOut, 0.0, 0.95);
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(col, alpha);
   }
@@ -3101,6 +3266,7 @@ const SLASH_RIBBON_FRAG = /* glsl */ `
   uniform float uOpacity;
   uniform float uHdrBoost;
   uniform float uIsInkPass;
+  uniform float uVfxTier;
   uniform float uNoiseScale;
   uniform float uCelSteps;
   uniform vec3 uInkColor;
@@ -3159,10 +3325,24 @@ const SLASH_RIBBON_FRAG = /* glsl */ `
     float lifeFade = lifeIn * lifeOut;
 
     if (uIsInkPass > 0.5) {
+      if (uVfxTier < 1.5) discard;
       float inkMask = wakeMask * tipCap * tailTaper * smoothstep(0.02, 0.15, radial) * outerClip;
       float inkAlpha = smoothstep(0.24, 0.40, inkMask) * 0.84 * uOpacity * lifeFade;
       if (inkAlpha < 0.02) discard;
       gl_FragColor = vec4(uInkColor, clamp(inkAlpha, 0.0, 0.90));
+      return;
+    }
+
+    // Tier 1 (Grimgar x BotW Grounded Basic): restrained translucent silver-grey steel wind-streak (ZERO neon glow)
+    if (uVfxTier < 1.5) {
+      float thinBand = smoothstep(0.16, 0.46, radial) * outerClip;
+      float razorSteel = smoothstep(0.76, 0.92, radial) * outerClip;
+      float airStreak = 0.76 + 0.24 * speedLine;
+      vec3 steelRgb = mix(uWakeColor, uBodyColor, smoothstep(0.20, 0.80, radial));
+      steelRgb = mix(steelRgb, uEdgeColor, razorSteel * 0.58);
+      float steelAlpha = clamp((thinBand * 0.62 + razorSteel * 0.55) * airStreak * wakeMask * tipCap * tailTaper * uOpacity * lifeFade, 0.0, 0.44);
+      if (steelAlpha < 0.015) discard;
+      gl_FragColor = vec4(steelRgb, steelAlpha);
       return;
     }
 
@@ -3175,13 +3355,14 @@ const SLASH_RIBBON_FRAG = /* glsl */ `
       : step(0.45, bandSignal);
     vec3 quantizedColor = mix(uWakeColor, uBodyColor, mix(midBand, celLevel, 0.88));
 
+    float tierCrestMul = uVfxTier > 2.5 ? 1.18 : 1.0;
     float razorOuter = smoothstep(0.84, 0.93, radial) * outerClip;
     float leadingCrest = smoothstep(0.78, 0.94, vUv.x) * tipCap * smoothstep(0.40, 0.72, radial);
     float tailZone = (1.0 - smoothstep(0.12, 0.28, vUv.x)) * wakeMask * smoothstep(0.14, 0.32, radial);
     float sparkFleck = step(0.91, slashHash21(floor(vec2(vUv.x * 92.0 - p * 16.0, radial * 44.0)))) * tailZone;
     float razorWhite = clamp(razorOuter + leadingCrest * 0.84 + speedLine * 0.22 + sparkFleck * 0.55, 0.0, 1.0);
 
-    vec3 finalRgb = quantizedColor * (0.94 + 0.26 * brightBand + 0.22 * speedLine) + uEdgeColor * (min(2.15, uHdrBoost) * 0.56) * razorWhite;
+    vec3 finalRgb = quantizedColor * (0.94 + 0.26 * brightBand + 0.22 * speedLine) + uEdgeColor * (min(2.15, uHdrBoost) * 0.56 * tierCrestMul) * razorWhite;
     float bodyAlpha = smoothstep(0.18, 0.32, wakeMask * innerMask * tailTaper) * tipCap * outerClip;
     float alpha = clamp((bodyAlpha * 0.86 + razorWhite * 0.56) * uOpacity * lifeFade, 0.0, 1.0);
 
@@ -3459,6 +3640,63 @@ export const SLASH_STYLE_PRESETS = Object.freeze({
     helixRise: 0.0,
     bladeCrown: 0.04,
   },
+  basic_sword: {
+    vfxTier: 1,
+    inkColor: 0x1e293b,
+    wakeColor: 0x94a3b8,
+    bodyColor: 0xe2e8f0,
+    edgeColor: 0xf8fafc,
+    opacity: 0.56,
+    hdrBoost: 0.45,
+    arcSpan: THREE.MathUtils.degToRad(126),
+    innerRadius: 1.38,
+    outerRadius: 1.88,
+    width: 0.48,
+    duration: 0.26,
+    tiltZ: 0.38,
+    roll: 0.38,
+    pitch: 0.06,
+    helixRise: -0.06,
+    bladeCrown: 0.02,
+  },
+  basic_axe: {
+    vfxTier: 1,
+    inkColor: 0x1e293b,
+    wakeColor: 0x64748b,
+    bodyColor: 0xd1d5db,
+    edgeColor: 0xf8fafc,
+    opacity: 0.34,
+    hdrBoost: 0.48,
+    arcSpan: THREE.MathUtils.degToRad(128),
+    innerRadius: 0.78,
+    outerRadius: 1.56,
+    width: 0.72,
+    duration: 0.25,
+    tiltZ: 0.32,
+    roll: 0.32,
+    pitch: 0.08,
+    helixRise: -0.08,
+    bladeCrown: 0.03,
+  },
+  basic_bow: {
+    vfxTier: 1,
+    inkColor: 0x1e293b,
+    wakeColor: 0x64748b,
+    bodyColor: 0xcbd5e1,
+    edgeColor: 0xf8fafc,
+    opacity: 0.28,
+    hdrBoost: 0.42,
+    arcSpan: THREE.MathUtils.degToRad(72),
+    innerRadius: 0.84,
+    outerRadius: 1.24,
+    width: 0.36,
+    duration: 0.20,
+    tiltZ: 0.16,
+    roll: 0.16,
+    pitch: 0.0,
+    helixRise: 0.0,
+    bladeCrown: 0.02,
+  },
 });
 
 function buildParametricRibbonUnitGeometry(segU = 30, segV = 5) {
@@ -3526,6 +3764,7 @@ export class WeaponSlashRibbon3D {
         uOpacity: { value: 0.95 },
         uHdrBoost: { value: 2.2 },
         uIsInkPass: { value: 0.0 },
+        uVfxTier: { value: 2.0 },
         uNoiseScale: { value: 6.5 },
         uCelSteps: { value: 3.0 },
         uInkColor: { value: new THREE.Color(0x0b1726) },
@@ -3544,6 +3783,7 @@ export class WeaponSlashRibbon3D {
         uOpacity: uniforms.uOpacity,
         uHdrBoost: uniforms.uHdrBoost,
         uIsInkPass: { value: 1.0 },
+        uVfxTier: uniforms.uVfxTier,
         uNoiseScale: uniforms.uNoiseScale,
         uCelSteps: uniforms.uCelSteps,
         uInkColor: uniforms.uInkColor,
@@ -3589,6 +3829,7 @@ export class WeaponSlashRibbon3D {
         age: 0,
         delay: 0,
         duration: 0.26,
+        vfxTier: 2,
         mesh,
         mat,
         inkMesh,
@@ -3639,6 +3880,8 @@ export class WeaponSlashRibbon3D {
     }
 
     const preset = SLASH_STYLE_PRESETS[presetKey];
+    const vfxTier = resolveVfxTier(options.vfxTier ?? preset.vfxTier, 2);
+    const isTier1 = vfxTier === 1;
     const isActorObj = Boolean(actorOrOrigin && actorOrOrigin.isObject3D);
     const basePos = isActorObj
       ? copyVec3(_v0, actorOrOrigin.position, 0).clone()
@@ -3698,25 +3941,37 @@ export class WeaponSlashRibbon3D {
       slot.age = 0;
       slot.delay = delaySec;
       slot.duration = options.duration ?? preset.duration;
+      slot.vfxTier = vfxTier;
       slot.followActor = customPos ? null : (isActorObj && options.followActor !== false ? actorOrOrigin : null);
       slot.heightOffset = heightOffset;
 
       const palette = resolveColors(useSecondaryColors);
       const u = slot.uniforms;
       u.uProgress.value = 0;
+      u.uVfxTier.value = vfxTier;
       u.uArcSpan.value = (options.arcSpan ?? preset.arcSpan) * mirrorDir;
-      u.uInnerRadius.value = resolvedInner * scale * radiusScale;
-      u.uOuterRadius.value = resolvedOuter * scale * radiusScale;
+      const effOuter = resolvedOuter * scale * radiusScale;
+      const effInner = isTier1
+        ? Math.max(0.24, effOuter - Math.min(0.52, (resolvedWidth ?? 0.48) * scale * radiusScale))
+        : resolvedInner * scale * radiusScale;
+      u.uInnerRadius.value = effInner;
+      u.uOuterRadius.value = effOuter;
       u.uHelixRise.value = (options.helixRise ?? preset.helixRise) * mirrorDir;
       u.uBladeCrown.value = options.bladeCrown ?? preset.bladeCrown;
-      u.uOpacity.value = options.opacity ?? 0.96;
-      u.uHdrBoost.value = options.hdrBoost ?? preset.hdrBoost;
+      u.uOpacity.value = isTier1 ? (options.opacity ?? preset.opacity ?? 0.56) : (options.opacity ?? preset.opacity ?? 0.96);
+      u.uHdrBoost.value = isTier1 ? (options.hdrBoost ?? 0.45) : (options.hdrBoost ?? preset.hdrBoost) * (vfxTier === 3 ? 1.15 : 1.0);
       u.uNoiseScale.value = options.noiseScale ?? 6.5;
       u.uCelSteps.value = options.celSteps ?? 3.0;
       u.uInkColor.value.setHex(palette.inkColor);
-      u.uWakeColor.value.setHex(palette.wakeColor);
-      u.uBodyColor.value.setHex(palette.bodyColor);
-      u.uEdgeColor.value.setHex(palette.edgeColor);
+      u.uWakeColor.value.setHex(isTier1 ? (options.wakeColor ?? 0x94a3b8) : palette.wakeColor);
+      u.uBodyColor.value.setHex(isTier1 ? (options.bodyColor ?? 0xe2e8f0) : palette.bodyColor);
+      u.uEdgeColor.value.setHex(isTier1 ? (options.edgeColor ?? 0xf8fafc) : palette.edgeColor);
+
+      const desiredBlending = isTier1 ? THREE.NormalBlending : THREE.AdditiveBlending;
+      if (slot.mat.blending !== desiredBlending) {
+        slot.mat.blending = desiredBlending;
+        slot.mat.needsUpdate = true;
+      }
 
       if (customPos) {
         slot.mesh.position.copy(customPos);
@@ -3734,7 +3989,7 @@ export class WeaponSlashRibbon3D {
       if (slot.inkMesh) {
         slot.inkMesh.position.copy(slot.mesh.position);
         slot.inkMesh.quaternion.copy(slot.mesh.quaternion);
-        slot.inkMesh.visible = delaySec <= 0;
+        slot.inkMesh.visible = !isTier1 && delaySec <= 0;
       }
       return slot;
     };
@@ -3800,8 +4055,8 @@ export class WeaponSlashRibbon3D {
       }
     }
 
-    // Greatsword double-band cleave: bold trailing crimson-amber inner crescent
-    if (preset.doubleBand || options.doubleBand) {
+    // Greatsword double-band cleave: bold trailing crimson-amber inner crescent (Tier 2+ only)
+    if (!isTier1 && (preset.doubleBand || options.doubleBand)) {
       launchSingleArc(
         primaryTilt + 0.08,
         primaryPitch + 0.04,
@@ -3813,11 +4068,12 @@ export class WeaponSlashRibbon3D {
     }
 
     // Divine Smite: Secondary vertical golden judgement halo slash
-    if (presetKey === 'divine_smite') {
+    if (!isTier1 && presetKey === 'divine_smite') {
       launchSingleArc(Math.PI * 0.46, 0.12, 0.03, 1.08, -1, false);
     }
 
     if (
+      !isTier1 &&
       this.particleEmitter &&
       (presetKey === 'flame' ||
         presetKey === 'divine_smite' ||
@@ -3866,7 +4122,7 @@ export class WeaponSlashRibbon3D {
         s.delay -= dt;
         if (s.delay <= 0) {
           s.mesh.visible = true;
-          if (s.inkMesh) s.inkMesh.visible = true;
+          if (s.inkMesh) s.inkMesh.visible = s.vfxTier >= 2;
         } else {
           continue;
         }
@@ -5863,6 +6119,7 @@ export class PooledSpellVfxDirector3D {
   }
 
   spawnOverlordMagicCircleStack(groundPos, schoolId = 'arcane', radius = 1.35, duration = 0.72, options = {}) {
+    const vfxTier = resolveVfxTier(options, 3);
     const key = String(schoolId || 'arcane').toLowerCase();
     const palettes = {
       arcane: { sigilKind: 0, primary: 0x9333ea, secondary: 0x38bdf8, core: 0xf5d0fe, ink: 0x0c051c, light: 0xa855f7 },
@@ -5876,6 +6133,8 @@ export class PooledSpellVfxDirector3D {
       water: { sigilKind: 8, primary: 0x0284c7, secondary: 0x22d3ee, core: 0xe0f2fe, ink: 0x04182b, light: 0x0ea5e9 },
       nature: { sigilKind: 9, primary: 0x10b981, secondary: 0xfde047, core: 0xecfdf5, ink: 0x061d14, light: 0x34d399 },
       heal: { sigilKind: 9, primary: 0x34d399, secondary: 0xfef08a, core: 0xffffff, ink: 0x081e15, light: 0x4ade80 },
+      silk: { sigilKind: 10, primary: 0xe2e8f0, secondary: 0xffffff, core: 0xf8fafc, ink: 0x1e293b, light: 0xe2e8f0 },
+      venom: { sigilKind: 11, primary: 0x22c55e, secondary: 0xbef264, core: 0xa855f7, ink: 0x140821, light: 0x4ade80 },
     };
     const pal = palettes[key] || palettes.arcane;
     const primaryHex = options.primaryHex ?? pal.primary;
@@ -5884,8 +6143,16 @@ export class PooledSpellVfxDirector3D {
     const inkHex = options.inkHex ?? pal.ink;
     const sigilKind = options.sigilKind ?? pal.sigilKind;
     const cylinderHeight = options.cylinderHeight ?? 1.45;
-    const withCylinder = options.withCylinder !== false;
+    const effectiveRadius = vfxTier === 1 ? Math.min(0.56, radius * 0.48) : vfxTier === 2 ? radius * 0.84 : radius;
+    const withMidSigil = vfxTier >= 2 && options.withMidSigil !== false;
+    const withCylinder = vfxTier === 3 ? options.withCylinder !== false : options.withCylinder === true;
     const withCastLight = options.withLight !== false;
+    const baseOpacity = vfxTier === 1 ? 0.56 : vfxTier === 2 ? 0.86 : 0.96;
+    const castLightPeak = vfxTier === 1
+      ? Math.min(5.2, options.lightIntensity ?? 4.8)
+      : vfxTier === 2
+        ? Math.min(11.5, options.lightIntensity ?? 10.5)
+        : (options.lightIntensity ?? 16);
 
     copyVec3(_v0, groundPos, 0);
     const gx = _v0.x;
@@ -5895,30 +6162,34 @@ export class PooledSpellVfxDirector3D {
     const baseSigil = this._acquireSigilMesh(this.geos.polarDiscXZ, {
       sigilKind,
       tierMode: 0,
-      spinSpeed: 1.05,
+      spinSpeed: vfxTier === 1 ? 0.65 : 1.05,
       primaryHex,
       secondaryHex,
       coreHex,
       inkHex,
-      opacity: 0.96,
-      hdrBoost: 1.32,
+      opacity: baseOpacity,
+      hdrBoost: vfxTier === 1 ? 0.95 : 1.32,
       renderOrder: 3,
     });
     baseSigil.mesh.position.set(gx, gy + 0.04, gz);
 
-    const midSigil = this._acquireSigilMesh(this.geos.polarDiscXZ, {
-      sigilKind,
-      tierMode: 0,
-      spinSpeed: -1.55,
-      primaryHex: secondaryHex,
-      secondaryHex: primaryHex,
-      coreHex,
-      inkHex,
-      opacity: 0.84,
-      hdrBoost: 1.36,
-      renderOrder: 4,
-    });
-    midSigil.mesh.position.set(gx, gy + 0.28, gz);
+    const midSigil = withMidSigil
+      ? this._acquireSigilMesh(this.geos.polarDiscXZ, {
+          sigilKind,
+          tierMode: 0,
+          spinSpeed: -1.55,
+          primaryHex: secondaryHex,
+          secondaryHex: primaryHex,
+          coreHex,
+          inkHex,
+          opacity: vfxTier === 2 ? 0.54 : 0.84,
+          hdrBoost: 1.36,
+          renderOrder: 4,
+        })
+      : null;
+    if (midSigil) {
+      midSigil.mesh.position.set(gx, gy + 0.28, gz);
+    }
 
     const runeWall = withCylinder
       ? this._acquireSigilMesh(this.geos.runeCylinderY, {
@@ -5939,7 +6210,7 @@ export class PooledSpellVfxDirector3D {
     }
 
     const castLight = withCastLight
-      ? this._acquireLight(options.lightHex ?? pal.light, options.lightIntensity ?? 16, 9.6, 2.0)
+      ? this._acquireLight(options.lightHex ?? pal.light, castLightPeak, vfxTier === 1 ? 5.2 : 9.6, 2.0)
       : null;
     if (castLight) {
       castLight.light.position.set(gx, gy + 0.85, gz);
@@ -5956,19 +6227,21 @@ export class PooledSpellVfxDirector3D {
         const pop = t < 0.20 ? easeOutBack(t / 0.20, 1.24) : 1.0;
         const fade = t > 0.72 ? 1.0 - (t - 0.72) / 0.28 : 1.0;
 
-        baseSigil.mesh.scale.setScalar(radius * pop);
+        baseSigil.mesh.scale.setScalar(effectiveRadius * pop);
         baseSigil.uniforms.uTime.value = fx.age;
         baseSigil.uniforms.uProgress.value = t;
-        baseSigil.uniforms.uOpacity.value = 0.96 * fade;
+        baseSigil.uniforms.uOpacity.value = baseOpacity * fade;
 
-        midSigil.mesh.position.y = gy + 0.24 + Math.sin(t * Math.PI) * 0.14;
-        midSigil.mesh.scale.setScalar(radius * 0.72 * pop);
-        midSigil.uniforms.uTime.value = fx.age;
-        midSigil.uniforms.uProgress.value = t;
-        midSigil.uniforms.uOpacity.value = 0.82 * fade;
+        if (midSigil) {
+          midSigil.mesh.position.y = gy + 0.24 + Math.sin(t * Math.PI) * 0.14;
+          midSigil.mesh.scale.setScalar(effectiveRadius * 0.72 * pop);
+          midSigil.uniforms.uTime.value = fx.age;
+          midSigil.uniforms.uProgress.value = t;
+          midSigil.uniforms.uOpacity.value = (vfxTier === 2 ? 0.52 : 0.82) * fade;
+        }
 
         if (runeWall) {
-          const wallR = radius * 0.88 * pop;
+          const wallR = effectiveRadius * 0.88 * pop;
           const wallH = cylinderHeight * (0.45 + 0.55 * easeOutCubic(Math.min(1, t * 2.4)));
           runeWall.mesh.position.y = gy + wallH * 0.5 + 0.03;
           runeWall.mesh.scale.set(wallR, wallH, wallR);
@@ -5978,23 +6251,24 @@ export class PooledSpellVfxDirector3D {
         }
 
         if (castLight) {
-          castLight.light.intensity = (options.lightIntensity ?? 16) * Math.sin(Math.min(1, t * 1.15) * Math.PI) * fade;
+          castLight.light.intensity = castLightPeak * Math.sin(Math.min(1, t * 1.15) * Math.PI) * fade;
         }
 
         // Inward-spiraling micro-voxel mana motes during cast phase
         fx.moteAcc += dt;
-        if (fx.moteAcc >= 0.022 && t < 0.65) {
+        const moteInterval = vfxTier === 1 ? 0.065 : vfxTier === 2 ? 0.032 : 0.022;
+        if (fx.moteAcc >= moteInterval && t < 0.65) {
           fx.moteAcc = 0;
           const ang = fx.age * 9.0 + Math.random() * Math.PI * 2;
-          const r = radius * (0.65 + Math.random() * 0.45);
+          const r = effectiveRadius * (0.65 + Math.random() * 0.45);
           _v1.set(gx + Math.cos(ang) * r, gy + 0.10 + Math.random() * 0.25, gz + Math.sin(ang) * r);
           _v2.set(-Math.cos(ang) * 1.4 - Math.sin(ang) * 1.2, 2.2 + Math.random() * 1.2, -Math.sin(ang) * 1.4 + Math.cos(ang) * 1.2);
           this.fineParticles.emit(_v1, _v2, motePalette[Math.floor(Math.random() * motePalette.length)], {
-            scale: 1.05,
+            scale: vfxTier === 1 ? 0.78 : 1.05,
             gravity: 0.4,
             drag: 1.5,
             life: 0.34,
-            hdrBoost: 1.55,
+            hdrBoost: vfxTier === 1 ? 1.12 : 1.55,
           });
         }
       },
@@ -6004,6 +6278,269 @@ export class PooledSpellVfxDirector3D {
         this._releaseSigilMesh(runeWall);
         this._releaseLight(castLight);
       },
+    });
+  }
+
+  /**
+   * Rich zero-allocation micro-voxel particle swarms tailored per element & scaled by vfxTier (1 | 2 | 3).
+   * Reuses fineParticles, shardParticles, and voxelBlocks pools directly.
+   */
+  spawnElementalParticleSwarm(school, centerPos, options = {}) {
+    const vfxTier = resolveVfxTier(options, 2);
+    const tierMul = vfxTier === 1 ? 0.36 : vfxTier === 2 ? 0.78 : 1.18;
+    const densityMul = (options.densityMul ?? 1.0) * tierMul;
+    const center = toVec3Clone(centerPos, 0.92);
+    const floorY = options.floorY ?? Math.max(0.03, center.y - 0.84);
+    const radius = options.radius ?? (vfxTier === 1 ? 0.42 : vfxTier === 2 ? 0.95 : 1.38);
+    const key = String(school || 'fire').toLowerCase().trim();
+
+    const emitRingPos = (out, rMin, rMax, yMin, yMax) => {
+      const a = Math.random() * Math.PI * 2;
+      const r = rMin + Math.random() * (rMax - rMin);
+      out.set(center.x + Math.cos(a) * r, floorY + yMin + Math.random() * (yMax - yMin), center.z + Math.sin(a) * r);
+      return a;
+    };
+
+    if (key === 'fire' || key === 'flame' || key === 'ember') {
+      const emberCount = Math.max(8, Math.round(34 * densityMul));
+      const ashCount = Math.max(6, Math.round(24 * densityMul));
+      const emberCols = [0xfffce8, 0xfef08a, 0xf97316, 0xea580c];
+      const ashCols = [0x17131a, 0x292228, 0x3e3338];
+      for (let i = 0; i < emberCount; i++) {
+        const ang = emitRingPos(_v1, 0.08, radius, 0.08, 1.35);
+        _v2.set(
+          Math.cos(ang) * (0.5 + Math.random() * 1.4) - Math.sin(ang) * 0.9,
+          1.6 + Math.random() * 2.6,
+          Math.sin(ang) * (0.5 + Math.random() * 1.4) + Math.cos(ang) * 0.9
+        );
+        this.fineParticles.emit(_v1, _v2, emberCols[i % emberCols.length], {
+          scale: vfxTier === 1 ? 0.85 : 1.22,
+          gravity: 1.45,
+          drag: 1.1,
+          life: 0.56 + Math.random() * 0.34,
+          hdrBoost: vfxTier === 1 ? 1.28 : 1.70,
+          endColorHex: 0xdc2626,
+        });
+      }
+      for (let i = 0; i < ashCount; i++) {
+        const ang = emitRingPos(_v1, 0.14, radius * 1.15, 0.16, 1.55);
+        _v2.set(
+          Math.cos(ang) * (0.4 + Math.random() * 1.0) + Math.sin(ang) * 0.7,
+          1.1 + Math.random() * 1.9,
+          Math.sin(ang) * (0.4 + Math.random() * 1.0) - Math.cos(ang) * 0.7
+        );
+        this.voxelBlocks.emit(_v1, _v2, ashCols[i % ashCols.length], {
+          scale: vfxTier === 1 ? 0.24 : 0.36,
+          gravity: 0.72,
+          drag: 1.35,
+          life: 0.72 + Math.random() * 0.38,
+          hdrBoost: 0.86,
+        });
+      }
+      return;
+    }
+
+    if (key === 'frost' || key === 'ice' || key === 'snow') {
+      const flakeCount = Math.max(10, Math.round(30 * densityMul));
+      const shardCount = Math.max(6, Math.round(18 * densityMul));
+      const snowCols = [0xffffff, 0xe0f2fe, 0xbae6fd, 0x38bdf8];
+      for (let i = 0; i < flakeCount; i++) {
+        const ang = emitRingPos(_v1, 0.10, radius * 1.2, 0.25, 2.05);
+        _v2.set(Math.cos(ang) * 0.9, 0.35 + Math.random() * 0.85, Math.sin(ang) * 0.9);
+        this.fineParticles.emit(_v1, _v2, snowCols[i % snowCols.length], {
+          scale: 1.14,
+          gravity: -1.15,
+          drag: 1.85,
+          life: 0.75 + Math.random() * 0.35,
+          hdrBoost: 1.48,
+          floorY,
+        });
+      }
+      for (let i = 0; i < shardCount; i++) {
+        const ang = emitRingPos(_v1, 0.12, radius * 1.15, 0.30, 1.85);
+        _v2.set(-Math.sin(ang) * 1.1, 0.45 + Math.random() * 0.95, Math.cos(ang) * 1.1);
+        this.shardParticles.emit(_v1, _v2, snowCols[i % snowCols.length], {
+          scale: 0.78,
+          gravity: -1.35,
+          drag: 1.65,
+          life: 0.78 + Math.random() * 0.30,
+          hdrBoost: 1.38,
+          floorY,
+        });
+      }
+      return;
+    }
+
+    if (key === 'lightning' || key === 'parry' || key === 'spark') {
+      const isParry = key === 'parry';
+      const cols = isParry
+        ? [0xfffbeb, 0xfef08a, 0xfbbf24, 0xf59e0b]
+        : [0xffffff, 0xe0f2fe, 0x22d3ee, 0xa78bfa];
+      const count = Math.max(10, Math.round(36 * densityMul));
+      this.fineParticles.emitBurst(center, count, cols, {
+        speedMin: 3.4,
+        speedMax: 9.4,
+        upwardBias: 2.6,
+        gravity: -14.8,
+        scale: 1.18,
+        life: 0.52,
+        hdrBoost: 1.65,
+        floorY: floorY + 0.03,
+        bounce: 0.68,
+      });
+      this.voxelBlocks.emitBurst(center, Math.max(6, Math.round(16 * densityMul)), cols, {
+        speedMin: 2.8,
+        speedMax: 7.6,
+        upwardBias: 2.4,
+        gravity: -15.2,
+        scale: 0.28,
+        life: 0.48,
+        hdrBoost: 1.55,
+        floorY: floorY + 0.03,
+        bounce: 0.64,
+      });
+      return;
+    }
+
+    if (key === 'water' || key === 'hydro') {
+      const cols = [0xffffff, 0xe0f2fe, 0x7dd3fc, 0x22d3ee, 0x0ea5e9];
+      this.voxelBlocks.emitBurst(center, Math.max(8, Math.round(24 * densityMul)), cols, {
+        speedMin: 2.2,
+        speedMax: 6.4,
+        upwardBias: 4.0,
+        gravity: -12.6,
+        scale: 0.32,
+        life: 0.58,
+        hdrBoost: 1.34,
+        floorY: floorY + 0.03,
+        bounce: 0.36,
+      });
+      this.fineParticles.emitBurst(center, Math.max(12, Math.round(42 * densityMul)), cols, {
+        speedMin: 1.8,
+        speedMax: 5.8,
+        upwardBias: 3.4,
+        gravity: -9.8,
+        scale: 1.18,
+        life: 0.62,
+        hdrBoost: 1.42,
+        floorY: floorY + 0.03,
+      });
+      return;
+    }
+
+    if (key === 'holy' || key === 'heal' || key === 'nature') {
+      const moteCount = Math.max(10, Math.round(34 * densityMul));
+      const petalCount = Math.max(6, Math.round(18 * densityMul));
+      const moteCols = key === 'holy'
+        ? [0xfffbeb, 0xfef08a, 0xfbbf24, 0xf59e0b]
+        : [0xecfdf5, 0xfef08a, 0x6ee7b7, 0x34d399];
+      const petalCols = key === 'holy'
+        ? [0xfffbeb, 0xfde047, 0xf59e0b]
+        : [0xfef08a, 0x6ee7b7, 0x34d399, 0xfda4af];
+      for (let i = 0; i < moteCount; i++) {
+        const ang = emitRingPos(_v1, 0.12, radius * 1.15, 0.10, 1.85);
+        _v2.set(-Math.sin(ang) * 0.9, 1.5 + Math.random() * 1.8, Math.cos(ang) * 0.9);
+        this.fineParticles.emit(_v1, _v2, moteCols[i % moteCols.length], {
+          scale: 1.24,
+          gravity: 1.15,
+          drag: 1.25,
+          life: 0.64 + Math.random() * 0.30,
+          hdrBoost: 1.58,
+        });
+      }
+      for (let i = 0; i < petalCount; i++) {
+        const ang = emitRingPos(_v1, 0.18, radius * 1.1, 0.15, 1.65);
+        _v2.set(Math.cos(ang) * 0.6 - Math.sin(ang) * 0.9, 1.1 + Math.random() * 1.4, Math.sin(ang) * 0.6 + Math.cos(ang) * 0.9);
+        this.voxelBlocks.emit(_v1, _v2, petalCols[i % petalCols.length], {
+          scale: 0.30,
+          gravity: 0.55,
+          drag: 1.45,
+          life: 0.68 + Math.random() * 0.32,
+          hdrBoost: 1.38,
+        });
+      }
+      return;
+    }
+
+    if (key === 'venom' || key === 'poison') {
+      const acidCols = [0xbef264, 0x4ade80, 0x22c55e, 0xa855f7];
+      const fumeCount = Math.max(10, Math.round(32 * densityMul));
+      for (let i = 0; i < fumeCount; i++) {
+        const ang = emitRingPos(_v1, 0.10, radius * 1.1, 0.08, 1.35);
+        _v2.set(Math.cos(ang) * 0.85, 1.2 + Math.random() * 1.9, Math.sin(ang) * 0.85);
+        this.fineParticles.emit(_v1, _v2, acidCols[i % acidCols.length], {
+          scale: 1.22,
+          gravity: 0.85,
+          drag: 1.3,
+          life: 0.58 + Math.random() * 0.28,
+          hdrBoost: 1.48,
+        });
+      }
+      this.voxelBlocks.emitBurst(center, Math.max(8, Math.round(20 * densityMul)), acidCols, {
+        speedMin: 1.6,
+        speedMax: 4.8,
+        upwardBias: 2.8,
+        gravity: -10.5,
+        scale: 0.34,
+        life: 0.56,
+        hdrBoost: 1.38,
+        floorY: floorY + 0.03,
+        bounce: 0.30,
+      });
+      return;
+    }
+
+    if (key === 'silk' || key === 'web') {
+      const silkCols = [0xffffff, 0xf1f5f9, 0xe2e8f0, 0xcbd5e1];
+      const count = Math.max(10, Math.round(28 * densityMul));
+      for (let i = 0; i < count; i++) {
+        const ang = emitRingPos(_v1, 0.14, radius * 1.2, 0.12, 1.75);
+        _v2.set(-Math.sin(ang) * 0.75, 0.45 + Math.random() * 0.9, Math.cos(ang) * 0.75);
+        this.fineParticles.emit(_v1, _v2, silkCols[i % silkCols.length], {
+          scale: 1.05,
+          gravity: -0.45,
+          drag: 1.9,
+          life: 0.72 + Math.random() * 0.30,
+          hdrBoost: 1.28,
+        });
+      }
+      this.shardParticles.emitBurst(center, Math.max(6, Math.round(14 * densityMul)), silkCols, {
+        speedMin: 1.2,
+        speedMax: 3.6,
+        upwardBias: 1.4,
+        gravity: -2.6,
+        scale: 0.62,
+        life: 0.62,
+        hdrBoost: 1.18,
+        floorY: floorY + 0.03,
+      });
+      return;
+    }
+
+    // Default / 'martial' (Tier 1 grounded steel sparks + warm earth/stone dust chips)
+    const sparkN = vfxTier === 1 ? 8 : Math.max(10, Math.round(18 * densityMul));
+    const chipN = vfxTier === 1 ? 6 : Math.max(6, Math.round(12 * densityMul));
+    this.fineParticles.emitBurst(center, sparkN, [0xffffff, 0xe2e8f0, 0xfde68a], {
+      speedMin: 2.2,
+      speedMax: 5.8,
+      upwardBias: 1.5,
+      gravity: -13.5,
+      scale: vfxTier === 1 ? 0.76 : 1.02,
+      life: 0.30,
+      hdrBoost: vfxTier === 1 ? 1.18 : 1.48,
+      floorY: floorY + 0.03,
+      bounce: 0.42,
+    });
+    this.voxelBlocks.emitBurst(center, chipN, [0x78716c, 0xa8a29e, 0xd6c3ad], {
+      speedMin: 1.4,
+      speedMax: 3.8,
+      upwardBias: 1.4,
+      gravity: -14.5,
+      scale: vfxTier === 1 ? 0.24 : 0.32,
+      life: 0.38,
+      hdrBoost: 0.92,
+      floorY: floorY + 0.03,
+      bounce: 0.32,
     });
   }
 
@@ -6174,6 +6711,45 @@ export class PooledSpellVfxDirector3D {
       } else {
         this._spawnCrimsonSerratedWeaponArtVfx(origin, target, fireImpactOnce, norm, options);
       }
+      return promise;
+    }
+
+    if (norm === 'fire_cantrip' || norm === 'frost_cantrip' || norm === 'arcane_cantrip') {
+      const cantripSchool = norm.startsWith('frost') ? 'frost' : norm.startsWith('arcane') ? 'arcane' : 'fire';
+      this._spawnTier1Cantrip(cantripSchool, origin, target, fireImpactOnce, { ...options, vfxTier: 1 });
+      return promise;
+    }
+
+    if (norm === 'venom_sting' || norm === 'venom_spit' || norm === 'poison_cloud') {
+      this._spawnVenomFamily(norm, origin, target, fireImpactOnce, options);
+      return promise;
+    }
+
+    if (norm === 'spider_silk_shot' || norm === 'web_snare') {
+      this._spawnSpiderSilkFamily(norm, origin, target, fireImpactOnce, options);
+      return promise;
+    }
+
+    const reqTier = resolveVfxTier(options, 0);
+    if (
+      reqTier === 1 &&
+      !norm.includes('arrow') &&
+      !norm.includes('bow') &&
+      !norm.includes('martial') &&
+      !norm.includes('polearm') &&
+      !norm.includes('parry') &&
+      !norm.includes('hammer')
+    ) {
+      const cantripSchool = norm.includes('frost') || norm.includes('ice')
+        ? 'frost'
+        : norm.includes('arcane') || norm.includes('missile')
+          ? 'arcane'
+          : norm.includes('light') || norm.includes('storm')
+            ? 'lightning'
+            : norm.includes('water') || norm.includes('hydro')
+              ? 'water'
+              : 'fire';
+      this._spawnTier1Cantrip(cantripSchool, origin, target, fireImpactOnce, { ...options, vfxTier: 1 });
       return promise;
     }
 
@@ -6362,13 +6938,15 @@ export class PooledSpellVfxDirector3D {
    * Anisotropic 4-point cross-star hitspark + chamfered debris burst (zero flat glow circles).
    */
   spawnHitspark(pos, options = {}) {
+    const vfxTier = resolveVfxTier(options, 2);
+    const isTier1 = vfxTier === 1;
     const center = toVec3Clone(pos, 0.95);
-    const primaryHex = options.primaryHex ?? 0xffffff;
-    const secondaryHex = options.secondaryHex ?? 0xfbbf24;
-    const scale = options.scale ?? 1.0;
-    const duration = options.duration ?? 0.24;
-    const starA = this._acquireMesh(this.geos.crossStar4, primaryHex, 1.38, 0.94, true);
-    const starB = this._acquireMesh(this.geos.crossStar4, secondaryHex, 1.16, 0.86, true);
+    const primaryHex = isTier1 ? (options.primaryHex ?? 0xf8fafc) : (options.primaryHex ?? 0xffffff);
+    const secondaryHex = isTier1 ? (options.secondaryHex ?? 0xcbd5e1) : (options.secondaryHex ?? 0xfbbf24);
+    const scale = (options.scale ?? 1.0) * (isTier1 ? 0.55 : 1.0);
+    const duration = isTier1 ? (options.duration ?? 0.16) : (options.duration ?? 0.24);
+    const starA = this._acquireMesh(this.geos.crossStar4, primaryHex, isTier1 ? 1.08 : 1.38, isTier1 ? 0.72 : 0.94, true);
+    const starB = this._acquireMesh(this.geos.crossStar4, secondaryHex, isTier1 ? 0.95 : 1.16, isTier1 ? 0.58 : 0.86, true);
     const yaw = options.yaw ?? 0;
     starA.mesh.position.copy(center);
     starB.mesh.position.copy(center);
@@ -6377,19 +6955,23 @@ export class PooledSpellVfxDirector3D {
     starA.mesh.scale.setScalar(0.14 * scale);
     starB.mesh.scale.setScalar(0.11 * scale);
 
-    this.shardParticles.emitBurst(center, options.debrisCount ?? 14, [primaryHex, secondaryHex, 0xfef3c7], {
-      speedMin: 2.8,
-      speedMax: 7.4,
-      upwardBias: 1.8,
-      gravity: -14.0,
-      scale: 0.88 * scale,
-      life: 0.38,
-      hdrBoost: 1.42,
-      floorY: center.y - 0.85,
-    });
+    if (isTier1) {
+      this.spawnElementalParticleSwarm('martial', center, { vfxTier: 1, floorY: center.y - 0.85 });
+    } else {
+      this.shardParticles.emitBurst(center, options.debrisCount ?? 14, [primaryHex, secondaryHex, 0xfef3c7], {
+        speedMin: 2.8,
+        speedMax: 7.4,
+        upwardBias: 1.8,
+        gravity: -14.0,
+        scale: 0.88 * scale,
+        life: 0.38,
+        hdrBoost: 1.42,
+        floorY: center.y - 0.85,
+      });
+    }
 
     let dustPuff = null;
-    if (options.dustKickup) {
+    if (options.dustKickup && !isTier1) {
       dustPuff = this._acquireVolumeMesh(this.geos.volumeCloudGeo, {
         volumeKind: 3,
         shadowHex: 0x3f332a,
@@ -6660,6 +7242,11 @@ export class PooledSpellVfxDirector3D {
       scale: 1.0,
       life: 0.36,
       hdrBoost: 1.20,
+    });
+
+    this.spawnElementalParticleSwarm('parry', center, {
+      vfxTier: resolveVfxTier(options, 2),
+      floorY: 0.04,
     });
 
     this._activeEffects.push({
@@ -6990,6 +7577,10 @@ export class PooledSpellVfxDirector3D {
             vortexRibbonB.mesh.position.set(target.x, floorY + 0.52, target.z);
 
             this.spawnHitspark(target, { primaryHex: 0xf0f9ff, secondaryHex: 0x0ea5e9, scale: 0.64, debrisCount: 10 });
+            this.spawnElementalParticleSwarm('water', target, {
+              vfxTier: resolveVfxTier(options, 2),
+              floorY,
+            });
             this.voxelBlocks.emitBurst(target, 28, waterCols, {
               speedMin: 2.0,
               speedMax: 5.8,
@@ -7230,11 +7821,13 @@ export class PooledSpellVfxDirector3D {
    * Spell Family A: Fireball (3rd-Level Multi-Stage Spectacle) & Firebolt
    * ------------------------------------------------------------------------ */
   _spawnFireballOrFirebolt(origin, target, isFireball, fireImpactOnce, options = {}) {
+    const vfxTier = resolveVfxTier(options, isFireball ? 3 : 2);
     const casterFloor = this._resolveCasterFloor(origin, options);
     const targetFloorY = target.y - 0.85;
 
     // Phase 1: Fire Solar Hexagram Overlord sigil stack + rising ember rune wall at caster feet
     this.spawnOverlordMagicCircleStack(casterFloor, 'fire', isFireball ? 1.32 : 0.92, isFireball ? 0.54 : 0.38, {
+      vfxTier,
       sigilKind: 5,
       cylinderHeight: isFireball ? 1.35 : 0.90,
       lightIntensity: isFireball ? 16 : 10,
@@ -7437,6 +8030,11 @@ export class PooledSpellVfxDirector3D {
             for (const sc of smokeClouds) sc.slot.mesh.visible = true;
 
             this.spawnShockRing({ x: target.x, y: targetFloorY, z: target.z }, isFireball ? 2.85 : 1.65, 0xff6b18, 0.42, false);
+            this.spawnElementalParticleSwarm('fire', target, {
+              vfxTier,
+              floorY: targetFloorY,
+              radius: isFireball ? 1.38 : 0.82,
+            });
 
             this.voxelBlocks.emitBurst(target, isFireball ? 36 : 16, [...whiteGold, ...blazeCols], {
               speedMin: 2.8,
@@ -7525,18 +8123,29 @@ export class PooledSpellVfxDirector3D {
           scorchRing.uniforms.uOpacity.value = 0.96 * (1 - Math.pow(postT, 2.8));
 
           fx.emberAcc += dt;
-          if (fx.emberAcc >= 0.024 && postT > 0.20 && postT < 0.96) {
+          if (fx.emberAcc >= 0.022 && postT > 0.18 && postT < 0.96) {
             fx.emberAcc = 0;
             const eAng = Math.random() * Math.PI * 2;
-            const eRad = 0.18 + Math.random() * (isFireball ? 1.35 : 0.68);
+            const eRad = 0.16 + Math.random() * (isFireball ? 1.35 : 0.68);
             _v1.set(target.x + Math.cos(eAng) * eRad, targetFloorY + 0.08, target.z + Math.sin(eAng) * eRad);
-            _v2.set((Math.random() - 0.5) * 0.7, 1.7 + Math.random() * 1.6, (Math.random() - 0.5) * 0.7);
+            _v2.set((Math.random() - 0.5) * 0.8, 1.7 + Math.random() * 1.8, (Math.random() - 0.5) * 0.8);
             this.fineParticles.emit(_v1, _v2, Math.random() < 0.5 ? 0xf97316 : 0xfde047, {
-              scale: 1.08,
-              gravity: 0.45,
-              life: 0.48,
-              hdrBoost: 1.62,
+              scale: 1.12,
+              gravity: 0.75,
+              life: 0.54,
+              hdrBoost: 1.65,
             });
+            if (isFireball) {
+              const aAng = eAng + 1.9;
+              _v1.set(target.x + Math.cos(aAng) * eRad * 1.1, targetFloorY + 0.24, target.z + Math.sin(aAng) * eRad * 1.1);
+              _v2.set((Math.random() - 0.5) * 0.6, 1.2 + Math.random() * 1.1, (Math.random() - 0.5) * 0.6);
+              this.voxelBlocks.emit(_v1, _v2, Math.random() < 0.5 ? 0x1a151c : 0x332a30, {
+                scale: 0.34,
+                gravity: 0.60,
+                life: 0.64,
+                hdrBoost: 0.86,
+              });
+            }
           }
 
           const peakLight = isFireball ? 44 : 22;
@@ -7657,6 +8266,10 @@ export class PooledSpellVfxDirector3D {
           fx.impacted = true;
           targetCorona.mesh.visible = true;
           this.spawnHitspark(target, { primaryHex: 0xffffff, secondaryHex: 0x22d3ee, scale: 0.72, debrisCount: 16 });
+          this.spawnElementalParticleSwarm('lightning', target, {
+            vfxTier: resolveVfxTier(options, 3),
+            floorY,
+          });
           this.voxelBlocks.emitBurst(target, 18, elecCols, {
             speedMin: 3.0,
             speedMax: 8.2,
@@ -7730,12 +8343,13 @@ export class PooledSpellVfxDirector3D {
     const isRay = subKind === 'ray_of_frost';
     const floorY = target.y - 0.88;
 
+    const vfxTier = resolveVfxTier(options, isRay ? 2 : 3);
     this.spawnOverlordMagicCircleStack(
       this._resolveCasterFloor(origin, options),
       'frost',
       1.18,
       0.58,
-      { sigilKind: 3, cylinderHeight: 1.15, lightIntensity: 14 }
+      { vfxTier, sigilKind: 3, cylinderHeight: 1.15, lightIntensity: 14 }
     );
 
     const targetSnowSeal = this._acquireSigilMesh(this.geos.polarDiscXZ, {
@@ -7957,6 +8571,11 @@ export class PooledSpellVfxDirector3D {
 
         if (!fx.impacted && fx.age >= impactTime) {
           fx.impacted = true;
+          this.spawnElementalParticleSwarm('frost', target, {
+            vfxTier,
+            floorY,
+            radius: isStorm ? 1.48 : 1.08,
+          });
           this.voxelBlocks.emitBurst(target, 16, iceCols, {
             speedMin: 2.2,
             speedMax: 6.2,
@@ -8154,6 +8773,11 @@ export class PooledSpellVfxDirector3D {
         if (!fx.impacted && fx.age >= (isSmite ? 0.09 : 0.14)) {
           fx.impacted = true;
           this.spawnHitspark(center, { primaryHex: 0xfffbeb, secondaryHex: 0xf59e0b, scale: 0.82, debrisCount: 16 });
+          this.spawnElementalParticleSwarm('holy', center, {
+            vfxTier: resolveVfxTier(options, 3),
+            floorY,
+            radius: isGuardians ? 1.65 : 1.25,
+          });
           this.spawnGroundResidueDecal(
             'radiant_holy',
             { x: center.x, y: floorY, z: center.z },
@@ -8958,6 +9582,11 @@ export class PooledSpellVfxDirector3D {
 
         if (!fx.impacted && fx.age >= 0.14) {
           fx.impacted = true;
+          this.spawnElementalParticleSwarm('heal', target, {
+            vfxTier: resolveVfxTier(options, 2),
+            floorY,
+            radius: Math.min(1.5, baseRadius),
+          });
           this.spawnGroundResidueDecal(
             'nature_sylvan',
             { x: target.x, y: floorY, z: target.z },
@@ -9286,8 +9915,530 @@ export class PooledSpellVfxDirector3D {
     });
   }
 
+  /* --------------------------------------------------------------------------
+   * Tier 1 Grounded Apprentice Cantrip (Grimgar x BotW restraint: NO Overlord dome!)
+   * (fire_cantrip / frost_cantrip / arcane_cantrip / any spell with vfxTier: 1)
+   * ------------------------------------------------------------------------ */
+  _spawnTier1Cantrip(school, origin, target, fireImpactOnce, options = {}) {
+    const casterFloor = this._resolveCasterFloor(origin, options);
+    const targetFloorY = target.y - 0.85;
+    const isFrost = school === 'frost';
+    const isArcane = school === 'arcane';
+    const isLightning = school === 'lightning';
+    const isWater = school === 'water';
+
+    const pal = isFrost
+      ? { primary: 0x38bdf8, mid: 0x7dd3fc, core: 0xf0f9ff, shadow: 0x0b3d70, light: 0x38bdf8, sigil: 3, swarm: 'frost' }
+      : isArcane
+        ? { primary: 0xa855f7, mid: 0xc084fc, core: 0xf5d0fe, shadow: 0x3b0764, light: 0xa855f7, sigil: 0, swarm: 'holy' }
+        : isLightning
+          ? { primary: 0x22d3ee, mid: 0x7dd3fc, core: 0xffffff, shadow: 0x0c4a6e, light: 0x38bdf8, sigil: 7, swarm: 'lightning' }
+          : isWater
+            ? { primary: 0x0ea5e9, mid: 0x38bdf8, core: 0xf0f9ff, shadow: 0x063a6e, light: 0x0ea5e9, sigil: 8, swarm: 'water' }
+            : { primary: 0xea580c, mid: 0xf97316, core: 0xfff7cc, shadow: 0x7f1d1d, light: 0xff6b18, sigil: 5, swarm: 'fire' };
+
+    // Compact thin single floor seal at caster feet (NO mid tier, NO vertical rune cylinder)
+    this.spawnOverlordMagicCircleStack(casterFloor, school, 0.96, 0.34, {
+      vfxTier: 1,
+      sigilKind: pal.sigil,
+      withMidSigil: false,
+      withCylinder: false,
+      lightIntensity: 4.5,
+    });
+
+    // Subtle palm cast glint
+    this.fineParticles.emitBurst(origin, 8, [pal.core, pal.mid, pal.primary], {
+      speedMin: 0.6,
+      speedMax: 2.0,
+      upwardBias: 0.8,
+      gravity: -2.0,
+      scale: 0.72,
+      life: 0.22,
+      hdrBoost: 1.18,
+    });
+
+    const dist = Math.max(0.4, origin.distanceTo(target));
+    const flightTime = THREE.MathUtils.clamp(dist / 13.5, 0.16, 0.32);
+    const postTime = 0.36;
+    const proj = this._acquireVolumeMesh(
+      isFrost || isArcane ? this.geos.crystalSpireGeo : this.geos.volumeCloudGeo,
+      {
+        volumeKind: isFrost || isArcane ? 5 : 0,
+        shadowHex: pal.shadow,
+        midHex: pal.primary,
+        rimHex: pal.mid,
+        internalGlowHex: pal.core,
+        internalGlowStrength: 1.05,
+        opacity: 0.95,
+        displaceAmp: 0.02,
+        renderOrder: 6,
+      }
+    );
+    proj.mesh.position.copy(origin);
+    proj.mesh.scale.setScalar(isFrost || isArcane ? 0.24 : 0.17);
+
+    // Slender ember/cantrip wake tail behind the dart (NormalBlending, zero blinding white rings)
+    const dartTail = this._acquireBeamMesh(this.geos.beamCrossRibbonGeo, {
+      variant: 3,
+      coreHex: pal.core,
+      midHex: pal.mid,
+      outerHex: pal.shadow,
+      opacity: 0.72,
+      hdrBoost: 1.12,
+      additive: false,
+      renderOrder: 5,
+    });
+    dartTail.mesh.position.copy(origin);
+    dartTail.mesh.lookAt(target);
+    dartTail.mesh.scale.set(0.11, 0.11, 0.1);
+
+    const lightSlot = this._acquireLight(pal.light, 5.2, 5.8, 2.0);
+    lightSlot.light.position.copy(origin);
+    const prevPos = origin.clone();
+    const tangent = _v4.subVectors(target, origin).normalize();
+
+    this._activeEffects.push({
+      age: 0,
+      duration: flightTime + postTime,
+      trailAcc: 0,
+      impacted: false,
+      update: (dt, fx) => {
+        if (fx.age < flightTime) {
+          const t = THREE.MathUtils.clamp(fx.age / flightTime, 0, 1);
+          _v0.lerpVectors(origin, target, t);
+          _v0.y += Math.sin(t * Math.PI) * 0.10;
+          if (_v0.distanceToSquared(prevPos) > 1e-6) {
+            tangent.subVectors(_v0, prevPos).normalize();
+          }
+          if (isFrost || isArcane) {
+            _q0.setFromUnitVectors(_up, tangent);
+            proj.mesh.quaternion.copy(_q0);
+          } else {
+            proj.mesh.rotation.y += dt * 6.0;
+          }
+          proj.mesh.position.copy(_v0);
+          proj.uniforms.uTime.value = fx.age;
+          proj.uniforms.uProgress.value = t * 0.25;
+
+          const tailLen = Math.max(0.24, Math.min(origin.distanceTo(_v0), 1.35));
+          const tailStart = _v1.copy(_v0).addScaledVector(tangent, -tailLen);
+          dartTail.mesh.position.copy(tailStart);
+          dartTail.mesh.lookAt(_v0);
+          dartTail.mesh.scale.set(0.11, 0.11, tailLen);
+          dartTail.uniforms.uTime.value = fx.age;
+          dartTail.uniforms.uProgress.value = t * 0.35;
+          dartTail.uniforms.uOpacity.value = 0.72;
+
+          lightSlot.light.position.copy(_v0);
+          lightSlot.light.intensity = 5.2;
+
+          fx.trailAcc += dt;
+          if (fx.trailAcc >= 0.022) {
+            fx.trailAcc = 0;
+            _v1.subVectors(prevPos, _v0).normalize().multiplyScalar(1.1);
+            this.fineParticles.emit(_v0, _v1, pal.mid, {
+              scale: 0.80,
+              gravity: 0.4,
+              life: 0.22,
+              hdrBoost: 1.32,
+            });
+          }
+          prevPos.copy(_v0);
+        } else {
+          const postT = THREE.MathUtils.clamp((fx.age - flightTime) / postTime, 0, 1);
+          if (!fx.impacted) {
+            fx.impacted = true;
+            proj.mesh.visible = false;
+            this.spawnHitspark(target, {
+              vfxTier: 1,
+              primaryHex: pal.core,
+              secondaryHex: pal.primary,
+              scale: 0.65,
+            });
+            this.spawnElementalParticleSwarm(pal.swarm, target, {
+              vfxTier: 1,
+              densityMul: 1.15,
+              floorY: targetFloorY,
+              radius: 0.52,
+            });
+            fireImpactOnce();
+          }
+          const tailFade = Math.max(0, 1 - postT * 3.2);
+          dartTail.mesh.visible = tailFade > 0.02;
+          dartTail.uniforms.uTime.value = fx.age;
+          dartTail.uniforms.uProgress.value = 0.35 + postT * 0.65;
+          dartTail.uniforms.uOpacity.value = 0.68 * tailFade;
+
+          lightSlot.light.position.copy(target);
+          lightSlot.light.intensity = 5.4 * (1 - postT) * (1 - postT);
+        }
+      },
+      cleanup: () => {
+        fireImpactOnce();
+        this._releaseVolumeMesh(proj);
+        this._releaseBeamMesh(dartTail);
+        this._releaseLight(lightSlot);
+      },
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+   * Creature Biological Skill Family 1: Venom Sting, Spit & Bubbling Poison Cloud
+   * (venom_sting / venom_spit / poison_cloud)
+   * ------------------------------------------------------------------------ */
+  _spawnVenomFamily(subKind, origin, target, fireImpactOnce, options = {}) {
+    const isSting = subKind === 'venom_sting';
+    const isCloud = subKind === 'poison_cloud' || Boolean(options.comboCloud);
+    const vfxTier = resolveVfxTier(options, 2);
+    const floorY = target.y - 0.85;
+    const dist = Math.max(0.4, origin.distanceTo(target));
+    const flight = isSting ? 0.08 : THREE.MathUtils.clamp(dist / 13.0, 0.12, 0.24);
+    const postTime = isCloud ? 0.84 : 0.62;
+
+    const stingStream = isSting || Boolean(options.comboSting)
+      ? this._acquireBeamMesh(this.geos.beamCrossRibbonGeo, {
+          variant: 5,
+          coreHex: 0xd9f99d,
+          midHex: 0x22c55e,
+          outerHex: 0x3b0764,
+          opacity: 0.94,
+          hdrBoost: 1.38,
+          renderOrder: 6,
+        })
+      : null;
+    if (stingStream) {
+      stingStream.mesh.position.copy(origin);
+      stingStream.mesh.lookAt(target);
+      stingStream.mesh.scale.set(0.56, 0.56, dist);
+    }
+
+    const venomGlob = this._acquireVolumeMesh(this.geos.volumeCloudGeo, {
+      volumeKind: 8,
+      shadowHex: 0x180a24,
+      midHex: 0x22c55e,
+      rimHex: 0xbef264,
+      internalGlowHex: 0xa855f7,
+      internalGlowStrength: 0.95,
+      opacity: 0.94,
+      displaceAmp: 0.06,
+      renderOrder: 6,
+    });
+    venomGlob.mesh.position.copy(origin);
+    venomGlob.mesh.scale.setScalar(0.24);
+
+    const acidPuddle = this._acquireSigilMesh(this.geos.polarDiscXZ, {
+      sigilKind: 11,
+      tierMode: 0,
+      spinSpeed: 0.32,
+      primaryHex: 0x22c55e,
+      secondaryHex: 0xbef264,
+      coreHex: 0x9333ea,
+      inkHex: 0x160724,
+      opacity: 0.94,
+      hdrBoost: 1.32,
+      renderOrder: 3,
+    });
+    acidPuddle.mesh.position.set(target.x, floorY + 0.04, target.z);
+    acidPuddle.mesh.visible = false;
+
+    const cloudCount = isCloud ? 6 : 2;
+    const poisonClouds = [];
+    for (let i = 0; i < cloudCount; i++) {
+      const ang = (i / cloudCount) * Math.PI * 2 + (i % 2) * 0.35;
+      const isTop = i < 2;
+      const cloud = this._acquireVolumeMesh(this.geos.volumeCloudGeo, {
+        volumeKind: 8,
+        shadowHex: i % 2 === 0 ? 0x180a24 : 0x1f0d30,
+        midHex: i % 2 === 0 ? 0x16a34a : 0x22c55e,
+        rimHex: 0xbef264,
+        internalGlowHex: i % 2 === 0 ? 0x84cc16 : 0xa855f7,
+        internalGlowStrength: 0.92,
+        opacity: 0.88,
+        displaceAmp: 0.05,
+        renderOrder: 5,
+      });
+      cloud.mesh.visible = false;
+      poisonClouds.push({
+        slot: cloud,
+        ang,
+        radialMul: isTop ? 0.30 + i * 0.20 : 0.68 + (i % 3) * 0.22,
+        riseMul: isTop ? 0.95 + i * 0.22 : 0.38 + (i % 3) * 0.18,
+        baseSize: isTop ? 0.44 : 0.34,
+      });
+    }
+
+    const lightSlot = this._acquireLight(0x4ade80, 16, 9.6, 2.0);
+    lightSlot.light.position.copy(origin);
+
+    this._activeEffects.push({
+      age: 0,
+      duration: flight + postTime,
+      impacted: false,
+      fumeAcc: 0,
+      update: (dt, fx) => {
+        if (stingStream) {
+          const st = THREE.MathUtils.clamp(fx.age / 0.36, 0, 1);
+          stingStream.mesh.visible = st < 0.98;
+          stingStream.uniforms.uTime.value = fx.age;
+          stingStream.uniforms.uProgress.value = st;
+          stingStream.uniforms.uOpacity.value = 0.94 * (1 - st * st);
+        }
+
+        if (fx.age < flight) {
+          const t = THREE.MathUtils.clamp(fx.age / flight, 0, 1);
+          _v0.lerpVectors(origin, target, t);
+          _v0.y += Math.sin(t * Math.PI) * 0.34;
+          venomGlob.mesh.position.copy(_v0);
+          venomGlob.mesh.rotation.y += dt * 4.5;
+          venomGlob.uniforms.uTime.value = fx.age;
+          venomGlob.uniforms.uProgress.value = t * 0.25;
+          lightSlot.light.position.copy(_v0);
+        } else {
+          if (!fx.impacted) {
+            fx.impacted = true;
+            venomGlob.mesh.visible = false;
+            acidPuddle.mesh.visible = true;
+            for (const pc of poisonClouds) pc.slot.mesh.visible = true;
+            this.spawnHitspark(target, { primaryHex: 0xd9f99d, secondaryHex: 0x22c55e, scale: 0.68, debrisCount: 12 });
+            this.spawnElementalParticleSwarm('venom', target, {
+              vfxTier,
+              floorY,
+              radius: isCloud ? 1.28 : 0.85,
+            });
+            this.onCameraTrauma?.(0.22);
+            fireImpactOnce();
+          }
+
+          const post = THREE.MathUtils.clamp((fx.age - flight) / postTime, 0, 1);
+          const fade = 1.0 - Math.pow(post, 1.9);
+
+          acidPuddle.mesh.scale.setScalar((isCloud ? 1.62 : 1.18) * (0.72 + 0.30 * easeOutCubic(Math.min(1, post * 2.4))));
+          acidPuddle.uniforms.uTime.value = fx.age;
+          acidPuddle.uniforms.uProgress.value = post * 0.72;
+          acidPuddle.uniforms.uOpacity.value = 0.94 * fade;
+
+          for (let i = 0; i < poisonClouds.length; i++) {
+            const pc = poisonClouds[i];
+            const rad = 0.98 * pc.radialMul * easeOutCubic(Math.min(1, post * 1.6));
+            const rise = 0.96 * pc.riseMul * easeOutCubic(post);
+            pc.slot.mesh.position.set(
+              target.x + Math.cos(pc.ang + post * 0.45) * rad,
+              floorY + 0.26 + rise,
+              target.z + Math.sin(pc.ang + post * 0.45) * rad
+            );
+            pc.slot.mesh.rotation.y = pc.ang + post * 0.8;
+            const sz = pc.baseSize * (0.74 + easeOutCubic(post) * 0.56);
+            pc.slot.mesh.scale.set(sz * 1.12, sz * 0.88, sz * 1.12);
+            pc.slot.uniforms.uTime.value = fx.age + i * 0.32;
+            pc.slot.uniforms.uProgress.value = post * 0.84;
+            pc.slot.uniforms.uOpacity.value = 0.86 * fade;
+          }
+
+          fx.fumeAcc += dt;
+          if (fx.fumeAcc >= 0.030 && post < 0.86) {
+            fx.fumeAcc = 0;
+            const ang = Math.random() * Math.PI * 2;
+            const r = Math.random() * (isCloud ? 1.25 : 0.72);
+            _v1.set(target.x + Math.cos(ang) * r, floorY + 0.12, target.z + Math.sin(ang) * r);
+            _v2.set((Math.random() - 0.5) * 0.5, 1.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5);
+            this.fineParticles.emit(_v1, _v2, Math.random() < 0.65 ? 0xbef264 : 0xa855f7, {
+              scale: 1.08,
+              gravity: 0.7,
+              life: 0.46,
+              hdrBoost: 1.48,
+            });
+          }
+
+          lightSlot.light.position.copy(target);
+          lightSlot.light.intensity = 16 * fade;
+        }
+      },
+      cleanup: () => {
+        fireImpactOnce();
+        this._releaseBeamMesh(stingStream);
+        this._releaseVolumeMesh(venomGlob);
+        this._releaseSigilMesh(acidPuddle);
+        for (const pc of poisonClouds) this._releaseVolumeMesh(pc.slot);
+        this._releaseLight(lightSlot);
+      },
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+   * Creature Biological Skill Family 2: Spider Silk-Shot & Radial Web Snare
+   * (spider_silk_shot / web_snare)
+   * ------------------------------------------------------------------------ */
+  _spawnSpiderSilkFamily(subKind, origin, target, fireImpactOnce, options = {}) {
+    const isSnare = subKind === 'web_snare';
+    const vfxTier = resolveVfxTier(options, 2);
+    const floorY = target.y - 0.85;
+    const dist = Math.max(0.4, origin.distanceTo(target));
+    const flight = isSnare ? 0.10 : THREE.MathUtils.clamp(dist / 14.5, 0.14, 0.26);
+    const postTime = isSnare ? 0.88 : 0.56;
+
+    const silkJet = this._acquireBeamMesh(this.geos.beamCrossRibbonGeo, {
+      variant: 4,
+      coreHex: 0xffffff,
+      midHex: 0xe2e8f0,
+      outerHex: 0x94a3b8,
+      opacity: 0.94,
+      hdrBoost: 1.24,
+      renderOrder: 6,
+    });
+    silkJet.mesh.position.copy(origin);
+    silkJet.mesh.lookAt(target);
+    silkJet.mesh.scale.set(0.44, 0.44, 0.1);
+
+    const silkTip = !isSnare
+      ? this._acquireVolumeMesh(this.geos.volumeCloudGeo, {
+          volumeKind: 9,
+          shadowHex: 0x94a3b8,
+          midHex: 0xe2e8f0,
+          rimHex: 0xffffff,
+          internalGlowHex: 0xf8fafc,
+          internalGlowStrength: 0.65,
+          opacity: 0.92,
+          displaceAmp: 0.02,
+          renderOrder: 6,
+        })
+      : null;
+    if (silkTip) {
+      silkTip.mesh.position.copy(origin);
+      silkTip.mesh.scale.setScalar(0.22);
+    }
+
+    const webDisc = this._acquireSigilMesh(this.geos.polarDiscXZ, {
+      sigilKind: 10,
+      tierMode: 0,
+      spinSpeed: 0.0,
+      primaryHex: 0xf1f5f9,
+      secondaryHex: 0xffffff,
+      coreHex: 0xe2e8f0,
+      inkHex: 0x1e293b,
+      opacity: 0.94,
+      hdrBoost: 1.18,
+      renderOrder: 3,
+    });
+    webDisc.mesh.position.set(target.x, floorY + 0.04, target.z);
+    webDisc.mesh.visible = false;
+
+    const webVoxel3D = isSnare
+      ? this._acquireMesh(this.geos.spiderwebSnareGeo, 0xeef2f6, 1.12, 0.94, false)
+      : null;
+    if (webVoxel3D) {
+      webVoxel3D.mesh.position.set(target.x, floorY + 0.03, target.z);
+      webVoxel3D.mesh.visible = false;
+    }
+
+    // Translucent pearlescent silk binding bands wrapping target lower torso & legs
+    const bindBands = [];
+    const bandCount = isSnare ? 3 : 1;
+    for (let b = 0; b < bandCount; b++) {
+      const band = this._acquireVolumeMesh(this.geos.runeCylinderY, {
+        volumeKind: 9,
+        shadowHex: 0x94a3b8,
+        midHex: 0xe2e8f0,
+        rimHex: 0xffffff,
+        internalGlowHex: 0xf1f5f9,
+        internalGlowStrength: 0.55,
+        opacity: 0.86,
+        renderOrder: 6,
+      });
+      band.mesh.position.set(target.x, floorY + 0.34 + b * 0.34, target.z);
+      band.mesh.rotation.set((b - 1) * 0.22, b * 0.8, (b % 2 === 0 ? 0.16 : -0.18));
+      band.mesh.visible = false;
+      bindBands.push({ slot: band, baseR: 0.56 - b * 0.05, bandH: 0.34 });
+    }
+
+    const lightSlot = this._acquireLight(0xe2e8f0, 10, 7.6, 2.0);
+    lightSlot.light.position.copy(origin);
+
+    this._activeEffects.push({
+      age: 0,
+      duration: flight + postTime,
+      impacted: false,
+      update: (dt, fx) => {
+        if (fx.age < flight) {
+          const t = THREE.MathUtils.clamp(fx.age / flight, 0, 1);
+          const curLen = Math.max(0.2, dist * easeOutCubic(t));
+          silkJet.mesh.position.copy(origin);
+          silkJet.mesh.lookAt(target);
+          silkJet.mesh.scale.set(0.44, 0.44, curLen);
+          silkJet.uniforms.uTime.value = fx.age;
+          silkJet.uniforms.uProgress.value = t * 0.25;
+          if (silkTip) {
+            _v0.lerpVectors(origin, target, easeOutCubic(t));
+            silkTip.mesh.position.copy(_v0);
+            silkTip.mesh.rotation.y += dt * 4.0;
+            silkTip.uniforms.uTime.value = fx.age;
+          }
+          lightSlot.light.position.lerpVectors(origin, target, t);
+        } else {
+          if (!fx.impacted) {
+            fx.impacted = true;
+            if (silkTip) silkTip.mesh.visible = false;
+            webDisc.mesh.visible = true;
+            if (webVoxel3D) webVoxel3D.mesh.visible = true;
+            for (const bb of bindBands) bb.slot.mesh.visible = true;
+            this.spawnElementalParticleSwarm('silk', target, {
+              vfxTier,
+              floorY,
+              radius: isSnare ? 1.45 : 0.90,
+            });
+            fireImpactOnce();
+          }
+
+          const post = THREE.MathUtils.clamp((fx.age - flight) / postTime, 0, 1);
+          const fade = 1.0 - Math.pow(post, 2.1);
+
+          const jetFade = Math.max(0, 1.0 - post * (isSnare ? 2.4 : 1.5));
+          silkJet.mesh.visible = jetFade > 0.02;
+          silkJet.mesh.scale.set(0.42 * (1 - post * 0.35), 0.42 * (1 - post * 0.35), dist);
+          silkJet.uniforms.uTime.value = fx.age;
+          silkJet.uniforms.uProgress.value = post;
+          silkJet.uniforms.uOpacity.value = 0.90 * jetFade;
+
+          const webPop = easeOutBack(Math.min(1, post * 3.0), 1.18);
+          const webRadius = isSnare ? 1.68 : 1.04;
+          webDisc.mesh.scale.setScalar(webRadius * webPop);
+          webDisc.uniforms.uTime.value = fx.age;
+          webDisc.uniforms.uProgress.value = post * 0.65;
+          webDisc.uniforms.uOpacity.value = 0.94 * fade;
+
+          if (webVoxel3D) {
+            webVoxel3D.mesh.scale.set(webRadius * webPop, 1.0, webRadius * webPop);
+            webVoxel3D.mat.opacity = 0.94 * fade;
+          }
+
+          for (let b = 0; b < bindBands.length; b++) {
+            const bb = bindBands[b];
+            const bPop = easeOutCubic(Math.min(1, post * 3.2));
+            bb.slot.mesh.scale.set(bb.baseR * bPop, bb.bandH, bb.baseR * bPop);
+            bb.slot.uniforms.uTime.value = fx.age;
+            bb.slot.uniforms.uProgress.value = post * 0.72;
+            bb.slot.uniforms.uOpacity.value = 0.86 * fade;
+          }
+
+          lightSlot.light.position.copy(target);
+          lightSlot.light.intensity = 10 * fade;
+        }
+      },
+      cleanup: () => {
+        fireImpactOnce();
+        this._releaseBeamMesh(silkJet);
+        this._releaseVolumeMesh(silkTip);
+        this._releaseSigilMesh(webDisc);
+        this._releaseMesh(webVoxel3D);
+        for (const bb of bindBands) this._releaseVolumeMesh(bb.slot);
+        this._releaseLight(lightSlot);
+      },
+    });
+  }
+
   _spawnMartialSteelFamily(normKind, origin, target, fireImpactOnce, options = {}) {
     const rawVar = String(options.variant || normKind || '').toLowerCase();
+    const vfxTier = resolveVfxTier(options, rawVar.includes('basic') ? 1 : 2);
+    const isTier1 = vfxTier === 1;
     const isRangedArrow =
       rawVar.includes('arrow') ||
       rawVar.includes('bow') ||
@@ -9301,52 +10452,65 @@ export class PooledSpellVfxDirector3D {
       const flightTime = options.flightTime ?? THREE.MathUtils.clamp(dist / 22.0, 0.14, 0.48);
       const arcH = Math.min(0.18, 0.04 + dist * 0.025);
 
-      const launchCollar = this._acquireSigilMesh(this.geos.polarDiscXZ, {
-        sigilKind: 4,
-        tierMode: 0,
-        spinSpeed: 2.6,
-        primaryHex: 0x34d399,
-        secondaryHex: 0xecfdf5,
-        coreHex: 0xffffff,
-        inkHex: 0x05281e,
-        opacity: 0.84,
-        hdrBoost: 1.24,
-        renderOrder: 4,
-      });
-      launchCollar.mesh.position.copy(origin);
-      launchCollar.mesh.lookAt(target);
-      launchCollar.mesh.rotateX(Math.PI * 0.5);
+      const launchCollar = !isTier1
+        ? this._acquireSigilMesh(this.geos.polarDiscXZ, {
+            sigilKind: 4,
+            tierMode: 0,
+            spinSpeed: 2.6,
+            primaryHex: 0x34d399,
+            secondaryHex: 0xecfdf5,
+            coreHex: 0xffffff,
+            inkHex: 0x05281e,
+            opacity: 0.84,
+            hdrBoost: 1.24,
+            renderOrder: 4,
+          })
+        : null;
+      if (launchCollar) {
+        launchCollar.mesh.position.copy(origin);
+        launchCollar.mesh.lookAt(target);
+        launchCollar.mesh.rotateX(Math.PI * 0.5);
+      }
 
-      const arrow = this._acquireMesh(this.geos.martialWoodenVoxelArrow, 0xe7c697, 1.18, 0.98, false);
+      const arrow = this._acquireMesh(
+        this.geos.martialWoodenVoxelArrow,
+        isTier1 ? 0xc28e5c : 0xe7c697,
+        isTier1 ? 1.0 : 1.18,
+        0.98,
+        false
+      );
       arrow.mesh.position.copy(origin);
-      arrow.mesh.scale.setScalar(1.92);
+      arrow.mesh.scale.setScalar(isTier1 ? 1.35 : 1.92);
 
       const fletchWake = this._acquireBeamMesh(this.geos.beamCrossRibbonGeo, {
         variant: 3,
-        coreHex: 0xecfdf5,
-        midHex: 0x34d399,
-        outerHex: 0x065f46,
-        opacity: 0.90,
-        hdrBoost: 1.32,
+        coreHex: isTier1 ? 0xf8fafc : 0xecfdf5,
+        midHex: isTier1 ? 0x94a3b8 : 0x34d399,
+        outerHex: isTier1 ? 0x475569 : 0x065f46,
+        opacity: isTier1 ? 0.34 : 0.90,
+        hdrBoost: isTier1 ? 0.90 : 1.32,
+        additive: false,
         renderOrder: 5,
       });
 
-      const midCollar = this._acquireSigilMesh(this.geos.polarDiscXZ, {
-        sigilKind: 4,
-        tierMode: 0,
-        spinSpeed: -2.2,
-        primaryHex: 0x6ee7b7,
-        secondaryHex: 0xffffff,
-        coreHex: 0xecfdf5,
-        inkHex: 0x05281e,
-        opacity: 0.78,
-        hdrBoost: 1.22,
-        renderOrder: 4,
-      });
-      midCollar.mesh.visible = false;
+      const midCollar = !isTier1
+        ? this._acquireSigilMesh(this.geos.polarDiscXZ, {
+            sigilKind: 4,
+            tierMode: 0,
+            spinSpeed: -2.2,
+            primaryHex: 0x6ee7b7,
+            secondaryHex: 0xffffff,
+            coreHex: 0xecfdf5,
+            inkHex: 0x05281e,
+            opacity: 0.78,
+            hdrBoost: 1.22,
+            renderOrder: 4,
+          })
+        : null;
+      if (midCollar) midCollar.mesh.visible = false;
 
-      const lightSlot = this._acquireLight(0x34d399, 12, 7.6, 2.0);
-      lightSlot.light.position.copy(origin);
+      const lightSlot = !isTier1 ? this._acquireLight(0x34d399, 12, 7.6, 2.0) : null;
+      if (lightSlot) lightSlot.light.position.copy(origin);
       const prev = origin.clone();
       const tangent = _v4.subVectors(target, origin).normalize();
 
@@ -9366,22 +10530,25 @@ export class PooledSpellVfxDirector3D {
           }
           arrow.mesh.position.copy(_v0);
 
-          const lScale = 0.28 + easeOutCubic(Math.min(1, t * 1.2)) * 0.48;
-          launchCollar.mesh.scale.setScalar(lScale);
-          launchCollar.uniforms.uTime.value = fx.age;
-          launchCollar.uniforms.uProgress.value = t;
-          launchCollar.uniforms.uOpacity.value = 0.84 * Math.max(0.22, 1.0 - t * 0.72) * fadeAfter;
+          if (launchCollar) {
+            const lScale = 0.28 + easeOutCubic(Math.min(1, t * 1.2)) * 0.48;
+            launchCollar.mesh.scale.setScalar(lScale);
+            launchCollar.uniforms.uTime.value = fx.age;
+            launchCollar.uniforms.uProgress.value = t;
+            launchCollar.uniforms.uOpacity.value = 0.84 * Math.max(0.22, 1.0 - t * 0.72) * fadeAfter;
+          }
 
-          const wakeLen = Math.max(0.38, Math.min(origin.distanceTo(_v0), 1.95));
+          const wakeLen = Math.max(0.28, Math.min(origin.distanceTo(_v0), isTier1 ? 1.18 : 1.95));
           const wakeStart = _v1.copy(_v0).addScaledVector(tangent, -wakeLen);
+          const wakeW = isTier1 ? 0.068 : 0.36;
           fletchWake.mesh.position.copy(wakeStart);
           fletchWake.mesh.lookAt(_v0);
-          fletchWake.mesh.scale.set(0.36, 0.36, wakeLen);
+          fletchWake.mesh.scale.set(wakeW, wakeW, wakeLen);
           fletchWake.uniforms.uTime.value = fx.age;
           fletchWake.uniforms.uProgress.value = t * 0.45;
-          fletchWake.uniforms.uOpacity.value = 0.90 * fadeAfter;
+          fletchWake.uniforms.uOpacity.value = (isTier1 ? 0.34 : 0.90) * fadeAfter;
 
-          if (t >= 0.32) {
+          if (midCollar && t >= 0.32) {
             const mt = THREE.MathUtils.clamp((t - 0.32) / 0.68, 0, 1);
             midCollar.mesh.visible = true;
             midCollar.mesh.position.lerpVectors(origin, target, 0.44);
@@ -9395,7 +10562,7 @@ export class PooledSpellVfxDirector3D {
             midCollar.uniforms.uOpacity.value = 0.78 * (1 - mt * 0.5) * fadeAfter;
           }
 
-          if (t < 1.0 && Math.random() < 0.72) {
+          if (!isTier1 && t < 1.0 && Math.random() < 0.72) {
             _v3.set(-tangent.x * 1.2, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
             this.fineParticles.emit(_v0, _v3, Math.random() < 0.5 ? 0x34d399 : 0xecfdf5, {
               scale: 0.92,
@@ -9405,33 +10572,50 @@ export class PooledSpellVfxDirector3D {
             });
           }
 
-          lightSlot.light.position.copy(_v0);
-          lightSlot.light.intensity = 12 * fadeAfter;
+          if (lightSlot) {
+            lightSlot.light.position.copy(_v0);
+            lightSlot.light.intensity = 12 * fadeAfter;
+          }
           prev.copy(_v0);
 
           if (!fx.impacted && t >= 1.0) {
             fx.impacted = true;
             arrow.mesh.visible = false;
-            this.shardParticles.emitBurst(target, 14, [0xecfdf5, 0x34d399, 0xa7f3d0], {
-              speedMin: 2.6,
-              speedMax: 6.2,
-              upwardBias: 1.0,
-              gravity: -8.0,
-              scale: 0.76,
-              life: 0.34,
-              hdrBoost: 1.45,
-            });
-            this.voxelBlocks.emitBurst(target, 10, [0xd6a87c, 0xa7f3d0, 0x94a3b8], {
-              speedMin: 1.8,
-              speedMax: 5.0,
-              upwardBias: 1.6,
-              gravity: -12.0,
-              scale: 0.32,
-              life: 0.42,
-              hdrBoost: 1.32,
-              floorY: floorY + 0.03,
-              bounce: 0.45,
-            });
+            if (isTier1) {
+              this.voxelBlocks.emitBurst(target, 8, [0xc2956b, 0x94a3b8, 0x78716c], {
+                speedMin: 1.4,
+                speedMax: 4.0,
+                upwardBias: 1.4,
+                gravity: -13.0,
+                scale: 0.24,
+                life: 0.36,
+                hdrBoost: 0.94,
+                floorY: floorY + 0.03,
+                bounce: 0.38,
+              });
+              this.spawnElementalParticleSwarm('martial', target, { vfxTier: 1, floorY });
+            } else {
+              this.shardParticles.emitBurst(target, 14, [0xecfdf5, 0x34d399, 0xa7f3d0], {
+                speedMin: 2.6,
+                speedMax: 6.2,
+                upwardBias: 1.0,
+                gravity: -8.0,
+                scale: 0.76,
+                life: 0.34,
+                hdrBoost: 1.45,
+              });
+              this.voxelBlocks.emitBurst(target, 10, [0xd6a87c, 0xa7f3d0, 0x94a3b8], {
+                speedMin: 1.8,
+                speedMax: 5.0,
+                upwardBias: 1.6,
+                gravity: -12.0,
+                scale: 0.32,
+                life: 0.42,
+                hdrBoost: 1.32,
+                floorY: floorY + 0.03,
+                bounce: 0.45,
+              });
+            }
             this.spawnGroundResidueDecal(
               'martial_steel',
               { x: target.x, y: floorY, z: target.z },
@@ -12765,6 +13949,7 @@ export class KinematicActionChoreographer3D {
           : 1.0,
       suppressImpactFlash: Boolean(options.suppressImpactFlash),
       suppressDefaultSlash: Boolean(options.suppressDefaultSlash),
+      suppressDefaultArrow: Boolean(options.suppressDefaultArrow),
       slashStyle: options.slashStyle || (norm === 'heavy_cleave' ? 'crit' : 'steel'),
       onImpact: options.onImpact || null,
       appliedOffset: new THREE.Vector3(0, 0, 0),
@@ -13005,19 +14190,21 @@ export class KinematicActionChoreographer3D {
           // Release snap + high-speed 3D feathered arrow ballistic flight
           if (!entry.impactTriggered) {
             entry.impactTriggered = true;
-            _v0.set(
-              root.position.x + fwdX * 0.55,
-              root.position.y + 1.18,
-              root.position.z + fwdZ * 0.55
-            );
-            const dest =
-              entry.targetPos ||
-              new THREE.Vector3(
-                root.position.x + fwdX * 7.5,
-                root.position.y + 0.95,
-                root.position.z + fwdZ * 7.5
+            if (!entry.suppressDefaultArrow) {
+              _v0.set(
+                root.position.x + fwdX * 0.55,
+                root.position.y + 1.18,
+                root.position.z + fwdZ * 0.55
               );
-            this._spawnArrowFlight(_v0, dest, entry.targetGroup, entry.onImpact);
+              const dest =
+                entry.targetPos ||
+                new THREE.Vector3(
+                  root.position.x + fwdX * 7.5,
+                  root.position.y + 0.95,
+                  root.position.z + fwdZ * 7.5
+                );
+              this._spawnArrowFlight(_v0, dest, entry.targetGroup, entry.onImpact);
+            }
           }
 
           const u = easeInOutSine((t - 0.28) / 0.28);
@@ -13362,6 +14549,19 @@ export class KinematicActionChoreographer3D {
         this._activeArrows.pop();
       }
     }
+  }
+
+  clearAll() {
+    for (const entry of this._activeActors.values()) {
+      this._cleanupEntry(entry);
+    }
+    this._activeActors.clear();
+    for (const ar of this._activeArrows) {
+      ar.slot.busy = false;
+      ar.slot.mesh.visible = false;
+    }
+    this._activeArrows.length = 0;
+    this._hitStopRemaining = 0;
   }
 
   dispose() {

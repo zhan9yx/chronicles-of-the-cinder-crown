@@ -102,6 +102,33 @@ export const LAB_PROOF_SHEETS = Object.freeze({
       { presetId: 'arcane', label: 'Arcane P4: Fading Seal & Sparkles', t: 0.74, lighting: 'night' },
     ]),
   }),
+  sheet5: Object.freeze({
+    cols: 3,
+    rows: 3,
+    cells: Object.freeze([
+      { presetId: '1h_sword', label: 'Tier 1: Basic Sword Slash', t: 0.135, lighting: 'dusk', vfxTier: 1 },
+      { presetId: 'bow', label: 'Tier 1: Basic Bow Shot', t: 0.195, lighting: 'dusk', vfxTier: 1 },
+      { presetId: 'fire', label: 'Tier 1: Apprentice Fire Cantrip', t: 0.21, lighting: 'dusk', spellId: 'fire_cantrip', vfxTier: 1 },
+      { presetId: '1h_sword', label: 'Tier 2: Azure Sword Skill', t: 0.14, lighting: 'dusk', vfxTier: 2 },
+      { presetId: '2h_greatsword', label: 'Tier 2: Molten Greatsword Cleave', t: 0.16, lighting: 'dusk', vfxTier: 2 },
+      { presetId: 'frost', label: 'Tier 2: Frost Lance & Snowflakes', t: 0.24, lighting: 'dusk', spellId: 'ray_of_frost', vfxTier: 2 },
+      { presetId: 'arcane', label: 'Tier 3: Overlord Arcane Beam', t: 0.24, lighting: 'night', vfxTier: 3 },
+      { presetId: 'fire', label: 'Tier 3: Teardown Fireball & Ash', t: 0.36, lighting: 'night', vfxTier: 3 },
+      { presetId: 'holy', label: 'Tier 3: Holy Cathedral Judgment', t: 0.24, lighting: 'dusk', vfxTier: 3 },
+    ]),
+  }),
+  sheet6: Object.freeze({
+    cols: 3,
+    rows: 2,
+    cells: Object.freeze([
+      { presetId: 'nature', label: 'Spider Silk-Shot (Strand Jet)', t: 0.18, lighting: 'night', spellId: 'spider_silk_shot', comboBarrier: false, vfxTier: 2 },
+      { presetId: 'nature', label: 'Spider Web Snare (Radial Web)', t: 0.28, lighting: 'night', spellId: 'web_snare', comboBarrier: false, vfxTier: 2 },
+      { presetId: 'shadow', label: 'Venom Sting & Poison Cloud', t: 0.30, lighting: 'night', spellId: 'poison_cloud', comboSting: true, vfxTier: 2 },
+      { presetId: 'fire', label: 'Fire Embers & Dark Ash Swarm', t: 0.46, lighting: 'night', vfxTier: 3, swarmShowcase: 'fire' },
+      { presetId: 'frost', label: 'Frost Snowflakes & Hydro Spray', t: 0.30, lighting: 'dusk', vfxTier: 2, swarmShowcase: 'frost_hydro' },
+      { presetId: 'lightning', label: 'Lightning Sparks & Holy Motes', t: 0.20, lighting: 'night', vfxTier: 3, swarmShowcase: 'lightning_holy' },
+    ]),
+  }),
 });
 
 const LIGHTING_PRESETS = Object.freeze({
@@ -482,6 +509,7 @@ class CombatVfxLabController {
     this.activePreset = preset;
     this.simElapsed = 0;
     this.hitTriggered = false;
+    this.choreographer.clearAll();
     this.slashRibbons.clearAll();
     this.spellDirector.clearAll();
     this._ensureActorsForPreset(preset);
@@ -493,13 +521,16 @@ class CombatVfxLabController {
     const yaw = Math.atan2(target.x - heroPos.x, target.z - heroPos.z);
 
     if (preset.kind === 'melee') {
+      const vfxTier = preset.vfxTier;
       if (preset.id === 'bow') {
         this.choreographer.playAction(this.heroGroup, 'bow_draw_release', {
           targetPos: enemyPos,
           targetGroup: this.enemyGroup,
+          suppressDefaultArrow: true,
         });
         this.spellDirector.spawnSpellVfx('arrow', origin, target, undefined, {
           flightTime: 0.24,
+          vfxTier,
         });
       } else if (preset.id === 'polearm') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -510,7 +541,7 @@ class CombatVfxLabController {
         this.spellDirector.spawnPolearmThrust(
           new THREE.Vector3(heroPos.x + 0.42, 1.04, heroPos.z + 0.04),
           new THREE.Vector3(enemyPos.x - 0.08, 1.04, enemyPos.z + 0.04),
-          { scale: 1.08, duration: 0.44 }
+          { scale: 1.08, duration: 0.44, vfxTier }
         );
       } else if (preset.id === 'sword_shield_parry') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -520,7 +551,7 @@ class CombatVfxLabController {
         });
         this.spellDirector.spawnParryBuckler(
           new THREE.Vector3(heroPos.x + 1.18, 1.06, heroPos.z + 0.10),
-          { faceYaw: 0.62, radius: 0.90, duration: 0.46 }
+          { faceYaw: 0.62, radius: 0.90, duration: 0.46, vfxTier }
         );
       } else if (preset.id === 'dual_blades') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -540,6 +571,7 @@ class CombatVfxLabController {
           roll: 0.663,
           secondaryRoll: Math.PI - 0.663,
           secondaryDelay: 0.015,
+          vfxTier,
         });
       } else if (preset.id === '2h_hammer') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -554,10 +586,11 @@ class CombatVfxLabController {
           pitch: 0.18,
           radius: 1.76,
           width: 1.08,
+          vfxTier,
         });
         this.spellDirector.spawnHammerCrater(
           { x: enemyPos.x - 0.14, y: 0.02, z: enemyPos.z },
-          { radius: 1.46, chunkCount: 18, duration: 0.68 }
+          { radius: 1.46, chunkCount: 18, duration: 0.68, vfxTier }
         );
       } else if (preset.id === '2h_greatsword') {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -573,6 +606,7 @@ class CombatVfxLabController {
           radius: 2.30,
           width: 1.48,
           doubleBand: true,
+          vfxTier,
         });
       } else {
         this.choreographer.playAction(this.heroGroup, preset.action, {
@@ -580,17 +614,24 @@ class CombatVfxLabController {
           targetGroup: this.enemyGroup,
           suppressDefaultSlash: true,
         });
-        this.slashRibbons.spawnSlash(this.heroGroup, '1h_sword', {
+        this.slashRibbons.spawnSlash(this.heroGroup, vfxTier === 1 ? 'basic_sword' : '1h_sword', {
           yaw,
           heightOffset: 1.04,
           roll: 0.44,
           pitch: 0.08,
-          radius: 2.16,
-          width: 1.08,
+          radius: vfxTier === 1 ? 1.98 : 2.16,
+          width: vfxTier === 1 ? 0.48 : 1.08,
+          vfxTier,
         });
       }
     } else {
-      if (preset.id === 'arcane' || preset.id === 'holy' || preset.id === 'fire' || preset.id === 'nature') {
+      const vfxTier = preset.vfxTier;
+      const isBioSkill =
+        preset.spellId === 'spider_silk_shot' ||
+        preset.spellId === 'web_snare' ||
+        preset.spellId === 'poison_cloud' ||
+        preset.spellId === 'venom_sting';
+      if (!isBioSkill && (preset.id === 'arcane' || preset.id === 'holy' || preset.id === 'fire' || preset.id === 'nature')) {
         this.choreographer.playAction(this.heroGroup, 'arcane_chant_cast', {
           targetPos: enemyPos,
           suppressChantCircle: true,
@@ -611,15 +652,49 @@ class CombatVfxLabController {
             duration: 0.14,
             intensity: 0.28,
           });
-        }, { casterPos: heroPos });
+        }, { casterPos: heroPos, vfxTier });
       } else {
         this.spellDirector.spawnSpellVfx(preset.spellId, origin, target, () => {
           this.spellDirector.triggerHitFlash(this.enemyGroup, {
             colorHex: preset.sparkColor,
             duration: 0.14,
-            intensity: 0.30,
+            intensity: vfxTier === 1 ? 0.14 : 0.30,
           });
-        }, { casterPos: heroPos });
+          if (preset.swarmShowcase === 'fire') {
+            this.spellDirector.spawnElementalParticleSwarm('fire', target, {
+              vfxTier: 3,
+              densityMul: 1.35,
+              radius: 1.55,
+              floorY: 0.04,
+            });
+          } else if (preset.swarmShowcase === 'frost_hydro') {
+            this.spellDirector.spawnElementalParticleSwarm('frost', target, {
+              vfxTier: 3,
+              densityMul: 1.25,
+              radius: 1.48,
+              floorY: 0.04,
+            });
+            this.spellDirector.spawnElementalParticleSwarm('water', new THREE.Vector3(heroPos.x + 0.85, 0.95, heroPos.z), {
+              vfxTier: 2,
+              densityMul: 1.15,
+              radius: 1.10,
+              floorY: 0.04,
+            });
+          } else if (preset.swarmShowcase === 'lightning_holy') {
+            this.spellDirector.spawnElementalParticleSwarm('lightning', target, {
+              vfxTier: 3,
+              densityMul: 1.25,
+              radius: 1.25,
+              floorY: 0.04,
+            });
+            this.spellDirector.spawnElementalParticleSwarm('holy', new THREE.Vector3(heroPos.x + 0.15, 0.95, heroPos.z), {
+              vfxTier: 3,
+              densityMul: 1.30,
+              radius: 1.30,
+              floorY: 0.04,
+            });
+          }
+        }, { casterPos: heroPos, vfxTier, comboSting: Boolean(preset.comboSting) });
       }
     }
 
@@ -676,17 +751,19 @@ class CombatVfxLabController {
         id === 'bow' ? 0xecfdf5
           : id === 'dual_blades' ? 0xfff1f2
             : 0xf8fafc;
+      const isTier1 = this.activePreset.vfxTier === 1;
       this.spellDirector.spawnHitspark(hitPos, {
-        primaryHex,
-        secondaryHex: this.activePreset.sparkColor,
+        primaryHex: isTier1 ? 0xf8fafc : primaryHex,
+        secondaryHex: isTier1 ? 0xcbd5e1 : this.activePreset.sparkColor,
         scale: sparkScale,
         debrisCount,
-        dustKickup: id === '2h_greatsword',
+        dustKickup: !isTier1 && id === '2h_greatsword',
+        vfxTier: this.activePreset.vfxTier,
       });
       this.spellDirector.triggerHitFlash(this.enemyGroup, {
-        colorHex: this.activePreset.sparkColor,
-        duration: 0.14,
-        intensity: 0.24,
+        colorHex: isTier1 ? 0xe2e8f0 : this.activePreset.sparkColor,
+        duration: isTier1 ? 0.10 : 0.14,
+        intensity: isTier1 ? 0.12 : 0.24,
       });
     }
   }
@@ -707,8 +784,14 @@ class CombatVfxLabController {
     const cells = proofSheet
       ? proofSheet.cells.map((c) => {
           const base = findPreset(c.presetId);
+          const merged = { ...base };
+          if (c.comboBarrier !== undefined) merged.comboBarrier = c.comboBarrier;
+          if (c.spellId !== undefined) merged.spellId = c.spellId;
+          if (c.vfxTier !== undefined) merged.vfxTier = c.vfxTier;
+          if (c.comboSting !== undefined) merged.comboSting = c.comboSting;
+          if (c.swarmShowcase !== undefined) merged.swarmShowcase = c.swarmShowcase;
           return {
-            preset: c.comboBarrier ? { ...base, comboBarrier: true } : base,
+            preset: merged,
             label: c.label,
             seekT: c.t ?? base.peakT,
             lighting: c.lighting || null,

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {
   NINE_CANONICAL_SPELL_SCHOOLS,
   PooledSpellVfxDirector3D,
+  resolveVfxTier,
   SEVEN_CANONICAL_MELEE_STYLES,
   SLASH_STYLE_PRESETS,
   VFX_BEAM_BOLT_SHADER,
@@ -50,32 +51,33 @@ test('4 WebGL2 GLSL VFX shaders compile structurally with full school/volume/bea
   assertBalancedGlsl('VFX_BEAM_BOLT_VERT', VFX_BEAM_BOLT_VERT);
   assertBalancedGlsl('VFX_BEAM_BOLT_SHADER', VFX_BEAM_BOLT_SHADER);
 
-  // Verify sigil kinds 0..9 + tierMode
+  // Verify sigil kinds 0..11 (including spiderweb snare & toxic venom puddle) + tierMode
   assert.ok(VFX_SIGIL_SHADER.includes('uniform float uSigilKind'));
   assert.ok(VFX_SIGIL_SHADER.includes('uniform float uTierMode'));
-  for (let k = 0; k <= 8; k++) {
+  for (let k = 0; k <= 10; k++) {
     assert.ok(VFX_SIGIL_SHADER.includes(`kind == ${k}`), `VFX_SIGIL_SHADER missing kind == ${k}`);
   }
   assert.ok(VFX_SIGIL_SHADER.includes('gl_FragColor'));
 
-  // Verify volume kinds 0..7 (flame, smoke, hydro, dust, shadow void, faceted crystal, hex dome, cathedral shaft)
+  // Verify volume kinds 0..9 (flame, smoke, hydro, dust, shadow void, faceted crystal, hex dome, cathedral shaft, venom cloud, spider silk)
   assert.ok(VFX_VOLUME_SHADER.includes('uniform float uVolumeKind'));
   assert.ok(VFX_VOLUME_SHADER.includes('uniform float uInternalGlowStrength'));
-  for (let k = 0; k <= 6; k++) {
+  for (let k = 0; k <= 8; k++) {
     assert.ok(VFX_VOLUME_SHADER.includes(`kind == ${k}`), `VFX_VOLUME_SHADER missing kind == ${k}`);
   }
   assert.ok(VFX_VOLUME_SHADER.includes('gl_FragColor'));
 
-  // Verify beam/bolt variants 0..3
+  // Verify beam/bolt variants 0..5 (arcane beam, lightning, thrust cone, arrow wake, spider silk jet, venom sting)
   assert.ok(VFX_BEAM_BOLT_SHADER.includes('uniform float uVariant'));
-  for (let v = 0; v <= 2; v++) {
+  for (let v = 0; v <= 4; v++) {
     assert.ok(VFX_BEAM_BOLT_SHADER.includes(`variant == ${v}`), `VFX_BEAM_BOLT_SHADER missing variant == ${v}`);
   }
   assert.ok(VFX_BEAM_BOLT_SHADER.includes('gl_FragColor'));
 
-  // Verify upgraded SLASH_RIBBON_FRAG retains required governance tokens
+  // Verify upgraded SLASH_RIBBON_FRAG retains required governance tokens & uVfxTier
   const vfxSrc = readRepo('src/engine/KinematicCombatAndSpellVfx3D.js');
   assert.ok(vfxSrc.includes('uIsInkPass'), 'SLASH_RIBBON_FRAG must retain uIsInkPass');
+  assert.ok(vfxSrc.includes('uVfxTier'), 'SLASH_RIBBON_FRAG must declare uVfxTier');
   assert.ok(vfxSrc.includes('slashFbm2'), 'SLASH_RIBBON_FRAG must retain slashFbm2');
   assert.ok(vfxSrc.includes('sparkFleck'), 'SLASH_RIBBON_FRAG should include trailing spark flecks');
 });
@@ -102,6 +104,9 @@ test('PooledSpellVfxDirector3D drives all 4 phases across all 9 schools & 7 mart
   const spellCases = [
     'fireball',
     'firebolt',
+    'fire_cantrip',
+    'frost_cantrip',
+    'arcane_cantrip',
     'ice_storm',
     'cone_of_cold',
     'chain_lightning',
@@ -114,6 +119,11 @@ test('PooledSpellVfxDirector3D drives all 4 phases across all 9 schools & 7 mart
     'hex_barrier',
     'eldritch_blast',
     'divine_smite',
+    'venom_sting',
+    'venom_spit',
+    'poison_cloud',
+    'spider_silk_shot',
+    'web_snare',
   ];
 
   let sawSigils = false;
@@ -170,6 +180,36 @@ test('PooledSpellVfxDirector3D drives all 4 phases across all 9 schools & 7 mart
   assert.equal(director.stats.runtimeGeometryAllocs, 0);
   assert.equal(director.stats.runtimeMaterialAllocs, 0);
 
+  // Exercise 3-tier intensity ladder & elemental particle swarms with zero runtime allocations
+  assert.equal(resolveVfxTier('grounded_basic'), 1);
+  assert.equal(resolveVfxTier('tier1'), 1);
+  assert.equal(resolveVfxTier('adventurer_skill'), 2);
+  assert.equal(resolveVfxTier('epic_super_tier'), 3);
+  assert.equal(resolveVfxTier({ vfxTier: 1 }), 1);
+
+  assert.ok(SLASH_STYLE_PRESETS.basic_sword && SLASH_STYLE_PRESETS.basic_axe && SLASH_STYLE_PRESETS.basic_bow);
+  const tier1Slot = slashRibbons.spawnSlash(origin, 'basic_sword', { targetPos: target, vfxTier: 1 });
+  assert.equal(tier1Slot.vfxTier, 1);
+  assert.equal(tier1Slot.inkMesh.visible, false, 'Tier 1 grounded slash must disable comic ink pass');
+  assert.equal(tier1Slot.mat.blending, THREE.NormalBlending, 'Tier 1 grounded slash must use NormalBlending');
+
+  const tier2Slot = slashRibbons.spawnSlash(origin, '1h_sword', { targetPos: target, vfxTier: 2 });
+  assert.equal(tier2Slot.vfxTier, 2);
+  assert.equal(tier2Slot.inkMesh.visible, true, 'Tier 2 adventurer slash must enable comic ink pass');
+  assert.equal(tier2Slot.mat.blending, THREE.AdditiveBlending);
+
+  director.spawnSpellVfx('arrow', origin, target, undefined, { flightTime: 0.24, vfxTier: 1 });
+  director.spawnHitspark(target, { vfxTier: 1 });
+  for (const swarmSchool of ['fire', 'frost', 'lightning', 'parry', 'water', 'holy', 'heal', 'venom', 'silk', 'martial']) {
+    director.spawnElementalParticleSwarm(swarmSchool, target, { vfxTier: 2 });
+  }
+  for (let step = 0; step < 30; step++) {
+    director.update(1 / 60);
+    slashRibbons.update(1 / 60);
+  }
+  assert.equal(director.stats.runtimeGeometryAllocs, 0);
+  assert.equal(director.stats.runtimeMaterialAllocs, 0);
+
   // Verify controlled triggerHitFlash cap (<= 0.45) and clean restore
   const dummyActor = new THREE.Group();
   const dummyMat = new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0x000000, emissiveIntensity: 0.0 });
@@ -211,6 +251,16 @@ test('combatVfxLabApp.js defines sheet1..sheet4 proof modes, all 9 schools, and 
   assert.ok(LAB_PROOF_SHEETS.sheet2 && LAB_PROOF_SHEETS.sheet2.cells.length === 4);
   assert.ok(LAB_PROOF_SHEETS.sheet3 && LAB_PROOF_SHEETS.sheet3.cells.length === 8);
   assert.ok(LAB_PROOF_SHEETS.sheet4 && LAB_PROOF_SHEETS.sheet4.cells.length === 8);
+  assert.ok(LAB_PROOF_SHEETS.sheet5 && LAB_PROOF_SHEETS.sheet5.cols === 3 && LAB_PROOF_SHEETS.sheet5.rows === 3 && LAB_PROOF_SHEETS.sheet5.cells.length === 9);
+  assert.ok(LAB_PROOF_SHEETS.sheet6 && LAB_PROOF_SHEETS.sheet6.cols === 3 && LAB_PROOF_SHEETS.sheet6.rows === 2 && LAB_PROOF_SHEETS.sheet6.cells.length === 6);
+
+  // Verify sheet5 covers all 3 explicit VFX intensity tiers (Row 1 = Tier 1, Row 2 = Tier 2, Row 3 = Tier 3)
+  assert.deepEqual(LAB_PROOF_SHEETS.sheet5.cells.map((c) => c.vfxTier), [1, 1, 1, 2, 2, 2, 3, 3, 3]);
+  // Verify sheet6 Row 1 covers spider_silk_shot, web_snare, poison_cloud
+  assert.deepEqual(
+    LAB_PROOF_SHEETS.sheet6.cells.slice(0, 3).map((c) => c.spellId),
+    ['spider_silk_shot', 'web_snare', 'poison_cloud']
+  );
 
   // Verify sheet4 covers 4 ascending timestamps for both fireball and arcane_beam
   const row1Ts = LAB_PROOF_SHEETS.sheet4.cells.slice(0, 4).map((c) => c.t);

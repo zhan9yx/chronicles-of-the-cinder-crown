@@ -33,6 +33,7 @@ uniform float u_erode_width : hint_range(0.025, 0.05) = 0.032;
 uniform vec4 u_ink_color : source_color = vec4(0.06, 0.09, 0.16, 0.95);
 uniform int u_slash_style = 0;
 uniform float u_spark_density : hint_range(0.0, 2.0) = 1.0;
+uniform int u_vfx_tier = 2;
 
 varying vec2 v_uv;
 
@@ -158,43 +159,76 @@ void fragment() {
 		speed_wave = max(speed_wave, sin(v * stripe_freq + u * 11.0 - t * u_scroll_speed * 0.7));
 	}
 	float streak_stripes = step(0.14, speed_wave * 0.5 + 0.5 + u * 0.26);
-	float sparks = slash_tail_sparks(vec2(u, v), t, u_scroll_speed, u_spark_density * spark_mul);
+	float tier_spark_mul = (u_vfx_tier <= 1) ? 0.18 : ((u_vfx_tier >= 3) ? 1.60 : 1.0);
+	float sparks = slash_tail_sparks(vec2(u, v), t, u_scroll_speed, u_spark_density * spark_mul * tier_spark_mul);
 
 	if (u_pass_mode == 1) {
-		// Razor-sharp SAO incandescent outer blade edge + leading crest + tail spark glints
-		float razor_edge = smoothstep(razor_lo - 0.022, razor_lo + 0.048, v);
-		float lead_crest = smoothstep(0.70, 0.93, u) * tip_cap * smoothstep(0.42, 0.68, v);
-		float glint_line = step(0.84, speed_wave) * smoothstep(0.45, 0.92, u) * smoothstep(0.58, 0.88, v) * 0.55;
-		float mask = clamp(((razor_edge + lead_crest * 0.95 + glint_line) * wake_cut * tail_erode + sparks * 0.95) * outer_cap * life_fade, 0.0, 1.0);
-		if (mask <= 0.008) {
-			discard;
+		// Razor outer blade edge + leading crest + tail spark glints
+		if (u_vfx_tier <= 1) {
+			// Grounded basic tier: crisp physical steel glint without neon bloom
+			float steel_edge = smoothstep(0.86, 0.94, v);
+			float steel_crest = smoothstep(0.76, 0.94, u) * tip_cap * smoothstep(0.62, 0.88, v);
+			float mask_g = clamp((steel_edge + steel_crest * 0.65) * wake_cut * tail_erode * outer_cap * life_fade * 0.34, 0.0, 0.35);
+			if (mask_g <= 0.008) {
+				discard;
+			}
+			vec3 steel_rgb = mix(vec3(0.78, 0.82, 0.88), u_edge_color.rgb, 0.35);
+			ALBEDO = vec3(0.0);
+			EMISSION = steel_rgb * 0.58 * mask_g;
+			ALPHA = 0.0;
+		} else {
+			float razor_edge = smoothstep(razor_lo - 0.022, razor_lo + 0.048, v);
+			float lead_crest = smoothstep(0.70, 0.93, u) * tip_cap * smoothstep(0.42, 0.68, v);
+			float glint_line = step(0.84, speed_wave) * smoothstep(0.45, 0.92, u) * smoothstep(0.58, 0.88, v) * 0.55;
+			float crest_mul = (u_vfx_tier >= 3) ? 1.18 : 0.95;
+			float tier_boost = (u_vfx_tier >= 3) ? 1.35 : 1.0;
+			float mask = clamp(((razor_edge + lead_crest * crest_mul + glint_line) * wake_cut * tail_erode + sparks * 0.95) * outer_cap * life_fade, 0.0, 1.0);
+			if (mask <= 0.008) {
+				discard;
+			}
+			vec3 edge_rgb = mix(u_body_color.rgb, u_edge_color.rgb, clamp(0.72 + 0.28 * razor_edge + lead_crest * 0.25, 0.0, 1.0));
+			ALBEDO = vec3(0.0);
+			EMISSION = edge_rgb * u_emission_energy * tier_boost * (1.20 + 0.60 * lead_crest) * mask;
+			ALPHA = 0.0;
 		}
-		vec3 edge_rgb = mix(u_body_color.rgb, u_edge_color.rgb, clamp(0.72 + 0.28 * razor_edge + lead_crest * 0.25, 0.0, 1.0));
-		ALBEDO = vec3(0.0);
-		EMISSION = edge_rgb * u_emission_energy * (1.20 + 0.60 * lead_crest) * mask;
-		ALPHA = 0.0;
 	} else {
-		// Cel-quantized dark ink under-edge + saturated mid body + sharp notch cutouts + trailing sparks
+		// Cel-quantized body pass
 		float body_mask = wake_cut * tip_cap * inner_cut * outer_cap * tail_erode * mix(0.52, 1.0, streak_stripes);
-		float ink_backing = wake_cut * tip_cap * outer_cap * max(ink_under * tail_erode, ink_tail * inner_cut);
-		float combined = max(body_mask, max(ink_backing * 0.92, sparks));
-		float alpha = clamp(combined * life_fade * mix(u_ink_color.a, u_body_color.a, v), 0.0, 1.0);
-		if (alpha <= 0.008) {
-			discard;
+		if (u_vfx_tier <= 1) {
+			// Grounded basic tier: understated translucent silver-grey air-cleave crescent, no black ink frame
+			float air_alpha = clamp((body_mask * mix(0.22, 0.35, v * 0.72 + u * 0.28) + sparks * 0.22) * life_fade, 0.0, 0.35);
+			if (air_alpha <= 0.008) {
+				discard;
+			}
+			vec3 air_mid = mix(vec3(0.52, 0.57, 0.64), u_body_color.rgb, 0.20);
+			vec3 air_edge = mix(vec3(0.86, 0.90, 0.95), u_edge_color.rgb, 0.28);
+			float steel_lip = smoothstep(0.84, 0.93, v);
+			vec3 col_g = mix(air_mid, air_edge, clamp(v * 0.60 + steel_lip * 0.55 + sparks * 0.4, 0.0, 1.0));
+			ALBEDO = vec3(0.0);
+			EMISSION = col_g * 0.55 * air_alpha;
+			ALPHA = air_alpha;
+		} else {
+			float ink_backing = wake_cut * tip_cap * outer_cap * max(ink_under * tail_erode, ink_tail * inner_cut);
+			float combined = max(body_mask, max(ink_backing * 0.92, sparks));
+			float alpha = clamp(combined * life_fade * mix(u_ink_color.a, u_body_color.a, v), 0.0, 1.0);
+			if (alpha <= 0.008) {
+				discard;
+			}
+
+			float band_mid = smoothstep(0.34, 0.39, v + (streak_cell - 0.5) * 0.14);
+			float band_edge = smoothstep(0.83, 0.88, v);
+			float hi_streak = step(0.78, speed_wave) * smoothstep(0.35, 0.88, u) * body_mask;
+
+			vec3 col = mix(u_ink_color.rgb, u_wake_color.rgb, body_mask);
+			col = mix(col, u_body_color.rgb, band_mid * body_mask);
+			col = mix(col, u_edge_color.rgb, clamp(band_edge * 0.72 + hi_streak * 0.35 + sparks, 0.0, 1.0));
+			col = mix(col, u_ink_color.rgb, ink_under * (1.0 - band_edge) * 0.82);
+
+			float tier_mul = (u_vfx_tier >= 3) ? 1.24 : 1.0;
+			float glow_scale = mix(0.24, max(0.88, u_emission_energy * 0.52 * tier_mul), clamp(body_mask * (0.45 + 0.55 * band_mid) + sparks, 0.0, 1.0));
+			ALBEDO = vec3(0.0);
+			EMISSION = col * glow_scale * alpha;
+			ALPHA = alpha;
 		}
-
-		float band_mid = smoothstep(0.34, 0.39, v + (streak_cell - 0.5) * 0.14);
-		float band_edge = smoothstep(0.83, 0.88, v);
-		float hi_streak = step(0.78, speed_wave) * smoothstep(0.35, 0.88, u) * body_mask;
-
-		vec3 col = mix(u_ink_color.rgb, u_wake_color.rgb, body_mask);
-		col = mix(col, u_body_color.rgb, band_mid * body_mask);
-		col = mix(col, u_edge_color.rgb, clamp(band_edge * 0.72 + hi_streak * 0.35 + sparks, 0.0, 1.0));
-		col = mix(col, u_ink_color.rgb, ink_under * (1.0 - band_edge) * 0.82);
-
-		float glow_scale = mix(0.24, max(0.88, u_emission_energy * 0.52), clamp(body_mask * (0.45 + 0.55 * band_mid) + sparks, 0.0, 1.0));
-		ALBEDO = vec3(0.0);
-		EMISSION = col * glow_scale * alpha;
-		ALPHA = alpha;
 	}
 }

@@ -446,6 +446,20 @@ func spawn_mana_spiral(
 	return int(_combat_vfx_actors.call("spawn_mana_spiral", origin, count, radius_m, color, accent_color, duration_s, rise_m))
 
 
+func spawn_elemental_particle_swarm(
+	school_token: String,
+	origin: Vector3,
+	count: int = 18,
+	tier: int = 2,
+	dir: Vector3 = Vector3.UP
+) -> int:
+	_ensure_initialized()
+	_ensure_combat_vfx_actors()
+	if _combat_vfx_actors == null or not is_instance_valid(_combat_vfx_actors):
+		return 0
+	return int(_combat_vfx_actors.call("spawn_elemental_particle_swarm", school_token, origin, count, tier, dir))
+
+
 func has_active_actors() -> bool:
 	var active_actors: bool = _combat_vfx_actors != null and is_instance_valid(_combat_vfx_actors) and _combat_vfx_actors.has_method("has_active_actors") and bool(_combat_vfx_actors.call("has_active_actors"))
 	var active_trails: bool = _combat_blade_ribbon != null and is_instance_valid(_combat_blade_ribbon) and _combat_blade_ribbon.has_method("has_active_trails") and bool(_combat_blade_ribbon.call("has_active_trails"))

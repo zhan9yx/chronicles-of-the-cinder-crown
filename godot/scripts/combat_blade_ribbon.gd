@@ -92,6 +92,20 @@ func set_tip_spark_callback(cb: Callable) -> void:
 	_tip_spark_callback = cb
 
 
+static func resolve_vfx_tier(meta: Dictionary, default_tier: int = 2) -> int:
+	var raw: Variant = meta.get("vfx_tier", meta.get("tier", default_tier))
+	if raw is int or raw is float:
+		return clampi(int(raw), 1, 3)
+	var tok: String = str(raw).strip_edges().to_lower()
+	if tok in ["grounded_basic", "grounded", "basic", "tier1", "tier_1", "1", "cantrip", "light"]:
+		return 1
+	if tok in ["adventurer_skill", "adventurer", "skill", "tier2", "tier_2", "2", "standard"]:
+		return 2
+	if tok in ["epic_super_tier", "epic", "super", "super_tier", "ultimate", "tier3", "tier_3", "3", "grand"]:
+		return 3
+	return clampi(default_tier, 1, 3)
+
+
 static func resolve_weapon_style_index(style_val: Variant) -> int:
 	if style_val is int:
 		return clampi(int(style_val), 0, 3)
@@ -143,7 +157,15 @@ func push_blade_sample(
 			em["raw_ages"] = raw_ages
 			em["emitting"] = true
 			_emitters[idx] = em
-			return {"ok": true, "emitter_index": idx, "sample_count": count, "deduped": true, "weapon_style": int(em.get("weapon_style", 0))}
+			return {
+				"ok": true,
+				"emitter_index": idx,
+				"sample_count": count,
+				"deduped": true,
+				"weapon_style": int(em.get("weapon_style", 0)),
+				"vfx_tier": int(em.get("vfx_tier", 2)),
+				"edge_visible": int(em.get("vfx_tier", 2)) >= 2 and count >= 2,
+			}
 
 	if count < MAX_RAW_SAMPLES:
 		raw_hilts[count] = hilt_pos
@@ -161,12 +183,22 @@ func push_blade_sample(
 		raw_ages[MAX_RAW_SAMPLES - 1] = 0.0
 
 	var weapon_style_idx: int = resolve_weapon_style_index(style_meta.get("weapon_style", style_meta.get("style_id", 0)))
+	var vfx_tier: int = resolve_vfx_tier(style_meta, 2)
 	var default_wake: Color = Color(0.10, 0.16, 0.24, 0.92)
 	var default_body: Color = Color(0.56, 0.80, 0.98, 0.96)
 	var default_edge: Color = Color(1.0, 0.98, 0.92, 1.0)
 	var default_ink: Color = Color(0.05, 0.06, 0.12, 1.0)
 	var default_spark_density: float = 0.65
-	if weapon_style_idx == 1:
+	var default_energy: float = 3.8 if weapon_style_idx == 1 else 3.6
+	if vfx_tier == 1:
+		# Grounded everyday steel swing: subtle translucent silver-grey wind streak, no neon HDR edge
+		default_wake = Color(0.46, 0.50, 0.56, 0.24)
+		default_body = Color(0.76, 0.80, 0.86, 0.32)
+		default_edge = Color(0.92, 0.94, 0.97, 0.45)
+		default_ink = Color(0.24, 0.27, 0.32, 0.35)
+		default_spark_density = 0.22
+		default_energy = 0.68
+	elif weapon_style_idx == 1:
 		default_wake = Color(0.18, 0.05, 0.02, 0.95)
 		default_body = Color(0.98, 0.44, 0.10, 0.96)
 		default_edge = Color(1.0, 0.94, 0.62, 1.0)
@@ -185,6 +217,10 @@ func push_blade_sample(
 		default_ink = Color(0.08, 0.12, 0.18, 1.0)
 		default_spark_density = 0.45
 
+	if vfx_tier == 3:
+		default_energy *= 1.25
+		default_spark_density *= 1.35
+
 	_seq += 1
 	em["emitter_id"] = emitter_id
 	em["active"] = true
@@ -194,27 +230,34 @@ func push_blade_sample(
 	em["raw_hilts"] = raw_hilts
 	em["raw_tips"] = raw_tips
 	em["raw_ages"] = raw_ages
-	em["lifetime"] = clampf(float(style_meta.get("lifetime_s", SAMPLE_LIFETIME_S)), 0.08, 0.85)
+	em["lifetime"] = clampf(float(style_meta.get("lifetime_s", 0.16 if vfx_tier == 1 else SAMPLE_LIFETIME_S)), 0.08, 0.85)
 	em["idle_fade"] = 1.0
 	em["weapon_style"] = weapon_style_idx
+	em["vfx_tier"] = vfx_tier
 
 	var wake_col: Color = style_meta.get("wake_color", default_wake) as Color
 	var body_col: Color = style_meta.get("body_color", default_body) as Color
 	var edge_col: Color = style_meta.get("edge_color", default_edge) as Color
 	var ink_col: Color = style_meta.get("ink_color", default_ink) as Color
 	var spark_density: float = clampf(float(style_meta.get("spark_density", default_spark_density)), 0.0, 2.5)
-	var emission_energy: float = float(style_meta.get("emission_energy", 3.8 if weapon_style_idx == 1 else 3.6))
-	_apply_style_uniforms(em["mat_wake"], wake_col, body_col, edge_col, emission_energy, ink_col, weapon_style_idx, spark_density)
-	_apply_style_uniforms(em["mat_edge"], wake_col, body_col, edge_col, emission_energy * 1.35, ink_col, weapon_style_idx, spark_density)
+	var emission_energy: float = float(style_meta.get("emission_energy", default_energy))
+	if vfx_tier == 1:
+		wake_col.a = minf(wake_col.a, 0.30)
+		body_col.a = minf(body_col.a, 0.34)
+		emission_energy = minf(emission_energy, 0.85)
+	_apply_style_uniforms(em["mat_wake"], wake_col, body_col, edge_col, emission_energy, ink_col, weapon_style_idx, spark_density, vfx_tier)
+	_apply_style_uniforms(em["mat_edge"], wake_col, body_col, edge_col, emission_energy * 1.35, ink_col, weapon_style_idx, spark_density, vfx_tier)
 
+	var edge_visible: bool = false
 	if count >= 2:
 		_rebuild_ribbon_vertices(em)
 		var mw: MeshInstance3D = em["node_wake"] as MeshInstance3D
 		var me: MeshInstance3D = em["node_edge"] as MeshInstance3D
 		if mw != null and is_instance_valid(mw):
 			mw.visible = true
+		edge_visible = vfx_tier >= 2
 		if me != null and is_instance_valid(me):
-			me.visible = true
+			me.visible = edge_visible
 		if tip_step_sq >= TIP_SPARK_MIN_STEP_SQ and spark_density > 0.05:
 			var cb: Callable = style_meta.get("spark_callback", _tip_spark_callback) as Callable
 			if cb.is_valid():
@@ -230,6 +273,8 @@ func push_blade_sample(
 		"sample_count": count,
 		"deduped": false,
 		"weapon_style": weapon_style_idx,
+		"vfx_tier": vfx_tier,
+		"edge_visible": edge_visible,
 	}
 
 
@@ -307,7 +352,7 @@ func step(fx_dt: float) -> void:
 			if mw != null and is_instance_valid(mw):
 				mw.visible = true
 			if me != null and is_instance_valid(me):
-				me.visible = true
+				me.visible = int(em.get("vfx_tier", 2)) >= 2
 		else:
 			if mw != null and is_instance_valid(mw):
 				mw.visible = false
@@ -486,6 +531,7 @@ func _allocate_emitters(cap: int) -> void:
 			"lifetime": SAMPLE_LIFETIME_S,
 			"sample_count": 0,
 			"weapon_style": 0,
+			"vfx_tier": 2,
 			"raw_hilts": raw_hilts,
 			"raw_tips": raw_tips,
 			"raw_ages": raw_ages,
@@ -518,6 +564,7 @@ func _create_ribbon_material(pass_mode: int) -> Material:
 		smat.set_shader_parameter("u_ink_color", Color(0.05, 0.06, 0.12, 1.0))
 		smat.set_shader_parameter("u_weapon_style", 0)
 		smat.set_shader_parameter("u_spark_density", 0.65)
+		smat.set_shader_parameter("u_vfx_tier", 2)
 		return smat
 	var fb := StandardMaterial3D.new()
 	fb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -534,7 +581,8 @@ func _apply_style_uniforms(
 	emission_energy: float,
 	ink_col: Color = Color(0.05, 0.06, 0.12, 1.0),
 	weapon_style: int = 0,
-	spark_density: float = 0.65
+	spark_density: float = 0.65,
+	vfx_tier: int = 2
 ) -> void:
 	if mat_val is ShaderMaterial:
 		var smat: ShaderMaterial = mat_val as ShaderMaterial
@@ -545,6 +593,7 @@ func _apply_style_uniforms(
 		smat.set_shader_parameter("u_ink_color", ink_col)
 		smat.set_shader_parameter("u_weapon_style", weapon_style)
 		smat.set_shader_parameter("u_spark_density", spark_density)
+		smat.set_shader_parameter("u_vfx_tier", clampi(vfx_tier, 1, 3))
 
 
 func _find_or_acquire_emitter(emitter_id: String) -> int:
