@@ -1,6 +1,9 @@
 class_name SeedNpcEcologyRuntime
 extends Node3D
 
+signal ecology_vfx_event(event: Dictionary)
+signal spider_web_anchored(web_info: Dictionary)
+
 ## Living Voxel NPC & Option B Creature Ecology Runtime for the True-Scale Capital
 ## and Outer Wilderness.
 ##
@@ -70,7 +73,33 @@ const EMERGENT_ANIM_STATES: Dictionary = {
 	"core_hum_idle": {"primitive": "core_hum_idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.55, "habit": "rest"},
 	"hydraulic_brace": {"primitive": "hydraulic_brace", "channel": "posture", "loop_mode": "loop", "intensity": 0.88, "habit": "alert"},
 	"patrol": {"primitive": "walk", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.62, "habit": "patrol"},
+	"venom_sting": {"primitive": "venom_sting", "channel": "combat", "loop_mode": "once", "intensity": 0.94, "habit": "alert"},
+	"venom_spit": {"primitive": "venom_spit", "channel": "combat", "loop_mode": "once", "intensity": 0.92, "habit": "alert"},
+	"poison_spray": {"primitive": "poison_spray", "channel": "combat", "loop_mode": "once", "intensity": 0.94, "habit": "alert"},
+	"silk_shoot": {"primitive": "silk_shoot", "channel": "combat", "loop_mode": "once", "intensity": 0.90, "habit": "alert"},
+	"web_weave": {"primitive": "web_weave", "channel": "posture", "loop_mode": "loop", "intensity": 0.72, "habit": "forage"},
+	"sniff_treasure": {"primitive": "sniff_treasure", "channel": "head_look", "loop_mode": "loop", "intensity": 0.80, "habit": "forage"},
+	"circle_play": {"primitive": "circle_play", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.82, "habit": "patrol"},
+	"stalk_chase": {"primitive": "stalk_chase", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.84, "habit": "alert"},
+	"groom_stretch": {"primitive": "groom_stretch", "channel": "posture", "loop_mode": "loop", "intensity": 0.58, "habit": "rest"},
+	"flock_dart": {"primitive": "flock_dart", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.86, "habit": "flee"},
+	"perch_peck": {"primitive": "perch_peck", "channel": "forage", "loop_mode": "loop", "intensity": 0.66, "habit": "forage"},
+	"breath_channel": {"primitive": "breath_channel", "channel": "combat", "loop_mode": "once", "intensity": 0.98, "habit": "alert"},
+	"pack_howl": {"primitive": "pack_howl", "channel": "social", "loop_mode": "once", "intensity": 0.94, "habit": "pack_call"},
+	"spore_burst": {"primitive": "spore_burst", "channel": "combat", "loop_mode": "once", "intensity": 0.95, "habit": "alert"},
 }
+
+const MAX_ACTIVE_WEB_ANCHORS: int = 24
+const MAX_VFX_EVENT_QUEUE: int = 128
+const GUILD_VFX_EVENTS: Array[String] = [
+	"venom_sting",
+	"venom_spit",
+	"poison_spray",
+	"silk_shoot",
+	"web_weave",
+	"spore_burst",
+	"breath_channel",
+]
 
 const CLADE_FORBIDDEN_ACTIONS: Dictionary = {
 	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
@@ -1101,6 +1130,12 @@ var _rust_npc_agent: Node = null # untyped SeedNpcAgentNode (zero static GDExt t
 var _rust_npc_agent_backend: String = "gdscript_fallback"
 var _streamed_biome_creatures: Dictionary = {} # creature_id -> Dictionary{belt_id, biome_id, spawn_pos}
 var _biome_stream_budget_by_tier: Dictionary = {"Low": 12, "Medium": 18, "High": 24, "Ultra": 36}
+var _web_anchors_root: Node3D = null
+var _active_web_anchors: Array[Dictionary] = []
+var _vfx_event_queue: Array[Dictionary] = []
+var _guild_tick_seq: int = 0
+var _last_player_pos: Vector3 = Vector3.ZERO
+var _has_last_player_pos: bool = false
 
 
 func _exit_tree() -> void:
@@ -1330,6 +1365,11 @@ func spawn_npc_crowd(
 func clear_actors() -> void:
 	clear_npc_population()
 	clear_streamed_biome_creatures()
+	clear_web_anchors()
+	_vfx_event_queue.clear()
+	_guild_tick_seq = 0
+	_last_player_pos = Vector3.ZERO
+	_has_last_player_pos = false
 	if _rust_npc_agent != null and is_instance_valid(_rust_npc_agent):
 		if _rust_npc_agent.get_parent() == self:
 			remove_child(_rust_npc_agent)
@@ -2858,6 +2898,8 @@ func get_ecology_summary() -> Dictionary:
 		"outfitted_npc_count": outfitted_npcs,
 		"creature_count": _creatures.size(),
 		"streamed_biome_creature_count": _streamed_biome_creatures.size(),
+		"active_web_anchor_count": _active_web_anchors.size(),
+		"pending_vfx_event_count": _vfx_event_queue.size(),
 		"biome_belt_count": BIOME_BELT_SPECS.size(),
 		"biome_pool_species_count": pool_species_set.size(),
 		"ecology_planner_backend": _rust_npc_agent_backend,
@@ -3321,6 +3363,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				anim.set("_base_root_rot", Vector3(0.0, base_yaw, 0.0))
 				anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, alertness)
 				anim.step_animation(c_anim_dt)
+				_harvest_animator_vfx_events(c, anim, base_pos, base_yaw)
 				var eye_st: Dictionary = anim.get_eye_state()
 				c["last_eye_state"] = eye_st
 				_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
@@ -3339,6 +3382,52 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			var call_origin: Vector3 = fresh_pack_alerts[pg] as Vector3
 			if a_node.position.distance_to(call_origin) <= 28.0:
 				ally["pack_alert_timer"] = maxf(float(ally.get("pack_alert_timer", 0.0)), 6.0)
+
+	# 3. Step Living Ecosystem 9-Guild AI when guild creatures are active
+	var player_speed_est: float = 0.0
+	if _has_last_player_pos and dt > 1e-4:
+		player_speed_est = (player_pos - _last_player_pos).length() / dt
+	_last_player_pos = player_pos
+	_has_last_player_pos = true
+
+	var has_guild_creatures: bool = sim_state.has("guild_stimuli")
+	if not has_guild_creatures:
+		for c_g: Dictionary in _creatures:
+			if not bool(c_g.get("alive", true)):
+				continue
+			if bool(c_g.get("guild_ai_enabled", false)):
+				has_guild_creatures = true
+				break
+			var g_id: String = str(c_g.get("ecology_guild", ""))
+			if g_id in [
+				"fish_school_flock",
+				"dog_companion_life",
+				"cat_playful_stalk",
+				"spider_web_ambush",
+				"insect_forage_swarm",
+				"amphibian_chorus_ambush",
+			]:
+				has_guild_creatures = true
+				break
+	if has_guild_creatures and bool(sim_state.get("enable_guild_ai", true)):
+		var g_stim: Dictionary = {}
+		var custom_stim_raw: Variant = sim_state.get("guild_stimuli", null)
+		if custom_stim_raw is Dictionary:
+			g_stim = (custom_stim_raw as Dictionary).duplicate(true)
+		var hour_now: float = fposmod(float(sim_state.get("hour", 12.0)), 24.0)
+		var weather_now: String = str(sim_state.get("weather", "clear")).to_lower()
+		if not g_stim.has("day_phase01"):
+			g_stim["day_phase01"] = clampf(hour_now / 24.0, 0.0, 1.0)
+		if not g_stim.has("is_raining"):
+			g_stim["is_raining"] = weather_now in ["rain", "storm", "heavy_rain"]
+		if not g_stim.has("player_pos"):
+			g_stim["player_pos"] = player_pos
+		if not g_stim.has("player_speed"):
+			g_stim["player_speed"] = float(sim_state.get("player_speed", player_speed_est))
+		if not g_stim.has("player_splashing"):
+			g_stim["player_splashing"] = bool(sim_state.get("player_splashing", false))
+		g_stim["_visual_pass_filter"] = not sim_state.has("guild_stimuli")
+		step_living_ecosystem_guilds(dt, g_stim)
 
 
 func interact_nearest(player_pos: Vector3, forward: Vector3, max_dist: float = 4.0) -> Dictionary:
@@ -4079,17 +4168,857 @@ func _step_ecology_patrol(
 
 func _classify_habit_from_primitive(prim: String) -> String:
 	var p: String = prim.strip_edges().to_lower()
-	if p in ["walk", "trot", "prowl", "hop"]:
+	if p in ["walk", "trot", "prowl", "hop", "circle_play", "fly_flap"]:
 		return "patrol"
-	if p in ["graze", "peck", "sniff", "forage", "ruminate"]:
+	if p in ["graze", "peck", "sniff", "forage", "ruminate", "sniff_treasure", "perch_peck", "web_weave"]:
 		return "forage"
-	if p in ["pack_howl", "horn", "roar", "bipedal_stand_roar", "cackle_taunt", "territorial_roar", "horn_howl_alert"]:
+	if p in ["pack_howl", "horn", "roar", "bipedal_stand_roar", "cackle_taunt", "territorial_roar", "horn_howl_alert", "throat_sac_croak"]:
 		return "pack_call"
-	if p in ["listen", "scan", "brace", "grazing_alert", "ear_flick_alert", "wing_mantle", "hydraulic_brace", "gear_vent_steam", "combat_lunge", "attack", "charge", "telegraph_windup"]:
+	if p in [
+		"listen", "scan", "brace", "grazing_alert", "ear_flick_alert", "wing_mantle",
+		"hydraulic_brace", "gear_vent_steam", "combat_lunge", "attack", "charge", "telegraph_windup",
+		"venom_sting", "venom_spit", "poison_spray", "silk_shoot", "stalk_chase",
+		"breath_channel", "spore_burst", "attack_pounce", "tongue_lash",
+	]:
 		return "alert"
-	if p in ["run", "flee_panic", "stotting_flee"]:
+	if p in ["run", "flee", "flee_panic", "stotting_flee", "flock_dart"]:
 		return "flee"
 	return "rest"
+
+
+# ==============================================================================
+# Track #8 Wave 2: Living Ecosystem 9-Guild AI, Spider Web Anchors & VFX Hooks
+# ==============================================================================
+
+func classify_creature_ecology_guild(c: Dictionary) -> String:
+	var explicit: String = str(c.get("ecology_guild", "")).strip_edges().to_lower()
+	if explicit in [
+		"fish_school_flock",
+		"dog_companion_life",
+		"cat_playful_stalk",
+		"spider_web_ambush",
+		"insect_forage_swarm",
+		"avian_flock_perch",
+		"herd_graze_sentinel",
+		"pack_flank_hunt",
+		"amphibian_chorus_ambush",
+	]:
+		return explicit
+
+	var species_key: String = str(c.get("species_id", c.get("family_id", c.get("entry_id", "")))).strip_edges()
+	var tags: Array[String] = []
+	var raw_tags: Variant = c.get("tags", null)
+	if raw_tags is Array:
+		for t_v: Variant in (raw_tags as Array):
+			var ts: String = str(t_v).strip_edges()
+			if not ts.is_empty():
+				tags.append(ts)
+	for extra_key: String in ["family_id", "entry_id", "clade", "disposition", "archetype"]:
+		var ev: String = str(c.get(extra_key, "")).strip_edges()
+		if not ev.is_empty():
+			tags.append(ev)
+
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("classify_ecology_guild"):
+		var resolved: String = str(agent.call("classify_ecology_guild", species_key, JSON.stringify(tags))).strip_edges().to_lower()
+		if not resolved.is_empty():
+			c["ecology_guild"] = resolved
+			return resolved
+
+	var fallback_guild: String = _classify_guild_gdscript_fallback(species_key, tags)
+	c["ecology_guild"] = fallback_guild
+	return fallback_guild
+
+
+static func _classify_guild_gdscript_fallback(species_key: String, tags: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append(species_key.to_lower())
+	for t_v: Variant in tags:
+		parts.append(str(t_v).to_lower())
+	var joined: String = " ".join(parts)
+	var toks: Dictionary = {}
+	var norm: String = joined.replace("_", " ").replace("-", " ").replace("/", " ").replace(".", " ")
+	for tok: String in norm.split(" ", false):
+		toks[tok] = true
+
+	for k: String in ["fish_school_flock", "dog_companion_life", "cat_playful_stalk", "spider_web_ambush", "insect_forage_swarm", "avian_flock_perch", "herd_graze_sentinel", "pack_flank_hunt", "amphibian_chorus_ambush"]:
+		if joined.contains(k):
+			return k
+	for k: String in ["fish", "carp", "trout", "salmon", "koi", "tuna", "bass", "pike", "cod", "minnow", "catfish", "goldfish", "sardine", "herring", "mackerel", "eel", "shark"]:
+		if toks.has(k) or joined.contains("fish") or joined.contains("salmon") or joined.contains("trout") or joined.contains("carp"):
+			return "fish_school_flock"
+	for k: String in ["spider", "tarantula", "silversilk", "orbweaver", "widow", "webspinner"]:
+		if toks.has(k) or joined.contains(k):
+			return "spider_web_ambush"
+	for k: String in ["frog", "toad", "amphibian", "bullfrog", "treefrog", "newt", "salamander"]:
+		if toks.has(k) or joined.contains(k):
+			return "amphibian_chorus_ambush"
+	for k: String in ["wasp", "bee", "bees", "hornet", "scorpion", "insect", "pollinator", "mantis", "beetle", "butterfly", "firefly", "dragonfly", "antfolk"]:
+		if toks.has(k) or joined.contains(k):
+			return "insect_forage_swarm"
+	if toks.has("arachnid") or joined.contains("arachnid"):
+		return "spider_web_ambush"
+	var is_comp: bool = toks.has("companion") or toks.has("pet") or toks.has("tamed") or toks.has("loyal")
+	for k: String in ["dog", "puppy", "pup", "shepherd", "retriever", "corgi", "shiba", "terrier", "mastiff", "collie", "beagle", "spaniel", "husky"]:
+		if toks.has(k):
+			return "dog_companion_life"
+	if is_comp and (toks.has("hound") or toks.has("canid")):
+		return "dog_companion_life"
+	for k: String in ["cat", "kitten", "kitty", "feline", "tabby", "calico", "lynx", "panther", "leopard", "tiger", "ocelot", "caracal", "mouser"]:
+		if toks.has(k):
+			return "cat_playful_stalk"
+	for k: String in ["sparrow", "dove", "doves", "pigeon", "crow", "raven", "hawk", "eagle", "falcon", "crane", "egret", "owl", "swallow", "swallows", "seagull", "bird", "avian", "macaw", "goose"]:
+		if toks.has(k) or joined.contains("sparrow") or joined.contains("dove") or joined.contains("crow") or joined.contains("hawk"):
+			return "avian_flock_perch"
+	for k: String in ["wolf", "wolves", "direwolf", "lion", "hyena", "hound", "hounds", "jackal", "warg", "coyote", "fox"]:
+		if toks.has(k) or joined.contains("wolf") or joined.contains("lion") or joined.contains("hyena"):
+			return "pack_flank_hunt"
+	return "herd_graze_sentinel"
+
+
+func drain_vfx_events() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ev: Dictionary in _vfx_event_queue:
+		out.append(ev.duplicate(true))
+	_vfx_event_queue.clear()
+	return out
+
+
+func get_active_web_anchors() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rec: Dictionary in _active_web_anchors:
+		var node_v: Variant = rec.get("node", null)
+		var valid: bool = node_v is Node3D and is_instance_valid(node_v)
+		out.append({
+			"id": str(rec.get("id", "")),
+			"actor_id": str(rec.get("actor_id", "")),
+			"position": rec.get("position", Vector3.ZERO),
+			"radius_m": float(rec.get("radius_m", 1.35)),
+			"timestamp": float(rec.get("timestamp", 0.0)),
+			"valid": valid,
+		})
+	return out
+
+
+func clear_web_anchors() -> void:
+	for rec: Dictionary in _active_web_anchors:
+		var node_v: Variant = rec.get("node", null)
+		if node_v is Node and is_instance_valid(node_v):
+			var n: Node = node_v as Node
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.free()
+	_active_web_anchors.clear()
+	if _web_anchors_root != null and is_instance_valid(_web_anchors_root):
+		if _web_anchors_root.get_parent() == self:
+			remove_child(_web_anchors_root)
+		_web_anchors_root.free()
+	_web_anchors_root = null
+	for c: Dictionary in _creatures:
+		c["has_web_anchor"] = false
+
+
+func _emit_guild_vfx_event(
+	actor_id: String,
+	guild: String,
+	vfx_event: String,
+	origin: Vector3,
+	direction: Vector3,
+	target_pos: Vector3,
+	intensity: float = 1.0
+) -> void:
+	var clean_ev: String = vfx_event.strip_edges().to_lower()
+	if clean_ev.is_empty():
+		return
+	var dir_n: Vector3 = direction.normalized() if direction.length_squared() > 1e-6 else Vector3.FORWARD
+	var payload: Dictionary = {
+		"actor_id": actor_id,
+		"guild": guild,
+		"vfx_event": clean_ev,
+		"origin": origin,
+		"direction": dir_n,
+		"target_pos": target_pos,
+		"intensity": clampf(intensity, 0.1, 2.0),
+		"timestamp": _sim_clock,
+	}
+	_vfx_event_queue.append(payload)
+	while _vfx_event_queue.size() > MAX_VFX_EVENT_QUEUE:
+		_vfx_event_queue.pop_front()
+	ecology_vfx_event.emit(payload.duplicate(true))
+
+
+func _harvest_animator_vfx_events(
+	c: Dictionary,
+	anim: CreatureAnimator,
+	origin: Vector3,
+	facing_yaw: float
+) -> void:
+	if anim == null or not is_instance_valid(anim):
+		return
+	var actor_id: String = str(c.get("id", ""))
+	var guild: String = str(c.get("ecology_guild", ""))
+	if guild.is_empty():
+		guild = classify_creature_ecology_guild(c)
+	var fwd: Vector3 = Vector3(sin(facing_yaw), 0.0, cos(facing_yaw))
+
+	var anim_events: Array = []
+	if anim.has_method("drain_vfx_events"):
+		var drained: Variant = anim.call("drain_vfx_events")
+		if drained is Array:
+			anim_events = drained as Array
+	elif anim.has_method("consume_vfx_events"):
+		var consumed: Variant = anim.call("consume_vfx_events")
+		if consumed is Array:
+			anim_events = consumed as Array
+	elif anim.has_method("get_active_vfx_event"):
+		var single_ev: Variant = anim.call("get_active_vfx_event")
+		if single_ev is String and not (single_ev as String).is_empty():
+			var prev_ev: String = str(c.get("_last_anim_vfx_ev", ""))
+			if single_ev != prev_ev:
+				c["_last_anim_vfx_ev"] = single_ev
+				anim_events.append(single_ev)
+		elif single_ev is Dictionary and not (single_ev as Dictionary).is_empty():
+			anim_events.append(single_ev)
+		else:
+			c["_last_anim_vfx_ev"] = ""
+
+	for ev_v: Variant in anim_events:
+		if ev_v is String:
+			var ev_name: String = (ev_v as String).strip_edges().to_lower()
+			if not ev_name.is_empty():
+				_emit_guild_vfx_event(actor_id, guild, ev_name, origin, fwd, origin + fwd * 3.0, 1.0)
+		elif ev_v is Dictionary:
+			var ed: Dictionary = ev_v as Dictionary
+			var ev_name: String = str(ed.get("vfx_event", ed.get("event", ed.get("name", "")))).strip_edges().to_lower()
+			if not ev_name.is_empty():
+				var ev_origin: Vector3 = _vec3_from_variant(ed.get("origin", origin))
+				var ev_dir: Vector3 = _vec3_from_variant(ed.get("direction", fwd))
+				var ev_tgt: Vector3 = _vec3_from_variant(ed.get("target_pos", ev_origin + ev_dir * 3.0))
+				var ev_int: float = float(ed.get("intensity", 1.0))
+				_emit_guild_vfx_event(actor_id, guild, ev_name, ev_origin, ev_dir, ev_tgt, ev_int)
+
+
+func _spawn_spider_web_anchor(actor_id: String, anchor_pos: Vector3) -> Dictionary:
+	for existing: Dictionary in _active_web_anchors:
+		if str(existing.get("actor_id", "")) == actor_id:
+			var ep: Vector3 = existing.get("position", Vector3.ZERO) as Vector3
+			if ep.distance_to(anchor_pos) <= 1.5:
+				return existing
+
+	if _web_anchors_root == null or not is_instance_valid(_web_anchors_root):
+		_web_anchors_root = Node3D.new()
+		_web_anchors_root.name = "SpiderWebAnchors"
+		add_child(_web_anchors_root)
+
+	while _active_web_anchors.size() >= MAX_ACTIVE_WEB_ANCHORS:
+		var oldest: Dictionary = _active_web_anchors.pop_front() as Dictionary
+		var old_n: Variant = oldest.get("node", null)
+		if old_n is Node and is_instance_valid(old_n):
+			var n: Node = old_n as Node
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.free()
+
+	var radius: float = 1.35
+	var spokes: int = 8
+	var rings: int = 4
+	var verts: PackedVector3Array = PackedVector3Array()
+
+	# Radial silk anchor spokes
+	for s: int in range(spokes):
+		var a: float = TAU * float(s) / float(spokes)
+		var outer := Vector3(cos(a) * radius, 0.14, sin(a) * radius)
+		verts.append(Vector3(0.0, 0.08, 0.0))
+		verts.append(outer)
+
+	# Concentric spiral capture rings
+	for r_idx: int in range(1, rings + 1):
+		var r0: float = radius * (float(r_idx) / float(rings))
+		var r1: float = radius * (float(r_idx) + 0.18) / float(rings)
+		r1 = minf(r1, radius)
+		for s: int in range(spokes):
+			var a0: float = TAU * float(s) / float(spokes)
+			var a1: float = TAU * float(s + 1) / float(spokes)
+			var frac0: float = float(s) / float(spokes)
+			var frac1: float = float(s + 1) / float(spokes)
+			var rad_a: float = lerpf(r0, r1, frac0)
+			var rad_b: float = lerpf(r0, r1, frac1)
+			var y_h: float = 0.08 + 0.06 * (float(r_idx) / float(rings))
+			verts.append(Vector3(cos(a0) * rad_a, y_h, sin(a0) * rad_a))
+			verts.append(Vector3(cos(a1) * rad_b, y_h, sin(a1) * rad_b))
+
+	var arr_mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.92, 0.94, 0.98, 0.62)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var web_id: String = "spider_web_%s_%d" % [actor_id, _guild_tick_seq]
+	var mi := MeshInstance3D.new()
+	mi.name = web_id
+	mi.mesh = arr_mesh
+	mi.material_override = mat
+	mi.position = anchor_pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("actor_id", actor_id)
+	mi.set_meta("anchor_pos", anchor_pos)
+	mi.set_meta("web_radius_m", radius)
+	_web_anchors_root.add_child(mi)
+
+	var rec: Dictionary = {
+		"id": web_id,
+		"actor_id": actor_id,
+		"position": anchor_pos,
+		"radius_m": radius,
+		"timestamp": _sim_clock,
+		"node": mi,
+	}
+	_active_web_anchors.append(rec)
+	spider_web_anchored.emit({
+		"id": web_id,
+		"actor_id": actor_id,
+		"position": anchor_pos,
+		"radius_m": radius,
+		"timestamp": _sim_clock,
+	})
+	return rec
+
+
+static func _vec3_to_arr(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+func _vec3_list_to_arr(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			out.append(_vec3_to_arr(_vec3_from_variant(item)))
+	return out
+
+
+func step_living_ecosystem_guilds(delta: float, stimuli: Dictionary = {}) -> Dictionary:
+	var dt: float = clampf(delta, 0.001, 0.25)
+	_guild_tick_seq += 1
+	var visual_pass_filter: bool = bool(stimuli.get("_visual_pass_filter", false))
+	var filter_ids: Array = stimuli.get("actor_ids", []) as Array if stimuli.get("actor_ids", null) is Array else []
+
+	var guild_counts: Dictionary = {}
+	var eligible: Array[Dictionary] = []
+	for c: Dictionary in _creatures:
+		if not bool(c.get("alive", true)):
+			continue
+		var cid: String = str(c.get("id", ""))
+		if cid == "hunt_contract_target":
+			continue
+		if not filter_ids.is_empty() and not filter_ids.has(cid):
+			continue
+		if float(c.get("override_ai_ttl_s", 0.0)) > 0.0 or float(c.get("stun_timer", 0.0)) > 0.0:
+			continue
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var guild_id: String = classify_creature_ecology_guild(c)
+		if visual_pass_filter:
+			var is_explicit: bool = bool(c.get("guild_ai_enabled", false))
+			var is_specialized: bool = guild_id in [
+				"fish_school_flock",
+				"dog_companion_life",
+				"cat_playful_stalk",
+				"spider_web_ambush",
+				"insect_forage_swarm",
+				"amphibian_chorus_ambush",
+			]
+			if not is_explicit and not is_specialized:
+				continue
+		guild_counts[guild_id] = int(guild_counts.get(guild_id, 0)) + 1
+		eligible.append(c)
+
+	if eligible.is_empty():
+		return {
+			"ok": true,
+			"tick": int(stimuli.get("tick", _guild_tick_seq)),
+			"backend": _rust_npc_agent_backend,
+			"directives": [],
+			"school_cohesion01": 0.0,
+			"active_scatter_count": 0,
+			"web_anchors_requested": 0,
+		}
+
+	var guild_role_cursor: Dictionary = {}
+	var actors_payload: Array = []
+	var actor_map: Dictionary = {}
+	for c: Dictionary in eligible:
+		var cid: String = str(c.get("id", ""))
+		var g_id: String = str(c.get("ecology_guild", classify_creature_ecology_guild(c)))
+		var role_idx: int = int(c.get("guild_role_index", guild_role_cursor.get(g_id, 0)))
+		guild_role_cursor[g_id] = int(guild_role_cursor.get(g_id, 0)) + 1
+		var c_node: Node3D = c["node"] as Node3D
+		var pos_v: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		var home_v: Vector3 = c.get("home_pos", c.get("home", pos_v)) as Vector3
+		if not c.has("home_pos"):
+			c["home_pos"] = home_v
+		var vel_v: Vector3 = c.get("guild_velocity", Vector3.ZERO) as Vector3
+		var max_hp: float = maxf(1.0, float(c.get("max_hp", 60.0)))
+		var hp_r: float = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
+		var fam_l: String = ("%s %s %s" % [str(c.get("family_id", "")), str(c.get("species_id", "")), str(c.get("entry_id", ""))]).to_lower()
+		var is_ven: bool = bool(c.get("is_venomous", fam_l.contains("venom") or fam_l.contains("poison") or fam_l.contains("wasp") or fam_l.contains("scorpion") or fam_l.contains("hornet") or fam_l.contains("spider")))
+		actors_payload.append({
+			"id": cid,
+			"guild": g_id,
+			"pos": _vec3_to_arr(pos_v),
+			"vel": _vec3_to_arr(vel_v),
+			"home_pos": _vec3_to_arr(home_v),
+			"hp_ratio": hp_r,
+			"energy01": clampf(float(c.get("energy01", 0.85)), 0.0, 1.0),
+			"has_web_anchor": bool(c.get("has_web_anchor", false)),
+			"scatter_timer_s": maxf(0.0, float(c.get("scatter_timer_s", 0.0))),
+			"role_index": role_idx,
+			"pack_size": maxi(1, int(guild_counts.get(g_id, 1))),
+			"is_venomous": is_ven,
+		})
+		actor_map[cid] = c
+
+	var tick_val: int = int(stimuli.get("tick", _guild_tick_seq))
+	var stim_payload: Dictionary = {
+		"tick": tick_val,
+		"dt_sec": dt,
+		"day_phase01": clampf(float(stimuli.get("day_phase01", 0.5)), 0.0, 1.0),
+		"is_raining": bool(stimuli.get("is_raining", false)),
+		"player_pos": _vec3_to_arr(_vec3_from_variant(stimuli.get("player_pos", Vector3(100.0, 0.0, 100.0)))),
+		"player_speed": maxf(0.0, float(stimuli.get("player_speed", 0.0))),
+		"player_splashing": bool(stimuli.get("player_splashing", false)),
+		"treasure_nodes": _vec3_list_to_arr(stimuli.get("treasure_nodes", [])),
+		"moving_chase_targets": _vec3_list_to_arr(stimuli.get("moving_chase_targets", [])),
+		"flower_or_perch_nodes": _vec3_list_to_arr(stimuli.get("flower_or_perch_nodes", [])),
+		"threat_level01": clampf(float(stimuli.get("threat_level01", 0.0)), 0.0, 1.0),
+	}
+	if stimuli.has("nearby_fire_pos") and stimuli["nearby_fire_pos"] != null:
+		stim_payload["nearby_fire_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_fire_pos"]))
+	if stimuli.has("nearby_water_pos") and stimuli["nearby_water_pos"] != null:
+		stim_payload["nearby_water_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["nearby_water_pos"]))
+	if stimuli.has("threat_pos") and stimuli["threat_pos"] != null:
+		stim_payload["threat_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["threat_pos"]))
+	if stimuli.has("insect_prey_pos") and stimuli["insect_prey_pos"] != null:
+		stim_payload["insect_prey_pos"] = _vec3_to_arr(_vec3_from_variant(stimuli["insect_prey_pos"]))
+
+	var report: Dictionary = {}
+	var backend: String = "gdscript_fallback"
+	var agent: Node = ensure_rust_npc_agent()
+	if agent != null and agent.has_method("step_living_ecosystem_guilds_json"):
+		var raw_reply: String = str(agent.call(
+			"step_living_ecosystem_guilds_json",
+			JSON.stringify(actors_payload),
+			JSON.stringify(stim_payload)
+		))
+		var parsed: Variant = JSON.parse_string(raw_reply)
+		if parsed is Dictionary and bool((parsed as Dictionary).get("ok", false)):
+			report = parsed as Dictionary
+			backend = "SeedNpcAgentNode"
+
+	if report.is_empty():
+		report = _step_living_ecosystem_guilds_gdscript_fallback(actors_payload, stim_payload)
+
+	var directives_raw: Variant = report.get("directives", [])
+	var directives: Array = directives_raw as Array if directives_raw is Array else []
+	for d_v: Variant in directives:
+		if not (d_v is Dictionary):
+			continue
+		var d: Dictionary = d_v as Dictionary
+		var aid: String = str(d.get("actor_id", ""))
+		if not actor_map.has(aid):
+			continue
+		var c: Dictionary = actor_map[aid] as Dictionary
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var guild_id: String = str(d.get("guild", c.get("ecology_guild", "herd_graze_sentinel")))
+		var state_id: String = str(d.get("state_id", "idle"))
+		var desired_clip: String = str(d.get("animation_clip", "idle"))
+		var desired_vel: Vector3 = _vec3_from_variant(d.get("desired_velocity", Vector3.ZERO))
+		var move_tgt: Vector3 = _vec3_from_variant(d.get("move_target", c_node.position))
+		var look_raw: Variant = d.get("look_target", null)
+		var look_tgt: Vector3 = _vec3_from_variant(look_raw) if look_raw != null else move_tgt
+
+		# Smooth steering velocity & facing orientation
+		var prev_vel: Vector3 = c.get("guild_velocity", Vector3.ZERO) as Vector3
+		var smooth_vel: Vector3 = prev_vel.lerp(desired_vel, clampf(dt * 8.0, 0.0, 1.0))
+		c["guild_velocity"] = smooth_vel
+		var cur_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
+		var home_pos: Vector3 = c.get("home_pos", cur_pos) as Vector3
+		var roam_r: float = float(c.get("roam_radius", 16.0))
+		var next_pos: Vector3 = cur_pos + smooth_vel * dt
+		if guild_id != "avian_flock_perch" and guild_id != "fish_school_flock":
+			next_pos.y = home_pos.y
+		var off_xz := Vector2(next_pos.x - home_pos.x, next_pos.z - home_pos.z)
+		var max_leash: float = maxf(roam_r * 2.4, 24.0)
+		if guild_id != "dog_companion_life" and off_xz.length() > max_leash:
+			off_xz = off_xz.normalized() * max_leash
+			next_pos.x = home_pos.x + off_xz.x
+			next_pos.z = home_pos.z + off_xz.y
+		c["world_pos"] = next_pos
+		c_node.position = next_pos
+
+		var face_vec: Vector3 = Vector3(smooth_vel.x, 0.0, smooth_vel.z)
+		if face_vec.length_squared() < 0.04:
+			face_vec = Vector3(look_tgt.x - next_pos.x, 0.0, look_tgt.z - next_pos.z)
+		if face_vec.length_squared() > 1e-4:
+			var target_yaw: float = atan2(face_vec.x, face_vec.z)
+			c_node.rotation.y = lerp_angle(c_node.rotation.y, target_yaw, clampf(dt * 7.5, 0.0, 1.0))
+		c["facing_yaw"] = c_node.rotation.y
+
+		c["scatter_timer_s"] = maxf(0.0, float(d.get("next_scatter_timer_s", 0.0)))
+		c["guild_state_id"] = state_id
+		c["guild_signal_tag"] = str(d.get("signal_tag", "")) if d.get("signal_tag", null) != null else ""
+		c["guild_cohesion01"] = float(d.get("cohesion_metric01", 1.0))
+		c_node.set_meta("ecology_guild", guild_id)
+		c_node.set_meta("guild_state_id", state_id)
+
+		# Clade-dignity gated live CreatureAnimator playback (zero spastic jitter)
+		var cue: Dictionary = resolve_emergent_animator_cue(c, desired_clip)
+		var safe_prim: String = str(cue.get("primitive", desired_clip))
+		var safe_habit: String = str(cue.get("habit", _classify_habit_from_primitive(safe_prim)))
+		c["ecology_habit"] = safe_habit
+		c["emergent_state"] = str(cue.get("emergent_state", desired_clip))
+		c_node.set_meta("ecology_habit", safe_habit)
+		var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+		if anim != null and is_instance_valid(anim):
+			var prev_prim: String = str(c.get("active_primitive", "idle"))
+			if safe_prim != prev_prim:
+				c["active_primitive"] = safe_prim
+				anim.transition_to_cue({
+					"primitive": safe_prim,
+					"channel": str(cue.get("channel", "posture")),
+					"intensity": float(cue.get("intensity", 0.76)),
+					"loop_mode": str(cue.get("loop_mode", "loop")),
+					"variant_seed": int(c.get("seed", 1)),
+				}, 0.16)
+			anim.set("_base_root_pos", next_pos)
+			anim.set("_base_root_rot", Vector3(0.0, c_node.rotation.y, 0.0))
+			if not visual_pass_filter:
+				anim.step_animation(dt)
+				_harvest_animator_vfx_events(c, anim, next_pos, c_node.rotation.y)
+
+		# Spider Web-Trap Placement
+		var web_raw: Variant = d.get("spawn_web_anchor", null)
+		if web_raw != null:
+			var anchor_v: Vector3 = _vec3_from_variant(web_raw)
+			_spawn_spider_web_anchor(aid, anchor_v)
+			c["has_web_anchor"] = true
+
+		# VFX Hook Emission
+		var vfx_raw: Variant = d.get("vfx_event", null)
+		if vfx_raw != null:
+			var vfx_name: String = str(vfx_raw).strip_edges().to_lower()
+			if not vfx_name.is_empty():
+				var dir_v: Vector3 = look_tgt - next_pos
+				if dir_v.length_squared() < 1e-4:
+					dir_v = Vector3(sin(c_node.rotation.y), 0.0, cos(c_node.rotation.y))
+				_emit_guild_vfx_event(aid, guild_id, vfx_name, next_pos, dir_v, look_tgt, 1.0)
+
+	report["ok"] = true
+	report["backend"] = backend
+	return report
+
+
+func _step_living_ecosystem_guilds_gdscript_fallback(
+	actors_payload: Array,
+	stim_payload: Dictionary
+) -> Dictionary:
+	# Minimal deterministic headless fallback when native SeedNpcAgentNode is unloaded.
+	var tick_val: int = int(stim_payload.get("tick", _guild_tick_seq))
+	var dt: float = maxf(0.001, float(stim_payload.get("dt_sec", 0.05)))
+	var player_pos: Vector3 = _vec3_from_variant(stim_payload.get("player_pos", Vector3(100.0, 0.0, 100.0)))
+	var player_speed: float = float(stim_payload.get("player_speed", 0.0))
+	var player_splashing: bool = bool(stim_payload.get("player_splashing", false))
+	var is_raining: bool = bool(stim_payload.get("is_raining", false))
+	var day_phase: float = float(stim_payload.get("day_phase01", 0.5))
+	var has_threat: bool = stim_payload.has("threat_pos") and stim_payload["threat_pos"] != null
+	var threat_pos: Vector3 = _vec3_from_variant(stim_payload["threat_pos"]) if has_threat else Vector3.ZERO
+	var has_water: bool = stim_payload.has("nearby_water_pos") and stim_payload["nearby_water_pos"] != null
+	var water_pos: Vector3 = _vec3_from_variant(stim_payload["nearby_water_pos"]) if has_water else Vector3.ZERO
+	var has_fire: bool = stim_payload.has("nearby_fire_pos") and stim_payload["nearby_fire_pos"] != null
+	var fire_pos: Vector3 = _vec3_from_variant(stim_payload["nearby_fire_pos"]) if has_fire else Vector3.ZERO
+	var has_bug: bool = stim_payload.has("insect_prey_pos") and stim_payload["insect_prey_pos"] != null
+	var bug_pos: Vector3 = _vec3_from_variant(stim_payload["insect_prey_pos"]) if has_bug else Vector3.ZERO
+	var treasures: Array = stim_payload.get("treasure_nodes", []) as Array
+	var chases: Array = stim_payload.get("moving_chase_targets", []) as Array
+	var perches: Array = stim_payload.get("flower_or_perch_nodes", []) as Array
+
+	var directives: Array = []
+	var active_scatter: int = 0
+	var web_reqs: int = 0
+	for a_v: Variant in actors_payload:
+		var a: Dictionary = a_v as Dictionary
+		var aid: String = str(a.get("id", ""))
+		var g: String = str(a.get("guild", "herd_graze_sentinel"))
+		var pos: Vector3 = _vec3_from_variant(a.get("pos", Vector3.ZERO))
+		var home: Vector3 = _vec3_from_variant(a.get("home_pos", pos))
+		var hp_r: float = float(a.get("hp_ratio", 1.0))
+		var energy: float = float(a.get("energy01", 0.8))
+		var has_web: bool = bool(a.get("has_web_anchor", false))
+		var prev_sc: float = float(a.get("scatter_timer_s", 0.0))
+		var role_idx: int = int(a.get("role_index", 0))
+		var pack_sz: int = maxi(1, int(a.get("pack_size", 1)))
+		var is_ven: bool = bool(a.get("is_venomous", false))
+
+		var state_id: String = "idle"
+		var clip: String = "idle"
+		var move_tgt: Vector3 = home
+		var vel: Vector3 = Vector3.ZERO
+		var look_tgt: Variant = null
+		var vfx_ev: Variant = null
+		var web_anchor: Variant = null
+		var sig: Variant = null
+		var next_sc: float = 0.0
+
+		match g:
+			"fish_school_flock":
+				var dp: float = Vector2(pos.x - player_pos.x, pos.z - player_pos.z).length()
+				if dp < 6.5 and (player_splashing or player_speed > 1.6):
+					var away := Vector3(pos.x - player_pos.x, 0.0, pos.z - player_pos.z)
+					away = away.normalized() if away.length_squared() > 1e-4 else Vector3.RIGHT
+					state_id = "splash_scatter"
+					clip = "flock_dart"
+					vel = away * 4.4
+					move_tgt = pos + away * 6.0
+					next_sc = maxf(2.8, prev_sc)
+					sig = "splash_scatter"
+				elif prev_sc > 0.0:
+					next_sc = maxf(0.0, prev_sc - dt)
+					state_id = "school_regroup" if next_sc <= 1.2 else "splash_scatter"
+					clip = "flock_dart"
+					var to_h := (home - pos)
+					vel = (to_h.normalized() * 2.6) if to_h.length_squared() > 1e-4 else Vector3.ZERO
+					move_tgt = home
+				else:
+					state_id = "boids_schooling"
+					clip = "flock_dart"
+					var ang: float = float(tick_val) * 0.04 + float(role_idx) * 0.4
+					move_tgt = home + Vector3(cos(ang) * 3.0, 0.0, sin(ang) * 3.0)
+					var d_m := move_tgt - pos
+					vel = d_m.normalized() * 1.8 if d_m.length_squared() > 1e-4 else Vector3.RIGHT
+			"dog_companion_life":
+				var dp: float = pos.distance_to(player_pos)
+				if has_threat and pos.distance_to(threat_pos) <= 12.0:
+					state_id = "alert_bark"
+					clip = "roar"
+					look_tgt = _vec3_to_arr(threat_pos)
+					sig = "threat_alert_bark"
+				elif not treasures.is_empty():
+					var tpos: Vector3 = _vec3_from_variant(treasures[0])
+					if pos.distance_to(tpos) <= 14.0:
+						state_id = "treasure_point" if pos.distance_to(tpos) <= 1.8 else "treasure_approach"
+						clip = "sniff_treasure"
+						move_tgt = tpos
+						look_tgt = _vec3_to_arr(tpos)
+						sig = "treasure_found" if pos.distance_to(tpos) <= 1.8 else "treasure_scent"
+						if pos.distance_to(tpos) > 1.8:
+							vel = (tpos - pos).normalized() * 3.2
+				elif dp > 4.5 or (player_speed > 0.6 and dp > 2.2):
+					state_id = "follow_owner"
+					clip = "trot"
+					move_tgt = player_pos
+					vel = (player_pos - pos).normalized() * maxf(2.6, player_speed * 1.15)
+				elif has_fire and pos.distance_to(fire_pos) <= 8.0 and (energy < 0.45 or is_raining):
+					state_id = "hearth_rest"
+					clip = "sleep_rest" if energy < 0.30 else "groom_stretch"
+					look_tgt = _vec3_to_arr(fire_pos)
+				else:
+					state_id = "happy_circle"
+					clip = "circle_play"
+					var ang: float = atan2(pos.z - player_pos.z, pos.x - player_pos.x) + 0.35
+					move_tgt = player_pos + Vector3(cos(ang) * 2.4, 0.0, sin(ang) * 2.4)
+					vel = (move_tgt - pos).normalized() * 3.0 if move_tgt.distance_to(pos) > 0.1 else Vector3.RIGHT * 3.0
+			"cat_playful_stalk":
+				if has_water and pos.distance_to(water_pos) < 2.2:
+					var away := (pos - water_pos)
+					away.y = 0.0
+					away = away.normalized() if away.length_squared() > 1e-4 else Vector3.RIGHT
+					state_id = "avoid_water"
+					clip = "flee"
+					vel = away * 3.0
+					move_tgt = pos + away * 3.0
+				elif not chases.is_empty():
+					var ct: Vector3 = _vec3_from_variant(chases[0])
+					var dc: float = pos.distance_to(ct)
+					if dc <= 10.0:
+						state_id = "playful_pounce" if dc <= 2.4 else "playful_stalk"
+						clip = "attack_pounce" if dc <= 2.4 else "stalk_chase"
+						move_tgt = ct
+						look_tgt = _vec3_to_arr(ct)
+						vel = (ct - pos).normalized() * (4.2 if dc <= 2.4 else 1.45)
+				else:
+					state_id = "groom_stretch"
+					clip = "groom_stretch" if ((tick_val / 40) + role_idx) % 2 == 0 else "sunbathe"
+			"spider_web_ambush":
+				if not has_web:
+					var anchor: Vector3 = _vec3_from_variant(perches[0]) if not perches.is_empty() else (home + Vector3(0.8, 0.0, 0.8))
+					if pos.distance_to(anchor) <= 1.0:
+						state_id = "weave_web"
+						clip = "web_weave"
+						vfx_ev = "web_weave"
+						web_anchor = _vec3_to_arr(anchor)
+						sig = "web_anchored"
+					else:
+						state_id = "move_to_web_site"
+						clip = "prowl"
+						move_tgt = anchor
+						vel = (anchor - pos).normalized() * 2.2
+				else:
+					var tgt: Vector3 = threat_pos if (has_threat and pos.distance_to(threat_pos) <= 7.5) else player_pos
+					var dtgt: float = pos.distance_to(tgt)
+					if dtgt <= 7.5:
+						if dtgt > 2.6:
+							state_id = "silk_snare"
+							clip = "silk_shoot"
+							vfx_ev = "silk_shoot"
+						else:
+							state_id = "venom_strike"
+							clip = "venom_spit" if (is_ven and dtgt > 1.5) else "venom_sting"
+							vfx_ev = clip
+						move_tgt = tgt
+						look_tgt = _vec3_to_arr(tgt)
+						vel = (tgt - pos).normalized() * 2.0
+					else:
+						state_id = "web_ambush_wait"
+						clip = "idle"
+			"insect_forage_swarm":
+				var intr: Vector3 = threat_pos if (has_threat and home.distance_to(threat_pos) <= 6.5) else player_pos
+				if home.distance_to(intr) <= 6.5:
+					var sk: String = "venom_sting" if pos.distance_to(intr) <= 2.4 else ("poison_spray" if (is_ven and role_idx % 2 == 1) else "venom_spit")
+					state_id = "nest_venom_defense"
+					clip = sk
+					vfx_ev = sk
+					move_tgt = intr
+					look_tgt = _vec3_to_arr(intr)
+					vel = (intr - pos).normalized() * 3.8
+				elif not perches.is_empty():
+					var fl: Vector3 = _vec3_from_variant(perches[((tick_val / 30) + role_idx) % perches.size()])
+					state_id = "flower_forage" if pos.distance_to(fl) <= 0.9 else "flower_hop"
+					clip = "forage" if pos.distance_to(fl) <= 0.9 else "flock_dart"
+					move_tgt = fl
+					if pos.distance_to(fl) > 0.9:
+						vel = (fl - pos).normalized() * 2.6
+				else:
+					state_id = "forage_hover"
+					clip = "forage"
+			"avian_flock_perch":
+				if (pos.distance_to(player_pos) <= 5.5 and player_speed >= 2.2) or prev_sc > 0.0:
+					var away := (pos - player_pos)
+					away.y = 0.0
+					away = away.normalized() if away.length_squared() > 1e-4 else Vector3.RIGHT
+					state_id = "startle_flush"
+					clip = "flee"
+					vel = Vector3(away.x * 4.8, 2.6, away.z * 4.8)
+					next_sc = maxf(3.0, prev_sc) if pos.distance_to(player_pos) <= 5.5 else maxf(0.0, prev_sc - dt)
+				elif not perches.is_empty() and ((tick_val / 60) % 2 == 0):
+					var p_node: Vector3 = _vec3_from_variant(perches[role_idx % perches.size()])
+					state_id = "perch_peck" if pos.distance_to(p_node) <= 1.1 else "swoop_to_perch"
+					clip = "perch_peck" if pos.distance_to(p_node) <= 1.1 else "fly_flap"
+					move_tgt = p_node
+					if pos.distance_to(p_node) > 1.1:
+						vel = (p_node - pos).normalized() * 3.6
+				else:
+					state_id = "sky_flock_wheel"
+					clip = "flock_dart"
+					var ang: float = float(tick_val) * 0.06 + float(role_idx) * 0.4
+					move_tgt = home + Vector3(cos(ang) * 8.0, 5.5, sin(ang) * 8.0)
+					vel = (move_tgt - pos).normalized() * 4.0 if move_tgt.distance_to(pos) > 0.2 else Vector3.RIGHT * 4.0
+			"herd_graze_sentinel":
+				if (has_threat and pos.distance_to(threat_pos) <= 14.0) or prev_sc > 0.0:
+					var src: Vector3 = threat_pos if has_threat else player_pos
+					var away := (pos - src)
+					away.y = 0.0
+					away = away.normalized() if away.length_squared() > 1e-4 else Vector3.RIGHT
+					state_id = "herd_escape"
+					clip = "stotting_flee"
+					vel = away * 4.4
+					next_sc = maxf(3.2, prev_sc) if has_threat else maxf(0.0, prev_sc - dt)
+				elif (role_idx % pack_sz) == ((tick_val / 50) % pack_sz):
+					state_id = "sentinel_watch"
+					clip = "ear_flick_alert"
+				else:
+					state_id = "herd_graze"
+					clip = "graze"
+			"pack_flank_hunt":
+				var prey: Vector3 = threat_pos if has_threat else player_pos
+				if hp_r < 0.30:
+					state_id = "wounded_retreat"
+					clip = "flee"
+					vel = (home - prey).normalized() * 4.2 if home.distance_to(prey) > 0.1 else Vector3.BACK * 4.2
+				elif role_idx == 0 and pos.distance_to(prey) <= 18.0 and pos.distance_to(prey) > 7.0 and (tick_val % 40) < 6:
+					state_id = "alpha_rally_howl"
+					clip = "pack_howl"
+					look_tgt = _vec3_to_arr(prey)
+				else:
+					var theta: float = TAU * float(role_idx) / float(pack_sz)
+					var slot: Vector3 = prey + Vector3(cos(theta) * 4.0, 0.0, sin(theta) * 4.0)
+					state_id = "flank_encircle"
+					clip = "run" if pos.distance_to(slot) > 1.2 else "prowl"
+					move_tgt = slot
+					look_tgt = _vec3_to_arr(prey)
+					if pos.distance_to(slot) > 0.5:
+						vel = (slot - pos).normalized() * 3.8
+			"amphibian_chorus_ambush":
+				if (has_threat and pos.distance_to(threat_pos) <= 4.0) or pos.distance_to(player_pos) <= 3.2:
+					var esc: Vector3 = water_pos if has_water else (pos + Vector3(3.0, 0.0, 0.0))
+					state_id = "splash_dive_escape"
+					clip = "flee"
+					move_tgt = esc
+					vel = (esc - pos).normalized() * 3.8 if esc.distance_to(pos) > 0.1 else Vector3.RIGHT * 3.8
+					next_sc = 2.0
+				elif has_bug and pos.distance_to(bug_pos) <= 3.5:
+					if pos.distance_to(bug_pos) <= 2.2:
+						state_id = "amphibian_strike"
+						clip = ("spore_burst" if role_idx % 2 == 1 else "venom_spit") if is_ven else "tongue_lash"
+						if is_ven:
+							vfx_ev = clip
+						look_tgt = _vec3_to_arr(bug_pos)
+					else:
+						state_id = "motionless_stalk"
+						clip = "idle"
+						look_tgt = _vec3_to_arr(bug_pos)
+				elif day_phase >= 0.72 or day_phase < 0.25 or is_raining:
+					state_id = "shoreline_chorus"
+					clip = "throat_sac_croak"
+					sig = "chorus_phase_%d" % ((tick_val + role_idx * 3) % 4)
+				else:
+					state_id = "shoreline_rest"
+					clip = "idle"
+
+		if next_sc > 0.0 or state_id.contains("scatter") or state_id.contains("flush") or state_id.contains("escape"):
+			active_scatter += 1
+		if web_anchor != null:
+			web_reqs += 1
+		directives.append({
+			"actor_id": aid,
+			"guild": g,
+			"state_id": state_id,
+			"animation_clip": clip,
+			"move_target": _vec3_to_arr(move_tgt),
+			"desired_velocity": _vec3_to_arr(vel),
+			"look_target": look_tgt,
+			"vfx_event": vfx_ev,
+			"spawn_web_anchor": web_anchor,
+			"signal_tag": sig,
+			"next_scatter_timer_s": next_sc,
+			"cohesion_metric01": 0.85,
+		})
+
+	return {
+		"ok": true,
+		"tick": tick_val,
+		"directives": directives,
+		"school_cohesion01": 0.85,
+		"active_scatter_count": active_scatter,
+		"web_anchors_requested": web_reqs,
+	}
 
 
 func _sync_eye_materials(

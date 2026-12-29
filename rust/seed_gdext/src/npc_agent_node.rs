@@ -13,9 +13,10 @@ use seed_core::daily_jobs::{
     SocietyWeather, WarAlert,
 };
 use seed_core::ecology_ai::{
-    decide_collective_camp_behavior, species_ai_doctrine, CampLifeContext, CampMemberSnapshot,
-    CampRole, CampState, CollectiveCampInput, EcologyContext, EcologyPlanner, WildMonsterContext,
-    WildMonsterSpecies,
+    classify_ecology_guild, decide_collective_camp_behavior, species_ai_doctrine,
+    step_living_ecosystem_guilds, CampLifeContext, CampMemberSnapshot, CampRole, CampState,
+    CollectiveCampInput, EcologyContext, EcologyGuild, EcologyPlanner, GuildActorInput,
+    GuildWorldStimuli, WildMonsterContext, WildMonsterSpecies,
 };
 use seed_core::ecosystem_migration;
 use seed_core::faction_economy_contracts;
@@ -1334,6 +1335,45 @@ impl SeedNpcAgentNode {
             Err(err) => error_json(&format!("invalid_equipment_temper_input: {err}")),
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Track #8 Wave 2 Living Ecosystem 9-Guild AI Bridges
+    // -------------------------------------------------------------------------
+
+    /// Deterministically classify any species/catalog ID and tag list into one of
+    /// the 9 living ecosystem guilds (`snake_case` ID).
+    #[func]
+    pub fn classify_ecology_guild(&self, species_id: GString, tags_json: GString) -> GString {
+        let raw_species = species_id.to_string();
+        let lookup = if raw_species.trim().is_empty() {
+            self.family_id.as_str()
+        } else {
+            raw_species.as_str()
+        };
+        let tags = parse_guild_tags_json(&tags_json.to_string());
+        let guild = classify_ecology_guild(lookup, &tags);
+        GString::from(guild.as_str())
+    }
+
+    /// Evaluate one deterministic tick of the 9-guild Living Ecosystem AI engine
+    /// via `seed_core::ecology_ai::step_living_ecosystem_guilds`.
+    #[func]
+    pub fn step_living_ecosystem_guilds_json(
+        &self,
+        actors_json: GString,
+        stimuli_json: GString,
+    ) -> GString {
+        let actors = match parse_guild_actors_json(&actors_json.to_string()) {
+            Ok(list) => list,
+            Err(err) => return error_json(&format!("invalid_guild_actors_json: {err}")),
+        };
+        let stimuli = match parse_guild_stimuli_json(&stimuli_json.to_string()) {
+            Ok(s) => s,
+            Err(err) => return error_json(&format!("invalid_guild_stimuli_json: {err}")),
+        };
+        let report = step_living_ecosystem_guilds(&actors, &stimuli);
+        wrap_ok_value(serde_json::to_value(&report))
+    }
 }
 
 fn parse_wild_monster_context(raw: &str) -> WildMonsterContext {
@@ -2431,4 +2471,186 @@ fn parse_biome_ecosystem_migration_request(
         day_index: parse_optional_u64_field(map, "day_index", 0)?,
         seed: parse_optional_u64_field(map, "seed", 0)?,
     })
+}
+
+// -----------------------------------------------------------------------------
+// Track #8 Wave 2 Living Ecosystem Guild AI Zero-Panic JSON Parsers
+// -----------------------------------------------------------------------------
+
+fn parse_guild_tags_json(raw: &str) -> Vec<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(trimmed) {
+        return arr
+            .into_iter()
+            .filter_map(|v| match v {
+                Value::String(s) => {
+                    let t = s.trim().to_string();
+                    if t.is_empty() {
+                        None
+                    } else {
+                        Some(t)
+                    }
+                }
+                _ => None,
+            })
+            .collect();
+    }
+    trimmed
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn parse_vec3_list(val: Option<&Value>) -> Vec<[f32; 3]> {
+    let mut out = Vec::new();
+    if let Some(Value::Array(arr)) = val {
+        for item in arr {
+            if let Some(v) = parse_vec3_opt(item) {
+                out.push(v);
+            }
+        }
+    }
+    out
+}
+
+fn parse_guild_actors_json(raw: &str) -> Result<Vec<GuildActorInput>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "[]" {
+        return Ok(Vec::new());
+    }
+    if let Ok(parsed) = serde_json::from_str::<Vec<GuildActorInput>>(trimmed) {
+        return Ok(parsed);
+    }
+    let val = serde_json::from_str::<Value>(trimmed).map_err(|e| e.to_string())?;
+    let arr = val
+        .as_array()
+        .ok_or_else(|| "expected_json_array".to_string())?;
+    let mut out = Vec::with_capacity(arr.len());
+    for (idx, item) in arr.iter().enumerate() {
+        let obj = item
+            .as_object()
+            .ok_or_else(|| format!("actors[{idx}]_expected_object"))?;
+        let id = get_str(obj, "id")
+            .or_else(|| get_str(obj, "actor_id"))
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("guild_actor_{idx}"));
+        let tags: Vec<String> = match obj.get("tags") {
+            Some(Value::Array(t_arr)) => t_arr
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect(),
+            _ => Vec::new(),
+        };
+        let guild = match get_str(obj, "guild").and_then(EcologyGuild::from_str_id) {
+            Some(g) => g,
+            None => {
+                let sp = get_str(obj, "species_id")
+                    .or_else(|| get_str(obj, "family_id"))
+                    .or_else(|| get_str(obj, "entry_id"))
+                    .unwrap_or("");
+                classify_ecology_guild(sp, &tags)
+            }
+        };
+        let pos = parse_vec3_field(obj, "pos", [0.0, 0.0, 0.0]);
+        let vel = parse_vec3_field(obj, "vel", [0.0, 0.0, 0.0]);
+        let home_pos = parse_vec3_field(obj, "home_pos", pos);
+        let hp_ratio = obj
+            .get("hp_ratio")
+            .and_then(Value::as_f64)
+            .map(|v| v as f32)
+            .unwrap_or(1.0);
+        let energy01 = obj
+            .get("energy01")
+            .and_then(Value::as_f64)
+            .map(|v| v as f32)
+            .unwrap_or(0.8);
+        let has_web_anchor = obj
+            .get("has_web_anchor")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let scatter_timer_s = obj
+            .get("scatter_timer_s")
+            .and_then(Value::as_f64)
+            .map(|v| v as f32)
+            .unwrap_or(0.0);
+        let role_index = obj
+            .get("role_index")
+            .and_then(Value::as_u64)
+            .unwrap_or(idx as u64)
+            .min(u64::from(u32::MAX)) as u32;
+        let pack_size = obj
+            .get("pack_size")
+            .and_then(Value::as_u64)
+            .unwrap_or(1)
+            .clamp(1, u64::from(u32::MAX)) as u32;
+        let is_venomous = obj
+            .get("is_venomous")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        out.push(GuildActorInput {
+            id,
+            guild,
+            pos,
+            vel,
+            home_pos,
+            hp_ratio,
+            energy01,
+            has_web_anchor,
+            scatter_timer_s,
+            role_index,
+            pack_size,
+            is_venomous,
+        });
+    }
+    Ok(out)
+}
+
+fn parse_guild_stimuli_json(raw: &str) -> Result<GuildWorldStimuli, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "{}" {
+        return Ok(GuildWorldStimuli::default());
+    }
+    if let Ok(parsed) = serde_json::from_str::<GuildWorldStimuli>(trimmed) {
+        return Ok(parsed);
+    }
+    let map = parse_json_object(trimmed)?;
+    let mut stim = GuildWorldStimuli::default();
+    if let Some(t) = map.get("tick").and_then(Value::as_u64) {
+        stim.tick = t;
+    }
+    if let Some(dt) = map.get("dt_sec").and_then(Value::as_f64) {
+        stim.dt_sec = dt as f32;
+    }
+    if let Some(dp) = map.get("day_phase01").and_then(Value::as_f64) {
+        stim.day_phase01 = dp as f32;
+    }
+    if let Some(r) = map.get("is_raining").and_then(Value::as_bool) {
+        stim.is_raining = r;
+    }
+    if let Some(p) = map.get("player_pos").and_then(parse_vec3_opt) {
+        stim.player_pos = p;
+    }
+    if let Some(ps) = map.get("player_speed").and_then(Value::as_f64) {
+        stim.player_speed = ps as f32;
+    }
+    if let Some(sp) = map.get("player_splashing").and_then(Value::as_bool) {
+        stim.player_splashing = sp;
+    }
+    stim.nearby_fire_pos = map.get("nearby_fire_pos").and_then(parse_vec3_opt);
+    stim.nearby_water_pos = map.get("nearby_water_pos").and_then(parse_vec3_opt);
+    stim.treasure_nodes = parse_vec3_list(map.get("treasure_nodes"));
+    stim.moving_chase_targets = parse_vec3_list(map.get("moving_chase_targets"));
+    stim.flower_or_perch_nodes = parse_vec3_list(map.get("flower_or_perch_nodes"));
+    stim.threat_pos = map.get("threat_pos").and_then(parse_vec3_opt);
+    if let Some(tl) = map.get("threat_level01").and_then(Value::as_f64) {
+        stim.threat_level01 = tl as f32;
+    }
+    stim.insect_prey_pos = map.get("insect_prey_pos").and_then(parse_vec3_opt);
+    Ok(stim)
 }

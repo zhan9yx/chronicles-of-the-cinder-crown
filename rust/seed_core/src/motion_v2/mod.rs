@@ -24,10 +24,10 @@ pub mod types;
 
 pub use evaluator::{
     CreatureSignatureClade, CreatureSignaturePoseSample, ExtendedCreaturePoseSample,
-    SmoothFleeClade, SpeciesPoseSample, evaluate_creature_signature_pose,
+    SmoothFleeClade, SpeciesPoseSample, SpeciesSkillKind, evaluate_creature_signature_pose,
     evaluate_extended_creature_pose, evaluate_extended_creature_pose_by_name,
     evaluate_smooth_flee_pose, evaluate_species_authentic_pose,
-    evaluate_species_authentic_pose_by_name,
+    evaluate_species_authentic_pose_by_name, evaluate_species_skill_pose, sample_skill_vfx_event,
 };
 pub use types::{
     ARCHETYPE_ACTION_CATALOG, ActionTimelineView, ActivityCapabilityRule, ActivityCategory,
@@ -870,7 +870,7 @@ mod tests {
                 min_yaw = min_yaw.min(yaw);
                 max_yaw = max_yaw.max(yaw);
 
-                if let Some(p) = prev {
+                if let Some(ref p) = prev {
                     let tv = ((s.torso_euler_rad[0] - p.torso_euler_rad[0]).powi(2)
                         + (s.torso_euler_rad[1] - p.torso_euler_rad[1]).powi(2)
                         + (s.torso_euler_rad[2] - p.torso_euler_rad[2]).powi(2))
@@ -893,6 +893,101 @@ mod tests {
             assert!(max_torso_vel <= 14.0, "{} torso_vel={}", clade.as_str(), max_torso_vel);
             assert!(max_head_vel <= 14.0, "{} head_vel={}", clade.as_str(), max_head_vel);
             assert!(max_limb_vel <= 22.0, "{} limb_vel={}", clade.as_str(), max_limb_vel);
+        }
+    }
+
+    #[test]
+    fn all_14_species_skills_emit_authentic_poses_vfx_hooks_and_zero_non_slime_bloat() {
+        assert_eq!(SpeciesSkillKind::ALL.len(), 14);
+        let clade_for = |skill: SpeciesSkillKind| -> CreatureSignatureClade {
+            match skill {
+                SpeciesSkillKind::VenomSting => CreatureSignatureClade::Scorpion,
+                SpeciesSkillKind::VenomSpit => CreatureSignatureClade::Amphibian,
+                SpeciesSkillKind::PoisonSpray => CreatureSignatureClade::Amphibian,
+                SpeciesSkillKind::SilkShoot | SpeciesSkillKind::WebWeave => CreatureSignatureClade::Spider,
+                SpeciesSkillKind::SniffTreasure | SpeciesSkillKind::CirclePlay | SpeciesSkillKind::PackHowl => {
+                    CreatureSignatureClade::Canine
+                }
+                SpeciesSkillKind::StalkChase | SpeciesSkillKind::GroomStretch => CreatureSignatureClade::Feline,
+                SpeciesSkillKind::FlockDart | SpeciesSkillKind::PerchPeck => CreatureSignatureClade::Avian,
+                SpeciesSkillKind::BreathChannel => CreatureSignatureClade::DrakeDragon,
+                SpeciesSkillKind::SporeBurst => CreatureSignatureClade::Amphibian,
+            }
+        };
+
+        for skill in SpeciesSkillKind::ALL {
+            assert_eq!(SpeciesSkillKind::from_str_id(skill.as_str()), Some(skill));
+            let dur = skill.default_duration_sec();
+            let clade = clade_for(skill);
+            let mut saw_vfx = false;
+            let mut peak_vfx_intensity = 0.0_f32;
+            for step in 0..=20 {
+                let u = step as f32 / 20.0;
+                let sample = evaluate_species_skill_pose(skill, clade, u * dur, dur);
+                assert!(sample.finite, "non-finite sample for {} at u={u}", skill.as_str());
+                assert_eq!(sample.gel_scale, [1.0, 1.0, 1.0], "non-slime torso bloat on {}", skill.as_str());
+                assert_eq!(sample.tongue_extend, 0.0, "unexpected tongue extend on {}", skill.as_str());
+                assert!(sample.elbow_l_rx_rad <= 0.0 && sample.elbow_r_rx_rad <= 0.0);
+                assert!(sample.leg_lower_flex_rad >= 0.0);
+                if let Some(ref ev) = sample.vfx_event {
+                    assert_eq!(ev, skill.as_str());
+                    saw_vfx = true;
+                    peak_vfx_intensity = peak_vfx_intensity.max(sample.vfx_intensity);
+                }
+            }
+            let expects_vfx = matches!(
+                skill,
+                SpeciesSkillKind::VenomSting
+                    | SpeciesSkillKind::VenomSpit
+                    | SpeciesSkillKind::PoisonSpray
+                    | SpeciesSkillKind::SilkShoot
+                    | SpeciesSkillKind::WebWeave
+                    | SpeciesSkillKind::BreathChannel
+                    | SpeciesSkillKind::SporeBurst
+            );
+            assert_eq!(saw_vfx, expects_vfx, "VFX trigger mismatch for {}", skill.as_str());
+            if expects_vfx {
+                assert!(peak_vfx_intensity >= 0.75, "weak VFX peak for {}: {peak_vfx_intensity}", skill.as_str());
+                assert!(sample_skill_vfx_event(skill.as_str(), 0.05).is_none());
+                assert!(sample_skill_vfx_event(skill.as_str(), 0.95).is_none());
+            }
+        }
+
+        // Key silhouette assertions
+        let howl = evaluate_species_skill_pose(SpeciesSkillKind::PackHowl, CreatureSignatureClade::Canine, 0.90, 1.80);
+        assert!(howl.head_euler_rad[0] <= -0.60, "pack_howl skyward pitch={}", howl.head_euler_rad[0]);
+        assert!(howl.jaw_open_rad >= 0.45);
+
+        let stretch = evaluate_species_skill_pose(SpeciesSkillKind::GroomStretch, CreatureSignatureClade::Feline, 0.60, 2.20);
+        assert!(stretch.torso_euler_rad[0] >= 0.25 && stretch.pelvis_euler_rad[0] <= -0.22);
+
+        let spit = evaluate_species_skill_pose(SpeciesSkillKind::VenomSpit, CreatureSignatureClade::Amphibian, 0.47 * 1.15, 1.15);
+        assert!(spit.jaw_open_rad >= 0.65);
+        assert_eq!(spit.vfx_event.as_deref(), Some("venom_spit"));
+
+        // Bounded smoothness check on circle_play & flock_dart at 60 FPS
+        let dt = 1.0_f32 / 60.0;
+        for (skill, clade) in [
+            (SpeciesSkillKind::CirclePlay, CreatureSignatureClade::Canine),
+            (SpeciesSkillKind::FlockDart, CreatureSignatureClade::Avian),
+            (SpeciesSkillKind::FlockDart, CreatureSignatureClade::Serpent),
+        ] {
+            let dur = skill.default_duration_sec();
+            let mut prev: Option<CreatureSignaturePoseSample> = None;
+            let mut max_torso_vel = 0.0_f32;
+            for i in 0..90 {
+                let s = evaluate_species_skill_pose(skill, clade, i as f32 * dt, dur);
+                if let Some(ref p) = prev {
+                    let tv = ((s.torso_euler_rad[0] - p.torso_euler_rad[0]).powi(2)
+                        + (s.torso_euler_rad[1] - p.torso_euler_rad[1]).powi(2)
+                        + (s.torso_euler_rad[2] - p.torso_euler_rad[2]).powi(2))
+                    .sqrt()
+                        / dt;
+                    max_torso_vel = max_torso_vel.max(tv);
+                }
+                prev = Some(s);
+            }
+            assert!(max_torso_vel <= 12.0, "{} torso_vel={max_torso_vel}", skill.as_str());
         }
     }
 }

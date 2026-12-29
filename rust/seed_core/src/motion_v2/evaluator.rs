@@ -2301,7 +2301,7 @@ impl SmoothFleeClade {
 }
 
 /// Deterministic signature action & smooth flee pose output shared with JS & Godot.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatureSignaturePoseSample {
     pub clade: CreatureSignatureClade,
@@ -2333,6 +2333,10 @@ pub struct CreatureSignaturePoseSample {
     pub throat_sac_scale: f32,
     #[serde(default)]
     pub tongue_extend: f32,
+    #[serde(default)]
+    pub vfx_event: Option<String>,
+    #[serde(default)]
+    pub vfx_intensity: f32,
     pub finite: bool,
 }
 
@@ -2356,6 +2360,9 @@ pub fn evaluate_creature_signature_pose(
     let tau = std::f32::consts::TAU;
     let act = action_id.trim().to_ascii_lowercase();
     let clade = CreatureSignatureClade::from_family_or_clade(clade_or_family);
+    if let Some(skill) = SpeciesSkillKind::from_str_id(&act) {
+        return evaluate_species_skill_pose(skill, clade, t_sec, skill.default_duration_sec());
+    }
     let safe_t = if t_sec.is_finite() { t_sec } else { 0.0 };
     let h = if height_m.is_finite() { height_m.max(0.05) } else { 1.0 };
     let l = if length_m.is_finite() { length_m.max(0.05) } else { h };
@@ -2808,6 +2815,8 @@ pub fn evaluate_creature_signature_pose(
         gel_scale,
         throat_sac_scale,
         tongue_extend,
+        vfx_event: None,
+        vfx_intensity: 0.0,
         finite,
     }
 }
@@ -3006,6 +3015,597 @@ pub fn evaluate_smooth_flee_pose(
         gel_scale,
         throat_sac_scale: 0.0,
         tongue_extend: 0.0,
+        vfx_event: None,
+        vfx_intensity: 0.0,
+        finite,
+    }
+}
+
+/// All 14 Track #8 Wave 2 species-authentic special skills & living-ecology behaviors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeciesSkillKind {
+    VenomSting,
+    VenomSpit,
+    PoisonSpray,
+    SilkShoot,
+    WebWeave,
+    SniffTreasure,
+    CirclePlay,
+    StalkChase,
+    GroomStretch,
+    FlockDart,
+    PerchPeck,
+    BreathChannel,
+    PackHowl,
+    SporeBurst,
+}
+
+impl SpeciesSkillKind {
+    pub const ALL: [Self; 14] = [
+        Self::VenomSting,
+        Self::VenomSpit,
+        Self::PoisonSpray,
+        Self::SilkShoot,
+        Self::WebWeave,
+        Self::SniffTreasure,
+        Self::CirclePlay,
+        Self::StalkChase,
+        Self::GroomStretch,
+        Self::FlockDart,
+        Self::PerchPeck,
+        Self::BreathChannel,
+        Self::PackHowl,
+        Self::SporeBurst,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::VenomSting => "venom_sting",
+            Self::VenomSpit => "venom_spit",
+            Self::PoisonSpray => "poison_spray",
+            Self::SilkShoot => "silk_shoot",
+            Self::WebWeave => "web_weave",
+            Self::SniffTreasure => "sniff_treasure",
+            Self::CirclePlay => "circle_play",
+            Self::StalkChase => "stalk_chase",
+            Self::GroomStretch => "groom_stretch",
+            Self::FlockDart => "flock_dart",
+            Self::PerchPeck => "perch_peck",
+            Self::BreathChannel => "breath_channel",
+            Self::PackHowl => "pack_howl",
+            Self::SporeBurst => "spore_burst",
+        }
+    }
+
+    pub fn from_str_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "venom_sting" => Some(Self::VenomSting),
+            "venom_spit" => Some(Self::VenomSpit),
+            "poison_spray" => Some(Self::PoisonSpray),
+            "silk_shoot" => Some(Self::SilkShoot),
+            "web_weave" => Some(Self::WebWeave),
+            "sniff_treasure" => Some(Self::SniffTreasure),
+            "circle_play" => Some(Self::CirclePlay),
+            "stalk_chase" => Some(Self::StalkChase),
+            "groom_stretch" => Some(Self::GroomStretch),
+            "flock_dart" => Some(Self::FlockDart),
+            "perch_peck" => Some(Self::PerchPeck),
+            "breath_channel" => Some(Self::BreathChannel),
+            "pack_howl" => Some(Self::PackHowl),
+            "spore_burst" => Some(Self::SporeBurst),
+            _ => None,
+        }
+    }
+
+    pub fn default_duration_sec(self) -> f32 {
+        match self {
+            Self::VenomSting => 1.15,
+            Self::VenomSpit => 1.15,
+            Self::PoisonSpray => 1.45,
+            Self::SilkShoot => 1.10,
+            Self::WebWeave => 1.60,
+            Self::SniffTreasure => 2.00,
+            Self::CirclePlay => 1.50,
+            Self::StalkChase => 1.80,
+            Self::GroomStretch => 2.20,
+            Self::FlockDart => 1.20,
+            Self::PerchPeck => 1.60,
+            Self::BreathChannel => 1.80,
+            Self::PackHowl => 1.80,
+            Self::SporeBurst => 1.50,
+        }
+    }
+
+    pub fn emitter_bone(self) -> Option<&'static str> {
+        match self {
+            Self::VenomSting => Some("tail_tip"),
+            Self::VenomSpit => Some("jaw"),
+            Self::PoisonSpray => Some("throat_sac"),
+            Self::SilkShoot => Some("abdomen"),
+            Self::WebWeave => Some("abdomen"),
+            Self::BreathChannel => Some("jaw"),
+            Self::SporeBurst => Some("torso"),
+            _ => None,
+        }
+    }
+}
+
+/// Sample structured VFX trigger hook `(event_name, intensity)` for a species skill at normalized phase `phase01`.
+pub fn sample_skill_vfx_event(skill_name: &str, phase01: f32) -> Option<(&'static str, f32)> {
+    let u = if phase01.is_finite() {
+        phase01.clamp(0.0, 1.0)
+    } else {
+        return None;
+    };
+    let (ev, win_start, win_end) = match skill_name.trim().to_ascii_lowercase().as_str() {
+        "venom_sting" => ("venom_sting", 0.40_f32, 0.56_f32),
+        "venom_spit" => ("venom_spit", 0.38_f32, 0.54_f32),
+        "poison_spray" => ("poison_spray", 0.32_f32, 0.68_f32),
+        "silk_shoot" => ("silk_shoot", 0.36_f32, 0.54_f32),
+        "web_weave" => ("web_weave", 0.22_f32, 0.78_f32),
+        "breath_channel" => ("breath_channel", 0.35_f32, 0.80_f32),
+        "spore_burst" => ("spore_burst", 0.38_f32, 0.66_f32),
+        _ => return None,
+    };
+    if u < win_start || u > win_end {
+        return None;
+    }
+    let span = (win_end - win_start).max(1e-4);
+    let local = ((u - win_start) / span).clamp(0.0, 1.0);
+    let intensity = (std::f32::consts::PI * local).sin().clamp(0.0, 1.0);
+    Some((ev, intensity))
+}
+
+fn skill_bell(u: f32, start: f32, end: f32) -> f32 {
+    if u <= start || u >= end {
+        return 0.0;
+    }
+    let x = ((u - start) / (end - start)).clamp(0.0, 1.0);
+    (std::f32::consts::PI * x).sin()
+}
+
+/// Evaluate one of the 14 species-authentic special skills & living-ecology behaviors
+/// with 1:1 parity against JS (`CreatureActions.js`) and Godot (`creature_animator.gd`).
+pub fn evaluate_species_skill_pose(
+    skill: SpeciesSkillKind,
+    clade: CreatureSignatureClade,
+    elapsed_sec: f32,
+    duration_sec: f32,
+) -> CreatureSignaturePoseSample {
+    let tau = std::f32::consts::TAU;
+    let safe_t = if elapsed_sec.is_finite() {
+        elapsed_sec.max(0.0)
+    } else {
+        0.0
+    };
+    let dur = if duration_sec.is_finite() && duration_sec > 1e-4 {
+        duration_sec
+    } else {
+        skill.default_duration_sec()
+    };
+    let u = sp_phase01(safe_t, dur);
+    let phi = u * tau;
+
+    let pelvis_offset_m: [f32; 3];
+    let pelvis_euler_rad: [f32; 3];
+    let torso_euler_rad: [f32; 3];
+    let head_euler_rad: [f32; 3];
+    let mut jaw_open_rad = 0.0_f32;
+    let mut arm_l_upper_rx_rad = 0.0_f32;
+    let mut arm_r_upper_rx_rad = 0.0_f32;
+    let mut arm_l_splay_rz_rad = 0.0_f32;
+    let mut arm_r_splay_rz_rad = 0.0_f32;
+    let mut elbow_l_rx_rad = -0.18_f32;
+    let mut elbow_r_rx_rad = -0.18_f32;
+    let mut limb_stride_rad = 0.0_f32;
+    let mut leg_lower_flex_rad = 0.0_f32;
+    let mut leg_splay_rad = 0.0_f32;
+    let mut hind_hip_rx_rad = 0.0_f32;
+    let mut hind_knee_rx_rad = 0.0_f32;
+    let mut wing_flap_rad = 0.0_f32;
+    let mut wing_unfold = 0.0_f32;
+    let mut tail_yaw_rad = 0.0_f32;
+    let mut tail_pitch_rad = 0.0_f32;
+    let mut spine_wave_rad = 0.0_f32;
+    let gel_scale = [1.0_f32; 3];
+    let mut throat_sac_scale = 0.0_f32;
+
+    match skill {
+        SpeciesSkillKind::VenomSting => {
+            let wind = if u < 0.38 {
+                c2_smootherstep(u / 0.38)
+            } else if u < 0.52 {
+                1.0 - c2_smootherstep((u - 0.38) / 0.14)
+            } else {
+                0.0
+            };
+            let strike = skill_bell(u, 0.36, 0.62);
+            let buzz = (tau * 4.0 * u).sin() * (0.4 + 0.6 * (wind + strike));
+            pelvis_offset_m = [0.0, 0.04 * wind - 0.02 * strike, -0.06 * wind + 0.16 * strike];
+            pelvis_euler_rad = [-0.14 * wind + 0.18 * strike, 0.0, 0.0];
+            torso_euler_rad = [-0.16 * wind + 0.20 * strike, 0.0, 0.0];
+            head_euler_rad = [0.10 * wind - 0.12 * strike, 0.0, 0.0];
+            jaw_open_rad = 0.18 * strike;
+            tail_pitch_rad = -0.64 * wind + 0.82 * strike;
+            tail_yaw_rad = 0.08 * phi.sin() * (1.0 - strike);
+            wing_unfold = (0.78 * (wind + strike)).clamp(0.0, 1.0);
+            wing_flap_rad = 0.42 * (wind + strike) + 0.26 * buzz;
+            arm_l_upper_rx_rad = -0.28 * wind + 0.22 * strike;
+            arm_r_upper_rx_rad = -0.28 * wind + 0.22 * strike;
+            arm_l_splay_rz_rad = -(0.34 * wind + 0.18 * strike);
+            arm_r_splay_rz_rad = 0.34 * wind + 0.18 * strike;
+            elbow_l_rx_rad = -0.46 * (wind + strike);
+            elbow_r_rx_rad = -0.46 * (wind + strike);
+            leg_splay_rad = 0.14 * wind + 0.10 * strike;
+            leg_lower_flex_rad = 0.24 * (wind + strike);
+        }
+        SpeciesSkillKind::VenomSpit => {
+            let wind = if u < 0.34 {
+                c2_smootherstep(u / 0.34)
+            } else if u < 0.44 {
+                1.0 - c2_smootherstep((u - 0.34) / 0.10)
+            } else {
+                0.0
+            };
+            let spit = skill_bell(u, 0.32, 0.62);
+            pelvis_offset_m = [0.0, 0.04 * wind - 0.02 * spit, -0.07 * wind + 0.14 * spit];
+            pelvis_euler_rad = [-0.14 * wind + 0.12 * spit, 0.0, 0.0];
+            torso_euler_rad = [-0.18 * wind + 0.16 * spit, 0.0, 0.0];
+            head_euler_rad = [-0.38 * wind + 0.28 * spit, 0.0, 0.0];
+            jaw_open_rad = 0.74 * spit;
+            tail_yaw_rad = 0.24 * wind - 0.18 * spit;
+            leg_lower_flex_rad = 0.22 * (wind + spit);
+            if clade == CreatureSignatureClade::Amphibian {
+                throat_sac_scale = if u < 0.34 {
+                    0.42 * c2_smootherstep(u / 0.34)
+                } else if u < 0.58 {
+                    0.42 * (1.0 - c2_smootherstep((u - 0.34) / 0.24))
+                } else {
+                    0.0
+                };
+            }
+        }
+        SpeciesSkillKind::PoisonSpray => {
+            let up = if u < 0.24 { c2_smootherstep(u / 0.24) } else { 1.0 };
+            let dn = if u > 0.74 { 1.0 - c2_smootherstep((u - 0.74) / 0.26) } else { 1.0 };
+            let active_env = up * dn;
+            let spray_win = skill_bell(u, 0.28, 0.74);
+            let sweep = 0.42 * (tau * 1.5 * ((u - 0.24) / 0.52).clamp(0.0, 1.0)).sin() * spray_win;
+            pelvis_offset_m = [0.0, -0.055 * active_env, 0.0];
+            pelvis_euler_rad = [0.10 * active_env, sweep * 0.45, 0.0];
+            torso_euler_rad = [0.08 * active_env, sweep * 0.55, 0.0];
+            head_euler_rad = [-0.14 * active_env, sweep, 0.0];
+            jaw_open_rad = 0.46 * spray_win;
+            leg_splay_rad = 0.24 * active_env;
+            leg_lower_flex_rad = 0.30 * active_env;
+            arm_l_splay_rz_rad = -0.26 * active_env;
+            arm_r_splay_rz_rad = 0.26 * active_env;
+            if clade == CreatureSignatureClade::Amphibian {
+                throat_sac_scale = (0.58 * active_env * (0.90 + 0.10 * (2.0 * phi).sin())).clamp(0.0, 0.65);
+            }
+        }
+        SpeciesSkillKind::SilkShoot => {
+            let aim = if u < 0.34 {
+                c2_smootherstep(u / 0.34)
+            } else if u < 0.46 {
+                1.0 - c2_smootherstep((u - 0.34) / 0.12)
+            } else {
+                0.0
+            };
+            let fire = skill_bell(u, 0.34, 0.58);
+            pelvis_offset_m = [0.0, -0.045 * (aim + 0.5 * fire), 0.04 * aim - 0.09 * fire];
+            pelvis_euler_rad = [0.20 * aim - 0.14 * fire, 0.0, 0.0];
+            torso_euler_rad = [0.22 * aim - 0.12 * fire, 0.0, 0.0];
+            head_euler_rad = [-0.16 * aim + 0.12 * fire, 0.0, 0.0];
+            tail_pitch_rad = -0.48 * aim + 0.38 * fire;
+            tail_yaw_rad = 0.14 * (2.0 * phi).sin() * aim;
+            arm_l_upper_rx_rad = -0.26 * aim + 0.18 * fire;
+            arm_r_upper_rx_rad = -0.26 * aim + 0.18 * fire;
+            arm_l_splay_rz_rad = -(0.42 * aim + 0.24 * fire);
+            arm_r_splay_rz_rad = 0.42 * aim + 0.24 * fire;
+            elbow_l_rx_rad = -0.44 * (aim + fire);
+            elbow_r_rx_rad = -0.44 * (aim + fire);
+            leg_splay_rad = 0.18 * aim + 0.26 * fire;
+            leg_lower_flex_rad = 0.28 * (aim + fire);
+        }
+        SpeciesSkillKind::WebWeave => {
+            let fig_yaw = phi.sin();
+            let fig_pitch = (2.0 * phi).sin();
+            pelvis_offset_m = [0.03 * fig_yaw, -0.045, 0.025 * phi.cos()];
+            pelvis_euler_rad = [0.14 + 0.08 * fig_pitch, 0.20 * fig_yaw, 0.07 * phi.cos()];
+            torso_euler_rad = [0.12 + 0.06 * fig_pitch, 0.18 * fig_yaw, 0.0];
+            head_euler_rad = [0.22, -0.18 * fig_yaw, 0.0];
+            tail_yaw_rad = 0.36 * fig_yaw;
+            tail_pitch_rad = -0.18 + 0.24 * fig_pitch;
+            limb_stride_rad = 0.28 * fig_pitch;
+            leg_splay_rad = 0.22 + 0.12 * fig_yaw.abs();
+            leg_lower_flex_rad = 0.26 + 0.16 * (0.5 + 0.5 * fig_pitch);
+            arm_l_upper_rx_rad = -0.28 + 0.24 * fig_pitch;
+            arm_r_upper_rx_rad = -0.28 - 0.24 * fig_pitch;
+            elbow_l_rx_rad = -0.42;
+            elbow_r_rx_rad = -0.42;
+        }
+        SpeciesSkillKind::SniffTreasure => {
+            let sniff_env = if u < 0.46 {
+                c2_smootherstep((u / 0.10).min(1.0))
+                    * if u > 0.38 { 1.0 - c2_smootherstep((u - 0.38) / 0.08) } else { 1.0 }
+            } else {
+                0.0
+            };
+            let dig_env = skill_bell(u, 0.44, 0.74);
+            let bark_env = if u >= 0.70 {
+                c2_smootherstep(((u - 0.70) / 0.08).min(1.0))
+                    * if u > 0.92 { 1.0 - c2_smootherstep((u - 0.92) / 0.08) } else { 1.0 }
+            } else {
+                0.0
+            };
+            let sniff_sweep = 0.32 * (tau * 2.5 * (u / 0.46).clamp(0.0, 1.0)).sin() * sniff_env;
+            let sniff_bob = 0.06 * (tau * 5.0 * (u / 0.46).clamp(0.0, 1.0)).sin() * sniff_env;
+            let dig_cycle = (tau * 3.0 * ((u - 0.46) / 0.26).clamp(0.0, 1.0)).sin();
+            let wag_speed = if bark_env > 0.1 { 5.0 } else { 3.0 };
+            let wag = (tau * wag_speed * u).sin();
+
+            pelvis_offset_m = [0.0, -0.03 * sniff_env - 0.05 * dig_env + 0.02 * bark_env, 0.0];
+            pelvis_euler_rad = [0.14 * sniff_env + 0.18 * dig_env - 0.12 * bark_env, 0.0, 0.0];
+            torso_euler_rad = [0.16 * sniff_env + 0.24 * dig_env - 0.14 * bark_env, 0.0, 0.0];
+            head_euler_rad = [
+                (0.64 + sniff_bob) * sniff_env + 0.42 * dig_env - 0.26 * bark_env,
+                sniff_sweep,
+                0.0,
+            ];
+            jaw_open_rad = 0.48 * skill_bell(u, 0.74, 0.94);
+            arm_l_upper_rx_rad = (-0.56 + 0.34 * dig_cycle) * dig_env;
+            arm_r_upper_rx_rad = (-0.28 - 0.18 * dig_cycle) * dig_env;
+            leg_lower_flex_rad = 0.42 * dig_env + 0.14 * sniff_env;
+            tail_pitch_rad = -0.26 * sniff_env - 0.36 * dig_env - 0.44 * bark_env;
+            tail_yaw_rad = (0.38 * sniff_env + 0.46 * dig_env + 0.54 * bark_env) * wag;
+        }
+        SpeciesSkillKind::CirclePlay => {
+            let stride_phi = tau * 2.0 * u; // 1.333 Hz at dur=1.50s (strictly smooth <= 2.0 Hz)
+            let c2_bounce = 0.5 - 0.5 * stride_phi.cos();
+            let sw = stride_phi.sin();
+            let cw = stride_phi.cos();
+            pelvis_offset_m = [0.0, 0.07 * c2_bounce - 0.025, 0.04 * sw];
+            pelvis_euler_rad = [0.12 + 0.08 * cw, 0.12 + 0.04 * sw, 0.06 + 0.02 * cw];
+            torso_euler_rad = [0.10 - 0.06 * sw, 0.24 + 0.04 * sw, 0.14 + 0.03 * cw];
+            head_euler_rad = [-0.16 + 0.05 * cw, 0.20 + 0.05 * sw, 0.0];
+            jaw_open_rad = 0.20 + 0.04 * c2_bounce;
+            limb_stride_rad = 0.56 * sw;
+            leg_lower_flex_rad = 0.26 + 0.30 * (0.5 + 0.5 * (stride_phi + 0.55).sin());
+            tail_pitch_rad = -0.42 + 0.08 * cw;
+            tail_yaw_rad = 0.44 * (stride_phi * 1.5).sin();
+        }
+        SpeciesSkillKind::StalkChase => {
+            let stalk_env = if u < 0.42 {
+                c2_smootherstep((u / 0.10).min(1.0))
+                    * if u > 0.34 { 1.0 - c2_smootherstep((u - 0.34) / 0.08) } else { 1.0 }
+            } else {
+                0.0
+            };
+            let pounce_env = skill_bell(u, 0.40, 0.78);
+            let land_env = if u >= 0.74 {
+                c2_smootherstep(((u - 0.74) / 0.08).min(1.0))
+                    * if u > 0.94 { 1.0 - c2_smootherstep((u - 0.94) / 0.06) } else { 1.0 }
+            } else {
+                0.0
+            };
+            let wiggle = (tau * 3.0 * (u / 0.42).clamp(0.0, 1.0)).sin() * stalk_env;
+            let bat = (tau * 2.5 * ((u - 0.42) / 0.34).clamp(0.0, 1.0)).sin();
+            let look_yaw = 0.36 * (tau * 1.5 * ((u - 0.76) / 0.24).clamp(0.0, 1.0)).sin() * land_env;
+
+            pelvis_offset_m = [
+                0.0,
+                -0.085 * stalk_env + 0.16 * pounce_env - 0.02 * land_env,
+                -0.04 * stalk_env + 0.24 * pounce_env + 0.06 * land_env,
+            ];
+            pelvis_euler_rad = [
+                0.14 * stalk_env - 0.18 * pounce_env + 0.04 * land_env,
+                0.14 * wiggle,
+                0.08 * wiggle,
+            ];
+            torso_euler_rad = [
+                0.12 * stalk_env - 0.14 * pounce_env,
+                -0.10 * wiggle + 0.12 * bat * pounce_env,
+                0.0,
+            ];
+            head_euler_rad = [
+                -0.18 * stalk_env + 0.12 * pounce_env - 0.08 * land_env,
+                look_yaw,
+                0.0,
+            ];
+            arm_l_upper_rx_rad = -0.34 * stalk_env + (-0.78 + 0.26 * bat) * pounce_env - 0.14 * land_env;
+            arm_r_upper_rx_rad = -0.34 * stalk_env + (-0.78 - 0.26 * bat) * pounce_env - 0.14 * land_env;
+            hind_hip_rx_rad = 0.44 * stalk_env + 0.56 * pounce_env + 0.12 * land_env;
+            hind_knee_rx_rad = 0.62 * stalk_env + 0.32 * pounce_env + 0.24 * land_env;
+            leg_lower_flex_rad = 0.52 * stalk_env + 0.28 * pounce_env + 0.22 * land_env;
+            tail_pitch_rad = 0.10 * stalk_env - 0.28 * pounce_env - 0.16 * land_env;
+            tail_yaw_rad = 0.32 * wiggle + 0.30 * bat * pounce_env;
+        }
+        SpeciesSkillKind::GroomStretch => {
+            let stretch_env = skill_bell(u, 0.02, 0.54);
+            let groom_env = skill_bell(u, 0.50, 0.98);
+            let lick_nod = 0.14 * (tau * 3.0 * ((u - 0.52) / 0.44).clamp(0.0, 1.0)).sin() * groom_env;
+            pelvis_offset_m = [0.0, -0.04 * stretch_env - 0.06 * groom_env, -0.06 * stretch_env - 0.04 * groom_env];
+            pelvis_euler_rad = [-0.32 * stretch_env + 0.18 * groom_env, 0.0, 0.0];
+            torso_euler_rad = [0.34 * stretch_env + 0.10 * groom_env, 0.0, 0.0];
+            head_euler_rad = [-0.22 * stretch_env + (0.42 + lick_nod) * groom_env, -0.18 * groom_env, 0.0];
+            arm_l_upper_rx_rad = -0.78 * stretch_env - 0.68 * groom_env;
+            arm_r_upper_rx_rad = -0.78 * stretch_env - 0.16 * groom_env;
+            hind_hip_rx_rad = 0.28 * stretch_env - 0.54 * groom_env;
+            hind_knee_rx_rad = 0.18 * stretch_env + 0.64 * groom_env;
+            leg_lower_flex_rad = 0.18 * stretch_env + 0.56 * groom_env;
+            tail_pitch_rad = -0.46 * stretch_env + 0.12 * groom_env;
+            tail_yaw_rad = 0.20 * phi.sin() * groom_env;
+        }
+        SpeciesSkillKind::FlockDart => {
+            let dart_phi = tau * 2.0 * u; // 1.667 Hz at dur=1.20s (strictly smooth <= 2.0 Hz)
+            let bank_wave = phi.sin();
+            let burst_wave = dart_phi.sin();
+            let is_avian = clade == CreatureSignatureClade::Avian || clade == CreatureSignatureClade::DrakeDragon;
+            if is_avian {
+                let c2_lift = 0.5 - 0.5 * dart_phi.cos();
+                pelvis_offset_m = [0.0, 0.08 + 0.06 * c2_lift, 0.07 * burst_wave];
+                pelvis_euler_rad = [0.14 - 0.06 * dart_phi.cos(), 0.0, 0.12 * bank_wave];
+                torso_euler_rad = [0.08, 0.0, 0.08 * bank_wave];
+                head_euler_rad = [-0.10, 0.10 * bank_wave, 0.0];
+                wing_unfold = 0.88;
+                wing_flap_rad = 0.34 + 0.62 * burst_wave;
+                leg_lower_flex_rad = 0.58;
+                tail_pitch_rad = -0.12 + 0.08 * dart_phi.cos();
+                tail_yaw_rad = 0.14 * bank_wave;
+            } else {
+                pelvis_offset_m = [0.0, 0.025 * phi.cos(), 0.06 * burst_wave];
+                pelvis_euler_rad = [0.0, 0.12 * burst_wave, 0.10 * bank_wave];
+                torso_euler_rad = [0.0, -0.14 * burst_wave, 0.07 * bank_wave];
+                spine_wave_rad = 0.36 * burst_wave;
+                tail_yaw_rad = 0.52 * (dart_phi - 0.52).sin();
+                head_euler_rad = [0.0, -0.08 * burst_wave, 0.0];
+            }
+        }
+        SpeciesSkillKind::PerchPeck => {
+            let hop_env = skill_bell(u, 0.00, 0.18);
+            let peck1 = skill_bell(u, 0.18, 0.38);
+            let peck2 = skill_bell(u, 0.40, 0.60);
+            let peck_total = (peck1 + peck2).min(1.0);
+            let look_env = skill_bell(u, 0.60, 0.98);
+            let look_dir = (tau * ((u - 0.60) / 0.38).clamp(0.0, 1.0)).sin();
+            pelvis_offset_m = [0.0, 0.05 * hop_env - 0.025 * peck_total, 0.0];
+            pelvis_euler_rad = [-0.06 * hop_env + 0.22 * peck_total - 0.06 * look_env, 0.0, 0.0];
+            torso_euler_rad = [0.20 * peck_total - 0.08 * look_env, 0.0, 0.0];
+            head_euler_rad = [
+                0.62 * peck_total - 0.12 * look_env,
+                0.42 * look_dir * look_env,
+                0.16 * look_dir * look_env,
+            ];
+            jaw_open_rad = 0.26 * peck_total;
+            wing_flap_rad = 0.22 * hop_env + 0.06 * peck_total;
+            tail_pitch_rad = -0.28 * peck_total + 0.14 * hop_env;
+            leg_lower_flex_rad = 0.24 * hop_env + 0.18 * peck_total;
+        }
+        SpeciesSkillKind::BreathChannel => {
+            let inhale = if u < 0.34 {
+                c2_smootherstep(u / 0.34)
+            } else if u < 0.44 {
+                1.0 - c2_smootherstep((u - 0.34) / 0.10)
+            } else {
+                0.0
+            };
+            let channel = if (0.32..=0.86).contains(&u) {
+                c2_smootherstep(((u - 0.32) / 0.08).min(1.0))
+                    * if u > 0.76 { 1.0 - c2_smootherstep((u - 0.76) / 0.10) } else { 1.0 }
+            } else {
+                0.0
+            };
+            let sweep = 0.28 * (tau * 1.5 * ((u - 0.34) / 0.48).clamp(0.0, 1.0)).sin() * channel;
+            let heave = 0.06 * (tau * 3.0 * u).sin() * channel;
+            pelvis_offset_m = [0.0, 0.05 * inhale - 0.02 * channel, -0.06 * inhale + 0.10 * channel];
+            pelvis_euler_rad = [-0.16 * inhale + 0.08 * channel + 0.04 * heave, 0.0, 0.0];
+            torso_euler_rad = [-0.22 * inhale + 0.10 * channel + heave, sweep * 0.40, 0.0];
+            head_euler_rad = [-0.44 * inhale + 0.12 * channel, sweep, 0.0];
+            jaw_open_rad = 0.72 * channel;
+            wing_unfold = (0.92 * (inhale + channel)).clamp(0.0, 1.0);
+            wing_flap_rad = 0.72 * inhale + (0.54 + 0.12 * (2.0 * phi).sin()) * channel;
+            tail_yaw_rad = -sweep * 0.55;
+            tail_pitch_rad = -0.12 * channel;
+            leg_lower_flex_rad = 0.24 * (inhale + channel);
+        }
+        SpeciesSkillKind::PackHowl => {
+            let rise = if u < 0.22 {
+                c2_smootherstep(u / 0.22)
+            } else if u > 0.80 {
+                1.0 - c2_smootherstep((u - 0.80) / 0.20)
+            } else {
+                1.0
+            };
+            let heave = 0.045 * (tau * 3.0 * u).sin() * rise;
+            pelvis_offset_m = [0.0, 0.025 * rise, 0.0];
+            pelvis_euler_rad = [(-0.12 + 0.5 * heave) * rise, 0.0, 0.08 * phi.sin() * rise];
+            torso_euler_rad = [(-0.24 + heave) * rise, 0.14 * phi.cos() * rise, 0.18 * phi.sin() * rise];
+            head_euler_rad = [(-0.68 - 0.04 * (2.0 * phi).sin()) * rise, 0.36 * phi.cos() * rise, 0.0];
+            jaw_open_rad = 0.56 * skill_bell(u, 0.16, 0.86) * (0.94 + 0.06 * (tau * 3.0 * u).sin());
+            leg_lower_flex_rad = 0.10 * rise;
+            tail_pitch_rad = 0.46 * rise;
+            tail_yaw_rad = 0.44 * phi.sin() * rise;
+        }
+        SpeciesSkillKind::SporeBurst => {
+            let crouch = if u < 0.36 {
+                c2_smootherstep(u / 0.36)
+            } else if u < 0.44 {
+                1.0 - c2_smootherstep((u - 0.36) / 0.08)
+            } else {
+                0.0
+            };
+            let burst = skill_bell(u, 0.36, 0.70);
+            let shudder = 0.08 * (tau * 4.5 * ((u - 0.36) / 0.34).clamp(0.0, 1.0)).sin() * burst;
+            pelvis_offset_m = [0.0, -0.07 * crouch + 0.06 * burst, 0.0];
+            pelvis_euler_rad = [0.18 * crouch - 0.18 * burst, 0.0, shudder * 0.5];
+            torso_euler_rad = [0.20 * crouch - 0.22 * burst, shudder, shudder * 0.6];
+            head_euler_rad = [0.18 * crouch - 0.26 * burst, -shudder, 0.0];
+            arm_l_upper_rx_rad = 0.24 * crouch - 0.48 * burst;
+            arm_r_upper_rx_rad = 0.24 * crouch - 0.48 * burst;
+            arm_l_splay_rz_rad = -(-0.18 * crouch + 0.44 * burst);
+            arm_r_splay_rz_rad = -0.18 * crouch + 0.44 * burst;
+            elbow_l_rx_rad = -0.52 * crouch - 0.24 * burst;
+            elbow_r_rx_rad = -0.52 * crouch - 0.24 * burst;
+            leg_lower_flex_rad = 0.46 * crouch + 0.16 * burst;
+            leg_splay_rad = 0.14 * crouch + 0.10 * burst;
+            if clade == CreatureSignatureClade::Amphibian {
+                throat_sac_scale = if u < 0.38 {
+                    0.62 * c2_smootherstep(u / 0.38)
+                } else if u < 0.68 {
+                    0.62 * (1.0 - 0.65 * c2_smootherstep((u - 0.38) / 0.30))
+                } else {
+                    0.22 * (1.0 - c2_smootherstep((u - 0.68) / 0.32))
+                };
+            }
+        }
+    }
+
+    let (vfx_event, vfx_intensity) = match sample_skill_vfx_event(skill.as_str(), u) {
+        Some((ev, inten)) => (Some(ev.to_string()), inten),
+        None => (None, 0.0),
+    };
+
+    let finite = vec3_is_finite(pelvis_offset_m)
+        && vec3_is_finite(pelvis_euler_rad)
+        && vec3_is_finite(torso_euler_rad)
+        && vec3_is_finite(head_euler_rad)
+        && vec3_is_finite(gel_scale)
+        && jaw_open_rad.is_finite()
+        && throat_sac_scale.is_finite()
+        && vfx_intensity.is_finite();
+
+    CreatureSignaturePoseSample {
+        clade,
+        t_sec: safe_t,
+        u,
+        pelvis_offset_m,
+        pelvis_euler_rad,
+        torso_euler_rad,
+        head_euler_rad,
+        jaw_open_rad: jaw_open_rad.clamp(0.0, 0.85),
+        arm_l_upper_rx_rad,
+        arm_r_upper_rx_rad,
+        arm_l_splay_rz_rad,
+        arm_r_splay_rz_rad,
+        elbow_l_rx_rad: elbow_l_rx_rad.clamp(-2.3562, 0.0),
+        elbow_r_rx_rad: elbow_r_rx_rad.clamp(-2.3562, 0.0),
+        limb_stride_rad,
+        leg_lower_flex_rad: leg_lower_flex_rad.clamp(0.0, 1.85),
+        leg_splay_rad,
+        hind_hip_rx_rad,
+        hind_knee_rx_rad,
+        wing_flap_rad,
+        wing_unfold: wing_unfold.clamp(0.0, 1.0),
+        tail_yaw_rad,
+        tail_pitch_rad,
+        spine_wave_rad,
+        gel_scale,
+        throat_sac_scale: throat_sac_scale.clamp(0.0, 0.65),
+        tongue_extend: 0.0,
+        vfx_event,
+        vfx_intensity,
         finite,
     }
 }

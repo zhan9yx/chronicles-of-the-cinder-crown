@@ -21,7 +21,9 @@ import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSuppor
 import {
   TONGUE_BONE_RE,
   getRevampActionClip,
+  getSpeciesSkillClip,
   sampleCreaturePose,
+  sampleSkillVfxEvent,
 } from './CreatureActions.js';
 import { resolveCanonicalAssetId } from '../../content/packs/AssetIdAliases.js';
 
@@ -4877,11 +4879,16 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
       eulerMap[sj.name] = [sj.rotation.x, sj.rotation.y, sj.rotation.z];
     }
     writeEulersToPose(eulerMap, 1, FACIAL_BONE_SET);
+    const skillSpec = getSpeciesSkillClip(resolved.activityId);
+    const skillVfxEvent = skillSpec
+      ? sampleSkillVfxEvent(resolved.activityId, simMs / 1000, skillSpec.duration, bindPose.boneIndex)
+      : null;
     speciesClipMetrics = {
       clipId: resolved.activityId,
-      group: resolved.speciesClipRule?.group ?? 'wild_species',
+      group: resolved.speciesClipRule?.group ?? resolved.revampClipSpec?.group ?? 'wild_species',
       deltaMag: sampled.deltaMag,
       scale: sampled.scale,
+      vfxEvent: skillVfxEvent,
     };
   } else if (resolved.kind === 'template') {
     pushLayer(resolved.layerId ?? 'base_locomotion');

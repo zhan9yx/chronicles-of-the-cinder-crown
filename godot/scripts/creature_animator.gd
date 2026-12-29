@@ -326,6 +326,42 @@ const HUMANOID_ACTION_MIRROR: Array = [
 	"cheer_celebrate", "shrug", "cower_rain", "warm_hands_fire",
 ]
 
+const SPECIES_SKILL_CLIPS: Array = [
+	"venom_sting",
+	"venom_spit",
+	"poison_spray",
+	"silk_shoot",
+	"web_weave",
+	"sniff_treasure",
+	"circle_play",
+	"stalk_chase",
+	"groom_stretch",
+	"flock_dart",
+	"perch_peck",
+	"breath_channel",
+	"pack_howl",
+	"spore_burst",
+]
+
+const SPECIES_SKILL_CLIP_METADATA: Dictionary = {
+	"venom_sting": {"duration": 1.15, "loop": false, "fallback": "attack", "vfx_event": "venom_sting", "vfx_start": 0.40, "vfx_end": 0.56, "emitter_bone": "tail_tip", "fallback_emitter_bone": "abdomen"},
+	"venom_spit": {"duration": 1.15, "loop": false, "fallback": "attack", "vfx_event": "venom_spit", "vfx_start": 0.38, "vfx_end": 0.54, "emitter_bone": "jaw", "fallback_emitter_bone": "head"},
+	"poison_spray": {"duration": 1.45, "loop": false, "fallback": "special", "vfx_event": "poison_spray", "vfx_start": 0.32, "vfx_end": 0.68, "emitter_bone": "throat_sac", "fallback_emitter_bone": "jaw"},
+	"silk_shoot": {"duration": 1.10, "loop": false, "fallback": "attack", "vfx_event": "silk_shoot", "vfx_start": 0.36, "vfx_end": 0.54, "emitter_bone": "abdomen", "fallback_emitter_bone": "tail_0"},
+	"web_weave": {"duration": 1.60, "loop": true, "fallback": "weave", "vfx_event": "web_weave", "vfx_start": 0.22, "vfx_end": 0.78, "emitter_bone": "abdomen", "fallback_emitter_bone": "tail_0"},
+	"sniff_treasure": {"duration": 2.00, "loop": false, "fallback": "sniff", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"circle_play": {"duration": 1.50, "loop": true, "fallback": "play_bow", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"stalk_chase": {"duration": 1.80, "loop": false, "fallback": "prowl", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"groom_stretch": {"duration": 2.20, "loop": false, "fallback": "groom", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"flock_dart": {"duration": 1.20, "loop": true, "fallback": "swim", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"perch_peck": {"duration": 1.60, "loop": true, "fallback": "peck", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"breath_channel": {"duration": 1.80, "loop": false, "fallback": "attack_breath", "vfx_event": "breath_channel", "vfx_start": 0.35, "vfx_end": 0.80, "emitter_bone": "jaw", "fallback_emitter_bone": "head"},
+	"pack_howl": {"duration": 1.80, "loop": false, "fallback": "roar", "vfx_event": "", "vfx_start": 0.0, "vfx_end": 0.0, "emitter_bone": "", "fallback_emitter_bone": ""},
+	"spore_burst": {"duration": 1.50, "loop": false, "fallback": "special", "vfx_event": "spore_burst", "vfx_start": 0.38, "vfx_end": 0.66, "emitter_bone": "torso", "fallback_emitter_bone": "throat_sac"},
+}
+
+signal vfx_event_triggered(event_name: String, payload: Dictionary)
+
 @export var auto_step: bool = true
 
 var _target_root: Node3D = null
@@ -389,6 +425,10 @@ var _eye_clock: float = 0.0
 var _ambient_light: float = 0.75
 var _alertness: float = 0.20
 var _last_eye_state: Dictionary = {}
+var _last_vfx_event: Dictionary = {}
+var _last_vfx_active: bool = false
+var _last_vfx_clip: String = ""
+var _last_vfx_phase01: float = 0.0
 var _bound_shader_materials: Array[ShaderMaterial] = []
 
 const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
@@ -1864,9 +1904,50 @@ func step_animation(delta: float) -> Dictionary:
 
 	_last_pose = pose
 	_apply_pose_to_target(pose)
+	_dispatch_vfx_event_from_pose(pose)
 	_last_eye_state = _evaluate_eye_state(_family_id, _active_primitive, _ambient_light, _alertness, _eye_clock, _variant_seed)
 	_apply_eye_state_to_materials(_last_eye_state)
 	return pose.duplicate(true)
+
+
+func get_last_vfx_event() -> Dictionary:
+	return _last_vfx_event.duplicate(true)
+
+
+func _dispatch_vfx_event_from_pose(pose: Dictionary) -> void:
+	var ev_name: String = str(pose.get("vfx_event", ""))
+	var ev_inten: float = float(pose.get("vfx_intensity", 0.0))
+	var ev_bone: String = str(pose.get("vfx_emitter_bone", ""))
+	var ev_phase01: float = float(pose.get("vfx_phase01", 0.0))
+	var ev_active: bool = (not ev_name.is_empty()) and ev_inten > 0.0
+	var actor_name: String = ""
+	if _target_root != null and is_instance_valid(_target_root):
+		actor_name = str(_target_root.name)
+	elif not _family_id.is_empty():
+		actor_name = _family_id
+	var payload: Dictionary = {
+		"active": ev_active,
+		"vfx_event": ev_name,
+		"intensity": ev_inten,
+		"clip": _active_primitive,
+		"actor_name": actor_name,
+		"emitter_bone": ev_bone,
+		"phase01": ev_phase01,
+	}
+	_last_vfx_event = payload
+	var rising_edge: bool = (
+		ev_active
+		and (
+			not _last_vfx_active
+			or _last_vfx_clip != _active_primitive
+			or ev_phase01 < _last_vfx_phase01 - 0.25
+		)
+	)
+	if rising_edge:
+		vfx_event_triggered.emit(ev_name, payload.duplicate(true))
+	_last_vfx_active = ev_active
+	_last_vfx_clip = _active_primitive if ev_active else ""
+	_last_vfx_phase01 = ev_phase01
 
 
 func get_eye_state() -> Dictionary:
@@ -1947,6 +2028,11 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	# (must run BEFORE Priority 1 so legacy tongue_snap_lunge / bear_standing_maul templates do not hijack).
 	if _is_amphibian_croak_primitive(prim):
 		return _evaluate_amphibian_croak_pose(prim, chan, inten, ph)
+
+	# Priority 0c: Intercept ALL 14 Track #8 Wave 2 species special skills & living-ecology behaviors
+	# BEFORE Priority 1 template lookup so legacy templates never override revamped web_weave / pack_howl / skills.
+	if _is_species_skill_primitive(prim):
+		return _evaluate_species_skill_pose(prim, chan, inten, ph)
 
 	var force_signature_attack: bool = (
 		_is_amphibian_tongue_primitive(prim)
@@ -4728,6 +4814,10 @@ func _resolve_frequency(prim: String, chan: String) -> float:
 			return 8.2 * tempo_scale
 		"flee", "flee_panic", "cower_scurry_flee", "stotting_flee", "stotting_flee_leap", "rout", "retreat":
 			return _resolve_smooth_flee_freq_hz() * TAU
+		"venom_sting", "venom_spit", "poison_spray", "silk_shoot", "web_weave", "sniff_treasure", "circle_play", "stalk_chase", "groom_stretch", "flock_dart", "perch_peck", "breath_channel", "pack_howl", "spore_burst":
+			var sk_meta: Dictionary = SPECIES_SKILL_CLIP_METADATA.get(prim, {}) as Dictionary
+			var sk_dur: float = maxf(0.5, float(sk_meta.get("duration", 1.5)))
+			return TAU / sk_dur
 		"tantrum", "frustrated_stomp", "chest_beat_roar":
 			return 6.4 * tempo_scale
 		"dance", "celebrate_dance", "play_bow":
@@ -5784,6 +5874,394 @@ func _evaluate_smooth_flee_pose(prim: String, chan: String, inten: float, ph: fl
 		"tongue_extend": 0.0,
 		"grounded_legs_locked": false,
 		"gel_scale": gel_scale,
+	}
+
+
+func _is_species_skill_primitive(prim: String) -> bool:
+	return SPECIES_SKILL_CLIP_METADATA.has(prim)
+
+
+func _skill_smootherstep(v: float) -> float:
+	var x: float = clampf(v, 0.0, 1.0)
+	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+
+
+func _skill_bell(u: float, start_u: float, end_u: float) -> float:
+	if u <= start_u or u >= end_u:
+		return 0.0
+	var x: float = clampf((u - start_u) / maxf(0.0001, end_u - start_u), 0.0, 1.0)
+	return sin(PI * x)
+
+
+func _resolve_skill_emitter_bone(prim: String) -> String:
+	var meta: Dictionary = SPECIES_SKILL_CLIP_METADATA.get(prim, {}) as Dictionary
+	var primary: String = str(meta.get("emitter_bone", ""))
+	var fallback: String = str(meta.get("fallback_emitter_bone", ""))
+	if prim == "spore_burst" or prim == "poison_spray":
+		for sac_b: String in _vocal_sac_bones:
+			if not sac_b.is_empty():
+				return sac_b
+		if not _vocal_sac_nodes.is_empty():
+			return "throat_sac"
+		return primary if prim == "spore_burst" else (fallback if not fallback.is_empty() else primary)
+	if not primary.is_empty() and (_bone_indices.has(primary) or _part_nodes.has(primary)):
+		return primary
+	if not fallback.is_empty() and (_bone_indices.has(fallback) or _part_nodes.has(fallback)):
+		return fallback
+	return primary
+
+
+func _sample_skill_vfx_event(prim: String, u: float) -> Dictionary:
+	var meta: Dictionary = SPECIES_SKILL_CLIP_METADATA.get(prim, {}) as Dictionary
+	var ev_name: String = str(meta.get("vfx_event", ""))
+	if ev_name.is_empty():
+		return {"vfx_event": "", "vfx_intensity": 0.0, "vfx_emitter_bone": "", "vfx_phase01": u}
+	var w_start: float = float(meta.get("vfx_start", 0.0))
+	var w_end: float = float(meta.get("vfx_end", 0.0))
+	if u < w_start or u > w_end or w_end <= w_start:
+		return {"vfx_event": "", "vfx_intensity": 0.0, "vfx_emitter_bone": _resolve_skill_emitter_bone(prim), "vfx_phase01": u}
+	var local: float = clampf((u - w_start) / maxf(0.0001, w_end - w_start), 0.0, 1.0)
+	var inten: float = clampf(sin(PI * local), 0.0, 1.0)
+	return {
+		"vfx_event": ev_name,
+		"vfx_intensity": inten,
+		"vfx_emitter_bone": _resolve_skill_emitter_bone(prim),
+		"vfx_phase01": u,
+	}
+
+
+func _evaluate_species_skill_pose(prim: String, chan: String, inten: float, ph: float) -> Dictionary:
+	var h: float = _body_height_m
+	var l: float = _body_length_m
+	var meta: Dictionary = SPECIES_SKILL_CLIP_METADATA.get(prim, {}) as Dictionary
+	var dur: float = maxf(0.25, float(meta.get("duration", 1.5)))
+	var u: float = fposmod(_action_elapsed, dur) / dur if _action_elapsed > 0.0001 else fposmod(ph, TAU) / TAU
+	var phi: float = u * TAU
+	var gain: float = clampf(inten, 0.55, 1.15)
+	var is_amph: bool = _is_amphibian_context()
+	var is_aquatic: bool = _archetype in ["aquatic", "serpentine_aquatic"] or _resolved_clade_id == "aquatic_swimmer" or _family_id.contains("fish") or _family_id.contains("koi") or _family_id.contains("trout") or _family_id.contains("salmon")
+
+	var root_offset: Vector3 = Vector3.ZERO
+	var root_euler: Vector3 = Vector3.ZERO
+	var torso_euler: Vector3 = Vector3.ZERO
+	var spine_wave: float = 0.0
+	var head_pitch: float = 0.0
+	var head_yaw: float = 0.0
+	var head_roll: float = 0.0
+	var jaw_open: float = 0.0
+	var tail_wag: float = 0.0
+	var tail_pitch: float = 0.0
+	var limb_stride: float = 0.0
+	var leg_knee_flex: float = 0.0
+	var leg_splay: float = 0.0
+	var arm_raise_l: float = 0.0
+	var arm_raise_r: float = 0.0
+	var arm_splay_l: float = 0.0
+	var arm_splay_r: float = 0.0
+	var elbow_flex_l: float = -0.18
+	var elbow_flex_r: float = -0.18
+	var hind_hip_rx: float = 0.0
+	var hind_knee_rx: float = 0.0
+	var wing_flap: float = 0.0
+	var wing_unfold: float = 0.0
+	var ear_twitch: float = 0.0
+	var throat_sac_scale: float = 0.0
+	var grounded_legs_locked: bool = false
+
+	match prim:
+		"venom_sting":
+			var wind: float = _skill_smootherstep(u / 0.38) if u < 0.38 else ((1.0 - _skill_smootherstep((u - 0.38) / 0.14)) if u < 0.52 else 0.0)
+			var strike: float = _skill_bell(u, 0.36, 0.62)
+			var buzz: float = sin(TAU * 4.0 * u) * (0.4 + 0.6 * (wind + strike))
+			root_offset = Vector3(0.0, (0.04 * wind - 0.02 * strike) * h * gain, (-0.06 * wind + 0.16 * strike) * l * gain)
+			root_euler = Vector3((-0.14 * wind + 0.18 * strike) * gain, 0.0, 0.0)
+			torso_euler = Vector3((-0.16 * wind + 0.20 * strike) * gain, 0.0, 0.0)
+			head_pitch = (0.10 * wind - 0.12 * strike) * gain
+			jaw_open = 0.18 * strike * gain
+			tail_pitch = (-0.64 * wind + 0.82 * strike) * gain
+			tail_wag = 0.08 * sin(phi) * (1.0 - strike) * gain
+			wing_unfold = clampf(0.78 * (wind + strike), 0.0, 1.0)
+			wing_flap = (0.42 * (wind + strike) + 0.26 * buzz) * gain
+			arm_raise_l = (-0.28 * wind + 0.22 * strike) * gain
+			arm_raise_r = (-0.28 * wind + 0.22 * strike) * gain
+			arm_splay_l = -(0.34 * wind + 0.18 * strike) * gain
+			arm_splay_r = (0.34 * wind + 0.18 * strike) * gain
+			elbow_flex_l = -0.46 * (wind + strike) * gain
+			elbow_flex_r = -0.46 * (wind + strike) * gain
+			leg_splay = (0.14 * wind + 0.10 * strike) * gain
+			leg_knee_flex = 0.24 * (wind + strike) * gain
+		"venom_spit":
+			var wind: float = _skill_smootherstep(u / 0.34) if u < 0.34 else ((1.0 - _skill_smootherstep((u - 0.34) / 0.10)) if u < 0.44 else 0.0)
+			var spit: float = _skill_bell(u, 0.32, 0.62)
+			root_offset = Vector3(0.0, (0.04 * wind - 0.02 * spit) * h * gain, (-0.07 * wind + 0.14 * spit) * l * gain)
+			root_euler = Vector3((-0.14 * wind + 0.12 * spit) * gain, 0.0, 0.0)
+			torso_euler = Vector3((-0.18 * wind + 0.16 * spit) * gain, 0.0, 0.0)
+			head_pitch = (-0.38 * wind + 0.28 * spit) * gain
+			jaw_open = 0.74 * spit * gain
+			tail_wag = (0.24 * wind - 0.18 * spit) * gain
+			leg_knee_flex = 0.22 * (wind + spit) * gain
+			if is_amph:
+				throat_sac_scale = (0.42 * _skill_smootherstep(u / 0.34)) if u < 0.34 else ((0.42 * (1.0 - _skill_smootherstep((u - 0.34) / 0.24))) if u < 0.58 else 0.0)
+		"poison_spray":
+			var up: float = _skill_smootherstep(u / 0.24) if u < 0.24 else 1.0
+			var dn: float = (1.0 - _skill_smootherstep((u - 0.74) / 0.26)) if u > 0.74 else 1.0
+			var active_env: float = up * dn
+			var spray_win: float = _skill_bell(u, 0.28, 0.74)
+			var sweep: float = 0.42 * sin(TAU * 1.5 * clampf((u - 0.24) / 0.52, 0.0, 1.0)) * spray_win
+			root_offset = Vector3(0.0, -0.055 * h * active_env * gain, 0.0)
+			root_euler = Vector3(0.10 * active_env * gain, sweep * 0.45 * gain, 0.0)
+			torso_euler = Vector3(0.08 * active_env * gain, sweep * 0.55 * gain, 0.0)
+			head_pitch = -0.14 * active_env * gain
+			head_yaw = sweep * gain
+			jaw_open = 0.46 * spray_win * gain
+			leg_splay = 0.24 * active_env * gain
+			leg_knee_flex = 0.30 * active_env * gain
+			arm_splay_l = -0.26 * active_env * gain
+			arm_splay_r = 0.26 * active_env * gain
+			if is_amph:
+				throat_sac_scale = clampf(0.58 * active_env * (0.90 + 0.10 * sin(2.0 * phi)), 0.0, 0.65)
+		"silk_shoot":
+			var aim: float = _skill_smootherstep(u / 0.34) if u < 0.34 else ((1.0 - _skill_smootherstep((u - 0.34) / 0.12)) if u < 0.46 else 0.0)
+			var fire: float = _skill_bell(u, 0.34, 0.58)
+			root_offset = Vector3(0.0, -0.045 * h * (aim + 0.5 * fire) * gain, (0.04 * aim - 0.09 * fire) * l * gain)
+			root_euler = Vector3((0.20 * aim - 0.14 * fire) * gain, 0.0, 0.0)
+			torso_euler = Vector3((0.22 * aim - 0.12 * fire) * gain, 0.0, 0.0)
+			head_pitch = (-0.16 * aim + 0.12 * fire) * gain
+			tail_pitch = (-0.48 * aim + 0.38 * fire) * gain
+			tail_wag = 0.14 * sin(2.0 * phi) * aim * gain
+			arm_raise_l = (-0.26 * aim + 0.18 * fire) * gain
+			arm_raise_r = (-0.26 * aim + 0.18 * fire) * gain
+			arm_splay_l = -(0.42 * aim + 0.24 * fire) * gain
+			arm_splay_r = (0.42 * aim + 0.24 * fire) * gain
+			elbow_flex_l = -0.44 * (aim + fire) * gain
+			elbow_flex_r = -0.44 * (aim + fire) * gain
+			leg_splay = (0.18 * aim + 0.26 * fire) * gain
+			leg_knee_flex = 0.28 * (aim + fire) * gain
+		"web_weave":
+			var fig_yaw: float = sin(phi)
+			var fig_pitch: float = sin(2.0 * phi)
+			root_offset = Vector3(0.03 * l * fig_yaw * gain, -0.045 * h * gain, 0.025 * l * cos(phi) * gain)
+			root_euler = Vector3((0.14 + 0.08 * fig_pitch) * gain, 0.20 * fig_yaw * gain, 0.07 * cos(phi) * gain)
+			torso_euler = Vector3((0.12 + 0.06 * fig_pitch) * gain, 0.18 * fig_yaw * gain, 0.0)
+			head_pitch = 0.22 * gain
+			head_yaw = -0.18 * fig_yaw * gain
+			tail_wag = 0.36 * fig_yaw * gain
+			tail_pitch = (-0.18 + 0.24 * fig_pitch) * gain
+			limb_stride = 0.28 * fig_pitch * gain
+			leg_splay = (0.22 + 0.12 * absf(fig_yaw)) * gain
+			leg_knee_flex = (0.26 + 0.16 * (0.5 + 0.5 * fig_pitch)) * gain
+			arm_raise_l = (-0.28 + 0.24 * fig_pitch) * gain
+			arm_raise_r = (-0.28 - 0.24 * fig_pitch) * gain
+			elbow_flex_l = -0.42 * gain
+			elbow_flex_r = -0.42 * gain
+		"sniff_treasure":
+			var sniff_env: float = (_skill_smootherstep(minf(1.0, u / 0.10)) * ((1.0 - _skill_smootherstep((u - 0.38) / 0.08)) if u > 0.38 else 1.0)) if u < 0.46 else 0.0
+			var dig_env: float = _skill_bell(u, 0.44, 0.74)
+			var bark_env: float = (_skill_smootherstep(minf(1.0, (u - 0.70) / 0.08)) * ((1.0 - _skill_smootherstep((u - 0.92) / 0.08)) if u > 0.92 else 1.0)) if u >= 0.70 else 0.0
+			var sniff_sweep: float = 0.32 * sin(TAU * 2.5 * clampf(u / 0.46, 0.0, 1.0)) * sniff_env
+			var sniff_bob: float = 0.06 * sin(TAU * 5.0 * clampf(u / 0.46, 0.0, 1.0)) * sniff_env
+			var dig_cycle: float = sin(TAU * 3.0 * clampf((u - 0.46) / 0.26, 0.0, 1.0))
+			var wag_speed: float = 5.0 if bark_env > 0.1 else 3.0
+			var wag: float = sin(TAU * wag_speed * u)
+			root_offset = Vector3(0.0, (-0.03 * sniff_env - 0.05 * dig_env + 0.02 * bark_env) * h * gain, 0.0)
+			root_euler = Vector3((0.14 * sniff_env + 0.18 * dig_env - 0.12 * bark_env) * gain, 0.0, 0.0)
+			torso_euler = Vector3((0.16 * sniff_env + 0.24 * dig_env - 0.14 * bark_env) * gain, 0.0, 0.0)
+			head_pitch = ((0.64 + sniff_bob) * sniff_env + 0.42 * dig_env - 0.26 * bark_env) * gain
+			head_yaw = sniff_sweep * gain
+			jaw_open = 0.48 * _skill_bell(u, 0.74, 0.94) * gain
+			ear_twitch = (-0.22 * bark_env + 0.14 * sniff_env) * gain
+			arm_raise_l = (-0.56 + 0.34 * dig_cycle) * dig_env * gain
+			arm_raise_r = (-0.28 - 0.18 * dig_cycle) * dig_env * gain
+			leg_knee_flex = (0.42 * dig_env + 0.14 * sniff_env) * gain
+			tail_pitch = (-0.26 * sniff_env - 0.36 * dig_env - 0.44 * bark_env) * gain
+			tail_wag = (0.38 * sniff_env + 0.46 * dig_env + 0.54 * bark_env) * wag * gain
+		"circle_play":
+			var stride_phi: float = TAU * 2.0 * u
+			var c2_bounce: float = 0.5 - 0.5 * cos(stride_phi)
+			var sw: float = sin(stride_phi)
+			var cw: float = cos(stride_phi)
+			root_offset = Vector3(0.0, (0.07 * c2_bounce - 0.025) * h * gain, 0.04 * l * sw * gain)
+			root_euler = Vector3((0.12 + 0.08 * cw) * gain, (0.12 + 0.04 * sw) * gain, (0.06 + 0.02 * cw) * gain)
+			torso_euler = Vector3((0.10 - 0.06 * sw) * gain, (0.24 + 0.04 * sw) * gain, (0.14 + 0.03 * cw) * gain)
+			head_pitch = (-0.16 + 0.05 * cw) * gain
+			head_yaw = (0.20 + 0.05 * sw) * gain
+			jaw_open = (0.20 + 0.04 * c2_bounce) * gain
+			ear_twitch = (-0.14 + 0.16 * c2_bounce) * gain
+			limb_stride = 0.56 * sw * gain
+			leg_knee_flex = (0.26 + 0.30 * (0.5 + 0.5 * sin(stride_phi + 0.55))) * gain
+			tail_pitch = (-0.42 + 0.08 * cw) * gain
+			tail_wag = 0.44 * sin(stride_phi * 1.5) * gain
+		"stalk_chase":
+			var stalk_env: float = (_skill_smootherstep(minf(1.0, u / 0.10)) * ((1.0 - _skill_smootherstep((u - 0.34) / 0.08)) if u > 0.34 else 1.0)) if u < 0.42 else 0.0
+			var pounce_env: float = _skill_bell(u, 0.40, 0.78)
+			var land_env: float = (_skill_smootherstep(minf(1.0, (u - 0.74) / 0.08)) * ((1.0 - _skill_smootherstep((u - 0.94) / 0.06)) if u > 0.94 else 1.0)) if u >= 0.74 else 0.0
+			var wiggle: float = sin(TAU * 3.0 * clampf(u / 0.42, 0.0, 1.0)) * stalk_env
+			var bat: float = sin(TAU * 2.5 * clampf((u - 0.42) / 0.34, 0.0, 1.0))
+			var look_yaw: float = 0.36 * sin(TAU * 1.5 * clampf((u - 0.76) / 0.24, 0.0, 1.0)) * land_env
+			root_offset = Vector3(0.0, (-0.085 * stalk_env + 0.16 * pounce_env - 0.02 * land_env) * h * gain, (-0.04 * stalk_env + 0.24 * pounce_env + 0.06 * land_env) * l * gain)
+			root_euler = Vector3((0.14 * stalk_env - 0.18 * pounce_env + 0.04 * land_env) * gain, 0.14 * wiggle * gain, 0.08 * wiggle * gain)
+			torso_euler = Vector3((0.12 * stalk_env - 0.14 * pounce_env) * gain, (-0.10 * wiggle + 0.12 * bat * pounce_env) * gain, 0.0)
+			head_pitch = (-0.18 * stalk_env + 0.12 * pounce_env - 0.08 * land_env) * gain
+			head_yaw = look_yaw * gain
+			ear_twitch = (0.18 * stalk_env - 0.20 * land_env) * gain
+			arm_raise_l = (-0.34 * stalk_env + (-0.78 + 0.26 * bat) * pounce_env - 0.14 * land_env) * gain
+			arm_raise_r = (-0.34 * stalk_env + (-0.78 - 0.26 * bat) * pounce_env - 0.14 * land_env) * gain
+			hind_hip_rx = (0.44 * stalk_env + 0.56 * pounce_env + 0.12 * land_env) * gain
+			hind_knee_rx = (0.62 * stalk_env + 0.32 * pounce_env + 0.24 * land_env) * gain
+			leg_knee_flex = (0.52 * stalk_env + 0.28 * pounce_env + 0.22 * land_env) * gain
+			tail_pitch = (0.10 * stalk_env - 0.28 * pounce_env - 0.16 * land_env) * gain
+			tail_wag = (0.32 * wiggle + 0.30 * bat * pounce_env) * gain
+		"groom_stretch":
+			var stretch_env: float = _skill_bell(u, 0.02, 0.54)
+			var groom_env: float = _skill_bell(u, 0.50, 0.98)
+			var lick_nod: float = 0.14 * sin(TAU * 3.0 * clampf((u - 0.52) / 0.44, 0.0, 1.0)) * groom_env
+			root_offset = Vector3(0.0, (-0.04 * stretch_env - 0.06 * groom_env) * h * gain, (-0.06 * stretch_env - 0.04 * groom_env) * l * gain)
+			root_euler = Vector3((-0.32 * stretch_env + 0.18 * groom_env) * gain, 0.0, 0.0)
+			torso_euler = Vector3((0.34 * stretch_env + 0.10 * groom_env) * gain, 0.0, 0.0)
+			head_pitch = (-0.22 * stretch_env + (0.42 + lick_nod) * groom_env) * gain
+			head_yaw = -0.18 * groom_env * gain
+			arm_raise_l = (-0.78 * stretch_env - 0.68 * groom_env) * gain
+			arm_raise_r = (-0.78 * stretch_env - 0.16 * groom_env) * gain
+			hind_hip_rx = (0.28 * stretch_env - 0.54 * groom_env) * gain
+			hind_knee_rx = (0.18 * stretch_env + 0.64 * groom_env) * gain
+			leg_knee_flex = (0.18 * stretch_env + 0.56 * groom_env) * gain
+			tail_pitch = (-0.46 * stretch_env + 0.12 * groom_env) * gain
+			tail_wag = 0.20 * sin(phi) * groom_env * gain
+		"flock_dart":
+			var dart_phi: float = TAU * 2.0 * u
+			var bank_wave: float = sin(phi)
+			var burst_wave: float = sin(dart_phi)
+			if is_aquatic:
+				root_offset = Vector3(0.0, 0.025 * h * cos(phi) * gain, 0.06 * l * burst_wave * gain)
+				root_euler = Vector3(0.0, 0.12 * burst_wave * gain, 0.10 * bank_wave * gain)
+				torso_euler = Vector3(0.0, -0.14 * burst_wave * gain, 0.07 * bank_wave * gain)
+				spine_wave = 0.36 * burst_wave * gain
+				tail_wag = 0.52 * sin(dart_phi - 0.52) * gain
+				head_yaw = -0.08 * burst_wave * gain
+			else:
+				var c2_lift: float = 0.5 - 0.5 * cos(dart_phi)
+				root_offset = Vector3(0.0, (0.08 + 0.06 * c2_lift) * h * gain, 0.07 * l * burst_wave * gain)
+				root_euler = Vector3((0.14 - 0.06 * cos(dart_phi)) * gain, 0.0, 0.12 * bank_wave * gain)
+				torso_euler = Vector3(0.08 * gain, 0.0, 0.08 * bank_wave * gain)
+				head_pitch = -0.10 * gain
+				head_yaw = 0.10 * bank_wave * gain
+				wing_unfold = 0.88
+				wing_flap = (0.34 + 0.62 * burst_wave) * gain
+				leg_knee_flex = 0.58 * gain
+				tail_pitch = (-0.12 + 0.08 * cos(dart_phi)) * gain
+				tail_wag = 0.14 * bank_wave * gain
+		"perch_peck":
+			var hop_env: float = _skill_bell(u, 0.00, 0.18)
+			var peck1: float = _skill_bell(u, 0.18, 0.38)
+			var peck2: float = _skill_bell(u, 0.40, 0.60)
+			var peck_total: float = minf(1.0, peck1 + peck2)
+			var look_env: float = _skill_bell(u, 0.60, 0.98)
+			var look_dir: float = sin(TAU * clampf((u - 0.60) / 0.38, 0.0, 1.0))
+			root_offset = Vector3(0.0, (0.05 * hop_env - 0.025 * peck_total) * h * gain, 0.0)
+			root_euler = Vector3((-0.06 * hop_env + 0.22 * peck_total - 0.06 * look_env) * gain, 0.0, 0.0)
+			torso_euler = Vector3((0.20 * peck_total - 0.08 * look_env) * gain, 0.0, 0.0)
+			head_pitch = (0.62 * peck_total - 0.12 * look_env) * gain
+			head_yaw = 0.42 * look_dir * look_env * gain
+			head_roll = 0.16 * look_dir * look_env * gain
+			jaw_open = 0.26 * peck_total * gain
+			wing_flap = (0.22 * hop_env + 0.06 * peck_total) * gain
+			tail_pitch = (-0.28 * peck_total + 0.14 * hop_env) * gain
+			leg_knee_flex = (0.24 * hop_env + 0.18 * peck_total) * gain
+		"breath_channel":
+			var inhale: float = _skill_smootherstep(u / 0.34) if u < 0.34 else ((1.0 - _skill_smootherstep((u - 0.34) / 0.10)) if u < 0.44 else 0.0)
+			var channel: float = (_skill_smootherstep(minf(1.0, (u - 0.32) / 0.08)) * ((1.0 - _skill_smootherstep((u - 0.76) / 0.10)) if u > 0.76 else 1.0)) if (u >= 0.32 and u <= 0.86) else 0.0
+			var sweep: float = 0.28 * sin(TAU * 1.5 * clampf((u - 0.34) / 0.48, 0.0, 1.0)) * channel
+			var heave: float = 0.06 * sin(TAU * 3.0 * u) * channel
+			root_offset = Vector3(0.0, (0.05 * inhale - 0.02 * channel) * h * gain, (-0.06 * inhale + 0.10 * channel) * l * gain)
+			root_euler = Vector3((-0.16 * inhale + 0.08 * channel + 0.04 * heave) * gain, 0.0, 0.0)
+			torso_euler = Vector3((-0.22 * inhale + 0.10 * channel + heave) * gain, sweep * 0.40 * gain, 0.0)
+			head_pitch = (-0.44 * inhale + 0.12 * channel) * gain
+			head_yaw = sweep * gain
+			jaw_open = 0.72 * channel * gain
+			wing_unfold = clampf(0.92 * (inhale + channel), 0.0, 1.0)
+			wing_flap = (0.72 * inhale + (0.54 + 0.12 * sin(2.0 * phi)) * channel) * gain
+			tail_wag = -sweep * 0.55 * gain
+			tail_pitch = -0.12 * channel * gain
+			leg_knee_flex = 0.24 * (inhale + channel) * gain
+		"pack_howl":
+			grounded_legs_locked = true
+			var rise: float = _skill_smootherstep(u / 0.22) if u < 0.22 else ((1.0 - _skill_smootherstep((u - 0.80) / 0.20)) if u > 0.80 else 1.0)
+			var heave: float = 0.045 * sin(TAU * 3.0 * u) * rise
+			root_offset = Vector3(0.0, 0.025 * h * rise * gain, 0.0)
+			root_euler = Vector3((-0.12 + 0.5 * heave) * rise * gain, 0.0, 0.08 * sin(phi) * rise * gain)
+			torso_euler = Vector3((-0.24 + heave) * rise * gain, 0.14 * cos(phi) * rise * gain, 0.18 * sin(phi) * rise * gain)
+			head_pitch = (-0.68 - 0.04 * sin(2.0 * phi)) * rise * gain
+			head_yaw = 0.36 * cos(phi) * rise * gain
+			jaw_open = 0.56 * _skill_bell(u, 0.16, 0.86) * (0.94 + 0.06 * sin(TAU * 3.0 * u)) * gain
+			ear_twitch = 0.24 * rise * gain
+			tail_pitch = 0.46 * rise * gain
+			tail_wag = 0.44 * sin(phi) * rise * gain
+		"spore_burst":
+			var crouch: float = _skill_smootherstep(u / 0.36) if u < 0.36 else ((1.0 - _skill_smootherstep((u - 0.36) / 0.08)) if u < 0.44 else 0.0)
+			var burst: float = _skill_bell(u, 0.36, 0.70)
+			var shudder: float = 0.08 * sin(TAU * 4.5 * clampf((u - 0.36) / 0.34, 0.0, 1.0)) * burst
+			root_offset = Vector3(0.0, (-0.07 * crouch + 0.06 * burst) * h * gain, 0.0)
+			root_euler = Vector3((0.18 * crouch - 0.18 * burst) * gain, 0.0, shudder * 0.5 * gain)
+			torso_euler = Vector3((0.20 * crouch - 0.22 * burst) * gain, shudder * gain, shudder * 0.6 * gain)
+			head_pitch = (0.18 * crouch - 0.26 * burst) * gain
+			head_yaw = -shudder * gain
+			arm_raise_l = (0.24 * crouch - 0.48 * burst) * gain
+			arm_raise_r = (0.24 * crouch - 0.48 * burst) * gain
+			arm_splay_l = -(-0.18 * crouch + 0.44 * burst) * gain
+			arm_splay_r = (-0.18 * crouch + 0.44 * burst) * gain
+			elbow_flex_l = (-0.52 * crouch - 0.24 * burst) * gain
+			elbow_flex_r = (-0.52 * crouch - 0.24 * burst) * gain
+			leg_knee_flex = (0.46 * crouch + 0.16 * burst) * gain
+			leg_splay = (0.14 * crouch + 0.10 * burst) * gain
+			if is_amph:
+				throat_sac_scale = (0.62 * _skill_smootherstep(u / 0.38)) if u < 0.38 else ((0.62 * (1.0 - 0.65 * _skill_smootherstep((u - 0.38) / 0.30))) if u < 0.68 else (0.22 * (1.0 - _skill_smootherstep((u - 0.68) / 0.32))))
+
+	var vfx_info: Dictionary = _sample_skill_vfx_event(prim, u)
+
+	return {
+		"primitive": prim,
+		"channel": chan,
+		"intensity": inten,
+		"phase": ph,
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_wave,
+		"head_pitch": head_pitch,
+		"head_yaw": head_yaw,
+		"head_roll": head_roll,
+		"jaw_open": clampf(jaw_open, 0.0, 0.85),
+		"jaw_lateral": 0.0,
+		"tail_wag": tail_wag,
+		"tail_pitch": tail_pitch,
+		"limb_stride": limb_stride,
+		"leg_knee_flex": clampf(leg_knee_flex, 0.0, 1.85),
+		"leg_splay": leg_splay,
+		"arm_swing": 0.0,
+		"arm_raise_l": arm_raise_l,
+		"arm_raise_r": arm_raise_r,
+		"arm_splay_l": arm_splay_l,
+		"arm_splay_r": arm_splay_r,
+		"elbow_flex_l": minf(elbow_flex_l, 0.0),
+		"elbow_flex_r": minf(elbow_flex_r, 0.0),
+		"hind_hip_rx": hind_hip_rx,
+		"hind_knee_rx": hind_knee_rx,
+		"wing_flap": wing_flap,
+		"wing_asym_l": 0.0,
+		"wing_asym_r": 0.0,
+		"wing_unfold": clampf(wing_unfold, 0.0, 1.0),
+		"wing_ruffle": 0.0,
+		"ear_twitch": ear_twitch,
+		"shell_pulse": 0.0,
+		"core_bob": 0.0,
+		"throat_sac_scale": clampf(throat_sac_scale, 0.0, 0.65),
+		"tongue_extend": 0.0,
+		"grounded_legs_locked": grounded_legs_locked,
+		"gel_scale": Vector3.ONE,
+		"vfx_event": str(vfx_info.get("vfx_event", "")),
+		"vfx_intensity": float(vfx_info.get("vfx_intensity", 0.0)),
+		"vfx_emitter_bone": str(vfx_info.get("vfx_emitter_bone", "")),
+		"vfx_phase01": float(vfx_info.get("vfx_phase01", u)),
 	}
 
 

@@ -7,13 +7,16 @@ import {
   applyAmphibianAnatomyPose,
   applyCladeAttackDifferentiation,
   getExtendedCreatureClip,
+  getSpeciesSkillClip,
   isAmphibianDna,
   isAmphibianVocalClip,
   isBearMaulClip,
   isExtendedCreatureClip,
   isFleeActionClip,
   isRevampActionClip,
+  isSpeciesSkillClip,
   isTongueLashClip,
+  sampleSkillVfxEvent,
   sampleSpeciesGelDeform,
 } from './CreatureActions.js';
 import { isHeavyPawEligible } from './HeavyStrike.js';
@@ -1073,11 +1076,18 @@ export class CreatureMotionDriver {
       b.sweepShare = (b.segment + 1) / (total || 1);
       j.limits ??= jointLimits(j.name, j.main);
       // Unlock species-authentic joint ROM on rigs whose builder-default limits were overly restrictive
-      // (e.g. bear/strigibear upright rear-up maul, scorpion overhead tail-sting whip, serpent S-coil).
+      // (bear rear-up maul, scorpion overhead sting, spider web/silk, canine/feline sniff/stalk/stretch/howl,
+      // avian peck/breath, serpent/drake spit/breath). Never modifies lower-arm or lower-leg limits.
       if (j.limits && typeof j.limits === 'object') {
         const isBearRig = this.dna.attackStyle === 'bear_maul' || this.dna.subClade === 'bear';
         const isScorpionRig = this.dna.subClade === 'scorpion';
+        const isSpiderRig = this.dna.subClade === 'spider' || this.dna.archetype === 'crustacean_arachnid';
         const isSerpentRig = this.dna.subClade === 'serpent' || this.dna.archetype === 'serpentine';
+        const isCanineRig = this.dna.subClade === 'canine' || this.dna.clade === 'canid';
+        const isFelineRig = this.dna.subClade === 'feline' || this.dna.clade === 'feline';
+        const isAvianRig = this.dna.subClade === 'avian' || this.dna.clade === 'avian' || this.dna.archetype === 'avian_winged';
+        const isDrakeRig = this.dna.subClade === 'drake' || this.dna.clade === 'drake_reptile';
+        const isStingerInsect = /(?:wasp|bee|hornet|mantis)/i.test(String(handle.assetId ?? handle.name ?? ''));
         const widenLimit = (minRx, maxRx, minRy, maxRy, minRz, maxRz, minBend) => {
           const rx = Array.isArray(j.limits.rx) ? [...j.limits.rx] : [-0.4, 0.4];
           const ry = Array.isArray(j.limits.ry) ? [...j.limits.ry] : [-0.4, 0.4];
@@ -1097,13 +1107,28 @@ export class CreatureMotionDriver {
           else if (b.body) widenLimit(-0.38, 0.26, -0.48, 0.48, -0.28, 0.28, 0.52);
           else if (b.role === 'leg' && !b.lower && !b.rear) widenLimit(-1.28, 0.96, -0.66, 0.66, -0.54, 0.54, 1.38);
           else if (b.role === 'leg' && !b.lower && b.rear) widenLimit(-0.55, 0.72, null, null, null, null, 0.78);
-        } else if (isScorpionRig) {
-          if (b.role === 'tail') widenLimit(-0.55, 0.66, -0.45, 0.45, null, null, 0.72);
-          else if (b.role === 'arm' || b.role === 'claw' || b.role === 'pincer') widenLimit(-0.60, 0.60, -0.65, 0.65, null, null, 0.72);
+        } else if (isScorpionRig || isStingerInsect) {
+          if (b.role === 'tail' || /(?:abdomen|stinger|tail)/.test(j.name)) widenLimit(-0.82, 0.88, -0.52, 0.52, null, null, 0.92);
+          else if ((b.role === 'arm' || b.role === 'claw' || b.role === 'pincer') && !b.lower) widenLimit(-0.62, 0.62, -0.65, 0.65, -0.55, 0.55, 0.74);
+        } else if (isSpiderRig) {
+          if (b.role === 'tail' || /(?:abdomen|tail)/.test(j.name)) widenLimit(-0.65, 0.55, -0.55, 0.55, null, null, 0.72);
+          else if (b.body) widenLimit(-0.36, 0.36, -0.42, 0.42, -0.26, 0.26, 0.55);
+          else if ((b.role === 'arm' || b.role === 'claw' || b.role === 'pincer') && !b.lower) widenLimit(-0.65, 0.65, -0.65, 0.65, -0.60, 0.60, 0.75);
         } else if (isSerpentRig) {
-          if (b.role === 'tail' || b.role === 'spine' || b.role === 'segment' || b.role === 'neck') {
-            widenLimit(-0.42, 0.42, -0.56, 0.56, null, null, 0.60);
+          if (b.role === 'tail' || b.role === 'spine' || b.role === 'segment' || b.role === 'neck' || b.role === 'head') {
+            widenLimit(-0.52, 0.48, -0.56, 0.56, null, null, 0.66);
+          } else if (b.role === 'jaw') {
+            widenLimit(null, 0.78, null, null, null, null, null);
           }
+        } else if (isCanineRig || isFelineRig) {
+          if (b.role === 'neck' || b.role === 'head') widenLimit(-0.72, 0.76, -0.56, 0.56, -0.30, 0.30, 0.80);
+          else if (b.main || j.name === 'pelvis') widenLimit(-0.40, 0.36, -0.36, 0.36, -0.26, 0.26, 0.50);
+          else if (b.body) widenLimit(-0.40, 0.42, -0.36, 0.36, -0.26, 0.26, 0.52);
+          else if (b.role === 'tail') widenLimit(-0.60, 0.58, -0.62, 0.62, null, null, 0.72);
+          else if (b.role === 'jaw') widenLimit(null, 0.78, null, null, null, null, null);
+        } else if (isAvianRig || isDrakeRig) {
+          if (b.role === 'neck' || b.role === 'head') widenLimit(-0.58, 0.68, -0.56, 0.56, -0.28, 0.28, 0.74);
+          else if (b.role === 'jaw') widenLimit(null, 0.78, null, null, null, null, null);
         }
       }
       b.baseLimits = j.limits;
@@ -1357,18 +1382,55 @@ export class CreatureMotionDriver {
     this._motionStateV2 = null;
     this._bindPoseV2 = null;
     this.lastMotionRoute = null;
+    this._jointNameSet = new Set(this._uniqueJoints.map((j) => j.name));
+    this.lastVfxEvent = null;
+    this._lastVfxActive = false;
+    this._lastVfxClip = null;
+    this._lastVfxPhase01 = 0;
+    try {
+      if (Object.isExtensible(handle)) handle.lastVfxEvent = null;
+    } catch {
+      // Frozen handle in test fixture
+    }
 
     if (handle.bodyBinding) this.setBodyBinding(handle.bodyBinding);
     else this._rebuildCapabilities();
     this._installCustomAnimateGuard(handle);
   }
 
-  _installCustomAnimateGuard(handle) {
-    if (!handle || typeof handle !== 'object' || !this._hasLegs) return;
-    const arch = String(this.dna?.archetype || handle.archetype || '').toLowerCase();
-    if (arch === 'floating_ethereal' || arch === 'aquatic' || arch === 'aquatic_swimmer' || arch === 'serpentine_aquatic' || arch === 'serpentine' || arch === 'serpentine_limbless') {
-      return;
+  _dispatchSkillVfxEvent(clip, elapsed, duration, params) {
+    const ev = sampleSkillVfxEvent(clip, elapsed, duration, this._jointNameSet);
+    this.lastVfxEvent = ev;
+    try {
+      this.handle.lastVfxEvent = ev;
+    } catch {
+      // Frozen handle in test fixture
     }
+    const risingEdge =
+      ev.active &&
+      (!this._lastVfxActive || this._lastVfxClip !== clip || ev.phase01 < this._lastVfxPhase01 - 0.25);
+    if (risingEdge && typeof params?.onVfxEvent === 'function') {
+      params.onVfxEvent(ev);
+    }
+    this._lastVfxActive = ev.active;
+    this._lastVfxClip = ev.active ? clip : null;
+    this._lastVfxPhase01 = ev.phase01;
+    return ev;
+  }
+
+  _installCustomAnimateGuard(handle) {
+    if (!handle || typeof handle !== 'object') return;
+    const arch = String(this.dna?.archetype || handle.archetype || '').toLowerCase();
+    const isLeggedGrounded =
+      this._hasLegs &&
+      !(
+        arch === 'floating_ethereal' ||
+        arch === 'aquatic' ||
+        arch === 'aquatic_swimmer' ||
+        arch === 'serpentine_aquatic' ||
+        arch === 'serpentine' ||
+        arch === 'serpentine_limbless'
+      );
     try {
       const desc = Object.getOwnPropertyDescriptor(handle, 'animate');
       if (!Object.isExtensible(handle) || (desc && desc.configurable === false)) return;
@@ -1390,13 +1452,17 @@ export class CreatureMotionDriver {
             const clipKey = String(rawClip || 'idle').trim().toLowerCase();
             if (
               isRevampActionClip(clipKey) ||
-              clipKey === 'attack' ||
-              (driver._isAmphibian && (clipKey === 'roar' || clipKey === 'special')) ||
-              (driver.dna?.attackStyle === 'bear_maul' && (clipKey === 'attack_claw_l' || clipKey === 'attack_claw_r' || clipKey === 'roar'))
+              isSpeciesSkillClip(clipKey) ||
+              (isLeggedGrounded && (
+                clipKey === 'attack' ||
+                (driver._isAmphibian && (clipKey === 'roar' || clipKey === 'special')) ||
+                (driver.dna?.attackStyle === 'bear_maul' && (clipKey === 'attack_claw_l' || clipKey === 'attack_claw_r' || clipKey === 'roar'))
+              ))
             ) {
               return driver.update(t, clipKey, params);
             }
             const out = nextFn.call(this, t, rawClip, params);
+            if (!isLeggedGrounded) return out;
             const spd = Number(params?.speed ?? params?.speedMps ?? 0);
             const isIdle = (clipKey === '' || clipKey === 'idle' || clipKey === 'idle_alert' || clipKey === 'alert' || clipKey === 'stand')
               && (!Number.isFinite(spd) || Math.abs(spd) < 0.05);
@@ -1653,6 +1719,13 @@ export class CreatureMotionDriver {
     applyPoseFrameV2(this._uniqueJoints, evalRes.poseFrame, {
       mainBoneName: this._mainName,
     });
+    const v2SkillSpec = getSpeciesSkillClip(resolved.activityId);
+    const v2VfxEvent = this._dispatchSkillVfxEvent(
+      resolved.activityId,
+      postureElapsedMs / 1000,
+      v2SkillSpec?.duration ?? null,
+      safeParams,
+    );
 
     if (clipChanged) this.start = t;
     this.last = t;
@@ -1681,6 +1754,7 @@ export class CreatureMotionDriver {
       metrics: evalRes.metrics,
       secondaryFollows: evalRes.secondaryFollows,
       facialOutputs: evalRes.facialOutputs,
+      vfxEvent: v2VfxEvent,
       composition: idleComposition,
     };
     return true;
@@ -4432,7 +4506,9 @@ export class CreatureMotionDriver {
 
     const extSpec = getExtendedCreatureClip(clip);
     const isSpeciesClip = extSpec !== null;
-    const isRevampClip = isRevampActionClip(clip);
+    const skillSpec = getSpeciesSkillClip(clip);
+    const isSkillClip = skillSpec !== null;
+    const isRevampClip = isRevampActionClip(clip) || isSkillClip;
     const isFleeClip = isFleeActionClip(clip);
     const isVocalClip = isAmphibianVocalClip(clip);
     const isTongueClip = isTongueLashClip(clip);
@@ -4443,7 +4519,7 @@ export class CreatureMotionDriver {
       attackTime = elapsed % tongueCycleDur;
     }
     const heavy = isHeavyPawEligible(this.handle.motionFit, d) && ['attack', 'attack_claw_l', 'attack_claw_r', 'bear_maul', 'maul', 'swipe'].includes(clip);
-    const sampleElapsed = (isFleeClip || isVocalClip || isTongueClip)
+    const sampleElapsed = (isFleeClip || isVocalClip || isTongueClip || isSkillClip)
       ? (effectiveParams.actionElapsed ?? elapsed)
       : isBearClip
         ? (effectiveParams.attackElapsed ?? effectiveParams.actionElapsed ?? (elapsed % (d.windup + d.strike + d.recovery)))
@@ -4609,7 +4685,7 @@ export class CreatureMotionDriver {
           this.handle.motionFit?.preset === 'gel' ||
           (isSpeciesClip && Boolean(extSpec?.usesGelDeform)) ||
           (isFleeClip && (d.subClade === 'slime' || d.clade === 'slime_ethereal'));
-        const amphClock = (isFleeClip || isVocalClip || isTongueClip)
+        const amphClock = (isFleeClip || isVocalClip || isTongueClip || isSkillClip)
           ? sampleElapsed
           : clip === 'attack'
             ? attackTime
@@ -4732,6 +4808,7 @@ export class CreatureMotionDriver {
           }
         }
       }
+      const fittedVfxEvent = this._dispatchSkillVfxEvent(clip, sampleElapsed, skillSpec?.duration ?? null, effectiveParams);
       this.lastMotionRoute = Object.freeze({
         route: 'legacy',
         ok: true,
@@ -4745,6 +4822,7 @@ export class CreatureMotionDriver {
         route: 'legacy',
         isV2Migrated: false,
         legacyOverrideSkipped: false,
+        vfxEvent: fittedVfxEvent,
       };
       return true;
     }
@@ -4773,7 +4851,7 @@ export class CreatureMotionDriver {
         this.handle.motionFit?.preset === 'gel' ||
         (isSpeciesClip && Boolean(extSpec?.usesGelDeform)) ||
         (isFleeClip && (d.subClade === 'slime' || d.clade === 'slime_ethereal'));
-      const amphClock = (isFleeClip || isVocalClip || isTongueClip)
+      const amphClock = (isFleeClip || isVocalClip || isTongueClip || isSkillClip)
         ? sampleElapsed
         : clip === 'attack'
           ? attackTime
@@ -4841,6 +4919,7 @@ export class CreatureMotionDriver {
       commitJoint(joint);
     }
 
+    const vfxEvent = this._dispatchSkillVfxEvent(clip, sampleElapsed, skillSpec?.duration ?? null, effectiveParams);
     this.lastMotionRoute = Object.freeze({
       route: 'legacy',
       ok: true,
@@ -4857,6 +4936,7 @@ export class CreatureMotionDriver {
       route: 'legacy',
       isV2Migrated: false,
       legacyOverrideSkipped: false,
+      vfxEvent,
       composition,
     };
     return true;

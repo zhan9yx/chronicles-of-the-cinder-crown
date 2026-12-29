@@ -34,6 +34,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { activityMatrix } from '../../src/ai/ecology/families/ActivityMatrix.js';
+import {
+  SPECIES_SKILL_CLIPS,
+  isRevampActionClip,
+  isSpeciesSkillClip,
+  sampleCreaturePose,
+  sampleSkillVfxEvent,
+} from '../../src/core/creature_motion/CreatureActions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2365,6 +2372,200 @@ export function runSelfCheck() {
       sourceScannerCaught: badSrcScan.hits.map((h) => h.pattern),
       liveCrossEngineFleeParity: fleeSourceParity,
     },
+  });
+
+  // 7. Track #8 Wave 2: All 14 SPECIES_SKILL_CLIPS + VFX hooks + zero non-slime torso bloat + bounded smoothness
+  const skillCheck = (() => {
+    const expectedSkills = [
+      'venom_sting',
+      'venom_spit',
+      'poison_spray',
+      'silk_shoot',
+      'web_weave',
+      'sniff_treasure',
+      'circle_play',
+      'stalk_chase',
+      'groom_stretch',
+      'flock_dart',
+      'perch_peck',
+      'breath_channel',
+      'pack_howl',
+      'spore_burst',
+    ];
+    const vfxSkills = [
+      'venom_sting',
+      'venom_spit',
+      'poison_spray',
+      'silk_shoot',
+      'web_weave',
+      'breath_channel',
+      'spore_burst',
+    ];
+    const actualKeys = Object.keys(SPECIES_SKILL_CLIPS);
+    const missingSkills = expectedSkills.filter((k) => !isSpeciesSkillClip(k) || !isRevampActionClip(k));
+    const vfxFailures = [];
+    const scaleViolations = [];
+    const finiteViolations = [];
+
+    const makeSkillRig = (archetype, withWings = false, withVocalSac = false) => {
+      const joints = [
+        makeSyntheticJoint('pelvis', true, 0.55),
+        makeSyntheticJoint('torso', false, 0.20),
+        makeSyntheticJoint('neck_0', false, 0.14),
+        makeSyntheticJoint('head', false, 0.10),
+        makeSyntheticJoint('jaw', false, -0.04),
+        makeSyntheticJoint('tail_0', false, 0.0),
+        makeSyntheticJoint('leg_FL_upper', false, -0.04),
+        makeSyntheticJoint('leg_FL_lower', false, -0.22),
+        makeSyntheticJoint('leg_FR_upper', false, -0.04),
+        makeSyntheticJoint('leg_FR_lower', false, -0.22),
+        makeSyntheticJoint('leg_BL_upper', false, -0.04),
+        makeSyntheticJoint('leg_BL_lower', false, -0.22),
+        makeSyntheticJoint('leg_BR_upper', false, -0.04),
+        makeSyntheticJoint('leg_BR_lower', false, -0.22),
+      ];
+      if (withWings) {
+        joints.push(
+          makeSyntheticJoint('wing_L_shoulder', false, 0.12),
+          makeSyntheticJoint('wing_R_shoulder', false, 0.12),
+        );
+      }
+      if (withVocalSac) {
+        joints.push(
+          makeSyntheticJoint('throat_sac', false, -0.04),
+          makeSyntheticJoint('tongue', false, -0.02),
+        );
+      }
+      return { joints, archetype };
+    };
+
+    for (const key of expectedSkills) {
+      const spec = SPECIES_SKILL_CLIPS[key];
+      const dur = spec?.duration ?? 1.5;
+      const arch = spec?.archetypes?.[0] ?? 'quadruped';
+      const rig = makeSkillRig(
+        arch,
+        arch === 'avian_winged' || key === 'venom_sting' || key === 'breath_channel',
+        key === 'venom_spit' || key === 'poison_spray' || key === 'spore_burst',
+      );
+      let sawActive = false;
+      let peakIntensity = 0;
+      for (let i = 0; i <= 20; i += 1) {
+        const t = (i / 20) * dur;
+        const snap = sampleCreaturePose(key, t, rig, { archetype: arch });
+        if (!snap.ok || !snap.finite) {
+          finiteViolations.push(`${key}@${round3(t)}`);
+        }
+        const torsoScale = snap.joints?.torso;
+        const pelvisScale = snap.joints?.pelvis;
+        const maxDrift = Math.max(
+          Math.abs((torsoScale?.sx ?? 1) - 1),
+          Math.abs((torsoScale?.sy ?? 1) - 1),
+          Math.abs((torsoScale?.sz ?? 1) - 1),
+          Math.abs((pelvisScale?.sx ?? 1) - 1),
+          Math.abs((pelvisScale?.sy ?? 1) - 1),
+          Math.abs((pelvisScale?.sz ?? 1) - 1),
+        );
+        if (maxDrift > 1e-4) {
+          scaleViolations.push(`${key}@${round3(t)}:${round3(maxDrift)}`);
+        }
+        const ev = sampleSkillVfxEvent(key, t, dur);
+        if (ev.active && ev.vfxEvent === key) {
+          sawActive = true;
+          peakIntensity = Math.max(peakIntensity, ev.intensity);
+        }
+      }
+      const expectsVfx = vfxSkills.includes(key);
+      if (expectsVfx && (!sawActive || peakIntensity < 0.75)) {
+        vfxFailures.push(`${key}:active=${sawActive},peak=${round3(peakIntensity)}`);
+      }
+      if (expectsVfx) {
+        const earlyEv = sampleSkillVfxEvent(key, 0.02 * dur, dur);
+        const lateEv = sampleSkillVfxEvent(key, 0.98 * dur, dur);
+        if (earlyEv.active || lateEv.active) {
+          vfxFailures.push(`${key}:window_leak`);
+        }
+      }
+    }
+
+    // Bounded smoothness on circle_play (canine) and flock_dart (aquatic + avian) at 60 Hz
+    const smoothnessTargets = [
+      { key: 'circle_play', arch: 'quadruped', withWings: false },
+      { key: 'flock_dart', arch: 'aquatic', withWings: false },
+      { key: 'flock_dart', arch: 'avian_winged', withWings: true },
+    ];
+    const smoothnessMetrics = [];
+    let smoothnessOk = true;
+    const dt = 1 / 60;
+    for (const target of smoothnessTargets) {
+      const rig = makeSkillRig(target.arch, target.withWings, false);
+      let prevTorso = null;
+      let maxTorsoVel = 0;
+      let maxAbsRoll = 0;
+      for (let i = 0; i < 90; i += 1) {
+        const snap = sampleCreaturePose(target.key, i * dt, rig, { archetype: target.arch });
+        const cur = snap.joints?.torso;
+        const pelv = snap.joints?.pelvis;
+        if (cur && pelv) {
+          maxAbsRoll = Math.max(maxAbsRoll, Math.abs(cur.rz + pelv.rz));
+          if (prevTorso) {
+            const vel = Math.hypot(cur.rx - prevTorso.rx, cur.ry - prevTorso.ry, cur.rz - prevTorso.rz) / dt;
+            maxTorsoVel = Math.max(maxTorsoVel, vel);
+          }
+          prevTorso = cur;
+        }
+      }
+      if (maxTorsoVel > 12.0 || maxAbsRoll > 0.35) smoothnessOk = false;
+      smoothnessMetrics.push({
+        key: target.key,
+        arch: target.arch,
+        maxTorsoVel: round3(maxTorsoVel),
+        maxAbsRoll: round3(maxAbsRoll),
+      });
+    }
+
+    // Cross-engine presence check across Rust evaluator.rs and Godot creature_animator.gd
+    const rustEvalPath = path.join(REPO_ROOT, 'rust/seed_core/src/motion_v2/evaluator.rs');
+    const godotAnimPath = path.join(REPO_ROOT, 'godot/scripts/creature_animator.gd');
+    const rustSrc = fs.existsSync(rustEvalPath) ? fs.readFileSync(rustEvalPath, 'utf8') : '';
+    const godotSrc = fs.existsSync(godotAnimPath) ? fs.readFileSync(godotAnimPath, 'utf8') : '';
+    const missingRust = expectedSkills.filter((k) => !rustSrc.includes(`"${k}"`));
+    const missingGodot = expectedSkills.filter((k) => !godotSrc.includes(`"${k}"`));
+    const hasGodotSignal = godotSrc.includes('signal vfx_event_triggered');
+    const hasRustSkillFn = rustSrc.includes('pub fn evaluate_species_skill_pose') && rustSrc.includes('pub fn sample_skill_vfx_event');
+
+    const ok =
+      actualKeys.length === 14 &&
+      missingSkills.length === 0 &&
+      vfxFailures.length === 0 &&
+      scaleViolations.length === 0 &&
+      finiteViolations.length === 0 &&
+      smoothnessOk &&
+      missingRust.length === 0 &&
+      missingGodot.length === 0 &&
+      hasGodotSignal &&
+      hasRustSkillFn;
+
+    return {
+      ok,
+      count: actualKeys.length,
+      missingSkills,
+      vfxFailures,
+      scaleViolations,
+      finiteViolations,
+      smoothnessOk,
+      smoothnessMetrics,
+      missingRust,
+      missingGodot,
+      hasGodotSignal,
+      hasRustSkillFn,
+    };
+  })();
+
+  checks.push({
+    name: 'species_skills_14_and_vfx_hooks',
+    ok: skillCheck.ok,
+    detail: skillCheck,
   });
 
   const allOk = checks.every((c) => c.ok);

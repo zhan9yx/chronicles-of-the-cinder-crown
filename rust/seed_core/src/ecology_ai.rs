@@ -4618,3 +4618,2261 @@ pub fn decide_collective_camp_behavior(input: &CollectiveCampInput) -> Collectiv
         raid_pressure_delta,
     }
 }
+
+// =============================================================================
+// Living Ecosystem Guild AI Engine (9 Generalized Wildlife & Companion Guilds)
+// =============================================================================
+
+/// Neutral semantic identifiers for the 9 generalized living ecosystem guilds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EcologyGuild {
+    FishSchoolFlock,
+    DogCompanionLife,
+    CatPlayfulStalk,
+    SpiderWebAmbush,
+    InsectForageSwarm,
+    AvianFlockPerch,
+    HerdGrazeSentinel,
+    PackFlankHunt,
+    AmphibianChorusAmbush,
+}
+
+pub const ALL_ECOLOGY_GUILDS: [EcologyGuild; 9] = [
+    EcologyGuild::FishSchoolFlock,
+    EcologyGuild::DogCompanionLife,
+    EcologyGuild::CatPlayfulStalk,
+    EcologyGuild::SpiderWebAmbush,
+    EcologyGuild::InsectForageSwarm,
+    EcologyGuild::AvianFlockPerch,
+    EcologyGuild::HerdGrazeSentinel,
+    EcologyGuild::PackFlankHunt,
+    EcologyGuild::AmphibianChorusAmbush,
+];
+
+impl Default for EcologyGuild {
+    fn default() -> Self {
+        Self::HerdGrazeSentinel
+    }
+}
+
+impl EcologyGuild {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::FishSchoolFlock => "fish_school_flock",
+            Self::DogCompanionLife => "dog_companion_life",
+            Self::CatPlayfulStalk => "cat_playful_stalk",
+            Self::SpiderWebAmbush => "spider_web_ambush",
+            Self::InsectForageSwarm => "insect_forage_swarm",
+            Self::AvianFlockPerch => "avian_flock_perch",
+            Self::HerdGrazeSentinel => "herd_graze_sentinel",
+            Self::PackFlankHunt => "pack_flank_hunt",
+            Self::AmphibianChorusAmbush => "amphibian_chorus_ambush",
+        }
+    }
+
+    pub fn from_str_id(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "fish_school_flock" => Some(Self::FishSchoolFlock),
+            "dog_companion_life" => Some(Self::DogCompanionLife),
+            "cat_playful_stalk" => Some(Self::CatPlayfulStalk),
+            "spider_web_ambush" => Some(Self::SpiderWebAmbush),
+            "insect_forage_swarm" => Some(Self::InsectForageSwarm),
+            "avian_flock_perch" => Some(Self::AvianFlockPerch),
+            "herd_graze_sentinel" => Some(Self::HerdGrazeSentinel),
+            "pack_flank_hunt" => Some(Self::PackFlankHunt),
+            "amphibian_chorus_ambush" => Some(Self::AmphibianChorusAmbush),
+            _ => None,
+        }
+    }
+}
+
+/// Deterministically classify any creature species ID, catalog entry ID, and tag list
+/// into one of the 9 generalized living ecosystem guilds.
+pub fn classify_ecology_guild(species_or_id: &str, tags: &[String]) -> EcologyGuild {
+    if let Some(direct) = EcologyGuild::from_str_id(species_or_id) {
+        return direct;
+    }
+    for tag in tags {
+        if let Some(direct) = EcologyGuild::from_str_id(tag) {
+            return direct;
+        }
+    }
+
+    let mut tokens: BTreeSet<String> = BTreeSet::new();
+    let mut joined = String::new();
+    for raw in std::iter::once(species_or_id).chain(tags.iter().map(String::as_str)) {
+        let lower = raw.trim().to_ascii_lowercase();
+        if !lower.is_empty() {
+            if !joined.is_empty() {
+                joined.push(' ');
+            }
+            joined.push_str(&lower);
+            for tok in lower.split(|c: char| !c.is_ascii_alphanumeric()) {
+                if !tok.is_empty() {
+                    tokens.insert(tok.to_string());
+                }
+            }
+        }
+    }
+
+    let has_tok = |list: &[&str]| list.iter().any(|k| tokens.contains(*k));
+    let has_sub = |list: &[&str]| list.iter().any(|k| joined.contains(k));
+
+    // 1. Fish school flock (checked before cat so catfish resolves cleanly to fish)
+    if has_tok(&[
+        "fish", "carp", "trout", "salmon", "koi", "tuna", "bass", "pike", "cod", "mackerel",
+        "herring", "sardine", "minnow", "anchovy", "goldfish", "catfish", "eel", "ray", "shark",
+        "clownfish", "sunfish", "bream", "perch", "schooling",
+    ]) || has_sub(&["fish", "salmon", "trout", "carp", "minnow", "sardine", "anchovy", "catfish"])
+    {
+        return EcologyGuild::FishSchoolFlock;
+    }
+
+    // 2. Spider web ambush (specific spiders checked before insect; generic "arachnid" falls back after insect)
+    if has_tok(&[
+        "spider", "tarantula", "orbweaver", "silversilk", "widow", "broodmother", "webspinner",
+    ]) || has_sub(&["spider", "tarantula", "silversilk", "orbweaver", "webspinner"])
+    {
+        return EcologyGuild::SpiderWebAmbush;
+    }
+
+    // 3. Amphibian chorus ambush (checked before insect/venom so venom_toad resolves cleanly)
+    if has_tok(&[
+        "frog", "toad", "amphibian", "bullfrog", "treefrog", "newt", "salamander", "tadpole",
+        "peeper",
+    ]) || has_sub(&["frog", "toad", "amphibian", "salamander", "newt"])
+    {
+        return EcologyGuild::AmphibianChorusAmbush;
+    }
+
+    // 4. Insect forage swarm (wasps, bees, hornets, scorpions, pollinators — prioritized over generic "arachnid" rig clade)
+    if has_tok(&[
+        "wasp", "bee", "bees", "hornet", "scorpion", "insect", "pollinator", "mantis", "beetle",
+        "dragonfly", "butterfly", "moth", "firefly", "cicada", "locust", "ant", "antfolk",
+        "mosquito", "bumblebee", "yellowjacket",
+    ]) || has_sub(&[
+        "wasp", "hornet", "scorpion", "insect", "pollinator", "butterfly", "firefly", "dragonfly",
+        "bumblebee", "honeybee", "mantis", "beetle", "antfolk",
+    ]) {
+        return EcologyGuild::InsectForageSwarm;
+    }
+
+    // 4b. Generic arachnid fallback (only when not a specific insect/scorpion)
+    if has_tok(&["arachnid"]) || has_sub(&["arachnid"]) {
+        return EcologyGuild::SpiderWebAmbush;
+    }
+
+    // 5. Companion dog life (companion hounds/dogs prioritized over wild pack hounds)
+    let is_companion_tag = has_tok(&["companion", "pet", "tamed", "loyal", "domesticated", "hearth"]);
+    if has_tok(&[
+        "dog", "puppy", "pup", "shepherd", "retriever", "corgi", "shiba", "terrier", "mastiff",
+        "collie", "beagle", "spaniel", "husky", "mutt", "canine_companion",
+    ]) || has_sub(&["companion_dog", "pet_dog", "sheepdog", "watch_dog", "hound_companion"])
+        || (is_companion_tag && (has_tok(&["hound", "canid", "dog"]) || has_sub(&["hound", "dog"])))
+    {
+        return EcologyGuild::DogCompanionLife;
+    }
+
+    // 6. Playful cat stalk
+    if has_tok(&[
+        "cat", "kitten", "kitty", "feline", "tabby", "calico", "lynx", "panther", "cougar",
+        "leopard", "tiger", "ocelot", "caracal", "bobcat", "siamese", "mouser",
+    ]) || has_sub(&["kitten", "feline", "tabby", "calico", "leopard", "ocelot", "caracal"])
+    {
+        return EcologyGuild::CatPlayfulStalk;
+    }
+
+    // 7. Avian flock & perch
+    if has_tok(&[
+        "sparrow", "dove", "doves", "pigeon", "crow", "raven", "hawk", "eagle", "falcon", "crane",
+        "egret", "heron", "owl", "swallow", "swallows", "seagull", "gull", "macaw", "parrot",
+        "bird", "avian", "woodpecker", "songbird", "ptarmigan", "vulture", "robin", "finch",
+        "goose", "duck", "swan", "jay", "magpie", "starling", "harpy", "griffin",
+    ]) || has_sub(&[
+        "sparrow", "dove", "crow", "raven", "hawk", "eagle", "falcon", "crane", "swallow",
+        "seagull", "avian", "songbird", "woodpecker",
+    ]) {
+        return EcologyGuild::AvianFlockPerch;
+    }
+
+    // 8. Pack flank hunt (wolves, lions, wild hounds, hyenas)
+    if has_tok(&[
+        "wolf", "wolves", "direwolf", "lion", "lioness", "hyena", "hound", "hounds", "jackal",
+        "warg", "coyote", "fox", "pack_hunter", "predator_pack",
+    ]) || has_sub(&["wolf", "lion", "hyena", "hound", "jackal", "warg", "coyote"])
+    {
+        return EcologyGuild::PackFlankHunt;
+    }
+
+    // 9. Herd graze sentinel (deer, sheep, cattle, horses, yaks, default wildlife)
+    if has_tok(&[
+        "deer", "fawn", "elk", "moose", "stag", "sheep", "lamb", "ram", "cattle", "cow", "bull",
+        "ox", "horse", "pony", "mustang", "yak", "bison", "buffalo", "goat", "ibex", "antelope",
+        "gazelle", "camel", "alpaca", "herd", "grazer", "herbivore",
+    ]) || has_sub(&["deer", "sheep", "cattle", "horse", "yak", "bison", "antelope", "herbivore"])
+    {
+        return EcologyGuild::HerdGrazeSentinel;
+    }
+
+    EcologyGuild::HerdGrazeSentinel
+}
+
+/// Snapshot of one live actor fed into [`step_living_ecosystem_guilds`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuildActorInput {
+    pub id: String,
+    pub guild: EcologyGuild,
+    pub pos: [f32; 3],
+    pub vel: [f32; 3],
+    pub home_pos: [f32; 3],
+    pub hp_ratio: f32,
+    pub energy01: f32,
+    pub has_web_anchor: bool,
+    pub scatter_timer_s: f32,
+    pub role_index: u32,
+    pub pack_size: u32,
+    pub is_venomous: bool,
+}
+
+impl Default for GuildActorInput {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            guild: EcologyGuild::HerdGrazeSentinel,
+            pos: [0.0, 0.0, 0.0],
+            vel: [0.0, 0.0, 0.0],
+            home_pos: [0.0, 0.0, 0.0],
+            hp_ratio: 1.0,
+            energy01: 0.8,
+            has_web_anchor: false,
+            scatter_timer_s: 0.0,
+            role_index: 0,
+            pack_size: 1,
+            is_venomous: false,
+        }
+    }
+}
+
+/// World-level stimuli sampled once per tick for [`step_living_ecosystem_guilds`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuildWorldStimuli {
+    pub tick: u64,
+    pub dt_sec: f32,
+    pub day_phase01: f32,
+    pub is_raining: bool,
+    pub player_pos: [f32; 3],
+    pub player_speed: f32,
+    pub player_splashing: bool,
+    pub nearby_fire_pos: Option<[f32; 3]>,
+    pub nearby_water_pos: Option<[f32; 3]>,
+    pub treasure_nodes: Vec<[f32; 3]>,
+    pub moving_chase_targets: Vec<[f32; 3]>,
+    pub flower_or_perch_nodes: Vec<[f32; 3]>,
+    pub threat_pos: Option<[f32; 3]>,
+    pub threat_level01: f32,
+    pub insect_prey_pos: Option<[f32; 3]>,
+}
+
+impl Default for GuildWorldStimuli {
+    fn default() -> Self {
+        Self {
+            tick: 0,
+            dt_sec: 0.05,
+            day_phase01: 0.5,
+            is_raining: false,
+            player_pos: [100.0, 0.0, 100.0],
+            player_speed: 0.0,
+            player_splashing: false,
+            nearby_fire_pos: None,
+            nearby_water_pos: None,
+            treasure_nodes: Vec::new(),
+            moving_chase_targets: Vec::new(),
+            flower_or_perch_nodes: Vec::new(),
+            threat_pos: None,
+            threat_level01: 0.0,
+            insect_prey_pos: None,
+        }
+    }
+}
+
+/// Deterministic per-actor behavioral, locomotion, animation, web-anchor, and VFX directive.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuildActorDirective {
+    pub actor_id: String,
+    pub guild: EcologyGuild,
+    pub state_id: String,
+    pub animation_clip: String,
+    pub move_target: [f32; 3],
+    pub desired_velocity: [f32; 3],
+    pub look_target: Option<[f32; 3]>,
+    pub vfx_event: Option<String>,
+    pub spawn_web_anchor: Option<[f32; 3]>,
+    pub signal_tag: Option<String>,
+    pub next_scatter_timer_s: f32,
+    pub cohesion_metric01: f32,
+}
+
+/// Deterministic tick report returned by [`step_living_ecosystem_guilds`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuildStepReport {
+    pub tick: u64,
+    pub directives: Vec<GuildActorDirective>,
+    pub school_cohesion01: f32,
+    pub active_scatter_count: u32,
+    pub web_anchors_requested: u32,
+}
+
+fn sanitize_f32(v: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        fallback
+    }
+}
+
+fn sanitize_vec3(v: [f32; 3]) -> [f32; 3] {
+    [
+        sanitize_f32(v[0], 0.0),
+        sanitize_f32(v[1], 0.0),
+        sanitize_f32(v[2], 0.0),
+    ]
+}
+
+fn round_vec3(v: [f32; 3]) -> [f32; 3] {
+    [round4(v[0]), round4(v[1]), round4(v[2])]
+}
+
+fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn add3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn scale3(v: [f32; 3], s: f32) -> [f32; 3] {
+    [v[0] * s, v[1] * s, v[2] * s]
+}
+
+fn dist_xz(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let dx = a[0] - b[0];
+    let dz = a[2] - b[2];
+    (dx * dx + dz * dz).sqrt()
+}
+
+fn dist3(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    let dz = a[2] - b[2];
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+fn normalize3_or(v: [f32; 3], fallback: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len <= 1e-5 {
+        fallback
+    } else {
+        [v[0] / len, v[1] / len, v[2] / len]
+    }
+}
+
+fn steer_xz(from: [f32; 3], to: [f32; 3], speed: f32) -> [f32; 3] {
+    let d = normalize_xz_dir(to[0] - from[0], to[2] - from[2]);
+    [d[0] * speed, 0.0, d[1] * speed]
+}
+
+fn nearest_point_within(
+    origin: [f32; 3],
+    candidates: &[[f32; 3]],
+    max_dist: f32,
+) -> Option<([f32; 3], f32)> {
+    let mut best: Option<([f32; 3], f32)> = None;
+    for raw in candidates {
+        let p = sanitize_vec3(*raw);
+        let d = dist_xz(origin, p);
+        if d <= max_dist {
+            match best {
+                Some((_, bd)) if d >= bd - 1e-4 => {}
+                _ => best = Some((p, d)),
+            }
+        }
+    }
+    best
+}
+
+fn deterministic_actor_hash(id: &str, role_index: u32) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325 ^ (role_index as u64).wrapping_mul(0x9e3779b97f4a7c15);
+    for b in id.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+/// Evaluate one deterministic tick of the 9-guild Living Ecosystem AI engine.
+/// Uses strictly ordered `BTreeMap` / fixed-order slices (zero `HashMap` nondeterminism).
+pub fn step_living_ecosystem_guilds(
+    actors: &[GuildActorInput],
+    stimuli: &GuildWorldStimuli,
+) -> GuildStepReport {
+    let dt = sanitize_f32(stimuli.dt_sec, 0.05).clamp(0.001, 0.5);
+    let day_phase = sanitize_f32(stimuli.day_phase01, 0.5).rem_euclid(1.0);
+    let is_daytime = (0.25..=0.78).contains(&day_phase);
+    let is_dusk_or_night = day_phase >= 0.72 || day_phase < 0.25;
+    let player_pos = sanitize_vec3(stimuli.player_pos);
+    let player_speed = sanitize_f32(stimuli.player_speed, 0.0).max(0.0);
+    let threat_level = clamp01(sanitize_f32(stimuli.threat_level01, 0.0));
+    let threat_pos = stimuli.threat_pos.map(sanitize_vec3);
+    let nearby_fire = stimuli.nearby_fire_pos.map(sanitize_vec3);
+    let nearby_water = stimuli.nearby_water_pos.map(sanitize_vec3);
+    let insect_prey = stimuli.insect_prey_pos.map(sanitize_vec3);
+
+    // Group actor indices deterministically by guild (BTreeMap preserves canonical enum order).
+    let mut by_guild: BTreeMap<EcologyGuild, Vec<usize>> = BTreeMap::new();
+    for (idx, a) in actors.iter().enumerate() {
+        by_guild.entry(a.guild).or_default().push(idx);
+    }
+
+    // Precompute herd-wide flight alert (if sentinel or any herd peer detects threat, whole herd flees).
+    let herd_indices = by_guild
+        .get(&EcologyGuild::HerdGrazeSentinel)
+        .cloned()
+        .unwrap_or_default();
+    let mut herd_threat_source: Option<[f32; 3]> = None;
+    for &idx in &herd_indices {
+        let p = sanitize_vec3(actors[idx].pos);
+        if let Some(tp) = threat_pos {
+            if dist_xz(p, tp) <= 14.0 || threat_level >= 0.45 {
+                herd_threat_source = Some(tp);
+                break;
+            }
+        }
+        if player_speed >= 2.8 && dist_xz(p, player_pos) <= 10.0 {
+            herd_threat_source = Some(player_pos);
+            break;
+        }
+        if actors[idx].scatter_timer_s > 0.0 {
+            herd_threat_source = Some(threat_pos.unwrap_or(player_pos));
+        }
+    }
+
+    // Precompute pack centroid and morale for PackFlankHunt.
+    let pack_indices = by_guild
+        .get(&EcologyGuild::PackFlankHunt)
+        .cloned()
+        .unwrap_or_default();
+    let pack_centroid = if pack_indices.is_empty() {
+        [0.0, 0.0, 0.0]
+    } else {
+        let mut sum = [0.0_f32; 3];
+        for &idx in &pack_indices {
+            sum = add3(sum, sanitize_vec3(actors[idx].pos));
+        }
+        scale3(sum, 1.0 / (pack_indices.len() as f32))
+    };
+    let pack_avg_hp = if pack_indices.is_empty() {
+        1.0
+    } else {
+        let sum_hp: f32 = pack_indices
+            .iter()
+            .map(|&i| clamp01(sanitize_f32(actors[i].hp_ratio, 1.0)))
+            .sum();
+        sum_hp / (pack_indices.len() as f32)
+    };
+
+    let mut directives: Vec<GuildActorDirective> = Vec::with_capacity(actors.len());
+    let mut fish_cohesion_sum = 0.0_f32;
+    let mut fish_count = 0u32;
+    let mut flock_cohesion_sum = 0.0_f32;
+    let mut flock_count = 0u32;
+    let mut active_scatter_count = 0u32;
+    let mut web_anchors_requested = 0u32;
+
+    for (idx, actor) in actors.iter().enumerate() {
+        let pos = sanitize_vec3(actor.pos);
+        let vel = sanitize_vec3(actor.vel);
+        let home = sanitize_vec3(actor.home_pos);
+        let hp = clamp01(sanitize_f32(actor.hp_ratio, 1.0));
+        let energy = clamp01(sanitize_f32(actor.energy01, 0.8));
+        let prev_scatter = sanitize_f32(actor.scatter_timer_s, 0.0).max(0.0);
+        let hash = deterministic_actor_hash(&actor.id, actor.role_index);
+        let peers = by_guild.get(&actor.guild).map(Vec::as_slice).unwrap_or(&[]);
+
+        let directive = match actor.guild {
+            EcologyGuild::FishSchoolFlock => {
+                // Boids cohesion + alignment + separation among fish school peers.
+                let mut centroid = [0.0_f32; 3];
+                let mut avg_vel = [0.0_f32; 3];
+                let mut sep = [0.0_f32; 3];
+                let mut neighbor_n = 0u32;
+                for &pidx in peers {
+                    if pidx == idx {
+                        continue;
+                    }
+                    let pp = sanitize_vec3(actors[pidx].pos);
+                    let pv = sanitize_vec3(actors[pidx].vel);
+                    let d = dist3(pos, pp);
+                    if d <= 14.0 {
+                        centroid = add3(centroid, pp);
+                        avg_vel = add3(avg_vel, pv);
+                        neighbor_n += 1;
+                    }
+                    if d > 1e-4 && d < 1.4 {
+                        let away = normalize3_or(sub3(pos, pp), [1.0, 0.0, 0.0]);
+                        let strength = (1.4 - d) / 1.4;
+                        sep = add3(sep, scale3(away, strength * 2.2));
+                    }
+                }
+                let (school_center, coh_metric) = if neighbor_n > 0 {
+                    let c = scale3(centroid, 1.0 / (neighbor_n as f32));
+                    avg_vel = scale3(avg_vel, 1.0 / (neighbor_n as f32));
+                    let d_to_c = dist3(pos, c);
+                    (c, (1.0 - (d_to_c / 8.5)).clamp(0.0, 1.0))
+                } else {
+                    (home, 1.0)
+                };
+
+                let splash_dist = dist_xz(pos, player_pos);
+                let splash_intensity = if stimuli.player_splashing {
+                    0.90
+                } else {
+                    (player_speed / 4.5).clamp(0.0, 1.0)
+                };
+                let scatter_radius = 6.5_f32;
+                let threat_splash = threat_pos
+                    .map(|tp| dist_xz(pos, tp) < 5.5 && threat_level > 0.35)
+                    .unwrap_or(false);
+                let splash_triggered = (splash_dist < scatter_radius
+                    && (stimuli.player_splashing || splash_intensity > 0.35))
+                    || threat_splash;
+
+                let (state_id, clip, move_tgt, desired_vel, signal_tag, next_scatter) =
+                    if splash_triggered {
+                        let source = if threat_splash {
+                            threat_pos.unwrap_or(player_pos)
+                        } else {
+                            player_pos
+                        };
+                        let base_away = normalize_xz_dir(pos[0] - source[0], pos[2] - source[2]);
+                        let fan_rad = (((actor.role_index % 7) as f32) - 3.0) * 0.24;
+                        let ca = fan_rad.cos();
+                        let sa = fan_rad.sin();
+                        let dir_x = base_away[0] * ca - base_away[1] * sa;
+                        let dir_z = base_away[0] * sa + base_away[1] * ca;
+                        let speed = 4.4;
+                        let dv = [dir_x * speed, 0.0, dir_z * speed];
+                        let tgt = [pos[0] + dir_x * 6.0, home[1], pos[2] + dir_z * 6.0];
+                        let chosen_clip = if threat_level > 0.65 {
+                            "flee"
+                        } else {
+                            "flock_dart"
+                        };
+                        (
+                            "splash_scatter",
+                            chosen_clip,
+                            tgt,
+                            dv,
+                            Some("splash_scatter".to_string()),
+                            2.8_f32.max(prev_scatter),
+                        )
+                    } else if prev_scatter > 0.0 {
+                        let next_t = (prev_scatter - dt).max(0.0);
+                        if next_t > 1.2 {
+                            let away = normalize_xz_dir(pos[0] - player_pos[0], pos[2] - player_pos[2]);
+                            let dv = [away[0] * 3.2, 0.0, away[1] * 3.2];
+                            (
+                                "splash_scatter",
+                                "flock_dart",
+                                [pos[0] + away[0] * 3.5, home[1], pos[2] + away[1] * 3.5],
+                                dv,
+                                Some("scatter_evade".to_string()),
+                                next_t,
+                            )
+                        } else {
+                            // Gradual school regrouping back to centroid & home water
+                            let regroup_target = add3(scale3(school_center, 0.65), scale3(home, 0.35));
+                            let to_regroup = steer_xz(pos, regroup_target, 2.6);
+                            let dv = add3(to_regroup, scale3(sep, 0.5));
+                            (
+                                "school_regroup",
+                                "flock_dart",
+                                regroup_target,
+                                dv,
+                                Some("school_regrouping".to_string()),
+                                next_t,
+                            )
+                        }
+                    } else {
+                        // Cohesive boids schooling with gentle harbor/river current orbit
+                        let orbit_angle =
+                            (stimuli.tick as f32) * 0.04 + ((hash % 360) as f32) * 0.002;
+                        let orbit_pt = [
+                            home[0] + orbit_angle.cos() * 3.4,
+                            home[1],
+                            home[2] + orbit_angle.sin() * 3.4,
+                        ];
+                        let to_coh = sub3(school_center, pos);
+                        let to_orb = sub3(orbit_pt, pos);
+                        let raw_v = [
+                            to_coh[0] * 0.75 + avg_vel[0] * 0.45 + sep[0] * 1.15 + to_orb[0] * 0.42,
+                            (home[1] - pos[1]) * 0.6,
+                            to_coh[2] * 0.75 + avg_vel[2] * 0.45 + sep[2] * 1.15 + to_orb[2] * 0.42,
+                        ];
+                        let dir = normalize3_or(raw_v, [1.0, 0.0, 0.0]);
+                        let dv = scale3(dir, 1.85);
+                        let tgt = add3(scale3(school_center, 0.6), scale3(orbit_pt, 0.4));
+                        (
+                            "boids_schooling",
+                            "flock_dart",
+                            tgt,
+                            dv,
+                            Some("boids_cohesion".to_string()),
+                            0.0,
+                        )
+                    };
+
+                GuildActorDirective {
+                    actor_id: actor.id.clone(),
+                    guild: actor.guild,
+                    state_id: state_id.to_string(),
+                    animation_clip: clip.to_string(),
+                    move_target: round_vec3(move_tgt),
+                    desired_velocity: round_vec3(desired_vel),
+                    look_target: Some(round_vec3(move_tgt)),
+                    vfx_event: None,
+                    spawn_web_anchor: None,
+                    signal_tag,
+                    next_scatter_timer_s: round4(next_scatter),
+                    cohesion_metric01: round4(coh_metric),
+                }
+            }
+
+            EcologyGuild::DogCompanionLife => {
+                let dist_owner = dist_xz(pos, player_pos);
+                let near_threat = threat_pos.filter(|tp| dist_xz(pos, *tp) <= 12.0 || threat_level >= 0.45);
+                let near_treasure = nearest_point_within(pos, &stimuli.treasure_nodes, 14.0)
+                    .or_else(|| nearest_point_within(player_pos, &stimuli.treasure_nodes, 14.0));
+                let near_hearth = nearby_fire.filter(|fp| dist_xz(pos, *fp) <= 8.0);
+
+                if let Some(tp) = near_threat {
+                    let clip = if actor.role_index % 2 == 1 {
+                        "pack_howl"
+                    } else {
+                        "roar"
+                    };
+                    let guard_dir = normalize_xz_dir(tp[0] - player_pos[0], tp[2] - player_pos[2]);
+                    let guard_pos = [
+                        player_pos[0] + guard_dir[0] * 2.4,
+                        player_pos[1],
+                        player_pos[2] + guard_dir[1] * 2.4,
+                    ];
+                    let dv = if dist_xz(pos, guard_pos) > 0.8 {
+                        steer_xz(pos, guard_pos, 3.2)
+                    } else {
+                        [0.0, 0.0, 0.0]
+                    };
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "alert_bark".to_string(),
+                        animation_clip: clip.to_string(),
+                        move_target: round_vec3(guard_pos),
+                        desired_velocity: round_vec3(dv),
+                        look_target: Some(round_vec3(tp)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("threat_alert_bark".to_string()),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else if let Some((t_pos, t_dist)) = near_treasure {
+                    if t_dist > 1.8 {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "treasure_approach".to_string(),
+                            animation_clip: "sniff_treasure".to_string(),
+                            move_target: round_vec3(t_pos),
+                            desired_velocity: round_vec3(steer_xz(pos, t_pos, 3.2)),
+                            look_target: Some(round_vec3(t_pos)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("treasure_scent".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "treasure_point".to_string(),
+                            animation_clip: "sniff_treasure".to_string(),
+                            move_target: round_vec3(t_pos),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(t_pos)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("treasure_found".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else if dist_owner > 4.5 || (player_speed > 0.6 && dist_owner > 2.2) {
+                    let side_angle = ((actor.role_index as f32) * 0.85) + 0.65;
+                    let heel_target = [
+                        player_pos[0] + side_angle.cos() * 2.5,
+                        player_pos[1],
+                        player_pos[2] + side_angle.sin() * 2.5,
+                    ];
+                    let follow_speed = (player_speed * 1.18).clamp(2.6, 5.0);
+                    let clip = if follow_speed > 3.6 { "run" } else { "trot" };
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "follow_owner".to_string(),
+                        animation_clip: clip.to_string(),
+                        move_target: round_vec3(heel_target),
+                        desired_velocity: round_vec3(steer_xz(pos, heel_target, follow_speed)),
+                        look_target: Some(round_vec3(player_pos)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("owner_heel".to_string()),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else if let Some(fp) = near_hearth
+                    .filter(|_| energy < 0.45 || stimuli.is_raining || is_dusk_or_night)
+                {
+                    let d_fire = dist_xz(pos, fp);
+                    let rest_spot = [fp[0] + 1.9, fp[1], fp[2] + 0.8];
+                    if d_fire > 2.5 {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "seek_hearth".to_string(),
+                            animation_clip: "walk".to_string(),
+                            move_target: round_vec3(rest_spot),
+                            desired_velocity: round_vec3(steer_xz(pos, rest_spot, 1.8)),
+                            look_target: Some(round_vec3(fp)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("hearth_approach".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        let clip = if energy < 0.30 {
+                            "sleep_rest"
+                        } else {
+                            "groom_stretch"
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "hearth_rest".to_string(),
+                            animation_clip: clip.to_string(),
+                            move_target: round_vec3(rest_spot),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(fp)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("hearth_nap".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else if dist_owner <= 5.0 && player_speed < 0.5 && !stimuli.is_raining && energy >= 0.45 {
+                    // Happy circling / zoomies around calm owner at radius ~2.4m with smooth tangent steering
+                    let orbit_r = 2.4_f32;
+                    let rel_x = pos[0] - player_pos[0];
+                    let rel_z = pos[2] - player_pos[2];
+                    let cur_angle = if rel_x * rel_x + rel_z * rel_z > 0.04 {
+                        rel_z.atan2(rel_x)
+                    } else {
+                        (stimuli.tick as f32) * 0.12 + (actor.role_index as f32)
+                    };
+                    let next_angle = cur_angle + 0.35;
+                    let orbit_target = [
+                        player_pos[0] + next_angle.cos() * orbit_r,
+                        player_pos[1],
+                        player_pos[2] + next_angle.sin() * orbit_r,
+                    ];
+                    let tangent_x = -cur_angle.sin();
+                    let tangent_z = cur_angle.cos();
+                    let radial_err = orbit_r - dist_owner;
+                    let rad_x = cur_angle.cos() * radial_err * 0.8;
+                    let rad_z = cur_angle.sin() * radial_err * 0.8;
+                    let dir = normalize_xz_dir(tangent_x * 2.8 + rad_x, tangent_z * 2.8 + rad_z);
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "happy_circle".to_string(),
+                        animation_clip: "circle_play".to_string(),
+                        move_target: round_vec3(orbit_target),
+                        desired_velocity: round_vec3([dir[0] * 3.1, 0.0, dir[1] * 3.1]),
+                        look_target: Some(round_vec3(player_pos)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("happy_zoomies".to_string()),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else {
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "companion_idle".to_string(),
+                        animation_clip: "idle".to_string(),
+                        move_target: round_vec3(pos),
+                        desired_velocity: [0.0, 0.0, 0.0],
+                        look_target: Some(round_vec3(player_pos)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: None,
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                }
+            }
+
+            EcologyGuild::CatPlayfulStalk => {
+                let water_too_close = nearby_water.filter(|wp| dist_xz(pos, *wp) < 2.2);
+                let chase_target = nearest_point_within(pos, &stimuli.moving_chase_targets, 10.0)
+                    .or_else(|| {
+                        insect_prey.and_then(|ip| {
+                            let d = dist_xz(pos, ip);
+                            if d <= 10.0 {
+                                Some((ip, d))
+                            } else {
+                                None
+                            }
+                        })
+                    });
+
+                if let Some(wp) = water_too_close {
+                    // Crisp steering repulsion away from water edge
+                    let away = normalize_xz_dir(pos[0] - wp[0], pos[2] - wp[2]);
+                    let dry_target = [pos[0] + away[0] * 3.2, pos[1], pos[2] + away[1] * 3.2];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "avoid_water".to_string(),
+                        animation_clip: "flee".to_string(),
+                        move_target: round_vec3(dry_target),
+                        desired_velocity: round_vec3([away[0] * 3.0, 0.0, away[1] * 3.0]),
+                        look_target: Some(round_vec3(dry_target)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("water_sidestep".to_string()),
+                        next_scatter_timer_s: 1.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else if stimuli.is_raining {
+                    let dry_ledge = nearest_point_within(pos, &stimuli.flower_or_perch_nodes, 10.0)
+                        .map(|(p, _)| p)
+                        .unwrap_or(home);
+                    if dist_xz(pos, dry_ledge) > 1.2 {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "seek_dry_shelter".to_string(),
+                            animation_clip: "trot".to_string(),
+                            move_target: round_vec3(dry_ledge),
+                            desired_velocity: round_vec3(steer_xz(pos, dry_ledge, 2.8)),
+                            look_target: Some(round_vec3(dry_ledge)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("rain_avoid".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "dry_shelter_groom".to_string(),
+                            animation_clip: "groom_stretch".to_string(),
+                            move_target: round_vec3(dry_ledge),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: None,
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("rain_avoid".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else if let Some((target_p, d)) = chase_target {
+                    if d > 2.4 {
+                        // Low crouch-wiggle stalk approach
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "playful_stalk".to_string(),
+                            animation_clip: "stalk_chase".to_string(),
+                            move_target: round_vec3(target_p),
+                            desired_velocity: round_vec3(steer_xz(pos, target_p, 1.45)),
+                            look_target: Some(round_vec3(target_p)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("crouch_stalk".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        // Playful pounce dash burst
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "playful_pounce".to_string(),
+                            animation_clip: "attack_pounce".to_string(),
+                            move_target: round_vec3(target_p),
+                            desired_velocity: round_vec3(steer_xz(pos, target_p, 4.2)),
+                            look_target: Some(round_vec3(target_p)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("pounce_dash".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else if is_daytime && threat_level < 0.2 {
+                    let sun_ledge = nearest_point_within(pos, &stimuli.flower_or_perch_nodes, 10.0)
+                        .map(|(p, _)| p);
+                    if let Some(ledge) = sun_ledge.filter(|lp| dist_xz(pos, *lp) > 1.2) {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "seek_sun_ledge".to_string(),
+                            animation_clip: "walk".to_string(),
+                            move_target: round_vec3(ledge),
+                            desired_velocity: round_vec3(steer_xz(pos, ledge, 1.6)),
+                            look_target: Some(round_vec3(ledge)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("sun_ledge_seek".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        let sun_clip = if ((stimuli.tick / 40) + actor.role_index as u64) % 2 == 0 {
+                            "groom_stretch"
+                        } else {
+                            "sunbathe"
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: sun_clip.to_string(),
+                            animation_clip: sun_clip.to_string(),
+                            move_target: round_vec3(pos),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: None,
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("sun_ledge_rest".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else {
+                    let wander_a = (stimuli.tick as f32) * 0.03 + (actor.role_index as f32);
+                    let w_tgt = [home[0] + wander_a.cos() * 2.5, home[1], home[2] + wander_a.sin() * 2.5];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "cat_prowl".to_string(),
+                        animation_clip: "prowl".to_string(),
+                        move_target: round_vec3(w_tgt),
+                        desired_velocity: round_vec3(steer_xz(pos, w_tgt, 1.3)),
+                        look_target: Some(round_vec3(w_tgt)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: None,
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                }
+            }
+
+            EcologyGuild::SpiderWebAmbush => {
+                if !actor.has_web_anchor {
+                    let anchor = nearest_point_within(home, &stimuli.flower_or_perch_nodes, 8.0)
+                        .map(|(p, _)| p)
+                        .unwrap_or([home[0] + 0.8, home[1], home[2] + 0.8]);
+                    if dist_xz(pos, anchor) > 1.0 {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "move_to_web_site".to_string(),
+                            animation_clip: "prowl".to_string(),
+                            move_target: round_vec3(anchor),
+                            desired_velocity: round_vec3(steer_xz(pos, anchor, 2.2)),
+                            look_target: Some(round_vec3(anchor)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("seeking_web_corner".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "weave_web".to_string(),
+                            animation_clip: "web_weave".to_string(),
+                            move_target: round_vec3(anchor),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(anchor)),
+                            vfx_event: Some("web_weave".to_string()),
+                            spawn_web_anchor: Some(round_vec3(anchor)),
+                            signal_tag: Some("web_anchored".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else {
+                    let prey_target = threat_pos
+                        .filter(|tp| dist_xz(pos, *tp) <= 7.5)
+                        .or_else(|| {
+                            if dist_xz(pos, player_pos) <= 7.5 {
+                                Some(player_pos)
+                            } else {
+                                None
+                            }
+                        });
+                    if let Some(target) = prey_target {
+                        let d = dist_xz(pos, target);
+                        if d > 2.6 {
+                            GuildActorDirective {
+                                actor_id: actor.id.clone(),
+                                guild: actor.guild,
+                                state_id: "silk_snare".to_string(),
+                                animation_clip: "silk_shoot".to_string(),
+                                move_target: round_vec3(target),
+                                desired_velocity: round_vec3(steer_xz(pos, target, 1.4)),
+                                look_target: Some(round_vec3(target)),
+                                vfx_event: Some("silk_shoot".to_string()),
+                                spawn_web_anchor: None,
+                                signal_tag: Some("silk_snared".to_string()),
+                                next_scatter_timer_s: 0.0,
+                                cohesion_metric01: 1.0,
+                            }
+                        } else {
+                            let venom_clip = if actor.is_venomous && d > 1.5 {
+                                "venom_spit"
+                            } else {
+                                "venom_sting"
+                            };
+                            GuildActorDirective {
+                                actor_id: actor.id.clone(),
+                                guild: actor.guild,
+                                state_id: "venom_strike".to_string(),
+                                animation_clip: venom_clip.to_string(),
+                                move_target: round_vec3(target),
+                                desired_velocity: round_vec3(steer_xz(pos, target, 2.8)),
+                                look_target: Some(round_vec3(target)),
+                                vfx_event: Some(venom_clip.to_string()),
+                                spawn_web_anchor: None,
+                                signal_tag: Some("venom_strike".to_string()),
+                                next_scatter_timer_s: 0.0,
+                                cohesion_metric01: 1.0,
+                            }
+                        }
+                    } else {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "web_ambush_wait".to_string(),
+                            animation_clip: "idle".to_string(),
+                            move_target: round_vec3(home),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(player_pos)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("ambush_perch".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                }
+            }
+
+            EcologyGuild::InsectForageSwarm => {
+                let nest_intruder = threat_pos
+                    .filter(|tp| dist_xz(home, *tp) <= 6.5 || dist_xz(pos, *tp) <= 5.5)
+                    .or_else(|| {
+                        if dist_xz(home, player_pos) <= 6.5 {
+                            Some(player_pos)
+                        } else {
+                            None
+                        }
+                    });
+
+                if let Some(intruder) = nest_intruder {
+                    let d = dist_xz(pos, intruder);
+                    let skill = if d <= 2.4 {
+                        "venom_sting"
+                    } else if actor.is_venomous && (actor.role_index % 2 == 1) {
+                        "poison_spray"
+                    } else if actor.is_venomous {
+                        "venom_spit"
+                    } else {
+                        "venom_sting"
+                    };
+                    let flank_angle = ((actor.role_index % 6) as f32) * 0.45 - 1.1;
+                    let approach = [
+                        intruder[0] + flank_angle.cos() * 1.1,
+                        intruder[1] + 0.8,
+                        intruder[2] + flank_angle.sin() * 1.1,
+                    ];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "nest_venom_defense".to_string(),
+                        animation_clip: skill.to_string(),
+                        move_target: round_vec3(approach),
+                        desired_velocity: round_vec3(steer_xz(pos, approach, 3.8)),
+                        look_target: Some(round_vec3(intruder)),
+                        vfx_event: Some(skill.to_string()),
+                        spawn_web_anchor: None,
+                        signal_tag: Some("nest_defense_buzz".to_string()),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 0.85,
+                    }
+                } else if !stimuli.flower_or_perch_nodes.is_empty() {
+                    let n = stimuli.flower_or_perch_nodes.len();
+                    let wp_idx = (((stimuli.tick / 30) as usize) + (actor.role_index as usize)) % n;
+                    let flower = sanitize_vec3(stimuli.flower_or_perch_nodes[wp_idx]);
+                    let d = dist_xz(pos, flower);
+                    if d > 0.9 {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "flower_hop".to_string(),
+                            animation_clip: "flock_dart".to_string(),
+                            move_target: round_vec3(flower),
+                            desired_velocity: round_vec3(steer_xz(pos, flower, 2.6)),
+                            look_target: Some(round_vec3(flower)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some(format!("flower_wp_{wp_idx}")),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 0.78,
+                        }
+                    } else {
+                        let phase = (stimuli.tick as f32) * 0.25 + (actor.role_index as f32);
+                        let hover_v = [phase.cos() * 0.35, (phase * 2.0).sin() * 0.18, phase.sin() * 0.35];
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "flower_forage".to_string(),
+                            animation_clip: "forage".to_string(),
+                            move_target: round_vec3(flower),
+                            desired_velocity: round_vec3(hover_v),
+                            look_target: Some(round_vec3(flower)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("pollinating".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 0.82,
+                        }
+                    }
+                } else {
+                    let phase = (stimuli.tick as f32) * 0.08 + (actor.role_index as f32) * 0.9;
+                    let target = [home[0] + phase.cos() * 2.8, home[1] + 1.0, home[2] + phase.sin() * 2.8];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "forage_hover".to_string(),
+                        animation_clip: "forage".to_string(),
+                        move_target: round_vec3(target),
+                        desired_velocity: round_vec3(steer_xz(pos, target, 1.8)),
+                        look_target: Some(round_vec3(target)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: None,
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 0.75,
+                    }
+                }
+            }
+
+            EcologyGuild::AvianFlockPerch => {
+                // 3D boids centroid & separation among avian flock peers.
+                let mut centroid = [0.0_f32; 3];
+                let mut avg_vel = [0.0_f32; 3];
+                let mut sep = [0.0_f32; 3];
+                let mut n_peers = 0u32;
+                for &pidx in peers {
+                    if pidx == idx {
+                        continue;
+                    }
+                    let pp = sanitize_vec3(actors[pidx].pos);
+                    let pv = sanitize_vec3(actors[pidx].vel);
+                    let d = dist3(pos, pp);
+                    centroid = add3(centroid, pp);
+                    avg_vel = add3(avg_vel, pv);
+                    n_peers += 1;
+                    if d > 1e-4 && d < 2.0 {
+                        let away = normalize3_or(sub3(pos, pp), [1.0, 0.2, 0.0]);
+                        sep = add3(sep, scale3(away, ((2.0 - d) / 2.0) * 2.4));
+                    }
+                }
+                let (flock_center, coh_metric) = if n_peers > 0 {
+                    let c = scale3(centroid, 1.0 / (n_peers as f32));
+                    avg_vel = scale3(avg_vel, 1.0 / (n_peers as f32));
+                    (c, (1.0 - (dist3(pos, c) / 14.0)).clamp(0.0, 1.0))
+                } else {
+                    ([home[0], home[1] + 5.0, home[2]], 1.0)
+                };
+
+                let flush_by_player = dist_xz(pos, player_pos) <= 5.5 && player_speed >= 2.2;
+                let flush_by_threat = threat_pos
+                    .map(|tp| dist_xz(pos, tp) <= 7.5 && threat_level >= 0.40)
+                    .unwrap_or(false);
+                if flush_by_player || flush_by_threat || prev_scatter > 0.0 {
+                    let src = if flush_by_threat {
+                        threat_pos.unwrap_or(player_pos)
+                    } else {
+                        player_pos
+                    };
+                    let next_t = if flush_by_player || flush_by_threat {
+                        3.0_f32.max(prev_scatter)
+                    } else {
+                        (prev_scatter - dt).max(0.0)
+                    };
+                    let away = normalize_xz_dir(pos[0] - src[0], pos[2] - src[2]);
+                    let fan = (((actor.role_index % 5) as f32) - 2.0) * 0.22;
+                    let dx = away[0] * fan.cos() - away[1] * fan.sin();
+                    let dz = away[0] * fan.sin() + away[1] * fan.cos();
+                    let dv = [dx * 4.8, 2.6, dz * 4.8];
+                    let escape_tgt = [pos[0] + dx * 10.0, home[1] + 7.5, pos[2] + dz * 10.0];
+                    let clip = if next_t > 1.5 { "flee" } else { "flock_dart" };
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "startle_flush".to_string(),
+                        animation_clip: clip.to_string(),
+                        move_target: round_vec3(escape_tgt),
+                        desired_velocity: round_vec3(dv),
+                        look_target: Some(round_vec3(escape_tgt)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("flock_flushed".to_string()),
+                        next_scatter_timer_s: round4(next_t),
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                } else {
+                    let perch_window = ((stimuli.tick / 60) + (actor.role_index as u64 / 2)) % 2 == 0;
+                    if perch_window && !stimuli.flower_or_perch_nodes.is_empty() && !stimuli.is_raining {
+                        let p_idx = (actor.role_index as usize) % stimuli.flower_or_perch_nodes.len();
+                        let perch = sanitize_vec3(stimuli.flower_or_perch_nodes[p_idx]);
+                        let d = dist3(pos, perch);
+                        if d > 1.1 {
+                            let dir = normalize3_or(sub3(perch, pos), [1.0, 0.0, 0.0]);
+                            GuildActorDirective {
+                                actor_id: actor.id.clone(),
+                                guild: actor.guild,
+                                state_id: "swoop_to_perch".to_string(),
+                                animation_clip: "fly_flap".to_string(),
+                                move_target: round_vec3(perch),
+                                desired_velocity: round_vec3(scale3(dir, 3.6)),
+                                look_target: Some(round_vec3(perch)),
+                                vfx_event: None,
+                                spawn_web_anchor: None,
+                                signal_tag: Some("swoop_perch".to_string()),
+                                next_scatter_timer_s: 0.0,
+                                cohesion_metric01: round4(coh_metric),
+                            }
+                        } else {
+                            GuildActorDirective {
+                                actor_id: actor.id.clone(),
+                                guild: actor.guild,
+                                state_id: "perch_peck".to_string(),
+                                animation_clip: "perch_peck".to_string(),
+                                move_target: round_vec3(perch),
+                                desired_velocity: [0.0, 0.0, 0.0],
+                                look_target: Some(round_vec3(player_pos)),
+                                vfx_event: None,
+                                spawn_web_anchor: None,
+                                signal_tag: Some("ground_peck".to_string()),
+                                next_scatter_timer_s: 0.0,
+                                cohesion_metric01: round4(coh_metric),
+                            }
+                        }
+                    } else {
+                        // Wheeling sky flock (3D boids cohesion + alignment + sky orbit)
+                        let wheel_a = (stimuli.tick as f32) * 0.06 + (actor.role_index as f32) * 0.4;
+                        let sky_pt = [
+                            home[0] + wheel_a.cos() * 8.5,
+                            home[1] + 5.5 + (wheel_a * 0.5).sin() * 1.2,
+                            home[2] + wheel_a.sin() * 8.5,
+                        ];
+                        let to_coh = sub3(flock_center, pos);
+                        let to_sky = sub3(sky_pt, pos);
+                        let raw_v = [
+                            to_coh[0] * 0.45 + avg_vel[0] * 0.4 + sep[0] + to_sky[0] * 0.65,
+                            to_coh[1] * 0.35 + sep[1] + to_sky[1] * 0.65,
+                            to_coh[2] * 0.45 + avg_vel[2] * 0.4 + sep[2] + to_sky[2] * 0.65,
+                        ];
+                        let dir = normalize3_or(raw_v, [1.0, 0.0, 0.0]);
+                        let clip = if (stimuli.tick + actor.role_index as u64) % 4 == 0 {
+                            "flock_dart"
+                        } else {
+                            "fly_flap"
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "sky_flock_wheel".to_string(),
+                            animation_clip: clip.to_string(),
+                            move_target: round_vec3(sky_pt),
+                            desired_velocity: round_vec3(scale3(dir, 4.2)),
+                            look_target: Some(round_vec3(sky_pt)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("sky_flock".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: round4(coh_metric),
+                        }
+                    }
+                }
+            }
+
+            EcologyGuild::HerdGrazeSentinel => {
+                // Herd centroid & member slot among herd peers
+                let mut centroid = [0.0_f32; 3];
+                let mut sep = [0.0_f32; 3];
+                let mut my_herd_slot = 0usize;
+                for (slot, &pidx) in peers.iter().enumerate() {
+                    if pidx == idx {
+                        my_herd_slot = slot;
+                    }
+                    let pp = sanitize_vec3(actors[pidx].pos);
+                    centroid = add3(centroid, pp);
+                    if pidx != idx {
+                        let d = dist_xz(pos, pp);
+                        if d > 1e-4 && d < 1.8 {
+                            let away = normalize_xz_dir(pos[0] - pp[0], pos[2] - pp[2]);
+                            sep[0] += away[0] * (1.8 - d);
+                            sep[2] += away[1] * (1.8 - d);
+                        }
+                    }
+                }
+                let herd_n = peers.len().max(1);
+                let herd_center = scale3(centroid, 1.0 / (herd_n as f32));
+                let coh_metric = (1.0 - (dist_xz(pos, herd_center) / 12.0)).clamp(0.0, 1.0);
+
+                if let Some(t_src) = herd_threat_source {
+                    let triggered_now = threat_pos
+                        .map(|tp| dist_xz(herd_center, tp) <= 18.0 || threat_level >= 0.45)
+                        .unwrap_or(false)
+                        || (player_speed >= 2.8 && dist_xz(herd_center, player_pos) <= 14.0);
+                    let next_t = if triggered_now {
+                        3.2_f32.max(prev_scatter)
+                    } else {
+                        (prev_scatter - dt).max(0.0)
+                    };
+                    let away = normalize_xz_dir(pos[0] - t_src[0], pos[2] - t_src[2]);
+                    let raw_dx = away[0] * 4.4 + sep[0] * 0.8;
+                    let raw_dz = away[1] * 4.4 + sep[2] * 0.8;
+                    let smooth_dir = normalize_xz_dir(raw_dx, raw_dz);
+                    let dv = [smooth_dir[0] * 4.4, 0.0, smooth_dir[1] * 4.4];
+                    let escape_tgt = [pos[0] + smooth_dir[0] * 8.0, home[1], pos[2] + smooth_dir[1] * 8.0];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "herd_escape".to_string(),
+                        animation_clip: "stotting_flee".to_string(),
+                        move_target: round_vec3(escape_tgt),
+                        desired_velocity: round_vec3(dv),
+                        look_target: Some(round_vec3(escape_tgt)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("sentinel_flight_alarm".to_string()),
+                        next_scatter_timer_s: round4(next_t),
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                } else {
+                    let sentinel_slot = ((stimuli.tick / 50) as usize) % herd_n;
+                    if my_herd_slot == sentinel_slot {
+                        let scan_clip = if (stimuli.tick / 20) % 2 == 0 {
+                            "ear_flick_alert"
+                        } else {
+                            "scan"
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "sentinel_watch".to_string(),
+                            animation_clip: scan_clip.to_string(),
+                            move_target: round_vec3(pos),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(threat_pos.unwrap_or(player_pos))),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("rotating_sentinel".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: round4(coh_metric),
+                        }
+                    } else {
+                        let d_center = dist_xz(pos, herd_center);
+                        let drift_v = if d_center > 3.5 {
+                            steer_xz(pos, herd_center, 0.85)
+                        } else if (sep[0] * sep[0] + sep[2] * sep[2]) > 0.04 {
+                            [sep[0] * 0.6, 0.0, sep[2] * 0.6]
+                        } else {
+                            [0.0, 0.0, 0.0]
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "herd_graze".to_string(),
+                            animation_clip: "graze".to_string(),
+                            move_target: round_vec3(herd_center),
+                            desired_velocity: round_vec3(drift_v),
+                            look_target: Some(round_vec3(herd_center)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("herd_grazing".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: round4(coh_metric),
+                        }
+                    }
+                }
+            }
+
+            EcologyGuild::PackFlankHunt => {
+                let mut slot_idx = actor.role_index as usize;
+                for (i, &pidx) in peers.iter().enumerate() {
+                    if pidx == idx {
+                        slot_idx = i;
+                        break;
+                    }
+                }
+                let pack_n = peers.len().max(actor.pack_size as usize).max(1);
+                let prey = threat_pos.unwrap_or(player_pos);
+                let d_prey = dist_xz(pos, prey);
+                let coh_metric = (1.0 - (dist_xz(pos, pack_centroid) / 14.0)).clamp(0.0, 1.0);
+
+                if hp < 0.30 || pack_avg_hp < 0.30 {
+                    let away = normalize_xz_dir(home[0] - prey[0], home[2] - prey[2]);
+                    let retreat_tgt = [
+                        pos[0] + away[0] * 6.0,
+                        home[1],
+                        pos[2] + away[1] * 6.0,
+                    ];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "wounded_retreat".to_string(),
+                        animation_clip: "flee".to_string(),
+                        move_target: round_vec3(retreat_tgt),
+                        desired_velocity: round_vec3([away[0] * 4.2, 0.0, away[1] * 4.2]),
+                        look_target: Some(round_vec3(retreat_tgt)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("wounded_retreat".to_string()),
+                        next_scatter_timer_s: 2.0,
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                } else if slot_idx == 0
+                    && d_prey <= 18.0
+                    && d_prey > 7.0
+                    && (stimuli.tick % 40) < 6
+                {
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "alpha_rally_howl".to_string(),
+                        animation_clip: "pack_howl".to_string(),
+                        move_target: round_vec3(pos),
+                        desired_velocity: [0.0, 0.0, 0.0],
+                        look_target: Some(round_vec3(prey)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("alpha_pack_howl".to_string()),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                } else if d_prey <= 22.0 || threat_level >= 0.25 {
+                    let base_theta =
+                        (pack_centroid[2] - prey[2]).atan2(pack_centroid[0] - prey[0]);
+                    let theta_i = base_theta
+                        + std::f32::consts::TAU * (slot_idx as f32) / (pack_n as f32);
+                    let flank_r = if d_prey < 5.0 { 2.4 } else { 4.2 };
+                    let slot_pos = [
+                        prey[0] + theta_i.cos() * flank_r,
+                        prey[1],
+                        prey[2] + theta_i.sin() * flank_r,
+                    ];
+                    let d_slot = dist_xz(pos, slot_pos);
+                    let dv = if d_slot > 0.5 {
+                        steer_xz(pos, slot_pos, 3.8)
+                    } else {
+                        [0.0, 0.0, 0.0]
+                    };
+                    let clip = if d_slot < 1.2 { "prowl" } else { "run" };
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "flank_encircle".to_string(),
+                        animation_clip: clip.to_string(),
+                        move_target: round_vec3(slot_pos),
+                        desired_velocity: round_vec3(dv),
+                        look_target: Some(round_vec3(prey)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some(format!("flank_slot_{slot_idx}")),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                } else {
+                    let patrol_a = (stimuli.tick as f32) * 0.03 + (slot_idx as f32) * 1.1;
+                    let p_tgt = [
+                        home[0] + patrol_a.cos() * 5.0,
+                        home[1],
+                        home[2] + patrol_a.sin() * 5.0,
+                    ];
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "pack_patrol".to_string(),
+                        animation_clip: "prowl".to_string(),
+                        move_target: round_vec3(p_tgt),
+                        desired_velocity: round_vec3(steer_xz(pos, p_tgt, 2.0)),
+                        look_target: Some(round_vec3(p_tgt)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: None,
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: round4(coh_metric),
+                    }
+                }
+            }
+
+            EcologyGuild::AmphibianChorusAmbush => {
+                let large_threat = threat_pos
+                    .filter(|tp| dist_xz(pos, *tp) <= 4.0)
+                    .or_else(|| {
+                        let dp = dist_xz(pos, player_pos);
+                        if dp <= 4.0 && (player_speed >= 0.4 || dp < 3.2) {
+                            Some(player_pos)
+                        } else {
+                            None
+                        }
+                    });
+
+                if let Some(tp) = large_threat {
+                    let escape_target = nearby_water.unwrap_or_else(|| {
+                        let away = normalize_xz_dir(pos[0] - tp[0], pos[2] - tp[2]);
+                        [pos[0] + away[0] * 4.5, pos[1], pos[2] + away[1] * 4.5]
+                    });
+                    let dv_xz = steer_xz(pos, escape_target, 3.8);
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "splash_dive_escape".to_string(),
+                        animation_clip: "flee".to_string(),
+                        move_target: round_vec3(escape_target),
+                        desired_velocity: round_vec3([dv_xz[0], 0.9, dv_xz[2]]),
+                        look_target: Some(round_vec3(escape_target)),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some("splash_dive".to_string()),
+                        next_scatter_timer_s: 2.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else if let Some(bug) = insect_prey.filter(|ip| dist_xz(pos, *ip) <= 3.5) {
+                    let d_bug = dist_xz(pos, bug);
+                    if d_bug <= 2.2 {
+                        let (clip, vfx) = if actor.is_venomous {
+                            let c = if actor.role_index % 2 == 1 {
+                                "spore_burst"
+                            } else {
+                                "venom_spit"
+                            };
+                            (c, Some(c.to_string()))
+                        } else {
+                            ("tongue_lash", None)
+                        };
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "amphibian_strike".to_string(),
+                            animation_clip: clip.to_string(),
+                            move_target: round_vec3(bug),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(bug)),
+                            vfx_event: vfx,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("prey_snap".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    } else {
+                        GuildActorDirective {
+                            actor_id: actor.id.clone(),
+                            guild: actor.guild,
+                            state_id: "motionless_stalk".to_string(),
+                            animation_clip: "idle".to_string(),
+                            move_target: round_vec3(pos),
+                            desired_velocity: [0.0, 0.0, 0.0],
+                            look_target: Some(round_vec3(bug)),
+                            vfx_event: None,
+                            spawn_web_anchor: None,
+                            signal_tag: Some("stalk_freeze".to_string()),
+                            next_scatter_timer_s: 0.0,
+                            cohesion_metric01: 1.0,
+                        }
+                    }
+                } else if (is_dusk_or_night || stimuli.is_raining)
+                    && nearby_water.map(|wp| dist_xz(pos, wp) <= 8.0).unwrap_or(true)
+                {
+                    let chorus_phase = (stimuli.tick + (actor.role_index as u64) * 3) % 12;
+                    let phase_tag = format!("chorus_phase_{}", chorus_phase % 4);
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "shoreline_chorus".to_string(),
+                        animation_clip: "throat_sac_croak".to_string(),
+                        move_target: round_vec3(pos),
+                        desired_velocity: [0.0, 0.0, 0.0],
+                        look_target: nearby_water.map(round_vec3),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: Some(phase_tag),
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                } else {
+                    GuildActorDirective {
+                        actor_id: actor.id.clone(),
+                        guild: actor.guild,
+                        state_id: "shoreline_rest".to_string(),
+                        animation_clip: "idle".to_string(),
+                        move_target: round_vec3(pos),
+                        desired_velocity: [0.0, 0.0, 0.0],
+                        look_target: nearby_water.map(round_vec3),
+                        vfx_event: None,
+                        spawn_web_anchor: None,
+                        signal_tag: None,
+                        next_scatter_timer_s: 0.0,
+                        cohesion_metric01: 1.0,
+                    }
+                }
+            }
+        };
+
+        if directive.guild == EcologyGuild::FishSchoolFlock {
+            fish_cohesion_sum += directive.cohesion_metric01;
+            fish_count += 1;
+        }
+        if matches!(
+            directive.guild,
+            EcologyGuild::FishSchoolFlock
+                | EcologyGuild::AvianFlockPerch
+                | EcologyGuild::HerdGrazeSentinel
+        ) {
+            flock_cohesion_sum += directive.cohesion_metric01;
+            flock_count += 1;
+        }
+        if directive.next_scatter_timer_s > 0.0
+            || directive.state_id.contains("scatter")
+            || directive.state_id.contains("flush")
+            || directive.state_id.contains("escape")
+        {
+            active_scatter_count += 1;
+        }
+        if directive.spawn_web_anchor.is_some() {
+            web_anchors_requested += 1;
+        }
+
+        // Preserve `vel` usage cleanly so zero compiler warnings arise if unused in future tweaks.
+        let _ = vel;
+        directives.push(directive);
+    }
+
+    let school_cohesion01 = if fish_count > 0 {
+        round4(fish_cohesion_sum / (fish_count as f32))
+    } else if flock_count > 0 {
+        round4(flock_cohesion_sum / (flock_count as f32))
+    } else if !directives.is_empty() {
+        let sum: f32 = directives.iter().map(|d| d.cohesion_metric01).sum();
+        round4(sum / (directives.len() as f32))
+    } else {
+        0.0
+    };
+
+    GuildStepReport {
+        tick: stimuli.tick,
+        directives,
+        school_cohesion01,
+        active_scatter_count,
+        web_anchors_requested,
+    }
+}
+
+#[cfg(test)]
+mod living_ecosystem_guild_tests {
+    use super::*;
+
+    fn mk_actor(id: &str, guild: EcologyGuild, pos: [f32; 3], role_index: u32) -> GuildActorInput {
+        GuildActorInput {
+            id: id.to_string(),
+            guild,
+            pos,
+            vel: [0.5, 0.0, 0.0],
+            home_pos: pos,
+            hp_ratio: 1.0,
+            energy01: 0.85,
+            has_web_anchor: false,
+            scatter_timer_s: 0.0,
+            role_index,
+            pack_size: 1,
+            is_venomous: false,
+        }
+    }
+
+    #[test]
+    fn classify_all_nine_guilds_and_avoid_substring_collisions() {
+        assert_eq!(
+            classify_ecology_guild("river_catfish", &[]),
+            EcologyGuild::FishSchoolFlock
+        );
+        assert_eq!(
+            classify_ecology_guild("harbor_carp", &["aquatic".to_string()]),
+            EcologyGuild::FishSchoolFlock
+        );
+        assert_eq!(
+            classify_ecology_guild("c4_pet_shepherd_dog", &["companion".to_string()]),
+            EcologyGuild::DogCompanionLife
+        );
+        assert_eq!(
+            classify_ecology_guild("tabby_mouser_cat", &[]),
+            EcologyGuild::CatPlayfulStalk
+        );
+        assert_eq!(
+            classify_ecology_guild("silversilk_cave_spider", &[]),
+            EcologyGuild::SpiderWebAmbush
+        );
+        assert_eq!(
+            classify_ecology_guild("meadow_wasp_worker", &["venomous".to_string()]),
+            EcologyGuild::InsectForageSwarm
+        );
+        assert_eq!(
+            classify_ecology_guild("plaza_white_doves", &[]),
+            EcologyGuild::AvianFlockPerch
+        );
+        assert_eq!(
+            classify_ecology_guild("highland_cattle", &[]),
+            EcologyGuild::HerdGrazeSentinel
+        );
+        assert_eq!(
+            classify_ecology_guild("grey_wolf_alpha", &[]),
+            EcologyGuild::PackFlankHunt
+        );
+        assert_eq!(
+            classify_ecology_guild("mire_venom_toad", &["amphibian".to_string()]),
+            EcologyGuild::AmphibianChorusAmbush
+        );
+        // Round-trip every enum variant string
+        for g in ALL_ECOLOGY_GUILDS {
+            assert_eq!(EcologyGuild::from_str_id(g.as_str()), Some(g));
+            assert_eq!(classify_ecology_guild(g.as_str(), &[]), g);
+        }
+    }
+
+    #[test]
+    fn fish_school_boids_splash_scatter_and_regroup() {
+        let mut school = vec![
+            mk_actor("fish_0", EcologyGuild::FishSchoolFlock, [0.0, 0.0, 0.0], 0),
+            mk_actor("fish_1", EcologyGuild::FishSchoolFlock, [1.2, 0.0, 0.5], 1),
+            mk_actor("fish_2", EcologyGuild::FishSchoolFlock, [-1.0, 0.0, 0.8], 2),
+        ];
+
+        // 1. Calm boids schooling
+        let calm_stim = GuildWorldStimuli {
+            tick: 10,
+            player_pos: [30.0, 0.0, 30.0],
+            ..Default::default()
+        };
+        let calm = step_living_ecosystem_guilds(&school, &calm_stim);
+        assert_eq!(calm.active_scatter_count, 0);
+        assert!(calm.school_cohesion01 > 0.65);
+        assert!(calm.directives.iter().all(|d| d.state_id == "boids_schooling"));
+
+        // 2. Player splashes nearby -> radial scatter
+        let splash_stim = GuildWorldStimuli {
+            tick: 11,
+            player_pos: [0.2, 0.0, 0.1],
+            player_splashing: true,
+            ..Default::default()
+        };
+        let scattered = step_living_ecosystem_guilds(&school, &splash_stim);
+        assert_eq!(scattered.active_scatter_count, 3);
+        for d in &scattered.directives {
+            assert_eq!(d.state_id, "splash_scatter");
+            assert_eq!(d.animation_clip, "flock_dart");
+            assert!(d.next_scatter_timer_s > 2.0);
+        }
+
+        // 3. Cooldown drops below 1.2s and player leaves -> smooth regrouping
+        for (a, d) in school.iter_mut().zip(scattered.directives.iter()) {
+            a.pos = [a.pos[0] + d.desired_velocity[0], 0.0, a.pos[2] + d.desired_velocity[2]];
+            a.scatter_timer_s = 0.8;
+        }
+        let regroup = step_living_ecosystem_guilds(&school, &calm_stim);
+        assert!(regroup.directives.iter().all(|d| d.state_id == "school_regroup"));
+        assert!(regroup.directives.iter().all(|d| d.next_scatter_timer_s < 0.8));
+    }
+
+    #[test]
+    fn dog_companion_follow_treasure_sniff_circle_hearth_and_alert() {
+        let mut dog = mk_actor("dog_0", EcologyGuild::DogCompanionLife, [0.0, 0.0, 0.0], 0);
+
+        // 1. Follow distant owner
+        let follow = step_living_ecosystem_guilds(
+            &[dog.clone()],
+            &GuildWorldStimuli {
+                tick: 1,
+                player_pos: [12.0, 0.0, 0.0],
+                player_speed: 3.2,
+                ..Default::default()
+            },
+        );
+        assert_eq!(follow.directives[0].state_id, "follow_owner");
+        assert!(follow.directives[0].desired_velocity[0] > 2.0);
+
+        // 2. Treasure sniff & point
+        let near_t = step_living_ecosystem_guilds(
+            &[dog.clone()],
+            &GuildWorldStimuli {
+                tick: 2,
+                player_pos: [2.0, 0.0, 0.0],
+                treasure_nodes: vec![[1.0, 0.0, 0.5]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(near_t.directives[0].state_id, "treasure_point");
+        assert_eq!(near_t.directives[0].animation_clip, "sniff_treasure");
+        assert_eq!(
+            near_t.directives[0].signal_tag.as_deref(),
+            Some("treasure_found")
+        );
+        assert_eq!(near_t.directives[0].look_target, Some([1.0, 0.0, 0.5]));
+
+        // 3. Happy circling around calm owner
+        let circle = step_living_ecosystem_guilds(
+            &[dog.clone()],
+            &GuildWorldStimuli {
+                tick: 3,
+                player_pos: [2.4, 0.0, 0.0],
+                player_speed: 0.0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(circle.directives[0].state_id, "happy_circle");
+        assert_eq!(circle.directives[0].animation_clip, "circle_play");
+        assert!(circle.directives[0].desired_velocity[2].abs() > 1.0);
+
+        // 4. Hearth nap when low energy near fire
+        dog.energy01 = 0.20;
+        let hearth = step_living_ecosystem_guilds(
+            &[dog.clone()],
+            &GuildWorldStimuli {
+                tick: 4,
+                player_pos: [2.0, 0.0, 0.0],
+                nearby_fire_pos: Some([1.5, 0.0, 0.0]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(hearth.directives[0].state_id, "hearth_rest");
+        assert_eq!(hearth.directives[0].animation_clip, "sleep_rest");
+
+        // 5. Alert bark at threat
+        let bark = step_living_ecosystem_guilds(
+            &[dog],
+            &GuildWorldStimuli {
+                tick: 5,
+                player_pos: [2.0, 0.0, 0.0],
+                threat_pos: Some([6.0, 0.0, 0.0]),
+                threat_level01: 0.7,
+                ..Default::default()
+            },
+        );
+        assert_eq!(bark.directives[0].state_id, "alert_bark");
+        assert!(matches!(
+            bark.directives[0].animation_clip.as_str(),
+            "roar" | "pack_howl"
+        ));
+    }
+
+    #[test]
+    fn cat_playful_stalk_pounce_water_avoidance_and_groom_stretch() {
+        let cat = mk_actor("cat_0", EcologyGuild::CatPlayfulStalk, [0.0, 0.0, 0.0], 0);
+
+        // 1. Stalk moving leaf/critter at 5m
+        let stalk = step_living_ecosystem_guilds(
+            &[cat.clone()],
+            &GuildWorldStimuli {
+                tick: 10,
+                moving_chase_targets: vec![[5.0, 0.0, 0.0]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(stalk.directives[0].state_id, "playful_stalk");
+        assert_eq!(stalk.directives[0].animation_clip, "stalk_chase");
+
+        // 2. Close range -> playful pounce
+        let pounce = step_living_ecosystem_guilds(
+            &[cat.clone()],
+            &GuildWorldStimuli {
+                tick: 11,
+                moving_chase_targets: vec![[1.8, 0.0, 0.0]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(pounce.directives[0].state_id, "playful_pounce");
+        assert_eq!(pounce.directives[0].animation_clip, "attack_pounce");
+
+        // 3. Water edge repulsion
+        let avoid = step_living_ecosystem_guilds(
+            &[cat.clone()],
+            &GuildWorldStimuli {
+                tick: 12,
+                nearby_water_pos: Some([1.0, 0.0, 0.0]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(avoid.directives[0].state_id, "avoid_water");
+        assert!(avoid.directives[0].desired_velocity[0] < -2.0);
+
+        // 4. Calm sunny groom_stretch / sunbathe
+        let rest = step_living_ecosystem_guilds(
+            &[cat],
+            &GuildWorldStimuli {
+                tick: 0,
+                day_phase01: 0.5,
+                ..Default::default()
+            },
+        );
+        assert_eq!(rest.directives[0].animation_clip, "groom_stretch");
+    }
+
+    #[test]
+    fn spider_web_weave_ambush_silk_shoot_and_venom_strike() {
+        let mut spider = mk_actor("spider_0", EcologyGuild::SpiderWebAmbush, [0.0, 0.0, 0.0], 0);
+        spider.is_venomous = true;
+
+        // 1. No web anchor -> weave web at anchor site
+        let weave = step_living_ecosystem_guilds(
+            &[spider.clone()],
+            &GuildWorldStimuli {
+                tick: 1,
+                flower_or_perch_nodes: vec![[0.4, 0.0, 0.2]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(weave.web_anchors_requested, 1);
+        assert_eq!(weave.directives[0].animation_clip, "web_weave");
+        assert_eq!(weave.directives[0].vfx_event.as_deref(), Some("web_weave"));
+        assert!(weave.directives[0].spawn_web_anchor.is_some());
+
+        // 2. Web placed, no prey -> motionless ambush wait
+        spider.has_web_anchor = true;
+        let wait = step_living_ecosystem_guilds(&[spider.clone()], &GuildWorldStimuli::default());
+        assert_eq!(wait.directives[0].state_id, "web_ambush_wait");
+        assert_eq!(wait.directives[0].desired_velocity, [0.0, 0.0, 0.0]);
+
+        // 3. Prey at 5m -> silk_shoot snare
+        let snare = step_living_ecosystem_guilds(
+            &[spider.clone()],
+            &GuildWorldStimuli {
+                tick: 3,
+                player_pos: [5.0, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        assert_eq!(snare.directives[0].animation_clip, "silk_shoot");
+        assert_eq!(snare.directives[0].vfx_event.as_deref(), Some("silk_shoot"));
+
+        // 4. Prey closes to 1.2m -> venom_sting
+        let strike = step_living_ecosystem_guilds(
+            &[spider],
+            &GuildWorldStimuli {
+                tick: 4,
+                player_pos: [1.2, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        assert_eq!(strike.directives[0].animation_clip, "venom_sting");
+        assert_eq!(strike.directives[0].vfx_event.as_deref(), Some("venom_sting"));
+    }
+
+    #[test]
+    fn insect_flower_forage_and_nest_venom_defense() {
+        let mut wasp0 = mk_actor("wasp_0", EcologyGuild::InsectForageSwarm, [0.0, 0.0, 0.0], 0);
+        wasp0.is_venomous = true;
+        let mut wasp1 = mk_actor("wasp_1", EcologyGuild::InsectForageSwarm, [0.4, 0.0, 0.4], 1);
+        wasp1.is_venomous = true;
+
+        // 1. Flower hopping forage
+        let forage = step_living_ecosystem_guilds(
+            &[wasp0.clone(), wasp1.clone()],
+            &GuildWorldStimuli {
+                tick: 10,
+                flower_or_perch_nodes: vec![[0.2, 0.0, 0.1], [6.0, 0.0, 0.0]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(forage.directives[0].animation_clip, "forage");
+        assert_eq!(forage.directives[1].animation_clip, "flock_dart");
+
+        // 2. Intruder near nest -> venom_spit & poison_spray
+        let defend = step_living_ecosystem_guilds(
+            &[wasp0, wasp1],
+            &GuildWorldStimuli {
+                tick: 11,
+                player_pos: [4.0, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        assert_eq!(defend.directives[0].animation_clip, "venom_spit");
+        assert_eq!(defend.directives[0].vfx_event.as_deref(), Some("venom_spit"));
+        assert_eq!(defend.directives[1].animation_clip, "poison_spray");
+        assert_eq!(
+            defend.directives[1].vfx_event.as_deref(),
+            Some("poison_spray")
+        );
+    }
+
+    #[test]
+    fn avian_flock_perch_peck_and_startle_flush() {
+        let birds = vec![
+            mk_actor("dove_0", EcologyGuild::AvianFlockPerch, [0.0, 0.0, 0.0], 0),
+            mk_actor("dove_1", EcologyGuild::AvianFlockPerch, [1.5, 0.0, 0.5], 1),
+        ];
+
+        // 1. Perched pecking on node
+        let peck = step_living_ecosystem_guilds(
+            &birds,
+            &GuildWorldStimuli {
+                tick: 10,
+                flower_or_perch_nodes: vec![[0.2, 0.0, 0.0], [1.6, 0.0, 0.5]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(peck.directives[0].animation_clip, "perch_peck");
+
+        // 2. Sky wheeling flock when perch window inactive
+        let sky = step_living_ecosystem_guilds(
+            &birds,
+            &GuildWorldStimuli {
+                tick: 70,
+                flower_or_perch_nodes: vec![[0.2, 0.0, 0.0]],
+                ..Default::default()
+            },
+        );
+        assert_eq!(sky.directives[0].state_id, "sky_flock_wheel");
+
+        // 3. Player sprints nearby -> upward flush
+        let flush = step_living_ecosystem_guilds(
+            &birds,
+            &GuildWorldStimuli {
+                tick: 71,
+                player_pos: [2.0, 0.0, 0.0],
+                player_speed: 4.5,
+                ..Default::default()
+            },
+        );
+        assert_eq!(flush.active_scatter_count, 2);
+        assert!(flush.directives.iter().all(|d| d.state_id == "startle_flush"));
+        assert!(flush.directives.iter().all(|d| d.desired_velocity[1] > 1.5));
+    }
+
+    #[test]
+    fn herd_rotating_sentinel_and_coordinated_escape() {
+        let herd = vec![
+            mk_actor("deer_0", EcologyGuild::HerdGrazeSentinel, [0.0, 0.0, 0.0], 0),
+            mk_actor("deer_1", EcologyGuild::HerdGrazeSentinel, [2.0, 0.0, 1.0], 1),
+            mk_actor("deer_2", EcologyGuild::HerdGrazeSentinel, [-2.0, 0.0, 1.5], 2),
+        ];
+
+        // 1. Rotating sentinel: tick 0 -> slot 0, tick 50 -> slot 1
+        let t0 = step_living_ecosystem_guilds(&herd, &GuildWorldStimuli { tick: 0, ..Default::default() });
+        assert_eq!(t0.directives[0].state_id, "sentinel_watch");
+        assert_eq!(t0.directives[1].state_id, "herd_graze");
+        assert_eq!(t0.directives[2].state_id, "herd_graze");
+
+        let t50 = step_living_ecosystem_guilds(&herd, &GuildWorldStimuli { tick: 50, ..Default::default() });
+        assert_eq!(t50.directives[0].state_id, "herd_graze");
+        assert_eq!(t50.directives[1].state_id, "sentinel_watch");
+
+        // 2. Threat triggers coordinated stotting_flee across entire herd
+        let flee = step_living_ecosystem_guilds(
+            &herd,
+            &GuildWorldStimuli {
+                tick: 55,
+                threat_pos: Some([8.0, 0.0, 0.0]),
+                threat_level01: 0.7,
+                ..Default::default()
+            },
+        );
+        assert_eq!(flee.active_scatter_count, 3);
+        assert!(flee.directives.iter().all(|d| d.animation_clip == "stotting_flee"));
+        assert!(flee.directives.iter().all(|d| d.desired_velocity[0] < -2.0));
+    }
+
+    #[test]
+    fn pack_flank_hunt_howl_encirclement_angles_and_wounded_retreat() {
+        let mut pack = vec![
+            mk_actor("wolf_0", EcologyGuild::PackFlankHunt, [-10.0, 0.0, 0.0], 0),
+            mk_actor("wolf_1", EcologyGuild::PackFlankHunt, [-10.0, 0.0, 2.0], 1),
+            mk_actor("wolf_2", EcologyGuild::PackFlankHunt, [-10.0, 0.0, -2.0], 2),
+        ];
+        for w in &mut pack {
+            w.pack_size = 3;
+        }
+
+        // 1. Alpha rally howl at medium range
+        let howl = step_living_ecosystem_guilds(
+            &pack,
+            &GuildWorldStimuli {
+                tick: 2,
+                player_pos: [0.0, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        assert_eq!(howl.directives[0].animation_clip, "pack_howl");
+
+        // 2. Flanking encirclement assigns distinct opposing arcs around prey
+        let flank = step_living_ecosystem_guilds(
+            &pack,
+            &GuildWorldStimuli {
+                tick: 20,
+                player_pos: [0.0, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        let p0 = flank.directives[0].move_target;
+        let p1 = flank.directives[1].move_target;
+        let p2 = flank.directives[2].move_target;
+        assert!(dist_xz(p0, p1) > 4.0);
+        assert!(dist_xz(p1, p2) > 4.0);
+        assert!(dist_xz(p2, p0) > 4.0);
+
+        // 3. Wounded member retreats cautiously
+        pack[2].hp_ratio = 0.20;
+        let retreat = step_living_ecosystem_guilds(
+            &pack,
+            &GuildWorldStimuli {
+                tick: 21,
+                player_pos: [0.0, 0.0, 0.0],
+                ..Default::default()
+            },
+        );
+        assert_eq!(retreat.directives[2].state_id, "wounded_retreat");
+        assert_eq!(retreat.directives[2].animation_clip, "flee");
+    }
+
+    #[test]
+    fn amphibian_chorus_tongue_lash_venom_and_splash_escape() {
+        let frog = mk_actor("frog_0", EcologyGuild::AmphibianChorusAmbush, [0.0, 0.0, 0.0], 0);
+        let mut venom_toad =
+            mk_actor("toad_1", EcologyGuild::AmphibianChorusAmbush, [1.0, 0.0, 0.0], 1);
+        venom_toad.is_venomous = true;
+
+        // 1. Dusk chorus sync
+        let chorus = step_living_ecosystem_guilds(
+            &[frog.clone(), venom_toad.clone()],
+            &GuildWorldStimuli {
+                tick: 12,
+                day_phase01: 0.82,
+                nearby_water_pos: Some([0.0, 0.0, 2.5]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(chorus.directives[0].animation_clip, "throat_sac_croak");
+        assert_eq!(chorus.directives[1].animation_clip, "throat_sac_croak");
+        assert_ne!(chorus.directives[0].signal_tag, chorus.directives[1].signal_tag);
+
+        // 2. Motionless stalk -> tongue_lash (frog) / spore_burst (venom toad)
+        let stalk = step_living_ecosystem_guilds(
+            &[frog.clone()],
+            &GuildWorldStimuli {
+                tick: 13,
+                insect_prey_pos: Some([3.0, 0.0, 0.0]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(stalk.directives[0].state_id, "motionless_stalk");
+
+        let snap = step_living_ecosystem_guilds(
+            &[frog.clone(), venom_toad.clone()],
+            &GuildWorldStimuli {
+                tick: 14,
+                insect_prey_pos: Some([1.2, 0.0, 0.0]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(snap.directives[0].animation_clip, "tongue_lash");
+        assert_eq!(snap.directives[1].animation_clip, "spore_burst");
+        assert_eq!(snap.directives[1].vfx_event.as_deref(), Some("spore_burst"));
+
+        // 3. Large threat within 4m -> splash dive escape toward water
+        let dive = step_living_ecosystem_guilds(
+            &[frog],
+            &GuildWorldStimuli {
+                tick: 15,
+                threat_pos: Some([-2.5, 0.0, 0.0]),
+                nearby_water_pos: Some([0.0, 0.0, 5.0]),
+                ..Default::default()
+            },
+        );
+        assert_eq!(dive.directives[0].state_id, "splash_dive_escape");
+        assert_eq!(dive.directives[0].animation_clip, "flee");
+        assert!(dive.directives[0].desired_velocity[2] > 2.0);
+    }
+
+    #[test]
+    fn living_ecosystem_guilds_are_100_percent_deterministic() {
+        let actors = vec![
+            mk_actor("fish_a", EcologyGuild::FishSchoolFlock, [0.0, 0.0, 0.0], 0),
+            mk_actor("dog_a", EcologyGuild::DogCompanionLife, [2.0, 0.0, 1.0], 1),
+            mk_actor("cat_a", EcologyGuild::CatPlayfulStalk, [-3.0, 0.0, 2.0], 2),
+            mk_actor("spider_a", EcologyGuild::SpiderWebAmbush, [4.0, 0.0, -2.0], 3),
+            mk_actor("wasp_a", EcologyGuild::InsectForageSwarm, [5.0, 0.0, 5.0], 4),
+            mk_actor("bird_a", EcologyGuild::AvianFlockPerch, [-5.0, 3.0, -4.0], 5),
+            mk_actor("deer_a", EcologyGuild::HerdGrazeSentinel, [9.0, 0.0, -6.0], 6),
+            mk_actor("wolf_a", EcologyGuild::PackFlankHunt, [-8.0, 0.0, 7.0], 7),
+            mk_actor("frog_a", EcologyGuild::AmphibianChorusAmbush, [1.0, 0.0, -7.0], 8),
+        ];
+        let stimuli = GuildWorldStimuli {
+            tick: 77,
+            dt_sec: 0.05,
+            day_phase01: 0.78,
+            is_raining: false,
+            player_pos: [1.5, 0.0, 0.5],
+            player_speed: 1.2,
+            player_splashing: true,
+            nearby_fire_pos: Some([3.0, 0.0, 2.0]),
+            nearby_water_pos: Some([0.0, 0.0, -6.0]),
+            treasure_nodes: vec![[8.0, 0.0, 1.0]],
+            moving_chase_targets: vec![[-1.0, 0.0, 2.5]],
+            flower_or_perch_nodes: vec![[5.2, 0.0, 5.1], [4.2, 0.0, -1.9]],
+            threat_pos: None,
+            threat_level01: 0.1,
+            insect_prey_pos: Some([1.8, 0.0, -6.8]),
+        };
+
+        let run1 = step_living_ecosystem_guilds(&actors, &stimuli);
+        let run2 = step_living_ecosystem_guilds(&actors, &stimuli);
+        assert_eq!(run1, run2);
+        assert_eq!(run1.directives.len(), 9);
+    }
+}

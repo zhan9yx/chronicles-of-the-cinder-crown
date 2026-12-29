@@ -933,6 +933,351 @@ export const REVAMP_ACTION_CLIPS = Object.freeze({
 
 export const SIGNATURE_AND_FLEE_CLIPS = REVAMP_ACTION_CLIPS;
 
+function makeSpeciesSkillSpec(spec) {
+  return Object.freeze({
+    key: spec.key,
+    label: spec.label,
+    labelEn: spec.labelEn,
+    category: spec.category,
+    group: 'species_skill',
+    species: Object.freeze([...spec.species]),
+    archetypes: Object.freeze([...spec.archetypes]),
+    fallback: spec.fallback,
+    duration: spec.duration,
+    loop: Boolean(spec.loop),
+    layer: spec.layer,
+    channels: Object.freeze([...spec.channels]),
+    usesGelDeform: false,
+    vfxEvent: spec.vfxEvent ?? null,
+    vfxWindow: spec.vfxWindow ? Object.freeze([spec.vfxWindow[0], spec.vfxWindow[1]]) : null,
+    emitterBone: spec.emitterBone ?? null,
+    fallbackEmitterBone: spec.fallbackEmitterBone ?? null,
+    description: spec.description,
+  });
+}
+
+/**
+ * Frozen Track #8 Wave 2 catalog of 14 species-authentic special skills & living-ecology behaviors.
+ * Kept strictly separate from frozen base/species/BotW/expansion maps to preserve exact key counts.
+ */
+export const SPECIES_SKILL_CLIPS = Object.freeze({
+  venom_sting: makeSpeciesSkillSpec({
+    key: 'venom_sting',
+    label: '毒针突刺',
+    labelEn: 'Venom Sting',
+    category: 'combat_venom',
+    species: ['wasp', 'bee', 'hornet', 'scorpion', 'spider', 'mantis'],
+    archetypes: ['crustacean_arachnid', 'avian_winged', 'quadruped'],
+    fallback: 'attack',
+    duration: 1.15,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'tail', 'wings', 'arms', 'legs', 'head'],
+    vfxEvent: 'venom_sting',
+    vfxWindow: [0.40, 0.56],
+    emitterBone: 'tail_tip',
+    fallbackEmitterBone: 'abdomen',
+    description: 'High-arched abdomen or stinger tail windup followed by explosive overhead piercing jab',
+  }),
+  venom_spit: makeSpeciesSkillSpec({
+    key: 'venom_spit',
+    label: '毒液喷射',
+    labelEn: 'Venom Spit',
+    category: 'combat_venom',
+    species: ['snake', 'viper', 'cobra', 'spider', 'venom_toad', 'toad', 'salamander', 'drake'],
+    archetypes: ['serpentine', 'quadruped', 'crustacean_arachnid', 'avian_winged', 'biped'],
+    fallback: 'attack',
+    duration: 1.15,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'neck', 'head', 'jaw', 'vocal_sac', 'legs', 'tail'],
+    vfxEvent: 'venom_spit',
+    vfxWindow: [0.38, 0.54],
+    emitterBone: 'jaw',
+    fallbackEmitterBone: 'head',
+    description: 'Coiled high neck draw-back and slight throat-sac swell snapping forward into wide-jaw venom spit',
+  }),
+  poison_spray: makeSpeciesSkillSpec({
+    key: 'poison_spray',
+    label: '毒雾扫喷',
+    labelEn: 'Poison Spray',
+    category: 'combat_venom',
+    species: ['venom_toad', 'toad', 'beetle', 'spider', 'scorpion', 'mire_creature'],
+    archetypes: ['quadruped', 'crustacean_arachnid', 'serpentine', 'biped'],
+    fallback: 'special',
+    duration: 1.45,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'neck', 'head', 'jaw', 'vocal_sac', 'legs'],
+    vfxEvent: 'poison_spray',
+    vfxWindow: [0.32, 0.68],
+    emitterBone: 'throat_sac',
+    fallbackEmitterBone: 'jaw',
+    description: 'Wide low braced stance with glandular sac swell and rhythmic sweeping toxic mist spray arc',
+  }),
+  silk_shoot: makeSpeciesSkillSpec({
+    key: 'silk_shoot',
+    label: '急射蛛丝',
+    labelEn: 'Silk Shoot',
+    category: 'combat_silk',
+    species: ['spider', 'weaver', 'arachnid'],
+    archetypes: ['crustacean_arachnid'],
+    fallback: 'attack',
+    duration: 1.10,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'tail', 'arms', 'legs', 'head'],
+    vfxEvent: 'silk_shoot',
+    vfxWindow: [0.36, 0.54],
+    emitterBone: 'abdomen',
+    fallbackEmitterBone: 'tail_0',
+    description: 'Agile crouch prosoma dip with lifted spinneret aim and snappy abdominal recoil firing silk snare',
+  }),
+  web_weave: makeSpeciesSkillSpec({
+    key: 'web_weave',
+    label: '织网锚丝',
+    labelEn: 'Web Weave',
+    category: 'ecology_craft',
+    species: ['spider', 'weaver', 'arachnid'],
+    archetypes: ['crustacean_arachnid'],
+    fallback: 'weave',
+    duration: 1.60,
+    loop: true,
+    layer: 'contact',
+    channels: ['torso', 'tail', 'legs', 'arms', 'head'],
+    vfxEvent: 'web_weave',
+    vfxWindow: [0.22, 0.78],
+    emitterBone: 'abdomen',
+    fallbackEmitterBone: 'tail_0',
+    description: 'Low rear-leg crouch sweeping abdomen in smooth figure-8 anchoring pattern with alternating foreleg taps',
+  }),
+  sniff_treasure: makeSpeciesSkillSpec({
+    key: 'sniff_treasure',
+    label: '嗅探寻宝',
+    labelEn: 'Sniff Treasure',
+    category: 'ecology_companion',
+    species: ['dog', 'hound', 'fox', 'canine', 'wolf'],
+    archetypes: ['quadruped'],
+    fallback: 'sniff',
+    duration: 2.00,
+    loop: false,
+    layer: 'perception',
+    channels: ['torso', 'neck', 'head', 'jaw', 'ears', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Nose-to-ground sweeping sniff transitioning to eager forepaw dig tap and proud alert bark',
+  }),
+  circle_play: makeSpeciesSkillSpec({
+    key: 'circle_play',
+    label: '撒欢绕跑',
+    labelEn: 'Circle Play',
+    category: 'ecology_companion',
+    species: ['dog', 'puppy', 'fox', 'canine', 'pet'],
+    archetypes: ['quadruped'],
+    fallback: 'play_bow',
+    duration: 1.50,
+    loop: true,
+    layer: 'social',
+    channels: ['torso', 'neck', 'head', 'jaw', 'ears', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Playful zoomies circling gallop with inward banking lean, high wagging tail, and open panting smile',
+  }),
+  stalk_chase: makeSpeciesSkillSpec({
+    key: 'stalk_chase',
+    label: '伏地扑追',
+    labelEn: 'Stalk Chase',
+    category: 'ecology_companion',
+    species: ['cat', 'feline', 'fox', 'leopard', 'lynx'],
+    archetypes: ['quadruped'],
+    fallback: 'prowl',
+    duration: 1.80,
+    loop: false,
+    layer: 'social',
+    channels: ['torso', 'neck', 'head', 'ears', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Ultra-low belly stalk with haunch wiggle launching into playful batting-paw chase pounce and nimble landing',
+  }),
+  groom_stretch: makeSpeciesSkillSpec({
+    key: 'groom_stretch',
+    label: '伸懒腰理毛',
+    labelEn: 'Groom Stretch',
+    category: 'ecology_rest',
+    species: ['cat', 'dog', 'feline', 'canine', 'pet'],
+    archetypes: ['quadruped'],
+    fallback: 'groom',
+    duration: 2.20,
+    loop: false,
+    layer: 'contact',
+    channels: ['torso', 'neck', 'head', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Deep forepaw-extended chest-drop morning stretch with high arched rump transitioning to seated paw-lick groom',
+  }),
+  flock_dart: makeSpeciesSkillSpec({
+    key: 'flock_dart',
+    label: '群游疾掠',
+    labelEn: 'Flock Dart',
+    category: 'ecology_flock',
+    species: ['fish', 'koi', 'trout', 'salmon', 'sparrow', 'dove', 'crow', 'bird', 'duck'],
+    archetypes: ['aquatic', 'avian_winged'],
+    fallback: 'swim',
+    duration: 1.20,
+    loop: true,
+    layer: 'locomotion',
+    channels: ['torso', 'spine', 'tail', 'wings', 'head'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Coordinated banking turn and synchronized dart acceleration for schooling fish and flocking birds',
+  }),
+  perch_peck: makeSpeciesSkillSpec({
+    key: 'perch_peck',
+    label: '栖枝双啄',
+    labelEn: 'Perch Peck',
+    category: 'ecology_forage',
+    species: ['sparrow', 'dove', 'crow', 'hawk', 'duck', 'bird', 'avian'],
+    archetypes: ['avian_winged'],
+    fallback: 'peck',
+    duration: 1.60,
+    loop: true,
+    layer: 'contact',
+    channels: ['torso', 'neck', 'head', 'jaw', 'wings', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Perched upright hop-settle into crisp double beak pecks followed by alert side-to-side head cocking',
+  }),
+  breath_channel: makeSpeciesSkillSpec({
+    key: 'breath_channel',
+    label: '龙息持续吐息',
+    labelEn: 'Breath Channel',
+    category: 'combat_breath',
+    species: ['drake', 'dragon', 'wyvern', 'salamander', 'firejet_salamander'],
+    archetypes: ['avian_winged', 'quadruped', 'serpentine', 'biped'],
+    fallback: 'attack_breath',
+    duration: 1.80,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'neck', 'head', 'jaw', 'wings', 'legs', 'tail'],
+    vfxEvent: 'breath_channel',
+    vfxWindow: [0.35, 0.80],
+    emitterBone: 'jaw',
+    fallbackEmitterBone: 'head',
+    description: 'Deep reared inhale windup with flared wings into sustained open-jaw sweeping breath cone',
+  }),
+  pack_howl: makeSpeciesSkillSpec({
+    key: 'pack_howl',
+    label: '群狼仰天长嚎',
+    labelEn: 'Pack Howl',
+    category: 'ecology_social',
+    species: ['wolf', 'direwolf', 'hound', 'fox', 'warg', 'canine'],
+    archetypes: ['quadruped', 'biped'],
+    fallback: 'roar',
+    duration: 1.80,
+    loop: false,
+    layer: 'social',
+    channels: ['torso', 'neck', 'head', 'jaw', 'ears', 'legs', 'tail'],
+    vfxEvent: null,
+    vfxWindow: null,
+    emitterBone: null,
+    description: 'Alpha chest lift with planted forepaws, snout raised skyward, sustained howling jaw, and resonant chest heave',
+  }),
+  spore_burst: makeSpeciesSkillSpec({
+    key: 'spore_burst',
+    label: '孢子震散',
+    labelEn: 'Spore Burst',
+    category: 'combat_spore',
+    species: ['lantern_toad', 'mire_toad', 'toad', 'mushroom', 'myconid', 'swamp_monster'],
+    archetypes: ['quadruped', 'biped', 'gel', 'floating_ethereal'],
+    fallback: 'special',
+    duration: 1.50,
+    loop: false,
+    layer: 'combat',
+    channels: ['torso', 'neck', 'head', 'vocal_sac', 'arms', 'legs'],
+    vfxEvent: 'spore_burst',
+    vfxWindow: [0.38, 0.66],
+    emitterBone: 'torso',
+    fallbackEmitterBone: 'throat_sac',
+    description: 'Deep crouch compression with amphibian throat-sac inflation snapping into radial spore burst shudder',
+  }),
+});
+
+export function isSpeciesSkillClip(clip) {
+  return typeof clip === 'string' && Object.hasOwn(SPECIES_SKILL_CLIPS, clip);
+}
+
+export function getSpeciesSkillClip(clip) {
+  return isSpeciesSkillClip(clip) ? SPECIES_SKILL_CLIPS[clip] : null;
+}
+
+function resolveSkillEmitterBone(spec, rigJointNames = null) {
+  if (!spec || !spec.vfxEvent) return null;
+  if (!rigJointNames) return spec.emitterBone;
+  const hasName = (n) => {
+    if (!n) return false;
+    if (rigJointNames instanceof Set) return rigJointNames.has(n);
+    if (Array.isArray(rigJointNames)) return rigJointNames.includes(n);
+    if (typeof rigJointNames === 'object') return Object.hasOwn(rigJointNames, n);
+    return false;
+  };
+  if (spec.key === 'spore_burst') {
+    for (const sac of ['throat_sac', 'vocal_sac', 'venom_sac']) {
+      if (hasName(sac)) return sac;
+    }
+    return hasName(spec.emitterBone) ? spec.emitterBone : (spec.fallbackEmitterBone ?? spec.emitterBone);
+  }
+  if (spec.key === 'poison_spray') {
+    for (const sac of ['throat_sac', 'vocal_sac', 'venom_sac']) {
+      if (hasName(sac)) return sac;
+    }
+    return hasName('jaw') ? 'jaw' : (spec.emitterBone ?? 'jaw');
+  }
+  if (hasName(spec.emitterBone)) return spec.emitterBone;
+  if (spec.fallbackEmitterBone && hasName(spec.fallbackEmitterBone)) return spec.fallbackEmitterBone;
+  return spec.emitterBone;
+}
+
+/**
+ * Sample structured VFX trigger hook state for any of the 14 species skill clips.
+ * Returns `{ active, vfxEvent, phase01, intensity, emitterBone }`.
+ */
+export function sampleSkillVfxEvent(clip, elapsed, duration = null, rigJointNames = null) {
+  const spec = getSpeciesSkillClip(clip);
+  if (!spec || !spec.vfxEvent || !spec.vfxWindow) {
+    return Object.freeze({
+      active: false,
+      vfxEvent: null,
+      phase01: spec ? phase01(Number.isFinite(elapsed) ? elapsed : 0, (Number.isFinite(duration) && duration > 1e-4 ? duration : spec.duration)) : 0,
+      intensity: 0,
+      emitterBone: null,
+    });
+  }
+  const dur = Number.isFinite(duration) && duration > 1e-4 ? duration : spec.duration;
+  const t = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  const u = phase01(t, dur);
+  const [winStart, winEnd] = spec.vfxWindow;
+  const active = u >= winStart && u <= winEnd;
+  let intensity = 0;
+  if (active) {
+    const span = Math.max(1e-4, winEnd - winStart);
+    const local = clampVal((u - winStart) / span, 0, 1);
+    intensity = clampVal(sin(PI * local), 0, 1);
+  }
+  return Object.freeze({
+    active,
+    vfxEvent: spec.vfxEvent,
+    phase01: u,
+    intensity,
+    emitterBone: resolveSkillEmitterBone(spec, rigJointNames),
+  });
+}
+
 const FLEE_CLIP_SET = new Set([
   'flee',
   'flee_panic',
@@ -960,11 +1305,14 @@ export const VOCAL_SAC_BONE_RE = /^(?:throat_sac|vocal_sac|venom_sac|cheek_sac|c
 export const TONGUE_BONE_RE = /^tongue(?:_\w+)?$/i;
 
 export function isRevampActionClip(key) {
-  return typeof key === 'string' && Object.hasOwn(REVAMP_ACTION_CLIPS, key);
+  return typeof key === 'string' && (Object.hasOwn(REVAMP_ACTION_CLIPS, key) || Object.hasOwn(SPECIES_SKILL_CLIPS, key));
 }
 
 export function getRevampActionClip(key) {
-  return isRevampActionClip(key) ? REVAMP_ACTION_CLIPS[key] : null;
+  if (typeof key !== 'string') return null;
+  if (Object.hasOwn(REVAMP_ACTION_CLIPS, key)) return REVAMP_ACTION_CLIPS[key];
+  if (Object.hasOwn(SPECIES_SKILL_CLIPS, key)) return SPECIES_SKILL_CLIPS[key];
+  return null;
 }
 
 export function isFleeActionClip(key) {
@@ -1016,6 +1364,23 @@ export function sampleAmphibianVocalEnvelope(clip, elapsed, isAmphibian = true) 
       p2 = 0.86 * s * s;
     }
     return { puff: clampVal(Math.max(p1, p2), 0, 1), mouthClosed: true, active: true };
+  }
+  if (clip === 'venom_spit') {
+    const u = phase01(t, SPECIES_SKILL_CLIPS.venom_spit.duration);
+    const puff = u < 0.34 ? 0.42 * smooth(u / 0.34) : u < 0.58 ? 0.42 * (1 - smooth((u - 0.34) / 0.24)) : 0;
+    return { puff: clampVal(puff, 0, 1), mouthClosed: false, active: false };
+  }
+  if (clip === 'poison_spray') {
+    const u = phase01(t, SPECIES_SKILL_CLIPS.poison_spray.duration);
+    const up = u < 0.28 ? smooth(u / 0.28) : 1;
+    const dn = u > 0.72 ? 1 - smooth((u - 0.72) / 0.28) : 1;
+    const puff = 0.58 * up * dn * (0.90 + 0.10 * sin(TAU * 2 * u));
+    return { puff: clampVal(puff, 0, 1), mouthClosed: false, active: false };
+  }
+  if (clip === 'spore_burst') {
+    const u = phase01(t, SPECIES_SKILL_CLIPS.spore_burst.duration);
+    const swell = u < 0.38 ? 0.62 * smooth(u / 0.38) : u < 0.68 ? 0.62 * (1 - 0.65 * smooth((u - 0.38) / 0.30)) : 0.22 * (1 - smooth((u - 0.68) / 0.32));
+    return { puff: clampVal(swell, 0, 1), mouthClosed: false, active: false };
   }
   if (isAmphibian && clip === 'idle') {
     // Calm breathing throat pulse (~1.2 Hz, p in [0.10, 0.18])
@@ -1388,6 +1753,40 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
     const u = phase01(t, dur);
     open = smooth(u / 0.22) * (1 - smooth((u - 0.75) / 0.25));
     return rest + (max - rest) * clampVal(open, 0, 1);
+  }
+  if (Object.hasOwn(SPECIES_SKILL_CLIPS, key)) {
+    const spec = SPECIES_SKILL_CLIPS[key];
+    const u = phase01(t, spec.duration);
+    switch (key) {
+      case 'venom_spit':
+        open = clampVal(0.96 * bellWindow(u, 0.32, 0.62), 0, 1);
+        break;
+      case 'poison_spray':
+        open = clampVal(0.64 * bellWindow(u, 0.28, 0.74), 0, 1);
+        break;
+      case 'sniff_treasure':
+        open = clampVal(0.66 * bellWindow(u, 0.74, 0.96), 0, 1);
+        break;
+      case 'circle_play':
+        open = clampVal(0.28 + 0.06 * sin(TAU * 2 * u), 0, 1);
+        break;
+      case 'perch_peck':
+        open = clampVal(0.36 * (bellWindow(u, 0.20, 0.38) + bellWindow(u, 0.42, 0.60)), 0, 1);
+        break;
+      case 'breath_channel':
+        open = clampVal(0.96 * bellWindow(u, 0.32, 0.86), 0, 1);
+        break;
+      case 'pack_howl':
+        open = clampVal(0.78 * bellWindow(u, 0.16, 0.86) * (0.94 + 0.06 * sin(TAU * 3 * u)), 0, 1);
+        break;
+      case 'venom_sting':
+        open = clampVal(0.24 * bellWindow(u, 0.34, 0.62), 0, 1);
+        break;
+      default:
+        open = 0;
+        break;
+    }
+    return rest + (max - rest) * open;
   }
   if(isTongueLashClip(key) || (key === 'attack' && dna?.attackStyle === 'tongue_snap')) {
     const dur = isTongueLashClip(key) ? 1.0 : Math.max(0.28, (w + s + r) || 1.0);
@@ -3584,6 +3983,710 @@ export function applyAmphibianAnatomyPose(clip, b, d, elapsed, dims, isAmphibian
   return false;
 }
 
+/**
+ * Evaluate the 14 Track #8 Wave 2 species-authentic special skills & living-ecology behaviors.
+ * Strict invariants:
+ *   - ZERO non-slime torso/pelvis/root scale distortion (vocal/throat sac puff strictly on vocal_sac bones).
+ *   - ZERO elbow backward bend (<= 0) and ZERO knee/intertarsal inversion (always via applyLegPitchSafe).
+ *   - Smooth C2/C^infinity waveforms on rhythmic clips (circle_play, flock_dart, web_weave) with <= 2.0 Hz cadence.
+ *   - Ground-safe pelvis vertical offsets (no underground sink).
+ */
+export function applySpeciesSkillPose(clip, b, d, elapsed, dims) {
+  const spec = SPECIES_SKILL_CLIPS[clip];
+  if (!spec || !b?.joint || b.joint.name === 'root') return false;
+  const { joint, role, segment: seg } = b;
+  const name = joint.name || '';
+  const r = joint.rotation;
+  const p = joint.position;
+  const body = Boolean(b.main);
+  const torso = Boolean(b.body) && !body;
+  const neck = role === 'neck' || role === 'head';
+  const isHead = role === 'head' || name === 'head';
+  const isNeck = role === 'neck' || /^neck/.test(name);
+  const tail = role === 'tail' || role === 'segment' || role === 'abdomen' || /(?:abdomen|stinger|tail)/.test(name);
+  const arm = role === 'arm' || role === 'pincer' || role === 'claw';
+  const leg = isLegLikeBone(b);
+  const foot = isFootLikeBone(b);
+  const wing = role === 'wing' || /^wing_/.test(name);
+  const ear = role === 'ear';
+  const fin = role === 'fin' || /^fin_/.test(name);
+  const jaw = role === 'jaw' || name === 'jaw' || name === 'beak_lower';
+  const vocalSac = role === 'vocal_sac' || VOCAL_SAC_BONE_RE.test(name);
+  const tongue = role === 'tongue' || TONGUE_BONE_RE.test(name);
+  const s = resolveBoneSide(b);
+  const hind = isHindLimbBone(b, d);
+  const front = !hind;
+  const share = b.share ?? 1;
+  const H = dims.heightM;
+  const L = dims.lengthM;
+  const lungeL = dims.lungeRefM ?? L;
+  const pivotY = joint.pivotLocal?.y ?? 0;
+  const t = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  const u = phase01(t, spec.duration);
+  const phi = u * TAU;
+  const arch = normalizeArchetypeKey(d?.archetype);
+
+  // Retract tongue unconditionally across all 14 skill clips
+  if (tongue) {
+    setJointScale(joint, 0.001, 0.001, 0.001);
+    r.x = 0;
+    r.y = 0;
+    r.z = 0;
+    return true;
+  }
+
+  // Handle vocal/throat/venom sac swell strictly on dedicated sac bones (never torso!)
+  if (vocalSac) {
+    const pv = joint.pivotLocal;
+    let puff = 0;
+    if (clip === 'venom_spit') {
+      puff = u < 0.34 ? 0.42 * smooth(u / 0.34) : u < 0.58 ? 0.42 * (1 - smooth((u - 0.34) / 0.24)) : 0;
+    } else if (clip === 'poison_spray') {
+      const up = u < 0.28 ? smooth(u / 0.28) : 1;
+      const dn = u > 0.72 ? 1 - smooth((u - 0.72) / 0.28) : 1;
+      puff = 0.58 * up * dn * (0.90 + 0.10 * sin(2 * phi));
+    } else if (clip === 'spore_burst') {
+      puff = u < 0.38
+        ? 0.62 * smooth(u / 0.38)
+        : u < 0.68
+          ? 0.62 * (1 - 0.65 * smooth((u - 0.38) / 0.30))
+          : 0.22 * (1 - smooth((u - 0.68) / 0.32));
+    }
+    if (puff > 1e-4) {
+      setJointScale(joint, 1 + 0.56 * puff, 1 + 0.50 * puff, 1 + 0.50 * puff);
+      if (pv) {
+        p.x = pv.x;
+        p.y = pv.y - 0.07 * H * puff;
+        p.z = pv.z + 0.04 * H * puff;
+      }
+    } else {
+      setJointScale(joint, 1, 1, 1);
+      if (pv) {
+        p.x = pv.x;
+        p.y = pv.y;
+        p.z = pv.z;
+      }
+    }
+    return true;
+  }
+
+  switch (clip) {
+    case 'venom_sting': {
+      // Wind-up [0..0.38]: tail/abdomen curls high & poised, wings buzz/flare or pincers brace
+      // Strike [0.38..0.58]: explosive overhead piercing jab forward
+      // Recovery [0.58..1.00]: smooth recoil & reset
+      const wind = u < 0.38 ? smooth(u / 0.38) : u < 0.52 ? 1 - smooth((u - 0.38) / 0.14) : 0;
+      const strike = bellWindow(u, 0.36, 0.62);
+      const buzz = sin(TAU * 4 * u) * (0.4 + 0.6 * (wind + strike));
+      if (body) {
+        p.y += (0.04 * wind - 0.02 * strike) * H;
+        p.z += (-0.06 * wind + 0.16 * strike) * lungeL;
+        r.x += -0.14 * wind + 0.18 * strike;
+      }
+      if (torso) {
+        r.x += (-0.16 * wind + 0.20 * strike) * share;
+      }
+      if (tail) {
+        const gain = 0.65 + 0.18 * seg;
+        r.x += (-0.64 * wind + 0.82 * strike) * gain;
+        r.y += 0.08 * sin(phi) * (1 - strike);
+      }
+      if (wing) {
+        r.z += s * (0.42 * (wind + strike) + 0.26 * buzz);
+        r.x += 0.08 * strike;
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.46 * (wind + strike));
+        else {
+          r.x += -0.28 * wind + 0.22 * strike;
+          r.z += s * (0.34 * wind + 0.18 * strike);
+        }
+      }
+      if (leg && !foot) {
+        if (arch === 'crustacean_arachnid') {
+          if (b.lower) r.x += 0.18 * (wind + strike);
+          else r.z += s * (0.14 * wind + 0.10 * strike);
+        } else {
+          applyLegPitchSafe(b, d, front, front ? (-0.22 * wind + 0.18 * strike) : (0.18 * wind - 0.14 * strike), 0.24 * (wind + strike));
+        }
+      }
+      if (neck) {
+        r.x += (0.10 * wind - 0.12 * strike) * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.24 * strike * limMax, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      break;
+    }
+
+    case 'venom_spit': {
+      // Wind-up [0..0.34]: head & neck draw back high; Spit [0.34..0.58]: snapping forward + wide open jaw (+0.68..0.78)
+      const wind = u < 0.34 ? smooth(u / 0.34) : u < 0.44 ? 1 - smooth((u - 0.34) / 0.10) : 0;
+      const spit = bellWindow(u, 0.32, 0.62);
+      if (body) {
+        p.y += (0.04 * wind - 0.02 * spit) * H;
+        p.z += (-0.07 * wind + 0.14 * spit) * lungeL;
+        r.x += -0.14 * wind + 0.12 * spit;
+      }
+      if (torso) {
+        r.x += (-0.18 * wind + 0.16 * spit) * share;
+      }
+      if (neck) {
+        r.x += (-0.38 * wind + 0.28 * spit) * share;
+      }
+      if (jaw) {
+        const limMax = Math.max(0.74, joint.limits?.rx?.[1] ?? 0.74);
+        r.x = clampVal(0.74 * spit, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (leg && !foot) {
+        if (arch === 'crustacean_arachnid') {
+          if (b.lower) r.x += 0.16 * (wind + spit);
+          else r.z += s * 0.14 * wind;
+        } else {
+          applyLegPitchSafe(b, d, front, front ? (-0.20 * wind + 0.14 * spit) : (0.16 * wind), 0.22 * (wind + spit));
+        }
+      }
+      if (tail) {
+        r.y += (0.24 * wind - 0.18 * spit) * (0.55 + 0.15 * seg);
+      }
+      break;
+    }
+
+    case 'poison_spray': {
+      // Wide low braced stance + rhythmic sweeping torso/head spray arc (ry +-0.42 rad)
+      const activeEnv = (u < 0.24 ? smooth(u / 0.24) : 1) * (u > 0.74 ? 1 - smooth((u - 0.74) / 0.26) : 1);
+      const sprayWindow = bellWindow(u, 0.28, 0.74);
+      const sweep = 0.42 * sin(TAU * 1.5 * clampVal((u - 0.24) / 0.52, 0, 1)) * sprayWindow;
+      if (body) {
+        p.y -= Math.min(0.06, 0.055 * H) * activeEnv;
+        r.x += 0.10 * activeEnv;
+        r.y += sweep * 0.45;
+      }
+      if (torso) {
+        r.x += 0.08 * activeEnv * share;
+        r.y += sweep * 0.55 * share;
+      }
+      if (neck) {
+        r.x += -0.14 * activeEnv * share;
+        r.y += sweep * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.46 * sprayWindow, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (leg && !foot) {
+        if (arch === 'crustacean_arachnid') {
+          if (b.lower) r.x += 0.22 * activeEnv;
+          else r.z += s * 0.24 * activeEnv;
+        } else {
+          applyLegPitchSafe(b, d, front, front ? -0.14 * activeEnv : 0.14 * activeEnv, 0.30 * activeEnv);
+          if (!b.lower) r.z += s * 0.20 * activeEnv;
+        }
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.35 * activeEnv);
+        else r.z += s * 0.26 * activeEnv;
+      }
+      break;
+    }
+
+    case 'silk_shoot': {
+      // Wind-up [0..0.34]: prosoma dips low, rear abdomen lifts & aims, pedipalps flare wide
+      // Fire [0.34..0.58]: snappy abdominal recoil pulse
+      const aim = u < 0.34 ? smooth(u / 0.34) : u < 0.46 ? 1 - smooth((u - 0.34) / 0.12) : 0;
+      const fire = bellWindow(u, 0.34, 0.58);
+      if (body) {
+        p.y -= Math.min(0.05, 0.045 * H) * (aim + 0.5 * fire);
+        p.z += (0.04 * aim - 0.09 * fire) * lungeL;
+        r.x += 0.20 * aim - 0.14 * fire;
+      }
+      if (torso) {
+        r.x += (0.22 * aim - 0.12 * fire) * share;
+      }
+      if (tail) {
+        const gain = 0.7 + 0.16 * seg;
+        r.x += (-0.48 * aim + 0.38 * fire) * gain;
+        r.y += 0.14 * sin(2 * phi) * aim;
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.44 * (aim + fire));
+        else {
+          r.x += -0.26 * aim + 0.18 * fire;
+          r.z += s * (0.42 * aim + 0.24 * fire);
+        }
+      }
+      if (leg && !foot) {
+        if (arch === 'crustacean_arachnid') {
+          if (b.lower) r.x += 0.22 * (aim + fire);
+          else {
+            r.z += s * (0.18 * aim + 0.26 * fire);
+            r.y += s * (front ? 0.22 * aim : -0.16 * fire);
+          }
+        } else {
+          applyLegPitchSafe(b, d, front, front ? (-0.24 * aim + 0.16 * fire) : (0.22 * aim - 0.14 * fire), 0.28 * (aim + fire));
+        }
+      }
+      if (neck) {
+        r.x += (-0.16 * aim + 0.12 * fire) * share;
+      }
+      break;
+    }
+
+    case 'web_weave': {
+      // Low rear-leg crouch + smooth figure-8 abdomen/spinneret sweep (<= 2.0 Hz) + alternating foreleg/mid-leg taps
+      const figYaw = sin(phi); // 0.625 Hz at dur=1.60s
+      const figPitch = sin(2 * phi); // 1.25 Hz at dur=1.60s
+      const tapWave = sin(2 * phi + (s < 0 ? 0 : PI));
+      if (body) {
+        p.y -= Math.min(0.05, 0.045 * H);
+        p.x += 0.03 * L * figYaw;
+        p.z += 0.025 * L * cos(phi);
+        r.x += 0.14 + 0.08 * figPitch;
+        r.y += 0.20 * figYaw;
+        r.z += 0.07 * cos(phi);
+      }
+      if (torso) {
+        r.x += (0.12 + 0.06 * figPitch) * share;
+        r.y += 0.18 * figYaw * share;
+      }
+      if (tail) {
+        const gain = 0.72 + 0.14 * seg;
+        r.y += 0.36 * figYaw * gain;
+        r.x += (-0.18 + 0.24 * figPitch) * gain;
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.36 - 0.18 * (0.5 + 0.5 * tapWave));
+        else {
+          r.x += -0.28 + 0.24 * tapWave;
+          r.z += s * (0.24 + 0.14 * cos(phi));
+        }
+      }
+      if (leg && !foot) {
+        const isFrontPair = front || seg <= 1;
+        const tap = isFrontPair ? (0.5 + 0.5 * sin(2 * phi + (s < 0 ? 0 : PI) + seg * 0.7)) : 0;
+        if (arch === 'crustacean_arachnid') {
+          if (b.lower) r.x += 0.18 + 0.20 * tap;
+          else {
+            r.z += s * (0.16 + 0.22 * tap);
+            r.y += s * (isFrontPair ? 0.24 * sin(2 * phi + seg * 0.7) : -0.06 * figYaw);
+          }
+        } else {
+          applyLegPitchSafe(b, d, front, isFrontPair ? (-0.28 * tap) : 0.18, 0.26 + 0.18 * tap);
+        }
+      }
+      if (neck) {
+        r.x += 0.22 * share;
+        r.y += -0.18 * figYaw * share;
+      }
+      break;
+    }
+
+    case 'sniff_treasure': {
+      // 0..0.46: nose-to-ground sweeping sniff; 0.46..0.72: front-paw dig/point tap; 0.72..1.00: proud head lift + bark + fast tail wag
+      const sniffEnv = u < 0.46 ? smooth(Math.min(1, u / 0.10)) * (u > 0.38 ? 1 - smooth((u - 0.38) / 0.08) : 1) : 0;
+      const digEnv = bellWindow(u, 0.44, 0.74);
+      const barkEnv = u >= 0.70 ? smooth(Math.min(1, (u - 0.70) / 0.08)) * (u > 0.92 ? 1 - smooth((u - 0.92) / 0.08) : 1) : 0;
+      const sniffSweep = 0.32 * sin(TAU * 2.5 * clampVal(u / 0.46, 0, 1)) * sniffEnv;
+      const sniffBob = 0.06 * sin(TAU * 5.0 * clampVal(u / 0.46, 0, 1)) * sniffEnv;
+      const digCycle = sin(TAU * 3.0 * clampVal((u - 0.46) / 0.26, 0, 1));
+      const wagSpeed = barkEnv > 0.1 ? 5.0 : 3.0;
+      const wagWave = sin(TAU * wagSpeed * u);
+
+      if (body) {
+        p.y -= Math.min(0.06, (0.03 * sniffEnv + 0.05 * digEnv) * H);
+        p.y += 0.02 * H * barkEnv;
+        r.x += 0.14 * sniffEnv + 0.18 * digEnv - 0.12 * barkEnv;
+      }
+      if (torso) {
+        r.x += (0.16 * sniffEnv + 0.24 * digEnv - 0.14 * barkEnv) * share;
+      }
+      if (neck) {
+        const noseDown = (0.96 + sniffBob) * sniffEnv + 0.56 * digEnv - 0.44 * barkEnv;
+        r.x += noseDown * share;
+        r.y += (isHead ? sniffSweep : sniffSweep * 0.55) * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        const barkPulse = bellWindow(u, 0.74, 0.94);
+        r.x = clampVal(0.58 * barkPulse, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (ear) {
+        r.x += -0.22 * barkEnv + 0.14 * sniffEnv;
+        r.z += s * (0.16 * barkEnv);
+      }
+      if (leg && !foot) {
+        if (front && s < 0 && digEnv > 0.01) {
+          // Left front paw eager dig/point tap
+          applyLegPitchSafe(b, d, true, (-0.56 + 0.34 * digCycle) * digEnv, (0.42 + 0.22 * (0.5 - 0.5 * digCycle)) * digEnv);
+        } else if (front && s > 0 && digEnv > 0.01) {
+          applyLegPitchSafe(b, d, true, (-0.28 - 0.18 * digCycle) * digEnv, 0.26 * digEnv);
+        } else if (front) {
+          applyLegPitchSafe(b, d, true, -0.10 * sniffEnv - 0.12 * barkEnv, 0.14 * (sniffEnv + digEnv));
+        } else {
+          applyLegPitchSafe(b, d, false, 0.12 * digEnv, 0.18 * (sniffEnv + digEnv));
+        }
+      }
+      if (tail) {
+        r.x += (-0.26 * sniffEnv - 0.36 * digEnv - 0.44 * barkEnv) * (0.65 + 0.12 * seg);
+        r.y += (0.38 * sniffEnv + 0.46 * digEnv + 0.54 * barkEnv) * wagWave * (0.6 + 0.15 * seg);
+      }
+      break;
+    }
+
+    case 'circle_play': {
+      // Smooth joyful zoomies circling gallop (<= 2.0 Hz, zero cusps, inward banking rz ~ 0.14, ry ~ 0.24, open panting jaw ~ 0.20)
+      const stridePhi = TAU * 2.0 * u; // 2 cycles per 1.50s = 1.333 Hz (strictly smooth <= 2.0 Hz!)
+      const c2Bounce = 0.5 - 0.5 * cos(stridePhi);
+      const sWave = sin(stridePhi);
+      const cWave = cos(stridePhi);
+      if (body) {
+        p.y += 0.07 * H * c2Bounce - 0.025 * H;
+        p.z += 0.04 * L * sWave;
+        r.x += 0.12 + 0.08 * cWave;
+        r.y += 0.12 + 0.04 * sWave;
+        r.z += 0.06 + 0.02 * cWave;
+      }
+      if (torso) {
+        r.x += (0.10 - 0.06 * sWave) * share;
+        r.y += (0.24 + 0.04 * sWave) * share;
+        r.z += (0.14 + 0.03 * cWave) * share;
+      }
+      if (neck) {
+        r.x += (-0.16 + 0.05 * cWave) * share;
+        r.y += (0.20 + 0.05 * sWave) * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.20 + 0.04 * c2Bounce, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (ear) {
+        r.x += -0.14 + 0.16 * c2Bounce;
+        r.z += s * (0.14 * cWave);
+      }
+      if (leg && !foot) {
+        const legPhase = stridePhi + (front ? 0 : PI) + (s > 0 ? 0.36 : 0);
+        const legSwing = sin(legPhase);
+        const legFlex = 0.5 + 0.5 * sin(legPhase + 0.55);
+        applyLegPitchSafe(b, d, front, 0.56 * legSwing, 0.26 + 0.30 * legFlex);
+      }
+      if (tail) {
+        r.x += (-0.42 + 0.08 * cWave) * (0.65 + 0.12 * seg);
+        r.y += 0.44 * sin(stridePhi * 1.5 - seg * 0.45) * (0.65 + 0.14 * seg);
+      }
+      break;
+    }
+
+    case 'stalk_chase': {
+      // 0..0.42: ultra-low belly stalk + haunch wiggle; 0.42..0.76: playful pounce + batting forepaws; 0.76..1.00: nimble landing & alert look
+      const stalkEnv = u < 0.42 ? smooth(Math.min(1, u / 0.10)) * (u > 0.34 ? 1 - smooth((u - 0.34) / 0.08) : 1) : 0;
+      const pounceEnv = bellWindow(u, 0.40, 0.78);
+      const landEnv = u >= 0.74 ? smooth(Math.min(1, (u - 0.74) / 0.08)) * (u > 0.94 ? 1 - smooth((u - 0.94) / 0.06) : 1) : 0;
+      const wiggle = sin(TAU * 3.0 * clampVal(u / 0.42, 0, 1)) * stalkEnv;
+      const batCycle = sin(TAU * 2.5 * clampVal((u - 0.42) / 0.34, 0, 1));
+      const lookYaw = 0.36 * sin(TAU * 1.5 * clampVal((u - 0.76) / 0.24, 0, 1)) * landEnv;
+
+      if (body) {
+        p.y += (-0.085 * stalkEnv + 0.16 * pounceEnv - 0.02 * landEnv) * H;
+        p.z += (-0.04 * stalkEnv + 0.24 * pounceEnv + 0.06 * landEnv) * lungeL;
+        r.x += 0.14 * stalkEnv - 0.18 * pounceEnv + 0.04 * landEnv;
+        r.y += 0.14 * wiggle;
+        r.z += 0.08 * wiggle;
+      }
+      if (torso) {
+        r.x += (0.12 * stalkEnv - 0.14 * pounceEnv) * share;
+        r.y += (-0.10 * wiggle + 0.12 * batCycle * pounceEnv) * share;
+      }
+      if (neck) {
+        r.x += (-0.18 * stalkEnv + 0.12 * pounceEnv - 0.08 * landEnv) * share;
+        r.y += (isHead ? lookYaw : lookYaw * 0.5) * share;
+      }
+      if (ear) {
+        r.x += 0.18 * stalkEnv - 0.20 * landEnv;
+        r.z += s * (-0.12 * stalkEnv + 0.14 * landEnv);
+      }
+      if (leg && !foot) {
+        if (front) {
+          const batOffset = (s < 0 ? 1 : -1) * 0.26 * batCycle * pounceEnv;
+          applyLegPitchSafe(b, d, true, -0.34 * stalkEnv + (-0.78 + batOffset) * pounceEnv - 0.14 * landEnv, 0.52 * stalkEnv + 0.28 * pounceEnv + 0.22 * landEnv);
+        } else {
+          applyLegPitchSafe(b, d, false, 0.44 * stalkEnv + 0.56 * pounceEnv + 0.12 * landEnv, 0.62 * stalkEnv + 0.32 * pounceEnv + 0.24 * landEnv);
+        }
+      }
+      if (tail) {
+        const gain = 0.65 + 0.16 * seg;
+        r.x += (0.10 * stalkEnv - 0.28 * pounceEnv - 0.16 * landEnv) * gain;
+        r.y += (0.32 * wiggle + 0.30 * batCycle * pounceEnv) * gain;
+      }
+      break;
+    }
+
+    case 'groom_stretch': {
+      // 0..0.52: classic feline/canine morning stretch (chest drops +0.34, pelvis arches -0.32, forepaws far forward, tail curls up)
+      // 0.52..1.00: smooth sit-back settle + seated head-dip paw-lick groom
+      const stretchEnv = bellWindow(u, 0.02, 0.54);
+      const groomEnv = bellWindow(u, 0.50, 0.98);
+      const lickNod = 0.14 * sin(TAU * 3.0 * clampVal((u - 0.52) / 0.44, 0, 1)) * groomEnv;
+
+      if (body) {
+        p.y -= Math.min(0.08, (0.04 * stretchEnv + 0.06 * groomEnv) * H);
+        p.z += (-0.06 * stretchEnv - 0.04 * groomEnv) * lungeL;
+        r.x += -0.32 * stretchEnv + 0.18 * groomEnv;
+      }
+      if (torso) {
+        r.x += (0.34 * stretchEnv + 0.10 * groomEnv) * share;
+      }
+      if (neck) {
+        r.x += (-0.22 * stretchEnv + (0.42 + lickNod) * groomEnv) * share;
+        r.y += -0.18 * groomEnv * share;
+      }
+      if (leg && !foot) {
+        if (front) {
+          if (s < 0 && groomEnv > 0.05) {
+            // Raised forepaw toward muzzle for paw-lick groom
+            applyLegPitchSafe(b, d, true, -0.78 * stretchEnv - 0.68 * groomEnv, 0.12 * stretchEnv + 0.56 * groomEnv);
+          } else {
+            applyLegPitchSafe(b, d, true, -0.78 * stretchEnv - 0.16 * groomEnv, 0.12 * stretchEnv + 0.22 * groomEnv);
+          }
+        } else {
+          applyLegPitchSafe(b, d, false, 0.28 * stretchEnv - 0.54 * groomEnv, 0.18 * stretchEnv + 0.64 * groomEnv);
+        }
+      }
+      if (tail) {
+        const gain = 0.68 + 0.14 * seg;
+        r.x += (-0.46 * stretchEnv + 0.12 * groomEnv) * gain;
+        r.y += 0.20 * sin(phi) * groomEnv * gain;
+      }
+      break;
+    }
+
+    case 'flock_dart': {
+      // Sleek coordinated banking turn + crisp speed-burst dart (strictly smooth <= 2.0 Hz)
+      const dartPhi = TAU * 2.0 * u; // 2 cycles per 1.20s = 1.667 Hz (<= 2.0 Hz!)
+      const bankWave = sin(phi); // 0.833 Hz smooth banking turn
+      const burstWave = sin(dartPhi);
+      const isAquatic = arch === 'aquatic' || d?.subClade === 'aquatic' || d?.clade === 'aquatic';
+      if (isAquatic) {
+        if (body) {
+          p.z += 0.06 * L * burstWave;
+          p.y += 0.025 * H * cos(phi);
+          r.y += 0.12 * burstWave;
+          r.z += 0.10 * bankWave;
+        }
+        if (torso) {
+          r.y += -0.14 * burstWave * share;
+          r.z += 0.07 * bankWave * share;
+        }
+        if (role === 'spine' || tail) {
+          const lag = seg * 0.52;
+          r.y += (role === 'spine' ? 0.36 : 0.52) * sin(dartPhi - lag);
+          r.z += 0.06 * bankWave;
+        }
+        if (fin) {
+          r.z += s * (0.20 * bankWave + 0.14 * burstWave);
+        }
+        if (neck) {
+          r.y += -0.08 * burstWave * share;
+        }
+      } else {
+        // Avian tuck-and-snap double wingbeat acceleration + smooth banking roll <= 0.22 rad
+        const c2Lift = 0.5 - 0.5 * cos(dartPhi);
+        if (body) {
+          p.y += (0.08 + 0.06 * c2Lift) * H;
+          p.z += 0.07 * L * burstWave;
+          r.x += 0.14 - 0.06 * cos(dartPhi);
+          r.z += 0.12 * bankWave;
+        }
+        if (torso) {
+          r.x += 0.08 * share;
+          r.z += 0.08 * bankWave * share;
+        }
+        if (wing) {
+          const jFold = b.fold ?? 0;
+          const flap = sin(dartPhi - jFold * 0.45);
+          r.z += s * (0.34 + 0.62 * flap * (1 - 0.15 * jFold));
+          r.y += s * 0.14;
+        }
+        if (leg && !foot) {
+          applyLegPitchSafe(b, d, front, 0.38, 0.58);
+        }
+        if (tail) {
+          r.x += -0.12 + 0.08 * cos(dartPhi);
+          r.z += 0.14 * bankWave;
+        }
+        if (neck) {
+          r.x += -0.10 * share;
+          r.y += 0.10 * bankWave * share;
+        }
+      }
+      break;
+    }
+
+    case 'perch_peck': {
+      // 0..0.18: perched hop-settle; 0.18..0.60: crisp double beak peck (+0.62 rad, jaw +0.26); 0.60..1.00: alert head-cock look (ry +-0.42, rz +-0.16)
+      const hopEnv = bellWindow(u, 0.00, 0.18);
+      const peck1 = bellWindow(u, 0.18, 0.38);
+      const peck2 = bellWindow(u, 0.40, 0.60);
+      const peckTotal = Math.min(1, peck1 + peck2);
+      const lookEnv = bellWindow(u, 0.60, 0.98);
+      const lookDir = sin(TAU * clampVal((u - 0.60) / 0.38, 0, 1));
+
+      if (body) {
+        p.y += (0.05 * hopEnv - 0.025 * peckTotal) * H;
+        r.x += -0.06 * hopEnv + 0.22 * peckTotal - 0.06 * lookEnv;
+      }
+      if (torso) {
+        r.x += (0.20 * peckTotal - 0.08 * lookEnv) * share;
+      }
+      if (neck) {
+        r.x += (0.62 * peckTotal - 0.12 * lookEnv) * share;
+        r.y += (isHead ? 0.42 : 0.24) * lookDir * lookEnv * share;
+        r.z += (isHead ? 0.16 : 0.06) * lookDir * lookEnv * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        r.x = clampVal(0.26 * peckTotal, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (wing) {
+        r.z += s * (0.22 * hopEnv + 0.06 * peckTotal);
+      }
+      if (tail) {
+        r.x += (-0.28 * peckTotal + 0.14 * hopEnv) * (0.7 + 0.12 * seg);
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, false, -0.18 * hopEnv + 0.10 * peckTotal, 0.24 * hopEnv + 0.18 * peckTotal);
+      }
+      break;
+    }
+
+    case 'breath_channel': {
+      // 0..0.34: deep inhale windup (neck rears high, wings flare, chest lifts)
+      // 0.34..0.82: sustained open-jaw (+0.72) sweeping cone (head.ry +-0.28) + rhythmic chest heave
+      const inhale = u < 0.34 ? smooth(u / 0.34) : u < 0.44 ? 1 - smooth((u - 0.34) / 0.10) : 0;
+      const channel = (u >= 0.32 && u <= 0.86)
+        ? smooth(Math.min(1, (u - 0.32) / 0.08)) * (u > 0.76 ? 1 - smooth((u - 0.76) / 0.10) : 1)
+        : 0;
+      const sweep = 0.28 * sin(TAU * 1.5 * clampVal((u - 0.34) / 0.48, 0, 1)) * channel;
+      const heave = 0.06 * sin(TAU * 3.0 * u) * channel;
+
+      if (body) {
+        p.y += (0.05 * inhale - 0.02 * channel) * H;
+        p.z += (-0.06 * inhale + 0.10 * channel) * lungeL;
+        r.x += -0.16 * inhale + 0.08 * channel + 0.04 * heave;
+      }
+      if (torso) {
+        r.x += (-0.22 * inhale + 0.10 * channel + heave) * share;
+        r.y += sweep * 0.40 * share;
+      }
+      if (neck) {
+        r.x += (-0.44 * inhale + 0.12 * channel) * share;
+        r.y += (isHead ? sweep : sweep * 0.65) * share;
+      }
+      if (jaw) {
+        const limMax = Math.max(0.74, joint.limits?.rx?.[1] ?? 0.74);
+        r.x = clampVal(0.72 * channel, joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (wing) {
+        const jFold = b.fold ?? 0;
+        r.z += s * (0.72 * inhale + (0.54 + 0.12 * sin(TAU * 2 * u)) * channel) * (1 - 0.18 * jFold);
+        r.y += s * 0.22 * (inhale + channel);
+      }
+      if (tail) {
+        r.y += -sweep * 0.55 * (0.65 + 0.14 * seg);
+        r.x += -0.12 * channel;
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, front ? (-0.20 * inhale + 0.12 * channel) : (0.16 * inhale + 0.10 * channel), 0.24 * (inhale + channel));
+      }
+      break;
+    }
+
+    case 'pack_howl': {
+      // Alpha chest lift + planted forepaws + snout raised high skyward (rx = -0.68) + sustained open jaw (+0.56) + resonant chest heave
+      const rise = u < 0.22 ? smooth(u / 0.22) : u > 0.80 ? 1 - smooth((u - 0.80) / 0.20) : 1;
+      const heave = 0.045 * sin(TAU * 3.0 * u) * rise;
+      if (body) {
+        p.y += 0.025 * H * rise;
+        r.x += (-0.12 + 0.5 * heave) * rise;
+        r.z += 0.08 * sin(phi) * rise;
+      }
+      if (torso) {
+        r.x += (-0.24 + heave) * rise * share;
+        r.y += 0.14 * cos(phi) * rise * share;
+        r.z += 0.18 * sin(phi) * rise * share;
+      }
+      if (neck) {
+        // Skyward snout lift (-0.68 rad total across neck+head) with alpha pack chorus sweep
+        r.x += (-0.68 - 0.04 * sin(TAU * 2.0 * u)) * rise * share;
+        r.y += 0.36 * cos(phi) * rise * share;
+      }
+      if (jaw) {
+        const limMax = joint.limits?.rx?.[1] ?? 0.72;
+        const howlEnv = bellWindow(u, 0.16, 0.86);
+        r.x = clampVal(0.56 * howlEnv * (0.94 + 0.06 * sin(TAU * 3.0 * u)), joint.limits?.rx?.[0] ?? 0, limMax);
+      }
+      if (ear) {
+        r.x += 0.24 * rise;
+        r.z += s * 0.14 * rise;
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, front ? -0.10 * rise : 0.12 * rise, 0.10 * rise);
+      }
+      if (tail) {
+        r.x += 0.46 * rise * (0.65 + 0.12 * seg);
+        r.y += 0.44 * sin(phi) * rise * (0.6 + 0.12 * seg);
+      }
+      break;
+    }
+
+    case 'spore_burst': {
+      // 0..0.36: deep crouch compression; 0.36..0.68: upward shudder/puff releasing radial spore cloud; 0.68..1.00: settle
+      const crouch = u < 0.36 ? smooth(u / 0.36) : u < 0.44 ? 1 - smooth((u - 0.36) / 0.08) : 0;
+      const burst = bellWindow(u, 0.36, 0.70);
+      const shudder = 0.08 * sin(TAU * 4.5 * clampVal((u - 0.36) / 0.34, 0, 1)) * burst;
+      if (body) {
+        p.y += (-0.07 * crouch + 0.06 * burst) * H;
+        r.x += 0.18 * crouch - 0.18 * burst;
+        r.z += shudder * 0.5;
+      }
+      if (torso) {
+        r.x += (0.20 * crouch - 0.22 * burst) * share;
+        r.y += shudder * share;
+        r.z += shudder * 0.6 * share;
+      }
+      if (neck) {
+        r.x += (0.18 * crouch - 0.26 * burst) * share;
+        r.y += -shudder * share;
+      }
+      if (arm) {
+        if (b.lower) r.x = Math.min(r.x, -0.52 * crouch - 0.24 * burst);
+        else {
+          r.x += 0.24 * crouch - 0.48 * burst;
+          r.z += s * (-0.18 * crouch + 0.44 * burst);
+        }
+      }
+      if (leg && !foot) {
+        applyLegPitchSafe(b, d, front, front ? (-0.20 * crouch + 0.12 * burst) : (0.26 * crouch - 0.12 * burst), 0.46 * crouch + 0.16 * burst);
+        if (!b.lower) r.z += s * (0.14 * crouch + 0.10 * burst);
+      }
+      break;
+    }
+
+    default:
+      return false;
+  }
+
+  // Ground safety clamp on body main bone
+  if (body && p.y - pivotY < -0.14 * H) {
+    p.y = pivotY - 0.14 * H;
+  }
+  // Enforce zero non-slime torso/pelvis scale distortion unconditionally
+  if ((body || torso) && joint.scale) {
+    setJointScale(joint, 1, 1, 1);
+  }
+  return true;
+}
+
 function applyAttackStyle(style, b, d, load, f, dims, elapsed = 0, cycleDur = null) {
   const { joint, role, side: s, segment: seg } = b;
   const r = joint.rotation, p = joint.position;
@@ -3891,6 +4994,7 @@ export class ActionPose {
     const isTongueClip=isTongueLashClip(key);
     const isFleeClip=isFleeActionClip(key);
     const isVocalClip=isAmphibianVocalClip(key);
+    const isSkillClip=isSpeciesSkillClip(key);
     const hit=key==='attack'||key.startsWith('attack_')||isBearClip||isTongueClip;
     const t=elapsed-dna.windup;
     const strike=hit?smooth(t/dna.strike):0;
@@ -3902,15 +5006,16 @@ export class ActionPose {
     this.air=key==='takeoff'?rise:key==='land'?1-rise:
       key==='fly_flap'||key==='fly_glide'||key==='fly'?1:key==='attack_wing_gust'?this.load+this.force:0;
     this.isSpeciesClip = isExtendedCreatureClip(key);
+    this.isSpeciesSkillClip = isSkillClip;
     this.isFleeClip = isFleeClip;
     this.isVocalClip = isVocalClip;
     this.isTongueClip = isTongueClip;
     this.isBearClip = isBearClip;
-    this.isRevampClip = isFleeClip || isVocalClip || isTongueClip || isBearClip;
+    this.isRevampClip = isFleeClip || isVocalClip || isTongueClip || isBearClip || isSkillClip;
     this.extended=hit||extended.has(key)||this.isSpeciesClip||this.isRevampClip;
     this.gape=jawAngle(key,elapsed,1,0,dna);
     // S6: attack_charge uses 'run' base so running legs swing >= 35 deg instead of freezing in 'idle'.
-    return (this.isSpeciesClip||this.isFleeClip||this.isVocalClip||this.isTongueClip||this.isBearClip)
+    return (this.isSpeciesClip||this.isSpeciesSkillClip||this.isFleeClip||this.isVocalClip||this.isTongueClip||this.isBearClip)
       ?'idle':this.chargeTravel?'run':this.travel?'walk':this.extended?'idle':key;
   }
 
@@ -3931,6 +5036,12 @@ export class ActionPose {
         const limMin = joint.limits?.rx?.[0] ?? 0;
         r.x = clampVal(0.018 + (limMax - 0.018) * this.gape, limMin, limMax);
       }
+      return;
+    }
+
+    // Track #8 Wave 2: 14 species-authentic special skills & living-ecology behaviors
+    if (this.isSpeciesSkillClip) {
+      applySpeciesSkillPose(k, b, d, t, resolvedDims);
       return;
     }
 
@@ -4421,6 +5532,31 @@ export function resolveActionPose(clip, options = {}) {
       fallback: spec.fallback,
       usedFallback: useFallback,
       isSpeciesClip: false,
+      isRevampClip: !useFallback,
+      duration: spec.duration,
+      loop: spec.loop,
+      label: spec.label,
+      spec,
+    });
+  }
+
+  if (Object.hasOwn(SPECIES_SKILL_CLIPS, normalized)) {
+    const spec = SPECIES_SKILL_CLIPS[normalized];
+    const compatible = spec.archetypes.includes(canonArch);
+    const useFallback = options.strictArchetype === true && !compatible;
+    const resolvedClip = useFallback ? spec.fallback : normalized;
+    return Object.freeze({
+      ok: true,
+      key: normalized,
+      resolvedClip,
+      category: spec.category,
+      group: spec.group,
+      archetype: canonArch,
+      compatible,
+      fallback: spec.fallback,
+      usedFallback: useFallback,
+      isSpeciesClip: false,
+      isSpeciesSkillClip: !useFallback,
       isRevampClip: !useFallback,
       duration: spec.duration,
       loop: spec.loop,
