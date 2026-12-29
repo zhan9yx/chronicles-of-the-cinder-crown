@@ -15,6 +15,7 @@ const SkylineScript = preload("res://scripts/seed_relief_skyline.gd")
 const MasterplanLoader = preload("res://scripts/v5_capital_masterplan_loader.gd")
 const MasterplanHydratorScript = preload("res://scripts/v5_capital_masterplan_hydrator.gd")
 const PlazaRuntime = preload("res://scripts/v5_plaza_runtime.gd")
+const FlagshipHalls = preload("res://scripts/seed_grand_flagship_halls.gd")
 
 const WORLD_SEED: int = 20261225
 const MAX_HORIZON_TRIS: int = 120000
@@ -320,14 +321,14 @@ func _verify_all_ten_flagship_hall_facades() -> void:
 		else:
 			var holder := Node3D.new()
 			root.add_child(holder)
-			var fh_only: Dictionary = SeedGrandFlagshipHalls.hydrate_capital_flagship_halls(mp, holder, null, null, {"with_collision": false, "with_lighting": true})
+			var fh_only: Dictionary = FlagshipHalls.hydrate_capital_flagship_halls(mp, holder, null, null, {"with_collision": false, "with_lighting": true})
 			_check(int(fh_only.get("hall_count", 0)) == 2, "%s built 2 flagship hall shells" % cid)
 			for hm_v: Variant in (fh_only.get("halls", []) as Array):
 				var hm: Dictionary = hm_v as Dictionary
 				var hid: String = str(hm.get("id", ""))
 				total_halls += 1
 				_check(int(hm.get("triangles", 0)) >= 18000, "%s %s richly articulated exterior mesh >= 18k tris (got %d)" % [cid, hid, int(hm.get("triangles", 0))])
-			SeedGrandFlagshipHalls.teardown_flagship_halls(holder)
+			FlagshipHalls.teardown_flagship_halls(holder)
 			root.remove_child(holder)
 			holder.free()
 			await process_frame

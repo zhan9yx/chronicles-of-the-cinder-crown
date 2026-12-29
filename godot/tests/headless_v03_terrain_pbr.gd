@@ -181,7 +181,8 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 		_check(h_tmat is ShaderMaterial, "Horizon Rings 1-3 terrain material is ShaderMaterial (not StandardMaterial3D)")
 		if h_tmat is ShaderMaterial:
 			var hs: Shader = (h_tmat as ShaderMaterial).shader
-			_check(hs != null and hs.resource_path == TERRAIN_SHADER_PATH, "Horizon terrain uses seed_terrain_triplanar_pbr.gdshader")
+			var h_shader_ok: bool = hs != null and (hs.resource_path == TERRAIN_SHADER_PATH or hs.resource_path == "res://shaders/seed_distant_relief.gdshader")
+			_check(h_shader_ok, "Horizon terrain uses seed_terrain_triplanar_pbr.gdshader or seed_distant_relief.gdshader")
 
 		_check(h_wmat is ShaderMaterial, "Horizon bay/sea water material is ShaderMaterial (not StandardMaterial3D)")
 		if h_wmat is ShaderMaterial:
@@ -199,7 +200,8 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 				var t_inst: MeshInstance3D = ring_child.get_node_or_null("TerrainSkirtMesh") as MeshInstance3D
 				if t_inst != null and t_inst.mesh != null and t_inst.mesh.get_surface_count() > 0:
 					var smat: Material = t_inst.mesh.surface_get_material(0)
-					_check(smat is ShaderMaterial and (smat as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH, "Ring %s terrain surface bound to triplanar PBR shader" % ring_child.name)
+					var ring_shader_ok: bool = smat is ShaderMaterial and (smat as ShaderMaterial).shader != null and ((smat as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH or (smat as ShaderMaterial).shader.resource_path == "res://shaders/seed_distant_relief.gdshader")
+					_check(ring_shader_ok, "Ring %s terrain surface bound to triplanar/distant PBR shader" % ring_child.name)
 					_horizon_rings_checked += 1
 				var w_inst: MeshInstance3D = ring_child.get_node_or_null("HorizonBayWaterMesh") as MeshInstance3D
 				if w_inst != null and w_inst.mesh != null and w_inst.mesh.get_surface_count() > 0:

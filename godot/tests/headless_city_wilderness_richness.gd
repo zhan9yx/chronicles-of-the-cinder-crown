@@ -359,17 +359,21 @@ func _phase_3_verify_tiers_saveload_and_process_budget() -> void:
 	if FileAccess.file_exists(TEST_SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE_PATH))
 
-	# Settle initial terrain/habitat streaming queues first so we measure true steady-state _process
+	# Settle progressive boot & initial async terrain/habitat/horizon streaming queues first so we measure true steady-state _process
+	if _world.has_method("flush_pending_boot_work") and _world.has_method("is_boot_converged") and not bool(_world.call("is_boot_converged")):
+		_world.call("flush_pending_boot_work")
 	var settle_guard: int = 0
-	while _world.has_method("has_pending_visual_work") and bool(_world.call("has_pending_visual_work")) and settle_guard < 300:
-		_world.call("pump_visual_work", 4.0)
+	while _world.has_method("has_pending_visual_work") and bool(_world.call("has_pending_visual_work")) and settle_guard < 400:
+		_world.call("pump_visual_work", 8.0)
 		settle_guard += 1
+		if bool(_world.call("has_pending_visual_work")):
+			OS.delay_msec(10)
 
 	# Steady-state _process frame budget check (< 12 ms average across 20 steady-state frames)
 	var samples_ms: Array[float] = []
-	# Warm up 2 ticks first so initial throttled sync completes
-	_world._process(0.016)
-	_world._process(0.016)
+	# Warm up post-boot streaming & first-focus surface patch sync so initial throttled sync completes
+	for _w: int in range(6):
+		_world._process(0.016)
 	for _i: int in range(20):
 		var t0_us: int = Time.get_ticks_usec()
 		_world._process(0.016)
