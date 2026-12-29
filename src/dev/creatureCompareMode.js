@@ -1,15 +1,18 @@
 /**
  * @file src/dev/creatureCompareMode.js
- * Side-by-side 3D comparison review controller for the 57 Bucket-1
- * legacy-vs-Cloud-Repo creature pairs inside `asset-viewer.html`.
+ * Side-by-side 3D comparison review controller for creature buckets inside
+ * `asset-viewer.html`:
+ * - Bucket-1: 57 legacy-vs-Cloud-Repo creature pairs
+ * - CR-01..04: 60 main-vs-from-scratch Cloud-Repo rebuilt creature pairs
+ *   staged cleanly under `src/dev/cr0104_shadow/` (19/19 bare-back mounts).
  *
- * - Renders Left Pedestal (Legacy) and Right Pedestal (Cloud Repo) at 1:1 scale
- *   with adaptive non-colliding spacing, 0.25m floor grid, and identical camera.
+ * - Renders Left Pedestal and Right Pedestal at 1:1 scale with adaptive
+ *   non-colliding spacing, 0.25m floor grid, and identical camera.
  * - Drives BOTH rigs in frame-locked sync using the real Showcase motion stack
  *   (MotionStageV2, ExtendedCreatureCueDriver, ShowcaseAnatomicalStabilizer,
  *   ShowcaseSoftIkRig, CreaturePoseCrossfader, LivingEyeController).
  * - Persists 3-way verdicts (`keep_legacy` / `keep_cloud` / `keep_both`) and
- *   optional notes in localStorage and exports structured JSON.
+ *   optional notes per bucket in localStorage and exports structured JSON.
  */
 
 import * as THREE from 'three';
@@ -17,6 +20,11 @@ import {
   BUCKET1_HOST_PACK_IDS,
   getBucket1ComparisonPairs,
 } from '../content/packs/fauna/bucket1CloudRepoDelegate.js';
+import {
+  CR0104_HOST_PACK_IDS,
+  CR0104_SOURCE_COMMIT,
+  buildCr0104ComparisonPairs,
+} from './cr0104_shadow/cr0104ShadowCatalog.js';
 import { previewClips, previewTiming } from './MotionPreview.js';
 import {
   CreaturePoseCrossfader,
@@ -35,6 +43,66 @@ import { isEditableKeyTarget } from './showcase/ShowcaseUxPolish.js';
 
 export const COMPARE_STORAGE_KEY = 'cinder_crown_bucket1_compare_v1';
 export const COMPARE_EXPORT_SCHEMA = 'bucket1_creature_verdicts_v1';
+export const CR0104_COMPARE_STORAGE_KEY = 'cinder_crown_cr0104_compare_v1';
+export const CR0104_COMPARE_EXPORT_SCHEMA = 'cr0104_creature_verdicts_v1';
+export const DEFAULT_COMPARE_BUCKET_ID = 'bucket1';
+
+export const COMPARE_BUCKETS = Object.freeze([
+  Object.freeze({
+    id: 'bucket1',
+    label: 'Bucket-1 (57)',
+    shortLabel: 'Bucket-1',
+    expectedCount: 57,
+    storageKey: COMPARE_STORAGE_KEY,
+    exportSchema: COMPARE_EXPORT_SCHEMA,
+    exportPrefix: 'bucket1-creature-verdicts',
+    leftTag: '老版',
+    rightTag: '新版 Cloud',
+    loadingStatus: '正在加载 57 组生物双版对比素材...',
+  }),
+  Object.freeze({
+    id: 'cr0104',
+    label: 'CR-01~04 重制 (60)',
+    shortLabel: 'CR-01~04',
+    expectedCount: 60,
+    storageKey: CR0104_COMPARE_STORAGE_KEY,
+    exportSchema: CR0104_COMPARE_EXPORT_SCHEMA,
+    exportPrefix: 'cr0104-creature-verdicts',
+    leftTag: '现网 Main',
+    rightTag: '新版 CR-01~04',
+    loadingStatus: '正在加载 60 组 CR-01~04 重制生物对比素材...',
+  }),
+]);
+
+export const COMPARE_BUCKET_IDS = Object.freeze(COMPARE_BUCKETS.map((b) => b.id));
+const COMPARE_BUCKET_BY_ID = new Map(COMPARE_BUCKETS.map((b) => [b.id, b]));
+
+export function getCompareBucketSpec(bucketId = DEFAULT_COMPARE_BUCKET_ID) {
+  return COMPARE_BUCKET_BY_ID.get(bucketId) || COMPARE_BUCKETS[0];
+}
+
+export function parseCompareBucketFromSearch(search = '') {
+  const qs = new URLSearchParams(String(search || ''));
+  const rawBucket = String(qs.get('bucket') || qs.get('compareBucket') || '').trim().toLowerCase();
+  const rawCompare60 = String(qs.get('compare60') || qs.get('cr0104') || '').trim().toLowerCase();
+  const rawPreset = String(qs.get('preset') || '').trim().toLowerCase();
+  const rawCompare = String(qs.get('compare') || '').trim().toLowerCase();
+  if (
+    rawBucket === 'cr0104' ||
+    rawCompare60 === '1' ||
+    rawCompare60 === 'true' ||
+    rawPreset === 'compare60' ||
+    rawPreset === 'cr0104' ||
+    rawCompare === 'cr0104' ||
+    rawCompare === '60'
+  ) {
+    return { autoEnter: true, bucketId: 'cr0104' };
+  }
+  if (rawBucket === 'bucket1') {
+    return { autoEnter: false, bucketId: 'bucket1' };
+  }
+  return { autoEnter: false, bucketId: DEFAULT_COMPARE_BUCKET_ID };
+}
 
 export const VERDICT_OPTIONS = Object.freeze([
   Object.freeze({ id: 'keep_legacy', label: '保留老版', shortLabel: '老版', shortcut: '1' }),
@@ -108,11 +176,15 @@ export function normalizeVerdictDecision(value) {
   return VALID_VERDICT_SET.has(trimmed) ? trimmed : null;
 }
 
-export function loadVerdictsFromStorage(storage = typeof window !== 'undefined' ? window.localStorage : null) {
+export function loadVerdictsFromStorage(
+  storage = typeof window !== 'undefined' ? window.localStorage : null,
+  bucketId = DEFAULT_COMPARE_BUCKET_ID
+) {
   const out = {};
   if (!storage || typeof storage.getItem !== 'function') return out;
+  const spec = getCompareBucketSpec(bucketId);
   try {
-    const raw = storage.getItem(COMPARE_STORAGE_KEY);
+    const raw = storage.getItem(spec.storageKey);
     if (!raw) return out;
     const parsed = JSON.parse(raw);
     const source = parsed && typeof parsed === 'object' && parsed.verdicts && typeof parsed.verdicts === 'object'
@@ -138,8 +210,13 @@ export function loadVerdictsFromStorage(storage = typeof window !== 'undefined' 
   return out;
 }
 
-export function saveVerdictsToStorage(verdictsMap, storage = typeof window !== 'undefined' ? window.localStorage : null) {
+export function saveVerdictsToStorage(
+  verdictsMap,
+  storage = typeof window !== 'undefined' ? window.localStorage : null,
+  bucketId = DEFAULT_COMPARE_BUCKET_ID
+) {
   if (!storage || typeof storage.setItem !== 'function') return false;
+  const spec = getCompareBucketSpec(bucketId);
   try {
     const clean = {};
     for (const [legacyId, rec] of Object.entries(verdictsMap || {})) {
@@ -150,7 +227,7 @@ export function saveVerdictsToStorage(verdictsMap, storage = typeof window !== '
         clean[legacyId] = { decision, note };
       }
     }
-    storage.setItem(COMPARE_STORAGE_KEY, JSON.stringify({ schema: COMPARE_EXPORT_SCHEMA, verdicts: clean }));
+    storage.setItem(spec.storageKey, JSON.stringify({ schema: spec.exportSchema, verdicts: clean }));
     return true;
   } catch (_err) {
     return false;
@@ -185,35 +262,53 @@ export function summarizeVerdicts(pairs, verdictsMap = {}) {
 export function buildVerdictExportPayload(
   pairs,
   verdictsMap = {},
-  { generatedAt = new Date().toISOString() } = {}
+  { generatedAt = new Date().toISOString(), bucketId = DEFAULT_COMPARE_BUCKET_ID } = {}
 ) {
+  const spec = getCompareBucketSpec(bucketId);
   const list = Array.isArray(pairs) ? pairs : [];
   const { totalPairs, decidedCount, summary } = summarizeVerdicts(list, verdictsMap);
+  const isCr0104 = spec.id === 'cr0104';
   const verdicts = list.map((pair) => {
     const rec = verdictsMap?.[pair.legacyId];
-    return {
+    const base = {
       legacyId: pair.legacyId,
       cloudId: pair.cloudId,
       decision: normalizeVerdictDecision(rec?.decision),
       note: typeof rec?.note === 'string' ? rec.note.trim() : '',
     };
+    if (isCr0104) {
+      return {
+        ...base,
+        wave: pair.wave || null,
+        sourceFile: pair.sourceFile || null,
+        shadowFile: pair.shadowFile || null,
+        isMount: Boolean(pair.isMount),
+      };
+    }
+    return base;
   });
-  return {
-    schema: COMPARE_EXPORT_SCHEMA,
+  const payload = {
+    schema: spec.exportSchema,
     generatedAt,
     totalPairs,
     decidedCount,
     summary,
     verdicts,
   };
+  if (isCr0104) {
+    payload.bucket = spec.id;
+    payload.sourceCommit = CR0104_SOURCE_COMMIT;
+  }
+  return payload;
 }
 
-export function formatVerdictExportFilename(date = new Date()) {
+export function formatVerdictExportFilename(date = new Date(), bucketId = DEFAULT_COMPARE_BUCKET_ID) {
+  const spec = getCompareBucketSpec(bucketId);
   const d = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
   const y = String(d.getFullYear());
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
-  return `bucket1-creature-verdicts-${y}${m}${day}.json`;
+  return `${spec.exportPrefix}-${y}${m}${day}.json`;
 }
 
 export function filterComparisonPairs(pairs, verdictsMap = {}, filterId = 'all') {
@@ -316,9 +411,15 @@ export class CreatureCompareMode {
     this._loadingPacks = false;
     this._renderToken = 0;
 
+    const urlBucketHint =
+      typeof window !== 'undefined' ? parseCompareBucketFromSearch(window.location?.search) : { autoEnter: false, bucketId: DEFAULT_COMPARE_BUCKET_ID };
+    this.activeBucketId = urlBucketHint.bucketId;
+    this._bucketPairsCache = new Map();
+    this._lastLegacyIdByBucket = new Map();
+
     this.pairs = [];
     this.filteredPairs = [];
-    this.verdicts = loadVerdictsFromStorage();
+    this.verdicts = loadVerdictsFromStorage(undefined, this.activeBucketId);
     this.activeFilter = 'all';
     this.currentLegacyId = null;
 
@@ -343,6 +444,46 @@ export class CreatureCompareMode {
     this._cleanups = [];
 
     this._bindDom();
+
+    if (urlBucketHint.autoEnter && typeof window !== 'undefined') {
+      queueMicrotask(() => {
+        if (!this.active) {
+          void this.enter({ bucketId: urlBucketHint.bucketId });
+        }
+      });
+    }
+  }
+
+  _ensureBucketSwitcherUi() {
+    if (typeof document === 'undefined') return null;
+    let group = document.getElementById('compare-bucket-group');
+    if (group) return group;
+    const sidebar = document.getElementById('compare-sidebar');
+    const filterGroup = document.getElementById('compare-filter-group');
+    if (!sidebar || !filterGroup) return null;
+
+    group = document.createElement('div');
+    group.id = 'compare-bucket-group';
+    group.className = 'cmp-filter-row';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', '切换对比批次');
+
+    for (let i = 0; i < COMPARE_BUCKETS.length; i += 1) {
+      const spec = COMPARE_BUCKETS[i];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cmp-filter-pill${spec.id === this.activeBucketId ? ' active' : ''}`;
+      btn.dataset.compareBucket = spec.id;
+      btn.setAttribute('aria-pressed', String(spec.id === this.activeBucketId));
+      btn.textContent = spec.label;
+      this._listen(btn, 'click', () => {
+        void this.setBucket(spec.id);
+      });
+      group.appendChild(btn);
+    }
+
+    sidebar.insertBefore(group, filterGroup);
+    return group;
   }
 
   _listen(target, type, handler, options) {
@@ -425,6 +566,8 @@ export class CreatureCompareMode {
       });
     });
 
+    this._ensureBucketSwitcherUi();
+
     this._listen(document.getElementById('btn-compare-export'), 'click', () => {
       this.exportVerdictsJson();
     });
@@ -495,31 +638,83 @@ export class CreatureCompareMode {
     return this.enter();
   }
 
-  async _ensureAllHostPacksLoaded() {
-    const existing = getBucket1ComparisonPairs();
-    if (existing.length >= 57) {
-      this.pairs = existing;
+  async _loadViewerHostPacks(hostPackIds, loadingStatus) {
+    const hostSet = new Set(hostPackIds);
+    const manifestRecs = (this.viewer?.packManifestEntries || []).filter((rec) => hostSet.has(rec.packId));
+    const loadedPacks = [];
+    if (loadingStatus) this.viewer?._setStatus?.(loadingStatus);
+    const batchSize = 6;
+    for (let i = 0; i < manifestRecs.length; i += batchSize) {
+      const batch = manifestRecs.slice(i, i + batchSize);
+      const res = await Promise.all(
+        batch.map((rec) =>
+          this.viewer._loadPackByManifestRec(rec).catch((err) => {
+            console.warn('[CreatureCompareMode] Failed to load host pack', rec.packId, err);
+            return null;
+          })
+        )
+      );
+      for (const pack of res) {
+        if (pack) loadedPacks.push(pack);
+      }
+    }
+    if (this.viewer?.loadedPacks instanceof Map) {
+      for (const packId of hostPackIds) {
+        const p = this.viewer.loadedPacks.get(packId);
+        if (p && !loadedPacks.includes(p)) loadedPacks.push(p);
+      }
+    }
+    return loadedPacks;
+  }
+
+  async _ensureAllHostPacksLoaded(bucketId = this.activeBucketId) {
+    const spec = getCompareBucketSpec(bucketId);
+    const cached = this._bucketPairsCache.get(spec.id);
+    if (cached && cached.length >= spec.expectedCount) {
+      this.pairs = cached;
       return this.pairs;
     }
+
+    if (spec.id === 'bucket1') {
+      const existing = getBucket1ComparisonPairs();
+      if (existing.length >= spec.expectedCount) {
+        this._bucketPairsCache.set('bucket1', existing);
+        this.pairs = existing;
+        return this.pairs;
+      }
+      if (this._loadingPacks) return this.pairs;
+      this._loadingPacks = true;
+      try {
+        await this._loadViewerHostPacks(BUCKET1_HOST_PACK_IDS, spec.loadingStatus);
+        const loaded = getBucket1ComparisonPairs();
+        if (loaded.length > 0) this._bucketPairsCache.set('bucket1', loaded);
+        this.pairs = loaded;
+      } finally {
+        this._loadingPacks = false;
+        this.viewer?._setStatus?.('');
+      }
+      return this.pairs;
+    }
+
     if (this._loadingPacks) return this.pairs;
     this._loadingPacks = true;
     try {
-      this.viewer?._setStatus?.('正在加载 57 组生物双版对比素材...');
-      const hostSet = new Set(BUCKET1_HOST_PACK_IDS);
-      const manifestRecs = (this.viewer?.packManifestEntries || []).filter((rec) => hostSet.has(rec.packId));
-      const batchSize = 6;
-      for (let i = 0; i < manifestRecs.length; i += batchSize) {
-        const batch = manifestRecs.slice(i, i + batchSize);
-        await Promise.all(
-          batch.map((rec) =>
-            this.viewer._loadPackByManifestRec(rec).catch((err) => {
-              console.warn('[CreatureCompareMode] Failed to load host pack', rec.packId, err);
-              return null;
-            })
-          )
-        );
+      const loadedPacks = await this._loadViewerHostPacks(CR0104_HOST_PACK_IDS, spec.loadingStatus);
+      const mainEntriesById = new Map();
+      for (const pack of loadedPacks) {
+        for (const entry of pack?.entries || []) {
+          if (entry?.id) mainEntriesById.set(entry.id, entry);
+        }
       }
-      this.pairs = getBucket1ComparisonPairs();
+      for (const item of this.viewer?.allEntries || []) {
+        const entry = item?.entry || item;
+        if (entry?.id && !mainEntriesById.has(entry.id) && typeof entry.buildVisual === 'function') {
+          mainEntriesById.set(entry.id, entry);
+        }
+      }
+      const pairs = await buildCr0104ComparisonPairs(mainEntriesById);
+      if (pairs.length > 0) this._bucketPairsCache.set('cr0104', pairs);
+      this.pairs = pairs;
     } finally {
       this._loadingPacks = false;
       this.viewer?._setStatus?.('');
@@ -527,14 +722,52 @@ export class CreatureCompareMode {
     return this.pairs;
   }
 
-  async enter({ legacyId = null } = {}) {
+  async setBucket(bucketId, { legacyId = null } = {}) {
+    const spec = getCompareBucketSpec(bucketId);
+    if (this.currentLegacyId) {
+      this._lastLegacyIdByBucket.set(this.activeBucketId, this.currentLegacyId);
+    }
+    this.activeBucketId = spec.id;
+    this.verdicts = loadVerdictsFromStorage(undefined, this.activeBucketId);
+    this.activeFilter = 'all';
+
     if (this.active) {
-      if (legacyId) await this.selectPairById(legacyId);
+      await this._ensureAllHostPacksLoaded(spec.id);
+      this._rebuildFilteredPairs();
+      this._syncBucketUi();
+      this._syncFilterButtons();
+      this._syncProgressUi();
+      const targetId =
+        legacyId ||
+        this._lastLegacyIdByBucket.get(spec.id) ||
+        this.filteredPairs[0]?.legacyId ||
+        this.pairs[0]?.legacyId ||
+        null;
+      if (targetId) {
+        await this.selectPairById(targetId);
+      } else {
+        this._renderSidebarList();
+      }
+      return true;
+    }
+    this._syncBucketUi();
+    return true;
+  }
+
+  async enter({ legacyId = null, bucketId = null } = {}) {
+    const targetBucketId = bucketId ? getCompareBucketSpec(bucketId).id : this.activeBucketId;
+    if (this.active) {
+      if (targetBucketId !== this.activeBucketId) {
+        await this.setBucket(targetBucketId, { legacyId });
+      } else if (legacyId) {
+        await this.selectPairById(legacyId);
+      }
       return true;
     }
 
+    this.activeBucketId = targetBucketId;
     await this.viewer?._catalogReadyPromise;
-    await this._ensureAllHostPacksLoaded();
+    await this._ensureAllHostPacksLoaded(this.activeBucketId);
     if (!this.pairs.length) {
       this.viewer?._setStatus?.('未能加载生物双版对比列表');
       return false;
@@ -560,17 +793,20 @@ export class CreatureCompareMode {
     }
 
     this.active = true;
-    this.verdicts = loadVerdictsFromStorage();
+    this.verdicts = loadVerdictsFromStorage(undefined, this.activeBucketId);
     this.activeAction = 'idle';
     this.paused = false;
     this.speed = 1;
     this.blinkEnabled = true;
 
+    this._ensureBucketSwitcherUi();
     this._syncModeUi();
+    this._syncBucketUi();
     this._rebuildFilteredPairs();
 
     const targetId =
       legacyId ||
+      this._lastLegacyIdByBucket.get(this.activeBucketId) ||
       this.currentLegacyId ||
       this.filteredPairs[0]?.legacyId ||
       this.pairs[0]?.legacyId ||
@@ -579,7 +815,7 @@ export class CreatureCompareMode {
       await this.selectPairById(targetId);
     }
 
-    // Ensure sidebar is visible on desktop for fast 57-pair jumping.
+    // Ensure sidebar is visible on desktop for fast pair jumping.
     if (!this.viewer.uxPolish?.isCompactViewport?.() && this.viewer.sidebarCollapsed) {
       this.viewer.setSidebarCollapsed(false);
     }
@@ -651,7 +887,7 @@ export class CreatureCompareMode {
     } else {
       delete this.verdicts[legacyId];
     }
-    saveVerdictsToStorage(this.verdicts);
+    saveVerdictsToStorage(this.verdicts, undefined, this.activeBucketId);
     this._rebuildFilteredPairs();
     this._syncVerdictUi();
     this._syncProgressUi();
@@ -666,7 +902,7 @@ export class CreatureCompareMode {
     } else {
       delete this.verdicts[legacyId];
     }
-    saveVerdictsToStorage(this.verdicts);
+    saveVerdictsToStorage(this.verdicts, undefined, this.activeBucketId);
     this._syncNoteToggleState();
   }
 
@@ -726,8 +962,10 @@ export class CreatureCompareMode {
   }
 
   exportVerdictsJson() {
-    const payload = buildVerdictExportPayload(this.pairs, this.verdicts);
-    const filename = formatVerdictExportFilename(new Date());
+    const payload = buildVerdictExportPayload(this.pairs, this.verdicts, {
+      bucketId: this.activeBucketId,
+    });
+    const filename = formatVerdictExportFilename(new Date(), this.activeBucketId);
     if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -936,6 +1174,7 @@ export class CreatureCompareMode {
     if (!pair) return false;
     const token = ++this._renderToken;
     this.currentLegacyId = pair.legacyId;
+    this._lastLegacyIdByBucket.set(this.activeBucketId, pair.legacyId);
     this._disposeStage();
     this.clipTime = 0;
     this.surfaceTime = 0;
@@ -957,7 +1196,9 @@ export class CreatureCompareMode {
       id: pair.cloudId,
       name: pair.cloudName,
       category: pair.legacyCategory,
-      motionProfile: pair.motionProfile,
+      creatureMeta: pair.shadowCreatureMeta ?? pair.creatureMeta,
+      motionProfile: pair.shadowMotionProfile ?? pair.motionProfile,
+      availableActions: pair.shadowAvailableActions ?? pair.availableActions,
     };
 
     try {
@@ -1229,6 +1470,22 @@ export class CreatureCompareMode {
     if (compareDock) compareDock.hidden = !this.active;
     const compareLabels = document.getElementById('compare-stage-labels');
     if (compareLabels) compareLabels.hidden = !this.active;
+  }
+
+  _syncBucketUi() {
+    if (typeof document === 'undefined') return;
+    const spec = getCompareBucketSpec(this.activeBucketId);
+    document.querySelectorAll('#compare-bucket-group [data-compare-bucket]').forEach((btn) => {
+      const on = btn.dataset.compareBucket === spec.id;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+    const leftTag = document.querySelector('#compare-label-legacy .cmp-stage-tag');
+    const rightTag = document.querySelector('#compare-label-cloud .cmp-stage-tag');
+    if (leftTag) leftTag.textContent = spec.leftTag;
+    if (rightTag) rightTag.textContent = spec.rightTag;
+    const listEl = document.getElementById('compare-pair-list');
+    if (listEl) listEl.setAttribute('aria-label', `${spec.expectedCount} 组对比列表`);
   }
 
   _syncStageLabelContent(pair) {

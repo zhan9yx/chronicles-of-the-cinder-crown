@@ -192,10 +192,23 @@ function initMegacityLightbox() {
   }
 }
 
+function ensureCr0104ComparePortalLink() {
+  if (typeof document === 'undefined') return;
+  const linksWrap = document.querySelector('.portal-footer .secondary-links');
+  if (!linksWrap || linksWrap.querySelector('[data-compare-bucket-link="cr0104"]')) return;
+  const a = document.createElement('a');
+  a.className = 'secondary-link';
+  a.href = './asset-viewer.html?compare60=1';
+  a.dataset.compareBucketLink = 'cr0104';
+  a.textContent = 'CR-01~04 生物双版对比 (60)';
+  linksWrap.appendChild(a);
+}
+
 async function bootPortal() {
   const cache = getShowcaseCacheManager();
   initShowcaseHeader();
   initMegacityLightbox();
+  ensureCr0104ComparePortalLink();
 
   const cachedCatalog = cache.getCatalogSummary();
   const metrics = await resolvePortalMetrics();
