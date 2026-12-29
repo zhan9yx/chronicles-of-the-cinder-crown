@@ -2130,7 +2130,7 @@ func choose_option(
 			var qrec: Dictionary = (_npc_quests.get(cid, {}) as Dictionary).duplicate(true)
 			var qid: String = str(qrec.get("quest_id", ""))
 			var qstate: String = str(qrec.get("state", "available"))
-			var ready_to_turn_in: bool = bool(world_ctx.get("quest_objective_complete", false))
+			var ready_to_turn_in: bool = _is_npc_quest_ready_for_turn_in(qid, qrec, world_ctx)
 			var want_stage_advance: bool = bool(world_ctx.get("quest_stage_advance", false))
 			var outcome_req: String = str(world_ctx.get("quest_outcome", "primary")).strip_edges()
 			var want_fail: bool = bool(world_ctx.get("quest_failed", false)) or outcome_req.to_lower() == "fail"
@@ -2265,6 +2265,7 @@ func choose_option(
 				var c_credits: int = int(qrec.get("contribution_credits", 20))
 				var ending_id_s: String = ""
 				var reward_id_s: String = ""
+				var reward_items: Dictionary = {}
 				var graph_comp: Dictionary = {}
 				if has_auth_graph:
 					graph_comp = _quest_service.call(
@@ -2290,6 +2291,16 @@ func choose_option(
 					c_credits = int(graph_comp.get("contribution_credits", c_credits))
 					ending_id_s = str(graph_comp.get("ending_id", ""))
 					reward_id_s = str(graph_comp.get("reward_id", ""))
+					if not reward_id_s.is_empty() and _quest_service.has_method("get_legacy_npc_reward_spec"):
+						var rspec: Dictionary = _quest_service.call(&"get_legacy_npc_reward_spec", reward_id_s) as Dictionary
+						var raw_ritems: Variant = rspec.get("items", [])
+						if raw_ritems is Array:
+							for pair_v: Variant in (raw_ritems as Array):
+								if pair_v is Array and (pair_v as Array).size() >= 2:
+									var ritem_k: String = str((pair_v as Array)[0]).strip_edges()
+									var ritem_q: int = maxi(1, int((pair_v as Array)[1]))
+									if not ritem_k.is_empty():
+										reward_items[ritem_k] = int(reward_items.get(ritem_k, 0)) + ritem_q
 					qrec["ending_id"] = ending_id_s
 					qrec["stage"] = ""
 					qrec["authoritative_graph"] = true
@@ -2308,10 +2319,13 @@ func choose_option(
 				})
 				rewards["affinity_delta"] = 0.14
 				rewards["trust_delta"] = 0.12
+				rewards["faction_id"] = faction_id
 				rewards["faction_standing_delta"] = f_delta
 				rewards["contribution_credits"] = c_credits
 				rewards["gold"] = gold_r
 				rewards["xp"] = xp_r
+				if not reward_items.is_empty():
+					rewards["items"] = reward_items
 				if not ending_id_s.is_empty():
 					rewards["ending_id"] = ending_id_s
 				if not reward_id_s.is_empty():
@@ -2667,6 +2681,29 @@ func _collect_clean_han_facts(shift: String, shelter_weather: bool, memories: Ar
 	return validated
 
 
+func _is_npc_quest_ready_for_turn_in(qid: String, qrec: Dictionary, world_ctx: Dictionary) -> bool:
+	if bool(world_ctx.get("quest_objective_complete", false)):
+		return true
+	var prog_map_v: Variant = world_ctx.get("quest_progress_by_id", null)
+	if prog_map_v is Dictionary and (prog_map_v as Dictionary).get(qid, null) is Dictionary:
+		if bool(((prog_map_v as Dictionary)[qid] as Dictionary).get("objective_complete", false)):
+			return true
+	if has_authoritative_quest_graph() and not qid.is_empty():
+		var cur_st: String = str(qrec.get("stage", ""))
+		if cur_st.is_empty() and _quest_service.has_method("get_legacy_npc_quest_state"):
+			var aqs: Dictionary = _quest_service.call(&"get_legacy_npc_quest_state", qid) as Dictionary
+			cur_st = str(aqs.get("current_stage", ""))
+		if not cur_st.is_empty() and _quest_service.has_method("get_legacy_npc_quest_spec"):
+			var qspec: Dictionary = _quest_service.call(&"get_legacy_npc_quest_spec", qid) as Dictionary
+			var ver_st: String = str(qspec.get("verify_stage", ""))
+			var start_st: String = str(qspec.get("start_stage", ""))
+			if not ver_st.is_empty() and cur_st == ver_st:
+				return true
+			if not start_st.is_empty() and cur_st != start_st and cur_st.ends_with("_verify"):
+				return true
+	return false
+
+
 func _build_dialogue_choices(
 	npc_id: String,
 	prof: Dictionary,
@@ -2676,9 +2713,15 @@ func _build_dialogue_choices(
 ) -> Array[Dictionary]:
 	sync_npc_quests_from_quest_service()
 	var qrec: Dictionary = _npc_quests.get(npc_id, {}) as Dictionary
+	var qid_c: String = str(qrec.get("quest_id", ""))
 	var qstate: String = str(qrec.get("state", "available"))
+	var q_ready_turnin: bool = (qstate == "active") and _is_npc_quest_ready_for_turn_in(qid_c, qrec, world_ctx)
 	var quest_label: String = "承接委托：%s" % str(qrec.get("title_zh", "城区委托"))
-	if qstate == "active":
+	var quest_hint: String = "accept_quest" if qstate == "available" else "quest_status"
+	if qstate == "active" and q_ready_turnin:
+		quest_label = "交付委托：%s (+%d 铜币)" % [str(qrec.get("title_zh", "城区委托")), int(qrec.get("reward_gold", 50))]
+		quest_hint = "complete_quest"
+	elif qstate == "active":
 		quest_label = "汇报或查看委托：%s" % str(qrec.get("title_zh", "城区委托"))
 	elif qstate == "completed":
 		quest_label = "回顾已完成委托"
@@ -2699,7 +2742,7 @@ func _build_dialogue_choices(
 			"option_id": "quest_commission",
 			"label_zh": quest_label,
 			"intent": "CHAT",
-			"action_hint": "accept_quest" if qstate == "available" else "quest_status",
+			"action_hint": quest_hint,
 			"enabled": true,
 		},
 		{

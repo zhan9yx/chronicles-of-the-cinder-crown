@@ -134,12 +134,20 @@ func set_guard(raised: bool) -> void:
 	guarding = raised
 
 
-func shield_result(amount: float, attack_dir: Vector3, forward: Vector3, stamina: float) -> Dictionary:
+func shield_result(
+	amount: float,
+	attack_dir: Vector3,
+	forward: Vector3,
+	stamina: float,
+	shield_durability_01: float = 1.0
+) -> Dictionary:
 	var attack_xz := Vector3(attack_dir.x, 0, attack_dir.z).normalized()
 	var forward_xz := Vector3(forward.x, 0, forward.z).normalized()
 	if not guarding or forward_xz.dot(attack_xz) < SHIELD_ARC_DOT:
 		return {"outcome": "hit", "damage": amount, "stamina_cost": 0.0}
-	var stamina_cost: float = clampf(amount * 0.42, 5.0, 24.0)
+	var dur: float = clampf(shield_durability_01, 0.0, 1.0)
+	var stam_mult: float = lerpf(1.45, 1.0, dur)
+	var stamina_cost: float = clampf(amount * 0.42 * stam_mult, 5.0, 28.0)
 	if stamina < stamina_cost:
 		set_guard(false)
 		recovery_s = maxf(recovery_s, 0.40)
@@ -147,7 +155,15 @@ func shield_result(amount: float, attack_dir: Vector3, forward: Vector3, stamina
 	if parry_s > 0.0:
 		parry_s = 0.0
 		return {"outcome": "parry", "damage": 0.0, "stamina_cost": stamina_cost * 0.45}
-	return {"outcome": "block", "damage": amount * 0.22, "stamina_cost": stamina_cost}
+	var chip_ratio: float = 0.22 if dur >= 0.25 else lerpf(0.45, 0.22, dur / 0.25)
+	return {"outcome": "block", "damage": amount * chip_ratio, "stamina_cost": stamina_cost}
+
+
+static func weapon_durability_damage_scale(durability_01: float) -> float:
+	var d: float = clampf(durability_01, 0.0, 1.0)
+	if d >= 0.25:
+		return 1.0
+	return lerpf(0.65, 1.0, d / 0.25)
 
 
 static func resolve_style_id(combat_set: String, kind: String = "") -> String:

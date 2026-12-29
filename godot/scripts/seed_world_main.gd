@@ -184,6 +184,7 @@ var _last_service_tick: int = 0
 var _mounted_wilderness_stamp_chunks: Dictionary = {}
 var _last_wilderness_stamp_sync_sig: int = -1
 var _boot_loading_overlay: CanvasLayer = null
+var _last_atmo_checked_day_phase: float = -1.0
 
 
 func _init() -> void:
@@ -1431,21 +1432,30 @@ func _process(delta: float) -> void:
 	var cur_proc_frame: int = Engine.get_process_frames()
 	var day_phase: float = _svc_clock.advance_frame_clock(delta, _v7_visual_tour_active)
 	if atmo_ctrl != null and cur_proc_frame != _ready_process_frame and not _v7_visual_tour_active and not _v7_style_override_active:
-		var tod_h_now: float = fposmod(day_phase * 24.0, 24.0)
-		var cur_elev_deg: float = rad_to_deg(SeedLightingFrame.compute_solar_elevation_rad_from_hour(tod_h_now))
-		var cur_preset_id: String = SeedLightingFrame.resolve_preset_id(tod_h_now, _build_current_weather_state())
-		if (
+		var need_atmo_check: bool = (
 			_last_atmo_sun_elev_deg < -900.0
-			or absf(cur_elev_deg - _last_atmo_sun_elev_deg) >= 0.15
-			or cur_preset_id != _last_atmo_preset_id
 			or _weather_index != _last_atmo_weather_index
 			or _quality_tier != _last_atmo_quality_tier
-		):
-			atmo_ctrl.set_time_of_day(day_phase)
-			_last_atmo_sun_elev_deg = cur_elev_deg
-			_last_atmo_preset_id = cur_preset_id
-			_last_atmo_weather_index = _weather_index
-			_last_atmo_quality_tier = _quality_tier
+			or _last_atmo_checked_day_phase < 0.0
+			or absf(day_phase - _last_atmo_checked_day_phase) >= 0.00015
+		)
+		if need_atmo_check:
+			_last_atmo_checked_day_phase = day_phase
+			var tod_h_now: float = fposmod(day_phase * 24.0, 24.0)
+			var cur_elev_deg: float = rad_to_deg(SeedLightingFrame.compute_solar_elevation_rad_from_hour(tod_h_now))
+			var cur_preset_id: String = SeedLightingFrame.resolve_preset_id(tod_h_now, _build_current_weather_state())
+			if (
+				_last_atmo_sun_elev_deg < -900.0
+				or absf(cur_elev_deg - _last_atmo_sun_elev_deg) >= 0.15
+				or cur_preset_id != _last_atmo_preset_id
+				or _weather_index != _last_atmo_weather_index
+				or _quality_tier != _last_atmo_quality_tier
+			):
+				atmo_ctrl.set_time_of_day(day_phase)
+				_last_atmo_sun_elev_deg = cur_elev_deg
+				_last_atmo_preset_id = cur_preset_id
+				_last_atmo_weather_index = _weather_index
+				_last_atmo_quality_tier = _quality_tier
 	if _compositor_effect != null and sun_light != null:
 		_compositor_effect.sun_direction = sun_light.global_transform.basis.z.normalized()
 
@@ -1955,6 +1965,9 @@ func _submit_canonical_melee_attack(base_dmg: float, did_hit: bool) -> void:
 func trigger_alternate_action() -> Dictionary:
 	return _svc_combat.trigger_alternate_action()
 
+func trigger_alternate_release() -> Dictionary:
+	return _svc_combat.trigger_alternate_release()
+
 func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
 	return _svc_combat.cast_water_spell(origin, forward, hit_point)
 
@@ -2016,16 +2029,24 @@ func set_sluice_open(is_open: bool) -> Dictionary:
 	return _svc_interaction.set_world_sluice_open(is_open)
 
 func fast_travel_to(district_id: String) -> Dictionary:
-	return _svc_streaming.fast_travel_to(district_id)
+	var res: Dictionary = _svc_streaming.fast_travel_to(district_id)
+	if bool(res.get("ok", false)) and _svc_society != null:
+		_svc_society.notify_district_visited(str(res.get("district_id", _active_district_id)))
+	return res
 
 func cycle_district() -> Dictionary:
-	return _svc_streaming.cycle_district()
+	var res: Dictionary = _svc_streaming.cycle_district()
+	if bool(res.get("ok", false)) and _svc_society != null:
+		_svc_society.notify_district_visited(str(res.get("district_id", _active_district_id)))
+	return res
 
 func get_active_district_id() -> String:
 	return _svc_streaming.get_active_district_id()
 
 func _place_player_at_district(district_id: String, show_feedback: bool) -> void:
 	_svc_streaming.place_player_at_district(district_id, show_feedback)
+	if _svc_society != null:
+		_svc_society.notify_district_visited(_active_district_id)
 
 func _get_district_label(district_id: String) -> String:
 	return _svc_streaming.get_district_label(district_id)
@@ -2844,6 +2865,45 @@ func get_lazy_distant_capitals_status() -> Dictionary:
 
 func ensure_capital_region_hydrated(site_id: String, sync_now: bool = true) -> Dictionary:
 	return _svc_streaming.ensure_capital_region_hydrated(site_id, sync_now)
+
+func resolve_enemy_attack_on_player(attacker_id: String, damage: float, attacker_pos: Vector3, strike_meta: Dictionary = {}) -> Dictionary:
+	return _svc_combat.resolve_enemy_attack_on_player(attacker_id, damage, attacker_pos, strike_meta)
+
+func get_last_incoming_hit_report() -> Dictionary:
+	return _svc_combat.get_last_incoming_hit_report()
+
+func get_combat_progression() -> Dictionary:
+	return _svc_combat.get_combat_progression()
+
+func discover_notice_board_quests(site_or_district_id: String = "") -> Dictionary:
+	return _svc_society.discover_notice_board_quests(site_or_district_id)
+
+func accept_board_quest(quest_id: String, source: String = "notice_board") -> Dictionary:
+	return _svc_society.accept_board_quest(quest_id, source)
+
+func set_tracked_quest(quest_id: String) -> Dictionary:
+	return _svc_society.set_tracked_quest(quest_id)
+
+func get_tracked_quest() -> Dictionary:
+	return _svc_society.get_tracked_quest()
+
+func get_quest_progress(quest_id: String) -> Dictionary:
+	return _svc_society.get_quest_progress(quest_id)
+
+func turn_in_quest(quest_id: String, npc_id: String = "") -> Dictionary:
+	return _svc_society.turn_in_quest(quest_id, npc_id)
+
+func fill_station_vessel(recipe_id: String, vessel_id: String = "", fill_ratio: float = 0.88, world_pos: Variant = null, temp_override_c: float = NAN) -> Dictionary:
+	return _svc_interaction.fill_station_vessel(recipe_id, vessel_id, fill_ratio, world_pos, temp_override_c)
+
+func consume_filled_vessel(vessel_id: String) -> Dictionary:
+	return _svc_interaction.consume_filled_vessel(vessel_id)
+
+func consume_item_or_vessel(target_id: String) -> Dictionary:
+	return _svc_society.consume_item_or_vessel(target_id)
+
+func repair_player_equipment(slot_id: String = "weapon", use_repair_kit: bool = false) -> Dictionary:
+	return _svc_society.repair_player_equipment(slot_id, use_repair_kit)
 
 func get_wave2_integration_status() -> Dictionary:
 	var living: SeedLivingSocietyV2 = _svc_society.get_living_society_v2()

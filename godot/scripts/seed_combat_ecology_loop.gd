@@ -784,6 +784,43 @@ const CLADE_FORBIDDEN_STATES: Dictionary = {
 	"ethereal": ["tantrum", "frustrated_stomp", "graze", "stotting_flee", "bipedal_stand_roar", "cackle_taunt"],
 }
 
+## Canonical species/role incoming status payloads routed into WorldCombatService status chemistry spine.
+const SPECIES_ATTACK_STATUS_PROFILES: Dictionary = {
+	"wolf": {"status_tag": "bleeding", "element": "physical"},
+	"tempest_direwolf": {"status_tag": "shocked", "element": "lightning"},
+	"lizardfolk": {"status_tag": "bleeding", "element": "physical"},
+	"lizardfolk_stalker": {"status_tag": "bleeding", "element": "physical"},
+	"dragonkin_warden": {"status_tag": "burning", "element": "fire"},
+	"goblin": {"status_tag": "bleeding", "element": "physical"},
+	"goblin_scavenger": {"status_tag": "bleeding", "element": "physical"},
+	"hobgoblin_captain": {"status_tag": "grievous_wound", "element": "physical"},
+	"orc": {"status_tag": "grievous_wound", "element": "physical"},
+	"orc_warlord_champion": {"status_tag": "grievous_wound", "element": "physical"},
+	"boarfolk": {"status_tag": "stunned", "element": "physical"},
+	"boarfolk_tuskguard": {"status_tag": "stunned", "element": "physical"},
+	"kobold": {"status_tag": "bleeding", "element": "physical"},
+	"kobold_warren_chief": {"status_tag": "poisoned", "element": "nature"},
+	"spider": {"status_tag": "poisoned", "element": "nature", "secondary_status_tag": "webbed"},
+	"venomsilk_matriarch": {"status_tag": "poisoned", "element": "nature", "secondary_status_tag": "webbed"},
+	"slime": {"status_tag": "poisoned", "element": "nature"},
+	"amber_royal_slime": {"status_tag": "poisoned", "element": "nature"},
+	"frilldrake": {"status_tag": "burning", "element": "fire"},
+	"slag_golem": {"status_tag": "stunned", "element": "physical"},
+	"mossback_bear": {"status_tag": "stunned", "element": "physical"},
+	"treant": {"status_tag": "stunned", "element": "earth"},
+	"ancient_ironbark_treant": {"status_tag": "stunned", "element": "earth"},
+	"wind_sprite": {"status_tag": "shocked", "element": "lightning"},
+	"zephyr_tempest_archsprite": {"status_tag": "shocked", "element": "lightning"},
+	"dryad": {"status_tag": "silenced", "element": "nature"},
+	"sanctum_elder_dryad": {"status_tag": "silenced", "element": "nature"},
+	"crow": {"status_tag": "silenced", "element": "shadow"},
+	"omen_raven_harbinger": {"status_tag": "silenced", "element": "shadow"},
+	"snow_leopard": {"status_tag": "bleeding", "element": "frost"},
+	"frostfang_alpha_leopard": {"status_tag": "bleeding", "element": "frost"},
+	"griffin": {"status_tag": "bleeding", "element": "physical"},
+	"skycrown_griffin_king": {"status_tag": "grievous_wound", "element": "physical"},
+}
+
 var _world_root: Node = null
 var _npc_ecology: Node = null
 var _rpg_progression: Node = null
@@ -854,6 +891,8 @@ var _dual_ms_remainder: float = 0.0
 var _staged_commands: Array[Dictionary] = []
 var _party_companions: Dictionary = {} # companion_id -> Dictionary (recruited NPCs + named retainers)
 var _companion_action_log: Array[Dictionary] = []
+var _roster_sync_accum_s: float = 0.0
+var _last_synced_ecology_count: int = -1
 
 
 func _exit_tree() -> void:
@@ -1168,6 +1207,7 @@ func _register_unit_from_record(c: Dictionary, extra_spec: Dictionary = {}) -> D
 		"ecology_state": "graze" if clade == "herbivore" else ("core_hum_idle" if clade == "construct" else "patrol"),
 		"active_primitive": str(c.get("active_primitive", "idle")),
 		"element_status": str(c.get("element_status", "")),
+		"statuses": {},
 		"status_timer_ms": int(round(float(c.get("status_timer", 0.0)) * 1000.0)),
 		"stun_timer_ms": int(round(float(c.get("stun_timer", 0.0)) * 1000.0)),
 		"blind_timer_ms": int(round(float(c.get("blind_timer", 0.0)) * 1000.0)),
@@ -1252,6 +1292,12 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 
 	var dt_ms: int = maxi(1, int(round(dt * 1000.0)))
 	_sim_clock_ms += dt_ms
+
+	# Periodically adopt newly respawned/streamed ecology creatures and prune decayed corpses.
+	_roster_sync_accum_s += dt
+	if _roster_sync_accum_s >= 0.5:
+		_roster_sync_accum_s = 0.0
+		_sync_ecology_roster_delta()
 
 	if _hitstop_remaining_s > 0.0:
 		_hitstop_remaining_s = maxf(0.0, _hitstop_remaining_s - dt)
@@ -1514,7 +1560,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		}) as Dictionary
 		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
 		_unit_state[cid] = u
-		if next_state == "combat_lunge" and attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0:
+		if attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0 and (next_state in ["combat_lunge", "draw_bow", "signal"]):
 			_route_creature_strike(u, cur_pos, player_pos, fwd_xz)
 
 	# Step recruited non-creature party companions (e.g., guild/capital NPC companions)
@@ -1673,7 +1719,10 @@ func _step_squad_role_tactics(
 			if hf.length() > 0.55:
 				var fdir: Vector3 = hf.normalized()
 				return {"state": "prowl", "velocity": fdir * eff_speed * 1.18, "facing_yaw": atan2(fdir.x, fdir.z)}
-			return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if int(u.get("attack_cooldown_ms", 0)) <= 0 and dist_p <= atk_r + 0.55:
+				u["attack_cooldown_ms"] = 1450
+				return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "prowl", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
 
 		"Tank":
 			# Hold shield line directly in front of player
@@ -1734,6 +1783,8 @@ func _step_squad_role_tactics(
 				return {"state": "backstep", "velocity": back * eff_speed, "facing_yaw": atan2(dir_p.x, dir_p.z)}
 			if dist_p > 13.5:
 				return {"state": "trot", "velocity": dir_p * eff_speed, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if int(u.get("attack_cooldown_ms", 0)) <= 0:
+				u["attack_cooldown_ms"] = 2000
 			return {"state": "draw_bow", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
 
 		"Mage":
@@ -1742,6 +1793,8 @@ func _step_squad_role_tactics(
 				return {"state": "backstep", "velocity": back * eff_speed * 0.9, "facing_yaw": atan2(dir_p.x, dir_p.z)}
 			if dist_p > 12.5:
 				return {"state": "walk", "velocity": dir_p * eff_speed * 0.9, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if int(u.get("attack_cooldown_ms", 0)) <= 0:
+				u["attack_cooldown_ms"] = 2200
 			return {"state": "signal", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
 
 		_:
@@ -2395,33 +2448,110 @@ func _resolve_projectile_impact(impact: Dictionary) -> Dictionary:
 	return report
 
 
+func _resolve_creature_attack_profile(attacker_id: String, strike_meta: Dictionary = {}) -> Dictionary:
+	var u: Dictionary = _unit_state.get(attacker_id, {}) as Dictionary
+	var sp: String = str(strike_meta.get("species_id", u.get("species_id", ""))).strip_edges().to_lower()
+	var role: String = str(strike_meta.get("role", u.get("role", "Warrior")))
+	var base_prof: Dictionary = {}
+	if SPECIES_ATTACK_STATUS_PROFILES.has(sp):
+		base_prof = (SPECIES_ATTACK_STATUS_PROFILES[sp] as Dictionary).duplicate()
+	else:
+		var canon: String = _canonical_species_key(sp)
+		if SPECIES_ATTACK_STATUS_PROFILES.has(canon):
+			base_prof = (SPECIES_ATTACK_STATUS_PROFILES[canon] as Dictionary).duplicate()
+	var status_tag: String = str(strike_meta.get("status_tag", base_prof.get("status_tag", "")))
+	var secondary_tag: String = str(strike_meta.get("secondary_status_tag", base_prof.get("secondary_status_tag", "")))
+	var attack_elem: String = str(strike_meta.get("element", base_prof.get("element", "physical")))
+	if status_tag.is_empty():
+		match role:
+			"Mage":
+				status_tag = "shocked"
+				attack_elem = "lightning"
+			"Assassin":
+				status_tag = "bleeding"
+			"Tank":
+				status_tag = "stunned"
+			_:
+				status_tag = "bleeding"
+	return {
+		"species_id": sp,
+		"role": role,
+		"status_tag": status_tag,
+		"secondary_status_tag": secondary_tag,
+		"element": attack_elem,
+		"is_ranged": bool(strike_meta.get("is_ranged", role in ["Ranger", "Mage"])),
+	}
+
+
+func set_guard_stance(raised: bool) -> void:
+	_weapon_actions.set_guard(raised)
+
+
+func is_guard_stance_active() -> bool:
+	return _weapon_actions.guarding
+
+
 func _route_creature_strike(u: Dictionary, attacker_pos: Vector3, player_pos: Vector3, forward: Vector3) -> void:
-	if not is_instance_valid(_weapon_player) or str(u["disposition"]) != "hostile":
+	var actor: Node = _weapon_player
+	if not is_instance_valid(actor) and _world_root != null and is_instance_valid(_world_root):
+		var wp: Variant = _world_root.get("player")
+		if wp is Node and is_instance_valid(wp):
+			actor = wp as Node
+	if not is_instance_valid(actor) or str(u["disposition"]) != "hostile":
 		return
+	var role: String = str(u.get("role", "Warrior"))
+	var is_ranged: bool = role in ["Ranger", "Mage"]
 	var attack_delta: Vector3 = attacker_pos - player_pos
 	var range_xz: float = Vector2(attack_delta.x, attack_delta.z).length()
-	if range_xz > float(u["attack_range"]) + 0.35 or absf(attack_delta.y) > 1.65:
+	var max_reach: float = 14.0 if is_ranged else (float(u["attack_range"]) + 0.55)
+	if range_xz > max_reach or absf(attack_delta.y) > (3.2 if is_ranged else 1.85):
 		return
 	var chest := Vector3(0.0, 0.85, 0.0)
-	if not Ammunition.trace(self, attacker_pos + chest, player_pos + chest, _weapon_player, false).is_empty():
+	if not Ammunition.trace(self, attacker_pos + chest, player_pos + chest, actor, false).is_empty():
 		return
-	resolve_incoming_weapon_hit(str(u["id"]), float(u["effective_atk"]), attacker_pos, player_pos, forward)
+	var prof: Dictionary = _resolve_creature_attack_profile(str(u["id"]), {"is_ranged": is_ranged})
+	resolve_incoming_weapon_hit(str(u["id"]), float(u["effective_atk"]), attacker_pos, player_pos, forward, actor, prof)
 
 
 func resolve_incoming_weapon_hit(
 	attacker_id: String, damage: float, attacker_pos: Vector3, player_pos: Vector3,
-	player_forward: Vector3, player_node: Node = null
+	player_forward: Vector3, player_node: Node = null, strike_meta: Dictionary = {}
 ) -> Dictionary:
 	var actor: Node = player_node if is_instance_valid(player_node) else _weapon_player
+	if not is_instance_valid(actor) and _world_root != null and is_instance_valid(_world_root):
+		var wp: Variant = _world_root.get("player")
+		if wp is Node and is_instance_valid(wp):
+			actor = wp as Node
 	if not is_instance_valid(actor) or not actor.has_method("apply_damage") or damage <= 0.0:
 		return {"ok": false, "reason": "invalid_incoming_attack"}
+	var prof: Dictionary = _resolve_creature_attack_profile(attacker_id, strike_meta)
 	if actor.has_method("is_invulnerable") and bool(actor.call("is_invulnerable")):
-		return {"ok": true, "outcome": "evaded", "damage": 0.0}
+		var evade_report: Dictionary = {
+			"ok": true,
+			"attacker_id": attacker_id,
+			"outcome": "evaded",
+			"damage": 0.0,
+			"raw_damage": damage,
+			"stamina_cost": 0.0,
+			"status_tag": "",
+			"attack_element": str(prof["element"]),
+			"attacker_species": str(prof["species_id"]),
+			"attacker_pos": attacker_pos,
+			"player_pos": player_pos,
+			"player_forward": player_forward,
+		}
+		player_defense_resolved.emit(evade_report)
+		return evade_report
 	var stamina: float = INF
 	if actor.has_method("get_vitals"):
 		var vitals: Dictionary = actor.call("get_vitals")
 		stamina = float(vitals.get("stamina", INF))
-	var report: Dictionary = _weapon_actions.shield_result(damage, attacker_pos - player_pos, player_forward, stamina)
+	var shield_dur: float = 1.0
+	if _world_root != null and is_instance_valid(_world_root) and _world_root.has_method("get_combat_service"):
+		var csvc: Variant = _world_root.call("get_combat_service")
+		if csvc != null and csvc.has_method("get_equipment_durability"):
+			shield_dur = float(csvc.call("get_equipment_durability", "shield"))
+	var report: Dictionary = _weapon_actions.shield_result(damage, attacker_pos - player_pos, player_forward, stamina, shield_dur)
 	var outcome: String = str(report["outcome"])
 	var stamina_cost: float = float(report["stamina_cost"])
 	if stamina_cost > 0.0 and actor.has_method("restore_vitals"):
@@ -2447,9 +2577,24 @@ func resolve_incoming_weapon_hit(
 		applied_damage = clampf(float(armor_mitigator.call(applied_damage)), 0.0, applied_damage)
 	if applied_damage > 0.0:
 		actor.call("apply_damage", applied_damage)
+	var apply_status_tag: String = ""
+	var apply_secondary_tag: String = ""
+	if outcome in ["hit", "guard_break"]:
+		apply_status_tag = str(prof["status_tag"])
+		apply_secondary_tag = str(prof["secondary_status_tag"])
+	elif outcome == "block" and str(prof["element"]) in ["fire", "lightning", "frost", "water", "nature"]:
+		apply_status_tag = str(prof["status_tag"])
 	report["ok"] = true
 	report["attacker_id"] = attacker_id
 	report["damage"] = applied_damage
+	report["raw_damage"] = damage
+	report["status_tag"] = apply_status_tag
+	report["secondary_status_tag"] = apply_secondary_tag
+	report["attack_element"] = str(prof["element"])
+	report["attacker_species"] = str(prof["species_id"])
+	report["attacker_pos"] = attacker_pos
+	report["player_pos"] = player_pos
+	report["player_forward"] = player_forward
 	player_defense_resolved.emit(report)
 	return report
 
@@ -3152,53 +3297,93 @@ func _resolve_spell_detonation(
 		chain_points.append(c_node.position + Vector3(0.0, 1.0, 0.0))
 
 		var existing: String = str(u.get("element_status", "")).strip_edges().to_lower()
+		var unit_statuses: Dictionary = u.get("statuses", {}) as Dictionary
+		if not existing.is_empty() and not unit_statuses.has(existing):
+			unit_statuses[existing] = maxi(1000, int(u.get("status_timer_ms", 0)))
 		var synergy_id: String = ""
+		var chemistry_reaction_id: String = ""
 		var mult: float = 1.0
 		var next_status: String = existing
 		var status_ms: int = int(u.get("status_timer_ms", 0))
 		var stun_ms: int = 0
 		var blind_ms: int = 0
 		var is_golem: bool = str(u.get("clade", "")) == "construct" or str(u.get("species_id", "")).contains("golem")
+		var has_wet: bool = existing == "wet" or unit_statuses.has("wet") or unit_statuses.has("soaked")
+		var has_burning: bool = existing == "burning" or unit_statuses.has("burning")
+		var has_shocked: bool = existing == "shocked" or unit_statuses.has("shocked")
+		var has_oiled: bool = existing == "oiled" or unit_statuses.has("oiled")
+		var has_poisoned: bool = existing == "poisoned" or unit_statuses.has("poisoned")
+		var has_frozen: bool = existing == "frozen" or unit_statuses.has("frozen")
+		var has_chilled: bool = existing == "chilled" or unit_statuses.has("chilled")
 
-		if (existing == "wet" and norm_elem == "fire") or (existing == "burning" and norm_elem == "water"):
+		if (has_wet and norm_elem == "fire") or (has_burning and norm_elem == "water"):
 			synergy_id = "water_quench_steam"
+			chemistry_reaction_id = "steam_extinguish"
 			mult = 1.55
 			next_status = "steamed"
 			status_ms = 3000
 			stun_ms = int(round(STEAM_AOE_STAGGER_S * 1000.0))
 			blind_ms = int(round(STEAM_AOE_BLIND_S * 1000.0))
-		elif existing == "wet" and norm_elem == "frost":
+			unit_statuses.erase("wet")
+			unit_statuses.erase("burning")
+		elif has_wet and norm_elem == "frost":
 			synergy_id = "wet_frost_shatter_freeze"
+			chemistry_reaction_id = "flash_freeze"
 			mult = 1.60
 			next_status = "frozen"
 			status_ms = 3800
 			stun_ms = 2600
-		elif existing == "wet" and norm_elem == "lightning":
+			unit_statuses.erase("wet")
+		elif (has_wet and norm_elem == "lightning") or (has_shocked and norm_elem == "water"):
 			synergy_id = "wet_lightning_electro_chain"
+			chemistry_reaction_id = "chain_arc"
 			mult = 1.75
 			next_status = "shocked"
 			status_ms = 3000
 			stun_ms = 1200
-		elif existing == "poisoned" and norm_elem == "fire":
+		elif has_oiled and norm_elem == "fire":
 			synergy_id = "toxic_ignition"
+			chemistry_reaction_id = "flare_burst"
+			mult = 1.85
+			next_status = "burning"
+			status_ms = 6000
+			stun_ms = 900
+			unit_statuses.erase("oiled")
+		elif has_poisoned and norm_elem == "fire":
+			synergy_id = "toxic_ignition"
+			chemistry_reaction_id = "flare_burst"
 			mult = 1.65
 			next_status = "burning"
 			status_ms = 4500
 			stun_ms = 900
-		elif existing in ["frozen", "chilled"] and norm_elem == "earth":
+			unit_statuses.erase("poisoned")
+		elif (has_frozen or has_chilled) and norm_elem == "fire":
+			synergy_id = "melt_wet"
+			chemistry_reaction_id = "melt_wet"
+			mult = 1.50
+			next_status = "wet"
+			status_ms = 4500
+			stun_ms = 350
+			unit_statuses.erase("frozen")
+			unit_statuses.erase("chilled")
+		elif (has_frozen or has_chilled) and norm_elem == "earth":
 			synergy_id = "seismic_shatter"
+			chemistry_reaction_id = "shatter_bonus"
 			mult = 1.50
 			next_status = "sundered"
 			status_ms = 4500
 			stun_ms = 1400
+			unit_statuses.erase("frozen")
 		elif (existing == "cursed" and norm_elem == "holy") or (existing == "blessed" and norm_elem == "shadow"):
 			synergy_id = "eclipse_rupture"
+			chemistry_reaction_id = "eclipse_rupture"
 			mult = 1.60
 			next_status = ""
 			status_ms = 0
 			stun_ms = 1100
 		elif existing == "arcane_marked" and norm_elem != "arcane":
 			synergy_id = "arcane_detonation"
+			chemistry_reaction_id = "arcane_detonation"
 			mult = 1.35
 			next_status = str(school_spec.get("status", ""))
 			status_ms = int(school_spec.get("status_ms", 4500))
@@ -3208,12 +3393,17 @@ func _resolve_spell_detonation(
 			status_ms = 8000
 			if is_golem:
 				synergy_id = "thermal_shock"
+				chemistry_reaction_id = "steam_extinguish"
 				mult = 1.35
 				stun_ms = 750
 		else:
 			next_status = str(school_spec.get("status", ""))
 			status_ms = int(school_spec.get("status_ms", 5000))
 			stun_ms = int(school_spec.get("stun_ms", 0))
+
+		if not next_status.is_empty() and status_ms > 0:
+			unit_statuses[next_status] = status_ms
+		u["statuses"] = unit_statuses
 
 		var final_dmg: float = maxf(2.0, snappedf(base_dmg * mult, 0.1))
 		var next_hp: float = maxf(0.0, float(u["hp"]) - final_dmg)
@@ -3302,7 +3492,9 @@ func _resolve_spell_detonation(
 			"element": norm_elem,
 			"damage": final_dmg,
 			"synergy": synergy_id,
+			"chemistry_reaction": chemistry_reaction_id,
 			"element_status": str(u["element_status"]),
+			"statuses": (u.get("statuses", {}) as Dictionary).keys(),
 			"blind_s": float(int(u["blind_timer_ms"])) / 1000.0,
 			"stagger_s": float(int(u["stun_timer_ms"])) / 1000.0,
 			"hp_remaining": next_hp,
@@ -3582,7 +3774,8 @@ func _grant_creature_loot(u: Dictionary, drop_pos: Vector3) -> Dictionary:
 		_loot_inventory[item_id] = int(_loot_inventory.get(item_id, 0)) + qty
 	_loot_inventory["copper"] = int(_loot_inventory.get("copper", 0)) + gold
 
-	# Auto-feed [I] Inventory & [K] Workshop recipe feedstocks
+	# Auto-feed [I] Inventory & [K] Workshop recipe feedstocks via exact deltas (no maxi resurrection!)
+	_credit_world_inventory_delta(items, gold)
 	_sync_inventory_to_world_and_hud()
 
 	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("award_sub_profession_xp"):
@@ -3653,23 +3846,40 @@ func craft_wilds_recipe(recipe_id: String) -> Dictionary:
 	return {"ok": false, "reason": "unknown_recipe", "recipe_id": recipe_id}
 
 
+func _credit_world_inventory_delta(items: Dictionary, gold: int) -> void:
+	if _world_root == null or not is_instance_valid(_world_root):
+		return
+	var w_inv: Variant = _world_root.get("_inventory")
+	if not (w_inv is Dictionary):
+		return
+	var wd: Dictionary = w_inv as Dictionary
+	for k_raw: Variant in items.keys():
+		var ik: String = str(k_raw)
+		var qty: int = int(items[k_raw])
+		if qty <= 0:
+			continue
+		wd[ik] = int(wd.get(ik, 0)) + qty
+		if ik == "wild_herb":
+			wd["herbs"] = int(wd.get("herbs", 0)) + qty
+		elif ik == "iron_scrap":
+			wd["iron_ore"] = int(wd.get("iron_ore", 0)) + qty
+		elif ik == "slime_core":
+			wd["ember_shards"] = int(wd.get("ember_shards", 0)) + qty
+	if gold > 0:
+		wd["copper"] = int(wd.get("copper", 0)) + gold
+
+
 func _sync_inventory_to_world_and_hud() -> void:
 	var hud_inv: Dictionary = _loot_inventory.duplicate(true)
-	# Bridge canonical wilds drops to standard [I]/[K] workshop feedstock counters
-	hud_inv["herbs"] = int(hud_inv.get("herbs", 0)) + int(_loot_inventory.get("wild_herb", 0))
-	hud_inv["iron_ore"] = int(hud_inv.get("iron_ore", 0)) + int(_loot_inventory.get("iron_scrap", 0))
-	hud_inv["ember_shards"] = int(hud_inv.get("ember_shards", 0)) + int(_loot_inventory.get("slime_core", 0))
-
 	if _world_root != null and is_instance_valid(_world_root):
 		var w_inv: Variant = _world_root.get("_inventory")
 		if w_inv is Dictionary:
-			var wd: Dictionary = w_inv as Dictionary
-			for k_raw: Variant in _loot_inventory.keys():
-				var ik: String = str(k_raw)
-				wd[ik] = maxi(int(wd.get(ik, 0)), int(_loot_inventory[ik]))
-			wd["herbs"] = maxi(int(wd.get("herbs", 0)), int(hud_inv["herbs"]))
-			wd["iron_ore"] = maxi(int(wd.get("iron_ore", 0)), int(hud_inv["iron_ore"]))
-			hud_inv = wd.duplicate(true)
+			hud_inv = (w_inv as Dictionary).duplicate(true)
+	else:
+		# Standalone test bridge without SeedWorldMain host
+		hud_inv["herbs"] = int(hud_inv.get("herbs", 0)) + int(_loot_inventory.get("wild_herb", 0))
+		hud_inv["iron_ore"] = int(hud_inv.get("iron_ore", 0)) + int(_loot_inventory.get("iron_scrap", 0))
+		hud_inv["ember_shards"] = int(hud_inv.get("ember_shards", 0)) + int(_loot_inventory.get("slime_core", 0))
 
 	if _hud != null and is_instance_valid(_hud) and _hud.has_method("update_inventory"):
 		_hud.call("update_inventory", hud_inv, 0)
@@ -4565,6 +4775,40 @@ func get_sfx_dispatched_log() -> Array[String]:
 	return _sfx_dispatched_log.duplicate()
 
 
+func _sync_ecology_roster_delta() -> void:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology):
+		return
+	var list: Array = []
+	if _npc_ecology.has_method("get_live_creatures"):
+		list = _npc_ecology.call("get_live_creatures", true) as Array
+	elif _npc_ecology.has_method("get_creatures"):
+		list = _npc_ecology.call("get_creatures") as Array
+	var cur_count: int = list.size()
+	var live_ids: Dictionary = {}
+	for c_raw: Variant in list:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var cid: String = str(c.get("id", "")).strip_edges()
+		if cid.is_empty():
+			continue
+		live_ids[cid] = true
+		if not _unit_state.has(cid):
+			_register_unit_from_record(c)
+	if cur_count != _last_synced_ecology_count:
+		_last_synced_ecology_count = cur_count
+		var stale: Array[String] = []
+		for uid_raw: Variant in _unit_state:
+			var uid: String = str(uid_raw)
+			if not live_ids.has(uid):
+				var u_stale: Dictionary = _unit_state[uid] as Dictionary
+				if not bool(u_stale.get("alive", true)):
+					stale.append(uid)
+		for sid: String in stale:
+			_unit_state.erase(sid)
+			_state_history.erase(sid)
+
+
 func _tick_unit_timers(u: Dictionary, dt_ms: int) -> void:
 	for k: String in ["status_timer_ms", "stun_timer_ms", "blind_timer_ms", "attack_cooldown_ms", "heal_cooldown_ms", "horn_cooldown_ms", "aggro_timer_ms"]:
 		var v: int = int(u.get(k, 0))
@@ -4573,12 +4817,26 @@ func _tick_unit_timers(u: Dictionary, dt_ms: int) -> void:
 			u[k] = next_v
 			if k == "status_timer_ms" and next_v == 0:
 				u["element_status"] = ""
+	var st_map: Variant = u.get("statuses", null)
+	if st_map is Dictionary and not (st_map as Dictionary).is_empty():
+		var sd: Dictionary = st_map as Dictionary
+		var expired_st: Array[String] = []
+		for sk_raw: Variant in sd:
+			var sk: String = str(sk_raw)
+			var rem: int = maxi(0, int(sd[sk]) - dt_ms)
+			if rem == 0:
+				expired_st.append(sk)
+			else:
+				sd[sk] = rem
+		for ek: String in expired_st:
+			sd.erase(ek)
 
 
 func _push_combat_state_to_ecology(u: Dictionary, pos: Vector3, kb_vel: Vector3, anim_state: String) -> void:
 	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("apply_creature_state_override"):
 		return
-	_npc_ecology.call("apply_creature_state_override", str(u["id"]), {
+	var cid: String = str(u["id"])
+	_npc_ecology.call("apply_creature_state_override", cid, {
 		"hp": float(u["hp"]),
 		"max_hp": float(u["max_hp"]),
 		"alive": bool(u["alive"]),
@@ -4593,6 +4851,18 @@ func _push_combat_state_to_ecology(u: Dictionary, pos: Vector3, kb_vel: Vector3,
 		"emergent_state": anim_state,
 		"override_ai_ttl_s": 0.25,
 	})
+	# Ensure defeated creatures cleanly enter SeedNpcEcologyRuntime corpse decay -> ecological respawn!
+	if not bool(u["alive"]) and _npc_ecology.has_method("get_creature_by_id"):
+		var live_c: Variant = _npc_ecology.call("get_creature_by_id", cid)
+		if live_c is Dictionary and not (live_c as Dictionary).is_empty():
+			var cd: Dictionary = live_c as Dictionary
+			if not cd.has("corpse_decay_remaining_s"):
+				var tuning: Dictionary = _npc_ecology.call("get_ecology_tuning") as Dictionary if _npc_ecology.has_method("get_ecology_tuning") else {}
+				cd["corpse_decay_remaining_s"] = maxf(0.0, float(cd.get("corpse_despawn_s", tuning.get("corpse_despawn_s", 25.0))))
+				cd["respawn_cooldown_remaining_s"] = maxf(0.0, float(cd.get("respawn_cooldown_s", tuning.get("default_respawn_cooldown_s", 90.0))))
+				cd["corpse_decayed"] = false
+				if not cd.has("respawn_eligible"):
+					cd["respawn_eligible"] = (cid != HUNT_TARGET_ID)
 
 
 func _trigger_hitstop(duration_s: float, heavy: bool, forward: Vector3, player_node: Node) -> void:

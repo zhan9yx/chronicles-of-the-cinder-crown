@@ -44,9 +44,13 @@ var _npc_population_count: int = 0
 var _region_proximity_accum: float = 0.0
 var _last_proximity_pos: Vector3 = Vector3(INF, INF, INF)
 var _current_weather_id: String = "clear"
+var _last_pop_weather_id: String = ""
 var _last_pop_dialogue_focus_id: String = ""
 var _active_station_action: String = ""
 var _npc_station_action_map: Dictionary = {}
+var _tracked_quest_id: String = ""
+var _quest_objective_progress: Dictionary = {} # quest_id -> {kind, count, target, objective_complete, advance_event, advance_target, base_detail, completed}
+var _last_observed_district_id: String = ""
 
 # Track A3/B8/B9 single-owner society, economy & inventory state
 var _npc_ecology: Node = null
@@ -276,9 +280,12 @@ func notify_warfront_changed(region_id: String, alert: String) -> bool:
 
 
 func notify_quest_flag_changed(flag_id: String, enabled: bool) -> bool:
+	var clean: String = flag_id.strip_edges()
+	if not clean.is_empty():
+		_dialogue_flags[clean] = enabled
 	if is_living_society_v2_active():
-		return _living_society_v2.on_quest_flag_changed(flag_id, enabled)
-	return false
+		return _living_society_v2.on_quest_flag_changed(clean, enabled)
+	return not clean.is_empty()
 
 
 func _quality_to_settlement_code(tier: String) -> int:
@@ -398,10 +405,68 @@ func get_regional_faction_standing(region_id: String) -> Dictionary:
 
 func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy: bool) -> Dictionary:
 	if not is_living_society_v2_active():
-		return {"ok": false, "reason": "living_society_inactive"}
+		return {"ok": false, "reason": "living_society_inactive", "player_inventory_settled": false}
+	if qty <= 0:
+		return {"ok": false, "reason": "invalid_qty", "player_inventory_settled": false}
+
+	# Live hosted world MUST back every regional trade with real player copper/inventory BEFORE mutating market or rep.
+	var enforce_wallet: bool = (_bound_host != null and is_instance_valid(_bound_host))
+	var quoted_total: int = 0
+	if enforce_wallet:
+		var quoted_unit: int = maxi(1, _living_society_v2.get_effective_regional_price(region_id, item_id))
+		quoted_total = quoted_unit * qty
+		if is_buy:
+			var cur_copper: int = int(_inventory.get("copper", 0))
+			if cur_copper < quoted_total:
+				return {
+					"ok": false,
+					"reason": "insufficient_copper",
+					"region_id": region_id,
+					"item_id": item_id,
+					"qty": qty,
+					"required_copper": quoted_total,
+					"available_copper": cur_copper,
+					"player_inventory_settled": false,
+				}
+		else:
+			var cur_qty: int = int(_inventory.get(item_id, 0))
+			if cur_qty < qty:
+				return {
+					"ok": false,
+					"reason": "insufficient_stock",
+					"region_id": region_id,
+					"item_id": item_id,
+					"qty": qty,
+					"required_qty": qty,
+					"available_qty": cur_qty,
+					"player_inventory_settled": false,
+				}
+
 	var res: Dictionary = _living_society_v2.execute_regional_market_trade(region_id, item_id, qty, is_buy)
 	if bool(res.get("ok", false)):
 		_trade_count += 1
+		var total_price: int = maxi(1, int(res.get("total_price", res.get("total_copper", quoted_total if quoted_total > 0 else qty * 10))))
+		var settled_inv: bool = false
+		if enforce_wallet:
+			if is_buy:
+				_inventory["copper"] = maxi(0, int(_inventory.get("copper", 0)) - total_price)
+				_inventory[item_id] = int(_inventory.get(item_id, 0)) + qty
+				settled_inv = true
+			else:
+				_inventory[item_id] = maxi(0, int(_inventory.get(item_id, 0)) - qty)
+				_inventory["copper"] = int(_inventory.get("copper", 0)) + total_price
+				settled_inv = true
+			var w: Variant = _world()
+			if w != null:
+				w.call("_refresh_hud_panels")
+		res["player_inventory_settled"] = settled_inv
+		res["player_copper"] = int(_inventory.get("copper", 0))
+		notify_gameplay_event("trade_completed", {
+			"region_id": region_id,
+			"item_id": item_id,
+			"qty": qty,
+			"is_buy": is_buy,
+		})
 		if _context != null:
 			_context.emit_domain_event(&"society.regional_trade_settled", res, _last_tick)
 	return res
@@ -5881,8 +5946,9 @@ func step_society_schedules(delta: float) -> void:
 		var pop: Node = _get_live_npc_population()
 		if pop != null:
 			pop.set("world_hours", hour_f)
-			if pop.has_method("set_weather"):
+			if pop.has_method("set_weather") and _current_weather_id != _last_pop_weather_id:
 				pop.call("set_weather", _current_weather_id)
+				_last_pop_weather_id = _current_weather_id
 			var dlg_open_pop: bool = w.hud != null and w.hud.is_npc_dialogue_open()
 			var next_focus_id: String = str(_active_dialogue_npc.get("npc_id", "")) if dlg_open_pop else ""
 			if next_focus_id != _last_pop_dialogue_focus_id:
@@ -5897,6 +5963,16 @@ func step_society_schedules(delta: float) -> void:
 				_npc_station_action_map[next_focus_id] = _active_station_action
 
 	_region_proximity_accum += delta
+	var live_dist_id: String = str(w._active_district_id).strip_edges()
+	if not live_dist_id.is_empty() and live_dist_id != _last_observed_district_id:
+		var prev_dist_id: String = _last_observed_district_id
+		_last_observed_district_id = live_dist_id
+		if not prev_dist_id.is_empty():
+			notify_gameplay_event("district_visited", {
+				"district_id": live_dist_id,
+				"from_district_id": prev_dist_id,
+				"target": live_dist_id,
+			})
 	if w.player != null and is_instance_valid(w.player):
 		var p_pos: Vector3 = w.player.global_position
 		var moved_far: bool = not _last_proximity_pos.is_finite() or p_pos.distance_to(_last_proximity_pos) >= 48.0
@@ -6004,17 +6080,47 @@ func execute_station_recipe(recipe_id: String) -> Dictionary:
 		var eff: Dictionary = res.get("effect", {}) as Dictionary
 		if eff.has("weapon_bonus_pct"):
 			w._weapon_bonus_pct = int(w._weapon_bonus_pct) + int(eff["weapon_bonus_pct"])
+		var vessel_recipe_id: String = str(res.get("vessel_recipe_id", "")).strip_edges()
+		var consume_via_vessel: bool = bool(res.get("consume_via_vessel", false))
+		var serving_temp_c: float = float(res.get("serving_temp_c", 62.0))
+		if not vessel_recipe_id.is_empty():
+			var inter_svc: Variant = _peer(&"world_interaction")
+			if inter_svc != null and inter_svc.has_method("fill_station_vessel"):
+				var vfill: Dictionary = inter_svc.call("fill_station_vessel", vessel_recipe_id) as Dictionary
+				res["vessel_fill"] = vfill
+				res["vessel_id"] = str(vfill.get("vessel_id", ""))
+				res["thermal_signal"] = vfill.get("thermal_signal", {})
+				notify_gameplay_event("vessel_filled", {
+					"recipe_id": recipe_id,
+					"vessel_recipe_id": vessel_recipe_id,
+					"vessel_id": str(vfill.get("vessel_id", "")),
+				})
 		var abuff: Dictionary = res.get("applied_buff", {}) as Dictionary
-		if not abuff.is_empty():
+		if not abuff.is_empty() and not consume_via_vessel:
 			w.call("apply_player_buff",
 				str(abuff.get("buff_id", "food_buff")),
 				str(abuff.get("label_zh", abuff.get("buff_id", "餐饮增益"))),
 				float(abuff.get("duration_s", 180.0)),
 				Color(0.46, 0.88, 0.44, 1.0)
 			)
+			var cb_food: Variant = _peer(&"world_combat")
+			if cb_food != null and cb_food.has_method("resolve_channel_interaction"):
+				res["consume_interaction"] = cb_food.call(
+					"resolve_channel_interaction",
+					{"archetype": "food_item", "temperature_c": serving_temp_c, "wetness_01": 0.4},
+					"living_actor",
+					"on_consume",
+					recipe_id,
+					true
+				)
 		var craft_xp: int = int(res.get("xp_reward", res.get("profession_xp", 0)))
 		if craft_xp > 0:
 			_forward_rpg_sub_profession_xp(w, str(res.get("profession", "")), craft_xp)
+		notify_gameplay_event("item_crafted", {
+			"recipe_id": recipe_id,
+			"output_item": str(res.get("output_item", recipe_id)),
+			"output_qty": int(res.get("output_qty", 1)),
+		})
 		w.call("_play_sfx", "craft_anvil")
 		if w.hud != null:
 			var cam: Camera3D = w.player.camera if w.player != null else null
@@ -6029,6 +6135,108 @@ func execute_station_recipe(recipe_id: String) -> Dictionary:
 		if w.hud != null:
 			w.hud.show_toast("制作未完成 (%s)" % str(res.get("reason", "材料不足")), 1.8)
 	return res
+
+
+func consume_item_or_vessel(target_id: String) -> Dictionary:
+	var clean: String = target_id.strip_edges()
+	if clean.is_empty():
+		return {"ok": false, "reason": "empty_target_id"}
+	var inter_svc: Variant = _peer(&"world_interaction")
+	if inter_svc != null and inter_svc.has_method("find_filled_station_vessel_for_recipe") and inter_svc.has_method("consume_filled_vessel"):
+		var matched_vid: String = str(inter_svc.call("find_filled_station_vessel_for_recipe", clean))
+		if not matched_vid.is_empty():
+			return inter_svc.call("consume_filled_vessel", matched_vid) as Dictionary
+	var owned: int = int(_inventory.get(clean, 0))
+	if owned <= 0:
+		return {"ok": false, "reason": "item_or_vessel_not_available", "target_id": clean}
+	_inventory[clean] = owned - 1
+	var temp_c: float = 56.0
+	if clean.contains("mint") or clean.contains("cold") or clean.contains("ice"):
+		temp_c = 6.0
+	elif clean.contains("cocoa"):
+		temp_c = 76.0
+	elif clean.contains("stew") or clean.contains("broth"):
+		temp_c = 82.0
+	elif clean.contains("healing"):
+		temp_c = 28.0
+	var interaction: Dictionary = {}
+	var cb_svc: Variant = _peer(&"world_combat")
+	if cb_svc != null and cb_svc.has_method("resolve_channel_interaction"):
+		interaction = cb_svc.call(
+			"resolve_channel_interaction",
+			{"archetype": "food_item", "temperature_c": temp_c, "wetness_01": 0.5, "recipe_id": clean},
+			"living_actor",
+			"on_consume",
+			clean,
+			true
+		) as Dictionary
+	var w: Variant = _world()
+	if clean.contains("healing") and cb_svc != null and cb_svc.has_method("apply_player_healing"):
+		cb_svc.call("apply_player_healing", 45.0, 20.0)
+	elif w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("restore_vitals"):
+		w.player.restore_vitals(18.0, 24.0)
+	if w != null:
+		w.call("_update_environment_and_buffs", 0.0)
+		w.call("_refresh_hud_panels")
+	return {
+		"ok": true,
+		"consumed_item": clean,
+		"remaining_qty": int(_inventory.get(clean, 0)),
+		"consumed_temp_c": temp_c,
+		"interaction": interaction,
+		"applied_statuses": interaction.get("applied_statuses", []),
+	}
+
+
+func repair_player_equipment(slot_id: String = "weapon", use_repair_kit: bool = false) -> Dictionary:
+	var w: Variant = _world()
+	if w == null or _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("repair_equipment_at_station"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var cb_svc: Variant = _peer(&"world_combat")
+	if cb_svc == null or not cb_svc.has_method("get_equipment_durability") or not cb_svc.has_method("repair_equipment"):
+		return {"ok": false, "reason": "combat_service_unavailable"}
+	var clean_slot: String = slot_id.strip_edges().to_lower()
+	var dur_before: float = float(cb_svc.call("get_equipment_durability", clean_slot))
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var rep_res: Dictionary = _station_economy.call(
+		"repair_equipment_at_station",
+		clean_slot,
+		dur_before,
+		_inventory,
+		coins_before,
+		use_repair_kit,
+		w._runtime_node
+	) as Dictionary
+	if not bool(rep_res.get("ok", false)):
+		w.call("_play_sfx", "ui_error")
+		return rep_res
+	if bool(rep_res.get("already_full", false)):
+		rep_res["durability_after"] = dur_before
+		rep_res["xp_awarded"] = 0
+		return rep_res
+	_inventory["copper"] = int(rep_res.get("coins", coins_before))
+	var delta_restore: float = maxf(0.0, float(rep_res.get("restore_delta", 0.0)))
+	var cb_rep_v: Variant = cb_svc.call("repair_equipment", clean_slot, delta_restore)
+	var dur_after: float = float((cb_rep_v as Dictionary).get("durability_01", cb_svc.call("get_equipment_durability", clean_slot))) if (cb_rep_v is Dictionary) else float(cb_svc.call("get_equipment_durability", clean_slot))
+	rep_res["durability_after"] = dur_after
+	var xp_awarded: int = maxi(0, int(rep_res.get("profession_xp", 0)))
+	rep_res["xp_awarded"] = xp_awarded
+	if xp_awarded > 0:
+		_forward_rpg_sub_profession_xp(w, "blacksmithing", xp_awarded)
+	var mat_used: String = str(rep_res.get("material_used", "")).strip_edges()
+	var repair_method: String = mat_used if not mat_used.is_empty() else ("coins" if int(rep_res.get("coins_spent", 0)) > 0 else "forge_station")
+	notify_gameplay_event("equipment_repaired", {
+		"slot_id": clean_slot,
+		"method": repair_method,
+		"material_used": mat_used,
+		"durability_after": dur_after,
+	})
+	w.call("_play_sfx", "craft_anvil")
+	if w.hud != null:
+		w.hud.show_toast("装备修缮完成: %s 耐久度恢复至 %d%%" % [clean_slot, int(round(dur_after * 100.0))], 2.0)
+		w.hud.push_log("铁匠工位修缮: %s 耐久 %.0f%% -> %.0f%%。" % [clean_slot, dur_before * 100.0, dur_after * 100.0], "action")
+	w.call("_refresh_hud_panels")
+	return rep_res
 
 
 func execute_world_market_trade(item_id: String, qty: int, is_buy: bool, district_id: String = "") -> Dictionary:
@@ -6077,9 +6285,13 @@ func _forward_rpg_sub_profession_xp(w: Variant, station_profession: String, xp_d
 		return
 	var sub_map: Dictionary = {
 		"blacksmithing": "Blacksmith",
+		"smithing": "Blacksmith",
 		"alchemy": "Alchemist",
 		"cooking": "Chef",
+		"baking": "Chef",
+		"brewing": "Chef",
 		"mercantile": "Merchant",
+		"trading": "Merchant",
 	}
 	var target_sub: String = str(sub_map.get(station_profession.strip_edges().to_lower(), ""))
 	if not target_sub.is_empty() and rpg.has_method("select_sub_profession"):
@@ -6108,10 +6320,345 @@ func build_society_world_ctx(extra: Dictionary = {}) -> Dictionary:
 		"weather": str(w.WEATHER_MODES[w._weather_index]["id"]) if w != null else "clear",
 		"district": str(w._active_district_id) if w != null else "hydro_mill",
 		"player_inventory": _inventory,
+		"quest_progress_by_id": _quest_objective_progress.duplicate(true),
 	}
 	for k: Variant in extra.keys():
 		ctx[k] = extra[k]
 	return ctx
+
+
+func _build_quest_objective_spec(quest_id: String, base_detail: String = "") -> Dictionary:
+	var spec: Dictionary = {
+		"quest_id": quest_id,
+		"kind": "generic",
+		"count": 0,
+		"target": 1,
+		"objective_complete": false,
+		"completed": false,
+		"advance_event": "",
+		"advance_target": "",
+		"base_detail": base_detail,
+	}
+	match quest_id:
+		"quest_frontier_wilds_bounty":
+			spec["kind"] = "creature_kill"
+			spec["advance_event"] = "frontier_raiders_cleared"
+			spec["advance_target"] = "west_gate_wilds"
+		"q_wilds_hunt":
+			spec["kind"] = "creature_kill"
+		"quest_hydro_quench_sample":
+			spec["kind"] = "quench_water_drawn"
+			spec["advance_event"] = "quench_water_drawn"
+			spec["advance_target"] = "hydro_mill_trough"
+		"quest_sluice_waterwheel_test":
+			spec["kind"] = "sluice_toggled"
+			spec["advance_event"] = "sluice_gate_verified"
+			spec["advance_target"] = "west_canyon_sluice"
+		"quest_harbor_customs_manifest":
+			spec["kind"] = "chest_opened"
+			spec["advance_event"] = "customs_crates_tallied"
+			spec["advance_target"] = "twin_arch_quay"
+		"quest_harbor_night_lanterns":
+			spec["kind"] = "brazier_inspected"
+			spec["advance_event"] = "harbor_lanterns_checked"
+			spec["advance_target"] = "harbor_watch_posts"
+		"quest_market_patrol_report":
+			spec["kind"] = "district_visited"
+			spec["advance_event"] = "west_meadow_scouted"
+			spec["advance_target"] = "west_gate_meadow"
+		"quest_citadel_beacon_check":
+			spec["kind"] = "brazier_inspected"
+			spec["advance_event"] = "citadel_beacon_inspected"
+			spec["advance_target"] = "citadel_high_beacon"
+		"q_ch1_deepwell_threshold":
+			spec["kind"] = "dungeon_delve"
+	return spec
+
+
+func set_tracked_quest(quest_id: String) -> Dictionary:
+	var clean_id: String = quest_id.strip_edges()
+	if clean_id.is_empty():
+		return {"ok": false, "reason": "empty_quest_id"}
+	var w: Variant = _world()
+	_tracked_quest_id = clean_id
+	var found_title: String = clean_id
+	if w != null and w._quests is Array:
+		var idx: int = -1
+		for i: int in range(w._quests.size()):
+			var q: Dictionary = w._quests[i] as Dictionary
+			if str(q.get("id", "")) == clean_id:
+				idx = i
+				found_title = str(q.get("title", clean_id))
+				break
+		if idx > 0:
+			var moved: Dictionary = w._quests[idx]
+			w._quests.remove_at(idx)
+			w._quests.push_front(moved)
+		w.call("_refresh_hud_panels")
+	if _context != null:
+		_context.emit_domain_event(&"society.quest_tracked", {
+			"quest_id": clean_id,
+			"title": found_title,
+		}, _last_tick)
+	return {"ok": true, "quest_id": clean_id, "title": found_title}
+
+
+func get_tracked_quest() -> Dictionary:
+	var w: Variant = _world()
+	if w != null and w._quests is Array:
+		for q: Dictionary in w._quests:
+			if str(q.get("id", "")) == _tracked_quest_id and not _tracked_quest_id.is_empty():
+				var out: Dictionary = q.duplicate(true)
+				out["progress"] = get_quest_progress(_tracked_quest_id)
+				return out
+		for q_any: Dictionary in w._quests:
+			if not bool(q_any.get("completed", false)):
+				var out_any: Dictionary = q_any.duplicate(true)
+				out_any["progress"] = get_quest_progress(str(q_any.get("id", "")))
+				return out_any
+	return {"id": _tracked_quest_id, "progress": get_quest_progress(_tracked_quest_id)}
+
+
+func get_quest_progress(quest_id: String) -> Dictionary:
+	var clean: String = quest_id.strip_edges()
+	if not _quest_objective_progress.has(clean):
+		return {}
+	return (_quest_objective_progress[clean] as Dictionary).duplicate(true)
+
+
+func discover_notice_board_quests(site_or_district_id: String = "") -> Dictionary:
+	var w: Variant = _world()
+	var target_site: String = site_or_district_id.strip_edges()
+	if target_site.is_empty() and w != null:
+		target_site = str(w._active_district_id)
+	var board_res: Dictionary = {}
+	var legacy_offers: Array = []
+	var authored_offers: Array = []
+	var q_svc: Variant = _peer(&"world_quest")
+	if q_svc != null:
+		if q_svc.has_method("get_regional_quest_board"):
+			board_res = q_svc.call("get_regional_quest_board", 201, target_site, {}) as Dictionary
+			if board_res.get("authored_offers", null) is Array:
+				authored_offers = (board_res["authored_offers"] as Array).duplicate(true)
+			if board_res.get("legacy_npc_offers", null) is Array:
+				legacy_offers = (board_res["legacy_npc_offers"] as Array).duplicate(true)
+		if legacy_offers.is_empty() and q_svc.has_method("get_legacy_npc_quest_ids"):
+			for qid_s: String in (q_svc.call("get_legacy_npc_quest_ids") as PackedStringArray):
+				var qst: Dictionary = q_svc.call("get_legacy_npc_quest_state", qid_s) as Dictionary
+				if str(qst.get("state", "available")) == "available":
+					var qspec: Dictionary = q_svc.call("get_legacy_npc_quest_spec", qid_s) as Dictionary
+					legacy_offers.append({
+						"quest_id": qid_s,
+						"npc_id": str(qspec.get("npc_id", qst.get("npc_id", ""))),
+						"title_zh": str(qspec.get("title_zh", qid_s)),
+						"objective_zh": str(qspec.get("objective_zh", "")),
+						"source": "notice_board",
+					})
+	return {
+		"ok": true,
+		"district_id": target_site,
+		"legacy_npc_offers": legacy_offers,
+		"authored_offers": authored_offers,
+		"total_available": legacy_offers.size() + authored_offers.size(),
+		"board_raw": board_res,
+	}
+
+
+func accept_board_quest(quest_id: String, source: String = "notice_board") -> Dictionary:
+	var clean_qid: String = quest_id.strip_edges()
+	if clean_qid.is_empty():
+		return {"ok": false, "reason": "empty_quest_id"}
+	var q_svc: Variant = _peer(&"world_quest")
+	if q_svc != null and q_svc.has_method("get_legacy_npc_quest_spec"):
+		var qspec: Dictionary = q_svc.call("get_legacy_npc_quest_spec", clean_qid) as Dictionary
+		if not qspec.is_empty():
+			var npc_id: String = str(qspec.get("npc_id", ""))
+			if not npc_id.is_empty() and _society_director != null and is_instance_valid(_society_director):
+				var dres: Dictionary = choose_society_dialogue_option(npc_id, "quest_commission")
+				dres["source"] = source
+				return dres
+	var w: Variant = _world()
+	if q_svc != null and q_svc.has_method("start_authored_quest"):
+		var ares: Dictionary = q_svc.call("start_authored_quest", 201, clean_qid, {"skip_trigger_check": true}) as Dictionary
+		if bool(ares.get("ok", false)):
+			var title_s: String = str(ares.get("title", clean_qid))
+			var detail_s: String = str(ares.get("objective", "完成悬赏委托目标"))
+			if w != null:
+				var exists_q: bool = false
+				for q_it: Dictionary in w._quests:
+					if str(q_it.get("id", "")) == clean_qid:
+						exists_q = true
+						break
+				if not exists_q:
+					w._quests.append({
+						"id": clean_qid,
+						"title": title_s,
+						"detail": detail_s,
+						"completed": false,
+					})
+			if not _quest_objective_progress.has(clean_qid):
+				_quest_objective_progress[clean_qid] = _build_quest_objective_spec(clean_qid, detail_s)
+			set_tracked_quest(clean_qid)
+			ares["source"] = source
+			return ares
+	if q_svc != null and q_svc.has_method("accept_quest"):
+		q_svc.call("accept_quest", clean_qid, "started")
+	if w != null:
+		var found_q: bool = false
+		for q_e: Dictionary in w._quests:
+			if str(q_e.get("id", "")) == clean_qid:
+				found_q = true
+				break
+		if not found_q:
+			w._quests.append({
+				"id": clean_qid,
+				"title": clean_qid,
+				"detail": "完成告示板委托目标",
+				"completed": false,
+			})
+	if not _quest_objective_progress.has(clean_qid):
+		_quest_objective_progress[clean_qid] = _build_quest_objective_spec(clean_qid, "完成告示板委托目标")
+	set_tracked_quest(clean_qid)
+	return {"ok": true, "quest_id": clean_qid, "source": source}
+
+
+func notify_gameplay_event(event_kind: String, payload: Dictionary = {}) -> Dictionary:
+	var kind_s: String = event_kind.strip_edges()
+	var w: Variant = _world()
+	var progressed: Array[String] = []
+	var q_svc: Variant = _peer(&"world_quest")
+
+	if kind_s == "dungeon_entered" and w != null:
+		var has_delve_q: bool = false
+		for q_d: Dictionary in w._quests:
+			if str(q_d.get("id", "")) == "q_ch1_deepwell_threshold":
+				has_delve_q = true
+				break
+		if not has_delve_q:
+			w._quests.append({
+				"id": "q_ch1_deepwell_threshold",
+				"title": "深井遗迹初探",
+				"detail": "击败深井第 %d 层魔物并清剿本层" % int(payload.get("floor_index", 1)),
+				"completed": false,
+			})
+		if not _quest_objective_progress.has("q_ch1_deepwell_threshold"):
+			_quest_objective_progress["q_ch1_deepwell_threshold"] = _build_quest_objective_spec("q_ch1_deepwell_threshold", "击败深井魔物并清剿本层")
+		if q_svc != null and q_svc.has_method("accept_quest"):
+			q_svc.call("accept_quest", "q_ch1_deepwell_threshold", "floor_%d" % int(payload.get("floor_index", 1)))
+
+	if kind_s == "creature_killed" and w != null:
+		if not _quest_objective_progress.has("q_wilds_hunt"):
+			for q_wh: Dictionary in w._quests:
+				if str(q_wh.get("id", "")) == "q_wilds_hunt" and not bool(q_wh.get("completed", false)):
+					_quest_objective_progress["q_wilds_hunt"] = _build_quest_objective_spec("q_wilds_hunt", str(q_wh.get("detail", "")))
+					break
+
+	var event_match_kind: String = kind_s
+	if kind_s == "creature_killed":
+		event_match_kind = "creature_kill"
+	elif kind_s == "dungeon_monster_defeated" or kind_s == "dungeon_floor_cleared":
+		event_match_kind = "dungeon_delve"
+
+	for qid_v: Variant in _quest_objective_progress.keys():
+		var qid: String = str(qid_v)
+		var rec: Dictionary = _quest_objective_progress[qid] as Dictionary
+		if bool(rec.get("completed", false)):
+			continue
+		var r_kind: String = str(rec.get("kind", ""))
+		var r_adv_ev: String = str(rec.get("advance_event", ""))
+		var matched: bool = (r_kind == event_match_kind) or (not r_adv_ev.is_empty() and r_adv_ev == kind_s)
+		if not matched:
+			continue
+		var cur_cnt: int = int(rec.get("count", 0)) + 1
+		var tgt_cnt: int = maxi(1, int(rec.get("target", 1)))
+		rec["count"] = cur_cnt
+		var became_complete: bool = cur_cnt >= tgt_cnt and not bool(rec.get("objective_complete", false))
+		if cur_cnt >= tgt_cnt:
+			rec["objective_complete"] = true
+		_quest_objective_progress[qid] = rec
+		progressed.append(qid)
+
+		if became_complete and q_svc != null and q_svc.has_method("advance_legacy_npc_quest"):
+			var qspec_chk: Dictionary = q_svc.call("get_legacy_npc_quest_spec", qid) as Dictionary if q_svc.has_method("get_legacy_npc_quest_spec") else {}
+			if not qspec_chk.is_empty():
+				q_svc.call(
+					"advance_legacy_npc_quest",
+					1,
+					qid,
+					str(rec.get("advance_event", "")),
+					str(rec.get("advance_target", ""))
+				)
+				sync_society_director_quests()
+
+		if w != null and w._quests is Array:
+			for qi: int in range(w._quests.size()):
+				var q_row: Dictionary = w._quests[qi] as Dictionary
+				if str(q_row.get("id", "")) == qid:
+					var base_d: String = str(rec.get("base_detail", q_row.get("detail", "")))
+					if bool(rec.get("objective_complete", false)):
+						q_row["detail"] = "%s (%d/%d 已达成，可回报交付)" % [base_d, mini(cur_cnt, tgt_cnt), tgt_cnt]
+					else:
+						q_row["detail"] = "%s (%d/%d)" % [base_d, cur_cnt, tgt_cnt]
+					w._quests[qi] = q_row
+					break
+
+		if qid == "q_wilds_hunt" and bool(rec.get("objective_complete", false)) and w != null:
+			rec["completed"] = true
+			_quest_objective_progress[qid] = rec
+			w.call("_complete_quest", "q_wilds_hunt")
+		elif qid == "q_ch1_deepwell_threshold" and kind_s == "dungeon_floor_cleared" and w != null:
+			rec["completed"] = true
+			_quest_objective_progress[qid] = rec
+			w.call("_complete_quest", "q_ch1_deepwell_threshold")
+
+	if not progressed.is_empty():
+		if w != null:
+			w.call("_refresh_hud_panels")
+		if _context != null:
+			_context.emit_domain_event(&"society.quest_objective_progressed", {
+				"event_kind": kind_s,
+				"progressed_quests": progressed,
+			}, _last_tick)
+	return {"ok": true, "event_kind": kind_s, "progressed_quests": progressed}
+
+
+func notify_district_visited(district_id: String) -> Dictionary:
+	var clean_d: String = district_id.strip_edges()
+	if clean_d.is_empty():
+		return {"ok": false, "reason": "empty_district_id"}
+	var prev_d: String = _last_observed_district_id
+	_last_observed_district_id = clean_d
+	return notify_gameplay_event("district_visited", {
+		"district_id": clean_d,
+		"from_district_id": prev_d,
+		"target": clean_d,
+	})
+
+
+func _on_streaming_district_changed(ev: Dictionary) -> void:
+	var payload_v: Variant = ev.get("payload", ev)
+	var dist_id: String = str((payload_v as Dictionary).get("district_id", "")) if (payload_v is Dictionary) else ""
+	if not dist_id.is_empty():
+		notify_district_visited(dist_id)
+
+
+func turn_in_quest(quest_id: String, npc_id: String = "") -> Dictionary:
+	var clean_qid: String = quest_id.strip_edges()
+	if clean_qid.is_empty():
+		return {"ok": false, "reason": "empty_quest_id"}
+	var target_npc: String = npc_id.strip_edges()
+	var q_svc: Variant = _peer(&"world_quest")
+	if target_npc.is_empty() and q_svc != null and q_svc.has_method("get_legacy_npc_quest_spec"):
+		var qspec: Dictionary = q_svc.call("get_legacy_npc_quest_spec", clean_qid) as Dictionary
+		target_npc = str(qspec.get("npc_id", ""))
+	if not target_npc.is_empty() and _society_director != null and is_instance_valid(_society_director):
+		return choose_society_dialogue_option(target_npc, "quest_commission")
+	var w: Variant = _world()
+	if w != null:
+		w.call("_complete_quest", clean_qid)
+	if q_svc != null and q_svc.has_method("complete_quest"):
+		q_svc.call("complete_quest", clean_qid)
+	return {"ok": true, "quest_id": clean_qid, "trigger": "complete_quest"}
 
 
 func open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) -> void:
@@ -6268,12 +6815,36 @@ func handle_society_dialogue_result(res: Dictionary) -> void:
 						"detail": str(qrec.get("objective_zh", "")),
 						"completed": false,
 					})
+				if not _quest_objective_progress.has(qid):
+					_quest_objective_progress[qid] = _build_quest_objective_spec(qid, str(qrec.get("objective_zh", "")))
+				set_tracked_quest(qid)
 			if w.hud != null:
 				w.hud.show_toast("承接委托: %s" % str(qrec.get("title_zh", qid)), 2.2)
 				w.hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
 		"complete_quest":
 			var qrec_c: Dictionary = rewards.get("quest", {}) as Dictionary
 			var qid_c: String = str(qrec_c.get("quest_id", ""))
+			var r_items_v: Variant = rewards.get("items", null)
+			if r_items_v is Dictionary:
+				for rk_v: Variant in (r_items_v as Dictionary).keys():
+					var rk: String = str(rk_v).strip_edges()
+					var rqty: int = maxi(1, int((r_items_v as Dictionary)[rk_v]))
+					if not rk.is_empty():
+						_inventory[rk] = int(_inventory.get(rk, 0)) + rqty
+			var xp_reward: int = int(rewards.get("xp", 0))
+			if xp_reward > 0:
+				var cb_xp: Variant = _peer(&"world_combat")
+				if cb_xp != null and cb_xp.has_method("award_combat_xp"):
+					cb_xp.call("award_combat_xp", xp_reward, "quest:" + qid_c)
+			var f_id_c: String = str(rewards.get("faction_id", "")).strip_edges()
+			var f_delta_c: int = int(rewards.get("faction_standing_delta", 0))
+			if not f_id_c.is_empty() and f_delta_c != 0 and is_living_society_v2_active():
+				_living_society_v2.adjust_faction_reputation(f_id_c, f_delta_c)
+			if not qid_c.is_empty():
+				notify_quest_flag_changed("flag_%s_completed" % qid_c, true)
+				if _quest_objective_progress.has(qid_c):
+					(_quest_objective_progress[qid_c] as Dictionary)["objective_complete"] = true
+					(_quest_objective_progress[qid_c] as Dictionary)["completed"] = true
 			if qid_c == "q_hydro_mill":
 				var settle_try: Dictionary = w.call("mill_settle_contract") as Dictionary
 				if bool(settle_try.get("ok", false)) and w.hud != null:
@@ -6282,6 +6853,12 @@ func handle_society_dialogue_result(res: Dictionary) -> void:
 				w.call("_play_sfx", "quest_chime")
 				if not qid_c.is_empty():
 					w.call("_complete_quest", qid_c)
+					if _tracked_quest_id == qid_c:
+						_tracked_quest_id = ""
+						for q_next: Dictionary in w._quests:
+							if not bool(q_next.get("completed", false)):
+								_tracked_quest_id = str(q_next.get("id", ""))
+								break
 				if w.hud != null:
 					w.hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
 					w.hud.close_npc_dialogue()
@@ -6511,9 +7088,13 @@ func cleanup_society_runtime() -> void:
 	_region_proximity_accum = 0.0
 	_last_proximity_pos = Vector3(INF, INF, INF)
 	_current_weather_id = "clear"
+	_last_pop_weather_id = ""
 	_last_pop_dialogue_focus_id = ""
 	_active_station_action = ""
 	_npc_station_action_map.clear()
+	_tracked_quest_id = ""
+	_quest_objective_progress.clear()
+	_last_observed_district_id = ""
 	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
@@ -6606,6 +7187,10 @@ func _on_configure(context: WorldContext) -> Error:
 	}
 	_estate_level = 1
 	_trade_count = 0
+	_tracked_quest_id = ""
+	_quest_objective_progress.clear()
+	_last_pop_weather_id = ""
+	_last_observed_district_id = ""
 
 	if context.world_root != null and is_instance_valid(context.world_root):
 		_living_society_v2 = LivingSocietyV2.new()
@@ -6618,6 +7203,12 @@ func _on_configure(context: WorldContext) -> Error:
 			_living_society_v2.regional_caravan_disrupted.connect(_on_regional_caravan_disrupted)
 		if not _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.connect(_on_living_rumor_propagated)
+	return OK
+
+
+func _on_activate() -> Error:
+	if _context != null:
+		_context.subscribe_domain_event(get_service_id(), &"streaming.district_changed", Callable(self, "_on_streaming_district_changed"))
 	return OK
 
 
@@ -6659,6 +7250,10 @@ func _on_capture_state() -> Dictionary:
 			"war_alert": _world_event_war_alert,
 			"sub_biome_id": _current_sub_biome_id,
 		}
+	if not _tracked_quest_id.is_empty():
+		out["tracked_quest_id"] = _tracked_quest_id
+	if not _quest_objective_progress.is_empty():
+		out["quest_objective_progress"] = _quest_objective_progress.duplicate(true)
 	return out
 
 
@@ -6669,6 +7264,8 @@ func _on_restore_state(data: Dictionary) -> Error:
 	_estate_level = maxi(1, int(data.get("estate_level", 1)))
 	_trade_count = maxi(0, int(data.get("trade_count", 0)))
 	_market_disruptions = (data.get("market_disruptions", {}) as Dictionary).duplicate(true)
+	_tracked_quest_id = str(data.get("tracked_quest_id", ""))
+	_quest_objective_progress = (data.get("quest_objective_progress", {}) as Dictionary).duplicate(true)
 	var ls_v: Variant = data.get("living_society_v2", null)
 	if is_living_society_v2_active() and ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
 		if not _living_society_v2.restore_society_state(ls_v as Dictionary):
