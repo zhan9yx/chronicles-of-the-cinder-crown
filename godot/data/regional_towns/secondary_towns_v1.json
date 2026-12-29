@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Cultural regional town architecture, gate styles, dry-shell market squares, and perimeter fence kits for all 8 secondary regional towns plus pilot town metadata.",
+  "description": "Cultural regional town architecture, gate styles, dry-shell market squares, 5-ring organic hamlet yard clutter, agricultural belts, woodland backdrops, and perimeter fence kits for all 8 secondary regional towns plus pilot town metadata.",
   "towns": {
     "town_caravan_crossing": {
       "townId": "town_caravan_crossing",
@@ -8,6 +8,7 @@
       "biome": "wildflower_meadow",
       "cultureId": "dawncrest",
       "pilotPreserveLegacyLots": true,
+      "enableMarketSquareApron": true,
       "gateStyle": "steppe_timber",
       "gatePalette": {
         "stone": "#a59d8d",
@@ -23,17 +24,20 @@
         "curb": "#b5ae9d"
       },
       "fenceStyle": "timber_split_rail",
-      "fenceMaxArcs": 2,
-      "fenceMaxArcLengthM": 26.0,
+      "fenceMaxArcs": 3,
+      "fenceMaxArcLengthM": 34.0,
+      "agriculturalStyle": "meadow_loam_crops",
       "marketSquare": {
         "wellAssetId": "c7_town_civic_well_pavilion",
         "dryShellOnly": true,
         "stallAssetIds": [
           "c10_urb_slanted_veggie_stall",
+          "c10_urb_striped_market_awning",
           "c10_urb_twowheel_plank_handcart"
         ],
         "benchAssetIds": [
-          "c10_rdw_shaded_traveler_bench"
+          "c10_rdw_shaded_traveler_bench",
+          "c10_urb_stoneslab_alley_bench"
         ],
         "lampAssetIds": [
           "c10_urb_twinarm_iron_lamppost",
@@ -41,8 +45,39 @@
           "c10_run_stone_hand_brazier"
         ],
         "noticeBoardAssetId": "c10_rdw_fourway_wood_signpost",
-        "cobbleRadiusM": 14.0
+        "cobbleRadiusM": 13.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_roped_cargo_crate_pile",
+        "fnd_edge_apothecary_herb_planter_trough",
+        "c8_str_alley_clothesline_rack",
+        "c10_urb_burlap_grain_pallet",
+        "c10_urb_claypot_geranium_box",
+        "c10_urb_stoneslab_alley_bench"
+      ],
+      "agriculturalProps": [
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_scarecrow_guard_mound",
+        "c10_frm_thatched_beehive_rack",
+        "c10_frm_grain_sunning_stone_yard",
+        "c10_frm_split_firewood_stack"
+      ],
+      "backdropTreeAssetIds": [
+        "c1_flora_summer_canopy_white_oak",
+        "c10_bir_tiered_canopy_ancient_oak",
+        "c10_bir_mossy_old_beech_tree",
+        "c10_bir_towering_silver_poplar",
+        "c10_bir_buttress_giant_whitebirch"
+      ],
+      "backdropShrubAssetIds": [
+        "eco_can_hawthorn_hedgerow_dense",
+        "eco_can_bramble_blackberry_thicket",
+        "c10_bir_hazelnut_broadleaf_shrub",
+        "c10_bir_blueberry_fruiting_bush",
+        "c10_bir_forest_floor_moss_boulder"
+      ],
       "buildingRoster": [
         "c7_town_civic_well_pavilion",
         "c7_town_market_stalls_t1",
@@ -75,6 +110,7 @@
         "curb": "#a17d67"
       },
       "fenceStyle": "dry_stone_wall",
+      "agriculturalStyle": "canyon_stone_terraces",
       "marketSquare": {
         "wellAssetId": "c8_str_stepped_stone_well",
         "dryShellOnly": true,
@@ -93,8 +129,36 @@
           "mc_lit_plaza_tripod_iron_brazier"
         ],
         "noticeBoardAssetId": "c10_urb_stepped_cap_notice_pillar",
-        "cobbleRadiusM": 15.5
+        "cobbleRadiusM": 15.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_rope_bound_crates_pallet",
+        "fnd_edge_potter_terracotta_amphora_group",
+        "c8_str_backalley_crate_pile",
+        "fnd_edge_cooper_stave_hoop_bundle",
+        "c10_urb_stoneslab_alley_bench",
+        "c10_urb_twowheel_plank_handcart",
+        "fnd_edge_stacked_firewood_eave_rack"
+      ],
+      "agriculturalProps": [
+        "c10_frm_grain_sunning_stone_yard",
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_split_firewood_stack",
+        "mc_wild_hay_wain_roadside_cart",
+        "c10_frm_thatched_beehive_rack"
+      ],
+      "backdropTreeAssetIds": [
+        "c10_dsv_twisted_golden_poplar",
+        "eco_can_scots_pine_windswept_crown",
+        "c10_bir_woodedge_crooked_locust"
+      ],
+      "backdropShrubAssetIds": [
+        "c10_dsv_desert_tamarisk_thicket",
+        "c10_dsv_cliff_draped_bramble_bush",
+        "eco_can_steppe_sagebrush_tussock_group",
+        "eco_can_juniper_low_rock_shrub"
+      ],
       "buildingRoster": [
         "c9_cap_iv_veinsilver_assay_vault",
         "c6_homeland_dwarf_ore_market_stall",
@@ -127,6 +191,7 @@
         "curb": "#b9aa8f"
       },
       "fenceStyle": "timber_split_rail",
+      "agriculturalStyle": "steppe_barley_terraces",
       "marketSquare": {
         "wellAssetId": "c10_urb_windlass_street_well",
         "dryShellOnly": true,
@@ -145,8 +210,37 @@
           "c10_urb_brass_windproof_lamp"
         ],
         "noticeBoardAssetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
-        "cobbleRadiusM": 16.0
+        "cobbleRadiusM": 15.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_burlap_grain_pallet",
+        "c8_str_alley_clothesline_rack",
+        "c10_urb_roped_cargo_crate_pile",
+        "c10_urb_stoneslab_alley_bench",
+        "c10_urb_twowheel_plank_handcart",
+        "c8_str_firewood_stack_corner"
+      ],
+      "agriculturalProps": [
+        "c10_frm_domed_tall_haystack",
+        "mc_wild_hay_wain_roadside_cart",
+        "c10_frm_scarecrow_guard_mound",
+        "c10_frm_grain_sunning_stone_yard",
+        "c10_frm_split_firewood_stack"
+      ],
+      "backdropTreeAssetIds": [
+        "eco_can_scots_pine_windswept_crown",
+        "c10_bir_woodedge_crooked_locust",
+        "c1_flora_summer_canopy_white_oak",
+        "eco_can_spruce_conifer_tiered_tall"
+      ],
+      "backdropShrubAssetIds": [
+        "eco_can_highland_heather_gorse_patch",
+        "eco_can_juniper_low_rock_shrub",
+        "eco_can_steppe_sagebrush_tussock_group",
+        "eco_can_hawthorn_hedgerow_dense"
+      ],
       "buildingRoster": [
         "c9_blp_highland_hearth_manor",
         "c6_homeland_orc_pelt_bazaar_stall",
@@ -179,6 +273,7 @@
         "curb": "#9ea9b6"
       },
       "fenceStyle": "dry_stone_wall",
+      "agriculturalStyle": "alpine_root_terraces",
       "marketSquare": {
         "wellAssetId": "c10_urb_octagonal_water_basin",
         "dryShellOnly": true,
@@ -197,8 +292,36 @@
           "c10_urb_brass_windproof_lamp"
         ],
         "noticeBoardAssetId": "u_sec_street_notice_plinth_stone",
-        "cobbleRadiusM": 14.5
+        "cobbleRadiusM": 14.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_stacked_firewood_eave_rack",
+        "c8_str_firewood_stack_corner",
+        "fnd_edge_rope_bound_crates_pallet",
+        "c10_urb_roped_cargo_crate_pile",
+        "c10_urb_stoneslab_alley_bench",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_twowheel_plank_handcart"
+      ],
+      "agriculturalProps": [
+        "c10_frm_split_firewood_stack",
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_grain_sunning_stone_yard",
+        "mc_wild_hay_wain_roadside_cart"
+      ],
+      "backdropTreeAssetIds": [
+        "c5_flr_winter_rime_snow_spruce",
+        "c1_flora_winter_snowladen_larch",
+        "eco_can_snow_laden_fir_boughs",
+        "eco_can_spruce_conifer_tiered_tall",
+        "eco_can_scots_pine_windswept_crown"
+      ],
+      "backdropShrubAssetIds": [
+        "c10_alp_creeping_alpine_juniper",
+        "eco_can_juniper_low_rock_shrub",
+        "eco_can_highland_heather_gorse_patch"
+      ],
       "buildingRoster": [
         "c10_run_summit_brass_observatory",
         "c9_blp_pinebough_lantern_waystation",
@@ -231,6 +354,7 @@
         "curb": "#899485"
       },
       "fenceStyle": "timber_split_rail",
+      "agriculturalStyle": "marsh_raised_beds",
       "marketSquare": {
         "wellAssetId": "c10_frm_castiron_lever_pump_well",
         "dryShellOnly": true,
@@ -249,8 +373,38 @@
           "c10_run_stone_hand_brazier"
         ],
         "noticeBoardAssetId": "mc_wild_crossroads_notice_board_lamp",
-        "cobbleRadiusM": 14.5
+        "cobbleRadiusM": 14.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_rain_barrel_slate_stand",
+        "fnd_edge_apothecary_herb_planter_trough",
+        "c1_flora_apothecary_sage_herb_bed",
+        "c10_urb_roped_cargo_crate_pile",
+        "c8_str_alley_clothesline_rack",
+        "c10_urb_wicker_flower_basket",
+        "c10_urb_stoneslab_alley_bench"
+      ],
+      "agriculturalProps": [
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_thatched_beehive_rack",
+        "c10_frm_scarecrow_guard_mound",
+        "c10_frm_split_firewood_stack",
+        "mc_wild_hay_wain_roadside_cart"
+      ],
+      "backdropTreeAssetIds": [
+        "c10_bir_waterside_weeping_willow",
+        "eco_can_wetland_willow_roots_dry_bank",
+        "c10_bir_verdant_tulip_poplar",
+        "c10_bir_mossy_old_beech_tree"
+      ],
+      "backdropShrubAssetIds": [
+        "eco_can_cattail_sedge_reed_clump",
+        "eco_can_bramble_blackberry_thicket",
+        "c10_bir_hazelnut_broadleaf_shrub",
+        "c10_bir_forest_floor_moss_boulder",
+        "c10_bir_broadleaf_wood_fern_clump"
+      ],
       "buildingRoster": [
         "c9_blp_riverbank_amphibious_depot",
         "c7_town_market_stalls_t1",
@@ -283,6 +437,7 @@
         "curb": "#aeb5a3"
       },
       "fenceStyle": "orchard_hedge",
+      "agriculturalStyle": "forest_herb_beds",
       "marketSquare": {
         "wellAssetId": "c7_town_civic_well_pavilion",
         "dryShellOnly": true,
@@ -301,8 +456,41 @@
           "c10_urb_twinarm_iron_lamppost"
         ],
         "noticeBoardAssetId": "c5_qf_quest_guild_roofed_bounty_noticeboard",
-        "cobbleRadiusM": 16.0
+        "cobbleRadiusM": 15.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_apothecary_herb_planter_trough",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_stone_step_planter_pair",
+        "c8_str_alley_clothesline_rack",
+        "c10_urb_burlap_grain_pallet",
+        "c10_urb_wicker_flower_basket",
+        "c1_flora_apothecary_sage_herb_bed"
+      ],
+      "agriculturalProps": [
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_thatched_beehive_rack",
+        "c10_frm_scarecrow_guard_mound",
+        "mc_wild_hay_wain_roadside_cart",
+        "c10_frm_split_firewood_stack"
+      ],
+      "backdropTreeAssetIds": [
+        "c10_bir_tiered_canopy_ancient_oak",
+        "c1_flora_summer_canopy_white_oak",
+        "c10_bir_buttress_giant_whitebirch",
+        "c10_bir_twin_trunk_silverbirch",
+        "c10_bir_mossy_old_beech_tree",
+        "c10_bir_vine_draped_ancient_elm"
+      ],
+      "backdropShrubAssetIds": [
+        "eco_can_hawthorn_hedgerow_dense",
+        "eco_can_bramble_blackberry_thicket",
+        "c10_bir_hazelnut_broadleaf_shrub",
+        "c10_bir_blueberry_fruiting_bush",
+        "c10_bir_forest_floor_moss_boulder",
+        "c10_bir_broadleaf_wood_fern_clump"
+      ],
       "buildingRoster": [
         "c3_eb_bld_canopy_herb_tea_house",
         "c6_homeland_elf_vine_herb_stall",
@@ -335,6 +523,7 @@
         "curb": "#aa826a"
       },
       "fenceStyle": "iron_estate_rail",
+      "agriculturalStyle": "canyon_stone_terraces",
       "marketSquare": {
         "wellAssetId": "c10_urb_octagonal_water_basin",
         "dryShellOnly": true,
@@ -353,8 +542,35 @@
           "c10_urb_twinarm_iron_lamppost"
         ],
         "noticeBoardAssetId": "u_sec_street_notice_plinth_stone",
-        "cobbleRadiusM": 15.0
+        "cobbleRadiusM": 14.5
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_rope_bound_crates_pallet",
+        "fnd_edge_potter_terracotta_amphora_group",
+        "c8_str_backalley_crate_pile",
+        "fnd_edge_cooper_stave_hoop_bundle",
+        "c10_urb_stoneslab_alley_bench",
+        "c10_urb_twowheel_plank_handcart",
+        "fnd_edge_stacked_firewood_eave_rack"
+      ],
+      "agriculturalProps": [
+        "c10_frm_grain_sunning_stone_yard",
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_split_firewood_stack",
+        "mc_wild_hay_wain_roadside_cart"
+      ],
+      "backdropTreeAssetIds": [
+        "c10_dsv_twisted_golden_poplar",
+        "eco_can_scots_pine_windswept_crown",
+        "c10_bir_woodedge_crooked_locust"
+      ],
+      "backdropShrubAssetIds": [
+        "c10_dsv_desert_tamarisk_thicket",
+        "c10_dsv_cliff_draped_bramble_bush",
+        "eco_can_steppe_sagebrush_tussock_group",
+        "eco_can_juniper_low_rock_shrub"
+      ],
       "buildingRoster": [
         "c9_cap_iv_stone_vault_alehall",
         "c6_homeland_dwarf_ore_market_stall",
@@ -387,6 +603,7 @@
         "curb": "#abb5c2"
       },
       "fenceStyle": "dry_stone_wall",
+      "agriculturalStyle": "alpine_root_terraces",
       "marketSquare": {
         "wellAssetId": "c8_str_stepped_stone_well",
         "dryShellOnly": true,
@@ -407,6 +624,34 @@
         "noticeBoardAssetId": "c10_rdw_fourway_wood_signpost",
         "cobbleRadiusM": 14.0
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_stacked_firewood_eave_rack",
+        "c8_str_firewood_stack_corner",
+        "fnd_edge_rope_bound_crates_pallet",
+        "c10_urb_roped_cargo_crate_pile",
+        "c10_urb_stoneslab_alley_bench",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_twowheel_plank_handcart"
+      ],
+      "agriculturalProps": [
+        "c10_frm_split_firewood_stack",
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_grain_sunning_stone_yard",
+        "mc_wild_hay_wain_roadside_cart"
+      ],
+      "backdropTreeAssetIds": [
+        "c5_flr_winter_rime_snow_spruce",
+        "c1_flora_winter_snowladen_larch",
+        "eco_can_snow_laden_fir_boughs",
+        "eco_can_spruce_conifer_tiered_tall",
+        "eco_can_scots_pine_windswept_crown"
+      ],
+      "backdropShrubAssetIds": [
+        "c10_alp_creeping_alpine_juniper",
+        "eco_can_juniper_low_rock_shrub",
+        "eco_can_highland_heather_gorse_patch"
+      ],
       "buildingRoster": [
         "c9_blp_deepwell_outpost_stockade",
         "c9_blp_pinebough_lantern_waystation",
@@ -439,6 +684,7 @@
         "curb": "#b4bba7"
       },
       "fenceStyle": "orchard_hedge",
+      "agriculturalStyle": "forest_herb_beds",
       "marketSquare": {
         "wellAssetId": "c10_urb_windlass_street_well",
         "dryShellOnly": true,
@@ -457,8 +703,41 @@
           "c10_rdw_night_guide_stone_lantern"
         ],
         "noticeBoardAssetId": "c10_urb_stepped_cap_notice_pillar",
-        "cobbleRadiusM": 15.0
+        "cobbleRadiusM": 14.5
       },
+      "yardClutterAssetIds": [
+        "c10_frm_split_firewood_stack",
+        "fnd_edge_apothecary_herb_planter_trough",
+        "fnd_edge_rain_barrel_slate_stand",
+        "c10_urb_stone_step_planter_pair",
+        "c8_str_alley_clothesline_rack",
+        "c10_urb_burlap_grain_pallet",
+        "c10_urb_wicker_flower_basket",
+        "c1_flora_apothecary_sage_herb_bed"
+      ],
+      "agriculturalProps": [
+        "c10_frm_domed_tall_haystack",
+        "c10_frm_thatched_beehive_rack",
+        "c10_frm_scarecrow_guard_mound",
+        "mc_wild_hay_wain_roadside_cart",
+        "c10_frm_split_firewood_stack"
+      ],
+      "backdropTreeAssetIds": [
+        "c10_bir_tiered_canopy_ancient_oak",
+        "c1_flora_summer_canopy_white_oak",
+        "c10_bir_buttress_giant_whitebirch",
+        "c10_bir_towering_silver_poplar",
+        "c10_bir_verdant_tulip_poplar",
+        "c10_bir_mossy_old_beech_tree"
+      ],
+      "backdropShrubAssetIds": [
+        "eco_can_hawthorn_hedgerow_dense",
+        "eco_can_bramble_blackberry_thicket",
+        "c10_bir_hazelnut_broadleaf_shrub",
+        "c10_bir_blueberry_fruiting_bush",
+        "c10_bir_forest_floor_moss_boulder",
+        "c10_bir_broadleaf_wood_fern_clump"
+      ],
       "buildingRoster": [
         "c9_blp_glasshouse_tea_parlor",
         "c6_homeland_elf_vine_herb_stall",

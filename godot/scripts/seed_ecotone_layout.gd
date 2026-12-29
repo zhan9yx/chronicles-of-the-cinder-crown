@@ -11,6 +11,15 @@ const UNDERSTORY_DENSITY := [0.29, 0.37, 0.34, 0.18, 0.22, 0.47, 0.60, 0.12]
 const WORLD_ATLAS_PATH := "res://data/world_atlas_v1.json"
 const CLUSTER_SCALE_MIN := 0.62
 const CLUSTER_SCALE_MAX := 1.24
+const CLUSTER_SCALE_CANOPY_MAX := 1.78
+const SILVERWOOD_CAPITAL_CENTER := Vector2(4360.0, -2020.0)
+const SILVERWOOD_SHRINE_RADIUS_M := 360.0
+const SILVERWOOD_SHRINE_GLADES: Array[Vector2] = [
+	Vector2(3820.0, -1840.0),
+	Vector2(5050.0, -2520.0),
+]
+const SHOT04_EVERGREEN_GUARD_MIN := Vector2(2050.0, -1500.0)
+const SHOT04_EVERGREEN_GUARD_MAX := Vector2(3020.0, -600.0)
 const TRANSITION_PAIR_IDS: Array[String] = [
 	"forest_meadow",
 	"foothill_alpine",
@@ -479,7 +488,30 @@ static func ecotone_transition_at(point: Vector2, weights: PackedFloat32Array = 
 	}
 
 
-static func ecotone_cluster_scale(point: Vector2, transition: Dictionary, layer_idx: int) -> float:
+## Ecologically coherent forest palette zoning: prevents random pink cherry
+## blossoms or yellow/crimson autumn confetti from scattering across emerald
+## temperate woods or alpine conifer slopes.
+static func forest_palette_zone_at(point: Vector2, biome_id: String, elevation_m: float = 40.0) -> String:
+	var norm := _normalize_ecotone_biome(biome_id)
+	if norm == "alpine_snowpeak" or elevation_m >= 135.0:
+		return "alpine_conifer"
+	if point.distance_squared_to(SILVERWOOD_CAPITAL_CENTER) <= SILVERWOOD_SHRINE_RADIUS_M * SILVERWOOD_SHRINE_RADIUS_M:
+		return "silverwood_shrine"
+	for glade: Vector2 in SILVERWOOD_SHRINE_GLADES:
+		if point.distance_squared_to(glade) <= 115.0 * 115.0:
+			return "silverwood_shrine"
+	var in_evergreen_vista := (
+		point.x >= SHOT04_EVERGREEN_GUARD_MIN.x and point.x <= SHOT04_EVERGREEN_GUARD_MAX.x
+		and point.y >= SHOT04_EVERGREEN_GUARD_MIN.y and point.y <= SHOT04_EVERGREEN_GUARD_MAX.y
+	)
+	if not in_evergreen_vista and norm in ["whispering_forest", "wildflower_meadow", "highland_steppe"]:
+		var autumn_macro := _value_noise_2d(point.x / 480.0, point.y / 480.0, 7411)
+		if autumn_macro > 0.78:
+			return "autumn_grove"
+	return "evergreen_temperate"
+
+
+static func ecotone_cluster_scale(point: Vector2, transition: Dictionary, layer_idx: int, band_id: int = -1) -> float:
 	var pair_id := str(transition.get("pair_id", "forest_meadow"))
 	var pair_spec: Dictionary = TRANSITION_PAIRS.get(pair_id, TRANSITION_PAIRS["forest_meadow"]) as Dictionary
 	var clump := clampf(float(transition.get("clump_factor", _clump_field(point, float(pair_spec.get("clump_cell_m", 44.0)), 4219))), 0.0, 1.0)
@@ -490,12 +522,33 @@ static func ecotone_cluster_scale(point: Vector2, transition: Dictionary, layer_
 	var scale := 1.0
 	match layer_idx:
 		0:
-			# CANOPY: mother trees rise in cluster cores; transition fringes step
-			# down gently toward meadow saplings or dwarfed alpine krummholz.
-			var base_canopy := lerpf(0.84, 1.20, core)
+			# CANOPY: when band_id is provided by live placement, veteran cluster-core
+			# trees in forest_interior (6) / woodland_edge (7) tower to 1.35x-1.75x
+			# while mid-story companions and fringe saplings layer at 0.85x-1.18x.
+			# Legacy 3-argument callers (band_id < 0) stay strictly within [0.62, 1.24].
+			var primary_biome := str(transition.get("primary_biome", ""))
 			var taper := float(pair_spec.get("canopy_taper", 0.24))
-			if str(transition.get("primary_biome", "")) == "alpine_snowpeak":
+			if primary_biome == "alpine_snowpeak":
 				taper = maxf(taper, 0.34)
+			if band_id >= 0:
+				var tier_noise := _value_noise_2d(point.x / 18.0, point.y / 18.0, 4451)
+				if (band_id == 6 or band_id == 7) and clump >= 0.58:
+					var vet_t := clampf((clump - 0.58) / 0.42, 0.0, 1.0)
+					var vet_mix := clampf(vet_t * 0.65 + tier_noise * 0.35, 0.0, 1.0)
+					var vet_scale := lerpf(1.35, 1.75, vet_mix)
+					if primary_biome == "alpine_snowpeak":
+						vet_scale *= lerpf(1.0, 0.84, strength)
+					else:
+						vet_scale *= 1.0 - strength * 0.12 * (1.0 - vet_t)
+					return clampf(vet_scale, 1.32, CLUSTER_SCALE_CANOPY_MAX)
+				elif band_id == 9 and clump >= 0.60:
+					var rip_t := clampf((clump - 0.60) / 0.40, 0.0, 1.0)
+					return clampf(lerpf(1.18, 1.48, clampf(rip_t * 0.65 + tier_noise * 0.35, 0.0, 1.0)), CLUSTER_SCALE_MIN, CLUSTER_SCALE_CANOPY_MAX)
+				else:
+					var mid_base := lerpf(0.85, 1.18, core)
+					var edge_taper_mid := 1.0 - strength * taper * (0.35 + 0.65 * (1.0 - core))
+					return clampf(mid_base * edge_taper_mid, CLUSTER_SCALE_MIN, 1.20)
+			var base_canopy := lerpf(0.84, 1.20, core)
 			var edge_taper := 1.0 - strength * taper * (0.42 + 0.58 * (1.0 - core))
 			scale = base_canopy * edge_taper
 		1:

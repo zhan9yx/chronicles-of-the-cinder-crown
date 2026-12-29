@@ -1,0 +1,1850 @@
+{
+  "schemaVersion": 1,
+  "packId": "wp_mod_3b_urban_zones_v1",
+  "description": "Culturally distinct, human-scale architectural and prop urban sub-zones eliminating barren rectangular terrace expanses across all 5 capitals (100% reviewed 3-LOD catalog GLBs, dryShellOnly, zero overlaps).",
+  "capitals": {
+    "pilot_port_hydro_megacity": {
+      "culture": "greyharbor",
+      "pavingTheme": "working_maritime_port_slate_timber_rails",
+      "zones": [
+        {
+          "id": "gh_se_customs_quay_port_yard",
+          "district": "customs_quay",
+          "label": "South-East Customs Quay Warehouse, Fish-Market & Cargo Crane Yard",
+          "items": [
+            {
+              "id": "uz_gh_se_ropewalk_shed",
+              "assetId": "c4_gh_bld_drydock_gantry_ropewalk_shed",
+              "posM": [
+                234.0,
+                2.0,
+                -88.0
+              ],
+              "yawDeg": 0.0,
+              "role": "harbor_warehouse"
+            },
+            {
+              "id": "uz_gh_se_seafood_canopy",
+              "assetId": "c6_homeland_harbor_canvas_seafood_stall",
+              "posM": [
+                210.0,
+                2.0,
+                -89.0
+              ],
+              "yawDeg": 90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_se_fishmarket_boardwalk",
+              "assetId": "c8_str_fishmarket_boardwalk",
+              "posM": [
+                250.0,
+                2.0,
+                -82.0
+              ],
+              "yawDeg": -90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_se_jib_crane_1",
+              "assetId": "c9_exh_dockside_jib_hoist",
+              "posM": [
+                222.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 180.0,
+              "role": "harbor_crane"
+            },
+            {
+              "id": "uz_gh_se_jib_crane_2",
+              "assetId": "c9_exh_dockside_jib_hoist",
+              "posM": [
+                238.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 180.0,
+              "role": "harbor_crane"
+            },
+            {
+              "id": "uz_gh_se_cargo_net_1",
+              "assetId": "mc_hrb_cargo_net_crate_pallet",
+              "posM": [
+                225.5,
+                2.0,
+                -76.0
+              ],
+              "yawDeg": 12.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_se_crates_1",
+              "assetId": "c10_urb_roped_cargo_crate_pile",
+              "posM": [
+                222.0,
+                2.0,
+                -79.5
+              ],
+              "yawDeg": -18.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_se_casks_1",
+              "assetId": "c10_urb_oak_ale_cask_stack",
+              "posM": [
+                225.5,
+                2.0,
+                -80.0
+              ],
+              "yawDeg": 85.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_se_grain_pallet",
+              "assetId": "c10_urb_burlap_grain_pallet",
+              "posM": [
+                234.5,
+                2.0,
+                -76.5
+              ],
+              "yawDeg": 6.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_se_hawser_rack",
+              "assetId": "mc_hrb_coiled_hawser_rope_rack",
+              "posM": [
+                241.5,
+                2.0,
+                -75.5
+              ],
+              "yawDeg": 0.0,
+              "role": "harbor_gear"
+            },
+            {
+              "id": "uz_gh_se_cargo_cart",
+              "assetId": "c11_trp_expedition_two_wheel_cart",
+              "posM": [
+                219.5,
+                2.0,
+                -85.0
+              ],
+              "yawDeg": 75.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_gh_se_salt_barrow",
+              "assetId": "c10_cst_burlap_salt_barrow",
+              "posM": [
+                217.5,
+                2.0,
+                -79.0
+              ],
+              "yawDeg": 140.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_gh_se_covered_stall_1",
+              "assetId": "mc_mkt_covered_arcade_stall_bay",
+              "posM": [
+                205.5,
+                2.0,
+                -98.5
+              ],
+              "yawDeg": 0.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_se_fish_rack_1",
+              "assetId": "mc_hrb_hanging_fish_drying_rack",
+              "posM": [
+                222.0,
+                2.0,
+                -98.0
+              ],
+              "yawDeg": 0.0,
+              "role": "fish_rack"
+            },
+            {
+              "id": "uz_gh_se_net_rack_1",
+              "assetId": "c6_home_net_drying_rack",
+              "posM": [
+                211.0,
+                2.0,
+                -98.5
+              ],
+              "yawDeg": 180.0,
+              "role": "harbor_gear"
+            },
+            {
+              "id": "uz_gh_se_soup_stall",
+              "assetId": "c8_str_flatbread_soup_stall",
+              "posM": [
+                203.0,
+                2.0,
+                -81.0
+              ],
+              "yawDeg": -90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_se_dry_well",
+              "assetId": "c10_urb_windlass_street_well",
+              "posM": [
+                209.5,
+                2.0,
+                -76.5
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_well",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_gh_se_dry_trough",
+              "assetId": "u_sec_channel_stone_trough_dry",
+              "posM": [
+                213.5,
+                2.0,
+                -76.5
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_gh_se_planter_1",
+              "assetId": "u_sec_planter_low_ashlar_hedgebox",
+              "posM": [
+                204.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_gh_se_planter_2",
+              "assetId": "u_sec_planter_low_ashlar_hedgebox",
+              "posM": [
+                230.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_gh_se_bench_1",
+              "assetId": "c9_exh_wrought_seaview_bench",
+              "posM": [
+                208.0,
+                2.0,
+                -72.8
+              ],
+              "yawDeg": 180.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_gh_se_bench_2",
+              "assetId": "c9_exh_wrought_seaview_bench",
+              "posM": [
+                215.0,
+                2.0,
+                -72.8
+              ],
+              "yawDeg": 180.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_gh_se_lamp_1",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                203.5,
+                2.0,
+                -72.2
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_se_lamp_2",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                227.5,
+                2.0,
+                -72.2
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_se_lamp_3",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                244.5,
+                2.0,
+                -72.2
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_se_bollard_lamp",
+              "assetId": "mc_lit_harbor_stone_bollard_lamp",
+              "posM": [
+                199.5,
+                2.0,
+                -73.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        },
+        {
+          "id": "gh_east_bonded_warehouse_compound",
+          "district": "customs_quay",
+          "label": "East Bonded Warehouse & Shipwright Compound (Inside Curtain Wall)",
+          "items": [
+            {
+              "id": "uz_gh_ec_wharf_depot",
+              "assetId": "c6_guild_river_wharf_depot",
+              "posM": [
+                234.0,
+                2.0,
+                -124.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_warehouse"
+            },
+            {
+              "id": "uz_gh_ec_fish_warehouse",
+              "assetId": "c1_prem_greyharbor_teak_fish_warehouse",
+              "posM": [
+                234.0,
+                2.0,
+                -154.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_warehouse"
+            },
+            {
+              "id": "uz_gh_ec_hawser_loft",
+              "assetId": "c6_homeland_harbor_hawser_waystation",
+              "posM": [
+                234.0,
+                2.0,
+                -196.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_warehouse"
+            },
+            {
+              "id": "uz_gh_ec_salt_cot",
+              "assetId": "c1_rural_greyharbor_saltpan_fisher_cot",
+              "posM": [
+                234.0,
+                2.0,
+                -228.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_warehouse"
+            },
+            {
+              "id": "uz_gh_ec_crane_mid",
+              "assetId": "c9_exh_dockside_jib_hoist",
+              "posM": [
+                232.0,
+                2.0,
+                -138.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_crane"
+            },
+            {
+              "id": "uz_gh_ec_cargo_mid",
+              "assetId": "mc_hrb_cargo_net_crate_pallet",
+              "posM": [
+                228.0,
+                2.0,
+                -141.5
+              ],
+              "yawDeg": 15.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_ec_casks_mid",
+              "assetId": "c10_urb_oak_ale_cask_stack",
+              "posM": [
+                236.5,
+                2.0,
+                -140.0
+              ],
+              "yawDeg": 0.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_ec_crates_n",
+              "assetId": "c10_urb_roped_cargo_crate_pile",
+              "posM": [
+                230.0,
+                2.0,
+                -174.0
+              ],
+              "yawDeg": 22.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_ec_grain_n",
+              "assetId": "c10_urb_burlap_grain_pallet",
+              "posM": [
+                234.5,
+                2.0,
+                -175.5
+              ],
+              "yawDeg": -10.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_ec_trough_mid",
+              "assetId": "mc_crf_blacksmith_quench_trough_dry",
+              "posM": [
+                225.5,
+                2.0,
+                -174.0
+              ],
+              "yawDeg": 90.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_gh_ec_planter_1",
+              "assetId": "u_sec_planter_low_ashlar_hedgebox",
+              "posM": [
+                226.0,
+                2.0,
+                -112.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_gh_ec_customs_stall_n",
+              "assetId": "c6_homeland_harbor_canvas_seafood_stall",
+              "posM": [
+                210.0,
+                2.0,
+                -116.0
+              ],
+              "yawDeg": 90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_ec_crates_s",
+              "assetId": "mc_hrb_cargo_net_crate_pallet",
+              "posM": [
+                205.5,
+                2.0,
+                -108.0
+              ],
+              "yawDeg": 15.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_ec_casks_s",
+              "assetId": "c10_urb_oak_ale_cask_stack",
+              "posM": [
+                210.5,
+                2.0,
+                -108.5
+              ],
+              "yawDeg": 0.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_ec_cart_s",
+              "assetId": "c11_trp_expedition_two_wheel_cart",
+              "posM": [
+                205.5,
+                2.0,
+                -124.0
+              ],
+              "yawDeg": 15.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_gh_ec_lamp_1",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                225.0,
+                2.0,
+                -138.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_ec_lamp_2",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                225.0,
+                2.0,
+                -178.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_ec_lamp_3",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                225.0,
+                2.0,
+                -214.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_ec_cart_n",
+              "assetId": "c11_trp_expedition_two_wheel_cart",
+              "posM": [
+                232.0,
+                2.0,
+                -212.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_cart"
+            }
+          ]
+        },
+        {
+          "id": "gh_west_customs_quay_arcade_flank",
+          "district": "customs_quay",
+          "label": "West Customs Quay Mooring Slip, Arcade Stalls & Cargo Staging",
+          "items": [
+            {
+              "id": "uz_gh_wq_net_dryrack",
+              "assetId": "c10_cst_fishing_net_dryrack",
+              "posM": [
+                158.0,
+                2.0,
+                -74.0
+              ],
+              "yawDeg": 0.0,
+              "role": "fish_rack"
+            },
+            {
+              "id": "uz_gh_wq_hawser_sw",
+              "assetId": "mc_hrb_coiled_hawser_rope_rack",
+              "posM": [
+                165.5,
+                2.0,
+                -72.5
+              ],
+              "yawDeg": 0.0,
+              "role": "harbor_gear"
+            },
+            {
+              "id": "uz_gh_wq_winch_sw",
+              "assetId": "u_sec_harbor_rope_coil_winch_post",
+              "posM": [
+                151.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 90.0,
+              "role": "harbor_gear"
+            },
+            {
+              "id": "uz_gh_wq_cargo_sw",
+              "assetId": "mc_hrb_cargo_net_crate_pallet",
+              "posM": [
+                165.5,
+                2.0,
+                -77.5
+              ],
+              "yawDeg": 18.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_wq_anchor_stele",
+              "assetId": "c6_homeland_harbor_bronze_anchor_stele",
+              "posM": [
+                170.0,
+                2.0,
+                -74.5
+              ],
+              "yawDeg": 0.0,
+              "role": "harbor_landmark"
+            },
+            {
+              "id": "uz_gh_wq_lamp_sw",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                162.5,
+                2.0,
+                -70.5
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_wq_arcade_stall_1",
+              "assetId": "mc_mkt_covered_arcade_stall_bay",
+              "posM": [
+                177.5,
+                2.0,
+                -96.0
+              ],
+              "yawDeg": -90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_wq_arcade_stall_2",
+              "assetId": "mc_mkt_covered_arcade_stall_bay",
+              "posM": [
+                177.5,
+                2.0,
+                -108.0
+              ],
+              "yawDeg": -90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_wq_fish_rack_w",
+              "assetId": "mc_hrb_hanging_fish_drying_rack",
+              "posM": [
+                163.0,
+                2.0,
+                -96.0
+              ],
+              "yawDeg": 90.0,
+              "role": "fish_rack"
+            },
+            {
+              "id": "uz_gh_wq_salted_fish",
+              "assetId": "c10_urb_salted_fish_drying_rack",
+              "posM": [
+                163.0,
+                2.0,
+                -104.0
+              ],
+              "yawDeg": 90.0,
+              "role": "fish_rack"
+            },
+            {
+              "id": "uz_gh_wq_crates_arc",
+              "assetId": "fnd_edge_harbor_net_buoy_crate_cluster",
+              "posM": [
+                163.5,
+                2.0,
+                -112.0
+              ],
+              "yawDeg": 10.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_wq_slip_seafood_stall",
+              "assetId": "mc_mkt_covered_arcade_stall_bay",
+              "posM": [
+                158.0,
+                2.0,
+                -88.0
+              ],
+              "yawDeg": 90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_gh_wq_slip_jib_crane",
+              "assetId": "c9_exh_dockside_jib_hoist",
+              "posM": [
+                156.5,
+                2.0,
+                -103.5
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_crane"
+            },
+            {
+              "id": "uz_gh_wq_slip_crates_1",
+              "assetId": "mc_hrb_cargo_net_crate_pallet",
+              "posM": [
+                156.5,
+                2.0,
+                -98.0
+              ],
+              "yawDeg": 14.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_wq_slip_casks_1",
+              "assetId": "c10_urb_oak_ale_cask_stack",
+              "posM": [
+                162.5,
+                2.0,
+                -108.5
+              ],
+              "yawDeg": 90.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_wq_slip_grain_1",
+              "assetId": "c10_urb_burlap_grain_pallet",
+              "posM": [
+                154.5,
+                2.0,
+                -112.0
+              ],
+              "yawDeg": -10.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_wq_slip_cart_1",
+              "assetId": "c11_trp_expedition_two_wheel_cart",
+              "posM": [
+                164.0,
+                2.0,
+                -83.5
+              ],
+              "yawDeg": 35.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_gh_wq_slip_lamp_1",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                154.5,
+                2.0,
+                -94.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_wq_slip_lamp_2",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                154.5,
+                2.0,
+                -118.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            },
+            {
+              "id": "uz_gh_wq_bench_arc",
+              "assetId": "c9_exh_wrought_seaview_bench",
+              "posM": [
+                177.5,
+                2.0,
+                -102.0
+              ],
+              "yawDeg": 90.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_gh_wq_planter_arc",
+              "assetId": "c10_urb_stone_step_planter_pair",
+              "posM": [
+                177.5,
+                2.0,
+                -89.5
+              ],
+              "yawDeg": 90.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_gh_wq_rum_rack",
+              "assetId": "c4_gh_furn_oak_rum_cask_cradle_rack",
+              "posM": [
+                177.5,
+                2.0,
+                -115.0
+              ],
+              "yawDeg": -90.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_wq_crane_yard",
+              "assetId": "c9_exh_dockside_jib_hoist",
+              "posM": [
+                168.0,
+                2.0,
+                -156.0
+              ],
+              "yawDeg": -90.0,
+              "role": "harbor_crane"
+            },
+            {
+              "id": "uz_gh_wq_pallet_mid",
+              "assetId": "fnd_edge_rope_bound_crates_pallet",
+              "posM": [
+                174.0,
+                2.0,
+                -154.0
+              ],
+              "yawDeg": 8.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_gh_wq_casks_mid",
+              "assetId": "fnd_edge_empty_casks_chock_rack",
+              "posM": [
+                174.0,
+                2.0,
+                -159.0
+              ],
+              "yawDeg": -12.0,
+              "role": "barrel_cask"
+            },
+            {
+              "id": "uz_gh_wq_cart_mid",
+              "assetId": "c11_trp_expedition_two_wheel_cart",
+              "posM": [
+                179.0,
+                2.0,
+                -156.5
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_gh_wq_lamp_mid",
+              "assetId": "mc_lit_dockside_crane_storm_lantern",
+              "posM": [
+                163.0,
+                2.0,
+                -156.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        }
+      ]
+    },
+    "capital_ironthorn_frostgate": {
+      "culture": "frostgate",
+      "pavingTheme": "snow_rimmed_slate_ironbound_timber_braziers",
+      "zones": [
+        {
+          "id": "fg_south_garrison_supply_yards",
+          "district": "frostgate_south_pass_bastion",
+          "label": "Frostgate West & East Garrison Supply Yards",
+          "items": [
+            {
+              "id": "uz_fg_sw_pelt_storehouse",
+              "assetId": "c3_it_bld_smoked_larch_pelt_storehouse",
+              "posM": [
+                -1008.0,
+                208.0,
+                -5324.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garrison_storehouse"
+            },
+            {
+              "id": "uz_fg_sw_pavilion_tent",
+              "assetId": "mc_wild_heraldic_field_pavilion_tent",
+              "posM": [
+                -984.0,
+                208.0,
+                -5324.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garrison_tent"
+            },
+            {
+              "id": "uz_fg_sw_sled",
+              "assetId": "c11_veh_northern_dog_timber_sled",
+              "posM": [
+                -996.0,
+                208.0,
+                -5314.0
+              ],
+              "yawDeg": 90.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_fg_sw_ordnance",
+              "assetId": "c8_war_ordnance_crate_stack",
+              "posM": [
+                -1006.0,
+                208.0,
+                -5313.0
+              ],
+              "yawDeg": 10.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_fg_sw_brazier",
+              "assetId": "c8_war_purifying_brazier_array",
+              "posM": [
+                -984.0,
+                208.0,
+                -5314.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_fg_sw_feast_bench",
+              "assetId": "c3_it_furn_ironbound_pine_feast_bench_table",
+              "posM": [
+                -996.0,
+                208.0,
+                -5328.0
+              ],
+              "yawDeg": 0.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_fg_se_supply_armory",
+              "assetId": "c9_cap_fg_thickwall_supply_armory",
+              "posM": [
+                -892.0,
+                208.0,
+                -5324.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garrison_armory"
+            },
+            {
+              "id": "uz_fg_se_canvas_tent",
+              "assetId": "mc_wild_explorer_canvas_tent",
+              "posM": [
+                -916.0,
+                208.0,
+                -5324.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garrison_tent"
+            },
+            {
+              "id": "uz_fg_se_dry_trough",
+              "assetId": "mc_crf_blacksmith_quench_trough_dry",
+              "posM": [
+                -906.0,
+                208.0,
+                -5314.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_fg_se_armory_rack",
+              "assetId": "c4_it_furn_halberd_shield_armory_stand",
+              "posM": [
+                -910.0,
+                208.0,
+                -5324.0
+              ],
+              "yawDeg": 90.0,
+              "role": "garrison_gear"
+            },
+            {
+              "id": "uz_fg_se_beacon_patrol",
+              "assetId": "c4_it_faction_frostspine_beacon_patrol",
+              "posM": [
+                -880.0,
+                208.0,
+                -5314.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_fg_se_tripod_brazier",
+              "assetId": "mc_lit_plaza_tripod_iron_brazier",
+              "posM": [
+                -916.0,
+                208.0,
+                -5314.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_fg_se_casks",
+              "assetId": "c10_urb_oak_ale_cask_stack",
+              "posM": [
+                -892.0,
+                208.0,
+                -5313.0
+              ],
+              "yawDeg": 0.0,
+              "role": "barrel_cask"
+            }
+          ]
+        },
+        {
+          "id": "fg_citadel_watch_and_garrison_courts",
+          "district": "frostgate_magistrate_citadel",
+          "label": "Frostgate Garrison Forecourt & Citadel East Watch Yard",
+          "items": [
+            {
+              "id": "uz_fg_mid_barracks",
+              "assetId": "c4_it_bld_timber_hotspring_bath_barracks",
+              "posM": [
+                -776.0,
+                216.0,
+                -5474.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garrison_barracks"
+            },
+            {
+              "id": "uz_fg_mid_sled",
+              "assetId": "c11_veh_northern_dog_timber_sled",
+              "posM": [
+                -794.0,
+                216.0,
+                -5474.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_fg_mid_brazier",
+              "assetId": "c8_war_purifying_brazier_array",
+              "posM": [
+                -762.0,
+                216.0,
+                -5474.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_fg_cit_watchhouse",
+              "assetId": "c3_it_bld_crenellated_signal_watchhouse",
+              "posM": [
+                -788.0,
+                228.0,
+                -5616.0
+              ],
+              "yawDeg": -90.0,
+              "role": "fortification"
+            },
+            {
+              "id": "uz_fg_cit_watchtower",
+              "assetId": "c7_town_defense_watchtower_t1",
+              "posM": [
+                -760.0,
+                228.0,
+                -5616.0
+              ],
+              "yawDeg": 0.0,
+              "role": "fortification"
+            },
+            {
+              "id": "uz_fg_cit_brazier_1",
+              "assetId": "c8_war_purifying_brazier_array",
+              "posM": [
+                -804.0,
+                228.0,
+                -5616.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_fg_cit_bench_1",
+              "assetId": "c10_urb_stoneslab_alley_bench",
+              "posM": [
+                -774.0,
+                228.0,
+                -5606.0
+              ],
+              "yawDeg": 0.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_fg_cit_crates",
+              "assetId": "c8_war_ordnance_crate_stack",
+              "posM": [
+                -774.0,
+                228.0,
+                -5624.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_crate"
+            }
+          ]
+        }
+      ]
+    },
+    "capital_copperanvil_ironvein": {
+      "culture": "ironvein",
+      "pavingTheme": "obsidian_basalt_iron_grates_brass_rails",
+      "zones": [
+        {
+          "id": "iv_south_foundry_ore_yard",
+          "district": "ironvein_assay_foundry_plaza",
+          "label": "Ironvein South Assay Foundry, Smelter & Ore-Cart Staging Yard",
+          "items": [
+            {
+              "id": "uz_iv_sy_blast_foundry",
+              "assetId": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+              "posM": [
+                -4548.0,
+                128.0,
+                -1664.0
+              ],
+              "yawDeg": 0.0,
+              "role": "foundry_workshop"
+            },
+            {
+              "id": "uz_iv_sy_ore_depot",
+              "assetId": "c7_homeb_duergar_rail_ore_depot",
+              "posM": [
+                -4514.0,
+                128.0,
+                -1664.0
+              ],
+              "yawDeg": 0.0,
+              "role": "ore_depot"
+            },
+            {
+              "id": "uz_iv_sy_ore_stall",
+              "assetId": "c6_homeland_dwarf_ore_market_stall",
+              "posM": [
+                -4488.0,
+                128.0,
+                -1664.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_iv_sy_smithy_yard",
+              "assetId": "c6_guild_blacksmith_forge_yard",
+              "posM": [
+                -4546.0,
+                128.0,
+                -1686.0
+              ],
+              "yawDeg": 180.0,
+              "role": "foundry_workshop"
+            },
+            {
+              "id": "uz_iv_sy_orecart_1",
+              "assetId": "c11_veh_dwarven_armored_orecart",
+              "posM": [
+                -4532.0,
+                128.0,
+                -1664.0
+              ],
+              "yawDeg": 90.0,
+              "role": "ore_cart"
+            },
+            {
+              "id": "uz_iv_sy_orecart_2",
+              "assetId": "c11_veh_dwarven_armored_orecart",
+              "posM": [
+                -4500.0,
+                128.0,
+                -1664.0
+              ],
+              "yawDeg": 90.0,
+              "role": "ore_cart"
+            },
+            {
+              "id": "uz_iv_sy_anvil",
+              "assetId": "c1_furn_dwarven_bellows_forge_anvil",
+              "posM": [
+                -4526.0,
+                128.0,
+                -1684.0
+              ],
+              "yawDeg": 0.0,
+              "role": "workstation"
+            },
+            {
+              "id": "uz_iv_sy_quench_dry",
+              "assetId": "mc_crf_blacksmith_quench_trough_dry",
+              "posM": [
+                -4520.0,
+                128.0,
+                -1684.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_iv_sy_slag_bin",
+              "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+              "posM": [
+                -4532.0,
+                128.0,
+                -1674.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_iv_sy_iron_ore",
+              "assetId": "mc_node_iron_ore_vein",
+              "posM": [
+                -4528.0,
+                128.0,
+                -1650.0
+              ],
+              "yawDeg": 25.0,
+              "role": "ore_pile"
+            },
+            {
+              "id": "uz_iv_sy_copper_ore",
+              "assetId": "mc_node_copper_ore_vein",
+              "posM": [
+                -4498.0,
+                128.0,
+                -1650.0
+              ],
+              "yawDeg": -15.0,
+              "role": "ore_pile"
+            },
+            {
+              "id": "uz_iv_sy_brazier_1",
+              "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+              "posM": [
+                -4536.0,
+                128.0,
+                -1652.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_iv_sy_brazier_2",
+              "assetId": "c3_ca_furn_geothermal_slag_brazier_lamp",
+              "posM": [
+                -4488.0,
+                128.0,
+                -1650.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_iv_sy_crates",
+              "assetId": "c8_war_ordnance_crate_stack",
+              "posM": [
+                -4514.0,
+                128.0,
+                -1650.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_crate"
+            }
+          ]
+        },
+        {
+          "id": "iv_acropolis_foundry_wings",
+          "district": "ironvein_clocktower_acropolis",
+          "label": "Ironvein Acropolis West & East Assay Foundry Courtyards",
+          "items": [
+            {
+              "id": "uz_iv_ac_assay_hall",
+              "assetId": "c3_ca_bld_stepped_gable_assay_guildhall",
+              "posM": [
+                -4490.0,
+                146.0,
+                -1984.0
+              ],
+              "yawDeg": 90.0,
+              "role": "civic_building"
+            },
+            {
+              "id": "uz_iv_ac_hammer_forge",
+              "assetId": "c7_homeb_duergar_quench_hammer_forge",
+              "posM": [
+                -4254.0,
+                146.0,
+                -1982.0
+              ],
+              "yawDeg": -90.0,
+              "role": "foundry_workshop"
+            },
+            {
+              "id": "uz_iv_ac_brazier_w",
+              "assetId": "c8_war_purifying_brazier_array",
+              "posM": [
+                -4472.0,
+                146.0,
+                -1984.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_iv_ac_brazier_e",
+              "assetId": "c8_war_purifying_brazier_array",
+              "posM": [
+                -4270.0,
+                146.0,
+                -1982.0
+              ],
+              "yawDeg": 0.0,
+              "role": "gate_brazier"
+            },
+            {
+              "id": "uz_iv_ac_quench_e",
+              "assetId": "mc_crf_blacksmith_quench_trough_dry",
+              "posM": [
+                -4266.0,
+                146.0,
+                -1974.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_iv_ac_bench_w",
+              "assetId": "c10_urb_stoneslab_alley_bench",
+              "posM": [
+                -4478.0,
+                146.0,
+                -1974.0
+              ],
+              "yawDeg": 0.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_iv_ac_slag_e",
+              "assetId": "fnd_edge_blacksmith_slag_iron_scrap_bin",
+              "posM": [
+                -4254.0,
+                146.0,
+                -1968.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_crate"
+            }
+          ]
+        }
+      ]
+    },
+    "capital_morningstar_dawncrest": {
+      "culture": "dawncrest",
+      "pavingTheme": "travertine_sandstone_mosaics_dry_channels",
+      "zones": [
+        {
+          "id": "dc_lower_sunmeadow_and_auction_courts",
+          "district": "dawncrest_sunmeadow_market_ring",
+          "label": "Dawncrest Sunmeadow Grain Court & East Auction Pavilion",
+          "items": [
+            {
+              "id": "uz_dc_sw_grain_arcade",
+              "assetId": "c9_cap_dc_vaulted_grain_arcade",
+              "posM": [
+                3888.0,
+                18.0,
+                1002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_hall"
+            },
+            {
+              "id": "uz_dc_sw_cottage",
+              "assetId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+              "posM": [
+                3856.0,
+                18.0,
+                1002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "courtyard_house"
+            },
+            {
+              "id": "uz_dc_sw_grain_yard",
+              "assetId": "c10_frm_grain_sunning_stone_yard",
+              "posM": [
+                3906.0,
+                18.0,
+                1002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_prop"
+            },
+            {
+              "id": "uz_dc_sw_hay_cart",
+              "assetId": "mc_wild_hay_wain_roadside_cart",
+              "posM": [
+                3916.0,
+                18.0,
+                996.0
+              ],
+              "yawDeg": 90.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_dc_sw_grain_pallet",
+              "assetId": "c10_urb_burlap_grain_pallet",
+              "posM": [
+                3898.0,
+                18.0,
+                992.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cargo_crate"
+            },
+            {
+              "id": "uz_dc_sw_amphora",
+              "assetId": "fnd_edge_potter_terracotta_amphora_group",
+              "posM": [
+                3876.0,
+                18.0,
+                994.0
+              ],
+              "yawDeg": 0.0,
+              "role": "decoration"
+            },
+            {
+              "id": "uz_dc_sw_price_board",
+              "assetId": "c8_chr_grain_price_board",
+              "posM": [
+                3912.0,
+                18.0,
+                988.0
+              ],
+              "yawDeg": 0.0,
+              "role": "signpost"
+            },
+            {
+              "id": "uz_dc_se_grandstand",
+              "assetId": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+              "posM": [
+                4082.0,
+                18.0,
+                998.0
+              ],
+              "yawDeg": 180.0,
+              "role": "civic_pavilion"
+            },
+            {
+              "id": "uz_dc_se_stall_1",
+              "assetId": "mc_mkt_covered_arcade_stall_bay",
+              "posM": [
+                4062.0,
+                18.0,
+                990.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_dc_se_pottery_stall",
+              "assetId": "c8_str_pottery_wicker_stall",
+              "posM": [
+                4062.0,
+                18.0,
+                998.0
+              ],
+              "yawDeg": 90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_dc_se_fruit_stall",
+              "assetId": "c8_fest_summer_iced_fruit_stall",
+              "posM": [
+                4104.0,
+                18.0,
+                994.0
+              ],
+              "yawDeg": -90.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_dc_se_dry_fountain",
+              "assetId": "mc_civ_dry_tiered_lion_fountain",
+              "posM": [
+                4082.0,
+                18.0,
+                984.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_fountain",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_dc_se_planter_1",
+              "assetId": "u_sec_planter_low_ashlar_hedgebox",
+              "posM": [
+                4072.0,
+                18.0,
+                984.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_dc_se_bench_1",
+              "assetId": "mc_civ_curved_plaza_bench_pair",
+              "posM": [
+                4094.0,
+                18.0,
+                984.0
+              ],
+              "yawDeg": 180.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_dc_se_lamp",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                4066.0,
+                18.0,
+                982.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        },
+        {
+          "id": "dc_sanctuary_east_cloister_garden",
+          "district": "dawncrest_sanctuary_hill",
+          "label": "Dawncrest Sanctuary East Cloister & Travertine Courtyard",
+          "items": [
+            {
+              "id": "uz_dc_san_manor",
+              "assetId": "c3_ms_bld_griffin_chancery_manor",
+              "posM": [
+                4212.0,
+                34.0,
+                686.0
+              ],
+              "yawDeg": -90.0,
+              "role": "civic_building"
+            },
+            {
+              "id": "uz_dc_san_cloister",
+              "assetId": "c3_ms_bld_abbey_meadery_cloister",
+              "posM": [
+                4168.0,
+                34.0,
+                686.0
+              ],
+              "yawDeg": 0.0,
+              "role": "cloister_pavilion"
+            },
+            {
+              "id": "uz_dc_san_gazebo",
+              "assetId": "mc_civ_park_iron_gazebo_5m",
+              "posM": [
+                4190.0,
+                34.0,
+                686.0
+              ],
+              "yawDeg": 0.0,
+              "role": "courtyard_pavilion"
+            },
+            {
+              "id": "uz_dc_san_dry_fountain",
+              "assetId": "mc_civ_dry_tiered_lion_fountain",
+              "posM": [
+                4190.0,
+                34.0,
+                704.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_fountain",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_dc_san_planter_1",
+              "assetId": "c9_exh_stepped_bloom_planter",
+              "posM": [
+                4176.0,
+                34.0,
+                704.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_dc_san_planter_2",
+              "assetId": "c9_exh_stepped_bloom_planter",
+              "posM": [
+                4204.0,
+                34.0,
+                704.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_dc_san_bench",
+              "assetId": "mc_civ_curved_plaza_bench_pair",
+              "posM": [
+                4190.0,
+                34.0,
+                712.0
+              ],
+              "yawDeg": 0.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_dc_san_lamp",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                4180.0,
+                34.0,
+                696.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        }
+      ]
+    },
+    "capital_emeraldbough_whitebirch": {
+      "culture": "whitebirch",
+      "pavingTheme": "birch_limestone_moss_flagstones_planters",
+      "zones": [
+        {
+          "id": "wb_lower_herbarium_south_glade",
+          "district": "whitebirch_herbarium_promenade",
+          "label": "Whitebirch South Botanical Tea-House & Florist Glade",
+          "items": [
+            {
+              "id": "uz_wb_sg_florist",
+              "assetId": "c1_prem_emeraldbough_silk_florist_pavilion",
+              "posM": [
+                4254.0,
+                52.0,
+                -1908.0
+              ],
+              "yawDeg": 0.0,
+              "role": "botanical_pavilion"
+            },
+            {
+              "id": "uz_wb_sg_teahouse",
+              "assetId": "c3_eb_bld_canopy_herb_tea_house",
+              "posM": [
+                4286.0,
+                52.0,
+                -1908.0
+              ],
+              "yawDeg": 0.0,
+              "role": "tea_pavilion"
+            },
+            {
+              "id": "uz_wb_sg_herb_stall",
+              "assetId": "c6_homeland_elf_vine_herb_stall",
+              "posM": [
+                4312.0,
+                52.0,
+                -1908.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_wb_sg_flower_stall",
+              "assetId": "c8_fest_spring_flower_basket_stall",
+              "posM": [
+                4270.0,
+                52.0,
+                -1903.0
+              ],
+              "yawDeg": 0.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_wb_sg_tea_stall",
+              "assetId": "c8_fest_spring_tea_tasting_stall",
+              "posM": [
+                4270.0,
+                52.0,
+                -1913.0
+              ],
+              "yawDeg": 180.0,
+              "role": "market_stall"
+            },
+            {
+              "id": "uz_wb_sg_planter_1",
+              "assetId": "c9_exh_stepped_bloom_planter",
+              "posM": [
+                4274.0,
+                52.0,
+                -1908.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_wb_sg_herb_trough",
+              "assetId": "fnd_edge_apothecary_herb_planter_trough",
+              "posM": [
+                4299.0,
+                52.0,
+                -1904.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_wb_sg_birch_cart",
+              "assetId": "c11_veh_birch_carved_outing_cart",
+              "posM": [
+                4299.0,
+                52.0,
+                -1914.0
+              ],
+              "yawDeg": 90.0,
+              "role": "cargo_cart"
+            },
+            {
+              "id": "uz_wb_sg_bench",
+              "assetId": "c10_rdw_shaded_traveler_bench",
+              "posM": [
+                4240.0,
+                52.0,
+                -1908.0
+              ],
+              "yawDeg": 90.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_wb_sg_lamp",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                4265.0,
+                52.0,
+                -1916.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        },
+        {
+          "id": "wb_conservatory_and_silvermirror_gardens",
+          "district": "whitebirch_silvermirror_terrace",
+          "label": "Whitebirch Conservatory South Glade & Silvermirror Garden Terraces",
+          "items": [
+            {
+              "id": "uz_wb_mid_conservatory",
+              "assetId": "c5_prem_sunlit_bay_florist_conservatory",
+              "posM": [
+                4450.0,
+                60.0,
+                -2002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "botanical_pavilion"
+            },
+            {
+              "id": "uz_wb_mid_gazebo",
+              "assetId": "mc_civ_park_iron_gazebo_5m",
+              "posM": [
+                4468.0,
+                60.0,
+                -2002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garden_pavilion"
+            },
+            {
+              "id": "uz_wb_mid_planter",
+              "assetId": "c9_exh_stepped_bloom_planter",
+              "posM": [
+                4434.0,
+                60.0,
+                -2002.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_wb_mid_trough_empty",
+              "assetId": "mc_urb_canal_flower_trough_empty",
+              "posM": [
+                4460.0,
+                60.0,
+                -1994.0
+              ],
+              "yawDeg": 0.0,
+              "role": "dry_trough",
+              "dryShellOnly": true
+            },
+            {
+              "id": "uz_wb_sm_music_hall",
+              "assetId": "c1_civic_master_luthier_music_conservatory",
+              "posM": [
+                4326.0,
+                68.0,
+                -2218.0
+              ],
+              "yawDeg": 0.0,
+              "role": "civic_building"
+            },
+            {
+              "id": "uz_wb_sm_moss_pavilion",
+              "assetId": "c10_run_moss_roof_prayer_pavilion",
+              "posM": [
+                4476.0,
+                68.0,
+                -2218.0
+              ],
+              "yawDeg": 0.0,
+              "role": "garden_pavilion"
+            },
+            {
+              "id": "uz_wb_sm_planter_w",
+              "assetId": "c9_exh_stepped_bloom_planter",
+              "posM": [
+                4346.0,
+                68.0,
+                -2218.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_wb_sm_planter_e",
+              "assetId": "fnd_edge_apothecary_herb_planter_trough",
+              "posM": [
+                4456.0,
+                68.0,
+                -2218.0
+              ],
+              "yawDeg": 0.0,
+              "role": "planter"
+            },
+            {
+              "id": "uz_wb_sm_bench_w",
+              "assetId": "mc_civ_curved_plaza_bench_pair",
+              "posM": [
+                4308.0,
+                68.0,
+                -2218.0
+              ],
+              "yawDeg": 90.0,
+              "role": "bench"
+            },
+            {
+              "id": "uz_wb_sm_lamp_e",
+              "assetId": "c9_exh_castiron_promenade_lamp",
+              "posM": [
+                4462.0,
+                68.0,
+                -2212.0
+              ],
+              "yawDeg": 0.0,
+              "role": "streetlamp"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

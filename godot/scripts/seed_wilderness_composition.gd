@@ -279,7 +279,10 @@ static func settlement_road_half_width(center: Vector2, roads: Array) -> float:
 static func settlement_market_square(site: Dictionary, roads: Array) -> Dictionary:
 	var site_id := str(site.get("id", ""))
 	var town_cfg: Dictionary = get_secondary_town_config(site_id)
-	if str(site.get("kind", "")) != "town" or town_cfg.is_empty() or bool(town_cfg.get("pilotPreserveLegacyLots", false)):
+	var is_pilot: bool = bool(town_cfg.get("pilotPreserveLegacyLots", false))
+	if str(site.get("kind", "")) != "town" or town_cfg.is_empty():
+		return {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
+	if is_pilot and not bool(town_cfg.get("enableMarketSquareApron", false)):
 		return {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
 	var ms: Dictionary = town_cfg.get("marketSquare", {}) as Dictionary
 	if ms.is_empty():
@@ -287,10 +290,10 @@ static func settlement_market_square(site: Dictionary, roads: Array) -> Dictiona
 	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
 	var axis := settlement_axis(center, roads)
 	var road_hw := settlement_road_half_width(center, roads)
-	var lateral_m := road_hw + 17.5
+	var lateral_m := 14.5 if is_pilot else (road_hw + 14.8)
 	var local_center := Vector2(0.0, -lateral_m)
 	var world_center := center + local_center.rotated(axis.angle())
-	var cobble_r := clampf(float(ms.get("cobbleRadiusM", 15.0)), 13.5, 16.5)
+	var cobble_r := clampf(float(ms.get("cobbleRadiusM", 13.0 if is_pilot else 14.5)), 12.0, 16.0)
 	return {
 		"enabled": true,
 		"center": world_center,
@@ -318,26 +321,31 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 	var biome := str(site.biome_id)
 	var orchard := biome in ["wildflower_meadow", "whispering_forest", "marsh_fen"]
 	var town_cfg: Dictionary = get_secondary_town_config(site_id) if town else {}
+	var yard_clutter: Array = town_cfg.get("yardClutterAssetIds", []) as Array
+	var agri_props: Array = town_cfg.get("agriculturalProps", []) as Array
 
-	# Upgrade all 8 secondary regional towns from secondary_towns_v1.json while keeping
-	# town_caravan_crossing's exact 9-building legacy plan untouched.
+	# Upgrade all 8 secondary regional towns from secondary_towns_v1.json into
+	# tight 5-Ring organic hamlets while preserving town_caravan_crossing's exact
+	# 9-building legacy contract in the pilot branch below.
 	if town and not town_cfg.is_empty() and not bool(town_cfg.get("pilotPreserveLegacyLots", false)):
 		var roster: Array = town_cfg.get("buildingRoster", []) as Array
 		var ms_spec: Dictionary = settlement_market_square(site, roads)
-		var sq_local: Vector2 = ms_spec.get("local_center", Vector2(0.0, -21.5)) as Vector2
-		var cobble_r: float = float(ms_spec.get("radius_m", 15.0))
+		var sq_local: Vector2 = ms_spec.get("local_center", Vector2(0.0, -19.3)) as Vector2
+		var cobble_r: float = float(ms_spec.get("radius_m", 14.5))
 		var sq_world: Vector2 = ms_spec.get("center", center + sq_local.rotated(axis.angle())) as Vector2
 
 		var lots: Array[Dictionary] = []
+		# Ring 1: Tight living village heart framing the Market Courtyard & postroad
+		# (6-11m clear courtyard gaps between walls, zero building overlaps, >= road_hw + 1.8m!)
 		var building_slots: Array[Dictionary] = [
-			{"pos": Vector2(0.0, -45.5), "yaw": 0.0, "role": "civic"},
-			{"pos": Vector2(-26.0, -24.5), "yaw": -PI * 0.42, "role": "market"},
-			{"pos": Vector2(26.0, -25.5), "yaw": PI * 0.42, "role": "trade"},
-			{"pos": Vector2(-20.0, 17.5), "yaw": PI, "role": "trade"},
-			{"pos": Vector2(23.0, -44.5), "yaw": 0.0, "role": "housing"},
-			{"pos": Vector2(-1.0, 18.5), "yaw": PI, "role": "housing"},
-			{"pos": Vector2(-44.0, -17.5), "yaw": 0.0, "role": "stable"},
-			{"pos": Vector2(-42.0, 19.0), "yaw": PI, "role": "watch"},
+			{"pos": Vector2(0.0, -39.5), "yaw": 0.0, "role": "civic"},
+			{"pos": Vector2(-21.5, -21.5), "yaw": -PI * 0.44, "role": "market"},
+			{"pos": Vector2(21.5, -21.5), "yaw": PI * 0.44, "role": "trade"},
+			{"pos": Vector2(-16.5, 15.5), "yaw": PI, "role": "trade"},
+			{"pos": Vector2(19.5, -38.5), "yaw": 0.24, "role": "housing"},
+			{"pos": Vector2(2.0, 15.5), "yaw": PI, "role": "housing"},
+			{"pos": Vector2(20.5, 16.0), "yaw": PI, "role": "stable"},
+			{"pos": Vector2(-35.0, 16.5), "yaw": PI, "role": "watch"},
 		]
 		var fallback_blds: Array[String] = [
 			"c7_town_civic_well_pavilion",
@@ -355,7 +363,7 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			var lp: Vector2 = slot["pos"] as Vector2
 			lots.append(_lot(b_entry, lp.x, lp.y, float(slot["yaw"]), str(slot["role"])))
 
-		# Structured Market Square / Town Commons side-plaza (dry well shell, stalls, benches, lamps, noticeboard)
+		# Structured Market Square / Town Commons side-plaza (all items tightly ON cobblestone apron!)
 		var well_id: String = str(ms_spec.get("well_asset_id", "c8_str_stepped_stone_well"))
 		var well_lot := _lot(well_id, sq_local.x, sq_local.y, 0.0, "market_well_shell")
 		well_lot["dry_shell_only"] = true
@@ -365,7 +373,7 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			well_lot["needs_adaptive_plinth"] = true
 		lots.append(well_lot)
 
-		var ring_r: float = 8.4 if well_id == "c7_town_civic_well_pavilion" else 6.0
+		var ring_r: float = 7.6 if well_id == "c7_town_civic_well_pavilion" else 5.6
 		var stall_ids: Array = ms_spec.get("stall_asset_ids", []) as Array
 		var stall_offsets: Array[Dictionary] = [
 			{"off": Vector2(-ring_r * 0.90, -ring_r * 0.42), "yaw": -0.82},
@@ -381,11 +389,11 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				stall_count += 1
 
 		var bench_ids: Array = ms_spec.get("bench_asset_ids", []) as Array
-		var entry_lip_y: float = minf(cobble_r - 3.6, 11.4)
+		var entry_lip_y: float = minf(cobble_r - 3.6, 9.8)
 		var bench_offsets: Array[Dictionary] = [
-			{"off": Vector2(-ring_r * 0.86, ring_r * 0.56), "yaw": -2.15},
-			{"off": Vector2(ring_r * 0.86, ring_r * 0.56), "yaw": 2.15},
-			{"off": Vector2(3.8, entry_lip_y), "yaw": PI},
+			{"off": Vector2(-ring_r * 0.84, ring_r * 0.56), "yaw": -2.15},
+			{"off": Vector2(ring_r * 0.84, ring_r * 0.56), "yaw": 2.15},
+			{"off": Vector2(3.6, entry_lip_y), "yaw": PI},
 		]
 		var bench_count: int = 0
 		if not bench_ids.is_empty():
@@ -396,12 +404,12 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				bench_count += 1
 
 		var lamp_ids: Array = ms_spec.get("lamp_asset_ids", []) as Array
-		var lamp_r: float = minf(cobble_r - 2.3, 12.2)
+		var lamp_r: float = minf(cobble_r - 2.3, 11.2)
 		var lamp_offsets: Array[Vector2] = [
 			Vector2(-lamp_r * 0.78, -lamp_r * 0.72),
 			Vector2(lamp_r * 0.78, -lamp_r * 0.72),
-			Vector2(-lamp_r * 0.80, lamp_r * 0.68),
-			Vector2(lamp_r * 0.80, lamp_r * 0.68),
+			Vector2(-lamp_r * 0.80, lamp_r * 0.64),
+			Vector2(lamp_r * 0.80, lamp_r * 0.64),
 		]
 		var lamp_count: int = 0
 		if not lamp_ids.is_empty():
@@ -414,23 +422,59 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		var notice_id: String = str(ms_spec.get("notice_board_asset_id", "c10_rdw_fourway_wood_signpost"))
 		var notice_count: int = 0
 		if not notice_id.is_empty():
-			var noff: Vector2 = sq_local + Vector2(-3.8, entry_lip_y)
+			var noff: Vector2 = sq_local + Vector2(-3.6, entry_lip_y)
 			lots.append(_lot(notice_id, noff.x, noff.y, 0.0, "market_notice_board"))
 			notice_count = 1
 
-		# Rural farmstead anchor + compact farmyard/garden strip on the opposite side of the postroad
+		# Cozy market courtyard cargo barrels/crates/pallets strictly ON cobblestone apron
+		if not yard_clutter.is_empty():
+			var mc_r: float = minf(cobble_r - 2.6, ring_r + 1.8)
+			var mc_left: Vector2 = sq_local + Vector2(-mc_r * 0.62, -mc_r * 0.78)
+			var mc_right: Vector2 = sq_local + Vector2(mc_r * 0.62, -mc_r * 0.78)
+			lots.append(_lot(str(yard_clutter[2 % yard_clutter.size()]), mc_left.x, mc_left.y, -0.45, "garden"))
+			lots.append(_lot(str(yard_clutter[5 % yard_clutter.size()]), mc_right.x, mc_right.y, 0.45, "garden"))
+
+		# Ring 2: Private cottage yard domestic clutter nestled 1.5-3.2m beside side/back walls
+		if not yard_clutter.is_empty():
+			var yard_spots: Array[Dictionary] = [
+				{"pos": Vector2(-19.5, 22.8), "yaw": 0.15},
+				{"pos": Vector2(-13.8, 22.8), "yaw": -0.25},
+				{"pos": Vector2(-0.8, 22.8), "yaw": 0.10},
+				{"pos": Vector2(5.2, 22.8), "yaw": -0.18},
+				{"pos": Vector2(17.5, 23.2), "yaw": 0.22},
+				{"pos": Vector2(23.5, 23.2), "yaw": -0.20},
+				{"pos": Vector2(26.2, -41.5), "yaw": PI * 0.5},
+				{"pos": Vector2(-28.5, -22.5), "yaw": -PI * 0.44},
+				{"pos": Vector2(28.5, -22.5), "yaw": PI * 0.44},
+			]
+			for yi: int in range(yard_spots.size()):
+				var yid: String = str(yard_clutter[(yi + posmod(site_id.hash(), yard_clutter.size())) % yard_clutter.size()])
+				var ys: Dictionary = yard_spots[yi]
+				var yp: Vector2 = ys["pos"] as Vector2
+				lots.append(_lot(yid, yp.x, yp.y, float(ys["yaw"]), "garden"))
+
+		# Ring 3: Working agricultural transition belt directly behind cottages
+		# (continuous connected paddock rails are built via WP-MOD-3B fence_span — ZERO gappy 2m fence props!)
 		var farm_entry: String = str(town_cfg.get("farmhouseAssetId", "c7_town_granary_t1"))
-		lots.append(_lot(farm_entry, 0.0, 53.0, PI, "farmhouse"))
-		lots.append(_lot("c10_frm_castiron_lever_pump_well", -6.0, 38.0, PI, "farm"))
-		lots.append(_lot("c6_home_hay_feeding_trough", -13.0, 36.0, PI, "farm"))
+		lots.append(_lot(farm_entry, 1.0, 41.0, PI, "farmhouse"))
+		var pump_lot := _lot("c10_frm_castiron_lever_pump_well", -6.8, 39.5, PI, "farm")
+		pump_lot["dry_shell_only"] = true
+		lots.append(pump_lot)
+		var trough_lot := _lot("c6_home_hay_feeding_trough", -14.5, 40.5, PI, "farm")
+		trough_lot["dry_shell_only"] = true
+		lots.append(trough_lot)
+		lots.append(_lot("c10_frm_domed_tall_haystack", -21.5, 41.5, 0.3, "farm"))
+		lots.append(_lot("c10_frm_domed_tall_haystack", 14.5, 41.0, -0.4, "farm"))
+		lots.append(_lot("mc_wild_hay_wain_roadside_cart", 9.8, 39.5, PI * 0.18, "farm"))
+		if not agri_props.is_empty():
+			var ap0: String = str(agri_props[0 % agri_props.size()])
+			var ap1: String = str(agri_props[1 % agri_props.size()])
+			var ap2: String = str(agri_props[2 % agri_props.size()])
+			lots.append(_lot(ap0, -8.5, 29.5, 0.12, "farm"))
+			lots.append(_lot(ap1, 8.2, 29.5, -0.15, "farm"))
+			lots.append(_lot(ap2, 18.8, 41.0, 0.4, "farm"))
 		for fi: int in range(3):
-			lots.append(_lot("c10_frm_crossed_log_corral_fence", -13.0 - fi * 2.44, 31.5, 0.0, "farm"))
-			lots.append(_lot("c2_fauna_highland_wool_sheep", -16.0 - fi * 3.0, 36.5 + (fi % 2) * 3.5, float(fi) * 1.3, "pasture"))
-		for row in 2:
-			for col in 4:
-				var flowering := ((seed_value ^ int(site.x)) + row + col) % 3 == 0
-				lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
-					-2.0 + col * 1.9, 36.0 + row * 2.2, 0.0, "garden"))
+			lots.append(_lot("c2_fauna_highland_wool_sheep", -26.0 - fi * 2.8, 35.5 + (fi % 2) * 3.8, float(fi) * 1.3, "pasture"))
 
 		for lot: Dictionary in lots:
 			lot.point = center + lot.point.rotated(axis.angle())
@@ -470,38 +514,75 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			lodge = "c6_homeland_harbor_shipwood_cot"
 		"highland_steppe":
 			trade = "c6_homeland_human_postroad_stable"
+	var is_caravan_pilot: bool = town and site_id == "town_caravan_crossing"
+	var pilot_ms_spec: Dictionary = settlement_market_square(site, roads) if is_caravan_pilot else {"enabled": false, "center": Vector2.INF, "radius_m": 0.0}
+	var pilot_well := _lot("c7_town_civic_well_pavilion", 0.0, -14.5 if is_caravan_pilot else -14.0, 0.0, "civic")
+	pilot_well["dry_shell_only"] = true
+	if is_caravan_pilot:
+		pilot_well["market_square_well"] = true
+		pilot_well["needs_adaptive_plinth"] = true
+	# Exact 9-building count preserved for town_caravan_crossing (8 here + 1 farmhouse below == 9!),
+	# tightened to 6-10m organic hamlet courtyard spacing with zero overlaps and zero road intrusions!
 	var lots: Array[Dictionary] = [
-		_lot("c7_town_civic_well_pavilion", 0, -14, 0, "civic"),
-		_lot("c7_town_market_stalls_t1", 0, 14, PI, "market"),
-		_lot(trade, -21, -16, 0, "trade"),
-		_lot("c8_shop_redbrick_hearth_bakery", 21, 16, PI, "trade"),
-		_lot("c7_town_housing_rowhouse_t2", 22, -16, 0, "housing"),
-		_lot(lodge, -22, 17, PI, "housing"),
-		_lot("c6_homeland_human_postroad_stable", -43, -15, 0, "stable"),
-		_lot("c9_blp_renewed_stone_watchtower", 44, 19, PI, "watch"),
-		_lot("c10_rdw_fourway_wood_signpost", -5, 7, PI, "sign"),
-		_lot("c10_urb_slanted_veggie_stall", 6, 8, PI, "stall"),
-		_lot("c10_urb_twinarm_iron_lamppost", -8, -8, 0, "lamp"),
-		_lot("c10_urb_twowheel_plank_handcart", 10, -10, 0.3, "stall"),
+		pilot_well,
+		_lot("c7_town_market_stalls_t1", 0.0, 14.5 if is_caravan_pilot else 14.0, PI, "market"),
+		_lot(trade, -16.5 if is_caravan_pilot else -21.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "trade"),
+		_lot("c8_shop_redbrick_hearth_bakery", 17.0 if is_caravan_pilot else 21.0, 15.0 if is_caravan_pilot else 16.0, PI, "trade"),
+		_lot("c7_town_housing_rowhouse_t2", 17.5 if is_caravan_pilot else 22.0, -15.5 if is_caravan_pilot else -16.0, 0.0, "housing"),
+		_lot(lodge, -17.0 if is_caravan_pilot else -22.0, 15.5 if is_caravan_pilot else 17.0, PI, "housing"),
+		_lot("c6_homeland_human_postroad_stable", -32.5 if is_caravan_pilot else -43.0, -15.0, 0.0, "stable"),
+		_lot("c9_blp_renewed_stone_watchtower", 32.5 if is_caravan_pilot else 44.0, 16.0 if is_caravan_pilot else 19.0, PI, "watch"),
 	]
-	if town:
-		lots.append(_lot("c10_urb_brass_windproof_lamp", -18, 6.9, PI, "lamp"))
-		lots.append(_lot("c10_urb_brass_windproof_lamp", 34, -7.4, 0, "lamp"))
-		lots.append(_lot("c10_run_stone_hand_brazier", 2.8, -7.6, 0, "lamp"))
-		if str(site.get("id", "")) == "town_caravan_crossing":
-			# Crafted road-to-town entrance threshold storytelling (milestones, lantern signposts,
-			# roadside stone lanterns, horse trough, traveler bench — strictly clear of 9m carriageway!)
-			lots.append(_lot("c10_rdw_carved_granite_milestone", -56.0, 7.6, PI * 0.5, "marker"))
-			lots.append(_lot("c10_rdw_fourway_wood_signpost", -54.0, -7.8, PI * 0.5, "marker"))
-			lots.append(_lot("c10_rdw_night_guide_stone_lantern", -40.5, 7.2, PI, "lamp"))
-			lots.append(_lot("c10_rdw_night_guide_stone_lantern", -40.5, -7.2, 0, "lamp"))
-			lots.append(_lot("c10_rdw_roadside_horse_trough", -37.0, -9.2, 0, "farm"))
-			lots.append(_lot("c10_rdw_shaded_traveler_bench", -36.0, 8.8, PI, "stall"))
-			lots.append(_lot("c10_rdw_carved_granite_milestone", 56.0, -7.6, -PI * 0.5, "marker"))
-			lots.append(_lot("c10_rdw_night_guide_stone_lantern", 40.5, -7.2, 0, "lamp"))
-			lots.append(_lot("c10_rdw_night_guide_stone_lantern", 40.5, 7.2, PI, "lamp"))
-			if companions.has("mc_wild_crossroads_notice_board_lamp"):
-				lots.append(_lot("mc_wild_crossroads_notice_board_lamp", 54.0, 8.2, PI, "marker"))
+	if is_caravan_pilot:
+		# Ring 1 Market Courtyard Hub: ALL stalls, handcart, benches, lamps, noticeboard & crates
+		# clustered tightly ON the cobblestone/packed-earth courtyard around the civic well pavilion
+		# (r <= 11.2m from (0, -14.5), clear of road & Expansion.frontage round6 slots!)
+		lots.append(_lot("c10_urb_slanted_veggie_stall", -7.2, -13.5, -PI * 0.45, "market_stall"))
+		lots.append(_lot("c10_urb_striped_market_awning", 7.2, -13.5, PI * 0.45, "market_stall"))
+		lots.append(_lot("c10_urb_twowheel_plank_handcart", 6.4, -20.4, 0.35, "market_stall"))
+		lots.append(_lot("c10_rdw_shaded_traveler_bench", -6.4, -20.2, -0.35, "market_bench"))
+		lots.append(_lot("c10_urb_stoneslab_alley_bench", 0.0, -21.8, 0.0, "market_bench"))
+		lots.append(_lot("c10_urb_twinarm_iron_lamppost", -8.8, -11.4, 0.0, "market_lamp"))
+		lots.append(_lot("c10_urb_twinarm_iron_lamppost", 8.8, -11.4, 0.0, "market_lamp"))
+		lots.append(_lot("c10_run_stone_hand_brazier", 4.5, -8.8, 0.0, "market_lamp"))
+		lots.append(_lot("c10_rdw_fourway_wood_signpost", -5.2, -8.8, 0.0, "market_notice_board"))
+		lots.append(_lot("c10_urb_roped_cargo_crate_pile", -7.5, -17.2, 0.2, "garden"))
+		lots.append(_lot("c10_urb_burlap_grain_pallet", 7.5, -17.2, -0.2, "garden"))
+		lots.append(_lot("c10_urb_brass_windproof_lamp", -18.0, 6.9, PI, "lamp"))
+		lots.append(_lot("c10_urb_brass_windproof_lamp", 34.0, -7.4, 0.0, "lamp"))
+		# Road-to-town entrance threshold storytelling (strictly clear of 9m carriageway & tightened buildings!)
+		lots.append(_lot("c10_rdw_carved_granite_milestone", -56.0, 7.6, PI * 0.5, "marker"))
+		lots.append(_lot("c10_rdw_fourway_wood_signpost", -54.0, -7.8, PI * 0.5, "marker"))
+		lots.append(_lot("c10_rdw_night_guide_stone_lantern", -42.0, 7.2, PI, "lamp"))
+		lots.append(_lot("c10_rdw_night_guide_stone_lantern", -42.0, -7.2, 0.0, "lamp"))
+		var road_trough := _lot("c10_rdw_roadside_horse_trough", -39.0, -9.2, 0.0, "farm")
+		road_trough["dry_shell_only"] = true
+		lots.append(road_trough)
+		lots.append(_lot("c10_rdw_shaded_traveler_bench", -38.0, 8.8, PI, "stall"))
+		lots.append(_lot("c10_rdw_carved_granite_milestone", 56.0, -7.6, -PI * 0.5, "marker"))
+		lots.append(_lot("c10_rdw_night_guide_stone_lantern", 42.0, -7.2, 0.0, "lamp"))
+		lots.append(_lot("c10_rdw_night_guide_stone_lantern", 42.0, 7.2, PI, "lamp"))
+		if companions.has("mc_wild_crossroads_notice_board_lamp"):
+			lots.append(_lot("mc_wild_crossroads_notice_board_lamp", 54.0, 11.4, PI, "marker"))
+		# Ring 2: Cozy private cottage yard clutter nestled 1.5-3.2m beside walls
+		lots.append(_lot("c10_frm_split_firewood_stack", -19.8, 22.2, 0.1, "garden"))
+		lots.append(_lot("fnd_edge_rain_barrel_slate_stand", -14.2, 22.2, -0.2, "garden"))
+		lots.append(_lot("c10_urb_burlap_grain_pallet", -3.2, 21.2, 0.15, "garden"))
+		lots.append(_lot("fnd_edge_apothecary_herb_planter_trough", 3.2, 21.2, -0.1, "garden"))
+		lots.append(_lot("c8_str_alley_clothesline_rack", 14.2, 21.8, 0.05, "garden"))
+		lots.append(_lot("c10_urb_claypot_geranium_box", 19.8, 21.8, -0.15, "garden"))
+		lots.append(_lot("fnd_edge_stacked_firewood_eave_rack", -18.5, -21.2, 0.0, "garden"))
+		lots.append(_lot("c10_urb_stoneslab_alley_bench", 18.5, -21.8, 0.0, "garden"))
+		lots.append(_lot("c10_urb_claypot_geranium_box", 15.0, -21.8, 0.1, "garden"))
+	else:
+		lots.append(_lot("c10_rdw_fourway_wood_signpost", -5, 7, PI, "sign"))
+		lots.append(_lot("c10_urb_slanted_veggie_stall", 6, 8, PI, "stall"))
+		lots.append(_lot("c10_urb_twinarm_iron_lamppost", -8, -8, 0, "lamp"))
+		lots.append(_lot("c10_urb_twowheel_plank_handcart", 10, -10, 0.3, "stall"))
+		if town:
+			lots.append(_lot("c10_urb_brass_windproof_lamp", -18, 6.9, PI, "lamp"))
+			lots.append(_lot("c10_urb_brass_windproof_lamp", 34, -7.4, 0, "lamp"))
+			lots.append(_lot("c10_run_stone_hand_brazier", 2.8, -7.6, 0, "lamp"))
 	if not town:
 		lots.append(_lot(landmark, 0, -65, 0, "civic"))
 		for side: float in [-1.0, 1.0]:
@@ -511,24 +592,41 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 			for i in 4:
 				lots.append(_lot("mc11_lower_town_arcaded_shophouse", side * (36 + i * 19), 58, PI, "housing"))
 				lots.append(_lot("c7_town_housing_rowhouse_t2", side * (39 + i * 18), -95, 0, "housing"))
-	# Farmsteads face inward onto an orchard and a kitchen garden. Fence ends
-	# leave an open lane from the stable for livestock, people and carts.
-	lots.append(_lot("c9_blp_windmill_granary_estate" if orchard else lodge, 0, 53, PI, "farmhouse"))
-	lots.append(_lot("c10_frm_castiron_lever_pump_well", 6, 36, PI, "farm"))
-	lots.append(_lot("c6_home_hay_feeding_trough", -10, 35, PI, "farm"))
-	for i in 5:
-		lots.append(_lot("c10_frm_crossed_log_corral_fence", -10 - i * 2.44, 30, 0, "farm"))
-		lots.append(_lot("c10_frm_field_stone_drain_ditch", 9, 32 + i * 1.66, 0, "farm"))
-	for i in 3:
-		lots.append(_lot("c2_fauna_highland_wool_sheep", -14 - i * 3, 35 + i % 2 * 4, float(i) * 1.3, "pasture"))
-		if orchard and (not baked_ecology or not town):
-			lots.append(_lot("c6_home_red_apple_tree", 13 + i * 6, 45, 0.2 * i, "orchard"))
-	if orchard:
-		for row in 3:
-			for col in 6:
-				var flowering := ((seed_value ^ int(site.x)) + row) % 3 == 0
-				lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
-					12 + col * 1.8, 32 + row * 2.2, 0, "garden"))
+	# Ring 3: Farmstead & working agricultural belt behind cottages.
+	# Continuous connected WP-MOD-3B paddock rails replace legacy disconnected 2m fence segments!
+	lots.append(_lot("c9_blp_windmill_granary_estate" if orchard else lodge, 0.0, 44.5 if is_caravan_pilot else 53.0, PI, "farmhouse"))
+	var pilot_pump := _lot("c10_frm_castiron_lever_pump_well", -9.5 if is_caravan_pilot else 6.0, 39.5 if is_caravan_pilot else 36.0, PI, "farm")
+	pilot_pump["dry_shell_only"] = true
+	lots.append(pilot_pump)
+	var pilot_trough := _lot("c6_home_hay_feeding_trough", -15.5 if is_caravan_pilot else -10.0, 39.5 if is_caravan_pilot else 35.0, PI, "farm")
+	pilot_trough["dry_shell_only"] = true
+	lots.append(pilot_trough)
+	if is_caravan_pilot:
+		# Stone drainage ditch aligned directly north of the culvert crossing at (13.5, 42.0)
+		for i in 4:
+			lots.append(_lot("c10_frm_field_stone_drain_ditch", 13.5, 31.5 + i * 1.66, 0.0, "farm"))
+		lots.append(_lot("c10_frm_domed_tall_haystack", -22.5, 39.0, 0.3, "farm"))
+		lots.append(_lot("c10_frm_domed_tall_haystack", 20.0, 38.5, -0.25, "farm"))
+		lots.append(_lot("c10_frm_scarecrow_guard_mound", -9.0, 29.0, 0.15, "farm"))
+		lots.append(_lot("c10_frm_thatched_beehive_rack", 8.5, 29.0, -0.15, "farm"))
+		lots.append(_lot("c10_frm_grain_sunning_stone_yard", 9.5, 48.0, 0.0, "farm"))
+		for i in 3:
+			lots.append(_lot("c2_fauna_highland_wool_sheep", -26.0 - i * 2.8, 34.5 + (i % 2) * 3.8, float(i) * 1.3, "pasture"))
+			if orchard and (not baked_ecology or not town):
+				lots.append(_lot("c6_home_red_apple_tree", 13 + i * 6, 45, 0.2 * i, "orchard"))
+	else:
+		for i in 5:
+			lots.append(_lot("c10_frm_field_stone_drain_ditch", 9, 32 + i * 1.66, 0, "farm"))
+		for i in 3:
+			lots.append(_lot("c2_fauna_highland_wool_sheep", -14 - i * 3, 35 + i % 2 * 4, float(i) * 1.3, "pasture"))
+			if orchard and (not baked_ecology or not town):
+				lots.append(_lot("c6_home_red_apple_tree", 13 + i * 6, 45, 0.2 * i, "orchard"))
+		if orchard:
+			for row in 2:
+				for col in 4:
+					var flowering := ((seed_value ^ int(site.x)) + row) % 3 == 0
+					lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
+						12 + col * 1.8, 32 + row * 2.2, 0, "garden"))
 	if town and not farm_fields(site).is_empty():
 		# Space each piece off the cart lane and between the orchard and pasture.
 		var cart := "mc_wild_hay_wain_roadside_cart"
@@ -537,12 +635,13 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 				if lot.entry == "c10_urb_twowheel_plank_handcart":
 					lot.entry = cart
 					break
+		var culvert_x: float = 13.5 if is_caravan_pilot else 9.0
 		for addition: Dictionary in [
 			_lot("mc_wild_dry_stone_meadow_wall", -22, 72, 0, "farm"),
 			_lot("mc_wild_split_rail_pasture_fence", -43.7, 56, PI * 0.5, "farm"),
 			_lot("mc_wild_meadow_wildflower_hedgerow", 31, 74, 0, "garden"),
 			_lot("mc_wild_stacked_cordwood_shelter", -16, 61, 0, "farm"),
-			_lot("mc_wild_wooden_footbridge_culvert", 9, 42, 0, "crossing"),
+			_lot("mc_wild_wooden_footbridge_culvert", culvert_x, 42, 0, "crossing"),
 		]:
 			if companions.has(addition.entry):
 				lots.append(addition)
@@ -552,11 +651,17 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 	return {
 		"lots": lots,
 		"town_config": town_cfg,
-		"market_square_enabled": false,
-		"market_square_center": Vector2.INF,
-		"market_square_radius_m": 0.0,
+		"market_square_enabled": bool(pilot_ms_spec.get("enabled", false)),
+		"market_square_center": pilot_ms_spec.get("center", Vector2.INF),
+		"market_square_radius_m": float(pilot_ms_spec.get("radius_m", 0.0)),
 		"market_square_yaw": -axis.angle(),
-		"market_square_counts": {},
+		"market_square_counts": {
+			"wells": 1,
+			"stalls": 3,
+			"benches": 2,
+			"lamps": 3,
+			"notice_boards": 1,
+		} if is_caravan_pilot else {},
 	}
 
 
@@ -692,7 +797,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "standing_stones", "entries": ["c9_clu_glowing_fissure_stele", "c10_alp_snowclad_granite_megalith", "c10_alp_hoarfrost_jade_white_pine", "c10_alp_tundra_purple_heather"]},
 	],
 	"silverwoods": [
-		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_hazelnut_broadleaf_shrub"]},
 		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
 		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
 		{"archetype": "abandoned_camp", "entries": ["c8_lnd_woodland_hunter_lean_to", "c9_clu_warm_unattended_hearth", "c10_bir_mossy_old_beech_tree", "c10_bir_fungi_rotting_wood_stump"]},
@@ -755,7 +860,7 @@ const WILD_POI_TEMPLATES: Dictionary = {
 		{"archetype": "standing_stones", "entries": ["c8_chr_solar_almanac_stele", "c10_dsv_basalt_hex_column_cluster", "c10_dsv_twisted_golden_poplar", "c10_dsv_dune_columnar_cactus"]},
 	],
 	"whispering_forest": [
-		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]},
+		{"archetype": "weathered_ruins", "entries": ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch", "c10_bir_broadleaf_wood_fern_clump", "c10_bir_hazelnut_broadleaf_shrub"]},
 		{"archetype": "wayshrine", "entries": ["c10_run_forester_antler_shrine", "c6_homeland_elf_moss_waystone", "c10_bir_buttress_giant_whitebirch", "c10_bir_bluebell_meadow_tuft"]},
 		{"archetype": "herb_glade", "entries": ["c1_flora_moonlight_orchid_clump", "c1_flora_amber_chanterelle_cluster", "c10_bir_mossy_fallen_birch_log", "c10_bir_fiddlehead_plume_fern"]},
 	],

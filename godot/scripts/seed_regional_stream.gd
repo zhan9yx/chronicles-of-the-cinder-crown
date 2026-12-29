@@ -28,6 +28,8 @@ const PROCEDURAL_SITE_ENTER_M := 220.0
 const PROCEDURAL_SITE_LEAVE_M := 280.0
 const ROAD_ENTER_M := 210.0
 const ROAD_LEAVE_M := 254.0
+const FOOTPATH_ENTER_M := 260.0
+const FOOTPATH_LEAVE_M := 315.0
 const ROAD_CORRIDOR_BUFFER_M: float = 2.5
 const MAX_JOBS := 2
 const MAX_MASTERPLAN_PREP_PER_FRAME := 6
@@ -235,6 +237,11 @@ var _vignette_cells: Array[Vector2i] = []
 var _plinth_masonry_material: StandardMaterial3D = null
 var _town_gate_material: StandardMaterial3D = null
 var _market_cobble_material: StandardMaterial3D = null
+var _footpath_material: StandardMaterial3D = null
+var _town_yard_material: StandardMaterial3D = null
+var _town_crop_material: StandardMaterial3D = null
+var _footpath_specs: Array[Dictionary] = []
+var _footpath_cells: Dictionary = {}
 var _secondary_towns_cfg: Dictionary = {}
 
 
@@ -265,6 +272,11 @@ func _exit_tree() -> void:
 	_plinth_masonry_material = null
 	_town_gate_material = null
 	_market_cobble_material = null
+	_footpath_material = null
+	_town_yard_material = null
+	_town_crop_material = null
+	_footpath_specs.clear()
+	_footpath_cells.clear()
 
 
 func set_capital_masterplans_enabled(enabled: bool) -> void:
@@ -510,6 +522,8 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_bounds.clear()
 	_missing.clear()
 	_routes.clear()
+	_footpath_specs.clear()
+	_footpath_cells.clear()
 	_site_lots.clear()
 	_capital_masterplans.clear()
 	_terrain_exclusions.clear()
@@ -563,6 +577,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	for site: Dictionary in _atlas.get("sites", []):
 		if site.id != PILOT:
 			plantings.append_array(Plan.farm_plantings(site, _sections, _seed_value))
+	_plan_wilderness_footpaths()
 	_ecotone.configure(self, _atlas, _seed_value, _hydrator, _ground, _outside,
 		_ecology_blocked, climate, plantings)
 	for site: Dictionary in _atlas.get("sites", []):
@@ -616,6 +631,7 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 		_expand_trade_frontage(site, lots)
 	if site.kind == "town":
 		lots.append({
+			"entry": "",
 			"town_entrance": true,
 			"site": site,
 			"town_config": town_cfg,
@@ -625,6 +641,7 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 		})
 		if bool(plan.get("market_square_enabled", false)):
 			lots.append({
+				"entry": "",
 				"town_market_square": true,
 				"site": site,
 				"town_config": town_cfg,
@@ -635,6 +652,7 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 				"role": "market_square_relief",
 			})
 		lots.append({
+			"entry": "",
 			"town_perimeter_fences": true,
 			"site": site,
 			"town_config": town_cfg,
@@ -643,6 +661,54 @@ func _prepare_fallback_site_lots(site: Dictionary) -> Array:
 			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
 			"yaw": 0.0,
 			"role": "perimeter_fence",
+		})
+		lots.append({
+			"entry": "",
+			"town_door_footpaths": true,
+			"site": site,
+			"town_config": town_cfg,
+			"point": Vector2(site.x, site.z),
+			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
+			"market_square_center": plan.get("market_square_center", Vector2.INF),
+			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
+			"yaw": 0.0,
+			"role": "town_door_footpath",
+		})
+		lots.append({
+			"entry": "",
+			"town_cottage_yards": true,
+			"site": site,
+			"town_config": town_cfg,
+			"point": Vector2(site.x, site.z),
+			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
+			"market_square_center": plan.get("market_square_center", Vector2.INF),
+			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
+			"yaw": 0.0,
+			"role": "town_cottage_yard",
+		})
+		lots.append({
+			"entry": "",
+			"town_agricultural_belt": true,
+			"site": site,
+			"town_config": town_cfg,
+			"point": Vector2(site.x, site.z),
+			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
+			"market_square_center": plan.get("market_square_center", Vector2.INF),
+			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
+			"yaw": 0.0,
+			"role": "town_agricultural_belt",
+		})
+		lots.append({
+			"entry": "",
+			"town_backdrop_foliage": true,
+			"site": site,
+			"town_config": town_cfg,
+			"point": Vector2(site.x, site.z),
+			"market_square_enabled": bool(plan.get("market_square_enabled", false)),
+			"market_square_center": plan.get("market_square_center", Vector2.INF),
+			"market_square_radius_m": float(plan.get("market_square_radius_m", 0.0)),
+			"yaw": 0.0,
+			"role": "town_backdrop_foliage",
 		})
 	if has_baked_ecology():
 		var center := Vector2(site.x, site.z)
@@ -743,6 +809,16 @@ func pump(allow_blocking: bool = true) -> void:
 			finished = _build_town_market_square_relief(job, group, sample_ground)
 		elif job.get("town_perimeter_fences", false):
 			finished = _mount_town_perimeter_fences_job(job, group, sample_ground)
+		elif job.get("town_door_footpaths", false):
+			finished = _build_town_door_footpaths(job, group, sample_ground)
+		elif job.get("town_cottage_yards", false):
+			finished = _build_town_cottage_yards(job, group, sample_ground)
+		elif job.get("town_agricultural_belt", false):
+			finished = _build_town_agricultural_belt(job, group, sample_ground)
+		elif job.get("town_backdrop_foliage", false):
+			finished = _build_town_backdrop_foliage(job, group, sample_ground)
+		elif job.get("footpath", false):
+			finished = _build_wilderness_footpaths(job, group, sample_ground)
 		elif job.get("river", false):
 			finished = _stream_river(job, group, sample_ground)
 		elif job.has("route"):
@@ -775,7 +851,9 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 		"verge_props": 0, "vignette_props": 0, "adaptive_plinths": 0, "ground_fusion_buildings": 0,
 		"seam_decal_buildings": 0, "bridge_piers": 0, "vignette_archetype": "",
 		"town_gates": 0, "town_market_squares": 0, "town_perimeter_fences": 0,
-		"fence_nodes": [], "town_infra_summary": {},
+		"town_door_footpaths": 0, "town_cottage_yards": 0, "town_agricultural_beds": 0,
+		"town_backdrop_trees": 0, "town_backdrop_shrubs": 0,
+		"fence_nodes": [], "town_infra_summary": {}, "footpaths": 0,
 		"crossings_without_bearing": 0, "jobs": [], "surface": null, "bridge_nodes": [],
 		"masterplan_root": null}
 	for lot: Dictionary in lots:
@@ -1112,7 +1190,9 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				_town_precinct_dirty = true
 				_teardown_group_fence_nodes(rec)
 				for ejob: Dictionary in rec.jobs:
-					if ejob.get("town_entrance", false) or ejob.get("town_market_square", false) or ejob.get("town_perimeter_fences", false):
+					if ejob.get("town_entrance", false) or ejob.get("town_market_square", false) or ejob.get("town_perimeter_fences", false) \
+							or ejob.get("town_door_footpaths", false) or ejob.get("town_cottage_yards", false) \
+							or ejob.get("town_agricultural_belt", false) or ejob.get("town_backdrop_foliage", false):
 						var en_v: Variant = ejob.get("node", null)
 						if en_v != null and is_instance_valid(en_v) and en_v is Node:
 							var en: Node = en_v as Node
@@ -1124,6 +1204,22 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 				rec["town_gates"] = 0
 				rec["town_market_squares"] = 0
 				rec["town_perimeter_fences"] = 0
+				rec["town_door_footpaths"] = 0
+				rec["town_cottage_yards"] = 0
+				rec["town_agricultural_beds"] = 0
+				rec["town_backdrop_trees"] = 0
+				rec["town_backdrop_shrubs"] = 0
+			elif rec.kind == "footpath":
+				for fjob: Dictionary in rec.jobs:
+					var fn_v: Variant = fjob.get("node", null)
+					if fn_v != null and is_instance_valid(fn_v) and fn_v is Node:
+						var fn: Node = fn_v as Node
+						_release_node_resources_recursive(fn)
+						if fn.get_parent() != null:
+							fn.get_parent().remove_child(fn)
+						fn.free()
+					fjob.node = null
+				rec["footpaths"] = 0
 			if rec.get("masterplan_root", null) != null:
 				continue
 			# Re-probe in the same order, keeping unaffected instances and
@@ -1171,6 +1267,18 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 					continue
 				_new_group(section.id, "road", mid, ROAD_LEAVE_M, [section] + _roadside_lots(section))
 			_queue_wild_cell(key)
+	var fp_reach := ceili(FOOTPATH_ENTER_M / CELL_M)
+	for fz in range(next.y - fp_reach, next.y + fp_reach + 1):
+		for fx in range(next.x - fp_reach, next.x + fp_reach + 1):
+			for fp: Dictionary in _footpath_cells.get(Vector2i(fx, fz), []):
+				var fp_id: String = str(fp.get("id", ""))
+				if fp_id.is_empty() or _groups.has(fp_id):
+					continue
+				var fp_center: Vector2 = fp.get("center", Vector2.ZERO) as Vector2
+				if p.distance_to(fp_center) <= FOOTPATH_ENTER_M:
+					_new_group(fp_id, "footpath", fp_center, FOOTPATH_LEAVE_M, [
+						{"footpath": true, "spec": fp, "point": fp_center, "role": "wilderness_footpath"}
+					])
 	for key: Vector2i in _wild_plans.keys():
 		if p.distance_squared_to((Vector2(key) + Vector2(0.5, 0.5)) * CELL_M) > 700.0 * 700.0:
 			_wild_plans.erase(key)
@@ -1180,7 +1288,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 	_ecotone.update(p, tier, edit_revision)
 	# Order is fixed inside each settlement. A late loading road or feature
 	# cannot affect which lot wins a conflict after walking in from another side.
-	var weights := {"road": 1, "river": 1, "capital": 2, "town": 2, "village": 2, "post_station": 2, "camp": 2, "wilderness": 3, "vignette": 3}
+	var weights := {"road": 1, "river": 1, "footpath": 2, "capital": 2, "town": 2, "village": 2, "post_station": 2, "camp": 2, "wilderness": 3, "vignette": 3}
 	for item: Dictionary in _queue:
 		item.priority = weights.get(_groups[item.group].kind, 3)
 		if item.has("route"):
@@ -1612,15 +1720,17 @@ func _ensure_w2_catalog_pools() -> void:
 			or low.contains("clover") or low.contains("wildflower") or low.contains("heather")
 			or low.contains("shrub") or low.contains("bramble") or low.contains("tussock")
 			or low.contains("thicket")
-		):
+		) and not Ecotone.EVERGREEN_EXCLUDED_UNDERSTORY_SHRUBS.has(aid):
 			(_w2_pools["reed_ditch"] as Array[String]).append(aid)
 
-		# Roadside shade trees (tall flora >= 3.5m)
+		# Roadside shade trees (tall lush evergreen/broadleaf flora >= 3.5m; no flat-disc sticks or random confetti)
 		if cat == "flora" and by >= 3.5 and max_xz <= 12.0 and (
 			low.contains("oak") or low.contains("birch") or low.contains("pine")
 			or low.contains("willow") or low.contains("larch") or low.contains("poplar")
-			or low.contains("cherry") or low.contains("spruce") or low.contains("cypress")
-		):
+			or low.contains("spruce") or low.contains("cypress") or low.contains("beech")
+		) and not Ecotone.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(aid) \
+				and not Ecotone.BLOSSOM_SHRINE_TREES.has(aid) \
+				and not Ecotone.AUTUMN_GROVE_TREES.has(aid):
 			(_w2_pools["shade_tree"] as Array[String]).append(aid)
 
 		# Vignette 1 & 2: Fenced farms & haystacks
@@ -1712,9 +1822,13 @@ func _ensure_w2_catalog_pools() -> void:
 				var layer: String = str(sp.get("layer", ""))
 				var row: Dictionary = _registry_entries.get(sp_id, {}) as Dictionary
 				var bh: float = float((row.get("boundsM", [0, 0, 0]) as Array)[1]) if (row.get("boundsM", null) is Array and (row["boundsM"] as Array).size() >= 3) else 0.0
-				if layer == "canopy" and bh >= 3.5 and sp_id not in (_w2_pools["shade_tree"] as Array[String]):
+				if layer == "canopy" and bh >= 3.5 and sp_id not in (_w2_pools["shade_tree"] as Array[String]) \
+						and not Ecotone.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(sp_id) \
+						and not Ecotone.BLOSSOM_SHRINE_TREES.has(sp_id) \
+						and not Ecotone.AUTUMN_GROVE_TREES.has(sp_id):
 					(_w2_pools["shade_tree"] as Array[String]).append(sp_id)
-				elif layer in ["understory", "groundcover"] and bh > 0.08 and bh <= 3.0 and sp_id not in (_w2_pools["reed_ditch"] as Array[String]):
+				elif layer in ["understory", "groundcover"] and bh > 0.08 and bh <= 3.0 and sp_id not in (_w2_pools["reed_ditch"] as Array[String]) \
+						and not Ecotone.EVERGREEN_EXCLUDED_UNDERSTORY_SHRUBS.has(sp_id):
 					(_w2_pools["reed_ditch"] as Array[String]).append(sp_id)
 
 
@@ -2460,7 +2574,7 @@ func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sampl
 	var id := str(job.get("reservation_id", ""))
 	# Garden edging spans multiple planters and can use the same short footing search.
 	var frontage := job.has("round6_slot")
-	var max_footprint_m := 4.5 if job.role in ["garden", "marker", "verge_fence", "verge_shrine", "verge_milepost", "verge_ditch", "verge_camp", "vignette_prop", "vignette_fence", "market_stall", "market_bench", "market_lamp", "market_notice_board"] or frontage else 1.45
+	var max_footprint_m := 4.5 if job.role in ["garden", "farm", "marker", "verge_fence", "verge_shrine", "verge_milepost", "verge_ditch", "verge_camp", "vignette_prop", "vignette_fence", "market_stall", "market_bench", "market_lamp", "market_notice_board"] or frontage else 1.45
 	if id.is_empty() or _surveyed_footings.has(id) or rect.size.length() > max_footprint_m \
 			or (not frontage and job.role not in ["lamp", "farm", "garden", "marker", "road_lantern", "verge_fence", "verge_ditch", "verge_shrine", "verge_milepost", "verge_camp", "vignette_prop", "vignette_fence", "vignette_flora", "market_stall", "market_bench", "market_lamp", "market_notice_board"]):
 		return NAN
@@ -2982,19 +3096,26 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 
 
 func _visibility(node: Node3D) -> void:
-	var is_masterplan: bool = str(node.get_meta("regional_role", "")) == "capital_masterplan"
-	var major: bool = node.get_meta("regional_building", false)
-	var far := 560.0 if is_masterplan else (292.0 if major else (252.0 if node.has_meta("route") else 158.0))
+	var rrole: String = str(node.get_meta("regional_role", ""))
+	var is_masterplan: bool = rrole == "capital_masterplan"
+	var is_footpath: bool = rrole in ["wilderness_footpath", "town_door_footpath", "market_square_relief", "town_agricultural_belt"]
+	var major: bool = node.get_meta("regional_building", false) or rrole in ["town_backdrop_foliage", "town_cottage_yard"]
+	var far := 560.0 if is_masterplan else (360.0 if is_footpath else (292.0 if major else (252.0 if node.has_meta("route") else 158.0)))
 	var high: bool = _tier.to_lower() in ["high", "ultra"]
 	if node is GeometryInstance3D:
 		node.visibility_range_end = far
 		node.visibility_range_end_margin = 18.0
 		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if is_footpath:
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mesh: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false):
 		mesh.visibility_range_end = far
 		mesh.visibility_range_end_margin = 14.0
 		mesh.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		if major or high:
+		var mrole: String = str(mesh.get_meta("regional_role", rrole))
+		if is_footpath or mrole == "town_backdrop_shrub":
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif major or high:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		else:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3029,6 +3150,21 @@ func _ensure_bridge_materials() -> void:
 		_market_cobble_material.vertex_color_use_as_albedo = true
 		_market_cobble_material.roughness = 0.89
 		_market_cobble_material.metallic = 0.02
+	if _footpath_material == null:
+		_footpath_material = StandardMaterial3D.new()
+		_footpath_material.vertex_color_use_as_albedo = true
+		_footpath_material.roughness = 0.94
+		_footpath_material.metallic = 0.0
+	if _town_yard_material == null:
+		_town_yard_material = StandardMaterial3D.new()
+		_town_yard_material.vertex_color_use_as_albedo = true
+		_town_yard_material.roughness = 0.87
+		_town_yard_material.metallic = 0.02
+	if _town_crop_material == null:
+		_town_crop_material = StandardMaterial3D.new()
+		_town_crop_material.vertex_color_use_as_albedo = true
+		_town_crop_material.roughness = 0.92
+		_town_crop_material.metallic = 0.0
 
 
 func _refresh_town_infra_summary(group: Dictionary) -> void:
@@ -3056,6 +3192,9 @@ func _refresh_town_infra_summary(group: Dictionary) -> void:
 				lamp_cnt += 1
 			"market_notice_board":
 				notice_cnt += 1
+			_:
+				if bool(job.get("market_square_well", false)):
+					well_cnt += 1
 	var summary: Dictionary = {
 		"town_id": site_id,
 		"culture_id": str(cfg.get("cultureId", ModularSpanAssembler.normalize_culture_id(site_id))),
@@ -3064,6 +3203,11 @@ func _refresh_town_infra_summary(group: Dictionary) -> void:
 		"town_gates": int(group.get("town_gates", 0)),
 		"town_market_squares": int(group.get("town_market_squares", 0)),
 		"town_perimeter_fences": int(group.get("town_perimeter_fences", 0)),
+		"town_door_footpaths": int(group.get("town_door_footpaths", 0)),
+		"town_cottage_yards": int(group.get("town_cottage_yards", 0)),
+		"town_agricultural_beds": int(group.get("town_agricultural_beds", 0)),
+		"town_backdrop_trees": int(group.get("town_backdrop_trees", 0)),
+		"town_backdrop_shrubs": int(group.get("town_backdrop_shrubs", 0)),
 		"town_plinths": int(group.get("adaptive_plinths", 0)),
 		"buildings": int(group.get("buildings", 0)),
 		"dry_shell_only": true,
@@ -3555,9 +3699,11 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
 	var ms_cfg: Dictionary = town_cfg.get("marketSquare", {}) as Dictionary
 	var sq_center: Vector2 = job.get("point", Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))) as Vector2
-	var cobble_r: float = clampf(float(job.get("radius_m", ms_cfg.get("cobbleRadiusM", 15.0))), 13.5, 16.5)
+	var cobble_r: float = clampf(float(job.get("radius_m", ms_cfg.get("cobbleRadiusM", 14.5))), 11.5, 16.5)
 	var counts: Dictionary = job.get("counts", {}) as Dictionary
 	var well_id: String = str(ms_cfg.get("wellAssetId", "c8_str_stepped_stone_well"))
+	var biome_id: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var earth_pal: Dictionary = _footpath_biome_palette(biome_id)
 
 	var road_axis: Vector2 = Plan.settlement_axis(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))), _sections)
 	if road_axis.length_squared() < 1e-4:
@@ -3611,7 +3757,7 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 		for s_i: int in range(SPOKES):
 			var ang: float = float(s_i) * (TAU / float(SPOKES))
 			var dir2 := Vector2(cos(ang), sin(ang))
-			var rad: float = rim_radii[s_i] * (r_frac if r_i < RINGS else 1.03)
+			var rad: float = rim_radii[s_i] * (r_frac if r_i < RINGS else 1.12)
 			var wp: Vector2 = sq_center + dir2 * rad
 			var hy: float = sample_y.call(wp.x, wp.y)
 			if hy == -INF:
@@ -3620,7 +3766,7 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 				pts_r.append(Vector3(wp.x, center_y, wp.y))
 				val_r.append(0)
 			else:
-				var lift: float = -0.14 if r_i == RINGS else (0.048 + (1.0 - r_frac) * 0.024)
+				var lift: float = -0.16 if r_i == RINGS else (0.048 + (1.0 - r_frac) * 0.024)
 				pts_r.append(Vector3(wp.x, hy + lift, wp.y))
 				val_r.append(1)
 		ring_pos.append(pts_r)
@@ -3631,11 +3777,13 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 	var col_cobble_alt: Color = col_cobble.darkened(0.08)
 	var col_curb: Color = _palette_color(pal, "curb", col_cobble.lightened(0.16))
 	var col_plinth: Color = _palette_color(pal, "plinth", col_cobble.darkened(0.28))
+	var col_earth_shoulder: Color = (earth_pal["tread"] as Color).lerp(col_cobble, 0.35)
+	var col_earth_skirt: Color = earth_pal["skirt"] as Color
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# 1. Terrain-conforming cobblestone apron triangles + tucked outer skirt rim
+	# 1. Terrain-conforming cobblestone apron triangles + feathered packed-earth outer transition skirt
 	for r_i: int in range(RINGS):
 		var cur_pts: Array = ring_pos[r_i] as Array
 		var nxt_pts: Array = ring_pos[r_i + 1] as Array
@@ -3650,7 +3798,7 @@ func _build_town_market_square_relief(job: Dictionary, group: Dictionary, sample
 			var b: Vector3 = cur_pts[s_next] as Vector3
 			var c: Vector3 = nxt_pts[s_next] as Vector3
 			var d: Vector3 = nxt_pts[s_i] as Vector3
-			var q_col: Color = col_plinth if is_skirt else (col_curb.darkened(0.06) if r_i == 0 else (col_cobble if ((r_i + s_i) % 2 == 0) else col_cobble_alt))
+			var q_col: Color = col_earth_skirt if is_skirt else (col_earth_shoulder if r_i == RINGS - 2 else (col_curb.darkened(0.06) if r_i == 0 else (col_cobble if ((r_i + s_i) % 2 == 0) else col_cobble_alt)))
 			_push_bridge_quad(st, a, d, c, b, q_col)
 
 	# 2. Raised chamfered curbstone ring around outer apron perimeter (open facing postroad!)
@@ -3964,6 +4112,69 @@ func _build_town_perimeter_fences(
 		elif span_node != null:
 			ModularSpanAssembler.teardown_span(span_node)
 
+	# Ring 3 Continuous Connected Paddock Rail (WP-MOD-3B fence_span replacing legacy 2m gappy fence props!)
+	var paddock_local: Array[Vector2] = [
+		Vector2(-31.5, 31.0),
+		Vector2(-31.5, 42.5),
+		Vector2(-22.0, 44.5),
+	]
+	var paddock_pts := PackedVector3Array()
+	var paddock_ok: bool = true
+	for ploc: Vector2 in paddock_local:
+		var pworld: Vector2 = center + ploc.rotated(axis_ang)
+		if not _outside.call(pworld) or _near_road(pworld, 5.5):
+			paddock_ok = false
+			break
+		for bp: Vector2 in bld_points:
+			if pworld.distance_to(bp) < 8.5:
+				paddock_ok = false
+				break
+		if not paddock_ok:
+			break
+		for fr: Rect2 in farm_rects:
+			if fr.grow(1.2).has_point(ploc):
+				paddock_ok = false
+				break
+		if not paddock_ok:
+			break
+		var gp: Dictionary = ground_cb.call(pworld.x, pworld.y)
+		if bool(gp.get("pending", false)):
+			for fn_v: Variant in fence_nodes:
+				if fn_v is Node and is_instance_valid(fn_v):
+					ModularSpanAssembler.teardown_span(fn_v as Node)
+			fence_nodes.clear()
+			fences_root.free()
+			return {"ok": false, "pending": true, "node": null, "span_count": 0}
+		if not Plan.dry_site(gp, 24.0, 0.10):
+			paddock_ok = false
+			break
+		paddock_pts.append(Vector3(pworld.x, float(gp.get("height_m", 0.0)), pworld.y))
+	if paddock_ok and paddock_pts.size() >= 2:
+		var pad_res: Dictionary = ModularSpanAssembler.assemble_span(
+			kit_spec,
+			paddock_pts,
+			fence_sampler,
+			{
+				"name": "TownPaddockFence_%s" % site_id,
+				"hydrator": _hydrator,
+				"surface_style_hint": culture_id,
+			}
+		)
+		var pad_node: Node3D = pad_res.get("node", null) as Node3D
+		if bool(pad_res.get("ok", false)) and pad_node != null:
+			pad_node.set_meta("town_id", site_id)
+			pad_node.set_meta("culture_id", culture_id)
+			pad_node.set_meta("fence_style", fence_style)
+			pad_node.set_meta("regional_role", "perimeter_fence")
+			pad_node.set_meta("paddock_fence", true)
+			pad_node.set_meta("hydrated_from", "procedural_infra")
+			pad_node.set_meta("fallback_resolved", false)
+			fences_root.add_child(pad_node)
+			fence_nodes.append(pad_node)
+			mounted_spans += 1
+		elif pad_node != null:
+			ModularSpanAssembler.teardown_span(pad_node)
+
 	if mounted_spans == 0:
 		fences_root.free()
 		return {"ok": true, "pending": false, "node": null, "span_count": 0}
@@ -3988,6 +4199,1015 @@ func _mount_town_perimeter_fences_job(job: Dictionary, group: Dictionary, sample
 	job.node = fnode
 	group["town_perimeter_fences"] = int(res.get("span_count", 0))
 	_refresh_town_infra_summary(group)
+	return true
+
+
+# ============================================================================
+# 5-Ring Organic Hamlet Craft (Door Footpaths, Cottage Yards, Furrowed Crop
+# Beds, and Biome-Coherent Woodland Backdrop Groves)
+# ============================================================================
+
+func _nearest_road_edge_target(from_pt: Vector2, town_center: Vector2) -> Dictionary:
+	var best_d := INF
+	var best_pt := Vector2.INF
+	var best_hw := 4.2
+	for sec: Dictionary in _sections:
+		if bool(sec.get("river", false)):
+			continue
+		var mid: Vector2 = (sec.a + sec.b) * 0.5
+		if mid.distance_to(town_center) > 135.0:
+			continue
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(from_pt, sec.a as Vector2, sec.b as Vector2)
+		var d: float = from_pt.distance_to(cp)
+		if d < best_d:
+			best_d = d
+			best_pt = cp
+			best_hw = clampf((sec.side_a.length() + sec.side_b.length()) * 0.5, 3.4, 5.4)
+	if not best_pt.is_finite():
+		return {"ok": false, "target": Vector2.INF, "dist": INF}
+	var out_dir: Vector2 = (from_pt - best_pt).normalized()
+	if out_dir.length_squared() < 1e-4:
+		out_dir = Vector2.UP
+	var edge_pt: Vector2 = best_pt + out_dir * maxf(best_hw - 0.35, 2.0)
+	return {"ok": true, "target": edge_pt, "dist": from_pt.distance_to(edge_pt)}
+
+
+## Ring 2A: Builds terrain-conforming worn dirt & pebble door-to-road footpaths
+## (1.4m-1.8m wide, irregular organic shoulders, tucked -0.14m skirts) connecting
+## EVERY mounted building doorway cleanly to the nearest postroad or Market Square
+## apron, batched into 1 single ArrayMesh draw call per town.
+func _build_town_door_footpaths(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var site_id: String = str(site.get("id", group.root.name))
+	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var biome_id: String = str(site.get("biome_id", town_cfg.get("biome", "wildflower_meadow")))
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
+	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
+	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+
+	var pal: Dictionary = _footpath_biome_palette(biome_id)
+	var col_tread: Color = pal["tread"] as Color
+	var col_tread_alt: Color = pal["tread_alt"] as Color
+	var col_shoulder: Color = pal["shoulder"] as Color
+	var col_skirt: Color = pal["skirt"] as Color
+	var col_pebble: Color = pal["pebble"] as Color
+	var col_pebble_moss: Color = pal["pebble_moss"] as Color
+
+	var path_spines: Array[PackedVector2Array] = []
+	for bjob: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob.get("role", "")) not in BUILDINGS:
+			continue
+		if not is_instance_valid(bjob.get("node", null)):
+			continue
+		var bpos: Vector2 = bjob.get("point", Vector2.ZERO) as Vector2
+		var byaw: float = float(bjob.get("yaw", 0.0))
+		var brect: Rect2 = _asset_rect(str(bjob.get("entry", "")))
+		var half_d: float = maxf(brect.size.y * 0.5, 3.2)
+		var front_dir := Vector2(0.0, 1.0).rotated(-byaw).normalized()
+		var door_pt: Vector2 = bpos + front_dir * (half_d + 0.75)
+
+		# Skip well pavilion standing dead-center inside its own cobblestone courtyard
+		if sq_enabled and sq_center.is_finite() and bpos.distance_to(sq_center) < 3.2:
+			continue
+
+		var road_info: Dictionary = _nearest_road_edge_target(door_pt, center)
+		var target_pt: Vector2 = road_info.get("target", Vector2.INF) as Vector2
+		var best_dist: float = float(road_info.get("dist", INF))
+
+		if sq_enabled and sq_center.is_finite() and sq_r >= 8.0:
+			var to_sq: Vector2 = sq_center - door_pt
+			var sq_dist: float = to_sq.length()
+			if sq_dist > sq_r - 0.8 and sq_dist < sq_r + 18.0 and front_dir.dot(to_sq.normalized()) > 0.28:
+				var rim_pt: Vector2 = sq_center - to_sq.normalized() * (sq_r - 0.85)
+				var d_rim: float = door_pt.distance_to(rim_pt)
+				if d_rim < best_dist + 2.5:
+					target_pt = rim_pt
+					best_dist = d_rim
+
+		if not target_pt.is_finite() or best_dist < 1.0 or best_dist > 48.0:
+			continue
+
+		var seg_vec: Vector2 = target_pt - door_pt
+		var seg_dir: Vector2 = seg_vec.normalized()
+		var side_perp := Vector2(-seg_dir.y, seg_dir.x)
+		var h_seed: int = _hash_i32(int(round(door_pt.x)), int(round(door_pt.y)), _seed_value ^ 0x3b17)
+		var sway_s: float = 1.0 if ((h_seed & 1) == 0) else -1.0
+		var sway_amp: float = clampf(best_dist * 0.06, 0.18, 0.72) * sway_s
+		var ctrl: Array[Vector2] = [
+			door_pt - front_dir * 0.45,
+			door_pt.lerp(target_pt, 0.34) + side_perp * sway_amp,
+			door_pt.lerp(target_pt, 0.68) - side_perp * (sway_amp * 0.55),
+			target_pt + seg_dir * 0.35,
+		]
+		var spine: PackedVector2Array = _smooth_footpath_polyline(ctrl, 1.35)
+		if spine.size() >= 3:
+			path_spines.append(spine)
+
+	if path_spines.is_empty():
+		group["town_door_footpaths"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	# Pre-sample all terrain heights so pending chunks retry cleanly with zero partial nodes
+	var sampled_paths: Array = []
+	for p_idx: int in range(path_spines.size()):
+		var spine: PackedVector2Array = path_spines[p_idx]
+		var n: int = spine.size()
+		var rows_data: Array = []
+		var phase: float = float(p_idx) * 1.37
+		var accum_s: float = 0.0
+		for i: int in range(n):
+			var pt: Vector2 = spine[i]
+			if i > 0:
+				accum_s += spine[i - 1].distance_to(pt)
+			var fwd: Vector2
+			if i == 0:
+				fwd = spine[0].direction_to(spine[1])
+			elif i == n - 1:
+				fwd = spine[n - 2].direction_to(spine[n - 1])
+			else:
+				fwd = (spine[i - 1].direction_to(pt) + pt.direction_to(spine[i + 1])).normalized()
+			if fwd.length_squared() < 1e-4:
+				fwd = Vector2.RIGHT
+			var right := Vector2(-fwd.y, fwd.x)
+			# 1.40m..1.80m worn cottage footpath width (half_w: 0.70m..0.90m)
+			var hw: float = clampf(0.78 + 0.08 * sin(accum_s * 0.35 + phase), 0.70, 0.90)
+			var support := PackedFloat32Array()
+			for ratio: float in [-1.0, 0.0, 1.0]:
+				var probe: Vector2 = pt + right * (hw * ratio)
+				var g: Dictionary = sample_ground.call(probe.x, probe.y)
+				if bool(g.get("pending", false)):
+					return false
+				if not _outside.call(probe) or not Plan.dry_site(g, 31.0, 0.05):
+					support.clear()
+					break
+				support.append(float(g.height_m))
+			rows_data.append({"pt": pt, "fwd": fwd, "right": right, "hw": hw, "s": accum_s, "support": support})
+		sampled_paths.append(rows_data)
+
+	_ensure_bridge_materials()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var cuts: Array[float] = [-1.24, -0.82, -0.36, 0.36, 0.82, 1.24]
+	var y_offs: Array[float] = [-0.14, 0.055, 0.088, 0.088, 0.055, -0.14]
+	var ribbon_tris: int = 0
+	var paths_built: int = 0
+
+	for p_idx: int in range(sampled_paths.size()):
+		var rows_data: Array = sampled_paths[p_idx] as Array
+		var phase: float = float(p_idx) * 1.37
+		var prev_valid: bool = false
+		var prev_support := PackedFloat32Array()
+		var prev_verts: Array[Vector3] = []
+		var prev_cols: Array[Color] = []
+		var prev_norms: Array[Vector3] = []
+		var path_tris: int = 0
+
+		for i: int in range(rows_data.size()):
+			var rd: Dictionary = rows_data[i] as Dictionary
+			var support: PackedFloat32Array = rd["support"] as PackedFloat32Array
+			if support.size() != 3:
+				prev_valid = false
+				continue
+			var pt: Vector2 = rd["pt"] as Vector2
+			var fwd: Vector2 = rd["fwd"] as Vector2
+			var right: Vector2 = rd["right"] as Vector2
+			var hw: float = float(rd["hw"])
+			var side: Vector2 = right * hw
+
+			var join: bool = prev_valid
+			if join:
+				for c: int in range(3):
+					if absf(support[c] - prev_support[c]) > 0.65:
+						join = false
+						break
+
+			var cross_grade: float = (support[2] - support[0]) / maxf(2.0 * hw, 0.5)
+			var fwd_grade: float = (support[1] - prev_support[1]) / 1.35 if join else 0.0
+			var horiz: Vector2 = right * cross_grade + fwd * fwd_grade
+			var nrm := Vector3(-horiz.x, 1.0, -horiz.y).normalized()
+			var mottle: float = 0.5 + 0.5 * sin(pt.x * 0.24 + pt.y * 0.21 + phase)
+			var tread_c: Color = col_tread.lerp(col_tread_alt, mottle * 0.6)
+
+			var cur_verts: Array[Vector3] = []
+			var cur_cols: Array[Color] = []
+			var cur_norms: Array[Vector3] = []
+			for col_i: int in range(cuts.size()):
+				var r: float = cuts[col_i]
+				var xz: Vector2 = pt + side * r
+				var base_y: float = lerpf(support[1], support[0] if r < 0.0 else support[2], clampf(absf(r), 0.0, 1.0))
+				var vtx := Vector3(xz.x, base_y + y_offs[col_i], xz.y)
+				var vc: Color
+				if col_i == 0 or col_i == 5:
+					vc = col_skirt.darkened(0.04 * mottle)
+				elif col_i == 1 or col_i == 4:
+					vc = col_shoulder.lerp(col_skirt, 0.20 * mottle)
+				else:
+					vc = tread_c
+				cur_verts.append(vtx)
+				cur_cols.append(vc)
+				cur_norms.append(nrm)
+
+			if join:
+				for col_i: int in range(cuts.size() - 1):
+					var a: Vector3 = prev_verts[col_i]
+					var b: Vector3 = prev_verts[col_i + 1]
+					var c: Vector3 = cur_verts[col_i + 1]
+					var d: Vector3 = cur_verts[col_i]
+					st.set_color(prev_cols[col_i])
+					st.set_normal(prev_norms[col_i])
+					st.set_uv(Vector2(float(col_i) / 5.0, 0.0))
+					st.add_vertex(a)
+					st.set_color(cur_cols[col_i])
+					st.set_normal(cur_norms[col_i])
+					st.set_uv(Vector2(float(col_i) / 5.0, 1.0))
+					st.add_vertex(d)
+					st.set_color(cur_cols[col_i + 1])
+					st.set_normal(cur_norms[col_i + 1])
+					st.set_uv(Vector2(float(col_i + 1) / 5.0, 1.0))
+					st.add_vertex(c)
+					st.set_color(prev_cols[col_i])
+					st.set_normal(prev_norms[col_i])
+					st.set_uv(Vector2(float(col_i) / 5.0, 0.0))
+					st.add_vertex(a)
+					st.set_color(cur_cols[col_i + 1])
+					st.set_normal(cur_norms[col_i + 1])
+					st.set_uv(Vector2(float(col_i + 1) / 5.0, 1.0))
+					st.add_vertex(c)
+					st.set_color(prev_cols[col_i + 1])
+					st.set_normal(prev_norms[col_i + 1])
+					st.set_uv(Vector2(float(col_i + 1) / 5.0, 0.0))
+					st.add_vertex(b)
+					ribbon_tris += 2
+					path_tris += 2
+
+				# Occasional flat stepping stone / shoulder pebble along cottage path
+				var ph: int = _hash_i32(int(floorf(pt.x * 2.0)), int(floorf(pt.y * 2.0)), _seed_value ^ (p_idx * 131 + i * 37))
+				if (ph % 2) == 0:
+					var p_sgn: float = 1.0 if ((ph & 1) == 0) else -1.0
+					var pxz: Vector2 = pt + side * (p_sgn * 0.84)
+					var py: float = lerpf(support[1], support[0] if p_sgn < 0.0 else support[2], 0.84) + 0.045
+					var pcol: Color = col_pebble if ((ph >> 2) & 1) == 0 else col_pebble_moss
+					_append_footpath_pebble(st, Vector3(pxz.x, py, pxz.y), Vector3(right.x, 0.0, right.y),
+						Vector3(fwd.x, 0.0, fwd.y), 0.14, 0.055, 0.12, pcol.lightened(0.05), pcol.darkened(0.14))
+				if (ph % 5) == 0:
+					var sxz: Vector2 = pt + right * (float((ph >> 5) % 30) * 0.01 - 0.15)
+					_append_footpath_pebble(st, Vector3(sxz.x, support[1] + 0.085, sxz.y), Vector3(right.x, 0.0, right.y),
+						Vector3(fwd.x, 0.0, fwd.y), 0.25, 0.042, 0.20, col_pebble.lightened(0.04), col_pebble.darkened(0.15))
+
+			prev_valid = true
+			prev_support = support
+			prev_verts = cur_verts
+			prev_cols = cur_cols
+			prev_norms = cur_norms
+
+		if path_tris > 0:
+			paths_built += 1
+
+	if ribbon_tris == 0:
+		group["town_door_footpaths"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	st.set_material(_footpath_material)
+	var fp_mesh: ArrayMesh = st.commit()
+	if fp_mesh == null or fp_mesh.get_surface_count() == 0:
+		group["town_door_footpaths"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	var mi := MeshInstance3D.new()
+	mi.name = "TownDoorFootpaths"
+	mi.mesh = fp_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers |= GroundContacts.RECEIVER_LAYER
+	mi.set_meta("mesh_source", "town_door_footpath")
+	mi.set_meta("regional_role", "town_door_footpath")
+	mi.set_meta("town_id", site_id)
+	mi.set_meta("footpath_count", paths_built)
+	mi.set_meta("footpath_triangles", ribbon_tris)
+	mi.set_meta("hydrated_from", "procedural_infra")
+	group.root.add_child(mi)
+	job.node = mi
+	group["town_door_footpaths"] = paths_built
+	_refresh_town_infra_summary(group)
+	_visibility(mi)
+	return true
+
+
+## Ring 2B: Builds continuous connected low stone/timber/hedge private cottage garden
+## yard enclosures framing the side & back yards of cottages and shops (ZERO 2m gaps!),
+## merged into 1 single sculpted ArrayMesh draw call per town.
+func _build_town_cottage_yards(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var site_id: String = str(site.get("id", group.root.name))
+	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var fence_style: String = str(town_cfg.get("fenceStyle", "timber_split_rail"))
+	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
+	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
+	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
+	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+
+	var all_buildings: Array[Dictionary] = []
+	for bjob: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob.get("role", "")) in BUILDINGS and is_instance_valid(bjob.get("node", null)):
+			var rect: Rect2 = _asset_rect(str(bjob.get("entry", "")))
+			all_buildings.append({
+				"job": bjob,
+				"pos": bjob.get("point", Vector2.ZERO) as Vector2,
+				"yaw": float(bjob.get("yaw", 0.0)),
+				"role": str(bjob.get("role", "")),
+				"rect": rect,
+				"radius": maxf(rect.position.abs().max(rect.end.abs()).length(), 4.5),
+			})
+
+	if all_buildings.is_empty():
+		group["town_cottage_yards"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	# Collect contiguous yard wall polylines per residential/shop building
+	var runs: Array = []
+	for bi: int in range(all_buildings.size()):
+		var b: Dictionary = all_buildings[bi]
+		if str(b["role"]) not in ["housing", "trade", "market"]:
+			continue
+		var bpos: Vector2 = b["pos"] as Vector2
+		var byaw: float = float(b["yaw"])
+		var rect: Rect2 = b["rect"] as Rect2
+		var hw: float = maxf(rect.size.x * 0.5, 4.2) + 1.35
+		var hd: float = maxf(rect.size.y * 0.5, 3.8)
+		var front_dir := Vector2(0.0, 1.0).rotated(-byaw).normalized()
+		var back_dir := -front_dir
+		var right_dir := Vector2(-front_dir.y, front_dir.x)
+
+		# U-shaped back & side yard enclosure (open on front doorway side!)
+		var corners: Array[Vector2] = [
+			bpos - right_dir * hw + back_dir * (hd * 0.30),
+			bpos - right_dir * hw + back_dir * (hd + 5.6),
+			bpos + right_dir * hw + back_dir * (hd + 5.6),
+			bpos + right_dir * hw + back_dir * (hd * 0.30),
+		]
+		var poly_pts: Array[Vector2] = []
+		for ci: int in range(corners.size() - 1):
+			var ca: Vector2 = corners[ci]
+			var cb: Vector2 = corners[ci + 1]
+			var seg_l: float = ca.distance_to(cb)
+			var steps: int = maxi(2, ceili(seg_l / 1.9))
+			for s: int in range(steps):
+				poly_pts.append(ca.lerp(cb, float(s) / float(steps)))
+		poly_pts.append(corners[corners.size() - 1])
+
+		var cur_run: Array[Vector3] = []
+		for pt: Vector2 in poly_pts:
+			var ok_pt: bool = _outside.call(pt) and not _near_road(pt, 2.0)
+			if ok_pt and sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_r + 1.4:
+				ok_pt = false
+			if ok_pt:
+				for oi: int in range(all_buildings.size()):
+					if oi == bi:
+						continue
+					var ob: Dictionary = all_buildings[oi]
+					if pt.distance_to(ob["pos"] as Vector2) < float(ob["radius"]) + 1.1:
+						ok_pt = false
+						break
+			if not ok_pt:
+				if cur_run.size() >= 2:
+					runs.append(cur_run)
+				cur_run = []
+				continue
+			var g: Dictionary = sample_ground.call(pt.x, pt.y)
+			if bool(g.get("pending", false)):
+				return false
+			if not Plan.dry_site(g, 28.0, 0.06):
+				if cur_run.size() >= 2:
+					runs.append(cur_run)
+				cur_run = []
+				continue
+			cur_run.append(Vector3(pt.x, float(g.height_m), pt.y))
+		if cur_run.size() >= 2:
+			runs.append(cur_run)
+
+	if runs.is_empty():
+		group["town_cottage_yards"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	_ensure_bridge_materials()
+	var col_stone: Color = _palette_color(pal, "stone", Color("9c9484"))
+	var col_stone_alt: Color = _palette_color(pal, "stoneAlt", col_stone.darkened(0.10))
+	var col_plinth: Color = _palette_color(pal, "plinth", col_stone.darkened(0.30))
+	var col_trim: Color = _palette_color(pal, "trim", col_stone.lightened(0.14))
+	var col_timber: Color = _palette_color(pal, "timber", Color("6f5236"))
+	var col_hedge: Color = Color(0.24, 0.48, 0.22, 1.0)
+	var col_hedge_hi: Color = Color(0.32, 0.58, 0.26, 1.0)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var built_runs: int = 0
+	for run_v: Variant in runs:
+		var pts: Array[Vector3] = run_v as Array[Vector3]
+		if pts.size() < 2:
+			continue
+		built_runs += 1
+		for i: int in range(pts.size() - 1):
+			var p0: Vector3 = pts[i]
+			var p1: Vector3 = pts[i + 1]
+			var d := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+			if d.length_squared() < 0.04:
+				continue
+			var fwd: Vector3 = d.normalized()
+			var right := Vector3(-fwd.z, 0.0, fwd.x)
+			var y_min: float = minf(p0.y, p1.y)
+			var y_mid: float = (p0.y + p1.y) * 0.5
+			var embed_bot: float = y_min - 0.36
+
+			if fence_style in ["dry_stone_wall", "iron_estate_rail"]:
+				# Continuous coursed low fieldstone garden wall + coping cap
+				_push_bridge_box(st, p0, p1, right, 0.28, embed_bot, y_mid + 0.32, col_plinth, col_stone_alt)
+				_push_bridge_box(st, p0, p1, right, 0.23, y_mid + 0.32, y_mid + 0.78, col_stone if (i % 2 == 0) else col_stone_alt, col_stone)
+				_push_bridge_box(st, p0, p1, right, 0.27, y_mid + 0.78, y_mid + 0.90, col_trim.darkened(0.06), col_trim)
+			elif fence_style == "orchard_hedge":
+				# Low stone kerb + continuous dense trimmed green cottage garden hedge
+				_push_bridge_box(st, p0, p1, right, 0.24, embed_bot, y_mid + 0.26, col_plinth, col_trim)
+				_push_bridge_box(st, p0, p1, right, 0.30, y_mid + 0.24, y_mid + 0.84, col_hedge, col_hedge_hi)
+				_push_bridge_box(st, p0, p1, right, 0.22, y_mid + 0.84, y_mid + 0.98, col_hedge.darkened(0.06), col_hedge_hi.lightened(0.06))
+			else:
+				# Continuous connected timber cottage picket & twin-rail fence (ZERO gaps!)
+				_push_bridge_box(st, p0 - fwd * 0.08, p0 + fwd * 0.08, right, 0.13, embed_bot, p0.y + 0.18, col_plinth, col_stone)
+				_push_bridge_box(st, p0 - fwd * 0.07, p0 + fwd * 0.07, right, 0.08, p0.y + 0.16, p0.y + 1.04, col_timber, col_timber.lightened(0.10))
+				# Continuous upper & lower mortised rails spanning post-to-post
+				_push_bridge_box(st, p0, p1, right, 0.055, y_mid + 0.32, y_mid + 0.44, col_timber.darkened(0.05), col_timber.lightened(0.06))
+				_push_bridge_box(st, p0, p1, right, 0.055, y_mid + 0.78, y_mid + 0.90, col_timber.darkened(0.05), col_timber.lightened(0.06))
+				# Tight picket pales along span
+				var pales: int = maxi(3, int(round(d.length() / 0.36)))
+				for pi: int in range(pales):
+					var f: float = (float(pi) + 0.5) / float(pales)
+					var pp: Vector3 = p0.lerp(p1, f)
+					_push_bridge_box(st, pp - fwd * 0.045, pp + fwd * 0.045, right, 0.04, pp.y + 0.10, pp.y + 0.96, col_timber.lightened(0.04), col_timber.lightened(0.12))
+
+		# Close final post cleanly at end of run
+		var last_p: Vector3 = pts[pts.size() - 1]
+		var prev_p: Vector3 = pts[pts.size() - 2]
+		var ld := Vector3(last_p.x - prev_p.x, 0.0, last_p.z - prev_p.z)
+		if ld.length_squared() > 0.01:
+			var lfwd: Vector3 = ld.normalized()
+			var lrgt := Vector3(-lfwd.z, 0.0, lfwd.x)
+			var pcol: Color = col_stone if fence_style in ["dry_stone_wall", "iron_estate_rail"] else col_timber
+			_push_bridge_box(st, last_p - lfwd * 0.14, last_p + lfwd * 0.14, lrgt, 0.16, last_p.y - 0.36, last_p.y + 1.08, pcol, col_trim if pcol == col_stone else col_timber.lightened(0.12))
+
+	st.set_material(_town_yard_material)
+	var yard_mesh: ArrayMesh = st.commit()
+	if yard_mesh == null or yard_mesh.get_surface_count() == 0:
+		group["town_cottage_yards"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	var mi := MeshInstance3D.new()
+	mi.name = "TownCottageYards"
+	mi.mesh = yard_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.set_meta("mesh_source", "town_cottage_yard_enclosure")
+	mi.set_meta("regional_role", "town_cottage_yard")
+	mi.set_meta("town_id", site_id)
+	mi.set_meta("yard_enclosure_runs", built_runs)
+	mi.set_meta("hydrated_from", "procedural_infra")
+	group.root.add_child(mi)
+	job.node = mi
+	group["town_cottage_yards"] = built_runs
+	_refresh_town_infra_summary(group)
+	_visibility(mi)
+	return true
+
+
+## Ring 3: Builds biome-adapted sculpted raised furrowed crop beds & vegetable garden
+## plots directly behind the cottage rows (rich dark tilled loam furrows, chamfered
+## timber/stone border walls embedded into sloped hills, and leafy green/golden crop
+## rows) in 1 single combined ArrayMesh draw call per town.
+func _build_town_agricultural_belt(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var site_id: String = str(site.get("id", group.root.name))
+	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var agri_style: String = str(town_cfg.get("agriculturalStyle", "meadow_loam_crops"))
+	var pal: Dictionary = town_cfg.get("gatePalette", {}) as Dictionary
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	if axis.length_squared() < 1e-4:
+		axis = Vector2.RIGHT
+	var axis_ang: float = axis.angle()
+	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
+	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
+	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+
+	var bld_checks: Array[Dictionary] = []
+	for bjob: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob.get("role", "")) in BUILDINGS and is_instance_valid(bjob.get("node", null)):
+			bld_checks.append({
+				"pos": bjob.get("point", Vector2.ZERO) as Vector2,
+				"r": maxf(_half_bounds(str(bjob.get("entry", ""))).length(), 4.8),
+			})
+
+	# Six raised furrowed crop/garden beds directly behind the cottage rows (lateral 25..36m)
+	# Strictly clear of farm_fields (z >= 41), road carriageway, buildings, and caravan drain ditch (x=13.5)!
+	var bed_rects: Array[Rect2] = [
+		Rect2(-22.5, 25.8, 4.6, 8.6),
+		Rect2(-16.5, 25.8, 4.6, 8.6),
+		Rect2(16.8, 25.8, 4.6, 8.6),
+		Rect2(22.8, 25.8, 4.6, 8.6),
+		Rect2(-31.5, -35.0, 4.4, 7.6),
+		Rect2(-25.8, -35.0, 4.4, 7.6),
+	]
+
+	var sampled_beds: Array = []
+	for bed_i: int in range(bed_rects.size()):
+		var br: Rect2 = bed_rects[bed_i]
+		const NX: int = 5
+		const NZ: int = 7
+		var grid_pts: Array = []
+		var valid_bed: bool = true
+		for iz: int in range(NZ):
+			var row_pts: Array[Vector3] = []
+			var lz: float = lerpf(br.position.y, br.end.y, float(iz) / float(NZ - 1))
+			for ix: int in range(NX):
+				var lx: float = lerpf(br.position.x, br.end.x, float(ix) / float(NX - 1))
+				var wp: Vector2 = center + Vector2(lx, lz).rotated(axis_ang)
+				if not _outside.call(wp) or _near_road(wp, 2.2):
+					valid_bed = false
+					break
+				if sq_enabled and sq_center.is_finite() and wp.distance_to(sq_center) < sq_r + 2.0:
+					valid_bed = false
+					break
+				for bc: Dictionary in bld_checks:
+					if wp.distance_to(bc["pos"] as Vector2) < float(bc["r"]) + 1.4:
+						valid_bed = false
+						break
+				if not valid_bed:
+					break
+				var g: Dictionary = sample_ground.call(wp.x, wp.y)
+				if bool(g.get("pending", false)):
+					return false
+				if not Plan.dry_site(g, 25.0, 0.08):
+					valid_bed = false
+					break
+				row_pts.append(Vector3(wp.x, float(g.height_m), wp.y))
+			if not valid_bed:
+				break
+			grid_pts.append(row_pts)
+		if valid_bed:
+			sampled_beds.append({"idx": bed_i, "rect": br, "grid": grid_pts})
+
+	if sampled_beds.is_empty():
+		group["town_agricultural_beds"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	_ensure_bridge_materials()
+	var col_soil_dark := Color(0.24, 0.17, 0.11, 1.0)
+	var col_soil_ridge := Color(0.35, 0.25, 0.16, 1.0)
+	var col_crop_green := Color(0.26, 0.54, 0.20, 1.0)
+	var col_crop_bright := Color(0.38, 0.64, 0.24, 1.0)
+	var col_crop_gold := Color(0.76, 0.62, 0.24, 1.0)
+	var col_border_side: Color = _palette_color(pal, "timber", Color("684c32"))
+	var col_border_top: Color = col_border_side.lightened(0.10)
+	var use_stone_border: bool = agri_style in ["canyon_stone_terraces", "alpine_root_terraces"]
+	if use_stone_border:
+		col_border_side = _palette_color(pal, "stone", Color("8a7662"))
+		col_border_top = _palette_color(pal, "trim", Color("b29d86"))
+	if agri_style == "canyon_stone_terraces":
+		col_soil_dark = Color(0.42, 0.26, 0.17, 1.0)
+		col_soil_ridge = Color(0.54, 0.35, 0.22, 1.0)
+	elif agri_style == "marsh_raised_beds":
+		col_soil_dark = Color(0.19, 0.16, 0.12, 1.0)
+		col_soil_ridge = Color(0.29, 0.24, 0.17, 1.0)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var axis_x3 := Vector3(cos(axis_ang), 0.0, sin(axis_ang))
+	var axis_z3 := Vector3(-sin(axis_ang), 0.0, cos(axis_ang))
+
+	for bed_v: Variant in sampled_beds:
+		var bed: Dictionary = bed_v as Dictionary
+		var bed_i: int = int(bed["idx"])
+		var grid: Array = bed["grid"] as Array
+		var nz: int = grid.size()
+		var nx: int = (grid[0] as Array).size()
+
+		# 1. Raised tilled loam soil slab + undulating furrow ridges across interior grid
+		for iz: int in range(nz - 1):
+			var r0: Array = grid[iz] as Array
+			var r1: Array = grid[iz + 1] as Array
+			for ix: int in range(nx - 1):
+				var p00: Vector3 = r0[ix] as Vector3
+				var p10: Vector3 = r0[ix + 1] as Vector3
+				var p11: Vector3 = r1[ix + 1] as Vector3
+				var p01: Vector3 = r1[ix] as Vector3
+				var ridge0: float = 0.20 if (ix % 2 == 1) else 0.11
+				var ridge1: float = 0.20 if ((ix + 1) % 2 == 1) else 0.11
+				var a := Vector3(p00.x, p00.y + ridge0, p00.z)
+				var b := Vector3(p10.x, p10.y + ridge1, p10.z)
+				var c := Vector3(p11.x, p11.y + ridge1, p11.z)
+				var d := Vector3(p01.x, p01.y + ridge0, p01.z)
+				var sc: Color = col_soil_ridge if ((ix + iz) % 2 == 0) else col_soil_dark
+				_push_bridge_quad(st, a, d, c, b, sc)
+
+		# 2. Retaining timber/stone border curbing around all 4 bed edges (embedded -0.40m into hillside!)
+		for ix: int in range(nx - 1):
+			for edge_iz: int in [0, nz - 1]:
+				var erow: Array = grid[edge_iz] as Array
+				var pa: Vector3 = erow[ix] as Vector3
+				var pb: Vector3 = erow[ix + 1] as Vector3
+				var ym: float = (pa.y + pb.y) * 0.5
+				_push_bridge_box(st, pa, pb, axis_z3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top)
+		for iz: int in range(nz - 1):
+			for edge_ix: int in [0, nx - 1]:
+				var pa: Vector3 = (grid[iz] as Array)[edge_ix] as Vector3
+				var pb: Vector3 = (grid[iz + 1] as Array)[edge_ix] as Vector3
+				var ym: float = (pa.y + pb.y) * 0.5
+				_push_bridge_box(st, pa, pb, axis_x3, 0.16, minf(pa.y, pb.y) - 0.40, ym + 0.24, col_border_side, col_border_top)
+
+		# 3. Sculpted leafy green & golden crop rows rising cleanly from furrow crowns
+		var is_grain_bed: bool = (bed_i % 2 == 1) and agri_style in ["meadow_loam_crops", "steppe_barley_terraces", "canyon_stone_terraces"]
+		for iz: int in range(nz - 1):
+			var r0: Array = grid[iz] as Array
+			var r1: Array = grid[iz + 1] as Array
+			for furrow_i: int in range(1, nx - 1):
+				var f0: Vector3 = r0[furrow_i] as Vector3
+				var f1: Vector3 = r1[furrow_i] as Vector3
+				var fmid: Vector3 = (f0 + f1) * 0.5
+				# Raised linear furrow crown ridge
+				_push_bridge_box(st, f0, f1, axis_x3, 0.22, fmid.y + 0.04, fmid.y + 0.24, col_soil_dark, col_soil_ridge)
+				# 3 sculpted voxel crop tufts along each furrow segment
+				for k: int in range(3):
+					var tf: float = (float(k) + 0.5) / 3.0
+					var cp: Vector3 = f0.lerp(f1, tf)
+					var chash: int = _hash_i32(int(round(cp.x * 4.0)), int(round(cp.z * 4.0)), _seed_value ^ (bed_i * 73 + furrow_i * 19 + k))
+					if is_grain_bed:
+						var stalk_h: float = 0.46 + float(chash % 24) * 0.012
+						var sw: float = 0.22
+						_push_bridge_box(st, cp - axis_z3 * sw, cp + axis_z3 * sw, axis_x3, sw, cp.y + 0.18, cp.y + 0.18 + stalk_h * 0.55, col_crop_green, col_crop_gold.darkened(0.08))
+						_push_bridge_box(st, cp - axis_z3 * (sw * 0.72), cp + axis_z3 * (sw * 0.72), axis_x3, sw * 0.72, cp.y + 0.18 + stalk_h * 0.52, cp.y + 0.18 + stalk_h, col_crop_gold.darkened(0.06), col_crop_gold.lightened(0.08))
+					else:
+						var leaf_h: float = 0.24 + float(chash % 18) * 0.01
+						var lw: float = 0.26
+						var c_lo: Color = col_crop_green if ((chash & 1) == 0) else col_crop_green.darkened(0.08)
+						var c_hi: Color = col_crop_bright if ((chash >> 1) & 1) == 0 else col_crop_bright.lightened(0.06)
+						_push_bridge_box(st, cp - axis_z3 * lw, cp + axis_z3 * lw, axis_x3, lw, cp.y + 0.18, cp.y + 0.18 + leaf_h * 0.65, c_lo, c_hi)
+						_push_bridge_box(st, cp - axis_z3 * (lw * 0.56), cp + axis_z3 * (lw * 0.56), axis_x3, lw * 0.56, cp.y + 0.18 + leaf_h * 0.62, cp.y + 0.18 + leaf_h, c_hi.darkened(0.05), c_hi.lightened(0.08))
+
+	st.set_material(_town_crop_material)
+	var agri_mesh: ArrayMesh = st.commit()
+	if agri_mesh == null or agri_mesh.get_surface_count() == 0:
+		group["town_agricultural_beds"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	var mi := MeshInstance3D.new()
+	mi.name = "TownAgriculturalBelt"
+	mi.mesh = agri_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers |= GroundContacts.RECEIVER_LAYER
+	mi.set_meta("mesh_source", "town_agricultural_belt")
+	mi.set_meta("regional_role", "town_agricultural_belt")
+	mi.set_meta("town_id", site_id)
+	mi.set_meta("agricultural_style", agri_style)
+	mi.set_meta("crop_bed_count", sampled_beds.size())
+	mi.set_meta("hydrated_from", "procedural_infra")
+	group.root.add_child(mi)
+	job.node = mi
+	group["town_agricultural_beds"] = sampled_beds.size()
+	_refresh_town_infra_summary(group)
+	_visibility(mi)
+	return true
+
+
+static func _xform_aabb_local_box(xf: Transform3D, box: AABB) -> AABB:
+	var lo: Vector3 = box.position
+	var hi: Vector3 = box.end
+	var out := AABB()
+	var first := true
+	for xi: int in range(2):
+		var px: float = lo.x if xi == 0 else hi.x
+		for yi: int in range(2):
+			var py: float = lo.y if yi == 0 else hi.y
+			for zi: int in range(2):
+				var pz: float = lo.z if zi == 0 else hi.z
+				var pt: Vector3 = xf * Vector3(px, py, pz)
+				if first:
+					out = AABB(pt, Vector3.ZERO)
+					first = false
+				else:
+					out = out.expand(pt)
+	return out
+
+
+## Ring 4: Wraps every village's flanks and outer perimeter (r = 36m..76m, plus
+## intimate shade pockets r = 26m..36m) in a lush, coherent woodland & hedgerow
+## backdrop of verified 3-LOD full-crown biome-matched catalog trees & dense shrubs,
+## batched into MultiMeshInstance3D nodes on group.root/VillageBackdropFoliage
+## (outside Ecotone so Ecotone batch budgets stay untouched!) with >= 0.35m root embed.
+func _build_town_backdrop_foliage(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	if _hydrator == null or not _hydrator.has_method("extract_multimesh_parts") or not _hydrator.has_method("has_formal_asset"):
+		group["town_backdrop_trees"] = 0
+		group["town_backdrop_shrubs"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	var site: Dictionary = job.get("site", {}) as Dictionary
+	var site_id: String = str(site.get("id", group.root.name))
+	var town_cfg: Dictionary = job.get("town_config", _secondary_towns_cfg.get(site_id, {})) as Dictionary
+	var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	if axis.length_squared() < 1e-4:
+		axis = Vector2.RIGHT
+	var axis_ang: float = axis.angle()
+	var sq_enabled: bool = bool(job.get("market_square_enabled", false))
+	var sq_center: Vector2 = job.get("market_square_center", Vector2.INF) as Vector2
+	var sq_r: float = float(job.get("market_square_radius_m", 0.0))
+
+	# Strictly filter against flat-disc saplings, snags, and random blossom/autumn confetti
+	var tree_pool: Array[String] = []
+	for tid_v: Variant in (town_cfg.get("backdropTreeAssetIds", []) as Array):
+		var tid: String = str(tid_v).strip_edges()
+		if tid.is_empty() or Ecotone.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(tid) \
+				or Ecotone.BLOSSOM_SHRINE_TREES.has(tid) or Ecotone.AUTUMN_GROVE_TREES.has(tid):
+			continue
+		if _is_verified_catalog_asset(tid) and bool(_hydrator.call("has_formal_asset", tid)):
+			tree_pool.append(tid)
+
+	var shrub_pool: Array[String] = []
+	for sid_v: Variant in (town_cfg.get("backdropShrubAssetIds", []) as Array):
+		var sid_s: String = str(sid_v).strip_edges()
+		if sid_s.is_empty() or Ecotone.EVERGREEN_EXCLUDED_UNDERSTORY_SHRUBS.has(sid_s):
+			continue
+		if _is_verified_catalog_asset(sid_s) and bool(_hydrator.call("has_formal_asset", sid_s)):
+			shrub_pool.append(sid_s)
+
+	if tree_pool.is_empty() and shrub_pool.is_empty():
+		group["town_backdrop_trees"] = 0
+		group["town_backdrop_shrubs"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	# Collect exclusions: buildings, farm_fields, agricultural crop beds, and caravan culvert
+	var bld_checks: Array[Dictionary] = []
+	for bjob: Dictionary in (group.get("jobs", []) as Array):
+		if str(bjob.get("role", "")) in BUILDINGS and is_instance_valid(bjob.get("node", null)):
+			bld_checks.append({
+				"pos": bjob.get("point", Vector2.ZERO) as Vector2,
+				"r": maxf(_half_bounds(str(bjob.get("entry", ""))).length(), 5.0),
+			})
+	var farm_rects: Array[Rect2] = Plan.farm_fields(site)
+	var crop_rects: Array[Rect2] = [
+		Rect2(-24.0, 24.5, 13.5, 11.5),
+		Rect2(15.5, 24.5, 13.5, 11.5),
+		Rect2(-33.0, -36.5, 13.0, 10.5),
+	]
+	var is_caravan: bool = site_id == "town_caravan_crossing"
+	var culvert_world: Vector2 = center + Vector2(13.5, 42.0).rotated(axis_ang)
+
+	var is_spot_clear := func(pt: Vector2, is_tree: bool) -> bool:
+		if not _outside.call(pt):
+			return false
+		var road_buf: float = 5.8 if is_tree else 4.2
+		if _near_road(pt, road_buf):
+			return false
+		if sq_enabled and sq_center.is_finite() and pt.distance_to(sq_center) < sq_r + (5.2 if is_tree else 3.4):
+			return false
+		if is_caravan and pt.distance_to(culvert_world) < 6.5:
+			return false
+		for bc: Dictionary in bld_checks:
+			var pad: float = 4.6 if is_tree else 2.8
+			if pt.distance_to(bc["pos"] as Vector2) < float(bc["r"]) + pad:
+				return false
+		var loc: Vector2 = (pt - center).rotated(-axis_ang)
+		for fr: Rect2 in farm_rects:
+			if fr.grow(2.5 if is_tree else 1.5).has_point(loc):
+				return false
+		for cr: Rect2 in crop_rects:
+			if cr.grow(2.2 if is_tree else 1.2).has_point(loc):
+				return false
+		return true
+
+	# Sample terrain with 4-cardinal probes so trees & shrubs embed >= 0.35m on sloped hillsides!
+	var probe_embed_y := func(pt: Vector2, probe_r: float, embed_m: float) -> float:
+		var g0: Dictionary = sample_ground.call(pt.x, pt.y)
+		if bool(g0.get("pending", false)):
+			return -INF
+		if not Plan.dry_site(g0, 28.0, 0.12):
+			return NAN
+		var min_y: float = float(g0.height_m)
+		for off: Vector2 in [Vector2(probe_r, 0.0), Vector2(-probe_r, 0.0), Vector2(0.0, probe_r), Vector2(0.0, -probe_r)]:
+			var gp: Dictionary = sample_ground.call(pt.x + off.x, pt.y + off.y)
+			if bool(gp.get("pending", false)):
+				return -INF
+			if not Plan.dry_site(gp, 31.0, 0.05):
+				return NAN
+			min_y = minf(min_y, float(gp.height_m))
+		return min_y - embed_m
+
+	var species_xforms: Dictionary = {} # asset_id -> {"is_tree": bool, "xforms": Array[Transform3D]}
+	var placed_trees: Array[Vector2] = []
+	var placed_shrubs: Array[Vector2] = []
+	var town_h: int = _hash_i32(int(round(center.x)), int(round(center.y)), _seed_value ^ site_id.hash())
+	var phase: float = float(town_h & 0x3ff) * 0.00614
+
+	# 1. Lush clustered village-framing woodland backdrop trees (outer r=38..76m + intimate shade r=26..38m)
+	if not tree_pool.is_empty():
+		const TREE_SLOTS: int = 58
+		for ti: int in range(TREE_SLOTS):
+			var h: int = _hash_i32(ti, town_h, 0x62a9)
+			var ang: float = (float(ti) / float(TREE_SLOTS)) * TAU + (float((h >> 3) % 100) * 0.0008 - 0.04)
+			var grove_wave: float = 0.5 + 0.5 * sin(ang * 3.0 + phase)
+			var is_inner_shade: bool = (ti % 7 == 0)
+			var rad: float
+			if is_inner_shade:
+				rad = 26.5 + float((h >> 7) % 100) * 0.11
+			else:
+				rad = lerpf(40.0, 74.0, float((h >> 7) % 100) * 0.01) - grove_wave * 5.5
+			var pt: Vector2 = center + Vector2(cos(ang), sin(ang)) * rad
+			if not is_spot_clear.call(pt, true):
+				continue
+			var too_close: bool = false
+			for prev_t: Vector2 in placed_trees:
+				if pt.distance_to(prev_t) < 5.0:
+					too_close = true
+					break
+			if too_close:
+				continue
+			var py: float = probe_embed_y.call(pt, 1.35, 0.38)
+			if py == -INF:
+				return false
+			if not is_finite(py):
+				continue
+			placed_trees.append(pt)
+			var tid: String = tree_pool[posmod((h >> 12) + ti, tree_pool.size())]
+			var yaw_t: float = float((h >> 5) % 360) * PI / 180.0
+			var sc_t: float = 0.96 + float((h >> 16) % 36) * 0.01
+			var xf := Transform3D(Basis(Vector3.UP, yaw_t).scaled(Vector3.ONE * sc_t), Vector3(pt.x, py, pt.y))
+			if not species_xforms.has(tid):
+				species_xforms[tid] = {"is_tree": true, "xforms": [] as Array[Transform3D]}
+			(species_xforms[tid]["xforms"] as Array[Transform3D]).append(xf)
+
+	# 2. Dense hedgerow shrubs & mossy woodland boulders tucked beneath the backdrop trees & orchard edges
+	if not shrub_pool.is_empty():
+		const SHRUB_SLOTS: int = 44
+		for si: int in range(SHRUB_SLOTS):
+			var h: int = _hash_i32(si, town_h ^ 0x19d3, 0x41c7)
+			var pt: Vector2
+			if si < placed_trees.size():
+				# Nestle hedgerows & ferns organically near backdrop tree bases
+				var base_t: Vector2 = placed_trees[si]
+				var sang: float = float((h >> 4) % 360) * PI / 180.0
+				pt = base_t + Vector2(cos(sang), sin(sang)) * (2.6 + float((h >> 10) % 24) * 0.1)
+			else:
+				var ang: float = (float(si) / float(SHRUB_SLOTS)) * TAU + float((h >> 3) % 60) * 0.002
+				var rad: float = 34.0 + float((h >> 8) % 380) * 0.1
+				pt = center + Vector2(cos(ang), sin(ang)) * rad
+			if not is_spot_clear.call(pt, false):
+				continue
+			var too_close_s: bool = false
+			for prev_s: Vector2 in placed_shrubs:
+				if pt.distance_to(prev_s) < 2.6:
+					too_close_s = true
+					break
+			if too_close_s:
+				continue
+			var sy: float = probe_embed_y.call(pt, 0.85, 0.24)
+			if sy == -INF:
+				return false
+			if not is_finite(sy):
+				continue
+			placed_shrubs.append(pt)
+			var sid_pick: String = shrub_pool[posmod((h >> 13) + si, shrub_pool.size())]
+			var yaw_s: float = float((h >> 6) % 360) * PI / 180.0
+			var sc_s: float = 0.92 + float((h >> 17) % 32) * 0.01
+			var xf_s := Transform3D(Basis(Vector3.UP, yaw_s).scaled(Vector3.ONE * sc_s), Vector3(pt.x, sy, pt.y))
+			if not species_xforms.has(sid_pick):
+				species_xforms[sid_pick] = {"is_tree": false, "xforms": [] as Array[Transform3D]}
+			(species_xforms[sid_pick]["xforms"] as Array[Transform3D]).append(xf_s)
+
+	if species_xforms.is_empty():
+		group["town_backdrop_trees"] = 0
+		group["town_backdrop_shrubs"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	var fol_root := Node3D.new()
+	fol_root.name = "VillageBackdropFoliage"
+	fol_root.set_meta("regional_role", "town_backdrop_foliage")
+	fol_root.set_meta("town_id", site_id)
+	fol_root.set_meta("hydrated_from", "catalog")
+
+	var sorted_species: Array[String] = []
+	for k_v: Variant in species_xforms.keys():
+		sorted_species.append(str(k_v))
+	sorted_species.sort()
+
+	var batch_count: int = 0
+	var mounted_trees: int = 0
+	var mounted_shrubs: int = 0
+	for aid: String in sorted_species:
+		var rec: Dictionary = species_xforms[aid] as Dictionary
+		var is_tree: bool = bool(rec["is_tree"])
+		var xforms: Array[Transform3D] = rec["xforms"] as Array[Transform3D]
+		if xforms.is_empty():
+			continue
+		var extracted: Dictionary = _hydrator.call("extract_multimesh_parts", aid) as Dictionary
+		var raw_parts: Variant = extracted.get("parts", [])
+		if not bool(extracted.get("ok", false)) or not (raw_parts is Array) or (raw_parts as Array).is_empty():
+			continue
+		var any_part_ok: bool = false
+		for p_idx: int in range((raw_parts as Array).size()):
+			var rp_v: Variant = (raw_parts as Array)[p_idx]
+			if not (rp_v is Dictionary):
+				continue
+			var rp: Dictionary = rp_v as Dictionary
+			var mesh_res: Mesh = rp.get("mesh", null) as Mesh
+			if mesh_res == null or mesh_res.get_surface_count() == 0:
+				continue
+			var local_xf: Transform3D = rp.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var mat_res: Material = rp.get("material", null) as Material
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh_res
+			mm.instance_count = xforms.size()
+			mm.visible_instance_count = xforms.size()
+			var mesh_aabb: AABB = mesh_res.get_aabb()
+			var union_aabb := AABB()
+			var inst_xforms: Array[Transform3D] = []
+			var packed_12 := PackedFloat32Array()
+			packed_12.resize(xforms.size() * 12)
+			for i: int in range(xforms.size()):
+				var inst_xf: Transform3D = xforms[i] * local_xf
+				mm.set_instance_transform(i, inst_xf)
+				inst_xforms.append(inst_xf)
+				var inst_aabb: AABB = _xform_aabb_local_box(inst_xf, mesh_aabb)
+				union_aabb = inst_aabb if i == 0 else union_aabb.merge(inst_aabb)
+				var o: int = i * 12
+				packed_12[o + 0] = inst_xf.basis.x.x
+				packed_12[o + 1] = inst_xf.basis.x.y
+				packed_12[o + 2] = inst_xf.basis.x.z
+				packed_12[o + 3] = inst_xf.basis.y.x
+				packed_12[o + 4] = inst_xf.basis.y.y
+				packed_12[o + 5] = inst_xf.basis.y.z
+				packed_12[o + 6] = inst_xf.basis.z.x
+				packed_12[o + 7] = inst_xf.basis.z.y
+				packed_12[o + 8] = inst_xf.basis.z.z
+				packed_12[o + 9] = inst_xf.origin.x
+				packed_12[o + 10] = inst_xf.origin.y
+				packed_12[o + 11] = inst_xf.origin.z
+			mm.custom_aabb = union_aabb
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "MM_Backdrop_%s_%d" % [aid, p_idx]
+			mmi.multimesh = mm
+			mmi.custom_aabb = union_aabb
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_tree else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mat_res != null:
+				mmi.material_override = mat_res
+			mmi.set_meta("entry_id", aid)
+			mmi.set_meta("hydrated_from", "catalog")
+			mmi.set_meta("mesh_source", "town_backdrop_foliage")
+			mmi.set_meta("regional_role", "town_backdrop_tree" if is_tree else "town_backdrop_shrub")
+			mmi.set_meta("instanced_count", xforms.size())
+			mmi.set_meta("instance_transforms", inst_xforms)
+			mmi.set_meta("instance_transforms_12", packed_12)
+			fol_root.add_child(mmi)
+			batch_count += 1
+			any_part_ok = true
+		if any_part_ok:
+			if is_tree:
+				mounted_trees += xforms.size()
+			else:
+				mounted_shrubs += xforms.size()
+
+	if batch_count == 0:
+		fol_root.free()
+		group["town_backdrop_trees"] = 0
+		group["town_backdrop_shrubs"] = 0
+		_refresh_town_infra_summary(group)
+		return true
+
+	fol_root.set_meta("backdrop_tree_count", mounted_trees)
+	fol_root.set_meta("backdrop_shrub_count", mounted_shrubs)
+	fol_root.set_meta("backdrop_batch_count", batch_count)
+	group.root.add_child(fol_root)
+	job.node = fol_root
+	group["town_backdrop_trees"] = mounted_trees
+	group["town_backdrop_shrubs"] = mounted_shrubs
+	_refresh_town_infra_summary(group)
+	_visibility(fol_root)
 	return true
 
 
@@ -4079,9 +5299,11 @@ func _push_bridge_box(st: SurfaceTool, p0: Vector3, p1: Vector3, right: Vector3,
 	_push_bridge_quad(st, c0, d0, d1, c1, col_side.darkened(0.08))
 
 
-## WP-MOD-3: Returns canonical culture-matched modular bridge kit spec for
-## SeedModularSpanAssembler (0.0625m pitch, half_pier_symmetric, hollow passable
-## arches, and non-stretched stacked grounded piers reaching >= 1.5m below bed).
+## WP-MOD-3B: Delegates directly to SeedModularSpanAssembler's upgraded sculpted
+## multi-voxel vaulted bridge kits (12-16 step curved stone voussoir arches, keystone
+## crowns, 5 cultural parapet/truss styles including dwarven hammered-bronze X-trusses,
+## flared bank abutments with glowing bridgehead lanterns, and 4-step pointed cutwater
+## starling piers) while preserving canonical regional bridge kit IDs.
 static func build_modular_bridge_kit(biome_id: String, road_width_m: float = 8.0) -> Dictionary:
 	var kit_id: String = "kit_greyharbor_stone"
 	var culture_id: String = "greyharbor"
@@ -4108,202 +5330,26 @@ static func build_modular_bridge_kit(biome_id: String, road_width_m: float = 8.0
 			culture_id = "greyharbor"
 			style_hint = "greyharbor_stone"
 
-	var highway: bool = road_width_m >= 7.8
-	var profile_id: String = "brg_highway_8m" if highway else "brg_road_6m"
-	var mid_span_m: float = 8.0 if highway else 6.0
-	var half_mid: float = mid_span_m * 0.5
-	var width_m: float = 10.0 if highway else 8.0
-	var half_w: float = width_m * 0.5
-	var clear_w: float = 8.0 if highway else 6.0
-	var half_cw: float = clear_w * 0.5
-	var deck_y: float = 3.0 if highway else 2.5
-	var deck_bot: float = deck_y - 0.625
-	var parapet_top: float = deck_y + (1.125 if highway else 1.0)
-	var pier_half_x: float = 1.0 if highway else 0.75
-	var arch_x: float = half_mid - pier_half_x
-	var center_span_m: float = 12.0
-	var half_center: float = center_span_m * 0.5
-	var center_arch_x: float = half_center - pier_half_x
-	var deck_kind: String = "bridge_deck_timber" if culture_id == "whitebirch" else "bridge_deck_masonry"
-	var pier_prof: String = "pier_cutwater_stone_2m"
-
-	var abutment := {
-		"entry_id": "mod_brg_%s_abutment_4m" % culture_id,
-		"schemaVersion": 1,
-		"family": "bridge",
-		"kitId": kit_id,
-		"cultureId": culture_id,
-		"role": "abutment_start",
-		"profileId": profile_id,
-		"spanM": 4.0,
-		"widthM": width_m,
-		"voxelPitchM": 0.0625,
-		"originMode": "bottom_center",
-		"joinRule": "half_pier_symmetric",
-		"deckY": deck_y,
-		"clearWidthM": clear_w,
-		"pierExtenderId": "mod_brg_%s_pier_shaft_4m" % culture_id,
-		"pierFootId": "mod_brg_%s_pier_foot" % culture_id,
-		"pierStepM": 4.0,
-		"snapSockets": [
-			{"id": "sock_start", "role": "start", "pos": [-2.0, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_end", "role": "end", "pos": [2.0, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_pier_e", "role": "pier_down", "pos": [2.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": pier_half_x * 2.0, "minEmbedM": 1.5},
-		],
-		"walkableSurfaces": [
-			{"id": "abut_deck", "min": [-2.0, deck_bot, -half_cw], "max": [2.0, deck_y, half_cw], "surfaceKind": deck_kind},
-		],
-		"solidColliders": [
-			{"id": "abut_base", "min": [-2.0, 0.0, -half_w], "max": [2.0, deck_bot, half_w]},
-			{"id": "parapet_n", "min": [-2.0, deck_y, -half_w], "max": [2.0, parapet_top, -half_cw]},
-			{"id": "parapet_s", "min": [-2.0, deck_y, half_cw], "max": [2.0, parapet_top, half_w]},
-		],
-		"hollowClearances": [],
-	}
-
-	var mid_span := {
-		"entry_id": "mod_brg_%s_arch_%dm" % [culture_id, int(mid_span_m)],
-		"schemaVersion": 1,
-		"family": "bridge",
-		"kitId": kit_id,
-		"cultureId": culture_id,
-		"role": "mid_span",
-		"profileId": profile_id,
-		"spanM": mid_span_m,
-		"widthM": width_m,
-		"voxelPitchM": 0.0625,
-		"originMode": "bottom_center",
-		"joinRule": "half_pier_symmetric",
-		"deckY": deck_y,
-		"clearWidthM": clear_w,
-		"pierExtenderId": "mod_brg_%s_pier_shaft_4m" % culture_id,
-		"pierFootId": "mod_brg_%s_pier_foot" % culture_id,
-		"pierStepM": 4.0,
-		"snapSockets": [
-			{"id": "sock_start", "role": "start", "pos": [-half_mid, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_end", "role": "end", "pos": [half_mid, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_pier_w", "role": "pier_down", "pos": [-half_mid, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": pier_half_x * 2.0, "minEmbedM": 1.5},
-			{"id": "sock_pier_e", "role": "pier_down", "pos": [half_mid, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": pier_half_x * 2.0, "minEmbedM": 1.5},
-		],
-		"walkableSurfaces": [
-			{"id": "roadway_deck", "min": [-half_mid, deck_bot, -half_cw], "max": [half_mid, deck_y, half_cw], "surfaceKind": deck_kind},
-		],
-		"solidColliders": [
-			{"id": "parapet_n", "min": [-half_mid, deck_y, -half_w], "max": [half_mid, parapet_top, -half_cw]},
-			{"id": "parapet_s", "min": [-half_mid, deck_y, half_cw], "max": [half_mid, parapet_top, half_w]},
-			{"id": "pier_half_w", "min": [-half_mid, 0.0, -half_w], "max": [-arch_x, deck_bot, half_w]},
-			{"id": "pier_half_e", "min": [arch_x, 0.0, -half_w], "max": [half_mid, deck_bot, half_w]},
-		],
-		"hollowClearances": [
-			{"id": "arch_underpass", "min": [-arch_x, 0.0, -half_w], "max": [arch_x, deck_bot, half_w], "kind": "river_or_road"},
-		],
-	}
-
-	var center_arch := {
-		"entry_id": "mod_brg_%s_nav_center_12m" % culture_id,
-		"schemaVersion": 1,
-		"family": "bridge",
-		"kitId": kit_id,
-		"cultureId": culture_id,
-		"role": "center_feature",
-		"profileId": profile_id,
-		"spanM": center_span_m,
-		"widthM": width_m,
-		"voxelPitchM": 0.0625,
-		"originMode": "bottom_center",
-		"joinRule": "half_pier_symmetric",
-		"deckY": deck_y,
-		"clearWidthM": clear_w,
-		"pierExtenderId": "mod_brg_%s_pier_shaft_4m" % culture_id,
-		"pierFootId": "mod_brg_%s_pier_foot" % culture_id,
-		"pierStepM": 4.0,
-		"snapSockets": [
-			{"id": "sock_start", "role": "start", "pos": [-half_center, deck_y, 0.0], "normal": [-1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_end", "role": "end", "pos": [half_center, deck_y, 0.0], "normal": [1, 0, 0], "up": [0, 1, 0], "profileId": profile_id, "deckY": deck_y},
-			{"id": "sock_pier_w", "role": "pier_down", "pos": [-half_center, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": pier_half_x * 2.0, "minEmbedM": 1.5},
-			{"id": "sock_pier_e", "role": "pier_down", "pos": [half_center, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "clearWidthM": pier_half_x * 2.0, "minEmbedM": 1.5},
-		],
-		"walkableSurfaces": [
-			{"id": "nav_deck", "min": [-half_center, deck_bot, -half_cw], "max": [half_center, deck_y, half_cw], "surfaceKind": deck_kind},
-		],
-		"solidColliders": [
-			{"id": "parapet_n", "min": [-half_center, deck_y, -half_w], "max": [half_center, parapet_top + 0.125, -half_cw]},
-			{"id": "parapet_s", "min": [-half_center, deck_y, half_cw], "max": [half_center, parapet_top + 0.125, half_w]},
-			{"id": "pier_half_w", "min": [-half_center, 0.0, -half_w], "max": [-center_arch_x, deck_bot, half_w]},
-			{"id": "pier_half_e", "min": [center_arch_x, 0.0, -half_w], "max": [half_center, deck_bot, half_w]},
-		],
-		"hollowClearances": [
-			{"id": "nav_grand_arch", "min": [-center_arch_x, 0.0, -half_w], "max": [center_arch_x, deck_bot, half_w], "kind": "navigation_channel"},
-		],
-	}
-
-	var pier_shaft := {
-		"entry_id": "mod_brg_%s_pier_shaft_4m" % culture_id,
-		"schemaVersion": 1,
-		"family": "bridge",
-		"kitId": kit_id,
-		"cultureId": culture_id,
-		"role": "pier_shaft",
-		"profileId": pier_prof,
-		"spanM": pier_half_x * 2.0,
-		"widthM": width_m,
-		"heightM": 4.0,
-		"voxelPitchM": 0.0625,
-		"originMode": "bottom_center",
-		"joinRule": "half_pier_symmetric",
-		"deckY": 0.0,
-		"pierStepM": 4.0,
-		"snapSockets": [
-			{"id": "sock_pier_down", "role": "pier_down", "pos": [0.0, 0.0, 0.0], "normal": [0, -1, 0], "up": [1, 0, 0], "profileId": pier_prof, "deckY": 0.0, "minEmbedM": 1.5},
-		],
-		"walkableSurfaces": [],
-		"solidColliders": [
-			{"id": "shaft_body", "min": [-pier_half_x, 0.0, -half_w], "max": [pier_half_x, 4.0, half_w]},
-		],
-		"hollowClearances": [],
-	}
-
-	var pier_foot := {
-		"entry_id": "mod_brg_%s_pier_foot" % culture_id,
-		"schemaVersion": 1,
-		"family": "bridge",
-		"kitId": kit_id,
-		"cultureId": culture_id,
-		"role": "pier_foot",
-		"profileId": pier_prof,
-		"spanM": pier_half_x * 2.0 + 0.5,
-		"widthM": width_m + 0.5,
-		"heightM": 1.0,
-		"voxelPitchM": 0.0625,
-		"originMode": "bottom_center",
-		"joinRule": "half_pier_symmetric",
-		"deckY": 0.0,
-		"snapSockets": [],
-		"walkableSurfaces": [],
-		"solidColliders": [
-			{"id": "foot_collar", "min": [-(pier_half_x + 0.25), 0.0, -(half_w + 0.25)], "max": [pier_half_x + 0.25, 1.0, half_w + 0.25]},
-		],
-		"hollowClearances": [],
-	}
-
-	return {
-		"kit_id": kit_id,
-		"family": "bridge",
-		"culture_id": culture_id,
-		"surface_style_hint": style_hint,
-		"pieces": {
-			"abutment_start": abutment,
-			"abutment_end": abutment,
-			"mid_span": mid_span,
-			"center_feature": center_arch,
-			"pier_shaft": pier_shaft,
-			"pier_foot": pier_foot,
-		},
-	}
+	var width_m: float = 10.0 if road_width_m >= 7.8 else 8.0
+	var kit: Dictionary = ModularSpanAssembler.build_cultural_kit(
+		"bridge_span",
+		culture_id,
+		{"width_m": width_m}
+	)
+	kit["kit_id"] = kit_id
+	kit["culture_id"] = culture_id
+	kit["surface_style_hint"] = style_hint
+	var pieces: Dictionary = kit.get("pieces", {}) as Dictionary
+	for pk: Variant in pieces.keys():
+		if pieces[pk] is Dictionary:
+			(pieces[pk] as Dictionary)["kitId"] = kit_id
+	return kit
 
 
-## WP-MOD-3: Replaces flat vertex-colored SurfaceTool placeholder boxes with
-## WP-MOD-1 SeedModularSpanAssembler across all 7 inter-capital postroads.
+## WP-MOD-3B: Hydrates sculpted micro-voxel vaulted bridges across all 7 inter-capital
+## postroads via SeedModularSpanAssembler (using real 3-LOD catalog bridge GLBs for
+## compact 6..16m single-span crossings when available, and vaulted curved-arch
+## multi-span kits with cutwater piers for wider river/ravine crossings).
 func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 		y_a: float, y_b: float, max_water_y: float, min_bed_y: float,
 		half_w: float, span_idx: int, sample_ground: Callable, ownership_key: String = "") -> Node3D:
@@ -4314,6 +5360,7 @@ func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 	var belt_info: Dictionary = Plan.resolve_biome_belt(mid_xz, _atlas)
 	var biome_id: String = str(belt_info.get("biome_id", "wildflower_meadow"))
 	var kit: Dictionary = build_modular_bridge_kit(biome_id, half_w * 2.0)
+	var culture_id: String = str(kit.get("culture_id", "greyharbor"))
 	var base_crown: float = clampf(span_len * 0.035, 0.40, 1.80)
 	var mid_base_y: float = (y_a + y_b) * 0.5
 	var water_clearance: float = (max_water_y + 2.50) - mid_base_y if is_finite(max_water_y) else 0.0
@@ -4330,18 +5377,38 @@ func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 		return {"height_m": fallback_bed, "water_surface_y_m": max_water_y}
 
 	var route_id: String = str(section.get("route", "postroad"))
-	var assembled: Dictionary = ModularSpanAssembler.assemble_span(
-		kit,
-		PackedVector3Array([Vector3(span_a.x, y_a, span_a.y), Vector3(span_b.x, y_b, span_b.y)]),
-		pier_sampler,
-		{
-			"name": "ModularBridge_%s_%d" % [route_id, span_idx],
-			"hydrator": _hydrator,
-			"allow_center_feature": span_len >= 32.0,
-			"camber_m": crown_m,
-			"surface_style_hint": str(kit.get("surface_style_hint", "")),
-		}
-	)
+	var p_start := Vector3(span_a.x, y_a, span_a.y)
+	var p_end := Vector3(span_b.x, y_b, span_b.y)
+	var assembled: Dictionary
+	var use_catalog_single_span: bool = span_len >= 6.0 and span_len <= 16.0 \
+		and _hydrator != null and _hydrator.has_method("has_formal_asset") and _hydrator.has_method("extract_multimesh_parts")
+	if use_catalog_single_span:
+		assembled = ModularSpanAssembler.assemble_catalog_bridge_span(
+			culture_id,
+			p_start,
+			p_end,
+			pier_sampler,
+			{
+				"name": "ModularBridge_%s_%d" % [route_id, span_idx],
+				"hydrator": _hydrator,
+				"width_m": half_w * 2.0,
+				"camber_m": crown_m,
+				"surface_style_hint": str(kit.get("surface_style_hint", "")),
+			}
+		)
+	else:
+		assembled = ModularSpanAssembler.assemble_span(
+			kit,
+			PackedVector3Array([p_start, p_end]),
+			pier_sampler,
+			{
+				"name": "ModularBridge_%s_%d" % [route_id, span_idx],
+				"hydrator": _hydrator,
+				"allow_center_feature": span_len >= 32.0,
+				"camber_m": crown_m,
+				"surface_style_hint": str(kit.get("surface_style_hint", "")),
+			}
+		)
 	var bridge_root: Node3D = assembled.get("node", null) as Node3D
 	if not bool(assembled.get("ok", false)) or bridge_root == null:
 		if bridge_root != null:
@@ -4352,8 +5419,8 @@ func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 	bridge_root.set_meta("route", route_id)
 	bridge_root.set_meta("bridge_span_m", span_len)
 	bridge_root.set_meta("bridge_kit_id", str(kit.get("kit_id", "")))
-	bridge_root.set_meta("bridge_culture", str(kit.get("culture_id", "")))
-	bridge_root.set_meta("bridge_kind", "modular_span_%s" % str(kit.get("culture_id", "stone")))
+	bridge_root.set_meta("bridge_culture", culture_id)
+	bridge_root.set_meta("bridge_kind", "modular_span_%s" % culture_id)
 	bridge_root.set_meta("bridge_pier_count", int(diag.get("pier_count", 0)))
 	bridge_root.set_meta("bridge_draw_calls", int(diag.get("visual_draw_calls", 0)))
 	bridge_root.set_meta("bridge_ownership_key", ownership_key)
@@ -4687,6 +5754,541 @@ func _uniform_field(value: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(field)
 
 
+# ============================================================================
+# Organic Narrow Beaten Forest Footpaths & Dirt/Pebble Trails (1.8m-2.6m)
+# ============================================================================
+
+static func _catmull_rom_2d(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * (
+		(2.0 * p1)
+		+ (-p0 + p2) * t
+		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+	)
+
+
+static func _smooth_footpath_polyline(ctrl: Array[Vector2], step_m: float = 2.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if ctrl.size() < 2:
+		return out
+	var n: int = ctrl.size()
+	for i: int in range(n - 1):
+		var p0: Vector2 = ctrl[maxi(0, i - 1)]
+		var p1: Vector2 = ctrl[i]
+		var p2: Vector2 = ctrl[i + 1]
+		var p3: Vector2 = ctrl[mini(n - 1, i + 2)]
+		var seg_len: float = p1.distance_to(p2)
+		var divs: int = maxi(2, ceili(seg_len / maxf(step_m, 1.0)))
+		for s: int in range(divs):
+			var pt: Vector2 = _catmull_rom_2d(p0, p1, p2, p3, float(s) / float(divs))
+			if out.is_empty() or out[out.size() - 1].distance_squared_to(pt) >= 0.4:
+				out.append(pt)
+	var last_pt: Vector2 = ctrl[n - 1]
+	if out.is_empty() or out[out.size() - 1].distance_squared_to(last_pt) >= 0.25:
+		out.append(last_pt)
+	return out
+
+
+static func _footpath_biome_palette(biome_id: String) -> Dictionary:
+	match biome_id:
+		"whispering_forest", "marsh_fen":
+			return {
+				"tread": Color("9a7c56"),
+				"tread_alt": Color("866947"),
+				"shoulder": Color("6e6246"),
+				"skirt": Color("465132"),
+				"pebble": Color("b2aca0"),
+				"pebble_moss": Color("7b8164"),
+			}
+		"alpine_snowpeak", "highland_steppe":
+			return {
+				"tread": Color("9c8d74"),
+				"tread_alt": Color("887a64"),
+				"shoulder": Color("797365"),
+				"skirt": Color("585e4d"),
+				"pebble": Color("b4b6b8"),
+				"pebble_moss": Color("848c7d"),
+			}
+		"terracotta_canyon":
+			return {
+				"tread": Color("b07d56"),
+				"tread_alt": Color("9a6a47"),
+				"shoulder": Color("865d3f"),
+				"skirt": Color("6d4b34"),
+				"pebble": Color("bc9678"),
+				"pebble_moss": Color("96765b"),
+			}
+		"basalt_gorge":
+			return {
+				"tread": Color("635e59"),
+				"tread_alt": Color("54504c"),
+				"shoulder": Color("464442"),
+				"skirt": Color("323132"),
+				"pebble": Color("7d7e84"),
+				"pebble_moss": Color("5b6056"),
+			}
+		_:
+			return {
+				"tread": Color("a1845c"),
+				"tread_alt": Color("8e724d"),
+				"shoulder": Color("756a4c"),
+				"skirt": Color("4f5a38"),
+				"pebble": Color("b4afa2"),
+				"pebble_moss": Color("7f8567"),
+			}
+
+
+func _register_footpath_spec(fp_id: String, ctrl_points: Array[Vector2], biome_id: String, route_ref: String) -> void:
+	var spine: PackedVector2Array = _smooth_footpath_polyline(ctrl_points, 2.2)
+	if spine.size() < 4:
+		return
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var total_len: float = 0.0
+	for i: int in range(spine.size()):
+		var pt: Vector2 = spine[i]
+		lo.x = minf(lo.x, pt.x)
+		lo.y = minf(lo.y, pt.y)
+		hi.x = maxf(hi.x, pt.x)
+		hi.y = maxf(hi.y, pt.y)
+		if i > 0:
+			total_len += spine[i - 1].distance_to(pt)
+	if total_len < 16.0:
+		return
+	var center: Vector2 = (lo + hi) * 0.5
+	var spec: Dictionary = {
+		"id": fp_id,
+		"route_ref": route_ref,
+		"biome_id": biome_id,
+		"center": center,
+		"length_m": total_len,
+		"spine": spine,
+		"phase": float(_hash_i32(int(floorf(center.x)), int(floorf(center.y)), _seed_value ^ fp_id.hash()) & 0xffff) * 0.0001,
+	}
+	_footpath_specs.append(spec)
+	var indexed_cells: Dictionary = {}
+	for i: int in range(0, spine.size(), 4):
+		var c: Vector2i = _grid(spine[i])
+		if not indexed_cells.has(c):
+			indexed_cells[c] = true
+			if not _footpath_cells.has(c):
+				_footpath_cells[c] = []
+			(_footpath_cells[c] as Array).append(spec)
+	var cc: Vector2i = _grid(center)
+	if not indexed_cells.has(cc):
+		if not _footpath_cells.has(cc):
+			_footpath_cells[cc] = []
+		(_footpath_cells[cc] as Array).append(spec)
+
+	# Register narrow segmented trail-centerline clearances ONLY in _exclusion_cells
+	# (emit_to_terrain = false, reserve_for_props = false) so SeedEcotoneStream keeps
+	# tree trunks clear of the beaten path while regional reservations stay tiny!
+	var seg_stride: int = 5 # ~11m per segment (< 60 m^2 footprint)
+	var seg_idx: int = 0
+	var i0: int = 0
+	while i0 < spine.size() - 1:
+		var i1: int = mini(spine.size() - 1, i0 + seg_stride)
+		var a: Vector2 = spine[i0]
+		var b: Vector2 = spine[i1]
+		if a.distance_squared_to(b) > 0.25:
+			var d: Vector2 = a.direction_to(b)
+			var perp := Vector2(-d.y, d.x) * 1.15
+			var poly := PackedVector2Array([a - perp, b - perp, b + perp, a + perp])
+			var rec: Dictionary = Plan.footprint("%s/seg_%d" % [fp_id, seg_idx], "footpath", poly)
+			_add_exclusion(rec, false, false)
+			seg_idx += 1
+		i0 = i1
+
+
+func _plan_wilderness_footpaths() -> void:
+	_footpath_specs.clear()
+	_footpath_cells.clear()
+	if _atlas.is_empty():
+		return
+
+	# 1. Scenic winding beaten forest footpaths branching off Silverwoods postroad
+	# through the wooded ecotone valley (including Shot 04 vista (2260,-830) -> (2760,-1160)).
+	var silver_west_ctrl: Array[Vector2] = [
+		Vector2(2322.0, -838.0),
+		Vector2(2308.0, -866.0),
+		Vector2(2318.0, -906.0),
+		Vector2(2358.0, -948.0),
+		Vector2(2424.0, -996.0),
+		Vector2(2504.0, -1046.0),
+		Vector2(2590.0, -1098.0),
+		Vector2(2668.0, -1148.0),
+	]
+	if _outside.call(Vector2(2424.0, -996.0)):
+		_register_footpath_spec("fp_silverwoods_ecotone_west", silver_west_ctrl, "whispering_forest", "east_forest")
+	var silver_east_ctrl: Array[Vector2] = [
+		Vector2(2384.0, -882.0),
+		Vector2(2434.0, -892.0),
+		Vector2(2496.0, -928.0),
+		Vector2(2560.0, -980.0),
+		Vector2(2620.0, -1042.0),
+	]
+	if _outside.call(Vector2(2496.0, -928.0)):
+		_register_footpath_spec("fp_silverwoods_ecotone_east", silver_east_ctrl, "whispering_forest", "east_forest")
+
+	# 2. Deterministic meandering dirt/pebble forest footpaths branching off all 7 postroads
+	var vista_center := Vector2(2500.0, -1000.0)
+	var fp_seq: int = 0
+	for sec_i: int in range(_sections.size()):
+		if sec_i % 5 != 2:
+			continue
+		var sec: Dictionary = _sections[sec_i]
+		if bool(sec.get("river", false)):
+			continue
+		var mid: Vector2 = (sec.a + sec.b) * 0.5
+		if not _outside.call(mid) or _near_site(mid, 95.0) or _point_in_capital_masterplan(mid):
+			continue
+		if mid.distance_to(vista_center) < 270.0:
+			continue
+		var h: int = _hash_i32(int(floorf(mid.x)), int(floorf(mid.y)), _seed_value ^ 0x4f17a3)
+		var side_sgn: float = 1.0 if ((h & 1) == 0) else -1.0
+		var tan_d: Vector2 = sec.a.direction_to(sec.b)
+		var side_v: Vector2 = (sec.side_a + sec.side_b) * 0.5
+		var half_road: float = side_v.length()
+		if half_road < 0.5:
+			continue
+		var side_n: Vector2 = side_v.normalized() * side_sgn
+		var out_dir: Vector2 = (side_n * 0.78 + tan_d * (0.45 if ((h >> 1) & 1) == 0 else -0.45)).normalized()
+		var sway_n := Vector2(-out_dir.y, out_dir.x)
+		var start_pt: Vector2 = mid + side_n * (half_road + 0.8)
+		var trail_len: float = 88.0 + float((h >> 3) % 52)
+		var sway_amp: float = 6.5 + float((h >> 9) % 8)
+		var sway_phase: float = float((h >> 13) & 0xff) * 0.025
+		var ctrl: Array[Vector2] = [start_pt]
+		for k: int in range(1, 7):
+			var frac: float = float(k) / 6.0
+			var cand: Vector2 = start_pt + out_dir * (trail_len * frac) + sway_n * (sin(frac * PI * 1.85 + sway_phase) * sway_amp * frac)
+			if not _outside.call(cand) or _near_site(cand, 35.0) or _point_in_capital_masterplan(cand):
+				break
+			if k >= 2 and _near_road(cand, 6.0):
+				break
+			ctrl.append(cand)
+		if ctrl.size() >= 4:
+			var belt_info: Dictionary = Plan.resolve_biome_belt(ctrl[2], _atlas)
+			var biome_id: String = str(belt_info.get("biome_id", "whispering_forest"))
+			_register_footpath_spec("fp_postroad_%s_%d" % [str(sec.get("route", "r")), fp_seq], ctrl, biome_id, str(sec.get("route", "")))
+			fp_seq += 1
+
+	# 3. Scenic woodland footpaths branching cleanly out from the 8 secondary regional towns
+	for site: Dictionary in _atlas.get("sites", []):
+		if str(site.get("kind", "")) != "town":
+			continue
+		var sid: String = str(site.get("id", ""))
+		if sid == "town_caravan_crossing" or sid.is_empty():
+			continue
+		var center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+		var axis: Vector2 = Plan.settlement_axis(center, _sections)
+		if axis.length_squared() < 1e-4:
+			axis = Vector2.RIGHT
+		var perp := Vector2(-axis.y, axis.x).normalized()
+		var th: int = _hash_i32(int(floorf(center.x)), int(floorf(center.y)), _seed_value ^ sid.hash())
+		# Start cleanly beyond the outer farmstead / perimeter fence ring (r ~ 68m -> 158m)
+		var out_d: Vector2 = (axis * 0.42 + perp * 0.90).normalized()
+		var sway_d := Vector2(-out_d.y, out_d.x)
+		var start_p: Vector2 = center + out_d * 68.0
+		var ctrl_t: Array[Vector2] = []
+		for k: int in range(6):
+			var frac: float = float(k) / 5.0
+			var pt: Vector2 = start_p + out_d * (92.0 * frac) + sway_d * (sin(frac * PI * 1.6 + float(th & 0x3f) * 0.1) * 9.5 * frac)
+			if not _outside.call(pt) or _near_road(pt, 6.5):
+				if ctrl_t.size() >= 4:
+					break
+				continue
+			ctrl_t.append(pt)
+		if ctrl_t.size() >= 4:
+			_register_footpath_spec("fp_town_%s" % sid, ctrl_t, str(site.get("biome_id", "whispering_forest")), sid)
+
+
+static func _append_footpath_pebble(st: SurfaceTool, center: Vector3, right: Vector3, fwd: Vector3,
+		rx: float, ry: float, rz: float, col_top: Color, col_side: Color) -> void:
+	# Sculpted bevelled multi-voxel pebble/border stone (top cap + tapered chamfer sides)
+	var top_scale: float = 0.72
+	var b0: Vector3 = center - right * rx - fwd * rz + Vector3(0.0, -0.04, 0.0)
+	var b1: Vector3 = center + right * rx - fwd * rz + Vector3(0.0, -0.04, 0.0)
+	var b2: Vector3 = center + right * rx + fwd * rz + Vector3(0.0, -0.04, 0.0)
+	var b3: Vector3 = center - right * rx + fwd * rz + Vector3(0.0, -0.04, 0.0)
+	var t0: Vector3 = center - right * (rx * top_scale) - fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
+	var t1: Vector3 = center + right * (rx * top_scale) - fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
+	var t2: Vector3 = center + right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
+	var t3: Vector3 = center - right * (rx * top_scale) + fwd * (rz * top_scale) + Vector3(0.0, ry, 0.0)
+	var emit_q := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+		var n: Vector3 = (c - a).cross(b - a)
+		if n.length_squared() < 1e-8:
+			return
+		n = n.normalized()
+		st.set_color(col)
+		st.set_normal(n)
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(b)
+		st.set_uv(Vector2(1.0, 1.0))
+		st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 1.0))
+		st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 1.0))
+		st.add_vertex(d)
+	# Top cap + 4 chamfered outward faces (Godot CW front-face: (c - a) x (b - a) = outward normal)
+	emit_q.call(t0, t3, t2, t1, col_top)
+	emit_q.call(b0, t0, t1, b1, col_side)
+	emit_q.call(b1, t1, t2, b2, col_side.darkened(0.06))
+	emit_q.call(b2, t2, t3, b3, col_side.darkened(0.10))
+	emit_q.call(b3, t3, t0, b0, col_side.darkened(0.04))
+
+
+## Builds one terrain-conforming beaten forest footpath ribbon (1.8m-2.6m wide,
+## feathered buried skirts, compacted earth + mossy gravel shoulders, plus
+## merged 3D multi-voxel edge pebbles/border stones in 1 single ArrayMesh draw call).
+func _build_wilderness_footpaths(job: Dictionary, group: Dictionary, sample_ground: Callable) -> bool:
+	if is_instance_valid(job.get("node", null)):
+		return true
+	var spec: Dictionary = job.get("spec", {}) as Dictionary
+	var spine: PackedVector2Array = spec.get("spine", PackedVector2Array()) as PackedVector2Array
+	if spine.size() < 4:
+		return true
+
+	var fp_id: String = str(spec.get("id", group.root.name))
+	var biome_id: String = str(spec.get("biome_id", "whispering_forest"))
+	var phase: float = float(spec.get("phase", 0.0))
+	var pal: Dictionary = _footpath_biome_palette(biome_id)
+	var col_tread: Color = pal["tread"] as Color
+	var col_tread_alt: Color = pal["tread_alt"] as Color
+	var col_shoulder: Color = pal["shoulder"] as Color
+	var col_skirt: Color = pal["skirt"] as Color
+	var col_pebble: Color = pal["pebble"] as Color
+	var col_pebble_moss: Color = pal["pebble_moss"] as Color
+
+	var n: int = spine.size()
+	var row_sides: Array[Vector2] = []
+	var row_fwds: Array[Vector2] = []
+	var row_half_w: PackedFloat32Array = PackedFloat32Array()
+	var row_supports: Array = []
+	var row_s: PackedFloat32Array = PackedFloat32Array()
+	var accum_s: float = 0.0
+
+	for i: int in range(n):
+		var pt: Vector2 = spine[i]
+		if i > 0:
+			accum_s += spine[i - 1].distance_to(pt)
+		row_s.append(accum_s)
+		var fwd: Vector2
+		if i == 0:
+			fwd = spine[0].direction_to(spine[1])
+		elif i == n - 1:
+			fwd = spine[n - 2].direction_to(spine[n - 1])
+		else:
+			fwd = (spine[i - 1].direction_to(pt) + pt.direction_to(spine[i + 1])).normalized()
+		if fwd.length_squared() < 1e-4:
+			fwd = Vector2.RIGHT
+		var right := Vector2(-fwd.y, fwd.x)
+		# Organic undulating trail width: 1.80m..2.65m (half_w: 0.90m..1.32m)
+		var hw: float = clampf(1.08 + 0.16 * sin(accum_s * 0.095 + phase) + 0.07 * cos(accum_s * 0.23 + phase * 1.7), 0.90, 1.32)
+		row_fwds.append(fwd)
+		row_sides.append(right * hw)
+		row_half_w.append(hw)
+
+		var support := PackedFloat32Array()
+		for ratio: float in [-1.0, 0.0, 1.0]:
+			var probe: Vector2 = pt + right * (hw * ratio)
+			var g: Dictionary = sample_ground.call(probe.x, probe.y)
+			if bool(g.get("pending", false)):
+				return false
+			if not _outside.call(probe) or not Plan.dry_site(g, 31.0, 0.08):
+				support.clear()
+				break
+			support.append(float(g.height_m))
+		row_supports.append(support)
+
+	_ensure_bridge_materials()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# 6-column cross-section: outer feathered mossy embankment skirts drop -0.42m
+	# solidly into stepped voxel terrain (zero floating edges!), while gravel
+	# shoulders (+0.24m) and crowned beaten earth tread (+0.34m) clear terrain steps cleanly.
+	var cuts: Array[float] = [-1.24, -0.82, -0.34, 0.34, 0.82, 1.24]
+	var y_offs: Array[float] = [-0.42, 0.24, 0.34, 0.34, 0.24, -0.42]
+	var ribbon_tris: int = 0
+	var prev_row_valid: bool = false
+	var prev_support := PackedFloat32Array()
+	var prev_verts: Array[Vector3] = []
+	var prev_cols: Array[Color] = []
+	var prev_norms: Array[Vector3] = []
+	var pebble_count: int = 0
+
+	for i: int in range(n):
+		var support: PackedFloat32Array = row_supports[i] as PackedFloat32Array
+		if support.size() != 3:
+			prev_row_valid = false
+			continue
+		var pt: Vector2 = spine[i]
+		var side: Vector2 = row_sides[i]
+		var fwd: Vector2 = row_fwds[i]
+		var hw: float = row_half_w[i]
+		var s_m: float = row_s[i]
+
+		var join: bool = prev_row_valid
+		if join:
+			for c: int in range(3):
+				if absf(support[c] - prev_support[c]) > 0.65:
+					join = false
+					break
+
+		var cross_grade: float = (support[2] - support[0]) / maxf(2.0 * hw, 0.5)
+		var fwd_grade: float = (support[1] - prev_support[1]) / maxf(s_m - row_s[maxi(0, i - 1)], 0.5) if join else 0.0
+		var horiz: Vector2 = side.normalized() * cross_grade + fwd * fwd_grade
+		var nrm := Vector3(-horiz.x, 1.0, -horiz.y).normalized()
+
+		var mottle: float = 0.5 + 0.5 * sin(pt.x * 0.17 + pt.y * 0.13 + phase)
+		var tread_c: Color = col_tread.lerp(col_tread_alt, mottle * 0.65)
+		var cur_verts: Array[Vector3] = []
+		var cur_cols: Array[Color] = []
+		var cur_norms: Array[Vector3] = []
+
+		for col_i: int in range(cuts.size()):
+			var r: float = cuts[col_i]
+			var xz: Vector2 = pt + side * r
+			var clamped_r: float = clampf(absf(r), 0.0, 1.0)
+			var base_y: float = lerpf(support[1], support[0] if r < 0.0 else support[2], clamped_r)
+			if absf(r) > 1.0:
+				base_y -= (absf(r) - 1.0) * 0.12
+			var vtx := Vector3(xz.x, base_y + y_offs[col_i], xz.y)
+			var vc: Color
+			if col_i == 0 or col_i == 5:
+				vc = col_skirt.darkened(0.04 * mottle)
+			elif col_i == 1 or col_i == 4:
+				vc = col_shoulder.lerp(col_skirt, 0.25 * mottle)
+			else:
+				vc = tread_c
+			cur_verts.append(vtx)
+			cur_cols.append(vc)
+			cur_norms.append(nrm)
+
+		if join:
+			for col_i: int in range(cuts.size() - 1):
+				var a: Vector3 = prev_verts[col_i]
+				var b: Vector3 = prev_verts[col_i + 1]
+				var c: Vector3 = cur_verts[col_i + 1]
+				var d: Vector3 = cur_verts[col_i]
+				var ca: Color = prev_cols[col_i]
+				var cb: Color = prev_cols[col_i + 1]
+				var cc: Color = cur_cols[col_i + 1]
+				var cd: Color = cur_cols[col_i]
+				var na: Vector3 = prev_norms[col_i]
+				var nb: Vector3 = prev_norms[col_i + 1]
+				var nc: Vector3 = cur_norms[col_i + 1]
+				var nd: Vector3 = cur_norms[col_i]
+				st.set_color(ca)
+				st.set_normal(na)
+				st.set_uv(Vector2(float(col_i) / 5.0, 0.0))
+				st.add_vertex(a)
+				st.set_color(cd)
+				st.set_normal(nd)
+				st.set_uv(Vector2(float(col_i) / 5.0, 1.0))
+				st.add_vertex(d)
+				st.set_color(cc)
+				st.set_normal(nc)
+				st.set_uv(Vector2(float(col_i + 1) / 5.0, 1.0))
+				st.add_vertex(c)
+				st.set_color(ca)
+				st.set_normal(na)
+				st.set_uv(Vector2(float(col_i) / 5.0, 0.0))
+				st.add_vertex(a)
+				st.set_color(cc)
+				st.set_normal(nc)
+				st.set_uv(Vector2(float(col_i + 1) / 5.0, 1.0))
+				st.add_vertex(c)
+				st.set_color(cb)
+				st.set_normal(nb)
+				st.set_uv(Vector2(float(col_i + 1) / 5.0, 0.0))
+				st.add_vertex(b)
+				ribbon_tris += 2
+
+			# Scatter 3D multi-voxel edge pebbles, mossy border stones & stepping stones
+			# merged into the SAME ArrayMesh (1 draw call total!).
+			var ph: int = _hash_i32(int(floorf(pt.x * 2.0)), int(floorf(pt.y * 2.0)), _seed_value ^ (i * 97 + 13))
+			if (ph % 3) != 0:
+				var p_sgn: float = 1.0 if ((ph & 1) == 0) else -1.0
+				var lat_r: float = 0.78 + float((ph >> 2) % 34) * 0.01
+				var pxz: Vector2 = pt + side * (p_sgn * lat_r)
+				var py: float = lerpf(support[1], support[0] if p_sgn < 0.0 else support[2], clampf(lat_r, 0.0, 1.0)) + 0.24
+				var ang_off: float = float((ph >> 8) % 100) * 0.0628
+				var pfwd2: Vector2 = fwd.rotated(ang_off)
+				var prgt2 := Vector2(-pfwd2.y, pfwd2.x)
+				var rx: float = 0.14 + float((ph >> 15) % 14) * 0.014
+				var rz: float = 0.11 + float((ph >> 19) % 12) * 0.012
+				var ry: float = 0.085 + float((ph >> 23) % 9) * 0.012
+				var p_col: Color = col_pebble if ((ph >> 4) & 1) == 0 else col_pebble_moss
+				_append_footpath_pebble(
+					st,
+					Vector3(pxz.x, py, pxz.y),
+					Vector3(prgt2.x, 0.0, prgt2.y),
+					Vector3(pfwd2.x, 0.0, pfwd2.y),
+					rx, ry, rz,
+					p_col.lightened(0.06),
+					p_col.darkened(0.14)
+				)
+				pebble_count += 1
+			if (ph % 6) == 0:
+				# Occasional embedded flat stepping stone along trail tread
+				var off_c: float = (float((ph >> 6) % 40) * 0.01 - 0.20) * hw
+				var sxz: Vector2 = pt + side.normalized() * off_c
+				var sy: float = support[1] + 0.33
+				var sfwd2: Vector2 = fwd.rotated(float((ph >> 12) % 30) * 0.04 - 0.6)
+				var srgt2 := Vector2(-sfwd2.y, sfwd2.x)
+				_append_footpath_pebble(
+					st,
+					Vector3(sxz.x, sy, sxz.y),
+					Vector3(srgt2.x, 0.0, srgt2.y),
+					Vector3(sfwd2.x, 0.0, sfwd2.y),
+					0.28, 0.06, 0.22,
+					col_pebble.lightened(0.03),
+					col_pebble.darkened(0.16)
+				)
+				pebble_count += 1
+
+		prev_row_valid = true
+		prev_support = support
+		prev_verts = cur_verts
+		prev_cols = cur_cols
+		prev_norms = cur_norms
+
+	if ribbon_tris == 0:
+		group["footpaths"] = 0
+		return true
+
+	st.set_material(_footpath_material)
+	var mesh: ArrayMesh = st.commit()
+	if mesh == null or mesh.get_surface_count() == 0:
+		group["footpaths"] = 0
+		return true
+
+	var trail_mi := MeshInstance3D.new()
+	trail_mi.name = "BeatenFootpathMesh"
+	trail_mi.mesh = mesh
+	trail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail_mi.layers |= GroundContacts.RECEIVER_LAYER
+	trail_mi.set_meta("mesh_source", "wilderness_beaten_footpath")
+	trail_mi.set_meta("regional_role", "wilderness_footpath")
+	trail_mi.set_meta("footpath_id", fp_id)
+	trail_mi.set_meta("footpath_length_m", float(spec.get("length_m", 0.0)))
+	trail_mi.set_meta("footpath_pebble_count", pebble_count)
+	trail_mi.set_meta("footpath_triangles", ribbon_tris)
+	group.root.add_child(trail_mi)
+	job.node = trail_mi
+	group["footpaths"] = 1
+	_visibility(trail_mi)
+	return true
+
+
 func status() -> Dictionary:
 	var sites: Array[String] = []
 	var procedural_sites: Array[String] = []
@@ -4705,7 +6307,13 @@ func status() -> Dictionary:
 	var town_gates := 0
 	var town_market_squares := 0
 	var town_perimeter_fences := 0
+	var town_door_footpaths := 0
+	var town_cottage_yards := 0
+	var town_agricultural_beds := 0
+	var town_backdrop_trees := 0
+	var town_backdrop_shrubs := 0
 	var town_plinths := 0
+	var footpaths := 0
 	var rejected := 0
 	var rejected_lots := []
 	var crossings_without_bearing := 0
@@ -4735,6 +6343,12 @@ func status() -> Dictionary:
 		town_gates += int(group.get("town_gates", 0))
 		town_market_squares += int(group.get("town_market_squares", 0))
 		town_perimeter_fences += int(group.get("town_perimeter_fences", 0))
+		town_door_footpaths += int(group.get("town_door_footpaths", 0))
+		town_cottage_yards += int(group.get("town_cottage_yards", 0))
+		town_agricultural_beds += int(group.get("town_agricultural_beds", 0))
+		town_backdrop_trees += int(group.get("town_backdrop_trees", 0))
+		town_backdrop_shrubs += int(group.get("town_backdrop_shrubs", 0))
+		footpaths += int(group.get("footpaths", 0))
 		if group.kind == "town":
 			town_plinths += int(group.get("adaptive_plinths", 0))
 		assets += group.assets
@@ -4759,6 +6373,10 @@ func status() -> Dictionary:
 		"seam_decal_buildings": seam_decal_buildings,
 		"town_gates": town_gates, "town_market_squares": town_market_squares,
 		"town_perimeter_fences": town_perimeter_fences, "town_plinths": town_plinths,
+		"town_door_footpaths": town_door_footpaths, "town_cottage_yards": town_cottage_yards,
+		"town_agricultural_beds": town_agricultural_beds,
+		"town_backdrop_trees": town_backdrop_trees, "town_backdrop_shrubs": town_backdrop_shrubs,
+		"footpath_count": footpaths,
 		"postroad_relief_owned": is_postroad_relief_owned(),
 		"wild_scenes": scenes, "groups": _groups.size(),
 		"pending": _queue.size() + _wild_cells.size() + _vignette_cells.size(), "rejected": rejected, "rejected_lots": rejected_lots,

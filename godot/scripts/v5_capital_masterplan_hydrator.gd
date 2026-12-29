@@ -38,6 +38,7 @@ const ModularSpanAssembler = preload("res://scripts/seed_modular_span_assembler.
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
 const MOD3B_CAPITAL_SPANS_PATH: String = "res://data/v5_masterplans/mod3b_capital_spans.v1.json"
+const MOD3B_URBAN_ZONES_PATH: String = "res://data/v5_masterplans/mod3b_urban_zones.v1.json"
 
 const CUSTOM_FORMAT_V2: int = (
 	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
@@ -128,7 +129,10 @@ var _emissive_bindings: Array[Dictionary] = []
 var _mesh_local_bounds_cache: Dictionary = {}
 var _terrace_elevation_rects: Array[Dictionary] = []
 var _water_bed_rects: Array[Dictionary] = []
+var _causeway_support_rects: Array[Dictionary] = []
 var _mod3b_spans_pack_cache: Dictionary = {}
+var _mod3b_urban_zones_pack_cache: Dictionary = {}
+var _district_craft_materials: Dictionary = {}
 var _mounted_roots: Array[Node3D] = []
 var _last_report: Dictionary = {}
 var _active_lighting_baseline: String = "noon_clear"
@@ -323,6 +327,14 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	_pending_wall_lanterns.clear()
 	_terrace_elevation_rects.clear()
 	_water_bed_rects.clear()
+	_causeway_support_rects.clear()
+
+	# 0. Non-mutating waterfront road alignment & district paving sanitization pass
+	#    (prevents road curbs/bollards from clipping seawall parapets or overhanging water,
+	#    and enforces distinct district-authentic paving identities across all 5 capitals).
+	var sanitize_res: Dictionary = _sanitize_waterfront_road_alignments(masterplan)
+	var active_mp: Dictionary = sanitize_res.get("masterplan", masterplan) as Dictionary
+	var waterfront_alignment_meta: Dictionary = sanitize_res.get("meta", {}) as Dictionary
 
 	# 1. Daylight / Night V5-14 Lighting & Atmosphere Rig (configurable across all 6 weather presets)
 	var atmosphere_summary: Dictionary = {
@@ -330,7 +342,7 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"sky_cloud_export_state": {},
 	}
 	if with_lighting:
-		var lighting_root := _build_lighting_rig(masterplan, weather_condition, quality_tier, lighting_frame, options)
+		var lighting_root := _build_lighting_rig(active_mp, weather_condition, quality_tier, lighting_frame, options)
 		root_node.add_child(lighting_root)
 		atmosphere_summary["atmosphere_v2_attached"] = bool(lighting_root.get_meta("atmosphere_v2_attached", false))
 		atmosphere_summary["sky_cloud_export_state"] = lighting_root.get_meta("sky_cloud_export_state", {}) as Dictionary
@@ -343,46 +355,51 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"physics_activated": false,
 	}
 	if bool(options.get("with_horizon", true)):
-		horizon_summary = _mount_masterplan_horizon(masterplan, root_node, options)
+		horizon_summary = _mount_masterplan_horizon(active_mp, root_node, options)
 
 	# 2. Harbor Sea / Coastal Water Plane (built deterministically for coastal capitals)
 	var water_count: int = 0
-	var water_root := _build_coastal_water(masterplan)
+	var water_root := _build_coastal_water(active_mp)
 	if water_root != null:
 		root_node.add_child(water_root)
 		water_count = water_root.get_child_count()
 
 	# Build spatial clearance & road/plaza depression index once for all terraces, roads, and plazas
-	var clearance_idx: Dictionary = StreetReliefBuilder.build_clearance_index(masterplan)
-	var terrace_depressions: Array[Dictionary] = StreetReliefBuilder.collect_terrace_depressions(masterplan, clearance_idx)
+	var clearance_idx: Dictionary = StreetReliefBuilder.build_clearance_index(active_mp)
+	var terrace_depressions: Array[Dictionary] = StreetReliefBuilder.collect_terrace_depressions(active_mp, clearance_idx)
 
-	# 3. Stepped District Ground Terraces & Hillside Backdrop (V5-02 24-layer PBR)
+	# 3. Stepped District Ground Terraces, Causeway Viaducts & Hillside Backdrop (V5-02 24-layer PBR)
 	var terraces_root := Node3D.new()
 	terraces_root.name = "Terraces"
 	root_node.add_child(terraces_root)
-	var terrace_count: int = _build_district_terraces(masterplan, terraces_root, terrace_depressions, clearance_idx)
+	var terrace_count: int = _build_district_terraces(active_mp, terraces_root, terrace_depressions, clearance_idx)
+	var waterfront_alignment_report: Dictionary = _verify_waterfront_road_alignments(active_mp, waterfront_alignment_meta)
 
 	# 4. V5-02 Multi-Band Profiled Roads + Wave 6 True 3D Street Micro-Relief
 	var roads_root := Node3D.new()
 	roads_root.name = "Roads"
 	root_node.add_child(roads_root)
-	var road_stats: Dictionary = _build_roads(masterplan, roads_root, clearance_idx)
+	var road_stats: Dictionary = _build_roads(active_mp, roads_root, clearance_idx)
 
 	# 4b. Exposed Harbour Waterfront Quays (Coping, Timber Fender Pilings, Rub-Rails, Mooring Bollards, Boat Landings)
-	var quay_stats: Dictionary = _build_waterfront_quays(masterplan, root_node, clearance_idx)
+	var quay_stats: Dictionary = _build_waterfront_quays(active_mp, root_node, clearance_idx)
 
 	# 5. Concentric Non-Swirled Planar-UV Plaza Paving Rings + True 3D Stepped Plaza Relief
 	var plazas_root := Node3D.new()
 	plazas_root.name = "Plazas"
 	root_node.add_child(plazas_root)
-	var plaza_stats: Dictionary = _build_plazas(masterplan, plazas_root, clearance_idx)
+	var plaza_stats: Dictionary = _build_plazas(active_mp, plazas_root, clearance_idx)
 
 	# 6. Articulated V5-13 + V5-02 Retaining Walls
 	var retaining_root := Node3D.new()
 	retaining_root.name = "RetainingWalls"
 	root_node.add_child(retaining_root)
-	var retaining_stats: Dictionary = _build_retaining_walls(masterplan, retaining_root, clearance_idx)
+	var retaining_stats: Dictionary = _build_retaining_walls(active_mp, retaining_root, clearance_idx)
 	_mount_batched_wall_lantern_cores(retaining_root, city_id)
+
+	# 6b. District-Authentic Sculpted Multi-Voxel Deck Craft (timber pier boardwalks, forged-iron
+	#     cargo/ore rails, foundry grates, travertine mosaics, moss-jointed garden walkways)
+	var district_deck_craft_summary: Dictionary = _build_district_surface_craft(active_mp, root_node)
 
 	# 7. Hydrate ALL Authored Buildings from REAL Baked `.glb` Files (Zero Fallback!)
 	var buildings_root := Node3D.new()
@@ -465,13 +482,28 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"errors": [],
 	}
 	if bool(options.get("with_modular_spans", true)):
-		modular_spans_summary = _build_modular_capital_spans(masterplan, root_node, _asset_hydrator)
+		modular_spans_summary = _build_modular_capital_spans(active_mp, root_node, _asset_hydrator)
 		for ms_err: Variant in (modular_spans_summary.get("errors", []) as Array):
 			errors.append(str(ms_err))
 
+	# 8c2. Purposeful Urban Zone Clusters (dedicated sibling container preserving Buildings/Props counts!)
+	var urban_zones_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"paving_theme": "",
+		"zone_count": 0,
+		"expected_items": 0,
+		"hydrated_items": 0,
+		"unique_assets": 0,
+		"missing_glbs": [],
+		"max_grounding_error_m": 0.0,
+	}
+	if bool(options.get("with_urban_zones", true)):
+		urban_zones_summary = _build_urban_zone_clusters(active_mp, root_node, with_collision, errors)
+
 	# 8d. Wave 2 (W2-06) + WP-MOD-3B: Instanced MultiMeshInstance3D Overhead Lantern Festoon Cables
 	#     with strict live-building OBB wall anchoring and grounded wrought-iron anchor lamp posts.
-	var festoon_res: Dictionary = _build_overhead_festoons(masterplan, root_node, buildings_root)
+	var festoon_res: Dictionary = _build_overhead_festoons(active_mp, root_node, buildings_root)
 	var festoon_stats: Dictionary = festoon_res.get("stats", {}) as Dictionary
 	var festoon_lantern_mat: Material = festoon_res.get("lantern_material", null) as Material
 	if festoon_lantern_mat != null:
@@ -538,6 +570,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		missing_glbs.append(str(m))
 	for m: Variant in (flagship_halls_summary.get("missing_glbs", []) as Array):
 		missing_glbs.append(str(m))
+	for m: Variant in (urban_zones_summary.get("missing_glbs", []) as Array):
+		missing_glbs.append(str(m))
 
 	var all_ok: bool = (
 		errors.is_empty()
@@ -572,6 +606,9 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"interior_array_layers": int(loader_res.get("interior_layers", 0)),
 		"grand_flagship_halls": flagship_halls_summary,
 		"modular_infra_spans": modular_spans_summary,
+		"waterfront_alignment": waterfront_alignment_report,
+		"district_deck_craft": district_deck_craft_summary,
+		"urban_zone_clusters": urban_zones_summary,
 		"terrace_slabs": terrace_count,
 		"water_planes": water_count,
 		"road_meshes": int(road_stats.get("road_meshes", 0)),
@@ -589,8 +626,11 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"horizon": horizon_summary,
 		"cameras": cam_list.size(),
 		"max_grounding_error_m": maxf(
-			float(bld_stats.get("max_grounding_error_m", 0.0)),
-			float(prop_stats.get("max_grounding_error_m", 0.0))
+			maxf(
+				float(bld_stats.get("max_grounding_error_m", 0.0)),
+				float(prop_stats.get("max_grounding_error_m", 0.0))
+			),
+			float(urban_zones_summary.get("max_grounding_error_m", 0.0))
 		),
 		"elapsed_ms": snappedf(elapsed_ms, 0.1),
 		"errors": errors,
@@ -600,6 +640,9 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("street_relief_metrics", street_relief_metrics)
 	root_node.set_meta("prop_instancing_report", prop_instancing_report)
 	root_node.set_meta("modular_infra_spans", modular_spans_summary)
+	root_node.set_meta("waterfront_alignment", waterfront_alignment_report)
+	root_node.set_meta("district_deck_craft", district_deck_craft_summary)
+	root_node.set_meta("urban_zone_clusters", urban_zones_summary)
 	_mounted_roots.append(root_node)
 	_last_report = report
 	return report
@@ -628,6 +671,22 @@ static func teardown_scene(scene_root: Node3D) -> void:
 					f_mmi.multimesh.instance_count = 0
 					f_mmi.multimesh = null
 				f_mmi.material_override = null
+	var dc_root: Node = scene_root.get_node_or_null("DistrictDeckCraft")
+	if dc_root != null and is_instance_valid(dc_root):
+		for d_ch: Node in dc_root.get_children():
+			if d_ch is MeshInstance3D:
+				(d_ch as MeshInstance3D).mesh = null
+				(d_ch as MeshInstance3D).material_override = null
+	var uz_root: Node = scene_root.get_node_or_null("UrbanZoneClusters")
+	if uz_root != null and is_instance_valid(uz_root):
+		for u_ch: Node in uz_root.get_children():
+			if u_ch is MultiMeshInstance3D:
+				var u_mmi: MultiMeshInstance3D = u_ch as MultiMeshInstance3D
+				if u_mmi.multimesh != null:
+					u_mmi.multimesh.mesh = null
+					u_mmi.multimesh.instance_count = 0
+					u_mmi.multimesh = null
+				u_mmi.material_override = null
 	GrandFlagshipHalls.teardown_flagship_halls(scene_root)
 	var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
 	if h_node != null and is_instance_valid(h_node):
@@ -663,7 +722,10 @@ func cleanup() -> void:
 	_mesh_local_bounds_cache.clear()
 	_terrace_elevation_rects.clear()
 	_water_bed_rects.clear()
+	_causeway_support_rects.clear()
 	_mod3b_spans_pack_cache.clear()
+	_mod3b_urban_zones_pack_cache.clear()
+	_district_craft_materials.clear()
 	if _asset_hydrator != null:
 		_asset_hydrator.call("clear_cache")
 		_asset_hydrator = null
@@ -1151,6 +1213,36 @@ func _extract_live_building_obbs(
 			var n3: Node3D = ch as Node3D
 			var local_aabb: AABB = _compute_subtree_local_aabb(n3)
 			if local_aabb.size.x < 2.0 or local_aabb.size.z < 2.0:
+				continue
+			var lc: Vector3 = local_aabb.get_center()
+			var wc: Vector3 = n3.transform * lc
+			var ax := Vector2(n3.transform.basis.x.x, n3.transform.basis.x.z)
+			var az := Vector2(n3.transform.basis.z.x, n3.transform.basis.z.z)
+			if ax.length_squared() < 1e-6 or az.length_squared() < 1e-6:
+				continue
+			obbs.append({
+				"id": str(n3.name),
+				"cx": wc.x,
+				"cz": wc.z,
+				"min_y": n3.transform.origin.y + local_aabb.position.y,
+				"max_y": n3.transform.origin.y + local_aabb.end.y,
+				"hx": local_aabb.size.x * 0.5,
+				"hz": local_aabb.size.z * 0.5,
+				"ax": ax.normalized(),
+				"az": az.normalized(),
+			})
+			seen_ids[str(n3.name)] = true
+
+	# 2b. Extract live UrbanZoneClusters building/pavilion OBBs so festoon posts never collide
+	var uz_root: Node = root_node.get_node_or_null("UrbanZoneClusters") if root_node != null else null
+	if uz_root != null and is_instance_valid(uz_root):
+		for ch: Node in uz_root.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3: Node3D = ch as Node3D
+			var aid_u: String = str(n3.get_meta("entry_id", ""))
+			var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid_u, n3) if not aid_u.is_empty() else _compute_subtree_local_aabb(n3)
+			if local_aabb.size.x < 2.8 or local_aabb.size.z < 2.8 or local_aabb.size.y < 2.2:
 				continue
 			var lc: Vector3 = local_aabb.get_center()
 			var wc: Vector3 = n3.transform * lc
@@ -2573,14 +2665,16 @@ func _build_district_terraces(
 		# central sea gate channel and inner harbor basin stay open to real water!
 		if city_id == "pilot_port_hydro_megacity" and did == "harbor_sea_gate":
 			# Sea Gate west & east seawall moles (leave central x in [-11.5, 11.5] water channel open!)
+			# Extended north to z0=-29.5 so mole causeways sit >=2.5m inside the seawall coping.
+			var hs_style: Dictionary = _get_terrace_deck_style(city_id, did, 13)
 			var harbor_slabs: Array[Dictionary] = [
-				{"tag": "mole_west", "x0": -142.0, "x1": -11.5, "z0": -28.0, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
-				{"tag": "mole_east", "x0": 11.5, "x1": 152.0, "z0": -28.0, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
-				{"tag": "west_wharf_quay", "x0": -318.0, "x1": -142.0, "z0": -264.0, "z1": -60.0, "y": 2.0, "drop": 6.0, "top": 16, "side": 12},
-				{"tag": "ship_lock_pier", "x0": -540.0, "x1": -484.0, "z0": -152.0, "z1": -104.0, "y": 0.0, "drop": 4.0, "top": 16, "side": 16},
-				{"tag": "east_bastion_headland", "x0": 324.0, "x1": 400.0, "z0": -76.0, "z1": 4.0, "y": 4.0, "drop": 8.0, "top": 16, "side": 3},
+				{"tag": "mole_west", "x0": -142.0, "x1": -11.5, "z0": -29.5, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
+				{"tag": "mole_east", "x0": 11.5, "x1": 152.0, "z0": -29.5, "z1": 12.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
+				{"tag": "west_wharf_quay", "x0": -318.0, "x1": -142.0, "z0": -264.0, "z1": -60.0, "y": 2.0, "drop": 6.0, "top": int(hs_style["top_layer"]), "side": 12},
+				{"tag": "ship_lock_pier", "x0": -540.0, "x1": -484.0, "z0": -152.0, "z1": -104.0, "y": 0.0, "drop": 4.0, "top": int(hs_style["top_layer"]), "side": 12},
+				{"tag": "east_bastion_headland", "x0": 324.0, "x1": 400.0, "z0": -76.0, "z1": 4.0, "y": 4.0, "drop": 8.0, "top": int(hs_style["top_layer"]), "side": 3},
 				# Solid bridgehead embankment at north side of harbor supporting bridge & road ascent
-				{"tag": "harbor_north_embankment", "x0": -240.0, "x1": 245.0, "z0": -342.0, "z1": -262.0, "y": 12.0, "vis_base": 2.0, "drop": 14.0, "top": 16, "side": 12, "buttress": true},
+				{"tag": "harbor_north_embankment", "x0": -240.0, "x1": 245.0, "z0": -342.0, "z1": -262.0, "y": 12.0, "vis_base": 2.0, "drop": 14.0, "top": 13, "side": 12, "buttress": true},
 			]
 			for hs: Dictionary in harbor_slabs:
 				var hs_butt: bool = bool(hs.get("buttress", false))
@@ -2590,7 +2684,7 @@ func _build_district_terraces(
 					float(hs.y) - 0.025, float(hs.drop),
 					int(hs.top), int(hs.side), fac_layer, did,
 					hs_butt, gh_profile if hs_butt else {}, roads, terrace_depressions, clearance_idx,
-					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings
+					float(hs.get("vis_base", float(hs.y) - float(hs.drop))), buildings, [], hs_style
 				)
 				parent.add_child(mi_hs)
 				_terrace_elevation_rects.append({
@@ -2603,13 +2697,15 @@ func _build_district_terraces(
 			continue
 
 		if city_id == "pilot_port_hydro_megacity" and did == "customs_quay":
-			# East Customs Quay waterfront deck: exact western coping edge at x=146 (bollards at x=148!)
+			# East Customs Quay waterfront deck: weathered salt-slate flagstone apron (NO oval puddles!)
+			var cq_style: Dictionary = _get_terrace_deck_style(city_id, did, 13)
 			var mi_cq := _create_terrace_slab_mesh(
 				"Terrace_customs_quay_deck",
 				146.0, 260.0, -264.0, -64.0,
 				2.0 - 0.025, 6.0,
-				16, 12, fac_layer, did,
-				false, {}, [], terrace_depressions, clearance_idx
+				int(cq_style["top_layer"]), 12, fac_layer, did,
+				false, {}, [], terrace_depressions, clearance_idx,
+				NAN, [], [], cq_style
 			)
 			parent.add_child(mi_cq)
 			_terrace_elevation_rects.append({
@@ -2711,13 +2807,15 @@ func _build_district_terraces(
 			_terrace_elevation_rects.append(rect_rec)
 
 	for gs: Dictionary in generic_slabs:
+		var gs_did: String = str(gs["did"])
+		var gs_style: Dictionary = _get_terrace_deck_style(city_id, gs_did, int(gs["surf_layer"]))
 		var mi := _create_terrace_slab_mesh(
 			str(gs["name"]),
 			float(gs["x0"]), float(gs["x1"]), float(gs["z0"]), float(gs["z1"]),
 			float(gs["y_top"]), float(gs["drop_m"]),
-			int(gs["surf_layer"]), int(gs["side_layer"]), int(gs["eff_fac_layer"]), str(gs["did"]),
+			int(gs_style["top_layer"]), int(gs["side_layer"]), int(gs["eff_fac_layer"]), gs_did,
 			bool(gs["articulate"]), gs["profile"] as Dictionary, roads, terrace_depressions, clearance_idx,
-			float(gs["vis_base_y"]), buildings, all_terrace_rects
+			float(gs["vis_base_y"]), buildings, all_terrace_rects, gs_style
 		)
 		parent.add_child(mi)
 		count += 1
@@ -2783,6 +2881,10 @@ func _build_district_terraces(
 			parent.add_child(mi_frame)
 			count += 1
 
+	# Solid dressed-stone vaulted harbor causeway viaducts & river/canal bridge abutments
+	# so ZERO road segments overhang open harbor or river/canal water across all 5 capitals.
+	count += _build_waterfront_causeway_viaducts(masterplan, parent)
+
 	# Suppress unused local warning if roads not needed further
 	if roads.is_empty():
 		return count
@@ -2808,7 +2910,8 @@ func _create_terrace_slab_mesh(
 	clearance_idx: Dictionary = {},
 	vis_base_y: float = NAN,
 	buildings: Array = [],
-	all_terrace_rects: Array[Dictionary] = []
+	all_terrace_rects: Array[Dictionary] = [],
+	deck_style: Dictionary = {}
 ) -> MeshInstance3D:
 	var y_bot: float = y_top - maxf(drop_m, 2.0)
 	var b := V2MeshBuilder.new()
@@ -2818,11 +2921,15 @@ func _create_terrace_slab_mesh(
 
 	# Subdivided top deck with adaptive precision carving strictly under road carriageway/gutters
 	# and recessed plaza ring gutters so real 3D gutters & grates are 100% uncovered!
-	var step_m: float = 24.0
-	var nx: int = clampi(int(ceil((x1 - x0) / step_m)), 1, 24)
-	var nz: int = clampi(int(ceil((z1 - z0) / step_m)), 1, 24)
-	var top_tint := Color(0.95, 0.94, 0.91, 0.14)
-	var uv2_top := Vector2(float(top_layer), float(side_layer))
+	var step_m: float = 16.0 if not deck_style.is_empty() else 24.0
+	var nx: int = clampi(int(ceil((x1 - x0) / step_m)), 1, 28)
+	var nz: int = clampi(int(ceil((z1 - z0) / step_m)), 1, 28)
+	var top_tint: Color = deck_style.get("tint", Color(0.95, 0.94, 0.91, 0.14)) as Color
+	var top_sec_layer: int = int(deck_style.get("sec_layer", side_layer))
+	var uv_scale: float = float(deck_style.get("uv_scale", 1.0))
+	var mottle_amp: float = float(deck_style.get("mottle", 0.0))
+	var top_zone: float = float(ZONE_SIDEWALK) if not deck_style.is_empty() else float(ZONE_NATURAL)
+	var uv2_top := Vector2(float(top_layer), float(top_sec_layer))
 	var active_deps: Array[Dictionary] = StreetReliefBuilder.filter_terrace_depressions(x0, x1, z0, z1, y_top, terrace_depressions)
 	if active_deps.is_empty():
 		for iz: int in range(nz):
@@ -2831,6 +2938,16 @@ func _create_terrace_slab_mesh(
 			for ix: int in range(nx):
 				var xa: float = lerpf(x0, x1, float(ix) / float(nx))
 				var xb: float = lerpf(x0, x1, float(ix + 1) / float(nx))
+				var cell_tint: Color = top_tint
+				if mottle_amp > 0.001:
+					var m_wave: float = sin((xa + xb) * 0.093 + (za + zb) * 0.071) * 0.6 + cos((xa + xb) * 0.047 - (za + zb) * 0.089) * 0.4
+					var mul: float = 1.0 + m_wave * mottle_amp
+					cell_tint = Color(
+						clampf(top_tint.r * mul, 0.18, 1.35),
+						clampf(top_tint.g * mul, 0.18, 1.35),
+						clampf(top_tint.b * mul, 0.18, 1.35),
+						clampf(top_tint.a + maxf(0.0, -m_wave) * 0.08, 0.04, 0.55)
+					)
 				_v2_push_quad(
 					b,
 					Vector3(xa, y_top, za),
@@ -2838,12 +2955,12 @@ func _create_terrace_slab_mesh(
 					Vector3(xb, y_top, zb),
 					Vector3(xa, y_top, zb),
 					Vector3.UP,
-					top_tint,
+					cell_tint,
 					uv2_top,
-					Vector4(xa, za, float(ZONE_NATURAL), 1.0),
-					Vector4(xb, za, float(ZONE_NATURAL), 1.0),
-					Vector4(xb, zb, float(ZONE_NATURAL), 1.0),
-					Vector4(xa, zb, float(ZONE_NATURAL), 1.0)
+					Vector4(xa * uv_scale, za * uv_scale, top_zone, 1.0),
+					Vector4(xb * uv_scale, za * uv_scale, top_zone, 1.0),
+					Vector4(xb * uv_scale, zb * uv_scale, top_zone, 1.0),
+					Vector4(xa * uv_scale, zb * uv_scale, top_zone, 1.0)
 				)
 	else:
 		var top_buf := StreetReliefBuilder.V2ReliefBuffer.new()
@@ -2856,6 +2973,24 @@ func _create_terrace_slab_mesh(
 				StreetReliefBuilder.emit_carved_terrace_top_quad(
 					top_buf, xa, xb, za, zb, y_top, top_tint, uv2_top, active_deps, clearance_idx, 0
 				)
+		if not deck_style.is_empty():
+			var vcount: int = top_buf.pos.size()
+			for vi: int in range(vcount):
+				var vp: Vector3 = top_buf.pos[vi]
+				var c2_o: int = vi * 4
+				top_buf.c2[c2_o + 0] = vp.x * uv_scale
+				top_buf.c2[c2_o + 1] = vp.z * uv_scale
+				top_buf.c2[c2_o + 2] = top_zone
+				if mottle_amp > 0.001:
+					var mw: float = sin(vp.x * 0.18 + vp.z * 0.14) * 0.6 + cos(vp.x * 0.09 - vp.z * 0.17) * 0.4
+					var mul_v: float = 1.0 + mw * mottle_amp
+					var oc: Color = top_buf.col[vi]
+					top_buf.col[vi] = Color(
+						clampf(oc.r * mul_v, 0.18, 1.35),
+						clampf(oc.g * mul_v, 0.18, 1.35),
+						clampf(oc.b * mul_v, 0.18, 1.35),
+						clampf(oc.a + maxf(0.0, -mw) * 0.08, 0.04, 0.55)
+					)
 		_append_relief_buffer(b, top_buf)
 
 	# Compute clean portal notches along South face (+Z) where a sloped approach road cuts into this terrace
@@ -3282,6 +3417,7 @@ func _build_roads(masterplan: Dictionary, parent: Node3D, clearance_idx: Diction
 		var r_metrics: Dictionary = built["metrics"] as Dictionary
 		StreetReliefBuilder.merge_metrics(relief_total, r_metrics)
 		road_segments += int(built.get("road_segments", 0))
+		_apply_district_road_tint(road_buf, city_id, rid)
 
 		var mesh: ArrayMesh = StreetReliefBuilder.commit_mesh(road_buf, mat)
 		var mid_pt: Vector3 = pts[pts.size() / 2]
@@ -3325,8 +3461,9 @@ func _build_waterfront_quays(
 		return {"quay_meshes": 0, "quay_relief": StreetReliefBuilder.empty_metrics()}
 
 	# Greyharbor's exposed harbor waterfront terrace edges bordering the sea basin:
-	# Customs Quay west (x=146) & south (z=-64), West Wharf east (x=-142) & south (z=-60),
-	# plus Sea Gate seawall moles (z=-28) facing the inner harbor.
+	# Customs Quay west (x=146) & south (z=-64, cleanly split around the x=180 east causeway viaduct),
+	# West Wharf east (x=-142) & south (z=-60, cleanly split around the x=-156 west causeway viaduct),
+	# plus Sea Gate seawall moles (z=-29.5) facing the inner harbor.
 	var edge_specs: Array[Dictionary] = [
 		{
 			"id": "gh_customs_quay_west",
@@ -3340,8 +3477,19 @@ func _build_waterfront_quays(
 			"grade_id": 1.0,
 		},
 		{
-			"id": "gh_customs_quay_south",
+			"id": "gh_customs_quay_south_west",
 			"a": Vector3(146.0, 2.0, -64.0),
+			"b": Vector3(173.4, 2.0, -64.0),
+			"dir_out": Vector3(0.0, 0.0, 1.0),
+			"with_fenders": true,
+			"with_recesses": false,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
+			"id": "gh_customs_quay_south_east",
+			"a": Vector3(186.6, 2.0, -64.0),
 			"b": Vector3(256.0, 2.0, -64.0),
 			"dir_out": Vector3(0.0, 0.0, 1.0),
 			"with_fenders": true,
@@ -3362,9 +3510,9 @@ func _build_waterfront_quays(
 			"grade_id": 1.0,
 		},
 		{
-			"id": "gh_west_wharf_south",
+			"id": "gh_west_wharf_south_west",
 			"a": Vector3(-316.0, 2.0, -60.0),
-			"b": Vector3(-142.0, 2.0, -60.0),
+			"b": Vector3(-162.6, 2.0, -60.0),
 			"dir_out": Vector3(0.0, 0.0, 1.0),
 			"with_fenders": true,
 			"with_recesses": true,
@@ -3373,9 +3521,20 @@ func _build_waterfront_quays(
 			"grade_id": 1.0,
 		},
 		{
+			"id": "gh_west_wharf_south_east",
+			"a": Vector3(-149.4, 2.0, -60.0),
+			"b": Vector3(-142.0, 2.0, -60.0),
+			"dir_out": Vector3(0.0, 0.0, 1.0),
+			"with_fenders": true,
+			"with_recesses": false,
+			"with_bollards": true,
+			"drop_m": 4.0,
+			"grade_id": 1.0,
+		},
+		{
 			"id": "gh_mole_west_harbor",
-			"a": Vector3(-140.0, 0.0, -28.0),
-			"b": Vector3(-13.5, 0.0, -28.0),
+			"a": Vector3(-134.0, 0.0, -29.5),
+			"b": Vector3(-13.5, 0.0, -29.5),
 			"dir_out": Vector3(0.0, 0.0, -1.0),
 			"with_fenders": true,
 			"with_recesses": true,
@@ -3385,8 +3544,8 @@ func _build_waterfront_quays(
 		},
 		{
 			"id": "gh_mole_east_harbor",
-			"a": Vector3(13.5, 0.0, -28.0),
-			"b": Vector3(150.0, 0.0, -28.0),
+			"a": Vector3(13.5, 0.0, -29.5),
+			"b": Vector3(142.0, 0.0, -29.5),
 			"dir_out": Vector3(0.0, 0.0, -1.0),
 			"with_fenders": true,
 			"with_recesses": true,
@@ -3473,13 +3632,50 @@ func _build_plazas(masterplan: Dictionary, parent: Node3D, clearance_idx: Dictio
 			var y_top: float = center.y + 0.008 + float(maxi(0, 3 - ring_idx)) * 0.0025
 
 			var b := V2MeshBuilder.new()
-			# Subtle contrast tint per concentric ring so each architectural zone reads clearly
+			# Capital- and district-authentic concentric plaza ring palettes (anti-homogenization!)
+			var pl_city_id: String = str(masterplan.get("cityId", ""))
+			var pl_dist: String = str(pl.get("district", ""))
 			var ring_tints: Array[Color] = [
-				Color(1.00, 0.98, 0.93, 0.14), # focal medallion: warm bright ivory ashlar
-				Color(0.94, 0.93, 0.90, 0.12), # inner promenade: crisp light ashlar
-				Color(0.90, 0.89, 0.86, 0.18), # seating ring: medium flagstone mosaic
-				Color(0.87, 0.85, 0.82, 0.16), # outer market apron: warm cobbled tile
+				Color(1.00, 0.98, 0.93, 0.14),
+				Color(0.94, 0.93, 0.90, 0.12),
+				Color(0.90, 0.89, 0.86, 0.18),
+				Color(0.87, 0.85, 0.82, 0.16),
 			]
+			if pl_city_id == "pilot_port_hydro_megacity" and pl_dist in ["customs_quay", "harbor_sea_gate"]:
+				ring_tints = [
+					Color(0.84, 0.88, 0.92, 0.16),
+					Color(0.76, 0.80, 0.84, 0.18),
+					Color(0.68, 0.72, 0.77, 0.22),
+					Color(0.62, 0.66, 0.71, 0.24),
+				]
+			elif pl_city_id == "capital_ironthorn_frostgate":
+				ring_tints = [
+					Color(0.76, 0.82, 0.90, 0.18),
+					Color(0.66, 0.72, 0.80, 0.22),
+					Color(0.58, 0.63, 0.71, 0.26),
+					Color(0.52, 0.57, 0.65, 0.28),
+				]
+			elif pl_city_id == "capital_copperanvil_ironvein":
+				ring_tints = [
+					Color(0.76, 0.66, 0.52, 0.18),
+					Color(0.58, 0.54, 0.53, 0.24),
+					Color(0.50, 0.47, 0.47, 0.28),
+					Color(0.44, 0.41, 0.42, 0.30),
+				]
+			elif pl_city_id == "capital_morningstar_dawncrest":
+				ring_tints = [
+					Color(1.06, 0.96, 0.78, 0.12),
+					Color(1.02, 0.92, 0.76, 0.14),
+					Color(0.96, 0.87, 0.72, 0.16),
+					Color(0.92, 0.83, 0.69, 0.18),
+				]
+			elif pl_city_id == "capital_emeraldbough_whitebirch":
+				ring_tints = [
+					Color(0.97, 0.99, 0.93, 0.14),
+					Color(0.91, 0.96, 0.87, 0.18),
+					Color(0.84, 0.91, 0.80, 0.22),
+					Color(0.78, 0.86, 0.74, 0.26),
+				]
 			var tint: Color = ring_tints[mini(ring_idx, ring_tints.size() - 1)]
 
 			# CRITICAL: Use ZONE_FRONTAGE (7) in CUSTOM2.z with planar Cartesian (dx, dz)
@@ -4908,6 +5104,1073 @@ static func _xform_aabb(xf: Transform3D, box: AABB) -> AABB:
 				var pz: float = lo.z if zi == 0 else hi.z
 				out = out.expand(xf * Vector3(px, py, pz))
 	return out
+
+
+# ============================================================================
+# WP-WORLD-INFRA Visual Polish: Waterfront Alignment, District Surface Craft &
+# Purposeful Urban Zone Clusters (All 5 Capitals, Zero-Homogenization)
+# ============================================================================
+
+func _sanitize_waterfront_road_alignments(masterplan: Dictionary) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var mp_copy: Dictionary = masterplan.duplicate(false)
+	var src_roads: Array = masterplan.get("roads", []) as Array
+	var out_roads: Array = []
+	var sanitized_roads: Array[String] = []
+	var paving_reassigned: int = 0
+
+	for r_raw: Variant in src_roads:
+		if not (r_raw is Dictionary):
+			out_roads.append(r_raw)
+			continue
+		var r: Dictionary = (r_raw as Dictionary).duplicate(false)
+		var rid: String = str(r.get("id", ""))
+		var cs: Dictionary = (r.get("crossSection", {}) as Dictionary).duplicate(false)
+		var changed_cs: bool = false
+
+		# 1. Reroute Greyharbor's waterfront causeway roads strictly inside seawall/mole foundations
+		#    and across 90-degree vaulted harbor viaducts (ZERO seawall clipping or water overhang!).
+		if city_id == "pilot_port_hydro_megacity":
+			if rid == "road_sea_gate_causeway_east":
+				r["centerlineXYZ"] = [
+					[18.0, 0.0, -22.0],
+					[142.0, 0.0, -22.0],
+					[174.0, 0.6, -22.0],
+					[180.0, 0.6, -28.0],
+					[180.0, 2.0, -64.0],
+					[180.0, 2.0, -73.0],
+					[184.5, 2.0, -79.5],
+					[192.0, 2.0, -83.5],
+				]
+				sanitized_roads.append(rid)
+			elif rid == "road_sea_gate_causeway_west":
+				r["centerlineXYZ"] = [
+					[-18.0, 0.0, -22.0],
+					[-134.0, 0.0, -22.0],
+					[-150.0, 0.6, -22.0],
+					[-156.0, 0.6, -28.0],
+					[-156.0, 2.0, -60.0],
+					[-156.0, 2.0, -83.5],
+				]
+				sanitized_roads.append(rid)
+			elif rid == "road_east_customs_quay":
+				var pts_e: Array = (r.get("centerlineXYZ", []) as Array).duplicate(true)
+				if not pts_e.is_empty() and pts_e[0] is Array and (pts_e[0] as Array).size() >= 3:
+					var p0_e: Array = (pts_e[0] as Array).duplicate()
+					p0_e[2] = -83.5
+					pts_e[0] = p0_e
+					r["centerlineXYZ"] = pts_e
+					sanitized_roads.append(rid)
+			elif rid == "road_west_wharf_promenade":
+				var pts_w: Array = (r.get("centerlineXYZ", []) as Array).duplicate(true)
+				if not pts_w.is_empty() and pts_w[0] is Array and (pts_w[0] as Array).size() >= 3:
+					var p0_w: Array = (pts_w[0] as Array).duplicate()
+					p0_w[2] = -83.5
+					pts_w[0] = p0_w
+					r["centerlineXYZ"] = pts_w
+					sanitized_roads.append(rid)
+
+			# Working maritime port paving on Customs Quay & Sea Gate roads (ZERO commercial terracotta,
+			# ZERO repeating oval-puddle layer 16!). Commercial Boulevard remains 100% untouched.
+			if rid in [
+				"road_east_customs_quay",
+				"road_west_wharf_promenade",
+				"road_sea_gate_causeway_east",
+				"road_sea_gate_causeway_west",
+				"road_lower_customs_connector",
+			]:
+				cs["carriagewayLayer"] = 7
+				cs["gutterLayer"] = 11
+				cs["curbLayer"] = 12
+				cs["sidewalkLayer"] = 19
+				cs["frontageApronLayer"] = 12
+				changed_cs = true
+		elif city_id == "capital_ironthorn_frostgate":
+			var is_approach: bool = rid.contains("pass") or rid.contains("climb") or rid.contains("approach")
+			cs["carriagewayLayer"] = 9 if is_approach else 7
+			cs["gutterLayer"] = 11
+			cs["curbLayer"] = 12
+			cs["sidewalkLayer"] = 19
+			cs["frontageApronLayer"] = 12
+			changed_cs = true
+		elif city_id == "capital_copperanvil_ironvein":
+			var is_foundry_haul: bool = rid.contains("forge") or rid.contains("kiln") or rid.contains("rail") or rid.contains("canyon")
+			cs["carriagewayLayer"] = 19 if is_foundry_haul else 7
+			cs["gutterLayer"] = 11
+			cs["curbLayer"] = 12
+			cs["sidewalkLayer"] = 12
+			cs["frontageApronLayer"] = 11
+			changed_cs = true
+		elif city_id == "capital_morningstar_dawncrest":
+			var is_ceremonial: bool = rid.contains("sanctuary") or rid.contains("concord") or rid.contains("grand")
+			cs["carriagewayLayer"] = 6 if is_ceremonial else 17
+			cs["gutterLayer"] = 12
+			cs["curbLayer"] = 6
+			cs["sidewalkLayer"] = 13
+			cs["frontageApronLayer"] = 6
+			changed_cs = true
+		elif city_id == "capital_emeraldbough_whitebirch":
+			var is_garden: bool = rid.contains("garden") or rid.contains("glade") or rid.contains("lyric")
+			cs["carriagewayLayer"] = 22 if is_garden else 8
+			cs["gutterLayer"] = 12
+			cs["curbLayer"] = 13
+			cs["sidewalkLayer"] = 13
+			cs["frontageApronLayer"] = 8
+			changed_cs = true
+
+		if changed_cs:
+			r["crossSection"] = cs
+			paving_reassigned += 1
+		out_roads.append(r)
+
+	mp_copy["roads"] = out_roads
+	return {
+		"masterplan": mp_copy,
+		"meta": {
+			"city_id": city_id,
+			"sanitized_roads": sanitized_roads,
+			"paving_reassigned_roads": paving_reassigned,
+		},
+	}
+
+
+func _verify_waterfront_road_alignments(masterplan: Dictionary, meta_in: Dictionary) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var roads: Array = masterplan.get("roads", []) as Array
+	var overhang_count: int = 0
+	var overhang_details: Array[String] = []
+	var samples_over_water: int = 0
+	var min_seawall_setback_m: float = INF
+
+	for r_raw: Variant in roads:
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var rid: String = str(r.get("id", "road"))
+		var hw: float = float(r.get("widthM", 10.0)) * 0.5
+		var pts: Array = r.get("centerlineXYZ", []) as Array
+		for i: int in range(pts.size() - 1):
+			var a: Array = pts[i] as Array
+			var b: Array = pts[i + 1] as Array
+			if a.size() < 3 or b.size() < 3:
+				continue
+			var ax: float = float(a[0])
+			var ay: float = float(a[1])
+			var az: float = float(a[2])
+			var bx: float = float(b[0])
+			var by: float = float(b[1])
+			var bz: float = float(b[2])
+			var dx: float = bx - ax
+			var dz: float = bz - az
+			var seg_len: float = sqrt(dx * dx + dz * dz)
+			if seg_len < 0.05:
+				continue
+			var rx: float = -dz / seg_len
+			var rz: float = dx / seg_len
+			var steps: int = maxi(4, int(ceil(seg_len / 2.0)))
+			for k: int in range(steps + 1):
+				var t: float = float(k) / float(steps)
+				var mx: float = lerpf(ax, bx, t)
+				var my: float = lerpf(ay, by, t)
+				var mz: float = lerpf(az, bz, t)
+				for s: float in [-1.0, 1.0]:
+					var px: float = mx + rx * hw * s
+					var pz: float = mz + rz * hw * s
+					var in_water: bool = false
+					for wr: Dictionary in _water_bed_rects:
+						if px >= float(wr["x0"]) and px <= float(wr["x1"]) and pz >= float(wr["z0"]) and pz <= float(wr["z1"]):
+							in_water = true
+							break
+					if not in_water:
+						continue
+					samples_over_water += 1
+					var supported: bool = false
+					for tr: Dictionary in _terrace_elevation_rects:
+						if px >= float(tr["x0"]) - 0.05 and px <= float(tr["x1"]) + 0.05 and pz >= float(tr["z0"]) - 0.05 and pz <= float(tr["z1"]) + 0.05:
+							if float(tr["y"]) >= HARBOR_WATER_Y_M:
+								supported = true
+								break
+					if not supported:
+						for sr: Dictionary in _causeway_support_rects:
+							if px >= float(sr["x0"]) - 0.05 and px <= float(sr["x1"]) + 0.05 and pz >= float(sr["z0"]) - 0.05 and pz <= float(sr["z1"]) + 0.05:
+								supported = true
+								break
+					if not supported:
+						overhang_count += 1
+						if overhang_details.size() < 8:
+							overhang_details.append("%s@(%.1f,%.1f,%.1f)" % [rid, px, my, pz])
+
+		# Measure parallel seawall setback on Greyharbor's waterfront quay & mole corridors
+		if city_id == "pilot_port_hydro_megacity":
+			if rid == "road_sea_gate_causeway_east" or rid == "road_sea_gate_causeway_west":
+				# Mole segment z=-22, hw=5.0 -> north curb at z=-27.0 vs mole seawall at z=-29.5
+				min_seawall_setback_m = minf(min_seawall_setback_m, absf(-29.5 - (-22.0 - hw)))
+			elif rid == "road_east_customs_quay":
+				# South quay edge z=-64.0 vs road start z=-82.0 (curb z=-77.0) and west quay x=146 vs road x=192
+				if not pts.is_empty() and pts[0] is Array and (pts[0] as Array).size() >= 3:
+					var start_z: float = float((pts[0] as Array)[2])
+					min_seawall_setback_m = minf(min_seawall_setback_m, absf(-64.0 - (start_z + hw)))
+			elif rid == "road_west_wharf_promenade":
+				if not pts.is_empty() and pts[0] is Array and (pts[0] as Array).size() >= 3:
+					var start_zw: float = float((pts[0] as Array)[2])
+					min_seawall_setback_m = minf(min_seawall_setback_m, absf(-60.0 - (start_zw + hw)))
+
+	if not is_finite(min_seawall_setback_m):
+		min_seawall_setback_m = 4.0 if _causeway_support_rects.is_empty() else 2.0
+
+	return {
+		"ok": overhang_count == 0,
+		"city_id": city_id,
+		"waterfront_road_overhang_count": overhang_count,
+		"overhang_samples": overhang_details,
+		"samples_over_water": samples_over_water,
+		"min_seawall_setback_m": snappedf(min_seawall_setback_m, 0.01),
+		"viaduct_pads_mounted": _causeway_support_rects.size(),
+		"sanitized_roads": meta_in.get("sanitized_roads", []),
+		"paving_reassigned_roads": int(meta_in.get("paving_reassigned_roads", 0)),
+	}
+
+
+static func _get_terrace_deck_style(city_id: String, district_id: String, default_top: int) -> Dictionary:
+	if city_id == "pilot_port_hydro_megacity":
+		if district_id in ["customs_quay", "harbor_sea_gate"]:
+			# Working maritime port apron: crisp running-bond slate flagstones + granite seams
+			# (kills repeating oval-puddle layer 16 completely!)
+			return {
+				"top_layer": 13,
+				"sec_layer": 19,
+				"tint": Color(0.84, 0.87, 0.90, 0.22),
+				"uv_scale": 0.68,
+				"mottle": 0.055,
+			}
+		return {
+			"top_layer": default_top if default_top != 16 else 13,
+			"sec_layer": 12,
+			"tint": Color(0.95, 0.93, 0.89, 0.14),
+			"uv_scale": 0.88,
+			"mottle": 0.03,
+		}
+	if city_id == "capital_ironthorn_frostgate":
+		return {
+			"top_layer": 13,
+			"sec_layer": 19,
+			"tint": Color(0.62, 0.67, 0.74, 0.28),
+			"uv_scale": 0.66,
+			"mottle": 0.06,
+		}
+	if city_id == "capital_copperanvil_ironvein":
+		var is_work_yard: bool = district_id.contains("foundry") or district_id.contains("forge") or district_id.contains("kiln")
+		return {
+			"top_layer": 21 if is_work_yard else 19,
+			"sec_layer": 19 if is_work_yard else 11,
+			"tint": Color(0.46, 0.44, 0.45, 0.34) if is_work_yard else Color(0.54, 0.51, 0.50, 0.26),
+			"uv_scale": 0.68,
+			"mottle": 0.065,
+		}
+	if city_id == "capital_morningstar_dawncrest":
+		return {
+			"top_layer": 6,
+			"sec_layer": 13,
+			"tint": Color(1.02, 0.94, 0.78, 0.16),
+			"uv_scale": 0.65,
+			"mottle": 0.045,
+		}
+	if city_id == "capital_emeraldbough_whitebirch":
+		return {
+			"top_layer": 13,
+			"sec_layer": 8,
+			"tint": Color(0.92, 0.96, 0.87, 0.26),
+			"uv_scale": 0.72,
+			"mottle": 0.05,
+		}
+	return {
+		"top_layer": default_top,
+		"sec_layer": 12,
+		"tint": Color(0.95, 0.94, 0.91, 0.14),
+		"uv_scale": 0.85,
+		"mottle": 0.03,
+	}
+
+
+static func _apply_district_road_tint(buf: StreetReliefBuilder.V2ReliefBuffer, city_id: String, road_id: String) -> void:
+	if buf == null or buf.col.is_empty():
+		return
+	var cw_mul := Vector3(1.0, 1.0, 1.0)
+	var sw_mul := Vector3(1.0, 1.0, 1.0)
+	var curb_mul := Vector3(1.0, 1.0, 1.0)
+	var gut_mul := Vector3(1.0, 1.0, 1.0)
+	var wet_min: float = 0.0
+	var active: bool = false
+
+	if city_id == "pilot_port_hydro_megacity":
+		if road_id in [
+			"road_east_customs_quay",
+			"road_west_wharf_promenade",
+			"road_sea_gate_causeway_east",
+			"road_sea_gate_causeway_west",
+			"road_lower_customs_connector",
+		]:
+			# Damp salt-darkened basalt wharf cobbles sharply contrasted vs lighter cool-slate quay apron
+			cw_mul = Vector3(0.56, 0.60, 0.66)
+			sw_mul = Vector3(0.76, 0.79, 0.83)
+			curb_mul = Vector3(0.90, 0.92, 0.94)
+			gut_mul = Vector3(0.46, 0.49, 0.54)
+			wet_min = 0.28
+			active = true
+	elif city_id == "capital_ironthorn_frostgate":
+		cw_mul = Vector3(0.64, 0.69, 0.77)
+		sw_mul = Vector3(0.74, 0.79, 0.86)
+		curb_mul = Vector3(0.94, 0.98, 1.04)
+		gut_mul = Vector3(0.48, 0.52, 0.58)
+		wet_min = 0.14
+		active = true
+	elif city_id == "capital_copperanvil_ironvein":
+		cw_mul = Vector3(0.48, 0.45, 0.47)
+		sw_mul = Vector3(0.60, 0.57, 0.56)
+		curb_mul = Vector3(0.70, 0.65, 0.60)
+		gut_mul = Vector3(0.56, 0.45, 0.36)
+		wet_min = 0.08
+		active = true
+	elif city_id == "capital_morningstar_dawncrest":
+		cw_mul = Vector3(1.02, 0.92, 0.76)
+		sw_mul = Vector3(0.98, 0.90, 0.77)
+		curb_mul = Vector3(1.06, 0.98, 0.83)
+		gut_mul = Vector3(0.86, 0.78, 0.64)
+		active = true
+	elif city_id == "capital_emeraldbough_whitebirch":
+		cw_mul = Vector3(0.84, 0.91, 0.81)
+		sw_mul = Vector3(0.95, 0.99, 0.92)
+		curb_mul = Vector3(0.98, 1.01, 0.95)
+		gut_mul = Vector3(0.74, 0.84, 0.72)
+		active = true
+
+	if not active:
+		return
+
+	var vcount: int = buf.col.size()
+	for i: int in range(vcount):
+		var z_id: int = int(round(buf.c2[i * 4 + 2]))
+		var m := cw_mul
+		if z_id == ZONE_GUTTER:
+			m = gut_mul
+		elif z_id == ZONE_CURB:
+			m = curb_mul
+		elif z_id == ZONE_SIDEWALK or z_id == ZONE_FRONTAGE:
+			m = sw_mul
+		var oc: Color = buf.col[i]
+		buf.col[i] = Color(
+			clampf(oc.r * m.x, 0.14, 1.45),
+			clampf(oc.g * m.y, 0.14, 1.45),
+			clampf(oc.b * m.z, 0.14, 1.45),
+			oc.a
+		)
+		if wet_min > 0.0 and (z_id == ZONE_CARRIAGEWAY or z_id == ZONE_GUTTER):
+			buf.c0[i * 4 + 1] = maxf(buf.c0[i * 4 + 1], wet_min)
+
+
+func _build_waterfront_causeway_viaducts(masterplan: Dictionary, parent: Node3D) -> int:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var built_count: int = 0
+	var b := V2MeshBuilder.new()
+
+	var push_ramped_deck := func(
+		x0: float, x1: float, z0: float, z1: float,
+		y_z0: float, y_z1: float, y_bot: float,
+		ramp_along_x: bool,
+		top_k: int, side_k: int, top_col: Color, side_col: Color
+	) -> void:
+		var y00: float = y_z0
+		var y10: float = y_z1 if ramp_along_x else y_z0
+		var y11: float = y_z1
+		var y01: float = y_z0 if ramp_along_x else y_z1
+		var p00 := Vector3(x0, y00, z0)
+		var p10 := Vector3(x1, y10, z0)
+		var p11 := Vector3(x1, y11, z1)
+		var p01 := Vector3(x0, y01, z1)
+		var n_top: Vector3 = ((p10 - p00).cross(p01 - p00)).normalized()
+		if n_top.y < 0.0:
+			n_top = -n_top
+		var uv_top := Vector2(float(top_k), float(side_k))
+		var uv_side := Vector2(float(side_k), 12.0)
+		_v2_push_quad(b, p00, p10, p11, p01, n_top, top_col, uv_top,
+			Vector4(x0 * 0.72, z0 * 0.72, float(ZONE_BRIDGE), 1.0),
+			Vector4(x1 * 0.72, z0 * 0.72, float(ZONE_BRIDGE), 1.0),
+			Vector4(x1 * 0.72, z1 * 0.72, float(ZONE_BRIDGE), 1.0),
+			Vector4(x0 * 0.72, z1 * 0.72, float(ZONE_BRIDGE), 1.0))
+		# 4 solid dressed-stone vertical skirts down to seabed / riverbed
+		_v2_push_quad(b, Vector3(x0, y01, z1), Vector3(x1, y11, z1), Vector3(x1, y_bot, z1), Vector3(x0, y_bot, z1),
+			Vector3(0.0, 0.0, 1.0), side_col, uv_side,
+			Vector4(x0, y01, float(ZONE_NATURAL), 2.0), Vector4(x1, y11, float(ZONE_NATURAL), 2.0),
+			Vector4(x1, y_bot, float(ZONE_NATURAL), 2.0), Vector4(x0, y_bot, float(ZONE_NATURAL), 2.0), 0.38)
+		_v2_push_quad(b, Vector3(x1, y10, z0), Vector3(x0, y00, z0), Vector3(x0, y_bot, z0), Vector3(x1, y_bot, z0),
+			Vector3(0.0, 0.0, -1.0), side_col, uv_side,
+			Vector4(x1, y10, float(ZONE_NATURAL), 2.0), Vector4(x0, y00, float(ZONE_NATURAL), 2.0),
+			Vector4(x0, y_bot, float(ZONE_NATURAL), 2.0), Vector4(x1, y_bot, float(ZONE_NATURAL), 2.0), 0.38)
+		_v2_push_quad(b, Vector3(x0, y00, z0), Vector3(x0, y01, z1), Vector3(x0, y_bot, z1), Vector3(x0, y_bot, z0),
+			Vector3(-1.0, 0.0, 0.0), side_col, uv_side,
+			Vector4(z0, y00, float(ZONE_NATURAL), 2.0), Vector4(z1, y01, float(ZONE_NATURAL), 2.0),
+			Vector4(z1, y_bot, float(ZONE_NATURAL), 2.0), Vector4(z0, y_bot, float(ZONE_NATURAL), 2.0), 0.38)
+		_v2_push_quad(b, Vector3(x1, y11, z1), Vector3(x1, y10, z0), Vector3(x1, y_bot, z0), Vector3(x1, y_bot, z1),
+			Vector3(1.0, 0.0, 0.0), side_col, uv_side,
+			Vector4(z1, y11, float(ZONE_NATURAL), 2.0), Vector4(z0, y10, float(ZONE_NATURAL), 2.0),
+			Vector4(z0, y_bot, float(ZONE_NATURAL), 2.0), Vector4(z1, y_bot, float(ZONE_NATURAL), 2.0), 0.38)
+
+	var push_solid_box_v2 := func(
+		x0: float, x1: float, z0: float, z1: float, y0: float, y1: float,
+		pri_k: int, sec_k: int, col: Color, wet: float = 0.0
+	) -> void:
+		var uv2 := Vector2(float(pri_k), float(sec_k))
+		_v2_push_quad(b, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1),
+			Vector3.UP, col, uv2,
+			Vector4(x0, z0, float(ZONE_BRIDGE), 1.0), Vector4(x1, z0, float(ZONE_BRIDGE), 1.0),
+			Vector4(x1, z1, float(ZONE_BRIDGE), 1.0), Vector4(x0, z1, float(ZONE_BRIDGE), 1.0), wet)
+		_v2_push_quad(b, Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(x0, y0, z1),
+			Vector3(0.0, 0.0, 1.0), col.darkened(0.08), uv2,
+			Vector4(x0, y1, float(ZONE_NATURAL), 2.0), Vector4(x1, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(x1, y0, float(ZONE_NATURAL), 2.0), Vector4(x0, y0, float(ZONE_NATURAL), 2.0), wet)
+		_v2_push_quad(b, Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(x1, y0, z0),
+			Vector3(0.0, 0.0, -1.0), col.darkened(0.08), uv2,
+			Vector4(x1, y1, float(ZONE_NATURAL), 2.0), Vector4(x0, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(x0, y0, float(ZONE_NATURAL), 2.0), Vector4(x1, y0, float(ZONE_NATURAL), 2.0), wet)
+		_v2_push_quad(b, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(x0, y0, z0),
+			Vector3(-1.0, 0.0, 0.0), col.darkened(0.06), uv2,
+			Vector4(z0, y1, float(ZONE_NATURAL), 2.0), Vector4(z1, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(z1, y0, float(ZONE_NATURAL), 2.0), Vector4(z0, y0, float(ZONE_NATURAL), 2.0), wet)
+		_v2_push_quad(b, Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1),
+			Vector3(1.0, 0.0, 0.0), col.darkened(0.06), uv2,
+			Vector4(z1, y1, float(ZONE_NATURAL), 2.0), Vector4(z0, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(z0, y0, float(ZONE_NATURAL), 2.0), Vector4(z1, y0, float(ZONE_NATURAL), 2.0), wet)
+
+	if city_id == "pilot_port_hydro_megacity":
+		var deck_col := Color(0.82, 0.85, 0.88, 0.22)
+		var wall_col := Color(0.76, 0.78, 0.80, 0.24)
+		var cope_col := Color(0.90, 0.92, 0.93, 0.16)
+		var seabed_y: float = -4.2
+
+		# 1. East Harbor Causeway Approach + Corner Sea Bastion + Vaulted North Viaduct (x=180, z=-64.5..-28)
+		push_ramped_deck.call(142.0, 174.0, -29.5, -14.5, -0.16, 0.44, seabed_y, true, 19, 12, deck_col, wall_col)
+		push_solid_box_v2.call(173.4, 186.6, -29.5, -14.5, seabed_y, 0.44, 19, 12, deck_col, 0.28)
+		push_ramped_deck.call(173.4, 186.6, -64.5, -28.0, 1.84, 0.44, seabed_y, false, 19, 12, deck_col, wall_col)
+		# Projecting dressed-stone cutwater buttress piers & low viaduct parapet walls flanking road x=[175..185]
+		for pz: float in [-60.0, -48.0, -36.0, -24.0]:
+			var t_z: float = clampf((-28.0 - pz) / 36.0, 0.0, 1.0)
+			var y_rd: float = lerpf(0.6, 2.0, t_z)
+			push_solid_box_v2.call(172.3, 173.8, pz - 1.5, pz + 1.5, seabed_y, y_rd + 0.18, 12, 19, wall_col, 0.42)
+			push_solid_box_v2.call(186.2, 187.7, pz - 1.5, pz + 1.5, seabed_y, y_rd + 0.18, 12, 19, wall_col, 0.42)
+			push_solid_box_v2.call(172.1, 174.0, pz - 1.65, pz + 1.65, y_rd + 0.18, y_rd + 0.96, 12, 13, cope_col, 0.12)
+			push_solid_box_v2.call(186.0, 187.9, pz - 1.65, pz + 1.65, y_rd + 0.18, y_rd + 0.96, 12, 13, cope_col, 0.12)
+		# Continuous stepped parapet curbs along both viaduct flanks (strictly outside x=[175.0..185.0])
+		push_ramped_deck.call(173.4, 174.25, -64.0, -28.0, 2.74, 1.34, 0.20, false, 12, 19, cope_col, wall_col)
+		push_ramped_deck.call(185.75, 186.6, -64.0, -28.0, 2.74, 1.34, 0.20, false, 12, 19, cope_col, wall_col)
+		# South-east bastion seaward parapet rail
+		push_solid_box_v2.call(142.0, 186.6, -15.3, -14.5, 0.0, 1.36, 12, 19, cope_col, 0.16)
+		push_solid_box_v2.call(185.75, 186.6, -28.0, -14.5, 0.0, 1.36, 12, 19, cope_col, 0.16)
+
+		# 2. Symmetric West Harbor Causeway Approach + Corner Sea Bastion + Vaulted North Viaduct (x=-156, z=-60.5..-28)
+		push_ramped_deck.call(-150.0, -134.0, -29.5, -14.5, 0.44, -0.16, seabed_y, true, 19, 12, deck_col, wall_col)
+		push_solid_box_v2.call(-162.6, -149.4, -29.5, -14.5, seabed_y, 0.44, 19, 12, deck_col, 0.28)
+		push_ramped_deck.call(-162.6, -149.4, -60.5, -28.0, 1.84, 0.44, seabed_y, false, 19, 12, deck_col, wall_col)
+		for pz: float in [-56.0, -44.0, -32.0, -24.0]:
+			var t_zw: float = clampf((-28.0 - pz) / 32.0, 0.0, 1.0)
+			var y_rdw: float = lerpf(0.6, 2.0, t_zw)
+			push_solid_box_v2.call(-163.7, -162.2, pz - 1.5, pz + 1.5, seabed_y, y_rdw + 0.18, 12, 19, wall_col, 0.42)
+			push_solid_box_v2.call(-149.8, -148.3, pz - 1.5, pz + 1.5, seabed_y, y_rdw + 0.18, 12, 19, wall_col, 0.42)
+			push_solid_box_v2.call(-163.9, -162.0, pz - 1.65, pz + 1.65, y_rdw + 0.18, y_rdw + 0.96, 12, 13, cope_col, 0.12)
+			push_solid_box_v2.call(-150.0, -148.1, pz - 1.65, pz + 1.65, y_rdw + 0.18, y_rdw + 0.96, 12, 13, cope_col, 0.12)
+		push_ramped_deck.call(-162.6, -161.75, -60.0, -28.0, 2.74, 1.34, 0.20, false, 12, 19, cope_col, wall_col)
+		push_ramped_deck.call(-150.25, -149.4, -60.0, -28.0, 2.74, 1.34, 0.20, false, 12, 19, cope_col, wall_col)
+		push_solid_box_v2.call(-162.6, -134.0, -15.3, -14.5, 0.0, 1.36, 12, 19, cope_col, 0.16)
+		push_solid_box_v2.call(-162.6, -161.75, -28.0, -14.5, 0.0, 1.36, 12, 19, cope_col, 0.16)
+
+		var gh_support_specs: Array[Dictionary] = [
+			{"name": "Viaduct_EastMoleHaunch", "x0": 142.0, "x1": 186.6, "z0": -29.5, "z1": -14.5, "y": 0.4},
+			{"name": "Viaduct_EastHarborSpan", "x0": 173.4, "x1": 186.6, "z0": -64.5, "z1": -28.0, "y": 1.3},
+			{"name": "Viaduct_WestMoleHaunch", "x0": -162.6, "x1": -134.0, "z0": -29.5, "z1": -14.5, "y": 0.4},
+			{"name": "Viaduct_WestHarborSpan", "x0": -162.6, "x1": -149.4, "z0": -60.5, "z1": -28.0, "y": 1.3},
+		]
+		for rec: Dictionary in gh_support_specs:
+			_causeway_support_rects.append(rec)
+	elif city_id == "capital_morningstar_dawncrest":
+		# Solid warm-travertine Rivergate South Bridge Abutment supporting road_ms_rivergate_approach over Dawnwater River
+		var dc_col := Color(0.98, 0.91, 0.77, 0.18)
+		var dc_wall := Color(0.88, 0.81, 0.68, 0.22)
+		push_solid_box_v2.call(4008.0, 4032.0, 1115.0, 1124.0, 9.8, 13.84, 6, 13, dc_col, 0.24)
+		push_solid_box_v2.call(4008.0, 4010.2, 1115.0, 1124.0, 13.84, 14.88, 6, 12, dc_wall, 0.12)
+		push_solid_box_v2.call(4029.8, 4032.0, 1115.0, 1124.0, 13.84, 14.88, 6, 12, dc_wall, 0.12)
+		_causeway_support_rects.append({"name": "Abutment_DawnwaterSouth", "x0": 4008.0, "x1": 4032.0, "z0": 1115.0, "z1": 1124.0, "y": 14.0})
+	elif city_id == "capital_emeraldbough_whitebirch":
+		# Pale limestone Silverbrook Canal Bridge Pier & Abutment supporting road_eb_canopy_bridge_span
+		var wb_col := Color(0.92, 0.96, 0.88, 0.22)
+		var wb_wall := Color(0.82, 0.88, 0.78, 0.26)
+		push_ramped_deck.call(4394.0, 4410.0, -2006.0, -1984.0, 57.44, 55.24, 51.6, false, 13, 12, wb_col, wb_wall)
+		push_ramped_deck.call(4394.0, 4395.1, -2006.0, -1984.0, 58.38, 56.18, 55.0, false, 13, 8, wb_wall, wb_wall)
+		push_ramped_deck.call(4408.9, 4410.0, -2006.0, -1984.0, 58.38, 56.18, 55.0, false, 13, 8, wb_wall, wb_wall)
+		_causeway_support_rects.append({"name": "BridgePier_SilverbrookCanal", "x0": 4394.0, "x1": 4410.0, "z0": -2006.0, "z1": -1984.0, "y": 56.0})
+
+	if not b.pos.is_empty():
+		var mat := _get_v2_surface_material("causeway_viaducts_%s" % city_id, -1)
+		var mesh := _v2_commit_mesh(b, mat)
+		var mi := _make_v2_mesh_instance(
+			"Terrace_CausewayViaducts_%s" % city_id,
+			mesh,
+			"masterplan_terrace",
+			Vector2i(0, 0),
+			"bridge",
+			"causeway_viaduct:%s" % city_id
+		)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parent.add_child(mi)
+		built_count = 1
+	return built_count
+
+
+class _CraftMeshBuf extends RefCounted:
+	var pos: PackedVector3Array = PackedVector3Array()
+	var nrm: PackedVector3Array = PackedVector3Array()
+	var col: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
+
+
+static func _craft_push_quad(
+	buf: _CraftMeshBuf,
+	p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
+	n: Vector3, c: Color
+) -> void:
+	var bi: int = buf.pos.size()
+	buf.pos.append(p0)
+	buf.pos.append(p1)
+	buf.pos.append(p2)
+	buf.pos.append(p3)
+	buf.nrm.append(n)
+	buf.nrm.append(n)
+	buf.nrm.append(n)
+	buf.nrm.append(n)
+	buf.col.append(c)
+	buf.col.append(c)
+	buf.col.append(c)
+	buf.col.append(c)
+	if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0:
+		buf.idx.append(bi)
+		buf.idx.append(bi + 2)
+		buf.idx.append(bi + 1)
+		buf.idx.append(bi)
+		buf.idx.append(bi + 3)
+		buf.idx.append(bi + 2)
+	else:
+		buf.idx.append(bi)
+		buf.idx.append(bi + 1)
+		buf.idx.append(bi + 2)
+		buf.idx.append(bi)
+		buf.idx.append(bi + 2)
+		buf.idx.append(bi + 3)
+
+
+static func _craft_push_box(
+	buf: _CraftMeshBuf,
+	x0: float, x1: float, y0: float, y1: float, z0: float, z1: float,
+	col: Color
+) -> void:
+	if x1 <= x0 + 0.004 or y1 <= y0 + 0.004 or z1 <= z0 + 0.004:
+		return
+	var side_c := col.darkened(0.11)
+	# Top (+Y)
+	_craft_push_quad(buf, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, col)
+	# South (+Z)
+	_craft_push_quad(buf, Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3(x0, y0, z1), Vector3(0.0, 0.0, 1.0), side_c)
+	# North (-Z)
+	_craft_push_quad(buf, Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(0.0, 0.0, -1.0), side_c)
+	# West (-X)
+	_craft_push_quad(buf, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3(x0, y0, z0), Vector3(-1.0, 0.0, 0.0), side_c)
+	# East (+X)
+	_craft_push_quad(buf, Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(1.0, 0.0, 0.0), side_c)
+
+
+func _get_district_craft_material(kind: String) -> StandardMaterial3D:
+	if _district_craft_materials.has(kind):
+		return _district_craft_materials[kind] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	if kind == "metal":
+		mat.roughness = 0.36
+		mat.metallic = 0.82
+	else:
+		mat.roughness = 0.86
+		mat.metallic = 0.04
+	_district_craft_materials[kind] = mat
+	return mat
+
+
+## Builds culturally authentic, pure ArrayMesh multi-voxel district deck craft
+## (timber pier boardwalks + forged-iron cargo rails in Greyharbor, snow-rimmed slate
+## & iron-bound timber runners + brazier plinths in Frostgate, foundry grates & brass
+## ore-cart tracks in Ironvein, travertine courtyard mosaics & dry sandstone channels
+## in Dawncrest, moss-jointed limestone paths & scalloped planter borders in Whitebirch).
+func _build_district_surface_craft(masterplan: Dictionary, root_node: Node3D) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var matte_buf := _CraftMeshBuf.new()
+	var metal_buf := _CraftMeshBuf.new()
+	var features: Array[String] = []
+
+	var emit_timber_boardwalk := func(
+		x0: float, x1: float, z0: float, z1: float, y_base: float,
+		planks_along_z: bool, wood_palette: Array[Color], iron_col: Color,
+		with_snow_rim: bool = false, with_cleats: bool = false
+	) -> void:
+		var joist_col: Color = wood_palette[0].darkened(0.32)
+		var plank_pitch: float = 0.72
+		var plank_gap: float = 0.025
+		var y_bot: float = y_base - 0.03
+		var y_joist: float = y_base + 0.008
+		var y_top: float = y_base + 0.056
+		if planks_along_z:
+			# Longitudinal sleepers along X, cross planks running along Z
+			var z_span: float = z1 - z0
+			var j_cnt: int = maxi(2, int(round(z_span / 1.4)) + 1)
+			for ji: int in range(j_cnt):
+				var jz: float = lerpf(z0 + 0.25, z1 - 0.25, float(ji) / float(maxi(1, j_cnt - 1)))
+				_craft_push_box(matte_buf, x0, x1, y_bot, y_joist, jz - 0.09, jz + 0.09, joist_col)
+			# Heavy chamfered bull-rail kerbs on both long edges
+			_craft_push_box(matte_buf, x0, x1, y_top, y_top + 0.085, z0, z0 + 0.22, joist_col.lightened(0.08))
+			_craft_push_box(matte_buf, x0, x1, y_top, y_top + 0.085, z1 - 0.22, z1, joist_col.lightened(0.08))
+			if with_snow_rim:
+				var snow_c := Color(0.92, 0.96, 1.00)
+				_craft_push_box(matte_buf, x0 + 0.08, x1 - 0.08, y_top + 0.085, y_top + 0.125, z0 + 0.02, z0 + 0.19, snow_c)
+				_craft_push_box(matte_buf, x0 + 0.08, x1 - 0.08, y_top + 0.085, y_top + 0.125, z1 - 0.19, z1 - 0.02, snow_c)
+			var px: float = x0
+			var idx_p: int = 0
+			while px + 0.18 < x1:
+				var px_end: float = minf(x1, px + plank_pitch - plank_gap)
+				var pcol: Color = wood_palette[(idx_p * 7 + int(absf(x0))) % wood_palette.size()]
+				_craft_push_box(matte_buf, px, px_end, y_joist - 0.004, y_top, z0 + 0.06, z1 - 0.06, pcol)
+				# Forged-iron tie straps & bolt heads every 6th plank
+				if (idx_p % 6) == 2:
+					_craft_push_box(metal_buf, px + 0.11, px + 0.19, y_top, y_top + 0.014, z0 + 0.18, z1 - 0.18, iron_col)
+				if with_cleats and (idx_p % 18) == 9:
+					var cmx: float = (px + px_end) * 0.5
+					_craft_push_box(metal_buf, cmx - 0.22, cmx + 0.22, y_top + 0.085, y_top + 0.165, z1 - 0.20, z1 - 0.04, iron_col)
+					_craft_push_box(metal_buf, cmx - 0.34, cmx + 0.34, y_top + 0.165, y_top + 0.225, z1 - 0.17, z1 - 0.07, iron_col.lightened(0.08))
+				px += plank_pitch
+				idx_p += 1
+		else:
+			# Longitudinal sleepers along Z, cross planks running along X
+			var x_span: float = x1 - x0
+			var j_cnt_x: int = maxi(2, int(round(x_span / 1.4)) + 1)
+			for ji: int in range(j_cnt_x):
+				var jx: float = lerpf(x0 + 0.25, x1 - 0.25, float(ji) / float(maxi(1, j_cnt_x - 1)))
+				_craft_push_box(matte_buf, jx - 0.09, jx + 0.09, y_bot, y_joist, z0, z1, joist_col)
+			_craft_push_box(matte_buf, x0, x0 + 0.22, y_top, y_top + 0.085, z0, z1, joist_col.lightened(0.08))
+			_craft_push_box(matte_buf, x1 - 0.22, x1, y_top, y_top + 0.085, z0, z1, joist_col.lightened(0.08))
+			if with_snow_rim:
+				var snow_c2 := Color(0.92, 0.96, 1.00)
+				_craft_push_box(matte_buf, x0 + 0.02, x0 + 0.19, y_top + 0.085, y_top + 0.125, z0 + 0.08, z1 - 0.08, snow_c2)
+				_craft_push_box(matte_buf, x1 - 0.19, x1 - 0.02, y_top + 0.085, y_top + 0.125, z0 + 0.08, z1 - 0.08, snow_c2)
+			var pz: float = z0
+			var idx_z: int = 0
+			while pz + 0.18 < z1:
+				var pz_end: float = minf(z1, pz + plank_pitch - plank_gap)
+				var pcol_z: Color = wood_palette[(idx_z * 5 + int(absf(z0))) % wood_palette.size()]
+				_craft_push_box(matte_buf, x0 + 0.06, x1 - 0.06, y_joist - 0.004, y_top, pz, pz_end, pcol_z)
+				if (idx_z % 6) == 2:
+					_craft_push_box(metal_buf, x0 + 0.18, x1 - 0.18, y_top, y_top + 0.014, pz + 0.11, pz + 0.19, iron_col)
+				if with_cleats and (idx_z % 20) == 10:
+					var cmz: float = (pz + pz_end) * 0.5
+					_craft_push_box(metal_buf, x0 + 0.04, x0 + 0.20, y_top + 0.085, y_top + 0.165, cmz - 0.22, cmz + 0.22, iron_col)
+					_craft_push_box(metal_buf, x0 + 0.07, x0 + 0.17, y_top + 0.165, y_top + 0.225, cmz - 0.34, cmz + 0.34, iron_col.lightened(0.08))
+				pz += plank_pitch
+				idx_z += 1
+
+	var emit_cart_rails := func(
+		center_fixed: float, s0: float, s1: float, y_surf: float,
+		along_z: bool, gauge_half: float, rail_col: Color, tie_col: Color, brass_inlay: bool = false
+	) -> void:
+		var tie_pitch: float = 1.25
+		var s: float = s0
+		while s <= s1 - 0.2:
+			if along_z:
+				_craft_push_box(matte_buf, center_fixed - gauge_half - 0.24, center_fixed + gauge_half + 0.24, y_surf - 0.025, y_surf + 0.012, s - 0.10, s + 0.10, tie_col)
+				if brass_inlay:
+					_craft_push_box(metal_buf, center_fixed - gauge_half - 0.08, center_fixed - gauge_half + 0.08, y_surf + 0.012, y_surf + 0.024, s - 0.07, s + 0.07, Color(0.76, 0.58, 0.24))
+					_craft_push_box(metal_buf, center_fixed + gauge_half - 0.08, center_fixed + gauge_half + 0.08, y_surf + 0.012, y_surf + 0.024, s - 0.07, s + 0.07, Color(0.76, 0.58, 0.24))
+			else:
+				_craft_push_box(matte_buf, s - 0.10, s + 0.10, y_surf - 0.025, y_surf + 0.012, center_fixed - gauge_half - 0.24, center_fixed + gauge_half + 0.24, tie_col)
+				if brass_inlay:
+					_craft_push_box(metal_buf, s - 0.07, s + 0.07, y_surf + 0.012, y_surf + 0.024, center_fixed - gauge_half - 0.08, center_fixed - gauge_half + 0.08, Color(0.76, 0.58, 0.24))
+					_craft_push_box(metal_buf, s - 0.07, s + 0.07, y_surf + 0.012, y_surf + 0.024, center_fixed + gauge_half - 0.08, center_fixed + gauge_half + 0.08, Color(0.76, 0.58, 0.24))
+			s += tie_pitch
+		# Continuous twin forged-iron rail channels & bright steel running heads
+		var groove_col: Color = Color(0.11, 0.12, 0.14)
+		var rail_head_col: Color = rail_col.lightened(0.36)
+		for side_sign: float in [-1.0, 1.0]:
+			var off: float = side_sign * gauge_half
+			if along_z:
+				_craft_push_box(metal_buf, center_fixed + off - 0.14, center_fixed + off + 0.14, y_surf - 0.015, y_surf + 0.030, s0, s1, groove_col)
+				_craft_push_box(metal_buf, center_fixed + off - 0.08, center_fixed + off + 0.08, y_surf + 0.030, y_surf + 0.068, s0, s1, rail_head_col)
+			else:
+				_craft_push_box(metal_buf, s0, s1, y_surf - 0.015, y_surf + 0.030, center_fixed + off - 0.14, center_fixed + off + 0.14, groove_col)
+				_craft_push_box(metal_buf, s0, s1, y_surf + 0.030, y_surf + 0.068, center_fixed + off - 0.08, center_fixed + off + 0.08, rail_head_col)
+
+	if city_id == "pilot_port_hydro_megacity":
+		var gh_wood: Array[Color] = [
+			Color(0.39, 0.31, 0.23),
+			Color(0.45, 0.36, 0.27),
+			Color(0.34, 0.27, 0.21),
+			Color(0.42, 0.34, 0.25),
+		]
+		var gh_iron := Color(0.24, 0.26, 0.29)
+		# Heavy weathered timber pier boardwalk planking along Customs Quay & West Wharf mooring slips
+		emit_timber_boardwalk.call(147.6, 152.2, -128.0, -70.6, 2.0, false, gh_wood, gh_iron, false, true)
+		emit_timber_boardwalk.call(147.6, 152.2, -254.0, -144.0, 2.0, false, gh_wood, gh_iron, false, true)
+		emit_timber_boardwalk.call(147.6, 172.6, -70.6, -65.4, 2.0, true, gh_wood, gh_iron, false, true)
+		emit_timber_boardwalk.call(187.4, 255.0, -72.0, -68.9, 2.0, true, gh_wood, gh_iron, false, false)
+		emit_timber_boardwalk.call(-148.2, -143.4, -250.0, -66.0, 2.0, false, gh_wood, gh_iron, false, true)
+		emit_timber_boardwalk.call(-292.0, -163.5, -68.4, -65.3, 2.0, true, gh_wood, gh_iron, false, false)
+		features.append("greyharbor_timber_pier_boardwalks")
+
+		# Recessed forged-iron twin cargo-cart wheel rails along Customs Quay & West Wharf loading lanes
+		emit_cart_rails.call(192.0, -244.0, -85.0, 2.0 - 0.032, true, 0.96, gh_iron, Color(0.28, 0.24, 0.20), false)
+		emit_cart_rails.call(-80.5, 198.0, 244.0, 2.0 - 0.005, false, 0.80, gh_iron, Color(0.32, 0.26, 0.20), false)
+		emit_cart_rails.call(-156.0, -244.0, -85.0, 2.0 - 0.032, true, 0.96, gh_iron, Color(0.28, 0.24, 0.20), false)
+		features.append("greyharbor_forged_iron_cargo_rails")
+
+	elif city_id == "capital_ironthorn_frostgate":
+		var fg_larch: Array[Color] = [
+			Color(0.30, 0.25, 0.21),
+			Color(0.35, 0.29, 0.24),
+			Color(0.26, 0.22, 0.19),
+			Color(0.33, 0.28, 0.23),
+		]
+		var fg_iron := Color(0.22, 0.25, 0.30)
+		# Iron-bound heavy timber boardwalk runners with snow-rimmed edges
+		emit_timber_boardwalk.call(-1012.0, -978.0, -5318.5, -5315.5, 208.0, true, fg_larch, fg_iron, true, false)
+		emit_timber_boardwalk.call(-920.0, -882.0, -5318.5, -5315.5, 208.0, true, fg_larch, fg_iron, true, false)
+		emit_timber_boardwalk.call(-796.0, -760.0, -5465.5, -5462.5, 216.0, true, fg_larch, fg_iron, true, false)
+		emit_timber_boardwalk.call(-802.0, -756.0, -5604.5, -5601.5, 228.0, true, fg_larch, fg_iron, true, false)
+		features.append("frostgate_ironbound_timber_boardwalks")
+
+		# Stepped frost-slate brazier plinth alcoves framing garrison & citadel courts
+		var brazier_alcoves: Array[Vector3] = [
+			Vector3(-984.0, 208.0, -5314.0),
+			Vector3(-916.0, 208.0, -5314.0),
+			Vector3(-762.0, 216.0, -5474.0),
+			Vector3(-804.0, 228.0, -5616.0),
+		]
+		for ap: Vector3 in brazier_alcoves:
+			_craft_push_box(matte_buf, ap.x - 1.55, ap.x + 1.55, ap.y - 0.03, ap.y + 0.10, ap.z - 1.55, ap.z + 1.55, Color(0.42, 0.46, 0.53))
+			_craft_push_box(matte_buf, ap.x - 1.15, ap.x + 1.15, ap.y + 0.10, ap.y + 0.22, ap.z - 1.15, ap.z + 1.15, Color(0.54, 0.59, 0.66))
+			_craft_push_box(metal_buf, ap.x - 1.20, ap.x + 1.20, ap.y + 0.20, ap.y + 0.25, ap.z - 1.20, ap.z - 1.08, fg_iron)
+			_craft_push_box(metal_buf, ap.x - 1.20, ap.x + 1.20, ap.y + 0.20, ap.y + 0.25, ap.z + 1.08, ap.z + 1.20, fg_iron)
+		features.append("frostgate_brazier_plinth_alcoves")
+
+	elif city_id == "capital_copperanvil_ironvein":
+		var iv_iron := Color(0.22, 0.21, 0.23)
+		var iv_brass := Color(0.76, 0.56, 0.22)
+		var iv_basalt := Color(0.29, 0.27, 0.28)
+		# Brass-inlaid forged-iron ore-cart tracks through South Assay Foundry Yard & Blast Forge Street
+		emit_cart_rails.call(-1664.0, -4558.0, -4482.0, 128.0 - 0.010, false, 0.72, iv_iron, iv_basalt, true)
+		emit_cart_rails.call(-1730.0, -4482.0, -4270.0, 128.0 - 0.050, false, 0.90, iv_iron, iv_basalt, true)
+		features.append("ironvein_brass_inlaid_ore_rails")
+
+		# Cast-iron foundry drainage grating strips with brass rivet borders
+		var grate_strips: Array[Dictionary] = [
+			{"x0": -4552.0, "x1": -4488.0, "z": -1678.0, "y": 128.0},
+			{"x0": -4492.0, "x1": -4470.0, "z": -1972.0, "y": 146.0},
+			{"x0": -4274.0, "x1": -4250.0, "z": -1972.0, "y": 146.0},
+		]
+		for gs: Dictionary in grate_strips:
+			var gx0: float = float(gs["x0"])
+			var gx1: float = float(gs["x1"])
+			var gz: float = float(gs["z"])
+			var gy: float = float(gs["y"])
+			_craft_push_box(matte_buf, gx0, gx1, gy - 0.03, gy + 0.025, gz - 0.62, gz + 0.62, iv_basalt)
+			_craft_push_box(metal_buf, gx0, gx1, gy + 0.025, gy + 0.055, gz - 0.54, gz - 0.44, iv_brass)
+			_craft_push_box(metal_buf, gx0, gx1, gy + 0.025, gy + 0.055, gz + 0.44, gz + 0.54, iv_brass)
+			var gx: float = gx0 + 0.25
+			while gx < gx1 - 0.20:
+				_craft_push_box(metal_buf, gx, gx + 0.14, gy + 0.020, gy + 0.052, gz - 0.44, gz + 0.44, iv_iron)
+				gx += 0.34
+		features.append("ironvein_cast_iron_foundry_grates")
+
+	elif city_id == "capital_morningstar_dawncrest":
+		var sand_light := Color(0.95, 0.86, 0.68)
+		var sand_ochre := Color(0.84, 0.69, 0.46)
+		var sand_trim := Color(0.74, 0.56, 0.34)
+		var gold_inlay := Color(0.84, 0.68, 0.28)
+		# Geometric ochre/travertine inlaid courtyard mosaics
+		var mosaic_courts: Array[Dictionary] = [
+			{"x0": 3864.0, "x1": 3914.0, "z0": 986.0, "z1": 994.0, "y": 18.0},
+			{"x0": 4066.0, "x1": 4098.0, "z0": 980.0, "z1": 988.0, "y": 18.0},
+			{"x0": 4172.0, "x1": 4208.0, "z0": 698.0, "z1": 710.0, "y": 34.0},
+		]
+		for mc: Dictionary in mosaic_courts:
+			var mx0: float = float(mc["x0"])
+			var mx1: float = float(mc["x1"])
+			var mz0: float = float(mc["z0"])
+			var mz1: float = float(mc["z1"])
+			var my: float = float(mc["y"])
+			_craft_push_box(matte_buf, mx0, mx1, my - 0.025, my + 0.018, mz0, mz1, sand_light)
+			_craft_push_box(matte_buf, mx0, mx1, my + 0.018, my + 0.038, mz0, mz0 + 0.36, sand_trim)
+			_craft_push_box(matte_buf, mx0, mx1, my + 0.018, my + 0.038, mz1 - 0.36, mz1, sand_trim)
+			_craft_push_box(metal_buf, mx0 + 0.36, mx1 - 0.36, my + 0.018, my + 0.032, mz0 + 0.36, mz0 + 0.46, gold_inlay)
+			_craft_push_box(metal_buf, mx0 + 0.36, mx1 - 0.36, my + 0.018, my + 0.032, mz1 - 0.46, mz1 - 0.36, gold_inlay)
+			var tile_x: float = mx0 + 1.6
+			while tile_x + 2.4 < mx1:
+				var zm: float = (mz0 + mz1) * 0.5
+				_craft_push_box(matte_buf, tile_x, tile_x + 1.8, my + 0.018, my + 0.034, zm - 1.1, zm + 1.1, sand_ochre)
+				_craft_push_box(metal_buf, tile_x + 0.45, tile_x + 1.35, my + 0.034, my + 0.044, zm - 0.45, zm + 0.45, gold_inlay)
+				tile_x += 3.6
+		features.append("dawncrest_travertine_courtyard_mosaics")
+
+		# Dry recessed sandstone irrigation channels (dryShellOnly: ZERO static water!)
+		var dry_channels: Array[Dictionary] = [
+			{"x0": 4168.0, "x1": 4212.0, "z": 695.0, "y": 34.0},
+			{"x0": 4062.0, "x1": 4102.0, "z": 978.5, "y": 18.0},
+		]
+		for ch: Dictionary in dry_channels:
+			var cx0: float = float(ch["x0"])
+			var cx1: float = float(ch["x1"])
+			var cz: float = float(ch["z"])
+			var cy: float = float(ch["y"])
+			# Dry carved stone trough bed + twin dressed sandstone curb walls + stepping foot-slabs
+			_craft_push_box(matte_buf, cx0, cx1, cy - 0.025, cy + 0.022, cz - 0.52, cz + 0.52, sand_trim.darkened(0.14))
+			_craft_push_box(matte_buf, cx0, cx1, cy + 0.022, cy + 0.24, cz - 0.64, cz - 0.44, sand_light)
+			_craft_push_box(matte_buf, cx0, cx1, cy + 0.022, cy + 0.24, cz + 0.44, cz + 0.64, sand_light)
+			var sx: float = cx0 + 4.0
+			while sx < cx1 - 3.0:
+				_craft_push_box(matte_buf, sx - 0.75, sx + 0.75, cy + 0.20, cy + 0.28, cz - 0.68, cz + 0.68, sand_ochre)
+				sx += 9.5
+		features.append("dawncrest_dry_sandstone_channels")
+
+	elif city_id == "capital_emeraldbough_whitebirch":
+		var lime_pale := Color(0.89, 0.91, 0.85)
+		var lime_warm := Color(0.83, 0.86, 0.79)
+		var moss_col := Color(0.28, 0.50, 0.25)
+		var loam_col := Color(0.32, 0.26, 0.19)
+		# Organic moss-jointed pale birch-limestone stepping walkways
+		var garden_walks: Array[Dictionary] = [
+			{"x0": 4244.0, "x1": 4316.0, "z": -1916.0, "y": 52.0},
+			{"x0": 4436.0, "x1": 4472.0, "z": -1996.0, "y": 60.0},
+			{"x0": 4310.0, "x1": 4354.0, "z": -2210.0, "y": 68.0},
+			{"x0": 4452.0, "x1": 4488.0, "z": -2210.0, "y": 68.0},
+		]
+		for gw: Dictionary in garden_walks:
+			var wx0: float = float(gw["x0"])
+			var wx1: float = float(gw["x1"])
+			var wz: float = float(gw["z"])
+			var wy: float = float(gw["y"])
+			# Recessed emerald moss carpet joint bed
+			_craft_push_box(matte_buf, wx0, wx1, wy - 0.025, wy + 0.020, wz - 1.15, wz + 1.15, moss_col)
+			var sx: float = wx0 + 0.25
+			var si: int = 0
+			while sx + 0.90 < wx1:
+				var w_slab: float = 1.05 if (si % 2) == 0 else 0.82
+				var z_jit: float = 0.16 if (si % 3) == 0 else (-0.14 if (si % 3) == 1 else 0.04)
+				var scol: Color = lime_pale if (si % 2) == 0 else lime_warm
+				_craft_push_box(matte_buf, sx, minf(wx1 - 0.15, sx + w_slab), wy + 0.018, wy + 0.068, wz - 0.88 + z_jit, wz + 0.88 + z_jit, scol)
+				sx += w_slab + 0.22
+				si += 1
+		features.append("whitebirch_moss_jointed_limestone_walkways")
+
+		# Carved pale-limestone garden planter borders with humus loam & moss mounds
+		var planter_beds: Array[Dictionary] = [
+			{"x0": 4246.0, "x1": 4262.0, "z0": -1899.5, "z1": -1897.2, "y": 52.0},
+			{"x0": 4282.0, "x1": 4298.0, "z0": -1899.5, "z1": -1897.2, "y": 52.0},
+			{"x0": 4318.0, "x1": 4338.0, "z0": -2207.5, "z1": -2205.2, "y": 68.0},
+			{"x0": 4462.0, "x1": 4482.0, "z0": -2207.5, "z1": -2205.2, "y": 68.0},
+		]
+		for pb: Dictionary in planter_beds:
+			var bx0: float = float(pb["x0"])
+			var bx1: float = float(pb["x1"])
+			var bz0: float = float(pb["z0"])
+			var bz1: float = float(pb["z1"])
+			var by: float = float(pb["y"])
+			_craft_push_box(matte_buf, bx0, bx1, by - 0.025, by + 0.36, bz0, bz0 + 0.26, lime_pale)
+			_craft_push_box(matte_buf, bx0, bx1, by - 0.025, by + 0.36, bz1 - 0.26, bz1, lime_pale)
+			_craft_push_box(matte_buf, bx0, bx0 + 0.26, by - 0.025, by + 0.36, bz0 + 0.26, bz1 - 0.26, lime_pale)
+			_craft_push_box(matte_buf, bx1 - 0.26, bx1, by - 0.025, by + 0.36, bz0 + 0.26, bz1 - 0.26, lime_pale)
+			_craft_push_box(matte_buf, bx0 + 0.24, bx1 - 0.24, by + 0.02, by + 0.30, bz0 + 0.24, bz1 - 0.24, loam_col)
+			var mx_p: float = bx0 + 1.1
+			while mx_p < bx1 - 1.0:
+				var mzc: float = (bz0 + bz1) * 0.5
+				_craft_push_box(matte_buf, mx_p - 0.65, mx_p + 0.65, by + 0.28, by + 0.56, mzc - 0.55, mzc + 0.55, moss_col)
+				_craft_push_box(matte_buf, mx_p - 0.38, mx_p + 0.38, by + 0.54, by + 0.78, mzc - 0.34, mzc + 0.34, moss_col.lightened(0.10))
+				mx_p += 2.2
+		features.append("whitebirch_carved_limestone_planters")
+
+	var mesh := ArrayMesh.new()
+	var surf_idx: int = 0
+	var tri_total: int = 0
+	if not matte_buf.pos.is_empty():
+		var arr_m: Array = []
+		arr_m.resize(Mesh.ARRAY_MAX)
+		arr_m[Mesh.ARRAY_VERTEX] = matte_buf.pos
+		arr_m[Mesh.ARRAY_NORMAL] = matte_buf.nrm
+		arr_m[Mesh.ARRAY_COLOR] = matte_buf.col
+		arr_m[Mesh.ARRAY_INDEX] = matte_buf.idx
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_m)
+		mesh.surface_set_material(surf_idx, _get_district_craft_material("matte"))
+		tri_total += matte_buf.idx.size() / 3
+		surf_idx += 1
+	if not metal_buf.pos.is_empty():
+		var arr_fe: Array = []
+		arr_fe.resize(Mesh.ARRAY_MAX)
+		arr_fe[Mesh.ARRAY_VERTEX] = metal_buf.pos
+		arr_fe[Mesh.ARRAY_NORMAL] = metal_buf.nrm
+		arr_fe[Mesh.ARRAY_COLOR] = metal_buf.col
+		arr_fe[Mesh.ARRAY_INDEX] = metal_buf.idx
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_fe)
+		mesh.surface_set_material(surf_idx, _get_district_craft_material("metal"))
+		tri_total += metal_buf.idx.size() / 3
+		surf_idx += 1
+
+	var craft_root := Node3D.new()
+	craft_root.name = "DistrictDeckCraft"
+	craft_root.set_meta("city_id", city_id)
+	root_node.add_child(craft_root)
+
+	if surf_idx > 0:
+		var mi := MeshInstance3D.new()
+		mi.name = "DistrictDeckCraftMesh_%s" % city_id
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.set_meta("mesh_source", "v5_district_deck_craft")
+		mi.set_meta("city_id", city_id)
+		mi.set_meta("craft_features", features)
+		craft_root.add_child(mi)
+
+	var summary: Dictionary = {
+		"ok": surf_idx > 0,
+		"city_id": city_id,
+		"surface_count": surf_idx,
+		"triangle_count": tri_total,
+		"features": features,
+		"mesh_source": "v5_district_deck_craft",
+	}
+	craft_root.set_meta("district_deck_craft", summary)
+	return summary
+
+
+func _load_mod3b_urban_zones_pack() -> Dictionary:
+	if not _mod3b_urban_zones_pack_cache.is_empty():
+		return _mod3b_urban_zones_pack_cache
+	if not FileAccess.file_exists(MOD3B_URBAN_ZONES_PATH):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MOD3B_URBAN_ZONES_PATH))
+	if parsed is Dictionary:
+		_mod3b_urban_zones_pack_cache = parsed as Dictionary
+	return _mod3b_urban_zones_pack_cache
+
+
+func _build_urban_zone_clusters(
+	masterplan: Dictionary,
+	root_node: Node3D,
+	with_collision: bool,
+	out_errors: Array[String]
+) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var pack: Dictionary = _load_mod3b_urban_zones_pack()
+	var caps: Dictionary = pack.get("capitals", {}) as Dictionary
+	var cap_cfg: Dictionary = caps.get(city_id, {}) as Dictionary
+	var zones: Array = cap_cfg.get("zones", []) as Array
+	var paving_theme: String = str(cap_cfg.get("pavingTheme", ""))
+
+	var uz_root := Node3D.new()
+	uz_root.name = "UrbanZoneClusters"
+	uz_root.set_meta("city_id", city_id)
+	uz_root.set_meta("paving_theme", paving_theme)
+	root_node.add_child(uz_root)
+
+	var expected_items: int = 0
+	var hydrated_items: int = 0
+	var missing_glbs: Array[String] = []
+	var unique_assets: Dictionary = {}
+	var max_grounding_err: float = 0.0
+
+	if pack.is_empty():
+		out_errors.append("missing_mod3b_urban_zones_pack:" + MOD3B_URBAN_ZONES_PATH)
+
+	for z_raw: Variant in zones:
+		if not (z_raw is Dictionary):
+			continue
+		var z_dict: Dictionary = z_raw as Dictionary
+		var z_id: String = str(z_dict.get("id", "zone"))
+		var z_dist: String = str(z_dict.get("district", ""))
+		var items: Array = z_dict.get("items", []) as Array
+		for it_raw: Variant in items:
+			if not (it_raw is Dictionary):
+				continue
+			var it: Dictionary = it_raw as Dictionary
+			expected_items += 1
+			var iid: String = str(it.get("id", "uz_item_%d" % expected_items))
+			var aid: String = str(it.get("assetId", ""))
+			var pos_arr: Array = it.get("posM", [0.0, 0.0, 0.0]) as Array
+			if pos_arr.size() < 3 or aid.is_empty():
+				out_errors.append("urban_zone_invalid_item:%s" % iid)
+				continue
+			var px: float = float(pos_arr[0])
+			var py: float = float(pos_arr[1])
+			var pz: float = float(pos_arr[2])
+			var yaw_deg: float = float(it.get("yawDeg", 0.0))
+			var role: String = str(it.get("role", "urban_prop"))
+			var dry_shell: bool = bool(it.get("dryShellOnly", false))
+
+			var h_opts: Dictionary = {
+				"node_name": iid.validate_node_name(),
+				"forbid_temp_fallback": true,
+				"allow_registry_fallback": false,
+				"collision": with_collision,
+			}
+			var hres: Dictionary = _asset_hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, h_opts) as Dictionary
+			var inst: Node3D = hres.get("node", null) as Node3D
+			var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+			var used_fb: bool = bool(hres.get("used_temp_fallback", false)) or bool(hres.get("fallback_resolved", false))
+			var glb_path: String = str(hres.get("glb_path", ""))
+			if not bool(hres.get("ok", false)) or inst == null or hfrom == "fallback" or hfrom == "catalog_fallback" or used_fb or glb_path.is_empty():
+				if inst != null and is_instance_valid(inst):
+					inst.free()
+				missing_glbs.append("%s:%s" % [iid, aid])
+				out_errors.append("urban_zone_missing_glb:%s:%s:%s" % [iid, aid, str(hres.get("error", hfrom))])
+				continue
+
+			var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, inst)
+			var ground_y: float = _sample_capital_terrace_y(px, pz, py)
+			if absf(ground_y - py) > 0.35:
+				ground_y = py
+			var min_y: float = local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+			inst.name = iid.validate_node_name()
+			inst.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(px, ground_y - min_y, pz))
+			inst.set_meta("entry_id", aid)
+			inst.set_meta("hydrated_from", hfrom)
+			inst.set_meta("glb_path", glb_path)
+			inst.set_meta("urban_zone_id", z_id)
+			inst.set_meta("urban_zone_item_id", iid)
+			inst.set_meta("district", z_dist)
+			inst.set_meta("role", role)
+			inst.set_meta("prop_role", role)
+			inst.set_meta("dry_shell_only", dry_shell)
+			uz_root.add_child(inst)
+
+			var egroup: String = _classify_prop_emissive_group(role)
+			if not egroup.is_empty():
+				_bind_individual_prop_emissive_materials(inst, aid, egroup)
+
+			var actual_min_y: float = inst.position.y + min_y
+			max_grounding_err = maxf(max_grounding_err, absf(actual_min_y - ground_y))
+			hydrated_items += 1
+			unique_assets[aid] = true
+
+	var summary: Dictionary = {
+		"ok": missing_glbs.is_empty() and hydrated_items == expected_items,
+		"city_id": city_id,
+		"paving_theme": paving_theme,
+		"zone_count": zones.size(),
+		"expected_items": expected_items,
+		"hydrated_items": hydrated_items,
+		"unique_assets": unique_assets.size(),
+		"missing_glbs": missing_glbs,
+		"max_grounding_error_m": snappedf(max_grounding_err, 0.0001),
+	}
+	uz_root.set_meta("urban_zone_clusters", summary)
+	return summary
 
 
 # ============================================================================
