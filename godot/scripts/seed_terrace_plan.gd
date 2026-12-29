@@ -599,6 +599,8 @@ static func _score_asset_for_role(asset_id: String, role_key: String, culture: S
 			"flanking_wing":
 				if declared_role in ["watchtower", "guild_hall", "artisan_workshop", "noble_manor", "commercial_shophouse", "residential_rowhouse", "tavern_inn", "customs_hall", "park_gazebo"]:
 					score += 42
+				if low.contains("bridgehead_customs_guardhouse"):
+					score -= 120
 			"threshold_beacon":
 				if declared_role in ["gate_brazier", "harbor_beacon", "streetlamp", "bollard", "signpost"]:
 					score += 48
@@ -1301,8 +1303,11 @@ static func build_precinct_compounds(
 				placed_focals += 1
 
 		# --- TIER 2: Flanking Cloister / Side Pavilions (2..6 paired wings on staggered elevation) ---
+		# If compiled masterplan block templates ALREADY placed >= min_flank verified wings around
+		# this landmark, do NOT jam extra raised MultiMesh buildings onto its flanks!
 		var flank_z_slots: Array[float] = [hd * 0.25, -hd * 0.45, hd * 0.72]
-		var desired_flanks: int = clampi(4 if bool(lm["is_flagship"]) else 2, min_flank, max_flank)
+		var desired_flanks: int = min_flank if placed_wings >= min_flank else clampi(4 if bool(lm["is_flagship"]) else 2, min_flank, max_flank)
+		var safe_wing_lat: float = maxf(wing_lat, hw + 9.2)
 		for fz: float in flank_z_slots:
 			if placed_wings >= desired_flanks:
 				break
@@ -1310,11 +1315,11 @@ static func build_precinct_compounds(
 				if placed_wings >= desired_flanks:
 					break
 				var placed_this: bool = false
-				for lat_try: float in [wing_lat, wing_lat + 3.4, hw + 4.2, wing_lat + 6.8]:
+				for lat_try: float in [safe_wing_lat, safe_wing_lat + 3.6, safe_wing_lat + 7.2]:
 					if try_place_local.call(
 						Vector2(side * lat_try, fz),
 						"flanking_cloister", y_flank, wing_id, "precinct_flanking_wing",
-						side * -PI * 0.5, 2.7, 7.2, Vector3(0.92, 0.94, 0.92), true
+						side * -PI * 0.5, 4.4, 7.2, Vector3(0.88, 0.90, 0.88), true
 					):
 						placed_wings += 1
 						placed_this = true
@@ -1322,7 +1327,7 @@ static func build_precinct_compounds(
 				# Add lateral enclosing wall between flanking wings
 				planned_walls += 1
 				if placed_this and try_place_local.call(
-					Vector2(side * (wing_lat + 0.5), fz - 4.2),
+					Vector2(side * (safe_wing_lat + 0.5), fz - 4.2),
 					"flanking_cloister", y_flank, wall_id, "precinct_enclosing_wall",
 					side * -PI * 0.5, 1.5, 3.2, Vector3(0.90, 0.88, 0.90), true
 				):
@@ -1335,9 +1340,9 @@ static func build_precinct_compounds(
 					if placed_wings >= min_flank:
 						break
 					if try_place_local.call(
-						Vector2(side * (hw + 3.8), z_try),
+						Vector2(side * (hw + 7.4), z_try),
 						"flanking_cloister", y_flank, wing_id, "precinct_flanking_wing",
-						side * -PI * 0.5, 2.0, 6.2, Vector3(0.84, 0.86, 0.84), true
+						side * -PI * 0.5, 3.4, 6.2, Vector3(0.82, 0.84, 0.82), true
 					):
 						placed_wings += 1
 
@@ -1425,6 +1430,35 @@ static func build_precinct_compounds(
 						ang, 0.78, 3.0, Vector3(0.85, 0.85, 0.85), true
 					):
 						placed_focals += 1
+
+		# Guarantee >= 2 distinct physical elevation tiers via compact raised stone-plinth lanterns/planters
+		# (NEVER oversized building wings!) when compiled masterplan blocks already provide flanking wings.
+		if active_tier_ys.size() < 3 or placements.is_empty():
+			var tier_beacons: Array[Dictionary] = [
+				{"xz": Vector2(-(hw + 6.6), hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(hw + 6.6, hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(-(hw + 6.6), -hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(hw + 6.6, -hd * 0.35), "tier": "flanking_cloister", "y": y_flank},
+				{"xz": Vector2(-(hw * 0.85), -(hd + 5.2)), "tier": "rear_bastion_or_garden", "y": y_rear},
+				{"xz": Vector2(hw * 0.85, -(hd + 5.2)), "tier": "rear_bastion_or_garden", "y": y_rear},
+				{"xz": Vector2(-(portal_hw + 4.8), hd + 6.5), "tier": "entry_forecourt", "y": y_forecourt},
+				{"xz": Vector2(portal_hw + 4.8, hd + 6.5), "tier": "entry_forecourt", "y": y_forecourt},
+			]
+			for tb_s: Dictionary in tier_beacons:
+				if active_tier_ys.size() >= 3 and placements.size() >= 2:
+					break
+				var tb_tier: String = str(tb_s["tier"])
+				if active_tier_ys.has(tb_tier) and placements.size() >= 2:
+					continue
+				if try_place_local.call(
+					tb_s["xz"] as Vector2,
+					tb_tier,
+					float(tb_s["y"]),
+					beacon_id,
+					"precinct_courtyard_focal",
+					0.0, 0.78, 3.0, Vector3(0.88, 0.88, 0.88), true
+				):
+					placed_focals += 1
 
 		# Count distinct physical elevation levels actually realized across the compound (>= 0.35m apart).
 		var realized_ys: Array[float] = []

@@ -353,8 +353,35 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
           }
         }
         const inset = (tb.y > minCityElev + 1.5) ? 3.2 : 2.4;
+        const slabId = `slab_${d.id}_y${Math.round(tb.y)}`;
+        // Match unified Copperanvil & Ironthorn continuous terraced decks (ZERO sunken concrete pits!)
+        if (cityId === 'capital_copperanvil_ironvein') {
+          if (slabId === 'slab_ironvein_blast_forge_street_y128') {
+            renderX0 = Math.min(renderX0, -4468.0);
+            renderX1 = Math.max(renderX1, -4254.0);
+            renderZ0 = Math.min(renderZ0, -1816.0);
+            renderZ1 = Math.max(renderZ1, -1680.0);
+          } else if (slabId === 'slab_ironvein_deepforge_railworks_y128') {
+            renderX0 = Math.min(renderX0, -4316.0);
+            renderX1 = Math.max(renderX1, -4145.0);
+            renderZ0 = Math.min(renderZ0, -1895.0);
+            renderZ1 = Math.max(renderZ1, -1768.0);
+          }
+        } else if (cityId === 'capital_ironthorn_frostgate') {
+          if (slabId === 'slab_frostgate_supply_street_y208') {
+            renderX0 = Math.min(renderX0, -1085.0);
+            renderX1 = Math.max(renderX1, -722.0);
+            renderZ0 = Math.min(renderZ0, -5574.0);
+            renderZ1 = Math.max(renderZ1, -5326.0);
+          }
+        } else if (cityId === 'capital_emeraldbough_whitebirch') {
+          if (slabId === 'slab_whitebirch_botanical_market_glade_y52') {
+            renderX0 = Math.min(renderX0, 4235.0);
+            renderZ1 = Math.max(renderZ1, -1982.0);
+          }
+        }
         out.push({
-          id: `slab_${d.id}_y${Math.round(tb.y)}`,
+          id: slabId,
           district: d.id,
           x0: renderX0 + inset,
           x1: renderX1 - inset,
@@ -401,6 +428,23 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
         renderZ1: 942.0,
         y: 18.0,
         tier: 'market',
+      });
+    }
+    // Add unified mid-tier central alpine bastion terrace on Ironthorn (y=216) matching hydrator
+    if (cityId === 'capital_ironthorn_frostgate') {
+      out.push({
+        id: 'slab_frostgate_central_bastion_y216',
+        district: 'frostgate_garrison_barracks',
+        x0: -1008.0,
+        x1: -892.0,
+        z0: -5568.0,
+        z1: -5510.0,
+        renderX0: -1012.0,
+        renderX1: -888.0,
+        renderZ0: -5574.0,
+        renderZ1: -5506.0,
+        y: 216.0,
+        tier: 'inner_city',
       });
     }
     return out.filter((s) => (s.x1 - s.x0) >= 12.0 && (s.z1 - s.z0) >= 12.0);
@@ -473,7 +517,7 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     return centerSlab;
   }
 
-  function hitsFlagshipCorridor(box, y, margin = 5.2) {
+  function hitsFlagshipCorridor(box, y, margin = 5.8) {
     for (const fh of flagshipHalls) {
       if (Math.abs(y - fh.pos[1]) > 4.5) continue;
       if (aabbOverlapsXZ(box, fh.box, 0) || aabbDistanceXZ(box, fh.box) < margin) return true;
@@ -588,7 +632,7 @@ function buildSpatialIndex(mp, catalogById, mod3bSpans, mod3bUz) {
     if (hitsElevationStep(box, posM[1], opts.stepMargin ?? 3.8)) return null;
     if (hitsWater(box, posM[1])) return null;
     if (hitsProtectedOrInfra(box, posM[1])) return null;
-    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? 5.2)) return null;
+    if (hitsFlagshipCorridor(box, posM[1], opts.flagshipMargin ?? 5.8)) return null;
     if (hitsCameras(box, true)) return null;
 
     // Against roads (must stay clear of carriageway + gutter + curb + 0.35m)
@@ -1099,6 +1143,324 @@ function compileCapital(mp, templatesDoc, catalogById, mod3bSpans, mod3bUz) {
     // 1c. Sanctuary courtyard props (braziers flanking portal, fountains, trees+collars, hedges, benches)
     const propPlaced = stampTemplateProps(sancTmpl, fh.pos[0], y, fh.pos[2], yaw, fh.district, blockId, 'sanc');
     if (placedParts + propPlaced > 0) blockStats.sanctuary_precinct_block++;
+  }
+
+  // =========================================================================
+  // PASS 1.5: Bespoke Masterplan Foreground & Sanctuary Apron Blocks
+  //           Eliminates EVERY visually prominent foreground concrete apron:
+  //           - Greyharbor Acropolis bottom-left street frontage + south cloister promenade + east compound
+  //           - Emeraldbough bottom-left mossy bastion sylvan botanical grove & pavilion
+  //           - Morningstar north market terrace cypress/oak/lilac royal garden border
+  //           - Copperanvil bottom-right bastion guild forge compound & unified pit forge rows
+  //           - Ironthorn bottom-left footbridge guardhouse block & lower-right garrison compound
+  // =========================================================================
+  if (cityId === 'pilot_port_hydro_megacity') {
+    const flCit = facLayer('citadel');
+    const wallAid = resolvePaletteSlot(palette, 'wall', 'wall_segment');
+    // 1.5a. Acropolis bottom-left foreground walled townhouse compound (`x = 246..312, z = -1072..-1056`)
+    //       Double-tier block so visible foreground (`x = 280..314, z = -1068..-1055`) is rich enclosed architecture!
+    let prevFg = '';
+    const fgSlots = [
+      [246, -1070.5, 180], [258.6, -1070.5, 180], [271.2, -1070.5, 180],
+      [283.8, -1070.5, 180], [296.4, -1070.5, 180],
+      [282.0, -1058.5, 0], [294.5, -1058.5, 90], [304.5, -1058.5, 90],
+    ];
+    for (let fi = 0; fi < fgSlots.length; fi++) {
+      const [fx, fz, fyaw] = fgSlots[fi];
+      const aid = pickVariedAsset(varietyPool, 17 + fi, fx, fz, 136, prevFg);
+      if (idx.tryAddBuilding({
+        prefix: 'acro_fg',
+        assetId: aid,
+        district: 'acropolis_citadel',
+        lotId: `blk_courtyard_acropolis_fg_row_${fi}`,
+        posM: [fx, 136, fz],
+        yawDeg: fyaw,
+        role: fi % 2 === 0 ? 'noble_manor' : 'residential_rowhouse',
+        facadeBindingLayer: flCit,
+        opts: { flagshipMargin: 5.8 },
+      })) {
+        prevFg = aid;
+      }
+    }
+    // Walled south promenade garden bordering the foreground block cleanly inside z1=-1052.5
+    for (let wi = 0; wi < 6; wi++) {
+      const wx = 252 + wi * 10.2;
+      idx.tryAddBuilding({
+        prefix: 'acro_fg_w',
+        assetId: wallAid,
+        district: 'acropolis_citadel',
+        lotId: `blk_courtyard_acropolis_fg_wall_${wi}`,
+        posM: [wx, 136, -1055.0],
+        yawDeg: 0,
+        role: 'streetwall_connector',
+        facadeBindingLayer: flCit,
+      });
+      idx.tryAddCoSeatedTreeAndCollar({
+        prefix: 'acro_fg_g',
+        treeAssetId: resolvePaletteSlot(palette, 'prop', wi % 2 === 0 ? 'tree' : 'tree_alt'),
+        collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
+        district: 'acropolis_citadel',
+        clusterId: 'blk_courtyard_acropolis_fg',
+        posM: [wx + 3.8, 136, -1061.5],
+        yawDeg: wi * 45,
+      });
+    }
+    // 1.5b. Bottom-right corridor walled cloister garden & promenade between south avenue & cathedral
+    //       (`x = 324..360, z = -1067..-1055`, strictly >= 6.0m clear of cathedral west wall & inside z1=-1052.5!)
+    const southCloisterPts = [
+      [327, -1057.5, 'tree'], [335, -1056.5, 'hedge'], [342, -1057.5, 'tree_alt'],
+      [350, -1057.5, 'tree'], [357, -1057.5, 'hedge'],
+      [331, -1063.0, 'fountain'], [337, -1062.0, 'bench'], [354, -1063.5, 'tree_alt'],
+      [348, -1063.5, 'planter'], [326, -1064.5, 'lamp'], [357, -1066.5, 'bench'],
+      // East cloister promenade between cathedral east wall (x=382) and east compound (x=408)
+      [391, -1058.0, 'tree'], [398, -1058.0, 'hedge'], [395, -1066.0, 'fountain'],
+      [391, -1073.5, 'tree_alt'], [399, -1073.5, 'bench'],
+      [414, -1056.0, 'tree'], [428, -1056.0, 'tree_alt'], [442, -1056.0, 'tree'], [456, -1056.0, 'tree_alt'],
+    ];
+    for (let sci = 0; sci < southCloisterPts.length; sci++) {
+      const [sx, sz, kind] = southCloisterPts[sci];
+      if (kind === 'tree' || kind === 'tree_alt') {
+        idx.tryAddCoSeatedTreeAndCollar({
+          prefix: 'acro_cloister',
+          treeAssetId: resolvePaletteSlot(palette, 'prop', kind),
+          collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
+          district: 'acropolis_citadel',
+          clusterId: 'blk_sanctuary_gh_cinder_crown_audience_nave',
+          posM: [sx, 136, sz],
+          yawDeg: sci * 37,
+        });
+      } else {
+        const keyMap = { hedge: 'hedge_planter', planter: 'step_planter', bench: 'bench', lamp: 'streetlamp', fountain: 'fountain' };
+        const roleMap = { hedge: 'planter', planter: 'planter', bench: 'bench', lamp: 'streetlamp', fountain: 'dry_fountain' };
+        idx.tryAddProp({
+          prefix: 'acro_cloister',
+          assetId: resolvePaletteSlot(palette, 'prop', keyMap[kind]),
+          district: 'acropolis_citadel',
+          clusterId: 'blk_sanctuary_gh_cinder_crown_audience_nave',
+          propRole: roleMap[kind],
+          surfaceZone: 'plaza',
+          posM: [sx, 136, sz],
+          yawDeg: 0,
+        });
+      }
+    }
+    // Continuous low stone cloister screen walls cleanly inset at z = -1055.0 (well inside z1=-1052.5!)
+    for (const wx of [324, 333, 342, 351, 392, 404, 418, 432, 446, 460]) {
+      idx.tryAddBuilding({
+        prefix: 'acro_prom_w',
+        assetId: wallAid,
+        district: 'acropolis_citadel',
+        lotId: `blk_sanctuary_acropolis_prom_wall_${wx}`,
+        posM: [wx, 136, -1054.5],
+        yawDeg: 0,
+        role: 'streetwall_connector',
+        facadeBindingLayer: flCit,
+      });
+    }
+    // 1.5c. East Acropolis Sanctuary Courtyard Compound cleanly >= 6.2m east of cathedral (`x = 398..466, z = -1096..-1062`)
+    let prevEast = '';
+    const eastSlots = [
+      [408, -1064, 180], [422, -1064, 180], [436, -1064, 180], [450, -1064, 180], [463, -1064, 180],
+      [404, -1084, 0], [419, -1084, 0], [434, -1084, 0], [449, -1084, 0], [463, -1084, 0],
+    ];
+    for (let ei = 0; ei < eastSlots.length; ei++) {
+      const [ex, ez, eyaw] = eastSlots[ei];
+      const aid = pickVariedAsset(varietyPool, 29 + ei, ex, ez, 136, prevEast);
+      if (idx.tryAddBuilding({
+        prefix: 'acro_east',
+        assetId: aid,
+        district: 'acropolis_citadel',
+        lotId: `blk_courtyard_acropolis_east_${ei}`,
+        posM: [ex, 136, ez],
+        yawDeg: eyaw,
+        role: ei % 2 === 0 ? 'noble_manor' : 'residential_rowhouse',
+        facadeBindingLayer: flCit,
+        opts: { flagshipMargin: 6.0 },
+      })) {
+        prevEast = aid;
+      }
+    }
+  } else if (cityId === 'capital_emeraldbough_whitebirch') {
+    // P1 Polish: Lush sylvan botanical garden pavilions + dense birch/oak/poplar grove on bottom-left bastion lawn!
+    const flMkt = facLayer('market');
+    const pavAidA = pickVariedAsset(varietyPool, 3, 4246, -2002, 52, '');
+    idx.tryAddBuilding({
+      prefix: 'eb_lawn_pav',
+      assetId: pavAidA,
+      district: 'whitebirch_botanical_market_glade',
+      lotId: 'blk_courtyard_eb_botanical_lawn_pav_0',
+      posM: [4246, 52, -2002],
+      yawDeg: 90,
+      role: 'market_arcade',
+      facadeBindingLayer: flMkt,
+    });
+    const pavAidB = pickVariedAsset(varietyPool, 7, 4246, -2026, 52, pavAidA);
+    idx.tryAddBuilding({
+      prefix: 'eb_lawn_pav',
+      assetId: pavAidB,
+      district: 'whitebirch_botanical_market_glade',
+      lotId: 'blk_courtyard_eb_botanical_lawn_pav_1',
+      posM: [4246, 52, -2026],
+      yawDeg: 90,
+      role: 'market_arcade',
+      facadeBindingLayer: flMkt,
+    });
+    const ebTrees = ['tree', 'tree_alt', 'tree_c', 'tree_d'].filter((k) => palette.props[k]);
+    const ebGrovePts = [
+      [4242, -1990], [4250, -1990], [4242, -2014], [4252, -2014],
+      [4242, -2038], [4251, -2038], [4242, -2049], [4252, -2049],
+    ];
+    for (let gi = 0; gi < ebGrovePts.length; gi++) {
+      const [gx, gz] = ebGrovePts[gi];
+      idx.tryAddCoSeatedTreeAndCollar({
+        prefix: 'eb_lawn_grove',
+        treeAssetId: resolvePaletteSlot(palette, 'prop', ebTrees[gi % ebTrees.length]),
+        collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
+        district: 'whitebirch_botanical_market_glade',
+        clusterId: 'blk_park_eb_botanical_lawn',
+        posM: [gx, 52, gz],
+        yawDeg: gi * 43,
+      });
+      idx.tryAddProp({
+        prefix: 'eb_lawn_bed',
+        assetId: resolvePaletteSlot(palette, 'prop', gi % 2 === 0 ? 'bloom_shrub' : 'garden_bed'),
+        district: 'whitebirch_botanical_market_glade',
+        clusterId: 'blk_park_eb_botanical_lawn',
+        propRole: 'planter',
+        surfaceZone: 'plaza',
+        posM: [gx + 3.2, 52, gz + 2.2],
+        yawDeg: 0,
+      });
+    }
+  } else if (cityId === 'capital_morningstar_dawncrest') {
+    // P1 Polish: Flowering lilac & shade oak border along north market terrace edge facing the royal garden
+    const msTrees = ['tree', 'tree_alt', 'tree_c', 'tree_d'].filter((k) => palette.props[k]);
+    for (let mi = 0; mi < 12; mi++) {
+      const mx = 3850 + mi * 9.5;
+      idx.tryAddCoSeatedTreeAndCollar({
+        prefix: 'ms_garden_rim',
+        treeAssetId: resolvePaletteSlot(palette, 'prop', msTrees[mi % msTrees.length]),
+        collarAssetId: resolvePaletteSlot(palette, 'prop', 'tree_collar'),
+        district: 'dawncrest_sunmeadow_market_ring',
+        clusterId: 'blk_park_ms_royal_strip',
+        posM: [mx, 18, 895.5],
+        yawDeg: mi * 31,
+      });
+    }
+  } else if (cityId === 'capital_copperanvil_ironvein') {
+    // Pack unified north forge yard (`z = -1802..-1756`, formerly the two sunken pits!),
+    // back row behind left street (`z = -1700..-1688`), and bottom-right bastion (`ironvein_canyon_gate`)!
+    const flForge = facLayer('guild');
+    const wallAid = resolvePaletteSlot(palette, 'wall', 'wall_segment');
+    let prevCa = '';
+    const caForgeLots = [
+      // Former center-left sunken pit (now unified y=128 heavy foundry yard!)
+      [-4444, -1764, 0], [-4430, -1764, 0], [-4416, -1764, 0], [-4402, -1764, 0], [-4388, -1764, 0],
+      [-4444, -1792, 0], [-4430, -1792, 0], [-4416, -1792, 0], [-4402, -1792, 0], [-4388, -1792, 0],
+      // Former center-right sunken pit (now unified y=128 ironworks compound!)
+      [-4352, -1764, 0], [-4338, -1764, 0], [-4324, -1764, 0], [-4310, -1764, 0], [-4296, -1764, 0], [-4282, -1764, 0],
+      [-4352, -1792, 0], [-4338, -1792, 0], [-4324, -1792, 0], [-4310, -1792, 0], [-4296, -1792, 0], [-4282, -1792, 0],
+      // Back-row walled foundry sheds behind left foreground street (`z = -1696`)
+      [-4444, -1696, 180], [-4428, -1696, 180], [-4412, -1696, 180], [-4396, -1696, 180],
+      [-4380, -1696, 180], [-4364, -1696, 180], [-4348, -1696, 180], [-4332, -1696, 180],
+      [-4316, -1696, 180], [-4300, -1696, 180], [-4284, -1696, 180], [-4268, -1696, 180],
+      // Bottom-right walled guild forge bastion (`ironvein_deepforge_railworks` / `ironvein_canyon_gate`)
+      [-4252, -1792, 90], [-4236, -1792, 0], [-4220, -1792, 0], [-4204, -1792, 0],
+      [-4252, -1818, 90], [-4236, -1818, 0], [-4220, -1818, 0],
+    ];
+    for (let ci = 0; ci < caForgeLots.length; ci++) {
+      const [cx, cz, cyaw] = caForgeLots[ci];
+      const aid = pickVariedAsset(varietyPool, 11 + ci, cx, cz, 128, prevCa);
+      if (idx.tryAddBuilding({
+        prefix: 'ca_forge_blk',
+        assetId: aid,
+        district: 'ironvein_blast_forge_street',
+        lotId: `blk_courtyard_ironvein_foundry_${ci}`,
+        posM: [cx, 128, cz],
+        yawDeg: cyaw,
+        role: ci % 3 === 0 ? 'artisan_workshop' : 'commercial_shophouse',
+        facadeBindingLayer: flForge,
+      })) {
+        prevCa = aid;
+      }
+      if (ci % 2 === 0) {
+        idx.tryAddBuilding({
+          prefix: 'ca_forge_w',
+          assetId: wallAid,
+          district: 'ironvein_blast_forge_street',
+          lotId: `blk_courtyard_ironvein_foundry_w_${ci}`,
+          posM: [cx, 128, cz + (cyaw === 0 ? 11.0 : -11.0)],
+          yawDeg: cyaw,
+          role: 'streetwall_connector',
+          facadeBindingLayer: flForge,
+        });
+      }
+    }
+  } else if (cityId === 'capital_ironthorn_frostgate') {
+    // Pack Ironthorn's unified y=208 lower alpine bastion deck:
+    // - Bottom-left guardhouse/barracks courtyard around the footbridge (`x = -1076..-965, z = -5360..-5336`)
+    // - Lower-right garrison compound under garrison_barracks (`x = -885..-735, z = -5450..-5400`)
+    // - West yard behind far-left street row (`x = -1076..-1012, z = -5450..-5402`)
+    const flAlpine = facLayer('guild');
+    const wallAid = resolvePaletteSlot(palette, 'wall', 'wall_segment');
+    let prevIt = '';
+    const itLots = [
+      // Bottom-left guardhouse/barracks block around footbridge
+      [-1068, -5348, 180], [-1052, -5348, 180], [-1036, -5348, 180], [-1020, -5348, 180],
+      [-1004, -5348, 180], [-988, -5348, 180], [-972, -5348, 180],
+      // Lower-right garrison courtyard compound (formerly empty concrete trough!)
+      [-880, -5412, 0], [-864, -5412, 0], [-848, -5412, 0], [-832, -5412, 0],
+      [-816, -5412, 0], [-800, -5412, 0], [-784, -5412, 0], [-768, -5412, 0], [-752, -5412, 0],
+      [-880, -5442, 180], [-864, -5442, 180], [-848, -5442, 180], [-832, -5442, 180],
+      [-816, -5442, 180], [-800, -5442, 180], [-784, -5442, 180], [-768, -5442, 180], [-752, -5442, 180],
+      // West bastion yard behind left street row
+      [-1070, -5414, 0], [-1054, -5414, 0], [-1038, -5414, 0], [-1022, -5414, 0],
+      [-1070, -5442, 180], [-1054, -5442, 180], [-1038, -5442, 180], [-1022, -5442, 180],
+    ];
+    for (let ii = 0; ii < itLots.length; ii++) {
+      const [ix, iz, iyaw] = itLots[ii];
+      const aid = pickVariedAsset(varietyPool, 7 + ii, ix, iz, 208, prevIt);
+      if (idx.tryAddBuilding({
+        prefix: 'it_garr_blk',
+        assetId: aid,
+        district: 'frostgate_supply_street',
+        lotId: `blk_courtyard_ironthorn_garrison_${ii}`,
+        posM: [ix, 208, iz],
+        yawDeg: iyaw,
+        role: ii % 3 === 0 ? 'guild_hall' : 'residential_rowhouse',
+        facadeBindingLayer: flAlpine,
+      })) {
+        prevIt = aid;
+      }
+      if (ii % 2 === 0) {
+        idx.tryAddBuilding({
+          prefix: 'it_garr_w',
+          assetId: wallAid,
+          district: 'frostgate_supply_street',
+          lotId: `blk_courtyard_ironthorn_garrison_w_${ii}`,
+          posM: [ix, 208, iz + (iyaw === 0 ? 11.5 : -11.5)],
+          yawDeg: iyaw,
+          role: 'streetwall_connector',
+          facadeBindingLayer: flAlpine,
+        });
+      }
+    }
+    // Central y=216 stepped alpine bastion court flanking the grand stair (`x = -1004..-896, z = -5560..-5518`)
+    for (const [cx, cz, cyaw] of [[-992, -5536, 90], [-978, -5548, 0], [-922, -5548, 0], [-908, -5536, -90]]) {
+      const aid = pickVariedAsset(varietyPool, Math.abs(cx), cx, cz, 216, prevIt);
+      if (idx.tryAddBuilding({
+        prefix: 'it_mid_blk',
+        assetId: aid,
+        district: 'frostgate_garrison_barracks',
+        lotId: `blk_courtyard_ironthorn_mid_${Math.abs(cx)}`,
+        posM: [cx, 216, cz],
+        yawDeg: cyaw,
+        role: 'guild_hall',
+        facadeBindingLayer: flAlpine,
+      })) {
+        prevIt = aid;
+      }
+    }
   }
 
   // =========================================================================

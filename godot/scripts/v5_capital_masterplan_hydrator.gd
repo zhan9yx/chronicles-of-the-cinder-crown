@@ -1551,8 +1551,8 @@ func _resolve_festoon_endpoint(
 	# 2. Fallback: grounded wrought-iron anchor lamp post strictly outside road (>= road_w*0.5+0.85m)
 	#    and strictly outside every building footprint (>= 0.75m margin).
 	var min_post_dist: float = maxf(nom_dist, road_half_w + 0.85)
-	var dist_nudges: Array[float] = [0.0, 0.9, 1.8, 2.8, 3.8, -0.8, 4.8]
-	var tang_nudges: Array[float] = [0.0, 1.5, -1.5, 3.0, -3.0]
+	var dist_nudges: Array[float] = [0.0, 0.9, 1.8, 2.8, 3.8, -0.8, 4.8, 6.0, 7.5]
+	var tang_nudges: Array[float] = [0.0, 1.5, -1.5, 3.0, -3.0, 4.8, -4.8, 6.8, -6.8]
 	var chosen_xz: Vector2 = mid_xz + dir_out * min_post_dist
 	var found_clear: bool = false
 	for tn: float in tang_nudges:
@@ -1565,10 +1565,17 @@ func _resolve_festoon_endpoint(
 				break
 		if found_clear:
 			break
+	if not found_clear:
+		var wide_wall: Dictionary = _find_qualifying_wall_anchor(
+			mid_xz, dir_out, nom_dist, min_wall_dist, anchor_y, obbs, 7.5
+		)
+		if not wide_wall.is_empty():
+			return wide_wall
 	var ground_y: float = _sample_capital_terrace_y(chosen_xz.x, chosen_xz.y, fallback_ground_y)
+	var eff_anchor_y: float = clampf(anchor_y, ground_y + 4.2, ground_y + 12.5)
 	return {
 		"anchor_type": "lamp_post",
-		"pos": Vector3(chosen_xz.x, anchor_y, chosen_xz.y),
+		"pos": Vector3(chosen_xz.x, eff_anchor_y, chosen_xz.y),
 		"normal": Vector3(-dir_out.x, 0.0, -dir_out.y),
 		"building_id": "",
 		"ground_y": ground_y,
@@ -2307,36 +2314,36 @@ func _get_capital_masonry_profile(city_id: String, facade_layer: int) -> Diction
 		return {
 			"use_biome_profile": true,
 			"articulate_v6_relief": true,
-			"wall_pri": 13,
-			"wall_sec": 19,
-			"wall_tint": Color(0.30, 0.39, 0.56, 0.34),
-			"wall_alt_tint": Color(0.36, 0.45, 0.62, 0.30),
-			"plinth_pri": 13,
-			"plinth_sec": 19,
-			"plinth_tint": Color(0.24, 0.32, 0.46, 0.42),
-			"pilaster_pri": 13,
-			"pilaster_sec": 12,
-			"pilaster_tint": Color(0.46, 0.54, 0.70, 0.24),
-			"recess_pri": 13,
-			"recess_sec": 19,
-			"recess_tint": Color(0.20, 0.26, 0.38, 0.42),
-			"stringcourse_pri": 13,
-			"stringcourse_sec": 12,
-			"stringcourse_tint": Color(0.50, 0.58, 0.72, 0.22),
+			"wall_pri": 11,
+			"wall_sec": 3,
+			"wall_tint": Color(0.20, 0.25, 0.34, 0.54),
+			"wall_alt_tint": Color(0.24, 0.30, 0.40, 0.48),
+			"plinth_pri": 11,
+			"plinth_sec": 3,
+			"plinth_tint": Color(0.15, 0.19, 0.27, 0.60),
+			"pilaster_pri": 3,
+			"pilaster_sec": 11,
+			"pilaster_tint": Color(0.28, 0.34, 0.44, 0.44),
+			"recess_pri": 11,
+			"recess_sec": 3,
+			"recess_tint": Color(0.12, 0.15, 0.21, 0.58),
+			"stringcourse_pri": 3,
+			"stringcourse_sec": 11,
+			"stringcourse_tint": Color(0.36, 0.42, 0.52, 0.34),
 			"coping_pri": 6,
 			"coping_sec": 12,
-			"coping_tint": Color(1.16, 1.22, 1.34, 0.12),
-			"parapet_wall_pri": 13,
-			"parapet_wall_sec": 19,
-			"parapet_wall_tint": Color(0.32, 0.41, 0.58, 0.32),
+			"coping_tint": Color(1.22, 1.28, 1.40, 0.12),
+			"parapet_wall_pri": 11,
+			"parapet_wall_sec": 3,
+			"parapet_wall_tint": Color(0.22, 0.27, 0.36, 0.52),
 			"parapet_cap_pri": 6,
 			"parapet_cap_sec": 12,
-			"parapet_cap_tint": Color(1.16, 1.22, 1.34, 0.12),
-			"viaduct_pri": 13,
-			"viaduct_sec": 19,
-			"viaduct_tint": Color(0.32, 0.40, 0.56, 0.32),
-			"foliage_tint": Color(0.24, 0.42, 0.34, 0.24),
-			"soil_tint": Color(0.28, 0.31, 0.36, 0.30),
+			"parapet_cap_tint": Color(1.22, 1.28, 1.40, 0.12),
+			"viaduct_pri": 11,
+			"viaduct_sec": 3,
+			"viaduct_tint": Color(0.22, 0.27, 0.36, 0.50),
+			"foliage_tint": Color(0.22, 0.40, 0.32, 0.24),
+			"soil_tint": Color(0.26, 0.29, 0.35, 0.30),
 			"pier_spacing_m": 5.2,
 			"arch_style": "pointed",
 			"has_crenellations": true,
@@ -2868,6 +2875,28 @@ func _build_district_terraces(
 				if dev < float(tb["y"]) - 1.5:
 					vis_base_y = dev
 			var slab_name: String = "Terrace_%s_y%d" % [did, int(round(float(tb["y"])))]
+			# Unify Copperanvil's lower y=128 forge deck flush to the north y=136 bastion wall & east railworks
+			# so ZERO sheer empty concrete pits open between foreground street & upper terrace walls!
+			if city_id == "capital_copperanvil_ironvein":
+				if slab_name == "Terrace_ironvein_blast_forge_street_y128":
+					x0 = minf(x0, -4468.0)
+					x1 = maxf(x1, -4254.0)
+					z0 = minf(z0, -1816.0)
+					z1 = maxf(z1, -1680.0)
+				elif slab_name == "Terrace_ironvein_deepforge_railworks_y128":
+					x0 = minf(x0, -4316.0)
+					x1 = maxf(x1, -4145.0)
+					z0 = minf(z0, -1895.0)
+					z1 = maxf(z1, -1768.0)
+			# Unify Ironthorn's lower y=208 alpine bastion deck seamlessly across the entire foreground,
+			# muster yard, east barracks apron & central approach valley (ZERO dark greybox chasm pits
+			# and ZERO thin floating footbridge gap at south_pass_bastion!).
+			elif city_id == "capital_ironthorn_frostgate":
+				if slab_name == "Terrace_frostgate_supply_street_y208":
+					x0 = minf(x0, -1085.0)
+					x1 = maxf(x1, -722.0)
+					z0 = minf(z0, -5574.0)
+					z1 = maxf(z1, -5326.0)
 			generic_slabs.append({
 				"name": slab_name,
 				"x0": x0, "x1": x1, "z0": z0, "z1": z1,
@@ -2878,6 +2907,22 @@ func _build_district_terraces(
 			var rect_rec: Dictionary = {"name": slab_name, "x0": x0, "x1": x1, "z0": z0, "z1": z1, "y": float(tb["y"])}
 			all_terrace_rects.append(rect_rec)
 			_terrace_elevation_rects.append(rect_rec)
+
+	# Add unified mid-tier central alpine bastion terrace on Ironthorn (y=216) bridging
+	# hunters_ward & garrison_barracks cleanly beneath the citadel grand stair & lateral terrace avenues.
+	if city_id == "capital_ironthorn_frostgate":
+		var it_prof: Dictionary = _get_capital_masonry_profile(city_id, 15)
+		var it_mid_slab: Dictionary = {
+			"name": "Terrace_frostgate_central_bastion_y216",
+			"x0": -1012.0, "x1": -888.0, "z0": -5574.0, "z1": -5506.0,
+			"y_top": 215.975, "drop_m": 24.0,
+			"surf_layer": 19, "side_layer": int(it_prof.get("wall_pri", 11)), "eff_fac_layer": 15,
+			"did": "frostgate_garrison_barracks", "articulate": true, "profile": it_prof, "vis_base_y": 208.0,
+		}
+		generic_slabs.append(it_mid_slab)
+		var it_mid_rect: Dictionary = {"name": "Terrace_frostgate_central_bastion_y216", "x0": -1012.0, "x1": -888.0, "z0": -5574.0, "z1": -5506.0, "y": 216.0}
+		all_terrace_rects.append(it_mid_rect)
+		_terrace_elevation_rects.append(it_mid_rect)
 
 	for gs: Dictionary in generic_slabs:
 		var gs_did: String = str(gs["did"])
@@ -3342,16 +3387,16 @@ func _build_capital_framing_backdrop(masterplan: Dictionary, min_city_elev: floa
 	var tint_base := Color(0.86, 0.92, 0.80, 0.20)
 	var fac_l: int = 7
 	if city_id == "capital_ironthorn_frostgate":
-		pri_base = 19
-		sec_base = 16
+		pri_base = 2
+		sec_base = 3
 		ridge_h = 135.0
-		tint_base = Color(0.86, 0.91, 0.97, 0.16)
+		tint_base = Color(0.84, 0.90, 0.98, 0.24)
 		fac_l = 15
 	elif city_id == "capital_copperanvil_ironvein":
-		pri_base = 16
+		pri_base = 3
 		sec_base = 2
-		ridge_h = 105.0
-		tint_base = Color(0.76, 0.58, 0.46, 0.24)
+		ridge_h = 108.0
+		tint_base = Color(0.32, 0.27, 0.26, 0.38)
 		fac_l = 13
 	elif city_id == "capital_emeraldbough_whitebirch":
 		pri_base = 0
@@ -6644,7 +6689,7 @@ func _build_capital_precincts_and_terrace_infill(
 		var hpos_a: Array = hm.get("pos_m", [0.0, 0.0, 0.0]) as Array
 		var hpos2 := Vector2(float(hpos_a[0]), float(hpos_a[2])) if hpos_a.size() >= 3 else Vector2.ZERO
 		var hdims_a: Array = hm.get("dimensions_m", [20.0, 24.0, 16.0]) as Array
-		var hsearch_r: float = maxf(float(hdims_a[0]), float(hdims_a[1])) * 1.45 if hdims_a.size() >= 2 else 34.0
+		var hsearch_r: float = maxf(float(hdims_a[0]), float(hdims_a[1])) * 1.85 if hdims_a.size() >= 2 else 46.0
 		var c_wings: int = 0
 		var c_walls: int = 0
 		var c_focals: int = 0
