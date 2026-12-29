@@ -10,6 +10,7 @@
     "flora",
     "spans",
     "terraces",
+    "perf_guardrails",
     "lighting_peeper"
   ],
   "additionalProperties": false,
@@ -193,8 +194,22 @@
         "artisan_area_per_anchor_m2": { "type": "number", "exclusiveMinimum": 0 },
         "citadel_area_per_anchor_m2": { "type": "number", "exclusiveMinimum": 0 },
         "max_new_batches": { "type": "integer", "minimum": 0 },
-        "infill_resident_glbs_only": { "type": "boolean" }
+        "infill_resident_glbs_only": { "type": "boolean" },
+        "precinct_compounds": { "type": "object" },
+        "road_verge": { "type": "object" }
       }
+    },
+    "perf_guardrails": {
+      "type": "object",
+      "required": [
+        "outer_capital_max_night_lights",
+        "indoor_max_shadow_hearths",
+        "regional_shadow_cutoff_m",
+        "ultra_planar_reflection_size",
+        "ultra_planar_reflection_stride",
+        "enable_occlusion_culling",
+        "disallow_msaa_with_taa"
+      ]
     },
     "lighting_peeper": {
       "type": "object",
