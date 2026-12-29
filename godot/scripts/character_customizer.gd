@@ -76,11 +76,13 @@ var _option3_state := {
 	"hairstyleId": "tousled_bangs",
 	"beardId": "none",
 	"hairColorId": "chestnut_warm",
-	"eyebrowId": "balanced_arch",
-	"eyeShapeId": "heroic_almond",
+	"hairColorHex": "#663c26",
+	"eyebrowId": "soft_straight",
+	"eyeShapeId": "standard_almond_4x2",
 	"irisColorId": "sapphire_blue",
-	"noseStyleId": "balanced_straight",
-	"mouthStyleId": "neutral_natural",
+	"eyeIrisHex": "#3882c6",
+	"noseStyleId": "straight_classic",
+	"mouthStyleId": "natural_thin",
 	"lipColorId": "natural_warm",
 	"lipColorHex": "#c9886a",
 	"expressionId": "neutral",
@@ -322,8 +324,10 @@ func _init_option3_from_recipe(rec: Dictionary) -> void:
 	_option3_state["lipColorHex"] = str(resolved["lip_hex"])
 	var hpal := CosmeticsScript.find_option3_hair_color(str(resolved["hair_hex"]))
 	_option3_state["hairColorId"] = str(hpal["id"])
+	_option3_state["hairColorHex"] = str(resolved["hair_hex"])
 	var ipal := CosmeticsScript.find_option3_iris_color(str(resolved["iris_hex"]))
 	_option3_state["irisColorId"] = str(ipal["id"])
+	_option3_state["eyeIrisHex"] = str(resolved["iris_hex"])
 	var lpal := CosmeticsScript.find_option3_lip_color(str(resolved["lip_hex"]))
 	_option3_state["lipColorId"] = str(lpal["id"])
 	_option3_state["expressionId"] = str(resolved["expression"])
@@ -415,6 +419,12 @@ func randomize_appearance() -> Dictionary:
 		_option3_state["eyeShapeId"] = str(e_keys[randi() % e_keys.size()])
 		_option3_state["noseStyleId"] = str(n_keys[randi() % n_keys.size()])
 		_option3_state["mouthStyleId"] = str(m_keys[randi() % m_keys.size()])
+		var hpal: Dictionary = CosmeticsScript.OPTION3_HAIR_COLORS[randi() % CosmeticsScript.OPTION3_HAIR_COLORS.size()]
+		_option3_state["hairColorId"] = str(hpal["id"])
+		_option3_state["hairColorHex"] = str(hpal["base"])
+		var ipal: Dictionary = CosmeticsScript.OPTION3_IRIS_COLORS[randi() % CosmeticsScript.OPTION3_IRIS_COLORS.size()]
+		_option3_state["irisColorId"] = str(ipal["id"])
+		_option3_state["eyeIrisHex"] = str(ipal["iris"])
 		var lpal: Dictionary = CosmeticsScript.OPTION3_LIP_COLORS[randi() % CosmeticsScript.OPTION3_LIP_COLORS.size()]
 		_option3_state["lipColorId"] = str(lpal["id"])
 		_option3_state["lipColorHex"] = str(lpal["lip"])
@@ -490,6 +500,13 @@ func select_face_preset(face_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_face_preset(face_id)
 	if bool(res.get("ok", false)):
 		_option3_state["faceShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_FACE.get(face_id, _option3_state["faceShapeId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_FACE.has(face_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_FACE[face_id])
+		_option3_state["faceShapeId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "faceShapeId": mapped, "face_style": get_active_face_style()}
 	_handle_mutation_result(res, "已更换脸型")
 	return res
 
@@ -525,6 +542,13 @@ func select_hairstyle(hair_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_hairstyle(hair_id)
 	if bool(res.get("ok", false)):
 		_option3_state["hairstyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_HAIR.get(hair_id, _option3_state["hairstyleId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_HAIR.has(hair_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_HAIR[hair_id])
+		_option3_state["hairstyleId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "hairstyleId": mapped}
 	_handle_mutation_result(res, "已更换发型")
 	return res
 
@@ -541,6 +565,13 @@ func select_eyebrow(brow_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_eyebrow(brow_id)
 	if bool(res.get("ok", false)):
 		_option3_state["eyebrowId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BROW.get(brow_id, _option3_state["eyebrowId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_BROW.has(brow_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_BROW[brow_id])
+		_option3_state["eyebrowId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "eyebrowId": mapped}
 	_handle_mutation_result(res, "已更换眉形")
 	return res
 
@@ -560,6 +591,13 @@ func select_beard(beard_id: Variant) -> Dictionary:
 	var res: Dictionary = draft.set_beard(beard_id)
 	if bool(res.get("ok", false)):
 		_option3_state["beardId"] = str(CosmeticsScript.LEGACY_TO_OPT3_BEARD.get(clean_b, "none"))
+	elif CosmeticsScript.LEGACY_TO_OPT3_BEARD.has(clean_b):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_BEARD[clean_b])
+		_option3_state["beardId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "beardId": mapped}
 	_handle_mutation_result(res, "已更新胡须")
 	return res
 
@@ -588,6 +626,13 @@ func select_eye_shape(eye_shape_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_eye_shape(eye_shape_id)
 	if bool(res.get("ok", false)):
 		_option3_state["eyeShapeId"] = str(CosmeticsScript.LEGACY_TO_OPT3_EYE.get(eye_shape_id, _option3_state["eyeShapeId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_EYE.has(eye_shape_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_EYE[eye_shape_id])
+		_option3_state["eyeShapeId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "eyeShapeId": mapped}
 	_handle_mutation_result(res, "已更换眼型")
 	return res
 
@@ -610,6 +655,13 @@ func select_nose_style(nose_style_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_nose_style(nose_style_id)
 	if bool(res.get("ok", false)):
 		_option3_state["noseStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_NOSE.get(nose_style_id, _option3_state["noseStyleId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_NOSE.has(nose_style_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_NOSE[nose_style_id])
+		_option3_state["noseStyleId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "noseStyleId": mapped}
 	_handle_mutation_result(res, "已更换鼻型")
 	return res
 
@@ -626,6 +678,13 @@ func select_mouth_style(mouth_style_id: String) -> Dictionary:
 	var res: Dictionary = draft.set_mouth_style(mouth_style_id)
 	if bool(res.get("ok", false)):
 		_option3_state["mouthStyleId"] = str(CosmeticsScript.LEGACY_TO_OPT3_MOUTH.get(mouth_style_id, _option3_state["mouthStyleId"]))
+	elif CosmeticsScript.LEGACY_TO_OPT3_MOUTH.has(mouth_style_id):
+		var mapped := str(CosmeticsScript.LEGACY_TO_OPT3_MOUTH[mouth_style_id])
+		_option3_state["mouthStyleId"] = mapped
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
+		res = {"ok": true, "mouthStyleId": mapped}
 	_handle_mutation_result(res, "已更换唇形")
 	return res
 
@@ -670,8 +729,9 @@ func select_skin_color(hex_or_id: String) -> Dictionary:
 func select_hair_color(hex_or_id: String) -> Dictionary:
 	var key := hex_or_id.strip_edges().to_lower()
 	for entry: Dictionary in CosmeticsScript.OPTION3_HAIR_COLORS:
-		if str(entry["id"]) == key:
+		if str(entry["id"]) == key or str(entry["base"]).to_lower() == key:
 			_option3_state["hairColorId"] = str(entry["id"])
+			_option3_state["hairColorHex"] = str(entry["base"])
 			var res_hex: Dictionary = draft.set_hair_color(str(entry["base"]))
 			if not bool(res_hex.get("ok", false)) and _open:
 				_ui.refresh()
@@ -679,6 +739,8 @@ func select_hair_color(hex_or_id: String) -> Dictionary:
 			_handle_mutation_result({"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}, "已更新发色")
 			return {"ok": true, "hairColorId": entry["id"], "hairColorHex": entry["base"]}
 	var res: Dictionary = draft.set_hair_color(hex_or_id)
+	if bool(res.get("ok", false)):
+		_option3_state["hairColorHex"] = str(draft.get_draft_recipe().get("hairColorHex", _option3_state["hairColorHex"]))
 	_handle_mutation_result(res, "已更新发色")
 	return res
 
@@ -686,8 +748,9 @@ func select_hair_color(hex_or_id: String) -> Dictionary:
 func select_eye_iris_color(hex_or_id: String) -> Dictionary:
 	var key := hex_or_id.strip_edges().to_lower()
 	for entry: Dictionary in CosmeticsScript.OPTION3_IRIS_COLORS:
-		if str(entry["id"]) == key:
+		if str(entry["id"]) == key or str(entry["iris"]).to_lower() == key:
 			_option3_state["irisColorId"] = str(entry["id"])
+			_option3_state["eyeIrisHex"] = str(entry["iris"])
 			var res_hex: Dictionary = draft.set_eye_iris_color(str(entry["iris"]))
 			if not bool(res_hex.get("ok", false)) and _open:
 				_ui.refresh()
@@ -695,6 +758,8 @@ func select_eye_iris_color(hex_or_id: String) -> Dictionary:
 			_handle_mutation_result({"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}, "已更新瞳色")
 			return {"ok": true, "irisColorId": entry["id"], "eyeIrisHex": entry["iris"]}
 	var res: Dictionary = draft.set_eye_iris_color(hex_or_id)
+	if bool(res.get("ok", false)):
+		_option3_state["eyeIrisHex"] = str(draft.get_draft_recipe().get("eyeIrisHex", _option3_state["eyeIrisHex"]))
 	_handle_mutation_result(res, "已更新瞳色")
 	return res
 
@@ -827,6 +892,11 @@ func redo_edit() -> Dictionary:
 
 func reset_to_default() -> Dictionary:
 	var res: Dictionary = draft.reset_to_default()
+	if bool(res.get("ok", false)):
+		_init_option3_from_recipe(draft.get_draft_recipe())
+		if _open:
+			_ui.refresh()
+			_sync_preview_rig()
 	_handle_mutation_result(res, "已恢复当前种族默认外观")
 	return res
 
@@ -907,9 +977,11 @@ func _sync_preview_rig(force_wardrobe := false) -> void:
 		preview["blinkStage"] = _blink_stage
 		preview["lipColorHex"] = str(_option3_state.get("lipColorHex", "#c9886a"))
 		preview["option3Presets"] = _option3_state.duplicate(true)
-		var hpal := CosmeticsScript.find_option3_hair_color(str(_option3_state.get("hairColorId", "chestnut_warm")))
-		if get_active_face_style() == DEFAULT_FACE_STYLE and preview.get("hairColorHex", "").is_empty():
-			preview["hairColorHex"] = str(hpal["base"])
+		if get_active_face_style() == DEFAULT_FACE_STYLE:
+			var hpal := CosmeticsScript.find_option3_hair_color(str(_option3_state.get("hairColorId", "chestnut_warm")))
+			preview["hairColorHex"] = str(_option3_state.get("hairColorHex", hpal["base"]))
+			var ipal := CosmeticsScript.find_option3_iris_color(str(_option3_state.get("irisColorId", "sapphire_blue")))
+			preview["eyeIrisHex"] = str(_option3_state.get("eyeIrisHex", ipal["iris"]))
 		preview["buildId"] = draft.draft_build_id
 		preview["wardrobe"] = draft.get_studio_wardrobe()
 		var applied := _stage.apply_recipe(preview)

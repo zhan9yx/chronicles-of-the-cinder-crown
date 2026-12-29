@@ -351,6 +351,103 @@ export function listOption3ColorPalettes() {
   });
 }
 
+function rgbOfHexNum(hexNum) {
+  return [(hexNum >>> 16) & 255, (hexNum >>> 8) & 255, hexNum & 255];
+}
+
+function packRgbNum(r, g, b) {
+  return (
+    ((clamp(Math.round(r), 0, 255) << 16) |
+      (clamp(Math.round(g), 0, 255) << 8) |
+      clamp(Math.round(b), 0, 255)) >>>
+    0
+  );
+}
+
+function mixHexNum(a, b, t) {
+  const [ar, ag, ab] = rgbOfHexNum(a);
+  const [br, bg, bb] = rgbOfHexNum(b);
+  return packRgbNum(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
+}
+
+function shadeHexNum(hex, factor) {
+  const [r, g, b] = rgbOfHexNum(hex);
+  return packRgbNum(r * factor, g * factor, b * factor);
+}
+
+function shiftTempHexNum(hex, warmAmt = 0.0) {
+  const [r, g, b] = rgbOfHexNum(hex);
+  if (warmAmt >= 0) {
+    return packRgbNum(r + 20 * warmAmt, g + 9 * warmAmt, b - 9 * warmAmt);
+  }
+  const c = -warmAmt;
+  return packRgbNum(r - 10 * c, g - 5 * c, b + 15 * c);
+}
+
+function srgbLuminance(hex) {
+  const [r, g, b] = rgbOfHexNum(hex);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+/**
+ * SSOT hair-luminance-harmonized eyebrow, lash, and facial shading color derivation
+ * for the V7 Hybrid Option-3 system.
+ * Ensures blonde, ginger, silver, white, chestnut, and dark hair always produce
+ * natural harmonized brows and lashes (zero harsh pitch-black caterpillar bars).
+ */
+export function deriveHarmonizedFacialColors(skinHex, hairBaseHex) {
+  const skinNum = parseStrictHexNumber(skinHex) ?? 0xe7b894;
+  const hairNum = parseStrictHexNumber(hairBaseHex) ?? 0x573626;
+  const hairLum = srgbLuminance(hairNum);
+
+  let browMain;
+  if (hairLum > 0.62) {
+    // Silver / Snow White / Flaxen -> soft cool-warm ash taupe
+    browMain = mixHexNum(shadeHexNum(hairNum, 0.70), shadeHexNum(skinNum, 0.62), 0.28);
+  } else if (hairLum > 0.40) {
+    // Honey blonde / Ginger -> warm golden-caramel brown
+    browMain = mixHexNum(shadeHexNum(hairNum, 0.70), 0x6b4728, 0.24);
+  } else if (hairLum > 0.20) {
+    // Chestnut / Walnut / Auburn / Crimson -> rich deeper shade of hair
+    browMain = shadeHexNum(hairNum, 0.76);
+  } else {
+    // Espresso / Obsidian / Indigo -> rich warm charcoal-brown
+    browMain = mixHexNum(hairNum, 0x2b201b, 0.35);
+  }
+
+  const browSoft = mixHexNum(browMain, skinNum, 0.42);
+  const lashCol = mixHexNum(browMain, 0x261a17, hairLum > 0.45 ? 0.30 : 0.46);
+
+  const skinShade = shiftTempHexNum(shadeHexNum(skinNum, 0.88), 0.12);
+  const skinDeepShade = shiftTempHexNum(shadeHexNum(skinNum, 0.80), 0.08);
+  const skinHi = mixHexNum(skinNum, 0xfff5e8, 0.15);
+  const browShadowSkin = mixHexNum(skinNum, skinShade, 0.58);
+  const lidCrease = mixHexNum(skinNum, skinShade, 0.46);
+  const shutterLidCrease = mixHexNum(skinNum, skinShade, 0.36);
+
+  return Object.freeze({
+    hairLuminance: hairLum,
+    browMain,
+    browSoft,
+    lashCol,
+    skinShade,
+    skinDeepShade,
+    skinHi,
+    browShadowSkin,
+    lidCrease,
+    shutterLidCrease,
+    browMainHex: hexNumberToString(browMain),
+    browSoftHex: hexNumberToString(browSoft),
+    lashColHex: hexNumberToString(lashCol),
+    skinShadeHex: hexNumberToString(skinShade),
+    skinDeepShadeHex: hexNumberToString(skinDeepShade),
+    skinHiHex: hexNumberToString(skinHi),
+    browShadowSkinHex: hexNumberToString(browShadowSkin),
+    lidCreaseHex: hexNumberToString(lidCrease),
+    shutterLidCreaseHex: hexNumberToString(shutterLidCrease),
+  });
+}
+
 export function listPalettePresets() {
   return deepFreeze({
     skinPalettes: Object.keys(SKIN_PRESETS),
@@ -1067,6 +1164,7 @@ export default Object.freeze({
   getOption3HairColor,
   getOption3IrisColor,
   getOption3LipColor,
+  deriveHarmonizedFacialColors,
   isValidHexColor,
   normalizeStrictHex,
   parseStrictHexNumber,

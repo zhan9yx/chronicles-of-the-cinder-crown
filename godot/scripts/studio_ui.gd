@@ -323,13 +323,7 @@ func refresh(new_page := false) -> void:
 
 func _race(rec: Dictionary) -> void:
 	_label(_page, "出身", T.OCHRE)
-	_choices("Origin", Draft.ORIGINS, rec.get("originId", "harbor"), host.select_origin, 2)
-	var stories := {
-		"harbor": "你在自由港长大。起雾时，单凭钟声就知道哪条船要靠岸。",
-		"pilgrim": "你沿晨星古道一路向西，怀里还揣着故乡的最后一封信。",
-		"caravan": "你曾护送商队翻过雪线，习惯在睡前数一遍营地里的火光。",
-	}
-	_note(stories.get(rec.get("originId", "harbor"), ""))
+	_choices("Origin", Draft.ORIGINS, rec.get("originId", "harbor"), host.select_origin, 3)
 	_label(_page, "种族", T.OCHRE)
 	_choices("Race", _labels(draft.get_race_options()), rec.raceId, host.select_race)
 
@@ -395,17 +389,17 @@ func _face(rec: Dictionary) -> void:
 		"features":
 			_label(_page, "脸型", T.OCHRE)
 			if is_opt3:
-				_choices("Face", host.get_option3_face_shape_options(), o3["faceShapeId"], host.select_face_preset)
+				_choices("Face", host.get_option3_face_shape_options(), o3["faceShapeId"], host.select_face_preset, 2)
 			else:
 				_choices("Face", _labels(draft.get_face_preset_options()), rec.facePresetId, host.select_face_preset)
 			_label(_page, "鼻型", T.OCHRE)
 			if is_opt3:
-				_choices("Nose", host.get_option3_nose_options(), o3["noseStyleId"], host.select_nose_style)
+				_choices("Nose", host.get_option3_nose_options(), o3["noseStyleId"], host.select_nose_style, 2)
 			else:
 				_choices("Nose", _labels(draft.get_nose_style_options()), rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), host.select_nose_style)
 			_label(_page, "唇形", T.OCHRE)
 			if is_opt3:
-				_choices("Mouth", host.get_option3_mouth_options(), o3["mouthStyleId"], host.select_mouth_style)
+				_choices("Mouth", host.get_option3_mouth_options(), o3["mouthStyleId"], host.select_mouth_style, 2)
 			else:
 				_choices("Mouth", _labels(draft.get_mouth_style_options()), rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), host.select_mouth_style)
 			_swatches("唇色", host.get_option3_lip_color_options(), "lipBase", str(o3["lipColorHex"]), host.select_lip_color)
@@ -413,25 +407,25 @@ func _face(rec: Dictionary) -> void:
 		"eyes":
 			_label(_page, "眼型", T.OCHRE)
 			if is_opt3:
-				_choices("EyeShape", host.get_option3_eye_shape_options(), o3["eyeShapeId"], host.select_eye_shape)
+				_choices("EyeShape", host.get_option3_eye_shape_options(), o3["eyeShapeId"], host.select_eye_shape, 2)
 			else:
 				_choices("EyeShape", _labels(draft.get_eye_shape_options()), rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), host.select_eye_shape)
 				_label(_page, "瞳型", T.OCHRE)
 				_choices("Pupil", _labels(draft.get_eye_pupil_options()), rec.get("eyePupilStyle", "round"), host.select_eye_pupil_style, 4)
 			_label(_page, "眉形", T.OCHRE)
 			if is_opt3:
-				_choices("Brows", host.get_option3_eyebrow_options(), o3["eyebrowId"], host.select_eyebrow)
-				_swatches("瞳色", host.get_option3_iris_color_options(), "irisDark", rec.eyeIrisHex, host.select_eye_iris_color)
+				_choices("Brows", host.get_option3_eyebrow_options(), o3["eyebrowId"], host.select_eyebrow, 3)
+				_swatches("瞳色", host.get_option3_iris_color_options(), "irisDark", str(o3.get("eyeIrisHex", rec.eyeIrisHex)), host.select_eye_iris_color)
 			else:
 				_choices("Brows", _labels(draft.get_eyebrow_options()), rec.eyebrowId, host.select_eyebrow)
 				_swatches("瞳色", draft.get_iris_palettes_for_race(), "irisDark", rec.eyeIrisHex, host.select_eye_iris_color)
 		"hair":
 			_label(_page, "发型", T.OCHRE)
 			if is_opt3:
-				_choices("Hair", host.get_option3_hairstyle_options(), o3["hairstyleId"], host.select_hairstyle)
-				_swatches("发色", host.get_option3_hair_color_options(), "hairBase", rec.hairColorHex, host.select_hair_color)
+				_choices("Hair", host.get_option3_hairstyle_options(), o3["hairstyleId"], host.select_hairstyle, 3)
+				_swatches("发色", host.get_option3_hair_color_options(), "hairBase", str(o3.get("hairColorHex", rec.hairColorHex)), host.select_hair_color)
 				_label(_page, "胡须", T.OCHRE)
-				_choices("Beard", host.get_option3_beard_options(), o3["beardId"], host.select_beard)
+				_choices("Beard", host.get_option3_beard_options(), o3["beardId"], host.select_beard, 2)
 			else:
 				_choices("Hair", _labels(draft.get_hairstyle_options()), rec.hairstyleId, host.select_hairstyle)
 				_swatches("发色", draft.get_hair_palettes_for_race(), "hairBase", rec.hairColorHex, host.select_hair_color)
@@ -517,9 +511,9 @@ func _summary(rec: Dictionary) -> void:
 		"声线": Draft.VOICES.get(rec.get("voiceId"), "未指定"),
 		"面容风格": host.FACE_STYLES.get(active_style, "Option 3"),
 		"脸型": host.get_option3_face_shape_options().get(o3["faceShapeId"], "匀称鹅蛋") if is_opt3 else _labels(draft.get_face_preset_options()).get(rec.facePresetId, "原有脸型"),
-		"眼型": host.get_option3_eye_shape_options().get(o3["eyeShapeId"], "英气杏眼") if is_opt3 else _labels(draft.get_eye_shape_options()).get(rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), "杏仁常目"),
-		"鼻型": host.get_option3_nose_options().get(o3["noseStyleId"], "匀称直鼻") if is_opt3 else _labels(draft.get_nose_style_options()).get(rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), "匀称直鼻"),
-		"唇形": host.get_option3_mouth_options().get(o3["mouthStyleId"], "自然平唇") if is_opt3 else _labels(draft.get_mouth_style_options()).get(rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), "匀称平唇"),
+		"眼型": host.get_option3_eye_shape_options().get(o3["eyeShapeId"], "经典杏眸") if is_opt3 else _labels(draft.get_eye_shape_options()).get(rec.get("eyeShapeId", Draft.DEFAULT_EYE_SHAPE_ID), "杏仁常目"),
+		"鼻型": host.get_option3_nose_options().get(o3["noseStyleId"], "经典直鼻") if is_opt3 else _labels(draft.get_nose_style_options()).get(rec.get("noseStyleId", Draft.DEFAULT_NOSE_STYLE_ID), "匀称直鼻"),
+		"唇形": host.get_option3_mouth_options().get(o3["mouthStyleId"], "自然薄唇") if is_opt3 else _labels(draft.get_mouth_style_options()).get(rec.get("mouthStyleId", Draft.DEFAULT_MOUTH_STYLE_ID), "匀称平唇"),
 		"发型": host.get_option3_hairstyle_options().get(o3["hairstyleId"], "蓬松刘海") if is_opt3 else _labels(draft.get_hairstyle_options()).get(rec.hairstyleId, "原有发型"),
 		"表情": host.EXPRESSIONS.get(host._expression, "平静"),
 		"面饰": _labels(draft.get_face_accessory_options()).get("none" if rec.get("faceAccessoryId") == null else str(rec.get("faceAccessoryId")), "无面饰"),
@@ -567,12 +561,15 @@ func _swatches(title: String, options: Array, channel: String, selected: String,
 func _choices(prefix: String, options: Dictionary, active: Variant, action: Callable, columns := 2) -> Dictionary:
 	var grid := _grid(columns)
 	var group := {}
+	var compact := columns >= 3 or options.size() >= 10
 	for key: String in options:
 		var btn := _button(grid, prefix + "_" + key, options[key], action.bind(key))
-		if options[key].length() >= 7 and columns == 2:
+		if columns >= 3:
+			btn.add_theme_font_size_override("font_size", 12)
+		elif options[key].length() >= 7 or compact:
 			btn.add_theme_font_size_override("font_size", 13)
 		btn.tooltip_text = options[key]
-		btn.custom_minimum_size = Vector2(0, 36)
+		btn.custom_minimum_size = Vector2(0, 30 if columns >= 3 else (32 if compact else 36))
 		group[key] = btn
 	_mark(group, "none" if active == null else active)
 	return group

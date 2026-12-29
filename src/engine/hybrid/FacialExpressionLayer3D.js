@@ -24,6 +24,7 @@ import {
   tagRenderDomain,
   createDisposalRegistry,
 } from './RenderDomainPolicy.js';
+import { deriveHarmonizedFacialColors } from '../../avatar/AppearancePalette.js';
 
 /**
  * Canonical 17 playable race IDs matching `RACE_CARD_PRESENTATION` in
@@ -883,147 +884,147 @@ const EXPRESSION_POSE_PRESETS = Object.freeze({
   }),
   [EXPRESSION_STATES.HAPPY]: Object.freeze({
     upperLidClose: 0.14,
-    lowerLidRaise: 0.34,
-    browYOffset: 0.008,
-    browYOffsetR: 0.008,
-    browTiltRad: 0.08,
-    browTiltRadR: 0.08,
-    irisScaleMul: 1.04,
-    mouthWidthScale: 1.24,
-    mouthHeightScale: 1.25,
-    mouthYOffset: 0.005,
-    mouthCornerLift: 0.18,
-    mouthOpenAmount: 0.22,
+    lowerLidRaise: 0.38,
+    browYOffset: 0.010,
+    browYOffsetR: 0.010,
+    browTiltRad: 0.10,
+    browTiltRadR: 0.10,
+    irisScaleMul: 1.06,
+    mouthWidthScale: 1.30,
+    mouthHeightScale: 1.32,
+    mouthYOffset: 0.006,
+    mouthCornerLift: 0.22,
+    mouthOpenAmount: 0.24,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.42,
+    cheekBlushOpacity: 0.48,
   }),
   [OPTION3_EXPRESSION_STATES.LAUGH]: Object.freeze({
-    upperLidClose: 0.46,
-    lowerLidRaise: 0.52,
-    browYOffset: 0.014,
-    browYOffsetR: 0.014,
-    browTiltRad: 0.12,
-    browTiltRadR: 0.12,
-    irisScaleMul: 1.06,
-    mouthWidthScale: 1.36,
-    mouthHeightScale: 2.15,
+    upperLidClose: 0.54,
+    lowerLidRaise: 0.56,
+    browYOffset: 0.016,
+    browYOffsetR: 0.016,
+    browTiltRad: 0.16,
+    browTiltRadR: 0.16,
+    irisScaleMul: 1.08,
+    mouthWidthScale: 1.42,
+    mouthHeightScale: 2.35,
     mouthYOffset: 0.003,
-    mouthCornerLift: 0.24,
-    mouthOpenAmount: 0.84,
+    mouthCornerLift: 0.28,
+    mouthOpenAmount: 0.90,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.62,
+    cheekBlushOpacity: 0.68,
   }),
   [EXPRESSION_STATES.ANGRY]: Object.freeze({
-    upperLidClose: 0.28,
-    lowerLidRaise: 0.24,
-    browYOffset: -0.011,
-    browYOffsetR: -0.011,
-    browTiltRad: -0.34,
-    browTiltRadR: -0.34,
-    irisScaleMul: 0.90,
-    mouthWidthScale: 1.06,
-    mouthHeightScale: 1.30,
-    mouthYOffset: -0.004,
-    mouthCornerLift: -0.22,
-    mouthOpenAmount: 0.35,
+    upperLidClose: 0.32,
+    lowerLidRaise: 0.26,
+    browYOffset: -0.013,
+    browYOffsetR: -0.013,
+    browTiltRad: -0.40,
+    browTiltRadR: -0.40,
+    irisScaleMul: 0.86,
+    mouthWidthScale: 1.10,
+    mouthHeightScale: 1.42,
+    mouthYOffset: -0.005,
+    mouthCornerLift: -0.26,
+    mouthOpenAmount: 0.42,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.30,
+    cheekBlushOpacity: 0.34,
   }),
   [OPTION3_EXPRESSION_STATES.DETERMINED]: Object.freeze({
-    upperLidClose: 0.18,
-    lowerLidRaise: 0.18,
-    browYOffset: -0.008,
-    browYOffsetR: -0.008,
-    browTiltRad: -0.22,
-    browTiltRadR: -0.22,
-    irisScaleMul: 0.94,
-    mouthWidthScale: 0.92,
-    mouthHeightScale: 0.85,
+    upperLidClose: 0.20,
+    lowerLidRaise: 0.24,
+    browYOffset: -0.010,
+    browYOffsetR: -0.010,
+    browTiltRad: -0.26,
+    browTiltRadR: -0.26,
+    irisScaleMul: 0.92,
+    mouthWidthScale: 0.94,
+    mouthHeightScale: 0.82,
     mouthYOffset: 0.0,
-    mouthCornerLift: -0.05,
+    mouthCornerLift: -0.06,
     mouthOpenAmount: 0.0,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.10,
+    cheekBlushOpacity: 0.08,
   }),
   [EXPRESSION_STATES.SURPRISED]: Object.freeze({
-    upperLidClose: -0.18,
-    lowerLidRaise: -0.10,
-    browYOffset: 0.018,
-    browYOffsetR: 0.018,
-    browTiltRad: 0.14,
-    browTiltRadR: 0.14,
-    irisScaleMul: 0.84,
-    mouthWidthScale: 0.72,
-    mouthHeightScale: 2.40,
+    upperLidClose: -0.22,
+    lowerLidRaise: -0.12,
+    browYOffset: 0.022,
+    browYOffsetR: 0.022,
+    browTiltRad: 0.16,
+    browTiltRadR: 0.16,
+    irisScaleMul: 0.80,
+    mouthWidthScale: 0.70,
+    mouthHeightScale: 2.60,
     mouthYOffset: -0.006,
     mouthCornerLift: 0.0,
-    mouthOpenAmount: 0.92,
+    mouthOpenAmount: 0.96,
     mouthAsymRoll: 0.0,
     cheekBlushOpacity: 0.22,
   }),
   [OPTION3_EXPRESSION_STATES.SAD]: Object.freeze({
-    upperLidClose: 0.34,
+    upperLidClose: 0.38,
     lowerLidRaise: 0.10,
-    browYOffset: 0.004,
-    browYOffsetR: 0.004,
-    browTiltRad: 0.28,
-    browTiltRadR: 0.28,
-    irisScaleMul: 0.96,
-    mouthWidthScale: 0.90,
+    browYOffset: 0.006,
+    browYOffsetR: 0.006,
+    browTiltRad: 0.36,
+    browTiltRadR: 0.36,
+    irisScaleMul: 0.94,
+    mouthWidthScale: 0.88,
     mouthHeightScale: 0.92,
-    mouthYOffset: -0.005,
-    mouthCornerLift: -0.20,
+    mouthYOffset: -0.006,
+    mouthCornerLift: -0.26,
     mouthOpenAmount: 0.04,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.08,
+    cheekBlushOpacity: 0.05,
   }),
   [OPTION3_EXPRESSION_STATES.SMIRK]: Object.freeze({
-    upperLidClose: 0.24,
+    upperLidClose: 0.18,
     lowerLidRaise: 0.16,
     browYOffset: -0.002,
-    browYOffsetR: 0.013,
-    browTiltRad: -0.10,
-    browTiltRadR: 0.16,
+    browYOffsetR: 0.015,
+    browTiltRad: -0.12,
+    browTiltRadR: 0.08,
     irisScaleMul: 0.98,
-    mouthWidthScale: 1.14,
-    mouthHeightScale: 1.05,
+    mouthWidthScale: 1.18,
+    mouthHeightScale: 1.06,
     mouthYOffset: 0.003,
-    mouthCornerLift: 0.14,
+    mouthCornerLift: 0.18,
     mouthOpenAmount: 0.06,
-    mouthAsymRoll: 0.14,
-    cheekBlushOpacity: 0.24,
+    mouthAsymRoll: 0.18,
+    cheekBlushOpacity: 0.26,
   }),
   [OPTION3_EXPRESSION_STATES.FEAR]: Object.freeze({
-    upperLidClose: -0.16,
+    upperLidClose: -0.20,
     lowerLidRaise: 0.06,
-    browYOffset: 0.015,
-    browYOffsetR: 0.015,
-    browTiltRad: 0.30,
-    browTiltRadR: 0.30,
-    irisScaleMul: 0.76,
-    mouthWidthScale: 0.94,
-    mouthHeightScale: 2.05,
-    mouthYOffset: -0.006,
-    mouthCornerLift: -0.18,
-    mouthOpenAmount: 0.72,
+    browYOffset: 0.018,
+    browYOffsetR: 0.018,
+    browTiltRad: 0.38,
+    browTiltRadR: 0.38,
+    irisScaleMul: 0.72,
+    mouthWidthScale: 0.98,
+    mouthHeightScale: 2.25,
+    mouthYOffset: -0.007,
+    mouthCornerLift: -0.22,
+    mouthOpenAmount: 0.82,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.02,
+    cheekBlushOpacity: 0.0,
   }),
   [OPTION3_EXPRESSION_STATES.SLEEPY]: Object.freeze({
-    upperLidClose: 0.64,
+    upperLidClose: 0.68,
     lowerLidRaise: 0.14,
-    browYOffset: -0.005,
-    browYOffsetR: -0.005,
-    browTiltRad: 0.14,
-    browTiltRadR: 0.14,
-    irisScaleMul: 0.94,
+    browYOffset: -0.007,
+    browYOffsetR: -0.007,
+    browTiltRad: 0.18,
+    browTiltRadR: 0.18,
+    irisScaleMul: 0.92,
     mouthWidthScale: 0.84,
-    mouthHeightScale: 1.15,
+    mouthHeightScale: 1.22,
     mouthYOffset: -0.003,
-    mouthCornerLift: -0.08,
-    mouthOpenAmount: 0.16,
+    mouthCornerLift: -0.10,
+    mouthOpenAmount: 0.20,
     mouthAsymRoll: 0.0,
-    cheekBlushOpacity: 0.12,
+    cheekBlushOpacity: 0.10,
   }),
   [EXPRESSION_STATES.FOCUSED]: Object.freeze({
     upperLidClose: 0.22,
@@ -1190,13 +1191,29 @@ export class FacialExpressionRig {
     const irisHex = options.irisHex ?? this.profile.defaultIrisHex;
     const scleraHex = options.scleraHex ?? this.profile.scleraHex;
     const eyelidHex = options.skinHex ?? options.eyelidHex ?? this.profile.eyelidHex;
-    const browHex = options.hairHex ?? options.browHex ?? this.profile.browColorHex;
+    const hairRefHex = options.hairHex ?? options.browHex ?? this.profile.browColorHex;
+    const harmonized = deriveHarmonizedFacialColors(eyelidHex, hairRefHex);
+    const shouldHarmonizeBrow =
+      options.harmonizeBrowWithHair === true ||
+      (options.browHex == null && options.hairHex != null && options.harmonizeBrowWithHair !== false);
+    const browHex = shouldHarmonizeBrow
+      ? harmonized.browMain
+      : (options.browHex ?? options.hairHex ?? this.profile.browColorHex);
     const lipHex = options.lipHex ?? this.profile.lipColorHex;
+    this._harmonizedFacialColors = harmonized;
 
     this.root = new THREE.Group();
     this.root.name = `FacialExpressionLayer_${this.raceId}`;
 
-    this._buildMeshes({ irisHex, scleraHex, eyelidHex, browHex, lipHex });
+    this._buildMeshes({
+      irisHex,
+      scleraHex,
+      eyelidHex,
+      eyelidCreaseHex: harmonized.shutterLidCrease,
+      lashHex: harmonized.lashCol,
+      browHex,
+      lipHex,
+    });
 
     if (Array.isArray(options.expressionSlotMask)) {
       this.setExpressionSlotMask(options.expressionSlotMask);
@@ -1229,7 +1246,7 @@ export class FacialExpressionRig {
     return this._registry.trackMaterial(mat);
   }
 
-  _buildMeshes({ irisHex, scleraHex, eyelidHex, browHex, lipHex }) {
+  _buildMeshes({ irisHex, scleraHex, eyelidHex, eyelidCreaseHex, lashHex, browHex, lipHex }) {
     const p = this.profile;
     const quadGeo = this._registry.trackGeometry(new THREE.PlaneGeometry(1, 1));
 
@@ -1239,6 +1256,8 @@ export class FacialExpressionRig {
       iris: this._makeFlatMat(irisHex, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       catchlight: this._makeFlatMat(0xffffff, { polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       eyelid: this._makeFlatMat(eyelidHex, { polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      eyelidCrease: this._makeFlatMat(eyelidCreaseHex ?? eyelidHex, { polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      closedLash: this._makeFlatMat(lashHex ?? browHex, { polygonOffsetFactor: -5, polygonOffsetUnits: -5 }),
       brow: this._makeFlatMat(browHex, { polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
       lip: this._makeFlatMat(lipHex, { polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       mouthInner: this._makeFlatMat(0x2a1215, { polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
@@ -1302,8 +1321,16 @@ export class FacialExpressionRig {
       lowerLid.scale.set(p.eyeWidth * 1.08, p.eyeHeight * 0.04, 1);
       group.add(lowerLid);
 
+      // Resting closed-eye Option-A soft curved downward lash accent (hidden during live creature-style shutter blink!)
+      const closedLash = new THREE.Mesh(quadGeo, this._materials.closedLash);
+      closedLash.name = `ClosedLash_${label}`;
+      closedLash.position.set(0, -p.eyeHeight * 0.22, 0.0042);
+      closedLash.scale.set(p.eyeWidth * 0.68, p.eyeHeight * 0.10, 1);
+      closedLash.visible = false;
+      group.add(closedLash);
+
       this.eyesGroup.add(group);
-      return { group, sclera, iris, catchlight, upperLid, lowerLid, irisBaseW, irisBaseH };
+      return { group, sclera, iris, catchlight, upperLid, lowerLid, closedLash, irisBaseW, irisBaseH };
     };
 
     this.leftEye = buildEyeSide(-1, 'L');
@@ -1571,8 +1598,12 @@ export class FacialExpressionRig {
     const p = this.profile;
     const pose = this._currentPose;
 
+    const isLiveBlink = this._blinkAmount > 0.04;
+    const isRestingClosed = !isLiveBlink && this._expression === OPTION3_EXPRESSION_STATES.BLINK_CLOSED;
     const effectiveUpperClose = clamp(Math.max(pose.upperLidClose, this._blinkAmount), 0.0, 1.0);
-    const effectiveLowerRaise = clamp(pose.lowerLidRaise, 0.0, 0.55);
+    // Creature-style skin-toned eyelid shutter: lower lid gently rises to meet descending upper lid near peak blink
+    const liveLowerShutter = isLiveBlink ? clamp((this._blinkAmount - 0.45) / 0.55, 0.0, 1.0) * 0.26 : 0.0;
+    const effectiveLowerRaise = clamp(Math.max(pose.lowerLidRaise, liveLowerShutter), 0.0, 0.60);
 
     const gazeOffsetX = clamp(this._gazeX, -1, 1) * p.maxGazeOffsetX;
     const gazeOffsetY = clamp(this._gazeY, -1, 1) * p.maxGazeOffsetY;
@@ -1591,9 +1622,9 @@ export class FacialExpressionRig {
       eye.iris.scale.set(eye.irisBaseW * irisScale, eye.irisBaseH * irisScale, 1);
       eye.iris.position.set(gazeOffsetX, gazeOffsetY, 0.0018);
 
-      const eyeOpenVisible = !preserveEyes && effectiveUpperClose < 0.88;
-      // Occlude upper-left specular catchlight cleanly once upper eyelid shutter passes 1/3 row!
-      const catchlightVisible = eyeOpenVisible && effectiveUpperClose < 0.32 && this._lodTier === 'NEAR';
+      const eyeOpenVisible = !preserveEyes && effectiveUpperClose < 0.85;
+      // Occlude upper-left specular catchlight cleanly once upper eyelid shutter reaches >= 0.25!
+      const catchlightVisible = eyeOpenVisible && effectiveUpperClose < 0.25 && this._lodTier === 'NEAR';
       eye.sclera.visible = !preserveEyes;
       eye.iris.visible = eyeOpenVisible;
       eye.catchlight.visible = catchlightVisible;
@@ -1603,17 +1634,23 @@ export class FacialExpressionRig {
         0.0028
       );
 
-      // Upper eyelid descends from top edge (+eyeHeight * 0.5)
-      const upperH = Math.max(0.002, p.eyeHeight * (0.08 + effectiveUpperClose * 0.96));
+      // Creature-style skin-toned upper eyelid shutter descends smoothly from top edge (+eyeHeight * 0.5)
+      const upperCoverage = isLiveBlink ? (0.06 + effectiveUpperClose * 0.86) : (0.08 + effectiveUpperClose * 0.96);
+      const upperH = Math.max(0.002, p.eyeHeight * upperCoverage);
       eye.upperLid.scale.set(p.eyeWidth * 1.08, upperH, 1);
       eye.upperLid.position.set(0, p.eyeHeight * 0.5 - upperH * 0.5, 0.0038);
       eye.upperLid.visible = !preserveEyes || effectiveUpperClose > neutralClose + 0.08;
 
-      // Lower eyelid rises from bottom edge (-eyeHeight * 0.5)
-      const lowerH = Math.max(0.0015, p.eyeHeight * (0.04 + effectiveLowerRaise * 0.55));
+      // Skin-toned lower eyelid rises gently from bottom edge (-eyeHeight * 0.5) to meet upper lid cleanly
+      const lowerH = Math.max(0.0015, p.eyeHeight * (0.04 + effectiveLowerRaise * 0.58));
       eye.lowerLid.scale.set(p.eyeWidth * 1.08, lowerH, 1);
       eye.lowerLid.position.set(0, -p.eyeHeight * 0.5 + lowerH * 0.5, 0.0038);
       eye.lowerLid.visible = !preserveEyes || effectiveLowerRaise > neutralLower + 0.08;
+
+      // Soft curved lash accent ONLY for resting `blink_closed` expression (ZERO dark bar during live blink!)
+      if (eye.closedLash) {
+        eye.closedLash.visible = !preserveEyes && isRestingClosed && effectiveUpperClose >= 0.85;
+      }
     };
 
     updateEye(this.leftEye);
@@ -1658,11 +1695,19 @@ export class FacialExpressionRig {
   getOption3ChannelState() {
     const pose = this._currentPose;
     const effectiveClose = clamp(Math.max(pose.upperLidClose, this._blinkAmount), 0.0, 1.0);
-    const shutterStep = Math.round(effectiveClose * 3);
+    const shutterStep = effectiveClose >= 0.85 ? 3 : effectiveClose >= 0.55 ? 2 : effectiveClose >= 0.25 ? 1 : 0;
+    const blinkMode =
+      this._blinkAmount > 0.04
+        ? 'creature_shutter'
+        : this._expression === OPTION3_EXPRESSION_STATES.BLINK_CLOSED
+          ? 'closed_expression'
+          : 'open';
     return {
       expression: this._expression,
+      blinkMode,
+      blinkProgress: this._blinkAmount,
       shutterStep,
-      catchlightOccluded: effectiveClose >= 0.32,
+      catchlightOccluded: effectiveClose >= 0.25,
       browYOffsetL: pose.browYOffset,
       browYOffsetR: pose.browYOffsetR ?? pose.browYOffset,
       browTiltRadL: pose.browTiltRad,

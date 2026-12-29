@@ -23,6 +23,7 @@ const Wardrobe = preload("res://scripts/seed_wardrobe_runtime.gd")
 const Armory = preload("res://scripts/seed_armory.gd")
 const FpGrip = preload("res://scripts/seed_fp_grip.gd")
 const ToolInstrumentMotion = preload("res://scripts/motion/npc_tool_instrument_motion.gd")
+const CosmeticsV7 := preload("res://scripts/studio_stage_cosmetics.gd")
 
 const PROFESSION_ARMORY_WEAPONS: Dictionary = {
 	"guard": {
@@ -1876,6 +1877,29 @@ func resolve_npc_identity(
 		",".join(piece_ids_sorted),
 	]
 
+	var option3_presets: Dictionary = _resolve_npc_option3_presets(
+		master_key,
+		race_id,
+		parent_race_id,
+		culture_id,
+		raw_role,
+		spec,
+		story_pin,
+		skin_tone_hex
+	)
+	var option3_signature: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		str(option3_presets.get("faceShapeId", "oval_balanced")),
+		str(option3_presets.get("hairstyleId", "short_crop")),
+		str(option3_presets.get("hairColorId", "chestnut_warm")),
+		str(option3_presets.get("eyeShapeId", "standard_almond_4x2")),
+		str(option3_presets.get("irisColorId", "sapphire_blue")),
+		str(option3_presets.get("eyebrowId", "soft_straight")),
+		str(option3_presets.get("noseStyleId", "straight_classic")),
+		str(option3_presets.get("mouthStyleId", "natural_thin")),
+		str(option3_presets.get("lipColorId", "natural_warm")),
+		str(option3_presets.get("beardId", "none")),
+	]
+
 	var identity: Dictionary = {
 		"npc_id": stable_id,
 		"stable_npc_id": stable_id,
@@ -1941,9 +1965,239 @@ func resolve_npc_identity(
 		"appearance_recipe": appearance_recipe,
 		"palette_overrides": palette_overrides,
 		"visual_signature": visual_signature,
+		"option3_presets": option3_presets,
+		"option3_signature": option3_signature,
+		"v7_style_version": "v7_hybrid_final_v1",
 		"has_chancellor_surcoat": has_chancellor_surcoat,
 	}
 	return identity
+
+
+func _resolve_npc_option3_presets(
+	master_key: String,
+	race_id: String,
+	parent_race_id: String,
+	culture_id: String,
+	role: String,
+	spec: Dictionary,
+	story_pin: Dictionary,
+	skin_tone_hex: String
+) -> Dictionary:
+	var race_low := (race_id + " " + parent_race_id).to_lower()
+	var cult_low := culture_id.to_lower()
+	var role_low := role.to_lower()
+	var is_elf := race_low.contains("elf") or race_low.contains("drow") or cult_low.contains("silverwoods")
+	var is_dwarf := race_low.contains("dwarf") or cult_low.contains("copperanvil")
+	var is_fierce := race_low.contains("orc") or race_low.contains("dragonborn") or race_low.contains("tiefling")
+	var is_noble := role_low.contains("noble") or role_low.contains("paladin") or role_low.contains("mage") or role_low.contains("scholar") or cult_low.contains("morningstar")
+	var is_scout := role_low.contains("scout") or role_low.contains("ranger") or role_low.contains("hunter") or role_low.contains("rogue") or role_low.contains("pirate") or role_low.contains("guard")
+
+	var raw_gender := str(story_pin.get("gender", spec.get("gender", ""))).strip_edges().to_lower()
+	var gender := raw_gender if (raw_gender == "male" or raw_gender == "female") else ("female" if (_hash_safe_int("%s|opt3|gender" % master_key) % 2) == 1 else "male")
+	var is_female := gender == "female"
+
+	# 1. Orthogonal Face Shape (8 shapes, racially weighted)
+	var face_items: Array = []
+	for fid_v: Variant in CosmeticsV7.OPTION3_FACE_SHAPES.keys():
+		var fid := str(fid_v)
+		var w := 10
+		if is_elf:
+			if fid == "elven_tapered": w = 42
+			elif fid in ["noble_slender", "heart_delicate"]: w = 22
+			elif fid in ["broad_jaw", "square_sturdy"]: w = 2
+		elif is_dwarf:
+			if fid in ["broad_jaw", "square_sturdy"]: w = 36
+			elif fid == "soft_round": w = 16
+			elif fid in ["elven_tapered", "heart_delicate"]: w = 1
+		elif is_fierce:
+			if fid in ["broad_jaw", "angular_heroic", "square_sturdy"]: w = 28
+			elif fid == "elven_tapered": w = 2
+		else:
+			# Humans & general span all 7 non-elven shapes richly
+			if fid == "elven_tapered": w = 1
+			elif is_female and fid in ["oval_balanced", "heart_delicate", "soft_round", "noble_slender"]: w = 20
+			elif not is_female and fid in ["angular_heroic", "square_sturdy", "oval_balanced", "broad_jaw"]: w = 20
+		face_items.append({"id": fid, "w": w})
+	var face_shape_id := str(_pick_weighted_dict(face_items, "w", "%s|opt3|face_shape" % master_key).get("id", "oval_balanced"))
+
+	# 2. Orthogonal Hairstyle (ALL 24 hairstyles, gender/culture/race weighted)
+	var hair_items: Array = []
+	for hid_v: Variant in CosmeticsV7.OPTION3_HAIRSTYLES.keys():
+		var hid := str(hid_v)
+		var w := 10
+		if is_female:
+			if hid in ["long_straight", "wavy_shoulder", "bob_cut", "high_ponytail", "twin_tails", "braided_crown", "half_up_ribbon", "low_side_braid", "double_buns", "elven_cascades", "noble_curls", "side_swept", "curtain_wolf"]:
+				w = 20
+			elif hid in ["tousled_bangs", "textured_coils", "ranger_shag", "short_crop"]:
+				w = 12
+			elif hid in ["clean_shaved", "raider_mohawk", "undercut_quiff", "slick_back"]:
+				w = 4
+		else:
+			if hid in ["short_crop", "tousled_bangs", "slick_back", "side_swept", "undercut_quiff", "ranger_shag", "curtain_wolf", "samurai_topknot", "wild_mane", "textured_coils", "clean_shaved", "raider_mohawk", "dwarven_double_braid"]:
+				w = 20
+			elif hid in ["high_ponytail", "long_straight", "wavy_shoulder", "noble_curls", "elven_cascades"]:
+				w = 10
+			elif hid in ["twin_tails", "double_buns", "half_up_ribbon", "braided_crown"]:
+				w = 3
+		if is_elf and hid in ["elven_cascades", "long_straight", "braided_crown", "half_up_ribbon"]:
+			w += 16
+		if is_dwarf and hid in ["dwarven_double_braid", "wild_mane", "samurai_topknot", "short_crop"]:
+			w += 16
+		if is_noble and hid in ["noble_curls", "braided_crown", "slick_back", "half_up_ribbon"]:
+			w += 8
+		if is_scout and hid in ["ranger_shag", "curtain_wolf", "high_ponytail", "raider_mohawk", "undercut_quiff", "low_side_braid"]:
+			w += 8
+		hair_items.append({"id": hid, "w": w})
+	var hairstyle_id := str(_pick_weighted_dict(hair_items, "w", "%s|opt3|hairstyle" % master_key).get("id", "short_crop"))
+
+	# 3. Orthogonal Hair Color (ALL 16 colors — natural-grounded with vibrant fantasy accents)
+	var hcol_items: Array = []
+	for hc: Dictionary in CosmeticsV7.OPTION3_HAIR_COLORS:
+		var hcid := str(hc["id"])
+		var is_vivid := hcid in ["amethyst_dusk", "crimson_flame", "forest_pine", "midnight_indigo"]
+		var w := 6 if is_vivid else 13
+		if is_elf and hcid in ["silver_mist", "snow_white", "wheat_flaxen", "midnight_indigo", "amethyst_dusk", "forest_pine"]:
+			w = 22
+		elif is_dwarf and hcid in ["copper_auburn", "ginger_amber", "chestnut_warm", "iron_slate", "espresso_dark"]:
+			w = 22
+		elif hcid in ["obsidian_black", "espresso_dark", "chestnut_warm", "walnut_brown", "honey_blonde", "copper_auburn", "ash_blonde", "wheat_flaxen"]:
+			w = 18
+		hcol_items.append({"id": hcid, "base": str(hc["base"]), "w": w})
+	var picked_hcol := _pick_weighted_dict(hcol_items, "w", "%s|opt3|hair_color" % master_key)
+	var hair_color_id := str(picked_hcol.get("id", "chestnut_warm"))
+	var opt3_hair_hex := str(picked_hcol.get("base", "#663c26"))
+
+	# 4. Orthogonal Eye Style (ALL 16 styles: pixel-simple, narrow/stoic, Option-B balanced 4x2, RPG/exotic)
+	var eye_items: Array = []
+	for eid_v: Variant in CosmeticsV7.OPTION3_EYE_SHAPES.keys():
+		var eid := str(eid_v)
+		var w := 10
+		if eid in ["standard_almond_4x2", "noble_refined_4x2", "warm_gentle_4x2"]:
+			w = 18
+		elif eid in ["fox_slanted_4x2", "stoic_heavy_4x2", "weary_calm_4x2", "rpg_luminous_4x3", "round_bright_4x3"]:
+			w = 13
+		elif eid in ["pixel_dot_2x2", "pixel_tall_1x2", "pixel_narrow_3x1", "pixel_soft_3x2", "pixel_cheer_arc", "narrow_blade_4x1"]:
+			w = 9
+		elif eid in ["vertical_slit_4x3", "arcane_glow_4x3"]:
+			w = 18 if (is_fierce or is_elf or role_low.contains("mage")) else 6
+		eye_items.append({"id": eid, "w": w})
+	var opt3_eye_id := str(_pick_weighted_dict(eye_items, "w", "%s|opt3|eye_shape" % master_key).get("id", "standard_almond_4x2"))
+
+	# 5. Orthogonal Iris Color (ALL 16 iris colors — 100% independent of eye style!)
+	var iris_items: Array = []
+	for ic: Dictionary in CosmeticsV7.OPTION3_IRIS_COLORS:
+		iris_items.append({"id": str(ic["id"]), "iris": str(ic["iris"]), "w": 10})
+	var picked_iris := _pick_weighted_dict(iris_items, "w", "%s|opt3|iris_color" % master_key)
+	var iris_color_id := str(picked_iris.get("id", "sapphire_blue"))
+	var opt3_iris_hex := str(picked_iris.get("iris", "#3882c6"))
+
+	# 6. Orthogonal Eyebrow (ALL 12 styles, hair-luminance harmonized at mesh time)
+	var brow_items: Array = []
+	for brid_v: Variant in CosmeticsV7.OPTION3_EYEBROWS.keys():
+		var brid := str(brid_v)
+		var w := 10
+		if is_elf and brid in ["feathered_curve", "thin_arch", "high_gentle"]: w = 20
+		elif is_dwarf and brid in ["thick_bushy", "stern_low", "sword_angled"]: w = 20
+		elif is_scout and brid in ["split_scar", "sword_angled", "stern_low"]: w = 18
+		elif is_female and brid in ["thin_arch", "soft_straight", "high_gentle", "expressive_curved", "feathered_curve"]: w = 16
+		brow_items.append({"id": brid, "w": w})
+	var opt3_brow_id := str(_pick_weighted_dict(brow_items, "w", "%s|opt3|eyebrow" % master_key).get("id", "soft_straight"))
+
+	# 7. Orthogonal Nose (ALL 10 styles)
+	var nose_items: Array = []
+	for nid_v: Variant in CosmeticsV7.OPTION3_NOSES.keys():
+		var nid := str(nid_v)
+		var w := 10
+		if nid in ["straight_classic", "button_upturned", "short_soft", "aquiline_ridged", "broad_sturdy", "long_refined"]:
+			w = 14
+		if is_dwarf and nid in ["broad_sturdy", "curved_hook"]: w = 22
+		elif is_elf and nid in ["long_refined", "noble_sharp", "straight_classic"]: w = 20
+		nose_items.append({"id": nid, "w": w})
+	var opt3_nose_id := str(_pick_weighted_dict(nose_items, "w", "%s|opt3|nose" % master_key).get("id", "straight_classic"))
+
+	# 8. Orthogonal Mouth (ALL 10 styles)
+	var mouth_items: Array = []
+	for mid_v: Variant in CosmeticsV7.OPTION3_MOUTHS.keys():
+		var mid := str(mid_v)
+		var w := 10
+		if mid == "tusked_fierce":
+			w = 28 if is_fierce else 4
+		elif mid in ["natural_thin", "gentle_smile", "full_sculpted", "stoic_flat", "smirk_corner", "wide_warm", "heart_cupid"]:
+			w = 14
+		mouth_items.append({"id": mid, "w": w})
+	var opt3_mouth_id := str(_pick_weighted_dict(mouth_items, "w", "%s|opt3|mouth" % master_key).get("id", "natural_thin"))
+
+	# 9. Orthogonal Lip Color (ALL 12 lip colors — 100% independent of mouth style!)
+	var lip_items: Array = []
+	for lc: Dictionary in CosmeticsV7.OPTION3_LIP_COLORS:
+		var lcid := str(lc["id"])
+		var w := 10
+		if is_female and lcid in ["rose_petal", "coral_peach", "soft_pink", "berry_wine", "crimson_royal", "natural_warm"]:
+			w = 16
+		elif not is_female and lcid in ["natural_warm", "sunlit_nude", "muted_terracotta", "copper_bronze", "ash_slate"]:
+			w = 18
+		lip_items.append({"id": lcid, "lip": str(lc["lip"]), "w": w})
+	var picked_lip := _pick_weighted_dict(lip_items, "w", "%s|opt3|lip_color" % master_key)
+	var lip_color_id := str(picked_lip.get("id", "natural_warm"))
+	var opt3_lip_hex := str(picked_lip.get("lip", "#c9886a"))
+
+	# 10. Orthogonal Beard (ALL 8 styles, race & gender weighted)
+	var opt3_beard_id := "none"
+	if not is_female:
+		var beard_items: Array = []
+		for bdid_v: Variant in CosmeticsV7.OPTION3_BEARDS.keys():
+			var bdid := str(bdid_v)
+			var w := 10
+			if is_dwarf:
+				if bdid == "none": w = 2
+				elif bdid in ["dwarven_twin_braid", "ranger_beard", "sage_long", "short_full"]: w = 28
+			elif is_elf:
+				w = 60 if bdid == "none" else 3
+			else:
+				if bdid == "none": w = 28
+				elif bdid in ["light_stubble", "short_full", "trimmed_goatee"]: w = 16
+			beard_items.append({"id": bdid, "w": w})
+		opt3_beard_id = str(_pick_weighted_dict(beard_items, "w", "%s|opt3|beard" % master_key).get("id", "none"))
+
+	return {
+		"gender": gender,
+		"faceShapeId": face_shape_id,
+		"hairstyleId": hairstyle_id,
+		"hairColorId": hair_color_id,
+		"hairColorHex": opt3_hair_hex,
+		"eyeShapeId": opt3_eye_id,
+		"irisColorId": iris_color_id,
+		"eyeIrisHex": opt3_iris_hex,
+		"eyebrowId": opt3_brow_id,
+		"noseStyleId": opt3_nose_id,
+		"mouthStyleId": opt3_mouth_id,
+		"lipColorId": lip_color_id,
+		"lipColorHex": opt3_lip_hex,
+		"beardId": opt3_beard_id,
+		"skinToneHex": skin_tone_hex,
+		"pointedEars": is_elf or face_shape_id == "elven_tapered",
+		"expressionId": "neutral",
+		"blinkStage": 0,
+	}
+
+
+func build_npc_option3_cosmetic_preview(identity: Dictionary) -> Dictionary:
+	var presets: Dictionary = identity.get("option3_presets", {}) as Dictionary
+	if presets.is_empty():
+		return {"ok": false, "error": "missing_option3_presets"}
+	var opt3_recipe: Dictionary = {
+		"faceStyle": CosmeticsV7.V7_OPTION3_STYLE,
+		"raceId": str(identity.get("race_id", "")),
+		"skinToneHex": str(presets.get("skinToneHex", identity.get("skin_tone_hex", "#dfb18b"))),
+		"hairColorHex": str(presets.get("hairColorHex", identity.get("hair_color_hex", "#663c26"))),
+		"eyeIrisHex": str(presets.get("eyeIrisHex", identity.get("eye_iris_hex", "#3882c6"))),
+		"lipColorHex": str(presets.get("lipColorHex", "#c9886a")),
+		"earHornAttachmentId": str(identity.get("ear_horn_attachment_id", "")),
+		"tattooScarId": identity.get("surface_mark_id", null),
+		"faceAccessoryId": identity.get("face_accessory_3d_id", null),
+		"option3Presets": presets.duplicate(true),
+	}
+	return CosmeticsV7.new().prepare(opt3_recipe)
 
 
 # ============================================================================
@@ -4531,6 +4785,9 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("hairstyle_id", str(identity.get("hairstyle_id", "")))
 		host_node.set_meta("height_cm", int(identity.get("height_cm", 176)))
 		host_node.set_meta("visual_signature", sig)
+		host_node.set_meta("option3_signature", str(identity.get("option3_signature", "")))
+		host_node.set_meta("option3_presets", (identity.get("option3_presets", {}) as Dictionary).duplicate(true))
+		host_node.set_meta("v7_style_version", str(identity.get("v7_style_version", "v7_hybrid_final_v1")))
 		host_node.set_meta("outfitted", mounted_items.size() >= 1)
 		host_node.set_meta("wearable_count", mounted_items.size())
 		host_node.set_meta("has_chancellor_surcoat", has_surcoat)

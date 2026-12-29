@@ -67,7 +67,7 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     gazeBiasY: 0,
     mouthShape: 'base',
     jawOpenRatio: 0.0,
-    cheekBlushIntensity: 0.18,
+    cheekBlushIntensity: 0.16,
     blinkCadenceSec: 3.8,
   }),
   happy: Object.freeze({
@@ -79,16 +79,16 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: 1,
     browTiltL: 0,
     browTiltR: 0,
-    browPitchRad: -0.14,
+    browPitchRad: -0.16,
     shutterRows: 0,
     lowerLidLift: 1,
     catchlightOccluded: false,
-    pupilScale: 1.06,
+    pupilScale: 1.08,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'smile',
-    jawOpenRatio: 0.08,
-    cheekBlushIntensity: 0.52,
+    jawOpenRatio: 0.10,
+    cheekBlushIntensity: 0.58,
     blinkCadenceSec: 3.2,
   }),
   laugh: Object.freeze({
@@ -100,16 +100,16 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: 1,
     browTiltL: 1,
     browTiltR: 1,
-    browPitchRad: -0.20,
+    browPitchRad: -0.24,
     shutterRows: 1,
     lowerLidLift: 1,
     catchlightOccluded: true,
-    pupilScale: 1.08,
+    pupilScale: 1.10,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'laugh_open',
-    jawOpenRatio: 0.42,
-    cheekBlushIntensity: 0.72,
+    jawOpenRatio: 0.50,
+    cheekBlushIntensity: 0.78,
     blinkCadenceSec: 2.6,
   }),
   angry: Object.freeze({
@@ -119,18 +119,18 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     legacyEmotionKey: 'anger',
     browOffsetL: -1,
     browOffsetR: -1,
-    browTiltL: -1,
-    browTiltR: -1,
-    browPitchRad: 0.26,
+    browTiltL: -2,
+    browTiltR: -2,
+    browPitchRad: 0.34,
     shutterRows: 1,
     lowerLidLift: 0,
     catchlightOccluded: false,
-    pupilScale: 0.84,
+    pupilScale: 0.80,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'snarl_frown',
-    jawOpenRatio: 0.18,
-    cheekBlushIntensity: 0.36,
+    jawOpenRatio: 0.24,
+    cheekBlushIntensity: 0.42,
     blinkCadenceSec: 5.2,
   }),
   determined: Object.freeze({
@@ -142,16 +142,16 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: -1,
     browTiltL: -1,
     browTiltR: -1,
-    browPitchRad: 0.18,
+    browPitchRad: 0.22,
     shutterRows: 0,
-    lowerLidLift: 0,
+    lowerLidLift: 1,
     catchlightOccluded: false,
-    pupilScale: 0.92,
+    pupilScale: 0.90,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'firm_set',
     jawOpenRatio: 0.0,
-    cheekBlushIntensity: 0.12,
+    cheekBlushIntensity: 0.10,
     blinkCadenceSec: 4.8,
   }),
   surprised: Object.freeze({
@@ -163,15 +163,15 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: 2,
     browTiltL: 1,
     browTiltR: 1,
-    browPitchRad: -0.26,
+    browPitchRad: -0.34,
     shutterRows: 0,
     lowerLidLift: 0,
     catchlightOccluded: false,
-    pupilScale: 0.82,
+    pupilScale: 0.76,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'open_o',
-    jawOpenRatio: 0.46,
+    jawOpenRatio: 0.54,
     cheekBlushIntensity: 0.24,
     blinkCadenceSec: 6.0,
   }),
@@ -182,18 +182,18 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     legacyEmotionKey: 'hurt',
     browOffsetL: 0,
     browOffsetR: 0,
-    browTiltL: 1,
-    browTiltR: 1,
-    browPitchRad: -0.10,
+    browTiltL: 2,
+    browTiltR: 2,
+    browPitchRad: -0.18,
     shutterRows: 1,
     lowerLidLift: 0,
     catchlightOccluded: false,
-    pupilScale: 0.96,
+    pupilScale: 0.94,
     gazeBiasX: 0,
     gazeBiasY: -1,
     mouthShape: 'sad_frown',
     jawOpenRatio: 0.0,
-    cheekBlushIntensity: 0.10,
+    cheekBlushIntensity: 0.06,
     blinkCadenceSec: 3.4,
   }),
   smirk: Object.freeze({
@@ -204,17 +204,17 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetL: 0,
     browOffsetR: 1,
     browTiltL: -1,
-    browTiltR: 1,
-    browPitchRad: -0.06,
-    shutterRows: 1,
+    browTiltR: 0,
+    browPitchRad: -0.08,
+    shutterRows: 0,
     lowerLidLift: 0,
     catchlightOccluded: false,
     pupilScale: 0.98,
     gazeBiasX: 1,
     gazeBiasY: 0,
     mouthShape: 'smirk_asym',
-    jawOpenRatio: 0.04,
-    cheekBlushIntensity: 0.26,
+    jawOpenRatio: 0.06,
+    cheekBlushIntensity: 0.28,
     blinkCadenceSec: 4.0,
   }),
   fear: Object.freeze({
@@ -224,18 +224,18 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     legacyEmotionKey: 'hurt',
     browOffsetL: 1,
     browOffsetR: 1,
-    browTiltL: 1,
-    browTiltR: 1,
-    browPitchRad: -0.22,
+    browTiltL: 2,
+    browTiltR: 2,
+    browPitchRad: -0.30,
     shutterRows: 0,
     lowerLidLift: 0,
     catchlightOccluded: false,
-    pupilScale: 0.74,
+    pupilScale: 0.68,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'fear_gasp',
-    jawOpenRatio: 0.36,
-    cheekBlushIntensity: 0.04,
+    jawOpenRatio: 0.46,
+    cheekBlushIntensity: 0.0,
     blinkCadenceSec: 6.5,
   }),
   sleepy: Object.freeze({
@@ -247,16 +247,16 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: -1,
     browTiltL: 1,
     browTiltR: 1,
-    browPitchRad: -0.04,
+    browPitchRad: -0.08,
     shutterRows: 2,
     lowerLidLift: 0,
     catchlightOccluded: true,
-    pupilScale: 0.94,
+    pupilScale: 0.92,
     gazeBiasX: 0,
     gazeBiasY: -1,
     mouthShape: 'sleepy_parted',
-    jawOpenRatio: 0.14,
-    cheekBlushIntensity: 0.14,
+    jawOpenRatio: 0.18,
+    cheekBlushIntensity: 0.12,
     blinkCadenceSec: 2.4,
   }),
   talking: Object.freeze({
@@ -268,15 +268,15 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     browOffsetR: 1,
     browTiltL: 0,
     browTiltR: 0,
-    browPitchRad: -0.06,
+    browPitchRad: -0.10,
     shutterRows: 0,
     lowerLidLift: 0,
     catchlightOccluded: false,
-    pupilScale: 1.02,
+    pupilScale: 1.04,
     gazeBiasX: 0,
     gazeBiasY: 0,
     mouthShape: 'talk_open',
-    jawOpenRatio: 0.32,
+    jawOpenRatio: 0.40,
     cheekBlushIntensity: 0.22,
     blinkCadenceSec: 2.8,
   }),
@@ -298,7 +298,7 @@ export const OPTION3_EXPRESSION_PRESETS_12 = Object.freeze({
     gazeBiasY: 0,
     mouthShape: 'base',
     jawOpenRatio: 0.0,
-    cheekBlushIntensity: 0.18,
+    cheekBlushIntensity: 0.16,
     blinkCadenceSec: 0.0,
   }),
 });
@@ -308,13 +308,38 @@ export function resolveOption3ExpressionPreset(expressionId = 'neutral', options
   const base = Object.prototype.hasOwnProperty.call(OPTION3_EXPRESSION_PRESETS_12, key)
     ? OPTION3_EXPRESSION_PRESETS_12[key]
     : OPTION3_EXPRESSION_PRESETS_12.neutral;
-  const blinkProgress = clamp(Number(options.blinkProgress ?? 0), 0, 1);
-  const blinkShutterRows = Math.round(blinkProgress * 3);
+
+  const opts = options && typeof options === 'object' ? options : {};
+  const explicitStage = opts.blinkStage != null && Number.isFinite(Number(opts.blinkStage))
+    ? clamp(Math.round(Number(opts.blinkStage)), 0, 3)
+    : null;
+  const rawProgress = opts.blinkProgress ?? opts.blinkPhase ?? (explicitStage != null ? explicitStage / 3 : 0);
+  const blinkProgress = clamp(Number.isFinite(Number(rawProgress)) ? Number(rawProgress) : 0, 0, 1);
+
+  let derivedStage = 0;
+  if (blinkProgress >= 0.85) derivedStage = 3;
+  else if (blinkProgress >= 0.55) derivedStage = 2;
+  else if (blinkProgress >= 0.25) derivedStage = 1;
+
+  const blinkStage = explicitStage != null ? Math.max(explicitStage, derivedStage) : derivedStage;
+  const activeBlink = blinkProgress > 0 || blinkStage >= 1;
+  const blinkMode = activeBlink
+    ? 'creature_shutter'
+    : base.id === 'blink_closed'
+      ? 'closed_expression'
+      : 'open';
+
+  const blinkShutterRows = blinkStage;
+  const lowerLidShutter = blinkStage >= 3 ? 1.0 : blinkStage >= 2 ? 0.45 : 0.0;
   const effectiveShutterRows = Math.max(base.shutterRows, blinkShutterRows);
-  const catchlightOccluded = base.catchlightOccluded || effectiveShutterRows >= 1;
+  const catchlightOccluded = base.catchlightOccluded || blinkProgress >= 0.25 || effectiveShutterRows >= 1;
+
   return Object.freeze({
     ...base,
     blinkProgress,
+    blinkStage,
+    blinkMode,
+    lowerLidShutter,
     effectiveShutterRows,
     catchlightOccluded,
   });

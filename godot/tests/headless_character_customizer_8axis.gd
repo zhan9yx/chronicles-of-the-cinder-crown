@@ -346,6 +346,74 @@ func _run_suite() -> void:
 	_check(mouth_set.size() >= 4, "NPC crowd spans >= 4 mouth styles", "got=%d" % mouth_set.size())
 	_check(acc_set.size() >= 2, "NPC crowd includes >= 2 distinct 3D face accessories", "got=%d" % acc_set.size())
 
+	# V7 Hybrid Option-3 Orthogonal NPC Combinatorics verification across 36-NPC crowd
+	var o3_sig_ok := true
+	var o3_fields_ok := true
+	var o3_sig_set := {}
+	var o3_hair_set := {}
+	var o3_eye_set := {}
+	var o3_iris_set := {}
+	var o3_brow_set := {}
+	var o3_nose_set := {}
+	var o3_mouth_set := {}
+	var has_pixel_eye := false
+	var has_balanced_narrow_rpg_eye := false
+	for sp: Dictionary in crowd:
+		var nid := str(sp["id"])
+		var ra: Dictionary = ids_a[nid]
+		var rb: Dictionary = ids_b[nid]
+		var o3a: Variant = ra.get("option3_presets", null)
+		var o3_siga := str(ra.get("option3_signature", ""))
+		var o3_sigb := str(rb.get("option3_signature", ""))
+		var ver_a := str(ra.get("v7_style_version", ""))
+		if not (o3a is Dictionary) or (o3a as Dictionary).is_empty() or o3_siga.is_empty() or ver_a != "v7_hybrid_final_v1":
+			o3_fields_ok = false
+		if o3_siga != o3_sigb:
+			o3_sig_ok = false
+		o3_sig_set[o3_siga] = true
+		if o3a is Dictionary:
+			var p: Dictionary = o3a as Dictionary
+			var hid := str(p.get("hairstyleId", ""))
+			var eid := str(p.get("eyeShapeId", ""))
+			var iid := str(p.get("irisColorId", ""))
+			var brid := str(p.get("eyebrowId", ""))
+			var nid_o3 := str(p.get("noseStyleId", ""))
+			var mid := str(p.get("mouthStyleId", ""))
+			if not hid.is_empty():
+				o3_hair_set[hid] = true
+			if not eid.is_empty():
+				o3_eye_set[eid] = true
+				if eid.begins_with("pixel_"):
+					has_pixel_eye = true
+				else:
+					has_balanced_narrow_rpg_eye = true
+			if not iid.is_empty():
+				o3_iris_set[iid] = true
+			if not brid.is_empty():
+				o3_brow_set[brid] = true
+			if not nid_o3.is_empty():
+				o3_nose_set[nid_o3] = true
+			if not mid.is_empty():
+				o3_mouth_set[mid] = true
+	_check(o3_fields_ok, "Every NPC identity carries option3_presets, option3_signature, and v7_style_version == v7_hybrid_final_v1")
+	_check(o3_sig_ok, "NPC Option-3 option3_signature is strictly order-invariant")
+	_check(o3_sig_set.size() >= 34, "36-NPC crowd achieves >= 34/36 unique option3_signature", "got=%d/36" % o3_sig_set.size())
+	_check(o3_hair_set.size() >= 8, "36-NPC crowd covers >= 8 Option-3 hairstyles", "got=%d" % o3_hair_set.size())
+	_check(o3_eye_set.size() >= 6, "36-NPC crowd covers >= 6 Option-3 eye styles", "got=%d" % o3_eye_set.size())
+	_check(has_pixel_eye and has_balanced_narrow_rpg_eye, "36-NPC crowd spans both pixel and balanced/narrow/RPG eye styles")
+	_check(o3_iris_set.size() >= 6, "36-NPC crowd covers >= 6 Option-3 iris colors", "got=%d" % o3_iris_set.size())
+	_check(o3_brow_set.size() >= 5, "36-NPC crowd covers >= 5 Option-3 eyebrows", "got=%d" % o3_brow_set.size())
+	_check(o3_nose_set.size() >= 5, "36-NPC crowd covers >= 5 Option-3 noses", "got=%d" % o3_nose_set.size())
+	_check(o3_mouth_set.size() >= 5, "36-NPC crowd covers >= 5 Option-3 mouths", "got=%d" % o3_mouth_set.size())
+
+	var npc_preview := presenter_a.build_npc_option3_cosmetic_preview(ids_a["w71_npc_00"])
+	_check(bool(npc_preview.get("ok", false)), "build_npc_option3_cosmetic_preview succeeds for w71_npc_00", str(npc_preview.get("error", "")))
+	_check(str(npc_preview.get("face_style", "")) == "v7_option3", "NPC Option-3 preview face_style == v7_option3")
+	_check(not bool(npc_preview.get("uses_sphere_mesh", true)), "NPC Option-3 preview uses_sphere_mesh == false")
+	var preview_parts: Dictionary = npc_preview.get("parts", {}) as Dictionary
+	var preview_face: Variant = preview_parts.get("face", {})
+	_check(preview_face is Dictionary and not (preview_face as Dictionary).is_empty(), "NPC Option-3 preview builds non-empty parts.face")
+
 	# Teardown and orphan leak verification
 	studio.cleanup()
 	vp.remove_child(studio)
