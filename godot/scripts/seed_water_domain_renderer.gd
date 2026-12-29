@@ -24,6 +24,7 @@ extends RefCounted
 const SCHEMA_VERSION: String = "seed_water_domain_renderer_v1"
 
 const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const WATER_SURFACE_FAST_SHADER_PATH: String = "res://shaders/seed_water_surface_fast.gdshader"
 const RIVER_SURFACE_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
 const WATERFALL_VOLUME_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
 
@@ -314,6 +315,7 @@ const REFLECTION_TIER_CONFIGS: Dictionary = {
 		"quality_tier": "Low",
 		"tier_id": 0,
 		"optics_tier_id": 1,
+		"uses_fast_water_shader": true,
 		"planar_reflection_enabled": false,
 		"planar_resolution": 0,
 		"ssr_enabled": false,
@@ -328,6 +330,7 @@ const REFLECTION_TIER_CONFIGS: Dictionary = {
 		"quality_tier": "Medium",
 		"tier_id": 1,
 		"optics_tier_id": 2,
+		"uses_fast_water_shader": true,
 		"planar_reflection_enabled": false,
 		"planar_resolution": 0,
 		"ssr_enabled": false,
@@ -342,6 +345,7 @@ const REFLECTION_TIER_CONFIGS: Dictionary = {
 		"quality_tier": "High",
 		"tier_id": 2,
 		"optics_tier_id": 3,
+		"uses_fast_water_shader": false,
 		"planar_reflection_enabled": false,
 		"planar_resolution": 0,
 		"ssr_enabled": false,
@@ -356,6 +360,7 @@ const REFLECTION_TIER_CONFIGS: Dictionary = {
 		"quality_tier": "Ultra",
 		"tier_id": 3,
 		"optics_tier_id": 4,
+		"uses_fast_water_shader": false,
 		"planar_reflection_enabled": true,
 		"planar_resolution": 1024,
 		"ssr_enabled": true,
@@ -535,6 +540,30 @@ static func get_quality_tier_names() -> Array[String]:
 	return QUALITY_TIERS.duplicate()
 
 
+## WP-PERF-1: Low and Medium tiers route to the lean no-screen-copy water shader
+## (`seed_water_surface_fast.gdshader`), avoiding full-res Forward+ screen & depth copies.
+## High and Ultra retain full screen-space refraction (`seed_water_surface.gdshader` /
+## `river_surface.gdshader`) unless explicitly flagged `fast_sheet = true` (distant horizon sheets).
+static func uses_fast_water_shader_for_tier(tier: String) -> bool:
+	var norm: String = normalize_quality_tier(tier)
+	return norm == "Low" or norm == "Medium"
+
+
+static func resolve_water_shader_path(
+	kind_or_role: String,
+	quality_tier: String = "High",
+	fast_sheet: bool = false
+) -> String:
+	var clean: String = kind_or_role.strip_edges().to_lower()
+	if clean == "waterfall" or clean == "waterfall_cascade":
+		return WATERFALL_VOLUME_SHADER_PATH
+	if fast_sheet or uses_fast_water_shader_for_tier(quality_tier):
+		return WATER_SURFACE_FAST_SHADER_PATH
+	if clean in ["river", "canal", "temperate_river", "alpine_river", "stream", "brook", "brook_crossing", "channel", "millrace", "aqueduct"]:
+		return RIVER_SURFACE_SHADER_PATH
+	return WATER_SURFACE_SHADER_PATH
+
+
 ## Load `capital_composition_v06.json` (`waterfronts[0]`) and `capital_waterfront_v06.json`
 ## (`shoreline`) and assemble ready-to-bind inputs for `bind_water_domain(...)`.
 static func build_capital_waterfront_domain_inputs(
@@ -650,13 +679,25 @@ static func build_capital_waterfront_domain_inputs(
 # ------------------------------------------------------------------------------
 
 func register_water_material(mat: ShaderMaterial) -> void:
-	if mat != null and not _water_materials.has(mat):
-		_water_materials.append(mat)
+	if mat != null:
+		if not mat.has_meta("water_full_shader_path"):
+			var cur_path: String = mat.shader.resource_path if mat.shader != null else ""
+			var full_path: String = WATER_SURFACE_SHADER_PATH if (cur_path.is_empty() or cur_path == WATER_SURFACE_FAST_SHADER_PATH) else cur_path
+			mat.set_meta("water_full_shader_path", full_path)
+		if not _water_materials.has(mat):
+			_water_materials.append(mat)
+		_sync_single_material_shader_for_tier(mat, WATER_SURFACE_SHADER_PATH)
 
 
 func register_river_material(mat: ShaderMaterial) -> void:
-	if mat != null and not _river_materials.has(mat):
-		_river_materials.append(mat)
+	if mat != null:
+		if not mat.has_meta("water_full_shader_path"):
+			var cur_path: String = mat.shader.resource_path if mat.shader != null else ""
+			var full_path: String = RIVER_SURFACE_SHADER_PATH if (cur_path.is_empty() or cur_path == WATER_SURFACE_FAST_SHADER_PATH) else cur_path
+			mat.set_meta("water_full_shader_path", full_path)
+		if not _river_materials.has(mat):
+			_river_materials.append(mat)
+		_sync_single_material_shader_for_tier(mat, RIVER_SURFACE_SHADER_PATH)
 
 
 func register_waterfall_material(
@@ -1138,9 +1179,47 @@ func set_quality_tier(tier: String) -> Dictionary:
 		_quality_tier = next_tier
 		if is_instance_valid(_reflection_parent):
 			_rebuild_reflection_rig_for_tier()
-	_push_reflection_uniforms()
+	var shaders_changed: bool = _sync_material_shaders_for_tier()
+	if shaders_changed:
+		if _bathymetry_depth_tex != null:
+			_push_all_material_uniforms()
+		else:
+			_push_reflection_uniforms()
+			_push_lighting_uniforms()
+			_push_wake_uniforms()
+	else:
+		_push_reflection_uniforms()
 	_last_binding_digest = _compute_binding_digest()
 	return get_reflection_tier_config(_quality_tier)
+
+
+func _sync_single_material_shader_for_tier(mat: ShaderMaterial, default_full_path: String) -> bool:
+	if mat == null:
+		return false
+	var full_path: String = str(mat.get_meta("water_full_shader_path", default_full_path))
+	if full_path.is_empty() or full_path == WATER_SURFACE_FAST_SHADER_PATH:
+		full_path = default_full_path
+	var want_fast: bool = bool(mat.get_meta("water_fast_sheet", false)) or uses_fast_water_shader_for_tier(_quality_tier)
+	var target_path: String = WATER_SURFACE_FAST_SHADER_PATH if want_fast else full_path
+	var cur_path: String = mat.shader.resource_path if mat.shader != null else ""
+	if cur_path == target_path:
+		return false
+	var target_shader: Shader = ResourceLoader.load(target_path) as Shader
+	if target_shader != null:
+		mat.shader = target_shader
+		return true
+	return false
+
+
+func _sync_material_shaders_for_tier() -> bool:
+	var changed: bool = false
+	for mat: ShaderMaterial in _water_materials:
+		if _sync_single_material_shader_for_tier(mat, WATER_SURFACE_SHADER_PATH):
+			changed = true
+	for rmat: ShaderMaterial in _river_materials:
+		if _sync_single_material_shader_for_tier(rmat, RIVER_SURFACE_SHADER_PATH):
+			changed = true
+	return changed
 
 
 func get_quality_tier() -> String:
@@ -1172,7 +1251,14 @@ func attach_reflection_rig(parent_node: Node3D, tier: String = "") -> Dictionary
 
 	_reflection_parent = parent_node
 	_rebuild_reflection_rig_for_tier()
-	_push_reflection_uniforms()
+	var shaders_changed: bool = _sync_material_shaders_for_tier()
+	if shaders_changed and _bathymetry_depth_tex != null:
+		_push_all_material_uniforms()
+	else:
+		_push_reflection_uniforms()
+		if shaders_changed:
+			_push_lighting_uniforms()
+			_push_wake_uniforms()
 	return get_reflection_rig_status()
 
 
@@ -1304,6 +1390,7 @@ func get_reflection_rig_status() -> Dictionary:
 	return {
 		"ok": true,
 		"quality_tier": _quality_tier,
+		"uses_fast_water_shader": uses_fast_water_shader_for_tier(_quality_tier),
 		"reflection_mode": str(cfg["reflection_mode"]),
 		"planar_reflection_enabled": bool(cfg["planar_reflection_enabled"]),
 		"planar_resolution": int(cfg["planar_resolution"]),
@@ -1394,8 +1481,14 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 			if is_instance_valid(_reflection_parent):
 				_rebuild_reflection_rig_for_tier()
 
-	_push_lighting_uniforms()
-	_push_reflection_uniforms()
+	var shaders_changed: bool = _sync_material_shaders_for_tier()
+	if shaders_changed and _bathymetry_depth_tex != null:
+		_push_all_material_uniforms()
+	else:
+		_push_lighting_uniforms()
+		_push_reflection_uniforms()
+		if shaders_changed:
+			_push_wake_uniforms()
 	_last_binding_digest = _compute_binding_digest()
 
 	return {
@@ -3456,14 +3549,19 @@ func get_pooled_wilderness_material(
 		return _wilderness_material_pool[pool_key] as ShaderMaterial
 
 	_wilderness_pool_misses += 1
-	var shader_path: String = WATER_SURFACE_SHADER_PATH
+	var full_shader_path: String = WATER_SURFACE_SHADER_PATH
 	if role == "river":
-		shader_path = RIVER_SURFACE_SHADER_PATH
+		full_shader_path = RIVER_SURFACE_SHADER_PATH
 	elif role == "waterfall":
-		shader_path = WATERFALL_VOLUME_SHADER_PATH
+		full_shader_path = WATERFALL_VOLUME_SHADER_PATH
+	var shader_path: String = full_shader_path
+	if role != "waterfall" and uses_fast_water_shader_for_tier(_quality_tier):
+		shader_path = WATER_SURFACE_FAST_SHADER_PATH
 
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_or_load_wilderness_shader(shader_path)
+	if role != "waterfall":
+		mat.set_meta("water_full_shader_path", full_shader_path)
 	mat.set_meta("wilderness_water_archetype", arch)
 	mat.set_meta("wilderness_shader_role", role)
 	mat.set_meta("wilderness_pool_key", pool_key)
@@ -4081,7 +4179,11 @@ static func build_river_corridor_domain(river_spec: Dictionary) -> Dictionary:
 ## `use_vertex_shoreline_data = true` and profile-tuned Beer-Lambert optics,
 ## multi-octave flow ripples, shallow bed translucency, and shore/pier foam.
 ## Reads canonical parameters from `SeedWorldgenConfig.get_section("water")` when present.
-static func create_river_surface_material(profile_id: String = "temperate_river") -> ShaderMaterial:
+static func create_river_surface_material(
+	profile_id: String = "temperate_river",
+	quality_tier: String = "High",
+	fast_sheet: bool = false
+) -> ShaderMaterial:
 	var key: String = profile_id.strip_edges().to_lower()
 	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
 	var cfg_prof: Dictionary = _resolve_config_water_profile(key, "temperate_river")
@@ -4096,9 +4198,12 @@ static func create_river_surface_material(profile_id: String = "temperate_river"
 
 	var alpha0: float = float(prof.get("base_roughness", wcfg.get("base_roughness_alpha0", 0.05)))
 	var night_cap: float = float(prof.get("night_fresnel_cap", wcfg.get("night_fresnel_cap", 0.22)))
+	var shader_path: String = resolve_water_shader_path("river", quality_tier, fast_sheet)
 
 	var mat := ShaderMaterial.new()
-	mat.shader = ResourceLoader.load(RIVER_SURFACE_SHADER_PATH) as Shader
+	mat.shader = ResourceLoader.load(shader_path) as Shader
+	mat.set_meta("water_full_shader_path", RIVER_SURFACE_SHADER_PATH)
+	mat.set_meta("water_fast_sheet", fast_sheet)
 	mat.set_meta("water_profile_id", str(prof.get("archetype_id", key if not key.is_empty() else "temperate_river")))
 	mat.set_meta("is_water_surface", true)
 
@@ -4131,7 +4236,11 @@ static func create_river_surface_material(profile_id: String = "temperate_river"
 ## Creates a calibrated `ShaderMaterial` wired to `seed_water_surface.gdshader` with
 ## `use_vertex_shoreline_data = true` and profile-tuned harbor/sea/basin/trough optics.
 ## Reads canonical parameters from `SeedWorldgenConfig.get_section("water")` when present.
-static func create_water_surface_material(profile_id: String = "harbor_coastal") -> ShaderMaterial:
+static func create_water_surface_material(
+	profile_id: String = "harbor_coastal",
+	quality_tier: String = "High",
+	fast_sheet: bool = false
+) -> ShaderMaterial:
 	var key: String = profile_id.strip_edges().to_lower()
 	var wcfg: Dictionary = SeedWorldgenConfig.get_section("water")
 	var cfg_prof: Dictionary = _resolve_config_water_profile(key, "harbor_sea")
@@ -4149,9 +4258,12 @@ static func create_water_surface_material(profile_id: String = "harbor_coastal")
 
 	var alpha0: float = float(prof.get("base_roughness", wcfg.get("base_roughness_alpha0", 0.045)))
 	var night_cap: float = float(prof.get("night_fresnel_cap", wcfg.get("night_fresnel_cap", 0.22)))
+	var shader_path: String = resolve_water_shader_path("water", quality_tier, fast_sheet)
 
 	var mat := ShaderMaterial.new()
-	mat.shader = ResourceLoader.load(WATER_SURFACE_SHADER_PATH) as Shader
+	mat.shader = ResourceLoader.load(shader_path) as Shader
+	mat.set_meta("water_full_shader_path", WATER_SURFACE_SHADER_PATH)
+	mat.set_meta("water_fast_sheet", fast_sheet)
 	mat.set_meta("water_profile_id", str(prof.get("archetype_id", key if not key.is_empty() else "harbor_sea")))
 	mat.set_meta("is_water_surface", true)
 
@@ -4262,20 +4374,27 @@ static func _resolve_config_water_profile(kind_lower: String, default_key: Strin
 	return {}
 
 
-## WP-A2 Single-Spine Water Material Factory:
-##   harbor|sea|basin|trough -> res://shaders/seed_water_surface.gdshader
-##   river|canal             -> res://shaders/river_surface.gdshader
+## WP-A2 + WP-PERF-1 Single-Spine Water Material Factory:
+##   High/Ultra (default):
+##     harbor|sea|basin|trough -> res://shaders/seed_water_surface.gdshader
+##     river|canal             -> res://shaders/river_surface.gdshader
+##   Low/Medium or `fast_sheet = true` (distant horizon sheets):
+##     all surface kinds       -> res://shaders/seed_water_surface_fast.gdshader (no screen/depth copies)
 ## Parameterized strictly from `SeedWorldgenConfig.get_section("water")` profiles.
-static func water_material(kind: StringName) -> ShaderMaterial:
+static func water_material(
+	kind: StringName,
+	quality_tier: String = "High",
+	fast_sheet: bool = false
+) -> ShaderMaterial:
 	var k: String = String(kind).strip_edges().to_lower()
 	var mapped: String = _map_kind_to_config_profile_key(k)
 	var cfg_prof: Dictionary = _resolve_config_water_profile(mapped, "")
 	var role: String = str(cfg_prof.get("shader_role", ""))
 	if role == "river" or mapped in ["temperate_river", "alpine_river", "canal"] or k in ["river", "canal", "stream", "brook"]:
-		var rmat: ShaderMaterial = create_river_surface_material(mapped)
+		var rmat: ShaderMaterial = create_river_surface_material(mapped, quality_tier, fast_sheet)
 		rmat.set_meta("water_kind", k if not k.is_empty() else "river")
 		return rmat
-	var wmat: ShaderMaterial = create_water_surface_material(mapped if not mapped.is_empty() else "harbor_sea")
+	var wmat: ShaderMaterial = create_water_surface_material(mapped if not mapped.is_empty() else "harbor_sea", quality_tier, fast_sheet)
 	wmat.set_meta("water_kind", k if not k.is_empty() else "harbor")
 	return wmat
 
@@ -4331,8 +4450,17 @@ static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
 		return node
 
 	var mat: ShaderMaterial = body.get("material", null) as ShaderMaterial
+	var body_quality_tier: String = str(body.get("quality_tier", "High"))
+	var fast_sheet: bool = bool(body.get("fast_sheet", false))
 	if mat == null:
-		mat = water_material(kind_sn)
+		mat = water_material(kind_sn, body_quality_tier, fast_sheet)
+	elif fast_sheet:
+		if not mat.has_meta("water_full_shader_path") and mat.shader != null and mat.shader.resource_path != WATER_SURFACE_FAST_SHADER_PATH:
+			mat.set_meta("water_full_shader_path", mat.shader.resource_path)
+		mat.set_meta("water_fast_sheet", true)
+		var fast_sh: Shader = ResourceLoader.load(WATER_SURFACE_FAST_SHADER_PATH) as Shader
+		if fast_sh != null:
+			mat.shader = fast_sh
 	mat.set_shader_parameter("use_vertex_shoreline_data", true)
 
 	# Compute polygon AABB
@@ -4352,14 +4480,15 @@ static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
 	var origin_v3 := Vector3(0.5 * (min_x + max_x), surface_y, 0.5 * (min_z + max_z))
 	node.position = origin_v3
 
-	# Bind body domain bounds onto material (river/canal & coastal shaders read domain_origin/size)
+	# Bind body domain bounds onto material (river/canal, fast & coastal shaders read domain_origin/size)
 	mat.set_shader_parameter("domain_origin_xz", Vector2(min_x, min_z))
 	mat.set_shader_parameter("domain_size_xz", Vector2(span_x, span_z))
-	if mat.shader != null and mat.shader.resource_path == RIVER_SURFACE_SHADER_PATH:
+	var bound_shader_path: String = mat.shader.resource_path if mat.shader != null else ""
+	if bound_shader_path == RIVER_SURFACE_SHADER_PATH or bound_shader_path == WATER_SURFACE_FAST_SHADER_PATH:
 		mat.set_shader_parameter("bank_bounds_xz", Vector4(min_x, min_z, max_x, max_z))
 		if flow_mps > 0.01:
 			mat.set_shader_parameter("channel_slope_gradient", flow_dir * minf(flow_mps * 0.02, 0.08))
-	else:
+	if bound_shader_path != RIVER_SURFACE_SHADER_PATH:
 		mat.set_shader_parameter("water_datum_y_m", surface_y)
 	node.set_meta("water_material", mat)
 
