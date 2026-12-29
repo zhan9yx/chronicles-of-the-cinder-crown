@@ -36,7 +36,10 @@ use super::density::{
     OWNER_PROTECTED_HYDRO, OWNER_RETAINING_WALL, PassagewayRecord, SeaCaveSpec,
     build_density_context, carve_cliff_overhangs_and_arches, encode_passageways_preset,
 };
-use super::orography::{OrographyField, is_landform_skylight, landform_geology};
+use super::orography::{
+    OrographyField, WorkerPoolThreadGuard, bounded_scope_workers, is_landform_skylight,
+    landform_geology,
+};
 use crate::world_gen::landforms::LandformSample;
 use super::parcels::{GradingMaskKind, PARCEL_RETAINING_COLLAR_M, sample_parcel_grading};
 use super::site_contract::{BoundsXZ, SiteError, SurfaceLayer};
@@ -1181,11 +1184,7 @@ pub(crate) fn build_columns_with_site_context_with_macro(
     );
 
     let workers = if allow_parallel && cells_per_side >= 32 {
-        std::thread::available_parallelism()
-            .map(|p| p.get())
-            .unwrap_or(1)
-            .min(12)
-            .min(n)
+        bounded_scope_workers(n)
     } else {
         1
     };
@@ -1234,6 +1233,7 @@ pub(crate) fn build_columns_with_site_context_with_macro(
             for (bi, col_chunk) in flat_cols.chunks_mut(rows_per * n).enumerate() {
                 let start_lz = bi * rows_per;
                 s.spawn(move || {
+                    let _pool_guard = WorkerPoolThreadGuard::enter();
                     let band_rows = col_chunk.len() / n;
                     let mut prot_buf: Vec<(Q, Q)> = Vec::new();
                     for dr in 0..band_rows {

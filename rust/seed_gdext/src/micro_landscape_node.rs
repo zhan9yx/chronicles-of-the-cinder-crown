@@ -9,7 +9,8 @@
 //!   `sample_habitat_tile_v5`) directly backed by `OrographyField` & `ReliefSitePlan`
 
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 
 use godot::prelude::*;
@@ -23,7 +24,9 @@ use seed_core::relief::habitat::{
     CANOPY_MAX_SLOPE_DEG, HabitatSamplerConfig, crown_radius_m, estimate_bounds_canopy_coverage_01,
     instance_height_m, sample_habitat, sample_habitat_with_config,
 };
-use seed_core::relief::orography::OrographyField;
+use seed_core::relief::orography::{
+    OrographyField, WorkerPoolThreadGuard, habitat_pool_worker_cap, unified_worker_budget,
+};
 use seed_core::relief::types::{
     BoundaryMode, HabitatLayer, HabitatTile, LithologyId, MacroField, ProtectedVolume, Q, ReliefMaterialId,
     ReliefSitePlan, SolidSpan, SpanFlags, SurfaceHit, SurfaceQuery, digest_to_hex, meters_to_q,
@@ -52,19 +55,96 @@ struct HabitatTileResult {
     canopy_cov_01: f64,
 }
 
-struct HabitatTileJob {
+struct HabitatWorkItem {
+    job_id: u64,
     request: HabitatTileRequest,
     context: Arc<HabitatV5Context>,
     exclusions: Vec<ProtectedVolume>,
-    worker: Option<JoinHandle<HabitatTileResult>>,
+    complete: Arc<AtomicBool>,
 }
 
-impl Drop for HabitatTileJob {
-    fn drop(&mut self) {
-        if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+struct HabitatWorkDone {
+    job_id: u64,
+    result: HabitatTileResult,
+}
+
+/// Bounded persistent worker pool (1..=2 threads) for habitat tile sampling,
+/// eliminating per-tile OS thread spawning churn during streaming.
+struct HabitatWorkerPool {
+    tx: Option<mpsc::Sender<HabitatWorkItem>>,
+    rx: mpsc::Receiver<HabitatWorkDone>,
+    handles: Vec<JoinHandle<()>>,
+}
+
+impl HabitatWorkerPool {
+    fn new(worker_count: usize) -> Self {
+        let count = worker_count.clamp(1, 2);
+        let (job_tx, job_rx) = mpsc::channel::<HabitatWorkItem>();
+        let (res_tx, res_rx) = mpsc::channel::<HabitatWorkDone>();
+        let shared_rx = Arc::new(Mutex::new(job_rx));
+        let mut handles = Vec::with_capacity(count);
+        for idx in 0..count {
+            let rx = Arc::clone(&shared_rx);
+            let tx = res_tx.clone();
+            if let Ok(handle) = thread::Builder::new()
+                .name(format!("seed-habitat-worker-{idx}"))
+                .spawn(move || {
+                    let _pool_guard = WorkerPoolThreadGuard::enter();
+                    loop {
+                        let next = match rx.lock() {
+                            Ok(guard) => guard.recv(),
+                            Err(_) => break,
+                        };
+                        let Ok(item) = next else {
+                            break;
+                        };
+                        let result =
+                            build_habitat_tile(&item.context, item.request, item.exclusions);
+                        let _ = tx.send(HabitatWorkDone {
+                            job_id: item.job_id,
+                            result,
+                        });
+                        item.complete.store(true, Ordering::Release);
+                    }
+                })
+            {
+                handles.push(handle);
+            }
+        }
+        Self {
+            tx: Some(job_tx),
+            rx: res_rx,
+            handles,
         }
     }
+
+    fn worker_count(&self) -> usize {
+        self.handles.len()
+    }
+
+    fn submit(&self, item: HabitatWorkItem) -> bool {
+        match &self.tx {
+            Some(tx) if !self.handles.is_empty() => tx.send(item).is_ok(),
+            _ => false,
+        }
+    }
+}
+
+impl Drop for HabitatWorkerPool {
+    fn drop(&mut self) {
+        self.tx = None;
+        for handle in self.handles.drain(..) {
+            let _ = handle.join();
+        }
+    }
+}
+
+struct HabitatTileJob {
+    job_id: u64,
+    request: HabitatTileRequest,
+    context: Arc<HabitatV5Context>,
+    exclusions: Vec<ProtectedVolume>,
+    complete: Arc<AtomicBool>,
 }
 
 #[derive(GodotClass)]
@@ -73,7 +153,11 @@ pub struct SeedMicroLandscapeNode {
     base: Base<Node>,
     engine: MicroLandscapeEngine,
     habitat_v5: Option<Arc<HabitatV5Context>>,
+    habitat_pool: Option<HabitatWorkerPool>,
     habitat_tile_job: Option<HabitatTileJob>,
+    habitat_job_seq: u64,
+    habitat_jobs_enqueued: u64,
+    habitat_jobs_completed: u64,
 }
 
 #[godot_api]
@@ -83,8 +167,24 @@ impl INode for SeedMicroLandscapeNode {
             base,
             engine: MicroLandscapeEngine::new(),
             habitat_v5: None,
+            habitat_pool: None,
             habitat_tile_job: None,
+            habitat_job_seq: 0,
+            habitat_jobs_enqueued: 0,
+            habitat_jobs_completed: 0,
         }
+    }
+}
+
+impl SeedMicroLandscapeNode {
+    fn ensure_habitat_pool(&mut self) -> bool {
+        if self.habitat_pool.is_none() {
+            let cap = habitat_pool_worker_cap(unified_worker_budget());
+            self.habitat_pool = Some(HabitatWorkerPool::new(cap));
+        }
+        self.habitat_pool
+            .as_ref()
+            .is_some_and(|pool| pool.worker_count() > 0)
     }
 }
 
@@ -317,10 +417,33 @@ impl SeedMicroLandscapeNode {
         self.habitat_v5.is_some()
     }
 
-    /// Clear the configured v0.5 habitat context.
+    /// Clear the configured v0.5 habitat context and shut down the bounded habitat worker pool.
     #[func]
     pub fn clear_habitat_v5(&mut self) {
         self.habitat_v5 = None;
+        self.habitat_tile_job = None;
+        self.habitat_pool = None;
+    }
+
+    /// Return bounded habitat worker-pool telemetry for diagnostics and perf tests.
+    #[func]
+    pub fn get_habitat_worker_stats(&self) -> VarDictionary {
+        let budget = unified_worker_budget();
+        let cap = habitat_pool_worker_cap(budget);
+        let mut d = VarDictionary::new();
+        d.set("unified_budget", budget as i32);
+        d.set("worker_cap", cap as i32);
+        d.set(
+            "worker_count",
+            self.habitat_pool
+                .as_ref()
+                .map_or(0, HabitatWorkerPool::worker_count) as i32,
+        );
+        d.set("pooled", true);
+        d.set("jobs_enqueued", self.habitat_jobs_enqueued as i64);
+        d.set("jobs_completed", self.habitat_jobs_completed as i64);
+        d.set("pending", self.habitat_tile_job.is_some());
+        d
     }
 
     /// Query authoritative v0.5 ground support elevation and surface normal at `(x, z)`
@@ -404,7 +527,8 @@ impl SeedMicroLandscapeNode {
         habitat_tile_to_dict(ctx, request, build_habitat_tile(ctx, request, exclusions))
     }
 
-    /// Start sampling one immutable habitat tile. Godot data is marshaled during poll.
+    /// Start sampling one immutable habitat tile on the bounded persistent habitat worker pool
+    /// (`1..=2` threads). Godot data is marshaled strictly on the main thread during poll.
     #[func]
     pub fn enqueue_habitat_tile_v5(
         &mut self,
@@ -413,27 +537,44 @@ impl SeedMicroLandscapeNode {
         tile_size_m: f64,
         revision: i64,
     ) -> bool {
+        if self.habitat_v5.is_none()
+            || self.habitat_tile_job.is_some()
+            || !valid_habitat_tile_size(tile_size_m)
+        {
+            return false;
+        }
+        if !self.ensure_habitat_pool() {
+            return false;
+        }
         let Some(ctx) = self.habitat_v5.as_ref() else {
             return false;
         };
-        if self.habitat_tile_job.is_some() || !valid_habitat_tile_size(tile_size_m) {
-            return false;
-        }
         let request = HabitatTileRequest { tile_x, tile_z, tile_size_m, revision };
         let exclusions = self.engine.v05_diorama_exclusion_volumes();
-        let worker_exclusions = exclusions.clone();
-        let worker_context = Arc::clone(ctx);
-        let Ok(worker) = thread::Builder::new()
-            .name("seed-habitat-sampling".to_string())
-            .spawn(move || build_habitat_tile(&worker_context, request, worker_exclusions))
-        else {
-            return false;
+        let complete = Arc::new(AtomicBool::new(false));
+        self.habitat_job_seq = self.habitat_job_seq.saturating_add(1);
+        let job_id = self.habitat_job_seq;
+        let item = HabitatWorkItem {
+            job_id,
+            request,
+            context: Arc::clone(ctx),
+            exclusions: exclusions.clone(),
+            complete: Arc::clone(&complete),
         };
+        let submitted = self
+            .habitat_pool
+            .as_ref()
+            .is_some_and(|pool| pool.submit(item));
+        if !submitted {
+            return false;
+        }
+        self.habitat_jobs_enqueued = self.habitat_jobs_enqueued.saturating_add(1);
         self.habitat_tile_job = Some(HabitatTileJob {
+            job_id,
             request,
             context: Arc::clone(ctx),
             exclusions,
-            worker: Some(worker),
+            complete,
         });
         true
     }
@@ -443,13 +584,21 @@ impl SeedMicroLandscapeNode {
         let Some(job) = self.habitat_tile_job.as_ref() else {
             return VarDictionary::new();
         };
-        if !job.worker.as_ref().expect("pending habitat worker").is_finished() {
+        if !job.complete.load(Ordering::Acquire) {
             let mut pending = VarDictionary::new();
             pending.set("pending", true);
             return pending;
         }
-        let mut job = self.habitat_tile_job.take().expect("polled habitat job");
-        let result = job.worker.take().expect("completed habitat worker").join();
+        let job = self.habitat_tile_job.take().expect("polled habitat job");
+        let mut done_result: Option<HabitatTileResult> = None;
+        if let Some(pool) = self.habitat_pool.as_ref() {
+            while let Ok(done) = pool.rx.try_recv() {
+                if done.job_id == job.job_id {
+                    done_result = Some(done.result);
+                    break;
+                }
+            }
+        }
         if !self.habitat_v5.as_ref().is_some_and(|ctx| Arc::ptr_eq(ctx, &job.context))
             || self.engine.v05_diorama_exclusion_volumes() != job.exclusions
         {
@@ -457,9 +606,12 @@ impl SeedMicroLandscapeNode {
             stale.set("stale", true);
             return stale;
         }
-        match result {
-            Ok(tile) => habitat_tile_to_dict(&job.context, job.request, tile),
-            Err(_) => habitat_tile_error(job.request, "habitat_worker_failed"),
+        match done_result {
+            Some(tile) => {
+                self.habitat_jobs_completed = self.habitat_jobs_completed.saturating_add(1);
+                habitat_tile_to_dict(&job.context, job.request, tile)
+            }
+            None => habitat_tile_error(job.request, "habitat_worker_failed"),
         }
     }
 }

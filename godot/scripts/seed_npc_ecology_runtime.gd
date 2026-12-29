@@ -46,6 +46,15 @@ const DISTANT_ANIM_STEP_INTERVAL_S: float = 0.10
 const VERY_FAR_ANIM_DIST_M: float = 85.0
 const VERY_FAR_ANIM_STEP_INTERVAL_S: float = 0.25
 
+# Distance-banded creature AI cadence (WP-PERF-5):
+# Near (<30m or actively in combat/targeted): 60 Hz; Mid (30..80m): 15 Hz staggered; Far (>80m): 2 Hz.
+const CREATURE_AI_NEAR_DIST_M: float = 30.0
+const CREATURE_AI_FAR_DIST_M: float = 80.0
+const CREATURE_AI_MID_INTERVAL_S: float = 1.0 / 15.0
+const CREATURE_AI_FAR_INTERVAL_S: float = 0.5
+const CREATURE_AI_MID_STAGGER_SLOTS: int = 4
+const CREATURE_AI_FAR_STAGGER_SLOTS: int = 30
+
 const EMERGENT_ANIM_STATES: Dictionary = {
 	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
 	"forage": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.64, "habit": "forage"},
@@ -1136,6 +1145,37 @@ var _vfx_event_queue: Array[Dictionary] = []
 var _guild_tick_seq: int = 0
 var _last_player_pos: Vector3 = Vector3.ZERO
 var _has_last_player_pos: bool = false
+var _scratch_species_ai_ctx: Dictionary = {}
+var _scratch_species_payload: Dictionary = {}
+var _scratch_planner_ctx: Dictionary = {}
+var _scratch_dead_eye_state: Dictionary = {
+	"blink_closed": 1.0,
+	"night_glow": 0.0,
+	"pupil_dilation": 0.25,
+	"iris_tint": Color(0.5, 0.5, 0.5, 1.0),
+	"catchlight_gain": 0.0,
+}
+var _creature_cadence_stats: Dictionary = {
+	"near_steps": 0,
+	"mid_steps": 0,
+	"mid_skipped": 0,
+	"far_steps": 0,
+	"far_skipped": 0,
+	"scratch_ctx_reuses": 0,
+}
+
+
+func get_creature_cadence_stats() -> Dictionary:
+	return _creature_cadence_stats.duplicate(true)
+
+
+func reset_creature_cadence_stats() -> void:
+	_creature_cadence_stats["near_steps"] = 0
+	_creature_cadence_stats["mid_steps"] = 0
+	_creature_cadence_stats["mid_skipped"] = 0
+	_creature_cadence_stats["far_steps"] = 0
+	_creature_cadence_stats["far_skipped"] = 0
+	_creature_cadence_stats["scratch_ctx_reuses"] = 0
 
 
 func _exit_tree() -> void:
@@ -1801,7 +1841,10 @@ func evaluate_species_monster_ai(c: Dictionary, env_ctx: Dictionary = {}) -> Dic
 	if doc_id.is_empty():
 		return {"ok": false, "species_id": "", "behavior": "none"}
 	var max_hp: float = maxf(1.0, float(c.get("max_hp", 100.0)))
-	var payload: Dictionary = env_ctx.duplicate(true)
+	var payload: Dictionary = _scratch_species_payload
+	payload.clear()
+	for k: Variant in env_ctx:
+		payload[k] = env_ctx[k]
 	if not payload.has("hp_ratio"):
 		payload["hp_ratio"] = clampf(float(c.get("hp", max_hp)) / max_hp, 0.0, 1.0)
 	if not payload.has("pack_count"):
@@ -3055,29 +3098,121 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		elif fitter != null and is_instance_valid(fitter):
 			fitter.step_secondary_motion(step_dt, Vector3.ZERO, wind_vec)
 
-	# 2. Step Option B Creatures & Monsters (emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
+	# 2. Step Option B Creatures & Monsters (distance-banded cadence, zero-GC scratch AI ctx,
+	#    emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
 	var fresh_pack_alerts: Dictionary = {}
-	for c: Dictionary in _creatures:
+	var sim_hour: float = float(sim_state.get("hour", 12.0))
+	var sim_weather: String = str(sim_state.get("weather", "clear")).to_lower()
+	var sim_is_raining_hostile: bool = sim_weather in ["rain", "storm", "heavy_rain"]
+	var sim_is_raining_planner: bool = sim_weather in ["rain", "storm", "ash_storm", "snow"]
+	for c_idx: int in range(_creatures.size()):
+		var c: Dictionary = _creatures[c_idx]
 		var c_node: Node3D = c.get("node", null) as Node3D
 		if c_node == null or not is_instance_valid(c_node):
 			continue
 		var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
 		var alive: bool = bool(c.get("alive", true))
 
+		var to_player: Vector3 = player_pos - c_node.position
+		var dist_3d_c: float = to_player.length()
+		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
+		var dist_player: float = horiz_player.length()
+
 		if not alive:
 			if anim != null and is_instance_valid(anim):
-				anim.step_animation(dt)
-				_sync_eye_materials(c, {"blink_closed": 1.0, "night_glow": 0.0, "pupil_dilation": 0.25, "iris_tint": Color(0.5, 0.5, 0.5, 1.0), "catchlight_gain": 0.0}, ambient_light, false)
+				if dist_3d_c <= CREATURE_AI_NEAR_DIST_M or not bool(c.get("_dead_anim_settled", false)):
+					anim.step_animation(dt)
+					if dist_3d_c <= CREATURE_AI_NEAR_DIST_M:
+						_sync_eye_materials(c, _scratch_dead_eye_state, ambient_light, false)
+					else:
+						c["_dead_anim_settled"] = true
 			continue
+
+		var disp: String = str(c.get("disposition", "passive"))
+		var aggro_r: float = float(c.get("aggro_radius", 18.0))
+		var alert_r: float = aggro_r * 1.35
+		var in_active_combat: bool = (
+			bool(c.get("in_combat", false))
+			or bool(c.get("is_targeted", false))
+			or bool(c.get("targeted", false))
+			or bool(c.get("combat_engaged", false))
+			or bool(c.get("hostile_glow", false))
+			or float(c.get("override_ai_ttl_s", 0.0)) > 0.0
+			or float(c.get("pack_call_timer", 0.0)) > 0.0
+			or float(c.get("pack_alert_timer", 0.0)) > 0.0
+			or float(c.get("stun_timer", 0.0)) > 0.0
+			or float(c.get("status_timer", 0.0)) > 0.0
+			or (c.get("knockback_vel", Vector3.ZERO) as Vector3).length_squared() > 1e-4
+			or (disp == "hostile" and dist_player <= alert_r)
+		)
+
+		var ai_band: int = 0
+		if not in_active_combat:
+			if dist_3d_c > CREATURE_AI_FAR_DIST_M:
+				ai_band = 2
+			elif dist_3d_c >= CREATURE_AI_NEAR_DIST_M:
+				ai_band = 1
+
+		var step_dt: float = dt
+		var prev_band: int = int(c.get("_ai_cadence_band", -1))
+		var ai_stepped_once: bool = bool(c.get("_ai_stepped_once", false))
+		if ai_band == 0:
+			var carried_dt: float = float(c.get("_ai_elapsed_dt", 0.0))
+			if carried_dt > 0.0:
+				step_dt = minf(dt + carried_dt, 0.25)
+				c["_ai_elapsed_dt"] = 0.0
+			c["_ai_cadence_accum"] = 0.0
+			c["_ai_cadence_band"] = 0
+			_creature_cadence_stats["near_steps"] = int(_creature_cadence_stats["near_steps"]) + 1
+		else:
+			var cadence_interval: float = CREATURE_AI_MID_INTERVAL_S if ai_band == 1 else CREATURE_AI_FAR_INTERVAL_S
+			var stagger_slots: int = CREATURE_AI_MID_STAGGER_SLOTS if ai_band == 1 else CREATURE_AI_FAR_STAGGER_SLOTS
+			if not ai_stepped_once:
+				c["_ai_cadence_band"] = ai_band
+				c["_ai_cadence_accum"] = float(posmod(c_idx, stagger_slots)) * (cadence_interval / float(stagger_slots))
+				c["_ai_elapsed_dt"] = 0.0
+				if ai_band == 1:
+					_creature_cadence_stats["mid_steps"] = int(_creature_cadence_stats["mid_steps"]) + 1
+				else:
+					_creature_cadence_stats["far_steps"] = int(_creature_cadence_stats["far_steps"]) + 1
+			else:
+				var phase: float = float(c.get("_ai_cadence_accum", 0.0))
+				if prev_band != ai_band:
+					phase = float(posmod(c_idx, stagger_slots)) * (cadence_interval / float(stagger_slots))
+					c["_ai_cadence_band"] = ai_band
+				var elapsed: float = float(c.get("_ai_elapsed_dt", 0.0)) + dt
+				phase += dt
+				if phase + 1e-5 < cadence_interval:
+					c["_ai_cadence_accum"] = phase
+					c["_ai_elapsed_dt"] = elapsed
+					if ai_band == 1:
+						_creature_cadence_stats["mid_skipped"] = int(_creature_cadence_stats["mid_skipped"]) + 1
+					else:
+						_creature_cadence_stats["far_skipped"] = int(_creature_cadence_stats["far_skipped"]) + 1
+					continue
+				step_dt = minf(elapsed, 0.55)
+				c["_ai_elapsed_dt"] = 0.0
+				var next_phase: float = phase - cadence_interval
+				if next_phase < 0.0:
+					next_phase = 0.0
+				elif next_phase >= cadence_interval:
+					next_phase = fmod(next_phase, cadence_interval)
+				c["_ai_cadence_accum"] = next_phase
+				if ai_band == 1:
+					_creature_cadence_stats["mid_steps"] = int(_creature_cadence_stats["mid_steps"]) + 1
+				else:
+					_creature_cadence_stats["far_steps"] = int(_creature_cadence_stats["far_steps"]) + 1
+		c["_ai_stepped_once"] = true
+		c["_ai_step_count"] = int(c.get("_ai_step_count", 0)) + 1
 
 		# Decay elemental status & process burn DoT
 		var status_timer: float = float(c.get("status_timer", 0.0))
 		var status_name: String = str(c.get("element_status", ""))
 		if status_timer > 0.0:
-			status_timer = maxf(0.0, status_timer - dt)
+			status_timer = maxf(0.0, status_timer - step_dt)
 			c["status_timer"] = status_timer
 			if status_name == "burning":
-				var burn_hp: float = maxf(0.0, float(c.get("hp", 0.0)) - 4.0 * dt)
+				var burn_hp: float = maxf(0.0, float(c.get("hp", 0.0)) - 4.0 * step_dt)
 				c["hp"] = burn_hp
 				_update_creature_hp_label(c)
 				if burn_hp <= 0.0:
@@ -3089,20 +3224,19 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				_update_creature_hp_label(c)
 
 		# Stun / freeze / blind lock & pack-call timers
-		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - dt)
+		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - step_dt)
 		c["stun_timer"] = stun_timer
-		var blind_timer: float = maxf(0.0, float(c.get("blind_timer", 0.0)) - dt)
+		var blind_timer: float = maxf(0.0, float(c.get("blind_timer", 0.0)) - step_dt)
 		c["blind_timer"] = blind_timer
-		var override_ttl: float = maxf(0.0, float(c.get("override_ai_ttl_s", 0.0)) - dt)
+		var override_ttl: float = maxf(0.0, float(c.get("override_ai_ttl_s", 0.0)) - step_dt)
 		c["override_ai_ttl_s"] = override_ttl
-		var pack_call_cd: float = maxf(0.0, float(c.get("pack_call_cooldown", 0.0)) - dt)
+		var pack_call_cd: float = maxf(0.0, float(c.get("pack_call_cooldown", 0.0)) - step_dt)
 		c["pack_call_cooldown"] = pack_call_cd
-		var pack_call_active: float = maxf(0.0, float(c.get("pack_call_timer", 0.0)) - dt)
+		var pack_call_active: float = maxf(0.0, float(c.get("pack_call_timer", 0.0)) - step_dt)
 		c["pack_call_timer"] = pack_call_active
-		var pack_alert_timer: float = maxf(0.0, float(c.get("pack_alert_timer", 0.0)) - dt)
+		var pack_alert_timer: float = maxf(0.0, float(c.get("pack_alert_timer", 0.0)) - step_dt)
 		c["pack_alert_timer"] = pack_alert_timer
 
-		var disp: String = str(c.get("disposition", "passive"))
 		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
 		var roam_r: float = float(c.get("roam_radius", 10.0))
 		var speed: float = float(c.get("move_speed", 2.2))
@@ -3112,10 +3246,6 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var desired_vel: Vector3 = Vector3.ZERO
 		var next_habit: String = str(c.get("ecology_habit", "patrol"))
 
-		var to_player: Vector3 = player_pos - c_node.position
-		var dist_3d_c: float = to_player.length()
-		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
-		var dist_player: float = horiz_player.length()
 		_update_actor_distance_shadows(c, dist_3d_c)
 		var hp_ratio: float = float(c.get("hp", 50.0)) / maxf(float(c.get("max_hp", 50.0)), 1.0)
 		var rank_id: String = str(c.get("rank_id", "normal"))
@@ -3133,10 +3263,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			desired_vel = Vector3.ZERO
 			next_habit = "alert"
 		elif disp == "hostile":
-			var aggro_r: float = float(c.get("aggro_radius", 18.0))
-			var alert_r: float = aggro_r * 1.35
 			var atk_r: float = float(c.get("attack_range", 2.6))
-			var atk_cd: float = maxf(0.0, float(c.get("attack_cooldown", 0.0)) - dt)
+			var atk_cd: float = maxf(0.0, float(c.get("attack_cooldown", 0.0)) - step_dt)
 			c["attack_cooldown"] = atk_cd
 			var pack_called_in: bool = pack_alert_timer > 0.0
 
@@ -3146,27 +3274,28 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			var sp_ai: Dictionary = {}
 			if not sp_doc_id.is_empty():
 				var fire_hit_age: float = _sim_clock - float(c.get("last_fire_hit_clock", -999.0))
-				sp_ai = evaluate_species_monster_ai(c, {
-					"hp_ratio": hp_ratio,
-					"target_distance_m": dist_player if dist_player <= alert_r else -1.0,
-					"hour": float(sim_state.get("hour", 12.0)),
-					"is_raining": str(sim_state.get("weather", "clear")).to_lower() in ["rain", "storm", "heavy_rain"],
-					"pack_count": maxi(1, int(c.get("pack_count", 2 if not pack_group.is_empty() else 1))),
-					"has_rallied": pack_call_cd > 0.0,
-					"has_warned": bool(c.get("has_warned", false)),
-					"fire_nearby": bool(c.get("nearby_fire", false)),
-					"torch_nearby": bool(c.get("nearby_torch", false)),
-					"salt_nearby": bool(c.get("nearby_salt", false)),
-					"bright_flash": bool(c.get("bright_flash", false)),
-					"recent_fire_hit_sec": fire_hit_age,
-					"in_water_or_marsh": bool(c.get("in_water", false)),
-					"in_puddle": bool(c.get("in_puddle", false)),
-					"on_ceiling_or_web": bool(c.get("on_web", false)),
-					"has_high_ground": bool(c.get("has_high_ground", false)),
-					"has_fallen_corpse": bool(c.get("fallen_corpse_nearby", false)),
-					"is_lookout": str(c.get("camp_role", "")) in ["lookout", "horn_blower", "scout"],
-					"camp_alarmed": pack_called_in,
-				})
+				_scratch_species_ai_ctx.clear()
+				_scratch_species_ai_ctx["hp_ratio"] = hp_ratio
+				_scratch_species_ai_ctx["target_distance_m"] = dist_player if dist_player <= alert_r else -1.0
+				_scratch_species_ai_ctx["hour"] = sim_hour
+				_scratch_species_ai_ctx["is_raining"] = sim_is_raining_hostile
+				_scratch_species_ai_ctx["pack_count"] = maxi(1, int(c.get("pack_count", 2 if not pack_group.is_empty() else 1)))
+				_scratch_species_ai_ctx["has_rallied"] = pack_call_cd > 0.0
+				_scratch_species_ai_ctx["has_warned"] = bool(c.get("has_warned", false))
+				_scratch_species_ai_ctx["fire_nearby"] = bool(c.get("nearby_fire", false))
+				_scratch_species_ai_ctx["torch_nearby"] = bool(c.get("nearby_torch", false))
+				_scratch_species_ai_ctx["salt_nearby"] = bool(c.get("nearby_salt", false))
+				_scratch_species_ai_ctx["bright_flash"] = bool(c.get("bright_flash", false))
+				_scratch_species_ai_ctx["recent_fire_hit_sec"] = fire_hit_age
+				_scratch_species_ai_ctx["in_water_or_marsh"] = bool(c.get("in_water", false))
+				_scratch_species_ai_ctx["in_puddle"] = bool(c.get("in_puddle", false))
+				_scratch_species_ai_ctx["on_ceiling_or_web"] = bool(c.get("on_web", false))
+				_scratch_species_ai_ctx["has_high_ground"] = bool(c.get("has_high_ground", false))
+				_scratch_species_ai_ctx["has_fallen_corpse"] = bool(c.get("fallen_corpse_nearby", false))
+				_scratch_species_ai_ctx["is_lookout"] = str(c.get("camp_role", "")) in ["lookout", "horn_blower", "scout"]
+				_scratch_species_ai_ctx["camp_alarmed"] = pack_called_in
+				_creature_cadence_stats["scratch_ctx_reuses"] = int(_creature_cadence_stats["scratch_ctx_reuses"]) + 1
+				sp_ai = evaluate_species_monster_ai(c, _scratch_species_ai_ctx)
 
 			if bool(sp_ai.get("aversion_retreat", false)) or (not sp_fearless and rank_id == "normal" and clade != "apex" and clade != "construct" and hp_ratio <= 0.25 and dist_player <= aggro_r):
 				# Species aversion flee or wounded non-fearless raider tactical retreat
@@ -3175,7 +3304,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				desired_prim = str(sp_ai.get("clip", "run")) if bool(sp_ai.get("aversion_retreat", false)) else "run"
 				var flee_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
 				desired_vel = flee_dir * speed * 1.25
-				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(flee_dir.x, flee_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(flee_dir.x, flee_dir.z), clampf(step_dt * 7.0, 0.0, 1.0))
 			elif bool(sp_ai.get("triggers_regen", false)) or bool(sp_ai.get("triggers_split", false)):
 				alertness = 0.94
 				hostile_glow = true
@@ -3189,7 +3318,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				desired_prim = str(c.get("pack_call_primitive", "pack_howl"))
 				desired_vel = Vector3.ZERO
 				if dist_player > 0.15:
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 6.0, 0.0, 1.0))
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 6.0, 0.0, 1.0))
 			elif (dist_player <= aggro_r or pack_called_in) and c_node.position.distance_to(home_pos) < roam_r * 2.2:
 				alertness = 0.92
 				hostile_glow = true
@@ -3211,7 +3340,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						desired_prim = "prowl"
 					desired_vel = Vector3.ZERO
 					if dist_player > 0.15:
-						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 8.0, 0.0, 1.0))
+						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 8.0, 0.0, 1.0))
 				else:
 					next_habit = "alert"
 					var sp_beh: String = str(sp_ai.get("behavior", ""))
@@ -3220,16 +3349,16 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 						c["has_warned"] = true
 					var chase_dir: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
 					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(dt * 6.5, 0.0, 1.0))
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(step_dt * 6.5, 0.0, 1.0))
 			elif dist_player <= alert_r:
 				alertness = 0.74
 				next_habit = "alert"
 				desired_prim = str(sp_ai.get("clip", str(c.get("alert_primitive", "scan")))) if not sp_ai.is_empty() else str(c.get("alert_primitive", "scan"))
 				desired_vel = Vector3.ZERO
 				if dist_player > 0.15:
-					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 5.0, 0.0, 1.0))
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 5.0, 0.0, 1.0))
 			else:
-				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.55, dt)
+				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.55, step_dt)
 				desired_prim = str(patrol_out["primitive"])
 				desired_vel = patrol_out["velocity"] as Vector3
 				next_habit = str(patrol_out["habit"])
@@ -3239,27 +3368,25 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			desired_prim = "stotting_flee" if clade == "herbivore" else "run"
 			var away_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
 			desired_vel = away_dir * speed * 1.35
-			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(step_dt * 7.0, 0.0, 1.0))
 		elif disp == "skittish" and dist_player < 11.0:
 			alertness = 0.64
 			next_habit = "alert"
 			desired_prim = "grazing_alert" if clade == "herbivore" else "listen"
 			desired_vel = Vector3.ZERO
 			if dist_player > 0.15:
-				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 4.0, 0.0, 1.0))
+				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(step_dt * 4.0, 0.0, 1.0))
 		else:
-			var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - dt)
+			var planner_cd: float = maxf(0.0, float(c.get("_planner_timer", 0.0)) - step_dt)
 			if planner_cd <= 0.0:
 				c["_planner_timer"] = 1.25
-				var weather_now: String = str(sim_state.get("weather", "clear")).to_lower()
-				var hour_now: float = float(sim_state.get("hour", 12.0))
-				var plan: Dictionary = evaluate_ecology_planner(c, {
-					"hour": hour_now,
-					"weather": weather_now,
-					"is_raining": weather_now in ["rain", "storm", "ash_storm", "snow"],
-					"nearby_fire": bool(c.get("nearby_fire", false)),
-					"threat01": 0.0,
-				})
+				_scratch_planner_ctx.clear()
+				_scratch_planner_ctx["hour"] = sim_hour
+				_scratch_planner_ctx["weather"] = sim_weather
+				_scratch_planner_ctx["is_raining"] = sim_is_raining_planner
+				_scratch_planner_ctx["nearby_fire"] = bool(c.get("nearby_fire", false))
+				_scratch_planner_ctx["threat01"] = 0.0
+				var plan: Dictionary = evaluate_ecology_planner(c, _scratch_planner_ctx)
 				var p_intent: String = str(plan.get("intent", "patrol"))
 				if p_intent in ["seek_shelter_rain", "sleep_rest", "groom_shake_water", "gather_by_fire", "warm_self", "sunbathe"]:
 					desired_prim = str(plan.get("primitive", "idle"))
@@ -3278,7 +3405,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				desired_vel = Vector3.ZERO
 				next_habit = str(c.get("_planner_hold_habit", "rest"))
 			else:
-				var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
+				var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, step_dt)
 				desired_prim = str(eco_out["primitive"])
 				desired_vel = eco_out["velocity"] as Vector3
 				next_habit = str(eco_out["habit"])
@@ -3296,7 +3423,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
 		var total_vel: Vector3 = desired_vel + kb_vel
 		if total_vel.length_squared() > 1e-6:
-			var next_pos: Vector3 = base_pos + Vector3(total_vel.x, 0.0, total_vel.z) * dt
+			var next_pos: Vector3 = base_pos + Vector3(total_vel.x, 0.0, total_vel.z) * step_dt
 			if c["id"] == "hunt_contract_target":
 				next_pos = _supported_hunt_position(c, next_pos)
 			else:
@@ -3312,7 +3439,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c_node.position = base_pos
 		var base_yaw: float = float(c.get("facing_yaw", c_node.rotation.y)) if override_ttl > 0.0 else c_node.rotation.y
 		c["facing_yaw"] = base_yaw
-		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(dt * 7.5, 0.0, 1.0))
+		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(step_dt * 7.5, 0.0, 1.0))
 
 		if anim != null and is_instance_valid(anim):
 			var prev_prim: String = str(c.get("active_primitive", "idle"))
@@ -3344,9 +3471,12 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				anim.transition_to_cue(cue_payload, 0.18)
 
 			var should_step_c_anim: bool = true
-			var c_anim_dt: float = dt
-			if not prim_changed and dist_3d_c > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
-				var c_accum: float = float(c.get("_anim_accum", 0.0)) + dt
+			var c_anim_dt: float = minf(step_dt, 0.1)
+			if ai_band == 2 and not prim_changed and bool(c.get("_anim_stepped_once", false)):
+				# Far (>80m, out of combat): freeze animation step until closer.
+				should_step_c_anim = false
+			elif ai_band == 0 and not prim_changed and dist_3d_c > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
+				var c_accum: float = float(c.get("_anim_accum", 0.0)) + step_dt
 				var c_interval: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d_c > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
 				if c_accum < c_interval:
 					c["_anim_accum"] = c_accum
@@ -3364,9 +3494,10 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, alertness)
 				anim.step_animation(c_anim_dt)
 				_harvest_animator_vfx_events(c, anim, base_pos, base_yaw)
-				var eye_st: Dictionary = anim.get_eye_state()
-				c["last_eye_state"] = eye_st
-				_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
+				if ai_band == 0:
+					var eye_st: Dictionary = anim.get_eye_state()
+					c["last_eye_state"] = eye_st
+					_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
 
 	# Propagate pack_call rally alerts to nearby packmates within 28m
 	if not fresh_pack_alerts.is_empty():

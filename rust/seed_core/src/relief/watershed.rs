@@ -21,6 +21,7 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 
+use super::orography::{WorkerPoolThreadGuard, bounded_scope_workers};
 use super::types::{
     BasinBoundary, BasinCell, BasinTile, BoundaryMode, MacroField, MacroSample, ReliefError,
     ReliefSitePlan, WaterfallDrop, meters_to_q,
@@ -930,11 +931,7 @@ fn solve_basin_detailed_parallel<F: MacroField + Sync>(
         })
         .collect();
 
-    let workers = std::thread::available_parallelism()
-        .map(|p| p.get())
-        .unwrap_or(1)
-        .clamp(1, 12)
-        .min(h.max(1));
+    let workers = bounded_scope_workers(h.max(1));
 
     let (samples, raw_elev, protected) = if workers <= 1 || n < 1024 {
         let mut samples = Vec::with_capacity(n);
@@ -977,6 +974,7 @@ fn solve_basin_detailed_parallel<F: MacroField + Sync>(
                 }
                 let r1 = ((wi + 1) * rows_per).min(h);
                 handles.push(scope.spawn(move || {
+                    let _pool_guard = WorkerPoolThreadGuard::enter();
                     let count = (r1 - r0) * w;
                     let mut ls = Vec::with_capacity(count);
                     let mut le = Vec::with_capacity(count);

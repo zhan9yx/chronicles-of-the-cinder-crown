@@ -72,6 +72,14 @@ impl DeltaEntry {
     }
 }
 
+struct CachedQuietStepDict {
+    epoch: u64,
+    revision: u64,
+    tick: u64,
+    seq: u64,
+    dict: VarDictionary,
+}
+
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct SeedRuntimeNode {
@@ -88,6 +96,12 @@ pub struct SeedRuntimeNode {
     paused: bool,
     reentry_locked: bool,
     delta_log: VecDeque<DeltaEntry>,
+    cached_quiet_step_dict: Option<CachedQuietStepDict>,
+    cached_living_entries: Option<(u64, Vec<(GString, Variant)>)>,
+    quiet_step_fast_path_hits: u64,
+    quiet_delta_skips: u64,
+    living_cache_reuses: u64,
+    living_cache_rebuilds: u64,
 }
 
 #[godot_api]
@@ -105,6 +119,12 @@ impl INode for SeedRuntimeNode {
             paused: false,
             reentry_locked: false,
             delta_log: VecDeque::new(),
+            cached_quiet_step_dict: None,
+            cached_living_entries: None,
+            quiet_step_fast_path_hits: 0,
+            quiet_delta_skips: 0,
+            living_cache_reuses: 0,
+            living_cache_rebuilds: 0,
         }
     }
 }
@@ -138,41 +158,94 @@ impl SeedRuntimeNode {
     #[func]
     pub fn step_sim_ms(&mut self, delta_ms: f64) -> VarDictionary {
         if self.reentry_locked {
-            return self.build_step_dict(false, None, Some("reentrancy_rejected"));
+            return self.build_step_dict(false, None, Some("reentrancy_rejected"), true);
         }
         if matches!(
             self.lifecycle,
             LifecycleState::Quiescing | LifecycleState::Closed
         ) {
-            return self.build_step_dict(false, None, Some("session_closed"));
+            return self.build_step_dict(false, None, Some("session_closed"), true);
         }
         if self.paused {
-            return self.build_step_dict(true, None, None);
+            return self.fast_quiet_step_dict();
         }
         if !delta_ms.is_finite() || delta_ms < 0.0 {
-            return self.build_step_dict(false, None, Some("invalid_delta_ms"));
+            return self.build_step_dict(false, None, Some("invalid_delta_ms"), true);
         }
 
         self.reentry_locked = true;
         self.ensure_running_if_cold();
+        let prev_tick = self.session.clock.tick;
+        let prev_status_len = self.session.status_store.len();
+        let prev_mill_output = self.session.mill_output_count;
+        let prev_coins = self.session.player_coins;
         let res = self.session.try_step_f64_ms(delta_ms);
         let out = match res {
             Ok(report) => {
-                if report.ticks_advanced > 0 {
+                if report.ticks_advanced == 0 {
+                    self.fast_quiet_step_dict()
+                } else {
                     self.seq = self.seq.saturating_add(report.ticks_advanced);
-                    let mut summary = Map::new();
-                    summary.insert("delta_ms".to_string(), Value::from(delta_ms));
-                    summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
-                    summary.insert("tick".to_string(), Value::from(report.tick));
-                    summary.insert("revision".to_string(), Value::from(report.revision));
-                    self.push_delta("step_sim_ms", None, Value::Object(summary));
+                    self.cached_quiet_step_dict = None;
+                    let has_events = !report.emitted_events.is_empty()
+                        || report.accepted_rule_count > 0
+                        || report.rejected_rule_count > 0;
+                    if has_events {
+                        let mut summary = Map::new();
+                        summary.insert("delta_ms".to_string(), Value::from(delta_ms));
+                        summary.insert(
+                            "ticks_advanced".to_string(),
+                            Value::from(report.ticks_advanced),
+                        );
+                        summary.insert("tick".to_string(), Value::from(report.tick));
+                        summary.insert("revision".to_string(), Value::from(report.revision));
+                        self.push_delta("step_sim_ms", None, Value::Object(summary));
+                    } else {
+                        self.quiet_delta_skips = self.quiet_delta_skips.saturating_add(1);
+                    }
+                    let living_dirty = has_events
+                        || (prev_tick / 10 != report.tick / 10)
+                        || !self.session.fire_front.frontier_current().is_empty()
+                        || self.session.status_store.len() != prev_status_len
+                        || self.session.mill_output_count != prev_mill_output
+                        || self.session.player_coins != prev_coins
+                        || self
+                            .cached_living_entries
+                            .as_ref()
+                            .is_none_or(|(ep, _)| *ep != self.epoch);
+                    let dict = self.build_step_dict(true, Some(&report), None, !living_dirty);
+                    let mut quiet_copy = dict.duplicate_shallow();
+                    quiet_copy.set("ticks_advanced", 0_i64);
+                    if !report.emitted_events.is_empty() {
+                        let empty_events = Array::<GString>::new();
+                        quiet_copy.set("last_events", &empty_events);
+                    }
+                    self.cached_quiet_step_dict = Some(CachedQuietStepDict {
+                        epoch: self.epoch,
+                        revision: self.session.revision,
+                        tick: self.session.clock.tick,
+                        seq: self.seq,
+                        dict: quiet_copy,
+                    });
+                    dict
                 }
-                self.build_step_dict(true, Some(&report), None)
             }
-            Err(rej) => self.build_step_dict(false, None, Some(rej.code.as_str())),
+            Err(rej) => self.build_step_dict(false, None, Some(rej.code.as_str()), true),
         };
         self.reentry_locked = false;
         out
+    }
+
+    /// Return quiet-tick fast-path cache counters for performance diagnostics & tests.
+    #[func]
+    pub fn get_step_cache_stats(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        d.set("quiet_fast_path_hits", self.quiet_step_fast_path_hits as i64);
+        d.set("quiet_delta_skips", self.quiet_delta_skips as i64);
+        d.set("living_cache_reuses", self.living_cache_reuses as i64);
+        d.set("living_cache_rebuilds", self.living_cache_rebuilds as i64);
+        d.set("delta_log_len", self.delta_log.len() as i64);
+        d
     }
 
     /// Execute an idempotent command identified by `cmd_id` and JSON body `cmd_json`
@@ -242,6 +315,7 @@ impl SeedRuntimeNode {
                 .unwrap_or(false);
             if ok && !replayed {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 self.push_delta(
                     "command_committed",
                     Some(cid.trim().to_string()),
@@ -398,6 +472,7 @@ impl SeedRuntimeNode {
         self.ensure_running_if_cold();
         let telemetry = self.mill_slice.set_shaft_locked(locked);
         self.seq = self.seq.saturating_add(1);
+        self.invalidate_step_caches();
         let dict = self.mill_telemetry_dict(&telemetry);
         self.reentry_locked = false;
         dict
@@ -496,6 +571,7 @@ impl SeedRuntimeNode {
             Ok(restored) => {
                 self.mill_slice = restored;
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 true
             }
             Err(_) => false,
@@ -729,6 +805,7 @@ impl SeedRuntimeNode {
         if let Ok(report) = self.session.try_step(dt_ms as u32) {
             if report.ticks_advanced > 0 {
                 self.seq = self.seq.saturating_add(report.ticks_advanced);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("dt_ms".to_string(), Value::from(dt_ms));
                 summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
@@ -782,6 +859,7 @@ impl SeedRuntimeNode {
                 .unwrap_or(false);
             if ok && !replayed {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let cmd_id = map
                     .get("command_id")
                     .and_then(Value::as_str)
@@ -1038,11 +1116,41 @@ impl SeedRuntimeNode {
         true
     }
 
+    fn invalidate_step_caches(&mut self) {
+        self.cached_quiet_step_dict = None;
+        self.cached_living_entries = None;
+    }
+
+    fn fast_quiet_step_dict(&mut self) -> VarDictionary {
+        let key = (
+            self.epoch,
+            self.session.revision,
+            self.session.clock.tick,
+            self.seq,
+        );
+        if let Some(ref cached) = self.cached_quiet_step_dict {
+            if (cached.epoch, cached.revision, cached.tick, cached.seq) == key {
+                self.quiet_step_fast_path_hits = self.quiet_step_fast_path_hits.saturating_add(1);
+                return cached.dict.duplicate_shallow();
+            }
+        }
+        let dict = self.build_step_dict(true, None, None, true);
+        self.cached_quiet_step_dict = Some(CachedQuietStepDict {
+            epoch: key.0,
+            revision: key.1,
+            tick: key.2,
+            seq: key.3,
+            dict: dict.duplicate_shallow(),
+        });
+        dict
+    }
+
     fn build_step_dict(
-        &self,
+        &mut self,
         ok: bool,
         report: Option<&SessionStepReport>,
         err: Option<&str>,
+        reuse_living_cache: bool,
     ) -> VarDictionary {
         let mut dict = VarDictionary::new();
         dict.set("ok", ok);
@@ -1098,13 +1206,33 @@ impl SeedRuntimeNode {
             self.session.power_ledger.available_j() as f64,
         );
         // Enrich step telemetry with live living-world domain state for HUD & NPC/ecology runtimes.
-        let living_map = self.session.living_world_telemetry_map();
-        for (k, v) in &living_map {
-            if k == "ambient_temp_c" {
-                continue;
+        // Reuse cached Variant entries on quiet ticks to skip allocating serde_json::Map every frame.
+        let can_reuse = reuse_living_cache
+            && self
+                .cached_living_entries
+                .as_ref()
+                .is_some_and(|(ep, _)| *ep == self.epoch);
+        if can_reuse {
+            self.living_cache_reuses = self.living_cache_reuses.saturating_add(1);
+            if let Some((_, ref entries)) = self.cached_living_entries {
+                for (k, gv) in entries {
+                    dict.set(k, gv);
+                }
             }
-            let gv = json_to_variant(v);
-            dict.set(k.as_str(), &gv);
+        } else {
+            self.living_cache_rebuilds = self.living_cache_rebuilds.saturating_add(1);
+            let living_map = self.session.living_world_telemetry_map();
+            let mut entries: Vec<(GString, Variant)> = Vec::with_capacity(living_map.len());
+            for (k, v) in &living_map {
+                if k == "ambient_temp_c" {
+                    continue;
+                }
+                let gk = GString::from(k.as_str());
+                let gv = json_to_variant(v);
+                dict.set(&gk, &gv);
+                entries.push((gk, gv));
+            }
+            self.cached_living_entries = Some((self.epoch, entries));
         }
         if let Some(msg) = err {
             dict.set("error", msg);
@@ -1373,6 +1501,7 @@ impl SeedRuntimeNode {
         self.world_id = world_id;
         self.seq = 1;
         self.delta_log.clear();
+        self.invalidate_step_caches();
         self.lifecycle = LifecycleState::Running;
 
         let mut summary = Map::new();
@@ -1635,6 +1764,7 @@ impl SeedRuntimeNode {
 
         if !was_replay {
             self.seq = self.seq.saturating_add(1);
+            self.invalidate_step_caches();
             let mut delta_summary = Map::new();
             delta_summary.insert("kind".to_string(), Value::String(kind));
             delta_summary.insert("beforeRev".to_string(), Value::from(committed.before_rev));
@@ -1676,6 +1806,7 @@ impl SeedRuntimeNode {
         if let Ok(report) = self.session.try_step_fixed_60hz(clamped_steps) {
             if report.ticks_advanced > 0 {
                 self.seq = self.seq.saturating_add(report.ticks_advanced);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("steps".to_string(), Value::from(clamped_steps));
                 summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
@@ -1706,6 +1837,7 @@ impl SeedRuntimeNode {
         self.paused = true;
         self.rational_clock.set_paused(true);
         self.delta_log.clear();
+        self.invalidate_step_caches();
         self.lifecycle = LifecycleState::Closed;
         true
     }
@@ -1811,6 +1943,7 @@ impl SeedRuntimeNode {
         match self.mill_slice.set_sluice_aperture(aperture) {
             Ok(out) => {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("aperture".to_string(), Value::from(out.sluice_aperture));
                 summary.insert("discharge_m3s".to_string(), Value::from(out.discharge_m3s));
@@ -1850,6 +1983,7 @@ impl SeedRuntimeNode {
         match self.mill_slice.bucket_scoop(liters) {
             Ok(out) => {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("scooped_liters".to_string(), Value::from(out.scooped_liters));
                 summary.insert("bucket_liters".to_string(), Value::from(out.bucket_liters));
@@ -1879,6 +2013,7 @@ impl SeedRuntimeNode {
         match self.mill_slice.bucket_pour_trough(liters) {
             Ok(out) => {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("poured_liters".to_string(), Value::from(out.poured_liters));
                 summary.insert("trough_liters".to_string(), Value::from(out.trough_liters));
@@ -1910,6 +2045,7 @@ impl SeedRuntimeNode {
         match self.mill_slice.accept_contract() {
             Ok(out) => {
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert("quest_id".to_string(), Value::String(out.quest_id.clone()));
                 summary.insert(
@@ -1948,6 +2084,7 @@ impl SeedRuntimeNode {
                     .player_coins
                     .saturating_add(receipt.coins_awarded);
                 self.seq = self.seq.saturating_add(1);
+                self.invalidate_step_caches();
                 let mut summary = Map::new();
                 summary.insert(
                     "receipt_id".to_string(),

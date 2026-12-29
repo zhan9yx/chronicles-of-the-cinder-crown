@@ -61,6 +61,16 @@ var _rejected_cmd_count: int = 0
 var _rejected_cmd_log: Array[Dictionary] = []
 var _last_sim_state: Dictionary = {}
 var _recent_explain_lines: Array[String] = []
+# WP-PERF-5: Zero-alloc reused runtime state Dictionary + revision/tick-gated legacy JSON cache.
+var _reused_runtime_state: Dictionary = {}
+var _runtime_state_mode: int = 0
+var _cached_json_state: Dictionary = {}
+var _cached_json_tick: int = -1
+var _cached_json_rev: int = -1
+var _cached_json_cmd_seq: int = -1
+var _cached_json_runtime_id: int = 0
+var _json_fallback_parse_count: int = 0
+var _runtime_state_query_count: int = 0
 
 # Converged v0.2 subsystem hub & world pack SDK
 var _subsystem_hub: Node = null
@@ -381,6 +391,7 @@ func init_authoritative_runtime() -> void:
 			_runtime_node.name = "SeedRuntimeNode"
 			host.add_child(_runtime_node)
 			_probe_rust_build_profile(_runtime_node)
+			_invalidate_runtime_state_cache()
 			open_runtime_world()
 			_runtime_backend_name = "Rust SeedRuntimeNode"
 			if _context != null:
@@ -436,6 +447,7 @@ func _probe_rust_build_profile(rt: Node) -> void:
 
 
 func open_runtime_world() -> void:
+	_invalidate_runtime_state_cache()
 	if _runtime_node == null or not is_instance_valid(_runtime_node):
 		return
 	var w: Variant = _world()
@@ -538,6 +550,7 @@ func capture_runtime_snapshot() -> String:
 
 
 func restore_runtime_snapshot(snap_str: String) -> bool:
+	_invalidate_runtime_state_cache()
 	if _runtime_node == null or not is_instance_valid(_runtime_node):
 		return true
 	if _runtime_node.has_method("restore_full_snapshot_json"):
@@ -553,23 +566,83 @@ func restore_runtime_snapshot(snap_str: String) -> bool:
 	return true
 
 
+func _invalidate_runtime_state_cache() -> void:
+	_runtime_state_mode = 0
+	_cached_json_state.clear()
+	_cached_json_tick = -1
+	_cached_json_rev = -1
+	_cached_json_cmd_seq = -1
+	_cached_json_runtime_id = 0
+
+
+func get_runtime_state_query_stats() -> Dictionary:
+	return {
+		"query_count": _runtime_state_query_count,
+		"json_fallback_parse_count": _json_fallback_parse_count,
+		"cached_json_tick": _cached_json_tick,
+		"cached_json_rev": _cached_json_rev,
+		"mode": _runtime_state_mode,
+	}
+
+
 func query_runtime_state() -> Dictionary:
+	_runtime_state_query_count += 1
 	var w: Variant = _world()
 	var tick_val: int = int(w.call("get_sim_tick")) if w != null else _last_tick
 	if _runtime_node == null or not is_instance_valid(_runtime_node):
-		return {"tick": tick_val, "rev": _cmd_seq, "fallback": true}
+		if _runtime_state_mode != 1:
+			_reused_runtime_state.clear()
+			_runtime_state_mode = 1
+		_reused_runtime_state["tick"] = tick_val
+		_reused_runtime_state["rev"] = _cmd_seq
+		_reused_runtime_state["fallback"] = true
+		return _reused_runtime_state
 	if _runtime_node.has_method("get_revision") and _runtime_node.has_method("get_tick"):
-		return {"tick": tick_val, "rev": int(_runtime_node.call("get_revision"))}
+		if _runtime_state_mode != 2:
+			_reused_runtime_state.clear()
+			_runtime_state_mode = 2
+		_reused_runtime_state["tick"] = tick_val
+		_reused_runtime_state["rev"] = int(_runtime_node.call("get_revision"))
+		return _reused_runtime_state
+	# Legacy JSON fallback: strictly gated on revision/tick/cmd_seq/runtime change so
+	# JSON.parse_string(get_world_state_json()) NEVER runs 60 times/sec on quiet frames.
+	var rt_id: int = _runtime_node.get_instance_id()
+	var cur_tick: int = int(_runtime_node.call("get_tick")) if _runtime_node.has_method("get_tick") else tick_val
+	var cur_rev: int = int(_runtime_node.call("get_revision")) if _runtime_node.has_method("get_revision") else _cmd_seq
+	if (
+		_runtime_state_mode == 3
+		and rt_id == _cached_json_runtime_id
+		and cur_tick == _cached_json_tick
+		and cur_rev == _cached_json_rev
+		and _cmd_seq == _cached_json_cmd_seq
+		and not _cached_json_state.is_empty()
+	):
+		return _reused_runtime_state
 	var raw: String = ""
 	if _runtime_node.has_method("get_world_state_json"):
 		raw = str(_runtime_node.call("get_world_state_json"))
 	elif _runtime_node.has_method("get_hud_summary_json"):
 		raw = str(_runtime_node.call("get_hud_summary_json"))
 	if not raw.is_empty():
+		_json_fallback_parse_count += 1
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
-			return parsed as Dictionary
-	return {"tick": tick_val, "rev": _cmd_seq}
+			_cached_json_state = parsed as Dictionary
+			_cached_json_runtime_id = rt_id
+			_cached_json_tick = cur_tick
+			_cached_json_rev = cur_rev
+			_cached_json_cmd_seq = _cmd_seq
+			_runtime_state_mode = 3
+			_reused_runtime_state.clear()
+			for k: Variant in _cached_json_state:
+				_reused_runtime_state[k] = _cached_json_state[k]
+			return _reused_runtime_state
+	if _runtime_state_mode != 4:
+		_reused_runtime_state.clear()
+		_runtime_state_mode = 4
+	_reused_runtime_state["tick"] = cur_tick
+	_reused_runtime_state["rev"] = cur_rev
+	return _reused_runtime_state
 
 
 func fetch_explain_lines(limit: int) -> Array[String]:
@@ -670,7 +743,7 @@ func init_shared_rust_relief_context_v5() -> bool:
 	if not _world_gen_node.has_method("configure_relief_v5"):
 		return false
 
-	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "landforms_r6": _landforms_r6})
+	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() - 2, 2, 6), "landforms_r6": _landforms_r6})
 	if not (cfg_v is Dictionary) or not bool((cfg_v as Dictionary).get("ok", false)):
 		push_warning("WorldBootstrap: SeedWorldGenNode.configure_relief_v5 failed: %s" % str(cfg_v))
 		return false

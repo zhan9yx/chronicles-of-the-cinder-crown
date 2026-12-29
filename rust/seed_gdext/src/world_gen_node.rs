@@ -14,6 +14,9 @@ use seed_core::relief::mesher::{
     BoundaryFeatureKind, DistanceResolutionBand, FeatureEdgeHint, NeighborColumns,
     RefinementBudget, RefinementReport, SurfaceTopology, refine_surface_with_report,
 };
+use seed_core::relief::orography::{
+    WorkerPoolThreadGuard, relief_pool_worker_cap, unified_worker_budget,
+};
 use seed_core::relief::parcels::urban_blocks::urban_visibility::ViewConstraint;
 use seed_core::relief::parcels::urban_blocks::{SolvedBuildingEnvelope, UrbanBlocksSolution};
 use seed_core::relief::pipeline::{HorizonExclusionZone, SolvedCitadelCluster};
@@ -1475,14 +1478,18 @@ impl SeedWorldGenNode {
             }
         };
 
+        let total_budget = unified_worker_budget();
+        let relief_cap = relief_pool_worker_cap(total_budget);
         let worker_threads = dict_i64(&options, "worker_threads")
-            .map(|n| n.clamp(1, 4) as usize)
-            .unwrap_or(2);
+            .map(|n| (n.max(1) as usize).clamp(1, relief_cap))
+            .unwrap_or_else(|| 2usize.min(relief_cap));
 
         // Drop previous runtime cleanly (joins old worker threads) before installing the new one.
+        self.horizon_job = None;
         self.relief_v5 = None;
         self.site_v7 = None;
         let pool = ReliefWorkerPool::new(worker_threads);
+        let actual_workers = pool.worker_count();
         let rev = pipeline.revision();
         let summary = pipeline.city_solution_summary();
         let region_id = pipeline.plan().region_id.clone();
@@ -1505,7 +1512,9 @@ impl SeedWorldGenNode {
         out.set("region_id", &GString::from(region_id.as_str()));
         out.set("landforms_r6", landforms_r6);
         out.set("legacy_terrain_plan_digest", &GString::from(legacy_terrain_plan_digest.as_str()));
-        out.set("worker_threads", worker_threads as i32);
+        out.set("worker_threads", actual_workers as i32);
+        out.set("unified_worker_budget", total_budget as i32);
+        out.set("relief_worker_cap", relief_cap as i32);
         out.set("configure_ms", configure_ms);
         out.set("revision", &revision_to_dict(rev, 0));
         out.set("summary", &city_summary_to_dict(&summary));
@@ -1516,6 +1525,24 @@ impl SeedWorldGenNode {
     #[func]
     pub fn is_relief_v5_configured(&self) -> bool {
         self.relief_v5.is_some()
+    }
+
+    /// Return bounded Rust worker pool sizing and live status for diagnostics & perf gates.
+    #[func]
+    pub fn get_worker_pool_stats(&self) -> VarDictionary {
+        let total_budget = unified_worker_budget();
+        let relief_cap = relief_pool_worker_cap(total_budget);
+        let (relief_workers, support_active) = match self.relief_v5.as_ref() {
+            Some(rt) => (rt.pool.worker_count(), rt.support_worker.is_some()),
+            None => (0, false),
+        };
+        let mut out = VarDictionary::new();
+        out.set("unified_budget", total_budget as i32);
+        out.set("relief_cap", relief_cap as i32);
+        out.set("relief_workers", relief_workers as i32);
+        out.set("support_worker_active", support_active);
+        out.set("horizon_in_flight", self.horizon_job.is_some());
+        out
     }
 
     /// Return the surveyed footprints that intersect a world-space X/Z rectangle.
@@ -1944,7 +1971,8 @@ impl SeedWorldGenNode {
         horizon_packet_to_dict(&packet, clamped_ring, build_ms)
     }
 
-    /// Single-flight background generation. No Godot values enter the worker.
+    /// Single-flight background generation dispatched onto the bounded `ReliefWorkerPool`
+    /// (zero ad-hoc OS thread spawns; no Godot values enter the worker).
     /// A cancelled request keeps its slot until the current ring has finished.
     #[func]
     pub fn request_relief_horizon(
@@ -1954,7 +1982,7 @@ impl SeedWorldGenNode {
         options: VarDictionary,
     ) -> i64 {
         if let Some(job) = self.horizon_job.as_ref() {
-            if !job.cancelled || !job.handle.is_finished() {
+            if !job.cancelled || !job.complete.load(Ordering::Acquire) {
                 return 0;
             }
             self.horizon_job.take();
@@ -1971,15 +1999,23 @@ impl SeedWorldGenNode {
         let pipeline = Arc::clone(&rt.pipeline);
         let submission = pipeline.revision();
         let site = pipeline.active_site_v7().map(|s| s.digest);
-        let handle = std::thread::Builder::new().name("seed-horizon".into()).spawn(move || {
-            let start = Instant::now();
-            let packet = pipeline.build_horizon_ring_with_options(ring_idx as u8, xyz, &opts);
-            (packet, start.elapsed().as_secs_f64() * 1000.0)
+        let complete = Arc::new(AtomicBool::new(false));
+        let (tx, rx) = mpsc::channel::<(MeshPacket, f64)>();
+        let enqueued = rt.pool.enqueue(ReliefWorkerJob::HorizonRing {
+            complete: Arc::clone(&complete),
+            pipeline,
+            ring_idx: ring_idx as u8,
+            xyz,
+            opts,
+            response: tx,
         });
-        let Ok(handle) = handle else { return -1 };
+        if !enqueued {
+            return -1;
+        }
         self.horizon_generation = self.horizon_generation.wrapping_add(1).max(1);
         self.horizon_job = Some(HorizonJob {
-            handle,
+            complete,
+            result: rx,
             submission,
             site,
             pipeline: Arc::downgrade(&rt.pipeline),
@@ -2007,7 +2043,7 @@ impl SeedWorldGenNode {
         if generation != self.horizon_generation || job.cancelled {
             return result;
         }
-        if !job.handle.is_finished() {
+        if !job.complete.load(Ordering::Acquire) {
             result.set("pending", true);
             return result;
         }
@@ -2019,7 +2055,7 @@ impl SeedWorldGenNode {
         {
             return result;
         }
-        let Ok((packet, elapsed)) = job.handle.join() else { return result };
+        let Ok((packet, elapsed)) = job.result.try_recv() else { return result };
         if packet.revision != job.submission {
             return result;
         }
@@ -2394,9 +2430,11 @@ impl SeedWorldGenNode {
                     );
                 }
             };
+            let relief_cap = relief_pool_worker_cap(unified_worker_budget());
             let worker_threads = dict_i64(&options, "worker_threads")
-                .map(|n| n.clamp(1, 4) as usize)
-                .unwrap_or(2);
+                .map(|n| (n.max(1) as usize).clamp(1, relief_cap))
+                .unwrap_or_else(|| 2usize.min(relief_cap));
+            self.horizon_job = None;
             self.relief_v5 = None;
             self.site_v7 = None;
             self.relief_v5 = Some(ReliefV5Runtime {
@@ -2865,20 +2903,20 @@ impl SeedWorldGenNode {
 // =============================================================================
 
 struct HorizonJob {
-    handle: JoinHandle<(MeshPacket, f64)>,
+    complete: Arc<AtomicBool>,
+    result: mpsc::Receiver<(MeshPacket, f64)>,
     submission: TerrainRevision,
     site: Option<[u8; 32]>,
     pipeline: std::sync::Weak<ReliefWorldPipeline>,
     cancelled: bool,
 }
 
-// Wait for at most one bounded ring when unloading the extension; never
-// detach a worker that could still execute code from an unloaded library.
+// Clear pending horizon receiver and drop ReliefWorkerPool cleanly (joins pool threads)
+// before unloading the extension.
 impl Drop for SeedWorldGenNode {
     fn drop(&mut self) {
-        if let Some(job) = self.horizon_job.take() {
-            let _ = job.handle.join();
-        }
+        self.horizon_job = None;
+        self.relief_v5 = None;
     }
 }
 
@@ -2923,6 +2961,14 @@ enum ReliefWorkerJob {
         outside_near: bool,
         response: mpsc::Sender<Result<SurfaceTilePacketV7, SiteError>>,
     },
+    HorizonRing {
+        complete: Arc<AtomicBool>,
+        pipeline: Arc<ReliefWorldPipeline>,
+        ring_idx: u8,
+        xyz: [f64; 3],
+        opts: HorizonRingOptions,
+        response: mpsc::Sender<(MeshPacket, f64)>,
+    },
 }
 
 struct PendingReliefRefinement {
@@ -2950,7 +2996,8 @@ struct ReliefWorkerPool {
 
 impl ReliefWorkerPool {
     fn new(worker_count: usize) -> Self {
-        let count = worker_count.clamp(1, 4);
+        let cap = relief_pool_worker_cap(unified_worker_budget());
+        let count = worker_count.clamp(1, cap);
         let (job_tx, job_rx) = mpsc::channel::<ReliefWorkerJob>();
         let (res_tx, res_rx) = mpsc::channel::<ReliefWorkerResult>();
         let shared_rx = Arc::new(Mutex::new(job_rx));
@@ -2961,7 +3008,8 @@ impl ReliefWorkerPool {
             let tx_clone = res_tx.clone();
             let builder = std::thread::Builder::new().name(format!("seed-relief-v5-{idx}"));
             if let Ok(handle) = builder.spawn(move || {
-                // Pure Rust worker loop: touches ZERO Godot objects!
+                // Pure Rust worker loop: touches ZERO Godot objects and prevents nested scope fan-out!
+                let _pool_guard = WorkerPoolThreadGuard::enter();
                 loop {
                     let job = {
                         let Ok(guard) = rx_clone.lock() else {
@@ -3000,6 +3048,13 @@ impl ReliefWorkerPool {
                             let _ = response.send(result);
                             complete.store(true, Ordering::Release);
                         }
+                        ReliefWorkerJob::HorizonRing { complete, pipeline, ring_idx, xyz, opts, response } => {
+                            let start = Instant::now();
+                            let packet = pipeline.build_horizon_ring_with_options(ring_idx, xyz, &opts);
+                            let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+                            let _ = response.send((packet, elapsed_ms));
+                            complete.store(true, Ordering::Release);
+                        }
                     }
                 }
             }) {
@@ -3012,6 +3067,10 @@ impl ReliefWorkerPool {
             rx: res_rx,
             handles,
         }
+    }
+
+    fn worker_count(&self) -> usize {
+        self.handles.len()
     }
 
     fn enqueue(&self, job: ReliefWorkerJob) -> bool {
@@ -3137,6 +3196,7 @@ impl SupportTileWorker {
         let handle = std::thread::Builder::new()
             .name("seed-regional-support".into())
             .spawn(move || {
+                let _pool_guard = WorkerPoolThreadGuard::enter();
                 while let Ok(key) = jobs.recv() {
                     if stop_worker.load(Ordering::Relaxed) {
                         break;

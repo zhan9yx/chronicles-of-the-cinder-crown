@@ -7,6 +7,7 @@
 //! Pure deterministic math: zero heap allocations per point query, Euclidean floor indexing
 //! across negative coordinates and `x = 0` / `z = 0`, and zero chunk-boundary seams.
 
+use std::cell::Cell;
 use std::f64::consts::SQRT_2;
 use std::sync::Arc;
 
@@ -30,6 +31,117 @@ use crate::world_gen::landforms::{
 };
 use crate::world_gen::{MultiBiomeId, MultiNoiseSample, MULTI_BIOME_COUNT, SEA_LEVEL_M, atlas};
 use rock_formation::RockFormationField;
+
+// ---------------------------------------------------------------------------
+// Unified Bounded Rust Worker-Thread Budget & Nested-Parallelism Guard
+// ---------------------------------------------------------------------------
+
+/// Default minimum/maximum Rust worker budget (`clamp(available_parallelism - 2, 2, 6)`).
+pub const DEFAULT_MIN_WORKER_BUDGET: usize = 2;
+pub const DEFAULT_MAX_WORKER_BUDGET: usize = 6;
+/// Hard safety upper bound when overridden via `SEED_MAX_WORKERS`.
+pub const ENV_MAX_WORKER_BUDGET: usize = 16;
+
+thread_local! {
+    /// Nesting depth of enclosing Rust worker-pool / parallel-scope frames on this OS thread.
+    /// When `> 0`, inner `std::thread::scope` fan-outs collapse to `1` to prevent N x M
+    /// thread oversubscription on desktop 6C/12T CPUs while keeping output 100% bit-exact.
+    static PARALLEL_POOL_DEPTH: Cell<u32> = const { Cell::new(0) };
+}
+
+/// RAII guard marking the current OS thread as executing inside a bounded Rust worker
+/// pool or parallel scope. Inner `bounded_scope_workers()` calls observe depth `> 0`
+/// and run inline (`1`).
+pub struct WorkerPoolThreadGuard {
+    _private: (),
+}
+
+impl WorkerPoolThreadGuard {
+    #[inline]
+    pub fn enter() -> Self {
+        PARALLEL_POOL_DEPTH.with(|d| d.set(d.get().saturating_add(1)));
+        Self { _private: () }
+    }
+}
+
+impl Drop for WorkerPoolThreadGuard {
+    #[inline]
+    fn drop(&mut self) {
+        PARALLEL_POOL_DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
+    }
+}
+
+/// Returns `true` when this OS thread is already executing inside a Rust worker pool
+/// or an enclosing `std::thread::scope` parallel block.
+#[inline]
+pub fn is_on_worker_pool_thread() -> bool {
+    PARALLEL_POOL_DEPTH.with(|d| d.get() > 0)
+}
+
+/// Deterministic worker budget helper:
+/// - Without override: `clamp(available_cores - 2, 2, 6)`
+/// - With positive `SEED_MAX_WORKERS` override: `clamp(override, 1, 16)`
+#[inline]
+pub fn compute_worker_budget(available_cores: usize, env_override: Option<usize>) -> usize {
+    if let Some(ov) = env_override {
+        if ov >= 1 {
+            return ov.clamp(1, ENV_MAX_WORKER_BUDGET);
+        }
+    }
+    available_cores
+        .saturating_sub(2)
+        .clamp(DEFAULT_MIN_WORKER_BUDGET, DEFAULT_MAX_WORKER_BUDGET)
+}
+
+/// Unified host worker-thread budget respecting `SEED_MAX_WORKERS` if set to a
+/// positive integer, otherwise `clamp(available_parallelism - 2, 2, 6)`.
+pub fn unified_worker_budget() -> usize {
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let env_override = std::env::var("SEED_MAX_WORKERS")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<usize>().ok())
+        .filter(|&v| v >= 1);
+    compute_worker_budget(cores, env_override)
+}
+
+/// Bounded worker count for `std::thread::scope` fan-outs inside `seed_core::relief`.
+/// Collapses to `1` when already executing on a worker pool thread or nested scope.
+#[inline]
+pub fn bounded_scope_workers(work_items: usize) -> usize {
+    if work_items <= 1 || is_on_worker_pool_thread() {
+        return 1;
+    }
+    unified_worker_budget().min(work_items).max(1)
+}
+
+/// Relief terrain/refinement/horizon pool cap (`world_gen_node.rs`), sized so
+/// `relief + support(1) + chunk_jobs + habitat <= max(total_budget, 4)` across all hosts
+/// and `<= 6` on 12T hosts (`total_budget == 6`).
+#[inline]
+pub fn relief_pool_worker_cap(total_budget: usize) -> usize {
+    let other_pools = 1 + chunk_jobs_worker_cap(total_budget) + habitat_pool_worker_cap(total_budget);
+    total_budget.saturating_sub(other_pools).clamp(1, 6)
+}
+
+/// Async heightfield chunk-jobs pool cap (`chunk_jobs_node.rs`).
+#[inline]
+pub fn chunk_jobs_worker_cap(total_budget: usize) -> usize {
+    match total_budget {
+        0..=6 => 1,
+        n => (n / 4).clamp(1, 2),
+    }
+}
+
+/// Bounded habitat tile worker pool cap (`micro_landscape_node.rs`, 1..=2 threads).
+#[inline]
+pub fn habitat_pool_worker_cap(total_budget: usize) -> usize {
+    match total_budget {
+        0..=7 => 1,
+        _ => 2,
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Constants & Deterministic Gradient Table
@@ -999,11 +1111,7 @@ impl OrographyField {
             let mut center_data: Vec<CenterMacroEval> = vec![CenterMacroEval::EMPTY; n * n];
 
             let workers = if parallel && n >= 32 {
-                std::thread::available_parallelism()
-                    .map(|p| p.get())
-                    .unwrap_or(1)
-                    .min(12)
-                    .min(gw)
+                bounded_scope_workers(gw)
             } else {
                 1
             };
@@ -1058,6 +1166,7 @@ impl OrographyField {
                     for (start_gz, elev_slice) in elev_rows.drain(..) {
                         let band_rows = elev_slice.len() / gw;
                         handles.push(s.spawn(move || {
+                            let _pool_guard = WorkerPoolThreadGuard::enter();
                             let mut local_centers = Vec::new();
                             for dr in 0..band_rows {
                                 let gz = start_gz + dr;
@@ -1151,6 +1260,7 @@ impl OrographyField {
                         let elev_ref = &elev;
                         let centers_ref = &center_data;
                         s.spawn(move || {
+                            let _pool_guard = WorkerPoolThreadGuard::enter();
                             let band_rows = out_chunk.len() / n;
                             for dr in 0..band_rows {
                                 let lz = start_lz + dr;
@@ -1197,11 +1307,7 @@ impl OrographyField {
         // General fallback for coarser LODs (e.g. cell_size_m = 2.0 or 4.0) or non-integer origins.
         let mut out = vec![MacroSample::default(); n * n];
         let workers = if parallel && n >= 16 {
-            std::thread::available_parallelism()
-                .map(|p| p.get())
-                .unwrap_or(1)
-                .min(12)
-                .min(n)
+            bounded_scope_workers(n)
         } else {
             1
         };
@@ -1219,6 +1325,7 @@ impl OrographyField {
                 for (bi, chunk) in out.chunks_mut(rows_per * n).enumerate() {
                     let start_lz = bi * rows_per;
                     s.spawn(move || {
+                        let _pool_guard = WorkerPoolThreadGuard::enter();
                         let band_rows = chunk.len() / n;
                         for dr in 0..band_rows {
                             let lz = start_lz + dr;
@@ -5158,6 +5265,80 @@ mod tests {
                 }
             }
             assert!((last_water - 0.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn wp_perf_5_unified_worker_budget_and_bit_exact_nesting_guard() {
+        // Default formula: clamp(available_parallelism - 2, 2, 6).
+        assert_eq!(compute_worker_budget(1, None), 2);
+        assert_eq!(compute_worker_budget(4, None), 2);
+        assert_eq!(compute_worker_budget(6, None), 4);
+        assert_eq!(compute_worker_budget(8, None), 6);
+        assert_eq!(compute_worker_budget(12, None), 6);
+        assert_eq!(compute_worker_budget(24, None), 6);
+
+        // Positive SEED_MAX_WORKERS override respected and clamped safely.
+        assert_eq!(compute_worker_budget(12, Some(1)), 1);
+        assert_eq!(compute_worker_budget(12, Some(3)), 3);
+        assert_eq!(compute_worker_budget(12, Some(8)), 8);
+        assert_eq!(compute_worker_budget(12, Some(64)), ENV_MAX_WORKER_BUDGET);
+        assert_eq!(compute_worker_budget(12, Some(0)), 6);
+
+        // Combined pool caps stay <= max(budget, 4) for every budget in 1..=16,
+        // and <= 6 on 12T RTX 4060 hosts (budget = 6).
+        for budget in 1..=ENV_MAX_WORKER_BUDGET {
+            let total_persistent = relief_pool_worker_cap(budget)
+                + 1
+                + chunk_jobs_worker_cap(budget)
+                + habitat_pool_worker_cap(budget);
+            assert!(
+                total_persistent <= budget.max(4),
+                "budget={budget} combined persistent worker cap exceeded ({total_persistent})"
+            );
+            assert!((1..=2).contains(&habitat_pool_worker_cap(budget)));
+        }
+        let budget_12t = compute_worker_budget(12, None);
+        let total_persistent_12t = relief_pool_worker_cap(budget_12t)
+            + 1
+            + chunk_jobs_worker_cap(budget_12t)
+            + habitat_pool_worker_cap(budget_12t);
+        assert!(
+            total_persistent_12t <= 6,
+            "12T combined persistent worker cap must be <= 6 (got {total_persistent_12t})"
+        );
+
+        // Nesting guard collapses inner std::thread::scope fan-outs to 1 and restores on Drop.
+        assert!(!is_on_worker_pool_thread());
+        assert!(bounded_scope_workers(64) <= unified_worker_budget());
+        {
+            let _outer = WorkerPoolThreadGuard::enter();
+            assert!(is_on_worker_pool_thread());
+            assert_eq!(bounded_scope_workers(64), 1);
+            {
+                let _inner = WorkerPoolThreadGuard::enter();
+                assert_eq!(bounded_scope_workers(64), 1);
+            }
+            assert!(is_on_worker_pool_thread());
+        }
+        assert!(!is_on_worker_pool_thread());
+
+        // Bit-exactness: sample_macro_grid under WorkerPoolThreadGuard matches outer parallel & serial.
+        let plan = crate::relief::fixtures::sample_hydromill_pilot_site_plan();
+        let field = OrographyField::new(20261221, plan);
+        let serial = field.sample_macro_grid(-352.0, -480.0, 1.0, 32, false);
+        let outer_par = field.sample_macro_grid(-352.0, -480.0, 1.0, 32, true);
+        let nested_par = {
+            let _guard = WorkerPoolThreadGuard::enter();
+            field.sample_macro_grid(-352.0, -480.0, 1.0, 32, true)
+        };
+        assert_eq!(serial.len(), outer_par.len());
+        assert_eq!(serial.len(), nested_par.len());
+        for i in 0..serial.len() {
+            assert_eq!(serial[i].elevation.to_bits(), outer_par[i].elevation.to_bits());
+            assert_eq!(serial[i].elevation.to_bits(), nested_par[i].elevation.to_bits());
+            assert_eq!(serial[i].slope_2m.to_bits(), nested_par[i].slope_2m.to_bits());
+            assert_eq!(serial[i].cliff_mask.to_bits(), nested_par[i].cliff_mask.to_bits());
         }
     }
 }
