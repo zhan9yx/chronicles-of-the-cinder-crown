@@ -776,10 +776,34 @@ static var _hw_directional_atlas_size: int = -1
 static var _hw_directional_atlas_16_bits: bool = false
 static var _hw_directional_atlas_initialized: bool = false
 static var _hw_soft_shadow_quality: int = -1
+# Static profile request stack keyed by target_key (0 = global/unbound, >0 = bound target id)
+static var _static_profile_requests: Dictionary = {}
+
+
+static func _get_peeper_config() -> Dictionary:
+	return SeedWorldgenConfig.get_section("lighting_peeper")
+
+
+static func _parse_glow_blend_mode(raw: Variant) -> int:
+	if raw is int:
+		return int(raw)
+	var s: String = str(raw).strip_edges().to_lower()
+	match s:
+		"screen":
+			return Environment.GLOW_BLEND_MODE_SCREEN
+		"softlight", "soft_light":
+			return Environment.GLOW_BLEND_MODE_SOFTLIGHT
+		"additive", "add":
+			return Environment.GLOW_BLEND_MODE_ADDITIVE
+		"replace":
+			return Environment.GLOW_BLEND_MODE_REPLACE
+		_:
+			return Environment.GLOW_BLEND_MODE_SCREEN
 
 
 static func clear_static_cache() -> void:
 	_target_states.clear()
+	_static_profile_requests.clear()
 	_calibration_config_cache.clear()
 	_calibration_config_cache_path = ""
 	_last_sun_light_ref = null
@@ -1862,16 +1886,19 @@ static func resolve_all_conditions_frame(
 	if is_nan(temperature_c) or is_inf(temperature_c):
 		temperature_c = 16.0
 
-	# InteriorExposure resolution
+	# InteriorExposure resolution (PEEPER P0.3 SSOT config-driven)
+	var peeper: Dictionary = _get_peeper_config()
 	var is_indoors: bool = bool(interior_exposure.get("is_indoors", weather_state.get("is_indoors", false)))
 	var enclosure_01: float = clampf(float(interior_exposure.get("enclosure_01", 1.0 if is_indoors else 0.0)), 0.0, 1.0)
 	if enclosure_01 > 0.05:
 		is_indoors = true
+	var indoor_amb_target: float = float(peeper.get("indoor_ambient_scale", 0.18))
+	var indoor_sky_target: float = float(peeper.get("indoor_sky_contribution", 0.28))
 	var interior_exp_offset: float = clampf(float(interior_exposure.get("exposure_offset", lerpf(0.0, 0.04, enclosure_01))), -0.35, 0.35)
-	var interior_amb_scale: float = clampf(float(interior_exposure.get("ambient_scale", lerpf(1.0, 0.68, enclosure_01))), 0.25, 1.25)
+	var interior_amb_scale: float = clampf(float(interior_exposure.get("ambient_scale", lerpf(1.0, indoor_amb_target, enclosure_01))), 0.10, 1.25)
 	var interior_fog_damp: float = clampf(float(interior_exposure.get("fog_damp", lerpf(1.0, 0.35, enclosure_01))), 0.0, 1.0)
 	var interior_ssao_scale: float = clampf(float(interior_exposure.get("ssao_scale", lerpf(1.0, 1.12, enclosure_01))), 0.75, 1.35)
-	var voxel_gi_preferred: bool = bool(interior_exposure.get("voxel_gi_preferred", enclosure_01 >= 0.5 and bool(tier_profile.get("voxel_gi_indoor_candidate", false))))
+	var voxel_gi_preferred: bool = bool(interior_exposure.get("voxel_gi_preferred", enclosure_01 >= 0.5 and bool(tier_profile.get("voxelgi_enabled", tier_profile.get("voxel_gi_indoor_candidate", false)))))
 
 	# BiomeAtmosphere + Sub-Biome / Under-Canopy mood resolution
 	var biome_mood: Dictionary = resolve_sub_biome_lighting_mood(biome_atmo)
@@ -2108,17 +2135,70 @@ static func resolve_all_conditions_frame(
 		ambient_energy *= lerpf(1.0, biome_canopy_dim, 0.55)
 		vf_albedo = vf_albedo.lerp(biome_mood["ambient_tint"] as Color, clampf(biome_amb_tint_w * 0.65, 0.0, 0.25))
 
-	# Apply InteriorExposure modulation cleanly
+	# Apply InteriorExposure modulation cleanly (PEEPER P0.3 indoor exposure, SSAO, SSIL & 28m fog focus)
 	ambient_energy = maxf(ambient_energy * interior_amb_scale, 0.05)
+	if is_indoors:
+		ambient_sky_contrib = lerpf(ambient_sky_contrib, indoor_sky_target, enclosure_01)
 	exposure = clampf(exposure + interior_exp_offset, 0.70, 1.35)
 	var base_ssao_intensity: float = float(tier_profile["ssao_intensity"])
+	var eff_ssao_radius: float = float(tier_profile["ssao_radius"])
 	var eff_ssao_intensity: float = snappedf(base_ssao_intensity * preset_ssao_scale * interior_ssao_scale, 0.001) if bool(tier_profile["ssao_enabled"]) else 0.0
+	var eff_ssao_power: float = float(tier_profile["ssao_power"])
+	var eff_ssao_detail: float = float(tier_profile["ssao_detail"])
+	var eff_ssao_light_affect: float = float(tier_profile["ssao_light_affect"])
+	var eff_ssao_ao_channel: float = float(tier_profile["ssao_ao_channel_affect"])
+	var eff_ssil_intensity: float = float(tier_profile["ssil_intensity"])
+	if is_indoors:
+		eff_ssao_radius = lerpf(eff_ssao_radius, float(peeper.get("indoor_ssao_radius", 0.48)), enclosure_01)
+		if bool(tier_profile["ssao_enabled"]):
+			eff_ssao_intensity = snappedf(lerpf(base_ssao_intensity * preset_ssao_scale, float(peeper.get("indoor_ssao_intensity", 2.05)), enclosure_01), 0.001)
+		eff_ssao_power = lerpf(eff_ssao_power, float(peeper.get("indoor_ssao_power", 1.75)), enclosure_01)
+		eff_ssao_detail = lerpf(eff_ssao_detail, float(peeper.get("indoor_ssao_detail", 0.85)), enclosure_01)
+		eff_ssao_light_affect = lerpf(eff_ssao_light_affect, float(peeper.get("ssao_light_affect_indoor", 0.22)), enclosure_01)
+		eff_ssao_ao_channel = lerpf(eff_ssao_ao_channel, float(peeper.get("indoor_ao_channel_affect", 0.38)), enclosure_01)
+		if bool(tier_profile["ssil_enabled"]):
+			eff_ssil_intensity = lerpf(eff_ssil_intensity, float(peeper.get("indoor_ssil_intensity", 1.25)), enclosure_01)
 
 	# Tier-governed toggles (never clobbered by weather ticks!)
 	var allow_vol_fog_opt: bool = bool(options.get("enable_volumetric_fog", weather_state.get("enable_volumetric_fog", true)))
 	var vf_enabled: bool = bool(tier_profile["volumetric_fog_enabled"]) and allow_vol_fog_opt
 	var vf_length_m: float = float(tier_profile["volumetric_fog_length_m"]) if vf_enabled else 0.0
 	var vf_detail_spread: float = float(tier_profile["volumetric_fog_detail_spread"])
+	var vf_gi_inject: float = 0.40
+	var vf_ambient_inject: float = 0.15
+	if is_indoors:
+		if vf_enabled:
+			vf_length_m = lerpf(vf_length_m, float(peeper.get("indoor_fog_length_m", 28.0)), enclosure_01)
+		vf_detail_spread = lerpf(vf_detail_spread, float(peeper.get("indoor_fog_detail_spread", 1.35)), enclosure_01)
+		vf_anisotropy = lerpf(vf_anisotropy, float(peeper.get("indoor_fog_anisotropy", 0.62)), enclosure_01)
+		vf_gi_inject = lerpf(vf_gi_inject, float(peeper.get("indoor_fog_gi_inject", 0.55)), enclosure_01)
+		vf_ambient_inject = lerpf(vf_ambient_inject, float(peeper.get("indoor_fog_ambient_inject", 0.05)), enclosure_01)
+
+	# PEEPER P1.1: Filmic SCREEN glow + 5-level curve from lighting_peeper SSOT
+	var glow_dark_or_indoor: bool = is_indoors or is_night or condition_id in ["dusk", "night"]
+	glow_bloom = float(peeper.get("glow_bloom_night_indoor", 0.06)) if glow_dark_or_indoor else float(peeper.get("glow_bloom_day", 0.03))
+	glow_hdr_threshold = float(peeper.get("glow_hdr_threshold_night_indoor", 1.10)) if glow_dark_or_indoor else float(peeper.get("glow_hdr_threshold_day", 1.25))
+	glow_intensity = float(peeper.get("glow_intensity_night_indoor", 0.58)) if glow_dark_or_indoor else float(peeper.get("glow_intensity_day", 0.42))
+	if weather_id == "ashfall":
+		glow_intensity = minf(glow_intensity, 0.36)
+	var glow_hdr_scale: float = float(peeper.get("glow_hdr_scale", 1.8))
+	var glow_blend_mode: int = _parse_glow_blend_mode(peeper.get("glow_blend_mode", "screen"))
+	var glow_levels: Array = (peeper.get("glow_levels", [0.0, 0.38, 0.72, 0.48, 0.22, 0.08, 0.0]) as Array).duplicate(true)
+
+	# PEEPER P1.3: Figure-ground readability coupling (actor silhouette rim + hero micro-fill + contact decal)
+	var fg_dark_w: float = clampf(maxf(enclosure_01 if is_indoors else 0.0, 1.0 - effective_daylight), 0.0, 1.0)
+	var fg_rim_strength: float = lerpf(
+		float(peeper.get("actor_rim_strength_outdoor", 0.24)),
+		float(peeper.get("actor_rim_strength_indoor_night", 0.38)),
+		fg_dark_w
+	)
+	var fg_rim_tint: float = float(peeper.get("actor_rim_tint", 0.65))
+	var fg_rim_color: Color = Color(0.82, 0.90, 1.0, 1.0) if is_indoors else (
+		Color(1.0, 0.84, 0.62, 1.0) if is_night else Color(0.86, 0.92, 1.0, 1.0)
+	)
+	var fg_fill_w: float = clampf(maxf(enclosure_01 if is_indoors else 0.0, 1.0 - effective_daylight * 1.4), 0.0, 1.0)
+	var fg_hero_fill_energy: float = lerpf(0.0, float(peeper.get("hero_micro_fill_energy_night_indoor", 0.42)), fg_fill_w)
+	var fg_hero_fill_range: float = float(peeper.get("hero_micro_fill_range_m", 2.6))
 	var reproj_reset: bool = bool(options.get("temporal_reprojection_reset", weather_state.get("temporal_reprojection_reset", false)))
 	var reproj_enabled: bool = bool(tier_profile["temporal_reprojection_enabled"])
 	var reproj_amount: float = 0.0 if (reproj_reset or not reproj_enabled) else float(tier_profile["temporal_reprojection_amount"])
@@ -2236,8 +2316,8 @@ static func resolve_all_conditions_frame(
 			"volumetric_fog_emission": vf_emission,
 			"volumetric_fog_emission_energy": vf_emission_energy,
 			"volumetric_fog_anisotropy": clampf(vf_anisotropy, 0.0, 0.85),
-			"volumetric_fog_gi_inject": 0.40,
-			"volumetric_fog_ambient_inject": 0.15,
+			"volumetric_fog_gi_inject": vf_gi_inject,
+			"volumetric_fog_ambient_inject": vf_ambient_inject,
 			"volumetric_fog_sky_affect": 0.20,
 			"volumetric_fog_temporal_reprojection_enabled": reproj_enabled,
 			"volumetric_fog_temporal_reprojection_amount": reproj_amount,
@@ -2248,26 +2328,27 @@ static func resolve_all_conditions_frame(
 			"intensity": glow_intensity,
 			"strength": 1.0,
 			"hdr_threshold": glow_hdr_threshold,
-			"hdr_scale": 2.0,
-			"blend_mode": Environment.GLOW_BLEND_MODE_SOFTLIGHT,
+			"hdr_scale": glow_hdr_scale,
+			"blend_mode": glow_blend_mode,
+			"levels": glow_levels,
 		},
 		"post_fx": {
 			"ssao_mode": str(tier_profile["ssao_mode"]),
 			"ssao_enabled": bool(tier_profile["ssao_enabled"]),
-			"ssao_radius": float(tier_profile["ssao_radius"]),
+			"ssao_radius": eff_ssao_radius,
 			"ssao_base_intensity": base_ssao_intensity,
 			"ssao_condition_scale": snappedf(preset_ssao_scale * interior_ssao_scale, 0.001),
 			"ssao_intensity": eff_ssao_intensity,
-			"ssao_power": float(tier_profile["ssao_power"]),
-			"ssao_detail": float(tier_profile["ssao_detail"]),
+			"ssao_power": eff_ssao_power,
+			"ssao_detail": eff_ssao_detail,
 			"ssao_horizon": float(tier_profile["ssao_horizon"]),
 			"ssao_sharpness": float(tier_profile["ssao_sharpness"]),
-			"ssao_light_affect": float(tier_profile["ssao_light_affect"]),
-			"ssao_ao_channel_affect": float(tier_profile["ssao_ao_channel_affect"]),
+			"ssao_light_affect": eff_ssao_light_affect,
+			"ssao_ao_channel_affect": eff_ssao_ao_channel,
 			"ssil_mode": str(tier_profile["ssil_mode"]),
 			"ssil_enabled": bool(tier_profile["ssil_enabled"]),
 			"ssil_radius": float(tier_profile["ssil_radius"]),
-			"ssil_intensity": float(tier_profile["ssil_intensity"]),
+			"ssil_intensity": eff_ssil_intensity,
 			"ssil_sharpness": float(tier_profile["ssil_sharpness"]),
 			"ssil_normal_rejection": float(tier_profile["ssil_normal_rejection"]),
 			"sdfgi_mode": str(tier_profile["sdfgi_mode"]),
@@ -2297,6 +2378,18 @@ static func resolve_all_conditions_frame(
 			"msaa_3d": int(tier_profile.get("msaa_3d", 0)),
 			"double_temporal_aa": bool(tier_profile.get("double_temporal_aa", false)),
 			"positional_shadow_atlas_size": int(tier_profile.get("positional_shadow_atlas_size", 2048)),
+			"positional_shadow_quad_subdivs": (tier_profile.get("positional_shadow_quad_subdivs", peeper.get("positional_shadow_quad_subdivs", [1, 2, 2, 4])) as Array).duplicate(true),
+			"aniso_level": int(tier_profile.get("aniso_level", peeper.get("aniso_level", 16))),
+		},
+		"figure_ground": {
+			"actor_rim_strength": snappedf(fg_rim_strength, 0.001),
+			"actor_rim_tint": snappedf(fg_rim_tint, 0.001),
+			"actor_rim_color": fg_rim_color,
+			"hero_micro_fill_energy": snappedf(fg_hero_fill_energy, 0.001),
+			"hero_micro_fill_range_m": snappedf(fg_hero_fill_range, 0.01),
+			"hero_micro_fill_volumetric_fog_energy": 0.0,
+			"contact_decal_enabled": bool(tier_profile.get("contact_shadows_enabled", norm_tier != "Low")),
+			"contact_decal_strength": float(tier_profile.get("contact_shadow_strength", 0.72)),
 		},
 		"biome_atmo": {
 			"biome_id": biome_id,
@@ -2403,7 +2496,7 @@ static func resolve_all_conditions_frame(
 		(frame["intent"] as Dictionary)["weather_curtain_id"] = weather_curtain_id
 	frame["sky_clouds"] = build_sky_cloud_export_state(frame)
 	frame["frame_signature"] = _compute_frame_signature(frame)
-	return frame
+	return _apply_profile_modifiers_to_frame(frame, 0)
 
 
 # ------------------------------------------------------------------------------
@@ -2755,10 +2848,10 @@ static func resolve_calibrated_frame(
 		fx_d["ssao_enabled"] = bool(t_ov.get("ssao_enabled", fx_d["ssao_enabled"]))
 		fx_d["ssao_radius"] = float(t_ov.get("ssao_radius", fx_d["ssao_radius"]))
 		fx_d["ssao_intensity"] = snappedf(float(t_ov.get("ssao_intensity", fx_d["ssao_intensity"])) * preset_ssao_scale, 0.001)
-		var eff_ssao_la: float = float(t_ov.get("ssao_light_affect", 0.06))
+		var eff_ssao_la: float = float(t_ov.get("ssao_light_affect", fx_d.get("ssao_light_affect", 0.14)))
 		if preset_ssao_light_affect >= 0.0:
 			eff_ssao_la = preset_ssao_light_affect
-		fx_d["ssao_light_affect"] = clampf(eff_ssao_la, 0.0, 0.12)
+		fx_d["ssao_light_affect"] = clampf(eff_ssao_la, 0.0, 0.28)
 		fx_d["ssao_ao_channel_affect"] = float(t_ov.get("ssao_ao_channel_affect", fx_d["ssao_ao_channel_affect"]))
 
 		fx_d["ssil_enabled"] = bool(t_ov.get("ssil_enabled", fx_d["ssil_enabled"]))
@@ -3288,6 +3381,9 @@ static func capture_effective_lighting_state_for_targets(
 	var glow_blm: float = float(lf_glow.get("bloom", 0.0))
 	var glow_int: float = float(lf_glow.get("intensity", 0.0))
 	var glow_thr: float = float(lf_glow.get("hdr_threshold", 1.15))
+	var glow_scl: float = float(lf_glow.get("hdr_scale", 1.8))
+	var glow_bm: int = int(lf_glow.get("blend_mode", Environment.GLOW_BLEND_MODE_SCREEN))
+	var glow_lvls: Array = (lf_glow.get("levels", [0.0, 0.38, 0.72, 0.48, 0.22, 0.08, 0.0]) as Array).duplicate(true)
 
 	var bg_mode: int = Environment.BG_SKY
 	var sky_active: bool = false
@@ -3362,6 +3458,11 @@ static func capture_effective_lighting_state_for_targets(
 		glow_blm = env.glow_bloom
 		glow_int = env.glow_intensity
 		glow_thr = env.glow_hdr_threshold
+		glow_scl = env.glow_hdr_scale
+		glow_bm = int(env.glow_blend_mode)
+		glow_lvls = []
+		for gi: int in range(7):
+			glow_lvls.append(snappedf(env.get_glow_level(gi), 0.001))
 
 		bg_mode = env.background_mode
 		sky_active = (env.background_mode == Environment.BG_SKY and env.sky != null and env.sky.sky_material != null)
@@ -3570,6 +3671,9 @@ static func capture_effective_lighting_state_for_targets(
 			"glow_bloom": snappedf(glow_blm, 0.001),
 			"glow_intensity": snappedf(glow_int, 0.001),
 			"glow_hdr_threshold": snappedf(glow_thr, 0.001),
+			"glow_hdr_scale": snappedf(glow_scl, 0.001),
+			"glow_blend_mode": glow_bm,
+			"glow_levels": glow_lvls,
 			"authoritative_writer": WRITER_ID,
 			"single_writer_intact": bool(integrity.get("tonemap_single_writer_ok", true)) and bool(integrity.get("exposure_single_writer_ok", true)),
 		},
@@ -3795,6 +3899,12 @@ static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
 	var tonemap: Dictionary = native["tonemap"] as Dictionary
 	tonemap["mode"] = get_preferred_tonemap_mode()
 	tonemap["mode_name"] = get_tonemap_mode_name(int(tonemap["mode"]))
+	if native.has("_profile_base") and native["_profile_base"] is Dictionary:
+		var pb: Dictionary = native["_profile_base"] as Dictionary
+		pb["fog_density"] = float(fog["fog_density"])
+		pb["fog_height"] = float(fog["fog_height"])
+		pb["volumetric_fog_density"] = float(fog["volumetric_fog_density"])
+		native.erase("profile_stack_signature")
 	native["frame_signature"] = _compute_frame_signature(native) + "|native=%.6f,%.5f,%.3f" % [
 		float(fog["fog_density"]), float(fog["fog_height_density"]), float(sky["turbidity"]),
 	]
@@ -3834,6 +3944,9 @@ static func apply_lighting_frame(
 	if native:
 		frame = _native_frame_for_application(frame)
 	var target_key: int = _resolve_target_key(world_env, sun_light)
+	var active_mods: Dictionary = compose_profile_modifiers(target_key)
+	if str(frame.get("profile_stack_signature", "")) != str(active_mods["signature"]):
+		frame = _apply_profile_modifiers_to_frame(frame, target_key)
 	var state: Dictionary = _ensure_target_state(target_key)
 	var tick_id: int = _get_current_tick_id()
 
@@ -3976,9 +4089,18 @@ static func apply_lighting_frame(
 	if target_vp != null:
 		if pos_atlas_sz > 0 and target_vp.positional_shadow_atlas_size != pos_atlas_sz:
 			target_vp.positional_shadow_atlas_size = pos_atlas_sz
+		var quad_subdivs: Array = vp_d.get("positional_shadow_quad_subdivs", _get_peeper_config().get("positional_shadow_quad_subdivs", [1, 2, 2, 4])) as Array
+		if quad_subdivs.size() >= 4:
+			target_vp.positional_shadow_atlas_quad_0 = clampi(int(quad_subdivs[0]), 0, 6) as Viewport.PositionalShadowAtlasQuadrantSubdiv
+			target_vp.positional_shadow_atlas_quad_1 = clampi(int(quad_subdivs[1]), 0, 6) as Viewport.PositionalShadowAtlasQuadrantSubdiv
+			target_vp.positional_shadow_atlas_quad_2 = clampi(int(quad_subdivs[2]), 0, 6) as Viewport.PositionalShadowAtlasQuadrantSubdiv
+			target_vp.positional_shadow_atlas_quad_3 = clampi(int(quad_subdivs[3]), 0, 6) as Viewport.PositionalShadowAtlasQuadrantSubdiv
 		if not vp_d.is_empty():
 			var want_scale: float = clampf(float(vp_d.get("scaling_3d_scale", 1.0)), 0.5, 1.0)
-			var want_aa: Dictionary = SeedQualityProfile.resolve_aa_contract(incoming_tier, want_scale)
+			var aa_opts: Dictionary = {}
+			if vp_d.has("use_taa") and not bool(vp_d["use_taa"]) and want_scale >= 0.99:
+				aa_opts["use_taa"] = false
+			var want_aa: Dictionary = SeedQualityProfile.resolve_aa_contract(incoming_tier, want_scale, aa_opts)
 			var want_scale_mode: int = int(want_aa["scaling_3d_mode"])
 			var want_use_taa: bool = bool(want_aa["use_taa"])
 			var want_ssaa: int = int(want_aa["screen_space_aa"])
@@ -4063,14 +4185,17 @@ static func apply_lighting_frame(
 			env.volumetric_fog_temporal_reprojection_enabled = false
 			env.volumetric_fog_temporal_reprojection_amount = 0.0
 
-		# Clean highlight-only glow (zero milky bloom veil)
+		# PEEPER P1.1: Filmic highlight-only SCREEN glow + explicit 5-level curve
 		env.glow_enabled = bool(glow_d.get("enabled", true))
-		env.glow_bloom = float(glow_d.get("bloom", 0.0))
-		env.glow_intensity = float(glow_d.get("intensity", 0.35))
+		env.glow_bloom = float(glow_d.get("bloom", 0.03))
+		env.glow_intensity = float(glow_d.get("intensity", 0.42))
 		env.glow_strength = float(glow_d.get("strength", 1.0))
-		env.glow_hdr_threshold = float(glow_d.get("hdr_threshold", 1.15))
-		env.glow_hdr_scale = float(glow_d.get("hdr_scale", 2.0))
-		env.glow_blend_mode = int(glow_d.get("blend_mode", Environment.GLOW_BLEND_MODE_SOFTLIGHT))
+		env.glow_hdr_threshold = float(glow_d.get("hdr_threshold", 1.25))
+		env.glow_hdr_scale = float(glow_d.get("hdr_scale", 1.8))
+		env.glow_blend_mode = int(glow_d.get("blend_mode", Environment.GLOW_BLEND_MODE_SCREEN))
+		var glow_lvls_arr: Array = glow_d.get("levels", [0.0, 0.38, 0.72, 0.48, 0.22, 0.08, 0.0]) as Array
+		for gi: int in range(mini(glow_lvls_arr.size(), 7)):
+			env.set_glow_level(gi, float(glow_lvls_arr[gi]))
 
 		# City-scale SSAO / SSIL / SDFGI / SSR
 		env.ssao_enabled = bool(fx_d.get("ssao_enabled", true))
@@ -4483,6 +4608,8 @@ static func clear_target_state(
 	var target_key: int = _resolve_target_key(world_env, sun_light)
 	if target_key != 0 and _target_states.has(target_key):
 		_target_states.erase(target_key)
+	if target_key != 0 and _static_profile_requests.has(target_key):
+		_static_profile_requests.erase(target_key)
 	if _last_target_key == target_key:
 		_last_target_key = 0
 		_last_sun_light_ref = null
@@ -4492,6 +4619,7 @@ static func clear_target_state(
 
 static func reset_diagnostics() -> void:
 	_target_states.clear()
+	_static_profile_requests.clear()
 	_explicit_tick_id = -1
 	_last_target_key = 0
 	_global_apply_count = 0
@@ -4646,6 +4774,8 @@ static func _apply_sky_material(env: Environment, sky_d: Dictionary) -> void:
 static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Dictionary, min_sun_deg: float) -> bool:
 	if prev_frame.get("atmosphere_backend") != next_frame.get("atmosphere_backend"):
 		return false
+	if str(prev_frame.get("profile_stack_signature", "")) != str(next_frame.get("profile_stack_signature", "")):
+		return false
 	if str(prev_frame.get("preset_id", "")) != str(next_frame.get("preset_id", "")):
 		return false
 	if str(prev_frame.get("quality_tier", "")) != str(next_frame.get("quality_tier", "")):
@@ -4680,11 +4810,19 @@ static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Diction
 	if (
 		bool(p_fog.get("fog_enabled", false)) != bool(n_fog.get("fog_enabled", false))
 		or absf(float(p_fog.get("fog_density", 0.0)) - float(n_fog.get("fog_density", 0.0))) > 0.000001
+		or absf(float(p_fog.get("fog_height", 0.0)) - float(n_fog.get("fog_height", 0.0))) > 0.01
 		or absf(float(p_fog.get("fog_height_density", 0.0)) - float(n_fog.get("fog_height_density", 0.0))) > 0.00001
 		or bool(p_fog.get("volumetric_fog_enabled", true)) != bool(n_fog.get("volumetric_fog_enabled", true))
 		or absf(float(p_fog.get("volumetric_fog_density", 0.0)) - float(n_fog.get("volumetric_fog_density", 0.0))) > 0.00005
 		or absf(float(p_fog.get("volumetric_fog_length_m", 0.0)) - float(n_fog.get("volumetric_fog_length_m", 0.0))) > 0.05
 		or absf(float(p_fog.get("volumetric_fog_temporal_reprojection_amount", 0.0)) - float(n_fog.get("volumetric_fog_temporal_reprojection_amount", 0.0))) > 0.01
+	):
+		return false
+	var p_amb: Dictionary = prev_frame.get("ambient", {}) as Dictionary
+	var n_amb: Dictionary = next_frame.get("ambient", {}) as Dictionary
+	if (
+		absf(float(p_amb.get("energy", 0.0)) - float(n_amb.get("energy", 0.0))) > 0.001
+		or absf(float(p_amb.get("sky_contribution", 0.0)) - float(n_amb.get("sky_contribution", 0.0))) > 0.002
 	):
 		return false
 	var p_sky: Dictionary = prev_frame.get("sky", {}) as Dictionary
@@ -4778,6 +4916,8 @@ static func _live_targets_match_frame(
 			return false
 		if absf(env.fog_density - float(fog_d.get("fog_density", 0.0))) > 0.000001:
 			return false
+		if absf(env.fog_height - float(fog_d.get("fog_height", 0.0))) > 0.01:
+			return false
 		if env.volumetric_fog_enabled != bool(fog_d.get("volumetric_fog_enabled", true)):
 			return false
 		if absf(env.volumetric_fog_density - float(fog_d.get("volumetric_fog_density", 0.0028))) > 0.00005:
@@ -4791,6 +4931,10 @@ static func _live_targets_match_frame(
 		if not _colors_close(env.ambient_light_color, amb_d.get("color", Color.WHITE) as Color, 0.002):
 			return false
 		if absf(env.glow_bloom - float(glow_d.get("bloom", 0.0))) > 0.001:
+			return false
+		if env.glow_blend_mode != int(glow_d.get("blend_mode", Environment.GLOW_BLEND_MODE_SCREEN)):
+			return false
+		if absf(env.glow_hdr_scale - float(glow_d.get("hdr_scale", 1.8))) > 0.002:
 			return false
 		if env.ssao_enabled != bool(fx_d.get("ssao_enabled", true)):
 			return false
@@ -5045,8 +5189,9 @@ static func _extract_vector3(raw: Variant) -> Vector3:
 	return Vector3.ZERO
 
 
-## WP-0 Frozen Contract: single-writer Environment profile modifier requests.
-## Allowed modifier keys: fog_density_mul, fog_height_offset_m, ambient_mul, exposure_bias.
+## WP-0 Frozen Contract + WP-A7 Single-Writer Environment Profile Stack.
+## Allowed numeric modifier keys: fog_density_mul, fog_height_offset_m, ambient_mul, exposure_bias.
+## Optional interior exposure hints: is_indoors, enclosure_01.
 const _ALLOWED_PROFILE_MOD_KEYS: Array[String] = [
 	"fog_density_mul",
 	"fog_height_offset_m",
@@ -5054,6 +5199,267 @@ const _ALLOWED_PROFILE_MOD_KEYS: Array[String] = [
 	"exposure_bias",
 ]
 var _profile_requests: Dictionary = {}
+
+
+static func _snapshot_profile_base(frame: Dictionary) -> Dictionary:
+	var amb_d: Dictionary = frame.get("ambient", {}) as Dictionary
+	var tm_d: Dictionary = frame.get("tonemap", {}) as Dictionary
+	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
+	var glow_d: Dictionary = frame.get("glow", {}) as Dictionary
+	var fx_d: Dictionary = frame.get("post_fx", {}) as Dictionary
+	var int_d: Dictionary = frame.get("interior_exposure", {}) as Dictionary
+	var fg_d: Dictionary = frame.get("figure_ground", {}) as Dictionary
+	return {
+		"fog_density": float(fog_d.get("fog_density", 0.0)),
+		"fog_height": float(fog_d.get("fog_height", 0.0)),
+		"volumetric_fog_density": float(fog_d.get("volumetric_fog_density", 0.0)),
+		"volumetric_fog_length_m": float(fog_d.get("volumetric_fog_length_m", 192.0)),
+		"volumetric_fog_detail_spread": float(fog_d.get("volumetric_fog_detail_spread", 2.0)),
+		"volumetric_fog_anisotropy": float(fog_d.get("volumetric_fog_anisotropy", 0.58)),
+		"volumetric_fog_gi_inject": float(fog_d.get("volumetric_fog_gi_inject", 0.40)),
+		"volumetric_fog_ambient_inject": float(fog_d.get("volumetric_fog_ambient_inject", 0.15)),
+		"ambient_energy": float(amb_d.get("energy", 0.42)),
+		"ambient_sky_contribution": float(amb_d.get("sky_contribution", 0.72)),
+		"exposure": float(tm_d.get("exposure", 1.0)),
+		"glow_bloom": float(glow_d.get("bloom", 0.03)),
+		"glow_intensity": float(glow_d.get("intensity", 0.42)),
+		"glow_hdr_threshold": float(glow_d.get("hdr_threshold", 1.25)),
+		"ssao_radius": float(fx_d.get("ssao_radius", 0.60)),
+		"ssao_intensity": float(fx_d.get("ssao_intensity", 1.75)),
+		"ssao_power": float(fx_d.get("ssao_power", 1.65)),
+		"ssao_detail": float(fx_d.get("ssao_detail", 0.75)),
+		"ssao_light_affect": float(fx_d.get("ssao_light_affect", 0.14)),
+		"ssao_ao_channel_affect": float(fx_d.get("ssao_ao_channel_affect", 0.38)),
+		"ssil_intensity": float(fx_d.get("ssil_intensity", 1.05)),
+		"is_indoors": bool(int_d.get("is_indoors", false)),
+		"enclosure_01": float(int_d.get("enclosure_01", 0.0)),
+		"actor_rim_strength": float(fg_d.get("actor_rim_strength", 0.24)),
+		"hero_micro_fill_energy": float(fg_d.get("hero_micro_fill_energy", 0.0)),
+	}
+
+
+static func compose_profile_modifiers(target_key: int = 0) -> Dictionary:
+	var combined: Dictionary = {}
+	if _static_profile_requests.has(0) and _static_profile_requests[0] is Dictionary:
+		var g_map: Dictionary = _static_profile_requests[0] as Dictionary
+		for ok: Variant in g_map.keys():
+			combined[str(ok)] = g_map[ok]
+	if target_key != 0 and _static_profile_requests.has(target_key) and _static_profile_requests[target_key] is Dictionary:
+		var t_map: Dictionary = _static_profile_requests[target_key] as Dictionary
+		for ok2: Variant in t_map.keys():
+			combined[str(ok2)] = t_map[ok2]
+
+	var owners: Array[String] = []
+	for k: Variant in combined.keys():
+		owners.append(str(k))
+	owners.sort()
+
+	var fog_density_mul: float = 1.0
+	var fog_height_offset_m: float = 0.0
+	var ambient_mul: float = 1.0
+	var exposure_bias: float = 0.0
+	var is_indoors: bool = false
+	var enclosure_01: float = 0.0
+
+	for owner_k: String in owners:
+		var m: Dictionary = combined[owner_k] as Dictionary
+		if m.has("fog_density_mul"):
+			fog_density_mul *= clampf(float(m["fog_density_mul"]), 0.0, 8.0)
+		if m.has("fog_height_offset_m"):
+			fog_height_offset_m += clampf(float(m["fog_height_offset_m"]), -400.0, 400.0)
+		if m.has("ambient_mul"):
+			ambient_mul *= clampf(float(m["ambient_mul"]), 0.05, 4.0)
+		if m.has("exposure_bias"):
+			exposure_bias += clampf(float(m["exposure_bias"]), -1.0, 1.0)
+		if m.has("is_indoors") and bool(m["is_indoors"]):
+			is_indoors = true
+			enclosure_01 = maxf(enclosure_01, 1.0)
+		if m.has("enclosure_01"):
+			enclosure_01 = maxf(enclosure_01, clampf(float(m["enclosure_01"]), 0.0, 1.0))
+			if enclosure_01 > 0.05:
+				is_indoors = true
+
+	fog_density_mul = clampf(fog_density_mul, 0.0, 16.0)
+	fog_height_offset_m = clampf(fog_height_offset_m, -600.0, 600.0)
+	ambient_mul = clampf(ambient_mul, 0.05, 8.0)
+	exposure_bias = clampf(exposure_bias, -1.5, 1.5)
+
+	var sig: String = "n=%d|fd=%.5f|fh=%.2f|am=%.5f|eb=%.4f|in=%d,%.2f" % [
+		owners.size(),
+		fog_density_mul,
+		fog_height_offset_m,
+		ambient_mul,
+		exposure_bias,
+		1 if is_indoors else 0,
+		enclosure_01,
+	]
+	return {
+		"active": not owners.is_empty(),
+		"owners": owners,
+		"fog_density_mul": fog_density_mul,
+		"fog_height_offset_m": fog_height_offset_m,
+		"ambient_mul": ambient_mul,
+		"exposure_bias": exposure_bias,
+		"is_indoors": is_indoors,
+		"enclosure_01": enclosure_01,
+		"signature": sig,
+	}
+
+
+static func _apply_profile_modifiers_to_frame(frame: Dictionary, target_key: int = 0) -> Dictionary:
+	if frame.is_empty():
+		return frame
+	var out: Dictionary = frame.duplicate(true)
+	if not (out.has("_profile_base") and out["_profile_base"] is Dictionary):
+		out["_profile_base"] = _snapshot_profile_base(out)
+	var base: Dictionary = out["_profile_base"] as Dictionary
+	var mods: Dictionary = compose_profile_modifiers(target_key)
+
+	var amb_d: Dictionary = out.get("ambient", {}) as Dictionary
+	var tm_d: Dictionary = out.get("tonemap", {}) as Dictionary
+	var fog_d: Dictionary = out.get("fog", {}) as Dictionary
+	var glow_d: Dictionary = out.get("glow", {}) as Dictionary
+	var fx_d: Dictionary = out.get("post_fx", {}) as Dictionary
+	var int_d: Dictionary = out.get("interior_exposure", {}) as Dictionary
+	var fg_d: Dictionary = out.get("figure_ground", {}) as Dictionary
+	var peeper: Dictionary = _get_peeper_config()
+
+	var fdm: float = float(mods["fog_density_mul"])
+	var fho: float = float(mods["fog_height_offset_m"])
+	var amul: float = float(mods["ambient_mul"])
+	var ebias: float = float(mods["exposure_bias"])
+	var req_indoors: bool = bool(mods["is_indoors"])
+	var req_enc: float = float(mods["enclosure_01"])
+
+	fog_d["fog_density"] = maxf(0.0, float(base["fog_density"]) * fdm)
+	fog_d["fog_height"] = float(base["fog_height"]) + fho
+	var base_vfd: float = float(base["volumetric_fog_density"])
+	fog_d["volumetric_fog_density"] = clampf(base_vfd * fdm, 0.0, VOLUMETRIC_FOG_DENSITY_MAX * 2.0) if base_vfd > 0.0 else 0.0
+	fog_d["volumetric_fog_length_m"] = float(base["volumetric_fog_length_m"])
+	fog_d["volumetric_fog_detail_spread"] = float(base["volumetric_fog_detail_spread"])
+	fog_d["volumetric_fog_anisotropy"] = float(base["volumetric_fog_anisotropy"])
+	fog_d["volumetric_fog_gi_inject"] = float(base["volumetric_fog_gi_inject"])
+	fog_d["volumetric_fog_ambient_inject"] = float(base["volumetric_fog_ambient_inject"])
+
+	amb_d["energy"] = maxf(float(base["ambient_energy"]) * amul, 0.02)
+	amb_d["sky_contribution"] = float(base["ambient_sky_contribution"])
+	tm_d["exposure"] = clampf(float(base["exposure"]) + ebias, 0.50, 1.80)
+
+	glow_d["bloom"] = float(base["glow_bloom"])
+	glow_d["intensity"] = float(base["glow_intensity"])
+	glow_d["hdr_threshold"] = float(base["glow_hdr_threshold"])
+
+	fx_d["ssao_radius"] = float(base["ssao_radius"])
+	fx_d["ssao_intensity"] = float(base["ssao_intensity"])
+	fx_d["ssao_power"] = float(base["ssao_power"])
+	fx_d["ssao_detail"] = float(base["ssao_detail"])
+	fx_d["ssao_light_affect"] = float(base["ssao_light_affect"])
+	fx_d["ssao_ao_channel_affect"] = float(base["ssao_ao_channel_affect"])
+	fx_d["ssil_intensity"] = float(base["ssil_intensity"])
+
+	int_d["is_indoors"] = bool(base["is_indoors"])
+	int_d["enclosure_01"] = float(base["enclosure_01"])
+	if not fg_d.is_empty():
+		fg_d["actor_rim_strength"] = float(base["actor_rim_strength"])
+		fg_d["hero_micro_fill_energy"] = float(base["hero_micro_fill_energy"])
+
+	if req_indoors and not bool(base["is_indoors"]):
+		var enc: float = clampf(req_enc if req_enc > 0.05 else 1.0, 0.0, 1.0)
+		int_d["is_indoors"] = true
+		int_d["enclosure_01"] = enc
+		amb_d["sky_contribution"] = lerpf(float(base["ambient_sky_contribution"]), float(peeper.get("indoor_sky_contribution", 0.28)), enc)
+		if bool(fog_d.get("volumetric_fog_enabled", false)):
+			fog_d["volumetric_fog_length_m"] = lerpf(float(base["volumetric_fog_length_m"]), float(peeper.get("indoor_fog_length_m", 28.0)), enc)
+		fog_d["volumetric_fog_detail_spread"] = lerpf(float(base["volumetric_fog_detail_spread"]), float(peeper.get("indoor_fog_detail_spread", 1.35)), enc)
+		fog_d["volumetric_fog_anisotropy"] = lerpf(float(base["volumetric_fog_anisotropy"]), float(peeper.get("indoor_fog_anisotropy", 0.62)), enc)
+		fog_d["volumetric_fog_gi_inject"] = lerpf(float(base["volumetric_fog_gi_inject"]), float(peeper.get("indoor_fog_gi_inject", 0.55)), enc)
+		fog_d["volumetric_fog_ambient_inject"] = lerpf(float(base["volumetric_fog_ambient_inject"]), float(peeper.get("indoor_fog_ambient_inject", 0.05)), enc)
+		glow_d["bloom"] = lerpf(float(base["glow_bloom"]), float(peeper.get("glow_bloom_night_indoor", 0.06)), enc)
+		glow_d["intensity"] = lerpf(float(base["glow_intensity"]), float(peeper.get("glow_intensity_night_indoor", 0.58)), enc)
+		glow_d["hdr_threshold"] = lerpf(float(base["glow_hdr_threshold"]), float(peeper.get("glow_hdr_threshold_night_indoor", 1.10)), enc)
+		fx_d["ssao_radius"] = lerpf(float(base["ssao_radius"]), float(peeper.get("indoor_ssao_radius", 0.48)), enc)
+		if bool(fx_d.get("ssao_enabled", false)):
+			fx_d["ssao_intensity"] = snappedf(lerpf(float(base["ssao_intensity"]), float(peeper.get("indoor_ssao_intensity", 2.05)), enc), 0.001)
+		fx_d["ssao_power"] = lerpf(float(base["ssao_power"]), float(peeper.get("indoor_ssao_power", 1.75)), enc)
+		fx_d["ssao_detail"] = lerpf(float(base["ssao_detail"]), float(peeper.get("indoor_ssao_detail", 0.85)), enc)
+		fx_d["ssao_light_affect"] = lerpf(float(base["ssao_light_affect"]), float(peeper.get("ssao_light_affect_indoor", 0.22)), enc)
+		fx_d["ssao_ao_channel_affect"] = lerpf(float(base["ssao_ao_channel_affect"]), float(peeper.get("indoor_ao_channel_affect", 0.38)), enc)
+		if bool(fx_d.get("ssil_enabled", false)):
+			fx_d["ssil_intensity"] = lerpf(float(base["ssil_intensity"]), float(peeper.get("indoor_ssil_intensity", 1.25)), enc)
+		if not fg_d.is_empty():
+			fg_d["actor_rim_strength"] = snappedf(lerpf(float(base["actor_rim_strength"]), float(peeper.get("actor_rim_strength_indoor_night", 0.38)), enc), 0.001)
+			fg_d["hero_micro_fill_energy"] = snappedf(lerpf(float(base["hero_micro_fill_energy"]), float(peeper.get("hero_micro_fill_energy_night_indoor", 0.42)), enc), 0.001)
+
+	out["profile_modifiers"] = mods
+	out["profile_stack_signature"] = str(mods["signature"])
+	out["frame_signature"] = _compute_frame_signature(out) + "|prof=" + str(mods["signature"])
+	return out
+
+
+## PEEPER P1.3: Applies figure-ground silhouette rim & hero micro-fill from a resolved LightingFrame to an actor rig.
+static func apply_figure_ground_to_actor(actor_root: Node3D, frame: Dictionary) -> Dictionary:
+	if actor_root == null or not is_instance_valid(actor_root):
+		return {"ok": false, "meshes_updated": 0, "micro_fill_updated": false}
+	var peeper: Dictionary = _get_peeper_config()
+	var fg: Dictionary = frame.get("figure_ground", {}) as Dictionary
+	var rim_s: float = float(fg.get("actor_rim_strength", peeper.get("actor_rim_strength_outdoor", 0.24)))
+	var rim_t: float = float(fg.get("actor_rim_tint", peeper.get("actor_rim_tint", 0.65)))
+	var rim_c: Color = fg.get("actor_rim_color", Color(0.86, 0.92, 1.0, 1.0)) as Color
+	var fill_e: float = float(fg.get("hero_micro_fill_energy", 0.0))
+	var fill_r: float = float(fg.get("hero_micro_fill_range_m", peeper.get("hero_micro_fill_range_m", 2.6)))
+	var meshes_updated: int = 0
+	var fill_updated: bool = false
+	var stack: Array[Node] = [actor_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			mi.set_instance_shader_parameter("actor_rim_strength", rim_s)
+			mi.set_instance_shader_parameter("actor_rim_tint", rim_t)
+			mi.set_instance_shader_parameter("actor_rim_color", rim_c)
+			meshes_updated += 1
+		elif cur is OmniLight3D and cur.name == "HeroMicroFillLight":
+			var ol: OmniLight3D = cur as OmniLight3D
+			ol.light_energy = fill_e
+			ol.omni_range = fill_r
+			ol.shadow_enabled = false
+			ol.light_volumetric_fog_energy = 0.0
+			ol.visible = fill_e > 0.005
+			fill_updated = true
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return {
+		"ok": true,
+		"meshes_updated": meshes_updated,
+		"micro_fill_updated": fill_updated,
+		"actor_rim_strength": rim_s,
+		"hero_micro_fill_energy": fill_e,
+	}
+
+
+func _reapply_bound_or_last_target_for_profile_change() -> void:
+	var sun: DirectionalLight3D = _resolve_weak_node(_bound_sun_ref) as DirectionalLight3D
+	var wenv: WorldEnvironment = _resolve_weak_node(_bound_env_ref) as WorldEnvironment
+	var root_n: Node = _resolve_weak_node(_bound_root_ref)
+	var vp: Viewport = _resolve_weak_node(_bound_viewport_ref) as Viewport
+	if sun == null and wenv == null:
+		sun = _resolve_weak_node(_last_sun_light_ref) as DirectionalLight3D
+		wenv = _resolve_weak_node(_last_world_env_ref) as WorldEnvironment
+		if root_n == null:
+			root_n = _resolve_weak_node(_last_env_root_ref)
+	if sun == null and wenv == null:
+		return
+	var tkey: int = _resolve_target_key(wenv, sun)
+	if not _target_states.has(tkey):
+		return
+	var state: Dictionary = _target_states[tkey] as Dictionary
+	var last_f: Dictionary = state.get("last_applied_frame", {}) as Dictionary
+	if last_f.is_empty():
+		return
+	var prev_cal: bool = bool(state.get("_allow_calibration_transition_this_apply", false))
+	state["_allow_calibration_transition_this_apply"] = true
+	apply_lighting_frame(last_f, sun, wenv, root_n, vp)
+	state["_allow_calibration_transition_this_apply"] = prev_cal
 
 
 func request_profile(owner: StringName, mods: Dictionary) -> void:
@@ -5064,13 +5470,35 @@ func request_profile(owner: StringName, mods: Dictionary) -> void:
 	for k: String in _ALLOWED_PROFILE_MOD_KEYS:
 		if mods.has(k):
 			filtered[k] = float(mods[k])
+	if mods.has("is_indoors"):
+		filtered["is_indoors"] = bool(mods["is_indoors"])
+	if mods.has("enclosure_01"):
+		filtered["enclosure_01"] = clampf(float(mods["enclosure_01"]), 0.0, 1.0)
 	_profile_requests[key] = filtered
+	var scope_key: int = _bound_target_key
+	if not _static_profile_requests.has(scope_key):
+		_static_profile_requests[scope_key] = {}
+	(_static_profile_requests[scope_key] as Dictionary)[key] = filtered.duplicate(true)
+	_reapply_bound_or_last_target_for_profile_change()
 
 
 func withdraw_profile(owner: StringName) -> void:
 	var key: String = String(owner).strip_edges()
+	if key.is_empty():
+		return
 	_profile_requests.erase(key)
+	var scope_key: int = _bound_target_key
+	if _static_profile_requests.has(scope_key) and _static_profile_requests[scope_key] is Dictionary:
+		var smap: Dictionary = _static_profile_requests[scope_key] as Dictionary
+		smap.erase(key)
+		if smap.is_empty():
+			_static_profile_requests.erase(scope_key)
+	_reapply_bound_or_last_target_for_profile_change()
 
 
 func get_active_profile_requests() -> Dictionary:
 	return _profile_requests.duplicate(true)
+
+
+func get_composed_profile_modifiers() -> Dictionary:
+	return compose_profile_modifiers(_bound_target_key)

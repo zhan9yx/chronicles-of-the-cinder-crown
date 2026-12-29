@@ -129,8 +129,8 @@ void seed_vr_semantic_profile(
 		out_phys = vec4(0.90, 0.06, 0.16, 0.52);
 		out_bevel_sc = 0.95;
 	} else if (semantic_id == 7 || semantic_id == 12 || semantic_id == 14 || semantic_id == 15) {
-		// thatch (7) / fabric cloth (12) / fur (14) / feather (15): 0.70-0.82
-		out_pbr_bounds = vec4(0.76, 0.70, 0.82, 0.36);
+		// thatch (7) / fabric cloth & rug (12) / fur (14) / feather (15): 0.72-0.90 matte tactile contrast
+		out_pbr_bounds = vec4(0.81, 0.72, 0.90, 0.34);
 		out_phys = vec4(0.0, 0.74, 0.46, 0.82);
 		out_bevel_sc = 0.35;
 	} else if (semantic_id == 13) {
@@ -226,6 +226,34 @@ float seed_vr_resolve_puddle_roughness(float damp_rough, float wet_01, float pud
 	float safe_damp = clamp(damp_rough, solid_floor, 0.92);
 	float puddle_w = clamp(puddle_mask_01, 0.0, 1.0) * clamp(wet_01, 0.0, 1.0);
 	return clamp(mix(safe_damp, puddle_floor, puddle_w), puddle_floor, 0.92);
+}
+
+// PEEPER P1.2: Preserves authored gloss (< gloss_threshold, default 0.42) on lacquered wood,
+// polished leather, ceramic/glaze, and varnished props instead of flattening toward matte 0.68.
+// Returns vec3(resolved_roughness, clearcoat_amount, clearcoat_roughness).
+vec3 seed_vr_preserve_authored_gloss(
+	int semantic_id,
+	float authored_rough,
+	float vr_target_rough,
+	float blend_weight,
+	float gloss_threshold
+) {
+	bool gloss_eligible = (
+		semantic_id == 5 || semantic_id == 28 ||
+		semantic_id == 13 || semantic_id == 16 ||
+		semantic_id == 27 || semantic_id == 29 ||
+		semantic_id == 1
+	);
+	float thresh = clamp(gloss_threshold, 0.20, 0.60);
+	float lo_band = max(thresh - 0.10, 0.08);
+	float hi_band = thresh + 0.10;
+	float gloss_preserve = gloss_eligible ? (1.0 - smoothstep(lo_band, hi_band, authored_rough)) : 0.0;
+	float eff_blend = clamp(blend_weight, 0.0, 1.0) * (1.0 - gloss_preserve);
+	float out_rough = clamp(mix(authored_rough, vr_target_rough, eff_blend), 0.06, 0.96);
+	float coat_t = gloss_eligible ? (1.0 - smoothstep(0.14, max(thresh - 0.06, 0.18), authored_rough)) : 0.0;
+	float coat_amt = coat_t * 0.65;
+	float coat_rough = mix(0.22, 0.08, coat_t);
+	return vec3(out_rough, coat_amt, coat_rough);
 }
 
 // -----------------------------------------------------------------------------

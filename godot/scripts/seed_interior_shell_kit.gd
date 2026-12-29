@@ -435,6 +435,7 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 	shell_mi.mesh = mesh_builder.build_array_mesh()
 	shell_mi.material_override = shell_mat
 	shell_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	shell_mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 	shell_mi.set_meta("use_interior_array", true)
 	shell_mi.set_meta("interior_topology_id", topo_id)
 	shell_mi.set_meta("interior_roof_profile_id", roof_id)
@@ -452,16 +453,42 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 		glass_mi.mesh = glass_builder.build_array_mesh()
 		glass_mi.material_override = glass_mat
 		glass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glass_mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		glass_mi.set_meta("use_interior_array", true)
 		root.add_child(glass_mi)
 
-	# 8. Build volumetric sunbeam shafts (lightweight geometric quads, zero GPU particle process materials)
-	var shafts_node := _build_sunbeam_shafts(sunbeam_specs, str(plan.get("lightingMood", "warm_hearth_cool_window")))
+	var quality_tier: String = SeedQualityProfile.normalize_quality_tier(str(overrides.get("quality_tier", "High")))
+	var is_indoors: bool = bool(overrides.get("is_indoors", true))
+	var lighting_mood: String = str(plan.get("lightingMood", "warm_hearth_cool_window"))
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var perf: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	var tier_ov_map: Dictionary = peeper.get("tier_overrides", {}) as Dictionary if (peeper.get("tier_overrides", null) is Dictionary) else {}
+	var tier_ov: Dictionary = tier_ov_map.get(quality_tier, {}) as Dictionary if (tier_ov_map.get(quality_tier, null) is Dictionary) else {}
+	var want_voxelgi: bool = bool(tier_ov.get("voxelgi_enabled", quality_tier in ["High", "Ultra"]))
+	var want_volfog: bool = bool(tier_ov.get("volumetric_fog_enabled", quality_tier != "Low"))
+
+	# 8. Build volumetric sunbeam shafts (visible ONLY on Low tier where volumetric fog is disabled;
+	#    Medium+ tiers use genuine bounded FogVolume + shadowed window spotlights per PEEPER P0.3!)
+	var shafts_node := _build_sunbeam_shafts(sunbeam_specs, lighting_mood)
 	if shafts_node != null:
+		if want_volfog:
+			shafts_node.visible = false
+			shafts_node.set_meta("hidden_for_volumetric_fog", true)
 		root.add_child(shafts_node)
 
-	# 9. Build Teardown-style cool window SpotLight3D + warm hearth/chandelier OmniLight3D nodes
-	var light_nodes: Array[Light3D] = _build_interior_lights(root, light_specs, str(plan.get("lightingMood", "warm_hearth_cool_window")), W, D, H_eave, hearth_pos)
+	# 9. Build PEEPER P0.3/P0.4 cool window SpotLight3D + warm hearth/chandelier OmniLight3D nodes
+	#    with RTX 4060 hearth shadow caster cap (<= perf_guardrails.indoor_max_shadow_hearths)
+	var light_build: Dictionary = _build_interior_lights_with_stats(
+		root, light_specs, lighting_mood, W, D, H_eave, hearth_pos, quality_tier, is_indoors, peeper, perf
+	)
+	var light_nodes: Array[Light3D] = light_build["lights"] as Array[Light3D]
+	var shadow_hearth_count: int = int(light_build["shadow_hearth_count"])
+	var max_shadow_hearths: int = int(light_build["max_shadow_hearths"])
+
+	# 9b. PEEPER P0.3: Room-bounded VoxelGI (High/Ultra only), box-projected ReflectionProbe, & local FogVolume (Medium+)
+	var voxel_gi_node: VoxelGI = _build_interior_voxel_gi(root, W, H_ridge, D, quality_tier, peeper) if want_voxelgi else null
+	var refl_probe_node: ReflectionProbe = _build_interior_reflection_probe(root, W, H_ridge, D, quality_tier)
+	var fog_volume_node: FogVolume = _build_interior_fog_volume(root, W, H_ridge, D, lighting_mood) if want_volfog else null
 
 	# 10. Build Jolt StaticBody3D colliders
 	var body := StaticBody3D.new()
@@ -510,6 +537,12 @@ func build_interior_shell(archetype_or_topology: String, overrides: Dictionary =
 			"loft_stair_treads": loft_stair_colliders,
 		},
 		"light_count": light_nodes.size(),
+		"shadow_hearth_count": shadow_hearth_count,
+		"max_shadow_hearths": max_shadow_hearths,
+		"quality_tier": quality_tier,
+		"voxel_gi": voxel_gi_node,
+		"reflection_probe": refl_probe_node,
+		"fog_volume": fog_volume_node,
 		"sunbeam_count": sunbeam_specs.size(),
 		"hearth_pos": hearth_pos,
 		"customizer_slots": customizer_slots,
@@ -1847,18 +1880,142 @@ func _build_sunbeam_shafts(sunbeam_specs: Array[Dictionary], mood: String) -> No
 	return container
 
 
+static func _voxelgi_subdiv_from_int(subdiv_val: int) -> VoxelGI.Subdiv:
+	if subdiv_val >= 256:
+		return VoxelGI.SUBDIV_256
+	if subdiv_val >= 128:
+		return VoxelGI.SUBDIV_128
+	return VoxelGI.SUBDIV_64
+
+
+static func _interior_fog_density_for_mood(mood: String) -> float:
+	match mood:
+		"forge_ember_vault", "alchemy_sunbeam_moody":
+			return 0.026
+		"cellar_lantern_dim":
+			return 0.024
+		"crisp_daylight_parlor":
+			return 0.018
+		_:
+			return 0.022
+
+
+func _build_interior_voxel_gi(
+	root: Node3D,
+	W: float, H_ridge: float, D: float,
+	quality_tier: String,
+	peeper: Dictionary
+) -> VoxelGI:
+	var vgi := VoxelGI.new()
+	vgi.name = "InteriorVoxelGI"
+	var is_grand_hall: bool = maxf(W, D) > 16.0
+	var subdiv_int: int = int(peeper.get("voxelgi_grand_hall_subdiv", 128)) if is_grand_hall else int(peeper.get("voxelgi_subdiv", 64))
+	vgi.subdiv = _voxelgi_subdiv_from_int(subdiv_int)
+	vgi.size = Vector3(W + 1.0, H_ridge + 1.0, D + 1.0)
+	vgi.position = Vector3(0.0, H_ridge * 0.5, 0.0)
+	var vgd := VoxelGIData.new()
+	vgd.dynamic_range = float(peeper.get("voxelgi_dynamic_range", 2.5))
+	vgd.propagation = float(peeper.get("voxelgi_propagation", 0.65))
+	vgd.energy = float(peeper.get("voxelgi_energy", 1.15))
+	vgd.bias = float(peeper.get("voxelgi_bias", 1.2))
+	vgd.normal_bias = float(peeper.get("voxelgi_normal_bias", 0.6))
+	vgd.interior = true
+	vgi.data = vgd
+	vgi.set_meta("quality_tier", quality_tier)
+	vgi.set_meta("subdiv_resolution", subdiv_int)
+	root.add_child(vgi)
+	return vgi
+
+
+func _build_interior_reflection_probe(
+	root: Node3D,
+	W: float, H_ridge: float, D: float,
+	quality_tier: String
+) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.name = "InteriorReflectionProbe"
+	probe.position = Vector3(0.0, H_ridge * 0.5, 0.0)
+	probe.size = Vector3(W + 0.5, H_ridge + 0.5, D + 0.5)
+	probe.box_projection = true
+	probe.interior = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	probe.intensity = 0.90
+	probe.enable_shadows = quality_tier in ["High", "Ultra"]
+	root.add_child(probe)
+	return probe
+
+
+func _build_interior_fog_volume(
+	root: Node3D,
+	W: float, H_ridge: float, D: float,
+	mood: String
+) -> FogVolume:
+	var fv := FogVolume.new()
+	fv.name = "InteriorFogVolume"
+	fv.position = Vector3(0.0, H_ridge * 0.5, 0.0)
+	fv.size = Vector3(W, H_ridge, D)
+	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	var fm := FogMaterial.new()
+	fm.density = _interior_fog_density_for_mood(mood)
+	fm.albedo = Color(0.95, 0.88, 0.78, 1.0)
+	fm.edge_fade = 0.25
+	fv.material = fm
+	root.add_child(fv)
+	return fv
+
+
 ## Teardown-grade dramatic lighting: cool directional skylight SpotLight3D through windows
-## contrasting tight warm hearth/forge OmniLight3D pools (max 2 shadow casters for 60FPS!).
+## contrasting tight warm hearth/forge OmniLight3D pools, strictly obeying PEEPER P0.3/P0.4
+## shadow crispness and RTX 4060 `indoor_max_shadow_hearths` cap (<= 2 active per interior, 0 outdoors).
 func _build_interior_lights(
 	root: Node3D,
 	light_specs: Array[Dictionary],
 	mood: String,
 	W: float, D: float, H_eave: float,
-	hearth_pos: Vector3
+	hearth_pos: Vector3,
+	quality_tier: String = "High",
+	is_indoors: bool = true
 ) -> Array[Light3D]:
+	var peeper: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+	var perf: Dictionary = SeedWorldgenConfig.get_section("perf_guardrails")
+	var res: Dictionary = _build_interior_lights_with_stats(
+		root, light_specs, mood, W, D, H_eave, hearth_pos, quality_tier, is_indoors, peeper, perf
+	)
+	return res["lights"] as Array[Light3D]
+
+
+func _build_interior_lights_with_stats(
+	root: Node3D,
+	light_specs: Array[Dictionary],
+	mood: String,
+	W: float, D: float, H_eave: float,
+	hearth_pos: Vector3,
+	quality_tier: String,
+	is_indoors: bool,
+	peeper: Dictionary,
+	perf: Dictionary
+) -> Dictionary:
 	var lights_out: Array[Light3D] = []
 	var shadow_spots: int = 0
+	var shadow_hearths: int = 0
+	var max_shadow_hearths: int = maxi(0, int(perf.get("indoor_max_shadow_hearths", 2)))
+	var allow_indoor_shadows: bool = is_indoors and quality_tier != "Low"
 	var sky_col: Color = _sky_glow_for_mood(mood)
+
+	var hearth_bias: float = float(peeper.get("hearth_shadow_bias", 0.02))
+	var hearth_nbias: float = float(peeper.get("hearth_shadow_normal_bias", 0.45))
+	var hearth_blur: float = float(peeper.get("hearth_shadow_blur", 0.65))
+	var hearth_vol_fog: float = float(peeper.get("hearth_volumetric_fog_energy", 1.65))
+
+	var spot_bias: float = float(peeper.get("window_spot_shadow_bias", 0.018))
+	var spot_nbias: float = float(peeper.get("window_spot_shadow_normal_bias", 0.45))
+	var spot_blur: float = float(peeper.get("window_spot_shadow_blur", 0.60))
+	var spot_vol_fog: float = float(peeper.get("window_spot_volumetric_fog_energy", 2.6))
+
+	var chand_base_energy: float = float(peeper.get("chandelier_fill_energy", 1.15))
+	var chand_atten: float = float(peeper.get("chandelier_attenuation", 1.85))
+	var chand_range_scale: float = float(peeper.get("chandelier_range_scale", 0.62))
 
 	for i: int in range(light_specs.size()):
 		var ls: Dictionary = light_specs[i]
@@ -1877,9 +2034,14 @@ func _build_interior_lights(
 			spot.spot_range = 12.0
 			spot.spot_angle = 44.0 if ltype == "window_spot" else 52.0
 			spot.spot_attenuation = 1.15
-			spot.light_volumetric_fog_energy = 2.2
-			spot.shadow_enabled = shadow_spots < 2
-			shadow_spots += 1
+			spot.light_volumetric_fog_energy = spot_vol_fog
+			spot.light_bake_mode = Light3D.BAKE_DYNAMIC
+			spot.shadow_enabled = allow_indoor_shadows and (shadow_spots < 2)
+			spot.shadow_bias = spot_bias
+			spot.shadow_normal_bias = spot_nbias
+			spot.shadow_blur = spot_blur
+			if spot.shadow_enabled:
+				shadow_spots += 1
 			root.add_child(spot)
 			lights_out.append(spot)
 		elif ltype == "hearth_fire" or ltype == "forge_fire":
@@ -1890,22 +2052,36 @@ func _build_interior_lights(
 			omni.light_energy = 6.8 if ltype == "forge_fire" else 5.8
 			omni.omni_range = 9.5
 			omni.omni_attenuation = 1.45
-			omni.shadow_enabled = true
+			omni.light_volumetric_fog_energy = hearth_vol_fog
+			omni.light_bake_mode = Light3D.BAKE_DYNAMIC
+			omni.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+			omni.shadow_bias = hearth_bias
+			omni.shadow_normal_bias = hearth_nbias
+			omni.shadow_blur = hearth_blur
+			omni.shadow_opacity = 1.0
+			omni.shadow_enabled = allow_indoor_shadows and (shadow_hearths < max_shadow_hearths)
+			if omni.shadow_enabled:
+				shadow_hearths += 1
 			root.add_child(omni)
 			lights_out.append(omni)
 
-	# Warm overhead chandelier / central lantern fill (tight range so corners stay moody!)
+	# Warm overhead chandelier / central lantern fill (PEEPER P0.3 carved pools so corners stay moody!)
 	var chand := OmniLight3D.new()
 	chand.name = "InteriorChandelierWarm"
 	chand.position = Vector3(0.0, H_eave - 0.95, 0.5)
 	chand.light_color = Color(1.0, 0.80, 0.50) if mood != "forge_ember_vault" else Color(1.0, 0.62, 0.30)
-	chand.light_energy = 2.6 if mood == "crisp_daylight_parlor" else (1.9 if mood == "forge_ember_vault" else 2.2)
-	chand.omni_range = maxf(W, D) * 0.85
-	chand.omni_attenuation = 1.55
+	chand.light_energy = snappedf(chand_base_energy * (1.18 if mood == "crisp_daylight_parlor" else (0.85 if mood == "forge_ember_vault" else 1.0)), 0.01)
+	chand.omni_range = maxf(W, D) * chand_range_scale
+	chand.omni_attenuation = chand_atten
+	chand.light_bake_mode = Light3D.BAKE_DYNAMIC
 	chand.shadow_enabled = false
 	root.add_child(chand)
 	lights_out.append(chand)
-	return lights_out
+	return {
+		"lights": lights_out,
+		"shadow_hearth_count": shadow_hearths,
+		"max_shadow_hearths": max_shadow_hearths,
+	}
 
 
 ## Emits a standard `RoomKit PartGraph` matching `rust/seed_core/src/room_kit.rs` exact schema.

@@ -371,9 +371,11 @@ vec2 seed_calibrate_semantic_pbr(int semantic_mat_id, float in_rough, float in_s
 		r = clamp(mix(r, 0.71, 0.55), 0.64, 0.78);
 		s = 0.42;
 	} else if (semantic_mat_id == 5 || semantic_mat_id == 28) {
-		// timber (5) / endgrain (28): dressed warm wood 0.60-0.76
-		r = clamp(mix(r, 0.68, 0.50), 0.60, 0.76);
-		s = 0.45;
+		// timber (5) / endgrain (28): dressed warm wood 0.60-0.76; preserve authored lacquer/polish gloss < 0.42
+		float gloss_t = 1.0 - smoothstep(0.32, 0.42, in_rough);
+		float matte_r = clamp(mix(r, 0.68, 0.50), 0.60, 0.76);
+		r = mix(matte_r, clamp(in_rough, 0.12, 0.42), gloss_t);
+		s = mix(0.45, 0.66, gloss_t);
 	} else if (semantic_mat_id == 6) {
 		// tile (6): terracotta / slate roof tile 0.52-0.70 with subtle sheen
 		r = clamp(mix(r, 0.60, 0.55), 0.52, 0.70);
@@ -387,9 +389,9 @@ vec2 seed_calibrate_semantic_pbr(int semantic_mat_id, float in_rough, float in_s
 		r = clamp(mix(r, 0.58, 0.50), 0.48, 0.66);
 		s = 0.58;
 	} else if (semantic_mat_id == 7 || semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15) {
-		// thatch / fabric / fur / feather: soft organic weave 0.70-0.82
-		r = clamp(mix(r, 0.76, 0.50), 0.70, 0.82);
-		s = 0.36;
+		// thatch / fabric / rug / fur / feather: matte tactile organic weave 0.70-0.90
+		r = clamp(mix(r, 0.80, 0.45), 0.70, 0.90);
+		s = 0.34;
 	} else if (semantic_mat_id == 8 || semantic_mat_id == 9 || semantic_mat_id == 11) {
 		// metal / forged_metal / iron: 0.25-0.42
 		r = clamp(r, 0.25, 0.42);
@@ -427,9 +429,11 @@ vec2 seed_calibrate_semantic_pbr(int semantic_mat_id, float in_rough, float in_s
 		r = clamp(min(r, 0.36), 0.22, 0.40);
 		s = 0.76;
 	} else if (semantic_mat_id == 29) {
-		// matte_voxel fallback: natural mineral 0.60-0.78 (no dead 0.94 clay)
-		r = clamp(mix(r, 0.70, 0.50), 0.60, 0.78);
-		s = 0.44;
+		// matte_voxel fallback: natural mineral 0.60-0.78; preserve authored polished prop gloss < 0.42
+		float gloss_t = 1.0 - smoothstep(0.32, 0.42, in_rough);
+		float matte_r = clamp(mix(r, 0.70, 0.50), 0.60, 0.78);
+		r = mix(matte_r, clamp(in_rough, 0.14, 0.42), gloss_t);
+		s = mix(0.44, 0.64, gloss_t);
 	} else if (semantic_mat_id == 33) {
 		// eye_luminous (33): Style-B crisp luminous visor 0.10-0.24
 		r = clamp(r, 0.10, 0.24);

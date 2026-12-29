@@ -13,7 +13,7 @@ render_mode cull_disabled, depth_draw_opaque;
 //   for rounded canopy sprig crowns + dual-frequency vertex-phase wind sway and leaf-edge flutter.
 
 uniform bool use_albedo_texture = false;
-uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_disable;
+uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap_anisotropic, repeat_disable;
 uniform float alpha_scissor : hint_range(0.1, 0.9) = 0.48;
 uniform float voxel_sprig_resolution : hint_range(8.0, 32.0) = 16.0;
 // Habitat cards share one cutout atlas. Instance colors carry linear leaf albedo.
@@ -78,26 +78,17 @@ varying vec2 v_world_xz;
 varying float v_canopy_height;
 varying float v_cam_dist_m;
 
+const float BAYER_4X4[16] = {
+	0.0 / 16.0, 8.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0,
+	12.0 / 16.0, 4.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0,
+	3.0 / 16.0, 11.0 / 16.0, 1.0 / 16.0, 9.0 / 16.0,
+	15.0 / 16.0, 7.0 / 16.0, 13.0 / 16.0, 5.0 / 16.0
+};
+
 float eval_bayer_4x4(vec2 frag_xy) {
-	int px = int(mod(floor(frag_xy.x), 4.0));
-	int py = int(mod(floor(frag_xy.y), 4.0));
-	int idx = py * 4 + px;
-	if (idx == 0) return 0.0 / 16.0;
-	if (idx == 1) return 8.0 / 16.0;
-	if (idx == 2) return 2.0 / 16.0;
-	if (idx == 3) return 10.0 / 16.0;
-	if (idx == 4) return 12.0 / 16.0;
-	if (idx == 5) return 4.0 / 16.0;
-	if (idx == 6) return 14.0 / 16.0;
-	if (idx == 7) return 6.0 / 16.0;
-	if (idx == 8) return 3.0 / 16.0;
-	if (idx == 9) return 11.0 / 16.0;
-	if (idx == 10) return 1.0 / 16.0;
-	if (idx == 11) return 9.0 / 16.0;
-	if (idx == 12) return 15.0 / 16.0;
-	if (idx == 13) return 7.0 / 16.0;
-	if (idx == 14) return 13.0 / 16.0;
-	return 5.0 / 16.0;
+	int px = int(floor(frag_xy.x)) & 3;
+	int py = int(floor(frag_xy.y)) & 3;
+	return BAYER_4X4[(py << 2) | px];
 }
 
 float hash21(vec2 p) {
@@ -232,7 +223,11 @@ void vertex() {
 		-abs(sway_mag) * 0.20 + edge_flutter * 0.24 * tip_weight,
 		wind_dir.y * sway_mag + wind_perp.y * edge_flutter * tip_weight
 	) + trample_disp) * root_anchor;
-	vec3 local_disp = (inverse(MODEL_MATRIX) * vec4(world_disp, 0.0)).xyz;
+	vec3 m_col0 = MODEL_MATRIX[0].xyz;
+	vec3 m_col1 = MODEL_MATRIX[1].xyz;
+	vec3 m_col2 = MODEL_MATRIX[2].xyz;
+	vec3 inv_scale_sq = 1.0 / max(vec3(dot(m_col0, m_col0), dot(m_col1, m_col1), dot(m_col2, m_col2)), vec3(1e-6));
+	vec3 local_disp = (transpose(mat3(m_col0, m_col1, m_col2)) * world_disp) * inv_scale_sq;
 	VERTEX = arched_pos + local_disp;
 	v_cam_dist_m = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 

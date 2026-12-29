@@ -121,7 +121,31 @@ void fragment() {
 	float rough = clamp(ormh.g, 0.12, 0.95);
 	float metal = 0.0;
 	float spec = clamp(0.38 + ormh.b * 0.34, 0.30, 0.86);
+	float clearcoat = 0.0;
+	float clearcoat_rough = 0.24;
 	vec3 em = vec3(0.0);
+
+	// PEEPER P1.2: Selective clearcoat on polished herringbone (2), marble inlay (4), and glazed mosaic (21).
+	// Recessed mortar/grout lines carry high (1.0 - ormh.r) so joints stay strictly matte.
+	float grout_mask = 1.0 - clamp(ormh.r, 0.0, 1.0);
+	float polish_mask = clamp(1.0 - grout_mask * 2.4, 0.0, 1.0);
+	if (layer_idx == 2) {
+		clearcoat = 0.42 * polish_mask;
+		clearcoat_rough = mix(0.24, 0.16, polish_mask);
+	} else if (layer_idx == 4) {
+		clearcoat = 0.58 * polish_mask;
+		clearcoat_rough = mix(0.24, 0.14, polish_mask);
+	} else if (layer_idx == 21) {
+		clearcoat = 0.62 * polish_mask;
+		clearcoat_rough = mix(0.24, 0.14, polish_mask);
+	}
+
+	// Matte woven wool rug / tapestry contrast against waxed floors & lacquered furniture
+	if (role_id == SEED_IN_ROLE_RUG || layer_idx == 22) {
+		rough = clamp(max(rough, 0.86), 0.78, 0.92);
+		spec = min(spec, 0.34);
+		clearcoat = 0.0;
+	}
 
 	// Layer 20 = forged riveted cast iron
 	if (layer_idx == 20) {
@@ -135,12 +159,16 @@ void fragment() {
 		rough = mix(rough, 0.16, pane_mask);
 		spec = mix(spec, 0.88, pane_mask);
 		metal = mix(0.35, 0.0, pane_mask);
+		clearcoat = max(clearcoat, 0.45 * pane_mask);
+		clearcoat_rough = min(clearcoat_rough, 0.10);
 	}
 
 	ALBEDO = clamp(alb, vec3(0.004), vec3(0.96));
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = spec;
+	CLEARCOAT = clamp(clearcoat, 0.0, 1.0);
+	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);
 	AO = combined_ao;
 	AO_LIGHT_AFFECT = 0.26;
 	EMISSION = em;
