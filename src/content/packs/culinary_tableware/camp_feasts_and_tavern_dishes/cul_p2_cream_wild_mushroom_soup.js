@@ -280,9 +280,9 @@ function stampCreamSoupAndGarnish(g, cx, cz, pal, isLod1) {
     [Math.round(cx + 2.5), 13, Math.round(cz + 4.2)],
   ];
   for (const [bx, by, bz] of croutons) {
-    g.box(bx - 1, by, bz - 1, bx + 1, by + 2, bz + 1, pal.croutonCrumb);
-    g.box(bx - 1, by + 2, bz - 1, bx + 1, by + 2, bz + 1, pal.croutonCrust);
-    g.set(bx + 1, by + 1, bz + 1, pal.croutonCrust(bx + 1, by + 1, bz + 1));
+    g.box(bx - 1, by, bz - 1, bx + 1, by + 2, bz + 1, pal.croutonCrumb, 'plaster');
+    g.box(bx - 1, by + 2, bz - 1, bx + 1, by + 2, bz + 1, pal.croutonCrust, 'plaster');
+    g.set(bx + 1, by + 1, bz + 1, pal.croutonCrust(bx + 1, by + 1, bz + 1), 'plaster');
   }
 
   // Fresh green thyme sprigs arching across the central garnish
@@ -301,7 +301,7 @@ function stampCreamSoupAndGarnish(g, cx, cz, pal, isLod1) {
       [cx + 2, 15, cz], [cx + 3, 15, cz - 2], [cx, 15, cz + 1],
     ];
     for (const [lx, ly, lz] of leaves) {
-      g.set(lx, ly, lz, pal.thymeLeaf(lx, ly, lz));
+      g.set(lx, ly, lz, pal.thymeLeaf(lx, ly, lz), 'foliage');
     }
   }
 }
@@ -333,14 +333,14 @@ function stampCrustyBreadAndSpoon(g, pal, isLod1) {
             ? pal.breadCrustDark
             : pal.breadCrust
           : pal.breadCrumb;
-        g.set(vx, vy, vz, col(vx, vy, vz));
+        g.set(vx, vy, vz, col(vx, vy, vz), 'plaster');
       }
     }
   }
   // Dab of golden herb butter melting on the warm bread slice
-  g.box(13, 6, 37, 15, 6, 39, pal.butterGold);
+  g.box(13, 6, 37, 15, 6, 39, pal.butterGold, 'glaze');
   if (!isLod1) {
-    g.set(14, 7, 38, pal.thymeLeaf(14, 7, 38));
+    g.set(14, 7, 38, pal.thymeLeaf(14, 7, 38), 'foliage');
   }
 
   // Silver soup spoon resting cleanly on front-right walnut underplate rim
@@ -353,9 +353,9 @@ function stampCrustyBreadAndSpoon(g, pal, isLod1) {
       const vz = 39 + dz;
       const vy = d2 > 0.55 ? 4 : 3;
       const col = d2 > 0.55 ? pal.silverBright : pal.silver;
-      g.set(vx, vy, vz, col(vx, vy, vz));
+      g.set(vx, vy, vz, col(vx, vy, vz), 'metal');
       if (vy === 4) {
-        g.set(vx, 3, vz, pal.silverDark(vx, 3, vz));
+        g.set(vx, 3, vz, pal.silverDark(vx, 3, vz), 'metal');
       }
     }
   }
@@ -370,7 +370,8 @@ function stampCrustyBreadAndSpoon(g, pal, isLod1) {
       [41, 4, 30],
     ],
     pal.silverBright,
-    0.55
+    0.55,
+    'metal'
   );
   // Support contact under spoon handle on plate rim
   strand(
@@ -381,13 +382,22 @@ function stampCrustyBreadAndSpoon(g, pal, isLod1) {
       [39, 3, 33],
       [41, 3, 30],
     ],
-    pal.silverDark
+    pal.silverDark,
+    0,
+    'metal'
   );
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(48, 22, 48, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
+  let activeMat = 'timber';
+  const _origSet = g.set.bind(g);
+  const _origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, m === undefined || m === 1 ? activeMat : m);
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEllipsoid(cx, cy, cz, rx, ry, rz, c, m === undefined || m === 1 ? activeMat : m);
 
   const pal = {
     walnutDark: paint('timber', 0x3b2314),
@@ -405,15 +415,15 @@ export function build(id = entryId, ctx = {}) {
     pepperDot: paint('ashlar', 0x2a241f),
     porciniCap: paint('glaze', 0x6b4123),
     porciniSear: paint('glaze', 0x945f32),
-    porciniFlesh: paint('glaze', 0xe3d1b0),
+    porciniFlesh: paint('plaster', 0xe3d1b0),
     chantGold: paint('glaze', 0xe39b2b),
     chantDeep: paint('glaze', 0xb86d1a),
-    croutonCrust: paint('glaze', 0xb56c24),
+    croutonCrust: paint('plaster', 0xb56c24),
     croutonCrumb: paint('plaster', 0xe8cb8b),
     thymeStem: paint('silk', 0x3d5c2b),
     thymeLeaf: paint('silk', 0x3b8537),
-    breadCrust: paint('glaze', 0x8c5123),
-    breadCrustDark: paint('glaze', 0x5e3315),
+    breadCrust: paint('plaster', 0x8c5123),
+    breadCrustDark: paint('plaster', 0x5e3315),
     breadCrumb: paint('plaster', 0xebdcb8),
     butterGold: paint('glaze', 0xf5d65c),
     silver: paint('metal', 0xbcc4cc),
@@ -422,15 +432,19 @@ export function build(id = entryId, ctx = {}) {
   };
 
   // 1. Strictly flat grounded carved walnut underplate (gy = 0..3)
+  activeMat = 'timber';
   stampWalnutUnderplate(g, 23.5, 23.5, pal);
 
   // 2. Deep speckled-stoneware soup tureen bowl with twin side handles
+  activeMat = 'glaze';
   stampStonewareBowl(g, 23.5, 20.5, pal, isLod1);
 
   // 3. Velvety cream mushroom soup, swirl, mushrooms, croutons, and thyme
+  activeMat = 'plaster';
   stampCreamSoupAndGarnish(g, 23.5, 20.5, pal, isLod1);
 
   // 4. Crusty sourdough bread slice & silver soup spoon on underplate edge
+  activeMat = 'plaster';
   stampCrustyBreadAndSpoon(g, pal, isLod1);
 
   const handle = finish(id, g, ctx, {

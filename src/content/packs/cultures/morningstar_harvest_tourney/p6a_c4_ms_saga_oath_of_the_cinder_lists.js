@@ -99,19 +99,19 @@ export function buildOathOfTheCinderLists(id = entryId, ctx = {}) {
     for (let dx = -20; dx <= 20; dx += 1) {
       const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
       if (oct <= 19.5) {
-        g.box(CX + dx, 0, CZ + dz, CX + dx, 4, CZ + dz, stonePlinth);
+        g.box(CX + dx, 0, CZ + dz, CX + dx, 4, CZ + dz, stonePlinth, 'stone');
       }
       if (oct <= 14.5) {
-        g.box(CX + dx, 5, CZ + dz, CX + dx, 9, CZ + dz, sandstone);
+        g.box(CX + dx, 5, CZ + dz, CX + dx, 9, CZ + dz, sandstone, 'ashlar');
       }
     }
   }
   // Brass trim molding ring along upper dais edge
-  g.box(CX - 14, 9, CZ - 14, CX + 14, 10, CZ + 14, sandstoneLight);
+  g.box(CX - 14, 9, CZ - 14, CX + 14, 10, CZ + 14, sandstoneLight, 'ashlar');
 
   // 2. Central fluted sandstone & forged-iron tourney oath pillar (Y = 10..64)
-  g.box(CX - 7, 10, CZ - 7, CX + 7, 15, CZ + 7, sandstoneLight);
-  g.box(CX - 6, 15, CZ - 6, CX + 6, 58, CZ + 6, sandstone);
+  g.box(CX - 7, 10, CZ - 7, CX + 7, 15, CZ + 7, sandstoneLight, 'ashlar');
+  g.box(CX - 6, 15, CZ - 6, CX + 6, 58, CZ + 6, sandstone, 'ashlar');
   // Corner iron & brass reinforcing pilasters along pillar shaft
   for (const dx of [-6, 6]) {
     for (const dz of [-6, 6]) {
@@ -120,17 +120,17 @@ export function buildOathOfTheCinderLists(id = entryId, ctx = {}) {
   }
   // Decorative brass collar bands
   for (const by of [16, 36, 56]) {
-    g.box(CX - 7, by, CZ - 7, CX + 7, by + 1, CZ + 7, brassAged, 'forged_metal');
+    g.box(CX - 7, by, CZ - 7, CX + 7, by + 1, CZ + 7, brassAged, 'brass');
   }
   // Capital cornice & gilded Morningstar sun-crest finial (Y = 58..73)
-  g.box(CX - 8, 58, CZ - 8, CX + 8, 62, CZ + 8, sandstoneLight);
-  g.box(CX - 5, 62, CZ - 5, CX + 5, 64, CZ + 5, brassAged, 'forged_metal');
-  g.box(CX - 2, 64, CZ - 2, CX + 2, 68, CZ + 2, brassGold, 'forged_metal');
+  g.box(CX - 8, 58, CZ - 8, CX + 8, 62, CZ + 8, sandstoneLight, 'ashlar');
+  g.box(CX - 5, 62, CZ - 5, CX + 5, 64, CZ + 5, brassAged, 'brass');
+  g.box(CX - 2, 64, CZ - 2, CX + 2, 68, CZ + 2, brassGold, 'brass');
   // 8-point starburst morningstar finial
-  g.box(CX - 1, 68, CZ - 1, CX + 1, 73, CZ + 1, brassGold, 'forged_metal');
-  g.box(CX - 5, 69, CZ - 1, CX + 5, 71, CZ + 1, brassGold, 'forged_metal');
-  g.box(CX - 1, 69, CZ - 5, CX + 1, 71, CZ + 5, brassGold, 'forged_metal');
-  g.box(CX - 1, 69, CZ - 1, CX + 1, 71, CZ + 1, cinderGlow, 'emissive_lamp');
+  g.box(CX - 1, 68, CZ - 1, CX + 1, 73, CZ + 1, brassGold, 'brass');
+  g.box(CX - 5, 69, CZ - 1, CX + 5, 71, CZ + 1, brassGold, 'brass');
+  g.box(CX - 1, 69, CZ - 5, CX + 1, 71, CZ + 5, brassGold, 'brass');
+  g.box(CX - 1, 69, CZ - 1, CX + 1, 71, CZ + 1, cinderGlow, 'emissive_rune');
 
   // 3. Large quartered heater-shaped heraldic oath shield mounted on +Z pillar face (Y = 30..53)
   const shZ = CZ + 7;
@@ -141,42 +141,51 @@ export function buildOathOfTheCinderLists(id = entryId, ctx = {}) {
       const isBorder = Math.abs(dx) >= halfW - 1 || y <= 31 || y >= 51;
       const isCrimson = (dx < 0 && y >= 42) || (dx >= 0 && y < 42);
       const col = isBorder ? brassGold : (isCrimson ? crimsonCloth : creamShield);
-      g.box(CX + dx, y, shZ, CX + dx, y, shZ + 1, col, isBorder ? 'forged_metal' : undefined);
+      const mat = isBorder ? 'brass' : (isCrimson ? 'fabric' : 'plaster');
+      g.box(CX + dx, y, shZ, CX + dx, y, shZ + 1, col, mat);
     }
   }
   // Raised gilded sun-boss in center of heraldic shield
-  g.box(CX - 2, 40, shZ + 2, CX + 2, 44, shZ + 2, brassGold, 'forged_metal');
-  g.box(CX - 1, 41, shZ + 3, CX + 1, 43, shZ + 3, brassAged, 'forged_metal');
+  g.box(CX - 2, 40, shZ + 2, CX + 2, 44, shZ + 2, brassGold, 'brass');
+  g.box(CX - 1, 41, shZ + 3, CX + 1, 43, shZ + 3, brassAged, 'brass');
 
   // 4. Twin crossed steel-tipped tourney lances flanking pillar with crimson pennants
-  drawLineVoxel(g, CX - 13, 10, CZ + 2, CX + 15, 64, CZ + 2, 0, lanceWood);
-  drawLineVoxel(g, CX + 13, 10, CZ + 2, CX - 15, 64, CZ + 2, 0, lanceWood);
+  drawLineVoxel(g, CX - 13, 10, CZ + 2, CX + 15, 64, CZ + 2, 0, lanceWood, 'timber');
+  drawLineVoxel(g, CX + 13, 10, CZ + 2, CX - 15, 64, CZ + 2, 0, lanceWood, 'timber');
+  // Reinforce shaft thickness around pennant mount points for 6-connected visual solidity
+  for (let y = 10; y <= 64; y += 1) {
+    const t = (y - 10) / 54;
+    const xR = Math.round((CX - 13) + 28 * t);
+    const xL = Math.round((CX + 13) - 28 * t);
+    g.box(xR, y, CZ + 2, xR + 1, y, CZ + 2, lanceWood, 'timber');
+    g.box(xL - 1, y, CZ + 2, xL, y, CZ + 2, lanceWood, 'timber');
+  }
   // Steel lance tips & conical vamplates
   g.box(CX + 14, 62, CZ + 1, CX + 16, 68, CZ + 3, steelBright, 'forged_metal');
   g.box(CX - 16, 62, CZ + 1, CX - 14, 68, CZ + 3, steelBright, 'forged_metal');
-  // Crimson tourney swallowtail pennants below lance tips
-  g.box(CX + 14, 52, CZ + 2, CX + 20, 59, CZ + 2, crimsonCloth);
-  g.box(CX - 20, 52, CZ + 2, CX - 14, 59, CZ + 2, crimsonCloth);
-  g.box(CX + 15, 55, CZ + 2, CX + 19, 56, CZ + 2, brassGold, 'forged_metal');
-  g.box(CX - 19, 55, CZ + 2, CX - 15, 56, CZ + 2, brassGold, 'forged_metal');
+  // Crimson tourney swallowtail pennants mounted flush to lance shafts (x = ±11..±19 at y = 52..59)
+  g.box(CX + 11, 52, CZ + 2, CX + 19, 59, CZ + 2, crimsonCloth, 'fabric');
+  g.box(CX - 19, 52, CZ + 2, CX - 11, 59, CZ + 2, crimsonCloth, 'fabric');
+  g.box(CX + 13, 55, CZ + 2, CX + 18, 56, CZ + 2, brassGold, 'brass');
+  g.box(CX - 18, 55, CZ + 2, CX - 13, 56, CZ + 2, brassGold, 'brass');
 
   // 5. Front carved oak oath-chronicle lectern & twin cinder-ember brass braziers
   const lecZ = CZ + 13;
-  g.box(CX - 4, 10, lecZ - 2, CX + 4, 21, lecZ + 2, oakLectern);
-  g.box(CX - 7, 21, lecZ - 3, CX + 7, 23, lecZ + 3, oakLectern);
+  g.box(CX - 4, 10, lecZ - 2, CX + 4, 21, lecZ + 2, oakLectern, 'timber');
+  g.box(CX - 7, 21, lecZ - 3, CX + 7, 23, lecZ + 3, oakLectern, 'timber');
   // Open vellum Cinder Lists oath tome resting on lectern
-  g.box(CX - 6, 23, lecZ - 2, CX + 6, 24, lecZ + 2, crimsonCloth);
-  g.box(CX - 5, 24, lecZ - 1, CX - 1, 25, lecZ + 2, creamShield);
-  g.box(CX + 1, 24, lecZ - 1, CX + 5, 25, lecZ + 2, creamShield);
-  g.box(CX, 24, lecZ - 1, CX, 25, lecZ + 2, brassGold, 'forged_metal');
+  g.box(CX - 6, 23, lecZ - 2, CX + 6, 24, lecZ + 2, crimsonCloth, 'fabric');
+  g.box(CX - 5, 24, lecZ - 1, CX - 1, 25, lecZ + 2, creamShield, 'plaster');
+  g.box(CX + 1, 24, lecZ - 1, CX + 5, 25, lecZ + 2, creamShield, 'plaster');
+  g.box(CX, 24, lecZ - 1, CX, 25, lecZ + 2, brassGold, 'brass');
 
   // Twin low brass cinder braziers flanking the front plinth corners
   for (const bx of [CX - 14, CX + 14]) {
     const bz = CZ + 12;
-    g.box(bx - 3, 5, bz - 3, bx + 3, 14, bz + 3, stonePlinth);
-    g.box(bx - 4, 14, bz - 4, bx + 4, 17, bz + 4, brassAged, 'forged_metal');
+    g.box(bx - 3, 5, bz - 3, bx + 3, 14, bz + 3, stonePlinth, 'stone');
+    g.box(bx - 4, 14, bz - 4, bx + 4, 17, bz + 4, brassAged, 'brass');
     g.box(bx - 3, 17, bz - 3, bx + 3, 19, bz + 3, ironDark, 'forged_metal');
-    g.box(bx - 2, 18, bz - 2, bx + 2, 21, bz + 2, cinderGlow, 'emissive_lamp');
+    g.box(bx - 2, 18, bz - 2, bx + 2, 21, bz + 2, cinderGlow, 'emissive_rune');
   }
 
   ctx.inspectGrid?.(g, 'root');

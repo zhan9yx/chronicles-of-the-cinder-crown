@@ -71,6 +71,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
     steelDark: coarsePaint('metal', 0x2c333d, 4),
@@ -97,49 +99,49 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. ASHWOOD LONG HAFT, DUAL LEATHER GRIPS & RIVETED IRON COLLAR (y=0..115)
   // =========================================================================
   // Grounded forged-iron butt ferrule resting cleanly at y = 0..2 (minY === 0)
-  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 2, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 2, 3, CZ - 2, CX + 2, 4, CZ + 2, P.copperMid, 'metallic_forged');
+  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 2, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 2, 3, CZ - 2, CX + 2, 4, CZ + 2, P.copperMid, 'brass');
 
   // Tough octagonal ashwood haft (y = 5..102)
-  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 102, CZ + 2, P.ashMid);
-  clampBox(g, CX, 35, CZ - 2, CX, 50, CZ - 2, P.ashLight);
-  clampBox(g, CX, 35, CZ + 2, CX, 50, CZ + 2, P.ashDark);
+  clampBox(g, CX - 2, 5, CZ - 2, CX + 2, 102, CZ + 2, P.ashMid, 'timber');
+  clampBox(g, CX, 35, CZ - 2, CX, 50, CZ - 2, P.ashLight, 'timber');
+  clampBox(g, CX, 35, CZ + 2, CX, 50, CZ + 2, P.ashDark, 'timber');
 
   // Lower & upper anti-slip ribbed leather grip wraps with copper depth rings
   for (const [y0, y1] of [
     [10, 32],
     [52, 72],
   ]) {
-    clampBox(g, CX - 2, y0 - 1, CZ - 2, CX + 2, y0 - 1, CZ + 2, P.copperBright, 'metallic_forged');
-    clampBox(g, CX - 2, y1 + 1, CZ - 2, CX + 2, y1 + 1, CZ + 2, P.copperBright, 'metallic_forged');
+    clampBox(g, CX - 2, y0 - 1, CZ - 2, CX + 2, y0 - 1, CZ + 2, P.copperBright, 'brass');
+    clampBox(g, CX - 2, y1 + 1, CZ - 2, CX + 2, y1 + 1, CZ + 2, P.copperBright, 'brass');
     for (let y = y0; y <= y1; y += 2) {
       const band = Math.floor((y - y0) / 2) % 3;
       const col = band === 0 ? P.leatherSlate : band === 1 ? P.leatherDark : P.leatherTan;
-      clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(y1, y + 1), CZ + 2, col);
+      clampBox(g, CX - 2, y, CZ - 2, CX + 2, Math.min(y1, y + 1), CZ + 2, col, 'fur');
     }
   }
 
   // Heavy riveted forged-iron eye reinforcement collar & langet straps (y = 85..101)
-  clampBox(g, CX - 3, 94, CZ - 3, CX + 3, 101, CZ + 3, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 1, 85, CZ - 3, CX + 1, 94, CZ - 3, P.steelMid, 'metallic_forged');
-  clampBox(g, CX - 1, 85, CZ + 3, CX + 1, 94, CZ + 3, P.steelMid, 'metallic_forged');
+  clampBox(g, CX - 3, 94, CZ - 3, CX + 3, 101, CZ + 3, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 1, 85, CZ - 3, CX + 1, 94, CZ - 3, P.steelMid, 'forged_metal');
+  clampBox(g, CX - 1, 85, CZ + 3, CX + 1, 94, CZ + 3, P.steelMid, 'forged_metal');
   for (const ry of [87, 92, 97]) {
-    clampBox(g, CX, ry, CZ - 3, CX, ry, CZ - 3, P.brassMid, 'metallic_forged');
-    clampBox(g, CX, ry, CZ + 3, CX, ry, CZ + 3, P.brassMid, 'metallic_forged');
+    clampBox(g, CX, ry, CZ - 3, CX, ry, CZ - 3, P.brassMid, 'brass');
+    clampBox(g, CX, ry, CZ + 3, CX, ry, CZ + 3, P.brassMid, 'brass');
   }
 
   // =========================================================================
   // 2. CENTRAL RIVETED SOCKET BOSS & ICE-BLUE PROSPECTING RUNES (y=101..115)
   // =========================================================================
-  clampBox(g, CX - 6, 102, CZ - 4, CX + 6, 113, CZ + 4, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 5, 101, CZ - 3, CX + 5, 114, CZ + 3, P.steelMid, 'metallic_forged');
+  clampBox(g, CX - 6, 102, CZ - 4, CX + 6, 113, CZ + 4, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 5, 101, CZ - 3, CX + 5, 114, CZ + 3, P.steelMid, 'forged_metal');
   // Top forged-steel eye wedge cap (y = 114..115)
-  clampBox(g, CX - 3, 114, CZ - 2, CX + 3, 115, CZ + 2, P.steelLight, 'metallic_forged');
+  clampBox(g, CX - 3, 114, CZ - 2, CX + 3, 115, CZ + 2, P.steelLight, 'forged_metal');
   // Four corner rivets on socket cheeks
   for (const rx of [CX - 5, CX + 5]) {
     for (const ry of [103, 112]) {
-      clampBox(g, rx, ry, CZ - 4, rx, ry, CZ - 4, P.brassMid, 'metallic_forged');
-      clampBox(g, rx, ry, CZ + 4, rx, ry, CZ + 4, P.brassMid, 'metallic_forged');
+      clampBox(g, rx, ry, CZ - 4, rx, ry, CZ - 4, P.brassMid, 'brass');
+      clampBox(g, rx, ry, CZ + 4, rx, ry, CZ + 4, P.brassMid, 'brass');
     }
   }
   // Glowing ice-blue/white dwarven prospecting runes inlaid on BOTH socket cheeks (2v thick)
@@ -169,10 +171,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     } else if (i >= 10) {
       col = P.steelMid;
     }
-    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'metallic_forged');
+    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'forged_metal');
     // Raised bevel spine along top edge of pick arm
     if (i <= 28) {
-      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry, CZ + 1, isMithril ? P.mithrilEdge : P.steelLight, 'metallic_forged');
+      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry, CZ + 1, isMithril ? P.mithrilEdge : P.steelLight, 'forged_metal');
     }
     // Glowing mithril forge-weld rune seam (2 voxels wide for LOD0 & LOD1 visibility)
     if (isWeldSeam) {
@@ -200,7 +202,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     } else if (i >= 10) {
       col = P.steelMid;
     }
-    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'metallic_forged');
+    clampBox(g, x, cy - ry, CZ - rz, x, cy + ry, CZ + rz, col, 'forged_metal');
     // Glowing mithril forge-weld rune seam across broad chisel shoulder
     if (isWeldSeam) {
       clampBox(g, x, cy - 1, CZ - rz, x, cy + 1, CZ + rz, P.runeIce, 'emissive_rune');

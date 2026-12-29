@@ -154,7 +154,7 @@ function paintFungusCap(g, cx, cy, cz, rx, rz, thick, tiltZ = 0.08) {
           if (isGill) {
             g.set(px, y, pz, ell > 0.76 ? PAL.glowCyan : PAL.glowViolet, 'emissive_rune');
           } else {
-            g.set(px, y, pz, PAL.capDeep, 1);
+            g.set(px, y, pz, PAL.capDeep, 'scale');
           }
         } else if (y === topY) {
           // Top calcified violet-teal cap surface with glowing margin spots
@@ -162,14 +162,14 @@ function paintFungusCap(g, cx, cy, cz, rx, rz, thick, tiltZ = 0.08) {
           if (isSpot) {
             g.set(px, y, pz, PAL.glowCore, 'emissive_rune');
           } else if (ell > 0.84) {
-            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.capRim : PAL.capTeal, 1);
+            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.capRim : PAL.capTeal, 'scale');
           } else if (ell > 0.45) {
-            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.capPlum : PAL.capViolet, 1);
+            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.capPlum : PAL.capViolet, 'scale');
           } else {
-            g.set(px, y, pz, ((dx + dz) & 2) === 0 ? PAL.capDeep : PAL.capViolet, 1);
+            g.set(px, y, pz, ((dx + dz) & 2) === 0 ? PAL.capDeep : PAL.capViolet, 'scale');
           }
         } else {
-          g.set(px, y, pz, PAL.capDeep, 1);
+          g.set(px, y, pz, PAL.capDeep, 'scale');
         }
       }
     }
@@ -180,6 +180,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
 
   // =========================================================================
   // 1. HEAVY INK-BLACK CHITIN FEMUR & ARTICULATED ELBOW JOINT (Grounded y = 0)
@@ -207,11 +209,11 @@ export function build(idOrCtx = {}, maybeCtx) {
           g.set(px, y, z, (z % 4 === 0) ? PAL.glowViolet : PAL.glowCyan, 'emissive_rune');
         } else if (y === archTop) {
           const col = segRidge ? PAL.chitinSheen : (((dx + z) & 2) === 0 ? PAL.chitinMid : PAL.chitinDeep);
-          g.set(px, y, z, col, 1);
+          g.set(px, y, z, col, 'scale');
         } else if (isShell) {
-          g.set(px, y, z, ((y + z) & 1) === 0 ? PAL.chitinDeep : PAL.chitinBlack, 1);
+          g.set(px, y, z, ((y + z) & 1) === 0 ? PAL.chitinDeep : PAL.chitinBlack, 'scale');
         } else {
-          g.set(px, y, z, PAL.chitinBlack, 1);
+          g.set(px, y, z, PAL.chitinBlack, 'scale');
         }
       }
     }
@@ -280,17 +282,17 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = v >= 0.88
             ? PAL.bladeBright
             : (v >= 0.76 ? PAL.bladeEdge : ((iy + iz) & 1) === 0 ? PAL.bladeMid : PAL.bladeDark);
-          g.set(px, iy, iz, col, 'metallic_forged');
+          g.set(px, iy, iz, col, 'forged_metal');
         } else if (v >= 0.44 && v <= 0.58 && Math.abs(dx) === localHalfX && u < 0.88) {
           // Recessed luminous violet-cyan fungal mycelium fuller groove
           const isPulse = ((s + d) % 4 === 0);
-          g.set(px, iy, iz, isPulse ? PAL.glowCore : (s % 2 === 0 ? PAL.glowCyan : PAL.glowViolet), isPulse ? 'emissive_rune' : 'translucent_crystal');
+          g.set(px, iy, iz, isPulse ? PAL.glowCore : (s % 2 === 0 ? PAL.glowCyan : PAL.glowViolet), isPulse ? 'emissive_rune' : 'glass');
         } else {
           // Dorsal ink-black chitin spine armor
           const col = d <= 1
             ? PAL.chitinSheen
             : (Math.abs(dx) === localHalfX ? PAL.chitinMid : PAL.chitinDeep);
-          g.set(px, iy, iz, col, 1);
+          g.set(px, iy, iz, col, 'scale');
         }
       }
     }
@@ -310,7 +312,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.1,
       rad,
       (x, py) => (py < 3 ? PAL.bladeEdge : PAL.chitinDeep),
-      y < 3 ? 'metallic_forged' : 1
+      y < 3 ? 'forged_metal' : 'scale'
     );
   }
 
@@ -349,7 +351,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (dy > 0) return PAL.glowCyan;
         return ((x + z) & 1) === 0 ? PAL.glowViolet : PAL.sporeDeep;
       },
-      'translucent_crystal'
+      'glass'
     );
   }
 
@@ -372,9 +374,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (isBronzeEdge || isCenterBand) {
             const isRivet = isCenterBand && (y === 9 || Math.abs(dx) === 6);
             const col = isRivet ? PAL.brassBright : (isBronzeEdge ? PAL.bronzeDark : PAL.bronzeMid);
-            g.set(px, y, z, col, 'metallic_forged');
+            g.set(px, y, z, col, 'forged_metal');
           } else {
-            g.set(px, y, z, PAL.leatherDark, 1);
+            g.set(px, y, z, PAL.leatherDark, 'fur');
           }
         }
       }
@@ -385,7 +387,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ringX = CX - 11;
   const ringY = 8;
   const ringZ = 21;
-  g.box(CX - 10, 7, 20, ringX, 9, 22, PAL.bronzeMid, 'metallic_forged');
+  g.box(CX - 10, 7, 20, ringX, 9, 22, PAL.bronzeMid, 'forged_metal');
   for (let dy = -3; dy <= 3; dy += 1) {
     for (let dz = -3; dz <= 3; dz += 1) {
       const r = Math.hypot(dy, dz);
@@ -394,7 +396,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (py < 0 || !g.inBounds(ringX, py, pz)) continue;
       if (r >= 1.8 && r <= 3.3) {
         const col = r > 2.7 ? PAL.brassBright : ((dy + dz) & 1) === 0 ? PAL.bronzeMid : PAL.bronzeDark;
-        g.set(ringX, py, pz, col, 'metallic_forged');
+        g.set(ringX, py, pz, col, 'forged_metal');
       } else if (r < 1.8) {
         g.clear(ringX, py, pz);
       }
@@ -429,7 +431,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

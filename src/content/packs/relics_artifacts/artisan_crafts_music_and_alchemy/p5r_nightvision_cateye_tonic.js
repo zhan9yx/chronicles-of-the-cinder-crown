@@ -55,25 +55,18 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
   const cx = 25;
   const cy = 25; // 扁圆猫眼瓶身圆心
   const cz = 17;
 
-  // 立即求值的 20 色材质色板（双面凸棱水晶 / 金绿实体药液 / 猫眼琥珀金竖瞳 / 锻铜新月爪托与刻度环 / 黑蜡瓶塞）
+  // 立即求值的材质色板（双面凸棱水晶 / 锻铜新月爪托与刻度环 / 黑蜡瓶塞；干壳无静态药液）
   const CRYSTAL_BRIGHT = paint('ashlar', 0xf0fff7)(0, 0, 0);
   const CRYSTAL_CLEAR = paint('ashlar', 0xc9f2de)(0, 0, 0);
   const CRYSTAL_JADE = paint('ashlar', 0x94d9b9)(0, 0, 0);
 
-  const TONIC_DEEP = paint('ashlar', 0x0e472b)(0, 0, 0);
-  const TONIC_EMERALD = paint('ashlar', 0x1d7a42)(0, 0, 0);
-  const TONIC_BRIGHT = paint('ashlar', 0x4ca832)(0, 0, 0);
-  const TONIC_CHARTREUSE = paint('ashlar', 0x99cc29)(0, 0, 0);
-  const PUPIL_RIM = paint('ashlar', 0x162413)(0, 0, 0);
-
-  const PUPIL_CORE = 0xfff8bf;
   const PUPIL_AMBER = 0xffbd1f;
-  const GLOW_GOLD = 0xe8d935;
-  const GLOW_LIME = 0x7ef542;
 
   const BRONZE_BRIGHT = paint('metal', 0xf0cc7a)(0, 0, 0);
   const BRONZE_GOLD = paint('metal', 0xc99840)(0, 0, 0);
@@ -85,16 +78,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   const WAX_BLACK = paint('ashlar', 0x242329)(0, 0, 0);
   const WAX_DEEP = paint('ashlar', 0x121115)(0, 0, 0);
 
-  const MAT_MATTE = 'matte_voxel';
-  const MAT_CRYSTAL = 'translucent_crystal';
-  const MAT_BRONZE = 'metallic_forged';
+  const MAT_CRYSTAL = 'glass';
+  const MAT_BRONZE = 'brass';
+  const MAT_WAX = 'glaze';
   const MAT_RUNE = 'emissive_rune';
 
   const inBounds = (x, y, z) => (
     x >= 0 && x < DIM_X && y >= 0 && y < DIM_Y && z >= 0 && z < DIM_Z
   );
 
-  const setVox = (x, y, z, col, mat = MAT_MATTE) => {
+  const setVox = (x, y, z, col, mat = MAT_CRYSTAL) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -167,56 +160,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isWall = innerPlanar >= 1.0 || az >= Math.max(1.2, halfZ - wallZ);
 
         if (isWall) {
-          // 双面凸棱半透明水晶瓶壁（translucent_crystal）
+          // 双面凸棱半透明水晶瓶壁（glass，干壳空腔无静态药液填充）
           const onCentralRidge = Math.abs(dx) <= 1 && az >= halfZ - 1.2;
           let col = CRYSTAL_CLEAR;
           if (onCentralRidge || rPlanar > 0.9) col = CRYSTAL_BRIGHT;
           else if (dz < -halfZ * 0.4) col = CRYSTAL_JADE;
           setVox(x, y, z, col, MAT_CRYSTAL);
-        } else {
-          // 瓶内实心微体素分层雕刻金绿夜视药液 + 竖瞳状琥珀金光核（液面至 y = 35）
-          const meniscus = 35.2 + Math.cos(dx * 0.25) * 0.8;
-          if (y > meniscus) continue;
-
-          // 猫眼竖瞳形状：沿 Y 轴拉长（-8..+8），X 轴极窄且上下收尖成锋利猫瞳裂隙
-          const pyNorm = (dy + 0.5) / 8.5; // 中心略偏于圆心 (cx, cy - 0.5)
-          const slitHalfW = Math.max(0.0, (1 - pyNorm * pyNorm) * 2.45);
-          const inSlitCore = Math.abs(pyNorm) <= 0.96 && Math.abs(dx) <= slitHalfW * 0.55;
-          const inSlitAmber = Math.abs(pyNorm) <= 1.0 && Math.abs(dx) <= slitHalfW;
-          const inSlitRim = Math.abs(pyNorm) <= 1.06 && Math.abs(dx) <= slitHalfW + 1.15;
-
-          // 放射状猫眼虹膜光丝
-          const irisAng = Math.atan2(dy + 0.5, dx);
-          const irisRay = Math.sin(irisAng * 14 + rPlanar * 5) * 0.5 + 0.5;
-
-          let col = TONIC_EMERALD;
-          let mat = MAT_MATTE;
-
-          if (inSlitCore) {
-            col = PUPIL_CORE;
-            mat = MAT_RUNE;
-          } else if (inSlitAmber) {
-            col = Math.abs(pyNorm) < 0.6 ? PUPIL_AMBER : GLOW_GOLD;
-            mat = MAT_RUNE;
-          } else if (inSlitRim) {
-            // 竖瞳外缘深墨绿锐边，让猫眼竖瞳对比度极强
-            col = PUPIL_RIM;
-          } else if (y >= meniscus - 1.1) {
-            col = Math.abs(dx) < 5 ? GLOW_GOLD : GLOW_LIME;
-            mat = MAT_RUNE;
-          } else if (rPlanar < 0.52 && irisRay > 0.72) {
-            // 瞳周金绿发光虹膜光丝（emissive_rune）
-            col = rPlanar < 0.32 ? GLOW_GOLD : GLOW_LIME;
-            mat = MAT_RUNE;
-          } else if (rPlanar < 0.45) {
-            col = TONIC_CHARTREUSE;
-          } else if (rPlanar < 0.68) {
-            col = irisRay > 0.5 ? TONIC_BRIGHT : TONIC_EMERALD;
-          } else {
-            col = TONIC_DEEP;
-          }
-
-          setVox(x, y, z, col, mat);
         }
       }
     }
@@ -311,9 +260,9 @@ export function build(idOrCtx = {}, maybeCtx) {
       const wx = Math.round(cx + ca * rW);
       const wz = Math.round(cz + sa * rW);
       const col = k === drip ? WAX_HIGH : (sa > 0 ? WAX_BLACK : WAX_DEEP);
-      if (prevW) bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, MAT_MATTE);
+      if (prevW) bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, MAT_WAX);
       prevW = [wx, py, wz];
-      setVox(wx, py, wz, col, MAT_MATTE);
+      setVox(wx, py, wz, col, MAT_WAX);
     }
   }
 
@@ -325,7 +274,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -rr; dz <= rr; dz++) {
         if (Math.hypot(dx, dz) > rPlug) continue;
         const col = y >= 52 ? WAX_HIGH : (dz > 1 ? WAX_BLACK : WAX_DEEP);
-        setVox(cx + dx, y, cz + dz, col, MAT_MATTE);
+        setVox(cx + dx, y, cz + dz, col, MAT_WAX);
       }
     }
   }

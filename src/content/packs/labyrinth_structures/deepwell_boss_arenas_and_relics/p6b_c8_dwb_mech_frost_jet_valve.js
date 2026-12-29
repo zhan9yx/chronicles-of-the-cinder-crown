@@ -123,7 +123,7 @@ function inBounds(g, x, y, z) {
   return x >= 0 && x < g.dimX && y >= 0 && y < g.dimY && z >= 0 && z < g.dimZ;
 }
 
-function setV(g, x, y, z, colorOrFn, mat = 1) {
+function setV(g, x, y, z, colorOrFn, mat = 'ashlar') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -144,7 +144,7 @@ function octDist(dx, dz) {
   return Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.7071);
 }
 
-function sculptTube(g, pts, colorFn, mat = 'metallic_forged') {
+function sculptTube(g, pts, colorFn, mat = 'forged_metal') {
   for (let s = 0; s < pts.length - 1; s += 1) {
     const a = pts[s];
     const b = pts[s + 1];
@@ -184,7 +184,7 @@ function sculptFlangeRing(g, cx, cy, cz, radius, halfH, boltCount, bodyFn, boltF
       for (let dx = -span; dx <= span; dx += 1) {
         const d = Math.hypot(dx, dz);
         if (d > radius) continue;
-        setV(g, cx + dx, cy + dy, cz + dz, bodyFn, 'metallic_forged');
+        setV(g, cx + dx, cy + dy, cz + dz, bodyFn, 'forged_metal');
       }
     }
   }
@@ -193,8 +193,8 @@ function sculptFlangeRing(g, cx, cy, cz, radius, halfH, boltCount, bodyFn, boltF
       const ang = (k / boltCount) * Math.PI * 2;
       const bx = cx + Math.cos(ang) * (radius - 1.3);
       const bz = cz + Math.sin(ang) * (radius - 1.3);
-      setV(g, bx, cy + halfH + 1, bz, boltFn, 'metallic_forged');
-      setV(g, bx, cy - halfH - 1, bz, boltFn, 'metallic_forged');
+      setV(g, bx, cy + halfH + 1, bz, boltFn, 'forged_metal');
+      setV(g, bx, cy - halfH - 1, bz, boltFn, 'forged_metal');
     }
   }
 }
@@ -210,7 +210,7 @@ function sculptSpokedHandwheel(g, cx, cy, cz, radius, rimFn, spokeFn, hubFn) {
         const d = Math.hypot(dx, dy);
         const dr = d - radius;
         if (dr * dr + dz * dz <= 3.6) {
-          setV(g, cx + dx, cy + dy, cz + dz, rimFn, 'metallic_forged');
+          setV(g, cx + dx, cy + dy, cz + dz, rimFn, 'forged_metal');
         }
       }
     }
@@ -225,7 +225,7 @@ function sculptSpokedHandwheel(g, cx, cy, cz, radius, rimFn, spokeFn, hubFn) {
         [cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner, cz, 1.3, 1.3, 1.3],
       ],
       spokeFn,
-      'metallic_forged'
+      'forged_metal'
     );
   }
   // Central brass hub boss
@@ -236,7 +236,7 @@ function sculptSpokedHandwheel(g, cx, cy, cz, radius, rimFn, spokeFn, hubFn) {
       [cx, cy, cz + 2.5, 2.6, 2.6, 2.0],
     ],
     hubFn,
-    'metallic_forged'
+    'forged_metal'
   );
 }
 
@@ -282,12 +282,12 @@ export function build(id = entryId, ctx = {}) {
         const isBronzeRing = (y === 7 || y === 14 || y === 16) && isRim;
         const isRimePatch = y >= 11 && isRim && ((dx * 3 + dz * 5 + y) % 7 === 0);
         if (isBronzeRing) {
-          setV(g, CX + dx, y, CZ + dz, pal.agedBronze, 'metallic_forged');
+          setV(g, CX + dx, y, CZ + dz, pal.agedBronze, 'forged_metal');
         } else if (isRimePatch) {
-          setV(g, CX + dx, y, CZ + dz, pal.rimeFrost, 1);
+          setV(g, CX + dx, y, CZ + dz, pal.rimeFrost, 'ice');
         } else {
           const fn = y <= 2 ? pal.slateDeep : (isRim ? pal.slateLight : pal.slateMid);
-          setV(g, CX + dx, y, CZ + dz, fn, 1);
+          setV(g, CX + dx, y, CZ + dz, fn, 'ashlar');
         }
       }
     }
@@ -304,7 +304,7 @@ export function build(id = entryId, ctx = {}) {
         [lx - Math.cos(ang) * 3.0, 7, lz - Math.sin(ang) * 3.0, 2.2, 2.0, 2.2],
       ],
       pal.agedBronze,
-      'metallic_forged'
+      'forged_metal'
     );
   }
   // Crystalline blue-white frost shards creeping around plinth corners
@@ -320,7 +320,7 @@ export function build(id = entryId, ctx = {}) {
         [fx + Math.cos(ang) * 4.0, 22 + (k % 3) * 4, fz + Math.sin(ang) * 4.0, 1.3, 1.8, 1.3],
       ],
       k % 2 === 0 ? pal.frostBright : pal.frostIce,
-      k % 2 === 0 ? 'emissive_rune' : 'translucent_crystal'
+      k % 2 === 0 ? 'emissive_rune' : 'glass'
     );
   }
 
@@ -334,7 +334,7 @@ export function build(id = entryId, ctx = {}) {
       [CX, 76, CZ, 7.2, 5.0, 7.2],
     ],
     pal.wroughtIron,
-    'metallic_forged'
+    'forged_metal'
   );
   // Three heavy bolted bronze flange collars along the riser
   sculptFlangeRing(g, CX - 5, 19, CZ - 3, 11.2, 2, 8, pal.agedBronze, pal.steelBolt, isLod1);
@@ -350,7 +350,7 @@ export function build(id = entryId, ctx = {}) {
       [CX - 3, 44, CZ - 5, 2.4, 2.4, 2.4],
     ],
     pal.ironDark,
-    'metallic_forged'
+    'forged_metal'
   );
 
   // 3. Front valve bonnet extending +Z & 6-spoked red-copper cross handwheel (y = 48, z = CZ+6..CZ+22)
@@ -362,7 +362,7 @@ export function build(id = entryId, ctx = {}) {
       [CX + 2, 48, CZ + 21, 2.8, 2.8, 2.8],
     ],
     pal.agedBronze,
-    'metallic_forged'
+    'forged_metal'
   );
   // Hexagonal packing gland nut on valve stem
   sculptTube(
@@ -372,7 +372,7 @@ export function build(id = entryId, ctx = {}) {
       [CX + 2, 48, CZ + 15, 5.2, 5.2, 2.2],
     ],
     pal.brassGold,
-    'metallic_forged'
+    'forged_metal'
   );
   sculptSpokedHandwheel(g, CX + 2, 48, CZ + 21, 14, pal.redCopper, pal.copperBright, pal.brassBright);
 
@@ -385,7 +385,7 @@ export function build(id = entryId, ctx = {}) {
       [CX + 18, 71, CZ, 2.0, 2.0, 2.0],
     ],
     pal.brassGold,
-    'metallic_forged'
+    'forged_metal'
   );
   // Round brass gauge housing + white ceramic face + crimson needle
   const gx = CX + 18;
@@ -397,18 +397,18 @@ export function build(id = entryId, ctx = {}) {
       if (d > 6.2) continue;
       for (let dz = -2; dz <= 2; dz += 1) {
         if (dz === 2 && d <= 4.4) {
-          setV(g, gx + dx, gy + dy, gz + dz, pal.dialCeramic, 1);
+          setV(g, gx + dx, gy + dy, gz + dz, pal.dialCeramic, 'glaze');
         } else {
-          setV(g, gx + dx, gy + dy, gz + dz, d > 5.0 ? pal.brassBright : pal.agedBronze, 'metallic_forged');
+          setV(g, gx + dx, gy + dy, gz + dz, d > 5.0 ? pal.brassBright : pal.agedBronze, 'forged_metal');
         }
       }
     }
   }
   // Gauge needle & center brass pin
   for (let i = 0; i <= 3; i += 1) {
-    setV(g, gx + i, gy + i, gz + 3, pal.needleRed, 'metallic_forged');
+    setV(g, gx + i, gy + i, gz + 3, pal.needleRed, 'forged_metal');
   }
-  setV(g, gx, gy, gz + 3, pal.brassBright, 'metallic_forged');
+  setV(g, gx, gy, gz + 3, pal.brassBright, 'forged_metal');
 
   // 5. Ribbed top Venturi cryo-nozzle & hollow nozzle bore (y = 75..92)
   for (let y = 75; y <= 92; y += 1) {
@@ -429,7 +429,7 @@ export function build(id = entryId, ctx = {}) {
         }
         const isRim = y >= 90 && d > rOut - 1.8;
         const fn = isRim ? pal.rimeFrost : (y % 4 === 0 ? pal.brassGold : pal.agedBronze);
-        setV(g, CX + dx, y, CZ + dz, fn, isRim ? 1 : 'metallic_forged');
+        setV(g, CX + dx, y, CZ + dz, fn, isRim ? 'ice' : 'forged_metal');
       }
     }
   }
@@ -440,8 +440,8 @@ export function build(id = entryId, ctx = {}) {
       for (let y = 77; y <= 89; y += 1) {
         const fx = CX + Math.cos(ang) * 9.5;
         const fz = CZ + Math.sin(ang) * 9.5;
-        setV(g, fx, y, fz, pal.ironDark, 'metallic_forged');
-        setV(g, CX + Math.cos(ang) * 8.4, y, CZ + Math.sin(ang) * 8.4, pal.wroughtIron, 'metallic_forged');
+        setV(g, fx, y, fz, pal.ironDark, 'forged_metal');
+        setV(g, CX + Math.cos(ang) * 8.4, y, CZ + Math.sin(ang) * 8.4, pal.wroughtIron, 'forged_metal');
       }
     }
   }
@@ -462,7 +462,7 @@ export function build(id = entryId, ctx = {}) {
         [CX + dx, hTop, CZ + dz, rTip, rTip * 1.4, rTip],
       ],
       isGlow ? pal.frostBright : pal.frostIce,
-      isGlow ? 'emissive_rune' : 'translucent_crystal'
+      isGlow ? 'emissive_rune' : 'glass'
     );
   }
 

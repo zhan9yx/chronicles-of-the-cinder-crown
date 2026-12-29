@@ -3,7 +3,7 @@
  * Phase 4 Part B 便携武器精雕：翠甲穿山王终局装备-翠鳞突刺枪（c8_end_gear_jadeplate_pangolord）
  * 1.75m 人类双手重骑枪比例（全长约 1.90m，锥形护手盘径约 0.30m，VS = 1/80m），纯便携无底座/无陈列台。
  * 结构包含：锻钢鎏金配重尾锥、深墨绿鞍革金线缠绕握柄、中空锥形叠鳞护手盘（vamplate，四层翠甲叠鳞 + 锻钢金边 + 荧光翠脉）、
- * 三旋螺旋咬合翠甲穿山鳞枪头（iridescent_scale 倒刺叠鳞 + metallic_forged 螺旋钢棱 + translucent_crystal 翠晶尖锥 + emissive_rune 翠光纹槽）。
+ * 三旋螺旋咬合翠甲穿山鳞枪头（scale 倒刺叠鳞 + forged_metal 螺旋钢棱 + glaze 翠晶尖锥 + emissive_rune 翠光纹槽）。
  */
 
 import {
@@ -38,21 +38,23 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'scale';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
+const MAT_CRYSTAL = 'glaze';
 const MAT_RUNE = 'emissive_rune';
+const MAT_LEATHER = 'fur';
 
 // 22 阶翠玉甲鳞、半透翡翠晶锥、荧光翠脉、锻钢与古金鞍革色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 翠甲穿山王叠鳞（iridescent_scale）
+  // 翠甲穿山王叠鳞（scale）
   jadeVoid: 0x06261d,
   jadeDeep: 0x0b4735,
   jadeEmerald: 0x137556,
   jadeBright: 0x26ad7d,
   jadeMint: 0x6be6b2,
-  // 半透翡翠晶锥与嵌核（translucent_crystal）
+  // 半透翡翠晶锥与嵌核（glaze）
   crystalDeep: 0x0a664b,
   crystalMid: 0x1fb382,
   crystalBright: 0x6ef2be,
@@ -60,12 +62,12 @@ const PAL = Object.freeze({
   // 荧光翠光符文脉（emissive_rune）
   runeCore: 0x2ef0a5,
   runeBright: 0xb8ffe2,
-  // 锻钢骨架与螺旋加强棱（metallic_forged）
+  // 锻钢骨架与螺旋加强棱（forged_metal）
   steelShadow: 0x21292e,
   steelDark: 0x37434a,
   steelMid: 0x60727a,
   steelBright: 0x9eb2ba,
-  // 古铜鎏金箍环
+  // 古铜鎏金箍环（brass）
   bronzeDark: 0x6e5124,
   bronzeMid: 0xa87e34,
   goldBright: 0xe3be5f,
@@ -91,7 +93,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=34 (0.425m), Y=156 (1.95m), Z=34 (0.425m)
-  const g = _w7CraftPaint(grid(34, 156, 34, VS));
+  const g = grid(34, 156, 34, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
+  _w7CraftPaint(g, 'scale');
   const cx = 17;
   const cz = 17;
 
@@ -108,7 +113,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRing = y === 7 || y === 8 || y === 13;
         const isCrystalBand = y >= 4 && y <= 6 && d >= r - 0.9;
         if (isRing) {
-          setSafe(g, cx + dx, y, cz + dz, d > r - 0.9 ? PAL.goldBright : PAL.bronzeMid, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, d > r - 0.9 ? PAL.goldBright : PAL.bronzeMid, MAT_BRASS);
         } else if (isCrystalBand) {
           setSafe(g, cx + dx, y, cz + dz, y === 5 ? PAL.crystalBright : PAL.crystalMid, MAT_CRYSTAL);
         } else {
@@ -131,7 +136,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d = Math.hypot(dx, dz);
         if (d > r + 0.1) continue;
         if (isGuardStop) {
-          setSafe(g, cx + dx, y, cz + dz, d > r - 0.8 ? PAL.goldBright : PAL.bronzeDark, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, d > r - 0.8 ? PAL.goldBright : PAL.bronzeDark, MAT_BRASS);
         } else {
           const angIdx = Math.round(Math.atan2(dz, dx) * 2.5);
           const wrapA = ((y + angIdx) % 5 + 5) % 5;
@@ -143,7 +148,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             : wrapB === 0
             ? PAL.leatherForest
             : PAL.leatherDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, col, wrapA === 0 && wrapB === 0 ? MAT_BRASS : MAT_LEATHER);
         }
       }
     }
@@ -181,8 +186,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRuneVein = sector4 < 0.09 && y >= 43 && y <= 58 && d >= rOut - 1.0;
 
         if (onBottomRim || onTopCollar) {
-          const rCol = d >= rOut - 1.1 ? PAL.goldBright : PAL.steelMid;
-          setSafe(g, cx + dx, y, cz + dz, rCol, MAT_FORGED);
+          const isGold = d >= rOut - 1.1;
+          const rCol = isGold ? PAL.goldBright : PAL.steelMid;
+          setSafe(g, cx + dx, y, cz + dz, rCol, isGold ? MAT_BRASS : MAT_FORGED);
         } else if (isRuneVein) {
           setSafe(g, cx + dx, y, cz + dz, (y & 1) === 0 ? PAL.runeBright : PAL.runeCore, MAT_RUNE);
         } else if (isCardinalRib) {
@@ -264,7 +270,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           continue;
         }
 
-        // 4) 螺旋咬合翠甲穿山叠鳞片（iridescent_scale）
+        // 4) 螺旋咬合翠甲穿山叠鳞片（scale）
         let jCol = PAL.jadeEmerald;
         if (!onOuter) {
           jCol = PAL.steelShadow;
@@ -297,13 +303,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 }
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

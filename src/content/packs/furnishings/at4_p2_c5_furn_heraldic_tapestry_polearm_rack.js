@@ -252,104 +252,104 @@ export function build(id = entryId, ctx = {}) {
   const slotXs = [22, 37, 53, 68];
 
   // 1. Stepped moisture-proof stone & oak plinth base flush at Y = 0 (y = 0..13)
-  g.box(5, 0, 6, 85, 4, 36, P.plinthStone);
-  g.box(6, 5, 7, 84, 7, 35, P.stoneTrim);
+  g.box(5, 0, 6, 85, 4, 36, P.plinthStone, 'ashlar');
+  g.box(6, 5, 7, 84, 7, 35, P.stoneTrim, 'ashlar');
   // Heavy dark oak weapon-butt base deck (y = 8..13)
-  g.box(7, 8, 8, 83, 13, 34, P.oakDark);
+  g.box(7, 8, 8, 83, 13, 34, P.oakDark, 'timber');
   // Four truly carved iron-rimmed empty polearm butt-socket wells on base deck
   for (const sx of slotXs) {
-    g.box(sx - 3, 12, 24, sx + 3, 13, 30, P.ironDark);
+    g.box(sx - 3, 12, 24, sx + 3, 13, 30, P.ironDark, 'forged_metal');
     g.clearBox(sx - 2, 10, 25, sx + 2, 13, 29);
-    g.box(sx - 2, 9, 25, sx + 2, 9, 29, P.ironMid);
+    g.box(sx - 2, 9, 25, sx + 2, 9, 29, P.ironMid, 'forged_metal');
   }
 
   // Front base engraved brass heraldic motto plaque (x = 30..60, y = 8..12, z = 34..36)
-  g.box(30, 8, 34, 60, 12, 35, P.ironDark);
-  g.box(32, 9, 35, 58, 11, 36, P.brassGold);
+  g.box(30, 8, 34, 60, 12, 35, P.ironDark, 'forged_metal');
+  g.box(32, 9, 35, 58, 11, 36, P.brassGold, 'brass');
   if (isHighDetail) {
-    g.set(31, 9, 35, P.brassDeep(31, 9, 35));
-    g.set(59, 9, 35, P.brassDeep(59, 9, 35));
-    g.set(31, 11, 35, P.brassDeep(31, 11, 35));
-    g.set(59, 11, 35, P.brassDeep(59, 11, 35));
+    g.set(31, 9, 35, P.brassDeep(31, 9, 35), 'brass');
+    g.set(59, 9, 35, P.brassDeep(59, 9, 35), 'brass');
+    g.set(31, 11, 35, P.brassDeep(31, 11, 35), 'brass');
+    g.set(59, 11, 35, P.brassDeep(59, 11, 35), 'brass');
   }
 
   // 2. Twin carved fluted oak side pillars (x = 8..15 & x = 75..82, y = 12..114, z = 12..20)
   for (const px of [8, 75]) {
-    g.box(px, 12, 12, px + 7, 113, 20, P.oakMain);
+    g.box(px, 12, 12, px + 7, 113, 20, P.oakMain, 'timber');
     // Stepped plinth collar & top capital moldings
-    g.box(px - 1, 12, 11, px + 8, 16, 21, P.oakDark);
-    g.box(px - 1, 111, 11, px + 8, 115, 21, P.oakDark);
+    g.box(px - 1, 12, 11, px + 8, 16, 21, P.oakDark, 'timber');
+    g.box(px - 1, 111, 11, px + 8, 115, 21, P.oakDark, 'timber');
     if (isHighDetail) {
       // Decorative vertical flutes on front of pillars
       g.clearBox(px + 2, 20, 20, px + 2, 106, 20);
       g.clearBox(px + 5, 20, 20, px + 5, 106, 20);
       // Forged iron reinforcing bands with brass rivets
       for (const cy of [36, 65, 92]) {
-        g.box(px - 1, cy, 11, px + 8, cy + 2, 21, P.ironDark);
-        g.set(px + 3, cy + 1, 21, P.brassGold(px + 3, cy + 1, 21));
+        g.box(px - 1, cy, 11, px + 8, cy + 2, 21, P.ironDark, 'forged_metal');
+        g.set(px + 3, cy + 1, 21, P.brassGold(px + 3, cy + 1, 21), 'brass');
       }
     }
     // Tall forged-iron gothic finial spire crowning each pillar (y = 116..126)
     const cx = px + 3;
-    g.box(cx - 2, 116, 14, cx + 3, 118, 18, P.ironDark);
-    g.box(cx - 1, 119, 15, cx + 2, 122, 17, P.ironMid);
-    g.box(cx, 123, 16, cx + 1, 126, 16, P.brassGold);
+    g.box(cx - 2, 116, 14, cx + 3, 118, 18, P.ironDark, 'forged_metal');
+    g.box(cx - 1, 119, 15, cx + 2, 122, 17, P.ironMid, 'forged_metal');
+    g.box(cx, 123, 16, cx + 1, 126, 16, P.brassGold, 'brass');
     if (isHighDetail) {
       // Side fleur-de-lis iron barbs on finial
-      g.box(cx - 3, 120, 16, cx + 4, 121, 16, P.ironDark);
+      g.box(cx - 3, 120, 16, cx + 4, 121, 16, P.ironDark, 'forged_metal');
     }
   }
 
   // 3. Carved oak backboard frame, gilded hanging rod & static crimson heraldic tapestry backing
-  g.box(15, 13, 12, 75, 112, 15, P.oakDark);
+  g.box(15, 13, 12, 75, 112, 15, P.oakDark, 'timber');
   // Carved inner frame border around tapestry recess
-  g.box(17, 16, 15, 73, 108, 16, P.oakWarm);
+  g.box(17, 16, 15, 73, 108, 16, P.oakWarm, 'timber');
   g.clearBox(20, 20, 15, 70, 105, 16);
   // Static crimson brocade tapestry backing inset cleanly on backboard (x = 20..70, y = 26..105)
-  g.box(20, 26, 15, 70, 105, 15, P.crimsonBrocade);
+  g.box(20, 26, 15, 70, 105, 15, P.crimsonBrocade, 'silk');
   // Gold-embroidered tapestry side & bottom borders + fringe
-  g.box(20, 26, 15, 22, 105, 15, P.brassGold);
-  g.box(68, 26, 15, 70, 105, 15, P.brassGold);
-  g.box(20, 26, 15, 70, 28, 15, P.brassGold);
+  g.box(20, 26, 15, 22, 105, 15, P.brassGold, 'brass');
+  g.box(68, 26, 15, 70, 105, 15, P.brassGold, 'brass');
+  g.box(20, 26, 15, 70, 28, 15, P.brassGold, 'brass');
   // Static woven cobalt & gold heraldic crest motif in center of tapestry backing (kept across LODs)
-  g.box(37, 74, 15, 53, 92, 16, P.brassGold);
-  g.box(39, 76, 16, 51, 90, 16, P.cobaltCrest);
-  g.box(43, 80, 16, 47, 86, 16, P.brassGold);
+  g.box(37, 74, 15, 53, 92, 16, P.brassGold, 'brass');
+  g.box(39, 76, 16, 51, 90, 16, P.cobaltCrest, 'silk');
+  g.box(43, 80, 16, 47, 86, 16, P.brassGold, 'brass');
   if (isHighDetail) {
     // Scalloped gold bottom tassel fringe along tapestry hem
     for (let tx = 21; tx <= 69; tx += 3) {
-      g.box(tx, 23, 15, tx + 1, 25, 15, P.brassGold);
+      g.box(tx, 23, 15, tx + 1, 25, 15, P.brassGold, 'brass');
     }
   }
   // Top gilded brass tapestry hanging rod & finial end-caps (y = 108..110, z = 16..18)
-  g.box(13, 108, 16, 77, 110, 18, P.brassGold);
-  g.box(11, 107, 15, 13, 111, 19, P.brassDeep);
-  g.box(77, 107, 15, 79, 111, 19, P.brassDeep);
+  g.box(13, 108, 16, 77, 110, 18, P.brassGold, 'brass');
+  g.box(11, 107, 15, 13, 111, 19, P.brassDeep, 'brass');
+  g.box(77, 107, 15, 79, 111, 19, P.brassDeep, 'brass');
 
   // 4. Mid-upper notched empty polearm shaft locking crossbeam (y = 64..69, z = 24..31)
   // Forged-iron side projecting arms & decorative scroll brackets connecting pillars to crossbeam
   for (const bx of [10, 76]) {
-    g.box(bx, 64, 19, bx + 4, 69, 31, P.oakDark);
-    g.box(bx + 1, 56, 20, bx + 3, 64, 24, P.ironDark);
+    g.box(bx, 64, 19, bx + 4, 69, 31, P.oakDark, 'timber');
+    g.box(bx + 1, 56, 20, bx + 3, 64, 24, P.ironDark, 'forged_metal');
     if (isHighDetail) {
       for (let i = 0; i < 6; i += 1) {
-        g.box(bx + 1, 57 + i, 21 + i, bx + 3, 59 + i, 23 + i, P.ironMid);
+        g.box(bx + 1, 57 + i, 21 + i, bx + 3, 59 + i, 23 + i, P.ironMid, 'forged_metal');
       }
     }
   }
   // Heavy oak notched locking rail spanning between projecting arms
-  g.box(14, 64, 24, 76, 69, 31, P.oakWarm);
+  g.box(14, 64, 24, 76, 69, 31, P.oakWarm, 'timber');
   // Forged iron top & bottom edge reinforcement bands along locking rail
-  g.box(14, 64, 24, 76, 64, 31, P.ironDark);
-  g.box(14, 69, 24, 76, 69, 31, P.ironDark);
+  g.box(14, 64, 24, 76, 64, 31, P.ironDark, 'forged_metal');
+  g.box(14, 69, 24, 76, 69, 31, P.ironDark, 'forged_metal');
   // Carve four clean empty semicircular U-notches for polearm shafts (x = 22, 37, 53, 68)
   for (const sx of slotXs) {
     g.clearBox(sx - 2, 64, 27, sx + 2, 69, 31);
     g.clearBox(sx - 1, 64, 26, sx + 1, 69, 27);
     if (isHighDetail) {
       // Brass retaining clasp studs flanking each empty shaft notch
-      g.set(sx - 3, 67, 31, P.brassGold(sx - 3, 67, 31));
-      g.set(sx + 3, 67, 31, P.brassGold(sx + 3, 67, 31));
+      g.set(sx - 3, 67, 31, P.brassGold(sx - 3, 67, 31), 'brass');
+      g.set(sx + 3, 67, 31, P.brassGold(sx + 3, 67, 31), 'brass');
     }
   }
 

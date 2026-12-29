@@ -94,7 +94,7 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
     const sx1 = CX + sideX * 21 + 3;
     for (let y = 0; y <= 4; y += 1) {
       const zHalf = y === 0 ? 15 : y === 1 ? 16 : 17;
-      g.box(sx0, y, CZ - zHalf, sx1, y, CZ + zHalf, y <= 1 ? pal.pineDark : pal.pineMid, 1);
+      g.box(sx0, y, CZ - zHalf, sx1, y, CZ + zHalf, y <= 1 ? pal.pineDark : pal.pineMid, 'timber');
     }
     // Forged-iron skid end-caps
     for (const sideZ of [-1, 1]) {
@@ -104,16 +104,16 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
   }
 
   // Lower horizontal pine cross-beams uniting the left & right skids (gy = 5..8 and gy = 16..18)
-  g.box(CX - 23, 5, CZ - 11, CX + 23, 7, CZ - 9, pal.pineDark, 1);
-  g.box(CX - 23, 5, CZ + 9, CX + 23, 7, CZ + 11, pal.pineDark, 1);
-  g.box(CX - 22, 16, CZ - 1, CX + 22, 18, CZ + 1, pal.pineMid, 1);
+  g.box(CX - 23, 5, CZ - 11, CX + 23, 7, CZ - 9, pal.pineDark, 'timber');
+  g.box(CX - 23, 5, CZ + 9, CX + 23, 7, CZ + 11, pal.pineDark, 'timber');
+  g.box(CX - 22, 16, CZ - 1, CX + 22, 18, CZ + 1, pal.pineMid, 'timber');
 
   // 2. Four stout weathered pine corner posts rising from gy = 4 to gy = 68
   for (const sideX of [-1, 1]) {
     for (const sideZ of [-1, 1]) {
       const px = CX + sideX * 21;
       const pz = CZ + sideZ * 10;
-      g.box(px - 2, 4, pz - 2, px + 2, 68, pz + 2, pal.pineMid, 1);
+      g.box(px - 2, 4, pz - 2, px + 2, 68, pz + 2, pal.pineMid, 'timber');
 
       // Diagonal timber knee-braces supporting the mid-trough & roof eaves
       strand(
@@ -124,7 +124,7 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
         ],
         pal.pineDark,
         1.0,
-        1
+        'timber'
       );
       strand(
         g,
@@ -134,7 +134,7 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
         ],
         pal.pineDark,
         1.1,
-        1
+        'timber'
       );
 
       // Forged-iron U-band hoops clamping each post at gy = 10..12, 33..35, 62..64
@@ -150,8 +150,8 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
 
     // Side pine rails connecting front & rear posts at gy = 16..18 and gy = 64..67
     const sx = CX + sideX * 21;
-    g.box(sx - 1, 16, CZ - 10, sx + 1, 18, CZ + 10, pal.pineDark, 1);
-    g.box(sx - 2, 64, CZ - 13, sx + 2, 67, CZ + 13, pal.pineLight, 1);
+    g.box(sx - 1, 16, CZ - 10, sx + 1, 18, CZ + 10, pal.pineDark, 'timber');
+    g.box(sx - 2, 64, CZ - 13, sx + 2, 67, CZ + 13, pal.pineLight, 'timber');
   }
 
   // Forged-iron halter tie-ring mounted on the left front post (-X, +Z)
@@ -179,25 +179,25 @@ function buildTimberFrameAndIronHoops(g, pal, isLod1) {
  */
 function buildSaltLickCrib(g, pal) {
   // Lower ranch supply tray deck flush with side rails (gy = 17..18, top = 0.228m) for feed_tray_side
-  g.box(CX - 18, 17, CZ - 10, CX + 18, 18, CZ + 10, pal.pineMid, 1);
+  g.box(CX - 18, 17, CZ - 10, CX + 18, 18, CZ + 10, pal.pineMid, 'timber');
 
   // Solid timber cradle floor (gy = 32..34, top = 0.420m)
-  g.box(CX - 22, 32, CZ - 12, CX + 22, 33, CZ + 12, pal.pineDark, 1);
-  g.box(CX - 22, 34, CZ - 12, CX + 22, 34, CZ + 12, pal.pineWeathered, 1);
+  g.box(CX - 22, 32, CZ - 12, CX + 22, 33, CZ + 12, pal.pineDark, 'timber');
+  g.box(CX - 22, 34, CZ - 12, CX + 22, 34, CZ + 12, pal.pineWeathered, 'timber');
 
   // Low front & back containment crib lips (gy = 35..40) leaving wide licking clearance above
-  g.box(CX - 22, 35, CZ - 12, CX + 22, 40, CZ - 11, pal.pineLight, 1);
-  g.box(CX - 22, 35, CZ + 11, CX + 22, 40, CZ + 12, pal.pineLight, 1);
+  g.box(CX - 22, 35, CZ - 12, CX + 22, 40, CZ - 11, pal.pineLight, 'timber');
+  g.box(CX - 22, 35, CZ + 11, CX + 22, 40, CZ + 12, pal.pineLight, 'timber');
 
   // Slatted left & right side walls of the crib (gy = 35..45)
   for (const sideX of [-1, 1]) {
     const wx = CX + sideX * 22;
-    g.box(wx - 1, 35, CZ - 11, wx + 1, 38, CZ + 11, pal.pineMid, 1);
-    g.box(wx - 1, 41, CZ - 11, wx + 1, 44, CZ + 11, pal.pineLight, 1);
+    g.box(wx - 1, 35, CZ - 11, wx + 1, 38, CZ + 11, pal.pineMid, 'timber');
+    g.box(wx - 1, 41, CZ - 11, wx + 1, 44, CZ + 11, pal.pineLight, 'timber');
   }
 
   // Central timber divider slat separating the two mineral salt blocks
-  g.box(CX - 1, 35, CZ - 10, CX + 1, 39, CZ + 10, pal.pineDark, 1);
+  g.box(CX - 1, 35, CZ - 10, CX + 1, 39, CZ + 10, pal.pineDark, 'timber');
 
   // Forged-iron crib corner reinforcement brackets
   for (const sideX of [-1, 1]) {
@@ -292,7 +292,7 @@ function buildMineralSaltBlocks(g, pal, isLod1) {
             cFn = pal.saltCrystalGlint;
           }
 
-          g.set(x, y, z, cFn(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, cFn(x, y, z), 'glaze');
         }
       }
     }
@@ -314,7 +314,7 @@ function buildMineralSaltBlocks(g, pal, isLod1) {
       const [cdx, cdz] = crumbs[i];
       const cx = CX + cdx;
       const cz = CZ + cdz;
-      g.set(cx, 35, cz, (i % 2 === 0 ? pal.saltWhite : pal.saltPinkGloss)(cx, 35, cz), 'glazed_ceramic');
+      g.set(cx, 35, cz, (i % 2 === 0 ? pal.saltWhite : pal.saltPinkGloss)(cx, 35, cz), 'glaze');
     }
   }
 }
@@ -328,7 +328,7 @@ function buildShingleRoof(g, pal, isLod1) {
   const halfZ = 18;
 
   // Exposed gable end rafters & central ridge beam
-  g.box(CX - halfX + 1, 82, CZ - 1, CX + halfX - 1, 83, CZ + 1, pal.pineDark, 1);
+  g.box(CX - halfX + 1, 82, CZ - 1, CX + halfX - 1, 83, CZ + 1, pal.pineDark, 'timber');
   for (const rdx of [-21, 0, 21]) {
     strand(
       g,
@@ -339,7 +339,7 @@ function buildShingleRoof(g, pal, isLod1) {
       ],
       pal.pineDark,
       1.0,
-      1
+      'timber'
     );
   }
 
@@ -364,22 +364,26 @@ function buildShingleRoof(g, pal, isLod1) {
           : shingleCol % 3 === 1
             ? pal.shingleMid
             : pal.shingleDark;
+      let roofMat = 'thatch';
       if (isSeam) {
         roofFn = pal.shingleSeam;
+        roofMat = 'timber';
       } else if (dz < -4 && h > 0.78) {
         // Subtle weathered moss & lichen on the shaded rear roof slope
         roofFn = pal.roofMoss;
+        roofMat = 'plaster';
       } else if (adz >= halfZ - 1) {
         roofFn = pal.pineLight;
+        roofMat = 'timber';
       }
 
-      g.set(x, yTop, z, roofFn(x & ~3, yTop, z & ~1), 1);
-      g.set(x, yTop - 1, z, 0x4d3a28, 1);
+      g.set(x, yTop, z, roofFn(x & ~3, yTop, z & ~1), roofMat);
+      g.set(x, yTop - 1, z, 0x4d3a28, 'timber');
     }
   }
 
   // Weathered timber ridge cap & forged-iron ridge straps at gy = 85..86
-  g.box(CX - halfX, 85, CZ - 1, CX + halfX, 85, CZ + 1, pal.shingleDark, 1);
+  g.box(CX - halfX, 85, CZ - 1, CX + halfX, 85, CZ + 1, pal.shingleDark, 'thatch');
   for (const bdx of [-21, 0, 21]) {
     g.box(CX + bdx - 1, 85, CZ - 2, CX + bdx + 1, 86, CZ + 2, pal.ironDark, 'metal');
     if (!isLod1) {

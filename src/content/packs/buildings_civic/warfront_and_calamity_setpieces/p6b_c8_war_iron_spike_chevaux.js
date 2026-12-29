@@ -40,7 +40,7 @@ export const spec = Object.freeze({
     'timber',
     'forged_metal',
     'brass',
-    'emissive_glow',
+    'emissive_rune',
   ]),
   tags: Object.freeze(['c8', 'warfront', 'realm_war', 'barricade', 'civilian_bypass']),
 });
@@ -271,7 +271,9 @@ export function build(id = entryId, ctx = {}) {
   g.box(116, 0, CZ - 4, 123, 5, CZ + 4, stoneDark, 'ashlar');
   g.box(117, 5, CZ - 3, 122, 54, CZ + 3, oakMain, 'timber');
   g.box(116, 53, CZ - 4, 123, 56, CZ + 4, ironMid, 'forged_metal');
-  relief(g, 117, 16, CZ + 3, 6, 2, ironDark);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [[117 + i, 16 + i, CZ + 3 + i], [123 - i, 16 + i, CZ + 3 + i], [123 - i, 18 - i, CZ + 3 + i], [117 + i, 18 - i, CZ + 3 + i], [117 + i, 16 + i, CZ + 3 + i]], ironDark, 0, 'forged_metal');
+  }
 
   // Swinging oak bypass gate bar with iron strap hinges and brass slide-latch
   g.box(98, 30, CZ - 2, 117, 35, CZ + 2, oakLight, 'timber');
@@ -296,8 +298,8 @@ export function build(id = entryId, ctx = {}) {
     g.box(lx, 43, lz, lx, 50, lz, brassGold, 'brass');
   }
   // Warm amber emissive lantern core
-  g.box(118, 43, CZ + 7, 122, 50, CZ + 11, 0xffa834, 'emissive_glow');
-  g.box(119, 45, CZ + 8, 121, 48, CZ + 10, 0xffe699, 'emissive_glow');
+  g.box(118, 43, CZ + 7, 122, 50, CZ + 11, 0xffa834, 'emissive_rune');
+  g.box(119, 45, CZ + 8, 121, 48, CZ + 10, 0xffe699, 'emissive_rune');
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });
   effectiveCtx?.inspectGrid?.(g, 'root');

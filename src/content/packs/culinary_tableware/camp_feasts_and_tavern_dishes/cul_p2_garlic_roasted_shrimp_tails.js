@@ -62,7 +62,8 @@ function stampTapasCasseroleDish(g, cx, cz, pal) {
       [1, 19.4],
       [2, 20.2],
     ],
-    pal.terracottaFoot
+    pal.terracottaFoot,
+    'stone'
   );
 
   // Shallow oval-round glazed terracotta-red exterior walls (y = 1..9)
@@ -71,7 +72,7 @@ function stampTapasCasseroleDish(g, cx, cz, pal) {
     const rx = 19.2 + t * 2.4;
     const rz = 18.0 + t * 2.2;
     const outerCol = y === 9 ? pal.creamRim : y === 1 ? pal.terracottaFoot : pal.terracottaRed;
-    g.ellipsoid(cx, y, cz, rx, 0.55, rz, outerCol);
+    g.ellipsoid(cx, y, cz, rx, 0.55, rz, outerCol, y === 1 ? 'stone' : 'glaze');
   }
 
   // Hollow interior with warm cream glazed floor and inner walls (y = 3..9)
@@ -85,11 +86,11 @@ function stampTapasCasseroleDish(g, cx, cz, pal) {
         const nz = (z - cz) / irz;
         const r2 = nx * nx + nz * nz;
         if (y === 3 && r2 <= 1.0) {
-          g.set(x, y, z, pal.creamGlaze(x, y, z));
+          g.set(x, y, z, pal.creamGlaze(x, y, z), 'glaze');
         } else if (y >= 4 && r2 <= 1.0) {
           // Cream glazed inner wall liner just inside the terracotta outer wall
           if (r2 > 0.86) {
-            g.set(x, y, z, pal.creamGlaze(x, y, z));
+            g.set(x, y, z, pal.creamGlaze(x, y, z), 'glaze');
           } else {
             g.clear(x, y, z);
           }
@@ -112,7 +113,8 @@ function stampTapasCasseroleDish(g, cx, cz, pal) {
         [hxIn, 8, cz + 3.6],
       ],
       pal.terracottaRed,
-      1.15
+      1.15,
+      'glaze'
     );
     // Subtle dark terracotta underside bevel on ear handles
     strand(
@@ -123,7 +125,8 @@ function stampTapasCasseroleDish(g, cx, cz, pal) {
         [hxIn, 6.8, cz + 3.2],
       ],
       pal.terracottaDark,
-      0.85
+      0.85,
+      'glaze'
     );
   }
 }
@@ -147,7 +150,7 @@ function stampGarlicButterPool(g, cx, cz, pal, isLod1) {
             : r2 < 0.35
               ? pal.butterSheen
               : pal.butterGold;
-        g.set(x, y, z, col(x, y, z));
+        g.set(x, y, z, col(x, y, z), 'glaze');
       }
     }
   }
@@ -161,9 +164,9 @@ function stampGarlicButterPool(g, cx, cz, pal, isLod1) {
         if (nx * nx + nz * nz > 0.88) continue;
         const h = hash2D(x, z, 53);
         if (h > 0.945) {
-          g.set(x, 7, z, pal.garlicGold(x, 7, z));
+          g.set(x, 7, z, pal.garlicGold(x, 7, z), 'plaster');
         } else if (h > 0.915 && h <= 0.935) {
-          g.set(x, 7, z, pal.parsleyBright(x, 7, z));
+          g.set(x, 7, z, pal.parsleyBright(x, 7, z), 'foliage');
         }
       }
     }
@@ -221,16 +224,16 @@ function stampButterflyShrimpTail(g, anchorX, anchorZ, heading, pal, isLod1) {
             col = pal.shrimpPeach;
           }
 
-          g.set(x, y, z, col(x, y, z));
+          g.set(x, y, z, col(x, y, z), 'scale');
         }
       }
     }
 
     // Garlic crumb & parsley garnish nestled in the butterfly-split dorsal crease (LOD0 only)
     if (!isLod1 && i === 4) {
-      g.set(Math.round(px), Math.round(py + ry), Math.round(pz), pal.garlicToast(px, py, pz));
+      g.set(Math.round(px), Math.round(py + ry), Math.round(pz), pal.garlicToast(px, py, pz), 'plaster');
     } else if (!isLod1 && i === 7) {
-      g.set(Math.round(px), Math.round(py + ry), Math.round(pz), pal.parsleyGreen(px, py, pz));
+      g.set(Math.round(px), Math.round(py + ry), Math.round(pz), pal.parsleyGreen(px, py, pz), 'foliage');
     }
   }
 
@@ -254,7 +257,8 @@ function stampButterflyShrimpTail(g, anchorX, anchorZ, heading, pal, isLod1) {
         [tx + tanX * 3.0 + perpX * wing * 2.1, ty + 2.2, tz + tanZ * 3.0 + perpZ * wing * 2.1],
       ],
       wing > 0 ? pal.tailBright : pal.tailRed,
-      0.65
+      0.65,
+      'scale'
     );
   }
 }
@@ -264,9 +268,9 @@ function stampChiliRing(g, cx, cy, cz, pal) {
     for (let dx = -2; dx <= 2; dx += 1) {
       const d = Math.hypot(dx, dz);
       if (d >= 1.1 && d <= 2.2) {
-        g.set(cx + dx, cy, cz + dz, pal.chiliRed(cx + dx, cy, cz + dz));
+        g.set(cx + dx, cy, cz + dz, pal.chiliRed(cx + dx, cy, cz + dz), 'glaze');
       } else if (d < 0.7) {
-        g.set(cx + dx, cy, cz + dz, pal.chiliSeed(cx + dx, cy, cz + dz));
+        g.set(cx + dx, cy, cz + dz, pal.chiliSeed(cx + dx, cy, cz + dz), 'plaster');
       }
     }
   }
@@ -285,7 +289,8 @@ function stampLemonWedge(g, cx, yBase, cz, angle, pal) {
         [cx + ca * halfLen, yBase + dy, cz + sa * halfLen],
       ],
       col,
-      dy <= 1 ? 1.1 : 0.75
+      dy <= 1 ? 1.1 : 0.75,
+      dy === 0 ? 'foliage' : dy === 1 ? 'plaster' : 'glaze'
     );
   }
 }
@@ -293,6 +298,8 @@ function stampLemonWedge(g, cx, yBase, cz, angle, pal) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(56, 18, 48, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     terracottaFoot: paint('ashlar', 0x995335),
@@ -360,10 +367,10 @@ export function build(id = entryId, ctx = {}) {
     ? [[25, 8, 23], [29, 8, 21], [21, 8, 26]]
     : [[25, 8, 23], [29, 8, 21], [21, 8, 26], [33, 8, 25], [24, 8, 17], [28, 8, 32], [16, 8, 20]];
   for (const [hx, hy, hz] of herbClusters) {
-    g.set(hx, hy, hz, pal.parsleyGreen(hx, hy, hz));
+    g.set(hx, hy, hz, pal.parsleyGreen(hx, hy, hz), 'foliage');
     if (!isLod1) {
-      g.set(hx + 1, hy, hz, pal.parsleyBright(hx + 1, hy, hz));
-      g.set(hx, hy, hz + 1, pal.garlicGold(hx, hy, hz + 1));
+      g.set(hx + 1, hy, hz, pal.parsleyBright(hx + 1, hy, hz), 'foliage');
+      g.set(hx, hy, hz + 1, pal.garlicGold(hx, hy, hz + 1), 'plaster');
     }
   }
 

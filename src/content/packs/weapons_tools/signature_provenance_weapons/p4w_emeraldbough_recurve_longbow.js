@@ -40,9 +40,14 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_HORN = 'plaster';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_FUR = 'fur';
+const MAT_SILK = 'silk';
+const MAT_FEATHER = 'feather';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶紫杉心材、羚角、脉银、鎏金叶饰、软麂皮、碧玉、亚麻弦与翠羽色板（全整数 RGB）
@@ -166,7 +171,7 @@ function buildSiyahTip(g, cx, yBase, dir) {
         let col = PAL.hornMid;
         if (z <= zLo + 1) col = PAL.hornDeep;
         else if (Math.abs(x - cx) <= 0.5 && z >= zHi - 1) col = PAL.hornLight;
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_HORN);
       }
     }
 
@@ -182,7 +187,7 @@ function buildSiyahTip(g, cx, yBase, dir) {
       }
       // 外脊雕叶金饰点缀
       if (step === 5 || step === 6) {
-        setV(g, cx, y, Math.round(zCenter + 2), PAL.giltBright, MAT_FORGED);
+        setV(g, cx, y, Math.round(zCenter + 2), PAL.giltBright, MAT_BRASS);
       }
     }
 
@@ -197,7 +202,7 @@ function buildSiyahTip(g, cx, yBase, dir) {
           const r2 = dx * dx + dz * dz;
           if (r2 >= 0.55 && r2 <= 1.12) {
             const col = step === 9 ? PAL.giltBright : (step === 8 ? PAL.giltMid : PAL.giltDeep);
-            setV(g, x, y, z, col, MAT_FORGED);
+            setV(g, x, y, z, col, MAT_BRASS);
           }
         }
       }
@@ -260,6 +265,7 @@ function buildCompositeBowLimbs(g, cx) {
         let mat = MAT_SOLID;
         if (z < zC - 0.7) {
           col = (z <= zLo) ? PAL.hornDeep : PAL.hornMid;
+          mat = MAT_HORN;
         } else if (z > zC + halfZ - 0.9 && Math.abs(x - cx) <= 0.6) {
           // 弓背中央脉银导槽（每隔几格带细微高光交替）
           col = ((y & 3) === 0) ? PAL.silverBright : PAL.silverMid;
@@ -285,7 +291,7 @@ function buildCompositeBowLimbs(g, cx) {
           const r2 = dx * dx + dz * dz;
           if (r2 >= 0.68 && r2 <= 1.12) {
             const isCenter = y === 29 || y === 95;
-            setV(g, x, y, z, isCenter ? PAL.giltBright : PAL.giltMid, MAT_FORGED);
+            setV(g, x, y, z, isCenter ? PAL.giltBright : PAL.giltMid, MAT_BRASS);
           }
         }
       }
@@ -315,7 +321,7 @@ function buildErgonomicRiserAndGrip(g, cx) {
         let col = PAL.suedeMid;
         if (spiral === 0) col = PAL.suedeDark;
         else if (spiral === 2) col = PAL.suedeLight;
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_FUR);
       }
     }
   }
@@ -333,7 +339,7 @@ function buildErgonomicRiserAndGrip(g, cx) {
         const r2 = dx * dx + dz * dz;
         if (r2 >= 0.55 && r2 <= 1.08) {
           const col = isOuterEdge ? PAL.giltDeep : (Math.abs(x - cx) >= 2.2 ? PAL.giltBright : PAL.giltMid);
-          setV(g, x, yCollar, z, col, MAT_FORGED);
+          setV(g, x, yCollar, z, col, MAT_BRASS);
         }
       }
     }
@@ -346,7 +352,7 @@ function buildErgonomicRiserAndGrip(g, cx) {
         if (Math.abs(x - cx) === 2 && (y === 61 || y === 66 || z === 27)) continue;
         // 外框鎏金托座，中枢碧玉宝石与发光翠芯
         if (y === 61 || y === 66 || Math.abs(x - cx) === 2) {
-          setV(g, x, y, z, PAL.giltMid, MAT_FORGED);
+          setV(g, x, y, z, PAL.giltMid, MAT_BRASS);
         } else if (x === cx && (y === 63 || y === 64) && z >= 26) {
           setV(g, x, y, z, PAL.jadeGlow, MAT_RUNE);
         } else {
@@ -376,7 +382,7 @@ function buildLeafWingGuards(g, cx) {
       0.85,
       0.75,
       (x, y, z, t) => (t > 0.65 ? PAL.giltBright : (z >= 26 ? PAL.giltMid : PAL.giltDeep)),
-      MAT_FORGED,
+      MAT_BRASS,
       18
     );
     // 上方叶翼内侧嫩绿碧玉叶脉点缀（实心贴合叶翼）
@@ -440,13 +446,13 @@ function buildTautBowstring(g, cx) {
     const col = isServing
       ? (((y & 1) === 0) ? PAL.suedeDark : PAL.suedeMid)
       : (((y & 3) === 0) ? PAL.flaxShade : PAL.flaxLight);
-    setV(g, cx, y, zStr, col, MAT_SOLID);
+    setV(g, cx, y, zStr, col, isServing ? MAT_FUR : MAT_SILK);
   }
   // 上下挂弦环与弓弰 6-连通牢靠衔接
   for (const yLoop of [4, 5, 119, 120]) {
-    setV(g, cx, yLoop, zStr + 1, PAL.flaxShade, MAT_SOLID);
-    setV(g, cx - 1, yLoop, zStr + 1, PAL.suedeDark, MAT_SOLID);
-    setV(g, cx + 1, yLoop, zStr + 1, PAL.suedeDark, MAT_SOLID);
+    setV(g, cx, yLoop, zStr + 1, PAL.flaxShade, MAT_SILK);
+    setV(g, cx - 1, yLoop, zStr + 1, PAL.suedeDark, MAT_FUR);
+    setV(g, cx + 1, yLoop, zStr + 1, PAL.suedeDark, MAT_FUR);
   }
 }
 
@@ -457,10 +463,10 @@ function buildNockedArrow(g, cx) {
   const ay = 63;
 
   // 1. 箭尾扣（z = 9..11）牢牢扣在亚麻弦上
-  setV(g, cx, ay, 9, PAL.hornLight, MAT_SOLID);
-  setV(g, cx, ay, 10, PAL.giltMid, MAT_FORGED);
-  setV(g, cx, ay + 1, 10, PAL.hornMid, MAT_SOLID);
-  setV(g, cx, ay - 1, 10, PAL.hornMid, MAT_SOLID);
+  setV(g, cx, ay, 9, PAL.hornLight, MAT_HORN);
+  setV(g, cx, ay, 10, PAL.giltMid, MAT_BRASS);
+  setV(g, cx, ay + 1, 10, PAL.hornMid, MAT_HORN);
+  setV(g, cx, ay - 1, 10, PAL.hornMid, MAT_HORN);
 
   // 2. 桦木箭杆（z = 11..35，位于 y = 63..64 形成实心圆杆并与弓把碧玉护箭台相连）
   for (let z = 11; z <= 35; z += 1) {
@@ -480,23 +486,23 @@ function buildNockedArrow(g, cx) {
     for (let d = 1; d <= span; d += 1) {
       const fCol = d === span ? PAL.fletchBright : (z <= 13 ? PAL.flaxLight : PAL.jadeMid);
       // 左右水平双羽
-      setV(g, cx - d, ay, z, fCol, MAT_SOLID);
-      setV(g, cx + d, ay, z, fCol, MAT_SOLID);
+      setV(g, cx - d, ay, z, fCol, MAT_FEATHER);
+      setV(g, cx + d, ay, z, fCol, MAT_FEATHER);
       // 上方主羽
-      setV(g, cx, ay + 1 + d, z, fCol, MAT_SOLID);
+      setV(g, cx, ay + 1 + d, z, fCol, MAT_FEATHER);
     }
   }
   // 尾羽前缘金线缠扎箍（z = 20..21）
-  setV(g, cx - 1, ay, 20, PAL.giltMid, MAT_FORGED);
-  setV(g, cx + 1, ay, 20, PAL.giltMid, MAT_FORGED);
-  setV(g, cx, ay + 2, 20, PAL.giltMid, MAT_FORGED);
+  setV(g, cx - 1, ay, 20, PAL.giltMid, MAT_BRASS);
+  setV(g, cx + 1, ay, 20, PAL.giltMid, MAT_BRASS);
+  setV(g, cx, ay + 2, 20, PAL.giltMid, MAT_BRASS);
 
   // 4. 箭镞鎏金套箍（z = 34..35）
   for (let z = 34; z <= 35; z += 1) {
-    setV(g, cx - 1, ay, z, PAL.giltMid, MAT_FORGED);
-    setV(g, cx + 1, ay, z, PAL.giltMid, MAT_FORGED);
-    setV(g, cx, ay + 1, z, PAL.giltBright, MAT_FORGED);
-    setV(g, cx, ay - 1, z, PAL.giltDeep, MAT_FORGED);
+    setV(g, cx - 1, ay, z, PAL.giltMid, MAT_BRASS);
+    setV(g, cx + 1, ay, z, PAL.giltMid, MAT_BRASS);
+    setV(g, cx, ay + 1, z, PAL.giltBright, MAT_BRASS);
+    setV(g, cx, ay - 1, z, PAL.giltDeep, MAT_BRASS);
   }
 
   // 5. 脉银破风柳叶箭镞（z = 36..43）
@@ -560,10 +566,12 @@ export default build;
 function _w7CraftPaint(g, defaultPreset = 'timber') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

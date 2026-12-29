@@ -119,20 +119,20 @@ export function buildUnrustedStoneBlade(idOrCtx = ASSET_ID, maybeCtx = {}) {
         // Natural cleft groove near the summit where the blade is driven in
         if (y >= 20 && Math.abs(dx) <= 1 && Math.abs(dz) <= 5) continue;
         const col = y < 6 ? rockDark : (y > 18 ? rockLight : rockMid);
-        g.set(CX + dx, y, CZ + dz, col);
+        g.set(CX + dx, y, CZ + dz, col, 'stone');
       }
     }
   }
 
   // Moss cushions & flanking weathered offering cairn stones grounded at y = 0
-  g.box(CX - 19, 0, CZ + 8, CX - 11, 7, CZ + 16, rockMid);
-  g.box(CX - 18, 8, CZ + 9, CX - 12, 10, CZ + 15, rockLight);
-  g.box(CX + 11, 0, CZ - 16, CX + 19, 6, CZ - 9, rockDark);
-  g.box(CX + 12, 7, CZ - 15, CX + 18, 8, CZ - 10, mossPad);
+  g.box(CX - 19, 0, CZ + 8, CX - 11, 7, CZ + 16, rockMid, 'stone');
+  g.box(CX - 18, 8, CZ + 9, CX - 12, 10, CZ + 15, rockLight, 'stone');
+  g.box(CX + 11, 0, CZ - 16, CX + 19, 6, CZ - 9, rockDark, 'stone');
+  g.box(CX + 12, 7, CZ - 15, CX + 18, 8, CZ - 10, mossPad, 'foliage');
   if (isHighDetail) {
-    g.box(CX - 14, 0, CZ - 14, CX - 8, 3, CZ - 9, mossPad);
-    g.box(CX + 10, 0, CZ + 10, CX + 17, 4, CZ + 16, mossPad);
-    g.box(CX - 9, 17, CZ + 6, CX - 4, 19, CZ + 10, mossPad);
+    g.box(CX - 14, 0, CZ - 14, CX - 8, 3, CZ - 9, mossPad, 'foliage');
+    g.box(CX + 10, 0, CZ + 10, CX + 17, 4, CZ + 16, mossPad, 'foliage');
+    g.box(CX - 9, 17, CZ + 6, CX - 4, 19, CZ + 10, mossPad, 'foliage');
   }
 
   // 2. Gleaming unrusted silver-steel broadsword driven into the rock cleft (y = 18..55)
@@ -151,24 +151,24 @@ export function buildUnrustedStoneBlade(idOrCtx = ASSET_ID, maybeCtx = {}) {
   }
 
   // 3. Ornate winged cast-bronze crossguard (y = 55..59)
-  g.box(CX - 11, 56, CZ - 2, CX + 11, 58, CZ + 2, guardBronze, 'forged_metal');
-  g.box(CX - 4, 55, CZ - 3, CX + 4, 59, CZ + 3, guardGilt, 'forged_metal');
+  g.box(CX - 11, 56, CZ - 2, CX + 11, 58, CZ + 2, guardBronze, 'brass');
+  g.box(CX - 4, 55, CZ - 3, CX + 4, 59, CZ + 3, guardGilt, 'brass');
   // Upturned quillon wing tips
-  g.box(CX - 13, 57, CZ - 1, CX - 11, 60, CZ + 1, guardGilt, 'forged_metal');
-  g.box(CX + 11, 57, CZ - 1, CX + 13, 60, CZ + 1, guardGilt, 'forged_metal');
+  g.box(CX - 13, 57, CZ - 1, CX - 11, 60, CZ + 1, guardGilt, 'brass');
+  g.box(CX + 11, 57, CZ - 1, CX + 13, 60, CZ + 1, guardGilt, 'brass');
 
   // 4. Corded leather grip with gilded ferrules (y = 60..69)
-  g.box(CX - 1, 60, CZ - 1, CX + 1, 69, CZ + 1, gripLeather);
+  g.box(CX - 1, 60, CZ - 1, CX + 1, 69, CZ + 1, gripLeather, 'fur');
   if (isHighDetail) {
-    g.box(CX - 2, 60, CZ - 1, CX + 2, 60, CZ + 1, guardGilt, 'forged_metal');
-    g.box(CX - 2, 64, CZ - 1, CX + 2, 64, CZ + 1, guardBronze, 'forged_metal');
-    g.box(CX - 2, 69, CZ - 1, CX + 2, 69, CZ + 1, guardGilt, 'forged_metal');
+    g.box(CX - 2, 60, CZ - 1, CX + 2, 60, CZ + 1, guardGilt, 'brass');
+    g.box(CX - 2, 64, CZ - 1, CX + 2, 64, CZ + 1, guardBronze, 'brass');
+    g.box(CX - 2, 69, CZ - 1, CX + 2, 69, CZ + 1, guardGilt, 'brass');
   }
 
   // 5. Faceted bronze pommel housing & inset sapphire jewel (y = 70..74)
-  g.box(CX - 3, 70, CZ - 2, CX + 3, 73, CZ + 2, guardBronze, 'forged_metal');
-  g.box(CX - 2, 74, CZ - 1, CX + 2, 74, CZ + 1, guardGilt, 'forged_metal');
-  g.box(CX - 1, 71, CZ - 2, CX + 1, 72, CZ + 2, pommelGem, 'glazed_ceramic');
+  g.box(CX - 3, 70, CZ - 2, CX + 3, 73, CZ + 2, guardBronze, 'brass');
+  g.box(CX - 2, 74, CZ - 1, CX + 2, 74, CZ + 1, guardGilt, 'brass');
+  g.box(CX - 1, 71, CZ - 2, CX + 1, 72, CZ + 2, pommelGem, 'glaze');
 
   ctx?.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: lod };

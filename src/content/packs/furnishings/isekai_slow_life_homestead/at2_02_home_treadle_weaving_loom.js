@@ -276,7 +276,7 @@ function createPalette() {
     cherryDark: paint('timber', 0x543120),
     oakHoney: paint('timber', 0xa87a4a),
     beechLight: paint('timber', 0xc79e69),
-    hempCord: paint('timber', 0xb8a37b),
+    hempCord: paint('silk', 0xb8a37b),
     wroughtIron: paint('metal', 0x363a42),
     steelReed: paint('metal', 0x8a929c),
     brassGold: paint('metal', 0xd6ae4e),
@@ -287,60 +287,60 @@ function buildDoubleCastleFrameAndBeams(g, P) {
   // 1. Grounded mortised floor sleeper skids & 4 heavy cherrywood upright corner posts (y = 0..103)
   for (const px of [18, 90]) {
     // Full-length side floor sleeper skid resting flush on Y = 0 (z = 11..84, y = 0..4)
-    g.box(px, 0, 11, px + 5, 4, 84, P.cherryDark);
+    g.box(px, 0, 11, px + 5, 4, 84, P.cherryDark, 'timber');
     // Forged-iron floor-guard shoes at skid ends resting at Y = 0
-    g.box(px, 0, 11, px + 5, 1, 15, P.wroughtIron, MAT_METAL);
-    g.box(px, 0, 80, px + 5, 1, 84, P.wroughtIron, MAT_METAL);
+    g.box(px, 0, 11, px + 5, 1, 15, P.wroughtIron, 'forged_metal');
+    g.box(px, 0, 80, px + 5, 1, 84, P.wroughtIron, 'forged_metal');
 
     // Front & rear upright corner posts (z = 14..19 and z = 60..65, y = 4..100)
     for (const pz of [14, 60]) {
-      g.box(px, 4, pz, px + 5, 99, pz + 5, P.cherryWarm);
+      g.box(px, 4, pz, px + 5, 99, pz + 5, P.cherryWarm, 'timber');
       // Molded finial cap atop post (y = 100..103)
-      g.box(px - 1, 100, pz - 1, px + 6, 102, pz + 6, P.cherryDark);
-      g.box(px + 1, 103, pz + 1, px + 4, 104, pz + 4, P.brassGold, MAT_METAL);
+      g.box(px - 1, 100, pz - 1, px + 6, 102, pz + 6, P.cherryDark, 'endgrain');
+      g.box(px + 1, 103, pz + 1, px + 4, 104, pz + 4, P.brassGold, 'brass');
     }
 
     // Side structural rails: lower tie-rail, mid breast-level rail, top castle tie-rail
-    g.box(px + 1, 15, 20, px + 4, 19, 59, P.cherryDark);
-    g.box(px, 48, 13, px + 5, 53, 66, P.cherryLight);
-    g.box(px + 1, 95, 13, px + 4, 99, 66, P.cherryLight);
+    g.box(px + 1, 15, 20, px + 4, 19, 59, P.cherryDark, 'timber');
+    g.box(px, 48, 13, px + 5, 53, 66, P.cherryLight, 'timber');
+    g.box(px + 1, 95, 13, px + 4, 99, 66, P.cherryLight, 'timber');
 
     // Diagonal mortised knee braces stiffen the tall loom castle
     for (let i = 0; i < 6; i += 1) {
-      g.box(px + 1, 87 + i, 20 + i, px + 4, 89 + i, 22 + i, P.cherryDark);
-      g.box(px + 1, 87 + i, 58 - i, px + 4, 89 + i, 60 - i, P.cherryDark);
+      g.box(px + 1, 87 + i, 20 + i, px + 4, 89 + i, 22 + i, P.cherryDark, 'timber');
+      g.box(px + 1, 87 + i, 58 - i, px + 4, 89 + i, 60 - i, P.cherryDark, 'timber');
     }
   }
 
   // Rear & front lower transverse floor stretchers tying left & right skids
-  g.box(24, 1, 15, 89, 5, 19, P.cherryDark);
-  g.box(24, 1, 61, 89, 5, 65, P.cherryDark);
+  g.box(24, 1, 15, 89, 5, 19, P.cherryDark, 'timber');
+  g.box(24, 1, 61, 89, 5, 65, P.cherryDark, 'timber');
 
   // 2. Overhead Castle Pulley Crossbeam & 3 Brass Pulley Sheaves (y = 96..106, z = 34..42)
-  g.box(16, 96, 34, 97, 101, 42, P.cherryLight);
-  g.box(18, 101, 35, 95, 102, 41, P.cherryDark);
+  g.box(16, 96, 34, 97, 101, 42, P.cherryLight, 'timber');
+  g.box(18, 101, 35, 95, 102, 41, P.cherryDark, 'timber');
   for (const rx of [34, 57, 80]) {
-    g.box(rx - 2, 102, 36, rx + 2, 106, 40, P.wroughtIron, MAT_METAL);
-    g.box(rx - 1, 103, 35, rx + 1, 105, 41, P.brassGold, MAT_METAL);
+    g.box(rx - 2, 102, 36, rx + 2, 106, 40, P.wroughtIron, 'forged_metal');
+    g.box(rx - 1, 103, 35, rx + 1, 105, 41, P.brassGold, 'brass');
   }
 
   // 3. Bare Turned Rear Warp Beam (z = 16..18, y = 48..54) & Forged-Iron Ratchet Gear (NO baked yarn!)
-  g.box(24, 49, 15, 89, 53, 19, P.oakHoney);
-  g.box(24, 48, 16, 89, 54, 18, P.beechLight); // octagonal turned beam flats
+  g.box(24, 49, 15, 89, 53, 19, P.oakHoney, 'timber');
+  g.box(24, 48, 16, 89, 54, 18, P.beechLight, 'timber'); // octagonal turned beam flats
   // Wooden warp beam end flanges
-  g.box(25, 45, 12, 26, 57, 22, P.cherryDark);
-  g.box(87, 45, 12, 88, 57, 22, P.cherryDark);
+  g.box(25, 45, 12, 26, 57, 22, P.cherryDark, 'endgrain');
+  g.box(87, 45, 12, 88, 57, 22, P.cherryDark, 'endgrain');
   // Right-side forged-iron toothed ratchet wheel & pawl
-  g.box(96, 46, 13, 99, 56, 21, P.wroughtIron, MAT_METAL);
-  g.box(99, 50, 16, 101, 52, 18, P.brassGold, MAT_METAL);
+  g.box(96, 46, 13, 99, 56, 21, P.wroughtIron, 'forged_metal');
+  g.box(99, 50, 16, 101, 52, 18, P.brassGold, 'brass');
 
   // 4. Front Chamfered Breast Beam (y = 51..55 -> surfaceTopY = 0.896m) & Bare Cloth Take-Up Roller
-  g.box(17, 51, 61, 96, 55, 65, P.beechLight);
-  g.box(17, 55, 62, 96, 55, 64, P.oakHoney);
+  g.box(17, 51, 61, 96, 55, 65, P.beechLight, 'timber');
+  g.box(17, 55, 62, 96, 55, 64, P.oakHoney, 'timber');
   // Bare lower front cloth take-up roller (z = 54..58, y = 30..35; NO baked cloth bolt!)
-  g.box(24, 31, 54, 89, 34, 58, P.oakHoney);
-  g.box(24, 30, 55, 89, 35, 57, P.beechLight);
-  g.box(96, 28, 52, 99, 37, 60, P.wroughtIron, MAT_METAL); // take-up iron ratchet gear
+  g.box(24, 31, 54, 89, 34, 58, P.oakHoney, 'timber');
+  g.box(24, 30, 55, 89, 35, 57, P.beechLight, 'timber');
+  g.box(96, 28, 52, 99, 37, 60, P.wroughtIron, 'forged_metal'); // take-up iron ratchet gear
 }
 
 function buildHeddlesBeaterTreadlesAndBench(g, P) {
@@ -348,35 +348,35 @@ function buildHeddlesBeaterTreadlesAndBench(g, P) {
   // Empty wire heddles ready for dynamic warp threading
   for (const [hz, hyOff] of [[34, 2], [42, -2]]) {
     // Upper & lower cherrywood heddle shafts + side stiles
-    g.box(26, 73 + hyOff, hz, 87, 75 + hyOff, hz + 2, P.cherryWarm);
-    g.box(26, 42 + hyOff, hz, 87, 44 + hyOff, hz + 2, P.cherryWarm);
-    g.box(26, 44 + hyOff, hz, 27, 73 + hyOff, hz + 2, P.cherryDark);
-    g.box(86, 44 + hyOff, hz, 87, 73 + hyOff, hz + 2, P.cherryDark);
+    g.box(26, 73 + hyOff, hz, 87, 75 + hyOff, hz + 2, P.cherryWarm, 'timber');
+    g.box(26, 42 + hyOff, hz, 87, 44 + hyOff, hz + 2, P.cherryWarm, 'timber');
+    g.box(26, 44 + hyOff, hz, 27, 73 + hyOff, hz + 2, P.cherryDark, 'timber');
+    g.box(86, 44 + hyOff, hz, 87, 73 + hyOff, hz + 2, P.cherryDark, 'timber');
     // Taut hemp harness suspension cords up to castle pulley beam
-    g.box(34, 76 + hyOff, hz + 1, 34, 95, hz + 1, P.hempCord);
-    g.box(79, 76 + hyOff, hz + 1, 79, 95, hz + 1, P.hempCord);
+    g.box(34, 76 + hyOff, hz + 1, 34, 95, hz + 1, P.hempCord, 'fabric');
+    g.box(79, 76 + hyOff, hz + 1, 79, 95, hz + 1, P.hempCord, 'fabric');
     // Fine vertical metallic wire-heddle bars (empty heddle eyes)
     for (let wx = 30; wx <= 83; wx += 5) {
-      g.box(wx, 45 + hyOff, hz + 1, wx, 72 + hyOff, hz + 1, P.steelReed, MAT_METAL);
+      g.box(wx, 45 + hyOff, hz + 1, wx, 72 + hyOff, hz + 1, P.steelReed, 'iron');
     }
   }
 
   // 2. Overhead-Pivoted Swinging Beater & Steel Reed Frame (`batten_reed_frame`, z = 50..52)
   // Twin vertical side swords descending from castle rail pivot
-  g.box(24, 48, 50, 26, 95, 52, P.cherryLight);
-  g.box(87, 48, 50, 89, 95, 52, P.cherryLight);
-  g.box(23, 94, 49, 27, 97, 53, P.brassGold, MAT_METAL); // left pivot journal
-  g.box(86, 94, 49, 90, 97, 53, P.brassGold, MAT_METAL); // right pivot journal
+  g.box(24, 48, 50, 26, 95, 52, P.cherryLight, 'timber');
+  g.box(87, 48, 50, 89, 95, 52, P.cherryLight, 'timber');
+  g.box(23, 94, 49, 27, 97, 53, P.brassGold, 'brass'); // left pivot journal
+  g.box(86, 94, 49, 90, 97, 53, P.brassGold, 'brass'); // right pivot journal
   // Upper beater hand-cap rail & lower shuttle-race beam (empty, ZERO baked shuttle!)
-  g.box(24, 65, 50, 89, 68, 52, P.oakHoney);
-  g.box(24, 47, 50, 89, 50, 53, P.oakHoney);
+  g.box(24, 65, 50, 89, 68, 52, P.oakHoney, 'timber');
+  g.box(24, 47, 50, 89, 50, 53, P.oakHoney, 'timber');
   // Fine vertical forged-steel reed comb teeth (y = 51..64)
   for (let rx = 28; rx <= 85; rx += 3) {
-    g.box(rx, 51, 51, rx, 64, 51, P.steelReed, MAT_METAL);
+    g.box(rx, 51, 51, rx, 64, 51, P.steelReed, 'iron');
   }
 
   // 3. Four Hinged Beechwood Foot Treadle Pedals (`treadle_pedal_bank`, y = 5..14, z = 20..58)
-  g.box(24, 5, 19, 89, 6, 21, P.wroughtIron, MAT_METAL); // rear iron pedal hinge axle
+  g.box(24, 5, 19, 89, 6, 21, P.wroughtIron, 'forged_metal'); // rear iron pedal hinge axle
   const treadleXs = [40, 51, 62, 73];
   for (let i = 0; i < treadleXs.length; i += 1) {
     const tx = treadleXs[i];
@@ -386,24 +386,24 @@ function buildHeddlesBeaterTreadlesAndBench(g, P) {
       const z0 = 20 + step * 5;
       const z1 = Math.min(58, z0 + 5);
       const ty = 6 + Math.round((step / 7) * (4 + lift));
-      g.box(tx - 1, ty, z0, tx + 1, ty + 1, z1, P.beechLight);
+      g.box(tx - 1, ty, z0, tx + 1, ty + 1, z1, P.beechLight, 'timber');
     }
     // Vertical hemp tie-up lamm cord connecting treadle to heddle frame
-    g.box(tx, 10 + lift, 38, tx, 41, 38, P.hempCord);
+    g.box(tx, 10 + lift, 38, tx, 41, 38, P.hempCord, 'fabric');
   }
 
   // 4. Integrated Cherrywood Weaver's Bench (z = 71..85, y = 0..31) & Empty Under-Seat Tray (y = 11..12)
   for (const bx of [29, 80]) {
-    g.box(bx, 0, 72, bx + 4, 27, 84, P.cherryWarm);
-    g.box(bx, 0, 72, bx + 4, 1, 84, P.wroughtIron, MAT_METAL); // iron bench foot shoe
+    g.box(bx, 0, 72, bx + 4, 27, 84, P.cherryWarm, 'timber');
+    g.box(bx, 0, 72, bx + 4, 1, 84, P.wroughtIron, 'forged_metal'); // iron bench foot shoe
   }
   // Empty slatted under-seat yarn & shuttle storage tray (y = 11..12 -> top 0.208m; ZERO baked goods!)
-  g.box(34, 11, 73, 79, 12, 75, P.cherryDark);
-  g.box(34, 11, 77, 79, 12, 79, P.oakHoney);
-  g.box(34, 11, 81, 79, 12, 83, P.cherryDark);
+  g.box(34, 11, 73, 79, 12, 75, P.cherryDark, 'timber');
+  g.box(34, 11, 77, 79, 12, 79, P.oakHoney, 'timber');
+  g.box(34, 11, 81, 79, 12, 83, P.cherryDark, 'timber');
   // Smooth contoured cherrywood weaver's seat plank (y = 28..30 -> top 0.496m)
-  g.box(25, 28, 71, 88, 30, 85, P.cherryLight);
-  g.box(26, 30, 72, 87, 30, 84, P.beechLight);
+  g.box(25, 28, 71, 88, 30, 85, P.cherryLight, 'timber');
+  g.box(26, 30, 72, 87, 30, 84, P.beechLight, 'timber');
   // Guarantee unobstructed sitting headspace above weaver's bench
   g.clearBox(26, 31, 71, 87, 68, 85);
 }

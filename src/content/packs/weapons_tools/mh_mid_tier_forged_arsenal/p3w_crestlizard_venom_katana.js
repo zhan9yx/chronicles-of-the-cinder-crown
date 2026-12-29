@@ -4,7 +4,7 @@
  * `c11_mhg_crestlizard_venom_katana` (冠蜥剧毒太刀 / Crestlizard Venom Katana).
  *
  * High-detail 8mm voxel sculpt proportional to a 1.75m hunter (~1.384m tall):
- * - Slender curved single-edged forged-steel katana blade (`metallic_forged`) with razor
+ * - Slender curved single-edged forged-steel katana blade (`forged_metal`) with razor
  *   convex edge, dark tempered fuller, and backward-raked serrated dorsal venom barbs.
  * - Continuous glowing emerald-lime venom-gland channels (`emissive_rune`) recessed along
  *   the serrated spine and twin venom jewels on the openwork crestlizard-frill tsuba guard,
@@ -49,7 +49,7 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'forged_metal') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -71,6 +71,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   const P = {
     steelDark: coarsePaint('metal', 0x2a3236, 4),
@@ -96,32 +98,32 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. GROUNDED BONE-SPIKED KASHIRA POMMEL (y = 0..10, minY === 0)
   // =========================================================================
   // Flat forged-iron kashira base resting cleanly at y = 0..2
-  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 3, 3, CZ - 2, CX + 3, 6, CZ + 2, P.steelMid, 'metallic_forged');
-  clampBox(g, CX - 2, 7, CZ - 2, CX + 2, 9, CZ + 2, P.bronzeMid, 'metallic_forged');
+  clampBox(g, CX - 2, 0, CZ - 2, CX + 2, 2, CZ + 2, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 3, 3, CZ - 2, CX + 3, 6, CZ + 2, P.steelMid, 'forged_metal');
+  clampBox(g, CX - 2, 7, CZ - 2, CX + 2, 9, CZ + 2, P.bronzeMid, 'brass');
   // Curved ivory-bone pommel tail spurs jutting backward (-X) & forward (+X) above y = 2
-  clampBox(g, CX - 6, 3, CZ - 1, CX - 3, 5, CZ + 1, P.boneShade);
-  clampBox(g, CX - 8, 2, CZ, CX - 6, 4, CZ, P.boneIvory);
-  clampBox(g, CX + 3, 4, CZ - 1, CX + 5, 6, CZ + 1, P.boneIvory);
+  clampBox(g, CX - 6, 3, CZ - 1, CX - 3, 5, CZ + 1, P.boneShade, 'plaster');
+  clampBox(g, CX - 8, 2, CZ, CX - 6, 4, CZ, P.boneIvory, 'plaster');
+  clampBox(g, CX + 3, 4, CZ - 1, CX + 5, 6, CZ + 1, P.boneIvory, 'plaster');
 
   // =========================================================================
   // 2. SCALED LIZARD-HIDE & SILK-WRAPPED LONG TSUKA HILT (y = 10..45)
   // =========================================================================
   // Core scaled crestlizard-hide hilt oval
-  clampBox(g, CX - 2, 10, CZ - 2, CX + 2, 42, CZ + 2, P.scaleMid);
+  clampBox(g, CX - 2, 10, CZ - 2, CX + 2, 42, CZ + 2, P.scaleMid, 'scale');
   // Alternating diamond-laced silk cord wraps (tsuka-ito) exposing emerald lizard scales
   for (let y = 11; y <= 41; y += 3) {
-    clampBox(g, CX - 2, y, CZ - 2, CX + 2, y + 1, CZ + 2, y % 6 === 1 ? P.silkPlum : P.silkDark);
+    clampBox(g, CX - 2, y, CZ - 2, CX + 2, y + 1, CZ + 2, y % 6 === 1 ? P.silkPlum : P.silkDark, 'silk');
     // Exposed emerald-scale diamond lozenge on both cheeks
-    clampBox(g, CX - 1, y + 2, CZ - 2, CX + 1, y + 2, CZ - 2, P.scaleLight);
-    clampBox(g, CX - 1, y + 2, CZ + 2, CX + 1, y + 2, CZ + 2, P.scaleLight);
+    clampBox(g, CX - 1, y + 2, CZ - 2, CX + 1, y + 2, CZ - 2, P.scaleLight, 'scale');
+    clampBox(g, CX - 1, y + 2, CZ + 2, CX + 1, y + 2, CZ + 2, P.scaleLight, 'scale');
   }
   // Bronze menuki crest ornaments tucked into grip sides
-  clampBox(g, CX - 1, 22, CZ + 2, CX + 1, 25, CZ + 2, P.bronzeBright, 'metallic_forged');
-  clampBox(g, CX - 1, 31, CZ - 2, CX + 1, 34, CZ - 2, P.bronzeBright, 'metallic_forged');
+  clampBox(g, CX - 1, 22, CZ + 2, CX + 1, 25, CZ + 2, P.bronzeBright, 'brass');
+  clampBox(g, CX - 1, 31, CZ - 2, CX + 1, 34, CZ - 2, P.bronzeBright, 'brass');
   // Forged-iron fuchi collar joining grip to tsuba guard (y = 43..45)
-  clampBox(g, CX - 3, 43, CZ - 2, CX + 3, 45, CZ + 2, P.steelDark, 'metallic_forged');
-  clampBox(g, CX - 3, 44, CZ - 2, CX + 3, 44, CZ + 2, P.bronzeMid, 'metallic_forged');
+  clampBox(g, CX - 3, 43, CZ - 2, CX + 3, 45, CZ + 2, P.steelDark, 'forged_metal');
+  clampBox(g, CX - 3, 44, CZ - 2, CX + 3, 44, CZ + 2, P.bronzeMid, 'brass');
 
   // =========================================================================
   // 3. CRESTLIZARD HEAD-CREST OPENWORK TSUBA GUARD (y = 46..51)
@@ -132,7 +134,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const ell = (dx * dx) / 100 + (dz * dz) / 36;
       if (ell <= 1.0) {
         const col = ell > 0.72 ? P.bronzeMid : ell > 0.45 ? P.steelMid : P.steelDark;
-        clampBox(g, CX + dx, 46, CZ + dz, CX + dx, 49, CZ + dz, col, 'metallic_forged');
+        clampBox(g, CX + dx, 46, CZ + dz, CX + dx, 49, CZ + dz, col, ell > 0.72 ? 'brass' : 'forged_metal');
       }
     }
   }
@@ -140,12 +142,12 @@ export function build(idOrCtx = {}, maybeCtx) {
   g.clearBox(CX - 7, 46, CZ - 2, CX - 5, 49, CZ + 2);
   g.clearBox(CX + 5, 46, CZ - 2, CX + 7, 49, CZ + 2);
   // Sculpted upturned crestlizard horn-spines flaring off the tsuba rim
-  clampBox(g, CX - 12, 48, CZ - 1, CX - 9, 52, CZ + 1, P.boneIvory);
-  clampBox(g, CX + 9, 48, CZ - 1, CX + 12, 53, CZ + 1, P.boneIvory);
-  clampBox(g, CX - 8, 48, CZ - 7, CX - 5, 51, CZ - 5, P.boneShade);
-  clampBox(g, CX - 8, 48, CZ + 5, CX - 5, 51, CZ + 7, P.boneShade);
-  clampBox(g, CX + 5, 48, CZ - 7, CX + 8, 51, CZ - 5, P.boneShade);
-  clampBox(g, CX + 5, 48, CZ + 5, CX + 8, 51, CZ + 7, P.boneShade);
+  clampBox(g, CX - 12, 48, CZ - 1, CX - 9, 52, CZ + 1, P.boneIvory, 'plaster');
+  clampBox(g, CX + 9, 48, CZ - 1, CX + 12, 53, CZ + 1, P.boneIvory, 'plaster');
+  clampBox(g, CX - 8, 48, CZ - 7, CX - 5, 51, CZ - 5, P.boneShade, 'plaster');
+  clampBox(g, CX - 8, 48, CZ + 5, CX - 5, 51, CZ + 7, P.boneShade, 'plaster');
+  clampBox(g, CX + 5, 48, CZ - 7, CX + 8, 51, CZ - 5, P.boneShade, 'plaster');
+  clampBox(g, CX + 5, 48, CZ + 5, CX + 8, 51, CZ + 7, P.boneShade, 'plaster');
   // Twin glowing emerald venom eye-jewels set into the tsuba cheeks
   clampBox(g, CX - 3, 47, CZ + 4, CX - 1, 49, CZ + 5, P.venomBright, 'emissive_rune');
   clampBox(g, CX - 3, 47, CZ - 5, CX - 1, 49, CZ - 4, P.venomBright, 'emissive_rune');
@@ -154,8 +156,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 4. CURVED SINGLE-EDGED KATANA BLADE & SERRATED VENOM SPINE (y = 50..172)
   // =========================================================================
   // Bronze-and-steel habaki blade collar (y = 50..56)
-  clampBox(g, CX - 3, 50, CZ - 2, CX + 4, 56, CZ + 2, P.bronzeBright, 'metallic_forged');
-  clampBox(g, CX - 2, 52, CZ - 2, CX + 3, 55, CZ + 2, P.steelDark, 'metallic_forged');
+  clampBox(g, CX - 3, 50, CZ - 2, CX + 4, 56, CZ + 2, P.bronzeBright, 'brass');
+  clampBox(g, CX - 2, 52, CZ - 2, CX + 3, 55, CZ + 2, P.steelDark, 'forged_metal');
 
   // Curved single-edged katana blade sweeping gracefully backward (-X)
   for (let y = 57; y <= 172; y += 1) {
@@ -172,15 +174,15 @@ export function build(idOrCtx = {}, maybeCtx) {
     const xEdge = CX + curveX + widthEdge;
 
     // Dorsal steel spine (thickest part, 3 voxels in Z)
-    clampBox(g, xSpine, y, CZ - 1, xSpine + 1, y, CZ + 1, P.steelDark, 'metallic_forged');
+    clampBox(g, xSpine, y, CZ - 1, xSpine + 1, y, CZ + 1, P.steelDark, 'forged_metal');
     // Tempered mid-blade shinogi flat
     if (xSpine + 2 <= xEdge - 2) {
-      clampBox(g, xSpine + 2, y, CZ - 1, xEdge - 2, y, CZ + 1, P.steelMid, 'metallic_forged');
+      clampBox(g, xSpine + 2, y, CZ - 1, xEdge - 2, y, CZ + 1, P.steelMid, 'forged_metal');
     }
     // Gleaming razor-sharp convex cutting edge (+X side, thin in Z)
-    clampBox(g, Math.max(xSpine + 1, xEdge - 1), y, CZ, xEdge, y, CZ, P.steelEdge, 'metallic_forged');
+    clampBox(g, Math.max(xSpine + 1, xEdge - 1), y, CZ, xEdge, y, CZ, P.steelEdge, 'forged_metal');
     if (!isKissaki && xEdge - 2 >= xSpine + 1) {
-      clampBox(g, xEdge - 2, y, CZ, xEdge - 2, y, CZ, P.steelLight, 'metallic_forged');
+      clampBox(g, xEdge - 2, y, CZ, xEdge - 2, y, CZ, P.steelLight, 'forged_metal');
     }
 
     // Continuous glowing emerald venom-gland fuller groove along BOTH faces of dorsal spine
@@ -197,7 +199,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     if (y >= 64 && y <= 152 && barbPhase >= 0 && barbPhase <= 4) {
       const barbReach = barbPhase <= 2 ? barbPhase + 1 : 5 - barbPhase;
       const bx0 = xSpine - barbReach;
-      clampBox(g, bx0, y, CZ, xSpine - 1, y, CZ, barbPhase === 2 ? P.boneIvory : P.steelDark, 'metallic_forged');
+      clampBox(g, bx0, y, CZ, xSpine - 1, y, CZ, barbPhase === 2 ? P.boneIvory : P.steelDark, barbPhase === 2 ? 'plaster' : 'forged_metal');
       // Glowing venom droplet lining the base notch of each dorsal barb
       if (barbPhase === 1 || barbPhase === 2) {
         clampBox(g, xSpine - 1, y, CZ, xSpine, y, CZ, P.venomBright, 'emissive_rune');

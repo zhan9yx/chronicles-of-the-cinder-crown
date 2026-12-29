@@ -102,7 +102,7 @@ function buildCoastalStonewarePlate(g, pal) {
             : d > 0.80
               ? pal.seaMistRim(x, y, z)
               : pal.seaMistFloor(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -133,7 +133,7 @@ function buildCoastalStonewarePlate(g, pal) {
         } else {
           col = pal.seaMistRim(x, y, z);
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -160,7 +160,7 @@ function buildLemonButterAndSpinach(g, pal, isLod1) {
         : d > 0.76
           ? pal.butterAmber(x, 10, z)
           : pal.butterGold(x, 10, z);
-      g.set(x, 10, z, col, 'glazed_ceramic');
+      g.set(x, 10, z, col, 'glaze');
     }
   }
 
@@ -184,7 +184,7 @@ function buildLemonButterAndSpinach(g, pal, isLod1) {
         let col = pal.spinachMid(x, y, z);
         if (fold < -0.45) col = pal.spinachDark(x, y, z);
         else if (isOilGloss) col = pal.spinachBright(x, y, z);
-        g.set(x, y, z, col, isOilGloss ? 'glazed_ceramic' : 1);
+        g.set(x, y, z, col, isOilGloss ? 'glaze' : 1);
       }
     }
   }
@@ -251,7 +251,7 @@ function buildSaltedCodFillet(g, pal, isLod1) {
             col = pal.crustDeep(x, y, z);
           } else if (searNoise > 0.45) {
             col = pal.crustCrisp(x, y, z);
-            if (hash2D(x, z, 43) > 0.62) mat = 'glazed_ceramic';
+            if (hash2D(x, z, 43) > 0.62) mat = 'glaze';
           } else if (searNoise < -0.42) {
             col = pal.crustBrown(x, y, z);
           } else {
@@ -361,8 +361,8 @@ function buildSidesAndGarnish(g, pal, isLod1) {
     { x: CX - 13, y: 11.6, z: CZ + 6, rx: 1.3, ry: 1.2, rz: 1.5 },
   ];
   for (const o of olives) {
-    g.ellipsoid(o.x, o.y, o.z, o.rx, o.ry, o.rz, pal.oliveBlack, 'glazed_ceramic');
-    g.set(o.x, Math.round(o.y + 1), o.z, pal.oliveGloss(o.x, Math.round(o.y + 1), o.z), 'glazed_ceramic');
+    g.ellipsoid(o.x, o.y, o.z, o.rx, o.ry, o.rz, pal.oliveBlack, 'glaze');
+    g.set(o.x, Math.round(o.y + 1), o.z, pal.oliveGloss(o.x, Math.round(o.y + 1), o.z), 'glaze');
   }
 
   // 3. Fresh curved yellow lemon wedge on the front-right of the plate
@@ -387,7 +387,7 @@ function buildSidesAndGarnish(g, pal, isLod1) {
         } else if (distFromRind < 1.55) {
           g.set(wx, wy, wz, pal.lemonPith(wx, wy, wz));
         } else {
-          g.set(wx, wy, wz, pal.lemonPulp(wx, wy, wz), 'glazed_ceramic');
+          g.set(wx, wy, wz, pal.lemonPulp(wx, wy, wz), 'glaze');
         }
       }
     }
@@ -397,6 +397,8 @@ function buildSidesAndGarnish(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     clayFoot: paint('ashlar', 0x6b5c4d),

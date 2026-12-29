@@ -214,8 +214,8 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
   const oakTrim = paint('timber', 0x6e4425);
 
   // semantic: braided_hemp_rope (1-voxel fine paint)
-  const hempLight = paint('thatch', 0xd4b986);
-  const hempDark = paint('thatch', 0xa68959);
+  const hempLight = paint('silk', 0xd4b986);
+  const hempDark = paint('silk', 0xa68959);
 
   // semantic: forged_iron_clevis & brass hardware (1-voxel fine paint)
   const ironDark = paint('metal', 0x2b3138);
@@ -243,23 +243,23 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
   // 1. Chamfered two-tier mossy cobblestone footing pads & carved side curbs (y = 0..8)
   for (const lx of [LEFT_X, RIGHT_X]) {
     // Grounded connecting curb slab between front and rear feet
-    g.box(lx - 6, 0, FOOT_BACK_Z + 5, lx + 6, 3, FOOT_FRONT_Z - 5, stoneDark);
-    g.box(lx - 5, 4, FOOT_BACK_Z + 6, lx + 5, 4, FOOT_FRONT_Z - 6, stoneBase);
+    g.box(lx - 6, 0, FOOT_BACK_Z + 5, lx + 6, 3, FOOT_FRONT_Z - 5, stoneDark, 'ashlar');
+    g.box(lx - 5, 4, FOOT_BACK_Z + 6, lx + 5, 4, FOOT_FRONT_Z - 6, stoneBase, 'ashlar');
     // Decorative dressed coping stones along curb center
     for (let czCurb = FOOT_BACK_Z + 11; czCurb <= FOOT_FRONT_Z - 11; czCurb += 8) {
-      g.box(lx - 4, 5, czCurb - 2, lx + 4, 5, czCurb + 2, stoneTrim);
+      g.box(lx - 4, 5, czCurb - 2, lx + 4, 5, czCurb + 2, stoneTrim, 'ashlar');
     }
 
     for (const lz of [FOOT_BACK_Z, FOOT_FRONT_Z]) {
       // Lower wide stepped plinth pad (y = 0..4)
-      g.box(lx - 9, 0, lz - 9, lx + 9, 3, lz + 9, stoneDark);
-      g.box(lx - 8, 4, lz - 8, lx + 8, 4, lz + 8, stoneBase);
+      g.box(lx - 9, 0, lz - 9, lx + 9, 3, lz + 9, stoneDark, 'ashlar');
+      g.box(lx - 8, 4, lz - 8, lx + 8, 4, lz + 8, stoneBase, 'ashlar');
       // Chamfered upper ashlar pier cap (y = 5..7)
-      g.box(lx - 7, 5, lz - 7, lx + 7, 6, lz + 7, stoneBase);
-      g.box(lx - 6, 7, lz - 6, lx + 6, 7, lz + 6, stoneTrim);
+      g.box(lx - 7, 5, lz - 7, lx + 7, 6, lz + 7, stoneBase, 'ashlar');
+      g.box(lx - 6, 7, lz - 6, lx + 6, 7, lz + 6, stoneTrim, 'ashlar');
       // Subtle moss collar framing top pad edge
-      g.box(lx - 6, 5, lz - 8, lx + 6, 5, lz - 7, mossPad);
-      g.box(lx - 6, 5, lz + 7, lx + 6, 5, lz + 8, mossPad);
+      g.box(lx - 6, 5, lz - 8, lx + 6, 5, lz - 7, mossPad, 'foliage');
+      g.box(lx - 6, 5, lz + 7, lx + 6, 5, lz + 8, mossPad, 'foliage');
       // Forged-iron bolted anchor shoe wrapping base of angled timber leg (y = 7..11)
       g.box(lx - 4, 7, lz - 4, lx + 4, 10, lz + 4, ironDark, 'forged_metal');
       g.box(lx - 5, 8, lz - 5, lx - 4, 9, lz - 4, ironEdge, 'forged_metal');
@@ -271,10 +271,10 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
       if (isHighDetail) {
         const outX = lx < CX ? -8 : 8;
         const outZ = lz < CZ ? -8 : 8;
-        g.box(lx + outX, 4, lz + outZ, lx + outX, 6, lz + outZ, grassBright);
-        g.set(lx + outX, 7, lz + outZ, blossomPink(lx + outX, 7, lz + outZ));
-        g.box(lx + outX, 4, lz + (lz < CZ ? -5 : 5), lx + outX, 5, lz + (lz < CZ ? -5 : 5), mossPad);
-        g.set(lx + outX, 6, lz + (lz < CZ ? -5 : 5), blossomCream(lx + outX, 6, lz));
+        g.box(lx + outX, 4, lz + outZ, lx + outX, 6, lz + outZ, grassBright, 'foliage');
+        g.set(lx + outX, 7, lz + outZ, blossomPink(lx + outX, 7, lz + outZ), 'silk');
+        g.box(lx + outX, 4, lz + (lz < CZ ? -5 : 5), lx + outX, 5, lz + (lz < CZ ? -5 : 5), mossPad, 'foliage');
+        g.set(lx + outX, 6, lz + (lz < CZ ? -5 : 5), blossomCream(lx + outX, 6, lz), 'silk');
       }
     }
   }
@@ -282,13 +282,13 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
   // 2. Smooth-swept cedar A-frame side trestles with mortised cross-bars & iron gussets
   for (const lx of [LEFT_X, RIGHT_X]) {
     // Smooth angled front & back legs converging cleanly into apex
-    drawSmoothBeam(g, lx, 8, FOOT_BACK_Z, lx, TOP_Y, CZ, 3.2, 3.2, cedarMain);
-    drawSmoothBeam(g, lx, 8, FOOT_FRONT_Z, lx, TOP_Y, CZ, 3.2, 3.2, cedarMain);
+    drawSmoothBeam(g, lx, 8, FOOT_BACK_Z, lx, TOP_Y, CZ, 3.2, 3.2, cedarMain, 'timber');
+    drawSmoothBeam(g, lx, 8, FOOT_FRONT_Z, lx, TOP_Y, CZ, 3.2, 3.2, cedarMain, 'timber');
 
     // Subtle warm edge inlay along outer leg faces for crisp silhouette definition
     if (isHighDetail) {
-      drawSmoothBeam(g, lx, 12, FOOT_BACK_Z + 1, lx, TOP_Y - 6, CZ, 1.2, 2.0, cedarWarm);
-      drawSmoothBeam(g, lx, 12, FOOT_FRONT_Z - 1, lx, TOP_Y - 6, CZ, 1.2, 2.0, cedarWarm);
+      drawSmoothBeam(g, lx, 12, FOOT_BACK_Z + 1, lx, TOP_Y - 6, CZ, 1.2, 2.0, cedarWarm, 'timber');
+      drawSmoothBeam(g, lx, 12, FOOT_FRONT_Z - 1, lx, TOP_Y - 6, CZ, 1.2, 2.0, cedarWarm, 'timber');
     }
 
     // Iron reinforcement strap bands mid-leg
@@ -296,8 +296,8 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
     g.box(lx - 4, 38, CZ + 19, lx + 4, 41, CZ + 25, ironDark, 'forged_metal');
 
     // Lower A-frame horizontal tie bar (y = 36..41) with mortised shoulder caps
-    g.box(lx - 3, 36, CZ - 22, lx + 3, 41, CZ + 22, cedarDark);
-    g.box(lx - 4, 37, CZ - 21, lx + 4, 40, CZ + 21, cedarMain);
+    g.box(lx - 3, 36, CZ - 22, lx + 3, 41, CZ + 22, cedarDark, 'timber');
+    g.box(lx - 4, 37, CZ - 21, lx + 4, 40, CZ + 21, cedarMain, 'timber');
     // Brass bolt heads pinning the tie bar
     for (const bz of [CZ - 21, CZ + 21]) {
       g.set(lx - 4, 38, bz, brassBell(lx - 4, 38, bz), 'forged_metal');
@@ -305,8 +305,8 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
     }
 
     // Upper A-frame collar tie (y = 79..84)
-    g.box(lx - 3, 79, CZ - 11, lx + 3, 84, CZ + 11, cedarDark);
-    g.box(lx - 4, 80, CZ - 10, lx + 4, 83, CZ + 10, cedarMain);
+    g.box(lx - 3, 79, CZ - 11, lx + 3, 84, CZ + 11, cedarDark, 'timber');
+    g.box(lx - 4, 80, CZ - 10, lx + 4, 83, CZ + 10, cedarMain, 'timber');
 
     // Forged-iron apex gusset plates & brass rivets capping A-frame top
     g.box(lx - 5, TOP_Y - 5, CZ - 6, lx + 5, TOP_Y + 5, CZ + 6, ironDark, 'forged_metal');
@@ -320,10 +320,10 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
   }
 
   // 3. Heavy mortised top crossbeam, carved end finials, diagonal knee braces & tip lanterns
-  g.box(6, TOP_Y - 4, CZ - 5, 126, TOP_Y + 4, CZ + 5, cedarMain);
+  g.box(6, TOP_Y - 4, CZ - 5, 126, TOP_Y + 4, CZ + 5, cedarMain, 'timber');
   // Dark chamfered upper cap & lower drip ridge along top crossbeam
-  g.box(6, TOP_Y + 4, CZ - 4, 126, TOP_Y + 5, CZ + 4, cedarDark);
-  g.box(6, TOP_Y - 5, CZ - 4, 126, TOP_Y - 4, CZ + 4, cedarDark);
+  g.box(6, TOP_Y + 4, CZ - 4, 126, TOP_Y + 5, CZ + 4, cedarDark, 'timber');
+  g.box(6, TOP_Y - 5, CZ - 4, 126, TOP_Y - 4, CZ + 4, cedarDark, 'timber');
 
   // Carved stepped beam-end finials + forged-iron collars + hanging warm miniature lanterns
   for (const ex of [6, 126]) {
@@ -331,7 +331,7 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
     // End collar iron band
     g.box(ex - 1, TOP_Y - 5, CZ - 6, ex + 1, TOP_Y + 5, CZ + 6, ironDark, 'forged_metal');
     // Carved wood finial cap
-    g.box(ex - dir * 2, TOP_Y - 3, CZ - 4, ex, TOP_Y + 3, CZ + 4, cedarWarm);
+    g.box(ex - dir * 2, TOP_Y - 3, CZ - 4, ex, TOP_Y + 3, CZ + 4, cedarWarm, 'timber');
     g.box(ex - dir * 3, TOP_Y - 2, CZ - 2, ex - dir * 2, TOP_Y + 2, CZ + 2, brassBell, 'forged_metal');
     // Hanging brass festival lantern suspended cleanly below beam tip
     const lx = ex + dir * 2;
@@ -345,12 +345,12 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
       g.box(lx + rx, TOP_Y - 17, CZ + rz, lx + rx, TOP_Y - 12, CZ + rz, ironDark, 'forged_metal');
     }
     g.box(lx - 2, TOP_Y - 19, CZ - 2, lx + 2, TOP_Y - 17, CZ + 2, brassDeep, 'forged_metal');
-    g.box(lx, TOP_Y - 22, CZ, lx, TOP_Y - 19, CZ, blossomPink);
+    g.box(lx, TOP_Y - 22, CZ, lx, TOP_Y - 19, CZ, blossomPink, 'silk');
   }
 
   // Smooth diagonal knee braces tying A-frames up into the top crossbeam
-  drawSmoothBraceXY(g, LEFT_X + 3, 84, CZ, LEFT_X + 22, TOP_Y - 3, 2.5, 2.6, cedarDark);
-  drawSmoothBraceXY(g, RIGHT_X - 3, 84, CZ, RIGHT_X - 22, TOP_Y - 3, 2.5, 2.6, cedarDark);
+  drawSmoothBraceXY(g, LEFT_X + 3, 84, CZ, LEFT_X + 22, TOP_Y - 3, 2.5, 2.6, cedarDark, 'timber');
+  drawSmoothBraceXY(g, RIGHT_X - 3, 84, CZ, RIGHT_X - 22, TOP_Y - 3, 2.5, 2.6, cedarDark, 'timber');
   // Brass dowel pins at knee brace ends
   for (const [px, py] of [
     [LEFT_X + 4, 86], [LEFT_X + 20, TOP_Y - 4],
@@ -376,9 +376,9 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
       const twist = Math.floor(y / 3) % 2;
       const cMain = twist === 0 ? hempLight : hempDark;
       const cSide = twist === 0 ? hempDark : hempLight;
-      g.box(rx - 1, y, CZ - 1, rx + 1, y, CZ + 1, cMain);
+      g.box(rx - 1, y, CZ - 1, rx + 1, y, CZ + 1, cMain, 'fabric');
       // Slight diagonal braid highlight along corners
-      g.set(rx + (twist ? -1 : 1), y, CZ + (twist ? 1 : -1), cSide(rx, y, CZ));
+      g.set(rx + (twist ? -1 : 1), y, CZ + (twist ? 1 : -1), cSide(rx, y, CZ), 'fabric');
     }
     // Iron ferrule collar where main rope splits into Y-bridle
     g.box(rx - 2, 39, CZ - 2, rx + 2, 42, CZ + 2, ironDark, 'forged_metal');
@@ -386,8 +386,8 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
     g.set(rx, 40, CZ - 2, brassBell(rx, 40, CZ - 2), 'forged_metal');
 
     // Split Y-bridle braided hemp ropes anchoring cleanly to front & rear iron seat eyes
-    drawRopeLine(g, rx, 40, CZ, rx, 29, CZ - 10, 0, hempLight, hempDark);
-    drawRopeLine(g, rx, 40, CZ, rx, 29, CZ + 10, 0, hempLight, hempDark);
+    drawRopeLine(g, rx, 40, CZ, rx, 29, CZ - 10, 0, hempLight, hempDark, 'fabric');
+    drawRopeLine(g, rx, 40, CZ, rx, 29, CZ + 10, 0, hempLight, hempDark, 'fabric');
     // Forged-iron seat eye-bolts clasping the bridle ends
     for (const sz of [CZ - 10, CZ + 10]) {
       g.box(rx - 1, 28, sz - 1, rx + 1, 31, sz + 1, ironDark, 'forged_metal');
@@ -405,16 +405,16 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
         const gx = Math.round(ROPE_L + 3 + (ROPE_R - ROPE_L - 6) * t);
         const sag = Math.round(Math.sin(t * Math.PI) * 5);
         const gy = TOP_Y - 1 - sag;
-        g.box(gx, gy - 1, faceZ, gx, gy + 1, faceZ, vineGreen);
+        g.box(gx, gy - 1, faceZ, gx, gy + 1, faceZ, vineGreen, 'foliage');
         // Anchor upper end into crossbeam face
         if (i === 0 || i === spanSteps || sag <= 1) {
-          g.box(gx, gy, faceZ < CZ ? faceZ + 1 : faceZ - 1, gx, TOP_Y, faceZ < CZ ? faceZ + 1 : faceZ - 1, vineGreen);
+          g.box(gx, gy, faceZ < CZ ? faceZ + 1 : faceZ - 1, gx, TOP_Y, faceZ < CZ ? faceZ + 1 : faceZ - 1, vineGreen, 'foliage');
         }
         // Clusters of pink, peach, and cream spring blossoms along the vine
         if (i % 4 === 2) {
           const bCol = (i / 4) % 3 === 0 ? blossomPink : ((i / 4) % 3 === 1 ? blossomPeach : blossomCream);
-          g.box(gx - 1, gy - 1, faceZ, gx + 1, gy + 1, faceZ, bCol);
-          g.set(gx, gy, faceZ + (faceZ < CZ ? -1 : 1), bCol(gx, gy, faceZ));
+          g.box(gx - 1, gy - 1, faceZ, gx + 1, gy + 1, faceZ, bCol, 'silk');
+          g.set(gx, gy, faceZ + (faceZ < CZ ? -1 : 1), bCol(gx, gy, faceZ), 'silk');
         }
       }
     }
@@ -428,10 +428,10 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
           const gx = Math.round(xStart + (xEnd - xStart) * t);
           const sag = Math.round(Math.sin(t * Math.PI) * 4);
           const gy = TOP_Y - 1 - sag;
-          g.box(gx, gy - 1, faceZ, gx, gy + 1, faceZ, vineGreen);
+          g.box(gx, gy - 1, faceZ, gx, gy + 1, faceZ, vineGreen, 'foliage');
           if (i % 4 === 1) {
             const bCol = ((i + (xStart > CX ? 1 : 0)) % 2 === 0) ? blossomPink : blossomCream;
-            g.box(gx - 1, gy - 1, faceZ, gx + 1, gy + 1, faceZ, bCol);
+            g.box(gx - 1, gy - 1, faceZ, gx + 1, gy + 1, faceZ, bCol, 'silk');
           }
         }
       }
@@ -441,24 +441,24 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
     for (let vx = LEFT_X + 4; vx <= RIGHT_X - 4; vx += 4) {
       if (Math.abs(vx - ROPE_L) <= 4 || Math.abs(vx - ROPE_R) <= 4) continue;
       const vz = CZ + ((vx / 4) % 2 === 0 ? -2 : 2);
-      g.box(vx - 1, TOP_Y + 6, vz - 1, vx + 1, TOP_Y + 6, vz + 1, vineGreen);
+      g.box(vx - 1, TOP_Y + 6, vz - 1, vx + 1, TOP_Y + 6, vz + 1, vineGreen, 'foliage');
       if ((vx / 4) % 2 === 0) {
-        g.set(vx, TOP_Y + 7, vz, blossomPink(vx, TOP_Y + 7, vz));
+        g.set(vx, TOP_Y + 7, vz, blossomPink(vx, TOP_Y + 7, vz), 'silk');
       } else {
-        g.set(vx, TOP_Y + 7, vz, blossomCream(vx, TOP_Y + 7, vz));
+        g.set(vx, TOP_Y + 7, vz, blossomCream(vx, TOP_Y + 7, vz), 'silk');
       }
     }
   }
 
   // 6. Contoured slatted oak swing seat, low curved backrest rail, armrests & quilted cushion
   // Underside cross cleats anchored solidly into seat plank (y = 24..25)
-  g.box(ROPE_L - 5, 24, CZ - 11, ROPE_L + 2, 25, CZ + 11, oakTrim);
-  g.box(ROPE_R - 2, 24, CZ - 11, ROPE_R + 5, 25, CZ + 11, oakTrim);
+  g.box(ROPE_L - 5, 24, CZ - 11, ROPE_L + 2, 25, CZ + 11, oakTrim, 'timber');
+  g.box(ROPE_R - 2, 24, CZ - 11, ROPE_R + 5, 25, CZ + 11, oakTrim, 'timber');
   // Wide slatted oak seat deck (y = 26..28)
   for (let sz = CZ - 12; sz <= CZ + 12; sz += 1) {
     // Subtle dark groove lines between oak seat planks
     const isGap = (sz === CZ - 6 || sz === CZ || sz === CZ + 6);
-    g.box(ROPE_L - 6, 26, sz, ROPE_R + 6, 28, sz, isGap ? cedarDark : oakSeat);
+    g.box(ROPE_L - 6, 26, sz, ROPE_R + 6, 28, sz, isGap ? cedarDark : oakSeat, 'timber');
   }
   // Rounded iron side trim brackets holding plank ends together
   g.box(ROPE_L - 6, 26, CZ - 12, ROPE_L - 5, 29, CZ + 12, ironDark, 'forged_metal');
@@ -466,38 +466,38 @@ export function buildSpringOutingSwing(idOrCtx = ASSET_ID, maybeCtx = {}) {
 
   // Turned wooden side armrests & corner posts rising from seat to meet bridle ropes
   for (const ax of [ROPE_L - 3, ROPE_R + 3]) {
-    g.box(ax - 1, 29, CZ - 11, ax + 1, 37, CZ - 9, oakTrim);
-    g.box(ax - 1, 29, CZ + 9, ax + 1, 34, CZ + 11, oakTrim);
-    g.box(ax - 1, 34, CZ - 10, ax + 1, 36, CZ + 10, cedarWarm);
+    g.box(ax - 1, 29, CZ - 11, ax + 1, 37, CZ - 9, oakTrim, 'timber');
+    g.box(ax - 1, 29, CZ + 9, ax + 1, 34, CZ + 11, oakTrim, 'timber');
+    g.box(ax - 1, 34, CZ - 10, ax + 1, 36, CZ + 10, cedarWarm, 'timber');
   }
   // Low sculpted slatted backrest rail along rear edge (-Z)
-  g.box(ROPE_L - 3, 35, CZ - 11, ROPE_R + 3, 38, CZ - 9, oakSeat);
-  g.box(ROPE_L - 4, 38, CZ - 11, ROPE_R + 4, 39, CZ - 9, cedarDark);
+  g.box(ROPE_L - 3, 35, CZ - 11, ROPE_R + 3, 38, CZ - 9, oakSeat, 'timber');
+  g.box(ROPE_L - 4, 38, CZ - 11, ROPE_R + 4, 39, CZ - 9, cedarDark, 'timber');
   for (let bx = ROPE_L + 4; bx <= ROPE_R - 4; bx += 6) {
-    g.box(bx - 1, 29, CZ - 10, bx + 1, 35, CZ - 10, oakTrim);
+    g.box(bx - 1, 29, CZ - 10, bx + 1, 35, CZ - 10, oakTrim, 'timber');
   }
 
   // Quilted woven meadow-green & cream spring cushion with piped border & 4 corner tassels
-  g.box(ROPE_L + 1, 29, CZ - 8, ROPE_R - 1, 31, CZ + 9, cushionGreen);
+  g.box(ROPE_L + 1, 29, CZ - 8, ROPE_R - 1, 31, CZ + 9, cushionGreen, 'silk');
   // Subtle quilted diamond tufting & raised center loft
-  g.box(ROPE_L + 3, 32, CZ - 6, ROPE_R - 3, 32, CZ + 7, cushionGreen);
+  g.box(ROPE_L + 3, 32, CZ - 6, ROPE_R - 3, 32, CZ + 7, cushionGreen, 'silk');
   if (isHighDetail) {
     // Cream piped border frame around cushion top
-    g.box(ROPE_L + 2, 32, CZ - 7, ROPE_R - 2, 32, CZ - 7, ribbonCream);
-    g.box(ROPE_L + 2, 32, CZ + 8, ROPE_R - 2, 32, CZ + 8, ribbonCream);
-    g.box(ROPE_L + 2, 32, CZ - 7, ROPE_L + 2, 32, CZ + 8, ribbonCream);
-    g.box(ROPE_R - 2, 32, CZ - 7, ROPE_R - 2, 32, CZ + 8, ribbonCream);
+    g.box(ROPE_L + 2, 32, CZ - 7, ROPE_R - 2, 32, CZ - 7, ribbonCream, 'silk');
+    g.box(ROPE_L + 2, 32, CZ + 8, ROPE_R - 2, 32, CZ + 8, ribbonCream, 'silk');
+    g.box(ROPE_L + 2, 32, CZ - 7, ROPE_L + 2, 32, CZ + 8, ribbonCream, 'silk');
+    g.box(ROPE_R - 2, 32, CZ - 7, ROPE_R - 2, 32, CZ + 8, ribbonCream, 'silk');
     // Tufted button indentations
     for (const tx of [ROPE_L + 10, CX, ROPE_R - 10]) {
-      g.set(tx, 32, CZ - 2, cushionDeep(tx, 32, CZ - 2));
-      g.set(tx, 32, CZ + 3, cushionDeep(tx, 32, CZ + 3));
+      g.set(tx, 32, CZ - 2, cushionDeep(tx, 32, CZ - 2), 'silk');
+      g.set(tx, 32, CZ + 3, cushionDeep(tx, 32, CZ + 3), 'silk');
     }
     // Small pink fabric tassels at the 4 cushion corners
     for (const [tx, tz] of [
       [ROPE_L + 1, CZ - 8], [ROPE_R - 1, CZ - 8],
       [ROPE_L + 1, CZ + 9], [ROPE_R - 1, CZ + 9],
     ]) {
-      g.set(tx, 30, tz, blossomPink(tx, 30, tz));
+      g.set(tx, 30, tz, blossomPink(tx, 30, tz), 'silk');
     }
   }
 

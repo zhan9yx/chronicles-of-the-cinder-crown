@@ -179,7 +179,20 @@ export function build(id = entryId, ctx = {}) {
   ]) {
     const hw = Math.floor(w / 2);
     g.box(ox - hw, 14, oz - 2, ox + hw, 14 + h, oz + 2, frostSlate, 'stone');
-    relief(g, ox - 2, 17, oz + 2, 5, h - 5, redCloth, 'fabric');
+    const rx = ox - 2;
+    const ry = 17;
+    const rz = oz + 2;
+    const rw = 5;
+    const rh = h - 5;
+    for (let i = 0; i < 2; i += 1) {
+      strand(g, [
+        [rx + i, ry + i, rz + i],
+        [rx + rw - i, ry + i, rz + i],
+        [rx + rw - i, ry + rh - i, rz + i],
+        [rx + i, ry + rh - i, rz + i],
+        [rx + i, ry + i, rz + i],
+      ], redCloth, 0, 'fabric');
+    }
   }
 
   // =========================================================================

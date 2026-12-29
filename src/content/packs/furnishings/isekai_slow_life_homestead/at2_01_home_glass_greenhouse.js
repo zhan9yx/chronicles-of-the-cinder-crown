@@ -305,32 +305,32 @@ function createPalette() {
 
 function buildDwarfBrickBaseAndFloor(g, P) {
   // 1. Flagstone floor slab resting flush on Y = 0 (y = 0..2)
-  g.box(6, 0, 6, 141, 2, 105, P.cobbleGrey);
+  g.box(6, 0, 6, 141, 2, 105, P.cobbleGrey, 'ashlar');
   // Central herringbone-tone red-brick interior garden path
-  g.box(58, 2, 14, 89, 2, 105, P.brickDark);
+  g.box(58, 2, 14, 89, 2, 105, P.brickDark, 'ashlar');
   // Bluestone entry threshold stone at South doorway
-  g.box(56, 0, 99, 91, 2, 105, P.bluestone);
+  g.box(56, 0, 99, 91, 2, 105, P.bluestone, 'ashlar');
 
   // 2. Red-brick dwarf knee walls (y = 3..24) enclosing North, West, East, and South flanking door
-  g.box(8, 3, 8, 139, 24, 13, P.redBrick); // North wall
-  g.box(8, 3, 8, 13, 24, 103, P.redBrick); // West wall
-  g.box(134, 3, 8, 139, 24, 103, P.redBrick); // East wall
-  g.box(8, 3, 98, 55, 24, 103, P.redBrick); // South-West dwarf wall
-  g.box(92, 3, 98, 139, 24, 103, P.redBrick); // South-East dwarf wall
+  g.box(8, 3, 8, 139, 24, 13, P.redBrick, 'ashlar'); // North wall
+  g.box(8, 3, 8, 13, 24, 103, P.redBrick, 'ashlar'); // West wall
+  g.box(134, 3, 8, 139, 24, 103, P.redBrick, 'ashlar'); // East wall
+  g.box(8, 3, 98, 55, 24, 103, P.redBrick, 'ashlar'); // South-West dwarf wall
+  g.box(92, 3, 98, 139, 24, 103, P.redBrick, 'ashlar'); // South-East dwarf wall
 
   // Corner rusticated brick quoins for architectural relief
   for (const qx of [7, 136]) {
     for (const qz of [7, 100]) {
-      g.box(qx, 3, qz, qx + 4, 24, qz + 4, P.brickDark);
+      g.box(qx, 3, qz, qx + 4, 24, qz + 4, P.brickDark, 'ashlar');
     }
   }
 
   // Dressed bluestone coping sill along top of dwarf walls (y = 25..26)
-  g.box(7, 25, 7, 140, 26, 14, P.bluestone);
-  g.box(7, 25, 14, 14, 26, 104, P.bluestone);
-  g.box(133, 25, 14, 140, 26, 104, P.bluestone);
-  g.box(7, 25, 97, 56, 26, 104, P.bluestone);
-  g.box(91, 25, 97, 140, 26, 104, P.bluestone);
+  g.box(7, 25, 7, 140, 26, 14, P.bluestone, 'ashlar');
+  g.box(7, 25, 14, 14, 26, 104, P.bluestone, 'ashlar');
+  g.box(133, 25, 14, 140, 26, 104, P.bluestone, 'ashlar');
+  g.box(7, 25, 97, 56, 26, 104, P.bluestone, 'ashlar');
+  g.box(91, 25, 97, 140, 26, 104, P.bluestone, 'ashlar');
 }
 
 function buildGlazedIronFrameAndRoof(g, P, glassPanes) {
@@ -451,10 +451,11 @@ function buildGlazedIronFrameAndRoof(g, P, glassPanes) {
   // North & South pitched roof skylight panes + propped east vent pane
   const roofPitch = Math.atan2(roofRise, halfSpan);
   const slopeLen = Math.hypot(halfSpan, roofRise);
-  addPane(73.5, 98, 33, [-roofPitch, 0, 0], 124, slopeLen);
-  addPane(44, 98, 78, [roofPitch, 0, 0], 68, slopeLen);
-  addPane(126, 98, 78, [roofPitch, 0, 0], 20, slopeLen);
-  addPane(104.5, 109, 73, [0.36, 0, 0], 19, 22); // propped-open east skylight vent pane
+  const ventPitch = Math.atan2(8, 20);
+  addPane(73.5, 98, 33, [Math.PI / 2 - roofPitch, 0, 0], 124, slopeLen);
+  addPane(44, 98, 78, [-(Math.PI / 2 - roofPitch), 0, 0], 68, slopeLen);
+  addPane(126, 98, 78, [-(Math.PI / 2 - roofPitch), 0, 0], 20, slopeLen);
+  addPane(104.5, 109, 73, [-(Math.PI / 2 - ventPitch), 0, 0], 19, 22); // propped-open east skylight vent pane
 }
 
 function buildEmptyNurseryBenchesAndDryCistern(g, P) {
@@ -464,33 +465,33 @@ function buildEmptyNurseryBenchesAndDryCistern(g, P) {
     const xMax = Math.max(xOuter, xInner);
     // Corner cedar posts resting on floor slab (y = 3..33)
     for (const lz of [18, 42, 66, 90]) {
-      g.box(xMin, 3, lz, xMin + 2, 33, lz + 2, P.cedarDark);
-      g.box(xMax - 2, 3, lz, xMax, 33, lz + 2, P.cedarDark);
+      g.box(xMin, 3, lz, xMin + 2, 33, lz + 2, P.cedarDark, 'timber');
+      g.box(xMax - 2, 3, lz, xMax, 33, lz + 2, P.cedarDark, 'timber');
       // Cross-bearers for lower rack & main staging deck
-      g.box(xMin, 10, lz, xMax, 11, lz + 2, P.cedarWarm);
-      g.box(xMin, 32, lz, xMax, 33, lz + 2, P.cedarWarm);
+      g.box(xMin, 10, lz, xMax, 11, lz + 2, P.cedarWarm, 'timber');
+      g.box(xMin, 32, lz, xMax, 33, lz + 2, P.cedarWarm, 'timber');
     }
     // Open slatted under-bench supply storage rack (y = 11 -> top 0.24m)
     for (let sx = xMin + 2; sx <= xMax - 2; sx += 4) {
-      g.box(sx, 11, 18, sx + 1, 11, 92, P.cedarWarm);
+      g.box(sx, 11, 18, sx + 1, 11, 92, P.cedarWarm, 'timber');
     }
     // Main lower slatted seedling staging deck (y = 34 -> top 0.70m)
     for (let sx = xMin; sx <= xMax; sx += 3) {
-      g.box(sx, 34, 17, sx + 1, 34, 93, P.oakHoney);
+      g.box(sx, 34, 17, sx + 1, 34, 93, P.oakHoney, 'timber');
     }
     // Front edge curb lip so potted seedlings sit securely
     const lipX = upperIsWest ? xMax : xMin;
-    g.box(lipX, 34, 17, lipX, 35, 93, P.cedarDark);
+    g.box(lipX, 34, 17, lipX, 35, 93, P.cedarDark, 'timber');
 
     // Upper stepped seedling tier along outer wall (y = 45 -> top 0.92m = SURFACE_TOP_Y)
     const uMin = upperIsWest ? xMin : xMax - 15;
     const uMax = upperIsWest ? xMin + 15 : xMax;
     for (const lz of [18, 54, 90]) {
-      g.box(uMin, 35, lz, uMin + 2, 44, lz + 2, P.cedarDark);
-      g.box(uMax - 2, 35, lz, uMax, 44, lz + 2, P.cedarDark);
+      g.box(uMin, 35, lz, uMin + 2, 44, lz + 2, P.cedarDark, 'timber');
+      g.box(uMax - 2, 35, lz, uMax, 44, lz + 2, P.cedarDark, 'timber');
     }
     for (let sx = uMin; sx <= uMax; sx += 3) {
-      g.box(sx, 45, 17, sx + 1, 45, 93, P.oakHoney);
+      g.box(sx, 45, 17, sx + 1, 45, 93, P.oakHoney, 'timber');
     }
   };
 
@@ -499,8 +500,8 @@ function buildEmptyNurseryBenchesAndDryCistern(g, P) {
 
   // 2. North-Center Dry-Carved Bluestone Watering Cistern Basin (x = 58..89, z = 15..32, y = 3..26)
   // STRICTLY ZERO BAKED WATER VOXELS!
-  g.box(58, 3, 15, 89, 25, 32, P.bluestone);
-  g.box(57, 25, 14, 90, 26, 33, P.cobbleGrey); // overhanging stone basin lip
+  g.box(58, 3, 15, 89, 25, 32, P.bluestone, 'ashlar');
+  g.box(57, 25, 14, 90, 26, 33, P.cobbleGrey, 'ashlar'); // overhanging stone basin lip
   g.clearBox(62, 8, 18, 85, 27, 29); // deep dry carved interior cavity
   // Forged brass swan-neck wall tap & valve wheel above cistern
   g.box(72, 29, 14, 75, 32, 16, P.brassGold, MAT_METAL);

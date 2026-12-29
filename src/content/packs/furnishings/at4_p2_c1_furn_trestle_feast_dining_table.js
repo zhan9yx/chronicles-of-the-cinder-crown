@@ -32,6 +32,7 @@ const DIM_Y = 54; // 0.864m grid height (bare tabletop top at y = 51 -> 0.832m)
 const DIM_Z = 68; // 1.088m table width
 
 const MAT_METAL = 'forged_metal';
+const MAT_TIMBER = 'timber';
 
 const SURFACE_TOP_Y = +((51 + 1) * VS).toFixed(4); // 0.832m bare chamfered oak tabletop
 
@@ -264,8 +265,8 @@ function createPainters() {
 
 function buildTrestleLegAssembly(g, P, cx, isHighDetail) {
   // Heavy floor sled foot resting strictly flush on Y = 0 (y = 0..4, z = 10..58)
-  g.box(cx - 4, 0, 10, cx + 4, 3, 58, P.oakDeep);
-  g.box(cx - 3, 4, 13, cx + 3, 4, 55, P.oakMain);
+  g.box(cx - 4, 0, 10, cx + 4, 3, 58, P.oakDeep, MAT_TIMBER);
+  g.box(cx - 3, 4, 13, cx + 3, 4, 55, P.oakMain, MAT_TIMBER);
 
   if (isHighDetail) {
     // Beveled sled toe tips & forged-iron end scuff shoes
@@ -278,7 +279,7 @@ function buildTrestleLegAssembly(g, P, cx, isHighDetail) {
   }
 
   // Heavy central vertical trestle standard (y = 4..43, z = 29..39)
-  g.box(cx - 3, 4, 29, cx + 3, 43, 39, P.oakMain);
+  g.box(cx - 3, 4, 29, cx + 3, 43, 39, P.oakMain, MAT_TIMBER);
 
   // Twin angled A-frame diagonal brace struts from sled ends up to upper bolster (y = 5..41)
   const steps = isHighDetail ? 16 : 9;
@@ -287,12 +288,12 @@ function buildTrestleLegAssembly(g, P, cx, isHighDetail) {
     const yy = Math.round(5 + t * 36);
     const zNorth = Math.round(14 + t * 14);
     const zSouth = Math.round(54 - t * 14);
-    g.box(cx - 2, yy, zNorth, cx + 2, yy + 2, zNorth + 3, P.oakDeep);
-    g.box(cx - 2, yy, zSouth - 3, cx + 2, yy + 2, zSouth, P.oakDeep);
+    g.box(cx - 2, yy, zNorth, cx + 2, yy + 2, zNorth + 3, P.oakDeep, MAT_TIMBER);
+    g.box(cx - 2, yy, zSouth - 3, cx + 2, yy + 2, zSouth, P.oakDeep, MAT_TIMBER);
   }
 
   // Transverse upper bolster beam cradling the oak tabletop (y = 42..46, z = 11..57)
-  g.box(cx - 4, 42, 11, cx + 4, 46, 57, P.oakDeep);
+  g.box(cx - 4, 42, 11, cx + 4, 46, 57, P.oakDeep, MAT_TIMBER);
   if (isHighDetail) {
     // Chamfered underside tips on bolster beam & forged-iron truss straps
     g.clearBox(cx - 4, 42, 11, cx + 4, 42, 13);
@@ -304,12 +305,12 @@ function buildTrestleLegAssembly(g, P, cx, isHighDetail) {
 
 function buildWedgedStretcher(g, P, isHighDetail) {
   // Heavy through-tenon longitudinal stretcher beam piercing both trestle standards (x = 18..118, y = 11..16, z = 31..37)
-  g.box(18, 11, 31, 118, 16, 37, P.oakWarm);
-  g.box(24, 12, 32, 112, 15, 36, P.oakMain);
+  g.box(18, 11, 31, 118, 16, 37, P.oakWarm, MAT_TIMBER);
+  g.box(24, 12, 32, 112, 15, 36, P.oakMain, MAT_TIMBER);
 
   // Tapered hardwood tusk-tenon locking wedges outside each trestle leg
   for (const wx of [21, 113]) {
-    g.box(wx, 9, 32, wx + 2, 19, 36, P.walnutKey);
+    g.box(wx, 9, 32, wx + 2, 19, 36, P.walnutKey, MAT_TIMBER);
   }
 
   if (isHighDetail) {
@@ -318,7 +319,7 @@ function buildWedgedStretcher(g, P, isHighDetail) {
       g.box(bx, 10, 30, bx + 1, 17, 38, P.ironDark, MAT_METAL);
     }
     // Center carved oak boss & brass bolt pin on stretcher
-    g.box(64, 10, 30, 72, 17, 38, P.oakDeep);
+    g.box(64, 10, 30, 72, 17, 38, P.oakDeep, MAT_TIMBER);
     g.set(68, 13, 30, P.brassRivet, MAT_METAL);
     g.set(68, 13, 38, P.brassRivet, MAT_METAL);
   }
@@ -326,18 +327,18 @@ function buildWedgedStretcher(g, P, isHighDetail) {
 
 function buildOakPlankTabletop(g, P, isHighDetail) {
   // Under-table longitudinal apron rails linking the two bolsters (y = 45..46)
-  g.box(18, 45, 16, 118, 46, 18, P.oakDeep);
-  g.box(18, 45, 50, 118, 46, 52, P.oakDeep);
+  g.box(18, 45, 16, 118, 46, 18, P.oakDeep, MAT_TIMBER);
+  g.box(18, 45, 50, 118, 46, 52, P.oakDeep, MAT_TIMBER);
 
   // Thick monolithic plank-joined oak banquet tabletop slab (x = 6..130, y = 47..50, z = 6..62)
-  g.box(6, 47, 6, 130, 50, 62, P.oakWarm);
+  g.box(6, 47, 6, 130, 50, 62, P.oakWarm, MAT_TIMBER);
 
   // Chamfered bare polished top plank face (x = 7..129, y = 51, z = 7..61 -> SURFACE_TOP_Y = 0.832m)
-  g.box(7, 51, 7, 129, 51, 61, P.oakPolish);
+  g.box(7, 51, 7, 129, 51, 61, P.oakPolish, MAT_TIMBER);
 
   // Breadboard end-cleats framing the short ends of the tabletop (x = 7..13 and x = 123..129)
-  g.box(7, 51, 7, 13, 51, 61, P.oakWarm);
-  g.box(123, 51, 7, 129, 51, 61, P.oakWarm);
+  g.box(7, 51, 7, 13, 51, 61, P.oakWarm, MAT_TIMBER);
+  g.box(123, 51, 7, 129, 51, 61, P.oakWarm, MAT_TIMBER);
 
   // Forged-iron riveted corner guards on all 4 tabletop corners (flush with y = 47..51)
   for (const [cx0, cx1] of [[6, 12], [124, 130]]) {
@@ -349,12 +350,12 @@ function buildOakPlankTabletop(g, P, isHighDetail) {
   if (isHighDetail) {
     // Longitudinal oak plank seam lines flushed cleanly at y = 51
     for (const pz of [18, 29, 39, 50]) {
-      g.box(14, 51, pz, 122, 51, pz, P.oakDeep);
+      g.box(14, 51, pz, 122, 51, pz, P.oakDeep, MAT_TIMBER);
     }
     // Inlaid dark-walnut dovetail butterfly keys across plank seams (strictly flush at y = 51)
     for (const kx of [36, 68, 100]) {
       for (const kz of [18, 39, 50]) {
-        g.box(kx - 1, 51, kz - 1, kx + 1, 51, kz + 1, P.walnutKey);
+        g.box(kx - 1, 51, kz - 1, kx + 1, 51, kz + 1, P.walnutKey, MAT_TIMBER);
       }
     }
     // Forged-iron side perimeter edge straps & brass rivets along tabletop rim

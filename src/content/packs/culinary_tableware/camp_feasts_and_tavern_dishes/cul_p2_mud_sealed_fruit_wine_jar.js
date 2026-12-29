@@ -98,7 +98,7 @@ function stampStonewareJar(g, cx, cz, pal) {
         : y >= 24 && y <= 33
           ? pal.jarChestnut
           : pal.jarRusset;
-    g.ellipsoid(cx, y, cz, r, 0.55, r, col);
+    g.ellipsoid(cx, y, cz, r, 0.55, r, col, 'glaze');
   }
 }
 
@@ -112,8 +112,8 @@ function stampHempRopeNet(g, cx, cz, pal, isLod1) {
       const vx = Math.round(cx + Math.cos(a) * r);
       const vz = Math.round(cz + Math.sin(a) * r);
       const col = i % 2 === 0 ? pal.hempMid : pal.hempDark;
-      g.set(vx, ringY, vz, col(vx, ringY, vz));
-      g.set(vx, ringY + 1, vz, (i % 2 === 0 ? pal.hempLight : pal.hempMid)(vx, ringY + 1, vz));
+      g.set(vx, ringY, vz, col(vx, ringY, vz), 'fabric');
+      g.set(vx, ringY + 1, vz, (i % 2 === 0 ? pal.hempLight : pal.hempMid)(vx, ringY + 1, vz), 'fabric');
     }
   }
 
@@ -132,7 +132,7 @@ function stampHempRopeNet(g, cx, cz, pal, isLod1) {
         const a = baseAngle + dir * t * (Math.PI * 0.62);
         pts.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]);
       }
-      strand(g, pts, dir > 0 ? pal.hempMid : pal.hempDark);
+      strand(g, pts, dir > 0 ? pal.hempMid : pal.hempDark, 0, 'fabric');
     }
   }
 
@@ -149,7 +149,8 @@ function stampHempRopeNet(g, cx, cz, pal, isLod1) {
         [cx + side * r31, 31, cz + 2.2],
       ],
       pal.hempLight,
-      0.7
+      0.7,
+      'fabric'
     );
   }
 }
@@ -193,7 +194,7 @@ function stampCrimsonVintageLabel(g, cx, cz, pal, isLod1) {
         }
       }
 
-      g.set(vx, y, vz, col(vx, y, vz));
+      g.set(vx, y, vz, col(vx, y, vz), 'fabric');
     }
   }
 }
@@ -214,15 +215,15 @@ function stampNeckClothTwineAndMudSeal(g, cx, cz, pal, isLod1) {
       const vx = Math.round(cx + Math.cos(a) * rr);
       const vz = Math.round(cz + Math.sin(a) * rr);
       const col = pleat > 0.2 ? pal.clothBright : pleat < -0.15 ? pal.clothFold : pal.clothRed;
-      g.set(vx, y, vz, col(vx, y, vz));
+      g.set(vx, y, vz, col(vx, y, vz), 'fabric');
       // Thickened cloth shell
       const ix = Math.round(cx + Math.cos(a) * (rr - 0.8));
       const iz = Math.round(cz + Math.sin(a) * (rr - 0.8));
-      g.set(ix, y, iz, pal.clothRed(ix, y, iz));
+      g.set(ix, y, iz, pal.clothRed(ix, y, iz), 'fabric');
     }
   }
   // Solid crimson cloth cap across mouth at y = 41..42
-  g.ellipsoid(cx, 41.5, cz, 8.8, 0.8, 8.8, pal.clothRed);
+  g.ellipsoid(cx, 41.5, cz, 8.8, 0.8, 8.8, pal.clothRed, 'fabric');
 
   // Tightly wound hemp twine band around neck waist (y = 37..38)
   for (const ty of [37, 38]) {
@@ -233,7 +234,7 @@ function stampNeckClothTwineAndMudSeal(g, cx, cz, pal, isLod1) {
       const vx = Math.round(cx + Math.cos(a) * r);
       const vz = Math.round(cz + Math.sin(a) * r);
       const col = (i + ty) % 2 === 0 ? pal.hempLight : pal.hempDark;
-      g.set(vx, ty, vz, col(vx, ty, vz));
+      g.set(vx, ty, vz, col(vx, ty, vz), 'fabric');
     }
   }
 
@@ -245,7 +246,9 @@ function stampNeckClothTwineAndMudSeal(g, cx, cz, pal, isLod1) {
       [cx + 6.2, 34, cz + 8.5],
       [cx + 6.8, 31, cz + 10.6],
     ],
-    pal.hempLight
+    pal.hempLight,
+    0,
+    'fabric'
   );
   if (!isLod1) {
     strand(
@@ -255,7 +258,9 @@ function stampNeckClothTwineAndMudSeal(g, cx, cz, pal, isLod1) {
         [cx + 4.4, 34, cz + 9.4],
         [cx + 4.2, 32, cz + 10.8],
       ],
-      pal.hempMid
+      pal.hempMid,
+      0,
+      'fabric'
     );
   }
 
@@ -285,7 +290,7 @@ function stampNeckClothTwineAndMudSeal(g, cx, cz, pal, isLod1) {
           : y >= 47 || (d < rad * 0.55 && y >= 45)
             ? pal.mudPale
             : pal.mudOchre;
-        g.set(vx, y, vz, col(vx, y, vz));
+        g.set(vx, y, vz, col(vx, y, vz), 'soil');
       }
     }
   }
@@ -296,20 +301,22 @@ function stampShoulderWaxSeal(g, cx, cz, pal, isLod1) {
   const sx = cx + 6.8;
   const sy = 31.0;
   const sz = cz + 11.4;
-  g.ellipsoid(sx, sy, sz, 2.4, 2.2, 1.3, pal.waxRed);
+  g.ellipsoid(sx, sy, sz, 2.4, 2.2, 1.3, pal.waxRed, 'glaze');
   // Raised circular rim & inner seal emboss
-  g.ellipsoid(sx, sy, sz + 0.6, 1.8, 1.6, 0.7, pal.waxBright);
-  g.ellipsoid(sx, sy, sz + 0.8, 1.0, 1.0, 0.5, pal.waxDark);
+  g.ellipsoid(sx, sy, sz + 0.6, 1.8, 1.6, 0.7, pal.waxBright, 'glaze');
+  g.ellipsoid(sx, sy, sz + 0.8, 1.0, 1.0, 0.5, pal.waxDark, 'glaze');
   if (!isLod1) {
     // Small melted wax drip tail beneath the stamp
-    g.set(Math.round(sx), Math.round(sy - 3), Math.round(sz + 0.4), pal.waxRed(sx, sy - 3, sz));
-    g.set(Math.round(sx), Math.round(sy - 4), Math.round(sz + 0.6), pal.waxBright(sx, sy - 4, sz));
+    g.set(Math.round(sx), Math.round(sy - 3), Math.round(sz + 0.4), pal.waxRed(sx, sy - 3, sz), 'glaze');
+    g.set(Math.round(sx), Math.round(sy - 4), Math.round(sz + 0.6), pal.waxBright(sx, sy - 4, sz), 'glaze');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(44, 50, 44, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     terracottaBase: paint('ashlar', 0x7d4c36),

@@ -2,9 +2,9 @@
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_silvercrest_galehawk.js
  * Phase 4 Part B 便携武器精雕：银冠疾风鹰终局装备-裂风复合弓（c8_end_gear_silvercrest_galehawk）
  * 1.75m 人类双手重复合弓比例（全高约 1.325m，深约 0.38m，宽约 0.14m，VS = 1/80m），纯便携无底座/无陈列台。
- * 结构包含：上下锻钢鎏金偏心滑轮组（metallic_forged，下轮底沿平稳落于 y = 0）、
- * 四层银冠破风翎叠合弧形弓臂（iridescent_scale 银灰翎甲 + translucent_crystal 破风冰蓝羽刃）、
- * 雕花鹰冠瞄准护箭窗与风纹符文核（emissive_rune）、深蓝鞍革缠柄，以及主弓弦与双滑轮交叉兽筋辅缆。
+ * 结构包含：上下锻钢鎏金偏心滑轮组（forged_metal/brass，下轮底沿平稳落于 y = 0）、
+ * 四层银冠破风翎叠合弧形弓臂（feather 银灰翎甲 + glass 破风冰蓝羽刃）、
+ * 雕花鹰冠瞄准护箭窗与风纹符文核（emissive_rune）、深蓝鞍革缠柄（fur），以及主弓弦与双滑轮交叉兽筋辅缆（silk）。
  */
 
 import {
@@ -39,21 +39,24 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'feather';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_FEATHER = 'feather';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
+const MAT_LEATHER = 'fur';
+const MAT_STRING = 'silk';
 
 // 21 阶银冠飞羽、疾风冰晶、寒铁滑轮、风纹符文、鎏金轴销与深蓝鞍革色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 银冠疾风鹰叠翎（iridescent_scale）
+  // 银冠疾风鹰叠翎（feather）
   featherVoid: 0x263240,
   featherSlate: 0x4b5e73,
   featherMid: 0x7e94ab,
   featherSilver: 0xbcccd9,
   featherWhite: 0xf0f6fa,
-  // 破风半透冰蓝羽刃（translucent_crystal）
+  // 破风半透冰蓝羽刃（glass）
   galeDeep: 0x0c6b9e,
   galeCyan: 0x38b6f0,
   galeIce: 0x9ce5ff,
@@ -61,12 +64,12 @@ const PAL = Object.freeze({
   // 风纹符文核（emissive_rune）
   runeCore: 0x22c8ff,
   runeBright: 0xb0f4ff,
-  // 锻钢弓骨与滑轮组（metallic_forged）
+  // 锻钢弓骨与滑轮组（forged_metal）
   steelShadow: 0x1c2530,
   steelDark: 0x334155,
   steelMid: 0x5c7085,
   silverBright: 0xd1dee8,
-  // 鎏金轴销与弓臂箍环
+  // 鎏金轴销与弓臂箍环（brass）
   goldDark: 0x8a6424,
   goldBright: 0xe6be5c,
   // 深蓝鞍革握柄与银线兽筋弦
@@ -119,7 +122,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=24 (0.30m), Y=110 (1.375m), Z=42 (0.525m)
-  const g = _w7CraftPaint(grid(24, 110, 42, VS));
+  const g = grid(24, 110, 42, VS);
+  g.materialKeys = ['feather'];
+  g._matIndexByKey = new Map([['feather', 1]]);
+  _w7CraftPaint(g, 'feather');
   const cx = 12;
   const yMid = 52.5;
 
@@ -144,7 +150,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isHub) {
           // 鎏金轮轴贯通左右叉臂
           for (let dx = -3; dx <= 3; dx += 1) {
-            setSafe(g, cx + dx, vy, vz, Math.abs(dx) === 3 ? PAL.goldBright : PAL.goldDark, MAT_FORGED);
+            setSafe(g, cx + dx, vy, vz, Math.abs(dx) === 3 ? PAL.goldBright : PAL.goldDark, MAT_BRASS);
           }
         } else if (isRim) {
           // 双侧滑轮法兰盘 + 中间弦槽
@@ -194,13 +200,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         if (isClamp) {
           const cCol = Math.abs(dx) >= ixLim - 1 || dz > 0 ? PAL.goldBright : PAL.goldDark;
-          setSafe(g, cx + dx, y, cz + dz, cCol, MAT_FORGED);
+          setSafe(g, cx + dx, y, cz + dz, cCol, MAT_BRASS);
         } else if (isGrip) {
           const wrap = ((y + dx + dz) % 4 + 4) % 4;
           const gCol = wrap === 0 ? PAL.cordSilver : wrap === 2 ? PAL.leatherSlate : PAL.leatherVoid;
-          setSafe(g, cx + dx, y, cz + dz, gCol, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, gCol, wrap === 0 ? MAT_STRING : MAT_LEATHER);
         } else if (dz >= 0) {
-          // 弓臂外侧四层交错银冠破风翎（iridescent_scale）
+          // 弓臂外侧四层交错银冠破风翎（feather）
           const tier = (y + Math.abs(dx) * 2) % 6;
           const onRune = Math.abs(dx) === ixLim && dz === 0 && y % 5 !== 0;
           if (onRune) {
@@ -213,10 +219,10 @@ export function build(idOrCtx = {}, maybeCtx) {
               : dz >= izLim - 1
               ? PAL.featherSilver
               : PAL.featherSlate;
-            setSafe(g, cx + dx, y, cz + dz, fCol, MAT_SCALE);
+            setSafe(g, cx + dx, y, cz + dz, fCol, MAT_FEATHER);
           }
         } else {
-          // 弓臂内腹锻钢加强骨（metallic_forged）
+          // 弓臂内腹锻钢加强骨（forged_metal）
           const sCol = dz <= -izLim + 1 ? PAL.steelMid : PAL.steelShadow;
           setSafe(g, cx + dx, y, cz + dz, sCol, MAT_FORGED);
         }
@@ -246,7 +252,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             : oz >= 2
             ? PAL.featherWhite
             : PAL.featherSilver;
-          const mat = isCrystalTip ? MAT_CRYSTAL : MAT_SCALE;
+          const mat = isCrystalTip ? MAT_CRYSTAL : MAT_FEATHER;
           setSafe(g, cx, y, baseZ + oz, col, mat);
           if (oz <= 2) {
             setSafe(g, cx - 1, y, baseZ + oz, PAL.galeCyan, MAT_CRYSTAL);
@@ -274,7 +280,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const halfW = isOuterArch ? 1 : 2;
       for (let dx = -halfW; dx <= halfW; dx += 1) {
         if (dy <= 1.2 && oz === crestDepth) {
-          setSafe(g, cx + dx, y, z, PAL.goldBright, MAT_FORGED);
+          setSafe(g, cx + dx, y, z, PAL.goldBright, MAT_BRASS);
         } else if (Math.abs(dy - 4.0) <= 0.8 && oz === 2 && Math.abs(dx) === 2) {
           setSafe(g, cx + dx, y, z, PAL.runeBright, MAT_RUNE);
         } else if (isOuterArch) {
@@ -287,7 +293,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   }
   // 弓弣后侧短分缆导杆（连接弓弣至辅缆交点，增强复合弓机械辨识度）
   fillLine(g, cx + 1, 52, 23, cx + 1, 52, 14, PAL.steelMid, MAT_FORGED);
-  setSafe(g, cx + 1, 52, 14, PAL.goldBright, MAT_FORGED);
+  setSafe(g, cx + 1, 52, 14, PAL.goldBright, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
   // 5. 紧绷银蓝兽筋主弓弦与双滑轮交叉辅缆（连接上下滑轮）
@@ -304,13 +310,13 @@ export function build(idOrCtx = {}, maybeCtx) {
       : (y & 1) === 0
       ? PAL.cordSilver
       : PAL.stringCyan;
-    setSafe(g, cx, y, stringZ, col, isNock ? MAT_FORGED : MAT_SOLID);
+    setSafe(g, cx, y, stringZ, col, isNock ? MAT_BRASS : isServing ? MAT_LEATHER : MAT_STRING);
   }
   // 双滑轮交叉兽筋辅缆（下轮轴 -> 分缆杆 -> 上弓臂锚点，上轮轴 -> 分缆杆 -> 下弓臂锚点）
-  fillLine(g, cx + 1, 5, camZ, cx + 1, 52, 14, (x, y) => ((y & 1) === 0 ? PAL.stringCyan : PAL.steelMid), MAT_SOLID);
-  fillLine(g, cx + 1, 52, 14, cx + 1, 93, Math.round(limbCurveZ(93)), (x, y) => ((y & 1) === 0 ? PAL.stringCyan : PAL.steelMid), MAT_SOLID);
-  fillLine(g, cx + 1, 100, camZ, cx + 1, 52, 14, (x, y) => ((y & 1) === 0 ? PAL.cordSilver : PAL.steelDark), MAT_SOLID);
-  fillLine(g, cx + 1, 52, 14, cx + 1, 12, Math.round(limbCurveZ(12)), (x, y) => ((y & 1) === 0 ? PAL.cordSilver : PAL.steelDark), MAT_SOLID);
+  fillLine(g, cx + 1, 5, camZ, cx + 1, 52, 14, (x, y) => ((y & 1) === 0 ? PAL.stringCyan : PAL.steelMid), MAT_STRING);
+  fillLine(g, cx + 1, 52, 14, cx + 1, 93, Math.round(limbCurveZ(93)), (x, y) => ((y & 1) === 0 ? PAL.stringCyan : PAL.steelMid), MAT_STRING);
+  fillLine(g, cx + 1, 100, camZ, cx + 1, 52, 14, (x, y) => ((y & 1) === 0 ? PAL.cordSilver : PAL.steelDark), MAT_STRING);
+  fillLine(g, cx + 1, 52, 14, cx + 1, 12, Math.round(limbCurveZ(12)), (x, y) => ((y & 1) === 0 ? PAL.cordSilver : PAL.steelDark), MAT_STRING);
 
   // 清除任何潜在孤立悬浮体素，确保 100% 连通
   if (typeof g.pruneFloatingVoxels === 'function') {
@@ -325,13 +331,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 }
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'feather') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

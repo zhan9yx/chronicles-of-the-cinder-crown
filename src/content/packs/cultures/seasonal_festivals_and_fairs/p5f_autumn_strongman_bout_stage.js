@@ -210,7 +210,7 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
+function setCell(g, x, y, z, surface, baseHex, matKey = surface) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
     if (matKey) {
@@ -403,12 +403,12 @@ function sculptPumpkinLantern(g, cx, yBase, cz) {
     fillEmissiveBox(g, cx - 1, yBase + 2, cz - 1, cx + 1, yBase + 5, cz + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
     // Ribbed orange harvest pumpkin lantern ribs framing the 4 diagonal corners so light pours out all 4 sides!
     for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
-        fillBox(g, cx + dx, yBase + 2, cz + dz, cx + dx, yBase + 5, cz + dz, 'plaster', PALETTE.pumpkinRib);
+        fillBox(g, cx + dx, yBase + 2, cz + dz, cx + dx, yBase + 5, cz + dz, 'plaster', PALETTE.pumpkinRib, 'foliage');
     }
     // Lower & upper carved pumpkin rings
-    fillCylinderY(g, cx, yBase + 1, yBase + 2, cz, 2.8, 'plaster', PALETTE.pumpkinSkin);
-    fillCylinderY(g, cx, yBase + 6, yBase + 7, cz, 3.0, 'plaster', PALETTE.pumpkinSkin);
-    fillCylinderY(g, cx, yBase + 8, yBase + 8, cz, 2.0, 'plaster', PALETTE.pumpkinRib);
+    fillCylinderY(g, cx, yBase + 1, yBase + 2, cz, 2.8, 'plaster', PALETTE.pumpkinSkin, 'foliage');
+    fillCylinderY(g, cx, yBase + 6, yBase + 7, cz, 3.0, 'plaster', PALETTE.pumpkinSkin, 'foliage');
+    fillCylinderY(g, cx, yBase + 8, yBase + 8, cz, 2.0, 'plaster', PALETTE.pumpkinRib, 'foliage');
     // Re-expose center core cells on yBase+2 so the 3x4x3 emissive core remains unobstructed
     fillEmissiveBox(g, cx - 1, yBase + 2, cz - 1, cx + 1, yBase + 5, cz + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
     // Green curled pumpkin stem finial on top (yBase+9..yBase+11)
@@ -418,7 +418,7 @@ function sculptPumpkinLantern(g, cx, yBase, cz) {
 
 function sculptFestiveBuntingSpanX(g, x0, x1, yTop, z) {
     // Horizontal taut hemp suspension line + alternating colorful harvest bunting pennants
-    fillBox(g, x0, yTop, z, x1, yTop, z, 'fur', PALETTE.hempRope);
+    fillBox(g, x0, yTop, z, x1, yTop, z, 'silk', PALETTE.hempRope, 'fabric');
     const colors = [PALETTE.festRed, PALETTE.festGold, PALETTE.festOrange, PALETTE.festCream];
     let idx = 0;
     for (let x = x0 + 3; x <= x1 - 5; x += 5) {
@@ -431,7 +431,7 @@ function sculptFestiveBuntingSpanX(g, x0, x1, yTop, z) {
 }
 
 function sculptFestiveBuntingSpanZ(g, x, yTop, z0, z1) {
-    fillBox(g, x, yTop, z0, x, yTop, z1, 'fur', PALETTE.hempRope);
+    fillBox(g, x, yTop, z0, x, yTop, z1, 'silk', PALETTE.hempRope, 'fabric');
     const colors = [PALETTE.festRed, PALETTE.festGold, PALETTE.festOrange, PALETTE.festCream];
     let idx = 0;
     for (let z = z0 + 3; z <= z1 - 5; z += 5) {
@@ -493,14 +493,14 @@ function buildBaseGrid() {
                     // Warm golden fine-sand wrestling ring inside the timber arena
                     const isBoundaryRing = dist2 >= 23.0 * 23.0 && dist2 <= 25.0 * 25.0;
                     const isInnerRing = dist2 >= 11.5 * 11.5 && dist2 <= 12.8 * 12.8;
-                    setCell(g, x, 15, z, 'plaster', PALETTE.sandEdge);
+                    setCell(g, x, 15, z, 'plaster', PALETTE.sandEdge, 'sand');
                     if (isBoundaryRing) {
-                        setCell(g, x, 16, z, 'plaster', PALETTE.festRed);
+                        setCell(g, x, 16, z, 'silk', PALETTE.festRed, 'fabric');
                     } else if (isInnerRing) {
-                        setCell(g, x, 16, z, 'plaster', PALETTE.wheatDeep);
+                        setCell(g, x, 16, z, 'thatch', PALETTE.wheatDeep, 'thatch');
                     } else {
                         const sandHex = ((x + z) % 5 === 0) ? PALETTE.sandLight : PALETTE.sandWarm;
-                        setCell(g, x, 16, z, 'plaster', sandHex);
+                        setCell(g, x, 16, z, 'plaster', sandHex, 'sand');
                     }
                 } else {
                     // Raised oak octagonal ring curb
@@ -514,15 +514,15 @@ function buildBaseGrid() {
     // Golden Wheat-Ear Harvest Crest inlaid at center of sand wrestling circle (y = 16)
     // Crossed wheat stalks + golden grain heads
     for (let k = -8; k <= 8; k++) {
-        setCell(g, Math.round(CX + k), 16, Math.round(CZ + k), 'plaster', PALETTE.wheatGold);
-        setCell(g, Math.round(CX + k), 16, Math.round(CZ - k), 'plaster', PALETTE.wheatGold);
+        setCell(g, Math.round(CX + k), 16, Math.round(CZ + k), 'thatch', PALETTE.wheatGold, 'thatch');
+        setCell(g, Math.round(CX + k), 16, Math.round(CZ - k), 'thatch', PALETTE.wheatGold, 'thatch');
         if (Math.abs(k) >= 3 && Math.abs(k) <= 7) {
-            setCell(g, Math.round(CX + k), 16, Math.round(CZ + k - 1), 'plaster', PALETTE.wheatDeep);
-            setCell(g, Math.round(CX + k), 16, Math.round(CZ - k + 1), 'plaster', PALETTE.wheatDeep);
+            setCell(g, Math.round(CX + k), 16, Math.round(CZ + k - 1), 'thatch', PALETTE.wheatDeep, 'thatch');
+            setCell(g, Math.round(CX + k), 16, Math.round(CZ - k + 1), 'thatch', PALETTE.wheatDeep, 'thatch');
         }
     }
-    fillCylinderY(g, CX, 16, 16, CZ, 3.2, 'plaster', PALETTE.festGold);
-    fillCylinderY(g, CX, 16, 16, CZ, 1.5, 'plaster', PALETTE.festRed);
+    fillCylinderY(g, CX, 16, 16, CZ, 3.2, 'plaster', PALETTE.festGold, 'sand');
+    fillCylinderY(g, CX, 16, 16, CZ, 1.5, 'silk', PALETTE.festRed, 'fabric');
 
     // -------------------------------------------------------------------------
     // 2. FRONT WOODEN STEPS (+Z ENTRY, x = 39..56, z = 78..89, HITTING ENV_Z1 = 89!)
@@ -570,14 +570,14 @@ function buildBaseGrid() {
     // Double-tier taut thick hemp arena ropes (y = 28..29 and y = 40..41)
     for (const ry of [28, 40]) {
         // Rear span (z = 22)
-        fillBox(g, 25, ry, 22, 70, ry + 1, 22, 'fur', PALETTE.hempRope);
+        fillBox(g, 25, ry, 22, 70, ry + 1, 22, 'silk', PALETTE.hempRope, 'fabric');
         // Left span (x = 23)
-        fillBox(g, 23, ry, 24, 23, ry + 1, 69, 'fur', PALETTE.hempRope);
+        fillBox(g, 23, ry, 24, 23, ry + 1, 69, 'silk', PALETTE.hempRope, 'fabric');
         // Right span (x = 72)
-        fillBox(g, 72, ry, 24, 72, ry + 1, 69, 'fur', PALETTE.hempRope);
+        fillBox(g, 72, ry, 24, 72, ry + 1, 69, 'silk', PALETTE.hempRope, 'fabric');
         // Front entry flanking spans (leaving center steps x = 39..56 open for wrestlers!)
-        fillBox(g, 25, ry, 71, 38, ry + 1, 71, 'fur', PALETTE.hempRope);
-        fillBox(g, 57, ry, 71, 70, ry + 1, 71, 'fur', PALETTE.hempRope);
+        fillBox(g, 25, ry, 71, 38, ry + 1, 71, 'silk', PALETTE.hempRope, 'fabric');
+        fillBox(g, 57, ry, 71, 70, ry + 1, 71, 'silk', PALETTE.hempRope, 'fabric');
     }
     // Front entry flanking short oak gate posts (x = 38 & x = 57, z = 71, y = 17..42)
     for (const gx of [38, 57]) {
@@ -593,7 +593,7 @@ function buildBaseGrid() {
 
     // Golden Wheat-Ear Harvest Garland Wreaths centered on front & rear overhead crossbeams
     for (const wzBeam of [22, 71]) {
-        fillBox(g, 43, 52, wzBeam - 1, 52, 56, wzBeam + 1, 'plaster', PALETTE.wheatGold);
+        fillBox(g, 43, 52, wzBeam - 1, 52, 56, wzBeam + 1, 'thatch', PALETTE.wheatGold, 'thatch');
         fillBox(g, 45, 53, wzBeam - 1, 50, 55, wzBeam + 1, 'silk', PALETTE.festRed);
         fillBox(g, 46, 54, wzBeam - 1, 49, 54, wzBeam + 1, 'metal', PALETTE.bronzeGold);
     }
@@ -623,9 +623,9 @@ function buildBaseGrid() {
     // Heavy forged-iron lifting stone-lock resting on left rack
     sculptStoneLock(g, 10, 12, 47);
     // Standing golden harvest wheat sheaf tied with red ribbon next to rack (x = 7..13, z = 54..61, y = 0..22)
-    fillCylinderY(g, 10, 0, 18, 57.5, 3.2, 'plaster', PALETTE.wheatGold);
+    fillCylinderY(g, 10, 0, 18, 57.5, 3.2, 'thatch', PALETTE.wheatGold, 'thatch');
     fillCylinderY(g, 10, 9, 11, 57.5, 3.4, 'silk', PALETTE.festRed);
-    fillCylinderY(g, 10, 19, 22, 57.5, 2.2, 'plaster', PALETTE.wheatDeep);
+    fillCylinderY(g, 10, 19, 22, 57.5, 2.2, 'thatch', PALETTE.wheatDeep, 'thatch');
 
     // Pair of strongman stone-locks on front-left stage corner deck (y = 17..23)
     sculptStoneLock(g, 28, 17, 65);
@@ -681,7 +681,7 @@ function upsampleGridTo020(src, scale, targetVS) {
                 const matIdx = (packed >>> 24) & 0xff;
                 const color = packed & 0x00ffffff;
                 const rawMat = matIdx > 0 ? src.materialKeys[matIdx - 1] : undefined;
-                const matKey = rawMat && rawMat !== src.materialKeys[0] ? rawMat : undefined;
+                const matKey = rawMat || undefined;
                 const x0 = Math.floor(x * scale);
                 const x1 = Math.min(nw - 1, Math.max(x0, Math.floor((x + 1) * scale) - 1));
                 for (let zz = z0; zz <= z1; zz += 1) {

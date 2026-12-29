@@ -92,8 +92,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -422,6 +422,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const bonePaint = paint('plaster', PAL.boneMid);
   const antlerPaint = paint('timber', PAL.antlerMid);

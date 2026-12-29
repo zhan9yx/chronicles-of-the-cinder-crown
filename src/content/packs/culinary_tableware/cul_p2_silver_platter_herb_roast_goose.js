@@ -92,14 +92,14 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
       const inR = (dx * dx) / (21.2 * 21.2) + (dz * dz) / (13.4 * 13.4);
       if (outR <= 1 && inR >= 1) {
         const gadroon = ((Math.round(Math.atan2(dz, dx) * 14) & 1) === 0);
-        g.set(CX + dx, 0, CZ + dz, gadroon ? silverMid : silverDeep, 'polished_silver');
+        g.set(CX + dx, 0, CZ + dz, gadroon ? silverMid : silverDeep, 'metal');
       }
     }
   }
 
   // Solid platter underbelly & floor (gy = 1..2)
-  g.ellipsoid(CX, 1, CZ, 27.6, 0.55, 18.6, silverDeep, 'polished_silver');
-  g.ellipsoid(CX, 2, CZ, 30.2, 0.55, 20.5, silverMid, 'polished_silver');
+  g.ellipsoid(CX, 1, CZ, 27.6, 0.55, 18.6, silverDeep, 'metal');
+  g.ellipsoid(CX, 2, CZ, 30.2, 0.55, 20.5, silverMid, 'metal');
 
   // Curved rising cavetto walls & wide scalloped baroque rim (gy = 3..5)
   const wallTiers = [
@@ -129,7 +129,7 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
           } else if (isInnerGroove) {
             col = silverDeep;
           }
-          g.set(CX + dx, tier.y, CZ + dz, col, 'polished_silver');
+          g.set(CX + dx, tier.y, CZ + dz, col, 'metal');
         }
       }
     }
@@ -143,22 +143,22 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
     const x = Math.round(CX + Math.cos(a) * 34.8 * mod);
     const z = Math.round(CZ + Math.sin(a) * 24.0 * mod);
     const col = i % 2 === 0 ? silverBright : silverMid;
-    g.set(x, 6, z, col, 'polished_silver');
+    g.set(x, 6, z, col, 'metal');
 
     // Fine embossed pearl beading & inner rim chasing (LOD0 only)
     if (!isLod1 && i % 4 === 0) {
       const bx = Math.round(CX + Math.cos(a) * 35.4 * mod);
       const bz = Math.round(CZ + Math.sin(a) * 24.5 * mod);
-      g.set(bx, 6, bz, 0xe8edf2, 'polished_silver');
+      g.set(bx, 6, bz, 0xe8edf2, 'metal');
       if (i % 8 === 0) {
-        g.set(bx, 7, bz, 0xd9e0e7, 'polished_silver');
+        g.set(bx, 7, bz, 0xd9e0e7, 'metal');
       }
     }
   }
 
   // Embossed silver cartouche medallions at front and back rim centers
-  lathe(g, CX, CZ + 24, [[5, 1.8], [6, 1.4], [7, 0.9]], silverBright, 'polished_silver');
-  lathe(g, CX, CZ - 24, [[5, 1.8], [6, 1.4], [7, 0.9]], silverBright, 'polished_silver');
+  lathe(g, CX, CZ + 24, [[5, 1.8], [6, 1.4], [7, 0.9]], silverBright, 'metal');
+  lathe(g, CX, CZ - 24, [[5, 1.8], [6, 1.4], [7, 0.9]], silverBright, 'metal');
 
   // Cast-silver scroll handles at -X and +X ends
   for (const side of [-1, 1]) {
@@ -176,7 +176,7 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
         ],
         silverBright,
         0.75,
-        'polished_silver'
+        'metal'
       );
       // Inner curled volute tip
       strand(
@@ -188,7 +188,7 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
         ],
         silverDeep,
         0.45,
-        'polished_silver'
+        'metal'
       );
     }
     // Central acanthus shell clasp on the scroll handle crest
@@ -198,7 +198,7 @@ function buildSilverPlatter(g, silverBright, silverMid, silverDeep, isLod1) {
       CZ,
       [[6, 1.6], [7, 1.9], [8, 1.4], [9, 0.8]],
       silverBright,
-      'polished_silver'
+      'metal'
     );
   }
 }
@@ -214,8 +214,8 @@ function buildPanJusPool(g, jusDark, jusWarm, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       const rimGlow = r2 > 0.76;
-      g.set(x, 3, z, jusDark, 'glazed_ceramic');
-      g.set(x, 4, z, rimGlow ? jusWarm : jusDark, 'glazed_ceramic');
+      g.set(x, 3, z, jusDark, 'glaze');
+      g.set(x, 4, z, rimGlow ? jusWarm : jusDark, 'glaze');
     }
   }
 
@@ -228,7 +228,7 @@ function buildPanJusPool(g, jusDark, jusWarm, isLod1) {
     ];
     for (let i = 0; i < droplets.length; i += 1) {
       const [x, z] = droplets[i];
-      g.set(x, 4, z, i % 3 === 0 ? 0x915726 : 0x6b3a16, 'glazed_ceramic');
+      g.set(x, 4, z, i % 3 === 0 ? 0x915726 : 0x6b3a16, 'glaze');
     }
   }
 }
@@ -244,8 +244,8 @@ function buildPaperFrill(g, bx, by, bz, dirX, dirY, dirZ) {
   const uz = dirZ / len;
 
   // Exposed bone knuckle & crimson/gold twine collar
-  g.ellipsoid(bx, by, bz, 1.35, 1.35, 1.35, 0x9c2628);
-  g.ellipsoid(bx + ux * 0.9, by + uy * 0.9, bz + uz * 0.9, 1.25, 1.25, 1.25, 0xd8a840, 'polished_silver');
+  g.ellipsoid(bx, by, bz, 1.35, 1.35, 1.35, 0x9c2628, 'plaster');
+  g.ellipsoid(bx + ux * 0.9, by + uy * 0.9, bz + uz * 0.9, 1.25, 1.25, 1.25, 0xd8a840, 'metal');
 
   const paperLight = 0xf8f3ea;
   const paperShade = 0xe2d8c5;
@@ -276,7 +276,7 @@ function buildPaperFrill(g, bx, by, bz, dirX, dirY, dirZ) {
       const px = cx + (vx * Math.cos(ang) + wx * Math.sin(ang)) * rad * flute;
       const py = cy + (vy * Math.cos(ang) + wy * Math.sin(ang)) * rad * flute;
       const pz = cz + (vz * Math.cos(ang) + wz * Math.sin(ang)) * rad * flute;
-      g.set(px, py, pz, k % 2 === 0 ? paperLight : paperShade);
+      g.set(px, py, pz, k % 2 === 0 ? paperLight : paperShade, 'fabric');
     }
   }
 }
@@ -310,7 +310,7 @@ function buildRoastGoose(g, isLod1) {
       [56, 8.8, CZ, 3.6, 3.6, 4.4],
     ],
     gooseSkin,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // High gleaming basted breast keel crown (peaks around gy = 22 -> 0.132m)
@@ -322,7 +322,7 @@ function buildRoastGoose(g, isLod1) {
       [46, 18.4, CZ, 4.2, 2.7, 5.2],
     ],
     (x, y, z) => (y >= 21 ? 0xeba849 : skinGlazeLight(x, y, z)),
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Subtle crispy roasted skin scoring & basted herb butter flecks across breast
@@ -337,7 +337,7 @@ function buildRoastGoose(g, isLod1) {
       ],
       0x994815,
       0,
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
@@ -351,7 +351,8 @@ function buildRoastGoose(g, isLod1) {
         [36, 8.6, CZ + side * 10.9, 4.0, 2.3, 2.1],
         [31, 7.4, CZ + side * 9.5, 2.4, 1.6, 1.6],
       ],
-      (x, y, z) => (x <= 35 ? skinCrisp(x, y, z) : gooseSkin(x, y, z))
+      (x, y, z) => (x <= 35 ? skinCrisp(x, y, z) : gooseSkin(x, y, z)),
+      'glaze'
     );
   }
 
@@ -366,7 +367,7 @@ function buildRoastGoose(g, isLod1) {
         [20.5, 19.2, CZ + side * 4.2, 1.6, 1.6, 1.6],
       ],
       (x, y, z) => (y >= 17 ? skinCrisp(x, y, z) : gooseSkin(x, y, z)),
-      'glazed_ceramic'
+      'glaze'
     );
     // Upturned paper frills (manchettes) crowning each leg bone tip
     buildPaperFrill(
@@ -389,7 +390,7 @@ function buildRoastGoose(g, isLod1) {
     const ang = (a / 24) * Math.PI * 2;
     const cy = 9.0 + Math.sin(ang) * 3.8;
     const cz = CZ + Math.cos(ang) * 4.6;
-    g.ellipsoid(21.5, cy, cz, 1.1, 1.1, 1.1, skinCrisp);
+    g.ellipsoid(21.5, cy, cz, 1.1, 1.1, 1.1, skinCrisp, 'glaze');
   }
 
   // Mound of textured chestnut-herb stuffing spilling out into the platter well
@@ -407,7 +408,8 @@ function buildRoastGoose(g, isLod1) {
       if (h === 3 || h === 11) return chestnutChunk(x, y, z); // roasted chestnut piece
       if (h === 5 || h === 14) return 0xd9b57a; // toasted bread crumb highlight
       return stuffingBase(x, y, z);
-    }
+    },
+    'plaster'
   );
 
   // Distinct whole roasted chestnuts tumbling beside the stuffing spill
@@ -418,9 +420,9 @@ function buildRoastGoose(g, isLod1) {
     [18.8, 7.4, CZ + 2.8],
   ];
   for (const [cx, cy, cz] of chestnuts) {
-    g.ellipsoid(cx, cy, cz, 1.35, 1.1, 1.25, chestnutChunk, 'glazed_ceramic');
+    g.ellipsoid(cx, cy, cz, 1.35, 1.1, 1.25, chestnutChunk, 'glaze');
     if (!isLod1) {
-      g.set(cx, cy + 1, cz, 0x9c6633, 'glazed_ceramic');
+      g.set(cx, cy + 1, cz, 0x9c6633, 'glaze');
     }
   }
 }
@@ -458,11 +460,11 @@ function buildBanquetGarnishes(g, isLod1) {
         if (py >= ay + 1 && dTop < 2.3) return appleAmber(px, py, pz);
         return appleRuby(px, py, pz);
       },
-      'glazed_ceramic'
+      'glaze'
     );
     // Dark clove / cinnamon stem at crown
-    g.set(ax, ay + 3, az, 0x452616);
-    g.set(ax, ay + 4, az, 0x361d10);
+    g.set(ax, ay + 3, az, 0x452616, 'timber');
+    g.set(ax, ay + 4, az, 0x361d10, 'timber');
   }
 
   // Golden roasted baby potatoes tucked between the apples
@@ -480,9 +482,9 @@ function buildBanquetGarnishes(g, isLod1) {
     g.ellipsoid(px, py, pz, rx, ry, rz, (x, y, z) => {
       if (y >= py + 1.4 && Math.abs(x - px) <= 1) return 0xf2d899; // buttered golden split
       return y < py ? potatoDeep(x, y, z) : potatoGold(x, y, z);
-    });
+    }, 'plaster');
     if (!isLod1) {
-      g.set(px + 1, py + 2, pz, 0x4a7d34); // tiny chopped herb fleck
+      g.set(px + 1, py + 2, pz, 0x4a7d34, 'foliage'); // tiny chopped herb fleck
     }
   }
 
@@ -500,7 +502,7 @@ function buildBanquetGarnishes(g, isLod1) {
     for (let i = 0; i < cranberries.length; i += 1) {
       const [bx, by, bz] = cranberries[i];
       const col = i % 3 === 0 ? 0xb5182f : i % 3 === 1 ? 0x8c1022 : 0x6e0c1b;
-      g.ellipsoid(bx, by, bz, 0.95, 0.85, 0.95, col, 'glazed_ceramic');
+      g.ellipsoid(bx, by, bz, 0.95, 0.85, 0.95, col, 'glaze');
     }
   }
 
@@ -525,7 +527,7 @@ function buildBanquetGarnishes(g, isLod1) {
       const lz = p0[2] + (p1[2] - p0[2]) * t;
       const rad = 1.2 * Math.sin(Math.PI * (0.18 + t * 0.68));
       const col = t > 0.55 ? 0x7a996e : 0x5c7d52;
-      g.ellipsoid(lx, ly, lz, rad, 0.55, rad, col);
+      g.ellipsoid(lx, ly, lz, rad, 0.55, rad, col, 'foliage');
     }
   }
 
@@ -540,16 +542,16 @@ function buildBanquetGarnishes(g, isLod1) {
   ];
   for (let sIdx = 0; sIdx < parsleySprigs.length; sIdx += 1) {
     const pts = parsleySprigs[sIdx];
-    strand(g, pts, 0x2d6e2e, 0);
+    strand(g, pts, 0x2d6e2e, 0, 'foliage');
     if (!isLod1) {
       for (let i = 0; i < pts.length; i += 1) {
         const [sx, sy, sz] = pts[i];
         const colA = (i + sIdx) % 2 === 0 ? 0x3b8738 : 0x265e27;
         const colB = (i + sIdx) % 3 === 0 ? 0x53a34a : 0x317530;
-        g.set(sx + 1, sy + 1, sz, colA);
-        g.set(sx - 1, sy + 1, sz, colB);
-        g.set(sx, sy + 1, sz + 1, colA);
-        g.set(sx, sy + 1, sz - 1, colB);
+        g.set(sx + 1, sy + 1, sz, colA, 'foliage');
+        g.set(sx - 1, sy + 1, sz, colB, 'foliage');
+        g.set(sx, sy + 1, sz + 1, colA, 'foliage');
+        g.set(sx, sy + 1, sz - 1, colB, 'foliage');
       }
     }
   }
@@ -558,6 +560,8 @@ function buildBanquetGarnishes(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['metal'];
+  g._matIndexByKey = new Map([['metal', 1]]);
 
   const silverBright = paint('metal', 0xd8dfe6);
   const silverMid = paint('metal', 0xb6c0c9);

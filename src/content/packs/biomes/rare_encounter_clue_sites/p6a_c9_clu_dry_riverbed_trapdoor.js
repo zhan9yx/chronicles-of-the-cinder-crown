@@ -115,7 +115,7 @@ export function buildDryRiverbedTrapdoor(idOrCtx = ASSET_ID, maybeCtx = {}) {
       if (dist > 29.5) continue;
       const h = dist < 21 ? 5 : (dist < 25 ? 3 : 1);
       const col = (dx + dz) % 7 === 0 ? siltDark : drySilt;
-      g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col);
+      g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col, 'soil');
     }
   }
 
@@ -125,27 +125,27 @@ export function buildDryRiverbedTrapdoor(idOrCtx = ASSET_ID, maybeCtx = {}) {
     [-10, -24, 4, 3], [12, 23, 5, 3], [-25, -2, 3, 4], [24, -4, 4, 4],
   ];
   for (const [ox, oz, rw, rd] of cobbles) {
-    g.box(CX + ox - rw, 1, CZ + oz - rd, CX + ox + rw, 6, CZ + oz + rd, cobbleMid);
-    g.box(CX + ox - rw + 1, 7, CZ + oz - rd + 1, CX + ox + rw - 1, 8, CZ + oz + rd - 1, cobbleLight);
+    g.box(CX + ox - rw, 1, CZ + oz - rd, CX + ox + rw, 6, CZ + oz + rd, cobbleMid, 'stone');
+    g.box(CX + ox - rw + 1, 7, CZ + oz - rd + 1, CX + ox + rw - 1, 8, CZ + oz + rd - 1, cobbleLight, 'stone');
   }
 
   // 2. Raised dressed-stone hatch curbing frame (x = CX-19..CX+19, z = CZ-19..CZ+19, y = 4..13)
-  g.box(CX - 19, 4, CZ - 19, CX + 19, 12, CZ + 19, curbStone);
-  g.box(CX - 20, 12, CZ - 20, CX + 20, 13, CZ + 20, curbCap);
+  g.box(CX - 19, 4, CZ - 19, CX + 19, 12, CZ + 19, curbStone, 'ashlar');
+  g.box(CX - 20, 12, CZ - 20, CX + 20, 13, CZ + 20, curbCap, 'ashlar');
   // Hollow recessed hatch well inside stone curb (dry solid oak floor inside, closed bottom)
   g.clearBox(CX - 14, 10, CZ - 14, CX + 14, 14, CZ + 14);
 
   // 3. Heavy oak plank trapdoor leaf seated inside stone frame (y = 10..14)
-  g.box(CX - 14, 10, CZ - 14, CX + 14, 13, CZ + 14, oakPlank);
+  g.box(CX - 14, 10, CZ - 14, CX + 14, 13, CZ + 14, oakPlank, 'timber');
   // Dark plank seam grooves along Z axis
   for (let px = CX - 10; px <= CX + 10; px += 5) {
-    g.box(px, 13, CZ - 14, px, 13, CZ + 14, oakDark);
+    g.box(px, 13, CZ - 14, px, 13, CZ + 14, oakDark, 'timber');
   }
   // Oak border batten frame on top face
-  g.box(CX - 14, 14, CZ - 14, CX + 14, 14, CZ - 12, oakDark);
-  g.box(CX - 14, 14, CZ + 12, CX + 14, 14, CZ + 14, oakDark);
-  g.box(CX - 14, 14, CZ - 14, CX - 12, 14, CZ + 14, oakDark);
-  g.box(CX + 12, 14, CZ - 14, CX + 14, 14, CZ + 14, oakDark);
+  g.box(CX - 14, 14, CZ - 14, CX + 14, 14, CZ - 12, oakDark, 'timber');
+  g.box(CX - 14, 14, CZ + 12, CX + 14, 14, CZ + 14, oakDark, 'timber');
+  g.box(CX - 14, 14, CZ - 14, CX - 12, 14, CZ + 14, oakDark, 'timber');
+  g.box(CX + 12, 14, CZ - 14, CX + 14, 14, CZ + 14, oakDark, 'timber');
 
   // 4. Forged-iron strap hinges (rear -Z edge), corner brackets & pull-ring handle
   for (const hx of [CX - 9, CX, CX + 9]) {
@@ -172,8 +172,8 @@ export function buildDryRiverbedTrapdoor(idOrCtx = ASSET_ID, maybeCtx = {}) {
 
   // Small drift of dry silt & pebbles swept onto one corner of the hatch
   if (isHighDetail) {
-    g.box(CX - 18, 14, CZ - 18, CX - 10, 15, CZ - 12, drySilt);
-    g.box(CX - 16, 16, CZ - 16, CX - 13, 16, CZ - 14, cobbleLight);
+    g.box(CX - 18, 14, CZ - 18, CX - 10, 15, CZ - 12, drySilt, 'soil');
+    g.box(CX - 16, 16, CZ - 16, CX - 13, 16, CZ - 14, cobbleLight, 'stone');
   }
 
   ctx?.inspectGrid?.(g, 'root');

@@ -54,34 +54,34 @@ const VS = 0.012;
 
 function stampGroundedOakFrame(g, pal, isLod1) {
   // Strictly flat grounded heavy charred-oak base skids at gy = 0..5
-  g.box(4, 0, 4, 83, 5, 9, pal.charOakDark);   // rear skid
-  g.box(4, 0, 36, 83, 5, 41, pal.charOakDark); // front skid
+  g.box(4, 0, 4, 83, 5, 9, pal.charOakDark, 'timber');   // rear skid
+  g.box(4, 0, 36, 83, 5, 41, pal.charOakDark, 'timber'); // front skid
   // Cross tie-beams connecting front & rear skids at gy = 0..4
-  g.box(6, 0, 8, 12, 4, 37, pal.charOakMid);
-  g.box(75, 0, 8, 81, 4, 37, pal.charOakMid);
-  g.box(41, 0, 8, 46, 4, 37, pal.charOakMid);
+  g.box(6, 0, 8, 12, 4, 37, pal.charOakMid, 'timber');
+  g.box(75, 0, 8, 81, 4, 37, pal.charOakMid, 'timber');
+  g.box(41, 0, 8, 46, 4, 37, pal.charOakMid, 'timber');
 
   // Heavy central mortar floor bed (y = 4..9, x = 14..73, z = 14..31)
-  g.box(14, 4, 14, 73, 9, 31, pal.charOakMid);
-  g.box(14, 9, 14, 73, 9, 31, pal.charOakLight);
+  g.box(14, 4, 14, 73, 9, 31, pal.charOakMid, 'timber');
+  g.box(14, 9, 14, 73, 9, 31, pal.charOakLight, 'timber');
 
   // Four sturdy upright corner posts of the mortar crib (y = 4..44)
   for (const [px0, px1] of [[13, 17], [70, 74]]) {
     for (const [pz0, pz1] of [[13, 17], [28, 32]]) {
-      g.box(px0, 4, pz0, px1, 44, pz1, pal.charOakDark);
+      g.box(px0, 4, pz0, px1, 44, pz1, pal.charOakDark, 'timber');
     }
   }
 
   // Front & rear heavy horizontal clamping rails (lower y=18..23, upper y=36..42)
-  g.box(13, 18, 13, 74, 23, 16, pal.charOakMid);
-  g.box(13, 18, 29, 74, 23, 32, pal.charOakMid);
-  g.box(13, 36, 13, 74, 42, 16, pal.charOakMid);
-  g.box(13, 36, 29, 74, 42, 32, pal.charOakMid);
+  g.box(13, 18, 13, 74, 23, 16, pal.charOakMid, 'timber');
+  g.box(13, 18, 29, 74, 23, 32, pal.charOakMid, 'timber');
+  g.box(13, 36, 13, 74, 42, 16, pal.charOakMid, 'timber');
+  g.box(13, 36, 29, 74, 42, 32, pal.charOakMid, 'timber');
 
   // Side end-rails joining front & rear posts
   for (const [sx0, sx1] of [[13, 16], [71, 74]]) {
-    g.box(sx0, 18, 16, sx1, 23, 29, pal.charOakDark);
-    g.box(sx0, 36, 16, sx1, 42, 29, pal.charOakDark);
+    g.box(sx0, 18, 16, sx1, 23, 29, pal.charOakDark, 'timber');
+    g.box(sx0, 36, 16, sx1, 42, 29, pal.charOakDark, 'timber');
   }
 
   // Four wide diagonal anti-recoil outrigger braces anchored to the grounded skids
@@ -92,30 +92,30 @@ function stampGroundedOakFrame(g, pal, isLod1) {
     [[72, 36, 31], [72, 20, 36], [72, 5, 39]],
   ];
   for (const pts of braces) {
-    strand(g, pts, pal.charOakMid, 1.8);
+    strand(g, pts, pal.charOakMid, 1.8, 'timber');
   }
 
   // Forged iron corner brackets & reinforcing iron straps across front/rear rails
   for (const [ix0, ix1] of [[12, 18], [69, 75]]) {
     for (const [iy0, iy1] of [[18, 23], [36, 42]]) {
-      g.box(ix0, iy0, 12, ix1, iy1, 13, pal.ironMid);
-      g.box(ix0, iy0, 32, ix1, iy1, 33, pal.ironMid);
-      g.box(ix0 === 12 ? 12 : 75, iy0, 12, ix0 === 12 ? 12 : 75, iy1, 33, pal.ironDark);
+      g.box(ix0, iy0, 12, ix1, iy1, 13, pal.ironMid, 'iron');
+      g.box(ix0, iy0, 32, ix1, iy1, 33, pal.ironMid, 'iron');
+      g.box(ix0 === 12 ? 12 : 75, iy0, 12, ix0 === 12 ? 12 : 75, iy1, 33, pal.ironDark, 'iron');
     }
   }
 
   // Skid end iron shoes
   for (const [sx0, sx1] of [[4, 7], [80, 83]]) {
-    g.box(sx0, 1, 4, sx1, 5, 9, pal.ironDark);
-    g.box(sx0, 1, 36, sx1, 5, 41, pal.ironDark);
+    g.box(sx0, 1, 4, sx1, 5, 9, pal.ironDark, 'iron');
+    g.box(sx0, 1, 36, sx1, 5, 41, pal.ironDark, 'iron');
   }
 
   // LOD0 only: forged iron rivet heads along brackets and front rail
   if (!isLod1) {
     for (const rx of [14, 16, 30, 44, 58, 71, 73]) {
       for (const ry of [20, 39]) {
-        g.set(rx, ry, 33, pal.ironBright(rx, ry, 33));
-        g.set(rx, ry, 12, pal.ironBright(rx, ry, 12));
+        g.set(rx, ry, 33, pal.ironBright(rx, ry, 33), 'iron');
+        g.set(rx, ry, 12, pal.ironBright(rx, ry, 12), 'iron');
       }
     }
   }
@@ -171,16 +171,20 @@ function stampMortarTubeAndShell(g, baseX, cz, tiltDeg, length, shellColor, useI
           }
 
           let col;
+          let mat;
           if (isHoop) {
             col = t > 0.94 ? pal.ironBright : pal.ironDark;
+            mat = 'iron';
           } else if (useIronTube) {
             col = pal.castIron;
+            mat = 'iron';
           } else {
             // Aged thick-walled festival bamboo barrel with subtle node rings
             const isNode = !isLod1 && (Math.abs(t - 0.52) < 0.03);
             col = isNode ? pal.bambooNode : pal.bambooAged;
+            mat = 'timber';
           }
-          g.set(x, y, z, col(x & ~1, y & ~1, z & ~1));
+          g.set(x, y, z, col(x & ~1, y & ~1, z & ~1), mat);
         }
       }
     }
@@ -190,10 +194,10 @@ function stampMortarTubeAndShell(g, baseX, cz, tiltDeg, length, shellColor, useI
   const shellDist = length - 2.5;
   const sx = baseX + sinA * shellDist;
   const sy = baseY + cosA * shellDist;
-  g.ellipsoid(sx, sy, cz, 2.35, 2.35, 2.35, shellColor);
+  g.ellipsoid(sx, sy, cz, 2.35, 2.35, 2.35, shellColor, 'plaster');
   // Decorative paper band wrapped around the unlit shell
   if (!isLod1) {
-    g.ellipsoid(sx, sy + 0.5, cz, 2.45, 0.55, 2.45, pal.paperCream);
+    g.ellipsoid(sx, sy + 0.5, cz, 2.45, 0.55, 2.45, pal.paperCream, 'plaster');
   }
 
   // Unlit paper-twisted fuse cord draping cleanly down from shell to the front fuse bar
@@ -207,7 +211,9 @@ function stampMortarTubeAndShell(g, baseX, cz, tiltDeg, length, shellColor, useI
       [mouthX * 0.6 + baseX * 0.4, 41, 33],
       [baseX, 34, 33],
     ],
-    pal.fuseCord
+    pal.fuseCord,
+    1,
+    'fabric'
   );
 }
 
@@ -222,11 +228,11 @@ function stampBallastSandbags(g, pal, isLod1) {
 
   for (const b of bags) {
     // Plump settled sandbag pillow resting cleanly on the skid (y = 5..10)
-    g.ellipsoid(b.x, b.y, b.z, 6.2, 2.8, 3.2, pal.burlapMid);
-    g.ellipsoid(b.x, b.y + 1.2, b.z, 4.8, 1.4, 2.2, pal.burlapLight);
+    g.ellipsoid(b.x, b.y, b.z, 6.2, 2.8, 3.2, pal.burlapMid, 'fabric');
+    g.ellipsoid(b.x, b.y + 1.2, b.z, 4.8, 1.4, 2.2, pal.burlapLight, 'fabric');
     // Settled crease & tied hemp neck at one end
-    g.ellipsoid(b.x + 5.8, b.y + 0.4, b.z, 1.5, 1.4, 1.6, pal.burlapDark);
-    g.box(b.x + 4, b.y - 1, Math.round(b.z - 2), b.x + 5, b.y + 2, Math.round(b.z + 2), pal.hempRope);
+    g.ellipsoid(b.x + 5.8, b.y + 0.4, b.z, 1.5, 1.4, 1.6, pal.burlapDark, 'fabric');
+    g.box(b.x + 4, b.y - 1, Math.round(b.z - 2), b.x + 5, b.y + 2, Math.round(b.z + 2), pal.hempRope, 'fabric');
     if (!isLod1) {
       // Subtle stitched burlap seam along top crest
       strand(
@@ -235,7 +241,9 @@ function stampBallastSandbags(g, pal, isLod1) {
           [b.x - 4, b.y + 2.6, b.z],
           [b.x + 3, b.y + 2.6, b.z],
         ],
-        pal.burlapDark
+        pal.burlapDark,
+        1,
+        'fabric'
       );
     }
   }
@@ -243,10 +251,10 @@ function stampBallastSandbags(g, pal, isLod1) {
 
 function stampFrontFuseBundleAndRackDetails(g, pal, isLod1) {
   // Front wooden fuse-gathering cleat & hanging unlit spare fuse coil (x = 38..49, y = 26..35, z = 33..35)
-  g.box(38, 32, 32, 49, 34, 34, pal.charOakLight);
+  g.box(38, 32, 32, 49, 34, 34, pal.charOakLight, 'timber');
   // Turned wooden fuse pegs via lathe
-  lathe(g, 40, 34, [[31, 0.9], [34, 0.9]], pal.bambooAged);
-  lathe(g, 47, 34, [[31, 0.9], [34, 0.9]], pal.bambooAged);
+  lathe(g, 40, 34, [[31, 0.9], [34, 0.9]], pal.bambooAged, 'timber');
+  lathe(g, 47, 34, [[31, 0.9], [34, 0.9]], pal.bambooAged, 'timber');
 
   // Coiled unlit main fuse bundle hanging neatly on the front pegs
   strand(
@@ -260,17 +268,18 @@ function stampFrontFuseBundleAndRackDetails(g, pal, isLod1) {
       [47, 33, 34],
     ],
     pal.fuseWax,
-    0.75
+    0.75,
+    'glaze'
   );
 
   // Festive crimson cloth banner placard tied to front lower rail (x = 31..56, y = 18..23, z = 33)
-  g.box(31, 18, 33, 56, 23, 33, pal.bannerRed);
-  g.box(33, 19, 33, 54, 22, 33, pal.paperCream);
+  g.box(31, 18, 33, 56, 23, 33, pal.bannerRed, 'fabric');
+  g.box(33, 19, 33, 54, 22, 33, pal.paperCream, 'plaster');
   if (!isLod1) {
     // Festive painted indigo festival emblem strokes on the wooden/paper caution tag
-    g.box(36, 20, 33, 40, 21, 33, pal.shellBlue);
-    g.box(43, 20, 33, 45, 21, 33, pal.bannerRed);
-    g.box(48, 20, 33, 52, 21, 33, pal.shellBlue);
+    g.box(36, 20, 33, 40, 21, 33, pal.shellBlue, 'plaster');
+    g.box(43, 20, 33, 45, 21, 33, pal.bannerRed, 'fabric');
+    g.box(48, 20, 33, 52, 21, 33, pal.shellBlue, 'plaster');
   }
 }
 

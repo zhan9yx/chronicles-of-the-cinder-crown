@@ -7,11 +7,11 @@
  * Sculpted at 6mm voxel resolution (<= 0.008m, ~0.88m handheld Tang/Song bent-neck pipa
  * resting naturally on its rounded rosewood half-pear back at Y = 0 — NO welded base):
  *  - Warm reddish-amber huali/pearwood half-pear soundbox with pale paulownia soundboard,
- *    mother-of-pearl (`iridescent_scale`) pick-guard floral band, and carved ebony ruyi-cloud
+ *    mother-of-pearl (`glaze`) pick-guard floral band, and carved ebony ruyi-cloud
  *    tailpiece bridge (`fushou`).
  *  - Six ox-horn neck ledges (`xiang`) and graduated pale-bamboo soundboard frets (`pin`).
  *  - Gracefully bent-back hollowed pegbox (`g.clear`) crowned with a carved rosewood-and-gold
- *    phoenix head (`metallic_forged`), four turned ivory tuning pegs, and four taut silk strings.
+ *    phoenix head (`brass`), four turned ivory tuning pegs, and four taut silk strings.
  */
 
 import {
@@ -30,8 +30,8 @@ const DIM_Y = 34;  // 0.204m grid span
 const DIM_Z = 56;  // 0.336m grid span
 const CZ = 28;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_PEARL = 'iridescent_scale';
+const MAT_METAL = 'brass';
+const MAT_PEARL = 'glaze';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.882, 0.144, 0.294]);
@@ -208,7 +208,7 @@ function buildPearwoodPipa(g, lodLevel) {
   g.box(23, TOP_Y + 2, CZ - 10, 29, TOP_Y + 3, CZ + 10, ebony);
   g.box(25, TOP_Y + 3, CZ - 9, 28, TOP_Y + 4, CZ + 9, pearDeep);
   // Ivory string saddle bar along front edge of ruyi bridge
-  g.box(28, TOP_Y + 4, CZ - 7, 29, TOP_Y + 4, CZ + 7, ivoryBright);
+  g.box(28, TOP_Y + 4, CZ - 7, 29, TOP_Y + 4, CZ + 7, ivoryBright, 'plaster');
   // Curled ruyi-cloud scroll volutes & mother-of-pearl inlay at both bridge flanks
   for (const sgn of [-1, 1]) {
     g.box(22, TOP_Y + 2, CZ + sgn * 10, 28, TOP_Y + 3, CZ + sgn * 13, ebony);
@@ -235,9 +235,9 @@ function buildPearwoodPipa(g, lodLevel) {
   // 6 tall carved ivory/ox-horn neck ledges (`xiang`, x = 104..125)
   const xiangXs = lodLevel >= 2 ? [106, 115, 124] : [104, 108, 112, 116, 120, 125];
   for (const xx of xiangXs) {
-    g.box(xx, TOP_Y + 2, CZ - 4, xx + 1, TOP_Y + 3, CZ + 4, ivoryBright);
+    g.box(xx, TOP_Y + 2, CZ - 4, xx + 1, TOP_Y + 3, CZ + 4, ivoryBright, 'plaster');
     if (lodLevel === 0) {
-      g.box(xx, TOP_Y + 2, CZ - 4, xx, TOP_Y + 2, CZ + 4, ivoryWarm);
+      g.box(xx, TOP_Y + 2, CZ - 4, xx, TOP_Y + 2, CZ + 4, ivoryWarm, 'plaster');
     }
   }
 
@@ -252,7 +252,7 @@ function buildPearwoodPipa(g, lodLevel) {
   }
 
   // Carved ivory string nut (`shankou`) at neck-to-pegbox bend (x = 129..130)
-  g.box(129, TOP_Y + 1, CZ - 4, 130, TOP_Y + 3, CZ + 4, ivoryBright);
+  g.box(129, TOP_Y + 1, CZ - 4, 130, TOP_Y + 3, CZ + 4, ivoryBright, 'plaster');
 
   // ---------------------------------------------------------------------------
   // 4. Bent-neck hollowed pegbox, carved phoenix-head finial & 4 ivory pegs
@@ -312,14 +312,14 @@ function buildPearwoodPipa(g, lodLevel) {
     const px = 130 + s;
     const py = Math.round(19 - s * 0.68);
     // Left (-Z) tapered ivory peg with brass collar & dark rosewood ring
-    g.box(px, py, CZ - 10, px + 1, py + 1, CZ - 3, ivoryBright);
-    g.box(px, py, CZ - 12, px + 1, py + 1, CZ - 10, ivoryWarm);
+    g.box(px, py, CZ - 10, px + 1, py + 1, CZ - 3, ivoryBright, 'plaster');
+    g.box(px, py, CZ - 12, px + 1, py + 1, CZ - 10, ivoryWarm, 'plaster');
     g.box(px, py, CZ - 4, px + 1, py + 1, CZ - 4, goldBright, MAT_METAL);
     g.set(px, py, CZ - 12, pearlWhite, MAT_PEARL);
 
     // Right (+Z) tapered ivory peg
-    g.box(px, py, CZ + 3, px + 1, py + 1, CZ + 10, ivoryBright);
-    g.box(px, py, CZ + 10, px + 1, py + 1, CZ + 12, ivoryWarm);
+    g.box(px, py, CZ + 3, px + 1, py + 1, CZ + 10, ivoryBright, 'plaster');
+    g.box(px, py, CZ + 10, px + 1, py + 1, CZ + 12, ivoryWarm, 'plaster');
     g.box(px, py, CZ + 4, px + 1, py + 1, CZ + 4, goldBright, MAT_METAL);
     g.set(px, py, CZ + 12, pearlWhite, MAT_PEARL);
   }
@@ -341,7 +341,8 @@ function buildPearwoodPipa(g, lodLevel) {
         [129, TOP_Y + 3, zNut],
       ],
       strCol,
-      lodLevel === 0 ? 0.35 : 0.5
+      lodLevel === 0 ? 0.35 : 0.5,
+      'silk'
     );
     // Strings dive cleanly into the bent pegbox to meet the 4 ivory tuning pegs
     if (lodLevel === 0) {
@@ -353,7 +354,8 @@ function buildPearwoodPipa(g, lodLevel) {
           [130 + targetS, Math.round(19 - targetS * 0.68), CZ + Math.round(dz * 0.4)],
         ],
         strCol,
-        0.3
+        0.3,
+        'silk'
       );
     }
   }
@@ -365,6 +367,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildPearwoodPipa(g, lod);
   ctx.inspectGrid?.(g, 'root');
 

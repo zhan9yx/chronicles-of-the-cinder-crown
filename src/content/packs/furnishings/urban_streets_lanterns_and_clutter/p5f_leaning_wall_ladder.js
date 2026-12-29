@@ -273,42 +273,42 @@ function ladderZ(y) {
 
 function buildLadderGeometry(g) {
   // 1. Grounded Cobblestone Work-Pad & Anti-Slip Brick Chock Strip (y = 0..4, zero detached cells)
-  fillBox(g, 5, 0, 10, 42, 1, 34, P.cobbleDark);
-  fillBox(g, 6, 1, 11, 41, 1, 33, P.cobbleMid);
+  fillBox(g, 5, 0, 10, 42, 1, 34, P.cobbleDark, 'ashlar');
+  fillBox(g, 6, 1, 11, 41, 1, 33, P.cobbleMid, 'ashlar');
   // Anti-slip mortared brick curb directly behind/in front of ladder feet (z = 31..34, y = 2..4)
-  fillBox(g, 12, 2, 31, 36, 4, 34, P.brickRed);
-  fillBox(g, 13, 2, 32, 35, 3, 33, P.limeMortar);
-  fillBox(g, 12, 4, 31, 36, 4, 34, P.cobbleLight);
+  fillBox(g, 12, 2, 31, 36, 4, 34, P.brickRed, 'stone');
+  fillBox(g, 13, 2, 32, 35, 3, 33, P.limeMortar, 'plaster');
+  fillBox(g, 12, 4, 31, 36, 4, 34, P.cobbleLight, 'ashlar');
 
   // Left-side neat stack of spare terracotta wall-repair bricks (x = 6..13, z = 12..22, y = 2..10)
   for (let row = 0; row < 4; row++) {
     const by = 2 + row * 2;
     const bx0 = row % 2 === 0 ? 6 : 7;
     const bx1 = row % 2 === 0 ? 12 : 13;
-    fillBox(g, bx0, by, 13, bx1, by + 1, 21, row % 2 === 0 ? P.brickRed : P.brickDeep);
+    fillBox(g, bx0, by, 13, bx1, by + 1, 21, row % 2 === 0 ? P.brickRed : P.brickDeep, 'stone');
     // Lime mortar dust on top course
     if (row === 3) {
-      fillBox(g, 8, by + 2, 15, 11, by + 2, 19, P.limeMortar);
+      fillBox(g, 8, by + 2, 15, 11, by + 2, 19, P.limeMortar, 'plaster');
     }
   }
 
   // Right-side low timber mortar-mixing trestle & grounded mason's work lantern (x = 33..41, z = 12..21)
-  fillBox(g, 33, 2, 12, 34, 5, 21, P.oakDark);
-  fillBox(g, 40, 2, 12, 41, 5, 21, P.oakDark);
-  fillBox(g, 32, 6, 11, 42, 7, 22, P.pineWarm);
+  fillBox(g, 33, 2, 12, 34, 5, 21, P.oakDark, 'timber');
+  fillBox(g, 40, 2, 12, 41, 5, 21, P.oakDark, 'timber');
+  fillBox(g, 32, 6, 11, 42, 7, 22, P.pineWarm, 'timber');
   // Fresh lime mortar dollop on board front
-  fillBox(g, 33, 8, 19, 36, 9, 21, P.limeMortar);
+  fillBox(g, 33, 8, 19, 36, 9, 21, P.limeMortar, 'plaster');
   // Grounded forged-iron mason's night work lantern on the rear-right of the trestle (x = 34..40, z = 13..19, y = 8..16)
-  fillBox(g, 34, 8, 13, 40, 8, 19, P.ironDark);
+  fillBox(g, 34, 8, 13, 40, 8, 19, P.ironDark, 'forged_metal');
   for (const [dx, dz] of [[34, 13], [40, 13], [34, 19], [40, 19]]) {
-    fillBox(g, dx, 9, dz, dx, 14, dz, P.ironMid);
+    fillBox(g, dx, 9, dz, dx, 14, dz, P.ironMid, 'iron');
   }
-  fillBox(g, 34, 15, 13, 40, 15, 19, P.ironDark);
-  fillBox(g, 35, 16, 14, 39, 16, 18, P.brassGold);
-  // Flush-connected 3x4x3 emissive_glow work-lantern flame core
-  fillBox(g, 36, 9, 15, 38, 10, 17, P.brassGold);
-  fillBox(g, 36, 11, 15, 38, 14, 17, P.flameAmber, 'emissive_glow');
-  setCell(g, 37, 12, 16, P.flameCore, 'emissive_glow');
+  fillBox(g, 34, 15, 13, 40, 15, 19, P.ironDark, 'forged_metal');
+  fillBox(g, 35, 16, 14, 39, 16, 18, P.brassGold, 'brass');
+  // Flush-connected 3x4x3 emissive_rune work-lantern flame core
+  fillBox(g, 36, 9, 15, 38, 10, 17, P.brassGold, 'brass');
+  fillBox(g, 36, 11, 15, 38, 14, 17, P.flameAmber, 'emissive_rune');
+  setCell(g, 37, 12, 16, P.flameCore, 'emissive_rune');
 
   // 2. Slanted Hard-Oak Double-Rail Repair Ladder (y = 2..95)
   const leftX0 = 15;
@@ -321,14 +321,15 @@ function buildLadderGeometry(g) {
     const isFootShoe = y <= 9;
     const isTopPad = y >= 91;
     const railCol = isFootShoe ? P.ironDark : isTopPad ? P.ironMid : y % 7 === 0 ? P.oakDark : P.oakMid;
+    const railMat = isFootShoe || isTopPad ? 'forged_metal' : 'timber';
     // Left rail (3x4 cross-section for sturdy slanted continuity)
-    fillBox(g, leftX0, y, zc - 2, leftX1, y, zc + 1, railCol);
+    fillBox(g, leftX0, y, zc - 2, leftX1, y, zc + 1, railCol, railMat);
     // Right rail
-    fillBox(g, rightX0, y, zc - 2, rightX1, y, zc + 1, railCol);
+    fillBox(g, rightX0, y, zc - 2, rightX1, y, zc + 1, railCol, railMat);
     // Brass foot-shoe rivets
     if (y === 4 || y === 8) {
-      setCell(g, leftX0, y, zc + 1, P.brassGold);
-      setCell(g, rightX1, y, zc + 1, P.brassGold);
+      setCell(g, leftX0, y, zc + 1, P.brassGold, 'brass');
+      setCell(g, rightX1, y, zc + 1, P.brassGold, 'brass');
     }
   }
 
@@ -338,34 +339,34 @@ function buildLadderGeometry(g) {
     const ry = rungYs[idx];
     const zc = ladderZ(ry);
     // Rung bar spanning between and through both rails
-    fillBox(g, leftX0 - 1, ry, zc - 1, rightX1 + 1, ry + 2, zc + 1, idx % 2 === 0 ? P.pineWarm : P.pinePale);
+    fillBox(g, leftX0 - 1, ry, zc - 1, rightX1 + 1, ry + 2, zc + 1, idx % 2 === 0 ? P.pineWarm : P.pinePale, 'timber');
     // Protruding oak mortise tenon pegs
-    setCell(g, leftX0 - 1, ry + 1, zc, P.oakDark);
-    setCell(g, rightX1 + 1, ry + 1, zc, P.oakDark);
+    setCell(g, leftX0 - 1, ry + 1, zc, P.oakDark, 'endgrain');
+    setCell(g, rightX1 + 1, ry + 1, zc, P.oakDark, 'endgrain');
     // Forged-iron reinforcement tie-rods under 1st and 7th rungs
     if (idx === 0 || idx === 6) {
-      fillBox(g, leftX0, ry - 1, zc, rightX1, ry - 1, zc, P.ironDark);
+      fillBox(g, leftX0, ry - 1, zc, rightX1, ry - 1, zc, P.ironDark, 'forged_metal');
     }
   }
 
   // 4. Side-Mounted Iron Trowel Holster & Steel Pointing Trowel on Right Rail (y = 45..55)
   const zTrowel = ladderZ(48);
-  fillBox(g, rightX1 + 1, 45, zTrowel - 1, rightX1 + 4, 52, zTrowel + 1, P.ironDark);
-  fillBox(g, rightX1 + 2, 46, zTrowel, rightX1 + 3, 51, zTrowel, P.ironMid);
+  fillBox(g, rightX1 + 1, 45, zTrowel - 1, rightX1 + 4, 52, zTrowel + 1, P.ironDark, 'forged_metal');
+  fillBox(g, rightX1 + 2, 46, zTrowel, rightX1 + 3, 51, zTrowel, P.ironMid, 'forged_metal');
   // Steel trowel blade & wooden handle tucked into holster
-  fillBox(g, rightX1 + 2, 42, zTrowel, rightX1 + 3, 45, zTrowel, P.steelBright);
-  fillBox(g, rightX1 + 2, 52, zTrowel, rightX1 + 3, 56, zTrowel, P.oakDark);
-  setCell(g, rightX1 + 2, 53, zTrowel, P.brassGold);
+  fillBox(g, rightX1 + 2, 42, zTrowel, rightX1 + 3, 45, zTrowel, P.steelBright, 'iron');
+  fillBox(g, rightX1 + 2, 52, zTrowel, rightX1 + 3, 56, zTrowel, P.oakDark, 'timber');
+  setCell(g, rightX1 + 2, 53, zTrowel, P.brassGold, 'brass');
 
   // 5. Left-Rail Forged-Iron S-Hook Bracket at Rung 6 (y = 67) for kinetic mortar_pail_swing
   const zPail = ladderZ(67);
-  fillBox(g, leftX0 - 5, 67, zPail - 1, leftX0, 68, zPail + 1, P.ironDark);
-  fillBox(g, leftX0 - 5, 65, zPail, leftX0 - 4, 67, zPail, P.brassGold);
+  fillBox(g, leftX0 - 5, 67, zPail - 1, leftX0, 68, zPail + 1, P.ironDark, 'forged_metal');
+  fillBox(g, leftX0 - 5, 65, zPail, leftX0 - 4, 67, zPail, P.brassGold, 'brass');
 
   // 6. Right-Rail Forged-Iron Lantern Arm at Rung 7 (y = 78) for kinetic mason_lantern_swing
   const zLantern = ladderZ(78);
-  fillBox(g, rightX1, 78, zLantern - 1, rightX1 + 6, 79, zLantern + 1, P.ironDark);
-  fillBox(g, rightX1 + 5, 76, zLantern, rightX1 + 6, 78, zLantern, P.brassGold);
+  fillBox(g, rightX1, 78, zLantern - 1, rightX1 + 6, 79, zLantern + 1, P.ironDark, 'forged_metal');
+  fillBox(g, rightX1 + 5, 76, zLantern, rightX1 + 6, 78, zLantern, P.brassGold, 'brass');
 }
 
 function buildKineticSubNode(name, subGrid, pivotObj, lodLevel, opts = {}) {
@@ -427,36 +428,36 @@ function buildMortarPailGrid() {
   // Iron-hooped wooden pail filled with white lime mortar + hanging bail wire
   const sg = new VoxelCraftGrid(10, 14, 10, { voxelSizeMeters: VS });
   // Bail handle loop at top (y = 8..13)
-  fillBox(sg, 4, 12, 4, 5, 13, 5, P.ironDark);
-  fillBox(sg, 1, 9, 4, 2, 12, 5, P.ironMid);
-  fillBox(sg, 7, 9, 4, 8, 12, 5, P.ironMid);
-  fillBox(sg, 2, 12, 4, 7, 12, 5, P.ironMid);
+  fillBox(sg, 4, 12, 4, 5, 13, 5, P.ironDark, 'forged_metal');
+  fillBox(sg, 1, 9, 4, 2, 12, 5, P.ironMid, 'iron');
+  fillBox(sg, 7, 9, 4, 8, 12, 5, P.ironMid, 'iron');
+  fillBox(sg, 2, 12, 4, 7, 12, 5, P.ironMid, 'iron');
   // Staved wooden pail body (y = 0..8)
-  fillBox(sg, 1, 0, 1, 8, 8, 8, P.pineWarm);
+  fillBox(sg, 1, 0, 1, 8, 8, 8, P.pineWarm, 'timber');
   // Two forged-iron barrel hoops
-  fillBox(sg, 1, 2, 1, 8, 2, 8, P.ironDark);
-  fillBox(sg, 1, 7, 1, 8, 7, 8, P.ironDark);
+  fillBox(sg, 1, 2, 1, 8, 2, 8, P.ironDark, 'forged_metal');
+  fillBox(sg, 1, 7, 1, 8, 7, 8, P.ironDark, 'forged_metal');
   // White lime mortar filling top cavity
-  fillBox(sg, 2, 7, 2, 7, 8, 7, P.limeMortar);
-  fillBox(sg, 3, 9, 3, 6, 9, 6, P.limeShadow);
+  fillBox(sg, 2, 7, 2, 7, 8, 7, P.limeMortar, 'plaster');
+  fillBox(sg, 3, 9, 3, 6, 9, 6, P.limeShadow, 'plaster');
   return sg;
 }
 
 function buildHangingLanternGrid() {
-  // Suspended iron-and-brass mason's night work lantern with 3x4x3 emissive_glow core
+  // Suspended iron-and-brass mason's night work lantern with 3x4x3 emissive_rune core
   const sg = new VoxelCraftGrid(8, 12, 8, { voxelSizeMeters: VS });
   // Top hanging ring & cap (y = 9..11)
-  fillBox(sg, 3, 10, 3, 4, 11, 4, P.brassGold);
-  fillBox(sg, 1, 8, 1, 6, 9, 6, P.ironDark);
+  fillBox(sg, 3, 10, 3, 4, 11, 4, P.brassGold, 'brass');
+  fillBox(sg, 1, 8, 1, 6, 9, 6, P.ironDark, 'forged_metal');
   // 4 corner cage bars (y = 2..7)
   for (const [dx, dz] of [[1, 1], [6, 1], [1, 6], [6, 6]]) {
-    fillBox(sg, dx, 2, dz, dx, 7, dz, P.ironMid);
+    fillBox(sg, dx, 2, dz, dx, 7, dz, P.ironMid, 'iron');
   }
   // Bottom oil saucer (y = 0..2)
-  fillBox(sg, 1, 0, 1, 6, 2, 6, P.brassGold);
-  // Glowing 4x4x4 emissive_glow core visible from all sides at night
-  fillBox(sg, 2, 3, 2, 5, 6, 5, P.flameAmber, 'emissive_glow');
-  fillBox(sg, 3, 4, 3, 4, 5, 4, P.flameCore, 'emissive_glow');
+  fillBox(sg, 1, 0, 1, 6, 2, 6, P.brassGold, 'brass');
+  // Glowing 4x4x4 emissive_rune core visible from all sides at night
+  fillBox(sg, 2, 3, 2, 5, 6, 5, P.flameAmber, 'emissive_rune');
+  fillBox(sg, 3, 4, 3, 4, 5, 4, P.flameCore, 'emissive_rune');
   return sg;
 }
 

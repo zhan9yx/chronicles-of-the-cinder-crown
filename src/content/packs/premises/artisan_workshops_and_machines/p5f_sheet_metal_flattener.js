@@ -268,101 +268,101 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, color, mat = null) {
 
 function buildMillFrameGeometry(g) {
   // 1. Grounded Stepped Stone Foundation Plinth & Ribbed Cast-Iron Bedplate (y = 0..10)
-  fillBox(g, 8, 0, 8, 62, 3, 48, P.stoneDark);
-  fillBox(g, 10, 4, 10, 60, 6, 46, P.stoneMid);
-  fillBox(g, 10, 6, 10, 60, 6, 46, P.stoneLight);
+  fillBox(g, 8, 0, 8, 62, 3, 48, P.stoneDark, 'stone');
+  fillBox(g, 10, 4, 10, 60, 6, 46, P.stoneMid, 'ashlar');
+  fillBox(g, 10, 6, 10, 60, 6, 46, P.stoneLight, 'ashlar');
   // 4 corner brass anchor bolts on plinth shoulders
   for (const [bx, bz] of [[11, 11], [59, 11], [11, 45], [59, 45]]) {
-    fillBox(g, bx, 6, bz, bx + 1, 7, bz + 1, P.brassGold);
+    fillBox(g, bx, 6, bz, bx + 1, 7, bz + 1, P.brassGold, 'brass');
   }
   // Ribbed cast-iron bedplate (y = 7..10)
-  fillBox(g, 13, 7, 13, 55, 10, 43, P.ironDark);
-  fillBox(g, 14, 10, 14, 54, 10, 42, P.ironMid);
+  fillBox(g, 13, 7, 13, 55, 10, 43, P.ironDark, 'iron');
+  fillBox(g, 14, 10, 14, 54, 10, 42, P.ironMid, 'forged_metal');
 
   // 2. Twin Heavy Cast-Iron Closed-Arch Mill Housings (Left x = 16..21, Right x = 47..52)
   for (const hx of [16, 47]) {
     // Broad base feet
-    fillBox(g, hx - 1, 11, 17, hx + 6, 17, 39, P.ironDark);
+    fillBox(g, hx - 1, 11, 17, hx + 6, 17, 39, P.ironDark, 'iron');
     // Front & rear vertical housing columns framing bearing window (z = 19..24 and z = 32..37)
-    fillBox(g, hx, 18, 19, hx + 5, 51, 23, P.ironMid);
-    fillBox(g, hx, 18, 33, hx + 5, 51, 37, P.ironMid);
+    fillBox(g, hx, 18, 19, hx + 5, 51, 23, P.ironMid, 'forged_metal');
+    fillBox(g, hx, 18, 33, hx + 5, 51, 37, P.ironMid, 'forged_metal');
     // Molded vertical rib fluting
-    fillBox(g, hx + 1, 18, 18, hx + 4, 50, 18, P.ironDark);
-    fillBox(g, hx + 1, 18, 38, hx + 4, 50, 38, P.ironDark);
+    fillBox(g, hx + 1, 18, 18, hx + 4, 50, 18, P.ironDark, 'iron');
+    fillBox(g, hx + 1, 18, 38, hx + 4, 50, 38, P.ironDark, 'iron');
     // Brass slide-way bearing chocks inside housing window
-    fillBox(g, hx + 1, 23, 24, hx + 4, 43, 25, P.brassDeep);
-    fillBox(g, hx + 1, 23, 31, hx + 4, 43, 32, P.brassDeep);
+    fillBox(g, hx + 1, 23, 24, hx + 4, 43, 25, P.brassDeep, 'brass');
+    fillBox(g, hx + 1, 23, 31, hx + 4, 43, 32, P.brassDeep, 'brass');
     // Heavy closed-arch crown bridge (y = 48..55, z = 19..37)
-    fillBox(g, hx - 1, 48, 19, hx + 6, 54, 37, P.ironDark);
-    fillBox(g, hx, 55, 21, hx + 5, 56, 35, P.ironMid);
+    fillBox(g, hx - 1, 48, 19, hx + 6, 54, 37, P.ironDark, 'iron');
+    fillBox(g, hx, 55, 21, hx + 5, 56, 35, P.ironMid, 'forged_metal');
 
     // Top Brass Screwdown Spindle & Spoked Adjustment Handwheel (y = 56..66, z = MID_Z)
     const sx = hx + 2;
-    fillBox(g, sx - 1, 56, MID_Z - 2, sx + 2, 58, MID_Z + 2, P.brassDeep);
-    fillBox(g, sx, 59, MID_Z - 1, sx + 1, 64, MID_Z + 1, P.brassGold);
+    fillBox(g, sx - 1, 56, MID_Z - 2, sx + 2, 58, MID_Z + 2, P.brassDeep, 'brass');
+    fillBox(g, sx, 59, MID_Z - 1, sx + 1, 64, MID_Z + 1, P.brassGold, 'brass');
     // Horizontal spoked brass screwdown wheel at y = 64..65
     for (let dx = -4; dx <= 5; dx++) {
       for (let dz = -4; dz <= 4; dz++) {
         const d = Math.hypot(dx - 0.5, dz);
         if ((d >= 3.2 && d <= 4.5) || d <= 1.5 || (d < 3.6 && (Math.abs(dx - 0.5) <= 0.7 || Math.abs(dz) <= 0.7))) {
-          setCell(g, sx + dx, 65, MID_Z + dz, d <= 1.6 ? P.brassDeep : P.brassGold);
+          setCell(g, sx + dx, 65, MID_Z + dz, d <= 1.6 ? P.brassDeep : P.brassGold, 'brass');
         }
       }
     }
-    setCell(g, sx, 66, MID_Z, P.steelMirror);
+    setCell(g, sx, 66, MID_Z, P.steelMirror, 'metal');
   }
   // Upper & lower forged-iron tie-beams linking left and right mill housings
-  fillBox(g, 22, 11, 20, 46, 15, 23, P.ironDark);
-  fillBox(g, 22, 11, 33, 46, 15, 36, P.ironDark);
-  fillBox(g, 22, 50, 22, 46, 53, 25, P.ironDark);
-  fillBox(g, 22, 50, 31, 46, 53, 34, P.ironDark);
+  fillBox(g, 22, 11, 20, 46, 15, 23, P.ironDark, 'iron');
+  fillBox(g, 22, 11, 33, 46, 15, 36, P.ironDark, 'iron');
+  fillBox(g, 22, 50, 22, 46, 53, 25, P.ironDark, 'iron');
+  fillBox(g, 22, 50, 31, 46, 53, 34, P.ironDark, 'iron');
 
   // 3. Front (+Z) & Rear (-Z) Angled Feed/Exit Guide Tables + Half-Flattened Red-Copper Sheet
   // Support legs seated on cast-iron bedplate
   for (const lz of [14, 42]) {
-    fillBox(g, 23, 11, lz - 1, 25, 29, lz + 1, P.ironDark);
-    fillBox(g, 43, 11, lz - 1, 45, 29, lz + 1, P.ironDark);
+    fillBox(g, 23, 11, lz - 1, 25, 29, lz + 1, P.ironDark, 'iron');
+    fillBox(g, 43, 11, lz - 1, 45, 29, lz + 1, P.ironDark, 'iron');
   }
   // Front (+Z) feed ramp (z = 35..46, sloping gently from y = 30 to y = 32 at nip)
   for (let z = 35; z <= 46; z++) {
     const ty = z <= 38 ? 31 : z <= 42 ? 30 : 29;
-    fillBox(g, 22, ty, z, 46, ty + 1, z, P.oakWarm);
-    fillBox(g, 21, ty + 1, z, 22, ty + 2, z, P.ironMid);
-    fillBox(g, 46, ty + 1, z, 47, ty + 2, z, P.ironMid);
+    fillBox(g, 22, ty, z, 46, ty + 1, z, P.oakWarm, 'timber');
+    fillBox(g, 21, ty + 1, z, 22, ty + 2, z, P.ironMid, 'forged_metal');
+    fillBox(g, 46, ty + 1, z, 47, ty + 2, z, P.ironMid, 'forged_metal');
   }
   // Rear (-Z) exit table (z = 10..21, flat flattened-sheet exit shelf at y = 31)
   for (let z = 10; z <= 21; z++) {
-    fillBox(g, 22, 30, z, 46, 31, z, P.oakWarm);
-    fillBox(g, 21, 31, z, 22, 32, z, P.ironMid);
-    fillBox(g, 46, 31, z, 47, 32, z, P.ironMid);
+    fillBox(g, 22, 30, z, 46, 31, z, P.oakWarm, 'timber');
+    fillBox(g, 21, 31, z, 22, 32, z, P.ironMid, 'forged_metal');
+    fillBox(g, 46, 31, z, 47, 32, z, P.ironMid, 'forged_metal');
   }
   // Half-flattened annealed red-copper sheet feeding through roll nip (y = 32..33, z = 13..44)
   for (let z = 13; z <= 44; z++) {
     const sy = z >= 39 ? 32 : 33;
-    fillBox(g, 25, sy, z, 43, sy, z, z % 3 === 0 ? P.copperBright : P.copperMid);
+    fillBox(g, 25, sy, z, 43, sy, z, z % 3 === 0 ? P.copperBright : P.copperMid, 'metal');
   }
 
   // 4. Workshop Night-Illumination Fixtures (Front, Back, and Side/Night all vivid)
   // Fixture A: Left-housing forged-iron gooseneck work-lamp arching above left mill stand
-  fillBox(g, 12, 46, MID_Z - 1, 16, 48, MID_Z + 1, P.ironDark);
-  fillBox(g, 11, 48, MID_Z - 1, 13, 63, MID_Z + 1, P.ironMid);
-  fillBox(g, 11, 62, MID_Z - 1, 15, 64, MID_Z + 1, P.ironDark);
+  fillBox(g, 12, 46, MID_Z - 1, 16, 48, MID_Z + 1, P.ironDark, 'iron');
+  fillBox(g, 11, 48, MID_Z - 1, 13, 63, MID_Z + 1, P.ironMid, 'forged_metal');
+  fillBox(g, 11, 62, MID_Z - 1, 15, 64, MID_Z + 1, P.ironDark, 'iron');
   // Caged brass-and-iron workshop lantern hanging at (11, 52..61, MID_Z)
-  fillBox(g, 9, 59, MID_Z - 3, 14, 60, MID_Z + 3, P.ironDark);
+  fillBox(g, 9, 59, MID_Z - 3, 14, 60, MID_Z + 3, P.ironDark, 'iron');
   for (const [lx, lz] of [[9, MID_Z - 3], [14, MID_Z - 3], [9, MID_Z + 3], [14, MID_Z + 3]]) {
-    fillBox(g, lx, 53, lz, lx, 58, lz, P.ironMid);
+    fillBox(g, lx, 53, lz, lx, 58, lz, P.ironMid, 'forged_metal');
   }
-  fillBox(g, 9, 51, MID_Z - 3, 14, 52, MID_Z + 3, P.brassGold);
+  fillBox(g, 9, 51, MID_Z - 3, 14, 52, MID_Z + 3, P.brassGold, 'brass');
   // Flush-connected 3x4x3 emissive_glow core inside gooseneck work lamp
   fillBox(g, 10, 53, MID_Z - 1, 13, 57, MID_Z + 1, P.lampAmber, 'emissive_glow');
   fillBox(g, 11, 54, MID_Z - 1, 12, 56, MID_Z + 1, P.lampCore, 'emissive_glow');
 
   // Fixture B: Front-right bedplate brass inspection lamp post (x = 55..59, y = 7..18, z = 40..44)
-  fillBox(g, 55, 7, 40, 59, 11, 44, P.ironDark);
+  fillBox(g, 55, 7, 40, 59, 11, 44, P.ironDark, 'iron');
   for (const [lx, lz] of [[55, 40], [59, 40], [55, 44], [59, 44]]) {
-    fillBox(g, lx, 12, lz, lx, 16, lz, P.ironMid);
+    fillBox(g, lx, 12, lz, lx, 16, lz, P.ironMid, 'forged_metal');
   }
-  fillBox(g, 55, 17, 40, 59, 18, 44, P.brassGold);
+  fillBox(g, 55, 17, 40, 59, 18, 44, P.brassGold, 'brass');
   fillBox(g, 56, 12, 41, 58, 16, 43, P.lampAmber, 'emissive_glow');
 }
 
@@ -427,7 +427,7 @@ function buildUpperRollGrid() {
   const c = 6.5;
 
   // Steel axle spanning both bearings to the synchronizing gear
-  fillBox(sg, 0, 5, 5, 38, 8, 8, P.steelMid);
+  fillBox(sg, 0, 5, 5, 38, 8, 8, P.steelMid, 'forged_metal');
 
   // Mirror-polished chilled-steel cylinder roll (x = 6..30, radius 5.0)
   for (let x = 6; x <= 30; x++) {
@@ -436,7 +436,9 @@ function buildUpperRollGrid() {
       for (let z = 1; z < 13; z++) {
         const d = Math.hypot(y - c, z - c);
         if (d <= 5.0) {
-          setCell(sg, x, y, z, isBand ? P.brassGold : (y + z) % 3 === 0 ? P.steelMirror : P.steelMid);
+          const col = isBand ? P.brassGold : (y + z) % 3 === 0 ? P.steelMirror : P.steelMid;
+          const mat = isBand ? 'brass' : (y + z) % 3 === 0 ? 'metal' : 'forged_metal';
+          setCell(sg, x, y, z, col, mat);
         }
       }
     }
@@ -449,7 +451,9 @@ function buildUpperRollGrid() {
       const ang = Math.atan2(y - c, z - c);
       const tooth = Math.sin(ang * 12) > 0.15;
       if (d <= (tooth ? 6.4 : 5.1)) {
-        fillBox(sg, 35, y, z, 37, y, z, d <= 2.2 ? P.brassGold : d > 5.1 ? P.steelMirror : P.ironDark);
+        const col = d <= 2.2 ? P.brassGold : d > 5.1 ? P.steelMirror : P.ironDark;
+        const mat = d <= 2.2 ? 'brass' : d > 5.1 ? 'forged_metal' : 'iron';
+        fillBox(sg, 35, y, z, 37, y, z, col, mat);
       }
     }
   }
@@ -462,7 +466,7 @@ function buildLowerDriveRollGrid() {
   const c = 10.5;
 
   // Steel drive axle spanning from left bearing to outer crank flywheel
-  fillBox(sg, 0, 9, 9, 42, 12, 12, P.steelMid);
+  fillBox(sg, 0, 9, 9, 42, 12, 12, P.steelMid, 'forged_metal');
 
   // Mirror-polished chilled-steel cylinder roll (x = 6..30, radius 5.0)
   for (let x = 6; x <= 30; x++) {
@@ -471,7 +475,9 @@ function buildLowerDriveRollGrid() {
       for (let z = 5; z < 17; z++) {
         const d = Math.hypot(y - c, z - c);
         if (d <= 5.0) {
-          setCell(sg, x, y, z, isBand ? P.brassGold : (y + z) % 3 === 0 ? P.steelMirror : P.steelMid);
+          const col = isBand ? P.brassGold : (y + z) % 3 === 0 ? P.steelMirror : P.steelMid;
+          const mat = isBand ? 'brass' : (y + z) % 3 === 0 ? 'metal' : 'forged_metal';
+          setCell(sg, x, y, z, col, mat);
         }
       }
     }
@@ -484,7 +490,9 @@ function buildLowerDriveRollGrid() {
       const ang = Math.atan2(y - c, z - c);
       const tooth = Math.sin(ang * 12 + Math.PI / 12) > 0.15;
       if (d <= (tooth ? 6.4 : 5.1)) {
-        fillBox(sg, 35, y, z, 37, y, z, d <= 2.2 ? P.brassGold : d > 5.1 ? P.steelMirror : P.ironDark);
+        const col = d <= 2.2 ? P.brassGold : d > 5.1 ? P.steelMirror : P.ironDark;
+        const mat = d <= 2.2 ? 'brass' : d > 5.1 ? 'forged_metal' : 'iron';
+        fillBox(sg, 35, y, z, 37, y, z, col, mat);
       }
     }
   }
@@ -494,13 +502,13 @@ function buildLowerDriveRollGrid() {
     for (let z = 0; z < 22; z++) {
       const d = Math.hypot(y - c, z - c);
       if ((d >= 8.2 && d <= 10.2) || d <= 2.5 || (d < 8.6 && (Math.abs(y - c) <= 1.0 || Math.abs(z - c) <= 1.0))) {
-        fillBox(sg, 40, y, z, 42, y, z, d <= 2.5 ? P.brassGold : P.ironDark);
+        fillBox(sg, 40, y, z, 42, y, z, d <= 2.5 ? P.brassGold : P.ironDark, d <= 2.5 ? 'brass' : 'iron');
       }
     }
   }
   // Turned oak crank handle projecting outward (+X)
-  fillBox(sg, 42, 18, 10, 45, 19, 11, P.oakWarm);
-  setCell(sg, 45, 18, 10, P.brassGold);
+  fillBox(sg, 42, 18, 10, 45, 19, 11, P.oakWarm, 'timber');
+  setCell(sg, 45, 18, 10, P.brassGold, 'brass');
   return sg;
 }
 

@@ -89,7 +89,7 @@ function buildOakCradle(g, pal) {
           const x = CX + dx;
           const isEdge = z === bz - 1 || z === bz + 1 || y === 0;
           const cFn = y <= 1 ? pal.cradleDeep : isEdge ? pal.cradleDark : pal.cradleMid;
-          g.set(x, y, z, cFn(x, y, z), 1);
+          g.set(x, y, z, cFn(x, y, z), 'timber');
         }
       }
     }
@@ -98,11 +98,11 @@ function buildOakCradle(g, pal) {
   // Twin mortised horizontal stretcher rails connecting front & back bunks
   for (const side of [-1, 1]) {
     const rx = CX + side * 14;
-    g.box(rx - 1, 5, CZ - 13, rx + 1, 8, CZ + 13, pal.cradleDark, 1);
+    g.box(rx - 1, 5, CZ - 13, rx + 1, 8, CZ + 13, pal.cradleDark, 'timber');
     // Protruding oak mortise tenon pegs on the outside faces
     for (const tz of [CZ - 14, CZ + 14]) {
-      g.set(rx, 6, tz, pal.oakWarm(rx, 6, tz), 1);
-      g.set(rx, 7, tz, pal.oakWarm(rx, 7, tz), 1);
+      g.set(rx, 6, tz, pal.oakWarm(rx, 6, tz), 'timber');
+      g.set(rx, 7, tz, pal.oakWarm(rx, 7, tz), 'timber');
     }
   }
 }
@@ -157,7 +157,7 @@ function buildCooperedKeg(g, pal, isLod1) {
           const isHoopEdge =
             dz === -18 || dz === -16 || dz === -9 || dz === -7 || dz === 7 || dz === 9 || dz === 16 || dz === 18;
           const cFn = pal.ironMid;
-          g.set(x, y, z, cFn(x, y, z), 'metal');
+          g.set(x, y, z, cFn(x, y, z), 'iron');
           continue;
         }
 
@@ -170,7 +170,7 @@ function buildCooperedKeg(g, pal, isLod1) {
             : plankIdx % 2 === 0
               ? pal.oakWarm
               : pal.oakMid;
-          g.set(x, y, z, headFn(x, y, z), 1);
+          g.set(x, y, z, headFn(x, y, z), 'timber');
           continue;
         }
 
@@ -188,7 +188,7 @@ function buildCooperedKeg(g, pal, isLod1) {
           oakFn = pal.oakToasted;
         }
 
-        g.set(x, y, z, oakFn(x, y, z), 1);
+        g.set(x, y, z, oakFn(x, y, z), 'timber');
       }
     }
   }
@@ -204,7 +204,7 @@ function buildCooperedKeg(g, pal, isLod1) {
         const rx = Math.round(CX + Math.cos(ang) * rRivet);
         const ry = Math.round(CY + Math.sin(ang) * rRivet);
         if (ry >= 4 && ry < GRID_H - 1 && rx >= 1 && rx < GRID_W - 1) {
-          g.set(rx, ry, CZ + hz, pal.brassBright(rx, ry, CZ + hz), 'metal');
+          g.set(rx, ry, CZ + hz, pal.brassBright(rx, ry, CZ + hz), 'brass');
         }
       }
     }
@@ -216,7 +216,7 @@ function buildCooperedKeg(g, pal, isLod1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 2.1 && r <= 3.1) {
-        g.set(CX + dx, bungY, CZ + dz, pal.ironDark(CX + dx, bungY, CZ + dz), 'metal');
+        g.set(CX + dx, bungY, CZ + dz, pal.ironDark(CX + dx, bungY, CZ + dz), 'brass');
       }
     }
   }
@@ -231,9 +231,9 @@ function buildCooperedKeg(g, pal, isLod1) {
       [bungY + 3, 2.1],
     ],
     pal.corkMid,
-    1
+    'plaster'
   );
-  g.ellipsoid(CX, bungY + 3.1, CZ, 1.8, 0.5, 1.8, pal.corkLight, 1);
+  g.ellipsoid(CX, bungY + 3.1, CZ, 1.8, 0.5, 1.8, pal.corkLight, 'plaster');
 }
 
 /**
@@ -263,16 +263,16 @@ function buildFrontTapAndCrest(g, pal, isLod1) {
         : isOuterLip
           ? pal.waxDeep
           : pal.waxCrimson;
-      g.set(x, y, headZ + 1, waxFn(x, y, headZ + 1), 'matte_voxel');
+      g.set(x, y, headZ + 1, waxFn(x, y, headZ + 1), 'glaze');
 
       if (isOuterLip || isCrestDetail) {
-        g.set(x, y, headZ + 2, (isCrestDetail ? pal.waxHighlight : pal.waxCrimson)(x, y, headZ + 2), 'matte_voxel');
+        g.set(x, y, headZ + 2, (isCrestDetail ? pal.waxHighlight : pal.waxCrimson)(x, y, headZ + 2), 'glaze');
       }
     }
   }
   // Short wax ribbon tails beneath the medallion
   for (const s of [-1, 1]) {
-    g.box(CX + s * 2, sealY - 6, headZ + 1, CX + s * 2, sealY - 4, headZ + 1, pal.waxDeep, 'matte_voxel');
+    g.box(CX + s * 2, sealY - 6, headZ + 1, CX + s * 2, sealY - 4, headZ + 1, pal.waxDeep, 'glaze');
   }
 
   // 2. Turned brass tap spigot protruding from the lower front head (CX, CY - 7, headZ..headZ+10)
@@ -282,7 +282,7 @@ function buildFrontTapAndCrest(g, pal, isLod1) {
   for (let dy = -3; dy <= 3; dy += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.hypot(dx, dy) <= 2.9) {
-        g.set(CX + dx, tapY + dy, headZ + 1, pal.brassMid(CX + dx, tapY + dy, headZ + 1), 'metal');
+        g.set(CX + dx, tapY + dy, headZ + 1, pal.brassMid(CX + dx, tapY + dy, headZ + 1), 'brass');
       }
     }
   }
@@ -346,17 +346,17 @@ function buildFrontTapAndCrest(g, pal, isLod1) {
 
       // Grounded dry hollow hammered copper drip saucer well (zero baked ale puddle)
       if (r <= 5.2) {
-        g.set(x, 0, z, pal.copperDark(x, 0, z), 'metal');
+        g.set(x, 0, z, pal.copperDark(x, 0, z), 'brass');
       }
       if (r > 4.3 && r <= 5.8) {
-        g.set(x, 1, z, pal.copperMid(x, 1, z), 'metal');
+        g.set(x, 1, z, pal.copperMid(x, 1, z), 'brass');
       }
       // Flared copper rim at gy = 2..3
       if (r >= 4.9 && r <= 6.4) {
-        g.set(x, 2, z, pal.copperMid(x, 2, z), 'metal');
+        g.set(x, 2, z, pal.copperMid(x, 2, z), 'brass');
       }
       if (r >= 5.5 && r <= 6.5) {
-        g.set(x, 3, z, pal.copperBright(x, 3, z), 'metal');
+        g.set(x, 3, z, pal.copperBright(x, 3, z), 'brass');
       }
     }
   }
@@ -365,6 +365,8 @@ function buildFrontTapAndCrest(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     // Carved dark-oak saddle cradle

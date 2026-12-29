@@ -31,8 +31,12 @@ const DIM_Z = 22; // 0.176m grid span
 const CX = 30;
 const CZ = 11;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
+const MAT_FUR = 'fur';
+const MAT_PLASTER = 'plaster';
+const MAT_CRYSTAL = 'glass';
 const MAT_GLOW = 'emissive_rune';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
@@ -109,7 +113,7 @@ function alignFloorToZero(handle) {
   handle.groundOffsetY = 0;
 }
 
-function drawCog(g, cx, cy, zPlane, radius, matRim, matHub, lodLevel) {
+function drawCog(g, cx, cy, zPlane, radius, matRim, matHub, lodLevel, rimMatKey = MAT_BRASS, hubMatKey = MAT_METAL) {
   const r2 = radius * radius;
   const innerR2 = Math.max(1, (radius - 1.8) * (radius - 1.8));
   const teeth = Math.max(6, Math.round(radius * 1.8));
@@ -122,7 +126,7 @@ function drawCog(g, cx, cy, zPlane, radius, matRim, matHub, lodLevel) {
       const onSpoke = d2 < innerR2 && (Math.abs(dx) <= 0.6 || Math.abs(dy) <= 0.6);
       const onHub = d2 <= 2.3;
       if (!onTooth && !onRim && !onSpoke && !onHub) continue;
-      g.set(cx + dx, cy + dy, zPlane, onHub ? matHub : matRim, MAT_METAL);
+      g.set(cx + dx, cy + dy, zPlane, onHub ? matHub : matRim, onHub ? hubMatKey : rimMatKey);
     }
   }
 }
@@ -171,7 +175,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         const col = y === 10 ? brassBright : y <= 6 ? steelMid : ironDark;
-        g.set(CX + dx, y, CZ + dz, col, MAT_METAL);
+        g.set(CX + dx, y, CZ + dz, col, y === 10 ? MAT_BRASS : MAT_METAL);
       }
     }
   }
@@ -186,9 +190,9 @@ function buildSawclawSwitchaxe(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (isRing) {
-          g.set(CX + dx, y, CZ + dz, brassMid, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, brassMid, MAT_BRASS);
         } else if (isGrip) {
-          g.set(CX + dx, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherKelp);
+          g.set(CX + dx, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherKelp, MAT_FUR);
         } else {
           // Machined telescopic slide-groove lines
           const isGroove = (dx === 0 || dz === 0) && Math.hypot(dx, dz) >= 1.8;
@@ -205,12 +209,12 @@ function buildSawclawSwitchaxe(g, lodLevel) {
     for (let dx = -ri; dx <= ri; dx++) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
-        g.set(CX + dx, y, CZ + dz, (y === 68 || y === 72) ? brassBright : bronzeDark, MAT_METAL);
+        g.set(CX + dx, y, CZ + dz, (y === 68 || y === 72) ? brassBright : bronzeDark, MAT_BRASS);
       }
     }
   }
   // Locking latch lever protruding on -X side of collar
-  g.box(CX - 6, 68, CZ - 1, CX - 4, 72, CZ + 1, brassBright, MAT_METAL);
+  g.box(CX - 6, 68, CZ - 1, CX - 4, 72, CZ + 1, brassBright, MAT_BRASS);
 
   // Upper outer armored telescopic shaft sleeve (y = 75..107) with ocean-blue chitin guard ribs
   for (let y = 75; y <= 107; y++) {
@@ -221,9 +225,9 @@ function buildSawclawSwitchaxe(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (isUpperGrip && Math.abs(dx) <= 2) {
-          g.set(CX + dx, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherKelp);
+          g.set(CX + dx, y, CZ + dz, (y % 3 === 0) ? leatherDark : leatherKelp, MAT_FUR);
         } else if (Math.abs(dx) >= 3) {
-          g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? reefBlueLight : reefBlueMid);
+          g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? reefBlueLight : reefBlueMid, MAT_SCALE);
         } else {
           g.set(CX + dx, y, CZ + dz, ironDark, MAT_METAL);
         }
@@ -235,8 +239,8 @@ function buildSawclawSwitchaxe(g, lodLevel) {
   // 2. Aquamarine sea-crystal phial charge core (y = 108..128)
   // ---------------------------------------------------------------------------
   // Bottom & top brass phial endcaps
-  g.box(CX - 5, 108, CZ - 4, CX + 5, 110, CZ + 4, brassBright, MAT_METAL);
-  g.box(CX - 5, 126, CZ - 4, CX + 5, 128, CZ + 4, brassBright, MAT_METAL);
+  g.box(CX - 5, 108, CZ - 4, CX + 5, 110, CZ + 4, brassBright, MAT_BRASS);
+  g.box(CX - 5, 126, CZ - 4, CX + 5, 128, CZ + 4, brassBright, MAT_BRASS);
   // Translucent aquamarine phial cylinder with bioluminescent cyan core
   for (let y = 111; y <= 125; y++) {
     for (let dx = -4; dx <= 4; dx++) {
@@ -252,7 +256,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
     }
     // 4 protective vertical brass phial cage bars
     for (const [bx, bz] of [[-4, -3], [-4, 3], [4, -3], [4, 3]]) {
-      g.set(CX + bx, y, CZ + bz, bronzeDark, MAT_METAL);
+      g.set(CX + bx, y, CZ + bz, bronzeDark, MAT_BRASS);
     }
   }
 
@@ -261,8 +265,8 @@ function buildSawclawSwitchaxe(g, lodLevel) {
   // ---------------------------------------------------------------------------
   // Central forged-iron & brass transformation gearbox housing
   g.box(CX - 6, 129, CZ - 5, CX + 8, 152, CZ + 5, ironDark, MAT_METAL);
-  g.box(CX - 5, 131, CZ - 6, CX + 7, 150, CZ - 6, bronzeDark, MAT_METAL);
-  g.box(CX - 5, 131, CZ + 6, CX + 7, 150, CZ + 6, bronzeDark, MAT_METAL);
+  g.box(CX - 5, 131, CZ - 6, CX + 7, 150, CZ - 6, bronzeDark, MAT_BRASS);
+  g.box(CX - 5, 131, CZ + 6, CX + 7, 150, CZ + 6, bronzeDark, MAT_BRASS);
 
   // Exposed meshing brass cogwheels on both front & back faces of the folding hinge!
   for (const zFace of [CZ - 7, CZ + 7]) {
@@ -279,7 +283,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
     ],
     brassBright,
     2.0,
-    MAT_METAL
+    MAT_BRASS
   );
   // Sea-cyan energy conduit strip bridging phial to hinge
   g.box(CX + 5, 127, CZ - 1, CX + 7, 139, CZ + 1, glowCyan, MAT_GLOW);
@@ -318,7 +322,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
         if (Math.abs(yn) > 0.86 && Math.abs(dz) > 1) continue;
 
         if (distFromEdge <= 4) {
-          // Razor-bright forged-steel serrated saw-claw edge (`metallic_forged`)
+          // Razor-bright forged-steel serrated saw-claw edge (`forged_metal`)
           const col = distFromEdge <= 1
             ? steelSawEdge
             : distFromEdge <= 2
@@ -332,7 +336,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
           // Overlapping ocean-blue reefcrab inner armor plates
           const plateSeam = (y % 9 === 0);
           const col = plateSeam ? reefBlueDeep : (Math.abs(dz) === halfZ ? reefBlueLight : reefBlueMid);
-          g.set(x, y, CZ + dz, col);
+          g.set(x, y, CZ + dz, col, MAT_SCALE);
         } else {
           // Coral-red & crimson reefcrab main carapace claw body with calcified ivory tubercles
           const isTubercle = lodLevel === 0 && Math.abs(dz) === halfZ && ((x * 5 + y * 7) % 23 === 0);
@@ -342,7 +346,7 @@ function buildSawclawSwitchaxe(g, lodLevel) {
             : isRidge
               ? coralRidge
               : (distFromEdge <= 10 ? coralBright : (Math.abs(dz) === halfZ ? coralMid : coralDeep));
-          g.set(x, y, CZ + dz, col);
+          g.set(x, y, CZ + dz, col, isTubercle ? MAT_PLASTER : MAT_SCALE);
         }
       }
     }
@@ -361,7 +365,8 @@ function buildSawclawSwitchaxe(g, lodLevel) {
       [CX - 12, 178, CZ],
     ],
     reefBlueMid,
-    3.0
+    3.0,
+    MAT_SCALE
   );
   // Coral-red armored crest & sharp steel hook tip on the counter-claw
   strand(
@@ -372,11 +377,12 @@ function buildSawclawSwitchaxe(g, lodLevel) {
       [CX - 13, 179, CZ],
     ],
     coralBright,
-    1.6
+    1.6,
+    MAT_SCALE
   );
   g.box(CX - 14, 177, CZ - 1, CX - 10, 180, CZ + 1, steelSawEdge, MAT_METAL);
   // Brass hinge reinforcement collar at top of central spine
-  g.box(CX - 4, 152, CZ - 4, CX + 5, 157, CZ + 4, brassMid, MAT_METAL);
+  g.box(CX - 4, 152, CZ - 4, CX + 5, 157, CZ + 4, brassMid, MAT_BRASS);
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -385,6 +391,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   buildSawclawSwitchaxe(g, lod);
   ctx.inspectGrid?.(g, 'root');
 

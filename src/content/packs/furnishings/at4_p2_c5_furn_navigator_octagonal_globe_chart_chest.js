@@ -254,7 +254,8 @@ export function build(id = entryId, ctx = {}) {
           gx,
           gy,
           gz,
-          isBrassKick ? pal.brassDeep : (gy === 0 || isEdge ? pal.rosewoodDark : pal.walnutTrim)
+          isBrassKick ? pal.brassDeep : (gy === 0 || isEdge ? pal.rosewoodDark : pal.walnutTrim),
+          isBrassKick ? 'brass' : 'timber'
         );
       }
     }
@@ -278,7 +279,8 @@ export function build(id = entryId, ctx = {}) {
           gz,
           isBrassStrip
             ? pal.brassGold
-            : (isApronBand ? pal.rosewoodDark : (isOuter ? pal.rosewoodMain : pal.walnutTrim))
+            : (isApronBand ? pal.rosewoodDark : (isOuter ? pal.rosewoodMain : pal.walnutTrim)),
+          isBrassStrip ? 'brass' : 'timber'
         );
       }
     }
@@ -289,26 +291,26 @@ export function build(id = entryId, ctx = {}) {
   for (const dy0 of drawerYs) {
     // South (+Z) and North (-Z) drawer faces
     for (const [faceZ, outDir] of [[CZ + bodyR, 1], [CZ - bodyR, -1]]) {
-      g.box(CX - 10, dy0, faceZ, CX + 11, dy0 + 7, faceZ + 1, pal.rosewoodDark);
-      g.box(CX - 9, dy0 + 1, faceZ + outDir, CX + 10, dy0 + 6, faceZ + outDir + 1, pal.rosewoodLight);
+      g.box(CX - 10, dy0, faceZ, CX + 11, dy0 + 7, faceZ + 1, pal.rosewoodDark, 'timber');
+      g.box(CX - 9, dy0 + 1, faceZ + outDir, CX + 10, dy0 + 6, faceZ + outDir + 1, pal.rosewoodLight, 'timber');
       // Brass bail pull handle & card plate centered on drawer front
       const pullZ = faceZ + outDir * 2;
-      g.box(CX - 3, dy0 + 3, pullZ, CX + 4, dy0 + 5, pullZ + 1, pal.brassDeep);
-      g.box(CX - 2, dy0 + 3, pullZ, CX + 3, dy0 + 4, pullZ + 1, pal.brassBright);
+      g.box(CX - 3, dy0 + 3, pullZ, CX + 4, dy0 + 5, pullZ + 1, pal.brassDeep, 'brass');
+      g.box(CX - 2, dy0 + 3, pullZ, CX + 3, dy0 + 4, pullZ + 1, pal.brassBright, 'brass');
     }
     // East (+X) and West (-X) drawer faces
     for (const [faceX, outDir] of [[CX + bodyR, 1], [CX - bodyR, -1]]) {
-      g.box(faceX, dy0, CZ - 10, faceX + 1, dy0 + 7, CZ + 11, pal.rosewoodDark);
-      g.box(faceX + outDir, dy0 + 1, CZ - 9, faceX + outDir + 1, dy0 + 6, CZ + 10, pal.rosewoodLight);
+      g.box(faceX, dy0, CZ - 10, faceX + 1, dy0 + 7, CZ + 11, pal.rosewoodDark, 'timber');
+      g.box(faceX + outDir, dy0 + 1, CZ - 9, faceX + outDir + 1, dy0 + 6, CZ + 10, pal.rosewoodLight, 'timber');
       const pullX = faceX + outDir * 2;
-      g.box(pullX, dy0 + 3, CZ - 3, pullX + 1, dy0 + 5, CZ + 4, pal.brassDeep);
-      g.box(pullX, dy0 + 3, CZ - 2, pullX + 1, dy0 + 4, CZ + 3, pal.brassBright);
+      g.box(pullX, dy0 + 3, CZ - 3, pullX + 1, dy0 + 5, CZ + 4, pal.brassDeep, 'brass');
+      g.box(pullX, dy0 + 3, CZ - 2, pullX + 1, dy0 + 4, CZ + 3, pal.brassBright, 'brass');
     }
   }
 
   // Front-South upper apron engraved brass ship-registry plaque (`text_chart_cabinet_plaque`)
-  g.box(CX - 7, 45, CZ + bodyR, CX + 8, 49, CZ + bodyR + 2, pal.brassDeep);
-  g.box(CX - 6, 46, CZ + bodyR + 1, CX + 7, 48, CZ + bodyR + 2, pal.brassBright);
+  g.box(CX - 7, 45, CZ + bodyR, CX + 8, 49, CZ + bodyR + 2, pal.brassDeep, 'brass');
+  g.box(CX - 6, 46, CZ + bodyR + 1, CX + 7, 48, CZ + bodyR + 2, pal.brassBright, 'brass');
 
   // 3. Broad empty octagonal chart-spreading desktop (`gy = 50..53`, top = 54 => 0.864m)
   for (let gy = 50; gy < DESK_TOP_GY; gy += 1) {
@@ -326,7 +328,8 @@ export function build(id = entryId, ctx = {}) {
           gz,
           isBrassCorner
             ? pal.brassGold
-            : (isRim || gy === 50 ? pal.rosewoodDark : (gy === 53 ? pal.walnutTop : pal.rosewoodMain))
+            : (isRim || gy === 50 ? pal.rosewoodDark : (gy === 53 ? pal.walnutTop : pal.rosewoodMain)),
+          isBrassCorner ? 'brass' : 'timber'
         );
       }
     }
@@ -345,15 +348,15 @@ export function build(id = entryId, ctx = {}) {
       const onCardinal = (Math.abs(dx) === 0 || Math.abs(dz) === 0) && d >= 2 && d <= 12;
       const onIntercardinal = Math.abs(Math.abs(dx) - Math.abs(dz)) <= 0.6 && d >= 3 && d <= 8.5;
       if (onOuterRing || onInnerRing) {
-        g.set(gx, 53, gz, pal.brassGold);
+        g.set(gx, 53, gz, pal.brassGold, 'brass');
       } else if (onCardinal) {
-        g.set(gx, 53, gz, pal.brassBright);
+        g.set(gx, 53, gz, pal.brassBright, 'brass');
       } else if (onIntercardinal) {
-        g.set(gx, 53, gz, pal.brassDeep);
+        g.set(gx, 53, gz, pal.brassDeep, 'brass');
       }
     }
   }
-  g.set(rcx, 53, rcz, pal.brassBright);
+  g.set(rcx, 53, rcz, pal.brassBright, 'brass');
 
   // 4. Empty brass semicircular meridian-and-horizon globe cradle stand (East-rear desktop quadrant)
   const gcx = 54;
@@ -364,14 +367,15 @@ export function build(id = entryId, ctx = {}) {
     for (let gx = gcx - 8; gx <= gcx + 8; gx += 1) {
       for (let gz = gcz - 8; gz <= gcz + 8; gz += 1) {
         if (Math.hypot(gx - gcx, gz - gcz) <= r) {
-          g.set(gx, gy, gz, gy === 55 || gy === 57 ? pal.brassDeep : pal.rosewoodDark);
+          const isBrassRing = gy === 55 || gy === 57;
+          g.set(gx, gy, gz, isBrassRing ? pal.brassDeep : pal.rosewoodDark, isBrassRing ? 'brass' : 'timber');
         }
       }
     }
   }
   // Short turned brass stem & lower polar pivot socket (gy = 58..61)
-  g.box(gcx - 1, 58, gcz - 1, gcx + 2, 61, gcz + 2, pal.brassGold);
-  g.set(gcx, 61, gcz, pal.brassBright);
+  g.box(gcx - 1, 58, gcz - 1, gcx + 2, 61, gcz + 2, pal.brassGold, 'brass');
+  g.set(gcx, 61, gcz, pal.brassBright, 'brass');
 
   // Empty semicircular brass meridian cradle arc in the X-Y plane (center gy = 70, radius = 10.2)
   // Arc sweeps around the East (+X) side from bottom pole (gy = 60) to top pole (gy = 80), leaving center hollow!
@@ -381,19 +385,19 @@ export function build(id = entryId, ctx = {}) {
     const rad = (deg * Math.PI) / 180;
     const ax = Math.round(gcx + Math.cos(rad) * arcR);
     const ay = Math.round(arcCy + Math.sin(rad) * arcR);
-    g.box(ax, ay, gcz - 1, ax + 2, ay + 2, gcz + 2, deg % 20 === 0 ? pal.brassBright : pal.brassGold);
+    g.box(ax, ay, gcz - 1, ax + 2, ay + 2, gcz + 2, deg % 20 === 0 ? pal.brassBright : pal.brassGold, 'brass');
   }
   // Top polar pivot socket & tiny brass finial knob (gy = 80..83)
-  g.box(gcx - 1, 79, gcz - 1, gcx + 2, 82, gcz + 2, pal.brassGold);
-  g.set(gcx, 82, gcz, pal.brassBright);
+  g.box(gcx - 1, 79, gcz - 1, gcx + 2, 82, gcz + 2, pal.brassGold, 'brass');
+  g.set(gcx, 82, gcz, pal.brassBright, 'brass');
 
   // Open horizontal brass horizon ring encircling the empty cradle space (gy = 70..71)
   for (let gx = gcx - 11; gx <= gcx + 11; gx += 1) {
     for (let gz = gcz - 11; gz <= gcz + 11; gz += 1) {
       const d = Math.hypot(gx - gcx, gz - gcz);
       if (d >= 9.2 && d <= 10.8) {
-        g.set(gx, 70, gz, pal.brassDeep);
-        g.set(gx, 71, gz, ((gx + gz) % 4 === 0) ? pal.brassBright : pal.brassGold);
+        g.set(gx, 70, gz, pal.brassDeep, 'brass');
+        g.set(gx, 71, gz, ((gx + gz) % 4 === 0) ? pal.brassBright : pal.brassGold, 'brass');
       }
     }
   }
@@ -404,7 +408,7 @@ export function build(id = entryId, ctx = {}) {
       const px = Math.round(gcx + sx * (5 + t * 5));
       const pz = Math.round(gcz + sz * (5 + t * 5));
       const py = 56 + i;
-      g.set(px, py, pz, pal.brassDeep);
+      g.set(px, py, pz, pal.brassDeep, 'brass');
     }
   }
 

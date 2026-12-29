@@ -5,9 +5,9 @@
  *
  * Garlic Butter Prawns (蒜香黄油大虾盘):
  * - Oval seasoned cast-iron sizzling skillet with hammered copper rim and loop
- *   handles (`metallic_forged`) seated on a beveled walnut wooden underliner
- *   board strictly grounded at y = 0 (`matte_voxel`), filled with sizzling
- *   golden garlic butter sauce and oil bubbles (`translucent_crystal`), holding
+ *   handles (`forged_metal`/`brass`/`metal`) seated on a beveled walnut wooden underliner
+ *   board strictly grounded at y = 0 (`canonical PBR`), filled with sizzling
+ *   golden garlic butter sauce and oil bubbles (`glaze`), holding
  *   six plump butterflied coral-red prawns arranged in a ring with raised tail
  *   fans, topped with crispy toasted garlic chips, bright green chopped parsley,
  *   and two fresh yellow lemon wedges, paired with two toasted baguette slices
@@ -84,7 +84,7 @@ function roundedRectSDF(x, z, cx, cz, halfX, halfZ, cornerR) {
 
 /**
  * Stamps the beveled walnut wooden underliner board strictly grounded at gy = 0
- * (`matte_voxel`), featuring a recessed oval cradle for the sizzling skillet
+ * (`canonical PBR`), featuring a recessed oval cradle for the sizzling skillet
  * and a right-side ledge for the toasted baguette slices.
  */
 function buildWoodenTrivet(g, pal) {
@@ -114,7 +114,7 @@ function buildWoodenTrivet(g, pal) {
         } else if ((z + Math.floor(x * 0.25)) % 4 === 0) {
           col = pal.woodGrain(x, y, z);
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -122,7 +122,7 @@ function buildWoodenTrivet(g, pal) {
 
 /**
  * Stamps the oval seasoned cast-iron sizzling skillet with hammered copper rim
- * and dual forged copper side loop handles (`metallic_forged`).
+ * and dual forged copper side loop handles (`forged_metal`/`brass`/`metal`).
  */
 function buildCastIronCopperSkillet(g, pal) {
   for (let z = 6; z <= GRID_D - 7; z += 1) {
@@ -133,8 +133,8 @@ function buildCastIronCopperSkillet(g, pal) {
       // Solid cast-iron skillet floor seated in the wooden cradle (gy = 2..3)
       const ovalBase = Math.hypot(dx / 17.8, dz / 13.0);
       if (ovalBase <= 1.0) {
-        g.set(x, 2, z, pal.ironDark(x, 2, z), 'metallic_forged');
-        g.set(x, 3, z, pal.ironMid(x, 3, z), 'metallic_forged');
+        g.set(x, 2, z, pal.ironDark(x, 2, z), 'forged_metal');
+        g.set(x, 3, z, pal.ironMid(x, 3, z), 'forged_metal');
       }
 
       // Flaring dark cast-iron skillet walls (gy = 4..6)
@@ -144,7 +144,7 @@ function buildCastIronCopperSkillet(g, pal) {
         const rOut = Math.hypot(dx / (18.4 + flare), dz / (13.6 + flare));
         if (rIn >= 1.0 && rOut <= 1.0) {
           const col = rOut >= 0.94 ? pal.ironDark(x, y, z) : pal.ironMid(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
 
@@ -158,10 +158,10 @@ function buildCastIronCopperSkillet(g, pal) {
           7,
           z,
           isTopLip ? pal.copperDeep(x, 7, z) : pal.copperBright(x, 7, z),
-          'metallic_forged'
+          'forged_metal'
         );
         if (rimIn >= 1.03 && rimOut <= 0.97) {
-          g.set(x, 8, z, pal.copperBright(x, 8, z), 'metallic_forged');
+          g.set(x, 8, z, pal.copperBright(x, 8, z), 'forged_metal');
         }
       }
     }
@@ -178,7 +178,7 @@ function buildCastIronCopperSkillet(g, pal) {
         if (!isLoopBar) continue;
         if (x < 1 || x >= GRID_W - 1) continue;
         const y = step >= 2 ? 8 : 7;
-        g.set(x, y, z, step === 3 ? pal.copperBright(x, y, z) : pal.copperDeep(x, y, z), 'metallic_forged');
+        g.set(x, y, z, step === 3 ? pal.copperBright(x, y, z) : pal.copperDeep(x, y, z), 'forged_metal');
       }
     }
   }
@@ -186,7 +186,7 @@ function buildCastIronCopperSkillet(g, pal) {
 
 /**
  * Fills the skillet well with sizzling golden garlic butter sauce and rising
- * butter bubbles (`translucent_crystal`).
+ * butter bubbles (`glaze`).
  */
 function buildGarlicButterPool(g, pal, isLod1) {
   for (let y = 4; y <= 5; y += 1) {
@@ -203,11 +203,11 @@ function buildGarlicButterPool(g, pal, isLod1) {
         } else {
           col = n > 0.82 ? pal.butterFoam(x, y, z) : pal.butterGold(x, y, z);
         }
-        g.set(x, y, z, col, 'translucent_crystal');
+        g.set(x, y, z, col, 'glass');
 
         // Sizzling golden butter bubbles on the surface (LOD0)
         if (!isLod1 && y === 5 && oval > 0.55 && oval < 0.94 && n > 0.93) {
-          g.set(x, 6, z, pal.butterFoam(x, 6, z), 'translucent_crystal');
+          g.set(x, 6, z, pal.butterFoam(x, 6, z), 'glass');
         }
       }
     }
@@ -217,7 +217,7 @@ function buildGarlicButterPool(g, pal, isLod1) {
 /**
  * Stamps one plump roasted butterflied prawn curled in a C-arc with coral-red
  * segmented shell, pearly-white split dorsal flesh, and a raised crimson tail
- * fan (`matte_voxel`).
+ * fan (`canonical PBR`).
  */
 function stampButterfliedPrawn(g, ringAngle, pal, isLod1) {
   const orbitX = 10.6;
@@ -276,7 +276,7 @@ function stampButterfliedPrawn(g, ringAngle, pal, isLod1) {
               col = pal.prawnShell(gx, gy, gz);
             }
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'scale');
         }
       }
     }
@@ -288,7 +288,7 @@ function stampButterfliedPrawn(g, ringAngle, pal, isLod1) {
       const tz = Math.round(sz);
       for (const [ox, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         if (tx + ox >= 2 && tx + ox < GRID_W - 2 && tz + oz >= 2 && tz + oz < GRID_D - 2) {
-          g.set(tx + ox, ty, tz + oz, pal.prawnTail(tx + ox, ty, tz + oz));
+          g.set(tx + ox, ty, tz + oz, pal.prawnTail(tx + ox, ty, tz + oz), 'scale');
         }
       }
     }
@@ -298,7 +298,7 @@ function stampButterfliedPrawn(g, ringAngle, pal, isLod1) {
       const hx = Math.round(sx);
       const hy = Math.min(GRID_H - 2, Math.round(sy + rad));
       const hz = Math.round(sz);
-      g.set(hx, hy, hz, i % 8 === 2 ? pal.parsleyBright(hx, hy, hz) : pal.garlicChip(hx, hy, hz));
+      g.set(hx, hy, hz, i % 8 === 2 ? pal.parsleyBright(hx, hy, hz) : pal.garlicChip(hx, hy, hz), i % 8 === 2 ? 'foliage' : 'plaster');
     }
   }
 }
@@ -336,7 +336,7 @@ function buildLemonGarlicAndParsley(g, pal, isLod1) {
           } else {
             col = pal.lemonPulp(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -351,8 +351,8 @@ function buildLemonGarlicAndParsley(g, pal, isLod1) {
   const chipCount = isLod1 ? 5 : chips.length;
   for (let i = 0; i < chipCount; i += 1) {
     const [cx, cy, cz] = chips[i];
-    g.set(cx, cy, cz, pal.garlicChip(cx, cy, cz));
-    g.set(cx + 1, cy, cz, pal.garlicCrisp(cx + 1, cy, cz));
+    g.set(cx, cy, cz, pal.garlicChip(cx, cy, cz), 'plaster');
+    g.set(cx + 1, cy, cz, pal.garlicCrisp(cx + 1, cy, cz), 'plaster');
   }
 
   // Bright emerald chopped parsley scattered over the garlic butter
@@ -364,13 +364,13 @@ function buildLemonGarlicAndParsley(g, pal, isLod1) {
   const herbCount = isLod1 ? 6 : herbs.length;
   for (let i = 0; i < herbCount; i += 1) {
     const [hx, hy, hz] = herbs[i];
-    g.set(hx, hy, hz, i % 2 === 0 ? pal.parsleyBright(hx, hy, hz) : pal.parsleyDeep(hx, hy, hz));
+    g.set(hx, hy, hz, i % 2 === 0 ? pal.parsleyBright(hx, hy, hz) : pal.parsleyDeep(hx, hy, hz), 'foliage');
   }
 }
 
 /**
  * Stamps two crusty toasted baguette slices resting diagonally on the right
- * ledge of the walnut wooden board (`matte_voxel`).
+ * ledge of the walnut wooden board (`canonical PBR`).
  */
 function buildToastedBaguetteSlices(g, pal, isLod1) {
   const slices = [
@@ -412,7 +412,7 @@ function buildToastedBaguetteSlices(g, pal, isLod1) {
                 : pal.breadCrumb(gx, gy, gz);
             }
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -422,6 +422,8 @@ function buildToastedBaguetteSlices(g, pal, isLod1) {
 export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     woodDark: paint('timber', 0x4a2e1b),

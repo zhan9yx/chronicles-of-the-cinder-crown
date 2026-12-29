@@ -250,12 +250,12 @@ function buildSpokedWheel(g, P, wx, cy, cz, radius) {
       if (dist <= radius + 0.3 && dist >= radius - 1.1) {
         g.box(wx - 1, y, z, wx + 1, y, z, P.ironRust, MAT_METAL);
       } else if (dist < radius - 1.1 && dist >= radius - 2.4) {
-        g.box(wx - 1, y, z, wx + 1, y, z, P.oakDark);
+        g.box(wx - 1, y, z, wx + 1, y, z, P.oakDark, 'timber');
       } else if (dist < radius - 2.4) {
         const ang = Math.atan2(dy, dz);
         const spoke = Math.abs(Math.sin(ang * 4)) < 0.16;
         if (dist <= 2.4 || spoke) {
-          g.box(wx, y, z, wx, y, z, P.oakWeathered);
+          g.box(wx, y, z, wx, y, z, P.oakWeathered, 'timber');
         }
       }
     }
@@ -273,12 +273,12 @@ function buildFallenBrokenWheel(g, P, cx, cz, radius) {
       if (dist <= radius + 0.2 && dist >= radius - 1.1) {
         g.box(cx + dx, 0, cz + dz, cx + dx, 2, cz + dz, P.ironRust, MAT_METAL);
       } else if (dist < radius - 1.1 && dist >= radius - 2.3) {
-        g.box(cx + dx, 0, cz + dz, cx + dx, 2, cz + dz, P.oakDark);
+        g.box(cx + dx, 0, cz + dz, cx + dx, 2, cz + dz, P.oakDark, 'timber');
       } else if (dist < radius - 2.3) {
         const ang = Math.atan2(dz, dx);
         const spoke = Math.abs(Math.sin(ang * 4)) < 0.17;
         if (dist <= 2.3 || spoke) {
-          g.box(cx + dx, 1, cz + dz, cx + dx, 1, cz + dz, P.pineWorn);
+          g.box(cx + dx, 1, cz + dz, cx + dx, 1, cz + dz, P.pineWorn, 'timber');
         }
       }
     }
@@ -293,15 +293,15 @@ function buildWagonVoxels(g, P) {
   buildSpokedWheel(g, P, 19, 12, 96, 12); // Rear-left intact
 
   // Front intact wooden axle & iron bolster (z = 43..45)
-  g.box(17, 9, 43, 63, 11, 45, P.oakDark);
-  g.box(22, 12, 42, 58, 17, 46, P.oakWeathered);
+  g.box(17, 9, 43, 63, 11, 45, P.oakDark, 'timber');
+  g.box(22, 12, 42, 58, 17, 46, P.oakWeathered, 'timber');
 
   // 2. Snapped rear axle dropping to Y = 0 on right + detached fallen damaged wheel
   for (let x = 18; x <= 57; x += 1) {
     const t = Math.max(0, (x - 20) / 37);
     const ay = Math.max(0, Math.round(12 - t * 11));
     const mat = x >= 52 ? P.splinterPale : P.oakDark;
-    g.box(x, ay, 95, x, ay + 2, 97, mat);
+    g.box(x, ay, 95, x, ay + 2, 97, mat, 'timber');
   }
   // Cracked iron axle collar near splintered break
   g.box(49, 2, 94, 52, 5, 98, P.ironBand, MAT_METAL);
@@ -312,13 +312,13 @@ function buildWagonVoxels(g, P) {
   for (const sx of [25, 55]) {
     for (let z = 6; z <= 38; z += 1) {
       const sy = Math.round(5 + ((z - 6) / 32) * 14);
-      g.box(sx - 1, sy, z, sx + 1, sy + 1, z, P.oakWeathered);
+      g.box(sx - 1, sy, z, sx + 1, sy + 1, z, P.oakWeathered, 'timber');
     }
     // Iron hitch tip cap at front end of shaft
     g.box(sx - 1, 5, 6, sx + 1, 6, 8, P.ironRust, MAT_METAL);
   }
   // Singletree tow crossbar between shafts (z = 26..28)
-  g.box(24, 13, 26, 56, 15, 28, P.oakDark);
+  g.box(24, 13, 26, 56, 15, 28, P.oakDark, 'timber');
   g.box(39, 13, 25, 41, 15, 29, P.ironBand, MAT_METAL);
 
   // 4. Empty tilted weathered-plank cargo bed & side slatted walls (z = 36..106, ZERO baked crates!)
@@ -329,37 +329,37 @@ function buildWagonVoxels(g, P) {
       const isFrontWall = z <= 38;
       // Weathered cargo bed floor planks (2 voxels thick)
       const plankMat = (x + z) % 7 === 0 ? P.oakDark : P.pineWorn;
-      g.box(x, by - 1, z, x, by, z, plankMat);
+      g.box(x, by - 1, z, x, by, z, plankMat, 'timber');
 
       // Slatted iron-bound side cargo walls (height 12 above tilted bed)
       if (isEdgeX && z >= 38 && z <= 105) {
         const isPost = z === 38 || z === 56 || z === 74 || z === 92 || z === 105;
-        g.box(x, by + 1, z, x, by + 5, z, P.oakWeathered);
-        g.box(x, by + 8, z, x, by + 10, z, P.pineWorn);
-        g.box(x, by + 12, z, x, by + 13, z, P.oakDark);
+        g.box(x, by + 1, z, x, by + 5, z, P.oakWeathered, 'timber');
+        g.box(x, by + 8, z, x, by + 10, z, P.pineWorn, 'timber');
+        g.box(x, by + 12, z, x, by + 13, z, P.oakDark, 'timber');
         if (isPost) {
-          g.box(x, by + 1, z, x, by + 14, z, P.oakDark);
+          g.box(x, by + 1, z, x, by + 14, z, P.oakDark, 'timber');
           g.box(x, by + 12, z, x, by + 13, z, P.ironBand, MAT_METAL);
         }
       }
       // Solid front headboard wall
       if (isFrontWall && x >= 22 && x <= 58) {
-        g.box(x, by + 1, z, x, by + 13, z, P.oakWeathered);
+        g.box(x, by + 1, z, x, by + 13, z, P.oakWeathered, 'timber');
       }
     }
   }
   // Subtle roadside moss accents on low rear-right timber corner near ground
-  g.box(56, 9, 98, 59, 11, 105, P.mossPatch);
+  g.box(56, 9, 98, 59, 11, 105, P.mossPatch, 'foliage');
 
   // 5. Empty front driver's seat-box bench with hinged lid (z = 38..48, x = 23..57, zero baked gear)
   for (let x = 23; x <= 57; x += 1) {
     for (let z = 38; z <= 48; z += 1) {
       const by = bedBaseY(x, z);
       if (z === 38 || z === 48 || x === 23 || x === 57) {
-        g.box(x, by + 1, z, x, by + 10, z, P.oakDark);
+        g.box(x, by + 1, z, x, by + 10, z, P.oakDark, 'timber');
       }
       // Flat bench lid top
-      g.box(x, by + 11, z, x, by + 12, z, P.oakWeathered);
+      g.box(x, by + 11, z, x, by + 12, z, P.oakWeathered, 'timber');
     }
   }
   // Iron seat-box clasp latch on front bench
@@ -372,7 +372,7 @@ function buildWagonVoxels(g, P) {
       const baseAtHinge = bedBaseY(x, 106);
       const ty = Math.max(1, baseAtHinge - Math.floor(s * 0.45));
       const tMat = s % 4 === 0 ? P.oakDark : P.pineWorn;
-      g.box(x, ty, tz, x, ty + 1, tz, tMat);
+      g.box(x, ty, tz, x, ty + 1, tz, tMat, 'timber');
     }
   }
   // Iron tailgate hinge straps
@@ -386,9 +386,9 @@ function buildWagonVoxels(g, P) {
   for (const bz of bowZList) {
     const isDamagedRear = bz === 102;
     // Anchor both bow sockets down into the side cargo rail posts
-    g.box(21, bedBaseY(22, bz) + 10, bz, 23, bedBaseY(22, bz) + 14, bz + 1, P.hoopWood);
+    g.box(21, bedBaseY(22, bz) + 10, bz, 23, bedBaseY(22, bz) + 14, bz + 1, P.hoopWood, 'timber');
     const rightBaseY = bedBaseY(58, bz) - (isDamagedRear ? Math.round((58 - 44) * 0.65) : 0);
-    g.box(57, bedBaseY(58, bz) + 10, bz, 59, Math.max(bedBaseY(58, bz) + 13, rightBaseY + 14), bz + 1, P.hoopWood);
+    g.box(57, bedBaseY(58, bz) + 10, bz, 59, Math.max(bedBaseY(58, bz) + 13, rightBaseY + 14), bz + 1, P.hoopWood, 'timber');
     for (let step = 0; step <= 96; step += 1) {
       const ang = (step / 96) * Math.PI; // 0 (right) -> PI (left)
       const hx = Math.round(40 - Math.cos(ang) * 18);
@@ -396,7 +396,7 @@ function buildWagonVoxels(g, P) {
       const crackDrop = isDamagedRear && hx > 44 ? Math.round((hx - 44) * 0.65) : 0;
       const baseH = bedBaseY(hx, bz) + 13;
       const hy = Math.max(bedBaseY(hx, bz) + 2, Math.min(72, baseH + Math.round(Math.sin(ang) * 28) - crackDrop));
-      g.box(hx - 1, hy - 1, bz, hx + 1, hy + 1, bz + 1, P.hoopWood);
+      g.box(hx - 1, hy - 1, bz, hx + 1, hy + 1, bz + 1, P.hoopWood, 'timber');
     }
   }
   // Three longitudinal timber canopy purlins tying the hoops together continuously
@@ -410,7 +410,7 @@ function buildWagonVoxels(g, P) {
       const isRearCrack = px > 44 && z >= 100;
       const crackDrop = isRearCrack ? Math.round((px - 44) * 0.65 * ((z - 99) / 3)) : 0;
       const py = Math.min(72, bedBaseY(px, z) + 13 + sinOff - crackDrop);
-      g.box(px - 1, py - 1, z, px + 1, py + 1, z + 1, P.oakWeathered);
+      g.box(px - 1, py - 1, z, px + 1, py + 1, z + 1, P.oakWeathered, 'timber');
     }
   }
 }

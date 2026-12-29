@@ -302,19 +302,19 @@ function createPainters() {
 
 function buildLowerBaseCabinet(g, P, isHighDetail) {
   // Moisture-proof dark-oak toe-kick plinth resting strictly flush on Y = 0 (y = 0..5)
-  g.box(9, 0, 6, 123, 5, 37, P.oakDeep);
+  g.box(9, 0, 6, 123, 5, 37, P.oakDeep, 'timber');
   // Side floor runners flush on Y = 0
-  g.box(8, 0, 6, 11, 5, 40, P.oakDeep);
-  g.box(121, 0, 6, 124, 5, 40, P.oakDeep);
+  g.box(8, 0, 6, 11, 5, 40, P.oakDeep, 'timber');
+  g.box(121, 0, 6, 124, 5, 40, P.oakDeep, 'timber');
 
   // Main lower cupboard carcass (y = 6..52, x = 8..124, z = 6..40)
-  g.box(8, 6, 6, 124, 52, 40, P.oakMain);
+  g.box(8, 6, 6, 124, 52, 40, P.oakMain, 'timber');
 
   // Front stiles & horizontal drawer-cupboard divider rail (z = 40..41)
-  g.box(8, 6, 40, 124, 8, 41, P.oakDeep);
-  g.box(8, 40, 40, 124, 42, 41, P.oakDeep);
+  g.box(8, 6, 40, 124, 8, 41, P.oakDeep, 'timber');
+  g.box(8, 40, 40, 124, 42, 41, P.oakDeep, 'timber');
   for (const sx of [8, 46, 84, 122]) {
-    g.box(sx, 6, 40, sx + 2, 52, 41, P.oakDeep);
+    g.box(sx, 6, 40, sx + 2, 52, 41, P.oakDeep, 'timber');
   }
 
   // Three upper utensil drawer fronts (y = 43..51) & lower louvered cupboard doors (y = 9..39)
@@ -328,17 +328,17 @@ function buildLowerBaseCabinet(g, P, isHighDetail) {
     const midX = Math.round((bx0 + bx1) * 0.5);
 
     // Utensil drawer front panel + brass cup-pull handle
-    g.box(bx0 + 1, 43, 40, bx1 - 1, 51, 41, P.oakWarm);
+    g.box(bx0 + 1, 43, 40, bx1 - 1, 51, 41, P.oakWarm, 'timber');
     g.box(midX - 3, 46, 41, midX + 3, 48, 42, P.brassPull, MAT_METAL);
 
     // Lower cupboard door frame + recessed louvered slats
-    g.box(bx0 + 1, 9, 40, bx1 - 1, 39, 41, P.oakWarm);
+    g.box(bx0 + 1, 9, 40, bx1 - 1, 39, 41, P.oakWarm, 'timber');
     g.clearBox(bx0 + 4, 13, 41, bx1 - 4, 35, 41);
 
     if (isHighDetail) {
       // Horizontal wooden louver slats inside recessed door panel
       for (let ly = 15; ly <= 33; ly += 3) {
-        g.box(bx0 + 5, ly, 40, bx1 - 5, ly + 1, 41, P.oakDeep);
+        g.box(bx0 + 5, ly, 40, bx1 - 5, ly + 1, 41, P.oakDeep, 'timber');
       }
       // Forged-iron strap hinges & vertical brass door pull
       const hingeX = i === 2 ? bx1 - 5 : bx0 + 1;
@@ -357,54 +357,54 @@ function buildLowerBaseCabinet(g, P, isHighDetail) {
 
   // Thick bare butcher-block oak prep countertop (y = 53..55, x = 6..126, z = 5..42)
   // Completely bare and level at y = 55 -> SURFACE_TOP_Y = 0.896m
-  g.box(6, 53, 5, 126, 54, 42, P.oakWarm);
-  g.box(7, 55, 6, 125, 55, 41, P.oakPolish);
+  g.box(6, 53, 5, 126, 54, 42, P.oakWarm, 'timber');
+  g.box(7, 55, 6, 125, 55, 41, P.oakPolish, 'timber');
   if (isHighDetail) {
     // Subtle butcher-block plank seams flushed strictly at y = 55
     for (let px = 22; px <= 110; px += 16) {
-      g.box(px, 55, 7, px, 55, 40, P.oakWarm);
+      g.box(px, 55, 7, px, 55, 40, P.oakWarm, 'timber');
     }
   }
 }
 
 function buildUpperHutchAndShelves(g, P, isHighDetail) {
   // Vertical beadboard planked oak backboard (z = 6..8, y = 56..115, x = 10..122)
-  g.box(10, 56, 6, 122, 115, 8, P.backboardLight);
+  g.box(10, 56, 6, 122, 115, 8, P.backboardLight, 'timber');
   if (isHighDetail) {
     // Vertical tongue-and-groove beadboard seam lines
     for (let vx = 16; vx <= 116; vx += 6) {
-      g.box(vx, 57, 8, vx, 113, 8, P.oakMain);
+      g.box(vx, 57, 8, vx, 113, 8, P.oakMain, 'timber');
     }
   }
 
   // Twin stepped side cheek walls (x = 10..12 and x = 120..122, y = 56..115, z = 6..25)
-  g.box(10, 56, 6, 12, 115, 25, P.oakMain);
-  g.box(120, 56, 6, 122, 115, 25, P.oakMain);
+  g.box(10, 56, 6, 12, 115, 25, P.oakMain, 'timber');
+  g.box(120, 56, 6, 122, 115, 25, P.oakMain, 'timber');
 
   // Two pure empty dish-grooved display shelves (y = 78..80 and y = 97..99)
   for (const sy of [78, 97]) {
-    g.box(13, sy, 9, 119, sy + 2, 24, P.oakWarm);
+    g.box(13, sy, 9, 119, sy + 2, 24, P.oakWarm, 'timber');
     if (isHighDetail) {
       // Carved plate-standing groove near backboard & beveled front lip
       g.clearBox(15, sy + 2, 11, 117, sy + 2, 11);
-      g.box(13, sy, 24, 119, sy + 1, 25, P.oakDeep);
+      g.box(13, sy, 24, 119, sy + 1, 25, P.oakDeep, 'timber');
       // Small wooden shelf-support cleats under each shelf
       for (const kx of [13, 47, 85, 117]) {
-        g.box(kx, sy - 2, 9, kx + 2, sy - 1, 22, P.oakDeep);
+        g.box(kx, sy - 2, 9, kx + 2, sy - 1, 22, P.oakDeep, 'timber');
       }
     }
   }
 
   // Stepped projecting crown cornice valance (y = 114..120, x = 6..126, z = 5..30)
-  g.box(8, 114, 5, 124, 116, 28, P.oakDeep);
-  g.box(6, 117, 5, 126, 120, 30, P.oakMain);
+  g.box(8, 114, 5, 124, 116, 28, P.oakDeep, 'timber');
+  g.box(6, 117, 5, 126, 120, 30, P.oakMain, 'timber');
   if (isHighDetail) {
     // Decorative oak corbel brackets under cornice projection
     for (const cx of [10, 65, 120]) {
-      g.box(cx, 110, 22, cx + 2, 114, 27, P.oakDeep);
+      g.box(cx, 110, 22, cx + 2, 114, 27, P.oakDeep, 'timber');
     }
     // Crown molding top bevel trim
-    g.box(7, 120, 6, 125, 120, 29, P.oakPolish);
+    g.box(7, 120, 6, 125, 120, 29, P.oakPolish, 'timber');
   }
 }
 

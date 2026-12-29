@@ -55,25 +55,19 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
   const cx = 22;
   const cz = 22;
 
-  // 立即求值的 20 色材质色板（六棱水晶瓶壁与菱形瓶塞 / 湛蓝月白实体药液 / 星辉荧光内芯 / 锻铜星月托座 / 绀蓝珐琅）
+  // 立即求值的 20 色材质色板（六棱水晶瓶壁与菱形瓶塞 / 星辉荧光晶芯 / 锻铜星月托座 / 绀蓝珐琅）
   const CRYSTAL_BRIGHT = paint('ashlar', 0xf0f9ff)(0, 0, 0);
   const CRYSTAL_CLEAR = paint('ashlar', 0xcce8ff)(0, 0, 0);
   const CRYSTAL_BLUE = paint('ashlar', 0x99cbf2)(0, 0, 0);
   const CRYSTAL_SHADE = paint('ashlar', 0x6ba6d9)(0, 0, 0);
 
-  const MANA_ABYSS = paint('ashlar', 0x102c66)(0, 0, 0);
-  const MANA_COBALT = paint('ashlar', 0x1a4ca3)(0, 0, 0);
-  const MANA_AZURE = paint('ashlar', 0x2b75d4)(0, 0, 0);
-  const MANA_SKY = paint('ashlar', 0x62aaf0)(0, 0, 0);
-  const MANA_PALE = paint('ashlar', 0xbde0ff)(0, 0, 0);
-
   const GLOW_CORE = 0xf7fcff;
-  const GLOW_MOON = 0xd4f0ff;
   const GLOW_ICE = 0x78d2ff;
-  const GLOW_AZURE = 0x2ea0ff;
 
   const BRONZE_BRIGHT = paint('metal', 0xf0c975)(0, 0, 0);
   const BRONZE_GOLD = paint('metal', 0xcf9b42)(0, 0, 0);
@@ -84,16 +78,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ENAMEL_NAVY = paint('ashlar', 0x18254a)(0, 0, 0);
   const ENAMEL_MID = paint('ashlar', 0x2d437a)(0, 0, 0);
 
-  const MAT_MATTE = 'matte_voxel';
-  const MAT_CRYSTAL = 'translucent_crystal';
-  const MAT_BRONZE = 'metallic_forged';
+  const MAT_ENAMEL = 'glaze';
+  const MAT_CRYSTAL = 'glass';
+  const MAT_BRONZE = 'brass';
   const MAT_RUNE = 'emissive_rune';
 
   const inBounds = (x, y, z) => (
     x >= 0 && x < DIM_X && y >= 0 && y < DIM_Y && z >= 0 && z < DIM_Z
   );
 
-  const setVox = (x, y, z, col, mat = MAT_MATTE) => {
+  const setVox = (x, y, z, col, mat = MAT_CRYSTAL) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -167,7 +161,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (y === 3 && dHex > rBase - 1.6 && dHex < rBase - 0.3) {
           // 底座腰部绀蓝珐琅细圈
           col = ENAMEL_NAVY;
-          mat = MAT_MATTE;
+          mat = MAT_ENAMEL;
         } else if (y === 2 || y === 7 || starTip > 0.85) {
           col = BRONZE_BRIGHT;
         } else if (dHex > rBase - 1.5) {
@@ -212,7 +206,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // 2. 六棱泪滴细颈水晶瓶（translucent_crystal）+ 瓶内实心雕刻湛蓝与月白星辉魔力药液
+  // 2. 六棱泪滴细颈水晶瓶（glass，中空干壳，零静态药液填充）
   for (let y = 6; y <= 49; y++) {
     const rOut = teardropRadiusAt(y);
     const wallThick = y >= 35 ? 1.45 : 1.85;
@@ -229,55 +223,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         const ang = Math.atan2(dz, dx);
 
         if (d >= rIn || y <= 7) {
-          // 六棱切面透明水晶瓶壁（translucent_crystal）
+          // 六棱切面透明水晶瓶壁（glass）
           const onHexEdge = Math.abs(Math.sin(ang * 3)) < 0.16;
           let col = CRYSTAL_CLEAR;
           if (onHexEdge || y === 49) col = CRYSTAL_BRIGHT;
           else if (dz < -rOut * 0.35) col = CRYSTAL_SHADE;
           else if (y > 32) col = CRYSTAL_BLUE;
           setVox(x, y, z, col, MAT_CRYSTAL);
-        } else if (y <= 28) {
-          // 瓶内纯实体微体素分层雕刻湛蓝与月白星辉魔力药液
-          const meniscus = 26.8 + Math.cos(dx * 0.32 - dz * 0.32) * 0.85;
-          if (y > meniscus) continue;
-
-          const normR = d / Math.max(1, rIn);
-          const swirl = Math.sin(ang * 2.0 + y * 0.28) * 2.4;
-          const levelY = y + swirl;
-
-          // 星辉荧光微粒与月白核心旋涡（emissive_rune）
-          const starHash = Math.abs(Math.sin(x * 17.13 + y * 53.71 + z * 29.47) * 43758.5453) % 1;
-          const isStarMote = normR < 0.86 && starHash > 0.945;
-          const isCoreSwirl = normR < 0.56 && (Math.abs(Math.sin(ang * 2.0 - y * 0.34)) > 0.58 || normR < 0.25);
-          const isCrest = y >= meniscus - 1.1;
-
-          let col = MANA_AZURE;
-          let mat = MAT_MATTE;
-
-          if (isCrest) {
-            col = normR < 0.52 ? GLOW_CORE : GLOW_MOON;
-            mat = MAT_RUNE;
-          } else if (isStarMote) {
-            col = starHash > 0.975 ? GLOW_CORE : GLOW_MOON;
-            mat = MAT_RUNE;
-          } else if (isCoreSwirl) {
-            if (levelY > 21) col = GLOW_MOON;
-            else if (levelY > 15) col = GLOW_ICE;
-            else col = GLOW_AZURE;
-            mat = MAT_RUNE;
-          } else if (levelY < 12) {
-            col = MANA_ABYSS;
-          } else if (levelY < 16.5) {
-            col = MANA_COBALT;
-          } else if (levelY < 21) {
-            col = MANA_AZURE;
-          } else if (levelY < 24.5) {
-            col = MANA_SKY;
-          } else {
-            col = MANA_PALE;
-          }
-
-          setVox(x, y, z, col, mat);
         }
       }
     }
@@ -298,7 +250,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // 3. 细颈锻铜颈环与正面新月小吊坠（y = 40..47，metallic_forged）
+  // 3. 细颈锻铜颈环与正面新月小吊坠（y = 40..47，brass）
   for (const ringY of [42, 46]) {
     const rNeck = teardropRadiusAt(ringY) + 0.45;
     let prevN = null;
@@ -314,7 +266,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       }
       prevN = [nx, nz];
       setVox(nx, ringY, nz, BRONZE_BRIGHT, MAT_BRONZE);
-      setVox(nx, ringY - 1, nz, ringY === 42 ? BRONZE_DARK : ENAMEL_MID, ringY === 42 ? MAT_BRONZE : MAT_MATTE);
+      setVox(nx, ringY - 1, nz, ringY === 42 ? BRONZE_DARK : ENAMEL_MID, ringY === 42 ? MAT_BRONZE : MAT_ENAMEL);
     }
   }
   // 颈环正面垂挂细铜链与新月符坠（沿前肩紧密贴合，确保单连通）

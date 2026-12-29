@@ -28,7 +28,10 @@ const DIM_Y = 12; // 0.060m grid span
 const DIM_Z = 36; // 0.180m grid span
 const CZ = 18;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_STEEL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_LEATHER = 'fur';
+const MAT_JADE = 'glaze';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.29, 0.04, 0.145]);
@@ -149,7 +152,7 @@ function buildHerbShears(g, lodLevel) {
         else if (isSpine) col = steelSpine;
         else if (lodLevel === 0 && (x % 3 === 0)) col = steelMid;
         if (x <= PIVOT_X + 2 && isSpine) col = brassMid;
-        g.box(x, y0, z, x, y1, z, col, MAT_METAL);
+        g.box(x, y0, z, x, y1, z, col, (x <= PIVOT_X + 2 && isSpine) ? MAT_BRASS : MAT_STEEL);
       }
     }
   }
@@ -162,18 +165,18 @@ function buildHerbShears(g, lodLevel) {
       const d = Math.hypot(dx, dz);
       if (d > 3.2) continue;
       const col = d >= 2.1 ? brassAged : d >= 1.2 ? brassBright : bronzeDark;
-      g.set(PIVOT_X + dx, 0, CZ + dz, col, MAT_METAL);
-      g.set(PIVOT_X + dx, 5, CZ + dz, col, MAT_METAL);
+      g.set(PIVOT_X + dx, 0, CZ + dz, col, MAT_BRASS);
+      g.set(PIVOT_X + dx, 5, CZ + dz, col, MAT_BRASS);
       if (d <= 1.8) {
-        g.box(PIVOT_X + dx, 1, CZ + dz, PIVOT_X + dx, 4, CZ + dz, ironDark, MAT_METAL);
+        g.box(PIVOT_X + dx, 1, CZ + dz, PIVOT_X + dx, 4, CZ + dz, ironDark, MAT_STEEL);
       }
       if (d <= 2.1 && d >= 1.1) {
-        g.set(PIVOT_X + dx, 6, CZ + dz, brassBright, MAT_METAL);
+        g.set(PIVOT_X + dx, 6, CZ + dz, brassBright, MAT_BRASS);
       }
     }
   }
-  g.box(PIVOT_X - 1, 6, CZ - 1, PIVOT_X + 1, 6, CZ + 1, jadeMid);
-  g.set(PIVOT_X, 7, CZ, jadeHighlight);
+  g.box(PIVOT_X - 1, 6, CZ - 1, PIVOT_X + 1, 6, CZ + 1, jadeMid, MAT_JADE);
+  g.set(PIVOT_X, 7, CZ, jadeHighlight, MAT_JADE);
 
   // ---------------------------------------------------------------------------
   // 3. Diverging brass handle shanks wrapped in moss-green velvet leather
@@ -187,16 +190,16 @@ function buildHerbShears(g, lodLevel) {
       if (isLeatherWrap) {
         const spiral = (x + (sgn > 0 ? 1 : 0)) % 3;
         const wrapCol = spiral === 0 ? velvetDark : spiral === 1 ? velvetGreen : velvetLight;
-        g.box(x, Math.max(0, y0 - 1), zc - 1, x, y1 + 1, zc + 1, wrapCol);
+        g.box(x, Math.max(0, y0 - 1), zc - 1, x, y1 + 1, zc + 1, wrapCol, MAT_LEATHER);
         if (lodLevel === 0 && x % 2 === 0) {
-          g.set(x, y1 + 1, zc, stitchGold);
+          g.set(x, y1 + 1, zc, stitchGold, MAT_BRASS);
         }
         if (x === 19 || x === 29) {
-          g.box(x, Math.max(0, y0 - 1), zc - 1, x, y1 + 1, zc + 1, brassBright, MAT_METAL);
+          g.box(x, Math.max(0, y0 - 1), zc - 1, x, y1 + 1, zc + 1, brassBright, MAT_BRASS);
         }
       } else {
         const col = (x % 2 === 0) ? brassBright : brassMid;
-        g.box(x, y0, zc - 1, x, y1, zc + 1, col, MAT_METAL);
+        g.box(x, y0, zc - 1, x, y1, zc + 1, col, MAT_BRASS);
       }
     }
   }
@@ -224,7 +227,7 @@ function buildHerbShears(g, lodLevel) {
         const ang = Math.atan2(dz, dx);
         const vein = Math.sin(ang * 6) > 0.35;
         const col = vein ? brassBright : outNorm > 0.82 ? bronzeDark : brassMid;
-        g.box(rcx + dx, y0, rcz + dz, rcx + dx, y1, rcz + dz, col, MAT_METAL);
+        g.box(rcx + dx, y0, rcz + dz, rcx + dx, y1, rcz + dz, col, MAT_BRASS);
       }
     }
 
@@ -238,10 +241,10 @@ function buildHerbShears(g, lodLevel) {
       ],
       brassBright,
       0.85,
-      MAT_METAL
+      MAT_BRASS
     );
     if (lodLevel === 0) {
-      g.box(3, y0, rcz - 1, 4, y1, rcz + 1, brassAged, MAT_METAL);
+      g.box(3, y0, rcz - 1, 4, y1, rcz + 1, brassAged, MAT_BRASS);
     }
   }
 
@@ -258,7 +261,7 @@ function buildHerbShears(g, lodLevel) {
     ],
     springCopper,
     0.85,
-    MAT_METAL
+    MAT_BRASS
   );
   strand(
     g,
@@ -270,10 +273,10 @@ function buildHerbShears(g, lodLevel) {
     ],
     brassBright,
     0.85,
-    MAT_METAL
+    MAT_BRASS
   );
-  g.box(18, 1, CZ + 5, 20, 3, CZ + 6, bronzeDark, MAT_METAL);
-  g.box(18, 1, CZ - 6, 20, 3, CZ - 5, bronzeDark, MAT_METAL);
+  g.box(18, 1, CZ + 5, 20, 3, CZ + 6, bronzeDark, MAT_BRASS);
+  g.box(18, 1, CZ - 6, 20, 3, CZ - 5, bronzeDark, MAT_BRASS);
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -281,7 +284,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
+  _w7CraftPaint(g, 'metal');
   buildHerbShears(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 
@@ -312,7 +318,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

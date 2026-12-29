@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地锻银丝束环与玄曜托座（y=0 稳固着地）、深蓝黑羽与霜白冰晶交错层叠的心形枭首面羽冠
  * （双目凹窝与后颅凹面经 g.clear() 精准挖空）、中央弯钩夜枭骨喙、
- * 以及两侧向上竖起的双簇冰刃耳羽（羽梢闪耀寒星幽蓝光斑，emissive_rune + translucent_crystal + metallic_forged），
+ * 以及两侧向上竖起的双簇冰刃耳羽（羽梢闪耀寒星幽蓝光斑，emissive_rune + glass + forged_metal），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -41,9 +41,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'feather';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶夜枭深蓝黑羽、霜白冰羽、冰刃晶棱、寒星幽蓝光斑、夜枭骨喙与锻银丝环色板（全整数 RGB）
@@ -57,7 +57,7 @@ const PAL = Object.freeze({
   rimeWhite: 0xf2f7fc,
   rimePale: 0xd0e0f0,
   rimeBlue: 0x9bb8d6,
-  // 冰刃耳羽晶壳（translucent_crystal）
+  // 冰刃耳羽晶壳（glass）
   iceEdge: 0xc2f5ff,
   iceCrystal: 0x6ec9f5,
   iceDeep: 0x2e72bd,
@@ -70,7 +70,7 @@ const PAL = Object.freeze({
   beakTip: 0x262933,
   beakMid: 0xb8b2a2,
   beakLight: 0xe8e2d3,
-  // 锻银丝束环与托座（metallic_forged）
+  // 锻银丝束环与托座（forged_metal）
   silverSpec: 0xf2f7ff,
   silverMid: 0x9eb0c9,
   silverDark: 0x526178,
@@ -113,7 +113,7 @@ function buildSilverWireStand(g, cx, cz) {
         } else if (isSilverWire) {
           setV(g, cx + dx, y, cz + dz, y === 5 ? PAL.silverSpec : PAL.silverMid, MAT_FORGED);
         } else {
-          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.nightAbyss : PAL.nightDark, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, y === 0 ? PAL.nightAbyss : PAL.nightDark, 'stone');
         }
       }
     }
@@ -246,7 +246,7 @@ function buildOwlFacialCrownAndBeak(g, cx, cz) {
         const col = t > 0.72
           ? PAL.beakTip
           : (isRidge ? PAL.beakLight : (t < 0.25 ? PAL.beakLight : PAL.beakMid));
-        setV(g, cx + dx, py, pz + dz, col, t > 0.72 ? MAT_FORGED : MAT_SOLID);
+        setV(g, cx + dx, py, pz + dz, col, t > 0.72 ? MAT_FORGED : 'plaster');
       }
     }
   }
@@ -334,6 +334,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = _w7CraftPaint(grid(60, 62, 36, VS));
+  g.materialKeys = ['feather'];
+  g._matIndexByKey = new Map([['feather', 1]]);
   const cx = 30;
   const cz = 17;
 
@@ -371,7 +373,7 @@ function _w7CraftPaint(g, defaultPreset = 'feather') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

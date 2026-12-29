@@ -100,10 +100,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_glow';
+const MAT_SOLID = 'timber';
+const MAT_GASKET = 'fur';
+const MAT_WICK = 'fabric';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
+const MAT_GLOW = 'emissive_rune';
 
 const PAL = Object.freeze({
   // Engraved brass stand, burner, siphon tubes, and chained valve lid (metallic_forged)
@@ -377,7 +379,7 @@ function buildSpiritBurner(g, brassPaint, isLod1) {
   stampEllipsoid(g, CX + 5.2, 9.0, CZ + 2.5, 1.3, 1.1, 1.3, PAL.brassHighlight, MAT_FORGED);
 
   // Braided cotton wick & clean jewel-like glowing spirit flame tip (y = 13..17)
-  setV(g, CX, 13, CZ, PAL.wickCream, MAT_SOLID);
+  setV(g, CX, 13, CZ, PAL.wickCream, MAT_WICK);
   setV(g, CX, 14, CZ, PAL.flameBlue, MAT_GLOW);
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     setV(g, CX + dx, 14, CZ + dz, PAL.flameBlue, MAT_GLOW);
@@ -392,8 +394,8 @@ function buildSpiritBurner(g, brassPaint, isLod1) {
 
 /**
  * Sculpts the lower glass globe and upper tulip-funnel glass chambers hollowed
- * via g.clear(), filled with solid micro-voxel amber-espresso coffee & crema,
- * plus the central & arched brass siphon tubes and rubber-brass waist gasket.
+ * via g.clear() as dry glass shells, plus the central & arched brass siphon
+ * tubes and rubber-brass waist gasket.
  */
 function buildDualGlassChambersAndSiphon(g, brassPaint, isLod1) {
   // 1. Lower spherical glass globe (center y = 28.5, outer r = 10.2)
@@ -414,30 +416,8 @@ function buildDualGlassChambersAndSiphon(g, brassPaint, isLod1) {
     MAT_CRYSTAL
   );
 
-  // Genuinely hollow the interior of the lower glass globe via g.clear()
+  // Genuinely hollow the interior of the lower glass globe via g.clear() (dry shell, zero static fluid fill)
   carveEllipsoid(g, CX, lowerCY, CZ, 8.6, 8.2, 8.6);
-
-  // Fill lower half of the hollowed globe (y = 20..28) with solid micro-voxel amber coffee
-  for (let py = 20; py <= 28; py += 1) {
-    const dy = (py - lowerCY) / 8.5;
-    const rMax = Math.sqrt(Math.max(0, 1 - dy * dy)) * 8.5;
-    const span = Math.ceil(rMax);
-    for (let dz = -span; dz <= span; dz += 1) {
-      for (let dx = -span; dx <= span; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        if (d > rMax) continue;
-        let col = PAL.coffeeDark;
-        if (py <= 22) {
-          col = PAL.coffeeAbyss;
-        } else if (py === 28) {
-          col = d > rMax - 1.5 ? PAL.cremaGold : PAL.coffeeBright;
-        } else if (d > rMax - 1.8) {
-          col = PAL.coffeeAmber;
-        }
-        setV(g, CX + dx, py, CZ + dz, col, MAT_SOLID);
-      }
-    }
-  }
 
   // Narrow glass neck + dark rubber & brass waist gasket collar (y = 38..44)
   for (let py = 38; py <= 44; py += 1) {
@@ -452,7 +432,7 @@ function buildDualGlassChambersAndSiphon(g, brassPaint, isLod1) {
           const col = d > r - 1.2 ? PAL.brassHighlight : brassPaint(CX + dx, py, CZ + dz);
           setV(g, CX + dx, py, CZ + dz, col, MAT_FORGED);
         } else {
-          setV(g, CX + dx, py, CZ + dz, d > r - 1.1 ? PAL.gasketEdge : PAL.gasketDark, MAT_SOLID);
+          setV(g, CX + dx, py, CZ + dz, d > r - 1.1 ? PAL.gasketEdge : PAL.gasketDark, MAT_GASKET);
         }
       }
     }
@@ -483,29 +463,6 @@ function buildDualGlassChambersAndSiphon(g, brassPaint, isLod1) {
         if (d < rIn && py >= 46 && py <= 71) {
           clearV(g, CX + dx, py, CZ + dz);
         }
-      }
-    }
-  }
-
-  // Fill lower-mid upper funnel (y = 47..59) with solid micro-voxel brewing amber coffee & crema dome
-  for (let py = 47; py <= 59; py += 1) {
-    const rFill = Math.max(2.0, funnelRadius(py) - 1.55);
-    const span = Math.ceil(rFill);
-    for (let dz = -span; dz <= span; dz += 1) {
-      for (let dx = -span; dx <= span; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        if (d > rFill) continue;
-        let col = PAL.coffeeAmber;
-        if (py <= 49) {
-          col = PAL.coffeeAbyss; // settled dark espresso grounds bed
-        } else if (py === 59) {
-          col = d < rFill * 0.55 ? PAL.cremaFoam : PAL.cremaGold; // frothy golden crema crown
-        } else if (py === 58) {
-          col = d > rFill - 1.6 ? PAL.cremaGold : PAL.coffeeBright;
-        } else if (d > rFill - 1.5) {
-          col = PAL.coffeeBright;
-        }
-        setV(g, CX + dx, py, CZ + dz, col, MAT_SOLID);
       }
     }
   }
@@ -682,6 +639,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const brassPaint = paint('metal', PAL.brassMid);
   const woodPaint = paint('timber', PAL.woodMid);

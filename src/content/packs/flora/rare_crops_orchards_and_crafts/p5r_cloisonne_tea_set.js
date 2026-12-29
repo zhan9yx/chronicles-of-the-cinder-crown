@@ -42,9 +42,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'glaze';
+const MAT_TRAY = 'timber';
+const MAT_PORC = 'plaster';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 
 // 20 阶黑红漆木、鎏金铜胎掐丝、景泰蓝宝蓝、松石绿、朱红缠枝纹与釉白瓷胎色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -112,7 +114,7 @@ function buildLacquerBronzeTray(g, cx, cz) {
 
         if (y <= 1) {
           // 贴地四角漆木承足与底框（先铺满，后用 g.clear() 挖出底足间镂空）
-          setV(g, cx + dx, y, cz + dz, onOuterEdge ? PAL.bronzeDark : PAL.lacqDeep, onOuterEdge ? MAT_FORGED : MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, onOuterEdge ? PAL.bronzeDark : PAL.lacqDeep, onOuterEdge ? MAT_FORGED : MAT_TRAY);
         } else if (y <= 4) {
           // 托盘实心漆木底板 + 边缘鎏金镶边
           if (onOuterEdge) {
@@ -122,7 +124,7 @@ function buildLacquerBronzeTray(g, cx, cz) {
             setV(g, cx + dx, y, cz + dz, PAL.goldMid, MAT_FORGED);
           } else {
             const col = (y === 4) ? (((dx + dz) & 3) === 0 ? PAL.lacqEdge : PAL.lacqOxblood) : PAL.lacqDark;
-            setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+            setV(g, cx + dx, y, cz + dz, col, MAT_TRAY);
           }
         } else {
           // 托盘立沿（y = 5..6，外铜边内漆木，顶部滚鎏金边）
@@ -381,10 +383,10 @@ function buildCloisonneTeaCup(g, ux, uz, accentPrimary, accentSecondary) {
         } else if (y === 7 && d < rIn) {
           // 盏底釉面白瓷（中心嵌一点温润玉釉装饰）
           const isDot = d <= 1.2;
-          setV(g, ux + dx, y, uz + dz, isDot ? PAL.turqBright : PAL.porcCream, isDot ? MAT_CRYSTAL : MAT_SOLID);
+          setV(g, ux + dx, y, uz + dz, isDot ? PAL.turqBright : PAL.porcCream, isDot ? MAT_CRYSTAL : MAT_PORC);
         } else if (d < rIn) {
           // 白瓷内壁
-          setV(g, ux + dx, y, uz + dz, y >= 12 ? PAL.porcWhite : PAL.porcCream, MAT_SOLID);
+          setV(g, ux + dx, y, uz + dz, y >= 12 ? PAL.porcWhite : PAL.porcCream, MAT_PORC);
         } else if (y === 13) {
           // 鎏金盏口沿
           setV(g, ux + dx, y, uz + dz, PAL.goldSpec, MAT_FORGED);
@@ -409,6 +411,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(60, 42, 44, VS);
+  g.materialKeys = [MAT_SOLID];
+  g._matIndexByKey = new Map([[MAT_SOLID, 1]]);
   const cx = 30;
   const cz = 22;
 

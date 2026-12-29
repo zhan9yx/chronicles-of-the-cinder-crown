@@ -30,8 +30,20 @@ export const VS_SHRINE = 0.007; // 7.0mm <= 0.008m small_props_culinary_relics c
 export const VS_BIPED = 0.018;  // 18.0mm <= 0.025m creatures_fauna_and_pets ceiling (~1.76m-1.80m stature)
 
 // Strictly <= 3 material keys on small_props_culinary_relics (maxDrawCalls <= 3)
+const MAT_ASHLAR = 'ashlar';
+const MAT_STONE = 'stone';
+const MAT_TIMBER = 'timber';
 const MAT_METAL = 'forged_metal';
-const MAT_GLOW = 'emissive_lamp';
+const MAT_GLOW = 'emissive_rune';
+const MAT_SILK = 'silk';
+const MAT_FABRIC = 'fabric';
+const MAT_FUR = 'fur';
+const MAT_FEATHER = 'feather';
+const MAT_SCALE = 'scale';
+const MAT_PLASTER = 'plaster';
+const MAT_GLAZE = 'glaze';
+const MAT_FOLIAGE = 'foliage';
+const MAT_GLASS = 'glass';
 
 /* ============================================================================
  * Connectivity & Multi-Material Surface Shaders
@@ -62,8 +74,8 @@ const P = Object.freeze({
   ironwood: paint('timber', 0x3d291d),
   ivoryBone: paint('endgrain', 0xe9dec4),
   parchment: paint('plaster', 0xefe3c6),
-  leather: paint('timber', 0x664329),
-  darkLeather: paint('timber', 0x3b271a),
+  leather: paint('fur', 0x664329),
+  darkLeather: paint('fur', 0x3b271a),
   linen: paint('silk', 0xe6dfd2),
   royalBlue: paint('silk', 0x1f3f8f),
   crimsonVelvet: paint('silk', 0x8d232d),
@@ -160,11 +172,29 @@ function pruneToMainComponent(g, sx, sy, sz) {
   }
 }
 
+function reliefWithMat(g, x, y, z, w, h, color, mat) {
+  for (let i = 0; i < 2; i += 1) {
+    strand(
+      g,
+      [
+        [x + i, y + i, z + i],
+        [x + w - i, y + i, z + i],
+        [x + w - i, y + h - i, z + i],
+        [x + i, y + h - i, z + i],
+        [x + i, y + i, z + i],
+      ],
+      color,
+      0,
+      mat
+    );
+  }
+}
+
 /**
  * Stamps a chamfered multi-tier guild armory reliquary plinth with corner metal mounts,
  * top velvet cushion, and front heraldic relief plaque.
  */
-function stampReliquaryPedestal(g, cx, cz, rx, rz, stonePaint, trimPaint, clothPaint) {
+function stampReliquaryPedestal(g, cx, cz, rx, rz, stonePaint, trimPaint, clothPaint, baseMat = MAT_ASHLAR, clothMat = MAT_SILK) {
   for (let tier = 0; tier < 3; tier += 1) {
     const tx = rx - tier * 3;
     const tz = rz - tier * 3;
@@ -174,12 +204,12 @@ function stampReliquaryPedestal(g, cx, cz, rx, rz, stonePaint, trimPaint, clothP
       for (let dx = -tx; dx <= tx; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) > tx + tz - 6) continue;
         const isTrim = tier === 1 && (Math.abs(dx) >= tx - 1 || Math.abs(dz) >= tz - 1);
-        g.box(cx + dx, y0, cz + dz, cx + dx, y1, cz + dz, isTrim ? trimPaint : stonePaint, isTrim ? MAT_METAL : 1);
+        g.box(cx + dx, y0, cz + dz, cx + dx, y1, cz + dz, isTrim ? trimPaint : stonePaint, isTrim ? MAT_METAL : baseMat);
       }
     }
   }
   // Top velvet display cushion (`y = 12..13`)
-  g.box(cx - rx + 8, 12, cz - rz + 8, cx + rx - 8, 13, cz + rz - 8, clothPaint);
+  g.box(cx - rx + 8, 12, cz - rz + 8, cx + rx - 8, 13, cz + rz - 8, clothPaint, clothMat);
   // Corner chased metal claw-feet & front relief nameplate
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -187,7 +217,7 @@ function stampReliquaryPedestal(g, cx, cz, rx, rz, stonePaint, trimPaint, clothP
     }
   }
   g.box(cx - 12, 3, cz + rz - 2, cx + 12, 9, cz + rz, trimPaint, MAT_METAL);
-  relief(g, cx - 13, 2, cz + rz, 26, 8, trimPaint);
+  reliefWithMat(g, cx - 13, 2, cz + rz, 26, 8, trimPaint, MAT_METAL);
 }
 
 /* ============================================================================
@@ -201,17 +231,18 @@ function buildShrineBastionPaladin(id, ctx) {
   stampReliquaryPedestal(g, cx, cz, 38, 28, P.whiteMarble, P.gold, P.royalBlue);
 
   // Rear velvet-draped shield & warhammer cradle stand
-  g.box(cx - 16, 14, cz - 10, cx + 18, 42, cz - 6, P.walnut);
+  g.box(cx - 16, 14, cz - 10, cx + 18, 42, cz - 6, P.walnut, MAT_TIMBER);
+  g.box(cx - 16, 14, cz - 6, cx - 4, 38, cz, P.walnut, MAT_TIMBER);
 
-  // Left-Center Curved Sunburst Heater/Kite Heavy Shield (`x = cx - 10`, `y = 16..102`)
+  // Left-Center Curved Sunburst Heater/Kite Heavy Shield (`x = cx - 10`, `y = 14..102`)
   const sx = cx - 10;
-  for (let y = 16; y <= 102; y += 1) {
-    const t = (y - 16) / 86;
+  for (let y = 14; y <= 102; y += 1) {
+    const t = (y - 14) / 88;
     const hw = t < 0.45 ? Math.round(5 + (t / 0.45) * 17) : Math.round(22 - (t - 0.45) * 3);
     for (let dx = -hw; dx <= hw; dx += 1) {
       const curveZ = cz + 2 - Math.round((dx * dx) / 95);
       const isRim = Math.abs(dx) >= hw - 2 || y <= 18 || y >= 99;
-      g.box(sx + dx, y, curveZ - 2, sx + dx, y, curveZ, isRim ? P.gold : P.royalBlue, isRim ? MAT_METAL : 1);
+      g.box(sx + dx, y, curveZ - 2, sx + dx, y, curveZ, isRim ? P.gold : P.royalBlue, isRim ? MAT_METAL : MAT_GLAZE);
     }
   }
   // Raised golden sunburst boss & 8 radiant sun-rays on shield face
@@ -234,7 +265,7 @@ function buildShrineBastionPaladin(id, ctx) {
 
   // Right-Rear Two-Handed Sanctified Warhammer (`x = cx + 18`, `y = 14..136`)
   const hx = cx + 18, hz = cz - 2;
-  lathe(g, hx, hz, [[14, 3.5], [18, 2.2], [44, 2.4], [113, 2.4]], P.leather);
+  lathe(g, hx, hz, [[14, 3.5], [18, 2.2], [44, 2.4], [113, 2.4]], P.leather, MAT_FUR);
   for (const ry of [18, 30, 42, 74, 102]) {
     lathe(g, hx, hz, [[ry, 2.8], [ry + 2, 2.8]], P.gold, MAT_METAL);
   }
@@ -247,16 +278,16 @@ function buildShrineBastionPaladin(id, ctx) {
 
   // Front-Right Angled Gilded Oath Scripture Tome (`烫金誓约圣典`) + trailing bookmark ribbon
   const bx = cx + 12, bz = cz + 14;
-  g.box(bx - 13, 14, bz - 8, bx + 13, 18, bz + 8, P.crimsonVelvet);
+  g.box(bx - 13, 14, bz - 8, bx + 13, 18, bz + 8, P.crimsonVelvet, MAT_SILK);
   for (let p = 0; p <= 11; p += 1) {
     const py = 18 + Math.floor(p * 0.45);
-    g.box(bx - 12 + p, py, bz - 7, bx - 11 + p, py + 2, bz + 7, P.parchment);
-    g.box(bx + 11 - p, py, bz - 7, bx + 12 - p, py + 2, bz + 7, P.parchment);
+    g.box(bx - 12 + p, py, bz - 7, bx - 11 + p, py + 2, bz + 7, P.parchment, MAT_FABRIC);
+    g.box(bx + 11 - p, py, bz - 7, bx + 12 - p, py + 2, bz + 7, P.parchment, MAT_FABRIC);
   }
   // Illuminated gold scripture lines & ribbon
   for (const lz of [bz - 4, bz, bz + 4]) {
     strand(g, [[bx - 9, 22, lz], [bx - 3, 24, lz]], P.gold, 0, MAT_METAL);
-    strand(g, [[bx + 3, 24, lz], [bx + 9, 22, lz]], P.royalBlue, 0);
+    strand(g, [[bx + 3, 24, lz], [bx + 9, 22, lz]], P.royalBlue, 0, MAT_FABRIC);
   }
   strand(g, [[bx, 18, bz + 7], [bx + 2, 13, bz + 12], [bx + 5, 10, bz + 14]], P.gold, 1, MAT_METAL);
 
@@ -277,7 +308,8 @@ function buildShrineFrostBarbarian(id, ctx) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         const crag = Math.sin(dx * 0.22 + y * 0.15) * 3 + Math.cos(dz * 0.25) * 2.5;
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1 + crag * 0.025) {
-          g.set(cx + dx, y, cz + dz, y > 15 && Math.abs(dx) < 22 ? P.wolfFur(cx + dx, y, cz + dz) : P.slateStone(cx + dx, y, cz + dz));
+          const isFur = y > 15 && Math.abs(dx) < 22;
+          g.set(cx + dx, y, cz + dz, isFur ? P.wolfFur(cx + dx, y, cz + dz) : P.slateStone(cx + dx, y, cz + dz), isFur ? MAT_FUR : MAT_STONE);
         }
       }
     }
@@ -285,16 +317,16 @@ function buildShrineFrostBarbarian(id, ctx) {
   strand(g, [[cx - 18, 12, cz + 25], [cx - 4, 16, cz + 24], [cx + 12, 9, cz + 26]], P.frostGlow, 1, MAT_GLOW);
 
   // Towering Frost-Iron Twin-Bit Greataxe planted into stone cleft (`y = 14..146`)
-  lathe(g, cx, cz - 2, [[14, 3.2], [58, 2.8], [116, 3.0], [138, 3.6], [146, 1.2]], P.ironwood);
+  lathe(g, cx, cz - 2, [[14, 3.2], [58, 2.8], [116, 3.0], [138, 3.6], [146, 1.2]], P.ironwood, MAT_TIMBER);
   for (let hy = 24; hy <= 86; hy += 7) {
-    lathe(g, cx, cz - 2, [[hy, 3.3], [hy + 2, 3.3]], P.leather);
+    lathe(g, cx, cz - 2, [[hy, 3.3], [hy + 2, 3.3]], P.leather, MAT_FUR);
   }
   // Sweeping twin crescent frost-iron axe blades (`y = 88..136`)
   for (const s of [-1, 1]) {
     for (let dy = -24; dy <= 24; dy += 1) {
       const y = 112 + dy;
       const outer = Math.round(14 + (dy * dy) * 0.026);
-      const inner = Math.max(3, Math.round(9 - Math.abs(dy) * 0.16));
+      const inner = Math.max(2, Math.round(5 - Math.abs(dy) * 0.12));
       for (let u = inner; u <= outer; u += 1) {
         const isEdge = u >= outer - 3;
         const thick = isEdge ? 0 : 1;
@@ -308,15 +340,15 @@ function buildShrineFrostBarbarian(id, ctx) {
 
   // Front-Left Behemoth Skull Pauldron with Swept Ivory Tusks & Wolf-Fur Harness (`x = cx - 20, z = cz + 10`)
   const kx = cx - 19, kz = cz + 10;
-  g.ellipsoid(kx, 23, kz, 12, 7, 10, P.wolfFur);
-  g.ellipsoid(kx, 29, kz, 10, 8, 9, P.ivoryBone);
-  g.ellipsoid(kx, 26, kz + 8, 6, 5, 6, P.ivoryBone);
+  g.ellipsoid(kx, 23, kz, 12, 7, 10, P.wolfFur, MAT_FUR);
+  g.ellipsoid(kx, 29, kz, 10, 8, 9, P.ivoryBone, MAT_PLASTER);
+  g.ellipsoid(kx, 26, kz + 8, 6, 5, 6, P.ivoryBone, MAT_PLASTER);
   // Hollow dark eye sockets & nasal cavity
   g.clearBox(kx - 6, 27, kz + 6, kx - 3, 30, kz + 11);
   g.clearBox(kx + 3, 27, kz + 6, kx + 6, 30, kz + 11);
   // Sweeping curved ivory horns/tusks
-  strand(g, [[kx - 8, 31, kz + 2], [kx - 17, 37, kz + 6], [kx - 21, 46, kz + 12]], P.ivoryBone, 2.2);
-  strand(g, [[kx + 8, 31, kz + 2], [kx + 14, 37, kz + 6], [kx + 16, 45, kz + 11]], P.ivoryBone, 2.0);
+  strand(g, [[kx - 8, 31, kz + 2], [kx - 17, 37, kz + 6], [kx - 21, 46, kz + 12]], P.ivoryBone, 2.2, MAT_PLASTER);
+  strand(g, [[kx + 8, 31, kz + 2], [kx + 14, 37, kz + 6], [kx + 16, 45, kz + 11]], P.ivoryBone, 2.0, MAT_PLASTER);
 
   // Front-Right Curved Wolf-Fang War Horn banded in Bronze (`x = cx + 18, z = cz + 11`)
   for (let t = 0; t <= 24; t += 1) {
@@ -326,7 +358,7 @@ function buildShrineFrostBarbarian(id, ctx) {
     const hz = Math.round(cz + 8 + t * 0.35);
     const r = 1.4 + (t / 24) * 3.8;
     const isBand = t === 6 || t === 15 || t === 23;
-    g.ellipsoid(hx, hy, hz, r, r, r, isBand ? P.bronze : P.ivoryBone, isBand ? MAT_METAL : 1);
+    g.ellipsoid(hx, hy, hz, r, r, r, isBand ? P.bronze : P.ivoryBone, isBand ? MAT_METAL : MAT_PLASTER);
   }
 
   pruneToMainComponent(g, cx, 2, cz);
@@ -341,11 +373,11 @@ function buildShrineAnvilFighter(id, ctx) {
 
   // Heavy Ironwood & Bronze Armory Weapon-Rack Frame (`z = cz - 8`)
   for (const px of [cx - 24, cx + 24]) {
-    g.box(px - 2, 14, cz - 10, px + 2, 86, cz - 6, P.ironwood);
+    g.box(px - 2, 14, cz - 10, px + 2, 86, cz - 6, P.ironwood, MAT_TIMBER);
     g.box(px - 3, 82, cz - 11, px + 3, 86, cz - 5, P.copper, MAT_METAL);
   }
-  g.box(cx - 26, 48, cz - 10, cx + 26, 52, cz - 6, P.ironwood);
-  g.box(cx - 26, 78, cz - 10, cx + 26, 82, cz - 6, P.ironwood);
+  g.box(cx - 26, 48, cz - 10, cx + 26, 52, cz - 6, P.ironwood, MAT_TIMBER);
+  g.box(cx - 26, 78, cz - 10, cx + 26, 82, cz - 6, P.ironwood, MAT_TIMBER);
 
   // Left Leaning Rectangular Curved Copperanvil Legion Tower Shield (`x = cx - 14`, `y = 14..98`)
   const sx = cx - 14;
@@ -373,12 +405,12 @@ function buildShrineAnvilFighter(id, ctx) {
   }
   // Down-curved bronze cruciform quillons (`y = 106..113`), cord-wrapped grip & wheel pommel (`y = 114..142`)
   strand(g, [[lx - 17, 105, lz], [lx - 7, 110, lz], [lx + 7, 110, lz], [lx + 17, 105, lz]], P.bronze, 2, MAT_METAL);
-  lathe(g, lx, lz, [[111, 2.5], [133, 2.2]], P.leather);
+  lathe(g, lx, lz, [[111, 2.5], [133, 2.2]], P.leather, MAT_FUR);
   lathe(g, lx, lz, [[134, 4.5], [139, 4.5], [142, 2.0]], P.gold, MAT_METAL);
   g.ellipsoid(lx, 137, lz + 2, 2, 2, 1.2, P.cinderGlow, MAT_GLOW);
 
   // Front-Right Mini Stone Anvil Block & Articulated Chainmail-and-Plate Gauntlet (`x = cx + 16, z = cz + 15`)
-  g.box(cx + 6, 14, cz + 10, cx + 26, 22, cz + 21, P.slateStone);
+  g.box(cx + 6, 14, cz + 10, cx + 26, 22, cz + 21, P.slateStone, MAT_ASHLAR);
   // Sculpted plate cuff, chainmail backhand & 4 curled steel fingers
   g.box(cx + 8, 23, cz + 12, cx + 17, 28, cz + 19, P.copper, MAT_METAL);
   g.box(cx + 17, 23, cz + 12, cx + 24, 27, cz + 19, P.steel, MAT_METAL);
@@ -398,11 +430,11 @@ function buildShrineBoughRanger(id, ctx) {
   // Ancient Moss-Draped Yew-Root & Forest Flagstone Woodland Base (`y = 0..18`)
   for (let y = 0; y <= 16; y += 1) {
     const r = 36 - Math.floor(y * 0.55);
-    g.ellipsoid(cx, y, cz, r, 1, Math.round(r * 0.78), y < 7 ? P.mossStone : y < 13 ? P.yewWood : P.mossFoliage);
+    g.ellipsoid(cx, y, cz, r, 1, Math.round(r * 0.78), y < 7 ? P.mossStone : y < 13 ? P.yewWood : P.mossFoliage, y < 7 ? MAT_STONE : y < 13 ? MAT_TIMBER : MAT_FOLIAGE);
   }
   // Gnarled yew root fork rising on left to cradle the longbow (`x = cx - 16, y = 15..52`)
-  strand(g, [[cx - 12, 14, cz - 2], [cx - 18, 34, cz], [cx - 15, 54, cz + 1]], P.ironwood, 3);
-  strand(g, [[cx + 8, 14, cz - 4], [cx + 16, 28, cz - 2]], P.ironwood, 2.5);
+  strand(g, [[cx - 12, 14, cz - 2], [cx - 18, 34, cz], [cx - 15, 54, cz + 1]], P.ironwood, 3, MAT_TIMBER);
+  strand(g, [[cx + 8, 14, cz - 4], [cx + 16, 28, cz - 2]], P.ironwood, 2.5, MAT_TIMBER);
 
   // Sweeping Yew-and-Horn Recurve Longbow (`反曲长弓`, `y = 18..144`) + Taut Bowstring
   const bowPts = [
@@ -415,12 +447,12 @@ function buildShrineBoughRanger(id, ctx) {
     [cx - 18, 134, cz + 2],
     [cx - 7, 144, cz + 2],
   ];
-  strand(g, bowPts, P.yewWood, 2);
+  strand(g, bowPts, P.yewWood, 2, MAT_TIMBER);
   // Leather arrow-rest grip & carved ivory horn nocks + taut bowstring
-  lathe(g, cx - 16, cz + 2, [[75, 2.8], [89, 2.8]], P.leather);
-  g.ellipsoid(cx - 8, 18, cz + 2, 2.2, 2.5, 2.2, P.ivoryBone);
-  g.ellipsoid(cx - 7, 144, cz + 2, 2.2, 2.5, 2.2, P.ivoryBone);
-  strand(g, [[cx - 8, 19, cz + 2], [cx - 7, 143, cz + 2]], P.linen, 0);
+  lathe(g, cx - 16, cz + 2, [[75, 2.8], [89, 2.8]], P.leather, MAT_FUR);
+  g.ellipsoid(cx - 8, 18, cz + 2, 2.2, 2.5, 2.2, P.ivoryBone, MAT_PLASTER);
+  g.ellipsoid(cx - 7, 144, cz + 2, 2.2, 2.5, 2.2, P.ivoryBone, MAT_PLASTER);
+  strand(g, [[cx - 8, 19, cz + 2], [cx - 7, 143, cz + 2]], P.linen, 0, MAT_FABRIC);
 
   // Angled Forest-Leather Quiver Brimming with 4 White-Feathered Arrows (`白羽箭囊`, `x = cx + 14`)
   for (let t = 0; t <= 64; t += 1) {
@@ -428,24 +460,24 @@ function buildShrineBoughRanger(id, ctx) {
     const qy = 16 + t;
     const qz = Math.round(cz - 3 - t * 0.06);
     const isCollar = t >= 58 || (t >= 26 && t <= 29);
-    g.ellipsoid(qx, qy, qz, isCollar ? 7.5 : 6.5, 1, isCollar ? 6.5 : 5.5, isCollar ? P.bronze : P.forestGreen, isCollar ? MAT_METAL : 1);
+    g.ellipsoid(qx, qy, qz, isCollar ? 7.5 : 6.5, 1, isCollar ? 6.5 : 5.5, isCollar ? P.bronze : P.forestGreen, isCollar ? MAT_METAL : MAT_FUR);
   }
   for (const [ox, oz, topY] of [[-2, -1, 118], [2, 1, 124], [4, -2, 115], [0, 2, 121]]) {
     const bx = cx + 18 + ox, bz = cz - 7 + oz;
     const tx = bx + 4, tz = bz - 2;
-    strand(g, [[bx, 78, bz], [tx, topY, tz]], P.spruce, 0);
+    strand(g, [[bx, 78, bz], [tx, topY, tz]], P.spruce, 0, MAT_TIMBER);
     // White fletching vanes
     for (let fy = topY - 12; fy <= topY - 2; fy += 1) {
       const t = (fy - 78) / (topY - 78);
       const ax = Math.round(bx + (tx - bx) * t);
       const az = Math.round(bz + (tz - bz) * t);
-      g.box(ax - 2, fy, az, ax + 2, fy, az, P.whiteFeather);
-      g.box(ax, fy, az - 2, ax, fy, az + 2, P.whiteFeather);
+      g.box(ax - 2, fy, az, ax + 2, fy, az, P.whiteFeather, MAT_FEATHER);
+      g.box(ax, fy, az - 2, ax, fy, az + 2, P.whiteFeather, MAT_FEATHER);
     }
   }
 
   // Front-Center Falconer's Studded Leather Bracer & Glowing Emerald Tracking Stone (`z = cz + 12`)
-  lathe(g, cx + 2, cz + 13, [[16, 6], [24, 5.5]], P.leather);
+  lathe(g, cx + 2, cz + 13, [[16, 6], [24, 5.5]], P.leather, MAT_FUR);
   g.box(cx - 4, 18, cz + 18, cx + 8, 20, cz + 19, P.bronze, MAT_METAL);
   g.ellipsoid(cx - 10, 17, cz + 14, 3, 2.5, 3, P.sporeGlow, MAT_GLOW);
 
@@ -460,29 +492,29 @@ function buildShrineShadowRogue(id, ctx) {
   stampReliquaryPedestal(g, cx, cz, 39, 29, P.slateStone, P.darkIron, P.shadowIndigo);
 
   // Rear Timber Stand Draped with Sculpted Deep-Indigo Shadow Cloak (`暗影披风架`, `y = 14..118`)
-  g.box(cx - 2, 14, cz - 14, cx + 2, 112, cz - 10, P.ironwood);
-  g.box(cx - 20, 98, cz - 14, cx + 20, 102, cz - 10, P.ironwood);
+  g.box(cx - 2, 14, cz - 14, cx + 2, 112, cz - 10, P.ironwood, MAT_TIMBER);
+  g.box(cx - 20, 98, cz - 14, cx + 20, 102, cz - 10, P.ironwood, MAT_TIMBER);
   // Cascading hooded cloak folds connected directly down to pedestal (`y = 14..118`)
   for (let y = 14; y <= 104; y += 1) {
     const t = (y - 14) / 90;
     const hw = Math.round(24 - t * 6);
     for (let dx = -hw; dx <= hw; dx += 1) {
       const foldZ = cz - 11 + Math.round(Math.sin(dx * 0.42 + y * 0.05) * 2.5 + (1 - t) * 3);
-      g.box(cx + dx, y, foldZ - 2, cx + dx, y, foldZ, Math.abs(dx) >= hw - 1 ? P.crimsonVelvet : P.shadowIndigo);
+      g.box(cx + dx, y, foldZ - 2, cx + dx, y, foldZ, Math.abs(dx) >= hw - 1 ? P.crimsonVelvet : P.shadowIndigo, Math.abs(dx) >= hw - 1 ? MAT_SILK : MAT_FABRIC);
     }
   }
   // Peaked assassin cowl hood at top (`y = 102..122`)
   for (let dy = 0; dy <= 20; dy += 1) {
     const r = Math.max(2, 11 - Math.floor(dy * 0.45));
-    g.ellipsoid(cx, 102 + dy, cz - 9 + Math.floor(dy * 0.25), r, 1, r, P.shadowIndigo);
+    g.ellipsoid(cx, 102 + dy, cz - 9 + Math.floor(dy * 0.25), r, 1, r, P.shadowIndigo, MAT_FABRIC);
   }
   g.clearBox(cx - 5, 104, cz - 5, cx + 5, 113, cz + 3);
 
   // Center Crossed Twin Venom-Edged Stiletto Daggers (`交叉淬毒双短剑`, `X` configuration at `z = cz + 1`)
-  g.box(cx - 5, 14, cz - 2, cx + 5, 52, cz + 2, P.darkLeather);
+  g.box(cx - 5, 14, cz - 2, cx + 5, 52, cz + 2, P.darkLeather, MAT_FUR);
   for (const s of [-1, 1]) {
     // Hilt at bottom-opposite -> blade tip high at top-side (`y = 26..106`)
-    strand(g, [[cx - s * 20, 24, cz + 2], [cx - s * 10, 42, cz + 2]], P.darkLeather, 2);
+    strand(g, [[cx - s * 20, 24, cz + 2], [cx - s * 10, 42, cz + 2]], P.darkLeather, 2, MAT_FUR);
     strand(g, [[cx - s * 15, 45, cz + 2], [cx - s * 5, 39, cz + 2]], P.darkIron, 1.5, MAT_METAL);
     strand(g, [[cx - s * 10, 42, cz + 2], [cx + s * 16, 92, cz + 2]], P.steel, 1.5, MAT_METAL);
     // Glowing emerald venom coating along upper blade tips!
@@ -494,17 +526,17 @@ function buildShrineShadowRogue(id, ctx) {
   for (let ring = 4; ring <= 9; ring += 2.5) {
     for (let deg = 0; deg < 360; deg += 10) {
       const rad = (deg * Math.PI) / 180;
-      g.ellipsoid(Math.round(rx + Math.cos(rad) * ring), 15 + Math.floor(ring * 0.3), Math.round(rz + Math.sin(rad) * ring), 1.4, 1.4, 1.4, P.spruce);
+      g.ellipsoid(Math.round(rx + Math.cos(rad) * ring), 14 + Math.floor(ring * 0.2), Math.round(rz + Math.sin(rad) * ring), 1.6, 1.6, 1.6, P.spruce, MAT_FABRIC);
     }
   }
-  g.box(rx - 1, 16, rz - 1, rx + 1, 32, rz + 1, P.darkIron, MAT_METAL);
+  g.box(rx - 1, 13, rz - 1, rx + 1, 32, rz + 1, P.darkIron, MAT_METAL);
   for (let k = 0; k < 4; k += 1) {
     const a = (k * Math.PI) / 2 + Math.PI / 4;
     strand(g, [[rx, 30, rz], [rx + Math.cos(a) * 7, 25, rz + Math.sin(a) * 7], [rx + Math.cos(a) * 8, 29, rz + Math.sin(a) * 8]], P.darkIron, 1, MAT_METAL);
   }
 
   // Front-Right Unrolled Leather Lockpick Tool Roll (`撬锁工具皮卷`) with 5 steel picks
-  g.box(cx + 6, 14, cz + 7, cx + 28, 16, cz + 20, P.leather);
+  g.box(cx + 6, 14, cz + 7, cx + 28, 16, cz + 20, P.leather, MAT_FUR);
   for (let p = 0; p < 5; p += 1) {
     const px = cx + 9 + p * 4;
     g.box(px, 16, cz + 9, px + 1, 17, cz + 18, P.silver, MAT_METAL);
@@ -537,7 +569,7 @@ function buildShrineDawnCleric(id, ctx) {
 
   // Front-Left Cut-Crystal Holy Water Vial (`圣水琉璃瓶`)
   const vx = cx - 2, vz = cz + 13;
-  lathe(g, vx, vz, [[14, 5], [18, 7.5], [27, 7.5], [33, 3], [38, 3.5]], P.silver, MAT_METAL);
+  lathe(g, vx, vz, [[14, 5], [18, 7.5], [27, 7.5], [33, 3], [38, 3.5]], P.silver, MAT_GLASS);
   lathe(g, vx, vz, [[17, 5.5], [26, 5.5]], P.astralGlow, MAT_GLOW);
   lathe(g, vx, vz, [[38, 2.5], [43, 4], [46, 1.5]], P.gold, MAT_METAL);
 
@@ -547,7 +579,7 @@ function buildShrineDawnCleric(id, ctx) {
   strand(g, [[kx - 11, 56, kz], [kx - 7, 46, kz], [kx, 44, kz], [kx + 7, 46, kz], [kx + 11, 56, kz]], P.gold, 1.5, MAT_METAL);
   for (const [bx, baseH] of [[kx - 11, 56], [kx, 56], [kx + 11, 56]]) {
     const topH = bx === kx ? 78 : 72;
-    lathe(g, bx, kz, [[baseH, 3.2], [baseH + 2, 2.2], [topH, 2.0]], P.ivoryBone);
+    lathe(g, bx, kz, [[baseH, 3.2], [baseH + 2, 2.2], [topH, 2.0]], P.ivoryBone, MAT_PLASTER);
     g.ellipsoid(bx, topH + 3, kz, 1.8, 3.5, 1.8, P.sunGlow, MAT_GLOW);
   }
 
@@ -564,7 +596,7 @@ function buildShrineMistfenDruid(id, ctx) {
   for (let y = 0; y <= 16; y += 1) {
     const rx = 40 - Math.floor(y * 0.6);
     const rz = 30 - Math.floor(y * 0.45);
-    g.ellipsoid(cx, y, cz, rx, 1, rz, y < 8 ? P.mossStone : P.mossFoliage);
+    g.ellipsoid(cx, y, cz, rx, 1, rz, y < 8 ? P.mossStone : P.mossFoliage, y < 8 ? MAT_STONE : MAT_FOLIAGE);
   }
   g.ellipsoid(cx + 8, 16, cz + 8, 9, 1, 7, P.sporeGlow, MAT_GLOW);
 
@@ -575,7 +607,7 @@ function buildShrineMistfenDruid(id, ctx) {
     [cx + 2, 76, cz - 2],
     [cx - 1, 106, cz - 1],
   ];
-  strand(g, staffPts, P.ironwood, 3);
+  strand(g, staffPts, P.ironwood, 3, MAT_TIMBER);
   // Spiraling emerald vine wrapping up the staff shaft
   const vinePts = [];
   for (let i = 0; i <= 18; i += 1) {
@@ -583,27 +615,27 @@ function buildShrineMistfenDruid(id, ctx) {
     const a = i * 0.7;
     vinePts.push([cx + Math.cos(a) * 4, y, cz - 1 + Math.sin(a) * 4]);
   }
-  strand(g, vinePts, P.mossFoliage, 1);
+  strand(g, vinePts, P.mossFoliage, 1, MAT_FOLIAGE);
 
   // Twin sweeping stag-antler crown (`y = 106..145`) cradling a connected glowing jade heart-gem!
   for (const s of [-1, 1]) {
-    strand(g, [[cx - 1, 106, cz - 1], [cx + s * 13, 116, cz - 1], [cx + s * 20, 132, cz], [cx + s * 14, 145, cz + 1]], P.ivoryBone, 2.2);
-    strand(g, [[cx + s * 13, 116, cz - 1], [cx + s * 8, 126, cz + 1]], P.ivoryBone, 1.5);
-    strand(g, [[cx + s * 18, 128, cz], [cx + s * 24, 138, cz - 2]], P.ivoryBone, 1.4);
+    strand(g, [[cx - 1, 106, cz - 1], [cx + s * 13, 116, cz - 1], [cx + s * 20, 132, cz], [cx + s * 14, 145, cz + 1]], P.ivoryBone, 2.2, MAT_PLASTER);
+    strand(g, [[cx + s * 13, 116, cz - 1], [cx + s * 8, 126, cz + 1]], P.ivoryBone, 1.5, MAT_PLASTER);
+    strand(g, [[cx + s * 18, 128, cz], [cx + s * 24, 138, cz - 2]], P.ivoryBone, 1.4, MAT_PLASTER);
   }
   // Living vine tendril cradling the glowing emerald heart-crystal inside the antler crown
-  strand(g, [[cx - 1, 106, cz - 1], [cx, 124, cz]], P.mossFoliage, 1.2);
+  strand(g, [[cx - 1, 106, cz - 1], [cx, 124, cz]], P.mossFoliage, 1.2, MAT_FOLIAGE);
   g.ellipsoid(cx, 125, cz, 5, 7, 5, P.sporeGlow, MAT_GLOW);
 
   // Left Tiered Bioluminescent Emerald Spore-Mushroom Cluster (`发光翡翠孢蕈`)
   for (const [mx, mz, mh, mr] of [[cx - 21, cz + 4, 46, 11], [cx - 12, cz + 13, 34, 8], [cx - 27, cz + 13, 29, 6]]) {
-    strand(g, [[mx, 15, mz], [mx + 1, mh - 5, mz]], P.ivoryBone, 2);
+    strand(g, [[mx, 15, mz], [mx + 1, mh - 5, mz]], P.ivoryBone, 2, MAT_FOLIAGE);
     g.ellipsoid(mx + 1, mh - 4, mz, mr - 2, 2, mr - 2, P.sporeGlow, MAT_GLOW);
-    g.ellipsoid(mx + 1, mh - 1, mz, mr, 4, mr, P.monkTeal);
+    g.ellipsoid(mx + 1, mh - 1, mz, mr, 4, mr, P.monkTeal, MAT_FOLIAGE);
   }
 
   // Front-Right Crescent-Bladed Bronze Herbalist Ritual Sickle (`草药镰刀`)
-  strand(g, [[cx + 10, 17, cz + 16], [cx + 18, 22, cz + 13]], P.yewWood, 2);
+  strand(g, [[cx + 10, 17, cz + 16], [cx + 18, 22, cz + 13]], P.yewWood, 2, MAT_TIMBER);
   const sicklePts = [];
   for (let i = 0; i <= 12; i += 1) {
     const a = -0.3 + (i / 12) * 2.3;
@@ -653,7 +685,7 @@ function buildShrineAstralWizard(id, ctx) {
 
   // Right-Tall Arcane Prism-Crystal Staff (`奥术水晶杖`, `x = cx + 22, y = 14..144`)
   const sx = cx + 22, sz = cz - 2;
-  lathe(g, sx, sz, [[14, 3.2], [108, 2.4]], P.walnut);
+  lathe(g, sx, sz, [[14, 3.2], [108, 2.4]], P.walnut, MAT_TIMBER);
   for (let sy = 22; sy <= 102; sy += 16) {
     lathe(g, sx, sz, [[sy, 3.0], [sy + 2, 3.0]], P.silver, MAT_METAL);
   }
@@ -666,11 +698,11 @@ function buildShrineAstralWizard(id, ctx) {
 
   // Front-Left Open Illuminated Star-Chart Grimoire (`摊开星图魔导书`)
   const bx = cx - 4, bz = cz + 14;
-  g.box(bx - 16, 14, bz - 8, bx + 16, 19, bz + 9, P.astralIndigo);
+  g.box(bx - 16, 14, bz - 8, bx + 16, 19, bz + 9, P.astralIndigo, MAT_SILK);
   for (let p = 0; p <= 14; p += 1) {
     const py = 19 + Math.floor(p * 0.35);
-    g.box(bx - 15 + p, py, bz - 7, bx - 14 + p, py + 2, bz + 8, P.parchment);
-    g.box(bx + 14 - p, py, bz - 7, bx + 15 - p, py + 2, bz + 8, P.parchment);
+    g.box(bx - 15 + p, py, bz - 7, bx - 14 + p, py + 2, bz + 8, P.parchment, MAT_FABRIC);
+    g.box(bx + 14 - p, py, bz - 7, bx + 15 - p, py + 2, bz + 8, P.parchment, MAT_FABRIC);
   }
   // Glowing star-chart constellation circle inked on open vellum pages
   g.ellipsoid(bx - 7, 23, bz, 4, 1, 4, P.astralGlow, MAT_GLOW);
@@ -690,19 +722,19 @@ function buildShrineCinderSorcerer(id, ctx) {
   strand(g, [[cx - 24, 13, cz + 14], [cx, 14, cz + 8], [cx + 22, 13, cz + 16]], P.cinderGlow, 1.2, MAT_GLOW);
 
   // Elevated Obsidian Pillar Supporting the Obsidian Dragon-Scale Molten Circlet Crown (`黑曜龙鳞熔核法冠`, `y = 14..134`)
-  lathe(g, cx, cz - 2, [[14, 10], [28, 6], [56, 5], [64, 9]], P.darkBasalt);
+  lathe(g, cx, cz - 2, [[14, 10], [28, 6], [56, 5], [64, 9]], P.darkBasalt, MAT_ASHLAR);
   // Circular dragon-scale crown band (`r = 16`, `y = 64..78`) + 6 swept obsidian horn spires + central molten core!
   for (let deg = 0; deg < 360; deg += 5) {
     const rad = (deg * Math.PI) / 180;
     const rx = Math.round(cx + Math.cos(rad) * 16);
     const rz = Math.round(cz - 2 + Math.sin(rad) * 16);
-    g.box(rx - 1, 64, rz - 1, rx + 1, 76, rz + 1, P.dragonScale);
+    g.box(rx - 1, 64, rz - 1, rx + 1, 76, rz + 1, P.dragonScale, MAT_SCALE);
     if (deg % 30 === 0) {
       g.box(rx - 1, 63, rz - 1, rx + 1, 65, rz + 1, P.gold, MAT_METAL);
     }
   }
   // Connect crown band solidly to central pillar cushion (`y = 63..66`)
-  lathe(g, cx, cz - 2, [[62, 15], [66, 16]], P.crimsonVelvet);
+  lathe(g, cx, cz - 2, [[62, 15], [66, 16]], P.crimsonVelvet, MAT_SILK);
   // Front & Rear Swept Dragon-Horn Spires + Blazing Molten-Core Crown Jewel (`y = 76..134`)
   for (let k = 0; k < 6; k += 1) {
     const a = (k * Math.PI) / 3 + Math.PI / 2;
@@ -717,14 +749,14 @@ function buildShrineCinderSorcerer(id, ctx) {
       ],
       isFront ? P.gold : P.dragonScale,
       isFront ? 2.0 : 1.6,
-      isFront ? MAT_METAL : 1
+      isFront ? MAT_METAL : MAT_SCALE
     );
   }
   lathe(g, cx, cz + 14, [[74, 3], [84, 5.5], [94, 2]], P.cinderGlow, MAT_GLOW);
 
   // Flanking Erupting Cinder-Quartz Crystal Clusters (`x = cx - 24` & `cx + 24`)
   for (const s of [-1, 1]) {
-    strand(g, [[cx + s * 20, 14, cz - 4], [cx + s * 28, 56, cz - 8]], P.rubyGem, 3, MAT_METAL);
+    strand(g, [[cx + s * 20, 14, cz - 4], [cx + s * 28, 56, cz - 8]], P.rubyGem, 3, MAT_GLASS);
     strand(g, [[cx + s * 22, 14, cz + 4], [cx + s * 30, 44, cz + 8]], P.cinderGlow, 2.2, MAT_GLOW);
   }
 
@@ -749,20 +781,20 @@ function buildShrineAbyssalWarlock(id, ctx) {
   // Thick tilted tome block (`y = 20..112`)
   for (let y = 20; y <= 112; y += 1) {
     const zShift = Math.round(((y - 20) / 92) * -6);
-    g.box(gx - 15, y, gz + zShift - 5, gx + 13, y, gz + zShift - 2, P.abyssViolet);
-    g.box(gx - 13, y, gz + zShift - 1, gx + 12, y, gz + zShift + 2, P.parchment);
-    g.box(gx - 15, y, gz + zShift + 3, gx + 13, y, gz + zShift + 5, P.abyssViolet);
+    g.box(gx - 15, y, gz + zShift - 5, gx + 13, y, gz + zShift - 2, P.abyssViolet, MAT_SILK);
+    g.box(gx - 13, y, gz + zShift - 1, gx + 12, y, gz + zShift + 2, P.parchment, MAT_FABRIC);
+    g.box(gx - 15, y, gz + zShift + 3, gx + 13, y, gz + zShift + 5, P.abyssViolet, MAT_SILK);
   }
   // Crossed dark-iron binding chains (`strand`) & raised glowing Amethyst Eldritch Eye boss on front cover!
   strand(g, [[gx - 16, 32, gz + 5], [gx + 14, 96, gz]], P.darkIron, 1.5, MAT_METAL);
   strand(g, [[gx + 14, 32, gz + 5], [gx - 16, 96, gz]], P.darkIron, 1.5, MAT_METAL);
   g.ellipsoid(gx - 1, 66, gz + 4, 8, 6, 3, P.silver, MAT_METAL);
   g.ellipsoid(gx - 1, 66, gz + 6, 5.5, 4, 2, P.pactGlow, MAT_GLOW);
-  g.box(gx - 1, 63, gz + 7, gx - 1, 69, gz + 8, P.darkBasalt); // vertical slit pupil!
+  g.box(gx - 1, 63, gz + 7, gx - 1, 69, gz + 8, P.darkBasalt, MAT_ASHLAR); // vertical slit pupil!
 
   // Right Wavy-Bladed Black-Iron Ritual Kris Dagger (`黑铁祭仪短刃`, `x = cx + 19, y = 14..134`)
   const dx = cx + 19, dz = cz - 1;
-  lathe(g, dx, dz, [[14, 6], [22, 3.5]], P.eldritchSlate);
+  lathe(g, dx, dz, [[14, 6], [22, 3.5]], P.eldritchSlate, MAT_ASHLAR);
   // Wavy flame-serpent kris blade (`y = 22..104`) + serpent crossguard & amethyst pommel (`y = 105..134`)
   for (let y = 22; y <= 104; y += 1) {
     const waveX = dx + Math.round(Math.sin((y - 22) * 0.19) * 3.2);
@@ -771,14 +803,14 @@ function buildShrineAbyssalWarlock(id, ctx) {
     if (y % 6 < 3 && hw >= 2) g.set(waveX, y, dz + 1, P.pactGlow(waveX, y, dz + 1), MAT_GLOW);
   }
   strand(g, [[dx - 11, 108, dz], [dx, 105, dz], [dx + 11, 108, dz]], P.silver, 1.8, MAT_METAL);
-  lathe(g, dx, dz, [[107, 2.5], [126, 2.2]], P.darkLeather);
+  lathe(g, dx, dz, [[107, 2.5], [126, 2.2]], P.darkLeather, MAT_FUR);
   g.ellipsoid(dx, 130, dz, 3.8, 4.2, 3.8, P.pactGlow, MAT_GLOW);
 
   // Front-Right Unrolled Wax-Sealed Pact Parchment Scroll (`契约羊皮卷`)
-  lathe(g, cx + 8, cz + 16, [[15, 2.5], [17, 2.5]], P.parchment);
-  g.box(cx + 6, 14, cz + 8, cx + 28, 16, cz + 18, P.parchment);
-  g.box(cx + 26, 14, cz + 8, cx + 30, 18, cz + 18, P.parchment);
-  g.ellipsoid(cx + 16, 17, cz + 14, 3, 1.2, 3, P.rubyGem, MAT_METAL);
+  lathe(g, cx + 8, cz + 16, [[15, 2.5], [17, 2.5]], P.parchment, MAT_FABRIC);
+  g.box(cx + 6, 14, cz + 8, cx + 28, 16, cz + 18, P.parchment, MAT_FABRIC);
+  g.box(cx + 26, 14, cz + 8, cx + 30, 18, cz + 18, P.parchment, MAT_FABRIC);
+  g.ellipsoid(cx + 16, 17, cz + 14, 3, 1.2, 3, P.rubyGem, MAT_GLAZE);
 
   pruneToMainComponent(g, cx, 2, cz);
   return finish(id, g, ctx);
@@ -792,7 +824,7 @@ function buildShrineLuthierBard(id, ctx) {
 
   // Left-Center Carved Pearwood Ribbed Master Lute (`雕花梨木鲁特琴`, `x = cx - 10, y = 16..138`)
   const lx = cx - 10, lz = cz - 1;
-  g.box(lx - 10, 14, lz - 6, lx + 10, 22, lz + 4, P.walnut);
+  g.box(lx - 10, 14, lz - 6, lx + 10, 22, lz + 4, P.walnut, MAT_TIMBER);
   // Bulbous pear-shaped ribbed lute soundbox (`y = 18..76`) with flat spruce soundboard on `+Z`
   for (let y = 18; y <= 76; y += 1) {
     const t = (y - 18) / 58;
@@ -803,22 +835,22 @@ function buildShrineLuthierBard(id, ctx) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if ((dx * dx) / (rx * rx) + (dz < 0 ? (dz * dz) / (rz * rz) : 0) > 1) continue;
         if (dz >= 2) {
-          g.set(lx + dx, y, lz + dz, P.spruce(lx + dx, y, lz + dz));
+          g.set(lx + dx, y, lz + dz, P.spruce(lx + dx, y, lz + dz), MAT_TIMBER);
         } else {
           const rib = Math.floor((Math.atan2(dz, dx) + Math.PI) * 5) % 2 === 0;
-          g.set(lx + dx, y, lz + dz, (rib ? P.pearwood : P.walnut)(lx + dx, y, lz + dz));
+          g.set(lx + dx, y, lz + dz, (rib ? P.pearwood : P.walnut)(lx + dx, y, lz + dz), MAT_TIMBER);
         }
       }
     }
   }
   // Carved golden rose soundhole, ebony bridge, fretted neck (`y = 74..122`) & angled pegbox (`y = 122..138`)
   g.ellipsoid(lx, 50, lz + 3, 5, 5, 1, P.gold, MAT_METAL);
-  g.box(lx - 6, 32, lz + 3, lx + 6, 34, lz + 4, P.ironwood);
-  g.box(lx - 3, 72, lz - 1, lx + 3, 122, lz + 2, P.ironwood);
+  g.box(lx - 6, 32, lz + 3, lx + 6, 34, lz + 4, P.ironwood, MAT_TIMBER);
+  g.box(lx - 3, 72, lz - 1, lx + 3, 122, lz + 2, P.ironwood, MAT_TIMBER);
   for (let fy = 78; fy <= 118; fy += 6) {
     g.box(lx - 3, fy, lz + 2, lx + 3, fy, lz + 2, P.gold, MAT_METAL);
   }
-  strand(g, [[lx, 121, lz + 1], [lx, 136, lz - 9]], P.pearwood, 2.5);
+  strand(g, [[lx, 121, lz + 1], [lx, 136, lz - 9]], P.pearwood, 2.5, MAT_TIMBER);
   for (const py of [125, 130, 134]) {
     g.box(lx - 6, py, lz - 5, lx + 6, py + 1, lz - 4, P.gold, MAT_METAL);
   }
@@ -830,18 +862,18 @@ function buildShrineLuthierBard(id, ctx) {
   // Ornate swept basket hilt (`y = 112..126`) & grip (`y = 115..140`)
   g.ellipsoid(rx, 115, rz, 6, 2, 6, P.gold, MAT_METAL);
   strand(g, [[rx - 8, 115, rz], [rx - 6, 128, rz], [rx, 136, rz]], P.gold, 1, MAT_METAL);
-  lathe(g, rx, rz, [[116, 2], [136, 1.8], [140, 3]], P.crimsonVelvet);
+  lathe(g, rx, rz, [[116, 2], [136, 1.8], [140, 3]], P.crimsonVelvet, MAT_SILK);
 
   // Front-Right Velvet Cavalier Hat with Sweeping Silver Feather Plume (`银羽礼帽`) + Rolled Music Scroll
   const hx = cx + 16, hz = cz + 12;
-  g.ellipsoid(hx, 16, hz, 12, 2, 10, P.royalBlue);
-  lathe(g, hx, hz, [[17, 8], [24, 7]], P.royalBlue);
+  g.ellipsoid(hx, 16, hz, 12, 2, 10, P.royalBlue, MAT_SILK);
+  lathe(g, hx, hz, [[17, 8], [24, 7]], P.royalBlue, MAT_SILK);
   lathe(g, hx, hz, [[17, 8.5], [19, 8.5]], P.gold, MAT_METAL);
-  strand(g, [[hx + 6, 19, hz + 2], [hx + 14, 29, hz - 2], [hx + 18, 42, hz - 8]], P.whiteFeather, 2.2);
+  strand(g, [[hx + 6, 19, hz + 2], [hx + 14, 29, hz - 2], [hx + 18, 42, hz - 8]], P.whiteFeather, 2.2, MAT_FEATHER);
 
   // Rolled parchment score scroll at front center
   for (let sx = cx - 8; sx <= cx + 4; sx += 1) {
-    g.ellipsoid(sx, 16, cz + 16, 1, 2.5, 2.5, sx === cx - 2 ? P.gold : P.parchment, sx === cx - 2 ? MAT_METAL : 1);
+    g.ellipsoid(sx, 16, cz + 16, 1, 2.5, 2.5, sx === cx - 2 ? P.gold : P.parchment, sx === cx - 2 ? MAT_METAL : MAT_FABRIC);
   }
 
   pruneToMainComponent(g, cx, 2, cz);
@@ -854,20 +886,20 @@ function buildShrineMonasticMonk(id, ctx) {
   const cx = 51, cz = 39;
 
   // Carved Bluestone Lotus-Petal Meditation Pedestal (`莲纹青石座`, `y = 0..18`)
-  lathe(g, cx, cz, [[0, 36], [5, 34], [9, 28], [14, 31], [17, 27]], P.bluestone);
-  lathe(g, cx, cz, [[17, 24], [18, 23]], P.monkTeal);
+  lathe(g, cx, cz, [[0, 36], [5, 34], [9, 28], [14, 31], [17, 27]], P.bluestone, MAT_ASHLAR);
+  lathe(g, cx, cz, [[17, 24], [18, 23]], P.monkTeal, MAT_SILK);
   // 12 sculpted stone lotus petals ringing the upper plinth
   for (let k = 0; k < 12; k += 1) {
     const a = (k * Math.PI) / 6;
     const px = Math.round(cx + Math.cos(a) * 29);
     const pz = Math.round(cz + Math.sin(a) * 29);
-    g.ellipsoid(px, 14, pz, 4.5, 4.5, 4.5, P.limestone);
+    g.ellipsoid(px, 14, pz, 4.5, 4.5, 4.5, P.limestone, MAT_ASHLAR);
     g.set(Math.round(cx + Math.cos(a) * 31), 18, Math.round(cz + Math.sin(a) * 31), P.gold(px, 18, pz), MAT_METAL);
   }
 
   // Twin Notched Ironwood Rest Pillars Supporting the Diagonal Brass-Ferruled Bo Staff (`缠布包铜齐眉棍`)
-  for (const [px, topY] of [[cx - 20, 44], [cx + 16, 78]]) {
-    g.box(px - 2, 18, cz - 6, px + 2, topY, cz - 2, P.ironwood);
+  for (const [px, topY] of [[cx - 20, 46], [cx + 16, 94]]) {
+    g.box(px - 2, 18, cz - 6, px + 2, topY, cz - 2, P.ironwood, MAT_TIMBER);
     g.box(px - 4, topY - 3, cz - 6, px + 4, topY + 2, cz - 2, P.bronze, MAT_METAL);
   }
   // Diagonal Bo Staff (`(-36, 28, cz-4)` -> `(+34, 118, cz-4)`) with chased brass end-ferrules & linen grip wraps!
@@ -881,17 +913,21 @@ function buildShrineMonasticMonk(id, ctx) {
     const isFerrule = i <= 8 || i >= 60;
     const isWrap = i >= 24 && i <= 44;
     const paintFn = isFerrule ? P.gold : isWrap ? P.linen : P.pearwood;
-    g.ellipsoid(sx, sy, sz, 2.8, 2.8, 2.8, paintFn, isFerrule ? MAT_METAL : 1);
+    g.ellipsoid(sx, sy, sz, 2.8, 2.8, 2.8, paintFn, isFerrule ? MAT_METAL : isWrap ? MAT_FABRIC : MAT_TIMBER);
   }
 
   // Draped Loop of 16 Cast-Bronze Prayer Beads (`青铜念珠`) hanging over the right staff rest down to lotus base
+  const beadPts = [];
   for (let b = 0; b <= 16; b += 1) {
     const ang = (b / 16) * Math.PI * 2;
     const bx = Math.round(cx + 16 + Math.cos(ang) * 9);
-    const by = Math.round(52 + Math.sin(ang) * 24);
-    const bz = Math.round(cz - 1 + Math.sin(ang * 0.5) * 3);
-    g.ellipsoid(bx, Math.max(19, by), bz, 2.4, 2.4, 2.4, b === 8 ? P.sunGlow : P.bronze, b === 8 ? MAT_GLOW : MAT_METAL);
+    const by = Math.max(19, Math.round(56 + Math.sin(ang) * 24));
+    const bz = Math.round(cz - 2 + Math.sin(ang * 0.5) * 3);
+    beadPts.push([bx, by, bz]);
+    g.ellipsoid(bx, by, bz, 2.4, 2.4, 2.4, b === 8 ? P.sunGlow : P.bronze, b === 8 ? MAT_GLOW : MAT_METAL);
   }
+  strand(g, beadPts, P.bronze, 1.0, MAT_METAL);
+  g.box(cx + 14, 78, cz - 4, cx + 18, 82, cz, P.bronze, MAT_METAL);
 
   // Front-Center Tripod Zen Bronze Incense Burner (`禅香炉`) with Curling Connected Sandalwood Smoke Wisp
   const ix = cx - 2, iz = cz + 11;
@@ -900,7 +936,7 @@ function buildShrineMonasticMonk(id, ctx) {
   }
   lathe(g, ix, iz, [[22, 5], [27, 8.5], [32, 7.5], [35, 5], [39, 2]], P.bronze, MAT_METAL);
   g.ellipsoid(ix, 33, iz, 5, 1.5, 5, P.sunGlow, MAT_GLOW);
-  strand(g, [[ix, 39, iz], [ix - 2, 47, iz + 1], [ix + 2, 56, iz - 1], [ix - 1, 65, iz]], P.linen, 1.1);
+  // Removed baked static incense smoke wisp (dynamic VFX handles smoke); glowing ember remains in censer
 
   pruneToMainComponent(g, cx, 2, cz);
   return finish(id, g, ctx);

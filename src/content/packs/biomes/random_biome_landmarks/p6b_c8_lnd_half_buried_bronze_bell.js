@@ -182,16 +182,16 @@ export function build(id = entryId, ctx = {}) {
       for (let y = 0; y <= baseH; y += 1) {
         const isTop = y === baseH;
         const isMoss = isTop && ((dx * 5 + dz * 9) & 3) === 0;
-        setV(g, CX + dx, y, CZ + dz, isMoss ? pal.mossGreen : (isTop ? pal.earthMid : pal.earthDark), 1);
+        setV(g, CX + dx, y, CZ + dz, isMoss ? pal.mossGreen : (isTop ? pal.earthMid : pal.earthDark), isMoss ? 'foliage' : 'soil');
       }
     }
   }
 
   // Scattered fallen monastery terrace stones around bell perimeter
-  fillBox(g, 14, 2, 54, 28, 10, 68, pal.ruinStone, 1);
-  fillBox(g, 15, 10, 55, 27, 11, 67, pal.ruinLight, 1);
-  fillBox(g, 66, 2, 22, 78, 13, 36, pal.ruinStone, 1);
-  fillBox(g, 67, 13, 23, 77, 14, 35, pal.mossGreen, 1);
+  fillBox(g, 14, 2, 54, 28, 10, 68, pal.ruinStone, 'ashlar');
+  fillBox(g, 15, 10, 55, 27, 11, 67, pal.ruinLight, 'ashlar');
+  fillBox(g, 66, 2, 22, 78, 13, 36, pal.ruinStone, 'ashlar');
+  fillBox(g, 67, 13, 23, 77, 14, 35, pal.mossGreen, 'foliage');
 
   // 2. Massive Tilted Verdigris-Patinated Cast-Bronze Temple Bell
   // Tilted forward-upward around X axis by ~22 deg so rear (-Z) rim sinks into earth mound
@@ -271,13 +271,13 @@ export function build(id = entryId, ctx = {}) {
     }
   }
   // Snapped weathered oak yoke timber & iron strap through crown loops
-  fillBox(g, bCx - 13, topY + 2, topZ - 2, bCx + 11, topY + 7, topZ + 3, pal.yokeOak, 1);
+  fillBox(g, bCx - 13, topY + 2, topZ - 2, bCx + 11, topY + 7, topZ + 3, pal.yokeOak, 'timber');
   fillBox(g, bCx - 6, topY + 1, topZ - 3, bCx - 3, topY + 8, topZ + 4, pal.ironRust, 'metallic_forged');
   fillBox(g, bCx + 3, topY + 1, topZ - 3, bCx + 6, topY + 8, topZ + 4, pal.ironRust, 'metallic_forged');
 
   // 4. Dry Oilcloth-Wrapped Monastery Journal Bundle tucked inside the front underside hollow
-  fillBox(g, CX - 6, 7, CZ + 8, CX + 6, 12, CZ + 18, pal.oilclothTan, 1);
-  fillBox(g, CX - 6, 9, CZ + 12, CX + 6, 10, CZ + 14, pal.yokeOak, 1);
+  fillBox(g, CX - 6, 7, CZ + 8, CX + 6, 12, CZ + 18, pal.oilclothTan, 'fabric');
+  fillBox(g, CX - 6, 9, CZ + 12, CX + 6, 10, CZ + 14, pal.yokeOak, 'timber');
   fillBox(g, CX - 1, 12, CZ + 12, CX + 1, 13, CZ + 14, pal.waxSealGlow, 'emissive_rune');
 
   // Rusted iron clapper tongue resting on dry earth inside bell hollow

@@ -40,25 +40,28 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_ANTLER = 'plaster';
+const MAT_CORD = 'fur';
+const MAT_FEATHER = 'feather';
+const MAT_STEEL = 'forged_metal';
+const MAT_VIOLET_METAL = 'iron';
+const MAT_GLASS = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 19 阶消光乌钢、雪银利刃、暗紫精铁、紫晶鸦眼、白鹿角与暗紫消音皮绳色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 消光乌钢与寒银刃口（metallic_forged）
+  // 消光乌钢与寒银刃口（forged_metal）
   edgeBright: 0xe3eaf7,
   edgeSilver: 0xb8c0d4,
   ravenLight: 0x6e7487,
   ravenMid: 0x3b3e4d,
   ravenDark: 0x252834,
   ravenDeep: 0x161820,
-  // 暗紫镀黑护手钢（metallic_forged）
+  // 暗紫镀黑护手钢（iron）
   violetMetalBright: 0x9c8cad,
   violetMetalMid: 0x736482,
   violetMetalDeep: 0x453b52,
-  // 紫晶鸦眼宝石与符光（translucent_crystal / emissive_rune）
+  // 紫晶鸦眼宝石与符光（glass / emissive_rune）
   amethystDeep: 0x521d80,
   amethystMid: 0x863cc9,
   amethystBright: 0xb86eff,
@@ -73,7 +76,7 @@ const PAL = Object.freeze({
   cordDark: 0x28132e,
 });
 
-function setV(g, x, y, z, color, mat = MAT_SOLID) {
+function setV(g, x, y, z, color, mat = MAT_STEEL) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -155,14 +158,14 @@ function evalCommonHilt(s, w, h, isBreaker) {
       if (Math.abs(s + 31) <= 1.4 && Math.abs(w - wShift) <= 1.2 && Math.abs(h) >= rh - 0.85) {
         return Math.abs(s + 31) <= 0.6 && Math.abs(w - wShift) <= 0.6
           ? [PAL.amethystGlow, MAT_RUNE]
-          : [PAL.amethystMid, MAT_CRYSTAL];
+          : [PAL.amethystMid, MAT_GLASS];
       }
       if (isBreaker && Math.abs(w) >= rw - 0.8 && Math.abs(s + 31) <= 1.5) {
-        return [PAL.antlerMid, MAT_SOLID];
+        return [PAL.antlerMid, MAT_ANTLER];
       }
       return Math.abs(h) > rh * 0.72
-        ? [PAL.violetMetalBright, MAT_FORGED]
-        : [PAL.violetMetalDeep, MAT_FORGED];
+        ? [PAL.violetMetalBright, MAT_VIOLET_METAL]
+        : [PAL.violetMetalDeep, MAT_VIOLET_METAL];
     }
     return null;
   }
@@ -178,20 +181,20 @@ function evalCommonHilt(s, w, h, isBreaker) {
     if (dw * dw + dh * dh <= 1.02) {
       // 两端暗紫精铁收口箍
       if (s <= -25.2 || s >= -11.8) {
-        return [Math.abs(h) > 1.4 ? PAL.violetMetalBright : PAL.violetMetalMid, MAT_FORGED];
+        return [Math.abs(h) > 1.4 ? PAL.violetMetalBright : PAL.violetMetalMid, MAT_VIOLET_METAL];
       }
       // 握柄中段：暗紫皮绳交叉斜缠，露出的菱窗为白鹿角贴片
       const wrap1 = ((Math.round(s * 0.9 + w * 0.9) % 5) + 5) % 5;
       const wrap2 = ((Math.round(s * 0.9 - w * 0.9) % 5) + 5) % 5;
       if (wrap1 === 0 || wrap2 === 0) {
-        return [PAL.cordDark, MAT_SOLID];
+        return [PAL.cordDark, MAT_CORD];
       }
       if (wrap1 === 1 || wrap2 === 1) {
-        return [Math.abs(h) > 1.2 ? PAL.cordLight : PAL.cordMid, MAT_SOLID];
+        return [Math.abs(h) > 1.2 ? PAL.cordLight : PAL.cordMid, MAT_CORD];
       }
       // 露出温润鹿角贴片
-      if (Math.abs(h) > 1.4) return [PAL.antlerBright, MAT_SOLID];
-      return Math.abs(w) > 1.8 ? [PAL.antlerShadow, MAT_SOLID] : [PAL.antlerMid, MAT_SOLID];
+      if (Math.abs(h) > 1.4) return [PAL.antlerBright, MAT_ANTLER];
+      return Math.abs(w) > 1.8 ? [PAL.antlerShadow, MAT_ANTLER] : [PAL.antlerMid, MAT_ANTLER];
     }
     return null;
   }
@@ -214,16 +217,16 @@ function evalCommonHilt(s, w, h, isBreaker) {
           const rGem = Math.hypot(w * 0.9, (s + 6.8) * 1.1);
           if (rGem <= 0.85) return [PAL.amethystGlow, MAT_RUNE];
           if (rGem <= 1.55) return [PAL.amethystBright, MAT_RUNE];
-          if (rGem <= 2.2) return [PAL.amethystMid, MAT_CRYSTAL];
-          return [PAL.amethystDeep, MAT_CRYSTAL];
+          if (rGem <= 2.2) return [PAL.amethystMid, MAT_GLASS];
+          return [PAL.amethystDeep, MAT_GLASS];
         }
         // 鸦羽棱脊细节
         const featherRib = Math.abs((wAbs * 0.7) % 2 - 1) < 0.35;
-        if (wAbs > wingSpan - 1.5) return [PAL.violetMetalBright, MAT_FORGED];
-        if (featherRib && Math.abs(h) >= halfH - 0.8) return [PAL.violetMetalBright, MAT_FORGED];
+        if (wAbs > wingSpan - 1.5) return [PAL.violetMetalBright, MAT_VIOLET_METAL];
+        if (featherRib && Math.abs(h) >= halfH - 0.8) return [PAL.violetMetalBright, MAT_FEATHER];
         return Math.abs(h) > halfH * 0.55
-          ? [PAL.violetMetalMid, MAT_FORGED]
-          : [PAL.violetMetalDeep, MAT_FORGED];
+          ? [PAL.violetMetalMid, MAT_VIOLET_METAL]
+          : [PAL.violetMetalDeep, MAT_VIOLET_METAL];
       }
     }
     return null;
@@ -271,20 +274,20 @@ function evalSlasherDagger(s, w, h) {
 
     // 配色：刃口亮银，刃坡灰银，刃腹消光乌黑，血槽暗紫铁光
     if (edgeFrac < 0.15 || t > 0.93) {
-      return [PAL.edgeBright, MAT_FORGED];
+      return [PAL.edgeBright, MAT_STEEL];
     }
     if (edgeFrac < 0.32) {
-      return [PAL.edgeSilver, MAT_FORGED];
+      return [PAL.edgeSilver, MAT_STEEL];
     }
     if (t > 0.08 && t < 0.72 && edgeFrac > 0.52 && edgeFrac < 0.68 && Math.abs(h) >= 0.85) {
-      return [((Math.round(s) & 3) === 0) ? PAL.violetMetalMid : PAL.ravenDeep, MAT_FORGED];
+      return [((Math.round(s) & 3) === 0) ? PAL.violetMetalMid : PAL.ravenDeep, MAT_VIOLET_METAL];
     }
     if (edgeFrac > 0.84) {
-      return [PAL.ravenLight, MAT_FORGED];
+      return [PAL.ravenLight, MAT_STEEL];
     }
     return (((Math.round(s) >> 2) & 1) === 0)
-      ? [PAL.ravenMid, MAT_FORGED]
-      : [PAL.ravenDark, MAT_FORGED];
+      ? [PAL.ravenMid, MAT_STEEL]
+      : [PAL.ravenDark, MAT_STEEL];
   }
 
   return null;
@@ -329,25 +332,25 @@ function evalSwordbreakerDagger(s, w, h) {
     if (Math.abs(h) > maxH) return null;
 
     if (edgeFrac < 0.16 || t > 0.92) {
-      return [PAL.edgeBright, MAT_FORGED];
+      return [PAL.edgeBright, MAT_STEEL];
     }
     if (edgeFrac < 0.32) {
-      return [PAL.edgeSilver, MAT_FORGED];
+      return [PAL.edgeSilver, MAT_STEEL];
     }
     // 梳齿卡刃尖端高亮暗紫钢
     if (!inNotch && w > halfW - 1.2 && s >= 2 && s <= 31) {
-      return [PAL.violetMetalBright, MAT_FORGED];
+      return [PAL.violetMetalBright, MAT_VIOLET_METAL];
     }
     // 卡槽根部深黑消光钢
     if (inNotch && w > wMaxLocal - 1.0) {
-      return [PAL.ravenDeep, MAT_FORGED];
+      return [PAL.ravenDeep, MAT_STEEL];
     }
     if (Math.abs(w) <= 1.0 && Math.abs(h) >= maxH - 0.65) {
-      return [PAL.ravenLight, MAT_FORGED];
+      return [PAL.ravenLight, MAT_STEEL];
     }
     return (((Math.round(s) >> 2) & 1) === 0)
-      ? [PAL.ravenDark, MAT_FORGED]
-      : [PAL.ravenMid, MAT_FORGED];
+      ? [PAL.ravenDark, MAT_STEEL]
+      : [PAL.ravenMid, MAT_STEEL];
   }
 
   return null;
@@ -357,7 +360,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(80, 20, 48, VS));
+  const g = grid(80, 20, 48, VS);
+  g.materialKeys = [MAT_STEEL];
+  g._matIndexByKey = new Map([[MAT_STEEL, 1]]);
+  _w7CraftPaint(g, 'metal');
   const cx = 39;
   const cz = 24;
 
@@ -415,7 +421,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -50,9 +50,10 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 19 阶花岗岩、锻铁锁链、古铜锚环与紫蓝封印符文晶块色板（全整数 RGB）
@@ -205,7 +206,7 @@ function buildRuneCarvedShaft(g, cx, cz) {
         if (isBronzeBand && isOuter) {
           const isMidBand = y === 32 || y === 50 || y === 68;
           const isVerd = ((x + z) % 7 === 0) && !isMidBand;
-          setV(g, x, y, z, isVerd ? PAL.verdigris : (isMidBand ? PAL.bronzeBright : PAL.bronzeDeep), MAT_FORGED);
+          setV(g, x, y, z, isVerd ? PAL.verdigris : (isMidBand ? PAL.bronzeBright : PAL.bronzeDeep), MAT_BRASS);
         } else if (isBaseCollar || isCapCollar) {
           const col = (y === 14 || y === 78) ? PAL.graniteLight : (isOuter ? PAL.graniteMid : PAL.graniteDark);
           setV(g, x, y, z, col, MAT_SOLID);
@@ -296,7 +297,7 @@ function buildCoiledChains(g, cx, cz) {
           } else {
             col = oy > 0 ? PAL.ironBright : (oy < 0 ? PAL.ironDeep : PAL.ironMid);
           }
-          setV(g, px + ox, cy + oy, pz + oz, col, MAT_FORGED);
+          setV(g, px + ox, cy + oy, pz + oz, col, isBronzeLink ? MAT_BRASS : MAT_FORGED);
         }
       }
     }
@@ -336,9 +337,9 @@ function buildCrownAnchorRingsAndCrystal(g, cx, cz) {
         if (ax > rOct || az > rOct || ax + az > rOct * 1.42) continue;
         const isEdge = ax >= rOct - 1.3 || az >= rOct - 1.3 || ax + az >= rOct * 1.42 - 1.5;
         if (y === 80 || y === 81) {
-          setV(g, x, y, z, isEdge ? PAL.bronzeBright : PAL.bronzeDeep, MAT_FORGED);
+          setV(g, x, y, z, isEdge ? PAL.bronzeBright : PAL.bronzeDeep, MAT_BRASS);
         } else if (y === 84 || y === 85) {
-          setV(g, x, y, z, isEdge ? PAL.bronzeMid : PAL.graniteDeep, isEdge ? MAT_FORGED : MAT_SOLID);
+          setV(g, x, y, z, isEdge ? PAL.bronzeMid : PAL.graniteDeep, isEdge ? MAT_BRASS : MAT_SOLID);
         } else {
           setV(g, x, y, z, isEdge ? PAL.graniteLight : PAL.graniteDark, MAT_SOLID);
         }
@@ -373,7 +374,7 @@ function buildCrownAnchorRingsAndCrystal(g, cx, cz) {
           const vx = rcX + dx * dr - dz * ot;
           const vz = rcZ + dz * dr + dx * ot;
           const col = oy > 1 ? PAL.bronzeBright : (oy < -1 ? PAL.bronzeDeep : PAL.ironMid);
-          setV(g, vx, rcY + oy, vz, col, MAT_FORGED);
+          setV(g, vx, rcY + oy, vz, col, (oy > 1 || oy < -1) ? MAT_BRASS : MAT_FORGED);
         }
       }
     }
@@ -434,6 +435,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(60, 110, 60, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
   const cx = 30;
   const cz = 30;
 

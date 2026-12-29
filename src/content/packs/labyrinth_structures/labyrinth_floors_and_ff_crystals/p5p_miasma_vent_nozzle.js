@@ -50,8 +50,8 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'brass';
 const MAT_CRYSTAL = 'translucent_crystal';
 const MAT_RUNE = 'emissive_rune';
 
@@ -453,6 +453,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(66, 70, 66, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
   const cx = 33;
   const cz = 33;
 

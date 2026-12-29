@@ -156,7 +156,7 @@ function buildParchmentLiner(g, pal) {
       if (Math.hypot(dx / 17.6, dz / 12.8) > 1.0) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      g.set(x, 2, z, ginghamColor(pal, x, 2, z));
+      g.set(x, 2, z, ginghamColor(pal, x, 2, z), 'fabric');
     }
   }
 
@@ -182,7 +182,7 @@ function buildParchmentLiner(g, pal) {
 
         const x = CX + dx;
         const z = CZ + dz;
-        g.set(x, y, z, ginghamColor(pal, x, y, z));
+        g.set(x, y, z, ginghamColor(pal, x, y, z), 'fabric');
       }
     }
   }
@@ -209,7 +209,7 @@ function buildTartarRamekin(g, pal, isLod1) {
       [10, 5.3],
     ],
     pal.ramekinWhite,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Subtle cobalt-navy ceramic glaze accent ring around the ramekin lip at gy = 10
@@ -217,14 +217,14 @@ function buildTartarRamekin(g, pal, isLod1) {
     for (let dx = -6; dx <= 6; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 4.2 && r <= 5.4) {
-        g.set(rx + dx, 10, rz + dz, pal.ramekinTrim(rx + dx, 10, rz + dz), 'glazed_ceramic');
+        g.set(rx + dx, 10, rz + dz, pal.ramekinTrim(rx + dx, 10, rz + dz), 'glaze');
       }
     }
   }
 
   // Creamy glossy tartar-herb dipping sauce filling (gy = 9..11)
-  g.ellipsoid(rx, 9.8, rz, 4.1, 1.15, 4.1, pal.tartarCream, 'glazed_ceramic');
-  g.ellipsoid(rx - 0.4, 10.6, rz - 0.3, 2.3, 0.75, 2.3, pal.tartarHighlight, 'glazed_ceramic');
+  g.ellipsoid(rx, 9.8, rz, 4.1, 1.15, 4.1, pal.tartarCream, 'glaze');
+  g.ellipsoid(rx - 0.4, 10.6, rz - 0.3, 2.3, 0.75, 2.3, pal.tartarHighlight, 'glaze');
 
   // Fine dill, chive & caper herb flecks stirred into the tartar sauce (LOD0 only)
   if (!isLod1) {
@@ -239,7 +239,7 @@ function buildTartarRamekin(g, pal, isLod1) {
     ];
     for (let i = 0; i < flecks.length; i += 1) {
       const [fx, fy, fz] = flecks[i];
-      g.set(fx, fy, fz, i % 2 === 0 ? pal.herbBright(fx, fy, fz) : pal.herbDark(fx, fy, fz));
+      g.set(fx, fy, fz, i % 2 === 0 ? pal.herbBright(fx, fy, fz) : pal.herbDark(fx, fy, fz), 'foliage');
     }
   }
 }
@@ -282,7 +282,7 @@ function stampFriedShrimp(g, pal, cfg, isLod1) {
         ? pal.batterHighlight
         : pal.batterGolden;
 
-    g.ellipsoid(wx, wy, wz, bodyR, bodyR * 0.88, bodyR, colFn);
+    g.ellipsoid(wx, wy, wz, bodyR, bodyR * 0.88, bodyR, colFn, 'plaster');
 
     // Extra crispy panko batter crumbs along upper curve (LOD0 only)
     if (!isLod1 && i > 0 && i < segs && i % 2 === 0) {
@@ -290,7 +290,7 @@ function stampFriedShrimp(g, pal, cfg, isLod1) {
       const crY = Math.round(wy + bodyR * 0.9);
       const crZ = Math.round(wz);
       if (crY < GRID_H - 1) {
-        g.set(crX, crY, crZ, i % 4 === 0 ? pal.batterHighlight(crX, crY, crZ) : pal.batterCrisp(crX, crY, crZ));
+        g.set(crX, crY, crZ, i % 4 === 0 ? pal.batterHighlight(crX, crY, crZ) : pal.batterCrisp(crX, crY, crZ), 'plaster');
       }
     }
 
@@ -311,7 +311,7 @@ function stampFriedShrimp(g, pal, cfg, isLod1) {
   const pz = ux;
 
   // Tail peduncle collar in bright coral-orange
-  g.ellipsoid(lastTail[0] + ux * 0.9, lastTail[1] + uy * 0.9, lastTail[2] + uz * 0.9, 1.05, 0.85, 1.05, pal.tailCoral);
+  g.ellipsoid(lastTail[0] + ux * 0.9, lastTail[1] + uy * 0.9, lastTail[2] + uz * 0.9, 1.05, 0.85, 1.05, pal.tailCoral, 'scale');
 
   // Two splayed coral-red butterfly tail fan blades
   for (const s of [-1, 1]) {
@@ -326,7 +326,8 @@ function stampFriedShrimp(g, pal, cfg, isLod1) {
         [tipX, tipY, tipZ],
       ],
       s > 0 ? pal.tailBright : pal.tailCoral,
-      0.55
+      0.55,
+      'scale'
     );
   }
 }
@@ -337,8 +338,8 @@ function stampFriedShrimp(g, pal, cfg, isLod1) {
  */
 function buildFriedShrimpMound(g, pal, isLod1) {
   // Supportive crispy golden bed under the lower shrimp layer (gy = 3..7)
-  g.ellipsoid(CX - 5, 5.2, CZ, 11.2, 2.5, 9.2, pal.batterToasted);
-  g.ellipsoid(CX - 6, 7.2, CZ - 1, 9.2, 2.2, 7.4, pal.batterGolden);
+  g.ellipsoid(CX - 5, 5.2, CZ, 11.2, 2.5, 9.2, pal.batterToasted, 'plaster');
+  g.ellipsoid(CX - 6, 7.2, CZ - 1, 9.2, 2.2, 7.4, pal.batterGolden, 'plaster');
 
   // 7 distinct jumbo fried shrimp: 4 lower-tier + 3 upper-tier hero shrimp
   const shrimps = [
@@ -366,7 +367,7 @@ function buildFriedShrimpMound(g, pal, isLod1) {
         if (hash2D(x, z, 59) < 0.84) continue;
         for (let y = 16; y >= 6; y -= 1) {
           if (g.isSolid(x, y, z) && !g.isSolid(x, y + 1, z) && y + 1 < GRID_H - 1) {
-            g.set(x, y + 1, z, pal.batterCrisp(x, y + 1, z));
+            g.set(x, y + 1, z, pal.batterCrisp(x, y + 1, z), 'plaster');
             break;
           }
         }
@@ -397,11 +398,11 @@ function buildLemonWedgesAndParsley(g, pal, isLod1) {
 
           const distFromRind = arcR - v;
           if (distFromRind < 0.85) {
-            g.set(wx, wy, wz, pal.lemonRind(wx, wy, wz));
+            g.set(wx, wy, wz, pal.lemonRind(wx, wy, wz), 'foliage');
           } else if (distFromRind < 1.55) {
-            g.set(wx, wy, wz, pal.lemonPith(wx, wy, wz));
+            g.set(wx, wy, wz, pal.lemonPith(wx, wy, wz), 'plaster');
           } else {
-            g.set(wx, wy, wz, pal.lemonPulp(wx, wy, wz), 'glazed_ceramic');
+            g.set(wx, wy, wz, pal.lemonPulp(wx, wy, wz), 'glaze');
           }
         }
       }
@@ -439,13 +440,13 @@ function buildLemonWedgesAndParsley(g, pal, isLod1) {
   ];
 
   for (const sp of sprigs) {
-    strand(g, sp.stem, pal.herbDark, 0);
+    strand(g, sp.stem, pal.herbDark, 0, 'foliage');
     for (const [px, py, pz, pr] of sp.clusters) {
-      g.ellipsoid(px, py, pz, pr, 1.0, pr, pal.herbMid);
-      g.set(px, py + 1, pz, pal.herbBright(px, py + 1, pz));
+      g.ellipsoid(px, py, pz, pr, 1.0, pr, pal.herbMid, 'foliage');
+      g.set(px, py + 1, pz, pal.herbBright(px, py + 1, pz), 'foliage');
       if (!isLod1) {
-        g.set(px + 1, py + 1, pz - 1, pal.herbBright(px + 1, py + 1, pz - 1));
-        g.set(px - 1, py + 1, pz + 1, pal.herbDark(px - 1, py + 1, pz + 1));
+        g.set(px + 1, py + 1, pz - 1, pal.herbBright(px + 1, py + 1, pz - 1), 'foliage');
+        g.set(px - 1, py + 1, pz + 1, pal.herbDark(px - 1, py + 1, pz + 1), 'foliage');
       }
     }
   }
@@ -454,11 +455,13 @@ function buildLemonWedgesAndParsley(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['thatch'];
+  g._matIndexByKey = new Map([['thatch', 1]]);
 
   const pal = {
-    willowMid: paint('timber', 0xb37b3e),
-    willowDark: paint('timber', 0x825122),
-    willowBright: paint('timber', 0xd19d5a),
+    willowMid: paint('thatch', 0xb37b3e),
+    willowDark: paint('thatch', 0x825122),
+    willowBright: paint('thatch', 0xd19d5a),
 
     linenCream: paint('silk', 0xf7efe0),
     linenRed: paint('silk', 0xbd2c26),
@@ -472,13 +475,13 @@ export function build(id = entryId, ctx = {}) {
     batterGolden: paint('plaster', 0xdc8e26),
     batterHighlight: paint('plaster', 0xf2ba49),
     batterToasted: paint('plaster', 0xb36414),
-    batterCrisp: paint('ashlar', 0xc9781c),
+    batterCrisp: paint('plaster', 0xc9781c),
 
-    tailCoral: paint('glaze', 0xe04832),
-    tailBright: paint('glaze', 0xf56d4c),
+    tailCoral: paint('scale', 0xe04832),
+    tailBright: paint('scale', 0xf56d4c),
 
     lemonRind: paint('plaster', 0xf0cc29),
-    lemonPith: paint('silk', 0xf7f2e1),
+    lemonPith: paint('plaster', 0xf7f2e1),
     lemonPulp: paint('glaze', 0xfae678),
 
     herbDark: paint('silk', 0x245e1e),

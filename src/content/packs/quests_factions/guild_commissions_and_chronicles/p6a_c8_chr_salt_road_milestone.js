@@ -73,7 +73,7 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
   const brassBright = paint('metal', 0xd4a846); // semantic: brass
   const ironRing = paint('metal', 0x292f38); // semantic: forged_metal
   const burlapSack = paint('silk', 0xa89268); // semantic: fabric
-  const ropeTie = paint('timber', 0x5c4228); // semantic: timber
+  const ropeTie = paint('silk', 0x5c4228); // semantic: fabric
   const oakMeasure = paint('timber', 0x785536); // semantic: timber
 
   // 1. Grounded cobbled roadside kerb plinth with wind-blown white salt crusts (Y = 0..10)
@@ -83,13 +83,14 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
       if (r <= 1.0) {
         const h = Math.max(1, Math.round((1 - r * r) * 5));
         const col = r > 0.78 ? kerbDark : (dx * dx + dz * dz) % 7 === 0 ? saltRim : graniteMid;
-        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col);
+        const mat = r > 0.78 ? 'stone' : (dx * dx + dz * dz) % 7 === 0 ? 'plaster' : 'ashlar';
+        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col, mat);
       }
     }
   }
   // Dressed square granite milestone plinth (Y = 4..12)
-  g.box(CX - 11, 4, CZ - 10, CX + 11, 10, CZ + 10, kerbDark);
-  g.box(CX - 9, 10, CZ - 8, CX + 9, 12, CZ + 8, graniteLight);
+  g.box(CX - 11, 4, CZ - 10, CX + 11, 10, CZ + 10, kerbDark, 'stone');
+  g.box(CX - 9, 10, CZ - 8, CX + 9, 12, CZ + 8, graniteLight, 'ashlar');
 
   // 2. Classic domed Romanesque carved granite milestone column (Y = 12..60)
   for (let y = 12; y <= 50; y += 1) {
@@ -99,7 +100,7 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
     for (let dz = -rz; dz <= rz; dz += 1) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.08) {
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, y < 18 ? graniteMid : graniteLight);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, y < 18 ? graniteMid : graniteLight, 'ashlar');
         }
       }
     }
@@ -108,7 +109,7 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
   for (let dz = -8; dz <= 8; dz += 1) {
     for (let dx = -9; dx <= 9; dx += 1) {
       if ((dx * dx) / 81 + (dz * dz) / 64 <= 1.05) {
-        g.box(CX + dx, 47, CZ + dz, CX + dx, 49, CZ + dz, kerbDark);
+        g.box(CX + dx, 47, CZ + dz, CX + dx, 49, CZ + dz, kerbDark, 'stone');
       }
     }
   }
@@ -118,7 +119,7 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
     for (let dz = -r; dz <= r; dz += 1) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (Math.hypot(dx, dz) <= r + 0.25) {
-          g.box(CX + dx, 50 + dy, CZ + dz, CX + dx, 50 + dy, CZ + dz, graniteLight);
+          g.box(CX + dx, 50 + dy, CZ + dz, CX + dx, 50 + dy, CZ + dz, graniteLight, 'ashlar');
         }
       }
     }
@@ -149,10 +150,10 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
   g.clearBox(CX - 11, 25, CZ - 1, CX - 10, 28, CZ + 1);
 
   // 5. Crystalline white wind-blown salt drifts encrusted around base plinth (Y = 5..15)
-  g.box(CX - 12, 5, CZ + 4, CX - 5, 13, CZ + 11, saltWhite);
-  g.box(CX - 10, 12, CZ + 6, CX - 7, 15, CZ + 9, saltRim);
-  g.box(CX + 5, 5, CZ - 10, CX + 12, 12, CZ - 4, saltWhite);
-  g.box(CX - 7, 5, CZ - 12, CX + 4, 9, CZ - 8, saltRim);
+  g.box(CX - 12, 5, CZ + 4, CX - 5, 13, CZ + 11, saltWhite, 'plaster');
+  g.box(CX - 10, 12, CZ + 6, CX - 7, 15, CZ + 9, saltRim, 'plaster');
+  g.box(CX + 5, 5, CZ - 10, CX + 12, 12, CZ - 4, saltWhite, 'plaster');
+  g.box(CX - 7, 5, CZ - 12, CX + 4, 9, CZ - 8, saltRim, 'plaster');
 
   // 6. Leaning burlap merchant salt sack & oak salt-measure bucket on right (+X) plinth
   const sx = CX + 14;
@@ -165,14 +166,15 @@ export function buildSaltRoadMilestone(id = entryId, ctx = {}) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.05) {
           const col = y === 17 ? ropeTie : y >= 19 ? saltWhite : burlapSack;
-          g.box(sx + dx, y, sz + dz, sx + dx, y, sz + dz, col);
+          const mat = y === 17 ? 'fabric' : y >= 19 ? 'plaster' : 'fabric';
+          g.box(sx + dx, y, sz + dz, sx + dx, y, sz + dz, col, mat);
         }
       }
     }
   }
   // Small oak salt-measure scoop box resting beside sack (+X, -Z)
-  g.box(CX + 13, 4, CZ - 6, CX + 19, 10, CZ, oakMeasure);
-  g.box(CX + 14, 9, CZ - 5, CX + 18, 11, CZ - 1, saltWhite);
+  g.box(CX + 13, 4, CZ - 6, CX + 19, 10, CZ, oakMeasure, 'timber');
+  g.box(CX + 14, 9, CZ - 5, CX + 18, 11, CZ - 1, saltWhite, 'plaster');
   g.box(CX + 13, 6, CZ - 6, CX + 19, 6, CZ, ironRing, 'forged_metal');
 
   ctx.inspectGrid?.(g, 'root');

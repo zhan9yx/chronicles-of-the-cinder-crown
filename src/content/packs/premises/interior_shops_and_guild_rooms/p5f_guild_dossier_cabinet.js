@@ -216,11 +216,8 @@ function evalPaint(surface, baseHex, x, y, z) {
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || surface;
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function clearBox(g, x0, y0, z0, x1, y1, z1) {
@@ -274,7 +271,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -298,40 +295,40 @@ function buildWritingFlapGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Solid beveled walnut slab (y = 0..2)
-    fillBox(pg, 0, 0, 0, pw - 1, 2, pd - 1, 'timber', PALETTE.walnutMid);
+    fillBox(pg, 0, 0, 0, pw - 1, 2, pd - 1, 'timber', PALETTE.walnutMid, 'timber');
     // Darker underside & front edge bevel
-    fillBox(pg, 0, 0, 0, pw - 1, 0, pd - 1, 'timber', PALETTE.walnutDark);
-    fillBox(pg, 0, 1, pd - 2, pw - 1, 2, pd - 1, 'timber', PALETTE.walnutWarm);
+    fillBox(pg, 0, 0, 0, pw - 1, 0, pd - 1, 'timber', PALETTE.walnutDark, 'timber');
+    fillBox(pg, 0, 1, pd - 2, pw - 1, 2, pd - 1, 'timber', PALETTE.walnutWarm, 'endgrain');
 
     // Raised walnut perimeter mitered frame on top (y = 3)
-    fillBox(pg, 0, 3, 0, pw - 1, 3, 1, 'timber', PALETTE.walnutWarm);
-    fillBox(pg, 0, 3, pd - 2, pw - 1, 3, pd - 1, 'timber', PALETTE.walnutWarm);
-    fillBox(pg, 0, 3, 0, 2, 3, pd - 1, 'timber', PALETTE.walnutWarm);
-    fillBox(pg, pw - 3, 3, 0, pw - 1, 3, pd - 1, 'timber', PALETTE.walnutWarm);
+    fillBox(pg, 0, 3, 0, pw - 1, 3, 1, 'timber', PALETTE.walnutWarm, 'timber');
+    fillBox(pg, 0, 3, pd - 2, pw - 1, 3, pd - 1, 'timber', PALETTE.walnutWarm, 'timber');
+    fillBox(pg, 0, 3, 0, 2, 3, pd - 1, 'timber', PALETTE.walnutWarm, 'timber');
+    fillBox(pg, pw - 3, 3, 0, pw - 1, 3, pd - 1, 'timber', PALETTE.walnutWarm, 'timber');
 
     // Inlaid emerald writing baize leather blotter (y = 3, x = 4..51, z = 3..12)
-    fillBox(pg, 4, 3, 3, pw - 5, 3, pd - 4, 'silk', PALETTE.baizeEmerald);
+    fillBox(pg, 4, 3, 3, pw - 5, 3, pd - 4, 'silk', PALETTE.baizeEmerald, 'fabric');
     // Subtle lighter emerald inner border & gold tooled corner dots
-    fillBox(pg, 5, 3, 4, pw - 6, 3, 4, 'silk', PALETTE.baizeLight);
-    fillBox(pg, 5, 3, pd - 5, pw - 6, 3, pd - 5, 'silk', PALETTE.baizeLight);
-    setCell(pg, 4, 3, 3, 'metal', PALETTE.brassGold);
-    setCell(pg, pw - 5, 3, 3, 'metal', PALETTE.brassGold);
-    setCell(pg, 4, 3, pd - 4, 'metal', PALETTE.brassGold);
-    setCell(pg, pw - 5, 3, pd - 4, 'metal', PALETTE.brassGold);
+    fillBox(pg, 5, 3, 4, pw - 6, 3, 4, 'silk', PALETTE.baizeLight, 'fabric');
+    fillBox(pg, 5, 3, pd - 5, pw - 6, 3, pd - 5, 'silk', PALETTE.baizeLight, 'fabric');
+    setCell(pg, 4, 3, 3, 'metal', PALETTE.brassGold, 'brass');
+    setCell(pg, pw - 5, 3, 3, 'metal', PALETTE.brassGold, 'brass');
+    setCell(pg, 4, 3, pd - 4, 'metal', PALETTE.brassGold, 'brass');
+    setCell(pg, pw - 5, 3, pd - 4, 'metal', PALETTE.brassGold, 'brass');
 
     // Twin heavy brass strap hinges along rear edge (z = 0..2)
-    fillBox(pg, 7, 1, 0, 12, 3, 2, 'metal', PALETTE.brassMid);
-    fillBox(pg, 8, 3, 0, 11, 3, 1, 'metal', PALETTE.brassGold);
-    fillBox(pg, pw - 13, 1, 0, pw - 8, 3, 2, 'metal', PALETTE.brassMid);
-    fillBox(pg, pw - 12, 3, 0, pw - 9, 3, 1, 'metal', PALETTE.brassGold);
+    fillBox(pg, 7, 1, 0, 12, 3, 2, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, 8, 3, 0, 11, 3, 1, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(pg, pw - 13, 1, 0, pw - 8, 3, 2, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, pw - 12, 3, 0, pw - 9, 3, 1, 'metal', PALETTE.brassGold, 'brass');
 
     // Front brass latch plate & tiny center pull lip
-    fillBox(pg, 24, 1, pd - 1, 31, 2, pd - 1, 'metal', PALETTE.brassGold);
-    fillBox(pg, 26, 0, pd - 2, 29, 0, pd - 1, 'metal', PALETTE.brassDark);
+    fillBox(pg, 24, 1, pd - 1, 31, 2, pd - 1, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(pg, 26, 0, pd - 2, 29, 0, pd - 1, 'metal', PALETTE.brassDark, 'brass');
 
     // Brass corner protectors on front corners
-    fillBox(pg, 0, 1, pd - 3, 2, 3, pd - 1, 'metal', PALETTE.brassMid);
-    fillBox(pg, pw - 3, 1, pd - 3, pw - 1, 3, pd - 1, 'metal', PALETTE.brassMid);
+    fillBox(pg, 0, 1, pd - 3, 2, 3, pd - 1, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, pw - 3, 1, pd - 3, pw - 1, 3, pd - 1, 'metal', PALETTE.brassMid, 'brass');
 
     return pg;
 }
@@ -420,7 +417,7 @@ function sculptDrawerFront(g, x0, y0, x1, y1, zFront, toneHex) {
     // Brass index nameplate frame on upper half of drawer
     const tagY = Math.min(y1 - 1, my + 2);
     fillBox(g, mx - 3, tagY - 1, zFront, mx + 3, tagY + 1, zFront + 1, 'metal', PALETTE.brassMid);
-    fillBox(g, mx - 2, tagY, zFront + 1, mx + 2, tagY, zFront + 1, 'plaster', PALETTE.vellumIvory);
+    fillBox(g, mx - 2, tagY, zFront + 1, mx + 2, tagY, zFront + 1, 'plaster', PALETTE.vellumIvory, 'fabric');
 
     // Brass pull ring / handle on lower half of drawer
     const pullY = Math.max(y0 + 1, my - 2);
@@ -432,14 +429,14 @@ function sculptDrawerFront(g, x0, y0, x1, y1, zFront, toneHex) {
 
 function sculptRolledScrollZ(g, cx, cy, z0, z1, parchmentHex, hasRibbon = true) {
     // 3x3 rounded parchment scroll running along Z axis
-    fillBox(g, cx - 1, cy - 1, z0, cx + 1, cy + 1, z1, 'plaster', parchmentHex);
+    fillBox(g, cx - 1, cy - 1, z0, cx + 1, cy + 1, z1, 'plaster', parchmentHex, 'fabric');
     // Dark hollow scroll core at front tip
     setCell(g, cx, cy, z1, 'timber', PALETTE.walnutDeep);
     // Crimson silk tie ribbon + bright red wax seal
     if (hasRibbon) {
         const mz = Math.floor((z0 + z1) * 0.5) + 1;
         fillBox(g, cx - 1, cy - 1, mz, cx + 1, cy + 1, mz + 1, 'silk', PALETTE.crimsonRibbon);
-        setCell(g, cx, cy + 1, mz + 1, 'plaster', PALETTE.waxSealRed);
+        setCell(g, cx, cy + 1, mz + 1, 'plaster', PALETTE.waxSealRed, 'glaze');
     }
 }
 
@@ -542,15 +539,15 @@ function buildBaseGrid() {
     // Pulled-out walnut drawer front face at z = 40..41 (with brass nameplate & ring pull)
     sculptDrawerFront(g, 35, 33, 52, 42, 40, PALETTE.walnutWarm);
     // Stacked crimson-ribbon & red-wax-sealed parchment dossier scrolls nestled inside open drawer!
-    fillBox(g, 37, 35, 28, 50, 36, 39, 'plaster', PALETTE.parchmentAged);
+    fillBox(g, 37, 35, 28, 50, 36, 39, 'plaster', PALETTE.parchmentAged, 'fabric');
     sculptRolledScrollZ(g, 39, 38, 27, 39, PALETTE.parchmentCream, true);
     sculptRolledScrollZ(g, 43, 38, 26, 39, PALETTE.vellumIvory, true);
     sculptRolledScrollZ(g, 47, 38, 28, 39, PALETTE.parchmentAged, true);
     // Top angled dossier scroll resting across the others with prominent red wax seal
     sculptRolledScrollZ(g, 41, 41, 29, 39, PALETTE.parchmentCream, true);
     sculptRolledScrollZ(g, 46, 41, 30, 38, PALETTE.vellumIvory, true);
-    setCell(g, 41, 42, 35, 'plaster', PALETTE.waxSealRed);
-    setCell(g, 42, 42, 35, 'plaster', PALETTE.waxSealRed);
+    setCell(g, 41, 42, 35, 'plaster', PALETTE.waxSealRed, 'glaze');
+    setCell(g, 42, 42, 35, 'plaster', PALETTE.waxSealRed, 'glaze');
 
     // -------------------------------------------------------------------------
     // 4. MID WAIST LEDGE & HINGE RAIL FOR WRITING DESK FLAP (y = 44..47)
@@ -595,20 +592,20 @@ function buildBaseGrid() {
     fillBox(g, 39, 68, 33, 48, 69, CAB_F, 'timber', PALETTE.walnutWarm);
     // Standing open guild charter ledger on small walnut easel (x = 39..48, y = 49..64, z = 14..20)
     fillBox(g, 40, 49, 15, 47, 51, 20, 'timber', PALETTE.walnutDark);
-    fillBox(g, 39, 51, 14, 48, 64, 17, 'plaster', PALETTE.vellumIvory);
+    fillBox(g, 39, 51, 14, 48, 64, 17, 'plaster', PALETTE.vellumIvory, 'fabric');
     fillBox(g, 38, 51, 13, 49, 64, 14, 'silk', PALETTE.leatherBurgundy);
     // Gold calligraphy lines & red guild wax seal on charter page
     fillBox(g, 41, 61, 17, 46, 61, 17, 'metal', PALETTE.brassGold);
     fillBox(g, 41, 58, 17, 46, 58, 17, 'timber', PALETTE.walnutDark);
     fillBox(g, 41, 55, 17, 45, 55, 17, 'timber', PALETTE.walnutDark);
-    fillBox(g, 45, 52, 17, 47, 54, 18, 'plaster', PALETTE.waxSealRed);
+    fillBox(g, 45, 52, 17, 47, 54, 18, 'plaster', PALETTE.waxSealRed, 'glaze');
     // Brass inkwell + white feather quill + wax seal stamp resting in front of niche
     fillBox(g, 36, 49, 25, 39, 52, 28, 'metal', PALETTE.brassGold);
     fillBox(g, 37, 53, 26, 38, 54, 27, 'metal', PALETTE.ironBlack);
     // Angled quill feather rising from inkwell
     for (let q = 0; q < 7; q++) {
-        setCell(g, 37 + Math.floor(q / 2), 54 + q, 26, 'plaster', PALETTE.vellumIvory);
-        if (q >= 3) setCell(g, 38 + Math.floor(q / 2), 54 + q, 26, 'plaster', PALETTE.parchmentCream);
+        setCell(g, 37 + Math.floor(q / 2), 54 + q, 26, 'plaster', PALETTE.vellumIvory, 'feather');
+        if (q >= 3) setCell(g, 38 + Math.floor(q / 2), 54 + q, 26, 'plaster', PALETTE.parchmentCream, 'feather');
     }
     // Brass wax seal stamper on right of center niche
     fillCylinderY(g, 49.5, 49, 50, 26.5, 1.5, 'metal', PALETTE.brassMid);
@@ -647,7 +644,7 @@ function buildBaseGrid() {
     // Horizontal stacked ledgers on right end of upper shelf
     fillBox(g, 68, 60, 18, 73, 62, 32, 'silk', PALETTE.leatherForest);
     fillBox(g, 68, 63, 19, 73, 65, 31, 'silk', PALETTE.leatherBurgundy);
-    fillBox(g, 69, 61, 32, 72, 61, 32, 'plaster', PALETTE.parchmentCream);
+    fillBox(g, 69, 61, 32, 72, 61, 32, 'plaster', PALETTE.parchmentCream, 'fabric');
 
     // -------------------------------------------------------------------------
     // 6. UPPER SECTION: 4x2 NARROW BRASS-TAG INDEX DRAWERS (y = 70..96)
@@ -682,8 +679,8 @@ function buildBaseGrid() {
     fillBox(g, ENV_X0, 0, 15, CAB_L - 1, 28, 24, 'timber', PALETTE.walnutDark);
     fillBox(g, ENV_X0, 3, 15, CAB_L - 1, 4, 24, 'metal', PALETTE.brassMid);
     fillBox(g, ENV_X0, 24, 15, CAB_L - 1, 25, 24, 'metal', PALETTE.brassMid);
-    fillBox(g, ENV_X0 + 1, 29, 16, CAB_L - 2, 37, 19, 'plaster', PALETTE.parchmentCream);
-    fillBox(g, ENV_X0 + 1, 29, 20, CAB_L - 2, 35, 23, 'plaster', PALETTE.parchmentAged);
+    fillBox(g, ENV_X0 + 1, 29, 16, CAB_L - 2, 37, 19, 'plaster', PALETTE.parchmentCream, 'fabric');
+    fillBox(g, ENV_X0 + 1, 29, 20, CAB_L - 2, 35, 23, 'plaster', PALETTE.parchmentAged, 'fabric');
     setCell(g, ENV_X0 + 1, 33, 17, 'silk', PALETTE.crimsonRibbon);
 
     // Right flank: brass key-board bracket with hanging archive keys + brass bell (x = 78..81, y = 44..66, z = 16..26)
@@ -735,7 +732,7 @@ function buildBaseGrid() {
     fillBox(g, 14, 102, 17, 28, 105, 30, 'silk', PALETTE.leatherNavy);
     fillBox(g, 15, 103, 30, 27, 104, 30, 'metal', PALETTE.brassGold);
     fillBox(g, 15, 106, 18, 27, 109, 29, 'silk', PALETTE.leatherBurgundy);
-    fillBox(g, 16, 107, 29, 26, 108, 29, 'plaster', PALETTE.parchmentCream);
+    fillBox(g, 16, 107, 29, 26, 108, 29, 'plaster', PALETTE.parchmentCream, 'fabric');
     sculptRolledScrollZ(g, 21, 111, 18, 30, PALETTE.vellumIvory, true);
 
     // 8c. RIGHT CROWN EMERALD-GLASS-SHADE BRASS STUDY LAMP (x = 57..70, y = 102..120, z = 18..31, 360° GLOW!)
@@ -746,7 +743,7 @@ function buildBaseGrid() {
     fillBox(g, 63, 106, 24, 64, 108, 25, 'metal', PALETTE.brassMid);
 
     // 4x4x4 solid emissive_glow warm amber study bulb core (x = 62..65, y = 109..112, z = 23..26)
-    fillEmissiveBox(g, 62, 109, 23, 65, 112, 26, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 62, 109, 23, 65, 112, 26, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
 
     // Four slender brass corner lamp ribs framing the glowing core (open on all 4 faces!)
     for (const [rx, rz] of [[61, 22], [66, 22], [61, 27], [66, 27]]) {

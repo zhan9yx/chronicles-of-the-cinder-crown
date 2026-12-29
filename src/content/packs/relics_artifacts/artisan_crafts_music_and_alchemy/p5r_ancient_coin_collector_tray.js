@@ -4,12 +4,12 @@
  *
  * Pure hard-surface micro-voxel artisan curio (VS = 0.005m, groundOffsetY === 0):
  * - Beveled carved walnut wood collector tray with recessed interior well (g.clear()), chased
- *   forged-brass corner guards and side bail handles (metallic_forged), firmly grounded at y = 0.
+ *   forged-brass corner guards and side bail handles (forged_metal), firmly grounded at y = 0.
  * - Deep crimson-burgundy velvet-shaded 3x3 divided interior bays with circular recessed coin
  *   wells (g.clear()) displaying 9 distinct forged-metal ancient coins (square-hole bronze cash
  *   coins carved via g.clear(), sunburst imperial gold sovereigns, octagonal & heraldic silver
  *   shield coins, and patinated copper drachms).
- * - Turned walnut-and-brass magnifying glass with convex crystal lens (translucent_crystal)
+ * - Turned walnut-and-brass magnifying glass with convex crystal lens (glass)
  *   resting obliquely against the front-right rim of the tray down to y = 0.
  */
 
@@ -70,9 +70,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_METAL = 'brass';
+const MAT_CRYSTAL = 'glass';
 
 // 23-shade carved walnut, deep crimson velvet, chased brass, imperial gold, hammered silver, bronze & lens crystal
 const PAL = Object.freeze({
@@ -89,27 +89,27 @@ const PAL = Object.freeze({
   velvetMid: 0x7a1a2e,
   velvetBright: 0x9e263f,
 
-  // Forged brass corner protectors, bail handles & magnifier bezel (metallic_forged)
+  // Forged brass corner protectors, bail handles & magnifier bezel (forged_metal)
   brassDark: 0x73521d,
   brassMid: 0xb0802e,
   brassBright: 0xe3b44d,
 
-  // Imperial sunburst gold coins (metallic_forged)
+  // Imperial sunburst gold coins (forged_metal)
   goldDeep: 0x9e7114,
   goldMid: 0xdca524,
   goldBright: 0xffe066,
 
-  // Hammered heraldic silver shield coins (metallic_forged)
+  // Hammered heraldic silver shield coins (forged_metal)
   silverDark: 0x687280,
   silverMid: 0xa6b2c2,
   silverBright: 0xe2eaf2,
 
-  // Ancient bronze & patinated copper cash coins (metallic_forged)
+  // Ancient bronze & patinated copper cash coins (forged_metal)
   copperDeep: 0x5e341c,
   copperMid: 0x9c5730,
   verdigris: 0x3e7a6b,
 
-  // Convex magnifying crystal lens (translucent_crystal)
+  // Convex magnifying crystal lens (glass)
   lensCool: 0xa8dff5,
   lensHighlight: 0xdff5ff,
 });
@@ -216,9 +216,9 @@ export function build(idOrCtx = {}, maybeCtx) {
       const rx = Math.abs(x - (inX0 + inX1) * 0.5) / ((inX1 - inX0) * 0.5);
       const rz = Math.abs(z - (inZ0 + inZ1) * 0.5) / ((inZ1 - inZ0) * 0.5);
       const radial = Math.max(rx, rz);
-      put(x, 4, z, PAL.velvetDeep, MAT_SOLID);
-      put(x, 5, z, velvetShade(x, 5, z, radial), MAT_SOLID);
-      put(x, 6, z, velvetShade(x, 6, z, radial * 0.9), MAT_SOLID);
+      put(x, 4, z, PAL.velvetDeep, 'fabric');
+      put(x, 5, z, velvetShade(x, 5, z, radial), 'fabric');
+      put(x, 6, z, velvetShade(x, 6, z, radial * 0.9), 'fabric');
     }
   }
 
@@ -249,7 +249,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // Four L-shaped chased forged-brass corner protectors wrapping tray corners (metallic_forged)
+  // Four L-shaped chased forged-brass corner protectors wrapping tray corners (forged_metal)
   const corners = [
     [x0, z0, 1, 1],
     [x1, z0, -1, 1],
@@ -509,13 +509,13 @@ export function build(idOrCtx = {}, maybeCtx) {
       const pz = lensCenter[2] + u1z * a + u2z * b;
 
       if (dist >= lensR) {
-        // Thick chased brass magnifying bezel ring (metallic_forged)
+        // Thick chased brass magnifying bezel ring (forged_metal)
         for (let k = -1; k <= 1; k += 1) {
           const col = k === 1 ? PAL.brassBright : (k === -1 ? PAL.brassDark : PAL.brassMid);
           put(px + nx * k, py + ny * k, pz + nz * k, col, MAT_METAL);
         }
       } else {
-        // Convex translucent crystal magnifying lens (translucent_crystal)
+        // Convex translucent crystal magnifying lens (glass)
         const dome = dist < lensR * 0.55 ? 0.5 : 0;
         const isGlint = (a + b) > 4.5 && dist < lensR * 0.72;
         const col = isGlint ? PAL.lensHighlight : PAL.lensCool;
@@ -553,7 +553,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

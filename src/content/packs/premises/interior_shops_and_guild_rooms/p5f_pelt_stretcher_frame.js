@@ -209,11 +209,8 @@ function evalPaint(surface, baseHex, x, y, z) {
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || surface;
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -251,7 +248,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -268,7 +265,7 @@ function drawCordLine(g, x0, y0, x1, y1, z) {
         const t = i / steps;
         const x = Math.round(x0 + (x1 - x0) * t);
         const y = Math.round(y0 + (y1 - y0) * t);
-        setCell(g, x, y, z, 'timber', PALETTE.cordTan);
+        setCell(g, x, y, z, 'thatch', PALETTE.cordTan, 'fabric');
     }
 }
 
@@ -479,14 +476,14 @@ function buildBaseGrid() {
     for (let row = 0; row < 2; row++) {
         const ry = 7 + row * 5;
         fillBox(g, 30, ry, 20, 44, ry + 3, 36, 'fur', row === 0 ? PALETTE.rolledBear : PALETTE.wolfSilver);
-        fillBox(g, 36, ry, 20, 38, ry + 4, 36, 'timber', PALETTE.cordTan);
+        fillBox(g, 36, ry, 20, 38, ry + 4, 36, 'timber', PALETTE.cordTan, 'fabric');
     }
     // Right cubby: rolled russet fox & dark mink pelt bundles (x = 56..82)
     for (let row = 0; row < 2; row++) {
         const ry = 7 + row * 5;
         fillBox(g, 56, ry, 20, 82, ry + 3, 36, 'fur', row === 0 ? PALETTE.rolledMink : PALETTE.foxFlame);
-        fillBox(g, 63, ry, 20, 65, ry + 4, 36, 'timber', PALETTE.cordTan);
-        fillBox(g, 74, ry, 20, 76, ry + 4, 36, 'timber', PALETTE.cordTan);
+        fillBox(g, 63, ry, 20, 65, ry + 4, 36, 'timber', PALETTE.cordTan, 'fabric');
+        fillBox(g, 74, ry, 20, 76, ry + 4, 36, 'timber', PALETTE.cordTan, 'fabric');
     }
 
     // Thick Dark-Oak Merchandising Countertop Deck (X = 7..92, Z = 10..45, Y = 21..24, hitting ENV_Z1 = 45!)
@@ -509,9 +506,9 @@ function buildBaseGrid() {
     }
     // 3. Rolled display pelts on right counter deck (x = 58..85, z = 31..42)
     fillBox(g, 58, 25, 32, 74, 28, 40, 'fur', PALETTE.wolfSilver);
-    fillBox(g, 65, 25, 32, 67, 29, 40, 'timber', PALETTE.cordTan);
+    fillBox(g, 65, 25, 32, 67, 29, 40, 'timber', PALETTE.cordTan, 'fabric');
     fillBox(g, 76, 25, 32, 86, 28, 41, 'fur', PALETTE.foxGold);
-    fillBox(g, 80, 25, 32, 82, 29, 41, 'timber', PALETTE.cordTan);
+    fillBox(g, 80, 25, 32, 82, 29, 41, 'timber', PALETTE.cordTan, 'fabric');
 
     // -------------------------------------------------------------------------
     // 2. TWIN STEPPED DARK-OAK PELT STRETCHER FRAMES (LEFT WOLF + RIGHT FOX)
@@ -588,7 +585,7 @@ function buildBaseGrid() {
     fillBox(g, ENV_X0 + 1, 96, FZ, 9, 98, FZ + 1, 'metal', PALETTE.ironBlack);
     fillBox(g, ENV_X0 + 2, 94, FZ, ENV_X0 + 2, 96, FZ + 1, 'metal', PALETTE.brassDark);
     fillBox(g, ENV_X0, 93, FZ - 2, ENV_X0 + 4, 94, FZ + 2, 'metal', PALETTE.ironBlack);
-    fillEmissiveBox(g, ENV_X0 + 1, 89, FZ - 1, ENV_X0 + 3, 92, FZ + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, ENV_X0 + 1, 89, FZ - 1, ENV_X0 + 3, 92, FZ + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     for (const [bx, bz] of [[ENV_X0, FZ - 2], [ENV_X0 + 4, FZ - 2], [ENV_X0, FZ + 2], [ENV_X0 + 4, FZ + 2]]) {
         fillBox(g, bx, 88, bz, bx, 93, bz, 'metal', PALETTE.ironBlack);
     }
@@ -598,7 +595,7 @@ function buildBaseGrid() {
     fillBox(g, 89, 88, FZ, ENV_X1 - 1, 90, FZ + 1, 'metal', PALETTE.ironBlack);
     fillBox(g, ENV_X1 - 2, 86, FZ, ENV_X1 - 2, 88, FZ + 1, 'metal', PALETTE.brassDark);
     fillBox(g, ENV_X1 - 4, 85, FZ - 2, ENV_X1, 86, FZ + 2, 'metal', PALETTE.ironBlack);
-    fillEmissiveBox(g, ENV_X1 - 3, 81, FZ - 1, ENV_X1 - 1, 84, FZ + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, ENV_X1 - 3, 81, FZ - 1, ENV_X1 - 1, 84, FZ + 1, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     for (const [bx, bz] of [[ENV_X1 - 4, FZ - 2], [ENV_X1, FZ - 2], [ENV_X1 - 4, FZ + 2], [ENV_X1, FZ + 2]]) {
         fillBox(g, bx, 80, bz, bx, 85, bz, 'metal', PALETTE.ironBlack);
     }

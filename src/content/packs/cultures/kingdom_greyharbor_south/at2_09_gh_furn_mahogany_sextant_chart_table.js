@@ -261,7 +261,7 @@ function buildChartTableVoxels(g, P) {
   // 1. Four stout turned deep-mahogany legs flush on Y = 0 with brass floor ferrules
   for (const lx of [12, 115]) {
     for (const lz of [12, 71]) {
-      g.box(lx - 3, 0, lz - 3, lx + 3, 49, lz + 3, P.mahoganyDeep);
+      g.box(lx - 3, 0, lz - 3, lx + 3, 49, lz + 3, P.mahoganyDeep, 'timber');
       // Gilded brass floor shoe ferrule (y = 0..5)
       g.box(lx - 3, 0, lz - 3, lx + 3, 4, lz + 3, P.bronzeAged, MAT_METAL);
       g.box(lx - 3, 5, lz - 3, lx + 3, 5, lz + 3, P.brassBright, MAT_METAL);
@@ -269,20 +269,20 @@ function buildChartTableVoxels(g, P) {
       g.box(lx - 4, 22, lz - 4, lx + 4, 23, lz + 4, P.brassBright, MAT_METAL);
     }
     // Front-to-back lower stretcher beams
-    g.box(lx - 2, 10, 15, lx + 2, 13, 68, P.mahoganyMain);
+    g.box(lx - 2, 10, 15, lx + 2, 13, 68, P.mahoganyMain, 'timber');
   }
   // Long front & rear lower stretchers + bare slatted lower chart-case shelf (y = 11..13)
-  g.box(15, 10, 11, 112, 13, 14, P.mahoganyMain);
-  g.box(15, 10, 69, 112, 13, 72, P.mahoganyMain);
+  g.box(15, 10, 11, 112, 13, 14, P.mahoganyMain, 'timber');
+  g.box(15, 10, 69, 112, 13, 72, P.mahoganyMain, 'timber');
   for (let sx = 18; sx <= 108; sx += 6) {
-    g.box(sx, 12, 15, sx + 3, 13, 68, P.mahoganyWarm);
+    g.box(sx, 12, 15, sx + 3, 13, 68, P.mahoganyWarm, 'timber');
   }
 
   // 2. Under-table flat sea-chart drawer cabinet & right-side empty chart-roll cubby (y = 26..49)
   // Left & rear solid cabinet carcass
-  g.box(13, 26, 12, 97, 49, 71, P.mahoganyDeep);
-  g.box(12, 29, 16, 13, 46, 67, P.mahoganyMain);
-  g.box(17, 29, 11, 110, 46, 12, P.mahoganyMain);
+  g.box(13, 26, 12, 97, 49, 71, P.mahoganyDeep, 'timber');
+  g.box(12, 29, 16, 13, 46, 67, P.mahoganyMain, 'timber');
+  g.box(17, 29, 11, 110, 46, 12, P.mahoganyMain, 'timber');
 
   // Three wide flat sea-chart map drawers on front (+Z, x = 17..94, y = 28..47)
   for (const [dy0, dy1] of [
@@ -290,32 +290,32 @@ function buildChartTableVoxels(g, P) {
     [35, 40],
     [42, 47],
   ]) {
-    g.box(17, dy0, 71, 94, dy1, 72, P.mahoganyMain);
-    g.box(19, dy0 + 1, 72, 92, dy1 - 1, 72, P.mahoganyWarm);
+    g.box(17, dy0, 71, 94, dy1, 72, P.mahoganyMain, 'timber');
+    g.box(19, dy0 + 1, 72, 92, dy1 - 1, 72, P.mahoganyWarm, 'timber');
     // Twin flush maritime brass campaign pulls & center index-label frame
     for (const px of [31, 80]) {
       g.box(px - 4, dy0 + 2, 72, px + 4, dy0 + 3, 73, P.brassBright, MAT_METAL);
       g.box(px - 2, dy0 + 2, 73, px + 2, dy0 + 2, 73, P.ironDark, MAT_METAL);
     }
     g.box(52, dy0 + 1, 72, 59, dy1 - 1, 73, P.brassBright, MAT_METAL);
-    g.box(53, dy0 + 2, 73, 58, dy0 + 3, 73, P.ivoryDial);
+    g.box(53, dy0 + 2, 73, 58, dy0 + 3, 73, P.ivoryDial, 'fabric');
   }
 
   // Right-side empty 2x2 cylindrical sea-chart roll cubby rack (x = 98..114, y = 26..49, z = 13..71)
-  g.box(98, 26, 13, 114, 28, 71, P.mahoganyDeep);
-  g.box(98, 47, 13, 114, 49, 71, P.mahoganyDeep);
-  g.box(113, 26, 13, 115, 49, 71, P.mahoganyDeep);
-  g.box(98, 26, 12, 114, 49, 14, P.mahoganyDeep);
+  g.box(98, 26, 13, 114, 28, 71, P.mahoganyDeep, 'timber');
+  g.box(98, 47, 13, 114, 49, 71, P.mahoganyDeep, 'timber');
+  g.box(113, 26, 13, 115, 49, 71, P.mahoganyDeep, 'timber');
+  g.box(98, 26, 12, 114, 49, 14, P.mahoganyDeep, 'timber');
   // Internal cross-dividers forming 4 deep hollow empty chart-roll pigeonholes (ZERO baked scrolls!)
-  g.box(105, 28, 14, 106, 47, 71, P.mahoganyMain);
-  g.box(98, 37, 14, 113, 38, 71, P.mahoganyMain);
+  g.box(105, 28, 14, 106, 47, 71, P.mahoganyMain, 'timber');
+  g.box(98, 37, 14, 113, 38, 71, P.mahoganyMain, 'timber');
   // Brass cubby rim trim
   g.box(98, 26, 71, 115, 27, 71, P.brassBright, MAT_METAL);
   g.box(98, 48, 71, 115, 49, 71, P.brassBright, MAT_METAL);
 
   // 3. Wide deep-mahogany tabletop (y = 50..54 -> surfaceTopY = 0.864m, x = 8..119, z = 8..75)
-  g.box(8, 50, 8, 119, 53, 75, P.mahoganyDeep);
-  g.box(10, 53, 10, 117, 54, 73, P.mahoganyMain);
+  g.box(8, 50, 8, 119, 53, 75, P.mahoganyDeep, 'timber');
+  g.box(10, 53, 10, 117, 54, 73, P.mahoganyMain, 'timber');
   // Heavy gilded brass corner protector L-plates at all 4 tabletop corners
   for (const [cx0, cx1] of [
     [8, 14],
@@ -338,7 +338,7 @@ function buildChartTableVoxels(g, P) {
       if (dist <= 12.2 && dist >= 10.8) {
         g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.brassBright, MAT_METAL);
       } else if (dist < 10.8 && dist >= 9.0) {
-        g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.ivoryDial);
+        g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.ivoryDial, 'glaze');
       } else if (dist < 9.0) {
         // 8-point cardinal & ordinal compass rose inlaid star
         const onCardinal = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
@@ -346,7 +346,7 @@ function buildChartTableVoxels(g, P) {
         if (onCardinal || onDiag) {
           g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.brassBright, MAT_METAL);
         } else {
-          g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.mahoganyDeep);
+          g.box(rcx + dx, 54, rcz + dz, rcx + dx, 54, rcz + dz, P.mahoganyDeep, 'timber');
         }
       }
     }
@@ -382,7 +382,7 @@ function buildChartTableVoxels(g, P) {
   g.box(sx - 6, 67, sz - 2, sx + 6, 68, sz + 2, P.brassBright, MAT_METAL);
   g.box(sx - 6, 69, sz - 2, sx - 5, 73, sz + 2, P.brassBright, MAT_METAL);
   g.box(sx + 5, 69, sz - 2, sx + 6, 73, sz + 2, P.brassBright, MAT_METAL);
-  g.box(sx - 4, 69, sz - 1, sx + 4, 69, sz + 1, P.navyVelvet);
+  g.box(sx - 4, 69, sz - 1, sx + 4, 69, sz + 1, P.navyVelvet, 'fabric');
 }
 
 function alignFloorToZero(handle) {

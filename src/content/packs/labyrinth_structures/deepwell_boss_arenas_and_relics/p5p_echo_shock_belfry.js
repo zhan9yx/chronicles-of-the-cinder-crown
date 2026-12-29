@@ -3,14 +3,15 @@
  * Phase 5 Wave P5A17 Craft - c8_dwb_mech_echo_shock_belfry (回响震波钟楼架 / Echo Shock Belfry).
  * High-precision hard-surface micro-voxel Deepwell boss-arena resonant bronze belfry sculpted at
  * 1/50m (0.02m) grain: chamfered basalt resonance plinth resting stably on y = 0 with inlaid sonic
- * cyan wave-rune rings (`emissive_rune` + `translucent_crystal`), twin carved basalt pillars braced
+ * cyan wave-rune rings (`emissive_rune` + `glass`), twin carved basalt pillars braced
  * with riveted forged-iron straps and curved knee-braces supporting a gable iron-and-stone crossbeam,
- * and a monumental relief-runed cast-bronze great bell (`metallic_forged`) with a genuinely hollowed
+ * and a monumental relief-runed cast-bronze great bell (`forged_metal`) with a genuinely hollowed
  * interior chamber (`g.clear()`) revealing its hanging bronze clapper hammer (`kineticParts`
  * oscillate on [1,0,0]), zero fluid/cloth/vegetation features, groundOffsetY = 0.
  */
 
 import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c8_dwb_mech_echo_shock_belfry';
 export const id = entryId;
@@ -88,7 +89,7 @@ const PAL = Object.freeze({
   slateMid: 0x454d5e,
   slateLight: 0x626c82,
 
-  // Forged-iron reinforcement straps, knee-braces & bell yoke (metallic_forged)
+  // Forged-iron reinforcement straps, knee-braces & bell yoke (forged_metal)
   ironDark: 0x242933,
   ironMid: 0x464f5e,
   ironLight: 0x738094,
@@ -103,7 +104,7 @@ const PAL = Object.freeze({
   verdigrisDeep: 0x2e665c,
   verdigrisMid: 0x4b9487,
 
-  // Sonic cyan-blue resonance rune channels (emissive_rune / translucent_crystal)
+  // Sonic cyan-blue resonance rune channels (emissive_rune / glass)
   sonicDeep: 0x0369a1,
   sonicCyan: 0x0ea5e9,
   sonicBright: 0x38bdf8,
@@ -132,42 +133,81 @@ function bellOuterRadius(y) {
 }
 
 
-function ensureKineticChildren(handle, parts) {
-  const root = handle?.object3D;
-  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
-  if (!Array.isArray(root.children)) root.children = [];
-  const existing = new Set();
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.name) existing.add(n.name);
-    if (Array.isArray(n.children)) {
-      for (const c of n.children) walk(c);
+function getOccupiedOffsets(g) {
+  const vs = g.voxelSizeMeters;
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  const cells = g.cells;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (cells[base + x] === 0) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
     }
-  };
-  walk(root);
-  for (const p of parts) {
-    if (!p?.node || existing.has(p.node)) continue;
-    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
-    let child;
-    if (typeof root.constructor === 'function' && root.constructor !== Object) {
-      child = new root.constructor();
-      child.name = p.node;
-      child.position.set(piv[0], piv[1], piv[2]);
-    } else {
-      child = {
-        isObject3D: true,
-        type: 'Group',
-        name: p.node,
-        position: { x: piv[0], y: piv[1], z: piv[2] },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-      };
-    }
-    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
-    else root.children.push(child);
-    existing.add(p.node);
   }
+  if (maxX < minX) return { offX: 0, offY: 0, offZ: 0 };
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function attachKineticChild(handle, nodeName, rootGrid, childGrid, pivotVox, lodLevel) {
+  const rootOff = getOccupiedOffsets(rootGrid);
+  const childOff = getOccupiedOffsets(childGrid);
+  const vs = rootGrid.voxelSizeMeters;
+  const px = pivotVox[0] * vs + rootOff.offX;
+  const py = pivotVox[1] * vs + rootOff.offY;
+  const pz = pivotVox[2] * vs + rootOff.offZ;
+  const shiftX = (rootOff.offX - childOff.offX) - px;
+  const shiftY = (rootOff.offY - childOff.offY) - py;
+  const shiftZ = (rootOff.offZ - childOff.offZ) - pz;
+
+  const childHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, childGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const rawBufs = childHandle?.object3D?.buffers || childHandle?.buffers || [];
+  const buffers = rawBufs.map((b) => {
+    const oldPos = b.positions;
+    const shiftedPos = new Float32Array(oldPos.length);
+    for (let i = 0; i < oldPos.length; i += 3) {
+      shiftedPos[i] = oldPos[i] + shiftX;
+      shiftedPos[i + 1] = oldPos[i + 1] + shiftY;
+      shiftedPos[i + 2] = oldPos[i + 2] + shiftZ;
+    }
+    return {
+      ...b,
+      positions: shiftedPos,
+      name: b.materialKey || b.name || 'brass',
+    };
+  });
+
+  const node = {
+    isObject3D: true,
+    type: 'Group',
+    name: nodeName,
+    isBone: true,
+    position: { x: px, y: py, z: pz },
+    pivot: [px, py, pz],
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(node);
   return handle;
 }
 
@@ -175,6 +215,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   // =========================================================================
   // 1. STEPPED BASALT RESONANCE PLINTH WITH SONIC WAVE RUNE RINGS (y = 0..10)
@@ -200,23 +242,23 @@ export function build(idOrCtx = {}, maybeCtx) {
           const onCardinal = (Math.abs(dx) === 0 || Math.abs(dz) === 0) && rCenter <= 16.0;
           if (onSonicRing) {
             const isCore = rCenter < 1.8 || ((dx + dz) % 3 === 0);
-            g.set(px, y, pz, isCore ? PAL.sonicWhite : PAL.sonicBright, isCore ? 'emissive_rune' : 'translucent_crystal');
+            g.set(px, y, pz, isCore ? PAL.sonicWhite : PAL.sonicBright, isCore ? 'emissive_rune' : 'glass');
           } else if (onCardinal) {
             g.set(px, y, pz, PAL.sonicCyan, 'emissive_rune');
           } else if (onOuterEdge) {
-            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.ironLight : PAL.ironMid, 'metallic_forged');
+            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.ironLight : PAL.ironMid, 'iron');
           } else {
-            g.set(px, y, pz, ((dx + dz) & 2) === 0 ? PAL.slateMid : PAL.basaltMid, 1);
+            g.set(px, y, pz, ((dx + dz) & 2) === 0 ? PAL.slateMid : PAL.basaltMid, 'stone');
           }
         } else if (y === 4 || y === 8) {
           // Forged-iron step nosing trim bands around plinth tiers
-          g.set(px, y, pz, onOuterEdge ? PAL.ironMid : PAL.basaltDeep, onOuterEdge ? 'metallic_forged' : 1);
+          g.set(px, y, pz, onOuterEdge ? PAL.ironMid : PAL.basaltDeep, onOuterEdge ? 'iron' : 'stone');
         } else {
           const isBlockSeam = (Math.abs(dx) % 8 === 0 || Math.abs(dz) % 8 === 0) && onOuterEdge;
           const col = isBlockSeam
             ? PAL.basaltDeep
             : (onOuterEdge ? (((dx + y + dz) & 2) === 0 ? PAL.slateLight : PAL.slateMid) : PAL.basaltDeep);
-          g.set(px, y, pz, col, 1);
+          g.set(px, y, pz, col, 'stone');
         }
       }
     }
@@ -247,17 +289,17 @@ export function build(idOrCtx = {}, maybeCtx) {
 
           if (isSonicGroove) {
             const isNode = (y % 6 === 0);
-            g.set(px, y, pz, isNode ? PAL.sonicGlow : PAL.sonicCyan, isNode ? 'emissive_rune' : 'translucent_crystal');
+            g.set(px, y, pz, isNode ? PAL.sonicGlow : PAL.sonicCyan, isNode ? 'emissive_rune' : 'glass');
           } else if (isIronBand || isCornerIron) {
             const isRivet = isIronBand && (Math.abs(dx) === 0 || Math.abs(dz) === 0);
             const col = isRivet ? PAL.ironRivets : (isIronBand ? PAL.ironLight : PAL.ironDark);
-            g.set(px, y, pz, col, 'metallic_forged');
+            g.set(px, y, pz, col, 'iron');
           } else {
             const isCourse = (y % 7 === 0);
             const col = isCourse
               ? PAL.basaltDeep
               : (((dx + y + dz) & 2) === 0 ? PAL.slateMid : PAL.basaltMid);
-            g.set(px, y, pz, col, 1);
+            g.set(px, y, pz, col, 'stone');
           }
         }
       }
@@ -273,13 +315,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dy = -1; dy <= 1; dy += 1) {
           if (g.inBounds(bx, by + dy, CZ + dz)) {
             const isTrim = Math.abs(dz) === 2 || dy === -1;
-            g.set(bx, by + dy, CZ + dz, isTrim ? PAL.ironLight : PAL.ironDark, 'metallic_forged');
+            g.set(bx, by + dy, CZ + dz, isTrim ? PAL.ironLight : PAL.ironDark, 'iron');
           }
         }
       }
       // Decorative iron truss ring nestled in the spandrel corner
       if (s === 12) {
-        g.box(bx, by, CZ - 1, pCx - side * 5, by + 1, CZ + 1, PAL.ironMid, 'metallic_forged');
+        g.box(bx, by, CZ - 1, pCx - side * 5, by + 1, CZ + 1, PAL.ironMid, 'iron');
       }
     }
   }
@@ -302,7 +344,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRivet = (y === 82 || y === 87) && Math.abs(dz) === hwZ && (Math.abs(dx) % 5 === 0);
 
         if (isRivet) {
-          g.set(px, y, pz, PAL.ironRivets, 'metallic_forged');
+          g.set(px, y, pz, PAL.ironRivets, 'iron');
         } else if (y === 85 && Math.abs(dz) === hwZ && Math.abs(dx) <= 18 && (Math.abs(dx) % 2 === 0)) {
           // Horizontal sonic resonance conduit bar along front & back of the crossbeam
           g.set(px, y, pz, Math.abs(dx) <= 4 ? PAL.sonicWhite : PAL.sonicBright, 'emissive_rune');
@@ -310,9 +352,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = y === 89
             ? PAL.slateLight
             : (isStrap ? PAL.ironLight : PAL.ironMid);
-          g.set(px, y, pz, col, y === 89 ? 1 : 'metallic_forged');
+          g.set(px, y, pz, col, y === 89 ? 'stone' : 'iron');
         } else {
-          g.set(px, y, pz, PAL.timberDark, 1);
+          g.set(px, y, pz, PAL.timberDark, 'timber');
         }
       }
     }
@@ -331,9 +373,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(dx) <= 1 && y >= 94 && y <= 98 && Math.abs(dz) === hwZ) {
           g.set(px, y, pz, y === 96 ? PAL.sonicWhite : PAL.sonicGlow, 'emissive_rune');
         } else if (y >= 98 || Math.abs(dx) === hwX) {
-          g.set(px, y, pz, PAL.brassRelief, 'metallic_forged');
+          g.set(px, y, pz, PAL.brassRelief, 'brass');
         } else {
-          g.set(px, y, pz, ((dx + y) & 1) === 0 ? PAL.slateMid : PAL.basaltMid, 1);
+          g.set(px, y, pz, ((dx + y) & 1) === 0 ? PAL.slateMid : PAL.basaltMid, 'stone');
         }
       }
     }
@@ -347,7 +389,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -r; dz <= r; dz += 1) {
         for (let dx = -r; dx <= r; dx += 1) {
           if (Math.hypot(dx, dz) <= r + 0.2) {
-            g.set(hCx + dx, y, CZ + dz, y === 96 ? PAL.sonicGlow : (y >= 94 ? PAL.giltEdge : PAL.bronzeWarm), y === 96 ? 'emissive_rune' : 'metallic_forged');
+            g.set(hCx + dx, y, CZ + dz, y === 96 ? PAL.sonicGlow : (y >= 94 ? PAL.giltEdge : PAL.bronzeWarm), y === 96 ? 'emissive_rune' : 'brass');
           }
         }
       }
@@ -358,13 +400,18 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 4. FORGED-IRON BELL YOKE & SUSPENSION CANNON LOOPS (y = 72..81)
   // =========================================================================
   // Heavy cast-iron bell headstock yoke bolted beneath the crossbeam center
-  g.box(CX - 9, 75, CZ - 3, CX + 9, 80, CZ + 3, PAL.ironDark, 'metallic_forged');
-  g.box(CX - 7, 76, CZ - 4, CX + 7, 79, CZ + 4, PAL.ironMid, 'metallic_forged');
+  g.box(CX - 9, 75, CZ - 3, CX + 9, 80, CZ + 3, PAL.ironDark, 'iron');
+  g.box(CX - 7, 76, CZ - 4, CX + 7, 79, CZ + 4, PAL.ironMid, 'iron');
+  // Dedicated kinetic grid for the resonant bronze great bell, cannon loops & clapper hammer
+  const bellGrid = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  bellGrid.materialKeys = ['brass'];
+  bellGrid._matIndexByKey = new Map([['brass', 1]]);
+
   // Four arched bronze cannon suspension loops joining bell crown (y=72) to iron yoke (y=76)
   for (const side of [-1, 1]) {
-    g.box(CX + side * 4, 71, CZ - 2, CX + side * 6, 76, CZ + 2, PAL.bronzeWarm, 'metallic_forged');
+    bellGrid.box(CX + side * 4, 71, CZ - 2, CX + side * 6, 76, CZ + 2, PAL.bronzeWarm, 'brass');
   }
-  g.box(CX - 2, 70, CZ - 2, CX + 2, 76, CZ + 2, PAL.bronzeMid, 'metallic_forged');
+  bellGrid.box(CX - 2, 70, CZ - 2, CX + 2, 76, CZ + 2, PAL.bronzeMid, 'brass');
 
   // =========================================================================
   // 5. RELIEF-RUNED RESONANT BRONZE GREAT BELL WITH HOLLOW CHAMBER & CLAPPER (y = 21..73)
@@ -383,14 +430,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (r > rOuter) continue;
         const px = CX + dx;
         const pz = CZ + dz;
-        if (!g.inBounds(px, y, pz)) continue;
+        if (!bellGrid.inBounds(px, y, pz)) continue;
 
         const wallThick = y <= 33 ? 3.2 : (y >= 66 ? 4.0 : 2.6);
         const rInner = Math.max(0, baseR - wallThick);
 
-        // Genuinely hollow interior resonance chamber from bottom lip (y=28) up to crown (y=68) via g.clear()
+        // Genuinely hollow interior resonance chamber from bottom lip (y=28) up to crown (y=68) via bellGrid.clear()
         if (y <= 68 && r < rInner) {
-          g.clear(px, y, pz);
+          bellGrid.clear(px, y, pz);
           continue;
         }
 
@@ -406,34 +453,34 @@ export function build(idOrCtx = {}, maybeCtx) {
 
           if (isRuneStroke) {
             const isCore = ((px + y + pz) % 3 === 0);
-            g.set(
+            bellGrid.set(
               px,
               y,
               pz,
               isCore ? PAL.sonicWhite : (y === 33 ? PAL.sonicGlow : PAL.sonicBright),
-              isCore ? 'emissive_rune' : 'translucent_crystal'
+              isCore ? 'emissive_rune' : 'glass'
             );
           } else {
             const col = ((dx + y + dz) & 2) === 0 ? PAL.bronzeDark : PAL.bronzeMid;
-            g.set(px, y, pz, col, 'metallic_forged');
+            bellGrid.set(px, y, pz, col, 'brass');
           }
         } else if (isOuterSurf && isReliefBand) {
           const isStud = Math.abs(Math.sin(ang * 12)) > 0.88;
-          g.set(px, y, pz, isStud ? PAL.giltEdge : PAL.brassRelief, 'metallic_forged');
+          bellGrid.set(px, y, pz, isStud ? PAL.giltEdge : PAL.brassRelief, 'brass');
         } else if (isOuterSurf) {
           // Aged cast bronze bell patina with subtle verdigris weathering in upper shoulder crevices
           const isPatina = y >= 55 && y <= 67 && (((dx * 3 + dz * 5 + y) & 7) === 0);
           if (isPatina) {
-            g.set(px, y, pz, (y & 1) === 0 ? PAL.verdigrisMid : PAL.verdigrisDeep, 1);
+            bellGrid.set(px, y, pz, (y & 1) === 0 ? PAL.verdigrisMid : PAL.verdigrisDeep, 'brass');
           } else if (y === 28 || y === 29) {
-            g.set(px, y, pz, PAL.brassRelief, 'metallic_forged');
+            bellGrid.set(px, y, pz, PAL.brassRelief, 'brass');
           } else {
             const col = ((dx + y + dz) & 2) === 0 ? PAL.bronzeWarm : PAL.bronzeMid;
-            g.set(px, y, pz, col, 'metallic_forged');
+            bellGrid.set(px, y, pz, col, 'brass');
           }
         } else {
           // Inner bronze bell chamber wall
-          g.set(px, y, pz, PAL.bronzeDark, 'metallic_forged');
+          bellGrid.set(px, y, pz, PAL.bronzeDark, 'brass');
         }
       }
     }
@@ -445,7 +492,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (Math.hypot(dx, dz) <= rRod) {
-          g.set(CX + dx, y, CZ + dz, (y & 2) === 0 ? PAL.ironLight : PAL.ironDark, 'metallic_forged');
+          bellGrid.set(CX + dx, y, CZ + dz, (y & 2) === 0 ? PAL.ironLight : PAL.ironDark, 'iron');
         }
       }
     }
@@ -460,11 +507,11 @@ export function build(idOrCtx = {}, maybeCtx) {
         const px = CX + dx;
         const py = Math.round(clapperY + dy);
         const pz = CZ + dz;
-        if (!g.inBounds(px, py, pz)) continue;
+        if (!bellGrid.inBounds(px, py, pz)) continue;
         if (Math.abs(dy) <= 1 && d > 3.5) {
-          g.set(px, py, pz, dy === 0 ? PAL.sonicWhite : PAL.sonicBright, 'emissive_rune');
+          bellGrid.set(px, py, pz, dy === 0 ? PAL.sonicWhite : PAL.sonicBright, 'emissive_rune');
         } else {
-          g.set(px, py, pz, dy < -2 ? PAL.giltEdge : PAL.brassRelief, 'metallic_forged');
+          bellGrid.set(px, py, pz, dy < -2 ? PAL.giltEdge : PAL.brassRelief, 'brass');
         }
       }
     }
@@ -472,12 +519,14 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
-  return ensureKineticChildren(finish(resolvedId, g, ctx, {
+  typeof ctx.inspectGrid === "function" && ctx.inspectGrid(bellGrid, 'echo_shock_great_bell');
+  const handle = finish(resolvedId, g, ctx, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
-  }), kineticParts);
+  });
+  return attachKineticChild(handle, 'echo_shock_great_bell', g, bellGrid, [CX + 0.5, 76, CZ + 0.5], ctx?.lodLevel ?? 0);
 }
 
 export const buildVisual = build;

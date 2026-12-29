@@ -4,7 +4,7 @@
  * High-precision hard-surface micro-voxel guild chronicle ironwood & brass-bound transit-charter
  * casket sculpted at 1/100m (0.01m) grain: dark walnut/ironwood chest resting stably on y = 0 on
  * four forged-brass corner feet, reinforced with riveted brass corner brackets and a front guild
- * cartwheel-emblem lock escutcheon (`metallic_forged`), arched barrel-vaulted lid propped half-open
+ * cartwheel-emblem lock escutcheon (`forged_metal`), arched barrel-vaulted lid propped half-open
  * at 52 deg with a brass stay-strut, hollowed burgundy-lined interior compartments (`g.clear()`),
  * rolled aged-parchment transit scrolls stamped with vermilion wax seals, and three upright forged-
  * brass caravan road-pass tokens with pierced lanyard holes (`g.clear()`), groundOffsetY = 0.
@@ -66,7 +66,7 @@ const PAL = Object.freeze({
   woodMid: 0x573422,
   woodWarm: 0x73472e,
 
-  // Forged bronze/brass straps, wheel emblem, clasp & road-pass tokens (metallic_forged)
+  // Forged bronze/brass straps, wheel emblem, clasp & road-pass tokens (forged_metal)
   ironBand: 0x343a45,
   bronzeDark: 0x593e18,
   bronzeMid: 0x8f6626,
@@ -118,13 +118,13 @@ function paintScroll(g, x0, x1, cy, cz, rad, tiltY = 0, tiltZ = 0) {
           continue;
         }
         if (isRibbon && d >= rad - 1.0) {
-          g.set(px, py, pz, dy >= 0 ? PAL.waxVermilion : PAL.waxDeep, 1);
+          g.set(px, py, pz, dy >= 0 ? PAL.waxVermilion : PAL.waxDeep, 'silk');
         } else {
           const isEdgeTrim = (x === x0 || x === x1) && d >= rad - 1.1;
           const col = isEdgeTrim
             ? PAL.parchDark
             : (dy >= 1 ? PAL.parchCream : (dy === 0 ? PAL.parchLight : (((x + dz) & 1) === 0 ? PAL.parchMid : PAL.parchDark)));
-          g.set(px, py, pz, col, 1);
+          g.set(px, py, pz, col, 'fabric');
         }
       }
     }
@@ -143,7 +143,7 @@ function paintScroll(g, x0, x1, cy, cz, rad, tiltY = 0, tiltZ = 0) {
       const pz = sz;
       if (g.inBounds(px, py, pz)) {
         const col = d < 0.9 ? PAL.sealGold : (d < 1.5 ? PAL.waxBright : (dy < 0 ? PAL.waxDeep : PAL.waxVermilion));
-        g.set(px, py, pz, col, d < 0.9 ? 'metallic_forged' : 1);
+        g.set(px, py, pz, col, d < 0.9 ? 'brass' : 'glaze');
       }
     }
   }
@@ -153,6 +153,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const X0 = CX - 21; // 6
   const X1 = CX + 21; // 48
@@ -165,8 +167,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Four low forged-brass corner feet resting solidly on y = 0..1
   for (const fx of [X0, X1 - 4]) {
     for (const fz of [Z0, Z1 - 4]) {
-      g.box(fx, 0, fz, fx + 4, 1, fz + 4, PAL.bronzeDark, 'metallic_forged');
-      g.box(fx + 1, 1, fz + 1, fx + 3, 1, fz + 3, PAL.brassGold, 'metallic_forged');
+      g.box(fx, 0, fz, fx + 4, 1, fz + 4, PAL.bronzeDark, 'brass');
+      g.box(fx + 1, 1, fz + 1, fx + 3, 1, fz + 3, PAL.brassGold, 'brass');
     }
   }
 
@@ -189,7 +191,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 3 && !isWall) {
           // Deep burgundy-lacquered interior tray floor
           const col = ((x + z) & 2) === 0 ? PAL.trayCrimson : PAL.trayDeep;
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, col, 'fabric');
           continue;
         }
 
@@ -206,12 +208,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRivet = (y === 3 || y === 12) && (onVerticalStrap || inCornerBracket) && ((x + z) % 3 === 0);
 
         if (isRivet) {
-          g.set(x, y, z, PAL.brassBright, 'metallic_forged');
+          g.set(x, y, z, PAL.brassBright, 'brass');
         } else if (inCornerBracket || onVerticalStrap || onTopRim || onBottomRim) {
           const col = onTopRim
             ? PAL.brassGold
             : (onVerticalStrap ? (Math.abs(x - CX) === 11 ? PAL.brassBright : PAL.bronzeMid) : PAL.bronzeDark);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         } else {
           // Horizontal dark walnut/ironwood plank grain
           const isPlankSeam = y === 6 || y === 10;
@@ -227,16 +229,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Interior burgundy lining along inner walls & wooden compartment divider (x = CX + 4)
   for (let y = 4; y <= 13; y += 1) {
     for (let z = Z0 + 2; z <= Z1 - 2; z += 1) {
-      g.set(X0 + 2, y, z, y === 13 ? PAL.trayLight : PAL.trayCrimson, 1);
-      g.set(X1 - 2, y, z, y === 13 ? PAL.trayLight : PAL.trayCrimson, 1);
+      g.set(X0 + 2, y, z, y === 13 ? PAL.trayLight : PAL.trayCrimson, 'fabric');
+      g.set(X1 - 2, y, z, y === 13 ? PAL.trayLight : PAL.trayCrimson, 'fabric');
       // Partition divider separating left scroll bay from right 3-token rack
       if (y <= 11) {
-        g.set(CX + 4, y, z, y === 11 ? PAL.brassGold : PAL.woodMid, y === 11 ? 'metallic_forged' : 1);
+        g.set(CX + 4, y, z, y === 11 ? PAL.brassGold : PAL.woodMid, y === 11 ? 'brass' : 'timber');
       }
     }
     for (let x = X0 + 2; x <= X1 - 2; x += 1) {
-      g.set(x, y, Z0 + 2, y === 13 ? PAL.trayLight : PAL.trayDeep, 1);
-      g.set(x, y, Z1 - 2, y === 13 ? PAL.trayLight : PAL.trayCrimson, 1);
+      g.set(x, y, Z0 + 2, y === 13 ? PAL.trayLight : PAL.trayDeep, 'fabric');
+      g.set(x, y, Z1 - 2, y === 13 ? PAL.trayLight : PAL.trayCrimson, 'fabric');
     }
   }
 
@@ -256,15 +258,15 @@ export function build(idOrCtx = {}, maybeCtx) {
       const col = (onHub || onSpoke)
         ? PAL.brassBright
         : (onRim ? PAL.brassGold : PAL.bronzeDark);
-      g.set(px, y, Z1 + 1, col, 'metallic_forged');
+      g.set(px, y, Z1 + 1, col, 'brass');
       if (onHub || onRim) {
-        g.set(px, y, Z1 + 2, onHub ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+        g.set(px, y, Z1 + 2, onHub ? PAL.brassBright : PAL.bronzeMid, 'brass');
       }
     }
   }
   // Keyhole slot carved cleanly into lower lock plate
   g.clear(CX, 7, Z1 + 2);
-  g.set(CX, 7, Z1 + 1, PAL.ironBand, 'metallic_forged');
+  g.set(CX, 7, Z1 + 1, PAL.ironBand, 'iron');
 
   // =========================================================================
   // 3. INTERIOR CONTENTS: TWO WAX-SEALED PARCHMENT SCROLLS & THREE BRASS ROAD-PASS TOKENS
@@ -303,7 +305,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = isSealMark
             ? PAL.waxVermilion
             : (isRim ? PAL.brassBright : (dx === 0 ? PAL.brassGold : PAL.bronzeMid));
-          g.set(px, y, pz, col, isSealMark ? 1 : 'metallic_forged');
+          g.set(px, y, pz, col, isSealMark ? 'glaze' : 'brass');
         }
       }
     }
@@ -314,7 +316,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // Twin rear forged-brass barrel hinges at z = Z0, y = 14..15
   for (const hx of [CX - 12, CX + 12]) {
-    g.box(hx - 2, 13, Z0 - 1, hx + 2, 16, Z0 + 1, PAL.brassBright, 'metallic_forged');
+    g.box(hx - 2, 13, Z0 - 1, hx + 2, 16, Z0 + 1, PAL.brassBright, 'brass');
   }
 
   // Vaulted barrel-arch lid tilted open at 52 deg around rear hinge line (z = Z0, y = 14.5)
@@ -351,17 +353,17 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         if (onLidWheel) {
           const isSpoke = wheelDist < 0.28 || wheelDist > 0.78 || Math.abs(x - CX) <= 0.6 || Math.abs(u - lidDepth * 0.52) <= 0.6;
-          g.set(x, py, pz, isSpoke ? PAL.brassBright : PAL.bronzeDark, 'metallic_forged');
+          g.set(x, py, pz, isSpoke ? PAL.brassBright : PAL.bronzeDark, 'brass');
         } else if (isOuter && (onStrap || isRim || x === X0 || x === X1)) {
           const isRivet = onStrap && (Math.round(u) % 5 === 0);
           const col = isRivet ? PAL.brassBright : (isRim ? PAL.brassGold : PAL.bronzeMid);
-          g.set(x, py, pz, col, 'metallic_forged');
+          g.set(x, py, pz, col, 'brass');
         } else if (isOuter) {
           const col = ((Math.round(u) + x) & 2) === 0 ? PAL.woodWarm : PAL.woodMid;
           g.set(x, py, pz, col, 1);
         } else {
           // Burgundy-lacquered vaulted lid interior lining
-          g.set(x, py, pz, ((x + Math.round(u)) & 1) === 0 ? PAL.trayCrimson : PAL.trayDeep, 1);
+          g.set(x, py, pz, ((x + Math.round(u)) & 1) === 0 ? PAL.trayCrimson : PAL.trayDeep, 'fabric');
         }
       }
     }
@@ -373,7 +375,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const sy = Math.round(13 + t * 9);
     const sz = Math.round(Z0 + 8 - t * 2);
     if (g.inBounds(X0 + 2, sy, sz)) {
-      g.set(X0 + 2, sy, sz, (s & 1) === 0 ? PAL.brassBright : PAL.brassGold, 'metallic_forged');
+      g.set(X0 + 2, sy, sz, (s & 1) === 0 ? PAL.brassBright : PAL.brassGold, 'brass');
     }
   }
 
@@ -405,7 +407,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -5,7 +5,7 @@
  * seven mottled white-birch vertical stakes grounded at y = 0, eleven alternating sine-wave
  * courses of woven willow and split-birch rods with real open weave gaps (refined via g.clear()),
  * a double-helix twisted willow top coping rail, splayed diagonal timber end-braces with forged-iron
- * staple pins (metallic_forged), and weathered fieldstones wedging the stake footings.
+ * staple pins (forged_metal), and weathered fieldstones wedging the stake footings.
  * Zero fluid, cloth, or vegetation features.
  */
 
@@ -91,8 +91,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_STONE = 'ashlar';
+const MAT_FORGED = 'forged_metal';
+const MAT_FABRIC = 'fabric';
 
 const PAL = Object.freeze({
   // Mottled white-birch upright stakes & dark horizontal lenticel bark bands
@@ -118,7 +120,7 @@ const PAL = Object.freeze({
   stoneGrey: 0x676b73,
   stoneDark: 0x47494f,
 
-  // Forged-iron brace staple pins (metallic_forged)
+  // Forged-iron brace staple pins (forged_metal)
   ironDark: 0x2c3038,
   ironMid: 0x4d5463,
   ironSpec: 0x7b8599,
@@ -255,7 +257,7 @@ function buildWovenWattleRodsAndCoping(g, isLod1, willowPaintA, willowPaintB, os
         for (let dx = -3; dx <= 3; dx += 1) {
           const d = Math.hypot(dx, dz);
           if (d >= 1.9 && d <= 2.95) {
-            setV(g, ex + dx, y, CZ + dz, (y & 1) === 0 ? PAL.hempMid : PAL.hempDark, MAT_SOLID);
+            setV(g, ex + dx, y, CZ + dz, (y & 1) === 0 ? PAL.hempMid : PAL.hempDark, MAT_FABRIC);
           }
         }
       }
@@ -329,7 +331,7 @@ function buildEndBracesAndFieldstones(g, isLod1, birchPaint, ironPaint, stoneWar
         for (let y = 0; y <= y1; y += 1) {
           const dy = (y - st.ry * 0.55) / (st.ry * 1.1);
           if (dx * dx + dy * dy + dz * dz <= 1.0) {
-            setV(g, x, y, z, y === 0 ? PAL.stoneDark : sPaint(x, y, z), MAT_SOLID);
+            setV(g, x, y, z, y === 0 ? PAL.stoneDark : sPaint(x, y, z), MAT_STONE);
           }
         }
       }
@@ -344,8 +346,8 @@ function buildEndBracesAndFieldstones(g, isLod1, birchPaint, ironPaint, stoneWar
       [60, CZ + 3],
       [78, CZ - 3],
     ]) {
-      setV(g, px, 0, pz, PAL.stoneDark, MAT_SOLID);
-      setV(g, px, 1, pz, PAL.stoneWarm, MAT_SOLID);
+      setV(g, px, 0, pz, PAL.stoneDark, MAT_STONE);
+      setV(g, px, 1, pz, PAL.stoneWarm, MAT_STONE);
     }
   }
 }

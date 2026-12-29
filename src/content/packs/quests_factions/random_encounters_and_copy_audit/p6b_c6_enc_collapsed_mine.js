@@ -37,7 +37,7 @@ export const spec = Object.freeze({
     'timber',
     'forged_metal',
     'brass',
-    'emissive_glow',
+    'emissive_rune',
   ]),
   tags: Object.freeze(['random_encounter', 'mine_rescue', 'cave_in', 'roadside_prop']),
 });
@@ -191,7 +191,15 @@ export function build(id = entryId, ctx = {}) {
   strand(g, [[93, 38, 37], [80, 50, 37]], pineLight, 2, 'timber');
   // Iron reinforcement bracket at lintel fracture point
   g.box(58, 53, 32, 65, 62, 43, ironDark, 'forged_metal');
-  relief(g, 59, 55, 43, 5, 2, brassGold);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [
+      [59 + i, 55 + i, 43 + i],
+      [59 + 5 - i, 55 + i, 43 + i],
+      [59 + 5 - i, 55 + 2 - i, 43 + i],
+      [59 + i, 55 + 2 - i, 43 + i],
+      [59 + i, 55 + i, 43 + i],
+    ], brassGold, 0, 'brass');
+  }
 
   // =========================================================================
   // 4. STILL-LIT BRASS MINER'S SAFETY LANTERN UNDER THE TILTED BEAM
@@ -214,8 +222,8 @@ export function build(id = entryId, ctx = {}) {
     g.box(lx + dx, ly + 2, lz + dz, lx + dx, ly + 10, lz + dz, brassGold, 'brass');
   }
   // Glowing golden flame core
-  g.box(lx - 2, ly + 2, lz - 2, lx + 2, ly + 10, lz + 2, 0xff9f1c, 'emissive_glow');
-  g.box(lx - 1, ly + 4, lz - 1, lx + 1, ly + 8, lz + 1, 0xffe680, 'emissive_glow');
+  g.box(lx - 2, ly + 2, lz - 2, lx + 2, ly + 10, lz + 2, 0xff9f1c, 'emissive_rune');
+  g.box(lx - 1, ly + 4, lz - 1, lx + 1, ly + 8, lz + 1, 0xffe680, 'emissive_rune');
 
   // =========================================================================
   // 5. DERAILED ORE MINECART & MINER'S PICKAXE AT FOREGROUND

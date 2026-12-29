@@ -93,7 +93,7 @@ function buildOvalCocotte(g, isLod1, cx, cz) {
 
         // Strictly flat unglazed cast-iron base at gy = 0..1
         if (y <= 1) {
-          g.set(x, y, z, castIron(x, y, z), 1);
+          g.set(x, y, z, castIron(x, y, z), 'iron');
           continue;
         }
 
@@ -107,19 +107,19 @@ function buildOvalCocotte(g, isLod1, cx, cz) {
           // Warm cream enamel inner wall visible above stew line
           const midD = Math.hypot((x - cx) / (rx - 1.2), (z - cz) / (rz - 1.2));
           if (y === 18) {
-            g.set(x, y, z, castIron(x, y, z), 1);
+            g.set(x, y, z, castIron(x, y, z), 'iron');
           } else if (midD <= 1.0) {
-            g.set(x, y, z, creamEnamel(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, creamEnamel(x, y, z), 'glaze');
           } else {
             const col = y >= 15 ? sunlitPine(x, y, z) : forestGreen(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
           continue;
         }
 
         // Lower exterior body (y = 2..11)
         const col = y <= 5 ? deepPine(x, y, z) : y === 7 ? sunlitPine(x, y, z) : forestGreen(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -139,7 +139,7 @@ function buildOvalCocotte(g, isLod1, cx, cz) {
       16,
       cz - 3,
       brass,
-      'glazed_ceramic'
+      'brass'
     );
     g.box(
       Math.min(baseX, baseX + side),
@@ -149,7 +149,7 @@ function buildOvalCocotte(g, isLod1, cx, cz) {
       16,
       cz + 5,
       brass,
-      'glazed_ceramic'
+      'brass'
     );
 
     // Curved handle loop
@@ -165,13 +165,13 @@ function buildOvalCocotte(g, isLod1, cx, cz) {
       ],
       brass,
       0.95,
-      'glazed_ceramic'
+      'brass'
     );
 
     if (!isLod1) {
-      g.set(baseX + side, 15, cz - 4, brightBrass, 'glazed_ceramic');
-      g.set(baseX + side, 15, cz + 4, brightBrass, 'glazed_ceramic');
-      g.set(outX, 18, cz, brightBrass, 'glazed_ceramic');
+      g.set(baseX + side, 15, cz - 4, brightBrass, 'brass');
+      g.set(baseX + side, 15, cz + 4, brightBrass, 'brass');
+      g.set(outX, 18, cz, brightBrass, 'brass');
     }
   }
 }
@@ -195,7 +195,7 @@ function buildVenisonStew(g, isLod1, cx, cz) {
         } else {
           col = 0x4f111b;
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -379,6 +379,8 @@ function buildVenisonStew(g, isLod1, cx, cz) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(58, 24, 50, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cx = 29;
   const cz = 25;
 

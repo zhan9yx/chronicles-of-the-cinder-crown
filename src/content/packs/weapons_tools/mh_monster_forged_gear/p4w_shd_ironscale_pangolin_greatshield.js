@@ -38,9 +38,14 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_SOLID = 'scale';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_SCALE = 'scale';
+const MAT_PLASTER = 'plaster';
+const MAT_TIMBER = 'timber';
+const MAT_FUR = 'fur';
+const MAT_GLAZE = 'glaze';
 
 // 23 阶金属、铁鳞、角质骨刺、橡木与鞍革色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -144,7 +149,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=48 (0.75m), Y=82 (1.28m), Z=24 (0.375m)
-  const g = _w7CraftPaint(grid(48, 82, 24, VS));
+  const rawG = grid(48, 82, 24, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'scale');
   const cx = 24;
   const cz = 11;
 
@@ -162,7 +170,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 1.8 - t * 0.2 : seg === 1 ? 1.6 - t * 0.3 : 1.2 - t * 0.4),
       (x, y, z) => (y <= 2 ? PAL.steelBright : y <= 6 ? PAL.boneIvory : y <= 10 ? PAL.boneWarm : PAL.boneRoot),
-      MAT_SOLID
+      MAT_PLASTER
     );
     // 爪根锻钢套箍
     for (let dy = 10; dy <= 13; dy += 1) {
@@ -205,11 +213,11 @@ export function build(idOrCtx = {}, maybeCtx) {
 
       // 盾背熟牛皮衬层 + 内层暗钢胎骨
       const linerCol = ((dx + y) & 3) === 0 ? PAL.leatherDark : PAL.leatherSaddle;
-      setSafe(g, cx + dx, y, az - 2, linerCol, MAT_SOLID);
+      setSafe(g, cx + dx, y, az - 2, linerCol, MAT_FUR);
       setSafe(g, cx + dx, y, az - 1, PAL.steelDark, MAT_FORGED);
 
       if (onRim) {
-        // 锻钢铆钉边框（metallic_forged）
+        // 锻钢铆钉边框（forged_metal）
         const rimCol = onOuterRim ? PAL.steelMid : PAL.steelDark;
         setSafe(g, cx + dx, y, az, rimCol, MAT_FORGED);
         setSafe(g, cx + dx, y, az + 1, onOuterRim ? PAL.steelBright : PAL.steelMid, MAT_FORGED);
@@ -218,7 +226,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isSideRivet = onInnerRim && y >= 14 && y <= 72 && y % 8 === 0;
         const isTopBottomRivet = (y === 10 || y === 75) && ax % 6 === 0 && ax <= halfW - 3;
         if (isSideRivet || isTopBottomRivet) {
-          setSafe(g, cx + dx, y, az + 2, PAL.brassRivet, MAT_FORGED);
+          setSafe(g, cx + dx, y, az + 2, PAL.brassRivet, MAT_BRASS);
         }
         continue;
       }
@@ -287,7 +295,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     // 锻钢锚座
     for (let dx = -2; dx <= 2; dx += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
-        setSafe(g, cx + dx, sy + dy, baseZ, PAL.bronzeTrim, MAT_FORGED);
+        setSafe(g, cx + dx, sy + dy, baseZ, PAL.bronzeTrim, MAT_BRASS);
       }
     }
     // 微微上挑的穿山甲骨刺
@@ -300,7 +308,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 1.4 - t * 0.25 : 1.05 - t * 0.45),
       (x, y, z) => (z >= baseZ + 3 ? PAL.boneIvory : z >= baseZ + 2 ? PAL.boneWarm : PAL.boneRoot),
-      MAT_SOLID
+      MAT_PLASTER
     );
   }
 
@@ -318,7 +326,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => (seg === 0 ? 1.4 - t * 0.3 : 1.0 - t * 0.4),
       (x, y) => (y >= shY + 3 ? PAL.boneIvory : y >= shY + 1 ? PAL.boneWarm : PAL.boneMid),
-      MAT_SOLID
+      MAT_PLASTER
     );
 
     // 冠顶侧棱钢棘
@@ -347,7 +355,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     (seg, t) => (seg === 0 ? 1.5 - t * 0.3 : 1.1 - t * 0.5),
     (x, y) => (y >= 79 ? PAL.boneIvory : y >= 77 ? PAL.boneWarm : PAL.steelMid),
-    MAT_SOLID
+    MAT_PLASTER
   );
 
   // ---------------------------------------------------------------------------
@@ -369,9 +377,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         : r2 <= 0.14
         ? PAL.amberHighlight
         : PAL.amberDeep;
-      const mat = r2 <= 0.38 ? MAT_SOLID : MAT_FORGED;
+      const mat = r2 <= 0.38 ? MAT_GLAZE : isBrassRing ? MAT_BRASS : MAT_FORGED;
       for (let oz = 0; oz <= dome; oz += 1) {
-        setSafe(g, cx + dx, bossY + dy, bossZ + oz, oz === dome ? col : PAL.steelDark, mat);
+        setSafe(g, cx + dx, bossY + dy, bossZ + oz, oz === dome ? col : PAL.steelDark, oz === dome ? mat : MAT_FORGED);
       }
     }
   }
@@ -393,14 +401,14 @@ export function build(idOrCtx = {}, maybeCtx) {
           : ((dx + dy) & 3) === 0
           ? PAL.oakGrain
           : PAL.oakMid;
-        const mat = isBracket ? MAT_FORGED : MAT_SOLID;
+        const mat = isBracket ? MAT_FORGED : MAT_TIMBER;
         // 紧贴盾背内凹面延伸至后侧形成坚实加固梁
         for (let z = az - 4; z <= az - 2; z += 1) {
           setSafe(g, cx + dx, beamY + dy, z, woodCol, mat);
         }
       }
       if (Math.abs(dx) === hw - 1) {
-        setSafe(g, cx + dx, beamY, az - 5, PAL.brassRivet, MAT_FORGED);
+        setSafe(g, cx + dx, beamY, az - 5, PAL.brassRivet, MAT_BRASS);
       }
     }
   }
@@ -424,13 +432,13 @@ export function build(idOrCtx = {}, maybeCtx) {
           : ((x + y) & 1) === 0
           ? PAL.leatherSaddle
           : PAL.leatherWrap,
-      MAT_SOLID
+      MAT_FUR
     );
   }
   // 挽带后垫皮板（贴盾背）
   for (let dy = 37; dy <= 47; dy += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
-      setSafe(g, strapX + dx, dy, strapBaseZ - 1, PAL.leatherDark, MAT_SOLID);
+      setSafe(g, strapX + dx, dy, strapBaseZ - 1, PAL.leatherDark, MAT_FUR);
     }
   }
 
@@ -463,7 +471,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (y <= 31 || y >= 49) return PAL.steelDark;
       return (y & 1) === 0 ? PAL.leatherWrap : PAL.leatherDark;
     },
-    MAT_SOLID
+    MAT_FUR
   );
 
   // 清除任何潜在孤立悬浮体素，确保 100% 连通
@@ -479,13 +487,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 }
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'scale') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

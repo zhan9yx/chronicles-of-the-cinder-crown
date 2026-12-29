@@ -261,7 +261,7 @@ function setRoundPile(g, cx, cz, r, y0, y1, coarse) {
     for (let z = cz - r; z <= cz + r; z++) {
       for (let x = cx - r; x <= cx + r; x++) {
         if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r + 1) {
-          g.set(x, y, z, coarse ? (isTarred ? 0x3b2a1e : 0x755134) : baseHex, 'wood');
+          g.set(x, y, z, coarse ? (isTarred ? 0x3b2a1e : 0x755134) : baseHex, isTarred ? 'endgrain' : 'timber');
         }
       }
     }
@@ -270,7 +270,7 @@ function setRoundPile(g, cx, cz, r, y0, y1, coarse) {
 
 function buildFishingDockVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS), 'timber');
 
   // 1. Six Waterproof Round Cedar Pilings flush at Y = 0 (3 rear Z = 16, 3 front Z = 76)
   const piles = [
@@ -284,23 +284,23 @@ function buildFishingDockVoxels(lodLevel) {
   for (const [px, pz, topY] of piles) {
     setRoundPile(g, px, pz, 4, 0, topY, coarse);
     // Forged-iron structural collar below deck joist
-    setBox(g, px - 5, 19, pz - 5, px + 5, 21, pz + 5, 0x2a2d33, 'metal');
+    setBox(g, px - 5, 19, pz - 5, px + 5, 21, pz + 5, 0x2a2d33, 'forged_metal');
   }
 
   // Heavy Bolted Cedar Sub-Deck Stringers & Cross-Beams (Y = 17..22)
-  setBox(g, 10, 18, 14, 118, 22, 18, 0x5c3f28, 'wood');
-  setBox(g, 10, 18, 44, 118, 22, 48, 0x5c3f28, 'wood');
-  setBox(g, 10, 18, 74, 118, 22, 78, 0x5c3f28, 'wood');
+  setBox(g, 10, 18, 14, 118, 22, 18, 0x5c3f28, 'timber');
+  setBox(g, 10, 18, 44, 118, 22, 48, 0x5c3f28, 'timber');
+  setBox(g, 10, 18, 74, 118, 22, 78, 0x5c3f28, 'timber');
   for (const jx of [12, 38, 62, 88, 112]) {
-    setBox(g, jx, 20, 12, jx + 4, 22, 80, 0x3b2a1e, 'wood');
+    setBox(g, jx, 20, 12, jx + 4, 22, 80, 0x3b2a1e, 'timber');
   }
 
   // Diagonal Under-Deck Cross-Bracing between front and rear outer piles
   for (let step = 0; step <= 14; step++) {
     const sy = 5 + step;
     const sz = 18 + Math.round((step / 14) * 54);
-    setBox(g, 13, sy, sz, 15, sy + 1, sz + 2, 0x3b2a1e, 'wood');
-    setBox(g, 113, sy, sz, 115, sy + 1, sz + 2, 0x3b2a1e, 'wood');
+    setBox(g, 13, sy, sz, 15, sy + 1, sz + 2, 0x3b2a1e, 'timber');
+    setBox(g, 113, sy, sz, 115, sy + 1, sz + 2, 0x3b2a1e, 'timber');
   }
 
   // 2. Weathered Cedar Planked Pier Deck (Y = 23..26, surfaceTopY = 0.52m) with Recessed Plank Seams
@@ -309,55 +309,55 @@ function buildFishingDockVoxels(lodLevel) {
   let plankIdx = 0;
   for (let pz = 10; pz <= 78; pz += plankPitch) {
     const col = plankIdx % 3 === 0 ? 0x9c724e : plankIdx % 2 === 0 ? 0x8a6240 : 0x755134;
-    setBox(g, 8, 23, pz, 120, 26, Math.min(81, pz + plankWidth - 1), col, 'wood');
+    setBox(g, 8, 23, pz, 120, 26, Math.min(81, pz + plankWidth - 1), col, 'timber');
     if (!coarse) {
       for (const nx of [14, 64, 114]) {
-        g.set(nx, 26, pz + 1, 0x2a2d33, 'metal');
+        g.set(nx, 26, pz + 1, 0x2a2d33, 'iron');
       }
     }
     plankIdx++;
   }
   // Solid curb fascia edging along East & Front edges
-  setBox(g, 118, 23, 10, 121, 27, 81, 0x5c3f28, 'wood');
-  setBox(g, 8, 23, 80, 121, 27, 82, 0x5c3f28, 'wood');
+  setBox(g, 118, 23, 10, 121, 27, 81, 0x5c3f28, 'timber');
+  setBox(g, 8, 23, 80, 121, 27, 82, 0x5c3f28, 'timber');
 
   // 3. Rope-Collared Mooring Bollards & Brass Tie-Up Rings (Front-Right X = 114, Rear-Left X = 14)
   for (const [bx, bz] of [[114, 76], [14, 16]]) {
-    setBox(g, bx - 4, 44, bz - 4, bx + 4, 47, bz + 4, 0x5c3f28, 'wood');
+    setBox(g, bx - 4, 44, bz - 4, bx + 4, 47, bz + 4, 0x5c3f28, 'endgrain');
     // Coiled hemp rope collar around bollard neck
-    setBox(g, bx - 5, 32, bz - 5, bx + 5, 37, bz + 5, 0xc4ab7d, undefined);
+    setBox(g, bx - 5, 32, bz - 5, bx + 5, 37, bz + 5, 0xc4ab7d, 'fabric');
   }
   // Hanging Brass Mooring Ring on Front-Right Bollard
-  setBox(g, 112, 36, 80, 116, 40, 82, 0xd4a442, 'metal');
+  setBox(g, 112, 36, 80, 116, 40, 82, 0xd4a442, 'brass');
   clearBox(g, 113, 37, 80, 115, 39, 82);
 
   // 4. West-Side Low Cedar Handrail (X = 12, Z = 16..76, Y = 26..56) & Front-Left Storm Lantern Post
-  setBox(g, 10, 52, 16, 16, 55, 76, 0x8a6240, 'wood');
-  setBox(g, 11, 38, 16, 15, 40, 76, 0x5c3f28, 'wood');
+  setBox(g, 10, 52, 16, 16, 55, 76, 0x8a6240, 'timber');
+  setBox(g, 11, 38, 16, 15, 40, 76, 0x5c3f28, 'timber');
   for (let bz = 24; bz <= 68; bz += coarse ? 14 : 9) {
-    setBox(g, 12, 27, bz, 14, 52, bz + 2, 0x755134, 'wood');
+    setBox(g, 12, 27, bz, 14, 52, bz + 2, 0x755134, 'timber');
   }
   // Corner Storm-Lantern Iron Bracket & Glowing Brass Storm Lantern (X = 14, Y = 68..78, Z = 76..80)
-  setBox(g, 12, 74, 74, 16, 77, 81, 0x2a2d33, 'metal');
-  setBox(g, 12, 68, 76, 16, 74, 80, 0xd4a442, 'metal');
-  setBox(g, 13, 69, 77, 15, 73, 79, 0xffc84d, 'glow');
+  setBox(g, 12, 74, 74, 16, 77, 81, 0x2a2d33, 'forged_metal');
+  setBox(g, 12, 68, 76, 16, 74, 80, 0xd4a442, 'brass');
+  setBox(g, 13, 69, 77, 15, 73, 79, 0xffc84d, 'emissive_rune');
 
   // 5. Fixed Cedar Angler Bench with Empty Under-Bench Tackle Locker (X = 24..64, Z = 36..54, Y = 27..45)
-  setBox(g, 24, 27, 36, 64, 42, 54, 0x5c3f28, 'wood');
+  setBox(g, 24, 27, 36, 64, 42, 54, 0x5c3f28, 'timber');
   // Hollow empty under-bench tackle cavity
   clearBox(g, 27, 28, 39, 61, 41, 51);
   // Slatted cedar bench seat top (hinged tackle hatch lid)
-  setBox(g, 22, 43, 34, 66, 45, 56, 0x9c724e, 'wood');
+  setBox(g, 22, 43, 34, 66, 45, 56, 0x9c724e, 'timber');
   // Forged-iron rear hinges & front brass latch on bench lid
-  setBox(g, 30, 44, 34, 33, 46, 36, 0x2a2d33, 'metal');
-  setBox(g, 55, 44, 34, 58, 46, 36, 0x2a2d33, 'metal');
-  setBox(g, 42, 41, 54, 46, 43, 56, 0xd4a442, 'metal');
+  setBox(g, 30, 44, 34, 33, 46, 36, 0x2a2d33, 'forged_metal');
+  setBox(g, 55, 44, 34, 58, 46, 36, 0x2a2d33, 'forged_metal');
+  setBox(g, 42, 41, 54, 46, 43, 56, 0xd4a442, 'brass');
 
   // 6. Twin Empty Forged-Iron & Brass Vertical Fishing-Rod Holder Sockets along Front-Right Edge
   for (const rx of [84, 100]) {
-    setBox(g, rx - 2, 27, 77, rx + 2, 37, 81, 0x2a2d33, 'metal');
+    setBox(g, rx - 2, 27, 77, rx + 2, 37, 81, 0x2a2d33, 'forged_metal');
     clearBox(g, rx - 1, 29, 78, rx + 1, 38, 80);
-    setBox(g, rx - 2, 36, 77, rx + 2, 37, 81, 0xd4a442, 'metal');
+    setBox(g, rx - 2, 36, 77, rx + 2, 37, 81, 0xd4a442, 'brass');
     clearBox(g, rx - 1, 36, 78, rx + 1, 38, 80);
   }
 
@@ -462,7 +462,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -470,12 +470,13 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
     if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
     if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
     if (/tile|brick/.test(k)) return 'tile';
-    if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';
-    if (/silk|cloth|fabric|velvet|linen|banner|tapestry/.test(k)) return 'silk';
+    if (/thatch|straw|wicker|rattan|burlap/.test(k)) return 'thatch';
+    if (/silk|cloth|fabric|velvet|linen|banner|tapestry|rope|hemp/.test(k)) return 'silk';
     if (/fur|hide|leather|pelt/.test(k)) return 'fur';
     if (/feather|plume/.test(k)) return 'feather';
     if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
     if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
+    if (/foliage|leaf|herb/.test(k)) return 'foliage';
     return defaultPreset;
   };
   const sampler = (preset, hex) => {
@@ -490,21 +491,21 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 'timber') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

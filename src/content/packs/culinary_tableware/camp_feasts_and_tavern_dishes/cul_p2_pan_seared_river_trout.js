@@ -89,9 +89,9 @@ function buildFishPlatter(g, cx, cz) {
         // Celadon glazed rim band on outer margin
         if (y >= 4 && d >= 0.80) {
           const col = d < 0.84 ? deepCeladon : d > 0.96 ? 0xf5f2ea : celadon(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, porcelain(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, porcelain(x, y, z), 'glaze');
         }
       }
     }
@@ -112,7 +112,7 @@ function buildBrownButterSauce(g, cx, cz) {
       else if (h > 0.86) col = 0x73441a;
       else if (h > 0.55) col = 0xcf9438;
       else if (h < 0.22) col = 0xa36a1f;
-      g.set(x, 3, z, col, 'glazed_ceramic');
+      g.set(x, 3, z, col, 'glaze');
     }
   }
 }
@@ -137,7 +137,7 @@ function buildGreenBeans(g) {
         return h > 0.55 ? 0x5ea33e : h > 0.25 ? 0x4b8a2f : 0x3a7022;
       },
       0.65,
-      1
+      'foliage'
     );
   }
 }
@@ -190,19 +190,19 @@ function buildRiverTrout(g, isLod1) {
     ],
     {
       stepsPerSeg: 14,
-      matKey: 1,
+      matKey: 'scale',
       colorFn: skinColor,
     }
   );
 
   // Subtle glossy butter-baste highlight spots on upper golden crust
   for (const bx of [21, 28, 36, 43]) {
-    g.ellipsoid(bx, 9.6, 18.0, 1.4, 0.55, 1.2, 0xd4963c, 'glazed_ceramic');
+    g.ellipsoid(bx, 9.6, 18.0, 1.4, 0.55, 1.2, 0xd4963c, 'glaze');
   }
 
   // Roasted trout eye & mouth crease on head
-  g.ellipsoid(14.5, 8.2, 18.5, 1.1, 0.8, 1.1, 0xd9d0bc, 1);
-  g.set(14, 9, 18, 0x29221d, 1);
+  g.ellipsoid(14.5, 8.2, 18.5, 1.1, 0.8, 1.1, 0xd9d0bc, 'plaster');
+  g.set(14, 9, 18, 0x29221d, 'glaze');
 
   // Crisped forked tail fin (x = 51..58, z = 15..25)
   for (let u = 0; u <= 7; u += 1) {
@@ -217,8 +217,8 @@ function buildRiverTrout(g, isLod1) {
       const ty = u >= 5 ? 5 : 4;
       const isRay = Math.round(adz) % 2 === 0;
       const col = u >= 6 ? 0x4a2912 : isRay ? 0x8f5824 : 0xb37432;
-      g.set(tx, ty, tz, col, 1);
-      if (u <= 4) g.set(tx, ty + 1, tz, col, 1);
+      g.set(tx, ty, tz, col, 'scale');
+      if (u <= 4) g.set(tx, ty + 1, tz, col, 'scale');
     }
   }
 
@@ -229,8 +229,8 @@ function buildRiverTrout(g, isLod1) {
       const fx = 26 + u;
       const fz = 13 - v;
       const col = v === depth ? 0x4d2c14 : u % 2 === 0 ? 0x8a5422 : 0xa86b2e;
-      g.set(fx, 5, fz, col, 1);
-      if (v <= 1) g.set(fx, 6, fz, col, 1);
+      g.set(fx, 5, fz, col, 'scale');
+      if (v <= 1) g.set(fx, 6, fz, col, 'scale');
     }
   }
 
@@ -238,7 +238,7 @@ function buildRiverTrout(g, isLod1) {
   for (let u = 0; u <= 5; u += 1) {
     for (let v = 0; v <= 2; v += 1) {
       if (u === 5 && v === 2) continue;
-      g.set(19 + u, 5 + (v === 0 ? 1 : 0), 22 + v, u >= 4 ? 0x543016 : 0xa86e32, 1);
+      g.set(19 + u, 5 + (v === 0 ? 1 : 0), 22 + v, u >= 4 ? 0x543016 : 0xa86e32, 'scale');
     }
   }
 
@@ -338,6 +338,8 @@ function buildRiverTrout(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(68, 16, 40, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const cx = 34;
   const cz = 20;
 

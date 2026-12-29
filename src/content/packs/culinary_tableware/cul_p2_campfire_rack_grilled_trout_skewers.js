@@ -33,6 +33,8 @@ export const atomicSpec = hostSpec(
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(76, 60, 48, spec.voxelSizeMeters);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const cx = 38;
   const cz = 24;
 
@@ -62,7 +64,7 @@ export function build(id = entryId, ctx = {}) {
         let col = ashBase(x, y, z);
         if (y === topY && ((x * 7 + z * 13) & 15) === 0) col = 0x66666b;
         else if (y === topY && ((x * 5 + z * 11) & 11) === 0) col = 0x2d2c30;
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'soil');
       }
     }
   }
@@ -84,7 +86,7 @@ export function build(id = entryId, ctx = {}) {
       [cx + 12, 1, cz + 6, 0x59585e],
     ];
     for (const [px, py, pz, pcol] of ashPebbles) {
-      g.set(px, py, pz, pcol);
+      g.set(px, py, pz, pcol, 'soil');
     }
   }
 
@@ -112,7 +114,7 @@ export function build(id = entryId, ctx = {}) {
           const dy = (y - ry * 0.72) / (ry * 1.12);
           if (dx * dx + dy * dy + dz * dz <= 1.0) {
             const c = y === 0 ? 0x45423d : stoneFn(x + i * 3, y, z);
-            g.set(x, y, z, c);
+            g.set(x, y, z, c, 'stone');
           }
         }
       }
@@ -199,7 +201,7 @@ export function build(id = entryId, ctx = {}) {
           [3, 1.9],
         ],
         forgedIron,
-        'hammered_iron',
+        'iron',
       );
     }
 
@@ -215,11 +217,11 @@ export function build(id = entryId, ctx = {}) {
     }
 
     // Forged-iron reinforcement collar just below the lashing
-    g.ellipsoid(fx, forkY - 4, cz, 2.3, 1.3, 2.6, forgedIron, 'hammered_iron');
+    g.ellipsoid(fx, forkY - 4, cz, 2.3, 1.3, 2.6, forgedIron, 'iron');
 
     // Lashed hemp cord joint binding the forked A-frame and crossbar
     for (let wy = forkY - 2; wy <= forkY + 2; wy++) {
-      g.ellipsoid(fx, wy, cz, 2.55, 0.75, 2.85, hempCord);
+      g.ellipsoid(fx, wy, cz, 2.55, 0.75, 2.85, hempCord, 'fabric');
     }
     if (!isLod1) {
       // Diagonal criss-cross hemp cord wraps and tied tail ends
@@ -231,6 +233,7 @@ export function build(id = entryId, ctx = {}) {
         ],
         0x9c7847,
         0.7,
+        'fabric',
       );
       strand(
         g,
@@ -240,6 +243,7 @@ export function build(id = entryId, ctx = {}) {
         ],
         0xcfa972,
         0.7,
+        'fabric',
       );
       strand(
         g,
@@ -249,6 +253,7 @@ export function build(id = entryId, ctx = {}) {
         ],
         0xa88450,
         0,
+        'fabric',
       );
     }
   }
@@ -274,7 +279,7 @@ export function build(id = entryId, ctx = {}) {
   const backRailZ = 33;
   for (const hx of [18, 58]) {
     // Collar around main crossbar
-    g.ellipsoid(hx, forkY + 1, cz, 1.4, 2.1, 2.1, forgedIron, 'hammered_iron');
+    g.ellipsoid(hx, forkY + 1, cz, 1.4, 2.1, 2.1, forgedIron, 'iron');
     // Curved forged-iron arms extending down to front & back skewer-rest rails
     strand(
       g,
@@ -285,7 +290,7 @@ export function build(id = entryId, ctx = {}) {
       ],
       forgedIron,
       0.95,
-      'hammered_iron',
+      'iron',
     );
     strand(
       g,
@@ -296,24 +301,24 @@ export function build(id = entryId, ctx = {}) {
       ],
       forgedIron,
       0.95,
-      'hammered_iron',
+      'iron',
     );
   }
 
   // Front and back forged-iron notched skewer-rest rails
-  g.box(16, railY - 1, frontRailZ - 1, 60, railY, frontRailZ + 1, forgedIron, 'hammered_iron');
-  g.box(16, railY - 1, backRailZ - 1, 60, railY, backRailZ + 1, forgedIron, 'hammered_iron');
+  g.box(16, railY - 1, frontRailZ - 1, 60, railY, frontRailZ + 1, forgedIron, 'iron');
+  g.box(16, railY - 1, backRailZ - 1, 60, railY, backRailZ + 1, forgedIron, 'iron');
 
   // 4 notched skewer rests along both rails (2 holding grilled trout, 2 open ready notches)
   const restXs = [24, 34, 42, 52];
   for (const rx of restXs) {
     for (const rz of [frontRailZ, backRailZ]) {
       // Raised forged-iron U-cradle cheeks framing each skewer notch
-      g.box(rx - 2, railY + 1, rz - 1, rx - 2, railY + 2, rz + 1, forgedIron, 'hammered_iron');
-      g.box(rx + 2, railY + 1, rz - 1, rx + 2, railY + 2, rz + 1, forgedIron, 'hammered_iron');
+      g.box(rx - 2, railY + 1, rz - 1, rx - 2, railY + 2, rz + 1, forgedIron, 'iron');
+      g.box(rx + 2, railY + 1, rz - 1, rx + 2, railY + 2, rz + 1, forgedIron, 'iron');
       // Subtle iron stud highlight on the notch lip
-      g.set(rx - 2, railY + 2, rz, 0x5c6270, 'hammered_iron');
-      g.set(rx + 2, railY + 2, rz, 0x5c6270, 'hammered_iron');
+      g.set(rx - 2, railY + 2, rz, 0x5c6270, 'iron');
+      g.set(rx + 2, railY + 2, rz, 0x5c6270, 'iron');
     }
   }
 
@@ -333,10 +338,10 @@ export function build(id = entryId, ctx = {}) {
       ],
       forgedIron,
       0.65,
-      'hammered_iron',
+      'iron',
     );
     // Pointed iron skewer tip at the rear (-Z)
-    g.set(tx, skewY, 5, 0x727887, 'hammered_iron');
+    g.set(tx, skewY, 5, 0x727887, 'iron');
 
     // Turned wooden grip handle at the front (+Z) with forged-iron end ring
     for (let hz = 38; hz <= 43; hz++) {
@@ -344,7 +349,7 @@ export function build(id = entryId, ctx = {}) {
       g.ellipsoid(tx, skewY, hz, hr, hr, 0.6, handleWood);
     }
     // Iron ferrule ring between wood handle and iron shaft
-    g.ellipsoid(tx, skewY, 37, 1.25, 1.25, 0.55, forgedIron, 'hammered_iron');
+    g.ellipsoid(tx, skewY, 37, 1.25, 1.25, 0.55, forgedIron, 'iron');
     // Forged-iron hanging eyelet loop at the front of the handle
     strand(
       g,
@@ -357,7 +362,7 @@ export function build(id = entryId, ctx = {}) {
       ],
       forgedIron,
       0,
-      'hammered_iron',
+      'iron',
     );
 
     // Sculpted fusiform grilled river trout body (z = 14..35, tail at z = 10..14)
@@ -396,7 +401,7 @@ export function build(id = entryId, ctx = {}) {
             col = 0x5c2e16;
           }
 
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'scale');
         }
       }
     }
@@ -413,6 +418,7 @@ export function build(id = entryId, ctx = {}) {
         Math.round(skewY + spread + 0.8),
         z,
         finCol,
+        'scale',
       );
       g.box(
         tx,
@@ -422,6 +428,7 @@ export function build(id = entryId, ctx = {}) {
         Math.round(skewY - spread * 0.5),
         z,
         finCol,
+        'scale',
       );
     }
 
@@ -436,6 +443,7 @@ export function build(id = entryId, ctx = {}) {
       ],
       0x6b3516,
       0,
+      'scale',
     );
     for (const ps of [-1, 1]) {
       strand(
@@ -446,14 +454,15 @@ export function build(id = entryId, ctx = {}) {
         ],
         0x7a3d1a,
         0,
+        'scale',
       );
     }
 
     // Roasted fish eyes on both sides of the head
-    g.set(tx - 2, skewY + 1, 33, 0x241a16);
-    g.set(tx + 2, skewY + 1, 33, 0x241a16);
-    g.set(tx - 2, skewY + 1, 32, 0xd8c8a8);
-    g.set(tx + 2, skewY + 1, 32, 0xd8c8a8);
+    g.set(tx - 2, skewY + 1, 33, 0x241a16, 'glaze');
+    g.set(tx + 2, skewY + 1, 33, 0x241a16, 'glaze');
+    g.set(tx - 2, skewY + 1, 32, 0xd8c8a8, 'plaster');
+    g.set(tx + 2, skewY + 1, 32, 0xd8c8a8, 'plaster');
 
     // Lemon slices tucked into scored cuts along the top/flank of each trout
     for (const lz of [22, 28]) {
@@ -462,9 +471,15 @@ export function build(id = entryId, ctx = {}) {
         for (let ly = 0; ly <= 2; ly++) {
           if (lx * lx * 0.4 + ly * ly > 2.4) continue;
           let lCol = 0xf7d83b;
-          if (ly === 2 || Math.abs(lx) === 2) lCol = 0xdea310;
-          else if (ly === 1 && Math.abs(lx) === 1) lCol = 0xfff6cf;
-          g.set(tx + lx + sideBias, skewY + 2 + ly, lz, lCol);
+          let lMat = 'glaze';
+          if (ly === 2 || Math.abs(lx) === 2) {
+            lCol = 0xdea310;
+            lMat = 'plaster';
+          } else if (ly === 1 && Math.abs(lx) === 1) {
+            lCol = 0xfff6cf;
+            lMat = 'plaster';
+          }
+          g.set(tx + lx + sideBias, skewY + 2 + ly, lz, lCol, lMat);
         }
       }
     }
@@ -479,15 +494,16 @@ export function build(id = entryId, ctx = {}) {
       ],
       0x3a6e2c,
       0.65,
+      'foliage',
     );
-    g.set(tx, skewY + 3, 25, 0x4f8c3a);
-    g.set(tx + 1, skewY + 3, 24, 0x366628);
+    g.set(tx, skewY + 3, 25, 0x4f8c3a, 'foliage');
+    g.set(tx + 1, skewY + 3, 24, 0x366628, 'foliage');
     if (!isLod1) {
       // Fine rosemary/thyme leaf tips peeking from belly & lemon garnish
-      g.set(tx - 2, skewY - 2, 23, 0x5c9c43);
-      g.set(tx + 2, skewY - 2, 26, 0x488234);
-      g.set(tx - 1, skewY + 4, 25, 0x62a647);
-      g.set(tx + 2, skewY + 3, 27, 0x3b702c);
+      g.set(tx - 2, skewY - 2, 23, 0x5c9c43, 'foliage');
+      g.set(tx + 2, skewY - 2, 26, 0x488234, 'foliage');
+      g.set(tx - 1, skewY + 4, 25, 0x62a647, 'foliage');
+      g.set(tx + 2, skewY + 3, 27, 0x3b702c, 'foliage');
     }
   }
 

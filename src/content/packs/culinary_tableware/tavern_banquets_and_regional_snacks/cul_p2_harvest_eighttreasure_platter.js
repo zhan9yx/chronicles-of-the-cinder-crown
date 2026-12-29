@@ -87,13 +87,13 @@ function buildOctagonalTray(g, isLod1, cx, cz) {
 
         // Strictly flat grounded octagonal foot at gy = 0..1
         if (y <= 1) {
-          g.set(x, y, z, footWood(x, y, z), 1);
+          g.set(x, y, z, footWood(x, y, z), 'timber');
           continue;
         }
 
         // Solid lacquered tray base at gy = 2..3
         if (y <= 3) {
-          g.set(x, y, z, y === 2 ? deepLacquer(x, y, z) : vermilion(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, y === 2 ? deepLacquer(x, y, z) : vermilion(x, y, z), 'glaze');
           continue;
         }
 
@@ -103,9 +103,9 @@ function buildOctagonalTray(g, isLod1, cx, cz) {
             Math.abs(Math.abs(dx) - Math.abs(dz)) > 10.5 &&
             Math.abs(Math.abs(dx) - Math.abs(dz)) < 17.5;
           if (y === 8 || (y === 7 && isVertex)) {
-            g.set(x, y, z, isVertex ? brightGold : gold(x, y, z), 'hammered_brass');
+            g.set(x, y, z, isVertex ? brightGold : gold(x, y, z), 'brass');
           } else {
-            g.set(x, y, z, vermilion(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, vermilion(x, y, z), 'glaze');
           }
           continue;
         }
@@ -114,9 +114,9 @@ function buildOctagonalTray(g, isLod1, cx, cz) {
         const rad = Math.hypot(dx, dz);
         if (rad >= 10.3 && rad <= 11.9) {
           if (y === 8) {
-            g.set(x, y, z, gold(x, y, z), 'hammered_brass');
+            g.set(x, y, z, gold(x, y, z), 'brass');
           } else {
-            g.set(x, y, z, vermilion(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, vermilion(x, y, z), 'glaze');
           }
           continue;
         }
@@ -129,7 +129,7 @@ function buildOctagonalTray(g, isLod1, cx, cz) {
           const distToSeam = Math.min(sector, 1 - sector) * (Math.PI / 4) * rad;
           if (distToSeam <= 0.85) {
             const col = y === 8 ? gold(x, y, z) : dividerWood(x, y, z);
-            g.set(x, y, z, col, y === 8 ? 'hammered_brass' : 1);
+            g.set(x, y, z, col, y === 8 ? 'brass' : 'timber');
           }
         }
       }
@@ -141,11 +141,11 @@ function buildOctagonalTray(g, isLod1, cx, cz) {
     const a = (i + 0.5) * (Math.PI / 4);
     const vx = Math.round(cx + Math.cos(a) * 31.2);
     const vz = Math.round(cz + Math.sin(a) * 31.2);
-    g.ellipsoid(vx, 8.5, vz, 1.4, 0.9, 1.4, brightGold, 'hammered_brass');
+    g.ellipsoid(vx, 8.5, vz, 1.4, 0.9, 1.4, brightGold, 'brass');
     if (!isLod1) {
       const mx = Math.round(cx + Math.cos(i * (Math.PI / 4)) * 29.5);
       const mz = Math.round(cz + Math.sin(i * (Math.PI / 4)) * 29.5);
-      g.set(mx, 9, mz, brightGold, 'hammered_brass');
+      g.set(mx, 9, mz, brightGold, 'brass');
     }
   }
 }
@@ -159,12 +159,12 @@ function buildEightBays(g, isLod1, cx, cz) {
 
   // Base cushion fill per bay so trays look generously heaped (y = 4..6)
   const bayFillSpecs = [
-    { colA: 0x7a121a, colB: 0x991c24, mat: 'glazed_ceramic' }, // 0: Jujubes
-    { colA: 0xd97416, colB: 0xeb9226, mat: 'glazed_ceramic' }, // 1: Apricots
+    { colA: 0x7a121a, colB: 0x991c24, mat: 'glaze' }, // 0: Jujubes
+    { colA: 0xd97416, colB: 0xeb9226, mat: 'glaze' }, // 1: Apricots
     { colA: 0x522614, colB: 0x6b351d, mat: 1 },                // 2: Chestnuts
-    { colA: 0x8f501e, colB: 0xb06a29, mat: 'glazed_ceramic' }, // 3: Honey-walnuts
+    { colA: 0x8f501e, colB: 0xb06a29, mat: 'glaze' }, // 3: Honey-walnuts
     { colA: 0xe6dac0, colB: 0xf2ead6, mat: 1 },                // 4: Lotus seeds
-    { colA: 0x76b072, colB: 0x95cc8d, mat: 'glazed_ceramic' }, // 5: Candied melon
+    { colA: 0x76b072, colB: 0x95cc8d, mat: 'glaze' }, // 5: Candied melon
     { colA: 0xd6b880, colB: 0xe6cfa0, mat: 1 },                // 6: Pine nuts
     { colA: 0xa6202b, colB: 0xc4313d, mat: 1 },                // 7: Hawthorn rolls
   ];
@@ -206,7 +206,7 @@ function buildEightBays(g, isLod1, cx, cz) {
       1.6,
       1.7,
       (x, y, z) => (y >= 9 ? 0xb5242d : (x + z) % 2 === 0 ? 0x8c161e : 0x6b0e15),
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
@@ -225,7 +225,7 @@ function buildEightBays(g, isLod1, cx, cz) {
       1.5,
       2.0,
       (x, y, z) => (y >= 9 ? 0xf7b03b : (x + z) % 2 === 0 ? 0xe6841c : 0xc96610),
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
@@ -270,7 +270,7 @@ function buildEightBays(g, isLod1, cx, cz) {
         if (!isLod1 && y >= 9 && h > 0.85) return 0xf5e8c8;
         return h > 0.5 ? 0xba722d : 0x96551e;
       },
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
@@ -308,7 +308,7 @@ function buildEightBays(g, isLod1, cx, cz) {
       y0 + 1,
       Math.round(mz + 1),
       (x, y, z) => (y === y0 + 1 && (x + z) % 3 === 0 ? 0xeaf2e4 : (x + y) % 2 === 0 ? 0x8cc985 : 0x6ba665),
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
@@ -416,6 +416,8 @@ function buildCentralOsmanthusCakes(g, isLod1, cx, cz) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(64, 18, 64, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const cx = 32;
   const cz = 32;
 

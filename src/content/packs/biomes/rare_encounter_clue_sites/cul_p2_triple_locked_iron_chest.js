@@ -104,7 +104,7 @@ function buildIronCornerFeet(g, pal) {
   }
 
   // Recessed weathered dark-oak lower plinth apron (gy = 2..3)
-  g.box(CX - 26, 2, CZ - 15, CX + 26, 3, CZ + 15, pal.oakDeep, 1);
+  g.box(CX - 26, 2, CZ - 15, CX + 26, 3, CZ + 15, pal.oakDeep, 'timber');
 }
 
 /**
@@ -138,7 +138,7 @@ function buildIronBandedBody(g, pal, isLod1) {
 
         if (!onShell) {
           // Solid interior prevents hidden internal faces during greedy meshing
-          g.set(x, y, z, 0x2b1e15, 1);
+          g.set(x, y, z, 0x2b1e15, 'timber');
           continue;
         }
 
@@ -170,7 +170,7 @@ function buildIronBandedBody(g, pal, isLod1) {
           } else if (h > 0.72) {
             oakFn = pal.oakWeathered;
           }
-          g.set(x, y, z, oakFn(x, y, z), 1);
+          g.set(x, y, z, oakFn(x, y, z), 'timber');
         }
       }
     }
@@ -251,7 +251,7 @@ function buildArchedLid(g, pal, isLod1) {
           y === 27;
 
         if (!onOuter) {
-          g.set(x, y, z, 0x2b1e15, 1);
+          g.set(x, y, z, 0x2b1e15, 'timber');
           continue;
         }
 
@@ -277,7 +277,7 @@ function buildArchedLid(g, pal, isLod1) {
           } else if (h > 0.68) {
             oakFn = pal.oakWeathered;
           }
-          g.set(x, y, z, oakFn(x, y, z), 1);
+          g.set(x, y, z, oakFn(x, y, z), 'timber');
         }
       }
     }
@@ -354,8 +354,8 @@ function stampLockAndWaxSeal(g, pal, lockDx, metalMain, metalBright, metalAccent
 
   // Dark recessed keyhole slot on the padlock face
   const keyY = Math.round((bodyBot + bodyTop) * 0.5);
-  g.set(lx, keyY, frontZ + 2, pal.keyholeShadow(lx, keyY, frontZ + 2), 1);
-  g.set(lx, keyY - 1, frontZ + 2, pal.keyholeShadow(lx, keyY - 1, frontZ + 2), 1);
+  g.set(lx, keyY, frontZ + 2, pal.keyholeShadow(lx, keyY, frontZ + 2), 'ashlar');
+  g.set(lx, keyY - 1, frontZ + 2, pal.keyholeShadow(lx, keyY - 1, frontZ + 2), 'ashlar');
 
   // 4. Glossy embossed wax seal impression pressed beside the hasp (gy = 21..25)
   const sealX = lx + (lockDx > 0 ? -5 : 5);
@@ -366,12 +366,12 @@ function stampLockAndWaxSeal(g, pal, lockDx, metalMain, metalBright, metalAccent
       if (r > 2.2) continue;
       const isCrest = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx === 0 || dy === 0);
       const wFn = isCrest ? waxBright : waxMain;
-      g.set(sealX + dx, sealY + dy, frontZ, wFn(sealX + dx, sealY + dy, frontZ), 'glazed_ceramic');
+      g.set(sealX + dx, sealY + dy, frontZ, wFn(sealX + dx, sealY + dy, frontZ), 'glaze');
     }
   }
   // Tiny wax drip bead beneath the seal (LOD0 only)
   if (!isLod1) {
-    g.set(sealX, sealY - 3, frontZ, waxMain(sealX, sealY - 3, frontZ), 'glazed_ceramic');
+    g.set(sealX, sealY - 3, frontZ, waxMain(sealX, sealY - 3, frontZ), 'glaze');
   }
 }
 

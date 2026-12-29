@@ -56,7 +56,7 @@ function buildCeramicBowl(g, cx, cz) {
   const terracotta = paint('glaze', 0xb55031);
 
   // Strictly flat grounded ceramic foot ring at gy = 0..1 (bufMinY = 0)
-  lathe(g, cx, cz, [[0, 12.6], [1, 13.0]], bisqueFoot, 1);
+  lathe(g, cx, cz, [[0, 12.6], [1, 13.0]], bisqueFoot, 'plaster');
 
   // Wide-rimmed Tuscan-cream glazed ceramic pasta bowl (y = 2..10)
   lathe(
@@ -72,7 +72,7 @@ function buildCeramicBowl(g, cx, cz) {
       [10, 24.7],
     ],
     tuscanCream,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Carve hollow central pasta well and paint terracotta rim stripes
@@ -85,11 +85,11 @@ function buildCeramicBowl(g, cx, cz) {
           g.clear(x, y, z);
         } else if (y === 9 || y === 10) {
           if (r >= 21.1 && r <= 22.8) {
-            g.set(x, y, z, terracotta(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, terracotta(x, y, z), 'glaze');
           } else if (y === 10 && r >= 24.0 && r <= 25.0) {
-            g.set(x, y, z, 0x9c4024, 'glazed_ceramic');
+            g.set(x, y, z, 0x9c4024, 'glaze');
           } else if (y === 9 && r >= 19.3 && r <= 20.0) {
-            g.set(x, y, z, 0xc97b38, 'glazed_ceramic');
+            g.set(x, y, z, 0xc97b38, 'glaze');
           }
         }
       }
@@ -105,7 +105,7 @@ function buildPappardelleNest(g, cx, cz) {
       for (let x = cx - 16; x <= cx + 16; x += 1) {
         if (Math.hypot(x - cx, z - cz) <= rad) {
           const h = hash01(x, y, z, 13);
-          g.set(x, y, z, h > 0.5 ? 0xe5b84c : 0xd6a238, 1);
+          g.set(x, y, z, h > 0.5 ? 0xe5b84c : 0xd6a238, 'plaster');
         }
       }
     }
@@ -134,7 +134,7 @@ function buildPappardelleNest(g, cx, cz) {
       const py = 7.3 + loop * 0.65 + Math.sin(a * 4 + loop * 2) * 0.7;
       pts.push([px, py, pz]);
     }
-    strand(g, pts, ribbonColor, 1.15, 1);
+    strand(g, pts, ribbonColor, 1.15, 'plaster');
   }
 }
 
@@ -153,7 +153,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
         if (h > 0.76) col = 0xb33822;
         else if (h > 0.45) col = 0x9c2b1b;
         else if (h < 0.22) col = 0x6b1910;
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -181,9 +181,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
         const h = hash01(x, y, z, 73);
         if (y >= 12) return 0x451a11;
         return h > 0.55 ? 0x692b1c : h > 0.25 ? 0x542115 : 0x7d3724;
-      },
-      1
-    );
+      }, 'plaster');
   }
 
   // Dark olives nestled around the ragu
@@ -195,7 +193,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
     [cx - 5, 10.1, cz + 7],
   ];
   for (const [ox, oy, oz] of olives) {
-    g.ellipsoid(ox, oy, oz, 1.4, 1.1, 1.2, (x, y, z) => (y > oy + 0.4 ? 0x4a3b4f : 0x2c222e), 1);
+    g.ellipsoid(ox, oy, oz, 1.4, 1.1, 1.2, (x, y, z) => (y > oy + 0.4 ? 0x4a3b4f : 0x2c222e), 'plaster');
   }
 
   // Shaved aged white cheese curls (simplified in LOD1)
@@ -222,9 +220,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
       g,
       curl,
       (x, y, z) => ((x + y + z) % 3 === 0 ? 0xfaf5e6 : (x + z) % 2 === 0 ? 0xf2e7cb : 0xe5d5b0),
-      0.7,
-      1
-    );
+      0.7, 'plaster');
   }
 
   // Fresh bright-green basil leaves crowning the ragu
@@ -241,7 +237,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
         const lz = Math.round(leaf.z + u * leaf.dz + v * leaf.dx);
         const ly = leaf.y + (Math.abs(v) === 1 && u >= 0 ? 1 : 0);
         const col = v === 0 ? 0x7ac256 : (u + v) % 2 === 0 ? 0x3d8c29 : 0x52a838;
-        g.set(lx, ly, lz, col, 1);
+        g.set(lx, ly, lz, col, 'foliage');
       }
     }
   }
@@ -257,7 +253,7 @@ function buildCragLizardRagu(g, isLod1, cx, cz) {
           for (let y = 12; y >= 8; y -= 1) {
             if (g.isSolid(x, y, z)) {
               const col = h > 0.945 ? 0xf7f0dc : h > 0.91 ? 0x3b8526 : 0x2c221d;
-              g.set(x, Math.min(13, y + 1), z, col, 1);
+              g.set(x, Math.min(13, y + 1), z, col, h > 0.91 && h <= 0.945 ? 'foliage' : 'plaster');
               break;
             }
           }
@@ -283,14 +279,14 @@ function buildSilverFork(g, isLod1) {
     ],
     silver,
     0.85,
-    'glazed_ceramic'
+    'metal'
   );
 
   // Widened fork handle pommel
-  g.ellipsoid(48.3, 10.2, 41.5, 1.3, 0.7, 1.6, brightSilver, 'glazed_ceramic');
+  g.ellipsoid(48.3, 10.2, 41.5, 1.3, 0.7, 1.6, brightSilver, 'metal');
 
   // Fork shoulder base
-  g.box(42, 10, 20, 46, 11, 22, silver, 'glazed_ceramic');
+  g.box(42, 10, 20, 46, 11, 22, silver, 'metal');
 
   // Four slender silver tines curving slightly up at tips
   const tineXs = isLod1 ? [42, 44, 46] : [42, 43, 45, 46];
@@ -304,7 +300,7 @@ function buildSilverFork(g, isLod1) {
       ],
       brightSilver,
       0,
-      'glazed_ceramic'
+      'metal'
     );
   }
 }
@@ -312,6 +308,8 @@ function buildSilverFork(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(54, 20, 54, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const cx = 27;
   const cz = 27;
 

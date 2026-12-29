@@ -95,8 +95,8 @@ export function buildFieldsideWaterjarStand(id = entryId, ctx = {}) {
   const ironBand = paint('metal', 0x292e36); // semantic: forged_metal
 
   // 1. Grounded fieldstone paving pad (Y = 0..2)
-  g.box(CX - 22, 0, CZ - 15, CX + 22, 2, CZ + 15, flagstone);
-  g.box(CX - 23, 0, CZ - 16, CX + 23, 1, CZ + 16, stoneEdge);
+  g.box(CX - 22, 0, CZ - 15, CX + 22, 2, CZ + 15, flagstone, 'stone');
+  g.box(CX - 23, 0, CZ - 16, CX + 23, 1, CZ + 16, stoneEdge, 'ashlar');
 
   // 2. Mortised oak timber stand frame & slatted bench deck (Y = 2..47)
   // 4 corner posts grounded onto stone pad
@@ -106,30 +106,30 @@ export function buildFieldsideWaterjarStand(id = entryId, ctx = {}) {
   const pzF = CZ + 11;
   for (const px of [pxL, pxR]) {
     for (const pz of [pzB, pzF]) {
-      g.box(px - 1, 2, pz - 1, px + 1, 47, pz + 1, oakPost);
+      g.box(px - 1, 2, pz - 1, px + 1, 47, pz + 1, oakPost, 'timber');
       // Stone post-foot collar
-      g.box(px - 2, 2, pz - 2, px + 2, 4, pz + 2, stoneEdge);
+      g.box(px - 2, 2, pz - 2, px + 2, 4, pz + 2, stoneEdge, 'ashlar');
     }
   }
   // Lower bracing stretchers (Y = 7..9)
-  g.box(pxL, 7, pzB, pxR, 9, pzB + 1, oakPost);
-  g.box(pxL, 7, pzF - 1, pxR, 9, pzF, oakPost);
-  g.box(pxL, 7, pzB, pxL + 1, 9, pzF, oakPost);
-  g.box(pxR - 1, 7, pzB, pxR, 9, pzF, oakPost);
+  g.box(pxL, 7, pzB, pxR, 9, pzB + 1, oakPost, 'timber');
+  g.box(pxL, 7, pzF - 1, pxR, 9, pzF, oakPost, 'timber');
+  g.box(pxL, 7, pzB, pxL + 1, 9, pzF, oakPost, 'timber');
+  g.box(pxR - 1, 7, pzB, pxR, 9, pzF, oakPost, 'timber');
 
   // Main sturdy slatted jar platform shelf (Y = 13..16)
-  g.box(pxL - 1, 13, pzB - 1, pxR + 1, 15, pzF + 1, oakPost);
+  g.box(pxL - 1, 13, pzB - 1, pxR + 1, 15, pzF + 1, oakPost, 'timber');
   for (let z = pzB; z <= pzF; z += 3) {
-    g.box(pxL, 15, z, pxR, 16, Math.min(pzF, z + 1), oakPlank);
+    g.box(pxL, 15, z, pxR, 16, Math.min(pzF, z + 1), oakPlank, 'timber');
   }
   // Diagonal timber knee braces under top eaves beams
-  drawLineVoxel(g, pxL + 1, 38, pzF, pxL + 8, 45, pzF, 0, oakPost);
-  drawLineVoxel(g, pxR - 1, 38, pzF, pxR - 8, 45, pzF, 0, oakPost);
-  drawLineVoxel(g, pxL + 1, 38, pzB, pxL + 8, 45, pzB, 0, oakPost);
-  drawLineVoxel(g, pxR - 1, 38, pzB, pxR - 8, 45, pzB, 0, oakPost);
+  drawLineVoxel(g, pxL + 1, 38, pzF, pxL + 8, 45, pzF, 0, oakPost, 'timber');
+  drawLineVoxel(g, pxR - 1, 38, pzF, pxR - 8, 45, pzF, 0, oakPost, 'timber');
+  drawLineVoxel(g, pxL + 1, 38, pzB, pxL + 8, 45, pzB, 0, oakPost, 'timber');
+  drawLineVoxel(g, pxR - 1, 38, pzB, pxR - 8, 45, pzB, 0, oakPost, 'timber');
   // Top plate beams
-  g.box(pxL - 2, 45, pzB - 1, pxR + 2, 47, pzB + 1, oakPost);
-  g.box(pxL - 2, 45, pzF - 1, pxR + 2, 47, pzF + 1, oakPost);
+  g.box(pxL - 2, 45, pzB - 1, pxR + 2, 47, pzB + 1, oakPost, 'timber');
+  g.box(pxL - 2, 45, pzF - 1, pxR + 2, 47, pzF + 1, oakPost, 'timber');
 
   // 3. Pitched timber-shingle sun-shelter canopy roof (Y = 47..57)
   const roofH = 10;
@@ -138,15 +138,15 @@ export function buildFieldsideWaterjarStand(id = entryId, ctx = {}) {
     const z0 = CZ - zSpan;
     const z1 = CZ + zSpan;
     const col = dy % 2 === 0 ? shingleRoof : shingleDark;
-    g.box(pxL - 5, 47 + dy, z0, pxR + 5, 48 + dy, z0 + 2, col);
-    g.box(pxL - 5, 47 + dy, z1 - 2, pxR + 5, 48 + dy, z1, col);
+    g.box(pxL - 5, 47 + dy, z0, pxR + 5, 48 + dy, z0 + 2, col, 'tile');
+    g.box(pxL - 5, 47 + dy, z1 - 2, pxR + 5, 48 + dy, z1, col, 'tile');
     if (z0 + 2 < z1 - 2) {
-      g.box(pxL - 1, 47 + dy, z0 + 2, pxL + 1, 47 + dy, z1 - 2, oakPlank);
-      g.box(pxR - 1, 47 + dy, z0 + 2, pxR + 1, 47 + dy, z1 - 2, oakPlank);
+      g.box(pxL - 1, 47 + dy, z0 + 2, pxL + 1, 47 + dy, z1 - 2, oakPlank, 'timber');
+      g.box(pxR - 1, 47 + dy, z0 + 2, pxR + 1, 47 + dy, z1 - 2, oakPlank, 'timber');
     }
   }
   // Ridge beam cap
-  g.box(pxL - 6, 47 + roofH, CZ - 1, pxR + 6, 49 + roofH, CZ + 1, oakPost);
+  g.box(pxL - 6, 47 + roofH, CZ - 1, pxR + 6, 49 + roofH, CZ + 1, oakPost, 'timber');
 
   // 4. Large DRY hollow-cavity bulbous terracotta waterjar seated at (CX - 5, Y = 16..37, CZ)
   // Strictly empty closed-bottom dry clay cavity — ZERO static blue water voxels!
@@ -169,24 +169,25 @@ export function buildFieldsideWaterjarStand(id = entryId, ctx = {}) {
         if (dist <= rad && (y <= 18 || dist >= rad - 2.0)) {
           const isHoop = y === 24 || y === 31;
           const col = isHoop ? ironBand : (y > 33 ? clayGlaze : (y % 4 === 0 ? clayShade : clayMain));
-          g.box(jarX + dx, y, jarZ + dz, jarX + dx, y, jarZ + dz, col, isHoop ? 'forged_metal' : undefined);
+          const mat = isHoop ? 'forged_metal' : (y > 33 ? 'glaze' : 'tile');
+          g.box(jarX + dx, y, jarZ + dz, jarX + dx, y, jarZ + dz, col, mat);
         }
       }
     }
   }
   // Twin curved terracotta lug handles on -X and +X shoulders
-  g.box(jarX - 11, 28, jarZ - 2, jarX - 9, 33, jarZ + 2, clayShade);
-  g.box(jarX + 9, 28, jarZ - 2, jarX + 11, 33, jarZ + 2, clayShade);
+  g.box(jarX - 11, 28, jarZ - 2, jarX - 9, 33, jarZ + 2, clayShade, 'tile');
+  g.box(jarX + 9, 28, jarZ - 2, jarX + 11, 33, jarZ + 2, clayShade, 'tile');
 
   // Half-covering slatted oak wooden dust-lid resting cleanly atop jar mouth (Y = 37..38)
   for (let dz = -8; dz <= 8; dz += 1) {
     for (let dx = -8; dx <= 2; dx += 1) {
       if (Math.hypot(dx, dz) <= 8.4) {
-        g.box(jarX + dx, 37, jarZ + dz, jarX + dx, 37, jarZ + dz, oakPale);
+        g.box(jarX + dx, 37, jarZ + dz, jarX + dx, 37, jarZ + dz, oakPale, 'timber');
       }
     }
   }
-  g.box(jarX - 5, 38, jarZ - 2, jarX - 3, 39, jarZ + 2, oakPost);
+  g.box(jarX - 5, 38, jarZ - 2, jarX - 3, 39, jarZ + 2, oakPost, 'timber');
 
   // 5. Two dry stoneware mugs on the right bench shelf & hanging wooden water-dipper ladle
   for (const [mx, mz] of [[CX + 11, CZ - 4], [CX + 13, CZ + 4]]) {
@@ -195,17 +196,17 @@ export function buildFieldsideWaterjarStand(id = entryId, ctx = {}) {
         for (let dx = -2; dx <= 2; dx += 1) {
           const d = Math.hypot(dx, dz);
           if (d <= 2.4 && (y === 17 || d >= 1.2)) {
-            g.box(mx + dx, y, mz + dz, mx + dx, y, mz + dz, clayGlaze);
+            g.box(mx + dx, y, mz + dz, mx + dx, y, mz + dz, clayGlaze, 'glaze');
           }
         }
       }
     }
-    g.box(mx + 2, 18, mz, mx + 3, 21, mz, clayShade);
+    g.box(mx + 2, 18, mz, mx + 3, 21, mz, clayShade, 'tile');
   }
   // Iron peg on right front post + hanging long-handled wooden gourd ladle
   g.box(pxR - 3, 34, pzF - 1, pxR - 1, 35, pzF, ironBand, 'forged_metal');
-  drawLineVoxel(g, pxR - 3, 22, pzF - 1, pxR - 3, 34, pzF - 1, 0, oakPale);
-  g.box(pxR - 5, 19, pzF - 3, pxR - 2, 22, pzF, oakPlank);
+  drawLineVoxel(g, pxR - 3, 22, pzF - 1, pxR - 3, 34, pzF - 1, 0, oakPale, 'timber');
+  g.box(pxR - 5, 19, pzF - 3, pxR - 2, 22, pzF, oakPlank, 'timber');
   g.clearBox(pxR - 4, 20, pzF - 2, pxR - 3, 22, pzF - 1);
 
   ctx.inspectGrid?.(g, 'root');

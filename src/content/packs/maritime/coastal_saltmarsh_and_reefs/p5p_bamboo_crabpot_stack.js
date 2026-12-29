@@ -263,11 +263,11 @@ function measureOccupied(g) {
 function buildSaltCrustedPallet(g) {
   // Three sturdy driftwood runner skids resting flush on y = 0..2
   for (const rz of [12, 29, 46]) {
-    fillBox(g, 8, 0, rz, 60, 2, rz + 3, P.driftwoodDark);
+    fillBox(g, 8, 0, rz, 60, 2, rz + 3, P.driftwoodDark, 'timber');
   }
   // Top deck planks (y = 3..4) with weathered gaps
   for (let px = 8; px <= 58; px += 5) {
-    fillBox(g, px, 3, 10, px + 3, 4, 50, px % 2 === 0 ? P.driftwoodMid : P.driftwoodLight);
+    fillBox(g, px, 3, 10, px + 3, 4, 50, px % 2 === 0 ? P.driftwoodMid : P.driftwoodLight, 'timber');
     // Iron pallet nail heads along runners
     setV(g, px + 1, 4, 13, P.ironDark, 'metal');
     setV(g, px + 1, 4, 30, P.ironDark, 'metal');
@@ -275,34 +275,34 @@ function buildSaltCrustedPallet(g) {
   }
 
   // Dried white sea-salt crust patches along pallet edges
-  fillBox(g, 10, 5, 45, 16, 5, 49, P.saltCrust);
-  fillBox(g, 36, 5, 46, 43, 5, 49, P.saltCrust);
-  fillBox(g, 52, 5, 12, 58, 5, 16, P.saltCrust);
+  fillBox(g, 10, 5, 45, 16, 5, 49, P.saltCrust, 'plaster');
+  fillBox(g, 36, 5, 46, 43, 5, 49, P.saltCrust, 'plaster');
+  fillBox(g, 52, 5, 12, 58, 5, 16, P.saltCrust, 'plaster');
 
   // Solid dark-green sea-kelp clumps draped over front & side pallet planks
-  fillBox(g, 11, 4, 47, 17, 5, 50, P.kelpDark);
-  fillBox(g, 12, 2, 50, 15, 4, 51, P.kelpOlive);
-  fillBox(g, 48, 4, 45, 55, 5, 49, P.kelpOlive);
-  fillBox(g, 50, 2, 49, 53, 4, 50, P.kelpDark);
-  fillBox(g, 8, 4, 15, 11, 5, 22, P.kelpDark);
+  fillBox(g, 11, 4, 47, 17, 5, 50, P.kelpDark, 'thatch');
+  fillBox(g, 12, 2, 50, 15, 4, 51, P.kelpOlive, 'thatch');
+  fillBox(g, 48, 4, 45, 55, 5, 49, P.kelpOlive, 'thatch');
+  fillBox(g, 50, 2, 49, 53, 4, 50, P.kelpDark, 'thatch');
+  fillBox(g, 8, 4, 15, 11, 5, 22, P.kelpDark, 'thatch');
 
   // Scattered coastal seashells resting solidly on the pallet deck
-  fillBox(g, 14, 5, 43, 16, 6, 45, P.shellCream);
-  setV(g, 15, 6, 44, P.shellPink);
-  fillBox(g, 40, 5, 44, 42, 6, 46, P.shellPink);
-  fillBox(g, 54, 5, 42, 56, 6, 44, P.shellCream);
+  fillBox(g, 14, 5, 43, 16, 6, 45, P.shellCream, 'plaster');
+  setV(g, 15, 6, 44, P.shellPink, 'glaze');
+  fillBox(g, 40, 5, 44, 42, 6, 46, P.shellPink, 'glaze');
+  fillBox(g, 54, 5, 42, 56, 6, 44, P.shellCream, 'plaster');
 }
 
 function buildWovenBambooCrabPot(g, cx, baseY, cz, rx, ry, rz, opts = {}) {
   const { withCrab = false, funnelSide = 'front', withBuoy = false } = opts;
 
   // 1) Solid woven bamboo base floor & perimeter hoop (y = baseY..baseY+1)
-  fillBox(g, cx - rx, baseY, cz - rz, cx + rx, baseY + 1, cz + rz, P.bambooRim);
+  fillBox(g, cx - rx, baseY, cz - rz, cx + rx, baseY + 1, cz + rz, P.bambooRim, 'timber');
   // Subtle bamboo floor slats
   for (let x = cx - rx + 1; x <= cx + rx - 1; x++) {
     for (let z = cz - rz + 1; z <= cz + rz - 1; z++) {
       const col = (x + z) % 2 === 0 ? P.bambooDark : P.bambooMid;
-      setV(g, x, baseY + 1, z, col);
+      setV(g, x, baseY + 1, z, col, 'thatch');
     }
   }
 
@@ -328,16 +328,16 @@ function buildWovenBambooCrabPot(g, cx, baseY, cz, rx, ry, rz, opts = {}) {
         if (isHoop || (onEdgeZ && isRibX) || (onEdgeX && isRibZ) || (onRoof && (isRibX || isRibZ))) {
           const isCross = isHoop && (isRibX || isRibZ);
           const col = isCross ? P.bambooBright : (x + y + z) % 2 === 0 ? P.bambooMid : P.bambooDark;
-          setV(g, x, y, z, col);
+          setV(g, x, y, z, col, 'thatch');
         }
       }
     }
   }
 
   // Top center bamboo carry handle arch
-  fillBox(g, cx - 3, baseY + ry + 1, cz, cx + 3, baseY + ry + 1, cz, P.ropeHemp);
-  setV(g, cx - 3, baseY + ry, cz, P.ropeDark);
-  setV(g, cx + 3, baseY + ry, cz, P.ropeDark);
+  fillBox(g, cx - 3, baseY + ry + 1, cz, cx + 3, baseY + ry + 1, cz, P.ropeHemp, 'fabric');
+  setV(g, cx - 3, baseY + ry, cz, P.ropeDark, 'fabric');
+  setV(g, cx + 3, baseY + ry, cz, P.ropeDark, 'fabric');
 
   // 3) Funnel-shaped crab entrance mouth (漏斗形入口)
   const fy = baseY + 5;
@@ -348,12 +348,12 @@ function buildWovenBambooCrabPot(g, cx, baseY, cz, rx, ry, rz, opts = {}) {
       const fz = cz + rz - step;
       const rad = Math.max(1, 3 - Math.floor(step * 0.5));
       for (let dx = -rad; dx <= rad; dx++) {
-        setV(g, cx + dx, fy + rad, fz, P.bambooRim);
-        setV(g, cx + dx, fy - rad, fz, P.bambooRim);
+        setV(g, cx + dx, fy + rad, fz, P.bambooRim, 'timber');
+        setV(g, cx + dx, fy - rad, fz, P.bambooRim, 'timber');
       }
       for (let dy = -rad; dy <= rad; dy++) {
-        setV(g, cx - rad, fy + dy, fz, P.bambooDark);
-        setV(g, cx + rad, fy + dy, fz, P.bambooDark);
+        setV(g, cx - rad, fy + dy, fz, P.bambooDark, 'thatch');
+        setV(g, cx + rad, fy + dy, fz, P.bambooDark, 'thatch');
       }
     }
   } else {
@@ -363,70 +363,70 @@ function buildWovenBambooCrabPot(g, cx, baseY, cz, rx, ry, rz, opts = {}) {
       const fx = cx + rx - step;
       const rad = Math.max(1, 3 - Math.floor(step * 0.5));
       for (let dz = -rad; dz <= rad; dz++) {
-        setV(g, fx, fy + rad, cz + dz, P.bambooRim);
-        setV(g, fx, fy - rad, cz + dz, P.bambooRim);
+        setV(g, fx, fy + rad, cz + dz, P.bambooRim, 'timber');
+        setV(g, fx, fy - rad, cz + dz, P.bambooRim, 'timber');
       }
       for (let dy = -rad; dy <= rad; dy++) {
-        setV(g, fx, fy + dy, cz - rad, P.bambooDark);
-        setV(g, fx, fy + dy, cz + rad, P.bambooDark);
+        setV(g, fx, fy + dy, cz - rad, P.bambooDark, 'thatch');
+        setV(g, fx, fy + dy, cz + rad, P.bambooDark, 'thatch');
       }
     }
   }
 
   // 4) Waxed hemp binding rope straps wrapping around the trap waist
   for (let x = cx - rx; x <= cx + rx; x++) {
-    setV(g, x, baseY + 2, cz - rz, P.ropeHemp);
-    setV(g, x, baseY + 2, cz + rz, P.ropeHemp);
+    setV(g, x, baseY + 2, cz - rz, P.ropeHemp, 'fabric');
+    setV(g, x, baseY + 2, cz + rz, P.ropeHemp, 'fabric');
   }
 
   // 5) Optional Red-and-White Painted Wooden Buoy lashed to side
   if (withBuoy) {
     const bx = cx + rx + 1;
-    fillBox(g, bx, baseY + 2, cz - 2, bx + 3, baseY + 5, cz + 2, P.buoyRed);
-    fillBox(g, bx, baseY + 4, cz - 2, bx + 3, baseY + 5, cz + 2, P.buoyWhite);
-    fillBox(g, bx - 1, baseY + 3, cz, bx, baseY + 3, cz, P.ropeHemp);
+    fillBox(g, bx, baseY + 2, cz - 2, bx + 3, baseY + 5, cz + 2, P.buoyRed, 'glaze');
+    fillBox(g, bx, baseY + 4, cz - 2, bx + 3, baseY + 5, cz + 2, P.buoyWhite, 'plaster');
+    fillBox(g, bx - 1, baseY + 3, cz, bx, baseY + 3, cz, P.ropeHemp, 'fabric');
   }
 
   // 6) Vivid Scarlet Large-Clawed Sea Crab & Seashells inside the hollow cage!
   if (withCrab) {
     const cy = baseY + 2;
     // Broad scarlet carapace (6w x 3h x 5d)
-    fillBox(g, cx - 3, cy + 1, cz - 2, cx + 3, cy + 3, cz + 2, P.crabScarlet);
-    fillBox(g, cx - 2, cy + 3, cz - 1, cx + 2, cy + 3, cz + 1, P.crabDark);
+    fillBox(g, cx - 3, cy + 1, cz - 2, cx + 3, cy + 3, cz + 2, P.crabScarlet, 'glaze');
+    fillBox(g, cx - 2, cy + 3, cz - 1, cx + 2, cy + 3, cz + 1, P.crabDark, 'glaze');
     // Twin dark stalked eyes facing front (+Z)
-    setV(g, cx - 1, cy + 4, cz + 2, P.crabEye);
-    setV(g, cx + 1, cy + 4, cz + 2, P.crabEye);
+    setV(g, cx - 1, cy + 4, cz + 2, P.crabEye, 'glaze');
+    setV(g, cx + 1, cy + 4, cz + 2, P.crabEye, 'glaze');
     // Oversized raised bright-red pincer claws extending forward (+Z)
-    fillBox(g, cx - 5, cy + 1, cz + 2, cx - 3, cy + 3, cz + 5, P.crabClaw);
-    setV(g, cx - 4, cy + 2, cz + 6, P.crabClaw);
-    fillBox(g, cx + 3, cy + 1, cz + 2, cx + 5, cy + 3, cz + 5, P.crabClaw);
-    setV(g, cx + 4, cy + 2, cz + 6, P.crabClaw);
+    fillBox(g, cx - 5, cy + 1, cz + 2, cx - 3, cy + 3, cz + 5, P.crabClaw, 'glaze');
+    setV(g, cx - 4, cy + 2, cz + 6, P.crabClaw, 'glaze');
+    fillBox(g, cx + 3, cy + 1, cz + 2, cx + 5, cy + 3, cz + 5, P.crabClaw, 'glaze');
+    setV(g, cx + 4, cy + 2, cz + 6, P.crabClaw, 'glaze');
     // Six grounded crab legs anchored to cage floor (y = cy)
     for (const lz of [-2, 0, 2]) {
-      fillBox(g, cx - 6, cy, cz + lz, cx - 4, cy + 1, cz + lz, P.crabDark);
-      fillBox(g, cx + 4, cy, cz + lz, cx + 6, cy + 1, cz + lz, P.crabDark);
+      fillBox(g, cx - 6, cy, cz + lz, cx - 4, cy + 1, cz + lz, P.crabDark, 'glaze');
+      fillBox(g, cx + 4, cy, cz + lz, cx + 6, cy + 1, cz + lz, P.crabDark, 'glaze');
     }
     // Pearlescent seashells resting on the floor beside the crab
-    fillBox(g, cx - 7, cy, cz - 6, cx - 5, cy + 1, cz - 4, P.shellCream);
-    fillBox(g, cx + 5, cy, cz - 5, cx + 7, cy + 1, cz - 3, P.shellPink);
+    fillBox(g, cx - 7, cy, cz - 6, cx - 5, cy + 1, cz - 4, P.shellCream, 'plaster');
+    fillBox(g, cx + 5, cy, cz - 5, cx + 7, cy + 1, cz - 3, P.shellPink, 'glaze');
   }
 }
 
 function buildTiltedStakeAndFishingLantern(g) {
   // Grounded timber stake base chock anchored flush at y = 0 and bridged to pallet
-  fillBox(g, 58, 0, 27, 65, 4, 33, P.driftwoodDark);
+  fillBox(g, 58, 0, 27, 65, 4, 33, P.driftwoodDark, 'timber');
   // Tilted weathered dockside timber stake rising from (62, 0, 30) up to (67, 75, 30)
   for (let y = 0; y <= 75; y++) {
     const sx = Math.round(62 + (y / 75) * 5);
-    fillBox(g, sx - 1, y, 29, sx + 1, y, 31, y % 5 === 0 ? P.driftwoodLight : P.driftwoodMid);
+    fillBox(g, sx - 1, y, 29, sx + 1, y, 31, y % 5 === 0 ? P.driftwoodLight : P.driftwoodMid, 'timber');
     // Hemp rope wraps at lower brace & upper cross-arm
     if (y >= 10 && y <= 14) {
-      fillBox(g, sx - 2, y, 28, sx + 2, y, 32, P.ropeHemp);
+      fillBox(g, sx - 2, y, 28, sx + 2, y, 32, P.ropeHemp, 'fabric');
     }
   }
   // Notched cross-arm at top of stake (x: 56..71, y: 72..74, z: 29..31)
-  fillBox(g, 56, 72, 29, 71, 74, 31, P.driftwoodDark);
-  fillBox(g, 65, 71, 28, 68, 75, 32, P.ropeHemp); // lashed cross-joint
+  fillBox(g, 56, 72, 29, 71, 74, 31, P.driftwoodDark, 'timber');
+  fillBox(g, 65, 71, 28, 68, 75, 32, P.ropeHemp, 'fabric'); // lashed cross-joint
 
   // Warm Moisture-Proof Brass & Glass Fishing Lantern suspended at inner tip (x = 58, y = 56..72, z = 30)
   const lx = 58;
@@ -511,15 +511,15 @@ function buildBuoyMarkerClusterGrid() {
   const cx = 3;
   const cz = 3;
   // Hemp cord from top pivot down through buoys
-  fillBox(sg, cx, 1, cz, cx + 1, 21, cz + 1, P.ropeHemp);
+  fillBox(sg, cx, 1, cz, cx + 1, 21, cz + 1, P.ropeHemp, 'fabric');
   // Upper red-and-white wooden barrel buoy (y = 11..16)
-  fillBox(sg, 1, 11, 1, 6, 13, 6, P.buoyRed);
-  fillBox(sg, 1, 14, 1, 6, 16, 6, P.buoyWhite);
+  fillBox(sg, 1, 11, 1, 6, 13, 6, P.buoyRed, 'glaze');
+  fillBox(sg, 1, 14, 1, 6, 16, 6, P.buoyWhite, 'plaster');
   // Lower smaller white-and-red wooden marker float (y = 3..7)
-  fillBox(sg, 2, 3, 2, 5, 5, 5, P.buoyWhite);
-  fillBox(sg, 2, 6, 2, 5, 7, 5, P.buoyRed);
+  fillBox(sg, 2, 3, 2, 5, 5, 5, P.buoyWhite, 'plaster');
+  fillBox(sg, 2, 6, 2, 5, 7, 5, P.buoyRed, 'glaze');
   // Bottom knot tassel
-  fillBox(sg, cx, 0, cz, cx + 1, 2, cz + 1, P.ropeDark);
+  fillBox(sg, cx, 0, cz, cx + 1, 2, cz + 1, P.ropeDark, 'fabric');
   return sg;
 }
 
@@ -538,7 +538,7 @@ export function build(id = entryId, ctx = {}) {
   // Trap 3: Upper Stacked Crab Pot resting solidly atop Traps 1 & 2
   buildWovenBambooCrabPot(g, 33, 22, 29, 11, 16, 11, { withCrab: false, funnelSide: 'front', withBuoy: true });
   // Coiled hemp mooring line resting solidly on top of Trap 3
-  fillBox(g, 29, 39, 26, 37, 40, 32, P.ropeHemp);
+  fillBox(g, 29, 39, 26, 37, 40, 32, P.ropeHemp, 'fabric');
   clearBox(g, 31, 39, 28, 35, 40, 30);
 
   buildTiltedStakeAndFishingLantern(g);

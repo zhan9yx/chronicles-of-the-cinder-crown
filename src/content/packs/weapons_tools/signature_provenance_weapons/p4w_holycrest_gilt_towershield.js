@@ -47,6 +47,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cx = 19;
   const cz = 10;
 
@@ -74,7 +76,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const LEATHER_MAIN = paint('timber', 0x5e3824)(0, 0, 0);
   const LEATHER_DARK = paint('timber', 0x331d12)(0, 0, 0);
 
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat = 'forged_metal') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -104,7 +106,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dz = -hd; dz <= hd; dz++) {
           const isEdge = y <= 1 || Math.abs(dx) === hw;
           const col = isEdge ? STEEL_LIGHT : y === 2 ? STEEL_MID : STEEL_DARK;
-          setVox(sx + dx, y, sz + dz, col, 'metallic_forged');
+          setVox(sx + dx, y, sz + dz, col, 'forged_metal');
         }
       }
     }
@@ -133,22 +135,26 @@ export function build(idOrCtx = {}, maybeCtx) {
         const grain = (y + dx * 2) % 5 === 0;
         const isBackStrap = y === 17 || y === 34 || y === 58;
         if (isBackStrap) {
-          setVox(cx + dx, y, az - 2, adx % 4 === 0 ? GILT_MAIN : STEEL_DARK, 'metallic_forged');
-          setVox(cx + dx, y, az - 1, STEEL_DEEP, 'metallic_forged');
+          const isGilt = adx % 4 === 0;
+          setVox(cx + dx, y, az - 2, isGilt ? GILT_MAIN : STEEL_DARK, isGilt ? 'brass' : 'forged_metal');
+          setVox(cx + dx, y, az - 1, STEEL_DEEP, 'forged_metal');
         } else {
           const oakCol = plankSeam ? OAK_DARK : grain ? OAK_LIGHT : OAK_MAIN;
-          setVox(cx + dx, y, az - 2, oakCol, 'matte_voxel');
-          setVox(cx + dx, y, az - 1, OAK_DARK, 'matte_voxel');
+          setVox(cx + dx, y, az - 2, oakCol, 'timber');
+          setVox(cx + dx, y, az - 1, OAK_DARK, 'timber');
         }
       }
 
       // 前层厚钢盾板与鎏金包边 (az..az + 1)
       let faceCol = STEEL_LIGHT;
+      let faceMat = 'forged_metal';
       if (isOuterRim) {
         const rivet = (adx === halfW - 1 && y % 5 === 0) || (y === 65 && adx % 3 === 0);
         faceCol = rivet ? GILT_BRIGHT : GILT_MAIN;
+        faceMat = 'brass';
       } else if (isInnerBead) {
         faceCol = GILT_DEEP;
+        faceMat = 'brass';
       } else if (isCenterSpine) {
         faceCol = PLATINUM_BRIGHT;
       } else if (isMidFlute) {
@@ -159,13 +165,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         faceCol = sheen === 0 ? PLATINUM_BRIGHT : sheen === 4 ? STEEL_MID : STEEL_LIGHT;
       }
 
-      setVox(cx + dx, y, az, isOuterRim ? GILT_DEEP : STEEL_DARK, 'metallic_forged');
-      setVox(cx + dx, y, az + 1, faceCol, 'metallic_forged');
+      setVox(cx + dx, y, az, isOuterRim ? GILT_DEEP : STEEL_DARK, isOuterRim ? 'brass' : 'forged_metal');
+      setVox(cx + dx, y, az + 1, faceCol, faceMat);
 
       // 外圈鎏金浮雕包边略微凸起 1 层 (az + 2)
       if (isOuterRim && y >= 5) {
         const rimHighlight = (adx === halfW && y % 6 === 0) || y === 66;
-        setVox(cx + dx, y, az + 2, rimHighlight ? GILT_BRIGHT : GILT_MAIN, 'metallic_forged');
+        setVox(cx + dx, y, az + 2, rimHighlight ? GILT_BRIGHT : GILT_MAIN, 'brass');
       }
     }
   }
@@ -175,22 +181,22 @@ export function build(idOrCtx = {}, maybeCtx) {
     const az = archZAt(dx);
     const adx = Math.abs(dx);
     // 上方外凸挡箭护眉
-    setVox(cx + dx, 53, az + 2, adx % 3 === 0 ? GILT_BRIGHT : GILT_MAIN, 'metallic_forged');
-    setVox(cx + dx, 54, az + 2, GILT_DEEP, 'metallic_forged');
+    setVox(cx + dx, 53, az + 2, adx % 3 === 0 ? GILT_BRIGHT : GILT_MAIN, 'brass');
+    setVox(cx + dx, 54, az + 2, GILT_DEEP, 'brass');
     if (adx <= 8) {
-      setVox(cx + dx, 53, az + 3, GILT_BRIGHT, 'metallic_forged');
+      setVox(cx + dx, 53, az + 3, GILT_BRIGHT, 'brass');
     }
     // 下方斜面护沿
-    setVox(cx + dx, 50, az + 2, GILT_DEEP, 'metallic_forged');
-    setVox(cx + dx, 49, az + 2, GILT_DARK, 'metallic_forged');
+    setVox(cx + dx, 50, az + 2, GILT_DEEP, 'brass');
+    setVox(cx + dx, 49, az + 2, GILT_DARK, 'brass');
   }
 
   // 拱顶中央圣冠鎏金顶饰 (y = 65..67，增加拱顶辨识度)
   const topZ = archZAt(0) + 1;
-  setVox(cx, 66, topZ, GILT_BRIGHT, 'metallic_forged');
-  setVox(cx, 66, topZ + 1, GILT_BRIGHT, 'metallic_forged');
-  setVox(cx - 1, 66, topZ, GILT_MAIN, 'metallic_forged');
-  setVox(cx + 1, 66, topZ, GILT_MAIN, 'metallic_forged');
+  setVox(cx, 66, topZ, GILT_BRIGHT, 'brass');
+  setVox(cx, 66, topZ + 1, GILT_BRIGHT, 'brass');
+  setVox(cx - 1, 66, topZ, GILT_MAIN, 'brass');
+  setVox(cx + 1, 66, topZ, GILT_MAIN, 'brass');
 
   // =========================================================================
   // 3. 正面高浮雕：晨星八芒日轮 + 绯红日心宝石 + 五尖圣冠徽章 (y = 20..46)
@@ -214,18 +220,18 @@ export function build(idOrCtx = {}, maybeCtx) {
       const az = archZAt(px) + 2;
       const isTip = s >= len - 1;
       const col = isTip ? GILT_BRIGHT : s % 2 === 0 ? GILT_MAIN : GILT_DEEP;
-      setVox(cx + px, py, az, col, 'metallic_forged');
+      setVox(cx + px, py, az, col, 'brass');
       // 对角线正交补齐与加粗基部
       if (rx !== 0 && ry !== 0 && s < len) {
-        setVox(cx + px, py - ry, archZAt(px) + 2, GILT_MAIN, 'metallic_forged');
+        setVox(cx + px, py - ry, archZAt(px) + 2, GILT_MAIN, 'brass');
       }
       if (s <= 4 && rx === 0) {
-        setVox(cx - 1, py, archZAt(-1) + 2, GILT_MAIN, 'metallic_forged');
-        setVox(cx + 1, py, archZAt(1) + 2, GILT_MAIN, 'metallic_forged');
+        setVox(cx - 1, py, archZAt(-1) + 2, GILT_MAIN, 'brass');
+        setVox(cx + 1, py, archZAt(1) + 2, GILT_MAIN, 'brass');
       }
       if (s <= 4 && ry === 0) {
-        setVox(cx + px, py - 1, az, GILT_MAIN, 'metallic_forged');
-        setVox(cx + px, py + 1, az, GILT_MAIN, 'metallic_forged');
+        setVox(cx + px, py - 1, az, GILT_MAIN, 'brass');
+        setVox(cx + px, py + 1, az, GILT_MAIN, 'brass');
       }
     }
   }
@@ -238,11 +244,11 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (m > 4) continue;
       const az = archZAt(dx) + 2;
       if (m >= 3) {
-        setVox(cx + dx, sunY + dy, az, m === 4 ? GILT_DEEP : GILT_BRIGHT, 'metallic_forged');
+        setVox(cx + dx, sunY + dy, az, m === 4 ? GILT_DEEP : GILT_BRIGHT, 'brass');
       } else {
-        setVox(cx + dx, sunY + dy, az, m === 2 ? RUBY_DEEP : RUBY_CORE, 'matte_voxel');
+        setVox(cx + dx, sunY + dy, az, m === 2 ? RUBY_DEEP : RUBY_CORE, 'glass');
         if (m <= 1) {
-          setVox(cx + dx, sunY + dy, az + 1, m === 0 ? RUBY_GLOW : RUBY_CORE, m === 0 ? 'emissive_rune' : 'matte_voxel');
+          setVox(cx + dx, sunY + dy, az + 1, m === 0 ? RUBY_GLOW : RUBY_CORE, m === 0 ? 'emissive_rune' : 'glass');
         }
       }
     }
@@ -256,9 +262,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let y = 38; y <= 40; y++) {
       const isGem = y === 39 && (dx === -4 || dx === 0 || dx === 4);
       const col = isGem ? RUBY_CORE : y === 40 ? GILT_BRIGHT : y === 38 ? GILT_DEEP : GILT_MAIN;
-      setVox(cx + dx, y, az, col, isGem ? 'matte_voxel' : 'metallic_forged');
+      setVox(cx + dx, y, az, col, isGem ? 'glass' : 'brass');
       if (Math.abs(dx) <= 4 && y === 39) {
-        setVox(cx + dx, y, az + 1, isGem ? RUBY_GLOW : GILT_MAIN, isGem ? 'emissive_rune' : 'metallic_forged');
+        setVox(cx + dx, y, az + 1, isGem ? RUBY_GLOW : GILT_MAIN, isGem ? 'emissive_rune' : 'brass');
       }
     }
   }
@@ -274,11 +280,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     const az = archZAt(sx) + 2;
     for (let y = 41; y <= topY; y++) {
       const isPeak = y === topY;
-      setVox(cx + sx, y, az, isPeak ? PLATINUM_BRIGHT : GILT_MAIN, 'metallic_forged');
+      setVox(cx + sx, y, az, isPeak ? PLATINUM_BRIGHT : GILT_MAIN, isPeak ? 'forged_metal' : 'brass');
       if (sx === 0 && y <= 44) {
-        setVox(cx - 1, y, az, GILT_DEEP, 'metallic_forged');
-        setVox(cx + 1, y, az, GILT_DEEP, 'metallic_forged');
-        setVox(cx, y, az + 1, y === 44 ? PLATINUM_BRIGHT : GILT_BRIGHT, 'metallic_forged');
+        setVox(cx - 1, y, az, GILT_DEEP, 'brass');
+        setVox(cx + 1, y, az, GILT_DEEP, 'brass');
+        setVox(cx, y, az + 1, y === 44 ? PLATINUM_BRIGHT : GILT_BRIGHT, y === 44 ? 'forged_metal' : 'brass');
       }
     }
   }
@@ -292,30 +298,30 @@ export function build(idOrCtx = {}, maybeCtx) {
       const az = archZAt(side * 6) - 2;
       for (let z = cz - 4; z <= az; z++) {
         for (let dy = -1; dy <= 1; dy++) {
-          setVox(ax, sy + dy, z, LEATHER_MAIN, 'matte_voxel');
-          setVox(ax - side, sy + dy, z, LEATHER_DARK, 'matte_voxel');
+          setVox(ax, sy + dy, z, LEATHER_MAIN, 'fur');
+          setVox(ax - side, sy + dy, z, LEATHER_DARK, 'fur');
         }
       }
     }
     for (let dx = -6; dx <= 6; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const col = dy === 0 ? LEATHER_LIGHT : LEATHER_MAIN;
-        setVox(cx + dx, sy + dy, cz - 4, col, 'matte_voxel');
-        setVox(cx + dx, sy + dy, cz - 3, LEATHER_DARK, 'matte_voxel');
+        setVox(cx + dx, sy + dy, cz - 4, col, 'fur');
+        setVox(cx + dx, sy + dy, cz - 3, LEATHER_DARK, 'fur');
       }
     }
     // 臂带中央鎏金扣环
-    setVox(cx, sy, cz - 5, GILT_BRIGHT, 'metallic_forged');
-    setVox(cx - 1, sy, cz - 5, GILT_DEEP, 'metallic_forged');
-    setVox(cx + 1, sy, cz - 5, GILT_DEEP, 'metallic_forged');
+    setVox(cx, sy, cz - 5, GILT_BRIGHT, 'brass');
+    setVox(cx - 1, sy, cz - 5, GILT_DEEP, 'brass');
+    setVox(cx + 1, sy, cz - 5, GILT_DEEP, 'brass');
   }
 
   // 右侧精钢竖向主握把 (x = cx + 6, y = 26..41)
   for (let y = 26; y <= 41; y++) {
     const isWrap = y % 2 === 0;
-    setVox(cx + 6, y, cz - 4, isWrap ? LEATHER_LIGHT : STEEL_MID, isWrap ? 'matte_voxel' : 'metallic_forged');
-    setVox(cx + 6, y, cz - 3, STEEL_DARK, 'metallic_forged');
-    setVox(cx + 5, y, cz - 4, isWrap ? LEATHER_DARK : STEEL_DEEP, isWrap ? 'matte_voxel' : 'metallic_forged');
+    setVox(cx + 6, y, cz - 4, isWrap ? LEATHER_LIGHT : STEEL_MID, isWrap ? 'fur' : 'forged_metal');
+    setVox(cx + 6, y, cz - 3, STEEL_DARK, 'forged_metal');
+    setVox(cx + 5, y, cz - 4, isWrap ? LEATHER_DARK : STEEL_DEEP, isWrap ? 'fur' : 'forged_metal');
   }
 
   return finish(entryId, g, ctx, {

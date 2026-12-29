@@ -98,10 +98,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_glow';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
+const MAT_GLOW = 'emissive_rune';
 
 const PAL = Object.freeze({
   // Charred volcanic basalt & scoria rubble mound (matte solid)

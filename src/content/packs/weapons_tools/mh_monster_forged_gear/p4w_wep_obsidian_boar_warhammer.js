@@ -105,7 +105,7 @@ function sculptPommelAndCharredHaft(g) {
         } else {
           const isEdge = Math.abs(dx) === r || Math.abs(dz) === r;
           const col = y === 0 || isEdge ? PAL.ironBright : PAL.ironDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -124,15 +124,15 @@ function sculptPommelAndCharredHaft(g) {
         if (isFerrule) {
           const isRim = Math.abs(dx) === r || Math.abs(dz) === r;
           const col = isRim ? PAL.ironMid : PAL.ironDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         } else if (isLowerGrip || isUpperGrip) {
           const diag = (y + dx + dz) % 4;
           const col = diag === 0 ? PAL.hideStitch : (diag === 2 ? PAL.hideMid : PAL.hideDark);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fur');
         } else {
           // Charred wood shaft with longitudinal ash-grain ridges
           const isGrain = (dx === 0 || dz === 0) && ((y % 5) <= 2);
-          g.set(CX + dx, y, CZ + dz, isGrain ? PAL.woodAsh : PAL.woodChar);
+          g.set(CX + dx, y, CZ + dz, isGrain ? PAL.woodAsh : PAL.woodChar, 'timber');
         }
       }
     }
@@ -142,8 +142,8 @@ function sculptPommelAndCharredHaft(g) {
       const isRivet = y === 59 || y === 62 || y === 65;
       const col = isRivet ? PAL.ironBright : PAL.ironMid;
       for (const s of [-1, 1]) {
-        g.set(CX + s * 3, y, CZ, col, 'metallic_forged');
-        g.set(CX, y, CZ + s * 3, col, 'metallic_forged');
+        g.set(CX + s * 3, y, CZ, col, 'forged_metal');
+        g.set(CX, y, CZ + s * 3, col, 'forged_metal');
       }
     }
   }
@@ -195,7 +195,7 @@ function sculptObsidianHammerHead(g) {
           } else {
             col = facet <= 1 ? PAL.obsViolet : PAL.obsDeep;
           }
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'stone');
         }
       }
     }
@@ -211,10 +211,10 @@ function sculptObsidianHammerHead(g) {
         const isSpike = Math.abs(dz) <= 1 && Math.abs(dx) <= 1;
         if (isSpike) {
           const col = y >= 92 ? PAL.ironBright : PAL.ironMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         } else if (y <= 91) {
           const col = Math.abs(dz) === zSpan ? PAL.obsGlint : PAL.obsViolet;
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'stone');
         }
       }
     }
@@ -234,7 +234,7 @@ function sculptForgedIronCage(g) {
         if (ax === 8 && (y <= 67 || y >= 87 || Math.abs(dz) >= 3)) continue;
         const isRivet = ax === 8 && (y === 72 || y === 77 || y === 82) && Math.abs(dz) === 2;
         const col = isRivet ? PAL.ironBright : (isEdgeZ ? PAL.ironMid : PAL.ironDark);
-        g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+        g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
       }
     }
   }
@@ -249,8 +249,8 @@ function sculptForgedIronCage(g) {
         const isBorder = Math.abs(dx) === xHalf || dy === 8;
         if (!isBorder) continue;
         const col = ((dx + y) % 3 === 0) ? PAL.ironBright : PAL.ironMid;
-        g.set(CX + dx, y, zFace, col, 'metallic_forged');
-        g.set(CX + dx, y, zFace + zDir, PAL.ironDark, 'metallic_forged');
+        g.set(CX + dx, y, zFace, col, 'forged_metal');
+        g.set(CX + dx, y, zFace + zDir, PAL.ironDark, 'forged_metal');
       }
     }
   }
@@ -260,8 +260,8 @@ function sculptCurvedBoarTusks(g) {
   // Primary twin forward-and-upward sweeping ivory boar-tusk side wings
   for (const side of [-1, 1]) {
     // Heavy iron socket collar anchoring tusk root into hammer flank
-    setSphere(g, CX + side * 8, 74, CZ + 4, 2.8, PAL.ironMid, 'metallic_forged');
-    setSphere(g, CX + side * 7, 74, CZ + 4, 2.6, PAL.ironDark, 'metallic_forged');
+    setSphere(g, CX + side * 8, 74, CZ + 4, 2.8, PAL.ironMid, 'forged_metal');
+    setSphere(g, CX + side * 7, 74, CZ + 4, 2.6, PAL.ironDark, 'forged_metal');
 
     const steps = 28;
     for (let i = 0; i <= steps; i++) {
@@ -276,11 +276,11 @@ function sculptCurvedBoarTusks(g) {
       else if (t < 0.42) col = PAL.tuskMid;
       else if (t > 0.82) col = PAL.tuskTip;
 
-      setSphere(g, Math.round(fx), Math.round(fy), Math.round(fz), radius, col);
+      setSphere(g, Math.round(fx), Math.round(fy), Math.round(fz), radius, col, 'plaster');
     }
 
     // Secondary shorter rear-sweeping piercing boar tusks (-Z side)
-    setSphere(g, CX + side * 7, 78, CZ - 5, 2.3, PAL.ironMid, 'metallic_forged');
+    setSphere(g, CX + side * 7, 78, CZ - 5, 2.3, PAL.ironMid, 'forged_metal');
     const backSteps = 18;
     for (let i = 0; i <= backSteps; i++) {
       const t = i / backSteps;
@@ -294,7 +294,7 @@ function sculptCurvedBoarTusks(g) {
       else if (t < 0.48) col = PAL.tuskMid;
       else if (t > 0.82) col = PAL.tuskTip;
 
-      setSphere(g, Math.round(fx), Math.round(fy), Math.round(fz), radius, col);
+      setSphere(g, Math.round(fx), Math.round(fy), Math.round(fz), radius, col, 'plaster');
     }
   }
 }
@@ -305,6 +305,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   sculptPommelAndCharredHaft(g);
   sculptObsidianHammerHead(g);
@@ -329,7 +331,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

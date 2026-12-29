@@ -89,32 +89,35 @@ const PAL = Object.freeze({
   eyeObsidian: 0x1c191a,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_HORN = 'plaster';
+const MAT_LEATHER = 'fur';
+const MAT_OBSIDIAN = 'glaze';
 
 /**
  * 1. Cast-bronze bull-head counterweight pommel grounded cleanly at y = 0 (y = 0..8).
  */
 function buildBullHeadPommel(g, cx, cz) {
   // Grounded flat muzzle base (y = 0..2)
-  g.box(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2, PAL.bronzeMid, MAT_METAL);
-  g.box(cx - 1, 0, cz - 2, cx + 1, 0, cz + 2, PAL.bronzeDark, MAT_METAL);
+  g.box(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2, PAL.bronzeMid, MAT_BRASS);
+  g.box(cx - 1, 0, cz - 2, cx + 1, 0, cz + 2, PAL.bronzeDark, MAT_BRASS);
   // Sculpted bronze bull head block (y = 2..7)
-  g.box(cx - 3, 2, cz - 2, cx + 3, 6, cz + 2, PAL.bronzeMid, MAT_METAL);
-  g.box(cx - 2, 2, cz - 3, cx + 2, 6, cz + 3, PAL.bronzeBright, MAT_METAL);
+  g.box(cx - 3, 2, cz - 2, cx + 3, 6, cz + 2, PAL.bronzeMid, MAT_BRASS);
+  g.box(cx - 2, 2, cz - 3, cx + 2, 6, cz + 3, PAL.bronzeBright, MAT_BRASS);
   // Nose ring boss on front/back muzzle (y = 1..2)
-  g.box(cx - 1, 1, cz - 3, cx + 1, 2, cz - 3, PAL.bronzeHighlight, MAT_METAL);
-  g.box(cx - 1, 1, cz + 3, cx + 1, 2, cz + 3, PAL.bronzeHighlight, MAT_METAL);
+  g.box(cx - 1, 1, cz - 3, cx + 1, 2, cz - 3, PAL.bronzeHighlight, MAT_BRASS);
+  g.box(cx - 1, 1, cz + 3, cx + 1, 2, cz + 3, PAL.bronzeHighlight, MAT_BRASS);
   // Dark inlaid obsidian eyes & raised bronze brow ridges
   for (const sz of [-3, 3]) {
-    g.set(cx - 2, 4, cz + sz, PAL.eyeObsidian, MAT_MATTE);
-    g.set(cx + 2, 4, cz + sz, PAL.eyeObsidian, MAT_MATTE);
-    g.box(cx - 2, 5, cz + sz, cx + 2, 5, cz + sz, PAL.bronzeHighlight, MAT_METAL);
+    g.set(cx - 2, 4, cz + sz, PAL.eyeObsidian, MAT_OBSIDIAN);
+    g.set(cx + 2, 4, cz + sz, PAL.eyeObsidian, MAT_OBSIDIAN);
+    g.box(cx - 2, 5, cz + sz, cx + 2, 5, cz + sz, PAL.bronzeHighlight, MAT_BRASS);
   }
   // Stubby upward-curling bronze pommel horns flanking the grip base (y = 5..8)
   for (const sx of [-1, 1]) {
-    g.box(cx + sx * 3, 5, cz - 1, cx + sx * 4, 6, cz + 1, PAL.bronzeBright, MAT_METAL);
-    g.box(cx + sx * 4, 6, cz, cx + sx * 4, 7, cz, PAL.bronzeHighlight, MAT_METAL);
+    g.box(cx + sx * 3, 5, cz - 1, cx + sx * 4, 6, cz + 1, PAL.bronzeBright, MAT_BRASS);
+    g.box(cx + sx * 4, 6, cz, cx + sx * 4, 7, cz, PAL.bronzeHighlight, MAT_BRASS);
   }
   // Forged-steel pommel-to-hilt collar (y = 7..8)
   g.box(cx - 2, 7, cz - 2, cx + 2, 8, cz + 2, PAL.steelMid, MAT_METAL);
@@ -139,13 +142,14 @@ function buildTwoHandedHilt(g, cx, cz) {
 
         if (isMidRing || isEndBolster) {
           const col = (dx + y) % 2 === 0 ? PAL.bronzeBright : PAL.bronzeDark;
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, MAT_BRASS);
           continue;
         }
 
         // Steel tang spine ribs visible along the narrow -X / +X sides
         if (Math.abs(dx) === halfX && dz === 0) {
-          g.set(x, y, z, (y % 4 === 0) ? PAL.bronzeMid : PAL.steelMid, MAT_METAL);
+          const isBronze = y % 4 === 0;
+          g.set(x, y, z, isBronze ? PAL.bronzeMid : PAL.steelMid, isBronze ? MAT_BRASS : MAT_METAL);
           continue;
         }
 
@@ -155,7 +159,7 @@ function buildTwoHandedHilt(g, cx, cz) {
         if (Math.abs(dz) === halfZ && spiral === 2 && Math.abs(dx) <= 1) {
           col = PAL.rawhideLace;
         }
-        g.set(x, y, z, col, MAT_MATTE);
+        g.set(x, y, z, col, MAT_LEATHER);
       }
     }
   }
@@ -167,15 +171,15 @@ function buildTwoHandedHilt(g, cx, cz) {
 function buildRedhornCrossguard(g, cx, cz) {
   // Central heavy forged-bronze & blackened-steel crossguard hub (x = cx-6..cx+6, y = 29..35)
   g.box(cx - 5, 29, cz - 3, cx + 5, 35, cz + 3, PAL.steelDark, MAT_METAL);
-  g.box(cx - 6, 30, cz - 2, cx + 6, 34, cz + 2, PAL.bronzeMid, MAT_METAL);
+  g.box(cx - 6, 30, cz - 2, cx + 6, 34, cz + 2, PAL.bronzeMid, MAT_BRASS);
   // Raised bronze aurochs brow-crest plaque on both faces (cz-3 & cz+3)
   for (const sz of [-3, 3]) {
-    g.box(cx - 4, 31, cz + sz, cx + 4, 33, cz + sz, PAL.bronzeBright, MAT_METAL);
-    g.box(cx - 2, 30, cz + sz, cx + 2, 34, cz + sz, PAL.bronzeHighlight, MAT_METAL);
-    g.set(cx, 32, cz + sz, PAL.redhornBright, MAT_MATTE);
+    g.box(cx - 4, 31, cz + sz, cx + 4, 33, cz + sz, PAL.bronzeBright, MAT_BRASS);
+    g.box(cx - 2, 30, cz + sz, cx + 2, 34, cz + sz, PAL.bronzeHighlight, MAT_BRASS);
+    g.set(cx, 32, cz + sz, PAL.redhornBright, MAT_HORN);
     // Flanking copper-bronze studs
-    g.set(cx - 4, 32, cz + sz, PAL.bronzeHighlight, MAT_METAL);
-    g.set(cx + 4, 32, cz + sz, PAL.bronzeHighlight, MAT_METAL);
+    g.set(cx - 4, 32, cz + sz, PAL.bronzeHighlight, MAT_BRASS);
+    g.set(cx + 4, 32, cz + sz, PAL.bronzeHighlight, MAT_BRASS);
   }
 
   // Twin sweeping curved Redhorn Aurochs horns along -X and +X (dx = ±6 .. ±17)
@@ -204,17 +208,17 @@ function buildRedhornCrossguard(g, cx, cz) {
 
             if (isCollar) {
               const col = (step === 0) ? PAL.bronzeDark : PAL.bronzeBright;
-              g.set(x, y, z, col, MAT_METAL);
+              g.set(x, y, z, col, MAT_BRASS);
             } else if (isIvoryTip) {
               const col = (step === 11 || dy > 0) ? PAL.ivoryTip : PAL.ivoryShaded;
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_HORN);
             } else {
               // Segmented crimson bull-horn growth rings
               const ring = step % 2 === 0;
               let col = ring ? PAL.redhornMid : PAL.redhornDark;
               if (dy === radY) col = ring ? PAL.redhornRidge : PAL.redhornBright;
               else if (dy === -radY) col = PAL.redhornAbyss;
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_HORN);
             }
           }
         }
@@ -293,7 +297,7 @@ function buildCleaverBlade(g, cx, cz) {
         if (dx <= -2 && y <= 92) {
           if (isBronzeClamp && distFromSpine <= 4) {
             const col = (Math.abs(dz) === halfZ) ? PAL.bronzeBright : PAL.bronzeMid;
-            g.set(x, y, z, col, MAT_METAL);
+            g.set(x, y, z, col, MAT_BRASS);
             continue;
           }
           // Segmented redhorn carapace plates with subtle ridges
@@ -304,7 +308,7 @@ function buildCleaverBlade(g, cx, cz) {
           else if (distFromSpine === 0) col = (y % 2 === 0) ? PAL.redhornRidge : PAL.redhornBright;
           else if (Math.abs(dz) === halfZ && (y + x) % 3 === 0) col = PAL.redhornBright;
           else if (Math.abs(dz) === halfZ && dx === -2) col = PAL.redhornRidge;
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_HORN);
           continue;
         }
 
@@ -334,17 +338,17 @@ function buildCleaverBlade(g, cx, cz) {
 
     // Protruding dorsal horn spurs just above each spine notch (y = 50, 64, 78)
     if (y === 50 || y === 64 || y === 78) {
-      g.box(cx - 8, y, cz - 1, cx - 8, y + 1, cz + 1, PAL.redhornRidge, MAT_MATTE);
-      g.set(cx - 9, y + 1, cz, PAL.ivoryShaded, MAT_MATTE);
+      g.box(cx - 8, y, cz - 1, cx - 8, y + 1, cz + 1, PAL.redhornRidge, MAT_HORN);
+      g.set(cx - 9, y + 1, cz, PAL.ivoryShaded, MAT_HORN);
     }
   }
 
   // 6 raised forged-bronze structural rivets seated inside the recessed fuller channel
   const rivetYs = [43, 51, 59, 67, 75, 82];
   for (const ry of rivetYs) {
-    g.box(cx, ry, cz - 2, cx, ry + 1, cz + 2, PAL.bronzeBright, MAT_METAL);
-    g.set(cx, ry, cz - 2, PAL.bronzeHighlight, MAT_METAL);
-    g.set(cx, ry, cz + 2, PAL.bronzeHighlight, MAT_METAL);
+    g.box(cx, ry, cz - 2, cx, ry + 1, cz + 2, PAL.bronzeBright, MAT_BRASS);
+    g.set(cx, ry, cz - 2, PAL.bronzeHighlight, MAT_BRASS);
+    g.set(cx, ry, cz + 2, PAL.bronzeHighlight, MAT_BRASS);
   }
 }
 
@@ -354,6 +358,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cx = Math.floor(DIM_X / 2);
   const cz = Math.floor(DIM_Z / 2);
 

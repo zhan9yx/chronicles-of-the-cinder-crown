@@ -121,7 +121,10 @@ function paintSphere(g, cx, cy, cz, rx, ry, rz, color, mat = 1) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
 
   // =========================================================================
   // 1. GROUNDED PALE-GOLD & VEINSILVER MONASTIC FERRULE (y = 0..7, minY = 0)
@@ -135,10 +138,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d2 = dx * dx + dz * dz;
         if (d2 > r2) continue;
         if (y === 3 || y === 6) {
-          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.silverBright : PAL.silverDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.silverBright : PAL.silverDark, 'forged_metal');
         } else {
           const col = y === 0 ? PAL.goldDeep : (d2 > r2 * 0.55 ? PAL.goldBright : PAL.goldMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -158,7 +161,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d2 > r2) continue;
 
         if (isGripRing) {
-          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.goldBright : PAL.goldMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, d2 > r2 * 0.55 ? PAL.goldBright : PAL.goldMid, 'brass');
           continue;
         }
 
@@ -167,10 +170,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           const cordA = (y + dx + dz + 16) % 5 === 0;
           const cordB = (y - dx + dz + 16) % 5 === 0;
           if (cordA || cordB) {
-            g.set(CX + dx, y, CZ + dz, PAL.cordDark, 1);
+            g.set(CX + dx, y, CZ + dz, PAL.cordDark, 'fabric');
           } else {
             const col = ((y + dx) & 1) === 0 ? PAL.velvetLight : ((y & 2) === 0 ? PAL.velvetMid : PAL.velvetDark);
-            g.set(CX + dx, y, CZ + dz, col, 1);
+            g.set(CX + dx, y, CZ + dz, col, 'fabric');
           }
           continue;
         }
@@ -179,13 +182,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         const angleStep = Math.round(Math.atan2(dz, dx) * 2.5);
         const phase = (y + angleStep + 40) % 9;
         if (phase === 0 && d2 > r2 * 0.35) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldMid, 'brass');
         } else if (phase === 1 && d2 > r2 * 0.45) {
-          g.set(CX + dx, y, CZ + dz, PAL.silverMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.silverMid, 'forged_metal');
         } else {
           const grain = ((y + dx * 2 + dz) % 4 === 0);
           const col = grain ? PAL.moonwoodShade : ((dx + dz) >= 0 ? PAL.moonwoodBright : PAL.moonwoodMid);
-          g.set(CX + dx, y, CZ + dz, col, 1);
+          g.set(CX + dx, y, CZ + dz, col, 'timber');
         }
       }
     }
@@ -204,10 +207,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d2 > 1.0) continue;
         const isSilverPetal = y >= 67 && y <= 69 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && d2 > 0.55;
         if (isSilverPetal) {
-          g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'forged_metal');
         } else {
           const col = y === 65 || y === 71 ? PAL.goldDeep : (d2 > 0.6 ? PAL.goldBright : PAL.goldMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -215,13 +218,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Collar front & back moonstone cabochons
   for (const sz of [-4, 4]) {
     g.set(CX, 68, CZ + sz, PAL.moonstoneGlow, 'emissive_rune');
-    g.set(CX - 1, 68, CZ + sz, PAL.moonstoneMid, 'translucent_crystal');
-    g.set(CX + 1, 68, CZ + sz, PAL.moonstoneMid, 'translucent_crystal');
+    g.set(CX - 1, 68, CZ + sz, PAL.moonstoneMid, 'glass');
+    g.set(CX + 1, 68, CZ + sz, PAL.moonstoneMid, 'glass');
   }
 
   // Solid carved moonwood & gold bridge connecting lotus neck to mirror base (y = 71..76)
-  g.box(CX - 2, 71, CZ - 2, CX + 3, 76, CZ + 2, PAL.moonwoodMid, 1);
-  g.box(CX - 1, 71, CZ - 2, CX + 2, 75, CZ + 2, PAL.goldMid, 'metallic_forged');
+  g.box(CX - 2, 71, CZ - 2, CX + 3, 76, CZ + 2, PAL.moonwoodMid, 'timber');
+  g.box(CX - 1, 71, CZ - 2, CX + 2, 75, CZ + 2, PAL.goldMid, 'brass');
 
   // =========================================================================
   // 4. SWEEPING ASYMMETRICAL MOONWOOD CRESCENT CRADLE (y = 69..99)
@@ -249,17 +252,17 @@ export function build(idOrCtx = {}, maybeCtx) {
     const radXY = 2.4 * (1 - u * 0.52);
     const radZ = 2.2 * (1 - u * 0.45);
     const colWood = (s % 4 === 0) ? PAL.moonwoodShade : ((s & 1) === 0 ? PAL.moonwoodBright : PAL.moonwoodMid);
-    paintSphere(g, x, y, CZ, radXY, radXY, radZ, colWood, 1);
+    paintSphere(g, x, y, CZ, radXY, radXY, radZ, colWood, 'timber');
 
     // Outer hammered pale-gold spine trim along the crescent back
     const outX = x - 1.15 * (1 - u * 0.35);
     const outY = y + 0.65 * u;
     paintSphere(g, outX, outY, CZ, Math.max(0.95, radXY * 0.55), Math.max(0.95, radXY * 0.55), Math.max(1.0, radZ * 0.65),
-      (s % 3 === 0) ? PAL.goldBright : PAL.goldMid, 'metallic_forged');
+      (s % 3 === 0) ? PAL.goldBright : PAL.goldMid, 'brass');
   }
   // Tapered gilt crescent horn finial tip
-  g.box(CX + 7, 97, CZ - 1, CX + 9, 98, CZ + 1, PAL.goldBright, 'metallic_forged');
-  g.set(CX + 10, 97, CZ, PAL.mirrorWhite, 'metallic_forged');
+  g.box(CX + 7, 97, CZ - 1, CX + 9, 98, CZ + 1, PAL.goldBright, 'brass');
+  g.set(CX + 10, 97, CZ, PAL.mirrorWhite, 'forged_metal');
 
   // =========================================================================
   // 5. POLISHED VEINSILVER MIRROR DISC & 4 MOONSTONES (MX = CX + 1, MY = 83)
@@ -274,7 +277,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Beveled dark-silver & pale-gold mirror bezel frame
         const isGoldRim = r >= 6.7 || ((Math.abs(dx) + Math.abs(dy)) % 4 === 0);
         const bezelCol = isGoldRim ? PAL.goldMid : PAL.silverDark;
-        g.box(MX + dx, MY + dy, CZ - 2, MX + dx, MY + dy, CZ + 2, bezelCol, 'metallic_forged');
+        g.box(MX + dx, MY + dy, CZ - 2, MX + dx, MY + dy, CZ + 2, bezelCol, isGoldRim ? 'brass' : 'forged_metal');
       } else {
         // High-reflectance polished veinsilver mirror plate with diagonal lunar sheen
         const diag = dx + dy;
@@ -289,7 +292,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (r > 3.6 && r < 4.5 && innerR > 3.9 && dx < 1) {
           mirrorCol = PAL.silverDark;
         }
-        g.box(MX + dx, MY + dy, CZ - 1, MX + dx, MY + dy, CZ + 1, mirrorCol, 'metallic_forged');
+        g.box(MX + dx, MY + dy, CZ - 1, MX + dx, MY + dy, CZ + 1, mirrorCol, 'forged_metal');
       }
     }
   }
@@ -302,21 +305,21 @@ export function build(idOrCtx = {}, maybeCtx) {
     [MX - 7, MY],
   ];
   for (const [gx, gy] of gemOffsets) {
-    g.box(gx - 1, gy - 1, CZ - 2, gx + 1, gy + 1, CZ + 2, PAL.moonstoneDeep, 'translucent_crystal');
+    g.box(gx - 1, gy - 1, CZ - 2, gx + 1, gy + 1, CZ + 2, PAL.moonstoneDeep, 'glass');
     g.box(gx, gy, CZ - 3, gx, gy, CZ + 3, PAL.moonstoneGlow, 'emissive_rune');
-    g.set(gx, gy, CZ - 2, PAL.moonstoneMid, 'translucent_crystal');
-    g.set(gx, gy, CZ + 2, PAL.moonstoneMid, 'translucent_crystal');
+    g.set(gx, gy, CZ - 2, PAL.moonstoneMid, 'glass');
+    g.set(gx, gy, CZ + 2, PAL.moonstoneMid, 'glass');
   }
 
   // =========================================================================
   // 6. RIGHT HANGING SILVER-SILK LUNAR TASSEL & MOONSTONE BEAD (ZERO FLOATING)
   // =========================================================================
   // Gilded hanging ear loop on lower-right mirror rim
-  g.box(CX + 7, 77, CZ - 1, CX + 9, 79, CZ + 1, PAL.goldBright, 'metallic_forged');
+  g.box(CX + 7, 77, CZ - 1, CX + 9, 79, CZ + 1, PAL.goldBright, 'brass');
   // Upper silver-silk cord descending from ear to moonstone bead
-  g.box(CX + 9, 71, CZ - 1, CX + 10, 78, CZ + 1, PAL.silkLight, 1);
+  g.box(CX + 9, 71, CZ - 1, CX + 10, 78, CZ + 1, PAL.silkLight, 'silk');
   // Faceted hanging moonstone bead (y = 68..71)
-  g.box(CX + 8, 68, CZ - 1, CX + 11, 71, CZ + 1, PAL.moonstoneMid, 'translucent_crystal');
+  g.box(CX + 8, 68, CZ - 1, CX + 11, 71, CZ + 1, PAL.moonstoneMid, 'glass');
   g.box(CX + 9, 69, CZ - 2, CX + 10, 70, CZ + 2, PAL.moonstoneGlow, 'emissive_rune');
   // Fluted silver-silk tassel body (y = 58..67)
   for (let y = 58; y <= 67; y += 1) {
@@ -326,16 +329,16 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let x = minX; x <= maxX; x += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (isBand) {
-          g.set(x, y, CZ + dz, PAL.goldMid, 'metallic_forged');
+          g.set(x, y, CZ + dz, PAL.goldMid, 'brass');
         } else {
           const col = ((x + dz) & 1) === 0 ? PAL.silkLight : (y < 61 ? PAL.velvetLight : PAL.silkMid);
-          g.set(x, y, CZ + dz, col, 1);
+          g.set(x, y, CZ + dz, col, 'silk');
         }
       }
     }
   }
   // Subtle silver-silk tie-cord anchoring lower tassel loop back to shaft (y = 62..64)
-  g.box(CX + 2, 63, CZ, CX + 8, 64, CZ, PAL.silkMid, 1);
+  g.box(CX + 2, 63, CZ, CX + 8, 64, CZ, PAL.silkMid, 'silk');
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(g, 'root');
@@ -350,7 +353,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

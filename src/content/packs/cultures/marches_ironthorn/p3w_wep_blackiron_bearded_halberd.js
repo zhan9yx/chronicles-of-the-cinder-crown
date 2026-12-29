@@ -29,7 +29,9 @@ const DIM_Z = 24; // 0.192m grid span
 const CX = 32;
 const CZ = 12;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'iron';
+const MAT_TIMBER = 'timber';
+const MAT_LEATHER = 'fur';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.392, 2.04, 0.104]);
@@ -214,14 +216,14 @@ function sculptHalberd(g) {
           if (isStud) {
             g.set(x, y, z, BLACKIRON_LIGHT, MAT_METAL);
           } else if (isSeam) {
-            g.set(x, y, z, LEATHER_SEAM);
+            g.set(x, y, z, LEATHER_SEAM, MAT_LEATHER);
           } else {
-            g.set(x, y, z, pickPalette(LEATHER_PAL, 0.2 + n * 0.75));
+            g.set(x, y, z, pickPalette(LEATHER_PAL, 0.2 + n * 0.75), MAT_LEATHER);
           }
         } else {
           // Charred dark frontier oak grain
           const grain = Math.sin(y * 0.14 + dx * 1.25 - dz * 0.85) * 0.5 + 0.5;
-          g.set(x, y, z, pickPalette(CHAR_PAL, grain * 0.65 + n * 0.35));
+          g.set(x, y, z, pickPalette(CHAR_PAL, grain * 0.65 + n * 0.35), MAT_TIMBER);
         }
       }
     }
@@ -446,6 +448,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   sculptHalberd(g);
   ctx.inspectGrid?.(g, 'root');

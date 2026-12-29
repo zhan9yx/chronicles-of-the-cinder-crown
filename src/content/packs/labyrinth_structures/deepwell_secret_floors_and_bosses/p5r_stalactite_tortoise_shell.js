@@ -92,8 +92,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'brass';
 const MAT_CRYSTAL = 'translucent_crystal';
 const MAT_EMISSIVE = 'emissive_rune';
 
@@ -428,6 +428,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const cradlePaint = paint('ashlar', PAL.cradleMid);
   const limestonePaint = paint('ashlar', PAL.limestoneMid);

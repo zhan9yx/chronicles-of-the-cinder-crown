@@ -240,17 +240,51 @@ const P = Object.freeze({
   lanternCore: paint('glaze', 0xfff1c4),
 });
 
+const P_MAT = new Map([
+  [P.oakDark, 'timber'],
+  [P.oakMid, 'timber'],
+  [P.oakWarm, 'timber'],
+  [P.poleGloss, 'timber'],
+  [P.poleHighlight, 'timber'],
+  [P.stoolSeat, 'timber'],
+  [P.drawerWood, 'timber'],
+  [P.bellowsWood, 'timber'],
+  [P.bellowsPleat, 'fur'],
+  [P.ironDark, 'forged_metal'],
+  [P.ironForged, 'forged_metal'],
+  [P.ironSteel, 'metal'],
+  [P.tinMolten, 'metal'],
+  [P.copperRich, 'brass'],
+  [P.copperBright, 'brass'],
+  [P.brassWarm, 'brass'],
+  [P.brassBright, 'brass'],
+  [P.brickBlue, 'ashlar'],
+  [P.brickDark, 'ashlar'],
+  [P.brickMortar, 'plaster'],
+  [P.clayLining, 'plaster'],
+  [P.sootBlack, 'stone'],
+  [P.leatherDark, 'fur'],
+  [P.leatherTan, 'fur'],
+  [P.leatherRusset, 'fur'],
+  [P.leatherSole, 'fur'],
+  [P.threadCream, 'fabric'],
+  [P.whetstone, 'ashlar'],
+  [P.whetRim, 'stone'],
+  [P.ropeHemp, 'fabric'],
+  [P.emberCore, 'emissive_rune'],
+  [P.emberHot, 'emissive_rune'],
+  [P.lanternFlame, 'emissive_rune'],
+  [P.lanternCore, 'emissive_rune'],
+]);
+
 function setV(g, x, y, z, painter, mat) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
   const c = evalColor(painter, ix, iy, iz);
-  if (mat) {
-    g.set(ix, iy, iz, c, mat);
-  } else {
-    g.set(ix, iy, iz, c);
-  }
+  const resolvedMat = mat === 'emissive_glow' ? 'emissive_rune' : (mat || P_MAT.get(painter) || 'timber');
+  g.set(ix, iy, iz, c, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, painter, mat) {

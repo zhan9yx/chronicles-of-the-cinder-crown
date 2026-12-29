@@ -30,9 +30,12 @@ const DIM_Z = 36; // 0.180m grid span
 const CX = 18;
 const CZ = 18;
 
-const MAT_BRONZE = 'metallic_forged';
-const MAT_JADE = 'translucent_crystal';
+const MAT_BRONZE = 'brass';
+const MAT_JADE = 'glass';
 const MAT_SPORE = 'emissive_rune';
+const MAT_BAMBOO = 'timber';
+const MAT_VINE = 'foliage';
+const MAT_SILK = 'silk';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.125, 0.58, 0.125]);
@@ -191,20 +194,20 @@ function sculptPestleWand(g) {
         const n = hash3(x, y, z);
 
         if (isNode) {
-          g.set(x, y, z, n > 0.5 ? BAMBOO_DARK : BAMBOO_NODE);
+          g.set(x, y, z, n > 0.5 ? BAMBOO_DARK : BAMBOO_NODE, MAT_BAMBOO);
         } else if (inVineWrap && dist >= r - 0.95) {
           // Spiraled mossy swamp-vine cord wrapped around the bamboo grip
           const ang = Math.atan2(dz, dx);
           const helix = ((y * 0.52 + (ang / Math.PI) * 1.9) % 3.0 + 3.0) % 3.0;
           if (helix < 1.35) {
-            g.set(x, y, z, pickPalette(VINE_PAL, 0.2 + n * 0.75));
+            g.set(x, y, z, pickPalette(VINE_PAL, 0.2 + n * 0.75), MAT_VINE);
           } else {
-            g.set(x, y, z, pickPalette(BAMBOO_PAL, 0.25 + n * 0.7));
+            g.set(x, y, z, pickPalette(BAMBOO_PAL, 0.25 + n * 0.7), MAT_BAMBOO);
           }
         } else {
           // Smooth mottled purple bamboo internode grain
           const grain = Math.sin(y * 0.12 + dx * 1.3 - dz * 0.9) * 0.5 + 0.5;
-          g.set(x, y, z, pickPalette(BAMBOO_PAL, grain * 0.55 + n * 0.45));
+          g.set(x, y, z, pickPalette(BAMBOO_PAL, grain * 0.55 + n * 0.45), MAT_BAMBOO);
         }
       }
     }
@@ -222,7 +225,7 @@ function sculptPestleWand(g) {
   for (let y = 59; y <= 68; y++) {
     const t = (68 - y) / 9;
     const px = Math.round(CX + 5 + t * 2.2);
-    g.set(px, y, CZ, y % 2 === 0 ? CORD_MID : CORD_DARK);
+    g.set(px, y, CZ, y % 2 === 0 ? CORD_MID : CORD_DARK, MAT_SILK);
   }
   // Miniature hollow translucent emerald jade bi-disc ring centered at (CX + 7, 54, CZ)
   const ringCx = CX + 7;
@@ -241,9 +244,9 @@ function sculptPestleWand(g) {
   // Small lower silk tassel hanging below the jade ring (y = 44..49)
   for (let y = 44; y <= 49; y++) {
     const sway = y <= 46 ? 1 : 0;
-    g.set(ringCx + sway, y, CZ, y === 49 ? BRONZE_BRIGHT : CORD_MID, y === 49 ? MAT_BRONZE : undefined);
+    g.set(ringCx + sway, y, CZ, y === 49 ? BRONZE_BRIGHT : CORD_MID, y === 49 ? MAT_BRONZE : MAT_SILK);
     if (y <= 46) {
-      g.set(ringCx + sway, y, CZ + 1, CORD_DARK);
+      g.set(ringCx + sway, y, CZ + 1, CORD_DARK, MAT_SILK);
     }
   }
 
@@ -465,6 +468,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   sculptPestleWand(g);
   ctx.inspectGrid?.(g, 'root');

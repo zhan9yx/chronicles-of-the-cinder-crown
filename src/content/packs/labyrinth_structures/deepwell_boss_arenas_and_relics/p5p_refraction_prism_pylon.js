@@ -51,10 +51,10 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_IRID = 'iridescent_scale';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
+const MAT_IRID = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶六角石座、锻造黄铜导光翼架、虹彩折光棱镜与青金折射光芯色板（全整数 RGB）
@@ -354,6 +354,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(38, 76, 38, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
   const cx = 19;
   const cz = 19;
 

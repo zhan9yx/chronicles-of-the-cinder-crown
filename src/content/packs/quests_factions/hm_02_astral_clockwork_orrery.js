@@ -351,8 +351,8 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
   // 1. STEPPED OCTAGONAL CARVED WALNUT BASE & BRASS ZODIAC DEGREE RING (y=0..24)
   // =========================================================================
   // Grounded octagonal sub-plinth with baize foot pad (y = 0..3, r = 34)
-  fillOctagonDisk(g, OX, OZ, 0, 1, 33, P.baizeGreen);
-  fillOctagonDisk(g, OX, OZ, 2, 4, 34, P.walnutDark);
+  fillOctagonDisk(g, OX, OZ, 0, 1, 33, P.baizeGreen, 'fabric');
+  fillOctagonDisk(g, OX, OZ, 2, 4, 34, P.walnutDark, 'timber');
   // Eight carved brass claw-foot corner brackets grounded at y = 0..5
   for (let i = 0; i < 8; i += 1) {
     const ang = (i * Math.PI) / 4 + Math.PI / 8;
@@ -363,13 +363,13 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
   }
 
   // Lower carved walnut torus molding & brass fillet band (y = 5..10)
-  fillOctagonDisk(g, OX, OZ, 5, 7, 32, P.walnutMid);
+  fillOctagonDisk(g, OX, OZ, 5, 7, 32, P.walnutMid, 'timber');
   fillOctagonDisk(g, OX, OZ, 8, 9, 31, P.brassMid, 'forged_metal');
-  fillOctagonDisk(g, OX, OZ, 10, 10, 29, P.walnutDark);
+  fillOctagonDisk(g, OX, OZ, 10, 10, 29, P.walnutDark, 'timber');
 
   // Recessed octagonal waist drum with burl panels & 8 brass pilasters (y = 11..19)
-  fillOctagonDisk(g, OX, OZ, 11, 19, 27, P.walnutMid);
-  fillOctagonDisk(g, OX, OZ, 13, 17, 28, P.walnutBurl, 1, 26);
+  fillOctagonDisk(g, OX, OZ, 11, 19, 27, P.walnutMid, 'timber');
+  fillOctagonDisk(g, OX, OZ, 13, 17, 28, P.walnutBurl, 'timber', 26);
   for (let i = 0; i < 8; i += 1) {
     const ang = (i * Math.PI) / 4 + Math.PI / 8;
     const px = Math.round(OX + Math.cos(ang) * 28.5);
@@ -378,9 +378,9 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
   }
 
   // Upper flared walnut cornice & wide engraved brass zodiac degree ring (y = 20..24)
-  fillOctagonDisk(g, OX, OZ, 20, 21, 30, P.walnutDark);
+  fillOctagonDisk(g, OX, OZ, 20, 21, 30, P.walnutDark, 'timber');
   // Dark lapis-enamel compass dial floor inside the zodiac ring (y = 21..22)
-  fillOctagonDisk(g, OX, OZ, 21, 22, 24, P.lapisDeep);
+  fillOctagonDisk(g, OX, OZ, 21, 22, 24, P.lapisDeep, 'stone');
   // Gilded cardinal meridian inlay cross on the compass dial
   clampBox(g, OX - 22, 22, OZ, OX + 22, 22, OZ, P.goldGilt, 'forged_metal');
   clampBox(g, OX, 22, OZ - 22, OX, 22, OZ + 22, P.goldGilt, 'forged_metal');
@@ -544,7 +544,7 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
           EC_Y + dy,
           EC_Z + 1,
           crescentRim ? P.goldGilt : P.obsidian,
-          crescentRim ? 'forged_metal' : 1
+          crescentRim ? 'forged_metal' : 'stone'
         );
       }
     }
@@ -569,14 +569,14 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
   addSphere(g, 76, 78, 63, 5.8, (dx, dy, dz) => {
     if ((dx + dy * 2 + dz) % 7 === 0) return P.lapisGold;
     return dy > 0 ? P.lapisMid : P.lapisDeep;
-  });
+  }, 'stone');
   // Secondary miniature moon-crank holding orbiting ivory moon sphere (x = 85, y = 83, z = 68)
   addBrassArm(g, 76, 72, 63, 85, 80, 68, 73, P.goldGilt);
-  addSphere(g, 85, 83, 68, 2.5, (dx, dy) => (dy > 0 ? P.ivoryCream : P.ivoryShade));
+  addSphere(g, 85, 83, 68, 2.5, (dx, dy) => (dy > 0 ? P.ivoryCream : P.ivoryShade), 'plaster');
 
   // Arm 3: Outer Carved Ivory Starfall Planet (northeast: x = 75, y = 88, z = 34)
   addBrassArm(g, OX + 3, 56, OZ - 2, 75, 82, 34, 60, P.brassMid);
-  addSphere(g, 75, 88, 34, 5.2, (dx, dy) => (Math.abs(dy) === 2 ? P.goldGilt : dy > 0 ? P.ivoryCream : P.ivoryShade));
+  addSphere(g, 75, 88, 34, 5.2, (dx, dy) => (Math.abs(dy) === 2 ? P.goldGilt : dy > 0 ? P.ivoryCream : P.ivoryShade), 'plaster');
   // Inclined brass astrolabe collar around ivory planet
   for (let deg = 0; deg < 360; deg += 15) {
     const rad = (deg * Math.PI) / 180;
@@ -589,24 +589,24 @@ export function buildHm02AstralClockworkOrrery(options = {}) {
   // 6. PARCHMENT STAR CHART SCROLL & BRASS CALIBRATION VERNIER KEY (y = 0..10)
   // =========================================================================
   // Unrolled parchment star chart scroll on front-right tabletop (x = 76..106, z = 66..96, y = 0..7)
-  clampBox(g, 78, 0, 70, 104, 1, 92, P.parchmentLight);
-  clampBox(g, 78, 1, 70, 104, 1, 71, P.parchmentEdge);
-  clampBox(g, 78, 1, 91, 104, 1, 92, P.parchmentEdge);
+  clampBox(g, 78, 0, 70, 104, 1, 92, P.parchmentLight, 'plaster');
+  clampBox(g, 78, 1, 70, 104, 1, 71, P.parchmentEdge, 'plaster');
+  clampBox(g, 78, 1, 91, 104, 1, 92, P.parchmentEdge, 'plaster');
   // Inked celestial grid & crimson eclipse arc diagram on parchment face (y = 2)
-  clampBox(g, 81, 2, 74, 101, 2, 74, P.inkIndigo);
-  clampBox(g, 81, 2, 88, 101, 2, 88, P.inkIndigo);
+  clampBox(g, 81, 2, 74, 101, 2, 74, P.inkIndigo, 'plaster');
+  clampBox(g, 81, 2, 88, 101, 2, 88, P.inkIndigo, 'plaster');
   for (let deg = 0; deg < 360; deg += 20) {
     const rad = (deg * Math.PI) / 180;
     const sx = Math.round(91 + Math.cos(rad) * 6);
     const sz = Math.round(81 + Math.sin(rad) * 5);
-    clampBox(g, sx, 2, sz, sx, 2, sz, deg < 180 ? P.waxCrimson : P.inkIndigo);
+    clampBox(g, sx, 2, sz, sx, 2, sz, deg < 180 ? P.waxCrimson : P.inkIndigo, 'plaster');
   }
   // Crimson wax astronomer's seal in lower-right corner of scroll
-  clampBox(g, 99, 2, 86, 102, 3, 89, P.waxCrimson);
+  clampBox(g, 99, 2, 86, 102, 3, 89, P.waxCrimson, 'plaster');
   // Twin turned mahogany & brass scroll rollers (z = 67..70 and z = 92..95)
   for (const rz of [68, 94]) {
-    clampBox(g, 76, 0, rz - 1, 106, 5, rz + 1, P.mahogany);
-    clampBox(g, 77, 1, rz - 2, 105, 4, rz + 2, P.parchmentEdge);
+    clampBox(g, 76, 0, rz - 1, 106, 5, rz + 1, P.mahogany, 'timber');
+    clampBox(g, 77, 1, rz - 2, 105, 4, rz + 2, P.parchmentEdge, 'plaster');
     clampBox(g, 74, 1, rz - 1, 76, 4, rz + 1, P.brassBright, 'forged_metal');
     clampBox(g, 106, 1, rz - 1, 108, 4, rz + 1, P.brassBright, 'forged_metal');
   }

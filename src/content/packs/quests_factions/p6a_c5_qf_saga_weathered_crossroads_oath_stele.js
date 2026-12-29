@@ -103,33 +103,33 @@ export function buildWeatheredCrossroadsOathStele(idOrCtx = ASSET_ID, maybeCtx =
   const emberGlow = 0xe88d3a;
 
   // 1. Grounded stepped cobble & ashlar crossroads plinth (y = 0..14)
-  g.box(CX - 22, 0, CZ - 17, CX + 22, 4, CZ + 17, stoneDark);
-  g.box(CX - 18, 5, CZ - 13, CX + 18, 10, CZ + 13, stoneMid);
-  g.box(CX - 14, 11, CZ - 10, CX + 14, 14, CZ + 10, stoneLight);
+  g.box(CX - 22, 0, CZ - 17, CX + 22, 4, CZ + 17, stoneDark, 'ashlar');
+  g.box(CX - 18, 5, CZ - 13, CX + 18, 10, CZ + 13, stoneMid, 'ashlar');
+  g.box(CX - 14, 11, CZ - 10, CX + 14, 14, CZ + 10, stoneLight, 'ashlar');
   // Moss cushions nestled into plinth steps
   if (isHighDetail) {
-    g.box(CX - 21, 5, CZ + 11, CX - 14, 6, CZ + 16, mossPad);
-    g.box(CX + 13, 5, CZ - 16, CX + 21, 6, CZ - 11, mossPad);
-    g.box(CX - 13, 15, CZ - 9, CX - 8, 16, CZ - 5, mossPad);
+    g.box(CX - 21, 5, CZ + 11, CX - 14, 6, CZ + 16, mossPad, 'foliage');
+    g.box(CX + 13, 5, CZ - 16, CX + 21, 6, CZ - 11, mossPad, 'foliage');
+    g.box(CX - 13, 15, CZ - 9, CX - 8, 16, CZ - 5, mossPad, 'foliage');
   }
 
   // 2. Tall tapering weathered granite stele monolith (y = 14..82)
-  g.box(CX - 11, 14, CZ - 6, CX + 11, 68, CZ + 6, stoneMid);
+  g.box(CX - 11, 14, CZ - 6, CX + 11, 68, CZ + 6, stoneMid, 'ashlar');
   // Stepped arched gable crown with wind-eroded weathered notches
-  g.box(CX - 9, 69, CZ - 5, CX + 9, 75, CZ + 5, stoneLight);
-  g.box(CX - 6, 76, CZ - 4, CX + 6, 80, CZ + 4, stoneLight);
-  g.box(CX - 3, 81, CZ - 3, CX + 3, 83, CZ + 3, stoneMid);
+  g.box(CX - 9, 69, CZ - 5, CX + 9, 75, CZ + 5, stoneLight, 'ashlar');
+  g.box(CX - 6, 76, CZ - 4, CX + 6, 80, CZ + 4, stoneLight, 'ashlar');
+  g.box(CX - 3, 81, CZ - 3, CX + 3, 83, CZ + 3, stoneMid, 'ashlar');
   // Carved weathered erosion chips on upper-right edge
   g.clearBox(CX + 8, 62, CZ - 6, CX + 11, 68, CZ + 6);
   g.clearBox(CX - 11, 48, CZ - 6, CX - 10, 52, CZ - 4);
 
   // Side buttress stone pilasters flanking lower stele
-  g.box(CX - 13, 14, CZ - 4, CX - 11, 40, CZ + 4, stoneDark);
-  g.box(CX + 11, 14, CZ - 4, CX + 13, 40, CZ + 4, stoneDark);
+  g.box(CX - 13, 14, CZ - 4, CX - 11, 40, CZ + 4, stoneDark, 'ashlar');
+  g.box(CX + 11, 14, CZ - 4, CX + 13, 40, CZ + 4, stoneDark, 'ashlar');
 
   // 3. Recessed front (+Z) oath-inscription tablet & bronze crossroads compass emblem
   g.clearBox(CX - 7, 26, CZ + 5, CX + 7, 60, CZ + 6);
-  g.box(CX - 7, 26, CZ + 4, CX + 7, 60, CZ + 4, stoneDark);
+  g.box(CX - 7, 26, CZ + 4, CX + 7, 60, CZ + 4, stoneDark, 'ashlar');
   // Bronze frame around oath tablet
   g.box(CX - 8, 25, CZ + 5, CX + 8, 26, CZ + 6, bronzeOld, 'forged_metal');
   g.box(CX - 8, 60, CZ + 5, CX + 8, 61, CZ + 6, bronzeOld, 'forged_metal');
@@ -146,7 +146,7 @@ export function buildWeatheredCrossroadsOathStele(idOrCtx = ASSET_ID, maybeCtx =
   }
 
   // Rear (-Z) carved stone crossroads directional band
-  g.box(CX - 8, 44, CZ - 7, CX + 8, 48, CZ - 6, stoneLight);
+  g.box(CX - 8, 44, CZ - 7, CX + 8, 48, CZ - 6, stoneLight, 'ashlar');
   g.box(CX - 2, 38, CZ - 7, CX + 2, 54, CZ - 6, bronzeOld, 'forged_metal');
 
   // 4. Grounded forged-iron oath offering brazier dish on front step (+Z, y = 5..14)

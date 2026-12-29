@@ -112,17 +112,17 @@ export function buildLetterTubeOldPost(idOrCtx = ASSET_ID, maybeCtx = {}) {
   const waxRed = paint('glaze', 0xa62c2b);
 
   // 1. Stepped roadside cobble plinth grounded flush on y = 0..14
-  g.box(CX - 14, 0, CZ - 14, CX + 14, 5, CZ + 14, cobbleDark);
-  g.box(CX - 11, 6, CZ - 11, CX + 11, 11, CZ + 11, cobbleLight);
-  g.box(CX - 8, 12, CZ - 8, CX + 8, 14, CZ + 8, cobbleDark);
+  g.box(CX - 14, 0, CZ - 14, CX + 14, 5, CZ + 14, cobbleDark, 'ashlar');
+  g.box(CX - 11, 6, CZ - 11, CX + 11, 11, CZ + 11, cobbleLight, 'ashlar');
+  g.box(CX - 8, 12, CZ - 8, CX + 8, 14, CZ + 8, cobbleDark, 'ashlar');
   // Moss tufts at base corners
   if (isHighDetail) {
-    g.box(CX - 15, 0, CZ + 8, CX - 10, 3, CZ + 14, mossPad);
-    g.box(CX + 9, 0, CZ - 15, CX + 15, 3, CZ - 10, mossPad);
+    g.box(CX - 15, 0, CZ + 8, CX - 10, 3, CZ + 14, mossPad, 'foliage');
+    g.box(CX + 9, 0, CZ - 15, CX + 15, 3, CZ - 10, mossPad, 'foliage');
   }
 
   // 2. Stout chamfered weathered oak courier post (y = 14..78)
-  g.box(CX - 5, 14, CZ - 5, CX + 5, 77, CZ + 5, oakMid);
+  g.box(CX - 5, 14, CZ - 5, CX + 5, 77, CZ + 5, oakMid, 'timber');
   // Chamfer corners slightly for authentic hand-hewn silhouette
   for (const [sx, sz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) {
     g.clearBox(CX + sx, 16, CZ + sz, CX + sx, 75, CZ + sz);
@@ -133,12 +133,12 @@ export function buildLetterTubeOldPost(idOrCtx = ASSET_ID, maybeCtx = {}) {
   }
 
   // 3. Carved wooden directional waymarker sign arm on upper shaft (y = 58..64, +X)
-  g.box(CX + 5, 58, CZ - 1, CX + 22, 64, CZ + 1, oakSign);
-  g.box(CX + 23, 59, CZ - 1, CX + 24, 63, CZ + 1, oakSign);
-  g.box(CX + 25, 60, CZ - 1, CX + 26, 62, CZ + 1, oakSign);
+  g.box(CX + 5, 58, CZ - 1, CX + 22, 64, CZ + 1, oakSign, 'endgrain');
+  g.box(CX + 23, 59, CZ - 1, CX + 24, 63, CZ + 1, oakSign, 'endgrain');
+  g.box(CX + 25, 60, CZ - 1, CX + 26, 62, CZ + 1, oakSign, 'endgrain');
   // Diagonal knee brace supporting the sign arm
   for (let k = 0; k < 7; k += 1) {
-    g.box(CX + 5 + k, 51 + k, CZ - 1, CX + 6 + k, 52 + k, CZ + 1, oakDark);
+    g.box(CX + 5 + k, 51 + k, CZ - 1, CX + 6 + k, 52 + k, CZ + 1, oakDark, 'timber');
   }
 
   // 4. Horizontal riveted brass courier letter tube strapped to front (+Z) of post (y = 45..55)
@@ -151,25 +151,25 @@ export function buildLetterTubeOldPost(idOrCtx = ASSET_ID, maybeCtx = {}) {
     for (let dz = -4; dz <= 4; dz += 1) {
       if (dy * dy + dz * dz > 18) continue;
       const isBand = Math.abs(dy) === 4 || Math.abs(dz) === 4;
-      g.box(CX - 13, 50 + dy, CZ + 10 + dz, CX + 11, 50 + dy, CZ + 10 + dz, isBand ? brassDark : brassMain, 'forged_metal');
+      g.box(CX - 13, 50 + dy, CZ + 10 + dz, CX + 11, 50 + dy, CZ + 10 + dz, isBand ? brassDark : brassMain, 'brass');
     }
   }
   // Closed riveted left end-cap (-X)
-  g.box(CX - 15, 46, CZ + 6, CX - 14, 54, CZ + 14, brassDark, 'forged_metal');
+  g.box(CX - 15, 46, CZ + 6, CX - 14, 54, CZ + 14, brassDark, 'brass');
   // Unlatched hinged right end-cap (+X) hanging slightly open below
-  g.box(CX + 12, 42, CZ + 7, CX + 13, 47, CZ + 13, brassDark, 'forged_metal');
+  g.box(CX + 12, 42, CZ + 7, CX + 13, 47, CZ + 13, brassDark, 'brass');
   // Rolled parchment scroll peeking out of open right end of brass tube, bound with red wax seal
-  g.box(CX + 11, 48, CZ + 8, CX + 18, 52, CZ + 12, parchment);
-  g.box(CX + 14, 48, CZ + 8, CX + 15, 52, CZ + 12, waxRed, 'glazed_ceramic');
+  g.box(CX + 11, 48, CZ + 8, CX + 18, 52, CZ + 12, parchment, 'silk');
+  g.box(CX + 14, 48, CZ + 8, CX + 15, 52, CZ + 12, waxRed, 'glaze');
 
   // 5. Pitched miniature patinated-copper rain hood crowning the post (y = 76..86)
   for (let step = 0; step <= 8; step += 1) {
     const hw = 13 - step;
-    g.box(CX - hw, 77 + step, CZ - hw, CX + hw, 77 + step, CZ + hw, step % 2 === 0 ? copperHood : copperTrim, 'forged_metal');
+    g.box(CX - hw, 77 + step, CZ - hw, CX + hw, 77 + step, CZ + hw, step % 2 === 0 ? copperHood : copperTrim, 'brass');
   }
   // Finial brass spire knob at top of rain hood
-  g.box(CX - 2, 85, CZ - 2, CX + 2, 86, CZ + 2, brassMain, 'forged_metal');
-  g.box(CX - 1, 87, CZ - 1, CX + 1, 87, CZ + 1, brassMain, 'forged_metal');
+  g.box(CX - 2, 85, CZ - 2, CX + 2, 86, CZ + 2, brassMain, 'brass');
+  g.box(CX - 1, 87, CZ - 1, CX + 1, 87, CZ + 1, brassMain, 'brass');
 
   ctx?.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: lod };

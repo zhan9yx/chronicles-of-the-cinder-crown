@@ -7,12 +7,12 @@
  * - Heavy deep-russet earthenware and cast-iron twin-ear hotpot seated on a
  * low birch-wood trivet with four broad feet grounded flush at y = 0 across
  * both LOD0 and LOD1.
- * - Filled with rich amber wild-mushroom broth (`translucent_crystal` glossy
+ * - Filled with rich amber wild-mushroom broth (`glaze` glossy
  * simmering surface), brimming with sculpted porcini caps, golden chanterelles,
  * birch chaga slices, crisp green scallion rings, and vivid ruby goji berries.
- * - Accompanied by a forged copper and birch-wood soup ladle (`metallic_forged`)
+ * - Accompanied by a forged copper and birch-wood soup ladle (`forged_metal`)
  * resting across the pot rim, topped with delicate
- * wisps (`translucent_crystal`).
+ * wisps (`glaze`).
  */
 
 import {
@@ -95,7 +95,7 @@ function buildBirchTrivet(g, pal) {
           if (Math.hypot(dx, dz) > 3.2) continue;
           const x = CX + ox + dx;
           const z = CZ + oz + dz;
-          g.set(x, y, z, y === 0 ? pal.birchDark(x, y, z) : pal.birchWood(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y === 0 ? pal.birchDark(x, y, z) : pal.birchWood(x, y, z), 'timber');
         }
       }
     }
@@ -112,7 +112,7 @@ function buildBirchTrivet(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const isEdge = r >= 13.6;
-        g.set(x, y, z, isEdge ? pal.birchBark(x, y, z) : pal.birchWood(x, y, z), 'matte_voxel');
+        g.set(x, y, z, isEdge ? pal.birchBark(x, y, z) : pal.birchWood(x, y, z), 'timber');
       }
     }
   }
@@ -134,7 +134,7 @@ function buildHotpotVessel(g, pal, isLod1) {
       [5, 16.4],
     ],
     pal.potRusset,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Curved thick outer pot walls (gy = 6..17) leaving hollow inner soup basin
@@ -164,12 +164,12 @@ function buildHotpotVessel(g, pal, isLod1) {
         const isRim = y >= 16;
         const isIronBand = y === 10 || y === 11;
         if (isIronBand && r >= rOut - 1.2) {
-          g.set(x, y, z, pal.castIron(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.castIron(x, y, z), 'iron');
         } else if (isRim) {
-          g.set(x, y, z, pal.potLip(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.potLip(x, y, z), 'glaze');
         } else {
           const innerWall = r <= rIn + 1.1;
-          g.set(x, y, z, innerWall ? pal.potDark(x, y, z) : pal.potRusset(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, innerWall ? pal.potDark(x, y, z) : pal.potRusset(x, y, z), 'glaze');
         }
       }
     }
@@ -188,7 +188,7 @@ function buildHotpotVessel(g, pal, isLod1) {
           const isHole = y >= 13 && y <= 14 && Math.abs(dz) <= 1 && k >= 1 && k <= 2;
           if (!isArch || isHole) continue;
           const isMetalCap = k >= 3 || (!isLod1 && y === 16);
-          g.set(x, y, z, isMetalCap ? pal.castIron(x, y, z) : pal.potLip(x, y, z), isMetalCap ? 'metallic_forged' : 'glazed_ceramic');
+          g.set(x, y, z, isMetalCap ? pal.castIron(x, y, z) : pal.potLip(x, y, z), isMetalCap ? 'iron' : 'glaze');
         }
       }
     }
@@ -197,7 +197,7 @@ function buildHotpotVessel(g, pal, isLod1) {
 
 /**
  * Fills the pot basin with rich simmering amber wild-mushroom broth
- * (`translucent_crystal` glossy surface over savory deep broth base).
+ * (`glaze` glossy surface over savory deep broth base).
  */
 function buildAmberBroth(g, pal, isLod1) {
   for (let y = 12; y <= 14; y += 1) {
@@ -212,9 +212,9 @@ function buildAmberBroth(g, pal, isLod1) {
           const col = ripple > 0.45 && !isLod1
             ? pal.brothBright(x, y, z)
             : (r > 12.2 ? pal.brothDeep(x, y, z) : pal.brothAmber(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, pal.brothDeep(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.brothDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -236,7 +236,7 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
     // Creamy thick stem protruding slightly sideways
     for (let dx = -1; dx <= 2; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
-        g.set(m.x + dx, m.y - 1, m.z + dz, pal.porciniStem(m.x + dx, m.y - 1, m.z + dz), 'matte_voxel');
+        g.set(m.x + dx, m.y - 1, m.z + dz, pal.porciniStem(m.x + dx, m.y - 1, m.z + dz), 'plaster');
       }
     }
     // Rounded chestnut-brown cap
@@ -249,7 +249,7 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
           const x = m.x + dx;
           const y = m.y + dy;
           const z = m.z + dz;
-          g.set(x, y, z, dy === 2 ? pal.porciniHighlight(x, y, z) : pal.porciniCap(x, y, z), 'matte_voxel');
+          g.set(x, y, z, dy === 2 ? pal.porciniHighlight(x, y, z) : pal.porciniCap(x, y, z), 'plaster');
         }
       }
     }
@@ -272,7 +272,7 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
           const x = c.x + dx;
           const y = c.y + dy;
           const z = c.z + dz;
-          g.set(x, y, z, dy === 1 ? pal.chanterelleBright(x, y, z) : pal.chanterelleGold(x, y, z), 'matte_voxel');
+          g.set(x, y, z, dy === 1 ? pal.chanterelleBright(x, y, z) : pal.chanterelleGold(x, y, z), 'plaster');
         }
       }
     }
@@ -294,9 +294,9 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
         const x = Math.round(s.x + u * ca - v * sa);
         const z = Math.round(s.z + u * sa + v * ca);
         const isBark = d > 0.72;
-        g.set(x, 15, z, isBark ? pal.chagaBark(x, 15, z) : pal.chagaCore(x, 15, z), 'matte_voxel');
+        g.set(x, 15, z, isBark ? pal.chagaBark(x, 15, z) : pal.chagaCore(x, 15, z), 'plaster');
         if (!isLod1 && d < 0.55) {
-          g.set(x, 16, z, pal.chagaCore(x, 16, z), 'matte_voxel');
+          g.set(x, 16, z, pal.chagaCore(x, 16, z), 'plaster');
         }
       }
     }
@@ -324,10 +324,10 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
         [CX - 6, CZ - 2],
       ];
   for (const [sx, sz] of scallions) {
-    g.set(sx, 15, sz, pal.scallionBright(sx, 15, sz), 'matte_voxel');
-    g.set(sx + 1, 15, sz, pal.scallionGreen(sx + 1, 15, sz), 'matte_voxel');
+    g.set(sx, 15, sz, pal.scallionBright(sx, 15, sz), 'foliage');
+    g.set(sx + 1, 15, sz, pal.scallionGreen(sx + 1, 15, sz), 'foliage');
     if (!isLod1) {
-      g.set(sx, 15, sz + 1, pal.scallionGreen(sx, 15, sz + 1), 'matte_voxel');
+      g.set(sx, 15, sz + 1, pal.scallionGreen(sx, 15, sz + 1), 'foliage');
     }
   }
 
@@ -349,15 +349,15 @@ function buildWildMushroomsAndGarnish(g, pal, isLod1) {
         [CX - 7, CZ + 3],
       ];
   for (const [gx, gz] of gojis) {
-    g.set(gx, 15, gz, pal.gojiRed(gx, 15, gz), 'matte_voxel');
+    g.set(gx, 15, gz, pal.gojiRed(gx, 15, gz), 'glaze');
     if (!isLod1) {
-      g.set(gx + 1, 15, gz, pal.gojiBright(gx + 1, 15, gz), 'matte_voxel');
+      g.set(gx + 1, 15, gz, pal.gojiBright(gx + 1, 15, gz), 'glaze');
     }
   }
 }
 
 /**
- * Sculpts a forged copper and birch-wood soup ladle (`metallic_forged` + wood grip)
+ * Sculpts a forged copper and birch-wood soup ladle (`forged_metal` + wood grip)
  * resting across the +X/+Z rim of the hotpot.
  */
 function buildCopperSoupLadle(g, pal) {
@@ -373,7 +373,7 @@ function buildCopperSoupLadle(g, pal) {
         const x = bx + dx;
         const z = bz + dz;
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, pal.copperMetal(x, y, z), 'metallic_forged');
+        g.set(x, y, z, pal.copperMetal(x, y, z), 'brass');
       }
     }
   }
@@ -392,7 +392,7 @@ function buildCopperSoupLadle(g, pal) {
         const col = isWoodGrip
           ? pal.birchWood(x + dx, y + dy, z)
           : pal.copperMetal(x + dx, y + dy, z);
-        g.set(x + dx, y + dy, z, col, isWoodGrip ? 'matte_voxel' : 'metallic_forged');
+        g.set(x + dx, y + dy, z, col, isWoodGrip ? 'timber' : 'brass');
       }
     }
   }
@@ -402,6 +402,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     birchWood: paint('timber', 0xd6bfa0),
@@ -442,13 +444,13 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Heavy deep-russet earthenware & cast-iron twin-ear hotpot
   buildHotpotVessel(g, pal, isLod1);
 
-  // 3. Rich simmering amber wild-mushroom broth (`translucent_crystal`)
+  // 3. Rich simmering amber wild-mushroom broth (`glaze`)
   buildAmberBroth(g, pal, isLod1);
 
   // 4. Porcini, chanterelles, birch chaga slices, scallions, and goji berries
   buildWildMushroomsAndGarnish(g, pal, isLod1);
 
-  // 5. Forged copper & birch-wood soup ladle (`metallic_forged`)
+  // 5. Forged copper & birch-wood soup ladle (`forged_metal`)
   buildCopperSoupLadle(g, pal);
 
 
@@ -523,7 +525,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'brass', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

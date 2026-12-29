@@ -84,7 +84,7 @@ export function buildFrostspineBeaconPatrol(id = entryId, ctx = {}) {
   // 1-voxel fine procedural materials (semantic_material_table.json)
   const graniteDark = paint('ashlar', 0x3b4048); // semantic: stone
   const graniteMid = paint('ashlar', 0x59606b); // semantic: ashlar
-  const frostRime = paint('plaster', 0xd6dfe8); // semantic: plaster (dry snow rime)
+  const frostRime = paint('plaster', 0xd6dfe8); // semantic: snow
   const pineCharred = paint('timber', 0x3d2e24); // semantic: timber
   const poleAsh = paint('timber', 0x6e5138); // semantic: timber
   const ironThorn = paint('metal', 0x22262e); // semantic: forged_metal
@@ -95,22 +95,22 @@ export function buildFrostspineBeaconPatrol(id = entryId, ctx = {}) {
   const flameBright = 0xffcf5e; // semantic: emissive_rune
 
   // 1. Stepped frost-dusted dark-granite garrison cairn plinth grounded flush at Y = 0..14
-  g.box(CX - 18, 0, CZ - 18, CX + 18, 5, CZ + 18, graniteDark);
-  g.box(CX - 14, 5, CZ - 14, CX + 14, 11, CZ + 14, graniteMid);
-  g.box(CX - 11, 11, CZ - 11, CX + 11, 14, CZ + 11, graniteDark);
+  g.box(CX - 18, 0, CZ - 18, CX + 18, 5, CZ + 18, graniteDark, 'stone');
+  g.box(CX - 14, 5, CZ - 14, CX + 14, 11, CZ + 14, graniteMid, 'ashlar');
+  g.box(CX - 11, 11, CZ - 11, CX + 11, 14, CZ + 11, graniteDark, 'stone');
   // Crisp dry snow-rime cap patches on stepped stone ledges
-  g.box(CX - 18, 5, CZ - 18, CX - 14, 6, CZ + 18, frostRime);
-  g.box(CX + 14, 5, CZ - 18, CX + 18, 6, CZ + 18, frostRime);
-  g.box(CX - 14, 11, CZ - 14, CX + 14, 12, CZ - 11, frostRime);
-  g.box(CX - 14, 11, CZ + 11, CX + 14, 12, CZ + 14, frostRime);
+  g.box(CX - 18, 5, CZ - 18, CX - 14, 6, CZ + 18, frostRime, 'snow');
+  g.box(CX + 14, 5, CZ - 18, CX + 18, 6, CZ + 18, frostRime, 'snow');
+  g.box(CX - 14, 11, CZ - 14, CX + 14, 12, CZ - 11, frostRime, 'snow');
+  g.box(CX - 14, 11, CZ + 11, CX + 14, 12, CZ + 14, frostRime, 'snow');
 
   // 2. Heavy iron-banded blackened-pine garrison watch pillar (Y = 14..55)
-  g.box(CX - 5, 14, CZ - 5, CX + 5, 55, CZ + 5, pineCharred);
+  g.box(CX - 5, 14, CZ - 5, CX + 5, 55, CZ + 5, pineCharred, 'timber');
   // Diagonal timber buttress struts anchored into granite cairn
-  drawLineVoxel(g, CX - 11, 12, CZ, CX - 5, 24, CZ, 1, pineCharred);
-  drawLineVoxel(g, CX + 11, 12, CZ, CX + 5, 24, CZ, 1, pineCharred);
-  drawLineVoxel(g, CX, 12, CZ - 11, CX, 24, CZ - 5, 1, pineCharred);
-  drawLineVoxel(g, CX, 12, CZ + 11, CX, 24, CZ + 5, 1, pineCharred);
+  drawLineVoxel(g, CX - 11, 12, CZ, CX - 5, 24, CZ, 1, pineCharred, 'timber');
+  drawLineVoxel(g, CX + 11, 12, CZ, CX + 5, 24, CZ, 1, pineCharred, 'timber');
+  drawLineVoxel(g, CX, 12, CZ - 11, CX, 24, CZ - 5, 1, pineCharred, 'timber');
+  drawLineVoxel(g, CX, 12, CZ + 11, CX, 24, CZ + 5, 1, pineCharred, 'timber');
 
   // Ironthorn spiked iron compression collars at Y = 22, 36, 50
   for (const cy of [22, 36, 50]) {
@@ -129,18 +129,19 @@ export function buildFrostspineBeaconPatrol(id = entryId, ctx = {}) {
       const isEdge = Math.abs(dx) >= hw - 1 || y === 26 || y === 46;
       const isCross = Math.abs(dx) <= 1 || (y >= 37 && y <= 39);
       const col = isEdge ? ironThorn : (isCross ? steelBlade : bannerSlate);
-      g.box(CX + dx, y, shZ, CX + dx, y, shZ + 1, col, 'forged_metal');
+      const mat = col === bannerSlate ? 'fabric' : 'forged_metal';
+      g.box(CX + dx, y, shZ, CX + dx, y, shZ + 1, col, mat);
     }
   }
   // Curved brass patrol signal horn hanging on -X side peg
   g.box(CX - 8, 37, CZ, CX - 6, 38, CZ + 1, ironThorn, 'forged_metal');
-  drawLineVoxel(g, CX - 8, 36, CZ, CX - 11, 29, CZ + 2, 1, brassHorn, 'forged_metal');
-  g.box(CX - 13, 27, CZ + 1, CX - 10, 30, CZ + 4, brassHorn, 'forged_metal');
+  drawLineVoxel(g, CX - 8, 36, CZ, CX - 11, 29, CZ + 2, 1, brassHorn, 'brass');
+  g.box(CX - 13, 27, CZ + 1, CX - 10, 30, CZ + 4, brassHorn, 'brass');
 
   // 4. Right side (+X) garrison weapon rack with two standing steel halberds grounded in stone base
   g.box(CX + 6, 31, CZ - 6, CX + 13, 33, CZ + 6, ironThorn, 'forged_metal');
   for (const hz of [CZ - 4, CZ + 4]) {
-    g.box(CX + 11, 5, hz, CX + 12, 54, hz + 1, poleAsh);
+    g.box(CX + 11, 5, hz, CX + 12, 54, hz + 1, poleAsh, 'timber');
     // Steel halberd axe blade & top pike spike
     g.box(CX + 11, 54, hz, CX + 12, 60, hz + 1, steelBlade, 'forged_metal');
     g.box(CX + 13, 47, hz, CX + 17, 53, hz + 1, steelBlade, 'forged_metal');
@@ -164,9 +165,9 @@ export function buildFrostspineBeaconPatrol(id = entryId, ctx = {}) {
     }
   }
   // Glowing signal fire coals & leaping flame core inside brazier basket
-  g.box(CX - 6, 58, CZ - 6, CX + 6, 63, CZ + 6, coalGlow, 'emissive_lamp');
-  g.box(CX - 4, 63, CZ - 4, CX + 4, 67, CZ + 4, flameBright, 'emissive_lamp');
-  g.box(CX - 2, 67, CZ - 2, CX + 2, 70, CZ + 2, coalGlow, 'emissive_lamp');
+  g.box(CX - 6, 58, CZ - 6, CX + 6, 63, CZ + 6, coalGlow, 'emissive_rune');
+  g.box(CX - 4, 63, CZ - 4, CX + 4, 67, CZ + 4, flameBright, 'emissive_rune');
+  g.box(CX - 2, 67, CZ - 2, CX + 2, 70, CZ + 2, coalGlow, 'emissive_rune');
 
   // Four corner ironthorn storm-hood posts & peaked iron cap above brazier (Y = 64..76)
   for (const dx of [-9, 9]) {

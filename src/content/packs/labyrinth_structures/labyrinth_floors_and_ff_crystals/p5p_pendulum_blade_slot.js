@@ -58,8 +58,8 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-const MAT_STONE = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
 
 // 20-shade basalt, ashlar, wrought iron, honed steel, clockwork brass & warning rune palette
@@ -109,6 +109,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cz = 40;
 
   const g = grid(W, H, D, VS);
+  g.materialKeys = [MAT_STONE];
+  g._matIndexByKey = new Map([[MAT_STONE, 1]]);
 
   const put = (x, y, z, color, mat = MAT_STONE) => {
     const ix = Math.round(x);
@@ -458,6 +460,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     groundOffsetY: 0,
   });
   const bladeG = grid(6, 6, 4, VS);
+  bladeG.materialKeys = [MAT_METAL];
+  bladeG._matIndexByKey = new Map([[MAT_METAL, 1]]);
   bladeG.box(2, 0, 1, 3, 5, 2, PAL.brassMain, MAT_METAL);
   attachKineticNode(handle, 'pendulum_blade_arm', bladeG, [0, 3.15, 0], finishOpts?.lodStep || 1, MAT_METAL);
   return handle;

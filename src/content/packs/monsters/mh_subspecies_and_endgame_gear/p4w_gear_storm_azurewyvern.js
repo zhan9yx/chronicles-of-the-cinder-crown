@@ -83,10 +83,10 @@ function sculptPommelAndGrip(g) {
         if (y === 4 && isOuter && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1)) {
           g.set(CX + dx, y, CZ + dz, PAL.arcCyan, 'emissive_rune');
         } else if (y >= 8 || (y === 0 && isOuter)) {
-          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.goldBright : PAL.goldDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.goldBright : PAL.goldDark, 'brass');
         } else {
           const col = isOuter ? PAL.goldMid : (y <= 2 ? PAL.steelMid : PAL.steelDeep);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, isOuter ? 'brass' : 'forged_metal');
         }
       }
     }
@@ -101,11 +101,11 @@ function sculptPommelAndGrip(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         if (isRing) {
           const isRim = Math.abs(dx) === r || Math.abs(dz) === r;
-          g.set(CX + dx, y, CZ + dz, isRim ? PAL.goldMid : PAL.goldDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isRim ? PAL.goldMid : PAL.goldDark, 'brass');
         } else {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.hideTrim : (spiral === 2 ? PAL.hideMid : PAL.hideDeep);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fur');
         }
       }
     }
@@ -140,16 +140,16 @@ function sculptWyvernWingCrossguard(g) {
           g.set(CX + dx, y, CZ + dz, PAL.arcCyan, 'emissive_rune');
         } else if (isLeadingBone) {
           const col = (ax >= 16 || az === 0) ? PAL.goldBright : PAL.goldMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         } else if (isGoldRib) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldDark, 'brass');
         } else if (ax <= 5) {
           const col = az === halfZ ? PAL.steelMid : PAL.steelDeep;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         } else {
           // Layered azure wyvern wing-membrane scales
           const col = (y === wingBotY) ? PAL.scaleSky : ((ax + y) % 3 === 0 ? PAL.scaleAzure : PAL.scaleIndigo);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'scale');
         }
       }
     }
@@ -195,12 +195,12 @@ function sculptCapacitorGreatswordBlade(g) {
 
         // Razor forged silver & ice-white double cutting edges
         if (frac > 0.84 || ax === wi) {
-          g.set(x, y, z, PAL.edgeWhite, 'metallic_forged');
+          g.set(x, y, z, PAL.edgeWhite, 'forged_metal');
           continue;
         }
         if (frac > 0.66) {
           const col = (y % 5 === 0 && az === halfZ) ? PAL.edgeWhite : PAL.edgeSilver;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
           continue;
         }
 
@@ -218,7 +218,7 @@ function sculptCapacitorGreatswordBlade(g) {
         if (az === halfZ && frac <= 0.66 && y >= 46 && y <= 106) {
           if (chevron === 0 || chevron === 1) {
             const gCol = chevron === 0 ? PAL.goldBright : PAL.goldMid;
-            g.set(x, y, z, gCol, 'metallic_forged');
+            g.set(x, y, z, gCol, 'brass');
             continue;
           }
           if (chevron === 6 && ax >= 3 && ax <= 5) {
@@ -228,13 +228,13 @@ function sculptCapacitorGreatswordBlade(g) {
           }
           // Azure wyvern wing-membrane capacitor plates
           const mCol = (ax <= 2) ? PAL.steelDark : (chevron <= 4 ? PAL.scaleAzure : (chevron >= 9 ? PAL.scaleSky : PAL.scaleIndigo));
-          g.set(x, y, z, mCol);
+          g.set(x, y, z, mCol, ax <= 2 ? 'forged_metal' : 'scale');
           continue;
         }
 
         // Internal quenched midnight-steel structural core
         const coreCol = az === halfZ ? PAL.steelMid : PAL.steelDeep;
-        g.set(x, y, z, coreCol, 'metallic_forged');
+        g.set(x, y, z, coreCol, 'forged_metal');
       }
     }
   }
@@ -245,7 +245,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
+  _w7CraftPaint(g, 'metal');
 
   sculptPommelAndGrip(g);
   sculptWyvernWingCrossguard(g);
@@ -269,7 +272,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

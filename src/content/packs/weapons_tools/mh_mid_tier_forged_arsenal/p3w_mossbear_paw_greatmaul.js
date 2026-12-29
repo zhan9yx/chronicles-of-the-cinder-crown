@@ -92,7 +92,7 @@ function addBearClaw(g, sideSign, baseY, zCenter, P) {
     const cy = Math.round(baseY - Math.pow(t, 1.45) * 9.0 + Math.sin(t * Math.PI) * 2.2);
     const halfW = t < 0.55 ? 2 : t < 0.85 ? 1 : 0;
     const col = t > 0.72 ? P.steelEdge : t > 0.35 ? P.steelMid : P.steelDark;
-    clampBox(g, cx - 1, cy - 1, zCenter - halfW, cx + 1, cy + 1, zCenter + halfW, col, 'metallic_forged');
+    clampBox(g, cx - 1, cy - 1, zCenter - halfW, cx + 1, cy + 1, zCenter + halfW, col, 'forged_metal');
   }
   // Copper rivet anchoring the claw root to the steel strap
   clampBox(
@@ -104,7 +104,7 @@ function addBearClaw(g, sideSign, baseY, zCenter, P) {
     baseY + 1,
     zCenter + 1,
     P.copperBright,
-    'metallic_forged',
+    'brass',
   );
 }
 
@@ -130,6 +130,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const P = {
     // Ancient oak haft
@@ -151,7 +153,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     mossChartreuse: 0x7cb844,
     vineDark: 0x2a401c,
     vineMid: 0x46632a,
-    // Forged steel & hammered copper (`metallic_forged`)
+    // Forged steel (`forged_metal`) & hammered copper (`brass`)
     steelDark: coarsePaint('metal', 0x282e34, 4),
     steelMid: coarsePaint('metal', 0x4d5660, 4),
     steelEdge: 0x8996a3,
@@ -168,13 +170,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. FORGED STEEL & COPPER-RIVETED POMMEL (y = 0..14, grounded at y = 0)
   // =========================================================================
   // Flat-bottomed octagonal steel pommel base (minY === 0, no display stand)
-  addCylinderY(g, CX, CZ, 0, 2, 4.4, P.steelDark, 'metallic_forged');
-  addCylinderY(g, CX, CZ, 3, 7, 5.2, P.steelMid, 'metallic_forged');
-  addCylinderY(g, CX, CZ, 8, 11, 4.3, P.steelDark, 'metallic_forged');
+  addCylinderY(g, CX, CZ, 0, 2, 4.4, P.steelDark, 'forged_metal');
+  addCylinderY(g, CX, CZ, 3, 7, 5.2, P.steelMid, 'forged_metal');
+  addCylinderY(g, CX, CZ, 8, 11, 4.3, P.steelDark, 'forged_metal');
   // Hammered copper pommel collar & 4 protruding copper rivets
-  addCylinderY(g, CX, CZ, 11, 13, 4.6, P.copperMid, 'metallic_forged');
+  addCylinderY(g, CX, CZ, 11, 13, 4.6, P.copperMid, 'brass');
   for (const [rx, rz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) {
-    clampBox(g, CX + rx, 4, CZ + rz, CX + rx, 6, CZ + rz, P.copperBright, 'metallic_forged');
+    clampBox(g, CX + rx, 4, CZ + rz, CX + rx, 6, CZ + rz, P.copperBright, 'brass');
   }
 
   // =========================================================================
@@ -188,11 +190,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     const baseCol = isLowerGrip || isUpperGrip
       ? (y % 4 === 0 ? P.leatherDark : P.leatherMid)
       : (y % 7 === 0 ? P.oakDark : P.oakMid);
-    addCylinderY(g, CX, CZ, y, y, r, baseCol);
+    addCylinderY(g, CX, CZ, y, y, r, baseCol, (isLowerGrip || isUpperGrip) ? 'fur' : 'timber');
 
     // Criss-cross leather stitching ridge along the grip zones
     if ((isLowerGrip || isUpperGrip) && y % 5 === 0) {
-      clampBox(g, CX - 3, y, CZ - 1, CX + 3, y, CZ + 1, P.leatherStitch);
+      clampBox(g, CX - 3, y, CZ - 1, CX + 3, y, CZ + 1, P.leatherStitch, 'fur');
     }
 
     // Spiraling living forest vines coiling up the oak haft (y = 48..122)
@@ -201,21 +203,21 @@ export function build(idOrCtx = {}, maybeCtx) {
       const vx = Math.round(CX + Math.cos(ang) * (r + 0.7));
       const vz = Math.round(CZ + Math.sin(ang) * (r + 0.7));
       const vCol = y % 3 === 0 ? P.vineMid : P.vineDark;
-      clampBox(g, vx, y, vz, vx + 1, y + 1, vz + 1, vCol);
+      clampBox(g, vx, y, vz, vx + 1, y + 1, vz + 1, vCol, 'foliage');
       // Small bright moss leaves sprouting off the vine periodically
       if (y % 11 === 0) {
         const lx = Math.round(CX + Math.cos(ang) * (r + 1.8));
         const lz = Math.round(CZ + Math.sin(ang) * (r + 1.8));
-        clampBox(g, lx, y, lz, lx + 1, y + 1, lz + 1, P.mossBright);
+        clampBox(g, lx, y, lz, lx + 1, y + 1, lz + 1, P.mossBright, 'foliage');
       }
     }
   }
 
   // Bronze & copper reinforcement bands framing both grips
   for (const bandY of [18, 51, 72, 105]) {
-    addCylinderY(g, CX, CZ, bandY, bandY + 2, 3.9, P.copperMid, 'metallic_forged');
-    clampBox(g, CX - 4, bandY + 1, CZ, CX + 4, bandY + 1, CZ, P.copperBright, 'metallic_forged');
-    clampBox(g, CX, bandY + 1, CZ - 4, CX, bandY + 1, CZ + 4, P.copperBright, 'metallic_forged');
+    addCylinderY(g, CX, CZ, bandY, bandY + 2, 3.9, P.copperMid, 'brass');
+    clampBox(g, CX - 4, bandY + 1, CZ, CX + 4, bandY + 1, CZ, P.copperBright, 'brass');
+    clampBox(g, CX, bandY + 1, CZ - 4, CX, bandY + 1, CZ + 4, P.copperBright, 'brass');
   }
 
   // =========================================================================
@@ -227,18 +229,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rx = Math.round(4.5 + t * 7.5);
     const rz = Math.round(4.5 + t * 5.0);
     const col = y % 4 === 0 ? P.steelDark : P.steelMid;
-    clampBox(g, CX - rx, y, CZ - rz, CX + rx, y, CZ + rz, col, 'metallic_forged');
+    clampBox(g, CX - rx, y, CZ - rz, CX + rx, y, CZ + rz, col, 'forged_metal');
   }
   // Flared guard wings with copper rivets & wrapped moss vines
-  clampBox(g, CX - 13, 119, CZ - 8, CX + 13, 123, CZ + 8, P.steelDark, 'metallic_forged');
+  clampBox(g, CX - 13, 119, CZ - 8, CX + 13, 123, CZ + 8, P.steelDark, 'forged_metal');
   for (const sx of [-11, -6, 6, 11]) {
-    clampBox(g, CX + sx, 120, CZ - 9, CX + sx + 1, 122, CZ - 8, P.copperBright, 'metallic_forged');
-    clampBox(g, CX + sx, 120, CZ + 8, CX + sx + 1, 122, CZ + 9, P.copperBright, 'metallic_forged');
+    clampBox(g, CX + sx, 120, CZ - 9, CX + sx + 1, 122, CZ - 8, P.copperBright, 'brass');
+    clampBox(g, CX + sx, 120, CZ + 8, CX + sx + 1, 122, CZ + 9, P.copperBright, 'brass');
   }
   // Thick intertwined vine wrap & moss cushion under the maul head
-  clampBox(g, CX - 11, 116, CZ - 8, CX + 11, 118, CZ + 8, P.vineDark);
-  clampBox(g, CX - 10, 117, CZ - 9, CX - 4, 120, CZ - 7, P.mossMid);
-  clampBox(g, CX + 4, 117, CZ + 7, CX + 10, 120, CZ + 9, P.mossBright);
+  clampBox(g, CX - 11, 116, CZ - 8, CX + 11, 118, CZ + 8, P.vineDark, 'foliage');
+  clampBox(g, CX - 10, 117, CZ - 9, CX - 4, 120, CZ - 7, P.mossMid, 'foliage');
+  clampBox(g, CX + 4, 117, CZ + 7, CX + 10, 120, CZ + 9, P.mossBright, 'foliage');
 
   // =========================================================================
   // 4. MOSS-ENCRUSTED BASALT STONE-ARMOR MAUL HEAD (y = 123..169)
@@ -263,14 +265,17 @@ export function build(idOrCtx = {}, maybeCtx) {
         const ridgeWave = Math.sin(x * 0.32 + z * 0.25) * 3.0;
         const mossThreshold = 156 + ridgeWave;
         let col;
+        let matKey = 'stone';
         if (y >= mossThreshold && (isEdge || y >= 163)) {
           col = (x + z) % 4 === 0 ? P.mossChartreuse : (x + y) % 3 === 0 ? P.mossBright : P.mossMid;
+          matKey = 'foliage';
         } else if (y >= mossThreshold - 4 && isEdge && ((x * 7 + z * 13) & 3) === 0) {
           col = P.mossDeep;
+          matKey = 'foliage';
         } else {
           col = isEdge ? P.stoneLight : (y % 5 === 0 ? P.stoneDeep : P.stoneMid);
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, matKey);
       }
     }
   }
@@ -279,35 +284,35 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (const side of [-1, 1]) {
     const fx = CX + side * 22;
     const fxIn = CX + side * 20;
-    clampBox(g, fxIn, 130, CZ - 11, fx, 162, CZ + 11, P.stoneDeep);
+    clampBox(g, fxIn, 130, CZ - 11, fx, 162, CZ + 11, P.stoneDeep, 'stone');
     // Steel rim frame around each strike face
-    clampBox(g, fxIn, 129, CZ - 12, fx, 131, CZ + 12, P.steelDark, 'metallic_forged');
-    clampBox(g, fxIn, 161, CZ - 12, fx, 163, CZ + 12, P.steelDark, 'metallic_forged');
-    clampBox(g, fxIn, 130, CZ - 12, fx, 162, CZ - 10, P.steelMid, 'metallic_forged');
-    clampBox(g, fxIn, 130, CZ + 10, fx, 162, CZ + 12, P.steelMid, 'metallic_forged');
+    clampBox(g, fxIn, 129, CZ - 12, fx, 131, CZ + 12, P.steelDark, 'forged_metal');
+    clampBox(g, fxIn, 161, CZ - 12, fx, 163, CZ + 12, P.steelDark, 'forged_metal');
+    clampBox(g, fxIn, 130, CZ - 12, fx, 162, CZ - 10, P.steelMid, 'forged_metal');
+    clampBox(g, fxIn, 130, CZ + 10, fx, 162, CZ + 12, P.steelMid, 'forged_metal');
     // Emerald glowing runes carved into the striking face
     addRuneStrikeFace(g, CX + side * 23, P);
   }
 
   // =========================================================================
-  // 5. FORGED-STEEL BEAR-CLAW STRAPS, TALONS & COPPER RIVETS (`metallic_forged`)
+  // 5. FORGED-STEEL BEAR-CLAW STRAPS, TALONS & COPPER RIVETS (`forged_metal` & `brass`)
   // =========================================================================
   // Twin heavy steel harness straps clamping over the stone-armor head
   for (const sx of [CX - 11, CX + 11]) {
-    clampBox(g, sx - 2, 122, CZ - 14, sx + 2, 170, CZ - 12, P.steelDark, 'metallic_forged');
-    clampBox(g, sx - 2, 122, CZ + 12, sx + 2, 170, CZ + 14, P.steelDark, 'metallic_forged');
-    clampBox(g, sx - 2, 168, CZ - 14, sx + 2, 171, CZ + 14, P.steelMid, 'metallic_forged');
-    clampBox(g, sx - 2, 122, CZ - 14, sx + 2, 124, CZ + 14, P.steelMid, 'metallic_forged');
+    clampBox(g, sx - 2, 122, CZ - 14, sx + 2, 170, CZ - 12, P.steelDark, 'forged_metal');
+    clampBox(g, sx - 2, 122, CZ + 12, sx + 2, 170, CZ + 14, P.steelDark, 'forged_metal');
+    clampBox(g, sx - 2, 168, CZ - 14, sx + 2, 171, CZ + 14, P.steelMid, 'forged_metal');
+    clampBox(g, sx - 2, 122, CZ - 14, sx + 2, 124, CZ + 14, P.steelMid, 'forged_metal');
     // Copper rivets hammered along front & back steel straps
     for (const ry of [128, 138, 148, 158, 166]) {
-      clampBox(g, sx, ry, CZ - 15, sx + 1, ry + 1, CZ - 14, P.copperBright, 'metallic_forged');
-      clampBox(g, sx, ry, CZ + 14, sx + 1, ry + 1, CZ + 15, P.copperBright, 'metallic_forged');
+      clampBox(g, sx, ry, CZ - 15, sx + 1, ry + 1, CZ - 14, P.copperBright, 'brass');
+      clampBox(g, sx, ry, CZ + 14, sx + 1, ry + 1, CZ + 15, P.copperBright, 'brass');
     }
   }
 
   // Central horizontal steel knuckle-band + glowing side emerald rune channels
-  clampBox(g, CX - 20, 144, CZ - 14, CX + 20, 148, CZ - 13, P.steelMid, 'metallic_forged');
-  clampBox(g, CX - 20, 144, CZ + 13, CX + 20, 148, CZ + 14, P.steelMid, 'metallic_forged');
+  clampBox(g, CX - 20, 144, CZ - 14, CX + 20, 148, CZ - 13, P.steelMid, 'forged_metal');
+  clampBox(g, CX - 20, 144, CZ + 13, CX + 20, 148, CZ + 14, P.steelMid, 'forged_metal');
   // Recessed emerald rune lines flanking the central band on front & back faces
   for (const zRune of [CZ - 14, CZ + 14]) {
     clampBox(g, CX - 7, 145, zRune, CX + 7, 147, zRune, P.runeCore, 'emissive_rune');
@@ -321,16 +326,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   addBearClaw(g, 1, 165, CZ + 7, P);
 
   // Dorsal stone-and-moss crown finial & twin short claw spurs on top of the maul (y = 169..174)
-  clampBox(g, CX - 6, 169, CZ - 5, CX + 6, 172, CZ + 5, P.mossMid);
-  clampBox(g, CX - 4, 172, CZ - 3, CX + 4, 173, CZ + 3, P.mossBright);
-  clampBox(g, CX - 1, 170, CZ - 2, CX + 1, 174, CZ + 2, P.steelEdge, 'metallic_forged');
+  clampBox(g, CX - 6, 169, CZ - 5, CX + 6, 172, CZ + 5, P.mossMid, 'foliage');
+  clampBox(g, CX - 4, 172, CZ - 3, CX + 4, 173, CZ + 3, P.mossBright, 'foliage');
+  clampBox(g, CX - 1, 170, CZ - 2, CX + 1, 174, CZ + 2, P.steelEdge, 'forged_metal');
 
   // Trailing forest vines draping off the lower shoulders of the stone head
   for (const [vx, vz, len] of [[CX - 14, CZ - 13, 12], [CX + 13, CZ + 13, 10], [CX - 4, CZ + 14, 8]]) {
     for (let i = 0; i < len; i += 1) {
       const y = 126 - i;
       const sway = Math.round(Math.sin(i * 0.55));
-      clampBox(g, vx + sway, y, vz, vx + sway + 1, y, vz + 1, i % 3 === 0 ? P.mossBright : P.vineMid);
+      clampBox(g, vx + sway, y, vz, vx + sway + 1, y, vz + 1, i % 3 === 0 ? P.mossBright : P.vineMid, 'foliage');
     }
   }
 

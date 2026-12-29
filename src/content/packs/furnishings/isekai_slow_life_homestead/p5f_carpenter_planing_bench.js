@@ -208,14 +208,27 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
+const DEFAULT_MAT_BY_SURFACE = Object.freeze({
+    timber: 'timber',
+    endgrain: 'endgrain',
+    metal: 'forged_metal',
+    ashlar: 'ashlar',
+    stone: 'stone',
+    tile: 'tile',
+    plaster: 'plaster',
+    silk: 'fabric',
+    fur: 'thatch',
+    thatch: 'thatch',
+    foliage: 'foliage',
+    glaze: 'glaze',
+    glass: 'glass',
+});
+
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || DEFAULT_MAT_BY_SURFACE[surface] || 'timber';
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -253,7 +266,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -277,22 +290,22 @@ function buildViseHandleGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Central wooden screw boss & iron collar (x = 5..9, y = 5..9, z = 0..4)
-    fillBox(pg, 5, 5, 0, 9, 9, 3, 'timber', PALETTE.beechDeep);
-    fillBox(pg, 6, 6, 3, 8, 8, 5, 'metal', PALETTE.ironDark);
-    setCell(pg, 7, 7, 5, 'metal', PALETTE.brassBright);
+    fillBox(pg, 5, 5, 0, 9, 9, 3, 'timber', PALETTE.beechDeep, 'timber');
+    fillBox(pg, 6, 6, 3, 8, 8, 5, 'metal', PALETTE.ironDark, 'iron');
+    setCell(pg, 7, 7, 5, 'metal', PALETTE.brassBright, 'brass');
 
     // Long turned beechwood vise lever bar passing through hub (x = 1..13, y = 7, z = 3..4)
-    fillBox(pg, 2, 7, 3, 12, 7, 4, 'timber', PALETTE.beechLight);
+    fillBox(pg, 2, 7, 3, 12, 7, 4, 'timber', PALETTE.beechLight, 'timber');
     // Bulbous rosewood end-knobs with brass ferrules at both ends
-    fillBox(pg, 0, 6, 3, 2, 8, 4, 'timber', PALETTE.rosewoodMid);
-    fillBox(pg, 12, 6, 3, 14, 8, 4, 'timber', PALETTE.rosewoodMid);
-    fillBox(pg, 2, 6, 3, 2, 8, 4, 'metal', PALETTE.brassMid);
-    fillBox(pg, 12, 6, 3, 12, 8, 4, 'metal', PALETTE.brassMid);
+    fillBox(pg, 0, 6, 3, 2, 8, 4, 'timber', PALETTE.rosewoodMid, 'endgrain');
+    fillBox(pg, 12, 6, 3, 14, 8, 4, 'timber', PALETTE.rosewoodMid, 'endgrain');
+    fillBox(pg, 2, 6, 3, 2, 8, 4, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, 12, 6, 3, 12, 8, 4, 'metal', PALETTE.brassMid, 'brass');
 
     // Vertical cross-spoke bar with brass end-caps down to y = 0 so localMinY === 0 cleanly
-    fillBox(pg, 7, 1, 3, 7, 13, 4, 'timber', PALETTE.beechWarm);
-    fillBox(pg, 6, 0, 3, 8, 1, 4, 'timber', PALETTE.rosewoodDark);
-    fillBox(pg, 6, 13, 3, 8, 14, 4, 'timber', PALETTE.rosewoodDark);
+    fillBox(pg, 7, 1, 3, 7, 13, 4, 'timber', PALETTE.beechWarm, 'timber');
+    fillBox(pg, 6, 0, 3, 8, 1, 4, 'timber', PALETTE.rosewoodDark, 'endgrain');
+    fillBox(pg, 6, 13, 3, 8, 14, 4, 'timber', PALETTE.rosewoodDark, 'endgrain');
 
     return pg;
 }
@@ -499,7 +512,7 @@ function buildBaseGrid() {
     // Flared brass lantern hood (y = 75..77)
     fillCylinderY(g, 98.5, 75, 77, 14.5, 4.2, 'metal', PALETTE.brassBright);
     // 4x5x4 solid emissive_glow warm amber lantern core (x = 97..100, y = 70..74, z = 13..16)
-    fillEmissiveBox(g, 97, 70, 13, 100, 74, 16, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 97, 70, 13, 100, 74, 16, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     // Four brass corner cage bars & lower oil reservoir base (y = 67..75)
     for (const [bx, bz] of [[96, 12], [101, 12], [96, 17], [101, 17]]) {
         fillBox(g, bx, 69, bz, bx, 75, bz, 'metal', PALETTE.brassDark);
@@ -512,7 +525,7 @@ function buildBaseGrid() {
     // 4b. Left-End Compact Brass Candle-Block Work-Lamp (hitting ENV_X0 = 4, bright -X left night view!)
     fillBox(g, ENV_X0, 44, 10, 9, 46, 15, 'metal', PALETTE.brassDark);
     fillBox(g, ENV_X0 + 1, 47, 11, 8, 47, 14, 'metal', PALETTE.brassMid);
-    fillEmissiveBox(g, ENV_X0 + 2, 48, 11, ENV_X0 + 4, 51, 13, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, ENV_X0 + 2, 48, 11, ENV_X0 + 4, 51, 13, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     // Brass corner cage & hooded cap over left work-lamp
     fillBox(g, ENV_X0 + 1, 48, 10, ENV_X0 + 1, 52, 10, 'metal', PALETTE.brassDark);
     fillBox(g, ENV_X0 + 5, 48, 14, ENV_X0 + 5, 52, 14, 'metal', PALETTE.brassDark);

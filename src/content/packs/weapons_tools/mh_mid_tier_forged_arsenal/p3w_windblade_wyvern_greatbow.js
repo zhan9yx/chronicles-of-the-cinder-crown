@@ -4,9 +4,9 @@
  * `c11_mhg_windblade_wyvern_greatbow` (风刃飞龙巨弓 / Windblade Wyvern Greatbow).
  *
  * High-detail 9mm voxel sculpt proportional to a 1.75m hunter (~1.65m tall greatbow):
- * - Sweeping recurve limbs crafted from teal-silver wyvern wing scales (`iridescent_scale`)
+ * - Sweeping recurve limbs crafted from teal-silver wyvern wing scales (`scale`)
  *   with stepped dorsal pinion ridges and forged silver-steel structural brackets.
- * - Multi-fin feathered wind-blade wingtips (`metallic_forged`) crowning both upper and lower
+ * - Multi-fin feathered wind-blade wingtips (`feather` & `forged_metal`) crowning both upper and lower
  *   limbs (lower wingtip heel grounded cleanly at y = 0, no stand or base).
  * - Contoured riser grip inlaid with glowing cyan-jade wind runes (`emissive_rune`), paired
  *   with an ornate carved silver-steel arrow rest/shelf and a taut twin-strand braided sinew
@@ -79,8 +79,8 @@ function addWindbladeWingtip(g, tipDir, P) {
   const nockX = limbX(nockY);
 
   // Forged silver-steel wingtip ferrule collar locking the wyvern scale limb
-  clampBox(g, nockX - 3, nockY - 2, CZ - 3, nockX + 4, nockY + 2, CZ + 3, P.steelDark, 'metallic_forged');
-  clampBox(g, nockX - 2, nockY - 1, CZ - 3, nockX + 3, nockY + 1, CZ + 3, P.steelMid, 'metallic_forged');
+  clampBox(g, nockX - 3, nockY - 2, CZ - 3, nockX + 4, nockY + 2, CZ + 3, P.steelDark, 'forged_metal');
+  clampBox(g, nockX - 2, nockY - 1, CZ - 3, nockX + 3, nockY + 1, CZ + 3, P.steelMid, 'forged_metal');
 
   // 3 staggered swept razor feather-blade fins flaring outward like wyvern primary pinions
   for (let fin = 0; fin < 3; fin += 1) {
@@ -94,7 +94,7 @@ function addWindbladeWingtip(g, tipDir, P) {
       const halfW = t < 0.55 ? 2 : 1;
       const halfZ = t < 0.45 ? 2 : 1;
       const col = t > 0.65 ? P.steelEdge : t > 0.25 ? P.steelMid : P.steelDark;
-      clampBox(g, fx - halfW, fy, CZ - halfZ, fx + 1, fy, CZ + halfZ, col, 'metallic_forged');
+      clampBox(g, fx - halfW, fy, CZ - halfZ, fx + 1, fy, CZ + halfZ, col, fin === 0 ? 'forged_metal' : 'feather');
       // Glowing cyan wind-vein spine along the primary (fin 0) windblade
       if (fin === 0 && i >= 2 && i <= finLen - 3 && i % 2 === 0) {
         clampBox(g, fx + 1, fy, CZ, fx + 1, fy, CZ, P.runeCore, 'emissive_rune');
@@ -109,14 +109,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
 
   const P = {
-    // Teal-silver wyvern wing scales (`iridescent_scale`)
+    // Teal-silver wyvern wing scales (`scale`)
     wyvernDeep: 0x163840,
     wyvernTeal: coarsePaint('scale', 0x26616c, 4),
     wyvernSilver: coarsePaint('scale', 0x6ea3ad, 4),
     wyvernCrest: 0xa6d2db,
-    // Forged silver-steel blades & carved arrow shelf (`metallic_forged`)
+    // Forged silver-steel blades & carved arrow shelf (`forged_metal`)
     steelDark: coarsePaint('metal', 0x2d3a42, 4),
     steelMid: coarsePaint('metal', 0x6c808c, 4),
     steelEdge: 0xc2d6e0,
@@ -125,7 +127,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     runeDeep: 0x0ea68a,
     runeCore: 0x2ef2c8,
     runeBright: 0x99ffe9,
-    // Grip leather, sinew lashing & twin-strand bowstring (`matte_voxel`)
+    // Grip leather (`fur`), sinew lashing & twin-strand bowstring (`fabric`)
     leatherDark: 0x1e2c33,
     leatherMid: coarsePaint('silk', 0x334b57, 4),
     lashingTeal: 0x285c5e,
@@ -154,12 +156,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         : scalePhase <= 1
           ? P.wyvernDeep
           : P.wyvernTeal;
-    clampBox(g, bx - halfW, y, CZ - halfZ, bx + halfW, y, CZ + halfZ, scaleCol, 'iridescent_scale');
+    clampBox(g, bx - halfW, y, CZ - halfZ, bx + halfW, y, CZ + halfZ, scaleCol, 'scale');
 
     // Outer aerodynamic wing-pinion fins projecting forward (-X) along mid-limbs
     if (dist >= 22 && dist <= 64 && scalePhase >= 6) {
       const finReach = scalePhase === 8 ? 3 : 2;
-      clampBox(g, bx - halfW - finReach, y, CZ - 1, bx - halfW - 1, y, CZ + 1, P.wyvernCrest, 'iridescent_scale');
+      clampBox(g, bx - halfW - finReach, y, CZ - 1, bx - halfW - 1, y, CZ + 1, P.wyvernCrest, 'feather');
     }
 
     // Inner glowing cyan-jade wind-channel rune vein embedded along both limbs
@@ -172,23 +174,23 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Twin forged silver-steel wing-joint brackets binding mid-limbs
   for (const jointY of [CY - 44, CY + 44]) {
     const jx = limbX(jointY);
-    clampBox(g, jx - 5, jointY - 3, CZ - 3, jx + 5, jointY + 3, CZ + 3, P.steelMid, 'metallic_forged');
-    clampBox(g, jx - 6, jointY - 1, CZ - 2, jx - 4, jointY + 1, CZ + 2, P.silverTrim, 'metallic_forged');
-    clampBox(g, jx + 4, jointY - 1, CZ - 2, jx + 6, jointY + 1, CZ + 2, P.steelDark, 'metallic_forged');
+    clampBox(g, jx - 5, jointY - 3, CZ - 3, jx + 5, jointY + 3, CZ + 3, P.steelMid, 'forged_metal');
+    clampBox(g, jx - 6, jointY - 1, CZ - 2, jx - 4, jointY + 1, CZ + 2, P.silverTrim, 'forged_metal');
+    clampBox(g, jx + 4, jointY - 1, CZ - 2, jx + 6, jointY + 1, CZ + 2, P.steelDark, 'forged_metal');
   }
 
   // =========================================================================
   // 2. GLOWING WIND-RUNE RISER GRIP & CARVED ARROW SHELF (y = 74..110)
   // =========================================================================
   const gripX = limbX(CY);
-  // Contoured dark teal-slate leather grip wrap (`matte_voxel`)
+  // Contoured dark teal-slate leather grip wrap (`fur`)
   for (let y = CY - 14; y <= CY + 12; y += 1) {
     const col = y % 3 === 0 ? P.leatherDark : P.leatherMid;
-    clampBox(g, gripX - 3, y, CZ - 3, gripX + 3, y, CZ + 3, col);
+    clampBox(g, gripX - 3, y, CZ - 3, gripX + 3, y, CZ + 3, col, 'fur');
   }
   // Upper & lower forged silver-steel riser collars framing the grip
-  clampBox(g, gripX - 5, CY - 17, CZ - 4, gripX + 4, CY - 14, CZ + 4, P.steelMid, 'metallic_forged');
-  clampBox(g, gripX - 5, CY + 12, CZ - 4, gripX + 4, CY + 16, CZ + 4, P.steelMid, 'metallic_forged');
+  clampBox(g, gripX - 5, CY - 17, CZ - 4, gripX + 4, CY - 14, CZ + 4, P.steelMid, 'forged_metal');
+  clampBox(g, gripX - 5, CY + 12, CZ - 4, gripX + 4, CY + 16, CZ + 4, P.steelMid, 'forged_metal');
 
   // Glowing cyan-jade wind-rune bands & central spiral glyph inlaid on riser grip (`emissive_rune`)
   clampBox(g, gripX - 4, CY - 10, CZ - 3, gripX - 4, CY + 8, CZ - 3, P.runeCore, 'emissive_rune');
@@ -196,13 +198,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, gripX - 4, CY - 2, CZ - 4, gripX - 2, CY + 1, CZ + 4, P.runeBright, 'emissive_rune');
   clampBox(g, gripX + 3, CY - 8, CZ - 2, gripX + 4, CY + 6, CZ + 2, P.runeDeep, 'emissive_rune');
 
-  // Ornate carved silver-steel arrow shelf & swept wind-crest sight guard (`metallic_forged`)
+  // Ornate carved silver-steel arrow shelf & swept wind-crest sight guard (`forged_metal`)
   // Protrudes cleanly at y = CY + 4..10 on the forward/side arrow window
-  clampBox(g, gripX - 9, CY + 3, CZ - 4, gripX + 2, CY + 5, CZ + 4, P.steelMid, 'metallic_forged');
-  clampBox(g, gripX - 10, CY + 5, CZ - 4, gripX - 8, CY + 11, CZ - 2, P.silverTrim, 'metallic_forged');
-  clampBox(g, gripX - 10, CY + 5, CZ + 2, gripX - 8, CY + 11, CZ + 4, P.silverTrim, 'metallic_forged');
+  clampBox(g, gripX - 9, CY + 3, CZ - 4, gripX + 2, CY + 5, CZ + 4, P.steelMid, 'forged_metal');
+  clampBox(g, gripX - 10, CY + 5, CZ - 4, gripX - 8, CY + 11, CZ - 2, P.silverTrim, 'forged_metal');
+  clampBox(g, gripX - 10, CY + 5, CZ + 2, gripX - 8, CY + 11, CZ + 4, P.silverTrim, 'forged_metal');
   // Carved filigree crest & glowing emerald-cyan wind sight crystal above the shelf
-  clampBox(g, gripX - 11, CY + 9, CZ - 1, gripX - 9, CY + 14, CZ + 1, P.steelEdge, 'metallic_forged');
+  clampBox(g, gripX - 11, CY + 9, CZ - 1, gripX - 9, CY + 14, CZ + 1, P.steelEdge, 'forged_metal');
   clampBox(g, gripX - 10, CY + 7, CZ - 1, gripX - 9, CY + 9, CZ + 1, P.runeBright, 'emissive_rune');
 
   // =========================================================================
@@ -216,16 +218,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   const strX = limbX(14) + 3;
   // Sinew lashing loops anchoring both strands securely to upper & lower nock collars
-  clampBox(g, limbX(14), 13, CZ - 2, strX + 2, 15, CZ + 2, P.lashingTeal);
-  clampBox(g, limbX(170), 169, CZ - 2, strX + 2, 171, CZ + 2, P.lashingTeal);
+  clampBox(g, limbX(14), 13, CZ - 2, strX + 2, 15, CZ + 2, P.lashingTeal, 'fabric');
+  clampBox(g, limbX(170), 169, CZ - 2, strX + 2, 171, CZ + 2, P.lashingTeal, 'fabric');
 
   // Twin-strand braided wyvern-sinew bowstring (2x2 voxels thick per strand band, alternating ivory & pale cyan)
   for (let y = 14; y <= 170; y += 1) {
     const isServing = y >= CY - 8 && y <= CY + 8;
     const colA = isServing ? P.lashingTeal : (y % 4 < 2 ? P.stringIvory : P.stringCyan);
     const colB = isServing ? P.leatherDark : (y % 4 < 2 ? P.stringCyan : P.stringIvory);
-    clampBox(g, strX, y, CZ - 1, strX + 1, y, CZ, colA);
-    clampBox(g, strX + 1, y, CZ, strX + 2, y, CZ + 1, colB);
+    clampBox(g, strX, y, CZ - 1, strX + 1, y, CZ, colA, 'fabric');
+    clampBox(g, strX + 1, y, CZ, strX + 2, y, CZ + 1, colB, 'fabric');
   }
   // Nocking-point wind-rune bead on center serving
   clampBox(g, strX, CY - 1, CZ - 1, strX + 2, CY + 1, CZ + 1, P.runeCore, 'emissive_rune');

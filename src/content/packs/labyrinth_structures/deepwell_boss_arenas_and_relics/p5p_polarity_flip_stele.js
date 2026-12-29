@@ -8,11 +8,12 @@
  * - Twin split half-column magnetite monoliths separated by a carved central cleft (g.clear()):
  *   left anode column inlaid with incandescent crimson-orange positive runes (emissive_rune),
  *   right cathode column inlaid with electric-azure negative runes (emissive_rune), clamped by forged-bronze straps.
- * - Central rotatable bicolor faceted prism core (translucent_crystal + emissive_rune) suspended inside a
+ * - Central rotatable bicolor faceted prism core (glass + emissive_rune) suspended inside a
  *   forged-bronze locking gimbal frame and crowned by a bronze capstan flip-yoke (kineticParts Y-axis rotate).
  */
 
 import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const id = 'c8_dwb_mech_polarity_flip_stele';
 export const entryId = id;
@@ -74,10 +75,10 @@ export const atomicSpec = Object.freeze({
 });
 
 // Valid engine material channels
-const MAT_STONE = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_METAL = 'brass';
 const MAT_RUNE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 // 24-shade flat integer hex palette (zero 0x000000)
 const PAL = Object.freeze({
@@ -137,42 +138,88 @@ function resolveBuildArgs(idOrCtx, maybeCtx) {
 }
 
 
-function ensureKineticChildren(handle, parts) {
-  const root = handle?.object3D;
-  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
-  if (!Array.isArray(root.children)) root.children = [];
-  const existing = new Set();
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.name) existing.add(n.name);
-    if (Array.isArray(n.children)) {
-      for (const c of n.children) walk(c);
-    }
-  };
-  walk(root);
-  for (const p of parts) {
-    if (!p?.node || existing.has(p.node)) continue;
-    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
-    let child;
-    if (typeof root.constructor === 'function' && root.constructor !== Object) {
-      child = new root.constructor();
-      child.name = p.node;
-      child.position.set(piv[0], piv[1], piv[2]);
-    } else {
-      child = {
-        isObject3D: true,
-        type: 'Group',
-        name: p.node,
-        position: { x: piv[0], y: piv[1], z: piv[2] },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-      };
-    }
-    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
-    else root.children.push(child);
-    existing.add(p.node);
+function occupiedBounds(vg) {
+  const sx = vg.dimX ?? vg.sx;
+  const sy = vg.dimY ?? vg.sy;
+  const sz = vg.dimZ ?? vg.sz;
+  const strideY = vg._strideY ?? (sx * sz);
+  let minX = sx, maxX = -1, minY = sy, maxY = -1, minZ = sz, maxZ = -1;
+  const cells = vg.cells;
+  for (let i = 0; i < cells.length; i++) {
+    if (!cells[i]) continue;
+    const y = Math.floor(i / strideY);
+    const rem = i - y * strideY;
+    const z = Math.floor(rem / sx);
+    const x = rem - z * sx;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
   }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function attachPrismCoreChild(handle, nodeName, rootGrid, rootCenterX, rootCenterY, rootCenterZ, childGrid, childCenterX, childCenterY, childCenterZ, lodLevel, ctx) {
+  ctx?.inspectGrid?.(childGrid, nodeName);
+  const childHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, childGrid, {
+    lodLevel,
+    roughness: 0.35,
+    metalness: 0.25,
+    groundOffsetY: 0,
+  });
+  const rawBufs = childHandle?.object3D?.buffers || childHandle?.buffers || [];
+  const rb = occupiedBounds(rootGrid);
+  const cb = occupiedBounds(childGrid);
+
+  const rootMidX = (rb.minX + rb.maxX + 1) * 0.5 * VS;
+  const rootMinY = rb.minY * VS;
+  const rootMidZ = (rb.minZ + rb.maxZ + 1) * 0.5 * VS;
+
+  const childMidX = (cb.minX + cb.maxX + 1) * 0.5 * VS;
+  const childMinY = cb.minY * VS;
+  const childMidZ = (cb.minZ + cb.maxZ + 1) * 0.5 * VS;
+
+  // Target pivot in root's centered-and-grounded local coordinates (aligns to [0, 1.175, 0])
+  const pivX = (rootCenterX + 0.5) * VS - rootMidX;
+  const pivY = (rootCenterY + 0.5) * VS - rootMinY;
+  const pivZ = (rootCenterZ + 0.5) * VS - rootMidZ;
+
+  // Shift child buffers so the prism center lies exactly at local (0, 0, 0) around the kinetic pivot
+  const shiftX = childMidX - (childCenterX + 0.5) * VS;
+  const shiftY = childMinY - (childCenterY + 0.5) * VS;
+  const shiftZ = childMidZ - (childCenterZ + 0.5) * VS;
+
+  const buffers = rawBufs.map((b) => {
+    const oldPos = b.positions;
+    const shiftedPos = new Float32Array(oldPos.length);
+    for (let i = 0; i < oldPos.length; i += 3) {
+      shiftedPos[i] = oldPos[i] + shiftX;
+      shiftedPos[i + 1] = oldPos[i + 1] + shiftY;
+      shiftedPos[i + 2] = oldPos[i + 2] + shiftZ;
+    }
+    return {
+      ...b,
+      positions: shiftedPos,
+      name: b.materialKey || b.name || 'glass',
+    };
+  });
+
+  const node = {
+    name: nodeName,
+    isBone: true,
+    position: { x: pivX, y: pivY, z: pivZ },
+    pivot: [pivX, pivY, pivZ],
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (!handle.object3D) handle.object3D = { children: [] };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(node);
   return handle;
 }
 
@@ -190,6 +237,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cz = 30;
 
   const g = grid(W, H, D, VS);
+  g.materialKeys = [MAT_STONE];
+  g._matIndexByKey = new Map([[MAT_STONE, 1]]);
 
   const setV = (x, y, z, color, mat = MAT_STONE) => {
     const xi = Math.round(x);
@@ -654,12 +703,54 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 
   // =========================================================================
-  // 4. CENTRAL ROTATABLE BICOLOR FACETED PRISM CORE (y = 30..64)
+  // 4. CENTRAL ROTATABLE BICOLOR FACETED PRISM CORE (split into kinetic child)
   // =========================================================================
   const prismCenterY = 47;
   const prismHalfH = 17;
-  for (let y = prismCenterY - prismHalfH; y <= prismCenterY + prismHalfH; y++) {
-    const dy = Math.abs(y - prismCenterY);
+  const CW = 17;
+  const CH = 39;
+  const CD = 17;
+  const ccx = 8;
+  const ccy = 19;
+  const ccz = 8;
+  const childGrid = grid(CW, CH, CD, VS);
+  childGrid.materialKeys = [MAT_CRYSTAL];
+  childGrid._matIndexByKey = new Map([[MAT_CRYSTAL, 1]]);
+  const setC = (x, y, z, color, mat = MAT_CRYSTAL) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    if (xi < 0 || xi >= CW || yi < 0 || yi >= CH || zi < 0 || zi >= CD) return;
+    childGrid.set(xi, yi, zi, color, mat);
+  };
+  const stampChildSeg = (p0, p1, radiusFn, colorFn, matFn) => {
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz);
+    const steps = Math.max(2, Math.ceil(len * 2.2));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = p0[0] + dx * t;
+      const py = p0[1] + dy * t;
+      const pz = p0[2] + dz * t;
+      const r = typeof radiusFn === 'function' ? radiusFn(t) : radiusFn;
+      const ri = Math.ceil(r + 0.25);
+      for (let ox = -ri; ox <= ri; ox++) {
+        for (let oy = -ri; oy <= ri; oy++) {
+          for (let oz = -ri; oz <= ri; oz++) {
+            if (Math.hypot(ox, oy, oz) > r) continue;
+            const col = typeof colorFn === 'function' ? colorFn(px + ox, py + oy, pz + oz, t) : colorFn;
+            const mat = typeof matFn === 'function' ? matFn(px + ox, py + oy, pz + oz, t) : matFn;
+            setC(px + ox, py + oy, pz + oz, col, mat);
+          }
+        }
+      }
+    }
+  };
+
+  for (let dyAbs = -prismHalfH; dyAbs <= prismHalfH; dyAbs++) {
+    const dy = Math.abs(dyAbs);
     const t = dy / prismHalfH; // 0 at equator -> 1 at tips
     const maxR = 4.4 * (1 - t * 0.72);
     for (let dx = -5; dx <= 5; dx++) {
@@ -673,7 +764,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Equatorial forged-bronze polarity-switch band (y = 45..49)
         if (dy <= 2 && d >= maxR - 1.15) {
           const col = dy === 0 ? PAL.giltEdge : PAL.bronzeDark;
-          setV(cx + dx, y, cz + dz, col, MAT_METAL);
+          setC(ccx + dx, ccy + dyAbs, ccz + dz, col, MAT_METAL);
           continue;
         }
 
@@ -684,27 +775,27 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         if (isNeutralSeam && dy > 2) {
           // Neutral bronze spine dividing red and blue halves
-          setV(cx + dx, y, cz + dz, dy % 3 === 0 ? PAL.giltEdge : PAL.bronzeShadow, MAT_METAL);
+          setC(ccx + dx, ccy + dyAbs, ccz + dz, dy % 3 === 0 ? PAL.giltEdge : PAL.bronzeShadow, MAT_METAL);
         } else if (isPos) {
           const col = isInnerCore
             ? (dy < 6 ? PAL.redHot : PAL.redAmber)
             : (d > maxR - 1.0 ? PAL.redCrystal : PAL.redFlare);
-          setV(cx + dx, y, cz + dz, col, isInnerCore ? MAT_RUNE : MAT_CRYSTAL);
+          setC(ccx + dx, ccy + dyAbs, ccz + dz, col, isInnerCore ? MAT_RUNE : MAT_CRYSTAL);
         } else {
           const col = isInnerCore
             ? (dy < 6 ? PAL.blueHot : PAL.blueCyan)
             : (d > maxR - 1.0 ? PAL.blueCrystal : PAL.blueFlare);
-          setV(cx + dx, y, cz + dz, col, isInnerCore ? MAT_RUNE : MAT_CRYSTAL);
+          setC(ccx + dx, ccy + dyAbs, ccz + dz, col, isInnerCore ? MAT_RUNE : MAT_CRYSTAL);
         }
       }
     }
   }
 
-  // 4 equatorial bronze magnetic induction vanes on the prism switch band (y = 47)
+  // 4 equatorial bronze magnetic induction vanes on the prism switch band
   for (const [vx, vz] of [[0, 4.5], [0, -4.5], [3.6, 2.5], [-3.6, -2.5]]) {
-    stampSegment(
-      [cx + vx * 0.65, 47, cz + vz * 0.65],
-      [cx + vx * 1.12, 47, cz + vz * 1.12],
+    stampChildSeg(
+      [ccx + vx * 0.65, ccy, ccz + vz * 0.65],
+      [ccx + vx * 1.12, ccy, ccz + vz * 1.12],
       0.85,
       PAL.giltEdge,
       MAT_METAL
@@ -713,12 +804,27 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   g.pruneFloatingVoxels({ policy: 'ground' });
 
-  return ensureKineticChildren(finish(targetId, g, finishOpts, {
+  const handle = finish(targetId, g, finishOpts, {
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
-  }), kineticParts);
+  });
+
+  return attachPrismCoreChild(
+    handle,
+    'polarity_prism_core',
+    g,
+    cx,
+    prismCenterY,
+    cz,
+    childGrid,
+    ccx,
+    ccy,
+    ccz,
+    lod,
+    ctx
+  );
 }
 
 export const buildVisual = build;

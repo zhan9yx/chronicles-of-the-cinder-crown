@@ -108,8 +108,14 @@ const PAL = Object.freeze({
   servingGold: 0xd8a848,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'brass';
+const MAT_HORN = 'scale';
+const MAT_WOOD = 'timber';
+const MAT_BONE = 'plaster';
+const MAT_LEATHER = 'fur';
+const MAT_LACQUER = 'glaze';
+const MAT_STRING = 'fabric';
+const MAT_SILK = 'silk';
 
 /**
  * Compute centerline Z coordinate along the vertical bow height y in [0..105].
@@ -185,7 +191,7 @@ function buildBowBody(g, cx) {
               if (dz === halfD && dx === 0 && y % 2 === 0) {
                 col = PAL.leatherStitch;
               }
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_LEATHER);
             }
           }
         }
@@ -222,14 +228,14 @@ function buildBowBody(g, cx) {
               const col = isCenterLine
                 ? PAL.lacquerTurquoise
                 : (Math.abs(dx) === halfW ? PAL.lacquerCrimsonDark : PAL.lacquerCrimson);
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_LACQUER);
               continue;
             }
 
             if (isLowerAccent || isUpperAccent) {
               // Sinew reinforcement rings flanked by fine bronze trim
               const isTrim = Math.abs(u - (isLowerAccent ? 0.24 : 0.61)) > 0.014;
-              g.set(x, y, z, isTrim ? PAL.bronzeWarm : PAL.sinewBinding, isTrim ? MAT_METAL : MAT_MATTE);
+              g.set(x, y, z, isTrim ? PAL.bronzeWarm : PAL.sinewBinding, isTrim ? MAT_METAL : MAT_STRING);
               continue;
             }
 
@@ -238,21 +244,21 @@ function buildBowBody(g, cx) {
               const col = dz === -2
                 ? (Math.abs(dx) === 0 ? PAL.hornRidge : PAL.hornDeep)
                 : PAL.hornMid;
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_HORN);
             } else if (dz === 0) {
               // Core: warm birchwood laminate
               const col = Math.abs(dx) === halfW ? PAL.woodEdge : PAL.woodCore;
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_WOOD);
             } else if (dz === 1) {
               // Backing inner layer: pale ivory sinew
-              g.set(x, y, z, Math.abs(dx) === 0 ? PAL.sinewLight : PAL.sinewWarm, MAT_MATTE);
+              g.set(x, y, z, Math.abs(dx) === 0 ? PAL.sinewLight : PAL.sinewWarm, MAT_BONE);
             } else {
               // Outer back (+Z): peeled steppe birchbark wrapping with horizontal lenticels
               const isLenticel = (y % 7 === 0) && (Math.abs(dx) <= 1);
               const col = isLenticel
                 ? PAL.barkLenticel
                 : ((y >> 1) % 2 === 0 ? PAL.barkGold : PAL.barkRusset);
-              g.set(x, y, z, col, MAT_MATTE);
+              g.set(x, y, z, col, MAT_WOOD);
             }
           }
         }
@@ -276,6 +282,7 @@ function buildBowBody(g, cx) {
             const x = cx + dx;
             const z = zRun + dz;
             let col = PAL.boneIvory;
+            let mat = MAT_BONE;
             if (isNock) {
               col = PAL.boneGroove;
             } else if (dz === -dBack || Math.abs(dx) === halfW) {
@@ -283,8 +290,9 @@ function buildBowBody(g, cx) {
             } else if (sT < 0.14 && dz === dFront) {
               // Subtle crimson lacquer inlay at base of bone siyah
               col = PAL.lacquerCrimson;
+              mat = MAT_LACQUER;
             }
-            g.set(x, y, z, col, MAT_MATTE);
+            g.set(x, y, z, col, mat);
           }
         }
       }
@@ -300,10 +308,10 @@ function buildArrowShelfAndFittings(g, cx) {
   // Arrow shelf protruding on +X side immediately above the upper leather grip (y = 58..61)
   const zShelf = Math.round(bowProfileZ(59));
   // Carved bone rest bracket
-  g.box(cx + 2, 58, zShelf - 2, cx + 4, 59, zShelf + 1, PAL.boneIvory, MAT_MATTE);
-  g.box(cx + 2, 57, zShelf - 1, cx + 3, 57, zShelf + 1, PAL.boneShaded, MAT_MATTE);
+  g.box(cx + 2, 58, zShelf - 2, cx + 4, 59, zShelf + 1, PAL.boneIvory, MAT_BONE);
+  g.box(cx + 2, 57, zShelf - 1, cx + 3, 57, zShelf + 1, PAL.boneShaded, MAT_BONE);
   // Felt/leather arrow strike plate resting on shelf
-  g.box(cx + 2, 60, zShelf - 1, cx + 3, 61, zShelf + 1, PAL.feltPlate, MAT_MATTE);
+  g.box(cx + 2, 60, zShelf - 1, cx + 3, 61, zShelf + 1, PAL.feltPlate, MAT_LEATHER);
   // Tiny bronze rivet anchoring the arrow shelf
   g.set(cx + 4, 58, zShelf, PAL.bronzeBright, MAT_METAL);
   g.set(cx + 4, 59, zShelf, PAL.bronzeWarm, MAT_METAL);
@@ -311,8 +319,8 @@ function buildArrowShelfAndFittings(g, cx) {
   // Decorative forged bronze grip-back medallion (center of grip +Z face)
   const zGrip = Math.round(bowProfileZ(52));
   g.box(cx - 1, 51, zGrip + 2, cx + 1, 54, zGrip + 3, PAL.bronzeWarm, MAT_METAL);
-  g.set(cx, 52, zGrip + 3, PAL.lacquerTurquoise, MAT_MATTE);
-  g.set(cx, 53, zGrip + 3, PAL.lacquerTurquoise, MAT_MATTE);
+  g.set(cx, 52, zGrip + 3, PAL.lacquerTurquoise, MAT_LACQUER);
+  g.set(cx, 53, zGrip + 3, PAL.lacquerTurquoise, MAT_LACQUER);
   g.set(cx, 50, zGrip + 2, PAL.bronzeBright, MAT_METAL);
   g.set(cx, 55, zGrip + 2, PAL.bronzeBright, MAT_METAL);
 }
@@ -330,15 +338,15 @@ function buildStringBridges(g, cx, zString) {
     const zEnd = Math.max(zString + 1, zLimb);
     for (let z = zStart; z <= zEnd; z++) {
       // Tapered bone bridge block with central groove for the bowstring
-      g.box(cx - 1, by - 1, z, cx + 1, by + 1, z, PAL.boneShaded, MAT_MATTE);
-      g.set(cx, by, z, PAL.boneIvory, MAT_MATTE);
+      g.box(cx - 1, by - 1, z, cx + 1, by + 1, z, PAL.boneShaded, MAT_BONE);
+      g.set(cx, by, z, PAL.boneIvory, MAT_BONE);
     }
     // Raised cheek flanges cradling the string on left & right
-    g.box(cx - 1, by - 1, zString, cx - 1, by + 1, zString + 1, PAL.boneIvory, MAT_MATTE);
-    g.box(cx + 1, by - 1, zString, cx + 1, by + 1, zString + 1, PAL.boneIvory, MAT_MATTE);
+    g.box(cx - 1, by - 1, zString, cx - 1, by + 1, zString + 1, PAL.boneIvory, MAT_BONE);
+    g.box(cx + 1, by - 1, zString, cx + 1, by + 1, zString + 1, PAL.boneIvory, MAT_BONE);
     // Sinew lashing around the bridge base
-    g.box(cx - 1, by - 2, zLimb - 1, cx + 1, by - 2, zLimb + 1, PAL.sinewBinding, MAT_MATTE);
-    g.box(cx - 1, by + 2, zLimb - 1, cx + 1, by + 2, zLimb + 1, PAL.sinewBinding, MAT_MATTE);
+    g.box(cx - 1, by - 2, zLimb - 1, cx + 1, by - 2, zLimb + 1, PAL.sinewBinding, MAT_STRING);
+    g.box(cx - 1, by + 2, zLimb - 1, cx + 1, by + 2, zLimb + 1, PAL.sinewBinding, MAT_STRING);
   }
 }
 
@@ -357,34 +365,34 @@ function buildBowstring(g, cx, zString) {
     [cx, 13, zString],
     [cx, 92, zString],
     [cx, yTopNock, zTopNock],
-  ], PAL.stringBraided, 0, MAT_MATTE);
+  ], PAL.stringBraided, 0, MAT_STRING);
 
   // Reinforce main vertical string thickness along +Z (2 cells deep) so it stays crisp at LOD1
   for (let y = 13; y <= 92; y++) {
     const isServing = y >= 48 && y <= 57;
     if (isServing) {
       const col = (y === 52 || y === 53) ? PAL.servingGold : PAL.servingCrimson;
-      g.set(cx, y, zString, col, MAT_MATTE);
-      g.set(cx, y, zString + 1, col, MAT_MATTE);
+      g.set(cx, y, zString, col, MAT_SILK);
+      g.set(cx, y, zString + 1, col, MAT_SILK);
       if (y === 53) {
         // Tiny brass nocking-point bead
         g.set(cx - 1, y, zString, PAL.bronzeBright, MAT_METAL);
         g.set(cx + 1, y, zString, PAL.bronzeBright, MAT_METAL);
       }
     } else {
-      g.set(cx, y, zString, (y % 4 === 0) ? PAL.stringLoop : PAL.stringBraided, MAT_MATTE);
+      g.set(cx, y, zString, (y % 4 === 0) ? PAL.stringLoop : PAL.stringBraided, MAT_STRING);
     }
   }
 
   // Flemish braided string loops wrapping around both bone siyah nocks
   for (const [yn, zn] of [[yBotNock, zBotNock], [yTopNock, zTopNock]]) {
-    g.box(cx - 1, yn, zn - 1, cx + 1, yn, zn + 1, PAL.stringLoop, MAT_MATTE);
+    g.box(cx - 1, yn, zn - 1, cx + 1, yn, zn + 1, PAL.stringLoop, MAT_STRING);
     // Short braided splice tail leading onto the string
     const dir = yn < 50 ? 1 : -1;
     strand(g, [
       [cx, yn, zn - 1],
       [cx, yn + dir * 4, zString],
-    ], PAL.stringLoop, 0, MAT_MATTE);
+    ], PAL.stringLoop, 0, MAT_STRING);
   }
 }
 
@@ -394,6 +402,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_WOOD];
+  g._matIndexByKey = new Map([[MAT_WOOD, 1]]);
   const cx = Math.floor(DIM_X / 2);
   const zString = 14;
 

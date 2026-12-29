@@ -6,8 +6,8 @@
  *
  * Sculpted at 7mm voxel resolution (<= 0.009m, ~1.18m longsword resting directly on its
  * segmented serpent-tail pommel at Y = 0 without any welded base):
- *  - Gently sinuous flamberge/wave-edged forged-steel blade (`metallic_forged`) inlaid along its
- *    central spine with alternating iridescent golden python scales (`iridescent_scale`) and
+ *  - Gently sinuous flamberge/wave-edged forged-steel blade (`forged_metal`) inlaid along its
+ *    central spine with alternating golden python scales (`scale`) and
  *    carved ivory-bone dorsal vertebrae.
  *  - Openwork coiled twin-serpent crossguard sculpted in shimmering gold scales with ivory fangs
  *    and glowing emerald serpent eyes (`emissive_rune`).
@@ -29,8 +29,8 @@ const DIM_Z = 20; // 0.140m grid span
 const CX = 26;
 const CZ = 10;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_SCALE = 'iridescent_scale';
+const MAT_METAL = 'forged_metal';
+const MAT_SCALE = 'scale';
 const MAT_GLOW = 'emissive_rune';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
@@ -144,11 +144,11 @@ function buildGoldscalePythonSpinesword(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (y === 11) {
-          g.set(CX + dx, y, CZ + dz, brassCollar, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, brassCollar, 'brass');
         } else if (isRing) {
           g.set(CX + dx, y, CZ + dz, scaleBronze, MAT_SCALE);
         } else {
-          g.set(CX + dx, y, CZ + dz, (y % 2 === 0) ? boneIvory : boneAged);
+          g.set(CX + dx, y, CZ + dz, (y % 2 === 0) ? boneIvory : boneAged, 'plaster');
         }
       }
     }
@@ -165,12 +165,12 @@ function buildGoldscalePythonSpinesword(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (isFerrule) {
-          g.set(CX + dx, y, CZ + dz, (y === 13 || y === 35) ? brassCollar : bronzeDark, MAT_METAL);
+          g.set(CX + dx, y, CZ + dz, (y === 13 || y === 35) ? brassCollar : bronzeDark, 'brass');
         } else {
           // Crisscross python-hide diamond scale pattern
           const diamond = Math.abs(((y + dx * 2) % 6) - 3) + Math.abs(((y - dz * 2) % 6) - 3);
           const col = diamond <= 2 ? hideGoldMark : diamond <= 4 ? hideOlive : hideDark;
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, MAT_SCALE);
         }
       }
     }
@@ -245,8 +245,8 @@ function buildGoldscalePythonSpinesword(g, lodLevel) {
     g.set(hx + sgn, 47, CZ + 2, emeraldGlow, MAT_GLOW);
     g.set(hx + sgn, 47, CZ - 2, emeraldGlow, MAT_GLOW);
     // Ivory fangs curving slightly upward toward blade
-    g.set(hx + sgn * 2, 48, CZ - 1, boneIvory);
-    g.set(hx + sgn * 2, 48, CZ + 1, boneIvory);
+    g.set(hx + sgn * 2, 48, CZ - 1, boneIvory, 'plaster');
+    g.set(hx + sgn * 2, 48, CZ + 1, boneIvory, 'plaster');
   }
 
   // ---------------------------------------------------------------------------
@@ -293,9 +293,9 @@ function buildGoldscalePythonSpinesword(g, lodLevel) {
         const isVertebra = vertebraPeriod === 0 || vertebraPeriod === 1;
         const isBoneGroove = vertebraPeriod === 2;
         if (isVertebra) {
-          g.box(x, y, z0, x, y, z1, distCenter === 0 ? boneIvory : boneAged);
+          g.box(x, y, z0, x, y, z1, distCenter === 0 ? boneIvory : boneAged, 'plaster');
         } else if (isBoneGroove && lodLevel === 0) {
-          g.box(x, y, CZ - 1, x, y, CZ + 1, boneGroove);
+          g.box(x, y, CZ - 1, x, y, CZ + 1, boneGroove, 'plaster');
         } else {
           const scCol = (vertebraPeriod === 4) ? scaleGoldBright : scaleGoldMid;
           g.box(x, y, CZ - 1, x, y, CZ + 1, scCol, MAT_SCALE);
@@ -305,7 +305,7 @@ function buildGoldscalePythonSpinesword(g, lodLevel) {
           }
         }
       } else {
-        // Forged wave-edged Damascus steel blade (`metallic_forged`)
+        // Forged wave-edged Damascus steel blade (`forged_metal`)
         let col;
         if (distEdge === 0) col = steelEdge;
         else if (distEdge === 1) col = steelBright;
@@ -323,6 +323,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   buildGoldscalePythonSpinesword(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 
@@ -353,7 +355,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -381,21 +383,21 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = 'forged_metal') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 'forged_metal') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 'forged_metal') => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

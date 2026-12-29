@@ -71,10 +71,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // Valid engine material channels
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'scale';
+const MAT_METAL = 'forged_metal';
 const MAT_RUNE = 'emissive_rune';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_CRYSTAL = 'glass';
 
 // 22-shade flat integer hex palette (zero 0x000000)
 const PAL = Object.freeze({
@@ -505,7 +505,7 @@ function _w7CraftPaint(g, defaultPreset = 'feather') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

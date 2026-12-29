@@ -160,7 +160,15 @@ export function build(id = entryId, ctx = {}) {
     g.box(lx - 1, 18, lz - 1, lx + 1, 20, lz + 1, brassGold, 'brass');
   }
   g.box(79, 27, 10, 91, 28, 17, brassGold, 'brass');
-  relief(g, 80, 28, 12, 10, 1, ironDark);
+  for (let i = 0; i < 2; i += 1) {
+    strand(g, [
+      [80 + i, 28 + i, 12 + i],
+      [90 - i, 28 + i, 12 + i],
+      [90 - i, 29 - i, 12 + i],
+      [80 + i, 29 - i, 12 + i],
+      [80 + i, 28 + i, 12 + i],
+    ], ironDark, 0, 'forged_metal');
+  }
 
   // =========================================================================
   // 4. CAST-IRON CURBSIDE GUARD BOLLARD & DRY AUTUMN LEAVES

@@ -6,7 +6,7 @@
  * encrusted with calcified barnacle tubercles and dorsal bone spines, parted upper and lower
  * pincer jaws lined with opposing sharp ivory-white serrated teeth (with clean open inner jaw
  * cavity carved via `g.clear()`), and an armored wrist joint bound by a riveted forged-bronze
- * collar (`metallic_forged`) and oiled hunter's leather straps resting stably on y = 0 (minY = 0,
+ * collar (`forged_metal`) and oiled hunter's leather straps resting stably on y = 0 (minY = 0,
  * groundOffsetY = 0, zero pedestal).
  */
 
@@ -80,7 +80,7 @@ const PAL = Object.freeze({
   barnacleCore: 0x595e58,
   fleshInner: 0x7a3b34,
 
-  // Forged-bronze wrist clamping collar & rivets (metallic_forged)
+  // Forged-bronze wrist clamping collar & rivets (forged_metal)
   bronzeDark: 0x5c3c18,
   bronzeMid: 0xa67330,
   bronzeBright: 0xdb9f4b,
@@ -142,6 +142,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
 
   // =========================================================================
   // 1. ARMORED CARPUS WRIST JOINT & SEVERED CUT END (z = 5..21, minY = 0)
@@ -285,7 +287,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const lyBase = Math.round(6.2 - Math.sin(u * Math.PI * 0.7) * 2.2 + Math.pow(u, 2.2) * 8.5 + (4.6 * (1 - u * 0.72)));
     for (let dy = 0; dy <= tSize + 1; dy += 1) {
       const r = dy >= tSize + 1 ? 0 : 1;
-      g.box(tx - r, lyBase + dy, tz - r, tx + r, lyBase + dy, tz + r, dy >= tSize ? PAL.toothIvory : PAL.toothCream, 1);
+      g.box(tx - r, lyBase + dy, tz - r, tx + r, lyBase + dy, tz + r, dy >= tSize ? PAL.toothIvory : PAL.toothCream, 'plaster');
     }
 
     // Upper jaw downward-pointing serrated tooth (offset slightly in Z for natural interlocking bite)
@@ -295,7 +297,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const uyBase = Math.round(20.5 + Math.sin(u2 * Math.PI * 0.88) * 9.2 - Math.pow(u2, 2.1) * 10.0 - (4.4 * (1 - u2 * 0.72)));
     for (let dy = 0; dy <= tSize + 1; dy += 1) {
       const r = dy >= tSize + 1 ? 0 : 1;
-      g.box(tx2 - r, uyBase - dy, tz2 - r, tx2 + r, uyBase - dy, tz2 + r, dy >= tSize ? PAL.toothIvory : PAL.toothCream, 1);
+      g.box(tx2 - r, uyBase - dy, tz2 - r, tx2 + r, uyBase - dy, tz2 + r, dy >= tSize ? PAL.toothIvory : PAL.toothCream, 'plaster');
     }
   }
 
@@ -321,11 +323,11 @@ export function build(idOrCtx = {}, maybeCtx) {
       br * 0.85,
       br,
       (x, y, z) => (y >= by + 1 ? PAL.barnacleWhite : PAL.barnacleGrey),
-      1
+      'plaster'
     );
     // Tiny recessed dark barnacle crater at peak
     if (g.inBounds(Math.round(bx), Math.round(by + br * 0.75), Math.round(bz))) {
-      g.set(Math.round(bx), Math.round(by + br * 0.75), Math.round(bz), PAL.barnacleCore, 1);
+      g.set(Math.round(bx), Math.round(by + br * 0.75), Math.round(bz), PAL.barnacleCore, 'plaster');
     }
   }
 
@@ -342,7 +344,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const r = dy >= sh - 1 ? 0 : 1;
       const czOff = -Math.round(dy * 0.45);
       const col = dy === sh ? PAL.toothIvory : (dy >= sh - 2 ? PAL.ochreLight : PAL.ochreDeep);
-      g.box(sx - r, sy + dy, sz + czOff - r, sx + r, sy + dy, sz + czOff + r, col, 1);
+      g.box(sx - r, sy + dy, sz + czOff - r, sx + r, sy + dy, sz + czOff + r, col, 'plaster');
     }
   }
 
@@ -366,11 +368,11 @@ export function build(idOrCtx = {}, maybeCtx) {
       if (isBronzeRing) {
         const isRivet = deg % 45 === 0 && z === 16;
         const col = isRivet ? PAL.bronzeBright : (z === 15 ? PAL.bronzeDark : PAL.bronzeMid);
-        g.set(px, py, z, col, 'metallic_forged');
+        g.set(px, py, z, col, 'brass');
       } else {
         // Crossed oiled hunter's leather binding straps between bronze collars
         const lCol = ((deg + z * 11) % 30 < 15) ? PAL.leatherWarm : (py < cy ? PAL.leatherDark : PAL.leatherMid);
-        g.set(px, py, z, lCol, 1);
+        g.set(px, py, z, lCol, 'fur');
       }
     }
   }
@@ -403,7 +405,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

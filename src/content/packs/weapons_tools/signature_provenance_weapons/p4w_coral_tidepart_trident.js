@@ -39,9 +39,10 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_SCALE = 'scale';
+const MAT_FORGED = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶海青铜、铜绿包浆、猩红珊瑚、乌木长杆、深青鲨皮与潮珠荧光色板（全整数 RGB）
@@ -122,7 +123,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=46 (0.575m), Y=172 (2.15m), Z=18 (0.225m)
-  const g = _w7CraftPaint(grid(46, 172, 18, VS));
+  const g = grid(46, 172, 18, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
   const cx = 23;
   const cz = 9;
 
@@ -188,7 +192,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const angIdx = Math.round(Math.atan2(dz, dx) * 2.2);
           const cord = ((y + angIdx) % 6 + 6) % 6 === 0;
           const col = cord ? PAL.cordGold : ((y + dx + dz) & 1) === 0 ? PAL.sharkTeal : PAL.sharkDark;
-          setSafe(g, cx + dx, y, cz + dz, col, cord ? MAT_FORGED : MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, col, cord ? MAT_FORGED : MAT_SCALE);
         } else {
           const grain = ((y * 3 + dx * 5) & 7) === 0;
           const col = grain ? PAL.ebonyMid : ((dx + dz) & 1) === 0 ? PAL.ebonyDark : PAL.ebonyVoid;
@@ -214,7 +218,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     coralVinePts,
     (seg, t) => 0.95 - (seg / 14) * 0.2,
     (x, y, z, seg) => (seg % 3 === 0 ? PAL.coralBright : seg % 2 === 0 ? PAL.coralCrimson : PAL.coralDark),
-    MAT_SOLID
+    MAT_SCALE
   );
 
   // ---------------------------------------------------------------------------
@@ -269,7 +273,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => 1.35 - t * 0.55,
       (x, y, z, seg, t) => (seg === 1 && t > 0.5 ? PAL.coralTip : seg === 1 ? PAL.coralBright : PAL.coralCrimson),
-      MAT_SOLID
+      MAT_SCALE
     );
     fillTube(
       g,
@@ -279,7 +283,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       (seg, t) => 1.05 - t * 0.45,
       (x, y, z, seg, t) => (t > 0.5 ? PAL.coralBright : PAL.coralDark),
-      MAT_SOLID
+      MAT_SCALE
     );
   }
 
@@ -377,13 +381,13 @@ export function build(idOrCtx = {}, maybeCtx) {
   );
 }
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'timber') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

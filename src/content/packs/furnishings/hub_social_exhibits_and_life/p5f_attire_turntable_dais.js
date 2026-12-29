@@ -210,7 +210,7 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
-function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
+function setCell(g, x, y, z, surface, baseHex, matKey = surface) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
     if (matKey) {
@@ -351,8 +351,8 @@ function buildTurntableMannequinGrid() {
     fillCylinderY(pg, cx, 38, 38, cz, 5.4, 'metal', PALETTE.goldEmbroidery);
     // Front ruby waist clasp (+Z)
     fillBox(pg, 15, 37, 20, 16, 39, 21, 'metal', PALETTE.goldBright);
-    setCell(pg, 15, 38, 21, 'plaster', PALETTE.rubyBrooch);
-    setCell(pg, 16, 38, 21, 'plaster', PALETTE.rubyBrooch);
+    setCell(pg, 15, 38, 21, 'glaze', PALETTE.rubyBrooch, 'glaze');
+    setCell(pg, 16, 38, 21, 'glaze', PALETTE.rubyBrooch, 'glaze');
 
     // 5. Tailored Royal Corset Bodice & Puffed Shoulders (y = 40..56)
     for (let y = 40; y <= 55; y++) {
@@ -384,7 +384,7 @@ function buildTurntableMannequinGrid() {
     fillCylinderY(pg, 22.5, 48, 48, cz, 2.2, 'metal', PALETTE.goldEmbroidery);
     // Ruby & gold chest brooch on front bodice (+Z)
     fillBox(pg, 14, 50, 20, 17, 52, 21, 'metal', PALETTE.goldBright);
-    fillBox(pg, 15, 51, 21, 16, 51, 21, 'plaster', PALETTE.rubyBrooch);
+    fillBox(pg, 15, 51, 21, 16, 51, 21, 'glaze', PALETTE.rubyBrooch, 'glaze');
 
     // 6. Sweeping Regal Crimson-Lined Royal Cape cascading down the rear (-Z, y = 16..54)
     for (let y = 16; y <= 54; y++) {
@@ -411,8 +411,8 @@ function buildTurntableMannequinGrid() {
         fillBox(pg, tx, 65, tz, tx, 67, tz, 'metal', PALETTE.goldBright);
     }
     fillBox(pg, 15, 65, 15, 16, 69, 16, 'metal', PALETTE.goldBright);
-    setCell(pg, 15, 66, 18, 'plaster', PALETTE.rubyBrooch);
-    setCell(pg, 16, 66, 18, 'plaster', PALETTE.rubyBrooch);
+    setCell(pg, 15, 66, 18, 'glaze', PALETTE.rubyBrooch, 'glaze');
+    setCell(pg, 16, 66, 18, 'glaze', PALETTE.rubyBrooch, 'glaze');
 
     return pg;
 }
@@ -624,7 +624,7 @@ function buildBaseGrid() {
             const mHex = (diag === 0 || diag === 1)
                 ? PALETTE.mirrorHighlight
                 : (x <= 36 || x >= 51 || y <= 25 || y >= 77 ? PALETTE.mirrorDepth : PALETTE.mirrorSilver);
-            setCell(g, x, y, 21, 'plaster', mHex);
+            setCell(g, x, y, 21, 'glaze', mHex, 'glass');
         }
     }
 
@@ -632,7 +632,7 @@ function buildBaseGrid() {
     fillBox(g, 36, 83, 19, 51, 85, 22, 'metal', PALETTE.goldMid);
     fillBox(g, 39, 86, 19, 48, 87, 22, 'metal', PALETTE.goldBright);
     fillBox(g, 42, 88, 20, 45, 90, 22, 'metal', PALETTE.goldBright);
-    fillBox(g, 43, 85, 22, 44, 87, 22, 'plaster', PALETTE.rubyBrooch);
+    fillBox(g, 43, 85, 22, 44, 87, 22, 'glaze', PALETTE.rubyBrooch, 'glaze');
 
     // 3b. Left & Right Angled Folding Wing Mirror Panels (connecting seamlessly to center frame!)
     // Each wing steps outward by 12 columns along X and forward by 7 rows along +Z (~30 deg inward angle)
@@ -662,7 +662,7 @@ function buildBaseGrid() {
                     setCell(g, wxCol, y, wzCol, 'timber', PALETTE.walnutDark);
                     const diag = (step + y) % 12;
                     const mHex = (diag === 0 || diag === 1) ? PALETTE.mirrorHighlight : PALETTE.mirrorSilver;
-                    setCell(g, wxCol, y, wzCol + 1, 'plaster', mHex);
+                    setCell(g, wxCol, y, wzCol + 1, 'glaze', mHex, 'glass');
                 }
             }
             // Small gilded scroll finial atop each wing center
@@ -679,7 +679,7 @@ function buildBaseGrid() {
     fillCylinderY(g, 55, 8, 9, 71.5, 2.5, 'metal', PALETTE.brassDark);
     fillBox(g, 54, 10, 71, 55, 21, 72, 'metal', PALETTE.goldMid);
     fillBox(g, 52, 21, 70, 58, 24, 73, 'metal', PALETTE.goldBright);
-    fillBox(g, 53, 22, 73, 57, 23, 73, 'plaster', PALETTE.ivoryLace);
+    fillBox(g, 53, 22, 73, 57, 23, 73, 'silk', PALETTE.ivoryLace, 'fabric');
 
     // Front-Left Velvet Display Cushion with Silver-Gold Diadem & White Silk Gloves (x = 29..36, z = 68..74, y = 8..16)
     fillBox(g, 29, 8, 69, 36, 12, 74, 'timber', PALETTE.walnutDark);
@@ -687,7 +687,7 @@ function buildBaseGrid() {
     fillBox(g, 30, 14, 70, 35, 15, 73, 'silk', PALETTE.crimsonBright);
     // Tiny golden diadem resting on cushion
     fillBox(g, 31, 16, 71, 34, 16, 72, 'metal', PALETTE.goldBright);
-    setCell(g, 32, 17, 72, 'plaster', PALETTE.rubyBrooch);
+    setCell(g, 32, 17, 72, 'glaze', PALETTE.rubyBrooch, 'glaze');
 
     return g;
 }

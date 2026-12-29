@@ -34,7 +34,9 @@ const DIM_X = 104; // 1.664m width
 const DIM_Y = 112; // 1.792m height
 const DIM_Z = 58; // 0.928m depth
 
-const MAT_METAL = 'forged_metal';
+const MAT_TIMBER = 'timber';
+const MAT_IRON = 'forged_metal';
+const MAT_BRASS = 'brass';
 
 const SURFACE_TOP_Y = +((14 + 1) * VS).toFixed(4); // 0.24m lower measuring & folding ledge
 
@@ -325,53 +327,53 @@ function buildClothBoltRackGeometry(g, lodLevel) {
 
   // 1. Wide anti-tipping dark-walnut base sleigh skids resting strictly flush on Y = 0 (z = 6..52)
   for (const sx of [10, 88]) {
-    g.box(sx, 0, 6, sx + 6, 2, 52, ironDark, MAT_METAL); // grounded iron foot shoes
-    g.box(sx, 2, 7, sx + 6, 6, 51, walnutDark);
+    g.box(sx, 0, 6, sx + 6, 2, 52, ironDark, MAT_IRON); // grounded iron foot shoes
+    g.box(sx, 2, 7, sx + 6, 6, 51, walnutDark, MAT_TIMBER);
     // Forged-brass corner angle reinforcement brackets on skid ends
-    g.box(sx, 2, 6, sx + 6, 6, 9, brassGold, MAT_METAL);
-    g.box(sx, 2, 49, sx + 6, 6, 52, brassGold, MAT_METAL);
+    g.box(sx, 2, 6, sx + 6, 6, 9, brassGold, MAT_BRASS);
+    g.box(sx, 2, 49, sx + 6, 6, 52, brassGold, MAT_BRASS);
   }
   // Heavy transverse base stretcher deck (y = 5..10)
-  g.box(10, 5, 10, 94, 10, 48, walnutDark);
+  g.box(10, 5, 10, 94, 10, 48, walnutDark, MAT_TIMBER);
 
   // 2. Lower empty concave-grooved reserve-bolt cradle shelf & front measuring ledge (y = 10..15)
   // Strictly empty — ZERO baked cloth bolts, baskets, yardsticks, or shears!
-  g.box(16, 10, 11, 88, 13, 39, walnutMain);
+  g.box(16, 10, 11, 88, 13, 39, walnutMain, MAT_TIMBER);
   // 3 parallel concave walnut cradle ridges along X forming 2 deep curved empty reserve-bolt troughs
   for (const rz of [12, 24, 37]) {
-    g.box(16, 13, rz, 88, 16, rz + 2, walnutDark);
+    g.box(16, 13, rz, 88, 16, rz + 2, walnutDark, MAT_TIMBER);
     if (lodLevel === 0) {
-      g.box(16, 14, rz - 1, 88, 14, rz + 3, walnutLight);
+      g.box(16, 14, rz - 1, 88, 14, rz + 3, walnutLight, MAT_TIMBER);
     }
   }
   // Flat front beechwood measuring & folding ledge (z = 40..47, top strictly at y = 14 -> 0.24m)
-  g.box(16, 10, 40, 88, 14, 47, beechTrim);
-  g.box(16, 12, 47, 88, 13, 47, brassGold, MAT_METAL);
+  g.box(16, 10, 40, 88, 14, 47, beechTrim, MAT_TIMBER);
+  g.box(16, 12, 47, 88, 13, 47, brassGold, MAT_BRASS);
 
   // 3. Twin brass-cornered walnut A-frame upright side frames (x = 11..15 & x = 89..93, y = 6..103)
   for (const ux of [11, 89]) {
     // Tapered front & rear A-frame stiles rising cleanly to the crown header
-    strand(g, [[ux + 2, 6, 11], [ux + 2, 103, 25]], walnutMain, 2.0);
-    strand(g, [[ux + 2, 6, 47], [ux + 2, 103, 33]], walnutMain, 2.0);
+    strand(g, [[ux + 2, 6, 11], [ux + 2, 103, 25]], walnutMain, 2.0, MAT_TIMBER);
+    strand(g, [[ux + 2, 6, 47], [ux + 2, 103, 33]], walnutMain, 2.0, MAT_TIMBER);
     // Horizontal side mortised cross-ties & forged-brass corner gusset brackets at each tier
     for (const ty of [34, 60, 86]) {
       const inset = Math.round(((ty - 6) / 97) * 14);
       const z0 = 11 + inset;
       const z1 = 47 - inset;
-      g.box(ux, ty - 1, z0, ux + 4, ty + 2, z1, walnutDark);
+      g.box(ux, ty - 1, z0, ux + 4, ty + 2, z1, walnutDark, MAT_TIMBER);
       if (lodLevel === 0) {
-        g.box(ux, ty - 1, z0, ux + 4, ty + 2, z0 + 2, bronzeDeep, MAT_METAL);
-        g.box(ux, ty - 1, z1 - 2, ux + 4, ty + 2, z1, bronzeDeep, MAT_METAL);
+        g.box(ux, ty - 1, z0, ux + 4, ty + 2, z0 + 2, bronzeDeep, MAT_BRASS);
+        g.box(ux, ty - 1, z1 - 2, ux + 4, ty + 2, z1, bronzeDeep, MAT_BRASS);
       }
     }
   }
 
   // Rear vertical stiffening X-brace & lower rail keeping the rack rigid without blocking front access
-  g.box(14, 34, 15, 90, 36, 17, walnutDark);
-  g.box(14, 86, 22, 90, 88, 24, walnutDark);
+  g.box(14, 34, 15, 90, 36, 17, walnutDark, MAT_TIMBER);
+  g.box(14, 86, 22, 90, 88, 24, walnutDark, MAT_TIMBER);
   if (lodLevel === 0) {
-    strand(g, [[16, 36, 16], [88, 86, 23]], walnutDark, 1.1);
-    strand(g, [[88, 36, 16], [16, 86, 23]], walnutDark, 1.1);
+    strand(g, [[16, 36, 16], [88, 86, 23]], walnutDark, 1.1, MAT_TIMBER);
+    strand(g, [[88, 36, 16], [16, 86, 23]], walnutDark, 1.1, MAT_TIMBER);
   }
 
   // 4. Three empty detachable horizontal cloth-bolt dowel rods seated in U-shaped brass retaining clips
@@ -384,33 +386,33 @@ function buildClothBoltRackGeometry(g, lodLevel) {
   for (const rod of rodSpecs) {
     // Open U-shaped forged-brass retaining clip saddles on left & right uprights
     for (const cxClip of [12, 88]) {
-      g.box(cxClip, rod.y - 2, rod.z - 2, cxClip + 4, rod.y + 2, rod.z + 2, brassGold, MAT_METAL);
+      g.box(cxClip, rod.y - 2, rod.z - 2, cxClip + 4, rod.y + 2, rod.z + 2, brassGold, MAT_BRASS);
       g.clearBox(cxClip + 1, rod.y, rod.z - 1, cxClip + 3, rod.y + 2, rod.z + 1);
     }
     // Turned bare beechwood horizontal bolt-mounting dowel rod with brass end ferrules
-    g.box(15, rod.y - 1, rod.z - 1, 89, rod.y + 1, rod.z + 1, beechTrim);
-    g.box(14, rod.y - 1, rod.z - 1, 16, rod.y + 1, rod.z + 1, bronzeDeep, MAT_METAL);
-    g.box(88, rod.y - 1, rod.z - 1, 90, rod.y + 1, rod.z + 1, bronzeDeep, MAT_METAL);
+    g.box(15, rod.y - 1, rod.z - 1, 89, rod.y + 1, rod.z + 1, beechTrim, MAT_TIMBER);
+    g.box(14, rod.y - 1, rod.z - 1, 16, rod.y + 1, rod.z + 1, bronzeDeep, MAT_BRASS);
+    g.box(88, rod.y - 1, rod.z - 1, 90, rod.y + 1, rod.z + 1, bronzeDeep, MAT_BRASS);
   }
 
   // Right outer upright empty brass draper's tool-hook bar (NO baked shears or yardstick!)
-  g.box(93, 62, 24, 95, 65, 34, bronzeDeep, MAT_METAL);
+  g.box(93, 62, 24, 95, 65, 34, bronzeDeep, MAT_BRASS);
   if (lodLevel === 0) {
     for (const hz of [26, 32]) {
-      g.box(95, 63, hz, 97, 65, hz + 1, brassGold, MAT_METAL);
+      g.box(95, 63, hz, 97, 65, hz + 1, brassGold, MAT_BRASS);
     }
   }
 
   // 5. Carved top draper's shop nameplate header beam & recessed brass signboard plaque (y = 102..110)
-  g.box(8, 102, 22, 96, 108, 36, walnutDark);
-  g.box(6, 108, 21, 98, 110, 37, walnutMain); // overhanging molded crown cap
+  g.box(8, 102, 22, 96, 108, 36, walnutDark, MAT_TIMBER);
+  g.box(6, 108, 21, 98, 110, 37, walnutMain, MAT_TIMBER); // overhanging molded crown cap
   // Recessed beveled forged-brass shop nameplate plaque on front face (z = 35..36)
-  g.box(24, 103, 35, 80, 108, 36, bronzeDeep, MAT_METAL);
-  g.box(26, 104, 36, 78, 107, 36, brassGold, MAT_METAL);
+  g.box(24, 103, 35, 80, 108, 36, bronzeDeep, MAT_BRASS);
+  g.box(26, 104, 36, 78, 107, 36, brassGold, MAT_BRASS);
   if (lodLevel === 0) {
     // Turned brass end finials crowning both ends of the header beam
-    g.box(7, 104, 27, 9, 107, 31, brassGold, MAT_METAL);
-    g.box(95, 104, 27, 97, 107, 31, brassGold, MAT_METAL);
+    g.box(7, 104, 27, 9, 107, 31, brassGold, MAT_BRASS);
+    g.box(95, 104, 27, 97, 107, 31, brassGold, MAT_BRASS);
   }
 }
 

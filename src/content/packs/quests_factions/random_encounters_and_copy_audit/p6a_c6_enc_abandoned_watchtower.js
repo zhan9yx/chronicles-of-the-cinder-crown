@@ -67,40 +67,40 @@ function buildWatchtowerGrid(isHighDetail) {
   const ashEmber = isHighDetail ? paint('plaster', 0x2c2826) : shadeColorHex(0x2c2826, 1.0); // charred_ash_bed
 
   // 1. Grounded stepped basalt & mossy foundation plinth (flush on y = 0)
-  g.box(14, 0, 14, 81, 4, 81, basalt);
-  g.box(18, 5, 18, 77, 10, 77, basalt);
-  g.box(14, 0, 14, 24, 5, 24, mossStone);
-  g.box(71, 0, 68, 81, 5, 81, mossStone);
+  g.box(14, 0, 14, 81, 4, 81, basalt, 'stone');
+  g.box(18, 5, 18, 77, 10, 77, basalt, 'stone');
+  g.box(14, 0, 14, 24, 5, 24, mossStone, 'stone');
+  g.box(71, 0, 68, 81, 5, 81, mossStone, 'stone');
 
   // Scattered fallen rubble blocks grounded flush on y = 0 around perimeter
-  g.box(6, 0, 64, 15, 5, 74, wallStone);
-  g.box(9, 6, 66, 14, 8, 72, mossStone);
-  g.box(80, 0, 18, 89, 4, 28, wallStone);
-  g.box(82, 5, 20, 87, 7, 25, quoinStone);
-  g.box(58, 0, 82, 70, 4, 90, wallStone);
-  g.box(61, 5, 84, 67, 7, 88, mossStone);
-  g.box(22, 0, 8, 34, 3, 15, basalt);
+  g.box(6, 0, 64, 15, 5, 74, wallStone, 'ashlar');
+  g.box(9, 6, 66, 14, 8, 72, mossStone, 'stone');
+  g.box(80, 0, 18, 89, 4, 28, wallStone, 'ashlar');
+  g.box(82, 5, 20, 87, 7, 25, quoinStone, 'ashlar');
+  g.box(58, 0, 82, 70, 4, 90, wallStone, 'ashlar');
+  g.box(61, 5, 84, 67, 7, 88, mossStone, 'stone');
+  g.box(22, 0, 8, 34, 3, 15, basalt, 'stone');
 
   // 2. Main square weathered masonry watchtower shaft (x=22..73, z=22..73, y=10..86)
-  g.box(22, 10, 22, 73, 86, 73, wallStone);
+  g.box(22, 10, 22, 73, 86, 73, wallStone, 'ashlar');
   // Hollow interior shaft
   g.clearBox(30, 10, 30, 65, 86, 65);
   // Solid ground floor flagstone inside
-  g.box(28, 6, 28, 67, 10, 67, basalt);
+  g.box(28, 6, 28, 67, 10, 67, basalt, 'stone');
 
   // Corner limestone quoins & projecting stepped buttresses on all 4 corners
   const corners = [[20, 20], [69, 20], [20, 69], [69, 69]];
   for (const [cx, cz] of corners) {
-    g.box(cx, 10, cz, cx + 6, 36, cz + 6, basalt);
+    g.box(cx, 10, cz, cx + 6, 36, cz + 6, basalt, 'stone');
     for (let qy = 14; qy < 82; qy += 8) {
-      g.box(cx + 1, qy, cz + 1, cx + 5, qy + 3, cz + 5, quoinStone);
+      g.box(cx + 1, qy, cz + 1, cx + 5, qy + 3, cz + 5, quoinStone, 'ashlar');
     }
   }
 
   // Projecting horizontal stringcourse ledges at y=42 and y=78
-  g.box(20, 42, 20, 75, 44, 75, quoinStone);
+  g.box(20, 42, 20, 75, 44, 75, quoinStone, 'ashlar');
   g.clearBox(28, 42, 28, 67, 44, 67);
-  g.box(20, 78, 20, 75, 80, 75, quoinStone);
+  g.box(20, 78, 20, 75, 80, 75, quoinStone, 'ashlar');
   g.clearBox(28, 78, 28, 67, 80, 67);
 
   // 3. Arched South entrance doorway (z=65..75, x=41..54, y=11..34)
@@ -110,11 +110,11 @@ function buildWatchtowerGrid(isHighDetail) {
     g.clearBox(48 + dx, 31, 65, 48 + dx, 31 + h, 76);
   }
   // Stone jambs & keystone arch surround
-  g.box(38, 11, 72, 40, 33, 75, quoinStone);
-  g.box(55, 11, 72, 57, 33, 75, quoinStone);
-  g.box(45, 36, 72, 50, 40, 76, quoinStone);
+  g.box(38, 11, 72, 40, 33, 75, quoinStone, 'ashlar');
+  g.box(55, 11, 72, 57, 33, 75, quoinStone, 'ashlar');
+  g.box(45, 36, 72, 50, 40, 76, quoinStone, 'ashlar');
   // Broken timber door leaf leaning inside doorway
-  g.box(37, 11, 66, 40, 29, 71, oakDark);
+  g.box(37, 11, 66, 40, 29, 71, oakDark, 'timber');
   g.box(37, 15, 66, 41, 16, 71, ironRusted, 'forged_metal');
   g.box(37, 25, 66, 41, 26, 71, ironRusted, 'forged_metal');
 
@@ -124,68 +124,68 @@ function buildWatchtowerGrid(isHighDetail) {
     g.clearBox(64, sy, 46, 75, sy + 12, 49);
     g.clearBox(46, sy, 20, 49, sy + 12, 31);
     // Stone sills
-    g.box(21, sy - 2, 44, 24, sy - 1, 51, quoinStone);
-    g.box(71, sy - 2, 44, 74, sy - 1, 51, quoinStone);
-    g.box(44, sy - 2, 21, 51, sy - 1, 24, quoinStone);
+    g.box(21, sy - 2, 44, 24, sy - 1, 51, quoinStone, 'ashlar');
+    g.box(71, sy - 2, 44, 74, sy - 1, 51, quoinStone, 'ashlar');
+    g.box(44, sy - 2, 21, 51, sy - 1, 24, quoinStone, 'ashlar');
   }
 
   // 4. Jagged ruined collapse on South-West upper wall (asymmetrical ruin silhouette)
   g.clearBox(18, 60, 50, 46, 92, 78);
   g.clearBox(18, 72, 36, 36, 92, 60);
   // Stepped jagged masonry edges along the collapse
-  g.box(22, 60, 46, 29, 68, 53, mossStone);
-  g.box(45, 60, 66, 52, 67, 73, mossStone);
-  g.box(22, 72, 32, 29, 78, 39, wallStone);
+  g.box(22, 60, 46, 29, 68, 53, mossStone, 'stone');
+  g.box(45, 60, 66, 52, 67, 73, mossStone, 'stone');
+  g.box(22, 72, 32, 29, 78, 39, wallStone, 'ashlar');
 
   // 5. Intermediate timber floor joists (partially collapsed) & wooden ladder
   for (let jz = 32; jz <= 60; jz += 7) {
     const endX = jz > 48 ? 50 : 65;
-    g.box(30, 46, jz, endX, 48, jz + 2, oakDark);
+    g.box(30, 46, jz, endX, 48, jz + 2, oakDark, 'timber');
   }
-  g.box(48, 49, 30, 65, 50, 54, pineWood);
+  g.box(48, 49, 30, 65, 50, 54, pineWood, 'timber');
   // Leaning interior-to-upper timber ladder along North-West interior wall
-  g.box(32, 11, 32, 33, 84, 33, pineWood);
-  g.box(40, 11, 32, 41, 84, 33, pineWood);
+  g.box(32, 11, 32, 33, 84, 33, pineWood, 'timber');
+  g.box(40, 11, 32, 41, 84, 33, pineWood, 'timber');
   for (let ly = 16; ly <= 80; ly += 6) {
-    g.box(33, ly, 32, 40, ly + 1, 33, oakDark);
+    g.box(33, ly, 32, 40, ly + 1, 33, oakDark, 'timber');
   }
 
   // 6. Upper overhanging cantilevered lookout deck (y=84..94) on intact N/E sides
   for (let bx = 26; bx <= 70; bx += 8) {
-    g.box(bx, 82, 16, bx + 2, 85, 72, oakDark);
+    g.box(bx, 82, 16, bx + 2, 85, 72, oakDark, 'timber');
   }
   for (let bz = 24; bz <= 68; bz += 8) {
-    g.box(28, 82, bz, 79, 85, bz + 2, oakDark);
+    g.box(28, 82, bz, 79, 85, bz + 2, oakDark, 'timber');
   }
   // Intact NE deck planking
-  g.box(30, 86, 18, 78, 88, 64, pineWood);
+  g.box(30, 86, 18, 78, 88, 64, pineWood, 'timber');
   // Clear SW collapsed deck corner
   g.clearBox(16, 82, 50, 48, 96, 80);
 
   // 7. Ruined battlement parapet & corner watch-roof hood on NE quadrant
-  g.box(28, 89, 18, 78, 99, 22, wallStone);
-  g.box(74, 89, 18, 78, 99, 64, wallStone);
+  g.box(28, 89, 18, 78, 99, 22, wallStone, 'ashlar');
+  g.box(74, 89, 18, 78, 99, 64, wallStone, 'ashlar');
   // Merlons with limestone caps
   for (const mx of [28, 42, 56, 70]) {
-    g.box(mx, 100, 18, mx + 7, 106, 22, wallStone);
-    g.box(mx - 1, 107, 17, mx + 8, 108, 23, quoinStone);
+    g.box(mx, 100, 18, mx + 7, 106, 22, wallStone, 'ashlar');
+    g.box(mx - 1, 107, 17, mx + 8, 108, 23, quoinStone, 'ashlar');
   }
   for (const mz of [30, 44, 56]) {
-    g.box(74, 100, mz, 78, 106, mz + 7, wallStone);
-    g.box(73, 107, mz - 1, 79, 108, mz + 8, quoinStone);
+    g.box(74, 100, mz, 78, 106, mz + 7, wallStone, 'ashlar');
+    g.box(73, 107, mz - 1, 79, 108, mz + 8, quoinStone, 'ashlar');
   }
 
   // Corner timber posts & surviving pitched slate watch-hood over NE corner (x=48..76, z=20..46)
   for (const [px, pz] of [[50, 22], [74, 22], [50, 44], [74, 44]]) {
-    g.box(px, 89, pz, px + 2, 118, pz + 2, oakDark);
+    g.box(px, 89, pz, px + 2, 118, pz + 2, oakDark, 'timber');
   }
-  g.box(50, 116, 22, 76, 118, 24, oakDark);
-  g.box(50, 116, 44, 76, 118, 46, oakDark);
-  g.box(50, 116, 22, 52, 118, 46, oakDark);
-  g.box(74, 116, 22, 76, 118, 46, oakDark);
+  g.box(50, 116, 22, 76, 118, 24, oakDark, 'timber');
+  g.box(50, 116, 44, 76, 118, 46, oakDark, 'timber');
+  g.box(50, 116, 22, 52, 118, 46, oakDark, 'timber');
+  g.box(74, 116, 22, 76, 118, 46, oakDark, 'timber');
   for (let step = 0; step < 12; step += 1) {
     const ry = 119 + step;
-    g.box(48 + step, ry, 20 + step, 78 - step, ry, 48 - step, slateRoof);
+    g.box(48 + step, ry, 20 + step, 78 - step, ry, 48 - step, slateRoof, 'tile');
   }
   // Broken ridge finial
   g.box(62, 131, 33, 64, 134, 35, bronzeOld, 'forged_metal');
@@ -195,7 +195,7 @@ function buildWatchtowerGrid(isHighDetail) {
   g.box(34, 92, 26, 38, 97, 30, ironRusted, 'forged_metal');
   g.box(31, 98, 23, 41, 104, 33, ironRusted, 'forged_metal');
   g.clearBox(33, 100, 25, 39, 105, 31);
-  g.box(33, 99, 25, 39, 101, 31, ashEmber);
+  g.box(33, 99, 25, 39, 101, 31, ashEmber, 'stone');
 
   // Cantilevered bronze bell bracket projecting from East parapet
   g.box(74, 104, 52, 84, 106, 54, ironRusted, 'forged_metal');

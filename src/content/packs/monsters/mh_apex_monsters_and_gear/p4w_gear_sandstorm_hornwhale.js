@@ -81,11 +81,11 @@ function sculptButtCapAndDesertShaft(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         const isEdge = Math.abs(dx) === r || Math.abs(dz) === r;
         if (y === 3 && isEdge && (Math.abs(dx) === 0 || Math.abs(dz) === 0)) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldShine, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldShine, 'brass');
         } else if (y <= 1 || y >= 6) {
-          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.bronzeMid : PAL.bronzeDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.bronzeMid : PAL.bronzeDark, 'brass');
         } else {
-          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.steelLight : PAL.steelDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isEdge ? PAL.steelLight : PAL.steelDark, 'forged_metal');
         }
       }
     }
@@ -101,13 +101,13 @@ function sculptButtCapAndDesertShaft(g) {
         if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
         if (isRing) {
           const isOuter = Math.abs(dx) === r || Math.abs(dz) === r;
-          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.goldSpiral : PAL.bronzeDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.goldSpiral : PAL.bronzeDark, 'brass');
         } else if (isWrap) {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.hideStitch : (spiral === 2 ? PAL.woodMid : PAL.hideDark);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, spiral === 2 ? 'timber' : 'fur');
         } else {
-          g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.woodMid : PAL.woodDark);
+          g.set(CX + dx, y, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.woodMid : PAL.woodDark, 'timber');
         }
       }
     }
@@ -132,7 +132,7 @@ function sculptVamplateAndRotaryCollar(g) {
         if (dist > rOuter + finBoost) continue;
 
         if (dist <= 3.5) {
-          g.set(CX + dx, y, CZ + dz, PAL.steelDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.steelDark, 'forged_metal');
           continue;
         }
         // Hollow interior under the saucer so rider's hand seats behind the vamplate
@@ -143,17 +143,17 @@ function sculptVamplateAndRotaryCollar(g) {
         const isRib = Math.abs(Math.sin(angle * 4)) < 0.22;
 
         if (isCardinalFin) {
-          g.set(CX + dx, y, CZ + dz, y >= 40 ? PAL.hornPale : PAL.hornIvory);
+          g.set(CX + dx, y, CZ + dz, y >= 40 ? PAL.hornPale : PAL.hornIvory, 'plaster');
         } else if (y === 39 && isRib && dist >= rOuter - 2.8 && dist <= rOuter - 1.2) {
           // Kinetic amber vortex vents recessed into the vamplate
           g.set(CX + dx, y, CZ + dz, PAL.runeAmber, 'emissive_rune');
         } else if (isRim) {
-          g.set(CX + dx, y, CZ + dz, (y === 38 || isRib) ? PAL.goldShine : PAL.bronzeDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, (y === 38 || isRib) ? PAL.goldShine : PAL.bronzeDark, 'brass');
         } else if (isRib) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldSpiral, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldSpiral, 'brass');
         } else {
           const col = t > 0.55 ? PAL.bronzeMid : PAL.bronzeDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'brass');
         }
       }
     }
@@ -170,12 +170,12 @@ function sculptVamplateAndRotaryCollar(g) {
         if (dist > baseR + gearTooth) continue;
         const isOuter = dist >= baseR - 1.0;
         if (y === 47 && isOuter && gearTooth > 0) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldSpiral, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldSpiral, 'brass');
         } else if (y === 45 || y === 49) {
-          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.bronzeMid : PAL.steelDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isOuter ? PAL.bronzeMid : PAL.steelDark, isOuter ? 'brass' : 'forged_metal');
         } else {
           const col = isOuter ? PAL.steelLight : (dist > baseR - 2.4 ? PAL.steelMid : PAL.steelDark);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -208,9 +208,9 @@ function sculptTripleHelixDrillCone(g) {
           if (y >= 110) {
             g.set(CX + dx, y, CZ + dz, PAL.runeSolar, 'emissive_rune');
           } else if (isRidge) {
-            g.set(CX + dx, y, CZ + dz, PAL.goldShine, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, PAL.goldShine, 'brass');
           } else {
-            g.set(CX + dx, y, CZ + dz, PAL.steelLight, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, PAL.steelLight, 'forged_metal');
           }
           continue;
         }
@@ -219,9 +219,9 @@ function sculptTripleHelixDrillCone(g) {
           // Raised helical cutting blade: gilded sun-gold edge + polished ivory crest
           const isBladeEdge = helix > 0.78;
           if (isBladeEdge) {
-            g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? PAL.goldShine : PAL.goldSpiral, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, (y % 4 === 0) ? PAL.goldShine : PAL.goldSpiral, 'brass');
           } else {
-            g.set(CX + dx, y, CZ + dz, PAL.hornPale);
+            g.set(CX + dx, y, CZ + dz, PAL.hornPale, 'plaster');
           }
         } else if (isDeepGroove) {
           // Recessed sand-clearing flute valley with kinetic amber-solar rune thread
@@ -229,7 +229,7 @@ function sculptTripleHelixDrillCone(g) {
             const rCol = (y % 5 === 0) ? PAL.runeSolar : PAL.runeAmber;
             g.set(CX + dx, y, CZ + dz, rCol, 'emissive_rune');
           } else {
-            g.set(CX + dx, y, CZ + dz, PAL.hornDeep);
+            g.set(CX + dx, y, CZ + dz, PAL.hornDeep, 'plaster');
           }
         } else {
           // Carved hornwhale ivory & sun-baked sand-horn body
@@ -237,7 +237,7 @@ function sculptTripleHelixDrillCone(g) {
           if (helix < -0.15) col = PAL.hornAmber;
           else if (helix < 0.2) col = PAL.hornSand;
           else if (t > 0.75) col = PAL.hornPale;
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
@@ -249,7 +249,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
+  _w7CraftPaint(g, 'plaster');
 
   sculptButtCapAndDesertShaft(g);
   sculptVamplateAndRotaryCollar(g);
@@ -267,13 +270,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export default { id, atomicSpec, furnishingMeta, build };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'plaster') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

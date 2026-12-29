@@ -5,13 +5,13 @@
  *
  * Dual-Sand Brass Hourglass Timer (双色流沙漏):
  * - Stepped octagonal ebony-walnut base plinth and matching top crown plate
- *   grounded strictly flush at y = 0 (`matte_voxel`).
+ *   grounded strictly flush at y = 0 (`timber`).
  * - Four ornate turned forged-brass corner columns with bulbous collars, fluted
  *   shafts, stepped octagonal end-caps, and a central equatorial waist-ring with
- *   radial struts (`metallic_forged`).
- * - Symmetric upper and lower blown-glass bulbs (`translucent_crystal`) hollowed
+ *   radial struts (`brass`).
+ * - Symmetric upper and lower blown-glass bulbs (`glass`) hollowed
  *   through their interior cavities and narrow throat via `g.clear()`.
- * - Dual-density luminous golden cinnabar and ultramarine fine sand (`emissive_glow`)
+ * - Dual-density luminous golden cinnabar and ultramarine fine sand (`sand`)
  *   sculpted as conical upper and lower mounds connected by two intertwining
  *   helical sand streams passing smoothly through the pinched glass neck.
  */
@@ -148,11 +148,11 @@ function buildFrameAndBrassColumns(g, pal) {
           : isTrim
             ? pal.ebonyWarm
             : pal.ebonyMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber');
 
         // Mirror symmetrically onto top crown plate (yTop = 56 - y)
         const yTop = 56 - y;
-        setSafe(g, x, yTop, z, p(x, yTop, z), 'matte_voxel');
+        setSafe(g, x, yTop, z, p(x, yTop, z), 'timber');
       }
     }
   }
@@ -164,8 +164,8 @@ function buildFrameAndBrassColumns(g, pal) {
       if (od < 12.6 || od > 13.6) continue;
       const x = CX + dx;
       const z = CZ + dz;
-      setSafe(g, x, 2, z, pal.brassMid(x, 2, z), 'metallic_forged');
-      setSafe(g, x, 54, z, pal.brassMid(x, 54, z), 'metallic_forged');
+      setSafe(g, x, 2, z, pal.brassMid(x, 2, z), 'brass');
+      setSafe(g, x, 54, z, pal.brassMid(x, 54, z), 'brass');
     }
   }
 
@@ -180,8 +180,8 @@ function buildFrameAndBrassColumns(g, pal) {
         const z = CZ + dz;
         const isRim = r > rCap - 1.3;
         const p = isRim ? pal.brassBright : pal.brassAged;
-        setSafe(g, x, 5 + dy, z, p(x, 5 + dy, z), 'metallic_forged');
-        setSafe(g, x, 51 - dy, z, p(x, 51 - dy, z), 'metallic_forged');
+        setSafe(g, x, 5 + dy, z, p(x, 5 + dy, z), 'brass');
+        setSafe(g, x, 51 - dy, z, p(x, 51 - dy, z), 'brass');
       }
     }
   }
@@ -227,7 +227,7 @@ function buildFrameAndBrassColumns(g, pal) {
               : isFlute
                 ? pal.brassBright
                 : pal.brassAged;
-          setSafe(g, x, y, z, p(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, p(x, y, z), 'brass');
         }
       }
     }
@@ -240,9 +240,9 @@ function buildFrameAndBrassColumns(g, pal) {
       if (r >= 3.2 && r <= 4.3) {
         const x = CX + dx;
         const z = CZ + dz;
-        setSafe(g, x, MID_Y, z, pal.brassGold(x, MID_Y, z), 'metallic_forged');
-        setSafe(g, x, MID_Y - 1, z, pal.brassMid(x, MID_Y - 1, z), 'metallic_forged');
-        setSafe(g, x, MID_Y + 1, z, pal.brassMid(x, MID_Y + 1, z), 'metallic_forged');
+        setSafe(g, x, MID_Y, z, pal.brassGold(x, MID_Y, z), 'brass');
+        setSafe(g, x, MID_Y - 1, z, pal.brassMid(x, MID_Y - 1, z), 'brass');
+        setSafe(g, x, MID_Y + 1, z, pal.brassMid(x, MID_Y + 1, z), 'brass');
       }
     }
   }
@@ -254,7 +254,7 @@ function buildFrameAndBrassColumns(g, pal) {
     for (let step = 3; step <= 8; step += 1) {
       const x = CX + sx * step;
       const z = CZ + sz * step;
-      setSafe(g, x, MID_Y, z, pal.brassBright(x, MID_Y, z), 'metallic_forged');
+      setSafe(g, x, MID_Y, z, pal.brassBright(x, MID_Y, z), 'brass');
     }
   }
 
@@ -262,15 +262,15 @@ function buildFrameAndBrassColumns(g, pal) {
   for (let dx = -1; dx <= 1; dx += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
       if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-      setSafe(g, CX + dx, 57, CZ + dz, pal.brassGold(CX + dx, 57, CZ + dz), 'metallic_forged');
+      setSafe(g, CX + dx, 57, CZ + dz, pal.brassGold(CX + dx, 57, CZ + dz), 'brass');
     }
   }
 }
 
 /**
- * Sculpts the symmetric upper and lower blown-glass bulbs (`translucent_crystal`),
+ * Sculpts the symmetric upper and lower blown-glass bulbs (`glass`),
  * hollows the interior chambers via `g.clear()`, and fills them with dual-density
- * luminous golden cinnabar & ultramarine fine sand (`emissive_glow`) plus twin
+ * luminous golden cinnabar & ultramarine fine sand (`sand`) plus twin
  * intertwining helical sand streams crossing through the pinched waist neck.
  */
 function buildBlownGlassAndDualSand(g, pal) {
@@ -292,7 +292,7 @@ function buildBlownGlassAndDualSand(g, pal) {
         } else {
           const isHighlight = dx - dz > 3 || Math.abs(y - MID_Y) <= 2;
           const p = isHighlight ? pal.glassHighlight : pal.glassClear;
-          setSafe(g, x, y, z, p(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, p(x, y, z), 'glass');
         }
       }
     }
@@ -319,11 +319,11 @@ function buildBlownGlassAndDualSand(g, pal) {
             : h > 0.6
               ? pal.cinnabarGold
               : pal.cinnabarWarm;
-          setSafe(g, x, y, z, pGold(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, pGold(x, y, z), 'sand');
         } else if (y <= 19.5 - r * 0.25 && r >= 1.4) {
           // Swirling ring of lighter ultramarine sand lifting off the outer collar
           const pBlue = h > 0.65 ? pal.ultraSpark : pal.ultraMid;
-          setSafe(g, x, y, z, pBlue(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, pBlue(x, y, z), 'sand');
         }
       }
     }
@@ -346,7 +346,7 @@ function buildBlownGlassAndDualSand(g, pal) {
         const funnelTop = 37.5 + r * 0.52;
         if (y <= funnelTop && y <= 41) {
           const pGold = h > 0.68 ? pal.cinnabarBright : pal.cinnabarGold;
-          setSafe(g, x, y, z, pGold(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, pGold(x, y, z), 'sand');
         } else if (y >= 42 && y <= 48 - r * 0.22) {
           // Buoyant ultramarine fine sand rising & gathering in the upper glass dome
           const pBlue = y >= 46
@@ -354,7 +354,7 @@ function buildBlownGlassAndDualSand(g, pal) {
             : h > 0.55
               ? pal.ultraMid
               : pal.ultraDeep;
-          setSafe(g, x, y, z, pBlue(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, pBlue(x, y, z), 'sand');
         }
       }
     }
@@ -368,12 +368,12 @@ function buildBlownGlassAndDualSand(g, pal) {
     // Descending golden cinnabar sand stream
     const gx = Math.round(CX + Math.cos(theta) * rad);
     const gz = Math.round(CZ + Math.sin(theta) * rad);
-    setSafe(g, gx, y, gz, pal.cinnabarBright(gx, y, gz), 'emissive_glow');
+    setSafe(g, gx, y, gz, pal.cinnabarBright(gx, y, gz), 'sand');
 
     // Ascending ultramarine sand stream on opposite helical phase
     const bx = Math.round(CX - Math.cos(theta) * rad);
     const bz = Math.round(CZ - Math.sin(theta) * rad);
-    setSafe(g, bx, y, bz, pal.ultraSpark(bx, y, bz), 'emissive_glow');
+    setSafe(g, bx, y, bz, pal.ultraSpark(bx, y, bz), 'sand');
   }
 }
 
@@ -384,6 +384,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     ebonyDark: paint('timber', 0x1d1614),
@@ -481,7 +483,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber', 'brass', 'glass', 'sand']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

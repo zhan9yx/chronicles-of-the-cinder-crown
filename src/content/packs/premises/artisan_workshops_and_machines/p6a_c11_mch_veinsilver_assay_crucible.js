@@ -97,9 +97,9 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
   const hearthCore = 0xffd56e; // semantic: emissive_rune
 
   // 1. Heavy stepped basalt & masonry furnace plinth grounded flush at Y = 0..16
-  g.box(CX - 22, 0, CZ - 16, CX + 22, 4, CZ + 16, basaltBase);
-  g.box(CX - 20, 4, CZ - 14, CX + 20, 14, CZ + 14, stoneTrim);
-  g.box(CX - 21, 14, CZ - 15, CX + 21, 16, CZ + 15, basaltBase);
+  g.box(CX - 22, 0, CZ - 16, CX + 22, 4, CZ + 16, basaltBase, 'stone');
+  g.box(CX - 20, 4, CZ - 14, CX + 20, 14, CZ + 14, stoneTrim, 'ashlar');
+  g.box(CX - 21, 14, CZ - 15, CX + 21, 16, CZ + 15, basaltBase, 'stone');
 
   // Arched front ash-pit draft opening & iron grate on +Z face
   g.clearBox(CX - 5, 2, CZ + 6, CX + 5, 11, CZ + 16);
@@ -119,7 +119,7 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
           g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, ironDark, 'forged_metal');
         } else if (dist <= drumR && (y < 22 || dist >= 6.8)) {
           const brickCol = (y + Math.floor(dx / 3)) % 4 === 0 ? fireBrickDark : fireBrick;
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, brickCol);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, brickCol, 'ashlar');
         }
       }
     }
@@ -143,14 +143,14 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
     }
   }
 
-  // Front firebox sight door with glowing hearth coals (`emissive_lamp`)
+  // Front firebox sight door with glowing hearth coals (`emissive_rune`)
   g.clearBox(CX - 4, 21, CZ + 7, CX + 4, 30, CZ + 13);
   g.box(CX - 5, 20, CZ + 11, CX + 5, 21, CZ + 13, ironDark, 'forged_metal');
   g.box(CX - 5, 30, CZ + 11, CX + 5, 31, CZ + 13, ironDark, 'forged_metal');
   g.box(CX - 5, 21, CZ + 11, CX - 4, 30, CZ + 13, ironDark, 'forged_metal');
   g.box(CX + 4, 21, CZ + 11, CX + 5, 30, CZ + 13, ironDark, 'forged_metal');
-  g.box(CX - 3, 22, CZ + 8, CX + 3, 29, CZ + 10, hearthGlow, 'emissive_lamp');
-  g.box(CX - 2, 24, CZ + 9, CX + 2, 27, CZ + 11, hearthCore, 'emissive_lamp');
+  g.box(CX - 3, 22, CZ + 8, CX + 3, 29, CZ + 10, hearthGlow, 'emissive_rune');
+  g.box(CX - 2, 24, CZ + 9, CX + 2, 27, CZ + 11, hearthCore, 'emissive_rune');
 
   // 3. Seated graphite assay crucible cup & solid metallic veinsilver billet charge (Y = 35..49)
   for (let y = 35; y <= 48; y += 1) {
@@ -160,7 +160,7 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
       for (let dx = -rInt; dx <= rInt; dx += 1) {
         const dist = Math.hypot(dx, dz);
         if (dist <= rCup && (y <= 37 || dist >= rCup - 1.5)) {
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, graphiteCup);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, graphiteCup, 'stone');
         } else if (dist < rCup - 1.5 && y >= 38 && y <= 45) {
           // Solid metallic veinsilver charge inside crucible (silver-white metal, NOT water)
           g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, veinsilver, 'forged_metal');
@@ -169,7 +169,7 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
     }
   }
   // Pouring lip notch on front rim of crucible
-  g.box(CX - 1, 47, CZ + 6, CX + 1, 48, CZ + 8, graphiteCup);
+  g.box(CX - 1, 47, CZ + 6, CX + 1, 48, CZ + 8, graphiteCup, 'stone');
 
   // 4. Rear copper-and-brass exhaust flue stack rising cleanly to Y = 64
   const flueZ = CZ - 12;
@@ -189,11 +189,11 @@ export function buildVeinsilverAssayCrucible(id = entryId, ctx = {}) {
   g.box(CX + 11, 20, CZ - 2, CX + 15, 23, CZ + 2, brassTrim, 'forged_metal');
   g.box(CX + 16, 16, CZ - 2, CX + 18, 22, CZ + 2, ironDark, 'forged_metal');
   // Twin oak paddles & pleated leather bellows body
-  drawLineVoxel(g, CX + 14, 21, CZ, CX + 25, 27, CZ, 1, oakBench);
-  drawLineVoxel(g, CX + 14, 21, CZ, CX + 25, 17, CZ, 1, oakBench);
-  g.box(CX + 15, 19, CZ - 4, CX + 23, 25, CZ + 4, bellowsLeather);
-  g.box(CX + 16, 25, CZ - 5, CX + 24, 26, CZ + 5, oakBench);
-  g.box(CX + 16, 18, CZ - 5, CX + 24, 19, CZ + 5, oakBench);
+  drawLineVoxel(g, CX + 14, 21, CZ, CX + 25, 27, CZ, 1, oakBench, 'timber');
+  drawLineVoxel(g, CX + 14, 21, CZ, CX + 25, 17, CZ, 1, oakBench, 'timber');
+  g.box(CX + 15, 19, CZ - 4, CX + 23, 25, CZ + 4, bellowsLeather, 'fur');
+  g.box(CX + 16, 25, CZ - 5, CX + 24, 26, CZ + 5, oakBench, 'timber');
+  g.box(CX + 16, 18, CZ - 5, CX + 24, 19, CZ + 5, oakBench, 'timber');
   // Brass rivets along bellows leather rim
   g.box(CX + 23, 25, CZ - 4, CX + 24, 26, CZ + 4, brassTrim, 'forged_metal');
 

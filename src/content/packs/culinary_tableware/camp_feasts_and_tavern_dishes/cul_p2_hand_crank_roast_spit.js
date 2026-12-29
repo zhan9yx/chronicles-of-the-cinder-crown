@@ -88,19 +88,19 @@ function buildStoneHearthAndDripTray(g, pal, isLod1) {
       const h = hash2D(x, z, 17);
 
       // Flat grounded dark ash floor at gy = 0..1
-      g.set(x, 0, z, pal.ashDark(x, 0, z), 1);
-      g.set(x, 1, z, (h > 0.55 ? pal.ashMid : pal.ashDark)(x, 1, z), 1);
+      g.set(x, 0, z, pal.ashDark(x, 0, z), 'soil');
+      g.set(x, 1, z, (h > 0.55 ? pal.ashMid : pal.ashDark)(x, 1, z), 'soil');
 
       // Undulating matte charcoal lumps & pale wood-ash mounds at gy = 2..3
       if (ell < 0.82) {
         const lump = Math.sin(dx * 0.42 + dz * 0.31) * Math.cos(dz * 0.37 - dx * 0.23);
         if (lump > -0.25) {
           const ashFn = h > 0.72 ? pal.ashPale : h > 0.35 ? pal.charcoalMid : pal.charcoalBlack;
-          g.set(x, 2, z, ashFn(x, 2, z), 1);
+          g.set(x, 2, z, ashFn(x, 2, z), 'soil');
         }
         if (!isLod1 && lump > 0.48 && h > 0.45) {
           const pebbleFn = h > 0.78 ? pal.ashPale : pal.charcoalBlack;
-          g.set(x, 3, z, pebbleFn(x, 3, z), 1);
+          g.set(x, 3, z, pebbleFn(x, 3, z), 'stone');
         }
       }
     }
@@ -135,7 +135,7 @@ function buildStoneHearthAndDripTray(g, pal, isLod1) {
           const vz = Math.round(sz + dz);
           if (vx < 1 || vx >= GRID_W - 1 || vz < 1 || vz >= GRID_D - 1) continue;
           const cFn = vy >= ry * 1.4 ? pal.stoneHighlight : stoneFn;
-          g.set(vx, vy, vz, cFn(vx, vy, vz), 1);
+          g.set(vx, vy, vz, cFn(vx, vy, vz), 'stone');
         }
       }
     }
@@ -158,7 +158,7 @@ function buildStoneHearthAndDripTray(g, pal, isLod1) {
     for (let x = panX0 + 1; x <= panX1 - 1; x += 1) {
       const rEdge = Math.min(x - panX0, panX1 - x, z - panZ0, panZ1 - z);
       const dripFn = rEdge <= 2 ? pal.drippingDark : pal.drippingAmber;
-      g.set(x, 6, z, dripFn(x, 6, z), 'glazed_ceramic');
+      g.set(x, 6, z, dripFn(x, 6, z), 'glaze');
     }
   }
 
@@ -362,7 +362,7 @@ function buildRoastHaunch(g, pal, isLod1) {
 
         const h = hash2D(x * 3 + y, z * 5 - y, 61);
         let colorFn = pal.roastGolden;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
 
         if (isScoreLine) {
           colorFn = pal.roastChar;
@@ -431,14 +431,14 @@ function buildRoastHaunch(g, pal, isLod1) {
 
     if (i % 3 === 0) {
       // Roasted ivory-gold garlic clove studded into the crust
-      g.set(hx, hy, hz, pal.garlicClove(hx, hy, hz), 1);
-      g.set(hx, hy + 1, hz, pal.garlicTip(hx, hy + 1, hz), 1);
+      g.set(hx, hy, hz, pal.garlicClove(hx, hy, hz), 'plaster');
+      g.set(hx, hy + 1, hz, pal.garlicTip(hx, hy + 1, hz), 'plaster');
     } else {
       // Fresh pine-green rosemary needles tucked under the twine
-      g.set(hx, hy, hz, pal.rosemaryDeep(hx, hy, hz), 1);
-      g.set(hx + 1, hy + 1, hz, pal.rosemaryBright(hx + 1, hy + 1, hz), 1);
+      g.set(hx, hy, hz, pal.rosemaryDeep(hx, hy, hz), 'foliage');
+      g.set(hx + 1, hy + 1, hz, pal.rosemaryBright(hx + 1, hy + 1, hz), 'foliage');
       if (!isLod1) {
-        g.set(hx - 1, hy + 1, hz + 1, pal.rosemaryMid(hx - 1, hy + 1, hz + 1), 1);
+        g.set(hx - 1, hy + 1, hz + 1, pal.rosemaryMid(hx - 1, hy + 1, hz + 1), 'foliage');
       }
     }
   }
@@ -447,6 +447,8 @@ function buildRoastHaunch(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const pal = {
     // River-stone hearth curb & matte charcoal ash bed (no fire/smoke)
@@ -500,8 +502,8 @@ export function build(id = entryId, ctx = {}) {
   buildIronAFrames(g, pal);
 
   // 2b. Side oak basting-rest shelf mounted on the right A-frame cross-brace (top y = 24*0.008 = 0.192m)
-  g.box(72, 22, 30, 82, 22, 42, pal.oakDark, 'matte_voxel');
-  g.box(72, 23, 30, 82, 23, 42, pal.oakLight, 'matte_voxel');
+  g.box(72, 22, 30, 82, 22, 42, pal.oakDark, 'timber');
+  g.box(72, 23, 30, 82, 23, 42, pal.oakLight, 'timber');
   g.box(75, 19, 34, 79, 21, 38, pal.ironDark, 'metal');
 
   // 3. Horizontal rotisserie spit bar, retaining forks & L-shaped oak-grip hand-crank

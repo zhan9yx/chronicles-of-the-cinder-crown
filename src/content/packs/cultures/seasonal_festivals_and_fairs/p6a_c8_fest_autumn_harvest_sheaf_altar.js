@@ -58,12 +58,12 @@ function stampPumpkin(g, cx, y0, cz, rx, ry, rind, stem) {
         const ang = Math.atan2(dz, dx);
         const rib = 1 + 0.08 * Math.cos(ang * 8);
         if (Math.hypot(dx, dz) <= rx * sliceR * rib) {
-          g.set(cx + dx, y0 + dy, cz + dz, rind);
+          g.set(cx + dx, y0 + dy, cz + dz, rind, 'foliage');
         }
       }
     }
   }
-  g.box(cx - 1, y0 + ry * 2, cz - 1, cx + 1, y0 + ry * 2 + 3, cz + 1, stem);
+  g.box(cx - 1, y0 + ry * 2, cz - 1, cx + 1, y0 + ry * 2 + 3, cz + 1, stem, 'timber');
 }
 
 function buildHarvestSheafAltarGrid(isHighDetail) {
@@ -87,30 +87,30 @@ function buildHarvestSheafAltarGrid(isHighDetail) {
   const lampGlow = shadeColorHex(0xffe28a, 1.0); // emissive_festival_lantern
 
   // 1. Two-tier stepped warm sandstone harvest dais grounded flush on y = 0
-  g.box(8, 0, 10, 99, 6, 85, stoneDark);
-  g.box(14, 7, 16, 93, 13, 79, sandstone);
+  g.box(8, 0, 10, 99, 6, 85, stoneDark, 'ashlar');
+  g.box(14, 7, 16, 93, 13, 79, sandstone, 'ashlar');
   // Front ceremonial step apron
-  g.box(34, 0, 80, 73, 6, 89, sandstone);
+  g.box(34, 0, 80, 73, 6, 89, sandstone, 'ashlar');
 
   // 2. Carved oak festival altar table (x=22..85, y=14..40, z=26..66)
   // Corner carved stone & oak altar pillars
   for (const [px, pz] of [[24, 28], [78, 28], [24, 58], [78, 58]]) {
-    g.box(px, 14, pz, px + 5, 36, pz + 5, oakAltar);
-    g.box(px - 1, 14, pz - 1, px + 6, 17, pz + 6, stoneDark);
+    g.box(px, 14, pz, px + 5, 36, pz + 5, oakAltar, 'timber');
+    g.box(px - 1, 14, pz - 1, px + 6, 17, pz + 6, stoneDark, 'ashlar');
   }
   // Recessed altar panel core with stone trim
-  g.box(28, 16, 32, 79, 36, 60, sandstone);
-  g.box(22, 37, 26, 85, 41, 66, oakAltar);
-  g.box(21, 40, 25, 86, 41, 67, bronzeGold, 'forged_metal');
+  g.box(28, 16, 32, 79, 36, 60, sandstone, 'ashlar');
+  g.box(22, 37, 26, 85, 41, 66, oakAltar, 'timber');
+  g.box(21, 40, 25, 86, 41, 67, bronzeGold, 'brass');
 
   // Draped crimson-and-gold woven harvest altar runner hanging down Front (+Z) and Rear (-Z)
-  g.box(40, 41, 24, 67, 42, 68, crimsonCloth);
-  g.box(40, 20, 66, 67, 41, 68, crimsonCloth);
-  g.box(40, 20, 24, 67, 41, 26, crimsonCloth);
+  g.box(40, 41, 24, 67, 42, 68, crimsonCloth, 'silk');
+  g.box(40, 20, 66, 67, 41, 68, crimsonCloth, 'silk');
+  g.box(40, 20, 24, 67, 41, 26, crimsonCloth, 'silk');
   // Gold embroidered border strips on runner
-  g.box(40, 20, 67, 42, 41, 68, bronzeGold, 'forged_metal');
-  g.box(65, 20, 67, 67, 41, 68, bronzeGold, 'forged_metal');
-  g.box(40, 20, 67, 67, 22, 68, bronzeGold, 'forged_metal');
+  g.box(40, 20, 67, 42, 41, 68, bronzeGold, 'brass');
+  g.box(65, 20, 67, 67, 41, 68, bronzeGold, 'brass');
+  g.box(40, 20, 67, 67, 22, 68, bronzeGold, 'brass');
 
   // 3. Towering central bound golden wheat sheaf monument (y=42..98)
   for (let dy = 0; dy <= 55; dy += 1) {
@@ -132,19 +132,19 @@ function buildHarvestSheafAltarGrid(isHighDetail) {
         const dist = Math.hypot(dx, dz);
         if (dist > r + 0.3) continue;
         if (isGoldCord && dist >= r - 1.2) {
-          g.set(cx + dx, 42 + dy, cz + dz, bronzeGold, 'forged_metal');
+          g.set(cx + dx, 42 + dy, cz + dz, bronzeGold, 'brass');
         } else if (isSash && dist >= r - 1.2) {
-          g.set(cx + dx, 42 + dy, cz + dz, crimsonCloth);
+          g.set(cx + dx, 42 + dy, cz + dz, crimsonCloth, 'silk');
         } else {
           const stalk = (Math.abs(dx) + Math.abs(dz) + dy) % 3 === 0;
-          g.set(cx + dx, 42 + dy, cz + dz, dy > 38 ? wheatGold : (stalk ? wheatWarm : wheatGold));
+          g.set(cx + dx, 42 + dy, cz + dz, dy > 38 ? wheatGold : (stalk ? wheatWarm : wheatGold), 'thatch');
         }
       }
     }
   }
   // Flowing crimson ceremonial ribbon tails hanging from sheaf waist
-  g.box(cx - 5, 42, cz + 7, cx - 2, 65, cz + 9, crimsonCloth);
-  g.box(cx + 2, 46, cz + 7, cx + 5, 65, cz + 9, crimsonCloth);
+  g.box(cx - 5, 42, cz + 7, cx - 2, 65, cz + 9, crimsonCloth, 'silk');
+  g.box(cx + 2, 46, cz + 7, cx + 5, 65, cz + 9, crimsonCloth, 'silk');
 
   // 4. Sculpted ribbed autumn harvest pumpkins & woven wicker grain offering baskets
   stampPumpkin(g, 31, 42, 48, 7, 5, pumpkinOrange, stemGreen);
@@ -153,12 +153,12 @@ function buildHarvestSheafAltarGrid(isHighDetail) {
   stampPumpkin(g, 88, 14, 68, 5, 4, pumpkinOrange, stemGreen);
 
   // Woven wicker grain offering basket on East altar top
-  g.box(71, 42, 34, 83, 50, 46, wicker);
+  g.box(71, 42, 34, 83, 50, 46, wicker, 'thatch');
   g.clearBox(73, 45, 36, 81, 50, 44);
-  g.box(73, 45, 36, 81, 52, 44, wheatGold);
+  g.box(73, 45, 36, 81, 52, 44, wheatGold, 'thatch');
   // Ceramic offering chalice & bread loaves on West altar top
-  g.box(26, 42, 35, 34, 48, 43, bronzeGold, 'forged_metal');
-  g.box(27, 48, 36, 33, 51, 42, wheatWarm);
+  g.box(26, 42, 35, 34, 48, 43, bronzeGold, 'brass');
+  g.box(27, 48, 36, 33, 51, 42, wheatWarm, 'thatch');
 
   // 5. Twin tall forged-iron & bronze festival lantern stands flanking rear dais corners
   for (const lx of [16, 91]) {
@@ -166,9 +166,9 @@ function buildHarvestSheafAltarGrid(isHighDetail) {
     g.box(lx - 1, 18, 24, lx + 1, 74, 26, ironStand, 'forged_metal');
     g.box(lx - 1, 72, 24, lx + 1, 74, 34, ironStand, 'forged_metal');
     // Hanging bronze lantern housing with warm glow core
-    g.box(lx - 3, 60, 30, lx + 3, 62, 36, bronzeGold, 'forged_metal');
-    g.box(lx - 2, 62, 31, lx + 2, 69, 35, lampGlow);
-    g.box(lx - 3, 69, 30, lx + 3, 71, 36, bronzeGold, 'forged_metal');
+    g.box(lx - 3, 60, 30, lx + 3, 62, 36, bronzeGold, 'brass');
+    g.box(lx - 2, 62, 31, lx + 2, 69, 35, lampGlow, 'emissive_rune');
+    g.box(lx - 3, 69, 30, lx + 3, 71, 36, bronzeGold, 'brass');
   }
 
   return g;

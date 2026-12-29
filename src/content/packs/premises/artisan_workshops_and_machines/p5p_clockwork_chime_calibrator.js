@@ -100,9 +100,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -243,7 +243,7 @@ function buildWalnutInstrumentBench(g, walnutPaint, brassPaint, isLod1) {
     if (!isLod1) {
       // Brass index-card label frame above each pull
       setV(g, midX - 1, 34, 46, PAL.brassMid, MAT_FORGED);
-      setV(g, midX, 34, 46, PAL.dialCream, MAT_SOLID);
+      setV(g, midX, 34, 46, PAL.dialCream, 'plaster');
       setV(g, midX + 1, 34, 46, PAL.brassMid, MAT_FORGED);
     }
   }
@@ -252,7 +252,7 @@ function buildWalnutInstrumentBench(g, walnutPaint, brassPaint, isLod1) {
   stampBox(g, 8, 39, 6, 77, 41, 47, walnutPaint, MAT_SOLID);
   stampBox(g, 9, 42, 7, 76, 42, 46, PAL.walnutWarm, MAT_SOLID);
   // Recessed dark acoustic slate mat across the work deck center
-  stampBox(g, 13, 42, 11, 72, 42, 42, PAL.slateInlay, MAT_SOLID);
+  stampBox(g, 13, 42, 11, 72, 42, 42, PAL.slateInlay, 'stone');
 
   // Forged-brass protective corner edge guards on all 4 tabletop corners
   for (const cx of [8, 77]) {
@@ -479,7 +479,7 @@ function buildClockworkMechanismDialAndMallet(g, walnutPaint, isLod1) {
       } else {
         setV(g, px, py, dialZ - 1, PAL.brassDeep, MAT_FORGED);
         const isTick = !isLod1 && r > 3.5 && (Math.abs(dx) === 0 || Math.abs(dy) === 0 || Math.abs(Math.abs(dx) - Math.abs(dy)) <= 0.5);
-        setV(g, px, py, dialZ, isTick ? PAL.dialTick : PAL.dialCream, MAT_SOLID);
+        setV(g, px, py, dialZ, isTick ? PAL.dialTick : PAL.dialCream, isTick ? 'iron' : 'glaze');
         // Clear domed crystal dial lens cover
         if (r < 4.2) {
           setV(g, px, py, dialZ + 1, PAL.crystalLens, MAT_CRYSTAL);
@@ -496,7 +496,7 @@ function buildClockworkMechanismDialAndMallet(g, walnutPaint, isLod1) {
     ],
     PAL.dialNeedle,
     0,
-    MAT_SOLID
+    MAT_FORGED
   );
   setV(g, dialX, dialY, dialZ, PAL.steelBlue, MAT_FORGED);
   setV(g, dialX, dialY + 3, dialZ, PAL.runeCyan, MAT_EMISSIVE);

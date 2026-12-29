@@ -116,17 +116,17 @@ function sculptGildedPincerBody(g) {
       // Segmented overlapping gold-plate chevron bands across the twin pincers
       const chevronPhase = (y + Math.floor(ax * 0.45)) % 11;
       let col = PAL.goldBright;
-      let mat = 'metallic_forged';
+      let mat = 'brass';
 
       if (isOuterRim) {
         col = edgeDist === 0 ? PAL.chitinDeep : PAL.chitinDark;
-        mat = undefined;
+        mat = 'scale';
       } else if (isCenterSeam) {
         col = ax === 0 ? PAL.chitinDeep : PAL.goldDeep;
-        mat = ax === 0 ? undefined : 'metallic_forged';
+        mat = ax === 0 ? 'scale' : 'brass';
       } else if (chevronPhase === 0) {
         col = PAL.chitinDark;
-        mat = undefined;
+        mat = 'scale';
       } else if (chevronPhase === 1) {
         col = PAL.goldDeep;
       } else if (chevronPhase === 2) {
@@ -137,15 +137,15 @@ function sculptGildedPincerBody(g) {
 
       const thick = isOuterRim ? 4 : 3;
       for (let dz = 0; dz < thick; dz++) {
-        g.set(x, y, zF - dz, dz === 0 ? col : (dz === 1 ? PAL.goldDeep : PAL.chitinDark), dz === 0 ? mat : undefined);
+        g.set(x, y, zF - dz, dz === 0 ? col : (dz === 1 ? PAL.goldDeep : PAL.chitinDark), dz === 0 ? mat : (dz === 1 ? 'brass' : 'scale'));
       }
 
       // Inner desert-cedar plank core lining behind the gold carapace
       if (!isOuterRim && y >= 6 && y <= 71 && edgeDist >= 2) {
         const plankCol = (Math.floor((dx + 20) / 4) % 2 === 0) ? PAL.cedarDark : PAL.cedarMid;
         const zCedar = zF - thick;
-        g.set(x, y, zCedar, plankCol);
-        g.set(x, y, zCedar - 1, plankCol);
+        g.set(x, y, zCedar, plankCol, 'timber');
+        g.set(x, y, zCedar - 1, plankCol, 'timber');
       }
     }
   }
@@ -169,10 +169,10 @@ function sculptWhitePincerTeethAndCrown(g) {
           if (x < 0 || x >= W) continue;
           const col = step <= 0 ? PAL.toothRoot : (step >= reach - 1 ? PAL.toothTip : PAL.toothIvory);
           const zOff = step >= 2 ? 1 : 0;
-          g.set(x, y, zBase + zOff, col);
-          g.set(x, y, zBase + zOff - 1, col);
+          g.set(x, y, zBase + zOff, col, 'plaster');
+          g.set(x, y, zBase + zOff - 1, col, 'plaster');
           if (Math.abs(dy) <= 1 && step <= reach - 1) {
-            g.set(x, y, zBase + zOff - 2, PAL.toothRoot);
+            g.set(x, y, zBase + zOff - 2, PAL.toothRoot, 'plaster');
           }
         }
       }
@@ -188,7 +188,7 @@ function sculptWhitePincerTeethAndCrown(g) {
         if (y < 78 && ax > cleftX + 1 && ax < halfW - 1) continue;
         const x = CX + side * ax;
         const zF = shieldFrontZ(x, y, halfW);
-        g.set(x, y, zF + 1, y >= 78 ? PAL.goldShine : PAL.goldBright, 'metallic_forged');
+        g.set(x, y, zF + 1, y >= 78 ? PAL.goldShine : PAL.goldBright, 'brass');
       }
     }
   }
@@ -203,8 +203,8 @@ function sculptRoyalBossAndRubyVenomCore(g) {
       const zF = shieldFrontZ(x, y, halfW);
       const isTrim = Math.abs(dx) >= halfW - 1 || y <= 2 || Math.abs(dx) <= 1;
       const col = isTrim ? PAL.goldShine : PAL.bronzeDark;
-      g.set(x, y, zF + 1, col, 'metallic_forged');
-      g.set(x, y, zF, col, 'metallic_forged');
+      g.set(x, y, zF + 1, col, 'brass');
+      g.set(x, y, zF, col, 'brass');
     }
   }
 
@@ -217,13 +217,13 @@ function sculptRoyalBossAndRubyVenomCore(g) {
         const x = CX + dx;
         const zF = shieldFrontZ(x, y, halfW);
         const col = dy === 0 ? PAL.goldShine : PAL.bronzeDark;
-        g.set(x, y, zF + 1, col, 'metallic_forged');
+        g.set(x, y, zF + 1, col, 'brass');
       }
     }
     for (let dx = -(halfW - 4); dx <= halfW - 4; dx += 6) {
       const x = CX + dx;
       const zF = shieldFrontZ(x, by, halfW);
-      g.set(x, by, zF + 2, PAL.goldShine, 'metallic_forged');
+      g.set(x, by, zF + 2, PAL.goldShine, 'brass');
     }
   }
 
@@ -249,9 +249,9 @@ function sculptRoyalBossAndRubyVenomCore(g) {
       } else {
         // Ornate gilded bezel framing the ruby core
         const col = dist > 0.82 ? PAL.bronzeDark : (dist < 0.66 ? PAL.goldShine : PAL.goldBright);
-        g.set(x, y, zF + 1, col, 'metallic_forged');
+        g.set(x, y, zF + 1, col, 'brass');
         if (dist <= 0.78) {
-          g.set(x, y, zF + 2, col, 'metallic_forged');
+          g.set(x, y, zF + 2, col, 'brass');
         }
       }
     }
@@ -265,7 +265,7 @@ function sculptRoyalBossAndRubyVenomCore(g) {
       const halfW = shieldHalfWidth(y);
       const zF = shieldFrontZ(x, y, halfW);
       g.set(x, y, zF + 1, i === 2 ? PAL.rubyCore : PAL.rubyBright, 'emissive_rune');
-      g.set(x, y - 1, zF + 1, PAL.chitinMid);
+      g.set(x, y - 1, zF + 1, PAL.chitinMid, 'scale');
     }
   }
 }
@@ -279,8 +279,8 @@ function sculptRearHarness(g) {
       for (let dx = -span; dx <= span; dx++) {
         const x = CX + dx;
         const zBack = shieldFrontZ(x, y, halfW) - 5;
-        g.set(x, y, zBack, PAL.bronzeDark, 'metallic_forged');
-        g.set(x, y, zBack - 1, PAL.goldDeep, 'metallic_forged');
+        g.set(x, y, zBack, PAL.bronzeDark, 'brass');
+        g.set(x, y, zBack - 1, PAL.goldDeep, 'brass');
       }
     }
   }
@@ -291,8 +291,8 @@ function sculptRearHarness(g) {
     for (let dx = -2; dx <= 2; dx++) {
       const x = CX + dx;
       const zBack = shieldFrontZ(x, y, halfW) - 5;
-      g.set(x, y, zBack, Math.abs(dx) === 2 ? PAL.bronzeDark : PAL.cedarMid);
-      g.set(x, y, zBack - 1, PAL.cedarDark);
+      g.set(x, y, zBack, Math.abs(dx) === 2 ? PAL.bronzeDark : PAL.cedarMid, Math.abs(dx) === 2 ? 'brass' : 'timber');
+      g.set(x, y, zBack - 1, PAL.cedarDark, 'timber');
     }
   }
 
@@ -303,9 +303,9 @@ function sculptRearHarness(g) {
       const zBack = shieldFrontZ(x, y, halfW) - 5;
       const isEdge = x === CX - 10 || x === CX - 2 || y === 31 || y === 49;
       const col = isEdge ? PAL.leatherStitch : PAL.leatherDark;
-      g.set(x, y, zBack, col);
-      g.set(x, y, zBack - 1, col);
-      if (!isEdge) g.set(x, y, zBack - 2, PAL.leatherDark);
+      g.set(x, y, zBack, col, 'fur');
+      g.set(x, y, zBack - 1, col, 'fur');
+      if (!isEdge) g.set(x, y, zBack - 2, PAL.leatherDark, 'fur');
     }
   }
 
@@ -321,18 +321,18 @@ function sculptRearHarness(g) {
       const zAnchor = shieldFrontZ(x, y, halfW) - 6;
       const zStrap = zAnchor - arch;
       const col = isEdge ? PAL.leatherStitch : PAL.leatherDark;
-      g.set(x, y, zStrap, col);
-      g.set(x, y, zStrap - 1, col);
+      g.set(x, y, zStrap, col, 'fur');
+      g.set(x, y, zStrap - 1, col, 'fur');
       if (x === sx0 || x === sx1) {
         for (let z = zStrap; z <= zAnchor + 2; z++) {
-          g.set(x, y, z, PAL.goldBright, 'metallic_forged');
+          g.set(x, y, z, PAL.goldBright, 'brass');
         }
       }
     }
     if (y >= 38 && y <= 42) {
       const zApex = shieldFrontZ(CX - 6, y, halfW) - 12;
-      g.set(CX - 6, y, zApex - 1, PAL.goldShine, 'metallic_forged');
-      g.set(CX - 5, y, zApex - 1, PAL.goldAmber, 'metallic_forged');
+      g.set(CX - 6, y, zApex - 1, PAL.goldShine, 'brass');
+      g.set(CX - 5, y, zApex - 1, PAL.goldAmber, 'brass');
     }
   }
 
@@ -344,14 +344,14 @@ function sculptRearHarness(g) {
     if (y <= 33 || y >= 47) {
       for (let z = zBase - 6; z <= zBase + 1; z++) {
         for (let dx = -1; dx <= 1; dx++) {
-          g.set(gx + dx, y, z, PAL.goldBright, 'metallic_forged');
+          g.set(gx + dx, y, z, PAL.goldBright, 'brass');
         }
       }
     } else {
       const col = (y % 3 === 0) ? PAL.leatherStitch : PAL.leatherDark;
       for (let z = zBase - 7; z <= zBase - 5; z++) {
         for (let dx = -1; dx <= 1; dx++) {
-          g.set(gx + dx, y, z, col);
+          g.set(gx + dx, y, z, col, 'fur');
         }
       }
     }
@@ -364,6 +364,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   sculptGildedPincerBody(g);
   sculptWhitePincerTeethAndCrown(g);
@@ -388,7 +390,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -4,12 +4,12 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c5_cul_bamboo_steamer_crab_roe_soup_buns` (`pack_c2_culinary_tableware_feasts`):
- * - Two-tier natural woven bamboo steamer (`matte_voxel`) with toasted bamboo
+ * - Two-tier natural woven bamboo steamer (`plaster`) with toasted bamboo
  * hoop bindings and slatted floor seated on a celadon porcelain drip saucer
  * (`glazed_ceramic`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
  * - Open top tier lined with pale cotton steamer cloth holding 5 pleated
  * delicate soup dumplings with translucent broth-glowing skins
- * (`translucent_crystal` + `glazed_ceramic`) crowned with bright golden-orange
+ * (`glaze` + `glazed_ceramic`) crowned with bright golden-orange
  * crab roe.
  * - Accompanied by a grounded ceramic ginger-vinegar dipping dish filled with
  * dark black vinegar and fine shredded ginger, a flat-bottomed porcelain soup
@@ -91,7 +91,7 @@ function buildCeladonSaucer(g, pal) {
       [1, 16.6],
     ],
     pal.celadonMain,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Gently flared celadon saucer rim (gy = 2..3)
@@ -102,9 +102,9 @@ function buildCeladonSaucer(g, pal) {
       const x = CX + dx;
       const z = CZ + dz;
       if (!inBounds(x, 3, z)) continue;
-      g.set(x, 2, z, pal.celadonMain(x, 2, z), 'glazed_ceramic');
+      g.set(x, 2, z, pal.celadonMain(x, 2, z), 'glaze');
       if (r >= 16.4) {
-        g.set(x, 3, z, pal.celadonRim(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, pal.celadonRim(x, 3, z), 'glaze');
       }
     }
   }
@@ -148,7 +148,7 @@ function buildTwoTierBambooSteamer(g, pal, isLod1) {
         } else {
           col = weaveBand ? pal.bambooLight(x, y, z) : pal.bambooMid(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'thatch');
       }
     }
   }
@@ -163,10 +163,10 @@ function buildTwoTierBambooSteamer(g, pal, isLod1) {
       if (!inBounds(x, 12, z)) continue;
 
       if (isLod1 || Math.abs(dx % 3) !== 0) {
-        g.set(x, 11, z, pal.bambooMid(x, 11, z), 'matte_voxel');
+        g.set(x, 11, z, pal.bambooMid(x, 11, z), 'thatch');
       }
       if (r <= 12.4) {
-        g.set(x, 12, z, pal.steamerCloth(x, 12, z), 'matte_voxel');
+        g.set(x, 12, z, pal.steamerCloth(x, 12, z), 'fabric');
       }
     }
   }
@@ -212,17 +212,17 @@ function buildCrabRoeSoupBuns(g, pal, isLod1) {
           // Bright golden-orange crab roe crown nestled in the top opening
           if (dy >= bun.h - 1 && r <= 1.45) {
             const roeCol = ((dx + dz + dy) & 1) === 0 ? pal.crabRoeBright(x, y, z) : pal.crabRoeDeep(x, y, z);
-            g.set(x, y, z, roeCol, 'glazed_ceramic');
+            g.set(x, y, z, roeCol, 'glaze');
             continue;
           }
 
           // Translucent lower soup-filled belly shows warm golden broth glow
           if (dy >= 1 && dy <= 3 && r >= rLayer - 1.15) {
-            g.set(x, y, z, pal.bunSkinTranslucent(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.bunSkinTranslucent(x, y, z), 'glass');
           } else {
             const isPleatRidge = dy >= 3 && Math.cos(theta * 12) > 0.25;
             const col = isPleatRidge ? pal.bunPleat(x, y, z) : pal.bunDough(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         }
       }
@@ -249,7 +249,7 @@ function buildGingerVinegarDish(g, pal, isLod1) {
       [1, 5.5],
     ],
     pal.porcelainWhite,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Dish wall (gy = 2..4) and dark vinegar fill (gy = 2)
@@ -265,9 +265,7 @@ function buildGingerVinegarDish(g, pal, isLod1) {
 
         if (r >= rIn && r <= rOut) {
           const col = y === 4 ? pal.cobaltAccent(x, y, z) : pal.porcelainWhite(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y === 2 && r < rIn) {
-          g.set(x, y, z, pal.blackVinegar(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -287,8 +285,8 @@ function buildGingerVinegarDish(g, pal, isLod1) {
   for (const [gx, gz] of gingerStrands) {
     const x = dx0 + gx;
     const z = dz0 + gz;
-    if (inBounds(x, 3, z)) {
-      g.set(x, 3, z, pal.gingerShred(x, 3, z), 'matte_voxel');
+    if (inBounds(x, 2, z)) {
+      g.set(x, 2, z, pal.gingerShred(x, 2, z), 'plaster');
     }
   }
 }
@@ -311,14 +309,14 @@ function buildPorcelainSoupSpoon(g, pal) {
       if (!inBounds(x, 3, z)) continue;
 
       if (ell <= 0.52) {
-        g.set(x, 0, z, pal.porcelainWhite(x, 0, z), 'glazed_ceramic');
-        g.set(x, 1, z, pal.porcelainWhite(x, 1, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.porcelainWhite(x, 0, z), 'glaze');
+        g.set(x, 1, z, pal.porcelainWhite(x, 1, z), 'glaze');
       } else if (ell <= 0.80) {
-        g.set(x, 1, z, pal.porcelainWhite(x, 1, z), 'glazed_ceramic');
-        g.set(x, 2, z, pal.porcelainWhite(x, 2, z), 'glazed_ceramic');
+        g.set(x, 1, z, pal.porcelainWhite(x, 1, z), 'glaze');
+        g.set(x, 2, z, pal.porcelainWhite(x, 2, z), 'glaze');
       } else {
-        g.set(x, 2, z, pal.porcelainWhite(x, 2, z), 'glazed_ceramic');
-        g.set(x, 3, z, pal.cobaltAccent(x, 3, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.porcelainWhite(x, 2, z), 'glaze');
+        g.set(x, 3, z, pal.cobaltAccent(x, 3, z), 'glaze');
       }
     }
   }
@@ -333,10 +331,10 @@ function buildPorcelainSoupSpoon(g, pal) {
       const z = hz + w;
       if (inBounds(x, hy, z)) {
         const col = s === 9 ? pal.cobaltAccent(x, hy, z) : pal.porcelainWhite(x, hy, z);
-        g.set(x, hy, z, col, 'glazed_ceramic');
+        g.set(x, hy, z, col, 'glaze');
       }
       if (inBounds(x, hy - 1, z) && s < 3) {
-        g.set(x, hy - 1, z, pal.porcelainWhite(x, hy - 1, z), 'glazed_ceramic');
+        g.set(x, hy - 1, z, pal.porcelainWhite(x, hy - 1, z), 'glaze');
       }
     }
   }
@@ -351,6 +349,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['thatch'];
+  g._matIndexByKey = new Map([['thatch', 1]]);
 
   const pal = {
     celadonMain: paint('glaze', 0x9ec0b2),
@@ -459,7 +459,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['thatch', 'fabric', 'plaster', 'glaze', 'glass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

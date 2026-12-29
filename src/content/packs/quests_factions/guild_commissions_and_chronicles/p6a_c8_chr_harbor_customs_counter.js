@@ -61,26 +61,26 @@ function buildHarborCustomsCounterGrid(isHighDetail) {
   const mahoganyTop = isHighDetail ? paint('timber', 0x633722) : shadeColorHex(0x633722, 1.0); // timber_mahogany_polish
   const brassGold = isHighDetail ? paint('metal', 0xd4a442) : shadeColorHex(0xd4a442, 1.0); // metal_brass_teller
   const ironDark = isHighDetail ? paint('metal', 0x2b3038) : shadeColorHex(0x2b3038, 1.0); // metal_forged_iron
-  const vellumPaper = isHighDetail ? paint('plaster', 0xe3d9c3) : shadeColorHex(0xe3d9c3, 1.0); // paper_manifest_vellum
+  const vellumPaper = isHighDetail ? paint('silk', 0xe3d9c3) : shadeColorHex(0xe3d9c3, 1.0); // paper_manifest_vellum
   const crimsonLeather = isHighDetail ? paint('silk', 0x7d2429) : shadeColorHex(0x7d2429, 1.0); // leather_ledger_crimson
   const waxSeal = isHighDetail ? paint('glaze', 0xb32a2e) : shadeColorHex(0xb32a2e, 1.0); // wax_customs_seal
 
   // 1. Grounded harbor-stone plinth & toe-kick base (flush on y = 0)
-  g.box(8, 0, 12, 107, 4, 54, stonePlinth);
+  g.box(8, 0, 12, 107, 4, 54, stonePlinth, 'ashlar');
 
   // 2. Main paneled customs counter cabinet body (x=10..105, y=5..47, z=16..50)
-  g.box(10, 5, 16, 105, 47, 50, walnutDark);
+  g.box(10, 5, 16, 105, 47, 50, walnutDark, 'timber');
   // Hollow clerk knee-well & rear shelving bay on Rear (-Z)
   g.clearBox(16, 5, 16, 99, 43, 41);
   // Internal rear divider & mid-shelf for customs clerk
-  g.box(56, 5, 18, 59, 43, 42, walnutDark);
-  g.box(16, 24, 18, 56, 26, 42, oakPanel);
+  g.box(56, 5, 18, 59, 43, 42, walnutDark, 'timber');
+  g.box(16, 24, 18, 56, 26, 42, oakPanel, 'timber');
 
   // Recessed coffered oak panels along Front (+Z = 50) & Sides
   for (const px0 of [15, 38, 61, 84]) {
-    g.box(px0, 10, 49, px0 + 17, 41, 51, oakPanel);
-    g.box(px0 + 2, 12, 50, px0 + 15, 39, 51, walnutDark);
-    g.box(px0 + 4, 14, 50, px0 + 13, 37, 51, oakPanel);
+    g.box(px0, 10, 49, px0 + 17, 41, 51, oakPanel, 'timber');
+    g.box(px0 + 2, 12, 50, px0 + 15, 39, 51, walnutDark, 'timber');
+    g.box(px0 + 4, 14, 50, px0 + 13, 37, 51, oakPanel, 'timber');
   }
   // Brass patron foot rail along front base
   g.box(14, 7, 54, 101, 9, 56, brassGold, 'forged_metal');
@@ -93,14 +93,14 @@ function buildHarborCustomsCounterGrid(isHighDetail) {
   }
 
   // 3. Overhanging polished mahogany counter slab (y=48..51, x=7..108, z=14..54)
-  g.box(7, 48, 14, 108, 51, 54, mahoganyTop);
+  g.box(7, 48, 14, 108, 51, 54, mahoganyTop, 'timber');
   g.box(7, 48, 53, 108, 49, 54, brassGold, 'forged_metal');
 
   // 4. Raised brass-bar customs teller grille screen on West half (x=10..62, y=52..78, z=47..50)
   // Corner walnut posts & top cornice lintel
-  g.box(10, 52, 46, 14, 78, 51, walnutDark);
-  g.box(58, 52, 46, 62, 78, 51, walnutDark);
-  g.box(9, 76, 45, 63, 81, 52, walnutDark);
+  g.box(10, 52, 46, 14, 78, 51, walnutDark, 'timber');
+  g.box(58, 52, 46, 62, 78, 51, walnutDark, 'timber');
+  g.box(9, 76, 45, 63, 81, 52, walnutDark, 'timber');
   g.box(11, 78, 44, 61, 80, 53, brassGold, 'forged_metal');
   // Vertical brass teller bars with pass-through arched gap at bottom center (x=28..44, y=52..61)
   for (let bx = 17; bx <= 55; bx += 4) {
@@ -113,9 +113,9 @@ function buildHarborCustomsCounterGrid(isHighDetail) {
 
   // 5. Desktop customs instruments: Open shipping manifest ledger, brass balance scale, wax seal & inkwell
   // Open crimson-leather bound manifest ledger (x=26..46, y=52..54, z=26..40)
-  g.box(25, 52, 25, 47, 53, 41, crimsonLeather);
-  g.box(27, 53, 27, 35, 55, 39, vellumPaper);
-  g.box(37, 53, 27, 45, 55, 39, vellumPaper);
+  g.box(25, 52, 25, 47, 53, 41, crimsonLeather, 'silk');
+  g.box(27, 53, 27, 35, 55, 39, vellumPaper, 'fabric');
+  g.box(37, 53, 27, 45, 55, 39, vellumPaper, 'fabric');
 
   // Brass harbor duty balance scale on East open counter (x=72..94, y=52..72)
   g.box(79, 52, 32, 87, 55, 40, brassGold, 'forged_metal');
@@ -128,13 +128,13 @@ function buildHarborCustomsCounterGrid(isHighDetail) {
   g.box(90, 59, 33, 97, 61, 39, brassGold, 'forged_metal');
 
   // Stacked tariff scroll rolls & crimson wax seal stamp
-  g.box(65, 52, 20, 77, 55, 24, vellumPaper);
-  g.box(67, 52, 25, 79, 55, 29, vellumPaper);
-  g.box(50, 52, 32, 54, 57, 36, walnutDark);
-  g.box(50, 52, 32, 54, 53, 36, waxSeal);
+  g.box(65, 52, 20, 77, 55, 24, vellumPaper, 'fabric');
+  g.box(67, 52, 25, 79, 55, 29, vellumPaper, 'fabric');
+  g.box(50, 52, 32, 54, 57, 36, walnutDark, 'timber');
+  g.box(50, 52, 32, 54, 53, 36, waxSeal, 'glaze');
 
   // 6. Iron-bound customs duty strongbox tucked under East rear bay
-  g.box(64, 5, 22, 92, 22, 38, oakPanel);
+  g.box(64, 5, 22, 92, 22, 38, oakPanel, 'timber');
   g.box(64, 13, 22, 92, 15, 38, ironDark, 'forged_metal');
   g.box(68, 5, 22, 70, 22, 38, ironDark, 'forged_metal');
   g.box(86, 5, 22, 88, 22, 38, ironDark, 'forged_metal');

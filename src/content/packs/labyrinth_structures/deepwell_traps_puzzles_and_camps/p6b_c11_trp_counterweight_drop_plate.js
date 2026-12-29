@@ -39,7 +39,7 @@ export const spec = Object.freeze({
     'brass',
     'forged_metal',
     'timber',
-    'emissive_glow',
+    'emissive_rune',
   ]),
   tags: Object.freeze(['deepwell_trap', 'pressure_plate', 'counterweight', 'pitfall_trigger']),
 });
@@ -162,15 +162,17 @@ export function build(id = entryId, ctx = {}) {
   // Upper beveled pale bluestone tread surface (y = 25..27)
   g.box(19, 25, 23, 61, 27, 74, bluestonePale, 'ashlar');
   // Recessed concentric bronze-inlaid warning border
-  relief(g, PLATE_CX - 14, 26, PLATE_CZ - 16, 28, 1, bronzeDark);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [[PLATE_CX - 14 + i, 26 + i, PLATE_CZ - 16 + i], [PLATE_CX + 14 - i, 26 + i, PLATE_CZ - 16 + i], [PLATE_CX + 14 - i, 27 - i, PLATE_CZ - 16 + i], [PLATE_CX - 14 + i, 27 - i, PLATE_CZ - 16 + i], [PLATE_CX - 14 + i, 26 + i, PLATE_CZ - 16 + i]], bronzeDark, 0, 'brass');
+  }
   // Four countersunk brass corner pins on top tread
   for (const [px, pz] of [[23, 27], [57, 27], [23, 70], [57, 70]]) {
     g.box(px - 1, 27, pz - 1, px + 1, 28, pz + 1, brassBright, 'brass');
   }
-  // Central recessed amber hazard rune core (emissive_glow >= 4x3x4)
+  // Central recessed amber hazard rune core (emissive_rune >= 4x3x4)
   g.box(PLATE_CX - 4, 26, PLATE_CZ - 4, PLATE_CX + 4, 28, PLATE_CZ + 4, bronzeDark, 'brass');
-  g.box(PLATE_CX - 2, 27, PLATE_CZ - 2, PLATE_CX + 2, 29, PLATE_CZ + 2, 0xf59e0b, 'emissive_glow');
-  g.box(PLATE_CX - 1, 28, PLATE_CZ - 1, PLATE_CX + 1, 30, PLATE_CZ + 1, 0xfef08a, 'emissive_glow');
+  g.box(PLATE_CX - 2, 27, PLATE_CZ - 2, PLATE_CX + 2, 29, PLATE_CZ + 2, 0xf59e0b, 'emissive_rune');
+  g.box(PLATE_CX - 1, 28, PLATE_CZ - 1, PLATE_CX + 1, 30, PLATE_CZ + 1, 0xfef08a, 'emissive_rune');
 
   // =========================================================================
   // 4. EAST (+X) CAST-IRON COUNTERWEIGHT GANTRY, PULLEY & HANGING WEIGHT BLOCK
@@ -204,9 +206,9 @@ export function build(id = entryId, ctx = {}) {
   // Side wooden disarm crank handle on South gantry pillar
   g.box(84, 30, 69, 86, 32, 74, ironCast, 'forged_metal');
   g.box(83, 29, 74, 87, 33, 77, oakWood, 'timber');
-  // Gantry top amber hazard indicator lantern (>= 3x3x3 emissive_glow)
+  // Gantry top amber hazard indicator lantern (>= 3x3x3 emissive_rune)
   g.box(83, 54, PLATE_CZ - 2, 87, 55, PLATE_CZ + 2, bronzeDark, 'brass');
-  g.box(84, 55, PLATE_CZ - 1, 86, 57, PLATE_CZ + 1, 0xfbbf24, 'emissive_glow');
+  g.box(84, 55, PLATE_CZ - 1, 86, 57, PLATE_CZ + 1, 0xfbbf24, 'emissive_rune');
   g.box(83, 58, PLATE_CZ - 2, 87, 58, PLATE_CZ + 2, ironCast, 'forged_metal');
 
   // =========================================================================

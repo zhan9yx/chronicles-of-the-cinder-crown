@@ -5,14 +5,14 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c5_cul_oak_board_aged_cheese_cured_ham` (`pack_c2_culinary_tableware_feasts`):
  * - Thick live-edge oiled oak charcuterie board with bark-trimmed edges and an
- *   eyelet paddle handle (`matte_voxel`), grounded strictly flush at y = 0
+ *   eyelet paddle handle (`plaster`), grounded strictly flush at y = 0
  *   across both LOD0 and LOD1.
- * - Golden wax-rinded aged cheese wedge (`matte_voxel` + `glazed_ceramic`) with
+ * - Golden wax-rinded aged cheese wedge (`plaster` + `glazed_ceramic`) with
  *   three freshly cut triangular slices, fanned ruffled ribbons of ruby cured
- *   ham with translucent-edged marbling (`translucent_crystal`), a cluster of
+ *   ham with translucent-edged marbling (`glaze`), a cluster of
  *   glossy purple grapes, toasted walnut halves, a small glazed jar of amber
  *   honey with a wooden dipper, and a forged brass-bolster cheese knife
- *   (`metallic_forged`).
+ *   (`forged_metal`).
  */
 
 import {
@@ -109,7 +109,7 @@ function buildLiveEdgeOakBoard(g, pal, isLod1) {
         } else {
           col = pal.oakSide(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -126,7 +126,7 @@ function buildLiveEdgeOakBoard(g, pal, isLod1) {
       const z = CZ + dz;
       for (let y = 0; y <= 2; y += 1) {
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, y === 2 ? pal.oakTop(x, y, z) : pal.oakSide(x, y, z), 'matte_voxel');
+        g.set(x, y, z, y === 2 ? pal.oakTop(x, y, z) : pal.oakSide(x, y, z), 'timber');
       }
     }
   }
@@ -158,12 +158,12 @@ function buildAgedCheeseWedge(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         const isWax = isOuterRind || y === 4 || (y === topY && r > 9.4);
         if (isWax) {
-          g.set(x, y, z, pal.cheeseWax(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.cheeseWax(x, y, z), 'glaze');
         } else {
           // Small aged cheese eyes / tyrosine crystal flecks on cut faces
           const isEye = !isLod1 && ((dx * 23 + dz * 41 + y * 13) & 31) === 0;
           const col = isEye ? pal.cheeseEye(x, y, z) : pal.cheesePaste(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -192,7 +192,7 @@ function buildAgedCheeseWedge(g, pal, isLod1) {
             y,
             rz,
             isRind ? pal.cheeseWax(rx, y, rz) : pal.cheesePaste(rx, y, rz),
-            isRind ? 'glazed_ceramic' : 'matte_voxel',
+            isRind ? 'glaze' : 'plaster',
           );
         }
       }
@@ -202,7 +202,7 @@ function buildAgedCheeseWedge(g, pal, isLod1) {
 
 /**
  * Builds fanned ruffled ribbons of ruby cured prosciutto/ham (`gy = 4..9`) with
- * creamy fat marbling and translucent-edged ruby sheen (`translucent_crystal`).
+ * creamy fat marbling and translucent-edged ruby sheen (`glaze`).
  */
 function buildCuredHamRibbons(g, pal, isLod1) {
   const ribbons = [
@@ -230,12 +230,12 @@ function buildCuredHamRibbons(g, pal, isLod1) {
           const isTopEdge = dy === ridgeH;
           const isMarbling = !isLod1 && ((s * 7 + dy * 11 + rIdx * 5) % 6 === 0);
           if (isTopEdge && (w === 1 || Math.abs(s) >= Math.floor(rb.len / 2) - 1)) {
-            g.set(gx, y, gz, pal.hamEdgeTranslucent(gx, y, gz), 'translucent_crystal');
+            g.set(gx, y, gz, pal.hamEdgeTranslucent(gx, y, gz), 'glaze');
           } else if (isMarbling) {
-            g.set(gx, y, gz, pal.hamFat(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, pal.hamFat(gx, y, gz), 'glaze');
           } else {
             const col = dy >= ridgeH - 1 ? pal.hamRubyLight(gx, y, gz) : pal.hamRubyDark(gx, y, gz);
-            g.set(gx, y, gz, col, 'matte_voxel');
+            g.set(gx, y, gz, col, 'plaster');
           }
         }
       }
@@ -269,7 +269,7 @@ function buildGrapeCluster(g, pal, isLod1) {
           const z = CZ + gz0 + dz;
           if (!inBounds(x, y, z) || y < 4) continue;
           const col = dy === 1 ? pal.grapeBloom(x, y, z) : pal.grapeDeep(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -283,14 +283,14 @@ function buildGrapeCluster(g, pal, isLod1) {
     const x = CX + sx;
     const z = CZ + sz;
     if (inBounds(x, sy, z)) {
-      g.set(x, sy, z, pal.grapeStem(x, sy, z), 'matte_voxel');
+      g.set(x, sy, z, pal.grapeStem(x, sy, z), 'foliage');
     }
   }
 }
 
 /**
  * Builds four toasted lobed walnut halves scattered across the center gap
- * (`gy = 4..6`, `matte_voxel`).
+ * (`gy = 4..6`, `plaster`).
  */
 function buildWalnutHalves(g, pal) {
   const nuts = [
@@ -310,7 +310,7 @@ function buildWalnutHalves(g, pal) {
           if (dy === 2 && (dx === 0 || Math.abs(dx) === 2)) continue;
           if (!inBounds(x, y, z)) continue;
           const col = dy === 2 ? pal.walnutLight(x, y, z) : pal.walnutDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -319,7 +319,7 @@ function buildWalnutHalves(g, pal) {
 
 /**
  * Builds the small stoneware-glazed honey jar (`gy = 4..14`) filled with
- * glowing amber honey (`translucent_crystal`) and a petite wooden dipper.
+ * glowing amber honey (`glaze`) and a petite wooden dipper.
  */
 function buildGlazedHoneyJar(g, pal, isLod1) {
   const jx = CX + 13;
@@ -341,7 +341,7 @@ function buildGlazedHoneyJar(g, pal, isLod1) {
       [11, 3.9],
     ],
     pal.jarCream,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Ochre decorative band around jar belly (`gy = 6..7`) & hollow top filled with amber honey
@@ -351,13 +351,13 @@ function buildGlazedHoneyJar(g, pal, isLod1) {
       const x = jx + dx;
       const z = jz + dz;
       if (r >= 4.0 && r <= 4.9) {
-        if (inBounds(x, 6, z)) g.set(x, 6, z, pal.jarOchre(x, 6, z), 'glazed_ceramic');
-        if (inBounds(x, 7, z)) g.set(x, 7, z, pal.jarOchre(x, 7, z), 'glazed_ceramic');
+        if (inBounds(x, 6, z)) g.set(x, 6, z, pal.jarOchre(x, 6, z), 'glaze');
+        if (inBounds(x, 7, z)) g.set(x, 7, z, pal.jarOchre(x, 7, z), 'glaze');
       }
       // Translucent golden honey pool filling top of jar (`gy = 10..11`)
       if (r <= 2.9) {
-        if (inBounds(x, 10, z)) g.set(x, 10, z, pal.honeyAmber(x, 10, z), 'translucent_crystal');
-        if (inBounds(x, 11, z)) g.set(x, 11, z, pal.honeyGold(x, 11, z), 'translucent_crystal');
+        if (inBounds(x, 10, z)) g.set(x, 10, z, pal.honeyAmber(x, 10, z), 'glaze');
+        if (inBounds(x, 11, z)) g.set(x, 11, z, pal.honeyGold(x, 11, z), 'glaze');
       }
     }
   }
@@ -368,7 +368,7 @@ function buildGlazedHoneyJar(g, pal, isLod1) {
       const x = jx - 4;
       const z = jz + 1;
       if (inBounds(x, y, z)) {
-        g.set(x, y, z, pal.honeyAmber(x, y, z), 'translucent_crystal');
+        g.set(x, y, z, pal.honeyAmber(x, y, z), 'glaze');
       }
     }
   }
@@ -379,14 +379,14 @@ function buildGlazedHoneyJar(g, pal, isLod1) {
     const dy = 11 + s;
     const dz = jz - Math.round(s * 0.4);
     if (inBounds(dx, dy, dz)) {
-      g.set(dx, dy, dz, pal.oakTop(dx, dy, dz), 'matte_voxel');
+      g.set(dx, dy, dz, pal.oakTop(dx, dy, dz), 'timber');
     }
   }
 }
 
 /**
  * Builds the forged brass-bolster cheese knife resting along the right edge
- * of the oak board (`gy = 4..6`, `metallic_forged` + `matte_voxel`).
+ * of the oak board (`gy = 4..6`, `forged_metal` + `plaster`).
  */
 function buildBrassBolsterCheeseKnife(g, pal) {
   const kx0 = CX + 16;
@@ -405,7 +405,7 @@ function buildBrassBolsterCheeseKnife(g, pal) {
           const px = Math.round(kx0 + s * cosY - prong * sinY);
           const pz = Math.round(kz0 + s * sinY + prong * cosY);
           if (inBounds(px, 4, pz)) {
-            g.set(px, 4, pz, pal.steelBlade(px, 4, pz), 'metallic_forged');
+            g.set(px, 4, pz, pal.steelBlade(px, 4, pz), 'forged_metal');
           }
         }
         continue;
@@ -416,16 +416,16 @@ function buildBrassBolsterCheeseKnife(g, pal) {
       if (s <= -2) {
         // Dark walnut handle (`gy = 4..5`)
         for (let y = 4; y <= 5; y += 1) {
-          if (inBounds(x, y, z)) g.set(x, y, z, pal.walnutHandle(x, y, z), 'matte_voxel');
+          if (inBounds(x, y, z)) g.set(x, y, z, pal.walnutHandle(x, y, z), 'timber');
         }
       } else if (s <= 0) {
         // Forged brass bolster collar (`gy = 4..5`)
         for (let y = 4; y <= 5; y += 1) {
-          if (inBounds(x, y, z)) g.set(x, y, z, pal.brassBolster(x, y, z), 'metallic_forged');
+          if (inBounds(x, y, z)) g.set(x, y, z, pal.brassBolster(x, y, z), 'forged_metal');
         }
       } else {
         // Forged steel blade (`gy = 4`)
-        if (inBounds(x, 4, z)) g.set(x, 4, z, pal.steelBlade(x, 4, z), 'metallic_forged');
+        if (inBounds(x, 4, z)) g.set(x, 4, z, pal.steelBlade(x, 4, z), 'forged_metal');
       }
     }
   }
@@ -444,6 +444,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     oakTop: paint('timber', 0xb6814a),
@@ -563,7 +565,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'plaster', 'fur', 'foliage', 'glaze', 'forged_metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

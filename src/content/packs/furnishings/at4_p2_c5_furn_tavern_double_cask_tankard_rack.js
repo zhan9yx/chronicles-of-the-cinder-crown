@@ -298,15 +298,15 @@ function buildCurvedCaskCradleBay(g, P, x0, x1, isHighDetail) {
   const halfW = (x1 - x0) * 0.5;
 
   // Heavy lower cross-beams supporting the front & rear cradle saddles (y = 9..13)
-  g.box(x0, 9, 11, x1, 13, 15, P.oakDeep);
-  g.box(x0, 9, 31, x1, 13, 35, P.oakDeep);
+  g.box(x0, 9, 11, x1, 13, 15, P.oakDeep, 'timber');
+  g.box(x0, 9, 31, x1, 13, 35, P.oakDeep, 'timber');
 
   // Twin curved concave U-shaped oak cradle saddles (front & rear) — 100% EMPTY of casks!
   for (let gx = x0; gx <= x1; gx += 1) {
     const norm = (gx - midX) / Math.max(1, halfW);
     const saddleTopY = Math.round(15 + norm * norm * 10); // dips to y=15 at center, rises to y=25 at edges
-    g.box(gx, 14, 11, gx, saddleTopY, 15, P.oakMain);
-    g.box(gx, 14, 31, gx, saddleTopY, 35, P.oakMain);
+    g.box(gx, 14, 11, gx, saddleTopY, 15, P.oakMain, 'timber');
+    g.box(gx, 14, 31, gx, saddleTopY, 35, P.oakMain, 'timber');
     if (isHighDetail && (gx === x0 + 2 || gx === x1 - 2 || gx === midX)) {
       // Forged-iron protective cradle wear-strips & bolt studs
       g.box(gx, saddleTopY, 11, gx, saddleTopY, 15, P.ironDark, MAT_METAL);
@@ -332,7 +332,7 @@ function buildCurvedCaskCradleBay(g, P, x0, x1, isHighDetail) {
 function buildBaseAndCaskFrame(g, P, isHighDetail) {
   // Three moisture-proof heavy oak floor skids resting strictly flush on Y = 0 (y = 0..5, z = 6..40)
   for (const sx of [6, 45, 84]) {
-    g.box(sx, 0, 6, sx + 6, 5, 40, P.oakDeep);
+    g.box(sx, 0, 6, sx + 6, 5, 40, P.oakDeep, 'timber');
     if (isHighDetail) {
       // Forged-iron floor shoe straps at front & rear of each skid
       g.box(sx, 0, 38, sx + 6, 4, 40, P.ironDark, MAT_METAL);
@@ -340,23 +340,23 @@ function buildBaseAndCaskFrame(g, P, isHighDetail) {
     }
   }
   // Longitudinal floor tie-rails binding the three skids together (y = 2..5)
-  g.box(12, 2, 10, 84, 5, 14, P.oakDeep);
-  g.box(12, 2, 32, 84, 5, 36, P.oakDeep);
+  g.box(12, 2, 10, 84, 5, 14, P.oakDeep, 'timber');
+  g.box(12, 2, 32, 84, 5, 36, P.oakDeep, 'timber');
 
   // Heavy lower vertical frame posts (left, center divider, right) rising from skids to mid ledge (y = 6..57)
   for (const px of [7, 46, 85]) {
-    g.box(px, 6, 8, px + 4, 57, 13, P.oakMain);
-    g.box(px, 6, 32, px + 4, 57, 37, P.oakMain);
+    g.box(px, 6, 8, px + 4, 57, 13, P.oakMain, 'timber');
+    g.box(px, 6, 32, px + 4, 57, 37, P.oakMain, 'timber');
     // Side horizontal & middle cross-ties between front and rear posts
-    g.box(px + 1, 28, 13, px + 3, 32, 32, P.oakDeep);
-    g.box(px + 1, 52, 13, px + 3, 57, 32, P.oakDeep);
+    g.box(px + 1, 28, 13, px + 3, 32, 32, P.oakDeep, 'timber');
+    g.box(px + 1, 52, 13, px + 3, 57, 32, P.oakDeep, 'timber');
   }
 
   // Lower rear vertical oak backboard slats behind the cask bays (z = 7..8, y = 6..57)
-  g.box(11, 6, 7, 85, 57, 8, P.oakDeep);
+  g.box(11, 6, 7, 85, 57, 8, P.oakDeep, 'timber');
   if (isHighDetail) {
     for (let bx = 17; bx <= 79; bx += 6) {
-      g.box(bx, 8, 8, bx, 55, 8, P.oakMain);
+      g.box(bx, 8, 8, bx, 55, 8, P.oakMain, 'timber');
     }
   }
 
@@ -366,8 +366,8 @@ function buildBaseAndCaskFrame(g, P, isHighDetail) {
 
   // Mid bare oak pouring & service ledge spanning across the top of the cask bays (y = 58..61)
   // Top flat bare surface at y = 61 -> SURFACE_TOP_Y = 0.992m
-  g.box(5, 58, 6, 91, 60, 39, P.oakWarm);
-  g.box(6, 61, 7, 90, 61, 38, P.oakPolish);
+  g.box(5, 58, 6, 91, 60, 39, P.oakWarm, 'timber');
+  g.box(6, 61, 7, 90, 61, 38, P.oakPolish, 'timber');
   if (isHighDetail) {
     // Forged-iron riveted front edge corner brackets on mid ledge
     g.box(5, 58, 36, 9, 61, 39, P.ironDark, MAT_METAL);
@@ -380,23 +380,23 @@ function buildBaseAndCaskFrame(g, P, isHighDetail) {
 function buildUpperTankardRackAndPlaque(g, P, isHighDetail) {
   // Four upper corner oak posts rising from mid ledge to crown header (y = 62..112)
   for (const px of [7, 85]) {
-    g.box(px, 62, 7, px + 4, 112, 11, P.oakMain);
-    g.box(px, 62, 28, px + 4, 112, 32, P.oakMain);
+    g.box(px, 62, 7, px + 4, 112, 11, P.oakMain, 'timber');
+    g.box(px, 62, 28, px + 4, 112, 32, P.oakMain, 'timber');
     // Side upper cross-ties
-    g.box(px + 1, 85, 11, px + 3, 88, 28, P.oakDeep);
-    g.box(px + 1, 107, 11, px + 3, 111, 28, P.oakDeep);
+    g.box(px + 1, 85, 11, px + 3, 88, 28, P.oakDeep, 'timber');
+    g.box(px + 1, 107, 11, px + 3, 111, 28, P.oakDeep, 'timber');
   }
 
   // Upper vertical planked backboard (z = 7..8, y = 62..110, x = 11..85)
-  g.box(11, 62, 7, 85, 110, 8, P.oakWarm);
+  g.box(11, 62, 7, 85, 110, 8, P.oakWarm, 'timber');
   if (isHighDetail) {
     for (let bx = 17; bx <= 79; bx += 6) {
-      g.box(bx, 63, 8, bx, 108, 8, P.oakMain);
+      g.box(bx, 63, 8, bx, 108, 8, P.oakMain, 'timber');
     }
   }
 
   // Upper slatted tankard drying grate shelf (y = 86..88, x = 12..84, z = 10..28) — 100% EMPTY!
-  g.box(12, 86, 10, 84, 88, 28, P.oakMain);
+  g.box(12, 86, 10, 84, 88, 28, P.oakMain, 'timber');
   // Carve genuine drainage slots between the drying slats via g.clearBox
   const slotStep = isHighDetail ? 6 : 10;
   for (let sx = 16; sx <= 78; sx += slotStep) {
@@ -425,8 +425,8 @@ function buildUpperTankardRackAndPlaque(g, P, isHighDetail) {
   }
 
   // Stepped oak crown cornice header (y = 109..114, x = 4..92, z = 6..34)
-  g.box(6, 109, 6, 90, 111, 33, P.oakDeep);
-  g.box(4, 112, 5, 92, 114, 34, P.oakMain);
+  g.box(6, 109, 6, 90, 111, 33, P.oakDeep, 'timber');
+  g.box(4, 112, 5, 92, 114, 34, P.oakMain, 'timber');
 
   // Top center bronze tavern house-brew dedication plaque (x = 30..66, y = 111..120, z = 32..34)
   g.box(29, 111, 32, 67, 120, 33, P.ironDark, MAT_METAL);

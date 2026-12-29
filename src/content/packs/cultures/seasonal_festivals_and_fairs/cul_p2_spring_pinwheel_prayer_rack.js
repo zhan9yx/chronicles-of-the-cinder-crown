@@ -71,40 +71,40 @@ function buildFrameAndEave(g, isLod1) {
 
   // Twin strictly flat grounded mortise-tenon base feet at gy = 0..4 (bufMinY = 0)
   for (const px of [16, 66]) {
-    g.box(px - 4, 0, 5, px + 5, 3, 28, darkTimber, 1);
+    g.box(px - 4, 0, 5, px + 5, 3, 28, darkTimber, 'timber');
     // Brass corner foot shoes
-    g.box(px - 4, 0, 5, px + 5, 2, 7, brass, 'hammered_brass');
-    g.box(px - 4, 0, 26, px + 5, 2, 28, brass, 'hammered_brass');
+    g.box(px - 4, 0, 5, px + 5, 2, 7, brass, 'brass');
+    g.box(px - 4, 0, 26, px + 5, 2, 28, brass, 'brass');
     // Splayed front & back timber brace wedges supporting the main pillar
     for (let s = 0; s <= 6; s += 1) {
       const y = 4 + s;
       const zFront = 25 - s;
       const zBack = 8 + s;
-      g.box(px - 2, y, zBack, px + 3, y, zBack + 2, timber, 1);
-      g.box(px - 2, y, zFront - 2, px + 3, y, zFront, timber, 1);
+      g.box(px - 2, y, zBack, px + 3, y, zBack + 2, timber, 'timber');
+      g.box(px - 2, y, zFront - 2, px + 3, y, zFront, timber, 'timber');
     }
   }
 
   // Lower mortise-tenon tie beam connecting both feet (y = 5..8)
-  g.box(12, 5, 15, 71, 8, 18, timber, 1);
+  g.box(12, 5, 15, 71, 8, 18, timber, 'timber');
   // Exposed tenon end caps & brass collars
   for (const tx of [12, 71]) {
-    g.box(tx, 6, 16, tx, 7, 17, darkTimber, 1);
+    g.box(tx, 6, 16, tx, 7, 17, darkTimber, 'endgrain');
   }
 
   // Twin main vermilion-lacquer pillars (x = 15..18, x = 65..68, y = 4..84)
   for (const px of [15, 65]) {
-    g.box(px, 4, 15, px + 3, 84, 18, vermilion, 'glazed_ceramic');
+    g.box(px, 4, 15, px + 3, 84, 18, vermilion, 'glaze');
     // Brass reinforcing rings at base, middle, and top of pillars
     for (const by of [11, 45, 63, 76]) {
-      g.box(px - 1, by, 14, px + 4, by + 1, 19, brass, 'hammered_brass');
+      g.box(px - 1, by, 14, px + 4, by + 1, 19, brass, 'brass');
     }
   }
 
   // Upper vermilion lintel beam (x = 9..74, y = 78..83, z = 15..18)
-  g.box(9, 78, 15, 74, 83, 18, vermilion, 'glazed_ceramic');
-  g.box(9, 78, 15, 10, 83, 18, brass, 'hammered_brass');
-  g.box(73, 78, 15, 74, 83, 18, brass, 'hammered_brass');
+  g.box(9, 78, 15, 74, 83, 18, vermilion, 'glaze');
+  g.box(9, 78, 15, 10, 83, 18, brass, 'brass');
+  g.box(73, 78, 15, 74, 83, 18, brass, 'brass');
 
   // Decorative carved timber brackets (queti) beneath lintel
   for (const side of [-1, 1]) {
@@ -112,13 +112,13 @@ function buildFrameAndEave(g, isLod1) {
     for (let i = 0; i < 6; i += 1) {
       const bx = baseX + side * i;
       const drop = 6 - i;
-      g.box(bx, 78 - drop, 16, bx, 77, 17, timber, 1);
+      g.box(bx, 78 - drop, 16, bx, 77, 17, timber, 'timber');
     }
   }
 
   // Twin middle wooden crossbars for hanging prayer plaques and small brass bells
   for (const barY of [47, 65]) {
-    g.box(18, barY, 16, 65, barY + 1, 17, timber, 1);
+    g.box(18, barY, 16, 65, barY + 1, 17, timber, 'timber');
   }
 
   // Pitched gable wooden eave roof (x = 5..78, z = 4..29, y = 84..103)
@@ -127,35 +127,35 @@ function buildFrameAndEave(g, isLod1) {
     const dz = Math.abs(z - ridgeZ);
     const roofY = Math.round(101 - dz * 1.32);
     // Timber underside rafters & fascia
-    g.box(6, roofY - 2, z, 77, roofY - 1, z, timber, 1);
+    g.box(6, roofY - 2, z, 77, roofY - 1, z, timber, 'timber');
     // Glazed slate-blue festival tile slope with vermilion end verge trim
     for (let x = 5; x <= 78; x += 1) {
       const isEdge = x <= 6 || x >= 77 || z === 4 || z === 29;
       const rib = (x % 4 === 0 && !isEdge) ? 1 : 0;
       const col = isEdge ? deepLacquer(x, roofY, z) : roofTile(x, roofY, z);
-      g.set(x, roofY, z, col, isEdge ? 'glazed_ceramic' : 1);
+      g.set(x, roofY, z, col, isEdge ? 'glaze' : 'tile');
       if (rib) {
-        g.set(x, roofY + 1, z, 0x566270, 1);
+        g.set(x, roofY + 1, z, 0x566270, 'tile');
       }
     }
   }
 
   // Vermilion ridge beam with gilded brass ridge finials (y = 101..104)
-  g.box(5, 101, 16, 78, 103, 17, vermilion, 'glazed_ceramic');
+  g.box(5, 101, 16, 78, 103, 17, vermilion, 'glaze');
   for (const fx of [5, 78]) {
-    g.box(fx, 102, 15, fx, 104, 18, brightBrass, 'hammered_brass');
+    g.box(fx, 102, 15, fx, 104, 18, brightBrass, 'brass');
   }
 
   // Gable end mortise-tenon king posts (x = 16..17, x = 66..67)
   for (const gx of [16, 66]) {
-    g.box(gx, 84, 16, gx + 1, 99, 17, timber, 1);
+    g.box(gx, 84, 16, gx + 1, 99, 17, timber, 'timber');
   }
 
   // Fine brass eave-end bosses (LOD0 only)
   if (!isLod1) {
     for (let x = 9; x <= 74; x += 8) {
-      g.set(x, 83, 29, brightBrass, 'hammered_brass');
-      g.set(x, 83, 4, brightBrass, 'hammered_brass');
+      g.set(x, 83, 29, brightBrass, 'brass');
+      g.set(x, 83, 4, brightBrass, 'brass');
     }
   }
 }
@@ -175,9 +175,9 @@ function buildPinwheelsAndRibbons(g, isLod1) {
   for (let pi = 0; pi < pinwheels.length; pi += 1) {
     const pw = pinwheels[pi];
     // Short timber peg mounting pinwheel to front eave fascia
-    g.box(pw.cx, pw.cy, 27, pw.cx, pw.cy, 30, 0x7d532d, 1);
+    g.box(pw.cx, pw.cy, 27, pw.cx, pw.cy, 30, 0x7d532d, 'timber');
     // Brass center axle pin
-    g.set(pw.cx, pw.cy, 31, brightBrass, 'hammered_brass');
+    g.set(pw.cx, pw.cy, 31, brightBrass, 'brass');
 
     // Four curved paper blades radiating around (cx, cy) at z = 30..31
     const dirs = [
@@ -195,7 +195,7 @@ function buildPinwheelsAndRibbons(g, isLod1) {
           const bx = pw.cx + ux * u + vx * v;
           const by = pw.cy + uy * u + vy * v;
           const bz = v >= 2 ? 31 : 30;
-          g.set(bx, by, bz, bladeCol, 1);
+          g.set(bx, by, bz, bladeCol, 'fabric');
         }
       }
     }
@@ -220,7 +220,7 @@ function buildPinwheelsAndRibbons(g, isLod1) {
       const swayZ = Math.cos(t * Math.PI * 1.2 + ri) * 1.2;
       pts.push([rb.x + swayX, 83 - t * rb.len, rb.z + swayZ]);
     }
-    strand(g, pts, rb.col, 0, 1);
+    strand(g, pts, rb.col, 0, 'silk');
   }
 }
 
@@ -242,9 +242,9 @@ function buildPrayerPlaquesAndBells(g, isLod1) {
       const px = plaqueXs[i];
       const motifCol = motifColors[(i + row * 3) % motifColors.length];
       // Hanging red silk cord & brass ring
-      g.set(px, barY + 2, 16, brightBrass, 'hammered_brass');
-      g.set(px, barY - 1, 16, cordRed, 1);
-      g.set(px, barY - 1, 17, cordRed, 1);
+      g.set(px, barY + 2, 16, brightBrass, 'brass');
+      g.set(px, barY - 1, 16, cordRed, 'silk');
+      g.set(px, barY - 1, 17, cordRed, 'silk');
 
       // Pentagon wooden prayer plaque body (5 wide x 9 tall, z = 16..17)
       for (let dy = 0; dy < 9; dy += 1) {
@@ -254,13 +254,13 @@ function buildPrayerPlaquesAndBells(g, isLod1) {
           const isBorder = Math.abs(dx) === halfW || dy === 8;
           const isMotif = !isLod1 && dy >= 3 && dy <= 6 && Math.abs(dx) <= 1 && (dx === 0 || dy === 4);
           const col = isMotif ? motifCol : isBorder ? plaqueEdge : plaqueWood(px + dx, y, 17);
-          g.set(px + dx, y, 16, col, 1);
-          g.set(px + dx, y, 17, col, 1);
+          g.set(px + dx, y, 16, col, 'timber');
+          g.set(px + dx, y, 17, col, 'timber');
         }
       }
       // In LOD1, keep a single central motif dot so plaques remain colorful with fewer verts
       if (isLod1) {
-        g.set(px, topY - 4, 17, motifCol, 1);
+        g.set(px, topY - 4, 17, motifCol, 'timber');
       }
     }
   }
@@ -276,13 +276,13 @@ function buildPrayerPlaquesAndBells(g, isLod1) {
     [56, 46, 16],
   ];
   for (const [bx, by, bz] of bellPositions) {
-    g.set(bx, by, bz, cordRed, 1);
-    g.box(bx - 1, by - 2, bz, bx + 1, by - 1, bz + 1, brass, 'hammered_brass');
-    g.set(bx, by - 3, bz, brightBrass, 'hammered_brass');
+    g.set(bx, by, bz, cordRed, 'silk');
+    g.box(bx - 1, by - 2, bz, bx + 1, by - 1, bz + 1, brass, 'brass');
+    g.set(bx, by - 3, bz, brightBrass, 'brass');
     if (!isLod1) {
       // Short red tassel under each brass bell
-      g.set(bx, by - 4, bz, cordRed, 1);
-      g.set(bx, by - 5, bz, 0xe0483a, 1);
+      g.set(bx, by - 4, bz, cordRed, 'silk');
+      g.set(bx, by - 5, bz, 0xe0483a, 'silk');
     }
   }
 }

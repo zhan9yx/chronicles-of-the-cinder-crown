@@ -83,7 +83,7 @@ function buildBaseFeetAndDust(g, pal, isLod1) {
       const h = hash2D(x, z, 31);
       if (h > (isLod1 ? 0.62 : 0.42)) {
         const dustFn = h > 0.78 ? pal.dustPale : h > 0.58 ? pal.dustMid : pal.dustSoot;
-        g.set(x, 0, z, dustFn(x, 0, z), 1);
+        g.set(x, 0, z, dustFn(x, 0, z), 'soil');
       }
     }
   }
@@ -96,13 +96,13 @@ function buildBaseFeetAndDust(g, pal, isLod1) {
       const fz0 = sz < 0 ? CZ - 16 : CZ + 11;
       const fz1 = sz < 0 ? CZ - 11 : CZ + 16;
 
-      g.box(fx0, 0, fz0, fx1, 2, fz1, pal.ironDark, 'metal');
-      g.box(fx0, 3, fz0, fx1, 3, fz1, pal.giltAntique, 'metal');
+      g.box(fx0, 0, fz0, fx1, 2, fz1, pal.ironDark, 'forged_metal');
+      g.box(fx0, 3, fz0, fx1, 3, fz1, pal.giltAntique, 'brass');
     }
   }
 
   // Recessed ebony lower plinth apron connecting the feet at gy = 2..3
-  g.box(CX - 25, 2, CZ - 14, CX + 25, 3, CZ + 14, pal.ebonyDark, 1);
+  g.box(CX - 25, 2, CZ - 14, CX + 25, 3, CZ + 14, pal.ebonyDark, 'timber');
 }
 
 /**
@@ -122,7 +122,7 @@ function buildChestBody(g, pal, isLod1) {
         const onShell = Math.abs(dx) >= halfX - 1 || Math.abs(dz) >= halfZ - 1 || y === 4 || y === 24;
         if (!onShell) {
           // Solid interior prevents hidden internal faces in greedy meshing
-          g.set(x, y, z, 0x211713, 1);
+          g.set(x, y, z, 0x211713, 'timber');
           continue;
         }
 
@@ -138,18 +138,18 @@ function buildChestBody(g, pal, isLod1) {
 
         if (isTrimBand && isOuterFace) {
           const trimFn = y === 5 || y === 24 ? pal.giltMid : pal.ironDark;
-          g.set(x, y, z, trimFn(x, y, z), 'metal');
+          g.set(x, y, z, trimFn(x, y, z), 'forged_metal');
         } else if (isVertStrap && isOuterFace) {
           const isEdgeTrim = Math.abs(Math.abs(dx) - 11) === 0 || Math.abs(dx) === halfX - 2;
-          g.set(x, y, z, (isEdgeTrim ? pal.giltAntique : pal.ironMid)(x, y, z), 'metal');
+          g.set(x, y, z, (isEdgeTrim ? pal.giltAntique : pal.ironMid)(x, y, z), 'forged_metal');
         } else if (isCornerFiligree) {
           const pattern = ((dx + y + dz) & 1) === 0;
-          g.set(x, y, z, (pattern ? pal.giltBright : pal.giltAntique)(x, y, z), 'metal');
+          g.set(x, y, z, (pattern ? pal.giltBright : pal.giltAntique)(x, y, z), 'forged_metal');
         } else {
           // Dark-ebony horizontal timber planks with recessed seams
           const isSeam = y % 5 === 0;
           const plankFn = isSeam ? pal.ebonyDeep : Math.floor(y / 5) % 2 === 0 ? pal.ebonyMid : pal.ebonyDark;
-          g.set(x, y, z, plankFn(x, y, z), 1);
+          g.set(x, y, z, plankFn(x, y, z), 'timber');
         }
       }
     }
@@ -159,8 +159,8 @@ function buildChestBody(g, pal, isLod1) {
   if (!isLod1) {
     for (const rdx of [-26, -10, 10, 26]) {
       for (const ry of [9, 14, 19]) {
-        g.set(CX + rdx, ry, CZ + halfZ + 1, pal.giltBright(CX + rdx, ry, CZ + halfZ + 1), 'metal');
-        g.set(CX + rdx, ry, CZ - halfZ - 1, pal.giltBright(CX + rdx, ry, CZ - halfZ - 1), 'metal');
+        g.set(CX + rdx, ry, CZ + halfZ + 1, pal.giltBright(CX + rdx, ry, CZ + halfZ + 1), 'forged_metal');
+        g.set(CX + rdx, ry, CZ - halfZ - 1, pal.giltBright(CX + rdx, ry, CZ - halfZ - 1), 'forged_metal');
       }
     }
   }
@@ -169,8 +169,8 @@ function buildChestBody(g, pal, isLod1) {
   for (const sx of [-1, 1]) {
     const wallX = CX + sx * (halfX + 1);
     // Iron rosette mounting boss
-    g.ellipsoid(wallX, 18, CZ, 0.9, 2.3, 2.3, pal.ironMid, 'metal');
-    g.set(wallX + sx, 18, CZ, pal.giltBright(wallX + sx, 18, CZ), 'metal');
+    g.ellipsoid(wallX, 18, CZ, 0.9, 2.3, 2.3, pal.ironMid, 'forged_metal');
+    g.set(wallX + sx, 18, CZ, pal.giltBright(wallX + sx, 18, CZ), 'forged_metal');
 
     // Heavy circular forged-iron drop ring hanging below the boss
     const ringPts = [];
@@ -182,7 +182,7 @@ function buildChestBody(g, pal, isLod1) {
         CZ + Math.cos(ang) * 3.8,
       ]);
     }
-    strand(g, ringPts, pal.ironDark, 0.7, 'metal');
+    strand(g, ringPts, pal.ironDark, 0.7, 'forged_metal');
   }
 }
 
@@ -220,7 +220,7 @@ function buildMisalignedDomedLid(g, pal, isLod1) {
           y === 26;
 
         if (!onOuter) {
-          g.set(x, y, z, 0x211713, 1);
+          g.set(x, y, z, 0x211713, 'timber');
           continue;
         }
 
@@ -228,13 +228,13 @@ function buildMisalignedDomedLid(g, pal, isLod1) {
         const isRim = y === 26;
 
         if (isRim) {
-          g.set(x, y, z, pal.giltAntique(x, y, z), 'metal');
+          g.set(x, y, z, pal.giltAntique(x, y, z), 'forged_metal');
         } else if (isBand) {
           const isGoldTrim = Math.abs(Math.abs(dx) - 11) === 0 || Math.abs(dx) === halfX - 2;
-          g.set(x, y, z, (isGoldTrim ? pal.giltBright : pal.ironMid)(x, y, z), 'metal');
+          g.set(x, y, z, (isGoldTrim ? pal.giltBright : pal.ironMid)(x, y, z), 'forged_metal');
         } else {
           const isSlatSeam = y % 4 === 0;
-          g.set(x, y, z, (isSlatSeam ? pal.ebonyDeep : pal.ebonyMid)(x, y, z), 1);
+          g.set(x, y, z, (isSlatSeam ? pal.ebonyDeep : pal.ebonyMid)(x, y, z), 'timber');
         }
       }
     }
@@ -242,8 +242,8 @@ function buildMisalignedDomedLid(g, pal, isLod1) {
 
   // Rear forged-iron barrel hinges linking body and lid along dz = -17 (gy = 21..30)
   for (const hdx of [-18, 18]) {
-    g.box(CX + hdx - 2, 21, CZ - halfZ - 1, CX + hdx + 2, 29, CZ - halfZ - 1, pal.ironDark, 'metal');
-    g.box(CX + hdx - 3, 25, CZ - halfZ - 2, CX + hdx + 3, 26, CZ - halfZ - 1, pal.ironMid, 'metal');
+    g.box(CX + hdx - 2, 21, CZ - halfZ - 1, CX + hdx + 2, 29, CZ - halfZ - 1, pal.ironDark, 'forged_metal');
+    g.box(CX + hdx - 3, 25, CZ - halfZ - 2, CX + hdx + 3, 26, CZ - halfZ - 1, pal.ironMid, 'forged_metal');
   }
 
   // Five fake ruby cabochons set in raised burnished-gold oval bezels on the domed lid
@@ -258,11 +258,11 @@ function buildMisalignedDomedLid(g, pal, isLod1) {
     const cx = CX + rb.dx;
     const cz = CZ + rb.dz;
     // Raised gilt-gold bezel ring
-    g.ellipsoid(cx, rb.y, cz, rb.rx + 0.85, rb.ry, rb.rz + 0.85, pal.giltBright, 'metal');
+    g.ellipsoid(cx, rb.y, cz, rb.rx + 0.85, rb.ry, rb.rz + 0.85, pal.giltBright, 'forged_metal');
     // Glossy faux-ruby cabochon dome
-    g.ellipsoid(cx, rb.y + 0.55, cz, rb.rx, rb.ry + 0.4, rb.rz, pal.rubyCrimson, 'glazed_ceramic');
+    g.ellipsoid(cx, rb.y + 0.55, cz, rb.rx, rb.ry + 0.4, rb.rz, pal.rubyCrimson, 'glaze');
     if (!isLod1) {
-      g.set(cx, Math.round(rb.y + rb.ry + 0.6), cz, pal.rubyHighlight(cx, Math.round(rb.y + rb.ry), cz), 'glazed_ceramic');
+      g.set(cx, Math.round(rb.y + rb.ry + 0.6), cz, pal.rubyHighlight(cx, Math.round(rb.y + rb.ry), cz), 'glaze');
     }
   }
 }
@@ -276,7 +276,7 @@ function buildTrapTellClues(g, pal, isLod1) {
   const frontZ = CZ + 16;
 
   // 1. Subtle recessed shadow gap at gy = 25 along the front seam to emphasize lid misalignment
-  g.box(CX - 23, 25, frontZ, CX + 23, 25, frontZ, pal.boreShadow, 1);
+  g.box(CX - 23, 25, frontZ, CX + 23, 25, frontZ, pal.boreShadow, 'timber');
 
   // 2. Thin taut copper trip-wire tension pin & coiled brass spring peeking out of the right front seam
   strand(
@@ -290,10 +290,10 @@ function buildTrapTellClues(g, pal, isLod1) {
     'metal'
   );
   // Small protruding copper tension pin & brass spring collar
-  g.set(CX + 16, 26, frontZ + 2, pal.copperBright(CX + 16, 26, frontZ + 2), 'metal');
-  g.set(CX + 17, 25, frontZ + 1, pal.giltBright(CX + 17, 25, frontZ + 1), 'metal');
+  g.set(CX + 16, 26, frontZ + 2, pal.copperBright(CX + 16, 26, frontZ + 2), 'forged_metal');
+  g.set(CX + 17, 25, frontZ + 1, pal.giltBright(CX + 17, 25, frontZ + 1), 'forged_metal');
   if (!isLod1) {
-    g.set(CX + 11, 25, frontZ + 2, pal.copperBright(CX + 11, 25, frontZ + 2), 'metal');
+    g.set(CX + 11, 25, frontZ + 2, pal.copperBright(CX + 11, 25, frontZ + 2), 'forged_metal');
   }
 
   // 3. Oversized baroque gilded-brass keyhole escutcheon plate (gy = 17..29, dx in [-6..6])
@@ -304,19 +304,19 @@ function buildTrapTellClues(g, pal, isLod1) {
       const x = CX + dx;
       const isBorder = Math.abs(dx) === halfW || Math.abs(dy) >= 5;
       const cFn = isBorder ? pal.giltBright : pal.giltMid;
-      g.set(x, y, frontZ + 1, cFn(x, y, frontZ + 1), 'metal');
+      g.set(x, y, frontZ + 1, cFn(x, y, frontZ + 1), 'forged_metal');
       if (Math.abs(dx) <= halfW - 1 && Math.abs(dy) <= 4) {
-        g.set(x, y, frontZ + 2, pal.giltAntique(x, y, frontZ + 2), 'metal');
+        g.set(x, y, frontZ + 2, pal.giltAntique(x, y, frontZ + 2), 'forged_metal');
       }
     }
   }
 
   // Deep central oversized keyhole slot (gy = 20..24, dx = 0)
   for (let y = 20; y <= 24; y += 1) {
-    g.set(CX, y, frontZ + 2, pal.boreShadow(CX, y, frontZ + 2), 1);
+    g.set(CX, y, frontZ + 2, pal.boreShadow(CX, y, frontZ + 2), 'timber');
   }
-  g.set(CX - 1, 24, frontZ + 2, pal.boreShadow(CX - 1, 24, frontZ + 2), 1);
-  g.set(CX + 1, 24, frontZ + 2, pal.boreShadow(CX + 1, 24, frontZ + 2), 1);
+  g.set(CX - 1, 24, frontZ + 2, pal.boreShadow(CX - 1, 24, frontZ + 2), 'timber');
+  g.set(CX + 1, 24, frontZ + 2, pal.boreShadow(CX + 1, 24, frontZ + 2), 'timber');
 
   // 4. Twin tiny brass dart-vent ports flanking the keyhole at (CX - 4, 24) and (CX + 4, 24)
   for (const sx of [-4, 4]) {
@@ -325,20 +325,22 @@ function buildTrapTellClues(g, pal, isLod1) {
     for (let oy = -1; oy <= 1; oy += 1) {
       for (let ox = -1; ox <= 1; ox += 1) {
         if (ox === 0 && oy === 0) continue;
-        g.set(vx + ox, 24 + oy, frontZ + 2, pal.giltBright(vx + ox, 24 + oy, frontZ + 2), 'metal');
+        g.set(vx + ox, 24 + oy, frontZ + 2, pal.giltBright(vx + ox, 24 + oy, frontZ + 2), 'forged_metal');
       }
     }
     // Dark recessed needle-dart vent bore
-    g.set(vx, 24, frontZ + 2, pal.boreShadow(vx, 24, frontZ + 2), 1);
+    g.set(vx, 24, frontZ + 2, pal.boreShadow(vx, 24, frontZ + 2), 'timber');
   }
 
   // Hinged gilt hasp tongue overlapping down from the lid onto the top of the lockplate
-  g.box(CX - 2, 26, frontZ + 2, CX + 2, 31, frontZ + 2, pal.giltBright, 'metal');
+  g.box(CX - 2, 26, frontZ + 2, CX + 2, 31, frontZ + 2, pal.giltBright, 'forged_metal');
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     // Dark-ebony banded timber & recessed bore shadow

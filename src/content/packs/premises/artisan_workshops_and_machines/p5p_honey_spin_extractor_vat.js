@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/32m，占地约 1.44m × 1.50m，高约 1.72m），全实体硬表面工艺。
  * 结构包含：贴地三足锻铁重支架与下三角拉环（y=0 稳固着地）、铁箍橡木大圆桶（桶腔经 g.clear() 精准挖空）、
  * 桶口微露的不锈钢与黄铜蜂脾离心笼框及金黄蜂脾架、顶部锻铁横梁配啮合黄铜伞齿轮与右侧手摇曲柄握柄、
- * 桶底前侧黄铜蜜阀龙头，以及阀口下方盛满金珀色实体蜂蜜微体素的木接蜜盆（metallic_forged + translucent_crystal），
+ * 桶底前侧黄铜蜜阀龙头，以及阀口下方盛满金珀色实体蜂蜜微体素的木接蜜盆（forged_metal + glass），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -23,6 +23,8 @@ const DEFAULT_ID = 'c11_mch_honey_spin_extractor_vat';
 const SIZE_M = Object.freeze([1.3125, 1.7188, 1.5]);
 
 export const furnishingMeta = Object.freeze({
+  defaultRecipe: 'wildflower_raw_honey',
+  fluidContainers: Object.freeze([Object.freeze({ id: 'honey_catch_tub', closedShell: true, initialMass: 0, initialVolumeLiters: 0, defaultRecipe: 'wildflower_raw_honey' })]),
   category: 'artisan_machine',
   subcategory: 'honey_spin_extractor_vat',
   sizeM: SIZE_M,
@@ -51,9 +53,10 @@ export const atomicSpec = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_TIMBER = 'timber';
+const MAT_GLAZE = 'glaze';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 
 // 20 阶橡木桶板、锻铁支架铁箍、不锈钢离心笼、黄铜伞齿轮蜜阀、蜂脾与金珀色实体蜂蜜色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -62,15 +65,15 @@ const PAL = Object.freeze({
   oakMid: 0x996c3d,
   oakWarm: 0x7d532a,
   oakDark: 0x4f3218,
-  // 锻铁三足支架、桶箍与顶部横梁（metallic_forged）
+  // 锻铁三足支架、桶箍与顶部横梁（forged_metal）
   ironSpec: 0x8c96a3,
   ironLight: 0x5c6470,
   ironMid: 0x3b414a,
   ironDark: 0x22262b,
-  // 不锈钢蜂脾离心笼框与传动轴（metallic_forged）
+  // 不锈钢蜂脾离心笼框与传动轴（forged_metal）
   steelBright: 0xd9e3ed,
   steelMid: 0x9ba8b5,
-  // 黄铜伞齿轮、蜜阀龙头与笼框铆件（metallic_forged）
+  // 黄铜伞齿轮、蜜阀龙头与笼框铆件（forged_metal）
   brassSpec: 0xfff0b0,
   brassBright: 0xe6b647,
   brassDark: 0x8f661d,
@@ -78,14 +81,14 @@ const PAL = Object.freeze({
   combCream: 0xf7e7a8,
   combGold: 0xe6b83c,
   combAmber: 0xc2831d,
-  // 金珀色实体蜂蜜微体素（translucent_crystal）
+  // 金珀色实体蜂蜜微体素（glass）
   honeyBright: 0xffd952,
   honeyGold: 0xf2a91d,
   honeyAmber: 0xd4780d,
   honeyDeep: 0x994a08,
 });
 
-function setV(g, x, y, z, color, mat = MAT_SOLID) {
+function setV(g, x, y, z, color, mat = MAT_TIMBER) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -180,13 +183,7 @@ function buildOakVatAndCentrifugalCage(g, cx, cz) {
       for (let dz = -rInt; dz <= rInt; dz++) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
-        if (y === 17 && d < rIn - 0.5) {
-          // 桶底内层蓄积金珀色实体蜂蜜薄层
-          const col = d < 6.0 ? PAL.honeyGold : PAL.honeyAmber;
-          setV(g, cx + dx, y, cz + dz, col, MAT_CRYSTAL);
-        } else {
-          setV(g, cx + dx, y, cz + dz, (dx % 4 === 0) ? PAL.oakDark : PAL.oakWarm, MAT_SOLID);
-        }
+        setV(g, cx + dx, y, cz + dz, (dx % 4 === 0) ? PAL.oakDark : PAL.oakWarm, MAT_TIMBER);
       }
     }
   }
@@ -210,7 +207,7 @@ function buildOakVatAndCentrifugalCage(g, cx, cz) {
           setV(g, cx + dx, y, cz + dz, isRivet ? PAL.ironSpec : ((y & 1) ? PAL.ironLight : PAL.ironMid), MAT_FORGED);
         } else if (y === 44) {
           // 桶口顶沿平滑橡木斜口
-          setV(g, cx + dx, y, cz + dz, PAL.oakLight, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.oakLight, MAT_TIMBER);
         } else {
           // 橡木桶板竖向拼缝与温润木色阶梯
           const stave = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 20);
@@ -218,7 +215,7 @@ function buildOakVatAndCentrifugalCage(g, cx, cz) {
           let col = (stave & 1) ? PAL.oakMid : PAL.oakWarm;
           if (isSeam) col = PAL.oakDark;
           else if (stave % 5 === 0) col = PAL.oakLight;
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, MAT_TIMBER);
         }
       }
     }
@@ -268,12 +265,12 @@ function buildOakVatAndCentrifugalCage(g, cx, cz) {
         const pz = bz + tz * w;
         const isFrame = y === 22 || y === 44 || Math.abs(w) === 5;
         if (isFrame) {
-          setV(g, px, y, pz, y === 44 ? PAL.brassSpec : PAL.oakLight, y === 44 ? MAT_FORGED : MAT_SOLID);
+          setV(g, px, y, pz, y === 44 ? PAL.brassSpec : PAL.oakLight, y === 44 ? MAT_FORGED : MAT_TIMBER);
         } else {
           // 蜂脾蜡房六角网格质感
           const cell = ((y + Math.abs(w) * 2) % 3);
           const col = cell === 0 ? PAL.combCream : (cell === 1 ? PAL.combGold : PAL.combAmber);
-          setV(g, px, y, pz, col, MAT_SOLID);
+          setV(g, px, y, pz, col, MAT_GLAZE);
         }
       }
     }
@@ -354,7 +351,7 @@ function buildTopBridgeBevelGearsAndCrank(g, cx, cz) {
       for (let oz = -1; oz <= 1; oz++) {
         if (x === cx + 23 && Math.abs(oz) === 1) continue;
         const isCap = x === cx + 23;
-        setV(g, x, 43 + oy, cz + oz, isCap ? PAL.brassSpec : (oy === 1 ? PAL.oakLight : PAL.oakWarm), isCap ? MAT_FORGED : MAT_SOLID);
+        setV(g, x, 43 + oy, cz + oz, isCap ? PAL.brassSpec : (oy === 1 ? PAL.oakLight : PAL.oakWarm), isCap ? MAT_FORGED : MAT_TIMBER);
       }
     }
   }
@@ -396,12 +393,7 @@ function buildBrassHoneyValveAndCatchTub(g, cx, cz) {
     setV(g, cx + 1, y, cz + 19, PAL.brassDark, MAT_FORGED);
   }
 
-  // 2. 阀口下方实体金珀色蜂蜜垂柱（y = 9..12，与下方木接蜜盆内实体蜂蜜自然衔接，6-连通）
-  for (let y = 9; y <= 12; y++) {
-    setV(g, cx, y, cz + 19, (y & 1) ? PAL.honeyBright : PAL.honeyGold, MAT_CRYSTAL);
-  }
-
-  // 3. 贴地木接蜜盆（位于 (cx, cz + 19), y = 0..10，外径 8.8，盛满金珀色实体蜂蜜微体素）
+  // 2. 贴地木接蜜盆（位于 (cx, cz + 19), y = 0..10，外径 8.8，内部干爽空腔）
   const tz = cz + 19;
   for (let y = 0; y <= 10; y++) {
     const rOut = 7.4 + (y / 10) * 1.4;
@@ -415,7 +407,7 @@ function buildBrassHoneyValveAndCatchTub(g, cx, cz) {
         if (d > rOut) continue;
 
         if (y === 0) {
-          setV(g, cx + dx, y, tz + dz, PAL.oakDark, MAT_SOLID);
+          setV(g, cx + dx, y, tz + dz, PAL.oakDark, MAT_TIMBER);
         } else if (d >= rIn) {
           if (isHoop) {
             setV(g, cx + dx, y, tz + dz, (y === 7) ? PAL.brassBright : PAL.ironMid, MAT_FORGED);
@@ -423,28 +415,12 @@ function buildBrassHoneyValveAndCatchTub(g, cx, cz) {
             const ang = Math.atan2(dz, dx);
             const stave = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 14);
             const col = (y === 10) ? PAL.oakLight : ((stave & 1) ? PAL.oakMid : PAL.oakWarm);
-            setV(g, cx + dx, y, tz + dz, col, MAT_SOLID);
-          }
-        } else if (y <= 8) {
-          // 盆内实心金珀色实体蜂蜜微体素（表面 y = 8 呈同心暖金光泽）
-          if (y === 8) {
-            const col = d < 2.2 ? PAL.honeyBright : (d < 4.8 ? PAL.honeyGold : PAL.honeyAmber);
-            setV(g, cx + dx, y, tz + dz, col, MAT_CRYSTAL);
-          } else {
-            setV(g, cx + dx, y, tz + dz, PAL.honeyDeep, MAT_SOLID);
+            setV(g, cx + dx, y, tz + dz, col, MAT_TIMBER);
           }
         } else {
-          // 盆口上方 2 层留空（使用 g.clear()，突出盆沿与内部金珀蜜面）
+          // 盆腔内部保持干爽中空
           clearV(g, cx + dx, y, tz + dz);
         }
-      }
-    }
-  }
-  // 接蜜盆中央一圈微微隆起的落蜜金珀堆珠（y = 9）
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dz = -2; dz <= 2; dz++) {
-      if (Math.hypot(dx, dz) <= 1.8) {
-        setV(g, cx + dx, 9, tz + dz, (dx === 0 && dz === 0) ? PAL.honeyBright : PAL.honeyGold, MAT_CRYSTAL);
       }
     }
   }

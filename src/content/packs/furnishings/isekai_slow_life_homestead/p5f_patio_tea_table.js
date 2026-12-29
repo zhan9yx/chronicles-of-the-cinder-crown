@@ -125,6 +125,8 @@ export const spec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  defaultRecipe: 'steeped_green_tea',
+  fluidContainers: Object.freeze([Object.freeze({ id: 'celadon_teacups', closedShell: true, initialMass: 0, initialVolumeLiters: 0, defaultRecipe: 'steeped_green_tea' })]),
     role: 'dining_table',
     functionalSlotType: 'dining_table',
     interactionType: 'sip_tea_at_patio_table',
@@ -234,14 +236,27 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
+const DEFAULT_MAT_BY_SURFACE = Object.freeze({
+    timber: 'timber',
+    endgrain: 'endgrain',
+    metal: 'forged_metal',
+    ashlar: 'ashlar',
+    stone: 'stone',
+    tile: 'tile',
+    plaster: 'plaster',
+    silk: 'fabric',
+    fur: 'fabric',
+    thatch: 'thatch',
+    foliage: 'foliage',
+    glaze: 'glaze',
+    glass: 'glass',
+});
+
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || DEFAULT_MAT_BY_SURFACE[surface] || 'timber';
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -279,7 +294,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -304,25 +319,25 @@ function buildPastryTurntableGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Central brass hub & rimmed top platter (y = 0..1)
-    fillCylinderY(pg, c, 0, 0, c, 1.5, 'metal', PALETTE.brassDark);
-    fillCylinderY(pg, c, 1, 1, c, 4.6, 'metal', PALETTE.brassGold);
-    fillCylinderY(pg, c, 1, 1, c, 3.6, 'plaster', PALETTE.laceCream);
+    fillCylinderY(pg, c, 0, 0, c, 1.5, 'metal', PALETTE.brassDark, 'brass');
+    fillCylinderY(pg, c, 1, 1, c, 4.6, 'metal', PALETTE.brassGold, 'brass');
+    fillCylinderY(pg, c, 1, 1, c, 3.6, 'plaster', PALETTE.laceCream, 'glaze');
 
     // Sculpted frosted strawberry honey mini-cake & pastel macarons (y = 2..5)
-    fillCylinderY(pg, c, 2, 4, c, 2.8, 'plaster', PALETTE.sconeGold);
-    fillCylinderY(pg, c, 4, 5, c, 2.5, 'plaster', PALETTE.frostingPink);
+    fillCylinderY(pg, c, 2, 4, c, 2.8, 'plaster', PALETTE.sconeGold, 'plaster');
+    fillCylinderY(pg, c, 4, 5, c, 2.5, 'plaster', PALETTE.frostingPink, 'glaze');
     // Bright red strawberries around cake crown
-    setCell(pg, c - 1, 6, c - 1, 'plaster', PALETTE.berryRed);
-    setCell(pg, c + 1, 6, c - 1, 'plaster', PALETTE.berryRed);
-    setCell(pg, c - 1, 6, c + 1, 'plaster', PALETTE.berryRed);
-    setCell(pg, c + 1, 6, c + 1, 'plaster', PALETTE.berryRed);
+    setCell(pg, c - 1, 6, c - 1, 'plaster', PALETTE.berryRed, 'glaze');
+    setCell(pg, c + 1, 6, c - 1, 'plaster', PALETTE.berryRed, 'glaze');
+    setCell(pg, c - 1, 6, c + 1, 'plaster', PALETTE.berryRed, 'glaze');
+    setCell(pg, c + 1, 6, c + 1, 'plaster', PALETTE.berryRed, 'glaze');
     // Chocolate & lavender macarons at platter edge
-    fillBox(pg, 2, 2, 5, 2, 3, 5, 'plaster', PALETTE.chocolate);
-    fillBox(pg, 8, 2, 5, 8, 3, 5, 'plaster', PALETTE.lavender);
+    fillBox(pg, 2, 2, 5, 2, 3, 5, 'plaster', PALETTE.chocolate, 'plaster');
+    fillBox(pg, 8, 2, 5, 8, 3, 5, 'plaster', PALETTE.lavender, 'plaster');
 
     // Top brass carrying ring finial rising from center (y = 6..8)
-    fillBox(pg, c, 5, c, c, 7, c, 'metal', PALETTE.brassMid);
-    fillBox(pg, c - 1, 7, c, c + 1, 8, c, 'metal', PALETTE.brassGold);
+    fillBox(pg, c, 5, c, c, 7, c, 'metal', PALETTE.brassMid, 'brass');
+    fillBox(pg, c - 1, 7, c, c + 1, 8, c, 'metal', PALETTE.brassGold, 'brass');
 
     return pg;
 }
@@ -551,72 +566,80 @@ function buildBaseGrid() {
     // -------------------------------------------------------------------------
 
     // 4a. Celadon Teapot (cx = 39, cz = 32, y = 40..48)
-    fillCylinderY(g, 39, 40, 41, 32, 3.0, 'plaster', PALETTE.celadonDark);
-    fillCylinderY(g, 39, 42, 45, 32, 3.8, 'plaster', PALETTE.celadonMid);
-    fillCylinderY(g, 39, 46, 47, 32, 2.8, 'plaster', PALETTE.celadonLight);
-    setCell(g, 39, 48, 32, 'metal', PALETTE.brassGold);
+    fillCylinderY(g, 39, 40, 41, 32, 3.0, 'plaster', PALETTE.celadonDark, 'glaze');
+    fillCylinderY(g, 39, 42, 45, 32, 3.8, 'plaster', PALETTE.celadonMid, 'glaze');
+    fillCylinderY(g, 39, 46, 47, 32, 2.8, 'plaster', PALETTE.celadonLight, 'glaze');
+    setCell(g, 39, 48, 32, 'metal', PALETTE.brassGold, 'brass');
     // Curved spout (+X) & arched handle (-X)
-    fillBox(g, 42, 42, 32, 44, 43, 32, 'plaster', PALETTE.celadonMid);
-    fillBox(g, 44, 43, 32, 45, 45, 32, 'plaster', PALETTE.celadonLight);
-    fillBox(g, 34, 42, 32, 35, 46, 32, 'plaster', PALETTE.celadonDark);
-    fillBox(g, 35, 46, 32, 37, 46, 32, 'plaster', PALETTE.celadonDark);
+    fillBox(g, 42, 42, 32, 44, 43, 32, 'plaster', PALETTE.celadonMid, 'glaze');
+    fillBox(g, 44, 43, 32, 45, 45, 32, 'plaster', PALETTE.celadonLight, 'glaze');
+    fillBox(g, 34, 42, 32, 35, 46, 32, 'plaster', PALETTE.celadonDark, 'glaze');
+    fillBox(g, 35, 46, 32, 37, 46, 32, 'plaster', PALETTE.celadonDark, 'glaze');
 
-    // 4b. Two Celadon Teacups on Saucers with Solid Amber Tea
+    // 4b. Two Dry Hollow Celadon Teacups on Saucers (zero baked static liquid)
     for (const [tx, tz] of [[37, 46], [62, 45]]) {
-        fillCylinderY(g, tx, 40, 40, tz, 3.2, 'plaster', PALETTE.celadonLight);
-        fillCylinderY(g, tx, 41, 43, tz, 2.1, 'plaster', PALETTE.celadonMid);
-        fillCylinderY(g, tx, 43, 43, tz, 1.5, 'plaster', PALETTE.teaAmber);
-        setCell(g, tx + 2, 42, tz, 'plaster', PALETTE.celadonLight);
+        fillCylinderY(g, tx, 40, 40, tz, 3.2, 'plaster', PALETTE.celadonLight, 'glaze');
+        fillCylinderY(g, tx, 41, 43, tz, 2.1, 'plaster', PALETTE.celadonMid, 'glaze');
+        for (let dy = 42; dy <= 43; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    if (dx * dx + dz * dz <= 1.25) {
+                        g.clear(tx + dx, dy, tz + dz);
+                    }
+                }
+            }
+        }
+        setCell(g, tx + 2, 42, tz, 'plaster', PALETTE.celadonLight, 'glaze');
     }
 
     // 4c. Small Terracotta Vase with Sculpted Solid-Voxel Fresh Flowers (cx = 44, cz = 25, y = 40..54)
-    fillCylinderY(g, 44, 40, 41, 25, 2.4, 'ashlar', PALETTE.terracotta);
-    fillCylinderY(g, 44, 42, 45, 25, 3.0, 'ashlar', PALETTE.terracotta);
-    fillCylinderY(g, 44, 46, 47, 25, 1.9, 'ashlar', PALETTE.terracotta);
+    fillCylinderY(g, 44, 40, 41, 25, 2.4, 'ashlar', PALETTE.terracotta, 'tile');
+    fillCylinderY(g, 44, 42, 45, 25, 3.0, 'ashlar', PALETTE.terracotta, 'tile');
+    fillCylinderY(g, 44, 46, 47, 25, 1.9, 'ashlar', PALETTE.terracotta, 'tile');
     // Green stems & leaf cluster
-    fillBox(g, 43, 47, 24, 45, 51, 26, 'timber', PALETTE.stemGreen);
-    fillBox(g, 42, 49, 25, 46, 50, 25, 'timber', PALETTE.leafGreen);
-    fillBox(g, 44, 49, 23, 44, 50, 27, 'timber', PALETTE.leafGreen);
+    fillBox(g, 43, 47, 24, 45, 51, 26, 'timber', PALETTE.stemGreen, 'foliage');
+    fillBox(g, 42, 49, 25, 46, 50, 25, 'timber', PALETTE.leafGreen, 'foliage');
+    fillBox(g, 44, 49, 23, 44, 50, 27, 'timber', PALETTE.leafGreen, 'foliage');
     // Vibrant rose, daisy & lavender solid-voxel flower heads
-    fillBox(g, 43, 52, 24, 45, 54, 26, 'silk', PALETTE.rosePetal);
-    fillBox(g, 41, 51, 25, 42, 53, 26, 'silk', PALETTE.daisyYellow);
-    fillBox(g, 46, 51, 24, 47, 53, 25, 'silk', PALETTE.lavender);
-    fillBox(g, 44, 51, 22, 45, 53, 23, 'silk', PALETTE.daisyYellow);
+    fillBox(g, 43, 52, 24, 45, 54, 26, 'silk', PALETTE.rosePetal, 'foliage');
+    fillBox(g, 41, 51, 25, 42, 53, 26, 'silk', PALETTE.daisyYellow, 'foliage');
+    fillBox(g, 46, 51, 24, 47, 53, 25, 'silk', PALETTE.lavender, 'foliage');
+    fillBox(g, 44, 51, 22, 45, 53, 23, 'silk', PALETTE.daisyYellow, 'foliage');
 
     // 4d. Static Lower & Middle Tiers of 3-Tier Brass Pastry Tower (cx = 60, cz = 31, y = 40..48)
-    fillCylinderY(g, 60, 40, 40, 31, 4.0, 'metal', PALETTE.brassDark);
-    fillCylinderY(g, 60, 41, 48, 31, 1.2, 'metal', PALETTE.brassMid);
+    fillCylinderY(g, 60, 40, 40, 31, 4.0, 'metal', PALETTE.brassDark, 'brass');
+    fillCylinderY(g, 60, 41, 48, 31, 1.2, 'metal', PALETTE.brassMid, 'brass');
     // Tier 1 platter (y = 42) + golden scones & chocolate petit-fours
-    fillCylinderY(g, 60, 42, 42, 31, 6.4, 'metal', PALETTE.brassGold);
-    fillCylinderY(g, 60, 42, 42, 31, 5.4, 'plaster', PALETTE.laceCream);
+    fillCylinderY(g, 60, 42, 42, 31, 6.4, 'metal', PALETTE.brassGold, 'brass');
+    fillCylinderY(g, 60, 42, 42, 31, 5.4, 'plaster', PALETTE.laceCream, 'glaze');
     for (const [px, pz, col] of [
         [57, 28, PALETTE.sconeGold],
         [63, 28, PALETTE.chocolate],
         [57, 34, PALETTE.frostingPink],
         [63, 34, PALETTE.sconeGold],
     ]) {
-        fillBox(g, px, 43, pz, px + 1, 44, pz + 1, 'plaster', col);
+        fillBox(g, px, 43, pz, px + 1, 44, pz + 1, 'plaster', col, 'plaster');
     }
     // Tier 2 platter (y = 46) + berry tarts
-    fillCylinderY(g, 60, 46, 46, 31, 5.2, 'metal', PALETTE.brassGold);
-    fillCylinderY(g, 60, 46, 46, 31, 4.2, 'plaster', PALETTE.laceCream);
+    fillCylinderY(g, 60, 46, 46, 31, 5.2, 'metal', PALETTE.brassGold, 'brass');
+    fillCylinderY(g, 60, 46, 46, 31, 4.2, 'plaster', PALETTE.laceCream, 'glaze');
     for (const [px, pz] of [[58, 29], [62, 29], [58, 33], [62, 33]]) {
-        setCell(g, px, 47, pz, 'plaster', PALETTE.sconeGold);
-        setCell(g, px, 48, pz, 'plaster', PALETTE.berryRed);
+        setCell(g, px, 47, pz, 'plaster', PALETTE.sconeGold, 'plaster');
+        setCell(g, px, 48, pz, 'plaster', PALETTE.berryRed, 'glaze');
     }
 
     // 4e. Centerpiece Warm-Glow Hurricane Glass Candle Lantern (cx = 50, cz = 40, y = 40..56)
-    fillCylinderY(g, TCX, 40, 42, 40, 4.0, 'metal', PALETTE.brassDark);
-    fillCylinderY(g, TCX, 42, 42, 40, 3.2, 'metal', PALETTE.brassMid);
-    // 4x5x4 solid emissive_glow warm amber candle core (x = 48..51, y = 43..47, z = 38..41)
-    fillEmissiveBox(g, 48, 43, 38, 51, 47, 41, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillCylinderY(g, TCX, 40, 42, 40, 4.0, 'metal', PALETTE.brassDark, 'brass');
+    fillCylinderY(g, TCX, 42, 42, 40, 3.2, 'metal', PALETTE.brassMid, 'brass');
+    // 4x5x4 solid emissive_rune warm amber candle core (x = 48..51, y = 43..47, z = 38..41)
+    fillEmissiveBox(g, 48, 43, 38, 51, 47, 41, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     // Four slender brass corner struts & vented brass domed hood (y = 43..55)
     for (const [bx, bz] of [[47, 37], [52, 37], [47, 42], [52, 42]]) {
-        fillBox(g, bx, 42, bz, bx, 49, bz, 'metal', PALETTE.brassDark);
+        fillBox(g, bx, 42, bz, bx, 49, bz, 'metal', PALETTE.brassDark, 'brass');
     }
-    fillCylinderY(g, TCX - 0.5, 48, 49, 39.5, 4.2, 'metal', PALETTE.brassMid);
-    fillCylinderY(g, TCX - 0.5, 50, 51, 39.5, 2.8, 'metal', PALETTE.brassGold);
-    fillBox(g, 49, 52, 39, 50, 54, 40, 'metal', PALETTE.brassDark);
+    fillCylinderY(g, TCX - 0.5, 48, 49, 39.5, 4.2, 'metal', PALETTE.brassMid, 'brass');
+    fillCylinderY(g, TCX - 0.5, 50, 51, 39.5, 2.8, 'metal', PALETTE.brassGold, 'brass');
+    fillBox(g, 49, 52, 39, 50, 54, 40, 'metal', PALETTE.brassDark, 'brass');
 
     return g;
 }

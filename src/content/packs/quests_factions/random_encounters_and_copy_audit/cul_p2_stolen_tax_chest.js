@@ -68,31 +68,31 @@ function buildStrongboxStructure(g, isLod1) {
 
   // Strictly flat grounded iron-bound transport skid feet at gy = 0..3 (bufMinY = 0)
   for (const [x0, x1] of [[11, 18], [51, 58]]) {
-    g.box(x0, 0, 7, x1, 2, 38, darkOak, 1);
+    g.box(x0, 0, 7, x1, 2, 38, darkOak, 'timber');
     // Iron skid shoes clamping front & back ends of each runner
-    g.box(x0, 0, 7, x1, 3, 10, iron, 'hammered_iron');
-    g.box(x0, 0, 35, x1, 3, 38, iron, 'hammered_iron');
+    g.box(x0, 0, 7, x1, 3, 10, iron, 'iron');
+    g.box(x0, 0, 35, x1, 3, 38, iron, 'iron');
   }
   // Underside structural cross-beams at gy = 2..3
-  g.box(19, 2, 10, 50, 3, 13, darkOak, 1);
-  g.box(19, 2, 32, 50, 3, 35, darkOak, 1);
+  g.box(19, 2, 10, 50, 3, 13, darkOak, 'timber');
+  g.box(19, 2, 32, 50, 3, 35, darkOak, 'timber');
 
   // Main dark-oak tax strongbox vault (x = 9..60, y = 3..29, z = 8..37)
-  g.box(9, 3, 8, 60, 29, 37, oak, 1);
+  g.box(9, 3, 8, 60, 29, 37, oak, 'timber');
   // Horizontal oak plank joinery seams
   for (const sy of [10, 17, 24]) {
-    g.box(9, sy, 8, 60, sy, 8, darkOak, 1);
-    g.box(9, sy, 37, 60, sy, 37, darkOak, 1);
-    g.box(9, sy, 8, 9, sy, 37, darkOak, 1);
-    g.box(60, sy, 8, 60, sy, 37, darkOak, 1);
+    g.box(9, sy, 8, 60, sy, 8, darkOak, 'timber');
+    g.box(9, sy, 37, 60, sy, 37, darkOak, 'timber');
+    g.box(9, sy, 8, 9, sy, 37, darkOak, 'timber');
+    g.box(60, sy, 8, 60, sy, 37, darkOak, 'timber');
   }
 
   // Slightly pried-ajar lid seam gap at y = 30
-  g.box(10, 30, 9, 59, 30, 36, 0x211712, 1);
+  g.box(10, 30, 9, 59, 30, 36, 0x211712, 'timber');
 
   // Flat-topped bevelled dark-oak lid (x = 8..61, y = 31..40, z = 7..38)
-  g.box(8, 31, 7, 61, 38, 38, oak, 1);
-  g.box(10, 39, 9, 59, 40, 36, oak, 1);
+  g.box(8, 31, 7, 61, 38, 38, oak, 'timber');
+  g.box(10, 39, 9, 59, 40, 36, oak, 'timber');
 
   // Perimeter wrought-iron armor skirt (y = 3..6), vault collar (y = 26..29), and lid rim (y = 31..34)
   const collarBands = [
@@ -101,10 +101,10 @@ function buildStrongboxStructure(g, isLod1) {
     [31, 34],
   ];
   for (const [y0, y1] of collarBands) {
-    g.box(8, y0, 7, 61, y1, 8, iron, 'hammered_iron');
-    g.box(8, y0, 37, 61, y1, 38, iron, 'hammered_iron');
-    g.box(8, y0, 7, 9, y1, 38, iron, 'hammered_iron');
-    g.box(60, y0, 7, 61, y1, 38, iron, 'hammered_iron');
+    g.box(8, y0, 7, 61, y1, 8, iron, 'iron');
+    g.box(8, y0, 37, 61, y1, 38, iron, 'iron');
+    g.box(8, y0, 7, 9, y1, 38, iron, 'iron');
+    g.box(60, y0, 7, 61, y1, 38, iron, 'iron');
   }
 
   // Reinforced vertical corner iron plates (y = 3..39)
@@ -115,7 +115,7 @@ function buildStrongboxStructure(g, isLod1) {
     [57, 61, 34, 38],
   ];
   for (const [x0, x1, z0, z1] of corners) {
-    g.box(x0, 3, z0, x1, 38, z1, gunmetal, 'hammered_iron');
+    g.box(x0, 3, z0, x1, 38, z1, gunmetal, 'iron');
   }
 
   // Wide vertical wrought-iron strapping bands wrapping front, flat lid top, and back
@@ -126,41 +126,41 @@ function buildStrongboxStructure(g, isLod1) {
   ];
   for (const [x0, x1] of straps) {
     // Front & back vertical runs
-    g.box(x0, 3, 7, x1, 38, 7, gunmetal, 'hammered_iron');
-    g.box(x0, 3, 38, x1, 38, 38, gunmetal, 'hammered_iron');
+    g.box(x0, 3, 7, x1, 38, 7, gunmetal, 'iron');
+    g.box(x0, 3, 38, x1, 38, 38, gunmetal, 'iron');
     // Flat lid top crossover (leave center bay open for heraldic crest on x = 33..36)
     if (x0 === 33) {
-      g.box(x0, 39, 8, x1, 41, 13, gunmetal, 'hammered_iron');
-      g.box(x0, 39, 32, x1, 41, 37, gunmetal, 'hammered_iron');
+      g.box(x0, 39, 8, x1, 41, 13, gunmetal, 'iron');
+      g.box(x0, 39, 32, x1, 41, 37, gunmetal, 'iron');
     } else {
-      g.box(x0, 39, 8, x1, 41, 37, gunmetal, 'hammered_iron');
+      g.box(x0, 39, 8, x1, 41, 37, gunmetal, 'iron');
     }
   }
 
   // Heavy forged rear barrel hinges along rear top edge (z = 6..7, y = 28..33)
   for (const [hx0, hx1] of [[18, 23], [46, 51]]) {
-    g.box(hx0, 28, 6, hx1, 33, 7, gunmetal, 'hammered_iron');
-    g.box(hx0 - 1, 30, 6, hx1 + 1, 31, 6, rivetSteel, 'hammered_iron');
+    g.box(hx0, 28, 6, hx1, 33, 7, gunmetal, 'iron');
+    g.box(hx0 - 1, 30, 6, hx1 + 1, 31, 6, rivetSteel, 'iron');
   }
 
   // Rivet studs along wrought-iron bands (LOD0 only)
   if (!isLod1) {
     for (let x = 10; x <= 59; x += 5) {
-      g.set(x, 5, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 28, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 33, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 5, 6, rivetSteel, 'hammered_iron');
-      g.set(x, 28, 6, rivetSteel, 'hammered_iron');
+      g.set(x, 5, 39, rivetSteel, 'iron');
+      g.set(x, 28, 39, rivetSteel, 'iron');
+      g.set(x, 33, 39, rivetSteel, 'iron');
+      g.set(x, 5, 6, rivetSteel, 'iron');
+      g.set(x, 28, 6, rivetSteel, 'iron');
     }
     for (let y = 9; y <= 24; y += 4) {
       for (const rx of [10, 20, 48, 59]) {
-        g.set(rx, y, 39, rivetSteel, 'hammered_iron');
-        g.set(rx, y, 6, rivetSteel, 'hammered_iron');
+        g.set(rx, y, 39, rivetSteel, 'iron');
+        g.set(rx, y, 6, rivetSteel, 'iron');
       }
     }
     for (let z = 11; z <= 34; z += 5) {
-      g.set(20, 42, z, rivetSteel, 'hammered_iron');
-      g.set(48, 42, z, rivetSteel, 'hammered_iron');
+      g.set(20, 42, z, rivetSteel, 'iron');
+      g.set(48, 42, z, rivetSteel, 'iron');
     }
   }
 }
@@ -187,7 +187,7 @@ function buildHeraldicTaxCrest(g) {
       } else if (isCrown || isScaleBar || isScalePan) {
         col = 0xf2cd66;
       }
-      g.set(x, 41, z, col, 1);
+      g.set(x, 41, z, col, 'timber');
     }
   }
 }
@@ -199,12 +199,12 @@ function buildPriedHaspLockAndSeal(g, isLod1) {
   const brightBrass = 0xebc86e;
 
   // Splintered bright oak pry-marks around front lockplate (story clue)
-  g.box(31, 22, 37, 38, 29, 37, (x, y, z) => ((x + y) % 2 === 0 ? 0x8f6239 : 0xa8784a), 1);
+  g.box(31, 22, 37, 38, 29, 37, (x, y, z) => ((x + y) % 2 === 0 ? 0x8f6239 : 0xa8784a), 'timber');
 
   // Heavy front brass lockplate (x = 32..37, y = 21..27, z = 38..39)
-  g.box(32, 21, 38, 37, 27, 39, brass, 'hammered_iron');
+  g.box(32, 21, 38, 37, 27, 39, brass, 'brass');
   // Bent iron staple protruding from lockplate
-  g.box(34, 23, 39, 35, 25, 41, gunmetal, 'hammered_iron');
+  g.box(34, 23, 39, 35, 25, 41, gunmetal, 'iron');
 
   // Pried-open bent brass hasp strap curling outward from the lid (y = 34 down to 25, z = 39..43)
   strand(
@@ -218,9 +218,9 @@ function buildPriedHaspLockAndSeal(g, isLod1) {
     ],
     brass,
     1.15,
-    'hammered_iron'
+    'brass'
   );
-  g.set(35, 25, 44, brightBrass, 'hammered_iron');
+  g.set(35, 25, 44, brightBrass, 'brass');
 
   // Snapped iron padlock hanging askew from staple (x = 32..37, y = 14..23, z = 40..42)
   // One side of shackle still hooked, the other snapped open with bright steel fracture glint
@@ -234,17 +234,17 @@ function buildPriedHaspLockAndSeal(g, isLod1) {
     ],
     gunmetal,
     0,
-    'hammered_iron'
+    'iron'
   );
   // Broken sheared shackle stub sticking out to the right
-  g.set(36, 20, 41, gunmetal, 'hammered_iron');
-  g.set(37, 21, 41, 0x9ea7b8, 'hammered_iron');
+  g.set(36, 20, 41, gunmetal, 'iron');
+  g.set(37, 21, 41, 0x9ea7b8, 'iron');
 
   // Heavy square iron padlock body tilted slightly
-  g.box(32, 14, 40, 37, 19, 42, iron, 'hammered_iron');
-  g.box(33, 15, 42, 36, 18, 42, gunmetal, 'hammered_iron');
-  g.set(34, 16, 42, 0x1a1c22, 'hammered_iron');
-  g.set(35, 16, 42, 0x1a1c22, 'hammered_iron');
+  g.box(32, 14, 40, 37, 19, 42, iron, 'iron');
+  g.box(33, 15, 42, 36, 18, 42, gunmetal, 'iron');
+  g.set(34, 16, 42, 0x1a1c22, 'iron');
+  g.set(35, 16, 42, 0x1a1c22, 'iron');
 
   // Torn crimson wax ribbon seal draped crookedly across the front (x = 24..30, y = 16..34, z = 38..40)
   strand(
@@ -257,9 +257,7 @@ function buildPriedHaspLockAndSeal(g, isLod1) {
       [24, 17, 38.5],
     ],
     (x, y, z) => (y % 2 === 0 ? 0x8f1c25 : 0xad2631),
-    0.75,
-    1
-  );
+    0.75, 'silk');
 
   // Torn two-piece glossy crimson wax seal split across the pried lid seam (y = 30)
   for (let dy = -3; dy <= 3; dy += 1) {
@@ -271,15 +269,15 @@ function buildPriedHaspLockAndSeal(g, isLod1) {
       const wx = 27 + dx;
       const wy = 30 + dy;
       const col = r >= 2.2 ? 0xc4252e : (dx + dy) % 2 === 0 ? 0x9c1a20 : 0x781217;
-      g.set(wx, wy, 39, col, 'glazed_ceramic');
-      if (r <= 2.3) g.set(wx, wy, 40, col, 'glazed_ceramic');
+      g.set(wx, wy, 39, col, 'glaze');
+      if (r <= 2.3) g.set(wx, wy, 40, col, 'glaze');
     }
   }
 
   // Scattered fallen wax crumbs on front lower ledge (LOD0 only)
   if (!isLod1) {
-    g.set(26, 7, 39, 0xa61d24, 'glazed_ceramic');
-    g.set(28, 7, 39, 0x87151b, 'glazed_ceramic');
+    g.set(26, 7, 39, 0xa61d24, 'glaze');
+    g.set(28, 7, 39, 0x87151b, 'glaze');
   }
 }
 
@@ -294,7 +292,7 @@ function buildPoleCarryingLoops(g) {
     const outX = side < 0 ? 2 : 67;
 
     // Mounting reinforcement plates
-    g.box(wallX, 17, 16, wallX, 24, 29, gunmetal, 'hammered_iron');
+    g.box(wallX, 17, 16, wallX, 24, 29, gunmetal, 'iron');
 
     // Heavy horizontal iron loop ring large enough for a wooden carrying pole
     strand(
@@ -310,7 +308,7 @@ function buildPoleCarryingLoops(g) {
       ],
       iron,
       1.25,
-      'hammered_iron'
+      'iron'
     );
   }
 }
@@ -326,7 +324,7 @@ function buildMudSplatter(g, isLod1) {
         const h = hash01(x, y, z, 151);
         if (h > threshold) {
           const col = mudColors[Math.floor(hash01(x, y, z, 173) * mudColors.length)];
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, col, 'soil');
         }
       }
     }
@@ -336,7 +334,7 @@ function buildMudSplatter(g, isLod1) {
         const h = hash01(x, y, z, 163);
         if (h > threshold) {
           const col = mudColors[Math.floor(hash01(x, y, z, 181) * mudColors.length)];
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, col, 'soil');
         }
       }
     }
@@ -346,6 +344,8 @@ function buildMudSplatter(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(70, 46, 46, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   buildStrongboxStructure(g, isLod1);
   buildHeraldicTaxCrest(g);

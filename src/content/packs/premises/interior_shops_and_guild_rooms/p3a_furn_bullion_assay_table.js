@@ -410,9 +410,9 @@ function buildAssayTableVoxels(lodLevel) {
   // Brass divider inlay strip between slate slab and baize counting pad
   setBox(g, 70, 48, 11, 71, 49, 47, 0xe2b446, 'metal');
   // Right inset emerald-baize counting pad (X: 72..103, Z: 11..47, Y: 48..49)
-  setBox(g, 72, 48, 11, 103, 49, 47, 0x265845, undefined);
-  setBox(g, 74, 49, 12, 101, 49, 13, 0x1e4738, undefined);
-  setBox(g, 74, 49, 45, 101, 49, 46, 0x1e4738, undefined);
+  setBox(g, 72, 48, 11, 103, 49, 47, 0x265845, 'fabric');
+  setBox(g, 74, 49, 12, 101, 49, 13, 0x1e4738, 'fabric');
+  setBox(g, 74, 49, 45, 101, 49, 46, 0x1e4738, 'fabric');
 
   // Low Three-Sided Anti-Roll Curb & Brass Gallery Rail (-Z, -X, +X edges; front +Z open)
   setBox(g, 6, 49, 8, 106, 52, 10, 0x3b1f18, 'wood');

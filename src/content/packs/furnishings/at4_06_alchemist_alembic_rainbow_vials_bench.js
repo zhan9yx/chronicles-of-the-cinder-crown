@@ -139,7 +139,7 @@ export function build(id = entryId, ctx = {}) {
             const isFerrule = y <= 2;
             const isRing = y === 15 || y === 21 || y === 29;
             const hex = isFerrule || isRing ? BRASS_GOLD : WALNUT_DARK;
-            g.set(lx + dx, y, lz + dz, hex, (isFerrule || isRing) ? 'forged_metal' : undefined);
+            g.set(lx + dx, y, lz + dz, hex, (isFerrule || isRing) ? 'forged_metal' : 'timber');
           }
         }
       }
@@ -149,8 +149,8 @@ export function build(id = entryId, ctx = {}) {
   // Lower reagent storage shelf & stretcher rails (y = 10..11, x = 11..74, z = 11..36)
   for (let z = 11; z <= 36; z += 1) {
     for (let x = 11; x <= 74; x += 1) {
-      g.set(x, 10, z, WALNUT_DARK);
-      g.set(x, 11, z, wood(x, 11, z));
+      g.set(x, 10, z, WALNUT_DARK, 'timber');
+      g.set(x, 11, z, wood(x, 11, z), 'timber');
     }
   }
   // Stored stoneware carboys & tall glass-glazed reagent jugs on lower shelf (y = 12..24)
@@ -167,7 +167,8 @@ export function build(id = entryId, ctx = {}) {
       for (let dz = -3; dz <= 3; dz += 1) {
         for (let dx = -3; dx <= 3; dx += 1) {
           if (dx * dx + dz * dz <= r * r) {
-            g.set(j.x + dx, y, j.z + dz, y === 12 + j.h ? CORK_WOOD : j.col);
+            const isCork = y === 12 + j.h;
+            g.set(j.x + dx, y, j.z + dz, isCork ? CORK_WOOD : j.col, isCork ? 'endgrain' : 'glaze');
           }
         }
       }
@@ -177,12 +178,12 @@ export function build(id = entryId, ctx = {}) {
   // Under-table apron frame & twin apothecary drawers with brass pull knobs (y = 33..40)
   for (let y = 33; y <= 40; y += 1) {
     for (let x = 11; x <= 74; x += 1) {
-      g.set(x, y, 11, WALNUT_DARK);
-      g.set(x, y, 36, WALNUT_DARK);
+      g.set(x, y, 11, WALNUT_DARK, 'timber');
+      g.set(x, y, 36, WALNUT_DARK, 'timber');
     }
     for (let z = 11; z <= 36; z += 1) {
-      g.set(11, y, z, WALNUT_DARK);
-      g.set(74, y, z, WALNUT_DARK);
+      g.set(11, y, z, WALNUT_DARK, 'timber');
+      g.set(74, y, z, WALNUT_DARK, 'timber');
     }
   }
   // Twin drawer fronts protruding cleanly at z = 37 (left x = 15..39, right x = 46..70, y = 34..39)
@@ -191,7 +192,7 @@ export function build(id = entryId, ctx = {}) {
     for (let y = 34; y <= 39; y += 1) {
       for (let x = dx0; x <= dx1; x += 1) {
         const isBorder = y === 34 || y === 39 || x === dx0 || x === dx1;
-        g.set(x, y, 37, isBorder ? WALNUT_DARK : WALNUT_LIGHT);
+        g.set(x, y, 37, isBorder ? WALNUT_DARK : WALNUT_LIGHT, 'timber');
       }
     }
     // Brass drawer handle knob
@@ -205,8 +206,8 @@ export function build(id = entryId, ctx = {}) {
     for (let x = 7; x <= 78; x += 1) {
       const onSlate = x >= 11 && x <= 42 && z >= 18 && z <= 36;
       const isTrim = x === 7 || x === 78 || z === 8 || z === 39;
-      g.set(x, 41, z, WALNUT_DARK);
-      g.set(x, 42, z, isTrim ? WALNUT_DARK : onSlate ? SLATE_MAT : wood(x, 42, z));
+      g.set(x, 41, z, WALNUT_DARK, 'timber');
+      g.set(x, 42, z, isTrim ? WALNUT_DARK : onSlate ? SLATE_MAT : wood(x, 42, z), isTrim ? 'timber' : onSlate ? 'stone' : 'timber');
     }
   }
 
@@ -226,7 +227,7 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
-  g.set(RETORT_X, 47, RETORT_Z, CORK_WOOD); // Dry unlit wick tip
+  g.set(RETORT_X, 47, RETORT_Z, CORK_WOOD, 'endgrain'); // Dry unlit wick tip
 
   // Forged-iron three-legged tripod ring holding alembic retort (y = 43..52)
   for (const [lx, lz] of [[-4, -3], [4, -3], [0, 5]]) {
@@ -258,12 +259,18 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // Sweeping swan-neck copper condenser pipe arching from retort dome (x = 20, y = 67) to coil (x = 35, y = 68)
+  // Sweeping swan-neck copper condenser pipe arching continuously from retort dome (x = 20, y = 67) to coil top (x = 35, y = 67)
+  let prevPy = 67;
   for (let x = RETORT_X; x <= 35; x += 1) {
     const t = (x - RETORT_X) / 15;
     const py = Math.round(67 + 7 * Math.sin(t * Math.PI));
-    g.set(x, py, RETORT_Z, COPPER_LIGHT, 'forged_metal');
-    g.set(x, py - 1, RETORT_Z, COPPER_MID, 'forged_metal');
+    const yLo = Math.min(py, prevPy);
+    const yHi = Math.max(py, prevPy);
+    for (let y = yLo; y <= yHi; y += 1) {
+      g.set(x, y, RETORT_Z, COPPER_LIGHT, 'forged_metal');
+      g.set(x, y - 1, RETORT_Z, COPPER_MID, 'forged_metal');
+    }
+    prevPy = py;
   }
 
   // Serpentine spiral copper cooling coil & iron stand (x = 32..38, z = 24..30, y = 43..67)
@@ -274,12 +281,37 @@ export function build(id = entryId, ctx = {}) {
     g.set(x, 67, RETORT_Z, IRON_DARK, 'forged_metal');
     g.set(x, 51, RETORT_Z, IRON_DARK, 'forged_metal');
   }
-  for (let i = 0; i <= 36; i += 1) {
-    const y = 51 + Math.floor(i * 0.45);
-    const ang = i * 0.72;
-    const sx = 35 + Math.round(Math.cos(ang) * 2.4);
-    const sz = RETORT_Z + Math.round(Math.sin(ang) * 2.4);
-    g.set(sx, y, sz, COPPER_LIGHT, 'forged_metal');
+  // Dense continuous helical copper coil (~4 turns) anchored from swan-neck outlet (35,67) down into cobalt flask (35,49)
+  let lastSx = 35;
+  let lastSy = 67;
+  let lastSz = RETORT_Z;
+  const coilSteps = 220;
+  for (let i = 0; i <= coilSteps; i += 1) {
+    const t = i / coilSteps;
+    const sy = Math.round(67 - t * 18); // descends 67 -> 49
+    const turns = 4.0;
+    const ang = t * turns * Math.PI * 2;
+    const radEnv = Math.sin(Math.min(1, t * 8) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - t) * 8) * Math.PI * 0.5);
+    const r = 2.4 * radEnv;
+    const sx = 35 + Math.round(Math.cos(ang) * r);
+    const sz = RETORT_Z + Math.round(Math.sin(ang) * r);
+    // Bridge axis-by-axis for guaranteed 6-connected continuity
+    const dx = Math.sign(sx - lastSx);
+    for (let cx = lastSx; cx !== sx; cx += dx) {
+      g.set(cx, lastSy, lastSz, COPPER_LIGHT, 'forged_metal');
+    }
+    const dz = Math.sign(sz - lastSz);
+    for (let cz = lastSz; cz !== sz; cz += dz) {
+      g.set(sx, lastSy, cz, COPPER_LIGHT, 'forged_metal');
+    }
+    const dy = Math.sign(sy - lastSy);
+    for (let cy = lastSy; cy !== sy; cy += dy) {
+      g.set(sx, cy, sz, COPPER_MID, 'forged_metal');
+    }
+    g.set(sx, sy, sz, i % 2 === 0 ? COPPER_LIGHT : COPPER_MID, 'forged_metal');
+    lastSx = sx;
+    lastSy = sy;
+    lastSz = sz;
   }
   // Receiving cobalt alembic flask seated under coil outlet (x = 35, z = 27, y = 43..50)
   for (let y = 43; y <= 49; y += 1) {
@@ -287,7 +319,7 @@ export function build(id = entryId, ctx = {}) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (dx * dx + dz * dz <= r * r) {
-          g.set(35 + dx, y, RETORT_Z + dz, VIAL_COBALT);
+          g.set(35 + dx, y, RETORT_Z + dz, VIAL_COBALT, 'glaze');
         }
       }
     }
@@ -300,7 +332,7 @@ export function build(id = entryId, ctx = {}) {
   for (const [tierZ0, tierZ1, tierY] of [[13, 16, 48], [11, 14, 55], [9, 12, 62]]) {
     for (let x = 12; x <= 74; x += 1) {
       for (let z = tierZ0; z <= tierZ1; z += 1) {
-        g.set(x, tierY, z, WALNUT_MID);
+        g.set(x, tierY, z, WALNUT_MID, 'timber');
       }
       // Front brass retaining rail along each shelf tier
       g.set(x, tierY + 2, tierZ1, BRASS_GOLD, 'forged_metal');
@@ -311,13 +343,13 @@ export function build(id = entryId, ctx = {}) {
     for (let y = 43; y <= 65; y += 1) {
       for (let z = 9; z <= 16; z += 1) {
         if (y > 55 && z > 13) continue;
-        g.set(ux, y, z, WALNUT_DARK);
+        g.set(ux, y, z, WALNUT_DARK, 'timber');
       }
     }
   }
   for (let y = 43; y <= 65; y += 1) {
     for (let x = 13; x <= 73; x += 1) {
-      g.set(x, y, 9, WALNUT_DARK);
+      g.set(x, y, 9, WALNUT_DARK, 'timber');
     }
   }
 
@@ -335,13 +367,13 @@ export function build(id = entryId, ctx = {}) {
       const col = RAINBOW[(tIdx * 2 + vCount) % RAINBOW.length];
       vCount += 1;
       for (let y = tr.y; y <= tr.y + 3; y += 1) {
-        g.set(vx, y, tr.z, col);
-        g.set(vx + 1, y, tr.z, col);
-        g.set(vx, y, tr.z + 1, col);
-        g.set(vx + 1, y, tr.z + 1, col);
+        g.set(vx, y, tr.z, col, 'glaze');
+        g.set(vx + 1, y, tr.z, col, 'glaze');
+        g.set(vx, y, tr.z + 1, col, 'glaze');
+        g.set(vx + 1, y, tr.z + 1, col, 'glaze');
       }
-      g.set(vx, tr.y + 4, tr.z, CORK_WOOD); // Cork stopper
-      g.set(vx + 1, tr.y + 4, tr.z, CORK_WOOD);
+      g.set(vx, tr.y + 4, tr.z, CORK_WOOD, 'endgrain'); // Cork stopper
+      g.set(vx + 1, tr.y + 4, tr.z, CORK_WOOD, 'endgrain');
     }
   }
 
@@ -380,19 +412,19 @@ export function build(id = entryId, ctx = {}) {
         const d2 = dx * dx + dz * dz;
         if (d2 > 5) continue;
         if (y >= 45 && d2 <= 1) continue; // Hollow mortar cup
-        g.set(74 + dx, y, 36 + dz, STONE_MORTAR);
+        g.set(74 + dx, y, 36 + dz, STONE_MORTAR, 'stone');
       }
     }
   }
-  g.set(74, 45, 36, CORK_WOOD);
-  g.set(75, 46, 36, CORK_WOOD);
-  g.set(76, 47, 36, CORK_WOOD);
+  g.set(74, 45, 36, CORK_WOOD, 'endgrain');
+  g.set(75, 46, 36, CORK_WOOD, 'endgrain');
+  g.set(76, 47, 36, CORK_WOOD, 'endgrain');
 
   // Unrolled cream parchment alchemical formula scroll tucked neatly at right edge (x = 71..76, z = 22..30, y = 43)
   for (let z = 22; z <= 30; z += 1) {
     for (let x = 71; x <= 76; x += 1) {
       const isRoller = z === 22 || z === 30;
-      g.set(x, 43, z, isRoller ? BRASS_GOLD : PARCHMENT, isRoller ? 'forged_metal' : undefined);
+      g.set(x, 43, z, isRoller ? BRASS_GOLD : PARCHMENT, isRoller ? 'forged_metal' : 'fabric');
     }
   }
 
@@ -452,7 +484,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -480,21 +512,21 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const origSet = g.set.bind(g);
   const origBox = g.box.bind(g);
   const origEllipsoid = g.ellipsoid.bind(g);
-  g.set = (x, y, z, colorHex, matKey = 1) => {
+  g.set = (x, y, z, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
     }
     return origSet(x, y, z, colorHex, matKey);
   };
-  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
     }
     return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
   };
-  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = defaultPreset) => {
     if (typeof colorHex === 'number') {
       const preset = pickPreset(matKey);
       if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);

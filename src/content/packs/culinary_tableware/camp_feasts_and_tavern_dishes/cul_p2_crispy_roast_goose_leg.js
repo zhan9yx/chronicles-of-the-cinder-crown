@@ -68,7 +68,7 @@ function buildStonewareOvalPlate(g, pal) {
       if (dOut <= 1.0 && dIn >= 1.0) {
         const x = CX + dx;
         const z = CZ + dz;
-        g.set(x, 0, z, pal.stonewareFoot(x, 0, z));
+        g.set(x, 0, z, pal.stonewareFoot(x, 0, z), 'stone');
       }
     }
   }
@@ -89,7 +89,7 @@ function buildStonewareOvalPlate(g, pal) {
           : d > 0.86
             ? pal.stonewareWarm(x, y, z)
             : pal.stonewareCream(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -120,7 +120,7 @@ function buildStonewareOvalPlate(g, pal) {
         } else {
           col = pal.stonewareWarm(x, y, z);
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -150,14 +150,14 @@ function buildRedCabbageSlaw(g, pal, isLod1) {
       for (let y = 3; y <= topY; y += 1) {
         const ribbon = Math.sin(dx * 1.15 + dz * 0.85 + y * 0.6);
         let col = pal.cabbageMid(x, y, z);
-        let mat = 1;
+        let mat = 'foliage';
         if (ribbon > 0.68) {
           col = pal.cabbageVein(x, y, z);
         } else if (ribbon < -0.58) {
           col = pal.cabbageDeep(x, y, z);
         } else if (y === topY && hash2D(x, z, 41) > 0.72) {
           col = pal.cabbageGlaze(x, y, z);
-          mat = 'glazed_ceramic';
+          mat = 'glaze';
         }
         g.set(x, y, z, col, mat);
       }
@@ -174,7 +174,7 @@ function buildRedCabbageSlaw(g, pal, isLod1) {
       [[bx - 11, 5, bz - 6], [bx - 8, 6, bz - 8], [bx - 4, 5, bz - 8]],
     ];
     for (let i = 0; i < shreds.length; i += 1) {
-      strand(g, shreds[i], i % 2 === 0 ? pal.cabbageVein : pal.cabbageMid, 0);
+      strand(g, shreds[i], i % 2 === 0 ? pal.cabbageVein : pal.cabbageMid, 0, 'foliage');
     }
   }
 }
@@ -230,7 +230,7 @@ function buildRoastGooseLeg(g, pal, isLod1) {
           col = pal.gooseDeepRoast(x, y, z);
         }
 
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -244,7 +244,7 @@ function buildRoastGooseLeg(g, pal, isLod1) {
     const cz = CZ - 0.5 + t * 3.0;
     const rRad = 4.2 * (1 - t * 0.56);
     const colFn = i % 3 === 0 ? pal.gooseAmberCrisp : t > 0.78 ? pal.gooseDeepRoast : pal.gooseMahogany;
-    g.ellipsoid(cx, cy, cz, rRad * 1.05, rRad * 0.92, rRad * 0.95, colFn, 'glazed_ceramic');
+    g.ellipsoid(cx, cy, cz, rRad * 1.05, rRad * 0.92, rRad * 0.95, colFn, 'glaze');
   }
 
   // Seared tendon collar where meat meets the exposed drumstick bone
@@ -285,7 +285,7 @@ function buildRoastGooseLeg(g, pal, isLod1) {
       const pz = Math.round(fz + axial * 0.22 + r * 0.96 * Math.sin(phi));
       if (py >= GRID_H - 1) continue;
       const col = Math.cos(pleats * phi) > 0.1 ? pal.paperWhite(px, py, pz) : pal.paperShadow(px, py, pz);
-      g.set(px, py, pz, col);
+      g.set(px, py, pz, col, 'fabric');
     }
   }
 }
@@ -330,7 +330,7 @@ function buildPotatoDumplings(g, pal, isLod1) {
       for (let i = 0; i < crumbs.length; i += 1) {
         const [cx, cy, cz] = crumbs[i];
         const col = i === 0 ? pal.parsleyBright(cx, cy, cz) : pal.crumbToasted(cx, cy, cz);
-        g.set(cx, cy, cz, col);
+        g.set(cx, cy, cz, col, i === 0 ? 'foliage' : 'plaster');
       }
     }
   }
@@ -360,7 +360,7 @@ function buildRubyPlumGlaze(g, pal) {
         : Math.min(d1, d2) > 0.75
           ? pal.plumDeep(x, 3, z)
           : pal.plumRuby(x, 3, z);
-      g.set(x, 3, z, col, 'glazed_ceramic');
+      g.set(x, 3, z, col, 'glaze');
     }
   }
 
@@ -376,7 +376,7 @@ function buildRubyPlumGlaze(g, pal) {
     ],
     pal.plumRuby,
     0,
-    'glazed_ceramic'
+    'glaze'
   );
   // Secondary thin glaze accent across the larger potato dumpling
   strand(
@@ -389,7 +389,7 @@ function buildRubyPlumGlaze(g, pal) {
     ],
     pal.plumDeep,
     0,
-    'glazed_ceramic'
+    'glaze'
   );
 }
 
@@ -408,7 +408,8 @@ function buildParsleySprig(g, pal, isLod1) {
       [CX + 14, 7, CZ + 4],
     ],
     pal.parsleyStem,
-    0
+    0,
+    'foliage'
   );
 
   // Three ruffled curly parsley leaf clusters along the sprig
@@ -418,11 +419,11 @@ function buildParsleySprig(g, pal, isLod1) {
     { x: CX + 15, y: 8, z: CZ + 4, r: 1.5 },
   ];
   for (const c of clusters) {
-    g.ellipsoid(c.x, c.y, c.z, c.r, 1.0, c.r, pal.parsleyMid);
-    g.set(c.x, c.y + 1, c.z, pal.parsleyBright(c.x, c.y + 1, c.z));
+    g.ellipsoid(c.x, c.y, c.z, c.r, 1.0, c.r, pal.parsleyMid, 'foliage');
+    g.set(c.x, c.y + 1, c.z, pal.parsleyBright(c.x, c.y + 1, c.z), 'foliage');
     if (!isLod1) {
-      g.set(c.x + 1, c.y + 1, c.z - 1, pal.parsleyBright(c.x + 1, c.y + 1, c.z - 1));
-      g.set(c.x - 1, c.y + 1, c.z + 1, pal.parsleyStem(c.x - 1, c.y + 1, c.z + 1));
+      g.set(c.x + 1, c.y + 1, c.z - 1, pal.parsleyBright(c.x + 1, c.y + 1, c.z - 1), 'foliage');
+      g.set(c.x - 1, c.y + 1, c.z + 1, pal.parsleyStem(c.x - 1, c.y + 1, c.z + 1), 'foliage');
     }
   }
 }
@@ -430,6 +431,8 @@ function buildParsleySprig(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     stonewareFoot: paint('ashlar', 0xb09f86),

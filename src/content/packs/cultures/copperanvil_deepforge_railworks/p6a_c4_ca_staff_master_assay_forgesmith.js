@@ -103,11 +103,11 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
   for (const lx of [x0 + 2, x1 - 2]) {
     for (const lz of [z0 + 2, z1 - 2]) {
       g.box(lx - 2, 0, lz - 2, lx + 2, 3, lz + 2, ironDark, 'forged_metal');
-      g.box(lx - 2, 3, lz - 2, lx + 2, 24, lz + 2, oakHeavy);
+      g.box(lx - 2, 3, lz - 2, lx + 2, 24, lz + 2, oakHeavy, 'timber');
     }
   }
   // Lower heavy plank storage shelf (Y = 7..9) & stacked copper/veinsilver assay ingots
-  g.box(x0 + 2, 7, z0 + 2, x1 - 2, 9, z1 - 2, oakPlank);
+  g.box(x0 + 2, 7, z0 + 2, x1 - 2, 9, z1 - 2, oakPlank, 'timber');
   for (let i = 0; i < 3; i += 1) {
     g.box(x0 + 7 + i * 7, 10, CZ - 6, x0 + 12 + i * 7, 13, CZ + 6, copperBright, 'forged_metal');
   }
@@ -118,8 +118,8 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
   g.box(CX + 9, 14, CZ - 4, CX + 15, 17, CZ + 4, silverIngot, 'forged_metal');
 
   // Heavy oak & basalt-inlaid workbench tabletop (Y = 24..28) with riveted copper edge band
-  g.box(x0, 24, z0, x1, 27, z1, oakHeavy);
-  g.box(x0 + 2, 27, z0 + 2, x1 - 2, 28, z1 - 2, basaltSlab);
+  g.box(x0, 24, z0, x1, 27, z1, oakHeavy, 'timber');
+  g.box(x0 + 2, 27, z0 + 2, x1 - 2, 28, z1 - 2, basaltSlab, 'stone');
   g.box(x0, 25, z1, x1, 27, z1 + 1, copperDeep, 'forged_metal');
   g.box(x0, 25, z0 - 1, x1, 27, z0, copperDeep, 'forged_metal');
 
@@ -127,7 +127,7 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
   const anvX = CX - 16;
   const anvZ = CZ + 2;
   // Banded oak anvil bolster pad
-  g.box(anvX - 5, 28, anvZ - 4, anvX + 5, 31, anvZ + 4, oakPlank);
+  g.box(anvX - 5, 28, anvZ - 4, anvX + 5, 31, anvZ + 4, oakPlank, 'timber');
   // Forged steel anvil waist & copper-inlaid face/horn
   g.box(anvX - 4, 31, anvZ - 3, anvX + 4, 33, anvZ + 3, ironDark, 'forged_metal');
   g.box(anvX - 3, 33, anvZ - 2, anvX + 3, 36, anvZ + 2, ironDark, 'forged_metal');
@@ -136,12 +136,12 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
   g.box(anvX - 9, 37, anvZ - 2, anvX - 6, 39, anvZ + 2, copperBright, 'forged_metal');
   g.box(anvX - 11, 38, anvZ - 1, anvX - 9, 39, anvZ + 1, copperBright, 'forged_metal');
   // Chasing hammer resting beside anvil
-  drawLineVoxel(g, anvX - 2, 29, anvZ + 8, anvX + 7, 29, anvZ + 9, 0, oakPlank);
+  drawLineVoxel(g, anvX - 2, 29, anvZ + 8, anvX + 7, 29, anvZ + 9, 0, oakPlank, 'timber');
   g.box(anvX + 6, 29, anvZ + 7, anvX + 9, 31, anvZ + 11, steelPolished, 'forged_metal');
 
   // 3. Center-right tabletop: Touchstone Assay Block, Brass Loupe Stand & Open Alloy Ledger
   // Black basalt touchstone block with gold/silver streak marks
-  g.box(CX - 3, 29, CZ + 3, CX + 5, 31, CZ + 10, touchstone);
+  g.box(CX - 3, 29, CZ + 3, CX + 5, 31, CZ + 10, touchstone, 'stone');
   g.box(CX - 1, 32, CZ + 5, CX + 3, 32, CZ + 5, brassGold, 'forged_metal');
   g.box(CX - 1, 32, CZ + 7, CX + 2, 32, CZ + 7, silverIngot, 'forged_metal');
   // Brass magnifying loupe arm mounted beside touchstone
@@ -153,9 +153,9 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
   // Open deepforge alloy ledger book on far right tabletop
   const bkX = CX + 16;
   const bkZ = CZ + 3;
-  g.box(bkX - 7, 29, bkZ - 5, bkX + 7, 30, bkZ + 5, leatherCover);
-  g.box(bkX - 6, 30, bkZ - 4, bkX - 1, 31, bkZ + 4, ledgerPaper);
-  g.box(bkX + 1, 30, bkZ - 4, bkX + 6, 31, bkZ + 4, ledgerPaper);
+  g.box(bkX - 7, 29, bkZ - 5, bkX + 7, 30, bkZ + 5, leatherCover, 'fur');
+  g.box(bkX - 6, 30, bkZ - 4, bkX - 1, 31, bkZ + 4, ledgerPaper, 'plaster');
+  g.box(bkX + 1, 30, bkZ - 4, bkX + 6, 31, bkZ + 4, ledgerPaper, 'plaster');
   g.box(bkX, 30, bkZ - 4, bkX, 31, bkZ + 4, brassGold, 'forged_metal');
 
   // 4. Rear iron tool-rack gantry (Y = 28..50), hanging calipers/tongs & hooded copper lamp
@@ -168,11 +168,11 @@ export function buildMasterAssayForgesmith(id = entryId, ctx = {}) {
     g.box(tx, 34, z0 + 4, tx + 1, 47, z0 + 5, steelPolished, 'forged_metal');
     g.box(tx - 1, 33, z0 + 4, tx + 2, 35, z0 + 5, ironDark, 'forged_metal');
   }
-  // Copper hooded work-lamp mounted on right rear upright shining down on desk (`emissive_lamp`)
+  // Copper hooded work-lamp mounted on right rear upright shining down on desk (`emissive_rune`)
   const lmX = CX + 18;
   g.box(lmX - 1, 48, z0 + 3, lmX + 1, 51, z0 + 11, copperBright, 'forged_metal');
   g.box(lmX - 3, 46, z0 + 8, lmX + 3, 49, z0 + 14, copperDeep, 'forged_metal');
-  g.box(lmX - 2, 44, z0 + 9, lmX + 2, 46, z0 + 13, lampGlow, 'emissive_lamp');
+  g.box(lmX - 2, 44, z0 + 9, lmX + 2, 46, z0 + 13, lampGlow, 'emissive_rune');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {

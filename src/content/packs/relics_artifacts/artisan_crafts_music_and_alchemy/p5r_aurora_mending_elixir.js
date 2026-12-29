@@ -55,23 +55,18 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
   const cx = 24;
   const cz = 24;
 
-  // 立即求值的 21 色材质色板（水晶切面瓶壁 / 极光翠青粉紫实体药液 / 极光荧光内芯 / 锻银星藤护笼 / 封蜡与软木塞）
+  // 立即求值的 21 色材质色板（水晶切面瓶壁 / 锻银星藤护笼 / 封蜡与软木塞；干壳无静态药液）
   const CRYSTAL_CLEAR = paint('ashlar', 0xe6f7ff)(0, 0, 0);
   const CRYSTAL_ICE = paint('ashlar', 0xc2e6f5)(0, 0, 0);
   const CRYSTAL_TINT = paint('ashlar', 0x9ecce0)(0, 0, 0);
 
-  const AURORA_DEEP = paint('ashlar', 0x105c5e)(0, 0, 0);
-  const AURORA_TEAL = paint('ashlar', 0x22998e)(0, 0, 0);
-  const AURORA_VIOLET = paint('ashlar', 0x7b42b8)(0, 0, 0);
-  const AURORA_ROSE = paint('ashlar', 0xc96bbd)(0, 0, 0);
-
   const GLOW_CORE = 0xf2fffb;
   const GLOW_CYAN = 0x5cf7e0;
-  const GLOW_EMERALD = 0x2de09c;
-  const GLOW_PINK = 0xf57ce0;
 
   const SILVER_BRIGHT = paint('metal', 0xf0f5fa)(0, 0, 0);
   const SILVER_LIGHT = paint('metal', 0xc5d0db)(0, 0, 0);
@@ -86,16 +81,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const CORK_MID = paint('ashlar', 0xad7f4c)(0, 0, 0);
   const CORK_DARK = paint('ashlar', 0x7a542c)(0, 0, 0);
 
-  const MAT_MATTE = 'matte_voxel';
-  const MAT_CRYSTAL = 'translucent_crystal';
-  const MAT_SILVER = 'metallic_forged';
+  const MAT_CRYSTAL = 'glass';
+  const MAT_SILVER = 'forged_metal';
+  const MAT_WAX = 'glaze';
+  const MAT_CORK = 'timber';
   const MAT_RUNE = 'emissive_rune';
 
   const inBounds = (x, y, z) => (
     x >= 0 && x < DIM_X && y >= 0 && y < DIM_Y && z >= 0 && z < DIM_Z
   );
 
-  const setVox = (x, y, z, col, mat = MAT_MATTE) => {
+  const setVox = (x, y, z, col, mat = MAT_CRYSTAL) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -186,54 +182,12 @@ export function build(idOrCtx = {}, maybeCtx) {
         const ang = Math.atan2(dz, dx);
 
         if (d >= rIn || y <= 7) {
-          // 八棱切面水晶瓶壁（translucent_crystal）
+          // 八棱切面水晶瓶壁（glass，干壳空腔无静态药液填充）
           const facetEdge = Math.abs(Math.sin(ang * 4)) < 0.16;
           let col = CRYSTAL_ICE;
           if (facetEdge || y === 47) col = CRYSTAL_CLEAR;
           else if (dz < -rOut * 0.4) col = CRYSTAL_TINT;
           setVox(x, y, z, col, MAT_CRYSTAL);
-        } else if (y <= 31) {
-          // 瓶内实心微体素分层极光药液（纯实体微体素分层雕刻）
-          // 倾斜极光液面波纹（y ~ 29..31）
-          const meniscus = 30.2 + Math.sin(dx * 0.35 + dz * 0.25) * 0.85;
-          if (y > meniscus) continue;
-
-          const normR = d / Math.max(1, rIn);
-          // 螺旋上升的极光色带（翠青 -> 碧绿 -> 粉紫星尘）
-          const swirl = Math.sin(ang * 2 + y * 0.22) * 3.2 + Math.cos(dx * 0.28 - dz * 0.28) * 1.4;
-          const bandY = y + swirl;
-
-          // 内芯极光发光带与星尘粒子（emissive_rune）
-          const starHash = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1;
-          const isInnerRibbon = normR < 0.62 && Math.abs(Math.sin(ang * 2.0 + y * 0.32)) > 0.62;
-          const isStardust = normR < 0.88 && starHash > 0.945;
-          const isTopFoam = y >= meniscus - 1.1;
-
-          let col = AURORA_TEAL;
-          let mat = MAT_MATTE;
-
-          if (isTopFoam) {
-            col = normR < 0.55 ? GLOW_CORE : (swirl > 0 ? GLOW_PINK : GLOW_CYAN);
-            mat = MAT_RUNE;
-          } else if (isStardust) {
-            col = starHash > 0.975 ? GLOW_CORE : (bandY > 20 ? GLOW_PINK : GLOW_CYAN);
-            mat = MAT_RUNE;
-          } else if (isInnerRibbon) {
-            if (bandY < 16) col = GLOW_EMERALD;
-            else if (bandY < 22) col = GLOW_CYAN;
-            else col = GLOW_PINK;
-            mat = MAT_RUNE;
-          } else if (bandY < 13) {
-            col = AURORA_DEEP;
-          } else if (bandY < 19.5) {
-            col = AURORA_TEAL;
-          } else if (bandY < 25) {
-            col = AURORA_VIOLET;
-          } else {
-            col = AURORA_ROSE;
-          }
-
-          setVox(x, y, z, col, mat);
         }
       }
     }
@@ -377,10 +331,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       const wz = Math.round(cz + (sa / octScale) * rW);
       const col = k === dripLen ? WAX_BRIGHT : (k === 0 ? WAX_CRIMSON : (sa > 0 ? WAX_BRIGHT : WAX_DEEP));
       if (prevW) {
-        bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, MAT_MATTE);
+        bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, MAT_WAX);
       }
       prevW = [wx, py, wz];
-      setVox(wx, py, wz, col, MAT_MATTE);
+      setVox(wx, py, wz, col, MAT_WAX);
     }
   }
   // 正面封蜡印章圆徽（y = 42..44, z = cz + 7）
@@ -388,7 +342,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dy = -2; dy <= 2; dy++) {
       if (Math.hypot(dx, dy) > 2.2) continue;
       const isEmblem = dx === 0 && dy === 0;
-      setVox(cx + dx, 42 + dy, cz + 7, isEmblem ? SILVER_BRIGHT : WAX_BRIGHT, isEmblem ? MAT_SILVER : MAT_MATTE);
+      setVox(cx + dx, 42 + dy, cz + 7, isEmblem ? SILVER_BRIGHT : WAX_BRIGHT, isEmblem ? MAT_SILVER : MAT_WAX);
     }
   }
 
@@ -405,7 +359,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         let col = CORK_MID;
         if (y === 56 || (dz > 1 && !grain)) col = CORK_LIGHT;
         else if (grain || dz < -2) col = CORK_DARK;
-        setVox(cx + dx, y, cz + dz, col, MAT_MATTE);
+        setVox(cx + dx, y, cz + dz, col, MAT_CORK);
       }
     }
   }

@@ -127,14 +127,14 @@ function buildEbonyPedestalBase(g, pal) {
           (y === 5 && Math.hypot(dx, dz) <= 8.4 && Math.hypot(dx, dz) >= 6.8);
 
         if (isBrassTrim) {
-          g.set(x, y, z, pal.brassMid, 'metallic_forged');
+          g.set(x, y, z, pal.brassMid, 'forged_metal');
           continue;
         }
 
         // Cardinal compass-rose brass pointers inlaid on the top ebony deck
         const isCompassLine = y === 5 && ((dx === 0 && Math.abs(dz) <= 7) || (dz === 0 && Math.abs(dx) <= 7));
         if (isCompassLine) {
-          g.set(x, y, z, pal.brassBright, 'metallic_forged');
+          g.set(x, y, z, pal.brassBright, 'forged_metal');
           continue;
         }
 
@@ -143,7 +143,7 @@ function buildEbonyPedestalBase(g, pal) {
         if (y === 0) col = pal.ebonyDark;
         else if (hash <= 4) col = pal.ebonyDark;
         else if (hash >= 14) col = pal.ebonySheen;
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -159,7 +159,7 @@ function buildEbonyPedestalBase(g, pal) {
           const x = CX + cdx + ox;
           const z = CZ + cdz + oz;
           if (!inBounds(x, y, z)) continue;
-          g.set(x, y, z, y === 2 ? pal.brassBright : pal.brassDark, 'metallic_forged');
+          g.set(x, y, z, y === 2 ? pal.brassBright : pal.brassDark, 'forged_metal');
         }
       }
     }
@@ -182,7 +182,7 @@ function buildEbonyPedestalBase(g, pal) {
         const col = isRing
           ? pal.brassBright
           : (Math.hypot(dx, dz) > r - 1.1 ? pal.brassMid : pal.brassDark);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -236,7 +236,7 @@ function sculptChamferedFrame(g, pal, opts) {
         else if (isOuterBevel || isInnerBevel) col = pal.brassBright;
         else if (((a * 7 + b * 11) & 7) === 0) col = pal.brassPatina;
 
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -297,7 +297,7 @@ function buildOrthogonalBrassFrames(g, pal) {
           const y = by + oy;
           const z = bz + oz;
           if (!inBounds(x, y, z)) continue;
-          g.set(x, y, z, oy >= 0 ? pal.brassBright : pal.brassDark, 'metallic_forged');
+          g.set(x, y, z, oy >= 0 ? pal.brassBright : pal.brassDark, 'forged_metal');
         }
       }
     }
@@ -312,7 +312,7 @@ function buildOrthogonalBrassFrames(g, pal) {
   ];
   for (const [sx, sy, sz] of seasonPts) {
     if (inBounds(sx, sy, sz)) {
-      g.set(sx, sy, sz, pal.starGold, 'emissive_glow');
+      g.set(sx, sy, sz, pal.starGold, 'emissive_rune');
     }
   }
 
@@ -335,10 +335,10 @@ function buildOrthogonalBrassFrames(g, pal) {
         }
         const isIndexTip = ox === -2 && oz === -2 && oy === 2;
         if (isIndexTip) {
-          g.set(x, y, z, pal.starCore, 'emissive_glow');
+          g.set(x, y, z, pal.starCore, 'emissive_rune');
         } else {
           const col = oy >= 2 ? pal.brassBright : (oy <= -1 ? pal.brassDark : pal.brassMid);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -350,7 +350,7 @@ function buildOrthogonalBrassFrames(g, pal) {
     const z = vz + step;
     for (let oy = -1; oy <= 1; oy++) {
       if (!inBounds(x, CY + oy, z)) continue;
-      g.set(x, CY + oy, z, step === 4 ? pal.brassBright : pal.brassDark, 'metallic_forged');
+      g.set(x, CY + oy, z, step === 4 ? pal.brassBright : pal.brassDark, 'forged_metal');
     }
   }
 
@@ -360,7 +360,7 @@ function buildOrthogonalBrassFrames(g, pal) {
     const y = CY + s;
     const z = CZ + Math.round(s * 0.22);
     if (!inBounds(x, y, z)) continue;
-    g.set(x, y, z, (s & 1) === 0 ? pal.brassBright : pal.brassMid, 'metallic_forged');
+    g.set(x, y, z, (s & 1) === 0 ? pal.brassBright : pal.brassMid, 'forged_metal');
   }
 
   // Ornate brass zenith finial spire crowning the outer meridian frame (y = CY + 20..25)
@@ -373,9 +373,9 @@ function buildOrthogonalBrassFrames(g, pal) {
         const z = CZ + dz;
         if (!inBounds(x, y, z)) continue;
         if (y === CY + 25) {
-          g.set(x, y, z, pal.starCore, 'emissive_glow');
+          g.set(x, y, z, pal.starCore, 'emissive_rune');
         } else {
-          g.set(x, y, z, y >= CY + 23 ? pal.brassBright : pal.brassMid, 'metallic_forged');
+          g.set(x, y, z, y >= CY + 23 ? pal.brassBright : pal.brassMid, 'forged_metal');
         }
       }
     }
@@ -405,7 +405,7 @@ function buildLapisCelestialCore(g, pal) {
         const isSurface = d >= rCore - 1.15;
         // Engraved brass equatorial clasp band around the lapis core
         if (dy === 0 && isSurface) {
-          g.set(x, y, z, ((dx + dz) & 1) === 0 ? pal.brassBright : pal.brassMid, 'metallic_forged');
+          g.set(x, y, z, ((dx + dz) & 1) === 0 ? pal.brassBright : pal.brassMid, 'forged_metal');
           continue;
         }
 
@@ -417,15 +417,15 @@ function buildLapisCelestialCore(g, pal) {
           ((Math.abs(dx) === 3 && Math.abs(dz) === 2) || (Math.abs(dx) === 2 && Math.abs(dz) === 3));
 
         if (isStarInlay) {
-          g.set(x, y, z, dy > 0 ? pal.starCore : pal.starGold, 'emissive_glow');
+          g.set(x, y, z, dy > 0 ? pal.starCore : pal.starGold, 'emissive_rune');
         } else if (isSurface && hash === 0) {
           // Natural golden pyrite fleck inside lapis lazuli
-          g.set(x, y, z, pal.brassBright, 'metallic_forged');
+          g.set(x, y, z, pal.brassBright, 'forged_metal');
         } else {
           let col = pal.lapisRoyal;
           if (hash <= 5 || dy < -2) col = pal.lapisDeep;
           else if (hash >= 18 || dy > 3) col = pal.lapisAzure;
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -441,6 +441,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
 
   const g = grid(GRID_W, GRID_H, GRID_D, VS, { lodStep: isLod1 ? 2 : 1 });
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const _rawSet = g.set.bind(g);
   g.set = (x, y, z, color, mat) => _rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
@@ -544,10 +546,10 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'glazed_ceramic',
-      'emissive_glow',
+      'timber',
+      'forged_metal',
+      'glaze',
+      'emissive_rune',
     ]),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,

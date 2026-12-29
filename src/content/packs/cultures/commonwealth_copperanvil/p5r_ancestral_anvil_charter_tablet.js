@@ -152,7 +152,7 @@ function buildBasaltPlinth(g, p) {
           } else {
             col = p.basaltDark(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'stone');
         }
       }
     }
@@ -176,7 +176,7 @@ function buildBasaltPlinth(g, p) {
         const x = CX + dx;
         const z = CZ + dz;
         const n = hash3(x, 5, z);
-        setSafe(g, x, 5, z, n > 0.5 ? p.cinderChar(x, 5, z) : p.basaltDeep(x, 5, z), 'matte_voxel');
+        setSafe(g, x, 5, z, n > 0.5 ? p.cinderChar(x, 5, z) : p.basaltDeep(x, 5, z), 'stone');
       }
     }
   }
@@ -190,9 +190,9 @@ function buildBasaltPlinth(g, p) {
   ];
   for (const [cdx, cdz] of corners) {
     for (let y = 1; y <= 3; y++) {
-      setSafe(g, CX + cdx, y, CZ + cdz, p.ironDark(CX + cdx, y, CZ + cdz), 'metallic_forged');
+      setSafe(g, CX + cdx, y, CZ + cdz, p.ironDark(CX + cdx, y, CZ + cdz), 'forged_metal');
     }
-    setSafe(g, CX + cdx, 4, CZ + cdz, p.orichalcum(CX + cdx, 4, CZ + cdz), 'metallic_forged');
+    setSafe(g, CX + cdx, 4, CZ + cdz, p.orichalcum(CX + cdx, 4, CZ + cdz), 'brass');
   }
 }
 
@@ -220,7 +220,7 @@ function buildTwinHornAnvil(g, p) {
           : n > 0.55
             ? p.ironMid(x, y, z)
             : p.ironDark(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -235,8 +235,8 @@ function buildTwinHornAnvil(g, p) {
     [13, 0],
   ];
   for (const [bx, bz] of boltOffsets) {
-    setSafe(g, CX + bx, 6, CZ + bz, p.orichalcumDark(CX + bx, 6, CZ + bz), 'metallic_forged');
-    setSafe(g, CX + bx, 7, CZ + bz, p.orichalcumBright(CX + bx, 7, CZ + bz), 'metallic_forged');
+    setSafe(g, CX + bx, 6, CZ + bz, p.orichalcumDark(CX + bx, 6, CZ + bz), 'forged_metal');
+    setSafe(g, CX + bx, 7, CZ + bz, p.orichalcumBright(CX + bx, 7, CZ + bz), 'forged_metal');
   }
 
   // 2. Constricted hourglass anvil waist (y = 10..15)
@@ -250,7 +250,7 @@ function buildTwinHornAnvil(g, p) {
         const z = CZ + dz;
         const isRib = Math.abs(dx) === 6 || Math.abs(dx) === hx;
         const col = isRib ? p.ironEdge(x, y, z) : p.ironMid(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -258,8 +258,8 @@ function buildTwinHornAnvil(g, p) {
   // Seven mithril clan rivets inlaid along the anvil waist band (front & back)
   for (let i = -3; i <= 3; i++) {
     const rx = CX + i * 3;
-    setSafe(g, rx, 14, CZ + 6, p.mithrilBright(rx, 14, CZ + 6), 'metallic_forged');
-    setSafe(g, rx, 14, CZ - 6, p.mithrilBright(rx, 14, CZ - 6), 'metallic_forged');
+    setSafe(g, rx, 14, CZ + 6, p.mithrilBright(rx, 14, CZ + 6), 'forged_metal');
+    setSafe(g, rx, 14, CZ - 6, p.mithrilBright(rx, 14, CZ - 6), 'forged_metal');
   }
 
   // Front & back hollowed ancestral forge-fire hearth alcoves in the waist
@@ -278,7 +278,7 @@ function buildTwinHornAnvil(g, p) {
           const coalCol = isCore
             ? p.forgeHot(x, y, z)
             : p.forgeEmber(x, y, z);
-          setSafe(g, x, y, z, coalCol, 'emissive_glow');
+          setSafe(g, x, y, z, coalCol, 'emissive_rune');
         }
         // Subtle ember spill onto lower lip at y = 10
         if (y === 10 && Math.abs(dx) <= 3) {
@@ -288,7 +288,7 @@ function buildTwinHornAnvil(g, p) {
             10,
             CZ + side * 5,
             Math.abs(dx) <= 1 ? p.forgeHot(x, 10, CZ + side * 5) : p.forgeEmber(x, 10, CZ + side * 5),
-            'emissive_glow',
+            'emissive_rune',
           );
         }
       }
@@ -315,15 +315,15 @@ function buildTwinHornAnvil(g, p) {
         } else {
           col = p.ironDark(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
 
   // Orichalcum trim band wrapping the anvil shoulder at y = 18
   for (let dx = -12; dx <= 12; dx++) {
-    setSafe(g, CX + dx, 18, CZ + 7, p.orichalcum(CX + dx, 18, CZ + 7), 'metallic_forged');
-    setSafe(g, CX + dx, 18, CZ - 7, p.orichalcum(CX + dx, 18, CZ - 7), 'metallic_forged');
+    setSafe(g, CX + dx, 18, CZ + 7, p.orichalcum(CX + dx, 18, CZ + 7), 'forged_metal');
+    setSafe(g, CX + dx, 18, CZ - 7, p.orichalcum(CX + dx, 18, CZ - 7), 'forged_metal');
   }
 
   // 4. Left tapered conical forging horn (dx = -13..-24, y = 16..21)
@@ -347,7 +347,7 @@ function buildTwinHornAnvil(g, p) {
             : step % 3 === 0
               ? p.ironEdge(x, y, z)
               : p.ironMid(x, y, z);
-          setSafe(g, x, y, z, col, 'metallic_forged');
+          setSafe(g, x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -358,7 +358,7 @@ function buildTwinHornAnvil(g, p) {
       if (Math.abs(dz) === 5 || y === 16 || y === 20) {
         const x = CX - 13;
         const z = CZ + dz;
-        setSafe(g, x, y, z, p.orichalcum(x, y, z), 'metallic_forged');
+        setSafe(g, x, y, z, p.orichalcum(x, y, z), 'forged_metal');
       }
     }
   }
@@ -380,7 +380,7 @@ function buildTwinHornAnvil(g, p) {
           : isEdge
             ? p.ironEdge(x, y, z)
             : p.ironMid(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -390,7 +390,7 @@ function buildTwinHornAnvil(g, p) {
       if (Math.abs(dz) === 6 || y === 17) {
         const x = CX + 13;
         const z = CZ + dz;
-        setSafe(g, x, y, z, p.orichalcum(x, y, z), 'metallic_forged');
+        setSafe(g, x, y, z, p.orichalcum(x, y, z), 'forged_metal');
       }
     }
   }
@@ -425,7 +425,7 @@ function buildCharterStele(g, p) {
           : y === 24
             ? p.orichalcumBright(x, y, z)
             : p.orichalcumDark(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -433,8 +433,8 @@ function buildCharterStele(g, p) {
   // Twin resonant forge-fire channels rising from anvil collar into tablet base
   for (let y = 21; y <= 24; y++) {
     for (const sx of [-3, 3]) {
-      setSafe(g, CX + sx, y, CZ + 5, p.forgeHot(CX + sx, y, CZ + 5), 'emissive_glow');
-      setSafe(g, CX + sx, y, CZ - 5, p.forgeHot(CX + sx, y, CZ - 5), 'emissive_glow');
+      setSafe(g, CX + sx, y, CZ + 5, p.forgeHot(CX + sx, y, CZ + 5), 'emissive_rune');
+      setSafe(g, CX + sx, y, CZ - 5, p.forgeHot(CX + sx, y, CZ - 5), 'emissive_rune');
     }
   }
 
@@ -471,7 +471,7 @@ function buildCharterStele(g, p) {
         } else {
           col = p.orichalcumDark(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'forged_metal');
       }
     }
   }
@@ -493,31 +493,31 @@ function buildCharterStele(g, p) {
   // 3. Crowning twin-anvil & hammer crest finial (y = 54..57)
   for (let dx = -4; dx <= 4; dx++) {
     for (let dz = -2; dz <= 2; dz++) {
-      setSafe(g, CX + dx, 54, CZ + dz, p.orichalcum(CX + dx, 54, CZ + dz), 'metallic_forged');
+      setSafe(g, CX + dx, 54, CZ + dz, p.orichalcum(CX + dx, 54, CZ + dz), 'forged_metal');
     }
   }
   for (let dx = -3; dx <= 3; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const col = Math.abs(dx) === 3 ? p.orichalcumBright(CX + dx, 55, CZ + dz) : p.mithril(CX + dx, 55, CZ + dz);
-      setSafe(g, CX + dx, 55, CZ + dz, col, 'metallic_forged');
+      setSafe(g, CX + dx, 55, CZ + dz, col, 'forged_metal');
     }
   }
   // Crown central peak & tiny twin horn finials
   for (const sx of [-4, 4]) {
-    setSafe(g, CX + sx, 55, CZ, p.orichalcumBright(CX + sx, 55, CZ), 'metallic_forged');
+    setSafe(g, CX + sx, 55, CZ, p.orichalcumBright(CX + sx, 55, CZ), 'forged_metal');
   }
   for (let dx = -1; dx <= 1; dx++) {
-    setSafe(g, CX + dx, 56, CZ, p.mithrilBright(CX + dx, 56, CZ), 'metallic_forged');
+    setSafe(g, CX + dx, 56, CZ, p.mithrilBright(CX + dx, 56, CZ), 'forged_metal');
   }
-  setSafe(g, CX, 57, CZ, p.mithrilBright(CX, 57, CZ), 'metallic_forged');
+  setSafe(g, CX, 57, CZ, p.mithrilBright(CX, 57, CZ), 'forged_metal');
 
   // 4. Seven Mithril Clan Relief Seals (6 pilaster seals + 1 grand S-rank pediment seal)
   const sideSealYs = [31, 36, 41];
   for (const sy of sideSealYs) {
     for (const sideX of [-9, 9]) {
       for (const sideZ of [-4, 4]) {
-        setSafe(g, CX + sideX, sy, CZ + sideZ, p.mithrilBright(CX + sideX, sy, CZ + sideZ), 'metallic_forged');
-        setSafe(g, CX + sideX, sy + 1, CZ + sideZ, p.mithril(CX + sideX, sy + 1, CZ + sideZ), 'metallic_forged');
+        setSafe(g, CX + sideX, sy, CZ + sideZ, p.mithrilBright(CX + sideX, sy, CZ + sideZ), 'forged_metal');
+        setSafe(g, CX + sideX, sy + 1, CZ + sideZ, p.mithril(CX + sideX, sy + 1, CZ + sideZ), 'forged_metal');
       }
     }
   }
@@ -533,11 +533,11 @@ function buildCharterStele(g, p) {
       for (const sideZ of [-3, 3]) {
         const z = CZ + sideZ;
         if (isCenter) {
-          setSafe(g, x, y, z, p.mithrilGlowCore(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, p.mithrilGlowCore(x, y, z), 'emissive_rune');
         } else if (isCross) {
-          setSafe(g, x, y, z, p.mithrilGlow(x, y, z), 'emissive_glow');
+          setSafe(g, x, y, z, p.mithrilGlow(x, y, z), 'emissive_rune');
         } else {
-          setSafe(g, x, y, z, p.mithrilBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, p.mithrilBright(x, y, z), 'forged_metal');
         }
       }
     }
@@ -607,7 +607,7 @@ function buildGlowingMithrilRunes(g, p) {
         } else {
           col = (r + c) % 2 === 0 ? p.forgeHot(x, y, zFace) : p.forgeEmber(x, y, zFace);
         }
-        setSafe(g, x, y, zFace, col, 'emissive_glow');
+        setSafe(g, x, y, zFace, col, 'emissive_rune');
       }
     }
   };
@@ -618,8 +618,8 @@ function buildGlowingMithrilRunes(g, p) {
 
   // Subtle vertical forge-resonance filaments along the stele side flutes
   for (let y = 31; y <= 42; y += 2) {
-    setSafe(g, CX - 9, y, CZ, p.forgeEmber(CX - 9, y, CZ), 'emissive_glow');
-    setSafe(g, CX + 9, y, CZ, p.forgeEmber(CX + 9, y, CZ), 'emissive_glow');
+    setSafe(g, CX - 9, y, CZ, p.forgeEmber(CX - 9, y, CZ), 'emissive_rune');
+    setSafe(g, CX + 9, y, CZ, p.forgeEmber(CX + 9, y, CZ), 'emissive_rune');
   }
 }
 
@@ -630,6 +630,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const p = {
     // Dark volcanic basalt plinth & hearth cinders (`matte_voxel`)
@@ -737,7 +739,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone', 'forged_metal', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -74,24 +74,24 @@ function trapHalfWidth(z) {
 }
 
 function addChimeBell(g, bx, bz, topY, P) {
-  // Miniature flared liturgical gold bell (`metallic_forged`) with hollow rim & silver clapper
+  // Miniature flared liturgical gold bell (`brass`) with hollow rim & silver clapper (`forged_metal`)
   // Crown suspension loop
-  g.set(bx, topY, bz, P.goldBright, 'metallic_forged');
+  g.set(bx, topY, bz, P.goldBright, 'brass');
   // Bell waist (`topY-1..topY-3`)
-  clampBox(g, bx - 1, topY - 3, bz - 1, bx + 1, topY - 1, bz + 1, P.goldMid, 'metallic_forged');
+  clampBox(g, bx - 1, topY - 3, bz - 1, bx + 1, topY - 1, bz + 1, P.goldMid, 'brass');
   // Flared bell mouth rim (`topY-5..topY-4`)
   for (let dx = -2; dx <= 2; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       const d = Math.hypot(dx, dz);
       if (d <= 2.35 && d >= 1.0) {
-        g.set(bx + dx, topY - 4, bz + dz, P.goldBright, 'metallic_forged');
-        g.set(bx + dx, topY - 5, bz + dz, d > 1.7 ? P.goldBright : P.goldDark, 'metallic_forged');
+        g.set(bx + dx, topY - 4, bz + dz, P.goldBright, 'brass');
+        g.set(bx + dx, topY - 5, bz + dz, d > 1.7 ? P.goldBright : P.goldDark, 'brass');
       }
     }
   }
   // Tiny hanging silver clapper bead peeking below the bell mouth
-  g.set(bx, topY - 5, bz, P.silverBright, 'metallic_forged');
-  g.set(bx, topY - 6, bz, P.silverMid, 'metallic_forged');
+  g.set(bx, topY - 5, bz, P.silverBright, 'forged_metal');
+  g.set(bx, topY - 6, bz, P.silverMid, 'forged_metal');
 }
 
 function addQuillPlectrum(g, x0, z0, dirX, P) {
@@ -101,14 +101,14 @@ function addQuillPlectrum(g, x0, z0, dirX, P) {
     const px = x0 + dirX * i;
     const pz = z0 + Math.round(Math.sin(i * 0.22) * 0.8);
     if (i <= 2) {
-      g.set(px, 0, pz, P.ivoryWarm);
+      g.set(px, 0, pz, P.ivoryWarm, 'plaster');
     } else if (i <= 5) {
-      clampBox(g, px, 0, pz, px, 1, pz, P.goldBright, 'metallic_forged');
+      clampBox(g, px, 0, pz, px, 1, pz, P.goldBright, 'brass');
     } else {
       // Feathered plume vane in cream ivory & crimson abbey trim
       const vaneW = i < 12 ? 1 : 0;
-      g.set(px, 1, pz, P.ivoryLight);
-      clampBox(g, px, 0, pz - vaneW, px, 0, pz + vaneW, i % 3 === 0 ? P.crimsonAbbey : P.ivoryWarm);
+      g.set(px, 1, pz, P.ivoryLight, 'feather');
+      clampBox(g, px, 0, pz - vaneW, px, 0, pz + vaneW, i % 3 === 0 ? P.crimsonAbbey : P.ivoryWarm, 'feather');
     }
   }
 }
@@ -119,22 +119,24 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Polished walnut resonance box (`matte_voxel`)
+    // Polished walnut resonance box (`timber`)
     walnutDeep: coarsePaint('timber', 0x382012, 3),
     walnutMid: coarsePaint('timber', 0x59341d, 3),
     walnutWarm: coarsePaint('timber', 0x7a4b2b, 3),
-    // Honey-spruce soundboard & crimson abbey border (`matte_voxel`)
+    // Honey-spruce soundboard (`timber`) & crimson abbey border (`fabric`)
     spruceWarm: coarsePaint('timber', 0xc99654, 3),
     sprucePale: coarsePaint('timber', 0xe0b270, 3),
     crimsonAbbey: 0x8f1d24,
     cavityBlack: 0x100c0a,
-    // Ivory tuning pins & plucking quills (`matte_voxel`)
+    // Ivory tuning pins (`plaster`) & plucking quills (`feather`)
     ivoryLight: 0xf7f2e6,
     ivoryWarm: 0xe3d8bf,
     ebonyDark: 0x1e1917,
-    // Gilded Morningstar gold & silver strings/tracery (`metallic_forged`)
+    // Gilded Morningstar gold (`brass`) & silver strings/clappers (`forged_metal`)
     goldDark: 0x8c661c,
     goldMid: coarsePaint('metal', 0xd1a238, 3),
     goldBright: 0xf5d676,
@@ -153,31 +155,32 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isRimEdge = Math.abs(dx) === hw || z === 8 || z === 46;
 
       // Solid walnut backplate at y = 0..1 (grounded flat at y = 0, no stand)
-      g.set(px, 0, z, isRimEdge ? P.walnutDeep : P.walnutMid);
-      g.set(px, 1, z, isOuterWall ? P.walnutMid : P.cavityBlack);
+      g.set(px, 0, z, isRimEdge ? P.walnutDeep : P.walnutMid, 'timber');
+      g.set(px, 1, z, isOuterWall ? P.walnutMid : P.cavityBlack, 'timber');
 
       // Outer walnut walls & gilded Morningstar cornice moldings (`y = 2..8`)
       if (isOuterWall) {
         for (let y = 2; y <= 8; y += 1) {
           if (isRimEdge && (y === 2 || y === 8)) {
-            g.set(px, y, z, P.goldMid, 'metallic_forged');
+            g.set(px, y, z, P.goldMid, 'brass');
           } else if (isRimEdge && y === 5) {
-            g.set(px, y, z, P.crimsonAbbey);
+            g.set(px, y, z, P.crimsonAbbey, 'fabric');
           } else {
-            g.set(px, y, z, y % 3 === 0 ? P.walnutWarm : P.walnutMid);
+            g.set(px, y, z, y % 3 === 0 ? P.walnutWarm : P.walnutMid, 'timber');
           }
         }
       }
 
       // Honey-spruce soundboard (`y = 9..10`) with gilded & crimson abbey border purfling
       const isPurfling = Math.abs(dx) >= hw - 3 && Math.abs(dx) <= hw - 1 || z === 9 || z === 45;
-      g.set(px, 9, z, isOuterWall ? P.walnutDeep : P.spruceWarm);
+      g.set(px, 9, z, isOuterWall ? P.walnutDeep : P.spruceWarm, 'timber');
       if (isRimEdge) {
-        g.set(px, 10, z, P.goldBright, 'metallic_forged');
+        g.set(px, 10, z, P.goldBright, 'brass');
       } else if (isPurfling) {
-        g.set(px, 10, z, (px + z) % 2 === 0 ? P.crimsonAbbey : P.walnutDeep);
+        const isCrim = (px + z) % 2 === 0;
+        g.set(px, 10, z, isCrim ? P.crimsonAbbey : P.walnutDeep, isCrim ? 'fabric' : 'timber');
       } else {
-        g.set(px, 10, z, (px + z) % 5 === 0 ? P.sprucePale : P.spruceWarm);
+        g.set(px, 10, z, (px + z) % 5 === 0 ? P.sprucePale : P.spruceWarm, 'timber');
       }
     }
   }
@@ -202,11 +205,11 @@ export function build(idOrCtx = {}, maybeCtx) {
           const spoke = Math.abs(Math.sin(ang * 4)) < 0.16 && d > 1.3;
           const innerRing = d >= 2.5 && d <= 3.2;
           if (d <= 1.2 || spoke || innerRing) {
-            g.set(px, 10, pz, d <= 1.2 ? P.goldBright : P.goldMid, 'metallic_forged');
+            g.set(px, 10, pz, d <= 1.2 ? P.goldBright : P.goldMid, 'brass');
           }
         } else if (d <= 6.8) {
           // Ornate outer gilded rose-window rosette rim
-          g.set(px, 10, pz, (dx + dz) % 2 === 0 ? P.goldBright : P.goldDark, 'metallic_forged');
+          g.set(px, 10, pz, (dx + dz) % 2 === 0 ? P.goldBright : P.goldDark, 'brass');
         }
       }
     }
@@ -220,10 +223,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     const hw = trapHalfWidth(z);
     const lx = CX - hw + 5;
     const rx = CX + hw - 5;
-    g.set(lx, 11, z, P.ebonyDark);
-    g.set(lx + 1, 11, z, P.goldMid, 'metallic_forged');
-    g.set(rx, 11, z, P.ebonyDark);
-    g.set(rx - 1, 11, z, P.goldMid, 'metallic_forged');
+    g.set(lx, 11, z, P.ebonyDark, 'timber');
+    g.set(lx + 1, 11, z, P.goldMid, 'brass');
+    g.set(rx, 11, z, P.ebonyDark, 'timber');
+    g.set(rx - 1, 11, z, P.goldMid, 'brass');
   }
 
   // 11 finely spaced alternating gold & silver string courses (`z = 12, 15, ..., 42`)
@@ -236,15 +239,15 @@ export function build(idOrCtx = {}, maybeCtx) {
     const strCol = isGold ? P.goldBright : P.silverBright;
 
     // Horizontal taut string spanning between left hitch-pin and right tuning pin
-    clampBox(g, xLeft + 2, 12, sz, xRight - 2, 12, sz, strCol, 'metallic_forged');
+    clampBox(g, xLeft + 2, 12, sz, xRight - 2, 12, sz, strCol, isGold ? 'brass' : 'forged_metal');
 
     // Left gilded hitch-pin (`x = xLeft`)
-    clampBox(g, xLeft, 11, sz, xLeft, 12, sz, P.goldMid, 'metallic_forged');
+    clampBox(g, xLeft, 11, sz, xLeft, 12, sz, P.goldMid, 'brass');
 
     // Right turned ivory tuning pin (`x = xRight`, `y = 11..13`)
-    g.set(xRight, 11, sz, P.goldDark, 'metallic_forged');
-    g.set(xRight, 12, sz, P.ivoryWarm);
-    g.set(xRight, 13, sz, P.ivoryLight);
+    g.set(xRight, 11, sz, P.goldDark, 'brass');
+    g.set(xRight, 12, sz, P.ivoryWarm, 'plaster');
+    g.set(xRight, 13, sz, P.ivoryLight, 'plaster');
   }
 
   // =========================================================================
@@ -253,14 +256,14 @@ export function build(idOrCtx = {}, maybeCtx) {
   const archZ = 9;
   // Four slender gilded Gothic belfry pillars framing 3 bell bays (`x = CX-16, CX-5, CX+5, CX+16`)
   for (const px of [CX - 16, CX - 5, CX + 5, CX + 16]) {
-    clampBox(g, px, 11, archZ, px + (px < CX ? 1 : 0), 20, archZ + 1, P.goldMid, 'metallic_forged');
-    g.set(px, 21, archZ, P.goldBright, 'metallic_forged');
+    clampBox(g, px, 11, archZ, px + (px < CX ? 1 : 0), 20, archZ + 1, P.goldMid, 'brass');
+    g.set(px, 21, archZ, P.goldBright, 'brass');
   }
   // Ornate triple-arched gilded top rail with central Morningstar sunburst finial (`y = 20..23`)
-  clampBox(g, CX - 16, 20, archZ, CX + 16, 21, archZ + 1, P.goldBright, 'metallic_forged');
-  clampBox(g, CX - 3, 21, archZ, CX + 3, 22, archZ + 1, P.goldMid, 'metallic_forged');
-  clampBox(g, CX - 1, 22, archZ, CX + 1, 23, archZ + 1, P.goldBright, 'metallic_forged');
-  g.set(CX, 24, archZ, P.goldBright, 'metallic_forged');
+  clampBox(g, CX - 16, 20, archZ, CX + 16, 21, archZ + 1, P.goldBright, 'brass');
+  clampBox(g, CX - 3, 21, archZ, CX + 3, 22, archZ + 1, P.goldMid, 'brass');
+  clampBox(g, CX - 1, 22, archZ, CX + 1, 23, archZ + 1, P.goldBright, 'brass');
+  g.set(CX, 24, archZ, P.goldBright, 'brass');
 
   // Suspend 3 miniature liturgical gold chime bells inside the 3 Gothic arch bays
   addChimeBell(g, CX - 10, archZ, 19, P);

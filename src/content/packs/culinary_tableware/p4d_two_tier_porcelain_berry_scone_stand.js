@@ -85,13 +85,13 @@ function stampScallopedPorcelainTier(g, cx, cz, yFloor, baseR, lobes, withFoot, 
 
       // Grounded foot ring on lower tier strictly flush at gy = 0..1
       if (withFoot && r <= baseR * 0.72) {
-        g.set(gx, 0, gz, pal.porcelainFoot(gx, 0, gz), 'glazed_ceramic');
-        g.set(gx, 1, gz, pal.porcelainMain(gx, 1, gz), 'glazed_ceramic');
+        g.set(gx, 0, gz, pal.porcelainFoot(gx, 0, gz), 'glaze');
+        g.set(gx, 1, gz, pal.porcelainMain(gx, 1, gz), 'glaze');
       }
 
       // Main porcelain plate disk
       if (r <= outerR - 1.2) {
-        g.set(gx, yFloor, gz, pal.porcelainMain(gx, yFloor, gz), 'glazed_ceramic');
+        g.set(gx, yFloor, gz, pal.porcelainMain(gx, yFloor, gz), 'glaze');
       }
 
       // Slightly upturned scalloped rim with gilded gold edge
@@ -102,10 +102,10 @@ function stampScallopedPorcelainTier(g, cx, cz, yFloor, baseR, lobes, withFoot, 
           yFloor + 1,
           gz,
           isGoldRim ? pal.goldBright(gx, yFloor + 1, gz) : pal.porcelainBright(gx, yFloor + 1, gz),
-          isGoldRim ? 'metallic_forged' : 'glazed_ceramic',
+          isGoldRim ? 'brass' : 'glaze',
         );
         if (!isLod1 && isGoldRim) {
-          g.set(gx, yFloor + 2, gz, pal.goldMid(gx, yFloor + 2, gz), 'metallic_forged');
+          g.set(gx, yFloor + 2, gz, pal.goldMid(gx, yFloor + 2, gz), 'brass');
         }
       }
     }
@@ -134,7 +134,7 @@ function buildGildedBrassSpindle(g, pal) {
         const gx = cx + dx;
         const gz = cz + dz;
         const col = (y % 3 === 0) ? pal.goldBright(gx, y, gz) : pal.goldMid(gx, y, gz);
-        g.set(gx, y, gz, col, 'metallic_forged');
+        g.set(gx, y, gz, col, 'brass');
       }
     }
   }
@@ -148,7 +148,7 @@ function buildGildedBrassSpindle(g, pal) {
       const gx = cx + dx;
       const gy = ringCy + dy;
       if (gy >= GRID_H) continue;
-      g.set(gx, gy, cz, dy >= 0 ? pal.goldBright(gx, gy, cz) : pal.goldMid(gx, gy, cz), 'metallic_forged');
+      g.set(gx, gy, cz, dy >= 0 ? pal.goldBright(gx, gy, cz) : pal.goldMid(gx, gy, cz), 'brass');
     }
   }
 }
@@ -175,7 +175,7 @@ function buildLowerTierScones(g, pal, isLod1) {
           if (Math.hypot(dx, dz) > rad) continue;
           const gx = sx + dx;
           const gz = sz + dz;
-          g.set(gx, y, gz, y === 3 ? pal.sconeCrust(gx, y, gz) : pal.sconeCrumb(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, y === 3 ? pal.sconeCrust(gx, y, gz) : pal.sconeCrumb(gx, y, gz), 'plaster');
         }
       }
     }
@@ -189,9 +189,9 @@ function buildLowerTierScones(g, pal, isLod1) {
         const gz = sz + dz;
         const isJam = (dx + dz + i) % 3 === 0 || (dx > 1 && dz > 0);
         if (isJam) {
-          g.set(gx, 6, gz, pal.rubyJam(gx, 6, gz), 'translucent_crystal');
+          g.set(gx, 6, gz, pal.rubyJam(gx, 6, gz), 'glaze');
         } else {
-          g.set(gx, 6, gz, pal.clottedCream(gx, 6, gz), 'matte_voxel');
+          g.set(gx, 6, gz, pal.clottedCream(gx, 6, gz), 'plaster');
         }
       }
     }
@@ -206,7 +206,7 @@ function buildLowerTierScones(g, pal, isLod1) {
           const gz = sz + dz;
           const isGlazeTop = y === 9 && !isLod1 && (gx + gz) % 4 === 0;
           const col = y >= 8 ? pal.sconeGold(gx, y, gz) : pal.sconeCrust(gx, y, gz);
-          g.set(gx, y, gz, isGlazeTop ? pal.sugarDust(gx, y, gz) : col, 'matte_voxel');
+          g.set(gx, y, gz, isGlazeTop ? pal.sugarDust(gx, y, gz) : col, 'plaster');
         }
       }
     }
@@ -223,7 +223,7 @@ function buildLowerTierScones(g, pal, isLod1) {
           10,
           gz,
           isJamDot ? pal.rubyJamBright(gx, 10, gz) : pal.clottedCream(gx, 10, gz),
-          isJamDot ? 'translucent_crystal' : 'matte_voxel',
+          isJamDot ? 'glaze' : 'plaster',
         );
       }
     }
@@ -256,9 +256,9 @@ function buildUpperTierTartsAndBerries(g, pal, isLod1) {
           const gx = tx + dx;
           const gz = tz + dz;
           if (d >= rIn) {
-            g.set(gx, y, gz, pal.tartShell(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.tartShell(gx, y, gz), 'plaster');
           } else {
-            g.set(gx, y, gz, pal.custardCream(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.custardCream(gx, y, gz), 'plaster');
           }
         }
       }
@@ -272,9 +272,9 @@ function buildUpperTierTartsAndBerries(g, pal, isLod1) {
         const gx = tx + dx;
         const gz = tz + dz;
         const bCol = isBlueberry ? pal.blueberry(gx, 24, gz) : pal.raspberry(gx, 24, gz);
-        g.set(gx, 24, gz, bCol, 'translucent_crystal');
+        g.set(gx, 24, gz, bCol, 'glaze');
         if (d <= 1.2) {
-          g.set(gx, 25, gz, bCol, 'translucent_crystal');
+          g.set(gx, 25, gz, bCol, 'glaze');
         }
       }
     }
@@ -296,18 +296,18 @@ function buildUpperTierTartsAndBerries(g, pal, isLod1) {
           const isSugar = !isLod1 && y >= 23 && ((gx * 7 + gz * 5 + y) % 4 === 0);
           const isGlaze = !isSugar && y === 23 && (dx === 0 || dz === 0);
           if (isSugar) {
-            g.set(gx, y, gz, pal.sugarDust(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.sugarDust(gx, y, gz), 'plaster');
           } else if (isGlaze) {
-            g.set(gx, y, gz, pal.strawberryGlaze(gx, y, gz), 'translucent_crystal');
+            g.set(gx, y, gz, pal.strawberryGlaze(gx, y, gz), 'glaze');
           } else {
-            g.set(gx, y, gz, pal.strawberryRed(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.strawberryRed(gx, y, gz), 'plaster');
           }
         }
       }
     }
     // Emerald calyx leaf cap at base of strawberry
-    g.set(bx - 1, 21, bz, pal.leafGreen(bx - 1, 21, bz), 'matte_voxel');
-    g.set(bx + 1, 21, bz, pal.leafGreen(bx + 1, 21, bz), 'matte_voxel');
+    g.set(bx - 1, 21, bz, pal.leafGreen(bx - 1, 21, bz), 'foliage');
+    g.set(bx + 1, 21, bz, pal.leafGreen(bx + 1, 21, bz), 'foliage');
   }
 }
 
@@ -319,6 +319,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainFoot: paint('glaze', 0xdcd7cc),
@@ -431,7 +433,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'metallic_forged', 'matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'brass', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

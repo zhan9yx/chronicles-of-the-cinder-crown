@@ -71,9 +71,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'plaster';
+const MAT_METAL = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_RUNE = 'emissive_rune';
 
 // 22-shade glacial slate, frosted dragon wing-bone, glacier sapphire, faceted ice crystal, aurora glow & silver-steel
@@ -142,7 +142,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 42;
   const cz = 22;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
+  _w7CraftPaint(g, 'plaster');
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -540,7 +543,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

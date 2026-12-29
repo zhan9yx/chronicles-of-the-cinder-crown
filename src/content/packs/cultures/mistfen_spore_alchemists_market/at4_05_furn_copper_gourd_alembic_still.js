@@ -109,30 +109,30 @@ function __arch46OrigBuild(id = entryId, ctx = {}) {
   // Six sturdy cypress legs strictly grounded at gy = 0..40
   for (const lx of [12, 43, 72]) {
     for (const lz of [11, 35]) {
-      g.box(lx, 0, lz, lx + 2, 2, lz + 2, PALETTE.cypressDark);
-      g.box(lx, 3, lz, lx + 2, 39, lz + 2, PALETTE.cypressMid);
+      g.box(lx, 0, lz, lx + 2, 2, lz + 2, PALETTE.cypressDark, 'timber');
+      g.box(lx, 3, lz, lx + 2, 39, lz + 2, PALETTE.cypressMid, 'timber');
     }
     // Lower side cross-stretchers (y = 8..10)
-    g.box(lx, 8, 13, lx + 2, 10, 35, PALETTE.cypressDark);
+    g.box(lx, 8, 13, lx + 2, 10, 35, PALETTE.cypressDark, 'timber');
   }
   // Long front & rear apron beams + lower slatted herb-storage shelf (y = 11..13)
-  g.box(12, 36, 11, 74, 39, 13, PALETTE.cypressDark);
-  g.box(12, 36, 35, 74, 39, 37, PALETTE.cypressDark);
-  g.box(13, 11, 13, 73, 12, 35, PALETTE.cypressWarm);
+  g.box(12, 36, 11, 74, 39, 13, PALETTE.cypressDark, 'timber');
+  g.box(12, 36, 35, 74, 39, 37, PALETTE.cypressDark, 'timber');
+  g.box(13, 11, 13, 73, 12, 35, PALETTE.cypressWarm, 'timber');
 
   // Stored dried herb crates & dark-plum ceramic oil jugs on lower shelf (y = 13..24)
-  g.box(17, 13, 17, 30, 20, 31, PALETTE.cypressDark);
-  g.box(18, 18, 18, 29, 21, 30, PALETTE.herbSage);
-  g.box(20, 21, 20, 27, 22, 28, PALETTE.herbMoss);
+  g.box(17, 13, 17, 30, 20, 31, PALETTE.cypressDark, 'timber');
+  g.box(18, 18, 18, 29, 21, 30, PALETTE.herbSage, 'foliage');
+  g.box(20, 21, 20, 27, 22, 28, PALETTE.herbMoss, 'foliage');
   for (const jx of [50, 58, 66]) {
-    g.box(jx - 2, 13, 20, jx + 2, 21, 24, PALETTE.ceramicPlum);
-    g.box(jx - 1, 22, 21, jx + 1, 24, 23, PALETTE.ceramicGlow);
+    g.box(jx - 2, 13, 20, jx + 2, 21, 24, PALETTE.ceramicPlum, 'glaze');
+    g.box(jx - 1, 22, 21, jx + 1, 24, 23, PALETTE.ceramicGlow, 'glaze');
   }
 
   // Thick moisture-proof cypress workbench top slab (y = 40..42 = 0.84 m, matching essential_oil_surface)
-  g.box(11, 40, 10, 75, 42, 38, PALETTE.cypressMid);
-  g.box(11, 42, 10, 75, 42, 11, PALETTE.cypressDark);
-  g.box(11, 42, 37, 75, 42, 38, PALETTE.cypressDark);
+  g.box(11, 40, 10, 75, 42, 38, PALETTE.cypressMid, 'timber');
+  g.box(11, 42, 10, 75, 42, 11, PALETTE.cypressDark, 'timber');
+  g.box(11, 42, 37, 75, 42, 38, PALETTE.cypressDark, 'timber');
 
   // 2. Low Masonry Heater Base with Empty Firebox Chamber (left side: x = 14..32, z = 14..32, gy = 42..53)
   const STILL_X = 23;
@@ -143,7 +143,7 @@ function __arch46OrigBuild(id = entryId, ctx = {}) {
       for (let dx = -9; dx <= 9; dx++) {
         const d = Math.hypot(dx, dz);
         if (d <= 9.2) {
-          g.set(STILL_X + dx, y, STILL_Z + dz, col);
+          g.set(STILL_X + dx, y, STILL_Z + dz, col, 'ashlar');
         }
       }
     }
@@ -162,7 +162,7 @@ function __arch46OrigBuild(id = entryId, ctx = {}) {
   g.clear(STILL_X - 3, 44, STILL_Z + 4, STILL_X + 3, 49, STILL_Z + 10);
   g.clear(STILL_X - 2, 50, STILL_Z + 4, STILL_X + 2, 50, STILL_Z + 10);
   // Soot-darkened inner firebox floor & iron stoking door trim
-  g.box(STILL_X - 4, 43, STILL_Z - 4, STILL_X + 4, 43, STILL_Z + 6, PALETTE.sootChar);
+  g.box(STILL_X - 4, 43, STILL_Z - 4, STILL_X + 4, 43, STILL_Z + 6, PALETTE.sootChar, 'stone');
   g.box(STILL_X - 4, 44, STILL_Z + 8, STILL_X - 4, 50, STILL_Z + 9, PALETTE.ironHoop, 'metal');
   g.box(STILL_X + 4, 44, STILL_Z + 8, STILL_X + 4, 50, STILL_Z + 9, PALETTE.ironHoop, 'metal');
   g.box(STILL_X - 4, 51, STILL_Z + 8, STILL_X + 4, 51, STILL_Z + 9, PALETTE.ironHoop, 'metal');
@@ -210,7 +210,7 @@ function __arch46OrigBuild(id = entryId, ctx = {}) {
   for (let y = 43; y <= 62; y++) {
     const isHoop = y === 46 || y === 53 || y === 60;
     const col = isHoop ? PALETTE.ironHoop : y % 3 === 0 ? PALETTE.cypressDark : PALETTE.cypressWarm;
-    const mat = isHoop ? 'metal' : undefined;
+    const mat = isHoop ? 'metal' : 'timber';
     for (let dz = -7; dz <= 7; dz++) {
       for (let dx = -7; dx <= 7; dx++) {
         const d = Math.hypot(dx, dz);
@@ -237,16 +237,16 @@ function __arch46OrigBuild(id = entryId, ctx = {}) {
   // 5. Right Workbench Surface Accents: Rear Herb Drying Sieve & Dark-Violet Ceramic Bottles
   // Keep central right surface (x = 56..74, z = 19..35) clean for essential_oil_surface clearance!
   // Woven cypress herb drying sieve tucked along rear-right edge (x = 56..70, z = 11..16, y = 43..45)
-  g.box(56, 43, 11, 70, 45, 16, PALETTE.cypressWarm);
-  g.box(57, 44, 12, 69, 44, 15, PALETTE.herbSage);
-  g.box(59, 45, 13, 66, 45, 14, PALETTE.herbMoss);
+  g.box(56, 43, 11, 70, 45, 16, PALETTE.cypressWarm, 'timber');
+  g.box(57, 44, 12, 69, 44, 15, PALETTE.herbSage, 'foliage');
+  g.box(59, 45, 13, 66, 45, 14, PALETTE.herbMoss, 'foliage');
   // Two dark-violet ceramic oil bottles parked at far back-right corner (x = 71..74, z = 12..16)
-  g.box(71, 43, 12, 74, 48, 15, PALETTE.ceramicPlum);
-  g.box(72, 49, 13, 73, 51, 14, PALETTE.ceramicGlow);
+  g.box(71, 43, 12, 74, 48, 15, PALETTE.ceramicPlum, 'glaze');
+  g.box(72, 49, 13, 73, 51, 14, PALETTE.ceramicGlow, 'glaze');
 
   // 6. Side Wooden Hanging Rails & Filtration Gauze / Herb-Bundle Cloths (3 clothParts, all pin: 'top')
-  g.box(8, 36, 16, 11, 37, 32, PALETTE.cypressWarm);
-  g.box(75, 36, 18, 77, 37, 30, PALETTE.cypressWarm);
+  g.box(8, 36, 16, 11, 37, 32, PALETTE.cypressWarm, 'timber');
+  g.box(75, 36, 18, 77, 37, 30, PALETTE.cypressWarm, 'timber');
   clothRecords.push({ x: 9, y: 30, z: 20, w: 0.18, h: 0.3, tint: PALETTE.gauzeCream });
   clothRecords.push({ x: 9, y: 30, z: 28, w: 0.18, h: 0.28, tint: PALETTE.herbCloth });
   clothRecords.push({ x: 77, y: 30, z: 24, w: 0.16, h: 0.28, tint: PALETTE.gauzeCream });

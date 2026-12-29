@@ -9,7 +9,7 @@
  * - emissive_rune / emissive_lamp: glowing amethyst ward-rune sigil and hovering faceted violet crystal core
  */
 
-import { grid, paint, lathe, strand, relief, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_demon_twinhorn_stele';
 
@@ -41,7 +41,7 @@ export const spec = Object.freeze({
   dimensionsVoxels: Object.freeze([GRID_W, GRID_H, GRID_D]),
   minY: 0,
   groundOffsetY: 0,
-  semanticMaterials: Object.freeze(['ashlar', 'stone', 'forged_metal', 'iron', 'emissive_rune', 'emissive_lamp']),
+  semanticMaterials: Object.freeze(['ashlar', 'stone', 'forged_metal', 'iron', 'emissive_rune']),
 });
 
 export const propMeta = Object.freeze({
@@ -203,7 +203,15 @@ export function build(id = entryId, ctx = {}) {
   }
   // Front & rear inlaid purple-copper direction plaques framed in wrought iron
   g.box(CX - 11, 34, CZ + 9, CX + 11, 74, CZ + 10, P.purpleCopper, 'forged_metal');
-  relief(g, CX - 12, 33, CZ + 10, 24, 42, P.darkIron, 'iron');
+  for (let i = 0; i < 2; i += 1) {
+    strand(g, [
+      [CX - 12 + i, 33 + i, CZ + 10 + i],
+      [CX + 12 - i, 33 + i, CZ + 10 + i],
+      [CX + 12 - i, 75 - i, CZ + 10 + i],
+      [CX - 12 + i, 75 - i, CZ + 10 + i],
+      [CX - 12 + i, 33 + i, CZ + 10 + i],
+    ], P.darkIron, 1, 'iron');
+  }
   strand(g, [[CX, 42, CZ + 11], [CX, 66, CZ + 11]], P.amethystGlow, 1.1, 'emissive_rune');
   strand(g, [[CX - 7, 54, CZ + 11], [CX + 7, 54, CZ + 11]], P.amethystGlow, 1.1, 'emissive_rune');
   g.box(CX - 10, 36, CZ - 10, CX + 10, 72, CZ - 9, P.purpleCopper, 'forged_metal');
@@ -240,7 +248,7 @@ export function build(id = entryId, ctx = {}) {
       1,
       r * 0.85,
       y % 4 === 0 ? P.amethystGlaze : P.amethystGlow,
-      'emissive_lamp',
+      'emissive_rune',
     );
   }
 

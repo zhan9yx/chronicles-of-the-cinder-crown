@@ -5,13 +5,13 @@
  *
  * Sculpted Ruby Claret Carafe & Twin Goblets (`红宝石醒酒瓶双高脚杯` / `Ruby Claret Carafe & Twin Goblets`):
  * - Polished dark-walnut wine tray with burnished brass gallery rim and twin
- *   forged brass side handles, grounded strictly flush at y = 0 (`matte_voxel`
- *   + `metallic_forged`).
+ *   forged brass side handles, grounded strictly flush at y = 0 (`timber`
+ *   + `brass`).
  * - Wide-bellied clear crystal wine decanter half-filled with deep ruby-garnet
- *   claret (`translucent_crystal`), adorned with a brass neck ring and paired
+ *   claret (`glass`), adorned with a brass neck ring and paired
  *   with its faceted crystal stopper resting beside it on the tray.
  * - Flanked by two stemmed crystal tulip wine goblets containing swirling ruby
- *   claret (`translucent_crystal`).
+ *   claret (`glass`).
  */
 
 import {
@@ -109,25 +109,25 @@ function buildWalnutBrassTray(g, pal, isLod1) {
         if (y === 3) {
           // Raised burnished brass gallery rail strictly along perimeter
           if (isOuterRim) {
-            setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'metallic_forged');
+            setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'brass');
           }
           continue;
         }
 
         if (y === 2 && isOuterRim) {
-          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'metallic_forged');
+          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'brass');
           continue;
         }
 
         const isInlay = !isLod1 && y === 2 && (x === minX + 2 || x === maxX - 2 || z === minZ + 2 || z === maxZ - 2) && cornerDist <= 3.6;
         if (isInlay) {
-          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'metallic_forged');
+          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'brass');
         } else {
           const isGrain = hash3(x >> 2, y, z) > 0.62;
           const col = y === 0
             ? pal.walnutDark(x, y, z)
             : (isGrain ? pal.walnutPolish(x, y, z) : pal.walnutBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -140,8 +140,8 @@ function buildWalnutBrassTray(g, pal, isLod1) {
         const isLoop = x === outerX || z === 16 || z === 25;
         if (!isLoop) continue;
         if (x === outerX && (z === 16 || z === 25)) continue;
-        setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'metallic_forged');
-        setSafe(g, x, 4, z, pal.brassBright(x, 4, z), 'metallic_forged');
+        setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'brass');
+        setSafe(g, x, 4, z, pal.brassBright(x, 4, z), 'brass');
       }
     }
   }
@@ -164,7 +164,7 @@ function carafeRadiusAt(y) {
 
 /**
  * Sculpts the wide-bellied clear crystal decanter carafe half-filled with deep
- * ruby claret (`translucent_crystal`) plus its faceted crystal stopper resting
+ * ruby claret (`glass`) plus its faceted crystal stopper resting
  * beside it on the tray.
  */
 function buildCrystalCarafeAndStopper(g, pal, isLod1) {
@@ -180,7 +180,7 @@ function buildCrystalCarafeAndStopper(g, pal, isLod1) {
         if (Math.hypot(dx, dz) > rOut) continue;
         const x = cx + dx;
         const z = cz + dz;
-        setSafe(g, x, y, z, pal.crystalThick(x, y, z), 'translucent_crystal');
+        setSafe(g, x, y, z, pal.crystalThick(x, y, z), 'glass');
       }
     }
   }
@@ -202,13 +202,13 @@ function buildCrystalCarafeAndStopper(g, pal, isLod1) {
         if (r >= rIn) {
           // Decorative burnished brass pouring collar around neck (gy = 26..27)
           if (y === 26 || y === 27) {
-            setSafe(g, x, y, z, y === 27 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z), 'metallic_forged');
+            setSafe(g, x, y, z, y === 27 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z), 'brass');
           } else {
             const isFacet = !isLod1 && y <= 14 && (Math.abs(dx) === Math.abs(dz) || dx === 0 || dz === 0);
             const col = (y >= 35 || isFacet)
               ? pal.crystalGleam(x, y, z)
               : pal.crystalClear(x, y, z);
-            setSafe(g, x, y, z, col, 'translucent_crystal');
+            setSafe(g, x, y, z, col, 'glass');
           }
         }
       }
@@ -229,15 +229,15 @@ function buildCrystalCarafeAndStopper(g, pal, isLod1) {
         const y = 5 + dy;
         const z = sz + dz;
         const isPeak = Math.abs(dy) === 2 || Math.abs(dx) === 2;
-        setSafe(g, x, y, z, isPeak ? pal.crystalGleam(x, y, z) : pal.crystalThick(x, y, z), 'translucent_crystal');
+        setSafe(g, x, y, z, isPeak ? pal.crystalGleam(x, y, z) : pal.crystalThick(x, y, z), 'glass');
       }
     }
   }
   // Brass stopper neck ring & tapered crystal plug extending toward +X (x = 15..17, y = 4..5, z = 28..30)
   for (let y = 4; y <= 5; y += 1) {
-    setSafe(g, 15, y, 29, pal.brassBright(15, y, 29), 'metallic_forged');
-    setSafe(g, 16, y, 29, pal.crystalClear(16, y, 29), 'translucent_crystal');
-    setSafe(g, 17, 4, 29, pal.crystalThick(17, 4, 29), 'translucent_crystal');
+    setSafe(g, 15, y, 29, pal.brassBright(15, y, 29), 'brass');
+    setSafe(g, 16, y, 29, pal.crystalClear(16, y, 29), 'glass');
+    setSafe(g, 17, 4, 29, pal.crystalThick(17, 4, 29), 'glass');
   }
 }
 
@@ -249,7 +249,7 @@ function buildCrystalGoblet(g, pal, gx, gz, swirlDir, isLod1) {
   for (let dz = -4; dz <= 4; dz += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       if (Math.hypot(dx, dz) > 4.2) continue;
-      setSafe(g, gx + dx, 3, gz + dz, pal.crystalThick(gx + dx, 3, gz + dz), 'translucent_crystal');
+      setSafe(g, gx + dx, 3, gz + dz, pal.crystalThick(gx + dx, 3, gz + dz), 'glass');
     }
   }
 
@@ -262,9 +262,9 @@ function buildCrystalGoblet(g, pal, gx, gz, swirlDir, isLod1) {
         const x = gx + dx;
         const z = gz + dz;
         if (y === 12 && Math.hypot(dx, dz) >= 1.0) {
-          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'brass');
         } else {
-          setSafe(g, x, y, z, pal.crystalGleam(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.crystalGleam(x, y, z), 'glass');
         }
       }
     }
@@ -291,7 +291,7 @@ function buildCrystalGoblet(g, pal, gx, gz, swirlDir, isLod1) {
           const col = isRim || (!isLod1 && Math.abs(dx) === Math.abs(dz))
             ? pal.crystalGleam(x, y, z)
             : pal.crystalClear(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glass');
         }
       }
     }
@@ -306,6 +306,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const pal = {
     walnutBase: paint('timber', 0x4f301c),
@@ -405,7 +407,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['brass', 'timber', 'glass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

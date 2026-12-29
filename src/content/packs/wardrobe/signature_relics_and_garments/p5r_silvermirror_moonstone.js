@@ -100,10 +100,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_GLOW = 'emissive_glow';
+const MAT_SOLID = 'fabric';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
+const MAT_GLOW = 'emissive_rune';
 
 const PAL = Object.freeze({
   // Deep plum-black velvet display cushion (matte solid)
@@ -510,6 +510,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['fabric'];
+  g._matIndexByKey = new Map([['fabric', 1]]);
 
   const silverPaint = paint('metal', PAL.silverMid);
   const velvetPaint = paint('silk', PAL.velvetMid);

@@ -171,7 +171,26 @@ export function build(id = entryId, ctx = {}) {
   // Upper beveled pale-ashlar wear surface (y = 28..31)
   g.box(23, 28, 23, 80, 31, 80, paleSlab, 'ashlar');
   // Subtle recessed inner frame groove & embossed bronze hazard relief
-  relief(g, CX - 16, 30, CZ - 16, 32, 1, bronze);
+  for (let i = 0; i < 2; i += 1) {
+    const rx0 = CX - 16;
+    const ry0 = 30;
+    const rz0 = CZ - 16;
+    const rw = 32;
+    const rh = 1;
+    strand(
+      g,
+      [
+        [rx0 + i, ry0 + i, rz0 + i],
+        [rx0 + rw - i, ry0 + i, rz0 + i],
+        [rx0 + rw - i, ry0 + rh - i, rz0 + i],
+        [rx0 + i, ry0 + rh - i, rz0 + i],
+        [rx0 + i, ry0 + i, rz0 + i],
+      ],
+      bronze,
+      1,
+      'brass',
+    );
+  }
   // Corner brass anchor rivets on top of the pressure plate
   for (const [rx, rz] of [[28, 28], [75, 28], [28, 75], [75, 75]]) {
     g.box(rx - 1, 31, rz - 1, rx + 1, 32, rz + 1, brassBright, 'brass');

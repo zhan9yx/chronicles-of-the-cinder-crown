@@ -267,15 +267,15 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const [lx, lz] of legCoords) {
     // Stepped lion-paw plinth shoe flush at y = 0..4
-    g.box(lx - 1, 0, lz - 1, lx + 8, 2, lz + 8, P.plinthDark);
-    g.box(lx, 3, lz, lx + 7, 6, lz + 7, P.oakDark);
+    g.box(lx - 1, 0, lz - 1, lx + 8, 2, lz + 8, P.plinthDark, 'timber');
+    g.box(lx, 3, lz, lx + 7, 6, lz + 7, P.oakDark, 'timber');
     // Brass foot scuff collar
-    g.box(lx - 1, 2, lz - 1, lx + 8, 2, lz + 8, P.brassDeep);
+    g.box(lx - 1, 2, lz - 1, lx + 8, 2, lz + 8, P.brassDeep, 'brass');
     // Turned/fluted sturdy leg column rising to desktop apron (y = 7..56)
-    g.box(lx + 1, 7, lz + 1, lx + 6, 56, lz + 6, P.oakMain);
+    g.box(lx + 1, 7, lz + 1, lx + 6, 56, lz + 6, P.oakMain, 'timber');
     // Carved ankle & knee turnings
-    g.box(lx, 12, lz, lx + 7, 15, lz + 7, P.oakDark);
-    g.box(lx, 38, lz, lx + 7, 41, lz + 7, P.oakDark);
+    g.box(lx, 12, lz, lx + 7, 15, lz + 7, P.oakDark, 'timber');
+    g.box(lx, 38, lz, lx + 7, 41, lz + 7, P.oakDark, 'timber');
     if (isHighDetail) {
       g.clearBox(lx + 1, 17, lz + 1, lx + 1, 36, lz + 1);
       g.clearBox(lx + 6, 17, lz + 1, lx + 6, 36, lz + 1);
@@ -285,88 +285,88 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Lower side stretcher rails & scribe-side solid brass footrest crossbar (y = 11..13)
-  g.box(11, 10, 16, 15, 14, 44, P.oakDark);
-  g.box(101, 10, 16, 105, 14, 44, P.oakDark);
+  g.box(11, 10, 16, 15, 14, 44, P.oakDark, 'timber');
+  g.box(101, 10, 16, 105, 14, 44, P.oakDark, 'timber');
   // Visitor-side lower wooden stretcher rail (z = 46..49)
-  g.box(16, 10, 46, 100, 14, 49, P.oakDark);
+  g.box(16, 10, 46, 100, 14, 49, P.oakDark, 'timber');
   // Scribe-side (-Z) solid brass standing footrest crossbar (z = 12..14, y = 11..13)
-  g.box(16, 11, 12, 100, 13, 14, P.brassBright);
+  g.box(16, 11, 12, 100, 13, 14, P.brassBright, 'brass');
   // Brass footrest mounting collars & center floor support strut
-  g.box(16, 10, 11, 19, 14, 15, P.brassDeep);
-  g.box(97, 10, 11, 100, 14, 15, P.brassDeep);
-  g.box(56, 0, 11, 60, 12, 15, P.plinthDark);
-  g.box(55, 10, 11, 61, 14, 15, P.brassDeep);
+  g.box(16, 10, 11, 19, 14, 15, P.brassDeep, 'brass');
+  g.box(97, 10, 11, 100, 14, 15, P.brassDeep, 'brass');
+  g.box(56, 0, 11, 60, 12, 15, P.plinthDark, 'timber');
+  g.box(55, 10, 11, 61, 14, 15, P.brassDeep, 'brass');
 
   // 2. Side carved wainscot skirts & visitor-facing (+Z) Morningstar gilded crest apron panel (y = 18..55)
-  g.box(11, 18, 15, 14, 55, 46, P.oakMain);
-  g.box(102, 18, 15, 105, 55, 46, P.oakMain);
+  g.box(11, 18, 15, 14, 55, 46, P.oakMain, 'timber');
+  g.box(102, 18, 15, 105, 55, 46, P.oakMain, 'timber');
   // Visitor-facing front apron wall (z = 48..51)
-  g.box(15, 18, 48, 101, 55, 51, P.oakDark);
+  g.box(15, 18, 48, 101, 55, 51, P.oakDark, 'timber');
   // Raised carved oak coffer frame surrounding Morningstar crest panel
-  g.box(21, 21, 51, 95, 51, 52, P.oakPolished);
+  g.box(21, 21, 51, 95, 51, 52, P.oakPolished, 'timber');
   g.clearBox(24, 24, 51, 92, 48, 52);
   // Royal sapphire-blue recessed crest field
-  g.box(24, 24, 50, 92, 48, 51, P.royalBlue);
+  g.box(24, 24, 50, 92, 48, 51, P.royalBlue, 'silk');
   // Sculpted eight-point gilded Morningstar emblem in center of front apron
   const cx = 58;
   const cy = 36;
-  g.box(cx - 10, cy - 1, 52, cx + 10, cy + 1, 52, P.brassBright);
-  g.box(cx - 1, cy - 9, 52, cx + 1, cy + 9, 52, P.brassBright);
-  g.box(cx - 4, cy - 4, 52, cx + 4, cy + 4, 53, P.brassBright);
+  g.box(cx - 10, cy - 1, 52, cx + 10, cy + 1, 52, P.brassBright, 'brass');
+  g.box(cx - 1, cy - 9, 52, cx + 1, cy + 9, 52, P.brassBright, 'brass');
+  g.box(cx - 4, cy - 4, 52, cx + 4, cy + 4, 53, P.brassBright, 'brass');
   if (isHighDetail) {
     // Four diagonal star rays & brass corner flourishes
     for (let d = 2; d <= 6; d += 1) {
-      g.set(cx + d, cy + d, 52, P.brassBright);
-      g.set(cx - d, cy + d, 52, P.brassBright);
-      g.set(cx + d, cy - d, 52, P.brassBright);
-      g.set(cx - d, cy - d, 52, P.brassBright);
+      g.set(cx + d, cy + d, 52, P.brassBright, 'brass');
+      g.set(cx - d, cy + d, 52, P.brassBright, 'brass');
+      g.set(cx + d, cy - d, 52, P.brassBright, 'brass');
+      g.set(cx - d, cy - d, 52, P.brassBright, 'brass');
     }
-    g.box(25, 25, 52, 28, 28, 52, P.brassDeep);
-    g.box(88, 25, 52, 91, 28, 52, P.brassDeep);
-    g.box(25, 44, 52, 28, 47, 52, P.brassDeep);
-    g.box(88, 44, 52, 91, 47, 52, P.brassDeep);
+    g.box(25, 25, 52, 28, 28, 52, P.brassDeep, 'brass');
+    g.box(88, 25, 52, 91, 28, 52, P.brassDeep, 'brass');
+    g.box(25, 44, 52, 28, 47, 52, P.brassDeep, 'brass');
+    g.box(88, 44, 52, 91, 47, 52, P.brassDeep, 'brass');
   }
 
   // 3. Mid-tier scribe-side (-Z) twin locked official document drawers (y = 43..55, z = 11..48)
-  g.box(15, 42, 12, 101, 55, 48, P.oakMain);
+  g.box(15, 42, 12, 101, 55, 48, P.oakMain, 'timber');
   for (const [dx0, dx1] of [
     [18, 55],
     [61, 98],
   ]) {
-    g.box(dx0, 44, 11, dx1, 54, 12, P.oakDark);
+    g.box(dx0, 44, 11, dx1, 54, 12, P.oakDark, 'timber');
     const dMid = Math.round((dx0 + dx1) / 2);
     // Bowed brass bail pull handle & keyhole escutcheon
-    g.box(dMid - 5, 48, 10, dMid + 5, 50, 11, P.brassBright);
+    g.box(dMid - 5, 48, 10, dMid + 5, 50, 11, P.brassBright, 'brass');
     g.clearBox(dMid - 3, 48, 10, dMid + 3, 49, 10);
-    g.box(dMid - 1, 52, 10, dMid + 1, 53, 11, P.brassDeep);
+    g.box(dMid - 1, 52, 10, dMid + 1, 53, 11, P.brassDeep, 'brass');
     if (isHighDetail) {
-      g.set(dMid, 52, 10, P.ironDark);
+      g.set(dMid, 52, 10, P.ironDark, 'iron');
     }
   }
 
   // 4. Wide empty standing oak writing desktop (x = 6..110, y = 56..60, top = 0.976m, z = 8..54)
-  g.box(6, 56, 8, 110, 60, 54, P.oakPolished);
-  g.box(7, 55, 9, 109, 55, 53, P.oakDark);
+  g.box(6, 56, 8, 110, 60, 54, P.oakPolished, 'timber');
+  g.box(7, 55, 9, 109, 55, 53, P.oakDark, 'timber');
   // Flush inlaid sapphire-blue leather writing blotter mat (strictly empty!)
-  g.box(24, 60, 13, 92, 60, 37, P.royalBlue);
+  g.box(24, 60, 13, 92, 60, 37, P.royalBlue, 'silk');
   if (isHighDetail) {
     // Gilded brass inlay border framing the empty blotter mat
-    g.box(23, 60, 12, 93, 60, 12, P.brassDeep);
-    g.box(23, 60, 38, 93, 60, 38, P.brassDeep);
-    g.box(23, 60, 12, 23, 60, 38, P.brassDeep);
-    g.box(93, 60, 12, 93, 60, 38, P.brassDeep);
+    g.box(23, 60, 12, 93, 60, 12, P.brassDeep, 'brass');
+    g.box(23, 60, 38, 93, 60, 38, P.brassDeep, 'brass');
+    g.box(23, 60, 12, 23, 60, 38, P.brassDeep, 'brass');
+    g.box(93, 60, 12, 93, 60, 38, P.brassDeep, 'brass');
     // Chamfered underside bullnose on overhanging desktop edges
     g.clearBox(6, 56, 8, 110, 56, 8);
     g.clearBox(6, 56, 54, 110, 56, 54);
   }
   // Low side book-stop gallery rails on left & right desktop wings (y = 61..66)
   for (const gx of [7, 108]) {
-    g.box(gx, 61, 11, gx + 1, 65, 51, P.oakDark);
-    g.box(gx, 66, 11, gx + 1, 66, 51, P.brassBright);
+    g.box(gx, 61, 11, gx + 1, 65, 51, P.oakDark, 'timber');
+    g.box(gx, 66, 11, gx + 1, 66, 51, P.brassBright, 'brass');
   }
 
   // 5. Upper empty five-cubby chancery folio pigeonhole hutch (x = 12..104, y = 61..83, z = 40..53)
-  g.box(12, 61, 40, 104, 82, 53, P.oakDark);
+  g.box(12, 61, 40, 104, 82, 53, P.oakDark, 'timber');
   // Truly hollow out 5 crisp empty vertical folio cubbies opening toward the scribe (-Z)
   const cubbyWidth = 16;
   for (let i = 0; i < 5; i += 1) {
@@ -374,27 +374,27 @@ export function build(id = entryId, ctx = {}) {
     g.clearBox(cx0, 62, 40, cx0 + cubbyWidth - 1, 79, 50);
     // Mid-height shelf divider inside center cubby for small seal boxes/rolls
     if (i === 2) {
-      g.box(cx0, 70, 41, cx0 + cubbyWidth - 1, 71, 50, P.oakPolished);
+      g.box(cx0, 70, 41, cx0 + cubbyWidth - 1, 71, 50, P.oakPolished, 'timber');
     }
   }
   // Stepped carved crown top shelf on hutch (y = 80..83, top = 1.328m)
-  g.box(10, 80, 39, 106, 82, 54, P.oakPolished);
+  g.box(10, 80, 39, 106, 82, 54, P.oakPolished, 'timber');
   if (isHighDetail) {
     // Low brass gallery rail along rear (+Z) crown edge
     for (const bx of [14, 36, 58, 80, 102]) {
-      g.box(bx, 83, 52, bx + 1, 86, 53, P.brassDeep);
+      g.box(bx, 83, 52, bx + 1, 86, 53, P.brassDeep, 'brass');
     }
-    g.box(14, 86, 52, 103, 86, 53, P.brassBright);
+    g.box(14, 86, 52, 103, 86, 53, P.brassBright, 'brass');
   }
 
   // 6. Visitor-facing (+Z) Royal Chancery engraved brass nameplate plaque (x = 40..76, y = 71..79, z = 53..55)
-  g.box(40, 71, 53, 76, 79, 54, P.ironDark);
-  g.box(42, 72, 54, 74, 78, 55, P.plaqueBrass);
+  g.box(40, 71, 53, 76, 79, 54, P.ironDark, 'iron');
+  g.box(42, 72, 54, 74, 78, 55, P.plaqueBrass, 'brass');
   if (isHighDetail) {
-    g.set(41, 72, 54, P.brassBright);
-    g.set(75, 72, 54, P.brassBright);
-    g.set(41, 78, 54, P.brassBright);
-    g.set(75, 78, 54, P.brassBright);
+    g.set(41, 72, 54, P.brassBright, 'brass');
+    g.set(75, 72, 54, P.brassBright, 'brass');
+    g.set(41, 78, 54, P.brassBright, 'brass');
+    g.set(75, 78, 54, P.brassBright, 'brass');
   }
 
   ctx.inspectGrid?.(g, 'root');

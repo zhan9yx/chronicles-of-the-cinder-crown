@@ -38,9 +38,12 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'forged_metal';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_FUR = 'fur';
+const MAT_PLASTER = 'plaster';
+const MAT_CRYSTAL = 'ice';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶寒铁、霜刃、冰晶、角质与鞍革色板（全整数 RGB）
@@ -137,7 +140,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=56 (0.70m), Y=132 (1.65m), Z=22 (0.275m)
-  const g = _w7CraftPaint(grid(56, 132, 22, VS));
+  const rawG = grid(56, 132, 22, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'metal');
   const cx = 28;
   const cz = 11;
 
@@ -169,7 +175,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dx = -3; dx <= 3; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       if (dx * dx / 9 + dz * dz / 4 <= 1.05) {
-        setSafe(g, cx + dx, 11, cz + dz, Math.abs(dx) === 3 ? PAL.brassPin : PAL.steelMid, MAT_FORGED);
+        setSafe(g, cx + dx, 11, cz + dz, Math.abs(dx) === 3 ? PAL.brassPin : PAL.steelMid, Math.abs(dx) === 3 ? MAT_BRASS : MAT_FORGED);
       }
     }
   }
@@ -187,8 +193,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         const norm = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (norm > 1.05) continue;
         if (isMidRing || isTopCollar) {
-          const col = norm > 0.72 && (dx === 0 || dz === 0) ? PAL.bronzeAccent : PAL.steelDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_FORGED);
+          const isAccent = norm > 0.72 && (dx === 0 || dz === 0);
+          const col = isAccent ? PAL.bronzeAccent : PAL.steelDark;
+          setSafe(g, cx + dx, y, cz + dz, col, isAccent ? MAT_BRASS : MAT_FORGED);
         } else {
           // 交叉皮革缠带纹理
           const bandA = (y + dx + dz) % 4 === 0;
@@ -200,7 +207,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             : bandB
             ? PAL.leatherMid
             : PAL.leatherDark;
-          setSafe(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, col, MAT_FUR);
         }
       }
     }
@@ -222,7 +229,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // 剑格正反面镶嵌菱形冰晶核心（translucent_crystal + emissive_rune 内核）
+  // 剑格正反面镶嵌菱形冰晶核心（ice + emissive_rune 内核）
   for (const sideZ of [-1, 1]) {
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
@@ -262,7 +269,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (seg === 2) return ((Math.round(y)) % 3 === 0) ? PAL.hornMid : PAL.hornPale;
         return t > 0.45 ? PAL.hornTip : PAL.hornPale;
       },
-      (x, y, z, seg, t) => (seg === 0 && t < 0.55 ? MAT_FORGED : MAT_SOLID)
+      (x, y, z, seg, t) => (seg === 0 && t < 0.55 ? MAT_FORGED : MAT_PLASTER)
     );
 
     // 霜角下缘冰晶尖刺（半透结晶）
@@ -390,7 +397,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

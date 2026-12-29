@@ -119,6 +119,8 @@ export const spec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  defaultRecipe: 'fresh_farm_milk',
+  fluidContainers: Object.freeze([Object.freeze({ id: 'copper_milk_pail', closedShell: true, initialMass: 0, initialVolumeLiters: 0, defaultRecipe: 'fresh_farm_milk' })]),
     role: 'workbench_anvil',
     functionalSlotType: 'workbench_anvil',
     interactionType: 'milk_dairy_livestock',
@@ -217,14 +219,27 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
+const DEFAULT_MAT_BY_SURFACE = Object.freeze({
+    timber: 'timber',
+    endgrain: 'endgrain',
+    metal: 'forged_metal',
+    ashlar: 'ashlar',
+    stone: 'stone',
+    tile: 'tile',
+    plaster: 'plaster',
+    silk: 'fabric',
+    fur: 'thatch',
+    thatch: 'thatch',
+    foliage: 'foliage',
+    glaze: 'glaze',
+    glass: 'glass',
+});
+
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || DEFAULT_MAT_BY_SURFACE[surface] || 'timber';
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -262,7 +277,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, matKey = und
     }
 }
 
-function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_glow') {
+function fillEmissiveBox(g, x0, y0, z0, x1, y1, z1, hexCore, hexOuter, matKey = 'emissive_rune') {
     for (let z = z0; z <= z1; z++) {
         for (let y = y0; y <= y1; y++) {
             for (let x = x0; x <= x1; x++) {
@@ -286,17 +301,17 @@ function buildYokeArmGrid() {
     const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
 
     // Lower iron pivot hinge collar (y = 0..4)
-    fillBox(pg, 1, 0, 1, 4, 4, 4, 'metal', PALETTE.ironBlack);
-    setCell(pg, 2, 2, 0, 'metal', PALETTE.brassGold);
-    setCell(pg, 2, 2, 5, 'metal', PALETTE.brassGold);
+    fillBox(pg, 1, 0, 1, 4, 4, 4, 'metal', PALETTE.ironBlack, 'iron');
+    setCell(pg, 2, 2, 0, 'metal', PALETTE.brassGold, 'brass');
+    setCell(pg, 2, 2, 5, 'metal', PALETTE.brassGold, 'brass');
 
     // Smoothly beveled vertical oak neck-yoke bar (y = 5..35)
-    fillBox(pg, 1, 5, 1, 4, 35, 4, 'timber', PALETTE.oakWarm);
-    fillBox(pg, 2, 5, 1, 3, 35, 4, 'timber', PALETTE.oakLight);
+    fillBox(pg, 1, 5, 1, 4, 35, 4, 'timber', PALETTE.oakWarm, 'timber');
+    fillBox(pg, 2, 5, 1, 3, 35, 4, 'timber', PALETTE.oakLight, 'timber');
 
     // Upper forged iron locking latch bar & brass handle knob (y = 35..38)
-    fillBox(pg, 1, 35, 1, 4, 37, 4, 'metal', PALETTE.ironMid);
-    fillBox(pg, 0, 36, 2, 5, 38, 3, 'metal', PALETTE.brassGold);
+    fillBox(pg, 1, 35, 1, 4, 37, 4, 'metal', PALETTE.ironMid, 'forged_metal');
+    fillBox(pg, 0, 36, 2, 5, 38, 3, 'metal', PALETTE.brassGold, 'brass');
 
     return pg;
 }
@@ -440,7 +455,7 @@ function buildBaseGrid() {
         }
     }
     // Recessed sweet-oats grain scoop box on front corner of manger (z = 26..35)
-    fillBox(g, 11, 35, 26, 17, 37, 34, 'plaster', PALETTE.oatsWarm);
+    fillBox(g, 11, 35, 26, 17, 37, 34, 'thatch', PALETTE.oatsWarm);
 
     // 3c. Solid-Voxel Folded Barn Linen Towel draped over front stanchion rail (z = 35..39, y = 34..46)
     fillBox(g, 20, 34, 38, 24, 46, 39, 'silk', PALETTE.towelLinen);
@@ -467,15 +482,22 @@ function buildBaseGrid() {
     fillCylinderY(g, 50, 17, 19, 52, 8.2, 'timber', PALETTE.oakWarm);
     fillCylinderY(g, 50, 20, 20, 52, 7.5, 'timber', PALETTE.oakLight);
 
-    // 4b. Iron-Hooped Hammered Red-Copper Milk Pail brimming with Pure White Milk (cx = 32, cz = 48)
+    // 4b. Iron-Hooped Hammered Red-Copper Milk Pail — dry hollow metal shell (cx = 32, cz = 48, zero baked liquid)
     for (let y = 2; y <= 18; y++) {
         const rad = 4.8 + ((y - 2) / 16) * 1.4;
         const isHoop = y === 6 || y === 14;
-        fillCylinderY(g, 32, y, y, 48, rad, isHoop ? 'metal' : 'metal', isHoop ? PALETTE.ironBlack : PALETTE.copperMid);
+        fillCylinderY(g, 32, y, y, 48, rad, 'metal', isHoop ? PALETTE.ironBlack : PALETTE.copperMid);
+        if (y >= 4) {
+            const innerRad = Math.max(0, rad - 1.2);
+            for (let dz = -Math.ceil(innerRad); dz <= Math.ceil(innerRad); dz++) {
+                for (let dx = -Math.ceil(innerRad); dx <= Math.ceil(innerRad); dx++) {
+                    if (dx * dx + dz * dz <= innerRad * innerRad) {
+                        g.clear(32 + dx, y, 48 + dz);
+                    }
+                }
+            }
+        }
     }
-    // Pure white frothy fresh milk surface brimming inside copper pail (y = 17..19, pure solid voxels!)
-    fillCylinderY(g, 32, 18, 18, 48, 5.2, 'plaster', PALETTE.milkWhite);
-    fillCylinderY(g, 32, 19, 19, 48, 3.8, 'plaster', PALETTE.milkCream);
     // Arched iron pail handle resting down over side
     fillBox(g, 26, 17, 48, 27, 20, 48, 'metal', PALETTE.ironLight);
     fillBox(g, 37, 17, 48, 38, 20, 48, 'metal', PALETTE.ironLight);
@@ -505,7 +527,7 @@ function buildBaseGrid() {
     fillBox(g, 21, 78, 9, 22, 81, 10, 'metal', PALETTE.brassMid);
     fillCylinderY(g, 21.5, 76, 78, 9.5, 3.6, 'metal', PALETTE.brassGold);
     // 4x5x4 solid emissive_glow warm amber core (x = 20..23, y = 71..75, z = 8..11)
-    fillEmissiveBox(g, 20, 71, 8, 23, 75, 11, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 20, 71, 8, 23, 75, 11, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     for (const [bx, bz] of [[19, 7], [24, 7], [19, 12], [24, 12]]) {
         fillBox(g, bx, 70, bz, bx, 76, bz, 'metal', PALETTE.ironBlack);
     }
@@ -517,7 +539,7 @@ function buildBaseGrid() {
     fillBox(g, 101, 52, 47, ENV_X1, 54, 48, 'metal', PALETTE.ironBlack);
     fillBox(g, 104, 49, 47, 105, 52, 48, 'metal', PALETTE.brassMid);
     fillBox(g, 103, 48, 46, 106, 49, 49, 'metal', PALETTE.brassGold);
-    fillEmissiveBox(g, 104, 44, 46, 106, 47, 48, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_glow');
+    fillEmissiveBox(g, 104, 44, 46, 106, 47, 48, PALETTE.amberCore, PALETTE.amberWarm, 'emissive_rune');
     fillBox(g, 103, 43, 46, 106, 43, 49, 'metal', PALETTE.brassMid);
 
     return g;

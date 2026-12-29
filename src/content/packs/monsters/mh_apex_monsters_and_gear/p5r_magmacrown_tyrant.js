@@ -147,7 +147,7 @@ function sweepVolcanicHorn(g, pts, rStart, rEnd, steps = 42, serrateDir = [0, 0,
               py,
               pz,
               isCore ? PAL.magmaAmber : (u < 0.45 ? PAL.magmaRed : PAL.magmaOrange),
-              isCore ? 'emissive_rune' : 'translucent_crystal'
+              isCore ? 'emissive_rune' : 'glass'
             );
           } else if (isTipGlow) {
             g.set(px, py, pz, u > 0.93 ? PAL.magmaWhite : PAL.magmaOrange, 'emissive_rune');
@@ -234,7 +234,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               y,
               pz,
               isHot ? PAL.magmaAmber : (y < 7 ? PAL.magmaRed : PAL.magmaOrange),
-              isHot ? 'emissive_rune' : 'translucent_crystal'
+              isHot ? 'emissive_rune' : 'glass'
             );
           } else if (y === topY) {
             const col = ((px + pz) & 2) === 0 ? PAL.ashSlate : PAL.basaltMid;
@@ -289,7 +289,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col = (dx === 0 && y >= 9 && y <= 11) ? PAL.magmaWhite : PAL.magmaOrange;
         g.set(px, y, zPos, col, 'emissive_rune');
         if (g.inBounds(px, y, zPos + 1)) {
-          g.set(px, y, zPos + 1, PAL.magmaAmber, 'translucent_crystal');
+          g.set(px, y, zPos + 1, PAL.magmaAmber, 'glass');
         }
       } else {
         g.set(px, y, zPos, Math.abs(dx) === halfW ? PAL.obsidianGlint : PAL.basaltDeep, 1);
@@ -371,12 +371,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       const col = isRivet
         ? PAL.brassBright
         : (isClasp ? PAL.ironScorch : (isEdge ? PAL.bronzeChar : ((i & 2) === 0 ? PAL.bronzeMid : PAL.copperGlow)));
-      g.set(px, y, pz, col, 'metallic_forged');
+      g.set(px, y, pz, col, 'forged_metal');
       // Reinforce 1 voxel inward so band bonds solidly with basalt wall
       const ix = Math.round(CX + Math.sin(ang) * (21.5 + thickR * 0.82));
       const iz = Math.round(CZ + Math.cos(ang) * (16.5 + thickR * 0.82) - 2.0);
       if (g.inBounds(ix, y, iz)) {
-        g.set(ix, y, iz, PAL.bronzeDark, 'metallic_forged');
+        g.set(ix, y, iz, PAL.bronzeDark, 'forged_metal');
       }
     }
   }
@@ -387,7 +387,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ringY = 5;
     const ringZ = CZ - 11;
     // Solid bronze mounting lug bridging temple wall to anchor ring
-    g.box(CX + side * 19, 4, CZ - 9, ringX, 6, ringZ + 1, PAL.bronzeDark, 'metallic_forged');
+    g.box(CX + side * 19, 4, CZ - 9, ringX, 6, ringZ + 1, PAL.bronzeDark, 'forged_metal');
     // Circular bronze anchor ring (XY plane)
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
@@ -397,7 +397,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (py < 0 || !g.inBounds(px, py, ringZ)) continue;
         if (r >= 1.8 && r <= 3.3) {
           const col = r > 2.7 ? PAL.brassBright : ((dx + dy) & 1) === 0 ? PAL.bronzeMid : PAL.bronzeChar;
-          g.set(px, py, ringZ, col, 'metallic_forged');
+          g.set(px, py, ringZ, col, 'forged_metal');
         } else if (r < 1.8) {
           g.clear(px, py, ringZ);
         }
@@ -430,10 +430,12 @@ export default Object.freeze({
 function _w7CraftPaint(g, defaultPreset = 'fur') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === 'scale' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

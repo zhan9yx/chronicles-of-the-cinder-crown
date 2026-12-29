@@ -255,13 +255,13 @@ function createPalette() {
 function buildDuckboardBaseAndDryTub(g, P) {
   // 1. Elevated slatted drainage timber duckboard base resting flush on Y = 0 (y = 0..7)
   for (const bz of [12, 39, 65]) {
-    g.box(10, 0, bz, 84, 4, bz + 4, P.cedarDark);
+    g.box(10, 0, bz, 84, 4, bz + 4, P.cedarDark, 'timber');
     // Forged-iron skid shoes on outer ends resting at Y = 0
-    g.box(10, 0, bz, 13, 1, bz + 4, P.wroughtIron, MAT_METAL);
-    g.box(81, 0, bz, 84, 1, bz + 4, P.wroughtIron, MAT_METAL);
+    g.box(10, 0, bz, 13, 1, bz + 4, P.wroughtIron, 'forged_metal');
+    g.box(81, 0, bz, 84, 1, bz + 4, P.wroughtIron, 'forged_metal');
   }
   for (let sx = 10; sx <= 80; sx += 7) {
-    g.box(sx, 5, 10, sx + 5, 7, 71, P.cedarWarm);
+    g.box(sx, 5, 10, sx + 5, 7, 71, P.cedarWarm, 'timber');
   }
 
   // 2. Wide Tapered Coopered Cypress Holding Tub (y = 8..40, STRICTLY EMPTY DRY CAVITY!)
@@ -285,7 +285,7 @@ function buildDuckboardBaseAndDryTub(g, P) {
         // Solid coopered floor deck at y = 8..12
         if (y <= 12) {
           if (d <= rOut) {
-            g.set(gx, y, gz, y === 12 ? P.cypressInner : P.cedarWarm);
+            g.set(gx, y, gz, y === 12 ? P.cypressInner : P.cedarWarm, y === 12 ? 'endgrain' : 'timber');
           }
           continue;
         }
@@ -295,18 +295,18 @@ function buildDuckboardBaseAndDryTub(g, P) {
 
         // Outer riveted copper & iron binding hoops
         if ((isCopperHoop || isIronHoop) && d >= rOut - 1.1) {
-          g.set(gx, y, gz, isCopperHoop ? P.copperHoop : P.wroughtIron, MAT_METAL);
+          g.set(gx, y, gz, isCopperHoop ? P.copperHoop : P.wroughtIron, isCopperHoop ? 'brass' : 'forged_metal');
           continue;
         }
 
         if (d <= rOut) {
           if (y >= 39) {
-            g.set(gx, y, gz, P.cypressLight); // chamfered rim lip
+            g.set(gx, y, gz, P.cypressLight, 'endgrain'); // chamfered rim lip
           } else {
             // Vertical stave striping around circumference
             const staveIdx = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * 24);
             const col = d < rIn + 1.2 ? P.cypressInner : ((staveIdx & 1) === 0 ? P.cypressWarm : P.cypressLight);
-            g.set(gx, y, gz, col);
+            g.set(gx, y, gz, col, 'timber');
           }
         }
       }
@@ -320,14 +320,14 @@ function buildDuckboardBaseAndDryTub(g, P) {
       const a = (i / 8) * Math.PI * 2;
       const rx = Math.round(TUB_CX + Math.cos(a) * rBoss);
       const rz = Math.round(TUB_CZ + Math.sin(a) * rBoss);
-      g.set(rx, hy, rz, P.brassGold, MAT_METAL);
+      g.set(rx, hy, rz, P.brassGold, 'brass');
     }
   }
 
   // 3. Front-Left Side Tapered Wooden Drain Bung & Brass Collar (`plug_drain_front`)
-  g.box(30, 14, 65, 34, 18, 68, P.brassGold, MAT_METAL);
-  g.box(31, 15, 68, 33, 17, 72, P.cedarDark);
-  g.box(31, 15, 72, 33, 17, 73, P.wroughtIron, MAT_METAL); // forged pull ring
+  g.box(30, 14, 65, 34, 18, 68, P.brassGold, 'brass');
+  g.box(31, 15, 68, 33, 17, 72, P.cedarDark, 'endgrain');
+  g.box(31, 15, 72, 33, 17, 73, P.wroughtIron, 'forged_metal'); // forged pull ring
 }
 
 function buildNetRestBoardAndBambooFlume(g, P) {
@@ -339,23 +339,23 @@ function buildNetRestBoardAndBambooFlume(g, P) {
     const gz = TUB_CZ + dz;
     const dOuter = Math.hypot(gx0 - TUB_CX, dz);
     if (dOuter <= 34) {
-      g.box(gx0, 41, gz, gx1, 42, gz, (Math.abs(dz) % 5 === 0) ? P.cypressWarm : P.cypressLight);
+      g.box(gx0, 41, gz, gx1, 42, gz, (Math.abs(dz) % 5 === 0) ? P.cypressWarm : P.cypressLight, 'timber');
     }
   }
   // Cleat battens locking board onto tub rim + twin outer forged-iron net-hanging hooks
-  g.box(16, 39, 28, 32, 40, 30, P.cedarDark);
-  g.box(16, 39, 52, 32, 40, 54, P.cedarDark);
+  g.box(16, 39, 28, 32, 40, 30, P.cedarDark, 'timber');
+  g.box(16, 39, 52, 32, 40, 54, P.cedarDark, 'timber');
   for (const hz of [33, 49]) {
-    g.box(12, 38, hz, 15, 40, hz + 1, P.wroughtIron, MAT_METAL);
-    g.box(12, 40, hz, 13, 42, hz + 1, P.brassGold, MAT_METAL);
+    g.box(12, 38, hz, 15, 40, hz + 1, P.wroughtIron, 'forged_metal');
+    g.box(12, 40, hz, 13, 42, hz + 1, P.brassGold, 'brass');
   }
 
   // 2. Right-Rear Mortised Cedar Spring-Water Flume Trestle & Hollow Dry Split-Bamboo Chute (y = 8..63)
   // Twin upright cedar posts anchored to duckboard base
-  g.box(74, 8, 25, 78, 60, 29, P.cedarDark);
-  g.box(74, 8, 43, 78, 60, 47, P.cedarDark);
-  g.box(73, 24, 29, 79, 27, 43, P.cedarWarm); // lower cross-tie
-  g.box(73, 55, 24, 79, 58, 48, P.cedarWarm); // upper flume cradle beam
+  g.box(74, 8, 25, 78, 60, 29, P.cedarDark, 'timber');
+  g.box(74, 8, 43, 78, 60, 47, P.cedarDark, 'timber');
+  g.box(73, 24, 29, 79, 27, 43, P.cedarWarm, 'timber'); // lower cross-tie
+  g.box(73, 55, 24, 79, 58, 48, P.cedarWarm, 'timber'); // upper flume cradle beam
 
   // Angled hollow split-bamboo inflow trough overhanging East tub rim (x = 60..89, z = 33..39, y = 47..63)
   // Dry carved U-trough — STRICTLY ZERO BAKED WATER STREAM VOXELS!
@@ -363,15 +363,15 @@ function buildNetRestBoardAndBambooFlume(g, P) {
     const gx = 89 - step;
     const gy = 60 - Math.round((step / 28) * 13);
     const col = (step % 7 === 0) ? P.bambooNode : P.bambooGreen;
-    g.box(gx, gy, 33, gx, gy + 1, 39, col); // trough floor
-    g.box(gx, gy + 2, 33, gx, gy + 3, 34, col); // north trough lip
-    g.box(gx, gy + 2, 38, gx, gy + 3, 39, col); // south trough lip
+    g.box(gx, gy, 33, gx, gy + 1, 39, col, 'timber'); // trough floor
+    g.box(gx, gy + 2, 33, gx, gy + 3, 34, col, 'timber'); // north trough lip
+    g.box(gx, gy + 2, 38, gx, gy + 3, 39, col, 'timber'); // south trough lip
   }
   // Sliding wooden/brass inflow sluice gate (`flume_inflow_gate`) astride bamboo trough
-  g.box(71, 52, 32, 73, 62, 33, P.wroughtIron, MAT_METAL);
-  g.box(71, 52, 39, 73, 62, 40, P.wroughtIron, MAT_METAL);
-  g.box(72, 54, 34, 72, 61, 38, P.cedarWarm);
-  g.box(71, 61, 35, 73, 63, 37, P.brassGold, MAT_METAL); // brass gate pull handle
+  g.box(71, 52, 32, 73, 62, 33, P.wroughtIron, 'forged_metal');
+  g.box(71, 52, 39, 73, 62, 40, P.wroughtIron, 'forged_metal');
+  g.box(72, 54, 34, 72, 61, 38, P.cedarWarm, 'timber');
+  g.box(71, 61, 35, 73, 63, 37, P.brassGold, 'brass'); // brass gate pull handle
 }
 
 function alignFloorToZero(handle) {

@@ -6,7 +6,7 @@
  * on y = 0 with a front gravity-lock control console, twin curved forged-iron cradle arms
  * supporting vertical double concentric hollowed metal halos (openwork cavities carved via
  * g.clear()), and a central gimbal-mounted violet-gold gravity singularity core using
- * metallic_forged and emissive_rune channels. Zero fluid, cloth, or vegetation features.
+ * forged_metal and emissive_rune channels. Zero fluid, cloth, or vegetation features.
  */
 
 import {
@@ -16,6 +16,7 @@ import {
   paint,
   strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export { MASTER };
 
@@ -93,8 +94,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'stone';
+const MAT_FORGED = 'forged_metal';
+const MAT_BRONZE = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -343,7 +345,7 @@ function buildCurvedIronCradles(g, isLod1, ironPaint, bronzePaint) {
   }
 }
 
-function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
+function buildConcentricHalosAndCore(g, innerHaloGrid, isLod1, ironPaint, bronzePaint) {
   // 1. OUTER VERTICAL CONCENTRIC HALO RING (centered at CX, CY, CZ; R = 22.5..28.2, depth dz = -4..+4)
   const rOutMax = 28.2;
   const rOutMin = 22.4;
@@ -370,7 +372,7 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
           setV(g, px, py, pz, col, MAT_EMISSIVE);
         } else if (isRimTrim) {
           const isGilt = Math.abs(dz) <= 1;
-          setV(g, px, py, pz, isGilt ? PAL.goldMid : bronzePaint(px, py, pz), MAT_FORGED);
+          setV(g, px, py, pz, isGilt ? PAL.goldMid : bronzePaint(px, py, pz), MAT_BRONZE);
         } else {
           setV(g, px, py, pz, ironPaint(px, py, pz), MAT_FORGED);
         }
@@ -402,7 +404,7 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
-          setV(g, bx + dx, by + dy, CZ + dz, (dx === 0 && dy === 0) ? PAL.goldBright : bronzePaint(bx + dx, by + dy, CZ + dz), MAT_FORGED);
+          setV(g, bx + dx, by + dy, CZ + dz, (dx === 0 && dy === 0) ? PAL.goldBright : bronzePaint(bx + dx, by + dy, CZ + dz), MAT_BRONZE);
         }
       }
     }
@@ -412,7 +414,18 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
     }
   }
 
-  // 2. INNER VERTICAL CONCENTRIC HALO RING (R = 13.8..18.4, depth dz = -3..+3)
+  // Explicitly clear the interior cavity of the outer halo in root g so the kinetic inner halo is NOT duplicated
+  for (let dy = -23; dy <= 23; dy += 1) {
+    for (let dx = -23; dx <= 23; dx += 1) {
+      if (Math.hypot(dx, dy) < 22.1) {
+        for (let dz = -4; dz <= 4; dz += 1) {
+          clearV(g, CX + dx, CY + dy, CZ + dz);
+        }
+      }
+    }
+  }
+
+  // 2. INNER VERTICAL CONCENTRIC HALO RING built inside dedicated kinetic innerHaloGrid (R = 13.8..18.4, depth dz = -3..+3)
   const rInMax = 18.4;
   const rInMin = 13.8;
   for (let dy = -20; dy <= 20; dy += 1) {
@@ -431,31 +444,19 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
         const isRuneTick = Math.abs(dz) === maxDz && Math.abs(r - 16.1) < 0.7 && Math.abs(Math.sin(ang * 8)) > 0.55;
 
         if (isInnerGlowRim) {
-          setV(g, px, py, pz, Math.abs(dz) === 0 ? PAL.gravLilac : PAL.gravBright, MAT_EMISSIVE);
+          setV(innerHaloGrid, px, py, pz, Math.abs(dz) === 0 ? PAL.gravLilac : PAL.gravBright, MAT_EMISSIVE);
         } else if (isRuneTick) {
-          setV(g, px, py, pz, PAL.gravGold, MAT_EMISSIVE);
+          setV(innerHaloGrid, px, py, pz, PAL.gravGold, MAT_EMISSIVE);
         } else if (isOuterGoldRim) {
-          setV(g, px, py, pz, PAL.goldMid, MAT_FORGED);
+          setV(innerHaloGrid, px, py, pz, PAL.goldMid, MAT_BRONZE);
         } else {
-          setV(g, px, py, pz, bronzePaint(px, py, pz), MAT_FORGED);
+          setV(innerHaloGrid, px, py, pz, bronzePaint(px, py, pz), MAT_BRONZE);
         }
       }
     }
   }
 
-  // Explicitly clear the air gap between inner halo and outer halo (r = 18.8..22.0) before placing 4 diagonal gimbal struts
-  for (let dy = -23; dy <= 23; dy += 1) {
-    for (let dx = -23; dx <= 23; dx += 1) {
-      const r = Math.hypot(dx, dy);
-      if (r > 18.7 && r < 22.1) {
-        for (let dz = -4; dz <= 4; dz += 1) {
-          clearV(g, CX + dx, CY + dy, CZ + dz);
-        }
-      }
-    }
-  }
-
-  // 4 diagonal forged-gold gimbal struts bridging Outer Halo <-> Inner Halo (ensuring 6-connected solidity)
+  // 4 diagonal forged-gold gimbal struts bridging Outer Halo <-> Inner Halo on root g (visual mounts)
   for (let k = 0; k < 4; k += 1) {
     const a = ((k + 0.5) * Math.PI) / 2;
     const cosA = Math.cos(a);
@@ -463,25 +464,25 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
     strand(
       g,
       [
-        [CX + cosA * 17.5, CY + sinA * 17.5, CZ],
+        [CX + cosA * 18.6, CY + sinA * 18.6, CZ],
         [CX + cosA * 23.0, CY + sinA * 23.0, CZ],
       ],
       bronzePaint,
       1.25,
-      MAT_FORGED,
+      MAT_BRONZE,
     );
     // Luminous violet-gold energy coupling collar on each diagonal gimbal bridge
-    setV(g, CX + cosA * 20.3, CY + sinA * 20.3, CZ + 1, PAL.gravGold, MAT_EMISSIVE);
-    setV(g, CX + cosA * 20.3, CY + sinA * 20.3, CZ - 1, PAL.gravGold, MAT_EMISSIVE);
+    setV(g, CX + cosA * 20.6, CY + sinA * 20.6, CZ + 1, PAL.gravGold, MAT_EMISSIVE);
+    setV(g, CX + cosA * 20.6, CY + sinA * 20.6, CZ - 1, PAL.gravGold, MAT_EMISSIVE);
   }
 
-  // 3. CENTRAL VIOLET-GOLD GRAVITY SINGULARITY CORE (r = 7.0) + 4 CARDINAL GIMBAL SPOKES
+  // 3. CENTRAL VIOLET-GOLD GRAVITY SINGULARITY CORE (r = 7.0) + 4 CARDINAL GIMBAL SPOKES inside innerHaloGrid
   // Explicitly clear the inner halo cavity (r < 13.4) before sculpting the spokes & core
   for (let dy = -14; dy <= 14; dy += 1) {
     for (let dx = -14; dx <= 14; dx += 1) {
       if (Math.hypot(dx, dy) < 13.4) {
         for (let dz = -4; dz <= 4; dz += 1) {
-          clearV(g, CX + dx, CY + dy, CZ + dz);
+          clearV(innerHaloGrid, CX + dx, CY + dy, CZ + dz);
         }
       }
     }
@@ -496,18 +497,18 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
   ];
   for (const [ux, uy] of cardinalDirs) {
     strand(
-      g,
+      innerHaloGrid,
       [
         [CX + ux * 14.2, CY + uy * 14.2, CZ],
         [CX + ux * 6.5, CY + uy * 6.5, CZ],
       ],
       PAL.goldMid,
       0.85,
-      MAT_FORGED,
+      MAT_BRONZE,
     );
     if (!isLod1) {
-      setV(g, CX + ux * 10.5, CY + uy * 10.5, CZ + 1, PAL.gravLilac, MAT_EMISSIVE);
-      setV(g, CX + ux * 10.5, CY + uy * 10.5, CZ - 1, PAL.gravLilac, MAT_EMISSIVE);
+      setV(innerHaloGrid, CX + ux * 10.5, CY + uy * 10.5, CZ + 1, PAL.gravLilac, MAT_EMISSIVE);
+      setV(innerHaloGrid, CX + ux * 10.5, CY + uy * 10.5, CZ - 1, PAL.gravLilac, MAT_EMISSIVE);
     }
   }
 
@@ -529,13 +530,13 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
           (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 6);
 
         if (onGoldCage) {
-          setV(g, px, py, pz, d > 6.1 ? PAL.goldSpec : PAL.goldMid, MAT_FORGED);
+          setV(innerHaloGrid, px, py, pz, d > 6.1 ? PAL.goldSpec : PAL.goldMid, MAT_BRONZE);
         } else if (d < 2.6) {
-          setV(g, px, py, pz, PAL.gravCore, MAT_EMISSIVE);
+          setV(innerHaloGrid, px, py, pz, PAL.gravCore, MAT_EMISSIVE);
         } else if (d < 4.3) {
-          setV(g, px, py, pz, ((dx + dy + dz) & 1) === 0 ? PAL.gravGold : PAL.gravLilac, MAT_EMISSIVE);
+          setV(innerHaloGrid, px, py, pz, ((dx + dy + dz) & 1) === 0 ? PAL.gravGold : PAL.gravLilac, MAT_EMISSIVE);
         } else {
-          setV(g, px, py, pz, ((dx * 3 + dy * 5 + dz) & 2) === 0 ? PAL.gravBright : PAL.gravViolet, MAT_EMISSIVE);
+          setV(innerHaloGrid, px, py, pz, ((dx * 3 + dy * 5 + dz) & 2) === 0 ? PAL.gravBright : PAL.gravViolet, MAT_EMISSIVE);
         }
       }
     }
@@ -589,42 +590,81 @@ function buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint) {
 }
 
 
-function ensureKineticChildren(handle, parts) {
-  const root = handle?.object3D;
-  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
-  if (!Array.isArray(root.children)) root.children = [];
-  const existing = new Set();
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.name) existing.add(n.name);
-    if (Array.isArray(n.children)) {
-      for (const c of n.children) walk(c);
+function getOccupiedOffsets(g) {
+  const vs = g.voxelSizeMeters;
+  let minX = g.dimX, minY = g.dimY, minZ = g.dimZ;
+  let maxX = -1, maxY = -1, maxZ = -1;
+  const cells = g.cells;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (cells[base + x] === 0) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
     }
-  };
-  walk(root);
-  for (const p of parts) {
-    if (!p?.node || existing.has(p.node)) continue;
-    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
-    let child;
-    if (typeof root.constructor === 'function' && root.constructor !== Object) {
-      child = new root.constructor();
-      child.name = p.node;
-      child.position.set(piv[0], piv[1], piv[2]);
-    } else {
-      child = {
-        isObject3D: true,
-        type: 'Group',
-        name: p.node,
-        position: { x: piv[0], y: piv[1], z: piv[2] },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-      };
-    }
-    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
-    else root.children.push(child);
-    existing.add(p.node);
   }
+  if (maxX < minX) return { offX: 0, offY: 0, offZ: 0 };
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function attachKineticChild(handle, nodeName, rootGrid, childGrid, pivotVox, lodLevel) {
+  const rootOff = getOccupiedOffsets(rootGrid);
+  const childOff = getOccupiedOffsets(childGrid);
+  const vs = rootGrid.voxelSizeMeters;
+  const px = pivotVox[0] * vs + rootOff.offX;
+  const py = pivotVox[1] * vs + rootOff.offY;
+  const pz = pivotVox[2] * vs + rootOff.offZ;
+  const shiftX = (rootOff.offX - childOff.offX) - px;
+  const shiftY = (rootOff.offY - childOff.offY) - py;
+  const shiftZ = (rootOff.offZ - childOff.offZ) - pz;
+
+  const childHandle = buildCraftAssetHandle(`${entryId}__${nodeName}`, childGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const rawBufs = childHandle?.object3D?.buffers || childHandle?.buffers || [];
+  const buffers = rawBufs.map((b) => {
+    const oldPos = b.positions;
+    const shiftedPos = new Float32Array(oldPos.length);
+    for (let i = 0; i < oldPos.length; i += 3) {
+      shiftedPos[i] = oldPos[i] + shiftX;
+      shiftedPos[i + 1] = oldPos[i + 1] + shiftY;
+      shiftedPos[i + 2] = oldPos[i + 2] + shiftZ;
+    }
+    return {
+      ...b,
+      positions: shiftedPos,
+      name: b.materialKey || b.name || 'brass',
+    };
+  });
+
+  const node = {
+    isObject3D: true,
+    type: 'Group',
+    name: nodeName,
+    isBone: true,
+    position: { x: px, y: py, z: pz },
+    pivot: [px, py, pz],
+    rotation: { x: 0, y: 0, z: 0 },
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers,
+    children: [],
+  };
+  if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
+  handle.object3D.children.push(node);
   return handle;
 }
 
@@ -634,6 +674,12 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
+
+  const innerHaloGrid = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  innerHaloGrid.materialKeys = ['brass'];
+  innerHaloGrid._matIndexByKey = new Map([['brass', 1]]);
 
   const stonePaint = paint('ashlar', PAL.basaltMid);
   const ironPaint = paint('metal', PAL.ironMid);
@@ -641,18 +687,20 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   buildCruciformBaseAndClaws(g, isLod1, stonePaint, bronzePaint, ironPaint);
   buildCurvedIronCradles(g, isLod1, ironPaint, bronzePaint);
-  buildConcentricHalosAndCore(g, isLod1, ironPaint, bronzePaint);
+  buildConcentricHalosAndCore(g, innerHaloGrid, isLod1, ironPaint, bronzePaint);
 
   g.pruneFloatingVoxels({ policy: 'ground' });
   typeof ctx.inspectGrid === "function" && ctx.inspectGrid(g, 'root');
+  typeof ctx.inspectGrid === "function" && ctx.inspectGrid(innerHaloGrid, 'gravity_anchor_inner_halo');
 
-  return ensureKineticChildren(finish(resolvedId, g, ctx, {
+  const handle = finish(resolvedId, g, ctx, {
     spec,
     atomicSpec,
     furnishingMeta,
     kineticParts,
     groundOffsetY: 0,
-  }), kineticParts);
+  });
+  return attachKineticChild(handle, 'gravity_anchor_inner_halo', g, innerHaloGrid, [CX + 0.5, CY + 0.5, CZ + 0.5], ctx?.lodLevel ?? 0);
 }
 
 export const buildVisual = build;

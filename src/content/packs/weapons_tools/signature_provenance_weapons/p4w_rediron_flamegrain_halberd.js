@@ -90,18 +90,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 24;
   const cz = 9;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
+  _w7CraftPaint(g, 'forged_metal');
 
-  const put = (x, y, z, color, channel = 'opaque_voxel') => {
+  const put = (x, y, z, color, channel = 'forged_metal') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (ix < 0 || ix >= W || iy < 0 || iy >= H || iz < 0 || iz >= D) return;
-    if (channel && channel !== 'opaque_voxel') {
-      g.set(ix, iy, iz, color, channel);
-    } else {
-      g.set(ix, iy, iz, color);
-    }
+    g.set(ix, iy, iz, color, channel);
   };
 
   // =========================================================================
@@ -128,7 +127,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         else if (y === 5 || y === 8 || y === 12) col = C.brassHi;
         else if (y >= 12) col = (dx + dz) % 2 === 0 ? C.ironMid : C.ironDark;
         else col = dx < 0 ? C.brassMain : C.brassMid;
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, (y === 0 || y >= 12) ? 'forged_metal' : 'brass');
       }
     }
   }
@@ -153,14 +152,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Crossed wrought-iron langet straps extending slightly past the pole on ±x and ±z
         if (hasLangets && ((Math.abs(dx) <= 1 && Math.abs(dz) === 2) || (Math.abs(dz) <= 1 && Math.abs(dx) === 2))) {
           const isStud = (y % 8 === 0) && (dx === 0 || dz === 0);
-          put(cx + dx, y, cz + dz, isStud ? C.brassHi : ((y % 3 === 0) ? C.ironMid : C.ironDark), 'metallic_forged');
+          put(cx + dx, y, cz + dz, isStud ? C.brassHi : ((y % 3 === 0) ? C.ironMid : C.ironDark), isStud ? 'brass' : 'forged_metal');
           continue;
         }
 
         if (oct > rad) continue;
 
         if (isGripRing) {
-          put(cx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? C.brassHi : C.brassMain, 'metallic_forged');
+          put(cx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? C.brassHi : C.brassMain, 'brass');
           continue;
         }
 
@@ -170,7 +169,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           let col = C.leatherMid;
           if (wrap < 0.7) col = C.leatherDark;
           else if (wrap > 2.65 && dx <= 0) col = C.leatherHi;
-          put(cx + dx, y, cz + dz, col);
+          put(cx + dx, y, cz + dz, col, 'fur');
           continue;
         }
 
@@ -180,7 +179,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (grain === 0 && dx <= 0) col = C.ashHi;
         else if (grain === 2) col = C.ashMid;
         else if (grain === 3) col = C.ashDeep;
-        put(cx + dx, y, cz + dz, col);
+        put(cx + dx, y, cz + dz, col, 'timber');
       }
     }
   }
@@ -203,7 +202,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = C.brassDeep;
         }
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'brass');
       }
     }
   }
@@ -219,7 +218,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = manh <= 1 ? C.emberGlow : C.emberCore;
           put(cx + dx, 135 + dy, z, col, 'emissive_rune');
         } else {
-          put(cx + dx, 135 + dy, z, C.ironDark, 'metallic_forged');
+          put(cx + dx, 135 + dy, z, C.ironDark, 'forged_metal');
         }
       }
     }
@@ -285,7 +284,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           else if (wave > -0.78) col = C.deepFlame;
           else col = C.flameShadow;
         }
-        put(ix, y, cz + dz, col, 'metallic_forged');
+        put(ix, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -318,7 +317,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = C.ironMid;
         }
-        put(bx, by + dy, cz + dz, col, 'metallic_forged');
+        put(bx, by + dy, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -333,7 +332,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let dx = -halfX; dx <= halfX; dx++) {
       for (let dz = -halfZ; dz <= halfZ; dz++) {
         if (Math.abs(dx) === halfX && Math.abs(dz) === halfZ) continue;
-        put(cx + dx, y, cz + dz, Math.abs(dx) >= halfX - 1 ? C.brassHi : C.brassMain, 'metallic_forged');
+        put(cx + dx, y, cz + dz, Math.abs(dx) >= halfX - 1 ? C.brassHi : C.brassMain, 'brass');
       }
     }
   }
@@ -366,7 +365,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = (y % 3 === 0) ? C.deepFlame : C.ironDark;
         }
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -383,7 +382,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

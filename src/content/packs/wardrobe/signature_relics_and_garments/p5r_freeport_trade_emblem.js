@@ -93,9 +93,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_GLAZE = 'glazed_ceramic';
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_GLAZE = 'glaze';
+const MAT_FORGED = 'brass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -402,6 +402,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const walnutPaint = paint('timber', PAL.walnutMid);
   const enamelPaint = paint('glaze', PAL.enamelMid);

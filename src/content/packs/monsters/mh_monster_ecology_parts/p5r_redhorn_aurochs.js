@@ -4,12 +4,12 @@
  *
  * Pure hard-surface micro-voxel monster ecology specimen (VS = 0.008m, groundOffsetY === 0):
  * - Chamfered charred-oak specimen plinth with carved under-arch recesses (g.clear()) and
- *   riveted forged-iron corner brackets and central skull-cradle stanchion (metallic_forged).
+ *   riveted forged-iron corner brackets and central skull-cradle stanchion (forged_metal).
  * - Rugged scorched-brown and weathered ivory aurochs frontal skull crown with carved orbital
  *   and nasal notches (g.clear()), ossified horn pedicles, and a riveted wrought-iron bridge yoke.
  * - Symmetric massive redhorn aurochs horns sweeping outward, forward, and gracefully upward,
  *   sculpted with helical spiral growth-ring ridges transitioning from dark-brown root through
- *   layered oxblood-crimson keratin to metallic dark-crimson iron-hardened tips (metallic_forged),
+ *   layered oxblood-crimson keratin to metallic dark-crimson iron-hardened tips (forged_metal),
  *   cinched with forged-iron retaining collars.
  */
 
@@ -70,8 +70,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'fur';
+const MAT_METAL = 'forged_metal';
 
 // 21-shade charred oak, scorched frontal bone, umber-to-crimson keratin, red-iron tips & forged wrought iron
 const PAL = Object.freeze({
@@ -95,12 +95,12 @@ const PAL = Object.freeze({
   hornScarlet: 0xb52b21,
   hornHighlight: 0xd64533,
 
-  // Hardened metallic dark-crimson red-iron horn tips (metallic_forged)
+  // Hardened metallic dark-crimson red-iron horn tips (forged_metal)
   redIronDark: 0x4d1717,
   redIronMid: 0x7a2422,
   redIronBright: 0xb03c35,
 
-  // Forged wrought-iron retaining collars, yoke & plinth brackets (metallic_forged)
+  // Forged wrought-iron retaining collars, yoke & plinth brackets (forged_metal)
   ironShadow: 0x1c2029,
   ironDark: 0x2e3542,
   ironMid: 0x4d5668,
@@ -232,7 +232,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = y === 6
             ? (isRim ? PAL.oakEdge : PAL.oakMid)
             : (isRim || grain ? PAL.oakMid : PAL.oakDeep);
-          put(x, y, z, col, MAT_SOLID);
+          put(x, y, z, col, 'timber');
         }
       }
     }
@@ -307,7 +307,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const boost = isSagittalRidge
             ? 0.75
             : (isCrest ? 0.45 : (t < 0.28 || nz < -0.35 ? -0.42 : 0.08));
-          put(x, y, z, boneShade(x, y, z, boost), MAT_SOLID);
+          put(x, y, z, boneShade(x, y, z, boost), 'plaster');
         }
       }
     }
@@ -322,12 +322,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       const bx = cx + sx * (11.5 + Math.cos(ang) * 3.4);
       const by = 14.5 + Math.sin(ang) * 3.6;
       const bz = cz + 6.5 + Math.sin(ang) * 1.5;
-      fillSphere(bx, by, bz, 1.3, 1.2, 1.4, PAL.boneIvory, MAT_SOLID);
+      fillSphere(bx, by, bz, 1.3, 1.2, 1.4, PAL.boneIvory, 'plaster');
     }
   }
   clearSphere(cx, 10.5, cz + 10.5, 3.4, 2.8, 3.2);
 
-  // Heavy riveted forged-iron yoke strap binding the frontal skull boss centrally (metallic_forged)
+  // Heavy riveted forged-iron yoke strap binding the frontal skull boss centrally (forged_metal)
   for (let y = 7; y <= 35; y += 1) {
     for (let dz = -11; dz <= 12; dz += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
@@ -366,7 +366,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const p3 = [cx + s * 39.5, 67.5, cz + 18.0];
 
     // Rugged ossified bone pedicle burr collar joining skull to horn base
-    fillSphere(p0[0], p0[1], p0[2], 6.8, 7.2, 6.8, (x, y, z) => boneShade(x, y, z, -0.25), MAT_SOLID);
+    fillSphere(p0[0], p0[1], p0[2], 6.8, 7.2, 6.8, (x, y, z) => boneShade(x, y, z, -0.25), 'plaster');
 
     const STEPS = 140;
     for (let i = 0; i <= STEPS; i += 1) {
@@ -421,19 +421,19 @@ export function build(idOrCtx = {}, maybeCtx) {
           const gz = pz + vz * a + wz * b;
 
           if (inIronBand && ellDist >= baseR - 0.4) {
-            // Riveted wrought-iron retaining band (metallic_forged)
+            // Riveted wrought-iron retaining band (forged_metal)
             const isRivet = !isBandEdge && Math.abs(Math.cos(theta * 4)) > 0.92;
             const col = isRivet
               ? PAL.ironHighlight
               : (isBandEdge ? PAL.ironShadow : (ellDist > baseR + 0.5 ? PAL.ironMid : PAL.ironDark));
             put(gx, gy, gz, col, MAT_METAL);
           } else if (t >= 0.72) {
-            // Metallic dark-crimson hardened red-iron horn tips (metallic_forged)
+            // Metallic dark-crimson hardened red-iron horn tips (forged_metal)
             const tipF = (t - 0.72) / 0.28;
             let col = PAL.redIronDark;
             if (tipF > 0.62 || (ridgeWave > 0.45 && tipF > 0.25)) col = PAL.redIronBright;
             else if (tipF > 0.25 || b > 0) col = PAL.redIronMid;
-            put(gx, gy, gz, col, MAT_METAL);
+            put(gx, gy, gz, col, 'plaster');
           } else {
             // Keratin horn color gradient: dark charred brown root -> deep oxblood -> bright crimson spiral ridges
             const n = hash3(Math.round(gx), Math.round(gy), Math.round(gz));
@@ -451,7 +451,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               else if (ridgeWave < -0.3) col = PAL.hornOxblood;
               else col = n > 0.45 ? PAL.hornScarlet : PAL.hornCrimson;
             }
-            put(gx, gy, gz, col, MAT_SOLID);
+            put(gx, gy, gz, col, 'plaster');
           }
         }
       }
@@ -481,10 +481,12 @@ export default Object.freeze({
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['fur'];
+  g._matIndexByKey = new Map([['fur', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === 'fur' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

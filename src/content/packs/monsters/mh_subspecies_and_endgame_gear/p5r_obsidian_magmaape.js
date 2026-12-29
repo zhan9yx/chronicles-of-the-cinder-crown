@@ -133,18 +133,18 @@ function sweepSteppedObsidianSpike(g, pts, rStart, rEnd, steps = 34) {
               py,
               pz,
               isCore ? PAL.magmaAmber : (u > 0.5 ? PAL.magmaOrange : PAL.magmaCrimson),
-              isCore ? 'emissive_rune' : 'translucent_crystal'
+              isCore ? 'emissive_rune' : 'glass'
             );
           } else if (u > 0.86 && isSurface) {
             // Superheated volcanic-glass cleavage edge near the spike tip
-            g.set(px, py, pz, u > 0.93 ? PAL.obsSheen : PAL.obsGlint, 1);
+            g.set(px, py, pz, u > 0.93 ? PAL.obsSheen : PAL.obsGlint, 'stone');
           } else if (isFacetRidge) {
-            g.set(px, py, pz, ((py + pz) & 1) === 0 ? PAL.obsGlint : PAL.obsMid, 1);
+            g.set(px, py, pz, ((py + pz) & 1) === 0 ? PAL.obsGlint : PAL.obsMid, 'stone');
           } else if (isSurface) {
             const col = ((px + py + pz) & 2) === 0 ? PAL.obsIndigo : PAL.obsDeep;
-            g.set(px, py, pz, col, 1);
+            g.set(px, py, pz, col, 'stone');
           } else {
-            g.set(px, py, pz, PAL.obsBlack, 1);
+            g.set(px, py, pz, PAL.obsBlack, 'stone');
           }
         }
       }
@@ -155,7 +155,10 @@ function sweepSteppedObsidianSpike(g, pts, rStart, rEnd, steps = 34) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const rawG = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  rawG.materialKeys = ['stone'];
+  rawG._matIndexByKey = new Map([['stone', 1]]);
+  const g = _w7CraftPaint(rawG, 'ashlar');
 
   // =========================================================================
   // 1. HEAVY FACETED OBSIDIAN GIANT-APE KNUCKLE GAUNTLET SHELL (Grounded y = 0..25)
@@ -196,7 +199,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isInnerVault) {
           // Charred inner ape bone ribs inside the hollow palm cavity
           const isRib = (Math.abs(dx) % 6 === 0) || (z % 7 === 0);
-          g.set(px, y, z, isRib ? PAL.boneAsh : PAL.boneChar, 1);
+          g.set(px, y, z, isRib ? PAL.boneAsh : PAL.boneChar, 'plaster');
         } else if (isDeepFissure) {
           const isHot = ((px + y + z) % 3 === 0);
           g.set(
@@ -212,7 +215,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             y,
             z,
             ((px + y) & 1) === 0 ? PAL.magmaCrimson : PAL.magmaRed,
-            'translucent_crystal'
+            'glass'
           );
         } else if (y === topY) {
           // Sharp chiseled obsidian dorsal facets with volcanic glass edge highlights
@@ -220,16 +223,16 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = isFacetEdge
             ? PAL.obsGlint
             : (((px + z) & 2) === 0 ? PAL.obsMid : PAL.obsIndigo);
-          g.set(px, y, z, col, 1);
+          g.set(px, y, z, col, 'stone');
         } else if (y <= 1) {
-          g.set(px, y, z, ((px + z) & 1) === 0 ? PAL.obsBlack : PAL.basaltChar, 1);
+          g.set(px, y, z, ((px + z) & 1) === 0 ? PAL.obsBlack : PAL.basaltChar, 'stone');
         } else if (isOuter) {
           const col = ((px + y + z) & 3) === 0
             ? PAL.slagRust
             : (((y + z) & 1) === 0 ? PAL.obsDeep : PAL.obsIndigo);
-          g.set(px, y, z, col, 1);
+          g.set(px, y, z, col, 'stone');
         } else {
-          g.set(px, y, z, PAL.obsBlack, 1);
+          g.set(px, y, z, PAL.obsBlack, 'stone');
         }
       }
     }
@@ -243,7 +246,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d <= 0.85) {
           g.clear(CX + dx, y, z);
         } else if (d <= 1.0 && z <= 9) {
-          g.set(CX + dx, y, z, ((dx + y) & 1) === 0 ? PAL.bonePale : PAL.boneAsh, 1);
+          g.set(CX + dx, y, z, ((dx + y) & 1) === 0 ? PAL.bonePale : PAL.boneAsh, 'plaster');
         }
       }
     }
@@ -313,13 +316,13 @@ export function build(idOrCtx = {}, maybeCtx) {
       const col = isRivet
         ? PAL.ironRivet
         : (isBandEdge ? PAL.ironChar : (isCenterBar ? PAL.ironBright : PAL.ironMid));
-      g.set(px, topY, z, col, 'metallic_forged');
+      g.set(px, topY, z, col, 'forged_metal');
 
       // Side flange wrapping down to y = 1 on both wrist flanks
       if (nx >= 0.9) {
         for (let y = 1; y <= topY; y += 1) {
           const sCol = (isCenterBar && y === 6) ? PAL.ironRivet : (isBandEdge ? PAL.ironChar : PAL.ironMid);
-          g.set(px, y, z, sCol, 'metallic_forged');
+          g.set(px, y, z, sCol, 'forged_metal');
         }
       }
     }
@@ -330,7 +333,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rx = CX + side * 18;
     const ry = 6;
     const rz = 15;
-    g.box(CX + side * 15, 5, 14, rx, 7, 16, PAL.ironMid, 'metallic_forged');
+    g.box(CX + side * 15, 5, 14, rx, 7, 16, PAL.ironMid, 'forged_metal');
     for (let dy = -3; dy <= 3; dy += 1) {
       for (let dz = -3; dz <= 3; dz += 1) {
         const r = Math.hypot(dy, dz);
@@ -339,7 +342,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (py < 0 || !g.inBounds(rx, py, pz)) continue;
         if (r >= 1.8 && r <= 3.3) {
           const col = r > 2.7 ? PAL.ironRivet : ((dy + dz) & 1) === 0 ? PAL.ironBright : PAL.ironChar;
-          g.set(rx, py, pz, col, 'metallic_forged');
+          g.set(rx, py, pz, col, 'forged_metal');
         } else if (r < 1.8) {
           g.clear(rx, py, pz);
         }
@@ -369,13 +372,13 @@ export default Object.freeze({
   furnishingMeta,
 });
 
-function _w7CraftPaint(g, defaultPreset = 'fur') {
+function _w7CraftPaint(g, defaultPreset = 'ashlar') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -84,10 +84,10 @@ function sculptButtFinialAndStarwoodShaft(g) {
         if (y === 3 && isEdge && (Math.abs(dx) === 0 || Math.abs(dz) === 0)) {
           g.set(CX + dx, y, CZ + dz, PAL.prismCyan, 'emissive_rune');
         } else if (y === 6 && isEdge) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldTrim, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldTrim, 'brass');
         } else {
           const col = y === 0 || isEdge ? PAL.silverBright : PAL.silverDeep;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -106,23 +106,24 @@ function sculptButtFinialAndStarwoodShaft(g) {
         const isOuter = Math.abs(dx) === r || Math.abs(dz) === r;
 
         if (isRing) {
-          const col = (y === 63 || (isOuter && (dx === 0 || dz === 0))) ? PAL.goldBright : PAL.silverMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          const isGold = y === 63 || (isOuter && (dx === 0 || dz === 0));
+          const col = isGold ? PAL.goldBright : PAL.silverMid;
+          g.set(CX + dx, y, CZ + dz, col, isGold ? 'brass' : 'forged_metal');
         } else if (isLowerGrip || isUpperGrip) {
           const spiral = (y + dx + dz) % 4;
           const col = spiral === 0 ? PAL.goldTrim : (spiral === 2 ? PAL.gripVelvet : PAL.gripDeep);
-          g.set(CX + dx, y, CZ + dz, col, spiral === 0 ? 'metallic_forged' : undefined);
+          g.set(CX + dx, y, CZ + dz, col, spiral === 0 ? 'brass' : 'fabric');
         } else {
           // Double-helical engraved-silver mana conduit winding up the starwood shaft
           const ang = Math.atan2(dz, dx);
           const helix = Math.sin(ang * 2 + y * 0.28);
           if (isOuter && helix > 0.72) {
-            g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'metallic_forged');
+            g.set(CX + dx, y, CZ + dz, PAL.silverBright, 'forged_metal');
           } else if (isOuter && helix < -0.78 && (y % 4 === 0)) {
             g.set(CX + dx, y, CZ + dz, PAL.prismCyan, 'emissive_rune');
           } else {
             const col = isOuter ? ((dx === 0 || dz === 0) ? PAL.woodViolet : PAL.woodIndigo) : PAL.woodDeep;
-            g.set(CX + dx, y, CZ + dz, col);
+            g.set(CX + dx, y, CZ + dz, col, 'timber');
           }
         }
       }
@@ -147,10 +148,10 @@ function sculptSilverCalyxAndOcularHalo(g) {
         const isRim = dist >= rOuter + petal - 1.1;
         const isGoldRib = Math.abs(Math.cos(ang * 3)) > 0.88 && isRim;
         if (isGoldRib) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldBright, 'brass');
         } else {
           const col = isRim ? PAL.silverBright : (y <= 66 ? PAL.silverDeep : PAL.silverMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -181,10 +182,10 @@ function sculptSilverCalyxAndOcularHalo(g) {
           const lCol = y >= 92 ? PAL.prismGold : (dx < 0 ? PAL.prismCyan : PAL.prismMagenta);
           g.set(CX + dx, y, CZ + dz, lCol, 'emissive_rune');
         } else if (isInnerRim) {
-          g.set(CX + dx, y, CZ + dz, PAL.goldTrim, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.goldTrim, 'brass');
         } else {
           const col = isOuterRim ? PAL.silverBright : (dz === 0 ? PAL.silverDark : PAL.silverMid);
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -196,8 +197,9 @@ function sculptSilverCalyxAndOcularHalo(g) {
     if (y === 78 || y === 79) {
       for (let dx = -10; dx <= 10; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
-          const col = (y === 78 && dz === 0) ? PAL.goldBright : PAL.silverMid;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          const isGold = y === 78 && dz === 0;
+          const col = isGold ? PAL.goldBright : PAL.silverMid;
+          g.set(CX + dx, y, CZ + dz, col, isGold ? 'brass' : 'forged_metal');
         }
       }
     }
@@ -207,7 +209,7 @@ function sculptSilverCalyxAndOcularHalo(g) {
         const dist = Math.hypot(dx, dz);
         if (dist > 5.8 || dist < 4.1) continue;
         const isStud = (Math.abs(dx) === 0 || Math.abs(dz) === 0) && y === 79;
-        g.set(CX + dx, y, CZ + dz, isStud ? PAL.goldBright : PAL.silverBright, 'metallic_forged');
+        g.set(CX + dx, y, CZ + dz, isStud ? PAL.goldBright : PAL.silverBright, isStud ? 'brass' : 'forged_metal');
       }
     }
   }
@@ -259,10 +261,10 @@ function sculptRefractingPrismHorn(g) {
           ];
           const col = spectralCols[(sector + Math.floor(t * 3)) % 6];
           const isEmissive = t > 0.25 || sector === 0 || sector === 3 || sector === 4;
-          g.set(CX + dx, y, CZ + dz, col, isEmissive ? 'emissive_rune' : undefined);
+          g.set(CX + dx, y, CZ + dz, col, isEmissive ? 'emissive_rune' : 'glass');
         } else {
           const coreCol = t < 0.25 ? PAL.prismIndigo : (t < 0.65 ? PAL.prismBlue : PAL.prismCyan);
-          g.set(CX + dx, y, CZ + dz, coreCol, t > 0.55 ? 'emissive_rune' : undefined);
+          g.set(CX + dx, y, CZ + dz, coreCol, t > 0.55 ? 'emissive_rune' : 'glass');
         }
       }
     }
@@ -274,10 +276,10 @@ function sculptRefractingPrismHorn(g) {
       const x = CX + side * (5 + Math.floor(s * 0.7));
       const y = 70 + s;
       const col = s >= 4 ? PAL.prismMagenta : (s >= 2 ? PAL.prismViolet : PAL.prismIndigo);
-      g.set(x, y, CZ, col, s >= 3 ? 'emissive_rune' : undefined);
+      g.set(x, y, CZ, col, s >= 3 ? 'emissive_rune' : 'glass');
       if (s <= 3) {
-        g.set(x, y, CZ - 1, PAL.prismIndigo);
-        g.set(x, y, CZ + 1, PAL.prismBlue);
+        g.set(x, y, CZ - 1, PAL.prismIndigo, 'glass');
+        g.set(x, y, CZ + 1, PAL.prismBlue, 'glass');
       }
     }
   }
@@ -288,7 +290,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
 
   sculptButtFinialAndStarwoodShaft(g);
   sculptSilverCalyxAndOcularHalo(g);
@@ -306,13 +311,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export default { id, atomicSpec, furnishingMeta, build };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'timber') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

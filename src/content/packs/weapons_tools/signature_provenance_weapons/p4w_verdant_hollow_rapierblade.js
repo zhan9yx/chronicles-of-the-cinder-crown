@@ -40,9 +40,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'forged_metal';
+const MAT_GRIP = 'fur';
+const MAT_WOOD = 'timber';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 17 阶脉银青钢、雕叶鎏金、翠枝碧玉与苔绿鹿皮色板（全整数 RGB）
@@ -196,11 +198,12 @@ function buildDeerhideGrip(g, cx, cz) {
           if (spiral === 0 && (y % 8 === 0 || y % 8 === 4)) {
             setV(g, x, y, z, PAL.goldMid, MAT_FORGED);
           } else if (spiral === 0) {
-            setV(g, x, y, z, PAL.deerDark, MAT_SOLID);
+            setV(g, x, y, z, PAL.deerDark, MAT_GRIP);
           } else if (spiral === 2) {
-            setV(g, x, y, z, PAL.deerLight, MAT_SOLID);
+            setV(g, x, y, z, PAL.deerLight, MAT_GRIP);
           } else {
-            setV(g, x, y, z, Math.abs(x - cx) < 1.2 && Math.abs(z - cz) < 1.2 ? PAL.woodCore : PAL.deerMid, MAT_SOLID);
+            const isCore = Math.abs(x - cx) < 1.2 && Math.abs(z - cz) < 1.2;
+            setV(g, x, y, z, isCore ? PAL.woodCore : PAL.deerMid, isCore ? MAT_WOOD : MAT_GRIP);
           }
         }
       }
@@ -442,6 +445,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = _w7CraftPaint(grid(48, 160, 26, VS));
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
   const cx = 24;
   const cz = 13;
 
@@ -474,7 +479,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

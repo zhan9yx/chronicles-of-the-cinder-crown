@@ -92,8 +92,11 @@ const PAL = Object.freeze({
   oreCore: 0xffd56b,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_STONE = 'stone';
+const MAT_TIMBER = 'timber';
+const MAT_FUR = 'fur';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 /**
@@ -122,14 +125,14 @@ function buildPommel(g, cx, cz) {
   // 4 cardinal forged-iron impact studs around pommel equator
   const studs = [[4, 0], [-4, 0], [0, 4], [0, -4]];
   for (const [sx, sz] of studs) {
-    g.box(cx + sx, 3, cz + sz, cx + sx, 4, cz + sz, PAL.bronzeBright, MAT_METAL);
+    g.box(cx + sx, 3, cz + sz, cx + sx, 4, cz + sz, PAL.bronzeBright, MAT_BRASS);
   }
   // Bronze pommel-to-haft transition collar (y = 8..9)
   for (let dx = -2; dx <= 2; dx++) {
     for (let dz = -2; dz <= 2; dz++) {
       if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
-      g.set(cx + dx, 8, cz + dz, PAL.bronzeDark, MAT_METAL);
-      g.set(cx + dx, 9, cz + dz, PAL.bronzeBright, MAT_METAL);
+      g.set(cx + dx, 8, cz + dz, PAL.bronzeDark, MAT_BRASS);
+      g.set(cx + dx, 9, cz + dz, PAL.bronzeBright, MAT_BRASS);
     }
   }
 }
@@ -162,7 +165,8 @@ function buildHaftAndGrips(g, cx, cz) {
 
         if (isBolster) {
           const col = (dx + dz) % 2 === 0 ? PAL.ironBright : PAL.bronzeDark;
-          g.set(x, y, z, col, MAT_METAL);
+          const mat = (dx + dz) % 2 === 0 ? MAT_METAL : MAT_BRASS;
+          g.set(x, y, z, col, mat);
           continue;
         }
 
@@ -177,14 +181,14 @@ function buildHaftAndGrips(g, cx, cz) {
               col = PAL.sinewCrimson;
             }
           }
-          g.set(x, y, z, col, MAT_MATTE);
+          g.set(x, y, z, col, MAT_FUR);
           continue;
         }
 
         // Exposed ironwood grain with subtle vertical fluting
         const grain = ((x * 3 + z * 5 + (y >> 2)) % 5 + 5) % 5;
         const col = grain === 0 ? PAL.woodDark : (grain === 3 ? PAL.woodGrain : PAL.woodMid);
-        g.set(x, y, z, col, MAT_MATTE);
+        g.set(x, y, z, col, MAT_TIMBER);
       }
     }
 
@@ -192,7 +196,7 @@ function buildHaftAndGrips(g, cx, cz) {
     if (y >= 47 && y <= 61) {
       const isRivet = y === 50 || y === 55 || y === 60;
       for (const side of [-2, 2]) {
-        g.set(cx + side, y, cz, isRivet ? PAL.bronzeBright : PAL.ironBright, MAT_METAL);
+        g.set(cx + side, y, cz, isRivet ? PAL.bronzeBright : PAL.ironBright, isRivet ? MAT_BRASS : MAT_METAL);
         g.set(cx + side, y, cz - 1, PAL.ironDark, MAT_METAL);
         g.set(cx + side, y, cz + 1, PAL.ironDark, MAT_METAL);
       }
@@ -242,7 +246,7 @@ function buildCragbackHead(g, cx, cz) {
           col = PAL.rockDark;
         }
 
-        g.set(x, y, z, col, MAT_MATTE);
+        g.set(x, y, z, col, MAT_STONE);
       }
     }
   }
@@ -257,7 +261,7 @@ function buildCragbackHead(g, cx, cz) {
   // Forged-iron central cross-brace on striking face
   g.box(fx, yCenter - 1, cz - 5, fx, yCenter + 1, cz + 5, PAL.ironDark, MAT_METAL);
   g.box(fx, yCenter - 6, cz - 1, fx, yCenter + 6, cz + 1, PAL.ironDark, MAT_METAL);
-  g.set(fx + 1, yCenter, cz, PAL.bronzeBright, MAT_METAL);
+  g.set(fx + 1, yCenter, cz, PAL.bronzeBright, MAT_BRASS);
 
   // Dorsal Cragback rocky ridge spines along the top of the hammerhead (y = 89..93)
   const spines = [
@@ -275,7 +279,7 @@ function buildCragbackHead(g, cx, cz) {
       for (let x = xStart; x <= xEnd; x++) {
         for (let dz = -hz; dz <= hz; dz++) {
           const col = y === sp.yTop ? PAL.rockRidge : (Math.abs(dz) === hz ? PAL.rockLight : PAL.rockDark);
-          g.set(x, y, cz + dz, col, MAT_MATTE);
+          g.set(x, y, cz + dz, col, MAT_STONE);
         }
       }
     }
@@ -300,7 +304,7 @@ function buildCragbackHead(g, cx, cz) {
       const isCore = i % 3 === 0;
       g.set(vx, vy, zOuter, isCore ? PAL.oreCore : PAL.oreAmber, MAT_RUNE);
       // Dark scorched rock rim around mineral fissure
-      if (g.isSolid(vx, vy - 1, zOuter)) g.set(vx, vy - 1, zOuter, PAL.rockAbyss, MAT_MATTE);
+      if (g.isSolid(vx, vy - 1, zOuter)) g.set(vx, vy - 1, zOuter, PAL.rockAbyss, MAT_STONE);
     }
     // Protruding crystal cluster nestled at the mid-side crag crevice
     const kx = cx + 9;
@@ -340,7 +344,7 @@ function buildIronBandsAndRearPeen(g, cx, cz) {
           if (!adjRock) continue;
           const isRivet = (y === yCenter || Math.abs(y - yCenter) === 6) && x === bx;
           const col = isRivet ? PAL.bronzeBright : ((y + z) % 2 === 0 ? PAL.ironBright : PAL.ironMid);
-          g.set(x, y, z, col, MAT_METAL);
+          g.set(x, y, z, col, isRivet ? MAT_BRASS : MAT_METAL);
         }
       }
     }
@@ -397,6 +401,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_STONE];
+  g._matIndexByKey = new Map([[MAT_STONE, 1]]);
   const cx = 22;
   const cz = 16;
 

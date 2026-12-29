@@ -131,7 +131,7 @@ function buildCastIronTray(g, pal) {
         const z = CZ + dz;
         const isSearedFloor = y === 3 && d < 0.76;
         const col = isSearedFloor ? pal.ironFloor(x, y, z) : pal.ironBody(x, y, z);
-        g.set(x, y, z, col, 'hammered_iron');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -151,7 +151,7 @@ function buildCastIronTray(g, pal) {
           const x = CX + dx;
           const z = CZ + dz;
           const col = y === 5 ? pal.ironRim(x, y, z) : pal.ironBody(x, y, z);
-          g.set(x, y, z, col, 'hammered_iron');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
@@ -171,7 +171,7 @@ function buildCastIronTray(g, pal) {
       ],
       pal.ironRim,
       0,
-      'hammered_iron'
+      'iron'
     );
     strand(
       g,
@@ -183,7 +183,7 @@ function buildCastIronTray(g, pal) {
       ],
       pal.ironBody,
       0,
-      'hammered_iron'
+      'iron'
     );
   }
 }
@@ -270,7 +270,7 @@ function buildRibeyeSteak(g, pal) {
           }
         }
 
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
@@ -303,12 +303,12 @@ function buildBlackPepperSauce(g, pal, topHeights, isLod1) {
     if (inPour || inRibbon) {
       const sheen = hash2D(x, z, 31) > 0.78;
       const col = sheen ? pal.sauceSheen(x, topY, z) : pal.sauceDark(x, topY, z);
-      g.set(x, topY, z, col, 'glazed_ceramic');
+      g.set(x, topY, z, col, 'glaze');
 
       // Cascade sauce down the front-right steak wall when near edge
       if (s.dist > 0.82 && s.u > 1.0) {
         for (let y = 4; y < topY; y += 1) {
-          g.set(x, y, z, pal.sauceDeep(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.sauceDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -333,7 +333,7 @@ function buildBlackPepperSauce(g, pal, topHeights, isLod1) {
       let col = pal.sauceDark(x, 4, z);
       if (isRim) col = pal.sauceDeep(x, 4, z);
       else if (isHighlight) col = pal.sauceSheen(x, 4, z);
-      g.set(x, 4, z, col, 'glazed_ceramic');
+      g.set(x, 4, z, col, 'glaze');
     }
   }
 
@@ -365,7 +365,7 @@ function buildBlackPepperSauce(g, pal, topHeights, isLod1) {
       const py = topY !== undefined ? topY + 1 : 5;
       if (py >= GRID_H - 1) continue;
       const col = i % 3 === 0 ? pal.pepperCore(px, py, pz) : pal.pepperBlack(px, py, pz);
-      g.set(px, py, pz, col);
+      g.set(px, py, pz, col, 'plaster');
     }
   }
 }
@@ -386,7 +386,7 @@ function buildCompoundButter(g, pal, isLod1) {
       if (r + lobe <= 1.0) {
         const x = bx + dx;
         const z = bz + dz;
-        g.set(x, 10, z, pal.butterMelted(x, 10, z), 'glazed_ceramic');
+        g.set(x, 10, z, pal.butterMelted(x, 10, z), 'glaze');
       }
     }
   }
@@ -401,11 +401,12 @@ function buildCompoundButter(g, pal, isLod1) {
       [11, 2.5],
       [12, 1.8],
     ],
-    pal.butterPat
+    pal.butterPat,
+    'glaze'
   );
 
   // Subtle warm top highlight on butter crown
-  g.ellipsoid(bx, 12.1, bz, 1.3, 0.5, 1.3, pal.butterHighlight);
+  g.ellipsoid(bx, 12.1, bz, 1.3, 0.5, 1.3, pal.butterHighlight, 'glaze');
 
   // Micro chive and parsley herb flecks embedded in compound butter (LOD0 only)
   if (!isLod1) {
@@ -420,7 +421,7 @@ function buildCompoundButter(g, pal, isLod1) {
     ];
     for (let i = 0; i < herbSpots.length; i += 1) {
       const [hx, hy, hz] = herbSpots[i];
-      g.set(hx, hy, hz, i % 2 === 0 ? pal.herbBright(hx, hy, hz) : pal.herbDark(hx, hy, hz));
+      g.set(hx, hy, hz, i % 2 === 0 ? pal.herbBright(hx, hy, hz) : pal.herbDark(hx, hy, hz), 'foliage');
     }
   }
 }
@@ -439,20 +440,20 @@ function buildBlisteredTomatoes(g, pal, isLod1) {
 
   for (let i = 0; i < tomatoes.length; i += 1) {
     const t = tomatoes[i];
-    g.ellipsoid(t.x, t.y, t.z, t.rx, t.ry, t.rz, pal.tomatoRuby, 'glazed_ceramic');
+    g.ellipsoid(t.x, t.y, t.z, t.rx, t.ry, t.rz, pal.tomatoRuby, 'glaze');
     // Glossy specular shoulder highlight
-    g.set(t.x - 1, t.y + 2, t.z - 1, pal.tomatoGloss(t.x - 1, t.y + 2, t.z - 1), 'glazed_ceramic');
+    g.set(t.x - 1, t.y + 2, t.z - 1, pal.tomatoGloss(t.x - 1, t.y + 2, t.z - 1), 'glaze');
     // Roasted skin blister char spot
-    g.set(t.x + 1, t.y + 1, t.z + 1, pal.tomatoBlister(t.x + 1, t.y + 1, t.z + 1));
+    g.set(t.x + 1, t.y + 1, t.z + 1, pal.tomatoBlister(t.x + 1, t.y + 1, t.z + 1), 'glaze');
     if (!isLod1) {
-      g.set(t.x + 2, t.y, t.z + 1, pal.tomatoBlister(t.x + 2, t.y, t.z + 1));
+      g.set(t.x + 2, t.y, t.z + 1, pal.tomatoBlister(t.x + 2, t.y, t.z + 1), 'glaze');
     }
     // Green calyx star on top of each tomato
     const cy = Math.round(t.y + t.ry);
-    g.set(t.x, cy, t.z, pal.vineGreen(t.x, cy, t.z));
+    g.set(t.x, cy, t.z, pal.vineGreen(t.x, cy, t.z), 'foliage');
     if (!isLod1) {
-      g.set(t.x + 1, cy, t.z, pal.vineDark(t.x + 1, cy, t.z));
-      g.set(t.x, cy, t.z - 1, pal.vineDark(t.x, cy, t.z - 1));
+      g.set(t.x + 1, cy, t.z, pal.vineDark(t.x + 1, cy, t.z), 'foliage');
+      g.set(t.x, cy, t.z - 1, pal.vineDark(t.x, cy, t.z - 1), 'foliage');
     }
   }
 
@@ -468,7 +469,8 @@ function buildBlisteredTomatoes(g, pal, isLod1) {
       [CX + 15, 9, CZ - 4],
     ],
     pal.vineGreen,
-    0
+    0,
+    'foliage'
   );
   // Branchlet down to the front tomato
   strand(
@@ -478,7 +480,8 @@ function buildBlisteredTomatoes(g, pal, isLod1) {
       [CX + 10, 9, CZ - 3],
     ],
     pal.vineDark,
-    0
+    0,
+    'foliage'
   );
 }
 
@@ -538,11 +541,11 @@ function buildCharredAsparagus(g, pal) {
       return y >= 6 ? pal.asparagusBright(x, y, z) : pal.asparagusMid(x, y, z);
     };
 
-    strand(g, pts, spearPaint, 0.75);
+    strand(g, pts, spearPaint, 0.75, 'foliage');
 
     // Tapered spearhead tip at the right end
     const tip = pts[pts.length - 1];
-    g.ellipsoid(tip[0] + 1.2, tip[1], tip[2], 1.5, 0.85, 0.85, pal.asparagusTip);
+    g.ellipsoid(tip[0] + 1.2, tip[1], tip[2], 1.5, 0.85, 0.85, pal.asparagusTip, 'foliage');
   }
 }
 
@@ -558,10 +561,10 @@ function buildRoastedGarlic(g, pal) {
   ];
 
   for (const c of cloves) {
-    g.ellipsoid(c.x, c.y, c.z, c.rx, c.ry, c.rz, pal.garlicGolden);
+    g.ellipsoid(c.x, c.y, c.z, c.rx, c.ry, c.rz, pal.garlicGolden, 'plaster');
     // Caramelized toasted tip on each roasted clove
-    g.set(c.x + 1, c.y + 1, c.z, pal.garlicToasted(c.x + 1, c.y + 1, c.z));
-    g.set(c.x - 1, c.y + 1, c.z, pal.garlicCream(c.x - 1, c.y + 1, c.z));
+    g.set(c.x + 1, c.y + 1, c.z, pal.garlicToasted(c.x + 1, c.y + 1, c.z), 'glaze');
+    g.set(c.x - 1, c.y + 1, c.z, pal.garlicCream(c.x - 1, c.y + 1, c.z), 'plaster');
   }
 }
 
@@ -588,22 +591,23 @@ function buildBabyPotatoes(g, pal, isLod1) {
         [6, p.r1 - 0.3],
         [p.topY, p.r2],
       ],
-      pal.potatoSkin
+      pal.potatoSkin,
+      'plaster'
     );
 
     if (p.halved) {
       // Fluffy golden-cream roasted cut face on top
-      g.ellipsoid(p.x, p.topY, p.z, p.r2 - 0.25, 0.55, p.r2 - 0.25, pal.potatoFlesh);
-      g.set(p.x + 1, p.topY, p.z - 1, pal.potatoCrisp(p.x + 1, p.topY, p.z - 1));
+      g.ellipsoid(p.x, p.topY, p.z, p.r2 - 0.25, 0.55, p.r2 - 0.25, pal.potatoFlesh, 'plaster');
+      g.set(p.x + 1, p.topY, p.z - 1, pal.potatoCrisp(p.x + 1, p.topY, p.z - 1), 'glaze');
     } else {
       // Blistered golden-brown whole potato crown
-      g.ellipsoid(p.x, p.topY + 0.5, p.z, p.r2 - 0.4, 0.7, p.r2 - 0.4, pal.potatoCrisp);
+      g.ellipsoid(p.x, p.topY + 0.5, p.z, p.r2 - 0.4, 0.7, p.r2 - 0.4, pal.potatoCrisp, 'plaster');
     }
 
     // Tiny rosemary needle & flaky sea salt specks (LOD0 only)
     if (!isLod1) {
-      g.set(p.x, p.topY + 1, p.z, pal.herbDark(p.x, p.topY + 1, p.z));
-      g.set(p.x - 1, p.topY + 1, p.z + 1, pal.saltFlake(p.x - 1, p.topY + 1, p.z + 1));
+      g.set(p.x, p.topY + 1, p.z, pal.herbDark(p.x, p.topY + 1, p.z), 'foliage');
+      g.set(p.x - 1, p.topY + 1, p.z + 1, pal.saltFlake(p.x - 1, p.topY + 1, p.z + 1), 'sand');
     }
   }
 
@@ -617,10 +621,11 @@ function buildBabyPotatoes(g, pal, isLod1) {
         [CX + 14, 9, CZ + 3],
       ],
       pal.herbDark,
-      0
+      0,
+      'foliage'
     );
-    g.set(CX + 11, 8, CZ + 3, pal.herbBright(CX + 11, 8, CZ + 3));
-    g.set(CX + 13, 9, CZ + 4, pal.herbBright(CX + 13, 9, CZ + 4));
+    g.set(CX + 11, 8, CZ + 3, pal.herbBright(CX + 11, 8, CZ + 3), 'foliage');
+    g.set(CX + 13, 9, CZ + 4, pal.herbBright(CX + 13, 9, CZ + 4), 'foliage');
   }
 }
 
@@ -628,6 +633,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const pal = {
     oakMid: paint('timber', 0x8f5b34),
     oakDark: paint('timber', 0x693e20),

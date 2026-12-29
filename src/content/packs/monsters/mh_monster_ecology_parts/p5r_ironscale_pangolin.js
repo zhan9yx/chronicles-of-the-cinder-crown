@@ -2,7 +2,7 @@
  * @file src/content/packs/monsters/mh_monster_ecology_parts/p5r_ironscale_pangolin.js
  * Phase 5 魔物生态素材微体素精雕：铁鳞穿山甲叠层玄铁鳞甲片素材（c6_mhe_part_ironscale_pangolin）
  * 纯硬质微体素精雕（VS = 1/128m，宽约 0.37m，高约 0.40m），无水体/布料/植被。
- * 结构包含：贴地厚鞣革标本捆卷与双道铜铆皮带（metallic_forged）、
+ * 结构包含：贴地厚鞣革标本捆卷与双道铜铆皮带（forged_metal）、
  * 呈弧形卷曲叠瓦状错落排布的 4 层厚重菱形玄铁鳞甲（每片均具立起中脊棱线、斜向掘岩磨痕与打磨亮钢刃缘），
  * 以及双侧锻铜束夹与铭牌扣，整体实心 6-连通稳固贴地 y=0。
  */
@@ -40,12 +40,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'fur';
+const MAT_FORGED = 'scale';
+const MAT_BRASS = 'brass';
 
 // 18 阶玄铁鳞甲、打磨钢缘、矿锈包浆、锻铜铆带与鞣革标本卷色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 玄铁鳞片与打磨金属刃缘（metallic_forged）
+  // 玄铁鳞片与打磨金属刃缘（forged_metal）
   steelEdge: 0xf0f4fa,
   steelBevel: 0xd2dbe6,
   steelRidge: 0x9aa3b5,
@@ -57,7 +58,7 @@ const PAL = Object.freeze({
   // 掘岩矿锈与甲根真皮层
   orePatina: 0x6b4735,
   basaltBed: 0x3b3836,
-  // 锻铜铆钉、皮带扣与侧束夹（metallic_forged）
+  // 锻铜铆钉、皮带扣与侧束夹（forged_metal）
   copperBright: 0xe89c60,
   copperMid: 0xb86832,
   copperDeep: 0x753c18,
@@ -102,7 +103,7 @@ function buildRivetedLeatherBundle(g, cx, cz) {
           const isStrapEdge = Math.abs(Math.abs(x - cx) - 10) === 2;
           const isRivet = !isStrapEdge && (y === 4 || y === 8) && Math.abs(dz) > 0.88;
           if (isRivet) {
-            setV(g, x, y, z, PAL.copperBright, MAT_FORGED);
+            setV(g, x, y, z, PAL.copperBright, MAT_BRASS);
           } else {
             setV(g, x, y, z, isStrapEdge ? PAL.leatherDark : PAL.leatherMid, MAT_SOLID);
           }
@@ -129,9 +130,9 @@ function buildRivetedLeatherBundle(g, cx, cz) {
         const onFrame = Math.abs(dx) === 2 || y === 3 || y === 8;
         const isPin = dx === 0 && y >= 4 && y <= 7;
         if (onFrame) {
-          setV(g, bx + dx, y, cz + 17, y === 8 ? PAL.copperBright : PAL.copperMid, MAT_FORGED);
+          setV(g, bx + dx, y, cz + 17, y === 8 ? PAL.copperBright : PAL.copperMid, 'brass');
         } else if (isPin) {
-          setV(g, bx + dx, y, cz + 17, PAL.copperBright, MAT_FORGED);
+          setV(g, bx + dx, y, cz + 17, PAL.copperBright, 'brass');
         }
       }
     }
@@ -141,7 +142,7 @@ function buildRivetedLeatherBundle(g, cx, cz) {
     for (let y = 3; y <= 9; y += 1) {
       for (let dz = -4; dz <= 4; dz += 1) {
         if (Math.abs(dz) === 4 && (y === 3 || y === 9)) continue;
-        setV(g, cx + s * 23, y, cz + dz, y === 6 ? PAL.copperBright : PAL.copperDeep, MAT_FORGED);
+        setV(g, cx + s * 23, y, cz + dz, y === 6 ? PAL.copperBright : PAL.copperDeep, 'brass');
       }
     }
   }
@@ -156,7 +157,7 @@ function buildRivetedLeatherBundle(g, cx, cz) {
         const dx = (x - cx) / rx;
         const dz = (z - cz) / rz;
         if (dx * dx + dz * dz > 1.0) continue;
-        setV(g, x, y, z, ((x + z) & 1) === 0 ? PAL.basaltBed : PAL.ironDeep, MAT_SOLID);
+        setV(g, x, y, z, ((x + z) & 1) === 0 ? PAL.basaltBed : PAL.ironDeep, ((x + z) & 1) === 0 ? 'stone' : 'scale');
       }
     }
   }
@@ -230,7 +231,7 @@ function sculptDiamondIronScale(g, cfg) {
           col = PAL.steelRidge;
         } else if (patina) {
           col = PAL.orePatina;
-          mat = MAT_SOLID;
+          mat = 'soil';
         } else if (!isOuterFace) {
           col = dz < 0 ? PAL.ironShadow : PAL.ironDeep;
         } else {
@@ -248,7 +249,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : DEFAULT_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
-  const g = _w7CraftPaint(grid(62, 58, 54, VS));
+  const g = grid(62, 58, 54, VS);
+  g.materialKeys = ['fur'];
+  g._matIndexByKey = new Map([['fur', 1]]);
+  _w7CraftPaint(g, 'fur');
   const cx = 31;
   const cz = 27;
 
@@ -305,7 +309,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

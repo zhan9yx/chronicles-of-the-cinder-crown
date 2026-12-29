@@ -6,7 +6,7 @@
  * Semantic materials (per docs/architecture_research/semantic_material_table.json):
  * - ashlar / stone: stepped dark basalt plinth, sculpted roaring lion head & mane, bluestone trigger pedal
  * - brass / forged_metal / iron: aged-brass cornice, spring reeds, rear copper oil drum & fuel pipe, steel flint-spark wheel
- * - emissive_coal: glowing lion eyes and roaring flame jet tongue
+ * - emissive_rune: glowing lion eyes and roaring flame jet tongue
  */
 
 import { grid, paint, lathe, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -40,7 +40,7 @@ export const spec = Object.freeze({
   dimensionsVoxels: Object.freeze([GRID_W, GRID_H, GRID_D]),
   minY: 0,
   groundOffsetY: 0,
-  semanticMaterials: Object.freeze(['ashlar', 'stone', 'brass', 'forged_metal', 'iron', 'emissive_coal']),
+  semanticMaterials: Object.freeze(['ashlar', 'stone', 'brass', 'forged_metal', 'iron', 'emissive_rune']),
 });
 
 export const propMeta = Object.freeze({
@@ -131,43 +131,47 @@ function createPalette() {
 }
 
 
-function ensureKineticChildren(handle, parts) {
-  const root = handle?.object3D;
-  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
-  if (!Array.isArray(root.children)) root.children = [];
-  const existing = new Set();
-  const walk = (n) => {
-    if (!n || typeof n !== 'object') return;
-    if (n.name) existing.add(n.name);
-    if (Array.isArray(n.children)) {
-      for (const c of n.children) walk(c);
+function buildKineticChildNode(name, subGrid, pivot, lod, resolvedId, rawCtx) {
+  const subHandle = finish(`${resolvedId}__${name}`, subGrid, { ...rawCtx, lodLevel: lod, lodStep: lod >= 1 ? 2 : 1 }, {
+    autoCenter: false,
+    groundOffsetY: 0,
+  });
+  const buffers = subHandle?.object3D?.buffers ?? [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const buf of buffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i] < minX) minX = pos[i];
+      if (pos[i] > maxX) maxX = pos[i];
+      if (pos[i + 1] < minY) minY = pos[i + 1];
+      if (pos[i + 1] > maxY) maxY = pos[i + 1];
+      if (pos[i + 2] < minZ) minZ = pos[i + 2];
+      if (pos[i + 2] > maxZ) maxZ = pos[i + 2];
     }
-  };
-  walk(root);
-  for (const p of parts) {
-    if (!p?.node || existing.has(p.node)) continue;
-    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
-    let child;
-    if (typeof root.constructor === 'function' && root.constructor !== Object) {
-      child = new root.constructor();
-      child.name = p.node;
-      child.position.set(piv[0], piv[1], piv[2]);
-    } else {
-      child = {
-        isObject3D: true,
-        type: 'Group',
-        name: p.node,
-        position: { x: piv[0], y: piv[1], z: piv[2] },
-        rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 },
-        children: [],
-      };
-    }
-    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
-    else root.children.push(child);
-    existing.add(p.node);
   }
-  return handle;
+  const ox = Number.isFinite(minX) ? (minX + maxX) * 0.5 : 0;
+  const oy = Number.isFinite(minY) ? (minY + maxY) * 0.5 : 0;
+  const oz = Number.isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0;
+  for (const buf of buffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] = Number((pos[i] - ox).toFixed(4));
+      pos[i + 1] = Number((pos[i + 1] - oy).toFixed(4));
+      pos[i + 2] = Number((pos[i + 2] - oz).toFixed(4));
+    }
+  }
+  return {
+    name,
+    isBone: true,
+    position: { x: pivot[0], y: pivot[1], z: pivot[2] },
+    pivot: [pivot[0], pivot[1], pivot[2]],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    buffers,
+    children: [],
+  };
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -178,36 +182,20 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
   const P = createPalette();
 
-  // 1. Grounded stepped basalt plinth + front spring-reed trigger step plate (y = 0..26)
+  // 1. Grounded stepped basalt plinth (y = 0..26)
   g.box(10, 0, 8, 81, 6, 90, P.basaltPaving, 'ashlar');
   g.box(14, 7, 10, 77, 21, 66, P.basaltWall, 'ashlar');
   g.box(12, 21, 8, 79, 25, 68, P.agedBrass, 'brass');
   g.box(15, 25, 11, 76, 26, 65, P.graniteRock, 'ashlar');
-  // Front recessed pressure pedal & twin brass spring reeds
-  g.box(22, 7, 71, 69, 11, 87, P.bluestoneTile, 'ashlar');
-  g.box(24, 11, 73, 67, 12, 85, P.agedBrass, 'brass');
-  for (const rx of [30, 62]) {
-    strand(g, [[rx, 6, 66], [rx, 9, 71]], P.brightBrass, 1.6, 'brass');
-  }
 
-  // 2. Rear forged-copper fuel reservoir drum, brass hoops & side flint-spark wheel
+  // 2. Rear forged-copper fuel reservoir drum, brass hoops & flint housing bracket
   lathe(g, CX, 20, [[25, 12.2], [32, 13.0], [48, 13.0], [56, 12.2], [61, 8.0], [66, 4.2]], P.forgedCopper, 'forged_metal');
   lathe(g, CX, 20, [[33, 13.6], [35, 13.6]], P.agedBrass, 'brass');
   lathe(g, CX, 20, [[50, 13.6], [52, 13.6]], P.agedBrass, 'brass');
   strand(g, [[58, 42, 20], [70, 42, 35], [62, 39, 49]], P.forgedCopper, 1.9, 'forged_metal');
 
-  // Side flint-spark wheel mechanism on +X flank
+  // Static flint-wheel mounting bracket on +X flank
   g.box(64, 37, 40, 72, 41, 44, P.ironDark, 'iron');
-  for (let dy = -7; dy <= 7; dy += 1) {
-    for (let dz = -7; dz <= 7; dz += 1) {
-      const r2 = dy * dy + dz * dz;
-      if (r2 <= 49) {
-        const isRim = r2 >= 30;
-        const fn = isRim ? P.forgedSteel : P.agedBrass;
-        g.box(68, 40 + dy, 42 + dz, 71, 40 + dy, 42 + dz, fn, isRim ? 'forged_metal' : 'brass');
-      }
-    }
-  }
   g.box(67, 46, 38, 72, 49, 41, P.brightBrass, 'brass');
 
   // 3. Sculpted roaring basalt lion head & radial layered stone mane
@@ -228,34 +216,46 @@ export function build(id = entryId, ctx = {}) {
   // Brow ridges, glowing ember eyes & upper/lower stone-ivory fangs
   for (const s of [-1, 1]) {
     g.ellipsoid(CX + s * 9, 69, 52, 5.2, 3.6, 5.2, P.graniteRock, 'stone');
-    g.ellipsoid(CX + s * 9, 66, 53, 2.3, 1.9, 2.3, P.emberGold, 'emissive_coal');
+    g.ellipsoid(CX + s * 9, 66, 53, 2.3, 1.9, 2.3, P.emberGold, 'emissive_rune');
     g.sculptTaperedSpine(
       [
         { x: CX + s * 7, y: 55, z: 59, r: 2.2 },
         { x: CX + s * 7, y: 48, z: 61, r: 0.8 },
       ],
-      { stepsPerSeg: 5, color: P.fangIvory(CX + s * 7, 52, 60) },
+      { stepsPerSeg: 5, color: P.fangIvory(CX + s * 7, 52, 60), matKey: 'stone' },
     );
     g.sculptTaperedSpine(
       [
         { x: CX + s * 6, y: 40, z: 58, r: 2.0 },
         { x: CX + s * 6, y: 46, z: 60, r: 0.8 },
       ],
-      { stepsPerSeg: 5, color: P.fangIvory(CX + s * 6, 43, 59) },
+      { stepsPerSeg: 5, color: P.fangIvory(CX + s * 6, 43, 59), matKey: 'stone' },
     );
   }
 
-  // 4. Soot-stained copper flame nozzle under jaw & roaring ember tongue
+  // 4. Soot-stained copper flame nozzle under jaw (no baked static flame tongue)
   g.box(CX - 5, 42, 44, CX + 5, 49, 58, P.forgedCopper, 'forged_metal');
   g.box(CX - 4, 43, 56, CX + 4, 48, 59, P.copperDark, 'forged_metal');
-  g.sculptTaperedSpine(
-    [
-      { x: CX, y: 45, z: 56, r: 3.7, color: 0xffd85e },
-      { x: CX, y: 47, z: 68, r: 2.9, color: 0xff7724 },
-      { x: CX, y: 51, z: 79, r: 1.3, color: 0xd9381e },
-    ],
-    { stepsPerSeg: 8, matKey: 'emissive_coal' },
-  );
+
+  // Build real voxel sub-grids for kinetic parts
+  const wheelGrid = grid(8, 18, 18, VS);
+  for (let dy = -7; dy <= 7; dy += 1) {
+    for (let dz = -7; dz <= 7; dz += 1) {
+      const r2 = dy * dy + dz * dz;
+      if (r2 <= 49) {
+        const isRim = r2 >= 30;
+        const fn = isRim ? P.forgedSteel : P.agedBrass;
+        wheelGrid.box(2, 9 + dy, 9 + dz, 5, 9 + dy, 9 + dz, fn, isRim ? 'forged_metal' : 'brass');
+      }
+    }
+  }
+
+  const pedalGrid = grid(52, 10, 24, VS);
+  pedalGrid.box(2, 2, 5, 49, 6, 21, P.bluestoneTile, 'ashlar');
+  pedalGrid.box(4, 6, 7, 47, 7, 19, P.agedBrass, 'brass');
+  for (const rx of [10, 42]) {
+    strand(pedalGrid, [[rx, 1, 0], [rx, 4, 5]], P.brightBrass, 1.6, 'brass');
+  }
 
   rawCtx?.inspectGrid?.(g, 'root');
 
@@ -269,6 +269,15 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
   });
 
+  const root = handle?.object3D;
+  if (root) {
+    if (!Array.isArray(root.children)) root.children = [];
+    root.children.push(
+      buildKineticChildNode('flint_spark_wheel', wheelGrid, kineticParts[0].pivot, lod, resolvedId, rawCtx),
+      buildKineticChildNode('spring_reed_pedal', pedalGrid, kineticParts[1].pivot, lod, resolvedId, rawCtx),
+    );
+  }
+
   handle.entryId = resolvedId;
   handle.spec = spec;
   handle.propMeta = propMeta;
@@ -277,7 +286,7 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
 
-  return ensureKineticChildren(handle, kineticParts);
+  return handle;
 }
 
 export const buildVisual = build;

@@ -35,7 +35,6 @@ export const spec = Object.freeze({
     'plaster',
     'brass',
     'forged_metal',
-    'endgrain',
     'emissive_glow',
   ]),
   tags: Object.freeze(['labyrinth', 'trap', 'flame_jet', 'bronze_beast', 'fire_hazard']),
@@ -107,7 +106,7 @@ export function build(id = entryId, ctx = {}) {
   const sootBronze = paint('metal', 0x362620);
   const copperPipe = paint('metal', 0xbd6936);
   const ironCollar = paint('metal', 0x2c3038);
-  const ivoryFang = paint('endgrain', 0xead7b0);
+  const ivoryFang = paint('plaster', 0xead7b0);
 
   // =========================================================================
   // 1. GROUNDED ASHLAR WALL NICHE, PILASTERS, CORNICE & SCORCHED APRON
@@ -149,7 +148,10 @@ export function build(id = entryId, ctx = {}) {
   g.box(4, 105, 5, 91, 110, 42, pilasterStone, 'ashlar');
   g.box(6, 111, 7, 89, 114, 40, corniceStone, 'ashlar');
   // Embossed bright-bronze frieze plaque above the lion head
-  relief(g, 21, 93, 34, 54, 10, brightBronze);
+  for (let i = 0; i < 2; i += 1) {
+    const x = 21 + i, y = 93 + i, z = 34 + i, w = 54 - 2 * i, h = 10 - 2 * i;
+    strand(g, [[x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z], [x, y, z]], brightBronze, 0, 'brass');
+  }
 
   // =========================================================================
   // 2. ROARING RED-BRONZE LION HEAD NOZZLE, MANE, FANGS & FLAME CORE
@@ -221,8 +223,8 @@ export function build(id = entryId, ctx = {}) {
 
   // Four sharp ivory fangs flanking the roaring jaws
   for (const s of [-1, 1]) {
-    strand(g, [[CX + s * 7, headY - 3, 64], [CX + s * 7, headY - 10, 65]], ivoryFang, 1.3, 'endgrain');
-    strand(g, [[CX + s * 6, headY - 14, 62], [CX + s * 6, headY - 9, 63]], ivoryFang, 1.2, 'endgrain');
+    strand(g, [[CX + s * 7, headY - 3, 64], [CX + s * 7, headY - 10, 65]], ivoryFang, 1.3, 'plaster');
+    strand(g, [[CX + s * 6, headY - 14, 62], [CX + s * 6, headY - 9, 63]], ivoryFang, 1.2, 'plaster');
   }
 
   // Incandescent flame-jet pilot nozzle core deep inside the beast's throat (emissive_glow)

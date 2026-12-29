@@ -7,7 +7,7 @@
  * black-iron counterweight butt-cap at y = 0 with no base or display pedestal):
  * - Massive fossilized cragbone siege drum-head interlaced with basalt mineral veins
  *   and osteoderm knuckle ridges, clamped in riveted black-iron fortress straps and
- *   forged bronze through-bolts (metallic_forged).
+ *   forged bronze through-bolts (forged_metal).
  * - Heavy black-iron striking plates bolted to both impact faces, each armed with nine
  *   pyramidal iron siege-breaker studs, topped by a cragbone crown spike.
  * - Thick ironwood siege haft with twin coarse hemp-rope grip wraps, forged-iron throat
@@ -81,10 +81,10 @@ function sculptButtCapAndSiegeHaft(g) {
         if (Math.abs(dx) + Math.abs(dz) > r + 1) continue;
         const isOuter = Math.abs(dx) === r || Math.abs(dz) === r;
         if (y === 3 && isOuter && (Math.abs(dx) === 0 || Math.abs(dz) === 0)) {
-          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, PAL.bronzeBright, 'brass');
         } else {
           const col = (y === 0 || isOuter) ? PAL.ironEdge : PAL.ironDeep;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -103,14 +103,14 @@ function sculptButtCapAndSiegeHaft(g) {
         const isOuter = Math.abs(dx) === r || Math.abs(dz) === r;
         if (isCollar) {
           const isBolt = isOuter && (dx === 0 || dz === 0) && (y === 9 || y === 27 || y === 37 || y === 53 || y === 62);
-          g.set(CX + dx, y, CZ + dz, isBolt ? PAL.bronzeBright : (isOuter ? PAL.ironMid : PAL.ironDeep), 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isBolt ? PAL.bronzeBright : (isOuter ? PAL.ironMid : PAL.ironDeep), isBolt ? 'brass' : 'forged_metal');
         } else if (isLowerHemp || isUpperHemp) {
           const twist = (y + dx * 2 + dz) % 4;
           const col = twist === 0 ? PAL.hempLight : (twist === 2 ? PAL.hempMid : PAL.hempDark);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'fabric');
         } else {
           const isGrain = isOuter && (dx === 0 || dz === 0) && (y % 4 <= 1);
-          g.set(CX + dx, y, CZ + dz, isGrain ? PAL.woodGrain : (isOuter ? PAL.woodMid : PAL.woodDark));
+          g.set(CX + dx, y, CZ + dz, isGrain ? PAL.woodGrain : (isOuter ? PAL.woodMid : PAL.woodDark), 'timber');
         }
       }
     }
@@ -119,9 +119,10 @@ function sculptButtCapAndSiegeHaft(g) {
     if (y >= 54 && y <= 63) {
       const isRivet = y === 56 || y === 59 || y === 62;
       const col = isRivet ? PAL.bronzeBright : PAL.ironDark;
+      const mat = isRivet ? 'brass' : 'forged_metal';
       for (const s of [-1, 1]) {
-        g.set(CX + s * 3, y, CZ, col, 'metallic_forged');
-        g.set(CX, y, CZ + s * 3, col, 'metallic_forged');
+        g.set(CX + s * 3, y, CZ, col, mat);
+        g.set(CX, y, CZ + s * 3, col, mat);
       }
     }
   }
@@ -152,15 +153,15 @@ function sculptFossilizedCragboneHead(g) {
         const vein2 = Math.cos(dx * 0.21 - dy * 0.41 + dz * 0.33);
 
         if (isSurface && vein1 > 0.78) {
-          g.set(x, y, z, vein2 > 0 ? PAL.cragDark : PAL.cragMid);
+          g.set(x, y, z, vein2 > 0 ? PAL.cragDark : PAL.cragMid, 'stone');
         } else if (isSurface && vein1 < -0.68) {
-          g.set(x, y, z, PAL.boneUmber);
+          g.set(x, y, z, PAL.boneUmber, 'plaster');
         } else if (isSurface && (Math.abs(dy) >= drumR - 1.5 || Math.abs(dz) >= drumR - 1.5)) {
           const col = (vein2 > 0.25) ? PAL.boneIvory : PAL.boneCream;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'plaster');
         } else {
           const col = (vein2 > 0) ? PAL.boneCream : PAL.boneOchre;
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -174,9 +175,9 @@ function sculptFossilizedCragboneHead(g) {
         const y = yMid + sy * 10;
         const reach = ox === 9 ? 2 : 1;
         for (let k = 0; k < reach; k++) {
-          g.set(x, y + sy * k, CZ, k === reach - 1 ? PAL.boneIvory : PAL.boneCream);
-          g.set(x, y + sy * k, CZ - 1, PAL.boneOchre);
-          g.set(x, y + sy * k, CZ + 1, PAL.boneOchre);
+          g.set(x, y + sy * k, CZ, k === reach - 1 ? PAL.boneIvory : PAL.boneCream, 'plaster');
+          g.set(x, y + sy * k, CZ - 1, PAL.boneOchre, 'plaster');
+          g.set(x, y + sy * k, CZ + 1, PAL.boneOchre, 'plaster');
         }
       }
     }
@@ -205,10 +206,10 @@ function sculptIronStrapsStrikingPlatesAndFinial(g) {
         const isBronzeBolt = (dx === 0 || Math.abs(dx) === 8) && (Math.abs(dy) === 0 || Math.abs(dz) === 0 || Math.abs(dy) === Math.abs(dz)) && octDist >= strapR - 0.8;
 
         if (isBronzeBolt) {
-          g.set(x, y, z, PAL.bronzeBright, 'metallic_forged');
+          g.set(x, y, z, PAL.bronzeBright, 'brass');
         } else {
           const col = isEdge ? PAL.ironMid : PAL.ironDark;
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'forged_metal');
         }
       }
     }
@@ -231,7 +232,7 @@ function sculptIronStrapsStrikingPlatesAndFinial(g) {
           if (octDist > plateR) continue;
           const isRim = octDist >= plateR - 1.2;
           const col = isRim ? PAL.ironEdge : (isFace ? PAL.ironMid : PAL.ironDeep);
-          g.set(x, yMid + dy, CZ + dz, col, 'metallic_forged');
+          g.set(x, yMid + dy, CZ + dz, col, 'forged_metal');
         }
       }
     }
@@ -243,10 +244,10 @@ function sculptIronStrapsStrikingPlatesAndFinial(g) {
         for (let dy = -1; dy <= 1; dy++) {
           for (let dz = -1; dz <= 1; dz++) {
             const isCenter = dy === 0 && dz === 0;
-            g.set(CX + side * 18, yMid + sy + dy, CZ + sz + dz, isCenter ? PAL.ironEdge : PAL.ironDark, 'metallic_forged');
+            g.set(CX + side * 18, yMid + sy + dy, CZ + sz + dz, isCenter ? PAL.ironEdge : PAL.ironDark, 'forged_metal');
           }
         }
-        g.set(CX + side * 19, yMid + sy, CZ + sz, PAL.ironEdge, 'metallic_forged');
+        g.set(CX + side * 19, yMid + sy, CZ + sz, PAL.ironEdge, 'forged_metal');
       }
     }
   }
@@ -259,11 +260,12 @@ function sculptIronStrapsStrikingPlatesAndFinial(g) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.abs(dx) === r && Math.abs(dz) === r && r >= 2) continue;
         if (y <= 86) {
-          const col = (Math.abs(dx) === r || Math.abs(dz) === r) ? PAL.bronzeDark : PAL.ironDark;
-          g.set(CX + dx, y, CZ + dz, col, 'metallic_forged');
+          const isRim = Math.abs(dx) === r || Math.abs(dz) === r;
+          const col = isRim ? PAL.bronzeDark : PAL.ironDark;
+          g.set(CX + dx, y, CZ + dz, col, isRim ? 'brass' : 'forged_metal');
         } else {
           const col = y >= 90 ? PAL.boneIvory : (Math.abs(dx) === 0 && Math.abs(dz) === 0 ? PAL.boneCream : PAL.boneOchre);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
@@ -276,6 +278,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
   const g = _w7CraftPaint(grid(W, H, D, VS));
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   sculptButtCapAndSiegeHaft(g);
   sculptFossilizedCragboneHead(g);
@@ -299,7 +303,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

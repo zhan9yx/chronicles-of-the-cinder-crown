@@ -85,48 +85,48 @@ function buildBogugeWoodFrame(g, pal, isLod1) {
   // 1. Four sturdy legs grounded flat at gy = 0 with gleaming brass foot caps (gy = 0..4)
   for (const lx of legXs) {
     for (const lz of legZs) {
-      g.box(lx, 0, lz, lx + 3, 4, lz + 3, pal.brassMid, 'gilded_trim');
-      g.box(lx, 4, lz, lx + 3, 4, lz + 3, pal.brassBright, 'gilded_trim');
-      g.box(lx, 5, lz, lx + 3, 97, lz + 3, pal.rosewoodDark);
+      g.box(lx, 0, lz, lx + 3, 4, lz + 3, pal.brassMid, 'brass');
+      g.box(lx, 4, lz, lx + 3, 4, lz + 3, pal.brassBright, 'brass');
+      g.box(lx, 5, lz, lx + 3, 97, lz + 3, pal.rosewoodDark, 'timber');
     }
   }
 
   // Lower stretchers and carved front apron connecting the legs (gy = 5..8)
-  g.box(CX - 34, 6, CZ - 12, CX + 34, 8, CZ + 12, pal.rosewoodDark);
-  g.box(CX - 30, 5, CZ + 10, CX + 30, 6, CZ + 12, pal.rosewoodMid);
+  g.box(CX - 34, 6, CZ - 12, CX + 34, 8, CZ + 12, pal.rosewoodDark, 'timber');
+  g.box(CX - 30, 5, CZ + 10, CX + 30, 6, CZ + 12, pal.rosewoodMid, 'timber');
 
   // 2. Lower rosewood base cabinet with recessed double doors (gy = 9..26)
-  g.box(CX - 33, 9, CZ - 11, CX + 33, 25, CZ + 11, pal.rosewoodMid);
+  g.box(CX - 33, 9, CZ - 11, CX + 33, 25, CZ + 11, pal.rosewoodMid, 'timber');
   // Subtle recessed door panel frames on the front face
-  g.box(CX - 28, 12, CZ + 11, CX - 3, 22, CZ + 11, pal.rosewoodLight);
-  g.box(CX + 3, 12, CZ + 11, CX + 28, 22, CZ + 11, pal.rosewoodLight);
-  g.box(CX - 1, 10, CZ + 11, CX + 1, 24, CZ + 12, pal.rosewoodDark);
+  g.box(CX - 28, 12, CZ + 11, CX - 3, 22, CZ + 11, pal.rosewoodLight, 'timber');
+  g.box(CX + 3, 12, CZ + 11, CX + 28, 22, CZ + 11, pal.rosewoodLight, 'timber');
+  g.box(CX - 1, 10, CZ + 11, CX + 1, 24, CZ + 12, pal.rosewoodDark, 'timber');
   // Brass circular cabinet escutcheon plates and twin ring pulls
-  g.box(CX - 5, 16, CZ + 12, CX - 2, 19, CZ + 12, pal.brassBright, 'gilded_trim');
-  g.box(CX + 2, 16, CZ + 12, CX + 5, 19, CZ + 12, pal.brassBright, 'gilded_trim');
+  g.box(CX - 5, 16, CZ + 12, CX - 2, 19, CZ + 12, pal.brassBright, 'brass');
+  g.box(CX + 2, 16, CZ + 12, CX + 5, 19, CZ + 12, pal.brassBright, 'brass');
   // Cabinet top deck (gy = 26..27)
-  g.box(CX - 35, 26, CZ - 12, CX + 35, 27, CZ + 12, pal.rosewoodLight);
+  g.box(CX - 35, 26, CZ - 12, CX + 35, 27, CZ + 12, pal.rosewoodLight, 'timber');
 
   // 3. Staggered asymmetrical boguge shelf dividers and horizontal decks (gy = 28..96)
   // Left-center main vertical mullion (x = CX - 8..-6, gy = 28..96)
-  g.box(CX - 8, 28, CZ - 10, CX - 6, 96, CZ + 10, pal.rosewoodDark);
+  g.box(CX - 8, 28, CZ - 10, CX - 6, 96, CZ + 10, pal.rosewoodDark, 'timber');
   // Right-lower vertical mullion (x = CX + 14..16, gy = 28..52)
-  g.box(CX + 14, 28, CZ - 10, CX + 16, 52, CZ + 10, pal.rosewoodDark);
+  g.box(CX + 14, 28, CZ - 10, CX + 16, 52, CZ + 10, pal.rosewoodDark, 'timber');
   // Upper-right vertical accent post (x = CX + 12..14, gy = 74..96)
-  g.box(CX + 12, 74, CZ - 10, CX + 14, 96, CZ + 10, pal.rosewoodDark);
+  g.box(CX + 12, 74, CZ - 10, CX + 14, 96, CZ + 10, pal.rosewoodDark, 'timber');
 
   // Staggered horizontal shelves:
   // Mid-right deck at gy = 51..52 (x = CX - 6..CX + 34)
-  g.box(CX - 6, 51, CZ - 11, CX + 34, 52, CZ + 11, pal.rosewoodLight);
+  g.box(CX - 6, 51, CZ - 11, CX + 34, 52, CZ + 11, pal.rosewoodLight, 'timber');
   // Mid-left high deck at gy = 64..65 (x = CX - 34..CX - 6)
-  g.box(CX - 34, 64, CZ - 11, CX - 6, 65, CZ + 11, pal.rosewoodLight);
+  g.box(CX - 34, 64, CZ - 11, CX - 6, 65, CZ + 11, pal.rosewoodLight, 'timber');
   // Upper-right deck at gy = 73..74 (x = CX - 6..CX + 34)
-  g.box(CX - 6, 73, CZ - 11, CX + 34, 74, CZ + 11, pal.rosewoodLight);
+  g.box(CX - 6, 73, CZ - 11, CX + 34, 74, CZ + 11, pal.rosewoodLight, 'timber');
 
   // Open decorative side lattice rails on left and right ends
   for (const sx of [CX - 33, CX + 32]) {
     for (const ry of [42, 60, 82]) {
-      g.box(sx, ry, CZ - 10, sx + 1, ry + 1, CZ + 10, pal.rosewoodMid);
+      g.box(sx, ry, CZ - 10, sx + 1, ry + 1, CZ + 10, pal.rosewoodMid, 'timber');
     }
   }
 
@@ -143,23 +143,23 @@ function buildBogugeWoodFrame(g, pal, isLod1) {
       [CX + 29, 94, -1],
     ];
     for (const [cx0, cy0, dir] of corners) {
-      g.box(cx0, cy0, CZ + 9, cx0 + dir * 3, cy0 + 1, CZ + 10, pal.rosewoodLight);
-      g.box(cx0, cy0 - 2, CZ + 9, cx0, cy0, CZ + 10, pal.rosewoodLight);
+      g.box(cx0, cy0, CZ + 9, cx0 + dir * 3, cy0 + 1, CZ + 10, pal.rosewoodLight, 'timber');
+      g.box(cx0, cy0 - 2, CZ + 9, cx0, cy0, CZ + 10, pal.rosewoodLight, 'timber');
     }
   }
 
   // 4. Top carved cornice beam with upturned scroll eaves (gy = 96..101)
-  g.box(CX - 36, 96, CZ - 12, CX + 36, 98, CZ + 12, pal.rosewoodDark);
-  g.box(CX - 37, 98, CZ - 11, CX + 37, 99, CZ + 11, pal.rosewoodMid);
+  g.box(CX - 36, 96, CZ - 12, CX + 36, 98, CZ + 12, pal.rosewoodDark, 'timber');
+  g.box(CX - 37, 98, CZ - 11, CX + 37, 99, CZ + 11, pal.rosewoodMid, 'timber');
   // Upturned cloud-scroll eaves tips at both ends (gy = 99..101)
   for (const side of [-1, 1]) {
     const ex = CX + side * 36;
-    g.box(ex - 1, 99, CZ - 10, ex + 1, 101, CZ + 10, pal.rosewoodLight);
-    g.box(ex - 1, 101, CZ - 9, ex + 1, 101, CZ + 9, pal.brassMid, 'gilded_trim');
+    g.box(ex - 1, 99, CZ - 10, ex + 1, 101, CZ + 10, pal.rosewoodLight, 'timber');
+    g.box(ex - 1, 101, CZ - 9, ex + 1, 101, CZ + 9, pal.brassMid, 'brass');
   }
   // Small brass corner brackets on the top beam front face
-  g.box(CX - 35, 96, CZ + 11, CX - 31, 98, CZ + 12, pal.brassBright, 'gilded_trim');
-  g.box(CX + 31, 96, CZ + 11, CX + 35, 98, CZ + 12, pal.brassBright, 'gilded_trim');
+  g.box(CX - 35, 96, CZ + 11, CX - 31, 98, CZ + 12, pal.brassBright, 'brass');
+  g.box(CX + 31, 96, CZ + 11, CX + 35, 98, CZ + 12, pal.brassBright, 'brass');
 }
 
 export function build(id = entryId, ctx = {}) {

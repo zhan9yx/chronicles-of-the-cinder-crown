@@ -230,11 +230,11 @@ function buildLeatherBellows(op, step, baseY, P) {
     const halfZ = Math.round(4 + t * 9);
     const yBot = Math.round(baseY - t * 2);
     const yTop = Math.round(baseY + 4 + t * 8);
-    op.box(x, yBot, 33 - halfZ, x + step - 1, yBot + 1, 33 + halfZ, P.oakDark);
-    op.box(x, yTop - 1, 33 - halfZ, x + step - 1, yTop, 33 + halfZ, P.oakWarm);
+    op.box(x, yBot, 33 - halfZ, x + step - 1, yBot + 1, 33 + halfZ, P.oakDark, 'timber');
+    op.box(x, yTop - 1, 33 - halfZ, x + step - 1, yTop, 33 + halfZ, P.oakWarm, 'timber');
     if (x >= 12 && x <= 33) {
       const pleatCol = x % 3 === 0 ? P.leatherOxblood : P.leatherDark;
-      op.box(x, yBot + 2, 33 - halfZ + 1, x + step - 1, yTop - 2, 33 + halfZ - 1, pleatCol);
+      op.box(x, yBot + 2, 33 - halfZ + 1, x + step - 1, yTop - 2, 33 + halfZ - 1, pleatCol, 'fur');
     }
   }
   op.box(34, baseY + 1, 30, 42, baseY + 4, 36, P.brassBright, 'brass');
@@ -299,14 +299,14 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. REFRACTORY STONE PLINTH, FRONT SLAG CHANNEL & INGOT MOLDS (y = 0..8)
   // =========================================================================
-  op.box(4, 0, 6, 121, 3, 79, P.stoneDeep);
-  op.box(6, 4, 8, 119, 4, 77, P.stoneDark);
-  op.box(4, 4, 78, 121, 5, 79, P.stoneLight);
-  op.box(4, 4, 6, 121, 5, 7, P.stoneLight);
+  op.box(4, 0, 6, 121, 3, 79, P.stoneDeep, 'stone');
+  op.box(6, 4, 8, 119, 4, 77, P.stoneDark, 'stone');
+  op.box(4, 4, 78, 121, 5, 79, P.stoneLight, 'stone');
+  op.box(4, 4, 6, 121, 5, 7, P.stoneLight, 'stone');
 
-  op.box(57, 4, 54, 69, 6, 76, P.stoneMid);
+  op.box(57, 4, 54, 69, 6, 76, P.stoneMid, 'stone');
   op.clearBox(60, 4, 55, 66, 6, 74);
-  op.box(60, 3, 55, 66, 3, 74, P.slagGrey);
+  op.box(60, 3, 55, 66, 3, 74, P.slagGrey, 'stone');
 
   op.box(34, 5, 62, 52, 7, 74, P.ironDark, 'forged_metal');
   for (const mz of [64, 69]) {
@@ -320,7 +320,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let y = 5; y <= 63; y += step) {
     const isMortar = (y - 5) % 6 === 0;
     const col = isMortar ? P.mortarGrey : Math.floor((y - 5) / 6) % 2 === 0 ? P.stoneDark : P.stoneMid;
-    op.box(40, y, 12, 86, y + step - 1, 54, col);
+    op.box(40, y, 12, 86, y + step - 1, 54, col, 'ashlar');
   }
   for (const [cx0, cx1] of [[39, 42], [84, 87]]) {
     op.box(cx0, 5, 11, cx1, 63, 16, P.ironDark, 'forged_metal');
@@ -348,10 +348,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       }
     }
   }
-  op.box(50, 31, 22, 76, 31, 46, P.sootDark);
-  op.box(50, 32, 20, 76, 62, 21, P.brickDark);
-  op.box(49, 32, 22, 49, 62, 44, P.sootMid);
-  op.box(77, 32, 22, 77, 62, 44, P.sootMid);
+  op.box(50, 31, 22, 76, 31, 46, P.sootDark, 'stone');
+  op.box(50, 32, 20, 76, 62, 21, P.brickDark, 'ashlar');
+  op.box(49, 32, 22, 49, 62, 44, P.sootMid, 'stone');
+  op.box(77, 32, 22, 77, 62, 44, P.sootMid, 'stone');
 
   // =========================================================================
   // 2B. INCANDESCENT COKE BED, EMBERS & FORGE FLAMES (`emissive_lamp`, >= 2x2x2 at LOD1)
@@ -363,8 +363,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   op.box(58, 36, 43, 68, 41, 51, P.flameGold, 'emissive_lamp');
 
   // Dark unburnt coke lumps contrasting against the bright coals
-  op.box(52, 36, 46, 56, 38, 50, P.cokeDark);
-  op.box(70, 36, 45, 74, 38, 49, P.cokeDark);
+  op.box(52, 36, 46, 56, 38, 50, P.cokeDark, 'stone');
+  op.box(70, 36, 45, 74, 38, 49, P.cokeDark, 'stone');
 
   // Central tall forge flame tongue (8x12x8 at LOD0 -> 4x6x4 at LOD1)
   op.box(59, 39, 43, 67, 46, 51, P.emberBright, 'emissive_lamp');
@@ -377,7 +377,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   op.box(69, 41, 45, 71, 47, 49, P.emberBright, 'emissive_lamp');
 
   // Protruding refractory crucible pouring lip with glowing molten iron stream
-  op.box(58, 26, 54, 68, 31, 60, P.stoneLight);
+  op.box(58, 26, 54, 68, 31, 60, P.stoneLight, 'stone');
   op.box(59, 28, 60, 67, 31, 62, P.ironMid, 'forged_metal');
   op.clearBox(61, 29, 53, 65, 32, 62);
   op.box(61, 28, 54, 65, 29, 61, P.emberBright, 'emissive_lamp');
@@ -416,7 +416,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           : brickRow % 3 === 1
             ? P.brickMid
             : P.brickLight;
-    op.box(49 - pad, y, 19 - pad, 77 + pad, y + step - 1, 43 + pad, col);
+    op.box(49 - pad, y, 19 - pad, 77 + pad, y + step - 1, 43 + pad, col, 'ashlar');
   }
   op.box(48, 108, 18, 78, 111, 44, P.ironDark, 'forged_metal');
   op.box(78, 109, 30, 84, 110, 32, P.brassBright, 'brass');
@@ -442,24 +442,24 @@ export function build(idOrCtx = {}, maybeCtx) {
   const scalePt = ([x, y, z]) => [Math.floor(x / step), Math.floor(y / step), Math.floor(z / step)];
   strand(g, [[29, 46, 54], [24, 48, 46], [18, 44, 42]].map(scalePt), P.ironRust, 1, 'forged_metal');
   strand(g, [[16, 23, 54], [14, 22, 46], [14, 18, 42]].map(scalePt), P.ironRust, 1, 'forged_metal');
-  op.box(15, 34, 56, 17, 36, 62, P.oakWarm);
+  op.box(15, 34, 56, 17, 36, 62, P.oakWarm, 'timber');
 
   // =========================================================================
   // 5. RIGHT-SIDE TIMBER-AND-IRON ORE HOPPER BIN & FORGED TONGS RACK
   // =========================================================================
-  op.box(92, 5, 14, 118, 30, 44, P.oakDark);
+  op.box(92, 5, 14, 118, 30, 44, P.oakDark, 'timber');
   op.box(91, 10, 13, 119, 12, 45, P.ironDark, 'forged_metal');
   op.box(91, 26, 13, 119, 28, 45, P.ironDark, 'forged_metal');
   op.clearBox(95, 14, 17, 115, 31, 41);
-  op.box(95, 24, 17, 115, 31, 41, P.oreDark);
-  for (const [x0, y0, z0, x1, y1, z1, col] of [
-    [97, 31, 20, 104, 35, 27, P.oreRust],
-    [104, 31, 26, 112, 36, 34, P.oreDark],
-    [99, 31, 31, 106, 34, 38, P.oreGlint],
-    [106, 32, 19, 113, 35, 25, P.oreGlint],
-    [101, 34, 24, 109, 37, 31, P.oreRust],
+  op.box(95, 24, 17, 115, 31, 41, P.oreDark, 'stone');
+  for (const [x0, y0, z0, x1, y1, z1, col, mat] of [
+    [97, 31, 20, 104, 35, 27, P.oreRust, 'stone'],
+    [104, 31, 26, 112, 36, 34, P.oreDark, 'stone'],
+    [99, 31, 31, 106, 34, 38, P.oreGlint, 'forged_metal'],
+    [106, 32, 19, 113, 35, 25, P.oreGlint, 'forged_metal'],
+    [101, 34, 24, 109, 37, 31, P.oreRust, 'stone'],
   ]) {
-    op.box(x0, y0, z0, x1, y1, z1, col);
+    op.box(x0, y0, z0, x1, y1, z1, col, mat);
   }
 
   op.box(94, 5, 57, 97, 48, 60, P.ironDark, 'forged_metal');

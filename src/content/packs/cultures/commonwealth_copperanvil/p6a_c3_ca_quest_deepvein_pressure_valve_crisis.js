@@ -129,7 +129,7 @@ export function buildDeepveinPressureValveCrisis(idOrCtx = ASSET_ID, maybeCtx = 
   const dialWarn = 0xff5a2a;
 
   // 1. Heavy bolted basalt & cast-iron machinery skid grounded flush on y = 0..10
-  g.box(CX - 30, 0, CZ - 20, CX + 30, 5, CZ + 20, basaltBase);
+  g.box(CX - 30, 0, CZ - 20, CX + 30, 5, CZ + 20, basaltBase, 'ashlar');
   g.box(CX - 28, 6, CZ - 18, CX + 28, 9, CZ + 18, ironDark, 'forged_metal');
   // Twin iron saddle cradles supporting the main horizontal copper conduit
   for (const sx of [CX - 20, CX + 20]) {
@@ -181,9 +181,9 @@ export function buildDeepveinPressureValveCrisis(idOrCtx = ASSET_ID, maybeCtx = 
     fillCylY(g, gx, CZ, 28, 44, 3, copperDark, 'forged_metal');
     // Circular brass pressure gauge casing facing +Z
     g.box(gx - 5, 43, CZ - 2, gx + 5, 53, CZ + 3, brassBright, 'forged_metal');
-    g.box(gx - 4, 44, CZ + 3, gx + 4, 52, CZ + 4, dialFace);
+    g.box(gx - 4, 44, CZ + 3, gx + 4, 52, CZ + 4, dialFace, 'plaster');
     // Glowing red over-pressure warning zone & needle
-    g.box(gx + 1, 48, CZ + 4, gx + 3, 51, CZ + 4, dialWarn, 'emissive_lamp');
+    g.box(gx + 1, 48, CZ + 4, gx + 3, 51, CZ + 4, dialWarn, 'emissive_rune');
     g.box(gx, 47, CZ + 4, gx + 2, 49, CZ + 4, ironDark, 'forged_metal');
   }
 

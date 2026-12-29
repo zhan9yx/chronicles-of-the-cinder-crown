@@ -331,22 +331,18 @@ function buildMannequinGeometry(g, lodLevel) {
       const pz = Math.round(CZ + sinA * rad);
       const isFoot = t >= 0.84;
       const mat = isFoot ? brass : (t < 0.35 ? walnutMain : walnutDark);
-      const chan = isFoot ? MAT_METAL : undefined;
+      const chan = isFoot ? MAT_METAL : 'timber';
       const hw = isFoot ? 2 : 1;
       const yBot = isFoot ? 0 : Math.max(1, yMid - 1);
       const yTop = isFoot ? 3 : yMid + 2;
-      if (chan) {
-        g.box(px - hw, yBot, pz - hw, px + hw, yTop, pz + hw, mat, chan);
-      } else {
-        g.box(px - hw, yBot, pz - hw, px + hw, yTop, pz + hw, mat);
-      }
+      g.box(px - hw, yBot, pz - hw, px + hw, yTop, pz + hw, mat, chan);
     }
   }
 
   // Central turned walnut pedestal hub (y=5..26)
-  fillDisk(g, CX, 5, 9, CZ, 5.5, walnutDark);
-  fillDisk(g, CX, 10, 18, CZ, 6.2, walnutMain);
-  fillDisk(g, CX, 19, 25, CZ, 4.6, walnutDark);
+  fillDisk(g, CX, 5, 9, CZ, 5.5, walnutDark, 'timber');
+  fillDisk(g, CX, 10, 18, CZ, 6.2, walnutMain, 'timber');
+  fillDisk(g, CX, 19, 25, CZ, 4.6, walnutDark, 'timber');
   fillDisk(g, CX, 24, 26, CZ, 5.2, brass, MAT_METAL);
 
   // 2. Encircling empty base accessory tray (y=11..15) + front engraved textile-provenance brass plaque
@@ -355,16 +351,16 @@ function buildMannequinGeometry(g, lodLevel) {
       const r2 = dx * dx + dz * dz;
       if (r2 > 361 || r2 < 36) continue;
       const isOuterRim = r2 >= 289;
-      g.box(CX + dx, 11, CZ + dz, CX + dx, 13, CZ + dz, isOuterRim ? walnutDark : walnutMain);
+      g.box(CX + dx, 11, CZ + dz, CX + dx, 13, CZ + dz, isOuterRim ? walnutDark : walnutMain, 'timber');
       if (isOuterRim) {
         if (r2 >= 330) {
           g.box(CX + dx, 14, CZ + dz, CX + dx, 15, CZ + dz, brass, MAT_METAL);
         } else {
-          g.box(CX + dx, 14, CZ + dz, CX + dx, 14, CZ + dz, walnutDark);
+          g.box(CX + dx, 14, CZ + dz, CX + dx, 14, CZ + dz, walnutDark, 'timber');
         }
       } else {
         // Empty velvet-lined circular accessory dish surface at y = 14 (SURFACE_TOP_Y)
-        g.box(CX + dx, 14, CZ + dz, CX + dx, 14, CZ + dz, velvetBase);
+        g.box(CX + dx, 14, CZ + dz, CX + dx, 14, CZ + dz, velvetBase, 'silk');
       }
     }
   }
@@ -373,8 +369,8 @@ function buildMannequinGeometry(g, lodLevel) {
   g.box(CX - 7, 9, CZ + 20, CX + 7, 12, CZ + 21, brass, MAT_METAL);
 
   // 3. Turned walnut lower column + adjustable telescoping forged-brass stand pole (y=26..54)
-  fillDisk(g, CX, 27, 39, CZ, 3.6, walnutMain);
-  fillDisk(g, CX, 31, 33, CZ, 4.4, walnutLight);
+  fillDisk(g, CX, 27, 39, CZ, 3.6, walnutMain, 'timber');
+  fillDisk(g, CX, 31, 33, CZ, 4.4, walnutLight, 'timber');
   // Height-adjustment brass locking collar & knurled thumbscrew (y=40..44)
   fillDisk(g, CX, 40, 44, CZ, 4.2, brass, MAT_METAL);
   g.box(CX + 4, 41, CZ - 1, CX + 8, 43, CZ + 1, bronze, MAT_METAL);
@@ -387,7 +383,7 @@ function buildMannequinGeometry(g, lodLevel) {
   // 4. Bare linen-wrapped tailor's mannequin torso form (y=54..103) — ZERO baked cloak/belt/brooch!
   // Turned walnut & brass hem base plate under torso (y=52..54)
   fillDisk(g, CX, 52, 53, CZ, 7.2, brass, MAT_METAL);
-  fillDisk(g, CX, 54, 55, CZ, 9.2, walnutDark);
+  fillDisk(g, CX, 54, 55, CZ, 9.2, walnutDark, 'timber');
 
   const yStep = lodLevel === 0 ? 1 : 2;
   for (let y = 56; y <= 102; y += yStep) {
@@ -431,7 +427,7 @@ function buildMannequinGeometry(g, lodLevel) {
             mat = linenSeam;
           }
         }
-        g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat);
+        g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat, 'fabric');
       }
     }
   }
@@ -443,7 +439,7 @@ function buildMannequinGeometry(g, lodLevel) {
     const archDrop = Math.round(((absX - 10) / 12) * 2.5);
     const yTop = 96 - archDrop;
     const yBot = 93 - archDrop;
-    g.box(CX + dx, yBot, CZ - 2, CX + dx, yTop, CZ + 2, absX > 18 ? walnutDark : walnutMain);
+    g.box(CX + dx, yBot, CZ - 2, CX + dx, yTop, CZ + 2, absX > 18 ? walnutDark : walnutMain, 'timber');
   }
   // Upturned brass cloak/scarf end-hooks at both tips of shoulder crossbar
   for (const side of [-1, 1]) {
@@ -453,7 +449,7 @@ function buildMannequinGeometry(g, lodLevel) {
   }
 
   // 6. Turned walnut & gleaming brass collar-button neck finial (y=103..117)
-  fillDisk(g, CX, 103, 105, CZ, 4.6, walnutDark);
+  fillDisk(g, CX, 103, 105, CZ, 4.6, walnutDark, 'timber');
   fillDisk(g, CX, 106, 108, CZ, 3.8, brass, MAT_METAL);
   fillDisk(g, CX, 109, 111, CZ, 2.2, bronze, MAT_METAL);
   fillDisk(g, CX, 112, 115, CZ, 3.4, brass, MAT_METAL);
@@ -489,7 +485,7 @@ function buildMannequinGeometry(g, lodLevel) {
           if (isRim) {
             g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat, MAT_METAL);
           } else {
-            g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat);
+            g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat, 'silk');
           }
         }
       }
@@ -549,11 +545,11 @@ function buildMannequinGeometry(g, lodLevel) {
         if (isLapelEdge || isHemTrim || isShoulderTrim) {
           g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, goldTrim, MAT_METAL);
         } else if (isInnerFace) {
-          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, liningNavy);
+          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, liningNavy, 'silk');
         } else {
           // Highlight raised fold crests and shade recessed fold troughs
           const mat = foldWave > foldAmp * 0.35 ? cloakLight : (foldWave < -foldAmp * 0.35 ? cloakDeep : cloakMain);
-          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat);
+          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat, 'silk');
         }
       }
     }

@@ -50,9 +50,12 @@ export const atomicSpec = Object.freeze({
   ],
 });
 
-// 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+// 材质通道（canonical keys from semantic_material_table.json）
+const MAT_ASHLAR = 'ashlar';
+const MAT_STONE = 'stone';
+const MAT_TIMBER = 'timber';
+const MAT_FLOUR = 'sand';
+const MAT_FORGED = 'forged_metal';
 
 // 20 阶砌石高台、花岗岩磨盘、锻铁铁箍轴件、老橡木推杆木斗与浅黄麦粉色板（全整数 RGB）
 const PAL = Object.freeze({
@@ -67,7 +70,7 @@ const PAL = Object.freeze({
   graniteLight: 0x9a9fa6,
   graniteMid: 0x737880,
   graniteDark: 0x4b5057,
-  // 锻铁包腰铁箍、中心轴与木斗铁箍（metallic_forged）
+  // 锻铁包腰铁箍、中心轴与木斗铁箍（forged_metal）
   ironSpec: 0x949eab,
   ironLight: 0x666e7a,
   ironMid: 0x424852,
@@ -83,7 +86,7 @@ const PAL = Object.freeze({
   grainGold: 0xd9a845,
 });
 
-function setV(g, x, y, z, color, mat = MAT_SOLID) {
+function setV(g, x, y, z, color, mat = MAT_STONE) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -127,33 +130,33 @@ function buildCircularStoneDeck(g, cx, cz) {
         if (y >= 18 && d >= 14.2 && d < 17.6) {
           // 槽底撒有一层浅黄麦粉积尘
           if (y === 18 && (d < 15.6 || (dx > 8 && Math.abs(dz) < 5))) {
-            setV(g, cx + dx, y, cz + dz, ((dx + dz) & 1) ? PAL.flourCream : PAL.flourPale, MAT_SOLID);
+            setV(g, cx + dx, y, cz + dz, ((dx + dz) & 1) ? PAL.flourCream : PAL.flourPale, MAT_FLOUR);
           }
           continue;
         }
 
         if (y === 0) {
-          setV(g, cx + dx, y, cz + dz, PAL.masonMortar, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.masonMortar, MAT_ASHLAR);
         } else if (isTroughBed) {
-          setV(g, cx + dx, y, cz + dz, PAL.masonLight, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.masonLight, MAT_ASHLAR);
         } else if (isRimWall) {
           // 集粉槽石护沿（右侧 +X 处留出导面槽缺口）
           if (dx > 14 && Math.abs(dz) <= 3) continue;
-          setV(g, cx + dx, y, cz + dz, y === 19 ? PAL.masonLight : PAL.masonMid, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, y === 19 ? PAL.masonLight : PAL.masonMid, MAT_ASHLAR);
         } else {
           // 错缝砌石块与深灰灰缝
           const seg = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 12 + (course & 1) * 0.5);
           const isHorizJoint = (y % 4 === 0) && d > rOut - 1.2;
           const isVertJoint = Math.abs(Math.sin(((ang + Math.PI) * 6) + (course & 1) * Math.PI * 0.5)) < 0.08 && d > rOut - 1.2;
           if (isHorizJoint || isVertJoint) {
-            setV(g, cx + dx, y, cz + dz, PAL.masonMortar, MAT_SOLID);
+            setV(g, cx + dx, y, cz + dz, PAL.masonMortar, MAT_ASHLAR);
           } else {
             const h = hash2(seg + course * 17, course);
             let col = PAL.masonMid;
             if (h > 72) col = PAL.masonWarm;
             else if (h > 45) col = PAL.masonLight;
             else if (h < 22) col = PAL.masonDark;
-            setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+            setV(g, cx + dx, y, cz + dz, col, MAT_ASHLAR);
           }
         }
       }
@@ -190,13 +193,13 @@ function buildGraniteMillstonesAndIronBand(g, cx, cz) {
         const isFlute = d > r - 1.1 && Math.cos(ang * 24) > 0.35;
         const isSeamFlour = y === 25 && d > 13.0 && ((Math.abs(dx + dz)) % 3 !== 0);
         if (isSeamFlour) {
-          setV(g, cx + dx, y, cz + dz, PAL.flourCream, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, PAL.flourCream, MAT_FLOUR);
         } else {
           const speckle = hash2(dx + 50, dz + y * 13);
           let col = isFlute ? PAL.graniteDark : PAL.graniteMid;
           if (!isFlute && speckle > 78) col = PAL.granitePale;
           else if (!isFlute && speckle > 45) col = PAL.graniteLight;
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, MAT_STONE);
         }
       }
     }
@@ -220,14 +223,14 @@ function buildGraniteMillstonesAndIronBand(g, cx, cz) {
           // 顶部放射状磨齿纹（16 道清晰放射刻槽）
           const ray = Math.cos(ang * 16 + d * 0.12);
           const col = ray > 0.45 ? PAL.graniteDark : (ray < -0.35 ? PAL.granitePale : PAL.graniteLight);
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, MAT_STONE);
         } else {
           const speckle = hash2(dx + 91, dz + y * 17);
           let col = PAL.graniteMid;
           if (speckle > 75) col = PAL.granitePale;
           else if (speckle > 42) col = PAL.graniteLight;
           else if (speckle < 18) col = PAL.graniteDark;
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, MAT_STONE);
         }
       }
     }
@@ -242,7 +245,7 @@ function buildGraniteMillstonesAndIronBand(g, cx, cz) {
       for (let oz = -3; oz <= 3; oz++) {
         if (Math.hypot(ox, oz) <= holeR) {
           if (y === 30) {
-            setV(g, ex + ox, y, ez + oz, PAL.grainGold, MAT_SOLID);
+            setV(g, ex + ox, y, ez + oz, PAL.grainGold, MAT_FLOUR);
           } else {
             clearV(g, ex + ox, y, ez + oz);
           }
@@ -296,7 +299,7 @@ function buildWoodenLeverAndFlourChute(g, cx, cz) {
         } else {
           col = grain > 55 ? PAL.woodWarm : PAL.woodDark;
         }
-        setV(g, x, y, cz + dz, col, isBand ? MAT_FORGED : MAT_SOLID);
+        setV(g, x, y, cz + dz, col, isBand ? MAT_FORGED : MAT_TIMBER);
       }
     }
   }
@@ -307,7 +310,7 @@ function buildWoodenLeverAndFlourChute(g, cx, cz) {
       for (let oz = -1; oz <= 1; oz++) {
         if (Math.abs(ox) === 1 && Math.abs(oz) === 1) continue;
         const isCap = y === 36 || y === 26;
-        setV(g, cx - 31 + ox, y, cz + oz, isCap ? PAL.woodDark : (ox > 0 ? PAL.woodLight : PAL.woodWarm), MAT_SOLID);
+        setV(g, cx - 31 + ox, y, cz + oz, isCap ? PAL.woodDark : (ox > 0 ? PAL.woodLight : PAL.woodWarm), MAT_TIMBER);
       }
     }
   }
@@ -318,14 +321,14 @@ function buildWoodenLeverAndFlourChute(g, cx, cz) {
     const yBase = 17 - Math.floor(step * 0.22);
     for (let dz = -3; dz <= 3; dz++) {
       // 槽底板（木板）
-      setV(g, x, yBase, cz + dz, Math.abs(dz) === 3 ? PAL.woodDark : PAL.woodMid, MAT_SOLID);
+      setV(g, x, yBase, cz + dz, Math.abs(dz) === 3 ? PAL.woodDark : PAL.woodMid, MAT_TIMBER);
       // 槽两侧挡板（yBase + 1..2）
       if (Math.abs(dz) === 3) {
-        setV(g, x, yBase + 1, cz + dz, PAL.woodLight, MAT_SOLID);
-        setV(g, x, yBase + 2, cz + dz, PAL.woodWarm, MAT_SOLID);
+        setV(g, x, yBase + 1, cz + dz, PAL.woodLight, MAT_TIMBER);
+        setV(g, x, yBase + 2, cz + dz, PAL.woodWarm, MAT_TIMBER);
       } else if (Math.abs(dz) <= 2) {
         // 槽内流淌堆积的浅黄麦粉薄层（纯实体干燥面粉，非液体）
-        setV(g, x, yBase + 1, cz + dz, ((x + dz) & 1) ? PAL.flourCream : PAL.flourPale, MAT_SOLID);
+        setV(g, x, yBase + 1, cz + dz, ((x + dz) & 1) ? PAL.flourCream : PAL.flourPale, MAT_FLOUR);
       }
     }
   }
@@ -345,20 +348,20 @@ function buildWoodenFlourHopperBucket(g, bx, bz) {
         if (Math.abs(dx) > hw || Math.abs(dz) > hw) continue;
         const onWall = Math.abs(dx) >= hw - 1.1 || Math.abs(dz) >= hw - 1.1;
         if (y === 0) {
-          setV(g, bx + dx, y, bz + dz, PAL.woodDark, MAT_SOLID);
+          setV(g, bx + dx, y, bz + dz, PAL.woodDark, MAT_TIMBER);
         } else if (isHoop && onWall) {
           const isCorner = Math.abs(dx) >= hw - 1.1 && Math.abs(dz) >= hw - 1.1;
           setV(g, bx + dx, y, bz + dz, isCorner ? PAL.ironSpec : PAL.ironMid, MAT_FORGED);
         } else if (onWall) {
           const isSeam = (Math.abs(dx) === 2 || Math.abs(dz) === 2) && (y & 1);
           const col = isSeam ? PAL.woodDark : (y >= 11 ? PAL.woodLight : PAL.woodMid);
-          setV(g, bx + dx, y, bz + dz, col, MAT_SOLID);
+          setV(g, bx + dx, y, bz + dz, col, MAT_TIMBER);
         } else if (y >= 10) {
           // 斗内盛满浅黄麦粉
-          setV(g, bx + dx, y, bz + dz, ((dx + dz + y) & 1) ? PAL.flourCream : PAL.flourPale, MAT_SOLID);
+          setV(g, bx + dx, y, bz + dz, ((dx + dz + y) & 1) ? PAL.flourCream : PAL.flourPale, MAT_FLOUR);
         } else {
           // 斗内实心承托
-          setV(g, bx + dx, y, bz + dz, PAL.woodWarm, MAT_SOLID);
+          setV(g, bx + dx, y, bz + dz, PAL.woodWarm, MAT_TIMBER);
         }
       }
     }
@@ -368,7 +371,7 @@ function buildWoodenFlourHopperBucket(g, bx, bz) {
   for (const s of [-1, 1]) {
     for (let dx = -2; dx <= 2; dx++) {
       for (let y = 9; y <= 11; y++) {
-        setV(g, bx + dx, y, bz + s * 7, y === 11 ? PAL.woodLight : PAL.woodDark, MAT_SOLID);
+        setV(g, bx + dx, y, bz + s * 7, y === 11 ? PAL.woodLight : PAL.woodDark, MAT_TIMBER);
       }
     }
   }
@@ -381,7 +384,7 @@ function buildWoodenFlourHopperBucket(g, bx, bz) {
         const d = Math.hypot(dx, dz);
         if (d <= r) {
           const col = (y >= 14 || ((dx + dz) & 1) === 0) ? PAL.flourCream : PAL.flourPale;
-          setV(g, bx + dx, y, bz + dz, col, MAT_SOLID);
+          setV(g, bx + dx, y, bz + dz, col, MAT_FLOUR);
         }
       }
     }
@@ -389,7 +392,7 @@ function buildWoodenFlourHopperBucket(g, bx, bz) {
 
   // 3. 斜插在麦粉堆中的小木面勺（增加生活烟火细节）
   for (let i = 0; i <= 5; i++) {
-    setV(g, bx + 2 + Math.round(i * 0.6), 13 + Math.round(i * 0.7), bz + 2 + Math.round(i * 0.5), i >= 4 ? PAL.woodLight : PAL.woodWarm, MAT_SOLID);
+    setV(g, bx + 2 + Math.round(i * 0.6), 13 + Math.round(i * 0.7), bz + 2 + Math.round(i * 0.5), i >= 4 ? PAL.woodLight : PAL.woodWarm, MAT_TIMBER);
   }
 }
 

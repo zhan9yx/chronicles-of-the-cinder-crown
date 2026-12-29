@@ -39,7 +39,6 @@ export const spec = Object.freeze({
     'brass',
     'forged_metal',
     'emissive_rune',
-    'emissive_glow',
   ]),
   tags: Object.freeze(['deepwell_trap', 'lightning_arc', 'copper_grid', 'mica_insulator']),
 });
@@ -160,7 +159,7 @@ export function build(id = entryId, ctx = {}) {
   lathe(g, CX, CZ, [[18, 11], [20, 9], [22, 7]], copperDeep, 'brass');
   g.box(CX - 5, 19, CZ - 5, CX + 5, 22, CZ + 5, ironMid, 'forged_metal');
   g.box(CX - 3, 20, CZ - 3, CX + 3, 23, CZ + 3, 0x22d3ee, 'emissive_rune');
-  g.box(CX - 1, 22, CZ - 1, CX + 1, 25, CZ + 1, 0xcffafe, 'emissive_glow');
+  g.box(CX - 1, 22, CZ - 1, CX + 1, 25, CZ + 1, 0xcffafe, 'emissive_rune');
 
   // =========================================================================
   // 3. FOUR CORNER CAPACITOR PYLONS WITH CHARGED CYAN CRYSTALS (y = 11..54)
@@ -184,9 +183,9 @@ export function build(id = entryId, ctx = {}) {
     for (const [ox, oz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) {
       g.box(px + ox - 1, 38, pz + oz - 1, px + ox + 1, 49, pz + oz + 1, brassGold, 'brass');
     }
-    // Charged cyan-blue capacitor crystal (>= 4x9x4 emissive_rune + emissive_glow core)
+    // Charged cyan-blue capacitor crystal (>= 4x9x4 emissive_rune core)
     g.box(px - 2, 39, pz - 2, px + 2, 48, pz + 2, 0x06b6d4, 'emissive_rune');
-    g.box(px - 1, 41, pz - 1, px + 1, 47, pz + 1, 0xa5f3fc, 'emissive_glow');
+    g.box(px - 1, 41, pz - 1, px + 1, 47, pz + 1, 0xa5f3fc, 'emissive_rune');
     // Upper copper discharge dome & inward-pointing spark-gap horn
     g.box(px - 4, 49, pz - 4, px + 4, 51, pz + 4, copperDeep, 'brass');
     g.box(px - 2, 52, pz - 2, px + 2, 54, pz + 2, brassGold, 'brass');
@@ -211,7 +210,9 @@ export function build(id = entryId, ctx = {}) {
   g.box(CX - 8, 6, 94, CX + 8, 17, 100, ironDark, 'forged_metal');
   g.box(CX - 6, 8, 99, CX + 6, 15, 101, copperDeep, 'brass');
   g.box(CX - 2, 11, 100, CX + 2, 18, 102, brassGold, 'brass');
-  relief(g, 20, 7, 99, 64, 1, copperBright);
+  for (let i = 0; i < 2; i++) {
+    strand(g, [[20 + i, 7 + i, 99 + i], [84 - i, 7 + i, 99 + i], [84 - i, 8 - i, 99 + i], [20 + i, 8 - i, 99 + i], [20 + i, 7 + i, 99 + i]], copperBright, 0, 'brass');
+  }
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });
   effectiveCtx?.inspectGrid?.(g, 'root');

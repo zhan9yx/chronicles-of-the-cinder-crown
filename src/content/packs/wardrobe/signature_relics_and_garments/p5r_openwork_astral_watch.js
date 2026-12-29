@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地深蓝漆木八角底座与双面透空拱形展架（y=0 稳固着地，底框空隙、拱架视窗、表盘下半镂空机芯腔与表环孔均经 g.clear() 精准挖空）、
  * 斜倚其中的双面镂空鎏金星盘怀表（上半深邃星蓝珐琅天穹盘嵌新月星点 + 下半透雕红铜黄铜发条摆轮齿轮组与红宝石轴承 + 交错黄铜赤道环 + 蓝钢星辰指针）、
- * 顶部洋葱表冠与鎏金提环，以及表盘正面薄拱半透明表镜晶罩（translucent_crystal + metallic_forged + emissive_rune），
+ * 顶部洋葱表冠与鎏金提环，以及表盘正面薄拱半透明表镜晶罩（glass + forged_metal + emissive_rune），
  * 经 pruneFloatingVoxels({ policy: 'ground' }) 确保整体实心 6-连通落地。
  */
 
@@ -42,9 +42,9 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'brass';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶深蓝漆木、鎏金黄铜红铜机芯、蓝钢指针、星蓝珐琅天穹、晶罩与星光红宝石色板（全整数 RGB）
@@ -54,7 +54,7 @@ const PAL = Object.freeze({
   lacqNavy: 0x132242,
   lacqRoyal: 0x1f3666,
   lacqRim: 0x33528c,
-  // 鎏金表壳、黄铜赤道环、红铜齿轮与蓝钢星辰指针（metallic_forged）
+  // 鎏金表壳、黄铜赤道环、红铜齿轮与蓝钢星辰指针（forged_metal）
   goldSpec: 0xfff3ba,
   goldBright: 0xf2c652,
   brassMid: 0xc4912b,
@@ -65,7 +65,7 @@ const PAL = Object.freeze({
   skyAbyss: 0x0a1333,
   skyCobalt: 0x152b6e,
   skyAzure: 0x264ea6,
-  // 半透明表镜晶罩（translucent_crystal）
+  // 半透明表镜晶罩（glass）
   glassIce: 0xd9f4ff,
   glassBlue: 0x8ccdf5,
   // 星辰点缀、新月刻度与红宝石轴承（emissive_rune）
@@ -123,12 +123,12 @@ function buildNavyLacquerArchStand(g, cx, cz) {
         if (isStarInlay) {
           setV(g, cx + dx, y, cz + dz, dx === 0 ? PAL.starGold : PAL.starCyan, MAT_EMISSIVE);
         } else if (y === 0) {
-          setV(g, cx + dx, y, cz + dz, onRim ? PAL.bronzeDark : PAL.lacqDeep, onRim ? MAT_FORGED : MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, onRim ? PAL.bronzeDark : PAL.lacqDeep, onRim ? MAT_FORGED : 'timber');
         } else if (onRim && (y === 2 || y === 6)) {
           setV(g, cx + dx, y, cz + dz, PAL.goldBright, MAT_FORGED);
         } else {
           const col = y >= 5 ? PAL.lacqRim : (onRim ? PAL.lacqNavy : PAL.lacqRoyal);
-          setV(g, cx + dx, y, cz + dz, col, MAT_SOLID);
+          setV(g, cx + dx, y, cz + dz, col, 'timber');
         }
       }
     }
@@ -165,7 +165,7 @@ function buildNavyLacquerArchStand(g, cx, cz) {
         const col = isGoldEdge
           ? (oz === 2 ? PAL.goldSpec : PAL.brassMid)
           : (Math.abs(oz) === 2 ? PAL.lacqRoyal : PAL.lacqNavy);
-        setV(g, cx + dx, y, zCenter + oz, col, isGoldEdge ? MAT_FORGED : MAT_SOLID);
+        setV(g, cx + dx, y, zCenter + oz, col, isGoldEdge ? MAT_FORGED : 'timber');
       }
     }
   }
@@ -265,7 +265,7 @@ function buildOpenworkAstralWatch(g, cx, cz) {
           setV(g, wx, wy, wz, (u > 0) ? PAL.starWhite : PAL.starCyan, MAT_EMISSIVE);
         } else {
           const col = d < 5.5 ? PAL.skyAzure : (d < 8.5 ? PAL.skyCobalt : PAL.skyAbyss);
-          setV(g, wx, wy, wz, col, MAT_SOLID);
+          setV(g, wx, wy, wz, col, 'glaze');
         }
       }
     }
@@ -361,7 +361,7 @@ function buildOpenworkAstralWatch(g, cx, cz) {
     }
   }
 
-  // 7. 半透明薄拱表镜晶罩（覆盖正面 w = +3，translucent_crystal）
+  // 7. 半透明薄拱表镜晶罩（覆盖正面 w = +3，glass）
   for (let v = -12; v <= 12; v++) {
     for (let u = -12; u <= 12; u++) {
       const d = Math.hypot(u, v);
@@ -406,6 +406,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(48, 54, 38, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
   const cx = 24;
   const cz = 19;
 

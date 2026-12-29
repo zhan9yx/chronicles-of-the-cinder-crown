@@ -404,7 +404,7 @@ export function build(idOrThree = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Lower hardwood plinth & twin-door cabinet base flush on Y = 0 (y=0..30)
-  g.box(5, 0, 6, 85, 6, 36, P.rosewoodDark);
+  g.box(5, 0, 6, 85, 6, 36, P.rosewoodDark, 'timber');
   // Carve recessed front toe-kick cleanly with g.clear (never colorHex = 0)
   for (let x = 11; x < 79; x++) {
     for (let y = 0; y < 3; y++) {
@@ -420,18 +420,18 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // Enclosed lower cabinet body (y=6..28)
-  g.box(6, 6, 7, 84, 28, 35, P.rosewoodMain);
+  g.box(6, 6, 7, 84, 28, 35, P.rosewoodMain, 'timber');
   // Twin recessed-panel cabinet doors on front face (z=34..36)
   for (const [x0, x1, hingeX, pullX] of [
     [10, 44, 10, 40],
     [46, 80, 75, 48],
   ]) {
-    g.box(x0, 8, 34, x1, 26, 36, P.rosewoodWarm);
+    g.box(x0, 8, 34, x1, 26, 36, P.rosewoodWarm, 'timber');
     // Recessed inner door panel
     for (let x = x0 + 3; x < x1 - 3; x++) {
       for (let y = 11; y < 23; y++) {
         g.clear(x, y, 35);
-        g.set(x, y, 34, P.shelfInlay);
+        g.set(x, y, 34, P.shelfInlay, 'timber');
       }
     }
     // Forged-iron strap hinges
@@ -442,16 +442,16 @@ export function build(idOrThree = entryId, ctx = {}) {
   }
 
   // Molded cabinet deck top (y=28..30, surfaceTopY=0.48m)
-  g.box(4, 28, 5, 86, 30, 37, P.rosewoodDark);
-  g.box(5, 29, 6, 85, 30, 36, P.rosewoodWarm);
+  g.box(4, 28, 5, 86, 30, 37, P.rosewoodDark, 'timber');
+  g.box(5, 29, 6, 85, 30, 36, P.rosewoodWarm, 'timber');
 
   // 2. Fluted vertical corner pilasters with brass base/capital collars (y=30..118)
   for (const px of [6, 80]) {
     for (const pz of [7, 31]) {
-      g.box(px, 30, pz, px + 4, 118, pz + 4, P.rosewoodDark);
+      g.box(px, 30, pz, px + 4, 118, pz + 4, P.rosewoodDark, 'timber');
       // Fluted face accent
       const fz = pz === 31 ? pz + 3 : pz;
-      g.box(px + 1, 34, fz, px + 3, 114, fz + 1, P.rosewoodLight);
+      g.box(px + 1, 34, fz, px + 3, 114, fz + 1, P.rosewoodLight, 'timber');
       // Brass collar rings at bottom, middle, and top
       g.box(px, 30, pz, px + 4, 33, pz + 4, P.brassDark, 'forged_metal');
       g.box(px, 73, pz, px + 4, 75, pz + 4, P.brassDark, 'forged_metal');
@@ -459,17 +459,17 @@ export function build(idOrThree = entryId, ctx = {}) {
     }
     // Open side fretwork rails between front & rear pilasters
     for (const sy of [48, 74, 100]) {
-      g.box(px + 1, sy, 11, px + 3, sy + 2, 31, P.rosewoodMain);
+      g.box(px + 1, sy, 11, px + 3, sy + 2, 31, P.rosewoodMain, 'timber');
     }
-    g.box(px + 1, 30, 20, px + 3, 118, 22, P.rosewoodMain);
+    g.box(px + 1, 30, 20, px + 3, 118, 22, P.rosewoodMain, 'timber');
   }
 
   // 3. Open geometric latticework hardwood backing (z=7..9, y=30..116, real air gaps)
   for (let x = 14; x <= 76; x += 12) {
-    g.box(x, 30, 7, x + 2, 116, 9, P.rosewoodDark);
+    g.box(x, 30, 7, x + 2, 116, 9, P.rosewoodDark, 'timber');
   }
   for (let y = 38; y <= 112; y += 14) {
-    g.box(10, y, 7, 80, y + 2, 9, P.rosewoodDark);
+    g.box(10, y, 7, 80, y + 2, 9, P.rosewoodDark, 'timber');
   }
   // Small brass diamond bosses at lattice intersections
   for (let x = 14; x <= 76; x += 12) {
@@ -480,50 +480,50 @@ export function build(idOrThree = entryId, ctx = {}) {
 
   // 4. Asymmetric staggered tiered recessed display shelves & vertical divider stiles (100% empty!)
   // Lower central offset divider (x=48..50, y=30..58)
-  g.box(48, 30, 9, 50, 58, 33, P.rosewoodMain);
+  g.box(48, 30, 9, 50, 58, 33, P.rosewoodMain, 'timber');
   // Mid-right lower shelf (x=48..80, y=48..50)
-  g.box(48, 48, 9, 80, 50, 34, P.rosewoodWarm);
-  g.box(48, 48, 33, 80, 50, 35, P.rosewoodDark);
+  g.box(48, 48, 9, 80, 50, 34, P.rosewoodWarm, 'timber');
+  g.box(48, 48, 33, 80, 50, 35, P.rosewoodDark, 'timber');
   stampShelfBrackets(g, 50, 80, 48);
 
   // Mid-left shelf (x=10..50, y=56..58)
-  g.box(10, 56, 9, 50, 58, 34, P.rosewoodWarm);
-  g.box(10, 56, 33, 50, 58, 35, P.rosewoodDark);
+  g.box(10, 56, 9, 50, 58, 34, P.rosewoodWarm, 'timber');
+  g.box(10, 56, 33, 50, 58, 35, P.rosewoodDark, 'timber');
   stampShelfBrackets(g, 10, 48, 56);
 
   // Mid-upper offset divider (x=40..42, y=58..104)
-  g.box(40, 58, 9, 42, 104, 33, P.rosewoodMain);
+  g.box(40, 58, 9, 42, 104, 33, P.rosewoodMain, 'timber');
   // Upper-right shelf (x=40..80, y=78..80)
-  g.box(40, 78, 9, 80, 80, 34, P.rosewoodWarm);
-  g.box(40, 78, 33, 80, 80, 35, P.rosewoodDark);
+  g.box(40, 78, 9, 80, 80, 34, P.rosewoodWarm, 'timber');
+  g.box(40, 78, 33, 80, 80, 35, P.rosewoodDark, 'timber');
   stampShelfBrackets(g, 42, 80, 78);
 
   // Upper-left shelf (x=10..42, y=84..86)
-  g.box(10, 84, 9, 42, 86, 34, P.rosewoodWarm);
-  g.box(10, 84, 33, 42, 86, 35, P.rosewoodDark);
+  g.box(10, 84, 9, 42, 86, 34, P.rosewoodWarm, 'timber');
+  g.box(10, 84, 33, 42, 86, 35, P.rosewoodDark, 'timber');
   stampShelfBrackets(g, 10, 40, 84);
 
   // Top gallery shelf & flanking short vertical stiles (x=24..66, y=102..104)
-  g.box(24, 86, 9, 26, 104, 33, P.rosewoodMain);
-  g.box(64, 80, 9, 66, 104, 33, P.rosewoodMain);
-  g.box(24, 102, 9, 66, 104, 34, P.rosewoodWarm);
-  g.box(24, 102, 33, 66, 104, 35, P.rosewoodDark);
+  g.box(24, 86, 9, 26, 104, 33, P.rosewoodMain, 'timber');
+  g.box(64, 80, 9, 66, 104, 33, P.rosewoodMain, 'timber');
+  g.box(24, 102, 9, 66, 104, 34, P.rosewoodWarm, 'timber');
+  g.box(24, 102, 33, 66, 104, 35, P.rosewoodDark, 'timber');
   stampShelfBrackets(g, 26, 64, 102);
 
   // 5. Carved key-fret valance apron & multi-stepped overhanging crown cornice (y=114..125)
-  g.box(10, 116, 32, 80, 118, 35, P.rosewoodMain);
+  g.box(10, 116, 32, 80, 118, 35, P.rosewoodMain, 'timber');
   // Fretwork valance drops along the front frieze
   for (let fx = 12; fx <= 74; fx += 6) {
-    g.box(fx, 113, 33, fx + 3, 116, 35, P.rosewoodLight);
+    g.box(fx, 113, 33, fx + 3, 116, 35, P.rosewoodLight, 'timber');
   }
   // Multi-stepped overhanging cornice molding
-  g.box(5, 118, 6, 85, 120, 36, P.rosewoodDark);
+  g.box(5, 118, 6, 85, 120, 36, P.rosewoodDark, 'timber');
   // Carved dentil molding blocks
   for (let dx = 5; dx <= 83; dx += 4) {
-    g.box(dx, 120, 35, dx + 2, 122, 37, P.rosewoodLight);
+    g.box(dx, 120, 35, dx + 2, 122, 37, P.rosewoodLight, 'timber');
   }
-  g.box(4, 120, 5, 86, 122, 36, P.rosewoodMain);
-  g.box(2, 122, 4, 88, 125, 38, P.rosewoodDark);
+  g.box(4, 120, 5, 86, 122, 36, P.rosewoodMain, 'timber');
+  g.box(2, 122, 4, 88, 125, 38, P.rosewoodDark, 'timber');
   // Brass crown frieze inlay strip & corner corner-caps
   g.box(4, 123, 37, 86, 124, 38, P.brass, 'forged_metal');
   for (const cx of [2, 86]) {

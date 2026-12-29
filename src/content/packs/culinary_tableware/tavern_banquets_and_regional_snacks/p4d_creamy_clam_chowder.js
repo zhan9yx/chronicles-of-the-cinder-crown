@@ -4,14 +4,14 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_creamy_clam_chowder` (`pack_c11_tavern_banquets_and_regional_snacks`):
- * - Wide-rimmed coastal sea-blue glazed soup bowl (`glazed_ceramic`) seated on
+ * - Wide-rimmed coastal sea-blue glazed soup bowl (`glaze`) seated on
  *   a shallow pale-wood serving board grounded flush at y = 0 across both LOD0
  *   and LOD1.
- * - Filled with rich velvety cream clam chowder (`translucent_crystal` glossy
+ * - Filled with rich velvety cream clam chowder (`glaze` glossy
  *   surface sheen over creamy broth), brimming with open ribbed clam shells and
  *   plump clam meat, diced potatoes, smoky crispy bacon bits, and fresh parsley.
  * - Accompanied by two golden square soda crackers and a forged silver soup
- *   spoon (`metallic_forged`) resting beside the bowl on the wooden coaster.
+ *   spoon (`metal`) resting beside the bowl on the wooden coaster.
  */
 
 import {
@@ -93,14 +93,14 @@ function buildPaleWoodCoaster(g, pal) {
         const col = y === 0
           ? pal.woodBase(x, y, z)
           : (isRim ? pal.woodRim(x, y, z) : pal.woodLight(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
 }
 
 /**
- * Sculpts the wide-rimmed sea-blue glazed soup bowl (`glazed_ceramic`) seated
+ * Sculpts the wide-rimmed sea-blue glazed soup bowl (`glaze`) seated
  * on the left-center of the pale wood coaster.
  */
 function buildSeaBlueSoupBowl(g, pal, isLod1) {
@@ -115,7 +115,7 @@ function buildSeaBlueSoupBowl(g, pal, isLod1) {
       [4, 14.0],
     ],
     pal.bowlCream,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Curved stoneware bowl walls (gy = 5..12) + broad flared sea-blue rim (gy = 13..14)
@@ -151,7 +151,7 @@ function buildSeaBlueSoupBowl(g, pal, isLod1) {
         } else {
           col = pal.bowlCream(x, y, z);
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -159,7 +159,7 @@ function buildSeaBlueSoupBowl(g, pal, isLod1) {
 
 /**
  * Fills the bowl with velvety creamy clam chowder topped with a glossy
- * `translucent_crystal` cream & melted-butter surface layer.
+ * `glaze` cream & melted-butter surface layer.
  */
 function buildChowderBroth(g, pal, isLod1) {
   for (let y = 9; y <= 12; y += 1) {
@@ -174,9 +174,9 @@ function buildChowderBroth(g, pal, isLod1) {
           const col = swirl > 0.55 && !isLod1
             ? pal.butterSheen(x, y, z)
             : (r > 12.2 ? pal.chowderRich(x, y, z) : pal.chowderCream(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, pal.chowderRich(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.chowderRich(x, y, z), 'plaster');
         }
       }
     }
@@ -206,7 +206,7 @@ function buildChowderToppings(g, pal, isLod1) {
         const y = Math.round(13 + Math.max(0, v + 1) * 0.75);
         if (!inBounds(x, y, z)) continue;
         const rib = (Math.abs(u) % 2 === 0);
-        g.set(x, y, z, rib ? pal.clamShellDark(x, y, z) : pal.clamShellLight(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, rib ? pal.clamShellDark(x, y, z) : pal.clamShellLight(x, y, z), 'glaze');
       }
     }
     // Plump warm clam meat resting in the lower half-shell at gy = 13
@@ -215,7 +215,7 @@ function buildChowderToppings(g, pal, isLod1) {
         const x = c.cx + dx;
         const z = c.cz + dz;
         if (!inBounds(x, 13, z)) continue;
-        g.set(x, 13, z, pal.clamMeat(x, 13, z), 'matte_voxel');
+        g.set(x, 13, z, pal.clamMeat(x, 13, z), 'plaster');
       }
     }
   }
@@ -231,9 +231,9 @@ function buildChowderToppings(g, pal, isLod1) {
   for (const [px, pz] of potatoes) {
     for (let dz = 0; dz <= 1; dz += 1) {
       for (let dx = 0; dx <= 1; dx += 1) {
-        g.set(px + dx, 13, pz + dz, pal.potatoCube(px + dx, 13, pz + dz), 'matte_voxel');
+        g.set(px + dx, 13, pz + dz, pal.potatoCube(px + dx, 13, pz + dz), 'plaster');
         if (!isLod1 && dx === 0 && dz === 0) {
-          g.set(px, 14, pz, pal.potatoLight(px, 14, pz), 'matte_voxel');
+          g.set(px, 14, pz, pal.potatoLight(px, 14, pz), 'plaster');
         }
       }
     }
@@ -257,9 +257,9 @@ function buildChowderToppings(g, pal, isLod1) {
         [BX - 9, BZ + 2],
       ];
   for (const [bx, bz] of bacons) {
-    g.set(bx, 13, bz, pal.baconCrisp(bx, 13, bz), 'matte_voxel');
+    g.set(bx, 13, bz, pal.baconCrisp(bx, 13, bz), 'fur');
     if (!isLod1) {
-      g.set(bx + 1, 13, bz, pal.baconFat(bx + 1, 13, bz), 'matte_voxel');
+      g.set(bx + 1, 13, bz, pal.baconFat(bx + 1, 13, bz), 'fur');
     }
   }
 
@@ -282,16 +282,16 @@ function buildChowderToppings(g, pal, isLod1) {
         [BX - 1, BZ - 4],
       ];
   for (const [gx, gz] of parsleys) {
-    g.set(gx, 13, gz, pal.parsleyBright(gx, 13, gz), 'matte_voxel');
+    g.set(gx, 13, gz, pal.parsleyBright(gx, 13, gz), 'foliage');
     if (!isLod1) {
-      g.set(gx, 13, gz + 1, pal.parsleyDark(gx, 13, gz + 1), 'matte_voxel');
+      g.set(gx, 13, gz + 1, pal.parsleyDark(gx, 13, gz + 1), 'foliage');
     }
   }
 }
 
 /**
  * Adds two golden-baked square soda crackers and a forged silver soup spoon
- * (`metallic_forged`) on the +X side of the pale wood coaster.
+ * (`metal`) on the +X side of the pale wood coaster.
  */
 function buildCrackersAndSilverSpoon(g, pal, isLod1) {
   // Two slightly staggered square soda crackers at (x: 42..50, z: 12..21, gy = 2..4)
@@ -310,7 +310,7 @@ function buildCrackersAndSilverSpoon(g, pal, isLod1) {
         const col = isDockHole
           ? pal.crackerToast(x, cr.y, z)
           : (isEdge ? pal.crackerToast(x, cr.y, z) : pal.crackerGold(x, cr.y, z));
-        g.set(x, cr.y, z, col, 'matte_voxel');
+        g.set(x, cr.y, z, col, 'plaster');
       }
     }
   }
@@ -325,9 +325,9 @@ function buildCrackersAndSilverSpoon(g, pal, isLod1) {
       const x = sx + dx;
       const z = 27 + dz;
       if (!inBounds(x, 3, z)) continue;
-      g.set(x, 2, z, pal.silverDark(x, 2, z), 'metallic_forged');
+      g.set(x, 2, z, pal.silverDark(x, 2, z), 'metal');
       if (d > 0.58) {
-        g.set(x, 3, z, pal.silverBright(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, pal.silverBright(x, 3, z), 'metal');
       }
     }
   }
@@ -336,10 +336,10 @@ function buildCrackersAndSilverSpoon(g, pal, isLod1) {
   for (let z = 31; z <= 42; z += 1) {
     const x = sx + (z >= 39 ? 1 : 0);
     if (!inBounds(x, 3, z)) continue;
-    g.set(x, 2, z, pal.silverDark(x, 2, z), 'metallic_forged');
-    g.set(x, 3, z, pal.silverBright(x, 3, z), 'metallic_forged');
+    g.set(x, 2, z, pal.silverDark(x, 2, z), 'metal');
+    g.set(x, 3, z, pal.silverBright(x, 3, z), 'metal');
     if (!isLod1 && z >= 39 && inBounds(x - 1, 3, z)) {
-      g.set(x - 1, 3, z, pal.silverBright(x - 1, 3, z), 'metallic_forged');
+      g.set(x - 1, 3, z, pal.silverBright(x - 1, 3, z), 'metal');
     }
   }
 }
@@ -348,6 +348,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     woodLight: paint('timber', 0xd8c3a3),
@@ -385,16 +387,16 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Shallow pale-wood serving coaster grounded flush at gy = 0
   buildPaleWoodCoaster(g, pal);
 
-  // 2. Wide-rimmed coastal sea-blue glazed soup bowl (`glazed_ceramic`)
+  // 2. Wide-rimmed coastal sea-blue glazed soup bowl (`glaze`)
   buildSeaBlueSoupBowl(g, pal, isLod1);
 
-  // 3. Velvety cream clam chowder broth (`translucent_crystal` sheen)
+  // 3. Velvety cream clam chowder broth (`glaze` sheen)
   buildChowderBroth(g, pal, isLod1);
 
   // 4. Open clam shells, clam meat, diced potatoes, bacon bits, and parsley
   buildChowderToppings(g, pal, isLod1);
 
-  // 5. Two golden soda crackers and forged silver soup spoon (`metallic_forged`)
+  // 5. Two golden soda crackers and forged silver soup spoon (`metal`)
   buildCrackersAndSilverSpoon(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
@@ -468,7 +470,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'timber', 'plaster', 'fur', 'foliage', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -69,8 +69,10 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_GLAZE = 'glaze';
+const MAT_METAL = 'brass';
+const MAT_SILVER = 'forged_metal';
 
 // 23-shade rosewood easel, gilded copper filigree, burnished silver, peacock/sapphire/turquoise/cinnabar enamels
 const PAL = Object.freeze({
@@ -132,7 +134,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 46;
   const cz = 28;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const rawG = grid(W, H, D, VS);
+  rawG.materialKeys = ['timber'];
+  rawG._matIndexByKey = new Map([['timber', 1]]);
+  const g = _w7CraftPaint(rawG, 'timber');
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -288,19 +293,19 @@ export function build(idOrCtx = {}, maybeCtx) {
           // Burnished hammered silver platter reverse (银盘背面)
           const isBackRing = r >= 18.5 && r <= 21.5;
           const col = isBackRing ? PAL.silverBright : (r < 18.5 ? PAL.silverMid : PAL.silverDark);
-          put(wx, wy, wz, col, MAT_METAL);
+          put(wx, wy, wz, col, MAT_SILVER);
         } else if (isOuterLip) {
           // Chased beaded gilded-silver scalloped gallery rim (花口包金银缘)
           const isBead = Math.round(theta * 24) % 2 === 0 && dw === 1;
           const col = isBead ? PAL.goldGlint : (dw === 1 ? PAL.goldBright : PAL.silverBright);
-          put(wx, wy, wz, col, MAT_METAL);
+          put(wx, wy, wz, col, dw === 1 ? MAT_METAL : MAT_SILVER);
         } else if (dw === 0) {
           // Solid silver backing plate directly beneath enamel face
-          put(wx, wy, wz, PAL.silverMid, MAT_METAL);
+          put(wx, wy, wz, PAL.silverMid, MAT_SILVER);
         } else {
           // Front cloisonne face (dw === 1): Gilded-copper filigree wires + multi-hue enamel glazes!
           let col = PAL.sapphireMid;
-          let mat = MAT_SOLID;
+          let mat = MAT_GLAZE;
 
           // Concentric gilded filigree ring dividers at r = 9.5, 22.5, 25.0, 34.8
           const onRingWire = (
@@ -318,7 +323,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const ray = Math.abs(Math.sin(theta * 4));
             if (r < 2.8) {
               col = r < 1.5 ? PAL.goldGlint : PAL.cinnabarBright;
-              mat = r < 1.5 ? MAT_METAL : MAT_SOLID;
+              mat = r < 1.5 ? MAT_METAL : MAT_GLAZE;
             } else if (ray < 0.14 || Math.abs(r - 5.6) < 0.65) {
               col = PAL.goldBright;
               mat = MAT_METAL;
@@ -400,7 +405,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       const wx = cx + u;
       const wy = platCy + v * cosT + w * sinT;
       const wz = platCz - v * sinT + w * cosT;
-      put(wx, wy, wz, PAL.silverBright, MAT_METAL);
+      put(wx, wy, wz, PAL.silverBright, MAT_SILVER);
     }
   }
 
@@ -436,7 +441,7 @@ function _w7CraftPaint(g, defaultPreset = 'glaze') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -212,45 +212,45 @@ export function build(id = entryId, ctx = {}) {
   for (const fx0 of [15, 57]) {
     // Front & rear cast-iron floor shoes flush on Y = 0..3
     for (const fz0 of [7, 40]) {
-      g.box(fx0 - 1, 0, fz0, fx0 + 6, 2, fz0 + 7, pal.ironDark);
-      g.box(fx0, 2, fz0 + 1, fx0 + 5, 4, fz0 + 6, pal.ironMid);
-      g.set(fx0, 2, fz0 + 1, pal.ironRivet);
-      g.set(fx0 + 4, 2, fz0 + 5, pal.ironRivet);
+      g.box(fx0 - 1, 0, fz0, fx0 + 6, 2, fz0 + 7, pal.ironDark, 'iron');
+      g.box(fx0, 2, fz0 + 1, fx0 + 5, 4, fz0 + 6, pal.ironMid, 'forged_metal');
+      g.set(fx0, 2, fz0 + 1, pal.ironRivet, 'iron');
+      g.set(fx0 + 4, 2, fz0 + 5, pal.ironRivet, 'iron');
     }
     // Lower side ground tie-rail
-    g.box(fx0 + 1, 10, 12, fx0 + 4, 14, 42, pal.oakDark);
+    g.box(fx0 + 1, 10, 12, fx0 + 4, 14, 42, pal.oakDark, 'timber');
 
     // Splayed oak A-frame legs converging from gz = 10 & 43 at gy = 3 to gz = 26 at gy = 73
     for (let gy = 3; gy <= 73; gy += 1) {
       const t = (gy - 3) / 70;
       const zRear = Math.round(10 + t * 14);
       const zFront = Math.round(43 - t * 14);
-      g.box(fx0, gy, zRear - 1, fx0 + 5, gy + 1, zRear + 3, pal.oakDark);
-      g.box(fx0 + 1, gy, zRear, fx0 + 4, gy + 1, zRear + 2, pal.oakMain);
-      g.box(fx0, gy, zFront - 2, fx0 + 5, gy + 1, zFront + 2, pal.oakDark);
-      g.box(fx0 + 1, gy, zFront - 1, fx0 + 4, gy + 1, zFront + 1, pal.oakMain);
+      g.box(fx0, gy, zRear - 1, fx0 + 5, gy + 1, zRear + 3, pal.oakDark, 'timber');
+      g.box(fx0 + 1, gy, zRear, fx0 + 4, gy + 1, zRear + 2, pal.oakMain, 'timber');
+      g.box(fx0, gy, zFront - 2, fx0 + 5, gy + 1, zFront + 2, pal.oakDark, 'timber');
+      g.box(fx0 + 1, gy, zFront - 1, fx0 + 4, gy + 1, zFront + 1, pal.oakMain, 'timber');
     }
 
     // Mid oak cross-brace & top A-frame iron cap bracket
-    g.box(fx0, 44, 17, fx0 + 5, 48, 36, pal.oakDark);
-    g.box(fx0 - 1, 71, 21, fx0 + 6, 75, 32, pal.ironDark);
-    g.box(fx0, 72, 22, fx0 + 5, 74, 31, pal.ironMid);
+    g.box(fx0, 44, 17, fx0 + 5, 48, 36, pal.oakDark, 'timber');
+    g.box(fx0 - 1, 71, 21, fx0 + 6, 75, 32, pal.ironDark, 'iron');
+    g.box(fx0, 72, 22, fx0 + 5, 74, 31, pal.ironMid, 'forged_metal');
   }
 
   // Horizontal cradle cross-beams & main churn platform (gy = 21..24)
-  g.box(16, 19, 13, 62, 22, 40, pal.oakDark);
-  g.box(18, 22, 13, 60, 24, 40, pal.oakMain);
+  g.box(16, 19, 13, 62, 22, 40, pal.oakDark, 'timber');
+  g.box(18, 22, 13, 60, 24, 40, pal.oakMain, 'timber');
   // Front cantilevered empty buttermilk catch-tray deck (top at gy = 24 => 0.360m)
-  g.box(23, 21, 38, 53, 24, 52, pal.oakMain);
-  g.box(24, 23, 39, 52, 24, 51, pal.oakLight);
+  g.box(23, 21, 38, 53, 24, 52, pal.oakMain, 'timber');
+  g.box(24, 23, 39, 52, 24, 51, pal.oakLight, 'timber');
   // Subtle perimeter drip curb around catch-tray edges
-  g.box(23, 24, 38, 25, 25, 52, pal.oakDark);
-  g.box(51, 24, 38, 53, 25, 52, pal.oakDark);
-  g.box(23, 24, 50, 53, 25, 52, pal.oakDark);
+  g.box(23, 24, 38, 25, 25, 52, pal.oakDark, 'timber');
+  g.box(51, 24, 38, 53, 25, 52, pal.oakDark, 'timber');
+  g.box(23, 24, 50, 53, 25, 52, pal.oakDark, 'timber');
   // Diagonal oak support corbels beneath front catch-tray
   for (const cx0 of [25, 49]) {
     for (let k = 0; k <= 8; k += 1) {
-      g.box(cx0, 13 + k, 39 + k, cx0 + 2, 15 + k, 41 + k, pal.oakDark);
+      g.box(cx0, 13 + k, 39 + k, cx0 + 2, 15 + k, 41 + k, pal.oakDark, 'timber');
     }
   }
 
@@ -278,34 +278,34 @@ export function build(id = entryId, ctx = {}) {
           continue;
         }
         if (gy <= 27 && d < innerR) {
-          g.set(gx, gy, gz, pal.oakInner);
+          g.set(gx, gy, gz, pal.oakInner, 'timber');
           continue;
         }
 
         if (isMainHoop || isRimHoop) {
           const angIdx = Math.round((Math.atan2(dz, dx) + Math.PI) * 6);
           const isRivet = (gy === 33 || gy === 57) && angIdx % 4 === 0;
-          g.set(gx, gy, gz, isRivet ? pal.brassBright : (isMainHoop ? pal.brassGold : pal.brassDeep));
+          g.set(gx, gy, gz, isRivet ? pal.brassBright : (isMainHoop ? pal.brassGold : pal.brassDeep), 'brass');
         } else {
           const stave = Math.floor((Math.atan2(dz, dx) + Math.PI) * 5.2);
           const isStaveSeam = Math.abs(((Math.atan2(dz, dx) + Math.PI) * 5.2) - stave) < 0.14;
           const col = isStaveSeam
             ? pal.oakDark
             : (stave % 2 === 0 ? pal.oakMain : pal.oakLight);
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'timber');
         }
       }
     }
   }
   // Lateral cast-iron barrel clamp ears bolting barrel waist to A-frame uprights
-  g.box(19, 44, 24, 24, 48, 29, pal.ironDark);
-  g.box(52, 44, 24, 58, 48, 29, pal.ironDark);
+  g.box(19, 44, 24, 24, 48, 29, pal.ironDark, 'iron');
+  g.box(52, 44, 24, 58, 48, 29, pal.ironDark, 'iron');
 
   // Internal structural vertical iron dasher spindle & perforated oak churn vanes (inside hollow vat)
-  g.box(bcx - 1, 30, bcz - 1, bcx + 2, 79, bcz + 2, pal.ironMid);
+  g.box(bcx - 1, 30, bcz - 1, bcx + 2, 79, bcz + 2, pal.ironMid, 'forged_metal');
   for (const vy of [37, 49]) {
-    g.box(bcx - 8, vy, bcz - 1, bcx + 9, vy + 3, bcz + 2, pal.oakInner);
-    g.box(bcx - 1, vy, bcz - 8, bcx + 2, vy + 3, bcz + 9, pal.oakInner);
+    g.box(bcx - 8, vy, bcz - 1, bcx + 9, vy + 3, bcz + 2, pal.oakInner, 'timber');
+    g.box(bcx - 1, vy, bcz - 8, bcx + 2, vy + 3, bcz + 9, pal.oakInner, 'timber');
     // Drain perforations through churn paddles
     g.clear(bcx - 5, vy + 1, bcz);
     g.clear(bcx + 5, vy + 1, bcz);
@@ -315,13 +315,13 @@ export function build(id = entryId, ctx = {}) {
 
   // 3. Top cast-iron bevel-gearbox bridge, exposed meshing bevel gears & outboard hand crank
   // Arched cast-iron top bridge tying West and East A-frame heads
-  g.box(16, 73, 23, 62, 77, 30, pal.ironDark);
-  g.box(18, 74, 24, 60, 76, 29, pal.ironMid);
+  g.box(16, 73, 23, 62, 77, 30, pal.ironDark, 'iron');
+  g.box(18, 74, 24, 60, 76, 29, pal.ironMid, 'forged_metal');
 
   // Central bevel gearbox pedestal & upper bearing arch
-  g.box(33, 75, 22, 44, 79, 31, pal.ironDark);
-  g.box(34, 83, 23, 43, 87, 30, pal.ironDark);
-  g.box(33, 78, 24, 36, 86, 29, pal.ironMid);
+  g.box(33, 75, 22, 44, 79, 31, pal.ironDark, 'iron');
+  g.box(34, 83, 23, 43, 87, 30, pal.ironDark, 'iron');
+  g.box(33, 78, 24, 36, 86, 29, pal.ironMid, 'forged_metal');
 
   // Horizontal brass crown bevel gear on vertical dasher spindle (gy = 79..82, r = 5.6)
   for (let gx = bcx - 6; gx <= bcx + 6; gx += 1) {
@@ -329,14 +329,14 @@ export function build(id = entryId, ctx = {}) {
       const d = Math.hypot(gx - bcx, gz - bcz);
       if (d <= 5.8) {
         const isTooth = d >= 4.2 && ((gx + gz) & 1) === 0;
-        g.set(gx, 79, gz, pal.brassDeep);
-        g.set(gx, 80, gz, isTooth ? pal.brassBright : pal.brassGold);
-        if (isTooth) g.set(gx, 81, gz, pal.brassBright);
+        g.set(gx, 79, gz, pal.brassDeep, 'brass');
+        g.set(gx, 80, gz, isTooth ? pal.brassBright : pal.brassGold, 'brass');
+        if (isTooth) g.set(gx, 81, gz, pal.brassBright, 'brass');
       }
     }
   }
   // Top spindle brass finial nut
-  g.box(bcx - 1, 86, bcz - 1, bcx + 2, 89, bcz + 2, pal.brassGold);
+  g.box(bcx - 1, 86, bcz - 1, bcx + 2, 89, bcz + 2, pal.brassGold, 'brass');
 
   // Meshing vertical cast-iron/brass pinion bevel gear on horizontal crank shaft (gx = 45..47)
   const crankCy = 77;
@@ -345,38 +345,38 @@ export function build(id = entryId, ctx = {}) {
       const d = Math.hypot(gy - crankCy, gz - bcz);
       if (d <= 5.2) {
         const isTooth = d >= 3.6 && ((gy + gz) & 1) === 0;
-        g.set(45, gy, gz, isTooth ? pal.brassBright : pal.brassGold);
-        g.set(46, gy, gz, pal.ironMid);
-        g.set(47, gy, gz, pal.ironDark);
+        g.set(45, gy, gz, isTooth ? pal.brassBright : pal.brassGold, 'brass');
+        g.set(46, gy, gz, pal.ironMid, 'forged_metal');
+        g.set(47, gy, gz, pal.ironDark, 'iron');
       }
     }
   }
 
   // Horizontal crank shaft extending East through outboard pillow-block bearing
-  g.box(45, crankCy - 1, bcz - 1, 74, crankCy + 2, bcz + 2, pal.ironMid);
+  g.box(45, crankCy - 1, bcz - 1, 74, crankCy + 2, bcz + 2, pal.ironMid, 'forged_metal');
   // Outboard cast-iron pillow-block bearing on East A-frame head
-  g.box(57, 73, 22, 63, 81, 31, pal.ironDark);
-  g.box(58, 75, 24, 62, 80, 29, pal.brassDeep);
-  g.set(60, 81, 26, pal.brassGold);
+  g.box(57, 73, 22, 63, 81, 31, pal.ironDark, 'iron');
+  g.box(58, 75, 24, 62, 80, 29, pal.brassDeep, 'brass');
+  g.set(60, 81, 26, pal.brassGold, 'brass');
 
   // Cast-iron crank arm descending from (72, 77, 26) to (72, 63, 26)
-  g.box(71, 62, bcz - 1, 75, 79, bcz + 2, pal.ironDark);
-  g.box(72, 63, bcz, 74, 78, bcz + 1, pal.ironMid);
+  g.box(71, 62, bcz - 1, 75, 79, bcz + 2, pal.ironDark, 'iron');
+  g.box(72, 63, bcz, 74, 78, bcz + 1, pal.ironMid, 'forged_metal');
   // Turned beechwood hand-crank grip extending East (gx = 75..85) with brass end cap
-  g.box(75, 62, bcz - 1, 84, 66, bcz + 2, pal.beechGrip);
-  g.box(75, 63, bcz - 2, 84, 65, bcz + 3, pal.oakLight);
-  g.box(84, 63, bcz - 1, 86, 65, bcz + 2, pal.brassGold);
+  g.box(75, 62, bcz - 1, 84, 66, bcz + 2, pal.beechGrip, 'timber');
+  g.box(75, 63, bcz - 2, 84, 65, bcz + 3, pal.oakLight, 'timber');
+  g.box(84, 63, bcz - 1, 86, 65, bcz + 2, pal.brassGold, 'brass');
 
   // 4. Lower front brass buttermilk drain spigot aimed over empty catch-tray deck
   // Riveted brass mounting flange on front lower barrel stave
-  g.box(bcx - 3, 29, 39, bcx + 4, 35, 41, pal.brassDeep);
-  g.box(bcx - 2, 30, 40, bcx + 3, 34, 41, pal.brassGold);
+  g.box(bcx - 3, 29, 39, bcx + 4, 35, 41, pal.brassDeep, 'brass');
+  g.box(bcx - 2, 30, 40, bcx + 3, 34, 41, pal.brassGold, 'brass');
   // Horizontal tubular brass spout & downward nozzle tip
-  g.box(bcx - 1, 31, 41, bcx + 2, 33, 47, pal.brassGold);
-  g.box(bcx - 1, 28, 45, bcx + 2, 32, 47, pal.brassBright);
+  g.box(bcx - 1, 31, 41, bcx + 2, 33, 47, pal.brassGold, 'brass');
+  g.box(bcx - 1, 28, 45, bcx + 2, 32, 47, pal.brassBright, 'brass');
   // Brass T-bar stopcock valve key atop spigot
-  g.box(bcx, 33, 43, bcx + 1, 36, 44, pal.brassDeep);
-  g.box(bcx - 2, 35, 43, bcx + 3, 37, 44, pal.brassBright);
+  g.box(bcx, 33, 43, bcx + 1, 36, 44, pal.brassDeep, 'brass');
+  g.box(bcx - 2, 35, 43, bcx + 3, 37, 44, pal.brassBright, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

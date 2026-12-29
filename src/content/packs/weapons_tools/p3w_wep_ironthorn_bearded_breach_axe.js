@@ -28,7 +28,12 @@ const DIM_Z = 16; // 0.128m grid span
 const CX = 28;
 const CZ = 8;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_WOOD = 'timber';
+const MAT_LEATHER = 'fur';
+const MAT_CORD = 'fabric';
+const MAT_IRON = 'iron';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.392, 1.384, 0.088]);
@@ -150,7 +155,8 @@ function buildIronthornBreachAxe(g, lodLevel) {
           : isRidge
             ? steelBright
             : y <= 11 ? ironForged : ironBlack;
-        g.set(CX + dx, y, CZ + dz, col, MAT_METAL);
+        const mat = (y === 16) ? MAT_BRASS : (isRidge ? MAT_METAL : MAT_IRON);
+        g.set(CX + dx, y, CZ + dz, col, mat);
       }
     }
   }
@@ -170,7 +176,8 @@ function buildIronthornBreachAxe(g, lodLevel) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) > r) continue;
         if (isGripRing) {
-          g.set(CX + dx, y, CZ + dz, (dx === 0 || dz === 0) ? brassRivet : ironForged, MAT_METAL);
+          const isBrass = dx === 0 || dz === 0;
+          g.set(CX + dx, y, CZ + dz, isBrass ? brassRivet : ironForged, isBrass ? MAT_BRASS : MAT_IRON);
         } else if (isGrip) {
           // Ribbed dark leather wrap with crimson binding bands near ends
           const isCrimsonBand =
@@ -179,10 +186,10 @@ function buildIronthornBreachAxe(g, lodLevel) {
           const col = isCrimsonBand
             ? ((y % 2 === 0) ? crimsonCord : crimsonDark)
             : ((y % 3 === 0) ? leatherDark : leatherMid);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, isCrimsonBand ? MAT_CORD : MAT_LEATHER);
         } else {
           const col = (lodLevel === 0 && (dx + y) % 5 === 0) ? oakGrain : (Math.abs(dx) >= 2 ? oakDark : oakAsh);
-          g.set(CX + dx, y, CZ + dz, col);
+          g.set(CX + dx, y, CZ + dz, col, MAT_WOOD);
         }
       }
     }
@@ -190,9 +197,9 @@ function buildIronthornBreachAxe(g, lodLevel) {
 
   // Steel anti-chop langet cheek straps flanking upper oak haft (y = 103..148)
   for (const sgn of [-1, 1]) {
-    g.box(CX + sgn * 3, 103, CZ - 1, CX + sgn * 3, 148, CZ + 1, ironForged, MAT_METAL);
+    g.box(CX + sgn * 3, 103, CZ - 1, CX + sgn * 3, 148, CZ + 1, ironForged, MAT_IRON);
     for (let ry = 106; ry <= 130; ry += 6) {
-      g.set(CX + sgn * 3, ry, CZ, brassRivet, MAT_METAL);
+      g.set(CX + sgn * 3, ry, CZ, brassRivet, MAT_BRASS);
     }
   }
 
@@ -208,14 +215,15 @@ function buildIronthornBreachAxe(g, lodLevel) {
         for (let dz = -ri; dz <= ri; dz++) {
           const d = Math.hypot(dx, dz);
           if (d > r || d < 2.1) continue;
-          const col = Math.abs(dy) === 3 ? bronzeInlay : Math.abs(dy) === 0 ? steelSatin : ironBlack;
-          g.set(CX + dx, y, CZ + dz, col, MAT_METAL);
+          const isBronze = Math.abs(dy) === 3;
+          const col = isBronze ? bronzeInlay : Math.abs(dy) === 0 ? steelSatin : ironBlack;
+          g.set(CX + dx, y, CZ + dz, col, isBronze ? MAT_BRASS : MAT_IRON);
         }
       }
     }
     // Four outward-curving Ironthorn briar barbs around the throat-guard collar
     for (const [bx, bz] of [[0, 4], [0, -4], [-4, 0], [4, 0]]) {
-      g.box(CX + bx, cy - 1, CZ + bz, CX + bx, cy + 1, CZ + bz, ironForged, MAT_METAL);
+      g.box(CX + bx, cy - 1, CZ + bz, CX + bx, cy + 1, CZ + bz, ironForged, MAT_IRON);
       g.set(CX + bx + Math.sign(bx), cy + 1, CZ + bz + Math.sign(bz), steelBright, MAT_METAL);
     }
   }
@@ -230,7 +238,7 @@ function buildIronthornBreachAxe(g, lodLevel) {
         if (Math.abs(dx) === 4 && Math.abs(dz) === 4) continue;
         const isRib = y === 133 || y === 148 || y === 141;
         const col = isRib ? steelSatin : (Math.abs(dz) === 4 ? ironBlack : ironForged);
-        g.set(CX + dx, y, CZ + dz, col, MAT_METAL);
+        g.set(CX + dx, y, CZ + dz, col, MAT_IRON);
       }
     }
   }
@@ -273,6 +281,7 @@ function buildIronthornBreachAxe(g, lodLevel) {
 
       for (let dz = -halfZ; dz <= halfZ; dz++) {
         let col;
+        let mat = MAT_METAL;
         if (distFromEdge <= 1) {
           col = steelEdge;
         } else if (distFromEdge <= 3) {
@@ -283,10 +292,11 @@ function buildIronthornBreachAxe(g, lodLevel) {
           // Hammered recessed fuller + bronze Ironthorn diamond rune sigil
           const isSigil = lodLevel === 0 && (Math.abs(x - 42) + Math.abs(y - 141) === 3);
           col = isSigil ? bronzeInlay : steelFuller;
+          if (isSigil) mat = MAT_BRASS;
         } else {
           col = (y === yTop || y === yBot) ? steelSatin : ironForged;
         }
-        g.set(x, y, CZ + dz, col, MAT_METAL);
+        g.set(x, y, CZ + dz, col, mat);
       }
     }
   }
@@ -335,6 +345,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildIronthornBreachAxe(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 

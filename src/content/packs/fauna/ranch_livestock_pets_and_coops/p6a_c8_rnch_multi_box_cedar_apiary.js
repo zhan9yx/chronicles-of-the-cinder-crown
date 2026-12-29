@@ -53,24 +53,24 @@ function stampHiveStack(g, x0, y0, z0, tiers, cedar, cedarDark, copper, iron, sl
   const w = 26;
   const d = 28;
   // Bottom board with projecting front bee landing porch
-  g.box(x0, y0, z0, x0 + w, y0 + 2, z0 + d + 5, cedarDark);
+  g.box(x0, y0, z0, x0 + w, y0 + 2, z0 + d + 5, cedarDark, 'timber');
   // Recessed entrance slot on front (+Z)
-  g.box(x0 + 5, y0 + 2, z0 + d - 2, x0 + w - 5, y0 + 3, z0 + d + 1, slotDark);
+  g.box(x0 + 5, y0 + 2, z0 + d - 2, x0 + w - 5, y0 + 3, z0 + d + 1, slotDark, 'timber');
 
   let curY = y0 + 3;
   for (let t = 0; t < tiers; t += 1) {
     const boxH = t === 0 ? 14 : 11;
     // Main cedar box body
-    g.box(x0 + 1, curY, z0 + 1, x0 + w - 1, curY + boxH - 1, z0 + d - 1, cedar);
+    g.box(x0 + 1, curY, z0 + 1, x0 + w - 1, curY + boxH - 1, z0 + d - 1, cedar, 'timber');
     // Corner dovetail dark strips & horizontal side hand-grips
     for (const [cx, cz] of [[x0 + 1, z0 + 1], [x0 + w - 2, z0 + 1], [x0 + 1, z0 + d - 2], [x0 + w - 2, z0 + d - 2]]) {
-      g.box(cx, curY, cz, cx + 1, curY + boxH - 1, cz + 1, cedarDark);
+      g.box(cx, curY, cz, cx + 1, curY + boxH - 1, cz + 1, cedarDark, 'timber');
     }
     // Recessed finger-cleat handle bar on front & rear
-    g.box(x0 + 7, curY + boxH - 4, z0, x0 + w - 7, curY + boxH - 2, z0 + 1, cedarDark);
-    g.box(x0 + 7, curY + boxH - 4, z0 + d - 1, x0 + w - 7, curY + boxH - 2, z0 + d, cedarDark);
+    g.box(x0 + 7, curY + boxH - 4, z0, x0 + w - 7, curY + boxH - 2, z0 + 1, cedarDark, 'timber');
+    g.box(x0 + 7, curY + boxH - 4, z0 + d - 1, x0 + w - 7, curY + boxH - 2, z0 + d, cedarDark, 'timber');
     // Horizontal seam lip between stacked boxes
-    g.box(x0, curY + boxH - 1, z0, x0 + w, curY + boxH - 1, z0 + d, cedarDark);
+    g.box(x0, curY + boxH - 1, z0, x0 + w, curY + boxH - 1, z0 + d, cedarDark, 'timber');
     // Iron side latch clips
     g.box(x0, curY + boxH - 3, z0 + 12, x0, curY + boxH + 1, z0 + 15, iron, 'forged_metal');
     g.box(x0 + w, curY + boxH - 3, z0 + 12, x0 + w, curY + boxH + 1, z0 + 15, iron, 'forged_metal');
@@ -78,12 +78,12 @@ function stampHiveStack(g, x0, y0, z0, tiers, cedar, cedarDark, copper, iron, sl
   }
 
   // Overhanging pitched copper-clad telescoping roof lid
-  g.box(x0 - 2, curY, z0 - 2, x0 + w + 2, curY + 2, z0 + d + 3, cedarDark);
+  g.box(x0 - 2, curY, z0 - 2, x0 + w + 2, curY + 2, z0 + d + 3, cedarDark, 'timber');
   for (let step = 0; step < 6; step += 1) {
     const rz0 = z0 - 2 + step * 5;
     const rz1 = Math.min(z0 + d + 4, rz0 + 6);
     const ry = curY + 6 - Math.floor(step * 0.7);
-    g.box(x0 - 2, curY + 2, rz0, x0 + w + 2, ry, rz1, copper, 'forged_metal');
+    g.box(x0 - 2, curY + 2, rz0, x0 + w + 2, ry, rz1, copper, 'brass');
   }
 }
 
@@ -104,18 +104,18 @@ function buildCedarApiaryGrid(isHighDetail) {
   const slotDark = shadeColorHex(0x1f1812, 1.0); // hive_entrance_shadow
 
   // 1. Grounded stone flagstone yard pad (flush on y = 0)
-  g.box(6, 0, 12, 105, 2, 68, flagstone);
+  g.box(6, 0, 12, 105, 2, 68, flagstone, 'ashlar');
 
   // 2. Heavy mortised oak apiary trestle bench (y=3..16)
   for (const lx of [10, 54, 98]) {
-    g.box(lx, 3, 20, lx + 4, 14, 24, oakStand);
-    g.box(lx, 3, 52, lx + 4, 14, 56, oakStand);
-    g.box(lx, 7, 24, lx + 4, 10, 52, oakStand);
+    g.box(lx, 3, 20, lx + 4, 14, 24, oakStand, 'timber');
+    g.box(lx, 3, 52, lx + 4, 14, 56, oakStand, 'timber');
+    g.box(lx, 7, 24, lx + 4, 10, 52, oakStand, 'timber');
   }
   // Longitudinal bench rails & planked deck
-  g.box(10, 13, 22, 102, 15, 26, oakStand);
-  g.box(10, 13, 50, 102, 15, 54, oakStand);
-  g.box(8, 16, 18, 104, 17, 58, oakStand);
+  g.box(10, 13, 22, 102, 15, 26, oakStand, 'timber');
+  g.box(10, 13, 50, 102, 15, 54, oakStand, 'timber');
+  g.box(8, 16, 18, 104, 17, 58, oakStand, 'timber');
 
   // 3. Three multi-tier stacked cedar bee hive boxes (2-tier, 3-tier center, 2-tier right)
   stampHiveStack(g, 11, 18, 22, 2, cedarHive, cedarDark, copperLid, ironClip, slotDark);
@@ -124,22 +124,22 @@ function buildCedarApiaryGrid(isHighDetail) {
 
   // 4. Beekeeping tools: wooden honeycomb frame leaning against left stand + brass bellows smoker
   // Leaning cedar honey frame with golden wax comb cells
-  g.box(16, 3, 59, 36, 19, 61, cedarHive);
-  g.box(18, 5, 59, 34, 17, 61, waxComb);
-  g.box(15, 18, 59, 37, 20, 61, cedarDark); // top frame bar ears
+  g.box(16, 3, 59, 36, 19, 61, cedarHive, 'timber');
+  g.box(18, 5, 59, 34, 17, 61, waxComb, 'thatch');
+  g.box(15, 18, 59, 37, 20, 61, cedarDark, 'timber'); // top frame bar ears
 
   // Brass hand-bellows bee smoker resting on stone pad in front of right hive
-  g.box(82, 3, 59, 89, 13, 66, brassSmoker, 'forged_metal');
-  g.box(83, 14, 60, 88, 17, 65, brassSmoker, 'forged_metal');
+  g.box(82, 3, 59, 89, 13, 66, brassSmoker, 'brass');
+  g.box(83, 14, 60, 88, 17, 65, brassSmoker, 'brass');
   g.box(85, 18, 62, 87, 20, 64, ironClip, 'forged_metal'); // nozzle spout
-  g.box(90, 4, 60, 95, 11, 65, leatherDark); // leather bellows accordion
-  g.box(95, 3, 60, 96, 12, 65, cedarDark); // wooden bellows paddle
+  g.box(90, 4, 60, 95, 11, 65, leatherDark, 'fur'); // leather bellows accordion
+  g.box(95, 3, 60, 96, 12, 65, cedarDark, 'timber'); // wooden bellows paddle
 
   // Stacked spare honey-jar crate tucked under central bench bay
-  g.box(46, 3, 28, 64, 12, 46, cedarDark);
+  g.box(46, 3, 28, 64, 12, 46, cedarDark, 'timber');
   g.clearBox(48, 5, 30, 62, 12, 44);
-  g.box(49, 5, 31, 54, 11, 36, waxComb);
-  g.box(56, 5, 37, 61, 11, 42, waxComb);
+  g.box(49, 5, 31, 54, 11, 36, waxComb, 'thatch');
+  g.box(56, 5, 37, 61, 11, 42, waxComb, 'thatch');
 
   return g;
 }

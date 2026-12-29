@@ -6,10 +6,10 @@
  * Candied Hawthorn Sticks (冰糖葫芦签盘):
  * - Celadon-glazed rectangular porcelain platter with strictly grounded foot ring
  *   at y = 0 (`glazed_ceramic`), lined with a warm folded oiled wax paper sheet
- *   and scattered sugar crumbs (`matte_voxel`), holding four staggered bamboo
+ *   and scattered sugar crumbs (`plaster`), holding four staggered bamboo
  *   skewers of bright crimson hawthorn berries dotted with toasted white sesame
  *   seeds and coated in a glistening translucent amber rock-candy glaze shell
- *   (`translucent_crystal`), with bamboo skewer tails extending over the platter rim.
+ *   (`glaze`), with bamboo skewer tails extending over the platter rim.
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -94,7 +94,7 @@ function buildCeladonPlatter(g, pal) {
       const dOut = rectSDF(x, z, 18, 12, 3.5);
       const dIn = rectSDF(x, z, 14.5, 8.5, 2.5);
       if (dOut <= 0 && dIn >= 0) {
-        g.set(x, 0, z, pal.celadonDeep(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.celadonDeep(x, 0, z), 'glaze');
       }
     }
   }
@@ -107,7 +107,7 @@ function buildCeladonPlatter(g, pal) {
       for (let x = 3; x <= 53; x += 1) {
         if (rectSDF(x, z, hx, hz, 4.2) <= 0) {
           const col = y === 1 ? pal.celadonDeep(x, y, z) : pal.celadonMid(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -126,7 +126,7 @@ function buildCeladonPlatter(g, pal) {
         if (dOut <= 0 && dIn >= 0) {
           const isRimLip = y === 4 && dOut >= -1.2;
           const col = isRimLip ? pal.celadonRim(x, y, z) : pal.celadonLight(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -149,7 +149,7 @@ function buildWaxPaperAndCrumbs(g, pal, isLod1) {
       if (Math.abs(u) <= 15.5 && Math.abs(v) <= 10.5) {
         const isFoldEdge = Math.abs(u) >= 14.5 || Math.abs(v) >= 9.5;
         const col = isFoldEdge ? pal.paperEdge(x, 3, z) : pal.paperCream(x, 3, z);
-        g.set(x, 3, z, col);
+        g.set(x, 3, z, col, 'fabric');
       }
     }
   }
@@ -172,7 +172,7 @@ function buildWaxPaperAndCrumbs(g, pal, isLod1) {
         isAmber ? 3 : 4,
         cz,
         isAmber ? pal.glazeAmber(cx, 3, cz) : pal.sugarCrumb(cx, 4, cz),
-        isAmber ? 'translucent_crystal' : 1
+        isAmber ? 'glaze' : 'plaster'
       );
     }
   }
@@ -180,7 +180,7 @@ function buildWaxPaperAndCrumbs(g, pal, isLod1) {
 
 /**
  * Stamps a single plump crimson hawthorn berry encased in a glistening
- * translucent amber rock-candy shell (`translucent_crystal`) with toasted
+ * translucent amber rock-candy shell (`glaze`) with toasted
  * white sesame seeds (LOD0).
  */
 function stampCandiedHawthorn(g, cx, cy, cz, pal, isLod1) {
@@ -203,15 +203,15 @@ function stampCandiedHawthorn(g, cx, cy, cz, pal, isLod1) {
           // Bright crimson-vermilion hawthorn fruit interior
           let col = dy > 0 ? pal.hawthornBright(gx, gy, gz) : pal.hawthornRuby(gx, gy, gz);
           if (dy < -1) col = pal.hawthornDeep(gx, gy, gz);
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'plaster');
         } else {
-          // Glistening translucent amber-gold hard rock-candy shell (`translucent_crystal`)
+          // Glistening translucent amber-gold hard rock-candy shell (`glaze`)
           const isSesame = !isLod1 && dy >= 0 && hash2D(gx * 7 + gy * 3, gz * 5, 53) > 0.87;
           if (isSesame) {
-            g.set(gx, gy, gz, pal.sesameWhite(gx, gy, gz));
+            g.set(gx, gy, gz, pal.sesameWhite(gx, gy, gz), 'plaster');
           } else {
             const col = dy >= 1 ? pal.glazeHighlight(gx, gy, gz) : pal.glazeAmber(gx, gy, gz);
-            g.set(gx, gy, gz, col, 'translucent_crystal');
+            g.set(gx, gy, gz, col, 'glaze');
           }
         }
       }
@@ -236,7 +236,8 @@ function stampHawthornStick(g, cfg, pal, isLod1) {
       [Math.round(x1), Math.round(y1), Math.round(z1)],
     ],
     (x, y, z) => ((x + z) % 3 === 0 ? pal.bambooNode(x, y, z) : pal.bambooLight(x, y, z)),
-    0
+    0,
+    'timber'
   );
 
   // Thread plump candied hawthorn berries along the front 68% of the skewer
@@ -253,8 +254,8 @@ function stampHawthornStick(g, cfg, pal, isLod1) {
       const mx = Math.round(x0 + (x1 - x0) * tm);
       const my = Math.round(y0 + (y1 - y0) * tm);
       const mz = Math.round(z0 + (z1 - z0) * tm);
-      g.set(mx, my + 1, mz, pal.glazeHighlight(mx, my + 1, mz), 'translucent_crystal');
-      g.set(mx, my, mz, pal.glazeAmber(mx, my, mz), 'translucent_crystal');
+      g.set(mx, my + 1, mz, pal.glazeHighlight(mx, my + 1, mz), 'glaze');
+      g.set(mx, my, mz, pal.glazeAmber(mx, my, mz), 'glaze');
     }
   }
 }
@@ -263,6 +264,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     celadonLight: paint('glaze', 0xa6c7b5),
     celadonMid: paint('glaze', 0x89b09c),

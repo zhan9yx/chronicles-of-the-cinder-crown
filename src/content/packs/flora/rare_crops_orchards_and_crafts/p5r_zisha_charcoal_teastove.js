@@ -4,7 +4,7 @@
  * Hard-surface micro-voxel harvest-craft heirloom sculpted at VS = 0.006m:
  * dual-tone Zhuni and Zini ventilated round clay brazier with genuinely hollowed firebox
  * and draft arches carved via g.clear(), riveted bronze-banded tripod saucer grounded flat
- * at y = 0 (metallic_forged), glowing red-hot charcoal ember bed inside the hearth
+ * at y = 0 (forged_metal), glowing red-hot charcoal ember bed inside the hearth
  * (emissive_glow), three top trivet prongs cradling an elegant Zisha teapot with curved
  * spout, loop handle, and bead-knob lid, accompanied by bamboo-jointed copper-wire charcoal
  * tongs leaning neatly against the stove rim.
@@ -100,9 +100,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_GLOW = 'emissive_glow';
+const MAT_SOLID = 'plaster';
+const MAT_FORGED = 'brass';
+const MAT_IRON = 'iron';
+const MAT_BAMBOO = 'timber';
+const MAT_COAL = 'stone';
+const MAT_GLOW = 'emissive_rune';
 
 const PAL = Object.freeze({
   // Zini (purple-brown clay) lower stove & teapot accent
@@ -117,7 +120,7 @@ const PAL = Object.freeze({
   zhuniBright: 0xc25b3d,
   zhuniSheen: 0xd97555,
 
-  // Forged bronze hoops, tripod feet, lugs, and copper wire (metallic_forged)
+  // Forged bronze hoops, tripod feet, lugs, and copper wire (forged_metal)
   bronzeAbyss: 0x3b2814,
   bronzeDeep: 0x634420,
   bronzeMid: 0x946830,
@@ -394,14 +397,14 @@ function buildCharcoalHearthCore(g, isLod1) {
       const d = Math.hypot(dx, dz);
       if (d > 13.4) continue;
       if ((dx & 1) === 0 || d > 11.2) {
-        setV(g, CX + dx, 15, CZ + dz, PAL.ironGrate, MAT_FORGED);
+        setV(g, CX + dx, 15, CZ + dz, PAL.ironGrate, MAT_IRON);
       }
     }
   }
   // Four internal iron grate support legs connecting solidly to the stove floor (y = 6..15)
   for (const [ox, oz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
     for (let py = 6; py <= 15; py += 1) {
-      setV(g, CX + ox, py, CZ + oz, PAL.ironGrate, MAT_FORGED);
+      setV(g, CX + ox, py, CZ + oz, PAL.ironGrate, MAT_IRON);
     }
   }
 
@@ -425,7 +428,7 @@ function buildCharcoalHearthCore(g, isLod1) {
           setV(g, px, py, pz, glowCol, MAT_GLOW);
         } else {
           const coalCol = hash === 15 ? PAL.charcoalAsh : PAL.charcoalDark;
-          setV(g, px, py, pz, coalCol, MAT_SOLID);
+          setV(g, px, py, pz, coalCol, MAT_COAL);
         }
       }
     }
@@ -445,7 +448,7 @@ function buildCharcoalHearthCore(g, isLod1) {
       ];
   for (let i = 0; i < billets.length; i += 1) {
     const [p0, p1] = billets[i];
-    strand(g, [p0, p1], i % 2 === 0 ? PAL.charcoalDark : PAL.emberCrimson, 1.1, i % 2 === 0 ? MAT_SOLID : MAT_GLOW);
+    strand(g, [p0, p1], i % 2 === 0 ? PAL.charcoalDark : PAL.emberCrimson, 1.1, i % 2 === 0 ? MAT_COAL : MAT_GLOW);
   }
 }
 
@@ -576,10 +579,10 @@ function buildBambooCopperTongs(g, bambooPaint, isLod1) {
       } else {
         const isNode = Math.round(ty) % 6 === 0;
         const col = isNode ? PAL.bambooNode : bambooPaint(Math.round(tx), Math.round(ty), Math.round(tz));
-        setV(g, tx, ty, tz, col, MAT_SOLID);
-        setV(g, tx + 1, ty, tz, isNode ? PAL.bambooDeep : PAL.bambooLight, MAT_SOLID);
+        setV(g, tx, ty, tz, col, MAT_BAMBOO);
+        setV(g, tx + 1, ty, tz, isNode ? PAL.bambooDeep : PAL.bambooLight, MAT_BAMBOO);
         if (isNode && !isLod1) {
-          setV(g, tx, ty, tz + (armIdx === 0 ? -1 : 1), PAL.bambooNode, MAT_SOLID);
+          setV(g, tx, ty, tz + (armIdx === 0 ? -1 : 1), PAL.bambooNode, MAT_BAMBOO);
         }
       }
     }
@@ -615,6 +618,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const ziniPaint = paint('plaster', PAL.ziniMid);
   const zhuniPaint = paint('plaster', PAL.zhuniMid);

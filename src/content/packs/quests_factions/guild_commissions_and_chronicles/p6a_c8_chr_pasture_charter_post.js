@@ -66,14 +66,14 @@ export function buildPastureCharterPost(id = entryId, ctx = {}) {
   // Per-voxel 1-cell (0.03125m) surface craft shaders (aligned to semantic_material_table.json)
   const fieldStone = paint('ashlar', 0x5c6269); // semantic: stone
   const stoneLight = paint('ashlar', 0x82888f); // semantic: ashlar
-  const mossPatch = paint('ashlar', 0x4b6940); // semantic: stone
+  const mossPatch = paint('thatch', 0x4b6940); // semantic: foliage
   const oakDark = paint('timber', 0x4a3422); // semantic: timber
   const oakMid = paint('timber', 0x705136); // semantic: timber
   const cedarCap = paint('tile', 0x633a28); // semantic: tile
   const ironDark = paint('metal', 0x262c34); // semantic: forged_metal
   const brassPlaque = paint('metal', 0xc99c42); // semantic: brass
-  const parchment = paint('plaster', 0xe0d3b4); // semantic: plaster
-  const waxSeal = paint('silk', 0x8f2220); // semantic: fabric
+  const parchment = paint('silk', 0xe0d3b4); // semantic: fabric
+  const waxSeal = paint('glaze', 0x8f2220); // semantic: glaze
   const lanternGlow = 0xffcc5e; // semantic: emissive_rune
 
   // 1. Grounded fieldstone boundary cairn with mossy capstones (Y = 0..12)
@@ -83,20 +83,21 @@ export function buildPastureCharterPost(id = entryId, ctx = {}) {
       if (r <= 1.0) {
         const h = Math.max(2, Math.round((1 - r * r) * 8));
         const col = r > 0.7 ? fieldStone : (dx + dz) % 5 === 0 ? mossPatch : stoneLight;
-        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col);
+        const mat = r > 0.7 ? 'stone' : (dx + dz) % 5 === 0 ? 'foliage' : 'ashlar';
+        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, col, mat);
       }
     }
   }
   // Dressed square collar curb stone around post base (Y = 6..12)
-  g.box(CX - 8, 6, CZ - 8, CX + 8, 12, CZ + 8, stoneLight);
-  g.box(CX - 7, 11, CZ - 7, CX + 7, 12, CZ + 7, fieldStone);
+  g.box(CX - 8, 6, CZ - 8, CX + 8, 12, CZ + 8, stoneLight, 'ashlar');
+  g.box(CX - 7, 11, CZ - 7, CX + 7, 12, CZ + 7, fieldStone, 'stone');
 
   // 2. Heavy chamfered oak charter pillar with forged-iron reinforcement hoops (Y = 12..66)
   for (let y = 12; y <= 65; y += 1) {
     for (let dz = -5; dz <= 5; dz += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) <= 8) {
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, oakMid);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, oakMid, 'timber');
         }
       }
     }
@@ -108,17 +109,17 @@ export function buildPastureCharterPost(id = entryId, ctx = {}) {
 
   // 3. Recessed brass-framed royal pasture charter plaque on front (+Z) face (Y = 30..49)
   g.box(CX - 6, 30, CZ + 5, CX + 6, 49, CZ + 7, brassPlaque, 'forged_metal');
-  g.box(CX - 5, 31, CZ + 6, CX + 5, 48, CZ + 7, parchment);
+  g.box(CX - 5, 31, CZ + 6, CX + 5, 48, CZ + 7, parchment, 'fabric');
   // Charter inscription bars & crimson royal wax seal
   for (const ry of [45, 42, 39, 36]) {
-    g.box(CX - 3, ry, CZ + 7, CX + 3, ry, CZ + 7, oakDark);
+    g.box(CX - 3, ry, CZ + 7, CX + 3, ry, CZ + 7, oakDark, 'timber');
   }
-  g.box(CX + 1, 32, CZ + 7, CX + 3, 34, CZ + 8, waxSeal);
+  g.box(CX + 1, 32, CZ + 7, CX + 3, 34, CZ + 8, waxSeal, 'glaze');
 
   // 4. Pyramidal shingled cap rooflet & bronze boundary finial (Y = 65..76)
   for (let dy = 0; dy <= 6; dy += 1) {
     const r = Math.max(2, 9 - dy);
-    g.box(CX - r, 65 + dy, CZ - r, CX + r, 65 + dy, CZ + r, dy === 0 ? oakDark : cedarCap);
+    g.box(CX - r, 65 + dy, CZ - r, CX + r, 65 + dy, CZ + r, dy === 0 ? oakDark : cedarCap, dy === 0 ? 'timber' : 'tile');
   }
   g.box(CX - 2, 72, CZ - 2, CX + 2, 73, CZ + 2, brassPlaque, 'forged_metal');
   g.box(CX - 1, 74, CZ - 1, CX + 1, 76, CZ + 1, brassPlaque, 'forged_metal');
@@ -134,7 +135,7 @@ export function buildPastureCharterPost(id = entryId, ctx = {}) {
   // Hanging rectangular oak & brass pasture guild medallion (X = CX + 8 .. CX + 18, Y = 45..55)
   g.box(CX + 10, 55, CZ, CX + 10, 58, CZ, ironDark, 'forged_metal');
   g.box(CX + 16, 55, CZ, CX + 16, 58, CZ, ironDark, 'forged_metal');
-  g.box(CX + 8, 45, CZ - 1, CX + 18, 55, CZ + 1, oakDark);
+  g.box(CX + 8, 45, CZ - 1, CX + 18, 55, CZ + 1, oakDark, 'timber');
   g.box(CX + 9, 46, CZ - 2, CX + 17, 54, CZ + 2, brassPlaque, 'forged_metal');
   g.box(CX + 11, 48, CZ - 2, CX + 15, 52, CZ + 2, ironDark, 'forged_metal');
   // Hanging warm patrol lantern at outer tip of iron arm (X = CX + 23, Y = 46..58)
@@ -144,9 +145,9 @@ export function buildPastureCharterPost(id = entryId, ctx = {}) {
   g.box(CX + 21, 46, CZ - 2, CX + 25, 46, CZ + 2, ironDark, 'forged_metal');
 
   // 6. Short timber pasture fence stub extending to -X side (grounded on Y = 0..24)
-  g.box(CX - 18, 0, CZ - 2, CX - 15, 24, CZ + 2, oakDark);
-  g.box(CX - 16, 10, CZ - 1, CX - 5, 13, CZ + 1, oakMid);
-  g.box(CX - 16, 19, CZ - 1, CX - 5, 22, CZ + 1, oakMid);
+  g.box(CX - 18, 0, CZ - 2, CX - 15, 24, CZ + 2, oakDark, 'timber');
+  g.box(CX - 16, 10, CZ - 1, CX - 5, 13, CZ + 1, oakMid, 'timber');
+  g.box(CX - 16, 19, CZ - 1, CX - 5, 22, CZ + 1, oakMid, 'timber');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, effectiveCtx, {

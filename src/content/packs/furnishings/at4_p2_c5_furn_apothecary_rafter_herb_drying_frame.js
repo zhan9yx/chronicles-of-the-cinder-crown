@@ -266,11 +266,11 @@ function alignBuffersGroundZero(handle) {
 
 function buildSlattedTray(g, yBottom, isHighDetail) {
   // Outer walnut tray frame (x = 14..82, z = 10..36, y = yBottom..yBottom+4)
-  g.box(14, yBottom, 10, 82, yBottom + 4, 36, P.walnutDark);
+  g.box(14, yBottom, 10, 82, yBottom + 4, 36, P.walnutDark, 'timber');
   // Hollow out interior tray well
   g.clearBox(16, yBottom + 2, 12, 80, yBottom + 5, 34);
   // Ventilated cedar airflow slats across tray floor (y = yBottom..yBottom+1)
-  g.box(16, yBottom, 12, 80, yBottom + 1, 34, P.cedarLight);
+  g.box(16, yBottom, 12, 80, yBottom + 1, 34, P.cedarLight, 'timber');
   if (isHighDetail) {
     // Carve clean airflow slots between slats
     for (let sx = 19; sx <= 77; sx += 4) {
@@ -283,29 +283,29 @@ function buildSlattedTray(g, yBottom, isHighDetail) {
       [14, 34],
       [80, 34],
     ]) {
-      g.box(cx, yBottom + 1, cz, cx + 2, yBottom + 3, cz + 2, P.ironDark);
+      g.box(cx, yBottom + 1, cz, cx + 2, yBottom + 3, cz + 2, P.ironDark, 'metal');
     }
   }
 }
 
 function buildHangingDowelWithHooks(g, yBar, isHighDetail) {
   // Turned cylindrical wooden hanging dowel spanning between side uprights (x = 15..81)
-  g.box(15, yBar, 22, 81, yBar + 2, 24, P.dowelWood);
+  g.box(15, yBar, 22, 81, yBar + 2, 24, P.dowelWood, 'endgrain');
   if (isHighDetail) {
     // End socket iron rings where dowel enters uprights
-    g.box(15, yBar - 1, 21, 16, yBar + 3, 25, P.ironDark);
-    g.box(80, yBar - 1, 21, 81, yBar + 3, 25, P.ironDark);
+    g.box(15, yBar - 1, 21, 16, yBar + 3, 25, P.ironDark, 'metal');
+    g.box(80, yBar - 1, 21, 81, yBar + 3, 25, P.ironDark, 'metal');
   }
   // Row of 5 empty forged-iron J-hooks spaced evenly along the dowel
   const hookXs = [22, 35, 48, 61, 74];
   for (const hx of hookXs) {
     // Upper iron ring collar wrapping dowel
-    g.box(hx, yBar, 21, hx + 1, yBar + 2, 25, P.ironDark);
+    g.box(hx, yBar, 21, hx + 1, yBar + 2, 25, P.ironDark, 'metal');
     // Vertical hook shank descending from dowel
-    g.box(hx, yBar - 5, 23, hx + 1, yBar - 1, 23, P.ironMid);
+    g.box(hx, yBar - 5, 23, hx + 1, yBar - 1, 23, P.ironMid, 'metal');
     // Open curved bottom hook tip curving forward (+Z)
-    g.box(hx, yBar - 6, 23, hx + 1, yBar - 6, 25, P.ironMid);
-    g.box(hx, yBar - 5, 25, hx + 1, yBar - 4, 25, P.ironDark);
+    g.box(hx, yBar - 6, 23, hx + 1, yBar - 6, 25, P.ironMid, 'metal');
+    g.box(hx, yBar - 5, 25, hx + 1, yBar - 4, 25, P.ironDark, 'metal');
   }
 }
 
@@ -316,8 +316,8 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Heavy tarred-walnut floor sled runners flush at Y = 0 (y = 0..5)
   for (const sx of [8, 80]) {
-    g.box(sx, 0, 6, sx + 8, 2, 40, P.tarredWalnut);
-    g.box(sx, 3, 6, sx + 8, 5, 40, P.walnutDark);
+    g.box(sx, 0, 6, sx + 8, 2, 40, P.tarredWalnut, 'timber');
+    g.box(sx, 3, 6, sx + 8, 5, 40, P.walnutDark, 'timber');
     if (isHighDetail) {
       // Chamfered sled toes at front & rear ends
       g.clearBox(sx, 4, 6, sx + 8, 5, 7);
@@ -328,26 +328,26 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // Twin mortised lower longitudinal floor stretchers connecting left & right sleds (y = 3..6)
-  g.box(16, 3, 12, 80, 6, 15, P.walnutDark);
-  g.box(16, 3, 31, 80, 6, 34, P.walnutDark);
+  g.box(16, 3, 12, 80, 6, 15, P.walnutDark, 'timber');
+  g.box(16, 3, 31, 80, 6, 34, P.walnutDark, 'timber');
 
   // 2. Twin heavy upright side posts (x = 9..15 & x = 81..87, y = 5..121, z = 20..26)
   for (const px of [9, 81]) {
-    g.box(px, 5, 20, px + 6, 121, 26, P.cedarMain);
+    g.box(px, 5, 20, px + 6, 121, 26, P.cedarMain, 'timber');
     // Symmetrical angled mortise-and-tenon knee braces from sled runners up to posts
     for (let i = 0; i < 11; i += 1) {
-      g.box(px + 1, 6 + i, 9 + i, px + 5, 8 + i, 11 + i, P.walnutDark);
-      g.box(px + 1, 6 + i, 37 - i, px + 5, 8 + i, 35 - i, P.walnutDark);
+      g.box(px + 1, 6 + i, 9 + i, px + 5, 8 + i, 11 + i, P.walnutDark, 'timber');
+      g.box(px + 1, 6 + i, 37 - i, px + 5, 8 + i, 35 - i, P.walnutDark, 'timber');
     }
     // Side vertical support cleats for the two slatted drying trays
-    g.box(px + 1, 6, 11, px + 5, 48, 13, P.walnutDark);
-    g.box(px + 1, 6, 33, px + 5, 48, 35, P.walnutDark);
+    g.box(px + 1, 6, 11, px + 5, 48, 13, P.walnutDark, 'timber');
+    g.box(px + 1, 6, 33, px + 5, 48, 35, P.walnutDark, 'timber');
     if (isHighDetail) {
       // Wrought-iron post collar straps & brass mortise pins
       for (const cy of [20, 50, 114]) {
-        g.box(px - 1, cy, 19, px + 7, cy + 2, 27, P.ironDark);
-        g.set(px + 3, cy + 1, 19, P.brassPin);
-        g.set(px + 3, cy + 1, 27, P.brassPin);
+        g.box(px - 1, cy, 19, px + 7, cy + 2, 27, P.ironDark, 'metal');
+        g.set(px + 3, cy + 1, 19, P.brassPin, 'metal');
+        g.set(px + 3, cy + 1, 27, P.brassPin, 'metal');
       }
       // Subtle vertical corner chamfers along upper post shafts
       g.clearBox(px, 56, 20, px, 110, 20);
@@ -362,24 +362,24 @@ export function build(id = entryId, ctx = {}) {
   buildSlattedTray(g, 44, isHighDetail); // top at y = 49 * 0.015 = 0.735m
 
   // 4. Overhead exposed roof-rafter crossbeam (x = 4..92, y = 116..123, z = 18..28)
-  g.box(4, 116, 18, 92, 123, 28, P.walnutDark);
+  g.box(4, 116, 18, 92, 123, 28, P.walnutDark, 'timber');
   // Sloped decorative rafter cap molding along top ridge
-  g.box(3, 124, 19, 93, 125, 27, P.tarredWalnut);
+  g.box(3, 124, 19, 93, 125, 27, P.tarredWalnut, 'timber');
   if (isHighDetail) {
     // Beveled overhanging rafter beam ends
     g.clearBox(4, 116, 18, 6, 118, 28);
     g.clearBox(90, 116, 18, 92, 118, 28);
     // Wrought-iron truss straps binding rafter to twin uprights
     for (const bx of [11, 83]) {
-      g.box(bx, 115, 17, bx + 2, 126, 29, P.ironDark);
-      g.set(bx + 1, 120, 17, P.brassPin);
-      g.set(bx + 1, 120, 29, P.brassPin);
+      g.box(bx, 115, 17, bx + 2, 126, 29, P.ironDark, 'metal');
+      g.set(bx + 1, 120, 17, P.brassPin, 'metal');
+      g.set(bx + 1, 120, 29, P.brassPin, 'metal');
     }
   }
   // Carved diagonal timber corbels under rafter beam
   for (let i = 0; i < 9; i += 1) {
-    g.box(16 + i, 107 + i, 21, 18 + i, 109 + i, 25, P.cedarMain);
-    g.box(79 - i, 107 + i, 21, 77 - i, 109 + i, 25, P.cedarMain);
+    g.box(16 + i, 107 + i, 21, 18 + i, 109 + i, 25, P.cedarMain, 'timber');
+    g.box(79 - i, 107 + i, 21, 77 - i, 109 + i, 25, P.cedarMain, 'timber');
   }
 
   // 5. Three tiers of turned wooden hanging dowels with empty forged-iron J-hook rows

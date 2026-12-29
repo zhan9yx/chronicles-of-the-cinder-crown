@@ -124,7 +124,9 @@ export function build(id = entryId, ctx = {}) {
       g.box(CX + sx, 7, CZ + sz, CX + sx + 2, 10, CZ + sz + 2, P.giltBronze, 'brass');
     }
   }
-  relief(g, CX - 16, 9, CZ + 31, 32, 5, P.warmSandstone, 'stone');
+  for (let i = 0; i < 2; i += 1) {
+    strand(g, [[CX - 16 + i, 9 + i, CZ + 31 + i], [CX + 16 - i, 9 + i, CZ + 31 + i], [CX + 16 - i, 14 - i, CZ + 31 + i], [CX - 16 + i, 14 - i, CZ + 31 + i], [CX - 16 + i, 9 + i, CZ + 31 + i]], P.warmSandstone, 0, 'stone');
+  }
 
   // 2. Sculpted lotus-petal stone collar (y = 24..37)
   lathe(g, CX, CZ, [[24, 22], [28, 18], [33, 21], [37, 16]], P.warmSandstone, 'stone');

@@ -86,14 +86,16 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const P = {
-    // Silver-birch & red-pine resonance box and neck (`matte_voxel`)
+    // Silver-birch & red-pine resonance box and neck ('timber')
     birchPale: coarsePaint('timber', 0xd6ba8d, 3),
     birchWarm: coarsePaint('timber', 0xbd9b68, 3),
     pineRed: coarsePaint('timber', 0x8f3f26, 3),
     pineDeep: 0x5c2414,
-    // Stretched rawhide face & traditional steppe cloud painting (`matte_voxel`)
+    // Stretched rawhide face & traditional steppe cloud painting ('fur')
     rawhideLight: coarsePaint('plaster', 0xede0c5, 3),
     rawhideWarm: 0xdccaa4,
     rawhideRim: 0xb89e72,
@@ -101,17 +103,17 @@ export function build(idOrCtx = {}, maybeCtx) {
     paintCobalt: 0x204b8c,
     paintSky: 0x3b82b8,
     paintGold: 0xdba42e,
-    // Leather fret ties, bone nut, horsehair strings & hollow interior (`matte_voxel`)
+    // Leather fret ties, bone nut, horsehair strings & hollow interior
     leatherDark: 0x362015,
     ivoryNut: 0xf5efe0,
     horsehair: 0xeae5d8,
     cavityBlack: 0x120e0c,
-    // Nomadic colorful wool tassels (`matte_voxel`)
+    // Nomadic colorful wool tassels ('fabric')
     woolCrimson: 0xc9262c,
     woolBlue: 0x2665ab,
     woolGold: 0xe6b437,
     woolCream: 0xf2ead8,
-    // Brass rim tacks, peg bushings & headstock ornament (`metallic_forged`)
+    // Brass rim tacks, peg bushings & headstock ornament ('brass')
     brassMid: coarsePaint('metal', 0xc79536, 3),
     brassBright: 0xf0d275,
   };
@@ -120,8 +122,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. TRAPEZOID/SHIELD BIRCH & RED-PINE RESONANCE BOX (y = 0..48, z = 5..14)
   // =========================================================================
   // Compact red-pine bottom endpin/tail-foot grounded cleanly at y = 0..2 (no stand)
-  clampBox(g, CX - 10, 0, CZ - 3, CX + 10, 1, CZ + 3, P.pineDeep);
-  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 4, P.pineRed);
+  clampBox(g, CX - 10, 0, CZ - 3, CX + 10, 1, CZ + 3, P.pineDeep, 'timber');
+  clampBox(g, CX - 3, 0, CZ - 2, CX + 3, 2, CZ + 4, P.pineRed, 'timber');
 
   for (let y = 2; y <= 48; y += 1) {
     const hw = shieldHalfWidth(y);
@@ -131,14 +133,14 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isRimEdge = Math.abs(dx) === hw || y === 2 || y === 48;
 
       // Solid red-pine & birch back bowl (`z = 5..6`, interior floor darkened at `z = 6`)
-      g.set(px, y, 5, isRimEdge ? P.pineDeep : (Math.abs(dx) % 5 === 0 ? P.pineRed : P.birchWarm));
-      g.set(px, y, 6, isOuterWall ? P.pineRed : P.cavityBlack);
+      g.set(px, y, 5, isRimEdge ? P.pineDeep : (Math.abs(dx) % 5 === 0 ? P.pineRed : P.birchWarm), 'timber');
+      g.set(px, y, 6, isOuterWall ? P.pineRed : P.cavityBlack, 'timber');
 
       // Outer birch & red-pine laminated side ribs (`z = 7..13`, hollow interior inside!)
       if (isOuterWall) {
         for (let z = 7; z <= 13; z += 1) {
           const isStripe = z === 7 || z === 13;
-          g.set(px, y, z, isStripe ? P.pineRed : (y % 4 === 0 ? P.birchWarm : P.birchPale));
+          g.set(px, y, z, isStripe ? P.pineRed : (y % 4 === 0 ? P.birchWarm : P.birchPale), 'timber');
         }
       }
 
@@ -175,13 +177,13 @@ export function build(idOrCtx = {}, maybeCtx) {
           faceCol = P.paintCrimson;
         }
       }
-      g.set(px, y, 14, faceCol);
+      g.set(px, y, 14, faceCol, 'fur');
     }
 
     // Small brass upholstery tacks securing the rawhide edge along the left & right rims
     if (y >= 6 && y <= 44 && y % 6 === 0) {
-      g.set(CX - hw, y, 14, P.brassBright, 'metallic_forged');
-      g.set(CX + hw, y, 14, P.brassBright, 'metallic_forged');
+      g.set(CX - hw, y, 14, P.brassBright, 'brass');
+      g.set(CX + hw, y, 14, P.brassBright, 'brass');
     }
   }
 
@@ -198,51 +200,51 @@ export function build(idOrCtx = {}, maybeCtx) {
           // Truly hollow opening straight into the dark acoustic chamber!
           g.clear(hx + dx, hy + dy, 14);
         } else if (d === 3) {
-          g.set(hx + dx, hy + dy, 14, (dx + dy) % 2 === 0 ? P.paintCobalt : P.paintCrimson);
+          g.set(hx + dx, hy + dy, 14, (dx + dy) % 2 === 0 ? P.paintCobalt : P.paintCrimson, 'fur');
         }
       }
     }
   }
 
   // Carved red-pine & bone bridge (`y = 16..17, z = 15..16`) and triangular tailpiece (`y = 3..7`)
-  clampBox(g, CX - 4, 16, 15, CX + 4, 17, 16, P.pineDeep);
-  clampBox(g, CX - 3, 17, 16, CX + 3, 17, 16, P.ivoryNut);
-  clampBox(g, CX - 3, 3, 15, CX + 3, 7, 15, P.pineRed);
-  clampBox(g, CX - 2, 6, 15, CX + 2, 7, 16, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 4, 16, 15, CX + 4, 17, 16, P.pineDeep, 'timber');
+  clampBox(g, CX - 3, 17, 16, CX + 3, 17, 16, P.ivoryNut, 'plaster');
+  clampBox(g, CX - 3, 3, 15, CX + 3, 7, 15, P.pineRed, 'timber');
+  clampBox(g, CX - 2, 6, 15, CX + 2, 7, 16, P.brassMid, 'brass');
 
   // =========================================================================
   // 3. SLENDER BIRCH NECK, CARVED HEADSTOCK & TWIN WOODEN PEGS (y = 48..138)
   // =========================================================================
   // Slender laminated silver-birch neck (`y = 48..122`) with red-pine rear spine
-  clampBox(g, CX - 2, 48, 9, CX + 2, 122, 13, P.birchPale);
-  clampBox(g, CX - 1, 48, 8, CX + 1, 122, 9, P.pineRed);
-  clampBox(g, CX - 2, 48, 13, CX + 2, 122, 13, P.birchWarm);
+  clampBox(g, CX - 2, 48, 9, CX + 2, 122, 13, P.birchPale, 'timber');
+  clampBox(g, CX - 1, 48, 8, CX + 1, 122, 9, P.pineRed, 'timber');
+  clampBox(g, CX - 2, 48, 13, CX + 2, 122, 13, P.birchWarm, 'timber');
   // 7 tied nomadic leather fret bands spaced harmonically up the neck
   for (const fy of [58, 67, 76, 86, 95, 104, 113]) {
-    clampBox(g, CX - 2, fy, 9, CX + 2, fy, 14, P.leatherDark);
+    clampBox(g, CX - 2, fy, 9, CX + 2, fy, 14, P.leatherDark, 'fur');
   }
   // Bone nut at the top of the fingerboard (`y = 122`)
-  clampBox(g, CX - 2, 122, 13, CX + 2, 123, 15, P.ivoryNut);
+  clampBox(g, CX - 2, 122, 13, CX + 2, 123, 15, P.ivoryNut, 'plaster');
 
   // Carved nomadic steppe crescent-scroll headstock (`y = 123..138`)
-  clampBox(g, CX - 3, 123, 9, CX + 3, 134, 13, P.pineRed);
-  clampBox(g, CX - 4, 133, 9, CX + 4, 136, 13, P.birchWarm);
+  clampBox(g, CX - 3, 123, 9, CX + 3, 134, 13, P.pineRed, 'timber');
+  clampBox(g, CX - 4, 133, 9, CX + 4, 136, 13, P.birchWarm, 'timber');
   // Nomadic twin-horn / crescent crown finial at the apex (`y = 136..138`)
-  clampBox(g, CX - 5, 136, 10, CX - 3, 138, 12, P.birchPale);
-  clampBox(g, CX + 3, 136, 10, CX + 5, 138, 12, P.birchPale);
-  clampBox(g, CX - 2, 135, 10, CX + 2, 137, 12, P.pineDeep);
+  clampBox(g, CX - 5, 136, 10, CX - 3, 138, 12, P.birchPale, 'timber');
+  clampBox(g, CX + 3, 136, 10, CX + 5, 138, 12, P.birchPale, 'timber');
+  clampBox(g, CX - 2, 135, 10, CX + 2, 137, 12, P.pineDeep, 'timber');
   // Inlaid brass steppe sun-medallion on the headstock face
-  clampBox(g, CX - 1, 128, 14, CX + 1, 130, 14, P.brassBright, 'metallic_forged');
+  clampBox(g, CX - 1, 128, 14, CX + 1, 130, 14, P.brassBright, 'brass');
 
   // Twin turned wooden tuning pegs (`双木轴`, left at y = 126, right at y = 131)
   // Left peg (-X)
-  clampBox(g, CX - 9, 126, 10, CX - 3, 127, 12, P.pineDeep);
-  clampBox(g, CX - 11, 125, 10, CX - 9, 128, 12, P.birchPale);
-  clampBox(g, CX - 4, 126, 10, CX - 3, 127, 12, P.brassMid, 'metallic_forged');
+  clampBox(g, CX - 9, 126, 10, CX - 3, 127, 12, P.pineDeep, 'timber');
+  clampBox(g, CX - 11, 125, 10, CX - 9, 128, 12, P.birchPale, 'timber');
+  clampBox(g, CX - 4, 126, 10, CX - 3, 127, 12, P.brassMid, 'brass');
   // Right peg (+X)
-  clampBox(g, CX + 3, 131, 10, CX + 9, 132, 12, P.pineDeep);
-  clampBox(g, CX + 9, 130, 10, CX + 11, 133, 12, P.birchPale);
-  clampBox(g, CX + 3, 131, 10, CX + 4, 132, 12, P.brassMid, 'metallic_forged');
+  clampBox(g, CX + 3, 131, 10, CX + 9, 132, 12, P.pineDeep, 'timber');
+  clampBox(g, CX + 9, 130, 10, CX + 11, 133, 12, P.birchPale, 'timber');
+  clampBox(g, CX + 3, 131, 10, CX + 4, 132, 12, P.brassMid, 'brass');
 
   // =========================================================================
   // 4. TWO TAUT HORSEHAIR STRINGS (y = 7..131, x = CX-1 & CX+1)
@@ -250,33 +252,33 @@ export function build(idOrCtx = {}, maybeCtx) {
   // Two distinct parallel horsehair strings spanning tailpiece -> bridge -> nut -> pegs
   for (let y = 7; y <= 123; y += 1) {
     const zStr = y >= 16 && y <= 19 ? 17 : y < 16 ? 16 : 15;
-    g.set(CX - 1, y, zStr, P.horsehair);
-    g.set(CX + 1, y, zStr, P.horsehair);
+    g.set(CX - 1, y, zStr, P.horsehair, 'fabric');
+    g.set(CX + 1, y, zStr, P.horsehair, 'fabric');
   }
   // Upper string anchors into the two tuning peg shafts
-  clampBox(g, CX - 2, 124, 13, CX - 1, 126, 14, P.horsehair);
-  clampBox(g, CX + 1, 124, 13, CX + 2, 131, 14, P.horsehair);
+  clampBox(g, CX - 2, 124, 13, CX - 1, 126, 14, P.horsehair, 'fabric');
+  clampBox(g, CX + 1, 124, 13, CX + 2, 131, 14, P.horsehair, 'fabric');
 
   // =========================================================================
   // 5. COLORFUL NOMADIC WOOL TASSELS (headstock scroll + lower tailpin)
   // =========================================================================
   // A) Headstock festive wool tassel hanging down the right side (`x = CX+5..CX+8, y = 109..124`)
-  clampBox(g, CX + 3, 122, 11, CX + 6, 124, 12, P.woolCrimson);
-  clampBox(g, CX + 5, 120, 11, CX + 7, 122, 12, P.woolGold);
+  clampBox(g, CX + 3, 122, 11, CX + 6, 124, 12, P.woolCrimson, 'fabric');
+  clampBox(g, CX + 5, 120, 11, CX + 7, 122, 12, P.woolGold, 'fabric');
   for (let y = 109; y <= 119; y += 1) {
     const wCol = y % 4 === 0 ? P.woolCrimson : y % 4 === 1 ? P.woolBlue : y % 4 === 2 ? P.woolGold : P.woolCream;
     const spread = y < 114 ? 1 : 0;
-    clampBox(g, CX + 5 - spread, y, 11, CX + 7 + spread, y, 12, wCol);
+    clampBox(g, CX + 5 - spread, y, 11, CX + 7 + spread, y, 12, wCol, 'fabric');
   }
 
   // B) Lower colorful wool tail-tassel tied to the right tailpin corner (`y = 0..12`, resting on y = 0)
-  clampBox(g, CX + 10, 2, 10, CX + 13, 4, 12, P.woolCrimson);
-  clampBox(g, CX + 12, 3, 10, CX + 14, 5, 12, P.woolGold);
+  clampBox(g, CX + 10, 2, 10, CX + 13, 4, 12, P.woolCrimson, 'fabric');
+  clampBox(g, CX + 12, 3, 10, CX + 14, 5, 12, P.woolGold, 'fabric');
   for (let i = 0; i <= 7; i += 1) {
     const tx = CX + 13 + i;
     const ty = Math.max(0, Math.round(3.5 - i * 0.5));
     const wCol = i % 4 === 0 ? P.woolCrimson : i % 4 === 1 ? P.woolBlue : i % 4 === 2 ? P.woolGold : P.woolCream;
-    clampBox(g, tx, 0, 9, tx, ty, 13, wCol);
+    clampBox(g, tx, 0, 9, tx, ty, 13, wCol, 'fabric');
   }
 
   return finish(ITEM_ID, g, finishOpts, {

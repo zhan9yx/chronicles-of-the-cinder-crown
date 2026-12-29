@@ -280,7 +280,7 @@ function buildBambooAFrameTrestle(g) {
   // Twin A-frame coarse-bamboo legs at Left (x = 15..17) and Right (x = 71..73)
   for (const ax of [16, 72]) {
     // Grounded base runner skid connecting front & rear feet flush on y = 0..2
-    fillBox(g, ax - 1, 0, 13, ax + 1, 2, 43, P.bambooNode);
+    fillBox(g, ax - 1, 0, 13, ax + 1, 2, 43, P.bambooNode, 'timber');
     // Front bamboo leg angling from (ax, 0, 42) to apex (ax, 76, 28)
     // Rear bamboo leg angling from (ax, 0, 14) to apex (ax, 76, 28)
     for (let y = 0; y <= 76; y++) {
@@ -289,31 +289,31 @@ function buildBambooAFrameTrestle(g) {
       const zRear = Math.round(14 + t * 14);
       const isNode = y % 9 === 0;
       const col = isNode ? P.bambooNode : y % 2 === 0 ? P.bambooAged : P.bambooGreen;
-      fillBox(g, ax - 1, y, zFront - 1, ax + 1, y, zFront + 1, col);
-      fillBox(g, ax - 1, y, zRear - 1, ax + 1, y, zRear + 1, col);
+      fillBox(g, ax - 1, y, zFront - 1, ax + 1, y, zFront + 1, col, 'timber');
+      fillBox(g, ax - 1, y, zRear - 1, ax + 1, y, zRear + 1, col, 'timber');
     }
     // Horizontal A-frame side tie-bar at y = 26..28 and y = 37..39
-    fillBox(g, ax - 1, 26, 18, ax + 1, 28, 38, P.bambooLight);
-    fillBox(g, ax - 1, 36, 20, ax + 1, 38, 35, P.bambooAged);
+    fillBox(g, ax - 1, 26, 18, ax + 1, 28, 38, P.bambooLight, 'timber');
+    fillBox(g, ax - 1, 36, 20, ax + 1, 38, 35, P.bambooAged, 'timber');
     // Hemp rope lashings at apex & cross-joints
-    fillBox(g, ax - 2, 72, 26, ax + 2, 77, 30, P.ropeHemp);
-    fillBox(g, ax - 2, 25, 35, ax + 2, 29, 39, P.ropeHemp);
-    fillBox(g, ax - 2, 35, 19, ax + 2, 39, 23, P.ropeHemp);
+    fillBox(g, ax - 2, 72, 26, ax + 2, 77, 30, P.ropeHemp, 'fabric');
+    fillBox(g, ax - 2, 25, 35, ax + 2, 29, 39, P.ropeHemp, 'fabric');
+    fillBox(g, ax - 2, 35, 19, ax + 2, 39, 23, P.ropeHemp, 'fabric');
   }
 
   // Long horizontal tray-support bamboo rails (sun-facing forward tilt: front y = 28, rear y = 37)
   for (let x = 12; x <= 76; x++) {
     const isNode = x % 10 === 0;
     const col = isNode ? P.bambooNode : P.bambooLight;
-    fillBox(g, x, 27, 36, x, 29, 38, col); // front lower rail
-    fillBox(g, x, 31, 28, x, 33, 30, col); // mid support rail
-    fillBox(g, x, 35, 20, x, 37, 22, col); // rear upper rail
+    fillBox(g, x, 27, 36, x, 29, 38, col, 'timber'); // front lower rail
+    fillBox(g, x, 31, 28, x, 33, 30, col, 'timber'); // mid support rail
+    fillBox(g, x, 35, 20, x, 37, 22, col, 'timber'); // rear upper rail
   }
 
   // Top horizontal bamboo hanging pole (x = 10..78, y = 74..76, z = 27..29)
   for (let x = 10; x <= 78; x++) {
     const col = x % 9 === 0 ? P.bambooNode : P.bambooLight;
-    fillBox(g, x, 74, 27, x, 76, 29, col);
+    fillBox(g, x, 74, 27, x, 76, 29, col, 'timber');
   }
 }
 
@@ -332,10 +332,10 @@ function buildSunDryingBambooTrays(g) {
         if (d2 <= r * r) {
           const isRim = d2 >= (r - 1.6) * (r - 1.6);
           const weave = (x + z) % 2 === 0 ? P.trayMid : P.trayDark;
-          setV(g, x, baseY, z, isRim ? P.trayBright : weave);
+          setV(g, x, baseY, z, isRim ? P.trayBright : weave, 'thatch');
           if (isRim) {
-            setV(g, x, baseY + 1, z, P.trayDark);
-            setV(g, x, baseY + 2, z, P.trayBright);
+            setV(g, x, baseY + 1, z, P.trayDark, 'thatch');
+            setV(g, x, baseY + 2, z, P.trayBright, 'thatch');
           }
         }
       }
@@ -348,15 +348,15 @@ function buildSunDryingBambooTrays(g) {
         const fx = tcx + fdx;
         if (fx - tcx !== 0 && Math.abs(fRowZ - 28) > 5) continue; // keep well inside circular rim
         // Butterflied open fish body (5w x 5d): silver-blue outer skin, amber cured flesh, pale spine
-        fillBox(g, fx - 2, fBaseY, fRowZ - 2, fx + 2, fBaseY, fRowZ + 2, P.fishSkinBlue);
-        fillBox(g, fx - 1, fBaseY + 1, fRowZ - 2, fx + 1, fBaseY + 1, fRowZ + 1, P.fishFleshAmber);
-        fillBox(g, fx, fBaseY + 1, fRowZ - 2, fx, fBaseY + 1, fRowZ + 1, P.fishSpine); // white backbone
-        setV(g, fx - 1, fBaseY + 1, fRowZ, P.fishFleshGold);
-        setV(g, fx + 1, fBaseY + 1, fRowZ, P.fishFleshGold);
+        fillBox(g, fx - 2, fBaseY, fRowZ - 2, fx + 2, fBaseY, fRowZ + 2, P.fishSkinBlue, 'glaze');
+        fillBox(g, fx - 1, fBaseY + 1, fRowZ - 2, fx + 1, fBaseY + 1, fRowZ + 1, P.fishFleshAmber, 'glaze');
+        fillBox(g, fx, fBaseY + 1, fRowZ - 2, fx, fBaseY + 1, fRowZ + 1, P.fishSpine, 'plaster'); // white backbone
+        setV(g, fx - 1, fBaseY + 1, fRowZ, P.fishFleshGold, 'glaze');
+        setV(g, fx + 1, fBaseY + 1, fRowZ, P.fishFleshGold, 'glaze');
         // Fanned fish tail & fine white sea-salt crystals
-        setV(g, fx - 1, fBaseY, fRowZ + 3, P.fishSkinSilver);
-        setV(g, fx + 1, fBaseY, fRowZ + 3, P.fishSkinSilver);
-        setV(g, fx, fBaseY + 1, fRowZ - 1, P.saltWhite);
+        setV(g, fx - 1, fBaseY, fRowZ + 3, P.fishSkinSilver, 'glaze');
+        setV(g, fx + 1, fBaseY, fRowZ + 3, P.fishSkinSilver, 'glaze');
+        setV(g, fx, fBaseY + 1, fRowZ - 1, P.saltWhite, 'plaster');
       }
     }
   }
@@ -366,23 +366,23 @@ function buildStaticHangingSaltedFish(g) {
   // Four static whole salted sea-fish suspended by hemp cords from the top pole at x = 23, 33, 57, 66
   for (const fx of [23, 33, 57, 66]) {
     // Hemp suspension cord tied around top pole down to fish tail (y = 69..76)
-    fillBox(g, fx, 70, 28, fx, 75, 28, P.ropeHemp);
-    setV(g, fx, 76, 28, P.ropeDark);
+    fillBox(g, fx, 70, 28, fx, 75, 28, P.ropeHemp, 'fabric');
+    setV(g, fx, 76, 28, P.ropeDark, 'fabric');
     // Forked fish tail (y = 68..70)
-    fillBox(g, fx - 1, 69, 28, fx + 1, 70, 28, P.fishSkinSilver);
+    fillBox(g, fx - 1, 69, 28, fx + 1, 70, 28, P.fishSkinSilver, 'glaze');
     // Hanging whole cured fish body (y = 57..68)
-    fillBox(g, fx - 1, 59, 27, fx + 1, 68, 29, P.fishSkinSilver);
-    fillBox(g, fx - 1, 60, 27, fx - 1, 67, 27, P.fishSkinBlue); // dorsal blue-grey back
-    fillBox(g, fx + 1, 60, 29, fx + 1, 67, 29, P.fishFleshGold); // cured amber belly
+    fillBox(g, fx - 1, 59, 27, fx + 1, 68, 29, P.fishSkinSilver, 'glaze');
+    fillBox(g, fx - 1, 60, 27, fx - 1, 67, 27, P.fishSkinBlue, 'glaze'); // dorsal blue-grey back
+    fillBox(g, fx + 1, 60, 29, fx + 1, 67, 29, P.fishFleshGold, 'glaze'); // cured amber belly
     // Fish head at bottom (y = 56..58)
-    fillBox(g, fx - 1, 57, 28, fx + 1, 58, 28, P.fishSkinBlue);
-    setV(g, fx, 56, 28, P.fishSkinSilver);
+    fillBox(g, fx - 1, 57, 28, fx + 1, 58, 28, P.fishSkinBlue, 'glaze');
+    setV(g, fx, 56, 28, P.fishSkinSilver, 'glaze');
   }
 }
 
 function buildSaltTubAndGingerCat(g) {
   // 1) Iron-hooped wooden coarse-salt tub grounded at y = 0..10 under left-center (cx = 31, cz = 29)
-  fillCylY(g, 31, 29, 0, 9, 6.4, P.tubWoodMid);
+  fillCylY(g, 31, 29, 0, 9, 6.4, P.tubWoodMid, 'timber');
   // Iron barrel hoops at y = 2 & y = 7
   for (const hy of [2, 7]) {
     for (let z = 22; z <= 36; z++) {
@@ -397,51 +397,51 @@ function buildSaltTubAndGingerCat(g) {
     }
   }
   // Mounded snowy-white coarse sea salt brimming inside tub (y = 8..11)
-  fillCylY(g, 31, 29, 8, 9, 5.2, P.saltWhite);
-  fillCylY(g, 31, 29, 10, 10, 3.8, P.saltWhite);
-  fillCylY(g, 31, 29, 11, 11, 2.0, P.saltWhite);
+  fillCylY(g, 31, 29, 8, 9, 5.2, P.saltWhite, 'plaster');
+  fillCylY(g, 31, 29, 10, 10, 3.8, P.saltWhite, 'plaster');
+  fillCylY(g, 31, 29, 11, 11, 2.0, P.saltWhite, 'plaster');
   // Wooden salt scoop handle protruding from salt mound
   for (let i = 0; i <= 4; i++) {
-    fillBox(g, 31 + i, 10 + i, 29, 32 + i, 10 + i, 30, P.tubWoodDark);
+    fillBox(g, 31 + i, 10 + i, 29, 32 + i, 10 + i, 30, P.tubWoodDark, 'timber');
   }
 
   // 2) Curious Little Ginger Tabby Cat (垂涎仰望的小橘猫) grounded solidly at y = 0..15, x = 49..58, z = 34..42
   // Grounded front paws & tucked haunches (y = 0..2)
-  fillBox(g, 51, 0, 39, 52, 2, 41, P.catCream); // left front white paw
-  fillBox(g, 54, 0, 39, 55, 2, 41, P.catCream); // right front white paw
-  fillBox(g, 50, 0, 34, 56, 4, 39, P.catGinger); // sitting haunches
+  fillBox(g, 51, 0, 39, 52, 2, 41, P.catCream, 'fur'); // left front white paw
+  fillBox(g, 54, 0, 39, 55, 2, 41, P.catCream, 'fur'); // right front white paw
+  fillBox(g, 50, 0, 34, 56, 4, 39, P.catGinger, 'fur'); // sitting haunches
   // Plump seated ginger tabby torso with darker stripes & cream chest bib (y = 3..9)
-  fillBox(g, 51, 3, 35, 55, 9, 40, P.catGinger);
-  fillBox(g, 52, 3, 40, 54, 8, 40, P.catCream); // white bib
-  fillBox(g, 51, 5, 35, 55, 5, 36, P.catStripe); // tabby stripe
-  fillBox(g, 51, 7, 35, 55, 7, 36, P.catStripe);
+  fillBox(g, 51, 3, 35, 55, 9, 40, P.catGinger, 'fur');
+  fillBox(g, 52, 3, 40, 54, 8, 40, P.catCream, 'fur'); // white bib
+  fillBox(g, 51, 5, 35, 55, 5, 36, P.catStripe, 'fur'); // tabby stripe
+  fillBox(g, 51, 7, 35, 55, 7, 36, P.catStripe, 'fur');
   // Curled ginger tail sweeping along right side on the ground (y = 0..3)
-  fillBox(g, 56, 0, 35, 58, 2, 39, P.catGinger);
-  fillBox(g, 57, 1, 39, 58, 2, 40, P.catCream); // white tail tip
+  fillBox(g, 56, 0, 35, 58, 2, 39, P.catGinger, 'fur');
+  fillBox(g, 57, 1, 39, 58, 2, 40, P.catCream, 'fur'); // white tail tip
   // Upturned ginger head gazing eagerly upward at the hanging salted fish (y = 10..14)
-  fillBox(g, 51, 10, 36, 55, 13, 40, P.catGinger);
-  fillBox(g, 52, 10, 40, 54, 11, 41, P.catCream); // muzzle
-  setV(g, 53, 12, 41, P.catNose);
-  setV(g, 52, 13, 40, P.catEye);
-  setV(g, 54, 13, 40, P.catEye);
+  fillBox(g, 51, 10, 36, 55, 13, 40, P.catGinger, 'fur');
+  fillBox(g, 52, 10, 40, 54, 11, 41, P.catCream, 'fur'); // muzzle
+  setV(g, 53, 12, 41, P.catNose, 'plaster');
+  setV(g, 52, 13, 40, P.catEye, 'glaze');
+  setV(g, 54, 13, 40, P.catEye, 'glaze');
   // Pointed ginger cat ears (y = 14..15)
-  fillBox(g, 51, 14, 37, 52, 15, 38, P.catStripe);
-  fillBox(g, 54, 14, 37, 55, 15, 38, P.catStripe);
+  fillBox(g, 51, 14, 37, 52, 15, 38, P.catStripe, 'fur');
+  fillBox(g, 54, 14, 37, 55, 15, 38, P.catStripe, 'fur');
 }
 
 function buildSideLanternPoleAndLamp(g) {
   // Grounded side bamboo/timber lantern pole at x = 80..82, y = 0..84, z = 27..29
-  fillBox(g, 79, 0, 26, 83, 3, 30, P.bambooNode); // base foot block
+  fillBox(g, 79, 0, 26, 83, 3, 30, P.bambooNode, 'timber'); // base foot block
   for (let y = 0; y <= 84; y++) {
     const col = y % 9 === 0 ? P.bambooNode : P.bambooAged;
-    fillBox(g, 80, y, 27, 82, y, 29, col);
+    fillBox(g, 80, y, 27, 82, y, 29, col, 'timber');
   }
   // Bracing bamboo tie connecting lantern pole to right A-frame at y = 26..28 & y = 74..76
-  fillBox(g, 73, 27, 27, 80, 29, 29, P.bambooLight);
-  fillBox(g, 73, 74, 27, 80, 76, 29, P.bambooLight);
-  fillBox(g, 79, 73, 26, 83, 77, 30, P.ropeHemp);
+  fillBox(g, 73, 27, 27, 80, 29, 29, P.bambooLight, 'timber');
+  fillBox(g, 73, 74, 27, 80, 76, 29, P.bambooLight, 'timber');
+  fillBox(g, 79, 73, 26, 83, 77, 30, P.ropeHemp, 'fabric');
   // Top horizontal lantern hanger arm extending to x = 86 (y = 81..83)
-  fillBox(g, 79, 81, 27, 86, 83, 29, P.bambooNode);
+  fillBox(g, 79, 81, 27, 86, 83, 29, P.bambooNode, 'timber');
 
   // Warm Windproof Harbor Storm Lantern hanging at x = 84, y = 65..81, z = 28
   const lx = 84;
@@ -520,20 +520,20 @@ function buildHangingFishStringGrid() {
   // Twin hanging whole salted sea-fish on a braided hemp yoke swaying from the top bamboo pole
   const sg = new VoxelCraftGrid(12, 22, 6, { voxelSizeMeters: VS });
   // Top hemp loop & wooden spreader bar
-  fillBox(sg, 5, 18, 2, 6, 21, 3, P.ropeHemp);
-  fillBox(sg, 2, 17, 2, 9, 17, 3, P.bambooAged);
+  fillBox(sg, 5, 18, 2, 6, 21, 3, P.ropeHemp, 'fabric');
+  fillBox(sg, 2, 17, 2, 9, 17, 3, P.bambooAged, 'timber');
   // Two hanging salted sea-fish (left x=3, right x=8)
   for (const fx of [3, 8]) {
-    fillBox(sg, fx, 14, 2, fx, 16, 3, P.ropeHemp);
+    fillBox(sg, fx, 14, 2, fx, 16, 3, P.ropeHemp, 'fabric');
     // Forked tail
-    fillBox(sg, fx - 1, 13, 2, fx + 1, 14, 3, P.fishSkinSilver);
+    fillBox(sg, fx - 1, 13, 2, fx + 1, 14, 3, P.fishSkinSilver, 'glaze');
     // Plump salted fish body
-    fillBox(sg, fx - 1, 3, 2, fx + 1, 12, 4, P.fishSkinSilver);
-    fillBox(sg, fx - 1, 4, 2, fx - 1, 11, 2, P.fishSkinBlue);
-    fillBox(sg, fx + 1, 4, 4, fx + 1, 11, 4, P.fishFleshAmber);
+    fillBox(sg, fx - 1, 3, 2, fx + 1, 12, 4, P.fishSkinSilver, 'glaze');
+    fillBox(sg, fx - 1, 4, 2, fx - 1, 11, 2, P.fishSkinBlue, 'glaze');
+    fillBox(sg, fx + 1, 4, 4, fx + 1, 11, 4, P.fishFleshAmber, 'glaze');
     // Fish head at bottom
-    fillBox(sg, fx - 1, 1, 2, fx + 1, 2, 3, P.fishSkinBlue);
-    setV(sg, fx, 0, 2, P.fishSkinSilver);
+    fillBox(sg, fx - 1, 1, 2, fx + 1, 2, 3, P.fishSkinBlue, 'glaze');
+    setV(sg, fx, 0, 2, P.fishSkinSilver, 'glaze');
   }
   return sg;
 }

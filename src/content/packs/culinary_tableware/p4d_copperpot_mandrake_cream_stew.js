@@ -5,13 +5,13 @@
  *
  * Sculpted Copperpot Mandrake Cream Stew (`红铜锅曼德拉奶油炖` / `Copperpot Mandrake Cream Stew`):
  * - Wrought-iron trivet grounded flush at y = 0 across both LOD0 and LOD1
- * (`metallic_forged`), supporting a gleaming riveted red-copper stew pot with
- * forged brass loop handles (`metallic_forged`).
- * - Brimming with velvety ivory-cream herb stew (`glazed_ceramic` luster +
- * `translucent_crystal` herb-oil sheen), bobbing carved pale-ochre mandrake
+ * (`forged_metal`/`brass`/`metal`), supporting a gleaming riveted red-copper stew pot with
+ * forged brass loop handles (`forged_metal`/`brass`/`metal`).
+ * - Brimming with velvety ivory-cream herb stew (`glaze` luster +
+ * `glaze` herb-oil sheen), bobbing carved pale-ochre mandrake
  * root chunks, forest mushrooms, fresh thyme sprigs.
- * - Paired with a glazed stoneware side saucer (`glazed_ceramic`, grounded at
- * y = 0) holding a thick crusty hearth bread wedge (`matte_voxel`).
+ * - Paired with a glazed stoneware side saucer (`glaze`, grounded at
+ * y = 0) holding a thick crusty hearth bread wedge (`canonical PBR`).
  */
 
 import {
@@ -71,7 +71,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the wrought-iron trivet ring and crossbars grounded strictly flush
- * at gy = 0..1 beneath the copper stew pot (`metallic_forged`).
+ * at gy = 0..1 beneath the copper stew pot (`forged_metal`/`brass`/`metal`).
  */
 function buildIronTrivet(g, pal) {
   const cx = 22;
@@ -88,16 +88,16 @@ function buildIronTrivet(g, pal) {
       // Four grounded iron trivet feet at gy = 0 around outer ring
       const isFoot = isOuterRing && (Math.abs(Math.abs(dx) - Math.abs(dz)) <= 2);
       if (isFoot || isOuterRing) {
-        g.set(x, 0, z, pal.ironDark(x, 0, z), 'metallic_forged');
+        g.set(x, 0, z, pal.ironDark(x, 0, z), 'iron');
       }
-      g.set(x, 1, z, pal.ironMid(x, 1, z), 'metallic_forged');
+      g.set(x, 1, z, pal.ironMid(x, 1, z), 'iron');
     }
   }
 }
 
 /**
  * Sculpts the gleaming riveted red-copper stew pot with rolled rim and dual
- * forged brass loop handles (`metallic_forged`).
+ * forged brass loop handles (`forged_metal`/`brass`/`metal`).
  */
 function buildCopperStewPot(g, pal, isLod1) {
   const cx = 22;
@@ -134,7 +134,7 @@ function buildCopperStewPot(g, pal, isLod1) {
         } else {
           col = ((gx + y + gz) % 5 === 0) ? pal.copperBright(gx, y, gz) : pal.copperMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'metallic_forged');
+        g.set(gx, y, gz, col, 'brass');
       }
     }
   }
@@ -144,18 +144,18 @@ function buildCopperStewPot(g, pal, isLod1) {
     const baseX = cx + side * 13;
     // Rivet mounting plate hugging pot wall
     for (let z = cz - 2; z <= cz + 2; z += 1) {
-      g.set(baseX, 11, z, pal.brassMid(baseX, 11, z), 'metallic_forged');
-      g.set(baseX, 12, z, pal.brassBright(baseX, 12, z), 'metallic_forged');
+      g.set(baseX, 11, z, pal.brassMid(baseX, 11, z), 'brass');
+      g.set(baseX, 12, z, pal.brassBright(baseX, 12, z), 'brass');
     }
     // Protruding curved brass loop
     for (let step = 1; step <= 4; step += 1) {
       const hx = baseX + side * step;
       const yTop = step >= 3 ? 13 : 12;
-      g.set(hx, yTop, cz - 2, pal.brassMid(hx, yTop, cz - 2), 'metallic_forged');
-      g.set(hx, yTop, cz + 2, pal.brassMid(hx, yTop, cz + 2), 'metallic_forged');
+      g.set(hx, yTop, cz - 2, pal.brassMid(hx, yTop, cz - 2), 'brass');
+      g.set(hx, yTop, cz + 2, pal.brassMid(hx, yTop, cz + 2), 'brass');
       if (step === 4) {
         for (let z = cz - 2; z <= cz + 2; z += 1) {
-          g.set(hx, 13, z, pal.brassBright(hx, 13, z), 'metallic_forged');
+          g.set(hx, 13, z, pal.brassBright(hx, 13, z), 'brass');
         }
       }
     }
@@ -163,8 +163,8 @@ function buildCopperStewPot(g, pal, isLod1) {
 }
 
 /**
- * Fills the copper pot with velvety ivory-cream herb stew (`glazed_ceramic` +
- * `translucent_crystal` oil sheen), bobbing carved pale-ochre mandrake root
+ * Fills the copper pot with velvety ivory-cream herb stew (`glaze` +
+ * `glaze` oil sheen), bobbing carved pale-ochre mandrake root
  * chunks, forest mushrooms, thyme sprigs.
  */
 function buildMandrakeCreamStew(g, pal, isLod1) {
@@ -184,15 +184,15 @@ function buildMandrakeCreamStew(g, pal, isLod1) {
           const isOilSheen = ((gx * 7 + gz * 11) % 7 === 0);
           const isHerbFleck = !isLod1 && !isOilSheen && ((gx * 13 + gz * 5) % 17 === 0);
           if (isOilSheen) {
-            g.set(gx, y, gz, pal.herbOilSheen(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, pal.herbOilSheen(gx, y, gz), 'glaze');
           } else if (isHerbFleck) {
-            g.set(gx, y, gz, pal.thymeLeaf(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.thymeLeaf(gx, y, gz), 'foliage');
           } else {
             const cCol = ((gx + gz) % 4 === 0) ? pal.creamWarm(gx, y, gz) : pal.creamIvory(gx, y, gz);
-            g.set(gx, y, gz, cCol, 'glazed_ceramic');
+            g.set(gx, y, gz, cCol, 'glaze');
           }
         } else {
-          g.set(gx, y, gz, pal.creamDeep(gx, y, gz), 'glazed_ceramic');
+          g.set(gx, y, gz, pal.creamDeep(gx, y, gz), 'glaze');
         }
       }
     }
@@ -215,12 +215,12 @@ function buildMandrakeCreamStew(g, pal, isLod1) {
           const gz = m.z + dz;
           const isRing = dy === 2 && dx === 0 && dz === 0;
           const col = isRing ? pal.mandrakeCore(gx, gy, gz) : (dy === 1 ? pal.mandrakeOchre(gx, gy, gz) : pal.mandrakeSkin(gx, gy, gz));
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
     // Distinctive forked root nub on each carved chunk
-    g.set(m.x + m.forkDx * 2, 14, m.z + m.forkDz, pal.mandrakeSkin(m.x + m.forkDx * 2, 14, m.z + m.forkDz), 'matte_voxel');
+    g.set(m.x + m.forkDx * 2, 14, m.z + m.forkDz, pal.mandrakeSkin(m.x + m.forkDx * 2, 14, m.z + m.forkDz), 'plaster');
   }
 
   // 3. Forest mushroom caps & pale sliced stems (gy = 13..15)
@@ -235,9 +235,9 @@ function buildMandrakeCreamStew(g, pal, isLod1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         const gx = sh.x + dx;
         const gz = sh.z + dz;
-        g.set(gx, 13, gz, pal.shroomStem(gx, 13, gz), 'matte_voxel');
+        g.set(gx, 13, gz, pal.shroomStem(gx, 13, gz), 'plaster');
         if (Math.abs(dx) + Math.abs(dz) <= 1) {
-          g.set(gx, 14, gz, pal.shroomCap(gx, 14, gz), 'matte_voxel');
+          g.set(gx, 14, gz, pal.shroomCap(gx, 14, gz), 'plaster');
         }
       }
     }
@@ -252,11 +252,11 @@ function buildMandrakeCreamStew(g, pal, isLod1) {
     for (let i = 0; i <= s.len; i += 1) {
       const px = Math.round(s.x0 + s.dx * i);
       const pz = Math.round(s.z0 + s.dz * i);
-      g.set(px, 14, pz, pal.thymeStem(px, 14, pz), 'matte_voxel');
+      g.set(px, 14, pz, pal.thymeStem(px, 14, pz), 'foliage');
       if (!isLod1 && i > 0) {
-        g.set(px, 15, pz, pal.thymeLeaf(px, 15, pz), 'matte_voxel');
+        g.set(px, 15, pz, pal.thymeLeaf(px, 15, pz), 'foliage');
         if (i % 2 === 0) {
-          g.set(px, 14, pz + 1, pal.thymeBright(px, 14, pz + 1), 'matte_voxel');
+          g.set(px, 14, pz + 1, pal.thymeBright(px, 14, pz + 1), 'foliage');
         }
       }
     }
@@ -287,16 +287,16 @@ function buildBreadSideSaucer(g, pal, isLod1) {
       const gx = sx + dx;
       const gz = sz + dz;
       if (r <= 7.6) {
-        g.set(gx, 0, gz, pal.saucerFoot(gx, 0, gz), 'glazed_ceramic');
+        g.set(gx, 0, gz, pal.saucerFoot(gx, 0, gz), 'glaze');
       }
       if (r <= 9.2) {
-        g.set(gx, 1, gz, pal.saucerMain(gx, 1, gz), 'glazed_ceramic');
+        g.set(gx, 1, gz, pal.saucerMain(gx, 1, gz), 'glaze');
       }
       if (r >= 8.0 && r <= 10.2) {
-        g.set(gx, 2, gz, pal.saucerMain(gx, 2, gz), 'glazed_ceramic');
+        g.set(gx, 2, gz, pal.saucerMain(gx, 2, gz), 'glaze');
       }
       if (r >= 9.0 && r <= 10.6) {
-        g.set(gx, 3, gz, pal.saucerRim(gx, 3, gz), 'glazed_ceramic');
+        g.set(gx, 3, gz, pal.saucerRim(gx, 3, gz), 'glaze');
       }
     }
   }
@@ -320,7 +320,7 @@ function buildBreadSideSaucer(g, pal, isLod1) {
         } else {
           col = pal.breadCrumb(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'plaster');
       }
     }
   }
@@ -330,6 +330,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const pal = {
     ironDark: paint('metal', 0x26292e),
@@ -453,7 +455,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'glazed_ceramic', 'matte_voxel', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['brass', 'glaze', 'plaster', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

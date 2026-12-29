@@ -92,8 +92,10 @@ const PAL = Object.freeze({
   yarnRedLight: 0xf87171,
 });
 
-const MAT_MATTE = 'matte_voxel';
-const MAT_METAL = 'metallic_forged';
+const MAT_MATTE = 'timber';
+const MAT_METAL = 'brass';
+const MAT_IRON = 'iron';
+const MAT_FABRIC = 'fabric';
 
 /**
  * 1. Carved trapezoidal walnut concert frame resting cleanly on 4 brass-shod feet at y = 0.
@@ -155,8 +157,8 @@ function buildMarimbaFrame(g) {
     g.box(x, 43, zFront - 1, x, 45, zFront + 1, col, MAT_MATTE);
     g.box(x, 43, zRear - 1, x, 45, zRear + 1, col, MAT_MATTE);
     // Dark acoustic felt cushion strip atop each rail
-    g.box(x, 46, zFront, x, 46, zFront, PAL.feltCord, MAT_MATTE);
-    g.box(x, 46, zRear, x, 46, zRear, PAL.feltCord, MAT_MATTE);
+    g.box(x, 46, zFront, x, 46, zFront, PAL.feltCord, MAT_FABRIC);
+    g.box(x, 46, zRear, x, 46, zRear, PAL.feltCord, MAT_FABRIC);
   }
 }
 
@@ -196,7 +198,7 @@ function buildToneBarsAndResonators(g) {
       }
       // Dark silk suspension cord & iron nodal pin sitting atop nodal lines
       if (isPin) {
-        g.set(bx, 49, z, PAL.feltCord, MAT_MATTE);
+        g.set(bx, 49, z, PAL.feltCord, MAT_FABRIC);
       }
     }
 
@@ -237,7 +239,7 @@ function buildToneBarsAndResonators(g) {
       }
     }
     // Connect resonator tube top directly into the diatonic bar underside so zero gap exists
-    g.box(bx, 46, 21, bx, 47, 22, PAL.ironBolt, MAT_METAL);
+    g.box(bx, 46, 21, bx, 47, 22, PAL.ironBolt, MAT_IRON);
   }
 }
 
@@ -259,7 +261,7 @@ function buildMarimbaMallets(g) {
         const col = dy > 0
           ? ((dx + dz) % 2 === 0 ? PAL.yarnBlueLight : PAL.yarnBlueMid)
           : (dy < 0 ? PAL.yarnBlueDark : PAL.yarnBlueMid);
-        g.set(42 + dx, 51 + dy, 20 + dz, col, MAT_MATTE);
+        g.set(42 + dx, 51 + dy, 20 + dz, col, MAT_FABRIC);
       }
     }
   }
@@ -277,7 +279,7 @@ function buildMarimbaMallets(g) {
         const col = dy > 0
           ? ((dx + dz) % 2 === 0 ? PAL.yarnRedLight : PAL.yarnRedMid)
           : (dy < 0 ? PAL.yarnRedDark : PAL.yarnRedMid);
-        g.set(31 + dx, 51 + dy, 22 + dz, col, MAT_MATTE);
+        g.set(31 + dx, 51 + dy, 22 + dz, col, MAT_FABRIC);
       }
     }
   }
@@ -289,6 +291,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = isId ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   buildMarimbaFrame(g);
   buildToneBarsAndResonators(g);

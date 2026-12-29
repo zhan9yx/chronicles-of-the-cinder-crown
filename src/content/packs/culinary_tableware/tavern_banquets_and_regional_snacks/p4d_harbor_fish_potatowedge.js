@@ -101,7 +101,7 @@ function buildEnamelPlatterAndPaper(g, pal, isLod1) {
       if (r >= 0.68 && r <= 0.96) {
         const x = CX + dx;
         const z = CZ + dz;
-        setSafe(g, x, 0, z, pal.enamelFoot(x, 0, z), 'glazed_ceramic');
+        setSafe(g, x, 0, z, pal.enamelFoot(x, 0, z), 'glaze');
       }
     }
   }
@@ -114,10 +114,10 @@ function buildEnamelPlatterAndPaper(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       if (r1 <= 1.0) {
-        setSafe(g, x, 1, z, pal.enamelWhite(x, 1, z), 'glazed_ceramic');
+        setSafe(g, x, 1, z, pal.enamelWhite(x, 1, z), 'glaze');
       }
       if (r2 <= 1.0) {
-        setSafe(g, x, 2, z, r2 > 0.92 ? pal.enamelBlue(x, 2, z) : pal.enamelWhite(x, 2, z), 'glazed_ceramic');
+        setSafe(g, x, 2, z, r2 > 0.92 ? pal.enamelBlue(x, 2, z) : pal.enamelWhite(x, 2, z), 'glaze');
       }
     }
   }
@@ -131,9 +131,9 @@ function buildEnamelPlatterAndPaper(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       const isBlueLip = rOut >= 0.93;
-      setSafe(g, x, 3, z, isBlueLip ? pal.enamelBlue(x, 3, z) : pal.enamelWhite(x, 3, z), 'glazed_ceramic');
+      setSafe(g, x, 3, z, isBlueLip ? pal.enamelBlue(x, 3, z) : pal.enamelWhite(x, 3, z), 'glaze');
       if (rOut >= 0.91) {
-        setSafe(g, x, 4, z, isBlueLip ? pal.enamelBlue(x, 4, z) : pal.enamelBlueLight(x, 4, z), 'glazed_ceramic');
+        setSafe(g, x, 4, z, isBlueLip ? pal.enamelBlue(x, 4, z) : pal.enamelBlueLight(x, 4, z), 'glaze');
       }
     }
   }
@@ -148,9 +148,9 @@ function buildEnamelPlatterAndPaper(g, pal, isLod1) {
       const z = CZ + dz;
       if (Math.hypot(dx / (rx - 2.4), dz / (rz - 2.2)) > 1.0) continue;
       const crinkle = !isLod1 && (Math.abs(u) > 14.8 || Math.abs(v) > 10.6) && ((x + z) % 3 === 0);
-      setSafe(g, x, 3, z, pal.kraftPaper(x, 3, z), 'matte_voxel');
+      setSafe(g, x, 3, z, pal.kraftPaper(x, 3, z), 'fabric');
       if (crinkle) {
-        setSafe(g, x, 4, z, pal.kraftFold(x, 4, z), 'matte_voxel');
+        setSafe(g, x, 4, z, pal.kraftFold(x, 4, z), 'fabric');
       }
     }
   }
@@ -189,11 +189,11 @@ function buildFriedCodFillet(g, cx, cz, yBase, angleRad, len, halfW, pal, isLod1
         else if (dy === h && n > 0.72) col = pal.batterCrisp(x, y, z);
         else if (n > 0.38) col = pal.batterGold(x, y, z);
         else col = pal.batterAmber(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'plaster');
       }
       // Subtle sea-salt flake speckling on top crust in LOD0
       if (!isLod1 && bump > 0.93) {
-        setSafe(g, x, yBase + h + 1, z, pal.saltFlake(x, yBase + h + 1, z), 'matte_voxel');
+        setSafe(g, x, yBase + h + 1, z, pal.saltFlake(x, yBase + h + 1, z), 'plaster');
       }
     }
   }
@@ -238,7 +238,7 @@ function buildPotatoWedges(g, pal, isLod1) {
           const col = isRosemary
             ? pal.rosemaryLeaf(x, y, z)
             : (isSkin ? pal.potatoSkin(x, y, z) : (dy === topH ? pal.potatoCrisp(x, y, z) : pal.potatoFlesh(x, y, z)));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -259,20 +259,20 @@ function buildSidesAndFork(g, pal, isLod1) {
       if (r > 4.2) continue;
       const x = rx0 + dx;
       const z = rz0 + dz;
-      setSafe(g, x, 3, z, pal.enamelWhite(x, 3, z), 'glazed_ceramic');
+      setSafe(g, x, 3, z, pal.enamelWhite(x, 3, z), 'glaze');
       if (r >= 3.1) {
-        setSafe(g, x, 4, z, pal.enamelWhite(x, 4, z), 'glazed_ceramic');
-        setSafe(g, x, 5, z, pal.enamelWhite(x, 5, z), 'glazed_ceramic');
-        setSafe(g, x, 6, z, pal.enamelBlue(x, 6, z), 'glazed_ceramic');
+        setSafe(g, x, 4, z, pal.enamelWhite(x, 4, z), 'glaze');
+        setSafe(g, x, 5, z, pal.enamelWhite(x, 5, z), 'glaze');
+        setSafe(g, x, 6, z, pal.enamelBlue(x, 6, z), 'glaze');
       } else {
-        setSafe(g, x, 4, z, pal.tartarCream(x, 4, z), 'matte_voxel');
-        setSafe(g, x, 5, z, pal.tartarCream(x, 5, z), 'matte_voxel');
+        setSafe(g, x, 4, z, pal.tartarCream(x, 4, z), 'plaster');
+        setSafe(g, x, 5, z, pal.tartarCream(x, 5, z), 'plaster');
         // Glossy creamy tartar sauce sheen + green dill/caper flecks
         const isDill = hash3(x, 6, z) > 0.78;
         if (isDill) {
-          setSafe(g, x, 6, z, pal.rosemaryLeaf(x, 6, z), 'matte_voxel');
+          setSafe(g, x, 6, z, pal.rosemaryLeaf(x, 6, z), 'foliage');
         } else {
-          setSafe(g, x, 6, z, pal.tartarGloss(x, 6, z), 'translucent_crystal');
+          setSafe(g, x, 6, z, pal.tartarGloss(x, 6, z), 'glaze');
         }
       }
     }
@@ -291,7 +291,7 @@ function buildSidesAndFork(g, pal, isLod1) {
       for (let y = 3; y <= h; y += 1) {
         const n = hash3(x, y, z);
         const pCol = n > 0.65 ? pal.peaBright(x, y, z) : (n > 0.25 ? pal.peaMid(x, y, z) : pal.peaDark(x, y, z));
-        setSafe(g, x, y, z, pCol, 'matte_voxel');
+        setSafe(g, x, y, z, pCol, 'foliage');
       }
     }
   }
@@ -313,9 +313,9 @@ function buildSidesAndFork(g, pal, isLod1) {
           const z = lm.cz + dz;
           const isPeel = dy === 0 || r > 0.78;
           if (isPeel) {
-            setSafe(g, x, y, z, pal.lemonPeel(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.lemonPeel(x, y, z), 'plaster');
           } else {
-            setSafe(g, x, y, z, pal.lemonPulp(x, y, z), 'translucent_crystal');
+            setSafe(g, x, y, z, pal.lemonPulp(x, y, z), 'glaze');
           }
         }
       }
@@ -327,20 +327,20 @@ function buildSidesAndFork(g, pal, isLod1) {
   for (let z = 8; z <= 27; z += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
       if (z >= 21 && Math.abs(dx) > 0) continue;
-      setSafe(g, fx + dx, 0, z, pal.forkDark(fx + dx, 0, z), 'metallic_forged');
-      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'metallic_forged');
+      setSafe(g, fx + dx, 0, z, pal.forkDark(fx + dx, 0, z), 'iron');
+      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'iron');
     }
   }
   for (let z = 28; z <= 30; z += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
-      setSafe(g, fx + dx, 0, z, pal.forkDark(fx + dx, 0, z), 'metallic_forged');
-      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'metallic_forged');
+      setSafe(g, fx + dx, 0, z, pal.forkDark(fx + dx, 0, z), 'iron');
+      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'iron');
     }
   }
   const tines = isLod1 ? [-1, 1] : [-2, 0, 2];
   for (const dx of tines) {
     for (let z = 31; z <= 36; z += 1) {
-      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'metallic_forged');
+      setSafe(g, fx + dx, 1, z, pal.forkIron(fx + dx, 1, z), 'iron');
     }
   }
 }
@@ -349,6 +349,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     enamelWhite: paint('glaze', 0xf4f2eb),
@@ -468,7 +470,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'fabric', 'plaster', 'foliage', 'iron']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

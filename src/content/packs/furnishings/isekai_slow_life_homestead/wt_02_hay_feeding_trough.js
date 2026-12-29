@@ -216,27 +216,27 @@ export function build(ctx = {}) {
   // =========================================================================
   for (const lx of [12, 72, 104]) {
     // Grounded stone floor sleeper pads under each trestle bent (y = 0..3)
-    clampBox(g, lx - 4, 0, 8, lx + 4, 2, 60, P.padStoneDark);
-    clampBox(g, lx - 3, 3, 10, lx + 3, 3, 58, P.padStoneLight);
+    clampBox(g, lx - 4, 0, 8, lx + 4, 2, 60, P.padStoneDark, 'ashlar');
+    clampBox(g, lx - 3, 3, 10, lx + 3, 3, 58, P.padStoneLight, 'ashlar');
     // Vertical heavy oak trestle legs (y = 4..24)
-    clampBox(g, lx - 2, 4, 12, lx + 2, 24, 16, P.oakDark);
-    clampBox(g, lx - 2, 4, 52, lx + 2, 24, 56, P.oakDark);
+    clampBox(g, lx - 2, 4, 12, lx + 2, 24, 16, P.oakDark, 'timber');
+    clampBox(g, lx - 2, 4, 52, lx + 2, 24, 56, P.oakDark, 'timber');
     // Transverse lower stretcher beam
-    clampBox(g, lx - 1, 9, 16, lx + 1, 12, 52, P.oakMid);
+    clampBox(g, lx - 1, 9, 16, lx + 1, 12, 52, P.oakMid, 'timber');
     // Diagonal X-brace between front & rear legs
     for (let s = 0; s <= 15; s += 1) {
       const zA = 17 + s * 2;
       const zB = 51 - s * 2;
       const y = 7 + s;
-      clampBox(g, lx - 1, y, zA, lx + 1, y + 1, zA + 1, P.oakLight);
-      clampBox(g, lx - 1, y, zB - 1, lx + 1, y + 1, zB, P.oakLight);
+      clampBox(g, lx - 1, y, zA, lx + 1, y + 1, zA + 1, P.oakLight, 'timber');
+      clampBox(g, lx - 1, y, zB - 1, lx + 1, y + 1, zB, P.oakLight, 'timber');
     }
   }
   // Longitudinal tie-beams linking all 3 trestle bents (y = 10..13)
-  clampBox(g, 14, 10, 13, 102, 13, 15, P.oakMid);
-  clampBox(g, 14, 10, 53, 102, 13, 55, P.oakMid);
+  clampBox(g, 14, 10, 13, 102, 13, 15, P.oakMid, 'timber');
+  clampBox(g, 14, 10, 53, 102, 13, 55, P.oakMid, 'timber');
   // Central longitudinal under-trough bearer beam (y = 20..22)
-  clampBox(g, 10, 20, 32, 106, 22, 36, P.oakDark);
+  clampBox(g, 10, 20, 32, 106, 22, 36, P.oakDark, 'timber');
 
   // =========================================================================
   // 2. CHAMFERED TIMBER GRAIN MANGER (x = 8..74) & DRINKING BASIN (x = 74..108)
@@ -246,7 +246,7 @@ export function build(ctx = {}) {
     const flare = Math.floor((y - 22) / 5); // flares outward by 4 voxels from bottom to rim
     const z0 = 16 - flare;
     const z1 = 52 + flare;
-    clampBox(g, 8, y, z0, 108, y, z1, y >= RIM_VY - 1 ? P.oakLight : P.oakMid);
+    clampBox(g, 8, y, z0, 108, y, z1, y >= RIM_VY - 1 ? P.oakLight : P.oakMid, 'timber');
   }
 
   // Carve hollow grain compartment (x = 12..70, y = 25..43)
@@ -256,25 +256,25 @@ export function build(ctx = {}) {
     for (let z = 18; z <= 50; z += 1) {
       const mound = Math.round(Math.sin(((x - 12) / 58) * Math.PI) * 4 + Math.sin(((z - 18) / 32) * Math.PI) * 2);
       const col = ((x + z) % 5 === 0) ? P.oatLight : P.oatGrain;
-      clampBox(g, x, 25, z, x, 29 + mound, z, col);
+      clampBox(g, x, 25, z, x, 29 + mound, z, col, 'thatch');
     }
   }
   // Wooden grain scoop resting atop the grain mound (x = 24..36, y = 35..38)
-  clampBox(g, 24, 35, 30, 32, 38, 36, P.oakSlat);
+  clampBox(g, 24, 35, 30, 32, 38, 36, P.oakSlat, 'timber');
   g.clearBox(25, 36, 31, 31, 39, 35);
-  clampBox(g, 32, 36, 32, 39, 37, 34, P.oakDark);
+  clampBox(g, 32, 36, 32, 39, 37, 34, P.oakDark, 'timber');
 
   // Carve EAST DRY-STONE/TIMBER DRINKING BASIN COMPARTMENT (x = 76..104, z = 16..52, y = 25..42)
   // Strictly hollow cavity (ZERO baked flat water voxels!)
-  clampBox(g, 74, 23, 14, 106, RIM_VY - 1, 54, P.slateBasin);
+  clampBox(g, 74, 23, 14, 106, RIM_VY - 1, 54, P.slateBasin, 'ashlar');
   g.clearBox(76, FLOOR_VY, 16, 104, RIM_VY + 2, 52);
   // Oak top rim curb framing the dry-stone drinking basin
-  clampBox(g, 74, RIM_VY, 12, 108, RIM_VY, 16, P.oakLight);
-  clampBox(g, 74, RIM_VY, 52, 108, RIM_VY, 56, P.oakLight);
-  clampBox(g, 73, RIM_VY, 12, 76, RIM_VY, 56, P.oakLight);
-  clampBox(g, 104, RIM_VY, 12, 108, RIM_VY, 56, P.oakLight);
+  clampBox(g, 74, RIM_VY, 12, 108, RIM_VY, 16, P.oakLight, 'timber');
+  clampBox(g, 74, RIM_VY, 52, 108, RIM_VY, 56, P.oakLight, 'timber');
+  clampBox(g, 73, RIM_VY, 12, 76, RIM_VY, 56, P.oakLight, 'timber');
+  clampBox(g, 104, RIM_VY, 12, 108, RIM_VY, 56, P.oakLight, 'timber');
   // Bronze drain plug & exterior spout stub on south-east face of drinking basin (x = 90, y = 26, z = 54..57)
-  clampBox(g, 89, 25, 53, 91, 27, 57, P.bronzePlug, 'forged_metal');
+  clampBox(g, 89, 25, 53, 91, 27, 57, P.bronzePlug, 'brass');
 
   // Forged-iron reinforcing corner straps & rivets around manger & drinking basin
   for (const sx of [8, 72, 107]) {
@@ -291,25 +291,25 @@ export function build(ctx = {}) {
   // =========================================================================
   // End A-frame timber uprights rising from manger corners (y = 42..82)
   for (const ux of [12, 70]) {
-    clampBox(g, ux, 42, 32, ux + 2, 82, 36, P.oakDark);
+    clampBox(g, ux, 42, 32, ux + 2, 82, 36, P.oakDark, 'timber');
     for (let dy = 0; dy <= 36; dy += 1) {
       const zSpread = Math.round(5 + (dy / 36) * 14); // V widens from +-5 to +-19
-      clampBox(g, ux, 45 + dy, 34 - zSpread - 1, ux + 2, 46 + dy, 34 - zSpread + 1, P.oakDark);
-      clampBox(g, ux, 45 + dy, 34 + zSpread - 1, ux + 2, 46 + dy, 34 + zSpread + 1, P.oakDark);
+      clampBox(g, ux, 45 + dy, 34 - zSpread - 1, ux + 2, 46 + dy, 34 - zSpread + 1, P.oakDark, 'timber');
+      clampBox(g, ux, 45 + dy, 34 + zSpread - 1, ux + 2, 46 + dy, 34 + zSpread + 1, P.oakDark, 'timber');
     }
   }
   // Top & bottom longitudinal hay-rack rails
-  clampBox(g, 12, 80, 14, 72, 82, 17, P.oakMid);
-  clampBox(g, 12, 80, 51, 72, 82, 54, P.oakMid);
-  clampBox(g, 12, 45, 27, 72, 47, 30, P.oakMid);
-  clampBox(g, 12, 45, 38, 72, 47, 41, P.oakMid);
+  clampBox(g, 12, 80, 14, 72, 82, 17, P.oakMid, 'timber');
+  clampBox(g, 12, 80, 51, 72, 82, 54, P.oakMid, 'timber');
+  clampBox(g, 12, 45, 27, 72, 47, 30, P.oakMid, 'timber');
+  clampBox(g, 12, 45, 38, 72, 47, 41, P.oakMid, 'timber');
 
   // Angled V-slatted oak bars every 5 voxels along front & rear of hay rack
   for (let x = 17; x <= 67; x += 5) {
     for (let dy = 0; dy <= 34; dy += 1) {
       const zSpread = Math.round(5 + (dy / 34) * 13);
-      clampBox(g, x, 46 + dy, 34 - zSpread, x + 1, 46 + dy, 34 - zSpread + 1, P.oakSlat);
-      clampBox(g, x, 46 + dy, 34 + zSpread - 1, x + 1, 46 + dy, 34 + zSpread, P.oakSlat);
+      clampBox(g, x, 46 + dy, 34 - zSpread, x + 1, 46 + dy, 34 - zSpread + 1, P.oakSlat, 'timber');
+      clampBox(g, x, 46 + dy, 34 + zSpread - 1, x + 1, 46 + dy, 34 + zSpread, P.oakSlat, 'timber');
     }
   }
 
@@ -318,14 +318,16 @@ export function build(ctx = {}) {
     const t = (y - 48) / 30;
     const zHalf = Math.round(4 + t * 11);
     const col = y < 56 ? P.hayShadow : (y < 66 ? P.hayAmber : (y < 74 ? P.hayGold : P.hayBright));
-    clampBox(g, 16, y, 34 - zHalf, 68, y, 34 + zHalf, col);
+    clampBox(g, 16, y, 34 - zHalf, 68, y, 34 + zHalf, col, 'thatch');
     // Tufted golden hay wisps & green clover sprigs poking outward between the wooden slats!
     if (y % 5 === 0) {
       for (let x = 19; x <= 65; x += 10) {
         const tuftLen = 3 + ((x + y) % 3);
-        const wispCol = ((x + y) % 7 === 0) ? P.cloverGreen : P.hayBright;
-        clampBox(g, x, y, 34 - zHalf - tuftLen, x + 2, y + 1, 34 - zHalf, wispCol);
-        clampBox(g, x + 3, y, 34 + zHalf, x + 5, y + 1, 34 + zHalf + tuftLen, wispCol);
+        const isClover = (x + y) % 7 === 0;
+        const wispCol = isClover ? P.cloverGreen : P.hayBright;
+        const wispMat = isClover ? 'foliage' : 'thatch';
+        clampBox(g, x, y, 34 - zHalf - tuftLen, x + 2, y + 1, 34 - zHalf, wispCol, wispMat);
+        clampBox(g, x + 3, y, 34 + zHalf, x + 5, y + 1, 34 + zHalf + tuftLen, wispCol, wispMat);
       }
     }
   }
@@ -334,16 +336,16 @@ export function build(ctx = {}) {
   // 4. HANGING MINERAL SALT-LICK BLOCK OVER EAST END (x = 92, y = 50..78)
   // =========================================================================
   // Cantilevered oak hanger arm extending east from hay rack upright
-  clampBox(g, 71, 74, 33, 95, 76, 35, P.oakDark);
+  clampBox(g, 71, 74, 33, 95, 76, 35, P.oakDark, 'timber');
   for (let s = 0; s <= 8; s += 1) {
-    clampBox(g, 72 + s, 66 + s, 33, 73 + s, 67 + s, 35, P.oakMid);
+    clampBox(g, 72 + s, 66 + s, 33, 73 + s, 67 + s, 35, P.oakMid, 'timber');
   }
   clampBox(g, 91, 73, 33, 93, 77, 35, P.ironStrap, 'forged_metal');
   // Braided rope suspending the pink-white mineral salt-lick cube
-  clampBox(g, 92, 62, 34, 92, 73, 34, P.ropeTan);
-  clampBox(g, 88, 52, 30, 96, 61, 38, P.saltWhite);
-  clampBox(g, 89, 53, 29, 95, 60, 39, P.saltPink);
-  clampBox(g, 87, 54, 31, 97, 59, 37, P.saltWhite);
+  clampBox(g, 92, 62, 34, 92, 73, 34, P.ropeTan, 'fabric');
+  clampBox(g, 88, 52, 30, 96, 61, 38, P.saltWhite, 'stone');
+  clampBox(g, 89, 53, 29, 95, 60, 39, P.saltPink, 'stone');
+  clampBox(g, 87, 54, 31, 97, 59, 37, P.saltWhite, 'stone');
 
   return finish(entryId, g, ctx, {
     spec,

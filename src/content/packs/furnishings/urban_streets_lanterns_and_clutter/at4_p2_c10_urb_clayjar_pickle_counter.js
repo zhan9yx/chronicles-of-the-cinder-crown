@@ -17,7 +17,7 @@ import {
   grid,
   finish,
   paint,
-  relief,
+  strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_urb_clayjar_pickle_counter';
@@ -426,12 +426,12 @@ function carveJarRetainingRing(g, cx, cz, yTop, rOuter, rInner, ringHeight) {
       if (d2 <= rOutSq && d2 >= rInSq) {
         for (let dy = 0; dy < ringHeight; dy++) {
           const mat = dy === ringHeight - 1 ? P.cypressLight : P.elmTrim;
-          g.set(vx, yTop + dy, vz, mat);
+          g.set(vx, yTop + dy, vz, mat, 'timber');
         }
       } else if (d2 <= rDishSq) {
         // Shallow 1-voxel drainage saucer recessed into the thick countertop
         g.clear(vx, yTop - 1, vz);
-        g.set(vx, yTop - 2, vz, P.cypressDark);
+        g.set(vx, yTop - 2, vz, P.cypressDark, 'timber');
       }
     }
   }
@@ -443,7 +443,7 @@ function carveJarRetainingRing(g, cx, cz, yTop, rOuter, rInner, ringHeight) {
     [cx, cz - rx],
     [cx, cz + rx],
   ]) {
-    g.box(bx, yTop, bz, bx + 1, yTop + 2, bz + 1, P.brassDark, 'forged_metal');
+    g.box(bx, yTop, bz, bx + 1, yTop + 2, bz + 1, P.brassDark, 'brass');
   }
 }
 
@@ -500,16 +500,16 @@ export function build(id = entryId, ctx = {}) {
   const g = grid(SX, SY, SZ, VS);
 
   // 1. Cut bluestone moisture-proof street plinth flush on Y = 0 (x=5..117, z=5..61, y=0..5)
-  g.box(5, 0, 5, 117, 4, 61, P.bluestone);
-  g.box(7, 4, 7, 115, 5, 59, P.bluestoneLight);
+  g.box(5, 0, 5, 117, 4, 61, P.bluestone, 'ashlar');
+  g.box(7, 4, 7, 115, 5, 59, P.bluestoneLight, 'ashlar');
   // Ashlar block joint grooves along the front and side plinth faces
   for (const jx of [24, 43, 61, 79, 98]) {
-    g.box(jx, 0, 60, jx + 1, 4, 61, P.bluestoneDark);
-    g.box(jx, 0, 5, jx + 1, 4, 6, P.bluestoneDark);
+    g.box(jx, 0, 60, jx + 1, 4, 61, P.bluestoneDark, 'ashlar');
+    g.box(jx, 0, 5, jx + 1, 4, 6, P.bluestoneDark, 'ashlar');
   }
   for (const jz of [21, 37, 51]) {
-    g.box(5, 0, jz, 6, 4, jz + 1, P.bluestoneDark);
-    g.box(116, 0, jz, 117, 4, jz + 1, P.bluestoneDark);
+    g.box(5, 0, jz, 6, 4, jz + 1, P.bluestoneDark, 'ashlar');
+    g.box(116, 0, jz, 117, 4, jz + 1, P.bluestoneDark, 'ashlar');
   }
   // Forged-iron street-cart corner bumper brackets on the plinth
   for (const [bx, bz] of [
@@ -525,59 +525,75 @@ export function build(id = entryId, ctx = {}) {
   for (const lx of [9, 59, 108]) {
     for (const lz of [9, 52]) {
       g.box(lx, 5, lz, lx + 5, 8, lz + 5, P.forgedIron, 'forged_metal');
-      g.box(lx, 8, lz, lx + 5, 45, lz + 5, P.cypressDark);
+      g.box(lx, 8, lz, lx + 5, 45, lz + 5, P.cypressDark, 'timber');
     }
   }
   // Bottom and top perimeter tie rails
-  g.box(9, 8, 9, 113, 11, 13, P.cypressDark);
-  g.box(9, 8, 52, 113, 11, 56, P.cypressDark);
-  g.box(9, 8, 9, 13, 11, 56, P.cypressDark);
-  g.box(109, 8, 9, 113, 11, 56, P.cypressDark);
+  g.box(9, 8, 9, 113, 11, 13, P.cypressDark, 'timber');
+  g.box(9, 8, 52, 113, 11, 56, P.cypressDark, 'timber');
+  g.box(9, 8, 9, 13, 11, 56, P.cypressDark, 'timber');
+  g.box(109, 8, 9, 113, 11, 56, P.cypressDark, 'timber');
 
-  g.box(9, 41, 9, 113, 45, 13, P.elmTrim);
-  g.box(9, 41, 52, 113, 45, 56, P.elmTrim);
-  g.box(9, 41, 9, 13, 45, 56, P.elmTrim);
-  g.box(109, 41, 9, 113, 45, 56, P.elmTrim);
+  g.box(9, 41, 9, 113, 45, 13, P.elmTrim, 'timber');
+  g.box(9, 41, 52, 113, 45, 56, P.elmTrim, 'timber');
+  g.box(9, 41, 9, 13, 45, 56, P.elmTrim, 'timber');
+  g.box(109, 41, 9, 113, 45, 56, P.elmTrim, 'timber');
 
   // 3. Front wainscoting with carved relief panels & brass corner studs
-  g.box(13, 11, 53, 109, 41, 56, P.cypressMain);
-  relief(g, 18, 15, 55, 37, 22, P.cypressDark);
-  relief(g, 67, 15, 55, 37, 22, P.cypressDark);
+  g.box(13, 11, 53, 109, 41, 56, P.cypressMain, 'timber');
+  for (const [rx, ry, rw, rh] of [
+    [18, 15, 37, 22],
+    [67, 15, 37, 22],
+  ]) {
+    strand(
+      g,
+      [
+        [rx, ry, 55],
+        [rx + rw, ry, 55],
+        [rx + rw, ry + rh, 55],
+        [rx, ry + rh, 55],
+        [rx, ry, 55],
+      ],
+      P.cypressDark,
+      0,
+      'timber'
+    );
+  }
   // Subtle vertical beadboard flutes inside the front panels
   for (const fx of [24, 30, 36, 42, 48, 73, 79, 85, 91, 97]) {
-    g.box(fx, 17, 55, fx + 1, 35, 56, P.elmTrim);
+    g.box(fx, 17, 55, fx + 1, 35, 56, P.elmTrim, 'timber');
   }
   // Brass corner rivets on front frame
   for (const rx of [11, 61, 110]) {
     for (const ry of [13, 39]) {
-      g.box(rx, ry, 56, rx + 2, ry + 2, 57, P.brass, 'forged_metal');
+      g.box(rx, ry, 56, rx + 2, ry + 2, 57, P.brass, 'brass');
     }
   }
 
   // 4. Side ventilated louvered panels (real air gaps between angled cypress slats)
   for (let sy = 13; sy <= 38; sy += 4) {
-    g.box(10, sy, 14, 12, sy + 2, 51, P.cypressMain);
-    g.box(11, sy + 1, 14, 13, sy + 2, 51, P.elmTrim);
-    g.box(110, sy, 14, 112, sy + 2, 51, P.cypressMain);
-    g.box(109, sy + 1, 14, 111, sy + 2, 51, P.elmTrim);
+    g.box(10, sy, 14, 12, sy + 2, 51, P.cypressMain, 'timber');
+    g.box(11, sy + 1, 14, 13, sy + 2, 51, P.elmTrim, 'timber');
+    g.box(110, sy, 14, 112, sy + 2, 51, P.cypressMain, 'timber');
+    g.box(109, sy + 1, 14, 111, sy + 2, 51, P.elmTrim, 'timber');
   }
 
   // 5. Rear-open ventilated slatted lower storage cubbies (empty, 2 bays x 2 tiers)
   // Bottom drainage slatted deck (y=10..12)
   for (let sz = 13; sz <= 50; sz += 4) {
-    g.box(13, 10, sz, 109, 12, sz + 2, P.cypressLight);
+    g.box(13, 10, sz, 109, 12, sz + 2, P.cypressLight, 'timber');
   }
   // Middle slatted shelf (y=26..28)
   for (let sz = 13; sz <= 50; sz += 4) {
-    g.box(13, 26, sz, 109, 28, sz + 2, P.cypressLight);
+    g.box(13, 26, sz, 109, 28, sz + 2, P.cypressLight, 'timber');
   }
   // Central vertical slatted partition separating left & right storage bays
   for (let sy = 12; sy <= 40; sy += 4) {
-    g.box(60, sy, 13, 62, sy + 2, 52, P.cypressDark);
+    g.box(60, sy, 13, 62, sy + 2, 52, P.cypressDark, 'timber');
   }
   // Rear wooden stop lips along shelf edges so reserve crocks do not slide out
-  g.box(13, 12, 12, 109, 14, 14, P.elmTrim);
-  g.box(13, 28, 12, 109, 30, 14, P.elmTrim);
+  g.box(13, 12, 12, 109, 14, 14, P.elmTrim, 'timber');
+  g.box(13, 28, 12, 109, 30, 14, P.elmTrim, 'timber');
 
   // 6. Front-lip empty forged-iron utensil & cloth hanging rail (zero baked items)
   g.box(18, 39, 57, 104, 41, 58, P.forgedIron, 'forged_metal');
@@ -585,15 +601,15 @@ export function build(id = entryId, ctx = {}) {
     g.box(bx, 39, 55, bx + 2, 41, 58, P.forgedIron, 'forged_metal');
   }
   for (const hx of [30, 48, 74, 92]) {
-    g.box(hx, 37, 58, hx + 1, 40, 59, P.brassDark, 'forged_metal');
-    g.set(hx, 37, 59, P.brassDark, 'forged_metal');
+    g.box(hx, 37, 58, hx + 1, 40, 59, P.brassDark, 'brass');
+    g.set(hx, 37, 59, P.brassDark, 'brass');
   }
 
   // 7. Wide thick cypress countertop (y=45..48, yTop=48 => 0.816m)
-  g.box(6, 45, 7, 116, 48, 59, P.cypressMain);
+  g.box(6, 45, 7, 116, 48, 59, P.cypressMain, 'timber');
   // Plank seam accents and edge molding
-  g.box(6, 45, 58, 116, 47, 60, P.cypressDark);
-  g.box(6, 45, 6, 116, 47, 8, P.cypressDark);
+  g.box(6, 45, 58, 116, 47, 60, P.cypressDark, 'timber');
+  g.box(6, 45, 6, 116, 47, 8, P.cypressDark, 'timber');
   for (const px of [6, 114]) {
     for (const pz of [7, 57]) {
       g.box(px, 45, pz, px + 2, 48, pz + 2, P.forgedIron, 'forged_metal');
@@ -606,7 +622,7 @@ export function build(id = entryId, ctx = {}) {
   }
 
   // 9. Front empty portioning/cutting area with carved brine drainage groove & brass drain spout
-  g.box(12, 47, 39, 88, 48, 56, P.boardInlay);
+  g.box(12, 47, 39, 88, 48, 56, P.boardInlay, 'timber');
   // Carve perimeter drainage groove cleanly with g.clear (never colorHex = 0)
   for (let gx = 14; gx <= 86; gx++) {
     g.clear(gx, 47, 41);
@@ -620,71 +636,71 @@ export function build(id = entryId, ctx = {}) {
   for (let gx = 6; gx <= 14; gx++) {
     g.clear(gx, 47, 47);
   }
-  g.box(3, 46, 46, 7, 47, 49, P.brass, 'forged_metal');
-  g.box(3, 47, 46, 7, 48, 47, P.brassDark, 'forged_metal');
-  g.box(3, 47, 48, 7, 48, 49, P.brassDark, 'forged_metal');
+  g.box(3, 46, 46, 7, 47, 49, P.brass, 'brass');
+  g.box(3, 47, 46, 7, 48, 47, P.brassDark, 'brass');
+  g.box(3, 47, 48, 7, 48, 49, P.brassDark, 'brass');
 
   // 10. Right-side raised empty weighing & packing ledge (x=92..114, y=48..50)
-  g.box(92, 48, 10, 114, 50, 56, P.cypressLight);
-  g.box(92, 48, 10, 94, 51, 56, P.elmTrim);
-  g.box(112, 50, 10, 114, 52, 56, P.cypressDark);
-  g.box(92, 50, 10, 114, 52, 12, P.cypressDark);
+  g.box(92, 48, 10, 114, 50, 56, P.cypressLight, 'timber');
+  g.box(92, 48, 10, 94, 51, 56, P.elmTrim, 'timber');
+  g.box(112, 50, 10, 114, 52, 56, P.cypressDark, 'timber');
+  g.box(92, 50, 10, 114, 52, 12, P.cypressDark, 'timber');
 
   // 11. Rear splash guard rail with scalloped top edge (z=7..9, y=48..55)
-  g.box(14, 48, 7, 108, 54, 9, P.elmTrim);
+  g.box(14, 48, 7, 108, 54, 9, P.elmTrim, 'timber');
   for (let sx = 16; sx <= 104; sx += 6) {
-    g.box(sx, 54, 7, sx + 4, 55, 9, P.cypressLight);
+    g.box(sx, 54, 7, sx + 4, 55, 9, P.cypressLight, 'timber');
   }
 
   // 12. Twin-post overhead alley signboard canopy (y=48..120, z=9..15)
   for (const px of [10, 108]) {
-    g.box(px, 48, 9, px + 4, 115, 13, P.cypressDark);
+    g.box(px, 48, 9, px + 4, 115, 13, P.cypressDark, 'timber');
     g.box(px - 1, 48, 8, px + 5, 52, 14, P.forgedIron, 'forged_metal');
     g.box(px - 1, 110, 8, px + 5, 113, 14, P.forgedIron, 'forged_metal');
     // Diagonal knee braces into the countertop
     for (let k = 0; k < 8; k++) {
       const bx = px < 60 ? px + 4 + k : px - 1 - k;
-      g.box(bx, 55 - k, 10, bx + 2, 57 - k, 12, P.elmTrim);
+      g.box(bx, 55 - k, 10, bx + 2, 57 - k, 12, P.elmTrim, 'timber');
     }
   }
   // Upper lintel beam
-  g.box(8, 112, 9, 114, 116, 14, P.cypressDark);
+  g.box(8, 112, 9, 114, 116, 14, P.cypressDark, 'timber');
 
   // Pitched grey-clay tiled eaves cap sheltering the signboard (y=115..120)
   for (let step = 0; step < 5; step++) {
     const yRow = 115 + step;
     const zFront = 20 - step * 2;
     const zBack = 5 + step;
-    g.box(6, yRow, zBack, 116, yRow + 1, zFront, step === 4 ? P.roofRidge : P.roofTile);
+    g.box(6, yRow, zBack, 116, yRow + 1, zFront, step === 4 ? P.roofRidge : P.roofTile, 'tile');
   }
   // Clay tile rib corrugations along the front eaves slope
   for (let tx = 8; tx <= 112; tx += 5) {
-    g.box(tx, 116, 14, tx + 2, 118, 20, P.roofRidge);
+    g.box(tx, 116, 14, tx + 2, 118, 20, P.roofRidge, 'tile');
   }
 
   // 13. Suspended lacquered wooden price signboard (x=22..100, y=95..109, z=11..14)
   for (const cx of [30, 90]) {
     g.box(cx, 109, 11, cx + 2, 113, 13, P.forgedIron, 'forged_metal');
-    g.box(cx, 108, 10, cx + 2, 110, 14, P.brass, 'forged_metal');
+    g.box(cx, 108, 10, cx + 2, 110, 14, P.brass, 'brass');
   }
-  g.box(22, 95, 11, 100, 109, 14, P.signLacquer);
+  g.box(22, 95, 11, 100, 109, 14, P.signLacquer, 'timber');
   // Moulded cypress signboard frame & brass corner studs
-  g.box(21, 94, 10, 101, 96, 15, P.cypressMain);
-  g.box(21, 108, 10, 101, 110, 15, P.cypressMain);
-  g.box(21, 94, 10, 23, 110, 15, P.cypressMain);
-  g.box(99, 94, 10, 101, 110, 15, P.cypressMain);
+  g.box(21, 94, 10, 101, 96, 15, P.cypressMain, 'timber');
+  g.box(21, 108, 10, 101, 110, 15, P.cypressMain, 'timber');
+  g.box(21, 94, 10, 23, 110, 15, P.cypressMain, 'timber');
+  g.box(99, 94, 10, 101, 110, 15, P.cypressMain, 'timber');
   for (const [bx, by] of [
     [22, 95],
     [98, 95],
     [22, 107],
     [98, 107],
   ]) {
-    g.box(bx, by, 14, bx + 2, by + 2, 15, P.brass, 'forged_metal');
+    g.box(bx, by, 14, bx + 2, by + 2, 15, P.brass, 'brass');
   }
   // Carved faux-glyph horizontal rows representing hand-brushed pickle varieties & coin pricing
   for (const gx of [29, 39, 49, 59, 69, 79, 88]) {
-    g.box(gx, 102, 13, gx + 5, 105, 14, P.signGlyph);
-    g.box(gx + 1, 98, 13, gx + 4, 100, 14, P.brass);
+    g.box(gx, 102, 13, gx + 5, 105, 14, P.signGlyph, 'timber');
+    g.box(gx + 1, 98, 13, gx + 4, 100, 14, P.brass, 'brass');
   }
 
   ctx.inspectGrid?.(g, 'root');

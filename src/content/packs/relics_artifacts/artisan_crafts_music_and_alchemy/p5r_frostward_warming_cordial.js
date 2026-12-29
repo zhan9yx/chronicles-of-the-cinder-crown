@@ -39,6 +39,10 @@ export const atomicSpec = Object.freeze({
 export const furnishingMeta = Object.freeze({
   category: 'alchemy_elixir',
   role: 'precious_artifact',
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+      Object.freeze({ id: 'cordial_flask', capacityLiters: 0.45, initialVolumeLiters: 0, initialFluidMass: 0 }),
+    ]),
   interactionSockets: Object.freeze([
     Object.freeze({
       id: 'inspect_warming_cordial',
@@ -55,6 +59,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
   const cx = 25; // 略微左移，为右侧小铜杯盖留出充裕空间
   const cz = 19;
 
@@ -86,9 +92,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const WAX_BRIGHT = paint('ashlar', 0xc92a2a)(0, 0, 0);
   const CORK_LIGHT = paint('ashlar', 0xcfa46e)(0, 0, 0);
 
-  const MAT_MATTE = 'matte_voxel';
-  const MAT_CRYSTAL = 'translucent_crystal';
-  const MAT_COPPER = 'metallic_forged';
+  const MAT_MATTE = 'plaster';
+  const MAT_CRYSTAL = 'glass';
+  const MAT_COPPER = 'brass';
+  const MAT_CORK = 'timber';
   const MAT_RUNE = 'emissive_rune';
 
   const inBounds = (x, y, z) => (
@@ -137,7 +144,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     return [5.4 + t * 1.6, 4.6 + t * 1.4];
   };
 
-  // 1. 编织感锻铜底部护靴（稳固贴地 y = 0..16，metallic_forged）
+  // 1. 编织感锻铜底部护靴（稳固贴地 y = 0..16，forged_metal）
   for (let y = 0; y <= 15; y++) {
     const [rxBase, rzBase] = flaskRadiiAt(Math.max(5, y));
     const rx = y <= 2 ? 12.6 - y * 0.25 : rxBase + 0.65;
@@ -165,7 +172,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // 2. 圆肚棱纹厚壁水晶扁瓶（translucent_crystal）+ 瓶内实心雕刻炽橙赤金暖身药液、肉桂与烈焰晶芯
+  // 2. 圆肚棱纹厚壁水晶扁瓶（glass）+ 瓶内实心雕刻炽橙赤金暖身药液、肉桂与烈焰晶芯
   for (let y = 5; y <= 46; y++) {
     const [rxBase, rzBase] = flaskRadiiAt(y);
     const wallThick = y >= 36 ? 1.5 : 2.1; // 厚壁防寒水晶
@@ -192,68 +199,20 @@ export function build(idOrCtx = {}, maybeCtx) {
         const z = cz + dz;
 
         if (dIn >= 1.0 || y <= 6) {
-          // 棱纹厚壁水晶瓶壁（translucent_crystal）
+          // 棱纹厚壁水晶瓶壁（glass）
           let col = CRYSTAL_WARM;
           if (flute > 0.25 || y === 46) col = CRYSTAL_BRIGHT;
           else if (dz < -rzBase * 0.35 || flute < -0.22) col = CRYSTAL_AMBER;
           setVox(x, y, z, col, MAT_CRYSTAL);
-        } else if (y <= 30) {
-          // 瓶内实心微体素分层雕刻炽橙赤金暖身药液
-          const meniscus = 29.2 + Math.sin(dx * 0.28 + dz * 0.35) * 0.8;
-          if (y > meniscus) continue;
-
-          // 斜卧瓶内的肉桂卷棒（从左下 (cx-7, 10, cz) 至右上 (cx+6, 26, cz+1)）
-          const ct = Math.max(0, Math.min(1, (y - 10) / 16));
-          const cinnX = cx - 7 + ct * 13;
-          const cinnY = 10 + ct * 16;
-          const cinnZ = cz + ct * 1.2;
-          const dCinn = Math.hypot(x - cinnX, y - cinnY, z - cinnZ);
-
-          // 瓶心悬浮的烈焰晶芯（多面菱晶核，中心 (cx, 20, cz)）
-          const dCore = (Math.abs(x - cx) + Math.abs(y - 20) * 0.85 + Math.abs(z - cz) * 1.15);
-
-          let col = CORDIAL_ORANGE;
-          let mat = MAT_MATTE;
-
-          if (dCore <= 4.2) {
-            col = dCore <= 1.8 ? EMBER_CORE : (dCore <= 3.1 ? EMBER_GLOW : EMBER_FLAME);
-            mat = MAT_RUNE;
-          } else if (dCinn <= 2.15 && y >= 10 && y <= 26) {
-            // 肉桂卷棒（外皮暖棕、卷纹深褐）
-            const barkStripe = ((x + y) & 1) === 0;
-            col = dCinn < 0.9 ? CINN_DARK : (barkStripe ? CINN_LIGHT : CINN_BARK);
-          } else if (y >= meniscus - 1.1) {
-            // 暖液表面炽金微光液面
-            col = dIn < 0.55 ? EMBER_CORE : EMBER_GLOW;
-            mat = MAT_RUNE;
-          } else {
-            // 炽橙赤金暖液分层渐变 + 内浮热流微光
-            const heatWave = Math.sin(ang * 3 + y * 0.25) * 2.0;
-            const ly = y + heatWave;
-            const spark = Math.abs(Math.sin(x * 19.3 + y * 41.7 + z * 23.1) * 43758.5453) % 1;
-            if (dIn < 0.72 && spark > 0.955) {
-              col = ly > 20 ? EMBER_CORE : EMBER_GLOW;
-              mat = MAT_RUNE;
-            } else if (ly < 12) {
-              col = CORDIAL_RUBY;
-            } else if (ly < 17) {
-              col = CORDIAL_DEEP;
-            } else if (ly < 22.5) {
-              col = CORDIAL_ORANGE;
-            } else if (ly < 26.5) {
-              col = CORDIAL_GOLD;
-            } else {
-              col = CORDIAL_HONEY;
-            }
-          }
-
-          setVox(x, y, z, col, mat);
+        } else {
+          // Strictly dry hollow interior cavity (zero baked static liquid fill)
+          continue;
         }
       }
     }
   }
 
-  // 3. 瓶身外包交叉编织锻铜护箍（前后斜绑铜带 + 颈肩铜箍 + 正面暖焰铜徽，metallic_forged）
+  // 3. 瓶身外包交叉编织锻铜护箍（前后斜绑铜带 + 颈肩铜箍 + 正面暖焰铜徽，forged_metal）
   // 瓶肩水平铜箍（y = 35..37）与瓶腹中腰细箍（y = 22）
   for (const [ry, hHalf] of [[22, 0], [36, 1]]) {
     const [rx, rz] = flaskRadiiAt(ry);
@@ -306,7 +265,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
 
-  // 4. 侧边悬挂小铜杯盖（挂于瓶身右侧 x = cx + 17..26, y = 26..37，带刚性铜链臂连接瓶肩铜箍，metallic_forged）
+  // 4. 侧边悬挂小铜杯盖（挂于瓶身右侧 x = cx + 17..26, y = 26..37，带刚性铜链臂连接瓶肩铜箍，forged_metal）
   // 铜挂臂：从瓶肩铜箍 (cx + 7, 37, cz) 优雅拱出至小铜杯耳 (cx + 16, 35, cz)
   const armPts = [
     [cx + 6, 37, cz],
@@ -373,9 +332,9 @@ export function build(idOrCtx = {}, maybeCtx) {
       const wx = Math.round(cx + ca * (rxW + 0.45));
       const wz = Math.round(cz + sa * (rzW + 0.45));
       const col = k === drip ? WAX_BRIGHT : (sa > 0 ? WAX_BRIGHT : CORDIAL_RUBY);
-      if (prevW) bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, MAT_MATTE);
+      if (prevW) bridgeOrtho(prevW[0], prevW[1], prevW[2], wx, py, wz, col, 'glaze');
       prevW = [wx, py, wz];
-      setVox(wx, py, wz, col, MAT_MATTE);
+      setVox(wx, py, wz, col, 'glaze');
     }
   }
 
@@ -387,12 +346,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -rr; dz <= rr; dz++) {
         if (Math.hypot(dx, dz) > rC) continue;
         const grain = ((dx * 5 + y * 3 + dz * 7) & 3) === 0;
-        setVox(cx + dx, y, cz + dz, grain ? CINN_LIGHT : CORK_LIGHT, MAT_MATTE);
+        setVox(cx + dx, y, cz + dz, grain ? CINN_LIGHT : CORK_LIGHT, MAT_CORK);
       }
     }
   }
 
-  // 锻铜圆顶瓶塞帽（y = 52..55，metallic_forged）
+  // 锻铜圆顶瓶塞帽（y = 52..55，forged_metal）
   for (let y = 52; y <= 55; y++) {
     const rCap = y === 52 ? 5.2 : (y === 53 ? 4.4 : (y === 54 ? 3.2 : 1.8));
     const rr = Math.ceil(rCap + 1);

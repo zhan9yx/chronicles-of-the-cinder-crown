@@ -39,9 +39,11 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'plaster';
+const MAT_FUR = 'fur';
+const MAT_SINEW = 'fabric';
+const MAT_FORGED = 'forged_metal';
+const MAT_CRYSTAL = 'ice';
 const MAT_RUNE = 'emissive_rune';
 
 // 22 阶冻骨、雪白猿鬃、冰蓝兽筋、寒铁抱箍、冰晶尖齿与深褐兽皮色板（全整数 RGB）
@@ -148,6 +150,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // 网格尺寸：X=58 (0.725m), Y=118 (1.475m), Z=30 (0.375m)
   const g = _w7CraftPaint(grid(58, 118, 30, VS));
+  g.materialKeys = [MAT_SOLID];
+  g._matIndexByKey = new Map([[MAT_SOLID, 1]]);
   const cx = 29;
   const cz = 15;
   const headY = 94;
@@ -198,15 +202,15 @@ export function build(idOrCtx = {}, maybeCtx) {
             d > rBase - 0.6
               ? (((dx + y + dz) & 1) === 0 ? PAL.furWhite : PAL.furSilver)
               : PAL.furShadow;
-          setSafe(g, cx + dx, y, cz + dz, fCol, MAT_SOLID);
+          setSafe(g, cx + dx, y, cz + dz, fCol, MAT_FUR);
         } else {
           // 冰蓝兽筋螺旋缠绕深褐防滑兽皮
           const spiral = ((y + Math.round(Math.atan2(dz, dx) * 2.2)) % 6 + 6) % 6;
           if (spiral === 0 || spiral === 1) {
-            setSafe(g, cx + dx, y, cz + dz, spiral === 0 ? PAL.sinewBright : PAL.sinewMid, MAT_SOLID);
+            setSafe(g, cx + dx, y, cz + dz, spiral === 0 ? PAL.sinewBright : PAL.sinewMid, MAT_SINEW);
           } else {
             const hCol = spiral === 3 ? PAL.hideWarm : ((dx + y) & 1) === 0 ? PAL.hideMid : PAL.hideDark;
-            setSafe(g, cx + dx, y, cz + dz, hCol, MAT_SOLID);
+            setSafe(g, cx + dx, y, cz + dz, hCol, MAT_FUR);
           }
         }
       }
@@ -226,7 +230,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     3.2,
     7.8,
     (x, y, z) => (((x + y + z) & 2) === 0 ? PAL.furWhite : ((x + z) & 1) === 0 ? PAL.furSilver : PAL.furShadow),
-    MAT_SOLID
+    MAT_FUR
   );
 
   // 中央寒铁重抱箍（x = cx-6..cx+6, y = 85..103, z = cz-6..cz+6）
@@ -262,7 +266,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       1.15,
       (x, y) => ((y & 1) === 0 ? PAL.sinewBright : PAL.sinewDeep),
-      MAT_SOLID
+      MAT_SINEW
     );
     fillTube(
       g,
@@ -272,7 +276,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       1.15,
       (x, y) => ((y & 1) === 0 ? PAL.sinewMid : PAL.sinewDeep),
-      MAT_SOLID
+      MAT_SINEW
     );
   }
 
@@ -286,7 +290,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     2.6,
     5.4,
     (x, y, z) => (((x + z) & 1) === 0 ? PAL.furWhite : PAL.furSilver),
-    MAT_SOLID
+    MAT_FUR
   );
   fillTube(
     g,
@@ -419,7 +423,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

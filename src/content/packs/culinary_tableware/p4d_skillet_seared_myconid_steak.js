@@ -5,16 +5,16 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c2_dish_skillet_seared_myconid_steak` (`pack_c2_culinary_tableware_feasts`):
  * - Heavy dark cast-iron skillet with twin side pouring spouts, long forged
- * handle with hanging eyelet, and opposite helper ear tab (`metallic_forged`)
- * seated squarely on a slatted pale beechwood trivet (`matte_voxel`) grounded
+ * handle with hanging eyelet, and opposite helper ear tab (`forged_metal`)
+ * seated squarely on a slatted pale beechwood trivet (`plaster`) grounded
  * strictly flush at y = 0 across both LOD0 and LOD1.
  * - Thick seared myconid mushroom-cap steak featuring radial purple-tinged
  * spore gills along the lower rim, crosshatched diamond grill marks, and a
- * glistening brown-butter glaze (`glazed_ceramic` + `translucent_crystal`).
+ * glistening brown-butter glaze (`glazed_ceramic` + `glaze`).
  * - Crowned with a melting pat of herb compound butter and golden butter
  * rivulets, surrounded by caramelized roasted baby shallots in bubbling pan
  * jus, garnished with a fresh rosemary sprig
- * wisps (`translucent_crystal`).
+ * wisps (`glaze`).
  */
 
 import {
@@ -93,7 +93,7 @@ function buildBeechwoodTrivet(g, pal, isLod1) {
       [1, 18.0],
     ],
     pal.beechMain,
-    'matte_voxel',
+    'timber',
   );
 
   // Carved radial / parallel heat-relief grooves on top face (gy = 2)
@@ -108,7 +108,7 @@ function buildBeechwoodTrivet(g, pal, isLod1) {
       const isGroove = !isLod1 && r < 14.5 && Math.abs(dz % 4) === 0;
       if (isGroove) continue;
       const col = r > 15.6 ? pal.beechEdge(x, 2, z) : pal.beechMain(x, 2, z);
-      g.set(x, 2, z, col, 'matte_voxel');
+      g.set(x, 2, z, col, 'timber');
     }
   }
 }
@@ -128,7 +128,7 @@ function buildCastIronSkillet(g, pal, isLod1) {
       [4, 16.6],
     ],
     pal.ironDark,
-    'metallic_forged',
+    'iron',
   );
 
   // Flared cast-iron side walls (gy = 5..10) with twin side pouring spouts at +/-Z
@@ -156,7 +156,7 @@ function buildCastIronSkillet(g, pal, isLod1) {
         if (r >= effInner && r <= effOuter) {
           const isRimTop = y === 10 || r > effOuter - 0.9;
           const col = isRimTop ? pal.ironRim(x, y, z) : pal.ironDark(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
@@ -177,7 +177,7 @@ function buildCastIronSkillet(g, pal, isLod1) {
         const y = yBase + dy;
         if (!inBounds(x, y, z)) continue;
         const col = dy === 1 ? pal.ironRim(x, y, z) : pal.ironDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -192,7 +192,7 @@ function buildCastIronSkillet(g, pal, isLod1) {
       const z = CZ + dz;
       for (let y = 9; y <= 10; y += 1) {
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, y === 10 ? pal.ironRim(x, y, z) : pal.ironDark(x, y, z), 'metallic_forged');
+        g.set(x, y, z, y === 10 ? pal.ironRim(x, y, z) : pal.ironDark(x, y, z), 'iron');
       }
     }
   }
@@ -212,9 +212,9 @@ function buildBrownButterPool(g, pal, isLod1) {
       if (!inBounds(x, 5, z)) continue;
       const hash = ((dx * 37 + dz * 73) & 15);
       if (!isLod1 && r > 11.2 && hash < 3) {
-        g.set(x, 5, z, pal.butterFoam(x, 5, z), 'glazed_ceramic');
+        g.set(x, 5, z, pal.butterFoam(x, 5, z), 'glaze');
       } else {
-        g.set(x, 5, z, pal.panJus(x, 5, z), 'translucent_crystal');
+        g.set(x, 5, z, pal.panJus(x, 5, z), 'glaze');
       }
     }
   }
@@ -252,7 +252,7 @@ function buildMyconidSteak(g, pal, isLod1) {
         if (y <= 7 && normR >= 0.74) {
           const gillStripe = Math.sin(angle * 26) > 0;
           const col = gillStripe ? pal.sporeGillLight(x, y, z) : pal.sporeGillDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
           continue;
         }
 
@@ -262,19 +262,19 @@ function buildMyconidSteak(g, pal, isLod1) {
           const d2 = Math.abs(((dx - dz) % 5 + 5) % 5);
           const isGrillMark = normR < 0.88 && (d1 === 0 || d2 === 0);
           if (isGrillMark) {
-            g.set(x, y, z, pal.grillChar(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.grillChar(x, y, z), 'plaster');
           } else if (!isLod1 && normR < 0.82 && ((dx * 13 + dz * 29) & 7) === 0) {
-            g.set(x, y, z, pal.glazeSheen(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.glazeSheen(x, y, z), 'glaze');
           } else {
             const col = normR > 0.84 ? pal.steakEdge(x, y, z) : pal.steakSear(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
           continue;
         }
 
         // Dense meaty steak interior & seared side wall
         const col = normR > 0.82 ? pal.steakEdge(x, y, z) : pal.steakMeat(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
@@ -300,15 +300,15 @@ function buildHerbCompoundButter(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         const isHerbFleck = !isLod1 && ((dx * 19 + dz * 31 + y * 7) & 7) === 0;
         if (isHerbFleck) {
-          g.set(x, y, z, pal.herbGreen(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.herbGreen(x, y, z), 'foliage');
         } else {
-          g.set(x, y, z, pal.butterPat(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.butterPat(x, y, z), 'glaze');
         }
       }
     }
   }
 
-  // Glossy melted butter collar & trailing rivulets (`translucent_crystal`)
+  // Glossy melted butter collar & trailing rivulets (`glaze`)
   if (!isLod1) {
     const rivulets = [
       [3, 1], [4, 2], [5, 2], [6, 3],
@@ -321,7 +321,7 @@ function buildHerbCompoundButter(g, pal, isLod1) {
       const dist = Math.hypot(rdx, rdz);
       const y = dist > 4.6 ? 11 : 12;
       if (inBounds(x, y, z)) {
-        g.set(x, y, z, pal.butterMelt(x, y, z), 'translucent_crystal');
+        g.set(x, y, z, pal.butterMelt(x, y, z), 'glaze');
       }
     }
   }
@@ -360,7 +360,7 @@ function buildShallotsAndRosemary(g, pal, isLod1) {
           const col = isCutFace
             ? pal.shallotCaramel(x, y, z)
             : pal.shallotSkin(x, y, z);
-          g.set(x, y, z, col, isCutFace ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(x, y, z, col, isCutFace ? 'glaze' : 'plaster');
         }
       }
     }
@@ -381,7 +381,7 @@ function buildShallotsAndRosemary(g, pal, isLod1) {
   for (let i = 0; i < stemPts.length; i += 1) {
     const [sx, sy, sz] = stemPts[i];
     if (inBounds(sx, sy, sz)) {
-      g.set(sx, sy, sz, pal.rosemaryStem(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.rosemaryStem(sx, sy, sz), 'timber');
     }
     // Opposite pine-like rosemary needles radiating from the stem
     if (i >= 1 && i <= 7) {
@@ -397,7 +397,7 @@ function buildShallotsAndRosemary(g, pal, isLod1) {
         const py = sy + ny;
         const pz = sz + nz;
         if (inBounds(px, py, pz)) {
-          g.set(px, py, pz, pal.herbGreen(px, py, pz), 'matte_voxel');
+          g.set(px, py, pz, pal.herbGreen(px, py, pz), 'foliage');
         }
       }
     }
@@ -414,6 +414,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     lodStep: isLod1 ? 2 : 1,
   });
 
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
   const pal = {
     beechMain: paint('timber', 0xd6b07c),
     beechEdge: paint('endgrain', 0xb78b56),
@@ -526,7 +528,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['iron', 'timber', 'glaze', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

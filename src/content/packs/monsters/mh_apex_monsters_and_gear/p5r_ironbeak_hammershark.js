@@ -70,9 +70,9 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_METAL = 'forged_metal';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 22-shade sea-basalt dermal hide, heavy forged-iron cephalofoil, bronze-steel trim, jawbone teeth & cyan sensory orbs
@@ -132,7 +132,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 52;
   const cz = 34;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const rawG = grid(W, H, D, VS);
+  rawG.materialKeys = [MAT_SOLID];
+  rawG._matIndexByKey = new Map([[MAT_SOLID, 1]]);
+  const g = _w7CraftPaint(rawG, 'ashlar');
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -544,7 +547,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

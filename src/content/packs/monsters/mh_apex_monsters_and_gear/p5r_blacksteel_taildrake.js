@@ -4,7 +4,7 @@
  * 纯硬质微体素精雕（VS = 1/128m），无水体/布料/植被。
  * 结构包含：贴地锻铁承重垫枕（y=0 稳固着地）、三节嵌合玄黑钢鳞尾椎（含前断面椎管 g.clear() 挖空、
  * 暗铁肌腱槽、背脊倒刺与叠层黑钢甲片），以及末端膨大的多棱铁锤骨结（带暗红淬火锻纹与铆钉状骨瘤，
- * metallic_forged + emissive_rune 淬火暗红纹），经 pruneFloatingVoxels 确保 6-连通稳固落地。
+ * forged_metal + emissive_rune 淬火暗红纹），经 pruneFloatingVoxels 确保 6-连通稳固落地。
  */
 
 import {
@@ -40,13 +40,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'scale';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶玄黑钢鳞甲、打磨钢棱、暗铁肌腱槽、暗红淬火锻纹与古骨断面色板（全整数 RGB）
 const PAL = Object.freeze({
-  // 玄黑钢鳞甲与打磨亮棱（metallic_forged）
+  // 玄黑钢鳞甲与打磨亮棱（forged_metal）
   steelBright: 0xd6dee8,
   steelBevel: 0x9aa4b5,
   steelMid: 0x5c6473,
@@ -121,11 +121,11 @@ function buildGroundedChocks(g, cz) {
           const isIronBand = x === ch.x0 || x === ch.x1 || y === 0 || fz > 0.86;
           const isRivet = (x === ch.x0 || x === ch.x1) && y === 2 && (Math.abs(dz) === Math.floor(ch.halfZ * 0.65));
           if (isRivet) {
-            setV(g, x, y, curZ + dz, PAL.rivetBronze, MAT_FORGED);
+            setV(g, x, y, curZ + dz, PAL.rivetBronze, 'brass');
           } else if (isIronBand) {
             setV(g, x, y, curZ + dz, y === 0 ? PAL.blackSteelDeep : PAL.cradleIron, MAT_FORGED);
           } else {
-            setV(g, x, y, curZ + dz, PAL.cradleWood, MAT_SOLID);
+            setV(g, x, y, curZ + dz, PAL.cradleWood, 'timber');
           }
         }
       }
@@ -155,14 +155,14 @@ function buildArticulatedTailVertebrae(g, cz) {
         if (x <= 7) {
           // 前断面截骨：外环白骨，内层暗骨髓
           const col = u > 0.52 ? PAL.boneBright : (u > 0.25 ? PAL.boneMid : PAL.boneDark);
-          setV(g, x, py, curZ + dz, col, MAT_SOLID);
+          setV(g, x, py, curZ + dz, col, 'plaster');
         } else if (isJointGroove) {
           // 暗铁肌腱槽（纵向筋束沟槽）
           const rib = ((Math.round(dy + dz * 1.4) & 3) === 0);
           const col = rib ? PAL.sinewRidge : (u > 0.72 ? PAL.sinewMid : PAL.sinewDark);
           setV(g, x, py, curZ + dz, col, MAT_SOLID);
         } else {
-          setV(g, x, py, curZ + dz, PAL.blackSteelDeep, MAT_FORGED);
+          setV(g, x, py, curZ + dz, PAL.blackSteelDeep, MAT_SOLID);
         }
       }
     }
@@ -219,7 +219,7 @@ function buildArticulatedTailVertebrae(g, cz) {
           const isQuenchVein = isOuter && lx === Math.floor(segLen * 0.6) && Math.abs(cosA) > 0.35;
 
           let col = PAL.blackSteelMid;
-          let mat = MAT_FORGED;
+          let mat = MAT_SOLID;
           if (isQuenchVein) {
             col = Math.abs(sinA) > 0.55 ? PAL.quenchBright : PAL.quenchCrimson;
             mat = Math.abs(sinA) > 0.55 ? MAT_EMISSIVE : MAT_SOLID;
@@ -246,7 +246,7 @@ function buildArticulatedTailVertebrae(g, cz) {
           for (let dz = -hw; dz <= hw; dz += 1) {
             const isTip = sh >= spikeH - 1;
             const col = isTip ? PAL.steelBright : (dz === 0 ? PAL.steelBevel : PAL.blackSteelLight);
-            setV(g, x + Math.round(sh * 0.35), topBaseY + sh, curZ + dz, col, MAT_FORGED);
+            setV(g, x + Math.round(sh * 0.35), topBaseY + sh, curZ + dz, col, isTip ? 'plaster' : MAT_SOLID);
           }
         }
       }
@@ -291,7 +291,7 @@ function sculptOsteodermStud(g, bx, by, bz, nx, ny, nz, height, radius) {
         if (vy < 1) continue;
 
         let col = PAL.blackSteelLight;
-        let mat = MAT_FORGED;
+        let mat = 'plaster';
         if (t < 0.22 && d > curR * 0.65) {
           col = PAL.quenchCrimson;
           mat = MAT_SOLID;
@@ -341,7 +341,7 @@ function buildApexTailHammer(g, cz) {
         const isSurface = normDist > 0.80;
 
         if (!isSurface) {
-          setV(g, hx + dx, py, hz + dz, PAL.blackSteelDeep, MAT_FORGED);
+          setV(g, hx + dx, py, hz + dz, PAL.blackSteelDeep, MAT_SOLID);
           continue;
         }
 
@@ -352,7 +352,7 @@ function buildApexTailHammer(g, cz) {
         const isEmberCore = Math.abs(quenchWave) < 0.055 && dx > -6 && dx < 9;
 
         let col = PAL.blackSteelMid;
-        let mat = MAT_FORGED;
+        let mat = MAT_SOLID;
         if (isEmberCore) {
           col = PAL.emberGlow;
           mat = MAT_EMISSIVE;
@@ -451,7 +451,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

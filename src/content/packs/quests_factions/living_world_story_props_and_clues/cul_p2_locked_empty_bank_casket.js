@@ -80,31 +80,31 @@ function buildStrongboxBody(g, isLod1) {
     [51, 58, 32, 38],
   ];
   for (const [x0, x1, z0, z1] of feet) {
-    g.box(x0, 0, z0, x1, 2, z1, iron, 'hammered_iron');
+    g.box(x0, 0, z0, x1, 2, z1, iron, 'iron');
   }
   // Underside forged-iron cross-rails at gy = 2
-  g.box(15, 2, 9, 50, 2, 11, iron, 'hammered_iron');
-  g.box(15, 2, 34, 50, 2, 36, iron, 'hammered_iron');
+  g.box(15, 2, 9, 50, 2, 11, iron, 'iron');
+  g.box(15, 2, 34, 50, 2, 36, iron, 'iron');
 
   // Lower dark-walnut strongbox body (x = 8..57, y = 2..20, z = 8..37)
-  g.box(8, 2, 8, 57, 20, 37, walnut, 1);
+  g.box(8, 2, 8, 57, 20, 37, walnut, 'timber');
   // Horizontal plank seam grooves
   for (const sy of [8, 14]) {
-    g.box(8, sy, 8, 57, sy, 8, darkWalnut, 1);
-    g.box(8, sy, 37, 57, sy, 37, darkWalnut, 1);
-    g.box(8, sy, 8, 8, sy, 37, darkWalnut, 1);
-    g.box(57, sy, 8, 57, sy, 37, darkWalnut, 1);
+    g.box(8, sy, 8, 57, sy, 8, darkWalnut, 'timber');
+    g.box(8, sy, 37, 57, sy, 37, darkWalnut, 'timber');
+    g.box(8, sy, 8, 8, sy, 37, darkWalnut, 'timber');
+    g.box(57, sy, 8, 57, sy, 37, darkWalnut, 'timber');
   }
 
   // Recessed iron lid seam rabbet at y = 21
-  g.box(8, 21, 8, 57, 21, 37, iron, 'hammered_iron');
+  g.box(8, 21, 8, 57, 21, 37, iron, 'iron');
 
   // Domed dark-walnut lid (x = 8..57, z = 8..37, y = 22..32)
   for (let z = 8; z <= 37; z += 1) {
     const topY = domeTopY(z);
     for (let y = 22; y <= topY; y += 1) {
       const col = z % 5 === 0 ? darkWalnut : walnut;
-      g.box(8, y, z, 57, y, z, col, 1);
+      g.box(8, y, z, 57, y, z, col, 'timber');
     }
   }
 
@@ -115,10 +115,10 @@ function buildStrongboxBody(g, isLod1) {
     [22, 23],
   ];
   for (const [y0, y1] of bandsY) {
-    g.box(7, y0, 7, 58, y1, 8, iron, 'hammered_iron');
-    g.box(7, y0, 37, 58, y1, 38, iron, 'hammered_iron');
-    g.box(7, y0, 7, 8, y1, 38, iron, 'hammered_iron');
-    g.box(57, y0, 7, 58, y1, 38, iron, 'hammered_iron');
+    g.box(7, y0, 7, 58, y1, 8, iron, 'iron');
+    g.box(7, y0, 37, 58, y1, 38, iron, 'iron');
+    g.box(7, y0, 7, 8, y1, 38, iron, 'iron');
+    g.box(57, y0, 7, 58, y1, 38, iron, 'iron');
   }
 
   // Reinforced vertical corner iron straps on lower box (y = 2..20)
@@ -129,7 +129,7 @@ function buildStrongboxBody(g, isLod1) {
     [54, 58, 34, 38],
   ];
   for (const [x0, x1, z0, z1] of cornerStraps) {
-    g.box(x0, 2, z0, x1, 20, z1, gunmetal, 'hammered_iron');
+    g.box(x0, 2, z0, x1, 20, z1, gunmetal, 'iron');
   }
 
   // Curved end iron armor arches & three cross-bands wrapping over the domed lid and front/back
@@ -142,44 +142,44 @@ function buildStrongboxBody(g, isLod1) {
   ];
   for (const [x0, x1] of crossBands) {
     // Front & back vertical continuations
-    g.box(x0, 2, 7, x1, 22, 7, gunmetal, 'hammered_iron');
-    g.box(x0, 2, 38, x1, 22, 38, gunmetal, 'hammered_iron');
+    g.box(x0, 2, 7, x1, 22, 7, gunmetal, 'iron');
+    g.box(x0, 2, 38, x1, 22, 38, gunmetal, 'iron');
     // Over-the-dome arch
     for (let z = 7; z <= 38; z += 1) {
       const topY = domeTopY(Math.max(8, Math.min(37, z)));
-      g.box(x0, topY, z, x1, topY + 1, z, gunmetal, 'hammered_iron');
+      g.box(x0, topY, z, x1, topY + 1, z, gunmetal, 'iron');
     }
   }
 
   // Heavy rear forged-iron barrel hinges along rear top edge (z = 6..7, y = 20..23)
   for (const [hx0, hx1] of [[17, 21], [44, 48]]) {
-    g.box(hx0, 20, 6, hx1, 23, 7, gunmetal, 'hammered_iron');
-    g.box(hx0 - 1, 21, 6, hx1 + 1, 21, 6, rivetSteel, 'hammered_iron');
+    g.box(hx0, 20, 6, hx1, 23, 7, gunmetal, 'iron');
+    g.box(hx0 - 1, 21, 6, hx1 + 1, 21, 6, rivetSteel, 'iron');
   }
 
   // Rivet studs along iron bands and corner straps (LOD0 only)
   if (!isLod1) {
     for (let x = 9; x <= 56; x += 4) {
-      g.set(x, 3, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 19, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 23, 39, rivetSteel, 'hammered_iron');
-      g.set(x, 3, 6, rivetSteel, 'hammered_iron');
-      g.set(x, 19, 6, rivetSteel, 'hammered_iron');
+      g.set(x, 3, 39, rivetSteel, 'iron');
+      g.set(x, 19, 39, rivetSteel, 'iron');
+      g.set(x, 23, 39, rivetSteel, 'iron');
+      g.set(x, 3, 6, rivetSteel, 'iron');
+      g.set(x, 19, 6, rivetSteel, 'iron');
     }
     for (let z = 10; z <= 35; z += 4) {
       const topY = domeTopY(z);
-      g.set(19, topY + 2, z, rivetSteel, 'hammered_iron');
-      g.set(46, topY + 2, z, rivetSteel, 'hammered_iron');
-      g.set(6, 3, z, rivetSteel, 'hammered_iron');
-      g.set(59, 3, z, rivetSteel, 'hammered_iron');
-      g.set(6, 19, z, rivetSteel, 'hammered_iron');
-      g.set(59, 19, z, rivetSteel, 'hammered_iron');
+      g.set(19, topY + 2, z, rivetSteel, 'iron');
+      g.set(46, topY + 2, z, rivetSteel, 'iron');
+      g.set(6, 3, z, rivetSteel, 'iron');
+      g.set(59, 3, z, rivetSteel, 'iron');
+      g.set(6, 19, z, rivetSteel, 'iron');
+      g.set(59, 19, z, rivetSteel, 'iron');
     }
     for (let y = 6; y <= 17; y += 3) {
-      g.set(9, y, 39, rivetSteel, 'hammered_iron');
-      g.set(56, y, 39, rivetSteel, 'hammered_iron');
-      g.set(9, y, 6, rivetSteel, 'hammered_iron');
-      g.set(56, y, 6, rivetSteel, 'hammered_iron');
+      g.set(9, y, 39, rivetSteel, 'iron');
+      g.set(56, y, 39, rivetSteel, 'iron');
+      g.set(9, y, 6, rivetSteel, 'iron');
+      g.set(56, y, 6, rivetSteel, 'iron');
     }
   }
 }
@@ -200,9 +200,9 @@ function buildBrassGuildCrest(g, isLod1) {
         (z === 22 && Math.abs(x - 32.5) <= 4.2) ||
         (Math.abs(x - 32.5) >= 3.2 && Math.abs(x - 32.5) <= 4.2 && z >= 22 && z <= 25);
       const col = isBorder ? brightBrass : isEmblem ? brightBrass : brass(x, baseY, z);
-      g.set(x, baseY, z, col, 'hammered_iron');
+      g.set(x, baseY, z, col, 'brass');
       if (isBorder || (isEmblem && !isLod1)) {
-        g.set(x, baseY + 1, z, isEmblem ? 0xf5dc8e : darkBronze, 'hammered_iron');
+        g.set(x, baseY + 1, z, isEmblem ? 0xf5dc8e : darkBronze, 'brass');
       }
     }
   }
@@ -216,26 +216,26 @@ function buildLockAndWaxSeal(g, isLod1) {
   const brass = 0xd4a446;
 
   // Heavy front iron lockplate & hasp (x = 29..36, y = 10..24, z = 38..40)
-  g.box(29, 10, 38, 36, 17, 39, gunmetal, 'hammered_iron');
+  g.box(29, 10, 38, 36, 17, 39, gunmetal, 'iron');
   // Brass keyhole escutcheon & dark keyhole slot
-  g.box(31, 12, 39, 34, 15, 39, brass, 'hammered_iron');
-  g.set(32, 14, 39, 0x1b1d22, 'hammered_iron');
-  g.set(33, 14, 39, 0x1b1d22, 'hammered_iron');
-  g.set(32, 13, 39, 0x1b1d22, 'hammered_iron');
+  g.box(31, 12, 39, 34, 15, 39, brass, 'brass');
+  g.set(32, 14, 39, 0x1b1d22, 'iron');
+  g.set(33, 14, 39, 0x1b1d22, 'iron');
+  g.set(32, 13, 39, 0x1b1d22, 'iron');
 
   // Subtle metallic scratch marks around the keyhole (story clue, LOD0 only)
   if (!isLod1) {
-    g.set(30, 15, 39, 0x8b92a1, 'hammered_iron');
-    g.set(31, 16, 39, 0x7b8291, 'hammered_iron');
-    g.set(35, 13, 39, 0x8b92a1, 'hammered_iron');
-    g.set(34, 11, 39, 0x7b8291, 'hammered_iron');
-    g.set(30, 12, 39, 0x7b8291, 'hammered_iron');
+    g.set(30, 15, 39, 0x8b92a1, 'iron');
+    g.set(31, 16, 39, 0x7b8291, 'iron');
+    g.set(35, 13, 39, 0x8b92a1, 'iron');
+    g.set(34, 11, 39, 0x7b8291, 'iron');
+    g.set(30, 12, 39, 0x7b8291, 'iron');
   }
 
   // Hinged iron hasp strap descending from lid down over staple
-  g.box(31, 16, 39, 34, 24, 40, iron, 'hammered_iron');
+  g.box(31, 16, 39, 34, 24, 40, iron, 'iron');
   // Forged iron staple loop protruding at z = 40..41
-  g.box(32, 15, 40, 33, 17, 41, gunmetal, 'hammered_iron');
+  g.box(32, 15, 40, 33, 17, 41, gunmetal, 'iron');
 
   // Weathered bronze padlock hanging from the staple (x = 30..35, y = 7..16, z = 40..42)
   // Oxidized shackle arch
@@ -251,7 +251,7 @@ function buildLockAndWaxSeal(g, isLod1) {
     ],
     gunmetal,
     0,
-    'hammered_iron'
+    'iron'
   );
   // Shield-shaped weathered bronze padlock body with verdigris patina
   for (let y = 7; y <= 13; y += 1) {
@@ -260,24 +260,24 @@ function buildLockAndWaxSeal(g, isLod1) {
       for (let z = 40; z <= 42; z += 1) {
         const h = hash01(x, y, z, 113);
         const col = h > 0.78 ? verdigris : h < 0.22 ? 0x6e552c : bronze(x, y, z);
-        g.set(x, y, z, col, 'hammered_iron');
+        g.set(x, y, z, col, 'brass');
       }
     }
   }
   // Padlock brass keyhole plate on front face (z = 42)
-  g.set(32, 10, 42, brass, 'hammered_iron');
-  g.set(33, 10, 42, brass, 'hammered_iron');
-  g.set(32, 9, 42, 0x1e1a16, 'hammered_iron');
+  g.set(32, 10, 42, brass, 'brass');
+  g.set(33, 10, 42, brass, 'brass');
+  g.set(32, 9, 42, 0x1e1a16, 'iron');
 
   // Cracked crimson wax ribbon seal across the front lid seam (story clue at x = 23..28, y = 15..26, z = 38..40)
   // Crimson woven ribbon running vertically across the lid seam
   for (let y = 15; y <= 26; y += 1) {
     const col = y % 2 === 0 ? 0x8c1c25 : 0xa62530;
-    g.set(25, y, 38, col, 1);
-    g.set(26, y, 38, col, 1);
+    g.set(25, y, 38, col, 'silk');
+    g.set(26, y, 38, col, 'silk');
     if (y >= 17 && y <= 25) {
-      g.set(25, y, 39, col, 1);
-      g.set(26, y, 39, col, 1);
+      g.set(25, y, 39, col, 'silk');
+      g.set(26, y, 39, col, 'silk');
     }
   }
 
@@ -291,14 +291,14 @@ function buildLockAndWaxSeal(g, isLod1) {
       // Diagonal fracture crack splitting the seal cleanly across the seam
       const onCrack = Math.abs(dy - Math.round(dx * 0.45)) === 0;
       if (onCrack) {
-        g.set(wx, wy, 39, 0x2b1013, 'glazed_ceramic');
+        g.set(wx, wy, 39, 0x2b1013, 'glaze');
         continue;
       }
       const isRim = r >= 2.2;
       const col = isRim ? 0xb8222a : (dx + dy) % 2 === 0 ? 0x9c1a20 : 0x7d1318;
-      g.set(wx, wy, 39, col, 'glazed_ceramic');
+      g.set(wx, wy, 39, col, 'glaze');
       if (r <= 2.6) {
-        g.set(wx, wy, 40, isRim ? 0xc92c34 : col, 'glazed_ceramic');
+        g.set(wx, wy, 40, isRim ? 0xc92c34 : col, 'glaze');
       }
     }
   }
@@ -315,8 +315,8 @@ function buildSideDropHandles(g) {
     const outX = side < 0 ? 4 : 61;
 
     // Iron rosette mounting plate
-    g.box(plateX, 13, 20, plateX, 16, 25, gunmetal, 'hammered_iron');
-    g.box(ringX + (side < 0 ? 1 : -1), 14, 22, plateX, 15, 23, iron, 'hammered_iron');
+    g.box(plateX, 13, 20, plateX, 16, 25, gunmetal, 'iron');
+    g.box(ringX + (side < 0 ? 1 : -1), 14, 22, plateX, 15, 23, iron, 'iron');
 
     // Hanging forged-iron drop ring
     strand(
@@ -332,7 +332,7 @@ function buildSideDropHandles(g) {
       ],
       iron,
       0.8,
-      'hammered_iron'
+      'iron'
     );
   }
 }

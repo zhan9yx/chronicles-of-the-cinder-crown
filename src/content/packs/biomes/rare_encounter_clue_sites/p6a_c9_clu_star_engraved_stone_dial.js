@@ -113,24 +113,24 @@ export function buildStarEngravedStoneDial(idOrCtx = ASSET_ID, maybeCtx = {}) {
   const starCrystal = 0x9ce2ff;
 
   // 1. Grounded stepped octagonal stone plinth (y = 0..8)
-  fillOctDisk(g, CX, CZ, 0, 3, 24, stoneBase);
-  fillOctDisk(g, CX, CZ, 4, 6, 20, stoneBody);
-  fillOctDisk(g, CX, CZ, 7, 8, 17, stoneLight);
+  fillOctDisk(g, CX, CZ, 0, 3, 24, stoneBase, 'ashlar');
+  fillOctDisk(g, CX, CZ, 4, 6, 20, stoneBody, 'ashlar');
+  fillOctDisk(g, CX, CZ, 7, 8, 17, stoneLight, 'ashlar');
 
   // 4 cardinal stone buttress feet & moss pockets grounded flush on y = 0
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const bx = CX + dx * 18;
     const bz = CZ + dz * 18;
-    g.box(bx - 3, 0, bz - 3, bx + 3, 6, bz + 3, stoneDark);
-    g.box(bx - 2, 7, bz - 2, bx + 2, 10, bz + 2, stoneBody);
-    g.box(bx - 2, 0, bz + (dz === 0 ? 3 : -dz * 3), bx + 2, 2, bz + (dz === 0 ? 4 : -dz * 4), mossStone);
+    g.box(bx - 3, 0, bz - 3, bx + 3, 6, bz + 3, stoneDark, 'ashlar');
+    g.box(bx - 2, 7, bz - 2, bx + 2, 10, bz + 2, stoneBody, 'ashlar');
+    g.box(bx - 2, 0, bz + (dz === 0 ? 3 : -dz * 3), bx + 2, 2, bz + (dz === 0 ? 4 : -dz * 4), mossStone, 'plaster');
   }
 
   // 2. Fluted central pedestal column with bronze collar rings (y = 9..31)
-  fillOctDisk(g, CX, CZ, 9, 30, 11, stoneBody);
+  fillOctDisk(g, CX, CZ, 9, 30, 11, stoneBody, 'ashlar');
   fillOctDisk(g, CX, CZ, 10, 11, 12, bronzeDark, 'forged_metal');
   fillOctDisk(g, CX, CZ, 28, 29, 13, bronzeDark, 'forged_metal');
-  fillOctDisk(g, CX, CZ, 30, 31, 15, stoneLight);
+  fillOctDisk(g, CX, CZ, 30, 31, 15, stoneLight, 'ashlar');
 
   // Fluted vertical ribs around pedestal column
   if (isHighDetail) {
@@ -138,14 +138,14 @@ export function buildStarEngravedStoneDial(idOrCtx = ASSET_ID, maybeCtx = {}) {
       [11, 0], [-11, 0], [0, 11], [0, -11],
       [8, 8], [-8, 8], [8, -8], [-8, -8],
     ]) {
-      g.box(CX + rx - 1, 12, CZ + rz - 1, CX + rx + 1, 27, CZ + rz + 1, stoneLight);
+      g.box(CX + rx - 1, 12, CZ + rz - 1, CX + rx + 1, 27, CZ + rz + 1, stoneLight, 'ashlar');
     }
   }
 
   // 3. Wide beveled celestial dial table (y = 32..38)
-  fillOctDisk(g, CX, CZ, 32, 33, 19, stoneDark);
-  fillOctDisk(g, CX, CZ, 34, 37, 22, stoneBody);
-  fillOctDisk(g, CX, CZ, 38, 38, 21, stoneLight);
+  fillOctDisk(g, CX, CZ, 32, 33, 19, stoneDark, 'ashlar');
+  fillOctDisk(g, CX, CZ, 34, 37, 22, stoneBody, 'ashlar');
+  fillOctDisk(g, CX, CZ, 38, 38, 21, stoneLight, 'ashlar');
 
   // Recessed outer bronze rim ring & lunar notch teeth
   for (let dz = -20; dz <= 20; dz += 1) {
@@ -190,7 +190,7 @@ export function buildStarEngravedStoneDial(idOrCtx = ASSET_ID, maybeCtx = {}) {
     }
   }
   // Starlight crystal pointer tip anchored solidly into gnomon apex
-  g.box(CX - 1, 50, CZ - 2, CX + 1, 52, CZ, starCrystal, 'emissive_lamp');
+  g.box(CX - 1, 50, CZ - 2, CX + 1, 52, CZ, starCrystal, 'emissive_rune');
 
   ctx?.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: lod };

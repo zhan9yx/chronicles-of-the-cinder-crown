@@ -100,8 +100,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'silk';
+const MAT_FORGED = 'brass';
 const MAT_CRYSTAL = 'translucent_crystal';
 const MAT_GLOW = 'emissive_glow';
 
@@ -522,6 +522,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const copperPaint = paint('metal', PAL.copperMid);
 

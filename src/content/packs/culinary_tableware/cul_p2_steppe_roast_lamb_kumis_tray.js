@@ -63,7 +63,7 @@ function buildTray(g, isLod1, wood, darkWood, brass, brightBrass) {
     const bx1 = x0 < 40 ? x0 + 1 : x1;
     const bz0 = z0 < 28 ? z0 : z1 - 1;
     const bz1 = z0 < 28 ? z0 + 1 : z1;
-    g.box(bx0, 0, bz0, bx1, 1, bz1, brass, 'hammered_brass');
+    g.box(bx0, 0, bz0, bx1, 1, bz1, brass, 'brass');
   }
 
   // Low hardwood under-stretchers at gy = 1 connecting feet
@@ -88,10 +88,10 @@ function buildTray(g, isLod1, wood, darkWood, brass, brightBrass) {
   g.box(72, 5, 6, 72, 5, 51, darkWood, 1);
 
   // Raised hammered-brass rim around perimeter (gy = 4..7)
-  g.box(5, 4, 4, 74, 7, 5, brass, 'hammered_brass');
-  g.box(5, 4, 52, 74, 7, 53, brass, 'hammered_brass');
-  g.box(5, 4, 4, 6, 7, 53, brass, 'hammered_brass');
-  g.box(73, 4, 4, 74, 7, 53, brass, 'hammered_brass');
+  g.box(5, 4, 4, 74, 7, 5, brass, 'brass');
+  g.box(5, 4, 52, 74, 7, 53, brass, 'brass');
+  g.box(5, 4, 4, 6, 7, 53, brass, 'brass');
+  g.box(73, 4, 4, 74, 7, 53, brass, 'brass');
 
   // Reinforced hammered-brass corner clasps (gy = 3..8)
   const corners = [
@@ -101,29 +101,29 @@ function buildTray(g, isLod1, wood, darkWood, brass, brightBrass) {
     [70, 74, 49, 53],
   ];
   for (const [x0, x1, z0, z1] of corners) {
-    g.box(x0, 4, z0, x1, 7, z1, brass, 'hammered_brass');
+    g.box(x0, 4, z0, x1, 7, z1, brass, 'brass');
     // Raised corner crest
     const cx0 = x0 < 40 ? x0 : x1 - 2;
     const cx1 = x0 < 40 ? x0 + 2 : x1;
     const cz0 = z0 < 28 ? z0 : z1 - 2;
     const cz1 = z0 < 28 ? z0 + 2 : z1;
-    g.box(cx0, 8, cz0, cx1, 8, cz1, brightBrass, 'hammered_brass');
+    g.box(cx0, 8, cz0, cx1, 8, cz1, brightBrass, 'brass');
   }
 
   // Fine brass corner & perimeter studs (LOD0 only for clear LOD1 reduction)
   if (!isLod1) {
     for (let x = 12; x <= 67; x += 5) {
-      g.set(x, 8, 4, brightBrass, 'hammered_brass');
-      g.set(x, 8, 53, brightBrass, 'hammered_brass');
-      g.set(x, 6, 3, brightBrass, 'hammered_brass');
-      g.set(x, 6, 54, brightBrass, 'hammered_brass');
+      g.set(x, 8, 4, brightBrass, 'brass');
+      g.set(x, 8, 53, brightBrass, 'brass');
+      g.set(x, 6, 3, brightBrass, 'brass');
+      g.set(x, 6, 54, brightBrass, 'brass');
     }
     for (let z = 11; z <= 46; z += 5) {
-      g.set(5, 8, z, brightBrass, 'hammered_brass');
-      g.set(74, 8, z, brightBrass, 'hammered_brass');
+      g.set(5, 8, z, brightBrass, 'brass');
+      g.set(74, 8, z, brightBrass, 'brass');
       if (z < 20 || z > 37) {
-        g.set(4, 6, z, brightBrass, 'hammered_brass');
-        g.set(75, 6, z, brightBrass, 'hammered_brass');
+        g.set(4, 6, z, brightBrass, 'brass');
+        g.set(75, 6, z, brightBrass, 'brass');
       }
     }
   }
@@ -136,10 +136,10 @@ function buildTray(g, isLod1, wood, darkWood, brass, brightBrass) {
     const outX = side < 0 ? 1 : 78;
 
     // Mounting escutcheon plate
-    g.box(plateX, 5, 22, plateX, 7, 35, brass, 'hammered_brass');
+    g.box(plateX, 5, 22, plateX, 7, 35, brass, 'brass');
     // Twin hinge lugs
-    g.box(lugX, 6, 23, plateX, 7, 25, brightBrass, 'hammered_brass');
-    g.box(lugX, 6, 32, plateX, 7, 34, brightBrass, 'hammered_brass');
+    g.box(lugX, 6, 23, plateX, 7, 25, brightBrass, 'brass');
+    g.box(lugX, 6, 32, plateX, 7, 34, brightBrass, 'brass');
 
     // Arched ring handle
     strand(
@@ -154,7 +154,7 @@ function buildTray(g, isLod1, wood, darkWood, brass, brightBrass) {
       ],
       brass,
       0.8,
-      'hammered_brass'
+      'brass'
     );
   }
 }
@@ -190,7 +190,7 @@ function buildRoastLamb(g, isLod1) {
     ],
     {
       stepsPerSeg: 14,
-      matKey: 1,
+      matKey: 'plaster',
       colorFn: roastColor,
     }
   );
@@ -208,7 +208,7 @@ function buildRoastLamb(g, isLod1) {
       ],
       (x, y, z) => (y >= 17 ? 0x421e11 : (x + y) % 2 === 0 ? 0x8a411e : 0xb36a30),
       1.6,
-      1
+      'plaster'
     );
   }
 
@@ -216,7 +216,7 @@ function buildRoastLamb(g, isLod1) {
   for (let i = 0; i < 6; i += 1) {
     const gx = 18 + i * 3;
     const gz = 26 + (i % 2) * 2;
-    g.ellipsoid(gx, 17, gz, 1.4, 0.8, 1.2, 0xb86d2e, 'glazed_ceramic');
+    g.ellipsoid(gx, 17, gz, 1.4, 0.8, 1.2, 0xb86d2e, 'glaze');
   }
 
   // Ground underside cleanly to platter surface (y = 5) so roast sits flat without floating
@@ -224,10 +224,10 @@ function buildRoastLamb(g, isLod1) {
     const dx = (x - 25) / 14;
     const dz = (z - 27.5) / 7;
     return dx * dx + dz * dz <= 1.0 ? 0x5c2712 : 0x5d351d;
-  }, 1);
+  }, 'plaster');
 
   // Charred meat-to-bone collar
-  g.ellipsoid(40.5, 10.5, 30, 2.2, 2.2, 2.2, (x, y, z) => (hash01(x, y, z, 5) > 0.5 ? 0x3f1d11 : 0x592917), 1);
+  g.ellipsoid(40.5, 10.5, 30, 2.2, 2.2, 2.2, (x, y, z) => (hash01(x, y, z, 5) > 0.5 ? 0x3f1d11 : 0x592917), 'plaster');
 
   // Exposed lamb bone shaft extending cleanly from shank (x = 41..47)
   strand(
@@ -239,15 +239,15 @@ function buildRoastLamb(g, isLod1) {
     ],
     (x, y, z) => (x < 43 ? 0xcab898 : (y + z) % 2 === 0 ? 0xe8dec6 : 0xdad0b4),
     1.25,
-    1
+    'plaster'
   );
 
   // Double-condyle bone knuckle tip
-  g.ellipsoid(47.5, 12.2, 30.2, 1.5, 1.3, 1.3, 0xeee6d2, 1);
-  g.ellipsoid(47.5, 10.8, 31.8, 1.5, 1.3, 1.3, 0xe4dac0, 1);
+  g.ellipsoid(47.5, 12.2, 30.2, 1.5, 1.3, 1.3, 0xeee6d2, 'plaster');
+  g.ellipsoid(47.5, 10.8, 31.8, 1.5, 1.3, 1.3, 0xe4dac0, 'plaster');
   if (!isLod1) {
-    g.set(48, 11.5, 31, 0x9e7d62, 1);
-    g.set(47, 11.5, 31, 0xb59578, 1);
+    g.set(48, 11.5, 31, 0x9e7d62, 'plaster');
+    g.set(47, 11.5, 31, 0xb59578, 'plaster');
   }
 
   // Tiny cumin, crushed chili, and steppe herb spice flakes (LOD0 only)
@@ -261,7 +261,7 @@ function buildRoastLamb(g, isLod1) {
           for (let y = 19; y >= 11; y -= 1) {
             if (g.isSolid(x, y, z)) {
               const col = spicePalette[Math.floor(hash01(x, y, z, 131) * spicePalette.length)];
-              g.set(x, Math.min(20, y + 1), z, col, 1);
+              g.set(x, Math.min(20, y + 1), z, col, col === 0x4f6d31 ? 'foliage' : 'plaster');
               break;
             }
           }
@@ -273,7 +273,7 @@ function buildRoastLamb(g, isLod1) {
       const sx = 12 + Math.floor(hash01(i, 1, 7, 43) * 32);
       const sz = 35 + Math.floor(hash01(i, 2, 11, 59) * 6);
       if (!g.isSolid(sx, 5, sz)) {
-        g.set(sx, 5, sz, i % 3 === 0 ? 0xb8351c : 0xb5863a, 1);
+        g.set(sx, 5, sz, i % 3 === 0 ? 0xb8351c : 0xb5863a, 'plaster');
       }
     }
   }
@@ -303,13 +303,13 @@ function buildCharredOnions(g, isLod1) {
         } else if (d > 0.25) {
           col = 0xc5a9c9;
         }
-        g.set(x, ring.y0, z, col, 1);
+        g.set(x, ring.y0, z, col, 'plaster');
         if (d > 0.28 && d < 0.94) {
           const topCol = d > 0.8 ? 0x452519 : col;
-          g.set(x, ring.y0 + 1, z, topCol, 1);
+          g.set(x, ring.y0 + 1, z, topCol, 'plaster');
         }
         if (!isLod1 && d > 0.72 && d < 0.88 && hash01(x, ring.y0 + 2, z, 71) > 0.68) {
-          g.set(x, ring.y0 + 2, z, 0x361c12, 1);
+          g.set(x, ring.y0 + 2, z, 0x361c12, 'plaster');
         }
       }
     }
@@ -340,12 +340,12 @@ function buildFlatbreadWedges(g, isLod1) {
         } else if (!isEdge && blister < 0.22) {
           col = 0xe8be78;
         }
-        g.set(x, y, z, col, 1);
+        g.set(x, y, z, col, 'plaster');
         if (isEdge) {
-          g.set(x, y + 1, z, 0xc48640, 1);
+          g.set(x, y + 1, z, 0xc48640, 'plaster');
         }
         if (!isLod1 && !isEdge && blister > 0.91) {
-          g.set(x, y + 1, z, blister > 0.955 ? 0x2c221b : 0xf2e4c4, 1);
+          g.set(x, y + 1, z, blister > 0.955 ? 0x2c221b : 0xf2e4c4, 'plaster');
         }
       }
     }
@@ -367,7 +367,7 @@ function buildSpiceDish(g, isLod1, brass, brightBrass) {
       [9, 4.4],
     ],
     brass,
-    'hammered_brass'
+    'brass'
   );
 
   // Hollow interior and fill with coarse steppe salt + chili-cumin spice blend
@@ -383,10 +383,10 @@ function buildSpiceDish(g, isLod1, brass, brightBrass) {
             const col = isSaltSide
               ? h > 0.45 ? 0xf2eee2 : 0xdfd8c8
               : h > 0.55 ? 0xb8361c : h > 0.25 ? 0xc96828 : 0x9c2814;
-            g.set(x, y, z, col, 1);
+            g.set(x, y, z, col, 'plaster');
           }
         } else if (y === 9 && r <= 4.5) {
-          g.set(x, y, z, brightBrass, 'hammered_brass');
+          g.set(x, y, z, brightBrass, 'brass');
         }
       }
     }
@@ -415,7 +415,7 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
       [17, 7.6],
     ],
     stoneware,
-    1
+    'glaze'
   );
 
   // Glazed tapered upper shoulder and neck (y = 18..31)
@@ -432,25 +432,25 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
       [31, 5.4],
     ],
     glazedShoulder,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Dark foot-ring shadow trim
-  lathe(g, cx, cz, [[5, 6.3], [6, 6.4]], darkStoneware, 1);
+  lathe(g, cx, cz, [[5, 6.3], [6, 6.4]], darkStoneware, 'glaze');
 
   // Two leather bands wrapping the belly (y = 11..13) and neck base (y = 22..24)
-  lathe(g, cx, cz, [[11, 9.2], [12, 9.3], [13, 9.2]], leather, 1);
-  lathe(g, cx, cz, [[22, 5.6], [23, 5.4], [24, 5.2]], leather, 1);
+  lathe(g, cx, cz, [[11, 9.2], [12, 9.3], [13, 9.2]], leather, 'fur');
+  lathe(g, cx, cz, [[22, 5.6], [23, 5.4], [24, 5.2]], leather, 'fur');
 
   // Brass clasp rivets & leather band stitching (LOD0 only)
   if (!isLod1) {
     for (let i = 0; i < 12; i += 1) {
       const a = (i / 12) * Math.PI * 2;
-      g.set(Math.round(cx + Math.cos(a) * 9.3), 12, Math.round(cz + Math.sin(a) * 9.3), i % 3 === 0 ? brightBrass : 0x734b30, i % 3 === 0 ? 'hammered_brass' : 1);
+      g.set(Math.round(cx + Math.cos(a) * 9.3), 12, Math.round(cz + Math.sin(a) * 9.3), i % 3 === 0 ? brightBrass : 0x734b30, i % 3 === 0 ? 'brass' : 'fur');
     }
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2;
-      g.set(Math.round(cx + Math.cos(a) * 5.5), 23, Math.round(cz + Math.sin(a) * 5.5), i % 2 === 0 ? brightBrass : 0x734b30, i % 2 === 0 ? 'hammered_brass' : 1);
+      g.set(Math.round(cx + Math.cos(a) * 5.5), 23, Math.round(cz + Math.sin(a) * 5.5), i % 2 === 0 ? brightBrass : 0x734b30, i % 2 === 0 ? 'brass' : 'fur');
     }
   }
 
@@ -464,7 +464,7 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
     ],
     glazedShoulder,
     1.4,
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Hollow neck interior and creamy kumis milk-wine rim
@@ -475,11 +475,6 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
         const inSpoutChannel = x <= cx - 3 && x >= cx - 7 && Math.abs(z - cz) <= 1 && y >= 30;
         if (r <= 3.3 || inSpoutChannel) {
           g.clear(x, y, z);
-          if (y === 26 || y === 27) {
-            if (r <= 3.3) {
-              g.set(x, y, z, (x + z) % 2 === 0 ? 0xf5f0e0 : 0xe9e0ca, 'glazed_ceramic');
-            }
-          }
         }
       }
     }
@@ -490,10 +485,10 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
     const a = (i / 24) * Math.PI * 2;
     const rx = Math.round(cx + Math.cos(a) * 4.4);
     const rz = Math.round(cz + Math.sin(a) * 4.4);
-    g.set(rx, 31, rz, i % 3 === 0 ? 0xf8f5ea : 0xede5d0, 'glazed_ceramic');
+    g.set(rx, 31, rz, i % 3 === 0 ? 0xf8f5ea : 0xede5d0, 'glaze');
   }
   // Spout lip cream highlight
-  g.set(cx - 7, 31, cz, 0xf8f5ea, 'glazed_ceramic');
+  g.set(cx - 7, 31, cz, 0xf8f5ea, 'glaze');
 
   // Curved stoneware & leather-wrapped handle on +X side
   strand(
@@ -507,13 +502,13 @@ function buildKumisPitcher(g, isLod1, brass, brightBrass) {
     ],
     stoneware,
     1.1,
-    1
+    'glaze'
   );
   // Leather wrap grip on mid-handle
-  g.box(cx + 9, 19, cz - 1, cx + 11, 22, cz + 1, leather, 1);
+  g.box(cx + 9, 19, cz - 1, cx + 11, 22, cz + 1, leather, 'fur');
   if (!isLod1) {
-    g.set(cx + 11, 20, cz, brass, 'hammered_brass');
-    g.set(cx + 11, 21, cz, brightBrass, 'hammered_brass');
+    g.set(cx + 11, 20, cz, brass, 'brass');
+    g.set(cx + 11, 21, cz, brightBrass, 'brass');
   }
 }
 
@@ -551,17 +546,10 @@ function buildKumisBowls(g, isLod1, brass) {
           const innerR = y <= 7 ? 3.2 : y <= 8 ? 3.8 : 4.2;
           if (r <= innerR) {
             g.clear(x, y, z);
-            if (y <= 9) {
-              const h = hash01(x, y, z, 151 + bi * 13);
-              const col = y === 9
-                ? (r < 1.6 || h > 0.72 ? 0xfaf7ec : h > 0.35 ? 0xf3ede0 : 0xe8dfc8)
-                : 0xeae2ce;
-              g.set(x, y, z, col, 'glazed_ceramic');
-            }
           } else if (y === 11 && r <= 5.7 && r >= 4.4) {
             // Subtle hammered-brass rim band on turned-wood bowl
             if (!isLod1 || (x + z) % 2 === 0) {
-              g.set(x, y, z, brass, 'hammered_brass');
+              g.set(x, y, z, brass, 'brass');
             }
           }
         }
@@ -573,6 +561,8 @@ function buildKumisBowls(g, isLod1, brass) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(80, 36, 58, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const wood = paint('timber', 0x6c4024);
   const darkWood = paint('timber', 0x4f2d18);

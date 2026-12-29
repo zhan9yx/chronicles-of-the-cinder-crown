@@ -279,8 +279,8 @@ function measureOccupied(g) {
 
 function drawStaticFlipTile(g, x0, y0, zFront, glyphIdx) {
   // 7w x 9h split-flap mechanical numeral card with horizontal brass split bar
-  fillBox(g, x0, y0, zFront - 1, x0 + 6, y0 + 8, zFront, P.tileCharcoal);
-  fillBox(g, x0 + 1, y0 + 1, zFront, x0 + 5, y0 + 7, zFront, P.tileIvory);
+  fillBox(g, x0, y0, zFront - 1, x0 + 6, y0 + 8, zFront, P.tileCharcoal, 'ashlar');
+  fillBox(g, x0 + 1, y0 + 1, zFront, x0 + 5, y0 + 7, zFront, P.tileIvory, 'plaster');
   // Crisp miniature pixel numeral on ivory card
   const patterns = [
     // '8'
@@ -300,7 +300,7 @@ function drawStaticFlipTile(g, x0, y0, zFront, glyphIdx) {
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 3; c++) {
       if (pat[r][c]) {
-        setV(g, x0 + 2 + c, y0 + 6 - r, zFront, P.tileCharcoal);
+        setV(g, x0 + 2 + c, y0 + 6 - r, zFront, P.tileCharcoal, 'ashlar');
       }
     }
   }
@@ -310,8 +310,8 @@ function drawStaticFlipTile(g, x0, y0, zFront, glyphIdx) {
 
 function buildPlinthPillarsAndArch(g) {
   // 1) Stepped granite & walnut anchor plinth (y = 0..16)
-  fillBox(g, 10, 0, 11, 94, 4, 33, P.stoneDark);
-  fillBox(g, 11, 5, 12, 93, 6, 32, P.stoneLight);
+  fillBox(g, 10, 0, 11, 94, 4, 33, P.stoneDark, 'ashlar');
+  fillBox(g, 11, 5, 12, 93, 6, 32, P.stoneLight, 'ashlar');
   // Brass corner anchor shoes
   for (const ax of [10, 92]) {
     for (const az of [11, 31]) {
@@ -321,38 +321,38 @@ function buildPlinthPillarsAndArch(g) {
   }
 
   // Lower dark-walnut base cabinet skirt (x: 13..91, y: 7..20, z: 15..29)
-  fillBox(g, 13, 7, 15, 91, 20, 29, P.walnutMid);
-  fillBox(g, 13, 7, 15, 91, 8, 29, P.walnutDeep);
-  fillBox(g, 13, 19, 15, 91, 20, 29, P.walnutDeep);
+  fillBox(g, 13, 7, 15, 91, 20, 29, P.walnutMid, 'timber');
+  fillBox(g, 13, 7, 15, 91, 8, 29, P.walnutDeep, 'timber');
+  fillBox(g, 13, 19, 15, 91, 20, 29, P.walnutDeep, 'timber');
   // Front recessed decorative walnut panels with brass trim
   for (let px = 22; px <= 70; px += 16) {
-    fillBox(g, px, 10, 29, px + 12, 17, 29, P.walnutDeep);
-    fillBox(g, px + 1, 11, 29, px + 11, 16, 29, P.walnutWarm);
+    fillBox(g, px, 10, 29, px + 12, 17, 29, P.walnutDeep, 'timber');
+    fillBox(g, px + 1, 11, 29, px + 11, 16, 29, P.walnutWarm, 'timber');
     setV(g, px + 6, 13, 30, P.brassBright, 'metal');
   }
   // Projecting front brass-rimmed ledger ledge (y = 20..22, z = 29..32)
-  fillBox(g, 19, 20, 29, 85, 22, 32, P.walnutWarm);
+  fillBox(g, 19, 20, 29, 85, 22, 32, P.walnutWarm, 'timber');
   fillBox(g, 19, 22, 32, 85, 22, 32, P.brassBright, 'metal');
 
   // 2) Twin Fluted Dark-Walnut Pillars (left x: 13..20, right x: 84..91, y: 7..93, z: 16..28)
   for (const px0 of [13, 84]) {
-    fillBox(g, px0, 7, 16, px0 + 7, 92, 28, P.walnutMid);
+    fillBox(g, px0, 7, 16, px0 + 7, 92, 28, P.walnutMid, 'timber');
     // Vertical fluted grooves & brass corner strips
     fillBox(g, px0, 12, 28, px0, 88, 28, P.brassMid, 'metal');
     fillBox(g, px0 + 7, 12, 28, px0 + 7, 88, 28, P.brassMid, 'metal');
-    fillBox(g, px0 + 2, 14, 28, px0 + 2, 86, 28, P.walnutDeep);
-    fillBox(g, px0 + 5, 14, 28, px0 + 5, 86, 28, P.walnutDeep);
+    fillBox(g, px0 + 2, 14, 28, px0 + 2, 86, 28, P.walnutDeep, 'timber');
+    fillBox(g, px0 + 5, 14, 28, px0 + 5, 86, 28, P.walnutDeep, 'timber');
     // Rear flutes
-    fillBox(g, px0 + 2, 14, 16, px0 + 2, 86, 16, P.walnutDeep);
-    fillBox(g, px0 + 5, 14, 16, px0 + 5, 86, 16, P.walnutDeep);
+    fillBox(g, px0 + 2, 14, 16, px0 + 2, 86, 16, P.walnutDeep, 'timber');
+    fillBox(g, px0 + 5, 14, 16, px0 + 5, 86, 16, P.walnutDeep, 'timber');
     // Gilded brass pillar capitals & bases
     fillBox(g, px0 - 1, 7, 15, px0 + 8, 9, 29, P.brassDark, 'metal');
     fillBox(g, px0 - 1, 89, 15, px0 + 8, 93, 29, P.brassBright, 'metal');
   }
 
   // 3) Main Slate & Walnut Board Core (x: 21..83, y: 21..89, z: 18..26)
-  fillBox(g, 21, 21, 18, 83, 89, 26, P.walnutDeep);
-  fillBox(g, 22, 23, 25, 82, 87, 26, P.slateBoard);
+  fillBox(g, 21, 21, 18, 83, 89, 26, P.walnutDeep, 'timber');
+  fillBox(g, 22, 23, 25, 82, 87, 26, P.slateBoard, 'ashlar');
   // Brass inner bezel around front board
   fillBox(g, 21, 88, 26, 83, 89, 27, P.brassBright, 'metal');
   fillBox(g, 21, 22, 26, 83, 23, 27, P.brassMid, 'metal');
@@ -360,13 +360,13 @@ function buildPlinthPillarsAndArch(g) {
   fillBox(g, 36, 23, 25, 37, 87, 27, P.brassBright, 'metal');
 
   // 4) Arched Crown Pediment & Canopy (y = 90..112)
-  fillBox(g, 11, 90, 14, 93, 94, 30, P.walnutDeep);
+  fillBox(g, 11, 90, 14, 93, 94, 30, P.walnutDeep, 'timber');
   fillBox(g, 11, 94, 14, 93, 95, 30, P.brassBright, 'metal');
   // Semicircular arched walnut & bronze roof pediment peaking at x = 52, y = 112
   for (let x = 16; x <= 88; x++) {
     const t = (x - CX) / 36;
     const archH = Math.round(95 + 16 * Math.sqrt(Math.max(0, 1 - t * t)));
-    fillBox(g, x, 95, 16, x, archH, 28, P.walnutMid);
+    fillBox(g, x, 95, 16, x, archH, 28, P.walnutMid, 'timber');
     fillBox(g, x, archH, 15, x, archH + 1, 29, P.bronzeRoof, 'metal');
     setV(g, x, archH + 1, 29, P.brassBright, 'metal');
     setV(g, x, archH + 1, 15, P.brassBright, 'metal');
@@ -388,7 +388,7 @@ function buildTopExchangeClock(g) {
       const d2 = dx * dx + dy * dy;
       if (d2 <= rOut * rOut) {
         const isRim = d2 >= rIn * rIn;
-        fillBox(g, x, y, 14, x, y, 30, isRim ? P.brassBright : P.clockDial, isRim ? 'metal' : undefined);
+        fillBox(g, x, y, 14, x, y, 30, isRim ? P.brassBright : P.clockDial, isRim ? 'metal' : 'plaster');
       }
     }
   }
@@ -424,14 +424,14 @@ function buildFourRealmsCrestsAndFlipGrid(g) {
     const y0 = row.y0;
     // Left Colored Metallic Heraldic Crest Shield (x: 23..35, y: y0..y0+10, z: 26..27)
     fillBox(g, 23, y0, 26, 35, y0 + 10, 26, P.brassBright, 'metal'); // brass shield bezel
-    fillBox(g, 24, y0 + 1, 26, 34, y0 + 9, 27, row.bg); // rich enamel field
+    fillBox(g, 24, y0 + 1, 26, 34, y0 + 9, 27, row.bg, 'glaze'); // rich enamel field
     // Sculpted raised metallic motif at z = 27..28
     if (row.motif === 'lion') {
       // Crimson-Gold Lion Crest (红金狮徽)
       fillBox(g, 27, y0 + 2, 27, 31, y0 + 7, 28, P.brassBright, 'metal');
       fillBox(g, 26, y0 + 6, 27, 32, y0 + 8, 28, P.brassBright, 'metal'); // mane
-      setV(g, 28, y0 + 7, 28, P.realmCrimson);
-      setV(g, 30, y0 + 7, 28, P.realmCrimson);
+      setV(g, 28, y0 + 7, 28, P.realmCrimson, 'glaze');
+      setV(g, 30, y0 + 7, 28, P.realmCrimson, 'glaze');
     } else if (row.motif === 'anchor') {
       // Azure-Silver Anchor Crest (蓝银锚徽)
       fillBox(g, 29, y0 + 2, 27, 29, y0 + 8, 28, P.silverBright, 'metal');
@@ -465,7 +465,7 @@ function buildFourRealmsCrestsAndFlipGrid(g) {
     } else {
       // Row 2 recessed mechanical bay housing the kinetic `rate_flip_row_spindle`
       clearBox(g, 39, y0 + 1, 24, 80, y0 + 9, 26);
-      fillBox(g, 39, y0 + 1, 23, 80, y0 + 9, 23, P.slateSlot);
+      fillBox(g, 39, y0 + 1, 23, 80, y0 + 9, 23, P.slateSlot, 'ashlar');
       // Left & right brass spindle bearing blocks at x = 38 and x = 81
       fillBox(g, 38, y0 + 4, 24, 38, y0 + 6, 27, P.brassBright, 'metal');
       fillBox(g, 81, y0 + 4, 24, 81, y0 + 6, 27, P.brassBright, 'metal');
@@ -473,7 +473,7 @@ function buildFourRealmsCrestsAndFlipGrid(g) {
 
     // Rightmost trend arrow indicator (emerald up / crimson down) at x = 80..81
     const trendCol = row.up ? P.trendUp : P.trendDown;
-    fillBox(g, 81, y0 + 4, 27, 81, y0 + 6, 27, trendCol);
+    fillBox(g, 81, y0 + 4, 27, 81, y0 + 6, 27, trendCol, 'glaze');
   }
 }
 
@@ -510,13 +510,13 @@ function buildEaveWallSconces(g) {
 
 function buildRearPanelsAndSpareTileChest(g) {
   // Rear coffered dark-walnut maintenance panels (-Z face, z = 16..18)
-  fillBox(g, 21, 21, 17, 83, 89, 18, P.walnutMid);
+  fillBox(g, 21, 21, 17, 83, 89, 18, P.walnutMid, 'timber');
   // Vertical & horizontal coffer stiles
   for (const sx of [21, 41, 63, 83]) {
-    fillBox(g, sx, 22, 16, sx + 1, 88, 17, P.walnutDeep);
+    fillBox(g, sx, 22, 16, sx + 1, 88, 17, P.walnutDeep, 'timber');
   }
   for (const sy of [32, 52, 72, 88]) {
-    fillBox(g, 21, sy, 16, 83, sy + 1, 17, P.walnutDeep);
+    fillBox(g, 21, sy, 16, 83, sy + 1, 17, P.walnutDeep, 'timber');
   }
   // Six forged brass service turn-latches & hinges on rear access panels
   for (const lx of [31, 52, 73]) {
@@ -527,20 +527,20 @@ function buildRearPanelsAndSpareTileChest(g) {
   }
 
   // Grounded Rear Spare Numeral Tile Chest (备用数字牌箱) bolted to rear base (x: 30..74, y: 7..27, z: 11..17)
-  fillBox(g, 30, 7, 11, 74, 26, 17, P.walnutDeep);
-  fillBox(g, 31, 8, 11, 73, 24, 11, P.walnutWarm);
+  fillBox(g, 30, 7, 11, 74, 26, 17, P.walnutDeep, 'timber');
+  fillBox(g, 31, 8, 11, 73, 24, 11, P.walnutWarm, 'timber');
   // Brass corner straps, carry handles & twin clasp locks
   for (const cx of [30, 74]) {
     fillBox(g, cx, 7, 11, cx, 26, 17, P.brassDark, 'metal');
   }
-  fillBox(g, 30, 25, 11, 74, 27, 17, P.walnutMid); // hinged chest lid
+  fillBox(g, 30, 25, 11, 74, 27, 17, P.walnutMid, 'timber'); // hinged chest lid
   fillBox(g, 30, 25, 11, 74, 25, 11, P.brassBright, 'metal');
   fillBox(g, 42, 23, 10, 44, 26, 11, P.brassBright, 'metal'); // left clasp
   fillBox(g, 60, 23, 10, 62, 26, 11, P.brassBright, 'metal'); // right clasp
   // Stacked spare ivory & charcoal numeral tiles resting neatly on top tray of rear chest
   for (let tx = 36; tx <= 66; tx += 6) {
-    fillBox(g, tx, 28, 12, tx + 4, 29, 15, P.tileIvory);
-    fillBox(g, tx + 1, 29, 13, tx + 3, 29, 14, P.tileCharcoal);
+    fillBox(g, tx, 28, 12, tx + 4, 29, 15, P.tileIvory, 'plaster');
+    fillBox(g, tx + 1, 29, 13, tx + 3, 29, 14, P.tileCharcoal, 'ashlar');
   }
 }
 
@@ -607,13 +607,13 @@ function buildFlipRowSpindleGrid() {
   // Five crisp ivory-and-charcoal flip cards mounted along the spindle
   for (let i = 0; i < 5; i++) {
     const x0 = 1 + i * 8;
-    fillBox(sg, x0, 1, 1, x0 + 6, 8, 2, P.tileCharcoal);
-    fillBox(sg, x0 + 1, 2, 2, x0 + 5, 7, 2, P.tileIvory);
-    fillBox(sg, x0 + 1, 2, 1, x0 + 5, 7, 1, P.tileIvory);
+    fillBox(sg, x0, 1, 1, x0 + 6, 8, 2, P.tileCharcoal, 'ashlar');
+    fillBox(sg, x0 + 1, 2, 2, x0 + 5, 7, 2, P.tileIvory, 'plaster');
+    fillBox(sg, x0 + 1, 2, 1, x0 + 5, 7, 1, P.tileIvory, 'plaster');
     // Bold numeral stroke on front & back of flip tile
-    fillBox(sg, x0 + 2, 3, 2, x0 + 4, 6, 2, P.tileCharcoal);
-    setV(sg, x0 + 3, 4, 2, P.tileIvory);
-    setV(sg, x0 + 3, 5, 2, P.tileIvory);
+    fillBox(sg, x0 + 2, 3, 2, x0 + 4, 6, 2, P.tileCharcoal, 'ashlar');
+    setV(sg, x0 + 3, 4, 2, P.tileIvory, 'plaster');
+    setV(sg, x0 + 3, 5, 2, P.tileIvory, 'plaster');
     // Brass split hinge clamp at middle
     fillBox(sg, x0, 4, 2, x0 + 6, 5, 3, P.brassMid, 'metal');
   }

@@ -4,11 +4,11 @@
  * `c2_wep_copperanvil_runic_warhammer` (铜砧符文战锤 / Copperanvil Dwarven Brass-Runic Warhammer).
  *
  * High-detail 8mm voxel sculpt proportional to a 1.75m warrior (1.248m tall):
- * - Octagonal forged-steel stepped striking head (`metallic_forged`) with waffle-studded
+ * - Octagonal forged-steel stepped striking head (`forged_metal`) with waffle-studded
  *   percussion face, rear armor-piercing crow's beak, and faceted top thrusting spike.
- * - Thick inlaid Copperanvil dwarven brass cheek plates with copper rivets and recessed
+ * - Thick inlaid Copperanvil dwarven brass cheek plates (`brass`) with copper rivets and recessed
  *   glowing amber/orange shock-rune channels (`emissive_rune`) visible at LOD0 and LOD1.
- * - Ashwood long haft wrapped in dual-tone oxblood-and-tan leather grip bands, steel
+ * - Ashwood long haft (`timber`) wrapped in dual-tone oxblood-and-tan leather grip bands (`fur`), steel
  *   langet straps, and a grounded flat-bottomed octagonal counterweight pommel at y = 0
  *   (no bulky stand or base).
  * - Exports strict AtomicSpec v1 `item` metadata with `display`, `surface`, and `cargo` mounts.
@@ -102,7 +102,7 @@ function carveCheekRune(g, zFace, zDir, P) {
   // Four recessed copper corner rivets framing the brass cheek plate
   for (const rx of [CX - 7, CX + 7]) {
     for (const ry of [120, 140]) {
-      clampBox(g, rx, ry, zFace, rx, ry + 1, zFace, P.copperBright, 'metallic_forged');
+      clampBox(g, rx, ry, zFace, rx, ry + 1, zFace, P.copperBright, 'brass');
     }
   }
 }
@@ -113,6 +113,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   const P = {
     steelDark: coarsePaint('metal', 0x303640, 4),
@@ -139,56 +141,56 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 1. GROUNDED OCTAGONAL COUNTERWEIGHT POMMEL (y = 0..15, minY === 0)
   // =========================================================================
   // Flat octagonal steel base cap touching y = 0..2 cleanly at LOD0 & LOD1
-  fillOctaColumn(g, CX, CZ, 0, 2, 3, 1, P.steelDark, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 0, 2, 3, 1, P.steelDark, 'forged_metal');
   // Main faceted counterweight pommel body (y = 3..11)
-  fillOctaColumn(g, CX, CZ, 3, 5, 4, 2, P.steelMid, 'metallic_forged');
-  fillOctaColumn(g, CX, CZ, 6, 8, 5, 2, P.brassMid, 'metallic_forged');
-  fillOctaColumn(g, CX, CZ, 9, 11, 4, 2, P.steelMid, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 3, 5, 4, 2, P.steelMid, 'forged_metal');
+  fillOctaColumn(g, CX, CZ, 6, 8, 5, 2, P.brassMid, 'brass');
+  fillOctaColumn(g, CX, CZ, 9, 11, 4, 2, P.steelMid, 'forged_metal');
   // Copper studs around pommel equator
-  clampBox(g, CX - 5, 7, CZ - 1, CX - 5, 7, CZ + 1, P.copperBright, 'metallic_forged');
-  clampBox(g, CX + 5, 7, CZ - 1, CX + 5, 7, CZ + 1, P.copperBright, 'metallic_forged');
-  clampBox(g, CX - 1, 7, CZ - 5, CX + 1, 7, CZ - 5, P.copperBright, 'metallic_forged');
-  clampBox(g, CX - 1, 7, CZ + 5, CX + 1, 7, CZ + 5, P.copperBright, 'metallic_forged');
+  clampBox(g, CX - 5, 7, CZ - 1, CX - 5, 7, CZ + 1, P.copperBright, 'brass');
+  clampBox(g, CX + 5, 7, CZ - 1, CX + 5, 7, CZ + 1, P.copperBright, 'brass');
+  clampBox(g, CX - 1, 7, CZ - 5, CX + 1, 7, CZ - 5, P.copperBright, 'brass');
+  clampBox(g, CX - 1, 7, CZ + 5, CX + 1, 7, CZ + 5, P.copperBright, 'brass');
   // Tapered brass pommel ferrule transitioning to haft
-  fillOctaColumn(g, CX, CZ, 12, 15, 3, 1, P.brassDark, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 12, 15, 3, 1, P.brassDark, 'brass');
 
   // =========================================================================
   // 2. ASHWOOD LONG HAFT, DUAL-TONE LEATHER GRIPS & STEEL LANGETS (y=15..116)
   // =========================================================================
   // Core octagonal ashwood shaft (y = 15..116)
-  fillOctaColumn(g, CX, CZ, 15, 116, 2, 0, P.ashMid);
+  fillOctaColumn(g, CX, CZ, 15, 116, 2, 0, P.ashMid, 'timber');
   // Subtle wood grain accent strips
-  clampBox(g, CX, 50, CZ - 2, CX, 60, CZ - 2, P.ashLight);
-  clampBox(g, CX, 50, CZ + 2, CX, 60, CZ + 2, P.ashDark);
+  clampBox(g, CX, 50, CZ - 2, CX, 60, CZ - 2, P.ashLight, 'timber');
+  clampBox(g, CX, 50, CZ + 2, CX, 60, CZ + 2, P.ashDark, 'timber');
 
   // Lower & upper dual-tone oxblood-and-tan leather grip wraps with brass bolsters
   for (const [yStart, yEnd] of [
     [20, 48],
     [62, 88],
   ]) {
-    fillOctaColumn(g, CX, CZ, yStart - 2, yStart - 1, 3, 2, P.brassMid, 'metallic_forged');
-    fillOctaColumn(g, CX, CZ, yEnd + 1, yEnd + 2, 3, 2, P.brassMid, 'metallic_forged');
+    fillOctaColumn(g, CX, CZ, yStart - 2, yStart - 1, 3, 2, P.brassMid, 'brass');
+    fillOctaColumn(g, CX, CZ, yEnd + 1, yEnd + 2, 3, 2, P.brassMid, 'brass');
     for (let y = yStart; y <= yEnd; y += 2) {
       const band = Math.floor((y - yStart) / 2) % 3;
       const col = band === 0 ? P.leatherOxblood : band === 1 ? P.leatherDark : P.leatherTan;
-      fillOctaColumn(g, CX, CZ, y, Math.min(yEnd, y + 1), 3, 2, col);
+      fillOctaColumn(g, CX, CZ, y, Math.min(yEnd, y + 1), 3, 2, col, 'fur');
     }
   }
 
   // Forged-steel reinforcing langet straps climbing upper haft (y = 92..114)
-  clampBox(g, CX - 1, 92, CZ - 3, CX + 1, 114, CZ - 3, P.steelMid, 'metallic_forged');
-  clampBox(g, CX - 1, 92, CZ + 3, CX + 1, 114, CZ + 3, P.steelMid, 'metallic_forged');
-  clampBox(g, CX - 3, 96, CZ - 1, CX - 3, 114, CZ + 1, P.steelDark, 'metallic_forged');
-  clampBox(g, CX + 3, 96, CZ - 1, CX + 3, 114, CZ + 1, P.steelDark, 'metallic_forged');
+  clampBox(g, CX - 1, 92, CZ - 3, CX + 1, 114, CZ - 3, P.steelMid, 'forged_metal');
+  clampBox(g, CX - 1, 92, CZ + 3, CX + 1, 114, CZ + 3, P.steelMid, 'forged_metal');
+  clampBox(g, CX - 3, 96, CZ - 1, CX - 3, 114, CZ + 1, P.steelDark, 'forged_metal');
+  clampBox(g, CX + 3, 96, CZ - 1, CX + 3, 114, CZ + 1, P.steelDark, 'forged_metal');
   // Copper rivets locking the langet straps into the ashwood
   for (const ry of [95, 101, 107]) {
-    clampBox(g, CX, ry, CZ - 3, CX, ry, CZ - 3, P.copperBright, 'metallic_forged');
-    clampBox(g, CX, ry, CZ + 3, CX, ry, CZ + 3, P.copperBright, 'metallic_forged');
+    clampBox(g, CX, ry, CZ - 3, CX, ry, CZ - 3, P.copperBright, 'brass');
+    clampBox(g, CX, ry, CZ + 3, CX, ry, CZ + 3, P.copperBright, 'brass');
   }
 
   // Flared octagonal steel-and-brass socket neck collar (y = 109..116)
-  fillOctaColumn(g, CX, CZ, 109, 111, 4, 2, P.brassMid, 'metallic_forged');
-  fillOctaColumn(g, CX, CZ, 112, 116, 5, 2, P.steelDark, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 109, 111, 4, 2, P.brassMid, 'brass');
+  fillOctaColumn(g, CX, CZ, 112, 116, 5, 2, P.steelDark, 'forged_metal');
 
   // =========================================================================
   // 3. OCTAGONAL DWARVEN HAMMER HEAD, STEPPED FACE & ARMOR-PIERCING BEAK
@@ -196,23 +198,23 @@ export function build(idOrCtx = {}, maybeCtx) {
   const HY = 130; // vertical centerline of hammer head
 
   // Central heavy octagonal forged-steel socket block (x = 22..42, y = 117..143, z = 8..24)
-  fillOctaSliceX(g, 22, 42, HY, CZ, 13, 8, 4, P.steelDark, 'metallic_forged');
+  fillOctaSliceX(g, 22, 42, HY, CZ, 13, 8, 4, P.steelDark, 'forged_metal');
   // Top and bottom stepped steel crown ribs framing the central block
-  clampBox(g, 23, 143, CZ - 5, 41, 144, CZ + 5, P.steelMid, 'metallic_forged');
-  clampBox(g, 23, 116, CZ - 5, 41, 117, CZ + 5, P.steelMid, 'metallic_forged');
+  clampBox(g, 23, 143, CZ - 5, 41, 144, CZ + 5, P.steelMid, 'forged_metal');
+  clampBox(g, 23, 116, CZ - 5, 41, 117, CZ + 5, P.steelMid, 'forged_metal');
 
   // Inlaid thick Copperanvil dwarven brass relief cheek plates (+Z and -Z faces)
-  clampBox(g, 24, 119, CZ + 8, 40, 141, CZ + 9, P.brassMid, 'metallic_forged');
-  clampBox(g, 25, 120, CZ + 10, 39, 140, CZ + 10, P.brassBright, 'metallic_forged');
-  clampBox(g, 24, 119, CZ - 9, 40, 141, CZ - 8, P.brassMid, 'metallic_forged');
-  clampBox(g, 25, 120, CZ - 10, 39, 140, CZ - 10, P.brassBright, 'metallic_forged');
+  clampBox(g, 24, 119, CZ + 8, 40, 141, CZ + 9, P.brassMid, 'brass');
+  clampBox(g, 25, 120, CZ + 10, 39, 140, CZ + 10, P.brassBright, 'brass');
+  clampBox(g, 24, 119, CZ - 9, 40, 141, CZ - 8, P.brassMid, 'brass');
+  clampBox(g, 25, 120, CZ - 10, 39, 140, CZ - 10, P.brassBright, 'brass');
   // Carve glowing shock-rune inlays into BOTH cheek plates
   carveCheekRune(g, CZ + 10, 1, P);
   carveCheekRune(g, CZ - 10, -1, P);
 
   // Front Hammer Waist (-X, x = 16..21) with glowing recessed rune collar ring
-  fillOctaSliceX(g, 18, 21, HY, CZ, 11, 7, 4, P.steelMid, 'metallic_forged');
-  fillOctaSliceX(g, 16, 17, HY, CZ, 12, 8, 4, P.brassDark, 'metallic_forged');
+  fillOctaSliceX(g, 18, 21, HY, CZ, 11, 7, 4, P.steelMid, 'forged_metal');
+  fillOctaSliceX(g, 16, 17, HY, CZ, 12, 8, 4, P.brassDark, 'brass');
   // Glowing amber rune ring wrapped around the hammer neck waist
   clampBox(g, 16, 125, CZ - 8, 17, 135, CZ - 7, P.runeAmber, 'emissive_rune');
   clampBox(g, 16, 125, CZ + 7, 17, 135, CZ + 8, P.runeAmber, 'emissive_rune');
@@ -220,27 +222,27 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, 16, 118, CZ - 4, 17, 119, CZ + 4, P.runeOrange, 'emissive_rune');
 
   // Heavy Stepped Octagonal Striking Head (-X, x = 8..15, y = 115..145, z = 5..27)
-  fillOctaSliceX(g, 12, 15, HY, CZ, 14, 10, 6, P.steelMid, 'metallic_forged');
-  fillOctaSliceX(g, 8, 11, HY, CZ, 15, 11, 7, P.steelLight, 'metallic_forged');
+  fillOctaSliceX(g, 12, 15, HY, CZ, 14, 10, 6, P.steelMid, 'forged_metal');
+  fillOctaSliceX(g, 8, 11, HY, CZ, 15, 11, 7, P.steelLight, 'forged_metal');
   // Brass reinforcement straps & copper corner studs on striking head
-  clampBox(g, 12, 116, CZ - 7, 14, 117, CZ + 7, P.brassMid, 'metallic_forged');
-  clampBox(g, 12, 143, CZ - 7, 14, 144, CZ + 7, P.brassMid, 'metallic_forged');
+  clampBox(g, 12, 116, CZ - 7, 14, 117, CZ + 7, P.brassMid, 'brass');
+  clampBox(g, 12, 143, CZ - 7, 14, 144, CZ + 7, P.brassMid, 'brass');
   for (const sy of [121, 139]) {
     for (const sz of [CZ - 9, CZ + 9]) {
-      clampBox(g, 10, sy, sz, 11, sy + 1, sz, P.copperMid, 'metallic_forged');
+      clampBox(g, 10, sy, sz, 11, sy + 1, sz, P.copperMid, 'brass');
     }
   }
   // Waffle-studded armor-crushing percussion face (x = 6..7)
   for (const py of [120, 126, 132, 138]) {
     for (const pz of [CZ - 7, CZ - 2, CZ + 3, CZ + 7]) {
       if (Math.abs(py - HY) + Math.abs(pz - CZ) <= 15) {
-        clampBox(g, 6, py, pz, 7, py + 2, pz + 2, P.steelEdge, 'metallic_forged');
+        clampBox(g, 6, py, pz, 7, py + 2, pz + 2, P.steelEdge, 'forged_metal');
       }
     }
   }
 
   // Rear Swept Armor-Piercing Crow's Beak (+X, x = 42..58)
-  fillOctaSliceX(g, 42, 44, HY + 1, CZ, 10, 6, 3, P.brassMid, 'metallic_forged');
+  fillOctaSliceX(g, 42, 44, HY + 1, CZ, 10, 6, 3, P.brassMid, 'brass');
   for (let i = 0; i <= 14; i += 1) {
     const t = i / 14;
     const x = 44 + i;
@@ -248,25 +250,25 @@ export function build(idOrCtx = {}, maybeCtx) {
     const ry = Math.max(1, Math.round(8 * (1 - t * 0.85)));
     const rz = Math.max(1, Math.round(5 * (1 - t * 0.82)));
     const col = i >= 10 ? P.steelEdge : i % 3 === 0 ? P.steelLight : P.steelMid;
-    fillOctaSliceX(g, x, x, cy, CZ, ry, rz, Math.min(2, Math.floor(rz / 2)), col, 'metallic_forged');
+    fillOctaSliceX(g, x, x, cy, CZ, ry, rz, Math.min(2, Math.floor(rz / 2)), col, 'forged_metal');
     // Raised central dorsal fuller ridge along beak spine
     if (i <= 11) {
-      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry + 1, CZ + 1, P.steelLight, 'metallic_forged');
+      clampBox(g, x, cy + ry, CZ - 1, x, cy + ry + 1, CZ + 1, P.steelLight, 'forged_metal');
     }
   }
 
   // =========================================================================
   // 4. TOP BRASS CROWN PEDESTAL, RUNE KEYSTONE & THRUSTING SPIKE (y=144..155)
   // =========================================================================
-  fillOctaColumn(g, CX, CZ, 144, 146, 5, 2, P.brassMid, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 144, 146, 5, 2, P.brassMid, 'brass');
   // Glowing runic keystone core nested in the top crown
   clampBox(g, CX - 2, 145, CZ - 5, CX + 2, 147, CZ + 5, P.runeGold, 'emissive_rune');
   clampBox(g, CX - 5, 145, CZ - 2, CX + 5, 147, CZ + 2, P.runeAmber, 'emissive_rune');
   // Four-sided tapered forged-steel thrusting finial spike (y = 147..155)
-  fillOctaColumn(g, CX, CZ, 147, 149, 3, 1, P.steelMid, 'metallic_forged');
-  fillOctaColumn(g, CX, CZ, 150, 152, 2, 1, P.steelLight, 'metallic_forged');
-  clampBox(g, CX - 1, 153, CZ - 1, CX + 1, 154, CZ + 1, P.steelEdge, 'metallic_forged');
-  clampBox(g, CX, 155, CZ, CX, 155, CZ, P.steelEdge, 'metallic_forged');
+  fillOctaColumn(g, CX, CZ, 147, 149, 3, 1, P.steelMid, 'forged_metal');
+  fillOctaColumn(g, CX, CZ, 150, 152, 2, 1, P.steelLight, 'forged_metal');
+  clampBox(g, CX - 1, 153, CZ - 1, CX + 1, 154, CZ + 1, P.steelEdge, 'forged_metal');
+  clampBox(g, CX, 155, CZ, CX, 155, CZ, P.steelEdge, 'forged_metal');
 
   return finish(ITEM_ID, g, finishOpts, {
     spec: {

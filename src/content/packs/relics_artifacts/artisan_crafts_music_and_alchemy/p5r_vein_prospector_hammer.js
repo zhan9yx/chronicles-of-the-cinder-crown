@@ -70,9 +70,12 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_SOLID = 'stone';
+const MAT_WOOD = 'timber';
+const MAT_LEATHER = 'fur';
+const MAT_STEEL = 'forged_metal';
+const MAT_METAL = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_RUNE = 'emissive_rune';
 
 // 22-shade ore bedrock, walnut wood, spiraled leather wrap, forged steel, chased brass & amber vein-sensing crystal
@@ -133,7 +136,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const D = 56;
   const cz = 28;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const rawG = grid(W, H, D, VS);
+  rawG.materialKeys = ['stone'];
+  rawG._matIndexByKey = new Map([['stone', 1]]);
+  const g = _w7CraftPaint(rawG, 'ashlar');
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -298,14 +304,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (inNeckCollar && d > 0.72) {
           // Forged-brass & riveted cheek langet collar reinforcing hammer neck
           const isRivet = Math.abs(t - 0.90) < 0.018 && Math.abs(a) < 1.2;
-          put(gx, gy, gz, isRivet ? PAL.brassBright : (Math.abs(b) > rSide * 0.55 ? PAL.brassMid : PAL.steelMid), MAT_METAL);
+          put(gx, gy, gz, isRivet ? PAL.brassBright : (Math.abs(b) > rSide * 0.55 ? PAL.brassMid : PAL.steelMid), isRivet || Math.abs(b) > rSide * 0.55 ? MAT_METAL : MAT_STEEL);
         } else if (inLeatherGrip && d > 0.74) {
           // Spiraled tanned-leather anti-slip wrap with diagonal seam ridges
           const spiral = Math.sin(t * Math.PI * 26 + theta * 1.5);
           const col = spiral > 0.65 ? PAL.leatherLight : (spiral < -0.55 ? PAL.leatherDark : PAL.leatherMid);
-          put(gx, gy, gz, col, MAT_SOLID);
+          put(gx, gy, gz, col, MAT_LEATHER);
         } else {
-          put(gx, gy, gz, walnutShade(gx, gy, gz, a / rVert * 0.6), MAT_SOLID);
+          put(gx, gy, gz, walnutShade(gx, gy, gz, a / rVert * 0.6), MAT_WOOD);
         }
       }
     }
@@ -348,7 +354,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const y = Math.round(headY + dy);
         const z = headZ + dz;
         const isChamfer = oct > 4.8 || Math.abs(dz) === 6;
-        put(x, y, z, steelShade(x, y, z, isChamfer ? 0.55 : dy / 6 * 0.4), MAT_METAL);
+        put(x, y, z, steelShade(x, y, z, isChamfer ? 0.55 : dy / 6 * 0.4), MAT_STEEL);
       }
     }
   }
@@ -364,7 +370,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         }
       }
     }
-    // Chased octagonal forged-brass eye bezel ring (metallic_forged)
+    // Chased octagonal forged-brass eye bezel ring (brass)
     for (let a = 0; a < 24; a += 1) {
       const ang = (a / 24) * Math.PI * 2;
       const by = headY + Math.sin(ang) * 3.8;
@@ -403,7 +409,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = isFace
             ? (isRim ? PAL.steelEdge : PAL.steelLight)
             : (isBevel ? PAL.steelEdge : steelShade(headX + dx, headY + dy, z, dy / half * 0.5));
-          put(headX + dx, headY + dy, z, col, MAT_METAL);
+          put(headX + dx, headY + dy, z, col, MAT_STEEL);
         }
       }
     }
@@ -426,7 +432,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(nx) * 0.88 + Math.abs(ny) * 0.88 <= 1.0) {
           const isSpine = Math.abs(nx) < 0.25 || f > 0.78;
           const col = isSpine ? PAL.steelEdge : steelShade(headX + dx, py + dy, pz, ny * 0.5 + f * 0.35);
-          put(headX + dx, py + dy, pz, col, MAT_METAL);
+          put(headX + dx, py + dy, pz, col, MAT_STEEL);
         }
       }
     }
@@ -458,7 +464,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

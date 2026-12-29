@@ -145,15 +145,15 @@ function sculptCarapaceAndOakCore(g) {
       const shellThick = isRim ? 4 : 3;
 
       for (let dz = 0; dz < shellThick; dz++) {
-        g.set(x, y, zFront - dz, shellColor);
+        g.set(x, y, zFront - dz, shellColor, 'scale');
       }
 
       // Inner wetland bog-oak plank lining (flush behind the carapace dome)
       if (!isRim && y >= 6 && y <= 73 && edgeDist >= 2) {
         const plankColor = (Math.floor((x - CX + 20) / 4) % 2 === 0) ? PAL.oakDark : PAL.oakMid;
         const zOakBack = zFront - shellThick;
-        g.set(x, y, zOakBack, plankColor);
-        g.set(x, y, zOakBack - 1, plankColor);
+        g.set(x, y, zOakBack, plankColor, 'timber');
+        g.set(x, y, zOakBack - 1, plankColor, 'timber');
       }
     }
 
@@ -161,8 +161,8 @@ function sculptCarapaceAndOakCore(g) {
     if (t > 0.08 && t < 0.94) {
       const zL = carapaceFrontZ(prof.xMin, y, prof);
       const zR = carapaceFrontZ(prof.xMax, y, prof);
-      g.set(prof.xMin, y, zL + 1, PAL.shellRim);
-      g.set(prof.xMax, y, zR + 1, PAL.shellRim);
+      g.set(prof.xMin, y, zL + 1, PAL.shellRim, 'scale');
+      g.set(prof.xMax, y, zR + 1, PAL.shellRim, 'scale');
     }
   }
 }
@@ -183,10 +183,10 @@ function sculptSerratedCrabTeeth(g) {
         if (x >= W) continue;
         const col = dx <= 1 ? PAL.toothBase : PAL.toothIvory;
         const zOff = dx >= 2 ? 1 : 0;
-        g.set(x, y, zBase + zOff, col);
-        g.set(x, y, zBase + zOff - 1, col);
+        g.set(x, y, zBase + zOff, col, 'plaster');
+        g.set(x, y, zBase + zOff - 1, col, 'plaster');
         if (Math.abs(dy) <= 1 && dx <= reach - 1) {
-          g.set(x, y, zBase + zOff - 2, PAL.toothBase);
+          g.set(x, y, zBase + zOff - 2, PAL.toothBase, 'plaster');
         }
       }
     }
@@ -207,10 +207,10 @@ function sculptSerratedCrabTeeth(g) {
         if (x < 0) continue;
         const col = dx <= 1 ? PAL.toothBase : PAL.toothIvory;
         const zOff = dx >= 2 ? 1 : 0;
-        g.set(x, y, zBase + zOff, col);
-        g.set(x, y, zBase + zOff - 1, col);
+        g.set(x, y, zBase + zOff, col, 'plaster');
+        g.set(x, y, zBase + zOff - 1, col, 'plaster');
         if (Math.abs(dy) <= 1 && dx <= reach - 1) {
-          g.set(x, y, zBase + zOff - 2, PAL.toothBase);
+          g.set(x, y, zBase + zOff - 2, PAL.toothBase, 'plaster');
         }
       }
     }
@@ -225,11 +225,11 @@ function sculptBronzeStrapsAndChape(g) {
       const zF = carapaceFrontZ(x, y, prof);
       const isEdge = x <= prof.xMin + 1 || x >= prof.xMax - 1 || y <= 2;
       const col = isEdge ? PAL.bronzeMid : PAL.bronzeDark;
-      g.set(x, y, zF + 1, col, 'metallic_forged');
-      g.set(x, y, zF, col, 'metallic_forged');
+      g.set(x, y, zF + 1, col, 'brass');
+      g.set(x, y, zF, col, 'brass');
       if (y <= 3) {
-        g.set(x, y, zF - 1, PAL.bronzeDark, 'metallic_forged');
-        g.set(x, y, zF - 2, PAL.bronzeDark, 'metallic_forged');
+        g.set(x, y, zF - 1, PAL.bronzeDark, 'brass');
+        g.set(x, y, zF - 2, PAL.bronzeDark, 'brass');
       }
     }
   }
@@ -243,15 +243,15 @@ function sculptBronzeStrapsAndChape(g) {
       for (let x = prof.xMin + 1; x <= prof.xMax - 1; x++) {
         const zF = carapaceFrontZ(x, y, prof);
         const col = dy === 0 ? PAL.bronzeMid : PAL.bronzeDark;
-        g.set(x, y, zF + 1, col, 'metallic_forged');
+        g.set(x, y, zF + 1, col, 'brass');
       }
     }
     const profMid = shieldProfile(by);
     for (let rx = profMid.xMin + 4; rx <= profMid.xMax - 4; rx += 6) {
       const zF = carapaceFrontZ(rx, by, profMid);
-      g.set(rx, by, zF + 2, PAL.bronzeMid, 'metallic_forged');
+      g.set(rx, by, zF + 2, PAL.bronzeMid, 'brass');
       if ((rx + by) % 12 === 0) {
-        g.set(rx, by - 1, zF + 1, PAL.bronzeVerd);
+        g.set(rx, by - 1, zF + 1, PAL.bronzeVerd, 'brass');
       }
     }
   }
@@ -265,9 +265,9 @@ function sculptBronzeStrapsAndChape(g) {
       const x = xc + dx;
       const zF = carapaceFrontZ(x, y, prof);
       const isCrown = Math.abs(dx) <= 1 && y >= 35 && y <= 43;
-      g.set(x, y, zF + 1, isCrown ? PAL.bronzeMid : PAL.bronzeDark, 'metallic_forged');
+      g.set(x, y, zF + 1, isCrown ? PAL.bronzeMid : PAL.bronzeDark, 'brass');
       if (isCrown && Math.abs(dx) === 0 && y >= 37 && y <= 41) {
-        g.set(x, y, zF + 2, PAL.bronzeMid, 'metallic_forged');
+        g.set(x, y, zF + 2, PAL.bronzeMid, 'brass');
       }
     }
   }
@@ -297,9 +297,9 @@ function sculptBarnaclesAndMoss(g) {
         const p2 = shieldProfile(y);
         const zF = carapaceFrontZ(x, y, p2);
         const isCenter = dx === 0 && dy === 0;
-        g.set(x, y, zF + 1, isCenter ? PAL.barnaclePore : PAL.barnacleShell);
+        g.set(x, y, zF + 1, isCenter ? PAL.barnaclePore : PAL.barnacleShell, 'plaster');
         if (b.r >= 2 && d2 <= 1 && !isCenter) {
-          g.set(x, y, zF + 2, PAL.barnacleShell);
+          g.set(x, y, zF + 2, PAL.barnacleShell, 'plaster');
         }
       }
     }
@@ -322,7 +322,7 @@ function sculptBarnaclesAndMoss(g) {
         if (x <= prof.xMin + 2 || x >= prof.xMax - 2) continue;
         const zF = carapaceFrontZ(x, y, prof);
         const col = ((dx + dy) & 1) === 0 ? PAL.mossBright : PAL.mossDark;
-        g.set(x, y, zF + 1, col);
+        g.set(x, y, zF + 1, col, 'foliage');
       }
     }
   }
@@ -338,8 +338,8 @@ function sculptRearHarness(g) {
     for (let y = by - 1; y <= by + 1; y++) {
       for (let x = x0; x <= x1; x++) {
         const zBack = carapaceFrontZ(x, y, prof) - 5;
-        g.set(x, y, zBack, PAL.bronzeDark, 'metallic_forged');
-        g.set(x, y, zBack - 1, PAL.bronzeMid, 'metallic_forged');
+        g.set(x, y, zBack, PAL.bronzeDark, 'brass');
+        g.set(x, y, zBack - 1, PAL.bronzeMid, 'brass');
       }
     }
   }
@@ -351,8 +351,8 @@ function sculptRearHarness(g) {
     for (let dx = -2; dx <= 2; dx++) {
       const x = xc + dx;
       const zBack = carapaceFrontZ(x, y, prof) - 5;
-      g.set(x, y, zBack, PAL.oakMid);
-      g.set(x, y, zBack - 1, PAL.oakDark);
+      g.set(x, y, zBack, PAL.oakMid, 'timber');
+      g.set(x, y, zBack - 1, PAL.oakDark, 'timber');
     }
   }
 
@@ -363,10 +363,10 @@ function sculptRearHarness(g) {
       const zBack = carapaceFrontZ(x, y, prof) - 5;
       const isBorder = x === 16 || x === 24 || y === 30 || y === 48;
       const col = isBorder ? PAL.leatherStitch : PAL.leatherDark;
-      g.set(x, y, zBack, col);
-      g.set(x, y, zBack - 1, col);
+      g.set(x, y, zBack, col, 'fur');
+      g.set(x, y, zBack - 1, col, 'fur');
       if (!isBorder) {
-        g.set(x, y, zBack - 2, PAL.leatherDark);
+        g.set(x, y, zBack - 2, PAL.leatherDark, 'fur');
       }
     }
   }
@@ -385,20 +385,20 @@ function sculptRearHarness(g) {
       const zAnchor = carapaceFrontZ(x, y, prof) - 6;
       const zStrap = zAnchor - arch;
       const col = isStitch ? PAL.leatherStitch : PAL.leatherDark;
-      g.set(x, y, zStrap, col);
-      g.set(x, y, zStrap - 1, col);
+      g.set(x, y, zStrap, col, 'fur');
+      g.set(x, y, zStrap - 1, col, 'fur');
       // Connect anchor ends solidly into the oak backing
       if (x === strapX0 || x === strapX1) {
         for (let z = zStrap; z <= zAnchor + 2; z++) {
-          g.set(x, y, z, PAL.bronzeMid, 'metallic_forged');
+          g.set(x, y, z, PAL.bronzeMid, 'brass');
         }
       }
     }
     // Bronze buckle on the outer apex of the forearm strap
     if (y >= 37 && y <= 41) {
       const zApex = carapaceFrontZ(20, y, prof) - 12;
-      g.set(20, y, zApex - 1, PAL.bronzeMid, 'metallic_forged');
-      g.set(21, y, zApex - 1, PAL.bronzeDark, 'metallic_forged');
+      g.set(20, y, zApex - 1, PAL.bronzeMid, 'brass');
+      g.set(21, y, zApex - 1, PAL.bronzeDark, 'brass');
     }
   }
 
@@ -411,7 +411,7 @@ function sculptRearHarness(g) {
       // Forged bronze U-brackets connecting handle into oak backing
       for (let z = zBase - 6; z <= zBase + 1; z++) {
         for (let dx = -1; dx <= 1; dx++) {
-          g.set(gripX + dx, y, z, PAL.bronzeMid, 'metallic_forged');
+          g.set(gripX + dx, y, z, PAL.bronzeMid, 'brass');
         }
       }
     } else {
@@ -419,7 +419,7 @@ function sculptRearHarness(g) {
       const wrapCol = (y % 3 === 0) ? PAL.leatherStitch : PAL.leatherDark;
       for (let z = zBase - 7; z <= zBase - 5; z++) {
         for (let dx = -1; dx <= 1; dx++) {
-          g.set(gripX + dx, y, z, wrapCol);
+          g.set(gripX + dx, y, z, wrapCol, 'fur');
         }
       }
     }
@@ -431,7 +431,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const entryId = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || id);
   const lod = Math.max(0, Math.floor(ctx.lodLevel ?? ctx.lod ?? 0));
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const baseGrid = grid(W, H, D, VS);
+  baseGrid.materialKeys = ['scale'];
+  baseGrid._matIndexByKey = new Map([['scale', 1]]);
+  const g = _w7CraftPaint(baseGrid, 'scale');
 
   sculptCarapaceAndOakCore(g);
   sculptSerratedCrabTeeth(g);
@@ -457,7 +460,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

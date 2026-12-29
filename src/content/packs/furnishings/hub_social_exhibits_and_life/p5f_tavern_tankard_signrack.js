@@ -218,11 +218,7 @@ function evalPaint(surface, baseHex, x, y, z) {
 function setCell(g, x, y, z, surface, baseHex, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    g.set(x, y, z, col, matKey || surface);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, matKey = undefined) {
@@ -431,7 +427,7 @@ function buildBaseGrid() {
                 const r = Math.hypot(dx, dz);
                 if (r <= rOuter) {
                     if (y === 16 && r < rOuter - 2.0) {
-                        setCell(g, x, y, z, 'fur', PALETTE.soilDark);
+                        setCell(g, x, y, z, 'fur', PALETTE.soilDark, 'soil');
                     } else if ((y === 3 || y === 4 || y === 13 || y === 14) && r >= rOuter - 1.3) {
                         setCell(g, x, y, z, 'metal', PALETTE.ironBlack);
                     } else {
@@ -449,8 +445,8 @@ function buildBaseGrid() {
         const hx = Math.round(POST_CX + Math.cos(rad) * 9.5);
         const hz = Math.round(POST_CZ + Math.sin(rad) * 9.5);
         const hTop = 19 + (a % 3);
-        fillBox(g, hx - 2, 17, hz - 2, hx + 2, hTop, hz + 2, 'fur', (a % 2 === 0) ? PALETTE.herbGreenMid : PALETTE.herbGreenDeep);
-        fillBox(g, hx - 1, hTop + 1, hz - 1, hx + 1, hTop + 1, hz + 1, 'fur', PALETTE.herbGreenBright);
+        fillBox(g, hx - 2, 17, hz - 2, hx + 2, hTop, hz + 2, 'fur', (a % 2 === 0) ? PALETTE.herbGreenMid : PALETTE.herbGreenDeep, 'foliage');
+        fillBox(g, hx - 1, hTop + 1, hz - 1, hx + 1, hTop + 1, hz + 1, 'fur', PALETTE.herbGreenBright, 'foliage');
         // Colorful tavern blossoms atop every second herb cluster
         const bloomColors = [PALETTE.flowerRed, PALETTE.flowerGold, PALETTE.flowerCream];
         setCell(g, hx, hTop + 2, hz, 'plaster', bloomColors[a % 3]);
@@ -487,7 +483,7 @@ function buildBaseGrid() {
         fillCylinderY(g, POST_CX, 0, 7, potZ, 3.6, 'timber', PALETTE.oakDark);
         fillCylinderY(g, POST_CX, 2, 2, potZ, 3.8, 'metal', PALETTE.ironBlack);
         fillCylinderY(g, POST_CX, 6, 6, potZ, 3.8, 'metal', PALETTE.ironBlack);
-        fillCylinderY(g, POST_CX, 8, 10, potZ, 3.2, 'fur', PALETTE.herbGreenMid);
+        fillCylinderY(g, POST_CX, 8, 10, potZ, 3.2, 'fur', PALETTE.herbGreenMid, 'foliage');
         fillBox(g, POST_CX - 1, 11, potZ - 1, POST_CX + 1, 12, potZ + 1, 'plaster', potZ === 42 ? PALETTE.flowerRed : PALETTE.flowerGold);
     }
 

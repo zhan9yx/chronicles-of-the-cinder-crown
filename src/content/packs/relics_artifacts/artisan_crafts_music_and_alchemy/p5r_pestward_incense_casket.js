@@ -5,7 +5,7 @@
  * Pure hard-surface micro-voxel artisan heirloom (VS = 0.005m, groundOffsetY === 0):
  * - Four-footed cloud-scroll antique bronze rectangular incense casket with verdigris recessed
  *   reliefs, burnished gilded-gold corner moldings, and twin side beast-mask drop-ring handles
- *   (metallic_forged, ring centers carved via g.clear()), firmly grounded at y = 0.
+ *   (forged_metal, ring centers carved via g.clear()), firmly grounded at y = 0.
  * - Hollowed interior firebox (g.clear()) holding a mounded pale-grey incense ash bed and
  *   smoldering mugwort-herbal pestward incense cakes with glowing warm-red embers (emissive_rune).
  * - Hip-arched bronze lid pierced with true openwork diamond-floral smoke lattice vents carved
@@ -69,13 +69,13 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_METAL = 'metallic_forged';
+const MAT_SOLID = 'soil';
+const MAT_METAL = 'brass';
 const MAT_RUNE = 'emissive_rune';
 
 // 21-shade patinated antique bronze, verdigris relief, gilded gold trim, incense ash, herbal cakes & warm embers
 const PAL = Object.freeze({
-  // Patinated antique bronze body & arched lid (metallic_forged)
+  // Patinated antique bronze body & arched lid (forged_metal)
   bronzeVoid: 0x292119,
   bronzeDark: 0x453626,
   bronzeMid: 0x695239,
@@ -85,7 +85,7 @@ const PAL = Object.freeze({
   patinaDeep: 0x2f5e53,
   patinaMid: 0x4a8778,
 
-  // Burnished gilded-gold corner moldings, beast masks & lattice ribs (metallic_forged)
+  // Burnished gilded-gold corner moldings, beast masks & lattice ribs (forged_metal)
   goldDeep: 0x8c6618,
   goldMid: 0xc79428,
   goldBright: 0xf0c248,
@@ -129,7 +129,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 43;
   const cz = 30;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['soil'];
+  g._matIndexByKey = new Map([['soil', 1]]);
+  _w7CraftPaint(g, 'timber');
 
   const put = (x, y, z, color, mat = MAT_SOLID) => {
     const ix = Math.round(x);
@@ -207,7 +210,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isCloudRidge = cloudWave > 0.35;
           const isPatinaRecess = cloudWave < -0.45;
           if (isPatinaRecess) {
-            put(x, y, z, hash3(x, y, z) > 0.5 ? PAL.patinaMid : PAL.patinaDeep, MAT_SOLID);
+            put(x, y, z, hash3(x, y, z) > 0.5 ? PAL.patinaMid : PAL.patinaDeep, 'brass');
           } else if (isCloudRidge) {
             put(x, y, z, PAL.goldMid, MAT_METAL);
           } else {
@@ -319,7 +322,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const col = dy === ck.h
               ? (n > 0.5 ? PAL.herbOlive : PAL.herbDark)
               : (n > 0.5 ? PAL.herbBark : PAL.herbChar);
-            put(x, y, z, col, MAT_SOLID);
+            put(x, y, z, col, 'foliage');
           }
         }
       }
@@ -481,7 +484,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -89,7 +89,7 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
   const darkIron = paint('metal', 0x332b29); // semantic: forged_metal
   const glassEmerald = paint('glaze', 0x2f9982); // semantic: glass
   const glassHi = paint('glaze', 0x5cc4a9); // semantic: glass
-  const ropeHemp = paint('timber', 0x998462); // semantic: timber
+  const ropeHemp = paint('thatch', 0x998462); // semantic: fabric
 
   // 1. Grounded coastal basalt reef & shingle rock mound (Y = 0..14)
   for (let dz = -17; dz <= 17; dz += 1) {
@@ -98,7 +98,7 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
       if (r <= 1.0) {
         const ridge = Math.sin(dx * 0.35) * Math.cos(dz * 0.4) * 1.4;
         const h = Math.max(1, Math.round((1 - r * r) * 8 + ridge));
-        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, r > 0.72 ? shingleLight : reefDark);
+        g.box(CX + dx, 0, CZ + dz, CX + dx, h, CZ + dz, r > 0.72 ? shingleLight : reefDark, r > 0.72 ? 'stone' : 'ashlar');
       }
     }
   }
@@ -111,7 +111,7 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
     [-12, 0, 7, -5, 5, 13, shingleLight],
   ];
   for (const [x0, y0, z0, x1, y1, z1, col] of boulders) {
-    g.box(CX + x0, y0, CZ + z0, CX + x1, y1, CZ + z1, col);
+    g.box(CX + x0, y0, CZ + z0, CX + x1, y1, CZ + z1, col, col === reefMid ? 'ashlar' : 'stone');
   }
 
   // 2. Carved shipwreck-timber Sea Deity Totem (Y = 10..68)
@@ -123,11 +123,12 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.08) {
           let col = driftwood;
-          if (y >= 34 && y <= 40 && Math.abs(dx) <= 5) col = fadedTeal;
-          else if (y === 41 || y === 42) col = fadedGold;
-          else if (y >= 46 && y <= 55 && dz >= 3) col = fadedTeal;
-          else if (y === 56 || y === 57) col = fadedGold;
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col);
+          let mat = 'timber';
+          if (y >= 34 && y <= 40 && Math.abs(dx) <= 5) { col = fadedTeal; mat = 'plaster'; }
+          else if (y === 41 || y === 42) { col = fadedGold; mat = 'brass'; }
+          else if (y >= 46 && y <= 55 && dz >= 3) { col = fadedTeal; mat = 'plaster'; }
+          else if (y === 56 || y === 57) { col = fadedGold; mat = 'brass'; }
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col, mat);
         }
       }
     }
@@ -135,28 +136,28 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
 
   // Carved sea-deity face relief on +Z (Y = 44..56): brow, deep eyes, nose bridge, beard waves
   g.box(CX - 5, 54, CZ + 5, CX + 5, 56, CZ + 7, fadedGold, 'forged_metal');
-  g.box(CX - 4, 51, CZ + 5, CX - 2, 52, CZ + 6, driftwoodDark);
-  g.box(CX + 2, 51, CZ + 5, CX + 4, 52, CZ + 6, driftwoodDark);
-  g.box(CX - 1, 48, CZ + 6, CX + 1, 53, CZ + 7, fadedTeal);
+  g.box(CX - 4, 51, CZ + 5, CX - 2, 52, CZ + 6, driftwoodDark, 'timber');
+  g.box(CX + 2, 51, CZ + 5, CX + 4, 52, CZ + 6, driftwoodDark, 'timber');
+  g.box(CX - 1, 48, CZ + 6, CX + 1, 53, CZ + 7, fadedTeal, 'plaster');
   // Stylized wave-beard & carved chest emblem
   for (let i = -4; i <= 4; i += 2) {
-    g.box(CX + i, 43, CZ + 6, CX + i + 1, 47, CZ + 7, i % 4 === 0 ? fadedGold : fadedTeal);
+    g.box(CX + i, 43, CZ + 6, CX + i + 1, 47, CZ + 7, i % 4 === 0 ? fadedGold : fadedTeal, i % 4 === 0 ? 'brass' : 'plaster');
   }
   g.box(CX - 4, 34, CZ + 6, CX + 4, 39, CZ + 7, fadedGold, 'forged_metal');
-  g.box(CX - 2, 35, CZ + 7, CX + 2, 38, CZ + 7, fadedTeal);
+  g.box(CX - 2, 35, CZ + 7, CX + 2, 38, CZ + 7, fadedTeal, 'plaster');
 
   // Carved side wave-fins protruding from shoulders (X = CX +- 8..13, Y = 34..54)
   for (const s of [-1, 1]) {
-    g.box(CX + s * 7, 36, CZ - 2, CX + s * 11, 51, CZ + 2, driftwood);
-    g.box(CX + s * 11, 40, CZ - 1, CX + s * 14, 53, CZ + 1, fadedTeal);
+    g.box(CX + s * 7, 36, CZ - 2, CX + s * 11, 51, CZ + 2, driftwood, 'timber');
+    g.box(CX + s * 11, 40, CZ - 1, CX + s * 14, 53, CZ + 1, fadedTeal, 'plaster');
     g.box(CX + s * 13, 46, CZ, CX + s * 15, 55, CZ + 1, fadedGold, 'forged_metal');
   }
 
   // Trident-crest sea crown atop head (Y = 60..70)
   g.box(CX - 6, 60, CZ - 4, CX + 6, 63, CZ + 4, fadedGold, 'forged_metal');
   g.box(CX - 1, 63, CZ - 1, CX + 1, 70, CZ + 1, fadedGold, 'forged_metal');
-  g.box(CX - 6, 63, CZ - 1, CX - 4, 68, CZ + 1, fadedTeal);
-  g.box(CX + 4, 63, CZ - 1, CX + 6, 68, CZ + 1, fadedTeal);
+  g.box(CX - 6, 63, CZ - 1, CX - 4, 68, CZ + 1, fadedTeal, 'plaster');
+  g.box(CX + 4, 63, CZ - 1, CX + 6, 68, CZ + 1, fadedTeal, 'plaster');
 
   // 3. Thick crystalline white sea-salt crust encasing lower waist & reef base (Y = 6..32)
   for (let y = 6; y <= 31; y += 1) {
@@ -169,15 +170,15 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
         if (d <= crustR + wave * 0.6 && d >= 5.5) {
           if (y > 26 && wave < 0.2) continue;
           const col = (y + dx + dz) % 3 === 0 ? saltRim : saltBright;
-          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col);
+          g.box(CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col, 'plaster');
         }
       }
     }
   }
   // White salt crust patches on surrounding reef boulders
-  g.box(CX - 11, 8, CZ - 5, CX - 7, 10, CZ + 4, saltBright);
-  g.box(CX + 7, 7, CZ - 4, CX + 11, 9, CZ + 3, saltRim);
-  g.box(CX - 5, 8, CZ + 6, CX + 4, 10, CZ + 10, saltBright);
+  g.box(CX - 11, 8, CZ - 5, CX - 7, 10, CZ + 4, saltBright, 'plaster');
+  g.box(CX + 7, 7, CZ - 4, CX + 11, 9, CZ + 3, saltRim, 'plaster');
+  g.box(CX - 5, 8, CZ + 6, CX + 4, 10, CZ + 10, saltBright, 'plaster');
 
   // 4. Rusted broken iron anchor fluke leaning against left reef base (-X side)
   // Broken shank
@@ -202,7 +203,7 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
         if (d <= fr + 0.2) {
           const isNet = d >= fr - 0.8 && (Math.abs(dx) === Math.abs(dz) || Math.abs(dy) === 2);
           const col = isNet ? ropeHemp : dy > 1 ? glassHi : glassEmerald;
-          g.box(fx + dx, fy + dy, fz + dz, fx + dx, fy + dy, fz + dz, col);
+          g.box(fx + dx, fy + dy, fz + dz, fx + dx, fy + dy, fz + dz, col, isNet ? 'fabric' : 'glass');
         }
       }
     }
@@ -212,7 +213,7 @@ export function buildSaltCrustedTotemPile(id = entryId, ctx = {}) {
     for (let dz = -3; dz <= 3; dz += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
         if (Math.hypot(dx, dy, dz) <= 3.1) {
-          g.box(CX + 17 + dx, 8 + dy, CZ + 3 + dz, CX + 17 + dx, 8 + dy, CZ + 3 + dz, glassEmerald);
+          g.box(CX + 17 + dx, 8 + dy, CZ + 3 + dz, CX + 17 + dx, 8 + dy, CZ + 3 + dz, glassEmerald, 'glass');
         }
       }
     }

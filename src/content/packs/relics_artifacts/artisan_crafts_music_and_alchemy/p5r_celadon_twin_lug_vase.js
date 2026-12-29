@@ -6,7 +6,7 @@
  * lotus-petal relief ribs and Song-style ice-crackle glaze toning, exposed dark iron-clay foot ring
  * resting stably on y = 0 (`g.clear()` recessed base), slender flared neck with a genuinely hollowed
  * interior mouth (`g.clear()`), gilded porcelain lip rim and raised bowstring relief bands
- * (`metallic_forged`), and symmetrical sculpted openwork twin celadon beast-scroll lugs with cleanly
+ * (`forged_metal`), and symmetrical sculpted openwork twin celadon beast-scroll lugs with cleanly
  * pierced apertures (`g.clear()`), zero pedestal, groundOffsetY = 0.
  */
 
@@ -53,6 +53,10 @@ export const atomicSpec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+      Object.freeze({ id: 'vase_cavity', capacityLiters: 1.2, initialVolumeLiters: 0, initialFluidMass: 0 }),
+    ]),
   category: 'relic',
   style: 'artisan_celadon_porcelain',
   portable: true,
@@ -84,7 +88,7 @@ const PAL = Object.freeze({
   innerDeep: 0x26423c,
   innerMid: 0x385c54,
 
-  // Gilded porcelain lip rim & bowstring relief rings (描金弦纹, metallic_forged)
+  // Gilded porcelain lip rim & bowstring relief rings (描金弦纹, forged_metal)
   goldDark: 0x8a6523,
   goldMid: 0xc79838,
   goldBright: 0xefd075,
@@ -129,7 +133,10 @@ function isIceCrackle(dx, y, dz) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
+  _w7CraftPaint(g, 'glaze');
 
   // =========================================================================
   // 1. LATHE-SCULPTED LONGQUAN CELADON BODY, IRON-CLAY FOOT & HOLLOW INTERIOR (y = 0..55)
@@ -182,23 +189,23 @@ export function build(idOrCtx = {}, maybeCtx) {
           const fCol = y === 0
             ? PAL.ironClayDark
             : (y === 3 && isOuterSurf ? PAL.ironClayEdge : (((dx + dz) & 1) === 0 ? PAL.ironClayMid : PAL.ironClayDark));
-          g.set(px, y, pz, fCol, 1);
+          g.set(px, y, pz, fCol, 'stone');
         } else if (isGoldLip) {
           // Gilded porcelain mouth lip rim (金釉口沿)
           const col = (y === 55 && r > rInner + 0.6)
             ? PAL.goldBright
             : (isOuterSurf ? PAL.goldMid : PAL.goldDark);
-          g.set(px, y, pz, col, 'metallic_forged');
+          g.set(px, y, pz, col, 'brass');
         } else if (isGoldBand && isOuterSurf) {
           // Raised gilded bowstring relief rings (描金弦纹)
           const col = ((dx + dz) & 2) === 0 ? PAL.goldBright : PAL.goldMid;
-          g.set(px, y, pz, col, 'metallic_forged');
+          g.set(px, y, pz, col, 'brass');
         } else if (isInnerSurf && !isOuterSurf) {
           // Glazed interior mouth & neck wall darkening smoothly with depth
           const iCol = y >= 48
             ? PAL.celadonMid
             : (y >= 38 ? PAL.celadonShadow : (y >= 26 ? PAL.innerMid : PAL.innerDeep));
-          g.set(px, y, pz, iCol, 1);
+          g.set(px, y, pz, iCol, 'glaze');
         } else if (isOuterSurf) {
           // Layered Longquan powder-celadon & plum-celadon glaze with ice-crackle & jade sheen
           const sheenDir = Math.cos(ang - 0.65); // soft specular highlight along front-right curve
@@ -208,29 +215,29 @@ export function build(idOrCtx = {}, maybeCtx) {
             const cCol = ((dx + y + dz) % 3 === 0)
               ? PAL.crackleGold
               : (y > 28 ? PAL.cracklePale : PAL.crackleIron);
-            g.set(px, y, pz, cCol, 1);
+            g.set(px, y, pz, cCol, 'glaze');
           } else if (petalBump > 0.28) {
             // Thickened translucent glaze highlights on lotus-petal crests
-            g.set(px, y, pz, sheenDir > 0.2 ? PAL.celadonJade : PAL.celadonLight, 1);
+            g.set(px, y, pz, sheenDir > 0.2 ? PAL.celadonJade : PAL.celadonLight, 'glaze');
           } else if (isSubtleRib) {
-            g.set(px, y, pz, PAL.celadonJade, 1);
+            g.set(px, y, pz, PAL.celadonJade, 'glaze');
           } else if (sheenDir > 0.72 && y >= 12 && y <= 50) {
-            g.set(px, y, pz, sheenDir > 0.88 ? PAL.celadonSheen : PAL.celadonJade, 1);
+            g.set(px, y, pz, sheenDir > 0.88 ? PAL.celadonSheen : PAL.celadonJade, 'glaze');
           } else if (y <= 7) {
             // Thick pooled plum-green celadon glaze near the foot line
-            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.celadonPlum : PAL.celadonShadow, 1);
+            g.set(px, y, pz, ((dx + dz) & 1) === 0 ? PAL.celadonPlum : PAL.celadonShadow, 'glaze');
           } else if (y >= 32) {
             // Lighter powder-celadon glaze along slender upper neck
             const col = sheenDir > 0.15
               ? PAL.celadonLight
               : (((dx + y + dz) & 1) === 0 ? PAL.celadonPowder : PAL.celadonMid);
-            g.set(px, y, pz, col, 1);
+            g.set(px, y, pz, col, 'glaze');
           } else {
             // Main ovoid belly gradient from plum-celadon to powder-celadon
             const col = sheenDir > 0.25
               ? PAL.celadonPowder
               : (sheenDir < -0.35 ? PAL.celadonPlum : (((dx + y) & 1) === 0 ? PAL.celadonMid : PAL.celadonDeep));
-            g.set(px, y, pz, col, 1);
+            g.set(px, y, pz, col, 'glaze');
           }
         } else {
           // Solid porcelain core wall
@@ -272,16 +279,16 @@ export function build(idOrCtx = {}, maybeCtx) {
             if (!g.inBounds(px, py, pz)) continue;
 
             if (isGiltCollar) {
-              g.set(px, py, pz, Math.abs(dz) <= 1 ? PAL.goldBright : PAL.goldMid, 'metallic_forged');
+              g.set(px, py, pz, Math.abs(dz) <= 1 ? PAL.goldBright : PAL.goldMid, 'brass');
             } else if (isCrest && Math.abs(dz) === 2 && dy === 0) {
               // Subtle gilded beast-eye stud on each sculpted lug crest
-              g.set(px, py, pz, PAL.goldBright, 'metallic_forged');
+              g.set(px, py, pz, PAL.goldBright, 'brass');
             } else {
               const isEdge = d > 0.58;
               const col = isEdge
                 ? (dy >= 0 ? PAL.celadonJade : PAL.celadonPowder)
                 : PAL.celadonMid;
-              g.set(px, py, pz, col, 1);
+              g.set(px, py, pz, col, 'glaze');
             }
           }
         }
@@ -337,7 +344,7 @@ function _w7CraftPaint(g, defaultPreset = 'glaze') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

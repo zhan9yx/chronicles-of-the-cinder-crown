@@ -5,15 +5,15 @@
  *
  * Polished Obsidian Winged Lion Figurine (黑曜飞狮像):
  * - Heavy stepped chamfered dark-basalt paperweight plinth grounded strictly
- *   flush at y = 0 (`matte_voxel`) with a recessed waist groove (`g.clear()`)
- *   and forged-gold inlaid trim bands and front crest plaque (`metallic_forged`).
+ *   flush at y = 0 (`stone`) with a recessed waist groove (`g.clear()`)
+ *   and forged-gold inlaid trim bands and front crest plaque (`brass`).
  * - Regally posed, high-polish volcanic obsidian winged lion sculpture
- *   (`glazed_ceramic`) with taut planted forelegs, open ribcage under-arch
+ *   (`glaze`) with taut planted forelegs, open ribcage under-arch
  *   (`g.clear()`), sinuous tufted tail, radiating layered mane, chiseled raised
  *   head with parted roaring jaws (`g.clear()`), and sweeping feathered wings
  *   with notched pinion tips.
- * - Twin crimson-gold garnet eyes (`emissive_glow`) nested inside forged-gold
- *   eye bezels (`metallic_forged`) beneath the sculpted obsidian brow ridge.
+ * - Twin crimson-gold garnet eyes (`emissive_rune`) nested inside forged-gold
+ *   eye bezels (`brass`) beneath the sculpted obsidian brow ridge.
  */
 
 import {
@@ -109,7 +109,7 @@ function clearSafe(g, x, y, z) {
 /**
  * Stamps an obsidian ellipsoid centered at (cx, cy, cz) with radii (rx, ry, rz).
  */
-function stampEllipsoid(g, cx, cy, cz, rx, ry, rz, pal, mat = 'glazed_ceramic') {
+function stampEllipsoid(g, cx, cy, cz, rx, ry, rz, pal, mat = 'glaze') {
   const x0 = Math.floor(cx - rx);
   const x1 = Math.ceil(cx + rx);
   const y0 = Math.floor(cy - ry);
@@ -165,7 +165,7 @@ function buildPaperweightPlinth(g, pal) {
           : isOuter
             ? pal.basaltLight
             : pal.basaltMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'stone');
       }
     }
   }
@@ -184,13 +184,13 @@ function buildPaperweightPlinth(g, pal) {
   for (let x = 8; x <= 28; x += 1) {
     for (const [ty, tz] of [[2, 7], [2, 41], [5, 8], [5, 40]]) {
       const p = x % 4 === 0 ? pal.goldBright : pal.goldMid;
-      setSafe(g, x, ty, tz, p(x, ty, tz), 'metallic_forged');
+      setSafe(g, x, ty, tz, p(x, ty, tz), 'brass');
     }
   }
   for (let z = 9; z <= 39; z += 1) {
     for (const [ty, tx] of [[2, 7], [2, 29], [5, 8], [5, 28]]) {
       const p = z % 4 === 0 ? pal.goldBright : pal.goldMid;
-      setSafe(g, tx, ty, z, p(tx, ty, z), 'metallic_forged');
+      setSafe(g, tx, ty, z, p(tx, ty, z), 'brass');
     }
   }
 
@@ -199,9 +199,9 @@ function buildPaperweightPlinth(g, pal) {
     for (let y = 2; y <= 4; y += 1) {
       const isBorder = x === 14 || x === 22 || y === 2 || y === 4;
       const p = isBorder ? pal.goldAged : (x === 18 && y === 3 ? pal.goldBright : pal.goldMid);
-      setSafe(g, x, y, 41, p(x, y, 41), 'metallic_forged');
+      setSafe(g, x, y, 41, p(x, y, 41), 'brass');
       if (y === 3 && x >= 15 && x <= 21) {
-        setSafe(g, x, y, 42, pal.goldBright(x, y, 42), 'metallic_forged');
+        setSafe(g, x, y, 42, pal.goldBright(x, y, 42), 'brass');
       }
     }
   }
@@ -231,9 +231,9 @@ function buildObsidianWingedLion(g, pal) {
 
   // Subtle gold heraldic chest medallion collar on front of chest
   for (let dx = -2; dx <= 2; dx += 1) {
-    setSafe(g, CX + dx, 18, 31, pal.goldMid(CX + dx, 18, 31), 'metallic_forged');
+    setSafe(g, CX + dx, 18, 31, pal.goldMid(CX + dx, 18, 31), 'brass');
   }
-  setSafe(g, CX, 17, 32, pal.goldBright(CX, 17, 32), 'metallic_forged');
+  setSafe(g, CX, 17, 32, pal.goldBright(CX, 17, 32), 'brass');
 
   // 3. Taut straight forelegs & clawed paws planted firmly at front plinth (y = 7..19, z = 28..36)
   for (const side of [-1, 1]) {
@@ -248,7 +248,7 @@ function buildObsidianWingedLion(g, pal) {
           const x = lx + dx;
           const z = Math.round(zOff + dz);
           const p = dz > 0 ? pal.obsHighlight : pal.obsCore;
-          setSafe(g, x, y, z, p(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, p(x, y, z), 'glaze');
         }
       }
     }
@@ -256,7 +256,7 @@ function buildObsidianWingedLion(g, pal) {
     stampEllipsoid(g, lx, 8.2, 34.0, 2.3, 1.7, 3.1, pal);
     // Tiny gilded claw tips at front of paw
     for (let cx = -1; cx <= 1; cx += 1) {
-      setSafe(g, lx + cx, 7, 37, pal.goldAged(lx + cx, 7, 37), 'metallic_forged');
+      setSafe(g, lx + cx, 7, 37, pal.goldAged(lx + cx, 7, 37), 'brass');
     }
   }
 
@@ -289,8 +289,8 @@ function buildObsidianWingedLion(g, pal) {
       const tx = Math.round(x0 + (x1 - x0) * t);
       const ty = Math.round(y0 + (y1 - y0) * t);
       const tz = Math.round(z0 + (z1 - z0) * t);
-      setSafe(g, tx, ty, tz, pal.obsSheen(tx, ty, tz), 'glazed_ceramic');
-      setSafe(g, tx, ty + 1, tz, pal.obsCore(tx, ty + 1, tz), 'glazed_ceramic');
+      setSafe(g, tx, ty, tz, pal.obsSheen(tx, ty, tz), 'glaze');
+      setSafe(g, tx, ty + 1, tz, pal.obsCore(tx, ty + 1, tz), 'glaze');
     }
   }
   // Sculpted obsidian tail tuft
@@ -304,8 +304,8 @@ function buildObsidianWingedLion(g, pal) {
     const mx = Math.round(CX + Math.cos(ang) * 6.0);
     const my = Math.round(25.5 + Math.sin(ang) * 5.8);
     const mz = 28;
-    setSafe(g, mx, my, mz, pal.obsHighlight(mx, my, mz), 'glazed_ceramic');
-    setSafe(g, mx, my, mz - 1, pal.obsSheen(mx, my, mz - 1), 'glazed_ceramic');
+    setSafe(g, mx, my, mz, pal.obsHighlight(mx, my, mz), 'glaze');
+    setSafe(g, mx, my, mz - 1, pal.obsSheen(mx, my, mz - 1), 'glaze');
   }
 
   // 6. Proud raised lion head, chiseled snout, brow ridge, ears & parted roaring jaws
@@ -314,8 +314,8 @@ function buildObsidianWingedLion(g, pal) {
   stampEllipsoid(g, CX, 27.6, 35.4, 2.7, 2.4, 2.5, pal);
   // Pointed obsidian ears
   for (const side of [-1, 1]) {
-    setSafe(g, CX + side * 3, 33, 30, pal.obsHighlight(CX + side * 3, 33, 30), 'glazed_ceramic');
-    setSafe(g, CX + side * 3, 34, 30, pal.obsSheen(CX + side * 3, 34, 30), 'glazed_ceramic');
+    setSafe(g, CX + side * 3, 33, 30, pal.obsHighlight(CX + side * 3, 33, 30), 'glaze');
+    setSafe(g, CX + side * 3, 34, 30, pal.obsSheen(CX + side * 3, 34, 30), 'glaze');
   }
   // Carve roaring mouth cleft via g.clear()
   for (let dx = -1; dx <= 1; dx += 1) {
@@ -323,8 +323,8 @@ function buildObsidianWingedLion(g, pal) {
     clearSafe(g, CX + dx, 26, 37);
   }
   // Gold fangs glinting subtly at corners of the open jaw
-  setSafe(g, CX - 1, 27, 36, pal.goldBright(CX - 1, 27, 36), 'metallic_forged');
-  setSafe(g, CX + 1, 27, 36, pal.goldBright(CX + 1, 27, 36), 'metallic_forged');
+  setSafe(g, CX - 1, 27, 36, pal.goldBright(CX - 1, 27, 36), 'brass');
+  setSafe(g, CX + 1, 27, 36, pal.goldBright(CX + 1, 27, 36), 'brass');
 
   // 7. Forged-gold eye bezels & twin crimson-gold garnet eyes (`emissive_glow`)
   for (const side of [-1, 1]) {
@@ -332,12 +332,12 @@ function buildObsidianWingedLion(g, pal) {
     const ey = 30;
     const ez = 35;
     // Gold setting ring around each eye
-    setSafe(g, ex + side, ey, ez, pal.goldMid(ex + side, ey, ez), 'metallic_forged');
-    setSafe(g, ex, ey + 1, ez, pal.goldAged(ex, ey + 1, ez), 'metallic_forged');
-    setSafe(g, ex, ey - 1, ez, pal.goldMid(ex, ey - 1, ez), 'metallic_forged');
+    setSafe(g, ex + side, ey, ez, pal.goldMid(ex + side, ey, ez), 'brass');
+    setSafe(g, ex, ey + 1, ez, pal.goldAged(ex, ey + 1, ez), 'brass');
+    setSafe(g, ex, ey - 1, ez, pal.goldMid(ex, ey - 1, ez), 'brass');
     // Glowing crimson-gold garnet gem eye
-    setSafe(g, ex, ey, ez, pal.garnetCore(ex, ey, ez), 'emissive_glow');
-    setSafe(g, ex, ey, ez + 1, pal.garnetGold(ex, ey, ez + 1), 'emissive_glow');
+    setSafe(g, ex, ey, ez, pal.garnetCore(ex, ey, ez), 'emissive_rune');
+    setSafe(g, ex, ey, ez + 1, pal.garnetGold(ex, ey, ez + 1), 'emissive_rune');
   }
 
   // 8. Twin sweeping feathered obsidian wings arching high and back from the shoulders
@@ -369,17 +369,17 @@ function buildObsidianWingedLion(g, pal) {
             ? pal.obsSheen
             : pal.obsCore;
 
-        setSafe(g, wx, wy, wz, pWing(wx, wy, wz), 'glazed_ceramic');
+        setSafe(g, wx, wy, wz, pWing(wx, wy, wz), 'glaze');
         // Give the wing sculpted thickness (2 voxels thick near leading edge & mid-chord)
         if (v <= chordLen - 3) {
-          setSafe(g, wx, wy, wz + 1, pal.obsDeep(wx, wy, wz + 1), 'glazed_ceramic');
+          setSafe(g, wx, wy, wz + 1, pal.obsDeep(wx, wy, wz + 1), 'glaze');
         }
       }
     }
 
     // Subtle forged-gold wing-shoulder clasp accent
-    setSafe(g, CX + side * 5, 22, 25, pal.goldMid(CX + side * 5, 22, 25), 'metallic_forged');
-    setSafe(g, CX + side * 6, 23, 24, pal.goldBright(CX + side * 6, 23, 24), 'metallic_forged');
+    setSafe(g, CX + side * 5, 22, 25, pal.goldMid(CX + side * 5, 22, 25), 'brass');
+    setSafe(g, CX + side * 6, 23, 24, pal.goldBright(CX + side * 6, 23, 24), 'brass');
   }
 }
 
@@ -390,6 +390,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     basaltDark: paint('plaster', 0x1e2026),
@@ -483,7 +485,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone', 'brass', 'glaze', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

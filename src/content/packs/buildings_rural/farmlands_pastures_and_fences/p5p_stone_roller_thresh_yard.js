@@ -99,8 +99,11 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOIL = 'soil';
+const MAT_STONE = 'ashlar';
+const MAT_THATCH = 'thatch';
+const MAT_TIMBER = 'timber';
+const MAT_FORGED = 'forged_metal';
 
 const PAL = Object.freeze({
   // Compacted sun-baked earth threshing floor
@@ -142,7 +145,7 @@ const PAL = Object.freeze({
   ironSpec: 0x7a8599,
 });
 
-function setV(g, x, y, z, colorHex, mat = MAT_SOLID) {
+function setV(g, x, y, z, colorHex, mat = MAT_STONE) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -185,7 +188,7 @@ function buildThreshingFloorAndCurb(g, isLod1, earthPaint, curbWarmPaint, curbGr
           } else {
             col = earthPaint(x, y, z);
           }
-          setV(g, x, y, z, col, MAT_SOLID);
+          setV(g, x, y, z, col, MAT_SOIL);
         }
       } else {
         const ang = Math.atan2(dz, dx);
@@ -201,7 +204,7 @@ function buildThreshingFloorAndCurb(g, isLod1, earthPaint, curbWarmPaint, curbGr
             : y === blockTop && dist < rCurbOut - 1.2
               ? (blockIdx % 4 === 0 ? PAL.curbHighlight : cPaint(x, y, z))
               : cPaint(x, y, z);
-          setV(g, x, y, z, col, MAT_SOLID);
+          setV(g, x, y, z, col, MAT_STONE);
         }
       }
     }
@@ -231,7 +234,7 @@ function buildStrawAndGrainMounds(g, isLod1, strawPaint, grainPaint) {
         const col = y === 4
           ? PAL.strawBright
           : ((x + z) % 5 === 0 ? PAL.strawDark : strawPaint(x, y, z));
-        setV(g, x, y, z, col, MAT_SOLID);
+        setV(g, x, y, z, col, MAT_THATCH);
       }
     }
   }
@@ -264,7 +267,7 @@ function buildStrawAndGrainMounds(g, isLod1, strawPaint, grainPaint) {
           } else {
             col = grainPaint(x, y, z);
           }
-          setV(g, x, y, z, col, MAT_SOLID);
+          setV(g, x, y, z, col, MAT_THATCH);
         }
       }
     }
@@ -282,7 +285,7 @@ function buildCentralPivotPost(g, oakPaint, curbGreyPaint, ironPaint) {
       for (let dx = -span; dx <= span; dx += 1) {
         const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
         if (oct > rStone) continue;
-        setV(g, CX + dx, y, CZ + dz, y === 6 ? PAL.curbHighlight : curbGreyPaint(CX + dx, y, CZ + dz), MAT_SOLID);
+        setV(g, CX + dx, y, CZ + dz, y === 6 ? PAL.curbHighlight : curbGreyPaint(CX + dx, y, CZ + dz), MAT_STONE);
       }
     }
   }
@@ -294,7 +297,7 @@ function buildCentralPivotPost(g, oakPaint, curbGreyPaint, ironPaint) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rad) continue;
         const col = y >= 27 ? PAL.oakLight : oakPaint(CX + dx, y, CZ + dz);
-        setV(g, CX + dx, y, CZ + dz, col, MAT_SOLID);
+        setV(g, CX + dx, y, CZ + dz, col, MAT_TIMBER);
       }
     }
   }
@@ -358,7 +361,7 @@ function buildStoneRollerAndYoke(g, isLod1, blueStonePaint, oakPaint, ironPaint)
         } else {
           col = blueStonePaint(x, rolY + dy, rolZ + dz);
         }
-        setV(g, x, rolY + dy, rolZ + dz, col, MAT_SOLID);
+        setV(g, x, rolY + dy, rolZ + dz, col, MAT_STONE);
       }
     }
   }
@@ -389,7 +392,7 @@ function buildStoneRollerAndYoke(g, isLod1, blueStonePaint, oakPaint, ironPaint)
     for (let z = CZ - 10; z <= CZ + 10; z += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         for (let dy = -1; dy <= 1; dy += 1) {
-          setV(g, fx + dx, rolY + dy, z, dy === 1 ? PAL.oakLight : oakPaint(fx + dx, rolY + dy, z), MAT_SOLID);
+          setV(g, fx + dx, rolY + dy, z, dy === 1 ? PAL.oakLight : oakPaint(fx + dx, rolY + dy, z), MAT_TIMBER);
         }
       }
     }
@@ -399,7 +402,7 @@ function buildStoneRollerAndYoke(g, isLod1, blueStonePaint, oakPaint, ironPaint)
     for (let x = 54; x <= 84; x += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (let dz = -1; dz <= 1; dz += 1) {
-          setV(g, x, rolY + dy, fz + dz, dy === 1 ? PAL.oakLight : oakPaint(x, rolY + dy, fz + dz), MAT_SOLID);
+          setV(g, x, rolY + dy, fz + dz, dy === 1 ? PAL.oakLight : oakPaint(x, rolY + dy, fz + dz), MAT_TIMBER);
         }
       }
     }
@@ -415,7 +418,7 @@ function buildStoneRollerAndYoke(g, isLod1, blueStonePaint, oakPaint, ironPaint)
       ],
       oakPaint,
       1.35,
-      MAT_SOLID,
+      MAT_TIMBER,
     );
   }
 
@@ -427,7 +430,7 @@ function buildStoneRollerAndYoke(g, isLod1, blueStonePaint, oakPaint, ironPaint)
     ],
     oakPaint,
     1.25,
-    MAT_SOLID,
+    MAT_TIMBER,
   );
   for (let dx = -2; dx <= 2; dx += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
@@ -460,9 +463,9 @@ function buildWinnowingShovel(g, ashPaint, oakPaint, ironPaint) {
     const halfW = s < 2 ? 2 : 3;
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const isCheek = Math.abs(dx) === halfW && s >= 1 && s <= 9;
-      setV(g, 26 + dx, py, pz, ashPaint(26 + dx, py, pz), MAT_SOLID);
+      setV(g, 26 + dx, py, pz, ashPaint(26 + dx, py, pz), MAT_TIMBER);
       if (isCheek) {
-        setV(g, 26 + dx, py, pz - 1, PAL.ashCream, MAT_SOLID);
+        setV(g, 26 + dx, py, pz - 1, PAL.ashCream, MAT_TIMBER);
       }
     }
   }
@@ -490,10 +493,10 @@ function buildWinnowingShovel(g, ashPaint, oakPaint, ironPaint) {
     ],
     oakPaint,
     0.95,
-    MAT_SOLID,
+    MAT_TIMBER,
   );
   for (let dx = -2; dx <= 2; dx += 1) {
-    setV(g, 26 + dx, 36, 34, PAL.ashCream, MAT_SOLID);
+    setV(g, 26 + dx, 36, 34, PAL.ashCream, MAT_TIMBER);
   }
 }
 

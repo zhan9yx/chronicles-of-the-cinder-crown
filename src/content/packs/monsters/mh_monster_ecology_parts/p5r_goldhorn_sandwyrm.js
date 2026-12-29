@@ -3,7 +3,7 @@
  * Phase 5 Wave P5A04 Craft - c6_mhe_part_goldhorn_sandwyrm (金角沙龙螺旋金角素材 / Goldhorn Sandwyrm Part).
  * High-precision hard-surface micro-voxel desert wyrm spiral horn trophy sculpted at 1/80m
  * (0.0125m) grain: stout sweeping curved sandwyrm great-horn with triple raised helical gilded
- * ridges (`metallic_forged`) winding over warm amber-brown keratinous growth valleys, grounded
+ * ridges (`forged_metal`) winding over warm amber-brown keratinous growth valleys, grounded
  * diagonally on its shingled sand-scaled jawbone root with recessed dark-gold grooves and exposed
  * cut-bone marrow base, cinched with hunter's cured-leather lashing straps and a forged-copper
  * tether ring (minY = 0, groundOffsetY = 0, zero pedestal).
@@ -58,7 +58,7 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Raised helical golden horn ridges & gilded growth grooves (metallic_forged)
+  // Raised helical golden horn ridges & gilded growth grooves (forged_metal)
   giltHighlight: 0xfff0a6,
   goldBright: 0xf0c44d,
   goldMid: 0xc99628,
@@ -158,9 +158,9 @@ export function build(idOrCtx = {}, maybeCtx) {
               // Subtle recessed hollow cut in the marrow center
               continue;
             }
-            g.set(px, py, z, ((px + py) & 1) === 0 ? PAL.marrowDeep : PAL.amberDeep, 1);
+            g.set(px, py, z, ((px + py) & 1) === 0 ? PAL.marrowDeep : PAL.amberDeep, 'plaster');
           } else {
-            g.set(px, py, z, ell > 0.78 ? PAL.boneShadow : PAL.boneIvory, 1);
+            g.set(px, py, z, ell > 0.78 ? PAL.boneShadow : PAL.boneIvory, 'plaster');
           }
           continue;
         }
@@ -172,7 +172,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isDarkGroove = ((z - 6) % 4 === 0) && ell > 0.68;
 
         if (isDarkGroove) {
-          g.set(px, py, z, scaleTooth > 0 ? PAL.goldDeep : PAL.bronzeDark, 'metallic_forged');
+          g.set(px, py, z, scaleTooth > 0 ? PAL.goldDeep : PAL.bronzeDark, 'plaster');
         } else if (ell > 0.72 && scaleTooth > 0.25) {
           const sCol = py > cy ? PAL.sandLight : (scaleRing % 2 === 0 ? PAL.scaleLight : PAL.sandMid);
           g.set(px, py, z, sCol, 1);
@@ -224,17 +224,17 @@ export function build(idOrCtx = {}, maybeCtx) {
 
         const isOuter = r >= localR - 1.25;
         if (isOuter && ridgeCos > 0.38) {
-          // Raised gilded spiral crest (metallic_forged)
+          // Raised gilded spiral crest (forged_metal)
           let gCol = PAL.goldMid;
           if (ridgeCos > 0.82 || t > 0.82) gCol = PAL.giltHighlight;
           else if (ridgeCos > 0.6) gCol = PAL.goldBright;
-          g.set(wx, wy, wz, gCol, 'metallic_forged');
+          g.set(wx, wy, wz, gCol, 'plaster');
         } else if (isOuter && ridgeCos < -0.55) {
           // Deep recessed dark-gold / amber valley groove
-          g.set(wx, wy, wz, (Math.floor(t * 60) & 1) === 0 ? PAL.amberDeep : PAL.bronzeDark, 1);
+          g.set(wx, wy, wz, (Math.floor(t * 60) & 1) === 0 ? PAL.amberDeep : PAL.bronzeDark, 'plaster');
         } else if (t > 0.86) {
-          // Gleaming solid gilded horn tip
-          g.set(wx, wy, wz, t > 0.94 ? PAL.giltHighlight : PAL.goldBright, 'metallic_forged');
+          // Hardened golden horn tip
+          g.set(wx, wy, wz, t > 0.94 ? PAL.giltHighlight : PAL.goldBright, 'plaster');
         } else {
           // Layered amber-brown & sand-ochre horn keratin striations
           const band = Math.floor(t * 48) % 3;
@@ -242,7 +242,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           if (band === 0) kCol = PAL.amberWarm;
           else if (band === 1 && v > 0) kCol = PAL.sandMid;
           else if (v < -1) kCol = PAL.amberDeep;
-          g.set(wx, wy, wz, kCol, 1);
+          g.set(wx, wy, wz, kCol, 'plaster');
         }
       }
     }
@@ -275,10 +275,10 @@ export function build(idOrCtx = {}, maybeCtx) {
 
       const isBuckle = deg >= 340 || deg <= 20;
       if (isBuckle) {
-        g.set(wx, wy, wz, deg % 16 === 0 ? PAL.goldBright : PAL.copperMid, 'metallic_forged');
+        g.set(wx, wy, wz, deg % 16 === 0 ? PAL.goldBright : PAL.copperMid, 'forged_metal');
       } else {
         const lCol = (s & 1) === 0 ? PAL.leatherWarm : (deg % 24 < 12 ? PAL.leatherMid : PAL.leatherDark);
-        g.set(wx, wy, wz, lCol, 1);
+        g.set(wx, wy, wz, lCol, 'fur');
       }
     }
   }
@@ -290,7 +290,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ringCz = Math.round(ringAnchor[2]);
 
   // Copper mounting lug bridging horn strap to tether ring
-  g.box(ringCx - 3, ringCy + 2, ringCz - 1, ringCx, ringCy + 4, ringCz + 1, PAL.copperMid, 'metallic_forged');
+  g.box(ringCx - 3, ringCy + 2, ringCz - 1, ringCx, ringCy + 4, ringCz + 1, PAL.copperMid, 'forged_metal');
   // Circular forged-copper ring resting solidly near the base
   for (let deg = 0; deg < 360; deg += 10) {
     const th = (deg * Math.PI) / 180;
@@ -298,7 +298,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const rz = Math.round(ringCz + Math.cos(th) * 3.4);
     if (ry < 0) continue;
     const col = deg % 40 === 0 ? PAL.goldBright : ((deg % 20 === 0) ? PAL.copperBright : PAL.copperMid);
-    g.box(ringCx - 1, ry, rz, ringCx, ry, rz, col, 'metallic_forged');
+    g.box(ringCx - 1, ry, rz, ringCx, ry, rz, col, 'forged_metal');
   }
 
   g.pruneFloatingVoxels({ policy: 'ground' });
@@ -326,10 +326,12 @@ export default Object.freeze({
 function _w7CraftPaint(g, defaultPreset = 'metal') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === 'scale' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

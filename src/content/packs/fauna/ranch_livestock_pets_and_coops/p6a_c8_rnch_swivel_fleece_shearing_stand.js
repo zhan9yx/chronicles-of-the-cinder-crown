@@ -78,24 +78,24 @@ export function buildSwivelFleeceShearingStand(id = entryId, ctx = {}) {
   // 1. Sturdy timber base frame & splayed corner support legs (Y = 0..9)
   for (const lx of [CX - 16, CX + 13]) {
     for (const lz of [CZ - 15, CZ + 12]) {
-      g.box(lx, 0, lz, lx + 3, 9, lz + 3, oakDark);
+      g.box(lx, 0, lz, lx + 3, 9, lz + 3, oakDark, 'timber');
       g.box(lx, 0, lz, lx + 3, 1, lz + 3, ironDark, 'forged_metal');
     }
   }
   // Cross-bracing floor beams & square sub-deck
-  g.box(CX - 16, 4, CZ - 14, CX + 16, 6, CZ - 12, oakDark);
-  g.box(CX - 16, 4, CZ + 12, CX + 16, 6, CZ + 14, oakDark);
-  g.box(CX - 16, 7, CZ - 15, CX + 16, 9, CZ + 15, oakPlank);
+  g.box(CX - 16, 4, CZ - 14, CX + 16, 6, CZ - 12, oakDark, 'timber');
+  g.box(CX - 16, 4, CZ + 12, CX + 16, 6, CZ + 14, oakDark, 'timber');
+  g.box(CX - 16, 7, CZ - 15, CX + 16, 9, CZ + 15, oakPlank, 'timber');
 
   // 2. Non-slip slatted livestock loading ramp on -Z side (Z = CZ - 26 .. CZ - 15)
   for (let i = 0; i <= 11; i += 1) {
     const z = CZ - 26 + i;
     const yTop = 1 + Math.round((i / 11) * 8);
-    g.box(CX - 11, 0, z, CX + 11, yTop, z, i % 3 === 0 ? oakDark : pineLight);
+    g.box(CX - 11, 0, z, CX + 11, yTop, z, i % 3 === 0 ? oakDark : pineLight, 'timber');
   }
   // Side ramp guide curbs
-  g.box(CX - 12, 1, CZ - 26, CX - 11, 5, CZ - 15, oakDark);
-  g.box(CX + 11, 1, CZ - 26, CX + 12, 5, CZ - 15, oakDark);
+  g.box(CX - 12, 1, CZ - 26, CX - 11, 5, CZ - 15, oakDark, 'timber');
+  g.box(CX + 11, 1, CZ - 26, CX + 12, 5, CZ - 15, oakDark, 'timber');
 
   // 3. Circular iron-rimmed swivel turntable deck (Y = 10..12, radius = 15)
   for (let dz = -15; dz <= 15; dz += 1) {
@@ -105,23 +105,23 @@ export function buildSwivelFleeceShearingStand(id = entryId, ctx = {}) {
         const isRim = d >= 13.8;
         const isHub = d <= 3.0;
         const col = isRim ? ironDark : isHub ? brassPin : pineLight;
-        const mat = isRim || isHub ? 'forged_metal' : undefined;
+        const mat = isRim || isHub ? 'forged_metal' : 'timber';
         g.box(CX + dx, 10, CZ + dz, CX + dx, 12, CZ + dz, col, mat);
       }
     }
   }
 
   // 4. Adjustable front timber-and-iron neck stanchion head-yoke (+Z side, Y = 12..42)
-  g.box(CX - 10, 12, CZ + 11, CX - 8, 41, CZ + 14, oakDark);
-  g.box(CX + 8, 12, CZ + 11, CX + 10, 41, CZ + 14, oakDark);
+  g.box(CX - 10, 12, CZ + 11, CX - 8, 41, CZ + 14, oakDark, 'timber');
+  g.box(CX + 8, 12, CZ + 11, CX + 10, 41, CZ + 14, oakDark, 'timber');
   // Top header crossbar with brass height-adjust locking pins
-  g.box(CX - 12, 39, CZ + 11, CX + 12, 42, CZ + 14, oakPlank);
+  g.box(CX - 12, 39, CZ + 11, CX + 12, 42, CZ + 14, oakPlank, 'timber');
   g.box(CX - 10, 40, CZ + 10, CX - 8, 41, CZ + 15, brassPin, 'forged_metal');
   g.box(CX + 8, 40, CZ + 10, CX + 10, 41, CZ + 15, brassPin, 'forged_metal');
   // Curved inner neck yoke bars framing the sheep head opening
   g.box(CX - 7, 14, CZ + 12, CX - 5, 38, CZ + 13, ironDark, 'forged_metal');
   g.box(CX + 5, 14, CZ + 12, CX + 7, 38, CZ + 13, ironDark, 'forged_metal');
-  g.box(CX - 7, 22, CZ + 12, CX + 7, 24, CZ + 13, oakPlank);
+  g.box(CX - 7, 22, CZ + 12, CX + 7, 24, CZ + 13, oakPlank, 'timber');
   // Front iron tie-ring & feed pan bracket bolted flush into neck yoke crossbar
   g.box(CX - 4, 24, CZ + 13, CX + 4, 29, CZ + 20, ironDark, 'forged_metal');
   g.clearBox(CX - 3, 26, CZ + 15, CX + 3, 29, CZ + 19);
@@ -150,7 +150,7 @@ export function buildSwivelFleeceShearingStand(id = entryId, ctx = {}) {
       for (let dx = -r; dx <= r; dx += 1) {
         const d = Math.hypot(dx, dz);
         if (d <= r + 0.25 && (y <= 2 || d >= r - 1.6)) {
-          g.box(bx + dx, y, bz + dz, bx + dx, y, bz + dz, y % 4 === 0 ? oakDark : wickerBasket);
+          g.box(bx + dx, y, bz + dz, bx + dx, y, bz + dz, y % 4 === 0 ? oakDark : wickerBasket, 'thatch');
         }
       }
     }
@@ -162,7 +162,7 @@ export function buildSwivelFleeceShearingStand(id = entryId, ctx = {}) {
         for (let dx = -r; dx <= r; dx += 1) {
           if (Math.hypot(dx, dy * 1.1, dz) <= r + 0.2) {
             const col = (dx + dy + dz) % 3 === 0 ? fleeceWarm : fleeceCream;
-            g.box(bx + ox + dx, oy + dy, bz + oz + dz, bx + ox + dx, oy + dy, bz + oz + dz, col);
+            g.box(bx + ox + dx, oy + dy, bz + oz + dz, bx + ox + dx, oy + dy, bz + oz + dz, col, 'fur');
           }
         }
       }

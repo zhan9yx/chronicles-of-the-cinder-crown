@@ -4,9 +4,9 @@
  * High-precision hard-surface micro-voxel wilderness encounter fog-guide lamp post sculpted at
  * 0.02m (1/50m) grain (~2.10m tall): three-legged splayed forged-iron anchor tripod with bolted
  * shoes and curved iron scrollwork braces, fluted cast-iron post with directional trail-marker
- * vane and sweeping gooseneck arch (`metallic_forged`), suspending a hexagonal openwork brass
+ * vane and sweeping gooseneck arch (`forged_metal`), suspending a hexagonal openwork brass
  * storm-lantern (hollow interior cleanly carved via `g.clear()`) with patinated verdigris vent
- * hood and an incandescent warm-amber guide-rune crystal core (`translucent_crystal` +
+ * hood and an incandescent warm-amber guide-rune crystal core (`glass` +
  * `emissive_rune`), resting stably on y = 0 (minY = 0, groundOffsetY = 0).
  */
 
@@ -71,7 +71,7 @@ export const atomicSpec = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Forged & cast iron tripod, scrollwork & gooseneck post (metallic_forged)
+  // Forged & cast iron tripod, scrollwork & gooseneck post (forged_metal)
   ironVoid: 0x1a1e24,
   ironDark: 0x282e38,
   ironMid: 0x424a59,
@@ -81,7 +81,7 @@ const PAL = Object.freeze({
   stoneDark: 0x363a42,
   stoneMid: 0x555b66,
 
-  // Aged bronze, hammered brass & gilt lantern cage (metallic_forged)
+  // Aged bronze, hammered brass & gilt lantern cage (forged_metal)
   bronzeDark: 0x593e18,
   bronzeMid: 0x8c6428,
   brassMid: 0xc49438,
@@ -92,7 +92,7 @@ const PAL = Object.freeze({
   verdigrisDark: 0x2d5e54,
   verdigrisLight: 0x569c8e,
 
-  // Warm amber guide-rune crystal core (translucent_crystal + emissive_rune)
+  // Warm amber guide-rune crystal core (glass + emissive_rune)
   amberDeep: 0xb84e0b,
   amberMid: 0xe87a14,
   amberBright: 0xfab428,
@@ -118,7 +118,7 @@ function paintBrush(g, fx, fy, fz, rad, color, mat = 1) {
   }
 }
 
-function sweepCurve(g, pts, rStart, rEnd, colorFn, mat = 'metallic_forged', steps = 32) {
+function sweepCurve(g, pts, rStart, rEnd, colorFn, mat = 'forged_metal', steps = 32) {
   for (let s = 0; s <= steps; s += 1) {
     const u = s / steps;
     const segF = u * (pts.length - 1);
@@ -140,7 +140,10 @@ function hexDist(dx, dz) {
 export function build(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
-  const g = _w7CraftPaint(grid(DIM_X, DIM_Y, DIM_Z, VS));
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
+  _w7CraftPaint(g, 'metal');
 
   // =========================================================================
   // 1. THREE-LEGGED FORGED-IRON ANCHOR TRIPOD BASE (y = 0..22, minY = 0)
@@ -154,10 +157,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.72);
         if (d > rad) continue;
         if (y === 19 || y === 20) {
-          g.set(CX + dx, y, CZ + dz, d > rad - 1.1 ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, d > rad - 1.1 ? PAL.brassBright : PAL.bronzeMid, 'brass');
         } else {
           const isRib = (dx === 0 || dz === 0) && d > rad - 1.0;
-          g.set(CX + dx, y, CZ + dz, isRib ? PAL.ironSteel : (y % 3 === 0 ? PAL.ironDark : PAL.ironMid), 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isRib ? PAL.ironSteel : (y % 3 === 0 ? PAL.ironDark : PAL.ironMid), 'forged_metal');
         }
       }
     }
@@ -172,12 +175,12 @@ export function build(idOrCtx = {}, maybeCtx) {
     // Grounded flared iron anchor footpad & ballast stone clamp (y = 0..3)
     const fx = Math.round(CX + ca * 12.2);
     const fz = Math.round(CZ + sa * 12.2);
-    g.box(fx - 3, 0, fz - 3, fx + 3, 2, fz + 3, PAL.ironDark, 'metallic_forged');
-    g.box(fx - 2, 2, fz - 2, fx + 2, 3, fz + 2, PAL.ironMid, 'metallic_forged');
-    g.set(fx, 3, fz, PAL.brassMid, 'metallic_forged');
+    g.box(fx - 3, 0, fz - 3, fx + 3, 2, fz + 3, PAL.ironDark, 'forged_metal');
+    g.box(fx - 2, 2, fz - 2, fx + 2, 3, fz + 2, PAL.ironMid, 'forged_metal');
+    g.set(fx, 3, fz, PAL.brassMid, 'brass');
     // Grounded ballast stone wedge tucked under the foot heel
-    g.box(fx - 2, 0, fz - 2, fx + 2, 1, fz + 2, PAL.stoneDark, 1);
-    g.set(Math.round(fx - ca * 2), 0, Math.round(fz - sa * 2), PAL.stoneMid, 1);
+    g.box(fx - 2, 0, fz - 2, fx + 2, 1, fz + 2, PAL.stoneDark, 'stone');
+    g.set(Math.round(fx - ca * 2), 0, Math.round(fz - sa * 2), PAL.stoneMid, 'stone');
 
     // Sweeping arched cast-iron tripod leg rising into central hub
     sweepCurve(
@@ -191,7 +194,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.85,
       1.45,
       (s) => (s % 4 === 0 ? PAL.ironSteel : (s % 2 === 0 ? PAL.ironMid : PAL.ironDark)),
-      'metallic_forged',
+      'forged_metal',
       24
     );
 
@@ -205,13 +208,13 @@ export function build(idOrCtx = {}, maybeCtx) {
       1.05,
       1.05,
       (s) => (s % 3 === 0 ? PAL.bronzeMid : PAL.ironVoid),
-      'metallic_forged',
+      'forged_metal',
       12
     );
   }
   // Grounded central iron plumb-post extending from hub to y = 0 for rock-solid stance
-  g.box(CX - 2, 0, CZ - 2, CX + 2, 6, CZ + 2, PAL.ironVoid, 'metallic_forged');
-  g.box(CX - 3, 0, CZ - 3, CX + 3, 1, CZ + 3, PAL.ironDark, 'metallic_forged');
+  g.box(CX - 2, 0, CZ - 2, CX + 2, 6, CZ + 2, PAL.ironVoid, 'forged_metal');
+  g.box(CX - 3, 0, CZ - 3, CX + 3, 1, CZ + 3, PAL.ironDark, 'forged_metal');
 
   // =========================================================================
   // 2. FLUTED CAST-IRON LAMP POST & SWEEPING GOOSENECK ARCH (y = 21..103)
@@ -226,19 +229,19 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d2 > rad * rad) continue;
         if (isCollar) {
           const isBrass = y === 38 || y === 58 || y === 75;
-          g.set(CX + dx, y, CZ + dz, isBrass ? PAL.brassMid : PAL.verdigrisDark, 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isBrass ? PAL.brassMid : PAL.verdigrisDark, 'brass');
         } else {
           const isHighlight = dx === 0 || dz === 0;
-          g.set(CX + dx, y, CZ + dz, isHighlight ? PAL.ironSteel : (y % 4 === 0 ? PAL.ironVoid : PAL.ironDark), 'metallic_forged');
+          g.set(CX + dx, y, CZ + dz, isHighlight ? PAL.ironSteel : (y % 4 === 0 ? PAL.ironVoid : PAL.ironDark), 'forged_metal');
         }
       }
     }
   }
 
   // Directional bronze trail-marker arrow vane mounted on the post at y = 61..64 (+X)
-  g.box(CX + 2, 62, CZ - 1, CX + 11, 63, CZ + 1, PAL.bronzeMid, 'metallic_forged');
-  g.box(CX + 8, 61, CZ, CX + 10, 64, CZ, PAL.brassBright, 'metallic_forged');
-  g.box(CX + 11, 62, CZ, CX + 13, 63, CZ, PAL.giltEdge, 'metallic_forged');
+  g.box(CX + 2, 62, CZ - 1, CX + 11, 63, CZ + 1, PAL.bronzeMid, 'brass');
+  g.box(CX + 8, 61, CZ, CX + 10, 64, CZ, PAL.brassBright, 'brass');
+  g.box(CX + 11, 62, CZ, CX + 13, 63, CZ, PAL.giltEdge, 'brass');
   g.set(CX + 6, 62, CZ + 1, PAL.amberGlow, 'emissive_rune');
   g.set(CX + 6, 62, CZ - 1, PAL.amberGlow, 'emissive_rune');
 
@@ -258,7 +261,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     2.1,
     1.35,
     (s) => (s % 5 === 0 ? PAL.ironSteel : (s % 2 === 0 ? PAL.ironMid : PAL.ironDark)),
-    'metallic_forged',
+    'forged_metal',
     42
   );
 
@@ -274,13 +277,13 @@ export function build(idOrCtx = {}, maybeCtx) {
     1.15,
     1.0,
     (s) => (s % 3 === 0 ? PAL.brassMid : PAL.ironDark),
-    'metallic_forged',
+    'forged_metal',
     26
   );
   // Hammered brass suspension hook collar at gooseneck tip (y = 87..92)
-  g.box(LX - 1, 87, CZ - 1, LX + 1, 92, CZ + 1, PAL.brassBright, 'metallic_forged');
-  g.set(LX, 89, CZ - 1, PAL.ironDark, 'metallic_forged');
-  g.set(LX, 89, CZ + 1, PAL.ironDark, 'metallic_forged');
+  g.box(LX - 1, 87, CZ - 1, LX + 1, 92, CZ + 1, PAL.brassBright, 'brass');
+  g.set(LX, 89, CZ - 1, PAL.ironDark, 'forged_metal');
+  g.set(LX, 89, CZ + 1, PAL.ironDark, 'forged_metal');
 
   // =========================================================================
   // 3. SUSPENDED HEXAGONAL OPENWORK BRASS STORM-LANTERN (LX = CX + 17, y = 60..87)
@@ -310,7 +313,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         else if (row.y === 82 || row.y === 83) col = ((dx + dz) & 1) === 0 ? PAL.verdigrisLight : PAL.verdigrisDark;
         else if (row.y >= 85) col = PAL.brassBright;
         else if (hd > row.r - 1.2) col = PAL.brassMid;
-        g.set(LX + dx, row.y, CZ + dz, col, 'metallic_forged');
+        g.set(LX + dx, row.y, CZ + dz, col, 'forged_metal');
       }
     }
   }
@@ -324,13 +327,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         const hd = hexDist(dx, dz);
         if (hd > r) continue;
         const col = y === 64 && hd > 6.0 ? PAL.brassBright : (y === 62 ? PAL.bronzeDark : PAL.brassMid);
-        g.set(LX + dx, y, CZ + dz, col, 'metallic_forged');
+        g.set(LX + dx, y, CZ + dz, col, 'forged_metal');
       }
     }
   }
   // Tapered brass drop finial below lantern pan
-  g.box(LX - 1, 61, CZ - 1, LX + 1, 61, CZ + 1, PAL.bronzeMid, 'metallic_forged');
-  g.set(LX, 60, CZ, PAL.giltEdge, 'metallic_forged');
+  g.box(LX - 1, 61, CZ - 1, LX + 1, 61, CZ + 1, PAL.bronzeMid, 'brass');
+  g.set(LX, 60, CZ, PAL.giltEdge, 'brass');
 
   // 3C. Openwork Hexagonal Brass Cage & Explicitly Hollowed Interior via g.clear() (y = 65..78)
   // First clear the entire lantern interior cavity so no stray voxels block the 6 open windows
@@ -351,10 +354,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     const mz = Math.round(CZ + Math.sin(ang) * 6.5);
     for (let y = 64; y <= 79; y += 1) {
       const col = y === 71 || y === 72 ? PAL.giltEdge : (y % 3 === 0 ? PAL.brassBright : PAL.brassMid);
-      g.set(mx, y, mz, col, 'metallic_forged');
+      g.set(mx, y, mz, col, 'forged_metal');
       // Slightly thicken mullion inward on top & bottom shoulders
       if (y === 65 || y === 78) {
-        g.set(Math.round(LX + Math.cos(ang) * 5.6), y, Math.round(CZ + Math.sin(ang) * 5.6), PAL.bronzeMid, 'metallic_forged');
+        g.set(Math.round(LX + Math.cos(ang) * 5.6), y, Math.round(CZ + Math.sin(ang) * 5.6), PAL.bronzeMid, 'brass');
       }
     }
   }
@@ -364,7 +367,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -7; dx <= 7; dx += 1) {
         const hd = hexDist(dx, dz);
         if (hd >= 5.9 && hd <= 6.9) {
-          g.set(LX + dx, ry, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.brassBright : PAL.bronzeMid, 'metallic_forged');
+          g.set(LX + dx, ry, CZ + dz, ((dx + dz) & 1) === 0 ? PAL.brassBright : PAL.bronzeMid, 'brass');
         }
       }
     }
@@ -374,8 +377,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 4. WARM AMBER GUIDE-RUNE CRYSTAL CORE SEATED INSIDE LANTERN (y = 65..77)
   // =========================================================================
   // Bronze lotus crystal-holder pedestal rising solidly from lantern floor (y = 65..67)
-  g.box(LX - 2, 65, CZ - 2, LX + 2, 65, CZ + 2, PAL.bronzeMid, 'metallic_forged');
-  g.box(LX - 1, 66, CZ - 1, LX + 1, 67, CZ + 1, PAL.brassBright, 'metallic_forged');
+  g.box(LX - 2, 65, CZ - 2, LX + 2, 65, CZ + 2, PAL.bronzeMid, 'brass');
+  g.box(LX - 1, 66, CZ - 1, LX + 1, 67, CZ + 1, PAL.brassBright, 'brass');
 
   // Faceted glowing warm-amber guide-rune crystal (y = 67..77, centered at LY = 72)
   const LY = 72;
@@ -392,7 +395,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           g.set(LX + dx, LY + dy, CZ + dz, PAL.amberBright, 'emissive_rune');
         } else {
           const col = dy > 1 ? PAL.amberBright : (dy < -1 ? PAL.amberDeep : PAL.amberMid);
-          g.set(LX + dx, LY + dy, CZ + dz, col, 'translucent_crystal');
+          g.set(LX + dx, LY + dy, CZ + dz, col, 'glass');
         }
       }
     }
@@ -426,7 +429,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

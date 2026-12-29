@@ -52,22 +52,22 @@ function hash3D(x, y, z, seed) {
 function stampBaseSkidsAndShelf(g, pal, isLod1) {
   // Strictly flat grounded salt-bleached driftwood/oak skid feet at gy = 0..6
   for (const [x0, x1] of [[4, 10], [81, 87]]) {
-    g.box(x0, 0, 3, x1, 5, 40, pal.skidWood);
+    g.box(x0, 0, 3, x1, 5, 40, pal.skidWood, 'timber');
     // Chamfered sled toe tips at front & rear while keeping gy = 0..2 fully grounded
-    g.box(x0, 0, 2, x1, 3, 2, pal.skidWood);
-    g.box(x0, 0, 41, x1, 3, 41, pal.skidWood);
-    g.box(x0, 6, 6, x1, 6, 37, pal.cedarLight);
+    g.box(x0, 0, 2, x1, 3, 2, pal.skidWood, 'timber');
+    g.box(x0, 0, 41, x1, 3, 41, pal.skidWood, 'timber');
+    g.box(x0, 6, 6, x1, 6, 37, pal.cedarLight, 'timber');
 
     // Pale sea-salt crust tide-line along bottom edge (y = 0..2)
     for (let z = 2; z <= 41; z += 1) {
       for (let x = x0; x <= x1; x += 1) {
         if (x === x0 || x === x1 || z <= 3 || z >= 40) {
-          g.set(x, 0, z, pal.saltCrust(x, 0, z));
+          g.set(x, 0, z, pal.saltCrust(x, 0, z), 'plaster');
           if (!isLod1 && hash3D(x, 1, z, 19) > 0.42) {
-            g.set(x, 1, z, pal.saltPale(x, 1, z));
+            g.set(x, 1, z, pal.saltPale(x, 1, z), 'plaster');
           }
           if (!isLod1 && hash3D(x, 2, z, 37) > 0.68) {
-            g.set(x, 2, z, pal.saltCrust(x, 2, z));
+            g.set(x, 2, z, pal.saltCrust(x, 2, z), 'plaster');
           }
         }
       }
@@ -75,8 +75,8 @@ function stampBaseSkidsAndShelf(g, pal, isLod1) {
   }
 
   // Heavy lower mortised stretcher rails supporting the slatted basket shelf (y = 5..9)
-  g.box(8, 5, 9, 83, 9, 12, pal.cedarDark);
-  g.box(8, 5, 31, 83, 9, 34, pal.cedarDark);
+  g.box(8, 5, 9, 83, 9, 12, pal.cedarDark, 'timber');
+  g.box(8, 5, 31, 83, 9, 34, pal.cedarDark, 'timber');
 
   // Lower slatted basket shelf (y = 10..12, open surface at 0.156m matching salt_basket_shelf)
   const slatZ = [8, 13, 18, 23, 28, 33];
@@ -84,13 +84,13 @@ function stampBaseSkidsAndShelf(g, pal, isLod1) {
     const z0 = slatZ[i];
     const z1 = z0 + 2;
     const col = i % 2 === 0 ? pal.cedarMid : pal.cedarLight;
-    g.box(10, 10, z0, 81, 12, z1, col);
+    g.box(10, 10, z0, 81, 12, z1, col, 'timber');
     // Sea-salt crust stains along lower edge of outer slats
     if (i === 0 || i === slatZ.length - 1) {
       for (let x = 11; x <= 80; x += 1) {
         const edgeZ = i === 0 ? z0 : z1;
         if (!isLod1 && hash3D(x, 10, edgeZ, 51) > 0.55) {
-          g.set(x, 10, edgeZ, pal.saltCrust(x, 10, edgeZ));
+          g.set(x, 10, edgeZ, pal.saltCrust(x, 10, edgeZ), 'plaster');
         }
       }
     }
@@ -99,7 +99,7 @@ function stampBaseSkidsAndShelf(g, pal, isLod1) {
   // Bronze drift-pins securing the lower stretcher tenons into the base skids
   for (const bx of [4, 10, 81, 87]) {
     for (const bz of [10, 32]) {
-      g.box(bx, 7, bz, bx, 7, bz + 1, pal.bronzePin);
+      g.box(bx, 7, bz, bx, 7, bz + 1, pal.bronzePin, 'brass');
     }
   }
 }
@@ -113,49 +113,49 @@ function stampAFrameUprights(g, pal, isLod1) {
       const zFront = Math.round(34 - t * 11.0);
       const zRear = Math.round(9 + t * 11.0);
       const col = y < 14 ? pal.skidWood : y > 72 ? pal.cedarDark : pal.cedarMid;
-      g.box(x0, y, zFront - 2, x1, y, zFront + 1, col);
-      g.box(x0, y, zRear - 1, x1, y, zRear + 2, col);
+      g.box(x0, y, zFront - 2, x1, y, zFront + 1, col, 'timber');
+      g.box(x0, y, zRear - 1, x1, y, zRear + 2, col, 'timber');
 
       // Subtle sea-salt weathering flecks along lower upright edges in LOD0
       if (!isLod1 && y <= 20 && hash3D(x0, y, zFront, 63) > 0.72) {
-        g.set(x0, y, zFront + 1, pal.saltPale(x0, y, zFront + 1));
-        g.set(x1, y, zRear - 1, pal.saltPale(x1, y, zRear - 1));
+        g.set(x0, y, zFront + 1, pal.saltPale(x0, y, zFront + 1), 'plaster');
+        g.set(x1, y, zRear - 1, pal.saltPale(x1, y, zRear - 1), 'plaster');
       }
     }
 
     // Horizontal A-frame side collar ties at shelf, mid-cradle, and upper neck levels
-    g.box(x0, 12, 11, x1, 16, 32, pal.cedarDark);
-    g.box(x0, 50, 15, x1, 55, 28, pal.cedarDark);
-    g.box(x0, 75, 18, x1, 79, 25, pal.cedarDark);
+    g.box(x0, 12, 11, x1, 16, 32, pal.cedarDark, 'timber');
+    g.box(x0, 50, 15, x1, 55, 28, pal.cedarDark, 'timber');
+    g.box(x0, 75, 18, x1, 79, 25, pal.cedarDark, 'timber');
 
     // Turned bronze drift-pin heads on outer upright faces
     for (const [py, pz] of [[14, 13], [14, 30], [52, 17], [52, 26], [77, 21]]) {
       const px = x0 === 5 ? 4 : 87;
-      g.box(px, py, pz, px, py + 1, pz + 1, pal.bronzeBright);
+      g.box(px, py, pz, px, py + 1, pz + 1, pal.bronzeBright, 'brass');
     }
   }
 
   // Rear diagonal knee braces connecting uprights to upper back rail (complete front & back)
-  strand(g, [[10, 55, 16], [19, 64, 16], [26, 72, 16]], pal.cedarDark, 1.4);
-  strand(g, [[81, 55, 16], [72, 64, 16], [65, 72, 16]], pal.cedarDark, 1.4);
+  strand(g, [[10, 55, 16], [19, 64, 16], [26, 72, 16]], pal.cedarDark, 1.4, 'timber');
+  strand(g, [[81, 55, 16], [72, 64, 16], [65, 72, 16]], pal.cedarDark, 1.4, 'timber');
 }
 
 function stampCrossbeamAndRakeCradles(g, pal, isLod1) {
   // Upper notched main crossbeam at y = 51..56, z = 16..22 (aligns with rake ports y=0.66m)
-  g.box(6, 51, 16, 85, 56, 22, pal.cedarMid);
-  g.box(6, 56, 16, 85, 56, 22, pal.cedarLight);
+  g.box(6, 51, 16, 85, 56, 22, pal.cedarMid, 'timber');
+  g.box(6, 56, 16, 85, 56, 22, pal.cedarLight, 'timber');
 
   // Rear upper stabilizing rail at y = 71..75, z = 16..19
-  g.box(6, 71, 16, 85, 75, 19, pal.cedarDark);
+  g.box(6, 71, 16, 85, 75, 19, pal.cedarDark, 'timber');
 
   // Three carved U-shaped wooden rake cradles projecting forward at x = 20.5, 45.5, 70.5
   const slotCenters = [20, 45, 70];
   for (const sx of slotCenters) {
     // Bottom U-cradle tongue projecting forward (z = 22..28, y = 51..53)
-    g.box(sx - 4, 51, 22, sx + 5, 53, 28, pal.cedarMid);
+    g.box(sx - 4, 51, 22, sx + 5, 53, 28, pal.cedarMid, 'timber');
     // Left and right carved U-cradle cheek prongs (y = 53..57, z = 22..28)
-    g.box(sx - 4, 53, 22, sx - 3, 57, 28, pal.cedarLight);
-    g.box(sx + 4, 53, 22, sx + 5, 57, 28, pal.cedarLight);
+    g.box(sx - 4, 53, 22, sx - 3, 57, 28, pal.cedarLight, 'timber');
+    g.box(sx + 4, 53, 22, sx + 5, 57, 28, pal.cedarLight, 'timber');
     // Smooth concave notch floor inside the U-cradle (y = 53..57 open for rake shaft)
     g.clearBox(sx - 2, 53, 23, sx + 3, 57, 28);
     // Chamfered prong tips
@@ -163,8 +163,8 @@ function stampCrossbeamAndRakeCradles(g, pal, isLod1) {
     g.clear(sx + 5, 57, 28);
 
     // Bronze drift-pins locking each cradle block into the main crossbeam
-    g.set(sx - 3, 52, 28, pal.bronzePin(sx - 3, 52, 28));
-    g.set(sx + 4, 52, 28, pal.bronzePin(sx + 4, 52, 28));
+    g.set(sx - 3, 52, 28, pal.bronzePin(sx - 3, 52, 28), 'brass');
+    g.set(sx + 4, 52, 28, pal.bronzePin(sx + 4, 52, 28), 'brass');
   }
 
   // Hemp rope lashings wrapping the crossbeam-to-upright joints & upper rail joints
@@ -172,29 +172,29 @@ function stampCrossbeamAndRakeCradles(g, pal, isLod1) {
     const xMin = lx === 10 ? 9 : 80;
     const xMax = lx === 10 ? 11 : 82;
     // Lower crossbeam lashing collar (y = 50..57, z = 15..23)
-    g.box(xMin, 50, 15, xMax, 57, 16, pal.hempMid);
-    g.box(xMin, 50, 22, xMax, 57, 23, pal.hempMid);
-    g.box(xMin, 50, 15, xMax, 51, 23, pal.hempDark);
-    g.box(xMin, 56, 15, xMax, 57, 23, pal.hempLight);
+    g.box(xMin, 50, 15, xMax, 57, 16, pal.hempMid, 'fabric');
+    g.box(xMin, 50, 22, xMax, 57, 23, pal.hempMid, 'fabric');
+    g.box(xMin, 50, 15, xMax, 51, 23, pal.hempDark, 'fabric');
+    g.box(xMin, 56, 15, xMax, 57, 23, pal.hempLight, 'fabric');
 
     // Upper rail lashing collar (y = 70..76, z = 15..20)
-    g.box(xMin, 70, 15, xMax, 76, 20, pal.hempMid);
+    g.box(xMin, 70, 15, xMax, 76, 20, pal.hempMid, 'fabric');
     g.clearBox(xMin, 71, 16, xMax, 75, 19);
 
     // LOD0 only: diagonal rope wrap ridges & hanging knotted twine tails
     if (!isLod1) {
       for (let ry = 51; ry <= 56; ry += 2) {
-        g.box(xMin, ry, 23, xMax, ry, 23, pal.hempDark);
-        g.box(xMin, ry, 15, xMax, ry, 15, pal.hempLight);
+        g.box(xMin, ry, 23, xMax, ry, 23, pal.hempDark, 'fabric');
+        g.box(xMin, ry, 15, xMax, ry, 15, pal.hempLight, 'fabric');
       }
-      strand(g, [[lx, 50, 23], [lx, 46, 23], [lx + (lx === 10 ? 1 : -1), 43, 22]], pal.hempLight);
+      strand(g, [[lx, 50, 23], [lx, 46, 23], [lx + (lx === 10 ? 1 : -1), 43, 22]], pal.hempLight, 0, 'fabric');
     }
   }
 }
 
 function stampPitchedRainCapEaves(g, pal, isLod1) {
   // Top ridge beam connecting left & right A-frame apices (y = 82..86, z = 20..23)
-  g.box(3, 82, 20, 88, 86, 23, pal.cedarDark);
+  g.box(3, 82, 20, 88, 86, 23, pal.cedarDark, 'timber');
 
   // Pitched cedar rain-cap eaves strip sloping front (+Z) and back (-Z)
   for (let step = 0; step <= 13; step += 1) {
@@ -211,27 +211,27 @@ function stampPitchedRainCapEaves(g, pal, isLod1) {
           : pal.cedarMid;
 
     // Front pitched eave boards
-    g.box(2, y, zFront, 89, y + 1, zFront, roofCol);
+    g.box(2, y, zFront, 89, y + 1, zFront, roofCol, 'timber');
     // Rear pitched eave boards
-    g.box(2, y, zBack, 89, y + 1, zBack, roofCol);
+    g.box(2, y, zBack, 89, y + 1, zBack, roofCol, 'timber');
   }
 
   // Carved cedar ridge cap crowning the roof apex (y = 92..94, z = 20..23)
-  g.box(2, 92, 20, 89, 93, 23, pal.cedarDark);
-  g.box(3, 94, 21, 88, 94, 22, pal.cedarLight);
+  g.box(2, 92, 20, 89, 93, 23, pal.cedarDark, 'timber');
+  g.box(3, 94, 21, 88, 94, 22, pal.cedarLight, 'timber');
 
   // Decorative turned bronze finials/pins on ridge ends via lathe
-  lathe(g, 5, 21.5, [[94, 1.3], [95, 0.8]], pal.bronzeBright);
-  lathe(g, 86, 21.5, [[94, 1.3], [95, 0.8]], pal.bronzeBright);
+  lathe(g, 5, 21.5, [[94, 1.3], [95, 0.8]], pal.bronzeBright, 'brass');
+  lathe(g, 86, 21.5, [[94, 1.3], [95, 0.8]], pal.bronzeBright, 'brass');
 
   // Subtle sea-salt frost along rain-cap eave drip edge (LOD0 only)
   if (!isLod1) {
     for (let x = 4; x <= 87; x += 3) {
       if (hash3D(x, 83, 35, 83) > 0.65) {
-        g.set(x, 83, 35, pal.saltPale(x, 83, 35));
+        g.set(x, 83, 35, pal.saltPale(x, 83, 35), 'plaster');
       }
       if (hash3D(x, 83, 8, 91) > 0.65) {
-        g.set(x, 83, 8, pal.saltPale(x, 83, 8));
+        g.set(x, 83, 8, pal.saltPale(x, 83, 8), 'plaster');
       }
     }
   }

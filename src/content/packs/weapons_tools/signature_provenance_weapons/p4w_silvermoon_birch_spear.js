@@ -47,6 +47,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const cx = 22;
   const cz = 10;
 
@@ -76,7 +78,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const MOON_GLOW = 0xa3fff0;
   const MOON_CORE = 0x48c9b0;
 
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat = 'timber') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -103,7 +105,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           } else {
             col = isFacet ? VEINSILVER_LIGHT : VEINSILVER_MID;
           }
-          setVox(cx + dx, y, cz + dz, col, 'metallic_forged');
+          setVox(cx + dx, y, cz + dz, col, isCollar ? 'brass' : 'forged_metal');
         }
       }
     }
@@ -128,12 +130,12 @@ export function build(idOrCtx = {}, maybeCtx) {
           const isEndRing = y === 36 || y === 58 || y === 78 || y === 99;
           const isSpiralGold = ((y + dx + dz) % 4 === 0) && d >= 1.5;
           if (isEndRing) {
-            setVox(cx + dx, y, cz + dz, d > 1.7 ? GOLD_BRIGHT : GOLD_CORD, 'metallic_forged');
+            setVox(cx + dx, y, cz + dz, d > 1.7 ? GOLD_BRIGHT : GOLD_CORD, 'brass');
           } else if (isSpiralGold) {
-            setVox(cx + dx, y, cz + dz, GOLD_CORD, 'metallic_forged');
+            setVox(cx + dx, y, cz + dz, GOLD_CORD, 'brass');
           } else {
             const rib = (y + dx) % 2 === 0;
-            setVox(cx + dx, y, cz + dz, rib ? GRIP_LIGHT : GRIP_MAIN, 'matte_voxel');
+            setVox(cx + dx, y, cz + dz, rib ? GRIP_LIGHT : GRIP_MAIN, 'fur');
           }
         } else {
           // 白桦木皮特有横向皮孔纹与蜂蜡温润木纹
@@ -147,7 +149,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               : dx + dz > 0
                 ? BIRCH_LIGHT
                 : BIRCH_MAIN;
-          setVox(cx + dx, y, cz + dz, col, 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, col, 'timber');
         }
       }
     }
@@ -159,7 +161,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -3; dz <= 3; dz++) {
         if (Math.hypot(dx, dz) <= 2.45) {
           const col = y === 68 ? GOLD_CORD : VEINSILVER_LIGHT;
-          setVox(cx + dx, y, cz + dz, col, 'metallic_forged');
+          setVox(cx + dx, y, cz + dz, col, y === 68 ? 'brass' : 'forged_metal');
         }
       }
     }
@@ -175,7 +177,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dz = -ri; dz <= ri; dz++) {
         if (Math.hypot(dx, dz) <= r + 0.1) {
           const col = y === 123 ? GOLD_BRIGHT : (dx + dz) % 2 === 0 ? GOLD_CORD : GOLD_DEEP;
-          setVox(cx + dx, y, cz + dz, col, 'metallic_forged');
+          setVox(cx + dx, y, cz + dz, col, 'brass');
         }
       }
     }
@@ -199,17 +201,17 @@ export function build(idOrCtx = {}, maybeCtx) {
       const isTip = i === lock.len;
       const col = isTip ? GOLD_CORD : i % 3 === 0 ? EMERALD_BRIGHT : i % 3 === 1 ? EMERALD_MAIN : EMERALD_DEEP;
 
-      setVox(tx, y, tz, col, isTip ? 'metallic_forged' : 'matte_voxel');
+      setVox(tx, y, tz, col, isTip ? 'brass' : 'silk');
       // 保留前一步的 (prevX, y, prevZ) 作为正交桥，确保 100% 6 连通
       if (tx !== prevX || tz !== prevZ) {
-        setVox(prevX, y, prevZ, EMERALD_MAIN, 'matte_voxel');
+        setVox(prevX, y, prevZ, EMERALD_MAIN, 'silk');
       }
       // 丝穗根部与中段双格厚实垂感
       if (i <= 10) {
         const innerX = cx + Math.sign(lock.ox) * Math.max(1, Math.abs(lock.ox) - 1);
         const innerZ = cz + Math.sign(lock.oz) * Math.max(1, Math.abs(lock.oz) - 1);
-        setVox(innerX, y, tz, i % 2 === 0 ? EMERALD_MAIN : EMERALD_DEEP, 'matte_voxel');
-        setVox(tx, y, innerZ, EMERALD_DEEP, 'matte_voxel');
+        setVox(innerX, y, tz, i % 2 === 0 ? EMERALD_MAIN : EMERALD_DEEP, 'silk');
+        setVox(tx, y, innerZ, EMERALD_DEEP, 'silk');
       }
       prevX = tx;
       prevZ = tz;
@@ -227,7 +229,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (Math.abs(dx) + Math.abs(dz) > hw + hd - 2) continue;
         const isEdge = Math.abs(dx) === hw || Math.abs(dz) === hd;
         const col = isEdge ? VEINSILVER_LIGHT : y === 127 || y === 128 ? STEEL_DARK : VEINSILVER_MID;
-        setVox(cx + dx, y, cz + dz, col, 'metallic_forged');
+        setVox(cx + dx, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -239,9 +241,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isCore = dx === 0 && dy === 0;
         const isCorner = Math.abs(dx) === 1 && Math.abs(dy) === 1;
         if (isCorner) {
-          setVox(cx + dx, 128 + dy, cz + s * 4, GOLD_DEEP, 'metallic_forged');
+          setVox(cx + dx, 128 + dy, cz + s * 4, GOLD_DEEP, 'brass');
         } else {
-          setVox(cx + dx, 128 + dy, cz + s * 4, isCore ? MOON_CORE : STEEL_DEEP, isCore ? 'matte_voxel' : 'metallic_forged');
+          setVox(cx + dx, 128 + dy, cz + s * 4, isCore ? MOON_CORE : STEEL_DEEP, isCore ? 'glass' : 'forged_metal');
         }
       }
     }
@@ -264,18 +266,18 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dz = -thickZ; dz <= thickZ; dz++) {
           const isOuterEdge = t > 0.72 || dy === thickY;
           const col = isOuterEdge ? SILVER_EDGE : dz === 0 ? VEINSILVER_LIGHT : VEINSILVER_MID;
-          setVox(iw, iy + dy, cz + dz, col, 'metallic_forged');
+          setVox(iw, iy + dy, cz + dz, col, 'forged_metal');
         }
       }
       if (iw !== prevX && iy !== prevY) {
-        setVox(iw, prevY, cz, VEINSILVER_MID, 'metallic_forged');
+        setVox(iw, prevY, cz, VEINSILVER_MID, 'forged_metal');
       }
       prevX = iw;
       prevY = iy;
     }
     // 挡叉根部新月鎏金饰点
-    setVox(cx + side * 5, 128, cz + 1, GOLD_BRIGHT, 'metallic_forged');
-    setVox(cx + side * 5, 128, cz - 1, GOLD_BRIGHT, 'metallic_forged');
+    setVox(cx + side * 5, 128, cz + 1, GOLD_BRIGHT, 'brass');
+    setVox(cx + side * 5, 128, cz - 1, GOLD_BRIGHT, 'brass');
   }
 
   // =========================================================================
@@ -320,7 +322,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const ripple = (y + adx * 2) % 4;
           col = ripple === 0 ? VEINSILVER_LIGHT : VEINSILVER_MID;
         }
-        setVox(cx + dx, y, cz + dz, col, 'metallic_forged');
+        setVox(cx + dx, y, cz + dz, col, col === GOLD_BRIGHT ? 'brass' : 'forged_metal');
       }
     }
   }

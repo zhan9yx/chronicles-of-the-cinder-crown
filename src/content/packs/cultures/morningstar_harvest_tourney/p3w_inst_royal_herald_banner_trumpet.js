@@ -78,15 +78,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const finishOpts = { ...ctx, lodLevel: lod, lod, lodStep: lod >= 1 ? 2 : 1 };
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const P = {
-    // Polished gold-brass fanfare horn & embossed garland (`metallic_forged`)
+    // Polished gold-brass fanfare horn & embossed garland ('brass')
     goldDeep: 0x8c6318,
     goldDark: coarsePaint('metal', 0xb38324, 3),
     goldMid: coarsePaint('metal', 0xdca93a, 3),
     goldBright: 0xf7da7c,
     goldGleam: 0xfff0b3,
-    // Royal crimson velvet banner & handgrip (`matte_voxel`)
+    // Royal crimson velvet banner & handgrip ('silk')
     velvetDeep: 0x6b0f18,
     velvetCrimson: coarsePaint('silk', 0xa81926, 3),
     velvetBright: 0xd12a38,
@@ -107,7 +109,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d = Math.hypot(dy, dz);
         if (d > rOut || d < rIn) continue;
         const col = dy > 1 ? P.goldGleam : dy < -1 ? P.goldDark : P.goldBright;
-        g.set(x, CY + dy, CZ + dz, col, 'metallic_forged');
+        g.set(x, CY + dy, CZ + dz, col, 'brass');
       }
     }
   }
@@ -136,13 +138,13 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (isGrip) {
           const isCord = x % 3 === 0;
           const gCol = isCord ? P.goldBright : (dy < 0 ? P.velvetDeep : P.velvetCrimson);
-          g.set(x, CY + dy, CZ + dz, gCol, isCord ? 'metallic_forged' : 1);
+          g.set(x, CY + dy, CZ + dz, gCol, isCord ? 'brass' : 'silk');
         } else if (isKnop) {
           const kCol = (x % 2 === 0 && d > 3.2) ? P.goldGleam : dy > 1 ? P.goldBright : P.goldDark;
-          g.set(x, CY + dy, CZ + dz, kCol, 'metallic_forged');
+          g.set(x, CY + dy, CZ + dz, kCol, 'brass');
         } else {
           const bCol = dy >= 2 ? P.goldGleam : dy >= 0 ? P.goldBright : dy === -1 ? P.goldMid : P.goldDark;
-          g.set(x, CY + dy, CZ + dz, bCol, 'metallic_forged');
+          g.set(x, CY + dy, CZ + dz, bCol, 'brass');
         }
       }
     }
@@ -150,7 +152,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Four brazed brass banner-suspension loops along the underside of the tube (`x = 48, 66, 84, 102`)
   for (const lx of [48, 66, 84, 102]) {
-    clampBox(g, lx - 1, CY - 5, CZ - 1, lx + 1, CY - 2, CZ + 1, P.goldBright, 'metallic_forged');
+    clampBox(g, lx - 1, CY - 5, CZ - 1, lx + 1, CY - 2, CZ + 1, P.goldBright, 'brass');
     g.clear(lx, CY - 4, CZ);
   }
 
@@ -178,10 +180,10 @@ export function build(idOrCtx = {}, maybeCtx) {
           // Engraved baroque gold-garland rim collar with ruby enamel studs
           const isRuby = x === 146 && Math.abs(Math.sin(ang * 6)) < 0.14;
           if (isRuby) {
-            g.set(x, py, pz, P.enamelRuby);
+            g.set(x, py, pz, P.enamelRuby, 'glaze');
           } else {
             const gCol = (Math.round(ang * 12) + x) % 2 === 0 ? P.goldGleam : P.goldBright;
-            g.set(x, py, pz, gCol, 'metallic_forged');
+            g.set(x, py, pz, gCol, 'brass');
           }
         } else {
           // Burnished outer bell vs deeper shaded inner throat cavity
@@ -195,7 +197,7 @@ export function build(idOrCtx = {}, maybeCtx) {
                 : dy > -rOut * 0.4
                   ? P.goldMid
                   : P.goldDark;
-          g.set(x, py, pz, col, 'metallic_forged');
+          g.set(x, py, pz, col, 'brass');
         }
       }
     }
@@ -211,7 +213,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Gold hanging cords tying the banner top hem to the 4 brass suspension loops (`y = 40..42`)
   for (const lx of [48, 66, 84, 102]) {
-    clampBox(g, lx, 40, CZ, lx, 42, CZ + 1, P.goldBright, 'metallic_forged');
+    clampBox(g, lx, 40, CZ, lx, 42, CZ + 1, P.goldBright, 'brass');
   }
 
   // Double-sided draped crimson velvet tabard with gold brocade border, Morningstar crest & gold fringe
@@ -226,7 +228,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let y = 0; y < hemY; y += 1) {
       if (y === 0 && x % 2 === 1) continue; // Crisp separated fringe tips at ground contact
       const fCol = (x + y) % 3 === 0 ? P.goldGleam : P.goldBright;
-      clampBox(g, x, y, waveZ, x, y, waveZ + 1, fCol, 'metallic_forged');
+      clampBox(g, x, y, waveZ, x, y, waveZ + 1, fCol, 'brass');
     }
 
     // Main banner cloth (`y = hemY..40`)
@@ -241,11 +243,11 @@ export function build(idOrCtx = {}, maybeCtx) {
         : Math.sin((x - bxMin) * 0.17) < -0.45
           ? P.velvetDeep
           : P.velvetCrimson;
-      let mat = 1;
+      let mat = 'silk';
 
       if (isOuterGold || isInnerGoldLine) {
         col = (x + y) % 3 === 0 ? P.goldGleam : P.goldBright;
-        mat = 'metallic_forged';
+        mat = 'brass';
       } else {
         // Woven Kingdom of Morningstar 8-pointed golden sunburst emblem centered at (bCenterX, bCenterY)
         const dx = x - bCenterX;
@@ -255,23 +257,23 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Royal-blue heraldic shield/medallion backdrop (`r <= 11.5`)
         if (r <= 11.5 && r > 10.2) {
           col = P.goldMid;
-          mat = 'metallic_forged';
+          mat = 'brass';
         } else if (r <= 10.2) {
           col = P.royalBlue;
-          mat = 1;
+          mat = 'silk';
 
           // Radiant 8-pointed golden Morningstar sunburst rays
           const isAxisRay = (Math.abs(dx) <= 1.2 && Math.abs(dy) <= 9.5) || (Math.abs(dy) <= 1.2 && Math.abs(dx) <= 9.5);
           const isDiagRay = Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1.15 && r <= 7.8;
           if (r <= 2.3) {
             col = P.ivoryStar;
-            mat = 1;
+            mat = 'silk';
           } else if (r <= 4.0) {
             col = P.goldGleam;
-            mat = 'metallic_forged';
+            mat = 'brass';
           } else if (isAxisRay || isDiagRay) {
             col = r > 6.5 ? P.goldBright : P.goldGleam;
-            mat = 'metallic_forged';
+            mat = 'brass';
           }
         }
       }

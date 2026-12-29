@@ -267,7 +267,7 @@ function createPalette() {
     brassBright: paint('metal', 0xd9ac4b),
     brassAged: paint('metal', 0xa87e32),
     ironDark: paint('metal', 0x363134),
-    ivoryTag: paint('ashlar', 0xede5d3),
+    ivoryTag: paint('glaze', 0xede5d3),
   };
 }
 
@@ -277,120 +277,120 @@ function buildSlantedStringer(g, x0, x1, yStart, zStart, yEnd, zEnd, halfDepth, 
     const t = (y - yStart) / steps;
     const zc = Math.round(zStart + (zEnd - zStart) * t);
     const yTop = Math.min(yEnd, y + 1);
-    g.box(x0, y, zc - halfDepth, x1, yTop, zc + halfDepth, mat);
+    g.box(x0, y, zc - halfDepth, x1, yTop, zc + halfDepth, mat, 'timber');
   }
 }
 
 function buildFinial(g, P, cx, cz, yBase) {
-  g.box(cx - 3, yBase, cz - 3, cx + 3, yBase + 1, cz + 3, P.brassAged, MAT_METAL);
-  g.box(cx - 2, yBase + 2, cz - 2, cx + 2, yBase + 4, cz + 2, P.brassBright, MAT_METAL);
-  g.box(cx - 1, yBase + 5, cz - 1, cx + 1, yBase + 7, cz + 1, P.brassBright, MAT_METAL);
-  g.box(cx, yBase + 8, cz, cx, yBase + 8, cz, P.brassBright, MAT_METAL);
+  g.box(cx - 3, yBase, cz - 3, cx + 3, yBase + 1, cz + 3, P.brassAged, 'brass');
+  g.box(cx - 2, yBase + 2, cz - 2, cx + 2, yBase + 4, cz + 2, P.brassBright, 'brass');
+  g.box(cx - 1, yBase + 5, cz - 1, cx + 1, yBase + 7, cz + 1, P.brassBright, 'brass');
+  g.box(cx, yBase + 8, cz, cx, yBase + 8, cz, P.brassBright, 'brass');
 }
 
 function buildEmptySpindleTier(g, P, yCenter, zCenter) {
   // Left & right carved rosewood U-shaped cradle saddles mounted on uprights
   for (const sx of [12, 111]) {
-    g.box(sx - 4, yCenter - 4, zCenter - 4, sx + 4, yCenter - 1, zCenter + 4, P.rosewoodDeep);
-    g.box(sx - 4, yCenter - 1, zCenter - 4, sx + 4, yCenter + 2, zCenter - 2, P.cherryWarm);
-    g.box(sx - 4, yCenter - 1, zCenter + 2, sx + 4, yCenter + 2, zCenter + 4, P.cherryWarm);
+    g.box(sx - 4, yCenter - 4, zCenter - 4, sx + 4, yCenter - 1, zCenter + 4, P.rosewoodDeep, 'timber');
+    g.box(sx - 4, yCenter - 1, zCenter - 4, sx + 4, yCenter + 2, zCenter - 2, P.cherryWarm, 'timber');
+    g.box(sx - 4, yCenter - 1, zCenter + 2, sx + 4, yCenter + 2, zCenter + 4, P.cherryWarm, 'timber');
     // Brass retaining cradle saddle lining & front size-gauge plaque
-    g.box(sx - 3, yCenter - 1, zCenter - 1, sx + 3, yCenter - 1, zCenter + 1, P.brassAged, MAT_METAL);
-    g.box(sx - 3, yCenter - 4, zCenter + 5, sx + 3, yCenter - 1, zCenter + 5, P.brassBright, MAT_METAL);
-    g.box(sx - 2, yCenter - 3, zCenter + 6, sx + 2, yCenter - 2, zCenter + 6, P.ivoryTag);
+    g.box(sx - 3, yCenter - 1, zCenter - 1, sx + 3, yCenter - 1, zCenter + 1, P.brassAged, 'brass');
+    g.box(sx - 3, yCenter - 4, zCenter + 5, sx + 3, yCenter - 1, zCenter + 5, P.brassBright, 'brass');
+    g.box(sx - 2, yCenter - 3, zCenter + 6, sx + 2, yCenter - 2, zCenter + 6, P.ivoryTag, 'glaze');
   }
 
   // Empty turned cherrywood roll bar spanning between the two cradles (x = 18..105)
-  g.box(18, yCenter - 1, zCenter - 1, 105, yCenter + 1, zCenter + 1, P.cherryLight);
-  g.box(18, yCenter, zCenter - 1, 105, yCenter, zCenter + 1, P.cherryWarm);
+  g.box(18, yCenter - 1, zCenter - 1, 105, yCenter + 1, zCenter + 1, P.cherryLight, 'timber');
+  g.box(18, yCenter, zCenter - 1, 105, yCenter, zCenter + 1, P.cherryWarm, 'timber');
 
   // Turned stepped brass end caps (left & right)
   for (const [ex0, ex1, collarX] of [
     [10, 17, 18],
     [106, 113, 105],
   ]) {
-    g.box(ex0, yCenter - 1, zCenter - 1, ex1, yCenter + 1, zCenter + 1, P.brassBright, MAT_METAL);
-    g.box(collarX, yCenter - 2, zCenter - 2, collarX, yCenter + 2, zCenter + 2, P.brassAged, MAT_METAL);
+    g.box(ex0, yCenter - 1, zCenter - 1, ex1, yCenter + 1, zCenter + 1, P.brassBright, 'brass');
+    g.box(collarX, yCenter - 2, zCenter - 2, collarX, yCenter + 2, zCenter + 2, P.brassAged, 'brass');
   }
 
   // Anti-slip brass positioning collars dividing left/center/right bolt bays
   for (const cx of [38, 62, 85]) {
-    g.box(cx - 1, yCenter - 2, zCenter - 2, cx, yCenter + 2, zCenter + 2, P.brassBright, MAT_METAL);
+    g.box(cx - 1, yCenter - 2, zCenter - 2, cx, yCenter + 2, zCenter + 2, P.brassBright, 'brass');
   }
 }
 
 function buildRackVoxels(g, P) {
   // 1. Carved rosewood shoe skids flush on Y = 0 (left x = 8..16, right x = 107..115)
   for (const sx of [12, 111]) {
-    g.box(sx - 4, 0, 6, sx + 4, 5, 55, P.rosewoodDeep);
-    g.box(sx - 3, 6, 10, sx + 3, 9, 51, P.rosewoodMain);
+    g.box(sx - 4, 0, 6, sx + 4, 5, 55, P.rosewoodDeep, 'timber');
+    g.box(sx - 3, 6, 10, sx + 3, 9, 51, P.rosewoodMain, 'timber');
     // Protective brass toe & heel kick-caps
-    g.box(sx - 4, 0, 6, sx + 4, 3, 8, P.brassAged, MAT_METAL);
-    g.box(sx - 4, 0, 53, sx + 4, 3, 55, P.brassAged, MAT_METAL);
+    g.box(sx - 4, 0, 6, sx + 4, 3, 8, P.brassAged, 'brass');
+    g.box(sx - 4, 0, 53, sx + 4, 3, 55, P.brassAged, 'brass');
     // Side brass rosette bosses
-    g.box(sx - 5, 3, 28, sx - 5, 4, 33, P.brassBright, MAT_METAL);
-    g.box(sx + 5, 3, 28, sx + 5, 4, 33, P.brassBright, MAT_METAL);
+    g.box(sx - 5, 3, 28, sx - 5, 4, 33, P.brassBright, 'brass');
+    g.box(sx + 5, 3, 28, sx + 5, 4, 33, P.brassBright, 'brass');
   }
 
   // 2. Lower base stretchers (front & rear)
-  g.box(16, 2, 10, 107, 6, 14, P.rosewoodDeep);
-  g.box(16, 2, 48, 107, 6, 52, P.rosewoodDeep);
+  g.box(16, 2, 10, 107, 6, 14, P.rosewoodDeep, 'timber');
+  g.box(16, 2, 48, 107, 6, 52, P.rosewoodDeep, 'timber');
   for (const rx of [28, 62, 95]) {
-    g.box(rx - 1, 3, 53, rx + 1, 5, 53, P.brassBright, MAT_METAL);
+    g.box(rx - 1, 3, 53, rx + 1, 5, 53, P.brassBright, 'brass');
   }
 
   // 3. Lower empty slatted flat bolt-rest deck (y = 10..14, z = 14..41)
-  g.box(14, 10, 14, 109, 12, 16, P.rosewoodMain);
-  g.box(14, 10, 39, 109, 12, 41, P.rosewoodMain);
+  g.box(14, 10, 14, 109, 12, 16, P.rosewoodMain, 'timber');
+  g.box(14, 10, 39, 109, 12, 41, P.rosewoodMain, 'timber');
   for (let z = 17; z <= 38; z += 3) {
-    g.box(14, 12, z, 109, 13, z + 1, P.cherryWarm);
+    g.box(14, 12, z, 109, 13, z + 1, P.cherryWarm, 'timber');
   }
   // Low wooden divider ribs creating two empty reserve bolt cradles (left & right)
   for (const dx of [15, 61, 107]) {
-    g.box(dx, 14, 15, dx + 1, 17, 40, P.rosewoodDeep);
-    g.box(dx, 18, 16, dx + 1, 18, 39, P.brassAged, MAT_METAL);
+    g.box(dx, 14, 15, dx + 1, 17, 40, P.rosewoodDeep, 'timber');
+    g.box(dx, 18, 16, dx + 1, 18, 39, P.brassAged, 'brass');
   }
 
   // 4. Front waist-low draper's measuring ledge (y = 20..24, z = 42..54, surfaceTopY = 0.384m)
   for (const bx of [12, 44, 79, 111]) {
-    g.box(bx - 2, 10, 42, bx + 2, 19, 46, P.rosewoodDeep);
-    g.box(bx - 2, 15, 47, bx + 2, 19, 51, P.rosewoodMain);
+    g.box(bx - 2, 10, 42, bx + 2, 19, 46, P.rosewoodDeep, 'timber');
+    g.box(bx - 2, 15, 47, bx + 2, 19, 51, P.rosewoodMain, 'timber');
   }
   // Main empty cherrywood measuring tabletop flush at y = 24
-  g.box(10, 20, 42, 113, 23, 54, P.rosewoodMain);
-  g.box(12, 23, 43, 111, 24, 53, P.cherryWarm);
+  g.box(10, 20, 42, 113, 23, 54, P.rosewoodMain, 'timber');
+  g.box(12, 23, 43, 111, 24, 53, P.cherryWarm, 'timber');
   // Low rear stop rail along the back of the measuring ledge
-  g.box(12, 24, 42, 111, 26, 43, P.rosewoodDeep);
+  g.box(12, 24, 42, 111, 26, 43, P.rosewoodDeep, 'timber');
   // Flush inlaid brass yardstick rule along front lip (no baked shears or cloth)
-  g.box(18, 24, 51, 105, 24, 52, P.brassBright, MAT_METAL);
+  g.box(18, 24, 51, 105, 24, 52, P.brassBright, 'brass');
   for (let tx = 20; tx <= 104; tx += 6) {
-    g.box(tx, 24, 51, tx, 24, 51, P.ironDark, MAT_METAL);
+    g.box(tx, 24, 51, tx, 24, 51, P.ironDark, 'iron');
   }
 
   // 5. Stepped A-frame slanted uprights (left x = 12, right x = 111)
   for (const sx of [12, 111]) {
     buildSlantedStringer(g, sx - 3, sx + 3, 10, 46, 102, 22, 3, P.rosewoodDeep);
     buildSlantedStringer(g, sx - 3, sx + 3, 10, 11, 102, 18, 3, P.rosewoodDeep);
-    g.box(sx - 2, 42, 14, sx + 2, 45, 36, P.cherryWarm);
-    g.box(sx - 2, 66, 16, sx + 2, 69, 30, P.cherryWarm);
-    g.box(sx - 2, 90, 17, sx + 2, 93, 24, P.cherryWarm);
-    g.box(sx - 4, 101, 16, sx + 4, 104, 24, P.rosewoodMain);
+    g.box(sx - 2, 42, 14, sx + 2, 45, 36, P.cherryWarm, 'timber');
+    g.box(sx - 2, 66, 16, sx + 2, 69, 30, P.cherryWarm, 'timber');
+    g.box(sx - 2, 90, 17, sx + 2, 93, 24, P.cherryWarm, 'timber');
+    g.box(sx - 4, 101, 16, sx + 4, 104, 24, P.rosewoodMain, 'timber');
     buildFinial(g, P, sx, 20, 105);
   }
 
   // 6. Finished rear open-work lattice frame (z = 11..14, y = 14..98)
-  g.box(15, 38, 12, 108, 41, 14, P.rosewoodMain);
-  g.box(15, 68, 14, 108, 71, 16, P.rosewoodMain);
-  g.box(15, 96, 16, 108, 99, 18, P.rosewoodMain);
+  g.box(15, 38, 12, 108, 41, 14, P.rosewoodMain, 'timber');
+  g.box(15, 68, 14, 108, 71, 16, P.rosewoodMain, 'timber');
+  g.box(15, 96, 16, 108, 99, 18, P.rosewoodMain, 'timber');
   for (const vx of [28, 45, 62, 79, 95]) {
     buildSlantedStringer(g, vx - 1, vx + 1, 14, 12, 96, 17, 1, P.cherryWarm);
   }
 
   // 7. Ornate top crown arch & central brass tailor's guild header plaque (y = 99..106)
-  g.box(15, 99, 17, 108, 103, 23, P.rosewoodDeep);
-  g.box(22, 104, 18, 101, 106, 22, P.cherryWarm);
-  g.box(46, 101, 24, 77, 105, 24, P.brassBright, MAT_METAL);
-  g.box(50, 102, 25, 73, 104, 25, P.ivoryTag);
+  g.box(15, 99, 17, 108, 103, 23, P.rosewoodDeep, 'timber');
+  g.box(22, 104, 18, 101, 106, 22, P.cherryWarm, 'timber');
+  g.box(46, 101, 24, 77, 105, 24, P.brassBright, 'brass');
+  g.box(50, 102, 25, 73, 104, 25, P.ivoryTag, 'glaze');
 
   // 8. Three stepped empty brass-capped bolt spindles (no baked silk bolts)
   buildEmptySpindleTier(g, P, 46, 36); // Lower tier: y = 0.736m, z = +0.080m

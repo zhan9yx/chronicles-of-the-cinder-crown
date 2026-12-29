@@ -236,11 +236,11 @@ function buildCradleTier(g, baseY, armReach, pal) {
       const gz = CZ + dz * step;
       // Main horizontal iron support arm
       if (dx !== 0) {
-        g.box(gx, baseY - 2, CZ - 2, gx + 1, baseY + 1, CZ + 3, pal.ironDark);
-        g.set(gx, baseY, CZ, pal.ironMid);
+        g.box(gx, baseY - 2, CZ - 2, gx + 1, baseY + 1, CZ + 3, pal.ironDark, 'iron');
+        g.set(gx, baseY, CZ, pal.ironMid, 'iron');
       } else {
-        g.box(CX - 2, baseY - 2, gz, CX + 3, baseY + 1, gz + 1, pal.ironDark);
-        g.set(CX, baseY, gz, pal.ironMid);
+        g.box(CX - 2, baseY - 2, gz, CX + 3, baseY + 1, gz + 1, pal.ironDark, 'iron');
+        g.set(CX, baseY, gz, pal.ironMid, 'iron');
       }
 
       // Curved diagonal under-brace strut from pillar up to mid-arm
@@ -248,9 +248,9 @@ function buildCradleTier(g, baseY, armReach, pal) {
         const t = (step - 7) / Math.max(1, armReach - 13);
         const by = Math.round(baseY - 9 + t * 7);
         if (dx !== 0) {
-          g.box(gx, by, CZ - 1, gx + 1, by + 2, CZ + 2, pal.ironMid);
+          g.box(gx, by, CZ - 1, gx + 1, by + 2, CZ + 2, pal.ironMid, 'iron');
         } else {
-          g.box(CX - 1, by, gz, CX + 2, by + 2, gz + 1, pal.ironMid);
+          g.box(CX - 1, by, gz, CX + 2, by + 2, gz + 1, pal.ironMid, 'iron');
         }
       }
     }
@@ -270,10 +270,11 @@ function buildCradleTier(g, baseY, armReach, pal) {
           const col = isTopStrap
             ? (Math.abs(side) >= 7 ? pal.ironMid : pal.ironDark)
             : (gy === baseY + 1 ? pal.oakDark : pal.oakMain);
+          const mat = isTopStrap ? 'iron' : 'timber';
           if (dx !== 0) {
-            g.box(gx - 1, gy, gz, gx + 2, gy + 1, gz + 1, col);
+            g.box(gx - 1, gy, gz, gx + 2, gy + 1, gz + 1, col, mat);
           } else {
-            g.box(gx, gy, gz - 1, gx + 1, gy + 1, gz + 2, col);
+            g.box(gx, gy, gz - 1, gx + 1, gy + 1, gz + 2, col, mat);
           }
         }
       }
@@ -289,9 +290,9 @@ function buildCradleTier(g, baseY, armReach, pal) {
       const rz = gz - CZ;
       if (inOctagon(rx, rz, outerR) && !inOctagon(rx, rz, innerR)) {
         const isCorner = Math.abs(rx) >= outerR - 2 || Math.abs(rz) >= outerR - 2;
-        g.set(gx, baseY - 2, gz, isCorner ? pal.ironDark : pal.oakDark);
-        g.set(gx, baseY - 1, gz, isCorner ? pal.ironMid : pal.oakMain);
-        g.set(gx, baseY, gz, pal.oakDark);
+        g.set(gx, baseY - 2, gz, isCorner ? pal.ironDark : pal.oakDark, isCorner ? 'iron' : 'timber');
+        g.set(gx, baseY - 1, gz, isCorner ? pal.ironMid : pal.oakMain, isCorner ? 'iron' : 'timber');
+        g.set(gx, baseY, gz, pal.oakDark, 'timber');
       }
     }
   }
@@ -331,7 +332,8 @@ export function build(id = entryId, ctx = {}) {
             gx,
             gy,
             gz,
-            gy === 0 ? pal.stoneDark : (isRim ? pal.stoneLight : (isJoint ? pal.stoneDark : pal.stoneMain))
+            gy === 0 ? pal.stoneDark : (isRim ? pal.stoneLight : (isJoint ? pal.stoneDark : pal.stoneMain)),
+            'ashlar',
           );
         } else {
           const isIronHoop = (gy === 6 || gy === 7) && !inOctagon(dx, dz, r - 1);
@@ -340,7 +342,8 @@ export function build(id = entryId, ctx = {}) {
             gx,
             gy,
             gz,
-            isRivet ? pal.ironRivet : (isIronHoop ? pal.ironDark : (gy === 8 ? pal.oakLight : pal.oakDark))
+            isRivet ? pal.ironRivet : (isIronHoop ? pal.ironDark : (gy === 8 ? pal.oakLight : pal.oakDark)),
+            isRivet || isIronHoop ? 'iron' : 'timber',
           );
         }
       }
@@ -364,12 +367,12 @@ export function build(id = entryId, ctx = {}) {
           const isBrassStud = gy === 21 || gy === 45 || gy === 69
             ? (Math.abs(dx) <= 1 || Math.abs(dz) <= 1)
             : false;
-          g.set(gx, gy, gz, isBrassStud ? pal.brassGold : pal.ironDark);
+          g.set(gx, gy, gz, isBrassStud ? pal.brassGold : pal.ironDark, isBrassStud ? 'brass' : 'iron');
         } else if (isCapital || isPlinthCollar) {
-          g.set(gx, gy, gz, gy === 84 || gy === 8 ? pal.oakDark : pal.oakMain);
+          g.set(gx, gy, gz, gy === 84 || gy === 8 ? pal.oakDark : pal.oakMain, 'timber');
         } else {
           const isFlute = (Math.abs(dx) === 3 || Math.abs(dz) === 3) && !inOctagon(dx, dz, r - 1);
-          g.set(gx, gy, gz, isFlute ? pal.oakDark : (((dx + dz) & 1) === 0 ? pal.oakMain : pal.oakLight));
+          g.set(gx, gy, gz, isFlute ? pal.oakDark : (((dx + dz) & 1) === 0 ? pal.oakMain : pal.oakLight), 'timber');
         }
       }
     }
@@ -393,13 +396,14 @@ export function build(id = entryId, ctx = {}) {
         if (gy === 44) {
           // Low raised brass-trimmed outer drip curb only along perimeter
           if (isOuterEdge) {
-            g.set(gx, gy, gz, ((dx + dz) % 4 === 0) ? pal.brassGold : pal.oakDark);
+            const isStud = (dx + dz) % 4 === 0;
+            g.set(gx, gy, gz, isStud ? pal.brassGold : pal.oakDark, isStud ? 'brass' : 'timber');
           }
         } else if (gy === 43) {
           const isDrainGroove = !isOuterEdge && (Math.abs(dx) === 15 || Math.abs(dz) === 15);
-          g.set(gx, gy, gz, isOuterEdge ? pal.oakDark : (isDrainGroove ? pal.oakDark : pal.oakLight));
+          g.set(gx, gy, gz, isOuterEdge ? pal.oakDark : (isDrainGroove ? pal.oakDark : pal.oakLight), 'timber');
         } else {
-          g.set(gx, gy, gz, gy === 40 ? pal.ironDark : pal.oakMain);
+          g.set(gx, gy, gz, gy === 40 ? pal.ironDark : pal.oakMain, gy === 40 ? 'iron' : 'timber');
         }
       }
     }
@@ -407,22 +411,22 @@ export function build(id = entryId, ctx = {}) {
 
   // 5. Top brewery brass crest plaque & turned brass finial (`text` port target, gy = 84..94)
   // Forged-iron scrolled plaque frame atop octagonal capital
-  g.box(27, 84, 36, 49, 92, 40, pal.ironDark);
-  g.box(28, 85, 36, 48, 91, 40, pal.brassDeep);
+  g.box(27, 84, 36, 49, 92, 40, pal.ironDark, 'iron');
+  g.box(28, 85, 36, 48, 91, 40, pal.brassDeep, 'brass');
   // Front & rear burnished brass emblem faces
-  g.box(29, 86, 36, 47, 90, 41, pal.brassGold);
-  g.box(30, 86, 35, 46, 90, 36, pal.brassGold);
+  g.box(29, 86, 36, 47, 90, 41, pal.brassGold, 'brass');
+  g.box(30, 86, 35, 46, 90, 36, pal.brassGold, 'brass');
   // Corner bright rivets & embossed central brewery cask-and-barley crest
   for (const rx of [29, 46]) {
     for (const ry of [86, 89]) {
-      g.set(rx, ry, 40, pal.brassBright);
+      g.set(rx, ry, 40, pal.brassBright, 'brass');
     }
   }
-  g.box(35, 87, 40, 41, 89, 41, pal.oakDark);
-  g.box(36, 87, 40, 40, 89, 41, pal.brassBright);
+  g.box(35, 87, 40, 41, 89, 41, pal.oakDark, 'timber');
+  g.box(36, 87, 40, 40, 89, 41, pal.brassBright, 'brass');
   // Turned brass crown finial knob
-  g.box(36, 92, 37, 40, 94, 39, pal.brassDeep);
-  g.box(37, 93, 37, 39, 95, 39, pal.brassBright);
+  g.box(36, 92, 37, 40, 94, 39, pal.brassDeep, 'brass');
+  g.box(37, 93, 37, 39, 95, 39, pal.brassBright, 'brass');
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

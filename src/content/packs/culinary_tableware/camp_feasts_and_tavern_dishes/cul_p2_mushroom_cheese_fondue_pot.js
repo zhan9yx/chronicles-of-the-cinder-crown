@@ -72,7 +72,7 @@ function buildRechaudStandAndBurner(g, pal) {
       [1, 14.2],
     ],
     pal.ironDark,
-    'hammered_iron'
+    'iron'
   );
 
   // Raised wrought-iron lip on the lower burner tray (gy = 2)
@@ -80,7 +80,7 @@ function buildRechaudStandAndBurner(g, pal) {
     for (let dx = -15; dx <= 15; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 13.0 && r <= 14.5) {
-        g.set(CX + dx, 2, CZ + dz, pal.ironHighlight(CX + dx, 2, CZ + dz), 'hammered_iron');
+        g.set(CX + dx, 2, CZ + dz, pal.ironHighlight(CX + dx, 2, CZ + dz), 'iron');
       }
     }
   }
@@ -98,16 +98,16 @@ function buildRechaudStandAndBurner(g, pal) {
       [6, 4.6],
     ],
     pal.brassMid,
-    'hammered_iron'
+    'iron'
   );
   // Darkened burner wick well ring at gy = 6 (unlit metal mesh recess, zero flame voxels)
   for (let dz = -4; dz <= 4; dz += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r <= 2.4) {
-        g.set(CX + dx, 6, CZ + dz, pal.ironDark(CX + dx, 6, CZ + dz), 'hammered_iron');
+        g.set(CX + dx, 6, CZ + dz, pal.ironDark(CX + dx, 6, CZ + dz), 'iron');
       } else if (r <= 4.3) {
-        g.set(CX + dx, 6, CZ + dz, pal.brassBright(CX + dx, 6, CZ + dz), 'hammered_iron');
+        g.set(CX + dx, 6, CZ + dz, pal.brassBright(CX + dx, 6, CZ + dz), 'iron');
       }
     }
   }
@@ -121,7 +121,7 @@ function buildRechaudStandAndBurner(g, pal) {
     ],
     pal.brassBright,
     0.55,
-    'hammered_iron'
+    'iron'
   );
 
   // 3. Three wrought-iron tripod legs with grounded feet and graceful scroll arches
@@ -131,7 +131,7 @@ function buildRechaudStandAndBurner(g, pal) {
     const sa = Math.sin(ang);
 
     // Flat grounded iron foot pad at gy = 0..1
-    g.ellipsoid(CX + ca * 16.5, 0.6, CZ + sa * 16.5, 2.0, 0.9, 2.0, pal.ironDark, 'hammered_iron');
+    g.ellipsoid(CX + ca * 16.5, 0.6, CZ + sa * 16.5, 2.0, 0.9, 2.0, pal.ironDark, 'iron');
 
     // Main curved wrought-iron tripod leg rising from base foot up to support ring
     strand(
@@ -144,7 +144,7 @@ function buildRechaudStandAndBurner(g, pal) {
       ],
       pal.ironBody,
       0.85,
-      'hammered_iron'
+      'iron'
     );
 
     // Lower radial strut tying each foot into the central burner saucer
@@ -156,7 +156,7 @@ function buildRechaudStandAndBurner(g, pal) {
       ],
       pal.ironDark,
       0.75,
-      'hammered_iron'
+      'iron'
     );
 
     // Decorative wrought-iron side scroll brace at mid-height
@@ -170,7 +170,7 @@ function buildRechaudStandAndBurner(g, pal) {
       ],
       pal.ironHighlight,
       0,
-      'hammered_iron'
+      'iron'
     );
   }
 
@@ -183,7 +183,7 @@ function buildRechaudStandAndBurner(g, pal) {
           const x = CX + dx;
           const z = CZ + dz;
           const col = y === 14 ? pal.ironHighlight(x, y, z) : pal.ironBody(x, y, z);
-          g.set(x, y, z, col, 'hammered_iron');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
@@ -239,7 +239,7 @@ function buildSwissCaquelonPot(g, pal) {
         } else {
           col = pal.caquelonRed(x, y, z);
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -252,10 +252,10 @@ function buildSwissCaquelonPot(g, pal) {
     const hrZ = 2.6 - t * 0.35 + (i >= 9 ? 0.35 : 0);
     const hrY = 2.1 - t * 0.25;
     const colFn = i >= 10 ? pal.caquelonRedBright : pal.caquelonRed;
-    g.ellipsoid(hx, hy, CZ, 1.3, hrY, hrZ, colFn, 'glazed_ceramic');
+    g.ellipsoid(hx, hy, CZ, 1.3, hrY, hrZ, colFn, 'glaze');
   }
   // Subtle hollow thumb indentation on top of the stubby ceramic handle
-  g.ellipsoid(CX + 23.5, 25.2, CZ, 2.2, 0.65, 1.15, pal.caquelonRedDark, 'glazed_ceramic');
+  g.ellipsoid(CX + 23.5, 25.2, CZ, 2.2, 0.65, 1.15, pal.caquelonRedDark, 'glaze');
 }
 
 /**
@@ -274,7 +274,7 @@ function buildCheeseAndPorciniSurface(g, pal, isLod1) {
         const z = CZ + dz;
 
         if (y < 24) {
-          g.set(x, y, z, pal.cheeseGold(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.cheeseGold(x, y, z), 'glaze');
         } else {
           // Spiral melted cheese swirl pattern across the top surface (gy = 24)
           const theta = Math.atan2(dz, dx);
@@ -285,7 +285,7 @@ function buildCheeseAndPorciniSurface(g, pal, isLod1) {
           } else if (swirl < -0.45) {
             col = pal.cheeseAmber(x, y, z);
           }
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -298,7 +298,7 @@ function buildCheeseAndPorciniSurface(g, pal, isLod1) {
       if (r >= 14.3 && r <= 15.5) {
         const theta = Math.atan2(dz, dx);
         if (Math.sin(theta * 5 + 0.4) > -0.25) {
-          g.set(CX + dx, 25, CZ + dz, pal.cheeseAmber(CX + dx, 25, CZ + dz), 'glazed_ceramic');
+          g.set(CX + dx, 25, CZ + dz, pal.cheeseAmber(CX + dx, 25, CZ + dz), 'glaze');
         }
       }
     }
@@ -381,7 +381,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
           const isCrust = Math.abs(dx) === 2 || Math.abs(dz) === 2 || dy === 2;
           const isCheeseDip = dy <= -1;
           if (isCheeseDip) {
-            g.set(x, y, z, pal.cheeseHighlight(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.cheeseHighlight(x, y, z), 'glaze');
           } else if (isCrust) {
             g.set(x, y, z, pal.breadCrust(x, y, z));
           } else {
@@ -402,7 +402,8 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       [CX - 20, 35, CZ - 17],
     ],
     pal.woodWalnut,
-    0.85
+    0.85,
+    'timber'
   );
   // Decorative red-enamel handle tip marker
   g.ellipsoid(CX - 20.4, 35.4, CZ - 17.4, 0.9, 0.9, 0.9, pal.caquelonRedBright);
@@ -416,7 +417,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
     ],
     pal.ironHighlight,
     0,
-    'hammered_iron'
+    'iron'
   );
   // Fine twin fork prongs spearing the bread cube (LOD0 detail)
   if (!isLod1) {
@@ -428,7 +429,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       ],
       pal.ironHighlight,
       0,
-      'hammered_iron'
+      'iron'
     );
     strand(
       g,
@@ -438,7 +439,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       ],
       pal.ironHighlight,
       0,
-      'hammered_iron'
+      'iron'
     );
   }
   stampBreadCube(CX - 3, 26, CZ - 1);
@@ -452,10 +453,11 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       [CX + 11, 35, CZ + 20],
     ],
     pal.woodOak,
-    0.85
+    0.85,
+    'timber'
   );
   // Decorative golden-brass handle tip ring
-  g.ellipsoid(CX + 11.3, 35.3, CZ + 20.3, 0.9, 0.9, 0.9, pal.brassBright, 'hammered_iron');
+  g.ellipsoid(CX + 11.3, 35.3, CZ + 20.3, 0.9, 0.9, 0.9, pal.brassBright, 'iron');
   // Steel fork shaft angled down toward center-right
   strand(
     g,
@@ -466,7 +468,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
     ],
     pal.ironHighlight,
     0,
-    'hammered_iron'
+    'iron'
   );
   if (!isLod1) {
     strand(
@@ -477,7 +479,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       ],
       pal.ironHighlight,
       0,
-      'hammered_iron'
+      'iron'
     );
     strand(
       g,
@@ -487,7 +489,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
       ],
       pal.ironHighlight,
       0,
-      'hammered_iron'
+      'iron'
     );
   }
   stampBreadCube(CX + 2, 28, CZ + 3);
@@ -502,7 +504,7 @@ function buildDippingForksAndBread(g, pal, isLod1) {
     ],
     pal.cheeseHighlight,
     0,
-    'glazed_ceramic'
+    'glaze'
   );
 }
 
@@ -510,6 +512,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     ironBody: paint('metal', 0x2c2f33),
     ironDark: paint('metal', 0x1e2124),

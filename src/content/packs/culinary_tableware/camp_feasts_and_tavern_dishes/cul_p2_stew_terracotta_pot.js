@@ -83,7 +83,7 @@ function buildWovenStrawTrivet(g, pal) {
         } else {
           col = pal.strawMid(x, y, z);
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'thatch');
       }
     }
   }
@@ -131,7 +131,7 @@ function buildTerracottaCasserolePot(g, pal, isLod1) {
             : y >= 20
               ? pal.glazeAmberMid(x, y, z)
               : pal.glazeAmberDark(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else {
           // Exterior rustic terracotta with fire-kissed soot gradient on lower belly
           const theta = Math.atan2(dz, dx);
@@ -203,13 +203,13 @@ function buildBeefAndRootStew(g, pal, isLod1) {
         const z = CZ + dz;
 
         if (y < 20) {
-          g.set(x, y, z, pal.gravyDark(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.gravyDark(x, y, z), 'glaze');
         } else {
           const shimmer = Math.sin(dx * 0.52 + dz * 0.48) + 0.5 * Math.cos(r * 0.7);
           let col = pal.gravyMid(x, y, z);
           if (shimmer > 0.75) col = pal.gravyGold(x, y, z);
           else if (shimmer < -0.65) col = pal.gravyDark(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -225,9 +225,9 @@ function buildBeefAndRootStew(g, pal, isLod1) {
     { x: CX + 7, y: 20.3, z: CZ + 8, rx: 2.2, ry: 1.5, rz: 2.0 },
   ];
   for (const b of beefChunks) {
-    g.ellipsoid(b.x, b.y, b.z, b.rx, b.ry, b.rz, pal.beefBraised);
+    g.ellipsoid(b.x, b.y, b.z, b.rx, b.ry, b.rz, pal.beefBraised, 'glaze');
     // Glossy seared gravy crown highlight on each beef chunk
-    g.ellipsoid(b.x - 0.5, b.y + 1.0, b.z - 0.4, b.rx * 0.65, 0.55, b.rz * 0.65, pal.beefGloss, 'glazed_ceramic');
+    g.ellipsoid(b.x - 0.5, b.y + 1.0, b.z - 0.4, b.rx * 0.65, 0.55, b.rz * 0.65, pal.beefGloss, 'glaze');
   }
 
   // 3. Soft white turnip cubes nestled in the golden stew
@@ -239,8 +239,8 @@ function buildBeefAndRootStew(g, pal, isLod1) {
     { x: CX - 1, z: CZ - 10 },
   ];
   for (const t of turnips) {
-    g.box(t.x - 1, 19, t.z - 1, t.x + 1, 21, t.z + 1, pal.turnipWhite);
-    g.set(t.x, 21, t.z, pal.turnipCream(t.x, 21, t.z));
+    g.box(t.x - 1, 19, t.z - 1, t.x + 1, 21, t.z + 1, pal.turnipWhite, 'plaster');
+    g.set(t.x, 21, t.z, pal.turnipCream(t.x, 21, t.z), 'plaster');
   }
 
   // 4. Bright orange stewed carrot medallions
@@ -253,8 +253,8 @@ function buildBeefAndRootStew(g, pal, isLod1) {
     { x: CX - 8, z: CZ + 7 },
   ];
   for (const c of carrots) {
-    g.ellipsoid(c.x, 20.5, c.z, 1.85, 1.0, 1.85, pal.carrotOrange);
-    g.set(c.x, 21, c.z, pal.carrotCore(c.x, 21, c.z));
+    g.ellipsoid(c.x, 20.5, c.z, 1.85, 1.0, 1.85, pal.carrotOrange, 'plaster');
+    g.set(c.x, 21, c.z, pal.carrotCore(c.x, 21, c.z), 'plaster');
   }
 
   // 5. Sliced green leek rings floating across the stew
@@ -273,7 +273,7 @@ function buildBeefAndRootStew(g, pal, isLod1) {
           const x = l.x + dx;
           const z = l.z + dz;
           const col = r > 1.45 ? pal.leekGreen(x, 21, z) : pal.leekPale(x, 21, z);
-          g.set(x, 21, z, col);
+          g.set(x, 21, z, col, 'foliage');
         }
       }
     }
@@ -290,7 +290,7 @@ function buildBeefAndRootStew(g, pal, isLod1) {
       const wx = Math.round(bx + u * cosB - v * sinB);
       const wz = Math.round(bz + u * sinB + v * cosB);
       const isMidrib = Math.abs(v) < 0.42;
-      g.set(wx, 21, wz, isMidrib ? pal.bayVein(wx, 21, wz) : pal.bayLeaf(wx, 21, wz));
+      g.set(wx, 21, wz, isMidrib ? pal.bayVein(wx, 21, wz) : pal.bayLeaf(wx, 21, wz), 'foliage');
     }
   }
 
@@ -305,7 +305,7 @@ function buildBeefAndRootStew(g, pal, isLod1) {
         const h = hash2D(x, z, 107);
         if (h > 0.925) {
           const col = h > 0.96 ? pal.leekBright(x, 21, z) : pal.leekGreen(x, 21, z);
-          g.set(x, 21, z, col);
+          g.set(x, 21, z, col, 'foliage');
         }
       }
     }
@@ -356,7 +356,7 @@ function buildTiltedTerracottaLid(g, pal) {
         if (iy < 12 || iy >= GRID_H - 1 || ix < 1 || ix >= GRID_W - 1 || iz < 1 || iz >= GRID_D - 1) continue;
 
         if (layer < 0) {
-          g.set(ix, iy, iz, pal.glazeAmberDark(ix, iy, iz), 'glazed_ceramic');
+          g.set(ix, iy, iz, pal.glazeAmberDark(ix, iy, iz), 'glaze');
         } else if (rn > 0.88) {
           g.set(ix, iy, iz, pal.clayBright(ix, iy, iz));
         } else if (Math.abs(rn - 0.52) < 0.06) {
@@ -378,6 +378,8 @@ function buildTiltedTerracottaLid(g, pal) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['tile'];
+  g._matIndexByKey = new Map([['tile', 1]]);
 
   const pal = {
     strawMid: paint('thatch', 0xc99c4e),

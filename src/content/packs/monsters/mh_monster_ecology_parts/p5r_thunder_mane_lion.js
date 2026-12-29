@@ -5,7 +5,7 @@
  * 结构包含：贴地锻金铜环底座（y=0 稳固着地）与前中弯弧断牙饰扣、
  * 中央带电裂纹的青金蓄雷颈核与锻金环箍、
  * 以及两层放射状错落层叠的硬质金色/琥珀雷电鬃毛棘簇与冠顶双雷角
- * （emissive_rune 电蓝雷纹脉络 + metallic_forged 锻金铜环与电晶鬃棘），
+ * （emissive_rune 电蓝雷纹脉络 + forged_metal 锻金铜环与电晶鬃棘），
  * 背腔经 g.clear() 精准减重并保证 6-连通稳固落地。
  */
 
@@ -42,8 +42,8 @@ export const furnishingMeta = Object.freeze({
 });
 
 // 材质通道
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'fur';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 // 20 阶金色/琥珀雷鬃、青金蓄雷颈核、电蓝雷纹、断牙象牙与锻金铜环色板（全整数 RGB）
@@ -64,7 +64,7 @@ const PAL = Object.freeze({
   voltWhite: 0xe8fbff,
   voltCyan: 0x62e8ff,
   voltBlue: 0x2ca0ff,
-  // 锻金铜环底座与铆钉饰扣（metallic_forged）
+  // 锻金铜环底座与铆钉饰扣（forged_metal）
   bronzeBright: 0xebc070,
   bronzeMid: 0xb88238,
   bronzeDeep: 0x6e471a,
@@ -182,7 +182,7 @@ function buildThunderCore(g, cx, cy, cz) {
 
         const isSurface = oct > 0.78;
         if (!isSurface) {
-          setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreDeep, MAT_SOLID);
+          setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreDeep, 'glass');
           continue;
         }
 
@@ -204,13 +204,13 @@ function buildThunderCore(g, cx, cy, cz) {
           // 青金石刻面与玄石裂壳
           const facet = Math.sin(dx * 0.55 + dy * 0.45) + Math.cos(dy * 0.6 - dz * 0.5);
           if (facet > 0.65) {
-            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreBright, MAT_FORGED);
+            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreBright, 'glass');
           } else if (facet > -0.35) {
-            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreMid, MAT_SOLID);
+            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreMid, 'glass');
           } else if (facet > -0.95) {
-            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreDeep, MAT_SOLID);
+            setV(g, cx + dx, cy + dy, cz + dz, PAL.lapisCoreDeep, 'glass');
           } else {
-            setV(g, cx + dx, cy + dy, cz + dz, PAL.obsidianShell, MAT_FORGED);
+            setV(g, cx + dx, cy + dy, cz + dz, PAL.obsidianShell, 'stone');
           }
         }
       }
@@ -265,7 +265,7 @@ function buildBrokenFangClasp(g, cx, cz) {
             const isChip = side === -1 && i >= steps - 1 && (ox + oy) % 2 === 0;
             if (isChip) continue;
             const col = oz > 0 ? PAL.fangBright : (oy < 0 ? PAL.fangShadow : PAL.fangMid);
-            setV(g, fx + ox, fy + oy, fz + oz, col, MAT_SOLID);
+            setV(g, fx + ox, fy + oy, fz + oz, col, 'plaster');
           }
         }
       }
@@ -420,7 +420,7 @@ function _w7CraftPaint(g, defaultPreset = 'fur') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

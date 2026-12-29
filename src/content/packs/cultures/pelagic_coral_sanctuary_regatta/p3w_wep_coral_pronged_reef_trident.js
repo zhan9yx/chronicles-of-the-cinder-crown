@@ -30,9 +30,13 @@ const DIM_Z = 26; // 0.208m grid span
 const CX = 29;
 const CZ = 13;
 
-const MAT_CRYSTAL = 'translucent_crystal';
-const MAT_PEARL = 'iridescent_scale';
-const MAT_METAL = 'metallic_forged';
+const MAT_CRYSTAL = 'glass';
+const MAT_PEARL = 'scale';
+const MAT_METAL = 'brass';
+const MAT_CORAL = 'stone';
+const MAT_WOOD = 'timber';
+const MAT_HEMP = 'fabric';
+const MAT_SHELL = 'plaster';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.392, 2.008, 0.072]);
@@ -166,11 +170,11 @@ function sculptReefTrident(g) {
           // Spiral conch shell ribs: alternating blush/cream whorls with mother-of-pearl lip
           const whorl = ((y * 0.55 + (ang / Math.PI) * 1.5) % 2.4 + 2.4) % 2.4;
           if (whorl < 0.42) {
-            g.set(x, y, z, CONCH_GROOVE);
+            g.set(x, y, z, CONCH_GROOVE, MAT_SHELL);
           } else if (whorl > 1.85 && dist > r - 0.9) {
             g.set(x, y, z, pickPalette(PEARL_PAL, n), MAT_PEARL);
           } else {
-            g.set(x, y, z, n > 0.45 ? CONCH_CREAM : CONCH_BLUSH);
+            g.set(x, y, z, n > 0.45 ? CONCH_CREAM : CONCH_BLUSH, MAT_SHELL);
           }
         }
       }
@@ -202,15 +206,15 @@ function sculptReefTrident(g) {
 
         if (isHempEnd && dist >= baseR - 0.9) {
           // Crimson coral-dyed cord whipping framing the hemp wraps
-          g.set(x, y, z, n > 0.4 ? CORAL_BRIGHT : CORAL_MID);
+          g.set(x, y, z, n > 0.4 ? CORAL_BRIGHT : CORAL_MID, MAT_HEMP);
         } else if (inHemp) {
           // Braided hemp spiral grip wrap
           const ang = Math.atan2(dz, dx);
           const coil = ((y * 0.68 + (ang / Math.PI) * 1.2) % 2.1 + 2.1) % 2.1;
           if (coil < 0.36) {
-            g.set(x, y, z, HEMP_SEAM);
+            g.set(x, y, z, HEMP_SEAM, MAT_HEMP);
           } else {
-            g.set(x, y, z, pickPalette(HEMP_PAL, 0.2 + n * 0.75));
+            g.set(x, y, z, pickPalette(HEMP_PAL, 0.2 + n * 0.75), MAT_HEMP);
           }
         } else {
           // Sea-stained deep-blue ironwood with subtle inlaid mother-of-pearl wave ribbon
@@ -225,7 +229,7 @@ function sculptReefTrident(g) {
             g.set(x, y, z, pickPalette(PEARL_PAL, (y % 4) / 4), MAT_PEARL);
           } else {
             const grain = Math.sin(y * 0.14 + dx * 1.2 - dz * 0.9) * 0.5 + 0.5;
-            g.set(x, y, z, pickPalette(BLUEWOOD_PAL, grain * 0.65 + n * 0.35));
+            g.set(x, y, z, pickPalette(BLUEWOOD_PAL, grain * 0.65 + n * 0.35), MAT_WOOD);
           }
         }
       }
@@ -312,7 +316,7 @@ function sculptReefTrident(g) {
           if (isBrassClamp && Math.abs(dx) >= Math.floor(rx - 0.5)) {
             g.set(x, y, z, BRASS_BRIGHT, MAT_METAL);
           } else {
-            g.set(x, y, z, pickPalette(CORAL_PAL, 0.2 + n * 0.75));
+            g.set(x, y, z, pickPalette(CORAL_PAL, 0.2 + n * 0.75), MAT_CORAL);
           }
         }
       }
@@ -362,9 +366,9 @@ function sculptReefTrident(g) {
       const f = s / 6;
       const sx = Math.round(CX + side * (2.5 + f * 3.8));
       const sy = Math.round(211 + f * 6.5);
-      g.set(sx, sy, CZ, f > 0.65 ? CORAL_TIP : CORAL_BRIGHT);
+      g.set(sx, sy, CZ, f > 0.65 ? CORAL_TIP : CORAL_BRIGHT, MAT_CORAL);
       if (f < 0.6) {
-        g.set(sx, sy - 1, CZ, CORAL_MID);
+        g.set(sx, sy - 1, CZ, CORAL_MID, MAT_CORAL);
       }
     }
   }
@@ -397,7 +401,7 @@ function sculptReefTrident(g) {
               // Brass socket ring where crystal tip joins coral prong
               g.set(x, y, z, BRASS_BRIGHT, MAT_METAL);
             } else {
-              g.set(x, y, z, pickPalette(CORAL_PAL, 0.18 + n * 0.78));
+              g.set(x, y, z, pickPalette(CORAL_PAL, 0.18 + n * 0.78), MAT_CORAL);
             }
           }
         }
@@ -424,7 +428,7 @@ function sculptReefTrident(g) {
               if (Math.hypot(ox, oy, oz) > tr) continue;
               const n = hash3(tx + ox, ty + oy, tz + oz);
               const col = f > 0.75 ? CORAL_TIP : pickPalette(CORAL_PAL, 0.25 + n * 0.65);
-              g.set(tx + ox, ty + oy, tz + oz, col);
+              g.set(tx + ox, ty + oy, tz + oz, col, MAT_CORAL);
             }
           }
         }
@@ -509,6 +513,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = [MAT_WOOD];
+  g._matIndexByKey = new Map([[MAT_WOOD, 1]]);
 
   sculptReefTrident(g);
   ctx.inspectGrid?.(g, 'root');

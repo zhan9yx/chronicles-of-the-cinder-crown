@@ -54,7 +54,7 @@ function buildWalnutCoaster(g, cx, cz) {
   const darkWalnut = paint('timber', 0x422412);
 
   // Strictly flat grounded turned walnut coaster at gy = 0..2 (bufMinY = 0)
-  lathe(g, cx, cz, [[0, 10.4], [1, 10.9], [2, 10.8]], walnut, 1);
+  lathe(g, cx, cz, [[0, 10.4], [1, 10.9], [2, 10.8]], walnut, 'timber');
 
   // Shallow recessed coaster seat on y = 2 so the pewter pedestal sits snugly
   for (let z = cz - 11; z <= cz + 11; z += 1) {
@@ -62,9 +62,9 @@ function buildWalnutCoaster(g, cx, cz) {
       const r = Math.hypot(x - cx, z - cz);
       if (r <= 8.4) {
         g.clear(x, 2, z);
-        g.set(x, 1, z, darkWalnut(x, 1, z), 1);
+        g.set(x, 1, z, darkWalnut(x, 1, z), 'timber');
       } else if (r >= 9.6 && r <= 10.9) {
-        g.set(x, 2, z, darkWalnut(x, 2, z), 1);
+        g.set(x, 2, z, darkWalnut(x, 2, z), 'timber');
       }
     }
   }
@@ -109,22 +109,22 @@ function buildPewterTankard(g, isLod1, cx, cz) {
       [22, 9.5],
     ],
     pewterColor,
-    'hammered_pewter'
+    'metal'
   );
 
   // Embossed brass collar & waist rings (y = 6, 11..12, 18..19)
-  lathe(g, cx, cz, [[6, 5.9]], brass, 'hammered_pewter');
-  lathe(g, cx, cz, [[11, 8.9], [12, 9.0]], brass, 'hammered_pewter');
-  lathe(g, cx, cz, [[18, 8.8], [19, 8.9]], brass, 'hammered_pewter');
+  lathe(g, cx, cz, [[6, 5.9]], brass, 'brass');
+  lathe(g, cx, cz, [[11, 8.9], [12, 9.0]], brass, 'brass');
+  lathe(g, cx, cz, [[18, 8.8], [19, 8.9]], brass, 'brass');
 
   // Fine bright brass rim beading & waist-band studs (LOD0 only)
   if (!isLod1) {
     for (let i = 0; i < 20; i += 1) {
       const a = (i / 20) * Math.PI * 2;
-      g.set(Math.round(cx + Math.cos(a) * 9.1), 11, Math.round(cz + Math.sin(a) * 9.1), brightBrass, 'hammered_pewter');
-      g.set(Math.round(cx + Math.cos(a) * 9.0), 19, Math.round(cz + Math.sin(a) * 9.0), brightBrass, 'hammered_pewter');
+      g.set(Math.round(cx + Math.cos(a) * 9.1), 11, Math.round(cz + Math.sin(a) * 9.1), brightBrass, 'brass');
+      g.set(Math.round(cx + Math.cos(a) * 9.0), 19, Math.round(cz + Math.sin(a) * 9.0), brightBrass, 'brass');
       if (i % 2 === 0) {
-        g.set(Math.round(cx + Math.cos(a) * 9.5), 22, Math.round(cz + Math.sin(a) * 9.5), brightBrass, 'hammered_pewter');
+        g.set(Math.round(cx + Math.cos(a) * 9.5), 22, Math.round(cz + Math.sin(a) * 9.5), brightBrass, 'brass');
       }
     }
   }
@@ -155,21 +155,23 @@ function buildPewterTankard(g, isLod1, cx, cz) {
     ],
     pewter,
     1.15,
-    'hammered_pewter'
+    'metal'
   );
 
   // Lower scroll volute curl and brass thumb-rest finial
-  g.ellipsoid(cx + 10.5, 8.6, cz, 1.2, 1.0, 1.2, darkPewter, 'hammered_pewter');
-  g.ellipsoid(cx + 10.2, 22.0, cz, 1.2, 1.0, 1.2, brass, 'hammered_pewter');
+  g.ellipsoid(cx + 10.5, 8.6, cz, 1.2, 1.0, 1.2, darkPewter, 'metal');
+  g.ellipsoid(cx + 10.2, 22.0, cz, 1.2, 1.0, 1.2, brass, 'brass');
   if (!isLod1) {
-    g.set(cx + 10, 23, cz, brightBrass, 'hammered_pewter');
-    g.set(cx + 14, 15, cz, brightBrass, 'hammered_pewter');
+    g.set(cx + 10, 23, cz, brightBrass, 'brass');
+    g.set(cx + 14, 15, cz, brightBrass, 'brass');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(28, 30, 26, VS);
+  g.materialKeys = ['metal'];
+  g._matIndexByKey = new Map([['metal', 1]]);
   const cx = 12;
   const cz = 13;
 

@@ -5,12 +5,12 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_caramel_custard_ramekin` (`pack_c11_tavern_banquets_and_regional_snacks`):
  * - Shallow round white-glazed porcelain saucer with a flat foot ring grounded
- *   flush at y = 0 across both LOD0 and LOD1 (`glazed_ceramic`).
- * - Vertically fluted white ceramic ramekin (`glazed_ceramic`) cradling silky
- *   pale-yellow egg custard (`matte_voxel`) topped with a glossy torched-amber
- *   caramelized sugar glass crust (`translucent_crystal`).
+ *   flush at y = 0 across both LOD0 and LOD1 (`glaze`).
+ * - Vertically fluted white ceramic ramekin (`glaze`) cradling silky
+ *   pale-yellow egg custard (`canonical PBR`) topped with a glossy torched-amber
+ *   caramelized sugar glass crust (`glaze`).
  * - Garnished with two ruby-red berries and a fresh green mint sprig, accompanied
- *   by a forged silver dessert spoon resting beside the ramekin (`metallic_forged`).
+ *   by a forged silver dessert spoon resting beside the ramekin (`forged_metal`/`brass`/`metal`).
  */
 
 import {
@@ -86,7 +86,7 @@ function buildPorcelainSaucer(g, pal, isLod1) {
       if (r >= 9.4 && r <= 14.4) {
         const x = CX + dx;
         const z = CZ + dz;
-        g.set(x, 0, z, pal.porcelainFoot(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.porcelainFoot(x, 0, z), 'glaze');
       }
     }
   }
@@ -101,7 +101,7 @@ function buildPorcelainSaucer(g, pal, isLod1) {
       [2, 19.6],
     ],
     pal.porcelainWhite,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Gently flared porcelain saucer rim (gy = 3..4) with subtle warm gilt trim
@@ -112,9 +112,9 @@ function buildPorcelainSaucer(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       const isOuterLip = r >= 20.4;
-      g.set(x, 3, z, isOuterLip ? pal.saucerGilt(x, 3, z) : pal.porcelainWhite(x, 3, z), 'glazed_ceramic');
+      g.set(x, 3, z, isOuterLip ? pal.saucerGilt(x, 3, z) : pal.porcelainWhite(x, 3, z), isOuterLip ? 'brass' : 'glaze');
       if (r >= 19.2) {
-        g.set(x, 4, z, isOuterLip ? pal.saucerGilt(x, 4, z) : pal.porcelainCream(x, 4, z), 'glazed_ceramic');
+        g.set(x, 4, z, isOuterLip ? pal.saucerGilt(x, 4, z) : pal.porcelainCream(x, 4, z), isOuterLip ? 'brass' : 'glaze');
       }
     }
   }
@@ -125,7 +125,7 @@ function buildPorcelainSaucer(g, pal, isLod1) {
       for (let dx = -14; dx <= 14; dx += 1) {
         const r = Math.hypot(dx, dz);
         if (r >= 12.6 && r <= 13.4) {
-          g.set(CX + dx, 2, CZ + dz, pal.porcelainShade(CX + dx, 2, CZ + dz), 'glazed_ceramic');
+          g.set(CX + dx, 2, CZ + dz, pal.porcelainShade(CX + dx, 2, CZ + dz), 'glaze');
         }
       }
     }
@@ -134,7 +134,7 @@ function buildPorcelainSaucer(g, pal, isLod1) {
 
 /**
  * Sculpts the white-glazed ceramic ramekin with classic vertical fluted grooves
- * (`glazed_ceramic`) seated cleanly at the center of the saucer.
+ * (`glaze`) seated cleanly at the center of the saucer.
  */
 function buildFlutedRamekin(g, pal, isLod1) {
   // Solid ramekin base seated on saucer (gy = 3..5)
@@ -148,7 +148,7 @@ function buildFlutedRamekin(g, pal, isLod1) {
       [5, 11.4],
     ],
     pal.porcelainWhite,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Vertically fluted cylindrical walls (gy = 6..15) + smooth rolled upper lip (gy = 16..17)
@@ -169,15 +169,15 @@ function buildFlutedRamekin(g, pal, isLod1) {
         const col = isLip
           ? pal.porcelainCream(x, y, z)
           : (inGroove ? pal.porcelainShade(x, y, z) : pal.porcelainWhite(x, y, z));
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
 }
 
 /**
- * Fills the ramekin with silky pale-yellow egg custard (`matte_voxel`) and tops
- * it with a glossy torched-amber caramelized sugar glass crust (`translucent_crystal`).
+ * Fills the ramekin with silky pale-yellow egg custard (`canonical PBR`) and tops
+ * it with a glossy torched-amber caramelized sugar glass crust (`glaze`).
  */
 function buildCustardAndCaramelCrust(g, pal, isLod1) {
   // Silky pale-yellow egg custard body (gy = 11..14)
@@ -189,12 +189,12 @@ function buildCustardAndCaramelCrust(g, pal, isLod1) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = y === 14 ? pal.custardLight(x, y, z) : pal.custardWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
 
-  // Glossy amber-mahogany caramelized sugar glass crust (gy = 15..16, `translucent_crystal`)
+  // Glossy amber-mahogany caramelized sugar glass crust (gy = 15..16, `glaze`)
   for (let y = 15; y <= 16; y += 1) {
     for (let dz = -10; dz <= 10; dz += 1) {
       for (let dx = -10; dx <= 10; dx += 1) {
@@ -213,7 +213,7 @@ function buildCustardAndCaramelCrust(g, pal, isLod1) {
         } else {
           col = pal.caramelAmber(x, y, z);
         }
-        g.set(x, y, z, col, 'translucent_crystal');
+        g.set(x, y, z, col, 'glass');
       }
     }
   }
@@ -239,7 +239,7 @@ function buildBerriesAndMint(g, pal, isLod1) {
           const y = 17 + dy;
           const z = b.cz + dz;
           const isGlint = dy >= 2 && dx <= 0 && dz >= 0;
-          g.set(x, y, z, isGlint ? pal.berryHighlight(x, y, z) : pal.berryRed(x, y, z), isGlint ? 'translucent_crystal' : 'matte_voxel');
+          g.set(x, y, z, isGlint ? pal.berryHighlight(x, y, z) : pal.berryRed(x, y, z), isGlint ? 'glass' : 'plaster');
         }
       }
     }
@@ -264,14 +264,14 @@ function buildBerriesAndMint(g, pal, isLod1) {
         const pz = lz + (lf.dx !== 0 ? w : 0);
         if (!inBounds(px, ly, pz)) continue;
         const col = w === 0 ? pal.mintBright(px, ly, pz) : pal.mintDark(px, ly, pz);
-        g.set(px, ly, pz, col, 'matte_voxel');
+        g.set(px, ly, pz, col, 'foliage');
       }
     }
   }
 }
 
 /**
- * Places a slender forged silver dessert spoon (`metallic_forged`) resting
+ * Places a slender forged silver dessert spoon (`forged_metal`/`brass`/`metal`) resting
  * horizontally along the +X edge of the porcelain saucer.
  */
 function buildSilverDessertSpoon(g, pal, isLod1) {
@@ -285,9 +285,9 @@ function buildSilverDessertSpoon(g, pal, isLod1) {
       const z = CZ - 5 + dz;
       if (!inBounds(x, 4, z)) continue;
       const isBowlRim = d > 0.62;
-      g.set(x, 3, z, pal.silverDark(x, 3, z), 'metallic_forged');
+      g.set(x, 3, z, pal.silverDark(x, 3, z), 'forged_metal');
       if (isBowlRim) {
-        g.set(x, 4, z, pal.silverBright(x, 4, z), 'metallic_forged');
+        g.set(x, 4, z, pal.silverBright(x, 4, z), 'forged_metal');
       }
     }
   }
@@ -298,10 +298,10 @@ function buildSilverDessertSpoon(g, pal, isLod1) {
     const x = sx + (dz >= 11 ? 1 : 0);
     const y = dz >= 9 ? 5 : 4;
     if (!inBounds(x, y, z)) continue;
-    g.set(x, y, z, pal.silverBright(x, y, z), 'metallic_forged');
+    g.set(x, y, z, pal.silverBright(x, y, z), 'forged_metal');
     if (!isLod1 && (dz >= 12 || dz <= 1)) {
       if (inBounds(x - 1, y, z)) {
-        g.set(x - 1, y, z, pal.silverDark(x - 1, y, z), 'metallic_forged');
+        g.set(x - 1, y, z, pal.silverDark(x - 1, y, z), 'forged_metal');
       }
     }
   }
@@ -311,6 +311,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainWhite: paint('glaze', 0xf6f4ee),
@@ -339,16 +341,16 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Shallow porcelain saucer grounded flush at gy = 0
   buildPorcelainSaucer(g, pal, isLod1);
 
-  // 2. Vertically fluted white ceramic ramekin (`glazed_ceramic`)
+  // 2. Vertically fluted white ceramic ramekin (`glaze`)
   buildFlutedRamekin(g, pal, isLod1);
 
-  // 3. Silky egg custard & glossy amber caramelized sugar glass crust (`translucent_crystal`)
+  // 3. Silky egg custard & glossy amber caramelized sugar glass crust (`glaze`)
   buildCustardAndCaramelCrust(g, pal, isLod1);
 
   // 4. Two ruby-red berries & fresh mint sprig
   buildBerriesAndMint(g, pal, isLod1);
 
-  // 5. Forged silver dessert spoon resting beside the ramekin (`metallic_forged`)
+  // 5. Forged silver dessert spoon resting beside the ramekin (`forged_metal`/`brass`/`metal`)
   buildSilverDessertSpoon(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
@@ -422,7 +424,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['plaster', 'glaze', 'glass', 'forged_metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

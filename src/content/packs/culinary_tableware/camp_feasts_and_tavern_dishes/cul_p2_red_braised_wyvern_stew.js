@@ -62,7 +62,8 @@ function stampStewPot(g, cx, cz, pal, isLod1) {
       [1, 17.4],
       [2, 18.0],
     ],
-    pal.ironBase
+    pal.ironBase,
+    'iron'
   );
 
   // Heavy dark-crimson glazed stoneware pot body (y = 3..21)
@@ -90,7 +91,7 @@ function stampStewPot(g, cx, cz, pal, isLod1) {
       const vx = Math.round(cx + Math.cos(a) * rad);
       const vz = Math.round(cz + Math.sin(a) * rad);
       const col = i % 4 === 0 ? pal.bronzeBright : by % 2 === 0 ? pal.bronzeMid : pal.bronzeDark;
-      g.set(vx, by, vz, col(vx, by, vz));
+      g.set(vx, by, vz, col(vx, by, vz), 'brass');
     }
   }
 
@@ -101,11 +102,11 @@ function stampStewPot(g, cx, cz, pal, isLod1) {
       const r = y <= 8 ? 21.8 : y <= 13 ? 22.4 : 22.1;
       const vx = Math.round(cx + Math.cos(a) * r);
       const vz = Math.round(cz + Math.sin(a) * r);
-      g.set(vx, y, vz, pal.bronzeMid(vx, y, vz));
+      g.set(vx, y, vz, pal.bronzeMid(vx, y, vz), 'brass');
       if (!isLod1 && (y === 8 || y === 14)) {
         const rx = Math.round(cx + Math.cos(a) * (r + 0.7));
         const rz = Math.round(cz + Math.sin(a) * (r + 0.7));
-        g.set(rx, y, rz, pal.bronzeBright(rx, y, rz));
+        g.set(rx, y, rz, pal.bronzeBright(rx, y, rz), 'brass');
       }
     }
   }
@@ -126,12 +127,12 @@ function stampStewPot(g, cx, cz, pal, isLod1) {
   for (const side of [-1, 1]) {
     const bx = cx + side * 22.3;
     // Sculpted lion-head boss escutcheon mounted on upper bronze band
-    g.ellipsoid(bx, 15.5, cz, 1.8, 2.3, 2.6, pal.bronzeMid);
-    g.ellipsoid(bx + side * 0.9, 15.8, cz, 1.0, 1.3, 1.5, pal.bronzeBright);
+    g.ellipsoid(bx, 15.5, cz, 1.8, 2.3, 2.6, pal.bronzeMid, 'brass');
+    g.ellipsoid(bx + side * 0.9, 15.8, cz, 1.0, 1.3, 1.5, pal.bronzeBright, 'brass');
     if (!isLod1) {
       // Lion eyes & brow ridge accents
-      g.set(Math.round(bx + side * 1.4), 16, Math.round(cz - 1), pal.bronzeDark(bx, 16, cz));
-      g.set(Math.round(bx + side * 1.4), 16, Math.round(cz + 1), pal.bronzeDark(bx, 16, cz));
+      g.set(Math.round(bx + side * 1.4), 16, Math.round(cz - 1), pal.bronzeDark(bx, 16, cz), 'brass');
+      g.set(Math.round(bx + side * 1.4), 16, Math.round(cz + 1), pal.bronzeDark(bx, 16, cz), 'brass');
     }
 
     // Suspended heavy bronze lion-ring hanging below the boss (y = 10..15)
@@ -148,7 +149,8 @@ function stampStewPot(g, cx, cz, pal, isLod1) {
         [bx + side * 1.0, 14.5, cz + 0.8],
       ],
       pal.bronzeBright,
-      0.75
+      0.75,
+      'brass'
     );
   }
 }
@@ -303,6 +305,8 @@ function stampBabyBokChoy(g, bx, bz, angle, pal) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(56, 28, 56, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     ironBase: paint('metal', 0x262930),

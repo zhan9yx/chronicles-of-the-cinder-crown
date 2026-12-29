@@ -63,8 +63,8 @@ function buildCedarFrameAndShelves(g, pal) {
 
   // 1. Two grounded cedar ground skids running front-to-back at gy = 0..3 (bufMinY = 0)
   for (const px of postXs) {
-    g.box(px - 2, 0, CZ - 16, px + 2, 2, CZ + 15, pal.cedarDark);
-    g.box(px - 2, 3, CZ - 15, px + 2, 3, CZ + 14, pal.cedarMid);
+    g.box(px - 2, 0, CZ - 16, px + 2, 2, CZ + 15, pal.cedarDark, 'timber');
+    g.box(px - 2, 3, CZ - 15, px + 2, 3, CZ + 14, pal.cedarMid, 'timber');
     g.clearBox(px - 2, 2, CZ - 16, px + 2, 3, CZ - 16);
     g.clearBox(px - 2, 2, CZ + 15, px + 2, 3, CZ + 15);
   }
@@ -72,44 +72,44 @@ function buildCedarFrameAndShelves(g, pal) {
   // 2. Four sturdy vertical cedar posts (4x4) rising from gy = 0 to gy = 63
   for (const px of postXs) {
     for (const pz of postZs) {
-      g.box(px - 1, 0, pz - 1, px + 2, 7, pz + 2, pal.cedarDark);
-      g.box(px - 1, 8, pz - 1, px + 2, 63, pz + 2, pal.cedarMid);
+      g.box(px - 1, 0, pz - 1, px + 2, 7, pz + 2, pal.cedarDark, 'timber');
+      g.box(px - 1, 8, pz - 1, px + 2, 63, pz + 2, pal.cedarMid, 'timber');
     }
   }
 
   // 3. Lower slatted harvest shelf at gy = 13..15 (clear open display space above)
-  g.box(CX - 28, 13, CZ - 12, CX + 28, 14, CZ - 10, pal.cedarDark);
-  g.box(CX - 28, 13, CZ + 10, CX + 28, 14, CZ + 12, pal.cedarDark);
+  g.box(CX - 28, 13, CZ - 12, CX + 28, 14, CZ - 10, pal.cedarDark, 'timber');
+  g.box(CX - 28, 13, CZ + 10, CX + 28, 14, CZ + 12, pal.cedarDark, 'timber');
   for (const px of postXs) {
-    g.box(px - 1, 13, CZ - 12, px + 2, 14, CZ + 12, pal.cedarDark);
+    g.box(px - 1, 13, CZ - 12, px + 2, 14, CZ + 12, pal.cedarDark, 'timber');
   }
   const slatZs = [CZ - 10, CZ - 5, CZ, CZ + 5, CZ + 10];
   for (let i = 0; i < slatZs.length; i += 1) {
     const sz = slatZs[i];
     const colFn = i % 2 === 0 ? pal.cedarLight : pal.cedarMid;
-    g.box(CX - 27, 15, sz - 1, CX + 27, 15, sz + 1, colFn);
+    g.box(CX - 27, 15, sz - 1, CX + 27, 15, sz + 1, colFn, 'timber');
   }
 
   // 4. Upper plank hive bench at gy = 36..38 supporting the two skep beehives
-  g.box(CX - 29, 35, CZ - 12, CX + 29, 37, CZ - 10, pal.cedarDark);
-  g.box(CX - 29, 35, CZ + 10, CX + 29, 37, CZ + 12, pal.cedarDark);
+  g.box(CX - 29, 35, CZ - 12, CX + 29, 37, CZ - 10, pal.cedarDark, 'timber');
+  g.box(CX - 29, 35, CZ + 10, CX + 29, 37, CZ + 12, pal.cedarDark, 'timber');
   for (const px of postXs) {
-    g.box(px - 2, 35, CZ - 12, px + 2, 37, CZ + 12, pal.cedarDark);
+    g.box(px - 2, 35, CZ - 12, px + 2, 37, CZ + 12, pal.cedarDark, 'timber');
   }
   g.box(CX - 31, 38, CZ - 13, CX + 31, 38, CZ + 13, (x, y, z) => {
     if (z === CZ - 4 || z === CZ + 4) return pal.cedarDark(x, y, z);
     return pal.cedarLight(x, y, z);
-  });
+  }, 'timber');
 
   // 5. Rustic back windbreak rails behind the beehives (z = CZ - 12, gy = 43..56)
-  g.box(CX - 27, 44, CZ - 12, CX + 27, 46, CZ - 11, pal.cedarMid);
-  g.box(CX - 27, 52, CZ - 12, CX + 27, 54, CZ - 11, pal.cedarMid);
+  g.box(CX - 27, 44, CZ - 12, CX + 27, 46, CZ - 11, pal.cedarMid, 'timber');
+  g.box(CX - 27, 52, CZ - 12, CX + 27, 54, CZ - 11, pal.cedarMid, 'timber');
 
   // 6. Upper eaves tie beams and side plates (gy = 61..64)
-  g.box(CX - 33, 62, CZ - 12, CX + 33, 64, CZ - 10, pal.cedarDark);
-  g.box(CX - 33, 62, CZ + 10, CX + 33, 64, CZ + 12, pal.cedarDark);
+  g.box(CX - 33, 62, CZ - 12, CX + 33, 64, CZ - 10, pal.cedarDark, 'timber');
+  g.box(CX - 33, 62, CZ + 10, CX + 33, 64, CZ + 12, pal.cedarDark, 'timber');
   for (const px of postXs) {
-    g.box(px - 1, 61, CZ - 14, px + 2, 63, CZ + 13, pal.cedarMid);
+    g.box(px - 1, 61, CZ - 14, px + 2, 63, CZ + 13, pal.cedarMid, 'timber');
   }
 
   // 7. Diagonal cedar knee braces at upper eaves and upper bench joints
@@ -124,7 +124,8 @@ function buildCedarFrameAndShelves(g, pal) {
           [px + inDir * 9, 62, pz],
         ],
         pal.cedarDark,
-        0.9
+        0.9,
+        'timber'
       );
       strand(
         g,
@@ -133,7 +134,8 @@ function buildCedarFrameAndShelves(g, pal) {
           [px + inDir * 8, 35, pz],
         ],
         pal.cedarDark,
-        0.85
+        0.85,
+        'timber'
       );
     }
     strand(
@@ -143,7 +145,8 @@ function buildCedarFrameAndShelves(g, pal) {
         [px, 61, CZ - 4],
       ],
       pal.cedarDark,
-      0.8
+      0.8,
+      'timber'
     );
     strand(
       g,
@@ -152,7 +155,8 @@ function buildCedarFrameAndShelves(g, pal) {
         [px, 61, CZ + 3],
       ],
       pal.cedarDark,
-      0.8
+      0.8,
+      'timber'
     );
   }
 
@@ -160,8 +164,8 @@ function buildCedarFrameAndShelves(g, pal) {
   const pegYs = [14, 36, 62];
   for (const px of postXs) {
     for (const py of pegYs) {
-      g.box(px, py, CZ + 12, px + 1, py + 1, CZ + 13, pal.pegOak);
-      g.box(px, py, CZ - 13, px + 1, py + 1, CZ - 12, pal.pegOak);
+      g.box(px, py, CZ + 12, px + 1, py + 1, CZ + 13, pal.pegOak, 'endgrain');
+      g.box(px, py, CZ - 13, px + 1, py + 1, CZ - 12, pal.pegOak, 'endgrain');
     }
   }
 }
@@ -173,8 +177,8 @@ function buildCedarFrameAndShelves(g, pal) {
  */
 function buildWovenSkepHive(g, pal, hx, hz) {
   // Wooden flight/landing board projecting forward from the hive base (gy = 38..39)
-  g.box(hx - 6, 39, hz + 7, hx + 6, 39, hz + 14, pal.cedarLight);
-  g.box(hx - 6, 38, hz + 13, hx + 6, 38, hz + 16, pal.cedarMid);
+  g.box(hx - 6, 39, hz + 7, hx + 6, 39, hz + 14, pal.cedarLight, 'timber');
+  g.box(hx - 6, 38, hz + 13, hx + 6, 38, hz + 16, pal.cedarMid, 'timber');
 
   // Coiled golden-straw skep dome (gy = 39..59)
   const profile = [
@@ -204,7 +208,7 @@ function buildWovenSkepHive(g, pal, hx, hz) {
         if (isGroove) return pal.strawShadow(x, cy, z);
         return y >= 55 ? pal.strawBright(x, cy, z) : pal.strawGold(x, cy, z);
       };
-      g.ellipsoid(hx, y, hz, r, 0.52, r, colFn);
+      g.ellipsoid(hx, y, hz, r, 0.52, r, colFn, 'thatch');
     }
   }
 
@@ -218,14 +222,15 @@ function buildWovenSkepHive(g, pal, hx, hz) {
       [60, 1.8],
       [61, 1.2],
     ],
-    pal.ropeHemp
+    pal.ropeHemp,
+    'fabric'
   );
 
   // Dark recessed arched bee entry opening on the front base (+Z face, gy = 40..44)
   for (let y = 40; y <= 44; y += 1) {
     const halfW = y <= 43 ? 2 : 1;
     g.clearBox(hx - halfW, y, hz + 8, hx + halfW, y, hz + 12);
-    g.box(hx - halfW, y, hz + 6, hx + halfW, y, hz + 7, pal.hiveInterior);
+    g.box(hx - halfW, y, hz + 6, hx + halfW, y, hz + 7, pal.hiveInterior, 'stone');
   }
   strand(
     g,
@@ -237,14 +242,15 @@ function buildWovenSkepHive(g, pal, hx, hz) {
       [hx + 3, 40, hz + 10],
     ],
     pal.strawBright,
-    0
+    0,
+    'thatch'
   );
 
   // Glistening golden beeswax & honey drip stains around the arch & flight board
-  g.box(hx - 2, 44, hz + 10, hx + 1, 45, hz + 10, pal.beeswaxGold, 'glazed_ceramic');
-  g.box(hx - 3, 40, hz + 11, hx - 2, 41, hz + 11, pal.beeswaxAmber, 'glazed_ceramic');
-  g.box(hx + 1, 40, hz + 11, hx + 3, 40, hz + 12, pal.beeswaxGold, 'glazed_ceramic');
-  g.box(hx - 1, 39, hz + 11, hx + 2, 39, hz + 14, pal.beeswaxAmber, 'glazed_ceramic');
+  g.box(hx - 2, 44, hz + 10, hx + 1, 45, hz + 10, pal.beeswaxGold, 'glaze');
+  g.box(hx - 3, 40, hz + 11, hx - 2, 41, hz + 11, pal.beeswaxAmber, 'glaze');
+  g.box(hx + 1, 40, hz + 11, hx + 3, 40, hz + 12, pal.beeswaxGold, 'glaze');
+  g.box(hx - 1, 39, hz + 11, hx + 2, 39, hz + 14, pal.beeswaxAmber, 'glaze');
 }
 
 /**
@@ -267,7 +273,8 @@ function buildThatchEavesRoof(g, pal, isLod1) {
         [rx, eaveY, CZ + 18],
       ],
       pal.cedarDark,
-      0.85
+      0.85,
+      'timber'
     );
   }
 
@@ -298,7 +305,7 @@ function buildThatchEavesRoof(g, pal, isLod1) {
         } else {
           col = y === topY ? pal.thatchOchre(x & ~3, y, z & ~1) : 0xa87a2a;
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'thatch');
       }
 
       // Clean eaves drip line (avoid 1-voxel noisy wisps)
@@ -306,9 +313,9 @@ function buildThatchEavesRoof(g, pal, isLod1) {
   }
 
   // 3. Lashed cedar ridge pole crowning the thatch peak (gy = 81..82)
-  g.box(CX - halfW - 1, peakY + 1, CZ - 1, CX + halfW + 1, peakY + 2, CZ + 1, pal.cedarDark);
+  g.box(CX - halfW - 1, peakY + 1, CZ - 1, CX + halfW + 1, peakY + 2, CZ + 1, pal.cedarDark, 'timber');
   for (let lx = CX - 34; lx <= CX + 34; lx += 11) {
-    g.box(lx, peakY, CZ - 2, lx + 1, peakY + 3, CZ + 2, pal.ropeHemp);
+    g.box(lx, peakY, CZ - 2, lx + 1, peakY + 3, CZ + 2, pal.ropeHemp, 'fabric');
   }
   for (const side of [-1, 1]) {
     const gx = CX + side * (halfW - 1);
@@ -319,7 +326,8 @@ function buildThatchEavesRoof(g, pal, isLod1) {
         [gx, peakY + 4, CZ + 2],
       ],
       pal.cedarMid,
-      0.55
+      0.55,
+      'timber'
     );
     strand(
       g,
@@ -328,7 +336,8 @@ function buildThatchEavesRoof(g, pal, isLod1) {
         [gx, peakY + 4, CZ - 2],
       ],
       pal.cedarMid,
-      0.55
+      0.55,
+      'timber'
     );
   }
 }
@@ -349,7 +358,7 @@ function buildFootWildflowers(g, pal, isLod1) {
 
   for (let ci = 0; ci < clusters.length; ci += 1) {
     const { x, z } = clusters[ci];
-    g.ellipsoid(x, 1, z, 2.8, 1.4, 2.5, pal.grassDark);
+    g.ellipsoid(x, 1, z, 2.8, 1.4, 2.5, pal.grassDark, 'foliage');
     const bladeOffsets = [
       [-2, 4, 0],
       [2, 5, -1],
@@ -366,7 +375,8 @@ function buildFootWildflowers(g, pal, isLod1) {
           [x + dx, topY, z + dz],
         ],
         bi % 2 === 0 ? pal.grassMid : pal.grassBright,
-        0
+        0,
+        'foliage'
       );
       if (bi < 3) {
         const flowerPal = (ci + bi) % 3 === 0
@@ -374,10 +384,10 @@ function buildFootWildflowers(g, pal, isLod1) {
           : (ci + bi) % 3 === 1
             ? pal.flowerYellow
             : pal.flowerWhite;
-        g.set(x + dx, topY + 1, z + dz, flowerPal(x + dx, topY + 1, z + dz));
+        g.set(x + dx, topY + 1, z + dz, flowerPal(x + dx, topY + 1, z + dz), 'foliage');
         if (!isLod1) {
-          g.set(x + dx + 1, topY + 1, z + dz, flowerPal(x + dx + 1, topY + 1, z + dz));
-          g.set(x + dx, topY + 2, z + dz, pal.flowerYellow(x + dx, topY + 2, z + dz));
+          g.set(x + dx + 1, topY + 1, z + dz, flowerPal(x + dx + 1, topY + 1, z + dz), 'foliage');
+          g.set(x + dx, topY + 2, z + dz, pal.flowerYellow(x + dx, topY + 2, z + dz), 'foliage');
         }
       }
     }

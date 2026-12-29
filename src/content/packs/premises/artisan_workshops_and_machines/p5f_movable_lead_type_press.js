@@ -235,14 +235,30 @@ function evalPaint(surface, baseHex, x, y, z) {
     return fn(x, y, z);
 }
 
+function inferMatKey(surface, baseHex) {
+    if (surface === 'metal') {
+        if (baseHex === PALETTE.brassGold || baseHex === PALETTE.brassShade || baseHex === PALETTE.bronzeBright || baseHex === PALETTE.bronzeMid || baseHex === PALETTE.bronzeDark) {
+            return 'brass';
+        }
+        if (baseHex === PALETTE.ironDark || baseHex === PALETTE.ironMid) return 'iron';
+        if (baseHex === PALETTE.ironBright) return 'forged_metal';
+        return 'metal';
+    }
+    if (surface === 'timber') {
+        if (baseHex === PALETTE.leatherDark || baseHex === PALETTE.leatherMid) return 'fur';
+        return 'timber';
+    }
+    if (surface === 'plaster') return 'plaster';
+    if (surface === 'ashlar') return 'ashlar';
+    if (surface === 'stone') return 'stone';
+    return 'timber';
+}
+
 function setCell(g, x, y, z, surface, baseHex, _jitter = 0, matKey = undefined) {
     if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
     const col = evalPaint(surface, baseHex, x, y, z);
-    if (matKey) {
-        g.set(x, y, z, col, matKey);
-    } else {
-        g.set(x, y, z, col);
-    }
+    const resolvedMat = matKey || inferMatKey(surface, baseHex);
+    g.set(x, y, z, col, resolvedMat);
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, surface, baseHex, jitter = 10, matKey = undefined) {
@@ -280,13 +296,13 @@ function fillOakBeam(g, x0, y0, z0, x1, y1, z1, baseHex = PALETTE.oakMid, grainA
                 const gr = Math.max(0, Math.min(255, ((baseHex >> 8) & 255) + Math.round(stripe * 0.75)));
                 const b = Math.max(0, Math.min(255, (baseHex & 255) + Math.round(stripe * 0.55)));
                 const col = evalPaint('timber', baseHex, x, y, z);
-                g.set(x, y, z, col);
+                g.set(x, y, z, col, 'timber');
             }
         }
     }
 }
 
-function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, jitter = 8) {
+function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, jitter = 8, matKey = undefined) {
     const r2 = radius * radius;
     const x0 = Math.floor(cx - radius - 1);
     const x1 = Math.ceil(cx + radius + 1);
@@ -298,7 +314,7 @@ function fillCylinderY(g, cx, y0, y1, cz, radius, surface, baseHex, jitter = 8) 
                 const dx = x - cx;
                 const dz = z - cz;
                 if (dx * dx + dz * dz <= r2) {
-                    setCell(g, x, y, z, surface, baseHex, jitter);
+                    setCell(g, x, y, z, surface, baseHex, jitter, matKey);
                 }
             }
         }
@@ -498,8 +514,8 @@ function buildBaseGrid() {
     fillOakBeam(g, CHEEK_L1 + 1, 0, 46, CHEEK_R0 - 1, 4, 51, PALETTE.oakDark, 'x');
     fillOakBeam(g, CHEEK_L1 + 1, 9, 18, CHEEK_R0 - 1, 11, 45, PALETTE.oakWarm, 'x');
     // Stacked spare paper bundles & iron chase frame on under-press shelf (y = 12..19)
-    fillBox(g, 19, 12, 22, 31, 18, 38, 'plaster', PALETTE.parchmentWarm, 6);
-    fillBox(g, 20, 12, 23, 30, 19, 37, 'plaster', PALETTE.parchmentCream, 5);
+    fillBox(g, 19, 12, 22, 31, 18, 38, 'plaster', PALETTE.parchmentWarm, 6, 'fabric');
+    fillBox(g, 20, 12, 23, 30, 19, 37, 'plaster', PALETTE.parchmentCream, 5, 'fabric');
     fillBox(g, 24, 12, 22, 26, 19, 38, 'timber', PALETTE.oakLight, 5);
     fillBox(g, 35, 12, 22, 46, 14, 40, 'metal', PALETTE.ironDark, 6);
     fillBox(g, 37, 13, 24, 44, 14, 38, 'metal', PALETTE.leadDark, 8);
@@ -614,7 +630,7 @@ function buildBaseGrid() {
                 : isInkLine
                     ? PALETTE.inkBlack
                     : PALETTE.parchmentCream;
-            setCell(g, tx, ty, tz, 'plaster', col, 4);
+            setCell(g, tx, ty, tz, 'plaster', col, 4, 'fabric');
         }
     }
     fillOakBeam(g, 6, 56, 22, 8, 57, 41, PALETTE.oakLight, 'z');
@@ -649,7 +665,7 @@ function buildBaseGrid() {
     fillBox(g, ENV_X1 - 2, 40, 52, ENV_X1, 42, 54, 'metal', PALETTE.brassGold, 5);
 
     // Lower shelf props: bound folio stacks & spare lead ingot bars (y = 13..20)
-    fillBox(g, 68, 13, 18, 80, 17, 30, 'plaster', PALETTE.parchmentEdge, 6);
+    fillBox(g, 68, 13, 18, 80, 17, 30, 'plaster', PALETTE.parchmentEdge, 6, 'fabric');
     fillBox(g, 69, 18, 19, 79, 20, 29, 'timber', PALETTE.leatherDark, 6);
     for (let ib = 0; ib < 3; ib++) {
         fillBox(g, 84, 13, 20 + ib * 6, 93, 16, 24 + ib * 6, 'metal', PALETTE.leadMid, 7);
@@ -687,7 +703,7 @@ function buildBaseGrid() {
     fillBox(g, 87, 48, 17, 94, 48, 18, 'metal', PALETTE.brassGold, 5);
 
     fillCylinderY(g, 92, 43, 46, 27, 2.8, 'metal', PALETTE.bronzeDark, 6);
-    fillCylinderY(g, 92, 46, 47, 27, 2.0, 'plaster', PALETTE.vermilionBright, 5);
+    fillCylinderY(g, 92, 46, 47, 27, 2.0, 'plaster', PALETTE.vermilionBright, 5, 'glaze');
 
     fillOakBeam(g, 88, 43, 31, 97, 44, 37, PALETTE.oakDark, 'x');
     for (const bx of [90, 95]) {
@@ -701,16 +717,16 @@ function buildBaseGrid() {
     for (let sy = 43; sy <= 50; sy++) {
         const shift = sy % 3 === 0 ? 1 : 0;
         const col = sy % 2 === 0 ? PALETTE.parchmentCream : PALETTE.parchmentWarm;
-        fillBox(g, 65 + shift, sy, 39, 78 + shift, sy, 51, 'plaster', col, 4);
+        fillBox(g, 65 + shift, sy, 39, 78 + shift, sy, 51, 'plaster', col, 4, 'fabric');
     }
     for (let pz = 41; pz <= 49; pz += 2) {
         for (let px = 67; px <= 76; px++) {
-            setCell(g, px, 51, pz, 'plaster', (px <= 69 && pz === 41) ? PALETTE.vermilionBright : PALETTE.inkBlack, 4);
+            setCell(g, px, 51, pz, 'plaster', (px <= 69 && pz === 41) ? PALETTE.vermilionBright : PALETTE.inkBlack, 4, 'fabric');
         }
     }
     for (let sy = 43; sy <= 48; sy++) {
         const col = sy % 2 === 0 ? PALETTE.parchmentWarm : PALETTE.parchmentEdge;
-        fillBox(g, 82, sy, 40, 95, sy, 51, 'plaster', col, 4);
+        fillBox(g, 82, sy, 40, 95, sy, 51, 'plaster', col, 4, 'fabric');
     }
     fillBox(g, 87, 49, 44, 90, 50, 47, 'metal', PALETTE.brassGold, 5);
     fillBox(g, 88, 51, 45, 89, 51, 46, 'metal', PALETTE.bronzeBright, 4);

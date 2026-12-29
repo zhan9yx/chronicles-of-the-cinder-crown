@@ -90,18 +90,17 @@ export function build(idOrCtx = {}, maybeCtx) {
   const cx = 20;
   const cz = 10;
 
-  const g = _w7CraftPaint(grid(W, H, D, VS));
+  const g = grid(W, H, D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
+  _w7CraftPaint(g, 'timber');
 
-  const put = (x, y, z, color, channel = 'opaque_voxel') => {
+  const put = (x, y, z, color, channel = 'timber') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
     if (ix < 0 || ix >= W || iy < 0 || iy >= H || iz < 0 || iz >= D) return;
-    if (channel && channel !== 'opaque_voxel') {
-      g.set(ix, iy, iz, color, channel);
-    } else {
-      g.set(ix, iy, iz, color);
-    }
+    g.set(ix, iy, iz, color, channel);
   };
 
   // Helper: subtle ergonomic S-curve of the ash haft
@@ -126,14 +125,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d2 > 1.0) continue;
         if (y <= 2 || y === 10) {
           const col = y === 0 ? C.ironShadow : (d2 > 0.65 ? C.metalMid : C.ironDark);
-          put(hx + dx, y, cz + dz, col, 'metallic_forged');
+          put(hx + dx, y, cz + dz, col, 'forged_metal');
         } else {
           const ridge = (Math.abs(dx) + Math.abs(dz)) % 3 === 0;
           let col = C.boneMain;
           if (dx < -1) col = C.boneHi;
           else if (dx > 1) col = C.boneShadow;
           else if (ridge) col = C.boneMid;
-          put(hx + dx, y, cz + dz, col);
+          put(hx + dx, y, cz + dz, col, 'plaster');
         }
       }
     }
@@ -150,7 +149,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         for (let dz = -2; dz <= 2; dz++) {
           if (dx * dx + dy * dy + dz * dz > rad * rad) continue;
           const col = t > 0.65 ? C.boneHi : (dy > 0 ? C.boneMain : C.boneShadow);
-          put(sx + dx, sy + dy, cz + dz, col);
+          put(sx + dx, sy + dy, cz + dz, col, 'plaster');
         }
       }
     }
@@ -169,7 +168,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (d2 > 1.0) continue;
         if (y === 11 || y === 30) {
-          put(hx + dx, y, cz + dz, d2 > 0.6 ? C.metalMid : C.ironDark, 'metallic_forged');
+          put(hx + dx, y, cz + dz, d2 > 0.6 ? C.metalMid : C.ironDark, 'forged_metal');
           continue;
         }
         const ang = Math.atan2(dz, dx);
@@ -178,7 +177,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (strap < 0.75) col = C.leatherShadow;
         else if (strap < 1.5) col = C.leatherDark;
         else if (strap > 2.85 && dx < 0) col = C.leatherHi;
-        put(hx + dx, y, cz + dz, col);
+        put(hx + dx, y, cz + dz, col, 'fur');
       }
     }
   }
@@ -203,14 +202,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (d2 > 1.0) continue;
 
         if (isTie) {
-          put(hx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? C.leatherHi : C.leatherDark);
+          put(hx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? C.leatherHi : C.leatherDark, 'fur');
         } else {
           const h = Math.abs(Math.round(dx * 5 + y * 7 + dz * 11)) % 7;
           let col = C.furMid;
           if (d2 > 0.72 && (h === 0 || h === 1)) col = C.furLight;
           else if (h === 2 || h === 3) col = C.furDark;
           else if (h === 6) col = C.furShadow;
-          put(hx + dx, y, cz + dz, col);
+          put(hx + dx, y, cz + dz, col, 'fur');
         }
       }
     }
@@ -232,7 +231,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const onLanget = y >= 66 && y <= 83 && Math.abs(dx) <= 1 && Math.abs(dz) >= 2;
         if (onLanget) {
           const isRivet = (y === 70 || y === 76) && dx === 0;
-          put(hx + dx, y, cz + dz, isRivet ? C.metalLight : C.ironDark, 'metallic_forged');
+          put(hx + dx, y, cz + dz, isRivet ? C.metalLight : C.ironDark, 'forged_metal');
           continue;
         }
 
@@ -242,7 +241,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (grain === 0 && dx <= 0) col = C.ashHi;
         else if (grain === 2) col = C.ashMid;
         else if (grain === 3) col = C.ashDeep;
-        put(hx + dx, y, cz + dz, col);
+        put(hx + dx, y, cz + dz, col, 'timber');
       }
     }
   }
@@ -257,10 +256,10 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
         if (d2 > 1.0) continue;
         if (y === 109) {
-          put(cx + dx, y, cz + dz, C.ironMid, 'metallic_forged');
+          put(cx + dx, y, cz + dz, C.ironMid, 'forged_metal');
         } else {
           const col = dx < 0 ? C.boneHi : (dx > 1 ? C.boneShadow : C.boneMain);
-          put(cx + dx, y, cz + dz, col);
+          put(cx + dx, y, cz + dz, col, 'plaster');
         }
       }
     }
@@ -283,7 +282,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else {
           col = C.ironShadow;
         }
-        put(cx + dx, y, cz + dz, col, 'metallic_forged');
+        put(cx + dx, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -299,7 +298,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = manh <= 1 ? C.runeGlow : C.runeCore;
           put(cx + dx, 95 + dy, z, col, 'emissive_rune');
         } else {
-          put(cx + dx, 95 + dy, z, C.metalLight, 'metallic_forged');
+          put(cx + dx, 95 + dy, z, C.metalLight, 'forged_metal');
         }
       }
     }
@@ -371,7 +370,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           col = C.runeCore;
         }
 
-        put(ix, y, cz + dz, col, 'metallic_forged');
+        put(ix, y, cz + dz, col, 'forged_metal');
       }
     }
   }
@@ -387,14 +386,14 @@ export function build(idOrCtx = {}, maybeCtx) {
         // Iron rivet heads pinning bone brace to iron socket
         const isRivet = (y === 87 || y === 95 || y === 103) && dx === -5 && Math.abs(dz) === 3 - taper;
         if (isRivet) {
-          put(cx + dx, y, cz + dz, C.metalLight, 'metallic_forged');
+          put(cx + dx, y, cz + dz, C.metalLight, 'forged_metal');
           continue;
         }
         let col = C.boneMain;
         if (dx === -8 + taper) col = C.boneHi;
         else if (Math.abs(dz) === 3 - taper) col = C.boneMid;
         else if (dx === -4) col = C.boneShadow;
-        put(cx + dx, y, cz + dz, col);
+        put(cx + dx, y, cz + dz, col, 'plaster');
       }
     }
   }
@@ -424,7 +423,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             else if (dy > 0) col = C.boneHi;
             else if (dy < 0) col = C.boneShadow;
             else if (t < 0.25) col = C.boneMid;
-            put(fx + dx, fy + dy, cz + dz, col);
+            put(fx + dx, fy + dy, cz + dz, col, 'plaster');
           }
         }
       }
@@ -437,13 +436,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
 export default { atomicSpec, furnishingMeta, build };
 
-function _w7CraftPaint(g, defaultPreset = 'metal') {
+function _w7CraftPaint(g, defaultPreset = 'timber') {
   if (!g || g._w7CraftPainted) return g;
   g._w7CraftPainted = true;
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

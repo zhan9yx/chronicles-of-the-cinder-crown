@@ -7,7 +7,7 @@
  * Sculpted at 6mm voxel resolution (<= 0.010m, ~0.58m x 0.42m portable two-tier chime frame
  * resting directly on its sculpted black-walnut trestle feet at Y = 0 — NO welded base):
  *  - Carved black-walnut portable two-tier arched suspension frame with upturned scroll eaves,
- *    open arched trestle legs, and chased gilt-bronze corner brackets (`metallic_forged`).
+ *    open arched trestle legs, and chased gilt-bronze corner brackets (`brass`).
  *  - Seven (7) graduated hollow-cavity bronze chime bells (3 upper treble, 4 lower alto/bass),
  *    each carved hollow via `g.clear`, fitted with a suspended gilt-bronze clapper, gilt-bronze
  *    hanging loop, acoustic relief studs, and verdigris patina veining.
@@ -31,7 +31,7 @@ const DIM_Z = 38;  // 0.228m grid span
 const CX = 52;
 const CZ = 17;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'brass';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
 const SIZE_M = Object.freeze([0.558, 0.432, 0.168]);
@@ -279,14 +279,14 @@ function buildBronzeChimeBellrack(g, lodLevel) {
   // 3. Pair of soft-headed wooden chime mallets resting directly on Y = 0
   // ---------------------------------------------------------------------------
   // Mallet 1: angled gently on front-left (x = 24..54, z = CZ+10..CZ+13)
-  strand(g, [[26, 1, CZ + 11], [52, 1, CZ + 14]], walnutWarm, 0.85);
-  g.box(50, 0, CZ + 13, 52, 2, CZ + 15, silkCrimson);
+  strand(g, [[26, 1, CZ + 11], [52, 1, CZ + 14]], walnutWarm, 0.85, 'timber');
+  g.box(50, 0, CZ + 13, 52, 2, CZ + 15, silkCrimson, 'silk');
   // Plump cream felt-padded mallet head resting on Y = 0..4
   for (let dx = -2; dx <= 2; dx++) {
     for (let dy = 0; dy <= 4; dy++) {
       for (let dz = -2; dz <= 2; dz++) {
         if (dx * dx + (dy - 2) * (dy - 2) + dz * dz <= 5.2) {
-          g.set(54 + dx, dy, CZ + 14 + dz, dy >= 3 ? feltCream : feltShade);
+          g.set(54 + dx, dy, CZ + 14 + dz, dy >= 3 ? feltCream : feltShade, 'fabric');
         }
       }
     }
@@ -295,13 +295,13 @@ function buildBronzeChimeBellrack(g, lodLevel) {
   g.box(24, 0, CZ + 10, 26, 2, CZ + 12, P.goldBright, MAT_METAL);
 
   // Mallet 2: paired counter-angled on front-right (x = 50..80, z = CZ+12..CZ+9)
-  strand(g, [[78, 1, CZ + 10], [52, 1, CZ + 8]], walnutWarm, 0.85);
-  g.box(52, 0, CZ + 7, 54, 2, CZ + 9, silkCrimson);
+  strand(g, [[78, 1, CZ + 10], [52, 1, CZ + 8]], walnutWarm, 0.85, 'timber');
+  g.box(52, 0, CZ + 7, 54, 2, CZ + 9, silkCrimson, 'silk');
   for (let dx = -2; dx <= 2; dx++) {
     for (let dy = 0; dy <= 4; dy++) {
       for (let dz = -2; dz <= 2; dz++) {
         if (dx * dx + (dy - 2) * (dy - 2) + dz * dz <= 5.2) {
-          g.set(50 + dx, dy, CZ + 8 + dz, dy >= 3 ? feltCream : feltShade);
+          g.set(50 + dx, dy, CZ + 8 + dz, dy >= 3 ? feltCream : feltShade, 'fabric');
         }
       }
     }
@@ -315,6 +315,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildBronzeChimeBellrack(g, lod);
   ctx.inspectGrid?.(g, 'root');
 

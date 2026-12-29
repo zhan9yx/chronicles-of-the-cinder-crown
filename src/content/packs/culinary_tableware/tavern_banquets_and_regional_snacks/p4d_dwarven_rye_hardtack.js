@@ -87,15 +87,15 @@ function buildOakTrencherBoard(g, pal, isLod1) {
 
       for (let y = 0; y <= 2; y += 1) {
         if (isCornerIron) {
-          g.set(x, y, z, pal.ironBand(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.ironBand(x, y, z), 'iron');
         } else {
           const woodCol = y === 0 ? pal.oakDeep(x, y, z) : (isEdge ? pal.oakEdge(x, y, z) : pal.oakMain(x, y, z));
-          g.set(x, y, z, woodCol, 'matte_voxel');
+          g.set(x, y, z, woodCol, 'timber');
         }
       }
       if (isRivet) {
-        g.set(x, 2, z, pal.ironRivet(x, 2, z), 'metallic_forged');
-        if (!isLod1) g.set(x, 3, z, pal.ironRivet(x, 3, z), 'metallic_forged');
+        g.set(x, 2, z, pal.ironRivet(x, 2, z), 'iron');
+        if (!isLod1) g.set(x, 3, z, pal.ironRivet(x, 3, z), 'iron');
       }
     }
   }
@@ -106,7 +106,7 @@ function buildOakTrencherBoard(g, pal, isLod1) {
       if (x === 1 && (z === 18 || z === 25)) continue;
       if (x === 3 && z >= 21 && z <= 22) continue; // Hanging hole
       for (let y = 0; y <= 2; y += 1) {
-        g.set(x, y, z, y === 0 ? pal.oakDeep(x, y, z) : pal.oakEdge(x, y, z), 'matte_voxel');
+        g.set(x, y, z, y === 0 ? pal.oakDeep(x, y, z) : pal.oakEdge(x, y, z), 'timber');
       }
     }
   }
@@ -126,14 +126,14 @@ function stampHardtackBiscuit(g, cx, cz, yBase, halfW, halfD, pal, isLod1) {
       const isCrust = Math.abs(dx) >= halfW - 1 || Math.abs(dz) >= halfD - 1;
 
       // Solid lower & mid rye crumb layers (yBase .. yBase + 1)
-      g.set(x, yBase, z, pal.ryeDeep(x, yBase, z), 'matte_voxel');
-      g.set(x, yBase + 1, z, isCrust ? pal.ryeCrust(x, yBase + 1, z) : pal.ryeMid(x, yBase + 1, z), 'matte_voxel');
+      g.set(x, yBase, z, pal.ryeDeep(x, yBase, z), 'plaster');
+      g.set(x, yBase + 1, z, isCrust ? pal.ryeCrust(x, yBase + 1, z) : pal.ryeMid(x, yBase + 1, z), 'plaster');
 
       // Top stamped crust layer (yBase + 2) with docking holes & dwarven geometric diamond ridge
       const isDockHole = (Math.abs(dx) === 3 || dx === 0) && (Math.abs(dz) === 3 || dz === 0) && !(dx === 0 && dz === 0);
       if (isDockHole) {
         // Recessed dark docking pin-hole
-        g.set(x, yBase + 1, z, pal.ryeDeep(x, yBase + 1, z), 'matte_voxel');
+        g.set(x, yBase + 1, z, pal.ryeDeep(x, yBase + 1, z), 'plaster');
         continue;
       }
 
@@ -142,7 +142,7 @@ function stampHardtackBiscuit(g, cx, cz, yBase, halfW, halfD, pal, isLod1) {
       const topCol = isCrust
         ? pal.ryeCrust(x, yBase + 2, z)
         : (isDwarvenStamp ? pal.ryeStamp(x, yBase + 2, z) : pal.ryeTop(x, yBase + 2, z));
-      g.set(x, yBase + 2, z, topCol, 'matte_voxel');
+      g.set(x, yBase + 2, z, topCol, 'plaster');
     }
   }
 }
@@ -174,7 +174,7 @@ function buildCheeseAndButter(g, pal) {
       const gz = 10 + dz;
       for (let y = 3; y <= maxY; y += 1) {
         const isRind = dx >= 10 || y === maxY && dz === zSpan;
-        g.set(gx, y, gz, isRind ? pal.cheeseRind(gx, y, gz) : pal.cheeseCore(gx, y, gz), 'matte_voxel');
+        g.set(gx, y, gz, isRind ? pal.cheeseRind(gx, y, gz) : pal.cheeseCore(gx, y, gz), 'plaster');
       }
     }
   }
@@ -183,7 +183,7 @@ function buildCheeseAndButter(g, pal) {
   for (let y = 3; y <= 5; y += 1) {
     for (let z = 10; z <= 14; z += 1) {
       for (let x = 25; x <= 29; x += 1) {
-        g.set(x, y, z, y === 5 ? pal.butterBright(x, y, z) : pal.butterWarm(x, y, z), 'matte_voxel');
+        g.set(x, y, z, y === 5 ? pal.butterBright(x, y, z) : pal.butterWarm(x, y, z), 'plaster');
       }
     }
   }
@@ -207,11 +207,11 @@ function buildMaltSyrupCup(g, pal) {
         const gz = cz + dz;
         if (d >= rIn) {
           const col = y === 10 ? pal.cupRim(gx, y, gz) : pal.cupGlaze(gx, y, gz);
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         } else if (y >= 5 && y <= 9) {
           // Thick glistening translucent amber malt syrup (`translucent_crystal`)
           const sCol = y === 9 ? pal.syrupBright(gx, y, gz) : pal.syrupAmber(gx, y, gz);
-          g.set(gx, y, gz, sCol, 'translucent_crystal');
+          g.set(gx, y, gz, sCol, 'glaze');
         }
       }
     }
@@ -228,15 +228,15 @@ function buildShortIronKnife(g, pal, isLod1) {
   for (let x = 12; x <= 22; x += 1) {
     for (let dz = 0; dz <= 1; dz += 1) {
       const isPin = !isLod1 && (x === 15 || x === 19) && dz === 0;
-      g.set(x, 3, kz + dz, pal.handleWood(x, 3, kz + dz), 'matte_voxel');
-      g.set(x, 4, kz + dz, isPin ? pal.ironRivet(x, 4, kz + dz) : pal.handleWood(x, 4, kz + dz), isPin ? 'metallic_forged' : 'matte_voxel');
+      g.set(x, 3, kz + dz, pal.handleWood(x, 3, kz + dz), 'timber');
+      g.set(x, 4, kz + dz, isPin ? pal.ironRivet(x, 4, kz + dz) : pal.handleWood(x, 4, kz + dz), isPin ? 'iron' : 'timber');
     }
   }
   // Forged steel bolster (x = 23..24)
   for (let x = 23; x <= 24; x += 1) {
     for (let dz = 0; dz <= 1; dz += 1) {
-      g.set(x, 3, kz + dz, pal.ironBand(x, 3, kz + dz), 'metallic_forged');
-      g.set(x, 4, kz + dz, pal.bladeSteel(x, 4, kz + dz), 'metallic_forged');
+      g.set(x, 3, kz + dz, pal.ironBand(x, 3, kz + dz), 'iron');
+      g.set(x, 4, kz + dz, pal.bladeSteel(x, 4, kz + dz), 'iron');
     }
   }
   // Broad forged steel utility blade tapering to tip (x = 25..42)
@@ -244,7 +244,7 @@ function buildShortIronKnife(g, pal, isLod1) {
     const zMax = x >= 39 ? 0 : (x >= 35 ? 1 : 2);
     for (let dz = 0; dz <= zMax; dz += 1) {
       const isEdge = dz === zMax;
-      g.set(x, 3, kz + dz, isEdge ? pal.bladeEdge(x, 3, kz + dz) : pal.bladeSteel(x, 3, kz + dz), 'metallic_forged');
+      g.set(x, 3, kz + dz, isEdge ? pal.bladeEdge(x, 3, kz + dz) : pal.bladeSteel(x, 3, kz + dz), 'iron');
     }
   }
 }
@@ -254,6 +254,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const pal = {
     oakMain: paint('timber', 0x634128),
     oakEdge: paint('timber', 0x4f321e),
@@ -368,7 +370,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'iron', 'plaster', 'glaze']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

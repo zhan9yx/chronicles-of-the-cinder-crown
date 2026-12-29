@@ -107,7 +107,7 @@ function buildSlateAndBirchBoard(g, pal) {
         } else if (y === 4 && d > -1.2) {
           birchFn = pal.birchLight;
         }
-        g.set(x, y, z, birchFn(x, y, z), 1);
+        g.set(x, y, z, birchFn(x, y, z), 'timber');
       }
     }
   }
@@ -158,7 +158,7 @@ function stampSalmonRibbon(g, pal, cx, cz, len, width, yaw, lift) {
         } else if (y === yTop && stripePhase > 0.25) {
           colorFn = pal.salmonBright;
         }
-        g.set(x, y, z, colorFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, colorFn(x, y, z), 'glaze');
       }
     }
   }
@@ -215,7 +215,7 @@ function buildHorseradishRamekin(g, pal, isLod1) {
 
         const isRim = y === 10;
         const cFn = isRim ? pal.ramekinRim : flute > 0.1 ? pal.ramekinWhite : pal.ramekinShade;
-        g.set(rx + dx, y, rz + dz, cFn(rx + dx, y, rz + dz), 'glazed_ceramic');
+        g.set(rx + dx, y, rz + dz, cFn(rx + dx, y, rz + dz), 'glaze');
       }
     }
   }
@@ -238,7 +238,7 @@ function buildHorseradishRamekin(g, pal, isLod1) {
           : y >= 11
             ? pal.creamPeak
             : pal.creamBase;
-        g.set(rx + dx, y, rz + dz, cFn(rx + dx, y, rz + dz), 1);
+        g.set(rx + dx, y, rz + dz, cFn(rx + dx, y, rz + dz), 'plaster');
       }
     }
   }
@@ -275,7 +275,7 @@ function stampRyeTriangle(g, pal, cx, cz, size, yaw, baseY) {
         } else if (dy === 0) {
           cFn = pal.ryeDark;
         }
-        g.set(x, y, z, cFn(x, y, z), 1);
+        g.set(x, y, z, cFn(x, y, z), 'plaster');
       }
     }
   }
@@ -305,12 +305,12 @@ function stampLemonWedge(g, pal, cx, cz, rad, yaw) {
         const z = Math.round(cz + dz);
 
         let cFn = pal.lemonFlesh;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
         if (r >= rad - 0.95) {
           cFn = pal.lemonRind;
         } else if (r >= rad - 1.65) {
           cFn = pal.lemonPith;
-          mat = 1;
+          mat = 'plaster';
         }
         g.set(x, y, z, cFn(x, y, z), mat);
       }
@@ -345,7 +345,7 @@ function buildAccompaniments(g, pal, isLod1) {
       }
       const oy = Math.min(GRID_H - 2, topY + 1);
       const cFn = i % 3 === 0 ? pal.onionBright : i % 3 === 1 ? pal.onionMagenta : pal.onionPale;
-      g.set(ox, oy, oz, cFn(ox, oy, oz), 1);
+      g.set(ox, oy, oz, cFn(ox, oy, oz), 'plaster');
     }
   }
 
@@ -392,7 +392,7 @@ function buildAccompaniments(g, pal, isLod1) {
         }
       }
       const cy = Math.min(GRID_H - 2, topY + 1);
-      g.set(cx, cy, cz, (i % 2 === 0 ? pal.caperDark : pal.caperMid)(cx, cy, cz), 1);
+      g.set(cx, cy, cz, (i % 2 === 0 ? pal.caperDark : pal.caperMid)(cx, cy, cz), 'foliage');
     }
   }
 
@@ -415,11 +415,11 @@ function buildAccompaniments(g, pal, isLod1) {
     ],
   ];
   for (const pts of dillSprigs) {
-    strand(g, pts, pal.dillDeep, 0, 1);
+    strand(g, pts, pal.dillDeep, 0, 'foliage');
     if (!isLod1) {
       for (const [px, py, pz] of pts) {
-        g.set(px + 1, py + 1, pz, pal.dillBright(px + 1, py + 1, pz), 1);
-        g.set(px, py + 1, pz - 1, pal.dillMid(px, py + 1, pz - 1), 1);
+        g.set(px + 1, py + 1, pz, pal.dillBright(px + 1, py + 1, pz), 'foliage');
+        g.set(px, py + 1, pz - 1, pal.dillMid(px, py + 1, pz - 1), 'foliage');
       }
     }
   }
@@ -429,6 +429,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['ashlar'];
+  g._matIndexByKey = new Map([['ashlar', 1]]);
   const pal = {
     // Pale Nordic birch frame & dark cleft slate platter
     birchLight: paint('timber', 0xebd7b2),

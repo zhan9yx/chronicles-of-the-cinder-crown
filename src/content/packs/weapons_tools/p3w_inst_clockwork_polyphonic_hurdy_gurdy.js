@@ -30,7 +30,12 @@ const DIM_Y = 44;  // 0.264m grid span
 const DIM_Z = 52;  // 0.312m grid span
 const CZ = 26;
 
-const MAT_METAL = 'metallic_forged';
+const MAT_METAL = 'forged_metal';
+const MAT_BRASS = 'brass';
+const MAT_IRON = 'iron';
+const MAT_TIMBER = 'timber';
+const MAT_IVORY = 'plaster';
+const MAT_LEATHER = 'fur';
 
 // Exact measured outer bounds (meters): x = 6..117 -> 0.672m, y = 0..30 -> 0.186m, z = 6..46 -> 0.246m
 const SIZE_M = Object.freeze([0.678, 0.18, 0.246]);
@@ -220,8 +225,8 @@ function buildHurdyGurdy(g, lodLevel) {
     g.set(x, 15, z1, walnutDark);
     // Subtle corner brass rib-protector pins on tailblock
     if (x === 24 && lodLevel === 0) {
-      g.box(24, 2, z0 + 1, 24, 13, z0 + 1, brassAged, MAT_METAL);
-      g.box(24, 2, z1 - 1, 24, 13, z1 - 1, brassAged, MAT_METAL);
+      g.box(24, 2, z0 + 1, 24, 13, z0 + 1, brassAged, MAT_BRASS);
+      g.box(24, 2, z1 - 1, 24, 13, z1 - 1, brassAged, MAT_BRASS);
     }
   }
 
@@ -242,10 +247,10 @@ function buildHurdyGurdy(g, lodLevel) {
           g.clear(h.cx + dx, 15, h.cz + dz);
           // Delicate central brass rosette cross filigree at LOD0
           if (lodLevel === 0 && (dx === 0 || dz === 0) && d2 <= (h.r - 1) * (h.r - 1)) {
-            g.set(h.cx + dx, 14, h.cz + dz, brassAged, MAT_METAL);
+            g.set(h.cx + dx, 14, h.cz + dz, brassAged, MAT_BRASS);
           }
         } else if (d2 <= (h.r + 0.9) * (h.r + 0.9)) {
-          g.set(h.cx + dx, 15, h.cz + dz, brassBright, MAT_METAL);
+          g.set(h.cx + dx, 15, h.cz + dz, brassBright, MAT_BRASS);
         }
       }
     }
@@ -265,12 +270,7 @@ function buildHurdyGurdy(g, lodLevel) {
       const isRim = d2 >= 24;
       const isHub = d2 <= 4;
       const col = isHub ? brassAged : isRim ? rosinGold : wheelBeech;
-      const ch = isHub ? MAT_METAL : undefined;
-      if (ch) {
-        g.box(42, 17 + dy, CZ + dz, 44, 17 + dy, CZ + dz, col, ch);
-      } else {
-        g.box(42, 17 + dy, CZ + dz, 44, 17 + dy, CZ + dz, col);
-      }
+      g.box(42, 17 + dy, CZ + dz, 44, 17 + dy, CZ + dz, col, isHub ? MAT_BRASS : MAT_TIMBER);
     }
   }
 
@@ -282,10 +282,10 @@ function buildHurdyGurdy(g, lodLevel) {
       const yTop = 16 + archH;
       if (Math.abs(dz) >= 6) {
         // Side skirts anchored to soundboard
-        g.box(x, 16, CZ + dz, x, yTop, CZ + dz, isBrassStrap ? brassBright : walnutWarm, isBrassStrap ? MAT_METAL : undefined);
+        g.box(x, 16, CZ + dz, x, yTop, CZ + dz, isBrassStrap ? brassBright : walnutWarm, isBrassStrap ? MAT_BRASS : MAT_TIMBER);
       } else {
         // Thin arched shell (2 voxels thick) leaving open view of rosin wheel
-        g.box(x, yTop - 1, CZ + dz, x, yTop, CZ + dz, isBrassStrap ? brassBright : walnutMid, isBrassStrap ? MAT_METAL : undefined);
+        g.box(x, yTop - 1, CZ + dz, x, yTop, CZ + dz, isBrassStrap ? brassBright : walnutMid, isBrassStrap ? MAT_BRASS : MAT_TIMBER);
       }
     }
   }
@@ -294,26 +294,26 @@ function buildHurdyGurdy(g, lodLevel) {
   g.clearBox(49, 16, CZ - 4, 50, 21, CZ + 4);
 
   // Carved maple main bridge (x = 49..50) & tailpiece anchor (x = 28..33)
-  g.box(28, 16, CZ - 5, 33, 18, CZ + 5, ebony);
-  g.box(29, 18, CZ - 4, 32, 19, CZ + 4, brassAged, MAT_METAL);
-  g.box(49, 16, CZ - 6, 50, 21, CZ + 6, mapleBind);
+  g.box(28, 16, CZ - 5, 33, 18, CZ + 5, ebony, MAT_TIMBER);
+  g.box(29, 18, CZ - 4, 32, 19, CZ + 4, brassAged, MAT_BRASS);
+  g.box(49, 16, CZ - 6, 50, 21, CZ + 6, mapleBind, MAT_TIMBER);
   // Trompette buzzing bridge on right-hand drone side (z = CZ + 8..10)
-  g.box(46, 16, CZ + 7, 48, 20, CZ + 10, mapleBind);
-  g.set(47, 21, CZ + 9, brassBright, MAT_METAL);
+  g.box(46, 16, CZ + 7, 48, 20, CZ + 10, mapleBind, MAT_TIMBER);
+  g.set(47, 21, CZ + 9, brassBright, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
   // 3. Exposed brass clockwork gear train & S-shaped forged crank handle
   // ---------------------------------------------------------------------------
   // Horizontal drive shaft running from tailblock into rosin wheel axle
   g.box(20, 16, CZ, 43, 17, CZ, steelBright, MAT_METAL);
-  g.box(21, 15, CZ - 1, 24, 18, CZ + 1, brassAged, MAT_METAL);
+  g.box(21, 15, CZ - 1, 24, 18, CZ + 1, brassAged, MAT_BRASS);
 
   // Primary rear brass drive cogwheel on tailblock (x = 22..23)
-  drawGear(g, 22, 16, CZ, 6, 'x', brassBright, ironDark, MAT_METAL, lodLevel);
+  drawGear(g, 22, 16, CZ, 6, 'x', brassBright, ironDark, MAT_BRASS, lodLevel);
   // Secondary meshing upper-flank planetary gear (x = 27..35, z = CZ - 11, y = 16..24)
-  g.box(26, 16, CZ - 13, 35, 17, CZ - 7, bronzeDark, MAT_METAL); // clockwork mounting plate
-  drawGear(g, 31, 18, CZ - 10, 5, 'y', brassBright, steelBlued, MAT_METAL, lodLevel);
-  drawGear(g, 36, 19, CZ - 14, 3, 'y', brassAged, ironDark, MAT_METAL, lodLevel);
+  g.box(26, 16, CZ - 13, 35, 17, CZ - 7, bronzeDark, MAT_BRASS); // clockwork mounting plate
+  drawGear(g, 31, 18, CZ - 10, 5, 'y', brassBright, steelBlued, MAT_BRASS, lodLevel);
+  drawGear(g, 36, 19, CZ - 14, 3, 'y', brassAged, ironDark, MAT_BRASS, lodLevel);
   // Coiled blued-steel mainspring drum + brass winding ratchet on lower bout flank
   for (let dy = 0; dy <= 5; dy++) {
     for (let dx = -3; dx <= 3; dx++) {
@@ -321,13 +321,14 @@ function buildHurdyGurdy(g, lodLevel) {
         const d2 = dx * dx + dz * dz;
         if (d2 <= 10) {
           const col = dy === 5 ? brassBright : d2 >= 6 ? steelBlued : ironDark;
-          g.set(30 + dx, 18 + dy, CZ - 10 + dz, col, MAT_METAL);
+          const ch = dy === 5 ? MAT_BRASS : d2 >= 6 ? MAT_METAL : MAT_IRON;
+          g.set(30 + dx, 18 + dy, CZ - 10 + dz, col, ch);
         }
       }
     }
   }
   // Small auxiliary brass governor wheel on opposite flank (z = CZ + 13)
-  drawGear(g, 30, 17, CZ + 13, 4, 'y', brassAged, steelBlued, MAT_METAL, lodLevel);
+  drawGear(g, 30, 17, CZ + 13, 4, 'y', brassAged, steelBlued, MAT_BRASS, lodLevel);
 
   // S-shaped forged steel & brass crank arm extending from tail shaft (x = 21 -> 11)
   strand(
@@ -343,26 +344,26 @@ function buildHurdyGurdy(g, lodLevel) {
     MAT_METAL
   );
   // Brass elbow collar on crank
-  g.box(17, 16, CZ + 2, 19, 18, CZ + 4, brassBright, MAT_METAL);
+  g.box(17, 16, CZ + 2, 19, 18, CZ + 4, brassBright, MAT_BRASS);
   // Turned leather-wrapped crank knob with brass end caps (x = 6..12, y = 21..24, z = CZ+2..CZ+5)
-  g.box(11, 21, CZ + 2, 12, 23, CZ + 4, brassBright, MAT_METAL);
-  g.box(7, 21, CZ + 2, 10, 23, CZ + 4, leatherWrap);
+  g.box(11, 21, CZ + 2, 12, 23, CZ + 4, brassBright, MAT_BRASS);
+  g.box(7, 21, CZ + 2, 10, 23, CZ + 4, leatherWrap, MAT_LEATHER);
   if (lodLevel === 0) {
-    g.box(8, 22, CZ + 2, 9, 22, CZ + 4, leatherStitch);
+    g.box(8, 22, CZ + 2, 9, 22, CZ + 4, leatherStitch, MAT_LEATHER);
   }
-  g.box(6, 21, CZ + 2, 6, 23, CZ + 4, brassAged, MAT_METAL);
+  g.box(6, 21, CZ + 2, 6, 23, CZ + 4, brassAged, MAT_BRASS);
 
   // ---------------------------------------------------------------------------
   // 4. Ebony-inlaid tangent keybox with dual-row ivory & ebony chromatic keys
   // ---------------------------------------------------------------------------
   // Keybox body (x = 52..90, y = 16..24, z = CZ-5..CZ+5)
-  g.box(52, 16, CZ - 5, 90, 24, CZ + 5, walnutDark);
-  g.box(53, 24, CZ - 4, 89, 25, CZ + 4, ebony);
+  g.box(52, 16, CZ - 5, 90, 24, CZ + 5, walnutDark, MAT_TIMBER);
+  g.box(53, 24, CZ - 4, 89, 25, CZ + 4, ebony, MAT_TIMBER);
   // Brass corner clasps & decorative hinge straps along keybox lid
   for (const hx of [53, 65, 77, 89]) {
-    g.box(hx, 16, CZ - 5, hx, 25, CZ - 5, brassBright, MAT_METAL);
-    g.box(hx, 16, CZ + 5, hx, 25, CZ + 5, brassBright, MAT_METAL);
-    g.box(hx, 25, CZ - 5, hx, 25, CZ + 5, brassAged, MAT_METAL);
+    g.box(hx, 16, CZ - 5, hx, 25, CZ - 5, brassBright, MAT_BRASS);
+    g.box(hx, 16, CZ + 5, hx, 25, CZ + 5, brassBright, MAT_BRASS);
+    g.box(hx, 25, CZ - 5, hx, 25, CZ + 5, brassAged, MAT_BRASS);
   }
   // Carve hollow keybox string channel along top center so melody strings pass visibly
   g.clearBox(53, 22, CZ - 2, 89, 24, CZ + 2);
@@ -371,18 +372,18 @@ function buildHurdyGurdy(g, lodLevel) {
   const keyStep = lodLevel >= 2 ? 6 : 3;
   for (let kx = 55; kx <= 85; kx += keyStep) {
     // Ivory natural key protruding along front (+Z) side
-    g.box(kx, 17, CZ + 5, kx + 1, 19, CZ + 9, ivory);
+    g.box(kx, 17, CZ + 5, kx + 1, 19, CZ + 9, ivory, MAT_IVORY);
     if (lodLevel === 0) {
-      g.set(kx + 1, 17, CZ + 9, ivoryShade);
+      g.set(kx + 1, 17, CZ + 9, ivoryShade, MAT_IVORY);
       // Tiny wooden tangent blade visible inside keybox channel
-      g.set(kx, 22, CZ - 1, mapleBind);
+      g.set(kx, 22, CZ - 1, mapleBind, MAT_TIMBER);
     }
   }
   const sharpXs = lodLevel >= 2 ? [58, 70, 82] : [57, 60, 66, 69, 75, 81];
   for (const sx of sharpXs) {
-    g.box(sx, 20, CZ + 5, sx + 1, 22, CZ + 8, ebony);
+    g.box(sx, 20, CZ + 5, sx + 1, 22, CZ + 8, ebony, MAT_TIMBER);
     if (lodLevel === 0) {
-      g.set(sx, 21, CZ + 8, brassBright, MAT_METAL);
+      g.set(sx, 21, CZ + 8, brassBright, MAT_BRASS);
     }
   }
 
@@ -390,12 +391,12 @@ function buildHurdyGurdy(g, lodLevel) {
   // 5. Carved baroque scroll pegbox, 6 tuning pegs & 6 polyphonic strings
   // ---------------------------------------------------------------------------
   // Tapered walnut neck & pegbox cheek walls (x = 90..112)
-  g.box(90, 12, CZ - 4, 108, 22, CZ + 4, walnutMid);
-  g.box(90, 11, CZ - 3, 106, 12, CZ + 3, walnutDark);
+  g.box(90, 12, CZ - 4, 108, 22, CZ + 4, walnutMid, MAT_TIMBER);
+  g.box(90, 11, CZ - 3, 106, 12, CZ + 3, walnutDark, MAT_TIMBER);
   // Hollow pegbox channel (x = 93..106)
   g.clearBox(93, 15, CZ - 2, 106, 22, CZ + 2);
   // Brass nut & pegbox reinforcement band
-  g.box(91, 15, CZ - 4, 92, 23, CZ + 4, brassBright, MAT_METAL);
+  g.box(91, 15, CZ - 4, 92, 23, CZ + 4, brassBright, MAT_BRASS);
 
   // Carved baroque scroll finial curling gracefully at the headstock (x = 108..117)
   strand(
@@ -409,22 +410,23 @@ function buildHurdyGurdy(g, lodLevel) {
       [111, 22, CZ],
     ],
     walnutWarm,
-    2.2
+    2.2,
+    MAT_TIMBER
   );
   if (lodLevel === 0) {
     // Brass scroll eye boss on both sides of the volute
-    g.box(112, 22, CZ - 3, 113, 24, CZ + 3, brassBright, MAT_METAL);
+    g.box(112, 22, CZ - 3, 113, 24, CZ + 3, brassBright, MAT_BRASS);
   }
 
   // 6 turned ebony & brass-tipped tuning pegs protruding left/right
   const pegXs = [95, 100, 105];
   for (const px of pegXs) {
     // Left-side pegs (-Z)
-    g.box(px, 18, CZ - 8, px + 1, 19, CZ - 3, ebony);
-    g.box(px, 17, CZ - 9, px + 1, 20, CZ - 8, brassBright, MAT_METAL);
+    g.box(px, 18, CZ - 8, px + 1, 19, CZ - 3, ebony, MAT_TIMBER);
+    g.box(px, 17, CZ - 9, px + 1, 20, CZ - 8, brassBright, MAT_BRASS);
     // Right-side pegs (+Z)
-    g.box(px, 18, CZ + 3, px + 1, 19, CZ + 8, ebony);
-    g.box(px, 17, CZ + 8, px + 1, 20, CZ + 9, brassBright, MAT_METAL);
+    g.box(px, 18, CZ + 3, px + 1, 19, CZ + 8, ebony, MAT_TIMBER);
+    g.box(px, 17, CZ + 8, px + 1, 20, CZ + 9, brassBright, MAT_BRASS);
   }
 
   // 6 polyphonic strings (2 melody chanterelles, 2 bourdon drones, 2 sympathetic resonance strings)
@@ -432,12 +434,12 @@ function buildHurdyGurdy(g, lodLevel) {
   g.box(31, 23, CZ - 1, 104, 23, CZ - 1, steelBright, MAT_METAL);
   g.box(31, 23, CZ + 1, 104, 23, CZ + 1, steelBright, MAT_METAL);
   // Flanking bourdon drone strings (warm wound brass)
-  g.box(30, 20, CZ - 7, 96, 20, CZ - 7, brassBright, MAT_METAL);
-  g.box(30, 20, CZ + 7, 96, 20, CZ + 7, brassBright, MAT_METAL);
+  g.box(30, 20, CZ - 7, 96, 20, CZ - 7, brassBright, MAT_BRASS);
+  g.box(30, 20, CZ + 7, 96, 20, CZ + 7, brassBright, MAT_BRASS);
   // Outer sympathetic shimmer strings (LOD0 & LOD1)
   if (lodLevel < 2) {
-    g.box(32, 18, CZ - 10, 86, 18, CZ - 10, brassAged, MAT_METAL);
-    g.box(32, 18, CZ + 10, 86, 18, CZ + 10, brassAged, MAT_METAL);
+    g.box(32, 18, CZ - 10, 86, 18, CZ - 10, brassAged, MAT_BRASS);
+    g.box(32, 18, CZ + 10, 86, 18, CZ + 10, brassAged, MAT_BRASS);
   }
 }
 
@@ -447,6 +449,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   buildHurdyGurdy(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 

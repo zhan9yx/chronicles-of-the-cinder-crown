@@ -4,7 +4,7 @@
  * Hard-surface micro-voxel signature subterranean-guild relic sculpted at VS = 0.005m:
  * a chamfered dark-grey basalt plinth inlaid with forged-silver geometric trim grounded firmly
  * at y = 0 (underside relief arches carved via g.clear()), supporting an angled heavy forged
- * mithril-silver signet band (hollowed finger opening via g.clear(), metallic_forged) with
+ * mithril-silver signet band (hollowed finger opening via g.clear(), forged_metal) with
  * stepped geometric shoulder ridges and a chamfered squircle intaglio bezel inlaid with fine
  * luminous veinsilver mineral-vein crest filaments (emissive_rune). Zero fluid, cloth, or vegetation.
  */
@@ -92,8 +92,8 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-const MAT_SOLID = 1;
-const MAT_FORGED = 'metallic_forged';
+const MAT_SOLID = 'timber';
+const MAT_FORGED = 'forged_metal';
 const MAT_EMISSIVE = 'emissive_rune';
 
 const PAL = Object.freeze({
@@ -104,7 +104,7 @@ const PAL = Object.freeze({
   basaltLight: 0x525b70,
   slateLiner: 0x1e2433,
 
-  // Heavy forged mithril / veinsilver signet ring (metallic_forged)
+  // Heavy forged mithril / veinsilver signet ring (forged_metal)
   pewterDeep: 0x475266,
   silverDark: 0x6b7a94,
   silverMid: 0x9fb0c7,
@@ -166,7 +166,7 @@ function buildBasaltSilverPlinth(g, isLod1, basaltPaint, silverPaint) {
         } else if (isSilverBand) {
           setV(g, px, y, pz, y === 13 ? PAL.silverSpec : silverPaint(px, y, pz), MAT_FORGED);
         } else {
-          setV(g, px, y, pz, y === 0 ? PAL.basaltAbyss : basaltPaint(px, y, pz), MAT_SOLID);
+          setV(g, px, y, pz, y === 0 ? PAL.basaltAbyss : basaltPaint(px, y, pz), 'ashlar');
         }
       }
     }
@@ -189,7 +189,7 @@ function buildBasaltSilverPlinth(g, isLod1, basaltPaint, silverPaint) {
       for (let dx = -11; dx <= 11; dx += 1) {
         if (Math.hypot(dx / 11.2, dz / 9.2) > 1.0) continue;
         const isRim = y === 16 && Math.hypot(dx / 11.2, dz / 9.2) > 0.84;
-        setV(g, CX + dx, y, CZ + dz, isRim ? PAL.silverBright : PAL.slateLiner, isRim ? MAT_FORGED : MAT_SOLID);
+        setV(g, CX + dx, y, CZ + dz, isRim ? PAL.silverBright : PAL.slateLiner, isRim ? MAT_FORGED : 'ashlar');
       }
     }
   }
@@ -327,7 +327,7 @@ function buildVeinsilverSignetRing(g, isLod1, silverPaint) {
           } else if (onCentralSpine || onUpperBranch || onLowerBranch || (!isLod1 && onMidFlank)) {
             setV(g, wx, wy, wz, (ax + az) % 2 === 0 ? PAL.veinSilverBlue : PAL.veinDeep, MAT_EMISSIVE);
           } else {
-            setV(g, wx, wy, wz, PAL.basaltDeep, MAT_SOLID);
+            setV(g, wx, wy, wz, PAL.basaltDeep, 'ashlar');
           }
         } else {
           setV(g, wx, wy, wz, onRimBorder ? silverPaint(wx, wy, wz) : PAL.pewterDeep, MAT_FORGED);
@@ -343,6 +343,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['forged_metal'];
+  g._matIndexByKey = new Map([['forged_metal', 1]]);
 
   const basaltPaint = paint('ashlar', PAL.basaltMid);
   const silverPaint = paint('metal', PAL.silverMid);

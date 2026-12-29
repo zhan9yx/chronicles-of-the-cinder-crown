@@ -191,23 +191,23 @@ function coarsePaint(kind, base, step = 6) {
 }
 
 function addBrassCandlestick(g, cx, yBase, cz, P) {
-  clampBox(g, cx - 2, yBase, cz - 2, cx + 2, yBase + 1, cz + 2, P.brassMid, 'forged_metal');
-  clampBox(g, cx - 1, yBase + 2, cz - 1, cx + 1, yBase + 2, cz + 1, P.brassBright, 'forged_metal');
-  clampBox(g, cx, yBase + 3, cz, cx + 1, yBase + 7, cz + 1, P.brassMid, 'forged_metal');
-  clampBox(g, cx - 1, yBase + 8, cz - 1, cx + 1, yBase + 8, cz + 1, P.brassBright, 'forged_metal');
-  clampBox(g, cx, yBase + 9, cz, cx + 1, yBase + 13, cz + 1, P.candleIvory);
-  // 2x2x2 even-friendly glowing candle flame tip (`emissive_lamp`)
-  clampBox(g, cx, yBase + 14, cz, cx + 1, yBase + 15, cz + 1, P.flameGold, 'emissive_lamp');
+  clampBox(g, cx - 2, yBase, cz - 2, cx + 2, yBase + 1, cz + 2, P.brassMid, 'brass');
+  clampBox(g, cx - 1, yBase + 2, cz - 1, cx + 1, yBase + 2, cz + 1, P.brassBright, 'brass');
+  clampBox(g, cx, yBase + 3, cz, cx + 1, yBase + 7, cz + 1, P.brassMid, 'brass');
+  clampBox(g, cx - 1, yBase + 8, cz - 1, cx + 1, yBase + 8, cz + 1, P.brassBright, 'brass');
+  clampBox(g, cx, yBase + 9, cz, cx + 1, yBase + 13, cz + 1, P.candleIvory, 'plaster');
+  // 2x2x2 even-friendly glowing candle flame tip (`emissive_rune`)
+  clampBox(g, cx, yBase + 14, cz, cx + 1, yBase + 15, cz + 1, P.flameGold, 'emissive_rune');
 }
 
 function addBirchLog(g, x0, y0, z0, x1, y1, z1, P) {
-  clampBox(g, x0, y0, z0, x1, y1, z1, P.birchBark);
-  clampBox(g, x0, y0, z0, x1, y0, z1, P.birchHeart);
-  clampBox(g, x0 + 1, y0 + 1, z0, x1 - 1, y1 - 1, z0, P.birchHeart);
-  clampBox(g, x0 + 1, y0 + 1, z1, x1 - 1, y1 - 1, z1, P.birchHeart);
+  clampBox(g, x0, y0, z0, x1, y1, z1, P.birchBark, 'timber');
+  clampBox(g, x0, y0, z0, x1, y0, z1, P.birchHeart, 'endgrain');
+  clampBox(g, x0 + 1, y0 + 1, z0, x1 - 1, y1 - 1, z0, P.birchHeart, 'endgrain');
+  clampBox(g, x0 + 1, y0 + 1, z1, x1 - 1, y1 - 1, z1, P.birchHeart, 'endgrain');
   for (let z = z0 + 2; z <= z1 - 2; z += 3) {
-    clampBox(g, x0, y1, z, x0 + 1, y1, z, P.birchLenticel);
-    clampBox(g, x1 - 1, y1 - 1, z + 1, x1, y1 - 1, z + 1, P.birchLenticel);
+    clampBox(g, x0, y1, z, x0 + 1, y1, z, P.birchLenticel, 'timber');
+    clampBox(g, x1 - 1, y1 - 1, z + 1, x1, y1 - 1, z + 1, P.birchLenticel, 'timber');
   }
 }
 
@@ -248,47 +248,47 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 1. GROUNDED PARLOR HEARTHSTONE APRON & BRASS FENDER CURB (y = 0..8)
   // =========================================================================
-  clampBox(g, 4, 0, 4, 107, 4, 51, P.slateDark);
-  clampBox(g, 4, 5, 4, 107, 5, 51, P.stoneTrim);
-  clampBox(g, 18, 5, 35, 93, 5, 48, P.slateMid);
-  clampBox(g, 24, 6, 48, 87, 7, 49, P.brassMid, 'forged_metal');
-  clampBox(g, 24, 6, 37, 25, 7, 49, P.brassMid, 'forged_metal');
-  clampBox(g, 86, 6, 37, 87, 7, 49, P.brassMid, 'forged_metal');
+  clampBox(g, 4, 0, 4, 107, 4, 51, P.slateDark, 'stone');
+  clampBox(g, 4, 5, 4, 107, 5, 51, P.stoneTrim, 'ashlar');
+  clampBox(g, 18, 5, 35, 93, 5, 48, P.slateMid, 'stone');
+  clampBox(g, 24, 6, 48, 87, 7, 49, P.brassMid, 'brass');
+  clampBox(g, 24, 6, 37, 25, 7, 49, P.brassMid, 'brass');
+  clampBox(g, 86, 6, 37, 87, 7, 49, P.brassMid, 'brass');
   for (const [fx, fz] of [
     [24, 48],
     [87, 48],
     [24, 37],
     [87, 37],
   ]) {
-    clampBox(g, fx - 1, 8, fz - 1, fx + 1, 9, fz + 1, P.brassBright, 'forged_metal');
+    clampBox(g, fx - 1, 8, fz - 1, fx + 1, 9, fz + 1, P.brassBright, 'brass');
   }
 
   // =========================================================================
   // 2. WARM CUT-LIMESTONE FIREPLACE SURROUND & CHAMFERED JAMBS (y = 6..52)
   // =========================================================================
-  clampBox(g, 20, 6, 6, 91, 51, 36, P.stoneBody);
-  clampBox(g, 19, 6, 34, 35, 11, 38, P.stoneDark);
-  clampBox(g, 76, 6, 34, 92, 11, 38, P.stoneDark);
-  clampBox(g, 19, 12, 34, 35, 13, 38, P.stoneTrim);
-  clampBox(g, 76, 12, 34, 92, 13, 38, P.stoneTrim);
+  clampBox(g, 20, 6, 6, 91, 51, 36, P.stoneBody, 'ashlar');
+  clampBox(g, 19, 6, 34, 35, 11, 38, P.stoneDark, 'ashlar');
+  clampBox(g, 76, 6, 34, 92, 11, 38, P.stoneDark, 'ashlar');
+  clampBox(g, 19, 12, 34, 35, 13, 38, P.stoneTrim, 'ashlar');
+  clampBox(g, 76, 12, 34, 92, 13, 38, P.stoneTrim, 'ashlar');
   for (const px of [23, 27, 84, 88]) {
-    clampBox(g, px, 14, 37, px + 1, 46, 37, P.stoneTrim);
+    clampBox(g, px, 14, 37, px + 1, 46, 37, P.stoneTrim, 'ashlar');
   }
 
   g.clearBox(34, 6, 14, 77, 40, 38);
   for (let s = 0; s < 3; s += 1) {
-    clampBox(g, 33 + s, 6, 36 - s, 33 + s, 39, 36 - s, P.stoneTrim);
-    clampBox(g, 78 - s, 6, 36 - s, 78 - s, 39, 36 - s, P.stoneTrim);
+    clampBox(g, 33 + s, 6, 36 - s, 33 + s, 39, 36 - s, P.stoneTrim, 'ashlar');
+    clampBox(g, 78 - s, 6, 36 - s, 78 - s, 39, 36 - s, P.stoneTrim, 'ashlar');
   }
-  clampBox(g, 32, 40, 35, 79, 44, 37, P.stoneTrim);
-  clampBox(g, 52, 40, 36, 60, 46, 39, P.stoneLight);
-  clampBox(g, 53, 47, 36, 59, 48, 39, P.stoneTrim);
+  clampBox(g, 32, 40, 35, 79, 44, 37, P.stoneTrim, 'ashlar');
+  clampBox(g, 52, 40, 36, 60, 46, 39, P.stoneLight, 'ashlar');
+  clampBox(g, 53, 47, 36, 59, 48, 39, P.stoneTrim, 'ashlar');
 
   // Soot-darkened firebox floor & inner firebrick sides
-  clampBox(g, 34, 5, 13, 77, 5, 35, P.firebrickSoot);
-  clampBox(g, 33, 6, 13, 33, 41, 32, P.firebrickSoot);
-  clampBox(g, 78, 6, 13, 78, 41, 32, P.firebrickSoot);
-  clampBox(g, 34, 6, 12, 77, 44, 13, P.firebrickSoot);
+  clampBox(g, 34, 5, 13, 77, 5, 35, P.firebrickSoot, 'stone');
+  clampBox(g, 33, 6, 13, 33, 41, 32, P.firebrickSoot, 'stone');
+  clampBox(g, 78, 6, 13, 78, 41, 32, P.firebrickSoot, 'stone');
+  clampBox(g, 34, 6, 12, 77, 44, 13, P.firebrickSoot, 'stone');
 
   // Cast-iron arched relief fireback plate inside rear of firebox (z = 14..15)
   clampBox(g, 41, 7, 14, 70, 31, 15, P.castIron, 'forged_metal');
@@ -310,38 +310,38 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (const ax of [40, 71]) {
     clampBox(g, ax - 1, 6, 20, ax + 1, 8, 33, P.ironDark, 'forged_metal');
     clampBox(g, ax - 1, 9, 31, ax + 1, 17, 33, P.ironDark, 'forged_metal');
-    clampBox(g, ax - 1, 18, 31, ax + 1, 20, 33, P.brassBright, 'forged_metal');
+    clampBox(g, ax - 1, 18, 31, ax + 1, 20, 33, P.brassBright, 'brass');
   }
 
   // =========================================================================
-  // 2B. BURNING LOGS, GLOWING COALS & ROARING HEARTH FLAMES (`emissive_lamp`)
+  // 2B. BURNING LOGS, GLOWING COALS & ROARING HEARTH FLAMES (`emissive_rune`)
   //     Even-aligned >= 2x2x2 thick fire core on & beneath the iron log grate
   //     so warm parlor firelight glows vividly in BOTH LOD0 and LOD1.
   //     Above y = 25, flames stay south of the vertical flue (z >= 23).
   // =========================================================================
   // Glowing red-orange coal & ash ember bed directly beneath and across the grate
-  clampBox(g, 44, 6, 20, 67, 8, 31, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 46, 8, 22, 65, 9, 29, P.flameOrange, 'emissive_lamp');
+  clampBox(g, 44, 6, 20, 67, 8, 31, P.emberDeep, 'emissive_rune');
+  clampBox(g, 46, 8, 22, 65, 9, 29, P.flameOrange, 'emissive_rune');
 
   // Two charred burning birch logs stacked across the grate with glowing undersides
-  clampBox(g, 44, 12, 22, 67, 15, 25, P.charcoalLog);
-  clampBox(g, 45, 11, 26, 66, 14, 29, P.charcoalLog);
-  // Bright glowing ember cracks & burning log cores (`emissive_lamp`)
-  clampBox(g, 46, 11, 22, 65, 12, 29, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 48, 12, 24, 63, 15, 29, P.flameOrange, 'emissive_lamp');
-  clampBox(g, 50, 14, 24, 61, 17, 29, P.flameGold, 'emissive_lamp');
+  clampBox(g, 44, 12, 22, 67, 15, 25, P.charcoalLog, 'endgrain');
+  clampBox(g, 45, 11, 26, 66, 14, 29, P.charcoalLog, 'endgrain');
+  // Bright glowing ember cracks & burning log cores (`emissive_rune`)
+  clampBox(g, 46, 11, 22, 65, 12, 29, P.emberDeep, 'emissive_rune');
+  clampBox(g, 48, 12, 24, 63, 15, 29, P.flameOrange, 'emissive_rune');
+  clampBox(g, 50, 14, 24, 61, 17, 29, P.flameGold, 'emissive_rune');
 
   // Three sculpted roaring flame tongues rising cleanly in the firebox opening (y = 18..31)
   // Central tall golden flame core
-  clampBox(g, 52, 18, 24, 59, 25, 29, P.flameGold, 'emissive_lamp');
-  clampBox(g, 54, 26, 24, 57, 31, 29, P.flameOrange, 'emissive_lamp');
+  clampBox(g, 52, 18, 24, 59, 25, 29, P.flameGold, 'emissive_rune');
+  clampBox(g, 54, 26, 24, 57, 31, 29, P.flameOrange, 'emissive_rune');
   // Left & right dancing orange flame tongues
-  clampBox(g, 46, 16, 24, 51, 23, 29, P.flameOrange, 'emissive_lamp');
-  clampBox(g, 48, 24, 24, 51, 27, 27, P.emberDeep, 'emissive_lamp');
-  clampBox(g, 60, 16, 24, 65, 23, 29, P.flameOrange, 'emissive_lamp');
-  clampBox(g, 60, 24, 24, 63, 27, 27, P.emberDeep, 'emissive_lamp');
+  clampBox(g, 46, 16, 24, 51, 23, 29, P.flameOrange, 'emissive_rune');
+  clampBox(g, 48, 24, 24, 51, 27, 27, P.emberDeep, 'emissive_rune');
+  clampBox(g, 60, 16, 24, 65, 23, 29, P.flameOrange, 'emissive_rune');
+  clampBox(g, 60, 24, 24, 63, 27, 27, P.emberDeep, 'emissive_rune');
   // Front-lip radiant embers visible from low parlor camera angles
-  clampBox(g, 48, 10, 30, 63, 11, 31, P.emberDeep, 'emissive_lamp');
+  clampBox(g, 48, 10, 30, 63, 11, 31, P.emberDeep, 'emissive_rune');
 
   // Tapered internal smoke-throat funneling cleanly from firebox into vertical chimney flue (y = 41..54)
   for (let y = 41; y <= 54; y += 1) {
@@ -356,22 +356,22 @@ export function build(idOrCtx = {}, maybeCtx) {
   // 3. CARVED CORNICE MANTELPIECE, BRASS CLOCK & CANDLESTICKS (y = 46..74)
   // =========================================================================
   for (const kx of [22, 34, 77, 89]) {
-    clampBox(g, kx - 2, 46, 36, kx + 2, 51, 39, P.stoneDark);
-    clampBox(g, kx - 2, 49, 36, kx + 2, 52, 41, P.stoneTrim);
+    clampBox(g, kx - 2, 46, 36, kx + 2, 51, 39, P.stoneDark, 'ashlar');
+    clampBox(g, kx - 2, 49, 36, kx + 2, 52, 41, P.stoneTrim, 'ashlar');
   }
-  clampBox(g, 17, 51, 6, 94, 54, 40, P.stoneBody);
-  clampBox(g, 14, 55, 6, 97, 57, 43, P.stoneLight);
+  clampBox(g, 17, 51, 6, 94, 54, 40, P.stoneBody, 'ashlar');
+  clampBox(g, 14, 55, 6, 97, 57, 43, P.stoneLight, 'ashlar');
   for (let dx = 20; dx <= 90; dx += 5) {
-    clampBox(g, dx, 52, 41, dx + 2, 53, 41, P.stoneLight);
+    clampBox(g, dx, 52, 41, dx + 2, 53, 41, P.stoneLight, 'ashlar');
   }
 
-  clampBox(g, 47, 58, 34, 65, 60, 40, P.brassMid, 'forged_metal');
-  clampBox(g, 48, 61, 34, 64, 69, 39, P.walnutClock);
-  clampBox(g, 50, 70, 35, 62, 71, 39, P.walnutClock);
-  clampBox(g, 52, 72, 35, 60, 72, 38, P.brassBright, 'forged_metal');
-  clampBox(g, 55, 73, 36, 57, 74, 37, P.brassBright, 'forged_metal');
-  clampBox(g, 52, 62, 40, 60, 68, 40, P.brassBright, 'forged_metal');
-  clampBox(g, 53, 63, 40, 59, 67, 40, P.clockDial);
+  clampBox(g, 47, 58, 34, 65, 60, 40, P.brassMid, 'brass');
+  clampBox(g, 48, 61, 34, 64, 69, 39, P.walnutClock, 'timber');
+  clampBox(g, 50, 70, 35, 62, 71, 39, P.walnutClock, 'timber');
+  clampBox(g, 52, 72, 35, 60, 72, 38, P.brassBright, 'brass');
+  clampBox(g, 55, 73, 36, 57, 74, 37, P.brassBright, 'brass');
+  clampBox(g, 52, 62, 40, 60, 68, 40, P.brassBright, 'brass');
+  clampBox(g, 53, 63, 40, 59, 67, 40, P.clockDial, 'glaze');
   clampBox(g, 56, 65, 40, 58, 66, 40, P.ironDark, 'forged_metal');
   clampBox(g, 54, 65, 40, 56, 65, 40, P.ironDark, 'forged_metal');
 
@@ -386,7 +386,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, TX - 5, 6, TZ - 4, TX + 5, 7, TZ + 4, P.ironDark, 'forged_metal');
   clampBox(g, TX - 4, 6, TZ - 5, TX + 4, 7, TZ + 5, P.ironDark, 'forged_metal');
   clampBox(g, TX, 8, TZ, TX + 1, 37, TZ + 1, P.ironDark, 'forged_metal');
-  clampBox(g, TX - 1, 38, TZ - 1, TX + 1, 40, TZ + 1, P.brassBright, 'forged_metal');
+  clampBox(g, TX - 1, 38, TZ - 1, TX + 1, 40, TZ + 1, P.brassBright, 'brass');
   clampBox(g, TX - 4, 33, TZ, TX + 4, 34, TZ, P.ironLight, 'forged_metal');
   clampBox(g, TX, 33, TZ - 4, TX, 34, TZ + 4, P.ironLight, 'forged_metal');
 
@@ -398,7 +398,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   clampBox(g, TX, 14, TZ - 3, TX, 33, TZ - 3, P.ironDark, 'forged_metal');
   clampBox(g, TX - 2, 9, TZ - 4, TX + 2, 14, TZ - 3, P.ironLight, 'forged_metal');
   clampBox(g, TX, 14, TZ + 3, TX, 33, TZ + 3, P.ironDark, 'forged_metal');
-  clampBox(g, TX - 2, 9, TZ + 2, TX + 2, 13, TZ + 4, P.brushBristle);
+  clampBox(g, TX - 2, 9, TZ + 2, TX + 2, 13, TZ + 4, P.brushBristle, 'thatch');
 
   // =========================================================================
   // 5. WOVEN WILLOW LOG BASKET WITH WHITE-BARK BIRCH FIREWOOD (RIGHT APRON)
@@ -415,17 +415,17 @@ export function build(idOrCtx = {}, maybeCtx) {
         const inner =
           (dx * dx) / ((rx - 1.6) * (rx - 1.6)) + (dz * dz) / ((rz - 1.6) * (rz - 1.6));
         if (y <= 7 && norm <= 1) {
-          clampBox(g, BX + dx, y, BZ + dz, BX + dx, y, BZ + dz, P.willowDark);
+          clampBox(g, BX + dx, y, BZ + dz, BX + dx, y, BZ + dz, P.willowDark, 'thatch');
         } else if (norm <= 1 && inner >= 1) {
           const weave = (Math.floor(y / 2) + Math.floor((dx + dz) / 2)) % 2 === 0;
           const col = y >= 20 ? P.willowDark : weave ? P.willowLight : P.willowMid;
-          clampBox(g, BX + dx, y, BZ + dz, BX + dx, y, BZ + dz, col);
+          clampBox(g, BX + dx, y, BZ + dz, BX + dx, y, BZ + dz, col, 'thatch');
         }
       }
     }
   }
-  clampBox(g, BX - 9, 19, BZ - 2, BX - 8, 22, BZ + 2, P.willowDark);
-  clampBox(g, BX + 8, 19, BZ - 2, BX + 9, 22, BZ + 2, P.willowDark);
+  clampBox(g, BX - 9, 19, BZ - 2, BX - 8, 22, BZ + 2, P.willowDark, 'thatch');
+  clampBox(g, BX + 8, 19, BZ - 2, BX + 9, 22, BZ + 2, P.willowDark, 'thatch');
 
   addBirchLog(g, 93, 9, 37, 97, 13, 47, P);
   addBirchLog(g, 99, 9, 37, 103, 13, 47, P);
@@ -438,23 +438,23 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 6. STEPPED ASHLAR CHIMNEY BREAST & CROWN CORNICE (y = 58..132)
   // =========================================================================
-  clampBox(g, 24, 58, 8, 87, 88, 33, P.stoneBody);
-  clampBox(g, 33, 65, 33, 78, 84, 34, P.stoneTrim);
+  clampBox(g, 24, 58, 8, 87, 88, 33, P.stoneBody, 'ashlar');
+  clampBox(g, 33, 65, 33, 78, 84, 34, P.stoneTrim, 'ashlar');
   g.clearBox(36, 68, 32, 75, 81, 34);
-  clampBox(g, 36, 68, 31, 75, 81, 31, P.stoneDark);
-  clampBox(g, 23, 88, 7, 88, 89, 34, P.stoneLight);
-  clampBox(g, 27, 90, 8, 84, 91, 31, P.stoneTrim);
+  clampBox(g, 36, 68, 31, 75, 81, 31, P.stoneDark, 'ashlar');
+  clampBox(g, 23, 88, 7, 88, 89, 34, P.stoneLight, 'ashlar');
+  clampBox(g, 27, 90, 8, 84, 91, 31, P.stoneTrim, 'ashlar');
 
-  clampBox(g, 30, 92, 8, 81, 114, 29, P.stoneBody);
+  clampBox(g, 30, 92, 8, 81, 114, 29, P.stoneBody, 'ashlar');
   for (let qy = 94; qy <= 110; qy += 8) {
-    clampBox(g, 29, qy, 26, 33, qy + 3, 30, P.stoneTrim);
-    clampBox(g, 78, qy, 26, 82, qy + 3, 30, P.stoneTrim);
+    clampBox(g, 29, qy, 26, 33, qy + 3, 30, P.stoneTrim, 'ashlar');
+    clampBox(g, 78, qy, 26, 82, qy + 3, 30, P.stoneTrim, 'ashlar');
   }
-  clampBox(g, 29, 113, 7, 82, 114, 30, P.stoneLight);
+  clampBox(g, 29, 113, 7, 82, 114, 30, P.stoneLight, 'ashlar');
 
-  clampBox(g, 35, 115, 9, 76, 128, 26, P.stoneBody);
-  clampBox(g, 34, 128, 8, 77, 130, 27, P.stoneTrim);
-  clampBox(g, 33, 131, 7, 78, 132, 28, P.stoneLight);
+  clampBox(g, 35, 115, 9, 76, 128, 26, P.stoneBody, 'ashlar');
+  clampBox(g, 34, 128, 8, 77, 130, 27, P.stoneTrim, 'ashlar');
+  clampBox(g, 33, 131, 7, 78, 132, 28, P.stoneLight, 'ashlar');
 
   // =========================================================================
   // 7. FINAL TRUE HOLLOW VERTICAL CHIMNEY FLUE CARVE (UNOBSTRUCTED TO SKY)

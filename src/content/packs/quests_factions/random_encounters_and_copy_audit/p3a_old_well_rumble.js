@@ -149,7 +149,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'dry_container']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -161,13 +161,13 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 
 function addMushroomCluster(g, cx, baseY, cz, P) {
   // Grounded stout toadstool (2x2 stem survives LOD1 without detachment)
-  clampBox(g, cx, baseY, cz, cx + 1, baseY + 4, cz + 1, P.mushroomStem);
-  clampBox(g, cx - 2, baseY + 5, cz - 2, cx + 3, baseY + 6, cz + 3, P.mushroomCap);
-  clampBox(g, cx - 1, baseY + 7, cz - 1, cx + 2, baseY + 7, cz + 2, P.mushroomCap);
-  clampBox(g, cx, baseY + 7, cz + 1, cx + 1, baseY + 7, cz + 1, P.mushroomSpot);
+  clampBox(g, cx, baseY, cz, cx + 1, baseY + 4, cz + 1, P.mushroomStem, 'foliage');
+  clampBox(g, cx - 2, baseY + 5, cz - 2, cx + 3, baseY + 6, cz + 3, P.mushroomCap, 'foliage');
+  clampBox(g, cx - 1, baseY + 7, cz - 1, cx + 2, baseY + 7, cz + 2, P.mushroomCap, 'foliage');
+  clampBox(g, cx, baseY + 7, cz + 1, cx + 1, baseY + 7, cz + 1, P.mushroomSpot, 'foliage');
   // Companion smaller mushroom (2x2 base stem)
-  clampBox(g, cx + 4, baseY, cz + 2, cx + 5, baseY + 2, cz + 3, P.mushroomStem);
-  clampBox(g, cx + 3, baseY + 3, cz + 1, cx + 6, baseY + 4, cz + 4, P.mushroomCapAlt);
+  clampBox(g, cx + 4, baseY, cz + 2, cx + 5, baseY + 2, cz + 3, P.mushroomStem, 'foliage');
+  clampBox(g, cx + 3, baseY + 3, cz + 1, cx + 6, baseY + 4, cz + 4, P.mushroomCapAlt, 'foliage');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -220,15 +220,17 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let y = 0; y <= 3; y += 1) {
         const fn = y === 0 ? P.earthDark : tile ? P.cobbleMid : P.cobbleLight;
         const col = y === 3 && mossy ? ((x + z) % 2 === 0 ? P.mossDark(x, y, z) : P.mossMid(x, y, z)) : fn(x, y, z);
-        g.set(x, y, z, col, 1);
+        const mat = y === 0 ? 'soil' : y === 3 && mossy ? 'foliage' : 'stone';
+        g.set(x, y, z, col, mat);
       }
 
       // Stepped stone collar ring around well base (y = 4..7, R <= 36)
       if (dist <= 36.0 && dist > 20.0) {
         const collarTop = dist <= 32.0 ? 7 : 5;
         for (let y = 4; y <= collarTop; y += 1) {
-          const fn = y === collarTop && (x + z) % 4 === 0 ? P.mossDark : P.cobbleDark;
-          g.set(x, y, z, fn(x, y, z), 1);
+          const isMoss = y === collarTop && (x + z) % 4 === 0;
+          const fn = isMoss ? P.mossDark : P.cobbleDark;
+          g.set(x, y, z, fn(x, y, z), isMoss ? 'foliage' : 'stone');
         }
       }
     }
@@ -241,7 +243,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dz = -21; dz <= 21; dz += 1) {
     for (let dx = -21; dx <= 21; dx += 1) {
       if (Math.hypot(dx, dz) <= 21.0) {
-        clampBox(g, CX + dx, 4, CZ + dz, CX + dx, FLOOR_V, CZ + dz, P.wellDeep);
+        clampBox(g, CX + dx, 4, CZ + dz, CX + dx, FLOOR_V, CZ + dz, P.wellDeep, 'stone');
       }
     }
   }
@@ -279,7 +281,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         }
         const wx = CX + dx;
         const wz = CZ + dz;
-        g.set(wx, y, wz, fn(wx, y, wz), 1);
+        const mat = (fn === P.mossDark || fn === P.mossLight || fn === P.mossMid) ? 'foliage' : isCoping ? 'ashlar' : 'stone';
+        g.set(wx, y, wz, fn(wx, y, wz), mat);
       }
     }
   }
@@ -291,13 +294,13 @@ export function build(idOrCtx = {}, maybeCtx) {
     [CX - 20, CZ],
     [CX + 20, CZ],
   ]) {
-    clampBox(g, rx - 1, 33, rz - 1, rx + 1, 37, rz + 1, P.runeMineral, 1);
+    clampBox(g, rx - 1, 33, rz - 1, rx + 1, 37, rz + 1, P.runeMineral, 'glaze');
   }
 
   // Thick creeping ivy tendrils (radius 1.5 -> survives LOD1 intact) & grounded mushroom clusters
-  strand(g, [[24, 4, 62], [25, 16, 60], [26, 28, 56], [24, 39, 52], [22, 43, 50]], P.ivyLeaf, 1.4);
-  strand(g, [[78, 4, 72], [75, 14, 70], [72, 26, 74], [68, 38, 78]], P.mossDark, 1.4);
-  strand(g, [[46, 4, 22], [48, 18, 24], [52, 32, 24], [56, 42, 23]], P.ivyLeaf, 1.4);
+  strand(g, [[24, 4, 62], [25, 16, 60], [26, 28, 56], [24, 39, 52], [22, 43, 50]], P.ivyLeaf, 1.4, 'foliage');
+  strand(g, [[78, 4, 72], [75, 14, 70], [72, 26, 74], [68, 38, 78]], P.mossDark, 1.4, 'foliage');
+  strand(g, [[46, 4, 22], [48, 18, 24], [52, 32, 24], [56, 42, 23]], P.ivyLeaf, 1.4, 'foliage');
 
   addMushroomCluster(g, 20, 4, 74, P);
   addMushroomCluster(g, 82, 4, 34, P);
@@ -310,28 +313,28 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let y = 24; y <= 98; y += 1) {
     const leanX = y > 41 ? Math.round(((y - 41) / 57) * 3) : 0;
     const fn = y % 9 === 0 ? P.rotTimberDark : P.rotTimberMid;
-    clampBox(g, 23 + leanX, y, CZ - 3, 28 + leanX, y, CZ + 3, fn);
+    clampBox(g, 23 + leanX, y, CZ - 3, 28 + leanX, y, CZ + 3, fn, 'timber');
   }
   // East winch post anchored deep into the stone curb (y = 24..98)
   for (let y = 24; y <= 98; y += 1) {
     const fn = y % 8 === 0 ? P.rotTimberDark : P.rotTimberMid;
-    clampBox(g, 80, y, CZ - 3, 85, y, CZ + 3, fn);
+    clampBox(g, 80, y, CZ - 3, 85, y, CZ + 3, fn, 'timber');
   }
   // Diagonal timber knee braces under the roof crossbeam (radius 1.6 -> LOD1 solid)
-  strand(g, [[27, 76, CZ], [37, 92, CZ]], P.rotTimberLight, 1.6);
-  strand(g, [[81, 76, CZ], [71, 92, CZ]], P.rotTimberLight, 1.6);
+  strand(g, [[27, 76, CZ], [37, 92, CZ]], P.rotTimberLight, 1.6, 'timber');
+  strand(g, [[81, 76, CZ], [71, 92, CZ]], P.rotTimberLight, 1.6, 'timber');
 
   // Cracked timber windlass drum spanning between the posts (y = 74..79, x = 28..80)
-  clampBox(g, 28, 74, CZ - 3, 80, 79, CZ + 3, P.rotTimberLight);
+  clampBox(g, 28, 74, CZ - 3, 80, 79, CZ + 3, P.rotTimberLight, 'timber');
   // Coiled hemp rope wrapped around the center of the windlass drum (x = 46..62)
-  clampBox(g, 46, 73, CZ - 4, 62, 80, CZ + 4, P.ropeTan);
+  clampBox(g, 46, 73, CZ - 4, 62, 80, CZ + 4, P.ropeTan, 'fabric');
   for (let rx = 47; rx <= 61; rx += 3) {
-    clampBox(g, rx, 73, CZ - 4, rx, 80, CZ + 4, P.rotTimberMid);
+    clampBox(g, rx, 73, CZ - 4, rx, 80, CZ + 4, P.rotTimberMid, 'timber');
   }
   // Rusted iron axle & crank handle projecting from the east winch post (3x3 thick for LOD1 continuity)
   clampBox(g, 25, 75, CZ - 1, 93, 77, CZ + 1, P.rustIron, 'forged_metal');
   clampBox(g, 91, 66, CZ - 1, 94, 77, CZ + 1, P.rustIron, 'forged_metal');
-  clampBox(g, 93, 66, CZ - 1, 100, 68, CZ + 1, P.rotTimberDark);
+  clampBox(g, 93, 66, CZ - 1, 100, 68, CZ + 1, P.rotTimberDark, 'timber');
 
   // Stout snapped dangling hemp rope hanging into the well mouth (y = 51..74, 2x2 thick for LOD1 stability)
   strand(
@@ -344,6 +347,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     ],
     P.ropeTan,
     1.1,
+    'fabric',
   );
   // Forged rusted iron hook solidly joined to the snapped rope tip (y = 46..52, 2x2 cross-section)
   clampBox(g, CX - 1, 48, CZ + 1, CX + 1, 52, CZ + 3, P.rustIron, 'forged_metal');
@@ -353,7 +357,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 4. CROOKED HALF-ROTTED TIMBER SHINGLE WELL ROOF (y = 92..117)
   // =========================================================================
-  clampBox(g, 22, 92, CZ - 4, 88, 96, CZ + 4, P.rotTimberDark);
+  clampBox(g, 22, 92, CZ - 4, 88, 96, CZ + 4, P.rotTimberDark, 'timber');
   const roofHalfZ = 24;
   const roofRise = 22;
   for (let x = 20; x <= 90; x += 1) {
@@ -362,13 +366,14 @@ export function build(idOrCtx = {}, maybeCtx) {
       const v = Math.abs(dz) / roofHalfZ;
       if (x >= 24 && x <= 38 && dz < -6 && dz > -19) continue;
       const h = 95 + Math.round(roofRise * (1 - v)) - sag;
-      const shingleFn = (Math.floor(x / 6) + Math.floor(Math.abs(dz) / 5)) % 3 === 0 ? P.shingleMoss : P.shingleDark;
-      clampBox(g, x, h - 2, CZ + dz, x, h, CZ + dz, shingleFn);
+      const isMossShingle = (Math.floor(x / 6) + Math.floor(Math.abs(dz) / 5)) % 3 === 0;
+      const shingleFn = isMossShingle ? P.shingleMoss : P.shingleDark;
+      clampBox(g, x, h - 2, CZ + dz, x, h, CZ + dz, shingleFn, isMossShingle ? 'foliage' : 'tile');
     }
   }
-  clampBox(g, 20, 115, CZ - 2, 90, 117, CZ + 2, P.rotTimberDark);
+  clampBox(g, 20, 115, CZ - 2, 90, 117, CZ + 2, P.rotTimberDark, 'timber');
   // Thick hanging ivy strand anchored to the south roof eave (radius 1.1 -> no LOD1 floating bits)
-  strand(g, [[34, 95, CZ + 23], [35, 87, CZ + 23], [34, 80, CZ + 23]], P.ivyLeaf, 1.1);
+  strand(g, [[34, 95, CZ + 23], [35, 87, CZ + 23], [34, 80, CZ + 23]], P.ivyLeaf, 1.1, 'foliage');
 
   // Re-assert clean open air inside the hollow well shaft cavity (above well bed y = 7..44)
   const b = WELL_SHAFT_CLEAR_BOUNDS;

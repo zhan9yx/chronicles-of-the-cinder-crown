@@ -10,8 +10,8 @@
  *    slate plate grooves.
  *  - Clustered crimson and coral-orange reef spines erupting asymmetrically along the shield
  *    shoulders, flanks, and crown.
- *  - Riveted aged-bronze & verdigris perimeter binding (`metallic_forged`), bronze boss frame
- *    cradling faceted aquamarine sea-crystals (`translucent_crystal`) with bioluminescent cyan
+ *  - Riveted aged-bronze & verdigris perimeter binding (`brass`), bronze boss frame
+ *    cradling faceted aquamarine sea-crystals (`glass`) with bioluminescent cyan
  *    cores (`emissive_rune`).
  *  - Concave rear equipped with quilted leather forearm cushion, two open buckled leather arm
  *    straps, and a riveted forged-iron vertical grip handle.
@@ -33,8 +33,8 @@ const DIM_Z = 42; // 0.336m grid span
 const CX = 44;
 const CZ = 16;
 
-const MAT_METAL = 'metallic_forged';
-const MAT_CRYSTAL = 'translucent_crystal';
+const MAT_METAL = 'brass';
+const MAT_CRYSTAL = 'glass';
 const MAT_GLOW = 'emissive_rune';
 
 // Outer bounding dimensions in meters (aligned to exact measured build bounds)
@@ -341,16 +341,16 @@ function buildCoralspineTowershield(g, lodLevel) {
       const dome = domeOffsetZ(dx, shieldHalfWidth(y), y);
       const zPad = CZ + dome - 5;
       const quilt = ((dx + y) % 6 === 0) ? leatherDark : leatherMid;
-      g.box(CX + dx, y, zPad - 1, CX + dx, y, zPad, quilt);
+      g.box(CX + dx, y, zPad - 1, CX + dx, y, zPad, quilt, 'fur');
     }
   }
 
   // Two open arched leather forearm straps with forged brass buckles (y = 52..57 & y = 76..81)
   for (const sy of [54, 78]) {
     // Strap arch spanning x = CX - 13 .. CX + 3, standing off at z = CZ - 1 .. CZ + 4
-    g.box(CX - 14, sy - 2, CZ - 1, CX - 12, sy + 2, CZ + 5, leatherDark);
-    g.box(CX + 2, sy - 2, CZ - 1, CX + 4, sy + 2, CZ + 5, leatherDark);
-    g.box(CX - 14, sy - 2, CZ - 2, CX + 4, sy + 2, CZ - 1, leatherMid);
+    g.box(CX - 14, sy - 2, CZ - 1, CX - 12, sy + 2, CZ + 5, leatherDark, 'fur');
+    g.box(CX + 2, sy - 2, CZ - 1, CX + 4, sy + 2, CZ + 5, leatherDark, 'fur');
+    g.box(CX - 14, sy - 2, CZ - 2, CX + 4, sy + 2, CZ - 1, leatherMid, 'fur');
     // Forged brass buckle at left side of each strap
     g.box(CX - 10, sy - 2, CZ - 3, CX - 6, sy + 2, CZ - 2, bronzeBright, MAT_METAL);
     g.clearBox(CX - 11, sy - 1, CZ, CX + 1, sy + 1, CZ + 3);
@@ -360,13 +360,13 @@ function buildCoralspineTowershield(g, lodLevel) {
   const gx = CX + 13;
   const gzMount = CZ + domeOffsetZ(13, 28, 68) - 4;
   // Upper & lower riveted iron mounting brackets
-  g.box(gx - 2, 78, gzMount - 7, gx + 2, 81, gzMount, ironDark, MAT_METAL);
-  g.box(gx - 2, 55, gzMount - 7, gx + 2, 58, gzMount, ironDark, MAT_METAL);
+  g.box(gx - 2, 78, gzMount - 7, gx + 2, 81, gzMount, ironDark, 'forged_metal');
+  g.box(gx - 2, 55, gzMount - 7, gx + 2, 58, gzMount, ironDark, 'forged_metal');
   g.set(gx, 79, gzMount - 7, bronzeBright, MAT_METAL);
   g.set(gx, 56, gzMount - 7, bronzeBright, MAT_METAL);
   // Vertical forged-iron grip shaft with dark leather center wrap
-  g.box(gx - 1, 58, gzMount - 8, gx + 1, 78, gzMount - 6, ironMid, MAT_METAL);
-  g.box(gx - 1, 62, gzMount - 9, gx + 1, 74, gzMount - 6, leatherDark);
+  g.box(gx - 1, 58, gzMount - 8, gx + 1, 78, gzMount - 6, ironMid, 'forged_metal');
+  g.box(gx - 1, 62, gzMount - 9, gx + 1, 74, gzMount - 6, leatherDark, 'fur');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -375,6 +375,8 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  g.materialKeys = ['scale'];
+  g._matIndexByKey = new Map([['scale', 1]]);
   buildCoralspineTowershield(g, lodLevel);
   ctx.inspectGrid?.(g, 'root');
 
