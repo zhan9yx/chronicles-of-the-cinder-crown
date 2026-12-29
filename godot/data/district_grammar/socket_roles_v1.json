@@ -729,22 +729,20 @@
       ],
       "tags_any": [
         "rural_fence",
-        "corral_rail",
         "wattle_hurdle"
       ],
       "tags_deny": [
         "double_gate",
         "village_wall",
         "stake_palisade",
-        "pasture_defense"
+        "pasture_defense",
+        "corral_rail"
       ],
       "canonical": [
         "mc_wild_split_rail_pasture_fence",
-        "c10_frm_crossed_log_corral_fence",
-        "c10_frm_birch_wattle_hurdle",
-        "c10_frm_morningglory_bamboo_fence"
+        "c10_frm_birch_wattle_hurdle"
       ],
-      "palette_size": 2
+      "palette_size": 1
     },
     "woodpile": {
       "rust_socket_role": "cargo_staging",

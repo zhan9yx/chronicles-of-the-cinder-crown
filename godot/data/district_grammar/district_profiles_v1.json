@@ -407,8 +407,7 @@
           "id": "field_fences",
           "priority": 40,
           "patterns": [
-            {"type": "row", "role": "rural_fence", "axis": "u", "at_v_edge_m": 0.6, "from": -0.98, "to": -0.10, "pitch_m": 3.1, "facing": "toward_lane:dirt_lane"},
-            {"type": "row", "role": "rural_fence", "axis": "u", "at_v_m": 0.6, "from": -0.40, "to": 0.10, "pitch_m": 3.1, "facing": "toward_lane:dirt_lane"}
+            {"type": "row", "role": "rural_fence", "axis": "u", "at_v_m": 0.6, "from": -0.62, "to": -0.10, "pitch_m": 2.95, "facing": "toward_lane:dirt_lane"}
           ]
         },
         {

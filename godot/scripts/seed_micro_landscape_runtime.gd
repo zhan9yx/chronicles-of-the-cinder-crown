@@ -22,9 +22,32 @@ const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const HABITAT_RENDERER_SCRIPT: Script = preload("res://scripts/seed_habitat_renderer.gd")
 const ROUND5_HABITAT = preload("res://scripts/seed_round5_habitat.gd")
 const LocalDetail = preload("res://scripts/seed_local_detail.gd")
+const ECOTONE_LAYOUT = preload("res://scripts/seed_ecotone_layout.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
+
+# Mirrored from SeedEcotoneStream.NON_CANOPY_FLAT_DISC_OR_SNAG_TREES & palette sets:
+# flat-soil-disc stick saplings and leafless snags are strictly excluded from living scatter.
+const NON_CANOPY_FLAT_DISC_OR_SNAG_TREES: Dictionary = {
+	"eco_can_birch_grove_slender_clump": true,
+	"eco_can_broadleaf_edge_sapling_trio": true,
+	"eco_can_mossy_deadwood_snag_tall": true,
+	"eco_can_volcanic_ash_charred_snag": true,
+}
+const BLOSSOM_SHRINE_TREES: Dictionary = {
+	"c5_flr_spring_blossom_cherry_tree": true,
+	"c1_flora_spring_blossom_cherry_tree": true,
+	"c10_bir_fruited_wild_cherry_tree": true,
+	"c7_life_early_sweet_cherry_tree": true,
+}
+const AUTUMN_GROVE_TREES: Dictionary = {
+	"c5_flr_golden_ginkgo_fan_canopy": true,
+	"c10_bir_golden_autumn_sugar_maple": true,
+	"c5_flr_autumn_crimson_maple_tree": true,
+	"c10_bir_crimson_five_lobe_maple": true,
+	"c1_flora_autumn_crimson_maple_tree": true,
+}
 
 const SCATTER_BATCH_SIZE_M: float = 32.0
 const SCATTER_LOD0_RANGE_M: float = 35.0
@@ -42,8 +65,6 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_tiered_canopy_ancient_oak",
 		"c10_bir_buttress_giant_whitebirch",
 		"c10_bir_mossy_old_beech_tree",
-		"c5_flr_autumn_crimson_maple_tree",
-		"c10_bir_golden_autumn_sugar_maple",
 		"c10_alp_cliff_welcome_pine",
 		"c1_flora_winter_snowladen_larch",
 		"c5_flr_winter_rime_snow_spruce",
@@ -52,10 +73,14 @@ const CATALOG_SCATTER_POOLS: Dictionary = {
 		"c10_bir_waterside_weeping_willow",
 	],
 	"sacred_tree": [
+		"c10_bir_tiered_canopy_ancient_oak",
+		"c1_flora_summer_canopy_white_oak",
+		"c10_bir_buttress_giant_whitebirch",
+	],
+	"sacred_tree_shrine": [
 		"c5_flr_spring_blossom_cherry_tree",
 		"c5_flr_golden_ginkgo_fan_canopy",
 		"c10_bir_tiered_canopy_ancient_oak",
-		"c1_flora_summer_canopy_white_oak",
 	],
 	"boulder_cluster": [
 		"c10_alp_red_moss_boulder_pile",
@@ -1244,6 +1269,8 @@ func _try_load_catalog_pool_mesh(pool_key: String) -> Dictionary:
 	var pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
 	for id_v: Variant in pool:
 		var cid: String = str(id_v)
+		if NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(cid):
+			continue
 		var glb_path: String = _resolve_catalog_glb_path(cid)
 		if glb_path.is_empty():
 			continue
@@ -1435,6 +1462,15 @@ func _ensure_shared_resources() -> void:
 			_catalog_uses_direct_mesh["sacred_tree"] = true
 		else:
 			_catalog_uses_direct_mesh["sacred_tree"] = false
+
+		var cat_sacred_shrine: Dictionary = _try_load_catalog_pool_mesh("sacred_tree_shrine")
+		if bool(cat_sacred_shrine.get("ok", false)):
+			_scatter_meshes["sacred_tree_shrine"] = cat_sacred_shrine["mesh"] as Mesh
+			_scatter_materials["sacred_tree_shrine"] = cat_sacred_shrine["material"] as Material if cat_sacred_shrine.get("material", null) != null else _shared_foliage_mat
+			_catalog_loaded_ids["sacred_tree_shrine"] = str(cat_sacred_shrine["entry_id"])
+			_catalog_uses_direct_mesh["sacred_tree_shrine"] = true
+		else:
+			_catalog_uses_direct_mesh["sacred_tree_shrine"] = false
 
 		var cat_ore: Dictionary = _try_load_catalog_pool_mesh("mineral_vein")
 		if bool(cat_ore.get("ok", false)):
@@ -1641,6 +1677,14 @@ func _hydrate_biome_scatter(
 		var yaw: float = float(item.get("yaw", 0.0))
 		var sc: float = clampf(float(item.get("scale", 1.0)), 0.25, 2.5)
 		var tint: Color = item.get("tint", Color(0.6, 0.6, 0.55, 1.0)) as Color
+		if not asset_id.is_empty():
+			var biome_s: String = str(item.get("biome", "wildflower_meadow"))
+			var pzone: String = ECOTONE_LAYOUT.forest_palette_zone_at(Vector2(wpos.x, wpos.z), biome_s, wpos.y)
+			if NON_CANOPY_FLAT_DISC_OR_SNAG_TREES.has(asset_id) \
+					or (BLOSSOM_SHRINE_TREES.has(asset_id) and pzone != "silverwood_shrine") \
+					or (AUTUMN_GROVE_TREES.has(asset_id) and pzone != "autumn_grove"):
+				asset_id = "eco_can_spruce_conifer_tiered_tall" if pzone == "alpine_conifer" else "c10_bir_tiered_canopy_ancient_oak"
+				item["asset_id"] = asset_id
 
 		if has_real_glb and not asset_id.is_empty():
 			var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), wpos)
@@ -2108,9 +2152,12 @@ func _attach_archetype_sculpted_geometry(
 			_spawn_sculpted_mesh(geo_root, "ShrineToriiAndSteps", torii_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
 			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogShrineWayshrine", "ruin_shrine", Transform3D(Basis.IDENTITY, Vector3(3.4, 0.35, 1.8)))
 			var tree_xf: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3(1.55, 1.65, 1.55)), Vector3(-6.4, 0.4, -3.5))
-			if bool(_catalog_uses_direct_mesh.get("sacred_tree", false)) and _scatter_meshes.has("sacred_tree"):
-				var sac_mesh: Mesh = _scatter_meshes["sacred_tree"] as Mesh
-				var sac_mat: Material = _scatter_materials.get("sacred_tree", _shared_foliage_mat) as Material
+			var shrine_pos: Vector3 = parent.position
+			var shrine_zone: String = ECOTONE_LAYOUT.forest_palette_zone_at(Vector2(shrine_pos.x, shrine_pos.z), "whispering_forest", shrine_pos.y)
+			var sac_key: String = "sacred_tree_shrine" if (shrine_zone == "silverwood_shrine" and bool(_catalog_uses_direct_mesh.get("sacred_tree_shrine", false)) and _scatter_meshes.has("sacred_tree_shrine")) else "sacred_tree"
+			if bool(_catalog_uses_direct_mesh.get(sac_key, false)) and _scatter_meshes.has(sac_key):
+				var sac_mesh: Mesh = _scatter_meshes[sac_key] as Mesh
+				var sac_mat: Material = _scatter_materials.get(sac_key, _shared_foliage_mat) as Material
 				var sac_mi: MeshInstance3D = MeshInstance3D.new()
 				sac_mi.name = "AncientSacredTree"
 				sac_mi.mesh = sac_mesh

@@ -384,7 +384,7 @@ const DISTRICT_THEMES: Dictionary = {
 		],
 		"edge_props": [
 			"c4_it_furn_halberd_shield_armory_stand",
-			"c10_frm_crossed_log_corral_fence",
+			"mc_wild_split_rail_pasture_fence",
 			"c10_urb_bluestone_low_bollard",
 			"c9_exh_stepped_bloom_planter",
 			"c9_exh_wrought_seaview_bench",
@@ -492,14 +492,13 @@ const DISTRICT_THEMES: Dictionary = {
 			"c10_rdw_night_guide_stone_lantern",
 		],
 		"edge_props": [
-			"c10_frm_crossed_log_corral_fence",
+			"mc_wild_split_rail_pasture_fence",
 			"c10_frm_stonepost_hitching_rail",
 			"c8_str_firewood_stack_corner",
 		],
 		"clutter": [
 			"c8_str_firewood_stack_corner",
 			"c10_urb_roped_cargo_crate_pile",
-			"c10_frm_crossed_log_corral_fence",
 		],
 		"benches": [
 			"c10_rdw_shaded_traveler_bench",

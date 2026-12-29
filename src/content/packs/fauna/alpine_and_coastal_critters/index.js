@@ -155,7 +155,7 @@ const CRITTER_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'tiny_critter',
     declaredDrawCalls: 2,
-    liveRigDrawCalls: 8,
+    liveRigDrawCalls: 10,
     bounds: Object.freeze({
       min: Object.freeze({ x: -0.1072, y: 0.0, z: -0.0962 }),
       max: Object.freeze({ x: 0.1072, y: 0.121, z: 0.0963 }),
