@@ -627,7 +627,7 @@ static func _compose_market_plaza() -> Dictionary:
 				"arc_id": "north_arcade_arc",
 				"members": [
 					{"id": "v5_nw_treepit", "role": "tree_pit", "entry_id": "u_sec_treepit_raised_granite_collar", "offset": Vector2(-34.2, -24.8), "yaw": 0.0},
-					{"id": "v5_nw_canopy", "role": "canopy_tree", "entry_id": "eco_can_broadleaf_edge_sapling_trio", "offset": Vector2(-34.2, -24.8), "yaw": 0.4, "co_seated": true},
+					{"id": "v5_nw_canopy", "role": "canopy_tree", "entry_id": "c1_flora_summer_canopy_white_oak", "offset": Vector2(-34.2, -24.8), "yaw": 0.4, "co_seated": true},
 					{"id": "v5_nw_bench", "role": "bench", "entry_id": "c10_urb_stoneslab_alley_bench", "offset": Vector2(-37.0, -24.8), "yaw": PI * 0.5},
 					{"id": "v5_nw_lantern", "role": "street_lantern", "entry_id": "c10_urb_twinarm_iron_lamppost", "offset": Vector2(-37.0, -27.0), "yaw": 0.0},
 					{"id": "v5_nw_planter", "role": "planter", "entry_id": "c10_urb_stone_step_planter_pair", "offset": Vector2(-31.6, -25.4), "yaw": 0.0},
@@ -639,7 +639,7 @@ static func _compose_market_plaza() -> Dictionary:
 				"arc_id": "north_arcade_arc",
 				"members": [
 					{"id": "v5_ne_treepit", "role": "tree_pit", "entry_id": "u_sec_treepit_iron_grille_square", "offset": Vector2(-3.5, -21.4), "yaw": 0.0},
-					{"id": "v5_ne_canopy", "role": "canopy_tree", "entry_id": "eco_can_birch_grove_slender_clump", "offset": Vector2(-3.5, -21.4), "yaw": 1.1, "co_seated": true},
+					{"id": "v5_ne_canopy", "role": "canopy_tree", "entry_id": "c10_bir_tiered_canopy_ancient_oak", "offset": Vector2(-3.5, -21.4), "yaw": 1.1, "co_seated": true},
 					{"id": "v5_ne_bench", "role": "bench", "entry_id": "c9_exh_wrought_seaview_bench", "offset": Vector2(-0.6, -21.4), "yaw": -PI * 0.5},
 					{"id": "v5_ne_lantern", "role": "street_lantern", "entry_id": "mc_lit_single_arm_iron_streetlamp", "offset": Vector2(-3.5, -19.0), "yaw": 0.0},
 					{"id": "v5_ne_planter", "role": "planter", "entry_id": "u_sec_planter_low_ashlar_hedgebox", "offset": Vector2(-0.4, -18.5), "yaw": 0.0},

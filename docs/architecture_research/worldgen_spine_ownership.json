@@ -1,6 +1,7 @@
 {
   "schema_version": "worldgen_spine_ownership_v1",
   "frozen_in_wp": "WP-0",
+  "enforced_in_wp": "WP-B",
   "tuning_ssot": "data/worldgen/worldgen_tuning.v1.json",
   "spines": {
     "ground": {
@@ -34,7 +35,7 @@
         "godot/scripts/terrain_services/v5_terrain_resident_store.gd",
         "godot/scripts/terrain_services/v5_visual_readiness_tracker.gd"
       ],
-      "retired_in_wp_b": [
+      "retired_scripts": [
         "godot/scripts/terrain_streamer.gd"
       ],
       "entry_points": [
@@ -79,7 +80,7 @@
         "godot/scripts/seed_wilderness_composition.gd",
         "godot/scripts/seed_city_dresser.gd"
       ],
-      "retired_in_wp_b": [
+      "retired_scripts": [
         "godot/scripts/vegetation_instancer.gd"
       ],
       "entry_points": [

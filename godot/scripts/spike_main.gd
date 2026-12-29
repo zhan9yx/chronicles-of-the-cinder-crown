@@ -402,8 +402,7 @@ func _on_sluice_toggle_requested() -> void:
 
 func _on_fog_toggle_requested() -> void:
 	_fog_enabled = not _fog_enabled
-	if world_env != null and world_env.environment != null:
-		world_env.environment.volumetric_fog_enabled = _fog_enabled
+	SeedLightingFrame.set_env_volumetric_fog_enabled(world_env, _fog_enabled)
 	if waterfall_fog_volume != null:
 		waterfall_fog_volume.visible = _fog_enabled
 	if _compositor_effect != null:

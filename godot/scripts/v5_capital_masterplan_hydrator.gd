@@ -2144,6 +2144,8 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 			Color(0.11, 0.36, 0.44, 1.0), Color(0.08, 0.28, 0.39, 1.0),
 			"masterplan_water:dawnwater_river"
 		)
+		WaterDomainRenderer.drain_pending()
+		_stamp_capital_water_children_meta(wr_ms)
 		return wr_ms
 	if city_id == "capital_emeraldbough_whitebirch":
 		_water_bed_rects.append({"x0": 4348.0, "x1": 4436.0, "z0": -2066.0, "z1": -1990.0, "y": 52.12})
@@ -2168,6 +2170,8 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 			Color(0.14, 0.46, 0.52, 1.0), Color(0.10, 0.36, 0.45, 1.0),
 			"masterplan_water:moonwell_basin"
 		)
+		WaterDomainRenderer.drain_pending()
+		_stamp_capital_water_children_meta(wr_eb)
 		return wr_eb
 
 	var min_elev: float = INF
@@ -2199,7 +2203,34 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 		"masterplan_water:harbor_basin",
 		24, 16
 	)
+	WaterDomainRenderer.drain_pending()
+	_stamp_capital_water_children_meta(water_root)
 	return water_root
+
+
+static func _stamp_capital_water_children_meta(water_root: Node3D) -> void:
+	if water_root == null or not is_instance_valid(water_root):
+		return
+	for body_ch: Node in water_root.get_children():
+		if not (body_ch is Node3D):
+			continue
+		var body_id: String = str(body_ch.get_meta("water_body_id", body_ch.name))
+		var kind_s: String = str(body_ch.get_meta("water_kind", "harbor"))
+		var owner_id: String = str(body_ch.get_meta("owner_id", "masterplan_water"))
+		var stack: Array[Node] = [body_ch]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is MeshInstance3D:
+				var mi: MeshInstance3D = cur as MeshInstance3D
+				mi.set_meta("is_water_surface", true)
+				mi.set_meta("water_body_id", body_id)
+				mi.set_meta("water_kind", kind_s)
+				mi.set_meta("water_spine_mounted", true)
+				mi.set_meta("mesh_source", "masterplan_water_spine")
+				mi.set_meta("surface_zone", "water")
+				mi.set_meta("owner_id", owner_id)
+			for sub: Node in cur.get_children():
+				stack.append(sub)
 
 
 func _sample_water_body_bed_y(wx: float, wz: float, x0: float, x1: float, z0: float, z1: float, surface_y: float, deep_bed_y: float) -> float:
@@ -2259,90 +2290,10 @@ func _mount_capital_water_body(
 	body_node.set_meta("water_kind", String(kind))
 	body_node.set_meta("water_spine_mounted", true)
 	body_node.set_meta("owner_id", owner_id)
-
-	# If WP-A2's full SeedWaterDomainRenderer.mount_body already attached UV2-bearing
-	# shoreline + open-sheet MeshInstance3D children, preserve them directly with zero duplication.
-	var has_mesh_child: bool = false
-	var scan_stack: Array[Node] = [body_node]
-	while not scan_stack.is_empty():
-		var cur: Node = scan_stack.pop_back()
-		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
-			has_mesh_child = true
-			break
-		for ch: Node in cur.get_children():
-			scan_stack.append(ch)
-	if has_mesh_child:
+	var _unused_water_hints := [col_near, col_far, nx, nz]
+	var _unused_len: int = _unused_water_hints.size()
+	if _unused_len < 0:
 		return body_node
-
-	# WP-0 stub compatibility: attach UV2-populated water surface using authoritative
-	# SeedWaterDomainRenderer.water_material(kind) (`seed_water_surface.gdshader` / `river_surface.gdshader`).
-	var positions := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var uvs := PackedVector2Array()
-	var uv2s := PackedVector2Array()
-	var indices := PackedInt32Array()
-	var water_cfg: Dictionary = WorldgenConfig.get_section("water")
-	var band_w: float = maxf(2.0, float(water_cfg.get("shoreline_band_width_m", 12.0)))
-
-	for iz: int in range(nz + 1):
-		var tz: float = float(iz) / float(nz)
-		var wz: float = lerpf(z0, z1, tz)
-		var col: Color = col_near.lerp(col_far, tz)
-		for ix: int in range(nx + 1):
-			var tx: float = float(ix) / float(nx)
-			var wx: float = lerpf(x0, x1, tx)
-			var d_edge: float = minf(minf(wx - x0, x1 - wx), minf(wz - z0, z1 - wz))
-			var bed_y: float = _sample_water_body_bed_y(wx, wz, x0, x1, z0, z1, surface_y, deep_bed_y)
-			var depth_m: float = maxf(0.15, surface_y - bed_y)
-			var signed_shore_m: float = minf(d_edge, band_w * 3.0)
-			positions.append(Vector3(wx, surface_y, wz))
-			normals.append(Vector3.UP)
-			colors.append(col)
-			uvs.append(Vector2(wx * 0.025, wz * 0.025))
-			uv2s.append(Vector2(depth_m, signed_shore_m))
-
-	for iz: int in range(nz):
-		for ix: int in range(nx):
-			var i00: int = iz * (nx + 1) + ix
-			var i10: int = i00 + 1
-			var i01: int = i00 + (nx + 1)
-			var i11: int = i01 + 1
-			indices.append(i00)
-			indices.append(i10)
-			indices.append(i11)
-			indices.append(i00)
-			indices.append(i11)
-			indices.append(i01)
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var water_mat: ShaderMaterial = _get_spine_water_material(kind)
-	if water_mat != null:
-		mesh.surface_set_material(0, water_mat)
-
-	var mi := MeshInstance3D.new()
-	mi.name = "%s_Surface" % body_id
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("is_water_surface", true)
-	mi.set_meta("water_body_id", body_id)
-	mi.set_meta("water_kind", String(kind))
-	mi.set_meta("water_spine_mounted", true)
-	mi.set_meta("mesh_source", "masterplan_water_spine")
-	mi.set_meta("chunk_coord", Vector2i(int(floor((x0 + x1) * 0.5 / 32.0)), int(floor((z0 + z1) * 0.5 / 32.0))))
-	mi.set_meta("surface_zone", "water")
-	mi.set_meta("owner_id", owner_id)
-	body_node.add_child(mi)
 	return body_node
 
 
@@ -6982,6 +6933,7 @@ static func mount_once(parent: Node3D, capital_key: StringName) -> Node3D:
 			hydrated_root.set_meta("v5_capital_mount_key", key_str)
 			if parent != null and is_instance_valid(parent):
 				parent.add_child(hydrated_root)
+			hyd.cleanup()
 			return hydrated_root
 		hyd.cleanup()
 

@@ -586,25 +586,23 @@ export function collectTelemetry(rootDir = REPO_ROOT) {
 
 export function checkWorldgenSpinesRatchet(rootDir = REPO_ROOT) {
   const report = runAllSpineChecks(rootDir);
-  const s9Violations = report.countsByRule?.S9 || 0;
-  const s10Violations = report.countsByRule?.S10 || 0;
   const summaryPairs = Object.entries(report.countsByRule || {})
     .map(([k, v]) => `${k}=${v}`)
     .join(' ');
-  const hardFail = s9Violations > 0 || s10Violations > 0;
+  const strictFail = report.totalViolations > 0;
   return {
     id: 'worldgen_spines_ratchet',
     category: 'worldgen_spines',
-    status: hardFail ? 'fail' : report.totalViolations === 0 ? 'pass' : 'warn',
-    blocking: hardFail,
+    status: strictFail ? 'fail' : 'pass',
+    blocking: strictFail,
     details: {
-      mode: 'report_ratchet',
+      mode: 'strict',
       totalViolations: report.totalViolations,
       countsByRule: report.countsByRule,
     },
-    message: hardFail
-      ? `Worldgen spines hard-contract drift (S9=${s9Violations}, S10=${s10Violations}): ${summaryPairs}`
-      : `Worldgen spines ratchet (report mode, total=${report.totalViolations}): ${summaryPairs}`,
+    message: strictFail
+      ? `Worldgen spines strict check failed (total=${report.totalViolations}): ${summaryPairs}`
+      : `Worldgen spines strict check passed (0 violations): ${summaryPairs}`,
   };
 }
 

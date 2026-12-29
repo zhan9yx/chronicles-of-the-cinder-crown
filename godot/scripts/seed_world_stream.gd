@@ -3412,7 +3412,7 @@ func _build_border_corridor_dressing(
 
 	var tree_oak: String = "c1_flora_summer_canopy_white_oak"
 	var tree_pine: String = "c10_alp_cliff_welcome_pine"
-	var tree_cherry: String = "c5_flr_spring_blossom_cherry_tree"
+	var tree_cherry: String = SeedFloraPolicy.preferred_group_species(&"blossom_shrine_trees", &"coastal_bay", &"urban_garden", &"urban", 0)
 	var shrub_rose: String = "c1_flora_dawn_briar_rose_bush"
 	var shrub_hydr: String = "c10_bir_hydrangea_bloom_shrub"
 	var stone_lantern: String = "c10_rdw_night_guide_stone_lantern"

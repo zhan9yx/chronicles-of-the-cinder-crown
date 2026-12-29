@@ -6663,6 +6663,7 @@ func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 	var p_start := Vector3(span_a.x, y_a, span_a.y)
 	var p_end := Vector3(span_b.x, y_b, span_b.y)
 	var span_name: String = "ModularBridge_%s_%d" % [route_id, span_idx]
+	var eff_water_y: float = max_water_y if is_finite(max_water_y) else fallback_bed
 	var span_req: Dictionary = {
 		"id": span_name,
 		"a": p_start,
@@ -6671,6 +6672,8 @@ func _build_bridge_span(section: Dictionary, span_a: Vector2, span_b: Vector2,
 		"camber_m": crown_m,
 		"culture": StringName(culture_id),
 		"cls": &"road_bridge",
+		"water_y": eff_water_y,
+		"bed_sampler": pier_sampler,
 		"sampler": pier_sampler,
 		"hydrator": _hydrator,
 		"kit": kit,

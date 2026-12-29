@@ -483,8 +483,16 @@ func _test_4_wet_surface_mirror_glaze_prevention() -> void:
 	_expect(float(cobble_damp["effective_roughness"]) - float(cobble_puddle["effective_roughness"]) >= 0.15, "Cobble damp vs puddle roughness contrast >= 0.15")
 
 	# Adversarial check: uniform 0.0 roughness non-water material MUST be rejected
-	var glaze_mat := StandardMaterial3D.new()
-	glaze_mat.roughness = 0.0
+	var glaze_sh := Shader.new()
+	glaze_sh.code = """shader_type spatial;
+uniform float roughness_floor = 0.0;
+void fragment() {
+	ROUGHNESS = roughness_floor;
+}
+"""
+	var glaze_mat := ShaderMaterial.new()
+	glaze_mat.shader = glaze_sh
+	glaze_mat.set_shader_parameter("roughness_floor", 0.0)
 	var adv_wet: Dictionary = DiagnosticsScript.audit_wet_surface_policy(f_rain, [glaze_mat])
 	_expect(not bool(adv_wet["ok"]) and not bool(adv_wet["global_mirror_glaze_prevented"]), "Adversarial uniform 0.0 roughness material is caught as mirror glaze")
 

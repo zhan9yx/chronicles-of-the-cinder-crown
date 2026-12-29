@@ -441,15 +441,13 @@ func _test_2_native_1to1_and_visibility_exclusions() -> void:
 	scene.add_child(cam)
 
 	# --- EXPECTED VISIBLE NODES ---
-	# 1. Opaque MeshInstance3D with shadow ON
+	# 1. Opaque MeshInstance3D with shadow ON (via canonical Ground Spine material)
 	var vis_opaque := MeshInstance3D.new()
 	vis_opaque.name = "VisOpaqueTerrain"
 	vis_opaque.mesh = _make_quad_array_mesh(4.0)
 	vis_opaque.position = Vector3(0.0, 0.0, -20.0)
 	vis_opaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var op_mat := StandardMaterial3D.new()
-	op_mat.albedo_color = Color(0.45, 0.55, 0.35, 1.0)
-	vis_opaque.material_override = op_mat
+	vis_opaque.material_override = SeedGroundMaterial.shared()
 	scene.add_child(vis_opaque)
 
 	# 2. Alpha-blend water MeshInstance3D with cast_shadow OFF and unshaded (receive_shadow=false)
@@ -458,10 +456,16 @@ func _test_2_native_1to1_and_visibility_exclusions() -> void:
 	vis_water.mesh = _make_quad_array_mesh(5.0)
 	vis_water.position = Vector3(-4.0, 0.0, -24.0)
 	vis_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var wat_mat := StandardMaterial3D.new()
-	wat_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wat_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	wat_mat.albedo_color = Color(0.15, 0.42, 0.56, 0.72)
+	var wat_sh := Shader.new()
+	wat_sh.code = """shader_type spatial;
+render_mode blend_mix, unshaded;
+void fragment() {
+	ALBEDO = vec3(0.15, 0.42, 0.56);
+	ALPHA = 0.72;
+}
+"""
+	var wat_mat := ShaderMaterial.new()
+	wat_mat.shader = wat_sh
 	vis_water.material_override = wat_mat
 	scene.add_child(vis_water)
 

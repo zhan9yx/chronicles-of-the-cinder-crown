@@ -46,9 +46,6 @@ const CAPITAL_COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.
 const CATALOG_TREE_CANDIDATES: Array[String] = [
 	"c1_flora_summer_canopy_white_oak",
 	"c10_bir_tiered_canopy_ancient_oak",
-	"c5_flr_autumn_crimson_maple_tree",
-	"c5_flr_spring_blossom_cherry_tree",
-	"c5_flr_golden_ginkgo_fan_canopy",
 	"c10_bir_waterside_weeping_willow",
 	"c6_home_red_apple_tree",
 	"c10_alp_cliff_welcome_pine",
@@ -934,7 +931,9 @@ func _populate_slice_trees_and_shrubs(hydrator: SeedAssetHydrator) -> Dictionary
 		}
 
 	var avail_trees: Array[String] = []
-	for tid: String in CATALOG_TREE_CANDIDATES:
+	var policy_trees: Array = SeedFloraPolicy.filter_palette(CATALOG_TREE_CANDIDATES, &"coastal_bay", &"evergreen_temperate", &"canopy")
+	for tid_v: Variant in policy_trees:
+		var tid: String = str(tid_v)
 		if _catalog_glb_exists(tid):
 			avail_trees.append(tid)
 
@@ -946,10 +945,10 @@ func _populate_slice_trees_and_shrubs(hydrator: SeedAssetHydrator) -> Dictionary
 	# Curated tree anchor points framing the 5 zones (ZERO overlap with buildings, lanes, or sightlines!)
 	var tree_anchors: Array[Dictionary] = [
 		{"zone": "spawn_forecourt", "pos": Vector3(-339.2, 34.0, -456.8), "prefer": "c1_flora_summer_canopy_white_oak", "style": "oak", "scale": 1.00, "yaw": 25.0},
-		{"zone": "spawn_forecourt", "pos": Vector3(-304.5, 34.0, -456.8), "prefer": "c5_flr_spring_blossom_cherry_tree", "style": "cherry", "scale": 0.96, "yaw": -40.0},
+		{"zone": "spawn_forecourt", "pos": Vector3(-304.5, 34.0, -456.8), "prefer": "c6_home_red_apple_tree", "style": "oak", "scale": 0.96, "yaw": -40.0},
 		{"zone": "spawn_forecourt", "pos": Vector3(-339.5, 34.0, -472.0), "prefer": "c6_home_red_apple_tree", "style": "oak", "scale": 0.92, "yaw": 80.0},
-		{"zone": "artisan_bridge_lane", "pos": Vector3(-363.0, 34.0, -492.5), "prefer": "c5_flr_autumn_crimson_maple_tree", "style": "maple", "scale": 1.05, "yaw": 15.0},
-		{"zone": "artisan_bridge_lane", "pos": Vector3(-350.5, 34.0, -534.5), "prefer": "c5_flr_golden_ginkgo_fan_canopy", "style": "ginkgo", "scale": 1.02, "yaw": 110.0},
+		{"zone": "artisan_bridge_lane", "pos": Vector3(-363.0, 34.0, -492.5), "prefer": "c10_bir_tiered_canopy_ancient_oak", "style": "oak", "scale": 1.05, "yaw": 15.0},
+		{"zone": "artisan_bridge_lane", "pos": Vector3(-350.5, 34.0, -534.5), "prefer": "c1_flora_summer_canopy_white_oak", "style": "oak", "scale": 1.02, "yaw": 110.0},
 		{"zone": "sluice_gorge_core", "pos": Vector3(-339.2, 34.0, -534.0), "prefer": "c10_bir_waterside_weeping_willow", "style": "willow", "scale": 1.04, "yaw": -30.0},
 		{"zone": "sluice_gorge_core", "pos": Vector3(-339.2, 34.0, -496.5), "prefer": "c10_bir_waterside_weeping_willow", "style": "willow", "scale": 0.98, "yaw": 60.0},
 		{"zone": "tomas_courtyard", "pos": Vector3(-293.5, 34.0, -472.2), "prefer": "c10_bir_tiered_canopy_ancient_oak", "style": "oak", "scale": 0.95, "yaw": -75.0},
@@ -1202,33 +1201,33 @@ func _populate_coastal_bluff_grove(
 		# --- WEST BLUFF FLANK TREES (16 real catalog trees — right side of Shots 2 & 6) ---
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -386.0, "z": -443.0, "yaw": 18.0, "sc": 1.14, "fp": 1.4, "sink": 0.18},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -374.0, "z": -437.0, "yaw": 52.0, "sc": 1.12, "fp": 1.5, "sink": 0.20},
-		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -360.0, "z": -443.0, "yaw": -28.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -360.0, "z": -443.0, "yaw": -28.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
 		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -346.0, "z": -439.0, "yaw": 94.0, "sc": 1.04, "fp": 1.2, "sink": 0.16},
-		{"cat": "tree", "id": "c5_flr_spring_blossom_cherry_tree", "x": -334.0, "z": -444.0, "yaw": -62.0, "sc": 1.06, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -334.0, "z": -444.0, "yaw": -62.0, "sc": 1.06, "fp": 1.3, "sink": 0.18},
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -382.0, "z": -422.0, "yaw": 135.0, "sc": 1.18, "fp": 1.4, "sink": 0.20},
-		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -366.0, "z": -423.0, "yaw": 12.0, "sc": 1.10, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -366.0, "z": -423.0, "yaw": 12.0, "sc": 1.10, "fp": 1.3, "sink": 0.18},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -350.0, "z": -420.0, "yaw": -78.0, "sc": 1.15, "fp": 1.5, "sink": 0.22},
-		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -377.0, "z": -405.0, "yaw": 68.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -377.0, "z": -405.0, "yaw": 68.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -358.0, "z": -404.0, "yaw": 145.0, "sc": 1.16, "fp": 1.5, "sink": 0.24},
 		{"cat": "tree", "id": "c10_bir_waterside_weeping_willow", "x": -342.0, "z": -408.0, "yaw": -18.0, "sc": 1.02, "fp": 1.4, "sink": 0.24},
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -321.0, "z": -426.0, "yaw": 34.0, "sc": 1.06, "fp": 1.4, "sink": 0.20},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -311.0, "z": -405.0, "yaw": -45.0, "sc": 1.14, "fp": 1.5, "sink": 0.22},
-		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -308.0, "z": -390.0, "yaw": 82.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_bir_waterside_weeping_willow", "x": -308.0, "z": -390.0, "yaw": 82.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -302.0, "z": -376.0, "yaw": 24.0, "sc": 1.16, "fp": 1.5, "sink": 0.28},
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -290.0, "z": -378.0, "yaw": -110.0, "sc": 1.10, "fp": 1.4, "sink": 0.26},
 
 		# --- EAST HEADLAND & LOWER ESCARPMENT TREES (11 real catalog trees — left flank of Brigantine) ---
 		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -282.0, "z": -444.0, "yaw": 40.0, "sc": 1.04, "fp": 1.2, "sink": 0.18},
-		{"cat": "tree", "id": "c5_flr_spring_blossom_cherry_tree", "x": -273.0, "z": -436.0, "yaw": -35.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -273.0, "z": -436.0, "yaw": -35.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -264.0, "z": -427.0, "yaw": 74.0, "sc": 1.12, "fp": 1.4, "sink": 0.20},
-		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -256.0, "z": -417.0, "yaw": -88.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -256.0, "z": -417.0, "yaw": -88.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -253.0, "z": -404.0, "yaw": 120.0, "sc": 1.14, "fp": 1.5, "sink": 0.26},
-		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -236.0, "z": -416.0, "yaw": 15.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -236.0, "z": -416.0, "yaw": 15.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
 		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -230.0, "z": -402.0, "yaw": -54.0, "sc": 1.10, "fp": 1.4, "sink": 0.22},
 		{"cat": "tree", "id": "c10_bir_waterside_weeping_willow", "x": -232.0, "z": -386.0, "yaw": 92.0, "sc": 1.04, "fp": 1.4, "sink": 0.22},
 		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -228.0, "z": -372.0, "yaw": -12.0, "sc": 1.02, "fp": 1.2, "sink": 0.20},
 		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -230.0, "z": -356.0, "yaw": 160.0, "sc": 1.14, "fp": 1.5, "sink": 0.24},
-		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -224.0, "z": -346.0, "yaw": 48.0, "sc": 1.04, "fp": 1.3, "sink": 0.24},
+		{"cat": "tree", "id": "c10_bir_tiered_canopy_ancient_oak", "x": -224.0, "z": -346.0, "yaw": 48.0, "sc": 1.04, "fp": 1.3, "sink": 0.24},
 
 		# --- SHRUBS, WILDFLOWER BEDS & FERNS (26 real catalog flora across bluff & central meadow) ---
 		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -378.0, "z": -445.0, "yaw": 14.0, "sc": 1.35, "fp": 0.7, "sink": 0.14},

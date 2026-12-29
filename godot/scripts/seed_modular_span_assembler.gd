@@ -4163,7 +4163,8 @@ static func assemble(req: Dictionary) -> Node3D:
 	var culture: StringName = StringName(str(req.get("culture", "neutral")))
 	var cls: StringName = StringName(str(req.get("cls", "road_bridge")))
 	var water_y: float = float(req.get("water_y", minf(a.y, b.y) - 3.0))
-	var bed_sampler: Callable = req.get("bed_sampler", Callable()) as Callable
+	var raw_sampler: Variant = req.get("bed_sampler", req.get("sampler", Callable()))
+	var bed_sampler: Callable = raw_sampler as Callable if raw_sampler is Callable else Callable()
 
 	var plan: Dictionary = plan_bays(horiz_len, culture, cls)
 	var chosen_glb_id: String = str(plan.get("glb_id", fallback_id))
@@ -4401,12 +4402,13 @@ static func assemble(req: Dictionary) -> Node3D:
 				var flare_rad: float = side * 0.2443
 				var wing_fwd: Vector3 = (out_dir * cos(flare_rad) + out_right * sin(flare_rad)).normalized()
 				var wing_right := Vector3(-wing_fwd.z, 0.0, wing_fwd.x).normalized()
-				var wing_basis := Basis(wing_fwd, Vector3.UP, wing_right)
+				# Ensure the sculpted +Z masonry face always faces outward away from the carriageway
+				var wing_basis: Basis = Basis(wing_fwd, Vector3.UP, wing_right) if side >= 0.0 else Basis(-wing_fwd, Vector3.UP, -wing_right)
 				var lat_off: float = target_w * 0.5 + w_thick * w_scale_thick * 0.32
 				var lon_off: float = w_len * w_scale_len * 0.42
 				var pos_xz: Vector3 = end_pt + out_dir * lon_off + out_right * (side * lat_off)
 				var gy: float = _sample_ground_y(bed_sampler, pos_xz.x, pos_xz.z, end_pt.y)
-				var base_y: float = minf(end_pt.y - w_h * 0.35, gy - 0.35)
+				var base_y: float = minf(end_pt.y - w_h * 0.55, gy - 0.50)
 				wing_xforms.append(Transform3D(wing_basis, Vector3(pos_xz.x, base_y, pos_xz.z)) * w_local_xf)
 
 		var wing_dc: int = _emit_catalog_multimesh_batch(root, "BridgeheadWings", resolved_wing_id, "abutment_wing", wing_parts, wing_xforms)

@@ -372,11 +372,12 @@ func _phase_3_verify_style_presets_lighting_and_ground_binding() -> void:
 	_world.apply_lighting_ablation("plus_ssil_sdfgi_volfog")
 	_world.apply_visual_style_preset("B")
 
-	# Verify the restored Environment applies native distance fog with zero bloom.
+	# Verify the restored Environment applies native distance fog with bounded PEEPER glow_bloom.
 	if _world.world_env != null and _world.world_env.environment != null:
 		var env: Environment = _world.world_env.environment
 		_check(env.fog_enabled and env.fog_density > 0.0, "Native Environment distance fog is active")
-		_check(is_zero_approx(env.glow_bloom), "Environment.glow_bloom == 0.0")
+		var max_bloom: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "glow_bloom_night_indoor", 0.06)) + 0.01
+		_check(env.glow_bloom >= 0.0 and env.glow_bloom <= max_bloom, "Environment.glow_bloom bounded by PEEPER SSOT <= %.3f (got %.4f)" % [max_bloom, env.glow_bloom])
 
 	# Verify legacy toggle_water_render_style() hook preserved 100%
 	var ws1: int = _world.toggle_water_render_style()

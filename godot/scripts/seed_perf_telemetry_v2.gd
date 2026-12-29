@@ -442,10 +442,15 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 			if not (vb > va):
 				violations.append("%s not strictly increasing: %s(%.3f) -> %s(%.3f)" % [key, ta, va, tb, vb])
 
+	var disallow_msaa_with_taa: bool = bool(SeedWorldgenConfig.get_value("perf_guardrails", "disallow_msaa_with_taa", true))
 	for key: String in non_decreasing_keys:
 		var v_low: float = float((profiles["Low"] as Dictionary)[key])
 		var v_ultra: float = float((profiles["Ultra"] as Dictionary)[key])
-		if not (v_ultra > v_low):
+		var ultra_uses_taa: bool = bool((profiles["Ultra"] as Dictionary).get("use_taa", false))
+		if key == "msaa_3d" and disallow_msaa_with_taa and ultra_uses_taa:
+			if v_ultra != 0.0:
+				violations.append("msaa_3d Ultra(%.3f) must be 0 when disallow_msaa_with_taa & use_taa=true" % v_ultra)
+		elif not (v_ultra > v_low):
 			violations.append("%s Ultra(%.3f) must exceed Low(%.3f)" % [key, v_ultra, v_low])
 		for i: int in range(QUALITY_TIERS.size() - 1):
 			var ta: String = QUALITY_TIERS[i]

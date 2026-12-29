@@ -300,7 +300,8 @@ const SUBBIOME_HORIZON_CANOPY_PROFILES: Dictionary = {
 		"density": 0.26,
 		"height_m": 8.0,
 		"age_variance": 0.44,
-		"species_id": "c10_dsv_ash_charred_snag_trunk",
+		"species_id": "",
+		"species_group": "volcanic_charred_snags",
 		"max_elev_m": 240.0,
 		"max_snow": 0.18,
 	},
@@ -6458,7 +6459,7 @@ func _resolve_horizon_subbiome_canopy(wx: float, wz: float, wy: float, slope_gra
 	var ca: Color = prof["color_a"] as Color
 	var cb: Color = prof["color_b"] as Color
 	var sp_col: Color = ca.lerp(cb, clampf(0.5 + grove_signal * 0.65, 0.0, 1.0))
-	var sp_id: String = str(prof.get("species_id", "c10_alp_cliff_welcome_pine"))
+	var sp_id: String = _resolve_canopy_profile_species(sb_id, prof)
 	return {
 		"active": eff_dens >= 0.08,
 		"density": eff_dens,
@@ -6468,6 +6469,16 @@ func _resolve_horizon_subbiome_canopy(wx: float, wz: float, wy: float, slope_gra
 		"foliage_color": sp_col,
 		"sub_biome_id": sb_id,
 	}
+
+
+static func _resolve_canopy_profile_species(sub_biome: String, prof: Dictionary) -> String:
+	var sp_id: String = str(prof.get("species_id", "")).strip_edges()
+	if not sp_id.is_empty():
+		return sp_id
+	var sp_group: String = str(prof.get("species_group", "")).strip_edges()
+	if not sp_group.is_empty():
+		return SeedFloraPolicy.preferred_group_species(StringName(sp_group), StringName(sub_biome), &"", &"canopy", 1)
+	return "c10_alp_cliff_welcome_pine"
 
 
 func _canopy_excluded(p: Vector2) -> bool:
@@ -6592,7 +6603,7 @@ func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> vo
 			"bounds_xz": [brect.position.x, brect.position.y, brect.end.x, brect.end.y],
 			"density": float(prof["density"]),
 			"canopy_height_m": float(prof["height_m"]),
-			"species_id": str(prof["species_id"]),
+			"species_id": _resolve_canopy_profile_species(sb_id, prof),
 			"age_variance": float(prof["age_variance"]),
 			"foliage_color": prof["color_a"],
 		})

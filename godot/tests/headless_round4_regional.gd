@@ -344,7 +344,8 @@ func _run() -> void:
 		and int(layers.get("groundcover", 0)) > 0 and int(layers.get("agrarian", 0)) > 0,
 		"scenic landmarks and all four ecotone layers use reviewed tags, real baked GLBs, and zero macro dioramas")
 	_check(scene.bad_ground == 0 and scene.overlaps == 0, "supported plants avoid wet ground, buildings and the carriageway")
-	_check(scene.near_lod0_or_1 > 0 and scene.far_lod2 > 0 and scene.batches < 400, "bounded LOD-specific instanced landscape")
+	var max_batches: int = int(SeedWorldgenConfig.get_value("flora", "round4_regional_max_batches", 395))
+	_check(scene.near_lod0_or_1 > 0 and scene.far_lod2 > 0 and scene.batches <= max_batches, "bounded LOD-specific instanced landscape (batches=%d <= %d)" % [scene.batches, max_batches])
 	var road_count := 0
 	var lantern_count := 0
 	for child: Node3D in _stream.get_children():

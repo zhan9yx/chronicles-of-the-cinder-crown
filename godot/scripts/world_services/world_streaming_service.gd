@@ -1553,6 +1553,8 @@ func init_world_v5_relief_stream(support_fn: Callable, v7_site_solved: bool, pro
 	_v6_prepared_for_deferred_mount = v6_prepared
 	if not progressive_boot:
 		mount_v7_visual_site_phase(false)
+		if _hydrator != null and _hydrator.has_method("clear_prepared_visuals"):
+			_hydrator.call("clear_prepared_visuals")
 	else:
 		w._v5_init_order_trace.append("city_and_hydro_nodes_configured")
 

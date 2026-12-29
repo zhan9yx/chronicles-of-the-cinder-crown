@@ -717,16 +717,6 @@ func _build_v2_terrain_patch(
 		"skirt_m": 1.5,
 	})
 	var am: ArrayMesh = MeshUploader.upload_ground_arrays(arrays, mat)
-	if am.get_surface_count() == 0:
-		# Pre-WP-A1 fallback while build_ground_arrays is the WP-0 stub: real stepped V2 terrain + shared ground shader.
-		var v2_res: Dictionary = MeshUploader.build_stepped_voxel_v2_terrain_mesh(
-			center_xz,
-			half_extent_m,
-			step_m,
-			Callable(self, "_sample_postroad_bridge_ground"),
-			{"height_quantum_m": 0.25, "waterline_y_m": 36.2}
-		)
-		am = v2_res.get("mesh", ArrayMesh.new()) as ArrayMesh
 
 	var mi := MeshInstance3D.new()
 	mi.name = "CopperRunValleyTerrainV2"
@@ -835,11 +825,8 @@ func _export_postroad_bridge_shot() -> void:
 		"shore_style": "canyon_cobble",
 	})
 	WaterDomainRenderer.drain_pending()
-	if water_node != null and water_node.get_child_count() == 0:
-		# Pre-WP-A2 fallback while mount_body is the WP-0 stub: real river_surface.gdshader mesh with UV2 shoreline data.
-		water_node.add_child(_build_copper_run_river_fallback_mesh(
-			RIVER_COPPER_RUN_PT, nrm_riv, tang_riv, half_w, half_len, 36.2, copper_bed_sampler
-		))
+	if water_node == null or water_node.get_child_count() == 0:
+		push_error("W2 10-shot exporter: SeedWaterDomainRenderer.mount_body produced empty river surface")
 
 	# 3. Real SeedAssetHydrator + real SeedRegionalStream -> spawns W2-07 verges, vignettes & WP-MOD-3 modular bridge!
 	var hydrator: RefCounted = AssetHydratorScript.new()

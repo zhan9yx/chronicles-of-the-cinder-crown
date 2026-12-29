@@ -205,7 +205,7 @@ func _verify_gdscript_fallback() -> bool:
 func _check_m1_subsystems() -> bool:
 	# Dynamically verify sibling scripts TerrainStreamer and AtmosphereController
 	var sibling_scripts: Array[Dictionary] = [
-		{"name": "TerrainStreamer", "path": "res://scripts/terrain_streamer.gd"},
+		{"name": "SeedTerrainStreamer", "path": "res://scripts/seed_terrain_streamer.gd"},
 		{"name": "AtmosphereController", "path": "res://scripts/atmosphere_controller.gd"},
 	]
 	for item: Dictionary in sibling_scripts:

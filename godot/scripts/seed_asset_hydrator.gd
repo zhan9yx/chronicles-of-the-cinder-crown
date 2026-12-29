@@ -692,7 +692,7 @@ func get_hydrator_telemetry() -> Dictionary:
 	}
 
 
-func trim_lru_to(max_entries: int) -> int:
+func trim_lru_to(max_entries: int, trim_shared_cache: bool = true) -> int:
 	var target: int = maxi(0, max_entries)
 	var dropped: int = 0
 	var overflow: int = _lru_scene_cache.size() - target
@@ -707,26 +707,46 @@ func trim_lru_to(max_entries: int) -> int:
 		for i: int in range(to_drop):
 			_evict_lru_key(keys_by_age[i])
 			dropped += 1
-	# Also bound process-wide shared static scene cache to keep post-boot RAM lean.
-	while _shared_static_scene_cache.size() > target:
-		var oldest_k: String = ""
-		var oldest_g: int = 0x7FFFFFFFFFFFFFFF
-		for k_v: Variant in _shared_static_scene_cache.keys():
-			var ks: String = str(k_v)
-			var g: int = int(_shared_static_lru_ts.get(ks, 0))
-			if g < oldest_g:
-				oldest_g = g
-				oldest_k = ks
-		if oldest_k.is_empty():
-			break
-		_shared_static_scene_cache.erase(oldest_k)
-		_shared_static_lru_ts.erase(oldest_k)
-	# Also prune any orphaned atlas bundles, sibling textures, or prepared visuals not in LRU.
+	# Bound process-wide shared static scene cache on final post-boot trim (preserve dedup mid-boot).
+	if trim_shared_cache:
+		while _shared_static_scene_cache.size() > target:
+			var oldest_k: String = ""
+			var oldest_g: int = 0x7FFFFFFFFFFFFFFF
+			for k_v: Variant in _shared_static_scene_cache.keys():
+				var ks: String = str(k_v)
+				var g: int = int(_shared_static_lru_ts.get(ks, 0))
+				if g < oldest_g:
+					oldest_g = g
+					oldest_k = ks
+			if oldest_k.is_empty():
+				break
+			_shared_static_scene_cache.erase(oldest_k)
+			_shared_static_lru_ts.erase(oldest_k)
+	# Also prune any orphaned atlas bundles, raw GLB byte buffers, or prepared visuals not in LRU.
 	_prepared_visuals.clear()
+	_glb_bytes_cache.clear()
 	for bk_v: Variant in _atlas_bundle_cache.keys():
 		var bk: String = str(bk_v)
 		if not _lru_scene_cache.has(bk):
 			_atlas_bundle_cache.erase(bk)
+	return dropped
+
+
+func clear_prepared_visuals() -> void:
+	_prepared_visuals.clear()
+	_glb_bytes_cache.clear()
+
+
+func trim_non_static_lru() -> int:
+	var dropped: int = 0
+	for k_v: Variant in _lru_scene_cache.keys():
+		var ks: String = str(k_v)
+		var rec: Dictionary = _lru_scene_cache[ks] as Dictionary
+		if not bool(rec.get("pre_normalized_static", false)):
+			_evict_lru_key(ks)
+			dropped += 1
+	_prepared_visuals.clear()
+	_glb_bytes_cache.clear()
 	return dropped
 
 
@@ -2382,23 +2402,22 @@ func _find_sibling_atlas_png(
 static func _ensure_albedo_mipmaps_static(tex: Texture2D) -> Texture2D:
 	if tex == null or not (tex is ImageTexture):
 		return tex
+	# NEVER call ImageTexture.get_image()/set_image() on a WorkerThreadPool thread
+	# (RenderingServer sync blocks on the main thread and deadlocks async prewarm loops).
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return tex
 	var itex: ImageTexture = tex as ImageTexture
 	var img: Image = itex.get_image()
 	if img == null or img.is_empty():
 		return tex
 	if img.has_mipmaps() or img.get_width() < 2 or img.get_height() < 2:
 		return tex
-	var mip_img: Image = img.duplicate() as Image
-	if mip_img == null:
+	# PEEPER P0.2: Native C++ Image.generate_mipmaps() IN-PLACE on albedo_ao ONLY
+	# so shared LOD surfaces reuse one texture with zero duplicate RAM.
+	if img.generate_mipmaps() != OK:
 		return tex
-	# PEEPER P0.2: Native C++ Image.generate_mipmaps() on albedo_ao ONLY (zero GDScript pixel loops!).
-	if mip_img.generate_mipmaps() != OK:
-		return tex
-	var out_tex: ImageTexture = ImageTexture.create_from_image(mip_img)
-	if out_tex == null:
-		return tex
-	out_tex.resource_name = itex.resource_name
-	return out_tex
+	itex.set_image(img)
+	return itex
 
 
 static func _find_sibling_atlas_png_static(
@@ -2992,6 +3011,7 @@ func _build_or_get_atlas_shader_material(
 		template_sm = ShaderMaterial.new()
 		template_sm.shader = shader_res
 		template_sm.resource_name = page_key
+		albedo_tex = _ensure_albedo_mipmaps_static(albedo_tex)
 		template_sm.set_shader_parameter("albedo_ao_tex", albedo_tex)
 
 		if mat_rg8_tex != null:

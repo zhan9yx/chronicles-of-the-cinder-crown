@@ -1129,10 +1129,18 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 			end_boot_phase("bg_v7_prewarm_site", m1)
 		"v7_mount_visual_site":
 			streaming.mount_v7_visual_site_phase(true)
+			if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
+				w._hydrator.call("clear_prepared_visuals")
 		"catalog_spawner_registry":
+			if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
+				w._hydrator.call("clear_prepared_visuals")
 			init_catalog_spawner_registry()
 		"npc_ecology_populate":
 			init_npc_ecology_phase(_boot_deferred_world_layout)
+			if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
+				w._hydrator.call("trim_non_static_lru")
+			if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
+				w._hydrator.call("trim_lru_to", 144, false)
 		"track_b6_audio":
 			var mb6: Dictionary = start_boot_phase()
 			w.call("_init_track_b6_audio_director")
@@ -1156,6 +1164,8 @@ func _execute_progressive_boot_step(step_id: String) -> void:
 		"v07_prop_dresser_wilderness":
 			var m_pd: Dictionary = start_boot_phase()
 			streaming.init_v07_prop_dresser_and_wilderness()
+			if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
+				w._hydrator.call("trim_lru_to", 48)
 			end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 		"wire_wave1_subsystems":
 			var m_w1: Dictionary = start_boot_phase()
@@ -1235,7 +1245,7 @@ func _finalize_converged_boot() -> void:
 		if w._v7_style_preset_code != w.V07_DEFAULT_STYLE_PRESET:
 			w.call("apply_visual_style_preset", w._v7_style_preset_code)
 	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
-		w._hydrator.call("trim_lru_to", 48)
+		w._hydrator.call("trim_lru_to", 48, true)
 	w.call("_refresh_hud_panels")
 
 
@@ -1298,7 +1308,13 @@ func init_world_and_ecology() -> void:
 		return
 
 	# Synchronous full-convergence boot path
+	if w._hydrator != null and w._hydrator.has_method("clear_prepared_visuals"):
+		w._hydrator.call("clear_prepared_visuals")
 	init_npc_ecology_phase(world_layout)
+	if w._hydrator != null and w._hydrator.has_method("trim_non_static_lru"):
+		w._hydrator.call("trim_non_static_lru")
+	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
+		w._hydrator.call("trim_lru_to", 144, false)
 
 	# Dynamic binding to Track B6-B9 converged living-world runtimes
 	var m_b69: Dictionary = start_boot_phase()
@@ -1314,6 +1330,8 @@ func init_world_and_ecology() -> void:
 	end_boot_phase("3d_v02_micro_landscape", m_ml)
 	var m_pd: Dictionary = start_boot_phase()
 	streaming.init_v07_prop_dresser_and_wilderness()
+	if w._hydrator != null and w._hydrator.has_method("trim_lru_to"):
+		w._hydrator.call("trim_lru_to", 48)
 	end_boot_phase("3e_v07_prop_dresser_wilderness", m_pd)
 	if is_instance_valid(w._native_visibility):
 		w._native_visibility.bind(w.world_stream_root, w.player)

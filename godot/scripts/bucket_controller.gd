@@ -25,7 +25,7 @@ enum ContainerState {
 const GRAVITY_M_S2: float = 9.81
 const INVERTED_NORMAL_Y_THRESHOLD: float = -0.1
 const CATALOG_BUCKET_ID: String = "pi_item_wooden_bucket"
-const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
 const DEFAULT_REST_BENCH_HEIGHT_M: float = 0.56
 
 @export var store_id: String = "bucket"
@@ -642,26 +642,18 @@ func _build_interior_water_disc() -> void:
 	_water_level_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_water_level_disc.visible = false
 
-	if ResourceLoader.exists(WATER_SURFACE_SHADER_PATH):
-		var wsh: Resource = ResourceLoader.load(WATER_SURFACE_SHADER_PATH)
-		if wsh is Shader:
-			_water_height_tex = _make_field_texture(Color(0.0, 0.35, 0.0, 0.0))
-			_water_vel_tex = _make_field_texture(Color(0.0, 0.0, 0.0, 0.0))
-			_water_surface_mat = ShaderMaterial.new()
-			_water_surface_mat.shader = wsh as Shader
-			_water_surface_mat.set_shader_parameter("physical_height_tex", _water_height_tex)
-			_water_surface_mat.set_shader_parameter("physical_velocity_tex", _water_vel_tex)
-			_water_surface_mat.set_shader_parameter("wave_amplitude_m", 0.006)
-			_water_surface_mat.set_shader_parameter("refraction_strength", 0.012)
-			_water_surface_mat.set_shader_parameter("shore_foam_depth_m", 0.08)
-			_water_surface_mat.set_shader_parameter("daylight_factor", 0.92)
-			_water_level_disc.material_override = _water_surface_mat
-	if _water_level_disc.material_override == null:
-		var fallback_w := StandardMaterial3D.new()
-		fallback_w.albedo_color = Color(0.16, 0.56, 0.64, 0.84)
-		fallback_w.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		fallback_w.roughness = 0.08
-		_water_level_disc.material_override = fallback_w
+	var base_wmat: ShaderMaterial = WaterDomainRenderer.water_material(&"trough")
+	if base_wmat != null:
+		_water_height_tex = _make_field_texture(Color(0.0, 0.35, 0.0, 0.0))
+		_water_vel_tex = _make_field_texture(Color(0.0, 0.0, 0.0, 0.0))
+		_water_surface_mat = base_wmat.duplicate() as ShaderMaterial
+		_water_surface_mat.set_shader_parameter("physical_height_tex", _water_height_tex)
+		_water_surface_mat.set_shader_parameter("physical_velocity_tex", _water_vel_tex)
+		_water_surface_mat.set_shader_parameter("wave_amplitude_m", 0.006)
+		_water_surface_mat.set_shader_parameter("refraction_strength", 0.012)
+		_water_surface_mat.set_shader_parameter("shore_foam_depth_m", 0.08)
+		_water_surface_mat.set_shader_parameter("daylight_factor", 0.92)
+		_water_level_disc.material_override = _water_surface_mat
 
 	add_child(_water_level_disc)
 
@@ -707,7 +699,7 @@ func _build_tessellated_disc_mesh(radius: float, radial_segs: int, ring_count: i
 		var a1: float = float((i + 1) % segs) * (TAU / float(segs))
 		var p0 := Vector3(cos(a0) * r_step, 0.0, sin(a0) * r_step)
 		var p1 := Vector3(cos(a1) * r_step, 0.0, sin(a1) * r_step)
-		_emit_water_tri(st, center, p0, p1)
+		_emit_water_tri(st, center, p0, p1, radius)
 
 		for r_i: int in range(1, rings):
 			var r_in: float = float(r_i) * r_step
@@ -716,22 +708,20 @@ func _build_tessellated_disc_mesh(radius: float, radial_segs: int, ring_count: i
 			var q1 := Vector3(cos(a1) * r_in, 0.0, sin(a1) * r_in)
 			var q2 := Vector3(cos(a1) * r_out_ring, 0.0, sin(a1) * r_out_ring)
 			var q3 := Vector3(cos(a0) * r_out_ring, 0.0, sin(a0) * r_out_ring)
-			_emit_water_tri(st, q0, q3, q2)
-			_emit_water_tri(st, q0, q2, q1)
+			_emit_water_tri(st, q0, q3, q2, radius)
+			_emit_water_tri(st, q0, q2, q1, radius)
 
 	return st.commit()
 
 
-func _emit_water_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(a.x + 0.5, a.z + 0.5))
-	st.add_vertex(a)
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(b.x + 0.5, b.z + 0.5))
-	st.add_vertex(b)
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2(c.x + 0.5, c.z + 0.5))
-	st.add_vertex(c)
+func _emit_water_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, disc_radius: float = 0.36) -> void:
+	var water_depth: float = maxf(bucket_height * 0.45, 0.15)
+	for v: Vector3 in [a, b, c]:
+		var rim_dist: float = maxf(disc_radius - Vector2(v.x, v.z).length(), 0.02)
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(v.x + 0.5, v.z + 0.5))
+		st.set_uv2(Vector2(water_depth, rim_dist))
+		st.add_vertex(v)
 
 
 func _build_sculpted_oak_bucket_mesh() -> ArrayMesh:

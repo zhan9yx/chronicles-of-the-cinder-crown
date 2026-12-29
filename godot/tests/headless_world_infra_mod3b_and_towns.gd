@@ -1076,16 +1076,7 @@ func _export_modular_bridge_proof_shot(out_dir: String) -> void:
 		"skirt_m": 1.5,
 	})
 	var ground_mesh: ArrayMesh = MeshUploader.upload_ground_arrays(ground_arrays, ground_mat)
-	if ground_mesh.get_surface_count() == 0:
-		# Pre-WP-A1 fallback while build_ground_arrays is the WP-0 stub: real stepped V2 terrain + shared ground shader.
-		var v2_res: Dictionary = MeshUploader.build_stepped_voxel_v2_terrain_mesh(
-			Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5),
-			maxf(x1 - x0, z1 - z0) * 0.5,
-			g_cell_m,
-			terrain_sampler,
-			{"height_quantum_m": 0.25, "waterline_y_m": water_y}
-		)
-		ground_mesh = v2_res.get("mesh", ArrayMesh.new()) as ArrayMesh
+	_check(ground_mesh != null and ground_mesh.get_surface_count() > 0, "Shot 05 valley terrain built directly via TerrainMeshUploader.build_ground_arrays")
 	var terr_mi := MeshInstance3D.new()
 	terr_mi.name = "RiverValleyTerrain"
 	terr_mi.mesh = ground_mesh
@@ -1113,21 +1104,7 @@ func _export_modular_bridge_proof_shot(out_dir: String) -> void:
 		"shore_style": "cobble_bank",
 	})
 	WaterDomainRenderer.drain_pending()
-	if river_water_node != null and river_water_node.get_child_count() == 0:
-		# Pre-WP-A2 fallback while mount_body is the WP-0 stub: real river_surface.gdshader mesh with UV2 shoreline data.
-		var w_mi: MeshInstance3D = _build_river_water_mesh_with_uv2(
-			"RiverWaterSheet",
-			Vector2(0.0, (z0 + z1) * 0.5),
-			Vector2(1.0, 0.0),
-			Vector2(0.0, 1.0),
-			16.5,
-			(z1 - z0) * 0.5,
-			water_y,
-			river_bed_sampler,
-			24,
-			40
-		)
-		river_water_node.add_child(w_mi)
+	_check(river_water_node != null and river_water_node.get_child_count() > 0, "Shot 05 river mounted directly via SeedWaterDomainRenderer.mount_body")
 
 	# Hero 36m Ironvein modular bridge routed through authoritative Span Spine (SeedModularSpanAssembler.assemble)
 	var p_start := Vector3(-18.0, float(river_height.call(-18.0, 0.0)), 0.0)
@@ -1145,23 +1122,8 @@ func _export_modular_bridge_proof_shot(out_dir: String) -> void:
 		"hydrator": br_hydrator,
 		"seed": TEST_SEED,
 	})
-	var br_ok: bool = br_node != null and br_node.has_meta("span_plan")
-	if br_node != null and br_node.get_child_count() == 0:
-		# Pre-WP-A4 fallback while assemble() is the WP-0 stub: retain visual vaulted bridge geometry for Shot 05.
-		var span_plan_v: Variant = br_node.get_meta("span_plan")
-		br_node.free()
-		var iv_kit: Dictionary = SeedModularSpanAssembler.build_cultural_kit("bridge_span", "ironvein", {"width_m": 8.4})
-		var br_res: Dictionary = SeedModularSpanAssembler.assemble_span(
-			iv_kit,
-			PackedVector3Array([p_start, p_end]),
-			terrain_sampler,
-			{"name": "CopperRunVaultedBridge36m", "allow_center_feature": true, "camber_m": 1.15}
-		)
-		br_node = br_res.get("node", null) as Node3D
-		br_ok = bool(br_res.get("ok", false)) and br_node != null
-		if br_node != null:
-			br_node.set_meta("span_plan", span_plan_v)
-	_check(br_ok and br_node != null, "Shot 05 hero vaulted modular bridge assembled")
+	var br_ok: bool = br_node != null and br_node.has_meta("span_plan") and br_node.get_child_count() > 0
+	_check(br_ok and br_node != null, "Shot 05 hero vaulted modular bridge assembled via SeedModularSpanAssembler.assemble")
 	if br_node != null:
 		stage.add_child(br_node)
 

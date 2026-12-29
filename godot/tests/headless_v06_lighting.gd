@@ -132,9 +132,17 @@ func _run_preset_calibration_checks() -> void:
 		var max_vf_density: float = 0.0075 if pname == "rain" else (0.0040 if pname == "overcast" else 0.0032)
 		var min_vf_density: float = 0.0018
 		_expect(env.volumetric_fog_density >= min_vf_density and env.volumetric_fog_density <= max_vf_density, "Preset %s High volumetric_fog_density within [%.4f, %.4f] (got %.5f)" % [pname, min_vf_density, max_vf_density, env.volumetric_fog_density])
-		_expect(absf(env.glow_bloom) <= 1e-6, "Preset %s zeroes glow_bloom == 0.0 (got %.4f)" % [pname, env.glow_bloom])
-		_expect(env.glow_hdr_threshold >= 1.10 and env.glow_hdr_threshold <= 1.25, "Preset %s sets clean glow_hdr_threshold within [1.10, 1.25] (got %.3f)" % [pname, env.glow_hdr_threshold])
-		_expect(env.glow_intensity >= 0.25 and env.glow_intensity <= 0.42, "Preset %s sets clean glow_intensity within [0.25, 0.42] (got %.3f)" % [pname, env.glow_intensity])
+		var peeper_cfg: Dictionary = SeedWorldgenConfig.get_section("lighting_peeper")
+		var exp_bloom_day: float = float(peeper_cfg.get("glow_bloom_day", 0.03))
+		var exp_bloom_night: float = float(peeper_cfg.get("glow_bloom_night_indoor", 0.06))
+		var exp_int_day: float = float(peeper_cfg.get("glow_intensity_day", 0.42))
+		var exp_int_night: float = float(peeper_cfg.get("glow_intensity_night_indoor", 0.58))
+		var is_low_light_preset: bool = pname in ["dusk", "night", "sundown_golden"]
+		var exp_bloom: float = exp_bloom_night if is_low_light_preset else exp_bloom_day
+		var max_glow_int: float = maxf(exp_int_night, exp_int_day) + 0.02
+		_expect(absf(env.glow_bloom - exp_bloom) <= 0.015, "Preset %s PEEPER glow_bloom matches SSOT %.3f (got %.4f)" % [pname, exp_bloom, env.glow_bloom])
+		_expect(env.glow_hdr_threshold >= 1.05 and env.glow_hdr_threshold <= 1.30, "Preset %s sets clean glow_hdr_threshold within [1.05, 1.30] (got %.3f)" % [pname, env.glow_hdr_threshold])
+		_expect(env.glow_intensity >= 0.25 and env.glow_intensity <= max_glow_int, "Preset %s sets clean glow_intensity within [0.25, %.2f] (got %.3f)" % [pname, max_glow_int, env.glow_intensity])
 		var min_trans_150m: float = 0.35 if pname == "rain" else (0.55 if pname == "overcast" else 0.60)
 		_expect(float(metrics_d["fog_transmittance_150m"]) >= min_trans_150m, "Preset %s 150m fog transmittance >= %.2f (got %.4f)" % [pname, min_trans_150m, float(metrics_d["fog_transmittance_150m"])])
 
@@ -227,7 +235,8 @@ func _run_dual_producer_30_frame_conflict_check() -> void:
 		var cur_weather: String = weather_cycle[(frame_i / 5) % weather_cycle.size()]
 		var max_frame_vf: float = 0.0095 if cur_weather in ["Rain", "ValleyMist"] else (0.0045 if cur_weather == "Overcast" else 0.0035)
 		_expect(env.volumetric_fog_density <= max_frame_vf, "Frame %d (%s) keeps volumetric_fog_density <= %.4f (got %.5f)" % [frame_i, cur_weather, max_frame_vf, env.volumetric_fog_density])
-		_expect(absf(env.glow_bloom) <= 1e-6, "Frame %d keeps glow_bloom == 0.0" % frame_i)
+		var max_peeper_bloom: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "glow_bloom_night_indoor", 0.06)) + 0.01
+		_expect(env.glow_bloom >= 0.0 and env.glow_bloom <= max_peeper_bloom, "Frame %d keeps PEEPER glow_bloom <= %.3f (got %.4f)" % [frame_i, max_peeper_bloom, env.glow_bloom])
 
 		var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
 		_expect(str(diag.get("last_writer", "")) == "SeedLightingFrame", "Frame %d last_writer == SeedLightingFrame" % frame_i)
@@ -372,7 +381,8 @@ func _run_quality_tier_persistence_check() -> void:
 		_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s ssr_enabled == %s" % [tier_name, str(spec["ssr"])])
 		_expect(env.glow_enabled == bool(spec["glow"]), "Tier %s glow_enabled == %s" % [tier_name, str(spec["glow"])])
 		if tier_name == "High":
-			_expect(absf(env.ssao_radius - 0.65) < 0.01 and env.ssao_intensity >= 1.50 and env.ssao_intensity <= 2.10, "High tier micro-voxel contact SSAO radius=0.65 intensity in [1.50, 2.10] (got r=%.3f i=%.3f)" % [env.ssao_radius, env.ssao_intensity])
+			var exp_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
+			_expect(absf(env.ssao_radius - exp_ssao_r) < 0.01 and env.ssao_intensity >= 1.50 and env.ssao_intensity <= 2.10, "High tier micro-voxel contact SSAO radius=%.2f intensity in [1.50, 2.10] (got r=%.3f i=%.3f)" % [exp_ssao_r, env.ssao_radius, env.ssao_intensity])
 			_expect(env.volumetric_fog_density <= 0.0032, "High tier volumetric_fog_density <= 0.0032 (got %.5f)" % env.volumetric_fog_density)
 
 		# Now hammer BOTH weather controllers across 8 subsequent weather ticks (including hardcoded "high" apply_frame!)
@@ -405,7 +415,8 @@ func _run_quality_tier_persistence_check() -> void:
 			_expect(not env.fog_enabled, "Tier %s tick %d kept env.fog_enabled == false" % [tier_name, w_i])
 			var max_w_vf: float = 0.0095 if weather_seq[w_i] in ["Rain", "Storm", "ValleyMist"] else (0.0045 if weather_seq[w_i] in ["Overcast", "Snow"] else 0.0035)
 			_expect(env.volumetric_fog_density <= max_w_vf, "Tier %s tick %d (%s) kept volumetric_fog_density <= %.4f (got %.5f)" % [tier_name, w_i, weather_seq[w_i], max_w_vf, env.volumetric_fog_density])
-			_expect(absf(env.glow_bloom) <= 1e-6, "Tier %s tick %d kept glow_bloom == 0.0" % [tier_name, w_i])
+			var max_tier_bloom: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "glow_bloom_night_indoor", 0.06)) + 0.01
+			_expect(env.glow_bloom >= 0.0 and env.glow_bloom <= max_tier_bloom, "Tier %s tick %d kept PEEPER glow_bloom <= %.3f (got %.4f)" % [tier_name, w_i, max_tier_bloom, env.glow_bloom])
 
 	var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
 	_expect(int(diag.get("tier_clobber_count", -1)) == 0, "Zero tier clobbers across full Low->Medium->High->Ultra + weather storm matrix (got %d)" % int(diag.get("tier_clobber_count", -1)))

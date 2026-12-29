@@ -3306,7 +3306,7 @@ func _attach_fp_bucket_water_meniscus(mount: Node3D, slot_cfg: Dictionary, meta:
 	_fp_bucket_water_mat.albedo_color = Color(0.16, 0.62, 0.92, 0.84)
 	_fp_bucket_water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_fp_bucket_water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_fp_bucket_water_mat.roughness = 0.08
+	_fp_bucket_water_mat.roughness = float(SeedWorldgenConfig.get_value("water", "profiles.trough.base_roughness", 0.052))
 	_fp_bucket_water_mat.metallic = 0.05
 	_fp_bucket_water_mat.emission_enabled = true
 	_fp_bucket_water_mat.emission = Color(0.10, 0.44, 0.72)

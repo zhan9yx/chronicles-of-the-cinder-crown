@@ -169,6 +169,13 @@ def resolve_cached_binary(code: Path) -> Path:
     src_bytes = code.read_bytes()
     h = hashlib.sha256()
     h.update(src_bytes)
+    for dep_name in ("water_waves.gen.h", "worldgen_tuning.gen.h"):
+        dep_path = code.parent / dep_name
+        if dep_path.is_file():
+            h.update(b"\0")
+            h.update(dep_name.encode("utf-8"))
+            h.update(b"\0")
+            h.update(dep_path.read_bytes())
     h.update(b"\0")
     h.update(compiler_id.encode("utf-8"))
     h.update(b"\0")
@@ -285,6 +292,7 @@ def render_v5_pbr(
     data: dict,
     compress_level: int = 6,
     child_env: dict | None = None,
+    strict_water: bool = False,
 ) -> list[Path]:
     tri = src.with_suffix(".tri")
     expected_bytes = int(data.get("triangleBytes", 368)) * int(data["geometry"]["written"])
@@ -434,6 +442,8 @@ def render_v5_pbr(
         cmd = [str(exe), "--v5", str(tri), str(tex_pack), str(raw_prefix)]
         if interior_tex_pack is not None:
             cmd.extend(["--interior-texpack", str(interior_tex_pack)])
+        if strict_water:
+            cmd.append("--strict-water")
         subprocess.run(
             cmd,
             input=" ".join(map(str, values)).encode(),
@@ -549,6 +559,8 @@ def main():
                         help="Parallel shot worker count (default: min(4, cpu_count) for multi-shot)")
     parser.add_argument("--compress-level", default=6, type=int,
                         help="PNG zlib compression level 0..9 (default: 6)")
+    parser.add_argument("--strict-water", action="store_true",
+                        help="Fail if any water triangle lacks UV2 shoreline/depth metadata")
     parser.add_argument("shots", nargs="*")
     args = parser.parse_args()
 
@@ -581,7 +593,10 @@ def main():
         schema = data.get("schema")
         if schema == "seed_v5_cpu_pbr_stream_v2":
             scale = 1.0 if args.scale is None else args.scale
-            return render_v5_pbr(exe, src, args.out, scale, aovs, args.tex_pack, args.interior_tex_pack, data, args.compress_level, child_env)
+            return render_v5_pbr(
+                exe, src, args.out, scale, aovs, args.tex_pack, args.interior_tex_pack,
+                data, args.compress_level, child_env, strict_water=bool(args.strict_water),
+            )
         if schema == "seed_round4_cpu_triangle_stream_v1":
             scale = 1.5 if args.scale is None else args.scale
             return render_legacy_v1(exe, src, args.out, scale, data, args.compress_level, child_env)

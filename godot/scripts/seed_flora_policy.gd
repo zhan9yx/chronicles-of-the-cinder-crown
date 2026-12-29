@@ -211,6 +211,23 @@ static func resolve_admitted_species(species: StringName, biome: StringName, zon
 	return native_fallback_species(biome, zone, layer)
 
 
+static func preferred_group_species(
+	group_name: StringName,
+	biome: StringName,
+	zone: StringName,
+	layer: StringName = &"canopy",
+	index: int = 0
+) -> String:
+	var grp: PackedStringArray = species_group(group_name)
+	if not grp.is_empty():
+		var start_i: int = posmod(index, grp.size())
+		for off: int in range(grp.size()):
+			var cand: String = grp[(start_i + off) % grp.size()]
+			if admit(StringName(cand), biome, zone, layer):
+				return cand
+	return native_fallback_species(biome, zone, layer)
+
+
 static func filter_palette(palette: Array, biome: StringName, zone: StringName, layer: StringName) -> Array:
 	var out: Array = []
 	var saw_dict: bool = false

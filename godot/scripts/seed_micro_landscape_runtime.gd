@@ -139,12 +139,14 @@ var _scatter_multimesh_count: int = 0
 
 var _shared_terrain_mat: Material = null
 var _shared_rock_mat: Material = null
-var _shared_timber_mat: StandardMaterial3D = null
-var _shared_bark_mat: StandardMaterial3D = null
+var _shared_timber_mat: Material = null
+var _shared_bark_mat: Material = null
 var _shared_foliage_mat: Material = null
 var _shared_grass_mat: Material = null
-var _shared_crystal_mat: StandardMaterial3D = null
-var _shared_ember_mat: StandardMaterial3D = null
+var _shared_crystal_mat: Material = null
+var _shared_ember_mat: Material = null
+static var _micro_vtx_shader_cull: Shader = null
+static var _micro_vtx_shader_nocull: Shader = null
 var _grass_blade_tex: ImageTexture = null
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}
@@ -1173,6 +1175,46 @@ func _collect_catalog_meshes(
 		_collect_catalog_meshes(child, local_xf, lod, groups, include_lower_lods)
 
 
+static func _make_micro_vertex_material(
+	roughness: float,
+	metallic: float = 0.0,
+	use_vcol: bool = true,
+	cull_disabled: bool = false,
+	emission_color: Color = Color(0.0, 0.0, 0.0, 1.0),
+	emission_energy: float = 0.0
+) -> ShaderMaterial:
+	var sh: Shader = _micro_vtx_shader_nocull if cull_disabled else _micro_vtx_shader_cull
+	if sh == null:
+		sh = Shader.new()
+		var cull_mode_str: String = "cull_disabled" if cull_disabled else "cull_back"
+		sh.code = """shader_type spatial;
+render_mode %s, depth_draw_opaque, blend_mix;
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.86;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+uniform bool use_vertex_color = true;
+uniform vec3 emission_col : source_color = vec3(0.0, 0.0, 0.0);
+uniform float emission_strength = 0.0;
+void fragment() {
+	ALBEDO = use_vertex_color ? COLOR.rgb : vec3(0.76, 0.75, 0.72);
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+	EMISSION = emission_col * emission_strength;
+}
+""" % cull_mode_str
+		if cull_disabled:
+			_micro_vtx_shader_nocull = sh
+		else:
+			_micro_vtx_shader_cull = sh
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("roughness_val", roughness)
+	sm.set_shader_parameter("metallic_val", metallic)
+	sm.set_shader_parameter("use_vertex_color", use_vcol)
+	sm.set_shader_parameter("emission_col", Vector3(emission_color.r, emission_color.g, emission_color.b))
+	sm.set_shader_parameter("emission_strength", emission_energy)
+	return sm
+
+
 func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -> Material:
 	var has_vcol: bool = false
 	if mesh != null and surf_idx < mesh.get_surface_count():
@@ -1188,10 +1230,7 @@ func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -
 		if dup.albedo_texture != null:
 			dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		return dup
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = has_vcol
-	fb.roughness = 0.86
-	return fb
+	return _make_micro_vertex_material(0.86, 0.0, has_vcol)
 
 
 func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionary:
@@ -1321,10 +1360,7 @@ func _create_triplanar_pbr_material(is_rock: bool) -> Material:
 			sm.set_shader_parameter("aerial_haze_end_m", 4500.0)
 			sm.set_shader_parameter("aerial_haze_strength", 0.62)
 			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.88
-	return fb
+	return _make_micro_vertex_material(0.88, 0.0, true)
 
 
 func _create_flora_wind_material(use_tex: bool) -> Material:
@@ -1349,11 +1385,7 @@ func _create_flora_wind_material(use_tex: bool) -> Material:
 			sm.set_shader_parameter("flutter_amplitude_m", 0.044 if use_tex else 0.032)
 			sm.set_shader_parameter("sim_time", _foliage_sim_time_s)
 			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.84
-	fb.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return fb
+	return _make_micro_vertex_material(0.84, 0.0, true, true)
 
 
 func _ensure_shared_resources() -> void:
@@ -1367,16 +1399,10 @@ func _ensure_shared_resources() -> void:
 		_shared_rock_mat = _create_triplanar_pbr_material(true)
 
 	if _shared_timber_mat == null:
-		_shared_timber_mat = StandardMaterial3D.new()
-		_shared_timber_mat.vertex_color_use_as_albedo = true
-		_shared_timber_mat.roughness = 0.74
-		_shared_timber_mat.metallic = 0.05
+		_shared_timber_mat = _make_micro_vertex_material(0.74, 0.05, true)
 
 	if _shared_bark_mat == null:
-		_shared_bark_mat = StandardMaterial3D.new()
-		_shared_bark_mat.vertex_color_use_as_albedo = true
-		_shared_bark_mat.roughness = 0.92
-		_shared_bark_mat.metallic = 0.0
+		_shared_bark_mat = _make_micro_vertex_material(0.92, 0.0, true)
 
 	if _shared_foliage_mat == null:
 		_shared_foliage_mat = _create_flora_wind_material(false)
@@ -1385,21 +1411,10 @@ func _ensure_shared_resources() -> void:
 		_shared_grass_mat = _create_flora_wind_material(true)
 
 	if _shared_crystal_mat == null:
-		_shared_crystal_mat = StandardMaterial3D.new()
-		_shared_crystal_mat.vertex_color_use_as_albedo = true
-		_shared_crystal_mat.roughness = 0.24
-		_shared_crystal_mat.metallic = 0.22
-		_shared_crystal_mat.emission_enabled = true
-		_shared_crystal_mat.emission = Color(0.26, 0.72, 0.88, 1.0)
-		_shared_crystal_mat.emission_energy_multiplier = 1.45
+		_shared_crystal_mat = _make_micro_vertex_material(0.24, 0.22, true, false, Color(0.26, 0.72, 0.88, 1.0), 1.45)
 
 	if _shared_ember_mat == null:
-		_shared_ember_mat = StandardMaterial3D.new()
-		_shared_ember_mat.vertex_color_use_as_albedo = true
-		_shared_ember_mat.roughness = 0.45
-		_shared_ember_mat.emission_enabled = true
-		_shared_ember_mat.emission = Color(1.0, 0.46, 0.14, 1.0)
-		_shared_ember_mat.emission_energy_multiplier = 2.1
+		_shared_ember_mat = _make_micro_vertex_material(0.45, 0.0, true, false, Color(1.0, 0.46, 0.14, 1.0), 2.1)
 
 	if _scatter_meshes.is_empty():
 		_catalog_loaded_ids.clear()

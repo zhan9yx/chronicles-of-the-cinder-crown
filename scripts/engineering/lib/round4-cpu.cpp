@@ -2209,12 +2209,14 @@ void evaluateSurfaceArrayV2(
     if (zone_id == ZONE_NATURAL && is_natural_riser_kit && snow_w < 0.75f) {
         float local_water_y = 0.0f, water_hdist = 1e9f;
         bool near_water = water_grid.queryLocalWaterY(world_pos, 18.0f, local_water_y, water_hdist);
-        bool wet_hint = (!near_water && terrain_wetness > 0.14f);
+        // Only treat terrain_wetness as shoreline when actually near sea-level (y <= 3.2m);
+        // upland biome moisture (c0.y in meadow/forest hills) MUST NOT stamp river pebbles onto dry hills.
+        bool wet_hint = (!near_water && world_pos.y <= 3.2f && world_pos.y >= -6.5f && terrain_wetness > 0.35f);
         if (near_water || wet_hint) {
             float near_water_fade = near_water
                 ? (1.0f - smoothstepF(7.5f, 18.0f, water_hdist))
-                : smoothstepF(0.14f, 0.55f, terrain_wetness);
-            float h_above = near_water ? (world_pos.y - local_water_y) : mixF(1.45f, -0.15f, sat(terrain_wetness));
+                : smoothstepF(0.35f, 0.72f, terrain_wetness);
+            float h_above = near_water ? (world_pos.y - local_water_y) : world_pos.y;
             if (near_water_fade > 0.005f && h_above <= 3.6f && h_above >= -6.5f) {
                 // Quantize bank transition edge gently onto 25cm voxel clods so grass overhangs loam crisply
                 float bx_q = (floorf(world_pos.x * 4.0f) + 0.5f) * 0.25f;
@@ -4193,7 +4195,7 @@ int runV5(const char* triPath, const char* texPackPath, const char* outPrefix, c
             && wn.y < seed_worldgen_tuning::kGroundVerticalRiserNormalYThreshold
             && cfg.daylight_factor > 0.05f && cfg.sun_energy > 0.1f) {
             float bounce_vis = clamp(0.50f + 0.50f * combined_ao, 0.40f, 1.0f);
-            V meadow_bounce_irr = cfg.sun_color_lin * V{0.84f, 0.88f, 0.72f} * (cfg.sun_energy * 0.145f * cfg.daylight_factor * bounce_vis);
+            V meadow_bounce_irr = cfg.sun_color_lin * V{0.86f, 0.90f, 0.74f} * (cfg.sun_energy * 0.19f * cfg.daylight_factor * bounce_vis);
             amb_diff = amb_diff + (V{1.0f, 1.0f, 1.0f} - F_env) * (1.0f - surf.metallic) * surf.albedo * meadow_bounce_irr;
         }
         V amb_spec = F_env * refl_env * (0.45f + 0.55f * combined_ao) * (1.0f - 0.55f * surf.roughness);

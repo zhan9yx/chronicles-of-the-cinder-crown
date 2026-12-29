@@ -209,7 +209,7 @@ func _test_surface_patch_streamer_ownership_and_clipping() -> void:
 	var host := Node3D.new()
 	root.add_child(host)
 
-	var base_mat := StandardMaterial3D.new()
+	var base_mat: Material = SeedGroundMaterial.shared()
 	var terrain := MockTerrainStreamer.new()
 	host.add_child(terrain)
 	var orig_mesh: ArrayMesh = _make_base_terrain_chunk_mesh(12.0, base_mat)

@@ -149,8 +149,7 @@ func _try_instantiate_gdext(cls_name: String, parent_node: Node) -> Node:
 
 func _mount_optional_subsystems() -> void:
 	var subsystem_specs: Array[Dictionary] = [
-		{"name": "TerrainStreamer", "path": "res://scripts/terrain_streamer.gd", "parent": world_root},
-		{"name": "VegetationInstancer", "path": "res://scripts/vegetation_instancer.gd", "parent": world_root},
+		{"name": "SeedTerrainStreamer", "path": "res://scripts/seed_terrain_streamer.gd", "parent": world_root},
 		{"name": "AtmosphereController", "path": "res://scripts/atmosphere_controller.gd", "parent": self},
 		{"name": "VfxPool", "path": "res://scripts/vfx_pool.gd", "parent": self},
 		{"name": "MegacityHlod", "path": "res://scripts/megacity_hlod.gd", "parent": world_root},

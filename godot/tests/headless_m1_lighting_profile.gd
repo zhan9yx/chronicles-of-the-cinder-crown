@@ -229,10 +229,11 @@ func _test_2_high_tier_contract_and_sdfgi_ablation() -> void:
 	var high_sh_dist: float = float(high_p["directional_shadow_max_distance_m"])
 	_expect(absf(high_sh_dist - 200.0) < 0.01 and high_sh_dist >= 180.0 and high_sh_dist <= 220.0, "High shadow max_distance == 200.0m in [180, 220]m")
 
-	# SSAO: tight 0.65m micro-voxel contact radius in [0.5, 0.9]
+	# SSAO: tight PEEPER micro-voxel contact radius from SeedWorldgenConfig in [0.5, 0.9]
 	_expect(bool(high_p["ssao_enabled"]), "High SSAO enabled")
 	var ssao_r: float = float(high_p["ssao_radius"])
-	_expect(absf(ssao_r - 0.65) < 0.005 and ssao_r >= 0.5 and ssao_r <= 0.9, "High SSAO radius == 0.65m in [0.5, 0.9]m")
+	var expected_ssao_r: float = float(SeedWorldgenConfig.get_value("lighting_peeper", "ssao_radius_outdoor", 0.60))
+	_expect(absf(ssao_r - expected_ssao_r) < 0.005 and ssao_r >= 0.5 and ssao_r <= 0.9, "High SSAO radius == %.2fm in [0.5, 0.9]m (got %.3f)" % [expected_ssao_r, ssao_r])
 
 	# SSIL: enabled (medium quality)
 	_expect(bool(high_p["ssil_enabled"]) and str(high_p["ssil_mode"]) == "medium", "High SSIL enabled at medium quality")

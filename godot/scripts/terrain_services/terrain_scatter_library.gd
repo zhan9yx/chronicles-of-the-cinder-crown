@@ -437,6 +437,37 @@ static func _collect_lod0_meshes_recursive(
 		_collect_lod0_meshes_recursive(child, local_xf, lod0_out, all_out)
 
 
+static var _scatter_vertex_pbr_shader: Shader = null
+
+
+static func _get_scatter_vertex_pbr_shader() -> Shader:
+	if _scatter_vertex_pbr_shader != null:
+		return _scatter_vertex_pbr_shader
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.86;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+uniform bool use_vertex_color = true;
+void fragment() {
+	ALBEDO = use_vertex_color ? COLOR.rgb : vec3(0.76, 0.75, 0.72);
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+}
+"""
+	_scatter_vertex_pbr_shader = sh
+	return _scatter_vertex_pbr_shader
+
+
+static func _make_scatter_vertex_pbr_material(roughness: float, metallic: float = 0.0, use_vcol: bool = true) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = _get_scatter_vertex_pbr_shader()
+	sm.set_shader_parameter("roughness_val", roughness)
+	sm.set_shader_parameter("metallic_val", metallic)
+	sm.set_shader_parameter("use_vertex_color", use_vcol)
+	return sm
+
+
 static func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -> Material:
 	var has_vcol: bool = false
 	if mesh != null and surf_idx < mesh.get_surface_count():
@@ -452,10 +483,7 @@ static func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx:
 		if dup.albedo_texture != null:
 			dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		return dup
-	var fallback_m: StandardMaterial3D = StandardMaterial3D.new()
-	fallback_m.vertex_color_use_as_albedo = has_vcol
-	fallback_m.roughness = 0.86
-	return fallback_m
+	return _make_scatter_vertex_pbr_material(0.86, 0.0, has_vcol)
 
 
 static func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionary:
@@ -712,15 +740,8 @@ func ensure_scatter_resources(foliage_sim_time_s: float) -> void:
 	var shrub_wind_mat: ShaderMaterial = _create_flora_wind_material(false, 1.18)
 	var canopy_wind_mat: ShaderMaterial = _create_flora_wind_material(false, 1.22)
 
-	var bark_mat: StandardMaterial3D = StandardMaterial3D.new()
-	bark_mat.vertex_color_use_as_albedo = true
-	bark_mat.roughness = 0.92
-	bark_mat.metallic = 0.0
-
-	var ore_mat: StandardMaterial3D = StandardMaterial3D.new()
-	ore_mat.vertex_color_use_as_albedo = true
-	ore_mat.roughness = 0.30
-	ore_mat.metallic = 0.56
+	var bark_mat: ShaderMaterial = _make_scatter_vertex_pbr_material(0.92, 0.0, true)
+	var ore_mat: ShaderMaterial = _make_scatter_vertex_pbr_material(0.30, 0.56, true)
 
 	# 1. Boulders, outcrops, ore veins (multi-variant real catalog GLBs when baked on disk)
 	if not _register_catalog_variants("boulder", _try_load_catalog_pool_variants("boulder"), rock_pbr_mat):

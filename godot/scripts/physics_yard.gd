@@ -40,7 +40,7 @@ var _cloth_rig: ClothRig = null
 var _rd_lifetime: RdLifetime = null
 var _portals: AcousticPortals = null
 var _spatial_audio: SpatialAudioController = null
-var _terrain_streamer: TerrainStreamer = null
+var _terrain_streamer: SeedTerrainStreamer = null
 var _surface_library: SurfaceLibrary = null
 var _waterwheel_binding: KineticBinding = null
 var _water_optics: WaterOptics = null
@@ -172,10 +172,8 @@ func _init_subsystems() -> void:
 		_spatial_audio.initialize(_audio_host, 8, _portals)
 
 	if _terrain_streamer == null:
-		_terrain_streamer = TerrainStreamer.new()
-		_terrain_streamer.name = "TerrainStreamer"
-		_terrain_streamer.auto_stream = false
-		_terrain_streamer.view_radius_chunks = 1
+		_terrain_streamer = SeedTerrainStreamer.new()
+		_terrain_streamer.name = "SeedTerrainStreamer"
 		add_child(_terrain_streamer)
 
 	if _surface_library == null:
@@ -487,8 +485,9 @@ func step_simulation(dt: float = FIXED_DT) -> Dictionary:
 			"dt": step_dt,
 		}, _quality_tier.to_lower())
 
-	if _terrain_streamer != null and _terrain_streamer.get_pending_job_count() > 0:
-		_terrain_streamer.step_streaming()
+	if _terrain_streamer != null and _terrain_streamer.has_method("get_pending_job_count") and int(_terrain_streamer.call("get_pending_job_count")) > 0:
+		if _terrain_streamer.has_method("step_streaming"):
+			_terrain_streamer.call("step_streaming")
 
 	_solver_estimated_water_mg = get_measured_ledger_water_mg()
 	_sync_hud()
@@ -630,7 +629,7 @@ func get_destruction_scene() -> DestructionScene:
 	return _destruction_scene
 
 
-func get_terrain_streamer() -> TerrainStreamer:
+func get_terrain_streamer() -> SeedTerrainStreamer:
 	return _terrain_streamer
 
 
@@ -643,7 +642,7 @@ func get_telemetry_snapshot() -> Dictionary:
 	var residual_mg: int = _solver_estimated_water_mg - ledger_mg
 	var wheel_omega: float = _waterwheel_binding.angular_velocity_rad_s if _waterwheel_binding != null else 0.0
 	var wheel_work: float = _waterwheel_binding.work_joules if _waterwheel_binding != null else 0.0
-	var pending_jobs: int = _terrain_streamer.get_pending_job_count() if _terrain_streamer != null else 0
+	var pending_jobs: int = int(_terrain_streamer.call("get_pending_job_count")) if (_terrain_streamer != null and _terrain_streamer.has_method("get_pending_job_count")) else 0
 	var active_particles: int = 0
 	if _vfx_pool != null:
 		active_particles = int(_vfx_pool.get_pool_stats().get("total_active", 0))
@@ -826,7 +825,8 @@ func shutdown() -> Dictionary:
 	_audio_host = null
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
-		_terrain_streamer.shutdown()
+		if _terrain_streamer.has_method("shutdown"):
+			_terrain_streamer.call("shutdown")
 		if _terrain_streamer.get_parent() != null:
 			_terrain_streamer.get_parent().remove_child(_terrain_streamer)
 		_terrain_streamer.free()

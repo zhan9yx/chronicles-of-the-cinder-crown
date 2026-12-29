@@ -316,9 +316,11 @@ var _grass_blade_tex: ImageTexture = null
 var _grass_wind_mat: Material = null
 var _wildflower_wind_mat: Material = null
 var _grass_carpet_mat: Material = null
-var _proxy_foliage_mat: StandardMaterial3D = null
-var _proxy_rock_mat: StandardMaterial3D = null
-var _midfield_canopy_mat: StandardMaterial3D = null
+var _proxy_foliage_mat: Material = null
+var _proxy_rock_mat: Material = null
+var _midfield_canopy_mat: Material = null
+static var _habitat_proxy_shader_cull: Shader = null
+static var _habitat_proxy_shader_nocull: Shader = null
 var _grass_card_mesh: ArrayMesh = null
 var _wildflower_card_mesh: ArrayMesh = null
 var _grass_carpet_mesh: ArrayMesh = null
@@ -3674,6 +3676,32 @@ func _compute_root_embedment_m(layer: int, slope_rad: float, instance_id: int) -
 # (Pure indexed ArrayMesh — ZERO BoxMesh primitives!)
 # ==============================================================================
 
+static func _make_habitat_proxy_material(roughness: float, metallic: float = 0.0, cull_disabled: bool = false) -> ShaderMaterial:
+	var sh: Shader = _habitat_proxy_shader_nocull if cull_disabled else _habitat_proxy_shader_cull
+	if sh == null:
+		sh = Shader.new()
+		var cull_mode_str: String = "cull_disabled" if cull_disabled else "cull_back"
+		sh.code = """shader_type spatial;
+render_mode %s, depth_draw_opaque, blend_mix;
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.88;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+}
+""" % cull_mode_str
+		if cull_disabled:
+			_habitat_proxy_shader_nocull = sh
+		else:
+			_habitat_proxy_shader_cull = sh
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	sm.set_shader_parameter("roughness_val", roughness)
+	sm.set_shader_parameter("metallic_val", metallic)
+	return sm
+
+
 func _ensure_shared_resources() -> void:
 	if _grass_blade_tex == null:
 		_grass_blade_tex = _build_grass_blade_texture()
@@ -3684,20 +3712,11 @@ func _ensure_shared_resources() -> void:
 	if _grass_carpet_mat == null:
 		_grass_carpet_mat = _build_flora_wind_material(true, false)
 	if _proxy_foliage_mat == null:
-		_proxy_foliage_mat = StandardMaterial3D.new()
-		_proxy_foliage_mat.vertex_color_use_as_albedo = true
-		_proxy_foliage_mat.roughness = 0.88
-		_proxy_foliage_mat.metallic = 0.0
+		_proxy_foliage_mat = _make_habitat_proxy_material(0.88, 0.0)
 	if _midfield_canopy_mat == null:
-		_midfield_canopy_mat = StandardMaterial3D.new()
-		_midfield_canopy_mat.vertex_color_use_as_albedo = true
-		_midfield_canopy_mat.roughness = 0.90
-		_midfield_canopy_mat.metallic = 0.0
+		_midfield_canopy_mat = _make_habitat_proxy_material(0.90, 0.0)
 	if _proxy_rock_mat == null:
-		_proxy_rock_mat = StandardMaterial3D.new()
-		_proxy_rock_mat.vertex_color_use_as_albedo = true
-		_proxy_rock_mat.roughness = 0.92
-		_proxy_rock_mat.metallic = 0.02
+		_proxy_rock_mat = _make_habitat_proxy_material(0.92, 0.02)
 	if _grass_card_mesh == null:
 		_grass_card_mesh = _build_botanical_grass_card_mesh(false)
 		_grass_card_tris = _count_mesh_triangles(_grass_card_mesh)
@@ -3748,11 +3767,7 @@ func _build_flora_wind_material(use_tex: bool, is_wildflower: bool) -> Material:
 			sm.set_shader_parameter("distance_dither_strength", 1.0)
 			sm.set_shader_parameter("biome_tint_variation", 0.14)
 			return sm
-	var fb: StandardMaterial3D = StandardMaterial3D.new()
-	fb.vertex_color_use_as_albedo = true
-	fb.roughness = 0.86
-	fb.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return fb
+	return _make_habitat_proxy_material(0.86, 0.0, true)
 
 
 func _build_grass_blade_texture() -> ImageTexture:

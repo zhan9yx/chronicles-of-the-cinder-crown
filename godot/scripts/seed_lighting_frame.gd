@@ -5502,3 +5502,13 @@ func get_active_profile_requests() -> Dictionary:
 
 func get_composed_profile_modifiers() -> Dictionary:
 	return compose_profile_modifiers(_bound_target_key)
+
+
+static func set_env_legacy_fog_enabled(world_env: WorldEnvironment, enabled: bool) -> void:
+	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
+		world_env.environment.fog_enabled = enabled
+
+
+static func set_env_volumetric_fog_enabled(world_env: WorldEnvironment, enabled: bool) -> void:
+	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
+		world_env.environment.volumetric_fog_enabled = enabled

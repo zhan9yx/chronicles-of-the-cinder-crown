@@ -2998,13 +2998,31 @@ func _build_lowpoly_prop_proxy_mesh(entry_id: String, bounds: AABB) -> ArrayMesh
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.86
-	mat.metallic = 0.08
+	var mat: ShaderMaterial = _get_shared_proxy_prop_material()
 	if mesh.get_surface_count() > 0:
 		mesh.surface_set_material(0, mat)
 	return mesh
+
+
+static var _proxy_prop_shader_mat: ShaderMaterial = null
+
+
+static func _get_shared_proxy_prop_material() -> ShaderMaterial:
+	if _proxy_prop_shader_mat != null:
+		return _proxy_prop_shader_mat
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.86;
+	METALLIC = 0.08;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	_proxy_prop_shader_mat = sm
+	return _proxy_prop_shader_mat
 
 
 func _append_proxy_prism(st: SurfaceTool, ctr: Vector3, sz: Vector3, col: Color) -> void:

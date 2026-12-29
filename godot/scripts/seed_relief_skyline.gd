@@ -288,11 +288,11 @@ static func sync_aerial_uniforms(
 			if we.environment != null:
 				var env: Environment = we.environment
 				if strict_single_fallback and fb_mode == "env_fog":
-					env.fog_enabled = true
+					SeedLightingFrame.set_env_legacy_fog_enabled(we, true)
 					legacy_env_fog_active += 1
 				elif env.fog_enabled:
 					# Legacy exponential fog MUST stay disabled so there is never double fog
-					env.fog_enabled = false
+					SeedLightingFrame.set_env_legacy_fog_enabled(we, false)
 				if env.volumetric_fog_enabled:
 					# Read existing tier-governed length without overriding SeedLightingFrame
 					near_start_m = clampf(env.volumetric_fog_length, 96.0, 320.0)

@@ -49,7 +49,7 @@ static func build(parent: Node3D, stamp: Dictionary) -> bool:
 		var pos: Dictionary = contact.position
 		marker.name = socket.id
 		marker.position = Vector3(pos.x, pos.y, pos.z)
-		marker.rotation.y = contact.yaw
+		marker.rotation.y = float(contact.get("yaw", contact.get("yawRad", 0.0)))
 		marker.set_meta("socket", socket)
 		for port: Dictionary in stamp.atomicSpec.ports:
 			if port.socket == socket.id:
