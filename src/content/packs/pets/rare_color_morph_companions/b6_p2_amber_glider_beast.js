@@ -387,24 +387,6 @@ export const GLIDER_MOTION_FIT = Object.freeze({
 function shadeGliderBody(x, y, z, v = 0, u = 0, depth = 0) {
   if (depth > 2.4) return PAL.underCore;
   const n = hash3(x >> 1, y >> 1, z >> 1);
-  // Sleek light-leather chest harness & emerald-trimmed saddle pad across torso (-4..10)
-  if (z >= -4 && z <= 10) {
-    // Emerald saddle pad atop the back
-    if (v > 0.32 && z >= -3 && z <= 6) {
-      if (z === -3 || z === 6 || Math.abs(u) > 0.62) return PAL.tackTrim;
-      if (Math.abs(u) < 0.14 && (z === 1 || z === 2)) return PAL.tackBrass;
-      return PAL.tackPad;
-    }
-    // Light-leather chest strap wrapping around front chest & girth
-    if (z >= 7 && z <= 9 && v > -0.55) {
-      if (Math.abs(x) <= 1 && v < 0.0) return PAL.tackBrass;
-      return PAL.tackLeather;
-    }
-    if (z === 1 || z === 2) {
-      if (Math.abs(u) > 0.72 && Math.abs(v) < 0.15) return PAL.tackBrass;
-      return PAL.tackLeather;
-    }
-  }
   // Soft cream-amber underbelly
   if (v < -0.28) {
     return n > 0.5 ? PAL.creamHighlight : PAL.bellyCream;
@@ -546,16 +528,6 @@ function _w8aOrig_buildVisual(ctx = {}) {
         loft(GLIDER_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeGliderBody(x, y, z, v, u, depth)
         );
-
-        // Raised light-leather saddle cantle & pommel on torso
-        if (name === 'torso') {
-          for (let x = -5; x <= 5; x++) {
-            const arch = Math.round(1.5 * (1 - (x / 5.5) ** 2));
-            point(x, 31 + arch, -3, PAL.tackLeather);
-            point(x, 32 + arch, -3, PAL.tackBrass);
-            point(x, 31 + arch, 6, PAL.tackLeather);
-          }
-        }
 
         // Broad fluffy flattened sugar-glider rudder tail feathering on tail_1
         if (name === 'tail_1') {

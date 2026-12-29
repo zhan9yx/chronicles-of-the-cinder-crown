@@ -278,35 +278,9 @@ function buildBurroRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  part('torso', 'pelvis', [0, 58, -2], [-25, 34, -20], [25, 80, 38], ({ loft, plug, point }) => {
+  part('torso', 'pelvis', [0, 58, -2], [-25, 34, -20], [25, 80, 38], ({ loft, plug }) => {
     plug(BURRO_TORSO, -2, -1, 0.34, PAL.coatDark, 2);
     loft(BURRO_TORSO, -2, 34, shadeBurro, { relief: burroCoat, maxReliefPad: 1.4 });
-    // Woven terracotta-red saddle blanket wrapped snugly over back
-    for (let z = -15; z <= 13; z++) {
-      for (let x = -17; x <= 17; x++) {
-        for (let y = 55; y <= 75; y++) {
-          if (Math.abs(x) >= 14 && y >= 56 && y <= 69) {
-            const isTrim = z === -15 || z === 13 || y === 56;
-            point(x, y, z, isTrim ? PAL.blanketTrim : PAL.blanket, 'fabric');
-          }
-          if (y >= 70 && y <= 74 && Math.abs(x) <= 12) {
-            point(x, y, z, z === -15 || z === 13 ? PAL.blanketTrim : PAL.blanket, 'fabric');
-          }
-        }
-      }
-    }
-    // Twin canvas saddlebags anchored into blanket flanks
-    for (const s of [-1, 1]) {
-      for (let z = -11; z <= 8; z++) {
-        for (let y = 55; y <= 68; y++) {
-          for (let dx = 0; dx < 6; dx++) {
-            const x = s * (14 + dx);
-            const isStrap = z === -5 || z === 2;
-            point(x, y, z, isStrap ? PAL.strap : PAL.bag, isStrap ? 'leather' : 'fabric');
-          }
-        }
-      }
-    }
   });
 
   part('neck_0', 'torso', [0, 62, 28], [-16, 48, 22], [16, 88, 50], ({ sweep }) => {

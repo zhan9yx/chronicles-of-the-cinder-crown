@@ -235,29 +235,9 @@ export function buildVisual(ctx = {}) {
     loft(RAM_TORSO, -42, -8, shadeRamFleece, { relief: ramWool, maxReliefPad: 3.0 });
   });
 
-  part('torso', 'pelvis', [0, 56, -8], [-30, 30, -20], [30, 86, 39], ({ point, loft, plug }) => {
+  part('torso', 'pelvis', [0, 56, -8], [-30, 30, -20], [30, 86, 39], ({ loft, plug }) => {
     plug(RAM_TORSO, -8, -1, 0.34, RAM_PAL.coatDark, 2);
     loft(RAM_TORSO, -8, 35, shadeRamFleece, { relief: ramWool, maxReliefPad: 3.0 });
-
-    // Dwarf war saddle blanket, leather cinch straps & brass buckle hardware
-    for (let z = -12; z <= 12; z++) {
-      for (let x = -23; x <= 23; x++) {
-        const yTop = Math.round(76 - (x * x) / 68);
-        if (Math.abs(x) <= 20) {
-          point(x, yTop, z, Math.abs(z) >= 10 ? RAM_PAL.brass : RAM_PAL.clothCrimson, Math.abs(z) >= 10 ? 'brass' : 'fabric');
-          point(x, yTop + 1, z, Math.abs(x) <= 12 && Math.abs(z) <= 8 ? RAM_PAL.leatherMid : RAM_PAL.clothCrimson, Math.abs(x) <= 12 && Math.abs(z) <= 8 ? 'leather' : 'fabric');
-        }
-      }
-    }
-    // Solid grounded leather pommel and cantle arches attached flush to saddle pad
-    for (let x = -11; x <= 11; x++) {
-      const yBase = Math.round(76 - (x * x) / 68);
-      const py = yBase + 3 + Math.round((1 - (x / 11) ** 2) * 3);
-      for (let y = yBase; y <= py; y++) {
-        point(x, y, 8, y === py ? RAM_PAL.brass : RAM_PAL.leatherDark, y === py ? 'brass' : 'leather');
-        point(x, y, -9, y === py ? RAM_PAL.ironPlate : RAM_PAL.leatherDark, y === py ? 'iron' : 'leather');
-      }
-    }
   });
 
   part('neck_0', 'torso', [0, 58, 28], [-22, 40, 20], [22, 82, 50], ({ sweep }) => {

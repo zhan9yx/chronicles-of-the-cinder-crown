@@ -6,45 +6,45 @@
   "auditedPackCount": 331,
   "summary": {
     "totalRideableMounts": 115,
-    "bakedSaddleCount": 34,
-    "bareWildCount": 81,
-    "uniqueActiveBakedBuilderFiles": 34,
+    "bakedSaddleCount": 0,
+    "bareWildCount": 115,
+    "uniqueActiveBakedBuilderFiles": 0,
     "swappableSaddleCount": 8,
     "classBreakdown": {
       "equine": {
         "total": 17,
-        "baked": 13,
-        "bare": 4
+        "baked": 0,
+        "bare": 17
       },
       "cervid": {
         "total": 16,
-        "baked": 5,
-        "bare": 11
+        "baked": 0,
+        "bare": 16
       },
       "camelid": {
         "total": 7,
-        "baked": 6,
-        "bare": 1
+        "baked": 0,
+        "bare": 7
       },
       "bovine_yak": {
         "total": 12,
-        "baked": 3,
-        "bare": 9
+        "baked": 0,
+        "bare": 12
       },
       "caprine_ram": {
         "total": 10,
-        "baked": 4,
-        "bare": 6
+        "baked": 0,
+        "bare": 10
       },
       "suid_boar": {
         "total": 8,
-        "baked": 4,
-        "bare": 4
+        "baked": 0,
+        "bare": 8
       },
       "canine_wolf": {
         "total": 11,
-        "baked": 1,
-        "bare": 10
+        "baked": 0,
+        "bare": 11
       },
       "ursine_bear": {
         "total": 7,
@@ -58,8 +58,8 @@
       },
       "avian_exotic": {
         "total": 20,
-        "baked": 15,
-        "bare": 5
+        "baked": 0,
+        "bare": 20
       }
     }
   },
@@ -278,16 +278,13 @@
       "sourceFile": "src/content/packs/pets/p3f_pack_companion_burro.js",
       "activeBuilderFile": "src/content/packs/pets/p3f_pack_companion_burro.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle blanket",
-        "saddlebags"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.012,
       "boundsM": [
-        0.468,
+        0.42,
         1.164,
         1.38
       ],
@@ -296,15 +293,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.006,
-          0.168,
-          -0.138
+          0,
+          0.192,
+          0.0977
         ],
-        "torsoBackY": 0.804,
-        "saddleAnchorZ": -0.324,
-        "backLengthM": 0.502,
-        "torsoWidthM": 0.372,
-        "girthHeightM": 0.348,
+        "torsoBackY": 0.828,
+        "saddleAnchorZ": -0.0883,
+        "backLengthM": 0.4325,
+        "torsoWidthM": 0.396,
+        "girthHeightM": 0.36,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -545,15 +542,13 @@
       "sourceFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_hardy_grey_pack_mule.js",
       "activeBuilderFile": "src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_hardy_grey_pack_mule.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pack saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.013,
       "boundsM": [
-        0.507,
+        0.481,
         1.352,
         1.599
       ],
@@ -562,15 +557,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.0065,
-          0.26,
-          -0.0772
+          0,
+          0.208,
+          0.1157
         ],
-        "torsoBackY": 1.001,
-        "saddleAnchorZ": -0.2917,
-        "backLengthM": 0.57,
-        "torsoWidthM": 0.403,
-        "girthHeightM": 0.468,
+        "torsoBackY": 0.949,
+        "saddleAnchorZ": -0.0988,
+        "backLengthM": 0.4862,
+        "torsoWidthM": 0.429,
+        "girthHeightM": 0.403,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -591,14 +586,9 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_copperplate_gear_steed.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_copperplate_gear_steed.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "stirrups",
-        "riding saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -606,20 +596,20 @@
         1.72,
         1.76
       ],
-      "boneCount": 26,
+      "boneCount": 25,
       "hasRiggedTorsoNode": true,
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.02,
+          0,
           0.22,
-          -0.137
+          -0.044
         ],
         "torsoBackY": 1.26,
-        "saddleAnchorZ": -0.217,
-        "backLengthM": 0.6048,
-        "torsoWidthM": 0.4,
-        "girthHeightM": 0.46,
+        "saddleAnchorZ": -0.124,
+        "backLengthM": 0.648,
+        "torsoWidthM": 0.46,
+        "girthHeightM": 0.4,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -640,20 +630,13 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_greysail_twinsaddle_mule.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_greysail_twinsaddle_mule.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "twinsaddle",
-        "saddle pad",
-        "panniers",
-        "双鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.014,
       "boundsM": [
-        0.546,
+        0.518,
         1.526,
         1.792
       ],
@@ -662,15 +645,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.007,
-          0.252,
-          0.1197
+          0,
+          0.224,
+          0.1459
         ],
-        "torsoBackY": 1.078,
-        "saddleAnchorZ": -0.1463,
-        "backLengthM": 0.6421,
-        "torsoWidthM": 0.406,
-        "girthHeightM": 0.462,
+        "torsoBackY": 1.05,
+        "saddleAnchorZ": -0.1201,
+        "backLengthM": 0.5617,
+        "torsoWidthM": 0.462,
+        "girthHeightM": 0.42,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -779,11 +762,9 @@
       "sourceFile": "src/content/packs/fauna/undead_and_necropolis_legion/crt_crypt_skeletal_war_steed.js",
       "activeBuilderFile": "src/content/packs/fauna/undead_and_necropolis_legion/crt_crypt_skeletal_war_steed.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "caparison"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.028,
       "boundsM": [
@@ -796,15 +777,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.021,
-          0.224,
-          0.0524
+          0,
+          0.112,
+          -0.0381
         ],
-        "torsoBackY": 1.232,
-        "saddleAnchorZ": -0.1016,
-        "backLengthM": 0.6209,
-        "torsoWidthM": 0.546,
-        "girthHeightM": 0.588,
+        "torsoBackY": 1.12,
+        "saddleAnchorZ": -0.1921,
+        "backLengthM": 0.6502,
+        "torsoWidthM": 0.588,
+        "girthHeightM": 0.392,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -869,15 +850,9 @@
       "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_cinder_ashmane_nightmare.js",
       "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_cinder_ashmane_nightmare.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "stirrups",
-        "pommel",
-        "leatherseat",
-        "war-saddle",
-        "战鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.031,
       "boundsM": [
@@ -891,14 +866,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.496,
-          0.044
+          0.372,
+          -0.0037
         ],
-        "torsoBackY": 1.581,
-        "saddleAnchorZ": -0.0645,
-        "backLengthM": 0.8749,
-        "torsoWidthM": 0.682,
-        "girthHeightM": 0.806,
+        "torsoBackY": 1.457,
+        "saddleAnchorZ": -0.1122,
+        "backLengthM": 0.9374,
+        "torsoWidthM": 0.62,
+        "girthHeightM": 0.62,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -919,15 +894,9 @@
       "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_silverwoods_starlight_unicorn.js",
       "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_silverwoods_starlight_unicorn.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "stirrups",
-        "saddleseat",
-        "caparison"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
@@ -941,14 +910,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.48,
-          0.0274
+          0.33,
+          -0.018
         ],
-        "torsoBackY": 1.5,
-        "saddleAnchorZ": -0.1076,
-        "backLengthM": 0.8316,
-        "torsoWidthM": 0.66,
-        "girthHeightM": 0.75,
+        "torsoBackY": 1.35,
+        "saddleAnchorZ": -0.153,
+        "backLengthM": 0.891,
+        "torsoWidthM": 0.54,
+        "girthHeightM": 0.54,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -1013,16 +982,13 @@
       "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_stp_armored_steppe_steed.js",
       "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_stp_armored_steppe_steed.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "马鞍",
-        "木鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
-        0.68,
+        0.58,
         1.86,
         2.3
       ],
@@ -1031,15 +997,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.04,
-          0.34,
-          0.0258
+          0,
+          0.24,
+          -0.0444
         ],
-        "torsoBackY": 1.36,
-        "saddleAnchorZ": -0.1242,
-        "backLengthM": 0.5242,
-        "torsoWidthM": 0.6,
-        "girthHeightM": 0.66,
+        "torsoBackY": 1.26,
+        "saddleAnchorZ": -0.1944,
+        "backLengthM": 0.4216,
+        "torsoWidthM": 0.5,
+        "girthHeightM": 0.52,
         "mountClass": "equine",
         "humpType": "none",
         "humpClearance": 0,
@@ -1908,19 +1874,13 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_coral_bay_camel.js",
       "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
       "delegatedTo": "crt_desert_armored_dune_camel_charger",
-      "hasBakedSaddle": true,
+      "hasBakedSaddle": false,
       "nativeHasBakedSaddle": false,
-      "bakedTackSignals": [
-        "pommel",
-        "saddle-blanket",
-        "saddle-frame",
-        "pannier",
-        "鞍毯"
-      ],
+      "bakedTackSignals": [],
       "speciesHumpType": "single",
       "voxelSizeM": 0.03,
       "boundsM": [
-        0.84,
+        0.78,
         2.1,
         2.28
       ],
@@ -1930,17 +1890,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.78,
-          -0.2313
+          0.595,
+          -0.0675
         ],
-        "torsoBackY": 1.83,
-        "saddleAnchorZ": -0.4713,
-        "backLengthM": 0.7862,
-        "torsoWidthM": 0.72,
-        "girthHeightM": 1.05,
+        "torsoBackY": 1.645,
+        "saddleAnchorZ": -0.3075,
+        "backLengthM": 0.8424,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.835,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.42,
+        "humpClearance": 0.33,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -1958,11 +1918,9 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle-blanket"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "single",
       "voxelSizeM": 0.017,
       "boundsM": [
@@ -1976,17 +1934,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.578,
-          0.2635
+          0.5293,
+          0.0103
         ],
-        "torsoBackY": 0.629,
-        "saddleAnchorZ": 0.6375,
-        "backLengthM": 0.6078,
-        "torsoWidthM": 0.731,
-        "girthHeightM": 0.935,
+        "torsoBackY": 1.8043,
+        "saddleAnchorZ": -0.3807,
+        "backLengthM": 0.6358,
+        "torsoWidthM": 0.714,
+        "girthHeightM": 0.8522,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.18,
+        "humpClearance": 0.255,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -2004,19 +1962,13 @@
       "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
       "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_desert_armored_dune_camel_charger.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "saddle-blanket",
-        "saddle-frame",
-        "pannier",
-        "鞍毯"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "single",
       "voxelSizeM": 0.03,
       "boundsM": [
-        0.84,
+        0.78,
         2.1,
         2.28
       ],
@@ -2026,17 +1978,17 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.78,
-          -0.2313
+          0.595,
+          -0.0675
         ],
-        "torsoBackY": 1.83,
-        "saddleAnchorZ": -0.4713,
-        "backLengthM": 0.7862,
-        "torsoWidthM": 0.72,
-        "girthHeightM": 1.05,
+        "torsoBackY": 1.645,
+        "saddleAnchorZ": -0.3075,
+        "backLengthM": 0.8424,
+        "torsoWidthM": 0.66,
+        "girthHeightM": 0.835,
         "mountClass": "camelid",
         "humpType": "single",
-        "humpClearance": 0.42,
+        "humpClearance": 0.33,
         "defaultSaddleId": "saddle_caravan_pack",
         "riderSeatOffset": [
           0,
@@ -2054,15 +2006,13 @@
       "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_des_caravan_dromedary_camel.js",
       "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_des_caravan_dromedary_camel.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle-blanket"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "single",
       "voxelSizeM": 0.022,
       "boundsM": [
-        0.99,
+        0.55,
         2.068,
         2.178
       ],
@@ -2071,15 +2021,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.011,
-          0.594,
-          0.0064
+          0,
+          0.529,
+          -0.0206
         ],
-        "torsoBackY": 1.65,
-        "saddleAnchorZ": -0.3126,
-        "backLengthM": 0.5433,
-        "torsoWidthM": 0.902,
-        "girthHeightM": 0.924,
+        "torsoBackY": 1.585,
+        "saddleAnchorZ": -0.3396,
+        "backLengthM": 0.4937,
+        "torsoWidthM": 0.55,
+        "girthHeightM": 0.815,
         "mountClass": "camelid",
         "humpType": "single",
         "humpClearance": 0.308,
@@ -2590,17 +2540,14 @@
       "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
       "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_alp_frosthorn_pack_yak.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "cargo panniers",
-        "wool blanket"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
-        0.98,
-        1.64,
+        0.9,
+        1.5,
         2.2
       ],
       "boneCount": 16,
@@ -2608,15 +2555,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.01,
-          0.6,
-          0.3553
+          0,
+          0.32,
+          -0.0292
         ],
-        "torsoBackY": 1.5,
-        "saddleAnchorZ": 0.1753,
-        "backLengthM": 0.5544,
+        "torsoBackY": 1.22,
+        "saddleAnchorZ": -0.2092,
+        "backLengthM": 0.4488,
         "torsoWidthM": 0.66,
-        "girthHeightM": 1.2,
+        "girthHeightM": 0.86,
         "mountClass": "bovine_yak",
         "humpType": "none",
         "humpClearance": 0,
@@ -2769,21 +2716,14 @@
       "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_ironhorn_battle_ram.js",
       "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_ironhorn_battle_ram.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "saddlebags",
-        "saddle-cloth",
-        "赤鞍",
-        "战鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.013,
       "boundsM": [
         0.767,
-        1.014,
+        0.975,
         1.651
       ],
       "boneCount": 23,
@@ -2792,14 +2732,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.351,
-          0.234
+          0.286,
+          0.1404
         ],
-        "torsoBackY": 0.364,
-        "saddleAnchorZ": 0.442,
-        "backLengthM": 0.507,
-        "torsoWidthM": 0.689,
-        "girthHeightM": 0.624,
+        "torsoBackY": 0.949,
+        "saddleAnchorZ": -0.1131,
+        "backLengthM": 0.5304,
+        "torsoWidthM": 0.637,
+        "girthHeightM": 0.546,
         "mountClass": "caprine_ram",
         "humpType": "none",
         "humpClearance": 0,
@@ -2998,11 +2938,9 @@
       "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_karst_crystalback_dire_ram.js",
       "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_karst_crystalback_dire_ram.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle-pad"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.032,
       "boundsM": [
@@ -3015,15 +2953,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.016,
-          0.416,
-          0.0826
+          0,
+          0.352,
+          0.016
         ],
-        "torsoBackY": 1.28,
-        "saddleAnchorZ": 0.0346,
-        "backLengthM": 0.7903,
+        "torsoBackY": 1.216,
+        "saddleAnchorZ": -0.032,
+        "backLengthM": 0.8467,
         "torsoWidthM": 0.8,
-        "girthHeightM": 0.768,
+        "girthHeightM": 0.672,
         "mountClass": "caprine_ram",
         "humpType": "none",
         "humpClearance": 0,
@@ -3044,16 +2982,9 @@
       "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_copperanvil_armored_battle_ram.js",
       "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_copperanvil_armored_battle_ram.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "saddlebags",
-        "saddle-cloth",
-        "赤鞍",
-        "战鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.028,
       "boundsM": [
@@ -3067,14 +2998,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.42,
-          0.0619
+          0.336,
+          -0.0291
         ],
-        "torsoBackY": 1.26,
-        "saddleAnchorZ": -0.1201,
-        "backLengthM": 0.7338,
-        "torsoWidthM": 0.784,
-        "girthHeightM": 0.728,
+        "torsoBackY": 1.176,
+        "saddleAnchorZ": -0.2111,
+        "backLengthM": 0.7862,
+        "torsoWidthM": 0.672,
+        "girthHeightM": 0.588,
         "mountClass": "caprine_ram",
         "humpType": "none",
         "humpClearance": 0,
@@ -3321,12 +3252,9 @@
       "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_orc_war_direboar.js",
       "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_orc_war_direboar.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "war-saddle",
-        "战鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -3339,15 +3267,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.01,
-          0.46,
-          0.2112
+          0,
+          0.32,
+          0.0204
         ],
-        "torsoBackY": 1.14,
-        "saddleAnchorZ": 0.0612,
-        "backLengthM": 0.4738,
-        "torsoWidthM": 0.66,
-        "girthHeightM": 0.78,
+        "torsoBackY": 1,
+        "saddleAnchorZ": -0.1296,
+        "backLengthM": 0.3944,
+        "torsoWidthM": 0.62,
+        "girthHeightM": 0.6,
         "mountClass": "suid_boar",
         "humpType": "none",
         "humpClearance": 0,
@@ -3368,17 +3296,14 @@
       "sourceFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_copperanvil_armored_war_boar.js",
       "activeBuilderFile": "src/content/packs/fauna/armored_war_mounts_and_steeds/crt_copperanvil_armored_war_boar.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "war-saddle",
-        "鞍毯"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
         1.02,
-        1.26,
+        1.2,
         2.19
       ],
       "boneCount": 8,
@@ -3387,13 +3312,13 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.39,
-          -0.0287
+          0.42,
+          -0.0168
         ],
-        "torsoBackY": 1.05,
-        "saddleAnchorZ": -0.1937,
-        "backLengthM": 0.8014,
-        "torsoWidthM": 0.78,
+        "torsoBackY": 1.08,
+        "saddleAnchorZ": -0.1818,
+        "backLengthM": 0.8586,
+        "torsoWidthM": 0.84,
         "girthHeightM": 0.72,
         "mountClass": "suid_boar",
         "humpType": "none",
@@ -3767,15 +3692,13 @@
       "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_goblin_armored_cave_wolf.js",
       "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_goblin_armored_cave_wolf.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle-pad"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
-        0.66,
+        0.5,
         1.16,
         1.98
       ],
@@ -3784,15 +3707,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.09,
-          0.2,
-          0.1987
+          0,
+          0.16,
+          0.03
         ],
-        "torsoBackY": 0.9,
-        "saddleAnchorZ": 0.1687,
-        "backLengthM": 0.4133,
-        "torsoWidthM": 0.54,
-        "girthHeightM": 0.44,
+        "torsoBackY": 0.86,
+        "saddleAnchorZ": 0,
+        "backLengthM": 0.38,
+        "torsoWidthM": 0.34,
+        "girthHeightM": 0.32,
         "mountClass": "canine_wolf",
         "humpType": "none",
         "humpClearance": 0,
@@ -4605,12 +4528,9 @@
       "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_magma_saddle_drake.js",
       "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_magma_saddle_drake.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "stirrups",
-        "leather_saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.025,
       "boundsM": [
@@ -4623,15 +4543,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.0125,
-          0.35,
-          -0.0152
+          0,
+          0.325,
+          -0.077
         ],
-        "torsoBackY": 1.25,
-        "saddleAnchorZ": 0.3848,
-        "backLengthM": 0.6552,
+        "torsoBackY": 1.225,
+        "saddleAnchorZ": 0.323,
+        "backLengthM": 0.702,
         "torsoWidthM": 0.725,
-        "girthHeightM": 0.65,
+        "girthHeightM": 0.625,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -4696,12 +4616,9 @@
       "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
       "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/p3f_sand_runner_lizard.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "stirrups",
-        "riding saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -4714,15 +4631,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.01,
+          0,
           0.22,
-          0.0985
+          0.1736
         ],
         "torsoBackY": 0.8,
-        "saddleAnchorZ": 0.2685,
-        "backLengthM": 0.5746,
-        "torsoWidthM": 0.5,
-        "girthHeightM": 0.4,
+        "saddleAnchorZ": 0.3436,
+        "backLengthM": 0.4896,
+        "torsoWidthM": 0.46,
+        "girthHeightM": 0.36,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -4743,15 +4660,9 @@
       "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_stormfeather_hippogriff.js",
       "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_stormfeather_hippogriff.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddlecloth",
-        "saddlepad",
-        "riding saddle",
-        "saddlecloth",
-        "saddlepad"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.022,
       "boundsM": [
@@ -4764,15 +4675,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.011,
-          0.242,
-          -0.1843
+          0,
+          0.264,
+          0.1439
         ],
-        "torsoBackY": 1.276,
-        "saddleAnchorZ": -0.2503,
-        "backLengthM": 0.5877,
-        "torsoWidthM": 0.462,
-        "girthHeightM": 0.462,
+        "torsoBackY": 1.298,
+        "saddleAnchorZ": 0.0779,
+        "backLengthM": 0.4937,
+        "torsoWidthM": 0.506,
+        "girthHeightM": 0.484,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -4793,12 +4704,9 @@
       "sourceFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_strider_featherbeast.js",
       "activeBuilderFile": "src/content/packs/pets/wow_mounts_caravans_companions/b6_p2_strider_featherbeast.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "stirrups",
-        "riding saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -4811,15 +4719,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.01,
-          0.28,
-          -0.0087
+          0,
+          0.24,
+          -0.0984
         ],
-        "torsoBackY": 1.24,
-        "saddleAnchorZ": 0.0613,
-        "backLengthM": 0.4637,
+        "torsoBackY": 1.2,
+        "saddleAnchorZ": -0.0284,
+        "backLengthM": 0.4968,
         "torsoWidthM": 0.5,
-        "girthHeightM": 0.6,
+        "girthHeightM": 0.44,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -4840,11 +4748,9 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_amber_glider_beast.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_amber_glider_beast.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle pad"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
@@ -4857,14 +4763,14 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.015,
+          0,
           0.3,
-          0.1147
+          0.1548
         ],
         "torsoBackY": 0.96,
-        "saddleAnchorZ": 0.1147,
-        "backLengthM": 0.6502,
-        "torsoWidthM": 0.57,
+        "saddleAnchorZ": 0.1548,
+        "backLengthM": 0.6528,
+        "torsoWidthM": 0.63,
         "girthHeightM": 0.51,
         "mountClass": "avian_exotic",
         "humpType": "none",
@@ -4886,11 +4792,9 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/p3f_gloomcrystal_cavern_lizard.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/p3f_gloomcrystal_cavern_lizard.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "riding saddle"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -4903,14 +4807,14 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.01,
+          0,
           0.22,
-          0.071
+          0.0728
         ],
         "torsoBackY": 0.64,
-        "saddleAnchorZ": 0.151,
-        "backLengthM": 0.6048,
-        "torsoWidthM": 0.5,
+        "saddleAnchorZ": 0.1528,
+        "backLengthM": 0.5168,
+        "torsoWidthM": 0.54,
         "girthHeightM": 0.4,
         "mountClass": "avian_exotic",
         "humpType": "none",
@@ -4932,16 +4836,9 @@
       "sourceFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_redplume_swift_strider.js",
       "activeBuilderFile": "src/content/packs/pets/rare_color_morph_companions/b6_p2_redplume_swift_strider.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "stirrup",
-        "stirrups",
-        "riding saddle",
-        "saddle cloth"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.032,
       "boundsM": [
@@ -4954,15 +4851,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.016,
-          0.352,
-          -0.1823
+          0,
+          0.32,
+          0.1517
         ],
-        "torsoBackY": 1.312,
-        "saddleAnchorZ": -0.1023,
-        "backLengthM": 0.5967,
-        "torsoWidthM": 0.544,
-        "girthHeightM": 0.608,
+        "torsoBackY": 1.28,
+        "saddleAnchorZ": 0.2317,
+        "backLengthM": 0.5005,
+        "torsoWidthM": 0.608,
+        "girthHeightM": 0.544,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -4983,12 +4880,9 @@
       "sourceFile": "src/content/packs/fauna/faction_war_beasts/cfam_drow_chitin_riding_lizard.js",
       "activeBuilderFile": "src/content/packs/fauna/faction_war_beasts/cfam_drow_chitin_riding_lizard.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "鞍具",
-        "马鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
@@ -5001,15 +4895,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "spine",
         "anchorLocal": [
-          0.01,
-          0.28,
-          0.2968
+          0,
+          0.18,
+          0.0452
         ],
-        "torsoBackY": 0.78,
-        "saddleAnchorZ": 0.3168,
-        "backLengthM": 0.4536,
-        "torsoWidthM": 0.46,
-        "girthHeightM": 0.42,
+        "torsoBackY": 0.68,
+        "saddleAnchorZ": 0.0652,
+        "backLengthM": 0.38,
+        "torsoWidthM": 0.5,
+        "girthHeightM": 0.32,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5118,12 +5012,9 @@
       "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_alpine_golden_gryphon_soarer.js",
       "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_alpine_golden_gryphon_soarer.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddlepad",
-        "saddlepad"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.032,
       "boundsM": [
@@ -5136,15 +5027,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "torso",
         "anchorLocal": [
-          0.016,
+          0,
           0.32,
-          -0.0047
+          -0.0461
         ],
         "torsoBackY": 1.248,
-        "saddleAnchorZ": 0.1393,
-        "backLengthM": 0.758,
-        "torsoWidthM": 0.544,
-        "girthHeightM": 0.64,
+        "saddleAnchorZ": 0.0979,
+        "backLengthM": 0.8122,
+        "torsoWidthM": 0.576,
+        "girthHeightM": 0.576,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5165,17 +5056,9 @@
       "sourceFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_sunspire_gilded_sandstrider.js",
       "activeBuilderFile": "src/content/packs/fauna/mythic_mounts_and_celestial_steeds/crt_mount_sunspire_gilded_sandstrider.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "stirrups",
-        "cantle",
-        "saddleseat",
-        "caparison",
-        "saddle bows",
-        "披衣",
-        "鞍具"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
@@ -5189,14 +5072,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.45,
-          0.0851
+          0.33,
+          -0.018
         ],
-        "torsoBackY": 1.5,
-        "saddleAnchorZ": -0.0349,
-        "backLengthM": 0.8316,
-        "torsoWidthM": 0.66,
-        "girthHeightM": 0.72,
+        "torsoBackY": 1.38,
+        "saddleAnchorZ": -0.138,
+        "backLengthM": 0.891,
+        "torsoWidthM": 0.54,
+        "girthHeightM": 0.54,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5217,11 +5100,9 @@
       "sourceFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_steppe_plumed_terror_strider.js",
       "activeBuilderFile": "src/content/packs/fauna/exotic_mounts_and_sky_creatures/crt_steppe_plumed_terror_strider.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "木鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.032,
       "boundsM": [
@@ -5234,15 +5115,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "body",
         "anchorLocal": [
-          0.016,
-          0.352,
-          -0.1578
+          0,
+          0.288,
+          -0.0102
         ],
-        "torsoBackY": 1.568,
-        "saddleAnchorZ": -0.0298,
-        "backLengthM": 0.6612,
+        "torsoBackY": 1.504,
+        "saddleAnchorZ": 0.1178,
+        "backLengthM": 0.7085,
         "torsoWidthM": 0.672,
-        "girthHeightM": 0.8,
+        "girthHeightM": 0.704,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5307,18 +5188,14 @@
       "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_cinder_obsidian_salamander_charger.js",
       "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_cinder_obsidian_salamander_charger.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "pommel",
-        "cantle",
-        "战鞍"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
         1.08,
-        1.32,
+        1.14,
         3.09
       ],
       "boneCount": 8,
@@ -5327,14 +5204,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.42,
-          -0.0178
+          0.33,
+          -0.0624
         ],
-        "torsoBackY": 1.08,
-        "saddleAnchorZ": 0.1472,
-        "backLengthM": 0.8165,
+        "torsoBackY": 0.99,
+        "saddleAnchorZ": 0.1026,
+        "backLengthM": 0.8748,
         "torsoWidthM": 0.84,
-        "girthHeightM": 0.69,
+        "girthHeightM": 0.57,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5355,17 +5232,9 @@
       "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_drow_cavern_silkloper_strider.js",
       "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_drow_cavern_silkloper_strider.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "cantle",
-        "pommel",
-        "stirrups",
-        "leatherseat",
-        "saddle-cloth",
-        "leather saddle",
-        "鞍具"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.03,
       "boundsM": [
@@ -5379,14 +5248,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.42,
-          -0.1013
+          0.3,
+          -0.0324
         ],
-        "torsoBackY": 1.44,
-        "saddleAnchorZ": 0.0487,
-        "backLengthM": 0.8165,
-        "torsoWidthM": 0.6,
-        "girthHeightM": 0.69,
+        "torsoBackY": 1.32,
+        "saddleAnchorZ": 0.1176,
+        "backLengthM": 0.8748,
+        "torsoWidthM": 0.54,
+        "girthHeightM": 0.51,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5407,20 +5276,14 @@
       "sourceFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_mistfen_giant_toad_hopper_mount.js",
       "activeBuilderFile": "src/content/packs/fauna/deepwell_and_frontier_exotic_mounts/mnt_mistfen_giant_toad_hopper_mount.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "howdah",
-        "leatherseat",
-        "saddle frame",
-        "seat cushion",
-        "鞍座"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.029,
       "boundsM": [
         1.276,
-        1.508,
+        1.102,
         2.03
       ],
       "boneCount": 8,
@@ -5429,14 +5292,14 @@
         "torsoBoneName": "torso",
         "anchorLocal": [
           0,
-          0.435,
-          0.0924
+          0.377,
+          -0.0603
         ],
-        "torsoBackY": 1.015,
-        "saddleAnchorZ": -0.1106,
-        "backLengthM": 0.7893,
+        "torsoBackY": 0.957,
+        "saddleAnchorZ": -0.2633,
+        "backLengthM": 0.8456,
         "torsoWidthM": 0.928,
-        "girthHeightM": 0.725,
+        "girthHeightM": 0.638,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,
@@ -5457,16 +5320,14 @@
       "sourceFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_udk_giant_glow_pack_beetle.js",
       "activeBuilderFile": "src/content/packs/fauna/regional_mounts_and_packbeasts/mnt_udk_giant_glow_pack_beetle.js",
       "delegatedTo": null,
-      "hasBakedSaddle": true,
-      "nativeHasBakedSaddle": true,
-      "bakedTackSignals": [
-        "saddle-frame"
-      ],
+      "hasBakedSaddle": false,
+      "nativeHasBakedSaddle": false,
+      "bakedTackSignals": [],
       "speciesHumpType": "none",
       "voxelSizeM": 0.02,
       "boundsM": [
         1.62,
-        1.26,
+        0.9,
         2.06
       ],
       "boneCount": 12,
@@ -5474,15 +5335,15 @@
       "mountSaddleSocket": {
         "torsoBoneName": "abdomen",
         "anchorLocal": [
-          0.01,
+          0,
           0.4,
-          -0.14
+          0.0168
         ],
         "torsoBackY": 0.88,
-        "saddleAnchorZ": -0.47,
-        "backLengthM": 0.6451,
+        "saddleAnchorZ": -0.3132,
+        "backLengthM": 0.6912,
         "torsoWidthM": 0.86,
-        "girthHeightM": 0.62,
+        "girthHeightM": 0.6,
         "mountClass": "avian_exotic",
         "humpType": "none",
         "humpClearance": 0,

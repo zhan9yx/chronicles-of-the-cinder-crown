@@ -483,42 +483,6 @@ export function buildAlpineGoldenGryphonSoarerVisual(ctx = {}) {
             }
           }
         }
-
-        // Sculpted crimson-leather riding saddle-pad, pommel, cantle & brass cinch straps (all 'fur' -> zero extra draws!)
-        for (let z = -8; z <= 9; z += 1) {
-          const sec = profile(z);
-          for (let x = -10; x <= 10; x += 1) {
-            const u = x / (sec.rx + 1.0);
-            if (Math.abs(u) > 0.96) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 0.9) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.8)));
-            const isBorder = z === -8 || z === 9 || Math.abs(x) >= 8;
-            const col = isBorder ? pal.saddleTrim : pal.saddlePad;
-            point(x, archY, z, col, 'fur');
-            point(x, archY - 1, z, pal.saddleLeather, 'fur');
-          }
-        }
-        // High front saddle bow & rear cantle firmly grounded onto saddle pad
-        for (const [zBow, hAdd] of [[6, 3], [-6, 4]]) {
-          for (let x = -6; x <= 6; x += 1) {
-            const h = Math.round(40 + hAdd * (1 - (x * x) / 48));
-            for (let y = 34; y <= h; y += 1) {
-              point(x, y, zBow, y === h || Math.abs(x) === 6 ? pal.saddleBrass : pal.saddleLeather, 'fur');
-              point(x, y, zBow + (zBow > 0 ? 1 : -1), pal.saddleLeather, 'fur');
-            }
-          }
-        }
-        // 6-connected brass-buckled saddle girth straps wrapping firmly down under chest keel
-        for (const gz of [-3, 5]) {
-          const sec = profile(gz);
-          ring(sec, gz, 0.75, 'fur', (x, y) => {
-            const isBuckle = Math.abs(Math.abs(x) - Math.round(sec.rx)) <= 1 && Math.abs(y - sec.cy) <= 1;
-            return isBuckle ? pal.saddleBrass : pal.saddleLeather;
-          });
-        }
-        // Breast strap collar curving around golden chest ruff
-        bridge(-7, 36, 8, -4, 31, 20, 'fur', () => pal.saddleLeather, 1);
-        bridge(7, 36, 8, 4, 31, 20, 'fur', () => pal.saddleLeather, 1);
-        bridge(-4, 31, 20, 4, 31, 20, 'fur', (x) => (Math.abs(x) <= 1 ? pal.saddleBrass : pal.saddleLeather), 1);
       });
 
       // 2. Arched feathered neck + golden eagle head + swept ear-tufts + hooked brass beak + symmetric eyes (3 draws)

@@ -559,45 +559,12 @@ function buildLizardRig(id = ASSET_ID, ctx = {}) {
     drawCrystalSpire(draw, 3, 28, -22, 2, 6, -2, 1.5, 6);
   });
 
-  // 2. TORSO (broad scaled ribcage + subterranean miner's leather riding saddle with brass buckles & cave lantern)
+  // 2. TORSO (broad bare scaled ribcage + prismatic shoulder crystal spire ready for decoupled swappable saddles)
   part('torso', 'pelvis', [0, 21, -2], [-16, 10, torsoPlug.from - 1], [16, 46, 30], (draw) => {
     torsoPlug.draw(draw.loft, () => PAL.scaleObsidian);
     draw.loft(TRUNK_PROFILE, -2, 28, shadeLizardScale);
 
-    // Subterranean miner's leather riding saddle (z = -5..+14)
-    for (let z = -5; z <= 14; z++) {
-      const [yc, rx, ry] = TRUNK_PROFILE(z);
-      for (let x = -11; x <= 11; x++) {
-        const normX = x / Math.max(1, rx);
-        if (Math.abs(normX) > 0.86) continue;
-        const ySurf = Math.round(yc + ry * Math.sqrt(Math.max(0.05, 1 - normX * normX)));
-        const ax = Math.abs(x);
-        const isTrim = ax >= 9 || z === -5 || z === 14;
-        const isBuckle = (z === 4 || z === 5) && ax === 9;
-        const col = isBuckle ? PAL.brassBuckle : isTrim ? PAL.saddleTrim : PAL.saddleLeather;
-        draw.point(x, ySurf + 1, z, col);
-        if (ax <= 7 && z >= -3 && z <= 12) {
-          draw.point(x, ySurf + 2, z, z === -3 || z === 12 ? PAL.saddleDark : PAL.saddleLeather);
-        }
-      }
-    }
-    // Raised leather cantle & pommel with coiled miner's rope and side cave-lantern flask
-    for (let x = -5; x <= 5; x++) {
-      const h = Math.round(2.5 * (1 - (x / 6) * (x / 6)));
-      for (let dy = 0; dy <= h; dy++) {
-        draw.point(x, 33 + dy, -3, dy === h ? PAL.brassBuckle : PAL.saddleDark);
-        draw.point(x, 33 + dy, 12, dy === h ? PAL.ropeTan : PAL.saddleDark);
-      }
-    }
-    // Brass miner's cave-lantern clipped to the right saddle flank (x = 13..15, z = 6..9, y = 21..26)
-    for (let y = 21; y <= 26; y++) {
-      for (let z = 6; z <= 8; z++) {
-        const isCap = y === 21 || y === 26;
-        draw.point(14, y, z, isCap ? PAL.brassBuckle : PAL.lanternGlow);
-        draw.point(13, y, z, isCap ? PAL.saddleDark : PAL.lanternGlow);
-      }
-    }
-    // Tall central prismatic shoulder crystal spire & flanking shards ahead of saddle
+    // Tall central prismatic shoulder crystal spire & flanking shards ahead of seat zone
     drawCrystalSpire(draw, 0, 30, 18, 0, 14, -2, 2.4, 14);
     drawCrystalSpire(draw, -3, 30, 16, -2, 9, -2, 1.6, 9);
     drawCrystalSpire(draw, 3, 30, 16, 2, 9, -2, 1.6, 9);

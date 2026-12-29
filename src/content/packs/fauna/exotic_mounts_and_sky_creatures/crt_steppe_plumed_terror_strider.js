@@ -354,49 +354,6 @@ export function buildSteppePlumedTerrorStriderVisual(ctx = {}) {
             { capStart: true, capEnd: true },
           );
         }
-
-        // Nomad saddle-blanket ('fabric') hugging mid-back & flanks
-        for (let z = -9; z <= 7; z += 1) {
-          const sec = profile(z);
-          for (let x = -11; x <= 11; x += 1) {
-            const u = x / (sec.rx + 1.1);
-            if (Math.abs(u) > 0.98) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.0) * Math.sqrt(Math.max(0.1, 1 - u * u * 0.8)));
-            const isBorder = z === -9 || z === 7 || Math.abs(x) >= 9;
-            const isStripe = Math.abs(z) <= 1;
-            const col = isBorder ? pal.padBorder : isStripe ? pal.padAccent : pal.padBase;
-            point(x, archY, z, col, 'fabric');
-            point(x, archY - 1, z, pal.padBase, 'fabric');
-          }
-        }
-        // 6-connected girth straps anchoring saddle beneath deep breast keel
-        for (const gz of [-3, 3]) {
-          ring(profile(gz), gz, 0.75, 'fabric', () => pal.padBase);
-        }
-
-        // High-cantle carved wooden nomad saddle pommel & cantle ('timber')
-        for (const [zBow, hTop] of [[5, 52], [-7, 53]]) {
-          for (let x = -6; x <= 6; x += 1) {
-            const arch = Math.round(hTop - (x * x) / 14);
-            for (let y = 44; y <= arch; y += 1) {
-              point(x, y, zBow, y === arch ? pal.woodGold : pal.woodMain, 'timber');
-              point(x, y, zBow + (zBow > 0 ? 1 : -1), pal.woodDark, 'timber');
-            }
-          }
-        }
-        // Longitudinal timber saddle side bars & sturdy 2-vox stirrup straps surviving LOD1 cleanly
-        bridge(-6, 46, -7, -6, 46, 5, 'timber', () => pal.woodDark, 1);
-        bridge(6, 46, -7, 6, 46, 5, 'timber', () => pal.woodDark, 1);
-        for (const s of [-1, 1]) {
-          bridge(s * 6, 45, -1, s * 10, 44, -1, 'timber', () => pal.woodDark, 1);
-          bridge(s * 10, 44, -1, s * 10, 33, -1, 'timber', () => pal.woodDark, 1);
-          for (let dx = -1; dx <= 1; dx += 1) {
-            for (let dz = -1; dz <= 1; dz += 1) {
-              point(s * 10 + dx, 32, -1 + dz, pal.woodGold, 'timber');
-              point(s * 10 + dx, 33, -1 + dz, dx === 0 ? pal.woodDark : pal.woodGold, 'timber');
-            }
-          }
-        }
       });
 
       // 2. Tall S-curved feathered runner neck ('feather', 1 draw)

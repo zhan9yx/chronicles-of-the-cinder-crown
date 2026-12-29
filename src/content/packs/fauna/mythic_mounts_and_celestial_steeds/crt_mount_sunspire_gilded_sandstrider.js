@@ -231,9 +231,8 @@ export function buildSunspireGildedSandstriderVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: golden-sand charger coat ('fur'), turquoise-gold sultanate silk caparison ('silk'),
-      //    ornate brass breast crescent, medallions & saddle bows ('brass'), plumed cantle fan ('feather') = 4 draws
-      part('torso', 'root', [0, 35, 0], [-14, 18, -28], [14, 60, 28], 'fur', ({ loft, symPoint, bridge, ring, rod }) => {
+      // 1. Torso: pure bare golden-sand charger coat ('fur') with clean natural withers-to-neck blend
+      part('torso', 'root', [0, 35, 0], [-14, 18, -28], [14, 60, 28], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -23,
@@ -247,150 +246,18 @@ export function buildSunspireGildedSandstriderVisual(ctx = {}) {
           { capStart: true, capEnd: true },
         );
 
-        // Turquoise-and-gold sultanate silk caparison cloth with geometric diamond weave & scalloped tassels
-        for (let z = -22; z <= 16; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 10; px += 1) {
-            const u = (px + 0.5) / (sec.rx + 1.2);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.2) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.8)));
-            const isHem = z <= -20 || z >= 14;
-            const isDiamond = Math.abs((Math.abs(z) % 6) - 3) + Math.abs((px % 6) - 3) === 3;
-            const col = isHem ? pal.silkGold : (isDiamond ? pal.silkBright : pal.silkMain);
-            symPoint(px, archY, z, col, 'silk');
-            symPoint(px, archY - 1, z, pal.silkDeep, 'silk');
-          }
-          const skirtTop = Math.round(sec.cy + 4);
-          const skirtBot = Math.round(sec.cy - sec.ryBot + (z > 3 && z < 11 ? 3 : 0));
-          const xOuter = Math.round(sec.rx + 1);
-          for (let y = skirtTop; y >= skirtBot; y -= 1) {
-            const isBottomBand = y <= skirtBot + 1;
-            const isTrim = isBottomBand || z <= -20 || z >= 14;
-            const isDiamond = (Math.abs(z % 6) === Math.abs((y - skirtBot) % 6));
-            const col = isTrim
-              ? pal.silkGold
-              : isDiamond
-                ? pal.silkIvory
-                : (y % 5 === 0 ? pal.silkBright : pal.silkMain);
-            symPoint(xOuter, y, z, col, 'silk');
-            symPoint(xOuter - 1, y, z, pal.silkDeep, 'silk');
-          }
-          // Hanging golden scalloped silk tassels every 4 voxels along lower edge
-          if (z >= -20 && z <= 14 && Math.abs(z) % 4 === 0) {
-            symPoint(xOuter, skirtBot - 1, z, pal.silkGold, 'silk');
-            symPoint(xOuter, skirtBot - 2, z, pal.brassLight, 'brass');
-          }
-        }
-
-        // Royal front silk chest apron beneath gilded brass crescent breast-collar
-        for (let y = 28; y <= 41; y += 1) {
-          const hw = Math.round(4 + (y - 28) * 0.22);
+        // Smooth muscular withers-to-neck blend so the golden-sand back flows cleanly into the arched neck
+        for (let z = 14; z <= 22; z += 1) {
+          const t = (z - 14) / 8;
+          const topY = Math.round(45 + t * 3.0);
+          const hw = Math.round(6.6 - t * 1.1);
           for (let px = 0; px <= hw; px += 1) {
-            const zOut = Math.round(23.2 - (px * px) / 14);
-            const isEdge = y <= 29 || px === hw;
-            symPoint(px, y, zOut, isEdge ? pal.silkGold : pal.silkMain, 'silk');
-            symPoint(px, y, zOut - 1, pal.silkDeep, 'silk');
-          }
-        }
-        // Ornate gilded brass sultanate crescent breastplate medallion
-        for (let dy = -3; dy <= 3; dy += 1) {
-          for (let px = 0; px <= 3; px += 1) {
-            const d = Math.hypot(px, dy);
-            if (d <= 3.0) {
-              symPoint(px, 39 + dy, 25, d <= 1.4 ? pal.brassLight : pal.brassMid, 'brass');
-              symPoint(px, 39 + dy, 24, pal.brassDark, 'brass');
+            const yArc = Math.round(topY - (px * px) / 13);
+            for (let y = 40; y <= yArc; y += 1) {
+              symPoint(px, y, z, y === yArc ? pal.coatLight : pal.coatMid, 'fur');
             }
           }
         }
-        // Brass harness straps hugging curved chest profile cleanly back to saddle
-        for (let z = 11; z <= 23; z += 1) {
-          const sec = profile(z);
-          const hx = Math.min(10, Math.round(sec.rx + 0.4));
-          symPoint(hx, 42, z, z % 3 === 0 ? pal.brassLight : pal.brassMid, 'brass');
-          symPoint(hx - 1, 42, z, pal.brassDark, 'brass');
-        }
-
-        // Flanking gilded circular sultanate medallions anchored into caparison
-        for (const mz of [-11, 10]) {
-          for (let dy = -2; dy <= 2; dy += 1) {
-            for (let dz = -2; dz <= 2; dz += 1) {
-              if (Math.hypot(dy, dz) <= 2.1) {
-                symPoint(10, 35 + dy, mz + dz, pal.brassMid, 'brass');
-                symPoint(11, 35 + dy, mz + dz, Math.hypot(dy, dz) < 1.1 ? pal.brassLight : pal.brassDark, 'brass');
-              }
-            }
-          }
-        }
-
-        // Turquoise sultanate cushion saddle seat ('fur', top y = 48 across z = -5..7 -> matches SADDLE_SOCKET)
-        for (let z = -5; z <= 7; z += 1) {
-          for (let px = 0; px <= 5; px += 1) {
-            const seatY = 48 + Math.round((px * px) / 28);
-            symPoint(px, seatY - 1, z, pal.leatherStrap, 'fur');
-            symPoint(px, seatY, z, px <= 4 ? pal.saddleSeat : pal.leatherStrap, 'fur');
-          }
-        }
-        // High arched gilded brass sultanate pommel (z = 7..8) & ornate cantle (z = -7..-6)
-        for (let px = 0; px <= 6; px += 1) {
-          const arcH = Math.round(54 - (px * px) / 14);
-          for (let y = 47; y <= arcH; y += 1) {
-            const isRim = y === arcH || px === 6;
-            symPoint(px, y, 8, isRim ? pal.brassLight : pal.silkMain, isRim ? 'brass' : 'silk');
-            symPoint(px, y, 7, isRim ? pal.brassMid : pal.silkDeep, isRim ? 'brass' : 'silk');
-            symPoint(px, y, -6, isRim ? pal.brassLight : pal.silkMain, isRim ? 'brass' : 'silk');
-            symPoint(px, y, -7, isRim ? pal.brassMid : pal.silkDeep, isRim ? 'brass' : 'silk');
-          }
-        }
-        symPoint(0, 55, 8, pal.brassLight, 'brass');
-        symPoint(0, 55, -6, pal.brassLight, 'brass');
-
-        // Sculpted turquoise-and-gold plumed fan flaring rearward from cantle apex (`feather`, clear of seat!)
-        rod(
-          [
-            [-0.5, 54, -7, 1.5],
-            [-0.5, 57, -10, 1.8],
-            [-0.5, 58, -14, 1.3],
-          ],
-          (_x, _y, _z, _nx, _ny, _nz, t) => (t > 0.72 ? pal.plumeTip : (t < 0.35 ? pal.plumeDeep : pal.plumeMain)),
-          'feather',
-        );
-        for (const s of [-1, 1]) {
-          const fx = s < 0 ? -4 : 3;
-          rod(
-            [
-              [s < 0 ? -2 : 1, 53, -7, 1.3],
-              [fx, 56, -11, 1.2],
-              [fx + (s < 0 ? -1 : 1), 57, -14, 1.0],
-            ],
-            (_x, _y, _z, _nx, _ny, _nz, t) => (t > 0.65 ? pal.plumeIvory : pal.plumeMain),
-            'feather',
-          );
-        }
-
-        // Brass crupper band + girth + leather stirrup straps + teardrop brass stirrups
-        for (let px = 0; px <= 8; px += 1) {
-          const yArc = Math.round(46.0 - (px * px) / 18);
-          symPoint(px, yArc, -19, pal.brassLight, 'brass');
-          symPoint(px, yArc, -20, pal.brassMid, 'brass');
-        }
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 0.9, 'silk', () => pal.silkDeep);
-        }
-        for (let y = 46; y >= 31; y -= 1) {
-          symPoint(9, y, 2, pal.leatherStrap, 'fur');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(10, 29, z, pal.brassLight, 'brass');
-          symPoint(10, 30, z, pal.brassMid, 'brass');
-          if (z === 0 || z === 4) {
-            symPoint(10, 31, z, pal.brassMid, 'brass');
-            symPoint(10, 32, z, pal.brassDark, 'brass');
-          }
-        }
-        bridge(-11, 32, 2, -11, 32, 0, 'brass', pal.brassMid, 1);
-        bridge(10, 32, 2, 10, 32, 0, 'brass', pal.brassMid, 1);
-        bridge(-11, 32, 2, -11, 32, 4, 'brass', pal.brassMid, 1);
-        bridge(10, 32, 2, 10, 32, 4, 'brass', pal.brassMid, 1);
       });
 
       // 2. Graceful arched desert charger neck + oryx masked head + swept-back ribbed scimitar horns ('brass')

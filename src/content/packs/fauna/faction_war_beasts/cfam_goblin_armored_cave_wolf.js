@@ -498,83 +498,31 @@ export function buildGoblinArmoredCaveWolfVisual(ctx = {}) {
       plug(profile, -6, 1, 0.56, () => ({ color: pal.furDark(0, 34, -6), mat: 'fur' }), 2);
       loft(profile, -26, -6, furShade, { capStart: true, capEnd: false });
 
-      // Dorsal spiky cave-wolf hackles & tattered rump leather strap
+      // Dorsal spiky cave-wolf hackles
       for (let z = -22; z <= -7; z += 1) {
         const sec = profile(z);
         const topY = Math.round(sec.cy + sec.ryTop);
         point(0, topY + 1, z, pal.furHackle(0, topY + 1, z), 'fur');
         if (z % 3 === 0) point(0, topY + 2, z, pal.furHackle(0, topY + 2, z), 'fur');
-        if (z === -14) {
-          for (let y = 30; y <= topY + 1; y += 1) {
-            const xEdge = Math.round(sec.rx * 0.9);
-            point(-xEdge - 1, y, z, pal.leatherMid(-xEdge, y, z), 'fur');
-            point(xEdge + 1, y, z, pal.leatherMid(xEdge, y, z), 'fur');
-          }
-        }
       }
     }
   );
 
-  // 2. Spine (tucked canine loin + tattered goblin patchwork saddle-pad!) -> 'fur' + 'fabric' (2 draws)
+  // 2. Spine (clean bare tucked canine loin ready for decoupled swappable saddles) -> 'fur' (1 draw)
   part(
     'spine',
     'hips',
     [0, 35, -2],
-    [evenLo(-16), evenLo(20), evenLo(-10)],
-    [16, 50, 16],
+    [evenLo(-14), evenLo(20), evenLo(-10)],
+    [14, 48, 14],
     ({ loft, plug, point }) => {
       plug(profile, -6, -1, 0.56, () => ({ color: pal.furDark(0, 34, -6), mat: 'fur' }), 2);
       plug(profile, 10, 1, 0.56, () => ({ color: pal.furDark(0, 34, 10), mat: 'fur' }), 2);
       loft(profile, -8, 10, furShade, { capStart: false, capEnd: false });
-
-      // Belly girth leather cinch strap wrapping solidly around waist (6-connected & fused inward!)
-      for (const gz of [-1, 6]) {
-        const sec = profile(gz);
-        drawWolfStrapRing(point, sec, gz, 0.35, 'fur', (sx, sy, z) => pal.leatherDark(sx, sy, z));
-      }
-
-      // Tattered goblin saddle-pad (`fabric`) fused across spine back with ragged uneven hem & stitched patches!
-      for (let z = -7; z <= 10; z += 1) {
+      for (let z = -7; z <= 9; z += 1) {
         const sec = profile(z);
-        for (let x = -11; x <= 11; x += 1) {
-          const u = x / (sec.rx + 1.2);
-          if (Math.abs(u) > 1.05) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.80)));
-          const isPatch = x >= -8 && x <= -3 && z >= -4 && z <= 2;
-          const isStitch = (x === -3 || x === -8) && z >= -4 && z <= 2 && z % 2 === 0;
-          const col = isStitch
-            ? pal.padStitch
-            : isPatch
-              ? pal.padPatch(x, archY, z)
-              : (z === -7 || z === 10 ? pal.padEdge(x, archY, z) : pal.padMain(x, archY, z));
-          point(x, archY, z, col, 'fabric');
-          point(x, archY - 1, z, pal.padEdge(x, archY - 1, z), 'fabric');
-        }
-        // Ragged frayed side flaps draping unevenly down each ribcage
-        const ragDrop = 29 + ((Math.abs(z * 5 + 3) % 5));
-        for (const s of [-1, 1]) {
-          for (let y = ragDrop; y <= Math.round(sec.cy + 4); y += 1) {
-            const yNorm = (y - sec.cy) / (sec.ryTop + 1.2);
-            const wx = s * Math.round((sec.rx + 1.1) * Math.sqrt(Math.max(0.14, 1 - yNorm * yNorm * 0.72)));
-            const isTatter = y === ragDrop;
-            const isPatchR = s > 0 && z >= 1 && z <= 6 && y >= 33 && y <= 36;
-            const col = isTatter
-              ? pal.padEdge(wx, y, z)
-              : isPatchR
-                ? pal.padPatch(wx, y, z)
-                : pal.padMain(wx, y, z);
-            point(wx, y, z, col, 'fabric');
-          }
-        }
-      }
-      // Tied bedroll bundle strapped squarely across rear cantle edge of saddle-pad (`z = -7..-4`, 'fabric')
-      for (let x = -7; x <= 7; x += 1) {
-        for (let y = 43; y <= 45; y += 1) {
-          for (let z = -7; z <= -4; z += 1) {
-            const isTie = Math.abs(x) === 4;
-            point(x, y, z, isTie ? pal.padStitch : pal.padPatch(x, y, z), 'fabric');
-          }
-        }
+        const topY = Math.round(sec.cy + sec.ryTop);
+        if (z % 2 === 0) point(0, topY + 1, z, pal.furHackle(0, topY + 1, z), 'fur');
       }
     }
   );
@@ -618,55 +566,6 @@ export function buildGoblinArmoredCaveWolfVisual(ctx = {}) {
       drawSkullCharm(point, -7, 29, 24, pal);
       drawSkullCharm(point, 7, 29, 24, pal);
 
-      // Integral lashed iron saddle-frame yoke across front shoulders (`z = 11..14`, rooted straight into fur!)
-      for (let x = -11; x <= 11; x += 1) {
-        const sec = profile(12);
-        const yArch = Math.round(sec.cy + sec.ryTop * Math.sqrt(Math.max(0.12, 1 - (x / 12.2) ** 2)));
-        point(x, yArch + 1, 12, pal.ironScrap(x, yArch + 1, 12), 'iron');
-        point(x, yArch + 1, 13, pal.ironDark(x, yArch + 1, 13), 'iron');
-        point(x, yArch, 12, pal.ironDark(x, yArch, 12), 'iron');
-        point(x, yArch - 1, 12, pal.ironDark(x, yArch - 1, 12), 'iron');
-      }
-
-      // Iconic arched **iron scout-lantern hook** rising from right shoulder yoke (`x = +8 -> +18`, `y = 38 -> 53 -> 45`)!
-      sweep(
-        [
-          { x: 8.0, y: 38.0, z: 12.5, rx: 1.8, ry: 1.8 },
-          { x: 11.2, y: 46.5, z: 13.5, rx: 1.3, ry: 1.3 },
-          { x: 14.5, y: 52.8, z: 15.5, rx: 1.2, ry: 1.2 },
-          { x: 18.0, y: 51.0, z: 17.0, rx: 1.2, ry: 1.2 },
-          { x: 18.0, y: 45.2, z: 17.0, rx: 1.1, ry: 1.1 },
-        ],
-        (x, y, z) => ({ color: y > 51 ? pal.ironBright(x, y, z) : pal.ironRust(x, y, z), mat: 'iron' }),
-        { capStart: true, capEnd: true }
-      );
-      // Solid shoulder bracket gusset anchoring lantern arm straight into chest yoke!
-      for (let y = 37; y <= 41; y += 1) {
-        for (let x = 8; x <= 11; x += 1) {
-          point(x, y, 12, pal.ironDark(x, y, 12), 'iron');
-          point(x, y, 13, pal.ironScrap(x, y, 13), 'iron');
-        }
-      }
-      // Hanging wrought-iron scout lantern cage (6-connected directly onto hook tip `[18, 46, 17]`)
-      for (let x = 16; x <= 20; x += 1) {
-        for (let z = 15; z <= 19; z += 1) {
-          const isCorner = (x === 16 || x === 20) && (z === 15 || z === 19);
-          point(x, 45, z, pal.ironDark(x, 45, z), 'iron'); // top cap
-          point(x, 38, z, pal.ironDark(x, 38, z), 'iron'); // bottom pan
-          if (isCorner) {
-            for (let y = 39; y <= 44; y += 1) point(x, y, z, pal.ironScrap(x, y, z), 'iron');
-          }
-        }
-      }
-      // Glowing warm candle flame core inside the hanging iron lantern cage
-      for (let x = 17; x <= 19; x += 1) {
-        for (let z = 16; z <= 18; z += 1) {
-          for (let y = 39; y <= 43; y += 1) {
-            const isCore = x === 18 && z === 17 && y >= 40 && y <= 42;
-            point(x, y, z, isCore ? pal.lanternCore : pal.lanternFlame, 'iron');
-          }
-        }
-      }
       // Little rust scrap shoulder guard strapped onto left chest side (`x = -11..-10`)
       for (let z = 12; z <= 19; z += 1) {
         for (let y = 30; y <= 38; y += 1) {

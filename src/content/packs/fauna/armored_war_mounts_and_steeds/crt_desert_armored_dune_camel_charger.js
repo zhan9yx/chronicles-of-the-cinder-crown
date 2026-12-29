@@ -224,9 +224,8 @@ export function buildDesertDuneCamelVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: dromedary barrel + tall hump ('fur') + crimson/turquoise tasseled blanket ('fabric')
-      //    + ornate arched brass saddle-frame ('brass') + rolled caravan travel packs ('timber') = 4 draws
-      part('torso', 'root', [0, 35, 0], [-16, 16, -26], [16, 62, 26], 'fur', ({ loft, symEllipsoid, symPoint, bridge, ring }) => {
+      // 1. Torso: pure bare dromedary barrel + tall muscular hump ('fur') ready for swappable saddles
+      part('torso', 'root', [0, 35, 0], [-16, 16, -26], [16, 62, 26], 'fur', ({ loft, symEllipsoid }) => {
         loft(
           profile,
           -21,
@@ -243,107 +242,6 @@ export function buildDesertDuneCamelVisual(ctx = {}) {
         symEllipsoid(0, 48, 0, 7.6, 8.8, 9.5, (x, y, z) => (y >= 52 ? pal.maneDark(x, y, z) : pal.coatMid(x, y, z)), 'fur');
         // Shaggy chest callus pad protecting breastbone
         symEllipsoid(0, 29, 20, 4.6, 4.2, 3.8, pal.kneePad, 'fur');
-
-        // Crimson-and-turquoise tasseled saddle-blanket draping over flanks & hump base ('fabric')
-        for (let z = -17; z <= 14; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 11; px += 1) {
-            const u = px / (sec.rx + 1.2);
-            if (u > 1.05) continue;
-            const humpLift = Math.max(0, 5.5 - Math.hypot(z, px) * 0.45);
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.78)) + humpLift * 0.55);
-            const isBorder = z <= -16 || z >= 13;
-            const isDiamond = (Math.abs(z) + px) % 5 === 0;
-            const col = isBorder ? pal.clothGold : (isDiamond ? pal.clothTurquoise : (z % 4 === 0 ? pal.clothDeep : pal.clothCrimson));
-            symPoint(px, archY, z, col, 'fabric');
-            symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-          }
-          // Hanging richly patterned blanket flanks + sturdy 2-vox tassels hanging evenly
-          const xOuter = Math.round(sec.rx + 1.1);
-          const yTop = Math.round(sec.cy + 5);
-          const yBot = Math.round(sec.cy - 6);
-          for (let y = yTop; y >= yBot; y -= 1) {
-            const isHem = y === yBot;
-            const isStripe = y === yBot + 2 || y === yBot + 3 || z === -16 || z === 13;
-            const isDiamond = Math.abs(Math.abs(z % 8) - 4) + Math.abs(y - (yBot + 6)) <= 2;
-            const col = isHem
-              ? pal.clothGold
-              : isDiamond
-                ? pal.clothTurquoise
-                : isStripe
-                  ? pal.clothIvory
-                  : (y % 4 === 0 ? pal.clothDeep : pal.clothCrimson);
-            symPoint(xOuter, y, z, col, 'fabric');
-            symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-          }
-          // Bold turquoise-and-gold tassels suspended along hem (2 vox wide so 6-connected at LOD1!)
-          if ((z + 16) % 6 === 0 && z >= -15 && z <= 12) {
-            for (let ty = yBot - 1; ty >= yBot - 4; ty -= 1) {
-              const col = ty === yBot - 1 ? pal.clothGold : pal.clothTurquoise;
-              symPoint(xOuter, ty, z, col, 'fabric');
-              symPoint(xOuter, ty, z + 1, col, 'fabric');
-            }
-          }
-        }
-
-        // Ornate arched brass saddle-frame & tall front/rear pommel horns cradling hump ('brass')
-        for (const gz of [-6, 6]) {
-          ring(profile(gz), gz, 0.95, 'brass', (_x, y) => (y >= 40 ? pal.brassLight : pal.brassDark));
-        }
-        // Horizontal brass side rails uniting front and rear arches
-        for (let z = -9; z <= 9; z += 1) {
-          symPoint(9, 44, z, z % 3 === 0 ? pal.brassLight : pal.brassMid, 'brass');
-          symPoint(10, 44, z, pal.brassMid, 'brass');
-          symPoint(10, 43, z, pal.brassDark, 'brass');
-          symPoint(9, 48, z, Math.abs(z) <= 2 ? pal.brassLight : pal.brassMid, 'brass');
-        }
-        // Tall ornate twin brass horn posts rising front & rear of hump seat (2 vox thick in Z)
-        for (const hz of [8, -7]) {
-          for (let px = 0; px <= 6; px += 1) {
-            const yArch = Math.round(54 - (px * px) / 14);
-            symPoint(px, yArch, hz, pal.brassLight, 'brass');
-            symPoint(px, yArch, hz + (hz > 0 ? 1 : -1), pal.brassMid, 'brass');
-            symPoint(px, yArch - 1, hz, pal.brassMid, 'brass');
-          }
-          bridge(-1, 54, hz, -1, 59, hz, 'brass', pal.brassLight, 1);
-          bridge(0, 54, hz, 0, 59, hz, 'brass', pal.brassLight, 1);
-          // Stepped gilded finial orb atop saddle horns
-          for (let dy = 0; dy <= 1; dy += 1) {
-            for (const fz of [hz, hz + (hz > 0 ? 1 : -1)]) {
-              symPoint(0, 59 + dy, fz, pal.brassLight, 'brass');
-              symPoint(1, 59 + dy, fz, pal.brassMid, 'brass');
-            }
-          }
-        }
-        // Hanging brass side chime medallions pressed into saddle rail
-        for (const bz of [-4, 4]) {
-          for (let y = 39; y <= 43; y += 1) {
-            symPoint(11, y, bz, y === 39 ? pal.brassLight : pal.brassMid, 'brass');
-            symPoint(10, y, bz, pal.brassDark, 'brass');
-          }
-        }
-
-        // Rolled weathered caravan travel packs & slatted pack rolls strapped behind & flanking saddle ('timber')
-        for (let z = -15; z <= -9; z += 1) {
-          for (let px = 0; px <= 8; px += 1) {
-            const dy = z === -15 || z === -9 ? 0 : 1;
-            for (let y = 45; y <= 49 + dy; y += 1) {
-              const isStrap = px === 3 || px === 7;
-              const col = isStrap ? pal.packDark : ((z + y) % 3 === 0 ? pal.packLight : pal.packWood);
-              symPoint(px, y, z, col, 'timber');
-            }
-          }
-        }
-        // Side rolled pannier bedroll cylinders clamped flush against flanks
-        for (let z = -12; z <= -2; z += 1) {
-          for (let dy = -2; dy <= 2; dy += 1) {
-            for (let dx = 11; dx <= 13; dx += 1) {
-              if (Math.hypot(dx - 11.8, dy) > 2.3) continue;
-              const isRope = z === -10 || z === -4;
-              symPoint(dx, 39 + dy, z, isRope ? pal.packDark : (dy > 0 ? pal.packLight : pal.packWood), 'timber');
-            }
-          }
-        }
       });
 
       // 2. Graceful S-curved camel neck + proud head + crimson halter + hanging brass neck bells + eyes = 4 draws

@@ -259,9 +259,8 @@ export function buildCinderAshmaneNightmareVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: obsidian musculature + crimson leather seat ('fur'), forged dark-iron barding ('iron'),
-      //    crimson-strapped saddle blanket ('fabric'), molten-amber ember seams ('emissive_rune') = 4 draws
-      part('torso', 'root', [0, 35, 0], [-14, 16, -28], [14, 58, 28], 'fur', ({ loft, symPoint, bridge, ring }) => {
+      // 1. Torso: pure bare obsidian musculature ('fur') with glowing molten-amber shoulder/flank ember veins
+      part('torso', 'root', [0, 35, 0], [-14, 16, -28], [14, 58, 28], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -23,
@@ -274,131 +273,18 @@ export function buildCinderAshmaneNightmareVisual(ctx = {}) {
           { capStart: true, capEnd: true },
         );
 
-        // Crimson-strapped war-saddle blanket draped underneath iron barding (2 vox thick for LOD1)
-        for (let z = -20; z <= 14; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 10; px += 1) {
-            const u = (px + 0.5) / (sec.rx + 1.1);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.8)));
-            const isHem = z <= -19 || z >= 13;
-            symPoint(px, archY, z, isHem ? pal.clothEmber : pal.clothMain, 'fabric');
-            symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-          }
-          const skirtTop = Math.round(sec.cy + 3);
-          const skirtBot = Math.round(sec.cy - sec.ryBot - 1 + (z > 3 && z < 11 ? 3 : 0));
-          const xOuter = Math.round(sec.rx + 1);
-          for (let y = skirtTop; y >= skirtBot; y -= 1) {
-            const isHem = y <= skirtBot + 1 || z <= -19 || z >= 13;
-            const isStrap = z === -8 || z === 1 || z === 9;
-            const col = isHem ? pal.clothEmber : isStrap ? pal.clothBright : (y % 4 === 0 ? pal.clothDeep : pal.clothMain);
-            symPoint(xOuter, y, z, col, 'fabric');
-            symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-          }
-        }
-
-        // Overlapping forged dark-iron flank barding plates curving snugly over hindquarters & shoulders ('iron')
-        for (const [z0, z1, rOut] of [[-21, -9, 10], [8, 19, 10]]) {
-          for (let z = z0; z <= z1; z += 1) {
-            const isRib = (z - z0) % 4 === 0;
-            for (let y = 31; y <= 44; y += 1) {
-              if ((y >= 42 || y <= 32) && (z === z0 || z === z1)) continue;
-              const isRune = y === 36 && Math.abs(z - (z0 + z1) * 0.5) <= 2.2;
-              if (isRune) {
-                symPoint(rOut, y, z, pal.emberCore, 'emissive_rune');
-                symPoint(rOut - 1, y, z, pal.emberMid, 'emissive_rune');
-              } else {
-                symPoint(rOut, y, z, isRib ? pal.ironLight : pal.ironMid, 'iron');
-                symPoint(rOut - 1, y, z, pal.ironDark, 'iron');
-              }
-            }
-          }
-        }
-
-        // Bold dark forged-iron peytral breast-plate shield with blazing molten-amber fissure rune
-        for (let y = 31; y <= 46; y += 1) {
-          const hw = Math.round(8.2 - Math.abs(y - 39) * 0.42);
+        // Smooth muscular withers-to-neck blend so the bare obsidian back flows cleanly into the arched fiery neck
+        for (let z = 14; z <= 22; z += 1) {
+          const t = (z - 14) / 8;
+          const topY = Math.round(46 + t * 3.0);
+          const hw = Math.round(7.4 - t * 1.3);
           for (let px = 0; px <= hw; px += 1) {
-            const zOut = Math.round(25.8 - (px * px) / 14 + (y >= 43 ? -1.4 : 0));
-            const isRim = y === 31 || y === 46 || px === hw;
-            const isCrack = (px <= 1 && y >= 34 && y <= 43) || (px <= 3 && y === 38);
-            if (isCrack) {
-              symPoint(px, y, zOut, px === 0 ? pal.emberCore : pal.emberMid, 'emissive_rune');
-              symPoint(px, y, zOut - 1, pal.emberDeep, 'emissive_rune');
-            } else {
-              symPoint(px, y, zOut, isRim ? pal.ironLight : pal.ironMid, 'iron');
-              symPoint(px, y, zOut - 1, pal.ironDark, 'iron');
-              symPoint(px, y, zOut - 2, pal.ironDark, 'iron');
+            const yArc = Math.round(topY - (px * px) / 14);
+            for (let y = 41; y <= yArc; y += 1) {
+              symPoint(px, y, z, y === yArc ? pal.coatLight : pal.coatMid, 'fur');
             }
           }
         }
-        // Iron peytral shoulder straps hugging curved chest profile cleanly back to saddle
-        for (let z = 13; z <= 23; z += 1) {
-          const sec = profile(z);
-          const hx = Math.min(10, Math.round(sec.rx + 0.5));
-          symPoint(hx, 42, z, z % 3 === 0 ? pal.ironLight : pal.ironMid, 'iron');
-          symPoint(hx - 1, 42, z, pal.ironDark, 'iron');
-          symPoint(hx, 41, z, pal.ironDark, 'iron');
-        }
-
-        // Spiked forged-iron crupper ridge across hindquarters with glowing ember nodes
-        for (let px = 0; px <= 9; px += 1) {
-          const yArc = Math.round(46.0 - (px * px) / 18);
-          symPoint(px, yArc, -20, pal.ironLight, 'iron');
-          symPoint(px, yArc, -21, pal.ironMid, 'iron');
-          symPoint(px, yArc - 1, -20, pal.ironDark, 'iron');
-        }
-        symPoint(0, 47, -20, pal.emberCore, 'emissive_rune');
-        symPoint(0, 48, -20, pal.emberMid, 'emissive_rune');
-
-        // Crimson-strapped iron war-saddle seat pad ('fur', top y = 49 across z = -5..7 -> matches SADDLE_SOCKET)
-        for (let z = -5; z <= 7; z += 1) {
-          for (let px = 0; px <= 5; px += 1) {
-            const seatY = 49 + Math.round((px * px) / 28);
-            symPoint(px, seatY - 1, z, pal.leatherStrap, 'fur');
-            symPoint(px, seatY, z, px <= 4 ? pal.leatherSeat : pal.leatherStrap, 'fur');
-          }
-        }
-        // Horned forged-iron pommel (z = 7..8) & menacing high war-cantle (z = -7..-6)
-        for (let px = 0; px <= 6; px += 1) {
-          const arcH = Math.round(54 - (px * px) / 14);
-          for (let y = 48; y <= arcH; y += 1) {
-            const isRim = y === arcH || px === 6;
-            symPoint(px, y, 8, isRim ? pal.ironLight : pal.ironMid, 'iron');
-            symPoint(px, y, 7, pal.ironDark, 'iron');
-            symPoint(px, y, -6, isRim ? pal.ironLight : pal.ironMid, 'iron');
-            symPoint(px, y, -7, pal.ironDark, 'iron');
-          }
-        }
-        // Ember horn tips crowning pommel and cantle flanks
-        symPoint(0, 55, 8, pal.emberCore, 'emissive_rune');
-        symPoint(0, 55, 7, pal.emberMid, 'emissive_rune');
-        symPoint(3, 54, -6, pal.emberMid, 'emissive_rune');
-        symPoint(0, 55, -6, pal.emberCore, 'emissive_rune');
-
-        // Crimson girth belt + stirrup straps + heavy forged-iron stirrups
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 0.9, 'fabric', () => pal.clothMain);
-        }
-        for (let y = 47; y >= 31; y -= 1) {
-          symPoint(10, y, 2, pal.leatherStrap, 'fur');
-          if (y <= 42) symPoint(11, y, 2, pal.clothBright, 'fabric');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(10, 28, z, pal.ironLight, 'iron');
-          symPoint(10, 29, z, pal.ironMid, 'iron');
-          symPoint(11, 28, z, pal.ironDark, 'iron');
-          if (z === 0 || z === 4) {
-            for (let y = 29; y <= 32; y += 1) {
-              symPoint(10, y, z, pal.ironDark, 'iron');
-              symPoint(11, y, z, pal.ironLight, 'iron');
-            }
-          }
-        }
-        bridge(-11, 32, 2, -11, 32, 0, 'iron', pal.ironMid, 1);
-        bridge(10, 32, 2, 10, 32, 0, 'iron', pal.ironMid, 1);
-        bridge(-11, 32, 2, -11, 32, 4, 'iron', pal.ironMid, 1);
-        bridge(10, 32, 2, 10, 32, 4, 'iron', pal.ironMid, 1);
       });
 
       // 2. Fierce obsidian neck + forged-iron crinet & horned chanfron + blazing molten-amber flame mane

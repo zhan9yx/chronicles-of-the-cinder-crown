@@ -486,56 +486,6 @@ export function buildDrowChitinRidingLizardVisual(ctx = {}) {
           }
         }
       }
-
-      // **Silver-filigree saddle harness** with royal-violet silk seat, ornate pierced cantle & pommel, & tightly hugged belly cinch!
-      for (let z = -6; z <= 11; z += 1) {
-        const sec = profile(z);
-        const topY = Math.round(sec.cy + sec.ryTop);
-        if (z === -1 || z === 7) {
-          drawLizardRing(point, sec, z, 0.25, 'scale', (sx, sy, zz) => pal.silverDark(sx, sy, zz));
-        }
-        // Ornate silver-bordered saddle blanket across flanks
-        for (let x = -11; x <= 11; x += 1) {
-          const u = x / (sec.rx + 1.0);
-          if (Math.abs(u) > 1.02) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 1.0) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.78)));
-          const isFiligree = z === -6 || z === 11 || Math.abs(x) >= 9 || (Math.abs(x) === 5 && z % 2 === 0);
-          point(x, archY, z, isFiligree ? pal.silverBright(x, archY, z) : pal.silkCushion(x, archY, z), 'scale');
-          point(x, archY - 1, z, isFiligree ? pal.silverMid(x, archY - 1, z) : pal.chitinDeep(x, archY - 1, z), 'scale');
-        }
-        // Graceful curved silver-filigree rear cantle (`z = -6..-4`)
-        if (z >= -6 && z <= -4) {
-          const ch = z === -6 ? 9 : z === -5 ? 8 : 5;
-          for (let x = -7; x <= 7; x += 1) {
-            const cTop = topY + ch - Math.round((x * x) / 14);
-            for (let y = topY; y <= cTop; y += 1) {
-              const isFil = y >= cTop - 1 || Math.abs(x) === 7 || (Math.abs(x) === 3 && y === cTop - 3);
-              point(x, y, z, isFil ? pal.silverBright(x, y, z) : pal.silkCushion(x, y, z), 'scale');
-            }
-          }
-        } else if (z >= 8 && z <= 11) {
-          // Graceful swept silver-filigree front pommel (`z = 8..11`) with glowing cyan gem!
-          const ph = z === 10 ? 8 : z === 9 ? 7 : 5;
-          for (let x = -6; x <= 6; x += 1) {
-            const pTop = topY + ph - Math.round((x * x) / 12);
-            for (let y = topY; y <= pTop; y += 1) {
-              const isGem = z === 11 && Math.abs(x) <= 1 && y === pTop - 2;
-              const isFil = y >= pTop - 1 || Math.abs(x) === 6;
-              if (isGem) point(x, y, z, pal.cyanBright, 'emissive_rune');
-              else point(x, y, z, isFil ? pal.silverBright(x, y, z) : pal.silkCushion(x, y, z), 'scale');
-            }
-          }
-        }
-      }
-      // Subtle filigree side saddle stirrup rails fused flush onto outer skirts
-      for (const s of [-1, 1]) {
-        for (let z = -3; z <= 8; z += 1) {
-          const sec = profile(z);
-          const wx = s * Math.round(sec.rx * 0.96);
-          point(wx + s, Math.round(sec.cy + 4), z, z % 2 === 0 ? pal.silverBright(wx, 29, z) : pal.silverMid(wx, 29, z), 'scale');
-          point(wx, Math.round(sec.cy + 4), z, pal.silverDark(wx, 29, z), 'scale');
-        }
-      }
     }
   );
 

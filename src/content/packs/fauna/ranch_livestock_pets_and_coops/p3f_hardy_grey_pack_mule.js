@@ -257,44 +257,9 @@ function buildHardyMuleRig(assetId = ASSET_ID, ctx = {}) {
     loft(TORSO, -40, -2, shadeMule, { relief: rel, maxReliefPad: 1.4, capStart: true, capEnd: true });
   });
 
-  part('torso', 'pelvis', [0, 62, -2], [-26, 38, -20], [26, 88, 40], ({ loft, plug, point, sweep }) => {
+  part('torso', 'pelvis', [0, 62, -2], [-26, 38, -20], [26, 88, 40], ({ loft, plug }) => {
     plug(TORSO, -2, -1, 0.34, PAL.coatDark, 2);
     loft(TORSO, -2, 36, shadeMule, { relief: rel, maxReliefPad: 1.4 });
-    // Timber pack saddle frame & olive-drab rolled canvas cargo bags
-    for (const fz of [-10, 8]) {
-      sweep(
-        [
-          { x: -13, y: 69, z: fz, rx: 1.8, ry: 1.8 },
-          { x: -7, y: 78, z: fz, rx: 1.8, ry: 1.8 },
-          { x: 0, y: 80, z: fz, rx: 1.8, ry: 1.8 },
-          { x: 7, y: 78, z: fz, rx: 1.8, ry: 1.8 },
-          { x: 13, y: 69, z: fz, rx: 1.8, ry: 1.8 },
-        ],
-        () => ({ color: PAL.timber, mat: 'wood' }),
-        { capStart: true, capEnd: true }
-      );
-    }
-    for (const s of [-1, 1]) {
-      for (let z = -15; z <= 13; z++) {
-        for (let y = 58; y <= 73; y++) {
-          for (let dx = 0; dx < 7; dx++) {
-            const x = s * (13 + dx);
-            const isRope = z === -8 || z === 6;
-            point(x, y, z, isRope ? PAL.rope : (y >= 71 ? PAL.oliveTrim : PAL.olivePack), 'fabric');
-          }
-        }
-      }
-    }
-    // Top olive bedroll strapped between frame arches
-    sweep(
-      [
-        { x: -10, y: 79, z: -1, rx: 4.0, ry: 4.0 },
-        { x: 0, y: 81, z: -1, rx: 4.0, ry: 4.0 },
-        { x: 10, y: 79, z: -1, rx: 4.0, ry: 4.0 },
-      ],
-      (x, y, z) => ({ color: Math.abs(x) === 5 ? PAL.rope : hash3(x, y, z) > 0.5 ? PAL.olivePack : PAL.oliveTrim, mat: 'fabric' }),
-      { capStart: true, capEnd: true }
-    );
   });
 
   part('neck_0', 'torso', [0, 66, 30], [-16, 52, 22], [16, 96, 54], ({ sweep }) => {

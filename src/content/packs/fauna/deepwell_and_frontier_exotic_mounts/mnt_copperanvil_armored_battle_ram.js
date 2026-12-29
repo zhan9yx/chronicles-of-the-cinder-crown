@@ -245,10 +245,9 @@ export function buildCopperanvilArmoredBattleRamVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: broad woolly barrel + twin leather saddlebags ('fur'), hammered bronze chest
-      //    barding + pommel/cantle + stirrups ('brass'), crimson quilted saddle-cloth ('fabric'),
-      //    glowing amber rune studs ('emissive_rune') = 4 draws
-      part('torso', 'root', [0, 30, 0], [-18, 12, -26], [17, 51, 25], 'fur', ({ loft, symPoint, symBridge, box, ring }) => {
+      // 1. Torso: broad woolly barrel ('fur'), hammered bronze chest barding ('brass'),
+      //    glowing amber forge rune emblem ('emissive_rune') — clean bare dorsal back ready for swappable saddles
+      part('torso', 'root', [0, 30, 0], [-18, 12, -26], [17, 51, 25], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -22,
@@ -262,59 +261,6 @@ export function buildCopperanvilArmoredBattleRamVisual(ctx = {}) {
           },
           { capStart: true, capEnd: true },
         );
-
-        // Crimson quilted dwarven saddle-cloth draped thick across barrel (2 vox thick for LOD1)
-        for (let z = -15; z <= 12; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 11; px += 1) {
-            const u = (px + 0.5) / (sec.rx + 1.2);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.1) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.85)));
-            const isHem = z <= -14 || z >= 11;
-            const isQuilt = ((Math.abs(z) + px) % 4 === 0) && !isHem;
-            symPoint(px, archY, z, isHem ? pal.clothGold : isQuilt ? pal.clothBright : pal.clothMain, 'fabric');
-            symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-          }
-          const skirtTop = Math.round(sec.cy + 4);
-          const skirtBot = Math.round(sec.cy - sec.ryBot + 1);
-          const xOuter = Math.round(sec.rx + 1);
-          for (let y = skirtTop; y >= skirtBot; y -= 1) {
-            const isHem = y <= skirtBot + 1 || z <= -14 || z >= 11;
-            const isQuilt = ((Math.abs(z) + y) % 5 === 0) && !isHem;
-            symPoint(xOuter, y, z, isHem ? pal.clothGold : isQuilt ? pal.clothBright : pal.clothMain, 'fabric');
-            symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-          }
-        }
-
-        // Sculpted leather saddle seat ('fur'), top surface at y = 43 across z = -4..7 -> matches SADDLE_SOCKET
-        for (let z = -4; z <= 7; z += 1) {
-          for (let px = 0; px <= 6; px += 1) {
-            const seatY = 43 + Math.round((px * px) / 28);
-            symPoint(px, seatY - 1, z, pal.leatherDark, 'fur');
-            symPoint(px, seatY, z, px <= 5 ? pal.leatherMid : pal.leatherDark, 'fur');
-          }
-        }
-        // Heavy dwarven stepped brass pommel (z = 7..8) & sturdy brass cantle (z = -7..-5)
-        for (let px = 0; px <= 7; px += 1) {
-          const pTop = px <= 2 ? 49 : px <= 5 ? 47 : 44;
-          for (let y = 42; y <= pTop; y += 1) {
-            const isEdge = y === pTop || px === 7;
-            symPoint(px, y, 8, isEdge ? pal.brassTrim : pal.bronzeLight, 'brass');
-            symPoint(px, y, 7, isEdge ? pal.bronzeLight : pal.bronzeMid, 'brass');
-            symPoint(px, y, -6, isEdge ? pal.brassTrim : pal.bronzeLight, 'brass');
-            symPoint(px, y, -7, isEdge ? pal.bronzeLight : pal.bronzeMid, 'brass');
-          }
-        }
-        // Glowing amber dwarven rune inlays crowning the rear cantle & front pommel (even-aligned 4x4x2 blocks)
-        for (let px = 0; px <= 1; px += 1) {
-          for (let y = 44; y <= 47; y += 1) {
-            const isCore = px === 0 && (y === 45 || y === 46);
-            symPoint(px, y, -7, isCore ? pal.lampCore : pal.lampMid, 'emissive_rune');
-            symPoint(px, y, -8, y >= 46 ? pal.lampMid : pal.lampDeep, 'emissive_rune');
-            symPoint(px, y, 8, isCore ? pal.lampCore : pal.lampMid, 'emissive_rune');
-            symPoint(px, y, 9, y >= 46 ? pal.lampMid : pal.lampDeep, 'emissive_rune');
-          }
-        }
 
         // HAMMERED BRONZE CHEST BARDING (peytral armor plates wrapping deep front brisket)
         for (let y = 21; y <= 39; y += 1) {
@@ -343,85 +289,6 @@ export function buildCopperanvilArmoredBattleRamVisual(ctx = {}) {
             symPoint(px, y, 23, px === 2 ? pal.lampCore : pal.lampDeep, 'emissive_rune');
           }
         }
-        // Bronze pectoral armor bands hugging flanks solidly back to the saddle
-        for (let z = 11; z <= 22; z += 1) {
-          const sec = profile(z);
-          const hx = Math.min(13, Math.round(sec.rx + 1.0));
-          for (let y = 33; y <= 36; y += 1) {
-            const col = y === 36 || y === 33 ? pal.bronzeLight : (z % 3 === 0 ? pal.brassTrim : pal.bronzeMid);
-            symPoint(hx, y, z, col, 'brass');
-            symPoint(hx - 1, y, z, pal.bronzeDark, 'brass');
-          }
-        }
-        // Even-aligned amber rune bosses inset on both bronze pectoral bands (visible from side & 3/4)
-        for (const bz of [14, 18]) {
-          for (let dz = 0; dz <= 1; dz += 1) {
-            for (let y = 34; y <= 35; y += 1) {
-              symPoint(12, y, bz + dz, y === 35 && dz === 0 ? pal.lampCore : pal.lampMid, 'emissive_rune');
-              symPoint(13, y, bz + dz, y === 35 && dz === 0 ? pal.lampMid : pal.lampDeep, 'emissive_rune');
-            }
-          }
-        }
-
-        // TWIN BULGING DWARVEN LEATHER SADDLEBAGS strapped solidly on rear flanks (`z = -17..-9`)
-        for (const s of [-1, 1]) {
-          const bx0 = s < 0 ? -16 : 11;
-          const bx1 = s < 0 ? -11 : 15;
-          box(bx0, 27, -17, bx1, 38, -9, (x, y, z) => {
-            if (y >= 35) return pal.leatherLight(x, y, z);
-            if (z === -17 || z === -9 || y <= 28) return pal.leatherDark(x, y, z);
-            return pal.leatherMid(x, y, z);
-          }, 'fur');
-          // Overlap anchor solidly into barrel flanks
-          const innerX = s < 0 ? -10 : 9;
-          box(innerX, 29, -16, innerX + (s < 0 ? 2 : 1), 37, -10, pal.leatherDark, 'fur');
-          // Brass bag flap trim, twin vertical straps & buckles
-          const outerX = s < 0 ? -16 : 15;
-          for (const sz of [-15, -11]) {
-            for (let y = 27; y <= 38; y += 1) {
-              symPoint(Math.abs(outerX) === 16 ? 15 : 15, y, sz, pal.bronzeDark, 'brass');
-            }
-            symPoint(15, 32, sz, pal.brassTrim, 'brass');
-            symPoint(15, 31, sz, pal.bronzeLight, 'brass');
-          }
-          // Glowing amber marker stud centered on each saddlebag flap (even-aligned 2x2x2 block)
-          for (let y = 32; y <= 33; y += 1) {
-            for (let z = -14; z <= -13; z += 1) {
-              symPoint(14, y, z, y === 33 && z === -13 ? pal.lampCore : pal.lampMid, 'emissive_rune');
-              symPoint(15, y, z, y === 33 && z === -13 ? pal.lampMid : pal.lampDeep, 'emissive_rune');
-            }
-          }
-        }
-        // Leather strap bridging rear saddlebags cleanly over the croup
-        for (let z = -15; z <= -11; z += 4) {
-          for (let px = 0; px <= 12; px += 1) {
-            const sec = profile(z);
-            const yTop = Math.round(sec.cy + (sec.ryTop + 1.2) * Math.sqrt(Math.max(0.06, 1 - Math.pow((px + 0.5) / (sec.rx + 1.4), 2) * 0.8)));
-            symPoint(px, yTop, z, pal.leatherDark, 'fur');
-          }
-        }
-
-        // Leather girth belt + bronze dwarven stirrups
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 1.0, 'fur', () => pal.leatherDark);
-        }
-        for (let y = 42; y >= 26; y -= 1) {
-          symPoint(12, y, 2, pal.leatherDark, 'fur');
-          if (y <= 36) symPoint(13, y, 2, pal.bronzeMid, 'brass');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(13, 24, z, pal.bronzeLight, 'brass');
-          symPoint(13, 25, z, pal.brassTrim, 'brass');
-          symPoint(14, 24, z, pal.bronzeDark, 'brass');
-          if (z === 0 || z === 4) {
-            for (let y = 25; y <= 28; y += 1) {
-              symPoint(13, y, z, pal.bronzeDark, 'brass');
-              symPoint(14, y, z, pal.bronzeLight, 'brass');
-            }
-          }
-        }
-        symBridge(13, 28, 2, 13, 28, 0, 'brass', pal.bronzeLight, 1);
-        symBridge(13, 28, 2, 13, 28, 4, 'brass', pal.bronzeLight, 1);
       });
 
       // 2. Broad ram neck + blunt battering skull + leather bridle ('fur'), colossal curling

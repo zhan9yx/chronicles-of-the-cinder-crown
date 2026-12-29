@@ -471,147 +471,30 @@ export function buildArmoredSteppeSteedVisual(ctx = {}) {
   });
   const part = createAnatomicalSculptor(r);
 
-  // 1. Hips (1 draw: 'fur') + decorative crupper strap
+  // 1. Hips (1 draw: 'fur') — clean bare equine croup & hindquarters
   part(
     'hips',
     'root',
     [0, 52, -16],
     [evenLo(-15), evenLo(36), evenLo(-32)],
     [15, 68, -4],
-    ({ loft, plug, point }) => {
+    ({ loft, plug }) => {
       plug(profile, -9, 1, 0.48, () => ({ color: pal.coatDark(0, 52, -9), mat: 'fur' }), 2);
       loft(profile, -29, -8, coatShade, { capStart: true, capEnd: false });
-      // Leather crupper strap with brass bosses running down croup toward tail dock
-      drawBridge(point, 0, 64, -9, 0, 57, -27, 'fur', (x, y, z) => (z % 4 === 0 ? pal.brassBoss : pal.leatherStrap), 1);
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 10, 59, -9, s * 8, 56, -24, 'fur', (x, y, z) => (z % 5 === 0 ? pal.brassBoss : pal.leatherStrap));
-      }
     }
   );
 
-  // 2. Spine + steppe felt blanket ('fur') + HIGH WOODEN NOMAD SADDLE & QUIVER HOLSTER ('timber') -> 2 draws
+  // 2. Spine (1 draw: 'fur') — clean bare equine back ready for decoupled swappable saddles
   part(
     'spine',
     'hips',
     [0, 51, 0],
-    [evenLo(-24), evenLo(30), evenLo(-16)],
-    [24, 80, 16],
-    ({ loft, plug, point }) => {
+    [evenLo(-16), evenLo(30), evenLo(-14)],
+    [16, 68, 16],
+    ({ loft, plug }) => {
       plug(profile, -9, -1, 0.48, () => ({ color: pal.coatDark(0, 51, -9), mat: 'fur' }), 2);
       plug(profile, 12, 1, 0.48, () => ({ color: pal.coatDark(0, 51, 12), mat: 'fur' }), 2);
       loft(profile, -10, 13, coatShade, { capStart: false, capEnd: false });
-
-      // Thick girth cinch straps hugging barrel tightly
-      for (const gz of [-4, 6]) {
-        drawFusedRing(point, profile(gz), gz, 0.6, 'fur', () => pal.leatherStrap);
-      }
-
-      // Patterned crimson-and-gold felt nomad saddle blanket ('fur')
-      for (let z = -10; z <= 10; z += 1) {
-        const sec = profile(z);
-        const dropY = 43;
-        for (let x = -14; x <= 14; x += 1) {
-          const u = x / (sec.rx + 1.2);
-          if (Math.abs(u) > 1.02) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 1.3) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.78)));
-          const isBorder = z === -10 || z === 10 || Math.abs(x) >= 11;
-          const col = isBorder ? pal.feltBorder : (Math.abs(z) <= 2 ? pal.feltInner : pal.feltBase(x, archY, z));
-          point(x, archY, z, col, 'fur');
-          point(x, archY - 1, z, pal.leatherStrap, 'fur');
-          if (Math.abs(u) > 0.78) {
-            const s = x < 0 ? -1 : 1;
-            for (let y = dropY; y <= archY; y += 1) {
-              const yNorm = (y - sec.cy) / (sec.ryTop + 1.2);
-              const wx = s * Math.round((sec.rx + 1.1) * Math.sqrt(Math.max(0.2, 1 - yNorm * yNorm * 0.56)));
-              const stripe = y === dropY || y === dropY + 2
-                ? pal.feltBorder
-                : y === dropY + 1
-                  ? pal.feltInner
-                  : z === -10 || z === 10
-                    ? pal.feltBorder
-                    : pal.feltBase(wx, y, z);
-              point(wx, y, z, stripe, 'fur');
-              point(wx - s, y, z, pal.leatherStrap, 'fur');
-            }
-          }
-        }
-      }
-
-      // **High wooden nomad saddle** ('timber'): tall steeply pitched front bow & high rear cantle!
-      for (let z = -8; z <= 9; z += 1) {
-        const sec = profile(z);
-        const topY = Math.round(sec.cy + sec.ryTop + 1);
-        if (z >= -8 && z <= -6) {
-          // Tall carved curved rear cantle (`y -> 73`)
-          const h = z === -7 ? 9 : 7;
-          for (let x = -8; x <= 8; x += 1) {
-            const cTop = topY + h - Math.round((x * x) / 14);
-            for (let y = topY - 1; y <= cTop; y += 1) {
-              const isTrim = y === cTop || Math.abs(x) === 8;
-              point(x, y, z, isTrim ? pal.woodTrim(x, y, z) : pal.woodMain(x, y, z), 'timber');
-            }
-          }
-        } else if (z >= 6 && z <= 9) {
-          // Steeply-pitched high wooden nomad front pommel bow (`y -> 75`)
-          const h = z === 7 || z === 8 ? 11 : 7;
-          for (let x = -7; x <= 7; x += 1) {
-            const pTop = topY + h - Math.round((x * x) / 11);
-            for (let y = topY - 1; y <= pTop; y += 1) {
-              const isTrim = y === pTop || Math.abs(x) === 7 || (Math.abs(x) <= 1 && y === pTop - 2);
-              point(x, y, z, isTrim ? pal.woodTrim(x, y, z) : pal.woodMain(x, y, z), 'timber');
-            }
-          }
-        } else {
-          // Curved wooden saddle bars + deep red-leather contoured seat cushion
-          for (let x = -7; x <= 7; x += 1) {
-            const sY = topY + 2 + Math.round((x * x) / 28);
-            point(x, sY, z, Math.abs(x) >= 6 ? pal.woodDark(x, sY, z) : pal.feltBase(x, sY, z), Math.abs(x) >= 6 ? 'timber' : 'fur');
-            point(x, sY - 1, z, pal.woodMain(x, sY - 1, z), 'timber');
-          }
-        }
-      }
-
-      // Hanging stirrup leathers + forged iron stirrups fused straight onto saddle bars
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 10, 62, 1, s * 15, 43, 1, 'timber', () => pal.woodDark(s * 14, 50, 1));
-        for (let z = -1; z <= 3; z += 1) {
-          point(s * 15, 43, z, pal.woodTrim(s * 15, 43, z), 'timber');
-          point(s * 15, 40, z, pal.woodTrim(s * 15, 40, z), 'timber');
-          if (z === -1 || z === 3) {
-            point(s * 15, 41, z, pal.woodDark(s * 15, 41, z), 'timber');
-            point(s * 15, 42, z, pal.woodDark(s * 15, 42, z), 'timber');
-          }
-        }
-        point(s * 14, 43, 1, pal.woodDark(s * 14, 43, 1), 'timber');
-      }
-
-      // **Strapped nomad quiver holster** on right rear flank (`+X`, `z = -12..-2`, `timber` + arrows!)
-      for (let t = 0; t <= 16; t += 1) {
-        const qx = 15 + Math.round(t * 0.08);
-        const qy = 47 + t;
-        const qz = -11 + Math.round(t * 0.48);
-        const r = t < 2 ? 1.8 : t < 14 ? 2.4 : 2.7;
-        for (let dz = -Math.ceil(r); dz <= Math.ceil(r); dz += 1) {
-          for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx += 1) {
-            if (dx * dx + dz * dz > r * r + 0.25) continue;
-            const isRim = t === 16 || t === 15 || t === 6 || t === 11;
-            const col = isRim ? pal.woodTrim(qx + dx, qy, qz + dz) : pal.woodDark(qx + dx, qy, qz + dz);
-            point(qx + dx, qy, qz + dz, col, 'timber');
-          }
-        }
-        // Solid leather mounting strap bridging quiver directly onto saddle flank!
-        if (t === 4 || t === 11) {
-          drawBridge(point, 12, qy, qz, qx, qy, qz, 'timber', () => pal.woodTrim(13, qy, qz), 1);
-        }
-      }
-      // 5 Feathered steppe arrows fanned cleanly out the quiver mouth (`y = 63..71`)
-      const arrowOffsets = [[-1, 0, 1], [0, -1, 0], [1, 0, 2], [0, 1, 1], [0, 0, 2]];
-      for (const [adx, adz, extraH] of arrowOffsets) {
-        const bx = 16 + adx;
-        const bz = -3 + adz;
-        const topY = 69 + extraH;
-        drawBridge(point, bx, 63, bz, bx + adx, topY, bz + 2, 'timber', (x, y) => (y >= topY - 2 ? pal.arrowFletch : pal.arrowShaft));
-      }
     }
   );
 

@@ -527,7 +527,7 @@ export function buildOrcWarDireboarVisual(ctx = {}) {
       plug(profile, -6, 1, 0.56, () => ({ color: pal.bellyAsh(0, 30, -6), mat: 'fur' }), 2);
       loft(profile, -32, -6, hideShade, { capStart: true, capEnd: false });
 
-      // Dorsal dark bristled rump ridge + crimson crupper & leather flank straps
+      // Dorsal dark bristled rump ridge
       for (let z = -30; z <= -7; z += 1) {
         const sec = profile(z);
         const topY = Math.round(sec.cy + sec.ryTop);
@@ -539,155 +539,27 @@ export function buildOrcWarDireboarVisual(ctx = {}) {
             point(1, topY + dy, z, pal.bristleBlack(1, topY + dy, z), 'fur');
           }
         }
-        // Crimson crupper strap wrapping back over rump down to tail base (solid 6-connected inward fill)
-        if (Math.abs(z + 24) <= 1 || (z >= -28 && z <= -8 && Math.abs(z) % 8 === 0)) {
-          for (let y = Math.round(sec.cy - 2); y <= topY; y += 1) {
-            const dyNorm = Math.max(-0.98, Math.min(0.98, (y - sec.cy) / sec.ryTop));
-            const xEdge = Math.max(1, Math.round(sec.rx * Math.sqrt(Math.max(0.05, 1 - dyNorm * dyNorm * 0.86))));
-            for (const s of [-1, 1]) {
-              const px = s * xEdge;
-              const col = y % 4 === 0 ? pal.brassRivet : pal.crimsonLacquer(px, y, z);
-              point(px, y, z, col, 'fur');
-              point(px - s, y, z, pal.crimsonDark(px, y, z), 'fur');
-              point(px + s, y, z, col, 'fur');
-            }
-          }
-        }
-      }
-      // Broad crupper leather band behind rear saddle cantle
-      for (let z = -22; z <= -7; z += 1) {
-        const sec = profile(z);
-        const topY = Math.round(sec.cy + sec.ryTop);
-        for (let x = -3; x <= 3; x += 1) {
-          point(x, topY + 1, z, Math.abs(x) === 3 ? pal.ironBright(x, topY, z) : pal.crimsonLacquer(x, topY, z), 'fur');
-          if (z === -14 && Math.abs(x) === 2) point(x, topY + 2, z, pal.brassRivet, 'fur');
-        }
       }
     }
   );
 
-  // 2. Spine (barrel waist + crimson-lacquered war-saddle + riveted spiked iron flank barding skirts!) -> 'fur' + 'forged_metal' (2 draws)
+  // 2. Spine (clean bare muscular war-boar barrel ready for decoupled swappable saddles) -> 'fur' (1 draw)
   part(
     'spine',
     'hips',
     [0, 34, -2],
-    [evenLo(-24), evenLo(14), evenLo(-12)],
-    [24, 70, 18],
+    [evenLo(-18), evenLo(14), evenLo(-12)],
+    [18, 56, 16],
     ({ loft, plug, point }) => {
       plug(profile, -6, -1, 0.56, () => ({ color: pal.bellyAsh(0, 32, -6), mat: 'fur' }), 2);
       plug(profile, 12, 1, 0.56, () => ({ color: pal.bellyAsh(0, 34, 12), mat: 'fur' }), 2);
       loft(profile, -8, 12, hideShade, { capStart: false, capEnd: false });
-
-      // Wide leather girth strap wrapping solidly under belly (6-connected & fused inward into hide!)
-      for (const gz of [-2, 6]) {
-        const sec = profile(gz);
-        drawFusedRing(point, sec, gz, 0.4, 'fur', (sx, sy, z) => (Math.abs(sx) <= 2 && sy < sec.cy ? pal.brassRivet : pal.leatherStrap(sx, sy, z)));
-        drawFusedRing(point, sec, gz + 1, 0.4, 'fur', (sx, sy, z) => pal.leatherStrap(sx, sy, z));
-      }
-
-      // Crimson-lacquered war-saddle blanket & sculpted armored saddle shell (`z = -7..11`, fused solidly!)
+      // Subtle low dorsal bristle ridge bridging rump crest cleanly to shoulder mane
       for (let z = -7; z <= 11; z += 1) {
         const sec = profile(z);
         const topY = Math.round(sec.cy + sec.ryTop);
-        const blanketDrop = Math.round(sec.cy - 1);
-        for (let x = -15; x <= 15; x += 1) {
-          const u = x / (sec.rx + 0.8);
-          if (Math.abs(u) > 0.98) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 0.8) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.78)));
-          const isBorder = z === -7 || z === 11 || Math.abs(x) >= Math.round(sec.rx - 1);
-          const padCol = isBorder
-            ? (Math.abs(x + z) % 3 === 0 ? pal.brassRivet : pal.crimsonDark(x, archY, z))
-            : pal.crimsonLacquer(x, archY, z);
-          point(x, archY, z, padCol, 'fur');
-          point(x, archY - 1, z, pal.crimsonDark(x, archY - 1, z), 'fur');
-          point(x, archY - 2, z, pal.crimsonDark(x, archY - 2, z), 'fur');
-          if (Math.abs(u) > 0.76 && z >= -6 && z <= 10) {
-            for (let y = blanketDrop; y <= archY; y += 1) {
-              const s = x < 0 ? -1 : 1;
-              const yNorm = Math.max(-0.96, Math.min(0.96, (y - sec.cy) / (sec.ryTop + 0.8)));
-              const px = s * Math.round(sec.rx * Math.sqrt(Math.max(0.14, 1 - yNorm * yNorm * 0.72)));
-              point(px + s, y, z, y === blanketDrop ? pal.brassRivet : pal.crimsonLacquer(px, y, z), 'fur');
-              point(px, y, z, pal.crimsonDark(px, y, z), 'fur');
-              point(px - s, y, z, pal.crimsonDark(px, y, z), 'fur');
-            }
-          }
-        }
-        // Sculpted crimson seat cushion with raised iron-rimmed high cantle (`z = -7..-4`) and horned pommel (`z = 9..12`)
-        if (z >= -7 && z <= -4) {
-          const cantleH = z === -7 ? 9 : z === -6 ? 10 : 6;
-          for (let x = -9; x <= 9; x += 1) {
-            const cTop = topY + cantleH - Math.round((x * x) / 28);
-            for (let y = topY - 1; y <= cTop; y += 1) {
-              const isRim = y === cTop || Math.abs(x) === 9;
-              point(x, y, z, isRim ? pal.ironBright(x, y, z) : (y >= cTop - 2 ? pal.crimsonLit(x, y, z) : pal.crimsonLacquer(x, y, z)), isRim ? 'forged_metal' : 'fur');
-            }
-          }
-        } else if (z >= 9 && z <= 12) {
-          const pommelH = z === 11 ? 8 : z === 10 ? 7 : 5;
-          for (let x = -8; x <= 8; x += 1) {
-            const pTop = topY + pommelH - Math.round((x * x) / 26);
-            for (let y = topY - 1; y <= pTop; y += 1) {
-              const isRim = y === pTop || Math.abs(x) === 8;
-              point(x, y, z, isRim ? pal.ironBright(x, y, z) : pal.crimsonLit(x, y, z), isRim ? 'forged_metal' : 'fur');
-            }
-          }
-          // Twin iron war-saddle pommel horn studs (grounded straight onto pommel top!)
-          if (z === 11) {
-            for (const s of [-1, 1]) {
-              drawBoarSpike(point, s * 6, topY + 6, 11, s * 0.35, 1.0, 0.15, 7, pal);
-            }
-          }
-        } else {
-          // Deep contoured red-leather riding seat fused straight across topY
-          for (let x = -7; x <= 7; x += 1) {
-            const seatY = topY + 2 + Math.round((x * x) / 36);
-            point(x, seatY, z, pal.crimsonLit(x, seatY, z), 'fur');
-            point(x, seatY - 1, z, pal.crimsonLacquer(x, seatY - 1, z), 'fur');
-            point(x, seatY - 2, z, pal.crimsonDark(x, seatY - 2, z), 'fur');
-          }
-        }
+        point(0, topY + 1, z, pal.bristleBlack(0, topY + 1, z), 'fur');
       }
-
-      // Riveted forged-iron flank barding skirts (`forged_metal`) solidly fused inward into ribs + 6-connected spikes!
-      for (const s of [-1, 1]) {
-        for (let z = -6; z <= 11; z += 1) {
-          const sec = profile(z);
-          const seam = z === -1 || z === 5;
-          for (let y = 24; y <= 38; y += 1) {
-            const yNorm = Math.max(-0.98, Math.min(0.98, (y - sec.cy) / (sec.ryTop + 0.8)));
-            const bodyX = Math.round(sec.rx * Math.sqrt(Math.max(0.18, 1 - yNorm * yNorm * 0.72)));
-            const wx = s * (bodyX + 1);
-            const isRim = y === 24 || y === 38 || z === -6 || z === 11 || seam;
-            const rivet = (y === 26 || y === 36) && (z % 4 === 0);
-            const col = rivet ? pal.steelEdge : isRim ? pal.ironBright(wx, y, z) : (y % 5 === 0 ? pal.ironMid(wx, y, z) : pal.ironDark(wx, y, z));
-            point(wx, y, z, col, 'forged_metal');
-            point(wx - s, y, z, pal.ironDark(wx - s, y, z), 'forged_metal');
-            point(wx - s * 2, y, z, pal.ironDark(wx - s * 2, y, z), 'forged_metal');
-          }
-        }
-        // Hanging iron saddle stirrup bar fused cleanly down from skirt bottom (`y = 18..24`, `z = 2..4`)
-        const stSec = profile(3);
-        const stX = s * (Math.round(stSec.rx * 0.90) + 1);
-        for (let y = 18; y <= 24; y += 1) {
-          point(stX, y, 2, pal.ironMid(stX, y, 2), 'forged_metal');
-          point(stX, y, 4, pal.ironMid(stX, y, 4), 'forged_metal');
-          if (y === 24) {
-            point(stX - s, y, 2, pal.ironDark(stX - s, y, 2), 'forged_metal');
-            point(stX - s, y, 3, pal.ironDark(stX - s, y, 3), 'forged_metal');
-            point(stX - s, y, 4, pal.ironDark(stX - s, y, 4), 'forged_metal');
-          }
-        }
-        point(stX, 18, 3, pal.ironBright(stX, 18, 3), 'forged_metal');
-        point(stX - s, 18, 3, pal.ironDark(stX - s, 18, 3), 'forged_metal');
-
-        // 3 heavy angled forged-iron flank spikes per side (rooted straight inside solid skirt!)
-        drawBoarSpike(point, s * 15, 33, -3, s * 1.0, 0.30, -0.45, 5, pal);
-        drawBoarSpike(point, s * 16, 34, 3, s * 1.0, 0.28, -0.35, 6, pal);
-        drawBoarSpike(point, s * 16, 32, 9, s * 1.0, 0.24, -0.35, 6, pal);
-      }
-
-      // Rear dorsal ridge spine spikes protruding along saddle cantle center (target ~1.34-1.36m!)
-      drawBoarSpike(point, 0, 56, -6, 0, 1.0, -0.25, 11, pal);
     }
   );
 

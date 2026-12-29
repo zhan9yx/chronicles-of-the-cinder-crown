@@ -368,11 +368,6 @@ function torsoShade(x, y, z, ny) {
   if (ax >= 8 && y >= 47 && y <= 52 && z >= -10 && z <= 14) {
     if (y === 48 || y === 51) return PAL.steelFrame;
   }
-  // Saddle blanket border on waist barrel
-  if (z >= -12 && z <= 8 && y >= 55) {
-    if (z === -12 || z === 8) return PAL.brassMain;
-    return PAL.saddleBlanket;
-  }
   // Dark steel under-chassis along belly keel
   if (ny < -0.45 || y <= 44) return PAL.steelDark;
   // Brass armor trim bands on croup and shoulder collars
@@ -565,33 +560,9 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   part('torso', 'root', [0, 52, 0], [-14, 38, -33], [14, 65, 31], (draw) => {
     draw.loft(BODY_PROFILE, -31, 28, torsoShade);
 
-    // Secondary meshing flank pinion gears behind shoulders + iron stirrup loops
+    // Secondary meshing flank pinion gears behind shoulders
     for (const s of [-1, 1]) {
       drawGearDisc(draw, s * 11, 51, 5, 3, 1);
-      const sx = s * 11;
-      fillBox(draw, sx, 40, -3, sx, 40, 1, PAL.brassMain);
-      fillBox(draw, sx, 41, -3, sx, 43, -3, PAL.steelMid);
-      fillBox(draw, sx, 41, 1, sx, 43, 1, PAL.steelMid);
-    }
-  });
-
-  // 2. LEATHER RIDING SADDLE & CINCH STRAPS (`saddle`, matte leather contrasting forged metal)
-  part('saddle', 'torso', [0, 62, -2], [-12, 42, -13], [12, 69, 10], (draw) => {
-    // Contoured leather saddle seat, raised cantle, and pommel horn
-    fillBox(draw, -7, 61, -9, 7, 62, 6, PAL.leatherMain);
-    fillBox(draw, -6, 63, -11, 6, 65, -9, PAL.leatherDark);
-    fillBox(draw, -5, 66, -11, 5, 66, -10, PAL.brassMain);
-    fillBox(draw, -5, 63, 5, 5, 65, 8, PAL.leatherDark);
-    fillBox(draw, -2, 66, 6, 2, 67, 8, PAL.brassBright);
-    // Leather stirrup leathers and girth cinch straps down both flanks
-    for (const s of [-1, 1]) {
-      const sx = s * 11;
-      for (let sy = 44; sy <= 59; sy++) {
-        draw.point(sx, sy, -1, PAL.leatherDark);
-      }
-      for (let sy = 43; sy <= 58; sy++) {
-        draw.point(s * 10, sy, 1, (sy % 5 === 0) ? PAL.brassMain : PAL.leatherMain);
-      }
     }
   });
 
@@ -883,7 +854,6 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
     applyMaterialChannel(handle.joints[name], 'metallic_forged');
   }
   applyMaterialChannel(handle.joints.core_vents, 'emissive_rune');
-  applyMaterialChannel(handle.joints.saddle, 'matte_voxel');
 
   handle.groundOffsetY = 0;
   handle.lodLevel = lodLevel;
@@ -956,7 +926,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 74,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'emissive_rune']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

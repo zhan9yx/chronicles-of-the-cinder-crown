@@ -524,13 +524,13 @@ export function buildCaravanDromedaryCamelVisual(ctx = {}) {
     }
   );
 
-  // 2. Spine + proud single camel hump + crimson-saffron blanket ('fabric') + twin terracotta amphorae ('tile') -> 3 draws
+  // 2. Spine + proud single camel hump (1 draw: 'fur') — clean bare dromedary ready for swappable saddles
   part(
     'spine',
     'hips',
     [0, 48, 0],
-    [evenLo(-28), evenLo(26), evenLo(-16)],
-    [28, 82, 18],
+    [evenLo(-16), evenLo(26), evenLo(-14)],
+    [16, 80, 18],
     ({ loft, plug, point }) => {
       plug(profile, -9, -1, 0.45, () => ({ color: pal.coatDark(0, 49, -9), mat: 'fur' }), 2);
       plug(profile, 14, 1, 0.45, () => ({ color: pal.coatDark(0, 48, 14), mat: 'fur' }), 2);
@@ -554,108 +554,6 @@ export function buildCaravanDromedaryCamelVisual(ctx = {}) {
           }
         }
       }
-
-      // Belly girth cinch straps wrapping continuously around barrel (`z = -6, +6`)
-      for (const gz of [-6, 6]) {
-        const sec = profile(gz);
-        drawFusedRing(point, sec, gz, 0.7, 'fur', (sx, sy) => (Math.abs(sx) <= 2 && sy < sec.cy ? pal.ropeMain : pal.leatherStrap));
-      }
-
-      // Crimson-saffron patterned woven caravan saddle-blanket ('fabric') draping tightly over hump base & flanks
-      for (let z = -12; z <= 13; z += 1) {
-        const sec = profile(Math.max(-10, Math.min(13, z)));
-        const dropY = 39;
-        for (let x = -14; x <= 14; x += 1) {
-          const u = x / (sec.rx + 1.4);
-          if (Math.abs(u) > 1.02) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 2.2) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.74)));
-          const isHem = z === -12 || z === 13;
-          const isGoldBand = z === -10 || z === 11 || Math.abs(x) >= 11;
-          const isDiamond = Math.abs(((Math.abs(x) + Math.abs(z)) % 6) - 3) === 0;
-          const pickColor = (px, py, pz) => {
-            if (isHem) return pal.blanketDark(px, py, pz);
-            if (isGoldBand) return pal.blanketSaffron(px, py, pz);
-            if (Math.abs(z) <= 2) return pal.blanketIndigo(px, py, pz);
-            if (isDiamond) return pal.blanketCream(px, py, pz);
-            return pal.blanketMain(px, py, pz);
-          };
-          // Only cover lower/flank saddle skirt around hump so hump wool crowns visibly above!
-          if (Math.abs(x) >= 5 || Math.abs(z) >= 8) {
-            point(x, archY, z, pickColor(x, archY, z), 'fabric');
-            point(x, archY - 1, z, pal.blanketDark(x, archY - 1, z), 'fabric');
-          }
-          if (Math.abs(u) > 0.76) {
-            const s = x < 0 ? -1 : 1;
-            for (let y = dropY; y <= archY; y += 1) {
-              const yNorm = (y - sec.cy) / (sec.ryTop + 1.6);
-              const wx = s * Math.round((sec.rx + 1.3) * Math.sqrt(Math.max(0.18, 1 - yNorm * yNorm * 0.56)));
-              const stripe = y === dropY || y === dropY + 2
-                ? pal.blanketSaffron(wx, y, z)
-                : y === dropY + 1
-                  ? pal.blanketIndigo(wx, y, z)
-                  : ((Math.abs(y - 48) + Math.abs(z)) % 5 === 0)
-                    ? pal.blanketSaffron(wx, y, z)
-                    : (z === -12 || z === 13)
-                      ? pal.blanketDark(wx, y, z)
-                      : pal.blanketMain(wx, y, z);
-              point(wx, y, z, stripe, 'fabric');
-              point(wx - s, y, z, pal.blanketDark(wx - s, y, z), 'fabric');
-            }
-            // Decorative hanging fringe tassels anchored flush to lower blanket edge
-            if (z % 3 === 0) {
-              const dropNorm = (dropY - sec.cy) / (sec.ryTop + 1.6);
-              const tx = s * Math.round((sec.rx + 1.3) * Math.sqrt(Math.max(0.18, 1 - dropNorm * dropNorm * 0.56)));
-              point(tx, dropY - 1, z, pal.blanketSaffron(tx, dropY - 1, z), 'fabric');
-              point(tx, dropY - 2, z, z % 6 === 0 ? pal.blanketMain(tx, dropY - 2, z) : pal.blanketCream(tx, dropY - 2, z), 'fabric');
-            }
-          }
-        }
-      }
-
-      // Twin wooden pack-saddle arch bows cradling front & rear of hump ('fur' draw with warm wood tone)
-      for (const az of [-8, 9]) {
-        for (let x = -11; x <= 11; x += 1) {
-          const yBow = Math.round(67 - (x * x) * 0.08);
-          point(x, yBow, az, pal.woodTree, 'fur');
-          point(x, yBow - 1, az, pal.woodTree, 'fur');
-          point(x, yBow + 1, az, Math.abs(x) <= 2 ? pal.brassMid(x, yBow + 1, az) : pal.leatherStrap, 'fur');
-        }
-        // Solid vertical saddle-tree struts fusing straight into flank pads & amphorae mounts
-        for (const s of [-1, 1]) {
-          drawBridge(point, s * 11, 57, az, s * 13, 52, az, 'fur', () => pal.woodTree, 1);
-        }
-      }
-      // Longitudinal side cargo rails bridging front & rear saddle arches
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 12, 54, -9, s * 12, 54, 10, 'fur', () => pal.woodTree, 1);
-        drawBridge(point, s * 12, 48, -9, s * 12, 48, 10, 'fur', () => pal.leatherStrap, 1);
-      }
-
-      // Twin lashed terracotta spice-amphorae ('tile') fused snugly onto side pack-rails!
-      for (const s of [-1, 1]) {
-        const ax = s * 16.5;
-        const ay = 52;
-        const az = 0;
-        drawAmphora(point, ax, ay, az, s, pal);
-        // Solid leather/rope bolster pads connecting amphora inner wall straight into blanket!
-        for (let dy = -6; dy <= 4; dy += 1) {
-          for (let dz = -3; dz <= 3; dz += 1) {
-            for (let ix = 11; ix <= 15; ix += 1) {
-              point(s * ix, ay + dy, az + dz, Math.abs(dz) === 2 ? pal.leatherStrap : pal.ropeDark, 'fur');
-            }
-          }
-        }
-        // Braided hemp criss-cross lashing ropes wrapping tightly around amphora belly & neck into saddle arch!
-        drawBridge(point, s * 11, 60, -8, s * 22, 55, -2, 'fur', (x, y, z) => ((x + y + z) & 1) === 0 ? pal.ropeMain : pal.ropeDark);
-        drawBridge(point, s * 11, 60, 9, s * 22, 55, 2, 'fur', (x, y, z) => ((x + y + z) & 1) === 0 ? pal.ropeMain : pal.ropeDark);
-        drawBridge(point, s * 22, 55, -2, s * 22, 55, 2, 'fur', () => pal.ropeMain);
-        drawBridge(point, s * 12, 59, -6, s * 18, 60, 0, 'fur', () => pal.ropeMain);
-        drawBridge(point, s * 12, 59, 6, s * 18, 60, 0, 'fur', () => pal.ropeMain);
-        drawBridge(point, s * 12, 46, -5, s * 21, 47, 0, 'fur', () => pal.ropeDark);
-        drawBridge(point, s * 12, 46, 5, s * 21, 47, 0, 'fur', () => pal.ropeDark);
-        // Trailing crimson saffron rope tassel tied to side amphora handle
-        drawBridge(point, s * 18, 52, 5, s * 19, 44, 6, 'fabric', (x, y) => y < 47 ? pal.blanketSaffron(x, y, 6) : pal.blanketMain(x, y, 6));
-      }
     }
   );
 
@@ -671,13 +569,6 @@ export function buildCaravanDromedaryCamelVisual(ctx = {}) {
       plug(profile, 26, 1, 0.45, () => ({ color: pal.coatDark(0, 48, 26), mat: 'fur' }), 2);
       loft(profile, 12, 28, coatShade, { capStart: false, capEnd: true });
 
-      // Braided crimson-leather breast collar wrapping front sternum back toward saddle-arch
-      drawFusedRing(point, profile(23), 23, 0.7, 'fur', (sx, sy) => (Math.abs(sx) <= 2 ? pal.brassBright(sx, sy, 23) : pal.tasselRed));
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 10, 50, 23, s * 12, 54, 10, 'fur', () => pal.leatherStrap);
-        // Decorative wool tassel on shoulder collar
-        drawBridge(point, s * 10, 48, 24, s * 11, 42, 25, 'fur', (x, y) => y <= 44 ? pal.brassBright(x, y, 25) : pal.tasselRed);
-      }
       // Shaggy front brisket pad/tuft
       for (let y = 37; y <= 43; y += 1) {
         for (let x = -3; x <= 3; x += 1) {

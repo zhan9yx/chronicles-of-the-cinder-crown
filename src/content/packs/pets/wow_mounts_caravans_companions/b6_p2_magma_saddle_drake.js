@@ -528,50 +528,12 @@ function _w7b_orig_build(ctx = {}) {
 
   const add = sculptor(builder);
 
-  // 1. Torso: Volcanic Obsidian Body, Glowing Dorsal Spines & Armored Rider Saddle
+  // 1. Torso: Volcanic Obsidian Body & Glowing Dorsal Spines (bare back ready for decoupled swappable saddles)
   add('torso', 'root', [0, 36, -2], [-17, 20, -33], [17, 56, 23], ({ point, loft }) => {
     loft(BODY_PROFILE, -29, 17, shadeMagmaScale);
     torsoToNeckPlug.draw(loft, SCALE_BASALT);
 
-    // Heat-shielded iron-and-leather rider saddle mounted on mid-back (z = -12..6, y = 46..54)
-    for (let z = -12; z <= 6; z += 1) {
-      for (let x = -9; x <= 9; x += 1) {
-        const edgeX = Math.abs(x) >= 8;
-        const isPommel = z >= 4;
-        const isCantle = z <= -10;
-        const baseY = 47;
-        const topY = isPommel ? 53 : isCantle ? 54 : 49;
-        for (let y = baseY; y <= topY; y += 1) {
-          if (Math.abs(x) > 7 && y > 50) continue;
-          let col;
-          if (edgeX || isPommel || isCantle) {
-            col = (z + x) % 4 === 0 ? BRASS_TRIM : IRON_ARMOR(x, y, z);
-          } else {
-            col = y === topY ? LEATHER_SADDLE(x, y, z) : LEATHER_DARK(x, y, z);
-          }
-          point(x, y, z, col);
-        }
-      }
-    }
-
-    // Girth straps wrapping around torso flanks + hanging iron stirrups
-    for (const sx of [-1, 1]) {
-      for (let y = 25; y <= 47; y += 1) {
-        for (let z = -4; z <= -2; z += 1) {
-          point(sx * 14, y, z, LEATHER_DARK(sx * 14, y, z));
-        }
-      }
-      // Iron stirrup loop hanging at y = 31..34
-      for (let y = 31; y <= 34; y += 1) {
-        point(sx * 15, y, -3, IRON_ARMOR(sx * 15, y, -3));
-        point(sx * 15, y, -1, IRON_ARMOR(sx * 15, y, -1));
-      }
-      for (let z = -3; z <= -1; z += 1) {
-        point(sx * 15, 31, z, BRASS_TRIM);
-      }
-    }
-
-    // Glowing molten dorsal crystal spines ahead of and behind saddle
+    // Glowing molten dorsal crystal spines ahead of and behind seat zone
     for (const sz of [-24, -18, 10, 15]) {
       fillTaperedLimb(point, 0, 46, sz, 0, 53, sz - 2, 1.8, 0.7, (x, y, z, t) =>
         t > 0.4 ? EMBER_CORE : EMBER_GLOW,
@@ -579,7 +541,7 @@ function _w7b_orig_build(ctx = {}) {
     }
   });
 
-  // 2. Neck: Thick Armored Drake Neck with Dorsal Magma Spines & Leather Reins
+  // 2. Neck: Thick Armored Drake Neck with Dorsal Magma Spines
   add('neck', 'torso', [0, 40, 17], [-11, 30, 11], [11, 59, 36], ({ point, loft }) => {
     loft(BODY_PROFILE, 17, 31, shadeMagmaScale);
     neckToTorsoPlug.draw(loft, SCALE_BASALT);
@@ -593,13 +555,6 @@ function _w7b_orig_build(ctx = {}) {
     ]) {
       fillTaperedLimb(point, 0, ny, nz, 0, ny + 4, nz - 2, 1.5, 0.6, (x, y, z, t) =>
         t > 0.45 ? EMBER_CORE : EMBER_GLOW,
-      );
-    }
-
-    // Twin leather-and-iron reins running along neck sides toward head bridle
-    for (const sx of [-1, 1]) {
-      fillTaperedLimb(point, sx * 7, 48, 17, sx * 7, 52, 31, 0.9, 0.9, (x, y, z, t) =>
-        Math.floor(t * 6) % 3 === 0 ? BRASS_TRIM : LEATHER_SADDLE(x, y, z),
       );
     }
   });

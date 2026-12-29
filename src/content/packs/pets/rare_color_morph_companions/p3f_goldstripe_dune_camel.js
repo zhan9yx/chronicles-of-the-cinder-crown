@@ -3,7 +3,7 @@
  * Wave-10A W10A-04 | Seat session2 | Quadruped Anatomy V2
  * Asset: `c9_pet_goldstripe_dune_camel` (金纹沙丘骆驼 / Goldstripe Dune Camel)
  * Tall desert dromedary camel at 0.017m/v: iconic sweeping S-curved neck, prominent
- * golden-ochre dorsal hump with striped saddle blanket accent, long slender legs,
+ * golden-ochre dorsal hump with natural gold-striped fur coat, long slender legs,
  * wide padded desert feet flush at y=0, and Option B lateral amber eyes.
  */
 

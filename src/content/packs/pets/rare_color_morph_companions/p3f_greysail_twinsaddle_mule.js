@@ -273,64 +273,9 @@ function buildGreysailMuleRig(assetId = ASSET_ID, ctx = {}) {
     loft(MULE_TORSO, -42, -4, shadeMule, { relief: muleCoat, maxReliefPad: 1.4 });
   });
 
-  part('torso', 'pelvis', [0, 64, -4], [-26, 40, -24], [26, 92, 42], ({ loft, plug, sweep, point }) => {
+  part('torso', 'pelvis', [0, 64, -4], [-26, 40, -24], [26, 92, 42], ({ loft, plug }) => {
     plug(MULE_TORSO, -4, -1, 0.34, PAL.coatDark, 2);
     loft(MULE_TORSO, -4, 38, shadeMule, { relief: muleCoat, maxReliefPad: 1.4 });
-    // Grounded grey-sail blanket & saddle pad over the back
-    for (let z = -20; z <= 20; z++) {
-      for (let x = -17; x <= 17; x++) {
-        for (let y = 60; y <= 82; y++) {
-          if (Math.abs(x) >= 14 && y >= 61 && y <= 75) {
-            const isTrim = z === -20 || z === 20 || y === 61;
-            point(x, y, z, isTrim ? PAL.sailTrim : PAL.sailCanvas, 'fabric');
-          }
-          if (y >= 76 && y <= 81 && Math.abs(x) <= 11) {
-            point(x, y, z, z >= -2 && z <= 16 ? PAL.leather : PAL.sailCanvas, z >= -2 && z <= 16 ? 'leather' : 'fabric');
-          }
-        }
-      }
-    }
-    // Grounded pommel & cantle arches
-    for (const az of [15, -1]) {
-      sweep(
-        [
-          { x: -9, y: 76, z: az, rx: 2.0, ry: 2.0 },
-          { x: -5, y: 82, z: az, rx: 2.0, ry: 2.0 },
-          { x: 0, y: 84, z: az, rx: 2.0, ry: 2.0 },
-          { x: 5, y: 82, z: az, rx: 2.0, ry: 2.0 },
-          { x: 9, y: 76, z: az, rx: 2.0, ry: 2.0 },
-        ],
-        (x, y) => ({ color: y >= 83 ? PAL.brass : PAL.leatherDark, mat: 'leather' }),
-        { capStart: true, capEnd: true }
-      );
-    }
-    // Rolled grey-sail tarp behind saddle
-    sweep(
-      [
-        { x: -12, y: 80, z: -12, rx: 4.5, ry: 4.5 },
-        { x: 0, y: 82, z: -12, rx: 4.5, ry: 4.5 },
-        { x: 12, y: 80, z: -12, rx: 4.5, ry: 4.5 },
-      ],
-      (x, y, z) => ({ color: Math.abs(x) === 7 ? PAL.rope : hash3(x, y, z) > 0.5 ? PAL.sailCanvas : PAL.sailTrim, mat: 'fabric' }),
-      { capStart: true, capEnd: true }
-    );
-    // Symmetric waterproof canvas panniers anchored directly into flanks
-    for (const s of [-1, 1]) {
-      for (let z = -18; z <= -4; z++) {
-        for (let y = 59; y <= 74; y++) {
-          for (let dx = 0; dx < 7; dx++) {
-            const x = s * (13 + dx);
-            const isStrap = z === -13 || z === -8;
-            const isBuckle = isStrap && y === 66 && dx >= 5;
-            point(
-              x, y, z,
-              isBuckle ? PAL.brass : isStrap ? PAL.leatherDark : (y >= 72 ? PAL.sailTrim : PAL.sailCanvas),
-              isBuckle ? 'metallic_forged' : 'fabric'
-            );
-          }
-        }
-      }
-    }
   });
 
   part('neck_0', 'torso', [0, 68, 32], [-16, 54, 24], [16, 100, 56], ({ sweep }) => {

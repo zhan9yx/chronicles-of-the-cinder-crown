@@ -440,78 +440,14 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
 
   const part = sculptor(kernel);
 
-  // 1. TORSO (golden-ochre strider barrel + fitted emerald blanket, leather saddle, brass stirrups & cinch)
+  // 1. TORSO (clean bare golden-ochre strider barrel ready for decoupled swappable saddles)
   part('torso', 'root', [0, 48, 0], [-16, 30, -27], [16, 67, 20], (draw) => {
     draw.loft(body, -24, 18, shadeStriderPlumage);
     // Solid rear tail-base socket housing so tail_0 never separates at limits on LOD1
     _w16aLoftTube(draw.point, [[0, 49, -18, 5.4], [0, 49, -25.5, 4.8]], PAL.plumageDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
-
-    // Emerald-green woven saddle blanket draped cleanly over dorsal back (z = -12..10)
-    for (let z = -12; z <= 10; z++) {
-      const [cy, rx, ry] = body(z);
-      const isBorder = z === -12 || z === 10;
-      for (let a = -0.95; a <= 0.95; a += 0.14) {
-        const bx = Math.round(Math.sin(a) * (rx + 0.9));
-        const by = Math.round(cy + Math.cos(a) * (ry + 0.8));
-        const edgeSide = Math.abs(a) > 0.82;
-        const col = isBorder || edgeSide ? PAL.trimGold : (z + bx) % 3 === 0 ? PAL.blanketDark : PAL.blanket;
-        draw.point(bx, by, z, col);
-        draw.point(bx, by + 1, z, col);
-      }
-    }
-
-    // Fitted mahogany leather riding saddle seat, raised pommel (front), and high cantle (rear)
-    for (let z = -9; z <= 7; z++) {
-      const halfW = z >= -6 && z <= 4 ? 7 : 5;
-      const seatY = z <= -7 ? 63 : z >= 5 ? 62 : 60;
-      for (let x = -halfW; x <= halfW; x++) {
-        for (let y = 59; y <= seatY; y++) {
-          const isTrim = (z === -9 || z === 7 || Math.abs(x) === halfW) && y === seatY;
-          draw.point(x, y, z, isTrim ? PAL.brass : y === seatY ? PAL.leatherLight : PAL.leather);
-        }
-      }
-    }
-    // High curved cantle crest and brass-studded pommel horn
-    fillEllipsoid(draw, 0, 63.5, -8.2, 5.2, 2.4, 2.0, (x, y) => (y >= 65 ? PAL.brass : PAL.leatherDark));
-    fillEllipsoid(draw, 0, 63.0, 6.2, 4.0, 2.6, 1.8, (x, y) => (y >= 64.5 ? PAL.brassBright : PAL.leatherDark));
-
-    // Leather cinch girth strap wrapping cleanly under the barrel chest (z = 2..4)
-    for (let z = 2; z <= 4; z++) {
-      const [cy, rx, ry] = body(z);
-      for (let a = 0; a < Math.PI * 2; a += 0.16) {
-        const gx = Math.round(Math.sin(a) * (rx + 0.7));
-        const gy = Math.round(cy + Math.cos(a) * (ry + 0.7));
-        draw.point(gx, gy, z, z === 3 && Math.abs(gx) > rx - 1 ? PAL.brass : PAL.leatherDark);
-      }
-    }
-
-    // Saddle flaps & hanging leather stirrup straps with bright brass stirrup irons (L & R)
-    for (const s of [-1, 1]) {
-      const sx = s * 13;
-      // Saddle flap
-      for (let z = -5; z <= 4; z++) {
-        for (let y = 49; y <= 57; y++) {
-          draw.point(sx, y, z, y === 49 ? PAL.leatherDark : PAL.leather);
-        }
-      }
-      // Hanging stirrup strap down to y = 36
-      for (let y = 36; y <= 50; y++) {
-        draw.point(sx + s, y, 0, PAL.leatherDark);
-        draw.point(sx + s, y, 1, PAL.leather);
-      }
-      // Brass stirrup iron loop (y = 32..36, z = -1..2)
-      for (let z = -1; z <= 2; z++) {
-        draw.point(sx + s, 32, z, PAL.brassBright);
-        draw.point(sx + s, 33, z, PAL.brass);
-      }
-      for (let y = 33; y <= 36; y++) {
-        draw.point(sx + s, y, -1, PAL.brass);
-        draw.point(sx + s, y, 2, PAL.brass);
-      }
-    }
   });
 
-  // 2. NECK_0 (lower sweeping S-curve neck + leather breast collar & lower reins)
+  // 2. NECK_0 (lower sweeping S-curve neck)
   part('neck_0', 'torso', [0, 56, 15], [-9, 46, plugNeck0Torso.from], [9, 72, 27], (draw) => {
     plugNeck0Torso.draw(draw.loft, PAL.plumageDark);
     _w16aLoftTube(draw.point, 
@@ -520,23 +456,8 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
         [0, 61.5, 20.5, 5.2],
         [0, 68.0, 22.8, 4.6],
       ],
-      (x, y, z) => {
-        // Leather breast-strap collar with brass medallion at y = 57..59
-        if (y >= 57 && y <= 59 && z >= 18) {
-          return Math.abs(x) <= 1 ? PAL.brassBright : PAL.leatherDark;
-        }
-        return shadeStriderPlumage(x, y, z, (y - 60) * 0.05);
-      }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
-    // Leather reins curving gracefully down each side of neck toward saddle pommel
-    for (const s of [-1, 1]) {
-      _w16aLoftTube(draw.point, 
-        [
-          [s * 4.8, 69.0, 22.0, 0.75],
-          [s * 5.6, 64.0, 17.0, 0.75],
-          [s * 4.4, 62.5, 10.5, 0.75],
-        ],
-        PAL.leatherDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
-    }
+      (x, y, z) => shadeStriderPlumage(x, y, z, (y - 60) * 0.05),
+      { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
   });
 
   // 3. NECK_1 (tall upper S-curved neck sweeping back-up into head with golden hackle ruff)
@@ -552,16 +473,6 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
         if (z < 18 && y > 72) return hash3(x, y, z) > 0.5 ? PAL.flameOrange : PAL.plumageBright;
         return shadeStriderPlumage(x, y, z, 0.2);
       }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
-    // Upper leather reins connecting from bridle down to neck_0
-    for (const s of [-1, 1]) {
-      _w16aLoftTube(draw.point, 
-        [
-          [s * 4.4, 80.5, 23.0, 0.7],
-          [s * 4.8, 74.5, 23.2, 0.7],
-          [s * 4.8, 69.0, 22.0, 0.7],
-        ],
-        PAL.leatherDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
-    }
   });
 
   // 4. HEAD (sleek swift strider head, leather bridle, dramatic plumed crest, strong upper beak)

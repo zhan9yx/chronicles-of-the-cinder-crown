@@ -231,24 +231,6 @@ function shadeHippogriffBody(x, y, z, v = 0) {
   const ax = Math.abs(x);
   const n = hash3(x >> 1, y >> 1, z >> 1);
 
-  // Brass-trimmed leather breastplate strap across eagle chest (z = 11..15)
-  if (z >= 12 && z <= 14 && v < 0.25 && v > -0.45) {
-    if (ax <= 2 && z === 13) return PAL.brassBright;
-    return PAL.leatherRich;
-  }
-
-  // Fitted saddlecloth & cinch girth wrapping mid-torso (z = -6..6)
-  if (z >= -6 && z <= 6) {
-    if (v > 0.22) {
-      if (Math.abs(z) === 6 || (v < 0.32 && (z & 1) === 0)) return PAL.brassGold;
-      return PAL.saddlePad;
-    }
-    // Leather cinch strap under belly at z = -1..1
-    if (z >= -1 && z <= 1 && v < -0.1) {
-      return ax === 0 ? PAL.brassGold : PAL.leatherDark;
-    }
-  }
-
   // Eagle feathered forequarters (z >= 2)
   if (z >= 2) {
     if (v < -0.35) return n > 0.35 ? PAL.featherWhite : PAL.silverLight;
@@ -576,32 +558,6 @@ function _w7b_orig_buildVisual(ctx = {}) {
           }
           return shadeHippogriffBody(x, y, z, v);
         });
-
-        // Sculpted fitted brass-trimmed mahogany leather riding saddle on `torso`
-        if (isTorso) {
-          // Contoured saddle seat & padded side flaps (z = -5..5)
-          for (let z = -5; z <= 5; z++) {
-            for (let x = -9; x <= 9; x++) {
-              const ax = Math.abs(x);
-              if (ax <= 6) {
-                // Raised cantle back (z = -5..-4) & front pommel horn (z = 4..5)
-                const rimLift = z <= -4 ? 3 : z >= 4 ? 2 : 0;
-                const yTop = 58 + rimLift - Math.floor(ax * 0.35);
-                for (let y = 56; y <= yTop; y++) {
-                  const isTrim = (z === -5 || z === 5 || ax === 6) && y === yTop;
-                  point(x, y, z, isTrim ? PAL.brassGold : y === yTop ? PAL.leatherRich : PAL.leatherDark);
-                }
-              } else if (z >= -3 && z <= 3) {
-                // Saddle side skirts & brass stirrup rings
-                const skirtY = 55 - (ax - 6) * 2;
-                for (let y = skirtY - 3; y <= skirtY; y++) {
-                  const isBuckle = ax === 9 && Math.abs(z) <= 1 && y === skirtY - 2;
-                  point(x, y, z, isBuckle ? PAL.brassBright : PAL.leatherRich);
-                }
-              }
-            }
-          }
-        }
       }
     );
   }

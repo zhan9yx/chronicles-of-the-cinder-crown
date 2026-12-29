@@ -511,9 +511,6 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   ];
   part('pelvis', 'root', [0, 29, -6], [-13, 19, -18], [13, 43, 4], (draw) => {
     loftAnatomical(draw.point, body, -16, 0, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny), { relief: STRIDER_RELIEF, landmarks: STRIDER_LANDMARKS, maxReliefPad: 2.0 });
-    // Rear leather saddle cantle lip & strapped steppe-green canteen
-    fillEllipsoid(draw, 0, 38.6, -5.0, 5.2, 2.2, 2.0, PAL.leatherDark);
-    fillEllipsoid(draw, 0, 38.2, -9.2, 4.4, 2.4, 2.4, PAL.canteenGreen);
   });
 
   // 2. Sweeping fanned crimson-to-gold tail plumes (`tail_0` -> `tail_1`)
@@ -549,32 +546,11 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
     }
   });
 
-  // 3. Streamlined torso (`torso`, z = 0..16) with woven rattan riding saddle, stirrups & blanket
+  // 3. Streamlined bare torso (`torso`, z = 0..16) ready for decoupled swappable saddles
   const torsoPlug = loftSocketPlug(body, 0, -1, 0.3, 2);
   part('torso', 'pelvis', [0, 30, 0], [-15, 15, -4], [15, 45, 18], (draw) => {
     loftAnatomical(draw.point, body, 0, 16, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny), { relief: STRIDER_RELIEF, landmarks: STRIDER_LANDMARKS, maxReliefPad: 2.0 });
     torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny));
-
-    // Woven rattan & leather riding saddle resting on dorsal back (z = -2..10, y = 37..42)
-    fillEllipsoid(draw, 0, 38.0, 3.5, 9.2, 3.0, 6.8, (x, y, z) => {
-      if (Math.abs(x) >= 7.2) return PAL.blanketGreen(x, y, z);
-      if (y >= 39.6) return PAL.leatherDark(x, y, z);
-      return ((Math.round(x + z) & 1) === 0) ? PAL.rattanMid(x, y, z) : PAL.rattanLight(x, y, z);
-    });
-    // Raised leather saddle pommel at front of seat
-    fillEllipsoid(draw, 0, 40.6, 8.8, 3.8, 2.0, 1.8, PAL.leatherDark);
-
-    // Hanging leather stirrup straps & steel stirrup irons on both flanks
-    for (const sx of [-1, 1]) {
-      fillCapsule(draw, [sx * 9.5, 35.5, 3.5], [sx * 10.2, 23.0, 3.5], 0.9, 0.85, PAL.leatherDark, 8);
-      // Steel stirrup triangle at y = 20..23
-      for (let dz = -2; dz <= 2; dz++) {
-        draw.point(sx * 10, 20, 3 + dz, PAL.stirrupSteel);
-        draw.point(sx * 10, 21, 3 + dz, PAL.stirrupSteel);
-      }
-      draw.point(sx * 10, 22, 1, PAL.stirrupSteel);
-      draw.point(sx * 10, 22, 5, PAL.stirrupSteel);
-    }
   });
 
   // 4. Tucked athletic vestigial plumage wings (`wing_L`, `wing_R` on `torso`)
@@ -638,12 +614,6 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
         (x, y, z, t) => (t > 0.55 ? PAL.plumeSun(x, y, z) : PAL.plumeCrimson(x, y, z)),
         6
       );
-    }
-
-    // Leather rein collar around lower neck + leather reins sweeping back toward saddle pommel
-    fillEllipsoid(draw, 0, 41.5, 16.0, 4.8, 1.8, 4.6, PAL.leatherDark);
-    for (const sx of [-1, 1]) {
-      fillCapsule(draw, [sx * 4.4, 41.5, 16.0], [sx * 3.6, 40.2, 9.5], 0.85, 0.85, PAL.leatherDark, 7);
     }
   });
 

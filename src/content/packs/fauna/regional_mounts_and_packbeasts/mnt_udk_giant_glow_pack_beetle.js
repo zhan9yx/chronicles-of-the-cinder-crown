@@ -410,13 +410,13 @@ export function buildGiantGlowPackBeetleVisual(ctx = {}) {
     }
   );
 
-  // 2. Thorax / pronotum + riveted leather saddle-frame ('fur') + strapped supply crates ('timber') + brass brackets ('brass') + cyan guide-lanterns ('emissive_rune') -> 5 draws!
+  // 2. Thorax / pronotum (clean bare glossy carapace ready for decoupled swappable saddles) -> 1 draw ('scale')
   part(
     'thorax',
     'abdomen',
     [0, 26, 12],
-    [evenLo(-32), evenLo(12), evenLo(-28)],
-    [32, 64, 34],
+    [evenLo(-22), evenLo(12), evenLo(2)],
+    [22, 46, 34],
     ({ point }) => {
       // Broad armored beetle pronotum shield overlapping abdomen seam cleanly (`z = 4..32`)
       drawDome(point, 0, 26, 18, 18.5, 14.5, 10.5, 14.5, 'scale', (x, y, z, nx, ny) => {
@@ -439,133 +439,6 @@ export function buildGiantGlowPackBeetleVisual(ctx = {}) {
         point(x, yF + 1, 26, pal.shellMid(x, yF + 1, 26), 'scale');
         point(x, yF - 1, 26, pal.shellDark(x, yF - 1, 26), 'scale');
       }
-
-      // **Riveted leather saddle-frame** (`fur`) wrapping snugly across the domed shell top (`z = -24..+18`)!
-      for (let z = -24; z <= 18; z += 1) {
-        const rz = z < 4 ? 33.5 : 14.5;
-        const cz = z < 4 ? -14 : 18;
-        const rx = z < 4 ? 21.5 : 18.5;
-        const ryTop = z < 4 ? 19.0 : 14.5;
-        const nz = (z - cz) / rz;
-        const spanFactor = Math.sqrt(Math.max(0.15, 1 - nz * nz));
-        const halfW = Math.min(18, Math.round(rx * spanFactor * 0.92));
-        for (let x = -halfW; x <= halfW; x += 1) {
-          const nx = x / Math.max(1, rx * spanFactor);
-          const shellY = Math.round((z < 4 ? 25 : 26) + ryTop * spanFactor * Math.sqrt(Math.max(0.05, 1 - nx * nx)));
-          const isRail = Math.abs(x) === halfW || Math.abs(x) === halfW - 1 || z === -24 || z === 18 || z === -4;
-          const isRivet = isRail && (Math.abs(x) === halfW - 1) && (z % 4 === 0);
-          const col = isRivet
-            ? pal.brassBright(x, shellY + 1, z)
-            : isRail
-              ? pal.leatherDark(x, shellY + 1, z)
-              : pal.leatherMain(x, shellY + 1, z);
-          point(x, shellY, z, pal.leatherDark(x, shellY, z), 'fur');
-          point(x, shellY + 1, z, col, 'fur');
-          if (Math.abs(x) >= halfW - 2) {
-            point(x, shellY + 2, z, isRivet ? pal.brassBright(x, shellY + 2, z) : pal.leatherLight(x, shellY + 2, z), 'fur');
-          }
-        }
-      }
-      // Heavy leather girth belly cinch straps wrapping cleanly around thorax front/rear
-      for (const gz of [11, 20]) {
-        drawBridge(point, -17, 30, gz, -18, 16, gz, 'fur', () => pal.leatherDark(-18, 22, gz), 1);
-        drawBridge(point, 17, 30, gz, 18, 16, gz, 'fur', () => pal.leatherDark(18, 22, gz), 1);
-        drawBridge(point, -18, 16, gz, 18, 16, gz, 'fur', (x) => (Math.abs(x) <= 2 ? pal.brassMid(x, 16, gz) : pal.leatherDark(x, 16, gz)), 1);
-      }
-
-      // Solid leather deck cradle bridging cargo rails across shell curvature (eliminates crate-to-shell air gaps!)
-      for (let z = -22; z <= 4; z += 1) {
-        for (let x = -18; x <= 18; x += 1) {
-          for (let y = 39; y <= 44; y += 1) {
-            if (Math.abs(x) >= 13 || z === -22 || z === 4 || y === 44) {
-              point(x, y, z, pal.leatherDark(x, y, z), 'fur');
-            }
-          }
-        }
-      }
-
-      // **Twin strapped slatted wooden supply crates** (`timber`) mounted snugly left & right (`x = ±12..24, z = -21..+2, y = 36..52`)
-      for (const s of [-1, 1]) {
-        const x0 = s < 0 ? -24 : 12;
-        const x1 = s < 0 ? -12 : 24;
-        for (let y = 36; y <= 51; y += 1) {
-          for (let z = -21; z <= 2; z += 1) {
-            for (let x = x0; x <= x1; x += 1) {
-              const isEdge = x === x0 || x === x1 || z === -21 || z === 2 || y === 36 || y === 51;
-              const isCross = (z === -10 || y === 43 || y === 44) && (x === x0 || x === x1);
-              const isCorner = (z === -21 || z === 2) && (x === x0 || x === x1);
-              if (isCorner && (y === 37 || y === 50)) {
-                point(x, y, z, pal.brassMid(x, y, z), 'brass');
-              } else if (isEdge || isCross) {
-                point(x, y, z, isCorner ? pal.crateFrame(x, y, z) : pal.crateDark(x, y, z), 'timber');
-              } else {
-                point(x, y, z, pal.crateWood(x, y, z), 'timber');
-              }
-            }
-          }
-        }
-        // Leather tie-down straps cinching supply crates tightly over top & side onto leather saddle-frame!
-        for (const sz of [-16, -3]) {
-          drawBridge(point, s * 10, 46, sz, s * 24, 52, sz, 'fur', () => pal.leatherLight(s * 18, 52, sz), 1);
-          drawBridge(point, s * 24, 52, sz, s * 24, 35, sz, 'fur', () => pal.leatherDark(s * 24, 44, sz));
-          drawBridge(point, s * 24, 35, sz, s * 18, 28, sz, 'fur', () => pal.leatherDark(s * 20, 31, sz));
-        }
-        // Side cargo rope handle
-        drawBridge(point, s * 25, 44, -14, s * 25, 44, -6, 'fur', () => pal.ropeMain);
-      }
-
-      // Central top merchant supply pack & coiled rope bed (`timber`, `z = -18..-2, x = -11..11, y = 45..54`)
-      for (let y = 45; y <= 53; y += 1) {
-        for (let z = -19; z <= -2; z += 1) {
-          for (let x = -10; x <= 10; x += 1) {
-            const isRim = y === 45 || y === 53 || z === -19 || z === -2 || Math.abs(x) === 10;
-            const col = y >= 49 && Math.abs(x) <= 7 && z >= -15 && z <= -6
-              ? pal.crateSack(x, y, z)
-              : isRim
-                ? pal.crateFrame(x, y, z)
-                : pal.crateWood(x, y, z);
-            point(x, y, z, col, 'timber');
-          }
-        }
-      }
-      // Crossed leather straps & brass buckle across central pack
-      for (const sx of [-5, 5]) {
-        drawBridge(point, sx, 45, -20, sx, 54, -19, 'fur', () => pal.leatherLight(sx, 50, -20));
-        drawBridge(point, sx, 54, -19, sx, 54, -2, 'fur', () => pal.leatherLight(sx, 54, -10));
-        drawBridge(point, sx, 54, -2, sx, 45, -1, 'fur', () => pal.leatherLight(sx, 50, -1));
-      }
-      point(0, 54, -10, pal.brassBright(0, 54, -10), 'brass');
-      point(-1, 54, -10, pal.brassMid(-1, 54, -10), 'brass');
-      point(1, 54, -10, pal.brassMid(1, 54, -10), 'brass');
-
-      // Rider leather bolster cushion on forward saddle deck (`z = 5..14`)
-      for (let y = 40; y <= 46; y += 1) {
-        for (let z = 5; z <= 13; z += 1) {
-          for (let x = -7; x <= 7; x += 1) {
-            if (Math.hypot(x / 7.5, (z - 9) / 4.5) > 1.05) continue;
-            point(x, y, z, y === 46 ? pal.leatherLight(x, y, z) : pal.leatherMain(x, y, z), 'fur');
-          }
-        }
-      }
-
-      // **Curved brass harness brackets & softly glowing cyan guide-lanterns** (`brass` + `emissive_rune`)!
-      // Pair of dramatic forward crane-brackets rising solidly from shoulder saddle-frame (`z = +11..+16`)
-      // arching up to y = 61 (~1.24m!) and suspending cyan guide-lanterns forward above beetle's flanks!
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 13, 36, 12, s * 19, 46, 14, 'brass', (x, y, z) => pal.brassDark(x, y, z), 1);
-        drawBridge(point, s * 19, 46, 14, s * 24, 57, 19, 'brass', (x, y, z) => pal.brassMid(x, y, z), 1);
-        drawBridge(point, s * 24, 57, 19, s * 25, 61, 24, 'brass', (x, y, z) => pal.brassBright(x, y, z), 1);
-        // Sturdy diagonal gusset brace linking forward lantern arm straight back into crate shoulder!
-        drawBridge(point, s * 15, 43, 4, s * 19, 48, 15, 'brass', (x, y, z) => pal.brassDark(x, y, z));
-        // Solid hanging drop rod fusing bracket tip cleanly into lantern cap!
-        drawBridge(point, s * 25, 61, 24, s * 25, 57, 24, 'brass', (x, y, z) => pal.brassBright(x, y, z));
-        drawGuideLantern(point, s * 25, 57, 24, pal);
-      }
-      // Single rear-center guide-lantern post rising solidly from rear leather frame (`z = -22`)!
-      drawBridge(point, 0, 40, -21, 0, 56, -24, 'brass', (x, y, z) => pal.brassMid(x, y, z), 1);
-      drawBridge(point, 0, 56, -24, 0, 61, -26, 'brass', (x, y, z) => pal.brassBright(x, y, z), 1);
-      drawBridge(point, 0, 61, -26, 0, 58, -26, 'brass', (x, y, z) => pal.brassBright(x, y, z));
-      drawGuideLantern(point, 0, 58, -26, pal);
     }
   );
 
@@ -594,13 +467,6 @@ export function buildGiantGlowPackBeetleVisual(ctx = {}) {
         (x, y) => ({ color: y >= 37 ? pal.shellSheen(x, y, 50) : pal.hornCol, mat: 'scale' }),
         { capStart: true, capEnd: true }
       );
-      // Leather/brass bridle ring around beetle horn base
-      for (let a = 0; a < Math.PI * 2; a += 0.25) {
-        const hx = Math.round(Math.sin(a) * 3.1);
-        const hy = Math.round(28.5 + Math.cos(a) * 2.9);
-        point(hx, hy, 44, pal.brassMid(hx, hy, 44), 'scale');
-      }
-
       // Twin stout blunted caravan beetle mandibles (`z = 44..56`)
       for (const s of [-1, 1]) {
         sweep(

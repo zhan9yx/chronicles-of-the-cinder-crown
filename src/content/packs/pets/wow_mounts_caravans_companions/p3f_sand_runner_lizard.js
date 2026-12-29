@@ -420,24 +420,6 @@ const tailProfile = axialProfile([
 ]);
 
 function shadeBody(x, y, z, v, u) {
-  // Oasis-teal saddle blanket with brass border and low-slung leather desert saddle
-  if (z >= -8 && z <= 11 && v > 0.14) {
-    if (z >= -6 && z <= 9 && v > 0.44 && Math.abs(u) < 0.72) {
-      if (z <= -4 || z >= 7 || Math.abs(u) > 0.62) return PALETTE.leatherDark;
-      return v > 0.80 ? PALETTE.leatherHighlight : PALETTE.leather;
-    }
-    if (z === -8 || z === 11 || (v > 0.14 && v < 0.24)) return PALETTE.metal;
-    return Math.abs(u) > 0.72 && v < 0.36 ? PALETTE.blanketDark : PALETTE.blanket;
-  }
-  // Wide leather belly girth strap behind forelegs
-  if (z >= 4 && z <= 7 && v <= 0.14 && Math.abs(u) < 0.94) {
-    return z === 5 || z === 6 ? PALETTE.leatherDark : PALETTE.leather;
-  }
-  // Desert harness chest strap with brass ring
-  if (z >= 20 && z <= 23 && v < 0.40) {
-    if (Math.abs(u) < 0.18 && v < 0.0) return PALETTE.metal;
-    return PALETTE.leatherDark;
-  }
   // Pale sandy belly scales
   if (v < -0.48) return PALETTE.belly;
   // Sage-olive desert camouflage crossbands across dorsal scales
@@ -465,9 +447,6 @@ function shadeNeck(x, y, z, v, u) {
 }
 
 function shadeHead(_x, _y, z, v, u) {
-  // Leather desert bridle noseband and cheek band
-  if ((z === 49 || z === 50) && v > -0.55) return PALETTE.leatherDark;
-  if ((z === 37 || z === 38) && v > 0.35) return PALETTE.leatherDark;
   // Dark nostril pits near snout tip
   if (z >= 55 && v > 0.05 && Math.abs(u) > 0.35) return PALETTE.eye;
   // Terracotta dorsal crown plates
@@ -554,48 +533,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
     }
   });
 
-  // 2. Torso / Low-Center-of-Gravity Desert Saddle, Oasis-Teal Blanket, and Twin Water Flasks
+  // 2. Torso: Clean bare sand-runner lizard barrel ready for decoupled swappable saddles
   const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
   part('torso', 'pelvis', [0, 29, -2], [-17, 19, -12], [17, 46, 30], (draw) => {
     draw.loft(trunkProfile, -2, 28, shadeBody);
     torsoPlug.draw(draw.loft, PALETTE.scaleDark);
 
-    // Desert saddle high rear backrest cantle and front pommel arch
-    draw.rod([[-6.0, 38.4, -5.5, 1.7], [0, 41.2, -6.2, 2.0], [6.0, 38.4, -5.5, 1.7]], PALETTE.leatherDark);
-    draw.rod([[-5.4, 38.6, 8.5, 1.6], [0, 41.0, 9.2, 1.8], [5.4, 38.6, 8.5, 1.6]], PALETTE.leatherDark);
-    draw.point(0, 42, 9, PALETTE.metal);
-
-    // Saddle straps, brass stirrups, and twin desert leather water flasks slung on rear flanks
     for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 11.4, 35.0, 2.5, 1.2],
-          [s * 12.2, 29.0, 3.0, 1.1],
-          [s * 12.0, 24.0, 3.2, 1.0],
-        ],
-        PALETTE.leatherDark,
-      );
-      draw.rod(
-        [
-          [s * 12.0, 23.0, 2.0, 0.85],
-          [s * 12.0, 20.6, 2.2, 0.85],
-          [s * 12.0, 20.6, 4.4, 0.85],
-          [s * 12.0, 23.0, 4.2, 0.85],
-        ],
-        PALETTE.metal,
-      );
-      // Leather water flask (canteen) strapped behind saddle flap
-      draw.rod(
-        [
-          [s * 11.8, 33.8, -5.5, 2.2],
-          [s * 12.6, 30.2, -5.8, 2.4],
-          [s * 12.4, 27.6, -5.6, 2.0],
-        ],
-        PALETTE.flaskLeather,
-      );
-      draw.point(s * 12, 36, -5, PALETTE.flaskCork);
-      draw.point(s * 12, 35, -5, PALETTE.metal);
-
       // Muscular fore-shoulder blend
       draw.rod(
         [

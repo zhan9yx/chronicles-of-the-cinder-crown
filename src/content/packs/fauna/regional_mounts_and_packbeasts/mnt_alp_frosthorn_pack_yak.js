@@ -481,115 +481,18 @@ export function buildFrosthornPackYakVisual(ctx = {}) {
     }
   );
 
-  // 2. Spine + shaggy skirt ('fur') + lashed wooden cargo panniers ('timber') + wool blanket rolls ('fabric') -> 3 draws
+  // 2. Spine + shaggy skirt (1 draw: 'fur') — clean bare highland yak back ready for swappable saddles
   part(
     'spine',
     'hips',
     [0, 45, -2],
-    [evenLo(-28), evenLo(12), evenLo(-16)],
-    [28, 84, 16],
+    [evenLo(-18), evenLo(12), evenLo(-16)],
+    [18, 68, 16],
     ({ loft, plug, point }) => {
       plug(profile, -12, -1, 0.48, () => ({ color: pal.woolDark(0, 44, -12), mat: 'fur' }), 2);
       plug(profile, 11, 1, 0.48, () => ({ color: pal.woolDark(0, 46, 11), mat: 'fur' }), 2);
       loft(profile, -13, 12, yakShade, { capStart: false, capEnd: false });
       paintShaggySkirt(point, -12, 10, profile, pal);
-
-      // Thick saddle-pad woven under-blanket ('fabric') across upper back
-      for (let z = -12; z <= 9; z += 1) {
-        const sec = profile(z);
-        for (let x = -15; x <= 15; x += 1) {
-          const u = x / (sec.rx + 1.1);
-          if (Math.abs(u) > 1.02) continue;
-          const archY = Math.round(sec.cy + (sec.ryTop + 1.4) * Math.sqrt(Math.max(0.08, 1 - u * u * 0.72)));
-          const isStripe = z === -11 || z === 8 || z === -2;
-          point(x, archY, z, isStripe ? pal.blanketOchre(x, archY, z) : pal.blanketRed(x, archY, z), 'fabric');
-          point(x, archY - 1, z, pal.blanketRedDark(x, archY - 1, z), 'fabric');
-        }
-      }
-
-      // Twin wooden pack-saddle X-frames bridging top deck solidly down to side panniers ('timber')
-      for (const fz of [-9, 5]) {
-        for (let x = -12; x <= 12; x += 1) {
-          const yTop = Math.round(64 - (x * x) * 0.04);
-          point(x, yTop, fz, pal.woodFrame(x, yTop, fz), 'timber');
-          point(x, yTop + 1, fz, pal.woodMain(x, yTop + 1, fz), 'timber');
-        }
-        for (const s of [-1, 1]) {
-          drawBridge(point, s * 11, 61, fz, s * 16, 48, fz, 'timber', () => pal.woodFrame(s * 14, 54, fz), 1);
-          drawBridge(point, s * 13, 56, fz, s * 16, 42, fz, 'timber', () => pal.woodDark(s * 15, 50, fz), 1);
-        }
-      }
-
-      // **Lashed slatted wooden cargo panniers** (`timber`) on BOTH flanks (`x = ±15..24, z = -11..+7, y = 39..55`)!
-      for (const s of [-1, 1]) {
-        const x0 = s < 0 ? -24 : 15;
-        const x1 = s < 0 ? -15 : 24;
-        // Solid inner bolster bridge straight into shaggy flank
-        for (let y = 41; y <= 55; y += 1) {
-          for (let z = -10; z <= 6; z += 1) {
-            point(s * 14, y, z, pal.woodFrame(s * 14, y, z), 'timber');
-          }
-        }
-        for (let y = 39; y <= 55; y += 1) {
-          for (let z = -11; z <= 7; z += 1) {
-            for (let x = x0; x <= x1; x += 1) {
-              const isPost = (z === -11 || z === 7) && (x === x0 || x === x1);
-              const isEdgeY = y === 39 || y === 40 || y === 55;
-              const isWall = x === x0 || x === x1 || z === -11 || z === 7 || y === 39;
-              if (!isWall) {
-                // Packed tan grain/supply sack peeking above pannier rim!
-                if (y >= 52 && y <= 54) {
-                  point(x, y, z, pal.sackTan(x, y, z), 'timber');
-                } else {
-                  point(x, y, z, pal.woodDark(x, y, z), 'timber');
-                }
-                continue;
-              }
-              const isSlatGap = (y === 44 || y === 49) && !isPost && !isEdgeY;
-              const col = isPost || isEdgeY
-                ? pal.woodFrame(x, y, z)
-                : isSlatGap
-                  ? pal.woodDark(x, y, z)
-                  : pal.woodMain(x, y, z);
-              point(x, y, z, col, 'timber');
-            }
-          }
-        }
-        // Soft rounded cargo sack bulge crowning each pannier box
-        for (let z = -9; z <= 5; z += 1) {
-          const sx = s * 19;
-          for (let dx = -3; dx <= 3; dx += 1) {
-            const bulgeY = 56 + (Math.abs(dx) <= 1 && Math.abs(z + 2) <= 5 ? 2 : 1);
-            for (let y = 55; y <= bulgeY; y += 1) {
-              point(sx + dx, y, z, pal.sackTan(sx + dx, y, z), 'timber');
-            }
-          }
-        }
-        // Thick leather lashing straps securing panniers straight across frame & down under barrel
-        for (const rz of [-8, 4]) {
-          drawBridge(point, s * 12, 64, rz, s * 24, 56, rz, 'fur', () => pal.ropeMain);
-          drawBridge(point, s * 24, 56, rz, s * 24, 39, rz, 'fur', () => pal.ropeMain);
-          drawBridge(point, s * 24, 39, rz, s * 13, 35, rz, 'fur', () => pal.leatherStrap);
-        }
-      }
-
-      // **Stacked rolled wool blanket rolls** (`fabric`) lashed snugly across top deck (`y -> 82` = 1.64m)!
-      drawWoolRoll(point, -12, 8, -9, 69, 4.4, pal.blanketIndigo, pal.blanketCream, pal);
-      drawWoolRoll(point, -12, 8, 9, 69, 4.4, pal.blanketOchre, pal.blanketRed, pal);
-      drawWoolRoll(point, -11, 7, 0, 76.5, 4.8, pal.blanketRed, pal.blanketOchre, pal);
-      // Rope loops tying wool rolls cleanly down onto wooden X-frame
-      for (const rz of [-8, 4]) {
-        drawBridge(point, -12, 64, rz, -5, 79, rz, 'fur', () => pal.ropeMain);
-        drawBridge(point, -5, 79, rz, 5, 79, rz, 'fur', () => pal.ropeMain);
-        drawBridge(point, 5, 79, rz, 12, 64, rz, 'fur', () => pal.ropeMain);
-      }
-      // Solid timber base bedding underneath upper rolls so zero air-gap exists
-      for (let z = -10; z <= 6; z += 1) {
-        for (let x = -11; x <= 11; x += 1) {
-          point(x, 63, z, pal.woodDark(x, 63, z), 'timber');
-          point(x, 64, z, pal.woodFrame(x, 64, z), 'timber');
-        }
-      }
     }
   );
 
@@ -628,11 +531,6 @@ export function buildFrosthornPackYakVisual(ctx = {}) {
           }
         }
       }
-      // Crimson woven breast-collar strap tying pack frame around chest
-      for (const s of [-1, 1]) {
-        drawBridge(point, s * 14, 48, 9, s * 12, 46, 32, 'fur', () => pal.blanketRed(s * 13, 47, 20));
-      }
-      drawBridge(point, -12, 46, 32, 12, 46, 32, 'fur', (x) => (Math.abs(x) <= 2 ? pal.brassBright(x, 46, 32) : pal.blanketRed(x, 46, 32)));
     }
   );
 

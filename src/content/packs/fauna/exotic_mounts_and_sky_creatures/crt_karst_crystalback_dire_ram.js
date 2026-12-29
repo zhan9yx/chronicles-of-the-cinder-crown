@@ -357,43 +357,7 @@ export function buildKarstCrystalbackDireRamVisual(ctx = {}) {
           }
         }
 
-        // Studded terracotta-and-gold nomad saddle-pad ('fabric') draping tightly over barrel
-        for (let z = -8; z <= 9; z += 1) {
-          const sec = profile(z);
-          for (let x = -12; x <= 12; x += 1) {
-            const u = x / (sec.rx + 1.5);
-            if (Math.abs(u) > 1.0) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.2) * Math.sqrt(Math.max(0.1, 1 - u * u * 0.78)));
-            const isBorder = z === -8 || z === 9 || Math.abs(x) >= 10;
-            const isStripe = Math.abs(z) <= 1 || Math.abs(z) === 5;
-            const isStud = (Math.abs(x) === 9 || Math.abs(z) === 7) && (x + z) % 3 === 0;
-            const col = isStud ? pal.padStud : isBorder ? pal.padBorder : isStripe ? pal.padStripe : pal.padBase;
-            point(x, archY, z, col, 'fabric');
-            point(x, archY - 1, z, pal.padDeep, 'fabric');
-            if (Math.abs(x) >= 9 && z >= -6 && z <= 7) {
-              for (let dy = 1; dy <= 5; dy += 1) {
-                const dropCol = dy === 5 ? pal.padBorder : dy % 2 === 0 && Math.abs(z) === 4 ? pal.padStud : pal.padBase;
-                point(Math.sign(x) * 11, archY - dy, z, dropCol, 'fabric');
-              }
-            }
-          }
-        }
-        // Padded front pommel & rear cantle cushions firmly rooted into barrel + 6-connected girth straps
-        for (const zBow of [8, -7]) {
-          for (let x = -6; x <= 6; x += 1) {
-            for (let y = 35; y <= 41; y += 1) {
-              point(x, y, zBow, y === 41 && Math.abs(x) % 3 === 0 ? pal.padStud : pal.padDeep, 'fabric');
-              point(x, y, zBow + (zBow > 0 ? -1 : 1), pal.padDeep, 'fabric');
-            }
-          }
-        }
-        bridge(-6, 40, 8, 6, 40, 8, 'fabric', (x) => (Math.abs(x) % 3 === 0 ? pal.padStud : pal.padDeep), 1);
-        bridge(-6, 40, -7, 6, 40, -7, 'fabric', (x) => (Math.abs(x) % 3 === 0 ? pal.padStud : pal.padDeep), 1);
-        for (const gz of [-2, 4]) {
-          ring(profile(gz), gz, 0.85, 'fabric', () => pal.padDeep);
-        }
-
-        // Subtle glowing amber mineral crystal clusters crowning the spine ahead & behind the saddle ('emissive_rune')
+        // Subtle glowing amber mineral crystal clusters crowning the spine ahead & behind the clean bare seat zone ('emissive_rune')
         drawAmberCrystalCluster(point, 0, 39, 13, 8, 2, pal);
         drawAmberCrystalCluster(point, 0, 37, -12, 9, 2, pal);
         drawAmberCrystalCluster(point, 0, 35, -18, 6, 1, pal);

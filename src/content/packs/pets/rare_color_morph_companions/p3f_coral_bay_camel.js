@@ -254,7 +254,7 @@ function buildCoralBayCamelRig(assetId = ASSET_ID, ctx = {}) {
     loft(TORSO, -40, -2, shadeCoral, { relief: coatRel, maxReliefPad: 1.6, capStart: true, capEnd: true });
   });
 
-  part('torso', 'pelvis', [0, 81, -2], [-28, 54, -22], [28, 134, 42], ({ loft, plug, sweep, point }) => {
+  part('torso', 'pelvis', [0, 81, -2], [-28, 54, -22], [28, 134, 42], ({ loft, plug, sweep }) => {
     plug(TORSO, -2, -1, 0.35, PAL.coralDark, 2);
     loft(TORSO, -2, 38, shadeCoral, { relief: coatRel, maxReliefPad: 1.6 });
     // Single tall sweeping dromedary hump centered along spine
@@ -267,20 +267,6 @@ function buildCoralBayCamelRig(assetId = ASSET_ID, ctx = {}) {
       (x, y) => ({ color: y > 116 ? PAL.crest : hash3(x, y, 0) > 0.5 ? PAL.coralDark : PAL.coral, mat: 'fur' }),
       { capStart: true, capEnd: true }
     );
-    // Aqua-turquoise coastal saddle drape hugging hump flanks
-    for (let z = -15; z <= 14; z++) {
-      for (let x = -20; x <= 20; x++) {
-        for (let y = 78; y <= 104; y++) {
-          if (Math.abs(x) >= 17 && y >= 79 && y <= 95) {
-            const isTrim = z === -15 || z === 14 || y === 79 || y === 80;
-            point(x, y, z, isTrim ? PAL.seaTrim : PAL.seaCloth, 'fabric');
-          }
-          if (y >= 96 && y <= 102 && Math.abs(x) >= 11 && Math.abs(x) <= 16) {
-            point(x, y, z, z === -15 || z === 14 ? PAL.brass : PAL.seaCloth, 'fabric');
-          }
-        }
-      }
-    }
   });
 
   part('neck_0', 'torso', [0, 80, 34], [-18, 56, 28], [18, 124, 68], ({ sweep }) => {

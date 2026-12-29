@@ -251,9 +251,8 @@ export function buildSilverwoodsStarlightUnicornVisual(ctx = {}) {
     eyeSockets: EYE_SOCKETS,
     speciesTaxonomy: SPECIES_TAXONOMY,
     sculpt(part) {
-      // 1. Torso: pearl-ivory coat + emerald saddle seat ('fur'), emerald velvet embroidered
-      //    caparison ('fabric'), silver-platinum/gold trim & stirrups ('brass'), starlight emblems ('emissive_rune') = 4 draws
-      part('torso', 'root', [0, 34, 0], [-14, 16, -28], [14, 56, 28], 'fur', ({ loft, symPoint, bridge, ring }) => {
+      // 1. Torso: pure bare pearl-ivory unicorn coat ('fur') with clean natural withers-to-neck blend
+      part('torso', 'root', [0, 34, 0], [-14, 16, -28], [14, 56, 28], 'fur', ({ loft, symPoint }) => {
         loft(
           profile,
           -23,
@@ -266,133 +265,18 @@ export function buildSilverwoodsStarlightUnicornVisual(ctx = {}) {
           { capStart: true, capEnd: true },
         );
 
-        // Emerald-velvet celestial caparison draped over croup & barrel (2 vox thick for LOD1)
-        for (let z = -22; z <= 16; z += 1) {
-          const sec = profile(z);
-          for (let px = 0; px <= 10; px += 1) {
-            const u = (px + 0.5) / (sec.rx + 1.2);
-            if (u > 1.04) continue;
-            const archY = Math.round(sec.cy + (sec.ryTop + 1.2) * Math.sqrt(Math.max(0.06, 1 - u * u * 0.8)));
-            const isHem = z <= -21 || z >= 15;
-            const col = isHem ? pal.clothSilver : ((z + px) % 6 === 0 ? pal.clothBright : pal.clothMain);
-            symPoint(px, archY, z, col, 'fabric');
-            symPoint(px, archY - 1, z, pal.clothDeep, 'fabric');
-          }
-          const skirtTop = Math.round(sec.cy + 4);
-          const skirtBot = Math.round(sec.cy - sec.ryBot - 1 + (z > 3 && z < 11 ? 3 : 0));
-          const xOuter = Math.round(sec.rx + 1);
-          for (let y = skirtTop; y >= skirtBot; y -= 1) {
-            const isEdge = y <= skirtBot + 1 || z <= -21 || z >= 15;
-            const isSilverVine = Math.abs(Math.sin(z * 0.45 + y * 0.38)) > 0.86;
-            const col = isEdge ? pal.clothSilver : (isSilverVine ? pal.clothBright : pal.clothMain);
-            symPoint(xOuter, y, z, col, 'fabric');
-            symPoint(xOuter - 1, y, z, pal.clothDeep, 'fabric');
-          }
-        }
-
-        // Luminous embroidered 4-point starlight motifs flanking caparison hindquarters & shoulders
-        for (const [cz, cy] of [[-12, 34], [10, 35]]) {
-          for (let dy = -3; dy <= 3; dy += 1) {
-            for (let dz = -3; dz <= 3; dz += 1) {
-              const isAxis = (dy === 0 && Math.abs(dz) <= 3) || (dz === 0 && Math.abs(dy) <= 3);
-              const isCore = Math.abs(dy) <= 1 && Math.abs(dz) <= 1;
-              if (isCore || isAxis) {
-                const col = isCore ? pal.starWhite : pal.starCyan;
-                symPoint(10, cy + dy, cz + dz, col, 'emissive_rune');
-                symPoint(11, cy + dy, cz + dz, isCore ? pal.starCyan : pal.starDeep, 'emissive_rune');
-              }
-            }
-          }
-        }
-
-        // Front silver-trimmed velvet breast apron & sculpted starlight breast-collar medallion
-        for (let y = 27; y <= 40; y += 1) {
-          const hw = Math.round(4 + (y - 27) * 0.22);
+        // Smooth muscular withers-to-neck blend so the pearl-ivory back flows seamlessly into the arched neck
+        for (let z = 14; z <= 22; z += 1) {
+          const t = (z - 14) / 8;
+          const topY = Math.round(45 + t * 3.0);
+          const hw = Math.round(6.8 - t * 1.2);
           for (let px = 0; px <= hw; px += 1) {
-            const zOut = Math.round(23.5 - (px * px) / 14);
-            const isBorder = y <= 28 || px === hw;
-            symPoint(px, y, zOut, isBorder ? pal.clothSilver : pal.clothMain, 'fabric');
-            symPoint(px, y, zOut - 1, pal.clothDeep, 'fabric');
-          }
-        }
-        // Silver-platinum pectoral collar shield with glowing starlight core
-        for (let dy = -3; dy <= 3; dy += 1) {
-          for (let px = 0; px <= 3; px += 1) {
-            const d = Math.hypot(px, dy);
-            if (d <= 3.1) {
-              symPoint(px, 38 + dy, 25, d <= 1.5 ? pal.starWhite : pal.silverLight, d <= 1.5 ? 'emissive_rune' : 'brass');
-              symPoint(px, 38 + dy, 24, d <= 1.5 ? pal.starCyan : pal.silverMid, d <= 1.5 ? 'emissive_rune' : 'brass');
+            const yArc = Math.round(topY - (px * px) / 13);
+            for (let y = 40; y <= yArc; y += 1) {
+              symPoint(px, y, z, y === yArc ? pal.coatLight : pal.coatMid, 'fur');
             }
           }
         }
-        // Silver pectoral harness straps hugging tapered shoulder contour cleanly back to saddle
-        for (let z = 11; z <= 23; z += 1) {
-          const sec = profile(z);
-          const hx = Math.min(10, Math.round(sec.rx + 0.4));
-          symPoint(hx, 41, z, z % 3 === 0 ? pal.goldLight : pal.silverLight, 'brass');
-          symPoint(hx - 1, 41, z, pal.silverMid, 'brass');
-          symPoint(hx, 40, z, pal.silverDark, 'brass');
-        }
-
-        // Sculpted emerald-velvet saddle seat pad ('fur' for plush saddle leather feel)
-        // Top surface sits cleanly at y = 48 across z = -5..7, px = 0..5 -> matches SADDLE_SOCKET
-        for (let z = -5; z <= 7; z += 1) {
-          for (let px = 0; px <= 5; px += 1) {
-            const seatY = 48 + Math.round((px * px) / 28);
-            symPoint(px, seatY - 1, z, pal.leatherStrap, 'fur');
-            symPoint(px, seatY, z, px <= 4 ? pal.saddleSeat : pal.leatherStrap, 'fur');
-          }
-        }
-        // High ornate silver-and-gold celestial pommel (z = 7..8) & crescent cantle (z = -7..-6)
-        for (let px = 0; px <= 6; px += 1) {
-          const arcH = Math.round(53 - (px * px) / 14);
-          for (let y = 47; y <= arcH; y += 1) {
-            const isRim = y === arcH || px === 6;
-            const mat = isRim ? 'brass' : 'fabric';
-            symPoint(px, y, 8, isRim ? pal.goldLight : pal.clothBright, mat);
-            symPoint(px, y, 7, isRim ? pal.silverLight : pal.clothDeep, mat);
-            symPoint(px, y, -6, isRim ? pal.goldLight : pal.clothBright, mat);
-            symPoint(px, y, -7, isRim ? pal.silverLight : pal.clothDeep, mat);
-          }
-        }
-        // Starlight jewel finials atop pommel and cantle
-        symPoint(0, 54, 8, pal.starWhite, 'emissive_rune');
-        symPoint(0, 54, 7, pal.starCyan, 'emissive_rune');
-        symPoint(0, 54, -6, pal.starWhite, 'emissive_rune');
-        symPoint(0, 54, -7, pal.starCyan, 'emissive_rune');
-
-        // Silver-platinum crupper band arching across hindquarters
-        for (let px = 0; px <= 8; px += 1) {
-          const yArc = Math.round(45.5 - (px * px) / 18);
-          symPoint(px, yArc, -19, pal.silverLight, 'brass');
-          symPoint(px, yArc, -20, pal.silverMid, 'brass');
-          symPoint(px, yArc - 1, -19, pal.silverDark, 'brass');
-        }
-        symPoint(0, 46, -19, pal.goldLight, 'brass');
-
-        // Girth belt + flush leather stirrup straps + ornate silver stirrups
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 0.9, 'fabric', () => pal.clothDeep);
-        }
-        for (let y = 46; y >= 31; y -= 1) {
-          symPoint(9, y, 2, pal.leatherStrap, 'fur');
-          if (y <= 41) symPoint(10, y, 2, pal.silverMid, 'brass');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(10, 28, z, pal.silverLight, 'brass');
-          symPoint(10, 29, z, pal.goldLight, 'brass');
-          symPoint(11, 28, z, pal.silverMid, 'brass');
-          if (z === 0 || z === 4) {
-            for (let y = 29; y <= 32; y += 1) {
-              symPoint(10, y, z, pal.silverDark, 'brass');
-              symPoint(11, y, z, pal.silverLight, 'brass');
-            }
-          }
-        }
-        bridge(-11, 32, 2, -11, 32, 0, 'brass', pal.silverLight, 1);
-        bridge(10, 32, 2, 10, 32, 0, 'brass', pal.silverLight, 1);
-        bridge(-11, 32, 2, -11, 32, 4, 'brass', pal.silverLight, 1);
-        bridge(10, 32, 2, 10, 32, 4, 'brass', pal.silverLight, 1);
       });
 
       // 2. Arched neck + noble skull + silver-cyan braided mane + spiraling golden-starlight horn

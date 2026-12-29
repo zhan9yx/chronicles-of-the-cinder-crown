@@ -266,6 +266,11 @@ export function buildCinderObsidianSalamanderChargerVisual(ctx = {}) {
               symPoint(1, yTop + 1, z, pal.plateEdge, 'scale');
               symPoint(2, yTop + 1, z, pal.scaleDark, 'scale');
             }
+          } else {
+            // Smooth continuous low-profile basalt osteoderm scales + subtle molten crevice across seat zone
+            symPoint(0, yTop, z, isVent ? pal.ventMid : pal.scaleDark, isVent ? 'emissive_rune' : 'scale');
+            symPoint(1, yTop, z, pal.plateEdge, 'scale');
+            symPoint(2, yTop, z, pal.scaleDark, 'scale');
           }
           // Lateral flank glowing volcanic seam vents tucked beneath dorsal rib osteoderms
           if (Math.abs(z) % 5 === 0 && z >= -18 && z <= 17) {
@@ -279,71 +284,6 @@ export function buildCinderObsidianSalamanderChargerVisual(ctx = {}) {
             symPoint(xFlank, Math.round(sec.cy + 3), z, pal.scaleDark, 'scale');
           }
         }
-
-        // RIVETED DARK-IRON SADDLE FRAME (`iron`) + crimson-charcoal leather seat (`fur`)
-        // Side armor skirts anchoring saddle solidly into torso barrel
-        for (let z = -9; z <= 9; z += 1) {
-          const sec = profile(z);
-          const xSkirt = Math.round(sec.rx + 0.8);
-          for (let y = 26; y <= 33; y += 1) {
-            const isRim = y === 33 || y === 26 || z === -9 || z === 9;
-            const isRivet = (z % 4 === 0 && y === 31);
-            symPoint(xSkirt, y, z, isRivet ? pal.rivetBright : isRim ? pal.ironLight : pal.ironMid, 'iron');
-            symPoint(xSkirt - 1, y, z, pal.ironDark, 'iron');
-          }
-        }
-        // Leather padded saddle seat (top surface at y = 35..36 -> matches SADDLE_SOCKET)
-        for (let z = -7; z <= 7; z += 1) {
-          for (let px = 0; px <= 6; px += 1) {
-            symPoint(px, 33, z, pal.strapLeather, 'fur');
-            symPoint(px, 34, z, pal.strapLeather, 'fur');
-            symPoint(px, 35, z, px <= 5 ? pal.seatLeather : pal.strapLeather, 'fur');
-          }
-        }
-        // Spiked dark-iron pommel guard (z = 7..8, up to y = 42) & towering angled cantle (z = -8..-6, up to y = 43)
-        for (let px = 0; px <= 7; px += 1) {
-          const pomH = px <= 1 ? 42 : px <= 4 ? 40 : 37;
-          const canH = px <= 2 ? 43 : px <= 5 ? 41 : 38;
-          for (let y = 29; y <= pomH; y += 1) {
-            const isRim = y === pomH || px === 7;
-            symPoint(px, y, 8, isRim ? pal.rivetBright : pal.ironLight, 'iron');
-            symPoint(px, y, 7, isRim ? pal.ironLight : pal.ironDark, 'iron');
-          }
-          for (let y = 29; y <= canH; y += 1) {
-            const isRim = y === canH || px === 7;
-            symPoint(px, y, -7, isRim ? pal.rivetBright : pal.ironLight, 'iron');
-            symPoint(px, y, -8, isRim ? pal.ironLight : pal.ironDark, 'iron');
-          }
-        }
-        // Twin corner iron cantle spikes (even-aligned y=42..43) & glowing ember rivet strip behind backrest
-        symPoint(3, 42, -7, pal.rivetBright, 'iron');
-        symPoint(3, 43, -7, pal.rivetBright, 'iron');
-        symPoint(3, 42, -8, pal.ironLight, 'iron');
-        symPoint(3, 43, -8, pal.ironLight, 'iron');
-        for (let px = 0; px <= 2; px += 1) {
-          symPoint(px, 39, -9, pal.ventCore, 'emissive_rune');
-          symPoint(px, 38, -9, pal.ventMid, 'emissive_rune');
-        }
-
-        // Leather girth belt + iron plate stirrups
-        for (const gz of [1, 3]) {
-          ring(profile(gz), gz, 0.9, 'fur', () => pal.strapLeather);
-        }
-        for (let y = 33; y >= 21; y -= 1) {
-          symPoint(13, y, 2, pal.strapLeather, 'fur');
-        }
-        for (let z = 0; z <= 4; z += 1) {
-          symPoint(13, 19, z, pal.ironLight, 'iron');
-          symPoint(14, 19, z, pal.rivetBright, 'iron');
-          if (z === 0 || z === 4) {
-            for (let y = 20; y <= 23; y += 1) {
-              symPoint(13, y, z, pal.ironDark, 'iron');
-              symPoint(14, y, z, pal.ironLight, 'iron');
-            }
-          }
-        }
-        symBridge(13, 23, 2, 13, 23, 0, 'iron', pal.ironLight, 1);
-        symBridge(13, 23, 2, 13, 23, 4, 'iron', pal.ironLight, 1);
       });
 
       // 2. Broad flattened basalt neck & skull + flared cheek osteoderms ('scale'), hefty bronze
