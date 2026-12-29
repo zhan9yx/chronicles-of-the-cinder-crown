@@ -280,6 +280,7 @@ static var _static_meta_sidecar_cache: Dictionary = {}
 var _catalog_cache: Dictionary = {}
 var _mesh_cache: Dictionary = {}
 var _material_cache: Dictionary = {}
+var _vertex_pbr_shader: Shader = null
 var _last_solution: Dictionary = {}
 var _last_mount_report: Dictionary = {}
 
@@ -292,6 +293,7 @@ static func clear_static_cache() -> void:
 func clear_caches() -> void:
 	_mesh_cache.clear()
 	_material_cache.clear()
+	_vertex_pbr_shader = null
 	_catalog_cache.clear()
 	_last_solution.clear()
 	_last_mount_report.clear()
@@ -1789,6 +1791,7 @@ func unmount_streetwalls(host_node: Node) -> void:
 		host_node.free()
 	_mesh_cache.clear()
 	_material_cache.clear()
+	_vertex_pbr_shader = null
 	_last_mount_report.clear()
 
 
@@ -1929,7 +1932,7 @@ func _get_or_build_articulated_mesh(aid: String, sample_p: Dictionary, hydrator:
 
 	st.generate_normals()
 	var arr_mesh: ArrayMesh = st.commit()
-	var mat: StandardMaterial3D = _get_shared_vertex_material()
+	var mat: ShaderMaterial = _get_shared_vertex_material()
 	if arr_mesh.get_surface_count() > 0:
 		arr_mesh.surface_set_material(0, mat)
 
@@ -1942,13 +1945,26 @@ func _get_or_build_articulated_mesh(aid: String, sample_p: Dictionary, hydrator:
 	return rec_px
 
 
-func _get_shared_vertex_material() -> StandardMaterial3D:
+func _get_shared_vertex_material() -> ShaderMaterial:
 	if _material_cache.has("v5_vertex_pbr"):
-		return _material_cache["v5_vertex_pbr"] as StandardMaterial3D
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.86
-	mat.metallic = 0.02
+		return _material_cache["v5_vertex_pbr"] as ShaderMaterial
+	if _vertex_pbr_shader == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.86;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.02;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+}
+"""
+		_vertex_pbr_shader = sh
+	var mat := ShaderMaterial.new()
+	mat.shader = _vertex_pbr_shader
+	mat.set_shader_parameter("roughness_val", 0.86)
+	mat.set_shader_parameter("metallic_val", 0.02)
 	_material_cache["v5_vertex_pbr"] = mat
 	return mat
 

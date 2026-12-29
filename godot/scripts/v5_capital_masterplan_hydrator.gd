@@ -34,9 +34,11 @@ const HorizonScript = preload("res://scripts/horizon.gd")
 const InteriorMaterialBindingScript = preload("res://scripts/seed_interior_material_binding.gd")
 const GrandFlagshipHalls = preload("res://scripts/seed_grand_flagship_halls.gd")
 const ModularSpanAssembler = preload("res://scripts/seed_modular_span_assembler.gd")
+const WaterDomainRenderer = preload("res://scripts/seed_water_domain_renderer.gd")
+const TerracePlan = preload("res://scripts/seed_terrace_plan.gd")
+const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
-const WATER_SHADER_PATH: String = "res://shaders/river_surface.gdshader"
 const MOD3B_CAPITAL_SPANS_PATH: String = "res://data/v5_masterplans/mod3b_capital_spans.v1.json"
 const MOD3B_URBAN_ZONES_PATH: String = "res://data/v5_masterplans/mod3b_urban_zones.v1.json"
 
@@ -120,9 +122,11 @@ var _surface_loader: RefCounted = null
 var _facade_binding: RefCounted = null
 var _interior_binding: RefCounted = null
 var _terrain_shader: Shader = null
+var _vertex_pbr_shader: Shader = null
 var _surface_materials: Dictionary = {}
-var _water_material: Material = null
+var _water_materials: Dictionary = {}
 var _wall_lantern_material: Material = null
+var _lighting_profile_controller: SeedLightingFrame = null
 var _pending_wall_lanterns: Array[Dictionary] = []
 var _emissive_material_pool: Dictionary = {}
 var _emissive_bindings: Array[Dictionary] = []
@@ -246,18 +250,49 @@ func _get_v2_surface_material(key: String, facade_layer: int = -1) -> ShaderMate
 	return mat
 
 
-func _get_water_material() -> Material:
-	if _water_material != null:
-		return _water_material
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.08, 0.27, 0.39, 1.0)
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.08
-	mat.metallic = 0.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.set_meta("is_water_surface", true)
-	mat.set_meta("water_domain", "harbor_sea")
-	_water_material = mat
+func _get_vertex_pbr_shader() -> Shader:
+	if _vertex_pbr_shader != null:
+		return _vertex_pbr_shader
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform bool use_vertex_color = true;
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.85;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.04;
+uniform vec4 emissive_color : source_color = vec4(1.0, 0.72, 0.26, 1.0);
+uniform float emissive_strength : hint_range(0.0, 12.0) = 0.0;
+uniform float wetness_factor : hint_range(0.0, 1.0) = 0.0;
+uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
+uniform float exposure_factor : hint_range(0.2, 2.5) = 1.0;
+uniform float seed_vr_wet_roughness_floor : hint_range(0.05, 0.8) = 0.22;
+uniform float seed_vr_puddle_roughness_floor : hint_range(0.04, 0.5) = 0.12;
+void fragment() {
+	vec3 col = albedo_color.rgb;
+	if (use_vertex_color) {
+		col *= COLOR.rgb;
+	}
+	ALBEDO = col;
+	float r = mix(roughness_val, max(seed_vr_wet_roughness_floor, roughness_val * 0.55), wetness_factor * (1.0 - metallic_val));
+	ROUGHNESS = clamp(r, 0.04, 1.0);
+	METALLIC = metallic_val;
+	EMISSION = emissive_color.rgb * emissive_strength;
+}
+"""
+	_vertex_pbr_shader = sh
+	return _vertex_pbr_shader
+
+
+func _get_spine_water_material(kind: StringName) -> ShaderMaterial:
+	var key: String = String(kind).strip_edges().to_lower()
+	if _water_materials.has(key):
+		return _water_materials[key] as ShaderMaterial
+	var mat: ShaderMaterial = WaterDomainRenderer.water_material(kind)
+	if mat != null:
+		mat.set_meta("is_water_surface", true)
+		mat.set_meta("water_domain", key)
+		mat.set_meta("water_spine_material", true)
+		_water_materials[key] = mat
 	return mat
 
 
@@ -501,6 +536,43 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	if bool(options.get("with_urban_zones", true)):
 		urban_zones_summary = _build_urban_zone_clusters(active_mp, root_node, with_collision, errors)
 
+	# 8c3. WP-A6 Single-Spine Multi-Level Landmark Precinct Compounds + 5-Capital Terrace Infill & Road Verge
+	#      Strictly uses already-resident capital GLBs, batched into MultiMeshInstance3D (<= 4 compound + <= 8 infill),
+	#      never blocks Flagship Hall doorways, masterplan camera LOS, or Citadel H3/V1 spire sightlines.
+	var precinct_compounds_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"culture_archetype": "",
+		"compound_count": 0,
+		"total_placements": 0,
+		"multimesh_batches": 0,
+		"retaining_plinth_count": 0,
+		"compounds": [],
+	}
+	var terrace_infill_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"total_placements": 0,
+		"multimesh_batches": 0,
+		"road_verge_count": 0,
+		"coverage": {},
+	}
+	var resident_assets_early: Dictionary = {}
+	for k: Variant in (bld_stats.get("unique_assets", {}) as Dictionary).keys():
+		resident_assets_early[str(k)] = true
+	for k: Variant in (prop_stats.get("unique_assets", {}) as Dictionary).keys():
+		resident_assets_early[str(k)] = true
+	if bool(options.get("with_terrace_spine", true)):
+		var ts_res: Dictionary = _build_capital_precincts_and_terrace_infill(
+			active_mp,
+			root_node,
+			flagship_halls_summary,
+			resident_assets_early,
+			errors
+		)
+		precinct_compounds_summary = ts_res.get("precinct_compounds", precinct_compounds_summary) as Dictionary
+		terrace_infill_summary = ts_res.get("terrace_infill", terrace_infill_summary) as Dictionary
+
 	# 8d. Wave 2 (W2-06) + WP-MOD-3B: Instanced MultiMeshInstance3D Overhead Lantern Festoon Cables
 	#     with strict live-building OBB wall anchoring and grounded wrought-iron anchor lamp posts.
 	var festoon_res: Dictionary = _build_overhead_festoons(active_mp, root_node, buildings_root)
@@ -609,6 +681,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 		"waterfront_alignment": waterfront_alignment_report,
 		"district_deck_craft": district_deck_craft_summary,
 		"urban_zone_clusters": urban_zones_summary,
+		"precinct_compounds": precinct_compounds_summary,
+		"terrace_infill": terrace_infill_summary,
 		"terrace_slabs": terrace_count,
 		"water_planes": water_count,
 		"road_meshes": int(road_stats.get("road_meshes", 0)),
@@ -643,6 +717,8 @@ func hydrate_masterplan(masterplan: Dictionary, options: Dictionary = {}) -> Dic
 	root_node.set_meta("waterfront_alignment", waterfront_alignment_report)
 	root_node.set_meta("district_deck_craft", district_deck_craft_summary)
 	root_node.set_meta("urban_zone_clusters", urban_zones_summary)
+	root_node.set_meta("precinct_compounds", precinct_compounds_summary)
+	root_node.set_meta("terrace_infill", terrace_infill_summary)
 	_mounted_roots.append(root_node)
 	_last_report = report
 	return report
@@ -687,6 +763,30 @@ static func teardown_scene(scene_root: Node3D) -> void:
 					u_mmi.multimesh.instance_count = 0
 					u_mmi.multimesh = null
 				u_mmi.material_override = null
+	for batch_root_name: String in ["PrecinctCompounds", "TerraceInfill"]:
+		var br: Node = scene_root.get_node_or_null(batch_root_name)
+		if br != null and is_instance_valid(br):
+			for b_ch: Node in br.get_children():
+				if b_ch is MultiMeshInstance3D:
+					var b_mmi: MultiMeshInstance3D = b_ch as MultiMeshInstance3D
+					if b_mmi.multimesh != null:
+						b_mmi.multimesh.mesh = null
+						b_mmi.multimesh.instance_count = 0
+						b_mmi.multimesh = null
+					b_mmi.material_override = null
+				elif b_ch is MeshInstance3D:
+					(b_ch as MeshInstance3D).mesh = null
+					(b_ch as MeshInstance3D).material_override = null
+	var w_root: Node = scene_root.get_node_or_null("Water")
+	if w_root != null and is_instance_valid(w_root):
+		var w_stack: Array[Node] = [w_root]
+		while not w_stack.is_empty():
+			var w_cur: Node = w_stack.pop_back()
+			if w_cur is MeshInstance3D:
+				(w_cur as MeshInstance3D).mesh = null
+				(w_cur as MeshInstance3D).material_override = null
+			for w_ch: Node in w_cur.get_children():
+				w_stack.append(w_ch)
 	GrandFlagshipHalls.teardown_flagship_halls(scene_root)
 	var h_node: Node = scene_root.get_node_or_null("MasterplanHorizon")
 	if h_node != null and is_instance_valid(h_node):
@@ -694,6 +794,11 @@ static func teardown_scene(scene_root: Node3D) -> void:
 			h_node.call("detach_from_world")
 	var l_root: Node = scene_root.get_node_or_null("Lighting")
 	if l_root != null:
+		var prof_ctrl_v: Variant = l_root.get_meta("lighting_profile_controller", null)
+		var prof_owner: StringName = StringName(str(l_root.get_meta("lighting_profile_owner", "")))
+		if prof_ctrl_v is SeedLightingFrame and not String(prof_owner).is_empty():
+			(prof_ctrl_v as SeedLightingFrame).withdraw_profile(prof_owner)
+		l_root.remove_meta("lighting_profile_controller")
 		var wv2: Node = l_root.get_node_or_null("MasterplanAtmosphereV2")
 		if wv2 != null and is_instance_valid(wv2) and wv2.has_method("shutdown"):
 			wv2.call("shutdown")
@@ -716,8 +821,10 @@ func cleanup() -> void:
 	_surface_materials.clear()
 	_emissive_material_pool.clear()
 	_emissive_bindings.clear()
-	_water_material = null
+	_water_materials.clear()
 	_wall_lantern_material = null
+	_lighting_profile_controller = null
+	_vertex_pbr_shader = null
 	_pending_wall_lanterns.clear()
 	_mesh_local_bounds_cache.clear()
 	_terrace_elevation_rects.clear()
@@ -766,38 +873,28 @@ func _build_lighting_rig(
 	sun.name = "SunLight"
 	var wenv := WorldEnvironment.new()
 	wenv.name = "WorldEnvironment"
-	var env := Environment.new()
-	var sky := Sky.new()
-	var psky := ProceduralSkyMaterial.new()
-	sky.sky_material = psky
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	wenv.environment = env
 	lighting.add_child(sun)
 	lighting.add_child(wenv)
 
+	if _lighting_profile_controller == null:
+		_lighting_profile_controller = LightingFrame.new()
+	var city_id: String = str(_masterplan.get("cityId", "capital_default"))
+	var profile_owner := StringName("capital_masterplan:%s:%s" % [city_id, weather_condition])
+	var profile_mods: Dictionary = {
+		"fog_density_mul": 1.18 if weather_condition == "night" else 0.92,
+		"fog_height_offset_m": 0.0,
+		"ambient_mul": 0.85 if weather_condition == "night" else 1.0,
+		"exposure_bias": 0.0,
+	}
+	_lighting_profile_controller.request_profile(profile_owner, profile_mods)
+	lighting.set_meta("lighting_profile_controller", _lighting_profile_controller)
+	lighting.set_meta("lighting_profile_owner", String(profile_owner))
+
 	if weather_condition == "night":
-		# Keep ProceduralSkyMaterial on standalone masterplan night rig so both Godot Forward+
-		# and SeedSceneSnapshotExporter read the exact deep coastal midnight indigo sky palette.
 		var nf: Dictionary = lighting_frame if not lighting_frame.is_empty() else LightingFrame.resolve_v5_baseline_frame("night", quality_tier, {
 			"sun_azimuth_degrees": 215.0,
 		})
 		LightingFrame.apply_lighting_frame(nf, sun, wenv, lighting, null)
-		if wenv.environment != null:
-			env = wenv.environment
-		if env.sky == null:
-			env.sky = sky
-		env.sky.sky_material = psky
-		psky.sky_top_color = Color(0.014, 0.030, 0.082)
-		psky.sky_horizon_color = Color(0.042, 0.078, 0.165)
-		psky.ground_horizon_color = Color(0.045, 0.068, 0.130)
-		psky.ground_bottom_color = Color(0.024, 0.036, 0.068)
-		env.ambient_light_color = Color(0.11, 0.18, 0.36)
-		env.ambient_light_energy = 0.13
-		env.fog_enabled = true
-		env.volumetric_fog_enabled = false
-		env.fog_density = 0.00058
-		env.fog_light_color = Color(0.042, 0.075, 0.155)
 		var ws := _MasterplanWeatherStateNode.new()
 		ws.name = "MasterplanNightWeatherState"
 		ws.wet_gloss_01 = 0.38
@@ -810,40 +907,10 @@ func _build_lighting_rig(
 			_attach_atmosphere_v2(lighting, _masterplan, sun, wenv, weather_condition, quality_tier, true)
 		return lighting
 
-	# Sun shining warmly from South-East-Up (basis.z = direction toward sun)
-	# so north-facing cameras (01, 05, 06, 07, 08) & west/east vistas have crisp 3/4 relief shadows.
-	var to_sun := Vector3(0.42, 0.72, 0.55).normalized()
-	sun.transform = Transform3D(Basis.looking_at(-to_sun, Vector3.UP), Vector3.ZERO)
-	sun.light_color = Color(1.0, 0.95, 0.87)
-	sun.light_energy = 1.48
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 650.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-
-	psky.sky_top_color = Color(0.18, 0.43, 0.77)
-	psky.sky_horizon_color = Color(0.75, 0.85, 0.93)
-	psky.ground_horizon_color = Color(0.48, 0.54, 0.54)
-	psky.ground_bottom_color = Color(0.24, 0.30, 0.33)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.64, 0.73, 0.82)
-	env.ambient_light_energy = 0.68
-	env.ambient_light_sky_contribution = 0.76
-	if ClassDB.class_has_integer_constant(&"Environment", &"TONE_MAPPER_AGX"):
-		env.tonemap_mode = ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX")
-	else:
-		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.04
-	env.tonemap_white = 6.0
-	env.fog_enabled = true
-	env.fog_density = 0.00038
-	env.fog_light_color = Color(0.72, 0.82, 0.91)
-
-	# When an explicit non-default weather preset or SeedLightingFrame sync is requested,
-	# drive DirectionalLight3D + WorldEnvironment directly through SeedLightingFrame.
-	var use_frame_sync: bool = (weather_condition != "noon_clear") or bool(options.get("use_lighting_frame", false))
-	if use_frame_sync:
-		var eff_frame: Dictionary = lighting_frame if not lighting_frame.is_empty() else LightingFrame.resolve_dual_benchmark_frame(weather_condition, quality_tier)
-		LightingFrame.apply_lighting_frame(eff_frame, sun, wenv, lighting, null)
+	# Drive DirectionalLight3D + WorldEnvironment exclusively through SeedLightingFrame
+	# (zero direct Environment mutations outside SeedLightingFrame).
+	var eff_frame: Dictionary = lighting_frame if not lighting_frame.is_empty() else LightingFrame.resolve_dual_benchmark_frame(weather_condition, quality_tier)
+	LightingFrame.apply_lighting_frame(eff_frame, sun, wenv, lighting, null)
 	if bool(options.get("with_atmosphere_v2", true)):
 		_attach_atmosphere_v2(lighting, _masterplan, sun, wenv, weather_condition, quality_tier, false)
 	lighting.set_meta("weather_condition", weather_condition)
@@ -1767,7 +1834,8 @@ func _build_accent_fixture_lights(
 	var shop_count: int = 0
 	var placed_lamp_xz: Array[Vector2] = []
 	var primary_lights: Array[OmniLight3D] = []
-	var max_night_lights: int = 96
+	var perf_cfg: Dictionary = WorldgenConfig.get_section("perf_guardrails")
+	var max_night_lights: int = maxi(4, int(perf_cfg.get("outer_capital_max_night_lights", 28)))
 
 	for p_raw: Variant in (masterplan.get("props", []) as Array):
 		if not (p_raw is Dictionary):
@@ -2067,30 +2135,39 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 		_water_bed_rects.append({"x0": 3640.0, "x1": 4400.0, "z0": 1060.0, "z1": 1260.0, "y": 10.22})
 		var wr_ms := Node3D.new()
 		wr_ms.name = "Water"
-		wr_ms.add_child(_create_water_rect_mesh(
+		_mount_capital_water_body(
+			wr_ms,
 			"Water_DawnwaterRiver",
-			3640.0, 4400.0, 1060.0, 1260.0, 13.72,
+			&"temperate_river",
+			3640.0, 4400.0, 1060.0, 1260.0, 13.72, 10.22,
+			Vector2(1.0, 0.0), 0.85, "river_bank",
 			Color(0.11, 0.36, 0.44, 1.0), Color(0.08, 0.28, 0.39, 1.0),
 			"masterplan_water:dawnwater_river"
-		))
+		)
 		return wr_ms
 	if city_id == "capital_emeraldbough_whitebirch":
 		_water_bed_rects.append({"x0": 4348.0, "x1": 4436.0, "z0": -2066.0, "z1": -1990.0, "y": 52.12})
 		_water_bed_rects.append({"x0": 4424.0, "x1": 4454.0, "z0": -2164.0, "z1": -2142.0, "y": 64.85})
 		var wr_eb := Node3D.new()
 		wr_eb.name = "Water"
-		wr_eb.add_child(_create_water_rect_mesh(
+		_mount_capital_water_body(
+			wr_eb,
 			"Water_SilverbrookCanal",
-			4348.0, 4436.0, -2066.0, -1990.0, 55.62,
+			&"canal",
+			4348.0, 4436.0, -2066.0, -1990.0, 55.62, 52.12,
+			Vector2(0.0, 1.0), 0.48, "stone_canal",
 			Color(0.10, 0.39, 0.42, 1.0), Color(0.07, 0.30, 0.35, 1.0),
 			"masterplan_water:silverbrook_canal"
-		))
-		wr_eb.add_child(_create_water_rect_mesh(
+		)
+		_mount_capital_water_body(
+			wr_eb,
 			"Water_MoonwellBasin",
-			4424.0, 4454.0, -2164.0, -2142.0, 67.35,
+			&"basin",
+			4424.0, 4454.0, -2164.0, -2142.0, 67.35, 64.85,
+			Vector2(0.0, 0.0), 0.05, "basin_rim",
 			Color(0.14, 0.46, 0.52, 1.0), Color(0.10, 0.36, 0.45, 1.0),
 			"masterplan_water:moonwell_basin"
-		))
+		)
 		return wr_eb
 
 	var min_elev: float = INF
@@ -2107,95 +2184,107 @@ func _build_coastal_water(masterplan: Dictionary) -> Node3D:
 	var x1: float = float(bounds[2]) + 640.0
 	var z_north: float = -340.0
 	var z_south: float = float(bounds[3]) + 520.0
-	_water_bed_rects.append({"x0": x0, "x1": x1, "z0": z_north, "z1": z_south, "y": HARBOR_WATER_Y_M - 3.5})
+	var bed_y: float = HARBOR_WATER_Y_M - 3.5
+	_water_bed_rects.append({"x0": x0, "x1": x1, "z0": z_north, "z1": z_south, "y": bed_y})
 
 	var water_root := Node3D.new()
 	water_root.name = "Water"
-
-	# Subdivided water grid so near-plane clipping and color gradient stay crisp.
-	var nx: int = 24
-	var nz: int = 16
-	var positions := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-
-	for iz: int in range(nz + 1):
-		var tz: float = float(iz) / float(nz)
-		var wz: float = lerpf(z_north, z_south, tz)
-		# Deeper sapphire further south into open sea, turquoise-teal inside inner harbor
-		var depth_t: float = clampf((wz + 260.0) / 340.0, 0.0, 1.0)
-		var col := Color(
-			lerpf(0.11, 0.05, depth_t),
-			lerpf(0.32, 0.19, depth_t),
-			lerpf(0.42, 0.32, depth_t),
-			1.0
-		)
-		for ix: int in range(nx + 1):
-			var tx: float = float(ix) / float(nx)
-			var wx: float = lerpf(x0, x1, tx)
-			positions.append(Vector3(wx, HARBOR_WATER_Y_M, wz))
-			normals.append(Vector3.UP)
-			colors.append(col)
-			uvs.append(Vector2(wx * 0.025, wz * 0.025))
-
-	for iz: int in range(nz):
-		for ix: int in range(nx):
-			var i00: int = iz * (nx + 1) + ix
-			var i10: int = i00 + 1
-			var i01: int = i00 + (nx + 1)
-			var i11: int = i01 + 1
-			indices.append(i00)
-			indices.append(i10)
-			indices.append(i11)
-			indices.append(i00)
-			indices.append(i11)
-			indices.append(i01)
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, _get_water_material())
-
-	var mi := MeshInstance3D.new()
-	mi.name = "Water_HarborBasin"
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("is_water_surface", true)
-	mi.set_meta("mesh_source", "masterplan_water")
-	mi.set_meta("chunk_coord", Vector2i(0, 0))
-	mi.set_meta("surface_zone", "water")
-	mi.set_meta("owner_id", "masterplan_water:harbor_basin")
-	water_root.add_child(mi)
+	_mount_capital_water_body(
+		water_root,
+		"Water_HarborBasin",
+		&"harbor",
+		x0, x1, z_north, z_south, HARBOR_WATER_Y_M, bed_y,
+		Vector2(0.18, 0.98), 0.28, "harbor_quay",
+		Color(0.11, 0.32, 0.42, 1.0), Color(0.05, 0.19, 0.32, 1.0),
+		"masterplan_water:harbor_basin",
+		24, 16
+	)
 	return water_root
 
 
-func _create_water_rect_mesh(
-	node_name: String,
+func _sample_water_body_bed_y(wx: float, wz: float, x0: float, x1: float, z0: float, z1: float, surface_y: float, deep_bed_y: float) -> float:
+	var d_edge: float = minf(minf(wx - x0, x1 - wx), minf(wz - z0, z1 - wz))
+	var shore_t: float = clampf(d_edge / 14.0, 0.0, 1.0)
+	var shallow_y: float = surface_y - 0.35
+	return lerpf(shallow_y, deep_bed_y, shore_t)
+
+
+func _mount_capital_water_body(
+	parent: Node3D,
+	body_id: String,
+	kind: StringName,
 	x0: float,
 	x1: float,
 	z0: float,
 	z1: float,
-	water_y: float,
+	surface_y: float,
+	deep_bed_y: float,
+	flow_dir: Vector2,
+	flow_mps: float,
+	shore_style: String,
 	col_near: Color,
 	col_far: Color,
-	owner_id: String
-) -> MeshInstance3D:
-	var nx: int = 12
-	var nz: int = 8
+	owner_id: String,
+	nx: int = 16,
+	nz: int = 12
+) -> Node3D:
+	var poly := PackedVector2Array([
+		Vector2(x0, z0),
+		Vector2(x1, z0),
+		Vector2(x1, z1),
+		Vector2(x0, z1),
+	])
+	var bed_sampler: Callable = func(wx: float, wz: float) -> float:
+		return _sample_water_body_bed_y(wx, wz, x0, x1, z0, z1, surface_y, deep_bed_y)
+	var body_spec: Dictionary = {
+		"id": body_id,
+		"kind": kind,
+		"polygon": poly,
+		"surface_y": surface_y,
+		"bed_sampler": bed_sampler,
+		"flow_dir": flow_dir,
+		"flow_mps": flow_mps,
+		"shore_style": shore_style,
+		"owner_id": owner_id,
+	}
+	var body_node: Node3D = WaterDomainRenderer.mount_body(parent, body_spec)
+	if body_node == null:
+		body_node = Node3D.new()
+		body_node.name = body_id
+		if parent != null and is_instance_valid(parent):
+			parent.add_child(body_node)
+	body_node.name = body_id
+	body_node.set_meta("is_water_surface", true)
+	body_node.set_meta("water_body_id", body_id)
+	body_node.set_meta("water_kind", String(kind))
+	body_node.set_meta("water_spine_mounted", true)
+	body_node.set_meta("owner_id", owner_id)
+
+	# If WP-A2's full SeedWaterDomainRenderer.mount_body already attached UV2-bearing
+	# shoreline + open-sheet MeshInstance3D children, preserve them directly with zero duplication.
+	var has_mesh_child: bool = false
+	var scan_stack: Array[Node] = [body_node]
+	while not scan_stack.is_empty():
+		var cur: Node = scan_stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
+			has_mesh_child = true
+			break
+		for ch: Node in cur.get_children():
+			scan_stack.append(ch)
+	if has_mesh_child:
+		return body_node
+
+	# WP-0 stub compatibility: attach UV2-populated water surface using authoritative
+	# SeedWaterDomainRenderer.water_material(kind) (`seed_water_surface.gdshader` / `river_surface.gdshader`).
 	var positions := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
 	var indices := PackedInt32Array()
+	var water_cfg: Dictionary = WorldgenConfig.get_section("water")
+	var band_w: float = maxf(2.0, float(water_cfg.get("shoreline_band_width_m", 12.0)))
+
 	for iz: int in range(nz + 1):
 		var tz: float = float(iz) / float(nz)
 		var wz: float = lerpf(z0, z1, tz)
@@ -2203,10 +2292,16 @@ func _create_water_rect_mesh(
 		for ix: int in range(nx + 1):
 			var tx: float = float(ix) / float(nx)
 			var wx: float = lerpf(x0, x1, tx)
-			positions.append(Vector3(wx, water_y, wz))
+			var d_edge: float = minf(minf(wx - x0, x1 - wx), minf(wz - z0, z1 - wz))
+			var bed_y: float = _sample_water_body_bed_y(wx, wz, x0, x1, z0, z1, surface_y, deep_bed_y)
+			var depth_m: float = maxf(0.15, surface_y - bed_y)
+			var signed_shore_m: float = minf(d_edge, band_w * 3.0)
+			positions.append(Vector3(wx, surface_y, wz))
 			normals.append(Vector3.UP)
 			colors.append(col)
-			uvs.append(Vector2(wx * 0.03, wz * 0.03))
+			uvs.append(Vector2(wx * 0.025, wz * 0.025))
+			uv2s.append(Vector2(depth_m, signed_shore_m))
+
 	for iz: int in range(nz):
 		for ix: int in range(nx):
 			var i00: int = iz * (nx + 1) + ix
@@ -2219,26 +2314,36 @@ func _create_water_rect_mesh(
 			indices.append(i00)
 			indices.append(i11)
 			indices.append(i01)
+
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = positions
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 	arrays[Mesh.ARRAY_INDEX] = indices
+
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, _get_water_material())
+	var water_mat: ShaderMaterial = _get_spine_water_material(kind)
+	if water_mat != null:
+		mesh.surface_set_material(0, water_mat)
+
 	var mi := MeshInstance3D.new()
-	mi.name = node_name
+	mi.name = "%s_Surface" % body_id
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("is_water_surface", true)
-	mi.set_meta("mesh_source", "masterplan_water")
+	mi.set_meta("water_body_id", body_id)
+	mi.set_meta("water_kind", String(kind))
+	mi.set_meta("water_spine_mounted", true)
+	mi.set_meta("mesh_source", "masterplan_water_spine")
 	mi.set_meta("chunk_coord", Vector2i(int(floor((x0 + x1) * 0.5 / 32.0)), int(floor((z0 + z1) * 0.5 / 32.0))))
 	mi.set_meta("surface_zone", "water")
 	mi.set_meta("owner_id", owner_id)
-	return mi
+	body_node.add_child(mi)
+	return body_node
 
 
 # ============================================================================
@@ -3437,6 +3542,8 @@ func _build_roads(masterplan: Dictionary, parent: Node3D, clearance_idx: Diction
 				chunk_c, "curb", "road_relief:%s" % rid
 			)
 			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			rmi.visibility_range_end = 260.0
+			rmi.visibility_range_end_margin = 24.0
 			rmi.set_meta("road_id", rid)
 			rmi.set_meta("street_relief_metrics", r_metrics)
 			mi.add_child(rmi)
@@ -3576,6 +3683,8 @@ func _build_waterfront_quays(
 		"waterfront_quay:%s" % city_id
 	)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = 360.0
+	mi.visibility_range_end_margin = 32.0
 	mi.set_meta("street_relief_metrics", q_metrics)
 	quays_root.add_child(mi)
 
@@ -4390,16 +4499,17 @@ func _emit_articulated_retaining_face(
 		return
 
 
-func _get_wall_lantern_material() -> StandardMaterial3D:
-	if _wall_lantern_material != null:
-		return _wall_lantern_material
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.00, 0.82, 0.44, 1.0)
-	mat.roughness = 0.26
-	mat.metallic = 0.05
-	mat.emission_enabled = true
-	mat.emission = Color(1.00, 0.72, 0.26, 1.0)
-	mat.emission_energy_multiplier = 1.45
+func _get_wall_lantern_material() -> ShaderMaterial:
+	if _wall_lantern_material != null and _wall_lantern_material is ShaderMaterial:
+		return _wall_lantern_material as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_vertex_pbr_shader()
+	mat.set_shader_parameter("albedo_color", Color(1.00, 0.82, 0.44, 1.0))
+	mat.set_shader_parameter("use_vertex_color", false)
+	mat.set_shader_parameter("roughness_val", 0.26)
+	mat.set_shader_parameter("metallic_val", 0.05)
+	mat.set_shader_parameter("emissive_color", Color(1.00, 0.72, 0.26, 1.0))
+	mat.set_shader_parameter("emissive_strength", 1.45)
 	_wall_lantern_material = mat
 	_emissive_bindings.append({
 		"pool_key": "wall_lantern_sconces",
@@ -5685,17 +5795,20 @@ static func _craft_push_box(
 	_craft_push_quad(buf, Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(1.0, 0.0, 0.0), side_c)
 
 
-func _get_district_craft_material(kind: String) -> StandardMaterial3D:
+func _get_district_craft_material(kind: String) -> ShaderMaterial:
 	if _district_craft_materials.has(kind):
-		return _district_craft_materials[kind] as StandardMaterial3D
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
+		return _district_craft_materials[kind] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_vertex_pbr_shader()
+	mat.set_shader_parameter("albedo_color", Color(1.0, 1.0, 1.0, 1.0))
+	mat.set_shader_parameter("use_vertex_color", true)
+	mat.set_shader_parameter("emissive_strength", 0.0)
 	if kind == "metal":
-		mat.roughness = 0.36
-		mat.metallic = 0.82
+		mat.set_shader_parameter("roughness_val", 0.36)
+		mat.set_shader_parameter("metallic_val", 0.82)
 	else:
-		mat.roughness = 0.86
-		mat.metallic = 0.04
+		mat.set_shader_parameter("roughness_val", 0.86)
+		mat.set_shader_parameter("metallic_val", 0.04)
 	_district_craft_materials[kind] = mat
 	return mat
 
@@ -6323,14 +6436,555 @@ static func _make_v2_mesh_instance(
 	return mi
 
 
+# ============================================================================
+# 8c3. WP-A6 Multi-Level Landmark Precinct Compounds + 5-Capital Terrace Infill
+# ============================================================================
+
+func _build_capital_precincts_and_terrace_infill(
+	masterplan: Dictionary,
+	root_node: Node3D,
+	flagship_halls_summary: Dictionary,
+	resident_asset_set: Dictionary,
+	out_errors: Array[String]
+) -> Dictionary:
+	var city_id: String = str(masterplan.get("cityId", ""))
+	var culture_arch: StringName = TerracePlan.infer_culture_archetype(masterplan)
+	var tcfg: Dictionary = WorldgenConfig.get_section("terraces")
+	var pcfg: Dictionary = tcfg.get("precinct_compounds", {}) as Dictionary
+	var max_compound_batches: int = maxi(1, int(pcfg.get("max_compound_batches_per_capital", 4)))
+	var max_infill_batches: int = maxi(1, int(tcfg.get("max_new_batches", 8)))
+
+	# Build strictly resident GLB IDs & role hints from this capital's already-hydrated buildings/props.
+	var asset_roles: Dictionary = {}
+	var resident_list: Array[String] = []
+	var seen_res: Dictionary = {}
+	for b_raw: Variant in (masterplan.get("buildings", []) as Array):
+		if b_raw is Dictionary:
+			var aid: String = str((b_raw as Dictionary).get("assetId", "")).strip_edges()
+			if not aid.is_empty():
+				if not asset_roles.has(aid):
+					asset_roles[aid] = str((b_raw as Dictionary).get("role", ""))
+				if not seen_res.has(aid) and (resident_asset_set.is_empty() or resident_asset_set.has(aid)):
+					seen_res[aid] = true
+					resident_list.append(aid)
+	for p_raw: Variant in (masterplan.get("props", []) as Array):
+		if p_raw is Dictionary:
+			var aid: String = str((p_raw as Dictionary).get("assetId", "")).strip_edges()
+			if not aid.is_empty():
+				if not asset_roles.has(aid):
+					asset_roles[aid] = str((p_raw as Dictionary).get("propRole", ""))
+				if not seen_res.has(aid) and (resident_asset_set.is_empty() or resident_asset_set.has(aid)):
+					seen_res[aid] = true
+					resident_list.append(aid)
+	resident_list.sort()
+	var resident_ids := PackedStringArray(resident_list)
+
+	# Build terrace bands strictly from actual walkable terrace slabs (zero open harbor/river voids).
+	var plan_with_slabs: Dictionary = masterplan.duplicate(false)
+	if not _terrace_elevation_rects.is_empty():
+		plan_with_slabs["terrace_slabs"] = _terrace_elevation_rects
+	var terrace_bands: Array[Dictionary] = TerracePlan.bands_from_masterplan(plan_with_slabs, &"")
+
+	# Assemble spatial & LOS occupied guards (buildings, props, flagship halls + doorways, roads, plazas, water, cameras).
+	var occupied: Array = []
+	occupied.append({"kind": "asset_roles", "roles": asset_roles})
+	occupied.append({"kind": "ground_sampler", "sampler": Callable(self, "_sample_capital_terrace_y")})
+
+	for wb: Dictionary in _water_bed_rects:
+		occupied.append({
+			"kind": "water_rect",
+			"x0": float(wb["x0"]), "x1": float(wb["x1"]),
+			"z0": float(wb["z0"]), "z1": float(wb["z1"]),
+			"y": float(wb["y"]) + 3.5,
+		})
+
+	for b_raw: Variant in (masterplan.get("buildings", []) as Array):
+		if b_raw is Dictionary:
+			var b: Dictionary = b_raw as Dictionary
+			occupied.append({
+				"kind": "box",
+				"posM": b.get("posM", [0.0, 0.0, 0.0]),
+				"footprintM": b.get("footprintM", [6.0, 6.0, 8.0]),
+				"yawDeg": float(b.get("yawDeg", 0.0)),
+				"is_anchor": true,
+			})
+
+	for p_raw: Variant in (masterplan.get("props", []) as Array):
+		if p_raw is Dictionary:
+			var p: Dictionary = p_raw as Dictionary
+			occupied.append({
+				"kind": "box",
+				"posM": p.get("posM", [0.0, 0.0, 0.0]),
+				"footprintM": p.get("footprintM", [1.2, 1.2, 2.2]),
+				"yawDeg": float(p.get("yawDeg", 0.0)),
+				"is_anchor": true,
+			})
+
+	for r_raw: Variant in (masterplan.get("roads", []) as Array):
+		if not (r_raw is Dictionary):
+			continue
+		var r: Dictionary = r_raw as Dictionary
+		var cs: Dictionary = r.get("crossSection", {}) as Dictionary
+		var hw: float = float(cs.get("carriagewayWidthM", 6.0)) * 0.5 + float(cs.get("gutterWidthM", 0.0)) + float(cs.get("curbWidthM", 0.0))
+		var pts: Array = r.get("centerlineXYZ", []) as Array
+		var rid: String = str(r.get("id", ""))
+		for k: int in range(pts.size() - 1):
+			occupied.append({
+				"kind": "road_segment",
+				"road_id": rid,
+				"a": pts[k],
+				"b": pts[k + 1],
+				"half_width_m": hw,
+			})
+
+	for pl_raw: Variant in (masterplan.get("plazas", []) as Array):
+		if pl_raw is Dictionary:
+			var pl: Dictionary = pl_raw as Dictionary
+			occupied.append({
+				"kind": "plaza_ring",
+				"centerXYZ": pl.get("centerXYZ", [0.0, 0.0, 0.0]),
+				"outerRadiusM": float(pl.get("outerRadiusM", 14.0)),
+			})
+
+	for cam_raw: Variant in (masterplan.get("masterplan_cameras", []) as Array):
+		if cam_raw is Dictionary:
+			var cam: Dictionary = cam_raw as Dictionary
+			occupied.append({
+				"kind": "camera_ray",
+				"eyeM": cam.get("eyeM", [0.0, 0.0, 0.0]),
+				"targetM": cam.get("targetM", [0.0, 0.0, 0.0]),
+				"min_clearance_m": maxf(2.0, float(cam.get("minWallClearanceM", 2.0))),
+			})
+
+	# Protect Citadel H3/V1 spire sightlines to L18/L20 on the harbor megacity.
+	if city_id == "pilot_port_hydro_megacity":
+		occupied.append({"kind": "camera_ray", "eye": Vector3(-204.0, 43.62, -548.0), "target": Vector3(192.0, 136.0, -1144.0), "min_clearance_m": 4.0})
+		occupied.append({"kind": "camera_ray", "eye": Vector3(-204.0, 43.62, -548.0), "target": Vector3(544.0, 152.0, -1184.0), "min_clearance_m": 4.0})
+		occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(192.0, 136.0, -1144.0), "min_clearance_m": 4.0})
+		occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(544.0, 152.0, -1184.0), "min_clearance_m": 4.0})
+
+	# Collect qualifying landmarks: all Grand Flagship Halls + major standalone landmark buildings.
+	var landmarks: Array = []
+	for h_raw: Variant in (flagship_halls_summary.get("halls", []) as Array):
+		if not (h_raw is Dictionary):
+			continue
+		var hm: Dictionary = h_raw as Dictionary
+		occupied.append({
+			"kind": "box",
+			"posM": hm.get("pos_m", [0.0, 0.0, 0.0]),
+			"footprintM": hm.get("dimensions_m", [20.0, 24.0, 16.0]),
+			"yawDeg": float(hm.get("yaw_deg", 0.0)),
+			"is_anchor": true,
+		})
+		occupied.append({
+			"kind": "doorway_corridor",
+			"origin": hm.get("portal_threshold_world", hm.get("pos_m", [0.0, 0.0, 0.0])),
+			"outward": hm.get("portal_outward_world", [0.0, 0.0, 1.0]),
+			"width_m": float(hm.get("portal_width_m", 4.8)) + 3.4,
+			"depth_m": 24.0,
+		})
+		var lm_hall: Dictionary = hm.duplicate(true)
+		lm_hall["is_flagship_hall"] = true
+		landmarks.append(lm_hall)
+
+	for b_raw: Variant in (masterplan.get("buildings", []) as Array):
+		if b_raw is Dictionary:
+			var b: Dictionary = b_raw as Dictionary
+			var fp: Array = b.get("footprintM", [0.0, 0.0, 0.0]) as Array
+			if fp.size() >= 2 and maxf(float(fp[0]), float(fp[1])) >= float(pcfg.get("min_landmark_footprint_m", 14.0)):
+				landmarks.append(b)
+
+	var cap_seed: int = abs(city_id.hash()) + 1337
+	var compounds: Array[Dictionary] = TerracePlan.build_precinct_compounds(
+		landmarks,
+		terrace_bands,
+		occupied,
+		resident_ids,
+		culture_arch,
+		cap_seed
+	)
+
+	# Mount PrecinctCompounds (MultiMeshInstance3D <= max_compound_batches + shared V2 retaining stone plinths)
+	var compound_root := Node3D.new()
+	compound_root.name = "PrecinctCompounds"
+	compound_root.set_meta("city_id", city_id)
+	compound_root.set_meta("culture_archetype", String(culture_arch))
+	root_node.add_child(compound_root)
+
+	var all_compound_placements: Array[Dictionary] = []
+	var all_retaining_plinths: Array[Dictionary] = []
+	for comp: Dictionary in compounds:
+		for pl_v: Variant in (comp.get("placements", []) as Array):
+			if pl_v is Dictionary:
+				var pl_d: Dictionary = pl_v as Dictionary
+				all_compound_placements.append(pl_d)
+				var xf: Transform3D = pl_d["xform"] as Transform3D
+				var rad: float = maxf(0.8, float(pl_d.get("footprint_m", 2.0)) * 0.5)
+				occupied.append({
+					"kind": "box",
+					"pos": xf.origin,
+					"radius": rad,
+					"height_m": 4.5,
+					"is_anchor": true,
+				})
+		for rp_v: Variant in (comp.get("retaining_plinths", []) as Array):
+			if rp_v is Dictionary:
+				all_retaining_plinths.append(rp_v as Dictionary)
+
+	var comp_mount: Dictionary = _mount_batched_resident_placements(
+		all_compound_placements,
+		compound_root,
+		"Precinct",
+		max_compound_batches,
+		260.0,
+		out_errors
+	)
+	var plinth_count: int = _mount_precinct_retaining_plinths(all_retaining_plinths, compound_root, city_id)
+
+	# Plan & Mount TerraceInfill + Road Verge (<= max_infill_batches MultiMeshInstance3D batches)
+	var infill_placements: Array[Dictionary] = TerracePlan.infill(
+		terrace_bands,
+		occupied,
+		resident_ids,
+		max_infill_batches,
+		cap_seed + 7919
+	)
+	var infill_root := Node3D.new()
+	infill_root.name = "TerraceInfill"
+	infill_root.set_meta("city_id", city_id)
+	infill_root.set_meta("culture_archetype", String(culture_arch))
+	root_node.add_child(infill_root)
+
+	var infill_mount: Dictionary = _mount_batched_resident_placements(
+		infill_placements,
+		infill_root,
+		"TerraceInfill",
+		max_infill_batches,
+		240.0,
+		out_errors
+	)
+
+	var road_verge_cnt: int = 0
+	for ip: Dictionary in infill_placements:
+		if str(ip.get("anchor_kind", "")) == "road_verge":
+			road_verge_cnt += 1
+
+	var coverage: Dictionary = TerracePlan.measure_terrace_coverage(
+		terrace_bands,
+		occupied,
+		infill_placements,
+		6.0
+	)
+
+	var comp_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"culture_archetype": String(culture_arch),
+		"compound_count": compounds.size(),
+		"total_placements": int(comp_mount.get("instances", 0)),
+		"multimesh_batches": int(comp_mount.get("multimesh_batches", 0)),
+		"retaining_plinth_count": plinth_count,
+		"compounds": compounds,
+	}
+	var infill_summary: Dictionary = {
+		"ok": true,
+		"city_id": city_id,
+		"culture_archetype": String(culture_arch),
+		"total_placements": int(infill_mount.get("instances", 0)),
+		"multimesh_batches": int(infill_mount.get("multimesh_batches", 0)),
+		"road_verge_count": road_verge_cnt,
+		"coverage": coverage,
+	}
+	compound_root.set_meta("precinct_compounds", comp_summary)
+	infill_root.set_meta("terrace_infill", infill_summary)
+	return {
+		"precinct_compounds": comp_summary,
+		"terrace_infill": infill_summary,
+	}
+
+
+func _mount_batched_resident_placements(
+	placements: Array[Dictionary],
+	parent: Node3D,
+	prefix: String,
+	max_batches: int,
+	vis_range_end_m: float,
+	out_errors: Array[String]
+) -> Dictionary:
+	if placements.is_empty() or _asset_hydrator == null:
+		return {"multimesh_batches": 0, "instances": 0, "asset_ids": []}
+
+	# Group placements by resident asset_id
+	var by_asset: Dictionary = {}
+	var asset_order: Array[String] = []
+	for p: Dictionary in placements:
+		var aid: String = str(p.get("asset_id", "")).strip_edges()
+		if aid.is_empty():
+			continue
+		if not by_asset.has(aid):
+			by_asset[aid] = []
+			asset_order.append(aid)
+		(by_asset[aid] as Array).append(p)
+
+	# Sort by instance count descending so highest-impact batches always get budget priority.
+	asset_order.sort_custom(func(a: String, b: String) -> bool:
+		var ca: int = (by_asset[a] as Array).size()
+		var cb: int = (by_asset[b] as Array).size()
+		if ca != cb:
+			return ca > cb
+		return a < b
+	)
+
+	var batches_emitted: int = 0
+	var total_instances: int = 0
+	var mounted_aids: Array[String] = []
+
+	for aid: String in asset_order:
+		if batches_emitted >= max_batches:
+			break
+		var items: Array = by_asset[aid] as Array
+		if items.is_empty():
+			continue
+
+		var h_opts: Dictionary = {
+			"node_name": "%s_Proto_%s" % [prefix, aid.validate_node_name()],
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": false,
+		}
+		var hres: Dictionary = _asset_hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, h_opts) as Dictionary
+		var proto: Node3D = hres.get("node", null) as Node3D
+		var hfrom: String = str(hres.get("hydrated_from", "fallback"))
+		var glb_path: String = str(hres.get("glb_path", ""))
+		if not bool(hres.get("ok", false)) or proto == null or hfrom == "fallback" or glb_path.is_empty():
+			if proto != null and is_instance_valid(proto):
+				proto.free()
+			continue
+
+		var local_aabb: AABB = _get_or_compute_local_mesh_aabb(aid, proto)
+		var min_y: float = local_aabb.position.y if (local_aabb.size.length_squared() > 1e-6 and is_finite(local_aabb.position.y)) else 0.0
+		var parts: Array[Dictionary] = _collect_proto_mesh_parts(proto)
+		if parts.is_empty():
+			proto.free()
+			continue
+
+		# Strictly enforce MultiMesh batch cap (`<= max_batches`).
+		var remaining: int = max_batches - batches_emitted
+		var max_parts_for_asset: int = mini(parts.size(), remaining)
+		var root_xforms: Array[Transform3D] = []
+		for it_v: Variant in items:
+			var it: Dictionary = it_v as Dictionary
+			var xf: Transform3D = it["xform"] as Transform3D
+			var sy: float = maxf(0.1, xf.basis.y.length())
+			var grounded_pos := Vector3(xf.origin.x, xf.origin.y - min_y * sy, xf.origin.z)
+			root_xforms.append(Transform3D(xf.basis, grounded_pos))
+		var inst_count: int = root_xforms.size()
+
+		for pi: int in range(max_parts_for_asset):
+			var part: Dictionary = parts[pi]
+			var part_mesh: Mesh = part["mesh"] as Mesh
+			var part_xform: Transform3D = part["local_xform"] as Transform3D
+			var part_mat: Material = part["material"] as Material
+			var mesh_aabb: AABB = part_mesh.get_aabb()
+
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part_mesh
+			mm.instance_count = inst_count
+			mm.visible_instance_count = inst_count
+
+			var combined_aabb := AABB()
+			var full_xforms: Array[Transform3D] = []
+			var packed_12 := PackedFloat32Array()
+			packed_12.resize(inst_count * 12)
+			for i: int in range(inst_count):
+				var full_xf: Transform3D = root_xforms[i] * part_xform
+				mm.set_instance_transform(i, full_xf)
+				full_xforms.append(full_xf)
+				var b_aabb: AABB = _xform_aabb(full_xf, mesh_aabb)
+				combined_aabb = b_aabb if i == 0 else combined_aabb.merge(b_aabb)
+				var bo: int = i * 12
+				packed_12[bo + 0] = full_xf.basis.x.x
+				packed_12[bo + 1] = full_xf.basis.x.y
+				packed_12[bo + 2] = full_xf.basis.x.z
+				packed_12[bo + 3] = full_xf.basis.y.x
+				packed_12[bo + 4] = full_xf.basis.y.y
+				packed_12[bo + 5] = full_xf.basis.y.z
+				packed_12[bo + 6] = full_xf.basis.z.x
+				packed_12[bo + 7] = full_xf.basis.z.y
+				packed_12[bo + 8] = full_xf.basis.z.z
+				packed_12[bo + 9] = full_xf.origin.x
+				packed_12[bo + 10] = full_xf.origin.y
+				packed_12[bo + 11] = full_xf.origin.z
+			mm.custom_aabb = combined_aabb
+
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "%s_MM_%s_p%d" % [prefix, aid.validate_node_name(), pi]
+			mmi.multimesh = mm
+			mmi.custom_aabb = combined_aabb
+			mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+			mmi.visibility_range_end = vis_range_end_m
+			mmi.visibility_range_end_margin = DEFAULT_PROP_VISIBILITY_MARGIN_M
+			if part_mat != null:
+				mmi.material_override = part_mat
+			mmi.set_meta("entry_id", aid)
+			mmi.set_meta("asset_id", aid)
+			mmi.set_meta("hydrated_from", hfrom)
+			mmi.set_meta("glb_path", glb_path)
+			mmi.set_meta("instance_transforms", full_xforms)
+			mmi.set_meta("instance_transforms_12", packed_12)
+			mmi.set_meta("instanced_count", inst_count)
+			mmi.set_meta("terrace_spine_batch", prefix.to_lower())
+			parent.add_child(mmi)
+			batches_emitted += 1
+
+		proto.free()
+		total_instances += inst_count
+		mounted_aids.append(aid)
+
+	if out_errors.size() < 0:
+		pass
+	return {
+		"multimesh_batches": batches_emitted,
+		"instances": total_instances,
+		"asset_ids": mounted_aids,
+	}
+
+
+func _mount_precinct_retaining_plinths(plinths: Array[Dictionary], parent: Node3D, city_id: String) -> int:
+	if plinths.is_empty():
+		return 0
+	var b := V2MeshBuilder.new()
+	var masonry_prof: Dictionary = _get_capital_masonry_profile(city_id, 11)
+	var wall_pri: int = int(masonry_prof.get("wall_pri", 12))
+	var top_pri: int = int(masonry_prof.get("coping_pri", 13))
+	var wall_col: Color = masonry_prof.get("wall_tint", Color(0.76, 0.78, 0.80, 0.24)) as Color
+	var top_col: Color = masonry_prof.get("coping_tint", Color(0.86, 0.88, 0.88, 0.18)) as Color
+	var uv_top := Vector2(float(top_pri), float(wall_pri))
+	var uv_side := Vector2(float(wall_pri), 12.0)
+
+	var push_oriented_box := func(center: Vector3, half_w: float, half_d: float, y0: float, y1: float, yaw_rad: float, col_t: Color, col_s: Color) -> void:
+		if y1 <= y0 + 0.04:
+			return
+		var rot := Basis(Vector3.UP, yaw_rad)
+		var c00: Vector3 = Vector3(center.x, 0.0, center.z) + rot * Vector3(-half_w, 0.0, -half_d)
+		var c10: Vector3 = Vector3(center.x, 0.0, center.z) + rot * Vector3(half_w, 0.0, -half_d)
+		var c11: Vector3 = Vector3(center.x, 0.0, center.z) + rot * Vector3(half_w, 0.0, half_d)
+		var c01: Vector3 = Vector3(center.x, 0.0, center.z) + rot * Vector3(-half_w, 0.0, half_d)
+		var t00 := Vector3(c00.x, y1, c00.z)
+		var t10 := Vector3(c10.x, y1, c10.z)
+		var t11 := Vector3(c11.x, y1, c11.z)
+		var t01 := Vector3(c01.x, y1, c01.z)
+		var b00 := Vector3(c00.x, y0, c00.z)
+		var b10 := Vector3(c10.x, y0, c10.z)
+		var b11 := Vector3(c11.x, y0, c11.z)
+		var b01 := Vector3(c01.x, y0, c01.z)
+		_v2_push_quad(b, t00, t10, t11, t01, Vector3.UP, col_t, uv_top,
+			Vector4(t00.x, t00.z, float(ZONE_FRONTAGE), 1.0), Vector4(t10.x, t10.z, float(ZONE_FRONTAGE), 1.0),
+			Vector4(t11.x, t11.z, float(ZONE_FRONTAGE), 1.0), Vector4(t01.x, t01.z, float(ZONE_FRONTAGE), 1.0))
+		var n_s: Vector3 = (rot * Vector3(0.0, 0.0, 1.0)).normalized()
+		var n_n: Vector3 = -n_s
+		var n_e: Vector3 = (rot * Vector3(1.0, 0.0, 0.0)).normalized()
+		var n_w: Vector3 = -n_e
+		_v2_push_quad(b, t01, t11, b11, b01, n_s, col_s, uv_side,
+			Vector4(t01.x, y1, float(ZONE_NATURAL), 2.0), Vector4(t11.x, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(b11.x, y0, float(ZONE_NATURAL), 2.0), Vector4(b01.x, y0, float(ZONE_NATURAL), 2.0))
+		_v2_push_quad(b, t10, t00, b00, b10, n_n, col_s, uv_side,
+			Vector4(t10.x, y1, float(ZONE_NATURAL), 2.0), Vector4(t00.x, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(b00.x, y0, float(ZONE_NATURAL), 2.0), Vector4(b10.x, y0, float(ZONE_NATURAL), 2.0))
+		_v2_push_quad(b, t00, t01, b01, b00, n_w, col_s.darkened(0.06), uv_side,
+			Vector4(t00.z, y1, float(ZONE_NATURAL), 2.0), Vector4(t01.z, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(b01.z, y0, float(ZONE_NATURAL), 2.0), Vector4(b00.z, y0, float(ZONE_NATURAL), 2.0))
+		_v2_push_quad(b, t11, t10, b10, b11, n_e, col_s.darkened(0.06), uv_side,
+			Vector4(t11.z, y1, float(ZONE_NATURAL), 2.0), Vector4(t10.z, y1, float(ZONE_NATURAL), 2.0),
+			Vector4(b10.z, y0, float(ZONE_NATURAL), 2.0), Vector4(b11.z, y0, float(ZONE_NATURAL), 2.0))
+
+	var count: int = 0
+	for rp: Dictionary in plinths:
+		var c: Vector3 = rp.get("center", Vector3.ZERO) as Vector3
+		var y0: float = float(rp.get("base_y", c.y - 1.0))
+		var y1: float = float(rp.get("top_y", c.y))
+		var hw: float = maxf(0.8, float(rp.get("half_w", 2.0)))
+		var hd: float = maxf(0.8, float(rp.get("half_d", 2.0)))
+		var yaw: float = float(rp.get("yaw_rad", 0.0))
+		push_oriented_box.call(c, hw, hd, y0, y1, yaw, top_col, wall_col)
+		# Add stepped stone stair risers descending toward +Z local when requested
+		if bool(rp.get("with_steps", false)) and (y1 - y0) > 0.35:
+			var rise: float = y1 - maxf(y0 + 0.35, y1 - 1.5)
+			var n_steps: int = clampi(int(ceil(rise / 0.28)), 2, 5)
+			var step_hw: float = clampf(float(rp.get("step_width_m", 2.6)) * 0.5, 0.8, hw * 0.9)
+			var rot := Basis(Vector3.UP, yaw)
+			for si: int in range(n_steps):
+				var sy1: float = lerpf(y1 - 0.22, y1 - rise, float(si) / float(maxi(1, n_steps)))
+				var s_off: Vector3 = rot * Vector3(0.0, 0.0, hd + 0.32 + float(si) * 0.42)
+				push_oriented_box.call(c + s_off, step_hw, 0.24, y0, sy1, yaw, top_col.lightened(0.05), wall_col)
+		count += 1
+
+	if b.pos.is_empty():
+		return 0
+	var mat := _get_v2_surface_material("precinct_retaining_plinths_%s" % city_id, 11)
+	var mesh := _v2_commit_mesh(b, mat)
+	var mi := _make_v2_mesh_instance(
+		"PrecinctTerracePlinths_%s" % city_id,
+		mesh,
+		"masterplan_precinct_plinths",
+		Vector2i(0, 0),
+		"frontage",
+		"precinct_plinths:%s" % city_id
+	)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = 340.0
+	mi.visibility_range_end_margin = 28.0
+	parent.add_child(mi)
+	return count
+
+
 ## WP-0 Frozen Contract: idempotent single-mount entry point for a capital key.
-## Returns an existing mounted capital node under `parent` if already present.
+## Returns an existing mounted capital node under `parent` if already present;
+## otherwise hydrates the matching registered capital blueprint once and mounts it.
 static func mount_once(parent: Node3D, capital_key: StringName) -> Node3D:
 	var key_str: String = String(capital_key).strip_edges()
+	var key_low: String = key_str.to_lower()
 	if parent != null and is_instance_valid(parent):
 		for child: Node in parent.get_children():
-			if child is Node3D and str(child.get_meta("v5_capital_mount_key", "")) == key_str:
+			if not (child is Node3D):
+				continue
+			var existing_key: String = str(child.get_meta("v5_capital_mount_key", "")).strip_edges().to_lower()
+			var existing_cid: String = str(child.get_meta("city_id", "")).strip_edges().to_lower()
+			if not key_low.is_empty() and (existing_key == key_low or existing_cid == key_low):
 				return child as Node3D
+
+	# Resolve capital_key against capitals_registry.v1.json (supports cityId or short suffix)
+	var bp_rel: String = ""
+	var reg: Dictionary = MasterplanLoader.load_capitals_registry()
+	for c_raw: Variant in (reg.get("capitals", []) as Array):
+		if not (c_raw is Dictionary):
+			continue
+		var cap: Dictionary = c_raw as Dictionary
+		var cid: String = str(cap.get("cityId", "")).strip_edges().to_lower()
+		var bp: String = str(cap.get("blueprintPath", "")).strip_edges()
+		if not key_low.is_empty() and (cid == key_low or cid.ends_with(key_low) or bp.to_lower().contains(key_low)):
+			bp_rel = "../" + bp
+			break
+
+	if not bp_rel.is_empty():
+		var hyd := V5CapitalMasterplanHydrator.new()
+		var res: Dictionary = hyd.hydrate_masterplan_from_path(bp_rel, {
+			"with_collision": false,
+			"with_lighting": false,
+			"with_fixture_lights": false,
+			"with_horizon": false,
+			"with_atmosphere_v2": false,
+		})
+		if bool(res.get("ok", false)) and res.get("root", null) is Node3D:
+			var hydrated_root: Node3D = res["root"] as Node3D
+			hyd._mounted_roots.erase(hydrated_root)
+			hydrated_root.set_meta("v5_capital_mount_key", key_str)
+			if parent != null and is_instance_valid(parent):
+				parent.add_child(hydrated_root)
+			return hydrated_root
+		hyd.cleanup()
+
 	var root := Node3D.new()
 	root.name = "CapitalMount_%s" % (key_str if not key_str.is_empty() else "default")
 	root.set_meta("v5_capital_mount_key", key_str)

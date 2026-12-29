@@ -16,6 +16,8 @@ extends RefCounted
 const DEFAULT_RELIEF_PLAN_PATH: String = "res://data/capital_relief_v05.json"
 const DEFAULT_COMPOSITION_V6_PATH: String = "res://data/capital_composition_v06.json"
 const CivilWorks = preload("res://scripts/seed_civil_works.gd")
+const TerracePlan = preload("res://scripts/seed_terrace_plan.gd")
+const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
 
 const Q_PER_METER: float = 2000.0
 const METERS_PER_Q: float = 0.0005
@@ -27,7 +29,8 @@ const RETAINING_STEP_M: float = 2.0
 static var _v6_asset_parts_cache: Dictionary = {}   # entry_id -> {parts, bounds, hydrated_from}
 static var _v6_asset_load_counts: Dictionary = {}   # entry_id -> int
 static var _v6_duplicate_model_loads: int = 0
-static var _v6_shared_materials: Dictionary = {}    # palette_key -> StandardMaterial3D
+static var _v6_shared_materials: Dictionary = {}    # palette_key -> ShaderMaterial
+static var _v6_vertex_shader: Shader = null
 static var _decimated_hlod_cache: Dictionary = {}   # "<mesh_id>_<cell_size>" -> Mesh
 
 
@@ -200,6 +203,7 @@ static func clear_v6_asset_cache() -> void:
 	_v6_asset_parts_cache.clear()
 	_v6_asset_load_counts.clear()
 	_v6_shared_materials.clear()
+	_v6_vertex_shader = null
 	_decimated_hlod_cache.clear()
 	_v6_duplicate_model_loads = 0
 
@@ -3059,15 +3063,48 @@ static func _push_hlod_quad_packed(
 		out_idxs.append(vb + 3); out_idxs.append(vb + 4); out_idxs.append(vb + 5)
 
 
-static func _get_shared_v6_material(key: String, albedo: Color, roughness: float = 0.85) -> StandardMaterial3D:
-	if _v6_shared_materials.has(key):
-		return _v6_shared_materials[key] as StandardMaterial3D
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = albedo
-	mat.roughness = roughness
-	mat.metallic = 0.0
-	_v6_shared_materials[key] = mat
+static func _get_v6_vertex_shader() -> Shader:
+	if _v6_vertex_shader != null:
+		return _v6_vertex_shader
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float roughness_val : hint_range(0.04, 1.0) = 0.85;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+uniform bool vertex_color_is_srgb = false;
+vec3 srgb_to_lin(vec3 c) {
+	vec3 lo = c / 12.92;
+	vec3 hi = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+	return mix(lo, hi, step(vec3(0.04045), c));
+}
+void fragment() {
+	vec3 vc = vertex_color_is_srgb ? srgb_to_lin(clamp(COLOR.rgb, vec3(0.0), vec3(1.0))) : COLOR.rgb;
+	ALBEDO = albedo_color.rgb * vc;
+	ROUGHNESS = roughness_val;
+	METALLIC = metallic_val;
+}
+"""
+	_v6_vertex_shader = sh
+	return _v6_vertex_shader
+
+
+static func _get_shared_v6_material(
+	key: String,
+	albedo: Color,
+	roughness: float = 0.85,
+	vertex_color_is_srgb: bool = false
+) -> ShaderMaterial:
+	var cache_key: String = "%s|%d" % [key, 1 if vertex_color_is_srgb else 0]
+	if _v6_shared_materials.has(cache_key):
+		return _v6_shared_materials[cache_key] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_v6_vertex_shader()
+	mat.set_shader_parameter("albedo_color", albedo)
+	mat.set_shader_parameter("roughness_val", roughness)
+	mat.set_shader_parameter("metallic_val", 0.0)
+	mat.set_shader_parameter("vertex_color_is_srgb", vertex_color_is_srgb)
+	_v6_shared_materials[cache_key] = mat
 	return mat
 
 
@@ -3192,8 +3229,7 @@ static func _build_v6_pitched_building_mesh(
 		st.push_quad(base + edge - along * half_length, Vector3.UP * h - ridge, ridge_end, corner + edge, roof_col)
 		st.push_tri(corner + edge, ridge_end, corner - edge, roof_col.darkened(0.1) if hip > 0.0 else wall_col)
 	var amesh: ArrayMesh = st.commit()
-	var mat: StandardMaterial3D = _get_shared_v6_material("v6_house", Color.WHITE, 0.74)
-	mat.vertex_color_is_srgb = true
+	var mat: ShaderMaterial = _get_shared_v6_material("v6_house", Color.WHITE, 0.74, true)
 	amesh.surface_set_material(0, mat)
 	return amesh
 
@@ -5793,3 +5829,270 @@ static func _sorted_dict_keys(d: Dictionary) -> Array[String]:
 			arr.append(ks)
 	arr.sort()
 	return arr
+
+
+# ============================================================================
+# WP-A6 Live Deferred Upper-Terrace Infill & Multi-Level Precinct Compounds
+# ============================================================================
+
+## Mounts batched MultiMeshInstance3D upper-terrace infill & multi-level landmark
+## precinct compounds for the live harbor capital (`artisan_guild_terrace`,
+## `inner_rampart_crescent`, `acropolis_citadel`) strictly inside deferred
+## post-Frame-1 boot using ONLY already-resident catalog GLBs.
+static func build_live_upper_terrace_spine(
+	parent_root: Node3D,
+	hydrator: Object,
+	support_fn: Callable,
+	resident_ids: PackedStringArray,
+	occupied_entries: Array,
+	landmarks: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	if parent_root == null or not is_instance_valid(parent_root) or hydrator == null or resident_ids.is_empty():
+		return {"ok": false, "reason": "missing_host_or_resident_ids"}
+
+	var existing: Node = parent_root.get_node_or_null("LiveUpperTerraceSpine")
+	if existing != null and is_instance_valid(existing):
+		teardown_live_upper_terrace_spine(existing as Node3D)
+
+	var tcfg: Dictionary = WorldgenConfig.get_section("terraces")
+	var pcfg: Dictionary = tcfg.get("precinct_compounds", {}) as Dictionary
+	var max_compound_batches: int = mini(int(options.get("max_compound_batches", 4)), maxi(1, int(pcfg.get("max_compound_batches_per_capital", 4))))
+	var max_infill_batches: int = mini(int(options.get("max_infill_batches", 8)), maxi(1, int(tcfg.get("max_new_batches", 8))))
+	var culture: StringName = StringName(str(options.get("culture_archetype", "maritime_harbor")))
+	var world_seed: int = int(options.get("seed", 20261221))
+
+	# Upper terrace polygons for live harbor capital (matching MegacityHlod/masterplan upper tiers).
+	var upper_plan: Dictionary = {
+		"culture_archetype": String(culture),
+		"terrace_slabs": options.get("terrace_slabs", [
+			{"name": "LiveTerrace_artisan_west", "district_id": "artisan_guild_terrace", "tier_class": "artisan", "x0": -185.0, "x1": 106.0, "z0": -806.0, "z1": -554.0, "y": 42.0},
+			{"name": "LiveTerrace_artisan_east", "district_id": "artisan_guild_terrace", "tier_class": "artisan", "x0": 162.0, "x1": 330.0, "z0": -806.0, "z1": -526.0, "y": 36.0},
+			{"name": "LiveTerrace_artisan_spine", "district_id": "artisan_guild_terrace", "tier_class": "artisan", "x0": 104.0, "x1": 205.0, "z0": -806.0, "z1": -588.0, "y": 44.0},
+			{"name": "LiveTerrace_inner_rampart", "district_id": "inner_rampart_crescent", "tier_class": "artisan", "x0": 90.0, "x1": 360.0, "z0": -1018.0, "z1": -812.0, "y": 78.0},
+			{"name": "LiveTerrace_acropolis_crown", "district_id": "acropolis_citadel", "tier_class": "citadel", "x0": 156.0, "x1": 480.0, "z0": -1255.0, "z1": -1046.0, "y": 136.0},
+			{"name": "LiveTerrace_keep_bastion", "district_id": "acropolis_citadel", "tier_class": "citadel", "x0": 498.0, "x1": 626.0, "z0": -1255.0, "z1": -1120.0, "y": 152.0},
+		]),
+	}
+	var bands: Array[Dictionary] = TerracePlan.bands_from_masterplan(upper_plan, &"")
+
+	var occupied: Array = occupied_entries.duplicate()
+	if support_fn.is_valid():
+		var sampler: Callable = func(wx: float, wz: float, fallback_y: float) -> float:
+			var res: Variant = support_fn.call(wx, fallback_y + 12.0, wz)
+			if res is float or res is int:
+				var fy: float = float(res)
+				if is_finite(fy) and absf(fy - fallback_y) <= 24.0:
+					return fy
+			elif res is Dictionary:
+				var d: Dictionary = res as Dictionary
+				if bool(d.get("found", d.get("ok", false))):
+					var fy2: float = float(d.get("y_m", d.get("support_y", d.get("y", fallback_y))))
+					if is_finite(fy2) and absf(fy2 - fallback_y) <= 24.0:
+						return fy2
+			return fallback_y
+		occupied.append({"kind": "ground_sampler", "sampler": sampler})
+
+	# Always protect Citadel H3/V1 -> L18/L20 spire sightlines.
+	occupied.append({"kind": "camera_ray", "eye": Vector3(-204.0, 43.62, -548.0), "target": Vector3(192.0, 136.0, -1144.0), "min_clearance_m": 4.0})
+	occupied.append({"kind": "camera_ray", "eye": Vector3(-204.0, 43.62, -548.0), "target": Vector3(544.0, 152.0, -1184.0), "min_clearance_m": 4.0})
+	occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(192.0, 136.0, -1144.0), "min_clearance_m": 4.0})
+	occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(544.0, 152.0, -1184.0), "min_clearance_m": 4.0})
+
+	var compounds: Array[Dictionary] = TerracePlan.build_precinct_compounds(
+		landmarks, bands, occupied, resident_ids, culture, world_seed + 41
+	)
+	var compound_placements: Array[Dictionary] = []
+	for comp: Dictionary in compounds:
+		for pl_v: Variant in (comp.get("placements", []) as Array):
+			if pl_v is Dictionary:
+				var pl: Dictionary = pl_v as Dictionary
+				compound_placements.append(pl)
+				var xf: Transform3D = pl["xform"] as Transform3D
+				occupied.append({"kind": "box", "pos": xf.origin, "radius": maxf(0.8, float(pl.get("footprint_m", 2.0)) * 0.5), "height_m": 4.5, "is_anchor": true})
+
+	var infill_placements: Array[Dictionary] = TerracePlan.infill(
+		bands, occupied, resident_ids, max_infill_batches, world_seed + 7919
+	)
+
+	var spine_root := Node3D.new()
+	spine_root.name = "LiveUpperTerraceSpine"
+	spine_root.set_meta("relief_category", "building")
+	spine_root.set_meta("owner_id", 65000)
+	spine_root.set_meta("culture_archetype", String(culture))
+
+	var comp_node := Node3D.new()
+	comp_node.name = "PrecinctCompounds"
+	spine_root.add_child(comp_node)
+	var comp_batches: Dictionary = _mount_live_terrace_batches(compound_placements, comp_node, hydrator, "LivePrecinct", max_compound_batches, 260.0)
+
+	var infill_node := Node3D.new()
+	infill_node.name = "TerraceInfill"
+	spine_root.add_child(infill_node)
+	var infill_batches: Dictionary = _mount_live_terrace_batches(infill_placements, infill_node, hydrator, "LiveTerrace", max_infill_batches, 240.0)
+
+	parent_root.add_child(spine_root)
+	var cov_report: Dictionary = {}
+	if bool(options.get("measure_coverage", false)):
+		cov_report = TerracePlan.measure_terrace_coverage(bands, occupied, infill_placements, 6.0)
+	var report: Dictionary = {
+		"ok": true,
+		"node": spine_root,
+		"compound_count": compounds.size(),
+		"compound_instances": int(comp_batches.get("instances", 0)),
+		"compound_batches": int(comp_batches.get("batches", 0)),
+		"infill_instances": int(infill_batches.get("instances", 0)),
+		"infill_batches": int(infill_batches.get("batches", 0)),
+		"coverage": cov_report,
+	}
+	spine_root.set_meta("live_terrace_spine_report", report)
+	return report
+
+
+static func _mount_live_terrace_batches(
+	placements: Array[Dictionary],
+	parent: Node3D,
+	hydrator: Object,
+	prefix: String,
+	max_batches: int,
+	vis_range_end_m: float
+) -> Dictionary:
+	if placements.is_empty() or hydrator == null or not hydrator.has_method("hydrate_asset"):
+		return {"batches": 0, "instances": 0}
+	var by_asset: Dictionary = {}
+	var order: Array[String] = []
+	for p: Dictionary in placements:
+		var aid: String = str(p.get("asset_id", "")).strip_edges()
+		if aid.is_empty():
+			continue
+		if not by_asset.has(aid):
+			by_asset[aid] = []
+			order.append(aid)
+		(by_asset[aid] as Array).append(p)
+	order.sort_custom(func(a: String, b: String) -> bool:
+		return (by_asset[a] as Array).size() > (by_asset[b] as Array).size()
+	)
+
+	var batches: int = 0
+	var instances: int = 0
+	for aid: String in order:
+		if batches >= max_batches:
+			break
+		var items: Array = by_asset[aid] as Array
+		var hres: Dictionary = hydrator.call("hydrate_asset", aid, null, Transform3D.IDENTITY, {
+			"node_name": "%s_%s" % [prefix, aid.validate_node_name()],
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"collision": false,
+		}) as Dictionary
+		var proto: Node3D = hres.get("node", null) as Node3D
+		if not bool(hres.get("ok", false)) or proto == null or str(hres.get("hydrated_from", "fallback")) == "fallback":
+			if proto != null and is_instance_valid(proto):
+				proto.free()
+			continue
+		var parts: Array[Dictionary] = []
+		var min_y: float = INF
+		var stack: Array[Dictionary] = [{"node": proto, "xf": Transform3D.IDENTITY}]
+		while not stack.is_empty():
+			var e: Dictionary = stack.pop_back() as Dictionary
+			var cur: Node = e["node"] as Node
+			var xf: Transform3D = e["xf"] as Transform3D
+			if cur != proto and cur is Node3D:
+				xf = xf * (cur as Node3D).transform
+			if cur is MeshInstance3D:
+				var mi: MeshInstance3D = cur as MeshInstance3D
+				if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+					var maabb: AABB = mi.mesh.get_aabb()
+					min_y = minf(min_y, (xf * maabb.position).y)
+					min_y = minf(min_y, (xf * maabb.end).y)
+					parts.append({
+						"mesh": mi.mesh,
+						"mat": mi.material_override if mi.material_override != null else mi.get_active_material(0),
+						"xf": xf,
+						"cast_shadow": int(mi.cast_shadow),
+					})
+			for ch: Node in cur.get_children():
+				stack.append({"node": ch, "xf": xf})
+		if not is_finite(min_y):
+			min_y = 0.0
+		var take_parts: int = mini(parts.size(), max_batches - batches)
+		for pi: int in range(take_parts):
+			var part: Dictionary = parts[pi]
+			var pmesh: Mesh = part["mesh"] as Mesh
+			var px: Transform3D = part["xf"] as Transform3D
+			var maabb: AABB = pmesh.get_aabb()
+			var cnt: int = items.size()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = pmesh
+			mm.instance_count = cnt
+			mm.visible_instance_count = cnt
+			var combined := AABB()
+			var xfs: Array[Transform3D] = []
+			var packed12 := PackedFloat32Array()
+			packed12.resize(cnt * 12)
+			for i: int in range(cnt):
+				var it: Dictionary = items[i] as Dictionary
+				var ixf: Transform3D = it["xform"] as Transform3D
+				var sy: float = maxf(0.1, ixf.basis.y.length())
+				var full_xf: Transform3D = Transform3D(ixf.basis, Vector3(ixf.origin.x, ixf.origin.y - min_y * sy, ixf.origin.z)) * px
+				mm.set_instance_transform(i, full_xf)
+				xfs.append(full_xf)
+				var a0: Vector3 = full_xf * maabb.position
+				var a1: Vector3 = full_xf * maabb.end
+				var iaabb := AABB(a0.min(a1), (a0 - a1).abs())
+				combined = iaabb if i == 0 else combined.merge(iaabb)
+				var bo: int = i * 12
+				packed12[bo + 0] = full_xf.basis.x.x
+				packed12[bo + 1] = full_xf.basis.x.y
+				packed12[bo + 2] = full_xf.basis.x.z
+				packed12[bo + 3] = full_xf.basis.y.x
+				packed12[bo + 4] = full_xf.basis.y.y
+				packed12[bo + 5] = full_xf.basis.y.z
+				packed12[bo + 6] = full_xf.basis.z.x
+				packed12[bo + 7] = full_xf.basis.z.y
+				packed12[bo + 8] = full_xf.basis.z.z
+				packed12[bo + 9] = full_xf.origin.x
+				packed12[bo + 10] = full_xf.origin.y
+				packed12[bo + 11] = full_xf.origin.z
+			mm.custom_aabb = combined
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "%s_MM_%s_p%d" % [prefix, aid.validate_node_name(), pi]
+			mmi.multimesh = mm
+			mmi.custom_aabb = combined
+			mmi.cast_shadow = int(part["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+			mmi.visibility_range_end = vis_range_end_m
+			mmi.visibility_range_end_margin = 16.0
+			if part["mat"] != null:
+				mmi.material_override = part["mat"] as Material
+			mmi.set_meta("entry_id", aid)
+			mmi.set_meta("asset_id", aid)
+			mmi.set_meta("glb_path", str(hres.get("glb_path", "")))
+			mmi.set_meta("hydrated_from", str(hres.get("hydrated_from", "catalog_glb")))
+			mmi.set_meta("instance_transforms", xfs)
+			mmi.set_meta("instance_transforms_12", packed12)
+			parent.add_child(mmi)
+			batches += 1
+		proto.free()
+		instances += items.size()
+	return {"batches": batches, "instances": instances}
+
+
+static func teardown_live_upper_terrace_spine(spine_root: Node3D) -> void:
+	if spine_root == null or not is_instance_valid(spine_root):
+		return
+	var stack: Array[Node] = [spine_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			if mmi.multimesh != null:
+				mmi.multimesh.mesh = null
+				mmi.multimesh.instance_count = 0
+				mmi.multimesh = null
+			mmi.material_override = null
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	if spine_root.get_parent() != null:
+		spine_root.get_parent().remove_child(spine_root)
+	spine_root.free()

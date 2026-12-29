@@ -287,6 +287,8 @@ var _capital_masterplan_hydrator: RefCounted = null
 var _capital_masterplan_root: Node3D = null
 var _capital_masterplan_report: Dictionary = {}
 var _capital_masterplan_prop_batches: Array[MultiMeshInstance3D] = []
+var _live_upper_terrace_spine_root: Node3D = null
+var _live_upper_terrace_spine_report: Dictionary = {}
 var _active_capital_interiors: Dictionary = {} # building_id -> Dictionary{root, capital_id, center}
 var _capital_interior_root: Node3D = null
 var _wilderness_chunk_camp_ids: Dictionary = {} # chunk_key -> camp_id
@@ -607,6 +609,115 @@ static func _compute_relative_transform(ancestor: Node3D, leaf: Node3D) -> Trans
 
 func get_greyharbor_masterplan_report() -> Dictionary:
 	return _capital_masterplan_report.duplicate(true)
+
+
+## Idempotent single-mount entry point for a capital masterplan via WP-A6 spine.
+func mount_capital_masterplan_once(capital_key: StringName) -> Node3D:
+	var w: Variant = _world()
+	var host: Node3D = null
+	if w != null and w.get("world_stream_root") != null and is_instance_valid(w.world_stream_root):
+		host = w.world_stream_root
+	elif _terrain_root != null and is_instance_valid(_terrain_root):
+		host = _terrain_root
+	elif _context != null and _context.world_root != null and is_instance_valid(_context.world_root):
+		host = _context.world_root
+	return CapitalMasterplanHydratorScript.mount_once(host, capital_key)
+
+
+func get_live_upper_terrace_spine_report() -> Dictionary:
+	return _live_upper_terrace_spine_report.duplicate(true)
+
+
+func teardown_live_upper_terrace_spine() -> void:
+	if _live_upper_terrace_spine_root != null and is_instance_valid(_live_upper_terrace_spine_root):
+		SeedMountainCity.teardown_live_upper_terrace_spine(_live_upper_terrace_spine_root)
+	_live_upper_terrace_spine_root = null
+	_live_upper_terrace_spine_report.clear()
+
+
+## Carbon Patch 8: mounts upper-terrace infill (`artisan_guild_terrace`,
+## `inner_rampart_crescent`, `acropolis_citadel`) & multi-level landmark precinct
+## compounds into live Greyharbor strictly during deferred post-Frame-1 boot
+## (`0 ms` / `0 MB` Frame-1 impact, ONLY already-resident GLBs).
+func mount_deferred_live_capital_terrace_spine() -> Dictionary:
+	if _live_upper_terrace_spine_root != null and is_instance_valid(_live_upper_terrace_spine_root):
+		return _live_upper_terrace_spine_report.duplicate(true)
+	var w: Variant = _world()
+	if w == null or _hydrator == null:
+		return {"ok": false, "reason": "missing_world_or_hydrator"}
+	if _capital_masterplan_root != null and is_instance_valid(_capital_masterplan_root):
+		return {"ok": true, "skipped": "masterplan_already_mounted"}
+	var host: Node3D = w.world_stream_root if (w.get("world_stream_root") != null and is_instance_valid(w.world_stream_root)) else null
+	if host == null:
+		return {"ok": false, "reason": "missing_world_stream_root"}
+
+	# Collect ONLY already-resident GLB entry_ids currently mounted under live capital nodes
+	# plus occupied footprints and major standalone upper-terrace landmarks.
+	var resident_set: Dictionary = {}
+	var occupied: Array = []
+	var landmarks: Array = []
+	var scan_roots: Array[Node] = []
+	if _world_stream != null and is_instance_valid(_world_stream):
+		scan_roots.append(_world_stream)
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		scan_roots.append(_city_composition_runtime)
+
+	for sr: Node in scan_roots:
+		var stack: Array[Node] = [sr]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is Node3D:
+				var n3: Node3D = cur as Node3D
+				var eid: String = str(n3.get_meta("entry_id", n3.get_meta("asset_id", ""))).strip_edges()
+				if not eid.is_empty() and str(n3.get_meta("hydrated_from", "")) != "fallback":
+					resident_set[eid] = true
+				var gp: Vector3 = n3.global_position if n3.is_inside_tree() else n3.position
+				if n3.has_meta("landmark_id") or MegacityHlod.is_skyline_protected_landmark(n3):
+					var lid: String = str(n3.get_meta("landmark_id", n3.name))
+					occupied.append({"kind": "box", "pos": gp, "radius": 14.0, "height_m": 28.0, "is_anchor": true})
+					if gp.z <= -500.0:
+						landmarks.append({
+							"id": lid,
+							"district": "acropolis_citadel" if gp.z <= -1020.0 else "artisan_guild_terrace",
+							"pos_m": gp,
+							"dimensions_m": [20.0, 20.0, 18.0],
+							"yaw_deg": rad_to_deg(n3.rotation.y),
+							"is_flagship_hall": false,
+						})
+				elif n3.has_meta("placement_id") or n3.has_meta("building_id"):
+					occupied.append({"kind": "box", "pos": gp, "radius": 6.0, "height_m": 12.0, "is_anchor": true})
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+
+	if resident_set.is_empty():
+		return {"ok": false, "reason": "no_resident_assets"}
+
+	var resident_arr: Array[String] = []
+	for k: Variant in resident_set.keys():
+		resident_arr.append(str(k))
+	resident_arr.sort()
+
+	var eff_fn: Callable = _v5_deferred_support_fn
+	if not eff_fn.is_valid() and w.has_method("sample_relief_support_v5"):
+		eff_fn = Callable(w, "sample_relief_support_v5")
+
+	var report: Dictionary = SeedMountainCity.build_live_upper_terrace_spine(
+		host,
+		_hydrator,
+		eff_fn,
+		PackedStringArray(resident_arr),
+		occupied,
+		landmarks,
+		{
+			"culture_archetype": "maritime_harbor",
+			"seed": int(w._world_seed),
+		}
+	)
+	if bool(report.get("ok", false)) and report.get("node", null) is Node3D:
+		_live_upper_terrace_spine_root = report["node"] as Node3D
+		report.erase("node")
+		_live_upper_terrace_spine_report = report.duplicate(true)
+	return _live_upper_terrace_spine_report.duplicate(true)
 
 
 func teardown_greyharbor_masterplan() -> void:
@@ -1505,6 +1616,9 @@ func bind_deferred_street_relief_ground_material() -> void:
 	if gmb.bind_ground_cover(sm, packet) == OK:
 		gmb.bind_strict_surface_array(sm, true, 2)
 		gmb.bind_facade_cliff_strata(sm)
+	# Strictly post-Frame-1 deferred mount of live capital upper-terrace infill & precinct compounds.
+	if not bool(w._launch_config.get("enable_greyharbor_masterplan", false)):
+		mount_deferred_live_capital_terrace_spine()
 
 
 func pump_deferred_v5_terrain_ring_1() -> void:
@@ -3780,6 +3894,7 @@ func get_frontier_guard_patrols(hour_f: float = 10.0) -> Array[Dictionary]:
 
 func teardown_world_streaming_nodes() -> void:
 	teardown_capital_interiors()
+	teardown_live_upper_terrace_spine()
 	teardown_greyharbor_masterplan()
 	var w: Variant = _world()
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
