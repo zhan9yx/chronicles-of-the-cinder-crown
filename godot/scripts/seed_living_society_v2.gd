@@ -21,6 +21,8 @@ signal regional_caravan_disrupted(corridor_id: String, reason: String, region_id
 signal rumor_propagated(from_npc: String, to_npc: String, event_id: String, confidence: float)
 signal market_prices_updated(quotes: Dictionary)
 
+const TerracePlan = preload("res://scripts/seed_terrace_plan.gd")
+
 const SCHEMA_VERSION: int = 2
 const RUMOR_HOP_DECAY: float = 0.75
 const RUMOR_MIN_CONFIDENCE: float = 0.05
@@ -796,6 +798,8 @@ var _regional_npc_nodes: Dictionary = {} # npc_id -> Node3D
 var _world_trade_caravans: Dictionary = {} # corridor_id -> Dictionary
 var _settlement_meta: Dictionary = {} # settlement_id -> Dictionary
 var _settlement_node_ref: WeakRef = null
+# Transient runtime-only terrace cache from Rust SeedSettlementNode (never serialized into capture_society_state()).
+var _settlement_terrace_plans: Dictionary = {} # settlement_id -> Dictionary{bands, terrace_json}
 
 const MINUTES_PER_DAY := 1440
 const CATCH_UP_LIMIT := 7 * MINUTES_PER_DAY
@@ -1524,6 +1528,7 @@ func cleanup() -> void:
 	_regional_residents.clear()
 	_world_trade_caravans.clear()
 	_settlement_meta.clear()
+	_settlement_terrace_plans.clear()
 	_regional_world_active = false
 	_subsystem_hub = null
 	_hydrator = null
@@ -2493,6 +2498,22 @@ func register_world_settlement_hierarchy(
 			var parsed_res: Variant = JSON.parse_string(raw_res)
 			if parsed_res is Dictionary and not (parsed_res as Dictionary).is_empty():
 				native_resolved = true
+				if settlement_node.has_method("get_settlement_terrace_json"):
+					var all_settlements: Variant = (parsed_res as Dictionary).get("settlements", [])
+					if all_settlements is Array:
+						for s_v: Variant in (all_settlements as Array):
+							if not (s_v is Dictionary):
+								continue
+							var rsid: String = str((s_v as Dictionary).get("id", ""))
+							if rsid.is_empty():
+								continue
+							var raw_t: String = str(settlement_node.call("get_settlement_terrace_json", rsid))
+							var t_bands: Array[Dictionary] = TerracePlan.bands_from_settlement(raw_t)
+							if not t_bands.is_empty():
+								_settlement_terrace_plans[rsid] = {
+									"bands": t_bands,
+									"terrace_json": raw_t,
+								}
 		if native_resolved and settlement_node.has_method("get_trade_routes"):
 			var raw_tr: String = str(settlement_node.call("get_trade_routes"))
 			var parsed_tr: Variant = JSON.parse_string(raw_tr)
@@ -2551,6 +2572,14 @@ func register_world_settlement_hierarchy(
 					if _regions.has(sid) or register_settlement_region(s_payload as Dictionary, neighbors_typed):
 						registered_from_native = true
 						(_settlement_meta[sid] as Dictionary)["native_settlement_synced"] = true
+			if settlement_node.has_method("get_settlement_terrace_json"):
+				var raw_terrace: String = str(settlement_node.call("get_settlement_terrace_json", sid))
+				var terrace_bands: Array[Dictionary] = TerracePlan.bands_from_settlement(raw_terrace)
+				if not terrace_bands.is_empty():
+					_settlement_terrace_plans[sid] = {
+						"bands": terrace_bands,
+						"terrace_json": raw_terrace,
+					}
 
 		if not registered_from_native and not _regions.has(sid):
 			register_society_region(sid, {
@@ -2969,4 +2998,45 @@ func get_world_settlement_summary() -> Dictionary:
 		"caravan_count": _world_trade_caravans.size(),
 		"caravans": get_trade_caravan_statuses(),
 	}
+
+
+func get_settlement_terrace_bands(sid: String) -> Array[Dictionary]:
+	if not _settlement_terrace_plans.has(sid):
+		return []
+	var rec: Dictionary = _settlement_terrace_plans[sid] as Dictionary
+	var raw_bands: Variant = rec.get("bands", [])
+	var out: Array[Dictionary] = []
+	if raw_bands is Array:
+		for item: Variant in (raw_bands as Array):
+			if item is Dictionary:
+				out.append((item as Dictionary).duplicate(true))
+	return out
+
+
+func get_settlement_terrace_plan_count() -> int:
+	return _settlement_terrace_plans.size()
+
+
+func sample_settlement_terraced_elevation(x: float, z: float, natural_height_m: float) -> float:
+	if _settlement_node_ref == null:
+		return natural_height_m
+	var snode: Object = _settlement_node_ref.get_ref()
+	if snode == null or not is_instance_valid(snode) or not snode.has_method("sample_terraced_elevation"):
+		return natural_height_m
+	return float(snode.call("sample_terraced_elevation", x, z, natural_height_m))
+
+
+func sample_settlement_terraced_elevation_grid(
+	ox: float,
+	oz: float,
+	step: float,
+	nx: int,
+	nz: int,
+	natural_heights: PackedFloat32Array
+) -> PackedFloat32Array:
+	if _settlement_node_ref != null:
+		var snode: Object = _settlement_node_ref.get_ref()
+		if snode != null and is_instance_valid(snode) and snode.has_method("sample_terraced_elevation_grid"):
+			return snode.call("sample_terraced_elevation_grid", ox, oz, step, nx, nz, natural_heights) as PackedFloat32Array
+	return natural_heights.duplicate()
 
