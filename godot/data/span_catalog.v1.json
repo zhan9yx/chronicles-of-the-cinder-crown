@@ -1,27 +1,1529 @@
 {
   "schema_version": "span_catalog_v1",
-  "generated_by": "wp0_seed_contract",
-  "status": "seed_pending_wp_a4_measurement",
+  "generated_by": "scripts/engineering/measure-span-catalog.mjs",
+  "status": "measured",
   "fallback_neutral_span_id": "mc05_three_arch_stone_bridge",
+  "summary": {
+    "total_bridge_entries": 43,
+    "tileable": 9,
+    "single": 11,
+    "skybridge": 3,
+    "subterranean": 4,
+    "not_a_span": 16,
+    "pier_supports": 6,
+    "abutment_wings": 4,
+    "bridgehead_lantern_piers": 8
+  },
+  "culture_defaults": {
+    "greyharbor": {
+      "bridge_style": "coastal_vault_balustrade",
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp",
+      "covered_span_id": "c10_rdw_twinpier_covered_bridge"
+    },
+    "frostgate": {
+      "bridge_style": "alpine_timber_brazier",
+      "pier_support_id": "sw_conn_harbor_seawall_buttress_segment",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern",
+      "covered_span_id": "c10_rdw_gorge_rope_plank_bridge"
+    },
+    "ironvein": {
+      "bridge_style": "forge_bronze_truss",
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern",
+      "covered_span_id": "c10_rdw_redbrick_twin_arch_bridge"
+    },
+    "dawncrest": {
+      "bridge_style": "sunspire_travertine_balustrade",
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp",
+      "covered_span_id": "brg_morningstar_covered_timber_bridge"
+    },
+    "whitebirch": {
+      "bridge_style": "silverwood_timber_arch",
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp",
+      "covered_span_id": "c9_cap_wb_canopy_lantern_bridge"
+    },
+    "neutral": {
+      "bridge_style": "stone_vault_balustrade",
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp",
+      "covered_span_id": "c10_rdw_twinpier_covered_bridge"
+    }
+  },
   "entries": [
     {
-      "glb_id": "mc05_three_arch_stone_bridge",
-      "culture": "neutral",
+      "glb_id": "brg_alpine_stone_cable_gorge_span",
+      "cultures": [
+        "frostgate"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "highland_gorge"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 8.4,
+      "native_width_m": 3.4,
+      "native_height_m": 4.8,
+      "deck_top_y_m": 1.35,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.45,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "sw_conn_harbor_seawall_buttress_segment",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "brg_copperanvil_basalt_truss_bridge",
+      "cultures": [
+        "ironvein"
+      ],
+      "biomes": [
+        "basalt_gorge",
+        "cinder_steppe"
+      ],
       "span_class": "road_bridge",
       "tileability": "tileable",
-      "native_len_m": 16.0,
-      "native_width_m": 6.0,
-      "native_height_m": 5.2,
-      "deck_y_m": 3.8,
-      "pier_support_id": "c10_run_ancient_aqueduct_pier"
+      "native_length_m": 8.4,
+      "native_width_m": 3.4,
+      "native_height_m": 4.4,
+      "deck_top_y_m": 1.15,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.55,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "brg_copperanvil_riveted_iron_truss_bridge",
+      "cultures": [
+        "ironvein",
+        "frostgate"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge",
+        "cinder_steppe"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_length_m": 9.25,
+      "native_width_m": 3.8,
+      "native_height_m": 4.2,
+      "deck_top_y_m": 1.25,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "brg_desert_canyon_rope_suspension_span",
+      "cultures": [
+        "dawncrest",
+        "ironvein"
+      ],
+      "biomes": [
+        "desert_canyon",
+        "steppe_canyon"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 8.8,
+      "native_width_m": 2.85,
+      "native_height_m": 3.6,
+      "deck_top_y_m": 1.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.35,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "lgt_desert_pierced_brass_lantern_post"
+    },
+    {
+      "glb_id": "brg_emeraldbough_living_root_bridge",
+      "cultures": [
+        "whitebirch"
+      ],
+      "biomes": [
+        "silver_birch_woodland",
+        "temperate_forest"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 8.6,
+      "native_width_m": 3.2,
+      "native_height_m": 3.45,
+      "deck_top_y_m": 1.55,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.7,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "brg_morningstar_covered_timber_bridge",
+      "cultures": [
+        "dawncrest"
+      ],
+      "biomes": [
+        "steppe_canyon",
+        "temperate_meadow"
+      ],
+      "span_class": "covered_bridge",
+      "tileability": "tileable",
+      "native_length_m": 8.2,
+      "native_width_m": 3.6,
+      "native_height_m": 4.8,
+      "deck_top_y_m": 1.15,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.25,
+      "swap_xz": false,
+      "lod_mesh_count": 1,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "brg_silverwoods_woven_root_arch_bridge",
+      "cultures": [
+        "whitebirch"
+      ],
+      "biomes": [
+        "silver_birch_woodland",
+        "temperate_forest"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 8,
+      "native_width_m": 3.4,
+      "native_height_m": 4.2,
+      "deck_top_y_m": 1.35,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.85,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c10_rdw_birch_carved_zigzag_bridge",
+      "cultures": [
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "road_network",
+        "silver_birch_woodland",
+        "wetland_marsh"
+      ],
+      "span_class": "footbridge",
+      "tileability": "tileable",
+      "native_length_m": 4.96,
+      "native_width_m": 2.2,
+      "native_height_m": 1.68,
+      "deck_top_y_m": 0.7,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c10_rdw_bluestone_single_arch_bridge",
+      "cultures": [
+        "greyharbor",
+        "neutral"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "road_network",
+        "temperate_meadow"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 13.875,
+      "native_width_m": 6.375,
+      "native_height_m": 7.25,
+      "deck_top_y_m": 3.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.75,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c10_rdw_ford_stepping_stone_bridge",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "river_ford",
+        "road_network"
+      ],
+      "span_class": "footbridge",
+      "tileability": "single",
+      "native_length_m": 3.6,
+      "native_width_m": 1.4,
+      "native_height_m": 1.04,
+      "deck_top_y_m": 0.5,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "u_sec_road_edge_milestone_kerb",
+      "bridgehead_lantern_id": "c10_urb_bluestone_low_bollard"
+    },
+    {
+      "glb_id": "c10_rdw_gorge_rope_plank_bridge",
+      "cultures": [
+        "frostgate"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "highland_gorge",
+        "road_network"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 14.0625,
+      "native_width_m": 6.5,
+      "native_height_m": 7.75,
+      "deck_top_y_m": 2.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.4,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_harbor_seawall_buttress_segment",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "c10_rdw_ironchain_slab_bridge",
+      "cultures": [
+        "frostgate",
+        "ironvein"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge",
+        "road_network"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_length_m": 13.75,
+      "native_width_m": 6.5,
+      "native_height_m": 7.8125,
+      "deck_top_y_m": 2.45,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_harbor_seawall_buttress_segment",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "c10_rdw_masonry_elevated_aqueduct",
+      "cultures": [
+        "dawncrest"
+      ],
+      "biomes": [
+        "road_network"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 14.25,
+      "native_width_m": 6.375,
+      "native_height_m": 9,
+      "deck_top_y_m": 4.3,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "water_aqueduct_channel"
+    },
+    {
+      "glb_id": "c10_rdw_redbrick_twin_arch_bridge",
+      "cultures": [
+        "dawncrest",
+        "ironvein",
+        "greyharbor",
+        "neutral"
+      ],
+      "biomes": [
+        "road_network",
+        "steppe_canyon",
+        "temperate_meadow"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_length_m": 15,
+      "native_width_m": 7.125,
+      "native_height_m": 7.8125,
+      "deck_top_y_m": 3.45,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c10_rdw_twinpier_covered_bridge",
+      "cultures": [
+        "greyharbor",
+        "dawncrest"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "road_network",
+        "temperate_meadow"
+      ],
+      "span_class": "covered_bridge",
+      "tileability": "tileable",
+      "native_length_m": 14.5,
+      "native_width_m": 7.25,
+      "native_height_m": 9.25,
+      "deck_top_y_m": 2.95,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c11_trp_flip_abyss_trapbridge",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "deepwell_labyrinth"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 1.56,
+      "native_width_m": 0.84,
+      "native_height_m": 0.876,
+      "deck_top_y_m": 0.65,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.05,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "dungeon_trap_prop"
+    },
+    {
+      "glb_id": "c1_biome_clockwork_ruststone_aqueduct_gorge",
+      "cultures": [
+        "ironvein"
+      ],
+      "biomes": [
+        "basalt_gorge"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 8.8,
+      "native_width_m": 5.2,
+      "native_height_m": 6.1,
+      "deck_top_y_m": 4,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.9,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "exclude_reason": "biome_wonder_setpiece"
+    },
+    {
+      "glb_id": "c1_prem_bridgehead_stone_general_shop",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 13.25,
+      "native_width_m": 9.5625,
+      "native_height_m": 10.375,
+      "deck_top_y_m": 3.95,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "building_not_span"
+    },
+    {
+      "glb_id": "c1_settle_landmark_three_arch_stone_bridge",
+      "cultures": [
+        "dawncrest",
+        "greyharbor",
+        "neutral"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "steppe_canyon",
+        "temperate_meadow"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 15.3125,
+      "native_width_m": 6.8125,
+      "native_height_m": 7.8125,
+      "deck_top_y_m": 4.55,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.5,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c5_civ_bridgehead_customs_guardhouse",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 12.375,
+      "native_width_m": 10.8125,
+      "native_height_m": 11.0625,
+      "deck_top_y_m": 4.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "building_not_span"
+    },
+    {
+      "glb_id": "c6_enc_bridge_toll_post",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "road_network"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 2.952,
+      "native_width_m": 1.368,
+      "native_height_m": 2.16,
+      "deck_top_y_m": 0.15,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.05,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "toll_prop_not_span"
+    },
+    {
+      "glb_id": "c6_lab_broken_bridge_springpad",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "deepwell_labyrinth"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 6.55,
+      "native_width_m": 4.7,
+      "native_height_m": 2.35,
+      "deck_top_y_m": 1.85,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "broken_ruin_puzzle_prop"
+    },
+    {
+      "glb_id": "c8_dwb_mech_cable_drawbridge_pier",
+      "cultures": [
+        "frostgate"
+      ],
+      "biomes": [
+        "alpine_snowline"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 12.3125,
+      "native_width_m": 8.5625,
+      "native_height_m": 10.6875,
+      "deck_top_y_m": 6.55,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "mechanical_drawbridge_landmark"
+    },
+    {
+      "glb_id": "c8_lnd_broken_bridge_ford",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "ancient_ruins"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 6.878,
+      "native_width_m": 5.814,
+      "native_height_m": 3.572,
+      "deck_top_y_m": 1.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.5,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "exclude_reason": "broken_ruin_bridge"
+    },
+    {
+      "glb_id": "c8_str_stone_arch_skybridge",
+      "cultures": [
+        "dawncrest",
+        "greyharbor",
+        "neutral"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "skybridge",
+      "tileability": "skybridge",
+      "native_length_m": 10.5625,
+      "native_width_m": 4.5625,
+      "native_height_m": 10,
+      "deck_top_y_m": 4.7,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 3.7,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "mc_skybridge_bastion_pair",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c9_cap_wb_canopy_lantern_bridge",
+      "cultures": [
+        "whitebirch"
+      ],
+      "biomes": [
+        "silver_birch_woodland",
+        "temperate_forest"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_length_m": 12.5625,
+      "native_width_m": 4.5625,
+      "native_height_m": 8.3125,
+      "deck_top_y_m": 1.4,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.3,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "c9_clu_severed_bridge_satchel",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "ancient_ruins",
+        "canyon_crossing"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 5.25,
+      "native_width_m": 5.25,
+      "native_height_m": 2.65,
+      "deck_top_y_m": 1.35,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "exclude_reason": "clue_prop_not_bridge"
+    },
+    {
+      "glb_id": "c9_fpt_airship_mooring_bridge",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "coastal_harbor"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 14,
+      "native_width_m": 11.4375,
+      "native_height_m": 14.1875,
+      "deck_top_y_m": 4.05,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "airship_dock_complex"
+    },
+    {
+      "glb_id": "l14_southeast_hillside_aqueduct_east",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 8,
+      "native_width_m": 4,
+      "native_height_m": 12,
+      "deck_top_y_m": 6.7,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 11,
+      "lod0_surface_count": 3,
+      "exclude_reason": "bespoke_capital_landmark_complex"
+    },
+    {
+      "glb_id": "mc05_three_arch_stone_bridge",
+      "cultures": [
+        "neutral",
+        "greyharbor",
+        "dawncrest"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "temperate_meadow",
+        "urban_capital"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_length_m": 16,
+      "native_width_m": 12,
+      "native_height_m": 12,
+      "deck_top_y_m": 10.3,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "mc06_double_tier_aqueduct_span",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 16,
+      "native_width_m": 6,
+      "native_height_m": 12,
+      "deck_top_y_m": 7.15,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 9,
+      "lod0_surface_count": 1,
+      "exclude_reason": "water_aqueduct_channel"
+    },
+    {
+      "glb_id": "mc_colossal_aqueduct_gate_bridge",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 12,
+      "native_width_m": 8,
+      "native_height_m": 14,
+      "deck_top_y_m": 1.8,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 28,
+      "lod0_surface_count": 4,
+      "exclude_reason": "bespoke_capital_landmark_complex"
+    },
+    {
+      "glb_id": "mc_wild_plank_ravine_footbridge",
+      "cultures": [
+        "neutral",
+        "greyharbor",
+        "frostgate",
+        "ironvein",
+        "dawncrest",
+        "whitebirch"
+      ],
+      "biomes": [
+        "highland_gorge",
+        "temperate_forest",
+        "wilderness"
+      ],
+      "span_class": "footbridge",
+      "tileability": "single",
+      "native_length_m": 6.08,
+      "native_width_m": 1.76,
+      "native_height_m": 1.88,
+      "deck_top_y_m": 0.45,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.65,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_roadside_milestone_lantern"
+    },
+    {
+      "glb_id": "mc_wild_wooden_footbridge_culvert",
+      "cultures": [
+        "neutral",
+        "greyharbor",
+        "frostgate",
+        "ironvein",
+        "dawncrest",
+        "whitebirch"
+      ],
+      "biomes": [
+        "road_network",
+        "temperate_meadow",
+        "wilderness"
+      ],
+      "span_class": "footbridge",
+      "tileability": "single",
+      "native_length_m": 4.32,
+      "native_width_m": 1.48,
+      "native_height_m": 1.56,
+      "deck_top_y_m": 0.85,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.35,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_roadside_milestone_lantern"
+    },
+    {
+      "glb_id": "ruin_forest_broken_aqueduct_arch",
+      "cultures": [
+        "whitebirch"
+      ],
+      "biomes": [
+        "ancient_ruins",
+        "temperate_forest"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 8.8,
+      "native_width_m": 3,
+      "native_height_m": 6.4,
+      "deck_top_y_m": 5.3,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "exclude_reason": "broken_ruin_aqueduct"
+    },
+    {
+      "glb_id": "run_meadow_imperial_aqueduct_span",
+      "cultures": [
+        "dawncrest"
+      ],
+      "biomes": [
+        "ancient_ruins",
+        "temperate_meadow"
+      ],
+      "span_class": "not_a_span",
+      "tileability": "not_a_span",
+      "native_length_m": 8,
+      "native_width_m": 4.2,
+      "native_height_m": 7.3,
+      "deck_top_y_m": 3.75,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "exclude_reason": "water_aqueduct_ruin"
+    },
+    {
+      "glb_id": "sub_cinder_obsidian_chain_drawbridge",
+      "cultures": [
+        "ironvein"
+      ],
+      "biomes": [
+        "basalt_gorge",
+        "subterranean_cinder"
+      ],
+      "span_class": "subterranean_bridge",
+      "tileability": "subterranean",
+      "native_length_m": 8.6,
+      "native_width_m": 4.2,
+      "native_height_m": 5,
+      "deck_top_y_m": 0.75,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "sub_drow_silkweb_suspension_bridge",
+      "cultures": [
+        "neutral"
+      ],
+      "biomes": [
+        "subterranean_underdark"
+      ],
+      "span_class": "subterranean_bridge",
+      "tileability": "subterranean",
+      "native_length_m": 8.8,
+      "native_width_m": 3.6,
+      "native_height_m": 4.4,
+      "deck_top_y_m": 0.75,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "sub_karst_salt_arch_viaduct",
+      "cultures": [
+        "frostgate",
+        "neutral"
+      ],
+      "biomes": [
+        "subterranean_karst"
+      ],
+      "span_class": "subterranean_bridge",
+      "tileability": "subterranean",
+      "native_length_m": 8.6,
+      "native_width_m": 3.2,
+      "native_height_m": 3.8,
+      "deck_top_y_m": 1.65,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "sub_udk_fungal_mycelium_arch_bridge",
+      "cultures": [
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "subterranean_underdark"
+      ],
+      "span_class": "subterranean_bridge",
+      "tileability": "subterranean",
+      "native_length_m": 8.4,
+      "native_width_m": 3,
+      "native_height_m": 3.2,
+      "deck_top_y_m": 1.3,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0.5,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "sw_conn_alley_arch_bridge_single",
+      "cultures": [
+        "greyharbor",
+        "dawncrest",
+        "neutral"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "skybridge",
+      "tileability": "skybridge",
+      "native_length_m": 6.5,
+      "native_width_m": 2.25,
+      "native_height_m": 5.5,
+      "deck_top_y_m": 4.2,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "mc_lit_bridge_parapet_stone_lamp"
+    },
+    {
+      "glb_id": "sw_conn_alley_timber_skybridge",
+      "cultures": [
+        "greyharbor",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "span_class": "skybridge",
+      "tileability": "skybridge",
+      "native_length_m": 7,
+      "native_width_m": 2.75,
+      "native_height_m": 6.6875,
+      "deck_top_y_m": 3.15,
+      "pier_base_y_m": 0,
+      "arch_hump_m": 0,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "pier_support_id": "sw_conn_arcade_corner_pier_chamfer",
+      "abutment_wing_id": "sw_conn_sloped_ramp_parapet_stone",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
+    },
+    {
+      "glb_id": "trv_amber_canyon_redrock_rope_bridge",
+      "cultures": [
+        "ironvein",
+        "dawncrest"
+      ],
+      "biomes": [
+        "amber_canyon",
+        "steppe_canyon"
+      ],
+      "span_class": "road_bridge",
+      "tileability": "single",
+      "native_length_m": 9.6,
+      "native_width_m": 4.4,
+      "native_height_m": 6.4,
+      "deck_top_y_m": 2.3,
+      "pier_base_y_m": 0,
+      "arch_hump_m": -0.2,
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier",
+      "abutment_wing_id": "sw_conn_sloped_retaining_wall_stepped",
+      "bridgehead_lantern_id": "u_sec_canal_parapet_endcap_lantern"
     }
   ],
   "pier_supports": [
     {
       "glb_id": "c10_run_ancient_aqueduct_pier",
-      "culture": "neutral",
-      "native_height_m": 6.0,
-      "footprint_xz_m": [2.4, 2.4]
+      "cultures": [
+        "neutral",
+        "ironvein",
+        "dawncrest",
+        "whitebirch"
+      ],
+      "biomes": [
+        "ancient_ruins",
+        "basalt_gorge",
+        "steppe_canyon",
+        "temperate_meadow"
+      ],
+      "native_length_m": 4.2,
+      "native_width_m": 3.5,
+      "native_height_m": 4.45,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        4.2,
+        3.5
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "tier": "standard"
+    },
+    {
+      "glb_id": "sw_conn_arcade_corner_pier_chamfer",
+      "cultures": [
+        "greyharbor",
+        "dawncrest",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "silver_birch_woodland",
+        "urban_capital"
+      ],
+      "native_length_m": 4.125,
+      "native_width_m": 4.125,
+      "native_height_m": 5.4375,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        4.125,
+        4.125
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "tier": "standard"
+    },
+    {
+      "glb_id": "sw_conn_harbor_seawall_buttress_segment",
+      "cultures": [
+        "frostgate",
+        "greyharbor",
+        "ironvein"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge",
+        "coastal_harbor"
+      ],
+      "native_length_m": 6,
+      "native_width_m": 2.6875,
+      "native_height_m": 3.875,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        6,
+        2.6875
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "tier": "standard"
+    },
+    {
+      "glb_id": "mc_skybridge_bastion_pair",
+      "cultures": [
+        "greyharbor",
+        "dawncrest",
+        "neutral"
+      ],
+      "biomes": [
+        "urban_capital"
+      ],
+      "native_length_m": 13.9375,
+      "native_width_m": 4.9375,
+      "native_height_m": 11.5,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        13.9375,
+        4.9375
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "tier": "bastion"
+    },
+    {
+      "glb_id": "fort_greyharbor_sea_wall_bastion",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "coastal_harbor"
+      ],
+      "native_length_m": 7.2,
+      "native_width_m": 6.4,
+      "native_height_m": 7.8,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        7.2,
+        6.4
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "tier": "bastion"
+    },
+    {
+      "glb_id": "wal_ironthorn_blackstone_bastion_wall",
+      "cultures": [
+        "frostgate",
+        "ironvein"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge"
+      ],
+      "native_length_m": 8,
+      "native_width_m": 4.8,
+      "native_height_m": 6.6,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        8,
+        4.8
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "tier": "bastion"
+    }
+  ],
+  "abutment_wings": [
+    {
+      "glb_id": "sw_conn_sloped_ramp_parapet_stone",
+      "cultures": [
+        "greyharbor",
+        "frostgate",
+        "neutral"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "coastal_harbor",
+        "urban_capital"
+      ],
+      "native_length_m": 4.25,
+      "native_width_m": 2.375,
+      "native_height_m": 2.375,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        4.25,
+        2.375
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "role": "wing_wall"
+    },
+    {
+      "glb_id": "sw_conn_sloped_retaining_wall_stepped",
+      "cultures": [
+        "ironvein",
+        "dawncrest",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "basalt_gorge",
+        "silver_birch_woodland",
+        "steppe_canyon",
+        "temperate_meadow"
+      ],
+      "native_length_m": 4.5,
+      "native_width_m": 1.75,
+      "native_height_m": 2.625,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        4.5,
+        1.75
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "role": "wing_wall"
+    },
+    {
+      "glb_id": "fnd_edge_stone_buttress_footing_corner",
+      "cultures": [
+        "greyharbor",
+        "frostgate",
+        "ironvein",
+        "dawncrest",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "road_network",
+        "urban_capital"
+      ],
+      "native_length_m": 1.2,
+      "native_width_m": 1.2,
+      "native_height_m": 1.5,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        1.2,
+        1.2
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "role": "buttress_corner"
+    },
+    {
+      "glb_id": "u_sec_road_edge_milestone_kerb",
+      "cultures": [
+        "neutral",
+        "greyharbor",
+        "dawncrest"
+      ],
+      "biomes": [
+        "road_network",
+        "urban_capital"
+      ],
+      "native_length_m": 1.2,
+      "native_width_m": 0.9,
+      "native_height_m": 1.15,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        1.2,
+        0.9
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "role": "approach_kerb"
+    }
+  ],
+  "bridgehead_lantern_piers": [
+    {
+      "glb_id": "mc_lit_bridge_parapet_stone_lamp",
+      "cultures": [
+        "greyharbor",
+        "dawncrest",
+        "whitebirch",
+        "neutral"
+      ],
+      "biomes": [
+        "coastal_harbor",
+        "silver_birch_woodland",
+        "temperate_meadow",
+        "urban_capital"
+      ],
+      "native_length_m": 0.675,
+      "native_width_m": 0.675,
+      "native_height_m": 1.9,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        0.675,
+        0.675
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "u_sec_canal_parapet_endcap_lantern",
+      "cultures": [
+        "ironvein",
+        "frostgate",
+        "greyharbor"
+      ],
+      "biomes": [
+        "alpine_snowline",
+        "basalt_gorge",
+        "urban_capital"
+      ],
+      "native_length_m": 1.1,
+      "native_width_m": 1.1,
+      "native_height_m": 1.65,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        1.1,
+        1.1
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "mc_lit_harbor_stone_bollard_lamp",
+      "cultures": [
+        "greyharbor"
+      ],
+      "biomes": [
+        "coastal_harbor"
+      ],
+      "native_length_m": 0.625,
+      "native_width_m": 0.625,
+      "native_height_m": 1.5,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        0.625,
+        0.625
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "mc_lit_roadside_milestone_lantern",
+      "cultures": [
+        "neutral",
+        "dawncrest",
+        "whitebirch"
+      ],
+      "biomes": [
+        "road_network",
+        "wilderness"
+      ],
+      "native_length_m": 0.675,
+      "native_width_m": 0.65,
+      "native_height_m": 1.95,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        0.675,
+        0.65
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "lgt_frostgate_blueflame_torch_pillar",
+      "cultures": [
+        "frostgate"
+      ],
+      "biomes": [
+        "alpine_snowline"
+      ],
+      "native_length_m": 0.725,
+      "native_width_m": 0.725,
+      "native_height_m": 3.375,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        0.725,
+        0.725
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 3,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "lgt_desert_pierced_brass_lantern_post",
+      "cultures": [
+        "dawncrest",
+        "ironvein"
+      ],
+      "biomes": [
+        "desert_canyon",
+        "steppe_canyon"
+      ],
+      "native_length_m": 1.05,
+      "native_width_m": 0.575,
+      "native_height_m": 3.575,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        1.05,
+        0.575
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "role": "lantern_pier"
+    },
+    {
+      "glb_id": "c10_urb_bluestone_low_bollard",
+      "cultures": [
+        "greyharbor",
+        "neutral"
+      ],
+      "biomes": [
+        "road_network",
+        "urban_street"
+      ],
+      "native_length_m": 0.625,
+      "native_width_m": 0.625,
+      "native_height_m": 1.125,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        0.625,
+        0.625
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 2,
+      "role": "bollard"
+    },
+    {
+      "glb_id": "u_sec_curb_bollard_iron_pair",
+      "cultures": [
+        "ironvein",
+        "frostgate",
+        "neutral"
+      ],
+      "biomes": [
+        "road_network",
+        "urban_capital"
+      ],
+      "native_length_m": 1.6,
+      "native_width_m": 0.5,
+      "native_height_m": 0.95,
+      "pier_base_y_m": 0,
+      "footprint_xz_m": [
+        1.6,
+        0.5
+      ],
+      "swap_xz": false,
+      "lod_mesh_count": 3,
+      "lod0_surface_count": 1,
+      "role": "bollard"
     }
   ]
 }

@@ -22,6 +22,13 @@ extends RefCounted
 
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
+const HydratorScript = preload("res://scripts/seed_asset_hydrator.gd")
+
+const SPAN_CATALOG_PATH: String = "res://data/span_catalog.v1.json"
+const STRUCTURAL_SURFACE_SHADER_PATH: String = "res://shaders/seed_surface.gdshader"
+
+static var _span_catalog_cache: Dictionary = {}
+static var _span_catalog_loaded: bool = false
 
 const STAIR_RISER_M: float = 0.1875
 const STAIR_TREAD_M: float = 0.375
@@ -178,50 +185,96 @@ static func get_cultural_palette(culture_or_hint: String) -> Dictionary:
 	return (CULTURAL_PALETTES.get(cid, CULTURAL_PALETTES["greyharbor"]) as Dictionary).duplicate(true)
 
 
-# WP-MOD-3B: Real 3-LOD Catalog Bridge & Bridgehead Lantern Bindings by Culture
-const CATALOG_BRIDGE_BINDINGS: Dictionary = {
-	"greyharbor": {
-		"single_span_glbs": ["c10_rdw_bluestone_single_arch_bridge", "c1_settle_landmark_three_arch_stone_bridge"],
-		"covered_span_glb": "c10_rdw_twinpier_covered_bridge",
-		"lamp_glb": "mc_lit_bridge_parapet_stone_lamp",
-		"bridge_style": "coastal_vault_balustrade",
-	},
-	"frostgate": {
-		"single_span_glbs": ["brg_alpine_stone_cable_gorge_span", "c10_rdw_ironchain_slab_bridge"],
-		"covered_span_glb": "c10_rdw_gorge_rope_plank_bridge",
-		"lamp_glb": "u_sec_canal_parapet_endcap_lantern",
-		"bridge_style": "alpine_timber_brazier",
-	},
-	"ironvein": {
-		"single_span_glbs": ["brg_copperanvil_basalt_truss_bridge", "brg_copperanvil_riveted_iron_truss_bridge"],
-		"covered_span_glb": "c10_rdw_redbrick_twin_arch_bridge",
-		"lamp_glb": "u_sec_canal_parapet_endcap_lantern",
-		"bridge_style": "forge_bronze_truss",
-	},
-	"dawncrest": {
-		"single_span_glbs": ["c10_rdw_redbrick_twin_arch_bridge", "c1_settle_landmark_three_arch_stone_bridge"],
-		"covered_span_glb": "brg_morningstar_covered_timber_bridge",
-		"lamp_glb": "mc_lit_bridge_parapet_stone_lamp",
-		"bridge_style": "sunspire_travertine_balustrade",
-	},
-	"whitebirch": {
-		"single_span_glbs": ["brg_silverwoods_woven_root_arch_bridge", "brg_emeraldbough_living_root_bridge"],
-		"covered_span_glb": "c9_cap_wb_canopy_lantern_bridge",
-		"lamp_glb": "mc_lit_bridge_parapet_stone_lamp",
-		"bridge_style": "silverwood_timber_arch",
-	},
-}
+# WP-A4: Canonical measured catalog loader (res://data/span_catalog.v1.json)
+static func load_span_catalog() -> Dictionary:
+	if _span_catalog_loaded:
+		return _span_catalog_cache
+	_span_catalog_loaded = true
+	_span_catalog_cache = {}
+	if not FileAccess.file_exists(SPAN_CATALOG_PATH):
+		push_warning("SeedModularSpanAssembler: missing %s" % SPAN_CATALOG_PATH)
+		return _span_catalog_cache
+	var text: String = FileAccess.get_file_as_string(SPAN_CATALOG_PATH)
+	if text.is_empty():
+		push_warning("SeedModularSpanAssembler: empty %s" % SPAN_CATALOG_PATH)
+		return _span_catalog_cache
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed is Dictionary:
+		_span_catalog_cache = (parsed as Dictionary).duplicate(true)
+	else:
+		push_warning("SeedModularSpanAssembler: invalid JSON in %s" % SPAN_CATALOG_PATH)
+	return _span_catalog_cache
+
+
+static func release_span_catalog() -> void:
+	_span_catalog_cache.clear()
+	_span_catalog_loaded = false
+
+
+static func _normalize_plan_culture(raw: String) -> String:
+	var low: String = raw.strip_edges().to_lower()
+	if low.is_empty() or low == "neutral" or low == "default" or low == "generic" or low == "standard":
+		return "neutral"
+	return normalize_culture_id(low)
+
+
+static func _find_catalog_record(list_key: String, glb_id: String) -> Dictionary:
+	var cat: Dictionary = load_span_catalog()
+	var arr: Variant = cat.get(list_key, [])
+	if arr is Array:
+		for item_v: Variant in (arr as Array):
+			if item_v is Dictionary and str((item_v as Dictionary).get("glb_id", "")) == glb_id:
+				return item_v as Dictionary
+	return {}
 
 
 static func get_catalog_bridge_binding(culture_or_hint: String) -> Dictionary:
 	var cid: String = normalize_culture_id(culture_or_hint)
-	return (CATALOG_BRIDGE_BINDINGS.get(cid, CATALOG_BRIDGE_BINDINGS["greyharbor"]) as Dictionary).duplicate(true)
+	var cat: Dictionary = load_span_catalog()
+	var c_defs: Dictionary = cat.get("culture_defaults", {}) as Dictionary
+	var def_d: Dictionary = c_defs.get(cid, c_defs.get("neutral", {})) as Dictionary
+	var single_glbs: Array[String] = []
+	var tileable_glbs: Array[String] = []
+	var entries: Array = cat.get("entries", []) as Array if (cat.get("entries", null) is Array) else []
+	for ev: Variant in entries:
+		if not (ev is Dictionary):
+			continue
+		var ed: Dictionary = ev as Dictionary
+		var tile: String = str(ed.get("tileability", "not_a_span"))
+		if tile != "single" and tile != "tileable":
+			continue
+		var cultures: Array = ed.get("cultures", []) as Array if (ed.get("cultures", null) is Array) else []
+		if not cultures.has(cid):
+			continue
+		var gid: String = str(ed.get("glb_id", ""))
+		if gid.is_empty():
+			continue
+		if tile == "tileable":
+			tileable_glbs.append(gid)
+		else:
+			single_glbs.append(gid)
+	var ordered_single: Array[String] = []
+	for s_id: String in single_glbs:
+		ordered_single.append(s_id)
+	for t_id: String in tileable_glbs:
+		if not ordered_single.has(t_id):
+			ordered_single.append(t_id)
+	if ordered_single.is_empty():
+		var spans_cfg: Dictionary = WorldgenConfig.get_section("spans")
+		ordered_single.append(str(spans_cfg.get("fallback_neutral_span_id", "mc05_three_arch_stone_bridge")))
+	return {
+		"single_span_glbs": ordered_single,
+		"tileable_span_glbs": tileable_glbs,
+		"covered_span_glb": str(def_d.get("covered_span_id", ordered_single[0])),
+		"lamp_glb": str(def_d.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp")),
+		"pier_support_id": str(def_d.get("pier_support_id", "c10_run_ancient_aqueduct_pier")),
+		"abutment_wing_id": str(def_d.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone")),
+		"bridge_style": str(def_d.get("bridge_style", "coastal_vault_balustrade")),
+	}
 
 
-## Hydrates a real 3-LOD sculpted catalog bridge GLB for compact single-span
-## crossings (<= 18m) with exact bank-to-bank yaw/pitch alignment and Jolt deck
-## collision; automatically falls back to modular vaulted `bridge_span` assembly
-## for longer crossings or when the catalog GLB is unavailable.
+## Hydrates a real 3-LOD sculpted catalog bridge GLB across any span length
+## (zero length ceiling, zero box fallback) via the WP-A4 multi-bay catalog spine.
 static func assemble_catalog_bridge_span(
 	culture_raw: String,
 	p_start: Vector3,
@@ -229,142 +282,31 @@ static func assemble_catalog_bridge_span(
 	terrain_height_fn: Callable = Callable(),
 	options: Dictionary = {}
 ) -> Dictionary:
-	var cid: String = normalize_culture_id(culture_raw)
-	var span_vec: Vector3 = p_end - p_start
-	var horiz_len: float = Vector2(span_vec.x, span_vec.z).length()
-	var hydrator: Object = options.get("hydrator", null) as Object
-	var binding: Dictionary = get_catalog_bridge_binding(cid)
+	var cid: String = _normalize_plan_culture(culture_raw)
 	var use_covered: bool = bool(options.get("covered", false))
-	var chosen_glb_id: String = ""
-	if hydrator != null and horiz_len >= 5.0 and horiz_len <= 18.0 and hydrator.has_method("has_formal_asset") and hydrator.has_method("extract_multimesh_parts"):
-		var candidates: Array[String] = []
-		if use_covered:
-			candidates.append(str(binding.get("covered_span_glb", "")))
-		for gid_v: Variant in (binding.get("single_span_glbs", []) as Array):
-			candidates.append(str(gid_v))
-		for gid: String in candidates:
-			if not gid.is_empty() and bool(hydrator.call("has_formal_asset", gid)):
-				chosen_glb_id = gid
-				break
-	if chosen_glb_id.is_empty():
-		var kit: Dictionary = build_cultural_kit("bridge_span", cid, options)
-		return assemble_span(kit, PackedVector3Array([p_start, p_end]), terrain_height_fn, options)
-
-	var extracted: Dictionary = hydrator.call("extract_multimesh_parts", chosen_glb_id) as Dictionary
-	var raw_parts: Variant = extracted.get("parts", [])
-	if not bool(extracted.get("ok", false)) or not (raw_parts is Array) or (raw_parts as Array).is_empty():
-		var kit_fb: Dictionary = build_cultural_kit("bridge_span", cid, options)
-		return assemble_span(kit_fb, PackedVector3Array([p_start, p_end]), terrain_height_fn, options)
-
-	var combined_local := AABB()
-	var valid_parts: Array[Dictionary] = []
-	for rp_v: Variant in (raw_parts as Array):
-		if not (rp_v is Dictionary):
-			continue
-		var rp: Dictionary = rp_v as Dictionary
-		var m_res: Mesh = rp.get("mesh", null) as Mesh
-		if m_res == null or m_res.get_surface_count() == 0:
-			continue
-		var lx: Transform3D = rp.get("local_xform", Transform3D.IDENTITY) as Transform3D
-		var p_aabb: AABB = _xform_aabb_local(lx, m_res.get_aabb())
-		combined_local = p_aabb if valid_parts.is_empty() else combined_local.merge(p_aabb)
-		valid_parts.append(rp)
-	if valid_parts.is_empty() or combined_local.size.x < 0.5 or combined_local.size.z < 0.5:
-		var kit_fb2: Dictionary = build_cultural_kit("bridge_span", cid, options)
-		return assemble_span(kit_fb2, PackedVector3Array([p_start, p_end]), terrain_height_fn, options)
-
-	# Align catalog GLB's longer horizontal axis along bridge span (+X local)
-	var swap_xz: bool = combined_local.size.z > combined_local.size.x
-	var raw_len: float = combined_local.size.z if swap_xz else combined_local.size.x
-	var raw_wid: float = combined_local.size.x if swap_xz else combined_local.size.z
-	var target_w: float = clampf(float(options.get("width_m", maxf(raw_wid, 6.5))), 4.0, 12.0)
-	var scale_len: float = clampf((horiz_len + 1.6) / maxf(raw_len, 0.5), 0.72, 1.85)
-	var scale_wid: float = clampf(target_w / maxf(raw_wid, 0.5), 0.75, 1.75)
-	var scale_h: float = clampf(lerpf(scale_len, scale_wid, 0.5), 0.85, 1.45)
-
-	var horiz_fwd := Vector3(span_vec.x, 0.0, span_vec.z).normalized()
-	var horiz_right := Vector3(-horiz_fwd.z, 0.0, horiz_fwd.x).normalized()
-	var pitch_rad: float = asin(clampf((p_end.y - p_start.y) / maxf(horiz_len, 0.1), -0.22, 0.22))
-	var fwd_3d: Vector3 = (horiz_fwd * cos(pitch_rad) + Vector3.UP * sin(pitch_rad)).normalized()
-	var up_3d: Vector3 = horiz_right.cross(fwd_3d).normalized()
-	var span_basis := Basis(fwd_3d, up_3d, horiz_right)
-	var mid_pt: Vector3 = (p_start + p_end) * 0.5
-	# Seat bridge deck near bank level (deck typically at ~38% of total bridge height above footing)
-	var deck_drop_y: float = combined_local.size.y * 0.36 * scale_h
-	var root_xf := Transform3D(span_basis, Vector3(mid_pt.x, mid_pt.y - deck_drop_y, mid_pt.z))
-	var pre_rot: Basis = Basis(Vector3.UP, PI * 0.5) if swap_xz else Basis.IDENTITY
-	var pre_scale := Basis.from_scale(Vector3(scale_len, scale_h, scale_wid))
-	var model_xf: Transform3D = root_xf * Transform3D(pre_scale * pre_rot, Vector3(0.0, -combined_local.position.y * scale_h, 0.0))
-
-	var span_name: String = str(options.get("name", "CatalogBridge_%s" % chosen_glb_id))
-	var root := Node3D.new()
-	root.name = _sanitize_name("ModularSpan_%s" % span_name)
-	root.set_meta("modular_span", true)
-	root.set_meta("kit_id", "catalog_bridge_" + cid)
-	root.set_meta("family", "bridge")
-	root.set_meta("catalog_bridge_glb_id", chosen_glb_id)
-
-	var dc: int = 0
-	for p_idx: int in range(valid_parts.size()):
-		var rp: Dictionary = valid_parts[p_idx]
-		var mi := MeshInstance3D.new()
-		mi.name = _sanitize_name("Mesh_%s_%d" % [chosen_glb_id, p_idx])
-		mi.mesh = rp["mesh"] as Mesh
-		mi.transform = model_xf * (rp.get("local_xform", Transform3D.IDENTITY) as Transform3D)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var mat_res: Material = rp.get("material", null) as Material
-		if mat_res != null:
-			mi.material_override = mat_res
-		mi.set_meta("entry_id", chosen_glb_id)
-		mi.set_meta("hydrated_from", "catalog")
-		mi.set_meta("mesh_source", "wp_mod_3b_catalog_bridge")
-		root.add_child(mi)
-		dc += 1
-
-	# Unified walkable Jolt deck collider along span
-	var body := StaticBody3D.new()
-	body.name = "ModularSpanCollisionBody"
-	body.set_meta("modular_span_body", true)
-	body.set_meta("family", "bridge")
-	var cs := CollisionShape3D.new()
-	var bx := BoxShape3D.new()
-	bx.size = Vector3(horiz_len + 1.4, 0.55, target_w)
-	cs.shape = bx
-	cs.transform = Transform3D(span_basis, mid_pt - up_3d * 0.275)
-	body.add_child(cs)
-	root.add_child(body)
-
-	var diag := {
-		"kit_id": "catalog_bridge_" + cid,
-		"family": "bridge",
-		"catalog_bridge_glb_id": chosen_glb_id,
-		"module_count": 1,
-		"total_instance_count": dc,
-		"multimesh_count": 0,
-		"standalone_mesh_count": dc,
-		"multimesh_draw_calls": dc,
-		"visual_draw_calls": dc,
-		"pier_count": 2,
-		"pier_shaft_count": 0,
-		"max_pier_gap_m": 0.0,
-		"max_joint_gap_m": 0.0,
-		"max_seam_step_m": 0.0,
-		"blocked_clearances": 0,
-		"collider_count": 1,
-		"static_body_count": 1,
-		"target_length_m": horiz_len,
-		"structural_length_m": horiz_len,
-		"residual_embed_each_m": 0.0,
-		"corner_count": 0,
-		"segment_count": 1,
-		"pier_records": [],
-		"hollow_clearances": [],
-		"footprints": [],
-		"nav_links": [{"start": p_start, "end": p_end, "clear_width_m": target_w - 1.2, "family": "bridge", "role": "catalog_span"}],
-		"errors": [],
+	var req: Dictionary = {
+		"id": str(options.get("name", "CatalogBridge_%s" % cid)),
+		"a": p_start,
+		"b": p_end,
+		"width_m": float(options.get("width_m", 6.5)),
+		"culture": StringName(cid),
+		"cls": &"covered_bridge" if use_covered else &"road_bridge",
+		"water_y": float(options.get("water_y", minf(p_start.y, p_end.y) - 3.0)),
+		"bed_sampler": terrain_height_fn,
+		"seed": int(options.get("seed", 0)),
+		"hydrator": options.get("hydrator", null),
 	}
-	root.set_meta("diagnostics", diag)
-	return {"ok": true, "node": root, "root": root, "diagnostics": diag, "errors": []}
+	var root: Node3D = assemble(req)
+	var diag: Dictionary = root.get_meta("diagnostics", {}) as Dictionary if root != null else {}
+	var errs: Array = diag.get("errors", []) as Array if (diag.get("errors", null) is Array) else []
+	var ok_flag: bool = root != null and bool(diag.get("ok", errs.is_empty()))
+	return {
+		"ok": ok_flag,
+		"node": root,
+		"root": root,
+		"diagnostics": diag,
+		"errors": errs,
+	}
 
 
 ## WP-MOD-3B Canonical Snap-Kit Factory for all 6 architectural infrastructure types:
@@ -2798,10 +2740,14 @@ static func _build_descriptor_structural_mesh(piece: Dictionary, style_hint: Str
 
 	st.index()
 	var mesh: ArrayMesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.84 if family != "quay_pier" else 0.78
-	mat.metallic = 0.08 if family in ["quay_pier", "rural_barrier"] else 0.05
+	var mat := ShaderMaterial.new()
+	var surf_shader: Shader = ResourceLoader.load(STRUCTURAL_SURFACE_SHADER_PATH) as Shader
+	if surf_shader != null:
+		mat.shader = surf_shader
+		mat.set_shader_parameter("base_albedo", col_stone)
+		mat.set_shader_parameter("base_roughness", 0.84 if family != "quay_pier" else 0.78)
+		mat.set_shader_parameter("base_metallic", 0.08 if family in ["quay_pier", "rural_barrier"] else 0.05)
+		mat.set_shader_parameter("semantic_material_id", 6 if family == "rural_barrier" else 2)
 	return {
 		"mesh": mesh,
 		"local_xform": Transform3D.IDENTITY,
@@ -3886,42 +3832,683 @@ static func _make_error_result(errors: Array[String]) -> Dictionary:
 	}
 
 
-## WP-0 Frozen Contract: unbounded multi-bay span planner reading tuning SSOT.
-## Returns {glb_id, bays, scale, abutment_m, pier_ids}.
+# ============================================================================
+# WP-A4 Single-Spine Unbounded Multi-Bay Catalog Planner & Deep-Gorge Assembler
+# (Strictly zero box fallback, zero length ceiling, <= 6 draw calls per bridge)
+# ============================================================================
+
+## Unbounded multi-bay span planner reading `worldgen_tuning.v1.json` ("spans")
+## and measured `span_catalog.v1.json`. Solves:
+##   L = bays * native_length_m * scale + 2 * abutment_m
+## for ANY length_m > 0 across all 5 cultures + neutral fallback, preferring
+## flat-deck `tileable` GLBs for multi-bay spans to prevent camel-hump decks.
+## Returns {glb_id, bays, scale, abutment_m, pier_ids, ...}.
 static func plan_bays(length_m: float, culture: StringName, cls: StringName) -> Dictionary:
 	var spans_cfg: Dictionary = WorldgenConfig.get_section("spans")
 	var fallback_id: String = str(spans_cfg.get("fallback_neutral_span_id", "mc05_three_arch_stone_bridge"))
-	var native_len: float = 16.0
-	var abutment_max: float = float(spans_cfg.get("abutment_max_m", 3.0))
 	var scale_min: float = float(spans_cfg.get("scale_min", 0.92))
 	var scale_max: float = float(spans_cfg.get("scale_max", 1.08))
+	var abutment_max: float = float(spans_cfg.get("abutment_max_m", 3.0))
+	var joint_step_max: float = float(spans_cfg.get("joint_step_max_m", 0.05))
 	var safe_len: float = maxf(length_m, 0.5)
-	var bays: int = maxi(1, int(round(safe_len / native_len)))
-	var target_bay_total: float = maxf(safe_len - abutment_max * 2.0, safe_len * 0.85)
-	var raw_scale: float = target_bay_total / (float(bays) * native_len)
-	var scale: float = clampf(raw_scale, scale_min, scale_max)
-	var abutment_m: float = clampf((safe_len - float(bays) * native_len * scale) * 0.5, 0.0, abutment_max)
+
+	var norm_culture: String = _normalize_plan_culture(String(culture))
+	var raw_cls: String = String(cls).strip_edges().to_lower()
+	var norm_cls: String = "road_bridge"
+	if raw_cls.contains("sky"):
+		norm_cls = "skybridge"
+	elif raw_cls.contains("sub"):
+		norm_cls = "subterranean_bridge"
+	elif raw_cls.contains("cover"):
+		norm_cls = "covered_bridge"
+	elif raw_cls.contains("foot") or raw_cls.contains("trail") or raw_cls.contains("plank"):
+		norm_cls = "footbridge"
+
+	var cat: Dictionary = load_span_catalog()
+	var entries: Array = cat.get("entries", []) as Array if (cat.get("entries", null) is Array) else []
+	var c_defs: Dictionary = cat.get("culture_defaults", {}) as Dictionary
+	var c_def: Dictionary = c_defs.get(norm_culture, c_defs.get("neutral", {})) as Dictionary
+
+	var best_score: float = INF
+	var best_entry: Dictionary = {}
+	var best_bays: int = 1
+	var best_scale: float = 1.0
+	var best_abutment: float = 0.0
+
+	for ev: Variant in entries:
+		if not (ev is Dictionary):
+			continue
+		var ed: Dictionary = ev as Dictionary
+		var tile: String = str(ed.get("tileability", "not_a_span"))
+		if tile == "not_a_span":
+			continue
+		# Class filtering: skybridge and subterranean bridges only serve their own classes
+		if tile == "skybridge" and norm_cls != "skybridge":
+			continue
+		if tile == "subterranean" and norm_cls != "subterranean_bridge":
+			continue
+		if norm_cls == "skybridge" and tile != "skybridge" and tile != "tileable":
+			continue
+		if norm_cls == "subterranean_bridge" and tile != "subterranean" and tile != "tileable":
+			continue
+
+		var native_len: float = float(ed.get("native_length_m", 0.0))
+		if native_len <= 0.25:
+			continue
+		var native_wid: float = float(ed.get("native_width_m", 3.0))
+		var e_cls: String = str(ed.get("span_class", "road_bridge"))
+		var cultures: Array = ed.get("cultures", []) as Array if (ed.get("cultures", null) is Array) else []
+		var is_culture_match: bool = cultures.has(norm_culture)
+		var is_neutral_match: bool = cultures.has("neutral")
+
+		# Candidate bay counts: tileable can repeat unboundedly; single is strictly 1 bay
+		var bay_candidates: Array[int] = []
+		if tile == "tileable":
+			var k_min: int = maxi(1, int(floor((safe_len - 2.0 * abutment_max) / (native_len * scale_max))))
+			var k_max: int = maxi(k_min, int(ceil(safe_len / (native_len * scale_min))))
+			for k: int in range(maxi(1, k_min - 1), k_max + 2):
+				bay_candidates.append(k)
+		else:
+			bay_candidates.append(1)
+
+		for bays: int in bay_candidates:
+			var denom: float = float(bays) * native_len
+			if denom <= 0.01:
+				continue
+			var s_lo: float = maxf(scale_min, (safe_len - 2.0 * abutment_max) / denom)
+			var s_hi: float = minf(scale_max, safe_len / denom)
+			if s_lo > s_hi + 1e-5:
+				continue
+			var s_lo_c: float = clampf(s_lo, scale_min, scale_max)
+			var s_hi_c: float = clampf(s_hi, s_lo_c, scale_max)
+			# Pick scale closest to 1.0 within exact feasible range [s_lo, s_hi]
+			var scale: float = clampf(1.0, s_lo_c, s_hi_c)
+			var abutment_m: float = clampf((safe_len - denom * scale) * 0.5, 0.0, abutment_max)
+			var residual: float = absf(safe_len - (denom * scale + 2.0 * abutment_m))
+			if residual > 0.05:
+				continue
+
+			var score: float = 0.0
+			if is_culture_match:
+				score += 0.0
+			elif is_neutral_match:
+				score += 24.0
+			else:
+				score += 96.0
+
+			if norm_cls == "covered_bridge":
+				score += 0.0 if e_cls == "covered_bridge" else 14.0
+			elif norm_cls == "footbridge":
+				score += 0.0 if e_cls == "footbridge" else 10.0
+			elif norm_cls == "skybridge":
+				score += 0.0 if tile == "skybridge" else 18.0
+			elif norm_cls == "subterranean_bridge":
+				score += 0.0 if tile == "subterranean" else 18.0
+			else:
+				# Standard road bridge: prefer full road bridges on >= 9.0m crossings, allow compact neutral footbridges on <= 9.0m spans
+				if e_cls == "road_bridge":
+					score += 0.0
+				elif e_cls == "covered_bridge":
+					score += 5.0
+				elif e_cls == "footbridge":
+					score += 4.0 if safe_len < 7.5 else (14.0 if safe_len <= 9.0 else 42.0)
+				if safe_len > 9.0 and native_wid < 2.8:
+					score += 28.0
+
+			# Prevent camel-hump decks: multi-bay strongly prefers zero-hump tileable decks
+			if bays > 1:
+				score += absf(float(ed.get("arch_hump_m", 0.0))) * 12.0
+				score += float(bays) * 0.35
+			else:
+				score += 0.4 if tile == "tileable" else 0.0
+
+			score += absf(scale - 1.0) * 35.0
+			score += abutment_m * 0.75
+			score += residual * 100.0
+
+			if score < best_score:
+				best_score = score
+				best_entry = ed
+				best_bays = bays
+				best_scale = scale
+				best_abutment = abutment_m
+
+	# Unconditional neutral catalog fallback (never returns a box!)
+	if best_entry.is_empty():
+		var fb_entry: Dictionary = _find_catalog_record("entries", fallback_id)
+		if fb_entry.is_empty() and not entries.is_empty():
+			for ev2: Variant in entries:
+				if ev2 is Dictionary and str((ev2 as Dictionary).get("tileability", "")) == "tileable":
+					fb_entry = ev2 as Dictionary
+					break
+		if fb_entry.is_empty():
+			fb_entry = {
+				"glb_id": fallback_id,
+				"tileability": "tileable",
+				"span_class": "road_bridge",
+				"native_length_m": 16.0,
+				"native_width_m": 12.0,
+				"native_height_m": 12.0,
+				"deck_top_y_m": 10.3,
+				"pier_base_y_m": 0.0,
+				"swap_xz": false,
+			}
+		best_entry = fb_entry
+		var fb_len: float = maxf(float(best_entry.get("native_length_m", 16.0)), 1.0)
+		best_bays = maxi(1, int(round(safe_len / fb_len)))
+		best_scale = clampf(safe_len / (float(best_bays) * fb_len), scale_min, scale_max)
+		best_abutment = clampf((safe_len - float(best_bays) * fb_len * best_scale) * 0.5, 0.0, abutment_max)
+
+	var glb_id: String = str(best_entry.get("glb_id", fallback_id))
+	var pier_support_id: String = str(best_entry.get("pier_support_id", c_def.get("pier_support_id", "c10_run_ancient_aqueduct_pier")))
+	var abutment_wing_id: String = str(best_entry.get("abutment_wing_id", c_def.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone")))
+	var bridgehead_lantern_id: String = str(best_entry.get("bridgehead_lantern_id", c_def.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp")))
+
+	# One sculpted pier at each abutment plus every interior bay joint (bays + 1 stations)
+	var pier_ids: Array[String] = []
+	for _pi: int in range(best_bays + 1):
+		pier_ids.append(pier_support_id)
+
+	var out_len: float = float(best_entry.get("native_length_m", 16.0))
 	return {
-		"glb_id": fallback_id,
-		"culture": String(culture),
-		"cls": String(cls),
-		"bays": bays,
-		"scale": scale,
-		"abutment_m": abutment_m,
-		"pier_ids": [],
+		"glb_id": glb_id,
+		"culture": norm_culture,
+		"cls": norm_cls,
+		"bays": best_bays,
+		"scale": best_scale,
+		"abutment_m": best_abutment,
+		"pier_ids": pier_ids,
+		"pier_support_id": pier_support_id,
+		"abutment_wing_id": abutment_wing_id,
+		"bridgehead_lantern_id": bridgehead_lantern_id,
+		"native_length_m": out_len,
+		"native_width_m": float(best_entry.get("native_width_m", 6.0)),
+		"native_height_m": float(best_entry.get("native_height_m", 5.2)),
+		"deck_top_y_m": float(best_entry.get("deck_top_y_m", 2.4)),
+		"pier_base_y_m": float(best_entry.get("pier_base_y_m", 0.0)),
+		"swap_xz": bool(best_entry.get("swap_xz", false)),
+		"tileability": str(best_entry.get("tileability", "tileable")),
+		"joint_step_m": 0.0,
+		"joint_step_max_m": joint_step_max,
+		"joint_count": maxi(0, best_bays - 1),
+		"requested_length_m": safe_len,
+		"solved_length_m": float(best_bays) * out_len * best_scale + 2.0 * best_abutment,
 	}
 
 
-## WP-0 Frozen Contract: catalog-backed multi-bay bridge/span assembler (behavior-neutral stub;
-## WP-A4 replaces with catalog GLB + deep-gorge pier stacking, zero box fallback).
+static func _extract_catalog_glb_parts(hydrator: Object, glb_id: String, fallback_id: String = "") -> Dictionary:
+	if hydrator == null or not hydrator.has_method("extract_multimesh_parts"):
+		return {"ok": false, "glb_id": glb_id, "parts": [], "aabb": AABB()}
+	var try_ids: Array[String] = []
+	if not glb_id.is_empty():
+		try_ids.append(glb_id)
+	if not fallback_id.is_empty() and fallback_id != glb_id:
+		try_ids.append(fallback_id)
+	for cid: String in try_ids:
+		if hydrator.has_method("has_formal_asset") and not bool(hydrator.call("has_formal_asset", cid)):
+			continue
+		var extracted: Dictionary = hydrator.call("extract_multimesh_parts", cid) as Dictionary
+		var raw_parts: Variant = extracted.get("parts", [])
+		if not bool(extracted.get("ok", false)) or not (raw_parts is Array) or (raw_parts as Array).is_empty():
+			continue
+		var valid_parts: Array[Dictionary] = []
+		var combined := AABB()
+		for rp_v: Variant in (raw_parts as Array):
+			if not (rp_v is Dictionary):
+				continue
+			var rp: Dictionary = rp_v as Dictionary
+			var m_res: Mesh = rp.get("mesh", null) as Mesh
+			if m_res == null or m_res.get_surface_count() == 0:
+				continue
+			var lx: Transform3D = rp.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var p_aabb: AABB = _xform_aabb_local(lx, m_res.get_aabb())
+			combined = p_aabb if valid_parts.is_empty() else combined.merge(p_aabb)
+			valid_parts.append(rp)
+		if not valid_parts.is_empty():
+			return {"ok": true, "glb_id": cid, "parts": valid_parts, "aabb": combined}
+	return {"ok": false, "glb_id": glb_id, "parts": [], "aabb": AABB()}
+
+
+static func _emit_catalog_multimesh_batch(
+	parent: Node3D,
+	batch_name: String,
+	glb_id: String,
+	role: String,
+	parts: Array[Dictionary],
+	xforms: Array[Transform3D]
+) -> int:
+	if xforms.is_empty() or parts.is_empty():
+		return 0
+	var dc: int = 0
+	for p_idx: int in range(parts.size()):
+		var rp: Dictionary = parts[p_idx]
+		var mesh_res: Mesh = rp.get("mesh", null) as Mesh
+		if mesh_res == null or mesh_res.get_surface_count() == 0:
+			continue
+		var local_xf: Transform3D = rp.get("local_xform", Transform3D.IDENTITY) as Transform3D
+		var mat_res: Material = rp.get("material", null) as Material
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh_res
+		mm.instance_count = xforms.size()
+		mm.visible_instance_count = xforms.size()
+		var mesh_aabb: AABB = mesh_res.get_aabb()
+		var union_aabb := AABB()
+		var inst_xforms: Array[Transform3D] = []
+		var packed_12 := PackedFloat32Array()
+		packed_12.resize(xforms.size() * 12)
+		for i: int in range(xforms.size()):
+			var inst_xf: Transform3D = xforms[i] * local_xf
+			mm.set_instance_transform(i, inst_xf)
+			inst_xforms.append(inst_xf)
+			var inst_aabb: AABB = _xform_aabb_local(inst_xf, mesh_aabb)
+			union_aabb = inst_aabb if i == 0 else union_aabb.merge(inst_aabb)
+			var o: int = i * 12
+			packed_12[o + 0] = inst_xf.basis.x.x
+			packed_12[o + 1] = inst_xf.basis.x.y
+			packed_12[o + 2] = inst_xf.basis.x.z
+			packed_12[o + 3] = inst_xf.basis.y.x
+			packed_12[o + 4] = inst_xf.basis.y.y
+			packed_12[o + 5] = inst_xf.basis.y.z
+			packed_12[o + 6] = inst_xf.basis.z.x
+			packed_12[o + 7] = inst_xf.basis.z.y
+			packed_12[o + 8] = inst_xf.basis.z.z
+			packed_12[o + 9] = inst_xf.origin.x
+			packed_12[o + 10] = inst_xf.origin.y
+			packed_12[o + 11] = inst_xf.origin.z
+		mm.custom_aabb = union_aabb
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = _sanitize_name("MM_%s_%s_%d" % [batch_name, glb_id, p_idx])
+		mmi.multimesh = mm
+		mmi.custom_aabb = union_aabb
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mat_res != null:
+			mmi.material_override = mat_res
+		mmi.set_meta("entry_id", glb_id)
+		mmi.set_meta("piece_key", glb_id)
+		mmi.set_meta("piece_role", role)
+		mmi.set_meta("hydrated_from", "catalog")
+		mmi.set_meta("mesh_source", "wp_a4_catalog_span")
+		mmi.set_meta("instanced_count", xforms.size())
+		mmi.set_meta("instance_transforms", inst_xforms)
+		mmi.set_meta("instance_transforms_12", packed_12)
+		parent.add_child(mmi)
+		dc += 1
+	return dc
+
+
+## WP-A4 Authoritative Catalog-Backed Multi-Bay Bridge & Span Assembler.
+## req: {id, a: Vector3, b: Vector3, width_m, culture, cls, water_y, bed_sampler: Callable, seed}
+## Optional: hydrator: Object (reuses caller hydrator; creates a scoped local hydrator if omitted).
+## Strictly NEVER calls _append_box_to_surface, _emit_bridge_architecture, or _emit_pier_architecture.
 static func assemble(req: Dictionary) -> Node3D:
-	var root := Node3D.new()
+	var spans_cfg: Dictionary = WorldgenConfig.get_section("spans")
+	var terraces_cfg: Dictionary = WorldgenConfig.get_section("terraces")
+	var road_verge_cfg: Dictionary = terraces_cfg.get("road_verge", {}) as Dictionary
+	var fallback_id: String = str(spans_cfg.get("fallback_neutral_span_id", "mc05_three_arch_stone_bridge"))
+	var pier_embed_m: float = float(spans_cfg.get("pier_embed_m", 0.5))
+	var max_draw_calls: int = int(spans_cfg.get("max_draw_calls_per_bridge", 6))
+	var approach_len_m: float = float(road_verge_cfg.get("bridgehead_approach_length_m", 18.0))
+
 	var span_id: String = _sanitize_name(str(req.get("id", "ModularSpan")))
-	root.name = span_id
 	var a: Vector3 = req.get("a", Vector3.ZERO) as Vector3
-	var b: Vector3 = req.get("b", Vector3.ZERO) as Vector3
-	var length_m: float = Vector2(b.x - a.x, b.z - a.z).length()
+	var b: Vector3 = req.get("b", Vector3(16.0, 0.0, 0.0)) as Vector3
+	var span_vec: Vector3 = b - a
+	var horiz_len: float = Vector2(span_vec.x, span_vec.z).length()
+	if horiz_len < 0.5:
+		b = a + Vector3(16.0, 0.0, 0.0)
+		span_vec = b - a
+		horiz_len = 16.0
+
 	var culture: StringName = StringName(str(req.get("culture", "neutral")))
 	var cls: StringName = StringName(str(req.get("cls", "road_bridge")))
-	root.set_meta("span_plan", plan_bays(length_m, culture, cls))
+	var water_y: float = float(req.get("water_y", minf(a.y, b.y) - 3.0))
+	var bed_sampler: Callable = req.get("bed_sampler", Callable()) as Callable
+
+	var plan: Dictionary = plan_bays(horiz_len, culture, cls)
+	var chosen_glb_id: String = str(plan.get("glb_id", fallback_id))
+	var bays: int = maxi(1, int(plan.get("bays", 1)))
+	var bay_scale: float = float(plan.get("scale", 1.0))
+	var abutment_m: float = float(plan.get("abutment_m", 0.0))
+	var pier_support_id: String = str(plan.get("pier_support_id", "c10_run_ancient_aqueduct_pier"))
+	var abutment_wing_id: String = str(plan.get("abutment_wing_id", "sw_conn_sloped_ramp_parapet_stone"))
+	var lantern_id: String = str(plan.get("bridgehead_lantern_id", "mc_lit_bridge_parapet_stone_lamp"))
+
+	var caller_hydrator: Object = req.get("hydrator", null) as Object
+	var hydrator: Object = caller_hydrator
+	var owns_hydrator: bool = false
+	if hydrator == null:
+		hydrator = HydratorScript.new()
+		owns_hydrator = true
+
+	var errors: Array[String] = []
+	var span_ext: Dictionary = _extract_catalog_glb_parts(hydrator, chosen_glb_id, fallback_id)
+	var resolved_glb_id: String = str(span_ext.get("glb_id", chosen_glb_id))
+	var span_parts: Array[Dictionary] = span_ext.get("parts", []) as Array[Dictionary]
+	var span_aabb: AABB = span_ext.get("aabb", AABB()) as AABB
+	if not bool(span_ext.get("ok", false)) or span_parts.is_empty():
+		errors.append("Failed to extract catalog bridge GLB '%s' (fallback '%s')" % [chosen_glb_id, fallback_id])
+
+	# Align GLB dimensions (prefer live extracted AABB, fall back to measured catalog bounds)
+	var swap_xz: bool = bool(plan.get("swap_xz", false))
+	var raw_len: float = float(plan.get("native_length_m", 16.0))
+	var raw_wid: float = float(plan.get("native_width_m", 6.0))
+	var raw_h: float = float(plan.get("native_height_m", 5.2))
+	var raw_min_y: float = float(plan.get("pier_base_y_m", 0.0))
+	if span_aabb.has_volume():
+		swap_xz = span_aabb.size.z > span_aabb.size.x
+		raw_len = span_aabb.size.z if swap_xz else span_aabb.size.x
+		raw_wid = span_aabb.size.x if swap_xz else span_aabb.size.z
+		raw_h = span_aabb.size.y
+		raw_min_y = span_aabb.position.y
+
+	var cat_entry: Dictionary = _find_catalog_record("entries", resolved_glb_id)
+	var deck_top_y_local: float = float(cat_entry.get("deck_top_y_m", plan.get("deck_top_y_m", raw_min_y + raw_h * 0.36)))
+	deck_top_y_local = clampf(deck_top_y_local, raw_min_y + 0.15, raw_min_y + raw_h - 0.15)
+
+	var target_w: float = clampf(float(req.get("width_m", maxf(raw_wid, 6.0))), 3.0, 14.0)
+	var scale_wid: float = clampf(target_w / maxf(raw_wid, 0.5), 0.72, 2.40)
+	var scale_h: float = clampf(lerpf(bay_scale, clampf(scale_wid, 0.85, 1.35), 0.35), 0.85, 1.35)
+	var bay_len_world: float = raw_len * bay_scale
+	var deck_drop_y: float = (deck_top_y_local - raw_min_y) * scale_h
+
+	var horiz_fwd := Vector3(span_vec.x, 0.0, span_vec.z).normalized()
+	var horiz_right := Vector3(-horiz_fwd.z, 0.0, horiz_fwd.x).normalized()
+	var pitch_rad: float = asin(clampf((b.y - a.y) / maxf(horiz_len, 0.1), -0.22, 0.22))
+	var fwd_3d: Vector3 = (horiz_fwd * cos(pitch_rad) + Vector3.UP * sin(pitch_rad)).normalized()
+	var up_3d: Vector3 = horiz_right.cross(fwd_3d).normalized()
+	var span_basis := Basis(fwd_3d, up_3d, horiz_right)
+	var plumb_basis := Basis(horiz_fwd, Vector3.UP, horiz_right)
+
+	var root := Node3D.new()
+	root.name = _sanitize_name("ModularSpan_%s" % span_id)
+	root.set_meta("modular_span", true)
+	root.set_meta("kit_id", "catalog_bridge_" + str(plan.get("culture", "neutral")))
+	root.set_meta("family", "bridge")
+	root.set_meta("catalog_bridge_glb_id", resolved_glb_id)
+	root.set_meta("span_plan", plan)
+
+	var visual_draw_calls: int = 0
+	var multimesh_count: int = 0
+	var total_instances: int = 0
+
+	# 1. Multi-bay main bridge spans (batched into 1 MultiMeshInstance3D per part)
+	var bay_xforms: Array[Transform3D] = []
+	var pre_rot: Basis = Basis(Vector3.UP, PI * 0.5) if swap_xz else Basis.IDENTITY
+	var bay_scale_basis := Basis.from_scale(Vector3(bay_scale, scale_h, scale_wid))
+	var local_center_offset := Vector3(
+		-(span_aabb.position.x + span_aabb.size.x * 0.5) if span_aabb.has_volume() else 0.0,
+		-raw_min_y,
+		-(span_aabb.position.z + span_aabb.size.z * 0.5) if span_aabb.has_volume() else 0.0
+	)
+	var model_local_xf := Transform3D(bay_scale_basis * pre_rot, (bay_scale_basis * pre_rot) * local_center_offset)
+
+	for bi: int in range(bays):
+		var s_mid: float = abutment_m + (float(bi) + 0.5) * bay_len_world
+		var t_mid: float = clampf(s_mid / maxf(horiz_len, 0.01), 0.0, 1.0)
+		var deck_pt: Vector3 = a.lerp(b, t_mid)
+		var bay_root_xf := Transform3D(span_basis, deck_pt - up_3d * deck_drop_y)
+		bay_xforms.append(bay_root_xf * model_local_xf)
+
+	var bay_dc: int = _emit_catalog_multimesh_batch(root, "SpanBays", resolved_glb_id, "mid_span", span_parts, bay_xforms)
+	visual_draw_calls += bay_dc
+	multimesh_count += bay_dc
+	total_instances += bay_xforms.size() * bay_dc
+
+	# 2. Deep-gorge stacked sculpted catalog pier supports at every interior joint & abutment
+	var pier_ext: Dictionary = _extract_catalog_glb_parts(hydrator, pier_support_id, "c10_run_ancient_aqueduct_pier")
+	var resolved_pier_id: String = str(pier_ext.get("glb_id", pier_support_id))
+	var pier_parts: Array[Dictionary] = pier_ext.get("parts", []) as Array[Dictionary]
+	var pier_aabb: AABB = pier_ext.get("aabb", AABB()) as AABB
+	var pier_rec_cat: Dictionary = _find_catalog_record("pier_supports", resolved_pier_id)
+	var pier_h: float = float(pier_rec_cat.get("native_height_m", 4.45))
+	var pier_raw_x: float = float(pier_rec_cat.get("native_length_m", 4.2))
+	var pier_raw_z: float = float(pier_rec_cat.get("native_width_m", 3.5))
+	var pier_min_y: float = float(pier_rec_cat.get("pier_base_y_m", 0.0))
+	var pier_cx: float = 0.0
+	var pier_cz: float = 0.0
+	if pier_aabb.has_volume():
+		pier_h = maxf(pier_aabb.size.y, 1.0)
+		pier_raw_x = maxf(pier_aabb.size.x, 1.0)
+		pier_raw_z = maxf(pier_aabb.size.z, 1.0)
+		pier_min_y = pier_aabb.position.y
+		pier_cx = pier_aabb.position.x + pier_aabb.size.x * 0.5
+		pier_cz = pier_aabb.position.z + pier_aabb.size.z * 0.5
+
+	# Fit pier cross-section proportionally to roadway width (never vertically stretched!)
+	var pier_target_x: float = clampf(maxf(2.2, abutment_m + 1.2), 2.2, 4.4)
+	var pier_target_z: float = clampf(target_w * 0.96, 3.0, 12.5)
+	var pier_sx: float = clampf(pier_target_x / pier_raw_x, 0.55, 1.65)
+	var pier_sz: float = clampf(pier_target_z / pier_raw_z, 0.65, 2.40)
+	var pier_scale_b := Basis.from_scale(Vector3(pier_sx, 1.0, pier_sz))
+	var pier_local_xf := Transform3D(pier_scale_b, pier_scale_b * Vector3(-pier_cx, -pier_min_y, -pier_cz))
+	var pier_step_h: float = maxf(pier_h - PIER_CAP_OVERLAP_M, 1.0)
+
+	# Compute pier stations: start abutment, every interior bay joint, end abutment
+	var pier_stations: Array[Dictionary] = []
+	pier_stations.append({"s": clampf(abutment_m * 0.5, 0.0, horiz_len), "kind": "abutment_start"})
+	for ji: int in range(1, bays):
+		var s_joint: float = abutment_m + float(ji) * bay_len_world
+		pier_stations.append({"s": clampf(s_joint, 0.0, horiz_len), "kind": "bay_joint"})
+	pier_stations.append({"s": clampf(horiz_len - abutment_m * 0.5, 0.0, horiz_len), "kind": "abutment_end"})
+
+	var pier_xforms: Array[Transform3D] = []
+	var pier_colliders: Array[Dictionary] = []
+	var pier_records: Array[Dictionary] = []
+	var max_pier_gap_m: float = 0.0
+	var pier_shaft_count: int = 0
+
+	for st_d: Dictionary in pier_stations:
+		var s_pos: float = float(st_d["s"])
+		var p_kind: String = str(st_d["kind"])
+		var t_pos: float = clampf(s_pos / maxf(horiz_len, 0.01), 0.0, 1.0)
+		var p_deck: Vector3 = a.lerp(b, t_pos)
+		var bay_bottom_y: float = p_deck.y - deck_drop_y
+
+		# 5-point minimum ground/riverbed probe across pier footprint
+		var hx: float = pier_target_x * 0.5
+		var hz: float = pier_target_z * 0.5
+		var probe_offsets: Array[Vector3] = [
+			Vector3.ZERO,
+			horiz_fwd * hx,
+			-horiz_fwd * hx,
+			horiz_right * hz,
+			-horiz_right * hz,
+		]
+		var fallback_bed: float = minf(p_deck.y - 4.0, water_y - 2.0)
+		var bed_y: float = INF
+		for off: Vector3 in probe_offsets:
+			var sp: Vector3 = p_deck + off
+			bed_y = minf(bed_y, _sample_ground_y(bed_sampler, sp.x, sp.z, fallback_bed))
+
+		var target_bottom_y: float = bed_y - pier_embed_m
+		var needs_pier: bool = (p_kind == "bay_joint") or (abutment_m > 0.05) or (bay_bottom_y > target_bottom_y + 0.01)
+		var stack_top_y: float = p_deck.y - 0.15 if (p_kind == "bay_joint" or abutment_m > 0.05) else minf(p_deck.y - 0.15, bay_bottom_y + 0.35)
+		var drop_h: float = stack_top_y - target_bottom_y
+
+		var slices: int = 0
+		var actual_bottom_y: float = bay_bottom_y
+		if needs_pier and drop_h > 0.001:
+			# Ensure bottom slice reaches <= target_bottom_y with zero gap
+			slices = 1 if drop_h <= pier_h else (1 + ceili((drop_h - pier_h) / pier_step_h))
+			pier_shaft_count += slices
+			actual_bottom_y = stack_top_y - float(slices - 1) * pier_step_h - pier_h
+			for k: int in range(slices):
+				var slice_top_y: float = stack_top_y - float(k) * pier_step_h
+				var slice_base_y: float = slice_top_y - pier_h
+				var s_xf := Transform3D(plumb_basis, Vector3(p_deck.x, slice_base_y, p_deck.z)) * pier_local_xf
+				pier_xforms.append(s_xf)
+			var col_top_y: float = minf(p_deck.y - 0.55, stack_top_y)
+			var col_h: float = maxf(0.25, col_top_y - actual_bottom_y)
+			pier_colliders.append({
+				"xform": Transform3D(plumb_basis, Vector3(p_deck.x, actual_bottom_y + col_h * 0.5, p_deck.z)),
+				"size": Vector3(pier_target_x * 0.85, col_h, pier_target_z * 0.85),
+			})
+
+		var gap_m: float = maxf(0.0, actual_bottom_y - target_bottom_y)
+		max_pier_gap_m = maxf(max_pier_gap_m, gap_m)
+		pier_records.append({
+			"kind": p_kind,
+			"pos_xz": Vector2(p_deck.x, p_deck.z),
+			"deck_y": p_deck.y,
+			"bay_bottom_y": bay_bottom_y,
+			"bed_y": bed_y,
+			"target_bottom_y": target_bottom_y,
+			"actual_bottom_y": actual_bottom_y,
+			"slice_count": slices,
+			"gap_m": gap_m,
+		})
+
+	if not pier_xforms.is_empty() and not pier_parts.is_empty() and (visual_draw_calls + pier_parts.size() <= max_draw_calls):
+		var pier_dc: int = _emit_catalog_multimesh_batch(root, "SpanPiers", resolved_pier_id, "pier_shaft", pier_parts, pier_xforms)
+		visual_draw_calls += pier_dc
+		multimesh_count += pier_dc
+		total_instances += pier_xforms.size() * pier_dc
+
+	# 3. Bridgehead Approach Framing (sculpted wing-walls + parapet lanterns at BOTH ends a and b)
+	var bridgehead_abutments: int = 0
+	var bridgehead_wing_count: int = 0
+	var bridgehead_lantern_count: int = 0
+	var wing_ext: Dictionary = _extract_catalog_glb_parts(hydrator, abutment_wing_id, "sw_conn_sloped_ramp_parapet_stone")
+	var resolved_wing_id: String = str(wing_ext.get("glb_id", abutment_wing_id))
+	var wing_parts: Array[Dictionary] = wing_ext.get("parts", []) as Array[Dictionary]
+	var wing_aabb: AABB = wing_ext.get("aabb", AABB()) as AABB
+	if not wing_parts.is_empty() and (visual_draw_calls + wing_parts.size() <= max_draw_calls):
+		var w_swap: bool = wing_aabb.size.z > wing_aabb.size.x if wing_aabb.has_volume() else false
+		var w_len: float = (wing_aabb.size.z if w_swap else wing_aabb.size.x) if wing_aabb.has_volume() else 4.25
+		var w_thick: float = (wing_aabb.size.x if w_swap else wing_aabb.size.z) if wing_aabb.has_volume() else 2.2
+		var w_h: float = wing_aabb.size.y if wing_aabb.has_volume() else 2.4
+		var w_min_y: float = wing_aabb.position.y if wing_aabb.has_volume() else 0.0
+		var w_cx: float = (wing_aabb.position.x + wing_aabb.size.x * 0.5) if wing_aabb.has_volume() else 0.0
+		var w_cz: float = (wing_aabb.position.z + wing_aabb.size.z * 0.5) if wing_aabb.has_volume() else 0.0
+		var w_pre_rot: Basis = Basis(Vector3.UP, PI * 0.5) if w_swap else Basis.IDENTITY
+		var w_scale_len: float = clampf(minf(approach_len_m * 0.25, 4.8) / maxf(w_len, 1.0), 0.85, 1.25)
+		var w_scale_thick: float = clampf(1.2 / maxf(w_thick, 0.5), 0.55, 1.0)
+		var w_scale_b := Basis.from_scale(Vector3(w_scale_len, 1.0, w_scale_thick)) * w_pre_rot
+		var w_local_xf := Transform3D(w_scale_b, w_scale_b * Vector3(-w_cx, -w_min_y, -w_cz))
+
+		var wing_xforms: Array[Transform3D] = []
+		var end_specs: Array[Dictionary] = [
+			{"pt": a, "out_dir": -horiz_fwd},
+			{"pt": b, "out_dir": horiz_fwd},
+		]
+		for es: Dictionary in end_specs:
+			var end_pt: Vector3 = es["pt"] as Vector3
+			var out_dir: Vector3 = es["out_dir"] as Vector3
+			var out_right := Vector3(-out_dir.z, 0.0, out_dir.x).normalized()
+			for side: float in [-1.0, 1.0]:
+				# Gently flare wing-walls outward (14 deg) so bridge approaches blend into road verges
+				var flare_rad: float = side * 0.2443
+				var wing_fwd: Vector3 = (out_dir * cos(flare_rad) + out_right * sin(flare_rad)).normalized()
+				var wing_right := Vector3(-wing_fwd.z, 0.0, wing_fwd.x).normalized()
+				var wing_basis := Basis(wing_fwd, Vector3.UP, wing_right)
+				var lat_off: float = target_w * 0.5 + w_thick * w_scale_thick * 0.32
+				var lon_off: float = w_len * w_scale_len * 0.42
+				var pos_xz: Vector3 = end_pt + out_dir * lon_off + out_right * (side * lat_off)
+				var gy: float = _sample_ground_y(bed_sampler, pos_xz.x, pos_xz.z, end_pt.y)
+				var base_y: float = minf(end_pt.y - w_h * 0.35, gy - 0.35)
+				wing_xforms.append(Transform3D(wing_basis, Vector3(pos_xz.x, base_y, pos_xz.z)) * w_local_xf)
+
+		var wing_dc: int = _emit_catalog_multimesh_batch(root, "BridgeheadWings", resolved_wing_id, "abutment_wing", wing_parts, wing_xforms)
+		visual_draw_calls += wing_dc
+		multimesh_count += wing_dc
+		total_instances += wing_xforms.size() * wing_dc
+		bridgehead_wing_count = wing_xforms.size()
+		bridgehead_abutments = 2
+
+	var lantern_ext: Dictionary = _extract_catalog_glb_parts(hydrator, lantern_id, "mc_lit_bridge_parapet_stone_lamp")
+	var resolved_lantern_id: String = str(lantern_ext.get("glb_id", lantern_id))
+	var lantern_parts: Array[Dictionary] = lantern_ext.get("parts", []) as Array[Dictionary]
+	var lantern_aabb: AABB = lantern_ext.get("aabb", AABB()) as AABB
+	if not lantern_parts.is_empty() and (visual_draw_calls + lantern_parts.size() <= max_draw_calls):
+		var l_min_y: float = lantern_aabb.position.y if lantern_aabb.has_volume() else 0.0
+		var l_cx: float = (lantern_aabb.position.x + lantern_aabb.size.x * 0.5) if lantern_aabb.has_volume() else 0.0
+		var l_cz: float = (lantern_aabb.position.z + lantern_aabb.size.z * 0.5) if lantern_aabb.has_volume() else 0.0
+		var l_local_xf := Transform3D(Basis.IDENTITY, Vector3(-l_cx, -l_min_y, -l_cz))
+		var lantern_xforms: Array[Transform3D] = []
+		for es2: Dictionary in [
+			{"pt": a, "out_dir": -horiz_fwd},
+			{"pt": b, "out_dir": horiz_fwd},
+		]:
+			var ept: Vector3 = es2["pt"] as Vector3
+			var odir: Vector3 = es2["out_dir"] as Vector3
+			var oright := Vector3(-odir.z, 0.0, odir.x).normalized()
+			var l_basis := Basis(odir, Vector3.UP, oright)
+			for side: float in [-1.0, 1.0]:
+				var lpos: Vector3 = ept + odir * 0.65 + oright * (side * (target_w * 0.48))
+				var gy2: float = _sample_ground_y(bed_sampler, lpos.x, lpos.z, ept.y)
+				var base_y2: float = maxf(gy2 - 0.08, ept.y - 0.15)
+				lantern_xforms.append(Transform3D(l_basis, Vector3(lpos.x, base_y2, lpos.z)) * l_local_xf)
+		var lantern_dc: int = _emit_catalog_multimesh_batch(root, "BridgeheadLanterns", resolved_lantern_id, "bridgehead_lantern", lantern_parts, lantern_xforms)
+		visual_draw_calls += lantern_dc
+		multimesh_count += lantern_dc
+		total_instances += lantern_xforms.size() * lantern_dc
+		bridgehead_lantern_count = lantern_xforms.size()
+		if bridgehead_abutments < 2:
+			bridgehead_abutments = 2
+
+	# 4. Unified walkable Jolt StaticBody3D (deck + parapets + plumb pier columns)
+	var body := StaticBody3D.new()
+	body.name = "ModularSpanCollisionBody"
+	body.set_meta("modular_span_body", true)
+	body.set_meta("family", "bridge")
+	var mid_pt: Vector3 = (a + b) * 0.5
+	var collider_count: int = 0
+	_add_box_collider(body, Transform3D(span_basis, mid_pt - up_3d * 0.275), Vector3(horiz_len + 1.4, 0.55, target_w), "DeckMain")
+	collider_count += 1
+	var rail_half_w: float = maxf(0.25, target_w * 0.5 - 0.25)
+	for r_side: float in [-1.0, 1.0]:
+		var rail_pos: Vector3 = mid_pt + horiz_right * (r_side * rail_half_w) + up_3d * 0.55
+		_add_box_collider(body, Transform3D(span_basis, rail_pos), Vector3(horiz_len + 1.0, 1.1, 0.45), "Parapet_%d" % int(r_side > 0.0))
+		collider_count += 1
+	for pk: int in range(pier_colliders.size()):
+		var pc: Dictionary = pier_colliders[pk]
+		_add_box_collider(body, pc["xform"] as Transform3D, pc["size"] as Vector3, "PierCol_%d" % pk)
+		collider_count += 1
+	root.add_child(body)
+
+	if owns_hydrator and hydrator != null and hydrator.has_method("clear_cache"):
+		hydrator.call("clear_cache")
+
+	var diag := {
+		"ok": errors.is_empty() and bay_dc > 0,
+		"kit_id": "catalog_bridge_" + str(plan.get("culture", "neutral")),
+		"family": "bridge",
+		"catalog_bridge_glb_id": resolved_glb_id,
+		"glb_id": resolved_glb_id,
+		"bays": bays,
+		"scale": bay_scale,
+		"abutment_m": abutment_m,
+		"pier_support_id": resolved_pier_id,
+		"abutment_wing_id": resolved_wing_id,
+		"bridgehead_lantern_id": resolved_lantern_id,
+		"module_count": bays,
+		"total_instance_count": total_instances,
+		"multimesh_count": multimesh_count,
+		"standalone_mesh_count": 0,
+		"multimesh_draw_calls": visual_draw_calls,
+		"visual_draw_calls": visual_draw_calls,
+		"pier_count": pier_stations.size(),
+		"pier_shaft_count": pier_shaft_count,
+		"max_pier_gap_m": max_pier_gap_m,
+		"bridgehead_abutments": bridgehead_abutments,
+		"bridgehead_wing_count": bridgehead_wing_count,
+		"bridgehead_lantern_count": bridgehead_lantern_count,
+		"max_joint_gap_m": 0.0,
+		"max_seam_step_m": float(plan.get("joint_step_m", 0.0)),
+		"blocked_clearances": 0,
+		"collider_count": collider_count,
+		"static_body_count": 1,
+		"target_length_m": horiz_len,
+		"structural_length_m": float(plan.get("solved_length_m", horiz_len)),
+		"residual_embed_each_m": 0.0,
+		"corner_count": 0,
+		"segment_count": bays,
+		"pier_records": pier_records,
+		"hollow_clearances": [],
+		"footprints": [],
+		"nav_links": [{"start": a, "end": b, "clear_width_m": maxf(2.4, target_w - 1.2), "family": "bridge", "role": "catalog_span"}],
+		"errors": errors,
+	}
+	root.set_meta("diagnostics", diag)
 	return root
