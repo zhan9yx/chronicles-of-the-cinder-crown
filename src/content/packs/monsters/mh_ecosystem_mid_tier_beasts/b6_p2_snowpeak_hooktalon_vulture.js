@@ -517,6 +517,49 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x363b42, 'feather'], [0x453b35, 'feather'], [0x4a525c, 'feather'], [0x545e69, 'feather'], [0x616c78, 'feather'], [0x788594, 'feather'], [0x94a3b5, 'feather'], [0xb5c4d4, 'feather'], [0xd6e0eb, 'feather'], [0xe8eff7, 'feather'], [0x6e4744, 'skin_living'], [0x4f3332, 'skin_living'], [0x9c3e38, 'skin_living'], [0xc79238, 'plaster'], [0xe3a83b, 'plaster'], [0x4a341a, 'plaster'], [0x361820, 'skin_living'], [0x873b42, 'skin_living'], [0x2e2420, 'skin_living'], [0xc9686e, 'skin_living'], [0x1b1e24, 'plaster'], [0x4c5460, 'plaster']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /beak|talon|claw|toe/.test(bn) ? 'plaster' : /foot|tars|lower/.test(bn) ? 'scale' : /head|neck_0|jaw/.test(bn) ? 'skin_living' : 'feather';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = _i6w12PickMat(rgb, primary);
+          if (/foot|tars|leg_.*_lower/.test(bn) && mk === 'plaster' && (rgb & 0xffffff) !== 0x1b1e24 && (rgb & 0xffffff) !== 0x4c5460) {
+            mk = 'scale';
+          }
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
     if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
@@ -1038,7 +1081,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 164,
     maxPrimitives: 228,
-    sharedMaterialKeys: Object.freeze(['vulture_plumage', 'hooked_beak', 'obsidian_talon']),
+    sharedMaterialKeys: Object.freeze(['feather', 'plaster', 'stone', 'snow', 'glaze', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

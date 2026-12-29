@@ -463,6 +463,47 @@ function _w7b_orig_buildVisual(ctx = {}) {
   );
 
   // sculptor() automatically registers virtual root at [0, 0, 0]
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = r.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  r.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => 'fur')(name);
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = _i6w13SemPick(rgb, [
+          0xc9934c, 'fur', 0xdba861, 'fur', 0x261a12, 'fur', 0xf0e4cc, 'fur', 0xede5d4, 'fur',
+          0xb8665e, 'skin_living', 0xa84c5c, 'skin_living', 0x7d3240, 'skin_living', 0xd46a7d, 'skin_living',
+          0x2b201c, 'skin_living', 0xeae4d8, 'plaster',
+        ], primaryMat);
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const { part, eyeBox } = createEyeSculptor(r);
 
   // 1. Pelvis (agile tawny-ochre hindquarters with dark rosettes & dorsal stripes)
@@ -759,3 +800,17 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

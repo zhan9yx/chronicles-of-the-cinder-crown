@@ -6,14 +6,13 @@
  * Sculpted Double-Walled Brass Vacuum-Flask Bergamot Earl Grey Milk Tea
  * (`双层黄铜保温瓶佛手柑伯爵奶茶` / `Double-Walled Brass Vacuum-Flask Bergamot Earl Grey Milk Tea`):
  * - Walnut observatory coaster tray with inlaid brass corner bolts grounded strictly
- *   flush at y = 0 (`matte_voxel`, `metallic_forged`).
+ *   flush at y = 0 (`timber`, `brass`).
  * - Tall double-walled burnished brass vacuum flask wrapped in a stitched cognac
  *   saddle-leather thermal grip sleeve with twin brass cinch straps, miniature ivory
  *   temperature dial on the shoulder, threaded pouring neck, and brass-capped cork
- *   stopper (`metallic_forged`, `matte_voxel`, `glazed_ceramic`).
- * - Unscrewed red-copper cup lid with folding brass handle filled with silky caramel
- *   Earl Grey milk tea (`glazed_ceramic`), steamed milk foam swirl, floating bergamot
- *   zest, and a wisp of rising warm translucent steam (`translucent_crystal`).
+ *   stopper (`brass`, `fur`, `plaster`, `glaze`).
+ * - Dry hollow unscrewed red-copper cup lid with folding brass handle (zero static
+ *   baked drink fill or floating steam wisps, `dryShellOnly: true`).
  * - Accompanied on the tray by a small porcelain rest holding fresh bergamot slices,
  *   raw sugar cubes, and a brass stirring teaspoon.
  */
@@ -47,7 +46,24 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
-  thermal: Object.freeze({ state: 'hot', foodSurfaceY: 0.090 }),
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'vacuum_flask_chamber',
+      capacityLiters: 0.75,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+    Object.freeze({
+      id: 'copper_cup_lid',
+      capacityLiters: 0.25,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
+  thermal: Object.freeze({ state: 'ambient', foodSurfaceY: 0.090 }),
   serving: Object.freeze({ portions: 2, style: 'brass_vacuum_flask_tea_set' }),
 });
 
@@ -116,7 +132,7 @@ function buildObservatoryTray(g, pal) {
           y === 2 &&
           ((x === minX + 3 || x === maxX - 3) && (z === minZ + 3 || z === maxZ - 3));
         if (isCornerBolt) {
-          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'brass');
           continue;
         }
 
@@ -125,7 +141,7 @@ function buildObservatoryTray(g, pal) {
           ((x === minX + 1 || x === maxX - 1) && z >= minZ + 4 && z <= maxZ - 4 ||
            (z === minZ + 1 || z === maxZ - 1) && x >= minX + 4 && x <= maxX - 4);
         if (isBrassTrim) {
-          setSafe(g, x, y, z, pal.brassAged(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.brassAged(x, y, z), 'brass');
           continue;
         }
 
@@ -133,7 +149,7 @@ function buildObservatoryTray(g, pal) {
         const col = y === 0 || isBorder
           ? pal.walnutDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.62 ? pal.walnutWarm(x, y, z) : pal.walnutBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -155,6 +171,7 @@ function flaskRadiusAt(y) {
 /**
  * Sculpts the double-walled brass vacuum flask with stitched cognac saddle-leather
  * sleeve, brass cinch straps, miniature shoulder temperature dial, and cork stopper.
+ * Interior vacuum chamber is left hollow (`dryShellOnly: true`).
  */
 function buildBrassVacuumFlask(g, pal) {
   for (let y = 3; y <= 37; y += 1) {
@@ -179,35 +196,32 @@ function buildBrassVacuumFlask(g, pal) {
             if (isStrap) {
               const isBuckle = dx > 6 && Math.abs(dz) <= 1;
               const col = isBuckle ? pal.brassBright(x, y, z) : pal.copperWarm(x, y, z);
-              setSafe(g, x, y, z, col, 'metallic_forged');
+              setSafe(g, x, y, z, col, 'brass');
             } else {
               // Stitched cognac saddle-leather thermal grip sleeve
               const isSeam = Math.abs(dx - rOut) < 1.2 && Math.abs(dz) <= 1;
               const isStitch = isSeam && (y & 1) === 0;
               if (isStitch) {
-                setSafe(g, x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+                setSafe(g, x, y, z, pal.brassBright(x, y, z), 'brass');
               } else {
                 const isTooling = (y === 11 || y === 24) && Math.abs(Math.sin(ang * 12)) > 0.3;
                 const col = isTooling
                   ? pal.leatherDark(x, y, z)
                   : (hash3(x, y, z) > 0.65 ? pal.leatherLight(x, y, z) : pal.leatherBase(x, y, z));
-                setSafe(g, x, y, z, col, 'matte_voxel');
+                setSafe(g, x, y, z, col, 'fur');
               }
             }
           } else if (isCopperRing) {
             const col = y === 35 ? pal.copperBright(x, y, z) : pal.copperWarm(x, y, z);
-            setSafe(g, x, y, z, col, 'metallic_forged');
+            setSafe(g, x, y, z, col, 'brass');
           } else {
             // Double-walled burnished brass body & knurled foot/neck
             const isKnurl = (y === 4 || y === 36) && (((Math.round(ang * 8)) & 1) === 0);
             const col = isKnurl || y === 29
               ? pal.brassBright(x, y, z)
               : (y <= 5 || y === 34 ? pal.brassDark(x, y, z) : pal.brassAged(x, y, z));
-            setSafe(g, x, y, z, col, 'metallic_forged');
+            setSafe(g, x, y, z, col, 'brass');
           }
-        } else if (y <= 34) {
-          // Hot Earl Grey milk tea stored inside the vacuum chamber
-          setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glazed_ceramic');
         }
       }
     }
@@ -222,9 +236,9 @@ function buildBrassVacuumFlask(g, pal) {
       const isCenter = Math.abs(dx) <= 1 && (dy === 1 || dy === 2);
       if (isCenter) {
         const isNeedle = dx === 0 && dy === 2;
-        setSafe(g, x, y, dialZ + 1, isNeedle ? pal.copperDark(x, y, dialZ + 1) : pal.dialIvory(x, y, dialZ + 1), 'glazed_ceramic');
+        setSafe(g, x, y, dialZ + 1, isNeedle ? pal.copperDark(x, y, dialZ + 1) : pal.dialIvory(x, y, dialZ + 1), isNeedle ? 'brass' : 'glaze');
       } else if (Math.abs(dx) + Math.abs(dy - 1.5) <= 3.1) {
-        setSafe(g, x, y, dialZ + 1, pal.brassBright(x, y, dialZ + 1), 'metallic_forged');
+        setSafe(g, x, y, dialZ + 1, pal.brassBright(x, y, dialZ + 1), 'brass');
       }
     }
   }
@@ -238,9 +252,9 @@ function buildBrassVacuumFlask(g, pal) {
         const x = FLASK_X + dx;
         const z = FLASK_Z + dz;
         if (y <= 37) {
-          setSafe(g, x, y, z, pal.corkBase(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.corkBase(x, y, z), 'plaster');
         } else {
-          setSafe(g, x, y, z, y === 39 ? pal.brassBright(x, y, z) : pal.copperWarm(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, y === 39 ? pal.brassBright(x, y, z) : pal.copperWarm(x, y, z), 'brass');
         }
       }
     }
@@ -248,12 +262,10 @@ function buildBrassVacuumFlask(g, pal) {
 }
 
 /**
- * Sculpts the unscrewed red-copper cup lid brimming with hot bergamot Earl Grey
- * milk tea, steamed milk foam swirl, floating bergamot zest, and gentle steam.
+ * Sculpts the dry hollow unscrewed red-copper cup lid with folding brass handle.
+ * Static drink fill, floating zest, and steam wisps removed (`dryShellOnly: true`).
  */
 function buildRedCopperTeaCup(g, pal) {
-  const teaTopY = 14;
-
   // 1. Red-copper cup walls with brass knurled band & lip (gy = 3..16)
   for (let y = 3; y <= 16; y += 1) {
     const rOut = y === 3 ? 6.4 : (y <= 5 ? 6.8 : 7.0 + ((y - 5) / 11) * 0.5);
@@ -276,21 +288,7 @@ function buildRedCopperTeaCup(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.65 ? pal.copperBright(x, y, z) : pal.copperWarm(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'metallic_forged');
-        } else if (y <= teaTopY) {
-          // Silky warm Earl Grey milk tea (glazed_ceramic) with steamed milk foam swirl
-          if (y === teaTopY) {
-            const ang = Math.atan2(dz, dx);
-            const swirl = Math.sin(r * 0.95 - ang * 2.0);
-            if (r < 4.5 && swirl > 0.55) {
-              setSafe(g, x, y, z, pal.milkFoam(x, y, z), 'matte_voxel');
-            } else {
-              const col = hash3(x, y, z) > 0.65 ? pal.teaCrema(x, y, z) : pal.teaCaramel(x, y, z);
-              setSafe(g, x, y, z, col, 'glazed_ceramic');
-            }
-          } else {
-            setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glazed_ceramic');
-          }
+          setSafe(g, x, y, z, col, 'brass');
         }
       }
     }
@@ -305,24 +303,9 @@ function buildRedCopperTeaCup(g, pal) {
     for (let x = startX; x <= hx; x += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dz) === 1 && y > 7 && y < 13) continue;
-        setSafe(g, x, y, CUP_Z + dz, pal.brassBright(x, y, CUP_Z + dz), 'metallic_forged');
+        setSafe(g, x, y, CUP_Z + dz, pal.brassBright(x, y, CUP_Z + dz), 'brass');
       }
     }
-  }
-
-  // 3. Floating fragrant bergamot citrus zest curl on the milk tea surface (gy = 14..15)
-  const zestPts = [[-2, 15, 1], [-1, 15, 2], [0, 15, 2], [1, 15, 1]];
-  for (const [dx, y, dz] of zestPts) {
-    setSafe(g, CUP_X + dx, y, CUP_Z + dz, pal.bergamotRind(CUP_X + dx, y, CUP_Z + dz), 'matte_voxel');
-  }
-
-  // 4. Delicate warm translucent steam wisp rising above the hot milk tea (gy = 17..23)
-  const steamPts = [
-    [0, 17, 0], [1, 18, 0], [1, 19, -1], [0, 20, -1], [-1, 21, 0], [-1, 22, 1], [0, 23, 1],
-    [-2, 18, 1], [-2, 19, 1], [-1, 20, 0],
-  ];
-  for (const [dx, y, dz] of steamPts) {
-    setSafe(g, CUP_X + dx, y, CUP_Z + dz, pal.steamWisp(CUP_X + dx, y, CUP_Z + dz), 'translucent_crystal');
   }
 }
 
@@ -344,7 +327,7 @@ function buildBergamotAndTeaAccents(g, pal) {
         if (r > rOut || r < rIn) continue;
         const x = dx0 + dx;
         const z = dz0 + dz;
-        setSafe(g, x, y, z, y === 4 ? pal.dialIvory(x, y, z) : pal.porcelainShade(x, y, z), 'glazed_ceramic');
+        setSafe(g, x, y, z, y === 4 ? pal.dialIvory(x, y, z) : pal.porcelainShade(x, y, z), 'glaze');
       }
     }
   }
@@ -359,9 +342,9 @@ function buildBergamotAndTeaAccents(g, pal) {
         const y = 4 + dy;
         const z = dz0 + dz;
         if (arc > 0.78 || dy === 0) {
-          setSafe(g, x, y, z, pal.bergamotRind(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.bergamotRind(x, y, z), 'foliage');
         } else {
-          setSafe(g, x, y, z, pal.bergamotPulp(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.bergamotPulp(x, y, z), 'glaze');
         }
       }
     }
@@ -373,7 +356,7 @@ function buildBergamotAndTeaAccents(g, pal) {
     for (let y = 4; y <= 5; y += 1) {
       for (let dz = 0; dz <= 1; dz += 1) {
         for (let dx = 0; dx <= 1; dx += 1) {
-          setSafe(g, cx + dx, y, cz + dz, pal.sugarRaw(cx + dx, y, cz + dz), 'matte_voxel');
+          setSafe(g, cx + dx, y, cz + dz, pal.sugarRaw(cx + dx, y, cz + dz), 'plaster');
         }
       }
     }
@@ -383,11 +366,11 @@ function buildBergamotAndTeaAccents(g, pal) {
   for (let s = 0; s <= 11; s += 1) {
     const sx = 31 + Math.round(s * 0.45);
     const sz = 25 + Math.round(s * 0.85);
-    setSafe(g, sx, 3, sz, pal.brassBright(sx, 3, sz), 'metallic_forged');
+    setSafe(g, sx, 3, sz, pal.brassBright(sx, 3, sz), 'brass');
     if (s <= 2) {
       // Spoon bowl
-      setSafe(g, sx - 1, 3, sz, pal.brassAged(sx - 1, 3, sz), 'metallic_forged');
-      setSafe(g, sx + 1, 3, sz, pal.brassAged(sx + 1, 3, sz), 'metallic_forged');
+      setSafe(g, sx - 1, 3, sz, pal.brassAged(sx - 1, 3, sz), 'brass');
+      setSafe(g, sx + 1, 3, sz, pal.brassAged(sx + 1, 3, sz), 'brass');
     }
   }
 }
@@ -399,6 +382,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const pal = {
     walnutBase: paint('timber', 0x4f321f),
@@ -413,23 +398,17 @@ export function build(id = ASSET_ID, ctx = {}) {
     copperWarm: paint('metal', 0xa84e24),
     copperDark: paint('metal', 0x6e2e12),
 
-    leatherBase: paint('timber', 0x7a3d1c),
-    leatherLight: paint('timber', 0x995229),
-    leatherDark: paint('timber', 0x47210c),
+    leatherBase: paint('fur', 0x7a3d1c),
+    leatherLight: paint('fur', 0x995229),
+    leatherDark: paint('fur', 0x47210c),
     corkBase: paint('plaster', 0xb88f5c),
 
     dialIvory: paint('glaze', 0xf5efe2),
     porcelainShade: paint('glaze', 0xd9cfc0),
 
-    teaCaramel: paint('glaze', 0xb8763e),
-    teaCrema: paint('glaze', 0xd49b63),
-    teaDeep: paint('glaze', 0x7d451b),
-    milkFoam: paint('plaster', 0xfaf4e6),
-
     bergamotRind: paint('plaster', 0x6d9924),
     bergamotPulp: paint('glaze', 0xd6e04c),
     sugarRaw: paint('plaster', 0xe8d5b0),
-    steamWisp: paint('glaze', 0xeef5f7),
   };
 
   // 1. Walnut observatory coaster tray grounded flush at gy = 0
@@ -438,7 +417,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Double-walled brass vacuum flask with stitched saddle-leather grip sleeve
   buildBrassVacuumFlask(g, pal);
 
-  // 3. Unscrewed red-copper cup lid filled with hot bergamot Earl Grey milk tea
+  // 3. Dry hollow unscrewed red-copper cup lid
   buildRedCopperTeaCup(g, pal);
 
   // 4. Porcelain rest dish with bergamot wedge, raw sugar cubes & brass teaspoon
@@ -515,7 +494,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['brass', 'timber', 'fur', 'plaster', 'glaze', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

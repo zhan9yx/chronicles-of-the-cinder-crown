@@ -381,6 +381,34 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const MAT_MAP = new Map([
+    [PALETTE.basaltDark, 'ashlar'],
+    [PALETTE.basaltMid, 'ashlar'],
+    [PALETTE.basaltLight, 'ashlar'],
+    [PALETTE.basaltJoint, 'stone'],
+    [PALETTE.timberDark, 'timber'],
+    [PALETTE.timberMid, 'timber'],
+    [PALETTE.timberLight, 'timber'],
+    [PALETTE.louverWood, 'timber'],
+    [PALETTE.roofSlateDark, 'tile'],
+    [PALETTE.roofSlateMid, 'tile'],
+    [PALETTE.copperPipe, 'metal'],
+    [PALETTE.copperBright, 'metal'],
+    [PALETTE.copperPatina, 'metal'],
+    [PALETTE.brassValve, 'brass'],
+    [PALETTE.gaugeFace, 'plaster'],
+    [PALETTE.ironDark, 'forged_metal'],
+    [PALETTE.herbSage, 'foliage'],
+    [PALETTE.herbGold, 'foliage'],
+    [PALETTE.herbRed, 'foliage'],
+    [PALETTE.burlapTan, 'fabric'],
+    [PALETTE.amberLamp, 'emissive_rune'],
+  ]);
+  const resolveMat = (c, m) => (typeof m === 'string' && m !== 'matte' && m !== 'matte_voxel' && m !== 'unknown_solid') ? m : (MAT_MAP.get(c) ?? 'ashlar');
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _rawSet(x, y, z, c, resolveMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

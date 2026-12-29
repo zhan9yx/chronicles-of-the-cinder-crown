@@ -304,6 +304,30 @@ export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"y
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
+  const _fnMats = new WeakMap([
+    [PALETTE.wharfStoneDark, 'ashlar'],
+    [PALETTE.wharfStoneMid, 'ashlar'],
+    [PALETTE.wharfStoneLight, 'ashlar'],
+    [PALETTE.timberDark, 'timber'],
+    [PALETTE.timberMid, 'timber'],
+    [PALETTE.timberWarm, 'timber'],
+    [PALETTE.plankDeck, 'timber'],
+    [PALETTE.skiffWood, 'timber'],
+    [PALETTE.slateDark, 'tile'],
+    [PALETTE.slateMid, 'tile'],
+    [PALETTE.ironDark, 'forged_metal'],
+    [PALETTE.brassTrim, 'brass'],
+    [PALETTE.ropeHemp, 'fabric'],
+  ]);
+  const _resolveMat = (color, mat) => {
+    if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'canonical_pbr') return mat;
+    if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+    return 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
   const paneRecords = [];
   const clothRecords = [];
 
@@ -515,6 +539,44 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   const RIDGE_Y = PLATE + ROOF_STEPS;
   g.box(MID_X - 3, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 3, RIDGE_Y + 3, ROOF_Z1 + 2, PALETTE.slateDark);
+
+  // Front & Rear Gable Triangle 3D Relief: stepped timber king-post truss, collar-tie & louver vent
+  for (const [gzWall, gzOut] of [[C, -1], [D_WALL, 1]]) {
+    const zFace0 = Math.min(gzWall + gzOut, gzWall + gzOut * 2);
+    const zFace1 = Math.max(gzWall + gzOut, gzWall + gzOut * 2);
+    // Tie beam across base of gable & horizontal collar-tie beam
+    g.box(A + 2, PLATE, zFace0, B - 2, PLATE + 3, zFace1, PALETTE.timberDark);
+    g.box(MID_X - 36, PLATE + 19, zFace0, MID_X + 36, PLATE + 21, zFace1, PALETTE.timberDark);
+    // Central vertical king post + flanking queen posts
+    g.box(MID_X - 2, PLATE + 3, zFace0, MID_X + 2, RIDGE_Y - 2, zFace1, PALETTE.timberDark);
+    for (const qx of [MID_X - 22, MID_X + 22]) {
+      g.box(qx - 1, PLATE + 3, zFace0, qx + 1, PLATE + 19, zFace1, PALETTE.timberDark);
+    }
+    // Diagonal principal struts from tie beam to collar-tie / king post
+    for (let k = 0; k <= 16; k++) {
+      const sy = PLATE + 3 + k;
+      const dxLo = 38 - Math.round((k / 16) * 16);
+      g.box(MID_X - dxLo - 1, sy, zFace0, MID_X - dxLo + 1, sy, zFace1, PALETTE.timberMid);
+      g.box(MID_X + dxLo - 1, sy, zFace0, MID_X + dxLo + 1, sy, zFace1, PALETTE.timberMid);
+    }
+    for (let k = 0; k <= 14; k++) {
+      const sy = PLATE + 21 + k;
+      const dxHi = Math.max(2, 18 - Math.round((k / 14) * 15));
+      g.box(MID_X - dxHi - 1, sy, zFace0, MID_X - dxHi + 1, sy, zFace1, PALETTE.timberMid);
+      g.box(MID_X + dxHi - 1, sy, zFace0, MID_X + dxHi + 1, sy, zFace1, PALETTE.timberMid);
+    }
+    // Stepped gable louver vent frame & slats recessed into center
+    const lvZ0 = Math.min(gzWall, gzWall + gzOut);
+    const lvZ1 = Math.max(gzWall, gzWall + gzOut);
+    g.box(MID_X - 10, PLATE + 6, zFace0, MID_X + 10, PLATE + 17, zFace1, PALETTE.timberDark);
+    g.clear(MID_X - 8, PLATE + 8, lvZ0, MID_X + 8, PLATE + 15, lvZ1);
+    for (let ly = PLATE + 9; ly <= PLATE + 14; ly += 2) {
+      g.box(MID_X - 8, ly, lvZ0, MID_X + 8, ly, lvZ1, PALETTE.slateDark);
+    }
+    // Iron truss apex gusset plate
+    g.box(MID_X - 3, RIDGE_Y - 6, zFace0, MID_X + 3, RIDGE_Y - 3, zFace1, PALETTE.ironDark, 'metal');
+  }
+
   // Front & rear brass pilot beacon finials on roof ridge
   for (const fz of [ROOF_Z0 + 2, ROOF_Z1 - 2]) {
     g.box(MID_X - 1, RIDGE_Y + 3, fz - 1, MID_X + 1, RIDGE_Y + 10, fz + 1, PALETTE.brassTrim, 'metal');
@@ -569,18 +631,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   buildPilotLantern(g, B - 16, PLATE - 15, QUAY_Z1 + 1);
 
   // 9. Waxed-Oilcloth Fog-Shield Curtains & Dark-River Pilot Flags (14 clothParts, all pin: 'top')
-  for (const cx of [BERTH_X0 + 8, BERTH_X1 - 8, MID_X + 12, B - 20]) {
+  // Shifted inward flush beneath the porch eave beam strictly inside the corner posts
+  for (const cx of [BERTH_X0 + 10, BERTH_X1 - 10, MID_X + 10, B - 24]) {
     clothRecords.push({
       x: cx,
-      y: PLATE - 16,
-      z: QUAY_Z1 - 4,
-      w: 1.05,
-      h: 1.55,
+      y: PLATE - 18,
+      z: QUAY_Z1 - 2,
+      w: 0.95,
+      h: 1.50,
       tint: PALETTE.oilclothFog,
     });
   }
-  clothRecords.push({ x: DOOR_CX - 13, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.oilclothTan });
-  clothRecords.push({ x: DOOR_CX + 13, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.oilclothTan });
+  // Widened clear of the arched front doorway opening (DOOR_CX +/- 21 vs DOOR_HW = 10)
+  clothRecords.push({ x: DOOR_CX - 21, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.oilclothTan });
+  clothRecords.push({ x: DOOR_CX + 21, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.oilclothTan });
   for (const [bx, bz, col] of [
     [A - 6, C + 12, PALETTE.pilotCyan],
     [B + 6, C + 12, PALETTE.pilotGold],

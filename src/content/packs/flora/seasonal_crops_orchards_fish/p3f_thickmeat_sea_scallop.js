@@ -9,7 +9,7 @@
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted fan-shaped coastal sea scallop (`axialProfile`, `sculptor`,
  *   `loftSocketPlug`) featuring 13 sculpted radiant fluted ribs in coral-orange and terracotta-red
- *   (`iridescent_scale` wet luster), crisp symmetric hinge ears (auricles), scalloped wave rim,
+ *   (`glaze` wet luster), crisp symmetric hinge ears (auricles), scalloped wave rim,
  *   plump snow-white adductor muscle (scallop meat), crescent coral-orange roe, and ruffled
  *   mantle margins studded with tiny luminous sapphire eyespots (`emissive_rune`).
  * - Hinged upper/lower fan valves & mantle cavity via `oralSculpt` (`oral: mouth.meta`), paired
@@ -305,6 +305,36 @@ function _w7b_orig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  const _SCALLOP_SOFT_HEX = new Set([
+    PAL.adductorWhite,
+    PAL.adductorCream,
+    PAL.roeOrange,
+    PAL.roeDeep,
+    PAL.mantleCream,
+    PAL.mantleFrill,
+    PAL.throat,
+    PAL.tongue,
+    PAL.gum,
+    PAL.palate,
+  ]);
+  const _SCALLOP_SHELL_HEX = new Set([
+    PAL.shellDeep,
+    PAL.shellRust,
+    PAL.shellCoral,
+    PAL.shellWarm,
+    PAL.shellCream,
+    PAL.earTan,
+    PAL.innerPorcelain,
+    PAL.innerBlush,
+  ]);
+  _i6w13WrapRigMaterials(rigHandle, 'plaster', (bn, p, _x, _y, _z, _sx, _sy, _sz) => {
+    const rgb = ((p.r & 0xff) << 16) | ((p.g & 0xff) << 8) | (p.b & 0xff);
+    if (/mantle|jaw/i.test(bn)) return 'skin_living';
+    if (_SCALLOP_SOFT_HEX.has(rgb)) return 'skin_living';
+    if (_SCALLOP_SHELL_HEX.has(rgb)) return 'plaster';
+    return 'plaster';
+  });
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -318,7 +348,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       // Hollow interior dish holding the thick adductor meat & roe
       if (y >= 4 && rNorm < 0.8 && z > -11) return null;
       if (y >= 3 && rNorm < 0.88 && z > -12) return PAL.innerPorcelain;
-      return [shadeScallopOuter(x, y, z), 'iridescent_scale'];
+      return [shadeScallopOuter(x, y, z), 'scale'];
     });
 
     // Sculpted lower hinge ears (auricles) flanking z = -15..-12
@@ -334,7 +364,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       const dx = x / 8.2;
       const dz = (z - 0.5) / 7.8;
       if (dx * dx + dz * dz > 1.0) return null;
-      return [shadeScallopOuter(x, y, z), 'iridescent_scale'];
+      return [shadeScallopOuter(x, y, z), 'scale'];
     });
 
     // Plump snow-white adductor muscle cylinder (thick scallop meat) centered at (0, 6, -1)
@@ -356,13 +386,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 2. HEAD: Hinged upper radiant-ribbed fan valve angled open (~20 deg) with symmetric hinge ears
   partMat('head', 'torso', [0, 7, -14], [-17, 5, -17], [17, 23, 17], ({ point, clear, loft }) => {
-    plugHinge.draw(loft, (x, y, z) => [shadeScallopOuter(x, y, z), 'iridescent_scale']);
+    plugHinge.draw(loft, (x, y, z) => [shadeScallopOuter(x, y, z), 'plaster']);
 
     // Symmetric upper hinge ears (auricles)
     for (const s of [-1, 1]) {
       fillBox(point, s * 4, 7, -15, s * 10, 9, -12, (x, y, z) => {
         if (Math.abs(x) === 10 && z === -12) return null;
-        return [PAL.earTan, 'iridescent_scale'];
+        return [PAL.earTan, 'plaster'];
       });
     }
 
@@ -385,7 +415,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           if (isInner) {
             point(x, y, z, (x + z) % 2 === 0 ? PAL.innerPorcelain : PAL.innerBlush);
           } else {
-            point(x, y, z, shadeScallopOuter(x, y - Math.round(lift), z), 'iridescent_scale');
+            point(x, y, z, shadeScallopOuter(x, y - Math.round(lift), z), 'scale');
           }
         }
       }
@@ -531,3 +561,57 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

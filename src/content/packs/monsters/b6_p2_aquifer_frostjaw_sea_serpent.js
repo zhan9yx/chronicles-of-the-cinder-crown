@@ -390,6 +390,46 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x183247, 'scale'], [0x224863, 'scale'], [0x2f6080, 'scale'], [0x528eae, 'scale'], [0xcbe0eb, 'scale'], [0xa5c3d4, 'scale'], [0x7a9cb3, 'scale'], [0x62eaff, 'ice'], [0xb2f8ff, 'ice'], [0xe2fdff, 'ice'], [0x3da4cc, 'ice'], [0x3b86ab, 'scale'], [0x7ceeff, 'scale'], [0x1a3852, 'scale'], [0x4c3466, 'skin_living'], [0x2b1d40, 'skin_living'], [0x68cfe8, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
@@ -628,6 +668,29 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   const handle = kernel.complete();
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
+  if (typeof handle.animate === 'function') {
+    const _origAnimate = handle.animate.bind(handle);
+    handle.animate = (elapsed = 0, animState = 'idle', ...rest) => {
+      const out = _origAnimate(elapsed, animState, ...rest);
+      // Ground-clamp posterior serpentine wave so spine/tail never plunge underground
+      const bMap = handle.joints || handle.bones || handle.boneGroups || null;
+      if (bMap && typeof bMap === 'object') {
+        for (const k of ['root', 'spine_0', 'segment_1', 'segment_2', 'segment_3', 'tail_0', 'tail_1', 'tail_2']) {
+          const n = bMap[k];
+          if (n && n.rotation) {
+            const lim = k === 'root' ? 0.03 : 0.025;
+            if (n.rotation.x > lim) n.rotation.x = lim;
+            if (n.rotation.x < -lim) n.rotation.x = -lim;
+          }
+        }
+      }
+      const rootObj = handle.object3D || handle.group || null;
+      if (rootObj && rootObj.position && rootObj.position.y < 0) {
+        rootObj.position.y = 0;
+      }
+      return out;
+    };
+  }
   return handle;
 }
 
@@ -728,7 +791,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 128,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['frost_crystal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['scale', 'ice', 'snow', 'plaster', 'glaze', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

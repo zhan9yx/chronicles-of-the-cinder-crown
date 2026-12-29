@@ -520,6 +520,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+  _w13WrapBones(
+    rigHandle,
+    () => 'scale',
+    (bn, r, g, b) => {
+      if (/jaw|head/i.test(bn)) {
+        const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+        if (rgb === 0xf0ead8) return 'plaster'; // PAL.toothIvory
+        if (rgb === PAL.tongue || rgb === PAL.palate || rgb === PAL.throat || rgb === PAL.gum) return 'skin_living';
+      }
+      return 'scale';
+    },
+  );
+
   const rawPart = sculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
@@ -1039,4 +1052,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v) continue;
+          const _s = v >>> 24;
+          const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+          if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== _ck) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

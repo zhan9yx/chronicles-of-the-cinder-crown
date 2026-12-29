@@ -6,13 +6,13 @@
  * Sculpted Celadon Lotus-Bowl Honeysuckle-Honey Glazed Herbal Tortoise Jelly
  * (`青瓷莲纹碗金银花蜜淋龟苓膏` / `Celadon Lotus-Bowl Honeysuckle-Honey Glazed Herbal Tortoise Jelly`):
  * - Slatted aged-bamboo dessert coaster tray with dark rattan-bound border grounded
- *   strictly flush at y = 0 (`matte_voxel`).
+ *   strictly flush at y = 0 (`plaster`).
  * - Mistfen pale-celadon porcelain shallow bowl sculpted with ten overlapping lotus
- *   petal reliefs and subtle warm crackle lip (`glazed_ceramic`).
+ *   petal reliefs and subtle warm crackle lip (`glaze`).
  * - Filled with neatly cut glossy obsidian-black herbal tortoise jelly cubes
- *   (`glazed_ceramic`) drenched in ribbons and pools of translucent golden
- *   honeysuckle honey (`translucent_crystal`), crowned with delicate white-and-gold
- *   honeysuckle blossoms and herbal leaves (`matte_voxel`).
+ *   (`glaze`) drenched in ribbons and pools of translucent golden
+ *   honeysuckle honey (`glass`), crowned with delicate white-and-gold
+ *   honeysuckle blossoms and herbal leaves (`plaster`).
  * - Paired with a matching celadon porcelain spoon resting obliquely on the rim
  *   and a miniature celadon honey drizzler pitcher on the bamboo tray corner.
  */
@@ -118,7 +118,7 @@ function buildBambooSaucerTray(g, pal) {
         } else {
           col = hash3(x >> 2, y, z) > 0.6 ? pal.bambooLight(x, y, z) : pal.bambooBase(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -158,7 +158,7 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
 
         if (y === 3) {
           // Unglazed stoneware foot ring
-          setSafe(g, x, y, z, pal.footClay(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.footClay(x, y, z), 'plaster');
         } else {
           // Carved lotus petal valley vs crest shading in celadon glaze
           const petalCrest = Math.abs(Math.sin(ang * 5));
@@ -173,7 +173,7 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.65 ? pal.celadonLight(x, y, z) : pal.celadonBase(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -200,21 +200,21 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
         if (y <= 11) {
           // Lower jelly bed & honey-filled interstices
           if (inCutGroove && y >= 10) {
-            setSafe(g, x, y, z, pal.honeyAmber(x, y, z), 'translucent_crystal');
+            setSafe(g, x, y, z, pal.honeyAmber(x, y, z), 'glass');
           } else {
-            setSafe(g, x, y, z, pal.jellyDeep(x, y, z), 'glazed_ceramic');
+            setSafe(g, x, y, z, pal.jellyDeep(x, y, z), 'glaze');
           }
         } else if (y <= blockTopY) {
           if (inCutGroove) {
             if (y <= 13) {
               // Translucent golden honeysuckle honey pooling between jelly cubes
-              setSafe(g, x, y, z, y === 13 ? pal.honeyBright(x, y, z) : pal.honeyAmber(x, y, z), 'translucent_crystal');
+              setSafe(g, x, y, z, y === 13 ? pal.honeyBright(x, y, z) : pal.honeyAmber(x, y, z), 'glass');
             }
           } else {
             // Glossy obsidian-black tortoise jelly cube with subtle espresso-brown edge highlight
             const isCubeEdge = (Math.abs(u) % 6 === 1 || Math.abs(v) % 6 === 1) && y === blockTopY;
             const col = isCubeEdge ? pal.jellyHighlight(x, y, z) : pal.jellyBlack(x, y, z);
-            setSafe(g, x, y, z, col, 'glazed_ceramic');
+            setSafe(g, x, y, z, col, 'glaze');
           }
         }
       }
@@ -227,10 +227,10 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
     const hz1 = BOWL_Z + Math.round(Math.sin(s * 0.55) * 4.5);
     const hz2 = BOWL_Z - 2 + Math.round(Math.cos(s * 0.5) * 4.0);
     const hy = Math.hypot(s, hz1 - BOWL_Z) < 6.5 ? 16 : 15;
-    setSafe(g, hx, hy, hz1, pal.honeyBright(hx, hy, hz1), 'translucent_crystal');
-    setSafe(g, hx, hy - 1, hz1, pal.honeyAmber(hx, hy - 1, hz1), 'translucent_crystal');
+    setSafe(g, hx, hy, hz1, pal.honeyBright(hx, hy, hz1), 'glass');
+    setSafe(g, hx, hy - 1, hz1, pal.honeyAmber(hx, hy - 1, hz1), 'glass');
     if (Math.abs(s) <= 5) {
-      setSafe(g, hx, 15, hz2, pal.honeyBright(hx, 15, hz2), 'translucent_crystal');
+      setSafe(g, hx, 15, hz2, pal.honeyBright(hx, 15, hz2), 'glass');
     }
   }
 
@@ -240,11 +240,11 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
     { cx: BOWL_X + 2, cy: 16, cz: BOWL_Z - 2 },
   ];
   for (const fl of flowers) {
-    setSafe(g, fl.cx, fl.cy, fl.cz, pal.flowerGold(fl.cx, fl.cy, fl.cz), 'matte_voxel');
-    setSafe(g, fl.cx + 1, fl.cy + 1, fl.cz, pal.flowerWhite(fl.cx + 1, fl.cy + 1, fl.cz), 'matte_voxel');
-    setSafe(g, fl.cx - 1, fl.cy + 1, fl.cz, pal.flowerWhite(fl.cx - 1, fl.cy + 1, fl.cz), 'matte_voxel');
-    setSafe(g, fl.cx, fl.cy + 1, fl.cz + 1, pal.flowerGold(fl.cx, fl.cy + 1, fl.cz + 1), 'matte_voxel');
-    setSafe(g, fl.cx, fl.cy + 1, fl.cz - 1, pal.flowerWhite(fl.cx, fl.cy + 1, fl.cz - 1), 'matte_voxel');
+    setSafe(g, fl.cx, fl.cy, fl.cz, pal.flowerGold(fl.cx, fl.cy, fl.cz), 'foliage');
+    setSafe(g, fl.cx + 1, fl.cy + 1, fl.cz, pal.flowerWhite(fl.cx + 1, fl.cy + 1, fl.cz), 'foliage');
+    setSafe(g, fl.cx - 1, fl.cy + 1, fl.cz, pal.flowerWhite(fl.cx - 1, fl.cy + 1, fl.cz), 'foliage');
+    setSafe(g, fl.cx, fl.cy + 1, fl.cz + 1, pal.flowerGold(fl.cx, fl.cy + 1, fl.cz + 1), 'foliage');
+    setSafe(g, fl.cx, fl.cy + 1, fl.cz - 1, pal.flowerWhite(fl.cx, fl.cy + 1, fl.cz - 1), 'foliage');
   }
   // Two crisp emerald herbal leaves tucked beside blossoms
   const leafPts = [
@@ -252,7 +252,7 @@ function buildCeladonLotusBowlAndJelly(g, pal) {
     [4, 16, -3], [5, 16, -3], [4, 16, -2],
   ];
   for (const [dx, y, dz] of leafPts) {
-    setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.herbLeaf(BOWL_X + dx, y, BOWL_Z + dz), 'matte_voxel');
+    setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.herbLeaf(BOWL_X + dx, y, BOWL_Z + dz), 'foliage');
   }
 }
 
@@ -270,7 +270,7 @@ function buildCeladonSpoonAndHoneyJug(g, pal) {
       const x = BOWL_X + 7 + dx;
       const z = BOWL_Z - 3 + dz;
       const isEdge = r > 1.3;
-      setSafe(g, x, isEdge ? 16 : 15, z, pal.celadonLight(x, 16, z), 'glazed_ceramic');
+      setSafe(g, x, isEdge ? 16 : 15, z, pal.celadonLight(x, 16, z), 'glaze');
     }
   }
   // Curved celadon handle extending up and out over the rim (gy = 16..22)
@@ -278,8 +278,8 @@ function buildCeladonSpoonAndHoneyJug(g, pal) {
     const sx = BOWL_X + 9 + Math.round(s * 0.85);
     const sy = 16 + Math.round(s * 0.55);
     const sz = BOWL_Z - 4 - Math.round(s * 0.45);
-    setSafe(g, sx, sy, sz, pal.celadonLight(sx, sy, sz), 'glazed_ceramic');
-    setSafe(g, sx, sy, sz + 1, pal.celadonBase(sx, sy, sz + 1), 'glazed_ceramic');
+    setSafe(g, sx, sy, sz, pal.celadonLight(sx, sy, sz), 'glaze');
+    setSafe(g, sx, sy, sz + 1, pal.celadonBase(sx, sy, sz + 1), 'glaze');
   }
 
   // 2. Miniature celadon honeysuckle-honey drizzler jug on front-right tray corner (gy = 3..13)
@@ -304,9 +304,7 @@ function buildCeladonSpoonAndHoneyJug(g, pal) {
           const col = y === 12
             ? pal.celadonRim(x, y, z)
             : (y <= 4 ? pal.celadonGroove(x, y, z) : pal.celadonBase(x, y, z));
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
-        } else if (y <= 11) {
-          setSafe(g, x, y, z, y >= 10 ? pal.honeyBright(x, y, z) : pal.honeyAmber(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -314,9 +312,9 @@ function buildCeladonSpoonAndHoneyJug(g, pal) {
   // Tiny curved celadon handle on mini honey jug (+X side, gy = 6..11)
   for (let y = 6; y <= 11; y += 1) {
     const ext = (y === 6 || y === 11) ? 4 : 6;
-    setSafe(g, jx + ext, y, jz, pal.celadonLight(jx + ext, y, jz), 'glazed_ceramic');
+    setSafe(g, jx + ext, y, jz, pal.celadonLight(jx + ext, y, jz), 'glaze');
     if (y === 6 || y === 11) {
-      setSafe(g, jx + 5, y, jz, pal.celadonBase(jx + 5, y, jz), 'glazed_ceramic');
+      setSafe(g, jx + 5, y, jz, pal.celadonBase(jx + 5, y, jz), 'glaze');
     }
   }
 }
@@ -328,6 +326,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     bambooBase: paint('timber', 0x9c7b46),
@@ -433,7 +433,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'translucent_crystal', 'matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'glass', 'timber', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

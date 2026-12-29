@@ -5,14 +5,14 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_honey_almond_sponge_cake` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Scalloped cream porcelain pedestal cake plate with gilded rim trim
- *   (`glazed_ceramic` + `metallic_forged`), grounded strictly flush at y = 0
+ *   (`glaze` + `brass`), grounded strictly flush at y = 0
  *   across both LOD0 and LOD1.
- * - Golden airy double-layer honey sponge cake (`matte_voxel`) layered with
+ * - Golden airy double-layer honey sponge cake (`plaster`) layered with
  *   creamy mascarpone filling, drizzled with glossy amber honey glaze and
- *   side drips (`translucent_crystal` + `glazed_ceramic`), studded with
+ *   side drips (`glaze` + `glaze`), studded with
  *   toasted pale almond slivers and piped whipped cream rosettes.
  * - One neat triangular slice cut and angled beside the cake next to a forged
- *   brass dessert fork (`metallic_forged`).
+ *   brass dessert fork (`brass`).
  */
 
 import {
@@ -96,7 +96,7 @@ function buildScallopedPedestalPlate(g, pal, isLod1) {
       [6, 9.2],
     ],
     pal.porcelainCream,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Wide scalloped platter top (`gy = 7..8`) with delicate gilded rim accent
@@ -111,9 +111,9 @@ function buildScallopedPedestalPlate(g, pal, isLod1) {
       const z = CZ + dz;
       if (!inBounds(x, 8, z)) continue;
 
-      g.set(x, 7, z, pal.porcelainCream(x, 7, z), 'glazed_ceramic');
+      g.set(x, 7, z, pal.porcelainCream(x, 7, z), 'glaze');
       if (r <= 18.8) {
-        g.set(x, 8, z, pal.porcelainWarm(x, 8, z), 'glazed_ceramic');
+        g.set(x, 8, z, pal.porcelainWarm(x, 8, z), 'glaze');
       } else {
         const isGoldBead = !isLod1 && r >= rEdge - 0.85;
         g.set(
@@ -121,7 +121,7 @@ function buildScallopedPedestalPlate(g, pal, isLod1) {
           8,
           z,
           isGoldBead ? pal.brassGold(x, 8, z) : pal.porcelainCream(x, 8, z),
-          isGoldBead ? 'metallic_forged' : 'glazed_ceramic',
+          isGoldBead ? 'brass' : 'glaze',
         );
       }
     }
@@ -138,7 +138,7 @@ function setCakeVoxel(g, pal, isLod1, x, y, z, r, rMax, theta, layerY) {
 
   // Creamy honey-mascarpone center filling band (layerY = 5..6)
   if (layerY === 5 || layerY === 6) {
-    g.set(x, y, z, pal.creamFilling(x, y, z), 'glazed_ceramic');
+    g.set(x, y, z, pal.creamFilling(x, y, z), 'glaze');
     return;
   }
 
@@ -150,11 +150,11 @@ function setCakeVoxel(g, pal, isLod1, x, y, z, r, rMax, theta, layerY) {
       r < rMax - 1.6 &&
       ((Math.round(x * 13 + z * 29) & 11) === 0);
     if (isAlmondSliver) {
-      g.set(x, y, z, pal.almondPale(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.almondPale(x, y, z), 'plaster');
     } else if (layerY === 13 && r < rMax - 0.8) {
-      g.set(x, y, z, pal.honeyGlazeTop(x, y, z), 'translucent_crystal');
+      g.set(x, y, z, pal.honeyGlazeTop(x, y, z), 'glaze');
     } else {
-      g.set(x, y, z, pal.honeyGlazeAmber(x, y, z), 'glazed_ceramic');
+      g.set(x, y, z, pal.honeyGlazeAmber(x, y, z), 'glaze');
     }
     return;
   }
@@ -163,11 +163,11 @@ function setCakeVoxel(g, pal, isLod1, x, y, z, r, rMax, theta, layerY) {
   if (r >= rMax - 1.25) {
     const dripReach = 11.5 - (Math.sin(theta * 9) * 2.2 + Math.cos(theta * 15) * 1.4 + 2.2);
     if (layerY >= dripReach) {
-      g.set(x, y, z, pal.honeyGlazeTop(x, y, z), 'translucent_crystal');
+      g.set(x, y, z, pal.honeyGlazeTop(x, y, z), 'glaze');
     } else if (!isLod1 && layerY >= 1 && layerY <= 9 && ((Math.round(theta * 20) + layerY * 3) & 7) === 0) {
-      g.set(x, y, z, pal.almondToasted(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.almondToasted(x, y, z), 'plaster');
     } else {
-      g.set(x, y, z, pal.spongeCrust(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.spongeCrust(x, y, z), 'plaster');
     }
     return;
   }
@@ -175,7 +175,7 @@ function setCakeVoxel(g, pal, isLod1, x, y, z, r, rMax, theta, layerY) {
   // Airy golden honey sponge crumb interior (visible along cut faces)
   const isCrumbPore = !isLod1 && ((x * 23 + y * 17 + z * 31) & 15) === 0;
   const col = isCrumbPore ? pal.spongePore(x, y, z) : pal.spongeCrumb(x, y, z);
-  g.set(x, y, z, col, 'matte_voxel');
+  g.set(x, y, z, col, 'plaster');
 }
 
 /**
@@ -192,13 +192,13 @@ function buildCreamRosette(g, pal, rx, ry, rz, isLod1) {
         const z = rz + dz;
         if (!inBounds(x, y, z)) continue;
         const col = dy >= 2 ? pal.whippedLight(x, y, z) : pal.whippedCream(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
   // Tiny toasted almond sliver tucked beside the rosette peak
   if (!isLod1 && inBounds(rx + 1, ry + 3, rz)) {
-    g.set(rx + 1, ry + 3, rz, pal.almondPale(rx + 1, ry + 3, rz), 'matte_voxel');
+    g.set(rx + 1, ry + 3, rz, pal.almondPale(rx + 1, ry + 3, rz), 'plaster');
   }
 }
 
@@ -246,7 +246,7 @@ function buildHoneySpongeCake(g, pal, isLod1) {
     const x = cakeX + sdx;
     const z = cakeZ + sdz;
     if (inBounds(x, 23, z)) {
-      g.set(x, 23, z, pal.almondPale(x, 23, z), 'matte_voxel');
+      g.set(x, 23, z, pal.almondPale(x, 23, z), 'plaster');
     }
   }
 }
@@ -285,7 +285,7 @@ function buildCutCakeSlice(g, pal, isLod1) {
 
 /**
  * Builds the forged brass dessert fork resting along the right edge of the
- * scalloped cake platter beside the cut slice (`gy = 9..10`, `metallic_forged`).
+ * scalloped cake platter beside the cut slice (`gy = 9..10`, `brass`).
  */
 function buildBrassDessertFork(g, pal) {
   const fx0 = CX + 15;
@@ -301,7 +301,7 @@ function buildBrassDessertFork(g, pal) {
         const x = Math.round(fx0 + s * cosY - tine * sinY);
         const z = Math.round(fz0 + s * sinY + tine * cosY);
         if (inBounds(x, 9, z)) {
-          g.set(x, 9, z, pal.brassBright(x, 9, z), 'metallic_forged');
+          g.set(x, 9, z, pal.brassBright(x, 9, z), 'brass');
         }
       }
       continue;
@@ -311,10 +311,10 @@ function buildBrassDessertFork(g, pal) {
       const x = Math.round(fx0 + s * cosY - w * sinY);
       const z = Math.round(fz0 + s * sinY + w * cosY);
       if (inBounds(x, 9, z)) {
-        g.set(x, 9, z, pal.brassGold(x, 9, z), 'metallic_forged');
+        g.set(x, 9, z, pal.brassGold(x, 9, z), 'brass');
       }
       if (s <= -5 && inBounds(x, 10, z)) {
-        g.set(x, 10, z, pal.brassBright(x, 10, z), 'metallic_forged');
+        g.set(x, 10, z, pal.brassBright(x, 10, z), 'brass');
       }
     }
   }
@@ -333,6 +333,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainCream: paint('glaze', 0xf3ede0),
@@ -434,7 +436,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'brass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

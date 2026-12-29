@@ -1,3 +1,36 @@
+
+function _w12WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            cells[i] = (g._resolveMatId(nextKey) << 24) | rgb;
+          }
+        }
+      }
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_greywing_stonebeast.js
  * S5_PHASE2 Wave P2F28 Seat neon04:
@@ -571,6 +604,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     },
   });
+  _w12WrapBones(rigHandle, (b) => b.startsWith('wing') ? 'ashlar' : 'stone', (b, r, g, bl, p) => {
+      if (r > 195 && g > 185 && bl > 155) return 'plaster';
+      if (g > r + 15 && g > bl + 10) return 'foliage';
+      if (bl > 175 && g > 165 && r < 140) return 'emissive_rune';
+      if (r > 125 && g > 125 && bl > 125 && Math.abs(r - bl) < 22) return 'ashlar';
+      return p;
+    });
 
   const part = wrapPart(sculptor(rigHandle));
   const partEye = (name, parent, pivot, lo, hi, fn) =>

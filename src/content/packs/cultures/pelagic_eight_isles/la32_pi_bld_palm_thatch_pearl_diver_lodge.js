@@ -219,7 +219,7 @@ export const interiorMeta = Object.freeze({
  * ========================================================================== */
 
 const PAINT_REEF = paint('ashlar', PAL.coralStoneB);
-const PAINT_PANDANUS = paint('timber', PAL.pandanusA);
+const PAINT_PANDANUS = paint('thatch', PAL.pandanusA);
 const PAINT_THATCH = paint('thatch', PAL.thatchWarm);
 
 function reefCourse(x, y, z = 0) {
@@ -553,7 +553,7 @@ function buildVerandaRoofAndInterior(g, glassRaw, clothRaw) {
   g.box(dispX + 4, FLOOR1_Y + 15, dispZ - 2, dispX + 10, FLOOR1_Y + 16, dispZ + 2, PAL.clamShell);
   // Woven pandanus sleeping mat dais in Southwest corner
   g.box(A + 10, FLOOR1_Y + 1, C + 46, A + 36, FLOOR1_Y + 5, C + 74, PAL.pandanusA);
-  g.box(A + 12, FLOOR1_Y + 6, C + 48, A + 34, FLOOR1_Y + 7, C + 54, PAL.lagoonTeal);
+  g.box(A + 12, FLOOR1_Y + 6, C + 48, A + 34, FLOOR1_Y + 7, C + 54, PAL.lagoonTeal, 'fabric');
 }
 
 /* ============================================================================
@@ -653,6 +653,46 @@ export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"y
 
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _fnMat = new WeakMap([
+    [reefCourse, 'ashlar'],
+    [pandanusCourse, 'thatch'],
+    [thatchCourse, 'thatch'],
+    [PAINT_REEF, 'ashlar'],
+    [PAINT_PANDANUS, 'thatch'],
+    [PAINT_THATCH, 'thatch'],
+  ]);
+  const _hexMat = new Map([
+    [PAL.reefObsidian, 'stone'],
+    [PAL.coralStoneA, 'ashlar'],
+    [PAL.coralStoneB, 'ashlar'],
+    [PAL.ironwoodDark, 'timber'],
+    [PAL.palmStilt, 'timber'],
+    [PAL.teakDeck, 'timber'],
+    [PAL.pandanusA, 'thatch'],
+    [PAL.pandanusB, 'thatch'],
+    [PAL.bambooPole, 'timber'],
+    [PAL.thatchGold, 'thatch'],
+    [PAL.thatchWarm, 'thatch'],
+    [PAL.thatchDark, 'thatch'],
+    [PAL.lagoonTeal, 'timber'],
+    [PAL.hibiscusCoral, 'foliage'],
+    [PAL.netHemp, 'fabric'],
+    [PAL.clamShell, 'glaze'],
+    [PAL.brassRing, 'brass'],
+    [PAL.pearlGlow, 'emissive_lamp'],
+    [PAL.lanternWarm, 'emissive_lamp'],
+    [PAL.hearthEmber, 'emissive_rune'],
+  ]);
+  const _resolveMat = (c, m) => {
+    if (m != null && m !== 1 && m !== 'matte' && m !== 'canonical_pbr' && m !== 'canonical_solid') return m;
+    if (typeof c === 'function') return _fnMat.get(c) ?? 'ashlar';
+    if (typeof c === 'number') return _hexMat.get(c) ?? 'timber';
+    return 'ashlar';
+  };
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _rawSet(x, y, z, c, _resolveMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _rawBox(x0, y0, z0, x1, y1, z1, c, _resolveMat(c, m));
   const glassRaw = [];
   const clothRaw = [];
 

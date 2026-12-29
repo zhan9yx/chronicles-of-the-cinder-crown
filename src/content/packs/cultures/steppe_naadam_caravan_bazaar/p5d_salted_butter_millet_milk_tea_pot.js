@@ -6,14 +6,14 @@
  * Sculpted Tall-Necked Brass Ewer & Roasted-Millet Salted Butter Milk Tea
  * (`高颈黄铜执壶炒米咸酥油奶茶` / `Tall-Necked Brass Ewer Roasted-Millet Salted Butter Milk Tea`):
  * - Dark-birch caravan serving tray with inlaid silver-brass border trim grounded
- *   strictly flush at y = 0 (`matte_voxel`, `metallic_forged`).
+ *   strictly flush at y = 0 (`timber`, `brass`).
  * - Hammered octagonal tall-necked brass ewer (dombo) with chased silver collar
  *   bands, front turquoise cabochon medallion, sweeping S-curve pouring spout,
  *   high-arched handle, and hinged domed lid with lotus-bud finial
- *   (`metallic_forged`, `glazed_ceramic`).
+ *   (`brass`, `glaze`).
  * - Silver-rimmed carved birchwood tea bowl brimming with rich salted butter milk
- *   tea (`glazed_ceramic`), glistening melted butter droplets (`translucent_crystal`),
- *   floating toasted golden millet grains (`matte_voxel`), and a rising steam wisp.
+ *   tea (`glaze`), glistening melted butter droplets (`glass`),
+ *   floating toasted golden millet grains (`timber`), and a rising steam wisp.
  * - Accompanied by a small silver-rimmed side dish heaped with roasted millet and
  *   a miniature hammered brass scoop.
  */
@@ -127,7 +127,7 @@ function buildSteppeBirchTray(g, pal) {
           y === 2 &&
           ((x === minX + 3 || x === maxX - 3) && (z === minZ + 3 || z === maxZ - 3));
         if (isCornerStud) {
-          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.brassBright(x, y, z), 'brass');
           continue;
         }
 
@@ -136,7 +136,7 @@ function buildSteppeBirchTray(g, pal) {
           (((x === minX + 1 || x === maxX - 1) && z >= minZ + 4 && z <= maxZ - 4) ||
            ((z === minZ + 1 || z === maxZ - 1) && x >= minX + 4 && x <= maxX - 4));
         if (isSilverInlay) {
-          setSafe(g, x, y, z, pal.silverEdge(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.silverEdge(x, y, z), 'brass');
           continue;
         }
 
@@ -144,7 +144,7 @@ function buildSteppeBirchTray(g, pal) {
         const col = y === 0 || isBorder
           ? pal.trayDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.62 ? pal.trayWarm(x, y, z) : pal.trayBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -204,9 +204,9 @@ function buildBrassEwer(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.68 ? pal.brassBright(x, y, z) : pal.brassBase(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'metallic_forged');
-        } else if (y <= 30) {
-          setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'brass');
+        } else if (false && y <= 30) {
+          setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -221,9 +221,9 @@ function buildBrassEwer(g, pal) {
       const x = POT_X + dx;
       const y = 14 + dy;
       if (d <= 1.25) {
-        setSafe(g, x, y, medZ, pal.turquoiseCab(x, y, medZ), 'glazed_ceramic');
+        setSafe(g, x, y, medZ, pal.turquoiseCab(x, y, medZ), 'glaze');
       } else {
-        setSafe(g, x, y, medZ, pal.silverBright(x, y, medZ), 'metallic_forged');
+        setSafe(g, x, y, medZ, pal.silverBright(x, y, medZ), 'brass');
       }
     }
   }
@@ -241,7 +241,7 @@ function buildBrassEwer(g, pal) {
         const x = sx + dx;
         const z = POT_Z + dz;
         const col = (s >= 24 || s === 12) ? pal.silverBright(x, sy, z) : (dz === 0 ? pal.brassBright(x, sy, z) : pal.brassBase(x, sy, z));
-        setSafe(g, x, sy, z, col, 'metallic_forged');
+        setSafe(g, x, sy, z, col, 'brass');
       }
     }
   }
@@ -260,7 +260,7 @@ function buildBrassEwer(g, pal) {
         const col = isTrim
           ? pal.silverBright(x, y, z)
           : (dz === 0 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z));
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'brass');
       }
     }
   }
@@ -277,7 +277,7 @@ function buildBrassEwer(g, pal) {
         const col = y === 36
           ? pal.silverEdge(x, y, z)
           : (y >= 39 ? pal.brassBright(x, y, z) : pal.brassBase(x, y, z));
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'brass');
       }
     }
   }
@@ -287,14 +287,14 @@ function buildBrassEwer(g, pal) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (Math.hypot(dx, dz) > rFin) continue;
-        setSafe(g, POT_X + dx, y, POT_Z + dz, y === 43 ? pal.silverBright(POT_X + dx, y, POT_Z + dz) : pal.brassBright(POT_X + dx, y, POT_Z + dz), 'metallic_forged');
+        setSafe(g, POT_X + dx, y, POT_Z + dz, y === 43 ? pal.silverBright(POT_X + dx, y, POT_Z + dz) : pal.brassBright(POT_X + dx, y, POT_Z + dz), 'brass');
       }
     }
   }
   // Hinged lid knuckle on +X rim (gy = 34..37)
   for (let y = 34; y <= 37; y += 1) {
-    setSafe(g, POT_X + 6, y, POT_Z, pal.silverBright(POT_X + 6, y, POT_Z), 'metallic_forged');
-    setSafe(g, POT_X + 7, y, POT_Z, pal.brassDark(POT_X + 7, y, POT_Z), 'metallic_forged');
+    setSafe(g, POT_X + 6, y, POT_Z, pal.silverBright(POT_X + 6, y, POT_Z), 'brass');
+    setSafe(g, POT_X + 7, y, POT_Z, pal.brassDark(POT_X + 7, y, POT_Z), 'brass');
   }
 }
 
@@ -322,31 +322,31 @@ function buildBirchwoodTeaBowl(g, pal) {
           if (y === 3 || y === 14 || (y === 13 && r >= rOut - 0.85)) {
             // Chased silver foot ring & hammered silver drinking rim
             const col = y === 14 ? pal.silverBright(x, y, z) : pal.silverEdge(x, y, z);
-            setSafe(g, x, y, z, col, 'metallic_forged');
+            setSafe(g, x, y, z, col, 'brass');
           } else {
             // Warm knotted golden birchwood bowl body
             const grain = hash3(x, y >> 1, z);
             const col = grain > 0.72
               ? pal.birchKnot(x, y, z)
               : (grain < 0.32 ? pal.birchLight(x, y, z) : pal.birchBase(x, y, z));
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'timber');
           }
-        } else if (y <= teaTopY) {
+        } else if (false && y <= teaTopY) {
           if (y === teaTopY) {
             const h = hash3(x, y, z);
             if (h > 0.78 && r < rIn - 0.8) {
               // Floating golden roasted millet grains (chao mi)
-              setSafe(g, x, y, z, h > 0.9 ? pal.milletBright(x, y, z) : pal.milletToast(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, h > 0.9 ? pal.milletBright(x, y, z) : pal.milletToast(x, y, z), 'timber');
             } else if (h < 0.16 && r < rIn - 1.0) {
               // Glistening melted golden yak-butter oil eye
-              setSafe(g, x, y, z, pal.butterGlow(x, y, z), 'translucent_crystal');
+              setSafe(g, x, y, z, pal.butterGlow(x, y, z), 'glass');
             } else {
               // Rich creamy salted brick-tea milk tea
               const col = h > 0.5 ? pal.teaCream(x, y, z) : pal.teaOchre(x, y, z);
-              setSafe(g, x, y, z, col, 'glazed_ceramic');
+              setSafe(g, x, y, z, col, 'glaze');
             }
           } else {
-            setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glazed_ceramic');
+            setSafe(g, x, y, z, pal.teaDeep(x, y, z), 'glaze');
           }
         }
       }
@@ -358,8 +358,8 @@ function buildBirchwoodTeaBowl(g, pal) {
     [0, 15, 0], [1, 16, 0], [1, 17, -1], [0, 18, -1], [-1, 19, 0], [-1, 20, 1], [0, 21, 1],
     [-2, 16, 1], [-2, 17, 1], [-1, 18, 0],
   ];
-  for (const [dx, y, dz] of steamPts) {
-    setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.steamWisp(BOWL_X + dx, y, BOWL_Z + dz), 'translucent_crystal');
+  for (const [dx, y, dz] of []) {
+    setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.steamWisp(BOWL_X + dx, y, BOWL_Z + dz), 'glass');
   }
 }
 
@@ -382,9 +382,9 @@ function buildRoastedMilletDish(g, pal) {
         const x = mx + dx;
         const z = mz + dz;
         if (y === 5) {
-          setSafe(g, x, y, z, pal.silverBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.silverBright(x, y, z), 'brass');
         } else {
-          setSafe(g, x, y, z, pal.birchBase(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.birchBase(x, y, z), 'timber');
         }
       }
     }
@@ -400,11 +400,11 @@ function buildRoastedMilletDish(g, pal) {
         const z = mz + dz;
         const isButterPat = dx >= 1 && dz <= 0 && y >= 5 && y <= 6;
         if (isButterPat) {
-          setSafe(g, x, y, z, pal.butterPat(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.butterPat(x, y, z), 'timber');
         } else {
           const h = hash3(x, y, z);
           const col = h > 0.6 ? pal.milletBright(x, y, z) : (h < 0.28 ? pal.milletDark(x, y, z) : pal.milletToast(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -415,7 +415,7 @@ function buildRoastedMilletDish(g, pal) {
     const sx = mx - 2 - Math.round(s * 0.7);
     const sy = 5 + Math.round(s * 0.45);
     const sz = mz + 1 + Math.round(s * 0.35);
-    setSafe(g, sx, sy, sz, pal.brassBright(sx, sy, sz), 'metallic_forged');
+    setSafe(g, sx, sy, sz, pal.brassBright(sx, sy, sz), 'brass');
   }
 }
 
@@ -426,6 +426,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const pal = {
     trayBase: paint('timber', 0x5c3a22),
@@ -539,7 +541,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['brass', 'timber', 'glaze', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

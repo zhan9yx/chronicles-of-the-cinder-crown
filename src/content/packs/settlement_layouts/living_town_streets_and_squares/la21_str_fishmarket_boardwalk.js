@@ -290,6 +290,38 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const P = createPalette(lodLevel);
   const g = grid(196, 132, 144, VS);
+  const MAT_MAP = new Map([
+    [P.graniteBed, 'ashlar'],
+    [P.bluestone, 'ashlar'],
+    [P.quayCobble, 'ashlar'],
+    [P.stoneTrim, 'ashlar'],
+    [P.poolBed, 'ashlar'],
+    [P.pilingDark, 'timber'],
+    [P.oakDark, 'timber'],
+    [P.oakMid, 'timber'],
+    [P.pineDeck, 'timber'],
+    [P.cratePine, 'timber'],
+    [P.ropeTan, 'fabric'],
+    [P.wicker, 'fabric'],
+    [P.navyBlue, 'fabric'],
+    [P.seaGreen, 'fabric'],
+    [P.rustRed, 'fabric'],
+    [P.sailCream, 'fabric'],
+    [P.fishSilver, 'scale'],
+    [P.fishBlue, 'scale'],
+    [P.fishSalmon, 'scale'],
+    [P.driedFish, 'scale'],
+    [P.iceChalk, 'ice'],
+    [P.ironDark, 'forged_metal'],
+    [P.ironMid, 'forged_metal'],
+    [P.brassGold, 'brass'],
+    [P.amberGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (v, m) => (m !== undefined ? m : MAT_MAP.get(v) || 'timber');
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, v, m) => _origSet(x, y, z, v, resolveMat(v, m));
+  g.box = (x0, y0, z0, x1, y1, z1, v, m) => _origBox(x0, y0, z0, x1, y1, z1, v, resolveMat(v, m));
 
   const a = PLAN_A; // 16
   const b = PLAN_B; // 180

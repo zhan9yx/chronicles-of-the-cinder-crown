@@ -460,6 +460,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       // Head-down thunder-horn charge thrust on gallop/attack, proud rear on roar
       if (n.name === 'neck_0' || n.name === 'neck_1') {
         n.rotation.x += isGallop ? 0.16 : isRoar ? -0.18 : 0.03 * Math.sin(t * 2.5);
+
+
       }
       if (n.name === 'head') {
         n.rotation.x += isGallop ? 0.18 : isRoar ? -0.14 : 0.02 * Math.sin(t * 2.5);
@@ -540,6 +542,45 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     });
   };
+  const _pbrOrigBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x263847, 'fur'], [0x385266, 'fur'], [0x4f7087, 'fur'], [0x2f4557, 'fur'], [0x9cb4c7, 'fur'], [0x5cd8ff, 'emissive_rune'], [0xd9fbff, 'emissive_rune'], [0x6ce5ff, 'emissive_rune'], [0x2ca8e8, 'emissive_rune'], [0x1d68a8, 'fur'], [0xe6b83c, 'plaster'], [0xffe27a, 'plaster'], [0xa67724, 'plaster'], [0xff9f45, 'plaster'], [0x5c6d7a, 'iron'], [0x8da4b5, 'iron'], [0x1d2329, 'plaster'], [0x4ad4ff, 'emissive_rune'], [0x18232d, 'fur'], [0x3d1c29, 'skin_living'], [0x7e4254, 'skin_living'], [0x2e2420, 'skin_living'], [0xc26e82, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /hoof|horn|antler/.test(bn) ? 'plaster' : 'fur';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------

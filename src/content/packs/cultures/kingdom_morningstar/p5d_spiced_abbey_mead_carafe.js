@@ -5,11 +5,11 @@
  *
  * Griffin Pewter-Lidded Spiced Abbey Mead Carafe (狮鹫锡盖玻璃壶肉桂蜂蜜酒):
  * - Beveled dark walnut serving tray grounded strictly at y = 0 with gilded
- *   brass corner inlays (`matte_voxel` + `metallic_forged`).
+ *   brass corner inlays (`timber` + `brass`).
  * - Tall long-necked clear glass abbey mead carafe filled with luminous golden
- *   amber honey mead (`translucent_crystal`), adorned with a gilded neck collar,
- *   stamped crimson beeswax abbey seal (`glazed_ceramic`), curved pouring handle,
- *   and a hinged griffin-crested pewter lid (`metallic_forged`).
+ *   amber honey mead (`glass`), adorned with a gilded neck collar,
+ *   stamped crimson beeswax abbey seal (`glaze`), curved pouring handle,
+ *   and a hinged griffin-crested pewter lid (`brass`).
  * - Paired with two stemmed gold-rimmed clear glass goblets filled with golden
  *   mead and a small glazed spice dish holding rolled cinnamon sticks, star
  *   anise, and clove buds.
@@ -133,7 +133,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'brass') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -170,7 +170,7 @@ function buildWalnutTray(g, pal) {
 
         const isCornerPlate = y >= 1 && isRim && Math.abs(x - TRAY_CX) >= 21.5 && Math.abs(z - TRAY_CZ) >= 11.5;
         if (isCornerPlate) {
-          g.set(x, y, z, y === 2 ? pal.goldBright(x, y, z) : pal.goldMid(x, y, z), 'metallic_forged');
+          g.set(x, y, z, y === 2 ? pal.goldBright(x, y, z) : pal.goldMid(x, y, z), 'brass');
           continue;
         }
 
@@ -179,7 +179,7 @@ function buildWalnutTray(g, pal) {
         if (y === 0 || isRim) col = pal.walnutDark(x, y, z);
         else if (grain % 4 === 0) col = pal.walnutGrain(x, y, z);
         else if (hash3D(x, y, z, 23) > 0.74) col = pal.walnutWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -202,7 +202,7 @@ function buildAbbeyMeadCarafe(g, pal) {
         const z = CARAFE_CZ + dz;
         const isGoldTrim = r >= rOut - 1.0 && y === 3;
         const col = isGoldTrim ? pal.goldBright(x, y, z) : pal.pewterMid(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'brass');
       }
     }
   }
@@ -230,25 +230,25 @@ function buildAbbeyMeadCarafe(g, pal) {
         // Gilded neck collar band at gy = 23..25
         if (y >= 23 && y <= 25 && r >= rOut - 0.9) {
           const col = y === 24 ? pal.goldBright(x, y, z) : pal.goldMid(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
           continue;
         }
         // Pouring lip gold trim at gy = 32
         if (y === 32 && r >= rOut - 1.1) {
-          g.set(x, y, z, pal.goldBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.goldBright(x, y, z), 'brass');
           continue;
         }
 
-        if (y >= 5 && y <= 16 && !isWall) {
+        if (false && y >= 5 && y <= 16 && !isWall) {
           // Luminous golden-amber abbey honey mead liquid inside the belly
           const col = y === 16 ? pal.meadBright(x, y, z)
             : (y >= 11 ? pal.meadGold(x, y, z) : pal.meadDeep(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         } else if (isWall) {
           const isWarmTint = y <= 16;
           const col = isWarmTint ? pal.glassAmberTint(x, y, z)
             : (y >= 28 ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -260,7 +260,7 @@ function buildAbbeyMeadCarafe(g, pal) {
     [[CARAFE_CX, 23, CARAFE_CZ + 3], [CARAFE_CX, 20, CARAFE_CZ + 4]],
     (x, y, z) => pal.waxDeep(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
   for (let dy = -2; dy <= 2; dy += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
@@ -271,7 +271,7 @@ function buildAbbeyMeadCarafe(g, pal) {
       const z = CARAFE_CZ + (y <= 17 ? 5 : 4);
       const isEmboss = r <= 1.0;
       const col = isEmboss ? pal.waxGold(x, y, z) : (r >= 1.6 ? pal.waxDeep(x, y, z) : pal.waxCrimson(x, y, z));
-      g.set(x, y, z, col, 'glazed_ceramic');
+      g.set(x, y, z, col, 'glaze');
     }
   }
 
@@ -286,7 +286,7 @@ function buildAbbeyMeadCarafe(g, pal) {
         const z = CARAFE_CZ + dz;
         const col = y === 33 ? pal.pewterDark(x, y, z)
           : (y === 36 ? pal.goldBright(x, y, z) : pal.pewterMid(x, y, z));
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'brass');
       }
     }
   }
@@ -297,14 +297,14 @@ function buildAbbeyMeadCarafe(g, pal) {
     [CARAFE_CX + 1, 39, CARAFE_CZ],
     [CARAFE_CX + 3, 38, CARAFE_CZ],
   ];
-  strand(g, griffinPts, (x, y, z) => pal.goldBright(x, y, z), 0, 'metallic_forged');
+  strand(g, griffinPts, (x, y, z) => pal.goldBright(x, y, z), 0, 'brass');
   // Small pewter thumb-lever on the -X hinge side
   strand(
     g,
     [[CARAFE_CX - 4, 33, CARAFE_CZ], [CARAFE_CX - 6, 35, CARAFE_CZ]],
     (x, y, z) => pal.pewterLight(x, y, z),
     0,
-    'metallic_forged',
+    'brass',
   );
 
   // 5. Curved pewter & gilded pouring handle on the -X side (gy = 12..32)
@@ -316,13 +316,13 @@ function buildAbbeyMeadCarafe(g, pal) {
     [CARAFE_CX - 9, 13, CARAFE_CZ],
     [CARAFE_CX - 7, 12, CARAFE_CZ],
   ];
-  strand(g, handlePts, (x, y, z) => pal.pewterLight(x, y, z), 0, 'metallic_forged');
+  strand(g, handlePts, (x, y, z) => pal.pewterLight(x, y, z), 0, 'brass');
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.pewterDark(x, y, z),
     0,
-    'metallic_forged',
+    'brass',
   );
 }
 
@@ -339,7 +339,7 @@ function stampGoldRimmedGoblet(g, cx, cz, pal) {
         if (Math.hypot(dx, dz) > rLim) continue;
         const x = cx + dx;
         const z = cz + dz;
-        g.set(x, y, z, y === 2 ? pal.goldMid(x, y, z) : pal.goldBright(x, y, z), 'metallic_forged');
+        g.set(x, y, z, y === 2 ? pal.goldMid(x, y, z) : pal.goldBright(x, y, z), 'brass');
       }
     }
   }
@@ -354,9 +354,9 @@ function stampGoldRimmedGoblet(g, cx, cz, pal) {
         const x = cx + dx;
         const z = cz + dz;
         if (isKnop) {
-          g.set(x, y, z, pal.goldBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.goldBright(x, y, z), 'brass');
         } else {
-          g.set(x, y, z, pal.glassClear(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.glassClear(x, y, z), 'glass');
         }
       }
     }
@@ -379,13 +379,13 @@ function stampGoldRimmedGoblet(g, cx, cz, pal) {
 
         if (y === 18 && isWall) {
           // Crisp gilded gold goblet rim
-          g.set(x, y, z, pal.goldBright(x, y, z), 'metallic_forged');
-        } else if (y >= 10 && y <= 14 && !isWall) {
+          g.set(x, y, z, pal.goldBright(x, y, z), 'brass');
+        } else if (false && y >= 10 && y <= 14 && !isWall) {
           // Golden-amber honey mead inside goblet
           const col = y === 14 ? pal.meadBright(x, y, z) : pal.meadGold(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         } else if (isWall) {
-          g.set(x, y, z, y >= 15 ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, y >= 15 ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z), 'glass');
         }
       }
     }
@@ -409,7 +409,7 @@ function buildSpiceDish(g, pal) {
         const z = SPICE_CZ + dz;
         const isGoldRim = y === 4;
         const col = isGoldRim ? pal.goldBright(x, y, z) : pal.ceramicCream(x, y, z);
-        g.set(x, y, z, col, isGoldRim ? 'metallic_forged' : 'glazed_ceramic');
+        g.set(x, y, z, col, isGoldRim ? 'brass' : 'glaze');
       }
     }
   }
@@ -420,21 +420,21 @@ function buildSpiceDish(g, pal) {
     [[SPICE_CX - 4, 3, SPICE_CZ - 2], [SPICE_CX + 3, 5, SPICE_CZ - 3]],
     (x, y, z) => pal.cinnamonBark(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
   strand(
     g,
     [[SPICE_CX - 3, 4, SPICE_CZ - 1], [SPICE_CX + 4, 5, SPICE_CZ - 2]],
     (x, y, z) => pal.cinnamonWarm(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
 
   // 3. Six-pointed dark-mahogany star anise flower in the front-center of the dish
   const ax = SPICE_CX + 1;
   const az = SPICE_CZ + 2;
-  g.set(ax, 3, az, pal.aniseSeed(ax, 3, az), 'matte_voxel');
-  g.set(ax, 4, az, pal.aniseSeed(ax, 4, az), 'matte_voxel');
+  g.set(ax, 3, az, pal.aniseSeed(ax, 3, az), 'timber');
+  g.set(ax, 4, az, pal.aniseSeed(ax, 4, az), 'timber');
   for (let i = 0; i < 6; i += 1) {
     const ang = (i / 6) * Math.PI * 2;
     const tx = Math.round(ax + Math.cos(ang) * 2.4);
@@ -444,7 +444,7 @@ function buildSpiceDish(g, pal) {
       [[ax, 3, az], [tx, 4, tz]],
       (x, y, z) => pal.aniseDark(x, y, z),
       0,
-      'matte_voxel',
+      'timber',
     );
   }
 
@@ -455,8 +455,8 @@ function buildSpiceDish(g, pal) {
     [SPICE_CX + 3, 3, SPICE_CZ + 1],
   ];
   for (const [cx, cy, cz] of cloves) {
-    g.set(cx, cy, cz, pal.aniseDark(cx, cy, cz), 'matte_voxel');
-    g.set(cx, cy + 1, cz, pal.cinnamonBark(cx, cy + 1, cz), 'matte_voxel');
+    g.set(cx, cy, cz, pal.aniseDark(cx, cy, cz), 'timber');
+    g.set(cx, cy + 1, cz, pal.cinnamonBark(cx, cy + 1, cz), 'timber');
   }
 }
 
@@ -467,6 +467,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
 
   const pal = {
     walnutDark: paint('timber', 0x301c10),

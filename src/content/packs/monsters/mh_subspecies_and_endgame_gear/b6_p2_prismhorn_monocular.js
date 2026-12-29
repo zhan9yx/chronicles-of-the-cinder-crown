@@ -215,8 +215,8 @@ const hideRel = (x, y, z) => coatFlowRelief(x, y, z, 1.4, 0.22, 373);
 function shadePrismBeast(x, y, z) {
   const h = hash3(x, y, z);
   if (y > 80 && z > 2) return { color: h > 0.55 ? PAL.plate : PAL.hide, mat: 'stone' };
-  if (y < 48) return { color: PAL.hideDark, mat: 'hide' };
-  return { color: h > 0.58 ? PAL.hideDark : PAL.hide, mat: 'hide' };
+  if (y < 48) return { color: PAL.hideDark, mat: 'scale' };
+  return { color: h > 0.58 ? PAL.hideDark : PAL.hide, mat: 'scale' };
 }
 
 function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
@@ -237,6 +237,16 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
+  const _origBone = rigH.bone;
+  rigH.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _origBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = name.startsWith('hoof_') ? 'stone' : 'scale';
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+    });
+  };
 
   const part = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
@@ -259,7 +269,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
           { x: 0, y: sp.y0, z: sp.z, rx: sp.r, ry: sp.r },
           { x: 0, y: sp.y1, z: sp.z - 4, rx: 1.3, ry: 1.3 },
         ],
-        (x, y) => ({ color: y > (sp.y0 + sp.y1) * 0.6 ? PAL.prismTip : PAL.prismMid, mat: 'crystal' }),
+        (x, y) => ({ color: y > (sp.y0 + sp.y1) * 0.6 ? PAL.prismTip : PAL.prismMid, mat: 'glass' }),
         { capStart: true, capEnd: true }
       );
     }
@@ -288,7 +298,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
         { x: 0, y: 80, z: 60, rx: 3.2, ry: 3.2 },
         { x: 0, y: 80, z: 65, rx: 2.0, ry: 2.0 },
       ],
-      () => ({ color: PAL.gemCore, mat: 'emissive' }),
+      () => ({ color: PAL.gemCore, mat: 'emissive_rune' }),
       { capStart: true, capEnd: true }
     );
     // Iconic massive curved prism horn off the nasal bridge
@@ -300,7 +310,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
         { x: 0, y: 102, z: 90, rx: 2.0, ry: 2.0 },
         { x: 0, y: 112, z: 90, rx: 1.1, ry: 1.1 },
       ],
-      (x, y) => ({ color: y > 96 ? PAL.prismTip : y > 82 ? PAL.prismMid : PAL.prismBase, mat: 'crystal' }),
+      (x, y) => ({ color: y > 96 ? PAL.prismTip : y > 82 ? PAL.prismMid : PAL.prismBase, mat: 'glass' }),
       { capStart: true, capEnd: true }
     );
     sockets = sculptOptionBLateralEyes({
@@ -320,7 +330,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
         { x: 0, y: 65, z: 50, rx: 6.8, ry: 3.4 },
         { x: 0, y: 63, z: 64, rx: 5.0, ry: 2.6 },
       ],
-      () => ({ color: PAL.hideDark, mat: 'hide' }),
+      () => ({ color: PAL.hideDark, mat: 'scale' }),
       { capStart: true, capEnd: true }
     );
   });
@@ -333,7 +343,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
           { x: s * 12, y: 82, z: 46, rx: 2.8, ry: 3.8 },
           { x: s * 18, y: 84, z: 43, rx: 1.8, ry: 2.8 },
         ],
-        () => ({ color: PAL.plate, mat: 'hide' }),
+        () => ({ color: PAL.plate, mat: 'scale' }),
         { capStart: true, capEnd: true }
       );
     });
@@ -346,7 +356,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
         { x: 0, y: 45, z: -44, rx: 2.0, ry: 2.0 },
         { x: 0, y: 34, z: -46, rx: 3.2, ry: 3.2 },
       ],
-      (x, y) => ({ color: y < 40 ? PAL.prismMid : PAL.hideDark, mat: y < 40 ? 'crystal' : 'hide' }),
+      (x, y) => ({ color: y < 40 ? PAL.prismMid : PAL.hideDark, mat: y < 40 ? 'glass' : 'scale' }),
       { capStart: true, capEnd: true }
     );
   });
@@ -379,7 +389,7 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
           { x, y: 19, z: (kneeZ + footZ) * 0.5, rxLat: 6.2, rxMed: 6.0, rFront: 6.2, rBack: 6.4 },
           { x, y: 10, z: footZ, rxLat: 6.4, rxMed: 6.2, rFront: 6.4, rBack: 6.6 },
         ],
-        () => ({ color: PAL.hideDark, mat: 'hide' }),
+        () => ({ color: PAL.hideDark, mat: 'scale' }),
         { sideSign: s, capStart: true, capEnd: true }
       );
     });
@@ -391,10 +401,10 @@ function buildPrismhornRig(assetId = ASSET_ID, ctx = {}) {
         pasternFwd: 0.4, cloven: false, dewclaws: false,
         horseshoe: false, fetlockTuft: false, sideSign: s,
         colors: {
-          pastern: { color: PAL.hideDark, mat: 'hide' },
-          coronet: { color: PAL.pad, mat: 'hoof' },
-          hoofWall: { color: PAL.pad, mat: 'hoof' },
-          hoofEdge: { color: PAL.pad, mat: 'hoof' },
+          pastern: { color: PAL.hideDark, mat: 'scale' },
+          coronet: { color: PAL.pad, mat: 'stone' },
+          hoofWall: { color: PAL.pad, mat: 'stone' },
+          hoofEdge: { color: PAL.pad, mat: 'stone' },
         },
       });
     });

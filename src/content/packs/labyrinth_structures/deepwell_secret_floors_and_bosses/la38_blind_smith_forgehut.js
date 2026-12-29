@@ -261,8 +261,8 @@ function carveForgeWindow(g, opts, detail) {
       for (let t = -1; t <= maxOut; t += 1) {
         const c = wallCoord + outDir * t;
         const hex = isHood ? timberHex : stoneHex;
-        if (axis === 'z') g.set(u, y, c, hex);
-        else g.set(c, y, u, hex);
+        if (axis === 'z') g.set(u, y, c, hex, isHood ? 'timber' : 'ashlar');
+        else g.set(c, y, u, hex, isHood ? 'timber' : 'ashlar');
       }
     }
   }
@@ -398,10 +398,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const floorLightP = paint('ashlar', 0x30343d);
   const floorDarkP = paint('ashlar', 0x262a31);
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
+  const frontStamp = wrapMat(wallFrame(g, 'front', D_WALL));
+  const rearStamp = wrapMat(wallFrame(g, 'rear', C));
+  const leftStamp = wrapMat(wallFrame(g, 'left', A));
+  const rightStamp = wrapMat(wallFrame(g, 'right', B));
 
   // =========================================================================
   // 1. GROUNDED HEAVY BLACK BASALT FORGING PLINTH (gy = 0..GRADE-1)
@@ -411,7 +412,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = C - pad; z <= D_WALL + pad; z += 1) {
       for (let x = A - pad; x <= B + pad; x += 1) {
         const isStrap = y === GRADE - 1 && (x === A - pad || x === B + pad || z === C - pad || z === D_WALL + pad);
-        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
+        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : 'stone');
       }
     }
   }
@@ -424,14 +425,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const isBeamY = y === GRADE + 28 || y === GRADE + 29 || y >= PLATE - 4;
     for (let x = A; x <= B; x += 1) {
       for (let t = 0; t < WALL_T; t += 1) {
-        g.set(x, y, C + t, isBeamY ? timberDarkP(x, y, C + t) : wallShader(x, y, C + t));
-        g.set(x, y, D_WALL - t, isBeamY ? timberDarkP(x, y, D_WALL - t) : wallShader(x, y, D_WALL - t));
+        g.set(x, y, C + t, isBeamY ? timberDarkP(x, y, C + t) : wallShader(x, y, C + t), isBeamY ? 'timber' : 'ashlar');
+        g.set(x, y, D_WALL - t, isBeamY ? timberDarkP(x, y, D_WALL - t) : wallShader(x, y, D_WALL - t), isBeamY ? 'timber' : 'ashlar');
       }
     }
     for (let z = C; z <= D_WALL; z += 1) {
       for (let t = 0; t < WALL_T; t += 1) {
-        g.set(A + t, y, z, isBeamY ? timberDarkP(A + t, y, z) : wallShader(A + t, y, z));
-        g.set(B - t, y, z, isBeamY ? timberDarkP(B - t, y, z) : wallShader(B - t, y, z));
+        g.set(A + t, y, z, isBeamY ? timberDarkP(A + t, y, z) : wallShader(A + t, y, z), isBeamY ? 'timber' : 'ashlar');
+        g.set(B - t, y, z, isBeamY ? timberDarkP(B - t, y, z) : wallShader(B - t, y, z), isBeamY ? 'timber' : 'ashlar');
       }
     }
   }
@@ -439,8 +440,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
       const tile = (((x >> 3) + (z >> 3)) & 1) ? floorLightP(x, GRADE, z) : floorDarkP(x, GRADE, z);
-      g.set(x, GRADE - 1, z, tile);
-      g.set(x, GRADE, z, tile);
+      g.set(x, GRADE - 1, z, tile, 'ashlar');
+      g.set(x, GRADE, z, tile, 'ashlar');
     }
   }
 
@@ -460,20 +461,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let x = A - 4; x <= B + 4; x += 1) {
     const isIronStrap = (x % 12) < 2;
     for (let t = 1; t <= 4; t += 1) {
-      g.set(x, GRADE + 28, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 28, D_WALL + t) : timberDarkP(x, GRADE + 28, D_WALL + t), isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 29, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 29, D_WALL + t) : timberWarmP(x, GRADE + 29, D_WALL + t), isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 28, C - t, isIronStrap ? ironLightP(x, GRADE + 28, C - t) : timberDarkP(x, GRADE + 28, C - t), isIronStrap ? 'forged_metal' : undefined);
-      g.set(x, GRADE + 29, C - t, isIronStrap ? ironLightP(x, GRADE + 29, C - t) : timberWarmP(x, GRADE + 29, C - t), isIronStrap ? 'forged_metal' : undefined);
+      g.set(x, GRADE + 28, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 28, D_WALL + t) : timberDarkP(x, GRADE + 28, D_WALL + t), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(x, GRADE + 29, D_WALL + t, isIronStrap ? ironLightP(x, GRADE + 29, D_WALL + t) : timberWarmP(x, GRADE + 29, D_WALL + t), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(x, GRADE + 28, C - t, isIronStrap ? ironLightP(x, GRADE + 28, C - t) : timberDarkP(x, GRADE + 28, C - t), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(x, GRADE + 29, C - t, isIronStrap ? ironLightP(x, GRADE + 29, C - t) : timberWarmP(x, GRADE + 29, C - t), isIronStrap ? 'forged_metal' : 'timber');
     }
     for (let step = 0; step < 3; step += 1) {
       const y = PLATE - 9 + step * 2;
       const out = 3 + step * 2;
       if ((x % 10) < 4 || step === 2) {
         for (let t = 1; t <= out; t += 1) {
-          g.set(x, y, D_WALL + t, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : undefined);
-          g.set(x, y + 1, D_WALL + t, TIMBER_DARK);
-          g.set(x, y, C - t, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : undefined);
-          g.set(x, y + 1, C - t, TIMBER_DARK);
+          g.set(x, y, D_WALL + t, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : 'timber');
+          g.set(x, y + 1, D_WALL + t, TIMBER_DARK, 'timber');
+          g.set(x, y, C - t, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : 'timber');
+          g.set(x, y + 1, C - t, TIMBER_DARK, 'timber');
         }
       }
     }
@@ -481,20 +482,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let z = C - 4; z <= D_WALL + 4; z += 1) {
     const isIronStrap = (z % 12) < 2;
     for (let t = 1; t <= 4; t += 1) {
-      g.set(A - t, GRADE + 28, z, isIronStrap ? ironLightP(A - t, GRADE + 28, z) : timberDarkP(A - t, GRADE + 28, z), isIronStrap ? 'forged_metal' : undefined);
-      g.set(A - t, GRADE + 29, z, isIronStrap ? ironLightP(A - t, GRADE + 29, z) : timberWarmP(A - t, GRADE + 29, z), isIronStrap ? 'forged_metal' : undefined);
-      g.set(B + t, GRADE + 28, z, isIronStrap ? ironLightP(B + t, GRADE + 28, z) : timberDarkP(B + t, GRADE + 28, z), isIronStrap ? 'forged_metal' : undefined);
-      g.set(B + t, GRADE + 29, z, isIronStrap ? ironLightP(B + t, GRADE + 29, z) : timberWarmP(B + t, GRADE + 29, z), isIronStrap ? 'forged_metal' : undefined);
+      g.set(A - t, GRADE + 28, z, isIronStrap ? ironLightP(A - t, GRADE + 28, z) : timberDarkP(A - t, GRADE + 28, z), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(A - t, GRADE + 29, z, isIronStrap ? ironLightP(A - t, GRADE + 29, z) : timberWarmP(A - t, GRADE + 29, z), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(B + t, GRADE + 28, z, isIronStrap ? ironLightP(B + t, GRADE + 28, z) : timberDarkP(B + t, GRADE + 28, z), isIronStrap ? 'forged_metal' : 'timber');
+      g.set(B + t, GRADE + 29, z, isIronStrap ? ironLightP(B + t, GRADE + 29, z) : timberWarmP(B + t, GRADE + 29, z), isIronStrap ? 'forged_metal' : 'timber');
     }
     for (let step = 0; step < 3; step += 1) {
       const y = PLATE - 9 + step * 2;
       const out = 3 + step * 2;
       if ((z % 10) < 4 || step === 2) {
         for (let t = 1; t <= out; t += 1) {
-          g.set(A - t, y, z, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : undefined);
-          g.set(A - t, y + 1, z, TIMBER_DARK);
-          g.set(B + t, y, z, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : undefined);
-          g.set(B + t, y + 1, z, TIMBER_DARK);
+          g.set(A - t, y, z, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : 'timber');
+          g.set(A - t, y + 1, z, TIMBER_DARK, 'timber');
+          g.set(B + t, y, z, step === 2 ? IRON_LIGHT : TIMBER_DARK, step === 2 ? 'forged_metal' : 'timber');
+          g.set(B + t, y + 1, z, TIMBER_DARK, 'timber');
         }
       }
     }
@@ -511,7 +512,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y < GRADE; y += 1) {
     for (let z = D_WALL; z <= PORCH_Z1 + 2; z += 1) {
       for (let x = PORCH_X0 - 2; x <= PORCH_X1 + 2; x += 1) {
-        g.set(x, y, z, plinthShader(x, y, z));
+        g.set(x, y, z, plinthShader(x, y, z), 'stone');
       }
     }
   }
@@ -520,8 +521,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const sz = PORCH_Z1 + 3 + (4 - step) * 2;
     for (let y = 0; y <= sy; y += 1) {
       for (let x = PORCH_X0 + 5; x <= PORCH_X1 - 5; x += 1) {
-        g.set(x, y, sz, y === sy ? stoneTrimP(x, y, sz) : plinthShader(x, y, sz));
-        g.set(x, y, sz + 1, y === sy ? stoneTrimP(x, y, sz + 1) : plinthShader(x, y, sz + 1));
+        g.set(x, y, sz, y === sy ? stoneTrimP(x, y, sz) : plinthShader(x, y, sz), y === sy ? 'ashlar' : 'stone');
+        g.set(x, y, sz + 1, y === sy ? stoneTrimP(x, y, sz + 1) : plinthShader(x, y, sz + 1), y === sy ? 'ashlar' : 'stone');
       }
     }
   }
@@ -530,7 +531,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let dx = -2; dx <= 2; dx += 1) {
         for (let dz = -2; dz <= 2; dz += 1) {
           const isIronCollar = y === GRADE + 6 || y === GRADE + 26 || y === GRADE + 42;
-          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, isIronCollar ? ironLightP(sx + dx, y, PORCH_Z1 - 2 + dz) : y < GRADE + 6 ? plinthShader(sx + dx, y, PORCH_Z1 - 2 + dz) : timberDarkP(sx + dx, y, PORCH_Z1 - 2 + dz), isIronCollar ? 'forged_metal' : undefined);
+          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, isIronCollar ? ironLightP(sx + dx, y, PORCH_Z1 - 2 + dz) : y < GRADE + 6 ? plinthShader(sx + dx, y, PORCH_Z1 - 2 + dz) : timberDarkP(sx + dx, y, PORCH_Z1 - 2 + dz), isIronCollar ? 'forged_metal' : y < GRADE + 6 ? 'stone' : 'timber');
         }
       }
     }
@@ -540,7 +541,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const dx = Math.abs(x - DOOR_X);
       const ry = GRADE + 56 - Math.floor(dx * 0.55);
       g.set(x, ry, z, roofShader(x, ry, z), 'forged_metal');
-      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z));
+      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z), 'timber');
     }
   }
   // Carve main front entry archway
@@ -563,7 +564,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const hw = y < GRADE + 6 ? 3 : 2;
       for (let dz = -hw; dz <= hw; dz += 1) {
         for (let dx = -hw; dx <= hw; dx += 1) {
-          g.set(bx + dx, y, BELL_Z + dz, y < GRADE + 6 ? plinthShader(bx + dx, y, BELL_Z + dz) : TIMBER_DARK);
+          g.set(bx + dx, y, BELL_Z + dz, y < GRADE + 6 ? plinthShader(bx + dx, y, BELL_Z + dz) : TIMBER_DARK, y < GRADE + 6 ? 'stone' : 'timber');
         }
       }
     }
@@ -572,7 +573,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let x = MID + 21; x <= B - 13; x += 1) {
     for (let dy = 0; dy <= 3; dy += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
-        g.set(x, GRADE + 42 + dy, BELL_Z + dz, dy === 3 ? ironLightP(x, GRADE + 42 + dy, BELL_Z + dz) : timberDarkP(x, GRADE + 42 + dy, BELL_Z + dz), dy === 3 ? 'forged_metal' : undefined);
+        g.set(x, GRADE + 42 + dy, BELL_Z + dz, dy === 3 ? ironLightP(x, GRADE + 42 + dy, BELL_Z + dz) : timberDarkP(x, GRADE + 42 + dy, BELL_Z + dz), dy === 3 ? 'forged_metal' : 'timber');
       }
     }
   }
@@ -611,7 +612,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let x = HEARTH_X - hw; x <= HEARTH_X + hw; x += 1) {
         const isStrap = (y === GRADE + 36 || y === PLATE || y === PLATE + 24 || y === CHIMNEY_TOP_Y - 1) &&
           (x === HEARTH_X - hw || x === HEARTH_X + hw || z === zOut);
-        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : undefined);
+        g.set(x, y, z, isStrap ? ironLightP(x, y, z) : plinthShader(x, y, z), isStrap ? 'forged_metal' : 'stone');
       }
     }
   }
@@ -625,7 +626,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   for (let z = C - 11; z <= C + 2; z += 1) {
     for (let x = HEARTH_X - 8; x <= HEARTH_X + 8; x += 1) {
-      g.set(x, CHIMNEY_TOP_Y + 6, z, BASALT_DEEP);
+      g.set(x, CHIMNEY_TOP_Y + 6, z, BASALT_DEEP, 'stone');
       g.set(x, CHIMNEY_TOP_Y + 7, z, IRON_DARK, 'forged_metal');
     }
   }
@@ -635,7 +636,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = C + 4; z <= C + 16; z += 1) {
       for (let x = HEARTH_X - 12; x <= HEARTH_X + 12; x += 1) {
         const isHoodRim = y >= GRADE + 27 && y <= GRADE + 30;
-        g.set(x, y, z, isHoodRim ? ironDarkP(x, y, z) : plinthShader(x, y, z), isHoodRim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isHoodRim ? ironDarkP(x, y, z) : plinthShader(x, y, z), isHoodRim ? 'forged_metal' : 'stone');
       }
     }
   }
@@ -660,29 +661,29 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = C - 9; z <= C; z += 1) {
       for (let x = A + 42; x <= A + 74; x += 1) {
         const isCavity = y >= GRADE + 4 && z <= C - 3 && z >= C - 7 && x >= A + 45 && x <= A + 71;
-        if (!isCavity) g.set(x, y, z, y === GRADE + 12 ? timberDarkP(x, y, z) : plinthShader(x, y, z));
+        if (!isCavity) g.set(x, y, z, y === GRADE + 12 ? timberDarkP(x, y, z) : plinthShader(x, y, z), y === GRADE + 12 ? 'timber' : 'stone');
       }
     }
   }
   // Overhanging iron-tile lean-to roof canopy & timber posts over Rear Charcoal Bunker
   for (const cx of [A + 43, A + 73]) {
     for (let y = GRADE + 13; y <= GRADE + 34; y += 1) {
-      g.set(cx, y, C - 8, TIMBER_DARK);
-      g.set(cx, y, C - 7, TIMBER_DARK);
+      g.set(cx, y, C - 8, TIMBER_DARK, 'timber');
+      g.set(cx, y, C - 7, TIMBER_DARK, 'timber');
     }
   }
   for (let x = A + 40; x <= A + 76; x += 1) {
     for (let t = 1; t <= 10; t += 1) {
       const ry = GRADE + 42 - Math.floor(t * 0.7);
       g.set(x, ry, C - t, roofShader(x, ry, C - t), 'forged_metal');
-      g.set(x, ry - 1, C - t, TIMBER_DARK);
+      g.set(x, ry - 1, C - t, TIMBER_DARK, 'timber');
     }
   }
   // Vertical iron-strapped timber brace rib on Rear between bunker & chimney
   for (let y = GRADE; y <= PLATE - 10; y += 1) {
     for (let dx = -2; dx <= 2; dx += 1) {
       for (let t = 1; t <= 3; t += 1) {
-        g.set(A + 82 + dx, y, C - t, y % 12 === 0 ? IRON_LIGHT : TIMBER_DARK, y % 12 === 0 ? 'forged_metal' : undefined);
+        g.set(A + 82 + dx, y, C - t, y % 12 === 0 ? IRON_LIGHT : TIMBER_DARK, y % 12 === 0 ? 'forged_metal' : 'timber');
       }
     }
   }
@@ -691,14 +692,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y <= GRADE + 10; y += 1) {
     for (let z = MIDZ - 14; z <= MIDZ + 14; z += 1) {
       for (let x = A - 7; x <= A; x += 1) {
-        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z), y === GRADE + 10 ? 'timber' : 'stone');
       }
     }
   }
   for (let y = 0; y <= GRADE + 10; y += 1) {
     for (let z = MIDZ - 14; z <= MIDZ + 14; z += 1) {
       for (let x = B; x <= B + 7; x += 1) {
-        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 10 ? timberWarmP(x, y, z) : plinthShader(x, y, z), y === GRADE + 10 ? 'timber' : 'stone');
       }
     }
   }
@@ -706,18 +707,26 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 6. PITCHED IRON-TILE ROOF + WIDE RAISED HEAT-VENT CLERESTORY CUPOLA
   // =========================================================================
-  lockRoof(g, {
-    x0: A,
-    x1: B,
-    z0: C,
-    z1: D_WALL,
-    plate: PLATE,
-    rise: RIDGE_RISE,
-    hip: false,
-    cover: roofShader,
-    wall: wallShader,
-    over: 6,
-  });
+  lockRoof(
+    {
+      box: (x0, y0, z0, x1, y1, z1, col) =>
+        g.box(x0, y0, z0, x1, y1, z1, col, col === roofShader ? 'forged_metal' : 'ashlar'),
+      get roofSeams() { return g.roofSeams; },
+      set roofSeams(v) { g.roofSeams = v; },
+    },
+    {
+      x0: A,
+      x1: B,
+      z0: C,
+      z1: D_WALL,
+      plate: PLATE,
+      rise: RIDGE_RISE,
+      hip: false,
+      cover: roofShader,
+      wall: wallShader,
+      over: 6,
+    }
+  );
 
   // Wide Raised Heat-Vent Clerestory Cupola spanning ridge (x = MID-34..MID+34, z = MIDZ-14..MIDZ+14, gy = 114..144)
   const CUP_X0 = MID - 34;
@@ -728,14 +737,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 114; y <= CUP_PLATE; y += 1) {
     for (let x = CUP_X0; x <= CUP_X1; x += 1) {
       for (let t = 0; t < 3; t += 1) {
-        g.set(x, y, CUP_Z0 + t, wallShader(x, y, CUP_Z0 + t));
-        g.set(x, y, CUP_Z1 - t, wallShader(x, y, CUP_Z1 - t));
+        g.set(x, y, CUP_Z0 + t, wallShader(x, y, CUP_Z0 + t), 'ashlar');
+        g.set(x, y, CUP_Z1 - t, wallShader(x, y, CUP_Z1 - t), 'ashlar');
       }
     }
     for (let z = CUP_Z0; z <= CUP_Z1; z += 1) {
       for (let t = 0; t < 3; t += 1) {
-        g.set(CUP_X0 + t, y, z, wallShader(CUP_X0 + t, y, z));
-        g.set(CUP_X1 - t, y, z, wallShader(CUP_X1 - t, y, z));
+        g.set(CUP_X0 + t, y, z, wallShader(CUP_X0 + t, y, z), 'ashlar');
+        g.set(CUP_X1 - t, y, z, wallShader(CUP_X1 - t, y, z), 'ashlar');
       }
     }
   }
@@ -744,7 +753,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const ry = CUP_PLATE + 12 - Math.round(Math.abs(z - MIDZ) * 0.72);
     for (let x = CUP_X0 - 4; x <= CUP_X1 + 4; x += 1) {
       g.set(x, ry, z, roofShader(x, ry, z), 'forged_metal');
-      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z));
+      g.set(x, ry - 1, z, timberDarkP(x, ry - 1, z), 'timber');
     }
   }
   // Re-ensure hollow chimney flue stays completely open through roof overhang
@@ -822,7 +831,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let dz = -4; dz <= 4; dz += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
         if (dx * dx + dz * dz <= 18) {
-          g.set(ANVIL_X + dx, y, ANVIL_Z + dz, y < GRADE ? plinthShader(ANVIL_X + dx, y, ANVIL_Z + dz) : TIMBER_DARK);
+          g.set(ANVIL_X + dx, y, ANVIL_Z + dz, y < GRADE ? plinthShader(ANVIL_X + dx, y, ANVIL_Z + dz) : TIMBER_DARK, y < GRADE ? 'stone' : 'timber');
         }
       }
     }
@@ -846,7 +855,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           g.clear(x, y, z);
         } else {
           const isRim = y === BASIN_RIM_Y && (x < BASIN_X0 || x > BASIN_X1 || z < BASIN_Z0 || z > BASIN_Z1);
-          g.set(x, y, z, isRim ? ironLightP(x, y, z) : plinthShader(x, y, z), isRim ? 'forged_metal' : undefined);
+          g.set(x, y, z, isRim ? ironLightP(x, y, z) : plinthShader(x, y, z), isRim ? 'forged_metal' : 'stone');
         }
       }
     }
@@ -862,9 +871,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const isBoard = (y === GRADE + 8 || y === GRADE + 15) && dx <= 3;
         const isLeather = y > GRADE + 8 && y < GRADE + 15 && dx <= 2 && Math.abs(dz) <= 3;
         if (isNozzle) g.set(BEL_X + dx, y, BEL_Z + dz, BRONZE_BELL, 'forged_metal');
-        else if (isBoard) g.set(BEL_X + dx, y, BEL_Z + dz, timberWarmP(BEL_X + dx, y, BEL_Z + dz));
-        else if (isLeather) g.set(BEL_X + dx, y, BEL_Z + dz, leatherP(BEL_X + dx, y, BEL_Z + dz));
-        else if (y < GRADE + 8 && Math.abs(dx) === 4 && Math.abs(dz) === 3) g.set(BEL_X + dx, y, BEL_Z + dz, TIMBER_DARK);
+        else if (isBoard) g.set(BEL_X + dx, y, BEL_Z + dz, timberWarmP(BEL_X + dx, y, BEL_Z + dz), 'timber');
+        else if (isLeather) g.set(BEL_X + dx, y, BEL_Z + dz, leatherP(BEL_X + dx, y, BEL_Z + dz), 'fabric');
+        else if (y < GRADE + 8 && Math.abs(dx) === 4 && Math.abs(dz) === 3) g.set(BEL_X + dx, y, BEL_Z + dz, TIMBER_DARK, 'timber');
       }
     }
   }
@@ -877,7 +886,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           const isRack = z === rz - 6 || z === rz + 6 || y % 8 === 0;
           if (isRack) {
             for (let x = A + 7; x <= A + 13; x += 1) {
-              g.set(x, y, z, y % 16 === 0 ? bronzeBellP(x, y, z) : timberDarkP(x, y, z), y % 16 === 0 ? 'forged_metal' : undefined);
+              g.set(x, y, z, y % 16 === 0 ? bronzeBellP(x, y, z) : timberDarkP(x, y, z), y % 16 === 0 ? 'forged_metal' : 'timber');
             }
           }
         }

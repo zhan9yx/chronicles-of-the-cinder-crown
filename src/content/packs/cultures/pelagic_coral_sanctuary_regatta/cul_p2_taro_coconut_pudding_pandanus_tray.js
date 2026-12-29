@@ -86,7 +86,7 @@ function stampWovenBoatTray(g, cx, cz, pal, isLod1) {
               : (x + z) % 2 === 0
                 ? pal.pandanMid
                 : pal.pandanDeep;
-            g.set(x, y, z, leafCol(x, y, z));
+            g.set(x, y, z, leafCol(x, y, z), 'foliage');
           }
           continue;
         }
@@ -97,12 +97,12 @@ function stampWovenBoatTray(g, cx, cz, pal, isLod1) {
           g.set(x, y, z, col(x, y, z));
         } else if (y === 0) {
           // Flat grounded driftwood keel & palm bottom
-          g.set(x, y, z, pal.palmDark(x, y, z));
+          g.set(x, y, z, pal.palmDark(x, y, z), 'timber');
         } else {
           // Woven pandanus-palm basket weave sides
           const weave = (Math.floor(x / 2) + y + Math.floor(z / 2)) % 2 === 0;
           const col = weave ? pal.palmLight : pal.palmMid;
-          g.set(x, y, z, col(x, y, z));
+          g.set(x, y, z, col(x, y, z), 'thatch');
         }
       }
     }
@@ -142,13 +142,13 @@ function stampPandanusPuddingCup(g, cx, cz, pal, isLod1) {
             : y === 10
               ? pal.pandanVein
               : (y % 2 === 0 ? pal.pandanMid : pal.pandanDeep);
-          g.set(vx, y, vz, col(vx, y, vz));
+          g.set(vx, y, vz, col(vx, y, vz), 'foliage');
         } else if (y === 4) {
-          g.set(vx, y, vz, pal.pandanDeep(vx, y, vz));
+          g.set(vx, y, vz, pal.pandanDeep(vx, y, vz), 'foliage');
         } else if (y >= 5 && y <= 7) {
           // Lower layer: rich lavender-purple taro custard
           const col = y === 7 ? pal.taroLight : y === 6 ? pal.taroMid : pal.taroDeep;
-          g.set(vx, y, vz, col(vx, y, vz));
+          g.set(vx, y, vz, col(vx, y, vz), 'plaster');
         } else if (y >= 8 && y <= 10) {
           // Upper layer: snow-white coconut-cream pudding peaking at y = 10 (0.06m)
           const edgePeek = y === 8 && (Math.abs(dx) === r - 1 || Math.abs(dz) === r - 1);
@@ -157,23 +157,23 @@ function stampPandanusPuddingCup(g, cx, cz, pal, isLod1) {
             : y === 10
               ? pal.cocoWhite
               : pal.cocoCream;
-          g.set(vx, y, vz, col(vx, y, vz));
+          g.set(vx, y, vz, col(vx, y, vz), 'plaster');
         }
       }
     }
   }
 
   // Tiny folded leaf corner pleats rising slightly at y = 11 on two opposite corners
-  g.set(cx - r, 11, cz - r, pal.pandanMid(cx - r, 11, cz - r));
-  g.set(cx + r, 11, cz + r, pal.pandanMid(cx + r, 11, cz + r));
+  g.set(cx - r, 11, cz - r, pal.pandanMid(cx - r, 11, cz - r), 'foliage');
+  g.set(cx + r, 11, cz + r, pal.pandanMid(cx + r, 11, cz + r), 'foliage');
 
   // Ruby-pink coral-berry garnishes perched in the center of the coconut-cream surface
-  g.ellipsoid(cx - 0.8, 11, cz - 0.5, 1.35, 1.05, 1.35, pal.berryRuby);
-  g.set(cx - 1, 12, cz - 1, pal.berryBright(cx - 1, 12, cz - 1));
-  g.ellipsoid(cx + 1.4, 11, cz + 0.9, 1.15, 0.95, 1.15, pal.berryBright);
+  g.ellipsoid(cx - 0.8, 11, cz - 0.5, 1.35, 1.05, 1.35, pal.berryRuby, 'glaze');
+  g.set(cx - 1, 12, cz - 1, pal.berryBright(cx - 1, 12, cz - 1), 'glaze');
+  g.ellipsoid(cx + 1.4, 11, cz + 0.9, 1.15, 0.95, 1.15, pal.berryBright, 'glaze');
 
   // Tiny pandanus garnish leaf tucked beside the ruby berries
-  g.set(cx + 1, 11, cz - 2, pal.pandanVein(cx + 1, 11, cz - 2));
+  g.set(cx + 1, 11, cz - 2, pal.pandanVein(cx + 1, 11, cz - 2), 'foliage');
 
   // LOD0 only: toasted golden coconut flakes sprinkled across the white coconut pudding
   if (!isLod1) {
@@ -183,7 +183,7 @@ function stampPandanusPuddingCup(g, cx, cz, pal, isLod1) {
         const h = hash2D(cx + dx, cz + dz, 47);
         if (h > 0.82) {
           const col = h > 0.91 ? pal.flakeToast : pal.flakeGold;
-          g.set(cx + dx, 10, cz + dz, col(cx + dx, 10, cz + dz));
+          g.set(cx + dx, 10, cz + dz, col(cx + dx, 10, cz + dz), 'plaster');
         }
       }
     }
@@ -205,9 +205,9 @@ function stampMotherOfPearlSpoon(g, pal) {
         : dx < 0
           ? pal.nacreAqua
           : pal.nacrePink;
-      g.set(vx, vy, vz, col(vx, vy, vz));
+      g.set(vx, vy, vz, col(vx, vy, vz), 'glaze');
       if (vy === 5) {
-        g.set(vx, 4, vz, pal.nacreAqua(vx, 4, vz));
+        g.set(vx, 4, vz, pal.nacreAqua(vx, 4, vz), 'glaze');
       }
     }
   }
@@ -222,37 +222,40 @@ function stampMotherOfPearlSpoon(g, pal) {
       [10, 6, 15],
     ],
     pal.nacrePearl,
-    0.55
+    0.55,
+    'glaze'
   );
   // Subtle rounded pearly finial on handle tip via lathe
-  lathe(g, 10, 15, [[5, 0.9], [6, 0.7]], pal.nacrePink);
+  lathe(g, 10, 15, [[5, 0.9], [6, 0.7]], pal.nacrePink, 'glaze');
 }
 
 function stampTropicalHibiscusBlossom(g, cx, cz, yBase, pal, isLod1) {
   // Backing glossy emerald leaves beneath the hibiscus blossom
-  g.ellipsoid(cx - 1.5, yBase, cz - 2.5, 3.2, 0.7, 2.0, pal.pandanDeep);
-  g.ellipsoid(cx + 1.8, yBase, cz + 2.2, 3.0, 0.7, 2.0, pal.pandanMid);
+  g.ellipsoid(cx - 1.5, yBase, cz - 2.5, 3.2, 0.7, 2.0, pal.pandanDeep, 'foliage');
+  g.ellipsoid(cx + 1.8, yBase, cz + 2.2, 3.0, 0.7, 2.0, pal.pandanMid, 'foliage');
 
   // Five ruffled coral-crimson tropical hibiscus petals radiating around center
   for (let p = 0; p < 5; p += 1) {
     const a = (p / 5) * Math.PI * 2 + 0.3;
     const px = cx + Math.cos(a) * 2.4;
     const pz = cz + Math.sin(a) * 2.4;
-    g.ellipsoid(px, yBase + 1.4, pz, 2.1, 0.85, 2.1, p % 2 === 0 ? pal.hibiscusRed : pal.hibiscusBright);
+    g.ellipsoid(px, yBase + 1.4, pz, 2.1, 0.85, 2.1, p % 2 === 0 ? pal.hibiscusRed : pal.hibiscusBright, 'foliage');
   }
 
   // Deep ruby throat & projecting golden stamen column
-  g.ellipsoid(cx, yBase + 1.8, cz, 1.3, 0.9, 1.3, pal.hibiscusCore);
-  strand(g, [[cx, yBase + 2, cz], [cx, yBase + 4.5, cz]], pal.stamenGold, 0.55);
+  g.ellipsoid(cx, yBase + 1.8, cz, 1.3, 0.9, 1.3, pal.hibiscusCore, 'foliage');
+  strand(g, [[cx, yBase + 2, cz], [cx, yBase + 4.5, cz]], pal.stamenGold, 0.55, 'plaster');
   if (!isLod1) {
-    g.set(cx + 1, yBase + 4, cz, pal.stamenGold(cx + 1, yBase + 4, cz));
-    g.set(cx - 1, yBase + 4, cz, pal.stamenGold(cx - 1, yBase + 4, cz));
+    g.set(cx + 1, yBase + 4, cz, pal.stamenGold(cx + 1, yBase + 4, cz), 'plaster');
+    g.set(cx - 1, yBase + 4, cz, pal.stamenGold(cx - 1, yBase + 4, cz), 'plaster');
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(60, 18, 48, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     palmDark: paint('timber', 0x7d5f34),

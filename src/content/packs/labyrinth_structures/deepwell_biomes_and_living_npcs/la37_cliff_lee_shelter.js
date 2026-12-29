@@ -204,10 +204,10 @@ function buildStormWindow(g, { face, plane, centerU, y0, halfW, height, paneReco
     const zMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
     // Deep sloped stone storm hood & sill
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), SURF.cliffLight);
-    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 2), SURF.cliffLight);
-    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, SURF.timberDark);
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, SURF.timberDark);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), SURF.cliffLight, 'ashlar');
+    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 2), SURF.cliffLight, 'ashlar');
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, SURF.timberDark, 'timber');
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, SURF.timberDark, 'timber');
     // Heavy storm-bar cross mullions
     g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), SURF.ironDark, 'metal');
     g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), SURF.ironDark, 'metal');
@@ -224,10 +224,10 @@ function buildStormWindow(g, { face, plane, centerU, y0, halfW, height, paneReco
     const xMin = Math.min(plane - 5, plane + outDir * proj);
     const xMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, SURF.cliffLight);
-    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 2), y1 + 3, centerU + halfW + 3, SURF.cliffLight);
-    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, SURF.timberDark);
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, SURF.timberDark);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, SURF.cliffLight, 'ashlar');
+    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 2), y1 + 3, centerU + halfW + 3, SURF.cliffLight, 'ashlar');
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, SURF.timberDark, 'timber');
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, SURF.timberDark, 'timber');
     g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, SURF.ironDark, 'metal');
     g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, SURF.ironDark, 'metal');
     paneRecords.push({
@@ -280,36 +280,37 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
+  const frontStamp = wrapMat(wallFrame(g, 'front', D_WALL));
+  const rearStamp = wrapMat(wallFrame(g, 'rear', C));
+  const leftStamp = wrapMat(wallFrame(g, 'left', A));
+  const rightStamp = wrapMat(wallFrame(g, 'right', B));
 
   // 1. Heavy Cliff-Anchored Stone Plinth (100% solid to gy = 0)
-  g.box(A - 8, 0, C - 10, B + 8, 6, D_WALL + 8, SURF.cliffDark);
-  g.box(A - 6, 7, C - 8, B + 6, GRADE - 2, D_WALL + 6, SURF.lichenStone);
-  g.box(A - 4, GRADE - 1, C - 6, B + 4, GRADE, D_WALL + 4, SURF.cliffLight);
+  g.box(A - 8, 0, C - 10, B + 8, 6, D_WALL + 8, SURF.cliffDark, 'stone');
+  g.box(A - 6, 7, C - 8, B + 6, GRADE - 2, D_WALL + 6, SURF.lichenStone, 'ashlar');
+  g.box(A - 4, GRADE - 1, C - 6, B + 4, GRADE, D_WALL + 4, SURF.cliffLight, 'ashlar');
 
   // 2. Main 1-Story Low-Slung Heavy Ashlar Storm Walls (FLOOR1_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, SURF.cliffMid);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, SURF.cliffMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, SURF.cliffMid);
-  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, SURF.cliffMid);
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, SURF.cliffMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, SURF.cliffMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, SURF.cliffMid, 'ashlar');
+  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, SURF.cliffMid, 'ashlar');
 
   // Interior flagstone + warm timber plank floor
-  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, SURF.cliffDark);
-  g.box(A + 10, FLOOR1_Y, C + 10, B - 16, FLOOR1_Y, D_WALL - 10, SURF.timberMid);
+  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, SURF.cliffDark, 'stone');
+  g.box(A + 10, FLOOR1_Y, C + 10, B - 16, FLOOR1_Y, D_WALL - 10, SURF.timberMid, 'timber');
 
   // Horizontal storm-stone string courses & heavy timber tie-beams on all 4 facades
-  for (const [by, col, proj] of [
-    [FLOOR1_Y + 8, SURF.cliffLight, 3],
-    [MID_Y - 2, SURF.timberDark, 3],
-    [PLATE - 4, SURF.timberDark, 4],
+  for (const [by, col, proj, matKey] of [
+    [FLOOR1_Y + 8, SURF.cliffLight, 3, 'ashlar'],
+    [MID_Y - 2, SURF.timberDark, 3, 'timber'],
+    [PLATE - 4, SURF.timberDark, 4, 'timber'],
   ]) {
-    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
-    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
-    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col);
-    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col);
+    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col, matKey);
+    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col, matKey);
+    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col, matKey);
+    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col, matKey);
   }
 
   // 3. Windward Stepped Stone Buttresses & Aerodynamic Wind-Deflector Parapet (Rear C, gy = 0)
@@ -323,9 +324,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       trim: SURF.cliffLight,
     });
     // Deep sloped aerodynamic stone buttress fins on windward rear wall (grounded to gy = 0)
-    g.box(px - 3, 0, C - 12, px + 3, FLOOR1_Y + 20, C - 2, SURF.cliffDark);
-    g.box(px - 2, FLOOR1_Y + 21, C - 9, px + 2, MID_Y + 6, C - 2, SURF.cliffMid);
-    g.box(px - 2, MID_Y + 7, C - 6, px + 2, PLATE - 2, C - 1, SURF.cliffLight);
+    g.box(px - 3, 0, C - 12, px + 3, FLOOR1_Y + 20, C - 2, SURF.cliffDark, 'stone');
+    g.box(px - 2, FLOOR1_Y + 21, C - 9, px + 2, MID_Y + 6, C - 2, SURF.cliffMid, 'ashlar');
+    g.box(px - 2, MID_Y + 7, C - 6, px + 2, PLATE - 2, C - 1, SURF.cliffLight, 'ashlar');
 
     steppedPier(frontStamp, {
       center: px,
@@ -338,9 +339,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Low crenellated stone wind-deflector parapet screen along windward rear apron (gy = 0)
-  g.box(A - 4, 0, C - 16, B + 4, FLOOR1_Y + 12, C - 12, SURF.cliffDark);
+  g.box(A - 4, 0, C - 16, B + 4, FLOOR1_Y + 12, C - 12, SURF.cliffDark, 'stone');
   for (let mx = A - 2; mx <= B + 2; mx += 12) {
-    g.box(mx, FLOOR1_Y + 13, C - 16, mx + 6, FLOOR1_Y + 18, C - 12, SURF.cliffLight);
+    g.box(mx, FLOOR1_Y + 13, C - 16, mx + 6, FLOOR1_Y + 18, C - 12, SURF.cliffLight, 'ashlar');
   }
 
   // Left & Right full-height stepped stone buttresses + heavy timber storm struts
@@ -353,7 +354,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       stone: SURF.cliffDark,
       trim: SURF.cliffLight,
     });
-    g.box(A - 5, PLATE - 11, pz - 1, A - 1, PLATE - 4, pz + 1, SURF.timberMid);
+    g.box(A - 5, PLATE - 11, pz - 1, A - 1, PLATE - 4, pz + 1, SURF.timberMid, 'timber');
   }
   for (const pz of [C + 4, C + 26, D_WALL - 26, D_WALL - 4]) {
     steppedPier(rightStamp, {
@@ -364,49 +365,49 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       stone: SURF.cliffDark,
       trim: SURF.cliffLight,
     });
-    g.box(B + 1, PLATE - 11, pz - 1, B + 5, PLATE - 4, pz + 1, SURF.timberMid);
+    g.box(B + 1, PLATE - 11, pz - 1, B + 5, PLATE - 4, pz + 1, SURF.timberMid, 'timber');
   }
 
   // Left-wall grounded covered expedition firewood & rope-gear rack (gy = 0)
-  g.box(A - 10, 0, MID_Z - 12, A - 1, FLOOR1_Y + 2, MID_Z + 12, SURF.cliffDark);
-  g.box(A - 9, FLOOR1_Y + 3, MID_Z - 10, A - 2, FLOOR1_Y + 14, MID_Z + 10, SURF.timberWarm);
+  g.box(A - 10, 0, MID_Z - 12, A - 1, FLOOR1_Y + 2, MID_Z + 12, SURF.cliffDark, 'stone');
+  g.box(A - 9, FLOOR1_Y + 3, MID_Z - 10, A - 2, FLOOR1_Y + 14, MID_Z + 10, SURF.timberWarm, 'timber');
   for (const lz of [MID_Z - 11, MID_Z + 11]) {
-    g.box(A - 9, 0, lz - 1, A - 7, FLOOR1_Y + 24, lz + 1, SURF.timberDark);
+    g.box(A - 9, 0, lz - 1, A - 7, FLOOR1_Y + 24, lz + 1, SURF.timberDark, 'timber');
   }
   for (let dx = 0; dx <= 10; dx++) {
     const ry = FLOOR1_Y + 26 - Math.floor(dx * 0.45);
-    g.box(A - 1 - dx, ry, MID_Z - 13, A - 1 - dx, ry + 1, MID_Z + 13, dx % 2 === 0 ? SURF.shingleDark : SURF.shingleMid);
+    g.box(A - 1 - dx, ry, MID_Z - 13, A - 1 - dx, ry + 1, MID_Z + 13, dx % 2 === 0 ? SURF.shingleDark : SURF.shingleMid, 'tile');
   }
 
   // 4. Leeward Recessed Timber Veranda Corridor, Storm Vestibule & Stone Entry Stairs (Front D_WALL)
   const porchZ0 = D_WALL + 1;
   const porchZ1 = D_WALL + 22;
-  g.box(A - 2, 0, porchZ0, B + 2, GRADE - 2, porchZ1 + 2, SURF.cliffDark);
-  g.box(A, GRADE - 1, porchZ0, B, GRADE, porchZ1, SURF.cliffLight);
-  g.box(A + 2, GRADE, porchZ0, B - 2, GRADE + 1, porchZ1 - 1, SURF.timberMid);
+  g.box(A - 2, 0, porchZ0, B + 2, GRADE - 2, porchZ1 + 2, SURF.cliffDark, 'stone');
+  g.box(A, GRADE - 1, porchZ0, B, GRADE, porchZ1, SURF.cliffLight, 'ashlar');
+  g.box(A + 2, GRADE, porchZ0, B - 2, GRADE + 1, porchZ1 - 1, SURF.timberMid, 'timber');
 
   // Front stone approach stairs grounded to gy = 0
-  g.box(MID_X - 18, 0, porchZ1 + 1, MID_X + 18, GRADE - 1, porchZ1 + 4, SURF.cliffLight);
-  g.box(MID_X - 20, 0, porchZ1 + 5, MID_X + 20, GRADE - 4, porchZ1 + 8, SURF.cliffMid);
-  g.box(MID_X - 22, 0, porchZ1 + 9, MID_X + 22, GRADE - 7, porchZ1 + 12, SURF.cliffDark);
+  g.box(MID_X - 18, 0, porchZ1 + 1, MID_X + 18, GRADE - 1, porchZ1 + 4, SURF.cliffLight, 'ashlar');
+  g.box(MID_X - 20, 0, porchZ1 + 5, MID_X + 20, GRADE - 4, porchZ1 + 8, SURF.cliffMid, 'ashlar');
+  g.box(MID_X - 22, 0, porchZ1 + 9, MID_X + 22, GRADE - 7, porchZ1 + 12, SURF.cliffDark, 'stone');
 
   // Heavy timber veranda columns on stone plinths (grounded to gy = 0) + diagonal storm struts
   for (const px of [A + 4, A + 34, MID_X - 16, MID_X + 16, B - 34, B - 4]) {
-    g.box(px - 2, 0, porchZ1 - 2, px + 2, GRADE + 5, porchZ1 + 2, SURF.cliffLight);
-    g.box(px - 1, GRADE + 6, porchZ1 - 1, px + 1, PLATE - 10, porchZ1 + 1, SURF.timberDark);
+    g.box(px - 2, 0, porchZ1 - 2, px + 2, GRADE + 5, porchZ1 + 2, SURF.cliffLight, 'ashlar');
+    g.box(px - 1, GRADE + 6, porchZ1 - 1, px + 1, PLATE - 10, porchZ1 + 1, SURF.timberDark, 'timber');
     // Diagonal wind-brace knee struts
-    g.box(px - 1, PLATE - 16, porchZ1 - 6, px + 1, PLATE - 10, porchZ1 - 1, SURF.timberMid);
+    g.box(px - 1, PLATE - 16, porchZ1 - 6, px + 1, PLATE - 10, porchZ1 - 1, SURF.timberMid, 'timber');
   }
-  g.box(A + 2, PLATE - 11, porchZ1 - 1, B - 2, PLATE - 8, porchZ1 + 1, SURF.timberDark);
+  g.box(A + 2, PLATE - 11, porchZ1 - 1, B - 2, PLATE - 8, porchZ1 + 1, SURF.timberDark, 'timber');
 
   // Timber wind-vestibule railings along veranda flanks
   for (const [rx0, rx1] of [
     [A + 6, MID_X - 18],
     [MID_X + 18, B - 6],
   ]) {
-    g.box(rx0, GRADE + 10, porchZ1 - 1, rx1, GRADE + 11, porchZ1 + 1, SURF.timberWarm);
+    g.box(rx0, GRADE + 10, porchZ1 - 1, rx1, GRADE + 11, porchZ1 + 1, SURF.timberWarm, 'timber');
     for (let bx = rx0 + 4; bx <= rx1 - 4; bx += 6) {
-      g.box(bx, GRADE + 2, porchZ1, bx, GRADE + 9, porchZ1, SURF.timberMid);
+      g.box(bx, GRADE + 2, porchZ1, bx, GRADE + 9, porchZ1, SURF.timberMid, 'timber');
     }
   }
 
@@ -439,19 +440,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     if (zNorth > zSouth) break;
 
     const shingleMat = dy % 2 === 0 ? SURF.shingleDark : SURF.shingleMid;
-    g.box(A - 6, y, zNorth, B + 6, y, Math.min(zNorth + 5, zSouth), shingleMat);
-    g.box(A - 6, y, Math.max(zSouth - 5, zNorth), B + 6, y, zSouth, shingleMat);
+    g.box(A - 6, y, zNorth, B + 6, y, Math.min(zNorth + 5, zSouth), shingleMat, 'tile');
+    g.box(A - 6, y, Math.max(zSouth - 5, zNorth), B + 6, y, zSouth, shingleMat, 'tile');
 
     // Gable end stone-and-timber infill on Left (A) and Right (B)
     if (zNorth + 5 <= zSouth - 5) {
       const gz0 = Math.max(C, zNorth + 4);
       const gz1 = Math.min(D_WALL, zSouth - 4);
       if (gz0 <= gz1) {
-        g.box(A, y, gz0, A + 3, y, gz1, SURF.cliffMid);
-        g.box(B - 3, y, gz0, B, y, gz1, SURF.cliffMid);
+        g.box(A, y, gz0, A + 3, y, gz1, SURF.cliffMid, 'ashlar');
+        g.box(B - 3, y, gz0, B, y, gz1, SURF.cliffMid, 'ashlar');
         if (dy % 10 === 0) {
-          g.box(A - 2, y, gz0, A + 1, y + 1, gz1, SURF.timberDark);
-          g.box(B - 1, y, gz0, B + 2, y + 1, gz1, SURF.timberDark);
+          g.box(A - 2, y, gz0, A + 1, y + 1, gz1, SURF.timberDark, 'timber');
+          g.box(B - 1, y, gz0, B + 2, y + 1, gz1, SURF.timberDark, 'timber');
         }
       }
     }
@@ -459,13 +460,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     // Heavy ballast storm-stones weighting down the timber shingles against cliff gales!
     if (dy === 4 || dy === 14 || dy === 24) {
       for (let bx = A + 6; bx <= B - 6; bx += 22) {
-        g.box(bx - 3, y + 1, zNorth + 1, bx + 3, y + 3, zNorth + 5, SURF.cliffLight);
-        g.box(bx - 2, y + 1, zSouth - 4, bx + 2, y + 3, zSouth - 1, SURF.cliffLight);
+        g.box(bx - 3, y + 1, zNorth + 1, bx + 3, y + 3, zNorth + 5, SURF.cliffLight, 'stone');
+        g.box(bx - 2, y + 1, zSouth - 4, bx + 2, y + 3, zSouth - 1, SURF.cliffLight, 'stone');
       }
     }
   }
   // Heavy stone-capped ridge beam
-  g.box(A - 7, RIDGE, ridgeZ - 2, B + 7, RIDGE + 3, ridgeZ + 2, SURF.cliffDark);
+  g.box(A - 7, RIDGE, ridgeZ - 2, B + 7, RIDGE + 3, ridgeZ + 2, SURF.cliffDark, 'stone');
   // Roof-edge expedition flagpoles
   for (const fx of [A + 2, B - 2]) {
     g.box(fx, PLATE - 8, porchZ1 + 1, fx, PLATE + 24, porchZ1 + 1, SURF.ironDark, 'metal');
@@ -474,22 +475,22 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 6. Projecting East-Wall Stone Heating Stove & Hollow-Flue Chimney (gy = 0 .. CHIMNEY_TOP, NO flames/smoke!)
   const chZ0 = MID_Z - 11;
   const chZ1 = MID_Z + 11;
-  g.box(B - 5, 0, chZ0 - 2, B + 13, FLOOR1_Y + 26, chZ1 + 2, SURF.cliffDark);
-  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 11, PLATE + 14, chZ1, SURF.cliffMid);
-  g.box(B, PLATE + 15, chZ0 + 3, B + 10, CHIMNEY_TOP - 6, chZ1 - 3, SURF.cliffDark);
-  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 2, B + 11, CHIMNEY_TOP - 2, chZ1 - 2, SURF.cliffLight);
+  g.box(B - 5, 0, chZ0 - 2, B + 13, FLOOR1_Y + 26, chZ1 + 2, SURF.cliffDark, 'stone');
+  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 11, PLATE + 14, chZ1, SURF.cliffMid, 'ashlar');
+  g.box(B, PLATE + 15, chZ0 + 3, B + 10, CHIMNEY_TOP - 6, chZ1 - 3, SURF.cliffDark, 'stone');
+  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 2, B + 11, CHIMNEY_TOP - 2, chZ1 - 2, SURF.cliffLight, 'ashlar');
   // 4 chimney cap corner piers + heavy storm rain-slab leaving open smoke vents
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 4, B + 2, CHIMNEY_TOP + 3, chZ0 + 5, SURF.cliffDark);
-  g.box(B + 8, CHIMNEY_TOP - 1, chZ0 + 4, B + 9, CHIMNEY_TOP + 3, chZ0 + 5, SURF.cliffDark);
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 5, B + 2, CHIMNEY_TOP + 3, chZ1 - 4, SURF.cliffDark);
-  g.box(B + 8, CHIMNEY_TOP - 1, chZ1 - 5, B + 9, CHIMNEY_TOP + 3, chZ1 - 4, SURF.cliffDark);
-  g.box(B - 1, CHIMNEY_TOP + 4, chZ0 + 3, B + 11, CHIMNEY_TOP + 6, chZ1 - 3, SURF.cliffLight);
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 4, B + 2, CHIMNEY_TOP + 3, chZ0 + 5, SURF.cliffDark, 'stone');
+  g.box(B + 8, CHIMNEY_TOP - 1, chZ0 + 4, B + 9, CHIMNEY_TOP + 3, chZ0 + 5, SURF.cliffDark, 'stone');
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 5, B + 2, CHIMNEY_TOP + 3, chZ1 - 4, SURF.cliffDark, 'stone');
+  g.box(B + 8, CHIMNEY_TOP - 1, chZ1 - 5, B + 9, CHIMNEY_TOP + 3, chZ1 - 4, SURF.cliffDark, 'stone');
+  g.box(B - 1, CHIMNEY_TOP + 4, chZ0 + 3, B + 11, CHIMNEY_TOP + 6, chZ1 - 3, SURF.cliffLight, 'ashlar');
 
   // Carve CLEAN EMPTY firebox opening into interior + CONTINUOUS HOLLOW FLUE straight to chimney cap!
   g.clearBox(B - 6, FLOOR1_Y + 2, MID_Z - 6, B + 6, FLOOR1_Y + 18, MID_Z + 6);
   g.clearBox(B + 2, FLOOR1_Y + 18, MID_Z - 3, B + 7, CHIMNEY_TOP + 3, MID_Z + 3);
-  g.box(B - 9, FLOOR1_Y, MID_Z - 9, B - 4, FLOOR1_Y + 1, MID_Z + 9, SURF.cliffLight);
-  g.box(B - 6, FLOOR1_Y + 19, MID_Z - 8, B - 3, FLOOR1_Y + 22, MID_Z + 8, SURF.timberDark);
+  g.box(B - 9, FLOOR1_Y, MID_Z - 9, B - 4, FLOOR1_Y + 1, MID_Z + 9, SURF.cliffLight, 'ashlar');
+  g.box(B - 6, FLOOR1_Y + 19, MID_Z - 8, B - 3, FLOOR1_Y + 22, MID_Z + 8, SURF.timberDark, 'timber');
   for (let gz = MID_Z - 4; gz <= MID_Z + 4; gz += 2) {
     g.box(B - 1, FLOOR1_Y + 2, gz, B + 4, FLOOR1_Y + 3, gz, SURF.ironDark, 'metal');
   }
@@ -564,26 +565,26 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 10. Walkable 1-Story Shelter Interior (Folding Timber Bunks, Ration Table & Expedition Supply Crates)
   // Exposed timber roof tie-beams across the shelter interior
   for (const bx of [A + 32, MID_X, B - 32]) {
-    g.box(bx - 1, PLATE - 3, C + 5, bx + 1, PLATE - 1, D_WALL - 5, SURF.timberDark);
+    g.box(bx - 1, PLATE - 3, C + 5, bx + 1, PLATE - 1, D_WALL - 5, SURF.timberDark, 'timber');
   }
 
   // Two folding timber expedition bunks along North-West wall
   for (const bx of [A + 10, A + 42]) {
-    g.box(bx, FLOOR1_Y + 1, C + 8, bx + 26, FLOOR1_Y + 8, C + 24, SURF.timberDark);
-    g.box(bx + 1, FLOOR1_Y + 9, C + 9, bx + 25, FLOOR1_Y + 11, C + 23, SURF.blanketWool);
-    g.box(bx + 1, FLOOR1_Y + 10, C + 9, bx + 16, FLOOR1_Y + 12, C + 23, SURF.blanketRed);
+    g.box(bx, FLOOR1_Y + 1, C + 8, bx + 26, FLOOR1_Y + 8, C + 24, SURF.timberDark, 'timber');
+    g.box(bx + 1, FLOOR1_Y + 9, C + 9, bx + 25, FLOOR1_Y + 11, C + 23, SURF.blanketWool, 'fur');
+    g.box(bx + 1, FLOOR1_Y + 10, C + 9, bx + 16, FLOOR1_Y + 12, C + 23, SURF.blanketRed, 'fabric');
   }
 
   // Braced expedition ration/map table & timber benches in shelter center
-  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 6, MID_X + 14, FLOOR1_Y + 9, MID_Z + 8, SURF.timberMid);
-  g.box(MID_X - 16, FLOOR1_Y + 10, MID_Z - 8, MID_X + 16, FLOOR1_Y + 11, MID_Z + 10, SURF.timberWarm);
-  g.box(MID_X - 12, FLOOR1_Y + 1, MID_Z - 14, MID_X + 12, FLOOR1_Y + 6, MID_Z - 10, SURF.timberDark);
-  g.box(MID_X - 12, FLOOR1_Y + 1, MID_Z + 12, MID_X + 12, FLOOR1_Y + 6, MID_Z + 16, SURF.timberDark);
+  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 6, MID_X + 14, FLOOR1_Y + 9, MID_Z + 8, SURF.timberMid, 'timber');
+  g.box(MID_X - 16, FLOOR1_Y + 10, MID_Z - 8, MID_X + 16, FLOOR1_Y + 11, MID_Z + 10, SURF.timberWarm, 'timber');
+  g.box(MID_X - 12, FLOOR1_Y + 1, MID_Z - 14, MID_X + 12, FLOOR1_Y + 6, MID_Z - 10, SURF.timberDark, 'timber');
+  g.box(MID_X - 12, FLOOR1_Y + 1, MID_Z + 12, MID_X + 12, FLOOR1_Y + 6, MID_Z + 16, SURF.timberDark, 'timber');
 
   // Stacked expedition wooden supply crates & brass-bound gear trunks along West & North-East corners
-  g.box(A + 8, FLOOR1_Y + 1, D_WALL - 34, A + 24, FLOOR1_Y + 12, D_WALL - 14, SURF.crateSand);
-  g.box(A + 10, FLOOR1_Y + 13, D_WALL - 30, A + 22, FLOOR1_Y + 21, D_WALL - 18, SURF.timberWarm);
-  g.box(B - 34, FLOOR1_Y + 1, C + 8, B - 14, FLOOR1_Y + 11, C + 20, SURF.timberDark);
+  g.box(A + 8, FLOOR1_Y + 1, D_WALL - 34, A + 24, FLOOR1_Y + 12, D_WALL - 14, SURF.crateSand, 'timber');
+  g.box(A + 10, FLOOR1_Y + 13, D_WALL - 30, A + 22, FLOOR1_Y + 21, D_WALL - 18, SURF.timberWarm, 'timber');
+  g.box(B - 34, FLOOR1_Y + 1, C + 8, B - 14, FLOOR1_Y + 11, C + 20, SURF.timberDark, 'timber');
   g.box(B - 33, FLOOR1_Y + 6, C + 19, B - 15, FLOOR1_Y + 7, C + 21, SURF.copperLamp, 'metal');
 
   // Interior warm copper hanging lanterns

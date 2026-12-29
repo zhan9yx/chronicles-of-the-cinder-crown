@@ -5,15 +5,15 @@
  *
  * Brazier Copper Cauldron Stout and Molten Cave-Cheese Fondue
  * (小铜炉黑啤熔岩奶酪蘸锅):
- * - Heavy charred-oak tavern board strictly grounded at y = 0 (`matte_voxel`)
+ * - Heavy charred-oak tavern board strictly grounded at y = 0 (`plaster`)
  *   with forged-iron corner rivets and an iron ash-guard plate supporting a
- *   miniature wrought-iron charcoal brazier stand (`metallic_forged`) filled
+ *   miniature wrought-iron charcoal brazier stand (`forged_metal`) filled
  *   with glowing orange-gold charcoal embers (`emissive_glow`).
- * - Hammered purple-copper double-eared fondue cauldron (`metallic_forged`)
- *   brimming with bubbling golden stout-and-cave-cheese fondue (`glazed_ceramic`),
+ * - Hammered purple-copper double-eared fondue cauldron (`forged_metal`)
+ *   brimming with bubbling golden stout-and-cave-cheese fondue (`glaze`),
  *   complete with stretching molten cheese strands and lip drips.
  * - Accompanied by two long-handled wrought-iron fondue forks skewering
- *   cheese-dipped toasted dark-rye bread cubes (`metallic_forged` + `matte_voxel`)
+ *   cheese-dipped toasted dark-rye bread cubes (`forged_metal` + `plaster`)
  *   and a rustic heap of hand-cut rye bread cubes on the right board ledge.
  */
 
@@ -154,7 +154,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the heavy charred-oak hearth serving board grounded strictly at
- * gy = 0..2 with forged-iron corner rivets (`matte_voxel` + `metallic_forged`).
+ * gy = 0..2 with forged-iron corner rivets (`plaster` + `forged_metal`).
  */
 function buildOakHearthBoard(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -170,7 +170,7 @@ function buildOakHearthBoard(g, pal) {
 
         const isIronCorner = y >= 1 && isRim && Math.abs(x - TRAY_CX) >= 21.5 && Math.abs(z - TRAY_CZ) >= 12.8;
         if (isIronCorner) {
-          g.set(x, y, z, y === 2 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z), 'metallic_forged');
+          g.set(x, y, z, y === 2 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z), 'iron');
           continue;
         }
 
@@ -179,14 +179,14 @@ function buildOakHearthBoard(g, pal) {
         if (y === 0 || isRim) col = pal.oakDark(x, y, z);
         else if (grain % 4 === 0) col = pal.oakGrain(x, y, z);
         else if (hash3D(x, y, z, 17) > 0.74) col = pal.oakWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
 }
 
 /**
- * Stamps the miniature wrought-iron charcoal brazier stand (`metallic_forged`,
+ * Stamps the miniature wrought-iron charcoal brazier stand (`forged_metal`,
  * gy = 2..11) and glowing orange-gold charcoal embers (`emissive_glow`, gy = 5..9).
  */
 function buildIronBrazierAndEmbers(g, pal) {
@@ -201,7 +201,7 @@ function buildIronBrazierAndEmbers(g, pal) {
         const x = POT_CX + dx;
         const z = POT_CZ + dz;
         const col = y === 3 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -227,7 +227,7 @@ function buildIronBrazierAndEmbers(g, pal) {
         const x = POT_CX + dx;
         const z = POT_CZ + dz;
         const col = isUpperRing || r >= rOut - 1.0 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -251,7 +251,7 @@ function buildIronBrazierAndEmbers(g, pal) {
           else if (n > 0.5) col = pal.emberOrange(x, y, z);
           g.set(x, y, z, col, 'emissive_glow');
         } else {
-          g.set(x, y, z, pal.charcoal(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.charcoal(x, y, z), 'stone');
         }
       }
     }
@@ -259,8 +259,8 @@ function buildIronBrazierAndEmbers(g, pal) {
 }
 
 /**
- * Stamps the hammered purple-copper double-eared fondue cauldron (`metallic_forged`,
- * gy = 10..21) brimming with bubbling golden stout-and-cave-cheese fondue (`glazed_ceramic`).
+ * Stamps the hammered purple-copper double-eared fondue cauldron (`forged_metal`,
+ * gy = 10..21) brimming with bubbling golden stout-and-cave-cheese fondue (`glaze`).
  */
 function buildCopperFondueCauldron(g, pal) {
   // 1. Solid copper cauldron bottom (gy = 10..12)
@@ -278,7 +278,7 @@ function buildCopperFondueCauldron(g, pal) {
         const x = POT_CX + dx;
         const z = POT_CZ + dz;
         const col = r >= rOut - 1.3 ? pal.copperDark(x, y, z) : pal.copperMid(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -313,7 +313,7 @@ function buildCopperFondueCauldron(g, pal) {
         else if (isRolledLip) col = pal.copperBright(x, y, z);
         else if (r <= rIn + 1.0) col = pal.copperDark(x, y, z);
         else if (isHammered) col = pal.copperBright(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -330,13 +330,13 @@ function buildCopperFondueCauldron(g, pal) {
           const z = baseZ + side * k;
           if (z < 2 || z >= GRID_D - 2) continue;
           const col = k >= 2 ? pal.ironSheen(x, y, z) : pal.copperBright(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
   }
 
-  // 4. Bubbling molten golden cave-cheese & dark-stout fondue (`glazed_ceramic`, gy = 17..20)
+  // 4. Bubbling molten golden cave-cheese & dark-stout fondue (`glaze`, gy = 17..20)
   for (let y = 17; y <= 19; y += 1) {
     for (let dz = -11; dz <= 11; dz += 1) {
       for (let dx = -11; dx <= 11; dx += 1) {
@@ -351,9 +351,9 @@ function buildCopperFondueCauldron(g, pal) {
           if (swirl > 0.68) col = pal.stoutSwirl(x, y, z);
           else if (n > 0.72) col = pal.cheeseBright(x, y, z);
           else if (r > 8.6) col = pal.cheeseAmber(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, pal.cheeseAmber(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.cheeseAmber(x, y, z), 'glaze');
         }
       }
     }
@@ -371,7 +371,7 @@ function buildCopperFondueCauldron(g, pal) {
         if (Math.hypot(dx, dz) > br) continue;
         const x = bx + dx;
         const z = bz + dz;
-        g.set(x, 20, z, pal.cheeseBright(x, 20, z), 'glazed_ceramic');
+        g.set(x, 20, z, pal.cheeseBright(x, 20, z), 'glaze');
       }
     }
   }
@@ -382,13 +382,13 @@ function buildCopperFondueCauldron(g, pal) {
     [[POT_CX + 11, 21, POT_CZ + 4], [POT_CX + 12, 19, POT_CZ + 4], [POT_CX + 12, 17, POT_CZ + 4]],
     (x, y, z) => pal.cheeseGold(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
 }
 
 /**
- * Stamps one chunky toasted dark-rye bread cube (`matte_voxel`), optionally
- * half-dipped in glossy molten golden cheese (`glazed_ceramic`).
+ * Stamps one chunky toasted dark-rye bread cube (`plaster`), optionally
+ * half-dipped in glossy molten golden cheese (`glaze`).
  */
 function stampRyeBreadCube(g, cx, cy, cz, halfW, halfH, cheeseDipped, pal) {
   for (let dy = -halfH; dy <= halfH; dy += 1) {
@@ -401,14 +401,14 @@ function stampRyeBreadCube(g, cx, cy, cz, halfW, halfH, cheeseDipped, pal) {
 
         if (cheeseDipped && dy <= 0) {
           const col = dy === -halfH ? pal.cheeseBright(x, y, z) : pal.cheeseGold(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
           continue;
         }
         const isCrust = dy === halfH || Math.abs(dx) === halfW || Math.abs(dz) === halfW;
         const n = hash3D(x, y, z, 107);
         const col = isCrust ? pal.ryeCrust(x, y, z)
           : (n > 0.55 ? pal.ryeCrumbLight(x, y, z) : pal.ryeCrumbMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
@@ -427,10 +427,10 @@ function buildFondueForksAndRyeBread(g, pal) {
     [POT_CX - 12, 29, POT_CZ - 7],
     [POT_CX - 16, 31, POT_CZ - 9],
   ];
-  strand(g, fork1Pts, (x, y, z) => pal.ironSheen(x, y, z), 0, 'metallic_forged');
+  strand(g, fork1Pts, (x, y, z) => pal.ironSheen(x, y, z), 0, 'iron');
   // Copper pommel cap at Fork 1 handle end
-  g.set(POT_CX - 16, 31, POT_CZ - 9, pal.copperBright(POT_CX - 16, 31, POT_CZ - 9), 'metallic_forged');
-  g.set(POT_CX - 16, 32, POT_CZ - 9, pal.brassBright(POT_CX - 16, 32, POT_CZ - 9), 'metallic_forged');
+  g.set(POT_CX - 16, 31, POT_CZ - 9, pal.copperBright(POT_CX - 16, 31, POT_CZ - 9), 'iron');
+  g.set(POT_CX - 16, 32, POT_CZ - 9, pal.brassBright(POT_CX - 16, 32, POT_CZ - 9), 'iron');
 
   // Cheese-dipped rye bread cube skewered on Fork 1
   stampRyeBreadCube(g, POT_CX - 2, 23, POT_CZ - 2, 2, 1, true, pal);
@@ -441,14 +441,14 @@ function buildFondueForksAndRyeBread(g, pal) {
     [[POT_CX - 2, 19, POT_CZ - 2], [POT_CX - 2, 22, POT_CZ - 2]],
     (x, y, z) => pal.cheeseBright(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
   strand(
     g,
     [[POT_CX - 1, 19, POT_CZ - 1], [POT_CX - 1, 22, POT_CZ - 2]],
     (x, y, z) => pal.cheeseGold(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // 2. Fork 2: resting diagonally across the right cauldron rim with a skewered rye bread cube
@@ -458,9 +458,9 @@ function buildFondueForksAndRyeBread(g, pal) {
     [POT_CX + 16, 26, POT_CZ + 7],
     [POT_CX + 22, 29, POT_CZ + 10],
   ];
-  strand(g, fork2Pts, (x, y, z) => pal.ironSheen(x, y, z), 0, 'metallic_forged');
-  g.set(POT_CX + 22, 29, POT_CZ + 10, pal.copperBright(POT_CX + 22, 29, POT_CZ + 10), 'metallic_forged');
-  g.set(POT_CX + 22, 30, POT_CZ + 10, pal.brassBright(POT_CX + 22, 30, POT_CZ + 10), 'metallic_forged');
+  strand(g, fork2Pts, (x, y, z) => pal.ironSheen(x, y, z), 0, 'iron');
+  g.set(POT_CX + 22, 29, POT_CZ + 10, pal.copperBright(POT_CX + 22, 29, POT_CZ + 10), 'iron');
+  g.set(POT_CX + 22, 30, POT_CZ + 10, pal.brassBright(POT_CX + 22, 30, POT_CZ + 10), 'iron');
 
   stampRyeBreadCube(g, POT_CX + 4, 21, POT_CZ + 3, 2, 1, true, pal);
 
@@ -489,7 +489,7 @@ function buildFondueForksAndRyeBread(g, pal) {
       for (let dx = -4; dx <= 4; dx += 1) {
         const r = Math.hypot(dx, dz);
         if (r > rOut || r < rIn) continue;
-        g.set(sx + dx, y, sz + dz, y === 4 ? pal.ironSheen(sx + dx, y, sz + dz) : pal.ironDark(sx + dx, y, sz + dz), 'metallic_forged');
+        g.set(sx + dx, y, sz + dz, y === 4 ? pal.ironSheen(sx + dx, y, sz + dz) : pal.ironDark(sx + dx, y, sz + dz), 'iron');
       }
     }
   }
@@ -499,7 +499,7 @@ function buildFondueForksAndRyeBread(g, pal) {
       const x = sx + dx;
       const z = sz + dz;
       const col = hash3D(x, 3, z, 149) > 0.35 ? pal.saltCrystal(x, 3, z) : pal.charcoal(x, 3, z);
-      g.set(x, 3, z, col, 'matte_voxel');
+      g.set(x, 3, z, col, 'plaster');
     }
   }
 }
@@ -512,6 +512,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
   const pal = {
     oakDark: paint('timber', 0x331f12),
     oakMid: paint('timber', 0x52341e),

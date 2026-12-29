@@ -6,13 +6,12 @@
  * Iron-Banded Wooden Bowl Yak-Butter and Pine-Needle Hot Broth
  * (包铁木钵酥油松针驱寒浓肉汤):
  * - Thick lathe-turned birchwood deep-bellied garrison bowl strictly grounded
- *   at y = 0 (`matte_voxel`), bound with twin riveted black forged-iron hoops
- *   and vertical iron strap clasps (`metallic_forged`).
+ *   at y = 0 (`timber`), bound with twin riveted black forged-iron hoops
+ *   and vertical iron strap clasps (`iron`).
  * - Filled with piping-hot bone broth crowned by a rich glossy golden highland
- *   yak-butter oil slick (`glazed_ceramic`), hearty braised meat chunks, a
+ *   yak-butter oil slick (`glaze`), hearty braised meat chunks, a
  *   marrow bone, crisp frost-pine needle sprigs, a carved birch garrison spoon
- *   resting across the rim (`matte_voxel`), and curling hot steam wisps
- *   (`translucent_crystal`).
+ *   resting across the rim (`timber`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -123,7 +122,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'iron') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -144,8 +143,8 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the thick lathe-turned birchwood deep-bellied garrison bowl strictly
- * grounded at gy = 0..19 (`matte_voxel`), bound with twin riveted black
- * forged-iron hoops and vertical side clasps (`metallic_forged`).
+ * grounded at gy = 0..19 (`timber`), bound with twin riveted black
+ * forged-iron hoops and vertical side clasps (`iron`).
  */
 function buildIronBandedBirchBowl(g, pal) {
   // 1. Solid thick turned birch bowl foot & base (gy = 0..4)
@@ -165,7 +164,7 @@ function buildIronBandedBirchBowl(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = y === 0 || r >= rOut - 1.2 ? pal.birchDark(x, y, z) : pal.birchMid(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -207,13 +206,13 @@ function buildIronBandedBirchBowl(g, pal) {
           const isRivet = (y === 8 || y === 15) && Math.abs(Math.sin(ang * 4)) < 0.14;
           const col = isRivet ? pal.ironRivet(x, y, z)
             : (y === 8 || y === 15 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z));
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
           continue;
         }
 
         // Two vertical iron strap-clasps joining the upper & lower hoops on -X and +X
         if (y >= 7 && y <= 15 && r >= rOut - 0.5 && Math.abs(dz) <= 1.4 && Math.abs(dx) >= rOut - 2.0) {
-          g.set(x, y, z, pal.ironSheen(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.ironSheen(x, y, z), 'iron');
           continue;
         }
 
@@ -226,7 +225,7 @@ function buildIronBandedBirchBowl(g, pal) {
         else if (isRim) col = pal.birchLight(x, y, z);
         else if (ringTone) col = pal.birchGrain(x, y, z);
         else if (hash3D(x, y, z, 31) > 0.72) col = pal.birchLight(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -234,8 +233,8 @@ function buildIronBandedBirchBowl(g, pal) {
 
 /**
  * Stamps the piping-hot bone broth & glossy golden yak-butter oil slick
- * (`glazed_ceramic`, gy = 13..16), hearty braised stew meat chunks, a split
- * marrow bone, frost-pine needle sprigs, and curling hot steam wisps.
+ * (`glaze`, gy = 13..16), hearty braised stew meat chunks, a split
+ * marrow bone, and frost-pine needle sprigs.
  */
 function buildBrothMeatAndPineNeedles(g, pal) {
   // 1. Creamy bone broth & rich golden yak-butter surface (gy = 13..16)
@@ -257,9 +256,9 @@ function buildBrothMeatAndPineNeedles(g, pal) {
           } else if (swirl > -0.25) {
             col = pal.butterRich(x, y, z);
           }
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, pal.brothDeep(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.brothDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -286,11 +285,11 @@ function buildBrothMeatAndPineNeedles(g, pal) {
           const n = hash3D(x, y, z, 97 + i);
           // Glossy butter glaze flecks on the top of braised meat chunks
           if (dy === m.h && n > 0.72) {
-            g.set(x, y, z, pal.butterGold(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.butterGold(x, y, z), 'glaze');
           } else {
             const col = dy === m.h && n < 0.35 ? pal.meatSear(x, y, z)
               : (n > 0.45 ? pal.meatMid(x, y, z) : pal.meatDark(x, y, z));
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'fur');
           }
         }
       }
@@ -309,9 +308,9 @@ function buildBrothMeatAndPineNeedles(g, pal) {
         const z = bz + dz;
         if (r <= 0.58) {
           // Rich glossy golden-amber bone marrow center
-          g.set(x, y, z, pal.marrowGold(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.marrowGold(x, y, z), 'glaze');
         } else {
-          g.set(x, y, z, y === 19 ? pal.boneLight(x, y, z) : pal.boneIvory(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y === 19 ? pal.boneLight(x, y, z) : pal.boneIvory(x, y, z), 'plaster');
         }
       }
     }
@@ -328,7 +327,7 @@ function buildBrothMeatAndPineNeedles(g, pal) {
     // Central woody pine twig base
     const twigX = Math.round(sp.x0 + Math.cos(sp.baseAng) * 3.0);
     const twigZ = Math.round(sp.z0 + Math.sin(sp.baseAng) * 3.0);
-    strand(g, [[sp.x0, 17, sp.z0], [twigX, 17, twigZ]], (x, y, z) => pal.pineTwig(x, y, z), 0, 'matte_voxel');
+    strand(g, [[sp.x0, 17, sp.z0], [twigX, 17, twigZ]], (x, y, z) => pal.pineTwig(x, y, z), 0, 'foliage');
 
     // Five slender radiating frost-pine needles per sprig
     for (let k = -2; k <= 2; k += 1) {
@@ -344,33 +343,16 @@ function buildBrothMeatAndPineNeedles(g, pal) {
           ? pal.pineBright(x, y, z)
           : pal.pineDeep(x, y, z)),
         0,
-        'matte_voxel',
+        'foliage',
       );
     }
   }
 
-  // 5. Three curling wisps of hot winter-air steam rising from the broth (`translucent_crystal`)
-  const plumes = [
-    { x0: CX - 4, z0: CZ - 2, y0: 20, y1: 30, phase: 0.3 },
-    { x0: CX + 2, z0: CZ + 2, y0: 20, y1: 32, phase: 2.0 },
-    { x0: CX - 1, z0: CZ + 5, y0: 20, y1: 28, phase: 4.1 },
-  ];
-  for (let p = 0; p < plumes.length; p += 1) {
-    const pl = plumes[p];
-    const pts = [];
-    for (let y = pl.y0; y <= pl.y1; y += 2) {
-      const t = (y - pl.y0) / Math.max(1, pl.y1 - pl.y0);
-      const sx = Math.round(pl.x0 + Math.sin(t * Math.PI * 1.9 + pl.phase) * 1.8);
-      const sz = Math.round(pl.z0 + Math.cos(t * Math.PI * 1.5 + pl.phase) * 1.4);
-      pts.push([sx, y, sz]);
-    }
-    strand(g, pts, (x, y, z) => (y >= 27 ? pal.steamLight(x, y, z) : pal.steamMid(x, y, z)), 0, 'translucent_crystal');
-  }
 }
 
 /**
  * Stamps the sturdy carved birchwood garrison soup spoon resting diagonally
- * across the right-back rim of the bowl (`matte_voxel`, gy = 16..25).
+ * across the right-back rim of the bowl (`timber`, gy = 16..25).
  */
 function buildBirchGarrisonSpoon(g, pal) {
   // Oval spoon bowl partially dipped into the golden broth
@@ -383,7 +365,7 @@ function buildBirchGarrisonSpoon(g, pal) {
       const x = bx + dx;
       const z = bz + dz;
       const y = ell > 0.6 ? 17 : 16;
-      g.set(x, y, z, pal.spoonLight(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.spoonLight(x, y, z), 'timber');
     }
   }
 
@@ -394,17 +376,17 @@ function buildBirchGarrisonSpoon(g, pal) {
     [CX + 19, 22, CZ - 10],
     [CX + 23, 25, CZ - 12],
   ];
-  strand(g, handlePts, (x, y, z) => pal.spoonMid(x, y, z), 0, 'matte_voxel');
+  strand(g, handlePts, (x, y, z) => pal.spoonMid(x, y, z), 0, 'timber');
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.spoonDark(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
   // Broadened carved handle pommel tip
-  g.set(CX + 23, 25, CZ - 11, pal.spoonLight(CX + 23, 25, CZ - 11), 'matte_voxel');
-  g.set(CX + 24, 25, CZ - 12, pal.spoonLight(CX + 24, 25, CZ - 12), 'matte_voxel');
+  g.set(CX + 23, 25, CZ - 11, pal.spoonLight(CX + 23, 25, CZ - 11), 'timber');
+  g.set(CX + 24, 25, CZ - 12, pal.spoonLight(CX + 24, 25, CZ - 12), 'timber');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -414,6 +396,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     birchDark: paint('timber', 0x6e4b2c),
@@ -447,14 +431,12 @@ export function build(id = ASSET_ID, ctx = {}) {
     spoonMid: paint('timber', 0xb08454),
     spoonLight: paint('timber', 0xd4ac7b),
 
-    steamMid: paint('silk', 0xdde8f2),
-    steamLight: paint('silk', 0xf2f8fc),
   };
 
   // 1. Thick lathe-turned birchwood deep bowl with twin riveted iron hoops (y = 0)
   buildIronBandedBirchBowl(g, pal);
 
-  // 2. Bone broth, golden yak-butter oil slick, braised meat, marrow bone, pine needles & steam
+  // 2. Bone broth, golden yak-butter oil slick, braised meat, marrow bone & pine needles
   buildBrothMeatAndPineNeedles(g, pal);
 
   // 3. Carved birchwood garrison soup spoon resting across the rim

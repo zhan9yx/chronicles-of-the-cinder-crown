@@ -123,13 +123,13 @@ const FUR_DUSK = paint('fur', 0x333040);
 const FUR_SLATE = paint('fur', 0x454157);
 const FUR_PLUM = paint('fur', 0x595470);
 
-const MEMBRANE_DARK = paint('ashlar', 0x4f3a3e);
-const MEMBRANE_MID = paint('ashlar', 0x6b4e54);
-const MEMBRANE_LIGHT = paint('ashlar', 0x8a656d);
+const MEMBRANE_DARK = paint('fur', 0x4f3a3e);
+const MEMBRANE_MID = paint('fur', 0x6b4e54);
+const MEMBRANE_LIGHT = paint('fur', 0x8a656d);
 
-const BONE_ASH = paint('ashlar', 0x9e8f88);
+const BONE_ASH = paint('plaster', 0x9e8f88);
 const FANG_CREAM = 0xfff0d9;
-const CLAW_BONE = paint('ashlar', 0xfff0d9);
+const CLAW_BONE = paint('plaster', 0xfff0d9);
 
 const SONAR_CYAN = 0x66c7e6;
 const SONAR_BRIGHT = 0xa8ebff;
@@ -447,6 +447,24 @@ function _w7b_orig_build(ctx = {}) {
     },
   });
 
+  _i6w12WrapRigMaterials(builder, 'fur', (() => {
+  const _palEntries = [
+      [0x22202b, 'fur'], [0x333040, 'fur'], [0x454157, 'fur'], [0x595470, 'fur'],
+      [0x4f3a3e, 'fur'], [0x6b4e54, 'fur'], [0x8a656d, 'fur'],
+      [0x9e8f88, 'plaster'], [0xfff0d9, 'plaster'],
+      [0x66c7e6, 'emissive_rune'], [0xa8ebff, 'emissive_rune'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (rgb === 0xa8ebff || rgb === 0x66c7e6) return 'emissive_rune';
+      if (/head|jaw/.test(bName)) {
+        if (rgb === 0x6b4e54 || rgb === 0x4f3a3e || rgb === 0x8a656d) return 'skin_living';
+        if (rgb === 0xfff0d9 || rgb === 0x9e8f88) return 'plaster';
+      }
+      if (/wing|foot|claw|wrist|tip/.test(bName) && (rgb === 0xfff0d9 || rgb === 0x9e8f88)) return 'plaster';
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const add = sculptor(builder);
   const addClear = (name, parent, pivot, lo, hi, drawFn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
@@ -902,5 +920,66 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
+}
+
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

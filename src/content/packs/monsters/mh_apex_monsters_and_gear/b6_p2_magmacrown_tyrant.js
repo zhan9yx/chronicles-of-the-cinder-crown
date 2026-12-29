@@ -337,10 +337,10 @@ const PAL = Object.freeze({
   eyePupil: 0x0f172a,
   fangBone: 0xfafaf9,
   // Fiery oral cavity
-  throat: 0x450a0a,
-  palate: 0x991b1b,
+  throat: 0x460b0b,
+  palate: 0x9a1c1c,
   gum: 0x2e2420,
-  tongue: 0xf97316,
+  tongue: 0xf87215,
   // Heavy obsidian claws
   clawDark: paint('ashlar', 0x18181b),
   clawRim: 0x52525b,
@@ -499,6 +499,64 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = kernel.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0xfef08a, 'emissive_rune'], [0xfacc15, 'emissive_rune'], [0xea580c, 'emissive_rune'], [0xf97316, 'emissive_rune'], [0xfafaf9, 'plaster'], [0x52525b, 'plaster'], [0x450a0a, 'scale'], [0x7f1d1d, 'scale'], [0x991b1b, 'scale'], [0xd97706, 'scale'], [0x18181b, 'stone'], [0x27272a, 'stone'], [0x2e2420, 'skin_living'], [0x460b0b, 'skin_living'], [0x9a1c1c, 'skin_living'], [0xf87215, 'skin_living']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => 'scale')(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (/jaw/.test(bn) && nextKey !== 'emissive_rune' && nextKey !== 'plaster') nextKey = 'skin_living';
+        if (/foot|claw/.test(bn) && nextKey === 'stone') nextKey = 'plaster';
+        if (nextKey === 'plaster' && !/head|jaw|foot|claw|leg/.test(bn)) nextKey = 'scale';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
 
   // 1. Massive bipedal pelvis & dorsal volcanic plates (z = -24..0)
@@ -893,7 +951,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 180,
     maxPrimitives: 252,
-    sharedMaterialKeys: Object.freeze(['basalt_stone', 'basalt_scale', 'molten_crown', 'obsidian_claw']),
+    sharedMaterialKeys: Object.freeze(['scale', 'emissive_rune', 'plaster', 'skin_living', 'stone', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

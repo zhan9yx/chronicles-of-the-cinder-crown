@@ -5,14 +5,13 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_air_dried_sausage_board` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Rustic rectangular ashwood charcuterie board with rounded corners and an
- *   inset perimeter groove (`matte_voxel`), grounded strictly flush at y = 0
+ *   inset perimeter groove (`timber`/`endgrain`), grounded strictly flush at y = 0
  *   across both LOD0 and LOD1.
- * - Two white-bloom-dusted cured air-dried salami sausages tied at their
- *   tapered ends with butcher's twine (one whole, one half-sliced exposing
- *   crimson-and-fat marbling), six overlapping diagonal cut salami slices with
- *   cured oil sheen (`translucent_crystal`), three bumpy pickled gherkins, a
- *   stoneware grainy mustard crock (`glazed_ceramic`) with a tiny wooden
- *   spreader, and a forged iron paring knife (`metallic_forged`).
+ * - Two white-bloom-dusted cured air-dried salami sausages (`plaster`) tied at
+ *   their tapered ends with butcher's twine (`fabric`), six overlapping diagonal
+ *   cut salami slices with cured oil sheen (`glaze`), three bumpy pickled
+ *   gherkins (`glaze`), a stoneware grainy mustard crock (`glaze`) with a tiny
+ *   wooden spreader (`timber`), and a forged iron paring knife (`iron`).
  */
 
 import {
@@ -112,7 +111,7 @@ function buildAshwoodBoard(g, pal, isLod1) {
         } else {
           col = pal.ashSide(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, isEdge ? 'endgrain' : (grainStreak && y === 3 ? 'endgrain' : 'timber'));
       }
     }
   }
@@ -157,7 +156,7 @@ function buildAirDriedSausages(g, pal, isLod1) {
           if (!inBounds(x, y, z)) continue;
 
           if (isTwineTie && r >= rMax - 0.95) {
-            g.set(x, y, z, pal.twineHemp(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.twineHemp(x, y, z), 'fabric');
             continue;
           }
 
@@ -165,11 +164,11 @@ function buildAirDriedSausages(g, pal, isLod1) {
             const isRind = r >= rMax - 0.8;
             const isFatCube = !isLod1 && ((dy * 19 + dz * 23 + i * 7) % 5 === 0);
             if (isRind) {
-              g.set(x, y, z, pal.bloomWhite(x, y, z), 'matte_voxel');
+              g.set(x, y, z, pal.bloomWhite(x, y, z), 'plaster');
             } else if (isFatCube) {
-              g.set(x, y, z, pal.salamiFat(x, y, z), 'glazed_ceramic');
+              g.set(x, y, z, pal.salamiFat(x, y, z), 'glaze');
             } else {
-              g.set(x, y, z, pal.salamiCrimson(x, y, z), 'glazed_ceramic');
+              g.set(x, y, z, pal.salamiCrimson(x, y, z), 'glaze');
             }
             continue;
           }
@@ -178,7 +177,7 @@ function buildAirDriedSausages(g, pal, isLod1) {
           const bloomHash = ((x * 29 + y * 17 + z * 37) & 7);
           const isBloom = bloomHash < 5;
           const col = isBloom ? pal.bloomWhite(x, y, z) : pal.casingDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -189,7 +188,7 @@ function buildAirDriedSausages(g, pal, isLod1) {
       const lz = Math.round(s.zCenter - len * 0.5 * Math.sin(s.yaw));
       for (const [dx, dy, dz] of [[0, 6, 0], [-1, 6, 1], [-1, 5, 0], [0, 5, -1]]) {
         if (inBounds(lx + dx, dy, lz + dz)) {
-          g.set(lx + dx, dy, lz + dz, pal.twineHemp(lx + dx, dy, lz + dz), 'matte_voxel');
+          g.set(lx + dx, dy, lz + dz, pal.twineHemp(lx + dx, dy, lz + dz), 'fabric');
         }
       }
     }
@@ -228,17 +227,17 @@ function buildSalamiSlices(g, pal, isLod1) {
         const isOilSheen = !isLod1 && ell < 0.55 && ((dx * 11 + dz * 7 + idx) & 7) === 0;
 
         if (isRind) {
-          g.set(x, y, z, pal.bloomWhite(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.bloomWhite(x, y, z), 'plaster');
         } else if (isOilSheen) {
-          g.set(x, y, z, pal.salamiGlaze(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.salamiGlaze(x, y, z), 'glaze');
         } else if (isFat) {
-          g.set(x, y, z, pal.salamiFat(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.salamiFat(x, y, z), 'glaze');
         } else {
-          g.set(x, y, z, pal.salamiCrimson(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.salamiCrimson(x, y, z), 'glaze');
         }
         // Solidify underside under tilted edge so slices rest naturally
         if (lift === 1 && inBounds(x, y - 1, z)) {
-          g.set(x, y - 1, z, pal.salamiCrimson(x, y - 1, z), 'matte_voxel');
+          g.set(x, y - 1, z, pal.salamiCrimson(x, y - 1, z), 'plaster');
         }
       }
     }
@@ -273,10 +272,10 @@ function buildPickledGherkins(g, pal, isLod1) {
           const isBump = !isLod1 && dy === 2 && ((s * 13 + w * 7) & 3) === 0;
           const isBrine = !isLod1 && dy === 2 && ((s * 5 + w * 11) & 7) === 1;
           if (isBrine) {
-            g.set(x, y, z, pal.brineSheen(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.brineSheen(x, y, z), 'glaze');
           } else {
             const col = isBump ? pal.gherkinBump(x, y, z) : pal.gherkinGreen(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         }
       }
@@ -308,7 +307,7 @@ function buildMustardCrock(g, pal, isLod1) {
       [10, 4.5],
     ],
     pal.crockCream,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Dark brown dipped stoneware lower band (`gy = 4..6`) + coarse mustard fill (`gy = 9..11`)
@@ -318,9 +317,9 @@ function buildMustardCrock(g, pal, isLod1) {
       const x = mx + dx;
       const z = mz + dz;
       if (r >= 4.0 && r <= 5.0) {
-        if (inBounds(x, 4, z)) g.set(x, 4, z, pal.crockBrown(x, 4, z), 'glazed_ceramic');
-        if (inBounds(x, 5, z)) g.set(x, 5, z, pal.crockBrown(x, 5, z), 'glazed_ceramic');
-        if (inBounds(x, 6, z)) g.set(x, 6, z, pal.crockBrown(x, 6, z), 'glazed_ceramic');
+        if (inBounds(x, 4, z)) g.set(x, 4, z, pal.crockBrown(x, 4, z), 'glaze');
+        if (inBounds(x, 5, z)) g.set(x, 5, z, pal.crockBrown(x, 5, z), 'glaze');
+        if (inBounds(x, 6, z)) g.set(x, 6, z, pal.crockBrown(x, 6, z), 'glaze');
       }
       // Coarse whole-grain mustard mound inside rim (`gy = 9..11`)
       if (r <= 3.3) {
@@ -329,7 +328,7 @@ function buildMustardCrock(g, pal, isLod1) {
           if (!inBounds(x, y, z)) continue;
           const isSeed = !isLod1 && ((dx * 23 + dz * 37 + y * 11) & 7) === 0;
           const col = isSeed ? pal.mustardSeed(x, y, z) : pal.mustardGold(x, y, z);
-          g.set(x, y, z, col, isSeed ? 'matte_voxel' : 'glazed_ceramic');
+          g.set(x, y, z, col, isSeed ? 'plaster' : 'glaze');
         }
       }
     }
@@ -341,14 +340,14 @@ function buildMustardCrock(g, pal, isLod1) {
     const sy = 10 + s;
     const sz = mz + Math.round(s * 0.45);
     if (inBounds(sx, sy, sz)) {
-      g.set(sx, sy, sz, pal.ashTop(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.ashTop(sx, sy, sz), 'timber');
     }
   }
 }
 
 /**
  * Builds the forged iron paring knife resting diagonally along the right-front
- * edge of the ashwood board (`gy = 4..6`, `metallic_forged` + `matte_voxel`).
+ * edge of the ashwood board (`gy = 4..6`, `iron` + `endgrain`).
  */
 function buildForgedParingKnife(g, pal) {
   const kx0 = CX + 16;
@@ -372,17 +371,17 @@ function buildForgedParingKnife(g, pal) {
             y,
             z,
             isRivet ? pal.ironEdge(x, y, z) : pal.handleWood(x, y, z),
-            isRivet ? 'metallic_forged' : 'matte_voxel',
+            isRivet ? 'iron' : 'endgrain',
           );
         }
       } else if (s <= 0) {
         for (let y = 4; y <= 5; y += 1) {
-          if (inBounds(x, y, z)) g.set(x, y, z, pal.ironForged(x, y, z), 'metallic_forged');
+          if (inBounds(x, y, z)) g.set(x, y, z, pal.ironForged(x, y, z), 'iron');
         }
       } else {
         if (inBounds(x, 4, z)) {
           const col = w === -1 || s >= 6 ? pal.ironEdge(x, 4, z) : pal.ironForged(x, 4, z);
-          g.set(x, 4, z, col, 'metallic_forged');
+          g.set(x, 4, z, col, 'iron');
         }
       }
     }
@@ -402,6 +401,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     ashTop: paint('timber', 0xc9a87c),
@@ -515,7 +516,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'endgrain', 'plaster', 'fabric', 'glaze', 'iron']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

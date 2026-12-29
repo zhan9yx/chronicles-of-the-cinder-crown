@@ -276,6 +276,34 @@ function addPavilionWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
 
 function buildSummerLanternPierVoxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const MAT_MAP = new Map([
+    [PAL.bluestone, 'ashlar'],
+    [PAL.darkBasalt, 'ashlar'],
+    [PAL.warmLimestone, 'ashlar'],
+    [PAL.brick, 'ashlar'],
+    [PAL.cobble, 'tile'],
+    [PAL.azureTile, 'tile'],
+    [PAL.azureTileDark, 'tile'],
+    [PAL.honeyCedar, 'timber'],
+    [PAL.darkOak, 'timber'],
+    [PAL.warmPine, 'timber'],
+    [PAL.redLacquer, 'timber'],
+    [PAL.redLacquerDark, 'timber'],
+    [PAL.creamPlaster, 'plaster'],
+    [PAL.gildedGold, 'brass'],
+    [PAL.iron, 'forged_metal'],
+    [PAL.blossomPink, 'silk'],
+    [PAL.crimsonLantern, 'silk'],
+    [PAL.springLeaf, 'foliage'],
+    [PAL.celadonGlaze, 'glaze'],
+    [PAL.warmLanternGlow, 'emissive_rune'],
+    [PAL.emberGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (c, m) => (typeof m === 'string' && m !== 'matte' && m !== 'matte_voxel' && m !== 'unknown_solid') ? m : (MAT_MAP.get(c) ?? 'ashlar');
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _rawSet(x, y, z, c, resolveMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
   const glassPanes = [];
   const clothParts = [];
 
@@ -286,13 +314,13 @@ function buildSummerLanternPierVoxels() {
   for (let y = 0; y <= 10; y++) {
     for (let z = 18; z <= 162; z++) {
       for (let x = 16; x <= 164; x++) {
-        g.set(x, y, z, ((x + y * 3 + z) & 7) === 0 ? paint('ashlar', 0x3b3f47) : paint('ashlar', PAL.darkBasalt));
+        g.set(x, y, z, ((x + y * 3 + z) & 7) === 0 ? paint('ashlar', 0x3b3f47) : paint('ashlar', PAL.darkBasalt), 'ashlar');
       }
     }
   }
   for (let z = 18; z <= 160; z++) {
     for (let x = 18; x <= 162; x++) {
-      g.set(x, 10, z, (((x >> 2) + (z >> 2)) & 1) === 0 ? paint('ashlar', PAL.cobble) : paint('ashlar', 0x7b7871));
+      g.set(x, 10, z, (((x >> 2) + (z >> 2)) & 1) === 0 ? paint('ashlar', PAL.cobble) : paint('ashlar', 0x7b7871), 'ashlar');
     }
   }
 

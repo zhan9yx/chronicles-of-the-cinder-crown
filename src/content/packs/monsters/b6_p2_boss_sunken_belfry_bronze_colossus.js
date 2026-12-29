@@ -382,6 +382,46 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x4b3924, 'brass'], [0x735733, 'brass'], [0x9c7846, 'brass'], [0xc99c4d, 'brass'], [0xe6c16c, 'brass'], [0x2b5952, 'brass'], [0x418277, 'brass'], [0x5da699, 'brass'], [0x292a2e, 'iron'], [0x44464d, 'iron'], [0xd67118, 'emissive_rune'], [0xffb733, 'emissive_rune'], [0xffe585, 'emissive_rune'], [0x1e1916, 'iron'], [0x613e28, 'brass'], [0x241c18, 'iron'], [0xd49635, 'brass']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /joint/.test(bn) ? 'iron' : 'brass';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
@@ -903,7 +943,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 144,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['patinated_bronze', 'emissive_core']),
+    sharedMaterialKeys: Object.freeze(['brass', 'iron', 'ashlar', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

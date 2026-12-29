@@ -354,8 +354,8 @@ const PAL = Object.freeze({
   bellyPeriwinkle: paint('scale', 0x818cf8),
   jawMist: paint('scale', 0xc7d2fe),
   // Cosmic blue wing membrane & starfall cyan-magenta prism crystal glow
-  wingDeep: paint('glaze', 0x1d4ed8),
-  wingRoyal: paint('glaze', 0x2563eb),
+  wingDeep: paint('scale', 0x1d4ed8),
+  wingRoyal: paint('scale', 0x2563eb),
   prismCyan: paint('glaze', 0x38bdf8),
   prismIce: paint('glaze', 0xa5f3fc),
   prismMagenta: paint('glaze', 0xf0abfc),
@@ -371,7 +371,7 @@ const PAL = Object.freeze({
   gum: 0x6366f1,
   tongue: 0xf0abfc,
   // Abyssal indigo talons
-  talonDark: paint('ashlar', 0x1e1b4b),
+  talonDark: paint('plaster', 0x1e1b4b),
   talonEdge: 0x818cf8,
 });
 
@@ -579,6 +579,29 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
       },
     }
   );
+  _i6w12WrapRigMaterials(kernel, 'scale', (() => {
+  const _palEntries = [
+      [0x0f172a, 'scale'], [0x1e1b4b, 'scale'], [0x1e293b, 'scale'], [0x312e81, 'scale'],
+      [0x4f46e5, 'scale'], [0x6366f1, 'scale'], [0x818cf8, 'scale'], [0xc7d2fe, 'scale'],
+      [0x1d4ed8, 'scale'], [0x2563eb, 'scale'],
+      [0x38bdf8, 'glass'], [0xa5f3fc, 'glass'], [0xf0abfc, 'glass'], [0xfaf5ff, 'emissive_rune'],
+      [0xe0e7ff, 'plaster'],
+      [0x3730a3, 'skin_living'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (/head|jaw/.test(bName)) {
+        if (rgb === 0xe0e7ff) return 'plaster';
+        if (rgb === 0x3730a3 || rgb === 0xf0abfc) return 'skin_living';
+      }
+      if (/foot|claw|talon/.test(bName) && (rgb === 0x1e1b4b || rgb === 0x818cf8 || rgb === 0xe0e7ff)) {
+        return 'plaster';
+      }
+      if (rgb === 0xfaf5ff) return 'emissive_rune';
+      if (rgb === 0x38bdf8 || rgb === 0xa5f3fc || rgb === 0xf0abfc) return 'glass';
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const part = sculptor(kernel);
 
   // 1. Armored elder-drake pelvis & twin staggered starfall dorsal crystal clusters (z = -22..0)
@@ -1078,5 +1101,66 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
+}
+
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

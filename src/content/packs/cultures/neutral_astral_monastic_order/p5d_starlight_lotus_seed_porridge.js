@@ -6,11 +6,11 @@
  * Sculpted Qingbai Porcelain Alms-Bowl Osmanthus Snow-Fungus Lotus Porridge
  * (`青白瓷钵桂花冰糖银耳莲子羹`):
  * - Octagonal carved dark sandalwood tray grounded strictly flush at y = 0
- *   (`matte_voxel`), supporting a faceted octagonal Qingbai (shadow-blue white)
- *   porcelain alms-bowl (`glazed_ceramic`) inlaid with subtle nocturnal
+ *   (`plaster`), supporting a faceted octagonal Qingbai (shadow-blue white)
+ *   porcelain alms-bowl (`glaze`) inlaid with subtle nocturnal
  *   starlight constellation motes (`emissive_rune`).
  * - Filled with thick creamy lotus porridge topped with crystalline rock-sugar
- *   snow-fungus jelly sheen (`translucent_crystal`), ruffled snow-fungus petals,
+ *   snow-fungus jelly sheen (`glass`), ruffled snow-fungus petals,
  *   plump cored ivory lotus seeds with delicate starlight luminescence
  *   (`emissive_rune`), golden osmanthus blossoms, and ruby-red goji berries.
  * - Completed with a matching curved Qingbai porcelain soup spoon resting
@@ -116,7 +116,7 @@ function buildSandalwoodOctagonalTray(g, pal) {
         const col = y === 0 || d > 0.92
           ? pal.sandalDark(x, y, z)
           : (isGrain ? pal.sandalLight(x, y, z) : pal.sandalBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -131,7 +131,7 @@ function buildSandalwoodOctagonalTray(g, pal) {
       const x = CX + dx;
       const z = CZ + dz;
       const col = d > 0.96 ? pal.sandalDark(x, 3, z) : pal.sandalLight(x, 3, z);
-      setSafe(g, x, 3, z, col, 'matte_voxel');
+      setSafe(g, x, 3, z, col, 'timber');
     }
   }
 }
@@ -147,7 +147,7 @@ function bowlApothemAt(y) {
 
 /**
  * Sculpts the octagonal Qingbai (shadow-blue white) porcelain alms-bowl
- * (`glazed_ceramic`) adorned with subtle astral constellation micro-glows
+ * (`glaze`) adorned with subtle astral constellation micro-glows
  * (`emissive_rune`) along its eight outer vertices.
  */
 function buildQingbaiAlmsBowl(g, pal) {
@@ -160,7 +160,7 @@ function buildQingbaiAlmsBowl(g, pal) {
         if (octagonDist(dx, dz, rad) > 1.0) continue;
         const x = CX + dx;
         const z = CZ + dz;
-        setSafe(g, x, y, z, y === 3 ? pal.qingbaiShadow(x, y, z) : pal.qingbaiBase(x, y, z), 'glazed_ceramic');
+        setSafe(g, x, y, z, y === 3 ? pal.qingbaiShadow(x, y, z) : pal.qingbaiBase(x, y, z), 'glaze');
       }
     }
   }
@@ -187,12 +187,12 @@ function buildQingbaiAlmsBowl(g, pal) {
           setSafe(g, x, y, z, pal.starlightBlue(x, y, z), 'emissive_rune');
         } else if (y === 15) {
           const isRimStripe = dOut > 0.95;
-          setSafe(g, x, y, z, isRimStripe ? pal.qingbaiRim(x, y, z) : pal.qingbaiHighlight(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, isRimStripe ? pal.qingbaiRim(x, y, z) : pal.qingbaiHighlight(x, y, z), 'glaze');
         } else if (isFacetRib) {
-          setSafe(g, x, y, z, pal.qingbaiPool(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.qingbaiPool(x, y, z), 'glaze');
         } else {
           const col = y >= 11 ? pal.qingbaiHighlight(x, y, z) : pal.qingbaiBase(x, y, z);
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -201,7 +201,7 @@ function buildQingbaiAlmsBowl(g, pal) {
 
 /**
  * Fills the alms-bowl with thick sweet lotus porridge, crystalline rock-sugar
- * snow-fungus jelly sheen (`translucent_crystal`), plump cored lotus seeds with
+ * snow-fungus jelly sheen (`glass`), plump cored lotus seeds with
  * nocturnal starlight shimmer (`emissive_rune`), golden osmanthus blossoms,
  * ruby goji berries, and a curved Qingbai porcelain soup spoon.
  */
@@ -223,10 +223,10 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
           const col = h > 0.78
             ? pal.jellyStarSheen(x, y, z)
             : (h > 0.32 ? pal.jellyCrystal(x, y, z) : pal.jellyAmber(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         } else {
           const col = h > 0.55 ? pal.porridgeCream(x, y, z) : pal.porridgeWarm(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -252,7 +252,7 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
           const y = 13 + dy;
           const z = fc.cz + dz;
           const col = dy === 2 ? pal.fungusTip(x, y, z) : pal.fungusTranslucent(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -284,7 +284,7 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
             setSafe(g, x, y, z, pal.starlightGold(x, y, z), 'emissive_rune');
           } else {
             const col = dy === 2 ? pal.lotusIvory(x, y, z) : pal.lotusCream(x, y, z);
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'plaster');
           }
         }
       }
@@ -297,8 +297,8 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
     [CX - 8, CZ - 1], [CX - 1, CZ + 8], [CX + 1, CZ - 3],
   ];
   for (const [gx, gz] of gojiCoords) {
-    setSafe(g, gx, 14, gz, pal.gojiBright(gx, 14, gz), 'matte_voxel');
-    setSafe(g, gx + 1, 14, gz, pal.gojiDeep(gx + 1, 14, gz), 'matte_voxel');
+    setSafe(g, gx, 14, gz, pal.gojiBright(gx, 14, gz), 'plaster');
+    setSafe(g, gx + 1, 14, gz, pal.gojiDeep(gx + 1, 14, gz), 'plaster');
   }
 
   const osmanthusCoords = [
@@ -309,7 +309,7 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
   for (let i = 0; i < osmanthusCoords.length; i += 1) {
     const [ox, oz] = osmanthusCoords[i];
     const col = i % 2 === 0 ? pal.osmanthusBright(ox, 14, oz) : pal.osmanthusGold(ox, 14, oz);
-    setSafe(g, ox, 14, oz, col, 'matte_voxel');
+    setSafe(g, ox, 14, oz, col, 'plaster');
     if (i % 3 === 0) {
       // Faint astral dewdrop sparkle among osmanthus petals
       setSafe(g, ox, 14, oz + 1, pal.starlightBlue(ox, 14, oz + 1), 'emissive_rune');
@@ -323,9 +323,9 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
     for (let dx = -2; dx <= 2; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r > 2.5) continue;
-      setSafe(g, sbx + dx, 13, sbz + dz, pal.qingbaiHighlight(sbx + dx, 13, sbz + dz), 'glazed_ceramic');
+      setSafe(g, sbx + dx, 13, sbz + dz, pal.qingbaiHighlight(sbx + dx, 13, sbz + dz), 'glaze');
       if (r >= 1.6) {
-        setSafe(g, sbx + dx, 14, sbz + dz, pal.qingbaiHighlight(sbx + dx, 14, sbz + dz), 'glazed_ceramic');
+        setSafe(g, sbx + dx, 14, sbz + dz, pal.qingbaiHighlight(sbx + dx, 14, sbz + dz), 'glaze');
       }
     }
   }
@@ -337,9 +337,9 @@ function buildPorridgeToppingsAndSpoon(g, pal) {
     const ly = Math.round(14 + t * 7.2);
     const isTipAccent = i >= 10;
     const col = isTipAccent ? pal.qingbaiRim(lx, ly, lz) : pal.qingbaiHighlight(lx, ly, lz);
-    setSafe(g, lx, ly, lz, col, 'glazed_ceramic');
-    setSafe(g, lx, ly + 1, lz, col, 'glazed_ceramic');
-    setSafe(g, lx + 1, ly, lz, pal.qingbaiBase(lx + 1, ly, lz), 'glazed_ceramic');
+    setSafe(g, lx, ly, lz, col, 'glaze');
+    setSafe(g, lx, ly + 1, lz, col, 'glaze');
+    setSafe(g, lx + 1, ly, lz, pal.qingbaiBase(lx + 1, ly, lz), 'glaze');
   }
 }
 
@@ -351,6 +351,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     sandalBase: paint('timber', 0x542c1d),
     sandalLight: paint('timber', 0x703e2a),
@@ -463,7 +465,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'timber', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

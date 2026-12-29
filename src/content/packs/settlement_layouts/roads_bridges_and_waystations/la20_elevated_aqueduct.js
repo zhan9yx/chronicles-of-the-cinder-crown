@@ -168,6 +168,24 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
+const COARSE_MAT_MAP = new WeakMap();
+const HEX_MAT_MAP = new Map([
+  [0x45413b, 'stone'], [0x7c7466, 'ashlar'], [0xa69b86, 'ashlar'],
+  [0xc2b7a1, 'ashlar'], [0xb2a68f, 'ashlar'], [0xd4c9b4, 'ashlar'],
+  [0x5d564b, 'ashlar'], [0x4c5357, 'stone'], [0xb35d3f, 'tile'],
+  [0x8e4c36, 'tile'], [0x563d28, 'timber'], [0x4f6a4b, 'foliage'],
+  [0x68855f, 'foliage'], [0x353b42, 'iron'], [0xba8d44, 'brass'],
+  [0xd5ab59, 'brass'], [0xffd77c, 'emissive_rune'], [0xffe49c, 'emissive_rune'],
+  [0x2a5678, 'fabric'],
+]);
+
+function resolveMat(color, mat) {
+  if (mat !== 1 && mat !== undefined && mat !== null) return mat;
+  if (typeof color === 'function' && COARSE_MAT_MAP.has(color)) return COARSE_MAT_MAP.get(color);
+  if (typeof color === 'number' && HEX_MAT_MAP.has(color)) return HEX_MAT_MAP.get(color);
+  return 'ashlar';
+}
+
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
@@ -175,14 +193,21 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
   const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
   const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.box(ax, ay, az, bx, by, bz, color, mat);
+  g.box(ax, ay, az, bx, by, bz, color, resolveMat(color, mat));
 }
 
 // Coarse-quantized painter preserves masonry variation while keeping greedy meshing compact
 function coarsePaint(kind, base, step = 4) {
   const fn = paint(kind, base);
-  return (x, y, z) =>
+  const out = (x, y, z) =>
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  COARSE_MAT_MAP.set(out, kind);
+  return out;
+}
+
+function semanticWallFrame(g, face, plane) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key) => wf(u0, v0, d0, u1, v1, d1, color, resolveMat(color, key));
 }
 
 function addArchedWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P, glassSpecs) {
@@ -410,8 +435,8 @@ function _buildRoomKitBase(ctx = {}) {
   }
 
   // Double-order recessed voussoir arch rings & spandrel medallions on lower front/rear faces
-  const fLowFront = wallFrame(g, 'front', Z_LOW_1);
-  const fLowRear = wallFrame(g, 'rear', Z_LOW_0);
+  const fLowFront = semanticWallFrame(g, 'front', Z_LOW_1);
+  const fLowRear = semanticWallFrame(g, 'rear', Z_LOW_0);
   for (const [stamp, zFace, sign] of [
     [fLowFront, Z_LOW_1, 1],
     [fLowRear, Z_LOW_0, -1],
@@ -516,8 +541,8 @@ function _buildRoomKitBase(ctx = {}) {
   }
 
   // Upper arcade piers, voussoir rings, corbelled flume cornice & waterspouts
-  const fUpFront = wallFrame(g, 'front', Z_UP_1);
-  const fUpRear = wallFrame(g, 'rear', Z_UP_0);
+  const fUpFront = semanticWallFrame(g, 'front', Z_UP_1);
+  const fUpRear = semanticWallFrame(g, 'rear', Z_UP_0);
   for (const [stamp, zFace, sign] of [
     [fUpFront, Z_UP_1, 1],
     [fUpRear, Z_UP_0, -1],
@@ -601,7 +626,7 @@ function _buildRoomKitBase(ctx = {}) {
     clampBox(g, 4, 54, z0 + 1, 17, 56, z1 - 1, P.stoneCap);
   }
   // Rich relief on West (left) headwall face (x = 8)
-  const fWest = wallFrame(g, 'left', 8);
+  const fWest = semanticWallFrame(g, 'left', 8);
   for (const pz of [24, 82]) {
     steppedPier(fWest, { center: pz, base: 8, spring: 64, half: 3, stone: P.stoneLight, trim: P.stoneCap });
     steppedPier(fWest, { center: pz, base: 68, spring: 110, half: 3, stone: P.stoneLight, trim: P.stoneCap });
@@ -701,9 +726,9 @@ function _buildRoomKitBase(ctx = {}) {
   }
 
   // Tower horizontal stringcourses & machicolation cornice on Front, Rear, Right faces
-  const fTowFront = wallFrame(g, 'front', TZ1);
-  const fTowRear = wallFrame(g, 'rear', TZ0);
-  const fTowRight = wallFrame(g, 'right', TX1);
+  const fTowFront = semanticWallFrame(g, 'front', TZ1);
+  const fTowRear = semanticWallFrame(g, 'rear', TZ0);
+  const fTowRight = semanticWallFrame(g, 'right', TX1);
   for (const [stamp, u0, u1] of [
     [fTowFront, TX0, TX1],
     [fTowRear, TX0, TX1],

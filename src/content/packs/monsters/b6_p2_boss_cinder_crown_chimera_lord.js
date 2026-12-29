@@ -511,6 +511,46 @@ function _w7b_orig_buildVisual(ctx = {}) {
       tail_3: { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.16, 0.16] },
     },
   });
+
+  const _origBone = model.bone.bind(model);
+  model.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x8f261e, 'fur'], [0xb53c24, 'fur'], [0x321c1d, 'fur'], [0x221518, 'fur'], [0xc98646, 'fur'], [0xa45e32, 'scale'], [0xe6641c, 'emissive_rune'], [0xf59e24, 'emissive_rune'], [0xffd152, 'emissive_rune'], [0x2c1b1d, 'plaster'], [0x6b2822, 'plaster'], [0xf29f38, 'plaster'], [0x451b20, 'scale'], [0x692328, 'scale'], [0x561924, 'scale'], [0x7c222a, 'scale'], [0xc94d26, 'emissive_rune'], [0xe2c79d, 'plaster'], [0x251718, 'skin_living'], [0x3b6e3c, 'scale'], [0x8c2920, 'scale'], [0xc2b26b, 'scale'], [0x2e2420, 'skin_living'], [0x87323f, 'skin_living'], [0xda5c68, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /wing|tail/.test(bn) ? 'scale' : 'fur';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(model);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

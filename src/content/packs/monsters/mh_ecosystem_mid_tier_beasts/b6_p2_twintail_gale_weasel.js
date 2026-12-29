@@ -514,6 +514,46 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x22292e, 'fur'], [0x354047, 'fur'], [0x4b5c66, 'fur'], [0x556873, 'fur'], [0x607682, 'fur'], [0x7a96a3, 'fur'], [0x8fb0bf, 'fur'], [0xb5cfd9, 'fur'], [0xd9e3e8, 'fur'], [0xf2f7fa, 'fur'], [0x5ce0d4, 'emissive_rune'], [0xe6eff2, 'plaster'], [0xf7fbff, 'plaster'], [0x1e2429, 'skin_living'], [0x3b1b26, 'skin_living'], [0x8c4252, 'skin_living'], [0x2e2420, 'skin_living'], [0xd17382, 'skin_living'], [0x1e242a, 'plaster'], [0x607280, 'plaster']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /claw|fang/.test(bn) ? 'plaster' : 'fur';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
     if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
@@ -1027,7 +1067,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 152,
     maxPrimitives: 214,
-    sharedMaterialKeys: Object.freeze(['gale_fur', 'wind_blade', 'predator_claw']),
+    sharedMaterialKeys: Object.freeze(['fur', 'ice', 'plaster', 'stone', 'glaze', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

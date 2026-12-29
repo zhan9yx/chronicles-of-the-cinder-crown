@@ -37,7 +37,7 @@ const GRADE = 16; // 16 * 0.0625m = 1.00m solid bluestone foundation skirt -> mi
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 224;
 const DIM_Y = 180;
@@ -302,7 +302,7 @@ function buildFoundationAndLoadingDock(g) {
         const col = isCobble
           ? ((Math.floor(x / 4) + Math.floor(z / 4)) % 2 === 0 ? PAL.cobbleA : PAL.cobbleB)
           : ashlarTone(x, y, z, PAL.plinthA, PAL.plinthB, PAL.plinthTrim);
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, isCobble ? 'stone' : 'ashlar');
       }
     }
   }
@@ -315,48 +315,48 @@ function buildFoundationAndLoadingDock(g) {
         const col = isTop
           ? ((Math.floor(x / 5) + Math.floor(z / 5)) % 2 === 0 ? PAL.plinthTrim : PAL.cobbleA)
           : ashlarTone(x, y, z, PAL.plinthA, PAL.plinthB, PAL.plinthTrim);
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, 'ashlar');
       }
     }
   }
   // Heavy oak dock bumper rail along the front edge of the loading platform
-  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y - 2, PLATFORM_Y, PLAN_D + 16, PLAN_D + 17, PAL.timberDark);
+  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y - 2, PLATFORM_Y, PLAN_D + 16, PLAN_D + 17, PAL.timberDark, 'timber');
 
   // Front-West sloped timber hand-cart ramp rising from GRADE to PLATFORM_Y (x = 46..72, z = PLAN_D + 17 .. PLAN_D + 27)
   for (let step = 0; step < 10; step += 1) {
     const ry = PLATFORM_Y - Math.floor((step / 10) * (PLATFORM_Y - GRADE));
-    box(g, 46, 72, GRADE + 1, ry, PLAN_D + 17 + step, PLAN_D + 17 + step, step % 2 === 0 ? PAL.timberLight : PAL.timberDark);
+    box(g, 46, 72, GRADE + 1, ry, PLAN_D + 17 + step, PLAN_D + 17 + step, step % 2 === 0 ? PAL.timberLight : PAL.timberDark, 'timber');
   }
   // Ramp side guard curbs
-  box(g, 45, 46, GRADE + 1, PLATFORM_Y + 1, PLAN_D + 17, PLAN_D + 26, PAL.timberDark);
-  box(g, 72, 73, GRADE + 1, PLATFORM_Y + 1, PLAN_D + 17, PLAN_D + 26, PAL.timberDark);
+  box(g, 45, 46, GRADE + 1, PLATFORM_Y + 1, PLAN_D + 17, PLAN_D + 26, PAL.timberDark, 'timber');
+  box(g, 72, 73, GRADE + 1, PLATFORM_Y + 1, PLAN_D + 17, PLAN_D + 26, PAL.timberDark, 'timber');
 
   // Front-East broad cut-stone loading steps (x = 144..170, z = PLAN_D + 17 .. PLAN_D + 24)
   for (let s = 0; s < 3; s += 1) {
     const sy = PLATFORM_Y - s * 2;
-    box(g, 144, 170, GRADE + 1, sy, PLAN_D + 17 + s * 3, PLAN_D + 19 + s * 3, s === 0 ? PAL.plinthTrim : PAL.plinthA);
+    box(g, 144, 170, GRADE + 1, sy, PLAN_D + 17 + s * 3, PLAN_D + 19 + s * 3, s === 0 ? PAL.plinthTrim : PAL.plinthA, 'ashlar');
   }
 
   // Front dock cargo props: wooden crates, burlap grain sacks, banded ale casks & timber hand-cart
-  box(g, PLAN_A + 4, PLAN_A + 14, PLATFORM_Y + 1, PLATFORM_Y + 10, PLAN_D + 4, PLAN_D + 13, PAL.crateWood);
-  box(g, PLAN_A + 16, PLAN_A + 25, PLATFORM_Y + 1, PLATFORM_Y + 8, PLAN_D + 5, PLAN_D + 12, PAL.sackCloth);
-  box(g, PLAN_A + 6, PLAN_A + 13, PLATFORM_Y + 11, PLATFORM_Y + 17, PLAN_D + 5, PLAN_D + 11, PAL.crateWood);
+  box(g, PLAN_A + 4, PLAN_A + 14, PLATFORM_Y + 1, PLATFORM_Y + 10, PLAN_D + 4, PLAN_D + 13, PAL.crateWood, 'timber');
+  box(g, PLAN_A + 16, PLAN_A + 25, PLATFORM_Y + 1, PLATFORM_Y + 8, PLAN_D + 5, PLAN_D + 12, PAL.sackCloth, 'fabric');
+  box(g, PLAN_A + 6, PLAN_A + 13, PLATFORM_Y + 11, PLATFORM_Y + 17, PLAN_D + 5, PLAN_D + 11, PAL.crateWood, 'timber');
   // Hand-cart parked by the East dock steps
-  box(g, PLAN_B - 24, PLAN_B - 10, PLATFORM_Y + 3, PLATFORM_Y + 7, PLAN_D + 5, PLAN_D + 13, PAL.timberLight);
+  box(g, PLAN_B - 24, PLAN_B - 10, PLATFORM_Y + 3, PLATFORM_Y + 7, PLAN_D + 5, PLAN_D + 13, PAL.timberLight, 'timber');
   box(g, PLAN_B - 20, PLAN_B - 14, PLATFORM_Y + 1, PLATFORM_Y + 5, PLAN_D + 4, PLAN_D + 5, PAL.metalIron, MAT_METAL);
   box(g, PLAN_B - 20, PLAN_B - 14, PLATFORM_Y + 1, PLATFORM_Y + 5, PLAN_D + 13, PLAN_D + 14, PAL.metalIron, MAT_METAL);
-  box(g, PLAN_B - 10, PLAN_B - 2, PLATFORM_Y + 5, PLATFORM_Y + 6, PLAN_D + 6, PLAN_D + 7, PAL.timberDark);
-  box(g, PLAN_B - 10, PLAN_B - 2, PLATFORM_Y + 5, PLATFORM_Y + 6, PLAN_D + 11, PLAN_D + 12, PAL.timberDark);
+  box(g, PLAN_B - 10, PLAN_B - 2, PLATFORM_Y + 5, PLATFORM_Y + 6, PLAN_D + 6, PLAN_D + 7, PAL.timberDark, 'timber');
+  box(g, PLAN_B - 10, PLAN_B - 2, PLATFORM_Y + 5, PLATFORM_Y + 6, PLAN_D + 11, PLAN_D + 12, PAL.timberDark, 'timber');
 
   // Dressed bluestone plinth belt & chamfered coping around main depot walls
-  box(g, PLAN_A - 3, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_C + 2, PAL.plinthA);
-  box(g, PLAN_A - 3, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_D - 2, PLAN_D + 3, PAL.plinthA);
-  box(g, PLAN_A - 3, PLAN_A + 2, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_D + 3, PAL.plinthA);
-  box(g, PLAN_B - 2, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_D + 3, PAL.plinthA);
-  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_C + 1, PAL.plinthTrim);
-  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_D - 1, PLAN_D + 4, PAL.plinthTrim);
-  box(g, PLAN_A - 4, PLAN_A + 1, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_D + 4, PAL.plinthTrim);
-  box(g, PLAN_B - 1, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_D + 4, PAL.plinthTrim);
+  box(g, PLAN_A - 3, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_C + 2, PAL.plinthA, 'ashlar');
+  box(g, PLAN_A - 3, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_D - 2, PLAN_D + 3, PAL.plinthA, 'ashlar');
+  box(g, PLAN_A - 3, PLAN_A + 2, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_D + 3, PAL.plinthA, 'ashlar');
+  box(g, PLAN_B - 2, PLAN_B + 3, PLATFORM_Y, PLATFORM_Y + 12, PLAN_C - 3, PLAN_D + 3, PAL.plinthA, 'ashlar');
+  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_C + 1, PAL.plinthTrim, 'ashlar');
+  box(g, PLAN_A - 4, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_D - 1, PLAN_D + 4, PAL.plinthTrim, 'ashlar');
+  box(g, PLAN_A - 4, PLAN_A + 1, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_D + 4, PAL.plinthTrim, 'ashlar');
+  box(g, PLAN_B - 1, PLAN_B + 4, PLATFORM_Y + 12, PLATFORM_Y + 14, PLAN_C - 4, PLAN_D + 4, PAL.plinthTrim, 'ashlar');
 }
 
 function buildDepotShellAndSideWings(g, clothRaw) {
@@ -366,17 +366,19 @@ function buildDepotShellAndSideWings(g, clothRaw) {
     for (let x = PLAN_A; x <= PLAN_B; x += 1) {
       const isQuoin = x <= PLAN_A + 4 || x >= PLAN_B - 4;
       const base = isQuoin ? PAL.wallQuoin : isTimberBelt ? PAL.timberDark : PAL.wallPrimary;
+      const m1 = isQuoin ? 'ashlar' : isTimberBelt ? 'timber' : 'plaster';
       for (let t = 0; t < 5; t += 1) {
-        g.set(x, y, PLAN_C + t, t === 0 ? base : PAL.wallSecondary);
-        g.set(x, y, PLAN_D - t, t === 0 ? base : PAL.wallSecondary);
+        g.set(x, y, PLAN_C + t, t === 0 ? base : PAL.wallSecondary, t === 0 ? m1 : 'plaster');
+        g.set(x, y, PLAN_D - t, t === 0 ? base : PAL.wallSecondary, t === 0 ? m1 : 'plaster');
       }
     }
     for (let z = PLAN_C; z <= PLAN_D; z += 1) {
       const isQuoin = z <= PLAN_C + 4 || z >= PLAN_D - 4;
       const base = isQuoin ? PAL.wallQuoin : isTimberBelt ? PAL.timberDark : PAL.wallPrimary;
+      const m2 = isQuoin ? 'ashlar' : isTimberBelt ? 'timber' : 'plaster';
       for (let t = 0; t < 5; t += 1) {
-        g.set(PLAN_A + t, y, z, t === 0 ? base : PAL.wallSecondary);
-        g.set(PLAN_B - t, y, z, t === 0 ? base : PAL.wallSecondary);
+        g.set(PLAN_A + t, y, z, t === 0 ? base : PAL.wallSecondary, t === 0 ? m2 : 'plaster');
+        g.set(PLAN_B - t, y, z, t === 0 ? base : PAL.wallSecondary, t === 0 ? m2 : 'plaster');
       }
     }
   }
@@ -387,10 +389,10 @@ function buildDepotShellAndSideWings(g, clothRaw) {
   const jC = PLAN_C - 4;
   const jD = PLAN_D + 4;
 
-  box(g, jA, jB, FLOOR2_Y - 3, FLOOR2_Y, jC, jD, PAL.timberDark);
+  box(g, jA, jB, FLOOR2_Y - 3, FLOOR2_Y, jC, jD, PAL.timberDark, 'timber');
   for (let z = PLAN_C + 5; z <= PLAN_D - 5; z += 1) {
     for (let x = PLAN_A + 5; x <= PLAN_B - 5; x += 1) {
-      g.set(x, FLOOR2_Y, z, z % 4 === 0 ? PAL.timberDark : PAL.timberLight);
+      g.set(x, FLOOR2_Y, z, z % 4 === 0 ? PAL.timberDark : PAL.timberLight, 'timber');
     }
   }
 
@@ -399,7 +401,7 @@ function buildDepotShellAndSideWings(g, clothRaw) {
       const zBase = side < 0 ? PLAN_C : PLAN_D;
       for (let k = 0; k < 5; k += 1) {
         const proj = Math.min(4, Math.floor((k + 1) * 0.9));
-        box(g, x - 1, x + 1, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, zBase, zBase + side * proj, PAL.timberDark);
+        box(g, x - 1, x + 1, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, zBase, zBase + side * proj, PAL.timberDark, 'timber');
       }
     }
   }
@@ -408,7 +410,7 @@ function buildDepotShellAndSideWings(g, clothRaw) {
       const xBase = side < 0 ? PLAN_A : PLAN_B;
       for (let k = 0; k < 5; k += 1) {
         const proj = Math.min(4, Math.floor((k + 1) * 0.9));
-        box(g, xBase, xBase + side * proj, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, z - 1, z + 1, PAL.timberDark);
+        box(g, xBase, xBase + side * proj, FLOOR2_Y - 8 + k, FLOOR2_Y - 8 + k, z - 1, z + 1, PAL.timberDark, 'timber');
       }
     }
   }
@@ -420,18 +422,20 @@ function buildDepotShellAndSideWings(g, clothRaw) {
       const isPost = Math.abs((x - jA) % 18) <= 1 || x <= jA + 3 || x >= jB - 3;
       const isBrace = y > FLOOR2_Y + 23 && y < PLATE_Y - 2 && Math.abs(((x - jA) % 18) - Math.floor((y - FLOOR2_Y - 23) * 0.7)) <= 1;
       const col = isRail || isPost || isBrace ? PAL.timberDark : PAL.wallPrimary;
+      const m3 = (isRail || isPost || isBrace) ? 'timber' : 'plaster';
       for (let t = 0; t < 4; t += 1) {
-        g.set(x, y, jC + t, t === 0 ? col : PAL.wallSecondary);
-        g.set(x, y, jD - t, t === 0 ? col : PAL.wallSecondary);
+        g.set(x, y, jC + t, t === 0 ? col : PAL.wallSecondary, t === 0 ? m3 : 'plaster');
+        g.set(x, y, jD - t, t === 0 ? col : PAL.wallSecondary, t === 0 ? m3 : 'plaster');
       }
     }
     for (let z = jC; z <= jD; z += 1) {
       const isPost = Math.abs((z - jC) % 16) <= 1 || z <= jC + 3 || z >= jD - 3;
       const isBrace = y > FLOOR2_Y + 23 && y < PLATE_Y - 2 && Math.abs(((z - jC) % 16) - Math.floor((y - FLOOR2_Y - 23) * 0.7)) <= 1;
       const col = isRail || isPost || isBrace ? PAL.timberDark : PAL.wallPrimary;
+      const m4 = (isRail || isPost || isBrace) ? 'timber' : 'plaster';
       for (let t = 0; t < 4; t += 1) {
-        g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary);
-        g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary);
+        g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary, t === 0 ? m4 : 'plaster');
+        g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary, t === 0 ? m4 : 'plaster');
       }
     }
   }
@@ -442,23 +446,23 @@ function buildDepotShellAndSideWings(g, clothRaw) {
 
   // Heavy 1F interior oak ceiling joists
   for (let z = PLAN_C + 16; z <= PLAN_D - 16; z += 22) {
-    box(g, PLAN_A + 5, PLAN_B - 5, FLOOR2_Y - 5, FLOOR2_Y - 3, z - 1, z + 1, PAL.timberDark);
+    box(g, PLAN_A + 5, PLAN_B - 5, FLOOR2_Y - 5, FLOOR2_Y - 3, z - 1, z + 1, PAL.timberDark, 'timber');
   }
 
   // East (+X) Merchant Reception & Weigh-In Trade Counter Porch (x = PLAN_B .. PLAN_B + 18, z = 62 .. 128)
   const ex1 = PLAN_B + 16;
   for (const pz of [66, 96, 126]) {
-    box(g, ex1 - 2, ex1 + 1, PLATFORM_Y + 1, FLOOR2_Y - 12, pz - 2, pz + 2, PAL.timberDark);
-    box(g, ex1 - 3, ex1 + 2, PLATFORM_Y + 1, PLATFORM_Y + 6, pz - 3, pz + 3, PAL.plinthTrim);
+    box(g, ex1 - 2, ex1 + 1, PLATFORM_Y + 1, FLOOR2_Y - 12, pz - 2, pz + 2, PAL.timberDark, 'timber');
+    box(g, ex1 - 3, ex1 + 2, PLATFORM_Y + 1, PLATFORM_Y + 6, pz - 3, pz + 3, PAL.plinthTrim, 'ashlar');
   }
   // Sloped terracotta-and-slate porch roof over East trade counter
   for (let step = 0; step <= 19; step += 1) {
     const ry = FLOOR2_Y - 2 - Math.floor(step * 0.58);
-    box(g, PLAN_B + step, PLAN_B + step, ry, ry + 1, 62, 130, roofTileTone(PLAN_B + step, ry, 96));
+    box(g, PLAN_B + step, PLAN_B + step, ry, ry + 1, 62, 130, roofTileTone(PLAN_B + step, ry, 96), 'tile');
   }
   // Exterior oak merchant counter & brass weigh-in scale
-  box(g, PLAN_B + 6, PLAN_B + 13, PLATFORM_Y + 1, PLATFORM_Y + 13, 74, 118, PAL.timberDark);
-  box(g, PLAN_B + 5, PLAN_B + 14, PLATFORM_Y + 13, PLATFORM_Y + 15, 72, 120, PAL.timberLight);
+  box(g, PLAN_B + 6, PLAN_B + 13, PLATFORM_Y + 1, PLATFORM_Y + 13, 74, 118, PAL.timberDark, 'timber');
+  box(g, PLAN_B + 5, PLAN_B + 14, PLATFORM_Y + 13, PLATFORM_Y + 15, 72, 120, PAL.timberLight, 'timber');
   // Hanging brass merchant balance scale
   box(g, PLAN_B + 9, PLAN_B + 10, PLATFORM_Y + 15, PLATFORM_Y + 23, 94, 96, PAL.metalBronze, MAT_METAL);
   box(g, PLAN_B + 9, PLAN_B + 10, PLATFORM_Y + 21, PLATFORM_Y + 22, 88, 102, PAL.metalBronze, MAT_METAL);
@@ -466,18 +470,18 @@ function buildDepotShellAndSideWings(g, clothRaw) {
   // West (-X) Covered Merchant Trade-Stall Arcade (x = PLAN_A - 14 .. PLAN_A, z = 54 .. 116)
   const wx0 = PLAN_A - 12;
   for (const pz of [56, 86, 114]) {
-    box(g, wx0 - 1, wx0 + 2, GRADE + 1, FLOOR2_Y - 12, pz - 2, pz + 2, PAL.timberDark);
-    box(g, wx0 - 2, wx0 + 3, GRADE + 1, GRADE + 6, pz - 3, pz + 3, PAL.plinthTrim);
+    box(g, wx0 - 1, wx0 + 2, GRADE + 1, FLOOR2_Y - 12, pz - 2, pz + 2, PAL.timberDark, 'timber');
+    box(g, wx0 - 2, wx0 + 3, GRADE + 1, GRADE + 6, pz - 3, pz + 3, PAL.plinthTrim, 'ashlar');
   }
   for (let step = 0; step <= 16; step += 1) {
     const ry = FLOOR2_Y - 2 - Math.floor(step * 0.62);
-    box(g, PLAN_A - step, PLAN_A - step, ry, ry + 1, 52, 118, roofTileTone(PLAN_A - step, ry, 84));
+    box(g, PLAN_A - step, PLAN_A - step, ry, ry + 1, 52, 118, roofTileTone(PLAN_A - step, ry, 84), 'tile');
   }
   // West trade stall counters loaded with crates & cloth bolts
-  box(g, PLAN_A - 9, PLAN_A - 2, GRADE + 1, GRADE + 13, 62, 108, PAL.timberDark);
-  box(g, PLAN_A - 10, PLAN_A - 1, GRADE + 13, GRADE + 14, 60, 110, PAL.timberLight);
-  box(g, PLAN_A - 8, PLAN_A - 3, GRADE + 15, GRADE + 20, 66, 78, PAL.sackCloth);
-  box(g, PLAN_A - 8, PLAN_A - 3, GRADE + 15, GRADE + 21, 90, 102, PAL.crateWood);
+  box(g, PLAN_A - 9, PLAN_A - 2, GRADE + 1, GRADE + 13, 62, 108, PAL.timberDark, 'timber');
+  box(g, PLAN_A - 10, PLAN_A - 1, GRADE + 13, GRADE + 14, 60, 110, PAL.timberLight, 'timber');
+  box(g, PLAN_A - 8, PLAN_A - 3, GRADE + 15, GRADE + 20, 66, 78, PAL.sackCloth, 'fabric');
+  box(g, PLAN_A - 8, PLAN_A - 3, GRADE + 15, GRADE + 21, 90, 102, PAL.crateWood, 'timber');
 
   // Striped stall weather awnings (`clothParts`) hanging from East & West porch eaves
   clothRaw.push({ gx: ex1 + 2, gy: FLOOR2_Y - 16, gz: 96, rot: [0, Math.PI * 0.5, 0], size: [3.2, 0.75], tint: PAL.awningA });
@@ -493,7 +497,7 @@ function buildCountingHouseChimneyWithHollowFlue(g) {
     const isStepCap = y === 28 || y === 48 || y === 62;
     for (let z = cz - half; z <= cz + half; z += 1) {
       for (let x = cx - half; x <= cx + half; x += 1) {
-        g.set(x, y, z, isStepCap ? PAL.plinthTrim : ashlarTone(x, y, z, PAL.plinthA, PAL.plinthB, PAL.plinthTrim));
+        g.set(x, y, z, isStepCap ? PAL.plinthTrim : ashlarTone(x, y, z, PAL.plinthA, PAL.plinthB, PAL.plinthTrim), 'ashlar');
       }
     }
   }
@@ -507,9 +511,9 @@ function buildCountingHouseChimneyWithHollowFlue(g) {
         if (isBand && onOuter) {
           g.set(x, y, z, PAL.metalIron, MAT_METAL);
         } else if (isCrown && onOuter) {
-          g.set(x, y, z, y === CHIMNEY_TOP_Y ? PAL.plinthTrim : PAL.chimneyBrickAlt);
+          g.set(x, y, z, y === CHIMNEY_TOP_Y ? PAL.plinthTrim : PAL.chimneyBrickAlt, y === CHIMNEY_TOP_Y ? 'ashlar' : 'tile');
         } else {
-          g.set(x, y, z, brickTone(x, y, z));
+          g.set(x, y, z, brickTone(x, y, z), 'tile');
         }
       }
     }
@@ -521,7 +525,7 @@ function buildCountingHouseChimneyWithHollowFlue(g) {
   // Interior hearth firebox opening into 1F counting house (West side of chimney stack)
   clearBox(g, PLAN_B - 8, cx + 1, PLATFORM_Y + 2, PLATFORM_Y + 18, cz - 5, cz + 5);
   box(g, cx - 3, cx + 2, PLATFORM_Y + 2, PLATFORM_Y + 5, cz - 3, cz + 3, PAL.hearthGlow, MAT_LAMP);
-  box(g, PLAN_B - 9, PLAN_B - 4, PLATFORM_Y + 19, PLATFORM_Y + 21, cz - 7, cz + 7, PAL.timberDark);
+  box(g, PLAN_B - 9, PLAN_B - 4, PLATFORM_Y + 19, PLATFORM_Y + 21, cz - 7, cz + 7, PAL.timberDark, 'timber');
 }
 
 function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
@@ -544,7 +548,7 @@ function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
       if (x >= CHIM.cx - 7 && x <= CHIM.cx + 7 && z >= CHIM.cz - 7 && z <= CHIM.cz + 7) continue;
       for (let t = 0; t < 3; t += 1) {
         const y = roofY - t;
-        g.set(x, y, z, t === 0 ? roofTileTone(x, y, z) : PAL.timberDark);
+        g.set(x, y, z, t === 0 ? roofTileTone(x, y, z) : PAL.timberDark, t === 0 ? 'tile' : 'timber');
       }
     }
     if (z >= jC && z <= jD) {
@@ -552,14 +556,15 @@ function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
         const isPost = Math.abs((z - PLAN_ZMID) % 14) <= 1;
         const isCollar = y === PLATE_Y + 14 || y === PLATE_Y + 15;
         const col = isPost || isCollar ? PAL.timberDark : PAL.wallPrimary;
+        const m5 = (isPost || isCollar) ? 'timber' : 'plaster';
         for (let t = 0; t < 3; t += 1) {
-          g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary);
-          g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary);
+          g.set(jA + t, y, z, t === 0 ? col : PAL.wallSecondary, t === 0 ? m5 : 'plaster');
+          g.set(jB - t, y, z, t === 0 ? col : PAL.wallSecondary, t === 0 ? m5 : 'plaster');
         }
       }
     }
   }
-  box(g, eaveA - 1, eaveB + 1, RIDGE_Y, RIDGE_Y + 2, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.roofRidge);
+  box(g, eaveA - 1, eaveB + 1, RIDGE_Y, RIDGE_Y + 2, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.roofRidge, 'tile');
   for (const fx of [eaveA, eaveB]) {
     box(g, fx - 1, fx + 1, RIDGE_Y + 3, RIDGE_Y + 9, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.metalIron, MAT_METAL);
   }
@@ -571,31 +576,31 @@ function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
     for (let y = PLATE_Y - 2; y < gy; y += 1) {
       const isTimber = Math.abs(dx) >= 18 || Math.abs(dx) % 10 <= 1 || y === PLATE_Y - 1;
       const col = isTimber ? PAL.timberDark : PAL.wallPrimary;
-      box(g, PLAN_MID + dx, PLAN_MID + dx, y, y, jD - 14, jD + 2, col);
+      box(g, PLAN_MID + dx, PLAN_MID + dx, y, y, jD - 14, jD + 2, col, isTimber ? 'timber' : 'plaster');
     }
     // Overhanging gable roof hood sheltering the cantilevered hoist beam
     for (let z = jD - 16; z <= jD + 22; z += 1) {
-      g.set(PLAN_MID + dx, gy, z, roofTileTone(PLAN_MID + dx, gy, z));
-      g.set(PLAN_MID + dx, gy - 1, z, PAL.timberDark);
+      g.set(PLAN_MID + dx, gy, z, roofTileTone(PLAN_MID + dx, gy, z), 'tile');
+      g.set(PLAN_MID + dx, gy - 1, z, PAL.timberDark, 'timber');
     }
   }
-  box(g, PLAN_MID - 1, PLAN_MID + 1, hPeakY, hPeakY + 2, jD - 16, jD + 23, PAL.roofRidge);
+  box(g, PLAN_MID - 1, PLAN_MID + 1, hPeakY, hPeakY + 2, jD - 16, jD + 23, PAL.roofRidge, 'tile');
 
   // 2F Loft Freight Loading Archway directly below the hoist dormer
   clearBox(g, PLAN_MID - 12, PLAN_MID + 12, FLOOR2_Y + 1, FLOOR2_Y + 32, jD - 6, jD + 4);
-  box(g, PLAN_MID - 14, PLAN_MID - 12, FLOOR2_Y + 1, FLOOR2_Y + 33, jD - 1, jD + 2, PAL.timberDark);
-  box(g, PLAN_MID + 12, PLAN_MID + 14, FLOOR2_Y + 1, FLOOR2_Y + 33, jD - 1, jD + 2, PAL.timberDark);
+  box(g, PLAN_MID - 14, PLAN_MID - 12, FLOOR2_Y + 1, FLOOR2_Y + 33, jD - 1, jD + 2, PAL.timberDark, 'timber');
+  box(g, PLAN_MID + 12, PLAN_MID + 14, FLOOR2_Y + 1, FLOOR2_Y + 33, jD - 1, jD + 2, PAL.timberDark, 'timber');
   // Open loft double shutters swung outward
-  box(g, PLAN_MID - 22, PLAN_MID - 14, FLOOR2_Y + 2, FLOOR2_Y + 31, jD + 1, jD + 3, PAL.shutterHex);
-  box(g, PLAN_MID + 14, PLAN_MID + 22, FLOOR2_Y + 2, FLOOR2_Y + 31, jD + 1, jD + 3, PAL.shutterHex);
+  box(g, PLAN_MID - 22, PLAN_MID - 14, FLOOR2_Y + 2, FLOOR2_Y + 31, jD + 1, jD + 3, PAL.shutterHex, 'timber');
+  box(g, PLAN_MID + 14, PLAN_MID + 22, FLOOR2_Y + 2, FLOOR2_Y + 31, jD + 1, jD + 3, PAL.shutterHex, 'timber');
 
   // 100% 6-Connected Cantilevered Oak Hoist Beam + Brass/Iron Pulley Wheel (`kineticParts`) + Suspended Cargo Crate
   const beamY = hPeakY - 10;
-  box(g, PLAN_MID - 3, PLAN_MID + 3, beamY, beamY + 4, jD - 6, jD + 24, PAL.timberDark);
+  box(g, PLAN_MID - 3, PLAN_MID + 3, beamY, beamY + 4, jD - 6, jD + 24, PAL.timberDark, 'timber');
   box(g, PLAN_MID - 4, PLAN_MID + 4, beamY - 1, beamY, jD + 2, jD + 24, PAL.metalIron, MAT_METAL);
   // Diagonal knee brace supporting hoist beam from below
   for (let k = 0; k < 12; k += 1) {
-    box(g, PLAN_MID - 2, PLAN_MID + 2, beamY - 12 + k, beamY - 10 + k, jD + 2 + k, jD + 4 + k, PAL.timberDark);
+    box(g, PLAN_MID - 2, PLAN_MID + 2, beamY - 12 + k, beamY - 10 + k, jD + 2 + k, jD + 4 + k, PAL.timberDark, 'timber');
   }
   // Pulley wheel mounted at beam tip (`z = jD + 20`)
   const pulZ = jD + 20;
@@ -612,8 +617,8 @@ function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
     radius: 3.5 * VS,
   });
   // Thick hoist rope descending to a suspended banded freight crate (100% 6-connected)
-  box(g, PLAN_MID - 1, PLAN_MID + 1, FLOOR2_Y + 4, beamY - 7, pulZ - 1, pulZ + 1, PAL.sackCloth);
-  box(g, PLAN_MID - 7, PLAN_MID + 7, FLOOR2_Y - 8, FLOOR2_Y + 4, pulZ - 6, pulZ + 6, PAL.crateWood);
+  box(g, PLAN_MID - 1, PLAN_MID + 1, FLOOR2_Y + 4, beamY - 7, pulZ - 1, pulZ + 1, PAL.sackCloth, 'fabric');
+  box(g, PLAN_MID - 7, PLAN_MID + 7, FLOOR2_Y - 8, FLOOR2_Y + 4, pulZ - 6, pulZ + 6, PAL.crateWood, 'timber');
   box(g, PLAN_MID - 8, PLAN_MID + 8, FLOOR2_Y - 3, FLOOR2_Y - 2, pulZ - 7, pulZ + 7, PAL.metalIron, MAT_METAL);
 
   // Twin Rear (-Z) Pitched Roof Dormer Windows
@@ -622,14 +627,14 @@ function buildRoofAndFrontGableHoist(g, glassRaw, kineticRaw) {
     const yTop = PLATE_Y + 20;
     const faceZ = jC + 2;
     const innerZ = jC + 18;
-    box(g, dx - 9, dx + 9, yBase, yTop, faceZ, innerZ, PAL.wallPrimary);
-    box(g, dx - 9, dx - 8, yBase, yTop, faceZ - 1, faceZ, PAL.timberDark);
-    box(g, dx + 8, dx + 9, yBase, yTop, faceZ - 1, faceZ, PAL.timberDark);
+    box(g, dx - 9, dx + 9, yBase, yTop, faceZ, innerZ, PAL.wallPrimary, 'plaster');
+    box(g, dx - 9, dx - 8, yBase, yTop, faceZ - 1, faceZ, PAL.timberDark, 'timber');
+    box(g, dx + 8, dx + 9, yBase, yTop, faceZ - 1, faceZ, PAL.timberDark, 'timber');
     clearBox(g, dx - 5, dx + 5, yBase + 3, yTop - 3, faceZ - 2, faceZ + 2);
-    box(g, dx, dx, yBase + 3, yTop - 3, faceZ, faceZ + 1, PAL.timberDark);
+    box(g, dx, dx, yBase + 3, yTop - 3, faceZ, faceZ + 1, PAL.timberDark, 'timber');
     for (let rx = -11; rx <= 11; rx += 1) {
       const dy = yTop + 8 - Math.round(Math.abs(rx) * 0.65);
-      box(g, dx + rx, dx + rx, dy, dy + 1, faceZ - 3, innerZ, PAL.roofMain);
+      box(g, dx + rx, dx + rx, dy, dy + 1, faceZ - 3, innerZ, PAL.roofMain, 'tile');
     }
     glassRaw.push({
       gx: dx,
@@ -647,14 +652,14 @@ function carveRecessedWindow(g, face, plane, center, sillY, wHalf, h, glassRaw) 
   if (face === 'front' || face === 'rear') {
     const dir = face === 'front' ? 1 : -1;
     clearBox(g, center - wHalf, center + wHalf, sillY, topY, plane - dir * 5, plane + dir * 1);
-    box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - dir * 1, plane + dir * 2, PAL.plinthTrim);
-    box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 2, plane - dir * 1, plane + dir * 2, PAL.plinthTrim);
-    box(g, center - wHalf - 1, center - wHalf, sillY, topY, plane - dir * 1, plane + dir * 1, PAL.timberDark);
-    box(g, center + wHalf, center + wHalf + 1, sillY, topY, plane - dir * 1, plane + dir * 1, PAL.timberDark);
-    box(g, center, center, sillY, topY, plane - dir * 2, plane - dir * 1, PAL.timberDark);
-    box(g, center - wHalf, center + wHalf, sillY + Math.floor(h * 0.5), sillY + Math.floor(h * 0.5), plane - dir * 2, plane - dir * 1, PAL.timberDark);
-    box(g, center - wHalf - 5, center - wHalf - 2, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterHex);
-    box(g, center + wHalf + 2, center + wHalf + 5, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterHex);
+    box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - dir * 1, plane + dir * 2, PAL.plinthTrim, 'ashlar');
+    box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 2, plane - dir * 1, plane + dir * 2, PAL.plinthTrim, 'ashlar');
+    box(g, center - wHalf - 1, center - wHalf, sillY, topY, plane - dir * 1, plane + dir * 1, PAL.timberDark, 'timber');
+    box(g, center + wHalf, center + wHalf + 1, sillY, topY, plane - dir * 1, plane + dir * 1, PAL.timberDark, 'timber');
+    box(g, center, center, sillY, topY, plane - dir * 2, plane - dir * 1, PAL.timberDark, 'timber');
+    box(g, center - wHalf, center + wHalf, sillY + Math.floor(h * 0.5), sillY + Math.floor(h * 0.5), plane - dir * 2, plane - dir * 1, PAL.timberDark, 'timber');
+    box(g, center - wHalf - 5, center - wHalf - 2, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterHex, 'timber');
+    box(g, center + wHalf + 2, center + wHalf + 5, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterHex, 'timber');
     glassRaw.push({
       gx: center,
       gy: sillY + h * 0.5,
@@ -666,14 +671,14 @@ function carveRecessedWindow(g, face, plane, center, sillY, wHalf, h, glassRaw) 
   } else {
     const dir = face === 'right' ? 1 : -1;
     clearBox(g, plane - dir * 5, plane + dir * 1, sillY, topY, center - wHalf, center + wHalf);
-    box(g, plane - dir * 1, plane + dir * 2, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, PAL.plinthTrim);
-    box(g, plane - dir * 1, plane + dir * 2, topY + 1, topY + 2, center - wHalf - 2, center + wHalf + 2, PAL.plinthTrim);
-    box(g, plane - dir * 1, plane + dir * 1, sillY, topY, center - wHalf - 1, center - wHalf, PAL.timberDark);
-    box(g, plane - dir * 1, plane + dir * 1, sillY, topY, center + wHalf, center + wHalf + 1, PAL.timberDark);
-    box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, PAL.timberDark);
-    box(g, plane - dir * 2, plane - dir * 1, sillY + Math.floor(h * 0.5), sillY + Math.floor(h * 0.5), center - wHalf, center + wHalf, PAL.timberDark);
-    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center - wHalf - 5, center - wHalf - 2, PAL.shutterHex);
-    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center + wHalf + 2, center + wHalf + 5, PAL.shutterHex);
+    box(g, plane - dir * 1, plane + dir * 2, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, PAL.plinthTrim, 'ashlar');
+    box(g, plane - dir * 1, plane + dir * 2, topY + 1, topY + 2, center - wHalf - 2, center + wHalf + 2, PAL.plinthTrim, 'ashlar');
+    box(g, plane - dir * 1, plane + dir * 1, sillY, topY, center - wHalf - 1, center - wHalf, PAL.timberDark, 'timber');
+    box(g, plane - dir * 1, plane + dir * 1, sillY, topY, center + wHalf, center + wHalf + 1, PAL.timberDark, 'timber');
+    box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, PAL.timberDark, 'timber');
+    box(g, plane - dir * 2, plane - dir * 1, sillY + Math.floor(h * 0.5), sillY + Math.floor(h * 0.5), center - wHalf, center + wHalf, PAL.timberDark, 'timber');
+    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center - wHalf - 5, center - wHalf - 2, PAL.shutterHex, 'timber');
+    box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center + wHalf + 2, center + wHalf + 5, PAL.shutterHex, 'timber');
     glassRaw.push({
       gx: plane - dir * 1.5,
       gy: sillY + h * 0.5,
@@ -697,7 +702,8 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
     const ah = Math.round(Math.sqrt(Math.max(0, 20 * 20 - dx * dx)) * 0.45);
     clearBox(g, PLAN_MID + dx, PLAN_MID + dx, PLATFORM_Y + 34, PLATFORM_Y + 34 + ah, PLAN_D - 6, PLAN_D + 5);
   }
-  const frontStamp = wallFrame(g, 'front', PLAN_D);
+  const _frontStampRaw = wallFrame(g, 'front', PLAN_D);
+  const frontStamp = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _frontStampRaw(u0, v0, d0, u1, v1, d1, color, key);
   steppedPier(frontStamp, { center: PLAN_MID - 23, base: PLATFORM_Y, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
   steppedPier(frontStamp, { center: PLAN_MID + 23, base: PLATFORM_Y, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
   archRing(frontStamp, {
@@ -711,8 +717,8 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
     key: PAL.metalBronze,
   });
   // Heavy open oak warehouse doors swung outward with iron strap hinges
-  box(g, PLAN_MID - 20, PLAN_MID - 18, PLATFORM_Y + 2, PLATFORM_Y + 33, PLAN_D + 1, PLAN_D + 12, PAL.timberDark);
-  box(g, PLAN_MID + 18, PLAN_MID + 20, PLATFORM_Y + 2, PLATFORM_Y + 33, PLAN_D + 1, PLAN_D + 12, PAL.timberDark);
+  box(g, PLAN_MID - 20, PLAN_MID - 18, PLATFORM_Y + 2, PLATFORM_Y + 33, PLAN_D + 1, PLAN_D + 12, PAL.timberDark, 'timber');
+  box(g, PLAN_MID + 18, PLAN_MID + 20, PLATFORM_Y + 2, PLATFORM_Y + 33, PLAN_D + 1, PLAN_D + 12, PAL.timberDark, 'timber');
   for (const hy of [PLATFORM_Y + 8, PLATFORM_Y + 20, PLATFORM_Y + 30]) {
     box(g, PLAN_MID - 21, PLAN_MID - 17, hy, hy + 1, PLAN_D + 1, PLAN_D + 11, PAL.metalIron, MAT_METAL);
     box(g, PLAN_MID + 17, PLAN_MID + 21, hy, hy + 1, PLAN_D + 1, PLAN_D + 11, PAL.metalIron, MAT_METAL);
@@ -726,7 +732,8 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
 
   // 2. Rear (-Z) Secondary Freight Outfeed Portal + Timber Canopy + 2F Inspection Balcony
   clearBox(g, PLAN_MID - 14, PLAN_MID + 14, PLATFORM_Y + 1, PLATFORM_Y + 30, PLAN_C - 5, PLAN_C + 6);
-  const rearStamp = wallFrame(g, 'rear', PLAN_C);
+  const _rearStampRaw = wallFrame(g, 'rear', PLAN_C);
+  const rearStamp = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rearStampRaw(u0, v0, d0, u1, v1, d1, color, key);
   steppedPier(rearStamp, { center: PLAN_MID - 17, base: PLATFORM_Y, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
   steppedPier(rearStamp, { center: PLAN_MID + 17, base: PLATFORM_Y, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
   archRing(rearStamp, {
@@ -740,22 +747,24 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
     key: PAL.metalBronze,
   });
   for (const px of [PLAN_MID - 18, PLAN_MID + 18]) {
-    box(g, px - 2, px + 2, GRADE + 1, FLOOR2_Y - 12, PLAN_C - 13, PLAN_C - 10, PAL.timberDark);
+    box(g, px - 2, px + 2, GRADE + 1, FLOOR2_Y - 12, PLAN_C - 13, PLAN_C - 10, PAL.timberDark, 'timber');
   }
   for (let step = 0; step <= 14; step += 1) {
     const py = FLOOR2_Y - 3 - Math.floor(step * 0.55);
-    box(g, PLAN_MID - 22, PLAN_MID + 22, py, py + 1, PLAN_C - step, PLAN_C - step, roofTileTone(PLAN_MID, py, PLAN_C - step));
+    box(g, PLAN_MID - 22, PLAN_MID + 22, py, py + 1, PLAN_C - step, PLAN_C - step, roofTileTone(PLAN_MID, py, PLAN_C - step), 'tile');
   }
   // Rear 2F projecting timber balcony
-  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y - 1, FLOOR2_Y + 1, jC - 8, jC - 1, PAL.timberDark);
+  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y - 1, FLOOR2_Y + 1, jC - 8, jC - 1, PAL.timberDark, 'timber');
   for (let bx = PLAN_MID - 16; bx <= PLAN_MID + 16; bx += 4) {
-    box(g, bx, bx + 1, FLOOR2_Y + 2, FLOOR2_Y + 11, jC - 8, jC - 7, PAL.timberLight);
+    box(g, bx, bx + 1, FLOOR2_Y + 2, FLOOR2_Y + 11, jC - 8, jC - 7, PAL.timberLight, 'timber');
   }
-  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y + 11, FLOOR2_Y + 13, jC - 8, jC - 6, PAL.timberDark);
+  box(g, PLAN_MID - 18, PLAN_MID + 18, FLOOR2_Y + 11, FLOOR2_Y + 13, jC - 8, jC - 6, PAL.timberDark, 'timber');
 
   // 3. Stepped Corner Piers on All 4 Facades
-  const leftStamp = wallFrame(g, 'left', PLAN_A);
-  const rightStamp = wallFrame(g, 'right', PLAN_B);
+  const _leftStampRaw = wallFrame(g, 'left', PLAN_A);
+  const leftStamp = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _leftStampRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _rightStampRaw = wallFrame(g, 'right', PLAN_B);
+  const rightStamp = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rightStampRaw(u0, v0, d0, u1, v1, d1, color, key);
   for (const px of [PLAN_A + 4, PLAN_B - 4]) {
     steppedPier(frontStamp, { center: px, base: PLATFORM_Y, spring: FLOOR2_Y - 3, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
     steppedPier(rearStamp, { center: px, base: PLATFORM_Y, spring: FLOOR2_Y - 3, half: 4, stone: PAL.plinthA, trim: PAL.plinthTrim });
@@ -782,32 +791,32 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
 
   // Projecting 2F oak half-timber pilasters & horizontal stringcourses on all 4 sides
   for (const px of [PLAN_A + 4, PLAN_A + 46, PLAN_B - 46, PLAN_B - 4]) {
-    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jC - 3, jC - 1, PAL.timberDark);
-    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jD + 1, jD + 3, PAL.timberDark);
+    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jC - 3, jC - 1, PAL.timberDark, 'timber');
+    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jD + 1, jD + 3, PAL.timberDark, 'timber');
   }
   for (const pz of [34, 68, 100, 134]) {
-    box(g, jA - 3, jA - 1, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark);
-    box(g, jB + 1, jB + 3, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark);
+    box(g, jA - 3, jA - 1, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark, 'timber');
+    box(g, jB + 1, jB + 3, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberDark, 'timber');
   }
   for (const sy of [FLOOR2_Y + 8, FLOOR2_Y + 36, PLATE_Y - 2]) {
-    box(g, jA, jB, sy, sy + 1, jC - 2, jC - 1, PAL.timberLight);
-    box(g, jA, jB, sy, sy + 1, jD + 1, jD + 2, PAL.timberLight);
-    box(g, jA - 2, jA - 1, sy, sy + 1, jC, jD, PAL.timberLight);
-    box(g, jB + 1, jB + 2, sy, sy + 1, jC, jD, PAL.timberLight);
+    box(g, jA, jB, sy, sy + 1, jC - 2, jC - 1, PAL.timberLight, 'timber');
+    box(g, jA, jB, sy, sy + 1, jD + 1, jD + 2, PAL.timberLight, 'timber');
+    box(g, jA - 2, jA - 1, sy, sy + 1, jC, jD, PAL.timberLight, 'timber');
+    box(g, jB + 1, jB + 2, sy, sy + 1, jC, jD, PAL.timberLight, 'timber');
   }
 
   // Projecting West & East gable louver dormers for strong side relief
   for (const side of [-1, 1]) {
     const gx0 = side < 0 ? jA - 6 : jB + 1;
     const gx1 = side < 0 ? jA - 1 : jB + 6;
-    box(g, gx0, gx1, PLATE_Y + 2, PLATE_Y + 16, PLAN_ZMID - 10, PLAN_ZMID + 10, PAL.timberDark);
+    box(g, gx0, gx1, PLATE_Y + 2, PLATE_Y + 16, PLAN_ZMID - 10, PLAN_ZMID + 10, PAL.timberDark, 'timber');
     clearBox(g, side < 0 ? gx0 : gx0 + 1, side < 0 ? gx1 - 1 : gx1, PLATE_Y + 5, PLATE_Y + 13, PLAN_ZMID - 7, PLAN_ZMID + 7);
     for (let ly = PLATE_Y + 6; ly <= PLATE_Y + 12; ly += 3) {
-      box(g, gx0 + 1, gx1 - 1, ly, ly, PLAN_ZMID - 7, PLAN_ZMID + 7, PAL.timberLight);
+      box(g, gx0 + 1, gx1 - 1, ly, ly, PLAN_ZMID - 7, PLAN_ZMID + 7, PAL.timberLight, 'timber');
     }
     for (let dz = -12; dz <= 12; dz += 1) {
       const hy = PLATE_Y + 23 - Math.round(Math.abs(dz) * 0.58);
-      box(g, gx0 - (side < 0 ? 1 : 0), gx1 + (side > 0 ? 1 : 0), hy, hy + 1, PLAN_ZMID + dz, PLAN_ZMID + dz, PAL.roofMain);
+      box(g, gx0 - (side < 0 ? 1 : 0), gx1 + (side > 0 ? 1 : 0), hy, hy + 1, PLAN_ZMID + dz, PLAN_ZMID + dz, PAL.roofMain, 'tile');
     }
   }
 
@@ -828,18 +837,18 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
 
 function buildInteriorDepotCountingHouseAndStairs(g) {
   // 1. 1F Freight Hall Cargo Racks along West interior wall (x = PLAN_A + 8 .. PLAN_A + 22, z = 88 .. 124)
-  box(g, PLAN_A + 8, PLAN_A + 20, PLATFORM_Y + 1, PLATFORM_Y + 10, 92, 104, PAL.crateWood);
-  box(g, PLAN_A + 8, PLAN_A + 20, PLATFORM_Y + 1, PLATFORM_Y + 9, 108, 120, PAL.sackCloth);
-  box(g, PLAN_A + 10, PLAN_A + 18, PLATFORM_Y + 11, PLATFORM_Y + 18, 94, 102, PAL.crateWood);
+  box(g, PLAN_A + 8, PLAN_A + 20, PLATFORM_Y + 1, PLATFORM_Y + 10, 92, 104, PAL.crateWood, 'timber');
+  box(g, PLAN_A + 8, PLAN_A + 20, PLATFORM_Y + 1, PLATFORM_Y + 9, 108, 120, PAL.sackCloth, 'fabric');
+  box(g, PLAN_A + 10, PLAN_A + 18, PLATFORM_Y + 11, PLATFORM_Y + 18, 94, 102, PAL.crateWood, 'timber');
 
   // 2. 1F East Merchant Counting House partition rail (open doorway at z = 72..96) & ledger desk
-  box(g, PLAN_MID + 28, PLAN_MID + 30, PLATFORM_Y + 1, PLATFORM_Y + 14, PLAN_C + 6, 70, PAL.timberDark);
-  box(g, PLAN_MID + 28, PLAN_MID + 30, PLATFORM_Y + 1, PLATFORM_Y + 14, 98, PLAN_D - 6, PAL.timberDark);
+  box(g, PLAN_MID + 28, PLAN_MID + 30, PLATFORM_Y + 1, PLATFORM_Y + 14, PLAN_C + 6, 70, PAL.timberDark, 'timber');
+  box(g, PLAN_MID + 28, PLAN_MID + 30, PLATFORM_Y + 1, PLATFORM_Y + 14, 98, PLAN_D - 6, PAL.timberDark, 'timber');
   // Ledger desk, oil lamp & iron-bound treasury chest inside counting house
-  box(g, PLAN_B - 28, PLAN_B - 10, PLATFORM_Y + 1, PLATFORM_Y + 11, 76, 92, PAL.timberDark);
-  box(g, PLAN_B - 29, PLAN_B - 9, PLATFORM_Y + 11, PLATFORM_Y + 12, 75, 93, PAL.timberLight);
+  box(g, PLAN_B - 28, PLAN_B - 10, PLATFORM_Y + 1, PLATFORM_Y + 11, 76, 92, PAL.timberDark, 'timber');
+  box(g, PLAN_B - 29, PLAN_B - 9, PLATFORM_Y + 11, PLATFORM_Y + 12, 75, 93, PAL.timberLight, 'timber');
   box(g, PLAN_B - 20, PLAN_B - 17, PLATFORM_Y + 13, PLATFORM_Y + 16, 82, 85, PAL.windowGlow, MAT_LAMP);
-  box(g, PLAN_B - 22, PLAN_B - 10, PLATFORM_Y + 1, PLATFORM_Y + 9, 108, 120, PAL.timberDark);
+  box(g, PLAN_B - 22, PLAN_B - 10, PLATFORM_Y + 1, PLATFORM_Y + 9, 108, 120, PAL.timberDark, 'timber');
   box(g, PLAN_B - 22, PLAN_B - 10, PLATFORM_Y + 4, PLATFORM_Y + 5, 108, 120, PAL.metalIron, MAT_METAL);
 
   // 3. Solid 6-connected interior oak staircase along North-West wall (x = 46 .. 68, z = 40 .. 84)
@@ -848,17 +857,17 @@ function buildInteriorDepotCountingHouseAndStairs(g) {
   for (let s = 0; s < steps; s += 1) {
     const sy = PLATFORM_Y + 1 + s * 2;
     const sz = 82 - Math.floor(s * 1.5);
-    box(g, 46, 66, PLATFORM_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? PAL.timberLight : PAL.timberDark);
+    box(g, 46, 66, PLATFORM_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? PAL.timberLight : PAL.timberDark, 'timber');
   }
   // 2F stairwell protective balustrade
   for (let bz = 40; bz <= 84; bz += 4) {
-    box(g, 69, 70, FLOOR2_Y + 1, FLOOR2_Y + 11, bz, bz, PAL.timberDark);
+    box(g, 69, 70, FLOOR2_Y + 1, FLOOR2_Y + 11, bz, bz, PAL.timberDark, 'timber');
   }
-  box(g, 68, 70, FLOOR2_Y + 11, FLOOR2_Y + 12, 40, 84, PAL.timberLight);
+  box(g, 68, 70, FLOOR2_Y + 11, FLOOR2_Y + 12, 40, 84, PAL.timberLight, 'timber');
 
   // 4. 2F Dry-Goods Loft cloth bales, spice crates & central inspection lantern
   for (const rz of [54, 76, 104]) {
-    box(g, PLAN_B - 30, PLAN_B - 10, FLOOR2_Y + 1, FLOOR2_Y + 10, rz - 6, rz + 6, rz === 76 ? PAL.sackCloth : PAL.crateWood);
+    box(g, PLAN_B - 30, PLAN_B - 10, FLOOR2_Y + 1, FLOOR2_Y + 10, rz - 6, rz + 6, rz === 76 ? PAL.sackCloth : PAL.crateWood, rz === 76 ? 'fabric' : 'timber');
   }
   box(g, PLAN_MID - 1, PLAN_MID + 1, FLOOR2_Y + 18, FLOOR2_Y + 22, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.windowGlow, MAT_LAMP);
 }

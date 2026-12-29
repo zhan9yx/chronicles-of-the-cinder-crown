@@ -162,31 +162,31 @@ function addWatchWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P,
   stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
   // Timber mullions
   for (let u = u0; u <= u1; u += 4) {
-    stamp(u, vBase, -3, u, v1, -2, P.timberDarkFlat);
+    stamp(u, vBase, -3, u, v1, -2, P.timberDarkFlat, 'timber');
   }
   for (let v = vBase; v <= v1; v += 6) {
-    stamp(u0, v, -3, u1, v, -2, P.timberDarkFlat);
+    stamp(u0, v, -3, u1, v, -2, P.timberDarkFlat, 'timber');
   }
 
   // Timber frame, projecting stone sill, and overhanging rain hood
-  stamp(u0 - 2, vBase, -1, u0, v1, 2, P.timberDarkFlat);
-  stamp(u1, vBase, -1, u1 + 2, v1, 2, P.timberDarkFlat);
+  stamp(u0 - 2, vBase, -1, u0, v1, 2, P.timberDarkFlat, 'timber');
+  stamp(u1, vBase, -1, u1 + 2, v1, 2, P.timberDarkFlat, 'timber');
   stamp(u0 - 4, vBase - 2, -2, u1 + 4, vBase - 1, 3, P.stoneTrim);
-  stamp(u0 - 3, vBase - 4, 1, u0 - 1, vBase - 3, 2, P.timberMidFlat);
-  stamp(u1 + 1, vBase - 4, 1, u1 + 3, vBase - 3, 2, P.timberMidFlat);
-  stamp(u0 - 4, v1 + 1, -1, u1 + 4, v1 + 2, 4, P.roofTileFlat);
-  stamp(u0 - 3, v1 + 3, 0, u1 + 3, v1 + 3, 2, P.timberDarkFlat);
+  stamp(u0 - 3, vBase - 4, 1, u0 - 1, vBase - 3, 2, P.timberMidFlat, 'timber');
+  stamp(u1 + 1, vBase - 4, 1, u1 + 3, vBase - 3, 2, P.timberMidFlat, 'timber');
+  stamp(u0 - 4, v1 + 1, -1, u1 + 4, v1 + 2, 4, P.roofTileFlat, 'tile');
+  stamp(u0 - 3, v1 + 3, 0, u1 + 3, v1 + 3, 2, P.timberDarkFlat, 'timber');
 
   // Flanking slatted wooden watch-shutters with forged-iron hinges
   const shutterW = 5;
   for (const dir of [-1, 1]) {
     const su0 = dir < 0 ? u0 - 2 - shutterW : u1 + 3;
     const su1 = dir < 0 ? u0 - 3 : u1 + 2 + shutterW;
-    stamp(su0, vBase, 1, su1, v1, 1, P.shutterDark);
-    stamp(su0, vBase, 2, su0, v1, 2, P.shutterRed);
-    stamp(su1, vBase, 2, su1, v1, 2, P.shutterRed);
+    stamp(su0, vBase, 1, su1, v1, 1, P.shutterDark, 'timber');
+    stamp(su0, vBase, 2, su0, v1, 2, P.shutterRed, 'timber');
+    stamp(su1, vBase, 2, su1, v1, 2, P.shutterRed, 'timber');
     for (let lv = vBase + 2; lv <= v1 - 2; lv += 3) {
-      stamp(su0 + 1, lv, 2, su1 - 1, lv, 3, P.shutterRed);
+      stamp(su0 + 1, lv, 2, su1 - 1, lv, 3, P.shutterRed, 'timber');
     }
     stamp(dir < 0 ? su1 - 1 : su0, vBase + 3, 3, dir < 0 ? su1 : su0 + 1, vBase + 4, 3, P.ironDark, 'forged_metal');
     stamp(dir < 0 ? su1 - 1 : su0, v1 - 4, 3, dir < 0 ? su1 : su0 + 1, v1 - 3, 3, P.ironDark, 'forged_metal');
@@ -214,7 +214,7 @@ function addRedWatchLantern(g, cx, topY, cz, P, glassSpecs, face) {
     }
   }
   clampBox(g, cx - 3, topY - 11, cz - 3, cx + 3, topY - 11, cz + 3, P.brassMid, 'forged_metal');
-  clampBox(g, cx, topY - 13, cz, cx, topY - 12, cz, P.shutterRed);
+  clampBox(g, cx, topY - 13, cz, cx, topY - 12, cz, P.shutterRed, 'timber');
 
   const side = face === 'left' || face === 'right';
   glassSpecs.push({
@@ -273,49 +273,50 @@ function _buildRoomKitBase(ctx = {}) {
   // 1. GROUNDED RUSTICATED BLUESTONE PLINTH & STREET-CORNER APRON (y = 0..10)
   // =========================================================================
   // Broad solid grounded cobble apron across x = 4..151, z = 4..127 (y = 0..4)
-  clampBox(g, 4, 0, 4, 151, 4, 127, P.plinthDark);
+  clampBox(g, 4, 0, 4, 151, 4, 127, P.plinthDark, 'ashlar');
   // Main raised bluestone booth plinth (x = 14..138, z = 14..108, y = 4..10)
-  clampBox(g, 14, 4, 14, 138, grade, 108, P.plinthStone);
-  clampBox(g, 12, 9, 12, 140, grade, 110, P.stoneTrim);
+  clampBox(g, 14, 4, 14, 138, grade, 108, P.plinthStone, 'ashlar');
+  clampBox(g, 12, 9, 12, 140, grade, 110, P.stoneTrim, 'ashlar');
 
   // South front porch steps descending cleanly to y = 0 (z = 109..127)
-  clampBox(g, 52, 0, 109, 92, 8, 115, P.plinthStone);
-  clampBox(g, 54, 0, 116, 90, 6, 121, P.cobbleApron);
-  clampBox(g, 56, 0, 122, 88, 3, 127, P.cobbleApron);
+  clampBox(g, 52, 0, 109, 92, 8, 115, P.plinthStone, 'ashlar');
+  clampBox(g, 54, 0, 116, 90, 6, 121, P.cobbleApron, 'stone');
+  clampBox(g, 56, 0, 122, 88, 3, 127, P.cobbleApron, 'stone');
   // Flanking porch stone cheek blocks
   for (const sx of [48, 92]) {
-    clampBox(g, sx, 4, 109, sx + 4, 14, 121, P.stoneTrim);
+    clampBox(g, sx, 4, 109, sx + 4, 14, 121, P.stoneTrim, 'ashlar');
     clampBox(g, sx + 1, 15, 117, sx + 3, 17, 119, P.brassMid, 'forged_metal');
   }
 
   // West street-corner stone curb bench & patrol bollard (x = 4..14, z = 36..86)
-  clampBox(g, 6, 4, 38, 13, 12, 84, P.plinthStone);
-  clampBox(g, 5, 12, 37, 14, 14, 85, P.timberPlank);
-  clampBox(g, 6, 4, 96, 12, 18, 102, P.stoneTrim);
+  clampBox(g, 6, 4, 38, 13, 12, 84, P.plinthStone, 'ashlar');
+  clampBox(g, 5, 12, 37, 14, 14, 85, P.timberPlank, 'timber');
+  clampBox(g, 6, 4, 96, 12, 18, 102, P.stoneTrim, 'ashlar');
   clampBox(g, 7, 19, 97, 11, 21, 101, P.ironDark, 'forged_metal');
 
   // =========================================================================
   // 2. HALF-TIMBERED SHELTER SHELL & WALKABLE INTERIOR (y = 10..78)
   // =========================================================================
   // Lower rusticated bluestone masonry skirt (y = 10..27) + upper plaster shell (y = 28..78)
-  clampBox(g, a, grade, c, b, 27, d, P.plinthStone);
-  clampBox(g, a, 28, c, b, plate, d, P.wallPlaster);
+  clampBox(g, a, grade, c, b, 27, d, P.plinthStone, 'ashlar');
+  clampBox(g, a, 28, c, b, plate, d, P.wallPlaster, 'plaster');
   // Carve walkable interior (x = 24..128, y = 11..76, z = 24..98)
   g.clearBox(a + 6, grade + 1, c + 6, b - 6, plate - 2, d - 6);
 
   // Interior timber plank floor (y = 10) & exposed dark oak ceiling rafters (y = 75..77)
-  clampBox(g, a + 6, grade, c + 6, b - 6, grade, d - 6, P.timberPlank);
+  clampBox(g, a + 6, grade, c + 6, b - 6, grade, d - 6, P.timberPlank, 'timber');
   for (let rx = a + 16; rx <= b - 16; rx += 18) {
-    clampBox(g, rx - 1, plate - 3, c + 6, rx + 1, plate - 1, d - 6, P.timberDarkFlat);
+    clampBox(g, rx - 1, plate - 3, c + 6, rx + 1, plate - 1, d - 6, P.timberDarkFlat, 'timber');
   }
 
   // =========================================================================
   // 3. FOUR-SIDE HALF-TIMBERED RELIEF, STEPPED PIERS & SHUTTERED WINDOWS
   // =========================================================================
-  const fFront = wallFrame(g, 'front', d);
-  const fRear = wallFrame(g, 'rear', c);
-  const fLeft = wallFrame(g, 'left', a);
-  const fRight = wallFrame(g, 'right', b);
+  const stampWithMat = (frame, mat) => (u0, v0, d0, u1, v1, d1, color, key) => frame(u0, v0, d0, u1, v1, d1, color, key ?? mat);
+  const fFront = stampWithMat(wallFrame(g, 'front', d), 'ashlar');
+  const fRear = stampWithMat(wallFrame(g, 'rear', c), 'ashlar');
+  const fLeft = stampWithMat(wallFrame(g, 'left', a), 'ashlar');
+  const fRight = stampWithMat(wallFrame(g, 'right', b), 'ashlar');
 
   // Continuous stone dado cap, timber belt courses, eave cornice, and half-timbered studs
   for (const [stamp, u0, u1] of [
@@ -328,12 +329,12 @@ function _buildRoomKitBase(ctx = {}) {
     stamp(u0, grade, 1, u1, grade + 2, 2, P.plinthDark);
     stamp(u0, 26, 1, u1, 28, 3, P.stoneTrim);
     // Horizontal dark oak sill-plate, mid-rail, and top eave beam
-    stamp(u0, 29, 1, u1, 30, 2, P.timberDarkFlat);
-    stamp(u0, 52, 1, u1, 54, 2, P.timberDarkFlat);
-    stamp(u0, 73, 1, u1, 76, 3, P.timberDarkFlat);
+    stamp(u0, 29, 1, u1, 30, 2, P.timberDarkFlat, 'timber');
+    stamp(u0, 52, 1, u1, 54, 2, P.timberDarkFlat, 'timber');
+    stamp(u0, 73, 1, u1, 76, 3, P.timberDarkFlat, 'timber');
     // Corbelled timber dentil frieze under eave
     for (let u = u0 + 3; u <= u1 - 3; u += 6) {
-      stamp(u, 71, 1, u + 1, 72, 3, P.timberMidFlat);
+      stamp(u, 71, 1, u + 1, 72, 3, P.timberMidFlat, 'timber');
     }
     // Corner stepped stone piers at both ends of every facade
     steppedPier(stamp, { center: u0 + 3, base: grade, spring: 72, half: 2, stone: P.stoneTrim, trim: P.timberDarkFlat });
@@ -343,7 +344,7 @@ function _buildRoomKitBase(ctx = {}) {
   // Vertical half-timber posts + diagonal oak X-braces on all 4 facades for crisp relief
   const addHalfTimberStuds = (stamp, studUs) => {
     for (const u of studUs) {
-      stamp(u - 1, 29, 1, u + 1, 73, 2, P.timberDarkFlat);
+      stamp(u - 1, 29, 1, u + 1, 73, 2, P.timberDarkFlat, 'timber');
     }
   };
   addHalfTimberStuds(fFront, [38, 56, 87, 114]);
@@ -358,8 +359,8 @@ function _buildRoomKitBase(ctx = {}) {
     [62, 80, c - 2],
     [110, 128, c - 2],
   ]) {
-    strand(g, [[bx0, 55, bz], [bx1, 71, bz]], P.timberMidFlat, 0);
-    strand(g, [[bx1, 55, bz], [bx0, 71, bz]], P.timberMidFlat, 0);
+    strand(g, [[bx0, 55, bz], [bx1, 71, bz]], P.timberMidFlat, 0, 'timber');
+    strand(g, [[bx1, 55, bz], [bx0, 71, bz]], P.timberMidFlat, 0, 'timber');
   }
   for (const [bz0, bz1, bx] of [
     [22, 36, a - 2],
@@ -367,8 +368,8 @@ function _buildRoomKitBase(ctx = {}) {
     [22, 36, b + 2],
     [86, 100, b + 2],
   ]) {
-    strand(g, [[bx, 55, bz0], [bx, 71, bz1]], P.timberMidFlat, 0);
-    strand(g, [[bx, 55, bz1], [bx, 71, bz0]], P.timberMidFlat, 0);
+    strand(g, [[bx, 55, bz0], [bx, 71, bz1]], P.timberMidFlat, 0, 'timber');
+    strand(g, [[bx, 55, bz1], [bx, 71, bz0]], P.timberMidFlat, 0, 'timber');
   }
 
   // --- FRONT (SOUTH) PORTAL, CANOPY, WATCH WINDOW & GONG/CLAPPER RACK ---
@@ -384,35 +385,35 @@ function _buildRoomKitBase(ctx = {}) {
     joint: P.mortarJoint,
     key: P.ridgeTerracotta,
   });
-  fFront(55, grade + 1, -2, 57, 54, 3, P.timberDarkFlat);
-  fFront(86, grade + 1, -2, 88, 54, 3, P.timberDarkFlat);
+  fFront(55, grade + 1, -2, 57, 54, 3, P.timberDarkFlat, 'timber');
+  fFront(86, grade + 1, -2, 88, 54, 3, P.timberDarkFlat, 'timber');
 
   // Cantilevered shingled entrance rain-canopy over the front portal (x = 50..94, z = 105..120, y = 58..68)
   for (const kx of [53, 90]) {
-    clampBox(g, kx - 1, 44, d + 1, kx + 1, 60, d + 3, P.timberDarkFlat);
-    strand(g, [[kx, 46, d + 2], [kx, 60, d + 14]], P.timberMidFlat, 1);
+    clampBox(g, kx - 1, 44, d + 1, kx + 1, 60, d + 3, P.timberDarkFlat, 'timber');
+    strand(g, [[kx, 46, d + 2], [kx, 60, d + 14]], P.timberMidFlat, 1, 'timber');
   }
   for (let dz = 0; dz <= 15; dz += 1) {
     const ry = 67 - Math.floor(dz * 0.45);
-    clampBox(g, 50, ry - 1, d + 1 + dz, 94, ry, d + 1 + dz, dz % 2 === 0 ? P.roofTile : P.roofTileAlt);
+    clampBox(g, 50, ry - 1, d + 1 + dz, 94, ry, d + 1 + dz, dz % 2 === 0 ? P.roofTile : P.roofTileAlt, 'tile');
   }
 
   // Front-left shuttered watch-window
   addWatchWindow(g, fFront, 'front', d, 38, 34, 7, 18, P, glassSpecs);
 
   // Exterior wooden clapper (竹梆) & brass nightwatch gong (铜锣) rack on front-right wall (x = 96..118)
-  clampBox(g, 96, 18, d + 2, 98, 50, d + 4, P.timberDarkFlat);
-  clampBox(g, 116, 18, d + 2, 118, 50, d + 4, P.timberDarkFlat);
-  clampBox(g, 94, 48, d + 2, 120, 50, d + 5, P.timberMidFlat);
-  clampBox(g, 94, 20, d + 2, 120, 22, d + 4, P.timberMidFlat);
+  clampBox(g, 96, 18, d + 2, 98, 50, d + 4, P.timberDarkFlat, 'timber');
+  clampBox(g, 116, 18, d + 2, 118, 50, d + 4, P.timberDarkFlat, 'timber');
+  clampBox(g, 94, 48, d + 2, 120, 50, d + 5, P.timberMidFlat, 'timber');
+  clampBox(g, 94, 20, d + 2, 120, 22, d + 4, P.timberMidFlat, 'timber');
   // Suspended hammered brass gong disk (center x = 104, y = 37, z = d + 4)
   g.ellipsoid(104, 37, d + 4, 5.5, 5.5, 1.4, P.brassMid, 'forged_metal');
   g.ellipsoid(104, 37, d + 5, 2.2, 2.2, 1.0, P.brassBright, 'forged_metal');
-  clampBox(g, 102, 43, d + 4, 102, 47, d + 4, P.shutterRed);
-  clampBox(g, 106, 43, d + 4, 106, 47, d + 4, P.shutterRed);
+  clampBox(g, 102, 43, d + 4, 102, 47, d + 4, P.shutterRed, 'fabric');
+  clampBox(g, 106, 43, d + 4, 106, 47, d + 4, P.shutterRed, 'fabric');
   // Hanging bamboo watch-clapper & wooden mallet next to the gong
-  clampBox(g, 112, 31, d + 4, 114, 44, d + 5, P.bambooClapper);
-  clampBox(g, 113, 45, d + 4, 113, 47, d + 4, P.shutterRed);
+  clampBox(g, 112, 31, d + 4, 114, 44, d + 5, P.bambooClapper, 'timber');
+  clampBox(g, 113, 45, d + 4, 113, 47, d + 4, P.shutterRed, 'fabric');
 
   // --- REAR (NORTH), LEFT (WEST) & RIGHT (EAST) SHUTTERED WATCH-WINDOWS ---
   addWatchWindow(g, fRear, 'rear', c, 95, 34, 8, 18, P, glassSpecs);
@@ -420,34 +421,34 @@ function _buildRoomKitBase(ctx = {}) {
   addWatchWindow(g, fRight, 'right', b, 61, 34, 8, 18, P, glassSpecs);
 
   // West wall patrol-tally notice board (巡更牌)
-  clampBox(g, a - 3, 30, 24, a - 1, 48, 36, P.timberDarkFlat);
-  clampBox(g, a - 3, 32, 26, a - 2, 46, 34, P.wallPlasterWarm);
-  clampBox(g, a - 4, 48, 23, a - 1, 50, 37, P.roofTileFlat);
+  clampBox(g, a - 3, 30, 24, a - 1, 48, 36, P.timberDarkFlat, 'timber');
+  clampBox(g, a - 3, 32, 26, a - 2, 46, 34, P.wallPlasterWarm, 'plaster');
+  clampBox(g, a - 4, 48, 23, a - 1, 50, 37, P.roofTileFlat, 'tile');
 
   // =========================================================================
   // 4. EAST LEAN-TO FIREWOOD LOG SHED ALCOVE (x = 135..151, z = 28..92)
   // =========================================================================
   // Grounded stone shed floor & timber support posts
-  clampBox(g, b + 1, 0, 26, 151, 8, 94, P.plinthStone);
+  clampBox(g, b + 1, 0, 26, 151, 8, 94, P.plinthStone, 'ashlar');
   for (const pz of [28, 60, 92]) {
-    clampBox(g, 148, 9, pz - 1, 150, 44, pz + 1, P.timberDarkFlat);
-    clampBox(g, b + 1, 42, pz - 1, 150, 44, pz + 1, P.timberMidFlat);
+    clampBox(g, 148, 9, pz - 1, 150, 44, pz + 1, P.timberDarkFlat, 'timber');
+    clampBox(g, b + 1, 42, pz - 1, 150, 44, pz + 1, P.timberMidFlat, 'timber');
   }
   // Sloped lean-to clay-tile shed roof (x = 135..151, y = 44..56)
   for (let dx = 0; dx <= 16; dx += 1) {
     const ry = 56 - Math.floor(dx * 0.72);
-    clampBox(g, b + 1 + dx, ry - 1, 25, b + 1 + dx, ry, 95, dx % 2 === 0 ? P.roofTile : P.roofTileAlt);
+    clampBox(g, b + 1 + dx, ry - 1, 25, b + 1 + dx, ry, 95, dx % 2 === 0 ? P.roofTile : P.roofTileAlt, 'tile');
   }
   // Stacked split-oak firewood logs with visible end-grain inside the shed alcove
   for (let ly = 10; ly <= 30; ly += 4) {
     for (let lz = 32; lz <= 54; lz += 4) {
-      clampBox(g, b + 3, ly, lz, 145, ly + 2, lz + 2, P.timberPlank);
-      clampBox(g, 146, ly, lz, 146, ly + 2, lz + 2, P.logEndgrain);
+      clampBox(g, b + 3, ly, lz, 145, ly + 2, lz + 2, P.timberPlank, 'timber');
+      clampBox(g, 146, ly, lz, 146, ly + 2, lz + 2, P.logEndgrain, 'endgrain');
     }
   }
   // Timber chopping block & forged-iron hatchet on the south half of the shed
-  clampBox(g, 140, 9, 72, 146, 18, 78, P.timberMidFlat);
-  clampBox(g, 141, 19, 73, 145, 19, 77, P.logEndgrain);
+  clampBox(g, 140, 9, 72, 146, 18, 78, P.timberMidFlat, 'timber');
+  clampBox(g, 141, 19, 73, 145, 19, 77, P.logEndgrain, 'endgrain');
   clampBox(g, 143, 20, 75, 144, 24, 78, P.ironMid, 'forged_metal');
 
   // =========================================================================
@@ -455,34 +456,34 @@ function _buildRoomKitBase(ctx = {}) {
   //    (STRICTLY HOLLOW FLUE - ZERO BAKED FIRE OR SMOKE!)
   // =========================================================================
   // Brick corner stove base & hearth hood inside NW interior (x = 34..54, z = 24..40, y = 10..36)
-  clampBox(g, 34, grade, 24, 54, 35, 40, P.brickWarm);
-  clampBox(g, 33, 35, 24, 55, 37, 41, P.stoneTrim);
+  clampBox(g, 34, grade, 24, 54, 35, 40, P.brickWarm, 'ashlar');
+  clampBox(g, 33, 35, 24, 55, 37, 41, P.stoneTrim, 'ashlar');
   // Recessed dry brick firebox cavity facing south (x = 39..49, y = 13..26, z = 30..41)
   g.clearBox(39, 13, 30, 49, 26, 42);
   // Dry stone ash bed & forged-iron charcoal grate bars (zero painted fire!)
-  clampBox(g, 39, 12, 30, 49, 12, 38, P.ashBed);
+  clampBox(g, 39, 12, 30, 49, 12, 38, P.ashBed, 'soil');
   for (let gx = 40; gx <= 48; gx += 2) {
     clampBox(g, gx, 14, 31, gx, 14, 38, P.ironDark, 'forged_metal');
   }
   // Inner soot-darkened firebox lining
-  clampBox(g, 39, 13, 29, 49, 26, 29, P.brickSoot);
+  clampBox(g, 39, 13, 29, 49, 26, 29, P.brickSoot, 'ashlar');
   // Vertical brick chimney stack rising through the north wall & roof to y = 123
-  clampBox(g, 38, 10, 16, 50, CHIMNEY_TOP_Y - 4, 28, P.brickWarm);
+  clampBox(g, 38, 10, 16, 50, CHIMNEY_TOP_Y - 4, 28, P.brickWarm, 'ashlar');
   // Projecting stone weather-collar where chimney exits roof (y = 92..94)
-  clampBox(g, 36, 92, 14, 52, 94, 30, P.stoneTrim);
+  clampBox(g, 36, 92, 14, 52, 94, 30, P.stoneTrim, 'ashlar');
   // Corbelled brick & stone chimney crown (y = 119..123)
-  clampBox(g, 36, CHIMNEY_TOP_Y - 4, 14, 52, CHIMNEY_TOP_Y - 2, 30, P.brickDark);
-  clampBox(g, 37, CHIMNEY_TOP_Y - 1, 15, 51, CHIMNEY_TOP_Y, 29, P.stoneTrim);
+  clampBox(g, 36, CHIMNEY_TOP_Y - 4, 14, 52, CHIMNEY_TOP_Y - 2, 30, P.brickDark, 'ashlar');
+  clampBox(g, 37, CHIMNEY_TOP_Y - 1, 15, 51, CHIMNEY_TOP_Y, 29, P.stoneTrim, 'ashlar');
 
   // Interior watchman furnishings: warm oak bunk bench, patrol log desk, boot-drying rack
-  clampBox(g, 98, grade + 1, 28, 124, grade + 9, 44, P.timberMidFlat);
-  clampBox(g, 100, grade + 10, 30, 122, grade + 10, 42, P.shutterRed);
+  clampBox(g, 98, grade + 1, 28, 124, grade + 9, 44, P.timberMidFlat, 'timber');
+  clampBox(g, 100, grade + 10, 30, 122, grade + 10, 42, P.shutterRed, 'fabric');
   // Patrol log desk & stool along south-east interior
-  clampBox(g, 102, grade + 1, 76, 124, grade + 12, 92, P.timberDarkFlat);
+  clampBox(g, 102, grade + 1, 76, 124, grade + 12, 92, P.timberDarkFlat, 'timber');
   g.clearBox(105, grade + 1, 79, 121, grade + 10, 89);
-  clampBox(g, 108, grade + 13, 81, 118, grade + 13, 87, P.wallPlasterWarm);
+  clampBox(g, 108, grade + 13, 81, 118, grade + 13, 87, P.wallPlasterWarm, 'plaster');
   // Boot-drying rack near the brick stove
-  clampBox(g, 60, grade + 1, 28, 76, grade + 10, 32, P.timberMidFlat);
+  clampBox(g, 60, grade + 1, 28, 76, grade + 10, 32, P.timberMidFlat, 'timber');
   g.clearBox(62, grade + 2, 28, 74, grade + 8, 32);
 
   // =========================================================================
@@ -499,19 +500,19 @@ function _buildRoomKitBase(ctx = {}) {
 
   // Exposed dark oak rafter tails under north & south eaves
   for (let x = rx0 + 4; x <= rx1 - 4; x += 6) {
-    clampBox(g, x, plate - 2, rz0 + 2, x + 1, plate - 1, c, P.timberDarkFlat);
-    clampBox(g, x, plate - 2, d, x + 1, plate - 1, rz1 - 2, P.timberDarkFlat);
+    clampBox(g, x, plate - 2, rz0 + 2, x + 1, plate - 1, c, P.timberDarkFlat, 'timber');
+    clampBox(g, x, plate - 2, d, x + 1, plate - 1, rz1 - 2, P.timberDarkFlat, 'timber');
   }
 
   // Gable triangular timber-and-plaster infill on west (x = a) and east (x = b) ends
   for (let z = c; z <= d; z += 1) {
     const v = Math.abs(z - rcz) / halfSpanZ;
     const h = plate + Math.round(roofRise * Math.max(0, 1 - v));
-    clampBox(g, a, plate, z, a + 4, h - 1, z, P.wallPlaster);
-    clampBox(g, b - 4, plate, z, b, h - 1, z, P.wallPlaster);
+    clampBox(g, a, plate, z, a + 4, h - 1, z, P.wallPlaster, 'plaster');
+    clampBox(g, b - 4, plate, z, b, h - 1, z, P.wallPlaster, 'plaster');
     if (Math.abs(z - rcz) % 12 === 0) {
-      clampBox(g, a - 1, plate, z, a, h - 1, z, P.timberDarkFlat);
-      clampBox(g, b, plate, z, b + 1, h - 1, z, P.timberDarkFlat);
+      clampBox(g, a - 1, plate, z, a, h - 1, z, P.timberDarkFlat, 'timber');
+      clampBox(g, b, plate, z, b + 1, h - 1, z, P.timberDarkFlat, 'timber');
     }
   }
 
@@ -521,11 +522,11 @@ function _buildRoomKitBase(ctx = {}) {
     const h = plate + Math.round(roofRise * Math.max(0, 1 - v));
     for (let x = rx0; x <= rx1; x += 1) {
       const rib = Math.floor(x / 4) % 2 === 0 ? 1 : 0;
-      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofTile : P.roofTileAlt);
+      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofTile : P.roofTileAlt, 'tile');
     }
   }
   // Terracotta ridge spine & upturned brass civic ridge finials (y = 109..115)
-  clampBox(g, rx0, plate + roofRise, rcz - 2, rx1, plate + roofRise + 2, rcz + 2, P.ridgeTerracotta);
+  clampBox(g, rx0, plate + roofRise, rcz - 2, rx1, plate + roofRise + 2, rcz + 2, P.ridgeTerracotta, 'tile');
   for (const fx of [rx0 + 2, Math.round((rx0 + rx1) * 0.5), rx1 - 2]) {
     clampBox(g, fx - 1, plate + roofRise + 3, rcz - 1, fx + 1, plate + roofRise + 5, rcz + 1, P.brassMid, 'forged_metal');
     clampBox(g, fx, plate + roofRise + 6, rcz, fx, plate + roofRise + 7, rcz, P.brassBright, 'forged_metal');

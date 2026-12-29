@@ -443,6 +443,38 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const timberWarmShader = paint('timber', TIMBER_WARM);
   const copperShader = paint('metal', COPPER);
 
+  const _hexMats = new Map([
+    [STONE_DEEP, 'ashlar'],
+    [STONE_DARK, 'ashlar'],
+    [STONE_LIGHT, 'ashlar'],
+    [MOSS_DARK, 'foliage'],
+    [MOSS_MID, 'foliage'],
+    [TIMBER_DARK, 'timber'],
+    [TIMBER_WARM, 'timber'],
+    [PLASTER_WARM, 'plaster'],
+    [SHINGLE_BASE, 'tile'],
+    [COPPER, 'forged_metal'],
+  ]);
+  const _fnMats = new WeakMap([
+    [plinthShader, 'ashlar'],
+    [lowerStoneShader, 'ashlar'],
+    [roofShader, 'tile'],
+    [floorShader, 'timber'],
+    [plasterShader, 'plaster'],
+    [timberDarkShader, 'timber'],
+    [timberWarmShader, 'timber'],
+    [copperShader, 'forged_metal'],
+  ]);
+  const _resolveMat = (color, mat) => {
+    if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel') return mat;
+    if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+    return _hexMats.get(color) ?? 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
+
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
   const leftStamp = wallFrame(g, 'left', A);
@@ -455,7 +487,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const pad = y < 6 ? 4 : y < 10 ? 2 : 1;
     for (let z = C - pad; z <= D_WALL + pad; z += 1) {
       for (let x = A - pad; x <= B + pad; x += 1) {
-        g.set(x, y, z, plinthShader(x, y, z));
+        g.set(x, y, z, plinthShader(x, y, z), 'ashlar');
       }
     }
   }
@@ -471,28 +503,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const isBeamY = y === WAINSCOT_Y + 1 || y === WAINSCOT_Y + 2 || y >= PLATE - 3;
     for (let x = A; x <= B; x += 1) {
       const isPost = (x - A) % 24 < 3;
+      const cMat = isStone ? 'ashlar' : (isBeamY || isPost) ? 'timber' : 'plaster';
       for (let t = 0; t < WALL_T; t += 1) {
         const cHex = isStone ? lowerStoneShader(x, y, C + t) : (isBeamY || isPost) ? timberDarkShader(x, y, C + t) : plasterShader(x, y, C + t);
         const dHex = isStone ? lowerStoneShader(x, y, D_WALL - t) : (isBeamY || isPost) ? timberDarkShader(x, y, D_WALL - t) : plasterShader(x, y, D_WALL - t);
-        g.set(x, y, C + t, cHex);
-        g.set(x, y, D_WALL - t, dHex);
+        g.set(x, y, C + t, cHex, cMat);
+        g.set(x, y, D_WALL - t, dHex, cMat);
       }
     }
     for (let z = C; z <= D_WALL; z += 1) {
       const isPost = (z - C) % 24 < 3;
+      const aMat = isStone ? 'ashlar' : (isBeamY || isPost) ? 'timber' : 'plaster';
       for (let t = 0; t < WALL_T; t += 1) {
         const aHex = isStone ? lowerStoneShader(A + t, y, z) : (isBeamY || isPost) ? timberDarkShader(A + t, y, z) : plasterShader(A + t, y, z);
         const bHex = isStone ? lowerStoneShader(B - t, y, z) : (isBeamY || isPost) ? timberDarkShader(B - t, y, z) : plasterShader(B - t, y, z);
-        g.set(A + t, y, z, aHex);
-        g.set(B - t, y, z, bHex);
+        g.set(A + t, y, z, aHex, aMat);
+        g.set(B - t, y, z, bHex, aMat);
       }
     }
   }
   // Interior Timber Plank Floor
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
-      g.set(x, GRADE - 1, z, TIMBER_DARK);
-      g.set(x, GRADE, z, floorShader(x, GRADE, z));
+      g.set(x, GRADE - 1, z, TIMBER_DARK, 'timber');
+      g.set(x, GRADE, z, floorShader(x, GRADE, z), 'timber');
     }
   }
 
@@ -558,7 +592,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y < GRADE; y += 1) {
     for (let z = D_WALL; z <= PORCH_Z1 + 2; z += 1) {
       for (let x = PORCH_X0 - 2; x <= PORCH_X1 + 2; x += 1) {
-        g.set(x, y, z, plinthShader(x, y, z));
+        g.set(x, y, z, plinthShader(x, y, z), 'ashlar');
       }
     }
   }
@@ -567,8 +601,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const sz = PORCH_Z1 + 3 + (4 - step) * 2;
     for (let y = 0; y <= sy; y += 1) {
       for (let x = PORCH_X0 + 6; x <= PORCH_X1 - 6; x += 1) {
-        g.set(x, y, sz, y === sy ? STONE_LIGHT : plinthShader(x, y, sz));
-        g.set(x, y, sz + 1, y === sy ? STONE_LIGHT : plinthShader(x, y, sz + 1));
+        g.set(x, y, sz, y === sy ? STONE_LIGHT : plinthShader(x, y, sz), 'ashlar');
+        g.set(x, y, sz + 1, y === sy ? STONE_LIGHT : plinthShader(x, y, sz + 1), 'ashlar');
       }
     }
   }
@@ -577,7 +611,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let y = 0; y <= GRADE + 42; y += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         for (let dz = -2; dz <= 2; dz += 1) {
-          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, y < GRADE + 6 ? STONE_DARK : TIMBER_DARK);
+          g.set(sx + dx, y, PORCH_Z1 - 2 + dz, y < GRADE + 6 ? STONE_DARK : TIMBER_DARK, y < GRADE + 6 ? 'ashlar' : 'timber');
         }
       }
     }
@@ -586,8 +620,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let x = PORCH_X0 - 3; x <= PORCH_X1 + 3; x += 1) {
       const dx = Math.abs(x - ((PORCH_X0 + PORCH_X1) >> 1));
       const ry = GRADE + 54 - Math.floor(dx * 0.55);
-      g.set(x, ry, z, roofShader(x, ry, z));
-      g.set(x, ry - 1, z, TIMBER_DARK);
+      g.set(x, ry, z, roofShader(x, ry, z), 'tile');
+      g.set(x, ry - 1, z, TIMBER_DARK, 'timber');
     }
   }
   // Carve main front entry doorway
@@ -611,9 +645,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let x = CONS_X0; x <= CONS_X1; x += 1) {
         const isWall = y < GRADE || x <= CONS_X0 + 2 || x >= CONS_X1 - 2 || z >= CONS_Z1 - 2;
         if (isWall) {
-          g.set(x, y, z, y < GRADE ? plinthShader(x, y, z) : lowerStoneShader(x, y, z));
+          g.set(x, y, z, y < GRADE ? plinthShader(x, y, z) : lowerStoneShader(x, y, z), 'ashlar');
         } else if (y <= GRADE + 6 && z <= CONS_Z1 - 4) {
-          g.set(x, y, z, y === GRADE + 6 ? MOSS_MID : STONE_DARK);
+          g.set(x, y, z, y === GRADE + 6 ? MOSS_MID : STONE_DARK, y === GRADE + 6 ? 'foliage' : 'ashlar');
           if (detail && y === GRADE + 6 && ((x * 3 + z * 7) % 11 === 0)) {
             g.set(x, GRADE + 7, z, GLOW_TEAL, 'emissive_lamp');
           }
@@ -625,19 +659,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const cx of [CONS_X0 + 1, (CONS_X0 + CONS_X1) >> 1, CONS_X1 - 1]) {
     for (let y = GRADE + 13; y <= GRADE + 42; y += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
-        g.set(cx + dx, y, CONS_Z1 - 1, TIMBER_DARK);
+        g.set(cx + dx, y, CONS_Z1 - 1, TIMBER_DARK, 'timber');
       }
     }
     for (let dz = 0; dz <= 16; dz += 1) {
       const ry = GRADE + 54 - Math.floor(dz * 0.75);
       for (let dx = -1; dx <= 1; dx += 1) {
-        g.set(cx + dx, ry, D_WALL + dz, TIMBER_DARK);
+        g.set(cx + dx, ry, D_WALL + dz, TIMBER_DARK, 'timber');
       }
     }
   }
   for (let x = CONS_X0; x <= CONS_X1; x += 1) {
-    g.set(x, GRADE + 42, CONS_Z1 - 1, TIMBER_DARK);
-    g.set(x, GRADE + 54, D_WALL + 1, TIMBER_DARK);
+    g.set(x, GRADE + 42, CONS_Z1 - 1, TIMBER_DARK, 'timber');
+    g.set(x, GRADE + 54, D_WALL + 1, TIMBER_DARK, 'timber');
   }
 
   // =========================================================================
@@ -651,7 +685,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let x = HEARTH_X - hw; x <= HEARTH_X + hw; x += 1) {
         const isBand = (y === WAINSCOT_Y || y === PLATE || y === CHIMNEY_TOP_Y - 1) &&
           (x === HEARTH_X - hw || x === HEARTH_X + hw || z === zOut);
-        g.set(x, y, z, isBand ? COPPER : plinthShader(x, y, z), isBand ? 'forged_metal' : undefined);
+        g.set(x, y, z, isBand ? COPPER : plinthShader(x, y, z), isBand ? 'forged_metal' : 'ashlar');
       }
     }
   }
@@ -665,7 +699,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   for (let z = C - 9; z <= C + 1; z += 1) {
     for (let x = HEARTH_X - 6; x <= HEARTH_X + 6; x += 1) {
-      g.set(x, CHIMNEY_TOP_Y + 5, z, STONE_DEEP);
+      g.set(x, CHIMNEY_TOP_Y + 5, z, STONE_DEEP, 'ashlar');
     }
   }
   // Interior Decoction Hearth Surround & Empty Firebox (ZERO static fire/smoke voxels)
@@ -673,7 +707,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = C + 3; z <= C + 11; z += 1) {
       for (let x = HEARTH_X - 8; x <= HEARTH_X + 8; x += 1) {
         const isMantel = y >= GRADE + 21 && y <= GRADE + 23;
-        g.set(x, y, z, isMantel ? copperShader(x, y, z) : lowerStoneShader(x, y, z), isMantel ? 'forged_metal' : undefined);
+        g.set(x, y, z, isMantel ? copperShader(x, y, z) : lowerStoneShader(x, y, z), isMantel ? 'forged_metal' : 'ashlar');
       }
     }
   }
@@ -702,7 +736,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           g.clear(x, y, z);
         } else {
           const isCap = y === BASIN_RIM_Y && (x < BASIN_X0 || x > BASIN_X1 || z < BASIN_Z0 || z > BASIN_Z1);
-          g.set(x, y, z, isCap ? STONE_LIGHT : plinthShader(x, y, z));
+          g.set(x, y, z, isCap ? STONE_LIGHT : plinthShader(x, y, z), 'ashlar');
         }
       }
     }
@@ -714,15 +748,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   for (const az of [BASIN_Z0 - 2, BASIN_Z1 + 2]) {
     for (let y = BASIN_RIM_Y + 1; y <= GRADE + 42; y += 1) {
-      g.set(BASIN_X1 + 2, y, az, TIMBER_DARK);
-      g.set(BASIN_X1 + 1, y, az, TIMBER_DARK);
+      g.set(BASIN_X1 + 2, y, az, TIMBER_DARK, 'timber');
+      g.set(BASIN_X1 + 1, y, az, TIMBER_DARK, 'timber');
     }
   }
   for (let z = BASIN_Z0 - 3; z <= BASIN_Z1 + 3; z += 1) {
     for (let x = B + 1; x <= BASIN_X1 + 4; x += 1) {
       const ry = GRADE + 50 - Math.floor((x - B) * 0.45);
-      g.set(x, ry, z, roofShader(x, ry, z));
-      g.set(x, ry - 1, z, TIMBER_DARK);
+      g.set(x, ry, z, roofShader(x, ry, z), 'tile');
+      g.set(x, ry - 1, z, TIMBER_DARK, 'timber');
     }
   }
 
@@ -733,7 +767,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y <= GRADE + 8; y += 1) {
     for (let z = MIDZ - 16; z <= MIDZ + 16; z += 1) {
       for (let x = A - 7; x <= A; x += 1) {
-        g.set(x, y, z, y === GRADE + 8 && x <= A - 2 ? MOSS_MID : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 8 && x <= A - 2 ? MOSS_MID : plinthShader(x, y, z), y === GRADE + 8 && x <= A - 2 ? 'foliage' : 'ashlar');
       }
     }
   }
@@ -742,7 +776,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y <= GRADE + 8; y += 1) {
     for (let x = A + 52; x <= B - 42; x += 1) {
       for (let z = C - 7; z <= C; z += 1) {
-        g.set(x, y, z, y === GRADE + 8 && z <= C - 2 ? MOSS_MID : plinthShader(x, y, z));
+        g.set(x, y, z, y === GRADE + 8 && z <= C - 2 ? MOSS_MID : plinthShader(x, y, z), y === GRADE + 8 && z <= C - 2 ? 'foliage' : 'ashlar');
       }
     }
   }
@@ -751,18 +785,18 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const isBrace = (x - (A + 42)) % 14 < 2;
     for (let t = 1; t <= 7; t += 1) {
       const ry = PLATE - 6 - Math.floor(t * 0.6);
-      g.set(x, ry, C - t, roofShader(x, ry, C - t));
-      g.set(x, ry - 1, C - t, TIMBER_DARK);
+      g.set(x, ry, C - t, roofShader(x, ry, C - t), 'tile');
+      g.set(x, ry - 1, C - t, TIMBER_DARK, 'timber');
       if (isBrace && t <= 5) {
         const by = PLATE - 18 + t * 2;
-        g.set(x, by, C - t, TIMBER_DARK);
-        g.set(x, by + 1, C - t, TIMBER_DARK);
+        g.set(x, by, C - t, TIMBER_DARK, 'timber');
+        g.set(x, by + 1, C - t, TIMBER_DARK, 'timber');
       }
     }
     // Hanging dried herb tufts beneath rear drying rack
     if ((x % 6) === 2) {
       for (let dy = 0; dy < 5; dy += 1) {
-        g.set(x, PLATE - 10 - dy, C - 5, dy % 2 === 0 ? MOSS_DARK : MOSS_MID);
+        g.set(x, PLATE - 10 - dy, C - 5, dy % 2 === 0 ? MOSS_DARK : MOSS_MID, 'foliage');
       }
     }
   }
@@ -771,16 +805,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const isBrace = (z - (C + 10)) % 14 < 2;
     for (let t = 1; t <= 6; t += 1) {
       const ry = PLATE - 6 - Math.floor(t * 0.5);
-      g.set(A - t, ry, z, TIMBER_WARM);
+      g.set(A - t, ry, z, TIMBER_WARM, 'timber');
       if (isBrace && t <= 5) {
         const by = PLATE - 16 + t * 2;
-        g.set(A - t, by, z, TIMBER_DARK);
-        g.set(A - t, by + 1, z, TIMBER_DARK);
+        g.set(A - t, by, z, TIMBER_DARK, 'timber');
+        g.set(A - t, by + 1, z, TIMBER_DARK, 'timber');
       }
     }
     if ((z % 6) === 2) {
       for (let dy = 0; dy < 4; dy += 1) {
-        g.set(A - 4, PLATE - 10 - dy, z, MOSS_DARK);
+        g.set(A - 4, PLATE - 10 - dy, z, MOSS_DARK, 'foliage');
       }
     }
   }
@@ -788,6 +822,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 6. PITCHED MOSSY SHINGLE ROOF + SOUTH ROOF GLASS SKYLIGHT BAND
   // =========================================================================
+  const gableWallShader = (x, y, z) => ((x & 15) < 2 ? timberDarkShader(x, y, z) : plasterShader(x, y, z));
+  _fnMats.set(gableWallShader, 'plaster');
   lockRoof(g, {
     x0: A,
     x1: B,
@@ -797,7 +833,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     rise: RIDGE_RISE,
     hip: false,
     cover: roofShader,
-    wall: (x, y, z) => ((x & 15) < 2 ? timberDarkShader(x, y, z) : plasterShader(x, y, z)),
+    wall: gableWallShader,
     over: 6,
   });
 
@@ -905,7 +941,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const isTop = y >= GRADE + 10;
         const isLeg = (x <= MID - 2 || x >= MID + 24) && (z <= MIDZ - 6 || z >= MIDZ + 6);
         if (isTop || isLeg) {
-          g.set(x, y, z, isTop ? timberWarmShader(x, y, z) : timberDarkShader(x, y, z));
+          g.set(x, y, z, isTop ? timberWarmShader(x, y, z) : timberDarkShader(x, y, z), 'timber');
         }
       }
     }
@@ -931,7 +967,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
             if (isShelf) {
               g.set(x, y, z, TIMBER_DARK);
             } else if ((y % 7 === 1) && z === C + 9 && (x % 4 === 0)) {
-              g.set(x, y, z, (x % 8 === 0) ? GLOW_TEAL : MOSS_MID, (x % 8 === 0) ? 'emissive_lamp' : undefined);
+              g.set(x, y, z, (x % 8 === 0) ? GLOW_TEAL : MOSS_MID, (x % 8 === 0) ? 'emissive_lamp' : 'foliage');
             }
           }
         }

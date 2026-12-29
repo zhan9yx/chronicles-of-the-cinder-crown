@@ -428,6 +428,8 @@ function _w8aOrig_build(ctx = {}) {
       if (n.name === 'weapon_R') {
         if (clip === 'attack_sweep' || clip === 'attack') {
           n.rotation.x += 0.22 * Math.sin(t * 6.5);
+
+
           n.rotation.y -= 0.18 * Math.cos(t * 6.5);
         } else if (clip === 'attack_thrust') {
           n.rotation.x += 0.38 * Math.max(0, Math.sin(t * 7.0));
@@ -454,6 +456,48 @@ function _w8aOrig_build(ctx = {}) {
       }
     },
   });
+  const _origBone = builder.bone.bind(builder);
+  builder.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0xcfd7e0, 'forged_metal'], [0x9aa5b4, 'forged_metal'], [0x4b5360, 'forged_metal'], [0x2e343e, 'forged_metal'], [0xc9a24b, 'brass'], [0x4d3424, 'fur'], [0xdde6f0, 'forged_metal'], [0x6b7788, 'forged_metal'], [0x38d8f5, 'emissive_rune'], [0x5ceeff, 'emissive_rune'], [0x2899cc, 'skin_living'], [0x4b3b6e, 'skin_living'], [0x3b2c5c, 'skin_living'], [0x226d94, 'skin_living'], [0x48d9f2, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /plume|cape|tabard|banner/.test(bn) ? 'fabric' : 'forged_metal';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          const curSlot = v >>> 24;
+          if (curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== curKey) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
 
   const add = sculptor(builder);
   const addEye = (name, parent, pivot, lo, hi, fn) =>

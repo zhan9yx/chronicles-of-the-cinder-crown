@@ -471,6 +471,46 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  {
+    const _origBone = kernel.bone.bind(kernel);
+    const _w13Primary = (bn) => (bn === 'jaw' ? 'plaster' : 'scale');
+    const _w13Classify = (bn) => (bn === 'jaw' ? 'plaster' : 'scale');
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val) continue;
+        const _s = val >>> 24;
+        const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+        if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _ck) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(kernel);
 
@@ -868,7 +908,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 68,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'iron_carapace', 'velvet_claw']),
+    sharedMaterialKeys: Object.freeze(['scale', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

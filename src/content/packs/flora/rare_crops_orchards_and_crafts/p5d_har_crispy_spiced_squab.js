@@ -6,15 +6,15 @@
  * Sculpted Malt-Crisped Five-Spice Squab
  * (`脆皮香乳鸽` / `Malt-Crisped Five-Spice Squab`):
  * - Celadon-rimmed oval white porcelain banquet platter with thin gilded fillet
- *   grounded flush at y = 0 across both LOD0 and LOD1 (`glazed_ceramic` +
- *   `metallic_forged`).
+ *   grounded flush at y = 0 across both LOD0 and LOD1 (`glaze` +
+ *   `metal`).
  * - Two whole plump glossy mahogany-red malt-crisped roast squabs with full
  *   3D breast, folded wings, tucked drumsticks, and glassy caramelized skin
- *   sheen (`glazed_ceramic` + `matte_voxel`).
+ *   sheen (`glaze` + `plaster`).
  * - Accompanied on the platter by a small celadon dipping saucer heaped with
  *   five-spice pepper-salt, two bright yellow lemon wedges, crisp emerald
- *   cilantro garnish (`matte_voxel`), and forged-silver serving tongs
- *   (`metallic_forged`).
+ *   cilantro garnish (`plaster`), and forged-silver serving tongs
+ *   (`metal`).
  */
 
 import {
@@ -101,7 +101,7 @@ function buildCeladonOvalPlatter(g, pal) {
 
       // Grounded flat oval foot (gy = 0)
       if (e <= 0.84) {
-        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glaze');
       }
 
       // Main white porcelain platter dish (gy = 1)
@@ -112,17 +112,17 @@ function buildCeladonOvalPlatter(g, pal) {
           1,
           z,
           isGoldFillet ? pal.goldFillet(x, 1, z) : pal.porcelainMain(x, 1, z),
-          isGoldFillet ? 'metallic_forged' : 'glazed_ceramic',
+          isGoldFillet ? 'metal' : 'glaze',
         );
       }
 
       // Raised celadon-jade flared rim (gy = 2..3)
       if (e >= 0.80) {
         const isCeladonBand = e >= 0.86;
-        g.set(x, 2, z, isCeladonBand ? pal.celadonMain(x, 2, z) : pal.porcelainBright(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, isCeladonBand ? pal.celadonMain(x, 2, z) : pal.porcelainBright(x, 2, z), 'glaze');
       }
       if (e >= 0.92) {
-        g.set(x, 3, z, pal.celadonRim(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, pal.celadonRim(x, 3, z), 'glaze');
       }
     }
   }
@@ -153,14 +153,14 @@ function sculptRoastSquab(g, pal, cx, cz, flipDir) {
         const isMeatSeam = y === 4 && lx >= 4 && Math.abs(dz) >= 3 && r >= 0.84;
 
         if (isMeatSeam) {
-          g.set(gx, y, gz, pal.squabMeat(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.squabMeat(gx, y, gz), 'plaster');
         } else if (isCaramelRidge) {
-          g.set(gx, y, gz, pal.skinAmberHighlight(gx, y, gz), 'glazed_ceramic');
+          g.set(gx, y, gz, pal.skinAmberHighlight(gx, y, gz), 'glaze');
         } else if (isCrispBlister) {
-          g.set(gx, y, gz, pal.skinCharRed(gx, y, gz), 'glazed_ceramic');
+          g.set(gx, y, gz, pal.skinCharRed(gx, y, gz), 'glaze');
         } else {
           const col = y >= 7 ? pal.skinMahogany(gx, y, gz) : pal.skinDeepGlaze(gx, y, gz);
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         }
       }
     }
@@ -174,7 +174,7 @@ function sculptRoastSquab(g, pal, cx, cz, flipDir) {
       for (let y = 3; y <= 6; y += 1) {
         if (y === 6 && Math.abs(i + 1) > 2) continue;
         const col = y === 6 ? pal.skinAmberHighlight(gx, y, gz) : pal.skinMahogany(gx, y, gz);
-        g.set(gx, y, gz, col, 'glazed_ceramic');
+        g.set(gx, y, gz, col, 'glaze');
       }
     }
   }
@@ -189,16 +189,16 @@ function sculptRoastSquab(g, pal, cx, cz, flipDir) {
           const gy = 3 + dy;
           const gz = cz + sideZ * 4 + dz;
           const col = dy >= 3 ? pal.skinAmberHighlight(gx, gy, gz) : pal.skinMahogany(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'glaze');
         }
       }
     }
-    // Protruding pale roasted drumstick knuckle bone tip (`matte_voxel`)
+    // Protruding pale roasted drumstick knuckle bone tip (`plaster`)
     for (let b = 0; b <= 2; b += 1) {
       const bx = cx + (8 + b) * flipDir;
       const by = 4 + (b === 2 ? 1 : 0);
       const bz = cz + sideZ * (4 - Math.floor(b * 0.5));
-      g.set(bx, by, bz, pal.boneIvory(bx, by, bz), 'matte_voxel');
+      g.set(bx, by, bz, pal.boneIvory(bx, by, bz), 'plaster');
     }
   }
 }
@@ -218,13 +218,13 @@ function buildSidesGarnishAndTongs(g, pal) {
       const gx = sx + dx;
       const gz = sz + dz;
       if (r <= 4.1) {
-        g.set(gx, 2, gz, pal.porcelainShadow(gx, 2, gz), 'glazed_ceramic');
+        g.set(gx, 2, gz, pal.porcelainShadow(gx, 2, gz), 'glaze');
       }
-      g.set(gx, 3, gz, r >= 4.2 ? pal.celadonRim(gx, 3, gz) : pal.porcelainBright(gx, 3, gz), 'glazed_ceramic');
+      g.set(gx, 3, gz, r >= 4.2 ? pal.celadonRim(gx, 3, gz) : pal.porcelainBright(gx, 3, gz), 'glaze');
       if (r >= 4.0) {
-        g.set(gx, 4, gz, pal.celadonMain(gx, 4, gz), 'glazed_ceramic');
+        g.set(gx, 4, gz, pal.celadonMain(gx, 4, gz), 'glaze');
       } else if (r <= 3.1) {
-        // Heaped five-spice pepper-salt cone (`matte_voxel`)
+        // Heaped five-spice pepper-salt cone (`plaster`)
         const h = r <= 1.5 ? 2 : 1;
         for (let dy = 0; dy < h; dy += 1) {
           const gy = 4 + dy;
@@ -233,7 +233,7 @@ function buildSidesGarnishAndTongs(g, pal) {
           const col = isPepper
             ? pal.pepperDark(gx, gy, gz)
             : (isSpice ? pal.fiveSpiceWarm(gx, gy, gz) : pal.saltIvory(gx, gy, gz));
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -252,13 +252,13 @@ function buildSidesGarnishAndTongs(g, pal) {
         const gx = wd.wx + dx;
         const gz = wd.wz + dz;
         const isRind = dz >= 1 || d >= 0.82;
-        g.set(gx, 2, gz, isRind ? pal.lemonRind(gx, 2, gz) : pal.lemonPith(gx, 2, gz), 'matte_voxel');
+        g.set(gx, 2, gz, isRind ? pal.lemonRind(gx, 2, gz) : pal.lemonPith(gx, 2, gz), 'plaster');
         if (dz <= 1) {
           const col = dz === 1 ? pal.lemonPith(gx, 3, gz) : pal.lemonFlesh(gx, 3, gz);
-          g.set(gx, 3, gz, col, 'matte_voxel');
+          g.set(gx, 3, gz, col, 'plaster');
         }
         if (dz <= 0 && Math.abs(dx) <= 2) {
-          g.set(gx, 4, gz, pal.lemonFlesh(gx, 4, gz), 'matte_voxel');
+          g.set(gx, 4, gz, pal.lemonFlesh(gx, 4, gz), 'plaster');
         }
       }
     }
@@ -274,23 +274,23 @@ function buildSidesGarnishAndTongs(g, pal) {
   for (let i = 0; i < sprigs.length; i += 1) {
     const [cx, cy, cz] = sprigs[i];
     const col = i % 2 === 0 ? pal.cilantroBright(cx, cy, cz) : pal.cilantroDeep(cx, cy, cz);
-    g.set(cx, cy, cz, col, 'matte_voxel');
-    g.set(cx + 1, cy, cz, pal.cilantroBright(cx + 1, cy, cz), 'matte_voxel');
+    g.set(cx, cy, cz, col, 'foliage');
+    g.set(cx + 1, cy, cz, pal.cilantroBright(cx + 1, cy, cz), 'foliage');
   }
 
   // 4. Forged-silver serving tongs resting along the front-right rim (x = 32..50, z = 34..37, gy = 2..3)
   // Joined spring arch at x = 32..34
   for (let z = 35; z <= 37; z += 1) {
-    g.set(32, 2, z, pal.silverMain(32, 2, z), 'metallic_forged');
-    g.set(33, 2, z, pal.silverBright(33, 2, z), 'metallic_forged');
+    g.set(32, 2, z, pal.silverMain(32, 2, z), 'metal');
+    g.set(33, 2, z, pal.silverBright(33, 2, z), 'metal');
   }
   // Twin slender silver arms (z = 35 and z = 37) flaring into scalloped paddle tips at x = 47..50
   for (const tz of [35, 37]) {
     for (let x = 34; x <= 50; x += 1) {
       const col = x % 4 === 0 ? pal.silverBright(x, 2, tz) : pal.silverMain(x, 2, tz);
-      g.set(x, 2, tz, col, 'metallic_forged');
+      g.set(x, 2, tz, col, 'metal');
       if (x >= 47) {
-        g.set(x, 3, tz, pal.silverBright(x, 3, tz), 'metallic_forged');
+        g.set(x, 3, tz, pal.silverBright(x, 3, tz), 'metal');
       }
     }
   }
@@ -303,6 +303,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainShadow: paint('glaze', 0xd8dcd9),
@@ -416,7 +418,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'foliage', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

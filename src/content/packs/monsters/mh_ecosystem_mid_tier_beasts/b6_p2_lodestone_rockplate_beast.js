@@ -505,6 +505,67 @@ export function buildLodestoneRockplateBeastRig(assetId = ASSET_ID, ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  // I6-W12 canonical PBR multi-material bone wrapper (preserves eye_cornea & eyelid_skin slots > 1)
+  const _w12OrigBone_kernel = kernel.bone.bind(kernel);
+  const _w12PrimaryMat = (b) => {
+    return (b.includes('paw') || b.includes('claw') || b.includes('foot')) ? 'stone' : (b.includes('torso') || b.includes('spine') || b.includes('plate')) ? 'iron' : 'stone';
+  };
+  const _w12PalMap = [
+    [0x82dcff, 'emissive_rune', null],
+    [0x3b8eff, 'glass', null],
+    [0x7b4dff, 'glass', null],
+    [0x7d8ca0, 'forged_metal', 'paw'],
+    [0x1c2027, 'forged_metal', 'paw'],
+    [0xc2ccd6, 'plaster', 'oral'],
+    [0x221b36, 'skin_living', 'oral'],
+    [0x4c3a73, 'skin_living', 'oral'],
+    [0x644f94, 'skin_living', 'oral'],
+    [0x8168b8, 'skin_living', 'oral'],
+    [0x282d36, 'stone', null],
+    [0x434b57, 'stone', null],
+    [0x626c7b, 'stone', null],
+    [0x343842, 'stone', null],
+  ];
+  const _w12Nearest = (rgb, b) => {
+    const isOral = b === 'head' || b === 'jaw';
+    const isPaw = b.includes('paw') || b.includes('claw') || b.includes('foot');
+    const r = (rgb >>> 16) & 0xff, gr = (rgb >>> 8) & 0xff, bl = rgb & 0xff;
+    let bestD = 1e9, bestM = _w12PrimaryMat(b);
+    for (let j = 0; j < _w12PalMap.length; j += 1) {
+      const e = _w12PalMap[j];
+      if (e[2] === 'oral' && !isOral) continue;
+      if (e[2] === 'paw' && !isPaw) continue;
+      const hx = e[0];
+      const dr = r - ((hx >>> 16) & 0xff), dg = gr - ((hx >>> 8) & 0xff), db = bl - (hx & 0xff);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestM = e[1]; }
+    }
+    return bestM;
+  };
+  const _w12Classify = (g, b) => {
+    const cells = g?.cells;
+    if (!cells) return;
+    const pm = _w12PrimaryMat(b);
+    const len = cells.length;
+    for (let i = 0; i < len; i += 1) {
+      const v = cells[i];
+      if (!v || ((v >>> 24) !== 1)) continue;
+      const rgb = v & 0xffffff;
+      const mk = _w12Nearest(rgb, b);
+      if (mk && mk !== pm) cells[i] = (g._resolveMatId(mk) << 24) | rgb;
+    }
+  };
+  kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) =>
+    (!dims || typeof drawFn !== 'function')
+      ? _w12OrigBone_kernel(boneName, parentName, pivot, dims, origin, drawFn)
+      :     _w12OrigBone_kernel(boneName, parentName, pivot, dims, origin, (g) => {
+      const pm = _w12PrimaryMat(boneName);
+      g.materialKeys = [pm];
+      g._matIndexByKey = new Map([[pm, 1]]);
+      if (typeof drawFn === 'function') drawFn(g);
+      _w12Classify(g, boneName);
+    });
+
 
 
 function sculptorWithHeadMat(r) {
@@ -872,7 +933,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 154,
     maxPrimitives: 218,
-    sharedMaterialKeys: Object.freeze(['basalt_stone', 'magnetite_plate', 'magnetic_crystal', 'iron_claw']),
+    sharedMaterialKeys: Object.freeze(['stone', 'iron', 'glass', 'emissive_rune', 'forged_metal', 'plaster']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

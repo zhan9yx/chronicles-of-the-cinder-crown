@@ -469,6 +469,63 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = model.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0x4d206e, 'foliage'], [0x7a34ab, 'foliage'], [0xc4b8d6, 'foliage'], [0x4de68a, 'emissive_rune'], [0xa6ffbe, 'emissive_rune'], [0x8cf2b8, 'emissive_rune'], [0xd9d4c5, 'plaster'], [0x592954, 'skin_living'], [0x3b1838, 'skin_living'], [0x5ce096, 'skin_living'], [0x1b1526, 'scale'], [0x322547, 'scale'], [0x4c3a69, 'scale'], [0x291e38, 'scale'], [0x2d4d42, 'scale']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  model.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => 'scale')(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (nextKey === 'skin_living' && !/head|jaw/.test(bn)) nextKey = 'scale';
+        if (nextKey === 'plaster' && !/head|jaw/.test(bn)) nextKey = 'scale';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(model);
 
   // 1. PELVIS (central armored metathorax with flanking glowing shelf mushrooms, z = -8..6)

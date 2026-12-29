@@ -510,6 +510,51 @@ function _w8aOrig_build(ctx = {}) {
       }
     },
   });
+  {
+    const _origBone = builder.bone.bind(builder);
+    const _w13Primary = () => 'scale';
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      const r = (rgb >>> 16) & 0xFF, gg = (rgb >>> 8) & 0xFF, b = rgb & 0xFF;
+      const lum = r * 0.299 + gg * 0.587 + b * 0.114;
+      if ((bn === 'jaw' || bn === 'head') && z >= dims[2] - 4 && lum > 115 && r >= b) return 'skin_living';
+      return 'scale';
+    };
+    builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val) continue;
+        const _s = val >>> 24;
+        const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+        if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _ck) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const add = sculptor(builder);
 

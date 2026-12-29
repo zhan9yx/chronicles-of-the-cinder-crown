@@ -6,16 +6,16 @@
  * Sculpted Greyharbor Forged-Pewter Spiced Black Rum Flagon & Cup Set
  * (`船锚锡壶陈酿香料黑朗姆酒` / `Anchor-Crested Pewter Flagon of Aged Spiced Black Rum`):
  * - Weathered ship-timber serving tray with brass corner studs grounded flush at y = 0
- *   (`matte_voxel`, `metallic_forged`).
+ *   (`plaster`, `forged_metal`).
  * - Thick-walled octagonal-bellied forged pewter flagon with pouring spout, S-curve
  *   handle, hinged domed lid with brass thumb-lift and finial, and a proud relief
- *   burnished-brass anchor crest medallion on the front facet (`metallic_forged`).
+ *   burnished-brass anchor crest medallion on the front facet (`forged_metal`).
  * - Matching octagonal pewter rum cup brimming with deep amber-mahogany aged spiced
- *   black rum (`translucent_crystal`) garnished with a cinnamon quill and roasted
- *   orange peel curl (`matte_voxel`).
- * - Harbor-slate glazed ceramic spice saucer (`glazed_ceramic`) and tray corner
+ *   black rum (`glass`) garnished with a cinnamon quill and roasted
+ *   orange peel curl (`plaster`).
+ * - Harbor-slate glazed ceramic spice saucer (`glaze`) and tray corner
  *   holding whole nutmeg pods, star anise, and juicy fresh lime wedges
- *   (`matte_voxel`, `translucent_crystal`).
+ *   (`plaster`, `glass`).
  */
 
 import {
@@ -129,7 +129,7 @@ function buildShipTimberTray(g, pal) {
         const col = y === 0 || isBorder || isSeam
           ? pal.trayDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.62 ? pal.trayWarm(x, y, z) : pal.trayBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -152,9 +152,9 @@ function buildShipTimberTray(g, pal) {
         (Math.abs(x - (minX + 2)) <= 1 && Math.abs(z - (maxZ - 2)) <= 1) ||
         (Math.abs(x - (maxX - 2)) <= 1 && Math.abs(z - (maxZ - 2)) <= 1);
       if (isStud) {
-        setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'metallic_forged');
+        setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'metal');
       } else {
-        setSafe(g, x, 3, z, pal.trayDark(x, 3, z), 'matte_voxel');
+        setSafe(g, x, 3, z, pal.trayDark(x, 3, z), 'timber');
       }
     }
   }
@@ -214,11 +214,7 @@ function buildPewterFlagon(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.7 ? pal.pewterLight(x, y, z) : pal.pewterBase(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'metallic_forged');
-        } else if (y <= 28) {
-          // Deep spiced black rum stored inside the flagon
-          const col = y >= 27 ? pal.rumAmber(x, y, z) : pal.rumDeep(x, y, z);
-          setSafe(g, x, y, z, col, y >= 27 ? 'translucent_crystal' : 'matte_voxel');
+          setSafe(g, x, y, z, col, 'metal');
         }
       }
     }
@@ -233,8 +229,8 @@ function buildPewterFlagon(g, pal) {
       const z = FLAGON_Z + dz;
       const isWall = Math.abs(dz) === halfW || y <= 29;
       if (isWall) {
-        setSafe(g, sx, y, z, y >= 31 ? pal.pewterLight(sx, y, z) : pal.pewterBase(sx, y, z), 'metallic_forged');
-        setSafe(g, sx + 1, y, z, pal.pewterBase(sx + 1, y, z), 'metallic_forged');
+        setSafe(g, sx, y, z, y >= 31 ? pal.pewterLight(sx, y, z) : pal.pewterBase(sx, y, z), 'metal');
+        setSafe(g, sx + 1, y, z, pal.pewterBase(sx + 1, y, z), 'metal');
       }
     }
   }
@@ -247,7 +243,7 @@ function buildPewterFlagon(g, pal) {
     for (let dx = -3; dx <= 3; dx += 1) {
       const dist = Math.hypot(dx / 3.4, (y - 17.5) / 5.8);
       if (dist <= 1.0) {
-        setSafe(g, FLAGON_X + dx, y, az - 1, pal.pewterDark(FLAGON_X + dx, y, az - 1), 'metallic_forged');
+        setSafe(g, FLAGON_X + dx, y, az - 1, pal.pewterDark(FLAGON_X + dx, y, az - 1), 'metal');
       }
     }
   }
@@ -269,7 +265,7 @@ function buildPewterFlagon(g, pal) {
     const col = (dx === 0 || y >= 21 || Math.abs(dx) === 3)
       ? pal.brassBright(x, y, z)
       : pal.brassAged(x, y, z);
-    setSafe(g, x, y, z, col, 'metallic_forged');
+    setSafe(g, x, y, z, col, 'metal');
   }
 
   // 4. S-curve forged pewter handle on +X side (gy = 9..30)
@@ -283,7 +279,7 @@ function buildPewterFlagon(g, pal) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const z = FLAGON_Z + dz;
         const col = dz === 0 ? pal.pewterLight(x, y, z) : pal.pewterDark(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'metal');
       }
     }
   }
@@ -300,7 +296,7 @@ function buildPewterFlagon(g, pal) {
         const col = y === 32
           ? pal.brassAged(x, y, z)
           : (y >= 35 ? pal.pewterLight(x, y, z) : pal.pewterBase(x, y, z));
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'metal');
       }
     }
   }
@@ -312,7 +308,7 @@ function buildPewterFlagon(g, pal) {
         if (Math.hypot(dx, dz) > rFin) continue;
         const x = FLAGON_X + dx;
         const z = FLAGON_Z + dz;
-        setSafe(g, x, y, z, y === 39 ? pal.brassBright(x, y, z) : pal.brassAged(x, y, z), 'metallic_forged');
+        setSafe(g, x, y, z, y === 39 ? pal.brassBright(x, y, z) : pal.brassAged(x, y, z), 'metal');
       }
     }
   }
@@ -320,7 +316,7 @@ function buildPewterFlagon(g, pal) {
   for (let y = 31; y <= 35; y += 1) {
     const bx = FLAGON_X + 8 + Math.max(0, y - 32);
     for (let dz = -1; dz <= 1; dz += 1) {
-      setSafe(g, bx, y, FLAGON_Z + dz, y >= 34 ? pal.brassBright(bx, y, FLAGON_Z + dz) : pal.brassAged(bx, y, FLAGON_Z + dz), 'metallic_forged');
+      setSafe(g, bx, y, FLAGON_Z + dz, y >= 34 ? pal.brassBright(bx, y, FLAGON_Z + dz) : pal.brassAged(bx, y, FLAGON_Z + dz), 'metal');
     }
   }
 }
@@ -359,28 +355,19 @@ function buildPewterRumCup(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.65 ? pal.pewterLight(x, y, z) : pal.pewterBase(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'metallic_forged');
-        } else if (y <= rumTopY) {
-          // Deep amber-mahogany spiced black rum liquid surface
-          const h = hash3(x, y, z);
-          if (y >= rumTopY - 1) {
-            const col = h > 0.72 ? pal.rumHighlight(x, y, z) : pal.rumAmber(x, y, z);
-            setSafe(g, x, y, z, col, 'translucent_crystal');
-          } else {
-            setSafe(g, x, y, z, pal.rumDeep(x, y, z), 'matte_voxel');
-          }
+          setSafe(g, x, y, z, col, 'metal');
         }
       }
     }
   }
 
   // 2. Cinnamon quill leaning obliquely out of the spiced rum cup (gy = 15..22)
-  for (let s = 0; s <= 7; s += 1) {
-    const cx = CUP_X + 1 + Math.round(s * 0.55);
-    const cy = 15 + s;
-    const cz = CUP_Z - 1 - Math.round(s * 0.3);
-    setSafe(g, cx, cy, cz, pal.cinnamonBark(cx, cy, cz), 'matte_voxel');
-    setSafe(g, cx + 1, cy, cz, pal.cinnamonDark(cx + 1, cy, cz), 'matte_voxel');
+  for (let s = 0; s <= 16; s += 1) {
+    const cx = CUP_X - 1 + Math.round(s * 0.35);
+    const cy = 6 + s;
+    const cz = CUP_Z - Math.round(s * 0.15);
+    setSafe(g, cx, cy, cz, pal.cinnamonBark(cx, cy, cz), 'plaster');
+    setSafe(g, cx + 1, cy, cz, pal.cinnamonDark(cx + 1, cy, cz), 'plaster');
   }
 
   // 3. Roasted orange peel curl perched on the front cup rim (gy = 16..19)
@@ -390,7 +377,7 @@ function buildPewterRumCup(g, pal) {
   for (const [dx, y, dz] of peelPts) {
     const x = CUP_X + dx;
     const z = CUP_Z + dz;
-    setSafe(g, x, y, z, y >= 18 ? pal.orangePeelBright(x, y, z) : pal.orangePeelChar(x, y, z), 'matte_voxel');
+    setSafe(g, x, y, z, y >= 18 ? pal.orangePeelBright(x, y, z) : pal.orangePeelChar(x, y, z), 'plaster');
   }
 }
 
@@ -416,7 +403,7 @@ function buildSpiceSaucerAndLimeWedges(g, pal) {
         const col = y === 5
           ? pal.saucerRim(x, y, z)
           : (y === 3 ? pal.saucerDark(x, y, z) : pal.saucerGlaze(x, y, z));
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
     }
   }
@@ -436,7 +423,7 @@ function buildSpiceSaucerAndLimeWedges(g, pal) {
           const y = n.cy + dy;
           const z = n.cz + dz;
           const col = (dx === 1 && dy >= 0) ? pal.nutmegMarbled(x, y, z) : pal.nutmegShell(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -447,7 +434,7 @@ function buildSpiceSaucerAndLimeWedges(g, pal) {
   const az = sz + 2;
   const starPts = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
   for (const [dx, dz] of starPts) {
-    setSafe(g, ax + dx, 5, az + dz, pal.cinnamonDark(ax + dx, 5, az + dz), 'matte_voxel');
+    setSafe(g, ax + dx, 5, az + dz, pal.cinnamonDark(ax + dx, 5, az + dz), 'plaster');
   }
 
   // 4. Two fresh juicy lime wedges resting on the wooden tray beside the saucer (gy = 3..6)
@@ -466,13 +453,13 @@ function buildSpiceSaucerAndLimeWedges(g, pal) {
           const z = w.oz + dz * w.flip;
           if (arc > 0.82 || dy === 0) {
             // Deep emerald lime rind
-            setSafe(g, x, y, z, pal.limeRind(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.limeRind(x, y, z), 'foliage');
           } else if (arc > 0.68) {
             // Pale pith ring
-            setSafe(g, x, y, z, pal.limePith(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.limePith(x, y, z), 'plaster');
           } else {
             // Glossy translucent lime flesh segments
-            setSafe(g, x, y, z, pal.limePulp(x, y, z), 'translucent_crystal');
+            setSafe(g, x, y, z, pal.limePulp(x, y, z), 'glaze');
           }
         }
       }
@@ -488,6 +475,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['metal'];
+  g._matIndexByKey = new Map([['metal', 1]]);
   const pal = {
     trayBase: paint('timber', 0x5c3c24),
     trayWarm: paint('timber', 0x734d30),
@@ -603,7 +592,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['metal', 'brass', 'glaze', 'plaster', 'timber', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

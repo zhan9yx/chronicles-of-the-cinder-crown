@@ -560,6 +560,51 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     });
   };
+
+  // I6-W12 canonical PBR multi-material bone wrapper (preserves eye_cornea & eyelid_skin slots > 1)
+  const _w12OrigBone_rigHandle = rigHandle.bone.bind(rigHandle);
+
+const _I6W12_SEM_PAL = [[0x6b221e, 'scale'], [0x9c3529, 'scale'], [0xc24c38, 'scale'], [0x5c6662, 'stone'], [0x3d4644, 'stone'], [0x2f6b5e, 'foliage'], [0xe36b7c, 'scale'], [0xe8864a, 'scale'], [0xd9d2be, 'plaster'], [0xdccaa4, 'scale'], [0xbd9f74, 'scale'], [0x3b1816, 'scale'], [0x78201b, 'scale'], [0xb83828, 'scale'], [0xd9553b, 'scale'], [0xf0e8d0, 'plaster'], [0xd4c7a5, 'plaster'], [0x2a1c19, 'scale'], [0xc97b54, 'skin_living'], [0x451a22, 'skin_living'], [0x873c4a, 'skin_living'], [0x2e2420, 'skin_living'], [0xc96878, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+  const _w12PrimaryMat = () => 'scale';
+  const _w12Classify = (g) => {
+    const cells = g?.cells;
+    if (!cells) return;
+    const len = cells.length;
+    for (let i = 0; i < len; i += 1) {
+      const v = cells[i];
+      if (!v || ((v >>> 24) !== 1)) continue;
+      const rgb = v & 0xffffff;
+      const mk = _i6w12PickMat(rgb, 'scale');
+      if (mk && mk !== 'scale') cells[i] = (g._resolveMatId(mk) << 24) | rgb;
+    }
+  };
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) =>
+    (!dims || typeof drawFn !== 'function')
+      ? _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, drawFn)
+      :     _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, (g) => {
+      const pm = _w12PrimaryMat(boneName);
+      g.materialKeys = [pm];
+      g._matIndexByKey = new Map([[pm, 1]]);
+      if (typeof drawFn === 'function') drawFn(g);
+      _w12Classify(g, boneName);
+    });
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------

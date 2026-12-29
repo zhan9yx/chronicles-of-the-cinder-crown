@@ -265,12 +265,12 @@ function autumnShingle(x, y, z) {
  * 1. Deep Solid Autumn-Sandstone Foundation (`minY = -1.0m`) & Harvest Cobble Promenade.
  */
 function buildFoundation(g) {
-  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, paint('ashlar', PAL.plinthDark));
-  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, paint('ashlar', PAL.plinthMid));
-  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, paint('ashlar', PAL.plinthLight));
+  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, paint('ashlar', PAL.plinthDark), 'ashlar');
+  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, paint('ashlar', PAL.plinthMid), 'ashlar');
+  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, paint('ashlar', PAL.plinthLight), 'ashlar');
   g.box(12, 18, 14, DIM_X - 10, 18, DIM_Z - 10, (x, y, z) =>
     (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paverA : PAL.paverB
-  );
+  , 'stone');
 }
 
 /**
@@ -285,13 +285,13 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     [PLAN_A, PLAN_C, PLAN_A + 3, PLAN_D],
     [PLAN_B - 3, PLAN_C, PLAN_B, PLAN_D],
   ]) {
-    g.box(x0, 18, z0, x1, 42, z1, PAL.plinthMid);
-    g.box(x0, 43, z0, x1, PLATE, z1, harvestPlaster);
+    g.box(x0, 18, z0, x1, 42, z1, PAL.plinthMid, 'ashlar');
+    g.box(x0, 43, z0, x1, PLATE, z1, harvestPlaster, 'plaster');
   }
 
   // Heavy oak horizontal pergola beams & vine-draped stringcourses (`y = 62..66` & `y = 89..94`)
-  g.box(PLAN_A - 3, 62, PLAN_C - 3, PLAN_B + 3, 66, PLAN_D + 3, paint('timber', PAL.timberOak));
-  g.box(PLAN_A - 3, 89, PLAN_C - 3, PLAN_B + 3, 94, PLAN_D + 3, paint('timber', PAL.timberDark));
+  g.box(PLAN_A - 3, 62, PLAN_C - 3, PLAN_B + 3, 66, PLAN_D + 3, paint('timber', PAL.timberOak), 'timber');
+  g.box(PLAN_A - 3, 89, PLAN_C - 3, PLAN_B + 3, 94, PLAN_D + 3, paint('timber', PAL.timberDark), 'timber');
 
   // Hollow out walkable harvest promenade & upper lantern gallery
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
@@ -320,9 +320,9 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     archRing(frames.front, { center: ax, spring: 42, radius: 8, thickness: 3, depth: 4, stone: PAL.timberOak, joint: PAL.timberDark, key: PAL.leafGold });
     archRing(frames.rear, { center: ax, spring: 42, radius: 8, thickness: 3, depth: 4, stone: PAL.timberOak, joint: PAL.timberDark, key: PAL.leafGold });
     // Projecting harvest display counters with plump glowing pumpkins & wheat sheaves
-    g.box(ax - 9, 19, PLAN_D, ax + 9, 28, PLAN_D + 6, PAL.timberLight);
-    g.box(ax - 6, 29, PLAN_D + 1, ax - 1, 33, PLAN_D + 5, PAL.pumpkinOrange);
-    g.box(ax + 2, 29, PLAN_D + 1, ax + 6, 34, PLAN_D + 5, PAL.wheatGold);
+    g.box(ax - 9, 19, PLAN_D, ax + 9, 28, PLAN_D + 6, PAL.timberLight, 'timber');
+    g.box(ax - 6, 29, PLAN_D + 1, ax - 1, 33, PLAN_D + 5, PAL.pumpkinOrange, 'foliage');
+    g.box(ax + 2, 29, PLAN_D + 1, ax + 6, 34, PLAN_D + 5, PAL.wheatGold, 'thatch');
   }
 
   // --- LEFT & RIGHT HARVEST STALL ARCHES & VINE-DRAPED PERGOLA TRELLISES ---
@@ -331,8 +331,8 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     g.clear(PLAN_B - 4, 28, az - 10, PLAN_B + 4, 52, az + 10);
     archRing(frames.left, { center: az, spring: 42, radius: 10, thickness: 3, depth: 4, stone: PAL.timberOak, joint: PAL.timberDark, key: PAL.pumpkinOrange });
     archRing(frames.right, { center: az, spring: 42, radius: 10, thickness: 3, depth: 4, stone: PAL.timberOak, joint: PAL.timberDark, key: PAL.pumpkinOrange });
-    g.box(PLAN_A - 6, 19, az - 9, PLAN_A, 28, az + 9, PAL.timberLight);
-    g.box(PLAN_B, 19, az - 9, PLAN_B + 6, 28, az + 9, PAL.timberLight);
+    g.box(PLAN_A - 6, 19, az - 9, PLAN_A, 28, az + 9, PAL.timberLight, 'timber');
+    g.box(PLAN_B, 19, az - 9, PLAN_B + 6, 28, az + 9, PAL.timberLight, 'timber');
   }
 
   // Projecting Front & Rear Timber Pergola Trellises draped in Crimson/Amber Autumn Leaves + Hanging Pumpkin Lanterns
@@ -341,16 +341,16 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     [PLAN_C - 12, PLAN_C, PLAN_C - 10],
   ]) {
     for (const px of [58, 106]) {
-      g.box(px - 2, 19, tipZ - 1, px + 2, 64, tipZ + 1, PAL.timberDark);
+      g.box(px - 2, 19, tipZ - 1, px + 2, 64, tipZ + 1, PAL.timberDark, 'timber');
     }
-    g.box(54, 62, z0, 110, 66, z1, PAL.timberOak);
-    g.box(56, 66, z0, 108, 70, z1, autumnFoliage);
+    g.box(54, 62, z0, 110, 66, z1, PAL.timberOak, 'timber');
+    g.box(56, 66, z0, 108, 70, z1, autumnFoliage, 'foliage');
     // Hanging glowing carved pumpkin lanterns (100% 6-connected via iron chains!)
     for (const lx of [66, 82, 98]) {
       g.box(lx, 56, tipZ, lx, 62, tipZ, PAL.ironDark, MAT_METAL);
-      g.box(lx - 2, 51, tipZ - 2, lx + 2, 55, tipZ + 2, PAL.pumpkinOrange);
+      g.box(lx - 2, 51, tipZ - 2, lx + 2, 55, tipZ + 2, PAL.pumpkinOrange, 'foliage');
       g.box(lx - 1, 52, tipZ - 2, lx + 1, 54, tipZ + 2, PAL.pumpkinGlow, MAT_LAMP);
-      g.box(lx, 56, tipZ, lx, 56, tipZ, PAL.pumpkinStem);
+      g.box(lx, 56, tipZ, lx, 56, tipZ, PAL.pumpkinStem, 'foliage');
     }
   }
 
@@ -359,8 +359,8 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     [PLAN_A - 8, PLAN_A, PLAN_A - 6],
     [PLAN_B, PLAN_B + 8, PLAN_B + 6],
   ]) {
-    g.box(x0, 62, 34, x1, 66, 106, PAL.timberOak);
-    g.box(x0, 66, 36, x1, 70, 104, autumnFoliage);
+    g.box(x0, 62, 34, x1, 66, 106, PAL.timberOak, 'timber');
+    g.box(x0, 66, 36, x1, 70, 104, autumnFoliage, 'foliage');
     for (const lz of [48, 70, 92]) {
       g.box(tipX, 55, lz, tipX, 62, lz, PAL.ironDark, MAT_METAL);
       g.box(tipX - 2, 51, lz - 2, tipX + 2, 54, lz + 2, PAL.pumpkinGlow, MAT_LAMP);
@@ -368,34 +368,34 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // --- DRY-CARVED STONE APPLE & HARVEST-PRODUCE WASHING TROUGH (ZERO STATIC WATER VOXELS) ---
-  g.box(144, 19, 84, 156, 27, 106, paint('ashlar', PAL.plinthLight));
+  g.box(144, 19, 84, 156, 27, 106, paint('ashlar', PAL.plinthLight), 'ashlar');
   g.clear(146, 21, 86, 154, 29, 104); // clean dry hollow stone basin
 
   // --- WEST-REAR ROASTED-CHESTNUT & SPICED-CIDER HEARTH + TRUE UNOBSTRUCTED CHIMNEY ---
-  g.box(22, 18, 22, 34, 66, 34, paint('ashlar', PAL.plinthMid));
-  g.box(23, 67, 23, 33, CIDER_FLUE.topY, 33, PAL.brickWarm);
+  g.box(22, 18, 22, 34, 66, 34, paint('ashlar', PAL.plinthMid), 'ashlar');
+  g.box(23, 67, 23, 33, CIDER_FLUE.topY, 33, PAL.brickWarm, 'ashlar');
   g.box(22, CIDER_FLUE.topY - 2, 22, 34, CIDER_FLUE.topY, 34, PAL.ironDark, MAT_METAL);
   g.clear(25, 20, 27, 31, 32, 36); // open roasting firebox facing south into promenade
   g.box(26, 20, 26, 30, 22, 30, PAL.hearthEmber, MAT_LAMP);
 
   // --- WALKABLE INTERIOR STALLS, 2F LANTERN GALLERY & SOLID OAK STAIR ---
-  g.box(46, 19, 64, 62, 28, 76, paint('timber', PAL.timberOak)); // spiced cider tasting barrel counter
-  g.box(102, 19, 64, 118, 28, 76, paint('timber', PAL.timberOak)); // carved pumpkin showcase counter
-  g.box(104, 29, 66, 110, 34, 72, PAL.pumpkinOrange);
+  g.box(46, 19, 64, 62, 28, 76, paint('timber', PAL.timberOak), 'timber'); // spiced cider tasting barrel counter
+  g.box(102, 19, 64, 118, 28, 76, paint('timber', PAL.timberOak), 'timber'); // carved pumpkin showcase counter
+  g.box(104, 29, 66, 110, 34, 72, PAL.pumpkinOrange, 'foliage');
   g.box(112, 29, 66, 116, 33, 72, PAL.pumpkinGlow, MAT_LAMP);
 
   // 2F wrap-around autumn lantern gallery (`LOFT_Y = 66`) with central open promenade atrium
-  g.box(24, LOFT_Y, 26, 140, LOFT_Y + 2, 114, paint('timber', PAL.timberLight));
+  g.box(24, LOFT_Y, 26, 140, LOFT_Y + 2, 114, paint('timber', PAL.timberLight), 'timber');
   g.clear(56, LOFT_Y - 1, 48, 108, LOFT_Y + 4, 92);
-  g.box(54, LOFT_Y + 3, 46, 110, LOFT_Y + 11, 94, PAL.timberDark);
+  g.box(54, LOFT_Y + 3, 46, 110, LOFT_Y + 11, 94, PAL.timberDark, 'timber');
   g.clear(57, LOFT_Y + 2, 49, 107, LOFT_Y + 12, 91);
 
   // Solid stepped oak stair along east interior wall (`x = 124..136, z = 104..70`)
   for (let step = 0; step < 16; step++) {
     const sy = 19 + step * 3;
     const sz = 104 - step * 2;
-    g.box(124, 19, sz - 1, 136, sy + 2, sz + 1, PAL.timberOak);
-    g.box(124, sy + 2, sz - 1, 136, sy + 2, sz + 1, PAL.timberLight);
+    g.box(124, 19, sz - 1, 136, sy + 2, sz + 1, PAL.timberOak, 'timber');
+    g.box(124, sy + 2, sz - 1, 136, sy + 2, sz + 1, PAL.timberLight, 'timber');
   }
   g.clear(124, LOFT_Y, 64, 137, LOFT_Y + 20, 76);
 
@@ -404,13 +404,13 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     if (face === 'front' || face === 'rear') {
       const zMin = outwardSign > 0 ? wallPos - 2 : wallPos;
       const zMax = outwardSign > 0 ? wallPos : wallPos + 2;
-      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.timberDark);
+      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.timberDark, 'timber');
       g.clear(u0, y0, zMin - 1, u1, y1, zMax + 1);
       const zOut = wallPos + outwardSign * 2;
-      g.box(u0 - 2, y0 - 4, zOut - outwardSign, u1 + 2, y0 - 2, zOut + outwardSign, PAL.timberOak);
-      g.box(u0, y0 - 2, zOut, u1, y0 - 1, zOut, autumnFoliage);
+      g.box(u0 - 2, y0 - 4, zOut - outwardSign, u1 + 2, y0 - 2, zOut + outwardSign, PAL.timberOak, 'timber');
+      g.box(u0, y0 - 2, zOut, u1, y0 - 1, zOut, autumnFoliage, 'foliage');
       const um = (u0 + u1) >> 1;
-      g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberLight);
+      g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberLight, 'timber');
       panesRaw.push({
         position: [toX((u0 + u1) * 0.5), toY((y0 + y1) * 0.5), toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5))],
         rotation: [0, outwardSign > 0 ? 0 : Math.PI, 0],
@@ -421,13 +421,13 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
     } else {
       const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
       const xMax = outwardSign > 0 ? wallPos : wallPos + 2;
-      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.timberDark);
+      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.timberDark, 'timber');
       g.clear(xMin - 1, y0, u0, xMax + 1, y1, u1);
       const xOut = wallPos + outwardSign * 2;
-      g.box(xOut - outwardSign, y0 - 4, u0 - 2, xOut + outwardSign, y0 - 2, u1 + 2, PAL.timberOak);
-      g.box(xOut, y0 - 2, u0, xOut, y0 - 1, u1, autumnFoliage);
+      g.box(xOut - outwardSign, y0 - 4, u0 - 2, xOut + outwardSign, y0 - 2, u1 + 2, PAL.timberOak, 'timber');
+      g.box(xOut, y0 - 2, u0, xOut, y0 - 1, u1, autumnFoliage, 'foliage');
       const um = (u0 + u1) >> 1;
-      g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberLight);
+      g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberLight, 'timber');
       panesRaw.push({
         position: [toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)), toY((y0 + y1) * 0.5), toZ((u0 + u1) * 0.5)],
         rotation: [0, outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
@@ -476,8 +476,8 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
   if (!isLod1) {
     // Grounded autumn pumpkin & hay-bale clusters at corners
     for (const [px, pz] of [[PLAN_A - 4, PLAN_D + 4], [PLAN_B + 4, PLAN_D + 4]]) {
-      g.box(px - 2, 19, pz - 2, px + 2, 23, pz + 2, PAL.pumpkinOrange);
-      g.box(px, 24, pz, px, 25, pz, PAL.pumpkinStem);
+      g.box(px - 2, 19, pz - 2, px + 2, 23, pz + 2, PAL.pumpkinOrange, 'foliage');
+      g.box(px, 24, pz, px, 25, pz, PAL.pumpkinStem, 'foliage');
     }
   }
 }
@@ -492,28 +492,28 @@ function buildHarvestRoofAndCarveFlue(g) {
     const z0 = PLAN_C - 6 + zInset;
     const z1 = PLAN_D + 6 - zInset;
     if (z0 > z1 - 8) break;
-    g.box(PLAN_A, y0, Math.max(PLAN_C, z0 + 4), PLAN_A + 3, y0 + 1, Math.min(PLAN_D, z1 - 4), harvestPlaster);
-    g.box(PLAN_B - 3, y0, Math.max(PLAN_C, z0 + 4), PLAN_B, y0 + 1, Math.min(PLAN_D, z1 - 4), harvestPlaster);
-    g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 1, z0 + 4, autumnShingle);
-    g.box(PLAN_A - 6, y0, z1 - 4, PLAN_B + 6, y0 + 1, z1, autumnShingle);
-    g.box(PLAN_A - 6, y0, z0, PLAN_A - 4, y0 + 2, z0 + 3, PAL.timberDark);
-    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_A - 4, y0 + 2, z1, PAL.timberDark);
-    g.box(PLAN_B + 4, y0, z0, PLAN_B + 6, y0 + 2, z0 + 3, PAL.timberDark);
-    g.box(PLAN_B + 4, y0, z1 - 3, PLAN_B + 6, y0 + 2, z1, PAL.timberDark);
+    g.box(PLAN_A, y0, Math.max(PLAN_C, z0 + 4), PLAN_A + 3, y0 + 1, Math.min(PLAN_D, z1 - 4), harvestPlaster, 'plaster');
+    g.box(PLAN_B - 3, y0, Math.max(PLAN_C, z0 + 4), PLAN_B, y0 + 1, Math.min(PLAN_D, z1 - 4), harvestPlaster, 'plaster');
+    g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 1, z0 + 4, autumnShingle, 'tile');
+    g.box(PLAN_A - 6, y0, z1 - 4, PLAN_B + 6, y0 + 1, z1, autumnShingle, 'tile');
+    g.box(PLAN_A - 6, y0, z0, PLAN_A - 4, y0 + 2, z0 + 3, PAL.timberDark, 'timber');
+    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_A - 4, y0 + 2, z1, PAL.timberDark, 'timber');
+    g.box(PLAN_B + 4, y0, z0, PLAN_B + 6, y0 + 2, z0 + 3, PAL.timberDark, 'timber');
+    g.box(PLAN_B + 4, y0, z1 - 3, PLAN_B + 6, y0 + 2, z1, PAL.timberDark, 'timber');
   }
-  g.box(PLAN_A - 6, 129, MID_Z - 14, PLAN_B + 6, 132, MID_Z + 14, PAL.roofRidge);
+  g.box(PLAN_A - 6, 129, MID_Z - 14, PLAN_B + 6, 132, MID_Z + 14, PAL.roofRidge, 'tile');
 
   // Central Glowing Harvest Cupola Lantern (`x = 70..94, z = 58..82, y = 130..146`)
-  g.box(70, 130, 58, 94, 140, 82, paint('timber', PAL.timberDark));
+  g.box(70, 130, 58, 94, 140, 82, paint('timber', PAL.timberDark), 'timber');
   g.clear(73, 132, 57, 91, 138, 83);
   g.clear(69, 132, 61, 95, 138, 79);
   g.box(78, 132, 66, 86, 138, 74, PAL.pumpkinGlow, MAT_LAMP);
-  g.box(68, 140, 56, 96, 143, 84, autumnShingle);
-  g.box(74, 144, 62, 90, 147, 78, paint('timber', PAL.pumpkinOrange));
-  g.box(81, 148, 69, 83, 150, 71, PAL.pumpkinStem);
+  g.box(68, 140, 56, 96, 143, 84, autumnShingle, 'tile');
+  g.box(74, 144, 62, 90, 147, 78, PAL.pumpkinOrange, 'foliage');
+  g.box(81, 148, 69, 83, 150, 71, PAL.pumpkinStem, 'foliage');
 
   // Re-assert West-Rear brick cider chimney cleanly above the roof slope
-  g.box(23, 92, 23, 33, CIDER_FLUE.topY, 33, PAL.brickWarm);
+  g.box(23, 92, 23, 33, CIDER_FLUE.topY, 33, PAL.brickWarm, 'ashlar');
   g.box(22, CIDER_FLUE.topY - 2, 22, 34, CIDER_FLUE.topY, 34, PAL.ironDark, MAT_METAL);
 
   // FINAL PASS: Carve the Cider & Chestnut Hearth Flue 100% unobstructed from hearth to open sky!
@@ -523,11 +523,12 @@ function buildHarvestRoofAndCarveFlue(g) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const stampWithMat = (frame, mat) => (u0, v0, d0, u1, v1, d1, color, key) => frame(u0, v0, d0, u1, v1, d1, color, key ?? mat);
   const frames = {
-    front: wallFrame(g, 'front', PLAN_D),
-    rear: wallFrame(g, 'rear', PLAN_C),
-    left: wallFrame(g, 'left', PLAN_A),
-    right: wallFrame(g, 'right', PLAN_B),
+    front: stampWithMat(wallFrame(g, 'front', PLAN_D), 'ashlar'),
+    rear: stampWithMat(wallFrame(g, 'rear', PLAN_C), 'ashlar'),
+    left: stampWithMat(wallFrame(g, 'left', PLAN_A), 'ashlar'),
+    right: stampWithMat(wallFrame(g, 'right', PLAN_B), 'ashlar'),
   };
 
   const panesRaw = [];

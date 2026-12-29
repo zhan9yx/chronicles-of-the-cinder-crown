@@ -7,11 +7,11 @@
  * - Thick rustic oak cutting board with paddle handle and juice groove grounded
  *   flush at y = 0 across both LOD0 and LOD1.
  * - Two glossy char-grilled russet spiced smoked sausages (one whole with dark
- *   grill cross-marks and glistening oil sheen via `translucent_crystal`; one
+ *   grill cross-marks and glistening oil sheen via `glaze`; one
  *   diagonally sliced revealing marbled spiced meat and cracked peppercorns).
  * - Paired with a small glazed ceramic dish of whole-grain yellow mustard
- *   (`glazed_ceramic`), fanned dill pickle slices, thick dark rye bread slices,
- *   and a forged steel hunter's dining knife (`metallic_forged`).
+ *   (`glaze`), fanned dill pickle slices, thick dark rye bread slices,
+ *   and a forged steel hunter's dining knife (`forged_metal`).
  */
 
 import {
@@ -95,7 +95,7 @@ function buildOakCuttingBoard(g, pal, isLod1) {
         const col = y === 0
           ? pal.oakDark(x, y, z)
           : (isEdge ? pal.oakRim(x, y, z) : pal.oakWarm(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -109,7 +109,7 @@ function buildOakCuttingBoard(g, pal, isLod1) {
         // Hanging hole through handle
         if (Math.hypot(x - 55, z - 22) < 1.6) continue;
         const col = y === 0 ? pal.oakDark(x, y, z) : pal.oakWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -136,11 +136,11 @@ function buildSpicedSausages(g, pal, isLod1) {
         const grill = ((x + z) % 6 === 0) || (!isLod1 && ((x - z + 60) % 8 === 0));
         const isTopSheen = y >= 7 && d > r - 1.05 && !grill && ((x + z) % 2 === 0);
         if (isTopSheen) {
-          g.set(x, y, z, pal.sausageOilSheen(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.sausageOilSheen(x, y, z), 'glaze');
         } else if (grill && y >= 5) {
-          g.set(x, y, z, pal.charMark(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.charMark(x, y, z), 'plaster');
         } else {
-          g.set(x, y, z, pal.sausageSkin(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.sausageSkin(x, y, z), 'plaster');
         }
       }
     }
@@ -166,14 +166,14 @@ function buildSpicedSausages(g, pal, isLod1) {
           const col = isPepper
             ? pal.peppercorn(x, y, z)
             : (isFat ? pal.sausageFat(x, y, z) : pal.sausageMeat(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         } else {
           const grill = (x + z) % 6 === 0;
           const isTopSheen = y >= 7 && d > r - 1.0 && !grill && ((x + z) % 2 === 0);
           if (isTopSheen) {
-            g.set(x, y, z, pal.sausageOilSheen(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.sausageOilSheen(x, y, z), 'glaze');
           } else {
-            g.set(x, y, z, grill && y >= 5 ? pal.charMark(x, y, z) : pal.sausageSkin(x, y, z), 'matte_voxel');
+            g.set(x, y, z, grill && y >= 5 ? pal.charMark(x, y, z) : pal.sausageSkin(x, y, z), 'plaster');
           }
         }
       }
@@ -198,16 +198,16 @@ function buildSpicedSausages(g, pal, isLod1) {
           const z = sl.cz + dz;
           const isCasing = d > 0.76;
           if (isCasing) {
-            g.set(x, y, z, pal.sausageSkin(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.sausageSkin(x, y, z), 'plaster');
           } else if (dy === 2) {
             const isPepper = !isLod1 && ((x + z * 3) % 7 === 0);
             const isFat = ((x * 5 + z) % 6 === 0);
             const col = isPepper
               ? pal.peppercorn(x, y, z)
               : (isFat ? pal.sausageFat(x, y, z) : pal.sausageMeat(x, y, z));
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'plaster');
           } else {
-            g.set(x, y, z, pal.sausageMeat(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.sausageMeat(x, y, z), 'plaster');
           }
         }
       }
@@ -216,7 +216,7 @@ function buildSpicedSausages(g, pal, isLod1) {
 }
 
 /**
- * Adds a small glazed ceramic condiment dish (`glazed_ceramic`) filled with
+ * Adds a small glazed ceramic condiment dish (`glaze`) filled with
  * whole-grain yellow mustard seeds.
  */
 function buildMustardDish(g, pal, isLod1) {
@@ -232,29 +232,12 @@ function buildMustardDish(g, pal, isLod1) {
         if (r < rIn || r > rOut) continue;
         const x = mx + dx;
         const z = mz + dz;
-        g.set(x, y, z, y === 7 ? pal.dishRim(x, y, z) : pal.dishWhite(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, y === 7 ? pal.dishRim(x, y, z) : pal.dishWhite(x, y, z), 'glaze');
       }
     }
   }
 
-  // Whole-grain yellow mustard filling (gy = 4..6) with dark mustard seed flecks
-  for (let y = 4; y <= 6; y += 1) {
-    for (let dz = -4; dz <= 4; dz += 1) {
-      for (let dx = -4; dx <= 4; dx += 1) {
-        const r = Math.hypot(dx, dz);
-        if (r > (y === 6 ? 3.6 : 3.4)) continue;
-        const x = mx + dx;
-        const z = mz + dz;
-        const isSeed = !isLod1 && y === 6 && ((dx * 5 + dz * 7 + 40) % 7 === 0);
-        const isGlint = y === 6 && r <= 1.8 && !isSeed;
-        if (isGlint) {
-          g.set(x, y, z, pal.mustardBright(x, y, z), 'translucent_crystal');
-        } else {
-          g.set(x, y, z, isSeed ? pal.mustardSeed(x, y, z) : pal.mustardGold(x, y, z), 'matte_voxel');
-        }
-      }
-    }
-  }
+  // Dry hollow ceramic mustard dish cavity (no baked static mustard fill)
 }
 
 /**
@@ -276,7 +259,7 @@ function buildPicklesAndRyeBread(g, pal, isLod1) {
         const x = pk.cx + dx;
         const z = pk.cz + dz;
         const isRind = r > 1.65;
-        g.set(x, pk.y, z, isRind ? pal.pickleRind(x, pk.y, z) : pal.pickleCore(x, pk.y, z), 'matte_voxel');
+        g.set(x, pk.y, z, isRind ? pal.pickleRind(x, pk.y, z) : pal.pickleCore(x, pk.y, z), 'foliage');
       }
     }
   }
@@ -295,7 +278,7 @@ function buildPicklesAndRyeBread(g, pal, isLod1) {
           const col = isCrust
             ? pal.ryeCrust(x, y, z)
             : (isSeed ? pal.ryeSeed(x, y, z) : pal.ryeCrumb(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -303,7 +286,7 @@ function buildPicklesAndRyeBread(g, pal, isLod1) {
 }
 
 /**
- * Places a forged steel hunter's dining knife (`metallic_forged` blade + dark
+ * Places a forged steel hunter's dining knife (`forged_metal` blade + dark
  * walnut handle) resting along the lower-right edge of the oak cutting board.
  */
 function buildHunterKnife(g, pal, isLod1) {
@@ -316,14 +299,14 @@ function buildHunterKnife(g, pal, isLod1) {
     const zMax = kz + 1;
     for (let z = zMin; z <= zMax; z += 1) {
       const isSpine = z === zMin;
-      g.set(x, 3, z, isSpine ? pal.steelDark(x, 3, z) : pal.steelBright(x, 3, z), 'metallic_forged');
+      g.set(x, 3, z, isSpine ? pal.steelDark(x, 3, z) : pal.steelBright(x, 3, z), 'forged_metal');
     }
   }
 
   // Steel bolster collar (x: 40, z: 32..34, gy = 3..4)
   for (let y = 3; y <= 4; y += 1) {
     for (let z = kz - 1; z <= kz + 1; z += 1) {
-      g.set(40, y, z, pal.steelDark(40, y, z), 'metallic_forged');
+      g.set(40, y, z, pal.steelDark(40, y, z), 'forged_metal');
     }
   }
 
@@ -332,7 +315,7 @@ function buildHunterKnife(g, pal, isLod1) {
     for (let z = kz - 1; z <= kz + 1; z += 1) {
       for (let x = 41; x <= 48; x += 1) {
         const isRivet = !isLod1 && y === 4 && z === kz && (x === 43 || x === 46);
-        g.set(x, y, z, isRivet ? pal.steelBright(x, y, z) : pal.walnutGrip(x, y, z), isRivet ? 'metallic_forged' : 'matte_voxel');
+        g.set(x, y, z, isRivet ? pal.steelBright(x, y, z) : pal.walnutGrip(x, y, z), isRivet ? 'forged_metal' : 'timber');
       }
     }
   }
@@ -342,6 +325,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     oakWarm: paint('timber', 0xb58350),
@@ -379,13 +364,13 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Two char-grilled glossy spiced sausages (whole + diagonally sliced)
   buildSpicedSausages(g, pal, isLod1);
 
-  // 3. Small glazed ceramic dish of whole-grain yellow mustard (`glazed_ceramic`)
+  // 3. Small glazed ceramic dish of whole-grain yellow mustard (`glaze`)
   buildMustardDish(g, pal, isLod1);
 
   // 4. Dill pickle slices and thick dark rye bread slices
   buildPicklesAndRyeBread(g, pal, isLod1);
 
-  // 5. Forged steel hunter's dining knife (`metallic_forged`)
+  // 5. Forged steel hunter's dining knife (`forged_metal`)
   buildHunterKnife(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
@@ -459,7 +444,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'plaster', 'foliage', 'forged_metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

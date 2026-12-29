@@ -327,14 +327,14 @@ const PAL = Object.freeze({
   stormMid: paint('scale', 0x3b5073),
   stormBlue: paint('scale', 0x4f6a96),
   // Conductive brass-ochre ventral plates & cartilage ribs
-  brassDark: paint('ashlar', 0x695839),
-  brassMid: paint('ashlar', 0x8c764c),
-  brassLight: paint('ashlar', 0xb09560),
+  brassDark: paint('metal', 0x695839),
+  brassMid: paint('metal', 0x8c764c),
+  brassLight: paint('metal', 0xb09560),
   // High-voltage electric-blue arcs, thunder-gold capacitors & white plasma core
-  voltBlue: paint('glaze', 0x38b6ff),
-  voltCyan: paint('glaze', 0x78d9ff),
-  voltGold: paint('glaze', 0xffe45e),
-  voltWhite: paint('glaze', 0xf5fcff),
+  voltBlue: paint('metal', 0x38b6ff),
+  voltCyan: paint('metal', 0x78d9ff),
+  voltGold: paint('metal', 0xffe45e),
+  voltWhite: paint('metal', 0xf5fcff),
   // Eyes & oral cavity
   eyeGold: 0xffe45e,
   eyeCore: 0xf5fcff,
@@ -540,6 +540,17 @@ function buildThunderMagstormRayRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+  _i6w12WrapRigMaterials(kernel, 'scale', (() => {
+  const _palEntries = [
+      [0x1c2638, 'scale'], [0x2a3954, 'scale'], [0x3b5073, 'scale'], [0x4f6a96, 'scale'],
+      [0x695839, 'brass'], [0x8c764c, 'brass'], [0xb09560, 'brass'],
+      [0x38b6ff, 'emissive_rune'], [0x78d9ff, 'emissive_rune'], [0xffe45e, 'emissive_rune'], [0xf5fcff, 'emissive_rune'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const part = sculptor(kernel);
 
   // 1. Levitating ray pelvis (`pelvis`, z = -20..0) + ventral blue grounding lightning tendrils to y = 0
@@ -875,6 +886,67 @@ export default ASSET_ENTRY;
 
 export function buildVisual(...args) {
   return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
 }
 
 export function build(...args) {

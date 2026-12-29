@@ -1,18 +1,17 @@
 /**
  * @file src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/p4d_autumn_apple_golden_cider.js
- * Session 5 Phase 4 (Wave P4F24 / Seat neon02) standalone Culinary V3.2 module:
+ * Standalone Culinary V3.2 module:
  * `c7_tav_autumn_apple_golden_cider` (pack_c7_tavern_feasts_brewing_crafts).
  *
  * Sculpted Autumn Apple Golden Cider (`秋日金苹果酒` / `Autumn Apple Golden Cider`):
  * - Rounded warm-oak coaster tray encircled by a burnished brass rim band and
- *   inlaid brass coaster rings, grounded strictly flush at y = 0 (`matte_voxel`
- *   + `metallic_forged`).
+ *   inlaid brass coaster rings, grounded strictly flush at y = 0 (`timber` + `brass`).
  * - Tall faceted clear glass pitcher with pouring spout and curved glass handle,
- *   paired with a matching faceted glass cider mug, both filled with sparkling
- *   golden-amber apple cider (`translucent_crystal`), floating red-skinned apple
- *   slices, and rolled cinnamon quills.
- * - Completed with two crisp dappled red-gold autumn apples (`glazed_ceramic`
- *   glossy skin) with woody stems and green leaves resting on the tray corner.
+ *   paired with a matching faceted glass cider mug (`glass`), both sculpted as
+ *   dry hollow beverage shells with grounded cinnamon quills and rim-clipped
+ *   red-skinned apple garnish wedges.
+ * - Completed with two crisp dappled red-gold autumn apples (`glaze` + `plaster`)
+ *   with woody stems and green leaves (`foliage`) resting on the tray corner.
  */
 
 import {
@@ -39,6 +38,23 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'pitcher_main',
+      capacityLiters: 1.2,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+    Object.freeze({
+      id: 'cider_mug',
+      capacityLiters: 0.4,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'chilled', foodSurfaceY: 0.156 }),
   serving: Object.freeze({ portions: 4, style: 'faceted_cider_pitcher_tray' }),
 });
@@ -83,18 +99,12 @@ function setSafe(g, x, y, z, col, mat) {
   }
 }
 
-/**
- * Computes octagonal faceted radius multiplier for clear cut-glass vessels.
- */
 function octagonFactor(dx, dz) {
   const ang = Math.atan2(dz, dx);
   const sector = ((ang % (Math.PI / 4)) + (Math.PI / 4)) % (Math.PI / 4) - Math.PI / 8;
   return 0.96 + Math.cos(sector) * 0.05;
 }
 
-/**
- * Stamps the rounded oak-and-brass coaster tray grounded strictly flush at gy = 0.
- */
 function buildOakBrassCoasterTray(g, pal, isLod1) {
   const cx = 29;
   const cz = 22;
@@ -111,36 +121,32 @@ function buildOakBrassCoasterTray(g, pal, isLod1) {
         const isRim = d >= 0.91;
         if (y === 3) {
           if (isRim) {
-            setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'metallic_forged');
+            setSafe(g, x, 3, z, pal.brassBright(x, 3, z), 'brass');
           }
           continue;
         }
         if (y === 2 && isRim) {
-          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'metallic_forged');
+          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'brass');
           continue;
         }
 
-        // Subtle inlaid brass coaster rings beneath pitcher (21,20) and mug (41,15)
         const rPitcher = Math.hypot(x - 21, z - 20);
         const rMug = Math.hypot(x - 41, z - 15);
         const isCoasterInlay = !isLod1 && y === 2 && (Math.abs(rPitcher - 8.4) < 0.55 || Math.abs(rMug - 5.8) < 0.5);
         if (isCoasterInlay) {
-          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'metallic_forged');
+          setSafe(g, x, 2, z, pal.brassDark(x, 2, z), 'brass');
         } else {
           const isGrain = hash3(x >> 2, y, z) > 0.65;
           const col = y === 0
             ? pal.oakDark(x, y, z)
             : (isGrain ? pal.oakWarm(x, y, z) : pal.oakBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
   }
 }
 
-/**
- * Outer radius profile of the tall faceted clear glass cider pitcher (gy = 3..33).
- */
 function pitcherRadiusAt(y) {
   if (y <= 5) return 6.8 + (y - 3) * 0.45;
   if (y <= 18) return 7.7 + Math.sin(((y - 5) / 13) * Math.PI) * 1.1;
@@ -148,15 +154,9 @@ function pitcherRadiusAt(y) {
   return 6.3 + ((y - 28) / 5) * 0.9;
 }
 
-/**
- * Sculpts the tall faceted clear glass pitcher filled with sparkling golden-amber
- * apple cider (`translucent_crystal`), floating red-skinned apple slices, and a
- * rolled cinnamon quill.
- */
 function buildCiderPitcher(g, pal, isLod1) {
   const px = 21;
   const pz = 20;
-  const ciderTopY = 26;
 
   // 1. Thick clear glass pitcher base (gy = 3..4)
   for (let y = 3; y <= 4; y += 1) {
@@ -165,44 +165,31 @@ function buildCiderPitcher(g, pal, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rBase * octagonFactor(dx, dz)) continue;
-        setSafe(g, px + dx, y, pz + dz, pal.glassThick(px + dx, y, pz + dz), 'translucent_crystal');
+        setSafe(g, px + dx, y, pz + dz, pal.glassThick(px + dx, y, pz + dz), 'glass');
       }
     }
   }
 
-  // 2. Faceted glass pitcher walls, pouring spout (+X) & sparkling golden cider (gy = 5..34)
+  // 2. Dry hollow faceted glass pitcher walls & pouring spout (+X) (gy = 5..34)
   for (let y = 5; y <= 34; y += 1) {
     const rBase = pitcherRadiusAt(Math.min(33, y));
     const span = Math.ceil(rBase) + 3;
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         const ang = Math.atan2(dz, dx);
-        // Sculpted pouring lip spout at +X (ang near 0) for y = 29..34
         const inSpout = y >= 29 && Math.abs(ang) < 0.36;
         if (y === 34 && !inSpout) continue;
         const spoutBoost = inSpout ? ((y - 28) / 6) * 2.2 * Math.cos(ang * 2.5) : 0;
         const rOut = rBase * octagonFactor(dx, dz) + spoutBoost;
-        const rIn = Math.max(1.5, rOut - 1.15);
+        const rIn = Math.max(1.5, rOut - 1.25);
         const r = Math.hypot(dx, dz);
-        if (r > rOut) continue;
+        if (r > rOut || r < rIn) continue;
 
         const x = px + dx;
         const z = pz + dz;
-        if (r >= rIn) {
-          const isFacetRib = !isLod1 && (Math.abs(Math.sin(ang * 4)) < 0.14 || y >= 33);
-          const col = isFacetRib ? pal.glassGleam(x, y, z) : pal.glassClear(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else if (y <= ciderTopY) {
-          const h = hash3(x, y, z);
-          if (y === ciderTopY && r > rIn - 1.4) {
-            setSafe(g, x, y, z, pal.ciderFoam(x, y, z), 'translucent_crystal');
-          } else if (h > 0.86) {
-            setSafe(g, x, y, z, pal.ciderSparkle(x, y, z), 'translucent_crystal');
-          } else {
-            const col = y >= 20 ? pal.ciderGold(x, y, z) : pal.ciderAmber(x, y, z);
-            setSafe(g, x, y, z, col, 'translucent_crystal');
-          }
-        }
+        const isFacetRib = !isLod1 && (Math.abs(Math.sin(ang * 4)) < 0.14 || y >= 33);
+        const col = isFacetRib ? pal.glassGleam(x, y, z) : pal.glassClear(x, y, z);
+        setSafe(g, x, y, z, col, 'glass');
       }
     }
   }
@@ -215,82 +202,65 @@ function buildCiderPitcher(g, pal, isLod1) {
     const hx = Math.round(px - rWall - archOut);
     const startX = (y <= 12 || y >= 27) ? Math.round(px - rWall + 0.5) : hx + 1;
     for (let x = hx; x <= startX; x += 1) {
-      setSafe(g, x, y, pz, pal.glassGleam(x, y, pz), 'translucent_crystal');
-      setSafe(g, x, y, pz - 1, pal.glassThick(x, y, pz - 1), 'translucent_crystal');
-      setSafe(g, x, y, pz + 1, pal.glassThick(x, y, pz + 1), 'translucent_crystal');
+      setSafe(g, x, y, pz, pal.glassGleam(x, y, pz), 'glass');
+      setSafe(g, x, y, pz - 1, pal.glassThick(x, y, pz - 1), 'glass');
+      setSafe(g, x, y, pz + 1, pal.glassThick(x, y, pz + 1), 'glass');
     }
   }
 
-  // 4. Thin floating red-skinned apple slices inside the pitcher (gy = 25..26)
-  const slices = [
-    { cx: px - 2, cz: pz - 2, r: 2.6 },
-    { cx: px + 2, cz: pz + 2, r: 2.5 },
-  ];
-  for (const sl of slices) {
-    for (let dz = -3; dz <= 3; dz += 1) {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        if (d > sl.r || dx + dz < -1) continue;
-        const x = sl.cx + dx;
-        const z = sl.cz + dz;
-        const isSkin = d >= sl.r - 0.85;
-        setSafe(g, x, 26, z, isSkin ? pal.appleRed(x, 26, z) : pal.appleFlesh(x, 26, z), 'matte_voxel');
-      }
-    }
+  // 4. Tall rolled cinnamon quill grounded firmly on the pitcher floor (gy = 5..34) leaning against +Z rim
+  for (let y = 5; y <= 34; y += 1) {
+    const t = (y - 5) / 29;
+    const cx = Math.round(px + 1.5 - t * 2.5);
+    const cz = Math.round(pz - 1.5 + t * 7.2);
+    setSafe(g, cx, y, cz, pal.cinnamonBark(cx, y, cz), 'timber');
+    setSafe(g, cx + 1, y, cz, pal.cinnamonDark(cx + 1, y, cz), 'timber');
   }
 
-  // 5. Tall rolled cinnamon quill leaning out of the pitcher rim (gy = 21..33)
-  for (let i = 0; i <= 12; i += 1) {
-    const cx = Math.round(px - 1 - i * 0.25);
-    const cz = Math.round(pz + 1 + i * 0.22);
-    const cy = 21 + i;
-    setSafe(g, cx, cy, cz, pal.cinnamonBark(cx, cy, cz), 'matte_voxel');
-    setSafe(g, cx + 1, cy, cz, pal.cinnamonDark(cx + 1, cy, cz), 'matte_voxel');
+  // 5. Crisp red-skinned apple garnish wedge clipped directly onto the pitcher rim (-Z side, gy = 31..35)
+  const rimZ = Math.round(pz - pitcherRadiusAt(33));
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const d = Math.hypot(dx, dy);
+      if (d > 2.4 || dy < -1) continue;
+      const x = px + dx;
+      const y = 33 + dy;
+      const isSkin = d >= 1.65;
+      setSafe(g, x, y, rimZ, isSkin ? pal.appleRed(x, y, rimZ) : pal.appleFlesh(x, y, rimZ), isSkin ? 'glaze' : 'plaster');
+      setSafe(g, x, y, rimZ + 1, isSkin ? pal.appleRed(x, y, rimZ + 1) : pal.appleFlesh(x, y, rimZ + 1), isSkin ? 'glaze' : 'plaster');
+    }
   }
 }
 
-/**
- * Sculpts the matching faceted clear glass cider mug filled with golden cider,
- * topped with a rim-perched apple slice and short cinnamon stick.
- */
 function buildCiderMug(g, pal, isLod1) {
   const mx = 41;
   const mz = 15;
-  const ciderTopY = 17;
 
   // 1. Thick clear glass mug base (gy = 3..4)
   for (let y = 3; y <= 4; y += 1) {
     for (let dz = -5; dz <= 5; dz += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (Math.hypot(dx, dz) > 5.0 * octagonFactor(dx, dz)) continue;
-        setSafe(g, mx + dx, y, mz + dz, pal.glassThick(mx + dx, y, mz + dz), 'translucent_crystal');
+        setSafe(g, mx + dx, y, mz + dz, pal.glassThick(mx + dx, y, mz + dz), 'glass');
       }
     }
   }
 
-  // 2. Faceted mug walls & sparkling golden cider fill (gy = 5..20)
+  // 2. Dry hollow faceted mug walls (gy = 5..20)
   for (let y = 5; y <= 20; y += 1) {
     const rBase = 5.0 + ((y - 5) / 15) * 0.5;
     for (let dz = -6; dz <= 6; dz += 1) {
       for (let dx = -6; dx <= 6; dx += 1) {
         const rOut = rBase * octagonFactor(dx, dz);
-        const rIn = rOut - 1.1;
+        const rIn = rOut - 1.15;
         const r = Math.hypot(dx, dz);
-        if (r > rOut) continue;
+        if (r > rOut || r < rIn) continue;
 
         const x = mx + dx;
         const z = mz + dz;
-        if (r >= rIn) {
-          const ang = Math.atan2(dz, dx);
-          const isRib = !isLod1 && (Math.abs(Math.sin(ang * 4)) < 0.16 || y === 20);
-          setSafe(g, x, y, z, isRib ? pal.glassGleam(x, y, z) : pal.glassClear(x, y, z), 'translucent_crystal');
-        } else if (y <= ciderTopY) {
-          const h = hash3(x, y, z);
-          const col = y === ciderTopY && r > rIn - 1.1
-            ? pal.ciderFoam(x, y, z)
-            : (h > 0.85 ? pal.ciderSparkle(x, y, z) : (y >= 13 ? pal.ciderGold(x, y, z) : pal.ciderAmber(x, y, z)));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
-        }
+        const ang = Math.atan2(dz, dx);
+        const isRib = !isLod1 && (Math.abs(Math.sin(ang * 4)) < 0.16 || y === 20);
+        setSafe(g, x, y, z, isRib ? pal.glassGleam(x, y, z) : pal.glassClear(x, y, z), 'glass');
       }
     }
   }
@@ -302,32 +272,33 @@ function buildCiderMug(g, pal, isLod1) {
     const hx = Math.round(mx + 5.2 + out);
     const startX = (y <= 8 || y >= 16) ? mx + 5 : hx - 1;
     for (let x = startX; x <= hx; x += 1) {
-      setSafe(g, x, y, mz, pal.glassGleam(x, y, mz), 'translucent_crystal');
-      setSafe(g, x, y, mz + 1, pal.glassThick(x, y, mz + 1), 'translucent_crystal');
+      setSafe(g, x, y, mz, pal.glassGleam(x, y, mz), 'glass');
+      setSafe(g, x, y, mz + 1, pal.glassThick(x, y, mz + 1), 'glass');
     }
   }
 
-  // 4. Floating red-skinned apple crescent & short cinnamon quill in the mug
-  for (let dz = -2; dz <= 2; dz += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
-      const d = Math.hypot(dx, dz);
-      if (d > 2.3 || dx < 0) continue;
-      const x = mx - 1 + dx;
-      const z = mz + 1 + dz;
-      setSafe(g, x, 18, z, d >= 1.6 ? pal.appleRed(x, 18, z) : pal.appleFlesh(x, 18, z), 'matte_voxel');
-    }
+  // 4. Cinnamon stick grounded on the mug interior floor leaning to the rim (gy = 5..21)
+  for (let y = 5; y <= 21; y += 1) {
+    const t = (y - 5) / 16;
+    const cx = Math.round(mx - 1.5 + t * 3.0);
+    const cz = Math.round(mz + 1.2 - t * 4.5);
+    setSafe(g, cx, y, cz, pal.cinnamonBark(cx, y, cz), 'timber');
   }
-  for (let i = 0; i <= 6; i += 1) {
-    const cx = Math.round(mx + 1 + i * 0.25);
-    const cz = Math.round(mz - 1 - i * 0.2);
-    setSafe(g, cx, 15 + i, cz, pal.cinnamonBark(cx, 15 + i, cz), 'matte_voxel');
+
+  // 5. Rim-clipped apple crescent perched on the mug rim (-X side, gy = 19..22)
+  const mugRimX = mx - 5;
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dz = -2; dz <= 2; dz += 1) {
+      const d = Math.hypot(dz, dy);
+      if (d > 2.2) continue;
+      const y = 20 + dy;
+      const z = mz + dz;
+      const isSkin = d >= 1.5;
+      setSafe(g, mugRimX, y, z, isSkin ? pal.appleRed(mugRimX, y, z) : pal.appleFlesh(mugRimX, y, z), isSkin ? 'glaze' : 'plaster');
+    }
   }
 }
 
-/**
- * Sculpts two crisp dappled red-gold autumn apples with woody stems & green
- * leaves resting on the front-right corner of the oak tray.
- */
 function buildAutumnApples(g, pal) {
   const apples = [
     { cx: 37, cz: 30, rx: 3.7, ry: 3.5, rz: 3.7, leafDir: [-1, 1] },
@@ -340,7 +311,6 @@ function buildAutumnApples(g, pal) {
       for (let dz = -4; dz <= 4; dz += 1) {
         for (let dx = -4; dx <= 4; dx += 1) {
           const rHoriz = Math.hypot(dx / ap.rx, dz / ap.rz);
-          // Classic apple top stem dimple & slightly narrower bottom
           const bottomTaper = dy <= 1 ? 1.12 : 1.0;
           const d = Math.hypot(rHoriz * bottomTaper, ny);
           if (d > 1.0) continue;
@@ -349,28 +319,25 @@ function buildAutumnApples(g, pal) {
           const x = ap.cx + dx;
           const y = 3 + dy;
           const z = ap.cz + dz;
-          // Sun-blushed autumn red-gold dapple gradient
           const goldPatch = (dx + dy * 0.6) > 1.8 || hash3(x, y, z) > 0.78;
           const col = goldPatch
             ? pal.appleGold(x, y, z)
             : (hash3(x, y, z) < 0.3 ? pal.appleDeepRed(x, y, z) : pal.appleRed(x, y, z));
           const isGlossySkin = d > 0.72 && dy >= 2;
-          setSafe(g, x, y, z, col, isGlossySkin ? 'glazed_ceramic' : 'matte_voxel');
+          setSafe(g, x, y, z, col, isGlossySkin ? 'glaze' : 'plaster');
         }
       }
     }
 
-    // Woody apple stem (gy = 9..11)
-    setSafe(g, ap.cx, 9, ap.cz, pal.stemWood(ap.cx, 9, ap.cz), 'matte_voxel');
-    setSafe(g, ap.cx, 10, ap.cz, pal.stemWood(ap.cx, 10, ap.cz), 'matte_voxel');
-    setSafe(g, ap.cx + ap.leafDir[0], 11, ap.cz, pal.stemWood(ap.cx + ap.leafDir[0], 11, ap.cz), 'matte_voxel');
+    setSafe(g, ap.cx, 9, ap.cz, pal.stemWood(ap.cx, 9, ap.cz), 'timber');
+    setSafe(g, ap.cx, 10, ap.cz, pal.stemWood(ap.cx, 10, ap.cz), 'timber');
+    setSafe(g, ap.cx + ap.leafDir[0], 11, ap.cz, pal.stemWood(ap.cx + ap.leafDir[0], 11, ap.cz), 'timber');
 
-    // Crisp green autumn leaf sprouting from stem
     const lx = ap.cx + ap.leafDir[0];
     const lz = ap.cz + ap.leafDir[1];
-    setSafe(g, lx, 10, lz, pal.leafGreen(lx, 10, lz), 'matte_voxel');
-    setSafe(g, lx + ap.leafDir[0], 10, lz, pal.leafTip(lx + ap.leafDir[0], 10, lz), 'matte_voxel');
-    setSafe(g, lx + ap.leafDir[0], 10, lz + ap.leafDir[1], pal.leafGreen(lx + ap.leafDir[0], 10, lz + ap.leafDir[1]), 'matte_voxel');
+    setSafe(g, lx, 10, lz, pal.leafGreen(lx, 10, lz), 'foliage');
+    setSafe(g, lx + ap.leafDir[0], 10, lz, pal.leafTip(lx + ap.leafDir[0], 10, lz), 'foliage');
+    setSafe(g, lx + ap.leafDir[0], 10, lz + ap.leafDir[1], pal.leafGreen(lx + ap.leafDir[0], 10, lz + ap.leafDir[1]), 'foliage');
   }
 }
 
@@ -382,6 +349,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     oakBase: paint('timber', 0x8c5e35),
@@ -395,11 +364,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     glassGleam: paint('glaze', 0xf4fcff),
     glassThick: paint('glaze', 0xb8dce8),
 
-    ciderGold: paint('glaze', 0xe8a825),
-    ciderAmber: paint('glaze', 0xc77d14),
-    ciderSparkle: paint('glaze', 0xfff0a8),
-    ciderFoam: paint('glaze', 0xfaf2d4),
-
     appleRed: paint('glaze', 0xc92822),
     appleDeepRed: paint('glaze', 0x8f1714),
     appleGold: paint('glaze', 0xebb038),
@@ -412,16 +376,9 @@ export function build(id = ASSET_ID, ctx = {}) {
     leafTip: paint('silk', 0x6cb854),
   };
 
-  // 1. Rounded oak-and-brass coaster tray grounded strictly flush at gy = 0
   buildOakBrassCoasterTray(g, pal, isLod1);
-
-  // 2. Tall faceted clear glass pitcher with golden apple cider, slices & cinnamon quill
   buildCiderPitcher(g, pal, isLod1);
-
-  // 3. Matching faceted clear glass cider mug
   buildCiderMug(g, pal, isLod1);
-
-  // 4. Two crisp red-gold autumn apples resting on the tray corner
   buildAutumnApples(g, pal);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
@@ -474,7 +431,7 @@ export const ASSET_ENTRY = Object.freeze({
   packId: PACK_ID,
   name: '秋日金苹果酒',
   nameEn: 'Autumn Apple Golden Cider',
-  lore: '圆润橡木镶铜边托盘上并立着刻面清透玻璃酒壶与同款酒杯，盛满起泡澄亮的金琥珀苹果酒，浮着红皮薄苹果片与卷曲肉桂棒，盘角摆着两枚红金相间的秋日脆苹果。',
+  lore: '圆润橡木镶铜边托盘上并立着刻面清透空心玻璃酒壶与同款酒杯，壶口与杯沿夹缀红皮苹果角并斜倚整根肉桂棒，盘角摆着两枚红金相间的秋日脆苹果。',
   category: 'small_prop',
   domain: 'culinary_tableware',
   craftTier: MASTER,
@@ -493,9 +450,9 @@ export const ASSET_ENTRY = Object.freeze({
     declaredPrimitives: 4,
     maxVertices: 40000,
     declaredVertices: 24000,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    maxDrawCalls: 6,
+    declaredDrawCalls: 6,
+    sharedMaterialKeys: Object.freeze(['timber', 'brass', 'glass', 'glaze', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -5,13 +5,13 @@
  *
  * Sculpted Blueberry Cream Cheese Pie (`蓝莓乳酪派` / `Blueberry Cream Cheese Pie`):
  * - Scalloped ivory linen lace doily grounded flush at y = 0 across both LOD0
- *   and LOD1 (`matte_voxel`), supporting a fluted ivory porcelain pie dish
- *   (`glazed_ceramic`).
+ *   and LOD1 (`timber`), supporting a fluted ivory porcelain pie dish
+ *   (`glaze`).
  * - Golden-baked graham crust holding velvety white cream-cheese filling topped
- *   with glossy deep-indigo blueberry compote glaze (`glazed_ceramic`) and plump
- *   whole blueberries (`translucent_crystal`), with one clean wedge sliced out.
+ *   with glossy deep-indigo blueberry compote glaze (`glaze`) and plump
+ *   whole blueberries (`glaze`), with one clean wedge sliced out.
  * - The cut pie wedge sits lifted slightly on a forged brass pie server
- *   (`metallic_forged`) resting beside the dish, garnished with a fresh emerald
+ *   (`brass`) resting beside the dish, garnished with a fresh emerald
  *   mint leaf sprig.
  */
 
@@ -88,14 +88,14 @@ function buildLinenDoily(g, pal, isLod1) {
       const isEyelet = !isLod1 && r >= 17.6 && r <= 18.8 && Math.abs(Math.sin(ang * 16)) < 0.28;
       if (isEyelet) continue;
       const col = r >= 18.2 ? pal.linenEdge(x, 0, z) : pal.linenMain(x, 0, z);
-      g.set(x, 0, z, col, 'matte_voxel');
+      g.set(x, 0, z, col, 'fabric');
     }
   }
 }
 
 /**
  * Sculpts the fluted ivory porcelain pie dish seated atop the linen doily
- * at gy = 1..8 (`glazed_ceramic`).
+ * at gy = 1..8 (`glaze`).
  */
 function buildFlutedPieDish(g, pal, isLod1) {
   const cx = 23;
@@ -125,7 +125,7 @@ function buildFlutedPieDish(g, pal, isLod1) {
         } else {
           col = pal.porcelainMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'glazed_ceramic');
+        g.set(gx, y, gz, col, 'glaze');
       }
     }
   }
@@ -153,11 +153,11 @@ function buildBlueberryPie(g, pal, isLod1) {
       const isSideCrust = r >= 13.9;
 
       // Layer 1: Golden-baked graham cracker crust base & side wall (gy = 3..8)
-      g.set(gx, 3, gz, pal.grahamBase(gx, 3, gz), 'matte_voxel');
+      g.set(gx, 3, gz, pal.grahamBase(gx, 3, gz), 'plaster');
       if (isSideCrust) {
         for (let y = 4; y <= 8; y += 1) {
           const isCrimpedTop = y === 8;
-          g.set(gx, y, gz, isCrimpedTop ? pal.grahamGold(gx, y, gz) : pal.grahamMid(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isCrimpedTop ? pal.grahamGold(gx, y, gz) : pal.grahamMid(gx, y, gz), 'plaster');
         }
         continue;
       }
@@ -166,16 +166,16 @@ function buildBlueberryPie(g, pal, isLod1) {
       for (let y = 4; y <= 7; y += 1) {
         const isCutFace = Math.abs(Math.abs(ang) - 0.46) < 0.08;
         const cCol = isCutFace ? pal.creamBright(gx, y, gz) : pal.creamMain(gx, y, gz);
-        g.set(gx, y, gz, cCol, 'matte_voxel');
+        g.set(gx, y, gz, cCol, 'plaster');
       }
 
       // Layer 3: Glossy deep-indigo blueberry compote glaze (gy = 8)
       const isCompoteShine = (gx * 5 + gz * 7) % 4 === 0;
-      g.set(gx, 8, gz, isCompoteShine ? pal.compoteBright(gx, 8, gz) : pal.compoteDeep(gx, 8, gz), 'glazed_ceramic');
+      g.set(gx, 8, gz, isCompoteShine ? pal.compoteBright(gx, 8, gz) : pal.compoteDeep(gx, 8, gz), 'glaze');
 
       // Subtle blueberry glaze drip along the cut cream-cheese face
       if (!isLod1 && Math.abs(Math.abs(ang) - 0.46) < 0.06 && (Math.round(r) % 3 === 0)) {
-        g.set(gx, 7, gz, pal.compoteDeep(gx, 7, gz), 'glazed_ceramic');
+        g.set(gx, 7, gz, pal.compoteDeep(gx, 7, gz), 'glaze');
       }
     }
   }
@@ -196,11 +196,11 @@ function buildBlueberryPie(g, pal, isLod1) {
         const gx = bx + dx;
         const gz = bz + dz;
         const isBloom = dx === 0 && dz === 0;
-        g.set(gx, 9, gz, isBloom ? pal.berryBloom(gx, 9, gz) : pal.berryIndigo(gx, 9, gz), 'translucent_crystal');
+        g.set(gx, 9, gz, isBloom ? pal.berryBloom(gx, 9, gz) : pal.berryIndigo(gx, 9, gz), 'glaze');
       }
     }
     if (!isLod1) {
-      g.set(bx, 10, bz, pal.berryBloom(bx, 10, bz), 'translucent_crystal');
+      g.set(bx, 10, bz, pal.berryBloom(bx, 10, bz), 'glaze');
     }
   }
 }
@@ -222,18 +222,18 @@ function buildServedWedgeAndBrassServer(g, pal, isLod1) {
     for (let dz = -zHalf; dz <= zHalf; dz += 1) {
       const gz = apexZ + dz;
       const isEdge = Math.abs(dz) === zHalf || dx === 0;
-      g.set(gx, bladeY, gz, isEdge ? pal.brassBright(gx, bladeY, gz) : pal.brassMid(gx, bladeY, gz), 'metallic_forged');
+      g.set(gx, bladeY, gz, isEdge ? pal.brassBright(gx, bladeY, gz) : pal.brassMid(gx, bladeY, gz), 'brass');
     }
   }
   // Curved brass server neck & handle sloping down cleanly to rest at gy = 0..1
   for (let x = 47; x <= 59; x += 1) {
     const t = (x - 47) / 12;
     const hy = Math.max(0, Math.round(4 - t * 4));
-    g.set(x, hy, apexZ, pal.brassMid(x, hy, apexZ), 'metallic_forged');
-    g.set(x, hy + 1, apexZ, pal.brassBright(x, hy + 1, apexZ), 'metallic_forged');
+    g.set(x, hy, apexZ, pal.brassMid(x, hy, apexZ), 'brass');
+    g.set(x, hy + 1, apexZ, pal.brassBright(x, hy + 1, apexZ), 'brass');
     if (x >= 53) {
-      g.set(x, hy, apexZ - 1, pal.brassDeep(x, hy, apexZ - 1), 'metallic_forged');
-      g.set(x, hy, apexZ + 1, pal.brassDeep(x, hy, apexZ + 1), 'metallic_forged');
+      g.set(x, hy, apexZ - 1, pal.brassDeep(x, hy, apexZ - 1), 'brass');
+      g.set(x, hy, apexZ + 1, pal.brassDeep(x, hy, apexZ + 1), 'brass');
     }
   }
 
@@ -246,19 +246,19 @@ function buildServedWedgeAndBrassServer(g, pal, isLod1) {
     for (let dz = -zHalf; dz <= zHalf; dz += 1) {
       const gz = apexZ + dz;
       // Graham crust base (gy = 5) & back crust wall (gy = 5..9)
-      g.set(gx, 5, gz, pal.grahamBase(gx, 5, gz), 'matte_voxel');
+      g.set(gx, 5, gz, pal.grahamBase(gx, 5, gz), 'plaster');
       if (isBackCrust) {
         for (let y = 6; y <= 9; y += 1) {
-          g.set(gx, y, gz, y === 9 ? pal.grahamGold(gx, y, gz) : pal.grahamMid(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, y === 9 ? pal.grahamGold(gx, y, gz) : pal.grahamMid(gx, y, gz), 'plaster');
         }
         continue;
       }
       // Velvety white cream-cheese filling (gy = 6..8)
       for (let y = 6; y <= 8; y += 1) {
-        g.set(gx, y, gz, pal.creamBright(gx, y, gz), 'matte_voxel');
+        g.set(gx, y, gz, pal.creamBright(gx, y, gz), 'plaster');
       }
       // Glossy deep-indigo blueberry compote glaze top (gy = 9)
-      g.set(gx, 9, gz, pal.compoteBright(gx, 9, gz), 'glazed_ceramic');
+      g.set(gx, 9, gz, pal.compoteBright(gx, 9, gz), 'glaze');
     }
   }
 
@@ -269,8 +269,8 @@ function buildServedWedgeAndBrassServer(g, pal, isLod1) {
     { x: apexX + 8, z: apexZ - 2 },
   ];
   for (const wb of wedgeBerries) {
-    g.set(wb.x, 10, wb.z, pal.berryIndigo(wb.x, 10, wb.z), 'translucent_crystal');
-    g.set(wb.x + 1, 10, wb.z, pal.berryBloom(wb.x + 1, 10, wb.z), 'translucent_crystal');
+    g.set(wb.x, 10, wb.z, pal.berryIndigo(wb.x, 10, wb.z), 'glaze');
+    g.set(wb.x + 1, 10, wb.z, pal.berryBloom(wb.x + 1, 10, wb.z), 'glaze');
   }
 
   // Fresh emerald mint leaf sprig crowning the lifted slice (gy = 10..11)
@@ -285,7 +285,7 @@ function buildServedWedgeAndBrassServer(g, pal, isLod1) {
       ];
   for (const [mx, my, mz] of mintPts) {
     const col = my === 11 ? pal.mintBright(mx, my, mz) : pal.mintDeep(mx, my, mz);
-    g.set(mx, my, mz, col, 'matte_voxel');
+    g.set(mx, my, mz, col, 'foliage');
   }
 }
 
@@ -297,6 +297,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     linenMain: paint('silk', 0xede6d5),
@@ -410,7 +412,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'fabric', 'plaster', 'foliage', 'brass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

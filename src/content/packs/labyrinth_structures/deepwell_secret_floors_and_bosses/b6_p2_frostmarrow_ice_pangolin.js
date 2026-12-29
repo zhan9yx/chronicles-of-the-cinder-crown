@@ -552,7 +552,7 @@ function drawFrostDiggingPaw(draw, ankle, side, isFront) {
         [ax + tx * 0.9, 1.2, az + 2.0 + len * 0.55, 0.85],
         [ax + tx * 1.0, 0.4, az + 2.0 + len, 0.50],
       ],
-      isFront ? PAL.MARROW_GLOW : PAL.ICE_PALE
+      PAL.ICE_PALE
     );
     draw.point(Math.round(ax + tx), 0, Math.round(az + 2.0 + len + 0.5), PAL.RIME_WHITE);
   }
@@ -589,6 +589,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  _i6w12WrapRigMaterials(model, 'scale', (() => {
+  const _palEntries = [
+      [0x1f2b38, 'scale'], [0x2f4154, 'scale'], [0x425b73, 'scale'], [0x587894, 'scale'], [0x7394b0, 'scale'],
+      [0x91b3cf, 'ice'], [0xb5cfe6, 'ice'], [0xc7f6ff, 'ice'], [0xffffff, 'ice'],
+      [0x4cc4f0, 'emissive_rune'], [0x85e3ff, 'emissive_rune'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (/paw|foot|claw/.test(bName) && (rgb === 0xffffff || rgb === 0xb5cfe6 || rgb === 0xc7f6ff)) {
+        return 'plaster';
+      }
+      if (rgb === 0x4cc4f0 || rgb === 0x85e3ff) return 'emissive_rune';
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const part = sculptor(model);
 
   // --- FROST-QUILL ARMORED TORSO & NECK (spine_0..spine_3) ---
@@ -863,6 +878,67 @@ export default ASSET_ENTRY;
 
 export function buildVisual(...args) {
   return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
 }
 
 export function build(...args) {

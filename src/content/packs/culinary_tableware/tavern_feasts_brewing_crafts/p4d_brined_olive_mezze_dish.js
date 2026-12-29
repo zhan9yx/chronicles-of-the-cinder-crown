@@ -5,12 +5,12 @@
  *
  * Brined Olive Mezze Dish (盐渍橄榄前菜碟):
  * - Hand-painted cobalt-blue and cream glazed terracotta shallow mezze bowl
- *   strictly grounded at y = 0 (`glazed_ceramic`), filled with shimmering
- *   golden extra-virgin olive oil (`translucent_crystal`), holding glossy green
+ *   strictly grounded at y = 0 (`glaze`), filled with shimmering
+ *   golden extra-virgin olive oil (`glass`), holding glossy green
  *   and deep-violet Kalamata brined olives, crimson sun-dried tomatoes
- *   (`glazed_ceramic`), oregano-dusted white feta cheese cubes, fresh thyme
+ *   (`glaze`), oregano-dusted white feta cheese cubes, fresh thyme
  *   sprigs, and two triangular toasted pita crisps tucked along the rim
- *   (`matte_voxel`).
+ *   (`plaster`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -131,8 +131,8 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the hand-painted cobalt-and-cream glazed terracotta shallow mezze bowl
- * strictly grounded at gy = 0 (`glazed_ceramic`) and fills it with golden olive
- * oil (`translucent_crystal`).
+ * strictly grounded at gy = 0 (`glaze`) and fills it with golden olive
+ * oil (`glass`).
  */
 function buildCobaltMezzeBowlAndOil(g, pal) {
   for (let z = 3; z <= GRID_D - 4; z += 1) {
@@ -144,17 +144,17 @@ function buildCobaltMezzeBowlAndOil(g, pal) {
 
       // Strictly grounded terracotta foot ring at gy = 0
       if (r >= 12.0 && r <= 14.8) {
-        g.set(x, 0, z, pal.clayFoot(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.clayFoot(x, 0, z), 'glaze');
       }
 
       // Solid lower base (gy = 1..2)
       if (r <= 15.8) {
-        g.set(x, 1, z, pal.clayFoot(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, pal.clayFoot(x, 1, z), 'glaze');
       }
       if (r <= 17.2) {
         // Subtle cobalt medallion dot in the very center of the cream bowl floor
         const isMedallion = r <= 3.5 && Math.cos(ang * 8) > 0.2;
-        g.set(x, 2, z, isMedallion ? pal.cobaltBright(x, 2, z) : pal.creamGlaze(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, isMedallion ? pal.cobaltBright(x, 2, z) : pal.creamGlaze(x, 2, z), 'glaze');
       }
 
       // Shallow flaring terracotta-and-cobalt bowl walls (gy = 3..8)
@@ -177,14 +177,7 @@ function buildCobaltMezzeBowlAndOil(g, pal) {
           } else if (r >= rOut - 1.1) {
             col = pal.clayFoot(x, y, z);
           }
-          g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y >= 3 && y <= 5) {
-          // Shimmering golden extra-virgin olive oil pool (`translucent_crystal`)
-          const sheen = hash3D(x, y, z, 23);
-          let col = pal.oilGold(x, y, z);
-          if (y === 3) col = pal.oilDeep(x, y, z);
-          else if (y === 5 && sheen > 0.72) col = pal.oilHighlight(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -193,26 +186,26 @@ function buildCobaltMezzeBowlAndOil(g, pal) {
 
 /**
  * Stamps glossy green and deep-violet Kalamata brined olives, crimson sun-dried
- * tomatoes (`glazed_ceramic`), oregano-dusted white feta cheese cubes, fresh
- * thyme sprigs, and two triangular toasted pita crisps (`matte_voxel`).
+ * tomatoes (`glaze`), oregano-dusted white feta cheese cubes, fresh
+ * thyme sprigs, and two triangular toasted pita crisps (`plaster`).
  */
 function buildMezzeContents(g, pal) {
-  // 1. Glossy green & deep-violet Kalamata brined olives (`glazed_ceramic`)
+  // 1. Glossy green & deep-violet Kalamata brined olives (`glaze`), seated on dry bowl floor
   const olives = [
-    { cx: 19, cy: 6.2, cz: 22, yaw: 0.4, isGreen: true },
-    { cx: 24, cy: 6.4, cz: 17, yaw: -0.7, isGreen: false },
-    { cx: 31, cy: 6.2, cz: 19, yaw: 1.1, isGreen: true },
-    { cx: 21, cy: 6.3, cz: 30, yaw: -0.3, isGreen: false },
-    { cx: 28, cy: 6.5, cz: 25, yaw: 0.85, isGreen: true },
-    { cx: 35, cy: 6.2, cz: 28, yaw: -1.1, isGreen: false },
-    { cx: 26, cy: 6.3, cz: 34, yaw: 0.2, isGreen: true },
-    { cx: 16, cy: 6.1, cz: 27, yaw: 1.4, isGreen: true },
-    { cx: 33, cy: 6.3, cz: 34, yaw: -0.5, isGreen: false },
-    { cx: 29, cy: 6.1, cz: 14, yaw: 0.6, isGreen: false },
-    { cx: 22, cy: 6.2, cz: 25, yaw: -0.9, isGreen: true },
-    { cx: 38, cy: 6.2, cz: 24, yaw: 0.3, isGreen: false },
-    { cx: 18, cy: 6.2, cz: 34, yaw: -0.2, isGreen: true },
-    { cx: 32, cy: 6.4, cz: 24, yaw: 1.25, isGreen: false },
+    { cx: 19, cy: 4.5, cz: 22, yaw: 0.4, isGreen: true },
+    { cx: 24, cy: 4.6, cz: 17, yaw: -0.7, isGreen: false },
+    { cx: 31, cy: 4.5, cz: 19, yaw: 1.1, isGreen: true },
+    { cx: 21, cy: 4.6, cz: 30, yaw: -0.3, isGreen: false },
+    { cx: 28, cy: 4.7, cz: 25, yaw: 0.85, isGreen: true },
+    { cx: 35, cy: 4.5, cz: 28, yaw: -1.1, isGreen: false },
+    { cx: 26, cy: 4.6, cz: 34, yaw: 0.2, isGreen: true },
+    { cx: 16, cy: 4.5, cz: 27, yaw: 1.4, isGreen: true },
+    { cx: 33, cy: 4.6, cz: 34, yaw: -0.5, isGreen: false },
+    { cx: 29, cy: 4.5, cz: 14, yaw: 0.6, isGreen: false },
+    { cx: 22, cy: 4.5, cz: 25, yaw: -0.9, isGreen: true },
+    { cx: 38, cy: 4.5, cz: 24, yaw: 0.3, isGreen: false },
+    { cx: 18, cy: 4.5, cz: 34, yaw: -0.2, isGreen: true },
+    { cx: 32, cy: 4.6, cz: 24, yaw: 1.25, isGreen: false },
   ];
 
   for (const ol of olives) {
@@ -229,7 +222,7 @@ function buildMezzeContents(g, pal) {
           const gx = Math.round(ol.cx + dx);
           const gy = Math.round(ol.cy + dy);
           const gz = Math.round(ol.cz + dz);
-          if (gy < 4 || gy >= GRID_H - 1) continue;
+          if (gy < 3 || gy >= GRID_H - 1) continue;
 
           let col;
           if (ol.isGreen) {
@@ -248,19 +241,19 @@ function buildMezzeContents(g, pal) {
             else if (dy <= -1) col = pal.kalamataDeep(gx, gy, gz);
             else col = pal.kalamataMid(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'glaze');
         }
       }
     }
   }
 
-  // 2. Cubed white feta cheese dusted with oregano (`matte_voxel`)
+  // 2. Cubed white feta cheese dusted with oregano (`plaster`), seated on dry bowl floor
   const fetaCubes = [
-    { cx: 25, cy: 6.6, cz: 21, yaw: 0.35 },
-    { cx: 20, cy: 6.5, cz: 27, yaw: -0.45 },
-    { cx: 31, cy: 6.6, cz: 30, yaw: 0.72 },
-    { cx: 27, cy: 6.8, cz: 28, yaw: -0.22 },
-    { cx: 36, cy: 6.5, cz: 20, yaw: 0.55 },
+    { cx: 25, cy: 4.8, cz: 21, yaw: 0.35 },
+    { cx: 20, cy: 4.8, cz: 27, yaw: -0.45 },
+    { cx: 31, cy: 4.8, cz: 30, yaw: 0.72 },
+    { cx: 27, cy: 5.0, cz: 28, yaw: -0.22 },
+    { cx: 36, cy: 4.8, cz: 20, yaw: 0.55 },
   ];
 
   for (const fc of fetaCubes) {
@@ -276,25 +269,25 @@ function buildMezzeContents(g, pal) {
           const gx = Math.round(fc.cx + dx);
           const gy = Math.round(fc.cy + dy);
           const gz = Math.round(fc.cz + dz);
-          if (gy < 4 || gy >= GRID_H - 1) continue;
+          if (gy < 3 || gy >= GRID_H - 1) continue;
 
           const isOregano = dy === 1 && hash3D(gx * 7, gy * 3, gz * 5, 61) > 0.78;
           const col = isOregano
             ? pal.thymeLeaf(gx, gy, gz)
             : (dy >= 1 ? pal.fetaWhite(gx, gy, gz) : pal.fetaCream(gx, gy, gz));
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, isOregano ? 'foliage' : 'plaster');
         }
       }
     }
   }
 
-  // 3. Curled crimson sun-dried tomato ribbons (`glazed_ceramic`)
+  // 3. Curled crimson sun-dried tomato ribbons (`glaze`)
   const tomatoes = [
-    [[21, 7, 19], [23, 7, 20], [24, 6, 22]],
-    [[29, 7, 22], [31, 7, 23], [32, 7, 25]],
-    [[23, 7, 32], [25, 7, 33], [27, 6, 32]],
-    [[34, 7, 26], [36, 7, 27], [37, 6, 29]],
-    [[17, 7, 24], [19, 7, 25]],
+    [[21, 5, 19], [23, 5, 20], [24, 4, 22]],
+    [[29, 5, 22], [31, 5, 23], [32, 5, 25]],
+    [[23, 5, 32], [25, 5, 33], [27, 4, 32]],
+    [[34, 5, 26], [36, 5, 27], [37, 4, 29]],
+    [[17, 5, 24], [19, 5, 25]],
   ];
   for (const pts of tomatoes) {
     strand(
@@ -302,30 +295,30 @@ function buildMezzeContents(g, pal) {
       pts,
       (x, y, z) => ((x + z) % 2 === 0 ? pal.tomatoBright(x, y, z) : pal.tomatoDeep(x, y, z)),
       0,
-      'glazed_ceramic'
+      'glaze'
     );
   }
 
-  // 4. Fresh thyme sprigs draped across the mezze bowl (`matte_voxel`)
+  // 4. Fresh thyme sprigs draped across the mezze bowl (`foliage`)
   const sprigs = [
-    [[21, 8, 22], [26, 9, 25], [31, 8, 28]],
-    [[24, 8, 29], [28, 9, 26], [33, 8, 22]],
+    [[21, 6, 22], [26, 7, 25], [31, 6, 28]],
+    [[24, 6, 29], [28, 7, 26], [33, 6, 22]],
   ];
   for (const pts of sprigs) {
-    strand(g, pts, (x, y, z) => pal.thymeStem(x, y, z), 0);
+    strand(g, pts, (x, y, z) => pal.thymeStem(x, y, z), 0, 'foliage');
     for (let i = 0; i < pts.length; i += 1) {
       const [px, py, pz] = pts[i];
       for (const [ox, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         const nx = px + ox;
         const nz = pz + oz;
         if (nx > 4 && nx < GRID_W - 4 && nz > 4 && nz < GRID_D - 4 && py + 1 < GRID_H - 1) {
-          g.set(nx, py, nz, (ox + oz) > 0 ? pal.thymeBright(nx, py, nz) : pal.thymeLeaf(nx, py, nz));
+          g.set(nx, py, nz, (ox + oz) > 0 ? pal.thymeBright(nx, py, nz) : pal.thymeLeaf(nx, py, nz), 'foliage');
         }
       }
     }
   }
 
-  // 5. Two triangular toasted pita crisps tucked diagonally along the back-right rim (`matte_voxel`)
+  // 5. Two triangular toasted pita crisps tucked diagonally along the back-right rim (`plaster`)
   const pitas = [
     { cx: 36.5, cy: 9.5, cz: 16.5, yaw: -0.65, pitch: 0.48 },
     { cx: 41.0, cy: 9.2, cz: 21.5, yaw: -0.25, pitch: 0.52 },
@@ -366,7 +359,7 @@ function buildMezzeContents(g, pal) {
           } else {
             col = pal.pitaGold(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -381,6 +374,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     clayFoot: paint('ashlar', 0x9c5533),
     creamGlaze: paint('glaze', 0xf5edd8),

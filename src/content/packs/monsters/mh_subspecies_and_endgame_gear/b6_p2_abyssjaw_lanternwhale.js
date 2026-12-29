@@ -501,6 +501,62 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = kernel.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0xf8fafc, 'plaster'], [0x0284c7, 'emissive_rune'], [0x22d3ee, 'emissive_rune'], [0x38bdf8, 'emissive_rune'], [0x67e8f9, 'emissive_rune'], [0xa5f3fc, 'emissive_rune'], [0x0c1428, 'skin_living'], [0x1e3a5f, 'skin_living'], [0x0369a1, 'skin_living'], [0x0ea5e9, 'skin_living'], [0x020617, 'skin_living'], [0x0f172a, 'skin_living'], [0x1e1b4b, 'skin_living'], [0x1e293b, 'skin_living'], [0x334155, 'skin_living'], [0x475569, 'skin_living']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => (/lure|lantern/.test(n) ? 'emissive_rune' : 'skin_living'))(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (nextKey === 'plaster' && !/head|jaw/.test(bn)) nextKey = 'skin_living';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
 
   // 1. Muscular mid-posterior whale body (pelvis, z = -22..0)
@@ -851,7 +907,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 174,
     maxPrimitives: 244,
-    sharedMaterialKeys: Object.freeze(['tanned_leather', 'abyssal_skin', 'bioluminescent_lure', 'whale_fluke']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'scale', 'plaster', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

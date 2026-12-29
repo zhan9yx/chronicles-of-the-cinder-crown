@@ -200,9 +200,9 @@ const RUST_DEEP = paint('metal', 0x6b513e);
 const RUST_MID = paint('metal', 0x87654c);
 const RUST_BRIGHT = paint('metal', 0xa37b5c);
 
-const VERDIGRIS_DEEP = paint('ashlar', 0x366e5e);
-const VERDIGRIS_MID = paint('ashlar', 0x4b947f);
-const VERDIGRIS_LIGHT = paint('ashlar', 0x6bc4ab);
+const VERDIGRIS_DEEP = paint('metal', 0x366e5e);
+const VERDIGRIS_MID = paint('metal', 0x4b947f);
+const VERDIGRIS_LIGHT = paint('metal', 0x6bc4ab);
 
 const CORE_BLUE = 0x52b8ff;
 const CORE_WHITE = 0xb8ecff;
@@ -596,6 +596,18 @@ function _w8aOrig_build(ctx = {}) {
     },
   });
 
+  _i6w12WrapRigMaterials(builder, 'forged_metal', (() => {
+  const _palEntries = [
+      [0x2b2826, 'ashlar'], [0x3d3936, 'ashlar'], [0x524c48, 'ashlar'],
+      [0x6b513e, 'forged_metal'], [0x87654c, 'forged_metal'], [0xa37b5c, 'forged_metal'],
+      [0x366e5e, 'brass'], [0x4b947f, 'brass'], [0x6bc4ab, 'brass'],
+      [0x52b8ff, 'emissive_rune'], [0xb8ecff, 'emissive_rune'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const add = sculptor(builder);
 
   // 1. Heavy Stone & Scrap-Iron Pelvis (`pelvis`, z = -14..-4)
@@ -985,6 +997,67 @@ export default ASSET_ENTRY;
 
 export function buildVisual(...args) {
   return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
 }
 
 export function build(...args) {

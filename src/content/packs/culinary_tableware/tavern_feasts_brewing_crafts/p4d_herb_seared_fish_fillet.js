@@ -5,12 +5,12 @@
  *
  * Herb Seared Fish Fillet (香草香煎鱼排):
  * - Elongated sea-green glazed oval ceramic fish platter strictly grounded at
- *   y = 0 (`glazed_ceramic`), holding a velvety lemon-butter sauce pool dotted
- *   with capers (`glazed_ceramic`), five roasted green asparagus spears
- *   (`matte_voxel`), a pan-seared crisp golden-skinned white river-fish fillet
- *   (`matte_voxel` flesh + `glazed_ceramic` scored seared skin) topped with a
+ *   y = 0 (`glaze`), holding a velvety lemon-butter sauce pool dotted
+ *   with capers (`glaze`), five roasted green asparagus spears
+ *   (`plaster`), a pan-seared crisp golden-skinned white river-fish fillet
+ *   (`plaster` flesh + `glaze` scored seared skin) topped with a
  *   charred lemon wheel and fresh dill fronds, finished with a forged silver
- *   fish knife resting on the platter rim (`metallic_forged`).
+ *   fish knife resting on the platter rim (`forged_metal`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -92,7 +92,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 1;
+        let chosenMatKey = 'glaze';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -109,7 +109,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 1;
+              const matKey = src.materialKeys[matId - 1] || 'glaze';
               const score = dy === 0 ? (2 - oy) : (oy + 1);
               if (score > bestScore) {
                 bestScore = score;
@@ -131,7 +131,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the elongated sea-green glazed oval ceramic fish platter strictly
- * grounded at gy = 0 (`glazed_ceramic`) and the velvety lemon-butter sauce pool.
+ * grounded at gy = 0 (`glaze`) and the velvety lemon-butter sauce pool.
  */
 function buildSeaGreenFishPlatterAndSauce(g, pal) {
   for (let z = 2; z <= GRID_D - 3; z += 1) {
@@ -143,15 +143,15 @@ function buildSeaGreenFishPlatterAndSauce(g, pal) {
       const footOut = Math.hypot(dx / 22.0, dz / 12.2);
       const footIn = Math.hypot(dx / 18.6, dz / 9.2);
       if (footOut <= 1.0 && footIn >= 1.0) {
-        g.set(x, 0, z, pal.seaDeep(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.seaDeep(x, 0, z), 'glaze');
       }
 
       // Solid oval platter base & well floor (gy = 1..2)
       if (Math.hypot(dx / 24.8, dz / 14.0) <= 1.0) {
-        g.set(x, 1, z, pal.seaDeep(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, pal.seaDeep(x, 1, z), 'glaze');
       }
       if (Math.hypot(dx / 26.8, dz / 15.4) <= 1.0) {
-        g.set(x, 2, z, pal.seaMid(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.seaMid(x, 2, z), 'glaze');
       }
 
       // Upturned sea-green glazed oval rim (gy = 3..4)
@@ -161,7 +161,7 @@ function buildSeaGreenFishPlatterAndSauce(g, pal) {
         if (dOut <= 1.0 && dIn >= 1.0) {
           const isRimLip = y === 4 && dOut >= 0.92;
           const col = isRimLip ? pal.seaRim(x, y, z) : pal.seaLight(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
 
@@ -172,7 +172,7 @@ function buildSeaGreenFishPlatterAndSauce(g, pal) {
         let col = pal.sauceGold(x, 3, z);
         if (sauceR >= 0.88) col = pal.sauceEdge(x, 3, z);
         else if (swirl > 0.35) col = pal.sauceCream(x, 3, z);
-        g.set(x, 3, z, col, 'glazed_ceramic');
+        g.set(x, 3, z, col, 'glaze');
       }
     }
   }
@@ -180,7 +180,7 @@ function buildSeaGreenFishPlatterAndSauce(g, pal) {
 
 /**
  * Stamps five roasted green asparagus spears laid diagonally across the
- * lemon-butter sauce bed (`matte_voxel`).
+ * lemon-butter sauce bed (`plaster`).
  */
 function buildRoastedAsparagus(g, pal) {
   const spears = [
@@ -206,10 +206,10 @@ function buildRoastedAsparagus(g, pal) {
       else if (t <= 0.22) col = pal.aspBase(gx, 4, gz);
       else col = pal.aspMid(gx, 4, gz);
 
-      g.set(gx, 4, gz, col);
+      g.set(gx, 4, gz, col, 'foliage');
       // Slight rounded volume on the stalk & bud tip
       if (t >= 0.86 || i % 3 === 0) {
-        g.set(gx, 5, gz, t >= 0.86 ? pal.aspTip(gx, 5, gz) : pal.aspMid(gx, 5, gz));
+        g.set(gx, 5, gz, t >= 0.86 ? pal.aspTip(gx, 5, gz) : pal.aspMid(gx, 5, gz), 'foliage');
       }
     }
   }
@@ -217,8 +217,8 @@ function buildRoastedAsparagus(g, pal) {
 
 /**
  * Stamps the pan-seared crisp golden-skinned white river-fish fillet resting
- * atop the asparagus & lemon-butter sauce (`matte_voxel` flaky white flesh +
- * `glazed_ceramic` golden scored seared skin).
+ * atop the asparagus & lemon-butter sauce (`plaster` flaky white flesh +
+ * `glaze` golden scored seared skin).
  */
 function buildSearedFishFillet(g, pal) {
   const fcx = 31;
@@ -248,7 +248,7 @@ function buildSearedFishFillet(g, pal) {
         if (gy >= GRID_H - 1) continue;
 
         if (dy === localTop) {
-          // Crisp golden pan-seared fish skin with 4 diagonal score lines (`glazed_ceramic`)
+          // Crisp golden pan-seared fish skin with 4 diagonal score lines (`glaze`)
           const scoreLine = Math.abs((u + v * 0.7 + 18) % 7) <= 0.65;
           const n = hash3D(gx * 5, gy, gz * 7, 43);
           let col;
@@ -259,11 +259,11 @@ function buildSearedFishFillet(g, pal) {
           } else {
             col = pal.skinGold(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'glaze');
         } else {
-          // Flaky tender pearly-white river-fish flesh (`matte_voxel`)
+          // Flaky tender pearly-white river-fish flesh (`plaster`)
           const flake = (u + dy) % 3 === 0;
-          g.set(gx, gy, gz, flake ? pal.fishFlake(gx, gy, gz) : pal.fishWhite(gx, gy, gz));
+          g.set(gx, gy, gz, flake ? pal.fishFlake(gx, gy, gz) : pal.fishWhite(gx, gy, gz), 'plaster');
         }
       }
     }
@@ -271,8 +271,8 @@ function buildSearedFishFillet(g, pal) {
 }
 
 /**
- * Stamps the charred lemon wheel, feathery fresh dill fronds (`matte_voxel`),
- * and glossy brined capers (`glazed_ceramic`).
+ * Stamps the charred lemon wheel, feathery fresh dill fronds (`foliage`),
+ * and glossy brined capers (`glaze`).
  */
 function buildLemonDillAndCapers(g, pal) {
   // 1. Charred lemon wheel perched diagonally atop the center-left of the fillet
@@ -297,44 +297,44 @@ function buildLemonDillAndCapers(g, pal) {
       else if (d >= 2.95) col = pal.lemonRind(gx, gy, gz);
       else if (d >= 2.35 || Math.abs(u) <= 0.4 || Math.abs(v) <= 0.4) col = pal.lemonPith(gx, gy, gz);
       else col = pal.lemonPulp(gx, gy, gz);
-      g.set(gx, gy, gz, col);
+      g.set(gx, gy, gz, col, 'plaster');
     }
   }
 
-  // 2. Feathery fresh dill fronds fanned over the golden fish skin & sauce (`matte_voxel`)
+  // 2. Feathery fresh dill fronds fanned over the golden fish skin & sauce (`foliage`)
   const dillSprigs = [
     [[29, 10, 19], [34, 10, 18], [39, 9, 19]],
     [[32, 10, 20], [36, 10, 22], [41, 9, 23]],
     [[20, 9, 22], [17, 8, 24], [14, 5, 26]],
   ];
   for (const pts of dillSprigs) {
-    strand(g, pts, (x, y, z) => pal.dillDeep(x, y, z), 0);
+    strand(g, pts, (x, y, z) => pal.dillDeep(x, y, z), 0, 'foliage');
     for (let i = 0; i < pts.length; i += 1) {
       const [px, py, pz] = pts[i];
       for (const [ox, oz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
         const nx = px + ox;
         const nz = pz + oz;
         if (nx > 4 && nx < GRID_W - 4 && nz > 4 && nz < GRID_D - 4) {
-          g.set(nx, py, nz, (ox + oz) > 0 ? pal.dillBright(nx, py, nz) : pal.dillDeep(nx, py, nz));
+          g.set(nx, py, nz, (ox + oz) > 0 ? pal.dillBright(nx, py, nz) : pal.dillDeep(nx, py, nz), 'foliage');
         }
       }
     }
   }
 
-  // 3. Glossy brined capers dotted over the lemon-butter sauce and fish fillet (`glazed_ceramic`)
+  // 3. Glossy brined capers dotted over the lemon-butter sauce and fish fillet (`glaze`)
   const capers = [
     [16, 4, 18], [22, 4, 14], [30, 4, 13], [43, 4, 24],
     [36, 4, 28], [24, 4, 28], [19, 4, 26], [46, 4, 21],
     [31, 10, 21], [37, 9, 19], [22, 9, 20],
   ];
   for (const [cx, cy, cz] of capers) {
-    g.set(cx, cy, cz, pal.caperGreen(cx, cy, cz), 'glazed_ceramic');
+    g.set(cx, cy, cz, pal.caperGreen(cx, cy, cz), 'glaze');
   }
 }
 
 /**
  * Stamps the forged silver fish knife resting along the front rim of the oval
- * fish platter (`metallic_forged`).
+ * fish platter (`forged_metal`).
  */
 function buildSilverFishKnife(g, pal) {
   const kz = 34;
@@ -348,20 +348,20 @@ function buildSilverFishKnife(g, pal) {
         const gz = kz - dz;
         const isNotch = x === 35 && dz === 1;
         if (isNotch) continue;
-        g.set(x, 5, gz, dz === bladeW ? pal.silverBright(x, 5, gz) : pal.silverMid(x, 5, gz), 'metallic_forged');
+        g.set(x, 5, gz, dz === bladeW ? pal.silverBright(x, 5, gz) : pal.silverMid(x, 5, gz), 'metal');
       }
     } else if (x <= 40) {
       // Bolster collar resting on the rim
       for (let dz = -1; dz <= 1; dz += 1) {
-        g.set(x, 5, kz + dz, pal.silverBright(x, 5, kz + dz), 'metallic_forged');
-        g.set(x, 4, kz + dz, pal.silverDark(x, 4, kz + dz), 'metallic_forged');
+        g.set(x, 5, kz + dz, pal.silverBright(x, 5, kz + dz), 'metal');
+        g.set(x, 4, kz + dz, pal.silverDark(x, 4, kz + dz), 'metal');
       }
     } else {
       // Weighted forged silver handle extending along the front-right rim
       const halfW = x >= 49 ? 1 : 0;
       for (let dz = -halfW; dz <= halfW; dz += 1) {
-        g.set(x, 5, kz + dz, pal.silverMid(x, 5, kz + dz), 'metallic_forged');
-        g.set(x, 4, kz + dz, pal.silverDark(x, 4, kz + dz), 'metallic_forged');
+        g.set(x, 5, kz + dz, pal.silverMid(x, 5, kz + dz), 'metal');
+        g.set(x, 4, kz + dz, pal.silverDark(x, 4, kz + dz), 'metal');
       }
     }
   }
@@ -374,6 +374,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     seaDeep: paint('glaze', 0x386963),

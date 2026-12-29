@@ -508,6 +508,52 @@ export function build(ctx = {}) {
       }
     },
   });
+  {
+    const _origBone = builder.bone.bind(builder);
+    const _owlPal = [
+      0xf7f9fc, 'feather', 0xedf1f6, 'feather', 0xd6dfe8, 'feather', 0x4b3a30, 'feather', 0x2f2b2a, 'feather', 0xc9d3df, 'feather',
+      0x1d1f24, 'plaster', 0x353942, 'plaster', 0x17181c, 'plaster', 0x3b3835, 'plaster',
+      0xb85e68, 'skin_living', 0xcf727c, 'skin_living', 0xe48892, 'skin_living',
+    ];
+    const _w13Primary = (bn) => (bn === 'jaw' ? 'plaster' : 'feather');
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      const m = _i6w13SemPick(rgb, _owlPal, p);
+      if (m === 'plaster' && !(bn === 'jaw' || bn === 'head' || bn.startsWith('foot_'))) return 'feather';
+      return m;
+    };
+    builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const { part: add, eyeBox, eyeClear } = createEyeSculptor(builder);
 
@@ -1049,3 +1095,17 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

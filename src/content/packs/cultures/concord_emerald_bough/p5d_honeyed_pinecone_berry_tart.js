@@ -5,13 +5,13 @@
  *
  * Bentwood Leaf-Platter Honeyed Pine-Nut Blueberry Tart (曲木叶盘松子蓝莓花蜜挞):
  * - Broadleaf birch-bentwood dessert platter with scalloped celadon-jade glazed
- *   rim strictly grounded at y = 0 (`matte_voxel` + `glazed_ceramic`).
+ *   rim strictly grounded at y = 0 (`timber` + `glaze`).
  * - Golden fluted sawtooth-crimped pastry tart shell filled with toasted almond
- *   custard (`matte_voxel`), topped with overlapping caramelized pine-nut scales
+ *   custard (`timber`), topped with overlapping caramelized pine-nut scales
  *   arranged in a pinecone rosette, plump wild blueberries and ruby forest berries
- *   (`glazed_ceramic`), glistening golden linden-honey glaze & drips
- *   (`translucent_crystal`), fresh emerald mint leaves, and a slender hammered
- *   brass dessert fork resting on the right ledge (`metallic_forged`).
+ *   (`glaze`), glistening golden linden-honey glaze & drips
+ *   (`glaze`), fresh emerald mint leaves, and a slender hammered
+ *   brass dessert fork resting on the right ledge (`brass`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -124,7 +124,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'brass') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -177,7 +177,7 @@ function buildLeafPlatter(g, pal) {
           const isHighlight = y === 3 && Math.sin(x * 0.4 + z * 0.3) > 0.25;
           const col = isHighlight ? pal.celadonLight(x, y, z)
             : (y === 3 ? pal.celadonMid(x, y, z) : pal.celadonDeep(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
           continue;
         }
 
@@ -189,7 +189,7 @@ function buildLeafPlatter(g, pal) {
         if (y === 0) col = pal.birchDark(x, y, z);
         else if (isMainVein || isSideVein) col = pal.birchVein(x, y, z);
         else if (hash3D(x, y, z, 19) > 0.72) col = pal.birchLight(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -200,7 +200,7 @@ function buildLeafPlatter(g, pal) {
     [[3, 1, PLATTER_CZ], [1, 2, PLATTER_CZ]],
     (x, y, z) => pal.birchDark(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
 }
 
@@ -233,12 +233,12 @@ function buildFlutedTartShell(g, pal) {
           if (isToastedCrest) col = pal.crustToasted(x, y, z);
           else if (y === 2 || n < 0.28) col = pal.crustDeep(x, y, z);
           else if (n > 0.76) col = pal.crustLight(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         } else if (y >= 4 && y <= 6) {
           // Warm almond-custard tart filling bed
           const n = hash3D(x, y, z, 41);
           const col = y === 6 && n > 0.55 ? pal.custardCream(x, y, z) : pal.custardWarm(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -279,7 +279,7 @@ function buildPineconeNutScales(g, pal) {
             const n = hash3D(gx, y, gz, 83 + rIdx);
             const col = isTip ? pal.pineTip(gx, y, gz)
               : (n > 0.52 ? pal.pineCaramel(gx, y, gz) : pal.pineRoast(gx, y, gz));
-            g.set(gx, y, gz, col, 'glazed_ceramic');
+            g.set(gx, y, gz, col, 'glaze');
           }
         }
       }
@@ -295,7 +295,7 @@ function buildPineconeNutScales(g, pal) {
         const x = TART_CX + dx;
         const y = 11 + dy;
         const z = TART_CZ + dz;
-        g.set(x, y, z, dy === 2 ? pal.pineTip(x, y, z) : pal.pineCaramel(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, dy === 2 ? pal.pineTip(x, y, z) : pal.pineCaramel(x, y, z), 'glaze');
       }
     }
   }
@@ -346,13 +346,13 @@ function buildBerriesHoneyAndMint(g, pal) {
             col = dy === 2 && n > 0.45 ? pal.rubyBright(x, y, z)
               : (n > 0.5 ? pal.rubyMid(x, y, z) : pal.rubyDeep(x, y, z));
           }
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
   }
 
-  // Glistening golden linden-blossom honey glaze ribbons & crust drips (`translucent_crystal`)
+  // Glistening golden linden-blossom honey glaze ribbons & crust drips (`glaze`)
   const honeyRibbons = [
     [[TART_CX - 6, 10, TART_CZ - 1], [TART_CX - 1, 13, TART_CZ], [TART_CX + 5, 11, TART_CZ + 2]],
     [[TART_CX - 2, 11, TART_CZ - 6], [TART_CX, 14, TART_CZ], [TART_CX + 2, 11, TART_CZ + 6]],
@@ -368,7 +368,7 @@ function buildBerriesHoneyAndMint(g, pal) {
       honeyRibbons[p],
       (x, y, z) => (y >= 12 ? pal.honeyBright(x, y, z) : pal.honeyAmber(x, y, z)),
       0,
-      'translucent_crystal',
+      'glaze',
     );
   }
 
@@ -393,7 +393,7 @@ function buildBerriesHoneyAndMint(g, pal) {
         const isVein = w === 0;
         const col = isVein ? pal.mintLight(gx, cy, gz)
           : (t >= 3 ? pal.mintBright(gx, cy, gz) : pal.mintDeep(gx, cy, gz));
-        g.set(gx, cy, gz, col, 'matte_voxel');
+        g.set(gx, cy, gz, col, 'foliage');
       }
     }
   }
@@ -401,7 +401,7 @@ function buildBerriesHoneyAndMint(g, pal) {
 
 /**
  * Stamps a slender hammered brass dessert fork resting neatly along the right
- * ledge of the broadleaf platter (`metallic_forged`, gy = 2..3).
+ * ledge of the broadleaf platter (`brass`, gy = 2..3).
  */
 function buildBrassDessertFork(g, pal) {
   const fx = 41;
@@ -411,9 +411,9 @@ function buildBrassDessertFork(g, pal) {
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const x = fx + dx;
       const col = z >= 31 ? pal.brassBright(x, 2, z) : pal.brassMid(x, 2, z);
-      g.set(x, 2, z, col, 'metallic_forged');
+      g.set(x, 2, z, col, 'brass');
       if (z === 32 && dx === 0) {
-        g.set(x, 3, z, pal.brassBright(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, pal.brassBright(x, 3, z), 'brass');
       }
     }
   }
@@ -423,7 +423,7 @@ function buildBrassDessertFork(g, pal) {
     const halfW = z === 20 ? 1 : 2;
     for (let dx = -halfW; dx <= halfW; dx += 1) {
       const x = fx + dx;
-      g.set(x, 2, z, pal.brassMid(x, 2, z), 'metallic_forged');
+      g.set(x, 2, z, pal.brassMid(x, 2, z), 'brass');
     }
   }
 
@@ -432,7 +432,7 @@ function buildBrassDessertFork(g, pal) {
     for (let z = 12; z <= 17; z += 1) {
       const x = fx + dx;
       const y = z <= 13 ? 3 : 2;
-      g.set(x, y, z, z <= 14 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z), 'metallic_forged');
+      g.set(x, y, z, z <= 14 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z), 'brass');
     }
   }
 }
@@ -444,6 +444,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     birchDark: paint('timber', 0x8f6b47),

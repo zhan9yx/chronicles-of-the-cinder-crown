@@ -5,14 +5,14 @@
  *
  * Sculpted Alpine Cedar Botanical Liqueur Set (`雪松草本酒` / `Alpine Cedar Botanical Liqueur`):
  * - Dark alpine cedarwood apothecary coaster tray with inlaid brass corner pins
- *   grounded strictly flush at y = 0 (`matte_voxel`, `metallic_forged`).
- * - Thick-walled deep forest-green square glass apothecary bottle (`translucent_crystal`)
+ *   grounded strictly flush at y = 0 (`plaster`, `forged_metal`).
+ * - Thick-walled deep forest-green square glass apothecary bottle (`glass`)
  *   with beveled corners, parchment front label framed in gold foil with a cedar emblem
- *   (`glazed_ceramic`, `metallic_forged`), brass neck collar, and wax-dipped cork stopper.
+ *   (`glaze`, `forged_metal`), brass neck collar, and wax-dipped cork stopper.
  * - Twin crystal tulip digestif glasses half-filled with luminous emerald-amber
- *   botanical liqueur (`translucent_crystal`).
+ *   botanical liqueur (`glass`).
  * - Garnished on the tray with a feathery alpine cedar sprig and a tied bundle of
- *   dried mountain herbs (`matte_voxel`).
+ *   dried mountain herbs (`plaster`).
  */
 
 import {
@@ -111,7 +111,7 @@ function buildCedarCoasterTray(g, pal) {
           y === 2 &&
           ((x === minX + 2 || x === maxX - 2) && (z === minZ + 2 || z === maxZ - 2));
         if (isBrassPin) {
-          setSafe(g, x, y, z, pal.goldBright(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.goldBright(x, y, z), 'brass');
           continue;
         }
 
@@ -120,7 +120,7 @@ function buildCedarCoasterTray(g, pal) {
         const col = y === 0 || isBorder || isSeam
           ? pal.cedarDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.62 ? pal.cedarWarm(x, y, z) : pal.cedarBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -155,11 +155,7 @@ function buildEmeraldSquareBottle(g, pal) {
           const col = isFoot
             ? pal.glassDeep(x, y, z)
             : (isBevelEdge ? pal.glassHighlight(x, y, z) : pal.glassEmerald(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else if (y <= 24) {
-          // Luminous emerald-amber botanical liqueur inside
-          const col = y >= 23 ? pal.liqueurBright(x, y, z) : pal.liqueurAmber(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glass');
         }
       }
     }
@@ -176,9 +172,9 @@ function buildEmeraldSquareBottle(g, pal) {
         (Math.abs(dx) === 1 && (y === 14 || y === 16 || y === 18)) ||
         (Math.abs(dx) === 2 && (y === 14 || y === 16));
       if (isGoldFrame || isCedarEmblem) {
-        setSafe(g, x, y, lz, isGoldFrame ? pal.goldBright(x, y, lz) : pal.goldAged(x, y, lz), 'metallic_forged');
+        setSafe(g, x, y, lz, isGoldFrame ? pal.goldBright(x, y, lz) : pal.goldAged(x, y, lz), 'brass');
       } else {
-        setSafe(g, x, y, lz, pal.labelParchment(x, y, lz), 'glazed_ceramic');
+        setSafe(g, x, y, lz, pal.labelParchment(x, y, lz), 'fabric');
       }
     }
   }
@@ -194,9 +190,9 @@ function buildEmeraldSquareBottle(g, pal) {
         const x = BOTTLE_X + dx;
         const z = BOTTLE_Z + dz;
         if (y === 34 || y === 35) {
-          setSafe(g, x, y, z, y === 35 ? pal.goldBright(x, y, z) : pal.goldAged(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, y === 35 ? pal.goldBright(x, y, z) : pal.goldAged(x, y, z), 'brass');
         } else {
-          setSafe(g, x, y, z, pal.glassEmerald(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.glassEmerald(x, y, z), 'glass');
         }
       }
     }
@@ -211,9 +207,9 @@ function buildEmeraldSquareBottle(g, pal) {
         const x = BOTTLE_X + dx;
         const z = BOTTLE_Z + dz;
         if (y >= 40) {
-          setSafe(g, x, y, z, y === 41 ? pal.waxBright(x, y, z) : pal.waxSeal(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, y === 41 ? pal.waxBright(x, y, z) : pal.waxSeal(x, y, z), 'glaze');
         } else {
-          setSafe(g, x, y, z, pal.corkWood(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.corkWood(x, y, z), 'timber');
         }
       }
     }
@@ -231,7 +227,7 @@ function buildTulipDigestifGlass(g, pal, gx, gz) {
     for (let dz = -5; dz <= 5; dz += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (Math.hypot(dx, dz) > rFoot) continue;
-        setSafe(g, gx + dx, y, gz + dz, pal.crystalClear(gx + dx, y, gz + dz), 'translucent_crystal');
+        setSafe(g, gx + dx, y, gz + dz, pal.crystalClear(gx + dx, y, gz + dz), 'glass');
       }
     }
   }
@@ -241,7 +237,7 @@ function buildTulipDigestifGlass(g, pal, gx, gz) {
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-        setSafe(g, gx + dx, y, gz + dz, pal.crystalRim(gx + dx, y, gz + dz), 'translucent_crystal');
+        setSafe(g, gx + dx, y, gz + dz, pal.crystalRim(gx + dx, y, gz + dz), 'glass');
       }
     }
   }
@@ -262,10 +258,7 @@ function buildTulipDigestifGlass(g, pal, gx, gz) {
         const z = gz + dz;
         if (r >= rIn) {
           const col = y === 20 ? pal.crystalRim(x, y, z) : pal.crystalClear(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else if (y <= liqTopY) {
-          const col = y === liqTopY ? pal.liqueurBright(x, y, z) : pal.liqueurAmber(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glass');
         }
       }
     }
@@ -282,7 +275,7 @@ function buildCedarSprigAndHerbBundle(g, pal) {
     const tx = 29 + s;
     const tz = 31 - Math.round(s * 0.42);
     const ty = 3 + (s >= 6 && s <= 10 ? 1 : 0);
-    setSafe(g, tx, ty, tz, pal.twigBark(tx, ty, tz), 'matte_voxel');
+    setSafe(g, tx, ty, tz, pal.twigBark(tx, ty, tz), 'timber');
 
     // Alternating feathery blue-green cedar needles along both sides of twig
     if (s >= 2) {
@@ -293,10 +286,10 @@ function buildCedarSprigAndHerbBundle(g, pal) {
         const nz2 = tz - n;
         const col1 = n === 3 ? pal.cedarTip(nx1, ty + 1, nz1) : pal.cedarNeedle(nx1, ty, nz1);
         const col2 = n === 3 ? pal.cedarTip(nx2, ty + 1, nz2) : pal.cedarNeedle(nx2, ty, nz2);
-        setSafe(g, nx1, ty, nz1, col1, 'matte_voxel');
-        setSafe(g, nx2, ty, nz2, col2, 'matte_voxel');
+        setSafe(g, nx1, ty, nz1, col1, 'foliage');
+        setSafe(g, nx2, ty, nz2, col2, 'foliage');
         if (n === 2 && (s & 1) === 0) {
-          setSafe(g, nx1, ty + 1, nz1, pal.cedarTip(nx1, ty + 1, nz1), 'matte_voxel');
+          setSafe(g, nx1, ty + 1, nz1, pal.cedarTip(nx1, ty + 1, nz1), 'foliage');
         }
       }
     }
@@ -313,13 +306,13 @@ function buildCedarSprigAndHerbBundle(g, pal) {
         const z = 12 + dz;
         if (s === 0 && (dy === 2 || Math.abs(dz) >= 1)) {
           // Thin brass twine tie binding the dried herb bundle
-          setSafe(g, x, y, z, pal.goldAged(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.goldAged(x, y, z), 'brass');
         } else {
           const h = hash3(x, y, z);
           const col = h > 0.65
             ? pal.herbGold(x, y, z)
             : (h < 0.3 ? pal.herbSage(x, y, z) : pal.herbDried(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'foliage');
         }
       }
     }
@@ -333,6 +326,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     cedarBase: paint('timber', 0x523121),
@@ -449,7 +444,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['translucent_crystal', 'matte_voxel', 'glazed_ceramic', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glass', 'timber', 'glaze', 'brass', 'foliage', 'fabric']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
@@ -466,3 +461,23 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const dryShellOnly = true;
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: `${ASSET_ID}_bottle`,
+    kind: 'liqueur_bottle',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 0.7,
+  }),
+  Object.freeze({
+    id: `${ASSET_ID}_glasses`,
+    kind: 'tulip_digestif_glass',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 0.15,
+  }),
+]);

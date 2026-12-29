@@ -1,0 +1,817 @@
+{
+  "schemaVersion": "1.0",
+  "packId": "pack_weapons_common_starter_melee",
+  "waveId": "COMMON-03",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "weapon_tool",
+  "targetDir": "src/content/packs/weapons_tools/common_starter_melee",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "dryShell": true,
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "wpn_univ_rough_wood_stick",
+      "name": "粗剥木棍短棒",
+      "nameEn": "Rough Wooden Stick",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "club",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_rough_wood_stick.js",
+      "contactSheet": "evidence/wpn_univ_rough_wood_stick.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "endgrain"
+      ],
+      "lod0Verts": 7756,
+      "lod1Verts": 2384,
+      "spanM": [
+        0.056,
+        0.968,
+        0.048
+      ],
+      "shapeHash": "74a9624a00d94bb5"
+    },
+    {
+      "id": "wpn_univ_gnarled_oak_cudgel",
+      "name": "节疤橡木短棒",
+      "nameEn": "Gnarled Oak Cudgel",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "club",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_gnarled_oak_cudgel.js",
+      "contactSheet": "evidence/wpn_univ_gnarled_oak_cudgel.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "endgrain",
+        "fur"
+      ],
+      "lod0Verts": 13196,
+      "lod1Verts": 3740,
+      "spanM": [
+        0.12,
+        0.72,
+        0.112
+      ],
+      "shapeHash": "3b5ef14da2bc311a"
+    },
+    {
+      "id": "wpn_univ_iron_banded_club",
+      "name": "铁箍加固木棒",
+      "nameEn": "Iron-Banded Wooden Club",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "club",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_iron_banded_club.js",
+      "contactSheet": "evidence/wpn_univ_iron_banded_club.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fur"
+      ],
+      "lod0Verts": 13676,
+      "lod1Verts": 4060,
+      "spanM": [
+        0.104,
+        0.784,
+        0.104
+      ],
+      "shapeHash": "ec87c378129e052a"
+    },
+    {
+      "id": "wpn_univ_notched_practice_sword",
+      "name": "缺口木制练剑",
+      "nameEn": "Notched Wooden Practice Sword",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "sword_1h",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_notched_practice_sword.js",
+      "contactSheet": "evidence/wpn_univ_notched_practice_sword.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric"
+      ],
+      "lod0Verts": 9936,
+      "lod1Verts": 3024,
+      "spanM": [
+        0.168,
+        1.024,
+        0.04
+      ],
+      "shapeHash": "f77dca5ab91d64ee"
+    },
+    {
+      "id": "wpn_univ_worn_iron_shortsword",
+      "name": "卷刃生锈铁短剑",
+      "nameEn": "Worn Chipped Iron Shortsword",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "sword_1h",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_worn_iron_shortsword.js",
+      "contactSheet": "evidence/wpn_univ_worn_iron_shortsword.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "forged_metal",
+        "fur"
+      ],
+      "lod0Verts": 13452,
+      "lod1Verts": 3904,
+      "spanM": [
+        0.1688,
+        0.9688,
+        0.0313
+      ],
+      "shapeHash": "59fd6be8bcc1ecd8"
+    },
+    {
+      "id": "wpn_univ_plain_iron_shortsword",
+      "name": "朴素铁制短剑",
+      "nameEn": "Plain Iron Shortsword",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "sword_1h",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_iron_shortsword.js",
+      "contactSheet": "evidence/wpn_univ_plain_iron_shortsword.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "iron",
+        "fur"
+      ],
+      "lod0Verts": 13740,
+      "lod1Verts": 4204,
+      "spanM": [
+        0.1813,
+        1,
+        0.0313
+      ],
+      "shapeHash": "e84ee97644fa4a76"
+    },
+    {
+      "id": "wpn_univ_plain_iron_longsword",
+      "name": "制式素面铁长剑",
+      "nameEn": "Plain Iron Longsword",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "sword_1h",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_iron_longsword.js",
+      "contactSheet": "evidence/wpn_univ_plain_iron_longsword.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "iron",
+        "fur"
+      ],
+      "lod0Verts": 16064,
+      "lod1Verts": 1480,
+      "spanM": [
+        0.2063,
+        1.1813,
+        0.0313
+      ],
+      "shapeHash": "509ce720c0bb9f5f"
+    },
+    {
+      "id": "wpn_univ_blunt_militia_blade",
+      "name": "民兵钝口直剑",
+      "nameEn": "Blunt Militia Arming Sword",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "sword_1h",
+      "weaponClass": "sword_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_blunt_militia_blade.js",
+      "contactSheet": "evidence/wpn_univ_blunt_militia_blade.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 16376,
+      "lod1Verts": 1436,
+      "spanM": [
+        0.1688,
+        1.0625,
+        0.0313
+      ],
+      "shapeHash": "16c830218969f198"
+    },
+    {
+      "id": "wpn_univ_rusty_utility_dagger",
+      "name": "生锈日用短匕",
+      "nameEn": "Rusty Utility Dagger",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "dagger",
+      "weaponClass": "dagger",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_rusty_utility_dagger.js",
+      "contactSheet": "evidence/wpn_univ_rusty_utility_dagger.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "soil",
+        "timber"
+      ],
+      "lod0Verts": 3660,
+      "lod1Verts": 376,
+      "spanM": [
+        0.0688,
+        0.3438,
+        0.0313
+      ],
+      "shapeHash": "0cd647b42134dc0c"
+    },
+    {
+      "id": "wpn_univ_plain_iron_dirk",
+      "name": "素铁护手短刀",
+      "nameEn": "Plain Iron Belt Dirk",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "dagger",
+      "weaponClass": "dagger",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_iron_dirk.js",
+      "contactSheet": "evidence/wpn_univ_plain_iron_dirk.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "fur",
+        "timber"
+      ],
+      "lod0Verts": 4864,
+      "lod1Verts": 468,
+      "spanM": [
+        0.0938,
+        0.3813,
+        0.0313
+      ],
+      "shapeHash": "b3ea0eff28a62bc9"
+    },
+    {
+      "id": "wpn_univ_kitchen_paring_knife",
+      "name": "磨旧铁柄切肉刀",
+      "nameEn": "Worn Kitchen Carving Knife",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "dagger",
+      "weaponClass": "dagger",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_kitchen_paring_knife.js",
+      "contactSheet": "evidence/wpn_univ_kitchen_paring_knife.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 3052,
+      "lod1Verts": 276,
+      "spanM": [
+        0.05,
+        0.3188,
+        0.0188
+      ],
+      "shapeHash": "1953824f4065eb7d"
+    },
+    {
+      "id": "wpn_univ_heavy_butcher_cleaver",
+      "name": "厚背铁质菜刀",
+      "nameEn": "Heavy Iron Cleaver",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "axe_1h",
+      "weaponClass": "axe_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_heavy_butcher_cleaver.js",
+      "contactSheet": "evidence/wpn_univ_heavy_butcher_cleaver.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "forged_metal",
+        "timber"
+      ],
+      "lod0Verts": 14012,
+      "lod1Verts": 1288,
+      "spanM": [
+        0.125,
+        0.6688,
+        0.0313
+      ],
+      "shapeHash": "6ef5b83f99674a5e"
+    },
+    {
+      "id": "wpn_univ_plain_woodcutter_hatchet",
+      "name": "樵夫素铁短斧",
+      "nameEn": "Plain Woodcutter Hatchet",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "axe_1h",
+      "weaponClass": "axe_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_woodcutter_hatchet.js",
+      "contactSheet": "evidence/wpn_univ_plain_woodcutter_hatchet.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "forged_metal",
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 8904,
+      "lod1Verts": 924,
+      "spanM": [
+        0.176,
+        0.704,
+        0.04
+      ],
+      "shapeHash": "d6ccf69140958fb6"
+    },
+    {
+      "id": "wpn_univ_chipped_felling_axe",
+      "name": "缺口长柄伐木斧",
+      "nameEn": "Chipped Felling Axe",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "axe_2h",
+      "weaponClass": "axe_2h",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_chipped_felling_axe.js",
+      "contactSheet": "evidence/wpn_univ_chipped_felling_axe.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber",
+        "endgrain"
+      ],
+      "lod0Verts": 15020,
+      "lod1Verts": 1644,
+      "spanM": [
+        0.216,
+        1.32,
+        0.04
+      ],
+      "shapeHash": "e1b0cf314106c180"
+    },
+    {
+      "id": "wpn_univ_plain_splitting_maul",
+      "name": "素铁劈柴重槌",
+      "nameEn": "Plain Iron Splitting Maul",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_2h",
+      "weaponClass": "hammer_2h",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_splitting_maul.js",
+      "contactSheet": "evidence/wpn_univ_plain_splitting_maul.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 17504,
+      "lod1Verts": 1652,
+      "spanM": [
+        0.2,
+        1.28,
+        0.072
+      ],
+      "shapeHash": "10d0ca02d45c59cc"
+    },
+    {
+      "id": "wpn_univ_iron_pitchfork_tine",
+      "name": "三齿农用铁草叉",
+      "nameEn": "Iron Farm Pitchfork",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "polearm",
+      "weaponClass": "polearm",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_iron_pitchfork_tine.js",
+      "contactSheet": "evidence/wpn_univ_iron_pitchfork_tine.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber",
+        "endgrain"
+      ],
+      "lod0Verts": 19232,
+      "lod1Verts": 2028,
+      "spanM": [
+        0.152,
+        1.888,
+        0.04
+      ],
+      "shapeHash": "5ba036755fe68ec1"
+    },
+    {
+      "id": "wpn_univ_rusted_iron_mace",
+      "name": "斑锈六翼铁锤",
+      "nameEn": "Rusted Iron Flanged Mace",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_1h",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_rusted_iron_mace.js",
+      "contactSheet": "evidence/wpn_univ_rusted_iron_mace.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "soil",
+        "fur"
+      ],
+      "lod0Verts": 14300,
+      "lod1Verts": 1224,
+      "spanM": [
+        0.1188,
+        0.7625,
+        0.075
+      ],
+      "shapeHash": "bd150bc063d5e71c"
+    },
+    {
+      "id": "wpn_univ_plain_spiked_club",
+      "name": "钉铁木棒狼牙棍",
+      "nameEn": "Nail-Studded Plank Club",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_1h",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_spiked_club.js",
+      "contactSheet": "evidence/wpn_univ_plain_spiked_club.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric"
+      ],
+      "lod0Verts": 13476,
+      "lod1Verts": 1160,
+      "spanM": [
+        0.152,
+        0.848,
+        0.152
+      ],
+      "shapeHash": "6e15733cc06b72f9"
+    },
+    {
+      "id": "wpn_univ_simple_ash_quarterstaff",
+      "name": "白蜡木素面长棍",
+      "nameEn": "Simple Ash Quarterstaff",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "staff",
+      "weaponClass": "staff",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_simple_ash_quarterstaff.js",
+      "contactSheet": "evidence/wpn_univ_simple_ash_quarterstaff.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "fabric",
+        "endgrain"
+      ],
+      "lod0Verts": 14648,
+      "lod1Verts": 936,
+      "spanM": [
+        0.032,
+        1.848,
+        0.032
+      ],
+      "shapeHash": "da39a3ad6fce6791"
+    },
+    {
+      "id": "wpn_univ_shod_iron_quarterstaff",
+      "name": "包铁头护行长棍",
+      "nameEn": "Iron-Shod Quarterstaff",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "staff",
+      "weaponClass": "staff",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_shod_iron_quarterstaff.js",
+      "contactSheet": "evidence/wpn_univ_shod_iron_quarterstaff.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fur"
+      ],
+      "lod0Verts": 15932,
+      "lod1Verts": 1208,
+      "spanM": [
+        0.048,
+        1.952,
+        0.048
+      ],
+      "shapeHash": "a73a2ac3eaa31cf6"
+    },
+    {
+      "id": "wpn_univ_rustic_boar_spear",
+      "name": "粗铁叶尖短矛",
+      "nameEn": "Rustic Leaf-Point Spear",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "spear",
+      "weaponClass": "spear",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_rustic_boar_spear.js",
+      "contactSheet": "evidence/wpn_univ_rustic_boar_spear.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "forged_metal",
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 17460,
+      "lod1Verts": 1256,
+      "spanM": [
+        0.128,
+        2.048,
+        0.048
+      ],
+      "shapeHash": "ed0c17ca4c267b99"
+    },
+    {
+      "id": "wpn_univ_fire_hardened_spear",
+      "name": "火烤削尖木矛",
+      "nameEn": "Fire-Hardened Wooden Spear",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "spear",
+      "weaponClass": "spear",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_fire_hardened_spear.js",
+      "contactSheet": "evidence/wpn_univ_fire_hardened_spear.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "soil",
+        "fabric"
+      ],
+      "lod0Verts": 13932,
+      "lod1Verts": 904,
+      "spanM": [
+        0.032,
+        1.824,
+        0.032
+      ],
+      "shapeHash": "08d05d9c800f7f2f"
+    },
+    {
+      "id": "wpn_univ_militia_billhook_pole",
+      "name": "粗打铁钩农兵戟",
+      "nameEn": "Crude Militia Billhook",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "polearm",
+      "weaponClass": "polearm",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_militia_billhook_pole.js",
+      "contactSheet": "evidence/wpn_univ_militia_billhook_pole.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "lod0Verts": 18568,
+      "lod1Verts": 1728,
+      "spanM": [
+        0.168,
+        2.048,
+        0.032
+      ],
+      "shapeHash": "d451d43926925141"
+    },
+    {
+      "id": "wpn_univ_plain_scythe_war_blade",
+      "name": "改直长柄农镰刀",
+      "nameEn": "Straightened War Scythe",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "polearm",
+      "weaponClass": "polearm",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_scythe_war_blade.js",
+      "contactSheet": "evidence/wpn_univ_plain_scythe_war_blade.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "iron",
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 16144,
+      "lod1Verts": 1592,
+      "spanM": [
+        0.144,
+        2,
+        0.032
+      ],
+      "shapeHash": "3246014caa101ed7"
+    },
+    {
+      "id": "wpn_univ_bent_iron_crowbar",
+      "name": "旧铁弯头撬棍",
+      "nameEn": "Bent Iron Crowbar",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_1h",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_bent_iron_crowbar.js",
+      "contactSheet": "evidence/wpn_univ_bent_iron_crowbar.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "soil"
+      ],
+      "lod0Verts": 8648,
+      "lod1Verts": 732,
+      "spanM": [
+        0.1125,
+        0.7125,
+        0.0438
+      ],
+      "shapeHash": "88f30f6ffa474d3a"
+    },
+    {
+      "id": "wpn_univ_wooden_flail_thresh",
+      "name": "链绳木打谷连枷",
+      "nameEn": "Wooden Threshing Flail",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_2h",
+      "weaponClass": "hammer_2h",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_wooden_flail_thresh.js",
+      "contactSheet": "evidence/wpn_univ_wooden_flail_thresh.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "iron",
+        "fabric"
+      ],
+      "lod0Verts": 18876,
+      "lod1Verts": 1540,
+      "spanM": [
+        0.24,
+        1.48,
+        0.056
+      ],
+      "shapeHash": "120b22b79eb67af0"
+    },
+    {
+      "id": "wpn_univ_shepherd_crook_staff",
+      "name": "牧人弯头橡木杖",
+      "nameEn": "Shepherd Crook Staff",
+      "category": "weapon_tool",
+      "standardId": "weapon.staff",
+      "subKind": "staff",
+      "weaponClass": "staff",
+      "gripMode": "two_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_shepherd_crook_staff.js",
+      "contactSheet": "evidence/wpn_univ_shepherd_crook_staff.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "timber",
+        "endgrain"
+      ],
+      "lod0Verts": 18100,
+      "lod1Verts": 1996,
+      "spanM": [
+        0.216,
+        1.744,
+        0.048
+      ],
+      "shapeHash": "96bff9a82485fa69"
+    },
+    {
+      "id": "wpn_univ_notched_bone_knife",
+      "name": "磨刃粗骨匕首",
+      "nameEn": "Notched Bone Knife",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "dagger",
+      "weaponClass": "dagger",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_notched_bone_knife.js",
+      "contactSheet": "evidence/wpn_univ_notched_bone_knife.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "plaster",
+        "fur",
+        "timber"
+      ],
+      "lod0Verts": 3324,
+      "lod1Verts": 344,
+      "spanM": [
+        0.05,
+        0.3,
+        0.0313
+      ],
+      "shapeHash": "c4517955dd74324d"
+    },
+    {
+      "id": "wpn_univ_plain_iron_handaxe",
+      "name": "粗锻单手铁斧",
+      "nameEn": "Plain Forged Handaxe",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "axe_1h",
+      "weaponClass": "axe_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_plain_iron_handaxe.js",
+      "contactSheet": "evidence/wpn_univ_plain_iron_handaxe.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "timber"
+      ],
+      "lod0Verts": 12620,
+      "lod1Verts": 1276,
+      "spanM": [
+        0.1625,
+        0.6813,
+        0.0375
+      ],
+      "shapeHash": "a879b4643b5ce953"
+    },
+    {
+      "id": "wpn_univ_crude_blacksmith_hammer",
+      "name": "磨损铁匠平头锤",
+      "nameEn": "Worn Apprentice Hammer",
+      "category": "weapon_tool",
+      "standardId": "weapon.melee",
+      "subKind": "hammer_1h",
+      "weaponClass": "hammer_1h",
+      "gripMode": "one_hand",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/weapons_tools/common_starter_melee/wpn_univ_crude_blacksmith_hammer.js",
+      "contactSheet": "evidence/wpn_univ_crude_blacksmith_hammer.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "forged_metal",
+        "timber",
+        "fur"
+      ],
+      "lod0Verts": 12972,
+      "lod1Verts": 1320,
+      "spanM": [
+        0.1813,
+        0.675,
+        0.0625
+      ],
+      "shapeHash": "ed3b6e09cb9c9e61"
+    }
+  ]
+}

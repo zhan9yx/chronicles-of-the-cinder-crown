@@ -513,6 +513,47 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = kernel.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => 'fur')(name);
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = ((n, _r, _g, _b, base) => {
+      if ((rgb === PAL.earRose || rgb === PAL.earRoseDeep || rgb === PAL.nosePink || rgb === PAL.tongue || rgb === PAL.palate || rgb === PAL.gum) && /head|jaw|ear|nose/.test(n)) return 'skin_living';
+      if (rgb === PAL.clawTan && /foot|paw|leg|hip|arm/.test(n)) return 'plaster';
+      return base;
+    })(name, r, gr, b, primaryMat);
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
 
   // 1. TORSO: Compact soft-rounded meadow rabbit body with fluffy cream belly & chest ruff
@@ -826,7 +867,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 46,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['soft_fur']),
+    sharedMaterialKeys: Object.freeze(['fur', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

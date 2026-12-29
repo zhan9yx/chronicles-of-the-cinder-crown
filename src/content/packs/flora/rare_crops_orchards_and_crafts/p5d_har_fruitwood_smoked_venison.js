@@ -5,14 +5,14 @@
  *
  * Applewood Smoked Venison Rack (果木熏鹿排):
  * - Heavy reddish-gold applewood carving board with recessed perimeter juice
- *   groove strictly grounded at y = 0 (`matte_voxel`).
+ *   groove strictly grounded at y = 0 (`plaster`).
  * - Four thick-cut bone-in applewood-smoked venison rack chops arranged in an
  *   interlocking crossed rack showing charred smoke-bark crust, juicy rosy-pink
  *   medium-rare cut faces, and protruding clean ivory frenched rib bones.
  * - Paired with a fluted ceramic ramekin brimming with glossy dark-ruby wild
- *   berry reduction sauce (`glazed_ceramic`), a caramelized halved roasted
- *   garlic bulb, fresh rosemary sprigs (`matte_voxel`), and a riveted forged
- *   steel steak knife resting along the front edge (`metallic_forged`).
+ *   berry reduction sauce (`glaze`), a caramelized halved roasted
+ *   garlic bulb, fresh rosemary sprigs (`plaster`), and a riveted forged
+ *   steel steak knife resting along the front edge (`forged_metal`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -80,6 +80,18 @@ export const atomicSpec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
+  defaultRecipe: 'wild_berry_venison_reduction',
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'berry_sauce_ramekin',
+      closedShell: true,
+      initialMass: 0,
+      initialVolumeLiters: 0,
+      defaultRecipe: 'wild_berry_venison_reduction',
+    }),
+  ]),
   interactionSockets: Object.freeze([]),
 });
 
@@ -114,7 +126,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 1;
+        let chosenMatKey = 'timber';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -131,9 +143,9 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 1;
+              const matKey = src.materialKeys[matId - 1] || 'timber';
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'iron') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -154,7 +166,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the heavy applewood carving board with recessed perimeter juice groove
- * strictly grounded at gy = 0..2 (`matte_voxel` + subtle glossy jus in groove).
+ * strictly grounded at gy = 0..2 (`plaster` + subtle glossy jus in groove).
  */
 function buildApplewoodCarvingBoard(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -168,20 +180,13 @@ function buildApplewoodCarvingBoard(g, pal) {
         const isGroove = y === 2 && d >= -3.1 && d <= -2.1;
         if (isGroove) continue;
 
-        // Subtle pooled savory meat jus in the juice groove beneath the rack (gy = 1)
-        const isJusPool = y === 1 && d >= -3.1 && d <= -2.1 && x <= 38 && z >= 18;
-        if (isJusPool) {
-          g.set(x, y, z, pal.berryDeep(x, y, z), 'glazed_ceramic');
-          continue;
-        }
-
         const isBevel = y === 0 || d >= -1.0;
         const grain = Math.floor(z + Math.sin(x * 0.14) * 1.4);
         let col = pal.applewoodMid(x, y, z);
         if (isBevel) col = pal.applewoodDark(x, y, z);
         else if (grain % 4 === 0) col = pal.applewoodGrain(x, y, z);
         else if (hash3D(x, y, z, 23) > 0.72) col = pal.applewoodLight(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -221,16 +226,16 @@ function stampVenisonRackChop(g, cfg, pal) {
         const isJusGlaze = dy === 6 && n > 0.76;
 
         if (isJusGlaze) {
-          g.set(gx, gy, gz, pal.berryRuby(gx, gy, gz), 'glazed_ceramic');
+          g.set(gx, gy, gz, pal.berryRuby(gx, gy, gz), 'glaze');
         } else if (isCutFace) {
           const isHeart = Math.abs(u) <= 2.4 && dy >= 2 && dy <= 4;
           const col = isHeart ? pal.venisonRosy(gx, gy, gz) : pal.venisonPinkMid(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'plaster');
         } else {
           // Applewood-smoked dark mahogany bark crust
           const col = n < 0.3 ? pal.smokeChar(gx, gy, gz)
             : (n > 0.68 ? pal.smokeWarm(gx, gy, gz) : pal.smokeBark(gx, gy, gz));
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -243,23 +248,23 @@ function stampVenisonRackChop(g, cfg, pal) {
     [Math.round(cx + 10 * ux), yBase + 14, Math.round(cz + 10 * uz)],
     [Math.round(cx + 12 * ux), yBase + 17, Math.round(cz + 12 * uz)],
   ];
-  strand(g, bonePts, (x, y, z) => (y >= yBase + 14 ? pal.boneLight(x, y, z) : pal.boneIvory(x, y, z)), 0, 'matte_voxel');
+  strand(g, bonePts, (x, y, z) => (y >= yBase + 14 ? pal.boneLight(x, y, z) : pal.boneIvory(x, y, z)), 0, 'plaster');
   strand(
     g,
     bonePts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.boneShade(x, y, z),
     0,
-    'matte_voxel',
+    'plaster',
   );
 }
 
 /**
  * Stamps the fluted ceramic sauce ramekin brimming with glossy dark-ruby wild
- * berry reduction sauce (`glazed_ceramic`), halved roasted garlic bulb, fresh
+ * berry reduction sauce (`glaze`), halved roasted garlic bulb, fresh
  * rosemary sprigs, and the riveted forged-steel steak knife.
  */
 function buildSauceGarlicRosemaryAndKnife(g, pal) {
-  // 1. Fluted cream-ivory ceramic ramekin (gy = 3..9, glazed_ceramic)
+  // 1. Fluted cream-ivory ceramic ramekin (gy = 3..9, glaze)
   for (let y = 3; y <= 9; y += 1) {
     const baseR = y <= 4 ? 4.8 : 5.4 + (y - 4) * 0.14;
     const rIn = y <= 4 ? 0 : baseR - 1.3;
@@ -276,21 +281,12 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
           const isRimBand = y === 9;
           const col = isRimBand ? pal.ceramicRim(x, y, z)
             : (flute > 0.05 ? pal.ceramicBright(x, y, z) : pal.ceramicCream(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y >= 6 && y <= 8) {
-          // Glossy dark-ruby wild-berry reduction sauce
-          const n = hash3D(x, y, z, 127);
-          const col = y === 8 && n > 0.62 ? pal.berryRuby(x, y, z) : pal.berryDeep(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
   }
-  // Two plump glossy wild berries crowning the berry sauce (gy = 9)
-  for (const [bx, bz] of [[SAUCE_CX - 1, SAUCE_CZ], [SAUCE_CX + 2, SAUCE_CZ + 1]]) {
-    g.set(bx, 9, bz, pal.berryBright(bx, 9, bz), 'glazed_ceramic');
-    g.set(bx + 1, 9, bz, pal.berryRuby(bx + 1, 9, bz), 'glazed_ceramic');
-  }
+  // Rule #9: fluted ceramic dipping ramekin cavity left 100% dry hollow (no baked berry reduction or floating berries)
 
   // 2. Halved caramelized roasted garlic bulb resting on the board (gy = 3..7)
   for (let dy = 0; dy <= 4; dy += 1) {
@@ -307,10 +303,10 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
         if (dy >= 3 && r < rLim - 0.8) {
           // Caramelized golden roasted garlic clove face
           const col = cloveWave > 0.1 ? pal.garlicGold(x, y, z) : pal.garlicRoast(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else {
           const col = cloveWave > 0.2 ? pal.garlicPaper(x, y, z) : pal.garlicSkinDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -323,7 +319,7 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
   ];
   for (let s = 0; s < sprigs.length; s += 1) {
     const pts = sprigs[s];
-    strand(g, pts, (x, y, z) => pal.rosemaryStem(x, y, z), 0, 'matte_voxel');
+    strand(g, pts, (x, y, z) => pal.rosemaryStem(x, y, z), 0, 'foliage');
     for (let i = 0; i < pts.length - 1; i += 1) {
       const [px, py, pz] = pts[i];
       const side = i % 2 === 0 ? 1 : -1;
@@ -332,7 +328,7 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
         [[px, py, pz], [px + 1, py + 1, pz + side * 2]],
         (x, y, z) => (i % 2 === 0 ? pal.rosemaryBright(x, y, z) : pal.rosemaryDeep(x, y, z)),
         0,
-        'matte_voxel',
+        'foliage',
       );
     }
   }
@@ -346,13 +342,13 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
     for (let z = zMin; z <= zMax; z += 1) {
       if (x <= 17 && z !== kz) continue;
       const col = z === kz - 1 ? pal.steelSpine(x, 3, z) : pal.steelBright(x, 3, z);
-      g.set(x, 3, z, col, 'metallic_forged');
+      g.set(x, 3, z, col, 'iron');
     }
   }
   // Forged steel bolster collar (x = 40)
   for (let z = kz - 1; z <= kz + 1; z += 1) {
-    g.set(40, 3, z, pal.steelSpine(40, 3, z), 'metallic_forged');
-    g.set(40, 4, z, pal.steelBright(40, 4, z), 'metallic_forged');
+    g.set(40, 3, z, pal.steelSpine(40, 3, z), 'iron');
+    g.set(40, 4, z, pal.steelBright(40, 4, z), 'iron');
   }
   // Dark walnut steak knife handle with brass rivets (x = 41..52)
   for (let x = 41; x <= 52; x += 1) {
@@ -361,9 +357,9 @@ function buildSauceGarlicRosemaryAndKnife(g, pal) {
         if (x === 52 && Math.abs(z - kz) > 0) continue;
         const isRivet = y === 4 && z === kz && (x === 44 || x === 48);
         if (isRivet) {
-          g.set(x, y, z, pal.brassRivet(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.brassRivet(x, y, z), 'iron');
         } else {
-          g.set(x, y, z, y === 4 ? pal.handleWarm(x, y, z) : pal.handleDark(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y === 4 ? pal.handleWarm(x, y, z) : pal.handleDark(x, y, z), 'timber');
         }
       }
     }
@@ -378,6 +374,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const pal = {
     applewoodDark: paint('timber', 0x5c301c),
     applewoodMid: paint('timber', 0x8f4e2d),

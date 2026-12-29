@@ -353,6 +353,44 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+  const _w13HexLut = new Map([
+    [PAL.chestnutBright, 'feather'],
+    [PAL.chestnutMain, 'feather'],
+    [PAL.chestnutDeep, 'feather'],
+    [PAL.cheekWhite, 'feather'],
+    [PAL.whiteShade, 'feather'],
+    [PAL.jetBlack, 'feather'],
+    [PAL.charcoalSoft, 'feather'],
+    [PAL.backWarm, 'feather'],
+    [PAL.backMid, 'feather'],
+    [PAL.streakDark, 'feather'],
+    [PAL.buffLight, 'feather'],
+    [PAL.buffMain, 'feather'],
+    [PAL.buffShade, 'feather'],
+    [PAL.flightDark, 'feather'],
+    [PAL.tailBrown, 'feather'],
+    [PAL.beakBase, 'plaster'],
+    [PAL.beakDark, 'plaster'],
+    [PAL.beakTip, 'plaster'],
+    [PAL.footTan, 'scale'],
+    [PAL.footBright, 'scale'],
+    [PAL.footShadow, 'scale'],
+    [PAL.clawDark, 'plaster'],
+    [PAL.throat, 'skin_living'],
+    [PAL.palate, 'skin_living'],
+    [PAL.gum, 'skin_living'],
+    [PAL.tongue, 'skin_living'],
+  ]);
+  _w13WrapBones(
+    kernel,
+    (n) => /claw/i.test(n) ? 'plaster' : /leg|foot|toe|tarsus/i.test(n) ? 'scale' : /beak|bill|jaw/i.test(n) ? 'plaster' : 'feather',
+    (n, r, g, b, p) => {
+      const rgb = (r << 16) | (g << 8) | b;
+      if (_w13HexLut.has(rgb)) return _w13HexLut.get(rgb);
+      return p;
+    },
+  );
+
   const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump streaked warm-brown back & pale buff breast)
@@ -369,18 +407,17 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (rich chestnut crown, white cheek + bold black ear spot, black bib, short conical upper beak)
   part('head', 'neck_0', [0, 26, 11], [-7, 20, plugHeadNeck.from], [7, 34, 27], (draw) => {
     plugHeadNeck.draw(draw.loft, PAL.chestnutDeep);
-    draw.loft(head, 10, 25, (x, y, z, ny, nx) => {
+    draw.loft(head, 10, 22, (x, y, z, ny, nx) => {
       // Recessed bead eye sockets
       if (Math.abs(x) >= 3 && (z - 15) ** 2 + (y - 27) ** 2 <= 1.8) return null;
       if (z >= 19) {
         if (y < lipAt(z)) return null;
-        return z >= 23 ? PAL.beakTip : z >= 21 ? PAL.beakDark : ny > 0.1 ? PAL.beakDark : PAL.beakBase;
+        return z >= 22 ? PAL.beakTip : z >= 21 ? PAL.beakDark : ny > 0.1 ? PAL.beakDark : PAL.beakBase;
       }
       return shadeSparrowHead(x, y, z, ny, nx);
     });
 
-    // Sharp attached conical beak tip voxel (zero detached floating voxel)
-    draw.point(0, 25, 23, PAL.beakTip);
+    // Flush conical upper beak reinforcement (removed detached tip voxel at 0,25,23)
     draw.point(0, 26, 22, PAL.beakDark);
 
     // Compact internal throat bulkhead strictly inside the wide skull (z=12..13, zero exterior bleed)
@@ -410,8 +447,8 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Keep solid dark upper beak arch intact above y=26
-    for (let z = 19; z <= 23; z++) {
+    // Keep solid dark upper beak arch intact above y=26 (clamped flush to z=22, zero detached voxel)
+    for (let z = 19; z <= 22; z++) {
       draw.point(0, 26, z, z >= 22 ? PAL.beakTip : PAL.beakDark);
       if (z <= 20) {
         draw.point(-1, 26, z, PAL.beakDark);
@@ -897,7 +934,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 108,
     maxPrimitives: 158,
-    sharedMaterialKeys: Object.freeze(['chestnut_plumage', 'buff_breast', 'seed_beak']),
+    sharedMaterialKeys: Object.freeze(['feather', 'scale', 'plaster', 'skin_living']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -924,3 +961,36 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

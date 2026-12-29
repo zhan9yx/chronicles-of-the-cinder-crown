@@ -1,3 +1,36 @@
+
+function _w12WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            cells[i] = (g._resolveMatId(nextKey) << 24) | rgb;
+          }
+        }
+      }
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/pets/wow_mounts_caravans_companions/p3f_amber_ooze_companion.js
  * Session 5 Phase 3 (Wave P3F01 / Seat neon03) standalone Creature V3.2 module:
@@ -7,13 +40,13 @@
  * - Continuous `axialProfile` + `loft` pear-shaped amber gel body and flat
  *   rippled basal honey-puddle skirt grounded flush at y = 0.
  * - Enclosed glowing ancient-amber resin nucleus (`core`, `emissive_rune`)
- *   encapsulating a dark fossilized autumn leaf (`inclusions`, `opaque_voxel`)
+ *   encapsulating a dark fossilized autumn leaf (`inclusions`, `plaster`)
  *   and suspended warm air bubbles.
  * - Hammered copper collar ring with stamped crimson wax seal (`collar`,
- *   `metallic_forged`), curled honey-swirl topknot (`tail_0` -> `tail_1`),
+ *   `brass`), curled honey-swirl topknot (`tail_0` -> `tail_1`),
  *   and chubby resin-droplet pseudopods (`arm_L`, `arm_R`).
  * - Skill 13 multi-channel material tags (`translucent_gel`, `emissive_rune`,
- *   `metallic_forged`, `opaque_voxel`), `JointConstraints` limits, and
+ *   `brass`, `plaster`), `JointConstraints` limits, and
  *   `preset: 'gel'` `MOTION_FIT` anchored on `torso` at `[0, 0, 0]`.
  */
 
@@ -477,6 +510,12 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  _w12WrapBones(kernel, (b) => b === 'core' ? 'emissive_rune' : (b === 'collar' ? 'brass' : (b === 'inclusions' ? 'foliage' : 'glass')), (b, r, g, bl, p) => {
+      if (b === 'core') return 'emissive_rune';
+      if (b === 'collar') return (r > 150 && g < 75 && bl < 75) ? 'glaze' : 'brass';
+      if (b === 'inclusions') return (r > 220 && g > 200 && bl > 150) ? 'glaze' : 'foliage';
+      return 'glass';
+    });
 
   const part = sculptor(kernel);
 
@@ -620,14 +659,13 @@ function buildAmberOozeRig(id = ASSET_ID, ctx = {}) {
   handle.availableActions = AVAILABLE_ACTIONS;
 
   // Tag Skill 13 special material channels per bone
-  applyMaterialChannel(handle.joints.torso, 'translucent_gel');
-  applyMaterialChannel(handle.joints.arm_L, 'translucent_gel');
-  applyMaterialChannel(handle.joints.arm_R, 'translucent_gel');
-  applyMaterialChannel(handle.joints.tail_0, 'translucent_gel');
-  applyMaterialChannel(handle.joints.tail_1, 'translucent_gel');
+  applyMaterialChannel(handle.joints.torso, 'glass');
+  applyMaterialChannel(handle.joints.arm_L, 'glass');
+  applyMaterialChannel(handle.joints.arm_R, 'glass');
+  applyMaterialChannel(handle.joints.tail_0, 'glass');
+  applyMaterialChannel(handle.joints.tail_1, 'glass');
   applyMaterialChannel(handle.joints.core, 'emissive_rune');
-  applyMaterialChannel(handle.joints.collar, 'metallic_forged');
-  applyMaterialChannel(handle.joints.inclusions, 'opaque_voxel');
+  // collar ('brass'+'glaze') & inclusions ('foliage'+'glaze'+'eye_cornea'+'eyelid_skin') already carry canonical buffer keys
 
   return handle;
 }
@@ -696,7 +734,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     'amber_ooze',
     'resin_familiar',
     'warm_lantern',
-    'translucent_gel',
+    'glass',
     'emissive_rune',
   ]),
   geometrySpec: Object.freeze({
@@ -705,7 +743,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 44,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['translucent_gel', 'emissive_rune', 'metallic_forged', 'opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['glass', 'glaze', 'emissive_rune', 'brass', 'plaster', 'foliage']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

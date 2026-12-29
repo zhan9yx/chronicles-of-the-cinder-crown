@@ -158,7 +158,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -393,6 +393,52 @@ function _buildRoomKitBase(ctx = {}) {
     lanternGlow: 0xffe08c,
     windowGlow: 0xffd788,
   };
+
+  const MAT_MAP = new Map([
+    [P.cobbleDark, 'ashlar'],
+    [P.cobbleMid, 'ashlar'],
+    [P.cobbleLight, 'ashlar'],
+    [P.stoneTrim, 'ashlar'],
+    [P.flagstone, 'ashlar'],
+    [P.flagSeam, 'ashlar'],
+    [P.brickBody, 'ashlar'],
+    [P.brickDark, 'ashlar'],
+    [P.brickLight, 'ashlar'],
+    [P.stoneDarkFlat, 'stone'],
+    [P.hearthSoot, 'stone'],
+    [P.mossDark, 'foliage'],
+    [P.mossLight, 'foliage'],
+    [P.timberDark, 'timber'],
+    [P.timberDarkFlat, 'timber'],
+    [P.timberMid, 'timber'],
+    [P.timberWarm, 'timber'],
+    [P.timberLight, 'timber'],
+    [P.bambooGold, 'timber'],
+    [P.bambooGreen, 'timber'],
+    [P.bambooNode, 'timber'],
+    [P.shutterGreen, 'timber'],
+    [P.plasterWarm, 'plaster'],
+    [P.plasterShade, 'plaster'],
+    [P.thatchBase, 'thatch'],
+    [P.thatchGold, 'thatch'],
+    [P.thatchDark, 'thatch'],
+    [P.thatchUnder, 'thatch'],
+    [P.ceramicTeal, 'glaze'],
+    [P.ceramicOchre, 'glaze'],
+    [P.ceramicCobalt, 'glaze'],
+    [P.ceramicCream, 'glaze'],
+    [P.bannerRed, 'fabric'],
+    [P.bannerIndigo, 'fabric'],
+    [P.iron, 'iron'],
+    [P.copper, 'metal'],
+    [P.lanternGlow, 'emissive_rune'],
+    [P.windowGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (v, m) => (m !== undefined ? m : MAT_MAP.get(v) || 'timber');
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, v, m) => _origSet(x, y, z, v, resolveMat(v, m));
+  g.box = (x0, y0, z0, x1, y1, z1, v, m) => _origBox(x0, y0, z0, x1, y1, z1, v, resolveMat(v, m));
 
   const glassSpecs = [];
   const clothSpecs = [];

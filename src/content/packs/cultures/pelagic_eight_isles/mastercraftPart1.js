@@ -280,7 +280,7 @@ function calmThatchRoofV32(baseHex) {
   };
 }
 
-function lockCalmIslandRoofV32(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 6 }) {
+function lockCalmIslandRoofV32(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 6, coverMat = 'thatch', wallMat = 'thatch' }) {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   function at(x, z) {
@@ -308,10 +308,10 @@ function lockCalmIslandRoofV32(g, { x0, x1, z0, z1, plate, rise, hip = false, ki
         z <= z1 &&
         Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
       if (edge) {
-        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall, wallMat);
         (g.roofSeams ??= []).push([x, z, plate, h]);
       }
-      g.box(x, low, z, x, h, z, cover);
+      g.box(x, low, z, x, h, z, cover, coverMat);
     }
   }
 }
@@ -323,13 +323,13 @@ function calmWindowBayV32(g, x, y, z, wood, shutterHex, side = 1) {
     const top = y + 15 + Math.round(Math.sqrt(81 - i * i) * 0.6);
     g.clearBox(x + i, y, Math.min(Z(-5), Z(2)), x + i, top, Math.max(Z(-5), Z(2)));
     g.box(x + i, y, Z(-4), x + i, top, Z(-4), i === 0 ? wood : 0xffcf78, 'emissive_glass');
-    g.box(x + i, top + 1, Math.min(z, Z(1)), x + i, top + 2, Math.max(z, Z(1)), wood);
-    if (i % 5 === 0) g.box(x + i, y, Z(-3), x + i, top, Z(-3), wood);
+    g.box(x + i, top + 1, Math.min(z, Z(1)), x + i, top + 2, Math.max(z, Z(1)), wood, 'timber');
+    if (i % 5 === 0) g.box(x + i, y, Z(-3), x + i, top, Z(-3), wood, 'timber');
   }
-  for (const j of [6, 13]) g.box(x - 9, y + j, Z(-3), x + 9, y + j, Z(-3), wood);
-  g.box(x - 12, y - 2, Math.min(Z(-2), Z(3)), x + 12, y - 1, Math.max(Z(-2), Z(3)), wood);
+  for (const j of [6, 13]) g.box(x - 9, y + j, Z(-3), x + 9, y + j, Z(-3), wood, 'timber');
+  g.box(x - 12, y - 2, Math.min(Z(-2), Z(3)), x + 12, y - 1, Math.max(Z(-2), Z(3)), wood, 'timber');
   for (const s of [-1, 1]) {
-    g.box(x + s * 10, y, Math.min(z, Z(1)), x + s * 11, y + 17, Math.max(z, Z(1)), wood);
+    g.box(x + s * 10, y, Math.min(z, Z(1)), x + s * 11, y + 17, Math.max(z, Z(1)), wood, 'timber');
     g.box(
       Math.min(x + s * 12, x + s * 17),
       y,
@@ -337,7 +337,8 @@ function calmWindowBayV32(g, x, y, z, wood, shutterHex, side = 1) {
       Math.max(x + s * 12, x + s * 17),
       y + 16,
       Math.max(z, Z(1)),
-      shutter
+      shutter,
+      'timber'
     );
   }
 }
@@ -348,22 +349,22 @@ function sculptCalmPelagicFoundationV32(g, { x0, x1, z0, z1, topY = 39, coralHex
   const tideAlgae = calmTimberV32(tideHex);
   const ironwoodStilt = calmTimberV32(stiltHex);
 
-  g.box(x0 + 3, 0, z0 + 3, x1 - 3, topY - 4, z1 - 3, reefMasonry);
-  g.box(x0, topY - 5, z0, x1, topY, z1, coralCap);
+  g.box(x0 + 3, 0, z0 + 3, x1 - 3, topY - 4, z1 - 3, reefMasonry, 'stone');
+  g.box(x0, topY - 5, z0, x1, topY, z1, coralCap, 'stone');
   if (x1 - x0 > 28 && z1 - z0 > 28) {
     g.clearBox(x0 + 9, 4, z0 + 9, x1 - 9, topY - 6, z1 - 9);
   }
   for (const bx of [0, x0, Math.floor((x0 + x1) / 2), x1 - 6, g.dimX - 7]) {
     const cx0 = Math.max(0, Math.min(g.dimX - 7, bx));
-    g.box(cx0, 0, Math.max(0, z0), cx0 + 6, Math.min(topY - 1, 28), Math.min(g.dimZ - 1, z1), ironwoodStilt);
+    g.box(cx0, 0, Math.max(0, z0), cx0 + 6, Math.min(topY - 1, 28), Math.min(g.dimZ - 1, z1), ironwoodStilt, 'timber');
   }
   for (const bz of [0, z0, Math.floor((z0 + z1) / 2), z1 - 6, g.dimZ - 7]) {
     const cz0 = Math.max(0, Math.min(g.dimZ - 7, bz));
-    g.box(Math.max(0, x0), 0, cz0, Math.min(g.dimX - 1, x1), Math.min(topY - 1, 28), cz0 + 6, ironwoodStilt);
+    g.box(Math.max(0, x0), 0, cz0, Math.min(g.dimX - 1, x1), Math.min(topY - 1, 28), cz0 + 6, ironwoodStilt, 'timber');
   }
   for (const mx of [x0 + 14, Math.floor((x0 + x1) / 2) - 4, x1 - 22]) {
-    g.box(mx, topY - 8, z1 - 2, mx + 8, topY - 5, z1, tideAlgae);
-    g.box(mx, topY - 8, z0, mx + 8, topY - 5, z0 + 2, tideAlgae);
+    g.box(mx, topY - 8, z1 - 2, mx + 8, topY - 5, z1, tideAlgae, 'foliage');
+    g.box(mx, topY - 8, z0, mx + 8, topY - 5, z0 + 2, tideAlgae, 'foliage');
   }
 }
 
@@ -570,7 +571,7 @@ function buildObsidianCoralNavigatorShrineV3(id, ctx) {
 
   // 2. 5-cell thick banded black-obsidian & white-coral masonry walls + carved driftwood ship-rib buttresses
   g.box(a, 40, c, b, floor, d, shrineWall);
-  g.box(a, floor + 1, c, b, plate + 1, d, upperCoral);
+  g.box(a, floor + 1, c, b, plate + 1, d, upperCoral, 'stone');
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
   for (const qx of [a, b - 4]) {
@@ -641,6 +642,7 @@ function buildObsidianCoralNavigatorShrineV3(id, ctx) {
     sag: 2,
     cover: shipRibRoof,
     wall: upperCoral,
+    wallMat: 'stone',
     over: 6,
   });
   g.box(a, 180, 74, b, 183, 76, driftTeak);
@@ -787,65 +789,65 @@ function buildPalmThatchPearlDiverLodgeV3(id, ctx) {
     tideHex: 0x288070,
     stiltHex: 0x483018,
   });
-  g.box(a, 36, c, b + 52, 39, d + 42, teakDeck);
+  g.box(a, 36, c, b + 52, 39, d + 42, teakDeck, 'timber');
 
   // 2. 5-cell thick woven pandanus-mat & ironwood-framed longhouse walls with lashed coir beams
-  g.box(a, 40, c, b, plate + 1, d, pandanusWall);
+  g.box(a, 40, c, b, plate + 1, d, pandanusWall, 'thatch');
   g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
 
   for (const qx of [a, b - 4]) {
     for (const qz of [c, d - 4]) {
-      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, ironwood);
+      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, ironwood, 'timber');
     }
   }
   for (const yBand of [floor - 1, plate - 4]) {
-    g.box(a - 1, yBand, c - 1, b + 1, yBand + 2, c + 1, ironwood);
-    g.box(a - 1, yBand, d - 1, b + 1, yBand + 2, d + 1, ironwood);
+    g.box(a - 1, yBand, c - 1, b + 1, yBand + 2, c + 1, ironwood, 'timber');
+    g.box(a - 1, yBand, d - 1, b + 1, yBand + 2, d + 1, ironwood, 'timber');
   }
   for (let tx = a + 24; tx <= b - 24; tx += 32) {
     if (Math.abs(tx - mid) > 22) {
-      g.box(tx, 40, d, tx + 3, plate - 4, d + 1, ironwood);
+      g.box(tx, 40, d, tx + 3, plate - 4, d + 1, ironwood, 'timber');
     }
-    g.box(tx, 40, c - 1, tx + 3, plate - 4, c, ironwood);
+    g.box(tx, 40, c - 1, tx + 3, plate - 4, c, ironwood, 'timber');
   }
 
   // 3. Upper 2F teak loft floor (y = 88..90) + 17-tread pearl-diver staircase (zero baked movable clutter!)
-  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, teakDeck);
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, teakDeck, 'timber');
   const stairs = { x: a + 8, z: d - 12, width: 20, treads, rise: 3, run: 5 };
   const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
   g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
-  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, ironwood);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, ironwood, 'timber');
 
   for (let i = 0; i < stairs.treads; i += 1) {
     const ty = grade - 1 + (i + 1) * stairs.rise;
     const tz0 = stairs.z - i * stairs.run - 4;
     const tz1 = stairs.z - i * stairs.run;
-    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, teakDeck);
-    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 10), tz1, ironwood);
-    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 10), tz1, ironwood);
+    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, teakDeck, 'timber');
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 10), tz1, ironwood, 'timber');
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 10), tz1, ironwood, 'timber');
   }
 
   // 4. Tropical louvered casement windows with lagoon-teal shutters & hibiscus flower boxes
   for (const s of [-1, 1]) {
     calmWindowBayV32(g, mid + s * 44, 56, d, ironwood, 0x208878, 1);
-    g.box(mid + s * 44 - 7, 54, d + 1, mid + s * 44 + 7, 55, d + 3, hibiscusCoral);
+    g.box(mid + s * 44 - 7, 54, d + 1, mid + s * 44 + 7, 55, d + 3, hibiscusCoral, 'foliage');
     calmWindowBayV32(g, mid + s * 40, floor + 14, d, ironwood, 0x208878, 1);
     calmWindowBayV32(g, mid + s * 42, 56, c, ironwood, 0x208878, -1);
     calmWindowBayV32(g, mid + s * 42, floor + 14, c, ironwood, 0x208878, -1);
   }
 
   // 5. Breezy palm-thatch veranda entrance + unobstructed 1.74m x 2.46m doorway
-  g.box(mid - 26, 36, d - 6, mid + 26, 39, d + 24, coralPier);
+  g.box(mid - 26, 36, d - 6, mid + 26, 39, d + 24, coralPier, 'stone');
   g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
-  g.box(mid - 20, 40, d + 16, mid - 16, 84, d + 20, ironwood);
-  g.box(mid + 16, 40, d + 16, mid + 20, 84, d + 20, ironwood);
+  g.box(mid - 20, 40, d + 16, mid - 16, 84, d + 20, ironwood, 'timber');
+  g.box(mid + 16, 40, d + 16, mid + 20, 84, d + 20, ironwood, 'timber');
   for (let pz = 0; pz <= 22; pz += 1) {
     const py = 88 - Math.floor(pz / 4);
-    g.box(mid - 24, py, d + pz, mid + 24, py + 2, d + pz, goldenThatch);
+    g.box(mid - 24, py, d + pz, mid + 24, py + 2, d + pz, goldenThatch, 'thatch');
   }
   for (const lx of [mid - 20, mid + 20]) {
     g.box(lx - 1, 63, d + 20, lx + 1, 68, d + 22, pearlGlow, MAT_GLOW);
-    g.box(lx - 2, 69, d + 19, lx + 2, 70, d + 23, clamShell);
+    g.box(lx - 2, 69, d + 19, lx + 2, 70, d + 23, clamShell, 'stone');
   }
 
   // 6. Steep Polynesian boat-ridge golden palm-thatch roof
@@ -863,25 +865,25 @@ function buildPalmThatchPearlDiverLodgeV3(id, ctx) {
     wall: pandanusWall,
     over: 6,
   });
-  g.box(a, 166, 76, b, 169, 78, ironwood);
+  g.box(a, 166, 76, b, 169, 78, ironwood, 'timber');
 
   // 7. Wide East & Front L-Wing Shaded Pearl-Drying Veranda (calm merged balustrade, shade roof & pearl frames!)
-  g.box(b + 1, 40, d + 34, 230, 52, d + 36, teakDeck);
-  g.box(b + 1, 52, d + 34, 230, 54, d + 36, ironwood);
-  g.box(228, 40, c + 12, 230, 52, d + 36, teakDeck);
-  g.box(228, 52, c + 12, 230, 54, d + 36, ironwood);
+  g.box(b + 1, 40, d + 34, 230, 52, d + 36, teakDeck, 'timber');
+  g.box(b + 1, 52, d + 34, 230, 54, d + 36, ironwood, 'timber');
+  g.box(228, 40, c + 12, 230, 52, d + 36, teakDeck, 'timber');
+  g.box(228, 52, c + 12, 230, 54, d + 36, ironwood, 'timber');
   for (const pz of [c + 14, c + 56, c + 98, d + 30]) {
-    g.box(225, 40, pz, 229, 76, pz + 4, ironwood);
+    g.box(225, 40, pz, 229, 76, pz + 4, ironwood, 'timber');
   }
   for (let dx = 0; dx <= 50; dx += 1) {
     const ry = 92 - Math.floor((dx * 16) / 50);
-    g.box(b + 1 + dx, ry, c + 12, b + 1 + dx, ry + 2, d + 34, goldenThatch);
+    g.box(b + 1 + dx, ry, c + 12, b + 1 + dx, ry + 2, d + 34, goldenThatch, 'thatch');
   }
   // Two iconic pearl-oyster drying frames & woven lagoon nets on veranda
   for (const rz of [c + 34, c + 78]) {
-    g.box(b + 12, 40, rz, b + 38, 64, rz + 2, ironwood);
-    g.box(b + 15, 47, rz + 1, b + 35, 61, rz + 2, lagoonCloth);
-    g.box(b + 19, 52, rz + 2, b + 31, 58, rz + 3, clamShell);
+    g.box(b + 12, 40, rz, b + 38, 64, rz + 2, ironwood, 'timber');
+    g.box(b + 15, 47, rz + 1, b + 35, 61, rz + 2, lagoonCloth, 'fabric');
+    g.box(b + 19, 52, rz + 2, b + 31, 58, rz + 3, clamShell, 'stone');
   }
 
   // Re-enforce staircase headroom & front doorway clearance

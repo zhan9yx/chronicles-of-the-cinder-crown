@@ -192,7 +192,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -230,7 +230,7 @@ function addParapetLanternBollard(g, cx, baseY, cz, P, glassSpecs, sideSign) {
       clampBox(g, cx + dx, baseY + 17, cz + dz, cx + dx, baseY + 21, cz + dz, P.iron, 'forged_metal');
     }
   }
-  clampBox(g, cx - 3, baseY + 22, cz - 3, cx + 3, baseY + 23, cz + 3, P.slateTileFlat);
+  clampBox(g, cx - 3, baseY + 22, cz - 3, cx + 3, baseY + 23, cz + 3, P.slateTileFlat, 'tile');
   clampBox(g, cx - 2, baseY + 24, cz - 2, cx + 2, baseY + 24, cz + 2, P.ashlarTrim);
   clampBox(g, cx - 1, baseY + 25, cz - 1, cx + 1, baseY + 26, cz + 1, P.bronze, 'forged_metal');
 
@@ -247,7 +247,7 @@ function addParapetLanternBollard(g, cx, baseY, cz, P, glassSpecs, sideSign) {
 
 function addMilestoneObelisk(g, cx, cz, P, glassSpecs, isSouth) {
   // Grounded bastion pedestal projecting from the causeway retaining wall (y = 0..38)
-  clampBox(g, cx - 8, 0, cz - 8, cx + 8, 12, cz + 8, P.foundationDark);
+  clampBox(g, cx - 8, 0, cz - 8, cx + 8, 12, cz + 8, P.foundationDark, 'stone');
   clampBox(g, cx - 7, 13, cz - 7, cx + 7, 26, cz + 7, P.ashlarDark);
   clampBox(g, cx - 6, 27, cz - 6, cx + 6, 36, cz + 6, P.ashlarBody);
   // Stepped bastion terrace cornice (y = 37..40)
@@ -364,8 +364,8 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
       Math.max(innerFaceZ, innerFaceZ - innerDir * 2)
     );
     clampBox(g, 106, 44, innerFaceZ - innerDir * 3, 118, 56, innerFaceZ - innerDir * 3, P.lanternGlow, 'emissive_glass');
-    clampBox(g, 105, 42, innerFaceZ + innerDir * 2, 119, 43, innerFaceZ - innerDir, P.timberDark);
-    clampBox(g, 105, 57, innerFaceZ + innerDir * 2, 119, 58, innerFaceZ - innerDir, P.timberDark);
+    clampBox(g, 105, 42, innerFaceZ + innerDir * 2, 119, 43, innerFaceZ - innerDir, P.timberDark, 'timber');
+    clampBox(g, 105, 57, innerFaceZ + innerDir * 2, 119, 58, innerFaceZ - innerDir, P.timberDark, 'timber');
     for (const mx of [109, 112, 115]) {
       clampBox(g, mx, 44, innerFaceZ - innerDir, mx, 56, innerFaceZ, P.iron, 'forged_metal');
     }
@@ -420,16 +420,16 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
   }
 
   // 3. Corbelled timber jetty cornice & floor deck (y = 68..71)
-  clampBox(g, X0 - 3, 68, Z_N0 - 2, X1 + 3, 69, Z_S1 + 2, P.timberDark);
-  clampBox(g, X0 - 4, 70, Z_N0 - 3, X1 + 4, 71, Z_S1 + 3, P.timberBeam);
+  clampBox(g, X0 - 3, 68, Z_N0 - 2, X1 + 3, 69, Z_S1 + 2, P.timberDark, 'timber');
+  clampBox(g, X0 - 4, 70, Z_N0 - 3, X1 + 4, 71, Z_S1 + 3, P.timberBeam, 'timber');
   // Projecting timber jetty brackets along all 4 sides
   for (let bx = X0 - 2; bx <= X1 + 2; bx += 8) {
-    clampBox(g, bx - 1, 64, Z_N0 - 3, bx + 1, 69, Z_N0, P.timberDark);
-    clampBox(g, bx - 1, 64, Z_S1, bx + 1, 69, Z_S1 + 3, P.timberDark);
+    clampBox(g, bx - 1, 64, Z_N0 - 3, bx + 1, 69, Z_N0, P.timberDark, 'timber');
+    clampBox(g, bx - 1, 64, Z_S1, bx + 1, 69, Z_S1 + 3, P.timberDark, 'timber');
   }
   for (let bz = Z_N0; bz <= Z_S1; bz += 8) {
-    clampBox(g, X0 - 4, 65, bz - 1, X0, 69, bz + 1, P.timberDark);
-    clampBox(g, X1, 65, bz - 1, X1 + 4, 69, bz + 1, P.timberDark);
+    clampBox(g, X0 - 4, 65, bz - 1, X0, 69, bz + 1, P.timberDark, 'timber');
+    clampBox(g, X1, 65, bz - 1, X1 + 4, 69, bz + 1, P.timberDark, 'timber');
   }
 
   // 4. Upper half-timbered stone-and-timber watch/toll chamber (y = 72..94, x = 88..136, z = 16..88)
@@ -438,34 +438,34 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
   const UZ0 = 16;
   const UZ1 = 88;
   // Warm plaster/lime-washed upper wall shell
-  clampBox(g, UX0, 72, UZ0, UX1, 93, UZ1, P.plasterWall);
+  clampBox(g, UX0, 72, UZ0, UX1, 93, UZ1, P.plasterWall, 'plaster');
   // Hollow interior watch chamber
   g.clearBox(UX0 + 3, 72, UZ0 + 3, UX1 - 3, 91, UZ1 - 3);
   // Interior timber floor
-  clampBox(g, UX0 + 2, 71, UZ0 + 2, UX1 - 2, 71, UZ1 - 2, P.timberPlank);
+  clampBox(g, UX0 + 2, 71, UZ0 + 2, UX1 - 2, 71, UZ1 - 2, P.timberPlank, 'timber');
 
   // Heavy half-timbered framing: sill plate, mid-rail, wall-plate, and vertical posts
   for (const ty of [72, 82, 92]) {
-    clampBox(g, UX0 - 1, ty, UZ0 - 1, UX1 + 1, ty + 1, UZ0 + 1, P.timberDark);
-    clampBox(g, UX0 - 1, ty, UZ1 - 1, UX1 + 1, ty + 1, UZ1 + 1, P.timberDark);
-    clampBox(g, UX0 - 1, ty, UZ0 - 1, UX0 + 1, ty + 1, UZ1 + 1, P.timberDark);
-    clampBox(g, UX1 - 1, ty, UZ0 - 1, UX1 + 1, ty + 1, UZ1 + 1, P.timberDark);
+    clampBox(g, UX0 - 1, ty, UZ0 - 1, UX1 + 1, ty + 1, UZ0 + 1, P.timberDark, 'timber');
+    clampBox(g, UX0 - 1, ty, UZ1 - 1, UX1 + 1, ty + 1, UZ1 + 1, P.timberDark, 'timber');
+    clampBox(g, UX0 - 1, ty, UZ0 - 1, UX0 + 1, ty + 1, UZ1 + 1, P.timberDark, 'timber');
+    clampBox(g, UX1 - 1, ty, UZ0 - 1, UX1 + 1, ty + 1, UZ1 + 1, P.timberDark, 'timber');
   }
   for (const px of [UX0, 100, 112, 124, UX1]) {
-    clampBox(g, px - 1, 72, UZ0 - 1, px + 1, 93, UZ0 + 1, P.timberDark);
-    clampBox(g, px - 1, 72, UZ1 - 1, px + 1, 93, UZ1 + 1, P.timberDark);
+    clampBox(g, px - 1, 72, UZ0 - 1, px + 1, 93, UZ0 + 1, P.timberDark, 'timber');
+    clampBox(g, px - 1, 72, UZ1 - 1, px + 1, 93, UZ1 + 1, P.timberDark, 'timber');
   }
   for (const pz of [UZ0, 28, 40, 52, 64, 76, UZ1]) {
-    clampBox(g, UX0 - 1, 72, pz - 1, UX0 + 1, 93, pz + 1, P.timberDark);
-    clampBox(g, UX1 - 1, 72, pz - 1, UX1 + 1, 93, pz + 1, P.timberDark);
+    clampBox(g, UX0 - 1, 72, pz - 1, UX0 + 1, 93, pz + 1, P.timberDark, 'timber');
+    clampBox(g, UX1 - 1, 72, pz - 1, UX1 + 1, 93, pz + 1, P.timberDark, 'timber');
   }
 
   // Diagonal timber knee-braces on corners of upper watch chamber
   for (let d = 0; d < 6; d += 1) {
-    clampBox(g, UX0 + 2 + d, 86 + d, UZ0 - 1, UX0 + 3 + d, 87 + d, UZ0, P.timberBeam);
-    clampBox(g, UX1 - 3 - d, 86 + d, UZ0 - 1, UX1 - 2 - d, 87 + d, UZ0, P.timberBeam);
-    clampBox(g, UX0 + 2 + d, 86 + d, UZ1, UX0 + 3 + d, 87 + d, UZ1 + 1, P.timberBeam);
-    clampBox(g, UX1 - 3 - d, 86 + d, UZ1, UX1 - 2 - d, 87 + d, UZ1 + 1, P.timberBeam);
+    clampBox(g, UX0 + 2 + d, 86 + d, UZ0 - 1, UX0 + 3 + d, 87 + d, UZ0, P.timberBeam, 'timber');
+    clampBox(g, UX1 - 3 - d, 86 + d, UZ0 - 1, UX1 - 2 - d, 87 + d, UZ0, P.timberBeam, 'timber');
+    clampBox(g, UX0 + 2 + d, 86 + d, UZ1, UX0 + 3 + d, 87 + d, UZ1 + 1, P.timberBeam, 'timber');
+    clampBox(g, UX1 - 3 - d, 86 + d, UZ1, UX1 - 2 - d, 87 + d, UZ1 + 1, P.timberBeam, 'timber');
   }
 
   // Recessed mullioned casement windows on West and East faces (3 bays each, facing road traffic)
@@ -484,10 +484,10 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
       );
       clampBox(g, xFace - xDir * 2, 76, wz - 4, xFace - xDir * 2, 89, wz + 4, P.lanternGlow, 'emissive_glass');
       // Timber window box, mullions & projecting sill
-      clampBox(g, xFace - xDir, 74, wz - 5, xFace + xDir * 2, 75, wz + 5, P.timberBeam);
-      clampBox(g, xFace - xDir, 90, wz - 5, xFace + xDir * 2, 91, wz + 5, P.timberBeam);
-      clampBox(g, xFace, 76, wz, xFace, 89, wz, P.timberDark);
-      clampBox(g, xFace, 82, wz - 4, xFace, 83, wz + 4, P.timberDark);
+      clampBox(g, xFace - xDir, 74, wz - 5, xFace + xDir * 2, 75, wz + 5, P.timberBeam, 'timber');
+      clampBox(g, xFace - xDir, 90, wz - 5, xFace + xDir * 2, 91, wz + 5, P.timberBeam, 'timber');
+      clampBox(g, xFace, 76, wz, xFace, 89, wz, P.timberDark, 'timber');
+      clampBox(g, xFace, 82, wz - 4, xFace, 83, wz + 4, P.timberDark, 'timber');
       glassSpecs.push({
         face: faceName,
         plane: xFace,
@@ -524,10 +524,10 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
         Math.max(zFace, zFace - zDir * 2)
       );
       clampBox(g, wx - 4, 76, zFace - zDir * 2, wx + 4, 89, zFace - zDir * 2, P.lanternGlow, 'emissive_glass');
-      clampBox(g, wx - 5, 74, zFace - zDir, wx + 5, 75, zFace + zDir * 2, P.timberBeam);
-      clampBox(g, wx - 5, 90, zFace - zDir, wx + 5, 91, zFace + zDir * 2, P.timberBeam);
-      clampBox(g, wx, 76, zFace, wx, 89, zFace, P.timberDark);
-      clampBox(g, wx - 4, 82, zFace, wx + 4, 83, zFace, P.timberDark);
+      clampBox(g, wx - 5, 74, zFace - zDir, wx + 5, 75, zFace + zDir * 2, P.timberBeam, 'timber');
+      clampBox(g, wx - 5, 90, zFace - zDir, wx + 5, 91, zFace + zDir * 2, P.timberBeam, 'timber');
+      clampBox(g, wx, 76, zFace, wx, 89, zFace, P.timberDark, 'timber');
+      clampBox(g, wx - 4, 82, zFace, wx + 4, 83, zFace, P.timberDark, 'timber');
       glassSpecs.push({
         face: faceName,
         plane: zFace,
@@ -542,10 +542,10 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
 
   // 5. Overhanging slate hip-and-gable roof (y = 94..111) + bronze ridge finials (y = 112..115)
   // Exposed timber eaves rafters & fascia
-  clampBox(g, UX0 - 5, 94, UZ0 - 5, UX1 + 5, 95, UZ1 + 5, P.timberDark);
+  clampBox(g, UX0 - 5, 94, UZ0 - 5, UX1 + 5, 95, UZ1 + 5, P.timberDark, 'timber');
   for (let rx = UX0 - 4; rx <= UX1 + 4; rx += 4) {
-    clampBox(g, rx, 93, UZ0 - 6, rx, 94, UZ0 - 2, P.timberBeam);
-    clampBox(g, rx, 93, UZ1 + 2, rx, 94, UZ1 + 6, P.timberBeam);
+    clampBox(g, rx, 93, UZ0 - 6, rx, 94, UZ0 - 2, P.timberBeam, 'timber');
+    clampBox(g, rx, 93, UZ1 + 2, rx, 94, UZ1 + 6, P.timberBeam, 'timber');
   }
   // Stepped hipped slate roof tiers converging to a longitudinal ridge along Z (z = 26..78)
   for (let step = 0; step < 16; step += 1) {
@@ -557,7 +557,7 @@ function addTollGatehouse(g, P, glassSpecs, clothSpecs) {
     const rz0 = UZ0 - 5 + insetZ;
     const rz1 = UZ1 + 5 - insetZ;
     if (rx0 <= rx1 && rz0 <= rz1) {
-      clampBox(g, rx0, ry, rz0, rx1, ry, rz1, step % 3 === 0 ? P.slateTrim : P.slateTile);
+      clampBox(g, rx0, ry, rz0, rx1, ry, rz1, step % 3 === 0 ? P.slateTrim : P.slateTile, 'tile');
     }
   }
   // Carved ridge beam & twin bronze roof finials reaching y = 115
@@ -658,7 +658,7 @@ function _buildRoomKitBase(ctx = {}) {
   // 1. GROUNDED FOUNDATION & DRY-STONE TWIN BOX-CULVERT CHANNEL (y = 0..10)
   // =========================================================================
   // Full grounded base slab at y = 0..2 (occupied x = 2..221, z = 2..101)
-  clampBox(g, 2, 0, 2, 221, 2, 101, P.foundationDark);
+  clampBox(g, 2, 0, 2, 221, 2, 101, P.foundationDark, 'stone');
 
   // Recessed dry-stone cobble apron under the twin box-culvert passages (x = 78..146, z = 2..101)
   // Strictly dry-stone cobbles at y = 0..3; y = 4..26 inside passages stays 100% open air for live shader water!
@@ -708,7 +708,7 @@ function _buildRoomKitBase(ctx = {}) {
     if (!inCulvert && x >= 8 && x <= 215) {
       const maxSkirtY = Math.min(dy - 2, 24);
       if (maxSkirtY >= 3) {
-        clampBox(g, x, 3, 12, x, Math.min(maxSkirtY, 9), 92, P.foundationDark);
+        clampBox(g, x, 3, 12, x, Math.min(maxSkirtY, 9), 92, P.foundationDark, 'stone');
       }
       if (maxSkirtY >= 10) {
         clampBox(g, x, 10, 14, x, Math.min(maxSkirtY, 16), 90, P.ashlarDark);
@@ -780,10 +780,10 @@ function _buildRoomKitBase(ctx = {}) {
 
   // Mossy waterline weathering accents along culvert piers and wing walls
   for (const mx of [77, 109, 115, 147]) {
-    clampBox(g, mx - 1, 4, 15, mx + 1, 8, 21, P.mossAccent);
-    clampBox(g, mx - 1, 4, 83, mx + 1, 8, 89, P.mossAccent);
-    clampBox(g, mx, 7, 16, mx, 10, 19, P.mossLight);
-    clampBox(g, mx, 7, 85, mx, 10, 88, P.mossLight);
+    clampBox(g, mx - 1, 4, 15, mx + 1, 8, 21, P.mossAccent, 'foliage');
+    clampBox(g, mx - 1, 4, 83, mx + 1, 8, 89, P.mossAccent, 'foliage');
+    clampBox(g, mx, 7, 16, mx, 10, 19, P.mossLight, 'foliage');
+    clampBox(g, mx, 7, 85, mx, 10, 88, P.mossLight, 'foliage');
   }
 
   // =========================================================================
@@ -852,8 +852,9 @@ function _buildRoomKitBase(ctx = {}) {
   // =========================================================================
   // 4. CULVERT HEADWALL ARCHITECTURAL RELIEF, LINTELS & CORBELLED CORNICE
   // =========================================================================
-  const fFront = wallFrame(g, 'front', Z_MAIN_1);
-  const fRear = wallFrame(g, 'rear', Z_MAIN_0);
+  const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
+  const fFront = wrapMat(wallFrame(g, 'front', Z_MAIN_1));
+  const fRear = wrapMat(wallFrame(g, 'rear', Z_MAIN_0));
 
   for (const [stamp, zFace, sign] of [
     [fFront, Z_MAIN_1, 1],

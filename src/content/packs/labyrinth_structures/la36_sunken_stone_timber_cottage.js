@@ -199,26 +199,28 @@ function buildMullionWindow(g, { face, plane, centerU, y0, halfW, height, isSton
   const outDir = face === 'front' || face === 'right' ? 1 : -1;
   const proj = isOriel ? 4 : 2;
   const frameMat = isStone ? PALETTE.stoneLight : PALETTE.timberDark;
+  const frameKey = isStone ? 'ashlar' : 'timber';
   const sillMat = isStone ? PALETTE.stoneDark : PALETTE.timberMid;
+  const sillKey = isStone ? 'ashlar' : 'timber';
   const mullMat = PALETTE.timberWarm;
 
   if (isFrontRear) {
     const zMin = Math.min(plane - 4, plane + outDir * proj);
     const zMax = Math.max(plane - 4, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), sillMat);
-    g.box(centerU - halfW - 3, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), frameMat);
-    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, frameMat);
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, frameMat);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), sillMat, sillKey);
+    g.box(centerU - halfW - 3, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), frameMat, frameKey);
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, frameMat, frameKey);
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, frameMat, frameKey);
     // Open side wooden shutters for bold shadow relief
-    g.box(centerU - halfW - 5, y0, plane + outDir, centerU - halfW - 3, y1, plane + outDir * 2, PALETTE.timberMid);
-    g.box(centerU + halfW + 3, y0, plane + outDir, centerU + halfW + 5, y1, plane + outDir * 2, PALETTE.timberMid);
+    g.box(centerU - halfW - 5, y0, plane + outDir, centerU - halfW - 3, y1, plane + outDir * 2, PALETTE.timberMid, 'timber');
+    g.box(centerU + halfW + 3, y0, plane + outDir, centerU + halfW + 5, y1, plane + outDir * 2, PALETTE.timberMid, 'timber');
     // Timber cross mullions
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), mullMat);
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), mullMat);
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), mullMat, 'timber');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), mullMat, 'timber');
     if (hasMossBox) {
-      g.box(centerU - halfW - 1, y0 - 6, plane + outDir, centerU + halfW + 1, y0 - 3, plane + outDir * (proj + 2), PALETTE.timberDark);
-      g.box(centerU - halfW, y0 - 2, plane + outDir * 2, centerU + halfW, y0, plane + outDir * (proj + 1), PALETTE.mossDeep);
+      g.box(centerU - halfW - 1, y0 - 6, plane + outDir, centerU + halfW + 1, y0 - 3, plane + outDir * (proj + 2), PALETTE.timberDark, 'timber');
+      g.box(centerU - halfW, y0 - 2, plane + outDir * 2, centerU + halfW, y0, plane + outDir * (proj + 1), PALETTE.mossDeep, 'foliage');
     }
     paneRecords.push({
       x: centerU,
@@ -233,17 +235,17 @@ function buildMullionWindow(g, { face, plane, centerU, y0, halfW, height, isSton
     const xMin = Math.min(plane - 4, plane + outDir * proj);
     const xMax = Math.max(plane - 4, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, sillMat);
-    g.box(plane - 1, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, frameMat);
-    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, frameMat);
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, frameMat);
-    g.box(plane + outDir, y0, centerU - halfW - 5, plane + outDir * 2, y1, centerU - halfW - 3, PALETTE.timberMid);
-    g.box(plane + outDir, y0, centerU + halfW + 3, plane + outDir * 2, y1, centerU + halfW + 5, PALETTE.timberMid);
-    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, mullMat);
-    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, mullMat);
+    g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, sillMat, sillKey);
+    g.box(plane - 1, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, frameMat, frameKey);
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, frameMat, frameKey);
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, frameMat, frameKey);
+    g.box(plane + outDir, y0, centerU - halfW - 5, plane + outDir * 2, y1, centerU - halfW - 3, PALETTE.timberMid, 'timber');
+    g.box(plane + outDir, y0, centerU + halfW + 3, plane + outDir * 2, y1, centerU + halfW + 5, PALETTE.timberMid, 'timber');
+    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, mullMat, 'timber');
+    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, mullMat, 'timber');
     if (hasMossBox) {
-      g.box(plane + outDir, y0 - 6, centerU - halfW - 1, plane + outDir * (proj + 2), y0 - 3, centerU + halfW + 1, PALETTE.timberDark);
-      g.box(plane + outDir * 2, y0 - 2, centerU - halfW, plane + outDir * (proj + 1), y0, centerU + halfW, PALETTE.mossDeep);
+      g.box(plane + outDir, y0 - 6, centerU - halfW - 1, plane + outDir * (proj + 2), y0 - 3, centerU + halfW + 1, PALETTE.timberDark, 'timber');
+      g.box(plane + outDir * 2, y0 - 2, centerU - halfW, plane + outDir * (proj + 1), y0, centerU + halfW, PALETTE.mossDeep, 'foliage');
     }
     paneRecords.push({
       x: plane + outDir * (proj + 1.1),
@@ -264,9 +266,9 @@ function buildDiagonalBrace(g, { axis, plane, outDir, u0, y0, u1, y1, mat }) {
     const u = Math.round(u0 + (u1 - u0) * t);
     const y = Math.round(y0 + (y1 - y0) * t);
     if (axis === 'z') {
-      g.box(u - 1, y, plane, u + 1, y + 1, plane + outDir * 2, mat);
+      g.box(u - 1, y, plane, u + 1, y + 1, plane + outDir * 2, mat, 'timber');
     } else {
-      g.box(plane, y, u - 1, plane + outDir * 2, y + 1, u + 1, mat);
+      g.box(plane, y, u - 1, plane + outDir * 2, y + 1, u + 1, mat, 'timber');
     }
   }
 }
@@ -278,14 +280,14 @@ function buildDormer(g, { cx, face, baseY, roofZ, paneRecords }) {
   const zFront = roofZ + dir * 2;
   const zMin = Math.min(zBack, zFront);
   const zMax = Math.max(zBack, zFront);
-  g.box(cx - hw - 1, baseY, zMin, cx - hw + 1, baseY + 18, zMax, PALETTE.timberDark);
-  g.box(cx + hw - 1, baseY, zMin, cx + hw + 1, baseY + 18, zMax, PALETTE.timberDark);
-  g.box(cx - hw, baseY, zFront - dir, cx + hw, baseY + 18, zFront, PALETTE.plasterDamp);
+  g.box(cx - hw - 1, baseY, zMin, cx - hw + 1, baseY + 18, zMax, PALETTE.timberDark, 'timber');
+  g.box(cx + hw - 1, baseY, zMin, cx + hw + 1, baseY + 18, zMax, PALETTE.timberDark, 'timber');
+  g.box(cx - hw, baseY, zFront - dir, cx + hw, baseY + 18, zFront, PALETTE.plasterDamp, 'plaster');
   for (let dy = 0; dy <= 11; dy++) {
     const span = hw + 3 - dy;
     if (span < 0) break;
     const roofMat = dy % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid;
-    g.box(cx - span, baseY + 18 + dy, zMin - 1, cx + span, baseY + 19 + dy, zMax + dir * 2, roofMat);
+    g.box(cx - span, baseY + 18 + dy, zMin - 1, cx + span, baseY + 19 + dy, zMax + dir * 2, roofMat, 'tile');
   }
   buildMullionWindow(g, {
     face,
@@ -307,76 +309,77 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
+  const frontStamp = wrapMat(wallFrame(g, 'front', D_WALL));
+  const rearStamp = wrapMat(wallFrame(g, 'rear', C));
+  const leftStamp = wrapMat(wallFrame(g, 'left', A));
+  const rightStamp = wrapMat(wallFrame(g, 'right', B));
 
   // 1. Solid Sunken Mossy Stone Foundation Plinth (gy = 0 .. GRADE)
-  g.box(A - 5, 0, C - 5, B + 5, 6, D_WALL + 5, PALETTE.stoneDark);
-  g.box(A - 3, 7, C - 3, B + 3, GRADE - 2, D_WALL + 3, PALETTE.mossStone);
-  g.box(A - 2, GRADE - 1, C - 2, B + 2, GRADE, D_WALL + 2, PALETTE.stoneLight);
+  g.box(A - 5, 0, C - 5, B + 5, 6, D_WALL + 5, PALETTE.stoneDark, 'stone');
+  g.box(A - 3, 7, C - 3, B + 3, GRADE - 2, D_WALL + 3, PALETTE.mossStone, 'ashlar');
+  g.box(A - 2, GRADE - 1, C - 2, B + 2, GRADE, D_WALL + 2, PALETTE.stoneLight, 'ashlar');
   for (let x = A - 4; x <= B + 4; x += 10) {
-    g.box(x, 3, D_WALL + 3, x + 5, 12, D_WALL + 5, PALETTE.mossDeep);
-    g.box(x, 3, C - 5, x + 5, 12, C - 3, PALETTE.mossDeep);
+    g.box(x, 3, D_WALL + 3, x + 5, 12, D_WALL + 5, PALETTE.mossDeep, 'foliage');
+    g.box(x, 3, C - 5, x + 5, 12, C - 3, PALETTE.mossDeep, 'foliage');
   }
   for (let z = C - 4; z <= D_WALL + 4; z += 10) {
-    g.box(A - 5, 3, z, A - 3, 12, z + 5, PALETTE.mossDeep);
-    g.box(B + 3, 3, z, B + 5, 12, z + 5, PALETTE.mossDeep);
+    g.box(A - 5, 3, z, A - 3, 12, z + 5, PALETTE.mossDeep, 'foliage');
+    g.box(B + 3, 3, z, B + 5, 12, z + 5, PALETTE.mossDeep, 'foliage');
   }
 
   // 2. Story 1: Thick Mossy Ashlar Stone Walls (FLOOR1_Y .. FLOOR2_Y)
-  g.box(A, FLOOR1_Y + 1, C, B, FLOOR2_Y, C + 4, PALETTE.stoneMid);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, FLOOR2_Y, D_WALL, PALETTE.stoneMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 4, FLOOR2_Y, D_WALL, PALETTE.stoneMid);
-  g.box(B - 4, FLOOR1_Y + 1, C, B, FLOOR2_Y, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, C, B, FLOOR2_Y, C + 4, PALETTE.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, FLOOR2_Y, D_WALL, PALETTE.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, C, A + 4, FLOOR2_Y, D_WALL, PALETTE.stoneMid, 'ashlar');
+  g.box(B - 4, FLOOR1_Y + 1, C, B, FLOOR2_Y, D_WALL, PALETTE.stoneMid, 'ashlar');
 
   // Lower damp moss-stone dado course with projecting rusticated stone bands on all 4 facades
   for (const sy of [FLOOR1_Y + 2, FLOOR1_Y + 8, FLOOR1_Y + 14]) {
-    g.box(A - 2, sy, D_WALL - 1, B + 2, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone);
-    g.box(A - 2, sy, C - 2, B + 2, sy + 2, C + 1, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone);
-    g.box(A - 2, sy, C - 2, A + 1, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone);
-    g.box(B - 1, sy, C - 2, B + 2, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone);
+    g.box(A - 2, sy, D_WALL - 1, B + 2, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone, 'ashlar');
+    g.box(A - 2, sy, C - 2, B + 2, sy + 2, C + 1, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone, 'ashlar');
+    g.box(A - 2, sy, C - 2, A + 1, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone, 'ashlar');
+    g.box(B - 1, sy, C - 2, B + 2, sy + 2, D_WALL + 2, sy === FLOOR1_Y + 14 ? PALETTE.stoneLight : PALETTE.mossStone, 'ashlar');
   }
 
   // Interior 1F stone flagstone floor
-  g.box(A + 4, FLOOR1_Y - 1, C + 4, B - 4, FLOOR1_Y, D_WALL - 4, PALETTE.stoneDark);
+  g.box(A + 4, FLOOR1_Y - 1, C + 4, B - 4, FLOOR1_Y, D_WALL - 4, PALETTE.stoneDark, 'stone');
   for (let x = A + 8; x < B - 8; x += 14) {
-    g.box(x, FLOOR1_Y, C + 8, x + 10, FLOOR1_Y, D_WALL - 8, PALETTE.stoneMid);
+    g.box(x, FLOOR1_Y, C + 8, x + 10, FLOOR1_Y, D_WALL - 8, PALETTE.stoneMid, 'ashlar');
   }
 
   // 3. Story 2: Half-Timbered Jetty Story (FLOOR2_Y .. PLATE)
   // Keep 2F wall core flush with facadePlan so stepped piers, jetty beams, corbels, and oriel bays create deep relief!
-  g.box(A, FLOOR2_Y + 1, C, B, PLATE, C + 4, PALETTE.plasterDamp);
-  g.box(A, FLOOR2_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.plasterDamp);
-  g.box(A, FLOOR2_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.plasterDamp);
-  g.box(B - 4, FLOOR2_Y + 1, C, B, PLATE, D_WALL, PALETTE.plasterDamp);
+  g.box(A, FLOOR2_Y + 1, C, B, PLATE, C + 4, PALETTE.plasterDamp, 'plaster');
+  g.box(A, FLOOR2_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.plasterDamp, 'plaster');
+  g.box(A, FLOOR2_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.plasterDamp, 'plaster');
+  g.box(B - 4, FLOOR2_Y + 1, C, B, PLATE, D_WALL, PALETTE.plasterDamp, 'plaster');
 
   // Heavy timber 2F floor deck & projecting jetty fascia + cornice beams
-  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, PALETTE.timberWarm);
+  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, PALETTE.timberWarm, 'timber');
   for (const [by, col, proj] of [
     [FLOOR2_Y - 2, PALETTE.timberDark, 3],
     [Math.floor((FLOOR2_Y + PLATE) * 0.5), PALETTE.timberMid, 2],
     [PLATE - 3, PALETTE.timberDark, 3],
   ]) {
-    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
-    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
-    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col);
-    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col);
+    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col, 'timber');
+    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col, 'timber');
+    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col, 'timber');
+    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col, 'timber');
   }
 
   // Carved timber jetty corbel brackets & upper eave knee-braces on all 4 facades
   for (let x = A + 8; x <= B - 8; x += 12) {
-    g.box(x - 1, FLOOR2_Y - 9, D_WALL + 1, x + 1, FLOOR2_Y - 2, D_WALL + 4, PALETTE.timberDark);
-    g.box(x - 1, FLOOR2_Y - 9, C - 4, x + 1, FLOOR2_Y - 2, C - 1, PALETTE.timberDark);
-    g.box(x - 1, PLATE - 10, D_WALL + 1, x + 1, PLATE - 3, D_WALL + 4, PALETTE.timberMid);
-    g.box(x - 1, PLATE - 10, C - 4, x + 1, PLATE - 3, C - 1, PALETTE.timberMid);
+    g.box(x - 1, FLOOR2_Y - 9, D_WALL + 1, x + 1, FLOOR2_Y - 2, D_WALL + 4, PALETTE.timberDark, 'timber');
+    g.box(x - 1, FLOOR2_Y - 9, C - 4, x + 1, FLOOR2_Y - 2, C - 1, PALETTE.timberDark, 'timber');
+    g.box(x - 1, PLATE - 10, D_WALL + 1, x + 1, PLATE - 3, D_WALL + 4, PALETTE.timberMid, 'timber');
+    g.box(x - 1, PLATE - 10, C - 4, x + 1, PLATE - 3, C - 1, PALETTE.timberMid, 'timber');
   }
   for (let z = C + 8; z <= D_WALL - 8; z += 12) {
-    g.box(A - 4, FLOOR2_Y - 9, z - 1, A - 1, FLOOR2_Y - 2, z + 1, PALETTE.timberDark);
-    g.box(B + 1, FLOOR2_Y - 9, z - 1, B + 4, FLOOR2_Y - 2, z + 1, PALETTE.timberDark);
-    g.box(A - 4, PLATE - 10, z - 1, A - 1, PLATE - 3, z + 1, PALETTE.timberMid);
-    g.box(B + 1, PLATE - 10, z - 1, B + 4, PLATE - 3, z + 1, PALETTE.timberMid);
+    g.box(A - 4, FLOOR2_Y - 9, z - 1, A - 1, FLOOR2_Y - 2, z + 1, PALETTE.timberDark, 'timber');
+    g.box(B + 1, FLOOR2_Y - 9, z - 1, B + 4, FLOOR2_Y - 2, z + 1, PALETTE.timberDark, 'timber');
+    g.box(A - 4, PLATE - 10, z - 1, A - 1, PLATE - 3, z + 1, PALETTE.timberMid, 'timber');
+    g.box(B + 1, PLATE - 10, z - 1, B + 4, PLATE - 3, z + 1, PALETTE.timberMid, 'timber');
   }
 
   // Full-height stepped stone & heavy timber piers on all 4 facades (grounded to gy = 0)
@@ -441,14 +444,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Left-wall grounded covered expedition firewood rack & stone rainwater cistern (gy = 0 .. FLOOR1_Y + 22)
-  g.box(A - 12, 0, MID_Z - 12, A - 1, FLOOR1_Y + 2, MID_Z + 12, PALETTE.stoneDark);
-  g.box(A - 11, FLOOR1_Y + 3, MID_Z - 10, A - 2, FLOOR1_Y + 14, MID_Z + 10, PALETTE.timberMid);
+  g.box(A - 12, 0, MID_Z - 12, A - 1, FLOOR1_Y + 2, MID_Z + 12, PALETTE.stoneDark, 'stone');
+  g.box(A - 11, FLOOR1_Y + 3, MID_Z - 10, A - 2, FLOOR1_Y + 14, MID_Z + 10, PALETTE.timberMid, 'timber');
   for (const lz of [MID_Z - 11, MID_Z + 11]) {
-    g.box(A - 11, 0, lz - 1, A - 9, FLOOR1_Y + 24, lz + 1, PALETTE.timberDark);
+    g.box(A - 11, 0, lz - 1, A - 9, FLOOR1_Y + 24, lz + 1, PALETTE.timberDark, 'timber');
   }
   for (let dx = 0; dx <= 12; dx++) {
     const ry = FLOOR1_Y + 26 - Math.floor(dx * 0.45);
-    g.box(A - 1 - dx, ry, MID_Z - 13, A - 1 - dx, ry + 1, MID_Z + 13, dx % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid);
+    g.box(A - 1 - dx, ry, MID_Z - 13, A - 1 - dx, ry + 1, MID_Z + 13, dx % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid, 'tile');
   }
 
   // 4. Steep Slate-Tile Pitched Roof (PLATE .. RIDGE) + Gable Ends + Dormers
@@ -462,27 +465,27 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     if (zNorth > zSouth) break;
 
     if (zNorth + 4 <= zSouth - 4) {
-      g.box(A, y, zNorth + 4, A + 3, y, zSouth - 4, PALETTE.plasterWarm);
-      g.box(B - 3, y, zNorth + 4, B, y, zSouth - 4, PALETTE.plasterWarm);
+      g.box(A, y, zNorth + 4, A + 3, y, zSouth - 4, PALETTE.plasterWarm, 'plaster');
+      g.box(B - 3, y, zNorth + 4, B, y, zSouth - 4, PALETTE.plasterWarm, 'plaster');
       if (dy % 12 === 0) {
-        g.box(A - 2, y, zNorth + 4, A + 1, y + 1, zSouth - 4, PALETTE.timberDark);
-        g.box(B - 1, y, zNorth + 4, B + 2, y + 1, zSouth - 4, PALETTE.timberDark);
+        g.box(A - 2, y, zNorth + 4, A + 1, y + 1, zSouth - 4, PALETTE.timberDark, 'timber');
+        g.box(B - 1, y, zNorth + 4, B + 2, y + 1, zSouth - 4, PALETTE.timberDark, 'timber');
       }
-      g.box(A - 2, y, MID_Z - 1, A + 1, y, MID_Z + 1, PALETTE.timberDark);
-      g.box(B - 1, y, MID_Z - 1, B + 2, y, MID_Z + 1, PALETTE.timberDark);
+      g.box(A - 2, y, MID_Z - 1, A + 1, y, MID_Z + 1, PALETTE.timberDark, 'timber');
+      g.box(B - 1, y, MID_Z - 1, B + 2, y, MID_Z + 1, PALETTE.timberDark, 'timber');
     }
 
     const tileMat = dy % 3 === 0 ? PALETTE.slateDark : dy % 3 === 1 ? PALETTE.slateMid : PALETTE.slateLight;
-    g.box(A - 6, y, zNorth, B + 6, y, zNorth + 4, tileMat);
-    g.box(A - 6, y, zSouth - 4, B + 6, y, zSouth, tileMat);
-    g.box(A - 7, y, zNorth, A - 5, y + 1, zNorth + 3, PALETTE.timberDark);
-    g.box(A - 7, y, zSouth - 3, A - 5, y + 1, zSouth, PALETTE.timberDark);
-    g.box(B + 5, y, zNorth, B + 7, y + 1, zNorth + 3, PALETTE.timberDark);
-    g.box(B + 5, y, zSouth - 3, B + 7, y + 1, zSouth, PALETTE.timberDark);
+    g.box(A - 6, y, zNorth, B + 6, y, zNorth + 4, tileMat, 'tile');
+    g.box(A - 6, y, zSouth - 4, B + 6, y, zSouth, tileMat, 'tile');
+    g.box(A - 7, y, zNorth, A - 5, y + 1, zNorth + 3, PALETTE.timberDark, 'timber');
+    g.box(A - 7, y, zSouth - 3, A - 5, y + 1, zSouth, PALETTE.timberDark, 'timber');
+    g.box(B + 5, y, zNorth, B + 7, y + 1, zNorth + 3, PALETTE.timberDark, 'timber');
+    g.box(B + 5, y, zSouth - 3, B + 7, y + 1, zSouth, PALETTE.timberDark, 'timber');
   }
 
   // Heavy timber ridge beam & forged iron ridge finials
-  g.box(A - 7, RIDGE, MID_Z - 2, B + 7, RIDGE + 3, MID_Z + 2, PALETTE.slateDark);
+  g.box(A - 7, RIDGE, MID_Z - 2, B + 7, RIDGE + 3, MID_Z + 2, PALETTE.slateDark, 'tile');
   for (const fx of [A - 5, MID_X, B + 5]) {
     g.box(fx - 1, RIDGE + 4, MID_Z - 1, fx + 1, RIDGE + 10, MID_Z + 1, PALETTE.ironDark, 'metal');
     g.box(fx, RIDGE + 11, MID_Z, fx, RIDGE + 14, MID_Z, PALETTE.brassTrim, 'metal');
@@ -497,16 +500,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 5. Projecting East-Wall Hollow-Flue Stone Fireplace & Chimney (gy = 0 .. CHIMNEY_TOP)
   const chZ0 = MID_Z - 12;
   const chZ1 = MID_Z + 12;
-  g.box(B - 5, 0, chZ0 - 2, B + 14, FLOOR1_Y + 26, chZ1 + 2, PALETTE.stoneDark);
-  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 12, FLOOR2_Y + 12, chZ1, PALETTE.stoneMid);
-  g.box(B, FLOOR2_Y + 13, chZ0 + 3, B + 11, PLATE + 24, chZ1 - 3, PALETTE.stoneMid);
-  g.box(B + 1, PLATE + 25, chZ0 + 5, B + 10, CHIMNEY_TOP - 6, chZ1 - 5, PALETTE.stoneDark);
-  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 3, B + 12, CHIMNEY_TOP - 2, chZ1 - 3, PALETTE.stoneLight);
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 5, B + 2, CHIMNEY_TOP + 3, chZ0 + 6, PALETTE.stoneDark);
-  g.box(B + 9, CHIMNEY_TOP - 1, chZ0 + 5, B + 10, CHIMNEY_TOP + 3, chZ0 + 6, PALETTE.stoneDark);
-  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 6, B + 2, CHIMNEY_TOP + 3, chZ1 - 5, PALETTE.stoneDark);
-  g.box(B + 9, CHIMNEY_TOP - 1, chZ1 - 6, B + 10, CHIMNEY_TOP + 3, chZ1 - 5, PALETTE.stoneDark);
-  g.box(B, CHIMNEY_TOP + 4, chZ0 + 4, B + 11, CHIMNEY_TOP + 6, chZ1 - 4, PALETTE.slateDark);
+  g.box(B - 5, 0, chZ0 - 2, B + 14, FLOOR1_Y + 26, chZ1 + 2, PALETTE.stoneDark, 'stone');
+  g.box(B - 3, FLOOR1_Y + 27, chZ0, B + 12, FLOOR2_Y + 12, chZ1, PALETTE.stoneMid, 'ashlar');
+  g.box(B, FLOOR2_Y + 13, chZ0 + 3, B + 11, PLATE + 24, chZ1 - 3, PALETTE.stoneMid, 'ashlar');
+  g.box(B + 1, PLATE + 25, chZ0 + 5, B + 10, CHIMNEY_TOP - 6, chZ1 - 5, PALETTE.stoneDark, 'stone');
+  g.box(B - 1, CHIMNEY_TOP - 5, chZ0 + 3, B + 12, CHIMNEY_TOP - 2, chZ1 - 3, PALETTE.stoneLight, 'ashlar');
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ0 + 5, B + 2, CHIMNEY_TOP + 3, chZ0 + 6, PALETTE.stoneDark, 'stone');
+  g.box(B + 9, CHIMNEY_TOP - 1, chZ0 + 5, B + 10, CHIMNEY_TOP + 3, chZ0 + 6, PALETTE.stoneDark, 'stone');
+  g.box(B + 1, CHIMNEY_TOP - 1, chZ1 - 6, B + 2, CHIMNEY_TOP + 3, chZ1 - 5, PALETTE.stoneDark, 'stone');
+  g.box(B + 9, CHIMNEY_TOP - 1, chZ1 - 6, B + 10, CHIMNEY_TOP + 3, chZ1 - 5, PALETTE.stoneDark, 'stone');
+  g.box(B, CHIMNEY_TOP + 4, chZ0 + 4, B + 11, CHIMNEY_TOP + 6, chZ1 - 4, PALETTE.slateDark, 'tile');
 
   for (const ty of [FLOOR2_Y + 4, PLATE + 12, CHIMNEY_TOP - 14]) {
     g.box(B - 1, ty, chZ0 + 2, B + 12, ty + 1, chZ1 - 2, PALETTE.ironDark, 'metal');
@@ -515,8 +518,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // True empty firebox opening into 1F hearth hall + continuous hollow vertical flue (zero voxel flames/smoke!)
   g.clearBox(B - 6, FLOOR1_Y + 2, MID_Z - 7, B + 7, FLOOR1_Y + 20, MID_Z + 7);
   g.clearBox(B + 3, FLOOR1_Y + 20, MID_Z - 3, B + 8, CHIMNEY_TOP + 2, MID_Z + 3);
-  g.box(B - 10, FLOOR1_Y, MID_Z - 10, B - 4, FLOOR1_Y + 1, MID_Z + 10, PALETTE.stoneLight);
-  g.box(B - 6, FLOOR1_Y + 21, MID_Z - 9, B - 3, FLOOR1_Y + 24, MID_Z + 9, PALETTE.timberDark);
+  g.box(B - 10, FLOOR1_Y, MID_Z - 10, B - 4, FLOOR1_Y + 1, MID_Z + 10, PALETTE.stoneLight, 'ashlar');
+  g.box(B - 6, FLOOR1_Y + 21, MID_Z - 9, B - 3, FLOOR1_Y + 24, MID_Z + 9, PALETTE.timberDark, 'timber');
   for (let gz = MID_Z - 5; gz <= MID_Z + 5; gz += 2) {
     g.box(B - 1, FLOOR1_Y + 2, gz, B + 5, FLOOR1_Y + 3, gz, PALETTE.ironDark, 'metal');
   }
@@ -527,44 +530,44 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const porchZ0 = D_WALL + 1;
   const porchZ1 = D_WALL + 22;
 
-  g.box(porchX0 - 2, 0, porchZ0, porchX1 + 2, GRADE - 3, porchZ1 + 2, PALETTE.stoneDark);
-  g.box(porchX0, GRADE - 2, porchZ0, porchX1, GRADE - 1, porchZ1, PALETTE.mossStone);
-  g.box(porchX0, GRADE, porchZ0, porchX1, GRADE + 1, porchZ1, PALETTE.timberMid);
+  g.box(porchX0 - 2, 0, porchZ0, porchX1 + 2, GRADE - 3, porchZ1 + 2, PALETTE.stoneDark, 'stone');
+  g.box(porchX0, GRADE - 2, porchZ0, porchX1, GRADE - 1, porchZ1, PALETTE.mossStone, 'ashlar');
+  g.box(porchX0, GRADE, porchZ0, porchX1, GRADE + 1, porchZ1, PALETTE.timberMid, 'timber');
   for (let px = porchX0 + 2; px <= porchX1 - 2; px += 4) {
-    g.box(px, GRADE + 1, porchZ0 + 1, px + 1, GRADE + 1, porchZ1 - 1, PALETTE.timberWarm);
+    g.box(px, GRADE + 1, porchZ0 + 1, px + 1, GRADE + 1, porchZ1 - 1, PALETTE.timberWarm, 'timber');
   }
-  g.box(MID_X - 16, 0, porchZ1 + 1, MID_X + 16, GRADE - 1, porchZ1 + 4, PALETTE.stoneMid);
-  g.box(MID_X - 18, 0, porchZ1 + 5, MID_X + 18, GRADE - 4, porchZ1 + 8, PALETTE.stoneDark);
-  g.box(MID_X - 20, 0, porchZ1 + 9, MID_X + 20, GRADE - 7, porchZ1 + 12, PALETTE.mossStone);
+  g.box(MID_X - 16, 0, porchZ1 + 1, MID_X + 16, GRADE - 1, porchZ1 + 4, PALETTE.stoneMid, 'ashlar');
+  g.box(MID_X - 18, 0, porchZ1 + 5, MID_X + 18, GRADE - 4, porchZ1 + 8, PALETTE.stoneDark, 'stone');
+  g.box(MID_X - 20, 0, porchZ1 + 9, MID_X + 20, GRADE - 7, porchZ1 + 12, PALETTE.mossStone, 'ashlar');
 
   for (const px of [porchX0 + 2, MID_X - 14, MID_X + 14, porchX1 - 2]) {
-    g.box(px - 2, 0, porchZ1 - 2, px + 2, GRADE + 4, porchZ1 + 2, PALETTE.stoneLight);
-    g.box(px - 1, GRADE + 5, porchZ1 - 1, px + 1, FLOOR2_Y - 12, porchZ1 + 1, PALETTE.timberDark);
+    g.box(px - 2, 0, porchZ1 - 2, px + 2, GRADE + 4, porchZ1 + 2, PALETTE.stoneLight, 'ashlar');
+    g.box(px - 1, GRADE + 5, porchZ1 - 1, px + 1, FLOOR2_Y - 12, porchZ1 + 1, PALETTE.timberDark, 'timber');
   }
   for (const [rx0, rx1] of [
     [porchX0 + 4, MID_X - 16],
     [MID_X + 16, porchX1 - 4],
   ]) {
-    g.box(rx0, GRADE + 9, porchZ1 - 1, rx1, GRADE + 10, porchZ1 + 1, PALETTE.timberWarm);
+    g.box(rx0, GRADE + 9, porchZ1 - 1, rx1, GRADE + 10, porchZ1 + 1, PALETTE.timberWarm, 'timber');
     for (let bx = rx0 + 2; bx <= rx1 - 2; bx += 4) {
-      g.box(bx, GRADE + 2, porchZ1, bx, GRADE + 8, porchZ1, PALETTE.timberMid);
+      g.box(bx, GRADE + 2, porchZ1, bx, GRADE + 8, porchZ1, PALETTE.timberMid, 'timber');
     }
   }
   for (let dz = 0; dz <= 24; dz++) {
     const ry = FLOOR2_Y - 2 - Math.floor(dz * 0.48);
     const tileMat = dz % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid;
-    g.box(porchX0 - 3, ry, porchZ0 + dz, porchX1 + 3, ry + 1, porchZ0 + dz, tileMat);
+    g.box(porchX0 - 3, ry, porchZ0 + dz, porchX1 + 3, ry + 1, porchZ0 + dz, tileMat, 'tile');
   }
-  g.box(porchX0 - 2, FLOOR2_Y - 14, porchZ1 - 1, porchX1 + 2, FLOOR2_Y - 12, porchZ1 + 1, PALETTE.timberDark);
+  g.box(porchX0 - 2, FLOOR2_Y - 14, porchZ1 - 1, porchX1 + 2, FLOOR2_Y - 12, porchZ1 + 1, PALETTE.timberDark, 'timber');
 
   // Rear sunken stone rear porch & arched cellar doorway for strong rear relief
-  g.box(MID_X - 14, 0, C - 12, MID_X + 14, GRADE, C - 1, PALETTE.stoneMid);
+  g.box(MID_X - 14, 0, C - 12, MID_X + 14, GRADE, C - 1, PALETTE.stoneMid, 'ashlar');
   for (const rx of [MID_X - 12, MID_X + 12]) {
-    g.box(rx - 1, 0, C - 11, rx + 1, FLOOR1_Y + 34, C - 9, PALETTE.timberDark);
+    g.box(rx - 1, 0, C - 11, rx + 1, FLOOR1_Y + 34, C - 9, PALETTE.timberDark, 'timber');
   }
   for (let dz = 0; dz <= 12; dz++) {
     const ry = FLOOR1_Y + 42 - Math.floor(dz * 0.6);
-    g.box(MID_X - 15, ry, C - 1 - dz, MID_X + 15, ry + 1, C - 1 - dz, dz % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid);
+    g.box(MID_X - 15, ry, C - 1 - dz, MID_X + 15, ry + 1, C - 1 - dz, dz % 2 === 0 ? PALETTE.slateDark : PALETTE.slateMid, 'tile');
   }
 
   // Open walkable front & rear arched stone doorways
@@ -643,7 +646,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 5, FLOOR2_Y + 35, D_WALL - 16, 15, 12, 0x4b5b49],
   ]) {
     const topY = Math.round(cy + ch * 0.5);
-    g.box(cx - Math.floor(cw * 0.45), topY, cz, cx + Math.floor(cw * 0.45), topY, cz, PALETTE.timberDark);
+    g.box(cx - Math.floor(cw * 0.45), topY, cz, cx + Math.floor(cw * 0.45), topY, cz, PALETTE.timberDark, 'timber');
     clothRecords.push({
       x: cx,
       y: cy,
@@ -662,20 +665,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 10. True 2-Story Walkable Interior (1F Hearth Living Hall + Staircase + 2F Attic Living Quarters)
   for (const cz of [C + 34, D_WALL - 34]) {
-    g.box(MID_X - 24, FLOOR1_Y + 1, cz - 1, MID_X - 22, PLATE - 2, cz + 1, PALETTE.timberDark);
-    g.box(MID_X + 22, FLOOR1_Y + 1, cz - 1, MID_X + 24, PLATE - 2, cz + 1, PALETTE.timberDark);
-    g.box(A + 5, FLOOR2_Y - 3, cz - 1, B - 5, FLOOR2_Y - 1, cz + 1, PALETTE.timberMid);
-    g.box(A + 4, PLATE - 3, cz - 1, B - 4, PLATE - 1, cz + 1, PALETTE.timberMid);
+    g.box(MID_X - 24, FLOOR1_Y + 1, cz - 1, MID_X - 22, PLATE - 2, cz + 1, PALETTE.timberDark, 'timber');
+    g.box(MID_X + 22, FLOOR1_Y + 1, cz - 1, MID_X + 24, PLATE - 2, cz + 1, PALETTE.timberDark, 'timber');
+    g.box(A + 5, FLOOR2_Y - 3, cz - 1, B - 5, FLOOR2_Y - 1, cz + 1, PALETTE.timberMid, 'timber');
+    g.box(A + 4, PLATE - 3, cz - 1, B - 4, PLATE - 1, cz + 1, PALETTE.timberMid, 'timber');
   }
 
-  g.box(MID_X - 16, FLOOR1_Y + 1, MID_Z - 8, MID_X + 14, FLOOR1_Y + 9, MID_Z + 8, PALETTE.timberMid);
-  g.box(MID_X - 18, FLOOR1_Y + 10, MID_Z - 10, MID_X + 16, FLOOR1_Y + 11, MID_Z + 10, PALETTE.timberWarm);
-  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 16, MID_X + 12, FLOOR1_Y + 6, MID_Z - 12, PALETTE.timberDark);
-  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z + 12, MID_X + 12, FLOOR1_Y + 6, MID_Z + 16, PALETTE.timberDark);
+  g.box(MID_X - 16, FLOOR1_Y + 1, MID_Z - 8, MID_X + 14, FLOOR1_Y + 9, MID_Z + 8, PALETTE.timberMid, 'timber');
+  g.box(MID_X - 18, FLOOR1_Y + 10, MID_Z - 10, MID_X + 16, FLOOR1_Y + 11, MID_Z + 10, PALETTE.timberWarm, 'timber');
+  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 16, MID_X + 12, FLOOR1_Y + 6, MID_Z - 12, PALETTE.timberDark, 'timber');
+  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z + 12, MID_X + 12, FLOOR1_Y + 6, MID_Z + 16, PALETTE.timberDark, 'timber');
 
-  g.box(A + 28, FLOOR1_Y + 1, C + 6, MID_X - 16, FLOOR1_Y + 26, C + 12, PALETTE.timberDark);
+  g.box(A + 28, FLOOR1_Y + 1, C + 6, MID_X - 16, FLOOR1_Y + 26, C + 12, PALETTE.timberDark, 'timber');
   for (const sy of [FLOOR1_Y + 8, FLOOR1_Y + 16, FLOOR1_Y + 24]) {
-    g.box(A + 29, sy, C + 6, MID_X - 17, sy + 1, C + 13, PALETTE.timberWarm);
+    g.box(A + 29, sy, C + 6, MID_X - 17, sy + 1, C + 13, PALETTE.timberWarm, 'timber');
   }
   g.box(A + 36, FLOOR1_Y + 2, C + 7, A + 44, FLOOR1_Y + 7, C + 12, PALETTE.brassTrim, 'metal');
 
@@ -684,20 +687,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const sy = FLOOR1_Y + 1 + step * 2;
     const sz = C + 14 + step * 2;
     if (sz <= C + 68 && sy <= FLOOR2_Y) {
-      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, PALETTE.timberWarm);
+      g.box(A + 6, FLOOR1_Y + 1, sz, A + 18, sy, sz + 1, PALETTE.timberWarm, 'timber');
     }
   }
   g.clearBox(A + 6, FLOOR2_Y - 2, C + 36, A + 19, FLOOR2_Y + 2, C + 72);
-  g.box(A + 20, FLOOR2_Y + 2, C + 36, A + 21, FLOOR2_Y + 11, C + 72, PALETTE.timberDark);
+  g.box(A + 20, FLOOR2_Y + 2, C + 36, A + 21, FLOOR2_Y + 11, C + 72, PALETTE.timberDark, 'timber');
 
   // Story 2: Attic Living Quarters (Explorer's Timber Bed, Map Desk & Supply Trunk)
-  g.box(B - 38, FLOOR2_Y + 2, C + 14, B - 12, FLOOR2_Y + 9, C + 36, PALETTE.timberDark);
-  g.box(B - 36, FLOOR2_Y + 10, C + 16, B - 14, FLOOR2_Y + 12, C + 34, PALETTE.plasterWarm);
-  g.box(B - 36, FLOOR2_Y + 11, C + 16, B - 20, FLOOR2_Y + 13, C + 34, PALETTE.mossStone);
+  g.box(B - 38, FLOOR2_Y + 2, C + 14, B - 12, FLOOR2_Y + 9, C + 36, PALETTE.timberDark, 'timber');
+  g.box(B - 36, FLOOR2_Y + 10, C + 16, B - 14, FLOOR2_Y + 12, C + 34, PALETTE.plasterWarm, 'fabric');
+  g.box(B - 36, FLOOR2_Y + 11, C + 16, B - 20, FLOOR2_Y + 13, C + 34, PALETTE.mossStone, 'fabric');
 
-  g.box(B - 36, FLOOR2_Y + 2, D_WALL - 34, B - 14, FLOOR2_Y + 11, D_WALL - 20, PALETTE.timberMid);
-  g.box(B - 37, FLOOR2_Y + 12, D_WALL - 35, B - 13, FLOOR2_Y + 13, D_WALL - 19, PALETTE.timberWarm);
-  g.box(MID_X - 12, FLOOR2_Y + 2, C + 14, MID_X + 8, FLOOR2_Y + 10, C + 24, PALETTE.timberDark);
+  g.box(B - 36, FLOOR2_Y + 2, D_WALL - 34, B - 14, FLOOR2_Y + 11, D_WALL - 20, PALETTE.timberMid, 'timber');
+  g.box(B - 37, FLOOR2_Y + 12, D_WALL - 35, B - 13, FLOOR2_Y + 13, D_WALL - 19, PALETTE.timberWarm, 'timber');
+  g.box(MID_X - 12, FLOOR2_Y + 2, C + 14, MID_X + 8, FLOOR2_Y + 10, C + 24, PALETTE.timberDark, 'timber');
   g.box(MID_X - 11, FLOOR2_Y + 6, C + 13, MID_X + 7, FLOOR2_Y + 7, C + 25, PALETTE.brassTrim, 'metal');
 
   buildLantern(g, MID_X, FLOOR2_Y - 12, MID_Z, 4);

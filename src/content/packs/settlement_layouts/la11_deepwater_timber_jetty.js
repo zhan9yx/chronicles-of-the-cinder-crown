@@ -138,7 +138,7 @@ function makeMaterials() {
   };
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 'ashlar') {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
@@ -203,7 +203,7 @@ function measureOccupied(g) {
 }
 
 // 6-connected thick timber strut between two 3D grid endpoints
-function stampTimberStrut(g, x0, y0, z0, x1, y1, z1, r, colFn, mat = 1) {
+function stampTimberStrut(g, x0, y0, z0, x1, y1, z1, r, colFn, mat = 'timber') {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const dz = z1 - z0;
@@ -219,7 +219,7 @@ function stampTimberStrut(g, x0, y0, z0, x1, y1, z1, r, colFn, mat = 1) {
 
 // Cast-iron mushroom mooring bollard on reinforced timber-and-iron plinth
 function stampMooringBollard(g, bx, yBase, bz, m, isFar) {
-  fillRegion(g, bx - 3, yBase, bz - 3, bx + 3, yBase + 2, bz + 3, m.oakBeam);
+  fillRegion(g, bx - 3, yBase, bz - 3, bx + 3, yBase + 2, bz + 3, m.oakBeam, 'timber');
   fillRegion(g, bx - 2, yBase + 3, bz - 2, bx + 2, yBase + 4, bz + 2, m.ironDark, MAT_METAL);
   fillRegion(g, bx - 1, yBase + 5, bz - 1, bx + 1, yBase + 10, bz + 1, m.ironDark, MAT_METAL);
   fillRegion(g, bx - 2, yBase + 10, bz - 2, bx + 2, yBase + 12, bz + 2, m.ironDark, MAT_METAL);
@@ -230,8 +230,8 @@ function stampMooringBollard(g, bx, yBase, bz, m, isFar) {
 
 // Heavy tarred-oak harbor rubbing fender piling with iron hoops
 function stampFenderPiling(g, px, pz, yTop, m, isFar) {
-  fillRegion(g, px - 2, 0, pz - 2, px + 2, yTop, pz + 2, m.tarredOak);
-  fillRegion(g, px - 1, yTop + 1, pz - 1, px + 1, yTop + 3, pz + 1, m.oakLight);
+  fillRegion(g, px - 2, 0, pz - 2, px + 2, yTop, pz + 2, m.tarredOak, 'timber');
+  fillRegion(g, px - 1, yTop + 1, pz - 1, px + 1, yTop + 3, pz + 1, m.oakLight, 'timber');
   if (!isFar) {
     for (const hy of [GRADE + 2, DECK_Y - 12, yTop - 3]) {
       fillRegion(g, px - 2, hy, pz - 2, px + 2, hy + 1, pz + 2, m.ironDark, MAT_METAL);
@@ -246,10 +246,10 @@ function stampWatchWindowZ(g, cx, yBase, height, halfW, zWall, dirZ, m, panes, i
   const zProj = zWall + dirZ * 2;
   const zMid = dirZ > 0 ? zWall - 1 : zWall + 1;
   clearRegion(g, cx - halfW, yBase, Math.min(zIn, zProj), cx + halfW, yBase + height - 1, Math.max(zOut, zProj));
-  fillRegion(g, cx - halfW - 2, yBase - 2, Math.min(zWall, zProj), cx + halfW + 2, yBase - 1, Math.max(zWall, zProj), m.oakBeam);
-  fillRegion(g, cx - halfW - 2, yBase + height, Math.min(zWall, zProj), cx + halfW + 2, yBase + height + 1, Math.max(zWall, zProj), m.oakBeam);
-  fillRegion(g, cx - halfW - 2, yBase, zProj, cx - halfW - 1, yBase + height - 1, zProj, m.oakPlank);
-  fillRegion(g, cx + halfW + 1, yBase, zProj, cx + halfW + 2, yBase + height - 1, zProj, m.oakPlank);
+  fillRegion(g, cx - halfW - 2, yBase - 2, Math.min(zWall, zProj), cx + halfW + 2, yBase - 1, Math.max(zWall, zProj), m.oakBeam, 'timber');
+  fillRegion(g, cx - halfW - 2, yBase + height, Math.min(zWall, zProj), cx + halfW + 2, yBase + height + 1, Math.max(zWall, zProj), m.oakBeam, 'timber');
+  fillRegion(g, cx - halfW - 2, yBase, zProj, cx - halfW - 1, yBase + height - 1, zProj, m.oakPlank, 'timber');
+  fillRegion(g, cx + halfW + 1, yBase, zProj, cx + halfW + 2, yBase + height - 1, zProj, m.oakPlank, 'timber');
   if (!isFar) {
     fillRegion(g, cx, yBase, zMid, cx, yBase + height - 1, zMid, m.ironDark, MAT_METAL);
     fillRegion(g, cx - halfW, yBase + Math.floor(height * 0.5), zMid, cx + halfW, yBase + Math.floor(height * 0.5), zMid, m.ironDark, MAT_METAL);
@@ -271,10 +271,10 @@ function stampWatchWindowX(g, cz, yBase, height, halfW, xWall, dirX, m, panes, i
   const xProj = xWall + dirX * 2;
   const xMid = dirX > 0 ? xWall - 1 : xWall + 1;
   clearRegion(g, Math.min(xIn, xProj), yBase, cz - halfW, Math.max(xOut, xProj), yBase + height - 1, cz + halfW);
-  fillRegion(g, Math.min(xWall, xProj), yBase - 2, cz - halfW - 2, Math.max(xWall, xProj), yBase - 1, cz + halfW + 2, m.oakBeam);
-  fillRegion(g, Math.min(xWall, xProj), yBase + height, cz - halfW - 2, Math.max(xWall, xProj), yBase + height + 1, cz + halfW + 2, m.oakBeam);
-  fillRegion(g, xProj, yBase, cz - halfW - 2, xProj, yBase + height - 1, cz - halfW - 1, m.oakPlank);
-  fillRegion(g, xProj, yBase, cz + halfW + 1, xProj, yBase + height - 1, cz + halfW + 2, m.oakPlank);
+  fillRegion(g, Math.min(xWall, xProj), yBase - 2, cz - halfW - 2, Math.max(xWall, xProj), yBase - 1, cz + halfW + 2, m.oakBeam, 'timber');
+  fillRegion(g, Math.min(xWall, xProj), yBase + height, cz - halfW - 2, Math.max(xWall, xProj), yBase + height + 1, cz + halfW + 2, m.oakBeam, 'timber');
+  fillRegion(g, xProj, yBase, cz - halfW - 2, xProj, yBase + height - 1, cz - halfW - 1, m.oakPlank, 'timber');
+  fillRegion(g, xProj, yBase, cz + halfW + 1, xProj, yBase + height - 1, cz + halfW + 2, m.oakPlank, 'timber');
   if (!isFar) {
     fillRegion(g, xMid, yBase, cz, xMid, yBase + height - 1, cz, m.ironDark, MAT_METAL);
     fillRegion(g, xMid, yBase + Math.floor(height * 0.5), cz - halfW, xMid, yBase + Math.floor(height * 0.5), cz + halfW, m.ironDark, MAT_METAL);
@@ -292,7 +292,7 @@ function stampWatchWindowX(g, cz, yBase, height, halfW, xWall, dirX, m, panes, i
 // Harbor corner signal-beacon mast with glazed storm lantern & pennant flag
 function stampSignalBeaconMast(g, mx, yBase, mz, m, panes, clothRaw, phase, tint, isFar) {
   fillRegion(g, mx - 2, yBase, mz - 2, mx + 2, yBase + 6, mz + 2, m.ironDark, MAT_METAL);
-  fillRegion(g, mx - 1, yBase + 7, mz - 1, mx + 1, yBase + 56, mz + 1, m.tarredOak);
+  fillRegion(g, mx - 1, yBase + 7, mz - 1, mx + 1, yBase + 56, mz + 1, m.tarredOak, 'timber');
   // Lantern bracket arm & glazed storm lantern box
   fillRegion(g, mx - 1, yBase + 48, mz - 1, mx + 1, yBase + 50, mz + 6, m.ironDark, MAT_METAL);
   fillRegion(g, mx - 2, yBase + 40, mz + 4, mx + 2, yBase + 47, mz + 8, m.beaconGlow, MAT_LAMP);
@@ -363,28 +363,29 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 1. LANDWARD ROUGH-STONE BRIDGE ABUTMENT & STEPPED APPROACH RAMP (-Z)
   // =========================================================================
   // Solid rough-hewn granite shore abutment down to y=0 (minY = -1.50m)
-  fillRegion(g, a + 12, 0, c, b - 12, 18, c + 44, m.graniteDeep);
-  fillRegion(g, a + 14, 19, c + 2, b - 14, GRADE + 2, c + 42, m.tideMoss);
-  fillRegion(g, a + 16, GRADE + 3, c + 4, b - 16, DECK_Y - 1, c + 40, m.graniteMid);
-  fillRegion(g, a + 14, DECK_Y - 1, c + 2, b - 14, DECK_Y, c + 42, m.capstone);
+  fillRegion(g, a + 12, 0, c, b - 12, 18, c + 44, m.graniteDeep, 'ashlar');
+  fillRegion(g, a + 14, 19, c + 2, b - 14, GRADE + 2, c + 42, m.tideMoss, 'foliage');
+  fillRegion(g, a + 16, GRADE + 3, c + 4, b - 16, DECK_Y - 1, c + 40, m.graniteMid, 'ashlar');
+  fillRegion(g, a + 14, DECK_Y - 1, c + 2, b - 14, DECK_Y, c + 42, m.capstone, 'ashlar');
 
   // Wide passable stepped stone approach ramp ascending from y=GRADE (0m) to y=DECK_Y (+1.875m)
   const rampTreads = 15;
   for (let t = 0; t < rampTreads; t += 1) {
     const sy = GRADE + (t + 1) * 2;
     const sz = c - 10 + t * 2;
-    fillRegion(g, mid - 26, 0, sz, mid + 26, sy, sz + 1, t % 2 === 0 ? m.graniteMid : m.graniteLight);
-    fillRegion(g, mid - 26, sy, sz, mid + 26, sy, sz + 1, m.capstone);
+    fillRegion(g, mid - 26, 0, sz, mid + 26, sy, sz + 1, t % 2 === 0 ? m.graniteMid : m.graniteLight, 'ashlar');
+    fillRegion(g, mid - 26, sy, sz, mid + 26, sy, sz + 1, m.capstone, 'ashlar');
   }
   // Flanking stepped stone wing-walls & harbor gate bollards at shore entrance
-  fillRegion(g, mid - 34, 0, c - 10, mid - 27, DECK_Y + 12, c + 42, m.graniteDeep);
-  fillRegion(g, mid + 27, 0, c - 10, mid + 34, DECK_Y + 12, c + 42, m.graniteDeep);
-  fillRegion(g, mid - 35, DECK_Y + 13, c - 11, mid - 26, DECK_Y + 15, c + 42, m.capstone);
-  fillRegion(g, mid + 26, DECK_Y + 13, c - 11, mid + 35, DECK_Y + 15, c + 42, m.capstone);
+  fillRegion(g, mid - 34, 0, c - 10, mid - 27, DECK_Y + 12, c + 42, m.graniteDeep, 'ashlar');
+  fillRegion(g, mid + 27, 0, c - 10, mid + 34, DECK_Y + 12, c + 42, m.graniteDeep, 'ashlar');
+  fillRegion(g, mid - 35, DECK_Y + 13, c - 11, mid - 26, DECK_Y + 15, c + 42, m.capstone, 'ashlar');
+  fillRegion(g, mid + 26, DECK_Y + 13, c - 11, mid + 35, DECK_Y + 15, c + 42, m.capstone, 'ashlar');
 
   // Cutwater buttresses & recessed relief arches on left/right sides of the stone abutment
-  const abutLeftStamp = wallFrame(g, 'left', a + 16);
-  const abutRightStamp = wallFrame(g, 'right', b - 16);
+  const wrapMat = (s, m = 'ashlar') => (u0, v0, d0, u1, v1, d1, c, k = m) => s(u0, v0, d0, u1, v1, d1, c, k);
+  const abutLeftStamp = wrapMat(wallFrame(g, 'left', a + 16));
+  const abutRightStamp = wrapMat(wallFrame(g, 'right', b - 16));
   steppedPier(abutLeftStamp, { center: c + 10, base: GRADE, spring: DECK_Y - 2, half: 4, stone: m.graniteDeep, trim: m.capstone });
   steppedPier(abutLeftStamp, { center: c + 34, base: GRADE, spring: DECK_Y - 2, half: 4, stone: m.graniteDeep, trim: m.capstone });
   steppedPier(abutRightStamp, { center: c + 10, base: GRADE, spring: DECK_Y - 2, half: 4, stone: m.graniteDeep, trim: m.capstone });
@@ -402,9 +403,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const bz of midBentsZ) {
     for (const bx of midBentXs) {
       // Heavy tarred-oak vertical piling grounded solidly to y=0 (-1.50m)
-      fillRegion(g, bx - 2, 0, bz - 2, bx + 2, DECK_Y - 3, bz + 2, m.tarredOak);
+      fillRegion(g, bx - 2, 0, bz - 2, bx + 2, DECK_Y - 3, bz + 2, m.tarredOak, 'timber');
       // Submerged rock-crib collar at base (y = 0..14)
-      fillRegion(g, bx - 4, 0, bz - 4, bx + 4, 12, bz + 4, m.graniteDeep);
+      fillRegion(g, bx - 4, 0, bz - 4, bx + 4, 12, bz + 4, m.graniteDeep, 'ashlar');
       // Iron piling collar bands
       if (!isFar) {
         fillRegion(g, bx - 3, GRADE + 2, bz - 3, bx + 3, GRADE + 3, bz + 3, m.ironDark, MAT_METAL);
@@ -412,30 +413,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       }
     }
     // Heavy transverse oak cap beam beneath jetty deck
-    fillRegion(g, a + 6, DECK_Y - 5, bz - 3, b - 6, DECK_Y - 2, bz + 3, m.oakBeam);
+    fillRegion(g, a + 6, DECK_Y - 5, bz - 3, b - 6, DECK_Y - 2, bz + 3, m.oakBeam, 'timber');
     // Transverse X-bracing (cross-scissor struts) between outer & inner pilings
-    stampTimberStrut(g, a + 10, GRADE + 4, bz, a + 36, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, a + 36, GRADE + 4, bz, a + 10, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, b - 36, GRADE + 4, bz, b - 10, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, b - 10, GRADE + 4, bz, b - 36, DECK_Y - 6, bz, 1, m.oakBeam);
+    stampTimberStrut(g, a + 10, GRADE + 4, bz, a + 36, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, a + 36, GRADE + 4, bz, a + 10, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, b - 36, GRADE + 4, bz, b - 10, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, b - 10, GRADE + 4, bz, b - 36, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
   }
   // Longitudinal cross-scissor X-bracing along both outer flanks (a+10 & b-10)
   for (let i = 0; i < midBentsZ.length - 1; i += 1) {
     const z0 = midBentsZ[i];
     const z1 = midBentsZ[i + 1];
     for (const fx of [a + 10, b - 10]) {
-      stampTimberStrut(g, fx, GRADE + 4, z0, fx, DECK_Y - 6, z1, 1, m.oakBeam);
-      stampTimberStrut(g, fx, DECK_Y - 6, z0, fx, GRADE + 4, z1, 1, m.oakBeam);
+      stampTimberStrut(g, fx, GRADE + 4, z0, fx, DECK_Y - 6, z1, 1, m.oakBeam, 'timber');
+      stampTimberStrut(g, fx, DECK_Y - 6, z0, fx, GRADE + 4, z1, 1, m.oakBeam, 'timber');
     }
   }
   // Longitudinal heavy oak deck stringers & weathered oak deck planks (z = 56..144)
   for (const sx of [a + 10, a + 36, mid, b - 36, b - 10]) {
-    fillRegion(g, sx - 2, DECK_Y - 3, c + 40, sx + 2, DECK_Y - 1, 146, m.oakBeam);
+    fillRegion(g, sx - 2, DECK_Y - 3, c + 40, sx + 2, DECK_Y - 1, 146, m.oakBeam, 'timber');
   }
-  fillRegion(g, a + 6, DECK_Y - 1, c + 40, b - 6, DECK_Y, 146, m.oakPlank);
+  fillRegion(g, a + 6, DECK_Y - 1, c + 40, b - 6, DECK_Y, 146, m.oakPlank, 'timber');
   // Wheel-curb timber bumpers along main jetty deck edges
-  fillRegion(g, a + 6, DECK_Y + 1, c + 40, a + 9, DECK_Y + 3, 146, m.tarredOak);
-  fillRegion(g, b - 9, DECK_Y + 1, c + 40, b - 6, DECK_Y + 3, 146, m.tarredOak);
+  fillRegion(g, a + 6, DECK_Y + 1, c + 40, a + 9, DECK_Y + 3, 146, m.tarredOak, 'timber');
+  fillRegion(g, b - 9, DECK_Y + 1, c + 40, b - 6, DECK_Y + 3, 146, m.tarredOak, 'timber');
 
   // =========================================================================
   // 3. WIDE T-HEAD DEEPWATER BERTHING QUAY, CRIB PIERS & FENDERS (z = 144..204)
@@ -449,35 +450,35 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [a + 2, a + 24, 150, 198],
     [b - 24, b - 2, 150, 198],
   ]) {
-    fillRegion(g, cx0, 0, cz0, cx1, GRADE + 4, cz1, m.graniteDeep);
-    fillRegion(g, cx0 - 1, 10, cz0 - 1, cx1 + 1, 13, cz1 + 1, m.tarredOak);
-    fillRegion(g, cx0 - 1, GRADE + 1, cz0 - 1, cx1 + 1, GRADE + 4, cz1 + 1, m.tarredOak);
+    fillRegion(g, cx0, 0, cz0, cx1, GRADE + 4, cz1, m.graniteDeep, 'ashlar');
+    fillRegion(g, cx0 - 1, 10, cz0 - 1, cx1 + 1, 13, cz1 + 1, m.tarredOak, 'timber');
+    fillRegion(g, cx0 - 1, GRADE + 1, cz0 - 1, cx1 + 1, GRADE + 4, cz1 + 1, m.tarredOak, 'timber');
   }
 
   for (const bz of tHeadBentsZ) {
     for (const bx of tHeadXs) {
-      fillRegion(g, bx - 2, 0, bz - 2, bx + 2, DECK_Y - 3, bz + 2, m.tarredOak);
+      fillRegion(g, bx - 2, 0, bz - 2, bx + 2, DECK_Y - 3, bz + 2, m.tarredOak, 'timber');
     }
-    fillRegion(g, a, DECK_Y - 5, bz - 3, b, DECK_Y - 2, bz + 3, m.oakBeam);
+    fillRegion(g, a, DECK_Y - 5, bz - 3, b, DECK_Y - 2, bz + 3, m.oakBeam, 'timber');
     // Transverse X-bracing under T-head deck
-    stampTimberStrut(g, a + 4, GRADE + 5, bz, a + 32, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, a + 32, GRADE + 5, bz, a + 4, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, b - 32, GRADE + 5, bz, b - 4, DECK_Y - 6, bz, 1, m.oakBeam);
-    stampTimberStrut(g, b - 4, GRADE + 5, bz, b - 32, DECK_Y - 6, bz, 1, m.oakBeam);
+    stampTimberStrut(g, a + 4, GRADE + 5, bz, a + 32, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, a + 32, GRADE + 5, bz, a + 4, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, b - 32, GRADE + 5, bz, b - 4, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, b - 4, GRADE + 5, bz, b - 32, DECK_Y - 6, bz, 1, m.oakBeam, 'timber');
   }
   for (let i = 0; i < tHeadBentsZ.length - 1; i += 1) {
     const z0 = tHeadBentsZ[i];
     const z1 = tHeadBentsZ[i + 1];
     for (const fx of [a + 4, b - 4]) {
-      stampTimberStrut(g, fx, GRADE + 5, z0, fx, DECK_Y - 6, z1, 1, m.oakBeam);
-      stampTimberStrut(g, fx, DECK_Y - 6, z0, fx, GRADE + 5, z1, 1, m.oakBeam);
+      stampTimberStrut(g, fx, GRADE + 5, z0, fx, DECK_Y - 6, z1, 1, m.oakBeam, 'timber');
+      stampTimberStrut(g, fx, DECK_Y - 6, z0, fx, GRADE + 5, z1, 1, m.oakBeam, 'timber');
     }
   }
   // Full-width T-head heavy oak plank deck (x = a..b, z = 144..204)
-  fillRegion(g, a, DECK_Y - 2, 144, b, DECK_Y, d, m.oakPlank);
-  fillRegion(g, a, DECK_Y + 1, 144, a + 3, DECK_Y + 3, d, m.tarredOak);
-  fillRegion(g, b - 3, DECK_Y + 1, 144, b, DECK_Y + 3, d, m.tarredOak);
-  fillRegion(g, a, DECK_Y + 1, d - 3, b, DECK_Y + 3, d, m.tarredOak);
+  fillRegion(g, a, DECK_Y - 2, 144, b, DECK_Y, d, m.oakPlank, 'timber');
+  fillRegion(g, a, DECK_Y + 1, 144, a + 3, DECK_Y + 3, d, m.tarredOak, 'timber');
+  fillRegion(g, b - 3, DECK_Y + 1, 144, b, DECK_Y + 3, d, m.tarredOak, 'timber');
+  fillRegion(g, a, DECK_Y + 1, d - 3, b, DECK_Y + 3, d, m.tarredOak, 'timber');
 
   // Heavy oak rubbing fender pilings along seaward +Z and outer T-head flanks
   for (let fx = a + 8; fx <= b - 8; fx += 18) {
@@ -488,8 +489,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     stampFenderPiling(g, b + 2, fz, DECK_Y + 12, m, isFar);
   }
   // Horizontal oak rubbing wales tying seaward fenders
-  fillRegion(g, a + 4, DECK_Y - 8, d + 1, b - 4, DECK_Y - 5, d + 3, m.oakBeam);
-  fillRegion(g, a + 4, GRADE + 6, d + 1, b - 4, GRADE + 9, d + 3, m.tarredOak);
+  fillRegion(g, a + 4, DECK_Y - 8, d + 1, b - 4, DECK_Y - 5, d + 3, m.oakBeam, 'timber');
+  fillRegion(g, a + 4, GRADE + 6, d + 1, b - 4, GRADE + 9, d + 3, m.tarredOak, 'timber');
 
   // Six cast-iron mushroom mooring bollards along berthing edges
   for (const [bx, bz] of [
@@ -518,32 +519,32 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const wMidZ = Math.floor((wZ0 + wZ1) / 2); // 88
 
   // Lower dressed coastal stone knee-wall + upper timber-framed plaster walls
-  fillRegion(g, wX0, DECK_Y + 1, wZ0, wX1, DECK_Y + 16, wZ0 + 3, m.graniteMid);
-  fillRegion(g, wX0, DECK_Y + 1, wZ1 - 3, wX1, DECK_Y + 16, wZ1, m.graniteMid);
-  fillRegion(g, wX0, DECK_Y + 1, wZ0, wX0 + 3, DECK_Y + 16, wZ1, m.graniteMid);
-  fillRegion(g, wX1 - 3, DECK_Y + 1, wZ0, wX1, DECK_Y + 16, wZ1, m.graniteMid);
+  fillRegion(g, wX0, DECK_Y + 1, wZ0, wX1, DECK_Y + 16, wZ0 + 3, m.graniteMid, 'ashlar');
+  fillRegion(g, wX0, DECK_Y + 1, wZ1 - 3, wX1, DECK_Y + 16, wZ1, m.graniteMid, 'ashlar');
+  fillRegion(g, wX0, DECK_Y + 1, wZ0, wX0 + 3, DECK_Y + 16, wZ1, m.graniteMid, 'ashlar');
+  fillRegion(g, wX1 - 3, DECK_Y + 1, wZ0, wX1, DECK_Y + 16, wZ1, m.graniteMid, 'ashlar');
 
-  fillRegion(g, wX0, DECK_Y + 17, wZ0, wX1, WATCH_PLATE_Y, wZ0 + 3, m.plasterWarm);
-  fillRegion(g, wX0, DECK_Y + 17, wZ1 - 3, wX1, WATCH_PLATE_Y, wZ1, m.plasterWarm);
-  fillRegion(g, wX0, DECK_Y + 17, wZ0, wX0 + 3, WATCH_PLATE_Y, wZ1, m.plasterWarm);
-  fillRegion(g, wX1 - 3, DECK_Y + 17, wZ0, wX1, WATCH_PLATE_Y, wZ1, m.plasterWarm);
+  fillRegion(g, wX0, DECK_Y + 17, wZ0, wX1, WATCH_PLATE_Y, wZ0 + 3, m.plasterWarm, 'plaster');
+  fillRegion(g, wX0, DECK_Y + 17, wZ1 - 3, wX1, WATCH_PLATE_Y, wZ1, m.plasterWarm, 'plaster');
+  fillRegion(g, wX0, DECK_Y + 17, wZ0, wX0 + 3, WATCH_PLATE_Y, wZ1, m.plasterWarm, 'plaster');
+  fillRegion(g, wX1 - 3, DECK_Y + 17, wZ0, wX1, WATCH_PLATE_Y, wZ1, m.plasterWarm, 'plaster');
   clearRegion(g, wX0 + 4, DECK_Y + 1, wZ0 + 4, wX1 - 4, WATCH_PLATE_Y - 2, wZ1 - 4);
 
   // Heavy exposed tarred-oak corner posts, mid-studs & horizontal wall-plate timber framing
   for (const tx of [wX0, wMidX, wX1]) {
-    fillRegion(g, tx - 1, DECK_Y + 1, wZ0 - 1, tx + 1, WATCH_PLATE_Y, wZ0 + 1, m.tarredOak);
-    fillRegion(g, tx - 1, DECK_Y + 1, wZ1 - 1, tx + 1, WATCH_PLATE_Y, wZ1 + 1, m.tarredOak);
+    fillRegion(g, tx - 1, DECK_Y + 1, wZ0 - 1, tx + 1, WATCH_PLATE_Y, wZ0 + 1, m.tarredOak, 'timber');
+    fillRegion(g, tx - 1, DECK_Y + 1, wZ1 - 1, tx + 1, WATCH_PLATE_Y, wZ1 + 1, m.tarredOak, 'timber');
   }
   for (const tz of [wZ0, wMidZ, wZ1]) {
-    fillRegion(g, wX0 - 1, DECK_Y + 1, tz - 1, wX0 + 1, WATCH_PLATE_Y, tz + 1, m.tarredOak);
-    fillRegion(g, wX1 - 1, DECK_Y + 1, tz - 1, wX1 + 1, WATCH_PLATE_Y, tz + 1, m.tarredOak);
+    fillRegion(g, wX0 - 1, DECK_Y + 1, tz - 1, wX0 + 1, WATCH_PLATE_Y, tz + 1, m.tarredOak, 'timber');
+    fillRegion(g, wX1 - 1, DECK_Y + 1, tz - 1, wX1 + 1, WATCH_PLATE_Y, tz + 1, m.tarredOak, 'timber');
   }
-  fillRegion(g, wX0 - 1, DECK_Y + 16, wZ0 - 1, wX1 + 1, DECK_Y + 18, wZ1 + 1, m.oakBeam);
+  fillRegion(g, wX0 - 1, DECK_Y + 16, wZ0 - 1, wX1 + 1, DECK_Y + 18, wZ1 + 1, m.oakBeam, 'timber');
   clearRegion(g, wX0 + 4, DECK_Y + 16, wZ0 + 4, wX1 - 4, DECK_Y + 18, wZ1 - 4);
 
   // Wide passable doorway on +X watchhouse wall opening directly onto jetty deck
   clearRegion(g, wX1 - 5, DECK_Y + 1, wMidZ - 11, wX1 + 2, DECK_Y + 38, wMidZ + 11);
-  fillRegion(g, wX1 - 2, DECK_Y + 38, wMidZ - 13, wX1 + 2, DECK_Y + 41, wMidZ + 13, m.oakBeam);
+  fillRegion(g, wX1 - 2, DECK_Y + 38, wMidZ - 13, wX1 + 2, DECK_Y + 41, wMidZ + 13, m.oakBeam, 'timber');
 
   // Recessed glazed harbor watchhouse windows (`glassPanes`) on -X, -Z, +Z walls
   stampWatchWindowX(g, wZ0 + 14, DECK_Y + 20, 18, 5, wX0, -1, m, panes, isFar);
@@ -555,33 +556,33 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const wHalfX = Math.floor((wX1 - wX0) / 2) + 5; // 25
   for (let dx = 0; dx <= wHalfX; dx += 1) {
     const ry = WATCH_PLATE_Y + Math.round((wHalfX - dx) * 0.85);
-    fillRegion(g, wMidX - dx, ry - 1, wZ0 - 5, wMidX - dx, ry + 1, wZ1 + 5, m.slateRoof);
-    fillRegion(g, wMidX + dx, ry - 1, wZ0 - 5, wMidX + dx, ry + 1, wZ1 + 5, m.slateRoof);
+    fillRegion(g, wMidX - dx, ry - 1, wZ0 - 5, wMidX - dx, ry + 1, wZ1 + 5, m.slateRoof, 'tile');
+    fillRegion(g, wMidX + dx, ry - 1, wZ0 - 5, wMidX + dx, ry + 1, wZ1 + 5, m.slateRoof, 'tile');
     // Gable end timber-and-plaster infill
     if (dx <= wHalfX - 5) {
-      fillRegion(g, wMidX - dx, WATCH_PLATE_Y, wZ0, wMidX - dx, ry - 1, wZ0 + 3, m.plasterWarm);
-      fillRegion(g, wMidX + dx, WATCH_PLATE_Y, wZ0, wMidX + dx, ry - 1, wZ0 + 3, m.plasterWarm);
-      fillRegion(g, wMidX - dx, WATCH_PLATE_Y, wZ1 - 3, wMidX - dx, ry - 1, wZ1, m.plasterWarm);
-      fillRegion(g, wMidX + dx, WATCH_PLATE_Y, wZ1 - 3, wMidX + dx, ry - 1, wZ1, m.plasterWarm);
+      fillRegion(g, wMidX - dx, WATCH_PLATE_Y, wZ0, wMidX - dx, ry - 1, wZ0 + 3, m.plasterWarm, 'plaster');
+      fillRegion(g, wMidX + dx, WATCH_PLATE_Y, wZ0, wMidX + dx, ry - 1, wZ0 + 3, m.plasterWarm, 'plaster');
+      fillRegion(g, wMidX - dx, WATCH_PLATE_Y, wZ1 - 3, wMidX - dx, ry - 1, wZ1, m.plasterWarm, 'plaster');
+      fillRegion(g, wMidX + dx, WATCH_PLATE_Y, wZ1 - 3, wMidX + dx, ry - 1, wZ1, m.plasterWarm, 'plaster');
     }
   }
   const wRidgeY = WATCH_PLATE_Y + Math.round(wHalfX * 0.85);
-  fillRegion(g, wMidX - 1, wRidgeY + 1, wZ0 - 5, wMidX + 1, wRidgeY + 3, wZ1 + 5, m.slateDark);
+  fillRegion(g, wMidX - 1, wRidgeY + 1, wZ0 - 5, wMidX + 1, wRidgeY + 3, wZ1 + 5, m.slateDark, 'tile');
   // Coastal granite chimney flue on -Z watchhouse flank
-  fillRegion(g, wX0 + 4, DECK_Y + 1, wZ0 + 4, wX0 + 11, wRidgeY + 12, wZ0 + 11, m.graniteMid);
-  fillRegion(g, wX0 + 3, wRidgeY + 11, wZ0 + 3, wX0 + 12, wRidgeY + 13, wZ0 + 12, m.capstone);
+  fillRegion(g, wX0 + 4, DECK_Y + 1, wZ0 + 4, wX0 + 11, wRidgeY + 12, wZ0 + 11, m.graniteMid, 'ashlar');
+  fillRegion(g, wX0 + 3, wRidgeY + 11, wZ0 + 3, wX0 + 12, wRidgeY + 13, wZ0 + 12, m.capstone, 'ashlar');
 
   // Opposite (+X) Cantilevered Timber Cargo-Weighing Canopy & Sailcloth Awning (`货棚帆布`)
   const canX0 = b - 34; // 110
   const canX1 = b - 10; // 134
   for (const cz of [70, 96, 122]) {
-    fillRegion(g, canX1 - 2, DECK_Y + 1, cz - 2, canX1 + 2, DECK_Y + 42, cz + 2, m.tarredOak);
+    fillRegion(g, canX1 - 2, DECK_Y + 1, cz - 2, canX1 + 2, DECK_Y + 42, cz + 2, m.tarredOak, 'timber');
     // Cantilevered horizontal timber outrigger beam projecting over cargo staging bay
-    fillRegion(g, canX0, DECK_Y + 38, cz - 1, canX1 + 3, DECK_Y + 41, cz + 1, m.oakBeam);
-    stampTimberStrut(g, canX1, DECK_Y + 24, cz, canX0 + 8, DECK_Y + 38, cz, 1, m.oakPlank);
+    fillRegion(g, canX0, DECK_Y + 38, cz - 1, canX1 + 3, DECK_Y + 41, cz + 1, m.oakBeam, 'timber');
+    stampTimberStrut(g, canX1, DECK_Y + 24, cz, canX0 + 8, DECK_Y + 38, cz, 1, m.oakPlank, 'timber');
   }
-  fillRegion(g, canX0, DECK_Y + 41, 68, canX0 + 2, DECK_Y + 43, 124, m.oakPlank);
-  fillRegion(g, canX1 - 1, DECK_Y + 42, 68, canX1 + 2, DECK_Y + 44, 124, m.oakBeam);
+  fillRegion(g, canX0, DECK_Y + 41, 68, canX0 + 2, DECK_Y + 43, 124, m.oakPlank, 'timber');
+  fillRegion(g, canX1 - 1, DECK_Y + 42, 68, canX1 + 2, DECK_Y + 44, 124, m.oakBeam, 'timber');
   // Two animated sailcloth cargo canopy sheets (`clothParts`)
   clothRaw.push(
     { gx: (canX0 + canX1) * 0.5, gy: DECK_Y + 41, gz: 83, rot: [Math.PI / 2, 0, 0], size: [+(24 * VS).toFixed(4), +(24 * VS).toFixed(4)], tint: 0xe3d6bd, pin: 'top', amplitude: 0.06, phase: 0.7 },
@@ -596,29 +597,29 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const crBaseY = DECK_Y + 1;
 
   // Massive octagonal iron-bound timber & granite slewing turntable pedestal
-  fillRegion(g, crX - 11, crBaseY, crZ - 11, crX + 11, crBaseY + 6, crZ + 11, m.graniteMid);
-  fillRegion(g, crX - 9, crBaseY + 7, crZ - 9, crX + 9, crBaseY + 11, crZ + 9, m.tarredOak);
+  fillRegion(g, crX - 11, crBaseY, crZ - 11, crX + 11, crBaseY + 6, crZ + 11, m.graniteMid, 'ashlar');
+  fillRegion(g, crX - 9, crBaseY + 7, crZ - 9, crX + 9, crBaseY + 11, crZ + 9, m.tarredOak, 'timber');
   fillRegion(g, crX - 10, crBaseY + 9, crZ - 10, crX + 10, crBaseY + 10, crZ + 10, m.ironDark, MAT_METAL);
   fillRegion(g, crX - 7, crBaseY + 12, crZ - 7, crX + 7, crBaseY + 14, crZ + 7, m.ironSteel, MAT_METAL);
 
   // Towering heavy-timber kingpost mast (y = crBaseY+14 .. 176)
   const mastTopY = 176;
-  fillRegion(g, crX - 3, crBaseY + 14, crZ - 3, crX + 3, mastTopY, crZ + 3, m.tarredOak);
+  fillRegion(g, crX - 3, crBaseY + 14, crZ - 3, crX + 3, mastTopY, crZ + 3, m.tarredOak, 'timber');
   // Forged-iron collar bands along derrick mast
   for (let my = crBaseY + 28; my <= mastTopY - 8; my += 22) {
     fillRegion(g, crX - 4, my, crZ - 4, crX + 4, my + 2, crZ + 4, m.ironDark, MAT_METAL);
   }
   // Twin inclined A-frame timber backstays anchoring mast solidly to slewing base
-  stampTimberStrut(g, crX - 9, crBaseY + 10, crZ - 9, crX - 2, mastTopY - 24, crZ - 2, 1, m.oakBeam);
-  stampTimberStrut(g, crX + 9, crBaseY + 10, crZ - 9, crX + 2, mastTopY - 24, crZ - 2, 1, m.oakBeam);
+  stampTimberStrut(g, crX - 9, crBaseY + 10, crZ - 9, crX - 2, mastTopY - 24, crZ - 2, 1, m.oakBeam, 'timber');
+  stampTimberStrut(g, crX + 9, crBaseY + 10, crZ - 9, crX + 2, mastTopY - 24, crZ - 2, 1, m.oakBeam, 'timber');
   // Heavy iron masthead cap & bronze swivel finial
   fillRegion(g, crX - 4, mastTopY, crZ - 4, crX + 4, mastTopY + 3, crZ + 4, m.ironDark, MAT_METAL);
   fillRegion(g, crX - 2, mastTopY + 4, crZ - 2, crX + 2, mastTopY + 8, crZ + 2, m.bronze, MAT_METAL);
 
   // Winch drum housing, wound cable cylinder & spoked iron hand-crank wheel at crane base
   const winchY = crBaseY + 18;
-  fillRegion(g, crX - 7, winchY, crZ - 10, crX + 7, winchY + 9, crZ - 3, m.oakBeam);
-  fillRegion(g, crX - 5, winchY + 2, crZ - 9, crX + 5, winchY + 7, crZ - 4, m.oakLight);
+  fillRegion(g, crX - 7, winchY, crZ - 10, crX + 7, winchY + 9, crZ - 3, m.oakBeam, 'timber');
+  fillRegion(g, crX - 5, winchY + 2, crZ - 9, crX + 5, winchY + 7, crZ - 4, m.oakLight, 'timber');
   fillRegion(g, crX - 9, winchY + 1, crZ - 8, crX - 8, winchY + 8, crZ - 5, m.ironDark, MAT_METAL);
   fillRegion(g, crX + 8, winchY + 1, crZ - 8, crX + 9, winchY + 8, crZ - 5, m.ironDark, MAT_METAL);
   if (!isFar) {
@@ -634,15 +635,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const jibTipY = 164;
   const jibTipZ = 222;
   // Twin lower compression chords of the triangular jib truss
-  stampTimberStrut(g, crX - 3, jibBaseY, crZ + 2, crX - 1, jibTipY, jibTipZ, 1, m.oakBeam);
-  stampTimberStrut(g, crX + 3, jibBaseY, crZ + 2, crX + 1, jibTipY, jibTipZ, 1, m.oakBeam);
+  stampTimberStrut(g, crX - 3, jibBaseY, crZ + 2, crX - 1, jibTipY, jibTipZ, 1, m.oakBeam, 'timber');
+  stampTimberStrut(g, crX + 3, jibBaseY, crZ + 2, crX + 1, jibTipY, jibTipZ, 1, m.oakBeam, 'timber');
   // Upper steel/iron tension tie-rods from masthead (y = 175) down to jib boom tip (z = 222, y = 164)
   stampTimberStrut(g, crX - 2, mastTopY - 1, crZ + 2, crX - 1, jibTipY + 2, jibTipZ, 1, m.ironSteel, MAT_METAL);
   stampTimberStrut(g, crX + 2, mastTopY - 1, crZ + 2, crX + 1, jibTipY + 2, jibTipZ, 1, m.ironSteel, MAT_METAL);
   // Intermediate triangular truss web cross-braces between lower jib boom and mast/tie-rods
   if (!isFar) {
-    stampTimberStrut(g, crX, jibBaseY + 22, crZ + 14, crX, mastTopY - 10, crZ + 14, 1, m.oakPlank);
-    stampTimberStrut(g, crX, jibBaseY + 44, crZ + 28, crX, mastTopY - 12, crZ + 28, 1, m.oakPlank);
+    stampTimberStrut(g, crX, jibBaseY + 22, crZ + 14, crX, mastTopY - 10, crZ + 14, 1, m.oakPlank, 'timber');
+    stampTimberStrut(g, crX, jibBaseY + 44, crZ + 28, crX, mastTopY - 12, crZ + 28, 1, m.oakPlank, 'timber');
   }
   // Boom tip iron head-sheave pulley block, taut hoist chain & heavy cargo hook (100% 6-connected!)
   fillRegion(g, crX - 3, jibTipY - 4, jibTipZ - 3, crX + 3, jibTipY + 3, jibTipZ + 2, m.ironDark, MAT_METAL);

@@ -455,6 +455,29 @@ export function build(ctx = {}) {
     oral: mouth.meta,
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = builder.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  builder.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'skin_living';
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+    });
+  };
+
   const { part: add, eyeSet, eyeBox, eyeClear } = createEyeSculptor(builder);
 
   // 1. Torso: Streamlined Emerald Frog Back & Cream Belly

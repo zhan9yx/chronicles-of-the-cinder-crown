@@ -137,14 +137,16 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+let _activeMatKeyMap = null;
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
   const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
   const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
   const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.box(ax, ay, az, bx, by, bz, color, mat);
+  const resolvedMat = mat ?? (_activeMatKeyMap && _activeMatKeyMap.get(color)) ?? 'ashlar';
+  g.box(ax, ay, az, bx, by, bz, color, resolvedMat);
 }
 
 function coarsePaint(kind, base, step = 4) {
@@ -515,6 +517,40 @@ function _buildRoomKitBase(ctx = {}) {
     bannerIndigo: 0x2f5173,
     bannerOchre: 0xc48b35,
   };
+  _activeMatKeyMap = new Map([
+    [P.foundationDark, 'ashlar'],
+    [P.plazaPaver, 'ashlar'],
+    [P.plazaBorder, 'ashlar'],
+    [P.plazaWheelStone, 'ashlar'],
+    [P.plinthStone, 'ashlar'],
+    [P.plinthDark, 'ashlar'],
+    [P.carvedStone, 'ashlar'],
+    [P.carvedLight, 'ashlar'],
+    [P.mossAccent, 'foliage'],
+    [P.mossLight, 'foliage'],
+    [P.cedarDark, 'timber'],
+    [P.cedarMain, 'timber'],
+    [P.cedarWarm, 'timber'],
+    [P.lacquerRed, 'timber'],
+    [P.lacquerRedBright, 'timber'],
+    [P.beamOchre, 'timber'],
+    [P.beamGold, 'timber'],
+    [P.plaqueBoard, 'timber'],
+    [P.plaqueGold, 'timber'],
+    [P.signWood, 'timber'],
+    [P.signParchment, 'plaster'],
+    [P.tileDark, 'tile'],
+    [P.tileMid, 'tile'],
+    [P.tileRidge, 'tile'],
+    [P.eaveGreen, 'tile'],
+    [P.eaveGold, 'tile'],
+    [P.iron, 'forged_metal'],
+    [P.bronze, 'forged_metal'],
+    [P.bronzeBright, 'forged_metal'],
+    [P.bannerCrimson, 'silk'],
+    [P.bannerIndigo, 'silk'],
+    [P.bannerOchre, 'silk'],
+  ]);
 
   const glassSpecs = [];
   const clothSpecs = [];
@@ -564,8 +600,9 @@ function _buildRoomKitBase(ctx = {}) {
   addStoneDrumPlinth(g, 136, CZ, P);
 
   // Outer wing column stepped stone plinths (x = 24 and x = 168, z = 56) with ArchitecturalRelief pier relief
-  const frontPierFrame = wallFrame(g, 'front', CZ);
-  const rearPierFrame = wallFrame(g, 'rear', CZ);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
+  const frontPierFrame = _wrapStamp(wallFrame(g, 'front', CZ));
+  const rearPierFrame = _wrapStamp(wallFrame(g, 'rear', CZ));
   for (const wx of [24, 168]) {
     steppedPier(frontPierFrame, { center: wx, base: 5, spring: 19, half: 4, stone: P.plinthStone, trim: P.carvedLight });
     steppedPier(rearPierFrame, { center: wx, base: 5, spring: 19, half: 4, stone: P.plinthStone, trim: P.carvedLight });

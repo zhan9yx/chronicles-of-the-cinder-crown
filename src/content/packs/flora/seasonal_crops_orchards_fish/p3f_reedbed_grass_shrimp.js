@@ -232,19 +232,19 @@ const MOTION_PROFILE = Object.freeze({
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
   carapaceShell: Object.freeze({
-    channel: 'translucent_crystal',
+    channel: 'glass',
     colorHex: 0x9ad4b0,
     roughness: 0.18,
     opacity: 0.76,
   }),
   innerTint: Object.freeze({
-    channel: 'translucent_gel',
+    channel: 'glass',
     colorHex: 0xc6e288,
     roughness: 0.24,
     opacity: 0.82,
   }),
   tailFan: Object.freeze({
-    channel: 'translucent_crystal',
+    channel: 'glass',
     colorHex: 0x8cc9a4,
     roughness: 0.16,
     opacity: 0.72,
@@ -253,15 +253,15 @@ const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
 
 function makePalette() {
   return {
-    jadeShell: paint('glaze', 0x9ad4b0),
-    jadePale: paint('glaze', 0xc2ead0),
-    reedStripe: paint('glaze', 0x5c9a74),
-    mossSpine: paint('glaze', 0x467c5c),
-    innerAmber: paint('glaze', 0xc6e288),
-    legJade: paint('glaze', 0xb6e0c4),
-    tailEdge: paint('glaze', 0xd6e8a6),
-    eyeBlack: paint('glaze', 0x101414),
-    eyeGlint: paint('glaze', 0xecfff2),
+    jadeShell: paint('scale', 0x9ad4b0),
+    jadePale: paint('scale', 0xc2ead0),
+    reedStripe: paint('scale', 0x5c9a74),
+    mossSpine: paint('scale', 0x467c5c),
+    innerAmber: paint('scale', 0xc6e288),
+    legJade: paint('scale', 0xb6e0c4),
+    tailEdge: paint('scale', 0xd6e8a6),
+    eyeBlack: paint('scale', 0x101414),
+    eyeGlint: paint('scale', 0xecfff2),
     oralGumHex: 0x7cb896,
     oralPalateHex: 0x5e9878,
     oralTongueHex: 0x9ed4b4,
@@ -450,6 +450,42 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
+  const _pbrOrigBone = r.bone.bind(r);
+const _pbrClassify = (name, r, g, b, maxC, minC, lum) => {
+  if (name.includes('antenna')) return 'scale';
+  if (name.includes('jaw') || name.includes('claw') || name.includes('leg')) return 'glass';
+  return 'glass';
+};
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'glass';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if ((_v >>> 24) !== 1) continue;
+        const _r = (_v >>> 16) & 255;
+        const _g = (_v >>> 8) & 255;
+        const _b = _v & 255;
+        const _maxC = _r > _g ? (_r > _b ? _r : _b) : (_g > _b ? _g : _b);
+        const _minC = _r < _g ? (_r < _b ? _r : _b) : (_g < _b ? _g : _b);
+        const _lum = (_r * 299 + _g * 587 + _b * 114) / 1000;
+        const _key = _pbrClassify(_nm, _r, _g, _b, _maxC, _minC, _lum);
+        if (_key !== _prim) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | (_v & 0x00ffffff);
+        }
+      }
+    }
+    return _out;
+  });
+};
+r.bone = _pbrBone;
   const part = sculptor({ bone: r.bone });
 
   // 1. Cephalothorax (thin translucent reed-green carapace, finely serrated rostrum, glossy black stalked eyes)
@@ -661,6 +697,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
     return res;
   };
+  const _applyShrimpMat = (node, key) => {
+    if (!node || !Array.isArray(node.buffers)) return;
+    for (const buf of node.buffers) {
+      if (buf.materialKey === 'eye_cornea' || buf.materialKey === 'eyelid_skin') continue;
+      buf.materialKey = key;
+    }
+  };
+  for (const _bn of ['cephalothorax', 'spine_01', 'spine_02', 'spine_03', 'tail_01', 'tail_02']) {
+    _applyShrimpMat(out.joints?.[_bn], 'glass');
+  }
+  for (const _bn of ['antenna_L', 'antenna_R']) {
+    _applyShrimpMat(out.joints?.[_bn], 'scale');
+  }
   out.specialMaterialChannels = SPECIAL_MATERIAL_CHANNELS;
   return out;
 }

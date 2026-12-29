@@ -213,8 +213,8 @@ function coarsePaint(kind, base, step = 4) {
 function addLampStandard(g, cx, baseY, cz, P, tall = false) {
   const shaftH = tall ? 28 : 22;
   // Stone pedestal die & moulded cap on top of parapet pier
-  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 3, cz + 3, P.limestoneQuoin);
-  clampBox(g, cx - 2, baseY + 4, cz - 2, cx + 2, baseY + 6, cz + 2, P.limestoneBright);
+  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 3, cz + 3, P.limestoneQuoin, 'ashlar');
+  clampBox(g, cx - 2, baseY + 4, cz - 2, cx + 2, baseY + 6, cz + 2, P.limestoneBright, 'ashlar');
   // Wrought-iron base collar & fluted post
   const ironY0 = baseY + 7;
   const ironTop = ironY0 + shaftH;
@@ -269,7 +269,7 @@ function addBridgeheadRelievingArcade(g, stamp, face, plane, P) {
     const xB = plane + sign * 0;
     if (side) {
       g.clearBox(Math.min(xA, xB), 14, cz - halfW, Math.max(xA, xB), 44, cz + halfW);
-      clampBox(g, plane + sign * -4, 14, cz - halfW, plane + sign * -3, 44, cz + halfW, P.redBrickDark);
+      clampBox(g, plane + sign * -4, 14, cz - halfW, plane + sign * -3, 44, cz + halfW, P.redBrickDark, 'ashlar');
     }
     // Stone voussoir relieving arch ring over the recessed niche
     archRing(stamp, {
@@ -398,40 +398,40 @@ function _buildRoomKitBase(ctx = {}) {
   // 1. GROUNDED DRY-STONE RIVERBED FOOTINGS & ABUTMENT APRONS (y = 0..5)
   // =========================================================================
   // Dry-stone cobbled riverbed apron under both arches (y = 0..2, ZERO painted water!)
-  clampBox(g, 38, 0, 8, 206, 2, 106, P.riverbedCobble);
+  clampBox(g, 38, 0, 8, 206, 2, 106, P.riverbedCobble, 'stone');
   // Subtle sunken dry-stone channel gutters along riverbed centers
   for (const ax of [WEST_ARCH_CX, EAST_ARCH_CX]) {
     for (let z = 10; z <= 104; z += 8) {
-      clampBox(g, ax - 18, 2, z, ax + 18, 2, z + 3, P.riverbedDark);
+      clampBox(g, ax - 18, 2, z, ax + 18, 2, z + 3, P.riverbedDark, 'stone');
     }
   }
   // West abutment solid foundation footing (x = 2..40, z = 6..108, y = 0..5)
-  clampBox(g, 2, 0, 6, 40, 5, 108, P.plinthDark);
+  clampBox(g, 2, 0, 6, 40, 5, 108, P.plinthDark, 'ashlar');
   // East abutment solid foundation footing (x = 204..241, z = 6..108, y = 0..5)
-  clampBox(g, 204, 0, 6, 241, 5, 108, P.plinthDark);
+  clampBox(g, 204, 0, 6, 241, 5, 108, P.plinthDark, 'ashlar');
   // Center pier broad foundation footing pad (x = 104..140, z = 2..111, y = 0..5)
-  clampBox(g, 104, 0, 12, 140, 5, 102, P.plinthDark);
+  clampBox(g, 104, 0, 12, 140, 5, 102, P.plinthDark, 'ashlar');
   // Pointed footing aprons under the North and South cutwater starlings reaching z = 2 and z = 111
   for (let dz = 0; dz <= 12; dz += 1) {
     const hw = Math.max(2, Math.round(16 * (1 - dz / 13)));
-    clampBox(g, PIER_CX - hw, 0, 12 - dz, PIER_CX + hw, 5, 12 - dz, P.plinthDark);
-    clampBox(g, PIER_CX - hw, 0, 101 + dz, PIER_CX + hw, 5, 101 + dz, P.plinthDark);
+    clampBox(g, PIER_CX - hw, 0, 12 - dz, PIER_CX + hw, 5, 12 - dz, P.plinthDark, 'ashlar');
+    clampBox(g, PIER_CX - hw, 0, 101 + dz, PIER_CX + hw, 5, 101 + dz, P.plinthDark, 'ashlar');
   }
 
   // =========================================================================
   // 2. MAIN RED-BRICK BRIDGE MASS & TWIN SEMICIRCULAR ARCH VAULTS
   // =========================================================================
   // Solid brick bridge body between abutments (x = a..b, y = grade..DECK_Y, z = c..d)
-  clampBox(g, a, grade, c, b, DECK_Y, d, P.redBrick);
+  clampBox(g, a, grade, c, b, DECK_Y, d, P.redBrick, 'ashlar');
 
   // Dressed pale limestone lower pier jackets & abutment plinths (y = 6..15)
-  clampBox(g, a, grade, c, 40, 15, d, P.limestoneBody);
-  clampBox(g, 204, grade, c, b, 15, d, P.limestoneBody);
-  clampBox(g, 106, grade, c, 138, 18, d, P.limestoneBody);
+  clampBox(g, a, grade, c, 40, 15, d, P.limestoneBody, 'ashlar');
+  clampBox(g, 204, grade, c, b, 15, d, P.limestoneBody, 'ashlar');
+  clampBox(g, 106, grade, c, 138, 18, d, P.limestoneBody, 'ashlar');
   // Moss-kissed damp waterline stone course at y = 6..8 on pier bases
-  clampBox(g, 105, 6, c - 1, 139, 8, d + 1, P.plinthStone);
-  clampBox(g, 38, 6, c - 1, 41, 8, d + 1, P.mossAccent);
-  clampBox(g, 203, 6, c - 1, 206, 8, d + 1, P.mossAccent);
+  clampBox(g, 105, 6, c - 1, 139, 8, d + 1, P.plinthStone, 'ashlar');
+  clampBox(g, 38, 6, c - 1, 41, 8, d + 1, P.mossAccent, 'foliage');
+  clampBox(g, 203, 6, c - 1, 206, 8, d + 1, P.mossAccent, 'foliage');
 
   // Carve the twin semicircular open arch barrels cleanly through the full bridge width (z = c-1..d+1)
   for (const archCx of [WEST_ARCH_CX, EAST_ARCH_CX]) {
@@ -448,7 +448,7 @@ function _buildRoomKitBase(ctx = {}) {
       const hOuter = Math.floor(Math.sqrt(Math.max(0, ribOuter * ribOuter - dx * dx)));
       for (const rz of [c + 12, c + 30, c + 52, c + 70]) {
         if (h > 2 && hOuter > h) {
-          clampBox(g, archCx + dx, ARCH_SPRING_Y + h, rz, archCx + dx, ARCH_SPRING_Y + h + 1, rz + 3, P.redBrickDark);
+          clampBox(g, archCx + dx, ARCH_SPRING_Y + h, rz, archCx + dx, ARCH_SPRING_Y + h + 1, rz + 3, P.redBrickDark, 'ashlar');
         }
       }
     }
@@ -465,56 +465,71 @@ function _buildRoomKitBase(ctx = {}) {
     for (let y = 6; y <= 46; y += 1) {
       const band = y % 6 === 0 ? P.limestoneBright : y % 6 === 3 ? P.limestoneQuoin : P.limestoneBody;
       const stepOut = y % 6 === 0 ? 1 : 0;
-      clampBox(g, PIER_CX - hw - stepOut, y, c - dz, PIER_CX + hw + stepOut, y, c - dz, band);
-      clampBox(g, PIER_CX - hw - stepOut, y, d + dz, PIER_CX + hw + stepOut, y, d + dz, band);
+      clampBox(g, PIER_CX - hw - stepOut, y, c - dz, PIER_CX + hw + stepOut, y, c - dz, band, 'ashlar');
+      clampBox(g, PIER_CX - hw - stepOut, y, d + dz, PIER_CX + hw + stepOut, y, d + dz, band, 'ashlar');
     }
     // Corbelled stone hood & water-break cap (y = 47..54) supporting the triangular refuge bay
     const capHw = Math.min(15, hw + 2);
-    clampBox(g, PIER_CX - capHw, 47, c - dz, PIER_CX + capHw, 50, c - dz, P.limestoneQuoin);
-    clampBox(g, PIER_CX - capHw, 51, c - dz, PIER_CX + capHw, 54, c - dz, P.limestoneBright);
-    clampBox(g, PIER_CX - capHw, 47, d + dz, PIER_CX + capHw, 50, d + dz, P.limestoneQuoin);
-    clampBox(g, PIER_CX - capHw, 51, d + dz, PIER_CX + capHw, 54, d + dz, P.limestoneBright);
+    clampBox(g, PIER_CX - capHw, 47, c - dz, PIER_CX + capHw, 50, c - dz, P.limestoneQuoin, 'ashlar');
+    clampBox(g, PIER_CX - capHw, 51, c - dz, PIER_CX + capHw, 54, c - dz, P.limestoneBright, 'ashlar');
+    clampBox(g, PIER_CX - capHw, 47, d + dz, PIER_CX + capHw, 50, d + dz, P.limestoneQuoin, 'ashlar');
+    clampBox(g, PIER_CX - capHw, 51, d + dz, PIER_CX + capHw, 54, d + dz, P.limestoneBright, 'ashlar');
   }
   // Cutwater vertical limestone nose rib & bronze water-gauge markers
-  clampBox(g, PIER_CX - 1, 6, c - 13, PIER_CX + 1, 46, c - 12, P.limestoneBright);
-  clampBox(g, PIER_CX - 1, 6, d + 12, PIER_CX + 1, 46, d + 13, P.limestoneBright);
+  clampBox(g, PIER_CX - 1, 6, c - 13, PIER_CX + 1, 46, c - 12, P.limestoneBright, 'ashlar');
+  clampBox(g, PIER_CX - 1, 6, d + 12, PIER_CX + 1, 46, d + 13, P.limestoneBright, 'ashlar');
   for (const gy of [12, 20, 28, 36]) {
     clampBox(g, PIER_CX - 1, gy, c - 14, PIER_CX + 1, gy + 1, c - 13, P.bronze, 'forged_metal');
     clampBox(g, PIER_CX - 1, gy, d + 13, PIER_CX + 1, gy + 1, d + 14, P.bronze, 'forged_metal');
   }
+  // Flat-faced limestone heraldic banner escutcheon pilaster on the upper cutwater refuge nose (y = 58..73, x = PIER_CX-5..PIER_CX+5)
+  // crowned by forged-iron & bronze horizontal banner bracket bars at y = 72..73 (clear above synthetic y=1.25m portal zone)
+  clampBox(g, PIER_CX - 5, 58, d + 8, PIER_CX + 5, 72, d + 12, P.limestoneQuoin, 'ashlar');
+  clampBox(g, PIER_CX - 4, 59, d + 12, PIER_CX + 4, 71, d + 12, P.limestoneBody, 'ashlar');
+  clampBox(g, PIER_CX - 5, 57, d + 11, PIER_CX + 5, 58, d + 13, P.limestoneBright, 'ashlar');
+  clampBox(g, PIER_CX - 5, 72, d + 12, PIER_CX + 5, 73, d + 13, P.bronze, 'brass');
+  clampBox(g, PIER_CX - 6, 72, d + 12, PIER_CX - 5, 73, d + 13, P.ironDark, 'forged_metal');
+  clampBox(g, PIER_CX + 5, 72, d + 12, PIER_CX + 6, 73, d + 13, P.ironDark, 'forged_metal');
+
+  clampBox(g, PIER_CX - 5, 58, c - 12, PIER_CX + 5, 72, c - 8, P.limestoneQuoin, 'ashlar');
+  clampBox(g, PIER_CX - 4, 59, c - 12, PIER_CX + 4, 71, c - 12, P.limestoneBody, 'ashlar');
+  clampBox(g, PIER_CX - 5, 57, c - 13, PIER_CX + 5, 58, c - 11, P.limestoneBright, 'ashlar');
+  clampBox(g, PIER_CX - 5, 72, c - 13, PIER_CX + 5, 73, c - 12, P.bronze, 'brass');
+  clampBox(g, PIER_CX - 6, 72, c - 13, PIER_CX - 5, 73, c - 12, P.ironDark, 'forged_metal');
+  clampBox(g, PIER_CX + 5, 72, c - 13, PIER_CX + 6, 73, c - 12, P.ironDark, 'forged_metal');
 
   // =========================================================================
   // 4. COBBLESTONE CARRIAGE ROADWAY & RECESSED BRICK PARAPETS + REFUGES
   // =========================================================================
   // Cobblestone carriage deck surface (y = DECK_Y, z = c+6..d-6)
-  clampBox(g, a, DECK_Y, c + 6, b, DECK_Y, d - 6, P.cobbleRoad);
+  clampBox(g, a, DECK_Y, c + 6, b, DECK_Y, d - 6, P.cobbleRoad, 'stone');
   // Subtle road crown & twin pairs of dressed limestone carriage wheel-rut tracks
   for (const tz of [34, 46, 68, 80]) {
-    clampBox(g, a, DECK_Y, tz, b, DECK_Y, tz + 3, P.cobbleTrack);
+    clampBox(g, a, DECK_Y, tz, b, DECK_Y, tz + 3, P.cobbleTrack, 'stone');
   }
   // Center dividing stone kerb strip & roadside drainage gutters
-  clampBox(g, a, DECK_Y, 56, b, DECK_Y, 58, P.limestoneQuoin);
-  clampBox(g, a, DECK_Y, c + 6, b, DECK_Y, c + 8, P.cobbleGutter);
-  clampBox(g, a, DECK_Y, d - 8, b, DECK_Y, d - 6, P.cobbleGutter);
+  clampBox(g, a, DECK_Y, 56, b, DECK_Y, 58, P.limestoneQuoin, 'ashlar');
+  clampBox(g, a, DECK_Y, c + 6, b, DECK_Y, c + 8, P.cobbleGutter, 'stone');
+  clampBox(g, a, DECK_Y, d - 8, b, DECK_Y, d - 6, P.cobbleGutter, 'stone');
 
   // West & East stepped approach aprons reaching x = 8 and x = 235
-  clampBox(g, 8, 6, c, a - 1, DECK_Y, d, P.redBrick);
-  clampBox(g, b + 1, 6, c, 235, DECK_Y, d, P.redBrick);
-  clampBox(g, 8, DECK_Y, c + 6, a - 1, DECK_Y, d - 6, P.cobbleRoad);
-  clampBox(g, b + 1, DECK_Y, c + 6, 235, DECK_Y, d - 6, P.cobbleRoad);
+  clampBox(g, 8, 6, c, a - 1, DECK_Y, d, P.redBrick, 'ashlar');
+  clampBox(g, b + 1, 6, c, 235, DECK_Y, d, P.redBrick, 'ashlar');
+  clampBox(g, 8, DECK_Y, c + 6, a - 1, DECK_Y, d - 6, P.cobbleRoad, 'stone');
+  clampBox(g, b + 1, DECK_Y, c + 6, 235, DECK_Y, d - 6, P.cobbleRoad, 'stone');
   for (const tz of [34, 46, 68, 80]) {
-    clampBox(g, 8, DECK_Y, tz, a - 1, DECK_Y, tz + 3, P.cobbleTrack);
-    clampBox(g, b + 1, DECK_Y, tz, 235, DECK_Y, tz + 3, P.cobbleTrack);
+    clampBox(g, 8, DECK_Y, tz, a - 1, DECK_Y, tz + 3, P.cobbleTrack, 'stone');
+    clampBox(g, b + 1, DECK_Y, tz, 235, DECK_Y, tz + 3, P.cobbleTrack, 'stone');
   }
 
   // Main red-brick parapet walls along North (z = c..c+5) and South (z = d-5..d), y = 55..70
-  clampBox(g, 8, DECK_Y + 1, c, 235, 70, c + 5, P.redBrickWarm);
-  clampBox(g, 8, DECK_Y + 1, d - 5, 235, 70, d, P.redBrickWarm);
+  clampBox(g, 8, DECK_Y + 1, c, 235, 70, c + 5, P.redBrickWarm, 'ashlar');
+  clampBox(g, 8, DECK_Y + 1, d - 5, 235, 70, d, P.redBrickWarm, 'ashlar');
   // Bevelled pale limestone parapet coping stones (y = 71..73)
-  clampBox(g, 7, 71, c - 1, 236, 72, c + 6, P.limestoneBright);
-  clampBox(g, 8, 73, c, 235, 73, c + 5, P.limestoneQuoin);
-  clampBox(g, 7, 71, d - 6, 236, 72, d + 1, P.limestoneBright);
-  clampBox(g, 8, 73, d - 5, 235, 73, d, P.limestoneQuoin);
+  clampBox(g, 7, 71, c - 1, 236, 72, c + 6, P.limestoneBright, 'ashlar');
+  clampBox(g, 8, 73, c, 235, 73, c + 5, P.limestoneQuoin, 'ashlar');
+  clampBox(g, 7, 71, d - 6, 236, 72, d + 1, P.limestoneBright, 'ashlar');
+  clampBox(g, 8, 73, d - 5, 235, 73, d, P.limestoneQuoin, 'ashlar');
 
   // Recessed pedestrian parapet refuges directly above the center cutwater starlings!
   // Open the straight parapet wall at x = 112..132 so pedestrians step out into the triangular refuge
@@ -524,32 +539,33 @@ function _buildRoomKitBase(ctx = {}) {
   for (let dz = 1; dz <= 10; dz += 1) {
     const hw = Math.max(2, Math.round(13 * (1 - dz / 11)));
     // Left and right sloped parapet legs of the refuge
-    clampBox(g, PIER_CX - hw - 3, DECK_Y + 1, c - dz, PIER_CX - hw, 70, c - dz, P.redBrickWarm);
-    clampBox(g, PIER_CX + hw, DECK_Y + 1, c - dz, PIER_CX + hw + 3, 70, c - dz, P.redBrickWarm);
-    clampBox(g, PIER_CX - hw - 4, 71, c - dz, PIER_CX - hw + 1, 73, c - dz, P.limestoneBright);
-    clampBox(g, PIER_CX + hw - 1, 71, c - dz, PIER_CX + hw + 4, 73, c - dz, P.limestoneBright);
+    clampBox(g, PIER_CX - hw - 3, DECK_Y + 1, c - dz, PIER_CX - hw, 70, c - dz, P.redBrickWarm, 'ashlar');
+    clampBox(g, PIER_CX + hw, DECK_Y + 1, c - dz, PIER_CX + hw + 3, 70, c - dz, P.redBrickWarm, 'ashlar');
+    clampBox(g, PIER_CX - hw - 4, 71, c - dz, PIER_CX - hw + 1, 73, c - dz, P.limestoneBright, 'ashlar');
+    clampBox(g, PIER_CX + hw - 1, 71, c - dz, PIER_CX + hw + 4, 73, c - dz, P.limestoneBright, 'ashlar');
 
-    clampBox(g, PIER_CX - hw - 3, DECK_Y + 1, d + dz, PIER_CX - hw, 70, d + dz, P.redBrickWarm);
-    clampBox(g, PIER_CX + hw, DECK_Y + 1, d + dz, PIER_CX + hw + 3, 70, d + dz, P.redBrickWarm);
-    clampBox(g, PIER_CX - hw - 4, 71, d + dz, PIER_CX - hw + 1, 73, d + dz, P.limestoneBright);
-    clampBox(g, PIER_CX + hw - 1, 71, d + dz, PIER_CX + hw + 4, 73, d + dz, P.limestoneBright);
+    clampBox(g, PIER_CX - hw - 3, DECK_Y + 1, d + dz, PIER_CX - hw, 70, d + dz, P.redBrickWarm, 'ashlar');
+    clampBox(g, PIER_CX + hw, DECK_Y + 1, d + dz, PIER_CX + hw + 3, 70, d + dz, P.redBrickWarm, 'ashlar');
+    clampBox(g, PIER_CX - hw - 4, 71, d + dz, PIER_CX - hw + 1, 73, d + dz, P.limestoneBright, 'ashlar');
+    clampBox(g, PIER_CX + hw - 1, 71, d + dz, PIER_CX + hw + 4, 73, d + dz, P.limestoneBright, 'ashlar');
   }
   // Nose cap of each refuge + built-in stone refuge bench inside
-  clampBox(g, PIER_CX - 3, DECK_Y + 1, c - 11, PIER_CX + 3, 70, c - 9, P.limestoneQuoin);
-  clampBox(g, PIER_CX - 4, 71, c - 12, PIER_CX + 4, 73, c - 8, P.limestoneBright);
-  clampBox(g, PIER_CX - 3, DECK_Y + 1, d + 9, PIER_CX + 3, 70, d + 11, P.limestoneQuoin);
-  clampBox(g, PIER_CX - 4, 71, d + 8, PIER_CX + 4, 73, d + 12, P.limestoneBright);
+  clampBox(g, PIER_CX - 3, DECK_Y + 1, c - 11, PIER_CX + 3, 70, c - 9, P.limestoneQuoin, 'ashlar');
+  clampBox(g, PIER_CX - 4, 71, c - 12, PIER_CX + 4, 73, c - 8, P.limestoneBright, 'ashlar');
+  clampBox(g, PIER_CX - 3, DECK_Y + 1, d + 9, PIER_CX + 3, 70, d + 11, P.limestoneQuoin, 'ashlar');
+  clampBox(g, PIER_CX - 4, 71, d + 8, PIER_CX + 4, 73, d + 12, P.limestoneBright, 'ashlar');
   // Stone pedestrian bench inside each refuge
-  clampBox(g, PIER_CX - 6, DECK_Y + 1, c - 5, PIER_CX + 6, DECK_Y + 6, c - 2, P.limestoneQuoin);
-  clampBox(g, PIER_CX - 6, DECK_Y + 1, d + 2, PIER_CX + 6, DECK_Y + 6, d + 5, P.limestoneQuoin);
+  clampBox(g, PIER_CX - 6, DECK_Y + 1, c - 5, PIER_CX + 6, DECK_Y + 6, c - 2, P.limestoneQuoin, 'ashlar');
+  clampBox(g, PIER_CX - 6, DECK_Y + 1, d + 2, PIER_CX + 6, DECK_Y + 6, d + 5, P.limestoneQuoin, 'ashlar');
 
   // =========================================================================
   // 5. FOUR-SIDE TRUE 3D ARCHITECTURAL RELIEF (wallFrame, archRing, steppedPier)
   // =========================================================================
-  const fFront = wallFrame(g, 'front', d);
-  const fRear = wallFrame(g, 'rear', c);
-  const fLeft = wallFrame(g, 'left', 8);
-  const fRight = wallFrame(g, 'right', 235);
+  const stampWithMat = (frame, mat) => (u0, v0, d0, u1, v1, d1, color, key) => frame(u0, v0, d0, u1, v1, d1, color, key ?? mat);
+  const fFront = stampWithMat(wallFrame(g, 'front', d), 'ashlar');
+  const fRear = stampWithMat(wallFrame(g, 'rear', c), 'ashlar');
+  const fLeft = stampWithMat(wallFrame(g, 'left', 8), 'ashlar');
+  const fRight = stampWithMat(wallFrame(g, 'right', 235), 'ashlar');
 
   for (const [stamp, face, plane] of [
     [fFront, 'front', d],
@@ -615,7 +631,7 @@ function _buildRoomKitBase(ctx = {}) {
       const zA = plane + sign * -2;
       const zB = plane + sign * 0;
       g.clearBox(ncx - 5, 18, Math.min(zA, zB), ncx + 5, 42, Math.max(zA, zB));
-      clampBox(g, ncx - 5, 18, plane + sign * -3, ncx + 5, 42, plane + sign * -2, P.redBrickDark);
+      clampBox(g, ncx - 5, 18, plane + sign * -3, ncx + 5, 42, plane + sign * -2, P.redBrickDark, 'ashlar');
       archRing(stamp, {
         center: ncx,
         spring: 36,
@@ -654,10 +670,10 @@ function _buildRoomKitBase(ctx = {}) {
       const zOutA = plane + sign * -2;
       const zOutB = plane + sign * 0;
       g.clearBox(px - 4, 58, Math.min(zOutA, zOutB), px + 4, 67, Math.max(zOutA, zOutB));
-      clampBox(g, px - 4, 58, plane + sign * -2, px + 4, 67, plane + sign * -2, P.redBrickDark);
+      clampBox(g, px - 4, 58, plane + sign * -2, px + 4, 67, plane + sign * -2, P.redBrickDark, 'ashlar');
       // Inner roadway-facing recessed brick panel for rich pedestrian detail
       const zIn = face === 'front' ? d - 5 : c + 5;
-      clampBox(g, px - 4, 58, zIn, px + 4, 67, zIn, P.redBrickDark);
+      clampBox(g, px - 4, 58, zIn, px + 4, 67, zIn, P.redBrickDark, 'ashlar');
       // Projecting brick dentil sill under parapet coping
       stamp(px - 5, 68, 1, px + 5, 69, 2, P.terracottaTrim);
     }
@@ -677,26 +693,26 @@ function _buildRoomKitBase(ctx = {}) {
   const kz0 = 8;
   const kz1 = 36;
   // Solid bastion under-pier from y = 0 to DECK_Y so zero floating geometry
-  clampBox(g, kx0, 0, kz0, kx1, 5, kz1, P.plinthDark);
-  clampBox(g, kx0, 6, kz0, kx1, 16, kz1, P.limestoneBody);
-  clampBox(g, kx0, 17, kz0, kx1, DECK_Y, kz1, P.redBrick);
+  clampBox(g, kx0, 0, kz0, kx1, 5, kz1, P.plinthDark, 'ashlar');
+  clampBox(g, kx0, 6, kz0, kx1, 16, kz1, P.limestoneBody, 'ashlar');
+  clampBox(g, kx0, 17, kz0, kx1, DECK_Y, kz1, P.redBrick, 'ashlar');
   // Rusticated stone bands & projecting pilasters on the kiosk bastion plinth
   for (const by of [10, 18, 26, 34, 42, 50]) {
-    clampBox(g, kx0 - 1, by, kz0 - 2, kx1 + 1, by + 1, kz0, P.limestoneQuoin);
-    clampBox(g, kx0 - 2, by, kz0 - 1, kx0, by + 1, kz1 + 1, P.limestoneQuoin);
+    clampBox(g, kx0 - 1, by, kz0 - 2, kx1 + 1, by + 1, kz0, P.limestoneQuoin, 'ashlar');
+    clampBox(g, kx0 - 2, by, kz0 - 1, kx0, by + 1, kz1 + 1, P.limestoneQuoin, 'ashlar');
   }
   for (const bx of [15, 26, 37]) {
-    clampBox(g, bx - 1, 6, kz0 - 2, bx + 1, 52, kz0, P.limestoneBright);
+    clampBox(g, bx - 1, 6, kz0 - 2, bx + 1, 52, kz0, P.limestoneBright, 'ashlar');
   }
 
   // Kiosk brick walls rising from y = DECK_Y + 1 (55) to KIOSK_PLATE_Y (98)
-  clampBox(g, kx0, DECK_Y + 1, kz0, kx1, KIOSK_PLATE_Y, kz1, P.redBrickWarm);
+  clampBox(g, kx0, DECK_Y + 1, kz0, kx1, KIOSK_PLATE_Y, kz1, P.redBrickWarm, 'ashlar');
   // Carve walkable interior watchroom (x = 16..42, y = 55..96, z = 12..32)
   g.clearBox(kx0 + 4, DECK_Y + 1, kz0 + 4, kx1 - 4, KIOSK_PLATE_Y - 2, kz1 - 4);
   // Interior timber floor & ceiling joists
-  clampBox(g, kx0 + 4, DECK_Y, kz0 + 4, kx1 - 4, DECK_Y, kz1 - 4, P.timberDark);
+  clampBox(g, kx0 + 4, DECK_Y, kz0 + 4, kx1 - 4, DECK_Y, kz1 - 4, P.timberDark, 'timber');
   for (let jx = kx0 + 8; jx <= kx1 - 8; jx += 8) {
-    clampBox(g, jx, KIOSK_PLATE_Y - 3, kz0 + 4, jx + 1, KIOSK_PLATE_Y - 2, kz1 - 4, P.timberDarkFlat);
+    clampBox(g, jx, KIOSK_PLATE_Y - 3, kz0 + 4, jx + 1, KIOSK_PLATE_Y - 2, kz1 - 4, P.timberDarkFlat, 'timber');
   }
 
   // Limestone corner quoins & eave cornice on all 4 sides of the toll kiosk
@@ -704,16 +720,16 @@ function _buildRoomKitBase(ctx = {}) {
     const len = ((y - DECK_Y) / 5) % 2 === 0 ? 5 : 3;
     for (const [cx, dx] of [[kx0, 1], [kx1, -1]]) {
       for (const [cz, dz] of [[kz0, 1], [kz1, -1]]) {
-        clampBox(g, cx, y, cz, cx + dx * len, y + 3, cz + dz * 2, P.limestoneQuoin);
-        clampBox(g, cx, y, cz, cx + dx * 2, y + 3, cz + dz * len, P.limestoneQuoin);
+        clampBox(g, cx, y, cz, cx + dx * len, y + 3, cz + dz * 2, P.limestoneQuoin, 'ashlar');
+        clampBox(g, cx, y, cz, cx + dx * 2, y + 3, cz + dz * len, P.limestoneQuoin, 'ashlar');
       }
     }
   }
-  clampBox(g, kx0 - 2, KIOSK_PLATE_Y - 2, kz0 - 2, kx1 + 2, KIOSK_PLATE_Y, kz1 + 2, P.limestoneBright);
+  clampBox(g, kx0 - 2, KIOSK_PLATE_Y - 2, kz0 - 2, kx1 + 2, KIOSK_PLATE_Y, kz1 + 2, P.limestoneBright, 'ashlar');
 
   // Kiosk South (roadway-facing) arched toll doorway (x = 22..35, y = 55..82) & timber counter
   g.clearBox(22, DECK_Y + 1, kz1 - 4, 35, DECK_Y + 28, kz1 + 2);
-  const fKioskFront = wallFrame(g, 'front', kz1);
+  const fKioskFront = stampWithMat(wallFrame(g, 'front', kz1), 'ashlar');
   archRing(fKioskFront, {
     center: 29,
     spring: 76,
@@ -725,16 +741,16 @@ function _buildRoomKitBase(ctx = {}) {
     key: P.limestoneBright,
   });
   // Carved timber toll counter & ledger inside kiosk
-  clampBox(g, 24, DECK_Y + 1, 27, 35, DECK_Y + 8, 31, P.timberWarm);
-  clampBox(g, 28, DECK_Y + 9, 28, 34, DECK_Y + 9, 30, P.limestoneBright);
+  clampBox(g, 24, DECK_Y + 1, 27, 35, DECK_Y + 8, 31, P.timberWarm, 'timber');
+  clampBox(g, 28, DECK_Y + 9, 28, 34, DECK_Y + 9, 30, P.limestoneBright, 'ashlar');
 
   // Kiosk East (bridge-facing) arched toll collection window with warm recessed glazing
   g.clearBox(kx1 - 4, 65, 16, kx1 + 2, 85, 28);
   clampBox(g, kx1 - 2, 66, 17, kx1 - 2, 84, 27, P.windowGlow, 'emissive_glass');
-  clampBox(g, kx1 - 1, 65, 22, kx1 - 1, 85, 22, P.timberDarkFlat);
-  clampBox(g, kx1 - 1, 75, 16, kx1 - 1, 75, 28, P.timberDarkFlat);
-  clampBox(g, kx1 - 1, 63, 14, kx1 + 2, 64, 30, P.limestoneBright);
-  const fKioskEast = wallFrame(g, 'right', kx1);
+  clampBox(g, kx1 - 1, 65, 22, kx1 - 1, 85, 22, P.timberDarkFlat, 'timber');
+  clampBox(g, kx1 - 1, 75, 16, kx1 - 1, 75, 28, P.timberDarkFlat, 'timber');
+  clampBox(g, kx1 - 1, 63, 14, kx1 + 2, 64, 30, P.limestoneBright, 'ashlar');
+  const fKioskEast = stampWithMat(wallFrame(g, 'right', kx1), 'ashlar');
   archRing(fKioskEast, {
     center: 22,
     spring: 80,
@@ -758,10 +774,10 @@ function _buildRoomKitBase(ctx = {}) {
   // Kiosk West (approach-facing) watch window with warm recessed glazing
   g.clearBox(kx0 - 2, 65, 16, kx0 + 4, 85, 28);
   clampBox(g, kx0 + 2, 66, 17, kx0 + 2, 84, 27, P.windowGlow, 'emissive_glass');
-  clampBox(g, kx0 + 1, 65, 22, kx0 + 1, 85, 22, P.timberDarkFlat);
-  clampBox(g, kx0 + 1, 75, 16, kx0 + 1, 75, 28, P.timberDarkFlat);
-  clampBox(g, kx0 - 2, 63, 14, kx0 + 1, 64, 30, P.limestoneBright);
-  const fKioskWest = wallFrame(g, 'left', kx0);
+  clampBox(g, kx0 + 1, 65, 22, kx0 + 1, 85, 22, P.timberDarkFlat, 'timber');
+  clampBox(g, kx0 + 1, 75, 16, kx0 + 1, 75, 28, P.timberDarkFlat, 'timber');
+  clampBox(g, kx0 - 2, 63, 14, kx0 + 1, 64, 30, P.limestoneBright, 'ashlar');
+  const fKioskWest = stampWithMat(wallFrame(g, 'left', kx0), 'ashlar');
   archRing(fKioskWest, {
     center: 22,
     spring: 80,
@@ -785,10 +801,10 @@ function _buildRoomKitBase(ctx = {}) {
   // Kiosk North (river-facing) watch window with warm recessed glazing
   g.clearBox(20, 65, kz0 - 2, 32, 85, kz0 + 4);
   clampBox(g, 21, 66, kz0 + 2, 31, 84, kz0 + 2, P.windowGlow, 'emissive_glass');
-  clampBox(g, 26, 65, kz0 + 1, 26, 85, kz0 + 1, P.timberDarkFlat);
-  clampBox(g, 20, 75, kz0 + 1, 32, 75, kz0 + 1, P.timberDarkFlat);
-  clampBox(g, 18, 63, kz0 - 2, 34, 64, kz0 + 1, P.limestoneBright);
-  const fKioskNorth = wallFrame(g, 'rear', kz0);
+  clampBox(g, 26, 65, kz0 + 1, 26, 85, kz0 + 1, P.timberDarkFlat, 'timber');
+  clampBox(g, 20, 75, kz0 + 1, 32, 75, kz0 + 1, P.timberDarkFlat, 'timber');
+  clampBox(g, 18, 63, kz0 - 2, 34, 64, kz0 + 1, P.limestoneBright, 'ashlar');
+  const fKioskNorth = stampWithMat(wallFrame(g, 'rear', kz0), 'ashlar');
   archRing(fKioskNorth, {
     center: 26,
     spring: 80,
@@ -823,7 +839,7 @@ function _buildRoomKitBase(ctx = {}) {
       if (t > 1.02) continue;
       const h = KIOSK_PLATE_Y + Math.round(20 * Math.max(0, 1 - t));
       const rib = Math.floor((x + z) / 4) % 2 === 0 ? 1 : 0;
-      clampBox(g, x, Math.max(KIOSK_PLATE_Y, h - 2), z, x, h + rib, z, rib ? P.slateRoof : P.slateRoofAlt);
+      clampBox(g, x, Math.max(KIOSK_PLATE_Y, h - 2), z, x, h + rib, z, rib ? P.slateRoof : P.slateRoofAlt, 'tile');
     }
   }
   // Bronze ridge cap & wrought-iron royal toll pennant mast reaching y = 123
@@ -831,11 +847,11 @@ function _buildRoomKitBase(ctx = {}) {
   clampBox(g, kcx, 120, kcz, kcx, 123, kcz, P.bronzeBright, 'forged_metal');
 
   // Compact brick watchman's hearth & hollow chimney stack at northwest corner of kiosk (x = 16..23, z = 8..15)
-  clampBox(g, 16, DECK_Y + 1, 8, 23, DECK_Y + 18, 15, P.redBrickDark);
+  clampBox(g, 16, DECK_Y + 1, 8, 23, DECK_Y + 18, 15, P.redBrickDark, 'ashlar');
   g.clearBox(18, DECK_Y + 2, 11, 21, DECK_Y + 12, 16);
   clampBox(g, 18, DECK_Y + 2, 11, 21, DECK_Y + 4, 13, P.hearthGlow, 'emissive_glass');
-  clampBox(g, 16, DECK_Y + 19, 8, 23, 122, 15, P.redBrick);
-  clampBox(g, 15, 121, 7, 24, 123, 16, P.limestoneBright);
+  clampBox(g, 16, DECK_Y + 19, 8, 23, 122, 15, P.redBrick, 'ashlar');
+  clampBox(g, 15, 121, 7, 24, 123, 16, P.limestoneBright, 'ashlar');
   // Carve hollow flue channel from hearth throat through chimney crown
   g.clearBox(18, DECK_Y + 8, 10, 21, 125, 13);
 
@@ -861,18 +877,20 @@ function _buildRoomKitBase(ctx = {}) {
       amplitude: 0.06,
     },
     {
-      pos: [PIER_CX, 44, d + 14.2],
-      size: [0.56, 1.05],
+      pos: [PIER_CX, 68.5, d + 13.8],
+      size: [0.54, 0.62],
       tint: P.bannerCrimson,
       pin: 'top',
       amplitude: 0.045,
+      rotation: [0, 0, 0],
     },
     {
-      pos: [PIER_CX, 44, c - 14.2],
-      size: [0.56, 1.05],
+      pos: [PIER_CX, 68.5, c - 13.8],
+      size: [0.54, 0.62],
       tint: P.bannerGold,
       pin: 'top',
       amplitude: 0.045,
+      rotation: [0, Math.PI, 0],
     }
   );
 

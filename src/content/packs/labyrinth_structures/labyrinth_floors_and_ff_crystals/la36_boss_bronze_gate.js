@@ -399,6 +399,10 @@ export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"y
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const detail = (ctx.lodLevel ?? 0) === 0;
   const g = grid(W, H, D, VS);
+  const _origSet = g.set.bind(g);
+  g.set = (x, y, z, col, key) => _origSet(x, y, z, col, key ?? 'ashlar');
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, key) => _origBox(x0, y0, z0, x1, y1, z1, col, key ?? 'ashlar');
 
   // Monumental ancient-empire basalt, granite & embossed bronze palette
   const BASALT_DEEP = 0x24272d;
@@ -415,10 +419,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const plinthShader = imperialAshlar(BASALT_DEEP, BASALT_DARK);
   const wallShader = imperialAshlar(GRANITE_LO, GRANITE_HI);
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
+  const frontStamp = _wrapStamp(wallFrame(g, 'front', D_WALL));
+  const rearStamp = _wrapStamp(wallFrame(g, 'rear', C));
+  const leftStamp = _wrapStamp(wallFrame(g, 'left', A));
+  const rightStamp = _wrapStamp(wallFrame(g, 'right', B));
 
   // =========================================================================
   // 1. GROUNDED TWIN-BASTION PLINTH & THRESHOLD STONE ROAD (gy = 0..GRADE-1)
@@ -816,10 +821,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let z = C + 14; z <= C + 32; z += 1) {
         if (y % 7 === 0 || z === C + 14 || z === C + 32) {
           for (let x = A + 10; x <= A + 18; x += 1) {
-            g.set(x, y, z, y % 14 === 0 ? BRONZE : OAK_DARK, y % 14 === 0 ? 'forged_metal' : undefined);
+            g.set(x, y, z, y % 14 === 0 ? BRONZE : OAK_DARK, y % 14 === 0 ? 'forged_metal' : 'timber');
           }
           for (let x = B - 18; x <= B - 10; x += 1) {
-            g.set(x, y, z, y % 14 === 0 ? BRONZE : OAK_DARK, y % 14 === 0 ? 'forged_metal' : undefined);
+            g.set(x, y, z, y % 14 === 0 ? BRONZE : OAK_DARK, y % 14 === 0 ? 'forged_metal' : 'timber');
           }
         }
       }

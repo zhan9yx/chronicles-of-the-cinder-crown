@@ -326,6 +326,64 @@ export function buildVisual(ctx = {}) {
     },
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = rigHandle.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => (/beak|jaw/.test(n) ? 'plaster' : /foot|leg/.test(n) ? 'scale' : 'feather'))(name);
+    const _palDist = (rgb, hex) => {
+      const dr = ((rgb >>> 16) & 255) - ((hex >>> 16) & 255);
+      const dg = ((rgb >>> 8) & 255) - ((hex >>> 8) & 255);
+      const db = (rgb & 255) - (hex & 255);
+      return dr * dr + dg * dg + db * db;
+    };
+    const _beakHex = [PAL.beakDark, PAL.beakMid, PAL.beakBase];
+    const _legHex = [PAL.legTan, PAL.legShadow];
+    const _oralHex = [PAL.throat, PAL.palate, PAL.gum];
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        if (slot !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        let nextKey = primaryMat;
+        if (/beak|jaw/.test(name)) {
+          nextKey = _oralHex.some((h) => _palDist(rgb, h) <= 36) ? 'skin_living' : 'plaster';
+        } else if (/foot|leg|claw/.test(name)) {
+          if (_palDist(rgb, PAL.clawDark) <= 100) nextKey = 'plaster';
+          else if (_legHex.some((h) => _palDist(rgb, h) <= 400)) nextKey = 'scale';
+          else nextKey = 'scale';
+        } else if (_beakHex.some((h) => _palDist(rgb, h) <= 8) && /head/.test(name)) {
+          nextKey = 'plaster';
+        } else if (_oralHex.some((h) => _palDist(rgb, h) <= 36) && /head/.test(name)) {
+          nextKey = 'skin_living';
+        } else {
+          nextKey = 'feather';
+        }
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(rigHandle);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

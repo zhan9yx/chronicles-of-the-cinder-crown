@@ -308,7 +308,7 @@ const PAL = Object.freeze({
   eyeGlint: 0xf8f8f4,
   gum: 0x2e2420,
   palate: 0x703b43,
-  tongue: 0xc97b84,
+  tongue: 0xc87a83,
 });
 
 function hash3(x, y, z) {
@@ -493,6 +493,55 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  {
+    const _origBone = kernel.bone.bind(kernel);
+    const _w13Primary = () => 'scale';
+    const _w13Oral = [PAL.gum, PAL.palate, PAL.tongue, PAL.gillCleft];
+    const _w13Classify = (bn, rgb, _x, _y, _z, _dims, p) => {
+      if (bn === 'head' || bn === 'jaw') {
+        for (let i = 0; i < _w13Oral.length; i++) {
+          const h = _w13Oral[i];
+          const dr = ((rgb >>> 16) & 255) - ((h >>> 16) & 255);
+          const dg = ((rgb >>> 8) & 255) - ((h >>> 8) & 255);
+          const db = (rgb & 255) - (h & 255);
+          if (dr * dr + dg * dg + db * db === 0) return 'skin_living';
+        }
+      }
+      return p;
+    };
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(kernel);
 
@@ -800,7 +849,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_scale', 'translucent_fin', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['scale', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -311,7 +311,47 @@ function sealLocalGrid(g, ax, ay, az, coreMat) {
 }
 
 function createWorldRig(id, vs, ctx = {}, options = {}) {
-  const { bone, complete } = rig(id, vs, 'avian', ctx, options);
+  const { bone: _origBone, complete } = rig(id, vs, 'avian', ctx, options);
+  const _w13Primary = (bn) => (bn.startsWith('leg_') || bn.startsWith('foot_') ? 'scale' : 'feather');
+  const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+    const r = (rgb >>> 16) & 0xFF, gg = (rgb >>> 8) & 0xFF, b = rgb & 0xFF;
+    const lum = r * 0.299 + gg * 0.587 + b * 0.114;
+    if (bn === 'head' && z >= dims[2] - 5) return 'plaster'; // keratin beak
+    if (bn.startsWith('foot_') && y <= 1 && lum > 110) return 'plaster'; // claws
+    return p;
+  };
+  const bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (!dims || typeof drawFn !== 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+    }
+    return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+      const _p = _w13Primary(boneName);
+      g.materialKeys = [_p];
+      if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+        g._matIndexByKey.set(_p, 1);
+      }
+      drawFn(g);
+      const [dx, dy, dz] = dims;
+      const cells = g.cells;
+      if (cells && typeof g._resolveMatId === 'function') {
+        for (let y = 0; y < dy; y++) {
+          for (let z = 0; z < dz; z++) {
+            for (let x = 0; x < dx; x++) {
+              const idx = x + z * dx + y * dx * dz;
+              const val = cells[idx];
+              if (!val || (val >>> 24) !== 1) continue;
+              const rgb = val & 0xFFFFFF;
+              const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+              if (mk && mk !== _p) {
+                const mid = g._resolveMatId(mk);
+                cells[idx] = ((mid & 0xFF) << 24) | rgb;
+              }
+            }
+          }
+        }
+      }
+    });
+  };
   bone('root', null, [0, 0, 0]);
 
   function wBone(name, parent, pivot, wBox, sculptFn, sealMat = null) {

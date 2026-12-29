@@ -419,6 +419,50 @@ export function buildVisual(ctx = {}) {
     availableActions,
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = model.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  model.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => (/claw/.test(n) ? 'plaster' : /beak|bill|jaw/.test(n) ? 'plaster' : /foot|leg/.test(n) ? 'scale' : 'feather'))(name);
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = ((n, r, g, b, base) => {
+      const rgb = (r << 16) | (g << 8) | b;
+      if (rgb === PALETTE.billOrange || rgb === PALETTE.billHighlight || rgb === PALETTE.billKnob || rgb === PALETTE.billSerration || rgb === PALETTE.billNail || rgb === PALETTE.clawPale) return 'plaster';
+      if (rgb === PALETTE.eyeRing || rgb === PALETTE.gum || rgb === PALETTE.palate || rgb === PALETTE.tongue) return 'skin_living';
+      if (rgb === PALETTE.footOrange || rgb === PALETTE.footWeb || rgb === PALETTE.footShade) return 'scale';
+      if (rgb === PALETTE.snowWhite || rgb === PALETTE.creamWhite || rgb === PALETTE.wingCream || rgb === PALETTE.wingShadow || rgb === PALETTE.bellyShade || rgb === PALETTE.tailBright) return 'feather';
+      return base;
+    })(name, r, gr, b, primaryMat);
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const { part, eyeBox, eyeClear } = createEyeSculptor(model);
 
   // 1. Pelvis / Buoyant Rear Rump (parented to root)

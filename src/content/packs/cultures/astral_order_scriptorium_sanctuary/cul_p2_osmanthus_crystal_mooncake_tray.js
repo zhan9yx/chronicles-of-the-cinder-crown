@@ -88,7 +88,7 @@ function buildAstralLacquerTray(g, pal, isLod1) {
           : y === 1
             ? pal.lacquerMid(x, y, z)
             : pal.lacquerGloss(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -113,9 +113,9 @@ function buildAstralLacquerTray(g, pal, isLod1) {
         const isTopRimGold = y === 5 && dOut > 0.88;
 
         if (isCornerGilt || isTopRimGold) {
-          g.set(x, y, z, isTopRimGold ? pal.giltBright(x, y, z) : pal.giltGold(x, y, z), 'gilded_trim');
+          g.set(x, y, z, isTopRimGold ? pal.giltBright(x, y, z) : pal.giltGold(x, y, z), 'brass');
         } else {
-          g.set(x, y, z, y === 5 ? pal.lacquerGloss(x, y, z) : pal.lacquerMid(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, y === 5 ? pal.lacquerGloss(x, y, z) : pal.lacquerMid(x, y, z), 'glaze');
         }
       }
     }
@@ -134,7 +134,7 @@ function buildAstralLacquerTray(g, pal, isLod1) {
     [CX + 20, CZ + 13],
   ];
   for (const [sx, sz] of stars) {
-    g.set(sx, 2, sz, pal.silverBright(sx, 2, sz), 'gilded_trim');
+    g.set(sx, 2, sz, pal.silverBright(sx, 2, sz), 'brass');
   }
   if (!isLod1) {
     // Connecting fine silver constellation lines (LOD0 only)
@@ -145,7 +145,7 @@ function buildAstralLacquerTray(g, pal, isLod1) {
       [[CX + 14, 2, CZ + 15], [CX + 20, 2, CZ + 13]],
     ];
     for (const line of links) {
-      strand(g, line, pal.silverInlay, 0, 'gilded_trim');
+      strand(g, line, pal.silverInlay, 0, 'brass');
     }
   }
 }
@@ -176,7 +176,7 @@ function buildCeladonSilkDoilies(g, pal) {
           : (dx + dz) % 4 === 0
             ? pal.celadonLight(x, 3, z)
             : pal.celadonMid(x, 3, z);
-        g.set(x, 3, z, col);
+        g.set(x, 3, z, col, 'silk');
       }
     }
   }
@@ -223,7 +223,7 @@ function stampWholeMooncake(g, pal, mx, mz, radius, heightTop, variant, isLod1) 
           col = edgePal(x, y, z);
         }
 
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -239,7 +239,7 @@ function stampWholeMooncake(g, pal, mx, mz, radius, heightTop, variant, isLod1) 
     ];
     for (let i = 0; i < petals.length; i += 1) {
       const [px, py, pz] = petals[i];
-      g.set(px, py, pz, i % 2 === 0 ? pal.osmanthusGold(px, py, pz) : pal.osmanthusBright(px, py, pz));
+      g.set(px, py, pz, i % 2 === 0 ? pal.osmanthusGold(px, py, pz) : pal.osmanthusBright(px, py, pz), 'plaster');
     }
   }
 }
@@ -283,11 +283,11 @@ function buildHalvedCrystalMooncake(g, pal, hx, hz, isLod1) {
             // Exposed cross-section showing rich golden custard-lotus core
             const coreR = Math.hypot(dz * 0.85 - dx * 0.52, (y - 6.6) * 1.45);
             if (coreR <= 2.75) {
-              g.set(x, y, z, coreR < 1.45 ? pal.custardBright(x, y, z) : pal.custardGold(x, y, z));
+              g.set(x, y, z, coreR < 1.45 ? pal.custardBright(x, y, z) : pal.custardGold(x, y, z), 'plaster');
             } else if (coreR <= 3.7) {
-              g.set(x, y, z, pal.lotusPaste(x, y, z));
+              g.set(x, y, z, pal.lotusPaste(x, y, z), 'plaster');
             } else {
-              g.set(x, y, z, pal.crystalIvoryGloss(x, y, z), 'glazed_ceramic');
+              g.set(x, y, z, pal.crystalIvoryGloss(x, y, z), 'glaze');
             }
           } else {
             const col = isTop
@@ -295,7 +295,7 @@ function buildHalvedCrystalMooncake(g, pal, hx, hz, isLod1) {
               : r > rFlute - 0.9
                 ? pal.crystalAmberDeep(x, y, z)
                 : pal.crystalAmber(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         }
       }
@@ -304,7 +304,7 @@ function buildHalvedCrystalMooncake(g, pal, hx, hz, isLod1) {
     if (!isLod1) {
       const px = Math.round(hx + h.ox + h.side * 2);
       const pz = Math.round(hz + h.oz);
-      g.set(px, heightTop, pz, pal.osmanthusGold(px, heightTop, pz));
+      g.set(px, heightTop, pz, pal.osmanthusGold(px, heightTop, pz), 'plaster');
     }
   }
 }
@@ -324,17 +324,17 @@ function buildForkAndOsmanthusSprig(g, pal, isLod1) {
     ],
     pal.silverBright,
     0,
-    'gilded_trim'
+    'brass'
   );
   // Decorative crescent finial at the back handle tip
-  g.set(fx - 1, 3, CZ + 10, pal.silverBright(fx - 1, 3, CZ + 10), 'gilded_trim');
-  g.set(fx, 3, CZ + 10, pal.silverInlay(fx, 3, CZ + 10), 'gilded_trim');
+  g.set(fx - 1, 3, CZ + 10, pal.silverBright(fx - 1, 3, CZ + 10), 'brass');
+  g.set(fx, 3, CZ + 10, pal.silverInlay(fx, 3, CZ + 10), 'brass');
   // Fork shoulder and slender silver tines pointing toward back-right
-  g.box(fx - 1, 3, CZ - 3, fx + 1, 3, CZ - 2, pal.silverBright, 'gilded_trim');
-  strand(g, [[fx - 1, 3, CZ - 3], [fx - 1, 3, CZ - 6]], pal.silverBright, 0, 'gilded_trim');
-  strand(g, [[fx + 1, 3, CZ - 3], [fx + 1, 3, CZ - 6]], pal.silverBright, 0, 'gilded_trim');
+  g.box(fx - 1, 3, CZ - 3, fx + 1, 3, CZ - 2, pal.silverBright, 'brass');
+  strand(g, [[fx - 1, 3, CZ - 3], [fx - 1, 3, CZ - 6]], pal.silverBright, 0, 'brass');
+  strand(g, [[fx + 1, 3, CZ - 3], [fx + 1, 3, CZ - 6]], pal.silverBright, 0, 'brass');
   if (!isLod1) {
-    strand(g, [[fx, 3, CZ - 3], [fx, 3, CZ - 6]], pal.silverInlay, 0, 'gilded_trim');
+    strand(g, [[fx, 3, CZ - 3], [fx, 3, CZ - 6]], pal.silverInlay, 0, 'brass');
   }
 
   // 2. Fresh flowering osmanthus twig tucked along the back-right corner (gy = 4..11)
@@ -347,7 +347,8 @@ function buildForkAndOsmanthusSprig(g, pal, isLod1) {
       [CX + 21, 10, CZ - 6],
     ],
     pal.twigBrown,
-    0
+    0,
+    'timber'
   );
 
   // Dark-green elliptic osmanthus leaves branching off the woody twig
@@ -357,9 +358,9 @@ function buildForkAndOsmanthusSprig(g, pal, isLod1) {
     [[CX + 19, 8, CZ - 8], [CX + 16, 9, CZ - 6], [CX + 15, 9, CZ - 5]],
   ];
   for (const pts of leaves) {
-    strand(g, pts, pal.leafDark, 0.7);
+    strand(g, pts, pal.leafDark, 0.7, 'foliage');
     const tip = pts[pts.length - 1];
-    g.set(tip[0], tip[1], tip[2], pal.leafBright(tip[0], tip[1], tip[2]));
+    g.set(tip[0], tip[1], tip[2], pal.leafBright(tip[0], tip[1], tip[2]), 'foliage');
   }
 
   // Clusters of bright golden-yellow osmanthus blossoms along the sprig
@@ -370,11 +371,11 @@ function buildForkAndOsmanthusSprig(g, pal, isLod1) {
     [CX + 18, 9, CZ - 7],
   ];
   for (const [bx, by, bz] of blossomClusters) {
-    g.ellipsoid(bx, by, bz, 1.25, 1.0, 1.25, pal.osmanthusGold);
-    g.set(bx, by + 1, bz, pal.osmanthusBright(bx, by + 1, bz));
+    g.ellipsoid(bx, by, bz, 1.25, 1.0, 1.25, pal.osmanthusGold, 'plaster');
+    g.set(bx, by + 1, bz, pal.osmanthusBright(bx, by + 1, bz), 'plaster');
     if (!isLod1) {
-      g.set(bx + 1, by + 1, bz - 1, pal.osmanthusBright(bx + 1, by + 1, bz - 1));
-      g.set(bx - 1, by, bz + 1, pal.osmanthusGold(bx - 1, by, bz + 1));
+      g.set(bx + 1, by + 1, bz - 1, pal.osmanthusBright(bx + 1, by + 1, bz - 1), 'plaster');
+      g.set(bx - 1, by, bz + 1, pal.osmanthusGold(bx - 1, by, bz + 1), 'plaster');
     }
   }
 }
@@ -382,6 +383,8 @@ function buildForkAndOsmanthusSprig(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     lacquerDeep: paint('glaze', 0x101833),

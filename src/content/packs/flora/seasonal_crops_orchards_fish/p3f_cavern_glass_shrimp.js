@@ -233,7 +233,7 @@ const MOTION_PROFILE = Object.freeze({
 
 const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
   carapaceShell: Object.freeze({
-    channel: 'translucent_crystal',
+    channel: 'glass',
     colorHex: 0xc8f0ff,
     roughness: 0.16,
     opacity: 0.72,
@@ -251,7 +251,7 @@ const SPECIAL_MATERIAL_CHANNELS = Object.freeze({
     emissiveIntensity: 1.85,
   }),
   tailFan: Object.freeze({
-    channel: 'translucent_crystal',
+    channel: 'glass',
     colorHex: 0xb6e8ff,
     roughness: 0.14,
     opacity: 0.68,
@@ -456,6 +456,42 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
+  const _pbrOrigBone = r.bone.bind(r);
+const _pbrClassify = (name, r, g, b, maxC, minC, lum) => {
+  if (name.includes('antenna')) return 'emissive_rune';
+  if (name.includes('leg')) return 'glass';
+  return 'glass';
+};
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'glass';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if ((_v >>> 24) !== 1) continue;
+        const _r = (_v >>> 16) & 255;
+        const _g = (_v >>> 8) & 255;
+        const _b = _v & 255;
+        const _maxC = _r > _g ? (_r > _b ? _r : _b) : (_g > _b ? _g : _b);
+        const _minC = _r < _g ? (_r < _b ? _r : _b) : (_g < _b ? _g : _b);
+        const _lum = (_r * 299 + _g * 587 + _b * 114) / 1000;
+        const _key = _pbrClassify(_nm, _r, _g, _b, _maxC, _minC, _lum);
+        if (_key !== _prim) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | (_v & 0x00ffffff);
+        }
+      }
+    }
+    return _out;
+  });
+};
+r.bone = _pbrBone;
   const part = sculptor({ bone: r.bone });
 
   // 1. Cephalothorax (translucent crystal carapace, internal spring core, serrated rostrum, glossy black stalked eyes)
@@ -678,7 +714,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
   };
   for (const boneName of ['cephalothorax', 'spine_01', 'spine_02', 'spine_03', 'tail_01', 'tail_02']) {
-    applyMat(out.joints?.[boneName], 'translucent_gel');
+    applyMat(out.joints?.[boneName], 'glass');
   }
   for (const boneName of ['antenna_L', 'antenna_R']) {
     applyMat(out.joints?.[boneName], 'emissive_rune');

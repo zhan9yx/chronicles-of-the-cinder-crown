@@ -5,12 +5,12 @@
  *
  * Wax-Sealed Smoked Jerky (封蜡烟熏肉干袋):
  * - Beveled cedar trail board with carved handle tab strictly grounded at y = 0
- *   (`matte_voxel`), holding a rugged oiled-parchment ration pouch bound with
+ *   (`plaster`), holding a rugged oiled-parchment ration pouch bound with
  *   hemp twine and stamped with a bright crimson embossed wax seal
- *   (`glazed_ceramic`), alongside a fanned bundle of dark burgundy-brown
- *   peppered smoked beef jerky strips tied with twine (`matte_voxel`) and a
+ *   (`glaze`), alongside a fanned bundle of dark burgundy-brown
+ *   peppered smoked beef jerky strips tied with twine (`plaster`) and a
  *   tiny open pewter spice tin with cracked peppercorns and tilted lid
- *   (`metallic_forged`).
+ *   (`forged_metal`).
  */
 
 import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -134,7 +134,7 @@ function downsampleGrid2x(src) {
 }
 
 /**
- * Stamps the beveled cedar trail board strictly grounded at gy = 0 (`matte_voxel`),
+ * Stamps the beveled cedar trail board strictly grounded at gy = 0 (`plaster`),
  * complete with a carved short handle tab and lanyard hole on the left end.
  */
 function buildCedarTrailBoard(g, pal) {
@@ -167,8 +167,8 @@ function buildCedarTrailBoard(g, pal) {
 
 /**
  * Stamps the rugged oiled-parchment ration pouch folded shut, tied with hemp
- * twine (`matte_voxel`), and stamped with a bright crimson embossed wax seal
- * (`glazed_ceramic`).
+ * twine (`plaster`), and stamped with a bright crimson embossed wax seal
+ * (`glaze`).
  */
 function buildWaxSealedRationPouch(g, pal) {
   const cx = 21.5;
@@ -216,12 +216,12 @@ function buildWaxSealedRationPouch(g, pal) {
           const crinkle = hash3D(gx, gy, gz, 19);
           col = crinkle > 0.62 ? pal.pouchLight(gx, gy, gz) : (crinkle < 0.25 ? pal.pouchFold(gx, gy, gz) : pal.pouchMid(gx, gy, gz));
         }
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'fabric');
       }
     }
   }
 
-  // Bright crimson embossed wax seal stamped over the pouch flap apex (`glazed_ceramic`)
+  // Bright crimson embossed wax seal stamped over the pouch flap apex (`glaze`)
   const sealU = 0;
   const sealV = 1.0;
   const scx = cx + sealU * cosY - sealV * sinY;
@@ -240,9 +240,9 @@ function buildWaxSealedRationPouch(g, pal) {
       const isRaisedRim = r >= 1.85 && r <= 2.75;
       const isCenterCrest = r <= 0.95;
 
-      g.set(gx, 10, gz, r >= rEdge - 0.6 ? pal.waxDeep(gx, 10, gz) : pal.waxMid(gx, 10, gz), 'glazed_ceramic');
+      g.set(gx, 10, gz, r >= rEdge - 0.6 ? pal.waxDeep(gx, 10, gz) : pal.waxMid(gx, 10, gz), 'glaze');
       if (isRaisedRim || isCenterCrest) {
-        g.set(gx, 11, gz, isCenterCrest ? pal.waxBright(gx, 11, gz) : pal.waxMid(gx, 11, gz), 'glazed_ceramic');
+        g.set(gx, 11, gz, isCenterCrest ? pal.waxBright(gx, 11, gz) : pal.waxMid(gx, 11, gz), 'glaze');
       }
     }
   }
@@ -250,7 +250,7 @@ function buildWaxSealedRationPouch(g, pal) {
 
 /**
  * Stamps a fanned bundle of dark burgundy-brown peppered smoked beef jerky
- * strips bound around the middle with braided hemp twine (`matte_voxel`).
+ * strips bound around the middle with braided hemp twine (`plaster`).
  */
 function buildSmokedJerkyBundle(g, pal) {
   const strips = [
@@ -299,7 +299,7 @@ function buildSmokedJerkyBundle(g, pal) {
           } else {
             col = pal.jerkyMid(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, n > 0.62 ? 'glaze' : 'plaster');
         }
       }
     }
@@ -309,23 +309,23 @@ function buildSmokedJerkyBundle(g, pal) {
   for (let z = 19; z <= 21; z += 1) {
     for (let x = 38; x <= 49; x += 1) {
       const col = (x + z) % 2 === 0 ? pal.twineLight(x, 7, z) : pal.twineDark(x, 7, z);
-      g.set(x, 7, z, col);
+      g.set(x, 7, z, col, 'fabric');
       if (x === 38 || x === 49) {
         for (let y = 3; y <= 6; y += 1) {
-          g.set(x, y, z, pal.twineDark(x, y, z));
+          g.set(x, y, z, pal.twineDark(x, y, z), 'fabric');
         }
       }
     }
   }
   // Small tied twine knot perched atop the bundle
   for (let dx = -1; dx <= 1; dx += 1) {
-    g.set(43 + dx, 8, 20, pal.twineLight(43 + dx, 8, 20));
+    g.set(43 + dx, 8, 20, pal.twineLight(43 + dx, 8, 20), 'fabric');
   }
 }
 
 /**
- * Stamps the tiny open hammered pewter spice tin (`metallic_forged`) filled
- * with cracked pepper & paprika (`matte_voxel`), plus its resting pewter lid
+ * Stamps the tiny open hammered pewter spice tin (`forged_metal`) filled
+ * with cracked pepper & paprika (`plaster`), plus its resting pewter lid
  * beside it on the front-right of the cedar trail board.
  */
 function buildPewterSpiceTin(g, pal) {
@@ -345,14 +345,14 @@ function buildPewterSpiceTin(g, pal) {
           const col = y === 8
             ? pal.pewterBright(x, y, z)
             : (y <= 4 ? pal.pewterDark(x, y, z) : pal.pewterMid(x, y, z));
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
         } else if (y <= 7) {
           // Coarse trail spice blend inside tin: black pepper, smoked paprika, sea salt
           const n = hash3D(x * 7, y * 5, z * 11, 83);
           let col = pal.pepperBlack(x, y, z);
           if (n > 0.65) col = pal.paprikaRed(x, y, z);
           else if (n > 0.48) col = pal.saltFleck(x, y, z);
-          g.set(x, y, z, col);
+          g.set(x, y, z, col, 'plaster');
         }
       }
     }
@@ -370,7 +370,7 @@ function buildPewterSpiceTin(g, pal) {
         const col = y === 4 && isRim
           ? pal.pewterBright(x, y, z)
           : (y === 3 ? pal.pewterDark(x, y, z) : pal.pewterMid(x, y, z));
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -380,6 +380,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const pal = {
     cedarDark: paint('timber', 0x5c301d),
     cedarMid: paint('timber', 0x8a4d30),

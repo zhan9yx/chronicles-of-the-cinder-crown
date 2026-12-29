@@ -649,6 +649,27 @@ function _w8aOrig_buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? DUCK_AVAILABLE_ACTIONS,
   });
 
+  const _duckPal = [
+    0x0e4736, 'feather', 0x156e52, 'feather', 0x249970, 'feather', 0x187c74, 'feather',
+    0xf4f2ea, 'feather', 0x5c261b, 'feather', 0x7d3625, 'feather', 0x994832, 'feather',
+    0xc2c6c8, 'feather', 0xa2a7aa, 'feather', 0x7a8085, 'feather', 0x5e5043, 'feather', 0x6b6761, 'feather',
+    0x2648b8, 'feather', 0x4b38a8, 'feather', 0xf2f0eb, 'feather', 0x1c1e24, 'feather', 0x474548, 'feather',
+    0x1a1c22, 'feather', 0xe6e2d5, 'feather',
+    0xe5a92c, 'plaster', 0xf2c14b, 'plaster', 0xc4861e, 'plaster', 0x2b241c, 'plaster', 0x9b6816, 'plaster',
+    0xe35a1e, 'scale', 0xf27a35, 'scale', 0xc74718, 'scale',
+    0x351d29, 'skin_living', 0xc9767a, 'skin_living', 0x2e2420, 'skin_living', 0xe09498, 'skin_living',
+  ];
+  _i6w13WrapRigMaterials(rigHandle, 'feather', (bn, p) => {
+    const rgb = ((p.r & 255) << 16) | ((p.g & 255) << 8) | (p.b & 255);
+    const m = _i6w13SemPick(rgb, _duckPal, 'feather');
+    if (m === 'skin_living' && /head|jaw/i.test(bn)) return 'skin_living';
+    if (/beak|bill|jaw/i.test(bn)) return 'plaster';
+    if (/leg|foot|web|toe|tars/i.test(bn)) return 'scale';
+    if (m === 'plaster' && !/beak|bill|jaw|head/i.test(bn)) return 'feather';
+    if (m === 'scale' && !/leg|foot|web|toe|tars/i.test(bn)) return 'feather';
+    return m;
+  });
+
   const { part, eyeBox, eyeClear } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL WATERFOWL BODY: pelvis -> torso -> neck_0 + curled drake tail_0
@@ -1073,4 +1094,72 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
 }

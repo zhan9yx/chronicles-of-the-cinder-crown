@@ -344,6 +344,48 @@ function _buildRoomKitBase(ctx = {}) {
     bannerGold: 0xd9a844,
   };
 
+  const _fnMats = new WeakMap([
+    [P.plinthDark, 'ashlar'],
+    [P.bluestoneMid, 'ashlar'],
+    [P.flagstoneWarm, 'ashlar'],
+    [P.flagstoneAlt, 'ashlar'],
+    [P.travertineMid, 'ashlar'],
+    [P.basinDryBed, 'ashlar'],
+    [P.basinDryStone, 'ashlar'],
+    [P.oakPlank, 'timber'],
+  ]);
+  const _hexMats = new Map([
+    [P.bluestoneLight, 'ashlar'],
+    [P.limestoneLight, 'ashlar'],
+    [P.limestoneCap, 'ashlar'],
+    [P.mortarJoint, 'ashlar'],
+    [P.terracottaTrim, 'plaster'],
+    [P.soilDark, 'soil'],
+    [P.foliageDark, 'foliage'],
+    [P.foliageLight, 'foliage'],
+    [P.bloomCrimson, 'foliage'],
+    [P.bloomGold, 'foliage'],
+    [P.ironDark, 'forged_metal'],
+    [P.ironMid, 'forged_metal'],
+    [P.bronzeDark, 'metal'],
+    [P.bronzeMid, 'brass'],
+    [P.bronzeBright, 'brass'],
+    [P.verdigris, 'metal'],
+    [P.bannerBlue, 'fabric'],
+    [P.bannerGold, 'fabric'],
+  ]);
+  const _resolveMat = (color, mat) => {
+    if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel') return mat;
+    if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+    return _hexMats.get(color) ?? 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  const _origEll = g.ellipsoid.bind(g);
+  g.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, color, mat) => _origEll(cx, cy, cz, rx, ry, rz, color, _resolveMat(color, mat));
+
   const glassSpecs = [];
   const clothSpecs = [];
 

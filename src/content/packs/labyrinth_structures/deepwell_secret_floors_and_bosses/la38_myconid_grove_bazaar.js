@@ -230,6 +230,25 @@ function buildFungalArchWindow(g, { face, plane, centerU, y0, halfW, height, pan
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _fnMat = new Map([
+    [PALETTE.stoneDark, 'ashlar'], [PALETTE.stoneMid, 'ashlar'],
+    [PALETTE.stoneLight, 'ashlar'], [PALETTE.stoneJoint, 'ashlar'],
+    [PALETTE.mossStone, 'foliage'], [PALETTE.mossBright, 'foliage'],
+    [PALETTE.fungalWoodDark, 'timber'], [PALETTE.fungalWoodMid, 'timber'],
+    [PALETTE.fungalStalk, 'plaster'], [PALETTE.gillCream, 'plaster'],
+    [PALETTE.capPlum, 'glaze'], [PALETTE.capTeal, 'glaze'],
+    [PALETTE.capSpot, 'glaze'], [PALETTE.basketWicker, 'thatch'],
+    [PALETTE.driedCapRed, 'scale'], [PALETTE.driedCapGold, 'scale'],
+    [PALETTE.brassScale, 'brass'], [PALETTE.ironDark, 'iron'],
+  ]);
+  const _hexMat = new Map([
+    [PALETTE.sporeGlow, 'emissive_rune'], [PALETTE.violetGlow, 'emissive_rune'],
+  ]);
+  const _resMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (_fnMat.get(c) || _hexMat.get(c) || 'ashlar');
+  const _origBox = g.box.bind(g), _origSet = g.set.bind(g), _origEll = g.ellipsoid.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _resMat(c, m));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _resMat(c, m));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEll(cx, cy, cz, rx, ry, rz, c, _resMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

@@ -5,9 +5,9 @@
  *
  * Sculpted Iced Mint Summer Ale (`冰镇薄荷夏日麦芽酒` / `Iced Mint Summer Ale`):
  * - Round woven cork-and-oak tavern coaster grounded strictly flush at y = 0
- *   (`matte_voxel`).
+ *   (`plaster`).
  * - Tall fluted frosted clear glass beer stein with sturdy D-handle and subtle
- *   pewter base trim (`translucent_crystal` + `metallic_forged`), filled with
+ *   pewter base trim (`glass` + `forged_metal`), filled with
  *   sparkling pale golden-amber summer ale, bobbing translucent ice cubes, and
  *   a billowing frosty white foam collar.
  * - Garnished with a fresh bright-green mint sprig tucked into the rim foam
@@ -100,7 +100,7 @@ function buildCorkOakCoaster(g, pal, isLod1) {
       [2, 17.2],
     ],
     pal.oakFrame,
-    'matte_voxel',
+    'timber',
   );
 
   for (let dz = -18; dz <= 18; dz += 1) {
@@ -116,9 +116,9 @@ function buildCorkOakCoaster(g, pal, isLod1) {
         const col = h > 0.8
           ? pal.corkSpeck(x, 2, z)
           : (weave ? pal.corkLight(x, 2, z) : pal.corkBase(x, 2, z));
-        setSafe(g, x, 2, z, col, 'matte_voxel');
+        setSafe(g, x, 2, z, col, 'thatch');
       } else if (r >= 16.4) {
-        setSafe(g, x, 1, z, pal.oakDark(x, 1, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.oakDark(x, 1, z), 'timber');
       }
     }
   }
@@ -144,9 +144,9 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
         const z = STEIN_Z + dz;
         // Narrow forged pewter decorative band around lower foot (gy = 5 outer rim)
         if (y === 5 && r >= rOut - 1.0) {
-          setSafe(g, x, y, z, pal.pewterBand(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.pewterBand(x, y, z), 'metal');
         } else {
-          setSafe(g, x, y, z, pal.glassFrost(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.glassFrost(x, y, z), 'glass');
         }
       }
     }
@@ -175,7 +175,7 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
           const col = (y === 30 || isFrostDew)
             ? pal.glassGleam(x, y, z)
             : (y <= 18 ? pal.glassFrost(x, y, z) : pal.glassClear(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glass');
         }
       }
     }
@@ -190,7 +190,7 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
     for (let x = startX; x <= hx; x += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const col = dz === 0 ? pal.glassGleam(x, y, STEIN_Z + dz) : pal.glassFrost(x, y, STEIN_Z + dz);
-        setSafe(g, x, y, STEIN_Z + dz, col, 'translucent_crystal');
+        setSafe(g, x, y, STEIN_Z + dz, col, 'glass');
       }
     }
   }
@@ -202,7 +202,7 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
   for (let i = 0; i <= 5; i += 1) {
     const sx = mx - Math.round(i * 0.3);
     const sz = mz - Math.round(i * 0.25);
-    setSafe(g, sx, 29 + i, sz, pal.mintStem(sx, 29 + i, sz), 'matte_voxel');
+    setSafe(g, sx, 29 + i, sz, pal.mintStem(sx, 29 + i, sz), 'foliage');
   }
   // Radiating bright green mint leaves
   const leafDirs = [
@@ -215,8 +215,8 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
       const lx = bx + ldx * step;
       const lz = bz + ldz * step;
       const col = step === 2 ? pal.mintBright(lx, ly, lz) : pal.mintLeaf(lx, ly, lz);
-      setSafe(g, lx, ly, lz, col, 'matte_voxel');
-      setSafe(g, lx, ly + (step === 1 ? 1 : 0), lz + (ldz === 0 ? 1 : 0), pal.mintLeaf(lx, ly, lz), 'matte_voxel');
+      setSafe(g, lx, ly, lz, col, 'foliage');
+      setSafe(g, lx, ly + (step === 1 ? 1 : 0), lz + (ldz === 0 ? 1 : 0), pal.mintLeaf(lx, ly, lz), 'foliage');
     }
   }
 
@@ -235,11 +235,11 @@ function buildIcedSummerAleStein(g, pal, isLod1) {
         const z = wz + dz;
         if (Math.abs(dz) === 1 && v >= 2) continue;
         if (isRind) {
-          setSafe(g, x, y, z, pal.limeRind(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.limeRind(x, y, z), 'foliage');
         } else if (isPith) {
-          setSafe(g, x, y, z, pal.limePith(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.limePith(x, y, z), 'plaster');
         } else {
-          setSafe(g, x, y, z, pal.limePulp(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.limePulp(x, y, z), 'glaze');
         }
       }
     }
@@ -255,6 +255,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
   const pal = {
     oakFrame: paint('timber', 0x6b472a),
     oakDark: paint('timber', 0x472d18),
@@ -364,7 +366,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 18000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glass', 'metal', 'foliage', 'plaster', 'timber', 'thatch', 'glaze']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

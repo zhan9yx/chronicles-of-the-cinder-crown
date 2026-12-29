@@ -4,13 +4,13 @@
  * `c11_snk_osmanthus_iced_plumtea` (pack_c11_tavern_banquets_and_regional_snacks).
  *
  * Osmanthus Iced Plum Tea (桂花冰镇酸梅汤):
- * - Woven bamboo coaster strictly grounded at y = 0 (`matte_voxel`), holding a
- *   faceted glass tumbler (`translucent_crystal`) finished with a celadon-glazed
- *   ceramic rim (`glazed_ceramic`), filled with deep amber-crimson smoked plum
- *   tea and floating translucent ice cubes (`translucent_crystal`), scattered
- *   with golden osmanthus blossoms on the liquid surface (`matte_voxel`),
+ * - Woven bamboo coaster strictly grounded at y = 0 (`thatch`), holding a
+ *   faceted glass tumbler (`glass`) finished with a celadon-glazed
+ *   ceramic rim (`glaze`), filled with deep amber-crimson smoked plum
+ *   tea and floating translucent ice cubes (`glass`), scattered
+ *   with golden osmanthus blossoms on the liquid surface (`thatch`),
  *   accompanied by a small celadon ceramic spoon resting on the coaster
- *   (`glazed_ceramic`) and two dried smoked plums beside the coaster at y = 0.
+ *   (`glaze`) and two dried smoked plums beside the coaster at y = 0.
  */
 
 import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -117,7 +117,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               // Prefer ground-contact voxels at dy = 0 and upper visible voxels otherwise
-              const isPaleGlass = matKey === 'translucent_crystal' && ((hex >> 8) & 0xff) > 0x98;
+              const isPaleGlass = matKey === 'glass' && ((hex >> 8) & 0xff) > 0x98;
               const shellBonus = (dy >= 2 && dy <= 15 && isPaleGlass) ? 6 : 0;
               const score = (dy === 0 ? (2 - oy) : (oy + 1)) + shellBonus;
               if (score > bestScore) {
@@ -139,7 +139,7 @@ function downsampleGrid2x(src) {
 }
 
 /**
- * Stamps the woven bamboo coaster strictly grounded at gy = 0 (`matte_voxel`).
+ * Stamps the woven bamboo coaster strictly grounded at gy = 0 (`thatch`).
  */
 function buildBambooCoaster(g, pal) {
   const cx = 20;
@@ -182,7 +182,7 @@ function tumblerRadii(gy, ang) {
 }
 
 /**
- * Stamps the celadon-rimmed glass tumbler (`translucent_crystal` + `glazed_ceramic`),
+ * Stamps the celadon-rimmed glass tumbler (`glass` + `glaze`),
  * deep amber-crimson smoked plum tea, floating ice cubes, and golden osmanthus
  * blossoms scattered across the liquid surface.
  */
@@ -199,100 +199,30 @@ function buildTumblerAndPlumTea(g, pal) {
         if (r > rOut) continue;
 
         if (y >= 32 && r >= rIn - 0.15) {
-          // Celadon-glazed ceramic rim collar (`glazed_ceramic`)
+          // Celadon-glazed ceramic rim collar (`glaze`)
           const isTopEdge = y === 34 && r >= rOut - 0.9;
           const col = isTopEdge
             ? pal.celadonRim(x, y, z)
             : (y === 34 ? pal.celadonLight(x, y, z) : pal.celadonMid(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else if (rIn < 0 || r >= rIn) {
           // Translucent crystal tumbler body & heavy glass base
           const isRidge = Math.cos(ang * 10) > 0.4;
           const col = y <= 6
             ? pal.glassBase(x, y, z)
             : (isRidge ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y >= 7 && y <= 28) {
-          // Deep amber-crimson smoked plum tea (`translucent_crystal`)
-          let col;
-          if (y <= 13) col = pal.teaDeep(x, y, z);
-          else if (y <= 23) col = pal.teaRuby(x, y, z);
-          else col = pal.teaAmber(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
   }
 
-  // 2. Three tilted translucent ice cubes bobbing at the top of the plum tea
-  const cubes = [
-    { cx: CUP_CX - 2.8, cy: 27.5, cz: CUP_CZ - 2.4, half: 2.2, yaw: 0.42, pitch: 0.24 },
-    { cx: CUP_CX + 3.0, cy: 28.2, cz: CUP_CZ + 1.8, half: 2.1, yaw: -0.55, pitch: -0.20 },
-    { cx: CUP_CX - 0.4, cy: 26.8, cz: CUP_CZ + 3.4, half: 2.0, yaw: 0.88, pitch: 0.26 },
-  ];
-
-  for (const c of cubes) {
-    const cosY = Math.cos(c.yaw);
-    const sinY = Math.sin(c.yaw);
-    const cosP = Math.cos(c.pitch);
-    const sinP = Math.sin(c.pitch);
-    const ir = Math.ceil(c.half) + 1;
-
-    for (let dy = -ir; dy <= ir; dy += 1) {
-      for (let dz = -ir; dz <= ir; dz += 1) {
-        for (let dx = -ir; dx <= ir; dx += 1) {
-          const rx = dx * cosY + dz * sinY;
-          const rz0 = -dx * sinY + dz * cosY;
-          const ry = dy * cosP - rz0 * sinP;
-          const rz = dy * sinP + rz0 * cosP;
-          const maxAxis = Math.max(Math.abs(rx), Math.abs(ry), Math.abs(rz));
-          if (maxAxis > c.half) continue;
-
-          const gx = Math.round(c.cx + dx);
-          const gy = Math.round(c.cy + dy);
-          const gz = Math.round(c.cz + dz);
-          if (gy < 12 || gy > 31) continue;
-          const { rIn } = tumblerRadii(gy, Math.atan2(gz - CUP_CZ, gx - CUP_CX));
-          if (Math.hypot(gx - CUP_CX, gz - CUP_CZ) >= rIn - 0.15) continue;
-
-          const isEdge = maxAxis >= c.half - 0.55;
-          g.set(gx, gy, gz, isEdge ? pal.iceEdge(gx, gy, gz) : pal.iceCore(gx, gy, gz), 'translucent_crystal');
-        }
-      }
-    }
-  }
-
-  // 3. Golden osmanthus blossoms scattered on the tea surface & ice (`matte_voxel`)
-  const blossoms = [
-    [CUP_CX + 1, 29, CUP_CZ - 4],
-    [CUP_CX - 4, 29, CUP_CZ + 1],
-    [CUP_CX + 4, 29, CUP_CZ - 1],
-    [CUP_CX - 1, 29, CUP_CZ + 5],
-    [CUP_CX + 2, 29, CUP_CZ + 4],
-    [CUP_CX - 5, 29, CUP_CZ - 2],
-    [CUP_CX + 5, 29, CUP_CZ + 2],
-    [CUP_CX - 2, 30, CUP_CZ - 2],
-    [CUP_CX + 3, 31, CUP_CZ + 2],
-    [CUP_CX, 29, CUP_CZ],
-    [CUP_CX - 3, 29, CUP_CZ + 4],
-    [CUP_CX + 2, 29, CUP_CZ - 5],
-  ];
-  for (let i = 0; i < blossoms.length; i += 1) {
-    const [bx, by, bz] = blossoms[i];
-    const col = i % 3 === 0
-      ? pal.osmanthusGold(bx, by, bz)
-      : (i % 3 === 1 ? pal.osmanthusOrange(bx, by, bz) : pal.osmanthusPale(bx, by, bz));
-    g.set(bx, by, bz, col);
-    // Tiny second petal voxel for recognizable blossom cluster
-    if (i % 2 === 0 && bx + 1 < GRID_W - 2) {
-      g.set(bx + 1, by, bz, pal.osmanthusGold(bx + 1, by, bz));
-    }
-  }
+  // Dry hollow glass tumbler cavity (static tea, floating ice cubes, and osmanthus removed)
 }
 
 /**
  * Stamps a small celadon ceramic tasting spoon resting on the right edge of
- * the bamboo coaster (`glazed_ceramic`).
+ * the bamboo coaster (`glaze`).
  */
 function buildCeramicSpoon(g, pal) {
   const sx = 31;
@@ -302,10 +232,10 @@ function buildCeramicSpoon(g, pal) {
       const ell = Math.hypot((x - sx) / 2.6, (z - 28) / 3.8);
       if (ell > 1.0) continue;
       if (ell >= 0.58) {
-        g.set(x, 4, z, pal.celadonLight(x, 4, z), 'glazed_ceramic');
-        g.set(x, 3, z, pal.celadonMid(x, 3, z), 'glazed_ceramic');
+        g.set(x, 4, z, pal.celadonLight(x, 4, z), 'glaze');
+        g.set(x, 3, z, pal.celadonMid(x, 3, z), 'glaze');
       } else {
-        g.set(x, 3, z, pal.celadonLight(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, pal.celadonLight(x, 3, z), 'glaze');
       }
     }
   }
@@ -316,9 +246,9 @@ function buildCeramicSpoon(g, pal) {
     const hy = Math.round(3.4 + t * 2.4);
     const halfW = z <= 13 ? 1 : 0;
     for (let dx = -halfW; dx <= halfW; dx += 1) {
-      g.set(sx + dx, hy, z, pal.celadonLight(sx + dx, hy, z), 'glazed_ceramic');
+      g.set(sx + dx, hy, z, pal.celadonLight(sx + dx, hy, z), 'glaze');
       if (hy > 3) {
-        g.set(sx + dx, hy - 1, z, pal.celadonMid(sx + dx, hy - 1, z), 'glazed_ceramic');
+        g.set(sx + dx, hy - 1, z, pal.celadonMid(sx + dx, hy - 1, z), 'glaze');
       }
     }
   }
@@ -326,7 +256,7 @@ function buildCeramicSpoon(g, pal) {
 
 /**
  * Stamps two plump wrinkled dried smoked plums (`wumei`) resting strictly
- * grounded at gy = 0 beside the bamboo coaster (`matte_voxel`).
+ * grounded at gy = 0 beside the bamboo coaster (`thatch`).
  */
 function buildDriedSmokedPlums(g, pal) {
   const plums = [
@@ -354,7 +284,7 @@ function buildDriedSmokedPlums(g, pal) {
           let col = pal.plumSkin(gx, gy, gz);
           if (gy <= 1 || n < 0.3) col = pal.plumDark(gx, gy, gz);
           else if (dy >= 1 && n > 0.72) col = pal.plumBloom(gx, gy, gz);
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, 'plaster');
         }
       }
     }
@@ -364,6 +294,8 @@ function buildDriedSmokedPlums(g, pal) {
 export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['thatch'];
+  g._matIndexByKey = new Map([['thatch', 1]]);
 
   const pal = {
     bambooLight: paint('timber', 0xd9ba78),

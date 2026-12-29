@@ -4,13 +4,12 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_mulled_claret_cinnamon` (`pack_c11_tavern_banquets_and_regional_snacks`):
- * - Hammered copper and bronze tavern mug (`metallic_forged`) with warm glazed
- * ceramic inner lining and rim (`glazed_ceramic`) seated on a dark walnut
+ * - Hammered copper and bronze tavern mug (`brass`) with warm glazed
+ * ceramic inner lining and rim (`glaze`) seated on a dark walnut
  * coaster grounded flush at y = 0 across both LOD0 and LOD1.
- * - Filled with deep ruby mulled claret wine (`translucent_crystal` liquid
- * surface), garnished with a floating orange wheel, whole star anise, and a
- * protruding rolled cinnamon stick, topped with light
- * (`translucent_crystal`).
+ * - Dry hollow vessel shell (`dryShellOnly: true`) with grounded coaster
+ * star anise and clove, plus a rolled cinnamon stick leaning from the mug
+ * floor across the glazed lip.
  */
 
 import {
@@ -39,6 +38,16 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'mulled_mug',
+      capacityLiters: 0.35,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'hot', foodSurfaceY: 0.100 }),
   serving: Object.freeze({ portions: 1, style: 'mulled_mug' }),
 });
@@ -90,13 +99,13 @@ function buildDarkWoodCoaster(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         const isBrassRing = !isLod1 && y === 2 && r >= 13.0 && r <= 14.0;
         if (isBrassRing) {
-          g.set(x, y, z, pal.bronzeBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.bronzeBright(x, y, z), 'brass');
         } else {
           const isEdge = r >= maxR - 1.4;
           const col = y === 0
             ? pal.walnutBase(x, y, z)
             : (isEdge ? pal.walnutBase(x, y, z) : pal.walnutTop(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -106,15 +115,15 @@ function buildDarkWoodCoaster(g, pal, isLod1) {
   if (!isLod1) {
     const sx = CX - 11;
     const sz = CZ + 7;
-    g.set(sx, 3, sz, pal.aniseDark(sx, 3, sz), 'matte_voxel');
-    g.set(sx + 1, 3, sz, pal.aniseMid(sx + 1, 3, sz), 'matte_voxel');
-    g.set(sx - 1, 3, sz + 1, pal.aniseDark(sx - 1, 3, sz + 1), 'matte_voxel');
+    g.set(sx, 3, sz, pal.aniseDark(sx, 3, sz), 'endgrain');
+    g.set(sx + 1, 3, sz, pal.aniseMid(sx + 1, 3, sz), 'timber');
+    g.set(sx - 1, 3, sz + 1, pal.aniseDark(sx - 1, 3, sz + 1), 'endgrain');
   }
 }
 
 /**
- * Sculpts the hammered copper & bronze tavern mug (`metallic_forged`) with
- * glazed ceramic inner lining and lip (`glazed_ceramic`) plus curved D-handle.
+ * Sculpts the hammered copper & bronze tavern mug (`brass`) with
+ * glazed ceramic inner lining and lip (`glaze`) plus curved D-handle.
  */
 function buildCopperTavernMug(g, pal, isLod1) {
   // Solid hammered bronze mug foot seated on coaster (gy = 3..5)
@@ -128,7 +137,7 @@ function buildCopperTavernMug(g, pal, isLod1) {
       [5, 9.8],
     ],
     pal.copperDark,
-    'metallic_forged',
+    'brass',
   );
 
   // Curved barrel-bellied mug walls (gy = 6..23) with glazed inner lining & lip
@@ -168,13 +177,13 @@ function buildCopperTavernMug(g, pal, isLod1) {
 
         if (isGlazedLip || isInnerLining) {
           const col = isGlazedLip ? pal.ceramicRim(x, y, z) : pal.ceramicInner(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         } else if (isBronzeBand) {
-          g.set(x, y, z, pal.bronzeBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.bronzeBright(x, y, z), 'brass');
         } else {
           // Subtle hammered dimple variation in LOD0
           const dimple = !isLod1 && ((Math.round(dx * 1.4) + Math.round(y * 1.3) + dz) % 5 === 0);
-          g.set(x, y, z, dimple ? pal.copperDark(x, y, z) : pal.copperWarm(x, y, z), 'metallic_forged');
+          g.set(x, y, z, dimple ? pal.copperDark(x, y, z) : pal.copperWarm(x, y, z), 'brass');
         }
       }
     }
@@ -190,7 +199,7 @@ function buildCopperTavernMug(g, pal, isLod1) {
         const z = CZ + dz;
         if (!inBounds(x, y, z)) continue;
         if (Math.hypot(x - CX, z - CZ) < 9.5) continue;
-        g.set(x, y, z, dx >= 0 ? pal.bronzeBright(x, y, z) : pal.copperDark(x, y, z), 'metallic_forged');
+        g.set(x, y, z, dx >= 0 ? pal.bronzeBright(x, y, z) : pal.copperDark(x, y, z), 'brass');
       }
     }
   }
@@ -199,14 +208,14 @@ function buildCopperTavernMug(g, pal, isLod1) {
     for (let x = CX + 10; x <= CX + 13; x += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (!inBounds(x, hy, CZ + dz)) continue;
-        g.set(x, hy, CZ + dz, pal.bronzeBright(x, hy, CZ + dz), 'metallic_forged');
+        g.set(x, hy, CZ + dz, pal.bronzeBright(x, hy, CZ + dz), 'brass');
       }
     }
   }
 }
 
 /**
- * Fills the mug with deep ruby mulled claret wine (`translucent_crystal`
+ * Fills the mug with deep ruby mulled claret wine (`glaze`
  * shimmering liquid surface over rich dark garnet depth).
  */
 function buildRubyMulledWine(g, pal, isLod1) {
@@ -222,9 +231,9 @@ function buildRubyMulledWine(g, pal, isLod1) {
           const col = glint
             ? pal.claretBright(x, y, z)
             : (r > 6.4 ? pal.claretDeep(x, y, z) : pal.claretRuby(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glaze');
         } else {
-          g.set(x, y, z, pal.claretDeep(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.claretDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -232,55 +241,36 @@ function buildRubyMulledWine(g, pal, isLod1) {
 }
 
 /**
- * Garnishes the mulled claret with a floating orange wheel, whole star anise,
- * and a protruding rolled cinnamon stick leaning out over the rim.
+ * Garnishes the dry hollow mug with grounded spices: a whole star anise resting
+ * on the dark-walnut coaster rim and a rolled cinnamon stick leaning from the
+ * interior mug floor across the glazed lip.
  */
 function buildSpicedGarnishes(g, pal, isLod1) {
-  // 1. Floating tilted orange wheel (x: CX + 1..6, z: CZ - 4..2, gy = 20..22)
-  const ox = CX + 2;
-  const oz = CZ - 2;
-  for (let dz = -4; dz <= 4; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r > 4.2) continue;
-      const x = ox + dx;
-      const z = oz + dz;
-      const y = dx >= 1 ? 22 : 21;
-      if (!inBounds(x, y, z)) continue;
-      const isPeel = r >= 3.3;
-      const isPith = r >= 2.7 && r < 3.3;
-      const isSpoke = !isLod1 && Math.abs(Math.sin(Math.atan2(dz, dx) * 4)) < 0.14;
-      if (isPeel) {
-        g.set(x, y, z, pal.orangePeel(x, y, z), 'matte_voxel');
-      } else if (isPith || isSpoke || r < 0.8) {
-        g.set(x, y, z, pal.orangePith(x, y, z), 'matte_voxel');
-      } else {
-        g.set(x, y, z, pal.orangePulp(x, y, z), 'translucent_crystal');
-      }
-    }
+  // 1. Whole 6-pointed star anise resting flat on the front-left coaster rim (gy = 3)
+  const ax = CX - 11;
+  const az = CZ + 7;
+  if (inBounds(ax, 3, az)) {
+    g.set(ax, 3, az, pal.aniseMid(ax, 3, az), 'timber');
   }
-
-  // 2. Whole 6-pointed star anise floating near (CX - 3, 21, CZ - 2)
-  const ax = CX - 3;
-  const az = CZ - 2;
-  g.set(ax, 21, az, pal.aniseMid(ax, 21, az), 'matte_voxel');
   for (let i = 0; i < 6; i += 1) {
     const ang = (i / 6) * Math.PI * 2;
     for (let step = 1; step <= 2; step += 1) {
       const x = Math.round(ax + Math.cos(ang) * step);
       const z = Math.round(az + Math.sin(ang) * step);
-      if (!inBounds(x, 21, z)) continue;
-      g.set(x, 21, z, step === 2 ? pal.aniseDark(x, 21, z) : pal.aniseMid(x, 21, z), 'matte_voxel');
+      if (Math.hypot(x - CX, z - CZ) > 14.8) continue;
+      if (Math.hypot(x - CX, z - CZ) < 9.9) continue;
+      if (!inBounds(x, 3, z)) continue;
+      g.set(x, 3, z, step === 2 ? pal.aniseDark(x, 3, z) : pal.aniseMid(x, 3, z), 'endgrain');
     }
   }
 
-  // 3. Protruding rolled cinnamon stick leaning diagonally out over the -X/+Z rim (gy = 19..29)
-  const steps = 14;
+  // 2. Rolled cinnamon stick leaning from mug floor (y = 6) against -X/+Z rim out to y = 29
+  const steps = 26;
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
-    const cx = Math.round(CX - 1 - t * 9.5);
-    const cy = Math.round(19 + t * 10.5);
-    const cz = Math.round(CZ + 1 + t * 7.5);
+    const cx = Math.round(CX + 2 - t * 12.5);
+    const cy = Math.round(6 + t * 23);
+    const cz = Math.round(CZ - 2 + t * 10.5);
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
@@ -288,9 +278,9 @@ function buildSpicedGarnishes(g, pal, isLod1) {
         const z = cz + dz;
         if (!inBounds(x, cy, z)) continue;
         // Hollow bark curl center at the top tip
-        if (i === steps && dx === 0 && dz === 0) continue;
+        if (!isLod1 && i === steps && dx === 0 && dz === 0) continue;
         const col = (dx === 0 && dz === 0) ? pal.cinnamonInner(x, cy, z) : pal.cinnamonBark(x, cy, z);
-        g.set(x, cy, z, col, 'matte_voxel');
+        g.set(x, cy, z, col, 'timber');
       }
     }
   }
@@ -300,6 +290,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     walnutTop: paint('timber', 0x5c3c26),
@@ -312,14 +304,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     ceramicInner: paint('glaze', 0xf0e6d5),
     ceramicRim: paint('glaze', 0xe2d2b8),
 
-    claretRuby: paint('glaze', 0x8a1428),
-    claretDeep: paint('glaze', 0x4f0a17),
-    claretBright: paint('glaze', 0xc4253e),
-
-    orangePeel: paint('plaster', 0xe87b1e),
-    orangePith: paint('silk', 0xf5e5c4),
-    orangePulp: paint('glaze', 0xf59d2a),
-
     aniseDark: paint('endgrain', 0x3d2216),
     aniseMid: paint('timber', 0x693b24),
 
@@ -331,13 +315,10 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Dark walnut coaster grounded strictly flush at gy = 0
   buildDarkWoodCoaster(g, pal, isLod1);
 
-  // 2. Hammered copper & bronze tavern mug with glazed ceramic lining & rim
+  // 2. Dry hollow hammered copper & bronze tavern mug with glazed ceramic lining & rim
   buildCopperTavernMug(g, pal, isLod1);
 
-  // 3. Deep ruby mulled claret wine (`translucent_crystal` surface)
-  buildRubyMulledWine(g, pal, isLod1);
-
-  // 4. Floating orange wheel, whole star anise, and protruding cinnamon stick
+  // 3. Grounded coaster star anise and floor-to-rim cinnamon stick
   buildSpicedGarnishes(g, pal, isLod1);
 
 
@@ -412,7 +393,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'endgrain', 'brass', 'glaze', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

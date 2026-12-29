@@ -182,9 +182,9 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildStoneFooting(g, cx, cz, y0, y1, halfW) {
-  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, MAT.stoneDark);
-  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, MAT.stoneMid);
-  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, MAT.stoneLight);
+  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, MAT.stoneDark, 'ashlar');
+  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, MAT.stoneMid, 'ashlar');
+  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, MAT.stoneLight, 'ashlar');
 }
 
 function buildSignalLamp(g, cx, cy, cz) {
@@ -218,9 +218,9 @@ function clearBox(g, x0, y0, z0, x1, y1, z1) {
 function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   clearBox(g, wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
   g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, MAT.ironDark, 'metal');
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.stoneLight);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, MAT.stoneLight, 'ashlar');
   g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, MAT.ironDark, 'metal');
-  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, MAT.stoneDark);
+  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, MAT.stoneDark, 'ashlar');
   g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, MAT.ironDark, 'metal');
   g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, MAT.ironDark, 'metal');
   g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, MAT.ironMid, 'metal');
@@ -240,9 +240,9 @@ function carveIronControlWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecord
 function carveIronControlWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   clearBox(g, wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
   g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, MAT.ironDark, 'metal');
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.stoneLight);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, MAT.stoneLight, 'ashlar');
   g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, MAT.ironDark, 'metal');
-  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, MAT.stoneDark);
+  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, MAT.stoneDark, 'ashlar');
   g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, MAT.ironDark, 'metal');
   g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, MAT.ironDark, 'metal');
   g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, MAT.ironMid, 'metal');
@@ -418,21 +418,21 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Grounded Cut-Stone Station Foundation & Vertical Shaft Collar Coaming (gy = 0)
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, MAT.stoneDark);
-  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, MAT.stoneMid);
-  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, MAT.stoneLight);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, MAT.stoneDark, 'ashlar');
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, MAT.stoneMid, 'ashlar');
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, MAT.stoneLight, 'ashlar');
   for (let gx = A + 6; gx <= B - 6; gx += 14) {
-    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, MAT.stoneMid);
-    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, MAT.stoneMid);
+    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, MAT.stoneMid, 'ashlar');
+    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, MAT.stoneMid, 'ashlar');
   }
   for (let gz = C + 6; gz <= D_WALL - 6; gz += 14) {
-    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, MAT.stoneMid);
-    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, MAT.stoneMid);
+    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, MAT.stoneMid, 'ashlar');
+    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, MAT.stoneMid, 'ashlar');
   }
 
   // Interior timber plank deck & hollowed vertical shaft collar pit (solid bottom at gy = 0..4)
-  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, MAT.plankDeck);
-  g.box(SHAFT_CX - 16, 0, SHAFT_CZ - 16, SHAFT_CX + 16, FLOOR_Y + 3, SHAFT_CZ + 16, MAT.stoneLight);
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, MAT.plankDeck, 'timber');
+  g.box(SHAFT_CX - 16, 0, SHAFT_CZ - 16, SHAFT_CX + 16, FLOOR_Y + 3, SHAFT_CZ + 16, MAT.stoneLight, 'ashlar');
   clearBox(g, SHAFT_CX - 12, 5, SHAFT_CZ - 12, SHAFT_CX + 12, FLOOR_Y + 4, SHAFT_CZ + 12);
   // Iron safety lip around shaft collar
   g.box(SHAFT_CX - 13, FLOOR_Y + 3, SHAFT_CZ - 13, SHAFT_CX + 13, FLOOR_Y + 4, SHAFT_CZ - 12, MAT.ironDark, 'metal');
@@ -446,57 +446,57 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const px of [A + 4, SHAFT_CX, MID_X + 10, B - 34, B - 4]) {
     buildStoneFooting(g, px, PORCH_Z1 - 2, 0, FLOOR_Y - 1, 3);
   }
-  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, MAT.stoneDark);
-  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, MAT.timberMid);
+  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, MAT.stoneDark, 'ashlar');
+  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, MAT.timberMid, 'timber');
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 4;
     const szStart = PORCH_Z1 + 1 + s * 2;
     const szEnd = PORCH_Z1 + 3 + s * 2;
-    g.box(MID_X - 4, 0, szStart, MID_X + 26, Math.max(2, syTop), szEnd, s % 2 === 0 ? MAT.stoneMid : MAT.stoneLight);
+    g.box(MID_X - 4, 0, szStart, MID_X + 26, Math.max(2, syTop), szEnd, s % 2 === 0 ? MAT.stoneMid : MAT.stoneLight, 'ashlar');
   }
   for (const px of [A + 4, SHAFT_CX, MID_X + 10, B - 34, B - 4]) {
-    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, MAT.timberDark);
+    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, MAT.timberDark, 'timber');
     for (let k = 0; k < 10; k++) {
-      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, MAT.timberMid);
+      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, MAT.timberMid, 'timber');
     }
   }
-  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, MAT.timberDark);
+  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, MAT.timberDark, 'timber');
 
   // 3. Thick Stone Half-Enclosed Station Walls + Heavy Bolted Timber Frame (FLOOR_Y..PLATE)
   const STONE_H = FLOOR_Y + 22;
-  g.box(A, FLOOR_Y, C, B, STONE_H, C + 3, MAT.stoneMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, STONE_H, D_WALL, MAT.stoneMid);
-  g.box(A, FLOOR_Y, C, A + 3, STONE_H, D_WALL, MAT.stoneMid);
-  g.box(B - 3, FLOOR_Y, C, B, STONE_H, D_WALL, MAT.stoneMid);
+  g.box(A, FLOOR_Y, C, B, STONE_H, C + 3, MAT.stoneMid, 'ashlar');
+  g.box(A, FLOOR_Y, D_WALL - 3, B, STONE_H, D_WALL, MAT.stoneMid, 'ashlar');
+  g.box(A, FLOOR_Y, C, A + 3, STONE_H, D_WALL, MAT.stoneMid, 'ashlar');
+  g.box(B - 3, FLOOR_Y, C, B, STONE_H, D_WALL, MAT.stoneMid, 'ashlar');
 
-  g.box(A, STONE_H + 1, C, B, PLATE, C + 3, MAT.timberMid);
-  g.box(A, STONE_H + 1, D_WALL - 3, B, PLATE, D_WALL, MAT.timberMid);
-  g.box(A, STONE_H + 1, C, A + 3, PLATE, D_WALL, MAT.timberMid);
-  g.box(B - 3, STONE_H + 1, C, B, PLATE, D_WALL, MAT.timberMid);
+  g.box(A, STONE_H + 1, C, B, PLATE, C + 3, MAT.timberMid, 'timber');
+  g.box(A, STONE_H + 1, D_WALL - 3, B, PLATE, D_WALL, MAT.timberMid, 'timber');
+  g.box(A, STONE_H + 1, C, A + 3, PLATE, D_WALL, MAT.timberMid, 'timber');
+  g.box(B - 3, STONE_H + 1, C, B, PLATE, D_WALL, MAT.timberMid, 'timber');
 
-  for (const [bandY, bandCol] of [
-    [STONE_H - 1, MAT.stoneLight],
-    [MID_Y + 2, MAT.timberDark],
-    [PLATE - 2, MAT.timberDark],
+  for (const [bandY, bandCol, bandMat] of [
+    [STONE_H - 1, MAT.stoneLight, 'ashlar'],
+    [MID_Y + 2, MAT.timberDark, 'timber'],
+    [PLATE - 2, MAT.timberDark, 'timber'],
   ]) {
-    g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol);
-    g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
-    g.box(A - 2, bandY, C - 2, A + 2, bandY + 2, D_WALL + 2, bandCol);
-    g.box(B - 2, bandY, C - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
+    g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol, bandMat);
+    g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
+    g.box(A - 2, bandY, C - 2, A + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
+    g.box(B - 2, bandY, C - 2, B + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
   }
 
   // Projecting stone buttresses & iron-bolted timber pilasters on all 4 facades
   for (const px of [A + 20, A + 44, MID_X - 8, MID_X + 28, B - 44, B - 20]) {
-    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, MAT.timberDark);
+    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, MAT.timberDark, 'timber');
     g.box(px - 2, STONE_H - 1, C - 4, px + 2, STONE_H + 2, C - 3, MAT.ironSteel, 'metal');
     if (px !== MID_X + 28) {
-      g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.timberDark);
+      g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, MAT.timberDark, 'timber');
       g.box(px - 2, STONE_H - 1, D_WALL + 3, px + 2, STONE_H + 2, D_WALL + 4, MAT.ironSteel, 'metal');
     }
   }
   for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
-    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, MAT.timberDark);
-    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, MAT.timberDark);
+    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, MAT.timberDark, 'timber');
+    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, MAT.timberDark, 'timber');
     g.box(A - 4, STONE_H - 1, pz - 2, A - 3, STONE_H + 2, pz + 2, MAT.ironSteel, 'metal');
     g.box(B + 3, STONE_H - 1, pz - 2, B + 4, STONE_H + 2, pz + 2, MAT.ironSteel, 'metal');
   }
@@ -507,14 +507,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B, D_WALL],
   ]) {
     buildStoneFooting(g, cx, cz, 0, FLOOR_Y + 6, 6);
-    g.box(cx - 4, FLOOR_Y + 6, cz - 4, cx + 4, PLATE + 2, cz + 4, MAT.timberDark);
+    g.box(cx - 4, FLOOR_Y + 6, cz - 4, cx + 4, PLATE + 2, cz + 4, MAT.timberDark, 'timber');
     for (const ry of [STONE_H, MID_Y + 2, PLATE - 8]) {
       g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, MAT.ironDark, 'metal');
     }
   }
 
   // 4. Front Arched Station Entrance using wallFrame + steppedPier + archRing
-  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const stampWithMat = (frame, mat) => (u0, v0, d0, u1, v1, d1, color, key) => frame(u0, v0, d0, u1, v1, d1, color, key ?? mat);
+  const frontStamp = stampWithMat(wallFrame(g, 'front', D_WALL), 'ashlar');
   const DOOR_CX = MID_X + 11;
   const DOOR_HW = 10;
   const DOOR_SPRING = FLOOR_Y + 26;
@@ -582,8 +583,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const ROOF_STEPS = 38;
 
   for (let rz = ROOF_Z0 + 2; rz <= ROOF_Z1 - 2; rz += 8) {
-    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, MAT.timberDark);
-    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, MAT.timberDark);
+    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, MAT.timberDark, 'timber');
+    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, MAT.timberDark, 'timber');
   }
   for (let step = 0; step <= ROOF_STEPS; step++) {
     const ry = PLATE + step;
@@ -591,19 +592,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const xL = MID_X - HALF_SPAN + inset;
     const xR = MID_X + HALF_SPAN - inset;
     const roofCol = step % 3 === 0 ? MAT.timberDark : step % 2 === 0 ? MAT.ironRoofDark : MAT.ironRoofMid;
-    const matKey = step % 3 === 0 ? undefined : 'metal';
+    const matKey = step % 3 === 0 ? 'timber' : 'metal';
     g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, roofCol, matKey);
     g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, roofCol, matKey);
-    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, MAT.timberDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, MAT.timberDark);
-    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, MAT.timberDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, MAT.timberDark);
+    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, MAT.timberDark, 'timber');
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, MAT.timberDark, 'timber');
+    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, MAT.timberDark, 'timber');
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, MAT.timberDark, 'timber');
     if (xL + 4 < xR - 4) {
       const gxL = Math.max(A + 1, xL + 3);
       const gxR = Math.min(B - 1, xR - 3);
       if (gxL <= gxR) {
-        g.box(gxL, ry, C, gxR, ry, C + 3, MAT.timberWarm);
-        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, MAT.timberWarm);
+        g.box(gxL, ry, C, gxR, ry, C + 3, MAT.timberWarm, 'timber');
+        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, MAT.timberWarm, 'timber');
       }
     }
   }
@@ -618,15 +619,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const dx of [-14, 14]) {
     for (const dz of [-14, 14]) {
       buildStoneFooting(g, SHAFT_CX + dx, SHAFT_CZ + dz, 0, FLOOR_Y + 2, 3);
-      g.box(SHAFT_CX + dx - 2, FLOOR_Y, SHAFT_CZ + dz - 2, SHAFT_CX + dx + 2, HEAD_TOP, SHAFT_CZ + dz + 2, MAT.timberDark);
+      g.box(SHAFT_CX + dx - 2, FLOOR_Y, SHAFT_CZ + dz - 2, SHAFT_CX + dx + 2, HEAD_TOP, SHAFT_CZ + dz + 2, MAT.timberDark, 'timber');
     }
   }
   // Horizontal iron-bolted cross-braces up the headframe tower
   for (const ty of [PLATE + 8, PLATE + 26, PLATE + 44, HEAD_TOP - 4]) {
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ - 13, MAT.timberMid);
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ + 13, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
-    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX - 13, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
-    g.box(SHAFT_CX + 13, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid);
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ - 13, MAT.timberMid, 'timber');
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ + 13, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid, 'timber');
+    g.box(SHAFT_CX - 15, ty, SHAFT_CZ - 15, SHAFT_CX - 13, ty + 2, SHAFT_CZ + 15, MAT.timberMid, 'timber');
+    g.box(SHAFT_CX + 13, ty, SHAFT_CZ - 15, SHAFT_CX + 15, ty + 2, SHAFT_CZ + 15, MAT.timberMid, 'timber');
     g.box(SHAFT_CX - 16, ty, SHAFT_CZ - 16, SHAFT_CX - 13, ty + 3, SHAFT_CZ - 13, MAT.ironSteel, 'metal');
     g.box(SHAFT_CX + 13, ty, SHAFT_CZ + 13, SHAFT_CX + 16, ty + 3, SHAFT_CZ + 16, MAT.ironSteel, 'metal');
   }
@@ -635,12 +636,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const lx = SHAFT_CX + 14 + s;
     const ly = HEAD_TOP - 6 - Math.round(s * 1.45);
     if (ly >= FLOOR_Y + 10) {
-      g.box(lx - 1, ly - 1, SHAFT_CZ - 13, lx + 1, ly + 2, SHAFT_CZ - 10, MAT.timberDark);
-      g.box(lx - 1, ly - 1, SHAFT_CZ + 10, lx + 1, ly + 2, SHAFT_CZ + 13, MAT.timberDark);
+      g.box(lx - 1, ly - 1, SHAFT_CZ - 13, lx + 1, ly + 2, SHAFT_CZ - 10, MAT.timberDark, 'timber');
+      g.box(lx - 1, ly - 1, SHAFT_CZ + 10, lx + 1, ly + 2, SHAFT_CZ + 13, MAT.timberDark, 'timber');
     }
   }
   // Top Sheave Platform & Large Forged-Iron Sheave Pulley Wheel
-  g.box(SHAFT_CX - 17, HEAD_TOP, SHAFT_CZ - 17, SHAFT_CX + 17, HEAD_TOP + 3, SHAFT_CZ + 17, MAT.timberDark);
+  g.box(SHAFT_CX - 17, HEAD_TOP, SHAFT_CZ - 17, SHAFT_CX + 17, HEAD_TOP + 3, SHAFT_CZ + 17, MAT.timberDark, 'timber');
   const SHEAVE_Y = HEAD_TOP + 10;
   // Iron sheave axle & wheel rim (radius 7)
   g.box(SHAFT_CX - 2, SHEAVE_Y - 1, SHAFT_CZ - 8, SHAFT_CX + 2, SHEAVE_Y + 1, SHAFT_CZ + 8, MAT.ironSteel, 'metal');
@@ -675,7 +676,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // Grounded stone winch drum bed & cable-wound iron winch drum on right side
   const WINCH_X = B - 34;
   const WINCH_Z = MID_Z;
-  g.box(WINCH_X - 12, 0, WINCH_Z - 12, WINCH_X + 12, FLOOR_Y + 6, WINCH_Z + 12, MAT.stoneDark);
+  g.box(WINCH_X - 12, 0, WINCH_Z - 12, WINCH_X + 12, FLOOR_Y + 6, WINCH_Z + 12, MAT.stoneDark, 'ashlar');
   g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z - 11, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z - 9, MAT.ironDark, 'metal');
   g.box(WINCH_X - 10, FLOOR_Y + 6, WINCH_Z + 9, WINCH_X + 10, FLOOR_Y + 18, WINCH_Z + 11, MAT.ironDark, 'metal');
   g.box(WINCH_X - 8, FLOOR_Y + 10, WINCH_Z - 9, WINCH_X + 8, FLOOR_Y + 22, WINCH_Z + 9, MAT.ironMid, 'metal');
@@ -687,18 +688,18 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.box(BLX - 8, FLOOR_Y + 1, BLZ - 4, BLX + 8, FLOOR_Y + 10, BLZ + 4, MAT.ironDark, 'metal');
   for (const lx of [BLX - 4, BLX, BLX + 4]) {
     g.box(lx, FLOOR_Y + 10, BLZ, lx, FLOOR_Y + 20, BLZ, MAT.ironSteel, 'metal');
-    g.box(lx - 1, FLOOR_Y + 20, BLZ - 1, lx + 1, FLOOR_Y + 22, BLZ + 1, PALETTE.signalRed);
+    g.box(lx - 1, FLOOR_Y + 20, BLZ - 1, lx + 1, FLOOR_Y + 22, BLZ + 1, PALETTE.signalRed, 'glaze');
   }
   // Tally Ledger Slate Board on rear interior wall
-  g.box(MID_X + 8, FLOOR_Y + 16, C + 4, MID_X + 32, FLOOR_Y + 34, C + 6, MAT.timberDark);
-  g.box(MID_X + 10, FLOOR_Y + 18, C + 5, MID_X + 30, FLOOR_Y + 32, C + 6, MAT.slateBoard);
+  g.box(MID_X + 8, FLOOR_Y + 16, C + 4, MID_X + 32, FLOOR_Y + 34, C + 6, MAT.timberDark, 'timber');
+  g.box(MID_X + 10, FLOOR_Y + 18, C + 5, MID_X + 30, FLOOR_Y + 32, C + 6, MAT.slateBoard, 'plaster');
   // Stacked Ore Baskets along rear-right interior corner
   for (const [ox, oz] of [
     [B - 28, C + 10],
     [B - 16, C + 10],
     [B - 22, C + 22],
   ]) {
-    g.box(ox, FLOOR_Y + 1, oz, ox + 9, FLOOR_Y + 10, oz + 9, MAT.oreBasket);
+    g.box(ox, FLOOR_Y + 1, oz, ox + 9, FLOOR_Y + 10, oz + 9, MAT.oreBasket, 'timber');
     g.box(ox, FLOOR_Y + 4, oz, ox + 9, FLOOR_Y + 5, oz + 9, MAT.ironDark, 'metal');
   }
 
@@ -758,8 +759,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const px = Math.round(b.x + (t * b.w) / VS);
       const pz = Math.round(b.z);
       if (px >= 1 && px < g.dimX - 1 && pinY >= 1 && pinY < g.dimY - 1 && pz >= 1 && pz < g.dimZ - 1) {
-        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, 0x2c3036);
-        g.box(px, pinY, pz, px, pinY, pz, 0x626870);
+        g.box(px - 1, pinY - 1, pz - 1, px + 1, pinY + 1, pz + 1, 0x2c3036, 'iron');
+        g.box(px, pinY, pz, px, pinY, pz, 0x626870, 'iron');
       }
     }
   }

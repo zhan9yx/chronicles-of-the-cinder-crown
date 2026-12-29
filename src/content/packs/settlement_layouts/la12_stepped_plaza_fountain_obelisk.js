@@ -333,12 +333,12 @@ function inOctagon(dx, dz, r) {
   return ax <= r && az <= r && ax + az <= Math.floor(r * 1.4142 + 0.5);
 }
 
-function setVox(g, x, y, z, color, mat = null) {
+function setVox(g, x, y, z, color, mat = 'ashlar') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
   g.set(x, y, z, color, mat);
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colorFn, mat = 'ashlar') {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(DIM_X - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
@@ -371,9 +371,9 @@ function buildFoundationAndSteppedPlinth(g) {
         const isOuter = !inOctagon(dx, dz, r - 2);
         if (isOuter) {
           const base = isJoint ? PAL.foundDark : ((Math.floor((x + z) / 5) + y) % 2 === 0 ? PAL.foundMid : PAL.foundLight);
-          setVox(g, x, y, z, stoneTone(base, x, y, z, 0.06));
+          setVox(g, x, y, z, stoneTone(base, x, y, z, 0.06), 'stone');
         } else {
-          setVox(g, x, y, z, PAL.foundDark);
+          setVox(g, x, y, z, PAL.foundDark, 'stone');
         }
       }
     }
@@ -713,10 +713,11 @@ function buildCentralObelisk(g) {
   const pTrim = paint('ashlar', PAL.limestoneTrim);
   const pJoint = paint('ashlar', PAL.graniteShadow);
   const pBronzeKey = paint('metal', PAL.bronzeGold);
-  const wfFront = wallFrame(g, 'front', CZ + 12);
-  const wfRear = wallFrame(g, 'rear', CZ - 12);
-  const wfLeft = wallFrame(g, 'left', CX - 12);
-  const wfRight = wallFrame(g, 'right', CX + 12);
+  const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
+  const wfFront = wrapMat(wallFrame(g, 'front', CZ + 12));
+  const wfRear = wrapMat(wallFrame(g, 'rear', CZ - 12));
+  const wfLeft = wrapMat(wallFrame(g, 'left', CX - 12));
+  const wfRight = wrapMat(wallFrame(g, 'right', CX + 12));
   for (const wf of [wfFront, wfRear]) {
     steppedPier(wf, { center: CX - 10, base: 49, spring: 64, half: 2, stone: pGranite, trim: pLimestone });
     steppedPier(wf, { center: CX + 10, base: 49, spring: 64, half: 2, stone: pGranite, trim: pLimestone });
@@ -748,7 +749,7 @@ function buildCentralObelisk(g) {
         if (isCollar) {
           const onEdge = dx === rCur || dz === rCur;
           const isCornerBoss = dx >= rCur - 1 && dz >= rCur - 1;
-          const mat = onEdge ? MAT_METAL : null;
+          const mat = onEdge ? MAT_METAL : 'ashlar';
           const col = onEdge
             ? (isCornerBoss ? PAL.bronzeBright : (y % 2 === 0 ? PAL.bronzeGold : PAL.bronzeDark))
             : PAL.obeliskMid;

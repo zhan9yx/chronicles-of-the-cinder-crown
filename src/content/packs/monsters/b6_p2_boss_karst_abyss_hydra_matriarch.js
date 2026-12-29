@@ -413,6 +413,46 @@ function _w7b_orig_buildVisual(ctx = {}) {
     },
   });
 
+
+  const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x1a2838, 'scale'], [0x263c52, 'scale'], [0x2d546b, 'scale'], [0x6f8591, 'scale'], [0x162230, 'scale'], [0x5c6266, 'stone'], [0x82888a, 'stone'], [0xaab0ae, 'stone'], [0x3b6352, 'foliage'], [0x1d6c7a, 'scale'], [0x38bdd1, 'scale'], [0x8ef5ff, 'emissive_rune'], [0x351d29, 'skin_living'], [0x5e2545, 'skin_living'], [0x2e2420, 'skin_living'], [0xc24874, 'skin_living'], [0xf4ead2, 'plaster'], [0xcac2ae, 'plaster'], [0x3a3e44, 'plaster'], [0x2a6978, 'scale'], [0x222c36, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(rigHandle);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

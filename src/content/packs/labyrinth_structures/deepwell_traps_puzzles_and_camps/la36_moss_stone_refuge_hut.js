@@ -267,6 +267,33 @@ function buildCrate(g, x0, y0, z0, sx, sy, sz) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
+  const MAT_MAP = new Map([
+    [PALETTE.stoneDark, 'stone'],
+    [PALETTE.stoneMid, 'ashlar'],
+    [PALETTE.stoneLight, 'ashlar'],
+    [PALETTE.mossDark, 'foliage'],
+    [PALETTE.mossBright, 'foliage'],
+    [PALETTE.slateDark, 'tile'],
+    [PALETTE.slateMid, 'tile'],
+    [PALETTE.timberDark, 'timber'],
+    [PALETTE.timberMid, 'timber'],
+    [PALETTE.timberWarm, 'timber'],
+    [PALETTE.plankDeck, 'timber'],
+    [PALETTE.ironDark, 'forged_metal'],
+    [PALETTE.oilclothOlive, 'fabric'],
+    [PALETTE.oilclothCanvas, 'fabric'],
+    [PALETTE.signalOchre, 'fabric'],
+    [PALETTE.signalRust, 'fabric'],
+    [PALETTE.bedBlanket, 'fabric'],
+    [PALETTE.bedLinen, 'fabric'],
+    [PALETTE.crateWood, 'timber'],
+    [PALETTE.lampWarm, 'emissive_rune'],
+  ]);
+  const resolveMat = (c, m) => (typeof m === 'string' && m !== 'matte' && m !== 'matte_voxel' && m !== 'unknown_solid') ? m : (MAT_MAP.get(c) ?? 'ashlar');
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _rawSet(x, y, z, c, resolveMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

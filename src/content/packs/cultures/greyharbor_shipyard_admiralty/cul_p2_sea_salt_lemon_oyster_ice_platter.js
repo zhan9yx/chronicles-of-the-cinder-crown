@@ -139,7 +139,7 @@ function buildIceBedAndKelp(g, pal, isLod1) {
 
       for (let y = 3; y <= topY; y += 1) {
         if (y < topY - 1) {
-          g.set(x, y, z, 0xa8dceb, 'glazed_ceramic');
+          g.set(x, y, z, 0xa8dceb, 'ice');
           continue;
         }
         let iceFn = pal.iceCyan;
@@ -148,12 +148,12 @@ function buildIceBedAndKelp(g, pal, isLod1) {
         } else if (facetBump < -0.38) {
           iceFn = pal.iceDeep;
         }
-        g.set(x, y, z, iceFn(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, iceFn(x, y, z), 'ice');
       }
 
       // Fine crystalline crushed-ice shards protruding 1 voxel higher in LOD0
       if (!isLod1 && r < rMax - 1.5 && h > 0.89 && topY <= 9) {
-        g.set(x, topY + 1, z, pal.iceBright(x, topY + 1, z), 'glazed_ceramic');
+        g.set(x, topY + 1, z, pal.iceBright(x, topY + 1, z), 'ice');
       }
     }
   }
@@ -183,7 +183,7 @@ function buildIceBedAndKelp(g, pal, isLod1) {
           }
         }
         const cFn = Math.abs(w) < 0.8 ? pal.kelpLight : w > 0 ? pal.kelpMid : pal.kelpDark;
-        g.set(kx, topY + 1, kz, cFn(kx, topY + 1, kz), 1);
+        g.set(kx, topY + 1, kz, cFn(kx, topY + 1, kz), 'foliage');
       }
     }
   }
@@ -220,12 +220,12 @@ function stampHalfShellOyster(g, pal, centerDist, angle, isLod1) {
 
       // Exterior fluted grey-slate shell underside
       const shellOuterFn = (du + dv) % 2 === 0 ? pal.shellSlate : pal.shellGrey;
-      g.set(wx, shellY - 1, wz, shellOuterFn(wx, shellY - 1, wz), 'glazed_ceramic');
+      g.set(wx, shellY - 1, wz, shellOuterFn(wx, shellY - 1, wz), 'scale');
 
       // Interior pearlescent nacre lining
       const isOuterLip = vRatio > 0.76 || du >= 6 || du <= -5;
       const nacreFn = isOuterLip ? pal.shellGrey : pal.shellPearl;
-      g.set(wx, shellY, wz, nacreFn(wx, shellY, wz), 'glazed_ceramic');
+      g.set(wx, shellY, wz, nacreFn(wx, shellY, wz), 'glaze');
 
       // Plump glossy ivory oyster meat nestled inside the central nacre bowl
       const meatDist = Math.hypot((du - 0.5) / 4.2, dv / 2.8);
@@ -239,16 +239,16 @@ function stampHalfShellOyster(g, pal, centerDist, angle, isLod1) {
             : my >= 2
               ? pal.oysterGloss
               : pal.oysterIvory;
-          g.set(wx, y, wz, meatFn(wx, y, wz), 'glazed_ceramic');
+          g.set(wx, y, wz, meatFn(wx, y, wz), 'glaze');
         }
 
         // Coarse white sea-salt flakes & tiny mignonette drop on top of the oyster (LOD0)
         if (!isLod1 && meatDist < 0.65) {
           const h = hash2D(wx, wz, 73);
           if (h > 0.78) {
-            g.set(wx, shellY + Math.max(1, meatDome) + 1, wz, pal.seaSalt(wx, shellY + 2, wz), 1);
+            g.set(wx, shellY + Math.max(1, meatDome) + 1, wz, pal.seaSalt(wx, shellY + 2, wz), 'plaster');
           } else if (meatDist < 0.25) {
-            g.set(wx, shellY + Math.max(1, meatDome) + 1, wz, pal.mignonetteRuby(wx, shellY + 2, wz), 'glazed_ceramic');
+            g.set(wx, shellY + Math.max(1, meatDome) + 1, wz, pal.mignonetteRuby(wx, shellY + 2, wz), 'glaze');
           }
         }
       }
@@ -257,8 +257,8 @@ function stampHalfShellOyster(g, pal, centerDist, angle, isLod1) {
 }
 
 /**
- * Builds the central navy-and-white glazed porcelain cup of ruby shallot-vinegar
- * mignonette sauce (gy = 8..15), 4 bright lemon wedges, and the silver oyster fork.
+ * Builds the central navy-and-white glazed porcelain ramekin (dry hollow cavity, gy = 8..14),
+ * 4 bright lemon wedges, and the silver oyster fork.
  */
 function buildCenterCupLemonsAndFork(g, pal, isLod1) {
   // 1. Central porcelain mignonette cup (gy = 8..15)
@@ -273,26 +273,7 @@ function buildCenterCupLemonsAndFork(g, pal, isLod1) {
         const z = CZ + dz;
         const isNavyBand = y === 12 || y === 13;
         const cFn = y === 14 ? pal.cupWhite : isNavyBand && r >= rOut - 1.1 ? pal.cupNavy : pal.cupCream;
-        g.set(x, y, z, cFn(x, y, z), 'glazed_ceramic');
-      }
-    }
-  }
-
-  // Glossy ruby shallot-vinegar mignonette sauce filling the cup at gy = 12..13
-  for (let dz = -5; dz <= 5; dz += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r > 4.6) continue;
-      const x = CX + dx;
-      const z = CZ + dz;
-      g.set(x, 12, z, pal.mignonetteDeep(x, 12, z), 'glazed_ceramic');
-      const h = hash2D(x, z, 83);
-      if (!isLod1 && h > 0.82 && r < 3.8) {
-        // Fine minced pink shallot flecks floating in the mignonette
-        g.set(x, 13, z, pal.shallotPink(x, 13, z), 1);
-      } else {
-        const sFn = r > 3.6 ? pal.mignonetteDeep : pal.mignonetteRuby;
-        g.set(x, 13, z, sFn(x, 13, z), 'glazed_ceramic');
+        g.set(x, y, z, cFn(x, y, z), 'glaze');
       }
     }
   }
@@ -322,12 +303,12 @@ function buildCenterCupLemonsAndFork(g, pal, isLod1) {
           const z = Math.round(lz + dz);
 
           let cFn = pal.lemonFlesh;
-          let mat = 'glazed_ceramic';
+          let mat = 'glaze';
           if (r >= rad - 0.95) {
             cFn = pal.lemonRind;
           } else if (r >= rad - 1.6) {
             cFn = pal.lemonPith;
-            mat = 1;
+            mat = 'plaster';
           }
           g.set(x, y, z, cFn(x, y, z), mat);
         }
@@ -370,6 +351,8 @@ function buildCenterCupLemonsAndFork(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['ice'];
+  g._matIndexByKey = new Map([['ice', 1]]);
 
   const pal = {
     // Hammered pewter platter, brass rope-twist rim & silver oyster fork

@@ -113,7 +113,7 @@ function makeCoastalMaterials() {
   };
 }
 
-function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
+function fillSpanX(g, x0, x1, y, z, colFn, mat = 'ashlar') {
   if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
   const lo = Math.max(0, x0);
   const hi = Math.min(g.dimX - 1, x1);
@@ -122,7 +122,7 @@ function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
   }
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 'ashlar') {
   const ya = Math.max(0, Math.min(y0, y1));
   const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
   const za = Math.max(0, Math.min(z0, z1));
@@ -213,7 +213,7 @@ function stampRakingStrut(g, p0, p1, halfThickX, halfThickZ, m, withIronCollar =
       cy + 2,
       cz + halfThickZ,
       isCollar ? m.iron : m.shipTimber,
-      isCollar ? MAT_METAL : 1
+      isCollar ? MAT_METAL : 'timber'
     );
   }
 }
@@ -248,20 +248,20 @@ function carveCoastalWindowZ(g, wx, wy, zWall, dirZ, halfW, height, m, panesList
 
   clearBox(g, wx - halfW, wy, Math.min(zIn - 1, zWall - 1), wx + halfW, wy + height, Math.max(zOut + 1, zWall + 1));
   fillBox(g, wx - halfW - 1, wy + height + 1, Math.min(zWall, zLintel), wx + halfW + 1, wy + height + 3, Math.max(zWall, zLintel), m.corbel);
-  fillBox(g, wx, wy, zMullion, wx, wy + height, zMullion, m.shipTimber);
+  fillBox(g, wx, wy, zMullion, wx, wy + height, zMullion, m.shipTimber, 'timber');
   const barY = wy + Math.floor(height * 0.52);
-  fillBox(g, wx - halfW, barY, zMullion, wx + halfW, barY, zMullion, m.shipTimber);
+  fillBox(g, wx - halfW, barY, zMullion, wx + halfW, barY, zMullion, m.shipTimber, 'timber');
 
   fillBox(g, wx - halfW - 2, wy - 2, Math.min(zMullion, zSillOut), wx + halfW + 2, wy - 1, Math.max(zMullion, zSillOut), m.corbel);
   for (const s of [-1, 1]) {
     const cx = wx + s * (halfW - 1);
     fillBox(g, cx - 1, wy - 4, Math.min(zWall, zWall + dirZ * 2), cx + 1, wy - 3, Math.max(zWall, zWall + dirZ * 2), m.quoin);
     const jx = wx + s * (halfW + 1);
-    fillBox(g, jx, wy, Math.min(zWall, zLintel), jx, wy + height + 1, Math.max(zWall, zLintel), m.shipTimber);
+    fillBox(g, jx, wy, Math.min(zWall, zLintel), jx, wy + height + 1, Math.max(zWall, zLintel), m.shipTimber, 'timber');
     if (opts.shutters !== false) {
       const sx0 = Math.min(wx + s * (halfW + 2), wx + s * (halfW + 5));
       const sx1 = Math.max(wx + s * (halfW + 2), wx + s * (halfW + 5));
-      fillBox(g, sx0, wy, Math.min(zWall + dirZ, zShutter), sx1, wy + height - 1, Math.max(zWall + dirZ, zShutter), m.shutter);
+      fillBox(g, sx0, wy, Math.min(zWall + dirZ, zShutter), sx1, wy + height - 1, Math.max(zWall + dirZ, zShutter), m.shutter, 'timber');
       fillBox(g, sx0, wy + 2, zShutter, sx1, wy + 2, zShutter, m.iron, MAT_METAL);
     }
   }
@@ -288,20 +288,20 @@ function carveCoastalWindowX(g, xWall, wy, wz, dirX, halfD, height, m, panesList
 
   clearBox(g, Math.min(xIn - 1, xWall - 1), wy, wz - halfD, Math.max(xOut + 1, xWall + 1), wy + height, wz + halfD);
   fillBox(g, Math.min(xWall, xLintel), wy + height + 1, wz - halfD - 1, Math.max(xWall, xLintel), wy + height + 3, wz + halfD + 1, m.corbel);
-  fillBox(g, xMullion, wy, wz, xMullion, wy + height, wz, m.shipTimber);
+  fillBox(g, xMullion, wy, wz, xMullion, wy + height, wz, m.shipTimber, 'timber');
   const barY = wy + Math.floor(height * 0.52);
-  fillBox(g, xMullion, barY, wz - halfD, xMullion, barY, wz + halfD, m.shipTimber);
+  fillBox(g, xMullion, barY, wz - halfD, xMullion, barY, wz + halfD, m.shipTimber, 'timber');
 
   fillBox(g, Math.min(xMullion, xSillOut), wy - 2, wz - halfD - 2, Math.max(xMullion, xSillOut), wy - 1, wz + halfD + 2, m.corbel);
   for (const s of [-1, 1]) {
     const cz = wz + s * (halfD - 1);
     fillBox(g, Math.min(xWall, xWall + dirX * 2), wy - 4, cz - 1, Math.max(xWall, xWall + dirX * 2), wy - 3, cz + 1, m.quoin);
     const jz = wz + s * (halfD + 1);
-    fillBox(g, Math.min(xWall, xLintel), wy, jz, Math.max(xWall, xLintel), wy + height + 1, jz, m.shipTimber);
+    fillBox(g, Math.min(xWall, xLintel), wy, jz, Math.max(xWall, xLintel), wy + height + 1, jz, m.shipTimber, 'timber');
     if (opts.shutters !== false) {
       const sz0 = Math.min(wz + s * (halfD + 2), wz + s * (halfD + 5));
       const sz1 = Math.max(wz + s * (halfD + 2), wz + s * (halfD + 5));
-      fillBox(g, Math.min(xWall + dirX, xShutter), wy, sz0, Math.max(xWall + dirX, xShutter), wy + height - 1, sz1, m.shutter);
+      fillBox(g, Math.min(xWall + dirX, xShutter), wy, sz0, Math.max(xWall + dirX, xShutter), wy + height - 1, sz1, m.shutter, 'timber');
       fillBox(g, xShutter, wy + 2, sz0, xShutter, wy + 2, sz1, m.iron, MAT_METAL);
     }
   }
@@ -323,11 +323,11 @@ function stampLouveredVentNicheX(g, xWall, wy, wz, dirX, halfD, height, m) {
   const xRecess = xWall - dirX;
   const xFrame = xWall + dirX * 2;
   clearBox(g, Math.min(xWall, xWall + dirX), wy, wz - halfD, Math.max(xWall, xWall + dirX), wy + height, wz + halfD);
-  fillBox(g, xRecess, wy, wz - halfD, xRecess, wy + height, wz + halfD, m.shutter);
+  fillBox(g, xRecess, wy, wz - halfD, xRecess, wy + height, wz + halfD, m.shutter, 'timber');
   fillBox(g, Math.min(xWall, xFrame), wy - 2, wz - halfD - 2, Math.max(xWall, xFrame), wy - 1, wz + halfD + 2, m.corbel);
-  fillBox(g, Math.min(xWall, xFrame), wy + height + 1, wz - halfD - 1, Math.max(xWall, xFrame), wy + height + 2, wz + halfD + 1, m.shipTimber);
+  fillBox(g, Math.min(xWall, xFrame), wy + height + 1, wz - halfD - 1, Math.max(xWall, xFrame), wy + height + 2, wz + halfD + 1, m.shipTimber, 'timber');
   for (const s of [-1, 1]) {
-    fillBox(g, Math.min(xWall, xFrame), wy, wz + s * (halfD + 1), Math.max(xWall, xFrame), wy + height, wz + s * (halfD + 1), m.shipTimber);
+    fillBox(g, Math.min(xWall, xFrame), wy, wz + s * (halfD + 1), Math.max(xWall, xFrame), wy + height, wz + s * (halfD + 1), m.shipTimber, 'timber');
   }
 }
 
@@ -335,11 +335,11 @@ function stampLouveredVentNicheZ(g, wx, wy, zWall, dirZ, halfW, height, m) {
   const zRecess = zWall - dirZ;
   const zFrame = zWall + dirZ * 2;
   clearBox(g, wx - halfW, wy, Math.min(zWall, zWall + dirZ), wx + halfW, wy + height, Math.max(zWall, zWall + dirZ));
-  fillBox(g, wx - halfW, wy, zRecess, wx + halfW, wy + height, zRecess, m.shutter);
+  fillBox(g, wx - halfW, wy, zRecess, wx + halfW, wy + height, zRecess, m.shutter, 'timber');
   fillBox(g, wx - halfW - 2, wy - 2, Math.min(zWall, zFrame), wx + halfW + 2, wy - 1, Math.max(zWall, zFrame), m.corbel);
-  fillBox(g, wx - halfW - 1, wy + height + 1, Math.min(zWall, zFrame), wx + halfW + 1, wy + height + 2, Math.max(zWall, zFrame), m.shipTimber);
+  fillBox(g, wx - halfW - 1, wy + height + 1, Math.min(zWall, zFrame), wx + halfW + 1, wy + height + 2, Math.max(zWall, zFrame), m.shipTimber, 'timber');
   for (const s of [-1, 1]) {
-    fillBox(g, wx + s * (halfW + 1), wy, Math.min(zWall, zFrame), wx + s * (halfW + 1), wy + height, Math.max(zWall, zFrame), m.shipTimber);
+    fillBox(g, wx + s * (halfW + 1), wy, Math.min(zWall, zFrame), wx + s * (halfW + 1), wy + height, Math.max(zWall, zFrame), m.shipTimber, 'timber');
   }
 }
 
@@ -350,10 +350,15 @@ function uSpanRidge(x, cx, halfSpan) {
 function sculptCoastalRoof(g, { x0, x1, z0, z1, plate, rise, kick = 3, over = 6, m }) {
   const cx = (x0 + x1) * 0.5;
   const cz = (z0 + z1) * 0.5;
+  const halfX = Math.max(1, x1 - cx);
+  const halfZ = Math.max(1, z1 - cz);
+  const ridgeInset = Math.min(halfX - 8, Math.round(halfZ * 0.6));
+  const halfRidge = Math.max(0, halfX - ridgeInset);
+  const hipRun = Math.max(1, ridgeInset);
   function at(x, z) {
-    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
-    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
-    const t = Math.max(u * 0.86, v);
+    const u = Math.max(0, (Math.abs(x - cx) - halfRidge) / hipRun);
+    const v = Math.abs(z - cz) / halfZ;
+    const t = Math.max(u, v);
     return plate + 2 + Math.round(rise * Math.max(0, 1 - t) + kick * Math.pow(Math.min(1.15, t), 4));
   }
   for (let z = z0 - over; z <= z1 + over; z += 1) {
@@ -364,13 +369,13 @@ function sculptCoastalRoof(g, { x0, x1, z0, z1, plate, rise, kick = 3, over = 6,
       const isPerimBand = inFootprint && Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
       if (isPerimBand) {
         for (let y = Math.min(plate - 2, low); y <= Math.max(plate + 1, low); y += 1) {
-          g.set(x, y, z, m.wall(x, y, z));
+          g.set(x, y, z, m.wall(x, y, z), 'plaster');
         }
       }
       for (let y = low; y <= h; y += 1) {
-        const isRidge = Math.abs(z - cz) <= 1 && uSpanRidge(x, cx, x1 - cx);
+        const isRidge = Math.abs(z - cz) <= 1 && Math.abs(x - cx) <= halfRidge;
         const colFn = isRidge ? m.shipTimber : m.roof;
-        g.set(x, y, z, colFn(x, y, z));
+        g.set(x, y, z, colFn(x, y, z), isRidge ? 'timber' : 'tile');
       }
       if (isPerimBand) {
         (g.roofSeams ??= []).push([x, z, plate, h]);
@@ -379,8 +384,8 @@ function sculptCoastalRoof(g, { x0, x1, z0, z1, plate, rise, kick = 3, over = 6,
   }
   const ridgeZ = Math.round(cz);
   const ridgeY = plate + 2 + rise;
-  fillBox(g, x0 + 18, ridgeY, ridgeZ - 1, x1 - 18, ridgeY + 2, ridgeZ + 1, m.copper, MAT_METAL);
-  for (const fx of [x0 + 19, x1 - 19]) {
+  fillBox(g, x0 + ridgeInset, ridgeY, ridgeZ - 1, x1 - ridgeInset, ridgeY + 2, ridgeZ + 1, m.copper, MAT_METAL);
+  for (const fx of [x0 + ridgeInset + 1, x1 - ridgeInset - 1]) {
     fillBox(g, fx - 1, ridgeY + 3, ridgeZ - 1, fx + 1, ridgeY + 7, ridgeZ + 1, m.copper, MAT_METAL);
   }
 }
@@ -390,15 +395,15 @@ function stampHarborDormerZ(g, cx, plate, zEdge, side, m, panesList) {
   const zOut = zEdge - side * 7;
   const za = Math.min(zIn, zOut);
   const zb = Math.max(zIn, zOut);
-  fillBox(g, cx - 9, plate + 7, za, cx + 9, plate + 21, zb, m.wall);
-  fillBox(g, cx - 10, plate + 7, zOut, cx - 8, plate + 21, zOut + side, m.shipTimber);
-  fillBox(g, cx + 8, plate + 7, zOut, cx + 10, plate + 21, zOut + side, m.shipTimber);
+  fillBox(g, cx - 9, plate + 7, za, cx + 9, plate + 21, zb, m.wall, 'plaster');
+  fillBox(g, cx - 10, plate + 7, zOut, cx - 8, plate + 21, zOut + side, m.shipTimber, 'timber');
+  fillBox(g, cx + 8, plate + 7, zOut, cx + 10, plate + 21, zOut + side, m.shipTimber, 'timber');
   clearBox(g, cx - 6, plate + 10, za - 1, cx + 6, plate + 18, zb + 1);
-  fillBox(g, cx, plate + 10, zOut, cx, plate + 18, zOut, m.shipTimber);
-  fillBox(g, cx - 6, plate + 14, zOut, cx + 6, plate + 14, zOut, m.shipTimber);
+  fillBox(g, cx, plate + 10, zOut, cx, plate + 18, zOut, m.shipTimber, 'timber');
+  fillBox(g, cx - 6, plate + 14, zOut, cx + 6, plate + 14, zOut, m.shipTimber, 'timber');
   fillBox(g, cx - 10, plate + 8, zOut, cx + 10, plate + 9, zOut + side * 2, m.corbel);
   for (let r = 0; r <= 7; r += 1) {
-    fillBox(g, cx - 11 + r, plate + 21 + r, za - 1, cx + 11 - r, plate + 22 + r, zb + 2, m.roofAlt);
+    fillBox(g, cx - 11 + r, plate + 21 + r, za - 1, cx + 11 - r, plate + 22 + r, zb + 2, m.roofAlt, 'tile');
   }
   if (panesList) {
     panesList.push({
@@ -598,17 +603,17 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   fillBox(g, 56, 0, d + 1, 75, GRADE - 1, d + 9, m.plinth);
 
   // Walkable 1F & 2F interior floors
-  fillBox(g, a + 5, GRADE - 2, c + 5, b - 5, GRADE - 1, d - 5, m.floor1);
+  fillBox(g, a + 5, GRADE - 2, c + 5, b - 5, GRADE - 1, d - 5, m.floor1, 'timber');
   fillBox(g, mid - 20, GRADE - 1, d - 16, mid + 20, GRADE - 1, d - 5, m.cobble);
   fillBox(g, b - 18, GRADE - 1, 82, b - 5, GRADE - 1, 110, m.cobble);
-  fillBox(g, a + 5, floor - 1, c + 5, b - 5, floor, d - 5, m.floor2);
+  fillBox(g, a + 5, floor - 1, c + 5, b - 5, floor, d - 5, m.floor2, 'timber');
 
   /* ==========================================================================
    * 2. 5-Cell Coastal Masonry Wainscot & Limewashed Half-Timber Envelope Walls
    * ======================================================================== */
   const buildEnvelopeWall = (x0, z0, x1, z1) => {
     fillBox(g, x0, GRADE, z0, x1, GRADE + 14, z1, m.wainscot);
-    fillBox(g, x0, GRADE + 15, z0, x1, PLATE, z1, m.wall);
+    fillBox(g, x0, GRADE + 15, z0, x1, PLATE, z1, m.wall, 'plaster');
   };
   buildEnvelopeWall(a, c, b, c + 4);
   buildEnvelopeWall(a, d - 4, b, d);
@@ -623,13 +628,13 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
 
   // Projecting 2..3-cell 2F structural ship-timber jetty belt & stone stringcourse (y = floor-3..floor+2)
   fillBox(g, a - 2, floor - 3, c - 2, b + 2, floor - 2, c - 1, m.corbel);
-  fillBox(g, a - 3, floor - 1, c - 3, b + 3, floor + 2, c - 1, m.shipTimber);
+  fillBox(g, a - 3, floor - 1, c - 3, b + 3, floor + 2, c - 1, m.shipTimber, 'timber');
   fillBox(g, a - 2, floor - 3, d + 1, b + 2, floor - 2, d + 2, m.corbel);
-  fillBox(g, a - 3, floor - 1, d + 1, b + 3, floor + 2, d + 3, m.shipTimber);
+  fillBox(g, a - 3, floor - 1, d + 1, b + 3, floor + 2, d + 3, m.shipTimber, 'timber');
   fillBox(g, a - 2, floor - 3, c - 2, a - 1, floor - 2, d + 2, m.corbel);
-  fillBox(g, a - 3, floor - 1, c - 3, a - 1, floor + 2, d + 3, m.shipTimber);
+  fillBox(g, a - 3, floor - 1, c - 3, a - 1, floor + 2, d + 3, m.shipTimber, 'timber');
   fillBox(g, b + 1, floor - 3, c - 2, b + 2, floor - 2, d + 2, m.corbel);
-  fillBox(g, b + 1, floor - 1, c - 3, b + 3, floor + 2, d + 3, m.shipTimber);
+  fillBox(g, b + 1, floor - 1, c - 3, b + 3, floor + 2, d + 3, m.shipTimber, 'timber');
 
   // Battered coastal granite corner buttresses (4 corners, projecting 3..4 cells at 1F, 2 cells at 2F)
   for (const [cx0, cz0, sx, sz] of [
@@ -650,24 +655,24 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   const sz = d - 16; // 148
   const stairEndZ = sz - TREADS * STAIR_RUN; // 76
   clearBox(g, sx, floor - 3, stairEndZ + 1, sx + STAIR_WIDTH - 1, floor + 2, sz + 1);
-  fillBox(g, sx, GRADE, stairEndZ, sx + STAIR_WIDTH - 1, floor - 1, stairEndZ + 2, m.shipTimber);
+  fillBox(g, sx, GRADE, stairEndZ, sx + STAIR_WIDTH - 1, floor - 1, stairEndZ + 2, m.shipTimber, 'timber');
 
   for (let i = 0; i < TREADS; i += 1) {
     const ty = GRADE - 1 + (i + 1) * STAIR_RISE;
     const tz = sz - i * STAIR_RUN;
     const botY = i === 0 ? GRADE : Math.max(GRADE, ty - STAIR_RISE - 2);
-    fillBox(g, sx, botY, tz - STAIR_RUN, sx + STAIR_WIDTH - 1, ty, tz, m.plank);
-    fillBox(g, sx, botY, tz - STAIR_RUN, sx + 1, ty + 2, tz, m.shipTimber);
-    fillBox(g, sx + STAIR_WIDTH - 2, botY, tz - STAIR_RUN, sx + STAIR_WIDTH - 1, ty + 2, tz, m.shipTimber);
+    fillBox(g, sx, botY, tz - STAIR_RUN, sx + STAIR_WIDTH - 1, ty, tz, m.plank, 'timber');
+    fillBox(g, sx, botY, tz - STAIR_RUN, sx + 1, ty + 2, tz, m.shipTimber, 'timber');
+    fillBox(g, sx + STAIR_WIDTH - 2, botY, tz - STAIR_RUN, sx + STAIR_WIDTH - 1, ty + 2, tz, m.shipTimber, 'timber');
   }
-  fillBox(g, sx + STAIR_WIDTH, floor + 1, stairEndZ, sx + STAIR_WIDTH, floor + 13, sz + 2, m.shipTimber);
+  fillBox(g, sx + STAIR_WIDTH, floor + 1, stairEndZ, sx + STAIR_WIDTH, floor + 13, sz + 2, m.shipTimber, 'timber');
 
   // Interior heavy ship-timber columns & ceiling summer beams (clear of doors, stairs & reserved zones)
   for (const px of [78, 132]) {
-    fillBox(g, px - 1, floor - 4, c + 5, px + 1, floor - 2, d - 5, m.shipTimber);
+    fillBox(g, px - 1, floor - 4, c + 5, px + 1, floor - 2, d - 5, m.shipTimber, 'timber');
     for (const pz of [58, 122]) {
       fillBox(g, px - 1, GRADE, pz - 1, px + 1, GRADE + 3, pz + 1, m.quoin);
-      fillBox(g, px - 1, GRADE + 4, pz - 1, px + 1, floor - 5, pz + 1, m.shipTimber);
+      fillBox(g, px - 1, GRADE + 4, pz - 1, px + 1, floor - 5, pz + 1, m.shipTimber, 'timber');
       stampRakingStrut(g, [px, floor - 12, pz], [px, floor - 4, pz - 7], 1, 0, m, false);
       stampRakingStrut(g, [px, floor - 12, pz], [px, floor - 4, pz + 7], 1, 0, m, false);
     }
@@ -698,11 +703,11 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    * 5. FRONT FACADE (South Harbor Street, z = d = 164):
    *    Stepped Piers, Arched Portal, Cantilever Canopy, Raking Wind-Braces & Sign
    * ======================================================================== */
-  const frontWall = wallFrame(g, 'front', d);
+  const frontWall = ((s) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => s(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'front', d));
   for (const px of [48, 80, 124, 156]) {
     steppedPier(frontWall, { center: px, base: GRADE, spring: GRADE + 34, half: 2, stone: 0x7e8891, trim: 0x9ca5ad });
     fillBox(g, px - 2, GRADE + 35, d + 1, px + 2, floor - 4, d + 3, m.quoin);
-    fillBox(g, px - 2, floor + 3, d + 1, px + 2, PLATE - 3, d + 3, m.shipTimber);
+    fillBox(g, px - 2, floor + 3, d + 1, px + 2, PLATE - 3, d + 3, m.shipTimber, 'timber');
     stampIronTieAnchorZ(g, px, floor, d + 4, m);
     fillBox(g, px - 2, PLATE - 15, d + 1, px + 2, PLATE - 13, d + 3, m.corbel);
     stampRakingStrut(g, [px, PLATE - 13, d + 2], [px, PLATE - 2, d + 6], 1, 0, m, true);
@@ -722,7 +727,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   }
 
   // West-bay 1F shared timber awning header bar & forged-iron stay brackets (anchors clothPart #4)
-  fillBox(g, 21, GRADE + 38, d + 1, 75, GRADE + 40, d + 3, m.shipTimber);
+  fillBox(g, 21, GRADE + 38, d + 1, 75, GRADE + 40, d + 3, m.shipTimber, 'timber');
   for (const bx of [23, 48, 73]) {
     strand(g, [[bx, GRADE + 31, d + 1], [bx, GRADE + 35, d + 8]], m.iron, 0, MAT_METAL);
   }
@@ -738,22 +743,22 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   }
   for (let dz = 1; dz <= 14; dz += 1) {
     const hy = doorTopY + 8 - Math.floor(dz * 0.36);
-    fillBox(g, mid - 24, hy, d + dz, mid + 24, hy + 1, d + dz, m.roofAlt);
+    fillBox(g, mid - 24, hy, d + dz, mid + 24, hy + 1, d + dz, m.roofAlt, 'tile');
   }
-  fillBox(g, mid - 23, doorTopY + 3, d + 1, mid + 23, doorTopY + 4, d + 13, m.shipTimber);
+  fillBox(g, mid - 23, doorTopY + 3, d + 1, mid + 23, doorTopY + 4, d + 13, m.shipTimber, 'timber');
 
   // Asymmetric South Forecourt Props:
   fillBox(g, 58, GRADE, d + 3, 61, GRADE + 7, d + 7, m.quoin);
   fillBox(g, 70, GRADE, d + 3, 73, GRADE + 7, d + 7, m.quoin);
-  fillBox(g, 57, GRADE + 7, d + 2, 74, GRADE + 8, d + 8, m.plank);
+  fillBox(g, 57, GRADE + 7, d + 2, 74, GRADE + 8, d + 8, m.plank, 'timber');
   stampHarborLantern(g, mid - doorHalf - 5, GRADE + 25, d + 3, 0, 1, m);
 
   fillBox(g, 128, GRADE, d + 5, 132, GRADE + 6, d + 9, m.quoin);
-  fillBox(g, 129, GRADE + 7, d + 6, 131, GRADE + 48, d + 8, m.shipTimber);
+  fillBox(g, 129, GRADE + 7, d + 6, 131, GRADE + 48, d + 8, m.shipTimber, 'timber');
   stampRakingStrut(g, [130, GRADE + 34, d + 6], [130, GRADE + 44, d + 1], 1, 0, m, false);
   fillBox(g, 129, GRADE + 45, d + 6, 131, GRADE + 47, d + 19, m.iron, MAT_METAL);
   strand(g, [[130, GRADE + 51, d + 8], [130, GRADE + 46, d + 18]], m.iron, 0, MAT_METAL);
-  fillBox(g, 130, GRADE + 32, d + 9, 130, GRADE + 43, d + 18, m.plank);
+  fillBox(g, 130, GRADE + 32, d + 9, 130, GRADE + 43, d + 18, m.plank, 'timber');
   fillBox(g, 129, GRADE + 36, d + 12, 131, GRADE + 39, d + 15, m.brass, MAT_METAL);
 
   // SE Corner Forged-Iron Banner Outrigger Arm (anchors clothPart #5)
@@ -764,7 +769,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    * 6. REAR FACADE (North Back-Street, z = c = 16):
    *    Service Stack Door, Hoist Cathead, External Chimney, Downspout, Rain Barrel & Stone Gutter
    * ======================================================================== */
-  const rearWall = wallFrame(g, 'rear', c);
+  const rearWall = ((s) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => s(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'rear', c));
 
   fillBox(g, 5, 0, 9, 202, GRADE - 1, c - 1, m.plinth);
   fillBox(g, 5, GRADE, 9, 202, GRADE + 1, 10, m.quoin);
@@ -782,7 +787,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   for (const px of [46, 82, 116, 138, 170]) {
     steppedPier(rearWall, { center: px, base: GRADE, spring: GRADE + 34, half: 2, stone: 0x7c868f, trim: 0x9aa3ab });
     fillBox(g, px - 2, GRADE + 35, c - 3, px + 2, floor - 4, c - 1, m.quoin);
-    fillBox(g, px - 2, floor + 3, c - 3, px + 2, PLATE - 4, c - 1, m.shipTimber);
+    fillBox(g, px - 2, floor + 3, c - 3, px + 2, PLATE - 4, c - 1, m.shipTimber, 'timber');
     stampIronTieAnchorZ(g, px, floor, c - 4, m);
     fillBox(g, px - 2, PLATE - 15, c - 3, px + 2, PLATE - 13, c - 1, m.corbel);
     stampRakingStrut(g, [px, PLATE - 13, c - 2], [px, PLATE - 3, c - 6], 1, 0, m, true);
@@ -798,8 +803,8 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   }
   stampStoneArchZ(g, 64, GRADE + 31, 11, 3, c - 1, -1, m);
   clearBox(g, 55, GRADE + 3, c - 1, 73, GRADE + 32, c + 2);
-  fillBox(g, 55, GRADE + 3, c + 3, 73, GRADE + 34, c + 4, m.cargoDoor);
-  fillBox(g, 64, GRADE + 3, c + 2, 64, GRADE + 34, c + 3, m.shipTimber);
+  fillBox(g, 55, GRADE + 3, c + 3, 73, GRADE + 34, c + 4, m.cargoDoor, 'timber');
+  fillBox(g, 64, GRADE + 3, c + 2, 64, GRADE + 34, c + 3, m.shipTimber, 'timber');
   for (const hy of [GRADE + 9, GRADE + 20, GRADE + 29]) {
     fillBox(g, 56, hy, c + 2, 72, hy + 1, c + 2, m.iron, MAT_METAL);
   }
@@ -807,7 +812,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
 
   // 2F Rear Provision Hoist Cathead Beam & Pulley over x = 64 (1 pane)
   carveCoastalWindowZ(g, 64, floor + 10, c, -1, 6, 15, m, rawPanes);
-  fillBox(g, 62, PLATE - 10, c - 9, 66, PLATE - 8, c, m.shipTimber);
+  fillBox(g, 62, PLATE - 10, c - 9, 66, PLATE - 8, c, m.shipTimber, 'timber');
   stampRakingStrut(g, [64, PLATE - 18, c - 1], [64, PLATE - 10, c - 7], 1, 0, m, true);
   fillBox(g, 63, PLATE - 15, c - 8, 65, PLATE - 11, c - 7, m.iron, MAT_METAL);
 
@@ -819,7 +824,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
         const r = Math.hypot(x - 123, z - 10);
         if (r <= 4.3 && (y <= GRADE + 4 || r >= 2.8)) {
           const isHoop = y === GRADE + 6 || y === GRADE + 14;
-          g.set(x, y, z, isHoop ? m.iron(x, y, z) : m.plank(x, y, z), isHoop ? MAT_METAL : 1);
+          g.set(x, y, z, isHoop ? m.iron(x, y, z) : m.plank(x, y, z), isHoop ? MAT_METAL : 'timber');
         }
       }
     }
@@ -840,12 +845,12 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   fillBox(g, 145, floor + 1, 12, 163, PLATE + 26, c + 8, m.brick);
   fillBox(g, 143, PLATE + 25, 10, 165, PLATE + 28, c + 10, m.corbel);
   for (const px of [149, 159]) {
-    fillBox(g, px - 2, PLATE + 29, 14, px + 2, PLATE + 35, 18, m.roofAlt);
+    fillBox(g, px - 2, PLATE + 29, 14, px + 2, PLATE + 35, 18, m.roofAlt, 'tile');
   }
   clearBox(g, 147, GRADE + 2, c + 4, 161, GRADE + 16, c + 10);
   fillBox(g, 144, GRADE, c + 5, 164, GRADE, c + 14, m.cobble);
   fillBox(g, 148, GRADE + 2, c + 5, 160, GRADE + 4, c + 8, 0xff6826, MAT_LAMP);
-  fillBox(g, 144, GRADE + 17, c + 4, 164, GRADE + 19, c + 11, m.shipTimber);
+  fillBox(g, 144, GRADE + 17, c + 4, 164, GRADE + 19, c + 11, m.shipTimber, 'timber');
 
   // Rear 1F & 2F windows + cellar louver vent niche (5 panes on Bays 1, 3, 5)
   for (const wx of [30, 100]) {
@@ -859,7 +864,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    * 7. LEFT FACADE (West Service Alley, x = a = 12):
    *    Ale-Cask Delivery Stack Portal, Unloading Platform, Skid Ramp & Open Stone Gutter
    * ======================================================================== */
-  const leftWall = wallFrame(g, 'left', a);
+  const leftWall = ((s) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => s(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'left', a));
 
   fillBox(g, 5, 0, 9, a - 1, GRADE - 1, 160, m.plinth);
   fillBox(g, 5, GRADE, 9, 6, GRADE + 1, 160, m.quoin);
@@ -869,7 +874,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   for (const pz of [39, 71, 103, 134]) {
     steppedPier(leftWall, { center: pz, base: GRADE, spring: GRADE + 34, half: 2, stone: 0x7c868f, trim: 0x9aa3ab });
     fillBox(g, a - 3, GRADE + 35, pz - 2, a - 1, floor - 4, pz + 2, m.quoin);
-    fillBox(g, a - 3, floor + 3, pz - 2, a - 1, PLATE - 4, pz + 2, m.shipTimber);
+    fillBox(g, a - 3, floor + 3, pz - 2, a - 1, PLATE - 4, pz + 2, m.shipTimber, 'timber');
     stampIronTieAnchorX(g, a - 4, floor, pz, m);
     fillBox(g, a - 3, PLATE - 15, pz - 2, a - 1, PLATE - 13, pz + 2, m.corbel);
     stampRakingStrut(g, [a - 2, PLATE - 13, pz], [a - 6, PLATE - 3, pz], 0, 1, m, true);
@@ -891,10 +896,10 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
     const t = (z - 69) / 16;
     const ry = GRADE + Math.round(5 * (1 - t));
     fillBox(g, 4, 0, z, a - 1, GRADE - 3, z, m.plinth);
-    fillBox(g, 4, GRADE, z, 6, ry, z, m.plank);
-    fillBox(g, 10, GRADE, z, a - 1, ry, z, m.plank);
+    fillBox(g, 4, GRADE, z, 6, ry, z, m.plank, 'timber');
+    fillBox(g, 10, GRADE, z, a - 1, ry, z, m.plank, 'timber');
     if (ry >= GRADE + 2) {
-      fillBox(g, 7, GRADE + 2, z, 9, ry, z, m.plank);
+      fillBox(g, 7, GRADE + 2, z, 9, ry, z, m.plank, 'timber');
     }
     g.set(5, ry + 1, z, m.iron(5, ry + 1, z), MAT_METAL);
     g.set(10, ry + 1, z, m.iron(10, ry + 1, z), MAT_METAL);
@@ -907,13 +912,13 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // West Double-Leaf Iron-Strapped Ale-Cask Stack Portal (z = 45..65) + Transom Fanlight Window (1 pane)
   stampStoneArchX(g, a - 1, GRADE + 36, 55, 11, 3, -1, m);
   clearBox(g, a - 1, GRADE + 6, 46, a + 2, GRADE + 36, 64);
-  fillBox(g, a + 3, GRADE + 6, 46, a + 4, GRADE + 36, 64, m.cargoDoor);
-  fillBox(g, a + 2, GRADE + 6, 55, a + 3, GRADE + 36, 55, m.shipTimber);
+  fillBox(g, a + 3, GRADE + 6, 46, a + 4, GRADE + 36, 64, m.cargoDoor, 'timber');
+  fillBox(g, a + 2, GRADE + 6, 55, a + 3, GRADE + 36, 55, m.shipTimber, 'timber');
   for (const hy of [GRADE + 11, GRADE + 21, GRADE + 31]) {
     fillBox(g, a + 2, hy, 47, a + 2, hy + 1, 63, m.iron, MAT_METAL);
   }
   clearBox(g, a - 1, GRADE + 38, 49, a + 5, GRADE + 44, 61);
-  fillBox(g, a + 2, GRADE + 38, 55, a + 2, GRADE + 44, 55, m.shipTimber);
+  fillBox(g, a + 2, GRADE + 38, 55, a + 2, GRADE + 44, 55, m.shipTimber, 'timber');
   rawPanes.push({
     gx: a + 2.6,
     gy: GRADE + 41,
@@ -926,7 +931,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // Cantilevered Slate-and-Timber Cask-Hoist Hood over West Delivery Dock
   for (let dx = 1; dx <= 9; dx += 1) {
     const hy = GRADE + 52 - Math.floor(dx * 0.45);
-    fillBox(g, a - dx, hy, 42, a - dx, hy + 1, 68, m.roofAlt);
+    fillBox(g, a - dx, hy, 42, a - dx, hy + 1, 68, m.roofAlt, 'tile');
   }
   stampRakingStrut(g, [a - 1, GRADE + 38, 43], [a - 8, GRADE + 48, 43], 0, 1, m, true);
   stampRakingStrut(g, [a - 1, GRADE + 38, 67], [a - 8, GRADE + 48, 67], 0, 1, m, true);
@@ -951,12 +956,12 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    *    Two-Tier Ocean-View Stepped Terraces (1F Breakwater Deck + 2F Belvedere Setback)
    *    & Gale-Force Ship-Timber Raking Wind-Struts
    * ======================================================================== */
-  const rightWall = wallFrame(g, 'right', b);
+  const rightWall = ((s) => (u0, v0, d0, u1, v1, d1, c, k = 'ashlar') => s(u0, v0, d0, u1, v1, d1, c, k))(wallFrame(g, 'right', b));
 
   stampLouveredVentNicheX(g, b, GRADE + 17, 27, 1, 5, 14, m);
   carveCoastalWindowX(g, b, floor + 11, 27, 1, 5, 15, m, rawPanes, { shutters: false });
   for (const pz of [38, 152]) {
-    fillBox(g, b + 1, floor + 3, pz - 2, b + 3, PLATE - 3, pz + 2, m.shipTimber);
+    fillBox(g, b + 1, floor + 3, pz - 2, b + 3, PLATE - 3, pz + 2, m.shipTimber, 'timber');
     fillBox(g, b + 1, PLATE - 15, pz - 2, b + 3, PLATE - 13, pz + 2, m.corbel);
     stampRakingStrut(g, [b + 2, PLATE - 13, pz], [b + 6, PLATE - 3, pz], 0, 1, m, true);
   }
@@ -975,29 +980,29 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
     fillBox(g, 242, 4, pz - 2, 244, GRADE + 2, pz + 2, m.quoin);
     fillBox(g, 244, 7, pz - 1, 244, 9, pz + 1, m.iron, MAT_METAL);
   }
-  fillBox(g, b + 1, GRADE, 38, 242, GRADE + 2, 152, m.deckPlank);
+  fillBox(g, b + 1, GRADE, 38, 242, GRADE + 2, 152, m.deckPlank, 'timber');
 
   // 1F Slatted Breakwater Sea-Balustrade
-  fillBox(g, b + 1, GRADE + 12, 38, 242, GRADE + 13, 40, m.shipTimber);
-  fillBox(g, b + 1, GRADE + 12, 150, 242, GRADE + 13, 152, m.shipTimber);
-  fillBox(g, 240, GRADE + 12, 38, 242, GRADE + 13, 152, m.shipTimber);
+  fillBox(g, b + 1, GRADE + 12, 38, 242, GRADE + 13, 40, m.shipTimber, 'timber');
+  fillBox(g, b + 1, GRADE + 12, 150, 242, GRADE + 13, 152, m.shipTimber, 'timber');
+  fillBox(g, 240, GRADE + 12, 38, 242, GRADE + 13, 152, m.shipTimber, 'timber');
   fillBox(g, 240, GRADE + 3, 38, 242, GRADE + 5, 152, m.wainscot);
   for (let bz = 46; bz <= 144; bz += 10) {
-    fillBox(g, 240, GRADE + 6, bz, 241, GRADE + 11, bz + 2, m.shipTimber);
+    fillBox(g, 240, GRADE + 6, bz, 241, GRADE + 11, bz + 2, m.shipTimber, 'timber');
   }
   for (let bx = b + 7; bx <= 234; bx += 11) {
-    fillBox(g, bx, GRADE + 3, 38, bx + 2, GRADE + 11, 39, m.shipTimber);
-    fillBox(g, bx, GRADE + 3, 151, bx + 2, GRADE + 11, 152, m.shipTimber);
+    fillBox(g, bx, GRADE + 3, 38, bx + 2, GRADE + 11, 39, m.shipTimber, 'timber');
+    fillBox(g, bx, GRADE + 3, 151, bx + 2, GRADE + 11, 152, m.shipTimber, 'timber');
   }
 
   // 4 Stout Ship-Timber Pergola Posts + Dual-Axis Raking Gale Struts & Rafters
   const pergOuterY = GRADE + 41; // 55
   const pergInnerY = GRADE + 46; // 60
-  fillBox(g, 239, pergOuterY, 38, 241, pergOuterY + 2, 152, m.shipTimber);
-  fillBox(g, b + 1, pergInnerY, 38, b + 3, pergInnerY + 2, 152, m.shipTimber);
+  fillBox(g, 239, pergOuterY, 38, 241, pergOuterY + 2, 152, m.shipTimber, 'timber');
+  fillBox(g, b + 1, pergInnerY, 38, b + 3, pergInnerY + 2, 152, m.shipTimber, 'timber');
   for (const pz of [40, 77, 113, 150]) {
     fillBox(g, 238, GRADE + 3, pz - 2, 242, GRADE + 8, pz + 2, m.quoin);
-    fillBox(g, 239, GRADE + 9, pz - 1, 241, pergOuterY + 2, pz + 1, m.shipTimber);
+    fillBox(g, 239, GRADE + 9, pz - 1, 241, pergOuterY + 2, pz + 1, m.shipTimber, 'timber');
     if (pz > 42) stampRakingStrut(g, [240, pergOuterY - 10, pz], [240, pergOuterY, pz - 9], 1, 0, m, true);
     if (pz < 148) stampRakingStrut(g, [240, pergOuterY - 10, pz], [240, pergOuterY, pz + 9], 1, 0, m, true);
     stampRakingStrut(g, [239, pergOuterY - 10, pz], [228, pergOuterY + 1, pz], 0, 1, m, true);
@@ -1016,23 +1021,23 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // --- Tier 2: 2F Cantilevered Ocean-View Belvedere Setback Terrace (x = b+1..216, z = 48..142) ---
   for (const bz of [50, 79, 111, 140]) {
     fillBox(g, b + 1, floor - 20, bz - 2, b + 5, floor - 16, bz + 2, m.corbel);
-    fillBox(g, b + 1, floor - 3, bz - 1, 217, floor - 1, bz + 1, m.shipTimber);
+    fillBox(g, b + 1, floor - 3, bz - 1, 217, floor - 1, bz + 1, m.shipTimber, 'timber');
     stampRakingStrut(g, [b + 3, floor - 17, bz], [214, floor - 2, bz], 0, 1, m, true);
   }
-  fillBox(g, b + 1, floor, 48, 216, floor + 1, 142, m.deckPlank);
+  fillBox(g, b + 1, floor, 48, 216, floor + 1, 142, m.deckPlank, 'timber');
 
   // Sea-Wind Wave-Guard Dwarf Parapet & Pegged Oak Balustrade (y = floor+2..floor+15) with scupper drain slots
   fillBox(g, 214, floor + 2, 48, 216, floor + 8, 142, m.wainscot);
   for (const sz of [64, 95, 126]) {
     clearBox(g, 213, floor + 2, sz - 4, 217, floor + 3, sz + 4);
   }
-  fillBox(g, 214, floor + 13, 48, 216, floor + 15, 142, m.shipTimber);
+  fillBox(g, 214, floor + 13, 48, 216, floor + 15, 142, m.shipTimber, 'timber');
   fillBox(g, b + 1, floor + 2, 48, 216, floor + 8, 50, m.wainscot);
-  fillBox(g, b + 1, floor + 13, 48, 216, floor + 15, 50, m.shipTimber);
+  fillBox(g, b + 1, floor + 13, 48, 216, floor + 15, 50, m.shipTimber, 'timber');
   fillBox(g, b + 1, floor + 2, 140, 216, floor + 8, 142, m.wainscot);
-  fillBox(g, b + 1, floor + 13, 140, 216, floor + 15, 142, m.shipTimber);
+  fillBox(g, b + 1, floor + 13, 140, 216, floor + 15, 142, m.shipTimber, 'timber');
   for (let bz = 58; bz <= 132; bz += 10) {
-    fillBox(g, 214, floor + 9, bz, 215, floor + 12, bz + 2, m.shipTimber);
+    fillBox(g, 214, floor + 9, bz, 215, floor + 12, bz + 2, m.shipTimber, 'timber');
   }
   for (const pz of [50, 79, 111, 140]) {
     fillBox(g, 213, floor + 2, pz - 2, 217, floor + 17, pz + 2, m.quoin);
@@ -1040,7 +1045,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
 
   // 2F East Wall: Stepped Timber Pilasters, Eave Raking Wind-Braces, Arched Ocean-View Portal & 2F Windows (2 panes)
   for (const pz of [50, 79, 111, 140]) {
-    fillBox(g, b + 1, floor + 2, pz - 2, b + 3, PLATE - 3, pz + 2, m.shipTimber);
+    fillBox(g, b + 1, floor + 2, pz - 2, b + 3, PLATE - 3, pz + 2, m.shipTimber, 'timber');
     fillBox(g, b + 1, PLATE - 15, pz - 2, b + 3, PLATE - 13, pz + 2, m.corbel);
     stampRakingStrut(g, [b + 2, PLATE - 13, pz], [b + 6, PLATE - 3, pz], 0, 1, m, true);
   }
@@ -1052,9 +1057,9 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   carveCoastalWindowX(g, b, floor + 12, 126, 1, 7, 15, m, rawPanes, { shutters: false });
 
   // Tall SE Harbour Signal & Wind-Pennant Mast rising from SE Breakwater Pier (x = 240, z = 150)
-  fillBox(g, 239, pergOuterY + 3, 149, 241, GRADE + 88, 151, m.shipTimber);
+  fillBox(g, 239, pergOuterY + 3, 149, 241, GRADE + 88, 151, m.shipTimber, 'timber');
   fillBox(g, 239, GRADE + 88, 149, 241, GRADE + 91, 151, m.brass, MAT_METAL);
-  fillBox(g, 239, GRADE + 76, 144, 241, GRADE + 77, 156, m.shipTimber);
+  fillBox(g, 239, GRADE + 76, 144, 241, GRADE + 77, 156, m.shipTimber, 'timber');
   strand(g, [[240, GRADE + 74, 149], [240, pergOuterY + 3, 136]], m.iron, 0, MAT_METAL);
   strand(g, [[240, GRADE + 74, 150], [224, pergOuterY + 2, 150]], m.iron, 0, MAT_METAL);
 

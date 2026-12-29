@@ -182,8 +182,8 @@ function buildIronInspectionWindow(g, { face, plane, centerU, y0, halfW, height,
     const zMin = Math.min(plane - 5, plane + outDir * proj);
     const zMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.stoneTrim);
-    g.box(centerU - halfW - 2, y1 + 1, plane - 2, centerU + halfW + 2, y1 + 3, plane + outDir * (proj + 1), PALETTE.stoneLight);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.stoneTrim, 'ashlar');
+    g.box(centerU - halfW - 2, y1 + 1, plane - 2, centerU + halfW + 2, y1 + 3, plane + outDir * (proj + 1), PALETTE.stoneLight, 'ashlar');
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.ironDark, 'metal');
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.ironDark, 'metal');
     g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.ironMid, 'metal');
@@ -201,8 +201,8 @@ function buildIronInspectionWindow(g, { face, plane, centerU, y0, halfW, height,
     const xMin = Math.min(plane - 5, plane + outDir * proj);
     const xMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.stoneTrim);
-    g.box(plane - 2, y1 + 1, centerU - halfW - 2, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 2, PALETTE.stoneLight);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.stoneTrim, 'ashlar');
+    g.box(plane - 2, y1 + 1, centerU - halfW - 2, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 2, PALETTE.stoneLight, 'ashlar');
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.ironDark, 'metal');
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.ironDark, 'metal');
     g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.ironMid, 'metal');
@@ -223,14 +223,14 @@ function buildIronIntakeLouver(g, face, plane, centerU, y0, halfW, height) {
   const y1 = y0 + height;
   const out = face === 'front' || face === 'right' ? 1 : -1;
   if (face === 'front' || face === 'rear') {
-    g.box(centerU - halfW - 2, y0 - 1, plane, centerU + halfW + 2, y1 + 1, plane + out * 3, PALETTE.stoneTrim);
+    g.box(centerU - halfW - 2, y0 - 1, plane, centerU + halfW + 2, y1 + 1, plane + out * 3, PALETTE.stoneTrim, 'ashlar');
     g.clearBox(centerU - halfW, y0, Math.min(plane - 1, plane + out * 3), centerU + halfW, y1, Math.max(plane - 1, plane + out * 3));
     for (let ly = y0 + 1; ly <= y1 - 1; ly += 3) {
       g.box(centerU - halfW, ly, plane + out, centerU + halfW, ly + 1, plane + out * 2, PALETTE.ironDark, 'metal');
     }
     g.box(centerU, y0, plane + out, centerU, y1, plane + out * 2, PALETTE.ironMid, 'metal');
   } else {
-    g.box(plane, y0 - 1, centerU - halfW - 2, plane + out * 3, y1 + 1, centerU + halfW + 2, PALETTE.stoneTrim);
+    g.box(plane, y0 - 1, centerU - halfW - 2, plane + out * 3, y1 + 1, centerU + halfW + 2, PALETTE.stoneTrim, 'ashlar');
     g.clearBox(Math.min(plane - 1, plane + out * 3), y0, centerU - halfW, Math.max(plane - 1, plane + out * 3), y1, centerU + halfW);
     for (let ly = y0 + 1; ly <= y1 - 1; ly += 3) {
       g.box(plane + out, ly, centerU - halfW, plane + out * 2, ly + 1, centerU + halfW, PALETTE.ironDark, 'metal');
@@ -250,7 +250,7 @@ function buildCopperSignalLamp(g, x, y, z, hangLen = 4, isGreen = false) {
 
 function buildCornerCopperCowl(g, cx, cz, yBase) {
   // Sculpted 4-corner copper wind-scoop vent cowl atop the tower parapet
-  g.box(cx - 5, yBase, cz - 5, cx + 5, yBase + 3, cz + 5, PALETTE.stoneTrim);
+  g.box(cx - 5, yBase, cz - 5, cx + 5, yBase + 3, cz + 5, PALETTE.stoneTrim, 'ashlar');
   g.box(cx - 4, yBase + 4, cz - 4, cx + 4, yBase + 11, cz + 4, PALETTE.copperPipe, 'metal');
   g.clearBox(cx - 2, yBase + 4, cz - 2, cx + 2, yBase + 13, cz + 2);
   g.box(cx - 6, yBase + 12, cz - 6, cx + 6, yBase + 16, cz + 6, PALETTE.copperPatina, 'metal');
@@ -264,16 +264,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const typedStamp = (s, def) => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? def);
+  const frontStamp = typedStamp(wallFrame(g, 'front', D_WALL), 'ashlar');
+  const rearStamp = typedStamp(wallFrame(g, 'rear', C), 'ashlar');
+  const leftStamp = typedStamp(wallFrame(g, 'left', A), 'ashlar');
+  const rightStamp = typedStamp(wallFrame(g, 'right', B), 'ashlar');
 
   // 1. Heavy Dressed-Stone Cofferdam Plinth & 4-Way Steps (100% grounded to gy = 0)
-  g.box(A - 8, 0, C - 8, B + 8, 6, D_WALL + 8, PALETTE.stoneDark);
-  g.box(A - 6, 7, C - 6, B + 6, FLOOR1_Y - 2, D_WALL + 6, PALETTE.stoneMid);
-  g.box(A - 4, FLOOR1_Y - 1, C - 4, B + 4, FLOOR1_Y, D_WALL + 4, PALETTE.stoneLight);
-  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.stoneMid);
+  g.box(A - 8, 0, C - 8, B + 8, 6, D_WALL + 8, PALETTE.stoneDark, 'ashlar');
+  g.box(A - 6, 7, C - 6, B + 6, FLOOR1_Y - 2, D_WALL + 6, PALETTE.stoneMid, 'ashlar');
+  g.box(A - 4, FLOOR1_Y - 1, C - 4, B + 4, FLOOR1_Y, D_WALL + 4, PALETTE.stoneLight, 'ashlar');
+  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.stoneMid, 'ashlar');
 
   // Front & Rear stone maintenance entrance steps grounded to gy = 0
   for (let s = 0; s < 3; s++) {
@@ -281,15 +282,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const hw = 16 + s * 2;
     const d0 = 6 + s * 3;
     const d1 = d0 + 2;
-    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid);
-    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid);
+    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid, 'ashlar');
+    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid, 'ashlar');
   }
 
   // 2. Lower 1-Story Stone Shaft-Collar Maintenance House Walls (FLOOR1_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.stoneMid);
-  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 4, PALETTE.stoneMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.stoneMid);
-  g.box(B - 4, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 4, PALETTE.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.stoneMid, 'ashlar');
+  g.box(B - 4, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.stoneMid, 'ashlar');
 
   // Heavy horizontal rusticated stone belt courses & collar parapet cornice
   for (const [by, col, proj] of [
@@ -299,10 +300,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [PLATE - 3, PALETTE.stoneTrim, 5],
     [PLATE, PALETTE.stoneLight, 3],
   ]) {
-    g.box(A - proj, by, D_WALL - 1, B + proj, by + 1, D_WALL + proj, col);
-    g.box(A - proj, by, C - proj, B + proj, by + 1, C + 1, col);
-    g.box(A - proj, by, C - proj, A + 1, by + 1, D_WALL + proj, col);
-    g.box(B - 1, by, C - proj, B + proj, by + 1, D_WALL + proj, col);
+    g.box(A - proj, by, D_WALL - 1, B + proj, by + 1, D_WALL + proj, col, 'ashlar');
+    g.box(A - proj, by, C - proj, B + proj, by + 1, C + 1, col, 'ashlar');
+    g.box(A - proj, by, C - proj, A + 1, by + 1, D_WALL + proj, col, 'ashlar');
+    g.box(B - 1, by, C - proj, B + proj, by + 1, D_WALL + proj, col, 'ashlar');
   }
 
   // Full-height stepped stone corner & bay buttresses (grounded to gy = 0)
@@ -335,15 +336,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Collar-house flat stone roof deck with central open ventilation shaft throat
-  g.box(A, PLATE - 1, C, B, PLATE + 1, D_WALL, PALETTE.stoneDark);
+  g.box(A, PLATE - 1, C, B, PLATE + 1, D_WALL, PALETTE.stoneDark, 'ashlar');
   // Battlement parapet coping around collar-house roof edge
   for (let u = A; u <= B; u += 12) {
-    g.box(u, PLATE + 2, D_WALL - 3, Math.min(u + 6, B), PLATE + 6, D_WALL, PALETTE.stoneLight);
-    g.box(u, PLATE + 2, C, Math.min(u + 6, B), PLATE + 6, C + 3, PALETTE.stoneLight);
+    g.box(u, PLATE + 2, D_WALL - 3, Math.min(u + 6, B), PLATE + 6, D_WALL, PALETTE.stoneLight, 'ashlar');
+    g.box(u, PLATE + 2, C, Math.min(u + 6, B), PLATE + 6, C + 3, PALETTE.stoneLight, 'ashlar');
   }
   for (let v = C; v <= D_WALL; v += 12) {
-    g.box(A, PLATE + 2, v, A + 3, PLATE + 6, Math.min(v + 6, D_WALL), PALETTE.stoneLight);
-    g.box(B - 3, PLATE + 2, v, B, PLATE + 6, Math.min(v + 6, D_WALL), PALETTE.stoneLight);
+    g.box(A, PLATE + 2, v, A + 3, PLATE + 6, Math.min(v + 6, D_WALL), PALETTE.stoneLight, 'ashlar');
+    g.box(B - 3, PLATE + 2, v, B, PLATE + 6, Math.min(v + 6, D_WALL), PALETTE.stoneLight, 'ashlar');
   }
 
   // Exterior iron-grated intake louvers on Left & Right collar walls
@@ -357,10 +358,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const tB = B - 20; // 122
   const tC = C + 20; // 46
   const tD = D_WALL - 20; // 122
-  g.box(tA, PLATE + 1, tD - 4, tB, TOWER_TOP, tD, PALETTE.stoneMid);
-  g.box(tA, PLATE + 1, tC, tB, TOWER_TOP, tC + 4, PALETTE.stoneMid);
-  g.box(tA, PLATE + 1, tC, tA + 4, TOWER_TOP, tD, PALETTE.stoneMid);
-  g.box(tB - 4, PLATE + 1, tC, tB, TOWER_TOP, tD, PALETTE.stoneMid);
+  g.box(tA, PLATE + 1, tD - 4, tB, TOWER_TOP, tD, PALETTE.stoneMid, 'ashlar');
+  g.box(tA, PLATE + 1, tC, tB, TOWER_TOP, tC + 4, PALETTE.stoneMid, 'ashlar');
+  g.box(tA, PLATE + 1, tC, tA + 4, TOWER_TOP, tD, PALETTE.stoneMid, 'ashlar');
+  g.box(tB - 4, PLATE + 1, tC, tB, TOWER_TOP, tD, PALETTE.stoneMid, 'ashlar');
 
   // Tower corner pilasters & projecting mid/top cornices
   for (const [cx, cz] of [
@@ -369,17 +370,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [tA, tD],
     [tB, tD],
   ]) {
-    g.box(cx - 3, PLATE + 1, cz - 3, cx + 3, TOWER_TOP + 2, cz + 3, PALETTE.stoneDark);
-    g.box(cx - 4, TOWER_MID - 2, cz - 4, cx + 4, TOWER_MID + 1, cz + 4, PALETTE.stoneTrim);
+    g.box(cx - 3, PLATE + 1, cz - 3, cx + 3, TOWER_TOP + 2, cz + 3, PALETTE.stoneDark, 'ashlar');
+    g.box(cx - 4, TOWER_MID - 2, cz - 4, cx + 4, TOWER_MID + 1, cz + 4, PALETTE.stoneTrim, 'ashlar');
   }
   for (const [ty, proj] of [
     [TOWER_MID, 3],
     [TOWER_TOP - 2, 4],
   ]) {
-    g.box(tA - proj, ty, tD - 1, tB + proj, ty + 2, tD + proj, PALETTE.stoneTrim);
-    g.box(tA - proj, ty, tC - proj, tB + proj, ty + 2, tC + 1, PALETTE.stoneTrim);
-    g.box(tA - proj, ty, tC - proj, tA + 1, ty + 2, tD + proj, PALETTE.stoneTrim);
-    g.box(tB - 1, ty, tC - proj, tB + proj, ty + 2, tD + proj, PALETTE.stoneTrim);
+    g.box(tA - proj, ty, tD - 1, tB + proj, ty + 2, tD + proj, PALETTE.stoneTrim, 'ashlar');
+    g.box(tA - proj, ty, tC - proj, tB + proj, ty + 2, tC + 1, PALETTE.stoneTrim, 'ashlar');
+    g.box(tA - proj, ty, tC - proj, tA + 1, ty + 2, tD + proj, PALETTE.stoneTrim, 'ashlar');
+    g.box(tB - 1, ty, tC - proj, tB + proj, ty + 2, tD + proj, PALETTE.stoneTrim, 'ashlar');
   }
 
   // Iron-grated ventilation louvers on upper tower lower band (PLATE + 8 .. TOWER_MID - 6)
@@ -422,11 +423,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const sHalf = 18;
   g.clearBox(MID_X - sHalf, FLOOR1_Y - 8, MID_Z - sHalf, MID_X + sHalf, TOWER_TOP + 11, MID_Z + sHalf);
   // Shaft pit bottom lining (stays above gy = 0 so foundation stays solidly grounded)
-  g.box(MID_X - sHalf - 2, 0, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y - 9, MID_Z + sHalf + 2, PALETTE.stoneDark);
+  g.box(MID_X - sHalf - 2, 0, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y - 9, MID_Z + sHalf + 2, PALETTE.stoneDark, 'ashlar');
   // Shaft floor collar stone curb & iron safety guardrails (open at south ladder access)
-  g.box(MID_X - sHalf - 2, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y + 4, MID_Z - sHalf, PALETTE.stoneTrim);
-  g.box(MID_X - sHalf - 2, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X - sHalf, FLOOR1_Y + 4, MID_Z + sHalf + 2, PALETTE.stoneTrim);
-  g.box(MID_X + sHalf, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y + 4, MID_Z + sHalf + 2, PALETTE.stoneTrim);
+  g.box(MID_X - sHalf - 2, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y + 4, MID_Z - sHalf, PALETTE.stoneTrim, 'ashlar');
+  g.box(MID_X - sHalf - 2, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X - sHalf, FLOOR1_Y + 4, MID_Z + sHalf + 2, PALETTE.stoneTrim, 'ashlar');
+  g.box(MID_X + sHalf, FLOOR1_Y + 1, MID_Z - sHalf - 2, MID_X + sHalf + 2, FLOOR1_Y + 4, MID_Z + sHalf + 2, PALETTE.stoneTrim, 'ashlar');
   // Iron handrail posts around shaft rim
   for (const [rx, rz] of [
     [MID_X - sHalf - 1, MID_Z - sHalf - 1],
@@ -456,7 +457,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Multi-level interior timber inspection platforms inside shaft
   for (const py of [FLOOR1_Y + 34, PLATE - 4, TOWER_MID - 4]) {
-    g.box(MID_X - sHalf + 1, py, MID_Z + 4, MID_X + sHalf - 1, py + 1, MID_Z + sHalf - 1, PALETTE.timberMid);
+    g.box(MID_X - sHalf + 1, py, MID_Z + 4, MID_X + sHalf - 1, py + 1, MID_Z + sHalf - 1, PALETTE.timberMid, 'timber');
     g.box(MID_X - sHalf + 1, py + 2, MID_Z + 4, MID_X + sHalf - 1, py + 2, MID_Z + 4, PALETTE.ironDark, 'metal');
   }
 
@@ -539,8 +540,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 7. Walkable Interior Maintenance Collar Hall: Damper Hand-Wheel Console & Climbing-Rope Rack
   // West-side ventilation damper valve hand-wheel console
-  g.box(A + 10, FLOOR1_Y + 1, MID_Z - 14, A + 22, FLOOR1_Y + 11, MID_Z + 14, PALETTE.stoneDark);
-  g.box(A + 9, FLOOR1_Y + 12, MID_Z - 15, A + 23, FLOOR1_Y + 13, MID_Z + 15, PALETTE.timberMid);
+  g.box(A + 10, FLOOR1_Y + 1, MID_Z - 14, A + 22, FLOOR1_Y + 11, MID_Z + 14, PALETTE.stoneDark, 'ashlar');
+  g.box(A + 9, FLOOR1_Y + 12, MID_Z - 15, A + 23, FLOOR1_Y + 13, MID_Z + 15, PALETTE.timberMid, 'timber');
   // Sculpted brass damper hand-wheels on console
   for (const wz of [MID_Z - 7, MID_Z + 7]) {
     g.box(A + 15, FLOOR1_Y + 14, wz - 1, A + 17, FLOOR1_Y + 20, wz + 1, PALETTE.ironDark, 'metal');
@@ -548,15 +549,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // East-side climbing rope & harness timber rack
-  g.box(B - 18, FLOOR1_Y + 1, MID_Z - 16, B - 10, FLOOR1_Y + 32, MID_Z - 14, PALETTE.timberDark);
-  g.box(B - 18, FLOOR1_Y + 1, MID_Z + 14, B - 10, FLOOR1_Y + 32, MID_Z + 16, PALETTE.timberDark);
+  g.box(B - 18, FLOOR1_Y + 1, MID_Z - 16, B - 10, FLOOR1_Y + 32, MID_Z - 14, PALETTE.timberDark, 'timber');
+  g.box(B - 18, FLOOR1_Y + 1, MID_Z + 14, B - 10, FLOOR1_Y + 32, MID_Z + 16, PALETTE.timberDark, 'timber');
   for (const ry of [FLOOR1_Y + 10, FLOOR1_Y + 20, FLOOR1_Y + 30]) {
-    g.box(B - 16, ry, MID_Z - 15, B - 12, ry + 1, MID_Z + 15, PALETTE.timberMid);
+    g.box(B - 16, ry, MID_Z - 15, B - 12, ry + 1, MID_Z + 15, PALETTE.timberMid, 'timber');
   }
   // Coiled hemp ropes hanging on rack pegs
   for (const rz of [MID_Z - 8, MID_Z, MID_Z + 8]) {
-    g.box(B - 17, FLOOR1_Y + 12, rz - 2, B - 11, FLOOR1_Y + 19, rz + 2, PALETTE.ropeHemp);
-    g.box(B - 17, FLOOR1_Y + 22, rz - 2, B - 11, FLOOR1_Y + 28, rz + 2, PALETTE.ropeHemp);
+    g.box(B - 17, FLOOR1_Y + 12, rz - 2, B - 11, FLOOR1_Y + 19, rz + 2, PALETTE.ropeHemp, 'silk');
+    g.box(B - 17, FLOOR1_Y + 22, rz - 2, B - 11, FLOOR1_Y + 28, rz + 2, PALETTE.ropeHemp, 'silk');
   }
 
   // 8. Upper & Lower Shaft Signal Copper Lamps (emissive_lamp)

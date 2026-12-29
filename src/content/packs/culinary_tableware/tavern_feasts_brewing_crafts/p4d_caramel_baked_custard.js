@@ -5,14 +5,14 @@
  *
  * Sculpted Caramel Baked Custard (`焦糖烤布丁` / `Caramel Baked Custard`):
  * - Small scalloped ivory dessert plate grounded flush at y = 0 across both
- *   LOD0 and LOD1 (`glazed_ceramic`), holding a fluted terracotta-and-ivory
- *   stoneware ramekin (`glazed_ceramic`).
- * - Creamy vanilla-bean custard (`matte_voxel`) sealed beneath a golden-amber
- *   glassy caramelized sugar crust (`translucent_crystal` + `glazed_ceramic`),
+ *   LOD0 and LOD1 (`glaze`), holding a fluted terracotta-and-ivory
+ *   stoneware ramekin (`glaze`).
+ * - Creamy vanilla-bean custard (`plaster`) sealed beneath a golden-amber
+ *   glassy caramelized sugar crust (`glass` + `glaze`),
  *   cleanly cracked on one edge to reveal the custard and upturned caramel
  *   shards.
  * - Garnished with a fresh ruby raspberry and emerald mint sprig, paired with
- *   a polished silver demitasse spoon resting on the dessert plate (`metallic_forged`).
+ *   a polished silver demitasse spoon resting on the dessert plate (`forged_metal`).
  */
 
 import {
@@ -72,7 +72,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the small scalloped ivory dessert plate grounded strictly flush
- * at gy = 0 (`glazed_ceramic`).
+ * at gy = 0 (`glaze`).
  */
 function buildScallopedDessertPlate(g, pal, isLod1) {
   const cx = 23;
@@ -88,21 +88,21 @@ function buildScallopedDessertPlate(g, pal, isLod1) {
 
       // Grounded foot ring at gy = 0
       if (r <= 13.6) {
-        g.set(x, 0, z, pal.ivoryFoot(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.ivoryFoot(x, 0, z), 'glaze');
       }
       // Plate floor at gy = 1
       if (r <= outerR - 1.6) {
-        g.set(x, 1, z, pal.ivoryMain(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, pal.ivoryMain(x, 1, z), 'glaze');
       }
       // Flared scalloped rim at gy = 2..3
       if (r >= outerR - 3.2) {
         const isLip = r >= outerR - 1.1;
-        g.set(x, 2, z, pal.ivoryMain(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.ivoryMain(x, 2, z), 'glaze');
         if (r >= outerR - 1.9) {
-          g.set(x, 3, z, isLip ? pal.terracottaRim(x, 3, z) : pal.ivoryBright(x, 3, z), 'glazed_ceramic');
+          g.set(x, 3, z, isLip ? pal.terracottaRim(x, 3, z) : pal.ivoryBright(x, 3, z), 'glaze');
         }
         if (!isLod1 && isLip) {
-          g.set(x, 4, z, pal.terracottaRim(x, 4, z), 'glazed_ceramic');
+          g.set(x, 4, z, pal.terracottaRim(x, 4, z), 'glaze');
         }
       }
     }
@@ -143,12 +143,12 @@ function buildRamekinAndCustard(g, pal, isLod1) {
             const isFluteHighlight = !isLod1 && Math.sin(ang * 20) > 0.4;
             col = isFluteHighlight ? pal.terracottaBright(gx, y, gz) : pal.terracottaMain(gx, y, gz);
           }
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         } else if (y >= 4 && y <= 9) {
-          // Creamy vanilla-bean custard body (`matte_voxel`)
+          // Creamy vanilla-bean custard body (`plaster`)
           const isVanillaSpeck = !isLod1 && y === 9 && ((gx * 11 + gz * 7) % 13 === 0);
           const cCol = isVanillaSpeck ? pal.vanillaSpeck(gx, y, gz) : (y === 9 ? pal.custardBright(gx, y, gz) : pal.custardMain(gx, y, gz));
-          g.set(gx, y, gz, cCol, 'matte_voxel');
+          g.set(gx, y, gz, cCol, 'plaster');
         }
       }
     }
@@ -169,11 +169,11 @@ function buildRamekinAndCustard(g, pal, isLod1) {
       const isCharEdge = r >= 6.1 || ((dx * 5 + dz * 3) % 11 === 0);
       const isGlassSheen = !isCharEdge && ((dx + dz) % 2 === 0);
       if (isGlassSheen) {
-        g.set(gx, 10, gz, pal.caramelAmber(gx, 10, gz), 'translucent_crystal');
+        g.set(gx, 10, gz, pal.caramelAmber(gx, 10, gz), 'glass');
       } else if (isCharEdge) {
-        g.set(gx, 10, gz, pal.caramelTorched(gx, 10, gz), 'glazed_ceramic');
+        g.set(gx, 10, gz, pal.caramelTorched(gx, 10, gz), 'glaze');
       } else {
-        g.set(gx, 10, gz, pal.caramelGold(gx, 10, gz), 'translucent_crystal');
+        g.set(gx, 10, gz, pal.caramelGold(gx, 10, gz), 'glass');
       }
     }
   }
@@ -184,7 +184,7 @@ function buildRamekinAndCustard(g, pal, isLod1) {
     [rx + 2, 11, rz + 4], [rx + 3, 11, rz + 5],
   ];
   for (const [sx, sy, sz] of shards) {
-    g.set(sx, sy, sz, pal.caramelGold(sx, sy, sz), 'translucent_crystal');
+    g.set(sx, sy, sz, pal.caramelGold(sx, sy, sz), 'glass');
   }
 
   // 3. Fresh ruby raspberry & emerald mint sprig garnish on the rear-left crust (gy = 11..13)
@@ -198,7 +198,7 @@ function buildRamekinAndCustard(g, pal, isLod1) {
         const gx = bx + dx;
         const gz = bz + dz;
         const rCol = (gx + y + gz) % 2 === 0 ? pal.raspberryBright(gx, y, gz) : pal.raspberryDeep(gx, y, gz);
-        g.set(gx, y, gz, rCol, 'translucent_crystal');
+        g.set(gx, y, gz, rCol, 'glass');
       }
     }
   }
@@ -212,22 +212,22 @@ function buildRamekinAndCustard(g, pal, isLod1) {
         [bx + 1, 11, bz - 2], [bx + 2, 11, bz - 2], [bx + 2, 11, bz - 3], [bx + 3, 12, bz - 3],
       ];
   for (const [mx, my, mz] of mintLeaves) {
-    g.set(mx, my, mz, my === 12 ? pal.mintBright(mx, my, mz) : pal.mintDeep(mx, my, mz), 'matte_voxel');
+    g.set(mx, my, mz, my === 12 ? pal.mintBright(mx, my, mz) : pal.mintDeep(mx, my, mz), 'foliage');
   }
 }
 
 /**
  * Sculpts a polished silver demitasse spoon resting cleanly along the
- * front-right edge of the scalloped dessert plate (`metallic_forged`).
+ * front-right edge of the scalloped dessert plate (`forged_metal`).
  */
 function buildSilverDemitasseSpoon(g, pal) {
   const sz = 33;
   // Slender silver handle with rounded finial (x = 13..28, gy = 2)
   for (let x = 13; x <= 28; x += 1) {
     const col = x <= 16 ? pal.silverBright(x, 2, sz) : pal.silverMid(x, 2, sz);
-    g.set(x, 2, sz, col, 'metallic_forged');
+    g.set(x, 2, sz, col, 'metal');
     if (x <= 16) {
-      g.set(x, 2, sz + 1, pal.silverMid(x, 2, sz + 1), 'metallic_forged');
+      g.set(x, 2, sz + 1, pal.silverMid(x, 2, sz + 1), 'metal');
     }
   }
   // Concave oval silver demitasse spoon bowl (x = 29..35, z = sz-2 .. sz+2, gy = 2..3)
@@ -237,9 +237,9 @@ function buildSilverDemitasseSpoon(g, pal) {
       if (e > 1.0) continue;
       const gx = 32 + dx;
       const gz = sz + dz;
-      g.set(gx, 2, gz, pal.silverDeep(gx, 2, gz), 'metallic_forged');
+      g.set(gx, 2, gz, pal.silverDeep(gx, 2, gz), 'metal');
       if (e >= 0.65) {
-        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metallic_forged');
+        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metal');
       }
     }
   }
@@ -253,6 +253,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     ivoryFoot: paint('glaze', 0xd6cfc2),
@@ -362,7 +364,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'translucent_crystal', 'matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'glass', 'plaster', 'foliage', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -459,6 +459,49 @@ function _w7b_orig_build(ctx = {}) {
     oral: mouth.meta,
   });
 
+
+  const _origBone = builder.bone.bind(builder);
+  builder.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x4b5a6e, 'iron'], [0x2c3542, 'iron'], [0x3b4048, 'fur'], [0x525a66, 'fur'], [0x6c7582, 'fur'], [0x7689a3, 'iron'], [0x9c8252, 'brass'], [0x7ce6ff, 'ice'], [0xbef5ff, 'ice'], [0x3898c4, 'ice'], [0xe5e9ee, 'plaster'], [0x232a33, 'plaster'], [0x563d66, 'skin_living'], [0x3d5c80, 'skin_living'], [0x6978a6, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /chest|torso|spine|back|shoulder/.test(bn) ? 'iron' : 'fur';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          const curSlot = v >>> 24;
+          if (curSlot === 0) continue;
+          const curKey = g.materialKeys[curSlot - 1];
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== curKey) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const add = sculptor(builder);
   const addEye = (name, parent, pivot, lo, hi, fn) =>
     builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

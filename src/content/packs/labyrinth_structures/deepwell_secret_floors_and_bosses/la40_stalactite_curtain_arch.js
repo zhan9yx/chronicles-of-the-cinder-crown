@@ -181,7 +181,7 @@ function buildStalagmiteGuardPillar(g, cx, cz, height) {
     const t = y / height;
     const r = Math.max(1, Math.round(5 * (1 - t * 0.65)));
     const col = y < FLOOR1_Y ? PALETTE.karstDark : y % 7 === 0 ? PALETTE.karstCream : PALETTE.dripStone;
-    g.box(cx - r, y, cz - r, cx + r, y, cz + r, col);
+    g.box(cx - r, y, cz - r, cx + r, y, cz + r, col, 'stone');
   }
   // Riveted bronze reinforcement hoops
   for (const by of [FLOOR1_Y + 8, MID_Y - 4, PLATE - 10]) {
@@ -198,7 +198,7 @@ function buildHangingStalactite(g, cx, cz, yTop, dropLen) {
     const t = k / Math.max(1, dropLen);
     const r = Math.max(0, Math.round(2.6 * (1 - t)));
     const col = k % 4 === 0 ? PALETTE.karstCream : PALETTE.dripStone;
-    g.box(cx - r, y, cz - r, cx + r, y, cz + r, col);
+    g.box(cx - r, y, cz - r, cx + r, y, cz + r, col, 'stone');
   }
 }
 
@@ -216,7 +216,7 @@ function buildKarstArchWindow(g, { face, plane, centerU, y0, halfW, height, pane
       const topY = Math.min(y1, springY + Math.floor(Math.sqrt(Math.max(0, halfW * halfW - du * du))));
       g.clearBox(centerU + du, y0, zMin, centerU + du, topY, zMax);
     }
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.karstCream);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.karstCream, 'ashlar');
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.ironDark, 'metal');
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.ironDark, 'metal');
     g.box(centerU - halfW - 2, y1 + 1, plane - 1, centerU + halfW + 2, y1 + 2, plane + outDir * (proj + 1), PALETTE.bronzeMid, 'metal');
@@ -238,7 +238,7 @@ function buildKarstArchWindow(g, { face, plane, centerU, y0, halfW, height, pane
       const topY = Math.min(y1, springY + Math.floor(Math.sqrt(Math.max(0, halfW * halfW - du * du))));
       g.clearBox(xMin, y0, centerU + du, xMax, topY, centerU + du);
     }
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.karstCream);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.karstCream, 'ashlar');
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.ironDark, 'metal');
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.ironDark, 'metal');
     g.box(plane - 1, y1 + 1, centerU - halfW - 2, plane + outDir * (proj + 1), y1 + 2, centerU + halfW + 2, PALETTE.bronzeMid, 'metal');
@@ -271,16 +271,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapMat = (s, m = 'ashlar') => (u0, v0, d0, u1, v1, d1, c, k = m) => s(u0, v0, d0, u1, v1, d1, c, k);
+  const frontStamp = wrapMat(wallFrame(g, 'front', D_WALL));
+  const rearStamp = wrapMat(wallFrame(g, 'rear', C));
+  const leftStamp = wrapMat(wallFrame(g, 'left', A));
+  const rightStamp = wrapMat(wallFrame(g, 'right', B));
 
   // 1. Grounded Karst Limestone Plinth, Stalagmite Guard Pillars & 4-Way Steps (gy = 0 .. FLOOR1_Y)
-  g.box(A - 8, 0, C - 8, B + 8, 6, D_WALL + 8, PALETTE.karstDark);
-  g.box(A - 6, 7, C - 6, B + 6, FLOOR1_Y - 2, D_WALL + 6, PALETTE.karstMid);
-  g.box(A - 4, FLOOR1_Y - 1, C - 4, B + 4, FLOOR1_Y, D_WALL + 4, PALETTE.karstLight);
-  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.karstCream);
+  g.box(A - 8, 0, C - 8, B + 8, 6, D_WALL + 8, PALETTE.karstDark, 'stone');
+  g.box(A - 6, 7, C - 6, B + 6, FLOOR1_Y - 2, D_WALL + 6, PALETTE.karstMid, 'stone');
+  g.box(A - 4, FLOOR1_Y - 1, C - 4, B + 4, FLOOR1_Y, D_WALL + 4, PALETTE.karstLight, 'ashlar');
+  g.box(A + 5, FLOOR1_Y, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.karstCream, 'ashlar');
 
   // 4-directional karst stone approach steps grounded to gy = 0
   for (let s = 0; s < 3; s++) {
@@ -288,10 +289,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const hw = 16 + s * 2;
     const d0 = 6 + s * 3;
     const d1 = d0 + 2;
-    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid);
-    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid);
-    g.box(A - d1, 0, MID_Z - hw, A - d0, sy, MID_Z + hw, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid);
-    g.box(B + d0, 0, MID_Z - hw, B + d1, sy, MID_Z + hw, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid);
+    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid, 'ashlar');
+    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid, 'ashlar');
+    g.box(A - d1, 0, MID_Z - hw, A - d0, sy, MID_Z + hw, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid, 'ashlar');
+    g.box(B + d0, 0, MID_Z - hw, B + d1, sy, MID_Z + hw, s % 2 === 0 ? PALETTE.karstLight : PALETTE.karstMid, 'ashlar');
   }
 
   // 4 Corner Stalagmite Guard Pillars + Intermediate Staggered Stalagmite Buttresses (gy = 0)
@@ -313,10 +314,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 2. Main Dressed Limestone Walls, Bronze Reinforcement Bands & Stepped Piers (FLOOR1_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.karstMid);
-  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 4, PALETTE.karstMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.karstMid);
-  g.box(B - 4, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.karstMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 4, B, PLATE, D_WALL, PALETTE.karstMid, 'stone');
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 4, PALETTE.karstMid, 'stone');
+  g.box(A, FLOOR1_Y + 1, C, A + 4, PLATE, D_WALL, PALETTE.karstMid, 'stone');
+  g.box(B - 4, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.karstMid, 'stone');
 
   // Projecting travertine stringcourses & riveted bronze reinforcement bands
   for (const [by, col, proj, isMetal] of [
@@ -326,7 +327,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [PLATE - 4, PALETTE.karstCream, 5, false],
     [PLATE - 1, PALETTE.bronzeBright, 4, true],
   ]) {
-    const mat = isMetal ? 'metal' : undefined;
+    const mat = isMetal ? 'metal' : col === PALETTE.mossAccent ? 'foliage' : 'ashlar';
     g.box(A - proj, by, D_WALL - 1, B + proj, by + 1, D_WALL + proj, col, mat);
     g.box(A - proj, by, C - proj, B + proj, by + 1, C + 1, col, mat);
     g.box(A - proj, by, C - proj, A + 1, by + 1, D_WALL + proj, col, mat);
@@ -389,10 +390,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = dy / vaultRise;
     const zSpan = Math.round(halfZ * Math.cos(t * Math.PI * 0.36)); // 58 -> 24
     const mat = dy % 3 === 0 ? PALETTE.karstLight : PALETTE.karstMid;
-    g.box(A - 5, y, MID_Z + zSpan - 3, B + 5, y, MID_Z + zSpan, mat);
-    g.box(A - 5, y, MID_Z - zSpan, B + 5, y, MID_Z - zSpan + 3, mat);
-    g.box(A, y, MID_Z - zSpan + 3, A + 3, y, MID_Z + zSpan - 3, PALETTE.karstMid);
-    g.box(B - 3, y, MID_Z - zSpan + 3, B, y, MID_Z + zSpan - 3, PALETTE.karstMid);
+    g.box(A - 5, y, MID_Z + zSpan - 3, B + 5, y, MID_Z + zSpan, mat, 'stone');
+    g.box(A - 5, y, MID_Z - zSpan, B + 5, y, MID_Z - zSpan + 3, mat, 'stone');
+    g.box(A, y, MID_Z - zSpan + 3, A + 3, y, MID_Z + zSpan - 3, PALETTE.karstMid, 'stone');
+    g.box(B - 3, y, MID_Z - zSpan + 3, B, y, MID_Z + zSpan - 3, PALETTE.karstMid, 'stone');
     // Bronze arch reinforcement ribs across the barrel vault
     for (const rx of [A + 4, A + 38, MID_X - 22, MID_X + 22, B - 38, B - 4]) {
       g.box(rx - 1, y, MID_Z + zSpan - 1, rx + 1, y, MID_Z + zSpan + 1, PALETTE.bronzeMid, 'metal');
@@ -404,11 +405,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const mA = A + 18;
   const mB = B - 18;
   const mHalfZ = 22;
-  g.box(mA, CROWN_BASE, MID_Z + mHalfZ - 3, mB, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid);
-  g.box(mA, CROWN_BASE, MID_Z - mHalfZ, mB, CROWN_TOP, MID_Z - mHalfZ + 3, PALETTE.karstMid);
-  g.box(mA, CROWN_BASE, MID_Z - mHalfZ, mA + 3, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid);
-  g.box(mB - 3, CROWN_BASE, MID_Z - mHalfZ, mB, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid);
-  g.box(mA - 3, CROWN_TOP - 1, MID_Z - mHalfZ - 3, mB + 3, CROWN_TOP + 1, MID_Z + mHalfZ + 3, PALETTE.karstCream);
+  g.box(mA, CROWN_BASE, MID_Z + mHalfZ - 3, mB, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid, 'stone');
+  g.box(mA, CROWN_BASE, MID_Z - mHalfZ, mB, CROWN_TOP, MID_Z - mHalfZ + 3, PALETTE.karstMid, 'stone');
+  g.box(mA, CROWN_BASE, MID_Z - mHalfZ, mA + 3, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid, 'stone');
+  g.box(mB - 3, CROWN_BASE, MID_Z - mHalfZ, mB, CROWN_TOP, MID_Z + mHalfZ, PALETTE.karstMid, 'stone');
+  g.box(mA - 3, CROWN_TOP - 1, MID_Z - mHalfZ - 3, mB + 3, CROWN_TOP + 1, MID_Z + mHalfZ + 3, PALETTE.karstCream, 'ashlar');
 
   const capRise = CROWN_PEAK - CROWN_TOP; // 18
   for (let dy = 0; dy <= capRise; dy++) {
@@ -416,13 +417,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = dy / capRise;
     const zSpan = Math.max(2, Math.round((mHalfZ + 4) * (1 - t)));
     const mat = dy % 2 === 0 ? PALETTE.slateCap : PALETTE.karstDark;
-    g.box(mA - 4, y, MID_Z + zSpan - 2, mB + 4, y, MID_Z + zSpan, mat);
-    g.box(mA - 4, y, MID_Z - zSpan, mB + 4, y, MID_Z - zSpan + 2, mat);
+    g.box(mA - 4, y, MID_Z + zSpan - 2, mB + 4, y, MID_Z + zSpan, mat, dy % 2 === 0 ? 'tile' : 'stone');
+    g.box(mA - 4, y, MID_Z - zSpan, mB + 4, y, MID_Z - zSpan + 2, mat, dy % 2 === 0 ? 'tile' : 'stone');
   }
   // Karst ridge stalagmite crest & bronze crown finials along roof spine
   for (const fx of [mA + 6, MID_X - 24, MID_X, MID_X + 24, mB - 6]) {
     const h = fx === MID_X ? 12 : 8;
-    g.box(fx - 2, CROWN_PEAK, MID_Z - 2, fx + 2, CROWN_PEAK + Math.floor(h * 0.5), MID_Z + 2, PALETTE.dripStone);
+    g.box(fx - 2, CROWN_PEAK, MID_Z - 2, fx + 2, CROWN_PEAK + Math.floor(h * 0.5), MID_Z + 2, PALETTE.dripStone, 'stone');
     g.box(fx - 1, CROWN_PEAK + Math.floor(h * 0.5), MID_Z - 1, fx + 1, CROWN_PEAK + h, MID_Z + 1, PALETTE.bronzeBright, 'metal');
   }
 
@@ -496,14 +497,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     buildHangingStalactite(g, ix, MID_Z + 16, PLATE - 2, 14);
   }
   // West (Left) carved rock alcove with dry hollowed limestone drip-catch basin (zero static water voxels!)
-  g.box(A + 10, FLOOR1_Y + 1, MID_Z - 12, A + 26, FLOOR1_Y + 10, MID_Z + 12, PALETTE.karstLight);
+  g.box(A + 10, FLOOR1_Y + 1, MID_Z - 12, A + 26, FLOOR1_Y + 10, MID_Z + 12, PALETTE.karstLight, 'ashlar');
   g.clearBox(A + 12, FLOOR1_Y + 2, MID_Z - 10, A + 24, FLOOR1_Y + 11, MID_Z + 10);
   buildHangingStalactite(g, A + 18, MID_Z - 5, PLATE - 2, 12);
   buildHangingStalactite(g, A + 18, MID_Z + 5, PLATE - 2, 12);
 
   // East (Right) carved rock alcove with expedition survey stone bench & sample chest
-  g.box(B - 24, FLOOR1_Y + 1, MID_Z - 12, B - 12, FLOOR1_Y + 9, MID_Z + 12, PALETTE.karstDark);
-  g.box(B - 25, FLOOR1_Y + 10, MID_Z - 13, B - 11, FLOOR1_Y + 11, MID_Z + 13, PALETTE.karstCream);
+  g.box(B - 24, FLOOR1_Y + 1, MID_Z - 12, B - 12, FLOOR1_Y + 9, MID_Z + 12, PALETTE.karstDark, 'stone');
+  g.box(B - 25, FLOOR1_Y + 10, MID_Z - 13, B - 11, FLOOR1_Y + 11, MID_Z + 13, PALETTE.karstCream, 'ashlar');
   g.box(B - 21, FLOOR1_Y + 12, MID_Z - 5, B - 15, FLOOR1_Y + 17, MID_Z + 5, PALETTE.bronzeDark, 'metal');
   g.box(B - 21, FLOOR1_Y + 14, MID_Z - 5, B - 15, FLOOR1_Y + 15, MID_Z + 5, PALETTE.bronzeBright, 'metal');
 

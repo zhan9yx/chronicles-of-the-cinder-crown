@@ -256,6 +256,32 @@ function buildSilkRoadLantern(g, cx, cy, cz) {
 function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
+  const _fnMat = new Map([
+    [SURF.sandstoneDark, 'ashlar'], [SURF.sandstoneMid, 'ashlar'],
+    [SURF.sandstoneLight, 'ashlar'], [SURF.adobeWarm, 'plaster'],
+    [SURF.stoneJoint, 'ashlar'], [SURF.cedarDark, 'timber'],
+    [SURF.cedarPainted, 'timber'], [SURF.turquoiseTile, 'tile'],
+    [SURF.turquoiseLight, 'glaze'], [SURF.crimsonKilim, 'silk'],
+    [SURF.saffronGold, 'brass'], [SURF.brass, 'brass'],
+    [SURF.feltCream, 'fur'], [SURF.woolTan, 'fur'],
+    [SURF.terracotta, 'tile'], [SURF.indigoSpice, 'silk'],
+  ]);
+  const _hexMat = new Map([
+    [PALETTE.sandstoneDark, 'ashlar'], [PALETTE.sandstoneMid, 'ashlar'],
+    [PALETTE.sandstoneLight, 'ashlar'], [PALETTE.adobeWarm, 'plaster'],
+    [PALETTE.stoneJoint, 'ashlar'], [PALETTE.cedarDark, 'timber'],
+    [PALETTE.cedarPainted, 'timber'], [PALETTE.turquoiseTile, 'tile'],
+    [PALETTE.turquoiseLight, 'glaze'], [PALETTE.crimsonKilim, 'silk'],
+    [PALETTE.saffronGold, 'brass'], [PALETTE.brass, 'brass'],
+    [PALETTE.feltCream, 'fur'], [PALETTE.woolTan, 'fur'],
+    [PALETTE.terracotta, 'tile'], [PALETTE.indigoSpice, 'silk'],
+    [PALETTE.lampBrass, 'emissive_rune'],
+  ]);
+  const _resMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (_fnMat.get(c) || _hexMat.get(c) || 'ashlar');
+  const _origBox = g.box.bind(g), _origSet = g.set.bind(g), _origEll = g.ellipsoid.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _resMat(c, m));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _resMat(c, m));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEll(cx, cy, cz, rx, ry, rz, c, _resMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

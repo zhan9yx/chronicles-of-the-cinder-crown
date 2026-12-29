@@ -5,14 +5,14 @@
  *
  * Sculpted Wax-Sealed Aged Cheese Wheel (`蜡封陈年酪轮` / `Wax Sealed Aged Cheese Wheel`):
  * - Heavy round aged-oak cheese board with side paddle handle and brass grommet
- *   grounded strictly flush at y = 0 (`matte_voxel`, `metallic_forged`).
+ *   grounded strictly flush at y = 0 (`plaster`, `forged_metal`).
  * - Eighteen-month cellar-aged highland cheese wheel thickly sealed in glossy
- *   deep-crimson beeswax (`glazed_ceramic`) with an embossed top wax seal, sliced
- *   open to expose golden-amber aged cheese paste (`matte_voxel`) flecked with
- *   white tyrosine flavor crystals (`glazed_ceramic`).
+ *   deep-crimson beeswax (`glaze`) with an embossed top wax seal, sliced
+ *   open to expose golden-amber aged cheese paste (`plaster`) flecked with
+ *   white tyrosine flavor crystals (`glaze`).
  * - Cut cheese wedge pulled slightly forward beside the wheel, paired with a
- *   lush cluster of glossy purple grapes (`glazed_ceramic`), whole and cracked
- *   walnuts (`matte_voxel`), and a forged-steel forked cheese knife (`metallic_forged`).
+ *   lush cluster of glossy purple grapes (`glaze`), whole and cracked
+ *   walnuts (`plaster`), and a forged-steel forked cheese knife (`forged_metal`).
  */
 
 import {
@@ -112,7 +112,7 @@ function buildOakCheeseBoard(g, pal) {
         const col = isEdge || isPlankSeam
           ? pal.oakDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.6 ? pal.oakWarm(x, y, z) : pal.oakBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
 
@@ -126,10 +126,10 @@ function buildOakCheeseBoard(g, pal) {
           const holeR = Math.hypot(x - 6, z - 28);
           if (holeR < 1.1) continue;
           if (holeR <= 2.0 && y === 3) {
-            setSafe(g, x, y, z, pal.brassRivet(x, y, z), 'metallic_forged');
+            setSafe(g, x, y, z, pal.brassRivet(x, y, z), 'iron');
           } else {
             const col = (z === 25 || z === 31 || y === 1) ? pal.oakDark(x, y, z) : pal.oakBase(x, y, z);
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'timber');
           }
         }
       }
@@ -171,17 +171,17 @@ function buildWaxSealedCheeseWheelAndWedge(g, pal) {
           const col = isStamp
             ? pal.waxStamp(x, y, z)
             : (y === maxY || r >= rOut - 0.6 ? pal.waxCrimsonBright(x, y, z) : pal.waxCrimsonDark(x, y, z));
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         } else {
           // Aged golden-amber highland cheese paste with white tyrosine crystals
           const h = hash3(x, y, z);
           if (h > 0.89) {
-            setSafe(g, x, y, z, pal.tyrosineCrystal(x, y, z), 'glazed_ceramic');
+            setSafe(g, x, y, z, pal.tyrosineCrystal(x, y, z), 'glaze');
           } else {
             const col = r > rOut - 2.6
               ? pal.cheeseRindEdge(x, y, z)
               : (h > 0.55 ? pal.cheeseBright(x, y, z) : pal.cheeseGold(x, y, z));
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'plaster');
           }
         }
       }
@@ -206,14 +206,14 @@ function buildWaxSealedCheeseWheelAndWedge(g, pal) {
         const isWaxBack = y === 4 || y === 14 || r >= rMax - 1.2;
         if (isWaxBack) {
           const col = y === 14 ? pal.waxCrimsonBright(x, y, z) : pal.waxCrimsonDark(x, y, z);
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         } else {
           const h = hash3(x, y, z);
           if (h > 0.87) {
-            setSafe(g, x, y, z, pal.tyrosineCrystal(x, y, z), 'glazed_ceramic');
+            setSafe(g, x, y, z, pal.tyrosineCrystal(x, y, z), 'glaze');
           } else {
             const col = h > 0.55 ? pal.cheeseBright(x, y, z) : pal.cheeseGold(x, y, z);
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'plaster');
           }
         }
       }
@@ -247,18 +247,18 @@ function buildGrapesWalnutsAndCheeseKnife(g, pal) {
           const col = dy === 1 && dx <= 0
             ? pal.grapeBloom(x, y, z)
             : (dy === -1 ? pal.grapeDeep(x, y, z) : pal.grapePurple(x, y, z));
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
   }
   // Woody grape stem & crisp green vine leaf at top of cluster (gy = 9..12)
   for (let s = 0; s <= 4; s += 1) {
-    setSafe(g, 42 + Math.round(s * 0.5), 10 + Math.round(s * 0.4), 17 - s, pal.stemWood(42, 10, 17 - s), 'matte_voxel');
+    setSafe(g, 42 + Math.round(s * 0.5), 10 + Math.round(s * 0.4), 17 - s, pal.stemWood(42, 10, 17 - s), 'timber');
   }
   const leafPts = [[40, 10, 14], [41, 10, 14], [40, 10, 15], [39, 10, 15], [41, 11, 15]];
   for (const [x, y, z] of leafPts) {
-    setSafe(g, x, y, z, pal.vineLeaf(x, y, z), 'matte_voxel');
+    setSafe(g, x, y, z, pal.vineLeaf(x, y, z), 'foliage');
   }
 
   // 2. Whole & cracked walnuts resting on front-left of the oak board (gy = 4..7)
@@ -278,11 +278,11 @@ function buildGrapesWalnutsAndCheeseKnife(g, pal) {
           const z = wn.cz + dz;
           if (y < 4) continue;
           if (wn.cracked && dy >= 1 && Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-            setSafe(g, x, y, z, pal.walnutKernel(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.walnutKernel(x, y, z), 'plaster');
           } else {
             const isRidge = ((dx + dz) & 1) === 0;
             const col = isRidge ? pal.walnutShellDark(x, y, z) : pal.walnutShell(x, y, z);
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'timber');
           }
         }
       }
@@ -295,11 +295,11 @@ function buildGrapesWalnutsAndCheeseKnife(g, pal) {
     for (let z = 43; z <= 44; z += 1) {
       const isRivet = (x === 29 || x === 32) && z === 43;
       if (isRivet) {
-        setSafe(g, x, 5, z, pal.brassRivet(x, 5, z), 'metallic_forged');
-        setSafe(g, x, 4, z, pal.knifeWood(x, 4, z), 'matte_voxel');
+        setSafe(g, x, 5, z, pal.brassRivet(x, 5, z), 'iron');
+        setSafe(g, x, 4, z, pal.knifeWood(x, 4, z), 'timber');
       } else {
-        setSafe(g, x, 4, z, pal.knifeWood(x, 4, z), 'matte_voxel');
-        setSafe(g, x, 5, z, pal.knifeWoodLight(x, 5, z), 'matte_voxel');
+        setSafe(g, x, 4, z, pal.knifeWood(x, 4, z), 'timber');
+        setSafe(g, x, 5, z, pal.knifeWoodLight(x, 5, z), 'timber');
       }
     }
   }
@@ -308,12 +308,12 @@ function buildGrapesWalnutsAndCheeseKnife(g, pal) {
     const bx = 34 + s;
     const bz = 43 - Math.round(s * 0.25);
     if (s <= 9) {
-      setSafe(g, bx, 4, bz, pal.steelBright(bx, 4, bz), 'metallic_forged');
-      setSafe(g, bx, 4, bz + 1, pal.steelDark(bx, 4, bz + 1), 'metallic_forged');
+      setSafe(g, bx, 4, bz, pal.steelBright(bx, 4, bz), 'iron');
+      setSafe(g, bx, 4, bz + 1, pal.steelDark(bx, 4, bz + 1), 'iron');
     } else {
       // Twin forked cheese-picking prong tips
-      setSafe(g, bx, 4, bz - 1, pal.steelBright(bx, 4, bz - 1), 'metallic_forged');
-      setSafe(g, bx, 4, bz + 1, pal.steelBright(bx, 4, bz + 1), 'metallic_forged');
+      setSafe(g, bx, 4, bz - 1, pal.steelBright(bx, 4, bz - 1), 'iron');
+      setSafe(g, bx, 4, bz + 1, pal.steelBright(bx, 4, bz + 1), 'iron');
     }
   }
 }
@@ -326,6 +326,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const pal = {
     oakBase: paint('timber', 0x734b2a),
     oakWarm: paint('timber', 0x8f6038),
@@ -437,7 +439,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['plaster', 'glaze', 'iron', 'timber', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

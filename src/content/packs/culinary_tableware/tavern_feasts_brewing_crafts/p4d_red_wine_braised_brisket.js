@@ -5,10 +5,10 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_red_wine_braised_brisket` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Deep oval burgundy-glazed stoneware gratin dish with twin side ear handles
- * (`glazed_ceramic`) seated on a forged black-iron oval trivet
- * (`metallic_forged`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
+ * (`glaze`) seated on a forged black-iron oval trivet
+ * (`forged_metal`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
  * - Filled with a rich glossy dark-claret red wine reduction
- * (`translucent_crystal` + `glazed_ceramic`), five shingled fork-tender thick
+ * (`glass` + `glaze`), five shingled fork-tender thick
  * slices of dark braised beef brisket, wine-glazed pearl onions, caramelized
  * baby carrots, a fresh thyme sprig, a forged brass serving spoon resting over
  * the rim.
@@ -96,12 +96,12 @@ function buildIronOvalTrivet(g, pal, isLod1) {
         (!isLod1 && (Math.abs(dx) === 10 || Math.abs(dx) === 11));
 
       if (isRing) {
-        if (inBounds(x, 0, z)) g.set(x, 0, z, pal.ironDark(x, 0, z), 'metallic_forged');
-        if (inBounds(x, 1, z)) g.set(x, 1, z, pal.ironDark(x, 1, z), 'metallic_forged');
-        if (inBounds(x, 2, z)) g.set(x, 2, z, pal.ironHighlight(x, 2, z), 'metallic_forged');
+        if (inBounds(x, 0, z)) g.set(x, 0, z, pal.ironDark(x, 0, z), 'iron');
+        if (inBounds(x, 1, z)) g.set(x, 1, z, pal.ironDark(x, 1, z), 'iron');
+        if (inBounds(x, 2, z)) g.set(x, 2, z, pal.ironHighlight(x, 2, z), 'iron');
       } else if (isBar) {
-        if (inBounds(x, 1, z)) g.set(x, 1, z, pal.ironDark(x, 1, z), 'metallic_forged');
-        if (inBounds(x, 2, z)) g.set(x, 2, z, pal.ironHighlight(x, 2, z), 'metallic_forged');
+        if (inBounds(x, 1, z)) g.set(x, 1, z, pal.ironDark(x, 1, z), 'iron');
+        if (inBounds(x, 2, z)) g.set(x, 2, z, pal.ironHighlight(x, 2, z), 'iron');
       }
     }
   }
@@ -132,21 +132,21 @@ function buildBurgundyGratinDish(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
 
         if (y <= 3) {
-          g.set(x, y, z, pal.stonewareFoot(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.stonewareFoot(x, y, z), 'plaster');
         } else if (y === 4) {
-          g.set(x, y, z, pal.dishCream(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.dishCream(x, y, z), 'glaze');
         } else {
           const isInner = ellIn < 1.18;
           const isRimTop = y === 11;
           if (isRimTop) {
-            g.set(x, y, z, pal.dishCream(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.dishCream(x, y, z), 'glaze');
           } else if (isInner) {
-            g.set(x, y, z, pal.dishCream(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.dishCream(x, y, z), 'glaze');
           } else {
             const theta = Math.atan2(dz, dx);
             const flute = !isLod1 && Math.cos(theta * 28) > 0.25;
             const col = flute ? pal.burgundyLight(x, y, z) : pal.burgundyGlaze(x, y, z);
-            g.set(x, y, z, col, 'glazed_ceramic');
+            g.set(x, y, z, col, 'glaze');
           }
         }
       }
@@ -164,7 +164,7 @@ function buildBurgundyGratinDish(g, pal, isLod1) {
           if (y === 9 && dr >= 2) continue;
           if (!inBounds(x, y, z)) continue;
           const col = y === 11 ? pal.dishCream(x, y, z) : pal.burgundyGlaze(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -195,10 +195,10 @@ function buildBraisedBrisketAndGarnish(g, pal, isLod1) {
             y,
             z,
             isGlazeSheen ? pal.claretSheen(x, y, z) : pal.claretDeep(x, y, z),
-            isGlazeSheen ? 'translucent_crystal' : 'glazed_ceramic',
+            isGlazeSheen ? 'glaze' : 'glaze',
           );
         } else {
-          g.set(x, y, z, pal.claretDeep(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.claretDeep(x, y, z), 'glaze');
         }
       }
     }
@@ -232,13 +232,13 @@ function buildBraisedBrisketAndGarnish(g, pal, isLod1) {
           const isCollagenLine = !isLod1 && y === 10 && Math.abs(dz) <= 3;
 
           if (isGlazeDrop) {
-            g.set(x, y, z, pal.claretSheen(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.claretSheen(x, y, z), 'glaze');
           } else if (isBarkEdge) {
-            g.set(x, y, z, pal.brisketBark(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.brisketBark(x, y, z), 'glaze');
           } else if (isCollagenLine) {
-            g.set(x, y, z, pal.brisketFat(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.brisketFat(x, y, z), 'glaze');
           } else {
-            g.set(x, y, z, pal.brisketMeat(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.brisketMeat(x, y, z), 'plaster');
           }
         }
       }
@@ -264,7 +264,7 @@ function buildBraisedBrisketAndGarnish(g, pal, isLod1) {
           const z = oz + dz;
           if (!inBounds(x, y, z)) continue;
           const col = dy === 2 ? pal.onionIvory(x, y, z) : pal.onionClaret(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -296,7 +296,7 @@ function buildBraisedBrisketAndGarnish(g, pal, isLod1) {
             y,
             z,
             isStub ? pal.thymeGreen(x, y, z) : pal.carrotGlaze(x, y, z),
-            isStub ? 'matte_voxel' : 'glazed_ceramic',
+            isStub ? 'plaster' : 'glaze',
           );
         }
       }
@@ -312,14 +312,14 @@ function buildBraisedBrisketAndGarnish(g, pal, isLod1) {
   ];
   for (const [tx, ty, tz] of thymePts) {
     if (inBounds(tx, ty, tz)) {
-      g.set(tx, ty, tz, pal.thymeGreen(tx, ty, tz), 'matte_voxel');
+      g.set(tx, ty, tz, pal.thymeGreen(tx, ty, tz), 'plaster');
     }
   }
 }
 
 /**
  * Builds the forged brass serving spoon dipping into the right-front of the
- * gratin dish and resting over the rim (`gy = 8..16`, `metallic_forged`).
+ * gratin dish and resting over the rim (`gy = 8..16`, `forged_metal`).
  */
 function buildBrassServingSpoon(g, pal) {
   for (let s = 0; s <= 14; s += 1) {
@@ -332,7 +332,7 @@ function buildBrassServingSpoon(g, pal) {
       const z = sz + w;
       if (inBounds(x, sy, z)) {
         const col = s <= 2 ? pal.brassDark(x, sy, z) : pal.brassBright(x, sy, z);
-        g.set(x, sy, z, col, 'metallic_forged');
+        g.set(x, sy, z, col, 'iron');
       }
     }
   }
@@ -352,6 +352,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     lodStep: isLod1 ? 2 : 1,
   });
 
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
   const pal = {
     ironDark: paint('metal', 0x26292e),
     ironHighlight: paint('metal', 0x3d424a),
@@ -456,7 +458,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'iron', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

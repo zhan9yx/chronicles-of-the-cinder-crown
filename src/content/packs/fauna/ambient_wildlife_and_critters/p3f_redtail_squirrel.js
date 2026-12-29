@@ -74,7 +74,7 @@ function shadeRedtailBody(x, y, z, vNorm = 0) {
 }
 
 function shadeRedtailHead(x, y, z) {
-  if (z >= 29 && Math.abs(x) <= 2 && y >= 22 && y <= 25) return { color: CANOPY_PAL.noseButton, mat: 'skin' };
+  if (z >= 29 && Math.abs(x) <= 2 && y >= 22 && y <= 25) return { color: CANOPY_PAL.noseButton, mat: 'fur' };
   if (y < 20.5) return { color: CANOPY_PAL.creamBelly, mat: 'fur' };
   if (z >= 23 && Math.abs(x) >= 3 && y <= 24) return { color: CANOPY_PAL.cheekBuff, mat: 'fur' };
   return { color: sqNoise(x, y, z) > 0.5 ? CANOPY_PAL.warmRusset : CANOPY_PAL.barkBrown, mat: 'fur' };
@@ -102,7 +102,7 @@ function sculptClawedSquirrelPaw(point, cx, cz, halfW, lenBack, lenFwd, sideSign
     point(tx, 0, tz - 1, CANOPY_PAL.clawDark, 'fur');
     point(tx, 1, tz, CANOPY_PAL.pawBrown, 'fur');
     point(tx, 0, tz, CANOPY_PAL.clawDark, 'fur');
-    point(tx, 0, tz + 1, CANOPY_PAL.clawDark, 'horn');
+    point(tx, 0, tz + 1, CANOPY_PAL.clawDark, 'plaster');
   }
 }
 
@@ -299,6 +299,29 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
+  const _w13HexLut = new Map([
+    [CANOPY_PAL.noseButton, 'skin_living'],
+    [CANOPY_PAL.earRose, 'skin_living'],
+    [CANOPY_PAL.clawDark, 'plaster'],
+    [CANOPY_PAL.creamBelly, 'fur'],
+    [CANOPY_PAL.cheekBuff, 'fur'],
+    [CANOPY_PAL.barkBrown, 'fur'],
+    [CANOPY_PAL.warmRusset, 'fur'],
+    [CANOPY_PAL.plumeCrimson, 'fur'],
+    [CANOPY_PAL.plumeOrange, 'fur'],
+    [CANOPY_PAL.plumeTipGold, 'fur'],
+    [CANOPY_PAL.pawBrown, 'fur'],
+  ]);
+  _i6w13WrapRigMaterials(rigH, 'fur', (bn, p) => {
+    const rgb = (p.r << 16) | (p.g << 8) | p.b;
+    if (/claw|nail|tooth|teeth/i.test(bn)) return 'plaster';
+    if (/acorn|nut/i.test(bn)) return p.lum > 130 ? 'timber' : 'scale';
+    if (rgb === CANOPY_PAL.earRose) return 'skin_living';
+    if (rgb === CANOPY_PAL.noseButton && /head|nose|snout/i.test(bn)) return 'skin_living';
+    if (_w13HexLut.has(rgb)) return _w13HexLut.get(rgb);
+    return 'fur';
+  });
+
   const bonePart = createAnatomicalSculptor(rigH);
   let sockets = EYE_SOCKETS;
 
@@ -388,8 +411,8 @@ export function buildVisual(ctx = {}) {
     }
     // Crisp dark button nose at blunt snout tip
     for (let dx = -1; dx <= 1; dx++) {
-      point(dx, 24, 31, CANOPY_PAL.noseButton, 'skin');
-      point(dx, 23, 31, CANOPY_PAL.noseButton, 'skin');
+      point(dx, 24, 31, CANOPY_PAL.noseButton, 'fur');
+      point(dx, 23, 31, CANOPY_PAL.noseButton, 'fur');
     }
 
     sockets = sculptOptionBLateralEyes({
@@ -552,3 +575,57 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}

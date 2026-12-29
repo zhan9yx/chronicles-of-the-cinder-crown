@@ -199,18 +199,18 @@ const SCALE_DARK = paint('scale', 0x291e26);
 const SCALE_MID = paint('scale', 0x3d2c38);
 const SCALE_LIGHT = paint('scale', 0x543c4d);
 
-const SCUTE_UMBER = paint('ashlar', 0x6b473b);
-const SCUTE_TERRA = paint('ashlar', 0x875845);
-const SCUTE_SAND = paint('ashlar', 0xa36c52);
+const SCUTE_UMBER = paint('scale', 0x6b473b);
+const SCUTE_TERRA = paint('scale', 0x875845);
+const SCUTE_SAND = paint('scale', 0xa36c52);
 
-const AMETHYST_DEEP = paint('ashlar', 0x7a3eb8);
+const AMETHYST_DEEP = paint('glaze', 0x7a3eb8);
 const AMETHYST_BRIGHT = 0xa654f2;
 
 const MAGMA_ORANGE = 0xff6229;
 const MAGMA_GOLD = 0xffa838;
 const MAGMA_CORE = 0xffe885;
 
-const CLAW_BASALT = paint('ashlar', 0x291e26);
+const CLAW_BASALT = paint('plaster', 0x291e26);
 const FANG_HEAT = 0xffe885;
 const EYE_MOLTEN = 0xffa838;
 const EYE_PUPIL = 0x291e26;
@@ -575,6 +575,24 @@ function _w7b_orig_build(ctx = {}) {
     },
   });
 
+  _i6w12WrapRigMaterials(builder, 'scale', (() => {
+  const _palEntries = [
+      [0x291e26, 'scale'], [0x3d2c38, 'scale'], [0x543c4d, 'scale'],
+      [0x6b473b, 'scale'], [0x875845, 'scale'], [0xa36c52, 'scale'],
+      [0x7a3eb8, 'glass'], [0xa654f2, 'glass'],
+      [0xff6229, 'emissive_rune'], [0xffa838, 'emissive_rune'], [0xffe885, 'emissive_rune'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (/head|jaw/.test(bName)) {
+        if (rgb === 0xffe885) return 'plaster';
+      }
+      if (/paw|foot|claw/.test(bName) && rgb === 0x291e26) return 'plaster';
+      if (rgb === 0x7a3eb8 || rgb === 0xa654f2) return 'glass';
+      if (rgb === 0xff6229 || rgb === 0xffa838 || rgb === 0xffe885) return 'emissive_rune';
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const add = sculptor(builder);
 
   // 1. Heavy-Scaled Pelvis with Rear Amethyst Crystal Cluster (`pelvis`, z = -30..-10)
@@ -918,5 +936,66 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
+}
+
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

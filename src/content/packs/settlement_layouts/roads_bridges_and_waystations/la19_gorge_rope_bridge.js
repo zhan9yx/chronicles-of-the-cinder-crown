@@ -544,6 +544,54 @@ function _buildRoomKitBase(ctx = {}) {
     mossLight: 0x5b7c46,
   };
 
+  const _fnMats = new WeakMap([
+    [P.cliffDark, 'ashlar'],
+    [P.cliffStone, 'ashlar'],
+    [P.gorgeBedRock, 'ashlar'],
+    [P.gorgeWetStone, 'ashlar'],
+    [P.towerAshlar, 'ashlar'],
+    [P.towerStoneUpper, 'ashlar'],
+    [P.cobbleDeck, 'ashlar'],
+    [P.timberDark, 'timber'],
+    [P.timberOak, 'timber'],
+    [P.timberPine, 'timber'],
+    [P.plankWeathered, 'timber'],
+    [P.plankPale, 'timber'],
+    [P.roofCedar, 'tile'],
+    [P.roofCedarAlt, 'tile'],
+  ]);
+  const _hexMats = new Map([
+    [P.quoinLight, 'ashlar'],
+    [P.stoneCap, 'ashlar'],
+    [P.mortarDark, 'ashlar'],
+    [P.timberDarkFlat, 'timber'],
+    [P.timberOakFlat, 'timber'],
+    [P.timberPineFlat, 'timber'],
+    [P.hempGold, 'fabric'],
+    [P.hempOiled, 'fabric'],
+    [P.hempLight, 'fabric'],
+    [P.iron, 'forged_metal'],
+    [P.bronze, 'brass'],
+    [P.bronzeBright, 'brass'],
+    [P.bannerCrimson, 'fabric'],
+    [P.bannerOchre, 'fabric'],
+    [P.bannerLinen, 'fabric'],
+    [P.mossDark, 'foliage'],
+    [P.mossLight, 'foliage'],
+  ]);
+  const _resolveMat = (col, mat) => {
+    if (mat !== undefined && mat !== null && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel' && mat !== 'unknown_solid') return mat;
+    if (typeof col === 'function' && _fnMats.has(col)) return _fnMats.get(col);
+    if (typeof col === 'number' && _hexMats.has(col)) return _hexMats.get(col);
+    return 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  const _origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, col, mat) => _origSet(x, y, z, col, _resolveMat(col, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => _origBox(x0, y0, z0, x1, y1, z1, col, _resolveMat(col, mat));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, col, mat) => _origEllipsoid(cx, cy, cz, rx, ry, rz, col, _resolveMat(col, mat));
+
   const glassSpecs = [];
   const clothSpecs = [];
 
@@ -708,15 +756,15 @@ function _buildRoomKitBase(ctx = {}) {
       mainPts.push([x, mainCableYAt(x), cableZ]);
     }
     mainPts.push([eastSaddleX, SADDLE_Y, cableZ]);
-    strand(g, mainPts, braidColor, 1);
+    strand(g, mainPts, braidColor, 1, 'fabric');
 
     // Secondary parallel upper cable strand offset by 1 voxel for rich double-braid silhouette
     const subPts = mainPts.map(([px, py, pz]) => [px, py - 2, pz]);
-    strand(g, subPts, P.hempOiled, 0);
+    strand(g, subPts, P.hempOiled, 0, 'fabric');
 
     // Taut backstay anchor cables descending from pylon saddles to outer capstan anchor drums
-    strand(g, [[westSaddleX, SADDLE_Y, cableZ], [WEST_TOWER_X0, 74, Math.round((cableZ + capstanZ) * 0.5)], [11, DECK_END_Y + 9, capstanZ]], braidColor, 1);
-    strand(g, [[eastSaddleX, SADDLE_Y, cableZ], [EAST_TOWER_X1, 74, Math.round((cableZ + capstanZ) * 0.5)], [217, DECK_END_Y + 9, capstanZ]], braidColor, 1);
+    strand(g, [[westSaddleX, SADDLE_Y, cableZ], [WEST_TOWER_X0, 74, Math.round((cableZ + capstanZ) * 0.5)], [11, DECK_END_Y + 9, capstanZ]], braidColor, 1, 'fabric');
+    strand(g, [[eastSaddleX, SADDLE_Y, cableZ], [EAST_TOWER_X1, 74, Math.round((cableZ + capstanZ) * 0.5)], [217, DECK_END_Y + 9, capstanZ]], braidColor, 1, 'fabric');
 
     // Waist-high handrail catenary cable & mid-rail safety rope
     const railPts = [];
@@ -727,8 +775,8 @@ function _buildRoomKitBase(ctx = {}) {
     }
     railPts.push([EAST_TOWER_X0, handrailYAt(EAST_TOWER_X0), cableZ]);
     midRailPts.push([EAST_TOWER_X0, deckYAt(EAST_TOWER_X0) + 8, cableZ]);
-    strand(g, railPts, P.hempLight, 1);
-    strand(g, midRailPts, P.hempOiled, 0);
+    strand(g, railPts, P.hempLight, 1, 'fabric');
+    strand(g, midRailPts, P.hempOiled, 0, 'fabric');
 
     // Vertical hemp rope hangers & diagonal safety-net lashings every 6 voxels
     for (let x = spanX0 + 4; x <= spanX1 - 4; x += 6) {
@@ -736,13 +784,13 @@ function _buildRoomKitBase(ctx = {}) {
       const dy = deckYAt(x);
       const hy = handrailYAt(x);
       // Main vertical rope hanger from upper suspension cable down to cross-bearer iron ring
-      strand(g, [[x, cy, cableZ], [x, dy - 2, cableZ]], (vx, vy) => (vy % 3 === 0 ? P.hempOiled : P.hempGold), 0);
+      strand(g, [[x, cy, cableZ], [x, dy - 2, cableZ]], (vx, vy) => (vy % 3 === 0 ? P.hempOiled : P.hempGold), 0, 'fabric');
       // Diagonal rope-net cross-lashing between adjacent stanchions for unmistakable rope-bridge profile
       if (x + 6 <= spanX1 - 4) {
         const nextDy = deckYAt(x + 6);
         const nextHy = handrailYAt(x + 6);
-        strand(g, [[x, dy + 2, cableZ], [x + 6, nextHy - 1, cableZ]], P.hempOiled, 0);
-        strand(g, [[x, hy - 1, cableZ], [x + 6, nextDy + 2, cableZ]], P.hempOiled, 0);
+        strand(g, [[x, dy + 2, cableZ], [x + 6, nextHy - 1, cableZ]], P.hempOiled, 0, 'fabric');
+        strand(g, [[x, hy - 1, cableZ], [x + 6, nextDy + 2, cableZ]], P.hempOiled, 0, 'fabric');
       }
     }
   }

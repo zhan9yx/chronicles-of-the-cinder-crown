@@ -508,6 +508,60 @@ function _w7b_orig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+  {
+    const _origBone = model.bone.bind(model);
+    const _w13Primary = (bn) => {
+    return 'scale';
+    };
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+    const r = (rgb >>> 16) & 0xFF, gg = (rgb >>> 8) & 0xFF, b = rgb & 0xFF;
+    const lum = r * 0.299 + gg * 0.587 + b * 0.114;
+    if (bn === 'torso' || bn === 'pelvis') {
+      // Brass stirrups / saddle pommel rivet / cork collar
+      if (r > 165 && gg > 130 && b < 95 && Math.abs(r - gg) < 55) return 'brass';
+      // Oasis-teal saddle blanket
+      if (b > r + 20 && gg > r + 15) return 'fabric';
+      // Dark leather saddle / straps / flask
+      if (y >= Math.floor(dims[1] * 0.55) && r > gg + 12 && r > b + 20 && lum < 110) return 'fur';
+    }
+    if ((bn.startsWith('neck_') || bn === 'torso' || bn === 'pelvis' || bn.startsWith('tail_')) && y >= Math.floor(dims[1] * 0.72) && lum > 155) return 'plaster'; // dorsal crests
+    if (bn.startsWith('foot_') && y <= 2 && lum > 135) return 'plaster'; // claws
+    if (bn === 'head' && z >= dims[2] - 4 && lum < 75) return 'skin_living'; // wet nostril/lip
+    return p;
+    };
+    model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
   const part = sculptor(model);
 
   // 1. Pelvis / Hindquarters (main translating root child)

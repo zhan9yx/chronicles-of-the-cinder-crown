@@ -57,8 +57,8 @@ function qPaint(fn, x, y, z) { return fn(x & ~3, y & ~1, z & ~3); }
 
 function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
   // Strictly flat grounded hammered-brass banquet platter foot at gy = 0..1
-  g.ellipsoid(cx, 0, cz, 33.5, 0.55, 20.5, pal.brassDark);
-  g.ellipsoid(cx, 1, cz, 35.0, 0.55, 21.8, pal.brassDark);
+  g.ellipsoid(cx, 0, cz, 33.5, 0.55, 20.5, pal.brassDark, 'brass');
+  g.ellipsoid(cx, 1, cz, 35.0, 0.55, 21.8, pal.brassDark, 'brass');
 
   // Flared oval hammered-brass basin (y = 2..7)
   for (let y = 2; y <= 7; y += 1) {
@@ -66,7 +66,7 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
     const rx = 35.8 + t * 2.7;
     const rz = 22.2 + t * 2.4;
     const col = y >= 6 ? pal.brassBright : pal.brassMid;
-    g.ellipsoid(cx, y, cz, rx, 0.55, rz, col);
+    g.ellipsoid(cx, y, cz, rx, 0.55, rz, col, 'brass');
   }
 
   // Hollow platter well (y = 4..7) & chased geometric Steppe rim pattern on outer lip
@@ -80,7 +80,7 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
         g.clear(x, 5, z);
         g.clear(x, 6, z);
         g.clear(x, 7, z);
-        g.set(x, 4, z, qPaint(pal.brassMid, x, 4, z));
+        g.set(x, 4, z, qPaint(pal.brassMid, x, 4, z), 'brass');
       } else if (r <= 0.99 && !isLod1) {
         // Chased geometric Steppe fretwork rim engraving (LOD0)
         const theta = Math.atan2(nz, nx);
@@ -91,7 +91,7 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
           : seg % 2 === 0
             ? pal.brassBright
             : pal.brassMid;
-        g.set(x, 7, z, col(x, 7, z));
+        g.set(x, 7, z, col(x, 7, z), 'brass');
       }
     }
   }
@@ -110,7 +110,8 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
         [hxIn, 6.5, cz + 5.2],
       ],
       pal.brassBright,
-      1.15
+      1.15,
+      'brass'
     );
     // Forged handle mounting lugs
     g.box(
@@ -120,7 +121,8 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
       Math.round(hxIn + 1),
       7,
       Math.round(cz - 4),
-      pal.brassDark
+      pal.brassDark,
+      'brass'
     );
     g.box(
       Math.round(hxIn - 1),
@@ -129,7 +131,8 @@ function stampBrassBanquetPlatter(g, cx, cz, pal, isLod1) {
       Math.round(hxIn + 1),
       7,
       Math.round(cz + 6),
-      pal.brassDark
+      pal.brassDark,
+      'brass'
     );
   }
 }
@@ -160,7 +163,7 @@ function stampSaffronFlatbreadBed(g, cx, cz, pal, isLod1) {
           : r > 0.85
             ? pal.saffronWarm
             : pal.saffronBread;
-        g.set(x, y, z, col(x, y, z));
+        g.set(x, y, z, col(x, y, z), isChar ? 'stone' : 'plaster');
       }
     }
   }
@@ -194,8 +197,10 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
         const isRibValley = u > 0.35 && u < 0.78 && ribRipple < -0.25 && Math.abs(nz) > 0.55;
 
         let col = pal.lambGold;
+        let matKey = 'glaze';
         if (isUnderside || isRibValley) {
           col = pal.lambChar;
+          matKey = 'stone';
         } else if (isSpine) {
           col = pal.lambCrispy;
         } else if (ny > 0.2) {
@@ -209,20 +214,22 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
           const h = hash2D(x + vy * 3, vz, 61);
           if (h > 0.89) {
             col = pal.chiliDust;
+            matKey = 'plaster';
           } else if (h > 0.78 && h <= 0.86) {
             col = pal.cuminDust;
+            matKey = 'plaster';
           }
         }
 
-        g.set(x, vy, vz, col(x, vy, vz));
+        g.set(x, vy, vz, col(x, vy, vz), matKey);
       }
     }
   }
 
   // 2. Plump roasted hindquarters / haunches (x = 22..35) & twin rear shanks
   for (const side of [-1, 1]) {
-    g.ellipsoid(28.5, 13.5, cz + side * 6.8, 7.6, 6.8, 5.4, pal.lambChestnut);
-    g.ellipsoid(29.0, 15.5, cz + side * 6.4, 6.2, 4.8, 4.2, pal.lambGold);
+    g.ellipsoid(28.5, 13.5, cz + side * 6.8, 7.6, 6.8, 5.4, pal.lambChestnut, 'glaze');
+    g.ellipsoid(29.0, 15.5, cz + side * 6.4, 6.2, 4.8, 4.2, pal.lambGold, 'glaze');
 
     // Tucked roasted rear shank leg extending toward -X / outward
     strand(
@@ -233,7 +240,8 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
         [17, 10, cz + side * 10.6],
       ],
       pal.lambChestnut,
-      2.3
+      2.3,
+      'glaze'
     );
     // Exposed toasted ivory shank bone tip
     strand(
@@ -243,9 +251,10 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
         [14, 9.5, cz + side * 9.8],
       ],
       pal.boneIvory,
-      1.1
+      1.1,
+      'plaster'
     );
-    g.ellipsoid(13.8, 9.5, cz + side * 9.6, 1.3, 1.1, 1.2, pal.boneTip);
+    g.ellipsoid(13.8, 9.5, cz + side * 9.6, 1.3, 1.1, 1.2, pal.boneTip, 'plaster');
   }
 
   // 3. Ceremonial red silk ribbon tied around the front-left rear shank (+Z side)
@@ -253,12 +262,12 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
   const rby = 10.2;
   const rbz = cz + 10.6;
   // Silk wrap collar encircling the shank
-  g.ellipsoid(rbx, rby, rbz, 1.8, 2.5, 2.5, pal.silkRed);
+  g.ellipsoid(rbx, rby, rbz, 1.8, 2.5, 2.5, pal.silkRed, 'silk');
   // Bow loops on top of the shank
-  g.ellipsoid(rbx - 0.6, rby + 2.4, rbz - 1.4, 1.4, 1.2, 1.6, pal.silkBright);
-  g.ellipsoid(rbx + 0.6, rby + 2.4, rbz + 1.4, 1.4, 1.2, 1.6, pal.silkBright);
+  g.ellipsoid(rbx - 0.6, rby + 2.4, rbz - 1.4, 1.4, 1.2, 1.6, pal.silkBright, 'silk');
+  g.ellipsoid(rbx + 0.6, rby + 2.4, rbz + 1.4, 1.4, 1.2, 1.6, pal.silkBright, 'silk');
   // Gold center knot accent
-  g.box(Math.round(rbx - 1), Math.round(rby + 2), Math.round(rbz - 1), Math.round(rbx + 1), Math.round(rby + 3), Math.round(rbz + 1), pal.brassBright);
+  g.box(Math.round(rbx - 1), Math.round(rby + 2), Math.round(rbz - 1), Math.round(rbx + 1), Math.round(rby + 3), Math.round(rbz + 1), pal.brassBright, 'brass');
   // Two flowing silk ribbon tails draped onto the flatbread
   strand(
     g,
@@ -268,7 +277,8 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
       [rbx - 2.5, 6.5, rbz + 6.0],
     ],
     pal.silkRed,
-    0.85
+    0.85,
+    'silk'
   );
   strand(
     g,
@@ -278,13 +288,14 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
       [rbx - 4.0, 6.5, rbz + 3.0],
     ],
     pal.silkBright,
-    0.75
+    0.75,
+    'silk'
   );
 
   // 4. Roasted front shoulders, tucked forelegs & ceremonial arched neck crest (x = 58..75)
   for (const side of [-1, 1]) {
-    g.ellipsoid(61.5, 13.5, cz + side * 6.5, 6.6, 6.2, 5.0, pal.lambChestnut);
-    g.ellipsoid(61.5, 15.8, cz + side * 6.0, 5.2, 4.4, 3.8, pal.lambGold);
+    g.ellipsoid(61.5, 13.5, cz + side * 6.5, 6.6, 6.2, 5.0, pal.lambChestnut, 'glaze');
+    g.ellipsoid(61.5, 15.8, cz + side * 6.0, 5.2, 4.4, 3.8, pal.lambGold, 'glaze');
 
     // Tucked foreleg & toasted shank bone
     strand(
@@ -295,7 +306,8 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
         [74, 8.5, cz + side * 8.6],
       ],
       pal.lambChestnut,
-      2.1
+      2.1,
+      'glaze'
     );
     strand(
       g,
@@ -304,7 +316,8 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
         [77, 8.2, cz + side * 7.6],
       ],
       pal.boneIvory,
-      1.0
+      1.0,
+      'plaster'
     );
   }
 
@@ -318,10 +331,11 @@ function stampWholeRoastLamb(g, cx, cz, pal, isLod1) {
       [78, 19.5, cz],
     ],
     pal.lambGold,
-    3.6
+    3.6,
+    'glaze'
   );
-  g.ellipsoid(74.5, 22.0, cz, 4.2, 3.4, 3.4, pal.lambCrispy);
-  g.ellipsoid(78.5, 19.2, cz, 2.8, 2.2, 2.2, pal.lambChar);
+  g.ellipsoid(74.5, 22.0, cz, 4.2, 3.4, 3.4, pal.lambCrispy, 'glaze');
+  g.ellipsoid(78.5, 19.2, cz, 2.8, 2.2, 2.2, pal.lambChar, 'stone');
 }
 
 function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
@@ -334,10 +348,10 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
     // streamlined perimeter onion count
   ];
   for (const [ox, oy, oz, isRed] of onions) {
-    g.ellipsoid(ox, oy, oz, 3.1, 2.2, 2.8, isRed ? pal.onionRed : pal.onionGold);
-    g.ellipsoid(ox, oy + 1.2, oz, 2.2, 1.0, 2.0, isRed ? pal.onionPink : pal.saffronBread);
+    g.ellipsoid(ox, oy, oz, 3.1, 2.2, 2.8, isRed ? pal.onionRed : pal.onionGold, 'glaze');
+    g.ellipsoid(ox, oy + 1.2, oz, 2.2, 1.0, 2.0, isRed ? pal.onionPink : pal.saffronBread, 'glaze');
     if (!isLod1) {
-      g.set(ox, oy + 2, oz, pal.lambChar(ox, oy + 2, oz));
+      g.set(ox, oy + 2, oz, pal.lambChar(ox, oy + 2, oz), 'stone');
     }
   }
 
@@ -348,8 +362,8 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
     // streamlined garlic count
   ];
   for (const [gx, gy, gz] of garlics) {
-    g.ellipsoid(gx, gy, gz, 2.3, 2.0, 2.3, pal.garlicCream);
-    g.set(gx, gy + 2, gz, pal.garlicRoast(gx, gy + 2, gz));
+    g.ellipsoid(gx, gy, gz, 2.3, 2.0, 2.3, pal.garlicCream, 'plaster');
+    g.set(gx, gy + 2, gz, pal.garlicRoast(gx, gy + 2, gz), 'glaze');
   }
 
   // Charred red chili peppers curving around the saffron flatbread
@@ -359,9 +373,9 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
     // trimmed outer chili
   ];
   for (const pts of chilies) {
-    strand(g, pts, pal.chiliRed, 0.9);
-    g.set(pts[1][0], pts[1][1] + 1, pts[1][2], pal.lambChar(pts[1][0], pts[1][1], pts[1][2]));
-    g.set(pts[0][0], pts[0][1], pts[0][2], pal.mintDeep(pts[0][0], pts[0][1], pts[0][2]));
+    strand(g, pts, pal.chiliRed, 0.9, 'glaze');
+    g.set(pts[1][0], pts[1][1] + 1, pts[1][2], pal.lambChar(pts[1][0], pts[1][1], pts[1][2]), 'stone');
+    g.set(pts[0][0], pts[0][1], pts[0][2], pal.mintDeep(pts[0][0], pts[0][1], pts[0][2]), 'foliage');
   }
 
   // Two small hammered-brass dipping bowls: Salt-Cumin (left) & Fresh Mint Sauce (right)
@@ -380,9 +394,10 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
         [7, 5.0],
         [9, 5.2],
       ],
-      pal.brassMid
+      pal.brassMid,
+      'brass'
     );
-    g.ellipsoid(b.cx, 9, b.cz, 5.2, 0.55, 5.2, pal.brassBright);
+    g.ellipsoid(b.cx, 9, b.cz, 5.2, 0.55, 5.2, pal.brassBright, 'brass');
     // Shallow hollow interior (y = 8..9)
     for (let y = 8; y <= 9; y += 1) {
       for (let dz = -4; dz <= 4; dz += 1) {
@@ -393,27 +408,22 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
         }
       }
     }
-    // Fill bowl with salt-cumin spice mound or fresh emerald mint sauce
-    for (let y = 6; y <= 8; y += 1) {
-      for (let dz = -4; dz <= 4; dz += 1) {
-        for (let dx = -4; dx <= 4; dx += 1) {
-          const d = Math.hypot(dx, dz);
-          if (d > 3.8) continue;
-          let col;
-          if (b.isMint) {
-            col = y === 8 && d < 2.2 ? pal.mintBright : pal.mintDeep;
-          } else {
-            col = !isLod1 && y === 8 && hash2D(b.cx + dx, b.cz + dz, 43) > 0.65
+    // Populate only dry salt-cumin spice mound; leave mint sauce bowl dry hollow
+    if (!b.isMint) {
+      for (let y = 6; y <= 8; y += 1) {
+        for (let dz = -4; dz <= 4; dz += 1) {
+          for (let dx = -4; dx <= 4; dx += 1) {
+            const d = Math.hypot(dx, dz);
+            if (d > 3.8) continue;
+            const col = !isLod1 && y === 8 && hash2D(b.cx + dx, b.cz + dz, 43) > 0.65
               ? pal.saltPale
               : pal.cuminDust;
+            g.set(b.cx + dx, y, b.cz + dz, col(b.cx + dx, y, b.cz + dz), 'plaster');
           }
-          g.set(b.cx + dx, y, b.cz + dz, col(b.cx + dx, y, b.cz + dz));
         }
       }
-    }
-    if (!b.isMint) {
       // Small conical spice peak in salt-cumin bowl
-      g.ellipsoid(b.cx, 9, b.cz, 2.0, 0.9, 2.0, pal.cuminDust);
+      g.ellipsoid(b.cx, 9, b.cz, 2.0, 0.9, 2.0, pal.cuminDust, 'plaster');
     }
   }
 }
@@ -421,6 +431,8 @@ function stampBanquetGarnishesAndDipBowls(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(96, 36, 62, VS);
+  g.materialKeys = ['brass'];
+  g._matIndexByKey = new Map([['brass', 1]]);
 
   const pal = {
     brassDark: ((fn) => (x, y, z) => fn(x & ~1, y & ~1, z & ~1))(paint('metal', 0x7d5d22)),

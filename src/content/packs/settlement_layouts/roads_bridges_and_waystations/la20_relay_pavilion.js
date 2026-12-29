@@ -187,7 +187,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -204,11 +204,11 @@ function coarsePaint(kind, base, step = 4) {
 
 function addCourierLantern(g, cx, topY, cz, P) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.iron, 'forged_metal');
-  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.lacquerRed);
+  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.lacquerRed, 'timber');
   clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, P.lanternGlow, 'emissive_glass');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, P.timberDarkFlat);
+      clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, P.timberDarkFlat, 'timber');
     }
   }
   clampBox(g, cx - 2, topY - 10, cz - 2, cx + 2, topY - 10, cz + 2, P.bronze, 'forged_metal');
@@ -318,10 +318,10 @@ function addBlindReliefArch(stamp, uCenter, vBase, halfW, height, P) {
 
 // Carved dougong-inspired stepped eave bracket cluster
 function addEaveBracket(g, x, y, z, dx, dz, P) {
-  clampBox(g, x - 1, y, z - 1, x + 1, y + 1, z + 1, P.timberDarkFlat);
-  clampBox(g, x - 1 + dx * 2, y + 2, z - 1 + dz * 2, x + 1 + dx * 2, y + 3, z + 1 + dz * 2, P.lacquerRed);
-  clampBox(g, x - 2 + dx * 4, y + 4, z - 2 + dz * 4, x + 2 + dx * 4, y + 5, z + 2 + dz * 4, P.timberOakFlat);
-  clampBox(g, x - 1 + dx * 6, y + 6, z - 1 + dz * 6, x + 1 + dx * 6, y + 7, z + 1 + dz * 6, P.timberDarkFlat);
+  clampBox(g, x - 1, y, z - 1, x + 1, y + 1, z + 1, P.timberDarkFlat, 'timber');
+  clampBox(g, x - 1 + dx * 2, y + 2, z - 1 + dz * 2, x + 1 + dx * 2, y + 3, z + 1 + dz * 2, P.lacquerRed, 'timber');
+  clampBox(g, x - 2 + dx * 4, y + 4, z - 2 + dz * 4, x + 2 + dx * 4, y + 5, z + 2 + dz * 4, P.timberOakFlat, 'timber');
+  clampBox(g, x - 1 + dx * 6, y + 6, z - 1 + dz * 6, x + 1 + dx * 6, y + 7, z + 1 + dz * 6, P.timberDarkFlat, 'timber');
 }
 
 
@@ -596,7 +596,7 @@ function _buildRoomKitBase(ctx = {}) {
   // 2. WEST DISPATCH KIOSK & EAST COVERED HITCHING SHELTER SHELL (y = 10..76)
   // =========================================================================
   // West dispatch kiosk main enclosure (x = 16..114, z = 16..108, wall thickness = 6)
-  clampBox(g, a, grade, c, SPLIT_X + 2, plate, d, P.plasterWall);
+  clampBox(g, a, grade, c, SPLIT_X + 2, plate, d, P.plasterWall, 'plaster');
   // Lower rusticated bluestone dado wainscot around kiosk base (y = 10..26)
   clampBox(g, a, grade, c, SPLIT_X + 2, 26, d, P.plinthStone);
   // Carve walkable kiosk interior (x = 22..108, y = 11..73, z = 22..102)
@@ -606,12 +606,12 @@ function _buildRoomKitBase(ctx = {}) {
   for (let z = c + 6; z <= d - 6; z += 8) {
     for (let x = a + 6; x <= SPLIT_X - 4; x += 8) {
       const alt = ((Math.floor(x / 8) + Math.floor(z / 8)) % 2) === 0;
-      clampBox(g, x, grade, z, Math.min(SPLIT_X - 4, x + 7), grade, Math.min(d - 6, z + 7), alt ? P.cobbleFloor : P.plasterWarmFlat);
+      clampBox(g, x, grade, z, Math.min(SPLIT_X - 4, x + 7), grade, Math.min(d - 6, z + 7), alt ? P.cobbleFloor : P.plasterWarmFlat, alt ? 'ashlar' : 'plaster');
     }
   }
   // Exposed dark-oak ceiling beams inside kiosk
   for (let bx = a + 16; bx <= SPLIT_X - 10; bx += 20) {
-    clampBox(g, bx - 1, plate - 5, c + 6, bx + 1, plate - 2, d - 6, P.timberDarkFlat);
+    clampBox(g, bx - 1, plate - 5, c + 6, bx + 1, plate - 2, d - 6, P.timberDarkFlat, 'timber');
   }
 
   // East covered hitching shelter (x = 114..184, z = 16..108, y = 10..76)
@@ -621,12 +621,12 @@ function _buildRoomKitBase(ctx = {}) {
   // Cobble + scattered straw stable floor
   clampBox(g, SPLIT_X + 4, grade, c + 6, b - 6, grade, d - 6, P.cobbleFloor);
   for (const [sx0, sz0, sx1, sz1] of [[120, 24, 146, 46], [150, 24, 176, 46]]) {
-    clampBox(g, sx0, grade + 1, sz0, sx1, grade + 1, sz1, P.hayGold);
+    clampBox(g, sx0, grade + 1, sz0, sx1, grade + 1, sz1, P.hayGold, 'thatch');
   }
   // Upper ventilated timber-louver frieze band around the hitching shelter (y = 54..76)
-  clampBox(g, SPLIT_X + 2, 54, c, b, plate, c + 5, P.timberDarkFlat);
-  clampBox(g, SPLIT_X + 2, 54, d - 5, b, plate, d, P.timberDarkFlat);
-  clampBox(g, b - 5, 54, c, b, plate, d, P.timberDarkFlat);
+  clampBox(g, SPLIT_X + 2, 54, c, b, plate, c + 5, P.timberDarkFlat, 'timber');
+  clampBox(g, SPLIT_X + 2, 54, d - 5, b, plate, d, P.timberDarkFlat, 'timber');
+  clampBox(g, b - 5, 54, c, b, plate, d, P.timberDarkFlat, 'timber');
   // Carve slatted horizontal ventilation louvers into the upper shelter frieze
   for (let lv = 57; lv <= 69; lv += 4) {
     g.clearBox(SPLIT_X + 8, lv, c - 1, b - 8, lv + 1, c + 6);
@@ -641,37 +641,38 @@ function _buildRoomKitBase(ctx = {}) {
   ];
   for (const [px, pz] of shelterPosts) {
     clampBox(g, px - 2, grade + 1, pz - 2, px + 2, 28, pz + 2, P.quoinStone);
-    clampBox(g, px - 2, 29, pz - 2, px + 2, plate, pz + 2, P.timberDarkFlat);
+    clampBox(g, px - 2, 29, pz - 2, px + 2, plate, pz + 2, P.timberDarkFlat, 'timber');
     // Diagonal timber knee-braces at top of each post
     for (let k = 0; k <= 8; k += 1) {
-      clampBox(g, px - 1, 46 + k, pz - 1, px + 1, 47 + k, pz + 1, P.timberOakFlat);
+      clampBox(g, px - 1, 46 + k, pz - 1, px + 1, 47 + k, pz + 1, P.timberOakFlat, 'timber');
     }
   }
   // Timber X-bracing & rear wall enclosure on North shelter wall (z = c..c+4, y = 29..53)
-  clampBox(g, SPLIT_X + 2, 28, c, b, 54, c + 4, P.timberOak);
+  clampBox(g, SPLIT_X + 2, 28, c, b, 54, c + 4, P.timberOak, 'timber');
   for (let bx = SPLIT_X + 10; bx <= b - 10; bx += 14) {
-    clampBox(g, bx, 29, c - 1, bx + 2, 53, c + 1, P.timberDarkFlat);
+    clampBox(g, bx, 29, c - 1, bx + 2, 53, c + 1, P.timberDarkFlat, 'timber');
   }
   // Horizontal rail beams & X-braces on East shelter flanking bays (z = 20..44 and z = 80..104)
   for (const [z0, z1] of [[20, 43], [81, 104]]) {
-    clampBox(g, b - 3, 28, z0, b, 54, z1, P.timberOak);
+    clampBox(g, b - 3, 28, z0, b, 54, z1, P.timberOak, 'timber');
     for (let z = z0 + 3; z <= z1 - 3; z += 5) {
       g.clearBox(b - 4, 34, z, b + 1, 49, z + 2);
     }
-    clampBox(g, b - 2, 41, z0, b + 1, 42, z1, P.timberDarkFlat);
+    clampBox(g, b - 2, 41, z0, b + 1, 42, z1, P.timberDarkFlat, 'timber');
   }
   // Exposed shelter roof rafters (y = 71..75)
   for (let rx = SPLIT_X + 6; rx <= b - 6; rx += 12) {
-    clampBox(g, rx - 1, plate - 4, c + 2, rx + 1, plate - 1, d - 2, P.timberDarkFlat);
+    clampBox(g, rx - 1, plate - 4, c + 2, rx + 1, plate - 1, d - 2, P.timberDarkFlat, 'timber');
   }
 
   // =========================================================================
   // 3. FOUR-SIDE TRUE 3D ARCHITECTURAL RELIEF (wallFrame, steppedPier, archRing)
   // =========================================================================
-  const fFront = wallFrame(g, 'front', d);
-  const fRear = wallFrame(g, 'rear', c);
-  const fLeft = wallFrame(g, 'left', a);
-  const fRight = wallFrame(g, 'right', b);
+  const wrapMat = (s, m = 'ashlar') => (u0, v0, d0, u1, v1, d1, c, k = m) => s(u0, v0, d0, u1, v1, d1, c, k);
+  const fFront = wrapMat(wallFrame(g, 'front', d));
+  const fRear = wrapMat(wallFrame(g, 'rear', c));
+  const fLeft = wrapMat(wallFrame(g, 'left', a));
+  const fRight = wrapMat(wallFrame(g, 'right', b));
 
   // Continuous plinth dado cap, mid-belt, eave timber fascia, and corner quoins on all 4 facades
   for (const [stamp, u0, u1] of [
@@ -690,7 +691,7 @@ function _buildRoomKitBase(ctx = {}) {
   // --- FRONT (SOUTH) FACADE ---
   for (const px of [24, 46, 88, 112, 126, 170, 178]) {
     steppedPier(fFront, { center: px, base: grade, spring: 52, half: 2, stone: P.quoinStone, trim: P.lacquerRed });
-    steppedPier(fFront, { center: px, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
+    steppedPier(wrapMat(fFront, 'timber'), { center: px, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
   }
   // Main Kiosk South Dispatch Portal (clear x = 50..83, y = 11..52)
   g.clearBox(50, grade + 1, d - 6, 83, 52, d + 4);
@@ -726,7 +727,7 @@ function _buildRoomKitBase(ctx = {}) {
   // --- REAR (NORTH) FACADE ---
   for (const px of [24, 56, 84, 112, 136, 160, 178]) {
     steppedPier(fRear, { center: px, base: grade, spring: 52, half: 2, stone: P.quoinStone, trim: P.lacquerRed });
-    steppedPier(fRear, { center: px, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
+    steppedPier(wrapMat(fRear, 'timber'), { center: px, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
   }
   addLatticeWindowBay(g, fRear, 'rear', c, 40, 29, 6, 19, P, glassSpecs);
   addBlindReliefArch(fRear, 70, 29, 7, 19, P);
@@ -738,20 +739,20 @@ function _buildRoomKitBase(ctx = {}) {
   // --- LEFT (WEST) FACADE ---
   for (const pz of [24, 48, 76, 100]) {
     steppedPier(fLeft, { center: pz, base: grade, spring: 52, half: 2, stone: P.quoinStone, trim: P.lacquerRed });
-    steppedPier(fLeft, { center: pz, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
+    steppedPier(wrapMat(fLeft, 'timber'), { center: pz, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
   }
   addLatticeWindowBay(g, fLeft, 'left', a, 36, 29, 6, 19, P, glassSpecs);
   addBlindReliefArch(fLeft, 62, 29, 7, 20, P);
   addLatticeWindowBay(g, fLeft, 'left', a, 88, 29, 6, 19, P, glassSpecs);
   // West courier noticeboard under mini tiled hood
-  clampBox(g, a - 5, 26, 52, a - 1, 46, 72, P.timberDarkFlat);
-  clampBox(g, a - 5, 29, 55, a - 4, 43, 69, P.bannerLinen);
-  clampBox(g, a - 7, 46, 50, a, 49, 74, P.roofTile);
+  clampBox(g, a - 5, 26, 52, a - 1, 46, 72, P.timberDarkFlat, 'timber');
+  clampBox(g, a - 5, 29, 55, a - 4, 43, 69, P.bannerLinen, 'fabric');
+  clampBox(g, a - 7, 46, 50, a, 49, 74, P.roofTile, 'tile');
 
   // --- RIGHT (EAST) FACADE ---
   for (const pz of [24, 44, 80, 100]) {
     steppedPier(fRight, { center: pz, base: grade, spring: 52, half: 2, stone: P.quoinStone, trim: P.lacquerRed });
-    steppedPier(fRight, { center: pz, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
+    steppedPier(wrapMat(fRight, 'timber'), { center: pz, base: 54, spring: 72, half: 2, stone: P.timberOakFlat, trim: P.timberDarkFlat });
   }
   // East horse lead-out archway (clear z = 47..76, y = 11..52)
   g.clearBox(b - 6, grade + 1, 47, b + 4, 52, 76);
@@ -770,46 +771,46 @@ function _buildRoomKitBase(ctx = {}) {
 
   // Internal pass-through doorway between dispatch kiosk and hitching shelter
   g.clearBox(SPLIT_X - 5, grade + 1, 50, SPLIT_X + 5, 50, 75);
-  clampBox(g, SPLIT_X - 2, 50, 48, SPLIT_X + 2, 53, 77, P.timberDarkFlat);
+  clampBox(g, SPLIT_X - 2, 50, 48, SPLIT_X + 2, 53, 77, P.timberDarkFlat, 'timber');
 
   // =========================================================================
   // 4. INTERIOR DISPATCH KIOSK & HITCHING SHELTER FURNISHINGS
   // =========================================================================
   // Crimson-lacquered courier dispatch counter & ledger desk inside West kiosk
-  clampBox(g, 34, grade + 1, 52, 90, grade + 14, 62, P.lacquerDark);
-  clampBox(g, 32, grade + 15, 50, 92, grade + 16, 64, P.timberPineFlat);
+  clampBox(g, 34, grade + 1, 52, 90, grade + 14, 62, P.lacquerDark, 'timber');
+  clampBox(g, 32, grade + 15, 50, 92, grade + 16, 64, P.timberPineFlat, 'timber');
   // Open dispatch ledger & wax seal box on counter
-  clampBox(g, 56, grade + 17, 54, 68, grade + 17, 60, P.bannerLinen);
+  clampBox(g, 56, grade + 17, 54, 68, grade + 17, 60, P.bannerLinen, 'fabric');
   clampBox(g, 74, grade + 17, 55, 79, grade + 19, 59, P.bronze, 'forged_metal');
   // North wall mail-pouch cubby rack & leather courier saddlebags
-  clampBox(g, 28, grade + 1, 24, 96, grade + 30, 32, P.timberOakFlat);
+  clampBox(g, 28, grade + 1, 24, 96, grade + 30, 32, P.timberOakFlat, 'timber');
   for (let cx = 32; cx <= 88; cx += 14) {
     g.clearBox(cx, grade + 6, 26, cx + 10, grade + 15, 33);
     g.clearBox(cx, grade + 19, 26, cx + 10, grade + 27, 33);
-    clampBox(g, cx + 2, grade + 6, 27, cx + 8, grade + 11, 31, P.leatherBrown);
-    clampBox(g, cx + 2, grade + 19, 27, cx + 7, grade + 23, 30, P.bannerLinen);
+    clampBox(g, cx + 2, grade + 6, 27, cx + 8, grade + 11, 31, P.leatherBrown, 'fur');
+    clampBox(g, cx + 2, grade + 19, 27, cx + 7, grade + 23, 30, P.bannerLinen, 'fabric');
   }
 
   // East Hitching Shelter: Timber stall dividers, slatted oak feed racks with hay, & hitching rail
   // Central timber stall partition wall (x = 148, z = 22..64)
-  clampBox(g, 147, grade + 1, 22, 149, grade + 24, 64, P.timberOakFlat);
-  clampBox(g, 146, grade + 25, 22, 150, grade + 26, 65, P.timberDarkFlat);
+  clampBox(g, 147, grade + 1, 22, 149, grade + 24, 64, P.timberOakFlat, 'timber');
+  clampBox(g, 146, grade + 25, 22, 150, grade + 26, 65, P.timberDarkFlat, 'timber');
   // Two slatted oak hay feed-racks along the North stall wall (z = 22..33)
   for (const [fx0, fx1] of [[120, 144], [152, 176]]) {
-    clampBox(g, fx0, grade + 1, 22, fx1, grade + 14, 33, P.timberDarkFlat);
+    clampBox(g, fx0, grade + 1, 22, fx1, grade + 14, 33, P.timberDarkFlat, 'timber');
     g.clearBox(fx0 + 2, grade + 8, 24, fx1 - 2, grade + 15, 31);
-    clampBox(g, fx0 + 2, grade + 8, 24, fx1 - 2, grade + 16, 31, P.hayGold);
-    clampBox(g, fx0 + 4, grade + 16, 25, fx1 - 4, grade + 18, 30, P.hayDark);
+    clampBox(g, fx0 + 2, grade + 8, 24, fx1 - 2, grade + 16, 31, P.hayGold, 'thatch');
+    clampBox(g, fx0 + 4, grade + 16, 25, fx1 - 4, grade + 18, 30, P.hayDark, 'thatch');
     // Slatted diagonal hay rack bars above feed trough
     for (let rx = fx0 + 2; rx <= fx1 - 2; rx += 4) {
-      clampBox(g, rx, grade + 17, 25, rx + 1, grade + 30, 29, P.timberPineFlat);
+      clampBox(g, rx, grade + 17, 25, rx + 1, grade + 30, 29, P.timberPineFlat, 'timber');
     }
-    clampBox(g, fx0, grade + 30, 24, fx1, grade + 31, 30, P.timberDarkFlat);
+    clampBox(g, fx0, grade + 30, 24, fx1, grade + 31, 30, P.timberDarkFlat, 'timber');
   }
   // Forged-iron & oak horse hitching rail along South forecourt edge (x = 114..142, z = 118)
-  clampBox(g, 114, 6, 117, 116, 24, 119, P.timberDarkFlat);
-  clampBox(g, 140, 6, 117, 142, 24, 119, P.timberDarkFlat);
-  clampBox(g, 114, 21, 117, 142, 23, 119, P.timberOakFlat);
+  clampBox(g, 114, 6, 117, 116, 24, 119, P.timberDarkFlat, 'timber');
+  clampBox(g, 140, 6, 117, 142, 24, 119, P.timberDarkFlat, 'timber');
+  clampBox(g, 114, 21, 117, 142, 23, 119, P.timberOakFlat, 'timber');
   for (const rx of [120, 128, 136]) {
     clampBox(g, rx, 19, 119, rx + 1, 21, 120, P.iron, 'forged_metal');
   }
@@ -827,7 +828,7 @@ function _buildRoomKitBase(ctx = {}) {
   clampBox(g, 148, 11, 116, 176, 11, 122, P.plinthDark);
   // Carved stone water-spout pillar & bronze nozzle on east rim of trough
   clampBox(g, 178, 10, 116, 183, 28, 122, P.quoinStone);
-  clampBox(g, 177, 29, 115, 184, 30, 123, P.roofTile);
+  clampBox(g, 177, 29, 115, 184, 30, 123, P.roofTile, 'tile');
   clampBox(g, 174, 23, 118, 178, 25, 120, P.bronze, 'forged_metal');
 
   // =========================================================================
@@ -841,18 +842,18 @@ function _buildRoomKitBase(ctx = {}) {
     clampBox(g, 19, 49 + s, d + 2 + s, 19, 50 + s, d + 3 + s, P.iron, 'forged_metal');
   }
   // Hanging carved wooden signboard with embossed bronze horseshoe & post-horn emblem
-  clampBox(g, 18, 46, d + 5, 20, 58, d + 14, P.timberOakFlat);
-  clampBox(g, 18, 45, d + 4, 20, 46, d + 15, P.timberDarkFlat);
-  clampBox(g, 18, 58, d + 4, 20, 59, d + 15, P.timberDarkFlat);
+  clampBox(g, 18, 46, d + 5, 20, 58, d + 14, P.timberOakFlat, 'timber');
+  clampBox(g, 18, 45, d + 4, 20, 46, d + 15, P.timberDarkFlat, 'timber');
+  clampBox(g, 18, 58, d + 4, 20, 59, d + 15, P.timberDarkFlat, 'timber');
   // Bronze horseshoe U-emblem embossed on both faces of the hanging wooden sign
   clampBox(g, 17, 49, d + 7, 21, 55, d + 8, P.bronzeBright, 'forged_metal');
   clampBox(g, 17, 49, d + 11, 21, 55, d + 12, P.bronzeBright, 'forged_metal');
   clampBox(g, 17, 48, d + 8, 21, 49, d + 11, P.bronzeBright, 'forged_metal');
   // Curved post-horn accent bar across emblem
-  clampBox(g, 17, 52, d + 8, 21, 53, d + 12, P.lacquerRed);
+  clampBox(g, 17, 52, d + 8, 21, 53, d + 12, P.lacquerRed, 'timber');
 
   // Cast-bronze urgent courier relay bell (`急递驿钟`) suspended under front eave at x = 94, z = 113
-  clampBox(g, 92, 62, d + 1, 96, 65, d + 7, P.timberDarkFlat);
+  clampBox(g, 92, 62, d + 1, 96, 65, d + 7, P.timberDarkFlat, 'timber');
   clampBox(g, 94, 59, d + 5, 94, 62, d + 5, P.iron, 'forged_metal');
   clampBox(g, 92, 55, d + 3, 96, 59, d + 7, P.bronze, 'forged_metal');
   clampBox(g, 91, 51, d + 2, 97, 54, d + 8, P.bronzeBright, 'forged_metal');
@@ -906,11 +907,11 @@ function _buildRoomKitBase(ctx = {}) {
     }
   }
   // Ornate main ridge beam, upturned chiwen bronze end finials, & dispatch pennant mast
-  clampBox(g, 52, 109, rcz - 2, 148, 112, rcz + 2, P.roofRidge);
+  clampBox(g, 52, 109, rcz - 2, 148, 112, rcz + 2, P.roofRidge, 'tile');
   clampBox(g, 54, 113, rcz - 1, 146, 114, rcz + 1, P.bronze, 'forged_metal');
   for (const fx of [52, 148]) {
     clampBox(g, fx - 2, 112, rcz - 2, fx + 2, 117, rcz + 2, P.bronzeBright, 'forged_metal');
-    clampBox(g, fx - 1, 118, rcz - 1, fx + 1, 120, rcz + 1, P.lacquerRed);
+    clampBox(g, fx - 1, 118, rcz - 1, fx + 1, 120, rcz + 1, P.lacquerRed, 'timber');
   }
   // Central courier dispatch pennant mast rising to y = 123
   clampBox(g, 67, 113, rcz, 67, 123, rcz, P.iron, 'forged_metal');

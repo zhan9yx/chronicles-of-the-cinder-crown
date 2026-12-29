@@ -5,16 +5,16 @@
  *
  * Black-Pottery Hundred-Herb Poria Simmered Softshell-Turtle Broth
  * (黑陶药罐百草茯苓清炖甲鱼汤):
- * - Slatted bamboo serving tray strictly grounded at y = 0 (`matte_voxel`),
+ * - Slatted bamboo serving tray strictly grounded at y = 0 (`timber`),
  *   carrying a coarse dark zisha/black-clay double-eared apothecary stew pot
  *   with a leaning tilted clay lid resting beside it.
- * - Brimming with clear golden-amber tonic broth (`translucent_crystal`),
+ * - Brimming with clear golden-amber tonic broth (`glaze`),
  *   braised softshell-turtle rim pieces, crimson jujubes, and goji berries
- *   (`glazed_ceramic`), mountain ginseng rootlets, cordyceps stalks, and white
- *   poria cubes (`matte_voxel`) imbued with subtle pale-gold apothecary elixir
+ *   (`glaze`), mountain ginseng rootlets, cordyceps stalks, and white
+ *   poria cubes (`timber`) imbued with subtle pale-gold apothecary elixir
  *   shimmer (`emissive_rune`).
  * - Accompanied by a curved celadon porcelain soup spoon on a matching rest
- *   (`glazed_ceramic`) and slender wisps of rising herbal steam (`translucent_crystal`).
+ *   (`glaze`) and slender wisps of rising herbal steam (`glaze`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -79,8 +79,29 @@ export const atomicSpec = Object.freeze({
   }),
 });
 
+const DEFAULT_RECIPE = 'ginseng_cordyceps_turtle_broth';
+const FLUID_CONTAINERS = Object.freeze([
+  Object.freeze({
+    id: 'clay_stew_pot',
+    shape: 'cylinder',
+    closedShell: true,
+    initialMass: 0,
+    initialVolumeLiters: 0,
+    capacity_ml: 950,
+    rim_y: 0.102,
+    min: Object.freeze([-0.062, 0.036, -0.062]),
+    max: Object.freeze([0.062, 0.102, 0.062]),
+    defaultRecipe: DEFAULT_RECIPE,
+  }),
+]);
+
 export const furnishingMeta = Object.freeze({
   interactionSockets: Object.freeze([]),
+  dryShell: true,
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
+  defaultRecipe: DEFAULT_RECIPE,
+  fluidContainers: FLUID_CONTAINERS,
 });
 
 export const kineticParts = Object.freeze([]);
@@ -154,7 +175,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the slatted bamboo serving tray strictly grounded at gy = 0..2
- * with bound dark-bamboo perimeter rails (`matte_voxel`).
+ * with bound dark-bamboo perimeter rails (`timber`).
  */
 function buildBambooTray(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -176,7 +197,7 @@ function buildBambooTray(g, pal) {
         else if (isNodeJoint) col = pal.bambooLight(x, y, z);
         else if (hash3D(x, y, z, 19) > 0.72) col = pal.bambooLight(x, y, z);
 
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -203,7 +224,7 @@ function buildClayStewPotAndLid(g, pal) {
         const x = POT_CX + dx;
         const z = POT_CZ + dz;
         const col = r >= rOut - 1.3 ? pal.clayDark(x, y, z) : pal.clayMid(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone');
       }
     }
   }
@@ -247,7 +268,7 @@ function buildClayStewPotAndLid(g, pal) {
         if (isInner) col = pal.clayDark(x, y, z);
         else if (isRim) col = pal.clayLip(x, y, z);
         else if (n > 0.72) col = pal.claySpeck(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone');
       }
     }
   }
@@ -264,7 +285,7 @@ function buildClayStewPotAndLid(g, pal) {
           const z = baseZ + side * k;
           if (z < 2 || z >= GRID_D - 2) continue;
           const col = k >= 2 || y === 15 ? pal.clayLip(x, y, z) : pal.clayDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone');
         }
       }
     }
@@ -294,169 +315,25 @@ function buildClayStewPotAndLid(g, pal) {
         const isEdge = r >= 8.2;
         const col = isKnob ? pal.clayLip(wx, wy, wz)
           : (isEdge ? pal.clayDark(wx, wy, wz) : pal.clayMid(wx, wy, wz));
-        g.set(wx, wy, wz, col, 'matte_voxel');
+        g.set(wx, wy, wz, col, 'stone');
       }
     }
   }
 }
 
 /**
- * Stamps the simmering golden-amber tonic turtle broth (`translucent_crystal`),
- * braised softshell-turtle rim pieces, ginseng rootlets, cordyceps stalks,
- * white poria cubes, red jujubes, goji berries, and subtle pale-gold elixir glow.
+ * Rule #9: Dry empty closed-shell vessel.
+ * Static golden-amber broth fill (`gy = 11..13`), floating garnishes, and steam
+ * wisps are stripped so runtime fluid simulation fills the hollow black-clay
+ * stew pot cavity (`gy = 6..17`, interior floor `gy = 5`).
  */
-function buildBrothAndHerbs(g, pal) {
-  // 1. Clear golden-amber tonic broth (gy = 11..13)
-  for (let y = 11; y <= 13; y += 1) {
-    for (let dz = -11; dz <= 11; dz += 1) {
-      for (let dx = -11; dx <= 11; dx += 1) {
-        const r = Math.hypot(dx, dz);
-        if (r > 10.4) continue;
-        const x = POT_CX + dx;
-        const z = POT_CZ + dz;
-        if (y === 13) {
-          const ripple = Math.sin(r * 0.85 + Math.atan2(dz, dx) * 3);
-          const col = ripple > 0.45 ? pal.brothBright(x, y, z) : pal.brothAmber(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else {
-          g.set(x, y, z, pal.brothDeep(x, y, z), 'translucent_crystal');
-        }
-      }
-    }
-  }
-
-  // 2. Braised softshell-turtle skirt/rim pieces (`龟甲裙边`, glazed_ceramic, gy = 13..15)
-  const turtlePieces = [
-    { cx: POT_CX - 4, cz: POT_CZ - 3, rx: 3.6, rz: 2.4 },
-    { cx: POT_CX + 3, cz: POT_CZ + 4, rx: 3.4, rz: 2.3 },
-    { cx: POT_CX - 3, cz: POT_CZ + 4, rx: 2.8, rz: 2.0 },
-  ];
-  for (let i = 0; i < turtlePieces.length; i += 1) {
-    const tp = turtlePieces[i];
-    for (let dy = 0; dy <= 2; dy += 1) {
-      const shrink = dy === 2 ? 0.72 : 1.0;
-      for (let dz = -3; dz <= 3; dz += 1) {
-        for (let dx = -4; dx <= 4; dx += 1) {
-          const ell = Math.hypot(dx / (tp.rx * shrink), dz / (tp.rz * shrink));
-          if (ell > 1.0) continue;
-          const x = Math.round(tp.cx + dx);
-          const y = 13 + dy;
-          const z = Math.round(tp.cz + dz);
-          const isRimGel = ell >= 0.72;
-          const col = isRimGel ? pal.turtleRim(x, y, z)
-            : (dy === 2 ? pal.turtleMeatLight(x, y, z) : pal.turtleMeatDark(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
-        }
-      }
-    }
-  }
-
-  // 3. Mountain ginseng root body & branching rootlets (`人参须`) with subtle elixir glow
-  const ginsengBody = [
-    [POT_CX - 1, 14, POT_CZ - 5],
-    [POT_CX + 1, 15, POT_CZ - 2],
-    [POT_CX + 2, 15, POT_CZ + 1],
-    [POT_CX + 5, 14, POT_CZ + 2],
-  ];
-  strand(g, ginsengBody, (x, y, z) => pal.ginsengCream(x, y, z), 0, 'matte_voxel');
-  strand(
-    g,
-    ginsengBody.map(([px, py, pz]) => [px, py, pz - 1]),
-    (x, y, z) => pal.ginsengWarm(x, y, z),
-    0,
-    'matte_voxel',
-  );
-  // Fine branching ginseng rootlets + pale-gold apothecary elixir shimmer tips (`emissive_rune`)
-  const rootlets = [
-    [[POT_CX + 5, 14, POT_CZ + 2], [POT_CX + 8, 15, POT_CZ + 1]],
-    [[POT_CX + 2, 15, POT_CZ + 1], [POT_CX + 4, 16, POT_CZ - 1]],
-    [[POT_CX - 1, 14, POT_CZ - 5], [POT_CX - 4, 15, POT_CZ - 6]],
-  ];
-  for (let r = 0; r < rootlets.length; r += 1) {
-    const [p0, p1] = rootlets[r];
-    strand(g, [p0, p1], (x, y, z) => pal.ginsengCream(x, y, z), 0, 'matte_voxel');
-    g.set(p1[0], p1[1], p1[2], pal.elixirGlow(p1[0], p1[1], p1[2]), 'emissive_rune');
-  }
-
-  // 4. Golden-ochre cordyceps stalks (`冬虫夏草`) with subtle elixir shimmer tips
-  const cordyceps = [
-    [[POT_CX - 6, 14, POT_CZ + 1], [POT_CX - 3, 16, POT_CZ], [POT_CX, 16, POT_CZ - 1]],
-    [[POT_CX + 1, 14, POT_CZ - 7], [POT_CX + 4, 15, POT_CZ - 5], [POT_CX + 6, 16, POT_CZ - 3]],
-  ];
-  for (let c = 0; c < cordyceps.length; c += 1) {
-    const pts = cordyceps[c];
-    strand(g, pts, (x, y, z) => pal.cordycepsGold(x, y, z), 0, 'matte_voxel');
-    const tip = pts[pts.length - 1];
-    g.set(tip[0], tip[1], tip[2], pal.elixirBright(tip[0], tip[1], tip[2]), 'emissive_rune');
-  }
-
-  // 5. White poria medicinal cubes (`白茯苓块`, matte_voxel)
-  const porias = [
-    [POT_CX + 5, 14, POT_CZ - 1],
-    [POT_CX - 6, 14, POT_CZ - 3],
-  ];
-  for (const [px, py, pz] of porias) {
-    for (let dy = 0; dy <= 1; dy += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          g.set(px + dx, py + dy, pz + dz, pal.poriaWhite(px + dx, py + dy, pz + dz), 'matte_voxel');
-        }
-      }
-    }
-  }
-
-  // 6. Plump crimson red jujubes (`红枣`) & bright goji berries (`枸杞`, glazed_ceramic)
-  const jujubes = [
-    [POT_CX - 1, 14, POT_CZ + 6],
-    [POT_CX + 6, 14, POT_CZ + 4],
-    [POT_CX - 7, 14, POT_CZ + 3],
-  ];
-  for (const [jx, jy, jz] of jujubes) {
-    for (let dy = 0; dy <= 1; dy += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        for (let dx = -1; dx <= 2; dx += 1) {
-          if (Math.hypot((dx - 0.5) / 1.6, dz / 1.2) > 1.0) continue;
-          const col = dy === 1 ? pal.jujubeBright(jx + dx, jy + dy, jz + dz) : pal.jujubeDeep(jx + dx, jy + dy, jz + dz);
-          g.set(jx + dx, jy + dy, jz + dz, col, 'glazed_ceramic');
-        }
-      }
-    }
-  }
-
-  const gojis = [
-    [POT_CX + 3, 14, POT_CZ - 4],
-    [POT_CX - 2, 14, POT_CZ + 2],
-    [POT_CX + 7, 14, POT_CZ - 1],
-    [POT_CX - 5, 14, POT_CZ - 5],
-    [POT_CX + 1, 14, POT_CZ + 8],
-  ];
-  for (const [gx, gy, gz] of gojis) {
-    g.set(gx, gy, gz, pal.gojiRed(gx, gy, gz), 'glazed_ceramic');
-    g.set(gx + 1, gy, gz, pal.gojiRed(gx + 1, gy, gz), 'glazed_ceramic');
-  }
-
-  // 7. Delicate rising herbal steam wisps (`translucent_crystal`, gy = 18..27)
-  const plumes = [
-    { x0: POT_CX - 4, z0: POT_CZ - 2, y0: 18, y1: 26, phase: 0.4 },
-    { x0: POT_CX + 2, z0: POT_CZ + 1, y0: 18, y1: 27, phase: 2.1 },
-    { x0: POT_CX - 1, z0: POT_CZ + 4, y0: 18, y1: 25, phase: 3.9 },
-  ];
-  for (let p = 0; p < plumes.length; p += 1) {
-    const pl = plumes[p];
-    const pts = [];
-    for (let y = pl.y0; y <= pl.y1; y += 2) {
-      const t = (y - pl.y0) / Math.max(1, pl.y1 - pl.y0);
-      const sx = Math.round(pl.x0 + Math.sin(t * Math.PI * 1.8 + pl.phase) * 1.6);
-      const sz = Math.round(pl.z0 + Math.cos(t * Math.PI * 1.5 + pl.phase) * 1.3);
-      pts.push([sx, y, sz]);
-    }
-    strand(g, pts, (x, y, z) => pal.steamWisp(x, y, z), 0, 'translucent_crystal');
-  }
+function buildBrothAndHerbs() {
+  // Intentionally empty for Rule #9 dry-shell compliance.
 }
 
 /**
  * Stamps the curved celadon porcelain Chinese soup spoon resting on a small
- * celadon spoon-rest on the front-right of the bamboo tray (`glazed_ceramic`).
+ * celadon spoon-rest on the front-right of the bamboo tray (`glaze`).
  */
 function buildCeladonSoupSpoon(g, pal) {
   const sx = 43;
@@ -466,7 +343,7 @@ function buildCeladonSoupSpoon(g, pal) {
   for (let dz = -2; dz <= 2; dz += 1) {
     for (let dx = -4; dx <= 4; dx += 1) {
       if (Math.hypot(dx / 3.8, dz / 2.2) > 1.0) continue;
-      g.set(sx + dx, 2, sz + dz, pal.celadonDeep(sx + dx, 2, sz + dz), 'glazed_ceramic');
+      g.set(sx + dx, 2, sz + dz, pal.celadonDeep(sx + dx, 2, sz + dz), 'glaze');
     }
   }
 
@@ -480,7 +357,7 @@ function buildCeladonSoupSpoon(g, pal) {
         const x = 40 + dx;
         const z = sz + dz;
         const col = y === 5 ? pal.celadonLight(x, y, z) : pal.celadonMid(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -492,13 +369,13 @@ function buildCeladonSoupSpoon(g, pal) {
     [49, 6, sz],
     [51, 7, sz],
   ];
-  strand(g, handlePts, (x, y, z) => pal.celadonLight(x, y, z), 0, 'glazed_ceramic');
+  strand(g, handlePts, (x, y, z) => pal.celadonLight(x, y, z), 0, 'glaze');
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.celadonMid(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
 }
 
@@ -509,6 +386,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     bambooDark: paint('timber', 0x7d5d32),
@@ -570,12 +449,22 @@ export function build(id = ASSET_ID, ctx = {}) {
     furnishingMeta,
     groundOffsetY: 0,
     kineticParts,
+    dryShell: true,
+    dryShellOnly: true,
+    initialVolumeLiters: 0,
+    defaultRecipe: DEFAULT_RECIPE,
+    fluidContainers: FLUID_CONTAINERS,
   });
   handle.spec = spec;
   handle.atomicSpec = atomicSpec;
   handle.furnishingMeta = furnishingMeta;
   handle.groundOffsetY = 0;
   handle.kineticParts = kineticParts;
+  handle.dryShell = true;
+  handle.dryShellOnly = true;
+  handle.initialVolumeLiters = 0;
+  handle.defaultRecipe = DEFAULT_RECIPE;
+  handle.fluidContainers = FLUID_CONTAINERS;
   return handle;
 }
 
@@ -624,6 +513,11 @@ export const ASSET_ENTRY = Object.freeze({
   atomicSpec,
   furnishingMeta,
   kineticParts,
+  dryShell: true,
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
+  defaultRecipe: DEFAULT_RECIPE,
+  fluidContainers: FLUID_CONTAINERS,
   buildVisual,
   build,
   createInstance,

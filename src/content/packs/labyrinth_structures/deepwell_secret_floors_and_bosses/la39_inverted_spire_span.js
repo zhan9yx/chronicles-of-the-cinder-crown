@@ -56,6 +56,22 @@ const PALETTE = Object.freeze({
   amberLamp: 0xffc05c,
 });
 
+const PALETTE_KEY = new Map([
+  [PALETTE.stoneDark, 'ashlar'],
+  [PALETTE.stoneMid, 'ashlar'],
+  [PALETTE.stoneLight, 'ashlar'],
+  [PALETTE.stoneTrim, 'ashlar'],
+  [PALETTE.slateRoof, 'tile'],
+  [PALETTE.slateLight, 'tile'],
+  [PALETTE.bronzeDark, 'metal'],
+  [PALETTE.bronzeMid, 'metal'],
+  [PALETTE.bronzeBright, 'metal'],
+  [PALETTE.bronzePatina, 'metal'],
+  [PALETTE.starStone, 'ashlar'],
+  [PALETTE.indigoTrim, 'glaze'],
+  [PALETTE.ironDark, 'metal'],
+]);
+
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
@@ -252,13 +268,16 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, key) => _origBox(x0, y0, z0, x1, y1, z1, col, key ?? PALETTE_KEY.get(col) ?? 'ashlar');
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
+  const frontStamp = _wrapStamp(wallFrame(g, 'front', D_WALL));
+  const rearStamp = _wrapStamp(wallFrame(g, 'rear', C));
+  const leftStamp = _wrapStamp(wallFrame(g, 'left', A));
+  const rightStamp = _wrapStamp(wallFrame(g, 'right', B));
 
   // 1. Grounded Dual-End Megalithic Bridge Piers, Stepped Arch-Rib Base & Side Steps (gy = 0 .. FLOOR1_Y)
   g.box(A - 8, 0, C - 6, B + 8, 6, D_WALL + 6, PALETTE.stoneDark);

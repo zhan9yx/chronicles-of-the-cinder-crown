@@ -406,6 +406,54 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = kernel.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => 'scale')(name);
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = ((n, r, g, b, base) => {
+      const rgb = (r << 16) | (g << 8) | b;
+      if (rgb === PAL.clawDark) return 'plaster';
+      if (rgb === PAL.gum || rgb === PAL.palate || rgb === PAL.tongue) return 'skin_living';
+      if (
+        rgb === PAL.terracotta || rgb === PAL.sandstone || rgb === PAL.ochreLight ||
+        rgb === PAL.canyonBand || rgb === PAL.scaleDark || rgb === PAL.bellySand ||
+        rgb === PAL.bellyShade || rgb === PAL.dewlapOrange || rgb === PAL.dewlapGold ||
+        rgb === PAL.dewlapFold || rgb === PAL.crestTip
+      ) return 'scale';
+      return base;
+    })(name, r, gr, b, primaryMat);
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const { part, eyeBox } = createEyeSculptor(kernel);
 
   // 1. PELVIS (flattened terracotta hindquarters, z = -16..-5)
@@ -751,7 +799,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 60,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['rough_scale']),
+    sharedMaterialKeys: Object.freeze(['scale', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

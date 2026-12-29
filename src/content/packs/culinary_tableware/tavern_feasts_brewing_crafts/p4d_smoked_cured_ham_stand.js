@@ -6,14 +6,15 @@
  * `c7_tav_smoked_cured_ham_stand` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Sturdy dark-walnut jamonero carving stand with beveled base slab, angled
  *   support arm, forged iron V-cradle, and forged iron hoof clamp collar with
- *   thumbscrew (`matte_voxel` + `metallic_forged`), grounded strictly flush at
+ *   thumbscrew (`timber`/`endgrain` + `iron`), grounded strictly flush at
  *   y = 0 across both LOD0 and LOD1.
- * - Cradles an angled whole smoked cured leg of ham featuring dark smoky rind,
- *   golden cured fat border, dark hoof tip, and a freshly carved flat upper
- *   saddle exposing glistening ruby-rose marbled ham (`glazed_ceramic` +
- *   `translucent_crystal`).
- * - Accompanied on the walnut base by a small porcelain plate holding thin
- *   curled shaved ham slices and a long slender forged steel carving knife.
+ * - Cradles an angled whole smoked cured leg of ham featuring dark smoky rind
+ *   (`plaster`/`timber`), golden cured fat border, dark hoof tip (`ashlar`),
+ *   and a freshly carved flat upper saddle exposing glistening ruby-rose
+ *   marbled ham (`glaze`).
+ * - Accompanied on the walnut base by a small porcelain plate (`glaze`) holding
+ *   thin curled shaved ham slices and a long slender forged steel carving knife
+ *   (`forged_metal`/`brass`).
  */
 
 import {
@@ -106,7 +107,7 @@ function buildJamoneroStand(g, pal, isLod1) {
           : grain
             ? pal.walnutGrain(x, y, z)
             : pal.walnutMain(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, isOuter || grain ? 'endgrain' : 'timber');
       }
     }
   }
@@ -117,7 +118,7 @@ function buildJamoneroStand(g, pal, isLod1) {
       const x = CX + bx;
       const z = CZ + bz;
       if (inBounds(x, 3, z)) {
-        g.set(x, 3, z, pal.brassBolster(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, pal.brassBolster(x, 3, z), 'brass');
       }
     }
   }
@@ -132,7 +133,7 @@ function buildJamoneroStand(g, pal, isLod1) {
         const x = armX + dx;
         const z = armZ + dz;
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, Math.abs(dx) === 2 ? pal.walnutEdge(x, y, z) : pal.walnutMain(x, y, z), 'matte_voxel');
+        g.set(x, y, z, Math.abs(dx) === 2 ? pal.walnutEdge(x, y, z) : pal.walnutMain(x, y, z), Math.abs(dx) === 2 ? 'endgrain' : 'timber');
       }
     }
   }
@@ -145,13 +146,13 @@ function buildJamoneroStand(g, pal, isLod1) {
         const x = CX + 19 - dx;
         const z = armZ + dz;
         if (inBounds(x, y, z)) {
-          g.set(x, y, z, pal.walnutEdge(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.walnutEdge(x, y, z), 'endgrain');
         }
       }
     }
   }
 
-  // Forged iron hoof clamp collar atop the walnut arm (`gy = 22..29`, `metallic_forged`)
+  // Forged iron hoof clamp collar atop the walnut arm (`gy = 22..29`, `iron`)
   const clampX = CX + 17;
   const clampY = 25;
   for (let dy = -3; dy <= 3; dy += 1) {
@@ -164,7 +165,7 @@ function buildJamoneroStand(g, pal, isLod1) {
         const z = armZ + dz;
         if (!inBounds(x, y, z)) continue;
         const col = Math.abs(dx) === 2 ? pal.ironHighlight(x, y, z) : pal.ironDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -172,12 +173,12 @@ function buildJamoneroStand(g, pal, isLod1) {
   // Forged iron T-handle tightening thumbscrew above the hoof collar (`gy = 29..32`)
   for (let y = 29; y <= 31; y += 1) {
     if (inBounds(clampX, y, armZ)) {
-      g.set(clampX, y, armZ, pal.ironHighlight(clampX, y, armZ), 'metallic_forged');
+      g.set(clampX, y, armZ, pal.ironHighlight(clampX, y, armZ), 'iron');
     }
   }
   for (let dz = -3; dz <= 3; dz += 1) {
     if (inBounds(clampX, 32, armZ + dz)) {
-      g.set(clampX, 32, armZ + dz, pal.ironHighlight(clampX, 32, armZ + dz), 'metallic_forged');
+      g.set(clampX, 32, armZ + dz, pal.ironHighlight(clampX, 32, armZ + dz), 'iron');
     }
   }
 
@@ -188,7 +189,7 @@ function buildJamoneroStand(g, pal, isLod1) {
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (inBounds(cradleX + dx, y, armZ + dz)) {
-          g.set(cradleX + dx, y, armZ + dz, pal.ironDark(cradleX + dx, y, armZ + dz), 'metallic_forged');
+          g.set(cradleX + dx, y, armZ + dz, pal.ironDark(cradleX + dx, y, armZ + dz), 'iron');
         }
       }
     }
@@ -199,10 +200,10 @@ function buildJamoneroStand(g, pal, isLod1) {
     const y = 9 + lift;
     for (let dx = -1; dx <= 1; dx += 1) {
       if (inBounds(cradleX + dx, y, armZ + dz)) {
-        g.set(cradleX + dx, y, armZ + dz, pal.ironHighlight(cradleX + dx, y, armZ + dz), 'metallic_forged');
+        g.set(cradleX + dx, y, armZ + dz, pal.ironHighlight(cradleX + dx, y, armZ + dz), 'iron');
       }
       if (inBounds(cradleX + dx, y - 1, armZ + dz)) {
-        g.set(cradleX + dx, y - 1, armZ + dz, pal.ironDark(cradleX + dx, y - 1, armZ + dz), 'metallic_forged');
+        g.set(cradleX + dx, y - 1, armZ + dz, pal.ironDark(cradleX + dx, y - 1, armZ + dz), 'iron');
       }
     }
   }
@@ -268,7 +269,7 @@ function buildSmokedCuredHam(g, pal, isLod1) {
         if (inCarveZone && y > carveCutY) continue;
 
         if (isHoof) {
-          g.set(x, y, z, pal.hoofDark(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.hoofDark(x, y, z), 'ashlar');
           continue;
         }
 
@@ -280,13 +281,13 @@ function buildSmokedCuredHam(g, pal, isLod1) {
           const isOilSheen = !isLod1 && y === carveCutY && edgeRatio < 0.65 && ((x * 11 + z * 19) & 3) === 0;
 
           if (isFatRim) {
-            g.set(x, y, z, pal.hamFatCream(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.hamFatCream(x, y, z), 'glaze');
           } else if (isOilSheen) {
-            g.set(x, y, z, pal.hamSheenRuby(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.hamSheenRuby(x, y, z), 'glaze');
           } else if (isMarbling) {
-            g.set(x, y, z, pal.hamFatCream(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.hamFatCream(x, y, z), 'glaze');
           } else {
-            g.set(x, y, z, pal.hamRubyMeat(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.hamRubyMeat(x, y, z), 'glaze');
           }
           continue;
         }
@@ -294,7 +295,7 @@ function buildSmokedCuredHam(g, pal, isLod1) {
         // Exterior smoked cured rind with warm golden-brown fat sheen near upper shoulder
         const isSmokyCrust = dy < 0 || ell > 0.75;
         const col = isSmokyCrust ? pal.rindSmokedDark(x, y, z) : pal.rindAmber(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, isSmokyCrust ? 'plaster' : 'timber');
       }
     }
   }
@@ -318,7 +319,7 @@ function buildPorcelainPlateWithSlices(g, pal, isLod1) {
       [5, 6.8],
     ],
     pal.porcelainWhite,
-    'glazed_ceramic',
+    'glaze',
   );
   for (let dz = -8; dz <= 8; dz += 1) {
     for (let dx = -8; dx <= 8; dx += 1) {
@@ -333,7 +334,7 @@ function buildPorcelainPlateWithSlices(g, pal, isLod1) {
           6,
           z,
           isRimAccent ? pal.plateSlateRim(x, 6, z) : pal.porcelainWhite(x, 6, z),
-          'glazed_ceramic',
+          'glaze',
         );
       }
     }
@@ -360,11 +361,11 @@ function buildPorcelainPlateWithSlices(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
 
         if (w === 1 && Math.abs(s) >= 2) {
-          g.set(x, y, z, pal.hamSheenRuby(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.hamSheenRuby(x, y, z), 'glaze');
         } else if (w === -1) {
-          g.set(x, y, z, pal.hamFatCream(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.hamFatCream(x, y, z), 'glaze');
         } else {
-          g.set(x, y, z, pal.hamRubyMeat(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.hamRubyMeat(x, y, z), 'glaze');
         }
       }
     }
@@ -373,8 +374,8 @@ function buildPorcelainPlateWithSlices(g, pal, isLod1) {
 
 /**
  * Builds the long slender forged steel jamonero carving knife resting along
- * the back edge of the dark-walnut base (`gy = 4..5`, `metallic_forged` +
- * `matte_voxel`).
+ * the back edge of the dark-walnut base (`gy = 4..5`, `forged_metal` +
+ * `brass` + `endgrain`).
  */
 function buildLongCarvingKnife(g, pal) {
   const kz = CZ - 10;
@@ -392,7 +393,7 @@ function buildLongCarvingKnife(g, pal) {
             y,
             z,
             isRivet ? pal.brassBolster(x, y, z) : pal.handleDark(x, y, z),
-            isRivet ? 'metallic_forged' : 'matte_voxel',
+            isRivet ? 'brass' : 'endgrain',
           );
         }
       }
@@ -401,7 +402,7 @@ function buildLongCarvingKnife(g, pal) {
         const z = kz + dz;
         for (let y = 4; y <= 5; y += 1) {
           if (inBounds(x, y, z)) {
-            g.set(x, y, z, pal.brassBolster(x, y, z), 'metallic_forged');
+            g.set(x, y, z, pal.brassBolster(x, y, z), 'brass');
           }
         }
       }
@@ -412,7 +413,7 @@ function buildLongCarvingKnife(g, pal) {
         const z = kz + dz;
         if (inBounds(x, 4, z)) {
           const col = dz === 0 ? pal.steelHoned(x, 4, z) : pal.steelSpine(x, 4, z);
-          g.set(x, 4, z, col, 'metallic_forged');
+          g.set(x, 4, z, col, 'forged_metal');
         }
       }
     }
@@ -432,6 +433,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     walnutMain: paint('timber', 0x5c3923),
@@ -536,7 +539,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'endgrain', 'iron', 'brass', 'forged_metal', 'ashlar', 'plaster', 'glaze']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

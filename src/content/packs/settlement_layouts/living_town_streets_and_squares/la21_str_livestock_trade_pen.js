@@ -34,7 +34,7 @@ const GRADE = 16; // 16 * 0.0625m = 1.00m solid fieldstone foundation skirt -> m
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const DIM_X = 168;
 const DIM_Y = 128;
@@ -234,17 +234,17 @@ function woodShingle(x, y, z) {
  */
 function buildFoundationAndPaddockFloor(g) {
   // Deep solid fieldstone sub-grade footing descending continuously to `gy = 0`
-  g.box(12, 0, 12, DIM_X - 12, 11, DIM_Z - 12, pStoneDeep);
-  g.box(12, 12, 12, DIM_X - 12, 15, DIM_Z - 12, fieldstone);
-  g.box(14, 16, 14, DIM_X - 14, 17, DIM_Z - 14, pStoneCap);
+  g.box(12, 0, 12, DIM_X - 12, 11, DIM_Z - 12, pStoneDeep, 'stone');
+  g.box(12, 12, 12, DIM_X - 12, 15, DIM_Z - 12, fieldstone, 'stone');
+  g.box(14, 16, 14, DIM_X - 14, 17, DIM_Z - 14, pStoneCap, 'ashlar');
 
   // West cobble floor under hay barn & appraisal stage (`y = 18`)
-  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 18, PLAN_D, pStoneMid);
+  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 18, PLAN_D, pStoneMid, 'ashlar');
   // East compacted paddock earth floor (`y = 18`)
-  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 18, PLAN_D, paddockEarth);
+  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 18, PLAN_D, paddockEarth, 'soil');
   // Scattered golden straw bedding patches inside corral (`y = 19`)
-  g.box(76, 19, 44, 102, 19, 68, pStrawGold);
-  g.box(116, 19, 62, 134, 19, 86, pStrawShade);
+  g.box(76, 19, 44, 102, 19, 68, pStrawGold, 'thatch');
+  g.box(116, 19, 62, 134, 19, 86, pStrawShade, 'thatch');
 }
 
 /**
@@ -253,14 +253,14 @@ function buildFoundationAndPaddockFloor(g) {
  */
 function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   // West & Rear fieldstone barn lower walls (`y = 18..48`)
-  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, 48, 76, fieldstone);
-  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 48, PLAN_C + 3, fieldstone);
-  g.box(PLAN_A - 1, 47, PLAN_C - 1, SHED_SPLIT_X + 1, 49, 77, pStoneCap);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, 48, 76, fieldstone, 'stone');
+  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 48, PLAN_C + 3, fieldstone, 'stone');
+  g.box(PLAN_A - 1, 47, PLAN_C - 1, SHED_SPLIT_X + 1, 49, 77, pStoneCap, 'ashlar');
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, SHED_SPLIT_X, 49, 75);
 
   // Upper half-timber mortar-plaster barn walls (`y = 49..PLATE`)
-  g.box(PLAN_A, 49, PLAN_C, PLAN_A + 3, PLATE, 76, pPlasterWarm);
-  g.box(PLAN_A, 49, PLAN_C, SHED_SPLIT_X, PLATE, PLAN_C + 3, pPlasterWarm);
+  g.box(PLAN_A, 49, PLAN_C, PLAN_A + 3, PLATE, 76, pPlasterWarm, 'plaster');
+  g.box(PLAN_A, 49, PLAN_C, SHED_SPLIT_X, PLATE, PLAN_C + 3, pPlasterWarm, 'plaster');
 
   // Heavy oak posts & eaves beams framing barn & appraisal stage (`x = 20..68, z = 20..112`)
   const shedPosts = [
@@ -273,17 +273,17 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
     [SHED_SPLIT_X - 3, PLAN_D - 3],
   ];
   for (const [px, pz] of shedPosts) {
-    g.box(px - 1, 18, pz - 1, px + 4, 28, pz + 4, fieldstone);
-    g.box(px, 28, pz, px + 3, PLATE, pz + 3, pOakDark);
+    g.box(px - 1, 18, pz - 1, px + 4, 28, pz + 4, fieldstone, 'stone');
+    g.box(px, 28, pz, px + 3, PLATE, pz + 3, pOakDark, 'timber');
     for (let k = 0; k < 8; k++) {
-      g.box(px + 1, PLATE - 10 + k, pz + 3 + k, px + 2, PLATE - 8 + k, pz + 4 + k, pOakMid);
+      g.box(px + 1, PLATE - 10 + k, pz + 3 + k, px + 2, PLATE - 8 + k, pz + 4 + k, pOakMid, 'timber');
     }
   }
   // Eaves wall-plate beams
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, PLAN_A + 4, PLATE, PLAN_D + 1, pOakDark);
-  g.box(SHED_SPLIT_X - 4, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark);
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_C + 4, pOakDark);
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_D - 4, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, PLAN_A + 4, PLATE, PLAN_D + 1, pOakDark, 'timber');
+  g.box(SHED_SPLIT_X - 4, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark, 'timber');
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_C + 4, pOakDark, 'timber');
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_D - 4, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark, 'timber');
 
   // West & Rear barn `steppedPier` pilasters, blind stone arches & projecting timber buttresses
   for (const cz of [28, 52, 76, 104]) {
@@ -293,27 +293,27 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   steppedPier(frames.rear, { center: 56, base: 18, spring: 54, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
   // Rear barn exterior hayloft loading door, projecting hoist beam & lower fodder bin for strong rear relief
   g.clear(38, 52, PLAN_C - 2, 50, 66, PLAN_C + 4);
-  g.box(36, 50, PLAN_C - 3, 52, 52, PLAN_C + 2, pStoneCap);
-  g.box(36, 66, PLAN_C - 3, 52, 68, PLAN_C + 2, pOakDark);
-  g.box(34, 52, PLAN_C - 3, 37, 66, PLAN_C, pOakMid);
-  g.box(51, 52, PLAN_C - 3, 54, 66, PLAN_C, pOakMid);
-  g.box(43, 68, PLAN_C - 7, 45, 71, PLAN_C + 2, pOakDark); // projecting hay-hoist beam
+  g.box(36, 50, PLAN_C - 3, 52, 52, PLAN_C + 2, pStoneCap, 'ashlar');
+  g.box(36, 66, PLAN_C - 3, 52, 68, PLAN_C + 2, pOakDark, 'timber');
+  g.box(34, 52, PLAN_C - 3, 37, 66, PLAN_C, pOakMid, 'timber');
+  g.box(51, 52, PLAN_C - 3, 54, 66, PLAN_C, pOakMid, 'timber');
+  g.box(43, 68, PLAN_C - 7, 45, 71, PLAN_C + 2, pOakDark, 'timber'); // projecting hay-hoist beam
   g.box(43, 62, PLAN_C - 6, 45, 68, PLAN_C - 5, PAL.ironDark, MAT_METAL); // hoist hook
-  g.box(34, 18, PLAN_C - 5, 54, 27, PLAN_C - 1, pOakDark); // rear exterior fodder bin
-  g.box(35, 27, PLAN_C - 4, 53, 31, PLAN_C - 1, pStrawGold);
+  g.box(34, 18, PLAN_C - 5, 54, 27, PLAN_C - 1, pOakDark, 'timber'); // rear exterior fodder bin
+  g.box(35, 27, PLAN_C - 4, 53, 31, PLAN_C - 1, pStrawGold, 'thatch');
   for (let k = 0; k < 14; k++) {
-    g.box(24 + k, 50 + k, PLAN_C - 2, 26 + k, 52 + k, PLAN_C, pOakDark);
-    g.box(62 - k, 50 + k, PLAN_C - 2, 64 - k, 52 + k, PLAN_C, pOakDark);
+    g.box(24 + k, 50 + k, PLAN_C - 2, 26 + k, 52 + k, PLAN_C, pOakDark, 'timber');
+    g.box(62 - k, 50 + k, PLAN_C - 2, 64 - k, 52 + k, PLAN_C, pOakDark, 'timber');
   }
   // West exterior blind relieving arch (`z = 40`) & projecting timber hay-cart lean-to rack
   g.clear(PLAN_A, 24, 34, PLAN_A + 1, 42, 46);
   archRing(frames.left, { center: 40, spring: 38, radius: 7, thickness: 2, depth: 2, stone: PAL.stoneCap, joint: PAL.stoneDeep });
   // West wall shuttered hayloft window (`z = 64, y = 52..66`) with `glassPanes`
   g.clear(PLAN_A - 2, 52, 58, PLAN_A + 4, 66, 70);
-  g.box(PLAN_A - 3, 50, 56, PLAN_A + 2, 52, 72, pStoneCap);
-  g.box(PLAN_A - 3, 66, 56, PLAN_A + 2, 68, 72, pOakDark);
-  g.box(PLAN_A - 2, 52, 54, PLAN_A, 66, 57, pOakMid); // open left shutter
-  g.box(PLAN_A - 2, 52, 71, PLAN_A, 66, 74, pOakMid); // open right shutter
+  g.box(PLAN_A - 3, 50, 56, PLAN_A + 2, 52, 72, pStoneCap, 'ashlar');
+  g.box(PLAN_A - 3, 66, 56, PLAN_A + 2, 68, 72, pOakDark, 'timber');
+  g.box(PLAN_A - 2, 52, 54, PLAN_A, 66, 57, pOakMid, 'timber'); // open left shutter
+  g.box(PLAN_A - 2, 52, 71, PLAN_A, 66, 74, pOakMid, 'timber'); // open right shutter
   g.box(PLAN_A + 1, 52, 64, PLAN_A + 2, 66, 64, PAL.ironDark, MAT_METAL);
   g.box(PLAN_A + 1, 59, 58, PLAN_A + 2, 59, 70, PAL.ironDark, MAT_METAL);
   if (!isLod1) {
@@ -322,42 +322,42 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   }
   // West exterior diagonal timber braces & stacked hay-wagon spares (`x = 15..19, z = 78..102`)
   for (let k = 0; k < 14; k++) {
-    g.box(PLAN_A - 2, 52 + k, 26 + k, PLAN_A, 54 + k, 28 + k, pOakDark);
-    g.box(PLAN_A - 2, 52 + k, 50 - k, PLAN_A, 54 + k, 52 - k, pOakDark);
+    g.box(PLAN_A - 2, 52 + k, 26 + k, PLAN_A, 54 + k, 28 + k, pOakDark, 'timber');
+    g.box(PLAN_A - 2, 52 + k, 50 - k, PLAN_A, 54 + k, 52 - k, pOakDark, 'timber');
   }
-  g.box(15, 18, 80, 19, 26, 98, pOakMid); // west side timber loading bench
-  g.box(15, 27, 82, 19, 34, 96, pStrawGold); // spare hay bales stacked outside west stage
+  g.box(15, 18, 80, 19, 26, 98, pOakMid, 'timber'); // west side timber loading bench
+  g.box(15, 27, 82, 19, 34, 96, pStrawGold, 'thatch'); // spare hay bales stacked outside west stage
 
   // Interior Stacked Golden Hay Bales & Elevated Hayloft Deck inside Barn (`x = 25..62, z = 25..70`)
-  g.box(26, 19, 26, 56, 31, 44, pStrawGold);
-  g.box(28, 32, 27, 50, 41, 41, pStrawShade);
-  g.box(26, 19, 46, 42, 29, 64, pStrawShade);
+  g.box(26, 19, 26, 56, 31, 44, pStrawGold, 'thatch');
+  g.box(28, 32, 27, 50, 41, 41, pStrawShade, 'thatch');
+  g.box(26, 19, 46, 42, 29, 64, pStrawShade, 'thatch');
   // Hayloft plank deck (`y = 50..52, z = 24..52`)
-  g.box(24, 50, 24, 65, 52, 52, pPlankWarm);
-  g.box(28, 53, 28, 54, 63, 48, pStrawGold);
+  g.box(24, 50, 24, 65, 52, 52, pPlankWarm, 'timber');
+  g.box(28, 53, 28, 54, 63, 48, pStrawGold, 'thatch');
 
   // Raised Livestock Appraisal & Auction High Platform (`x = 20..68, z = 76..112, y = 18..26`)
-  g.box(PLAN_A, 18, 76, SHED_SPLIT_X, STAGE_Y - 1, PLAN_D, fieldstone);
-  g.box(PLAN_A, STAGE_Y - 1, 76, SHED_SPLIT_X, STAGE_Y, PLAN_D, pPlankWarm);
+  g.box(PLAN_A, 18, 76, SHED_SPLIT_X, STAGE_Y - 1, PLAN_D, fieldstone, 'stone');
+  g.box(PLAN_A, STAGE_Y - 1, 76, SHED_SPLIT_X, STAGE_Y, PLAN_D, pPlankWarm, 'timber');
   // Front wide street steps ascending to appraisal stage (`x = 30..58, z = PLAN_D + 1..PLAN_D + 6`)
-  g.box(30, 18, PLAN_D + 1, 58, 20, PLAN_D + 6, pStoneCap);
-  g.box(30, 21, PLAN_D + 1, 58, 23, PLAN_D + 3, pStoneLight);
+  g.box(30, 18, PLAN_D + 1, 58, 20, PLAN_D + 6, pStoneCap, 'ashlar');
+  g.box(30, 21, PLAN_D + 1, 58, 23, PLAN_D + 3, pStoneLight, 'ashlar');
   // Timber safety railings along west & east edges of appraisal platform (`y = 27..40`)
-  g.box(PLAN_A, 38, 78, PLAN_A + 2, 40, PLAN_D - 4, pOakDark);
+  g.box(PLAN_A, 38, 78, PLAN_A + 2, 40, PLAN_D - 4, pOakDark, 'timber');
   for (let rz = 80; rz <= PLAN_D - 6; rz += 6) {
-    g.box(PLAN_A, 27, rz, PLAN_A + 2, 39, rz + 1, pOakMid);
+    g.box(PLAN_A, 27, rz, PLAN_A + 2, 39, rz + 1, pOakMid, 'timber');
   }
   // Auctioneer's Appraisal Lectern & Forged-Iron Branding-Iron Rack (`x = 38..50, z = 88..98`)
-  g.box(39, STAGE_Y + 1, 89, 49, STAGE_Y + 13, 96, pOakDark);
-  g.box(38, STAGE_Y + 13, 88, 50, STAGE_Y + 15, 97, pPlankWarm);
+  g.box(39, STAGE_Y + 1, 89, 49, STAGE_Y + 13, 96, pOakDark, 'timber');
+  g.box(38, STAGE_Y + 13, 88, 50, STAGE_Y + 15, 97, pPlankWarm, 'timber');
   g.box(41, STAGE_Y + 16, 91, 47, STAGE_Y + 18, 94, PAL.brassScale, MAT_METAL); // brass appraisal tally scale
 
   // Hanging Livestock Weighing Scale & Price-Tally Signboard on Front Eave (`x = 36..52, y = 55..67, z = PLAN_D + 2`)
   g.box(36, 66, PLAN_D + 1, 52, 67, PLAN_D + 3, PAL.ironDark, MAT_METAL);
   g.box(39, 64, PLAN_D + 2, 40, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
   g.box(48, 64, PLAN_D + 2, 49, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
-  g.box(37, 56, PLAN_D + 1, 51, 64, PLAN_D + 3, pOakDark);
-  g.box(38, 57, PLAN_D + 2, 50, 63, PLAN_D + 3, PAL.guildRust);
+  g.box(37, 56, PLAN_D + 1, 51, 64, PLAN_D + 3, pOakDark, 'timber');
+  g.box(38, 57, PLAN_D + 2, 50, 63, PLAN_D + 3, PAL.guildRust, 'timber');
   // Brass balance-scale beam emblem on signboard
   g.box(40, 60, PLAN_D + 3, 48, 61, PLAN_D + 3, PAL.brassScale, MAT_METAL);
   g.box(44, 58, PLAN_D + 3, 44, 62, PLAN_D + 3, PAL.brassScale, MAT_METAL);
@@ -380,22 +380,22 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
     const ry = PLATE + Math.round(((halfSpanX - dx) / halfSpanX) * ridgeRise);
     const xW = shedMidX - dx;
     const xE = shedMidX + dx;
-    g.box(xW, ry, PLAN_C - 5, xW, ry + 2, PLAN_D + 5, woodShingle);
-    g.box(xE, ry, PLAN_C - 5, xE, ry + 2, PLAN_D + 5, woodShingle);
+    g.box(xW, ry, PLAN_C - 5, xW, ry + 2, PLAN_D + 5, woodShingle, 'tile');
+    g.box(xE, ry, PLAN_C - 5, xE, ry + 2, PLAN_D + 5, woodShingle, 'tile');
     // North & South gable wall timber infill
     if (dx < halfSpanX - 4) {
-      g.box(xW, PLATE, PLAN_C, xW, ry, PLAN_C + 3, pPlasterWarm);
-      g.box(xE, PLATE, PLAN_C, xE, ry, PLAN_C + 3, pPlasterWarm);
+      g.box(xW, PLATE, PLAN_C, xW, ry, PLAN_C + 3, pPlasterWarm, 'plaster');
+      g.box(xE, PLATE, PLAN_C, xE, ry, PLAN_C + 3, pPlasterWarm, 'plaster');
     }
     // Heavy oak gable bargeboards at front & rear
-    g.box(xW, ry - 1, PLAN_C - 6, xW, ry + 3, PLAN_C - 4, pOakDark);
-    g.box(xE, ry - 1, PLAN_C - 6, xE, ry + 3, PLAN_C - 4, pOakDark);
-    g.box(xW, ry - 1, PLAN_D + 4, xW, ry + 3, PLAN_D + 6, pOakDark);
-    g.box(xE, ry - 1, PLAN_D + 4, xE, ry + 3, PLAN_D + 6, pOakDark);
+    g.box(xW, ry - 1, PLAN_C - 6, xW, ry + 3, PLAN_C - 4, pOakDark, 'timber');
+    g.box(xE, ry - 1, PLAN_C - 6, xE, ry + 3, PLAN_C - 4, pOakDark, 'timber');
+    g.box(xW, ry - 1, PLAN_D + 4, xW, ry + 3, PLAN_D + 6, pOakDark, 'timber');
+    g.box(xE, ry - 1, PLAN_D + 4, xE, ry + 3, PLAN_D + 6, pOakDark, 'timber');
   }
   // Open front king-post gable truss & ridge cap beam
-  g.box(shedMidX - 1, PLATE, PLAN_D - 3, shedMidX + 1, PLATE + ridgeRise - 1, PLAN_D, pOakDark);
-  g.box(shedMidX - 2, PLATE + ridgeRise + 1, PLAN_C - 6, shedMidX + 2, PLATE + ridgeRise + 4, PLAN_D + 6, pShingleRidge);
+  g.box(shedMidX - 1, PLATE, PLAN_D - 3, shedMidX + 1, PLATE + ridgeRise - 1, PLAN_D, pOakDark, 'timber');
+  g.box(shedMidX - 2, PLATE + ridgeRise + 1, PLAN_C - 6, shedMidX + 2, PLATE + ridgeRise + 4, PLAN_D + 6, pShingleRidge, 'tile');
 
   // Striped Livestock-Guild Sun Awnings & Broker Banners (`clothParts`)
   if (!isLod1) {
@@ -411,14 +411,14 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
  */
 function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRaw) {
   // Rear stone windbreak wall (`z = PLAN_C..PLAN_C + 3, x = SHED_SPLIT_X..PLAN_B, y = 18..44`)
-  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 44, PLAN_C + 3, fieldstone);
-  g.box(SHED_SPLIT_X, 44, PLAN_C - 1, PLAN_B, 45, PLAN_C + 4, pStoneCap);
+  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 44, PLAN_C + 3, fieldstone, 'stone');
+  g.box(SHED_SPLIT_X, 44, PLAN_C - 1, PLAN_B, 45, PLAN_C + 4, pStoneCap, 'ashlar');
   // Upper timber rail fence atop rear wall (`y = 46..58`)
   for (let rx = SHED_SPLIT_X + 6; rx <= PLAN_B - 4; rx += 14) {
-    g.box(rx, 45, PLAN_C, rx + 3, 58, PLAN_C + 3, pOakDark);
+    g.box(rx, 45, PLAN_C, rx + 3, 58, PLAN_C + 3, pOakDark, 'timber');
   }
-  g.box(SHED_SPLIT_X, 50, PLAN_C + 1, PLAN_B, 52, PLAN_C + 2, pOakMid);
-  g.box(SHED_SPLIT_X, 55, PLAN_C + 1, PLAN_B, 57, PLAN_C + 2, pOakMid);
+  g.box(SHED_SPLIT_X, 50, PLAN_C + 1, PLAN_B, 52, PLAN_C + 2, pOakMid, 'timber');
+  g.box(SHED_SPLIT_X, 55, PLAN_C + 1, PLAN_B, 57, PLAN_C + 2, pOakMid, 'timber');
   // Rear `steppedPier` pilasters & blind relieving arches for strong rear relief
   for (const cx of [84, 112, 140]) {
     steppedPier(frames.rear, { center: cx, base: 18, spring: 48, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
@@ -429,8 +429,8 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
   }
 
   // East wall stone retaining base (`x = PLAN_B - 3..PLAN_B, z = PLAN_C..PLAN_D, y = 18..42`)
-  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, 42, PLAN_D, fieldstone);
-  g.box(PLAN_B - 4, 42, PLAN_C, PLAN_B + 1, 43, PLAN_D, pStoneCap);
+  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, 42, PLAN_D, fieldstone, 'stone');
+  g.box(PLAN_B - 4, 42, PLAN_C, PLAN_B + 1, 43, PLAN_D, pStoneCap, 'ashlar');
   for (const cz of [32, 62, 92, 108]) {
     steppedPier(frames.right, { center: cz, base: 18, spring: 52, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
   }
@@ -442,44 +442,44 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
 
   // East Shaded Hay-Manger Feed Lean-To Canopy (`x = 132..149, z = 28..96, y = 43..68`)
   for (const pz of [30, 62, 94]) {
-    g.box(133, 18, pz, 136, 56, pz + 3, pOakDark);
-    g.box(PLAN_B - 3, 43, pz, PLAN_B, 66, pz + 3, pOakDark);
+    g.box(133, 18, pz, 136, 56, pz + 3, pOakDark, 'timber');
+    g.box(PLAN_B - 3, 43, pz, PLAN_B, 66, pz + 3, pOakDark, 'timber');
   }
   // Sloped wood-shingle lean-to canopy roof projecting slightly past east wall for rich right-face depth
   for (let dx = 0; dx <= 19; dx++) {
     const ry = 67 - Math.round(dx * 0.65);
     const rx = PLAN_B + 2 - dx;
-    g.box(rx, ry, 26, rx, ry + 2, 98, woodShingle);
+    g.box(rx, ry, 26, rx, ry + 2, 98, woodShingle, 'tile');
   }
   // Timber hay-manger feeder trough filled with golden hay beneath east canopy (`x = 138..145, z = 48..88`)
-  g.box(138, 19, 48, 145, 29, 88, pOakMid);
-  g.box(139, 28, 50, 144, 33, 86, pStrawGold);
+  g.box(138, 19, 48, 145, 29, 88, pOakMid, 'timber');
+  g.box(139, 28, 50, 144, 33, 86, pStrawGold, 'thatch');
 
   // Front Heavy-Timber Triple-Rail Corral Fencing flanking the Double Gate (`z = PLAN_D - 3..PLAN_D`)
   const frontPosts = [72, 88, 126, 144];
   for (const px of frontPosts) {
-    g.box(px - 1, 18, PLAN_D - 4, px + 4, 26, PLAN_D + 1, fieldstone);
-    g.box(px, 26, PLAN_D - 3, px + 3, 52, PLAN_D, pOakDark);
+    g.box(px - 1, 18, PLAN_D - 4, px + 4, 26, PLAN_D + 1, fieldstone, 'stone');
+    g.box(px, 26, PLAN_D - 3, px + 3, 52, PLAN_D, pOakDark, 'timber');
     g.box(px, 34, PLAN_D - 3, px + 3, 36, PLAN_D, PAL.ironDark, MAT_METAL);
   }
   // Triple horizontal corral rails (`west segment 70..89`, `east segment 127..146`)
   for (const ry of [27, 36, 45]) {
-    g.box(68, ry, PLAN_D - 2, 90, ry + 2, PLAN_D - 1, pOakMid);
-    g.box(126, ry, PLAN_D - 2, PLAN_B, ry + 2, PLAN_D - 1, pOakMid);
+    g.box(68, ry, PLAN_D - 2, 90, ry + 2, PLAN_D - 1, pOakMid, 'timber');
+    g.box(126, ry, PLAN_D - 2, PLAN_B, ry + 2, PLAN_D - 1, pOakMid, 'timber');
   }
 
   // Front Wide Double-Leaf Corral Gate Archway (`x = 90..126`, `clearWidth = 32 voxels = 2.0m`)
   for (const gx of [89, 125]) {
-    g.box(gx - 1, 18, PLAN_D - 4, gx + 4, 28, PLAN_D + 1, fieldstone);
-    g.box(gx, 28, PLAN_D - 3, gx + 3, 70, PLAN_D, PAL.barkDeep);
+    g.box(gx - 1, 18, PLAN_D - 4, gx + 4, 28, PLAN_D + 1, fieldstone, 'stone');
+    g.box(gx, 28, PLAN_D - 3, gx + 3, 70, PLAN_D, PAL.barkDeep, 'timber');
     g.box(gx - 1, 44, PLAN_D - 4, gx + 4, 46, PLAN_D + 1, PAL.ironDark, MAT_METAL);
   }
   // Overhead gate arch lintel beam & miniature shingle ridge cap (`y = 65..74`)
-  g.box(86, 65, PLAN_D - 4, 131, 69, PLAN_D + 1, pOakDark);
-  g.box(85, 69, PLAN_D - 5, 132, 72, PLAN_D + 2, woodShingle);
+  g.box(86, 65, PLAN_D - 4, 131, 69, PLAN_D + 1, pOakDark, 'timber');
+  g.box(85, 69, PLAN_D - 5, 132, 72, PLAN_D + 2, woodShingle, 'tile');
   // Twin Heavy Timber Corral Gate Leaves swung wide open inward (`x = 92..94` & `x = 122..124`)
   for (const gx of [92, 122]) {
-    g.box(gx, 20, PLAN_D - 18, gx + 2, 47, PLAN_D - 3, pOakMid);
+    g.box(gx, 20, PLAN_D - 18, gx + 2, 47, PLAN_D - 3, pOakMid, 'timber');
     g.clear(gx, 25, PLAN_D - 16, gx + 2, 31, PLAN_D - 5);
     g.clear(gx, 36, PLAN_D - 16, gx + 2, 42, PLAN_D - 5);
     g.box(gx, 22, PLAN_D - 4, gx + 2, 24, PLAN_D - 2, PAL.ironDark, MAT_METAL);
@@ -506,11 +506,11 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
 
   // Dry-Masonry Carved Granite Livestock Watering Trough (`x = 104..128, z = 33..43, y = 19..30`)
   // STRICTLY ZERO BAKED WATER VOXELS INSIDE CAVITY!
-  g.box(104, 19, 33, 128, 30, 43, fieldstone);
-  g.box(103, 29, 32, 129, 30, 44, pStoneCap);
+  g.box(104, 19, 33, 128, 30, 43, fieldstone, 'stone');
+  g.box(103, 29, 32, 129, 30, 44, pStoneCap, 'ashlar');
   g.clear(106, 22, 35, 126, 31, 41); // 100% hollow dry stone trough cavity
   // Timber-and-iron hand water pump at west end of trough (`x = 99..103, y = 19..38, z = 36..40`)
-  g.box(99, 19, 36, 103, 38, 40, pOakDark);
+  g.box(99, 19, 36, 103, 38, 40, pOakDark, 'timber');
   g.box(100, 32, 37, 107, 34, 39, PAL.ironDark, MAT_METAL); // spout projecting over dry trough
   g.box(96, 34, 37, 100, 36, 39, PAL.ironMid, MAT_METAL); // pump handle lever
 }
@@ -518,11 +518,12 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const wrapWF = (raw) => (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => raw(u0, v0, d0, u1, v1, d1, color, key);
   const frames = {
-    front: wallFrame(g, 'front', PLAN_D),
-    rear: wallFrame(g, 'rear', PLAN_C),
-    left: wallFrame(g, 'left', PLAN_A),
-    right: wallFrame(g, 'right', PLAN_B),
+    front: wrapWF(wallFrame(g, 'front', PLAN_D)),
+    rear: wrapWF(wallFrame(g, 'rear', PLAN_C)),
+    left: wrapWF(wallFrame(g, 'left', PLAN_A)),
+    right: wrapWF(wallFrame(g, 'right', PLAN_B)),
   };
 
   const panesRaw = [];

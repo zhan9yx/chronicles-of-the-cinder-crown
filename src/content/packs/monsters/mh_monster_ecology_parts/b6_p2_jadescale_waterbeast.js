@@ -1,3 +1,51 @@
+
+function _semWrapRigBones(rigObj, bonePrimaryFn, hexTable, overrideFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      const out = sculptFn(g, ...rest);
+      if (g && g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = overrideFn ? overrideFn(bn, rgb) : null;
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < hexTable.length; j += 1) {
+              const hx = hexTable[j][0];
+              const dr = r - ((hx >> 16) & 255);
+              const dg = gr - ((hx >> 8) & 255);
+              const db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) {
+                bestDist = d;
+                mk = hexTable[j][1];
+              }
+            }
+          }
+          if (mk === 'eye_cornea' || mk === 'eyelid_skin') continue;
+          if (mk && mk !== primary) {
+            g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+          }
+        }
+      }
+      return out;
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_jadescale_waterbeast.js
  * S5 Phase 2 (Wave P2F29 / Seat neon02) standalone V3.2 monster ecology module:
@@ -475,6 +523,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     availableActions,
     lodStep: 2,
   });
+  _semWrapRigBones(model, (b) => 'scale', [[0x165947, 'scale'], [0x227d60, 'scale'], [0x36a37c, 'scale'], [0x52c7a4, 'scale'], [0x0f3d31, 'scale'], [0xe6e0b8, 'scale'], [0xcfc493, 'scale'], [0x45b899, 'scale'], [0x1a634f, 'scale'], [0x7ce6c4, 'scale'], [0x3b8f74, 'scale'], [0xf7e38d, 'skin_living'], [0xe8cc68, 'skin_living'], [0xb89639, 'skin_living'], [0x99792a, 'skin_living'], [0x2e2a24, 'plaster'], [0x5c5446, 'plaster'], [0xf4efe2, 'plaster'], [0x2e2420, 'skin_living'], [0x7d3640, 'skin_living'], [0xc46872, 'skin_living']], null);
 
   const part = sculptor(model);
   const partEye = (name, parent, pivot, lo, hi, fn) =>

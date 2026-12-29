@@ -150,7 +150,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -165,7 +165,7 @@ function coarsePaint(kind, base, step = 6) {
   return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-function drawStrut(g, x0, y0, z0, x1, y1, z1, r, color, mat = 1) {
+function drawStrut(g, x0, y0, z0, x1, y1, z1, r, color, mat = 'timber') {
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0))));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
@@ -214,6 +214,8 @@ function addLouverWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height
     stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.sootChar);
   }
 
+  const _origStamp = stamp;
+  stamp = (u0, v0, d0, u1, v1, d1, col, key) => _origStamp(u0, v0, d0, u1, v1, d1, col, key ?? (col === P.stoneTrim || col === P.sootAsh ? 'ashlar' : col === P.terracottaWarm ? 'tile' : 'timber'));
   // Deep recessed horizontal ventilation louver slats
   for (let v = vBase + 2; v <= v1 - 2; v += 3) {
     stamp(u0 + 1, v, -3, u1 - 1, v, -1, P.timberCharred);
@@ -278,12 +280,12 @@ function addTimberTrussBay(stamp, u0, u1, v0, v1, P) {
   const um = Math.round((u0 + u1) * 0.5);
   const vm = Math.round((v0 + v1) * 0.5);
   // Outer vertical posts and horizontal rails protruding d = 1..3
-  stamp(u0, v0, 1, u0 + 2, v1, 3, P.pineBeam);
-  stamp(u1 - 2, v0, 1, u1, v1, 3, P.pineBeam);
-  stamp(u0, v0, 1, u1, v0 + 2, 3, P.pineFresh);
-  stamp(u0, v1 - 2, 1, u1, v1, 3, P.pineFresh);
+  stamp(u0, v0, 1, u0 + 2, v1, 3, P.pineBeam, 'timber');
+  stamp(u1 - 2, v0, 1, u1, v1, 3, P.pineBeam, 'timber');
+  stamp(u0, v0, 1, u1, v0 + 2, 3, P.pineFresh, 'timber');
+  stamp(u0, v1 - 2, 1, u1, v1, 3, P.pineFresh, 'timber');
   // Mid transom rail
-  stamp(u0 + 2, vm - 1, 1, u1 - 2, vm + 1, 2, P.pineWarm);
+  stamp(u0 + 2, vm - 1, 1, u1 - 2, vm + 1, 2, P.pineWarm, 'timber');
   // Diagonal braces from bottom corners to upper center (chevron A-truss)
   const steps = Math.max(1, v1 - v0);
   for (let i = 0; i <= steps; i += 1) {
@@ -291,8 +293,8 @@ function addTimberTrussBay(stamp, u0, u1, v0, v1, P) {
     const v = Math.round(v0 + (v1 - v0) * t);
     const uL = Math.round(u0 + 2 + (um - (u0 + 2)) * t);
     const uR = Math.round(u1 - 2 - (u1 - 2 - um) * t);
-    stamp(uL - 1, v, 1, uL + 1, v, 3, P.pineFresh);
-    stamp(uR - 1, v, 1, uR + 1, v, 3, P.pineFresh);
+    stamp(uL - 1, v, 1, uL + 1, v, 3, P.pineFresh, 'timber');
+    stamp(uR - 1, v, 1, uR + 1, v, 3, P.pineFresh, 'timber');
   }
   // Forged iron gusset plate at apex
   stamp(um - 2, v1 - 4, 2, um + 2, v1 - 1, 4, P.iron, 'forged_metal');
@@ -307,23 +309,23 @@ function addRakingTimberShore(g, face, plane, uCenter, P) {
   // Grounded stone footing pad at d = 11..17, y = 0..8
   const [px0, py0, pz0] = pt(uCenter - 3, 0, 10);
   const [px1, py1, pz1] = pt(uCenter + 3, 7, 16);
-  clampBox(g, px0, py0, pz0, px1, py1, pz1, P.plinthDarkFlat);
+  clampBox(g, px0, py0, pz0, px1, py1, pz1, P.plinthDarkFlat, 'ashlar');
   const [tx0, ty0, tz0] = pt(uCenter - 3, 8, 11);
   const [tx1, ty1, tz1] = pt(uCenter + 3, 10, 15);
-  clampBox(g, tx0, ty0, tz0, tx1, ty1, tz1, P.stoneTrim);
+  clampBox(g, tx0, ty0, tz0, tx1, ty1, tz1, P.stoneTrim, 'ashlar');
 
   // Heavy diagonal honey-pine shore timber rising from padstone (y=10, d=13) to wall collar (y=62, d=2)
   const [sx0, sy0, sz0] = pt(uCenter, 10, 13);
   const [sx1, sy1, sz1] = pt(uCenter, 62, 2);
-  drawStrut(g, sx0, sy0, sz0, sx1, sy1, sz1, 2, P.pineFresh);
+  drawStrut(g, sx0, sy0, sz0, sx1, sy1, sz1, 2, P.pineFresh, 'timber');
 
   // Secondary lower horizontal tie-beam & inner knee brace connecting shore back to stone wall
   const [hx0, hy0, hz0] = pt(uCenter - 1, 32, 1);
   const [hx1, hy1, hz1] = pt(uCenter + 1, 35, 9);
-  clampBox(g, hx0, hy0, hz0, hx1, hy1, hz1, P.pineBeam);
+  clampBox(g, hx0, hy0, hz0, hx1, hy1, hz1, P.pineBeam, 'timber');
   const [kx0, ky0, kz0] = pt(uCenter, 42, 2);
   const [kx1, ky1, kz1] = pt(uCenter, 56, 5);
-  drawStrut(g, kx0, ky0, kz0, kx1, ky1, kz1, 1, P.pineWarm);
+  drawStrut(g, kx0, ky0, kz0, kx1, ky1, kz1, 1, P.pineWarm, 'timber');
 
   // Forged iron strap bracket & bolts at the wall collar head (y = 58..63) and footing shoe (y = 10..13)
   const [bx0, by0, bz0] = pt(uCenter - 3, 58, 1);
@@ -336,17 +338,17 @@ function addRakingTimberShore(g, face, plane, uCenter, P) {
 
 // Plump harvest burlap grain sack (upright or leaning/stacked) with tied hemp neck
 function addGrainSack(g, cx, baseY, cz, rx, ry, rz, P, openTop = false) {
-  g.ellipsoid(cx, baseY + ry, cz, rx, ry, rz, P.burlapA);
+  g.ellipsoid(cx, baseY + ry, cz, rx, ry, rz, P.burlapA, 'fabric');
   // Mid-belly stitched seam band
-  clampBox(g, cx - rx + 1, baseY + ry, cz - rz, cx + rx - 1, baseY + ry, cz + rz, P.burlapB);
+  clampBox(g, cx - rx + 1, baseY + ry, cz - rz, cx + rx - 1, baseY + ry, cz + rz, P.burlapB, 'fabric');
   if (openTop) {
     // Rolled sack rim with mounded golden wheat grain
-    g.ellipsoid(cx, baseY + ry * 2 - 1, cz, rx - 1, 2, rz - 1, P.grainGold);
-    g.ellipsoid(cx, baseY + ry * 2, cz, rx - 2, 1, rz - 2, P.grainBright);
+    g.ellipsoid(cx, baseY + ry * 2 - 1, cz, rx - 1, 2, rz - 1, P.grainGold, 'thatch');
+    g.ellipsoid(cx, baseY + ry * 2, cz, rx - 2, 1, rz - 2, P.grainBright, 'thatch');
   } else {
     // Tied neck with hemp twine and flared ear
-    clampBox(g, cx - 2, baseY + ry * 2 - 1, cz - 2, cx + 2, baseY + ry * 2, cz + 2, P.hempRope);
-    clampBox(g, cx - 3, baseY + ry * 2 + 1, cz - 2, cx + 3, baseY + ry * 2 + 2, cz + 2, P.burlapB);
+    clampBox(g, cx - 2, baseY + ry * 2 - 1, cz - 2, cx + 2, baseY + ry * 2, cz + 2, P.hempRope, 'fabric');
+    clampBox(g, cx - 3, baseY + ry * 2 + 1, cz - 2, cx + 3, baseY + ry * 2 + 2, cz + 2, P.burlapB, 'fabric');
   }
 }
 
@@ -355,23 +357,23 @@ function addWoodenBushel(g, cx, baseY, cz, radius, height, P) {
   for (let y = baseY; y <= baseY + height; y += 1) {
     const isHoop = y === baseY + 2 || y === baseY + height - 2;
     const r = radius + (isHoop ? 0.5 : 0);
-    g.ellipsoid(cx, y, cz, r, 0.6, r, isHoop ? P.iron : P.pineWarm, isHoop ? 'forged_metal' : 1);
+    g.ellipsoid(cx, y, cz, r, 0.6, r, isHoop ? P.iron : P.pineWarm, isHoop ? 'forged_metal' : 'timber');
   }
   // Rim handles on left/right
-  clampBox(g, cx - radius - 2, baseY + height - 1, cz - 1, cx - radius, baseY + height, cz + 1, P.pineBeam);
-  clampBox(g, cx + radius, baseY + height - 1, cz - 1, cx + radius + 2, baseY + height, cz + 1, P.pineBeam);
+  clampBox(g, cx - radius - 2, baseY + height - 1, cz - 1, cx - radius, baseY + height, cz + 1, P.pineBeam, 'timber');
+  clampBox(g, cx + radius, baseY + height - 1, cz - 1, cx + radius + 2, baseY + height, cz + 1, P.pineBeam, 'timber');
   // Heaped golden wheat grain inside
-  g.ellipsoid(cx, baseY + height + 1, cz, radius - 1, 2, radius - 1, P.grainGold);
-  g.ellipsoid(cx, baseY + height + 2, cz, Math.max(1, radius - 2), 1, Math.max(1, radius - 2), P.grainBright);
+  g.ellipsoid(cx, baseY + height + 1, cz, radius - 1, 2, radius - 1, P.grainGold, 'thatch');
+  g.ellipsoid(cx, baseY + height + 2, cz, Math.max(1, radius - 2), 1, Math.max(1, radius - 2), P.grainBright, 'thatch');
 }
 
 function addTimberRingBeam(stamp, u0, u1, y, P, brackets = true) {
-  stamp(u0, y, 1, u1, y + 1, 3, P.pineBeam);
-  stamp(u0, y + 2, 1, u1, y + 4, 4, P.pineFresh);
-  stamp(u0, y + 5, 1, u1, y + 5, 3, P.pineWarm);
+  stamp(u0, y, 1, u1, y + 1, 3, P.pineBeam, 'timber');
+  stamp(u0, y + 2, 1, u1, y + 4, 4, P.pineFresh, 'timber');
+  stamp(u0, y + 5, 1, u1, y + 5, 3, P.pineWarm, 'timber');
   if (brackets) {
     for (let u = u0 + 4; u <= u1 - 4; u += 10) {
-      stamp(u, y - 3, 1, u + 2, y - 1, 3, P.pineBeam);
+      stamp(u, y - 3, 1, u + 2, y - 1, 3, P.pineBeam, 'timber');
       stamp(u, y + 2, 4, u + 2, y + 3, 5, P.iron, 'forged_metal');
     }
   }
@@ -434,43 +436,43 @@ export function build(ctx = {}) {
   // 1. GROUNDED STONE PLINTH, LOADING DOCK & FOOTING APRON (y = 0..12)
   // =========================================================================
   // Broad solid foundation skirt reaching x = 2..183, z = 2..149 (minY = 0)
-  clampBox(g, 6, 0, 6, 180, 4, 120, P.plinthDark);
-  clampBox(g, 12, 4, 12, 174, grade, 118, P.plinthStone);
+  clampBox(g, 6, 0, 6, 180, 4, 120, P.plinthDark, 'ashlar');
+  clampBox(g, 12, 4, 12, 174, grade, 118, P.plinthStone, 'ashlar');
   // Side stone drainage aprons & buttress pad ledges reaching x = 2 and x = 183
-  clampBox(g, 2, 0, 14, 12, 5, 112, P.plinthDark);
-  clampBox(g, 174, 0, 14, 183, 5, 112, P.plinthDark);
+  clampBox(g, 2, 0, 14, 12, 5, 112, P.plinthDark, 'ashlar');
+  clampBox(g, 174, 0, 14, 183, 5, 112, P.plinthDark, 'ashlar');
   // North rear yard stone apron reaching z = 2
-  clampBox(g, 16, 0, 2, 170, 5, 14, P.plinthDark);
-  clampBox(g, 74, 0, 2, 112, 10, 18, P.plinthStone);
-  clampBox(g, 76, 0, 2, 110, 6, 8, P.stoneFloor);
+  clampBox(g, 16, 0, 2, 170, 5, 14, P.plinthDark, 'ashlar');
+  clampBox(g, 74, 0, 2, 112, 10, 18, P.plinthStone, 'ashlar');
+  clampBox(g, 76, 0, 2, 110, 6, 8, P.stoneFloor, 'ashlar');
 
   // South front harvest loading platform & stepped cart ramp reaching z = 149
-  clampBox(g, 34, 0, 112, 152, 5, 146, P.plinthDark);
-  clampBox(g, 38, 5, 112, 148, 12, 138, P.plinthStone);
+  clampBox(g, 34, 0, 112, 152, 5, 146, P.plinthDark, 'ashlar');
+  clampBox(g, 38, 5, 112, 148, 12, 138, P.plinthStone, 'ashlar');
   // Central loading steps descending to z = 149
-  clampBox(g, 72, 0, 138, 114, 9, 142, P.stoneFloor);
-  clampBox(g, 74, 0, 143, 112, 6, 146, P.stoneFloor);
-  clampBox(g, 76, 0, 147, 110, 3, 149, P.stoneFloor);
+  clampBox(g, 72, 0, 138, 114, 9, 142, P.stoneFloor, 'ashlar');
+  clampBox(g, 74, 0, 143, 112, 6, 146, P.stoneFloor, 'ashlar');
+  clampBox(g, 76, 0, 147, 110, 3, 149, P.stoneFloor, 'ashlar');
   // Heavy stone cheek curbs flanking the loading steps
   for (const cx of [70, 113]) {
-    clampBox(g, cx, 4, 134, cx + 3, 14, 147, P.stoneTrim);
+    clampBox(g, cx, 4, 134, cx + 3, 14, 147, P.stoneTrim, 'ashlar');
   }
 
   // Carved drainage arches in the plinth skirt on east/west/north
   for (const az of [36, 65, 94]) {
     g.clearBox(4, 2, az - 6, 13, 8, az + 6);
-    clampBox(g, 9, 8, az - 7, 13, 10, az + 7, P.stoneTrim);
+    clampBox(g, 9, 8, az - 7, 13, 10, az + 7, P.stoneTrim, 'ashlar');
     g.clearBox(173, 2, az - 6, 182, 8, az + 6);
-    clampBox(g, 173, 8, az - 7, 177, 10, az + 7, P.stoneTrim);
+    clampBox(g, 173, 8, az - 7, 177, 10, az + 7, P.stoneTrim, 'ashlar');
   }
 
   // =========================================================================
   // 2. MAIN TWO-STORY SHELL: SOOT-SCARRED LOWER STONE + UPPER TIMBER LOFT
   // =========================================================================
   // Lower 1F old ashlar stone shell (y = 12..62)
-  clampBox(g, a, grade, c, b, FLOOR2_Y - 2, d, P.stoneOld);
+  clampBox(g, a, grade, c, b, FLOOR2_Y - 2, d, P.stoneOld, 'ashlar');
   // Upper 2F lime-plastered timber-framed drying loft shell (y = 63..108)
-  clampBox(g, a, FLOOR2_Y - 1, c, b, plate, d, P.plasterWarm);
+  clampBox(g, a, FLOOR2_Y - 1, c, b, plate, d, P.plasterWarm, 'plaster');
 
   // Organic postwar soot-scorch patches across the lower old stone courses (y = 14..58)
   const scorchPatches = [
@@ -493,7 +495,7 @@ export function build(ctx = {}) {
     [b - 1, 16, 74, b, 42, 98, P.sootMid],
   ];
   for (const [x0, y0, z0, x1, y1, z1, col] of scorchPatches) {
-    clampBox(g, x0, y0, z0, x1, y1, z1, col);
+    clampBox(g, x0, y0, z0, x1, y1, z1, col, 'ashlar');
   }
 
   // Carve 1F walkable interior (x = 24..162, y = 13..61, z = 24..106)
@@ -502,30 +504,31 @@ export function build(ctx = {}) {
   g.clearBox(a + 6, FLOOR2_Y + 1, c + 6, b - 6, plate - 1, d - 6);
 
   // 1F stone-flagged floor & 2F honey-pine plank floor slab (y = 62..64)
-  clampBox(g, a + 6, grade, c + 6, b - 6, grade, d - 6, P.stoneFloor);
-  clampBox(g, a + 6, FLOOR2_Y - 2, c + 6, b - 6, FLOOR2_Y, d - 6, P.pinePlank);
+  clampBox(g, a + 6, grade, c + 6, b - 6, grade, d - 6, P.stoneFloor, 'ashlar');
+  clampBox(g, a + 6, FLOOR2_Y - 2, c + 6, b - 6, FLOOR2_Y, d - 6, P.pinePlank, 'timber');
 
   // Heavy fresh honey-pine interior ceiling joists & support posts
   for (let bx = a + 18; bx <= b - 18; bx += 22) {
-    clampBox(g, bx - 1, FLOOR2_Y - 4, c + 6, bx + 1, FLOOR2_Y - 2, d - 6, P.pineBeam);
-    clampBox(g, bx - 1, plate - 3, c + 6, bx + 1, plate - 1, d - 6, P.pineBeam);
+    clampBox(g, bx - 1, FLOOR2_Y - 4, c + 6, bx + 1, FLOOR2_Y - 2, d - 6, P.pineBeam, 'timber');
+    clampBox(g, bx - 1, plate - 3, c + 6, bx + 1, plate - 1, d - 6, P.pineBeam, 'timber');
   }
   for (const px of [58, 126]) {
     for (const pz of [46, 82]) {
-      clampBox(g, px - 2, grade + 1, pz - 2, px + 2, grade + 3, pz + 2, P.stoneTrim);
-      clampBox(g, px - 1, grade + 4, pz - 1, px + 1, FLOOR2_Y - 4, pz + 1, P.pineBeam);
+      clampBox(g, px - 2, grade + 1, pz - 2, px + 2, grade + 3, pz + 2, P.stoneTrim, 'ashlar');
+      clampBox(g, px - 1, grade + 4, pz - 1, px + 1, FLOOR2_Y - 4, pz + 1, P.pineBeam, 'timber');
       // Interior diagonal knee braces at post tops
-      clampBox(g, px - 4, FLOOR2_Y - 7, pz - 1, px + 4, FLOOR2_Y - 5, pz + 1, P.pineFresh);
+      clampBox(g, px - 4, FLOOR2_Y - 7, pz - 1, px + 4, FLOOR2_Y - 5, pz + 1, P.pineFresh, 'timber');
     }
   }
 
   // =========================================================================
   // 3. FOUR-SIDE ARCHITECTURAL RELIEF, TIMBER TRUSSES & RAKING SHORES
   // =========================================================================
-  const fFront = wallFrame(g, 'front', d);
-  const fRear = wallFrame(g, 'rear', c);
-  const fLeft = wallFrame(g, 'left', a);
-  const fRight = wallFrame(g, 'right', b);
+  const typedStamp = (s, def) => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? def);
+  const fFront = typedStamp(wallFrame(g, 'front', d), 'ashlar');
+  const fRear = typedStamp(wallFrame(g, 'rear', c), 'ashlar');
+  const fLeft = typedStamp(wallFrame(g, 'left', a), 'ashlar');
+  const fRight = typedStamp(wallFrame(g, 'right', b), 'ashlar');
 
   // Horizontal plinth courses, mid-story timber ring beams, upper eave cornice & corner quoins
   for (const [stamp, u0, u1] of [
@@ -546,8 +549,8 @@ export function build(ctx = {}) {
     // Corner stone quoins on lower 1F & heavy corner pine posts on upper 2F
     addCornerQuoins(stamp, u0, 1, grade + 6, 58, P);
     addCornerQuoins(stamp, u1, -1, grade + 6, 58, P);
-    stamp(u0, 65, 1, u0 + 3, 102, 3, P.pineBeam);
-    stamp(u1 - 3, 65, 1, u1, 102, 3, P.pineBeam);
+    stamp(u0, 65, 1, u0 + 3, 102, 3, P.pineBeam, 'timber');
+    stamp(u1 - 3, 65, 1, u1, 102, 3, P.pineBeam, 'timber');
   }
 
   // --- FRONT (SOUTH) FACADE ---
@@ -571,12 +574,12 @@ export function build(ctx = {}) {
     key: P.terracottaWarm,
   });
   // Fresh pine timber reinforcing posts framing the loading doorway
-  fFront(73, grade + 1, -2, 76, 58, 3, P.pineBeam);
-  fFront(109, grade + 1, -2, 112, 58, 3, P.pineBeam);
-  fFront(73, 55, -2, 112, 58, 4, P.pineFresh);
+  fFront(73, grade + 1, -2, 76, 58, 3, P.pineBeam, 'timber');
+  fFront(109, grade + 1, -2, 112, 58, 3, P.pineBeam, 'timber');
+  fFront(73, 55, -2, 112, 58, 4, P.pineFresh, 'timber');
   // Open hinged double barn-door leaves pinned outward beside doorway
-  fFront(62, grade + 2, 2, 72, 54, 3, P.shutterPine);
-  fFront(113, grade + 2, 2, 123, 54, 3, P.shutterPine);
+  fFront(62, grade + 2, 2, 72, 54, 3, P.shutterPine, 'timber');
+  fFront(113, grade + 2, 2, 123, 54, 3, P.shutterPine, 'timber');
   for (const dy of [20, 46]) {
     fFront(63, dy, 3, 73, dy + 1, 4, P.iron, 'forged_metal');
     fFront(112, dy, 3, 122, dy + 1, 4, P.iron, 'forged_metal');
@@ -593,14 +596,14 @@ export function build(ctx = {}) {
   }
   // 2F Hoist Loft Loading Doors (clear x = 79..106, y = 65..100)
   g.clearBox(79, FLOOR2_Y + 1, d - 6, 106, 100, d + 4);
-  fFront(75, FLOOR2_Y + 1, -2, 78, 101, 3, P.pineBeam);
-  fFront(107, FLOOR2_Y + 1, -2, 110, 101, 3, P.pineBeam);
-  fFront(75, 99, -2, 110, 102, 4, P.pineFresh);
+  fFront(75, FLOOR2_Y + 1, -2, 78, 101, 3, P.pineBeam, 'timber');
+  fFront(107, FLOOR2_Y + 1, -2, 110, 101, 3, P.pineBeam, 'timber');
+  fFront(75, 99, -2, 110, 102, 4, P.pineFresh, 'timber');
   // Timber safety guardrail across bottom of 2F hoist opening
-  fFront(78, FLOOR2_Y + 2, 1, 107, FLOOR2_Y + 4, 2, P.pineFresh);
-  fFront(78, FLOOR2_Y + 10, 1, 107, FLOOR2_Y + 11, 2, P.pineFresh);
+  fFront(78, FLOOR2_Y + 2, 1, 107, FLOOR2_Y + 4, 2, P.pineFresh, 'timber');
+  fFront(78, FLOOR2_Y + 10, 1, 107, FLOOR2_Y + 11, 2, P.pineFresh, 'timber');
   for (let gx = 82; gx <= 104; gx += 6) {
-    fFront(gx, FLOOR2_Y + 2, 1, gx + 1, FLOOR2_Y + 10, 2, P.pineWarm);
+    fFront(gx, FLOOR2_Y + 2, 1, gx + 1, FLOOR2_Y + 10, 2, P.pineWarm, 'timber');
   }
 
   // --- REAR (NORTH) FACADE ---
@@ -622,8 +625,8 @@ export function build(ctx = {}) {
     joint: P.sootChar,
     key: P.terracottaWarm,
   });
-  fRear(78, grade + 1, -2, 80, 54, 3, P.pineBeam);
-  fRear(105, grade + 1, -2, 107, 54, 3, P.pineBeam);
+  fRear(78, grade + 1, -2, 80, 54, 3, P.pineBeam, 'timber');
+  fRear(105, grade + 1, -2, 107, 54, 3, P.pineBeam, 'timber');
   // Rear 1F ventilation louvers & 2F full-width honey-pine truss frames with windows
   addLouverWindowBay(g, fRear, 'rear', c, 46, 24, 6, 22, P, glassSpecs, false);
   addLouverWindowBay(g, fRear, 'rear', c, 140, 24, 6, 22, P, glassSpecs, false);
@@ -676,25 +679,25 @@ export function build(ctx = {}) {
 
   // Exposed honey-pine rafter tails under north & south eaves
   for (let x = rx0 + 4; x <= rx1 - 4; x += 6) {
-    clampBox(g, x, plate - 2, rz0 + 1, x + 1, plate - 1, c, P.pineBeam);
-    clampBox(g, x, plate - 2, d, x + 1, plate - 1, rz1 - 1, P.pineBeam);
+    clampBox(g, x, plate - 2, rz0 + 1, x + 1, plate - 1, c, P.pineBeam, 'timber');
+    clampBox(g, x, plate - 2, d, x + 1, plate - 1, rz1 - 1, P.pineBeam, 'timber');
   }
 
   // West & East stone-and-pine gable walls with exposed fresh honey-pine king-post trusses
   for (let z = c; z <= d; z += 1) {
     const v = Math.abs(z - rcz) / halfSpanZ;
     const h = plate + Math.round(roofRise * Math.max(0, 1 - v));
-    clampBox(g, a, plate, z, a + 4, h - 1, z, P.plasterWarm);
-    clampBox(g, b - 4, plate, z, b, h - 1, z, P.plasterWarm);
+    clampBox(g, a, plate, z, a + 4, h - 1, z, P.plasterWarm, 'plaster');
+    clampBox(g, b - 4, plate, z, b, h - 1, z, P.plasterWarm, 'plaster');
   }
   // Exposed exterior king-post timber trusses on both West & East gables
   for (const gx of [a - 2, b + 1]) {
-    clampBox(g, gx, plate, c + 4, gx + 1, plate + 2, d - 4, P.pineBeam);
-    clampBox(g, gx, plate + 2, rcz - 2, gx + 1, plate + roofRise - 4, rcz + 2, P.pineFresh);
-    drawStrut(g, gx, plate + 12, rcz, gx, plate + 30, rcz - 18, 1, P.pineFresh);
-    drawStrut(g, gx, plate + 12, rcz, gx, plate + 30, rcz + 18, 1, P.pineFresh);
+    clampBox(g, gx, plate, c + 4, gx + 1, plate + 2, d - 4, P.pineBeam, 'timber');
+    clampBox(g, gx, plate + 2, rcz - 2, gx + 1, plate + roofRise - 4, rcz + 2, P.pineFresh, 'timber');
+    drawStrut(g, gx, plate + 12, rcz, gx, plate + 30, rcz - 18, 1, P.pineFresh, 'timber');
+    drawStrut(g, gx, plate + 12, rcz, gx, plate + 30, rcz + 18, 1, P.pineFresh, 'timber');
     // Small triangular gable vent louver
-    clampBox(g, gx, plate + 20, rcz - 6, gx + 1, plate + 28, rcz + 6, P.timberCharred);
+    clampBox(g, gx, plate + 20, rcz - 6, gx + 1, plate + 28, rcz + 6, P.timberCharred, 'timber');
   }
 
   // Main pitched two-tone newly laid terracotta roof (ridge along X)
@@ -705,19 +708,19 @@ export function build(ctx = {}) {
       const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       const band = Math.floor(Math.abs(z - rcz) / 12) % 2 === 0;
       const tileCol = band ? (rib ? P.terracottaBright : P.terracottaWarm) : (rib ? P.terracottaWarm : P.terracottaDeep);
-      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, tileCol);
+      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, tileCol, 'tile');
     }
   }
   // Bargeboards along West & East gable eaves
   for (let z = rz0; z <= rz1; z += 1) {
     const v = Math.abs(z - rcz) / halfSpanZ;
     const h = plate + Math.round(roofRise * Math.max(0, 1 - v));
-    clampBox(g, rx0, h - 3, z, rx0 + 2, h + 1, z, P.pineFresh);
-    clampBox(g, rx1 - 2, h - 3, z, rx1, h + 1, z, P.pineFresh);
+    clampBox(g, rx0, h - 3, z, rx0 + 2, h + 1, z, P.pineFresh, 'timber');
+    clampBox(g, rx1 - 2, h - 3, z, rx1, h + 1, z, P.pineFresh, 'timber');
   }
 
   // Prominent terracotta ridge cap crest & forged-bronze roof finials (y = 155..162)
-  clampBox(g, rx0 - 1, 155, rcz - 2, rx1 + 1, 158, rcz + 2, P.terracottaRidge);
+  clampBox(g, rx0 - 1, 155, rcz - 2, rx1 + 1, 158, rcz + 2, P.terracottaRidge, 'tile');
   clampBox(g, rx0 + 2, 159, rcz - 1, rx1 - 2, 159, rcz + 1, P.bronze, 'forged_metal');
   for (const fx of [rx0 + 4, 93, rx1 - 4]) {
     clampBox(g, fx - 1, 159, rcz - 1, fx + 1, 161, rcz + 1, P.iron, 'forged_metal');
@@ -732,25 +735,25 @@ export function build(ctx = {}) {
     const dh = 108 + Math.round(35 * Math.max(0, 1 - u));
     // Dormer gable face at z = d..d+2
     if (Math.abs(x - dcx) <= 20) {
-      clampBox(g, x, 104, d, x, dh - 2, d + 2, P.plasterWarm);
+      clampBox(g, x, 104, d, x, dh - 2, d + 2, P.plasterWarm, 'plaster');
     }
     // Two-tone terracotta dormer roof extending south to z = 124
     const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
     const col = rib ? P.terracottaBright : P.terracottaWarm;
-    clampBox(g, x, dh - 2, 92, x, dh + rib, 124, col);
+    clampBox(g, x, dh - 2, 92, x, dh + rib, 124, col, 'tile');
     // Fresh honey-pine front gable bargeboard
-    clampBox(g, x, dh - 3, 123, x, dh + 1, 125, P.pineFresh);
+    clampBox(g, x, dh - 3, 123, x, dh + 1, 125, P.pineFresh, 'timber');
   }
   // Dormer ridge cap & heavy cantilevered honey-pine gable hoist beam (z = 100..136)
-  clampBox(g, dcx - 2, 143, 92, dcx + 2, 145, 125, P.terracottaRidge);
-  clampBox(g, dcx - 2, 134, 102, dcx + 2, 138, 136, P.pineFresh);
+  clampBox(g, dcx - 2, 143, 92, dcx + 2, 145, 125, P.terracottaRidge, 'tile');
+  clampBox(g, dcx - 2, 134, 102, dcx + 2, 138, 136, P.pineFresh, 'timber');
   // Diagonal hoist beam brace anchored into gable face
-  drawStrut(g, dcx, 120, d + 2, dcx, 135, 130, 1, P.pineBeam);
+  drawStrut(g, dcx, 120, d + 2, dcx, 135, 130, 1, P.pineBeam, 'timber');
   // Forged iron pulley wheel & bracket at tip of hoist beam (z = 132..135)
   clampBox(g, dcx - 2, 130, 132, dcx + 2, 134, 135, P.iron, 'forged_metal');
   clampBox(g, dcx - 1, 127, 133, dcx + 1, 130, 134, P.bronze, 'forged_metal');
   // Hanging hemp hoist rope descending toward loading bay (y = 84..127) with iron cargo hook
-  clampBox(g, dcx, 86, 133, dcx, 127, 133, P.hempRope);
+  clampBox(g, dcx, 86, 133, dcx, 127, 133, P.hempRope, 'fabric');
   clampBox(g, dcx - 1, 83, 132, dcx + 1, 86, 134, P.iron, 'forged_metal');
 
   // =========================================================================
@@ -758,7 +761,7 @@ export function build(ctx = {}) {
   // =========================================================================
   // Left harvest stack cluster outside loading doorway (x = 42..68, z = 118..136, y = 13..)
   // Timber pallet planks keeping grain dry off stone deck
-  clampBox(g, 42, 13, 118, 68, 14, 136, P.pineBeam);
+  clampBox(g, 42, 13, 118, 68, 14, 136, P.pineBeam, 'timber');
   addGrainSack(g, 48, 15, 123, 5, 5, 4, P, false);
   addGrainSack(g, 58, 15, 122, 5, 5, 4, P, false);
   addGrainSack(g, 52, 15, 131, 5, 4, 4, P, true); // Open sack brimming with golden wheat
@@ -769,7 +772,7 @@ export function build(ctx = {}) {
   addWoodenBushel(g, 66, 13, 139, 3, 6, P);
 
   // Right harvest stack cluster outside loading doorway (x = 118..146, z = 118..136, y = 13..)
-  clampBox(g, 118, 13, 118, 144, 14, 136, P.pineBeam);
+  clampBox(g, 118, 13, 118, 144, 14, 136, P.pineBeam, 'timber');
   addGrainSack(g, 124, 15, 123, 5, 5, 4, P, false);
   addGrainSack(g, 135, 15, 123, 5, 5, 4, P, false);
   addGrainSack(g, 129, 15, 131, 5, 4, 4, P, false);
@@ -793,29 +796,29 @@ export function build(ctx = {}) {
   for (let s = 0; s < stairSteps; s += 1) {
     const sy = FLOOR1_Y + 1 + s * 2;
     const sz = 84 - s * 2;
-    clampBox(g, 142, FLOOR1_Y + 1, sz - 1, 160, sy, sz, P.pinePlank);
-    clampBox(g, 141, sy + 1, sz, 142, sy + 11, sz, P.pineBeam);
-    clampBox(g, 141, sy + 11, sz - 1, 142, sy + 12, sz + 1, P.pineFresh);
+    clampBox(g, 142, FLOOR1_Y + 1, sz - 1, 160, sy, sz, P.pinePlank, 'timber');
+    clampBox(g, 141, sy + 1, sz, 142, sy + 11, sz, P.pineBeam, 'timber');
+    clampBox(g, 141, sy + 11, sz - 1, 142, sy + 12, sz + 1, P.pineFresh, 'timber');
   }
   // 2F stairwell safety balustrade
-  clampBox(g, 139, FLOOR2_Y + 1, 32, 140, FLOOR2_Y + 12, 86, P.pineBeam);
+  clampBox(g, 139, FLOOR2_Y + 1, 32, 140, FLOOR2_Y + 12, 86, P.pineBeam, 'timber');
   for (let z = 36; z <= 82; z += 6) {
     g.clearBox(139, FLOOR2_Y + 3, z, 140, FLOOR2_Y + 10, z + 3);
   }
 
   // 1F Interior slatted grain storage bins along West wall + central tally table
-  clampBox(g, 28, grade + 1, 34, 46, grade + 14, 58, P.pineWarm);
-  clampBox(g, 30, grade + 13, 36, 44, grade + 15, 56, P.grainGold);
-  clampBox(g, 28, grade + 1, 66, 46, grade + 14, 92, P.pineWarm);
-  clampBox(g, 30, grade + 13, 68, 44, grade + 15, 90, P.grainBright);
+  clampBox(g, 28, grade + 1, 34, 46, grade + 14, 58, P.pineWarm, 'timber');
+  clampBox(g, 30, grade + 13, 36, 44, grade + 15, 56, P.grainGold, 'thatch');
+  clampBox(g, 28, grade + 1, 66, 46, grade + 14, 92, P.pineWarm, 'timber');
+  clampBox(g, 30, grade + 13, 68, 44, grade + 15, 90, P.grainBright, 'thatch');
   // Central grain weighing table
-  clampBox(g, 82, grade + 1, 56, 104, grade + 9, 72, P.pineBeam);
+  clampBox(g, 82, grade + 1, 56, 104, grade + 9, 72, P.pineBeam, 'timber');
   g.clearBox(85, grade + 1, 59, 101, grade + 7, 69);
   addWoodenBushel(g, 93, grade + 10, 64, 3, 5, P);
 
   // 2F Interior drying loft grain cribs & stacked sacks
-  clampBox(g, 28, FLOOR2_Y + 1, 32, 54, FLOOR2_Y + 10, 56, P.pineFresh);
-  clampBox(g, 30, FLOOR2_Y + 9, 34, 52, FLOOR2_Y + 11, 54, P.grainGold);
+  clampBox(g, 28, FLOOR2_Y + 1, 32, 54, FLOOR2_Y + 10, 56, P.pineFresh, 'timber');
+  clampBox(g, 30, FLOOR2_Y + 9, 34, 52, FLOOR2_Y + 11, 54, P.grainGold, 'thatch');
   addGrainSack(g, 38, FLOOR2_Y + 1, 78, 5, 5, 4, P, false);
   addGrainSack(g, 48, FLOOR2_Y + 1, 82, 5, 5, 4, P, true);
 

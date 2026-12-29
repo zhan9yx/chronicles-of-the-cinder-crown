@@ -248,9 +248,9 @@ function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, fr
     const p0 = Math.min(pA, pB);
     const p1 = Math.max(pA, pB);
     if (isZFace) {
-      g.box(u0, y0, p0, u1, y1, p1, mat, kind);
+      g.box(u0, y0, p0, u1, y1, p1, mat, kind ?? 'timber');
     } else {
-      g.box(p0, y0, u0, p1, y1, u1, mat, kind);
+      g.box(p0, y0, u0, p1, y1, u1, mat, kind ?? 'timber');
     }
   };
 
@@ -375,50 +375,51 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // ---------------------------------------------------------------------------
   // 1. SOLID GROUNDED COBBLESTONE PLINTH & PORCH STEPS (100% solid down to gy = 0)
   // ---------------------------------------------------------------------------
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, cobble);
-  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, cobbleDark);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, cobble, 'ashlar');
+  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, cobbleDark, 'ashlar');
   // Interior flagstone kitchen floor
-  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, cobble);
+  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, cobble, 'ashlar');
 
   // Front damp-proof porch terrace & stone steps (solid down to gy = 0)
-  g.box(A + 4, 0, D + 4, B - 4, GRADE, D + 14, cobble);
-  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, cobbleDark);
-  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, cobbleDark);
+  g.box(A + 4, 0, D + 4, B - 4, GRADE, D + 14, cobble, 'ashlar');
+  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, cobbleDark, 'ashlar');
+  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, cobbleDark, 'ashlar');
   // Porch corner stone piers grounded to gy = 0
-  g.box(A + 3, 0, D + 10, A + 10, GRADE + 10, D + 15, cobbleDark);
-  g.box(B - 10, 0, D + 10, B - 3, GRADE + 10, D + 15, cobbleDark);
+  g.box(A + 3, 0, D + 10, A + 10, GRADE + 10, D + 15, cobbleDark, 'ashlar');
+  g.box(B - 10, 0, D + 10, B - 3, GRADE + 10, D + 15, cobbleDark, 'ashlar');
 
   // ---------------------------------------------------------------------------
   // 2. ROUGH-STONE & PLASTER WALLS WITH HEAVY TIMBER BELTS
   // ---------------------------------------------------------------------------
   // Front wall (z = D-4..D)
-  g.box(A, GRADE + 1, D - 4, B, GRADE + 18, D, cobble);
-  g.box(A, GRADE + 19, D - 4, B, PLATE, D, plaster);
+  g.box(A, GRADE + 1, D - 4, B, GRADE + 18, D, cobble, 'ashlar');
+  g.box(A, GRADE + 19, D - 4, B, PLATE, D, plaster, 'plaster');
   // Rear wall (z = C..C+4)
-  g.box(A, GRADE + 1, C, B, GRADE + 18, C + 4, cobble);
-  g.box(A, GRADE + 19, C, B, PLATE, C + 4, plaster);
+  g.box(A, GRADE + 1, C, B, GRADE + 18, C + 4, cobble, 'ashlar');
+  g.box(A, GRADE + 19, C, B, PLATE, C + 4, plaster, 'plaster');
   // Left wall (x = A..A+4)
-  g.box(A, GRADE + 1, C, A + 4, GRADE + 18, D, cobble);
-  g.box(A, GRADE + 19, C, A + 4, PLATE, D, plaster);
+  g.box(A, GRADE + 1, C, A + 4, GRADE + 18, D, cobble, 'ashlar');
+  g.box(A, GRADE + 19, C, A + 4, PLATE, D, plaster, 'plaster');
   // Right wall (x = B-4..B)
-  g.box(B - 4, GRADE + 1, C, B, GRADE + 18, D, cobble);
-  g.box(B - 4, GRADE + 19, C, B, PLATE, D, plaster);
+  g.box(B - 4, GRADE + 1, C, B, GRADE + 18, D, cobble, 'ashlar');
+  g.box(B - 4, GRADE + 19, C, B, PLATE, D, plaster, 'plaster');
 
   // Heavy horizontal timber belt courses
   for (const by of [GRADE + 18, GRADE + 44, PLATE - 3]) {
-    g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, timber);
-    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, timber);
-    g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, timber);
-    g.box(B - 5, by, C - 2, B + 2, by + 2, D + 2, timber);
+    g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, timber, 'timber');
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, timber, 'timber');
+    g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, timber, 'timber');
+    g.box(B - 5, by, C - 2, B + 2, by + 2, D + 2, timber, 'timber');
   }
 
   // ---------------------------------------------------------------------------
   // 3. FOUR-FACADE STEPPED PIERS, ARCHED PORTAL & CAST-IRON CAULDRON SIGNBOARD
   // ---------------------------------------------------------------------------
-  const frontWF = wallFrame(g, 'front', D);
-  const rearWF = wallFrame(g, 'rear', C);
-  const leftWF = wallFrame(g, 'left', A);
-  const rightWF = wallFrame(g, 'right', B);
+  const typedStamp = (s, def) => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? def);
+  const frontWF = typedStamp(wallFrame(g, 'front', D), 'ashlar');
+  const rearWF = typedStamp(wallFrame(g, 'rear', C), 'ashlar');
+  const leftWF = typedStamp(wallFrame(g, 'left', A), 'ashlar');
+  const rightWF = typedStamp(wallFrame(g, 'right', B), 'ashlar');
 
   for (const px of [A, A + 34, B - 34, B]) {
     steppedPier(frontWF, { center: px, base: 0, spring: PLATE, half: 4, stone: cobbleDark, trim: timber });
@@ -445,9 +446,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   });
 
   // Front damp-proof eaves porch canopy & timber posts grounded on corner piers
-  g.box(A + 2, PLATE - 6, D + 1, B - 2, PLATE - 3, D + 15, roofTile);
-  g.box(A + 5, GRADE + 10, D + 12, A + 7, PLATE - 5, D + 14, timber);
-  g.box(B - 7, GRADE + 10, D + 12, B - 5, PLATE - 5, D + 14, timber);
+  g.box(A + 2, PLATE - 6, D + 1, B - 2, PLATE - 3, D + 15, roofTile, 'tile');
+  g.box(A + 5, GRADE + 10, D + 12, A + 7, PLATE - 5, D + 14, timber, 'timber');
+  g.box(B - 7, GRADE + 10, D + 12, B - 5, PLATE - 5, D + 14, timber, 'timber');
 
   // Hanging Cast-Iron Cauldron Signboard (铸铁锅形招牌) projecting over portal
   g.box(MID - 1, PLATE - 10, D + 1, MID + 1, PLATE - 8, D + 19, castIron, 'forged_metal');
@@ -464,42 +465,42 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 4. EXTERIOR MEAT/SPICE DRYING RACK, DRY-MASONRY WASH TROUGH & FIREWOOD RACK
   // ---------------------------------------------------------------------------
   // Left flank meat & spice air-drying timber rack (x = A-11..A-4, z = C+12..MID_Z-2, grounded to gy = 0)
-  g.box(A - 10, 0, C + 12, A - 6, GRADE + 4, C + 16, cobbleDark);
-  g.box(A - 10, 0, MID_Z - 6, A - 6, GRADE + 4, MID_Z - 2, cobbleDark);
-  g.box(A - 9, GRADE + 5, C + 13, A - 7, GRADE + 38, C + 15, timber);
-  g.box(A - 9, GRADE + 5, MID_Z - 5, A - 7, GRADE + 38, MID_Z - 3, timber);
+  g.box(A - 10, 0, C + 12, A - 6, GRADE + 4, C + 16, cobbleDark, 'ashlar');
+  g.box(A - 10, 0, MID_Z - 6, A - 6, GRADE + 4, MID_Z - 2, cobbleDark, 'ashlar');
+  g.box(A - 9, GRADE + 5, C + 13, A - 7, GRADE + 38, C + 15, timber, 'timber');
+  g.box(A - 9, GRADE + 5, MID_Z - 5, A - 7, GRADE + 38, MID_Z - 3, timber, 'timber');
   // Horizontal drying cross-poles
-  g.box(A - 9, GRADE + 34, C + 11, A - 7, GRADE + 36, MID_Z - 1, timberLight);
-  g.box(A - 9, GRADE + 20, C + 13, A - 7, GRADE + 22, MID_Z - 3, timberLight);
+  g.box(A - 9, GRADE + 34, C + 11, A - 7, GRADE + 36, MID_Z - 1, timberLight, 'timber');
+  g.box(A - 9, GRADE + 20, C + 13, A - 7, GRADE + 22, MID_Z - 3, timberLight, 'timber');
   // Hanging cured meat slabs & dried herb/spice bundles
   for (const mz of [C + 19, C + 26, C + 33]) {
-    g.box(A - 9, GRADE + 24, mz, A - 7, GRADE + 33, mz + 3, curedMeat);
+    g.box(A - 9, GRADE + 24, mz, A - 7, GRADE + 33, mz + 3, curedMeat, 'fur');
   }
   for (const hz of [C + 21, C + 29]) {
-    g.box(A - 9, GRADE + 12, hz, A - 7, GRADE + 19, hz + 3, herbGreen);
+    g.box(A - 9, GRADE + 12, hz, A - 7, GRADE + 19, hz + 3, herbGreen, 'foliage');
   }
 
   // Left flank dry-masonry vegetable wash stone trough (zero static water voxels!)
-  g.box(WASH_X0, 0, WASH_Z0, WASH_X1, WASH_RIM_GY, WASH_Z1, cobbleDark);
-  g.box(WASH_X0 - 1, WASH_RIM_GY - 1, WASH_Z0 - 1, WASH_X1 + 1, WASH_RIM_GY, WASH_Z1 + 1, cobble);
+  g.box(WASH_X0, 0, WASH_Z0, WASH_X1, WASH_RIM_GY, WASH_Z1, cobbleDark, 'ashlar');
+  g.box(WASH_X0 - 1, WASH_RIM_GY - 1, WASH_Z0 - 1, WASH_X1 + 1, WASH_RIM_GY, WASH_Z1 + 1, cobble, 'ashlar');
   g.clearBox(WASH_X0 + 2, WASH_FLOOR_GY, WASH_Z0 + 2, WASH_X1 - 2, WASH_RIM_GY + 2, WASH_Z1 - 2);
   // Bronze water spout over dry-masonry trough
   const washMidZ = Math.floor((WASH_Z0 + WASH_Z1) / 2);
   g.box(WASH_X1 - 2, WASH_RIM_GY + 1, washMidZ - 1, A + 1, WASH_RIM_GY + 3, washMidZ + 1, copperHex, 'forged_metal');
 
   // Right flank exterior stacked firewood rack (grounded to gy = 0)
-  g.box(B + 2, 0, MID_Z, B + 10, GRADE + 4, D - 10, cobbleDark);
-  g.box(B + 3, GRADE + 5, MID_Z + 2, B + 9, GRADE + 22, D - 12, timberLight);
-  g.box(B + 2, GRADE + 23, MID_Z - 1, B + 11, GRADE + 26, D - 9, roofTile);
+  g.box(B + 2, 0, MID_Z, B + 10, GRADE + 4, D - 10, cobbleDark, 'ashlar');
+  g.box(B + 3, GRADE + 5, MID_Z + 2, B + 9, GRADE + 22, D - 12, timberLight, 'timber');
+  g.box(B + 2, GRADE + 23, MID_Z - 1, B + 11, GRADE + 26, D - 9, roofTile, 'tile');
 
   // Rear exterior spice-barrel & root-cellar shelter (grounded to gy = 0)
-  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 4, C - 3, cobbleDark);
+  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 4, C - 3, cobbleDark, 'ashlar');
   for (const bx of [MID - 12, MID - 2, MID + 8]) {
-    g.box(bx, GRADE + 5, C - 9, bx + 6, GRADE + 16, C - 4, timberLight);
+    g.box(bx, GRADE + 5, C - 9, bx + 6, GRADE + 16, C - 4, timberLight, 'timber');
     g.box(bx, GRADE + 8, C - 9, bx + 6, GRADE + 9, C - 4, castIron, 'forged_metal');
     g.box(bx, GRADE + 13, C - 9, bx + 6, GRADE + 14, C - 4, castIron, 'forged_metal');
   }
-  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, roofTile);
+  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, roofTile, 'tile');
 
   // ---------------------------------------------------------------------------
   // 5. 18 WOODEN-MULLION PENETRATING WINDOWS (glassPanes >= 16)
@@ -542,12 +543,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
     const matFn = dist <= 3 ? roofRidge : roofTile;
-    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, matFn);
+    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, matFn, 'tile');
     if (dist % 14 === 0 && dist > 0) {
-      g.box(A - overhangX - 1, ySurf - 2, gz - 1, B + overhangX + 1, ySurf, gz + 1, timber);
+      g.box(A - overhangX - 1, ySurf - 2, gz - 1, B + overhangX + 1, ySurf, gz + 1, timber, 'timber');
     }
   }
-  g.box(A - overhangX - 2, ridgeY + 2, MID_Z - 2, B + overhangX + 2, ridgeY + 5, MID_Z + 2, roofRidge);
+  g.box(A - overhangX - 2, ridgeY + 2, MID_Z - 2, B + overhangX + 2, ridgeY + 5, MID_Z + 2, roofRidge, 'tile');
 
   // Left & Right gables + gable windows (+2 panes -> 17)
   for (let gz = C + 2; gz <= D - 2; gz += 1) {
@@ -555,16 +556,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
     if (ySurf > PLATE + 2) {
-      g.box(A, PLATE + 1, gz, A + 4, ySurf, gz, plaster);
-      g.box(B - 4, PLATE + 1, gz, B, ySurf, gz, plaster);
+      g.box(A, PLATE + 1, gz, A + 4, ySurf, gz, plaster, 'plaster');
+      g.box(B - 4, PLATE + 1, gz, B, ySurf, gz, plaster, 'plaster');
     }
   }
   carveWoodMullionWindow(g, 'left', A, MID_Z, PLATE + 6, 7, 12, timber, timberLight, glassSpecs);
   carveWoodMullionWindow(g, 'right', B, MID_Z, PLATE + 6, 7, 12, timber, timberLight, glassSpecs);
 
   // Rear dormer window (+1 pane -> 18 total)
-  g.box(MID - 11, PLATE + 4, C - 2, MID + 11, PLATE + 22, C + 10, plaster);
-  g.box(MID - 13, PLATE + 22, C - 4, MID + 13, PLATE + 25, C + 12, roofTile);
+  g.box(MID - 11, PLATE + 4, C - 2, MID + 11, PLATE + 22, C + 10, plaster, 'plaster');
+  g.box(MID - 13, PLATE + 22, C - 4, MID + 13, PLATE + 25, C + 12, roofTile, 'tile');
   carveWoodMullionWindow(g, 'rear', C - 2, MID, PLATE + 7, 6, 11, timber, timberLight, glassSpecs);
 
   // ---------------------------------------------------------------------------
@@ -572,21 +573,21 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   //    (Real hollow firebox & continuous unobstructed vertical flue; zero static flame/smoke)
   // ---------------------------------------------------------------------------
   // Solid stone hearth & exterior chimney footing down to gy = 0
-  g.box(HEARTH_X - 9, 0, HEARTH_Z - 9, CHIM_X + 8, GRADE + 4, HEARTH_Z + 9, cobbleDark);
+  g.box(HEARTH_X - 9, 0, HEARTH_Z - 9, CHIM_X + 8, GRADE + 4, HEARTH_Z + 9, cobbleDark, 'ashlar');
   // Firebrick hearth masonry housing the giant ironpot (y = GRADE+5..GRADE+22)
-  g.box(HEARTH_X - 8, GRADE + 5, HEARTH_Z - 8, HEARTH_X + 8, GRADE + 22, HEARTH_Z + 8, firebrick);
+  g.box(HEARTH_X - 8, GRADE + 5, HEARTH_Z - 8, HEARTH_X + 8, GRADE + 22, HEARTH_Z + 8, firebrick, 'ashlar');
   // Wide projecting rough-stone chimney stack on right flank rising to CHIM_TOP_Y
-  g.box(CHIM_X - 6, GRADE + 5, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y, HEARTH_Z + 7, cobble);
+  g.box(CHIM_X - 6, GRADE + 5, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y, HEARTH_Z + 7, cobble, 'ashlar');
   // Carve REAL HOLLOW FIREBOX chamber under the ironpot opening toward kitchen (-x / +z, zero static flame)
   g.clearBox(HEARTH_X - 9, GRADE + 6, HEARTH_Z - 4, CHIM_X + 2, GRADE + 16, HEARTH_Z + 4);
   // Carve REAL CONTINUOUS HOLLOW FLUE shaft rising straight out chimney top (zero static smoke)
   g.clearBox(CHIM_X - 3, GRADE + 14, HEARTH_Z - 3, CHIM_X + 3, CHIM_TOP_Y + 4, HEARTH_Z + 3);
   // Elevated stone chimney smoke-hood cap (4 corner piers + slab cap leaving open vents)
-  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark);
-  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark);
-  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark);
-  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark);
-  g.box(CHIM_X - 7, CHIM_TOP_Y + 6, HEARTH_Z - 8, CHIM_X + 8, CHIM_TOP_Y + 8, HEARTH_Z + 8, cobbleDark);
+  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark, 'ashlar');
+  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark, 'ashlar');
+  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark, 'ashlar');
+  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark, 'ashlar');
+  g.box(CHIM_X - 7, CHIM_TOP_Y + 6, HEARTH_Z - 8, CHIM_X + 8, CHIM_TOP_Y + 8, HEARTH_Z + 8, cobbleDark, 'ashlar');
 
   // Massive Cast-Iron Stewpot seated on top of hearth firebox (hollow empty cooking bowl)
   g.box(HEARTH_X - 7, GRADE + 21, HEARTH_Z - 7, HEARTH_X + 5, GRADE + 31, HEARTH_Z + 7, castIron, 'forged_metal');
@@ -599,26 +600,26 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 8. WALKABLE INTERIOR (Butcher-Block Prep Table, Spice-Jar Shelves & Stools)
   // ---------------------------------------------------------------------------
   // Heavy butcher-block chopping table (front-left)
-  g.box(A + 16, GRADE + 1, D - 36, A + 44, GRADE + 14, D - 20, timber);
-  g.box(A + 15, GRADE + 15, D - 37, A + 45, GRADE + 17, D - 19, timberLight);
+  g.box(A + 16, GRADE + 1, D - 36, A + 44, GRADE + 14, D - 20, timber, 'timber');
+  g.box(A + 15, GRADE + 15, D - 37, A + 45, GRADE + 17, D - 19, timberLight, 'timber');
   // Cleaver & spice mortar on butcher-block
   g.box(A + 22, GRADE + 18, D - 30, A + 29, GRADE + 19, D - 26, castIron, 'forged_metal');
   g.box(A + 34, GRADE + 18, D - 29, A + 38, GRADE + 21, D - 25, copperHex, 'forged_metal');
   // Dining stools around table
   for (const sx of [A + 20, A + 34]) {
-    g.box(sx, GRADE + 1, D - 16, sx + 6, GRADE + 9, D - 10, timberLight);
+    g.box(sx, GRADE + 1, D - 16, sx + 6, GRADE + 9, D - 10, timberLight, 'timber');
   }
 
   // Ceramic spice-jar shelves along rear wall (x = A+10..MID+4, z = C+10..C+17, clear of rear windows)
-  g.box(A + 10, GRADE + 1, C + 10, MID + 4, GRADE + 38, C + 17, timber);
+  g.box(A + 10, GRADE + 1, C + 10, MID + 4, GRADE + 38, C + 17, timber, 'timber');
   g.clearBox(A + 12, GRADE + 4, C + 11, MID + 2, GRADE + 17, C + 18);
   g.clearBox(A + 12, GRADE + 21, C + 11, MID + 2, GRADE + 34, C + 18);
   // Terracotta, cobalt & saffron ceramic spice jars
   const jarColors = [copperHex, jarCobalt, spiceGold, herbGreen, curedMeat];
   for (let i = 0; i < 5; i += 1) {
     const jx = A + 15 + i * 11;
-    g.box(jx, GRADE + 5, C + 12, jx + 5, GRADE + 12, C + 16, jarColors[i]);
-    g.box(jx + 1, GRADE + 22, C + 12, jx + 5, GRADE + 28, C + 16, jarColors[(i + 2) % 5]);
+    g.box(jx, GRADE + 5, C + 12, jx + 5, GRADE + 12, C + 16, jarColors[i], 'glaze');
+    g.box(jx + 1, GRADE + 22, C + 12, jx + 5, GRADE + 28, C + 16, jarColors[(i + 2) % 5], 'glaze');
   }
 
   // ---------------------------------------------------------------------------
@@ -684,19 +685,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const topY = Math.round(cs.gy + (cs.size[1] * 0.5) / VS);
     const halfW = Math.ceil((cs.size[0] * 0.5) / VS);
     if (cs.gz >= D) {
-      g.box(cs.gx - halfW, topY - 1, D - 1, cs.gx + halfW, topY, cs.gz, timber);
+      g.box(cs.gx - halfW, topY - 1, D - 1, cs.gx + halfW, topY, cs.gz, timber, 'timber');
       for (const px of [cs.gx - 4, cs.gx - 2, cs.gx, cs.gx + 2, cs.gx + 4]) {
-        g.box(px, topY, cs.gz, px, topY, cs.gz, timberLight);
+        g.box(px, topY, cs.gz, px, topY, cs.gz, timberLight, 'timber');
       }
     } else if (cs.gz < C) {
-      g.box(cs.gx - halfW, topY - 1, cs.gz, cs.gx + halfW, topY, C, timber);
-      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+      g.box(cs.gx - halfW, topY - 1, cs.gz, cs.gx + halfW, topY, C, timber, 'timber');
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight, 'timber');
     } else if (cs.gx < A) {
-      g.box(cs.gx, topY - 1, cs.gz - halfW, A, topY, cs.gz + halfW, timber);
-      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+      g.box(cs.gx, topY - 1, cs.gz - halfW, A, topY, cs.gz + halfW, timber, 'timber');
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight, 'timber');
     } else if (cs.gx > B) {
-      g.box(B, topY - 1, cs.gz - halfW, cs.gx, topY, cs.gz + halfW, timber);
-      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight);
+      g.box(B, topY - 1, cs.gz - halfW, cs.gx, topY, cs.gz + halfW, timber, 'timber');
+      g.box(cs.gx, topY, cs.gz, cs.gx, topY, cs.gz, timberLight, 'timber');
     }
   }
   const clothParts = Object.freeze(

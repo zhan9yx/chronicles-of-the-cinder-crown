@@ -423,6 +423,46 @@ function _w7b_orig_buildVisual(ctx = {}) {
     availableActions: RIG_ACTIONS,
     lodStep: 2,
   });
+  {
+    const _origBone = model.bone.bind(model);
+    const _w13Primary = () => 'scale';
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      if (bn === 'head' || bn === 'jaw') {
+        if (rgb === PALETTE.gillCleft || rgb === PALETTE.gum || rgb === PALETTE.palate || rgb === PALETTE.tongue) return 'skin_living';
+      }
+      return p;
+    };
+    model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        g._matIndexByKey = new Map([[_p, 1]]);
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(model);
 

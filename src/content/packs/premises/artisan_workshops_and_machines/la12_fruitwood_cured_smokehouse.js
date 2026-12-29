@@ -307,8 +307,8 @@ function buildMainShellAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
   g.clear(73, 19, 72, 77, 56, 104);
 
   // 1F Salting & Brining Prep Room furnishings
-  g.box(34, 19, 54, 48, 29, 70, paint('timber', PAL.oakBeam));
-  g.box(33, 30, 53, 49, 32, 71, paint('timber', PAL.oakHoney));
+  g.box(34, 19, 54, 48, 29, 70, paint('timber', PAL.oakBeam), 'timber');
+  g.box(33, 30, 53, 49, 32, 71, paint('timber', PAL.oakHoney), 'timber');
   g.box(34, 19, 84, 48, 28, 98, PAL.graniteMid);
   g.clear(36, 22, 86, 46, 28, 96);
   for (let s = 0; s < 12; s++) {
@@ -713,6 +713,47 @@ function buildEastFruitwoodShed(g, isLod1, clothRaw) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const MAT_MAP = new Map([
+    [PAL.basaltDeep, 'ashlar'],
+    [PAL.basaltStone, 'ashlar'],
+    [PAL.graniteDark, 'ashlar'],
+    [PAL.graniteMid, 'ashlar'],
+    [PAL.graniteLight, 'ashlar'],
+    [PAL.redBrickA, 'ashlar'],
+    [PAL.redBrickB, 'ashlar'],
+    [PAL.kilnBrickDark, 'ashlar'],
+    [PAL.flagPaving, 'ashlar'],
+    [PAL.darkPaving, 'ashlar'],
+    [brickCourse, 'ashlar'],
+    [PAL.brickMortar, 'plaster'],
+    [PAL.limePlaster, 'plaster'],
+    [PAL.warmPlaster, 'plaster'],
+    [PAL.slateBlue, 'tile'],
+    [PAL.slateCharcoal, 'tile'],
+    [PAL.terracottaA, 'tile'],
+    [PAL.terracottaB, 'tile'],
+    [PAL.oakDark, 'timber'],
+    [PAL.oakBeam, 'timber'],
+    [PAL.oakHoney, 'timber'],
+    [PAL.walnutRich, 'timber'],
+    [PAL.appleBark, 'timber'],
+    [PAL.shutterGreen, 'timber'],
+    [PAL.appleEndgrain, 'endgrain'],
+    [PAL.logEndgrain, 'endgrain'],
+    [PAL.castIron, 'forged_metal'],
+    [PAL.wroughtIron, 'forged_metal'],
+    [PAL.brassBright, 'brass'],
+    [PAL.hamAmber, 'glaze'],
+    [PAL.hamGlaze, 'glaze'],
+    [PAL.sausageRed, 'glaze'],
+    [PAL.emberGlow, 'emissive_rune'],
+    [PAL.lanternGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (v, m) => (m !== undefined ? m : MAT_MAP.get(v) || 'ashlar');
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, v, m) => _origSet(x, y, z, v, resolveMat(v, m));
+  g.box = (x0, y0, z0, x1, y1, z1, v, m) => _origBox(x0, y0, z0, x1, y1, z1, v, resolveMat(v, m));
   const panesRaw = [];
   const clothRaw = [];
 

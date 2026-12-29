@@ -479,6 +479,36 @@ function buildCockatriceRig(id = ASSET_ID, ctx = {}) {
   });
 
 
+
+  const _cockTable = [[0x2b282d, 'feather'], [0x423c42, 'feather'], [0x265d53, 'feather'], [0x377e6d, 'feather'], [0x9e5c2a, 'feather'], [0xc97f38, 'feather'], [0xb58948, 'feather'], [0x9e1b22, 'skin_living'], [0xd92e34, 'skin_living'], [0xff6e4a, 'skin_living'], [0x344226, 'skin_living'], [0x4a1c25, 'skin_living'], [0xc9424b, 'skin_living'], [0xdcc58f, 'plaster'], [0xb09660, 'plaster'], [0x423627, 'plaster'], [0x231f22, 'plaster'], [0x3e322c, 'scale'], [0x523d3c, 'scale'], [0x70544e, 'scale'], [0x1a332d, 'scale'], [0x244e41, 'scale'], [0x336e5a, 'scale'], [0xc2bc8c, 'scale'], [0x918c62, 'scale'], [0xb58d46, 'scale'], [0x87652e, 'scale'], [0xa4ff42, 'emissive_rune']];
+  const _origBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = /tail|leg|shin|foot/.test(bn) ? 'scale' : 'feather';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let bestDist = Infinity;
+          let mk = primary;
+          const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+          for (let j = 0; j < _cockTable.length; j += 1) {
+            const hx = _cockTable[j][0];
+            const dr = r - ((hx >> 16) & 255), dg = gr - ((hx >> 8) & 255), db = b - (hx & 255);
+            const d = dr * dr + dg * dg + db * db;
+            if (d < bestDist) { bestDist = d; mk = _cockTable[j][1]; }
+          }
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
@@ -851,7 +881,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 144,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'iridescent_feather', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['feather', 'scale', 'plaster', 'skin_living', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

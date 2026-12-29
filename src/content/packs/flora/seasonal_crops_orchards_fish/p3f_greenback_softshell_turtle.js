@@ -242,7 +242,7 @@ function makePalette() {
     skinUnder: paint('scale', 0x9aa678),
     snoutTip: paint('scale', 0x6e8454),
     webbingOlive: paint('scale', 0x4e613e),
-    clawHorn: paint('ashlar', 0xd6caa2),
+    clawHorn: paint('plaster', 0xd6caa2),
     eyeGold: paint('glaze', 0xd2c45a),
     eyePupil: paint('glaze', 0x121610),
     oralGumHex: 0x2e2420,
@@ -586,6 +586,46 @@ function _w8aOrig_buildVisual(ctx = {}) {
       availableActions: AVAILABLE_ACTIONS,
     },
   );
+
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = r.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  r.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'skin_living';
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const _s = val >>> 24;
+        const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+        if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = (/foot|claw|leg|beak|jaw|head/.test(name) && r > 185 && gr > 175 && b > 135) ? 'plaster' : 'skin_living';
+        if (nextKey && nextKey !== _ck) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
 
   const part = sculptor({ bone: r.bone });
 

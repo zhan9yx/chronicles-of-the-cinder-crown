@@ -1,3 +1,51 @@
+
+function _semWrapRigBones(rigObj, bonePrimaryFn, hexTable, overrideFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      const out = sculptFn(g, ...rest);
+      if (g && g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = overrideFn ? overrideFn(bn, rgb) : null;
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < hexTable.length; j += 1) {
+              const hx = hexTable[j][0];
+              const dr = r - ((hx >> 16) & 255);
+              const dg = gr - ((hx >> 8) & 255);
+              const db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) {
+                bestDist = d;
+                mk = hexTable[j][1];
+              }
+            }
+          }
+          if (mk === 'eye_cornea' || mk === 'eyelid_skin') continue;
+          if (mk && mk !== primary) {
+            g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+          }
+        }
+      }
+      return out;
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_prism_beetle.js
  * S5_PHASE2 Wave P2F30 Seat neon04:
@@ -470,6 +518,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     },
   });
+  _semWrapRigBones(rigHandle, (b) => 'scale', [[0x1b2442, 'scale'], [0x2a3b6e, 'scale'], [0x3b5998, 'scale'], [0x121728, 'scale'], [0x262e47, 'scale'], [0x1a2036, 'scale'], [0x1b2238, 'scale'], [0x2e4378, 'scale'], [0x0f1320, 'scale'], [0x818cf8, 'scale'], [0x38bdf8, 'glass'], [0x67e8f9, 'glass'], [0xa855f7, 'glass'], [0xe879f9, 'glass'], [0xe0f2fe, 'glass'], [0xcbd5e1, 'plaster'], [0x351d29, 'skin_living'], [0x6d3448, 'skin_living'], [0x2e2420, 'skin_living'], [0xb05d74, 'skin_living']], null);
 
 
 function sculptorWithEyeMat(r) {

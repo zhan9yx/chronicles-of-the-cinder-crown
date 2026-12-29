@@ -209,7 +209,50 @@ function createEyeSculptor(r) {
       eyeLo = prevLo;
     });
   };
-  const part = sculptor({ bone });
+  const _pbrOrigBone = bone;
+const _hogPal = [
+  0x3b2a1e, 'plaster', 0x573f2c, 'plaster', 0xe6dac4, 'plaster', 0xd1bfa2, 'plaster', 0x261a12, 'plaster', 0xd8cdb8, 'plaster',
+  0xc9b08e, 'fur', 0xdcc7a8, 'fur', 0xa98d6b, 'fur', 0xd7c4a6, 'fur', 0xbfa684, 'fur', 0x8f7558, 'fur', 0x7a624c, 'fur',
+  0x171414, 'skin_living', 0xc99c8c, 'skin_living', 0x9c7b67, 'skin_living', 0x6e5346, 'skin_living',
+  0x2e2420, 'skin_living', 0xb86e78, 'skin_living', 0xd4838c, 'skin_living',
+];
+const _pbrClassify = (name, r, g, b) => {
+  const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+  const m = _i6w13SemPick(rgb, _hogPal, 'fur');
+  if (m === 'plaster' && !/torso|pelvis|neck|spine|quill|back|foot|paw|leg|claw/.test(name)) return 'fur';
+  if (m === 'skin_living' && !/head|jaw|snout|ear|foot|paw|leg/.test(name)) return 'fur';
+  return m;
+};
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'fur';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if ((_v >>> 24) !== 1) continue;
+        const _r = (_v >>> 16) & 255;
+        const _g = (_v >>> 8) & 255;
+        const _b = _v & 255;
+        const _maxC = _r > _g ? (_r > _b ? _r : _b) : (_g > _b ? _g : _b);
+        const _minC = _r < _g ? (_r < _b ? _r : _b) : (_g < _b ? _g : _b);
+        const _lum = (_r * 299 + _g * 587 + _b * 114) / 1000;
+        const _key = _pbrClassify(_nm, _r, _g, _b, _maxC, _minC, _lum);
+        if (_key !== _prim) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | (_v & 0x00ffffff);
+        }
+      }
+    }
+    return _out;
+  });
+};
+  const part = sculptor({ bone: _pbrBone });
   const eyeSet = (x, y, z, color, mat) => {
     if (!eyeG || !eyeLo) return;
     const xi = Math.round(x);
@@ -924,4 +967,18 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
 }

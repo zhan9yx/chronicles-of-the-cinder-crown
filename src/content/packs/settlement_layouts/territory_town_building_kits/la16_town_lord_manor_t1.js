@@ -37,6 +37,7 @@ const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
+const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
 
 const DIM_X = 204;
 const DIM_Y = 188;
@@ -151,7 +152,7 @@ function makeMaterials() {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 'ashlar') {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
   const iy0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -220,16 +221,16 @@ function measureOccupied(g) {
  * ========================================================================== */
 
 function buildGroundedFoundation(g, m) {
-  fillBox(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, GRADE - 2, PLAN_D + 5, m.plinthStone);
+  fillBox(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, GRADE - 2, PLAN_D + 5, m.plinthStone, 'stone');
   fillBox(g, PLAN_A - 3, GRADE - 1, PLAN_C - 3, PLAN_B + 3, GRADE, PLAN_D + 3, m.stoneFloor);
 
   // Solid foundation beneath West hearth chimney breast (x = 16..34, z = 64..96)
-  fillBox(g, 16, 0, 64, 34, GRADE, 96, m.plinthStone);
+  fillBox(g, 16, 0, 64, 34, GRADE, 96, m.plinthStone, 'stone');
 
   // Solid stepped stone porch plinth & ceremonial approach stairs on Front (+Z, z = 128..154)
-  fillBox(g, 74, 0, PLAN_D, 130, GRADE, 148, m.plinthStone);
+  fillBox(g, 74, 0, PLAN_D, 130, GRADE, 148, m.plinthStone, 'stone');
   fillBox(g, 76, GRADE - 1, PLAN_D, 128, GRADE, 146, m.plinthTrim);
-  fillBox(g, 80, 0, 148, 124, GRADE - 4, 154, m.plinthStone);
+  fillBox(g, 80, 0, 148, 124, GRADE - 4, 154, m.plinthStone, 'stone');
   fillBox(g, 82, GRADE - 3, 148, 122, GRADE - 2, 152, m.plinthTrim);
 }
 
@@ -242,14 +243,14 @@ function carveManorWindowZ(g, m, cx, y0, y1, wallZ, dir, halfW, glassRaw) {
   const zOut = dir > 0 ? wallZ : wallZ + 6;
   clearBox(g, cx - halfW, y0, zIn, cx + halfW, y1, zOut);
 
-  fillBox(g, cx - halfW - 2, y0 - 2, wallZ + dir * 1, cx + halfW + 2, y0 - 1, wallZ + dir * 3, m.timberDark);
-  fillBox(g, cx - halfW - 2, y1 + 1, wallZ + dir * 1, cx + halfW + 2, y1 + 2, wallZ + dir * 3, m.timberDark);
-  fillBox(g, cx - halfW - 5, y0, wallZ + dir * 1, cx - halfW - 1, y1, wallZ + dir * 2, m.shutterWood);
-  fillBox(g, cx + halfW + 1, y0, wallZ + dir * 1, cx + halfW + 5, y1, wallZ + dir * 2, m.shutterWood);
+  fillBox(g, cx - halfW - 2, y0 - 2, wallZ + dir * 1, cx + halfW + 2, y0 - 1, wallZ + dir * 3, m.timberDark, 'timber');
+  fillBox(g, cx - halfW - 2, y1 + 1, wallZ + dir * 1, cx + halfW + 2, y1 + 2, wallZ + dir * 3, m.timberDark, 'timber');
+  fillBox(g, cx - halfW - 5, y0, wallZ + dir * 1, cx - halfW - 1, y1, wallZ + dir * 2, m.shutterWood, 'timber');
+  fillBox(g, cx + halfW + 1, y0, wallZ + dir * 1, cx + halfW + 5, y1, wallZ + dir * 2, m.shutterWood, 'timber');
 
   const fz = wallZ - dir * 2;
-  fillBox(g, cx, y0, fz, cx, y1, fz, m.timberDark);
-  fillBox(g, cx - halfW, Math.floor((y0 + y1) / 2), fz, cx + halfW, Math.floor((y0 + y1) / 2), fz, m.timberDark);
+  fillBox(g, cx, y0, fz, cx, y1, fz, m.timberDark, 'timber');
+  fillBox(g, cx - halfW, Math.floor((y0 + y1) / 2), fz, cx + halfW, Math.floor((y0 + y1) / 2), fz, m.timberDark, 'timber');
 
   glassRaw.push({
     gx: cx,
@@ -266,14 +267,14 @@ function carveManorWindowX(g, m, cz, y0, y1, wallX, dir, halfW, glassRaw) {
   const xOut = dir > 0 ? wallX : wallX + 6;
   clearBox(g, xIn, y0, cz - halfW, xOut, y1, cz + halfW);
 
-  fillBox(g, wallX + dir * 1, y0 - 2, cz - halfW - 2, wallX + dir * 3, y0 - 1, cz + halfW + 2, m.timberDark);
-  fillBox(g, wallX + dir * 1, y1 + 1, cz - halfW - 2, wallX + dir * 3, y1 + 2, cz + halfW + 2, m.timberDark);
-  fillBox(g, wallX + dir * 1, y0, cz - halfW - 5, wallX + dir * 2, y1, cz - halfW - 1, m.shutterWood);
-  fillBox(g, wallX + dir * 1, y0, cz + halfW + 1, wallX + dir * 2, y1, cz + halfW + 5, m.shutterWood);
+  fillBox(g, wallX + dir * 1, y0 - 2, cz - halfW - 2, wallX + dir * 3, y0 - 1, cz + halfW + 2, m.timberDark, 'timber');
+  fillBox(g, wallX + dir * 1, y1 + 1, cz - halfW - 2, wallX + dir * 3, y1 + 2, cz + halfW + 2, m.timberDark, 'timber');
+  fillBox(g, wallX + dir * 1, y0, cz - halfW - 5, wallX + dir * 2, y1, cz - halfW - 1, m.shutterWood, 'timber');
+  fillBox(g, wallX + dir * 1, y0, cz + halfW + 1, wallX + dir * 2, y1, cz + halfW + 5, m.shutterWood, 'timber');
 
   const fx = wallX - dir * 2;
-  fillBox(g, fx, y0, cz, fx, y1, cz, m.timberDark);
-  fillBox(g, fx, Math.floor((y0 + y1) / 2), cz - halfW, fx, Math.floor((y0 + y1) / 2), cz + halfW, m.timberDark);
+  fillBox(g, fx, y0, cz, fx, y1, cz, m.timberDark, 'timber');
+  fillBox(g, fx, Math.floor((y0 + y1) / 2), cz - halfW, fx, Math.floor((y0 + y1) / 2), cz + halfW, m.timberDark, 'timber');
 
   glassRaw.push({
     gx: fx,
@@ -289,11 +290,14 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
   const wallT = 5;
 
   // --- 1F Walls: Rough-Stone Wainscot (y = GRADE..44) + Warm Lime-Plaster (y = 45..FLOOR2_Y) ---
-  const wall1Col = (x, y, z) => (y <= 44 ? m.plinthStone(x, y, z) : m.plasterWall(x, y, z));
-  fillBox(g, PLAN_A, GRADE, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_C + wallT - 1, wall1Col);
-  fillBox(g, PLAN_A, GRADE, PLAN_D - wallT + 1, PLAN_B, FLOOR2_Y, PLAN_D, wall1Col);
-  fillBox(g, PLAN_A, GRADE, PLAN_C, PLAN_A + wallT - 1, FLOOR2_Y, PLAN_D, wall1Col);
-  fillBox(g, PLAN_B - wallT + 1, GRADE, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_D, wall1Col);
+  fillBox(g, PLAN_A, GRADE, PLAN_C, PLAN_B, 44, PLAN_C + wallT - 1, m.plinthStone, 'stone');
+  fillBox(g, PLAN_A, 45, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_C + wallT - 1, m.plasterWall, 'plaster');
+  fillBox(g, PLAN_A, GRADE, PLAN_D - wallT + 1, PLAN_B, 44, PLAN_D, m.plinthStone, 'stone');
+  fillBox(g, PLAN_A, 45, PLAN_D - wallT + 1, PLAN_B, FLOOR2_Y, PLAN_D, m.plasterWall, 'plaster');
+  fillBox(g, PLAN_A, GRADE, PLAN_C, PLAN_A + wallT - 1, 44, PLAN_D, m.plinthStone, 'stone');
+  fillBox(g, PLAN_A, 45, PLAN_C, PLAN_A + wallT - 1, FLOOR2_Y, PLAN_D, m.plasterWall, 'plaster');
+  fillBox(g, PLAN_B - wallT + 1, GRADE, PLAN_C, PLAN_B, 44, PLAN_D, m.plinthStone, 'stone');
+  fillBox(g, PLAN_B - wallT + 1, 45, PLAN_C, PLAN_B, FLOOR2_Y, PLAN_D, m.plasterWall, 'plaster');
 
   // --- 2F Four-Way Jettied Overhang Shell (projects 3 cells out on all 4 facades) ---
   const jA = PLAN_A - 3;
@@ -302,36 +306,36 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
   const jD = PLAN_D + 3;
 
   // Full walkable 2F timber floor slab spanning the jettied upper story
-  fillBox(g, jA + 1, FLOOR2_Y, jC + 1, jB - 1, FLOOR2_Y + 3, jD - 1, m.plankFloor);
+  fillBox(g, jA + 1, FLOOR2_Y, jC + 1, jB - 1, FLOOR2_Y + 3, jD - 1, m.plankFloor, 'timber');
   // Heavy jettied timber sill beam wrapping all 4 facades
-  fillBox(g, jA - 1, FLOOR2_Y - 1, jC - 1, jB + 1, FLOOR2_Y + 3, jC + 2, m.timberDark);
-  fillBox(g, jA - 1, FLOOR2_Y - 1, jD - 2, jB + 1, FLOOR2_Y + 3, jD + 1, m.timberDark);
-  fillBox(g, jA - 1, FLOOR2_Y - 1, jC - 1, jA + 2, FLOOR2_Y + 3, jD + 1, m.timberDark);
-  fillBox(g, jB - 2, FLOOR2_Y - 1, jC - 1, jB + 1, FLOOR2_Y + 3, jD + 1, m.timberDark);
+  fillBox(g, jA - 1, FLOOR2_Y - 1, jC - 1, jB + 1, FLOOR2_Y + 3, jC + 2, m.timberDark, 'timber');
+  fillBox(g, jA - 1, FLOOR2_Y - 1, jD - 2, jB + 1, FLOOR2_Y + 3, jD + 1, m.timberDark, 'timber');
+  fillBox(g, jA - 1, FLOOR2_Y - 1, jC - 1, jA + 2, FLOOR2_Y + 3, jD + 1, m.timberDark, 'timber');
+  fillBox(g, jB - 2, FLOOR2_Y - 1, jC - 1, jB + 1, FLOOR2_Y + 3, jD + 1, m.timberDark, 'timber');
 
   // Carved oak corbel brackets supporting the jettied 2F overhang on ALL 4 facades
   for (let cx = PLAN_A + 8; cx <= PLAN_B - 8; cx += 14) {
     for (const [zFace, dir] of [[PLAN_D, 1], [PLAN_C, -1]]) {
-      fillBox(g, cx, FLOOR2_Y - 7, zFace + dir * 1, cx + 3, FLOOR2_Y - 4, zFace + dir * 2, m.timberDark);
-      fillBox(g, cx, FLOOR2_Y - 4, zFace + dir * 1, cx + 3, FLOOR2_Y - 1, zFace + dir * 4, m.timberLight);
+      fillBox(g, cx, FLOOR2_Y - 7, zFace + dir * 1, cx + 3, FLOOR2_Y - 4, zFace + dir * 2, m.timberDark, 'timber');
+      fillBox(g, cx, FLOOR2_Y - 4, zFace + dir * 1, cx + 3, FLOOR2_Y - 1, zFace + dir * 4, m.timberLight, 'timber');
     }
   }
   for (let cz = PLAN_C + 8; cz <= PLAN_D - 8; cz += 14) {
     for (const [xFace, dir] of [[PLAN_A, -1], [PLAN_B, 1]]) {
-      fillBox(g, xFace + dir * 1, FLOOR2_Y - 7, cz, xFace + dir * 2, FLOOR2_Y - 4, cz + 3, m.timberDark);
-      fillBox(g, xFace + dir * 1, FLOOR2_Y - 4, cz, xFace + dir * 4, FLOOR2_Y - 1, cz + 3, m.timberLight);
+      fillBox(g, xFace + dir * 1, FLOOR2_Y - 7, cz, xFace + dir * 2, FLOOR2_Y - 4, cz + 3, m.timberDark, 'timber');
+      fillBox(g, xFace + dir * 1, FLOOR2_Y - 4, cz, xFace + dir * 4, FLOOR2_Y - 1, cz + 3, m.timberLight, 'timber');
     }
   }
 
   // 2F Half-Timbered Plaster Walls (y = FLOOR2_Y + 3..EAVE_Y)
-  fillBox(g, jA, FLOOR2_Y + 3, jC, jB, EAVE_Y, jC + wallT - 1, m.plasterWall);
-  fillBox(g, jA, FLOOR2_Y + 3, jD - wallT + 1, jB, EAVE_Y, jD, m.plasterWall);
-  fillBox(g, jA, FLOOR2_Y + 3, jC, jA + wallT - 1, EAVE_Y, jD, m.plasterWall);
-  fillBox(g, jB - wallT + 1, FLOOR2_Y + 3, jC, jB, EAVE_Y, jD, m.plasterWall);
+  fillBox(g, jA, FLOOR2_Y + 3, jC, jB, EAVE_Y, jC + wallT - 1, m.plasterWall, 'plaster');
+  fillBox(g, jA, FLOOR2_Y + 3, jD - wallT + 1, jB, EAVE_Y, jD, m.plasterWall, 'plaster');
+  fillBox(g, jA, FLOOR2_Y + 3, jC, jA + wallT - 1, EAVE_Y, jD, m.plasterWall, 'plaster');
+  fillBox(g, jB - wallT + 1, FLOOR2_Y + 3, jC, jB, EAVE_Y, jD, m.plasterWall, 'plaster');
 
   // Exterior Half-Timbering Posts, Rails & Buttresses on All 4 Facades
   for (const [z1, z2, dir] of [[PLAN_D, jD, 1], [PLAN_C, jC, -1]]) {
-    const stamp1 = wallFrame(g, dir > 0 ? 'front' : 'rear', z1);
+    const stamp1 = wrapMat(wallFrame(g, dir > 0 ? 'front' : 'rear', z1), 'ashlar');
     for (const px of [PLAN_A + 4, PLAN_B - 4]) {
       steppedPier(stamp1, {
         center: px,
@@ -342,15 +346,15 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
         trim: 0x736556,
       });
     }
-    fillBox(g, PLAN_A, 44, z1 + dir * 1, PLAN_B, 46, z1 + dir * 2, m.timberDark);
-    fillBox(g, jA, EAVE_Y - 3, z2 + dir * 1, jB, EAVE_Y, z2 + dir * 2, m.timberDark);
-    fillBox(g, jA, FLOOR2_Y + 24, z2 + dir * 1, jB, FLOOR2_Y + 26, z2 + dir * 2, m.timberDark);
+    fillBox(g, PLAN_A, 44, z1 + dir * 1, PLAN_B, 46, z1 + dir * 2, m.timberDark, 'timber');
+    fillBox(g, jA, EAVE_Y - 3, z2 + dir * 1, jB, EAVE_Y, z2 + dir * 2, m.timberDark, 'timber');
+    fillBox(g, jA, FLOOR2_Y + 24, z2 + dir * 1, jB, FLOOR2_Y + 26, z2 + dir * 2, m.timberDark, 'timber');
     for (let px = jA + 2; px <= jB - 2; px += 22) {
-      fillBox(g, px - 1, FLOOR2_Y + 3, z2 + dir * 1, px + 1, EAVE_Y, z2 + dir * 2, m.timberDark);
+      fillBox(g, px - 1, FLOOR2_Y + 3, z2 + dir * 1, px + 1, EAVE_Y, z2 + dir * 2, m.timberDark, 'timber');
     }
   }
   for (const [x1, x2, dir] of [[PLAN_A, jA, -1], [PLAN_B, jB, 1]]) {
-    const stamp1 = wallFrame(g, dir > 0 ? 'right' : 'left', x1);
+    const stamp1 = wrapMat(wallFrame(g, dir > 0 ? 'right' : 'left', x1), 'ashlar');
     for (const pz of [PLAN_C + 4, PLAN_D - 4]) {
       steppedPier(stamp1, {
         center: pz,
@@ -361,11 +365,11 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
         trim: 0x736556,
       });
     }
-    fillBox(g, x1 + dir * 1, 44, PLAN_C, x1 + dir * 2, 46, PLAN_D, m.timberDark);
-    fillBox(g, x2 + dir * 1, EAVE_Y - 3, jC, x2 + dir * 2, EAVE_Y, jD, m.timberDark);
-    fillBox(g, x2 + dir * 1, FLOOR2_Y + 24, jC, x2 + dir * 2, FLOOR2_Y + 26, jD, m.timberDark);
+    fillBox(g, x1 + dir * 1, 44, PLAN_C, x1 + dir * 2, 46, PLAN_D, m.timberDark, 'timber');
+    fillBox(g, x2 + dir * 1, EAVE_Y - 3, jC, x2 + dir * 2, EAVE_Y, jD, m.timberDark, 'timber');
+    fillBox(g, x2 + dir * 1, FLOOR2_Y + 24, jC, x2 + dir * 2, FLOOR2_Y + 26, jD, m.timberDark, 'timber');
     for (let pz = jC + 4; pz <= jD - 4; pz += 20) {
-      fillBox(g, x2 + dir * 1, FLOOR2_Y + 3, pz - 1, x2 + dir * 2, EAVE_Y, pz + 1, m.timberDark);
+      fillBox(g, x2 + dir * 1, FLOOR2_Y + 3, pz - 1, x2 + dir * 2, EAVE_Y, pz + 1, m.timberDark, 'timber');
     }
   }
 
@@ -377,7 +381,7 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
     const dxMax = Math.floor(Math.sqrt(Math.max(0, doorHalf * doorHalf - dy * dy)));
     clearBox(g, PLAN_MID - dxMax, doorSpring + dy, PLAN_D - 7, PLAN_MID + dxMax, doorSpring + dy, PLAN_D + 3);
   }
-  const front1Stamp = wallFrame(g, 'front', PLAN_D);
+  const front1Stamp = wrapMat(wallFrame(g, 'front', PLAN_D), 'ashlar');
   archRing(front1Stamp, {
     center: PLAN_MID,
     spring: doorSpring,
@@ -393,19 +397,19 @@ function buildManorShellAndFacades(g, m, glassRaw, clothRaw) {
   for (const px of [78, 122]) {
     fillBox(g, px, GRADE + 1, 141, px + 5, GRADE + 20, 147, m.plinthStone);
     fillBox(g, px - 1, GRADE + 21, 140, px + 6, GRADE + 23, 148, m.plinthTrim);
-    fillBox(g, px + 1, GRADE + 24, 142, px + 4, GRADE + 48, 146, m.timberDark);
+    fillBox(g, px + 1, GRADE + 24, 142, px + 4, GRADE + 48, 146, m.timberDark, 'timber');
     const lx = px + 2;
     fillBox(g, lx - 1, GRADE + 38, 147, lx + 1, GRADE + 40, 150, m.ironDark, MAT_METAL);
     fillBox(g, lx - 2, GRADE + 33, 148, lx + 2, GRADE + 37, 151, m.lanternGlow, MAT_LAMP);
   }
-  fillBox(g, 76, GRADE + 48, PLAN_D, 128, GRADE + 52, 148, m.timberDark);
+  fillBox(g, 76, GRADE + 48, PLAN_D, 128, GRADE + 52, 148, m.timberDark, 'timber');
   for (let dx = 0; dx <= 28; dx += 1) {
     const ry = GRADE + 51 + Math.round((1 - dx / 28) * 18);
     for (const sx of [-1, 1]) {
       const x = PLAN_MID + sx * dx;
-      fillBox(g, x, ry, PLAN_D, x, ry + 2, 150, m.roofThatch);
+      fillBox(g, x, ry, PLAN_D, x, ry + 2, 150, m.roofThatch, 'thatch');
       if (dx <= 24) {
-        fillBox(g, x, GRADE + 52, 144, x, ry - 1, 146, m.plasterWall);
+        fillBox(g, x, GRADE + 52, 144, x, ry - 1, 146, m.plasterWall, 'plaster');
       }
     }
   }
@@ -475,18 +479,18 @@ function buildRoofAndFireplaceChimney(g, m) {
     for (const sz of [-1, 1]) {
       const z = PLAN_ZMID + sz * dz;
       if (dz <= halfSpan - 6) {
-        fillBox(g, jA, EAVE_Y, z, jA + 4, ry, z, m.plasterWall);
-        fillBox(g, jB - 4, EAVE_Y, z, jB, ry, z, m.plasterWall);
-        fillBox(g, jA - 2, ry - 1, z, jA - 1, ry + 1, z, m.timberDark);
-        fillBox(g, jB + 1, ry - 1, z, jB + 2, ry + 1, z, m.timberDark);
+        fillBox(g, jA, EAVE_Y, z, jA + 4, ry, z, m.plasterWall, 'plaster');
+        fillBox(g, jB - 4, EAVE_Y, z, jB, ry, z, m.plasterWall, 'plaster');
+        fillBox(g, jA - 2, ry - 1, z, jA - 1, ry + 1, z, m.timberDark, 'timber');
+        fillBox(g, jB + 1, ry - 1, z, jB + 2, ry + 1, z, m.timberDark, 'timber');
       }
-      fillBox(g, jA - 5, ry, z, jB + 5, ry + 2, z, m.roofThatch);
+      fillBox(g, jA - 5, ry, z, jB + 5, ry + 2, z, m.roofThatch, 'thatch');
       if (ry > EAVE_Y + 2) {
-        fillBox(g, jA - 3, ry - 1, z, jB + 3, ry - 1, z, m.timberDark);
+        fillBox(g, jA - 3, ry - 1, z, jB + 3, ry - 1, z, m.timberDark, 'timber');
       }
     }
   }
-  fillBox(g, jA - 6, RIDGE_Y + 2, PLAN_ZMID - 2, jB + 6, RIDGE_Y + 5, PLAN_ZMID + 2, m.roofRidge);
+  fillBox(g, jA - 6, RIDGE_Y + 2, PLAN_ZMID - 2, jB + 6, RIDGE_Y + 5, PLAN_ZMID + 2, m.roofRidge, 'timber');
   for (const fx of [jA - 4, jB + 4]) {
     fillBox(g, fx - 1, RIDGE_Y + 5, PLAN_ZMID - 1, fx + 1, RIDGE_Y + 12, PLAN_ZMID + 1, m.ironDark, MAT_METAL);
   }
@@ -497,13 +501,13 @@ function buildRoofAndFireplaceChimney(g, m) {
       const ry = EAVE_Y + 14 + Math.round((1 - dx / 16) * 14);
       for (const sx of [-1, 1]) {
         const x = PLAN_MID + sx * dx;
-        fillBox(g, x, ry, Math.min(zEdge, zEdge + zDir * 16), x, ry + 2, Math.max(zEdge, zEdge + zDir * 16), m.roofThatch);
+        fillBox(g, x, ry, Math.min(zEdge, zEdge + zDir * 16), x, ry + 2, Math.max(zEdge, zEdge + zDir * 16), m.roofThatch, 'thatch');
         if (dx <= 13) {
-          fillBox(g, x, EAVE_Y + 2, zEdge + zDir * 12, x, ry - 1, zEdge + zDir * 14, m.plasterWall);
+          fillBox(g, x, EAVE_Y + 2, zEdge + zDir * 12, x, ry - 1, zEdge + zDir * 14, m.plasterWall, 'plaster');
         }
       }
     }
-    fillBox(g, PLAN_MID - 4, EAVE_Y + 6, zEdge + zDir * 15, PLAN_MID + 4, EAVE_Y + 16, zEdge + zDir * 15, m.timberDark);
+    fillBox(g, PLAN_MID - 4, EAVE_Y + 6, zEdge + zDir * 15, PLAN_MID + 4, EAVE_Y + 16, zEdge + zDir * 15, m.timberDark, 'timber');
   }
 
   // --- WEST GABLE GREAT STONE FIREPLACE & TRUE CONTINUOUS HOLLOW SMOKE FLUE ---
@@ -522,7 +526,7 @@ function buildRoofAndFireplaceChimney(g, m) {
 
   // Open 1F Great Council Hall Fireplace Firebox (+X side opening into 1F hall)
   clearBox(g, chX + 1, GRADE + 2, chZ - 7, chX + 15, GRADE + 26, chZ + 7);
-  fillBox(g, chX + 9, GRADE + 27, chZ - 10, chX + 15, GRADE + 30, chZ + 10, m.timberDark);
+  fillBox(g, chX + 9, GRADE + 27, chZ - 10, chX + 15, GRADE + 30, chZ + 10, m.timberDark, 'timber');
   fillBox(g, chX + 10, GRADE + 1, chZ - 9, chX + 16, GRADE + 2, chZ + 9, m.plinthTrim);
   fillBox(g, chX + 2, GRADE + 2, chZ - 5, chX + 9, GRADE + 6, chZ + 5, m.hearthGlow, MAT_LAMP);
   fillBox(g, chX + 9, GRADE + 2, chZ - 6, chX + 10, GRADE + 8, chZ - 5, m.ironDark, MAT_METAL);
@@ -545,18 +549,18 @@ function buildInteriorStairAndFurniture(g, m) {
   for (let s = 0; s < steps; s += 1) {
     const sy = GRADE + 1 + Math.round(((s + 1) / steps) * totalRise);
     const sz = 72 - s * 2;
-    fillBox(g, 148, Math.max(GRADE + 1, sy - 4), sz, 164, sy, sz + 2, m.timberDark);
-    fillBox(g, 148, sy, sz, 164, sy, sz + 1, m.timberLight);
+    fillBox(g, 148, Math.max(GRADE + 1, sy - 4), sz, 164, sy, sz + 2, m.timberDark, 'timber');
+    fillBox(g, 148, sy, sz, 164, sy, sz + 1, m.timberLight, 'timber');
   }
-  fillBox(g, 146, FLOOR2_Y + 4, 38, 147, FLOOR2_Y + 15, 76, m.timberDark);
+  fillBox(g, 146, FLOOR2_Y + 4, 38, 147, FLOOR2_Y + 15, 76, m.timberDark, 'timber');
 
   // 1F Lord's Charter & Council Oak Table tucked cleanly in North-Center
-  fillBox(g, 82, GRADE + 1, 52, 118, GRADE + 10, 68, m.timberDark);
-  fillBox(g, 80, GRADE + 11, 50, 120, GRADE + 12, 70, m.timberLight);
+  fillBox(g, 82, GRADE + 1, 52, 118, GRADE + 10, 68, m.timberDark, 'timber');
+  fillBox(g, 80, GRADE + 11, 50, 120, GRADE + 12, 70, m.timberLight, 'timber');
 
   // 2F Lord's Study Desk tucked against North wall
-  fillBox(g, 64, FLOOR2_Y + 4, 38, 94, FLOOR2_Y + 14, 48, m.timberDark);
-  fillBox(g, 62, FLOOR2_Y + 15, 37, 96, FLOOR2_Y + 16, 49, m.timberLight);
+  fillBox(g, 64, FLOOR2_Y + 4, 38, 94, FLOOR2_Y + 14, 48, m.timberDark, 'timber');
+  fillBox(g, 62, FLOOR2_Y + 15, 37, 96, FLOOR2_Y + 16, 49, m.timberLight, 'timber');
 }
 
 /* ============================================================================

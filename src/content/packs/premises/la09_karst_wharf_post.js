@@ -171,6 +171,27 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
+const COARSE_MAT_MAP = new WeakMap();
+const HEX_MAT_MAP = new Map([
+  [0x5c5b52, 'ashlar'], [0xb2ad9a, 'ashlar'], [0x999584, 'ashlar'],
+  [0xc9c3ae, 'ashlar'], [0x454742, 'ashlar'], [0x434d52, 'stone'],
+  [0x58656b, 'stone'], [0x355936, 'foliage'], [0x558546, 'foliage'],
+  [0x436e42, 'foliage'], [0xb38436, 'brass'], [0xc99944, 'brass'],
+  [0xe3b85d, 'brass'], [0x9e5c3b, 'brass'], [0x4d877a, 'brass'],
+  [0x2c3238, 'forged_metal'], [0x4c5661, 'forged_metal'],
+  [0x3e2d22, 'timber'], [0x6b4a30, 'timber'], [0x5c3e26, 'timber'],
+  [0x243038, 'tile'], [0xffc65c, 'emissive_rune'], [0xffa733, 'emissive_rune'],
+  [0x4fd4d9, 'emissive_rune'], [0x9c6ade, 'emissive_rune'],
+  [0xff6b26, 'emissive_rune'], [0xd9a838, 'brass'], [0xe6d6b0, 'fabric'],
+]);
+
+function resolveMat(color, mat) {
+  if (mat !== 1 && mat !== undefined && mat !== null) return mat;
+  if (typeof color === 'function' && COARSE_MAT_MAP.has(color)) return COARSE_MAT_MAP.get(color);
+  if (typeof color === 'number' && HEX_MAT_MAP.has(color)) return HEX_MAT_MAP.get(color);
+  return 'ashlar';
+}
+
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
@@ -178,13 +199,20 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
   const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
   const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
-  g.box(ax, ay, az, bx, by, bz, color, mat);
+  g.box(ax, ay, az, bx, by, bz, color, resolveMat(color, mat));
 }
 
 // Coarse-quantized painter keeps rich architectural tonal variation while allowing greedy meshing
 function coarsePaint(kind, base, step = 4) {
   const fn = paint(kind, base);
-  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  const out = (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+  COARSE_MAT_MAP.set(out, kind);
+  return out;
+}
+
+function semanticWallFrame(g, face, plane) {
+  const wf = wallFrame(g, face, plane);
+  return (u0, v0, d0, u1, v1, d1, color, key) => wf(u0, v0, d0, u1, v1, d1, color, resolveMat(color, key));
 }
 
 function addMinerWallLantern(g, cx, topY, cz, P) {
@@ -620,12 +648,12 @@ function _buildRoomKitBase(ctx = {}) {
   // =========================================================================
   // 3. FOUR-SIDE TRUE 3D ARCHITECTURAL RELIEF ON L-WING FACADES
   // =========================================================================
-  const fFrontWing = wallFrame(g, 'front', d);
-  const fFrontMain = wallFrame(g, 'front', MAIN_Z1);
-  const fRear = wallFrame(g, 'rear', c);
-  const fRight = wallFrame(g, 'right', b);
-  const fLeftMain = wallFrame(g, 'left', a);
-  const fLeftWing = wallFrame(g, 'left', WING_X0);
+  const fFrontWing = semanticWallFrame(g, 'front', d);
+  const fFrontMain = semanticWallFrame(g, 'front', MAIN_Z1);
+  const fRear = semanticWallFrame(g, 'rear', c);
+  const fRight = semanticWallFrame(g, 'right', b);
+  const fLeftMain = semanticWallFrame(g, 'left', a);
+  const fLeftWing = semanticWallFrame(g, 'left', WING_X0);
 
   const segments = [
     [fFrontWing, WING_X0, b],

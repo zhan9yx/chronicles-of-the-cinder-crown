@@ -7,16 +7,14 @@
  * (`泥煤橡木酒` / `Peat-Smoked Charred Oak Malt`):
  * - Charred dark-oak rectangular tasting tray with forged-brass side handles
  *   and corner brackets grounded flush at y = 0 across both LOD0 and LOD1
- *   (`matte_voxel` + `metallic_forged`).
- * - Heavy-base faceted octagonal crystal whisky decanter holding deep
- *   bronze-amber aged malt, fitted with a hanging brass neck nameplate and a
- *   heavy brass-banded charred-oak stopper (`translucent_crystal` +
- *   `glazed_ceramic` + `metallic_forged` + `matte_voxel`).
- * - Two heavy-bottomed faceted crystal rocks tumblers poured with bronze-amber
- *   malt over large square crystal ice cubes (`translucent_crystal` +
- *   `glazed_ceramic`).
+ *   (`timber` + `brass`).
+ * - Heavy-base dry hollow faceted octagonal crystal whisky decanter fitted with
+ *   a hanging brass neck nameplate and a heavy brass-banded charred-oak stopper
+ *   (`glass` + `brass` + `timber`).
+ * - Two heavy-bottomed dry hollow faceted crystal rocks tumblers each cradling
+ *   a large square crystal ice cube (`glass` + `ice`).
  * - Accompanied on the tray by charred-oak stave chips and peat-smoked golden
- *   barley ears (`matte_voxel`).
+ *   barley ears (`timber` + `plaster`).
  */
 
 import {
@@ -43,6 +41,30 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'whisky_decanter',
+      capacityLiters: 0.7,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+    Object.freeze({
+      id: 'tumbler_left',
+      capacityLiters: 0.25,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+    Object.freeze({
+      id: 'tumbler_right',
+      capacityLiters: 0.25,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'cool', foodSurfaceY: 0.048 }),
   serving: Object.freeze({ portions: 2, style: 'charred_oak_whisky_flight_tray' }),
 });
@@ -104,11 +126,11 @@ function buildCharredOakTray(g, pal) {
       const isCornerBrass = isRim && dxEdge <= 3 && dzEdge <= 3;
 
       // Grounded flat charred-oak underside (gy = 0)
-      g.set(x, 0, z, pal.charDark(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.charDark(x, 0, z), 'timber');
 
       // Charred oak plank surface with toasted grain (gy = 1)
       const grain = (z % 6 === 0) || ((x + z * 3) % 11 === 0);
-      g.set(x, 1, z, grain ? pal.charGrain(x, 1, z) : pal.charOak(x, 1, z), 'matte_voxel');
+      g.set(x, 1, z, grain ? pal.charGrain(x, 1, z) : pal.charOak(x, 1, z), 'timber');
 
       // Raised mitered dark-oak tray rail & brass corner brackets (gy = 2)
       if (isRim) {
@@ -117,7 +139,7 @@ function buildCharredOakTray(g, pal) {
           2,
           z,
           isCornerBrass ? pal.brassMain(x, 2, z) : pal.charRim(x, 2, z),
-          isCornerBrass ? 'metallic_forged' : 'matte_voxel',
+          isCornerBrass ? 'brass' : 'timber',
         );
       }
     }
@@ -129,25 +151,24 @@ function buildCharredOakTray(g, pal) {
     for (let z = 18; z <= 28; z += 1) {
       const isPost = z === 18 || z === 28;
       if (isPost) {
-        g.set(hx, 3, z, pal.brassMain(hx, 3, z), 'metallic_forged');
-        g.set(hx, 4, z, pal.brassBright(hx, 4, z), 'metallic_forged');
+        g.set(hx, 3, z, pal.brassMain(hx, 3, z), 'brass');
+        g.set(hx, 4, z, pal.brassBright(hx, 4, z), 'brass');
       } else {
-        g.set(hx, 4, z, pal.brassBright(hx, 4, z), 'metallic_forged');
+        g.set(hx, 4, z, pal.brassBright(hx, 4, z), 'brass');
       }
     }
   }
 }
 
 /**
- * Sculpts the heavy-base faceted octagonal crystal whisky decanter filled with
- * deep bronze-amber aged malt, hanging brass nameplate, and heavy charred-oak
- * stopper (`gy = 2..29`).
+ * Sculpts the dry hollow heavy-base faceted octagonal crystal whisky decanter
+ * with hanging brass nameplate and heavy charred-oak stopper (`gy = 2..29`).
  */
 function buildCrystalDecanter(g, pal) {
   const dx0 = 21;
   const dz0 = 21;
 
-  // 1. Heavy faceted octagonal crystal base & main body (gy = 2..20)
+  // 1. Heavy faceted octagonal crystal base & hollow main body (gy = 2..20)
   for (let y = 2; y <= 20; y += 1) {
     let halfSpan = 7.4;
     if (y >= 17) {
@@ -176,13 +197,7 @@ function buildCrystalDecanter(g, pal) {
           const col = isBase
             ? pal.crystalBase(gx, y, gz)
             : (isFacetEdge ? pal.crystalFacet(gx, y, gz) : pal.crystalClear(gx, y, gz));
-          g.set(gx, y, gz, col, 'translucent_crystal');
-        } else if (y <= 15) {
-          // Deep bronze-amber aged peat malt liquor (`glazed_ceramic`)
-          const col = y === 15
-            ? pal.maltAmberBright(gx, y, gz)
-            : (y <= 7 ? pal.maltBronzeDeep(gx, y, gz) : pal.maltAmberRich(gx, y, gz));
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glass');
         }
       }
     }
@@ -200,9 +215,9 @@ function buildCrystalDecanter(g, pal) {
         const gz = dz0 + dz;
         if (y === 21 && r >= rOut - 0.85) {
           // Forged brass neck collar ring
-          g.set(gx, y, gz, pal.brassMain(gx, y, gz), 'metallic_forged');
+          g.set(gx, y, gz, pal.brassMain(gx, y, gz), 'brass');
         } else {
-          g.set(gx, y, gz, y === 25 ? pal.crystalFacet(gx, y, gz) : pal.crystalClear(gx, y, gz), 'translucent_crystal');
+          g.set(gx, y, gz, y === 25 ? pal.crystalFacet(gx, y, gz) : pal.crystalClear(gx, y, gz), 'glass');
         }
       }
     }
@@ -215,14 +230,14 @@ function buildCrystalDecanter(g, pal) {
       const gx = dx0 + dx;
       const gz = dz0 + 8;
       const isBorder = y === 14 || y === 17 || Math.abs(dx) === 3;
-      g.set(gx, y, gz, isBorder ? pal.brassBright(gx, y, gz) : pal.brassMain(gx, y, gz), 'metallic_forged');
+      g.set(gx, y, gz, isBorder ? pal.brassBright(gx, y, gz) : pal.brassMain(gx, y, gz), 'brass');
     }
   }
   // Thin brass hanging chains up to neck collar
   for (let y = 18; y <= 20; y += 1) {
     const zChain = dz0 + 8 - (y - 17);
-    g.set(dx0 - 2, y, zChain, pal.brassBright(dx0 - 2, y, zChain), 'metallic_forged');
-    g.set(dx0 + 2, y, zChain, pal.brassBright(dx0 + 2, y, zChain), 'metallic_forged');
+    g.set(dx0 - 2, y, zChain, pal.brassBright(dx0 - 2, y, zChain), 'brass');
+    g.set(dx0 + 2, y, zChain, pal.brassBright(dx0 + 2, y, zChain), 'brass');
   }
 
   // 3. Heavy brass-banded charred-oak decanter stopper (gy = 26..29)
@@ -234,10 +249,10 @@ function buildCrystalDecanter(g, pal) {
         const gx = dx0 + dx;
         const gz = dz0 + dz;
         if (y === 26) {
-          g.set(gx, y, gz, pal.brassBright(gx, y, gz), 'metallic_forged');
+          g.set(gx, y, gz, pal.brassBright(gx, y, gz), 'brass');
         } else {
           const isTopGrain = y === 29 && ((gx + gz) & 1) === 0;
-          g.set(gx, y, gz, isTopGrain ? pal.charRim(gx, y, gz) : pal.stopperOak(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isTopGrain ? pal.charRim(gx, y, gz) : pal.stopperOak(gx, y, gz), 'timber');
         }
       }
     }
@@ -245,12 +260,12 @@ function buildCrystalDecanter(g, pal) {
 }
 
 /**
- * Sculpts two heavy-bottomed faceted crystal rocks tumblers poured with
- * bronze-amber malt over large square crystal ice cubes, plus charred oak
- * stave chips and peat-smoked golden barley ears.
+ * Sculpts two dry hollow heavy-bottomed faceted crystal rocks tumblers each
+ * cradling a large square crystal ice cube resting on the floor, plus charred
+ * oak stave chips and peat-smoked golden barley ears.
  */
 function buildTumblersAndPeatGarnish(g, pal) {
-  // 1. Two heavy-bottomed faceted crystal rocks tumblers (gy = 2..11)
+  // 1. Two dry hollow heavy-bottomed faceted crystal rocks tumblers (gy = 2..11)
   const tumblers = [
     { cx: 43, cz: 15 },
     { cx: 45, cz: 29 },
@@ -270,24 +285,20 @@ function buildTumblersAndPeatGarnish(g, pal) {
             const col = y <= 3
               ? pal.crystalBase(gx, y, gz)
               : (isRim ? pal.crystalFacet(gx, y, gz) : pal.crystalClear(gx, y, gz));
-            g.set(gx, y, gz, col, 'translucent_crystal');
-          } else if (y >= 4 && y <= 7) {
-            // Bronze-amber single malt pour (`glazed_ceramic`)
-            const col = y === 7 ? pal.maltAmberBright(gx, y, gz) : pal.maltAmberRich(gx, y, gz);
-            g.set(gx, y, gz, col, 'glazed_ceramic');
+            g.set(gx, y, gz, col, 'glass');
           }
         }
       }
     }
 
-    // Large square crystal ice cube nestled inside each tumbler (gy = 5..8)
-    for (let y = 5; y <= 8; y += 1) {
+    // Large square crystal ice cube resting solidly on tumbler floor (gy = 4..7)
+    for (let y = 4; y <= 7; y += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
           const gx = tb.cx + dx;
           const gz = tb.cz + dz;
-          const isEdge = Math.abs(dx) === 1 || Math.abs(dz) === 1 || y === 8;
-          g.set(gx, y, gz, isEdge ? pal.iceBright(gx, y, gz) : pal.iceCore(gx, y, gz), 'translucent_crystal');
+          const isEdge = Math.abs(dx) === 1 || Math.abs(dz) === 1 || y === 7;
+          g.set(gx, y, gz, isEdge ? pal.iceBright(gx, y, gz) : pal.iceCore(gx, y, gz), 'ice');
         }
       }
     }
@@ -297,9 +308,9 @@ function buildTumblersAndPeatGarnish(g, pal) {
   for (let x = 31; x <= 37; x += 1) {
     for (let z = 28; z <= 31; z += 1) {
       const isCharEdge = x === 31 || x === 37 || z === 28;
-      g.set(x, 2, z, isCharEdge ? pal.charDark(x, 2, z) : pal.stopperOak(x, 2, z), 'matte_voxel');
+      g.set(x, 2, z, isCharEdge ? pal.charDark(x, 2, z) : pal.stopperOak(x, 2, z), 'timber');
       if (x >= 32 && x <= 36 && z >= 29 && z <= 30) {
-        g.set(x, 3, z, pal.charDark(x, 3, z), 'matte_voxel');
+        g.set(x, 3, z, pal.charDark(x, 3, z), 'timber');
       }
     }
   }
@@ -308,13 +319,13 @@ function buildTumblersAndPeatGarnish(g, pal) {
   for (const bz of [34, 36]) {
     // Slender smoked barley stalk (x = 11..28)
     for (let x = 11; x <= 28; x += 1) {
-      g.set(x, 2, bz, pal.barleyStem(x, 2, bz), 'matte_voxel');
+      g.set(x, 2, bz, pal.barleyStem(x, 2, bz), 'timber');
     }
     // Plump braided barley kernels (x = 20..28)
     for (let x = 20; x <= 28; x += 2) {
-      g.set(x, 3, bz, pal.barleyGold(x, 3, bz), 'matte_voxel');
-      g.set(x + 1, 2, bz - 1, pal.barleyToasted(x + 1, 2, bz - 1), 'matte_voxel');
-      g.set(x + 1, 2, bz + 1, pal.barleyGold(x + 1, 2, bz + 1), 'matte_voxel');
+      g.set(x, 3, bz, pal.barleyGold(x, 3, bz), 'plaster');
+      g.set(x + 1, 2, bz - 1, pal.barleyToasted(x + 1, 2, bz - 1), 'plaster');
+      g.set(x + 1, 2, bz + 1, pal.barleyGold(x + 1, 2, bz + 1), 'plaster');
     }
   }
 }
@@ -326,6 +337,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glass'];
+  g._matIndexByKey = new Map([['glass', 1]]);
 
   const pal = {
     charDark: paint('timber', 0x241c17),
@@ -343,10 +356,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     iceCore: paint('glaze', 0xd6eef7),
     iceBright: paint('glaze', 0xf2fbff),
 
-    maltBronzeDeep: paint('glaze', 0x6e2d0c),
-    maltAmberRich: paint('glaze', 0xa64d14),
-    maltAmberBright: paint('glaze', 0xd67522),
-
     barleyStem: paint('timber', 0x997940),
     barleyGold: paint('plaster', 0xd9ae4c),
     barleyToasted: paint('plaster', 0xb0802e),
@@ -355,10 +364,10 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Charred dark-oak rectangular tasting tray with brass handles grounded at gy = 0
   buildCharredOakTray(g, pal);
 
-  // 2. Heavy-base faceted crystal decanter with bronze-amber malt, brass tag & oak stopper
+  // 2. Dry hollow heavy-base faceted crystal decanter with brass tag & oak stopper
   buildCrystalDecanter(g, pal);
 
-  // 3. Two heavy-bottomed crystal tumblers with ice cubes, charred oak chips & smoked barley ears
+  // 3. Two dry hollow crystal tumblers with ice cubes, charred oak chips & smoked barley ears
   buildTumblersAndPeatGarnish(g, pal);
 
   const handle = finish(id, g, { ...ctx, lodLevel, lod: lodLevel }, {
@@ -432,7 +441,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'glazed_ceramic', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glass', 'brass', 'ice', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

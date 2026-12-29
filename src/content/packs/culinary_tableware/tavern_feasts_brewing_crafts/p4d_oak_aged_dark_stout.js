@@ -4,13 +4,11 @@
  * `c7_tav_oak_aged_dark_stout` (pack_c7_tavern_feasts_brewing_crafts).
  *
  * Oak-Aged Dark Stout (橡木陈酿黑啤):
- * - Round beveled oak coaster strictly grounded at y = 0 (`matte_voxel`),
- *   supporting a heavy charred-oak barrel-stave tankard bound with twin
- *   hammered-iron hoops and riveted handle (`metallic_forged`), filled with
- *   pitch-dark mahogany stout (`glazed_ceramic`) crowned by a thick creamy-beige
- *   nitro foam head overflowing the rim (`matte_voxel`), paired with a small
- *   grounded stoneware dish holding glossy salted Bavarian pretzels
- *   (`glazed_ceramic`).
+ * - Round beveled oak coaster strictly grounded at y = 0 (`timber`/`endgrain`),
+ *   supporting a dry hollow charred-oak barrel-stave tankard (`dryShellOnly: true`)
+ *   bound with twin hammered-iron hoops and riveted handle (`iron`), paired with
+ *   a small grounded stoneware dish holding glossy salted Bavarian pretzels
+ *   (`glaze`/`plaster`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -40,6 +38,16 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'tavern_beverage_tankard',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'oak_tankard',
+      capacityLiters: 0.6,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'cool', foodSurfaceY: 0.19 }),
   serving: Object.freeze({ portions: 1, style: 'barrel_tankard_and_pretzels' }),
 });
@@ -86,6 +94,8 @@ function downsampleGrid2x(src) {
   const dh = Math.ceil(src.dimY / 2);
   const dd = Math.ceil(src.dimZ / 2);
   const dg = grid(dw, dh, dd, src.voxelSizeMeters * 2);
+  dg.materialKeys = ['timber'];
+  dg._matIndexByKey = new Map([['timber', 1]]);
 
   for (let dy = 0; dy < dh; dy += 1) {
     const sy0 = dy * 2;
@@ -94,7 +104,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 1;
+        let chosenMatKey = 'timber';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -111,7 +121,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 1;
+              const matKey = (matId > 0 ? src.materialKeys[matId - 1] : null) || src.materialKeys[0] || 'timber';
               const score = dy === 0 ? (2 - oy) : (oy + 1);
               if (score > bestScore) {
                 bestScore = score;
@@ -132,7 +142,7 @@ function downsampleGrid2x(src) {
 }
 
 /**
- * Stamps the round oak coaster strictly grounded at gy = 0 (`matte_voxel`).
+ * Stamps the round oak coaster strictly grounded at gy = 0 (`timber`/`endgrain`).
  */
 function buildOakCoaster(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -144,25 +154,27 @@ function buildOakCoaster(g, pal) {
 
         const isEdge = r >= maxR - 1.3;
         let col;
+        let matKey;
         if (y === 0 || isEdge) {
           col = pal.coasterDark(x, y, z);
+          matKey = 'endgrain';
         } else {
           const ring = Math.floor(r * 0.75) % 2 === 0;
           col = ring ? pal.coasterLight(x, y, z) : pal.coasterMid(x, y, z);
+          matKey = 'timber';
         }
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, matKey);
       }
     }
   }
 }
 
 /**
- * Stamps the heavy charred-oak barrel-stave tankard mug (`matte_voxel`), twin
- * hammered-iron hoops & riveted handle (`metallic_forged`), pitch-dark mahogany
- * stout (`glazed_ceramic`), and thick creamy-beige nitro foam head (`matte_voxel`).
+ * Stamps the dry hollow charred-oak barrel-stave tankard mug (`timber`/`endgrain`)
+ * with twin hammered-iron hoops and riveted handle (`iron`).
  */
 function buildBarrelStaveTankard(g, pal) {
-  // 1. Barrel-stave walls, twin hammered-iron hoops, dark stout & foam cavity
+  // 1. Hollow barrel-stave walls & twin hammered-iron hoops (solid floor at gy = 3..5)
   for (let y = 3; y <= 33; y += 1) {
     const t = (y - 3) / 30;
     // Barrel belly profile: swells slightly in middle, narrows subtly toward lip
@@ -186,7 +198,7 @@ function buildBarrelStaveTankard(g, pal) {
             const col = isRivet
               ? pal.ironHighlight(x, y, z)
               : (y === 11 || y === 28 ? pal.ironMid(x, y, z) : pal.ironDark(x, y, z));
-            g.set(x, y, z, col, 'metallic_forged');
+            g.set(x, y, z, col, 'iron');
           } else {
             // 12 vertical charred-oak barrel staves with dark stave seams
             const stavePos = ((ang + Math.PI) / (2 * Math.PI)) * 12;
@@ -204,15 +216,8 @@ function buildBarrelStaveTankard(g, pal) {
             } else {
               col = pal.oakMid(x, y, z);
             }
-            g.set(x, y, z, col);
+            g.set(x, y, z, col, isSeam ? 'endgrain' : 'timber');
           }
-        } else if (y >= 6 && y <= 29) {
-          // Pitch-dark mahogany stout (`glazed_ceramic`)
-          const col = y >= 27 ? pal.stoutMahogany(x, y, z) : pal.stoutBlack(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y >= 30) {
-          // Lower nitro foam layer inside the mug lip (`matte_voxel`)
-          g.set(x, y, z, y === 30 ? pal.foamWarm(x, y, z) : pal.foamCream(x, y, z));
         }
       }
     }
@@ -229,59 +234,22 @@ function buildBarrelStaveTankard(g, pal) {
       [MUG_CX - 10, 10, MUG_CZ],
     ],
     (x, y, z) => (y >= 24 || y <= 12 ? pal.ironMid(x, y, z) : pal.oakDark(x, y, z)),
-    1
+    1,
+    'timber',
   );
-  // Reinforce upper & lower forged iron handle strap mounts (`metallic_forged`)
+  // Reinforce upper & lower forged iron handle strap mounts (`iron`)
   for (const hy of [10, 27]) {
     for (let x = MUG_CX - 14; x <= MUG_CX - 10; x += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
-        g.set(x, hy, MUG_CZ + dz, x === MUG_CX - 12 ? pal.ironHighlight(x, hy, MUG_CZ + dz) : pal.ironDark(x, hy, MUG_CZ + dz), 'metallic_forged');
-      }
-    }
-  }
-
-  // 3. Thick creamy-beige nitro foam head billowing above the rim (gy = 33..39, `matte_voxel`)
-  for (let y = 33; y <= 39; y += 1) {
-    const t = (y - 33) / 6;
-    const maxR = 9.8 * Math.sqrt(Math.max(0.06, 1 - t * t * 0.92));
-    for (let z = MUG_CZ - 11; z <= MUG_CZ + 11; z += 1) {
-      for (let x = MUG_CX - 11; x <= MUG_CX + 11; x += 1) {
-        const dx = x - MUG_CX;
-        const dz = z - MUG_CZ;
-        const ang = Math.atan2(dz, dx);
-        const billow = 0.65 * Math.sin(ang * 5 + y * 0.5) + 0.4 * Math.cos(ang * 3);
-        const r = Math.hypot(dx, dz);
-        if (r > maxR + billow) continue;
-
-        const n = hash3D(x, y, z, 61);
-        let col = pal.foamCream(x, y, z);
-        if (y >= 37 || (y >= 35 && n > 0.6)) col = pal.foamBright(x, y, z);
-        else if (y === 33 || n < 0.25) col = pal.foamWarm(x, y, z);
-        g.set(x, y, z, col);
-      }
-    }
-  }
-
-  // Two creamy nitro foam drips spilling over the front-right rim
-  const drips = [
-    { dx: 7, dz: 7, yBot: 28 },
-    { dx: 9, dz: 4, yBot: 30 },
-  ];
-  for (const d of drips) {
-    for (let y = d.yBot; y <= 35; y += 1) {
-      const gx = MUG_CX + d.dx;
-      const gz = MUG_CZ + d.dz;
-      g.set(gx, y, gz, y >= 33 ? pal.foamBright(gx, y, gz) : pal.foamCream(gx, y, gz));
-      if (y >= d.yBot + 2) {
-        g.set(gx + 1, y, gz, pal.foamWarm(gx + 1, y, gz));
+        g.set(x, hy, MUG_CZ + dz, x === MUG_CX - 12 ? pal.ironHighlight(x, hy, MUG_CZ + dz) : pal.ironDark(x, hy, MUG_CZ + dz), 'iron');
       }
     }
   }
 }
 
 /**
- * Stamps the small grounded stoneware snack dish (`glazed_ceramic`) holding
- * three twisted dark-brown salted Bavarian pretzels (`glazed_ceramic`).
+ * Stamps the small grounded stoneware snack dish (`glaze`/`ashlar`) holding
+ * three twisted dark-brown salted Bavarian pretzels (`glaze`/`plaster`).
  */
 function buildStonewarePretzelDish(g, pal) {
   // 1. Small rustic glazed stoneware dish grounded strictly at gy = 0..6
@@ -296,10 +264,16 @@ function buildStonewarePretzelDish(g, pal) {
 
         if (rIn < 0 || r >= rIn) {
           let col;
-          if (y === 0) col = pal.stoneDark(x, y, z);
-          else if (y >= 5) col = pal.stoneCream(x, y, z);
-          else col = pal.stoneOchre(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          let matKey = 'glaze';
+          if (y === 0) {
+            col = pal.stoneDark(x, y, z);
+            matKey = 'ashlar';
+          } else if (y >= 5) {
+            col = pal.stoneCream(x, y, z);
+          } else {
+            col = pal.stoneOchre(x, y, z);
+          }
+          g.set(x, y, z, col, matKey);
         }
       }
     }
@@ -331,7 +305,7 @@ function buildStonewarePretzelDish(g, pal) {
         if (isSalt) col = pal.saltWhite(px, py, pz);
         else if (oy === 1) col = pal.pretzelGlaze(px, py, pz);
         else col = i % 3 === 0 ? pal.pretzelDark(px, py, pz) : pal.pretzelMid(px, py, pz);
-        g.set(px, py, pz, col, 'glazed_ceramic');
+        g.set(px, py, pz, col, isSalt ? 'plaster' : 'glaze');
       }
     }
     // Crossed pretzel twist arms across the center
@@ -344,7 +318,7 @@ function buildStonewarePretzelDish(g, pal) {
       ],
       (x, y, z) => (hash3D(x, y, z, 91) > 0.75 ? pal.saltWhite(x, y, z) : pal.pretzelMid(x, y, z)),
       0,
-      'glazed_ceramic'
+      'glaze'
     );
   };
 
@@ -360,6 +334,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     coasterDark: paint('timber', 0x5c3c22),
@@ -375,13 +351,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     ironMid: paint('metal', 0x3b424d),
     ironHighlight: paint('metal', 0x626c7a),
 
-    stoutBlack: paint('glaze', 0x1c0b09),
-    stoutMahogany: paint('glaze', 0x381510),
-
-    foamWarm: paint('plaster', 0xdcc49c),
-    foamCream: paint('plaster', 0xf2e3c4),
-    foamBright: paint('plaster', 0xfcf4e3),
-
     stoneDark: paint('ashlar', 0x6e533e),
     stoneOchre: paint('glaze', 0xb38a62),
     stoneCream: paint('glaze', 0xebe0cc),
@@ -395,7 +364,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Round oak coaster strictly grounded at gy = 0
   buildOakCoaster(g, pal);
 
-  // 2. Heavy charred-oak barrel-stave tankard with twin iron hoops, stout & nitro foam head
+  // 2. Dry hollow charred-oak barrel-stave tankard with twin iron hoops
   buildBarrelStaveTankard(g, pal);
 
   // 3. Small grounded stoneware dish of glossy salted Bavarian pretzels

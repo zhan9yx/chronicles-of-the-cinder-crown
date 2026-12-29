@@ -192,12 +192,12 @@ function buildRefractionLamp(g, cx, cy, cz, color) {
 
 function carvePrismWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.starMarbleIvory);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.nightSlateLight);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.starMarbleIvory, 'ashlar');
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.nightSlateLight, 'ashlar');
   g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.bronzeBright, 'metal');
   g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.gildedTrim, 'metal');
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.nightSlateLight);
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.nightSlateLight);
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.nightSlateLight, 'ashlar');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.nightSlateLight, 'ashlar');
   g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.bronzeBright, 'metal');
   g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.bronzeBright, 'metal');
 
@@ -214,12 +214,12 @@ function carvePrismWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 
 function carvePrismWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.starMarbleIvory);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.nightSlateLight);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.starMarbleIvory, 'ashlar');
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.nightSlateLight, 'ashlar');
   g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.bronzeBright, 'metal');
   g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.gildedTrim, 'metal');
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.nightSlateLight);
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.nightSlateLight);
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.nightSlateLight, 'ashlar');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.nightSlateLight, 'ashlar');
   g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.bronzeBright, 'metal');
   g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.bronzeBright, 'metal');
 
@@ -271,20 +271,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Octagonal Astronomical Stone Plinth & Four-Way Approach Steps (gy = 0)
-  g.box(A - 10, 0, C - 10, B + 10, GRADE, D_WALL + 10, PALETTE.nightSlateDark);
-  g.box(A - 8, GRADE + 1, C - 8, B + 8, FLOOR_Y - 4, D_WALL + 8, PALETTE.nightSlateMid);
-  g.box(A - 6, FLOOR_Y - 3, C - 6, B + 6, FLOOR_Y - 1, D_WALL + 6, PALETTE.starMarbleLight);
-  g.box(A - 7, FLOOR_Y - 1, C - 7, B + 7, FLOOR_Y, D_WALL + 7, PALETTE.starMarbleIvory);
+  g.box(A - 10, 0, C - 10, B + 10, GRADE, D_WALL + 10, PALETTE.nightSlateDark, 'ashlar');
+  g.box(A - 8, GRADE + 1, C - 8, B + 8, FLOOR_Y - 4, D_WALL + 8, PALETTE.nightSlateMid, 'ashlar');
+  g.box(A - 6, FLOOR_Y - 3, C - 6, B + 6, FLOOR_Y - 1, D_WALL + 6, PALETTE.starMarbleLight, 'ashlar');
+  g.box(A - 7, FLOOR_Y - 1, C - 7, B + 7, FLOOR_Y, D_WALL + 7, PALETTE.starMarbleIvory, 'ashlar');
 
   // Four-way cardinal stone stairs grounded to gy = 0
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 4;
     const off = 8 + s * 2;
     const col = s % 2 === 0 ? PALETTE.starMarbleLight : PALETTE.starMarbleIvory;
-    g.box(MID_X - 16, 0, D_WALL + off, MID_X + 16, Math.max(2, syTop), D_WALL + off + 2, col);
-    g.box(MID_X - 16, 0, C - off - 2, MID_X + 16, Math.max(2, syTop), C - off, col);
-    g.box(A - off - 2, 0, MID_Z - 16, A - off, Math.max(2, syTop), MID_Z + 16, col);
-    g.box(B + off, 0, MID_Z - 16, B + off + 2, Math.max(2, syTop), MID_Z + 16, col);
+    g.box(MID_X - 16, 0, D_WALL + off, MID_X + 16, Math.max(2, syTop), D_WALL + off + 2, col, 'ashlar');
+    g.box(MID_X - 16, 0, C - off - 2, MID_X + 16, Math.max(2, syTop), C - off, col, 'ashlar');
+    g.box(A - off - 2, 0, MID_Z - 16, A - off, Math.max(2, syTop), MID_Z + 16, col, 'ashlar');
+    g.box(B + off, 0, MID_Z - 16, B + off + 2, Math.max(2, syTop), MID_Z + 16, col, 'ashlar');
   }
 
   // Floor-embedded bronze orbital track & 8 star-marker floor lamps (emissive_lamp) in annular gallery
@@ -304,8 +304,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 2. Central Bronze Orbital Plinth & Starlight Refraction Prism Altar (gy = 0..FLOOR_Y + 58)
   // Grounded stepped octagonal stone & bronze base
-  g.box(MID_X - 18, 0, MID_Z - 18, MID_X + 18, FLOOR_Y + 5, MID_Z + 18, PALETTE.nightSlateDark);
-  g.box(MID_X - 14, FLOOR_Y + 5, MID_Z - 14, MID_X + 14, FLOOR_Y + 10, MID_Z + 14, PALETTE.starMarbleIvory);
+  g.box(MID_X - 18, 0, MID_Z - 18, MID_X + 18, FLOOR_Y + 5, MID_Z + 18, PALETTE.nightSlateDark, 'ashlar');
+  g.box(MID_X - 14, FLOOR_Y + 5, MID_Z - 14, MID_X + 14, FLOOR_Y + 10, MID_Z + 14, PALETTE.starMarbleIvory, 'ashlar');
   g.box(MID_X - 15, FLOOR_Y + 9, MID_Z - 15, MID_X + 15, FLOOR_Y + 11, MID_Z + 15, PALETTE.bronzeBright, 'metal');
 
   // Four bronze prism-cradle support arms rising from the plinth
@@ -340,16 +340,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 3. Perimeter Octagonal-Buttressed Arched Colonnade Walls (FLOOR_Y..PLATE)
-  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.nightSlateMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.nightSlateMid);
-  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.nightSlateMid);
-  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.nightSlateMid);
+  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.nightSlateMid, 'ashlar');
+  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.nightSlateMid, 'ashlar');
+  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.nightSlateMid, 'ashlar');
+  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.nightSlateMid, 'ashlar');
 
   // Horizontal star-marble dado, bronze orbital frieze & ivory cornice moldings around all 4 facades
   for (const [bandY, bandCol, mat] of [
-    [FLOOR_Y + 12, PALETTE.starMarbleLight, undefined],
+    [FLOOR_Y + 12, PALETTE.starMarbleLight, 'ashlar'],
     [MID_Y, PALETTE.bronzeBright, 'metal'],
-    [PLATE - 3, PALETTE.starMarbleIvory, undefined],
+    [PLATE - 3, PALETTE.starMarbleIvory, 'ashlar'],
   ]) {
     g.box(A - 3, bandY, C - 3, B + 3, bandY + 2, C + 1, bandCol, mat);
     g.box(A - 3, bandY, D_WALL - 1, B + 3, bandY + 2, D_WALL + 3, bandCol, mat);
@@ -359,16 +359,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Outer refraction-mirror buttress piers grounded to gy = 0 on all 4 facades
   for (const px of [A + 20, A + 42, MID_X - 18, MID_X + 18, B - 42, B - 20]) {
-    g.box(px - 2, 0, D_WALL - 1, px + 2, FLOOR_Y + 8, D_WALL + 5, PALETTE.nightSlateDark);
-    g.box(px - 2, FLOOR_Y + 8, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.starMarbleIvory);
-    g.box(px - 2, 0, C - 5, px + 2, FLOOR_Y + 8, C + 1, PALETTE.nightSlateDark);
-    g.box(px - 2, FLOOR_Y + 8, C - 3, px + 2, PLATE, C + 1, PALETTE.starMarbleIvory);
+    g.box(px - 2, 0, D_WALL - 1, px + 2, FLOOR_Y + 8, D_WALL + 5, PALETTE.nightSlateDark, 'ashlar');
+    g.box(px - 2, FLOOR_Y + 8, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.starMarbleIvory, 'ashlar');
+    g.box(px - 2, 0, C - 5, px + 2, FLOOR_Y + 8, C + 1, PALETTE.nightSlateDark, 'ashlar');
+    g.box(px - 2, FLOOR_Y + 8, C - 3, px + 2, PLATE, C + 1, PALETTE.starMarbleIvory, 'ashlar');
   }
   for (const pz of [C + 20, C + 42, MID_Z - 18, MID_Z + 18, D_WALL - 42, D_WALL - 20]) {
-    g.box(A - 5, 0, pz - 2, A + 1, FLOOR_Y + 8, pz + 2, PALETTE.nightSlateDark);
-    g.box(A - 3, FLOOR_Y + 8, pz - 2, A + 1, PLATE, pz + 2, PALETTE.starMarbleIvory);
-    g.box(B - 1, 0, pz - 2, B + 5, FLOOR_Y + 8, pz + 2, PALETTE.nightSlateDark);
-    g.box(B - 1, FLOOR_Y + 8, pz - 2, B + 3, PLATE, pz + 2, PALETTE.starMarbleIvory);
+    g.box(A - 5, 0, pz - 2, A + 1, FLOOR_Y + 8, pz + 2, PALETTE.nightSlateDark, 'ashlar');
+    g.box(A - 3, FLOOR_Y + 8, pz - 2, A + 1, PLATE, pz + 2, PALETTE.starMarbleIvory, 'ashlar');
+    g.box(B - 1, 0, pz - 2, B + 5, FLOOR_Y + 8, pz + 2, PALETTE.nightSlateDark, 'ashlar');
+    g.box(B - 1, FLOOR_Y + 8, pz - 2, B + 3, PLATE, pz + 2, PALETTE.starMarbleIvory, 'ashlar');
   }
   // Heavy grounded corner astronomical piers with bronze capitals
   for (const [cx, cz] of [
@@ -377,8 +377,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [A, D_WALL],
     [B, D_WALL],
   ]) {
-    g.box(cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 10, cz + 5, PALETTE.nightSlateDark);
-    g.box(cx - 4, FLOOR_Y + 10, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.starMarbleIvory);
+    g.box(cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 10, cz + 5, PALETTE.nightSlateDark, 'ashlar');
+    g.box(cx - 4, FLOOR_Y + 10, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.starMarbleIvory, 'ashlar');
     g.box(cx - 5, PLATE - 5, cz - 5, cx + 5, PLATE - 2, cz + 5, PALETTE.bronzeBright, 'metal');
   }
 
@@ -390,7 +390,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     ['front', D_WALL],
     ['rear', C],
   ]) {
-    const stamp = wallFrame(g, faceName, planeZ);
+    const stamp = (s => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar'))(wallFrame(g, faceName, planeZ));
     g.clear(MID_X - DOOR_HW, FLOOR_Y + 1, planeZ - 5, MID_X + DOOR_HW, DOOR_TOP, planeZ + 5);
     steppedPier(stamp, {
       center: MID_X - DOOR_HW - 2,
@@ -423,7 +423,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     ['left', A],
     ['right', B],
   ]) {
-    const stamp = wallFrame(g, faceName, planeX);
+    const stamp = (s => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar'))(wallFrame(g, faceName, planeX));
     g.clear(planeX - 5, FLOOR_Y + 1, MID_Z - DOOR_HW, planeX + 5, DOOR_TOP, MID_Z + DOOR_HW);
     steppedPier(stamp, {
       center: MID_Z - DOOR_HW - 2,
@@ -485,7 +485,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const ry = PLATE + step;
     const hw = EAVE_SPAN - step * 2;
     const col = step % 4 === 0 ? PALETTE.starMarbleIvory : PALETTE.nightSlateDark;
-    g.box(MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, col);
+    g.box(MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, col, 'ashlar');
     g.clear(MID_X - hw + 5, ry, MID_Z - hw + 5, MID_X + hw - 5, ry + 2, MID_Z + hw - 5);
   }
 
@@ -503,7 +503,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const rx = Math.round(MID_X + Math.cos(ang) * r);
       const rz = Math.round(MID_Z + Math.sin(ang) * r);
       const rCol = k % 2 === 0 ? PALETTE.bronzeBright : PALETTE.starMarbleIvory;
-      const mat = k % 2 === 0 ? 'metal' : undefined;
+      const mat = k % 2 === 0 ? 'metal' : 'ashlar';
       g.box(rx - 2, ry, rz - 2, rx + 2, ry + 2, rz + 2, rCol, mat);
     }
     if (s === 14 || s === 28 || s === DOME_H) {
@@ -550,8 +550,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const px = MID_X + sx * 33;
     const pz = MID_Z + sz * 33;
     // Grounded mirror pedestal pier
-    g.box(px - 4, 0, pz - 4, px + 4, FLOOR_Y + 14, pz + 4, PALETTE.nightSlateDark);
-    g.box(px - 3, FLOOR_Y + 14, pz - 3, px + 3, FLOOR_Y + 26, pz + 3, PALETTE.starMarbleIvory);
+    g.box(px - 4, 0, pz - 4, px + 4, FLOOR_Y + 14, pz + 4, PALETTE.nightSlateDark, 'ashlar');
+    g.box(px - 3, FLOOR_Y + 14, pz - 3, px + 3, FLOOR_Y + 26, pz + 3, PALETTE.starMarbleIvory, 'ashlar');
     g.box(px - 4, FLOOR_Y + 26, pz - 4, px + 4, FLOOR_Y + 28, pz + 4, PALETTE.bronzeBright, 'metal');
     // Angled bronze refraction mirror frame & crystal focus lamp
     const lCol = (sx * sz) > 0 ? PALETTE.lampStarCore : PALETTE.lampPrismViolet;

@@ -521,6 +521,12 @@ function _w8aOrig_build(ctx = {}) {
     },
   });
 
+  _w13WrapBones(
+    builder,
+    () => 'scale',
+    (_n, _r, _g, _b, p) => p,
+  );
+
   const add = sculptor(builder);
 
   // 1. Spine 0 (Sleek Metallic Thorax & Luminous Silver Keel strictly touching y = 0)
@@ -902,4 +908,37 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

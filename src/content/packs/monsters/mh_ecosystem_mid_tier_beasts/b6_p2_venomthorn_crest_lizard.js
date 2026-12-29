@@ -554,6 +554,8 @@ function _w7b_orig_build(ctx = {}) {
         n.rotation.x += isFlare
           ? 0.56 * (0.5 + 0.5 * Math.sin(t * 6.8))
           : 0.05 * (0.5 + 0.5 * Math.sin(t * 2.0));
+
+
       } else if (n.name === 'frill_L' || n.name === 'frill_R') {
         const s = n.name.endsWith('_R') ? 1 : -1;
         // Flare wide forward during venom spit / roar, fold back sleekly when prowling
@@ -671,6 +673,45 @@ function _w7b_orig_build(ctx = {}) {
       }
     });
   };
+  const _pbrOrigBone = builder.bone.bind(builder);
+  builder.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x1e2e24, 'scale'], [0x2c4536, 'scale'], [0x3d614b, 'scale'], [0x4f7a5e, 'scale'], [0x6b9c52, 'scale'], [0xa8ba8c, 'scale'], [0x6e265f, 'scale'], [0x8c387a, 'scale'], [0xb84ca1, 'scale'], [0x9df25c, 'emissive_rune'], [0xe8e2c8, 'plaster'], [0x7d3666, 'skin_living'], [0x96457c, 'skin_living'], [0xb85896, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const add = sculptor(builder);
 
   // 1. Pelvis: Lean Agile Stalker Hips with Dorsal Venom Thorns

@@ -5,14 +5,14 @@
  *
  * Walnut Rye Hearth Loaf (核桃黑麦包):
  * - Thick elongated oak bread-cutting board with carved handle and hanging hole
- *   strictly grounded at y = 0 (`matte_voxel`).
+ *   strictly grounded at y = 0 (`timber`).
  * - Stone-hearth cross-scored dark-brown walnut rye boule dusted with flour,
  *   cleanly sliced on one side to expose porous sourdough crumb studded with
  *   toasted walnut kernels, accompanied by two leaning thick rye slices (one
  *   lightly spread with salted butter).
  * - Paired with a small white porcelain butter dish holding a block of salted
- *   golden butter (`glazed_ceramic`) and a riveted wood-handled serrated steel
- *   bread knife resting along the front edge (`metallic_forged` + `matte_voxel`).
+ *   golden butter (`glaze`) and a riveted wood-handled serrated steel
+ *   bread knife resting along the front edge (`forged_metal` + `timber`).
  */
 
 import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -131,7 +131,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'forged_metal') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -176,7 +176,7 @@ function buildOakCuttingBoard(g, pal) {
         if (isBevel) col = pal.boardDark(x, y, z);
         else if (grain % 4 === 0) col = pal.boardGrain(x, y, z);
         else if (hash3D(x, y, z, 19) > 0.72) col = pal.boardLight(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -227,7 +227,7 @@ function buildWalnutRyeLoafAndSlices(g, pal) {
 
         const isCutFace = x === 30 && ell < 0.86 && y >= 4;
         if (isCutFace) {
-          g.set(x, y, z, pickRyeCrumbColor(x, y, z, pal), 'matte_voxel');
+          g.set(x, y, z, pickRyeCrumbColor(x, y, z, pal), 'plaster');
           continue;
         }
 
@@ -239,7 +239,7 @@ function buildWalnutRyeLoafAndSlices(g, pal) {
         else if (isFlourDust) col = pal.flourDust(x, y, z);
         else if (y <= 4 || n < 0.25) col = pal.crustChar(x, y, z);
         else if (n > 0.62) col = pal.crustMid(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'plaster');
       }
     }
   }
@@ -272,12 +272,12 @@ function buildWalnutRyeLoafAndSlices(g, pal) {
           const isButterSpread = sl.buttered && th === sl.thickness && !isOuterCrust
             && h >= 4 && h <= 8 && Math.abs(dz) <= 3.2;
           if (isButterSpread) {
-            g.set(wx, wy, wz, pal.butterGold(wx, wy, wz), 'glazed_ceramic');
+            g.set(wx, wy, wz, pal.butterGold(wx, wy, wz), 'glaze');
             continue;
           }
 
           const col = isOuterCrust ? pal.crustDark(wx, wy, wz) : pickRyeCrumbColor(wx, wy, wz, pal);
-          g.set(wx, wy, wz, col, 'matte_voxel');
+          g.set(wx, wy, wz, col, 'plaster');
         }
       }
     }
@@ -290,14 +290,14 @@ function buildWalnutRyeLoafAndSlices(g, pal) {
   ];
   for (let i = 0; i < crumbs.length; i += 1) {
     const [cx, cy, cz] = crumbs[i];
-    g.set(cx, cy, cz, i % 3 === 0 ? pal.walnutKernel(cx, cy, cz) : pal.crumbMid(cx, cy, cz), 'matte_voxel');
+    g.set(cx, cy, cz, i % 3 === 0 ? pal.walnutKernel(cx, cy, cz) : pal.crumbMid(cx, cy, cz), 'plaster');
   }
 }
 
 /**
  * Stamps the small white porcelain butter dish with a glossy salted butter
- * block (`glazed_ceramic`) and the wood-handled serrated steel bread knife
- * (`metallic_forged` + `matte_voxel`).
+ * block (`glaze`) and the wood-handled serrated steel bread knife
+ * (`forged_metal` + `timber`).
  */
 function buildButterDishAndBreadKnife(g, pal) {
   // 1. Small oval white porcelain butter dish (gy = 3..5)
@@ -314,7 +314,7 @@ function buildButterDishAndBreadKnife(g, pal) {
         const z = BUTTER_CZ + dz;
         const isCobaltRim = y === 5;
         const col = isCobaltRim ? pal.porcelainCobalt(x, y, z) : pal.porcelainWhite(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -328,14 +328,14 @@ function buildButterDishAndBreadKnife(g, pal) {
         const isSaltFlake = y === 7 && hash3D(x, y, z, 191) > 0.82;
         const col = isSaltFlake ? pal.saltFlake(x, y, z)
           : (y === 7 ? pal.butterBright(x, y, z) : pal.butterGold(x, y, z));
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
   // Freshly sliced butter pat resting beside the block at dx = 3..4
   for (let y = 4; y <= 6; y += 1) {
     for (let dz = -2; dz <= 1; dz += 1) {
-      g.set(BUTTER_CX + 4, y, BUTTER_CZ + dz, pal.butterBright(BUTTER_CX + 4, y, BUTTER_CZ + dz), 'glazed_ceramic');
+      g.set(BUTTER_CX + 4, y, BUTTER_CZ + dz, pal.butterBright(BUTTER_CX + 4, y, BUTTER_CZ + dz), 'glaze');
     }
   }
 
@@ -350,13 +350,13 @@ function buildButterDishAndBreadKnife(g, pal) {
       // Sawtooth serration notches along the +Z cutting edge (z === kz + 1)
       if (z === kz + 1 && x >= 27 && x <= 42 && x % 2 === 1) continue;
       const col = z === kz - 1 ? pal.steelSpine(x, 3, z) : pal.steelBright(x, 3, z);
-      g.set(x, 3, z, col, 'metallic_forged');
+      g.set(x, 3, z, col, 'forged_metal');
     }
   }
   // Steel bolster collar (x = 45)
   for (let z = kz - 1; z <= kz + 1; z += 1) {
-    g.set(45, 3, z, pal.steelSpine(45, 3, z), 'metallic_forged');
-    g.set(45, 4, z, pal.steelBright(45, 4, z), 'metallic_forged');
+    g.set(45, 3, z, pal.steelSpine(45, 3, z), 'forged_metal');
+    g.set(45, 4, z, pal.steelBright(45, 4, z), 'forged_metal');
   }
   // Ergonomic dark-walnut wooden knife handle with brass rivets (x = 46..56)
   for (let x = 46; x <= 56; x += 1) {
@@ -365,10 +365,10 @@ function buildButterDishAndBreadKnife(g, pal) {
         if (x === 56 && Math.abs(z - kz) > 0) continue;
         const isRivet = y === 4 && z === kz && (x === 48 || x === 52);
         if (isRivet) {
-          g.set(x, y, z, pal.brassRivet(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.brassRivet(x, y, z), 'brass');
         } else {
           const col = y === 4 ? pal.handleWarm(x, y, z) : pal.handleDark(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -382,6 +382,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     boardDark: paint('timber', 0x6b4728),

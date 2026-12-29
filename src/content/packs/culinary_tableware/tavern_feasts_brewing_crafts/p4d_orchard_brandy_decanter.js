@@ -5,15 +5,15 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_orchard_brandy_decanter` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Brass-rimmed dark walnut liquor tray with corner gallery trim and end
- *   handles (`matte_voxel` + `metallic_forged`), grounded strictly flush at
+ *   handles (`plaster` + `forged_metal`), grounded strictly flush at
  *   y = 0 across both LOD0 and LOD1.
  * - Square-shouldered cut-crystal brandy decanter with diamond-cut facets,
  *   brass neck collar, and faceted crystal stopper filled with glowing warm
- *   amber-mahogany orchard brandy (`translucent_crystal`).
+ *   amber-mahogany orchard brandy (`glass`).
  * - Paired with a wide-bowled tulip crystal brandy snifter containing a pour
  *   of orchard brandy, plus a tiny hammered brass tasting dish holding dried
- *   apricot halves and dried orchard pear slices (`glazed_ceramic` +
- *   `matte_voxel`).
+ *   apricot halves and dried orchard pear slices (`glaze` +
+ *   `plaster`).
  */
 
 import {
@@ -109,7 +109,7 @@ function buildBrassRimmedWalnutTray(g, pal, isLod1) {
           : grain
             ? pal.walnutGrain(x, y, z)
             : pal.walnutMain(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
 
       // Forged brass gallery rim (`gy = 3..4`)
@@ -120,10 +120,10 @@ function buildBrassRimmedWalnutTray(g, pal, isLod1) {
           ((dx + 30) % 4 === 0) ||
           ((dz + 20) % 4 === 0);
         if (isRailPost && inBounds(x, 3, z)) {
-          g.set(x, 3, z, pal.brassDark(x, 3, z), 'metallic_forged');
+          g.set(x, 3, z, pal.brassDark(x, 3, z), 'brass');
         }
         if (inBounds(x, 4, z)) {
-          g.set(x, 4, z, pal.brassBright(x, 4, z), 'metallic_forged');
+          g.set(x, 4, z, pal.brassBright(x, 4, z), 'brass');
         }
       }
     }
@@ -136,10 +136,10 @@ function buildBrassRimmedWalnutTray(g, pal, isLod1) {
       const hx = CX + side * (isEndPost ? 24 : 25);
       const hz = CZ + dz;
       if (inBounds(hx, 5, hz)) {
-        g.set(hx, 5, hz, pal.brassBright(hx, 5, hz), 'metallic_forged');
+        g.set(hx, 5, hz, pal.brassBright(hx, 5, hz), 'brass');
       }
       if (isEndPost && inBounds(hx, 4, hz)) {
-        g.set(hx, 4, hz, pal.brassDark(hx, 4, hz), 'metallic_forged');
+        g.set(hx, 4, hz, pal.brassDark(hx, 4, hz), 'brass');
       }
     }
   }
@@ -148,7 +148,7 @@ function buildBrassRimmedWalnutTray(g, pal, isLod1) {
 /**
  * Builds the square-shouldered cut-crystal brandy decanter with diamond-cut
  * facets, brass neck collar, and faceted crystal stopper (`gy = 3..40`), filled
- * with warm amber-mahogany orchard brandy (`translucent_crystal`).
+ * with warm amber-mahogany orchard brandy (`glass`).
  */
 function buildCrystalBrandyDecanter(g, pal, isLod1) {
   const dx0 = CX - 10;
@@ -185,11 +185,7 @@ function buildCrystalBrandyDecanter(g, pal, isLod1) {
             y <= 21 &&
             (((dx + y) % 4 === 0) || ((dz - y) % 4 === 0));
           const col = isFacet ? pal.crystalSparkle(x, y, z) : pal.crystalClear(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y <= 19) {
-          // Glowing amber-mahogany orchard brandy filling the decanter
-          const col = y >= 17 ? pal.brandyAmberTop(x, y, z) : pal.brandyMahogany(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -207,9 +203,9 @@ function buildCrystalBrandyDecanter(g, pal, isLod1) {
         const z = dz0 + dz;
         if (!inBounds(x, y, z)) continue;
         if (y === 27 && r >= rOut - 0.9) {
-          g.set(x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.brassBright(x, y, z), 'brass');
         } else {
-          g.set(x, y, z, pal.crystalClear(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.crystalClear(x, y, z), 'glass');
         }
       }
     }
@@ -237,7 +233,7 @@ function buildCrystalBrandyDecanter(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         const isRidge = !isLod1 && (Math.abs(dx) === Math.abs(dz) || y === 36 || y === 37);
         const col = isRidge ? pal.crystalSparkle(x, y, z) : pal.crystalClear(x, y, z);
-        g.set(x, y, z, col, 'translucent_crystal');
+        g.set(x, y, z, col, 'glass');
       }
     }
   }
@@ -265,7 +261,7 @@ function buildCrystalBrandySnifter(g, pal, isLod1) {
       [8, 2.4],
     ],
     pal.crystalClear,
-    'translucent_crystal',
+    'glass',
   );
 
   // Wide-bowled tulip snifter (`gy = 9..22`)
@@ -289,10 +285,7 @@ function buildCrystalBrandySnifter(g, pal, isLod1) {
         if (r >= rIn || y === 9) {
           const isHighlight = !isLod1 && (y === 22 || (dx > 0 && dz < 0 && r > rOut - 0.9));
           const col = isHighlight ? pal.crystalSparkle(x, y, z) : pal.crystalClear(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y >= 10 && y <= 14) {
-          const col = y === 14 ? pal.brandyAmberTop(x, y, z) : pal.brandyMahogany(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -317,7 +310,7 @@ function buildBrassFruitDish(g, pal, isLod1) {
       [4, 5.8],
     ],
     pal.brassDark,
-    'metallic_forged',
+    'brass',
   );
   for (let dz = -6; dz <= 6; dz += 1) {
     for (let dx = -6; dx <= 6; dx += 1) {
@@ -326,7 +319,7 @@ function buildBrassFruitDish(g, pal, isLod1) {
       const x = fx + dx;
       const z = fz + dz;
       if (inBounds(x, 5, z)) {
-        g.set(x, 5, z, pal.brassBright(x, 5, z), 'metallic_forged');
+        g.set(x, 5, z, pal.brassBright(x, 5, z), 'brass');
       }
     }
   }
@@ -348,7 +341,7 @@ function buildBrassFruitDish(g, pal, isLod1) {
           if (!inBounds(x, y, z)) continue;
           const isCenterDimple = !isLod1 && dy === 1 && r < 0.7;
           const col = isCenterDimple ? pal.apricotDeep(x, y, z) : pal.apricotOrange(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -378,9 +371,9 @@ function buildBrassFruitDish(g, pal, isLod1) {
         } else {
           col = pal.pearFlesh(x, p.y, z);
         }
-        g.set(x, p.y, z, col, 'matte_voxel');
+        g.set(x, p.y, z, col, 'plaster');
         if (p.y === 6 && inBounds(x, 5, z)) {
-          g.set(x, 5, z, pal.pearFlesh(x, 5, z), 'matte_voxel');
+          g.set(x, 5, z, pal.pearFlesh(x, 5, z), 'plaster');
         }
       }
     }
@@ -400,6 +393,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     walnutMain: paint('timber', 0x5c3a24),
@@ -501,7 +496,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'brass', 'glass', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
@@ -518,3 +513,23 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const dryShellOnly = true;
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: `${ASSET_ID}_decanter`,
+    kind: 'brandy_decanter',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 0.75,
+  }),
+  Object.freeze({
+    id: `${ASSET_ID}_snifter`,
+    kind: 'brandy_snifter',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 0.25,
+  }),
+]);

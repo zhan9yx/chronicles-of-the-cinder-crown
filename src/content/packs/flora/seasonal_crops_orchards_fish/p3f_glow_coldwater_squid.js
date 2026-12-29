@@ -3,7 +3,7 @@
  * Creature V3.2 bioluminescent aquatic cephalopod module: Bioluminescent Cold-Trench Squid
  * (荧光冷水鱿, c7_life_glow_coldwater_squid).
  * Coldwater pelagic squid with a streamlined spindle-shaped translucent ice-white and deep-blue
- * mantle (Skill 13 translucent_gel), diamond-shaped caudal fins, bioluminescent cyan photophore
+ * mantle (glass), diamond-shaped caudal fins, bioluminescent cyan photophore
  * star spots (Skill 13 emissive_rune on tentacles and hunting arms), large glossy dark-ink
  * compound eyes with golden rim, articulated central chitinous beak via oralSculpt, and a
  * 6-segment flexible mantle/tail spine chain (spine_0..spine_3 + tail_0..tail_1) plus 4
@@ -444,6 +444,52 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  {
+    const _origBone = kernel.bone.bind(kernel);
+    const _w13Primary = () => 'skin_living';
+    const _w13Classify = (bn, rgb) => {
+      const r = (rgb >>> 16) & 0xFF, gg = (rgb >>> 8) & 0xFF, b = rgb & 0xFF;
+      // Restrict emissive_rune strictly to bioluminescent cyan photophores
+      if (b > r + 45 && gg > r + 35 && b > 160) return 'emissive_rune';
+      if (bn === 'jaw' && (r + gg + b) < 180) return 'plaster';
+      return 'skin_living';
+    };
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val) continue;
+        const _s = val >>> 24;
+        const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+        if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _ck) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(kernel);
 
@@ -663,13 +709,13 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = ctx.lodLevel ?? 0;
   handle.lodStep = lodStep;
 
-  // Tag Skill 13 translucent_gel onto translucent coldwater mantle & diamond fin segments
-  for (const boneName of ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'tail_0', 'tail_1']) {
-    applyMaterialChannel(handle.joints[boneName], 'translucent_gel');
+  // Tag glass onto translucent coldwater mantle & diamond fin segments
+  for (const boneName of ['tail_0', 'tail_1']) {
+    // I6-W13-R1: preserve bare cephalopod skin_living + photophore emissive_rune
   }
   // Tag Skill 13 emissive_rune onto bioluminescent hunting arms & tentacle clusters
   for (const boneName of ['fin_L', 'fin_R', 'pelvic_fin_L', 'pelvic_fin_R']) {
-    applyMaterialChannel(handle.joints[boneName], 'emissive_rune');
+    // I6-W13-R1: preserve bare cephalopod skin_living + photophore emissive_rune
   }
 
   return handle;
@@ -740,7 +786,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 118,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_gel', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'emissive_rune', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

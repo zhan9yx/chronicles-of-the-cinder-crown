@@ -198,7 +198,7 @@ const SHELL_CORAL = paint('scale', 0xc45e41);
 const SHELL_RUST = paint('scale', 0x8f3e2b);
 const SHELL_SAND = paint('plaster', 0xdec49b);
 const STERNUM_CREAM = paint('plaster', 0xe8d9be);
-const CLAW_TERRACOTTA = paint('glaze', 0xd66842);
+const CLAW_TERRACOTTA = paint('scale', 0xd66842);
 const CLAW_TIP = paint('ashlar', 0xf2e8d5);
 const LEG_BAND = paint('scale', 0xa6633f);
 const EYE_STALK = paint('plaster', 0xd4a674);
@@ -499,6 +499,22 @@ function _w8aOrig_build(ctx = {}) {
       }
     },
   });
+
+  const _crabPal = [
+    0xc99a63, 'scale', 0xc45e41, 'scale', 0x8f3e2b, 'scale', 0xd66842, 'scale', 0xa6633f, 'scale',
+    0xdec49b, 'plaster', 0xe8d9be, 'plaster', 0xf2e8d5, 'plaster', 0xd4a674, 'plaster',
+    0x9c5746, 'skin_living', 0xb56b57, 'skin_living', 0xd18a71, 'skin_living',
+  ];
+  _w13WrapBones(
+    builder,
+    () => 'scale',
+    (n, r, g, b) => {
+      const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      const m = _i6w13SemPick(rgb, _crabPal, 'scale');
+      if (m === 'skin_living' && !/head|mouth|jaw|torso/i.test(n)) return 'scale';
+      return m;
+    },
+  );
 
   const { part: add, eyeSet } = createEyeSculptor(builder);
 
@@ -901,4 +917,51 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
 }

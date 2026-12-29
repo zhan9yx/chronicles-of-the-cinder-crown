@@ -197,12 +197,12 @@ function buildPavilionWindow(g, { face, plane, centerU, y0, halfW, height, paneR
     const zMin = Math.min(plane - 5, plane + outDir * proj);
     const zMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
-    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), MAT.timberMid);
-    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), MAT.timberDark);
-    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, MAT.timberDark);
-    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, MAT.timberDark);
-    g.box(centerU, y0, plane, centerU, y1, plane + outDir * 1, MAT.timberWarm);
-    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * 1, MAT.timberWarm);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), MAT.timberMid, 'timber');
+    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), MAT.timberDark, 'timber');
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, MAT.timberDark, 'timber');
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, MAT.timberDark, 'timber');
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * 1, MAT.timberWarm, 'timber');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * 1, MAT.timberWarm, 'timber');
     paneRecords.push({
       x: centerU,
       y: (y0 + y1) * 0.5,
@@ -216,12 +216,12 @@ function buildPavilionWindow(g, { face, plane, centerU, y0, halfW, height, paneR
     const xMin = Math.min(plane - 5, plane + outDir * proj);
     const xMax = Math.max(plane - 5, plane + outDir * proj);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
-    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, MAT.timberMid);
-    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, MAT.timberDark);
-    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, MAT.timberDark);
-    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, MAT.timberDark);
-    g.box(plane, y0, centerU, plane + outDir * 1, y1, centerU, MAT.timberWarm);
-    g.box(plane, midY, centerU - halfW, plane + outDir * 1, midY, centerU + halfW, MAT.timberWarm);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, MAT.timberMid, 'timber');
+    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, MAT.timberDark, 'timber');
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, MAT.timberDark, 'timber');
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, MAT.timberDark, 'timber');
+    g.box(plane, y0, centerU, plane + outDir * 1, y1, centerU, MAT.timberWarm, 'timber');
+    g.box(plane, midY, centerU - halfW, plane + outDir * 1, midY, centerU + halfW, MAT.timberWarm, 'timber');
     paneRecords.push({
       x: plane + outDir * (proj + 0.2),
       y: (y0 + y1) * 0.5,
@@ -236,15 +236,15 @@ function buildPavilionWindow(g, { face, plane, centerU, y0, halfW, height, paneR
 
 function buildCornerWeaponRackAndCrate(g, cx, cz) {
   // Grounded stone corner bastion pad (gy = 0)
-  g.box(cx - 5, 0, cz - 5, cx + 5, GRADE, cz + 5, MAT.stoneDark);
+  g.box(cx - 5, 0, cz - 5, cx + 5, GRADE, cz + 5, MAT.stoneDark, 'ashlar');
   // Supply crate
-  g.box(cx - 4, GRADE + 1, cz - 4, cx + 2, GRADE + 9, cz + 2, MAT.crateSand);
+  g.box(cx - 4, GRADE + 1, cz - 4, cx + 2, GRADE + 9, cz + 2, MAT.crateSand, 'timber');
   g.box(cx - 3, GRADE + 5, cz - 4, cx + 1, GRADE + 6, cz + 3, MAT.ironDark, 'metal');
   // Timber weapon & shield rack with iron-bossed red expedition shield & spears
-  g.box(cx + 2, GRADE + 1, cz - 3, cx + 4, GRADE + 20, cz - 1, MAT.timberDark);
-  g.box(cx - 2, GRADE + 10, cz + 1, cx + 4, GRADE + 18, cz + 4, MAT.shieldRed);
+  g.box(cx + 2, GRADE + 1, cz - 3, cx + 4, GRADE + 20, cz - 1, MAT.timberDark, 'timber');
+  g.box(cx - 2, GRADE + 10, cz + 1, cx + 4, GRADE + 18, cz + 4, MAT.shieldRed, 'timber');
   g.box(cx, GRADE + 13, cz + 3, cx + 2, GRADE + 15, cz + 5, MAT.bronzeBright, 'metal');
-  g.box(cx + 3, GRADE + 2, cz + 2, cx + 3, GRADE + 26, cz + 2, MAT.timberWarm);
+  g.box(cx + 3, GRADE + 2, cz + 2, cx + 3, GRADE + 26, cz + 2, MAT.timberWarm, 'timber');
   g.box(cx + 3, GRADE + 27, cz + 2, cx + 3, GRADE + 30, cz + 2, MAT.ironDark, 'metal');
 }
 
@@ -258,11 +258,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const rearStamp = wallFrame(g, 'rear', C);
   const leftStamp = wallFrame(g, 'left', A);
   const rightStamp = wallFrame(g, 'right', B);
+  const pierStamp = (s) => (u0, v0, d0, u1, v1, d1, c, k) =>
+    s(u0, v0, d0, u1, v1, d1, c, k || (c === PALETTE.stoneLight ? 'ashlar' : 'timber'));
+  const archStamp = (s) => (u0, v0, d0, u1, v1, d1, c, k) =>
+    s(u0, v0, d0, u1, v1, d1, c, k || (c === PALETTE.bronzeBright ? 'brass' : 'ashlar'));
 
   // 1. Dressed-Stone Outpost Plinth & 4-Directional Stone Approach Steps (100% solid to gy = 0)
-  g.box(A - 10, 0, C - 10, B + 10, 6, D_WALL + 10, MAT.stoneDark);
-  g.box(A - 8, 7, C - 8, B + 8, GRADE - 2, D_WALL + 8, MAT.mossStone);
-  g.box(A - 6, GRADE - 1, C - 6, B + 6, GRADE, D_WALL + 6, MAT.stoneLight);
+  g.box(A - 10, 0, C - 10, B + 10, 6, D_WALL + 10, MAT.stoneDark, 'ashlar');
+  g.box(A - 8, 7, C - 8, B + 8, GRADE - 2, D_WALL + 8, MAT.mossStone, 'stone');
+  g.box(A - 6, GRADE - 1, C - 6, B + 6, GRADE, D_WALL + 6, MAT.stoneLight, 'ashlar');
 
   // 4-directional stone approach steps grounded to gy = 0
   for (let s = 0; s < 3; s++) {
@@ -270,52 +274,52 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const hw = 18 + s * 2;
     const d0 = 7 + s * 3;
     const d1 = d0 + 2;
-    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid);
-    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid);
-    g.box(A - d1, 0, MID_Z - hw, A - d0, sy, MID_Z + hw, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid);
-    g.box(B + d0, 0, MID_Z - hw, B + d1, sy, MID_Z + hw, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid);
+    g.box(MID_X - hw, 0, D_WALL + d0, MID_X + hw, sy, D_WALL + d1, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid, 'ashlar');
+    g.box(MID_X - hw, 0, C - d1, MID_X + hw, sy, C - d0, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid, 'ashlar');
+    g.box(A - d1, 0, MID_Z - hw, A - d0, sy, MID_Z + hw, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid, 'ashlar');
+    g.box(B + d0, 0, MID_Z - hw, B + d1, sy, MID_Z + hw, s % 2 === 0 ? MAT.stoneLight : MAT.stoneMid, 'ashlar');
   }
 
   // 2. Thick Stone Half-Parapet Walls (FLOOR1_Y .. MID_Y) + Timber-Framed Upper Pavilion Walls (MID_Y .. PLATE)
-  g.box(A, FLOOR1_Y + 1, C, B, MID_Y, C + 5, MAT.stoneMid);
-  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, MID_Y, D_WALL, MAT.stoneMid);
-  g.box(A, FLOOR1_Y + 1, C, A + 5, MID_Y, D_WALL, MAT.stoneMid);
-  g.box(B - 5, FLOOR1_Y + 1, C, B, MID_Y, D_WALL, MAT.stoneMid);
+  g.box(A, FLOOR1_Y + 1, C, B, MID_Y, C + 5, MAT.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, MID_Y, D_WALL, MAT.stoneMid, 'ashlar');
+  g.box(A, FLOOR1_Y + 1, C, A + 5, MID_Y, D_WALL, MAT.stoneMid, 'ashlar');
+  g.box(B - 5, FLOOR1_Y + 1, C, B, MID_Y, D_WALL, MAT.stoneMid, 'ashlar');
 
-  g.box(A, MID_Y + 1, C, B, PLATE, C + 4, MAT.timberMid);
-  g.box(A, MID_Y + 1, D_WALL - 4, B, PLATE, D_WALL, MAT.timberMid);
-  g.box(A, MID_Y + 1, C, A + 4, PLATE, D_WALL, MAT.timberMid);
-  g.box(B - 4, MID_Y + 1, C, B, PLATE, D_WALL, MAT.timberMid);
+  g.box(A, MID_Y + 1, C, B, PLATE, C + 4, MAT.timberMid, 'timber');
+  g.box(A, MID_Y + 1, D_WALL - 4, B, PLATE, D_WALL, MAT.timberMid, 'timber');
+  g.box(A, MID_Y + 1, C, A + 4, PLATE, D_WALL, MAT.timberMid, 'timber');
+  g.box(B - 4, MID_Y + 1, C, B, PLATE, D_WALL, MAT.timberMid, 'timber');
 
   // Dressed stone & timber interior floor
-  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, MAT.stoneDark);
-  g.box(A + 10, FLOOR1_Y, C + 10, B - 10, FLOOR1_Y, D_WALL - 10, MAT.timberMid);
+  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, MAT.stoneDark, 'ashlar');
+  g.box(A + 10, FLOOR1_Y, C + 10, B - 10, FLOOR1_Y, D_WALL - 10, MAT.timberMid, 'timber');
 
   // Bold horizontal coping ledges & timber cornice bands on all 4 facades
-  for (const [by, col, proj] of [
-    [FLOOR1_Y + 6, MAT.stoneLight, 3],
-    [MID_Y - 2, MAT.stoneLight, 4],
-    [PLATE - 4, MAT.timberDark, 5],
+  for (const [by, col, proj, matKey] of [
+    [FLOOR1_Y + 6, MAT.stoneLight, 3, 'ashlar'],
+    [MID_Y - 2, MAT.stoneLight, 4, 'ashlar'],
+    [PLATE - 4, MAT.timberDark, 5, 'timber'],
   ]) {
-    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
-    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
-    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col);
-    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col);
+    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col, matKey);
+    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col, matKey);
+    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col, matKey);
+    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col, matKey);
   }
 
   // Heavy stepped stone-base & timber corner/bay piers + diagonal eave knee-braces on all 4 facades (gy = 0)
   for (const px of [A + 3, A + 32, MID_X - 18, MID_X + 18, B - 32, B - 3]) {
-    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
-    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
+    steppedPier(pierStamp(frontStamp), { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
+    steppedPier(pierStamp(rearStamp), { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
     // Projecting diagonal eave support struts
-    g.box(px - 1, PLATE - 12, D_WALL + 1, px + 1, PLATE - 5, D_WALL + 6, MAT.timberWarm);
-    g.box(px - 1, PLATE - 12, C - 6, px + 1, PLATE - 5, C - 1, MAT.timberWarm);
+    g.box(px - 1, PLATE - 12, D_WALL + 1, px + 1, PLATE - 5, D_WALL + 6, MAT.timberWarm, 'timber');
+    g.box(px - 1, PLATE - 12, C - 6, px + 1, PLATE - 5, C - 1, MAT.timberWarm, 'timber');
   }
   for (const pz of [C + 3, C + 32, MID_Z - 18, MID_Z + 18, D_WALL - 32, D_WALL - 3]) {
-    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
-    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
-    g.box(A - 6, PLATE - 12, pz - 1, A - 1, PLATE - 5, pz + 1, MAT.timberWarm);
-    g.box(B + 1, PLATE - 12, pz - 1, B + 6, PLATE - 5, pz + 1, MAT.timberWarm);
+    steppedPier(pierStamp(leftStamp), { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
+    steppedPier(pierStamp(rightStamp), { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.stoneLight });
+    g.box(A - 6, PLATE - 12, pz - 1, A - 1, PLATE - 5, pz + 1, MAT.timberWarm, 'timber');
+    g.box(B + 1, PLATE - 12, pz - 1, B + 6, PLATE - 5, pz + 1, MAT.timberWarm, 'timber');
   }
 
   // Corner exterior heavy sentinel timber posts + weapon/shield racks & crates grounded to gy = 0
@@ -342,7 +346,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [leftStamp, MID_Z],
     [rightStamp, MID_Z],
   ]) {
-    archRing(stamp, {
+    archRing(archStamp(stamp), {
       center,
       spring: FLOOR1_Y + 26,
       radius: 11,
@@ -368,30 +372,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const z0 = C - 12 + inset;
     const z1 = D_WALL + 12 - inset;
     const mat = dy % 3 === 0 ? MAT.shingleDark : dy % 3 === 1 ? MAT.shingleMid : MAT.shingleLight;
-    g.box(x0, y, z0, x1, y, z0 + 4, mat);
-    g.box(x0, y, z1 - 4, x1, y, z1, mat);
-    g.box(x0, y, z0, x0 + 4, y, z1, mat);
-    g.box(x1 - 4, y, z0, x1, y, z1, mat);
+    g.box(x0, y, z0, x1, y, z0 + 4, mat, 'tile');
+    g.box(x0, y, z1 - 4, x1, y, z1, mat, 'tile');
+    g.box(x0, y, z0, x0 + 4, y, z1, mat, 'tile');
+    g.box(x1 - 4, y, z0, x1, y, z1, mat, 'tile');
   }
 
   // Upper eave clerestory collar & second hipped timber-shingle roof tier (TIER2_Y .. CUPOLA_Y)
-  g.box(MID_X - 36, TIER2_Y, MID_Z - 36, MID_X + 36, TIER2_Y + 4, MID_Z + 36, MAT.timberDark);
+  g.box(MID_X - 36, TIER2_Y, MID_Z - 36, MID_X + 36, TIER2_Y + 4, MID_Z + 36, MAT.timberDark, 'timber');
   const upperSteps = CUPOLA_Y - (TIER2_Y + 4); // 12
   for (let dy = 0; dy <= upperSteps; dy++) {
     const y = TIER2_Y + 4 + dy;
     const half = 40 - Math.round((dy / upperSteps) * 20);
     const mat = dy % 2 === 0 ? MAT.shingleDark : MAT.shingleMid;
-    g.box(MID_X - half, y, MID_Z - half, MID_X + half, y, MID_Z + half, mat);
+    g.box(MID_X - half, y, MID_Z - half, MID_X + half, y, MID_Z + half, mat, 'tile');
   }
 
   // 5. Tall Bronze-Bell Lookout Beacon Cupola & Copper Spire (CUPOLA_Y .. SPIRE_TOP)
   const cw = 18;
-  g.box(MID_X - cw, CUPOLA_Y, MID_Z - cw, MID_X + cw, CUPOLA_TOP, MID_Z - cw + 3, MAT.timberDark);
-  g.box(MID_X - cw, CUPOLA_Y, MID_Z + cw - 3, MID_X + cw, CUPOLA_TOP, MID_Z + cw, MAT.timberDark);
-  g.box(MID_X - cw, CUPOLA_Y, MID_Z - cw, MID_X - cw + 3, CUPOLA_TOP, MID_Z + cw, MAT.timberDark);
-  g.box(MID_X + cw - 3, CUPOLA_Y, MID_Z - cw, MID_X + cw, CUPOLA_TOP, MID_Z + cw, MAT.timberDark);
-  g.box(MID_X - cw - 2, CUPOLA_Y, MID_Z - cw - 2, MID_X + cw + 2, CUPOLA_Y + 2, MID_Z + cw + 2, MAT.stoneLight);
-  g.box(MID_X - cw - 2, CUPOLA_TOP - 2, MID_Z - cw - 2, MID_X + cw + 2, CUPOLA_TOP, MID_Z + cw + 2, MAT.timberDark);
+  g.box(MID_X - cw, CUPOLA_Y, MID_Z - cw, MID_X + cw, CUPOLA_TOP, MID_Z - cw + 3, MAT.timberDark, 'timber');
+  g.box(MID_X - cw, CUPOLA_Y, MID_Z + cw - 3, MID_X + cw, CUPOLA_TOP, MID_Z + cw, MAT.timberDark, 'timber');
+  g.box(MID_X - cw, CUPOLA_Y, MID_Z - cw, MID_X - cw + 3, CUPOLA_TOP, MID_Z + cw, MAT.timberDark, 'timber');
+  g.box(MID_X + cw - 3, CUPOLA_Y, MID_Z - cw, MID_X + cw, CUPOLA_TOP, MID_Z + cw, MAT.timberDark, 'timber');
+  g.box(MID_X - cw - 2, CUPOLA_Y, MID_Z - cw - 2, MID_X + cw + 2, CUPOLA_Y + 2, MID_Z + cw + 2, MAT.stoneLight, 'ashlar');
+  g.box(MID_X - cw - 2, CUPOLA_TOP - 2, MID_Z - cw - 2, MID_X + cw + 2, CUPOLA_TOP, MID_Z + cw + 2, MAT.timberDark, 'timber');
 
   // Suspended cast-bronze watch bell inside the cupola
   g.box(MID_X, CUPOLA_TOP - 8, MID_Z, MID_X, CUPOLA_TOP - 2, MID_Z, MAT.ironDark, 'metal');
@@ -484,27 +488,27 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 8. Walkable 1-Story Outpost Interior: Terrain Sand-Table, Duty Benches & Hanging Map Boards
   // Central sculpted terrain sand-table
-  g.box(MID_X - 18, FLOOR1_Y + 1, MID_Z - 14, MID_X + 18, FLOOR1_Y + 10, MID_Z + 14, MAT.timberDark);
-  g.box(MID_X - 19, FLOOR1_Y + 11, MID_Z - 15, MID_X + 19, FLOOR1_Y + 12, MID_Z + 15, MAT.timberWarm);
-  g.box(MID_X - 16, FLOOR1_Y + 12, MID_Z - 12, MID_X + 16, FLOOR1_Y + 13, MID_Z + 12, MAT.sandTable);
+  g.box(MID_X - 18, FLOOR1_Y + 1, MID_Z - 14, MID_X + 18, FLOOR1_Y + 10, MID_Z + 14, MAT.timberDark, 'timber');
+  g.box(MID_X - 19, FLOOR1_Y + 11, MID_Z - 15, MID_X + 19, FLOOR1_Y + 12, MID_Z + 15, MAT.timberWarm, 'timber');
+  g.box(MID_X - 16, FLOOR1_Y + 12, MID_Z - 12, MID_X + 16, FLOOR1_Y + 13, MID_Z + 12, MAT.sandTable, 'sand');
   // Sculpted miniature Deepwell cliff ridges & expedition pins on the sand-table
-  g.box(MID_X - 10, FLOOR1_Y + 14, MID_Z - 8, MID_X - 2, FLOOR1_Y + 17, MID_Z - 1, MAT.stoneLight);
-  g.box(MID_X + 3, FLOOR1_Y + 14, MID_Z + 1, MID_X + 12, FLOOR1_Y + 18, MID_Z + 8, MAT.mossStone);
+  g.box(MID_X - 10, FLOOR1_Y + 14, MID_Z - 8, MID_X - 2, FLOOR1_Y + 17, MID_Z - 1, MAT.stoneLight, 'ashlar');
+  g.box(MID_X + 3, FLOOR1_Y + 14, MID_Z + 1, MID_X + 12, FLOOR1_Y + 18, MID_Z + 8, MAT.mossStone, 'stone');
   g.box(MID_X - 4, FLOOR1_Y + 14, MID_Z + 3, MID_X + 1, FLOOR1_Y + 16, MID_Z + 7, MAT.bronzeBright, 'metal');
 
   // Heavy timber duty benches flanking the sand-table
-  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 24, MID_X + 14, FLOOR1_Y + 7, MID_Z - 19, MAT.timberMid);
-  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z + 19, MID_X + 14, FLOOR1_Y + 7, MID_Z + 24, MAT.timberMid);
+  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z - 24, MID_X + 14, FLOOR1_Y + 7, MID_Z - 19, MAT.timberMid, 'timber');
+  g.box(MID_X - 14, FLOOR1_Y + 1, MID_Z + 19, MID_X + 14, FLOOR1_Y + 7, MID_Z + 24, MAT.timberMid, 'timber');
 
   // Two hanging terrain map boards along West & East interior walls
   for (const [mx, boardX] of [
     [A + 10, A + 11],
     [B - 12, B - 11],
   ]) {
-    g.box(mx, FLOOR1_Y + 1, MID_Z - 16, mx + 2, FLOOR1_Y + 34, MID_Z - 14, MAT.timberDark);
-    g.box(mx, FLOOR1_Y + 1, MID_Z + 14, mx + 2, FLOOR1_Y + 34, MID_Z + 16, MAT.timberDark);
-    g.box(boardX, FLOOR1_Y + 12, MID_Z - 14, boardX, FLOOR1_Y + 32, MID_Z + 14, MAT.parchment);
-    g.box(boardX, FLOOR1_Y + 18, MID_Z - 6, boardX, FLOOR1_Y + 24, MID_Z + 6, MAT.shieldRed);
+    g.box(mx, FLOOR1_Y + 1, MID_Z - 16, mx + 2, FLOOR1_Y + 34, MID_Z - 14, MAT.timberDark, 'timber');
+    g.box(mx, FLOOR1_Y + 1, MID_Z + 14, mx + 2, FLOOR1_Y + 34, MID_Z + 16, MAT.timberDark, 'timber');
+    g.box(boardX, FLOOR1_Y + 12, MID_Z - 14, boardX, FLOOR1_Y + 32, MID_Z + 14, MAT.parchment, 'plaster');
+    g.box(boardX, FLOOR1_Y + 18, MID_Z - 6, boardX, FLOOR1_Y + 24, MID_Z + 6, MAT.shieldRed, 'timber');
   }
 
   // 9. Expedition Signal Lanterns (4 Exterior Eaves + 4 Interior Command Hall)

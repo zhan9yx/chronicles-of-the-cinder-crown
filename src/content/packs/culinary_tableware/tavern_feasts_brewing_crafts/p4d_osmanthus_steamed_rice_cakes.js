@@ -5,10 +5,10 @@
  *
  * Sculpted Osmanthus Steamed Rice Cakes (`桂花蒸米糕` / `Osmanthus Steamed Rice Cakes`):
  * - Pale celadon-glazed rectangular ceramic tea platter with iron-brown kiln
- *   rim, grounded strictly flush at y = 0 (`glazed_ceramic`).
- * - Lined diagonally with a fresh dark-green bamboo leaf (`matte_voxel`) holding
+ *   rim, grounded strictly flush at y = 0 (`glaze`).
+ * - Lined diagonally with a fresh dark-green bamboo leaf (`plaster`) holding
  *   a neat two-tier stack of diamond-cut snowy-white steamed rice cakes crowned
- *   with translucent amber osmanthus honey syrup (`translucent_crystal`) and
+ *   with translucent amber osmanthus honey syrup (`glaze`) and
  *   tiny golden osmanthus blossoms.
  * - Accompanied by a tiny matching celadon syrup dipping cup and two slender
  *   carved wooden tea picks resting neatly along the platter corner.
@@ -84,7 +84,7 @@ function setSafe(g, x, y, z, col, mat) {
 
 /**
  * Stamps the pale celadon-glazed rectangular ceramic tea platter grounded
- * strictly flush at gy = 0 (`glazed_ceramic`).
+ * strictly flush at gy = 0 (`glaze`).
  */
 function buildCeladonTeaPlatter(g, pal, isLod1) {
   const minX = 5;
@@ -97,9 +97,9 @@ function buildCeladonTeaPlatter(g, pal, isLod1) {
     for (let x = minX + 3; x <= maxX - 3; x += 1) {
       const isFootRim = x <= minX + 4 || x >= maxX - 4 || z <= minZ + 4 || z >= maxZ - 4;
       if (isFootRim) {
-        setSafe(g, x, 0, z, pal.celadonShadow(x, 0, z), 'glazed_ceramic');
+        setSafe(g, x, 0, z, pal.celadonShadow(x, 0, z), 'glaze');
       }
-      setSafe(g, x, 1, z, pal.celadonBase(x, 1, z), 'glazed_ceramic');
+      setSafe(g, x, 1, z, pal.celadonBase(x, 1, z), 'glaze');
     }
   }
 
@@ -117,15 +117,15 @@ function buildCeladonTeaPlatter(g, pal, isLod1) {
       const isInnerStep = x === minX + 1 || x === maxX - 1 || z === minZ + 1 || z === maxZ - 1;
 
       if (isOuterLip) {
-        setSafe(g, x, 3, z, pal.celadonShadow(x, 3, z), 'glazed_ceramic');
-        setSafe(g, x, 4, z, pal.kilnRim(x, 4, z), 'glazed_ceramic');
+        setSafe(g, x, 3, z, pal.celadonShadow(x, 3, z), 'glaze');
+        setSafe(g, x, 4, z, pal.kilnRim(x, 4, z), 'glaze');
       } else if (isInnerStep) {
-        setSafe(g, x, 2, z, pal.celadonShadow(x, 2, z), 'glazed_ceramic');
-        setSafe(g, x, 3, z, pal.celadonLight(x, 3, z), 'glazed_ceramic');
+        setSafe(g, x, 2, z, pal.celadonShadow(x, 2, z), 'glaze');
+        setSafe(g, x, 3, z, pal.celadonLight(x, 3, z), 'glaze');
       } else {
         const isCrackle = !isLod1 && hash3(x, 2, z) > 0.92;
         const col = isCrackle ? pal.celadonLight(x, 2, z) : pal.celadonBase(x, 2, z);
-        setSafe(g, x, 2, z, col, 'glazed_ceramic');
+        setSafe(g, x, 2, z, col, 'glaze');
       }
     }
   }
@@ -151,7 +151,7 @@ function buildBambooLeafLiner(g, pal, isLod1) {
       const col = isMidrib
         ? pal.bambooVein(x, y, z)
         : (isFineVein ? pal.bambooLight(x, y, z) : pal.bambooDark(x, y, z));
-      setSafe(g, x, y, z, col, 'matte_voxel');
+      setSafe(g, x, y, z, col, 'foliage');
     }
   }
 }
@@ -178,24 +178,24 @@ function stampDiamondRiceCake(g, pal, cx, cz, y0, height, halfLenX, halfLenZ, is
           if (h > 0.74) {
             // Tiny golden osmanthus flower petal clusters
             const bCol = h > 0.88 ? pal.osmanthusBright(x, y, z) : pal.osmanthusGold(x, y, z);
-            setSafe(g, x, y, z, bCol, 'glazed_ceramic');
+            setSafe(g, x, y, z, bCol, 'glaze');
           } else if (d < 0.86 || h > 0.35) {
             const sCol = h > 0.5 ? pal.syrupBright(x, y, z) : pal.syrupAmber(x, y, z);
-            setSafe(g, x, y, z, sCol, 'translucent_crystal');
+            setSafe(g, x, y, z, sCol, 'glaze');
           } else {
-            setSafe(g, x, y, z, pal.cakeSnow(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.cakeSnow(x, y, z), 'plaster');
           }
         } else {
           // Snowy-white steamed rice cake body with occasional amber honey drips down side facets
           const isSideEdge = d >= 0.84;
           const isHoneyDrip = !isLod1 && isSideEdge && y >= topY - 2 && hash3(x, 0, z) > 0.72;
           if (isHoneyDrip) {
-            setSafe(g, x, y, z, pal.syrupAmber(x, y, z), 'translucent_crystal');
+            setSafe(g, x, y, z, pal.syrupAmber(x, y, z), 'glaze');
           } else {
             const cCol = h > 0.65
               ? pal.cakeSnow(x, y, z)
               : (h < 0.22 ? pal.cakeSoft(x, y, z) : pal.cakeWarmWhite(x, y, z));
-            setSafe(g, x, y, z, cCol, 'matte_voxel');
+            setSafe(g, x, y, z, cCol, 'plaster');
           }
         }
       }
@@ -224,7 +224,7 @@ function buildCakesCupAndTeaPicks(g, pal, isLod1) {
       [11, 22], [13, 27], [36, 19], [34, 29], [25, 11], [23, 30],
     ];
     for (const [px, pz] of petals) {
-      setSafe(g, px, 4, pz, pal.osmanthusBright(px, 4, pz), 'glazed_ceramic');
+      setSafe(g, px, 4, pz, pal.osmanthusBright(px, 4, pz), 'glaze');
     }
   }
 
@@ -242,7 +242,7 @@ function buildCakesCupAndTeaPicks(g, pal, isLod1) {
         const x = cx + dx;
         const z = cz + dz;
         if (r >= rIn) {
-          setSafe(g, x, y, z, y === 6 ? pal.kilnRim(x, y, z) : pal.celadonBase(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, y === 6 ? pal.kilnRim(x, y, z) : pal.celadonBase(x, y, z), 'glaze');
         } else if (y <= 5) {
           const isBlossom = y === 5 && hash3(x, y, z) > 0.78;
           setSafe(
@@ -251,7 +251,7 @@ function buildCakesCupAndTeaPicks(g, pal, isLod1) {
             y,
             z,
             isBlossom ? pal.osmanthusBright(x, y, z) : pal.syrupBright(x, y, z),
-            isBlossom ? 'glazed_ceramic' : 'translucent_crystal',
+            isBlossom ? 'glaze' : 'glaze',
           );
         }
       }
@@ -269,9 +269,9 @@ function buildCakesCupAndTeaPicks(g, pal, isLod1) {
       const z = pk.z0;
       const isFinial = i >= 10;
       const col = isFinial ? pal.pickDark(x, 3, z) : pal.pickWood(x, 3, z);
-      setSafe(g, x, 3, z, col, 'matte_voxel');
+      setSafe(g, x, 3, z, col, 'timber');
       if (isFinial) {
-        setSafe(g, x, 4, z, pal.pickLight(x, 4, z), 'matte_voxel');
+        setSafe(g, x, 4, z, pal.pickLight(x, 4, z), 'timber');
       }
     }
   }
@@ -285,6 +285,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     celadonBase: paint('glaze', 0xc2d9c5),
@@ -390,7 +392,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 16000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'foliage', 'plaster', 'timber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

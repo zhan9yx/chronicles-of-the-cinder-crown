@@ -4,10 +4,10 @@
  * `c7_tav_cream_braised_clams` (pack_c7_tavern_feasts_brewing_crafts).
  *
  * Sculpted Cream Braised Clams (`奶油焖花蛤` / `Cream Braised Clams`):
- * - Weathered oak harbor serving board grounded strictly flush at y = 0 (`matte_voxel`),
+ * - Weathered oak harbor serving board grounded strictly flush at y = 0 (`plaster`),
  *   supporting a wide deep cream-glazed ceramic harbor bowl with double cobalt-blue
- *   nautical rim bands (`glazed_ceramic`).
- * - Filled with silky white-wine garlic cream broth (`translucent_crystal`),
+ *   nautical rim bands (`glaze`).
+ * - Filled with silky white-wine garlic cream broth (`glaze`),
  *   heaped with opened cream-and-slate ridged clam shells revealing plump
  *   apricot-ivory clam meat, chopped emerald parsley, and a bright yellow lemon
  *   wedge perched on the rim.
@@ -110,7 +110,7 @@ function buildWoodenBoard(g, pal, isLod1) {
         const col = isEdge || isSeam
           ? pal.boardDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.65 ? pal.boardLight(x, y, z) : pal.boardBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -127,7 +127,7 @@ function bowlRadiusAt(y) {
 
 /**
  * Sculpts the wide deep cream-glazed ceramic harbor bowl with double cobalt-blue
- * rim trim (`glazed_ceramic`).
+ * rim trim (`glaze`).
  */
 function buildHarborBowl(g, pal, isLod1) {
   // 1. Solid bowl foot & bottom (gy = 3..4)
@@ -137,7 +137,7 @@ function buildHarborBowl(g, pal, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.ceramicCream(BOWL_X + dx, y, BOWL_Z + dz), 'glazed_ceramic');
+        setSafe(g, BOWL_X + dx, y, BOWL_Z + dz, pal.ceramicCream(BOWL_X + dx, y, BOWL_Z + dz), 'glaze');
       }
     }
   }
@@ -157,7 +157,7 @@ function buildHarborBowl(g, pal, isLod1) {
         const col = isCobaltRim
           ? pal.cobaltRim(x, y, z)
           : (y <= 6 ? pal.ceramicShadow(x, y, z) : pal.ceramicCream(x, y, z));
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
     }
   }
@@ -183,13 +183,13 @@ function stampOpenedClam(g, pal, cx, cy, cz, yaw, isLod1) {
       const shellCol = isRidge ? pal.shellSlate(wx, cy, wz) : pal.shellCream(wx, cy, wz);
 
       // Lower cupped valve (y = cy..cy+1)
-      setSafe(g, wx, cy, wz, shellCol, 'matte_voxel');
+      setSafe(g, wx, cy, wz, shellCol, 'plaster');
       if (r <= 0.72) {
         // Plump apricot-ivory clam meat nestled inside
         const meatCol = (u + v) % 2 === 0 ? pal.clamApricot(wx, cy + 1, wz) : pal.clamIvory(wx, cy + 1, wz);
-        setSafe(g, wx, cy + 1, wz, meatCol, 'matte_voxel');
+        setSafe(g, wx, cy + 1, wz, meatCol, 'plaster');
       } else {
-        setSafe(g, wx, cy + 1, wz, pal.shellNacre(wx, cy + 1, wz), 'glazed_ceramic');
+        setSafe(g, wx, cy + 1, wz, pal.shellNacre(wx, cy + 1, wz), 'glaze');
       }
 
       // Tilted open upper valve rising from hinge edge (u <= 1)
@@ -197,7 +197,7 @@ function stampOpenedClam(g, pal, cx, cy, cz, yaw, isLod1) {
       const ux = Math.round(cx + (u * 0.55 - 1.1) * cosY - v * sinY);
       const uz = Math.round(cz + (u * 0.55 - 1.1) * sinY + v * cosY);
       const upperCol = r < 0.65 ? pal.shellNacre(ux, liftY, uz) : shellCol;
-      setSafe(g, ux, liftY, uz, upperCol, r < 0.65 ? 'glazed_ceramic' : 'matte_voxel');
+      setSafe(g, ux, liftY, uz, upperCol, r < 0.65 ? 'glaze' : 'plaster');
     }
   }
 }
@@ -224,9 +224,9 @@ function buildBrothClamsLemonAndBaguette(g, pal, isLod1) {
           const col = h > 0.78
             ? pal.butterGleam(x, y, z)
             : (h > 0.3 ? pal.brothCream(x, y, z) : pal.brothWine(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         } else {
-          setSafe(g, x, y, z, pal.brothCream(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.brothCream(x, y, z), 'plaster');
         }
       }
     }
@@ -262,7 +262,7 @@ function buildBrothClamsLemonAndBaguette(g, pal, isLod1) {
     const z = BOWL_Z + dz;
     for (let y = 16; y >= 10; y -= 1) {
       if (g.get(x, y, z) !== 0) {
-        setSafe(g, x, y + 1, z, i % 2 === 0 ? pal.parsleyBright(x, y + 1, z) : pal.parsleyDark(x, y + 1, z), 'matte_voxel');
+        setSafe(g, x, y + 1, z, i % 2 === 0 ? pal.parsleyBright(x, y + 1, z) : pal.parsleyDark(x, y + 1, z), 'foliage');
         break;
       }
     }
@@ -283,11 +283,11 @@ function buildBrothClamsLemonAndBaguette(g, pal, isLod1) {
         const z = lz + dz;
         if (Math.abs(dz) === 1 && v >= 2) continue;
         if (isRind) {
-          setSafe(g, x, y, z, pal.lemonRind(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.lemonRind(x, y, z), 'plaster');
         } else if (isPith) {
-          setSafe(g, x, y, z, pal.lemonPith(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.lemonPith(x, y, z), 'plaster');
         } else {
-          setSafe(g, x, y, z, pal.lemonPulp(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, pal.lemonPulp(x, y, z), 'glaze');
         }
       }
     }
@@ -308,15 +308,15 @@ function buildBrothClamsLemonAndBaguette(g, pal, isLod1) {
         const isCrust = d >= 0.75;
         for (let y = 3; y <= 5; y += 1) {
           if (isCrust) {
-            setSafe(g, x, y, z, y === 5 ? pal.crustToasted(x, y, z) : pal.crustGold(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, y === 5 ? pal.crustToasted(x, y, z) : pal.crustGold(x, y, z), 'plaster');
           } else {
             const h = hash3(x, y, z);
             if (y === 5 && !isLod1 && h > 0.84) {
-              setSafe(g, x, y, z, pal.parsleyBright(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.parsleyBright(x, y, z), 'foliage');
             } else if (y === 5 && h > 0.45) {
-              setSafe(g, x, y, z, pal.garlicButter(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.garlicButter(x, y, z), 'plaster');
             } else {
-              setSafe(g, x, y, z, pal.breadCrumb(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.breadCrumb(x, y, z), 'plaster');
             }
           }
         }
@@ -333,6 +333,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     boardBase: paint('timber', 0x7d5736),
@@ -446,7 +448,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

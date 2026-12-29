@@ -176,7 +176,7 @@ function makeMaterials() {
   };
 }
 
-function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 'ashlar') {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(g.dimX - 1, Math.floor(Math.max(x0, x1)));
   const iy0 = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -216,7 +216,7 @@ function inOctagon(dx, dz, r) {
   return ax <= r && az <= r && (((ax >> 2) + (az >> 2)) << 2) <= Math.round(r * 1.414);
 }
 
-function fillOctagon(g, cx, cz, y0, y1, r, colFn, mat = 1) {
+function fillOctagon(g, cx, cz, y0, y1, r, colFn, mat = 'ashlar') {
   const iy0 = Math.max(0, Math.floor(y0));
   const iy1 = Math.min(g.dimY - 1, Math.floor(y1));
   const ir = Math.ceil(r);
@@ -253,7 +253,7 @@ function clearOctagon(g, cx, cz, y0, y1, r) {
   }
 }
 
-function fillOctagonRing(g, cx, cz, y0, y1, rOuter, rInner, colFn, mat = 1) {
+function fillOctagonRing(g, cx, cz, y0, y1, rOuter, rInner, colFn, mat = 'ashlar') {
   const iy0 = Math.max(0, Math.floor(y0));
   const iy1 = Math.min(g.dimY - 1, Math.floor(y1));
   const ir = Math.ceil(rOuter);
@@ -310,15 +310,15 @@ function measureOccupied(g) {
 
 function buildGroundedPlinth(g, m) {
   // Stepped solid coastal granite plinth beneath main octagonal tower (y = 0..GRADE)
-  fillOctagon(g, TOWER_CX, TOWER_CZ, 0, 8, 52, m.seaPlinth);
-  fillOctagon(g, TOWER_CX, TOWER_CZ, 9, 13, 49, m.seaPlinth);
-  fillOctagon(g, TOWER_CX, TOWER_CZ, 14, GRADE, 46, m.graniteQuoin);
-  fillOctagon(g, TOWER_CX, TOWER_CZ, GRADE, GRADE + 1, 36, m.graniteFloor);
+  fillOctagon(g, TOWER_CX, TOWER_CZ, 0, 8, 52, m.seaPlinth, 'ashlar');
+  fillOctagon(g, TOWER_CX, TOWER_CZ, 9, 13, 49, m.seaPlinth, 'ashlar');
+  fillOctagon(g, TOWER_CX, TOWER_CZ, 14, GRADE, 46, m.graniteQuoin, 'ashlar');
+  fillOctagon(g, TOWER_CX, TOWER_CZ, GRADE, GRADE + 1, 36, m.graniteFloor, 'ashlar');
 
   // Solid grounded plinth beneath attached East-wing Keeper's Cottage (y = 0..GRADE)
-  fillBox(g, COT_X0 - 4, 0, COT_Z0 - 4, COT_X1 + 4, GRADE - 2, COT_Z1 + 4, m.seaPlinth);
-  fillBox(g, COT_X0 - 2, GRADE - 1, COT_Z0 - 2, COT_X1 + 2, GRADE, COT_Z1 + 2, m.graniteQuoin);
-  fillBox(g, COT_X0 + 4, GRADE, COT_Z0 + 4, COT_X1 - 4, GRADE + 1, COT_Z1 - 4, m.graniteFloor);
+  fillBox(g, COT_X0 - 4, 0, COT_Z0 - 4, COT_X1 + 4, GRADE - 2, COT_Z1 + 4, m.seaPlinth, 'ashlar');
+  fillBox(g, COT_X0 - 2, GRADE - 1, COT_Z0 - 2, COT_X1 + 2, GRADE, COT_Z1 + 2, m.graniteQuoin, 'ashlar');
+  fillBox(g, COT_X0 + 4, GRADE, COT_Z0 + 4, COT_X1 - 4, GRADE + 1, COT_Z1 - 4, m.graniteFloor, 'ashlar');
 
   // Eight stepped battered corner buttresses anchoring the octagonal tower base
   const buttressOffsets = [
@@ -330,17 +330,17 @@ function buildGroundedPlinth(g, m) {
     if (bx > 30 && Math.abs(bz) <= 22) continue;
     const x = TOWER_CX + bx;
     const z = TOWER_CZ + bz;
-    fillBox(g, x - 4, 0, z - 4, x + 4, GRADE + 14, z + 4, m.seaPlinth);
-    fillBox(g, x - 3, GRADE + 15, z - 3, x + 3, GRADE + 30, z + 3, m.graniteQuoin);
-    fillBox(g, x - 2, GRADE + 31, z - 2, x + 2, GRADE + 42, z + 2, m.graniteLight);
-    fillBox(g, x - 3, GRADE + 43, z - 3, x + 3, GRADE + 45, z + 3, m.graniteWarm);
+    fillBox(g, x - 4, 0, z - 4, x + 4, GRADE + 14, z + 4, m.seaPlinth, 'ashlar');
+    fillBox(g, x - 3, GRADE + 15, z - 3, x + 3, GRADE + 30, z + 3, m.graniteQuoin, 'ashlar');
+    fillBox(g, x - 2, GRADE + 31, z - 2, x + 2, GRADE + 42, z + 2, m.graniteLight, 'ashlar');
+    fillBox(g, x - 3, GRADE + 43, z - 3, x + 3, GRADE + 45, z + 3, m.graniteWarm, 'ashlar');
   }
 
   // Front stone entry steps leading into the tower portal (+Z) & cottage porch (+Z)
-  fillBox(g, TOWER_CX - 18, 0, TOWER_CZ + 44, TOWER_CX + 18, GRADE - 3, TOWER_CZ + 54, m.seaPlinth);
-  fillBox(g, TOWER_CX - 16, GRADE - 2, TOWER_CZ + 44, TOWER_CX + 16, GRADE, TOWER_CZ + 50, m.graniteQuoin);
-  fillBox(g, 146, 0, COT_Z1 + 1, 174, GRADE - 2, COT_Z1 + 10, m.seaPlinth);
-  fillBox(g, 148, GRADE - 1, COT_Z1 + 1, 172, GRADE, COT_Z1 + 7, m.graniteQuoin);
+  fillBox(g, TOWER_CX - 18, 0, TOWER_CZ + 44, TOWER_CX + 18, GRADE - 3, TOWER_CZ + 54, m.seaPlinth, 'ashlar');
+  fillBox(g, TOWER_CX - 16, GRADE - 2, TOWER_CZ + 44, TOWER_CX + 16, GRADE, TOWER_CZ + 50, m.graniteQuoin, 'ashlar');
+  fillBox(g, 146, 0, COT_Z1 + 1, 174, GRADE - 2, COT_Z1 + 10, m.seaPlinth, 'ashlar');
+  fillBox(g, 148, GRADE - 1, COT_Z1 + 1, 172, GRADE, COT_Z1 + 7, m.graniteQuoin, 'ashlar');
 }
 
 /* ============================================================================
@@ -359,7 +359,7 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
     fillOctagonRing(g, TOWER_CX, TOWER_CZ, t.y0, t.y1, t.rOut, t.rIn, (x, y, z) => {
       if (y >= t.stripeBand[0] && y <= t.stripeBand[1]) return m.stripeRed(x, y, z);
       return m.graniteWarm(x, y, z);
-    });
+    }, 'ashlar');
 
     // Raised rusticated granite quoins on all 8 corners of the octagon
     const qOff = Math.round(t.rOut * 0.414);
@@ -378,19 +378,20 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
           TOWER_CX + qx + w,
           qy + 5,
           TOWER_CZ + qz + w,
-          m.graniteQuoin
+          m.graniteQuoin,
+          'ashlar',
         );
       }
     }
   }
 
   // Full walkable octagonal floor slabs at 2F & 3F
-  fillOctagon(g, TOWER_CX, TOWER_CZ, FLOOR2_Y, FLOOR2_Y + 3, 35, m.graniteFloor);
-  fillOctagon(g, TOWER_CX, TOWER_CZ, FLOOR3_Y, FLOOR3_Y + 3, 31, m.graniteFloor);
+  fillOctagon(g, TOWER_CX, TOWER_CZ, FLOOR2_Y, FLOOR2_Y + 3, 35, m.graniteFloor, 'ashlar');
+  fillOctagon(g, TOWER_CX, TOWER_CZ, FLOOR3_Y, FLOOR3_Y + 3, 31, m.graniteFloor, 'ashlar');
 
   // Projecting granite stringcourses & riveted brass compression rings between tiers
   for (const [cy, rRing] of [[FLOOR2_Y - 2, 44], [FLOOR3_Y - 2, 40]]) {
-    fillOctagonRing(g, TOWER_CX, TOWER_CZ, cy, cy + 3, rRing + 1, rRing - 6, m.graniteQuoin);
+    fillOctagonRing(g, TOWER_CX, TOWER_CZ, cy, cy + 3, rRing + 1, rRing - 6, m.graniteQuoin, 'ashlar');
     fillOctagonRing(g, TOWER_CX, TOWER_CZ, cy + 1, cy + 2, rRing + 2, rRing - 1, m.brassMetal, MAT_METAL);
   }
 
@@ -402,7 +403,8 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
     const dxMax = Math.floor(Math.sqrt(Math.max(0, portalHalfW * portalHalfW - dy * dy)));
     clearBox(g, TOWER_CX - dxMax, portalSpringY + dy, TOWER_CZ + 32, TOWER_CX + dxMax, portalSpringY + dy, TOWER_CZ + 48);
   }
-  const towerFrontStamp = wallFrame(g, 'front', TOWER_CZ + 43);
+  const typedStamp = (s, def) => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? def);
+  const towerFrontStamp = typedStamp(wallFrame(g, 'front', TOWER_CZ + 43), 'ashlar');
   archRing(towerFrontStamp, {
     center: TOWER_CX,
     spring: portalSpringY,
@@ -414,7 +416,7 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
     key: 0xbd9548,
   });
   // Carved stone porch hood & wrought-iron storm lanterns flanking tower portal
-  fillBox(g, TOWER_CX - 19, portalSpringY + 18, TOWER_CZ + 44, TOWER_CX + 19, portalSpringY + 21, TOWER_CZ + 50, m.graniteQuoin);
+  fillBox(g, TOWER_CX - 19, portalSpringY + 18, TOWER_CZ + 44, TOWER_CX + 19, portalSpringY + 21, TOWER_CZ + 50, m.graniteQuoin, 'ashlar');
   for (const lx of [TOWER_CX - 20, TOWER_CX + 20]) {
     fillBox(g, lx - 1, GRADE + 28, TOWER_CZ + 44, lx + 1, GRADE + 30, TOWER_CZ + 48, m.ironDark, MAT_METAL);
     fillBox(g, lx - 2, GRADE + 22, TOWER_CZ + 46, lx + 2, GRADE + 27, TOWER_CZ + 50, m.beaconGlow, MAT_LAMP);
@@ -445,10 +447,10 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
       const z1 = w.dir > 0 ? w.wall + 1 : w.wall + 9;
       clearBox(g, w.u - w.hw, w.y0, z0, w.u + w.hw, w.y1, z1);
       // Granite hood, sill & jambs projecting 3 cells
-      fillBox(g, w.u - w.hw - 2, w.y0 - 3, w.wall + w.dir * 1, w.u + w.hw + 2, w.y0 - 1, w.wall + w.dir * 3, m.graniteQuoin);
-      fillBox(g, w.u - w.hw - 2, w.y1 + 1, w.wall + w.dir * 1, w.u + w.hw + 2, w.y1 + 3, w.wall + w.dir * 3, m.graniteQuoin);
-      fillBox(g, w.u - w.hw - 2, w.y0, w.wall + w.dir * 1, w.u - w.hw - 1, w.y1, w.wall + w.dir * 2, m.graniteLight);
-      fillBox(g, w.u + w.hw + 1, w.y0, w.wall + w.dir * 1, w.u + w.hw + 2, w.y1, w.wall + w.dir * 2, m.graniteLight);
+      fillBox(g, w.u - w.hw - 2, w.y0 - 3, w.wall + w.dir * 1, w.u + w.hw + 2, w.y0 - 1, w.wall + w.dir * 3, m.graniteQuoin, 'ashlar');
+      fillBox(g, w.u - w.hw - 2, w.y1 + 1, w.wall + w.dir * 1, w.u + w.hw + 2, w.y1 + 3, w.wall + w.dir * 3, m.graniteQuoin, 'ashlar');
+      fillBox(g, w.u - w.hw - 2, w.y0, w.wall + w.dir * 1, w.u - w.hw - 1, w.y1, w.wall + w.dir * 2, m.graniteLight, 'ashlar');
+      fillBox(g, w.u + w.hw + 1, w.y0, w.wall + w.dir * 1, w.u + w.hw + 2, w.y1, w.wall + w.dir * 2, m.graniteLight, 'ashlar');
       // Recessed wrought-iron mullion cross
       const fz = w.wall - w.dir * 3;
       fillBox(g, w.u, w.y0, fz, w.u, w.y1, fz, m.ironDark, MAT_METAL);
@@ -465,10 +467,10 @@ function buildOctagonalTowerShaft(g, m, glassRaw) {
       const x0 = w.dir > 0 ? w.wall - 9 : w.wall - 1;
       const x1 = w.dir > 0 ? w.wall + 1 : w.wall + 9;
       clearBox(g, x0, w.y0, w.u - w.hw, x1, w.y1, w.u + w.hw);
-      fillBox(g, w.wall + w.dir * 1, w.y0 - 3, w.u - w.hw - 2, w.wall + w.dir * 3, w.y0 - 1, w.u + w.hw + 2, m.graniteQuoin);
-      fillBox(g, w.wall + w.dir * 1, w.y1 + 1, w.u - w.hw - 2, w.wall + w.dir * 3, w.y1 + 3, w.u + w.hw + 2, m.graniteQuoin);
-      fillBox(g, w.wall + w.dir * 1, w.y0, w.u - w.hw - 2, w.wall + w.dir * 2, w.y1, w.u - w.hw - 1, m.graniteLight);
-      fillBox(g, w.wall + w.dir * 1, w.y0, w.u + w.hw + 1, w.wall + w.dir * 2, w.y1, w.u + w.hw + 2, m.graniteLight);
+      fillBox(g, w.wall + w.dir * 1, w.y0 - 3, w.u - w.hw - 2, w.wall + w.dir * 3, w.y0 - 1, w.u + w.hw + 2, m.graniteQuoin, 'ashlar');
+      fillBox(g, w.wall + w.dir * 1, w.y1 + 1, w.u - w.hw - 2, w.wall + w.dir * 3, w.y1 + 3, w.u + w.hw + 2, m.graniteQuoin, 'ashlar');
+      fillBox(g, w.wall + w.dir * 1, w.y0, w.u - w.hw - 2, w.wall + w.dir * 2, w.y1, w.u - w.hw - 1, m.graniteLight, 'ashlar');
+      fillBox(g, w.wall + w.dir * 1, w.y0, w.u + w.hw + 1, w.wall + w.dir * 2, w.y1, w.u + w.hw + 2, m.graniteLight, 'ashlar');
       const fx = w.wall - w.dir * 3;
       fillBox(g, fx, w.y0, w.u, fx, w.y1, w.u, m.ironDark, MAT_METAL);
       fillBox(g, fx, Math.floor((w.y0 + w.y1) / 2), w.u - w.hw, fx, Math.floor((w.y0 + w.y1) / 2), w.u + w.hw, m.ironDark, MAT_METAL);
@@ -492,9 +494,9 @@ function buildKeepersCottage(g, m, glassRaw) {
   const wallT = 5;
 
   // Hollow rectangular coastal granite cottage shell (East wing attached to tower)
-  fillBox(g, COT_X0, GRADE, COT_Z0, COT_X1, COT_EAVE_Y, COT_Z0 + wallT - 1, m.graniteWarm);
-  fillBox(g, COT_X0, GRADE, COT_Z1 - wallT + 1, COT_X1, COT_EAVE_Y, COT_Z1, m.graniteWarm);
-  fillBox(g, COT_X1 - wallT + 1, GRADE, COT_Z0, COT_X1, COT_EAVE_Y, COT_Z1, m.graniteWarm);
+  fillBox(g, COT_X0, GRADE, COT_Z0, COT_X1, COT_EAVE_Y, COT_Z0 + wallT - 1, m.graniteWarm, 'ashlar');
+  fillBox(g, COT_X0, GRADE, COT_Z1 - wallT + 1, COT_X1, COT_EAVE_Y, COT_Z1, m.graniteWarm, 'ashlar');
+  fillBox(g, COT_X1 - wallT + 1, GRADE, COT_Z0, COT_X1, COT_EAVE_Y, COT_Z1, m.graniteWarm, 'ashlar');
   // Ensure clean open interior
   clearBox(g, COT_X0 + 5, GRADE + 2, COT_Z0 + wallT, COT_X1 - wallT, COT_EAVE_Y - 1, COT_Z1 - wallT);
 
@@ -506,9 +508,10 @@ function buildKeepersCottage(g, m, glassRaw) {
   }
 
   // Stepped corner pilasters on Cottage Front (+Z), Rear (-Z), and East (+X) facades
-  const cotFront = wallFrame(g, 'front', COT_Z1);
-  const cotRear = wallFrame(g, 'rear', COT_Z0);
-  const cotEast = wallFrame(g, 'right', COT_X1);
+  const typedStamp = (s, def) => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? def);
+  const cotFront = typedStamp(wallFrame(g, 'front', COT_Z1), 'ashlar');
+  const cotRear = typedStamp(wallFrame(g, 'rear', COT_Z0), 'ashlar');
+  const cotEast = typedStamp(wallFrame(g, 'right', COT_X1), 'ashlar');
 
   for (const [stamp, xs] of [[cotFront, [132, 190]], [cotRear, [132, 190]]]) {
     for (const px of xs) {
@@ -550,9 +553,9 @@ function buildKeepersCottage(g, m, glassRaw) {
     key: 0xbd9548,
   });
   // Timber-bracketed coastal rain porch over cottage door
-  fillBox(g, 148, GRADE + 42, COT_Z1 + 1, 172, GRADE + 45, COT_Z1 + 8, m.slateRoof);
-  fillBox(g, 149, GRADE + 36, COT_Z1 + 1, 151, GRADE + 42, COT_Z1 + 6, m.timberDark);
-  fillBox(g, 169, GRADE + 36, COT_Z1 + 1, 171, GRADE + 42, COT_Z1 + 6, m.timberDark);
+  fillBox(g, 148, GRADE + 42, COT_Z1 + 1, 172, GRADE + 45, COT_Z1 + 8, m.slateRoof, 'tile');
+  fillBox(g, 149, GRADE + 36, COT_Z1 + 1, 151, GRADE + 42, COT_Z1 + 6, m.timberDark, 'timber');
+  fillBox(g, 169, GRADE + 36, COT_Z1 + 1, 171, GRADE + 42, COT_Z1 + 6, m.timberDark, 'timber');
 
   // Recessed Keeper's Cottage Windows (`glassPanes`) on Front (+Z), Rear (-Z), and East (+X)
   const cotWinsZ = [
@@ -566,11 +569,11 @@ function buildKeepersCottage(g, m, glassRaw) {
     const y0 = GRADE + 16;
     const y1 = GRADE + 36;
     clearBox(g, cw.cx - hw, y0, cw.zFace - 5, cw.cx + hw, y1, cw.zFace + 5);
-    fillBox(g, cw.cx - hw - 2, y0 - 2, cw.zFace + cw.dir, cw.cx + hw + 2, y0 - 1, cw.zFace + cw.dir * 3, m.graniteQuoin);
-    fillBox(g, cw.cx - hw - 2, y1 + 1, cw.zFace + cw.dir, cw.cx + hw + 2, y1 + 2, cw.zFace + cw.dir * 3, m.graniteQuoin);
+    fillBox(g, cw.cx - hw - 2, y0 - 2, cw.zFace + cw.dir, cw.cx + hw + 2, y0 - 1, cw.zFace + cw.dir * 3, m.graniteQuoin, 'ashlar');
+    fillBox(g, cw.cx - hw - 2, y1 + 1, cw.zFace + cw.dir, cw.cx + hw + 2, y1 + 2, cw.zFace + cw.dir * 3, m.graniteQuoin, 'ashlar');
     const fz = cw.zFace - cw.dir * 2;
-    fillBox(g, cw.cx, y0, fz, cw.cx, y1, fz, m.timberDark);
-    fillBox(g, cw.cx - hw, Math.floor((y0 + y1) / 2), fz, cw.cx + hw, Math.floor((y0 + y1) / 2), fz, m.timberDark);
+    fillBox(g, cw.cx, y0, fz, cw.cx, y1, fz, m.timberDark, 'timber');
+    fillBox(g, cw.cx - hw, Math.floor((y0 + y1) / 2), fz, cw.cx + hw, Math.floor((y0 + y1) / 2), fz, m.timberDark, 'timber');
     glassRaw.push({
       gx: cw.cx,
       gy: (y0 + y1) * 0.5,
@@ -586,10 +589,10 @@ function buildKeepersCottage(g, m, glassRaw) {
     const y0 = GRADE + 16;
     const y1 = GRADE + 36;
     clearBox(g, COT_X1 - 5, y0, wz - hw, COT_X1 + 2, y1, wz + hw);
-    fillBox(g, COT_X1 + 1, y0 - 2, wz - hw - 2, COT_X1 + 3, y0 - 1, wz + hw + 2, m.graniteQuoin);
-    fillBox(g, COT_X1 + 1, y1 + 1, wz - hw - 2, COT_X1 + 3, y1 + 2, wz + hw + 2, m.graniteQuoin);
+    fillBox(g, COT_X1 + 1, y0 - 2, wz - hw - 2, COT_X1 + 3, y0 - 1, wz + hw + 2, m.graniteQuoin, 'ashlar');
+    fillBox(g, COT_X1 + 1, y1 + 1, wz - hw - 2, COT_X1 + 3, y1 + 2, wz + hw + 2, m.graniteQuoin, 'ashlar');
     const fx = COT_X1 - 2;
-    fillBox(g, fx, y0, wz, fx, y1, wz, m.timberDark);
+    fillBox(g, fx, y0, wz, fx, y1, wz, m.timberDark, 'timber');
     glassRaw.push({
       gx: fx,
       gy: (y0 + y1) * 0.5,
@@ -609,13 +612,13 @@ function buildKeepersCottage(g, m, glassRaw) {
       const z = COT_ZMID + sz * dz;
       // Fill East gable masonry triangle underneath roof slope
       if (dz <= halfSpan - 4) {
-        fillBox(g, COT_X1 - wallT + 1, COT_EAVE_Y, z, COT_X1, ry, z, m.graniteWarm);
-        fillBox(g, COT_X1 - 1, ry + 1, z, COT_X1 + 2, ry + 2, z, m.graniteQuoin);
+        fillBox(g, COT_X1 - wallT + 1, COT_EAVE_Y, z, COT_X1, ry, z, m.graniteWarm, 'ashlar');
+        fillBox(g, COT_X1 - 1, ry + 1, z, COT_X1 + 2, ry + 2, z, m.graniteQuoin, 'ashlar');
       }
       // Coastal slate roof slope overlapping cleanly into the octagonal tower masonry
-      fillBox(g, COT_X0 - 6, ry, z, COT_X1 + 3, ry + 2, z, m.slateRoof);
+      fillBox(g, COT_X0 - 6, ry, z, COT_X1 + 3, ry + 2, z, m.slateRoof, 'tile');
       if (ry > COT_EAVE_Y + 2) {
-        fillBox(g, COT_X0, ry - 1, z, COT_X1 - 2, ry - 1, z, m.timberDark);
+        fillBox(g, COT_X0, ry - 1, z, COT_X1 - 2, ry - 1, z, m.timberDark, 'timber');
       }
     }
   }
@@ -626,20 +629,20 @@ function buildKeepersCottage(g, m, glassRaw) {
   const chX = 192;
   const chZ = COT_ZMID;
   // Exterior chimney breast & stack rising above cottage ridge
-  fillBox(g, chX - 7, GRADE, chZ - 9, chX + 7, COT_RIDGE_Y + 6, chZ + 9, m.graniteQuoin);
-  fillBox(g, chX - 6, COT_RIDGE_Y + 6, chZ - 7, chX + 6, 124, chZ + 7, m.graniteLight);
-  fillBox(g, chX - 7, 122, chZ - 8, chX + 7, 124, chZ + 8, m.graniteQuoin);
+  fillBox(g, chX - 7, GRADE, chZ - 9, chX + 7, COT_RIDGE_Y + 6, chZ + 9, m.graniteQuoin, 'ashlar');
+  fillBox(g, chX - 6, COT_RIDGE_Y + 6, chZ - 7, chX + 6, 124, chZ + 7, m.graniteLight, 'ashlar');
+  fillBox(g, chX - 7, 122, chZ - 8, chX + 7, 124, chZ + 8, m.graniteQuoin, 'ashlar');
   fillBox(g, chX - 5, 125, chZ - 5, chX + 5, 127, chZ + 5, m.ironDark, MAT_METAL);
   // Fireplace firebox opening into cottage interior (-X side)
   clearBox(g, chX - 9, GRADE + 3, chZ - 5, chX + 2, GRADE + 20, chZ + 5);
   fillBox(g, chX - 4, GRADE + 3, chZ - 4, chX + 1, GRADE + 6, chZ + 4, m.hearthEmber, MAT_LAMP);
   // Soot-lined chimney throat & TRUE UNOBSTRUCTED HOLLOW FLUE (6x6 bore from firebox y=GRADE+18 to open sky y=129)
-  fillBox(g, chX - 4, GRADE + 18, chZ - 4, chX + 4, 127, chZ + 4, m.sootBrick);
+  fillBox(g, chX - 4, GRADE + 18, chZ - 4, chX + 4, 127, chZ + 4, m.sootBrick, 'ashlar');
   clearBox(g, chX - 2, GRADE + 18, chZ - 2, chX + 2, 129, chZ + 2);
 
   // Keeper's Chart Table tucked neatly against North interior wall (clear of doors/walkways)
-  fillBox(g, 136, GRADE + 2, COT_Z0 + 7, 158, GRADE + 12, COT_Z0 + 15, m.timberWarm);
-  fillBox(g, 134, GRADE + 13, COT_Z0 + 6, 160, GRADE + 14, COT_Z0 + 16, m.timberDark);
+  fillBox(g, 136, GRADE + 2, COT_Z0 + 7, 158, GRADE + 12, COT_Z0 + 15, m.timberWarm, 'timber');
+  fillBox(g, 134, GRADE + 13, COT_Z0 + 6, 160, GRADE + 14, COT_Z0 + 16, m.timberDark, 'timber');
 }
 
 /* ============================================================================
@@ -648,10 +651,10 @@ function buildKeepersCottage(g, m, glassRaw) {
 
 function buildGalleryLanternAndCupola(g, m, glassRaw, clothRaw, kineticRaw) {
   // Multi-stepped granite corbel brackets flaring out to cantilevered observation gallery
-  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 8, GALLERY_Y - 6, 38, 27, m.graniteQuoin);
-  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 5, GALLERY_Y - 3, 42, 27, m.graniteQuoin);
-  fillOctagon(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 2, GALLERY_Y + 1, 46, m.graniteFloor);
-  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y, GALLERY_Y + 2, 47, 44, m.graniteLight);
+  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 8, GALLERY_Y - 6, 38, 27, m.graniteQuoin, 'ashlar');
+  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 5, GALLERY_Y - 3, 42, 27, m.graniteQuoin, 'ashlar');
+  fillOctagon(g, TOWER_CX, TOWER_CZ, GALLERY_Y - 2, GALLERY_Y + 1, 46, m.graniteFloor, 'ashlar');
+  fillOctagonRing(g, TOWER_CX, TOWER_CZ, GALLERY_Y, GALLERY_Y + 2, 47, 44, m.graniteLight, 'ashlar');
 
   // Decorative forged-iron corbel struts under the cantilevered gallery
   for (let i = 0; i < 16; i += 1) {
@@ -774,7 +777,7 @@ function buildGalleryLanternAndCupola(g, m, glassRaw, clothRaw, kineticRaw) {
     { y0: CUPOLA_Y + 19, y1: CUPOLA_Y + 20, r: 6 },
   ];
   for (const ds of domeSteps) {
-    fillOctagon(g, TOWER_CX, TOWER_CZ, ds.y0, ds.y1, ds.r, m.verdigris);
+    fillOctagon(g, TOWER_CX, TOWER_CZ, ds.y0, ds.y1, ds.r, m.verdigris, MAT_METAL);
     // 8 raised bronze standing-seam ribs on cupola dome
     for (let i = 0; i < 8; i += 1) {
       const ang = (i / 8) * Math.PI * 2;
@@ -823,7 +826,7 @@ function buildSpiralInteriorStairs(g, m) {
       for (let r = fl.rInner; r <= fl.rOuter; r += 1) {
         const sx = TOWER_CX + Math.round(cosA * r);
         const sz = TOWER_CZ + Math.round(sinA * r);
-        fillBox(g, sx - 1, Math.max(fl.y0, sy - 3), sz - 1, sx + 1, sy, sz + 1, m.graniteQuoin);
+        fillBox(g, sx - 1, Math.max(fl.y0, sy - 3), sz - 1, sx + 1, sy, sz + 1, m.graniteQuoin, 'ashlar');
       }
       // Clear stairwell hatch overhead as steps approach upper floor slab
       if (sy >= fl.hatchY - 14) {
@@ -837,7 +840,7 @@ function buildSpiralInteriorStairs(g, m) {
   }
 
   // Central octagonal timber-and-iron structural newel column supporting the spiral stairs (1F -> 3F)
-  fillOctagon(g, TOWER_CX, TOWER_CZ, GRADE + 2, GALLERY_Y - 2, 6, m.graniteQuoin);
+  fillOctagon(g, TOWER_CX, TOWER_CZ, GRADE + 2, GALLERY_Y - 2, 6, m.graniteQuoin, 'ashlar');
   for (const bandY of [GRADE + 24, FLOOR2_Y + 24, FLOOR3_Y + 24]) {
     fillOctagon(g, TOWER_CX, TOWER_CZ, bandY, bandY + 2, 7, m.ironDark, MAT_METAL);
   }

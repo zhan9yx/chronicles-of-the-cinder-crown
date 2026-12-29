@@ -44,21 +44,21 @@ const VOXEL_SIZE = 0.008; // 8mm per voxel (~0.33m tall, ~0.50m long, ~0.78m win
  * 1. Coherent Mallard Drake Plumage & Waterfowl Palettes
  * ========================================================================== */
 
-const HEAD_EMERALD = paint('fur', 0x166e48);
-const HEAD_TEAL = paint('fur', 0x1e8a5c);
-const RING_WHITE = paint('fur', 0xf4f5f6);
-const BREAST_CHESTNUT = paint('fur', 0x7a3420);
-const FLANK_GREY = paint('fur', 0xb6b8bc);
-const FLANK_SPECKLE = paint('fur', 0x8c8d92);
-const BACK_BROWN = paint('fur', 0x5c4c3e);
+const HEAD_EMERALD = paint('feather', 0x166e48);
+const HEAD_TEAL = paint('feather', 0x1e8a5c);
+const RING_WHITE = paint('feather', 0xf4f5f6);
+const BREAST_CHESTNUT = paint('feather', 0x7a3420);
+const FLANK_GREY = paint('feather', 0xb6b8bc);
+const FLANK_SPECKLE = paint('feather', 0x8c8d92);
+const BACK_BROWN = paint('feather', 0x5c4c3e);
 const SPECULUM_VIOLET = 0x3b48b8;
-const RUMP_BLACK = paint('fur', 0x1e2024);
-const BILL_YELLOW = paint('ashlar', 0xebc034);
-const BILL_SHADOW = paint('ashlar', 0xc9961e);
-const BILL_NAIL = paint('ashlar', 0x2a2620);
-const LEG_ORANGE = paint('ashlar', 0xe67c22);
-const WEB_ORANGE = paint('ashlar', 0xd86e1c);
-const CLAW_DARK = paint('ashlar', 0x3e2c22);
+const RUMP_BLACK = paint('feather', 0x1e2024);
+const BILL_YELLOW = paint('plaster', 0xebc034);
+const BILL_SHADOW = paint('plaster', 0xc9961e);
+const BILL_NAIL = paint('plaster', 0x2a2620);
+const LEG_ORANGE = paint('scale', 0xe67c22);
+const WEB_ORANGE = paint('scale', 0xd86e1c);
+const CLAW_DARK = paint('plaster', 0x3e2c22);
 const EYE_BLACK = 0x121214;
 
 const ORAL_GUM = 0xc26e74;
@@ -443,6 +443,72 @@ export function build(ctx = {}) {
       }
     },
   });
+  {
+    const _origBone = builder.bone.bind(builder);
+    const _w13Primary = (bn) => {
+    if (bn === 'jaw') return 'plaster';
+    if (bn.startsWith('foot_') || bn.endsWith('_lower')) return 'scale';
+    return 'feather';
+    };
+    const _w13Lut = new Map([
+      [0x166e48, 'feather'], // HEAD_EMERALD
+      [0x1e8a5c, 'feather'], // HEAD_TEAL
+      [0xf4f5f6, 'feather'], // RING_WHITE
+      [0x7a3420, 'feather'], // BREAST_CHESTNUT
+      [0xb6b8bc, 'feather'], // FLANK_GREY
+      [0x8c8d92, 'feather'], // FLANK_SPECKLE
+      [0x5c4c3e, 'feather'], // BACK_BROWN
+      [0x3b48b8, 'feather'], // SPECULUM_VIOLET
+      [0x1e2024, 'feather'], // RUMP_BLACK
+      [0xebc034, 'plaster'], // BILL_YELLOW
+      [0xc9961e, 'plaster'], // BILL_SHADOW
+      [0x2a2620, 'plaster'], // BILL_NAIL
+      [0xe67c22, 'scale'],   // LEG_ORANGE
+      [0xd86e1c, 'scale'],   // WEB_ORANGE
+      [0x3e2c22, 'plaster'], // CLAW_DARK
+      [0xc26e74, 'skin_living'], // ORAL_GUM
+      [0xd68288, 'skin_living'], // ORAL_PALATE
+      [0xe89298, 'skin_living'], // ORAL_TONGUE
+    ]);
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      if (_w13Lut.has(rgb)) return _w13Lut.get(rgb);
+      if (bn.startsWith('foot_') && y <= 1) return 'scale';
+      return p;
+    };
+    builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          const strideY = g._strideY ?? (dx * dz);
+          for (let y = 0; y < dy; y++) {
+            for (let z = 0; z < dz; z++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * strideY;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const { part: add, eyeBox } = createEyeSculptor(builder);
 

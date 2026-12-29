@@ -36,6 +36,7 @@ const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
+const wrapMat = (fn, defKey = 'ashlar') => (u0, v0, d0, u1, v1, d1, col, key = defKey) => fn(u0, v0, d0, u1, v1, d1, col, key);
 
 const DIM_X = 188;
 const DIM_Y = 176;
@@ -242,16 +243,16 @@ function slateRoof(_x, y, _z) {
  */
 function buildRiverQuayAndFoundation(g) {
   // Deep underwater riverbed slab across full footprint (`y = 0..4`)
-  g.box(6, 0, 18, 180, 4, 140, paint('ashlar', 0x3a434a));
+  g.box(6, 0, 18, 180, 4, 140, paint('ashlar', 0x3a434a), 'stone');
 
   // Main warehouse & landward cobblestone wagon apron solid foundation (`x = 44..180, y = 5..19`)
-  g.box(44, 5, 22, 180, 13, 140, paint('ashlar', PAL.riverBedB));
-  g.box(44, 14, 22, 180, 15, 140, paint('scale', 0x2f5a44));
-  g.box(44, 16, 22, 180, 18, 140, quayStone);
-  g.box(44, 19, 22, 180, 19, 140, paint('ashlar', 0x959ca1));
+  g.box(44, 5, 22, 180, 13, 140, paint('ashlar', PAL.riverBedB), 'stone');
+  g.box(44, 14, 22, 180, 15, 140, paint('scale', 0x2f5a44), 'stone');
+  g.box(44, 16, 22, 180, 18, 140, quayStone, 'ashlar');
+  g.box(44, 19, 22, 180, 19, 140, paint('ashlar', 0x959ca1), 'ashlar');
 
   // Main 1F warehouse flagstone deck (`y = 20`)
-  g.box(PLAN_A, 20, PLAN_C, PLAN_B, 20, PLAN_D, PAL.ashlarB);
+  g.box(PLAN_A, 20, PLAN_C, PLAN_B, 20, PLAN_D, PAL.ashlarB, 'ashlar');
 
   // West Dry-Masonry Barge Slip Cavity (`x = 8..44, z = 36..110`):
   // Cleanly excavated down to dry stone bed at y = 4 (ZERO baked water voxels!)
@@ -259,50 +260,50 @@ function buildRiverQuayAndFoundation(g) {
   // Subtle dry cobbled riverbed stone texture at y = 4
   for (let gx = 10; gx <= 42; gx += 4) {
     for (let gz = 38; gz <= 108; gz += 4) {
-      if (((gx + gz) & 4) === 0) g.set(gx, 4, gz, PAL.riverBedB);
+      if (((gx + gz) & 4) === 0) g.set(gx, 4, gz, PAL.riverBedB, 'stone');
     }
   }
 
   // Twin Battered Granite Cutwater Stone Piers framing the barge slip (North z = 22..36, South z = 110..124)
   for (const [pz0, pz1] of [[22, 36], [110, 124]]) {
-    g.box(10, 5, pz0, 44, 13, pz1, PAL.riverBedB);
-    g.box(10, 14, pz0, 44, 15, pz1, PAL.tideMossA);
-    g.box(10, 16, pz0, 44, 19, pz1, quayStone);
-    g.box(10, 20, pz0, 44, 20, pz1, PAL.quayLight);
+    g.box(10, 5, pz0, 44, 13, pz1, PAL.riverBedB, 'stone');
+    g.box(10, 14, pz0, 44, 15, pz1, PAL.tideMossA, 'stone');
+    g.box(10, 16, pz0, 44, 19, pz1, quayStone, 'ashlar');
+    g.box(10, 20, pz0, 44, 20, pz1, PAL.quayLight, 'ashlar');
     // Pointed west cutwater nose (`x = 6..10`)
     for (let dx = 0; dx < 4; dx++) {
-      g.box(10 - dx, 5, pz0 + dx * 2, 10 - dx, 19, pz1 - dx * 2, quayStone);
+      g.box(10 - dx, 5, pz0 + dx * 2, 10 - dx, 19, pz1 - dx * 2, quayStone, 'ashlar');
     }
     // Timber fender strakes facing the barge channel
     const fz = pz0 === 22 ? pz1 + 1 : pz0 - 1;
-    g.box(12, 10, fz, 43, 18, fz, PAL.timberDark);
+    g.box(12, 10, fz, 43, 18, fz, PAL.timberDark, 'timber');
     // Oak mooring bollard with bronze cap
-    g.box(17, 21, pz0 + 6, 19, 24, pz0 + 8, PAL.timberDark);
+    g.box(17, 21, pz0 + 6, 19, 24, pz0 + 8, PAL.timberDark, 'timber');
     g.box(17, 25, pz0 + 6, 19, 25, pz0 + 8, PAL.brassMid, MAT_METAL);
   }
 
   // Waterside Quay Timber Fender Wall & Unloading Apron (`x = 40..48, z = 36..110`)
-  g.box(44, 5, 36, 48, 19, 110, quayStone);
-  g.box(43, 10, 38, 43, 18, 108, paint('timber', 0x4a3220)); // vertical oak rubbing strake
+  g.box(44, 5, 36, 48, 19, 110, quayStone, 'ashlar');
+  g.box(43, 10, 38, 43, 18, 108, paint('timber', 0x4a3220), 'timber'); // vertical oak rubbing strake
   // Cantilevered timber unloading boardwalk overhanging slip (`x = 39..48, y = 20`)
-  g.box(39, 20, 36, 48, 20, 110, paint('timber', 0x9c724c));
+  g.box(39, 20, 36, 48, 20, 110, paint('timber', 0x9c724c), 'timber');
   for (let gz = 40; gz <= 106; gz += 12) {
-    g.box(40, 16, gz, 44, 19, gz + 2, PAL.timberMid); // under-deck knee struts
+    g.box(40, 16, gz, 44, 19, gz + 2, PAL.timberMid, 'timber'); // under-deck knee struts
   }
   // Two quay mooring bollards on unloading apron
   for (const bz of [42, 102]) {
-    g.box(42, 21, bz - 1, 44, 24, bz + 1, PAL.timberDark);
+    g.box(42, 21, bz - 1, 44, 24, bz + 1, PAL.timberDark, 'timber');
     g.box(42, 25, bz - 1, 44, 25, bz + 1, PAL.brassBright, MAT_METAL);
   }
 
   // Landward Cobblestone Wagon Apron & Wheel-Guard Curbs (`z = 115..138`)
-  g.box(50, 20, 115, 150, 20, 138, paint('ashlar', 0x767d82));
+  g.box(50, 20, 115, 150, 20, 138, paint('ashlar', 0x767d82), 'ashlar');
   for (let gx = 54; gx <= 146; gx += 6) {
-    g.box(gx, 20, 118, gx + 3, 20, 135, PAL.quayLight);
+    g.box(gx, 20, 118, gx + 3, 20, 135, PAL.quayLight, 'ashlar');
   }
   // Flanking stone bollards / wagon wheel guards at front portal
   for (const bx of [76, 122]) {
-    g.box(bx, 21, 116, bx + 2, 26, 118, PAL.quayDark);
+    g.box(bx, 21, 116, bx + 2, 26, 118, PAL.quayDark, 'ashlar');
     g.box(bx, 27, 116, bx + 2, 27, 118, PAL.ironMid, MAT_METAL);
   }
 }
@@ -315,46 +316,46 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
   const wallT = 4;
 
   // Ground Story: Ashlar Stone Warehouse Shell (`y = 21..67`)
-  g.box(PLAN_A, 21, PLAN_C, PLAN_B, FLOOR_2_Y - 1, PLAN_D, ashlarWall);
+  g.box(PLAN_A, 21, PLAN_C, PLAN_B, FLOOR_2_Y - 1, PLAN_D, ashlarWall, 'ashlar');
   g.clear(PLAN_A + wallT, 21, PLAN_C + wallT, PLAN_B - wallT, FLOOR_2_Y - 1, PLAN_D - wallT);
 
   // Heavy Oak Bressummer Belt Beam & Stone Stringcourse at 2F Jetty (`y = 66..69`)
-  g.box(PLAN_A - 2, 66, PLAN_C - 2, PLAN_B + 2, 67, PLAN_D + 2, PAL.quayLight);
-  g.box(PLAN_A - 2, 68, PLAN_C - 2, PLAN_B + 2, 70, PLAN_D + 2, PAL.timberDark);
+  g.box(PLAN_A - 2, 66, PLAN_C - 2, PLAN_B + 2, 67, PLAN_D + 2, PAL.quayLight, 'ashlar');
+  g.box(PLAN_A - 2, 68, PLAN_C - 2, PLAN_B + 2, 70, PLAN_D + 2, PAL.timberDark, 'timber');
 
   // Upper Story (`y = 71..PLATE`): Jettied (+1v) Whitebirch Plaster & Oak Half-Timber Shell
-  g.box(PLAN_A - 1, 71, PLAN_C - 1, PLAN_B + 1, PLATE, PLAN_D + 1, PAL.birchPlasterA);
+  g.box(PLAN_A - 1, 71, PLAN_C - 1, PLAN_B + 1, PLATE, PLAN_D + 1, PAL.birchPlasterA, 'plaster');
   g.clear(PLAN_A + wallT, 71, PLAN_C + wallT, PLAN_B - wallT, PLATE, PLAN_D - wallT);
 
   // Solid 2F Oak Plank Floor (`y = FLOOR_2_Y..FLOOR_2_Y + 1`)
-  g.box(PLAN_A + wallT, FLOOR_2_Y, PLAN_C + wallT, PLAN_B - wallT, FLOOR_2_Y + 1, PLAN_D - wallT, PAL.plankDeck);
+  g.box(PLAN_A + wallT, FLOOR_2_Y, PLAN_C + wallT, PLAN_B - wallT, FLOOR_2_Y + 1, PLAN_D - wallT, PAL.plankDeck, 'timber');
 
   // 2F Interior Partition between Dry-Goods Loft (west) & Ledger Office (east) with open doorway
-  g.box(104, FLOOR_2_Y + 2, PLAN_C + wallT, 106, PLATE - 2, PLAN_D - wallT, PAL.birchPlasterB);
+  g.box(104, FLOOR_2_Y + 2, PLAN_C + wallT, 106, PLATE - 2, PLAN_D - wallT, PAL.birchPlasterB, 'plaster');
   g.clear(103, FLOOR_2_Y + 2, 62, 107, FLOOR_2_Y + 36, 86);
 
   // Solid Interior Oak Staircase along rear-east wall (`x = 116..144, z = 34..46`)
   for (let s = 0; s < 16; s++) {
     const sx = 116 + s * 2;
     const sy = 21 + s * 3;
-    g.box(sx, 21, 34, sx + 1, sy, 46, PAL.timberMid);
-    g.box(sx, sy + 1, 34, sx + 1, sy + 1, 46, PAL.plankDeck);
+    g.box(sx, 21, 34, sx + 1, sy, 46, PAL.timberMid, 'timber');
+    g.box(sx, sy + 1, 34, sx + 1, sy + 1, 46, PAL.plankDeck, 'timber');
   }
   // Open stairwell cutout in 2F floor
   g.clear(114, FLOOR_2_Y, 33, 146, FLOOR_2_Y + 2, 47);
 
   // 1F Freight Hall Furnishings: Cargo Weighing Scale & Stacked Freight Crates/Barrels
-  g.box(68, 21, 42, 80, 24, 54, PAL.timberDark); // cargo scale platform
+  g.box(68, 21, 42, 80, 24, 54, PAL.timberDark, 'timber'); // cargo scale platform
   g.box(73, 25, 42, 75, 42, 44, PAL.ironMid, MAT_METAL); // balance post
   g.box(68, 40, 42, 80, 41, 44, PAL.brassBright, MAT_METAL); // balance beam
   // Stacked cargo crates in SE corner of 1F hall
-  g.box(126, 21, 86, 138, 33, 98, PAL.crateWood);
-  g.box(130, 34, 88, 140, 44, 98, PAL.timberLight);
-  g.box(138, 21, 74, 146, 33, 82, PAL.timberMid);
+  g.box(126, 21, 86, 138, 33, 98, PAL.crateWood, 'timber');
+  g.box(130, 34, 88, 140, 44, 98, PAL.timberLight, 'timber');
+  g.box(138, 21, 74, 146, 33, 82, PAL.timberMid, 'timber');
 
   // 2F Ledger Office Oak Clerk Desk & Lamp
-  g.box(124, FLOOR_2_Y + 2, 80, 138, FLOOR_2_Y + 13, 90, PAL.timberDark);
-  g.box(123, FLOOR_2_Y + 14, 79, 139, FLOOR_2_Y + 15, 91, PAL.timberLight);
+  g.box(124, FLOOR_2_Y + 2, 80, 138, FLOOR_2_Y + 13, 90, PAL.timberDark, 'timber');
+  g.box(123, FLOOR_2_Y + 14, 79, 139, FLOOR_2_Y + 15, 91, PAL.timberLight, 'timber');
   g.box(134, FLOOR_2_Y + 16, 84, 136, FLOOR_2_Y + 20, 86, PAL.lampGlow, MAT_LAMP);
 
   // Four-Sided Deep Architectural Relief: Plinth, Stepped Pilasters, Dentil Cornices & Half-Timbering
@@ -382,25 +383,25 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     }
 
     // Projecting oak half-timber framing, corbels & diagonal braces on 2F
-    f(u0 - 3, 70, 1, u1 + 3, 72, 3, PAL.timberDark);
-    f(u0 - 3, 91, 1, u1 + 3, 93, 3, PAL.timberMid);
-    f(u0 - 3, PLATE - 2, 1, u1 + 3, PLATE, 4, PAL.timberDark);
+    f(u0 - 3, 70, 1, u1 + 3, 72, 3, PAL.timberDark, 'timber');
+    f(u0 - 3, 91, 1, u1 + 3, 93, 3, PAL.timberMid, 'timber');
+    f(u0 - 3, PLATE - 2, 1, u1 + 3, PLATE, 4, PAL.timberDark, 'timber');
 
     const span = u1 - u0;
     const bays = face === 'front' || face === 'rear' ? 5 : 4;
     for (let i = 0; i <= bays; i++) {
       const pu = Math.round(u0 + (span * i) / bays);
-      f(pu - 1, 70, 1, pu + 1, PLATE, 3, PAL.timberDark);
-      f(pu - 1, 62, 1, pu + 1, 67, 2, PAL.timberMid);
-      f(pu - 1, 65, 2, pu + 1, 68, 3, PAL.timberMid);
+      f(pu - 1, 70, 1, pu + 1, PLATE, 3, PAL.timberDark, 'timber');
+      f(pu - 1, 62, 1, pu + 1, 67, 2, PAL.timberMid, 'timber');
+      f(pu - 1, 65, 2, pu + 1, 68, 3, PAL.timberMid, 'timber');
       if (i < bays) {
         const nextU = Math.round(u0 + (span * (i + 1)) / bays);
         const midU = (pu + nextU) >> 1;
         for (let k = 0; k < 8; k++) {
           const bu1 = Math.min(midU, pu + 2 + k);
           const bu2 = Math.max(midU, nextU - 2 - k);
-          f(bu1, 73 + k * 2, 1, bu1 + 1, 74 + k * 2, 3, PAL.timberMid);
-          f(bu2 - 1, 73 + k * 2, 1, bu2, 74 + k * 2, 3, PAL.timberMid);
+          f(bu1, 73 + k * 2, 1, bu1 + 1, 74 + k * 2, 3, PAL.timberMid, 'timber');
+          f(bu2 - 1, 73 + k * 2, 1, bu2, 74 + k * 2, 3, PAL.timberMid, 'timber');
         }
       }
     }
@@ -444,19 +445,19 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
 
   // 2F Waterside Hoist Loading Doors above the Barge Portal (`z = 62..80, y = 71..102`)
   g.clear(PLAN_A - 3, 71, 63, PLAN_A + 5, 100, 79);
-  g.box(PLAN_A - 3, 71, 59, PLAN_A - 1, 100, 62, PAL.shutterEmerald); // open left hoist door
-  g.box(PLAN_A - 3, 71, 80, PLAN_A - 1, 100, 83, PAL.shutterEmerald); // open right hoist door
-  g.box(PLAN_A - 3, 100, 60, PLAN_A, 103, 82, PAL.timberDark);
+  g.box(PLAN_A - 3, 71, 59, PLAN_A - 1, 100, 62, PAL.shutterEmerald, 'timber'); // open left hoist door
+  g.box(PLAN_A - 3, 71, 80, PLAN_A - 1, 100, 83, PAL.shutterEmerald, 'timber'); // open right hoist door
+  g.box(PLAN_A - 3, 100, 60, PLAN_A, 103, 82, PAL.timberDark, 'timber');
 
   // Deep-Recessed Tall Timber-Mullioned Windows with Hinged Emerald Shutters on ALL 4 Faces
   const stampWindow = (face, u, v0, v1, halfW, withArch = false) => {
     const f = frames[face];
     f(u - halfW - 2, v0 - 3, 0, u + halfW + 2, v0, 4, PAL.quayLight);
-    f(u - halfW - 2, v1, 0, u + halfW + 2, v1 + 2, 4, PAL.timberDark);
-    f(u - halfW - 2, v0, 0, u - halfW, v1, 3, PAL.timberDark);
-    f(u + halfW, v0, 0, u + halfW + 2, v1, 3, PAL.timberDark);
-    f(u - halfW - 6, v0 + 1, 1, u - halfW - 3, v1 - 1, 3, PAL.shutterEmerald);
-    f(u + halfW + 3, v0 + 1, 1, u + halfW + 6, v1 - 1, 3, PAL.shutterEmerald);
+    f(u - halfW - 2, v1, 0, u + halfW + 2, v1 + 2, 4, PAL.timberDark, 'timber');
+    f(u - halfW - 2, v0, 0, u - halfW, v1, 3, PAL.timberDark, 'timber');
+    f(u + halfW, v0, 0, u + halfW + 2, v1, 3, PAL.timberDark, 'timber');
+    f(u - halfW - 6, v0 + 1, 1, u - halfW - 3, v1 - 1, 3, PAL.shutterEmerald, 'timber');
+    f(u + halfW + 3, v0 + 1, 1, u + halfW + 6, v1 - 1, 3, PAL.shutterEmerald, 'timber');
     if (withArch && halfW >= 5) {
       archRing(f, {
         center: u,
@@ -473,9 +474,9 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     else if (face === 'rear') g.clear(u - halfW, v0, PLAN_C - 1, u + halfW, v1, PLAN_C + 5);
     else if (face === 'left') g.clear(PLAN_A - 1, v0, u - halfW, PLAN_A + 5, v1, u + halfW);
     else g.clear(PLAN_B - 5, v0, u - halfW, PLAN_B + 1, v1, u + halfW);
-    f(u, v0, 2, u, v1, 3, PAL.timberDark);
+    f(u, v0, 2, u, v1, 3, PAL.timberDark, 'timber');
     const vm = (v0 + v1) >> 1;
-    f(u - halfW, vm, 2, u + halfW, vm, 3, PAL.timberDark);
+    f(u - halfW, vm, 2, u + halfW, vm, 3, PAL.timberDark, 'timber');
     f(u - halfW + 2, v0 + 2, -4, u + halfW - 2, v1 - 2, -4, PAL.lampGlow, MAT_LAMP);
 
     let gx = u;
@@ -533,17 +534,17 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
     const topY = Math.round(p.gy + (p.size[1] * 0.5) / VS);
     const halfW = Math.ceil((p.size[0] * 0.5) / VS);
     if (p.gz > PLAN_D) {
-      g.box(p.gx - halfW, topY - 1, PLAN_D - 1, p.gx + halfW, topY + 1, p.gz + 1, PAL.timberDark);
+      g.box(p.gx - halfW, topY - 1, PLAN_D - 1, p.gx + halfW, topY + 1, p.gz + 1, PAL.timberDark, 'timber');
       for (const px of [p.gx - 3, p.gx, p.gx + 3]) {
         g.box(px, topY - 1, p.gz, px, topY + 2, p.gz + 1, PAL.brassBright, MAT_METAL);
       }
     } else if (p.gz < PLAN_C) {
-      g.box(p.gx - halfW, topY - 1, p.gz - 1, p.gx + halfW, topY + 1, PLAN_C + 1, PAL.timberDark);
+      g.box(p.gx - halfW, topY - 1, p.gz - 1, p.gx + halfW, topY + 1, PLAN_C + 1, PAL.timberDark, 'timber');
       for (const px of [p.gx - 3, p.gx, p.gx + 3]) {
         g.box(px, topY - 1, p.gz - 1, px, topY + 2, p.gz, PAL.brassBright, MAT_METAL);
       }
     } else if (p.gx > PLAN_B) {
-      g.box(PLAN_B - 1, topY - 1, p.gz - halfW, p.gx + 1, topY + 1, p.gz + halfW, PAL.timberDark);
+      g.box(PLAN_B - 1, topY - 1, p.gz - halfW, p.gx + 1, topY + 1, p.gz + halfW, PAL.timberDark, 'timber');
       for (const pz of [p.gz - 3, p.gz, p.gz + 3]) {
         g.box(p.gx, topY - 1, pz, p.gx + 1, topY + 2, pz, PAL.brassBright, MAT_METAL);
       }
@@ -553,7 +554,7 @@ function buildWarehouseAndInterior(g, frames, isLod1, panesRaw, clothRaw) {
 
   if (!isLod1) {
     // Rear-wall river-gauge masonry tide-marker & iron wall lanterns
-    g.box(98, 22, PLAN_C - 2, 102, 54, PLAN_C - 1, PAL.quayLight);
+    g.box(98, 22, PLAN_C - 2, 102, 54, PLAN_C - 1, PAL.quayLight, 'ashlar');
     for (let gy = 26; gy <= 50; gy += 6) {
       g.box(98, gy, PLAN_C - 3, 102, gy, PLAN_C - 2, PAL.ironDark, MAT_METAL);
     }
@@ -576,51 +577,51 @@ function buildRoofAndWatersideCrane(g, isLod1) {
     const z0 = MID_Z - spanZ;
     const z1 = MID_Z + spanZ;
     const ry = roofBaseY + h;
-    g.box(PLAN_A - overhangX, ry, z0, PLAN_B + overhangX, ry, z0 + 3, slateRoof);
-    g.box(PLAN_A - overhangX, ry, z1 - 3, PLAN_B + overhangX, ry, z1, slateRoof);
+    g.box(PLAN_A - overhangX, ry, z0, PLAN_B + overhangX, ry, z0 + 3, slateRoof, 'tile');
+    g.box(PLAN_A - overhangX, ry, z1 - 3, PLAN_B + overhangX, ry, z1, slateRoof, 'tile');
     if (spanZ > 4) {
-      g.box(PLAN_A - 1, ry, z0 + 3, PLAN_A + 2, ry, z1 - 3, PAL.birchPlasterA);
-      g.box(PLAN_B - 2, ry, z0 + 3, PLAN_B + 1, ry, z1 - 3, PAL.birchPlasterA);
-      g.box(PLAN_A - overhangX, ry, z0, PLAN_A - overhangX + 2, ry, z0 + 2, PAL.timberDark);
-      g.box(PLAN_A - overhangX, ry, z1 - 2, PLAN_A - overhangX + 2, ry, z1, PAL.timberDark);
-      g.box(PLAN_B + overhangX - 2, ry, z0, PLAN_B + overhangX, ry, z0 + 2, PAL.timberDark);
-      g.box(PLAN_B + overhangX - 2, ry, z1 - 2, PLAN_B + overhangX, ry, z1, PAL.timberDark);
+      g.box(PLAN_A - 1, ry, z0 + 3, PLAN_A + 2, ry, z1 - 3, PAL.birchPlasterA, 'plaster');
+      g.box(PLAN_B - 2, ry, z0 + 3, PLAN_B + 1, ry, z1 - 3, PAL.birchPlasterA, 'plaster');
+      g.box(PLAN_A - overhangX, ry, z0, PLAN_A - overhangX + 2, ry, z0 + 2, PAL.timberDark, 'timber');
+      g.box(PLAN_A - overhangX, ry, z1 - 2, PLAN_A - overhangX + 2, ry, z1, PAL.timberDark, 'timber');
+      g.box(PLAN_B + overhangX - 2, ry, z0, PLAN_B + overhangX, ry, z0 + 2, PAL.timberDark, 'timber');
+      g.box(PLAN_B + overhangX - 2, ry, z1 - 2, PLAN_B + overhangX, ry, z1, PAL.timberDark, 'timber');
     }
   }
-  g.box(PLAN_A - overhangX, roofBaseY + roofH, MID_Z - 2, PLAN_B + overhangX, roofBaseY + roofH + 2, MID_Z + 2, PAL.roofRidge);
+  g.box(PLAN_A - overhangX, roofBaseY + roofH, MID_Z - 2, PLAN_B + overhangX, roofBaseY + roofH + 2, MID_Z + 2, PAL.roofRidge, 'tile');
 
   // Projecting Waterside Cargo Crane Lucarne Hood (`x = 24..48, z = 60..82, y = 104..134`)
   for (let h = 0; h <= 14; h++) {
     const span = Math.max(1, 13 - h);
-    g.box(24, 114 + h, MID_Z - span, 48, 114 + h, MID_Z - span + 2, slateRoof);
-    g.box(24, 114 + h, MID_Z + span - 2, 48, 114 + h, MID_Z + span, slateRoof);
+    g.box(24, 114 + h, MID_Z - span, 48, 114 + h, MID_Z - span + 2, slateRoof, 'tile');
+    g.box(24, 114 + h, MID_Z + span - 2, 48, 114 + h, MID_Z + span, slateRoof, 'tile');
   }
   // Heavy Cantilevered Oak Crane Boom extending over the west barge slip (`x = 22..52`)
-  g.box(22, 110, MID_Z - 2, 52, 114, MID_Z + 2, PAL.timberDark);
+  g.box(22, 110, MID_Z - 2, 52, 114, MID_Z + 2, PAL.timberDark, 'timber');
   // Diagonal timber crane strut anchoring boom to west wall
   for (let k = 0; k < 18; k++) {
-    g.box(46 - k, 92 + k, MID_Z - 1, 48 - k, 94 + k, MID_Z + 1, PAL.timberMid);
+    g.box(46 - k, 92 + k, MID_Z - 1, 48 - k, 94 + k, MID_Z + 1, PAL.timberMid, 'timber');
   }
   // Forged-iron crane collar, pulley wheel, hemp hoist rope & cargo hook suspended above barge berth
   g.box(26, 108, MID_Z - 3, 30, 115, MID_Z + 3, PAL.ironDark, MAT_METAL);
   g.box(27, 102, MID_Z - 2, 29, 107, MID_Z + 2, PAL.brassMid, MAT_METAL); // pulley sheave
   const ropeTop = 101;
   const ropeBot = isLod1 ? 66 : 58;
-  g.box(28, ropeBot, MID_Z, 28, ropeTop, MID_Z, PAL.ropeHemp);
+  g.box(28, ropeBot, MID_Z, 28, ropeTop, MID_Z, PAL.ropeHemp, 'fabric');
   // Forged-iron cargo hook & timber pallet sling
   g.box(27, ropeBot - 4, MID_Z - 1, 29, ropeBot, MID_Z + 1, PAL.ironDark, MAT_METAL);
   g.box(26, ropeBot - 6, MID_Z - 2, 30, ropeBot - 4, MID_Z + 2, PAL.brassBright, MAT_METAL);
 
   // Ridge Dispatch Bell Cupola (`x = 92..108, z = 63..79, y = 152..172`)
-  g.box(92, 152, 63, 108, 155, 79, paint('timber', 0x4a3220));
+  g.box(92, 152, 63, 108, 155, 79, paint('timber', 0x4a3220), 'timber');
   for (const [px, pz] of [[92, 63], [106, 63], [92, 77], [106, 77]]) {
-    g.box(px, 155, pz, px + 2, 165, pz + 2, PAL.timberDark);
+    g.box(px, 155, pz, px + 2, 165, pz + 2, PAL.timberDark, 'timber');
   }
   // Hanging bronze river-dispatch bell inside cupola
   g.box(98, 158, 69, 102, 163, 73, PAL.brassBright, MAT_METAL);
   for (let h = 0; h <= 7; h++) {
     const ins = Math.floor(h * 1.3);
-    g.box(90 + ins, 165 + h, 61 + ins, 110 - ins, 165 + h, 81 - ins, PAL.roofSlateA);
+    g.box(90 + ins, 165 + h, 61 + ins, 110 - ins, 165 + h, 81 - ins, PAL.roofSlateA, 'tile');
   }
   g.box(99, 172, 70, 101, 175, 72, PAL.brassBright, MAT_METAL);
 }
@@ -632,14 +633,14 @@ function buildRoofAndWatersideCrane(g, isLod1) {
 function buildLandwardCanopyAndEastPorch(g, isLod1, clothRaw) {
   // Landward Heavy-Timber Wagon Loading Rain Canopy (`x = 56..144, z = 115..134`)
   for (const px of [58, 78, 120, 140]) {
-    g.box(px, 21, 131, px + 3, 62, 134, PAL.timberDark);
-    g.box(px, 52, 126, px + 3, 56, 134, PAL.timberMid); // knee brace
+    g.box(px, 21, 131, px + 3, 62, 134, PAL.timberDark, 'timber');
+    g.box(px, 52, 126, px + 3, 56, 134, PAL.timberMid, 'timber'); // knee brace
   }
-  g.box(56, 60, 131, 144, 63, 134, PAL.timberDark);
+  g.box(56, 60, 131, 144, 63, 134, PAL.timberDark, 'timber');
   // Sloped slate lean-to canopy roof descending from y = 72 at front wall to y = 62 at posts
   for (let dz = 0; dz <= 20; dz++) {
     const ry = 72 - Math.floor(dz * 0.5);
-    g.box(54, ry, 115 + dz, 146, ry + 2, 115 + dz, slateRoof);
+    g.box(54, ry, 115 + dz, 146, ry + 2, 115 + dz, slateRoof, 'tile');
   }
   // Landward Wagon Canopy Weather-Canvas Valance (`clothParts`)
   for (const px of [MID_X - 30, MID_X, MID_X + 30]) {
@@ -658,20 +659,20 @@ function buildLandwardCanopyAndEastPorch(g, isLod1, clothRaw) {
 
   // East Timber Crate-Staging Porch (`x = 153..176, z = 44..98`)
   for (const pz of [46, 70, 94]) {
-    g.box(172, 21, pz, 175, 62, pz + 3, PAL.timberDark);
-    g.box(167, 52, pz, 175, 56, pz + 3, PAL.timberMid);
+    g.box(172, 21, pz, 175, 62, pz + 3, PAL.timberDark, 'timber');
+    g.box(167, 52, pz, 175, 56, pz + 3, PAL.timberMid, 'timber');
   }
-  g.box(172, 60, 44, 175, 63, 98, PAL.timberDark);
+  g.box(172, 60, 44, 175, 63, 98, PAL.timberDark, 'timber');
   for (let dx = 0; dx <= 24; dx++) {
     const ry = 74 - Math.floor(dx * 0.5);
-    g.box(153 + dx, ry, 42, 153 + dx, ry + 2, 100, slateRoof);
+    g.box(153 + dx, ry, 42, 153 + dx, ry + 2, 100, slateRoof, 'tile');
   }
   // Stacked freight crates & banded oak barrels on east staging porch
-  g.box(156, 21, 50, 168, 33, 62, PAL.crateWood);
-  g.box(158, 34, 52, 166, 42, 60, PAL.timberLight);
+  g.box(156, 21, 50, 168, 33, 62, PAL.crateWood, 'timber');
+  g.box(158, 34, 52, 166, 42, 60, PAL.timberLight, 'timber');
   if (!isLod1) {
     for (const bz of [78, 88]) {
-      g.box(158, 21, bz - 3, 166, 33, bz + 3, PAL.timberMid);
+      g.box(158, 21, bz - 3, 166, 33, bz + 3, PAL.timberMid, 'timber');
       g.box(158, 24, bz - 3, 166, 25, bz + 3, PAL.ironDark, MAT_METAL);
       g.box(158, 30, bz - 3, 166, 31, bz + 3, PAL.ironDark, MAT_METAL);
     }
@@ -697,10 +698,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothRaw = [];
 
   const frames = {
-    front: wallFrame(g, 'front', PLAN_D),
-    rear: wallFrame(g, 'rear', PLAN_C),
-    left: wallFrame(g, 'left', PLAN_A),
-    right: wallFrame(g, 'right', PLAN_B),
+    front: wrapMat(wallFrame(g, 'front', PLAN_D), 'ashlar'),
+    rear: wrapMat(wallFrame(g, 'rear', PLAN_C), 'ashlar'),
+    left: wrapMat(wallFrame(g, 'left', PLAN_A), 'ashlar'),
+    right: wrapMat(wallFrame(g, 'right', PLAN_B), 'ashlar'),
   };
 
   buildRiverQuayAndFoundation(g);

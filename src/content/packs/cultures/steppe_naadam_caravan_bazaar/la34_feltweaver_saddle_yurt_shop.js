@@ -163,7 +163,7 @@ function makePatternFelt(ivoryHex, goldHex) {
   };
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colorFn, mat = null) {
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colorFn, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(x0, x1));
   const bx = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ay = Math.max(0, Math.min(y0, y1));
@@ -218,20 +218,20 @@ function carveYurtWindowZ(g, opts) {
   clearRegion(g, wx - halfW, wy, zIn0, wx + halfW, wy + height, zIn1);
 
   // Carved crimson & gold sill + corbels
-  fillRegion(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zWall + dirZ * 3, pal.crimsonWood);
-  fillRegion(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, pal.darkTimber);
-  fillRegion(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zWall + dirZ * 2, pal.darkTimber);
+  fillRegion(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zWall + dirZ * 3, pal.crimsonWood, 'timber');
+  fillRegion(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zWall + dirZ * 2, pal.darkTimber, 'timber');
+  fillRegion(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zWall + dirZ * 2, pal.darkTimber, 'timber');
 
   // Carved jambs & projecting gilded-eave window hood
-  fillRegion(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, wy + height + 1, zOut2, pal.crimsonWood);
-  fillRegion(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, wy + height + 1, zOut2, pal.crimsonWood);
-  fillRegion(g, wx - halfW - 3, wy + height + 1, zWall, wx + halfW + 3, wy + height + 3, zWall + dirZ * 4, pal.crimsonWood);
+  fillRegion(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, wy + height + 1, zOut2, pal.crimsonWood, 'timber');
+  fillRegion(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, wy + height + 1, zOut2, pal.crimsonWood, 'timber');
+  fillRegion(g, wx - halfW - 3, wy + height + 1, zWall, wx + halfW + 3, wy + height + 3, zWall + dirZ * 4, pal.crimsonWood, 'timber');
   fillRegion(g, wx - halfW - 4, wy + height + 4, zWall, wx + halfW + 4, wy + height + 4, zWall + dirZ * 5, pal.goldTrim, MAT_METAL);
 
   if (!isFar) {
     // Khana diamond-inspired cross-lattice wood mullions
-    fillRegion(g, wx, wy, zOut1, wx, wy + height, zOut1, pal.crimsonWood);
-    fillRegion(g, wx - halfW, wy + Math.floor(height * 0.5), zOut1, wx + halfW, wy + Math.floor(height * 0.5), zOut1, pal.crimsonWood);
+    fillRegion(g, wx, wy, zOut1, wx, wy + height, zOut1, pal.crimsonWood, 'timber');
+    fillRegion(g, wx - halfW, wy + Math.floor(height * 0.5), zOut1, wx + halfW, wy + Math.floor(height * 0.5), zOut1, pal.crimsonWood, 'timber');
   }
 
   glassSpecs.push({
@@ -257,18 +257,18 @@ function carveYurtWindowX(g, opts) {
 
   clearRegion(g, xIn0, wy, wz - halfD, xIn1, wy + height, wz + halfD);
 
-  fillRegion(g, xWall, wy - 2, wz - halfD - 3, xWall + dirX * 3, wy - 1, wz + halfD + 3, pal.crimsonWood);
-  fillRegion(g, xWall, wy - 5, wz - halfD - 2, xWall + dirX * 2, wy - 3, wz - halfD, pal.darkTimber);
-  fillRegion(g, xWall, wy - 5, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 2, pal.darkTimber);
+  fillRegion(g, xWall, wy - 2, wz - halfD - 3, xWall + dirX * 3, wy - 1, wz + halfD + 3, pal.crimsonWood, 'timber');
+  fillRegion(g, xWall, wy - 5, wz - halfD - 2, xWall + dirX * 2, wy - 3, wz - halfD, pal.darkTimber, 'timber');
+  fillRegion(g, xWall, wy - 5, wz + halfD, xWall + dirX * 2, wy - 3, wz + halfD + 2, pal.darkTimber, 'timber');
 
-  fillRegion(g, xWall, wy, wz - halfD - 2, xOut2, wy + height + 1, wz - halfD - 1, pal.crimsonWood);
-  fillRegion(g, xWall, wy, wz + halfD + 1, xOut2, wy + height + 1, wz + halfD + 2, pal.crimsonWood);
-  fillRegion(g, xWall, wy + height + 1, wz - halfD - 3, xWall + dirX * 4, wy + height + 3, wz + halfD + 3, pal.crimsonWood);
+  fillRegion(g, xWall, wy, wz - halfD - 2, xOut2, wy + height + 1, wz - halfD - 1, pal.crimsonWood, 'timber');
+  fillRegion(g, xWall, wy, wz + halfD + 1, xOut2, wy + height + 1, wz + halfD + 2, pal.crimsonWood, 'timber');
+  fillRegion(g, xWall, wy + height + 1, wz - halfD - 3, xWall + dirX * 4, wy + height + 3, wz + halfD + 3, pal.crimsonWood, 'timber');
   fillRegion(g, xWall, wy + height + 4, wz - halfD - 4, xWall + dirX * 5, wy + height + 4, wz + halfD + 4, pal.goldTrim, MAT_METAL);
 
   if (!isFar) {
-    fillRegion(g, xOut1, wy, wz, xOut1, wy + height, wz, pal.crimsonWood);
-    fillRegion(g, xOut1, wy + Math.floor(height * 0.5), wz - halfD, xOut1, wy + Math.floor(height * 0.5), wz + halfD, pal.crimsonWood);
+    fillRegion(g, xOut1, wy, wz, xOut1, wy + height, wz, pal.crimsonWood, 'timber');
+    fillRegion(g, xOut1, wy + Math.floor(height * 0.5), wz - halfD, xOut1, wy + Math.floor(height * 0.5), wz + halfD, pal.crimsonWood, 'timber');
   }
 
   glassSpecs.push({
@@ -284,13 +284,13 @@ function carveYurtWindowX(g, opts) {
 
 function placeSaddleRack(g, cx, y0, cz, pal) {
   // Heavy wooden sawhorse saddle rack holding an embossed crimson & brass steppe saddle
-  fillRegion(g, cx - 6, y0, cz - 2, cx - 5, y0 + 13, cz + 2, pal.darkTimber);
-  fillRegion(g, cx + 5, y0, cz - 2, cx + 6, y0 + 13, cz + 2, pal.darkTimber);
-  fillRegion(g, cx - 7, y0 + 12, cz - 1, cx + 7, y0 + 14, cz + 1, pal.birchTimber);
+  fillRegion(g, cx - 6, y0, cz - 2, cx - 5, y0 + 13, cz + 2, pal.darkTimber, 'timber');
+  fillRegion(g, cx + 5, y0, cz - 2, cx + 6, y0 + 13, cz + 2, pal.darkTimber, 'timber');
+  fillRegion(g, cx - 7, y0 + 12, cz - 1, cx + 7, y0 + 14, cz + 1, pal.birchTimber, 'timber');
   // Saddle cantle, pommel & leather flaps
-  fillRegion(g, cx - 4, y0 + 14, cz - 3, cx + 4, y0 + 17, cz + 3, pal.saddleLeather);
-  fillRegion(g, cx - 5, y0 + 17, cz - 2, cx - 3, y0 + 20, cz + 2, pal.crimsonWood);
-  fillRegion(g, cx + 3, y0 + 17, cz - 2, cx + 5, y0 + 19, cz + 2, pal.crimsonWood);
+  fillRegion(g, cx - 4, y0 + 14, cz - 3, cx + 4, y0 + 17, cz + 3, pal.saddleLeather, 'fur');
+  fillRegion(g, cx - 5, y0 + 17, cz - 2, cx - 3, y0 + 20, cz + 2, pal.crimsonWood, 'timber');
+  fillRegion(g, cx + 3, y0 + 17, cz - 2, cx + 5, y0 + 19, cz + 2, pal.crimsonWood, 'timber');
   fillRegion(g, cx - 2, y0 + 15, cz - 4, cx + 2, y0 + 16, cz + 4, pal.brass, MAT_METAL);
 }
 
@@ -307,22 +307,22 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
       const dz = Math.abs(z - MID_Z);
       // Chamfered octagonal silhouette enclosing the A..B, C..D cardinal yurt walls
       if (dx + dz <= outerR + 46) {
-        g.set(x, 0, z, 0x6b604d);
+        g.set(x, 0, z, 0x6b604d, 'ashlar');
         for (let y = 1; y <= 5; y += 1) {
-          g.set(x, y, z, pal.baseStone(x, y, z));
+          g.set(x, y, z, pal.baseStone(x, y, z), 'ashlar');
         }
         if (dx + dz <= outerR + 40 && x >= A - 6 && x <= B + 6 && z >= C - 6 && z <= D + 6) {
           for (let y = 6; y <= GRADE - 2; y += 1) {
-            g.set(x, y, z, pal.steppeStone(x, y, z));
+            g.set(x, y, z, pal.steppeStone(x, y, z), 'ashlar');
           }
-          g.set(x, GRADE - 1, z, pal.stoneTrim(x, GRADE - 1, z));
+          g.set(x, GRADE - 1, z, pal.stoneTrim(x, GRADE - 1, z), 'ashlar');
         }
       }
     }
   }
   // Interior warm wooden floor & crimson woven carpet runner
-  fillRegion(g, A + 3, GRADE - 1, C + 3, B - 3, GRADE - 1, D - 3, pal.floorTimber);
-  fillRegion(g, MID - 24, GRADE - 1, C + 18, MID + 24, GRADE - 1, D - 10, pal.crimsonCarpet);
+  fillRegion(g, A + 3, GRADE - 1, C + 3, B - 3, GRADE - 1, D - 3, pal.floorTimber, 'timber');
+  fillRegion(g, MID - 24, GRADE - 1, C + 18, MID + 24, GRADE - 1, D - 10, pal.crimsonCarpet, 'fabric');
 
   // Broad front cut-stone porch steps down to gy = 0
   fillRegion(g, MID - 22, 0, D + 7, MID + 22, 9, D + 13, pal.steppeStone);
@@ -333,14 +333,14 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
   /* ==========================================================================
    * 2. GOLDEN-PATTERNED FELT YURT WALLS & PAINTED CRIMSON-GOLD TIMBER FRAME
    * ======================================================================== */
-  fillRegion(g, A, GRADE, D - wallT + 1, B, PLATE, D, pal.patternedFelt);
-  fillRegion(g, A, GRADE, C, B, PLATE, C + wallT - 1, pal.patternedFelt);
-  fillRegion(g, A, GRADE, C, A + wallT - 1, PLATE, D, pal.patternedFelt);
-  fillRegion(g, B - wallT + 1, GRADE, C, B, PLATE, D, pal.patternedFelt);
+  fillRegion(g, A, GRADE, D - wallT + 1, B, PLATE, D, pal.patternedFelt, 'fur');
+  fillRegion(g, A, GRADE, C, B, PLATE, C + wallT - 1, pal.patternedFelt, 'fur');
+  fillRegion(g, A, GRADE, C, A + wallT - 1, PLATE, D, pal.patternedFelt, 'fur');
+  fillRegion(g, B - wallT + 1, GRADE, C, B, PLATE, D, pal.patternedFelt, 'fur');
 
   // Horizontal crimson-lacquer & gilded khana compression bands wrapping all 4 faces
   for (const by of [GRADE + 10, GRADE + 36, PLATE - 6, PLATE - 1]) {
-    const mat = by === PLATE - 6 ? MAT_METAL : null;
+    const mat = by === PLATE - 6 ? MAT_METAL : 'timber';
     const col = by === PLATE - 6 ? pal.goldTrim : pal.crimsonWood;
     fillRegion(g, A - 2, by, D - 1, B + 2, by + 2, D + 2, col, mat);
     fillRegion(g, A - 2, by, C - 2, B + 2, by + 2, C + 1, col, mat);
@@ -351,10 +351,11 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
   /* ==========================================================================
    * 3. ARCHITECTURAL RELIEF: STEPPED TIMBER/STONE PIERS & CARVED PORTICO ARCH
    * ======================================================================== */
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapMat = (s, m = 'timber') => (u0, v0, d0, u1, v1, d1, c, k = m) => s(u0, v0, d0, u1, v1, d1, c, k);
+  const frontStamp = wrapMat(wallFrame(g, 'front', D));
+  const rearStamp = wrapMat(wallFrame(g, 'rear', C));
+  const leftStamp = wrapMat(wallFrame(g, 'left', A));
+  const rightStamp = wrapMat(wallFrame(g, 'right', B));
 
   const stoneHex = pal.crimsonWood(MID, 28, D);
   const trimHex = pal.stoneTrim(MID, 10, D);
@@ -390,13 +391,13 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
   // Portico twin crimson columns grounded to gy = 0 + gilded gable canopy
   for (const px of [MID - 19, MID + 19]) {
     fillRegion(g, px - 3, 0, D + 9, px + 3, GRADE + 8, D + 15, pal.stoneTrim);
-    fillRegion(g, px - 2, GRADE + 9, D + 10, px + 2, PLATE - 10, D + 14, pal.crimsonWood);
+    fillRegion(g, px - 2, GRADE + 9, D + 10, px + 2, PLATE - 10, D + 14, pal.crimsonWood, 'timber');
     fillRegion(g, px - 3, PLATE - 12, D + 9, px + 3, PLATE - 10, D + 15, pal.goldTrim, MAT_METAL);
   }
-  fillRegion(g, MID - 22, PLATE - 10, D + 1, MID + 22, PLATE - 7, D + 16, pal.crimsonWood);
+  fillRegion(g, MID - 22, PLATE - 10, D + 1, MID + 22, PLATE - 7, D + 16, pal.crimsonWood, 'timber');
   for (let dy = 0; dy <= 10; dy += 1) {
     const hw = Math.max(2, 22 - dy * 2);
-    fillRegion(g, MID - hw, PLATE - 6 + dy, D + 2, MID + hw, PLATE - 6 + dy, D + 16, pal.goldenDome);
+    fillRegion(g, MID - hw, PLATE - 6 + dy, D + 2, MID + hw, PLATE - 6 + dy, D + 16, pal.goldenDome, 'fur');
   }
   fillRegion(g, MID, PLATE + 5, D + 14, MID, PLATE + 13, D + 14, pal.brass, MAT_METAL);
 
@@ -432,9 +433,9 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
       const r2 = (x - MID) * (x - MID) + (z - MID_Z) * (z - MID_Z);
       if (r2 <= 81 && r2 >= 36) {
         fillRegion(g, x, GRADE, z, x, GRADE + 5, z, pal.steppeStone);
-        g.set(x, GRADE + 6, z, pal.stoneTrim(x, GRADE + 6, z));
+        g.set(x, GRADE + 6, z, pal.stoneTrim(x, GRADE + 6, z), 'ashlar');
       } else if (r2 < 36) {
-        g.set(x, GRADE - 1, z, pal.baseStone(x, GRADE - 1, z));
+        g.set(x, GRADE - 1, z, pal.baseStone(x, GRADE - 1, z), 'ashlar');
       }
     }
   }
@@ -448,37 +449,37 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
 
     // Exterior Left Facade: Felt-Rolling Cylinder Frame (织毡滚筒架) on grounded stone piers
     fillRegion(g, A - 12, 0, MID_Z - 18, A - 4, GRADE + 2, MID_Z + 18, pal.steppeStone);
-    fillRegion(g, A - 9, GRADE + 3, MID_Z - 14, A - 7, GRADE + 26, MID_Z - 12, pal.darkTimber);
-    fillRegion(g, A - 9, GRADE + 3, MID_Z + 12, A - 7, GRADE + 26, MID_Z + 14, pal.darkTimber);
+    fillRegion(g, A - 9, GRADE + 3, MID_Z - 14, A - 7, GRADE + 26, MID_Z - 12, pal.darkTimber, 'timber');
+    fillRegion(g, A - 9, GRADE + 3, MID_Z + 12, A - 7, GRADE + 26, MID_Z + 14, pal.darkTimber, 'timber');
     // Horizontal felt roller beams with rolled cream & indigo felt cylinders
-    fillRegion(g, A - 10, GRADE + 14, MID_Z - 11, A - 6, GRADE + 18, MID_Z + 11, pal.ivoryFelt);
-    fillRegion(g, A - 10, GRADE + 22, MID_Z - 11, A - 6, GRADE + 26, MID_Z + 11, pal.indigoWool);
+    fillRegion(g, A - 10, GRADE + 14, MID_Z - 11, A - 6, GRADE + 18, MID_Z + 11, pal.ivoryFelt, 'fur');
+    fillRegion(g, A - 10, GRADE + 22, MID_Z - 11, A - 6, GRADE + 26, MID_Z + 11, pal.indigoWool, 'fabric');
 
     // Exterior Right Facade: Dyed Wool-Skein & Bridle Rack on grounded stone plinth
     fillRegion(g, B + 4, 0, MID_Z - 18, B + 12, GRADE + 2, MID_Z + 18, pal.steppeStone);
-    fillRegion(g, B + 7, GRADE + 3, MID_Z - 14, B + 9, GRADE + 28, MID_Z - 12, pal.darkTimber);
-    fillRegion(g, B + 7, GRADE + 3, MID_Z + 12, B + 9, GRADE + 28, MID_Z + 14, pal.darkTimber);
-    fillRegion(g, B + 7, GRADE + 26, MID_Z - 13, B + 9, GRADE + 28, MID_Z + 13, pal.crimsonWood);
-    fillRegion(g, B + 7, GRADE + 14, MID_Z - 9, B + 9, GRADE + 25, MID_Z - 3, pal.crimsonCarpet);
-    fillRegion(g, B + 7, GRADE + 14, MID_Z + 3, B + 9, GRADE + 25, MID_Z + 9, pal.goldTrim);
+    fillRegion(g, B + 7, GRADE + 3, MID_Z - 14, B + 9, GRADE + 28, MID_Z - 12, pal.darkTimber, 'timber');
+    fillRegion(g, B + 7, GRADE + 3, MID_Z + 12, B + 9, GRADE + 28, MID_Z + 14, pal.darkTimber, 'timber');
+    fillRegion(g, B + 7, GRADE + 26, MID_Z - 13, B + 9, GRADE + 28, MID_Z + 13, pal.crimsonWood, 'timber');
+    fillRegion(g, B + 7, GRADE + 14, MID_Z - 9, B + 9, GRADE + 25, MID_Z - 3, pal.crimsonCarpet, 'fabric');
+    fillRegion(g, B + 7, GRADE + 14, MID_Z + 3, B + 9, GRADE + 25, MID_Z + 9, pal.goldTrim, MAT_METAL);
 
     // Exterior Rear: Wool-Bale Stone Loading Bench (grounded to gy = 0)
     fillRegion(g, MID - 20, 0, C - 10, MID + 20, GRADE + 5, C - 3, pal.steppeStone);
-    fillRegion(g, MID - 16, GRADE + 6, C - 9, MID - 4, GRADE + 14, C - 4, pal.ivoryFelt);
-    fillRegion(g, MID + 4, GRADE + 6, C - 9, MID + 16, GRADE + 14, C - 4, pal.indigoWool);
+    fillRegion(g, MID - 16, GRADE + 6, C - 9, MID - 4, GRADE + 14, C - 4, pal.ivoryFelt, 'fur');
+    fillRegion(g, MID + 4, GRADE + 6, C - 9, MID + 16, GRADE + 14, C - 4, pal.indigoWool, 'fabric');
 
     // Interior West Arc: Heavy Timber Felt-Rolling Workbench (织毡工台)
-    fillRegion(g, A + 10, GRADE, MID_Z - 20, A + 24, GRADE + 11, MID_Z + 20, pal.darkTimber);
-    fillRegion(g, A + 9, GRADE + 12, MID_Z - 21, A + 25, GRADE + 14, MID_Z + 21, pal.birchTimber);
-    fillRegion(g, A + 13, GRADE + 15, MID_Z - 14, A + 21, GRADE + 18, MID_Z + 14, pal.ivoryFelt);
+    fillRegion(g, A + 10, GRADE, MID_Z - 20, A + 24, GRADE + 11, MID_Z + 20, pal.darkTimber, 'timber');
+    fillRegion(g, A + 9, GRADE + 12, MID_Z - 21, A + 25, GRADE + 14, MID_Z + 21, pal.birchTimber, 'timber');
+    fillRegion(g, A + 13, GRADE + 15, MID_Z - 14, A + 21, GRADE + 18, MID_Z + 14, pal.ivoryFelt, 'fur');
 
     // Interior East Arc: Twin Carved Leather Saddle Stands (皮鞍架)
     placeSaddleRack(g, B - 18, GRADE, MID_Z - 14, pal);
     placeSaddleRack(g, B - 18, GRADE, MID_Z + 14, pal);
 
     // Interior North Alcove: Merchant Ledger & Saddle-Fitting Counter
-    fillRegion(g, MID - 24, GRADE, C + 10, MID + 24, GRADE + 14, C + 20, pal.crimsonWood);
-    fillRegion(g, MID - 25, GRADE + 15, C + 9, MID + 25, GRADE + 17, C + 21, pal.birchTimber);
+    fillRegion(g, MID - 24, GRADE, C + 10, MID + 24, GRADE + 14, C + 20, pal.crimsonWood, 'timber');
+    fillRegion(g, MID - 25, GRADE + 15, C + 9, MID + 25, GRADE + 17, C + 21, pal.birchTimber, 'timber');
   }
 
   /* ==========================================================================
@@ -514,22 +515,22 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
       const onToonoShaft = insideWall && r < toonoR + 2;
       for (let y = low; y <= h; y += 1) {
         if (isEave) {
-          g.set(x, y, z, pal.crimsonWood(x, y, z));
+          g.set(x, y, z, pal.crimsonWood(x, y, z), 'timber');
         } else if (y === h) {
           if (isRib) {
             g.set(x, y, z, pal.goldTrim(x, y, z), MAT_METAL);
           } else {
-            g.set(x, y, z, pal.goldenDome(x, y, z));
+            g.set(x, y, z, pal.goldenDome(x, y, z), 'fur');
           }
         } else if (insideWall && y === PLATE) {
-          g.set(x, y, z, pal.birchTimber(x, y, z));
+          g.set(x, y, z, pal.birchTimber(x, y, z), 'timber');
         } else if (onToonoShaft) {
-          g.set(x, y, z, pal.crimsonWood(x, y, z));
+          g.set(x, y, z, pal.crimsonWood(x, y, z), 'timber');
         } else if (insideWall) {
           // Invisible sealed attic core (eliminates hidden curved underside faces)
-          g.set(x, y, z, 0xc4a474);
+          g.set(x, y, z, 0xc4a474, 'timber');
         } else {
-          g.set(x, y, z, pal.goldenDome(x, y, z));
+          g.set(x, y, z, pal.goldenDome(x, y, z), 'fur');
         }
       }
     }
@@ -542,7 +543,7 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
     for (let x = MID - 14; x <= MID + 14; x += 1) {
       const r = Math.sqrt((x - MID) * (x - MID) + (z - MID_Z) * (z - MID_Z));
       if (r >= toonoR && r <= 14) {
-        fillRegion(g, x, toonoY0, z, x, toonoY1, z, pal.crimsonWood);
+        fillRegion(g, x, toonoY0, z, x, toonoY1, z, pal.crimsonWood, 'timber');
         g.set(x, toonoY1 + 1, z, pal.goldTrim(x, toonoY1 + 1, z), MAT_METAL);
       }
     }
@@ -581,14 +582,14 @@ function buildFeltweaverYurtShop(g, pal, glassSpecs, isFar) {
   placeBellLantern(g, B + 6, PLATE - 14, MID_Z, pal);
 
   // Guarantee main entrance doorway & threshold stay 100% clear
-  fillRegion(g, MID - 14, 0, D - 5, MID + 14, GRADE - 1, D + 12, pal.floorTimber);
+  fillRegion(g, MID - 14, 0, D - 5, MID + 14, GRADE - 1, D + 12, pal.floorTimber, 'timber');
   clearRegion(g, MID - 14, GRADE, D - 6, MID + 14, GRADE + 37, D + 14);
 
   // Unify completely invisible underground footing underside (y = 0) for clean greedy meshing
   for (let z = 0; z < g.dimZ; z += 1) {
     const zOff = z * g.dimX;
     for (let x = 0; x < g.dimX; x += 1) {
-      if (g.cells[zOff + x] !== 0) g.set(x, 0, z, 0x6b604d);
+      if (g.cells[zOff + x] !== 0) g.set(x, 0, z, 0x6b604d, 'ashlar');
     }
   }
 }

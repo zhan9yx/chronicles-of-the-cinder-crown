@@ -6,9 +6,9 @@
  * `c7_tav_claypot_braised_wild_hare` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Wide earthy brown-glazed earthenware claypot with unglazed terracotta foot,
  * twin side lug handles, and arched glazed lid leaning grounded beside it on
- * a braided woven rush trivet (`matte_voxel` + `glazed_ceramic`), grounded
+ * a braided woven rush trivet (`plaster` + `glaze`), grounded
  * strictly flush at y = 0 across both LOD0 and LOD1.
- * - Filled with rich dark-wine herb gravy (`translucent_crystal` sheen), tender
+ * - Filled with rich dark-wine herb gravy (`glass` sheen), tender
  * braised wild hare leg and loin pieces, wine-stained pearl onions, roasted
  * chestnut halves, dark juniper berries, fresh thyme sprigs, a rustic wooden
  * serving spoon resting on the rim, and gentle.
@@ -93,7 +93,7 @@ function buildWovenRushTrivet(g, pal, isLod1) {
         const theta = Math.atan2(dz, dx);
         const braid = !isLod1 && Math.sin(r * 2.2 + theta * 12) > 0;
         const col = braid ? pal.rushLight(x, y, z) : pal.rushMid(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'thatch');
       }
     }
   }
@@ -122,11 +122,11 @@ function buildWideClaypot(g, pal) {
         if (!inBounds(x, y, z)) continue;
 
         if (y <= 5) {
-          g.set(x, y, z, pal.terracottaRaw(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.terracottaRaw(x, y, z), 'plaster');
         } else {
           const isRim = y >= 15;
           const col = isRim ? pal.clayGlazeRim(x, y, z) : pal.clayGlazeMain(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -141,10 +141,10 @@ function buildWideClaypot(g, pal) {
         const z = CZ + side * (15 + dr);
         const y = 11 + arch + (dr === 2 ? 0 : 1);
         if (inBounds(x, y, z)) {
-          g.set(x, y, z, pal.clayGlazeMain(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.clayGlazeMain(x, y, z), 'glaze');
         }
         if (dr < 2 && inBounds(x, y - 1, z)) {
-          g.set(x, y - 1, z, pal.clayGlazeMain(x, y - 1, z), 'glazed_ceramic');
+          g.set(x, y - 1, z, pal.clayGlazeMain(x, y - 1, z), 'glaze');
         }
       }
     }
@@ -180,7 +180,7 @@ function buildLeaningClaypotLid(g, pal) {
         if (wy < 0 || !inBounds(wx, wy, wz)) continue;
         const isFlange = d === 0 && r > rLid - 1.8;
         const col = isFlange ? pal.terracottaRaw(wx, wy, wz) : pal.clayGlazeMain(wx, wy, wz);
-        g.set(wx, wy, wz, col, isFlange ? 'matte_voxel' : 'glazed_ceramic');
+        g.set(wx, wy, wz, col, isFlange ? 'plaster' : 'glaze');
       }
     }
   }
@@ -196,7 +196,7 @@ function buildLeaningClaypotLid(g, pal) {
         const wy = Math.round(baseY + du * sinT + nOff * cosT);
         const wz = baseZ + dv;
         if (inBounds(wx, wy, wz)) {
-          g.set(wx, wy, wz, pal.clayGlazeRim(wx, wy, wz), 'glazed_ceramic');
+          g.set(wx, wy, wz, pal.clayGlazeRim(wx, wy, wz), 'glaze');
         }
       }
     }
@@ -204,7 +204,7 @@ function buildLeaningClaypotLid(g, pal) {
 }
 
 /**
- * Builds the rich dark-wine herb gravy (`gy = 11..12`, `translucent_crystal`
+ * Builds the rich dark-wine herb gravy (`gy = 11..12`, `glass`
  * sheen) plus tender braised hare leg & loin pieces, pearl onions, chestnut
  * halves, juniper berries, and thyme sprigs.
  */
@@ -217,14 +217,14 @@ function buildBraisedHareStew(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       if (!inBounds(x, 12, z)) continue;
-      g.set(x, 11, z, pal.wineGravyDeep(x, 11, z), 'glazed_ceramic');
+      g.set(x, 11, z, pal.wineGravyDeep(x, 11, z), 'glaze');
       const isSheen = !isLod1 && ((dx * 19 + dz * 31) & 3) !== 0;
       g.set(
         x,
         12,
         z,
         isSheen ? pal.wineGravyGlaze(x, 12, z) : pal.wineGravyDeep(x, 12, z),
-        isSheen ? 'translucent_crystal' : 'glazed_ceramic',
+        isSheen ? 'glaze' : 'glaze',
       );
     }
   }
@@ -241,7 +241,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
         const z = CZ - 2 + dz;
         if (y < 12 || !inBounds(x, y, z)) continue;
         if (isBone) {
-          g.set(x, y, z, pal.boneIvory(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.boneIvory(x, y, z), 'plaster');
         } else {
           const isGlazeTop = dy >= 1;
           g.set(
@@ -249,7 +249,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
             y,
             z,
             isGlazeTop ? pal.hareGlaze(x, y, z) : pal.hareMeat(x, y, z),
-            isGlazeTop ? 'glazed_ceramic' : 'matte_voxel',
+            isGlazeTop ? 'glaze' : 'plaster',
           );
         }
       }
@@ -276,7 +276,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
           const z = l.cz + dz;
           if (!inBounds(x, y, z)) continue;
           const col = dy >= 2 ? pal.hareGlaze(x, y, z) : pal.hareMeat(x, y, z);
-          g.set(x, y, z, col, dy >= 2 ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(x, y, z, col, dy >= 2 ? 'glaze' : 'plaster');
         }
       }
     }
@@ -300,7 +300,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
           const z = oz + dz;
           if (!inBounds(x, y, z)) continue;
           const col = dy === 2 ? pal.onionIvory(x, y, z) : pal.onionWineTint(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -323,7 +323,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
           const z = chz + dz;
           if (!inBounds(x, y, z)) continue;
           const col = dy === 2 ? pal.chestnutGold(x, y, z) : pal.chestnutSkin(x, y, z);
-          g.set(x, y, z, col, dy === 2 ? 'matte_voxel' : 'glazed_ceramic');
+          g.set(x, y, z, col, dy === 2 ? 'plaster' : 'glaze');
         }
       }
     }
@@ -339,7 +339,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
   ];
   for (const [jx, jy, jz] of junipers) {
     if (inBounds(jx, jy, jz)) {
-      g.set(jx, jy, jz, pal.juniperBerry(jx, jy, jz), 'glazed_ceramic');
+      g.set(jx, jy, jz, pal.juniperBerry(jx, jy, jz), 'glaze');
     }
   }
 
@@ -350,7 +350,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
   for (const sprig of thymeSprigs) {
     for (const [tx, ty, tz] of sprig) {
       if (inBounds(tx, ty, tz)) {
-        g.set(tx, ty, tz, pal.thymeLeaf(tx, ty, tz), 'matte_voxel');
+        g.set(tx, ty, tz, pal.thymeLeaf(tx, ty, tz), 'foliage');
       }
     }
   }
@@ -358,7 +358,7 @@ function buildBraisedHareStew(g, pal, isLod1) {
 
 /**
  * Builds the rustic wooden serving spoon dipping into the claypot and resting
- * over the front-left rim (`gy = 12..21`, `matte_voxel`).
+ * over the front-left rim (`gy = 12..21`, `timber`).
  */
 function buildWoodenServingSpoon(g, pal) {
   // Spoon bowl partially submerged near (CX - 7, CZ + 5) rising along (-X, +Z)
@@ -372,7 +372,7 @@ function buildWoodenServingSpoon(g, pal) {
       const z = sz;
       if (inBounds(x, sy, z)) {
         const col = s <= 2 ? pal.wineGravyDeep(x, sy, z) : pal.spoonWood(x, sy, z);
-        g.set(x, sy, z, col, s <= 2 ? 'glazed_ceramic' : 'matte_voxel');
+        g.set(x, sy, z, col, s <= 2 ? 'glaze' : 'timber');
       }
     }
   }
@@ -392,6 +392,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     lodStep: isLod1 ? 2 : 1,
   });
 
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
   const pal = {
     rushLight: paint('thatch', 0xd6b87c),
     rushMid: paint('timber', 0xb89658),
@@ -499,7 +501,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['plaster', 'glaze', 'thatch', 'foliage', 'timber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

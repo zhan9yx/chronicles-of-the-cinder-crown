@@ -27,7 +27,7 @@ const GRADE = 16; // 16 * 0.0625m = 1.0m grounded stone plinth -> minY = -1.0m
 const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 const PLAN_A = 48; // West wall (x = 8..47 reserved for dry stone millrace flume & oak waterwheel)
 const PLAN_B = 188; // East wall (140 voxels = 8.75m wide main millhouse)
@@ -163,7 +163,8 @@ function createPalette(lodLevel = 0) {
 }
 
 function buildMillWindow(g, face, wallPos, centerU, yBot, halfW, height, P, panes, tint, withShutters = true) {
-  const stamp = wallFrame(g, face, wallPos);
+  const _stampRaw = wallFrame(g, face, wallPos);
+  const stamp = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _stampRaw(u0, v0, d0, u1, v1, d1, color, key);
   const side = face === 'left' || face === 'right';
   const dir = face === 'left' || face === 'rear' ? -1 : 1;
   const yTop = yBot + height;
@@ -181,25 +182,25 @@ function buildMillWindow(g, face, wallPos, centerU, yBot, halfW, height, P, pane
   }
 
   // Deep stone sill & timber lintel hood
-  stamp(centerU - halfW - 2, yBot - 2, 0, centerU + halfW + 2, yBot, 3, P.graniteTrim);
-  stamp(centerU - halfW - 1, yBot - 4, 0, centerU - halfW + 1, yBot - 2, 2, P.graniteDark);
-  stamp(centerU + halfW - 1, yBot - 4, 0, centerU + halfW + 1, yBot - 2, 2, P.graniteDark);
-  stamp(centerU - halfW - 2, yTop, 0, centerU + halfW + 2, yTop + 2, 3, P.oakDark);
-  stamp(centerU - halfW - 1, yTop + 3, 0, centerU + halfW + 1, yTop + 4, 2, P.slateDark);
+  stamp(centerU - halfW - 2, yBot - 2, 0, centerU + halfW + 2, yBot, 3, P.graniteTrim, 'ashlar');
+  stamp(centerU - halfW - 1, yBot - 4, 0, centerU - halfW + 1, yBot - 2, 2, P.graniteDark, 'ashlar');
+  stamp(centerU + halfW - 1, yBot - 4, 0, centerU + halfW + 1, yBot - 2, 2, P.graniteDark, 'ashlar');
+  stamp(centerU - halfW - 2, yTop, 0, centerU + halfW + 2, yTop + 2, 3, P.oakDark, 'timber');
+  stamp(centerU - halfW - 1, yTop + 3, 0, centerU + halfW + 1, yTop + 4, 2, P.slateDark, 'tile');
 
   // Heavy oak jamb frames
-  stamp(centerU - halfW - 1, yBot, 0, centerU - halfW, yTop, 2, P.oakDark);
-  stamp(centerU + halfW, yBot, 0, centerU + halfW + 1, yTop, 2, P.oakDark);
+  stamp(centerU - halfW - 1, yBot, 0, centerU - halfW, yTop, 2, P.oakDark, 'timber');
+  stamp(centerU + halfW, yBot, 0, centerU + halfW + 1, yTop, 2, P.oakDark, 'timber');
 
   // Multi-pane wooden casement mullions recessed inside embrasure
   const yMid = Math.floor((yBot + yTop) * 0.5);
-  stamp(centerU, yBot + 1, -1, centerU, yTop - 1, -1, P.oakBeam);
-  stamp(centerU - halfW + 1, yMid, -1, centerU + halfW - 1, yMid, -1, P.oakBeam);
+  stamp(centerU, yBot + 1, -1, centerU, yTop - 1, -1, P.oakBeam, 'timber');
+  stamp(centerU - halfW + 1, yMid, -1, centerU + halfW - 1, yMid, -1, P.oakBeam, 'timber');
 
   // Flanking louvered timber shutters
   if (withShutters) {
-    stamp(centerU - halfW - 5, yBot + 1, 1, centerU - halfW - 2, yTop - 1, 2, P.shutterBlue);
-    stamp(centerU + halfW + 2, yBot + 1, 1, centerU + halfW + 5, yTop - 1, 2, P.shutterBlue);
+    stamp(centerU - halfW - 5, yBot + 1, 1, centerU - halfW - 2, yTop - 1, 2, P.shutterBlue, 'timber');
+    stamp(centerU + halfW + 2, yBot + 1, 1, centerU + halfW + 5, yTop - 1, 2, P.shutterBlue, 'timber');
     stamp(centerU - halfW - 5, yBot + 3, 2, centerU - halfW - 2, yBot + 4, 2, P.castIron, MAT_METAL);
     stamp(centerU + halfW + 2, yBot + 3, 2, centerU + halfW + 5, yBot + 4, 2, P.castIron, MAT_METAL);
   }
@@ -236,7 +237,7 @@ function buildMillstoneUnit(g, mx, mz, yFloor, P) {
   for (let dx = -12; dx <= 12; dx += 1) {
     for (let dz = -12; dz <= 12; dz += 1) {
       if (Math.abs(dx) + Math.abs(dz) <= 17) {
-        g.box(mx + dx, yFloor + 1, mz + dz, mx + dx, yFloor + 8, mz + dz, P.oakBeam);
+        g.box(mx + dx, yFloor + 1, mz + dz, mx + dx, yFloor + 8, mz + dz, P.oakBeam, 'timber');
       }
     }
   }
@@ -245,10 +246,10 @@ function buildMillstoneUnit(g, mx, mz, yFloor, P) {
     for (let dz = -10; dz <= 10; dz += 1) {
       const r2 = dx * dx + dz * dz;
       if (r2 <= 100) {
-        g.box(mx + dx, yFloor + 9, mz + dz, mx + dx, yFloor + 13, mz + dz, P.graniteLight);
+        g.box(mx + dx, yFloor + 9, mz + dz, mx + dx, yFloor + 13, mz + dz, P.graniteLight, 'ashlar');
         if (r2 <= 81) {
           const isGroove = dx === 0 || dz === 0 || Math.abs(dx) === Math.abs(dz);
-          g.box(mx + dx, yFloor + 14, mz + dz, mx + dx, yFloor + 18, mz + dz, isGroove ? P.graniteDark : P.graniteMid);
+          g.box(mx + dx, yFloor + 14, mz + dz, mx + dx, yFloor + 18, mz + dz, isGroove ? P.graniteDark : P.graniteMid, 'ashlar');
         }
       }
     }
@@ -256,18 +257,18 @@ function buildMillstoneUnit(g, mx, mz, yFloor, P) {
   // Vertical iron drive spindle rising to overhead gearing
   g.box(mx - 1, yFloor + 18, mz - 1, mx + 1, yFloor + 36, mz + 1, P.steelShaft, MAT_METAL);
   // Wooden hopper frame & pyramidal grain hopper filled with golden wheat
-  g.box(mx - 11, yFloor + 9, mz - 1, mx - 10, yFloor + 28, mz + 1, P.oakDark);
-  g.box(mx + 10, yFloor + 9, mz - 1, mx + 11, yFloor + 28, mz + 1, P.oakDark);
-  g.box(mx - 11, yFloor + 27, mz - 2, mx + 11, yFloor + 28, mz + 2, P.oakDark);
+  g.box(mx - 11, yFloor + 9, mz - 1, mx - 10, yFloor + 28, mz + 1, P.oakDark, 'timber');
+  g.box(mx + 10, yFloor + 9, mz - 1, mx + 11, yFloor + 28, mz + 1, P.oakDark, 'timber');
+  g.box(mx - 11, yFloor + 27, mz - 2, mx + 11, yFloor + 28, mz + 2, P.oakDark, 'timber');
   for (let h = 0; h < 6; h += 1) {
     const r = 3 + h;
-    g.box(mx - r, yFloor + 22 + h, mz - r, mx + r, yFloor + 22 + h, mz + r, P.beechPale);
+    g.box(mx - r, yFloor + 22 + h, mz - r, mx + r, yFloor + 22 + h, mz + r, P.beechPale, 'timber');
   }
-  g.box(mx - 6, yFloor + 28, mz - 6, mx + 6, yFloor + 29, mz + 6, P.wheatGrain);
+  g.box(mx - 6, yFloor + 28, mz - 6, mx + 6, yFloor + 29, mz + 6, P.wheatGrain, 'thatch');
   // Flour discharge chute & wooden flour bin
-  g.box(mx - 15, yFloor + 9, mz - 2, mx - 11, yFloor + 11, mz + 2, P.oakHoney);
-  g.box(mx - 20, yFloor + 1, mz - 4, mx - 14, yFloor + 8, mz + 4, P.oakBeam);
-  g.box(mx - 19, yFloor + 8, mz - 3, mx - 15, yFloor + 9, mz + 3, P.flourCream);
+  g.box(mx - 15, yFloor + 9, mz - 2, mx - 11, yFloor + 11, mz + 2, P.oakHoney, 'timber');
+  g.box(mx - 20, yFloor + 1, mz - 4, mx - 14, yFloor + 8, mz + 4, P.oakBeam, 'timber');
+  g.box(mx - 19, yFloor + 8, mz - 3, mx - 15, yFloor + 9, mz + 3, P.flourCream, 'plaster');
 }
 
 export const kineticParts = Object.freeze([]);
@@ -318,25 +319,25 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 1. 100% SOLID GROUNDED GRANITE PLINTH & STONE LOADING PLATFORM (minY = -1.0m)
   // =========================================================================
-  g.box(a - 4, 0, c - 4, b + 4, 6, d + 4, P.graniteDark);
-  g.box(a - 2, 7, c - 2, b + 2, GRADE - 2, d + 2, P.graniteMid);
-  g.box(a - 3, GRADE - 1, c - 3, b + 3, GRADE, d + 3, P.graniteTrim);
+  g.box(a - 4, 0, c - 4, b + 4, 6, d + 4, P.graniteDark, 'ashlar');
+  g.box(a - 2, 7, c - 2, b + 2, GRADE - 2, d + 2, P.graniteMid, 'ashlar');
+  g.box(a - 3, GRADE - 1, c - 3, b + 3, GRADE, d + 3, P.graniteTrim, 'ashlar');
 
   // Front stone unloading platform & steps under the south canopy (z = d..d+24)
   const platX0 = a + 8; // 56
   const platX1 = b - 8; // 180
   const platZ1 = d + 22; // 170
-  g.box(platX0, 0, d, platX1, GRADE - 1, platZ1, P.graniteDark);
-  g.box(platX0 + 1, GRADE - 1, d, platX1 - 1, GRADE, platZ1 - 1, P.flagPaving);
+  g.box(platX0, 0, d, platX1, GRADE - 1, platZ1, P.graniteDark, 'ashlar');
+  g.box(platX0 + 1, GRADE - 1, d, platX1 - 1, GRADE, platZ1 - 1, P.flagPaving, 'ashlar');
   // Central stone entry steps descending south (z = platZ1+1..platZ1+7)
   for (let s = 0; s < 3; s += 1) {
     const sy = GRADE - 3 + s;
     const sz = platZ1 + 5 - s * 2;
-    g.box(mid - 22, 0, sz, mid + 22, sy, sz + 1, P.graniteTrim);
+    g.box(mid - 22, 0, sz, mid + 22, sy, sz + 1, P.graniteTrim, 'ashlar');
   }
 
   // Interior 1F flagstone floor
-  g.box(a + 3, GRADE - 1, c + 3, b - 3, GRADE, d - 3, P.flagPaving);
+  g.box(a + 3, GRADE - 1, c + 3, b - 3, GRADE, d - 3, P.flagPaving, 'ashlar');
 
   // =========================================================================
   // 2. WEST FLANK: DRY CARVED STONE MILLRACE FLUME & OVERSHOT OAK WATERWHEEL
@@ -348,27 +349,27 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const flumeZ1 = d - 4; // 144
 
   // Solid grounded stone millrace foundation & dry recessed channel bed
-  g.box(flumeX0, 0, flumeZ0, flumeX1, GRADE, flumeZ1, P.graniteDark);
+  g.box(flumeX0, 0, flumeZ0, flumeX1, GRADE, flumeZ1, P.graniteDark, 'ashlar');
   // Carve clean dry U-shaped trough channel down the center of the millrace (x = 16..40)
   g.clearBox(16, GRADE - 7, flumeZ0 + 2, 40, GRADE + 1, flumeZ1 - 2);
   // Dry trough floor & stone curb coping
-  g.box(16, GRADE - 8, flumeZ0 + 2, 40, GRADE - 7, flumeZ1 - 2, P.flumeBed);
-  g.box(flumeX0, GRADE + 1, flumeZ0, 15, GRADE + 3, flumeZ1, P.graniteTrim);
-  g.box(41, GRADE + 1, flumeZ0, flumeX1, GRADE + 3, flumeZ1, P.graniteTrim);
+  g.box(16, GRADE - 8, flumeZ0 + 2, 40, GRADE - 7, flumeZ1 - 2, P.flumeBed, 'stone');
+  g.box(flumeX0, GRADE + 1, flumeZ0, 15, GRADE + 3, flumeZ1, P.graniteTrim, 'ashlar');
+  g.box(41, GRADE + 1, flumeZ0, flumeX1, GRADE + 3, flumeZ1, P.graniteTrim, 'ashlar');
 
   // Elevated dry stone overshot headrace aqueduct piers & stone channel (north-west, z = 28..74)
   for (const pz of [30, 56]) {
-    g.box(12, GRADE, pz, 18, GRADE + 48, pz + 7, P.graniteMid);
-    g.box(34, GRADE, pz, 40, GRADE + 48, pz + 7, P.graniteMid);
+    g.box(12, GRADE, pz, 18, GRADE + 48, pz + 7, P.graniteMid, 'ashlar');
+    g.box(34, GRADE, pz, 40, GRADE + 48, pz + 7, P.graniteMid, 'ashlar');
   }
-  g.box(11, GRADE + 46, 28, 42, GRADE + 54, 74, P.graniteLight);
+  g.box(11, GRADE + 46, 28, 42, GRADE + 54, 74, P.graniteLight, 'ashlar');
   // Carve clean dry upper stone aqueduct channel (zero water voxels!)
   g.clearBox(16, GRADE + 50, 30, 37, GRADE + 55, 75);
-  g.box(16, GRADE + 49, 30, 37, GRADE + 50, 74, P.flumeBed);
+  g.box(16, GRADE + 49, 30, 37, GRADE + 50, 74, P.flumeBed, 'stone');
   // Iron sluice gate frame at the aqueduct mouth
   g.box(15, GRADE + 50, 70, 17, GRADE + 62, 72, P.castIron, MAT_METAL);
   g.box(36, GRADE + 50, 70, 38, GRADE + 62, 72, P.castIron, MAT_METAL);
-  g.box(15, GRADE + 60, 70, 38, GRADE + 62, 72, P.oakDark);
+  g.box(15, GRADE + 60, 70, 38, GRADE + 62, 72, P.oakDark, 'timber');
 
   // Giant Exterior Spoked Oak Overshot Waterwheel (center y = GRADE + 26 = 42, z = 94, radius = 26)
   const wheelY = GRADE + 26; // 42
@@ -383,7 +384,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       if (r2 >= 21 * 21 && r2 <= wheelR * wheelR) {
         const isOuterBand = r2 >= 24 * 24;
         const col = isOuterBand ? P.castIron : P.oakDark;
-        const mat = isOuterBand ? MAT_METAL : undefined;
+        const mat = isOuterBand ? MAT_METAL : 'timber';
         g.box(wheelX0, wheelY + dy, wheelZ + dz, wheelX0 + 2, wheelY + dy, wheelZ + dz, col, mat);
         g.box(wheelX1 - 2, wheelY + dy, wheelZ + dz, wheelX1, wheelY + dy, wheelZ + dz, col, mat);
       }
@@ -395,19 +396,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const ang = (k / bucketCount) * Math.PI * 2;
     const py = wheelY + Math.round(Math.sin(ang) * 23);
     const pz = wheelZ + Math.round(Math.cos(ang) * 23);
-    g.box(wheelX0 + 2, py - 1, pz - 1, wheelX1 - 2, py + 1, pz + 1, P.oakHoney);
+    g.box(wheelX0 + 2, py - 1, pz - 1, wheelX1 - 2, py + 1, pz + 1, P.oakHoney, 'timber');
     // Heavy radial spokes every other bucket
     if (k % 2 === 0 || lodLevel === 0) {
       for (let t = 4; t <= 21; t += 2) {
         const sy = wheelY + Math.round(Math.sin(ang) * t);
         const sz = wheelZ + Math.round(Math.cos(ang) * t);
-        g.box(wheelX0 + 1, sy - 1, sz - 1, wheelX0 + 2, sy + 1, sz + 1, P.oakBeam);
-        g.box(wheelX1 - 2, sy - 1, sz - 1, wheelX1 - 1, sy + 1, sz + 1, P.oakBeam);
+        g.box(wheelX0 + 1, sy - 1, sz - 1, wheelX0 + 2, sy + 1, sz + 1, P.oakBeam, 'timber');
+        g.box(wheelX1 - 2, sy - 1, sz - 1, wheelX1 - 1, sy + 1, sz + 1, P.oakBeam, 'timber');
       }
     }
   }
   // Forged-iron wheel hub, outer granite axle bearing pier & drive shaft piercing west wall into 1F
-  g.box(12, GRADE, wheelZ - 5, 16, wheelY + 5, wheelZ + 5, P.graniteMid);
+  g.box(12, GRADE, wheelZ - 5, 16, wheelY + 5, wheelZ + 5, P.graniteMid, 'ashlar');
   g.box(13, wheelY - 4, wheelZ - 4, 17, wheelY + 4, wheelZ + 4, P.castIron, MAT_METAL);
   g.box(14, wheelY - 2, wheelZ - 2, a + 10, wheelY + 2, wheelZ + 2, P.steelShaft, MAT_METAL);
 
@@ -416,71 +417,75 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   const wallT = 4;
   // 1F Heavy Granite Ashlar Walls (y = GRADE..FLOOR2_Y)
-  g.box(a, GRADE, d - wallT + 1, b, FLOOR2_Y, d, P.graniteLight);
-  g.box(a, GRADE, c, b, FLOOR2_Y, c + wallT - 1, P.graniteLight);
-  g.box(a, GRADE, c, a + wallT - 1, FLOOR2_Y, d, P.graniteLight);
-  g.box(b - wallT + 1, GRADE, c, b, FLOOR2_Y, d, P.graniteLight);
+  g.box(a, GRADE, d - wallT + 1, b, FLOOR2_Y, d, P.graniteLight, 'ashlar');
+  g.box(a, GRADE, c, b, FLOOR2_Y, c + wallT - 1, P.graniteLight, 'ashlar');
+  g.box(a, GRADE, c, a + wallT - 1, FLOOR2_Y, d, P.graniteLight, 'ashlar');
+  g.box(b - wallT + 1, GRADE, c, b, FLOOR2_Y, d, P.graniteLight, 'ashlar');
 
   // Heavy Oak Jetty Belt Beam & Corbel Brackets at 2F Floor Line (y = FLOOR2_Y - 2..FLOOR2_Y + 2)
-  g.box(a - 2, FLOOR2_Y - 1, c - 2, b + 2, FLOOR2_Y + 2, d + 2, P.oakDark);
+  g.box(a - 2, FLOOR2_Y - 1, c - 2, b + 2, FLOOR2_Y + 2, d + 2, P.oakDark, 'timber');
   g.clearBox(a + 3, FLOOR2_Y - 1, c + 3, b - 3, FLOOR2_Y + 2, d - 3);
   for (let x = a + 8; x <= b - 8; x += 16) {
-    g.box(x - 1, FLOOR2_Y - 6, d + 1, x + 1, FLOOR2_Y - 1, d + 3, P.oakBeam);
-    g.box(x - 1, FLOOR2_Y - 6, c - 3, x + 1, FLOOR2_Y - 1, c - 1, P.oakBeam);
+    g.box(x - 1, FLOOR2_Y - 6, d + 1, x + 1, FLOOR2_Y - 1, d + 3, P.oakBeam, 'timber');
+    g.box(x - 1, FLOOR2_Y - 6, c - 3, x + 1, FLOOR2_Y - 1, c - 1, P.oakBeam, 'timber');
   }
   for (let z = c + 12; z <= d - 12; z += 16) {
-    g.box(b + 1, FLOOR2_Y - 6, z - 1, b + 3, FLOOR2_Y - 1, z + 1, P.oakBeam);
-    g.box(a - 3, FLOOR2_Y - 6, z - 1, a - 1, FLOOR2_Y - 1, z + 1, P.oakBeam);
+    g.box(b + 1, FLOOR2_Y - 6, z - 1, b + 3, FLOOR2_Y - 1, z + 1, P.oakBeam, 'timber');
+    g.box(a - 3, FLOOR2_Y - 6, z - 1, a - 1, FLOOR2_Y - 1, z + 1, P.oakBeam, 'timber');
   }
 
   // 2F Jettied Lime-Plaster Granary Walls (y = FLOOR2_Y + 1..PLATE)
-  g.box(a, FLOOR2_Y + 1, d - wallT + 1, b, PLATE, d, P.limePlaster);
-  g.box(a, FLOOR2_Y + 1, c, b, PLATE, c + wallT - 1, P.limePlaster);
-  g.box(a, FLOOR2_Y + 1, c, a + wallT - 1, PLATE, d, P.limePlaster);
-  g.box(b - wallT + 1, FLOOR2_Y + 1, c, b, PLATE, d, P.limePlaster);
+  g.box(a, FLOOR2_Y + 1, d - wallT + 1, b, PLATE, d, P.limePlaster, 'plaster');
+  g.box(a, FLOOR2_Y + 1, c, b, PLATE, c + wallT - 1, P.limePlaster, 'plaster');
+  g.box(a, FLOOR2_Y + 1, c, a + wallT - 1, PLATE, d, P.limePlaster, 'plaster');
+  g.box(b - wallT + 1, FLOOR2_Y + 1, c, b, PLATE, d, P.limePlaster, 'plaster');
 
   // Upper Wall-Plate Timber Beam & Cornice
-  g.box(a - 2, PLATE - 2, c - 2, b + 2, PLATE + 1, d + 2, P.oakDark);
+  g.box(a - 2, PLATE - 2, c - 2, b + 2, PLATE + 1, d + 2, P.oakDark, 'timber');
   g.clearBox(a + 3, PLATE - 2, c + 3, b - 3, PLATE + 1, d - 3);
 
   // =========================================================================
   // 4. FOUR-FACADE STEPPED GRANITE BUTTRESSES & HALF-TIMBERED FRAMING
   // =========================================================================
-  const fFront = wallFrame(g, 'front', d);
-  const fRear = wallFrame(g, 'rear', c);
-  const fLeft = wallFrame(g, 'left', a);
-  const fRight = wallFrame(g, 'right', b);
+  const _fFrontRaw = wallFrame(g, 'front', d);
+  const fFront = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _fFrontRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _fRearRaw = wallFrame(g, 'rear', c);
+  const fRear = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _fRearRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _fLeftRaw = wallFrame(g, 'left', a);
+  const fLeft = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _fLeftRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _fRightRaw = wallFrame(g, 'right', b);
+  const fRight = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _fRightRaw(u0, v0, d0, u1, v1, d1, color, key);
 
   // Corner & intermediate stepped granite buttresses on 1F + projecting oak half-timber posts on 2F
   for (const bx of [a + 2, a + 44, b - 44, b - 2]) {
     steppedPier(fFront, { center: bx, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: P.graniteMid, trim: P.graniteDark });
     steppedPier(fRear, { center: bx, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: P.graniteMid, trim: P.graniteDark });
-    fFront(bx - 2, FLOOR2_Y + 2, 0, bx + 2, PLATE, 2, P.oakDark);
-    fRear(bx - 2, FLOOR2_Y + 2, 0, bx + 2, PLATE, 2, P.oakDark);
+    fFront(bx - 2, FLOOR2_Y + 2, 0, bx + 2, PLATE, 2, P.oakDark, 'timber');
+    fRear(bx - 2, FLOOR2_Y + 2, 0, bx + 2, PLATE, 2, P.oakDark, 'timber');
   }
   for (const bz of [c + 2, c + 38, d - 38, d - 2]) {
     steppedPier(fLeft, { center: bz, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: P.graniteMid, trim: P.graniteDark });
     steppedPier(fRight, { center: bz, base: GRADE, spring: FLOOR2_Y - 2, half: 3, stone: P.graniteMid, trim: P.graniteDark });
-    fLeft(bz - 2, FLOOR2_Y + 2, 0, bz + 2, PLATE, 2, P.oakDark);
-    fRight(bz - 2, FLOOR2_Y + 2, 0, bz + 2, PLATE, 2, P.oakDark);
+    fLeft(bz - 2, FLOOR2_Y + 2, 0, bz + 2, PLATE, 2, P.oakDark, 'timber');
+    fRight(bz - 2, FLOOR2_Y + 2, 0, bz + 2, PLATE, 2, P.oakDark, 'timber');
   }
   // Horizontal mid-rail & diagonal timber bracing on 2F half-timbered bays
   const yRail2F = FLOOR2_Y + 22;
-  fFront(a, yRail2F, 1, b, yRail2F + 2, 2, P.oakDark);
-  fRear(a, yRail2F, 1, b, yRail2F + 2, 2, P.oakDark);
-  fLeft(c, yRail2F, 1, d, yRail2F + 2, 2, P.oakDark);
-  fRight(c, yRail2F, 1, d, yRail2F + 2, 2, P.oakDark);
+  fFront(a, yRail2F, 1, b, yRail2F + 2, 2, P.oakDark, 'timber');
+  fRear(a, yRail2F, 1, b, yRail2F + 2, 2, P.oakDark, 'timber');
+  fLeft(c, yRail2F, 1, d, yRail2F + 2, 2, P.oakDark, 'timber');
+  fRight(c, yRail2F, 1, d, yRail2F + 2, 2, P.oakDark, 'timber');
 
   // Diagonal timber braces on East, West, Front & Rear upper corners
   for (let k = 0; k < 14; k += 2) {
-    fFront(a + 4 + k, FLOOR2_Y + 4 + k, 1, a + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fFront(b - 6 - k, FLOOR2_Y + 4 + k, 1, b - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fRear(a + 4 + k, FLOOR2_Y + 4 + k, 1, a + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fRear(b - 6 - k, FLOOR2_Y + 4 + k, 1, b - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fLeft(c + 4 + k, FLOOR2_Y + 4 + k, 1, c + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fLeft(d - 6 - k, FLOOR2_Y + 4 + k, 1, d - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fRight(c + 4 + k, FLOOR2_Y + 4 + k, 1, c + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
-    fRight(d - 6 - k, FLOOR2_Y + 4 + k, 1, d - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam);
+    fFront(a + 4 + k, FLOOR2_Y + 4 + k, 1, a + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fFront(b - 6 - k, FLOOR2_Y + 4 + k, 1, b - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fRear(a + 4 + k, FLOOR2_Y + 4 + k, 1, a + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fRear(b - 6 - k, FLOOR2_Y + 4 + k, 1, b - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fLeft(c + 4 + k, FLOOR2_Y + 4 + k, 1, c + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fLeft(d - 6 - k, FLOOR2_Y + 4 + k, 1, d - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fRight(c + 4 + k, FLOOR2_Y + 4 + k, 1, c + 6 + k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
+    fRight(d - 6 - k, FLOOR2_Y + 4 + k, 1, d - 4 - k, FLOOR2_Y + 6 + k, 2, P.oakBeam, 'timber');
   }
 
   // =========================================================================
@@ -492,8 +497,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const hArc = Math.floor(Math.sqrt(Math.max(0, DOOR_HALF * DOOR_HALF - dx * dx)) * 0.65);
     g.clearBox(mid + dx, doorSpring, d - 6, mid + dx, doorSpring + hArc, d + 4);
   }
-  g.box(mid - DOOR_HALF - 3, GRADE + 1, d - 1, mid - DOOR_HALF - 1, doorSpring + 2, d + 3, P.graniteTrim);
-  g.box(mid + DOOR_HALF + 1, GRADE + 1, d - 1, mid + DOOR_HALF + 3, doorSpring + 2, d + 3, P.graniteTrim);
+  g.box(mid - DOOR_HALF - 3, GRADE + 1, d - 1, mid - DOOR_HALF - 1, doorSpring + 2, d + 3, P.graniteTrim, 'ashlar');
+  g.box(mid + DOOR_HALF + 1, GRADE + 1, d - 1, mid + DOOR_HALF + 3, doorSpring + 2, d + 3, P.graniteTrim, 'ashlar');
   archRing(fFront, {
     center: mid,
     spring: doorSpring,
@@ -505,23 +510,23 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     key: P.brassGear,
   });
   // Folded-back heavy plank mill doors
-  g.box(mid - DOOR_HALF, GRADE + 1, d - 11, mid - DOOR_HALF + 2, doorSpring - 2, d - 3, P.oakDark);
-  g.box(mid + DOOR_HALF - 2, GRADE + 1, d - 11, mid + DOOR_HALF, doorSpring - 2, d - 3, P.oakDark);
+  g.box(mid - DOOR_HALF, GRADE + 1, d - 11, mid - DOOR_HALF + 2, doorSpring - 2, d - 3, P.oakDark, 'timber');
+  g.box(mid + DOOR_HALF - 2, GRADE + 1, d - 11, mid + DOOR_HALF, doorSpring - 2, d - 3, P.oakDark, 'timber');
 
   // Front Timber Unloading Canopy (卸粮雨棚) over Stone Loading Platform (z = d+1..platZ1)
   const canY = FLOOR2_Y - 4; // 65
   for (const px of [platX0 + 4, mid - 24, mid + 24, platX1 - 4]) {
-    g.box(px - 2, GRADE + 1, platZ1 - 4, px + 2, GRADE + 6, platZ1, P.graniteMid);
-    g.box(px - 1, GRADE + 7, platZ1 - 3, px + 1, canY - 2, platZ1 - 1, P.oakDark);
+    g.box(px - 2, GRADE + 1, platZ1 - 4, px + 2, GRADE + 6, platZ1, P.graniteMid, 'ashlar');
+    g.box(px - 1, GRADE + 7, platZ1 - 3, px + 1, canY - 2, platZ1 - 1, P.oakDark, 'timber');
     // Knee braces supporting canopy tie beam
-    g.box(px - 4, canY - 7, platZ1 - 3, px + 4, canY - 4, platZ1 - 1, P.oakBeam);
+    g.box(px - 4, canY - 7, platZ1 - 3, px + 4, canY - 4, platZ1 - 1, P.oakBeam, 'timber');
   }
-  g.box(platX0 + 2, canY - 3, platZ1 - 4, platX1 - 2, canY, platZ1, P.oakDark);
+  g.box(platX0 + 2, canY - 3, platZ1 - 4, platX1 - 2, canY, platZ1, P.oakDark, 'timber');
   // Sloped slate rain-canopy roof (leaving central hoist drop-zone cleanly framed)
   for (let dz = 0; dz <= 22; dz += 2) {
     const ry = canY + 8 - Math.floor(dz * 0.36);
-    g.box(platX0, ry - 1, d + 1 + dz, mid - 14, ry + 1, d + 2 + dz, P.slateBlue);
-    g.box(mid + 14, ry - 1, d + 1 + dz, platX1, ry + 1, d + 2 + dz, P.slateBlue);
+    g.box(platX0, ry - 1, d + 1 + dz, mid - 14, ry + 1, d + 2 + dz, P.slateBlue, 'tile');
+    g.box(mid + 14, ry - 1, d + 1 + dz, platX1, ry + 1, d + 2 + dz, P.slateBlue, 'tile');
   }
   // Dust curtain & mill crest banner hanging from front canopy beam
   clothRaw.push(
@@ -546,19 +551,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const z0Wall = Math.max(c, zMid - zOff + 4);
       const z1Wall = Math.min(d, zMid + zOff - 4);
       if (z1Wall > z0Wall) {
-        g.box(a, y, z0Wall, a + 3, y + 1, z1Wall, P.limePlaster);
-        g.box(b - 3, y, z0Wall, b, y + 1, z1Wall, P.limePlaster);
+        g.box(a, y, z0Wall, a + 3, y + 1, z1Wall, P.limePlaster, 'plaster');
+        g.box(b - 3, y, z0Wall, b, y + 1, z1Wall, P.limePlaster, 'plaster');
       }
     }
     // South & North sloped slate roof shells (2-voxel thick with generous eaves overhang)
     const zSouth = zMid + zOff;
     const zNorth = zMid - zOff;
-    g.box(a - 6, y, zSouth - 3, b + 6, y + 2, zSouth + 2, P.slateBlue);
-    g.box(a - 6, y, zNorth - 2, b + 6, y + 2, zNorth + 3, P.slateBlue);
+    g.box(a - 6, y, zSouth - 3, b + 6, y + 2, zSouth + 2, P.slateBlue, 'tile');
+    g.box(a - 6, y, zNorth - 2, b + 6, y + 2, zNorth + 3, P.slateBlue, 'tile');
   }
   // Oak ridge beam & terracotta crest tiles along roof peak
-  g.box(a - 8, PLATE + roofRise + 1, zMid - 2, b + 8, PLATE + roofRise + 4, zMid + 2, P.terracottaRidge);
-  g.box(a - 6, PLATE + roofRise - 2, zMid - 1, b + 6, PLATE + roofRise, zMid + 1, P.oakDark);
+  g.box(a - 8, PLATE + roofRise + 1, zMid - 2, b + 8, PLATE + roofRise + 4, zMid + 2, P.terracottaRidge, 'tile');
+  g.box(a - 6, PLATE + roofRise - 2, zMid - 1, b + 6, PLATE + roofRise, zMid + 1, P.oakDark, 'timber');
 
   // Projecting South Gable Grain-Hoist Dormer Loft (x = mid-18..mid+18, z = d-12..d+8)
   const dormX0 = mid - 18;
@@ -566,35 +571,35 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const dormZ1 = d + 6;
   const dormY0 = FLOOR2_Y + 4; // 73
   const dormY1 = PLATE + 24; // 138
-  g.box(dormX0, dormY0, d - 8, dormX1, dormY1, dormZ1, P.limePlaster);
+  g.box(dormX0, dormY0, d - 8, dormX1, dormY1, dormZ1, P.limePlaster, 'plaster');
   g.clearBox(dormX0 + 4, dormY0 + 2, d - 6, dormX1 - 4, dormY1 - 6, dormZ1 - 3);
   // Heavy timber gable framing around hoist dormer
-  g.box(dormX0 - 1, dormY0, dormZ1 - 1, dormX0 + 2, dormY1, dormZ1 + 1, P.oakDark);
-  g.box(dormX1 - 2, dormY0, dormZ1 - 1, dormX1 + 1, dormY1, dormZ1 + 1, P.oakDark);
-  g.box(dormX0 - 1, dormY1 - 2, dormZ1 - 1, dormX1 + 1, dormY1, dormZ1 + 1, P.oakDark);
+  g.box(dormX0 - 1, dormY0, dormZ1 - 1, dormX0 + 2, dormY1, dormZ1 + 1, P.oakDark, 'timber');
+  g.box(dormX1 - 2, dormY0, dormZ1 - 1, dormX1 + 1, dormY1, dormZ1 + 1, P.oakDark, 'timber');
+  g.box(dormX0 - 1, dormY1 - 2, dormZ1 - 1, dormX1 + 1, dormY1, dormZ1 + 1, P.oakDark, 'timber');
   // Pitched dormer gable roof over hoist loft
   for (let py = 0; py <= 16; py += 2) {
     const hs = Math.round(((16 - py) / 16) * 22);
-    g.box(mid - hs, dormY1 + py, d - 12, mid + hs, dormY1 + py + 1, dormZ1 + 4, P.limePlaster);
-    g.box(mid - hs - 2, dormY1 + py, d - 14, mid - hs + 2, dormY1 + py + 2, dormZ1 + 6, P.slateBlue);
-    g.box(mid + hs - 2, dormY1 + py, d - 14, mid + hs + 2, dormY1 + py + 2, dormZ1 + 6, P.slateBlue);
+    g.box(mid - hs, dormY1 + py, d - 12, mid + hs, dormY1 + py + 1, dormZ1 + 4, P.limePlaster, 'plaster');
+    g.box(mid - hs - 2, dormY1 + py, d - 14, mid - hs + 2, dormY1 + py + 2, dormZ1 + 6, P.slateBlue, 'tile');
+    g.box(mid + hs - 2, dormY1 + py, d - 14, mid + hs + 2, dormY1 + py + 2, dormZ1 + 6, P.slateBlue, 'tile');
   }
-  g.box(mid - 2, dormY1 + 16, d - 14, mid + 2, dormY1 + 18, dormZ1 + 6, P.terracottaRidge);
+  g.box(mid - 2, dormY1 + 16, d - 14, mid + 2, dormY1 + 18, dormZ1 + 6, P.terracottaRidge, 'tile');
 
   // Double 2F grain-loading timber doors (recessed with iron strap hinges)
-  g.box(mid - 10, FLOOR2_Y + 8, dormZ1 - 1, mid + 10, FLOOR2_Y + 34, dormZ1 + 1, P.oakHoney);
-  g.box(mid - 1, FLOOR2_Y + 8, dormZ1, mid + 1, FLOOR2_Y + 34, dormZ1 + 1, P.oakDark);
+  g.box(mid - 10, FLOOR2_Y + 8, dormZ1 - 1, mid + 10, FLOOR2_Y + 34, dormZ1 + 1, P.oakHoney, 'timber');
+  g.box(mid - 1, FLOOR2_Y + 8, dormZ1, mid + 1, FLOOR2_Y + 34, dormZ1 + 1, P.oakDark, 'timber');
   for (const hy of [FLOOR2_Y + 14, FLOOR2_Y + 28]) {
     g.box(mid - 10, hy, dormZ1 + 1, mid - 3, hy + 1, dormZ1 + 2, P.castIron, MAT_METAL);
     g.box(mid + 3, hy, dormZ1 + 1, mid + 10, hy + 1, dormZ1 + 2, P.castIron, MAT_METAL);
   }
   // Projecting oak hoist boom arm, forged-iron pulley wheel & hanging hemp hoist rope
   const boomY = dormY1 + 6;
-  g.box(mid - 2, boomY, dormZ1 - 4, mid + 2, boomY + 3, dormZ1 + 20, P.oakDark);
-  g.box(mid - 1, boomY - 6, dormZ1 + 1, mid + 1, boomY, dormZ1 + 8, P.oakBeam);
+  g.box(mid - 2, boomY, dormZ1 - 4, mid + 2, boomY + 3, dormZ1 + 20, P.oakDark, 'timber');
+  g.box(mid - 1, boomY - 6, dormZ1 + 1, mid + 1, boomY, dormZ1 + 8, P.oakBeam, 'timber');
   // Forged-iron pulley sheave & hemp rope drop
   g.box(mid - 1, boomY - 6, dormZ1 + 15, mid + 1, boomY - 1, dormZ1 + 19, P.brassGear, MAT_METAL);
-  g.box(mid, boomY - 36, dormZ1 + 17, mid, boomY - 6, dormZ1 + 17, P.hempRope);
+  g.box(mid, boomY - 36, dormZ1 + 17, mid, boomY - 6, dormZ1 + 17, P.hempRope, 'fabric');
   g.box(mid - 2, boomY - 39, dormZ1 + 15, mid + 2, boomY - 36, dormZ1 + 19, P.castIron, MAT_METAL);
 
   // =========================================================================
@@ -642,9 +647,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 8. WALKABLE TWO-STORY INTERIOR: TWIN GRANITE MILLSTONES & 18-TREAD STAIR
   // =========================================================================
   // 2F heavy oak plank deck & timber floor joists
-  g.box(a + 3, FLOOR2_Y - 2, c + 3, b - 3, FLOOR2_Y, d - 3, P.oakHoney);
+  g.box(a + 3, FLOOR2_Y - 2, c + 3, b - 3, FLOOR2_Y, d - 3, P.oakHoney, 'timber');
   for (let x = a + 16; x <= b - 16; x += 20) {
-    g.box(x - 1, FLOOR2_Y - 5, c + 4, x + 1, FLOOR2_Y - 3, d - 4, P.oakDark);
+    g.box(x - 1, FLOOR2_Y - 5, c + 4, x + 1, FLOOR2_Y - 3, d - 4, P.oakDark, 'timber');
   }
 
   // Interior West-Wall Brass Crown Gear & Overhead Drive-Shaft Beam powering the Twin Millstones
@@ -659,9 +664,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   // Overhead drive transfer beam (well above head clearance at y = GRADE + 35 = 51 -> 2.1875m+)
   const driveY = GRADE + 35; // 51
-  g.box(gearX - 1, wheelY, wheelZ - 1, gearX + 1, driveY + 2, wheelZ + 1, P.oakDark);
-  g.box(gearX, driveY, c + 24, b - 24, driveY + 2, c + 26, P.oakDark);
-  g.box(gearX, driveY, c + 24, gearX + 2, driveY + 2, wheelZ + 1, P.oakDark);
+  g.box(gearX - 1, wheelY, wheelZ - 1, gearX + 1, driveY + 2, wheelZ + 1, P.oakDark, 'timber');
+  g.box(gearX, driveY, c + 24, b - 24, driveY + 2, c + 26, P.oakDark, 'timber');
+  g.box(gearX, driveY, c + 24, gearX + 2, driveY + 2, wheelZ + 1, P.oakDark, 'timber');
 
   // Twin Grooved Granite Millstones placed cleanly along the north-east quadrant (wide central walkway kept clear!)
   buildMillstoneUnit(g, a + 62, c + 25, GRADE, P); // West-north millstone (x = 110, z = 49)
@@ -676,14 +681,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let i = 0; i < TREADS; i += 1) {
     const ty = GRADE + 2 + i * STAIR_RISE;
     const tz = stairStartZ - i * STAIR_RUN;
-    g.box(stairX0, GRADE, tz - STAIR_RUN + 1, stairX1, ty, tz, P.oakBeam);
-    g.box(stairX0, ty, tz - STAIR_RUN + 1, stairX1, ty, tz, P.oakLight);
+    g.box(stairX0, GRADE, tz - STAIR_RUN + 1, stairX1, ty, tz, P.oakBeam, 'timber');
+    g.box(stairX0, ty, tz - STAIR_RUN + 1, stairX1, ty, tz, P.oakLight, 'timber');
   }
   // 2F stairwell protective oak balustrade
-  g.box(stairX0 - 2, FLOOR2_Y + 1, stairEndZ, stairX0 - 1, FLOOR2_Y + 13, stairStartZ, P.oakDark);
+  g.box(stairX0 - 2, FLOOR2_Y + 1, stairEndZ, stairX0 - 1, FLOOR2_Y + 13, stairStartZ, P.oakDark, 'timber');
   g.clearBox(stairX0 - 2, FLOOR2_Y + 3, stairEndZ + 4, stairX0 - 1, FLOOR2_Y + 11, stairStartZ - 4);
   for (let bz = stairEndZ + 8; bz <= stairStartZ - 8; bz += 10) {
-    g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz + 1, P.oakBeam);
+    g.box(stairX0 - 2, FLOOR2_Y + 1, bz, stairX0 - 1, FLOOR2_Y + 12, bz + 1, P.oakBeam, 'timber');
   }
 
   // =========================================================================

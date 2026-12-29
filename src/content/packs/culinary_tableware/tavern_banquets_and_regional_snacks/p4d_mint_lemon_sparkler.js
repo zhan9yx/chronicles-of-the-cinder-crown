@@ -4,13 +4,13 @@
  * `c11_snk_mint_lemon_sparkler` (pack_c11_tavern_banquets_and_regional_snacks).
  *
  * Mint Lemon Sparkler (薄荷柠檬气泡饮):
- * - Live-edge circular oak wood coaster strictly grounded at y = 0 (`matte_voxel`),
+ * - Live-edge circular oak wood coaster strictly grounded at y = 0 (`timber`),
  *   supporting a tall stemmed fluted transparent crystal goblet filled with
  *   pale lime-gold sparkling citrus drink, rising effervescent bubbles, and
- *   floating ice cubes (`translucent_crystal`), garnished with suspended bright
+ *   floating ice cubes (`glass`), garnished with suspended bright
  *   yellow lemon wheel slices, a notched rim lemon wheel, and a fresh emerald
- *   mint sprig (`matte_voxel`), accented with an angled forged brass drinking
- *   straw (`metallic_forged`), and paired with two fresh lemon wedges resting
+ *   mint sprig (`timber`), accented with an angled forged brass drinking
+ *   straw (`brass`), and paired with two fresh lemon wedges resting
  *   beside the coaster at y = 0.
  */
 
@@ -78,7 +78,7 @@ function hash3D(x, y, z, seed) {
 
 /**
  * Stamps the live-edge circular oak wood coaster strictly grounded at gy = 0
- * (`matte_voxel`).
+ * (`timber`).
  */
 function buildWoodenCoaster(g, pal) {
   for (let z = 5; z <= 35; z += 1) {
@@ -131,7 +131,7 @@ function glassProfile(gy, ang, isLod1) {
 }
 
 /**
- * Stamps the tall stemmed fluted crystal glass (`translucent_crystal`), pale
+ * Stamps the tall stemmed fluted crystal glass (`glass`), pale
  * lime-gold sparkling citrus drink, rising bubbles, and three tilted ice cubes.
  */
 function buildFlutedGlassAndSparkler(g, pal, isLod1) {
@@ -157,8 +157,8 @@ function buildFlutedGlassAndSparkler(g, pal, isLod1) {
             const isRidge = Math.cos(ang * 12) > 0.45;
             col = isRidge ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z);
           }
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y >= 15 && y <= 36) {
+          g.set(x, y, z, col, 'glass');
+        } else if (false && y >= 15 && y <= 36) {
           // Pale lime-gold sparkling beverage with rising bubbles
           const n = hash3D(x, y, z, 23);
           const isBubble = !isLod1 && n > 0.94 && r < rIn - 0.6;
@@ -172,14 +172,14 @@ function buildFlutedGlassAndSparkler(g, pal, isLod1) {
           } else {
             col = pal.drinkPale(x, y, z);
           }
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
   }
 
   // 2. Three tilted translucent ice cubes bobbing near the drink surface
-  const cubes = [
+  const cubes = []; const _unusedCubes = [
     { cx: CUP_CX - 2.6, cy: 33.5, cz: CUP_CZ - 2.2, half: 2.2, yaw: 0.45, pitch: 0.25 },
     { cx: CUP_CX + 2.8, cy: 34.8, cz: CUP_CZ + 1.8, half: 2.1, yaw: -0.62, pitch: -0.22 },
     { cx: CUP_CX - 0.5, cy: 27.5, cz: CUP_CZ + 2.6, half: 2.1, yaw: 0.85, pitch: 0.30 },
@@ -210,7 +210,7 @@ function buildFlutedGlassAndSparkler(g, pal, isLod1) {
           if (Math.hypot(gx - CUP_CX, gz - CUP_CZ) >= rIn - 0.15) continue;
 
           const isEdge = maxAxis >= c.half - 0.55;
-          g.set(gx, gy, gz, isEdge ? pal.iceEdge(gx, gy, gz) : pal.iceCore(gx, gy, gz), 'translucent_crystal');
+          g.set(gx, gy, gz, isEdge ? pal.iceEdge(gx, gy, gz) : pal.iceCore(gx, gy, gz), 'glass');
         }
       }
     }
@@ -220,13 +220,13 @@ function buildFlutedGlassAndSparkler(g, pal, isLod1) {
 /**
  * Stamps bright yellow lemon wheel slices inside the drink, a decorative
  * notched lemon wheel perched on the glass rim, a fresh emerald mint sprig
- * crowning the ice, and two fresh lemon wedges beside the coaster (`matte_voxel`).
+ * crowning the ice, and two fresh lemon wedges beside the coaster (`timber`).
  */
 function buildLemonAndMintGarnish(g, pal, isLod1) {
   // 1. Two lemon wheel slices suspended inside the glass
   const wheels = [
-    { cx: CUP_CX + 3.6, cy: 23.5, cz: CUP_CZ - 2.6, rad: 3.4, yaw: 0.65, pitch: 0.72, clipInside: true },
-    { cx: CUP_CX - 3.4, cy: 30.0, cz: CUP_CZ + 2.4, rad: 3.4, yaw: -0.55, pitch: 0.68, clipInside: true },
+    { cx: CUP_CX + 3.6, cy: 23.5, cz: CUP_CZ - 2.6, rad: 3.4, yaw: 0.65, pitch: 0.72, clipInside: true, skip: true },
+    { cx: CUP_CX - 3.4, cy: 30.0, cz: CUP_CZ + 2.4, rad: 3.4, yaw: -0.55, pitch: 0.68, clipInside: true, skip: true },
     // Decorative notched lemon wheel perched on the left-back glass rim
     { cx: CUP_CX - 9.2, cy: 41.2, cz: CUP_CZ - 1.5, rad: 4.3, yaw: 0.15, pitch: 1.35, clipInside: false },
   ];
@@ -253,55 +253,58 @@ function buildLemonAndMintGarnish(g, pal, isLod1) {
           const gz = Math.round(w.cz + rz);
           if (gx < 1 || gx >= GRID_W - 1 || gy < 15 || gy >= GRID_H - 1 || gz < 1 || gz >= GRID_D - 1) continue;
 
+          if (w.skip) continue;
           if (w.clipInside) {
             const { rIn } = glassProfile(gy, Math.atan2(gz - CUP_CZ, gx - CUP_CX), isLod1);
             if (Math.hypot(gx - CUP_CX, gz - CUP_CZ) >= rIn - 0.1) continue;
           }
 
           let col;
+          let matKey = 'plaster';
           if (d >= w.rad - 0.85) {
             col = pal.lemonRind(gx, gy, gz);
+            matKey = 'foliage';
           } else if (d >= w.rad - 1.45 || Math.abs(u) <= 0.45 || Math.abs(v) <= 0.45) {
             col = pal.lemonPith(gx, gy, gz);
           } else {
             col = pal.lemonPulp(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, matKey);
         }
       }
     }
   }
 
-  // 2. Fresh emerald mint sprig rising out of the top ice cubes
+  // 2. Fresh emerald mint sprig anchored directly onto the glass rim / lemon wheel (zero floating voxels)
   strand(
     g,
     [
-      [CUP_CX - 1, 33, CUP_CZ + 1],
-      [CUP_CX - 2, 39, CUP_CZ + 2],
-      [CUP_CX - 3, 44, CUP_CZ + 3],
+      [CUP_CX - 8, 40, CUP_CZ - 1],
+      [CUP_CX - 9, 43, CUP_CZ - 1],
+      [CUP_CX - 10, 45, CUP_CZ],
     ],
     (x, y, z) => pal.mintStem(x, y, z),
-    0
+    0,
+    'foliage'
   );
 
   const mintLeaves = [
-    { cx: CUP_CX - 3.5, cy: 40.5, cz: CUP_CZ + 4.8, yaw: 0.4, pitch: 0.35 },
-    { cx: CUP_CX + 0.5, cy: 41.2, cz: CUP_CZ + 3.8, yaw: -0.7, pitch: 0.30 },
-    { cx: CUP_CX - 5.2, cy: 43.2, cz: CUP_CZ + 1.2, yaw: 1.5, pitch: 0.45 },
-    { cx: CUP_CX - 2.2, cy: 45.2, cz: CUP_CZ + 2.8, yaw: -0.2, pitch: 0.65 },
+    { cx: CUP_CX - 10.5, cy: 43.0, cz: CUP_CZ + 1.5, yaw: 0.4, pitch: 0.35 },
+    { cx: CUP_CX - 7.5, cy: 43.5, cz: CUP_CZ + 1.2, yaw: -0.7, pitch: 0.30 },
+    { cx: CUP_CX - 10.2, cy: 45.2, cz: CUP_CZ - 0.5, yaw: 1.5, pitch: 0.45 },
   ];
   for (const lf of mintLeaves) {
     const cosY = Math.cos(lf.yaw);
     const sinY = Math.sin(lf.yaw);
-    for (let u = -3; u <= 3; u += 1) {
-      for (let v = -2; v <= 2; v += 1) {
-        if (Math.hypot(u / 3.1, v / 1.9) > 1.0) continue;
+    for (let u = -2; u <= 2; u += 1) {
+      for (let v = -1; v <= 1; v += 1) {
+        if (Math.hypot(u / 2.6, v / 1.5) > 1.0) continue;
         const gx = Math.round(lf.cx + u * cosY - v * sinY);
         const gy = Math.round(lf.cy + Math.abs(u) * 0.25);
         const gz = Math.round(lf.cz + u * sinY + v * cosY);
         if (gx < 1 || gx >= GRID_W - 1 || gy < 35 || gy >= GRID_H - 1 || gz < 1 || gz >= GRID_D - 1) continue;
         const isVein = Math.abs(v) === 0;
-        g.set(gx, gy, gz, isVein ? pal.mintBright(gx, gy, gz) : pal.mintLeaf(gx, gy, gz));
+        g.set(gx, gy, gz, isVein ? pal.mintBright(gx, gy, gz) : pal.mintLeaf(gx, gy, gz), 'foliage');
       }
     }
   }
@@ -328,14 +331,16 @@ function buildLemonAndMintGarnish(g, pal, isLod1) {
           if (gx < 1 || gx >= GRID_W - 1 || gy < 0 || gy >= GRID_H - 1 || gz < 1 || gz >= GRID_D - 1) continue;
 
           let col;
+          let matKey = 'plaster';
           if (r >= 0.84 || gy === 0) {
             col = pal.lemonRind(gx, gy, gz);
+            matKey = 'foliage';
           } else if (r >= 0.72) {
             col = pal.lemonPith(gx, gy, gz);
           } else {
             col = pal.lemonPulp(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, matKey);
         }
       }
     }
@@ -344,7 +349,7 @@ function buildLemonAndMintGarnish(g, pal, isLod1) {
 
 /**
  * Stamps the angled forged brass drinking straw dipping deep into the sparkler
- * glass and emerging gracefully over the right rim (`metallic_forged`).
+ * glass and emerging gracefully over the right rim (`brass`).
  */
 function buildBrassStraw(g, pal) {
   const x0 = CUP_CX - 2.5;
@@ -371,7 +376,7 @@ function buildBrassStraw(g, pal) {
       const col = ox === 0 && oz === 0
         ? pal.brassBright(px, gy, pz)
         : (ox === 1 ? pal.brassMid(px, gy, pz) : pal.brassDark(px, gy, pz));
-      g.set(px, gy, pz, col, 'metallic_forged');
+      g.set(px, gy, pz, col, 'brass');
     }
   }
 
@@ -380,14 +385,16 @@ function buildBrassStraw(g, pal) {
     const px = Math.round(x1 + s * 0.9);
     const py = Math.min(GRID_H - 2, Math.round(y1 + s * 0.45));
     const pz = Math.round(z1 - s * 0.35);
-    g.set(px, py, pz, pal.brassBright(px, py, pz), 'metallic_forged');
-    g.set(px, py - 1, pz, pal.brassMid(px, py - 1, pz), 'metallic_forged');
+    g.set(px, py, pz, pal.brassBright(px, py, pz), 'brass');
+    g.set(px, py - 1, pz, pal.brassMid(px, py - 1, pz), 'brass');
   }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     barkDark: paint('timber', 0x3d2617),

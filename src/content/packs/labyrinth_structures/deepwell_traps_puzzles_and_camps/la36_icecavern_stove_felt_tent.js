@@ -209,22 +209,22 @@ function carveTentWindowZ(g, opts) {
   clearRegion(g, wx - halfW, wy, zIn0, wx + halfW, wy + height, zIn1);
 
   // Frost-stone insulated sill & timber corbel brackets
-  fillRegion(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zOut3, pal.frostTrim);
-  fillRegion(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zOut2, pal.timberFrame);
-  fillRegion(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zOut2, pal.timberFrame);
+  fillRegion(g, wx - halfW - 3, wy - 2, zWall, wx + halfW + 3, wy - 1, zOut3, pal.frostTrim, 'ashlar');
+  fillRegion(g, wx - halfW - 2, wy - 5, zWall, wx - halfW, wy - 3, zOut2, pal.timberFrame, 'timber');
+  fillRegion(g, wx + halfW, wy - 5, zWall, wx + halfW + 2, wy - 3, zOut2, pal.timberFrame, 'timber');
 
   // Double-layer timber window frame (outer heavy larch + inner pine trim)
-  fillRegion(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, wy + height + 1, zOut2, pal.timberFrame);
-  fillRegion(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, wy + height + 1, zOut2, pal.timberFrame);
-  fillRegion(g, wx - halfW, wy, zWall, wx - halfW, wy + height, zOut1, pal.timberLight);
-  fillRegion(g, wx + halfW, wy, zWall, wx + halfW, wy + height, zOut1, pal.timberLight);
+  fillRegion(g, wx - halfW - 2, wy, zWall, wx - halfW - 1, wy + height + 1, zOut2, pal.timberFrame, 'timber');
+  fillRegion(g, wx + halfW + 1, wy, zWall, wx + halfW + 2, wy + height + 1, zOut2, pal.timberFrame, 'timber');
+  fillRegion(g, wx - halfW, wy, zWall, wx - halfW, wy + height, zOut1, pal.timberLight, 'timber');
+  fillRegion(g, wx + halfW, wy, zWall, wx + halfW, wy + height, zOut1, pal.timberLight, 'timber');
   // Sloped snow-shedding timber hood lintel
-  fillRegion(g, wx - halfW - 3, wy + height + 1, zWall, wx + halfW + 3, wy + height + 2, zOut3, pal.timberFrame);
-  fillRegion(g, wx - halfW - 4, wy + height + 3, zWall, wx + halfW + 4, wy + height + 3, zWall + dirZ * 4, pal.feltBand);
+  fillRegion(g, wx - halfW - 3, wy + height + 1, zWall, wx + halfW + 3, wy + height + 2, zOut3, pal.timberFrame, 'timber');
+  fillRegion(g, wx - halfW - 4, wy + height + 3, zWall, wx + halfW + 4, wy + height + 3, zWall + dirZ * 4, pal.feltBand, 'fabric');
 
   if (!isFar) {
-    fillRegion(g, wx, wy, zOut1, wx, wy + height, zOut1, pal.timberLight);
-    fillRegion(g, wx - halfW, wy + Math.floor(height * 0.5), zOut1, wx + halfW, wy + Math.floor(height * 0.5), zOut1, pal.timberLight);
+    fillRegion(g, wx, wy, zOut1, wx, wy + height, zOut1, pal.timberLight, 'timber');
+    fillRegion(g, wx - halfW, wy + Math.floor(height * 0.5), zOut1, wx + halfW, wy + Math.floor(height * 0.5), zOut1, pal.timberLight, 'timber');
   }
 
   glassSpecs.push({
@@ -251,20 +251,20 @@ function carveTentWindowX(g, opts) {
 
   clearRegion(g, xIn0, wy, wz - halfD, xIn1, wy + height, wz + halfD);
 
-  fillRegion(g, xWall, wy - 2, wz - halfD - 3, xOut3, wy - 1, wz + halfD + 3, pal.frostTrim);
-  fillRegion(g, xWall, wy - 5, wz - halfD - 2, xOut2, wy - 3, wz - halfD, pal.timberFrame);
-  fillRegion(g, xWall, wy - 5, wz + halfD, xOut2, wy - 3, wz + halfD + 2, pal.timberFrame);
+  fillRegion(g, xWall, wy - 2, wz - halfD - 3, xOut3, wy - 1, wz + halfD + 3, pal.frostTrim, 'ashlar');
+  fillRegion(g, xWall, wy - 5, wz - halfD - 2, xOut2, wy - 3, wz - halfD, pal.timberFrame, 'timber');
+  fillRegion(g, xWall, wy - 5, wz + halfD, xOut2, wy - 3, wz + halfD + 2, pal.timberFrame, 'timber');
 
-  fillRegion(g, xWall, wy, wz - halfD - 2, xOut2, wy + height + 1, wz - halfD - 1, pal.timberFrame);
-  fillRegion(g, xWall, wy, wz + halfD + 1, xOut2, wy + height + 1, wz + halfD + 2, pal.timberFrame);
-  fillRegion(g, xWall, wy, wz - halfD, xOut1, wy + height, wz - halfD, pal.timberLight);
-  fillRegion(g, xWall, wy, wz + halfD, xOut1, wy + height, wz + halfD, pal.timberLight);
-  fillRegion(g, xWall, wy + height + 1, wz - halfD - 3, xOut3, wy + height + 2, wz + halfD + 3, pal.timberFrame);
-  fillRegion(g, xWall, wy + height + 3, wz - halfD - 4, xWall + dirX * 4, wy + height + 3, wz + halfD + 4, pal.feltBand);
+  fillRegion(g, xWall, wy, wz - halfD - 2, xOut2, wy + height + 1, wz - halfD - 1, pal.timberFrame, 'timber');
+  fillRegion(g, xWall, wy, wz + halfD + 1, xOut2, wy + height + 1, wz + halfD + 2, pal.timberFrame, 'timber');
+  fillRegion(g, xWall, wy, wz - halfD, xOut1, wy + height, wz - halfD, pal.timberLight, 'timber');
+  fillRegion(g, xWall, wy, wz + halfD, xOut1, wy + height, wz + halfD, pal.timberLight, 'timber');
+  fillRegion(g, xWall, wy + height + 1, wz - halfD - 3, xOut3, wy + height + 2, wz + halfD + 3, pal.timberFrame, 'timber');
+  fillRegion(g, xWall, wy + height + 3, wz - halfD - 4, xWall + dirX * 4, wy + height + 3, wz + halfD + 4, pal.feltBand, 'fabric');
 
   if (!isFar) {
-    fillRegion(g, xOut1, wy, wz, xOut1, wy + height, wz, pal.timberLight);
-    fillRegion(g, xOut1, wy + Math.floor(height * 0.5), wz - halfD, xOut1, wy + Math.floor(height * 0.5), wz + halfD, pal.timberLight);
+    fillRegion(g, xOut1, wy, wz, xOut1, wy + height, wz, pal.timberLight, 'timber');
+    fillRegion(g, xOut1, wy + Math.floor(height * 0.5), wz - halfD, xOut1, wy + Math.floor(height * 0.5), wz + halfD, pal.timberLight, 'timber');
   }
 
   glassSpecs.push({
@@ -284,23 +284,23 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
   /* ==========================================================================
    * 1. GROUNDED FROST-STONE RING PLINTH, TIMBER PALISADE BASES & STOVE PAD (gy = 0)
    * ======================================================================== */
-  fillRegion(g, A - 9, 0, C - 9, B + 9, 5, D + 9, pal.frostStoneDark);
-  fillRegion(g, A - 6, 6, C - 6, B + 6, GRADE - 2, D + 6, pal.frostStoneWall);
-  fillRegion(g, A - 7, GRADE - 1, C - 7, B + 7, GRADE - 1, D + 7, pal.frostTrim);
+  fillRegion(g, A - 9, 0, C - 9, B + 9, 5, D + 9, pal.frostStoneDark, 'ashlar');
+  fillRegion(g, A - 6, 6, C - 6, B + 6, GRADE - 2, D + 6, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, A - 7, GRADE - 1, C - 7, B + 7, GRADE - 1, D + 7, pal.frostTrim, 'ashlar');
   // Insulated timber plank camp floor inside tent
-  fillRegion(g, A, GRADE - 1, C, B, GRADE - 1, D, pal.timberFloor);
+  fillRegion(g, A, GRADE - 1, C, B, GRADE - 1, D, pal.timberFloor, 'timber');
   // Central masonry stove pad grounded 100% down to gy = 0
-  fillRegion(g, MID - 13, 0, MID_Z - 13, MID + 13, GRADE + 2, MID_Z + 13, pal.frostStoneDark);
-  fillRegion(g, MID - 12, GRADE + 3, MID_Z - 12, MID + 12, GRADE + 3, MID_Z + 12, pal.frostTrim);
+  fillRegion(g, MID - 13, 0, MID_Z - 13, MID + 13, GRADE + 2, MID_Z + 13, pal.frostStoneDark, 'ashlar');
+  fillRegion(g, MID - 12, GRADE + 3, MID_Z - 12, MID + 12, GRADE + 3, MID_Z + 12, pal.frostTrim, 'ashlar');
 
   // Exterior heavy timber ground-anchor palisade stakes around frost-stone ring (gy = 0)
   for (const sx of [A - 6, A + 24, A + 52, B - 52, B - 24, B + 6]) {
-    fillRegion(g, sx - 1, 0, C - 8, sx + 1, GRADE + 14, C - 6, pal.timberFrame);
-    fillRegion(g, sx - 1, 0, D + 6, sx + 1, GRADE + 14, D + 8, pal.timberFrame);
+    fillRegion(g, sx - 1, 0, C - 8, sx + 1, GRADE + 14, C - 6, pal.timberFrame, 'timber');
+    fillRegion(g, sx - 1, 0, D + 6, sx + 1, GRADE + 14, D + 8, pal.timberFrame, 'timber');
   }
   for (const sz of [C + 20, MID_Z, D - 20]) {
-    fillRegion(g, A - 8, 0, sz - 1, A - 6, GRADE + 14, sz + 1, pal.timberFrame);
-    fillRegion(g, B + 6, 0, sz - 1, B + 8, GRADE + 14, sz + 1, pal.timberFrame);
+    fillRegion(g, A - 8, 0, sz - 1, A - 6, GRADE + 14, sz + 1, pal.timberFrame, 'timber');
+    fillRegion(g, B + 6, 0, sz - 1, B + 8, GRADE + 14, sz + 1, pal.timberFrame, 'timber');
   }
 
   /* ==========================================================================
@@ -308,36 +308,37 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
    * ======================================================================== */
   const kneeTop = GRADE + 16;
   // Frost-stone lower knee-wall
-  fillRegion(g, A, GRADE, D - wallT + 1, B, kneeTop, D, pal.frostStoneWall);
-  fillRegion(g, A, GRADE, C, B, kneeTop, C + wallT - 1, pal.frostStoneWall);
-  fillRegion(g, A, GRADE, C, A + wallT - 1, kneeTop, D, pal.frostStoneWall);
-  fillRegion(g, B - wallT + 1, GRADE, C, B, kneeTop, D, pal.frostStoneWall);
+  fillRegion(g, A, GRADE, D - wallT + 1, B, kneeTop, D, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, A, GRADE, C, B, kneeTop, C + wallT - 1, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, A, GRADE, C, A + wallT - 1, kneeTop, D, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, B - wallT + 1, GRADE, C, B, kneeTop, D, pal.frostStoneWall, 'ashlar');
   // Double-layer thick wool felt upper walls
-  fillRegion(g, A, kneeTop + 1, D - wallT + 1, B, PLATE, D, pal.feltMain);
-  fillRegion(g, A, kneeTop + 1, C, B, PLATE, C + wallT - 1, pal.feltMain);
-  fillRegion(g, A, kneeTop + 1, C, A + wallT - 1, PLATE, D, pal.feltMain);
-  fillRegion(g, B - wallT + 1, kneeTop + 1, C, B, PLATE, D, pal.feltMain);
+  fillRegion(g, A, kneeTop + 1, D - wallT + 1, B, PLATE, D, pal.feltMain, 'fabric');
+  fillRegion(g, A, kneeTop + 1, C, B, PLATE, C + wallT - 1, pal.feltMain, 'fabric');
+  fillRegion(g, A, kneeTop + 1, C, A + wallT - 1, PLATE, D, pal.feltMain, 'fabric');
+  fillRegion(g, B - wallT + 1, kneeTop + 1, C, B, PLATE, D, pal.feltMain, 'fabric');
 
   // Horizontal crimson wool lashing straps & timber tension rails around all 4 facades
-  for (const [by, col] of [
-    [kneeTop + 1, pal.timberFrame],
-    [GRADE + 38, pal.feltBand],
-    [PLATE - 4, pal.timberFrame],
-    [PLATE - 1, pal.feltBand],
+  for (const [by, col, matKey] of [
+    [kneeTop + 1, pal.timberFrame, 'timber'],
+    [GRADE + 38, pal.feltBand, 'fabric'],
+    [PLATE - 4, pal.timberFrame, 'timber'],
+    [PLATE - 1, pal.feltBand, 'fabric'],
   ]) {
-    fillRegion(g, A - 2, by, D, B + 2, by + 1, D + 2, col);
-    fillRegion(g, A - 2, by, C - 2, B + 2, by + 1, C, col);
-    fillRegion(g, A - 2, by, C - 2, A, by + 1, D + 2, col);
-    fillRegion(g, B, by, C - 2, B + 2, by + 1, D + 2, col);
+    fillRegion(g, A - 2, by, D, B + 2, by + 1, D + 2, col, matKey);
+    fillRegion(g, A - 2, by, C - 2, B + 2, by + 1, C, col, matKey);
+    fillRegion(g, A - 2, by, C - 2, A, by + 1, D + 2, col, matKey);
+    fillRegion(g, B, by, C - 2, B + 2, by + 1, D + 2, col, matKey);
   }
 
   /* ==========================================================================
    * 3. ARCHITECTURAL RELIEF: STEPPED FROST-STONE PIERS, TIMBER RIBS & VESTIBULE
    * ======================================================================== */
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const stampWithMat = (frame, mat) => (u0, v0, d0, u1, v1, d1, color, key) => frame(u0, v0, d0, u1, v1, d1, color, key ?? mat);
+  const frontStamp = stampWithMat(wallFrame(g, 'front', D), 'ashlar');
+  const rearStamp = stampWithMat(wallFrame(g, 'rear', C), 'ashlar');
+  const leftStamp = stampWithMat(wallFrame(g, 'left', A), 'ashlar');
+  const rightStamp = stampWithMat(wallFrame(g, 'right', B), 'ashlar');
 
   const stoneHex = pal.frostTrim(MID, 26, D);
   const trimHex = pal.timberFrame(MID, 14, D);
@@ -363,21 +364,21 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
   const vX1 = MID + 20;
   const vZ1 = D + 18;
   // Grounded vestibule frost-stone base & snow-shedding entry steps
-  fillRegion(g, vX0 - 2, 0, D + 1, vX1 + 2, GRADE - 1, vZ1 + 2, pal.frostStoneWall);
-  fillRegion(g, vX0 - 4, 0, vZ1 + 3, vX1 + 4, 8, vZ1 + 8, pal.frostStoneDark);
-  fillRegion(g, vX0 - 5, 0, vZ1 + 9, vX1 + 5, 4, vZ1 + 13, pal.frostStoneDark);
+  fillRegion(g, vX0 - 2, 0, D + 1, vX1 + 2, GRADE - 1, vZ1 + 2, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, vX0 - 4, 0, vZ1 + 3, vX1 + 4, 8, vZ1 + 8, pal.frostStoneDark, 'ashlar');
+  fillRegion(g, vX0 - 5, 0, vZ1 + 9, vX1 + 5, 4, vZ1 + 13, pal.frostStoneDark, 'ashlar');
   // Vestibule side windbreak walls (lower stone + upper felt + corner posts)
-  fillRegion(g, vX0, GRADE, D + 1, vX0 + 3, GRADE + 16, vZ1, pal.frostStoneWall);
-  fillRegion(g, vX1 - 3, GRADE, D + 1, vX1, GRADE + 16, vZ1, pal.frostStoneWall);
-  fillRegion(g, vX0, GRADE + 17, D + 1, vX0 + 3, GRADE + 42, vZ1, pal.feltMain);
-  fillRegion(g, vX1 - 3, GRADE + 17, D + 1, vX1, GRADE + 42, vZ1, pal.feltMain);
-  fillRegion(g, vX0 - 1, 0, vZ1 - 2, vX0 + 3, GRADE + 44, vZ1 + 1, pal.timberFrame);
-  fillRegion(g, vX1 - 3, 0, vZ1 - 2, vX1 + 1, GRADE + 44, vZ1 + 1, pal.timberFrame);
+  fillRegion(g, vX0, GRADE, D + 1, vX0 + 3, GRADE + 16, vZ1, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, vX1 - 3, GRADE, D + 1, vX1, GRADE + 16, vZ1, pal.frostStoneWall, 'ashlar');
+  fillRegion(g, vX0, GRADE + 17, D + 1, vX0 + 3, GRADE + 42, vZ1, pal.feltMain, 'fabric');
+  fillRegion(g, vX1 - 3, GRADE + 17, D + 1, vX1, GRADE + 42, vZ1, pal.feltMain, 'fabric');
+  fillRegion(g, vX0 - 1, 0, vZ1 - 2, vX0 + 3, GRADE + 44, vZ1 + 1, pal.timberFrame, 'timber');
+  fillRegion(g, vX1 - 3, 0, vZ1 - 2, vX1 + 1, GRADE + 44, vZ1 + 1, pal.timberFrame, 'timber');
   // Pitched vestibule snow-shedding felt canopy roof
   for (let x = vX0 - 4; x <= vX1 + 4; x += 1) {
     const dx = Math.abs(x - MID);
     const ry = GRADE + 54 - Math.round(dx * 0.5);
-    fillRegion(g, x, ry - 2, D - 1, x, ry, vZ1 + 4, dx <= 2 ? pal.feltBand : pal.feltRoof);
+    fillRegion(g, x, ry - 2, D - 1, x, ry, vZ1 + 4, dx <= 2 ? pal.feltBand : pal.feltRoof, 'fabric');
   }
   // Timber-and-stone arch portal frame on main front wall & vestibule front
   clearRegion(g, MID - 13, GRADE, D - 7, MID + 13, GRADE + 36, vZ1 + 4);
@@ -391,7 +392,7 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
     joint: jointHex,
     key: keyHex,
   });
-  const vestStamp = wallFrame(g, 'front', vZ1);
+  const vestStamp = stampWithMat(wallFrame(g, 'front', vZ1), 'timber');
   archRing(vestStamp, {
     center: MID,
     spring: GRADE + 24,
@@ -448,26 +449,26 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
       const isRib = (x - A) % 18 === 0 || x === A - overX || x === B + overX;
       for (let y = low; y <= h; y += 1) {
         if (isRidge) {
-          g.set(x, y, z, pal.timberFrame(x, y, z));
+          g.set(x, y, z, pal.timberFrame(x, y, z), 'timber');
         } else if (isRib) {
-          g.set(x, y, z, pal.timberFrame(x, y, z));
+          g.set(x, y, z, pal.timberFrame(x, y, z), 'timber');
         } else if (isEave) {
-          g.set(x, y, z, pal.feltBand(x, y, z));
+          g.set(x, y, z, pal.feltBand(x, y, z), 'fabric');
         } else {
-          g.set(x, y, z, pal.feltRoof(x, y, z));
+          g.set(x, y, z, pal.feltRoof(x, y, z), 'fabric');
         }
       }
     }
   }
   // Projecting carved timber ridgepole & crimson felt ridge-cap
-  fillRegion(g, A - overX - 4, PLATE + roofRise, MID_Z - 2, B + overX + 4, PLATE + roofRise + 3, MID_Z + 2, pal.timberFrame);
-  fillRegion(g, A - overX, PLATE + roofRise + 4, MID_Z - 1, B + overX, PLATE + roofRise + 4, MID_Z + 1, pal.feltBand);
+  fillRegion(g, A - overX - 4, PLATE + roofRise, MID_Z - 2, B + overX + 4, PLATE + roofRise + 3, MID_Z + 2, pal.timberFrame, 'timber');
+  fillRegion(g, A - overX, PLATE + roofRise + 4, MID_Z - 1, B + overX, PLATE + roofRise + 4, MID_Z + 1, pal.feltBand, 'fabric');
 
   // Fill Left & Right felt gable triangles up to steep roof + 2 upper ridge observation windows (+2 -> 18 glassPanes)
   for (let z = C; z <= D; z += 1) {
     const h = roofY(z) - 1;
-    fillRegion(g, A, PLATE + 1, z, A + wallT - 1, h, z, pal.feltMain);
-    fillRegion(g, B - wallT + 1, PLATE + 1, z, B, h, z, pal.feltMain);
+    fillRegion(g, A, PLATE + 1, z, A + wallT - 1, h, z, pal.feltMain, 'fabric');
+    fillRegion(g, B - wallT + 1, PLATE + 1, z, B, h, z, pal.feltMain, 'fabric');
   }
   carveTentWindowX(g, { xWall: A, wy: PLATE + 10, wz: MID_Z, dirX: -1, halfD: 7, height: 14, pal, glassSpecs, isFar });
   carveTentWindowX(g, { xWall: B, wy: PLATE + 10, wz: MID_Z, dirX: 1, halfD: 7, height: 14, pal, glassSpecs, isFar });
@@ -506,45 +507,45 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
    * 7. INTERIOR FUR SLEEPING BUNKS, HOT-DRINK SUPPLY COUNTER & EXTERIOR RACKS
    * ======================================================================== */
   // Exterior West Split-Firewood Stack Shelter (grounded to gy = 0)
-  fillRegion(g, A - 13, 0, MID_Z - 16, A - 4, GRADE + 2, MID_Z + 16, pal.frostStoneDark);
-  fillRegion(g, A - 12, GRADE + 3, MID_Z - 15, A - 10, GRADE + 24, MID_Z - 13, pal.timberFrame);
-  fillRegion(g, A - 12, GRADE + 3, MID_Z + 13, A - 10, GRADE + 24, MID_Z + 15, pal.timberFrame);
-  fillRegion(g, A - 13, GRADE + 25, MID_Z - 16, A - 3, GRADE + 27, MID_Z + 16, pal.feltRoof);
+  fillRegion(g, A - 13, 0, MID_Z - 16, A - 4, GRADE + 2, MID_Z + 16, pal.frostStoneDark, 'ashlar');
+  fillRegion(g, A - 12, GRADE + 3, MID_Z - 15, A - 10, GRADE + 24, MID_Z - 13, pal.timberFrame, 'timber');
+  fillRegion(g, A - 12, GRADE + 3, MID_Z + 13, A - 10, GRADE + 24, MID_Z + 15, pal.timberFrame, 'timber');
+  fillRegion(g, A - 13, GRADE + 25, MID_Z - 16, A - 3, GRADE + 27, MID_Z + 16, pal.feltRoof, 'fabric');
   // Exterior East Ice-Pick & Climbing Gear Rack (grounded to gy = 0)
-  fillRegion(g, B + 4, 0, MID_Z - 16, B + 13, GRADE + 2, MID_Z + 16, pal.frostStoneDark);
-  fillRegion(g, B + 9, GRADE + 3, MID_Z - 14, B + 11, GRADE + 25, MID_Z - 12, pal.timberFrame);
-  fillRegion(g, B + 9, GRADE + 3, MID_Z + 12, B + 11, GRADE + 25, MID_Z + 14, pal.timberFrame);
-  fillRegion(g, B + 9, GRADE + 14, MID_Z - 13, B + 11, GRADE + 15, MID_Z + 13, pal.timberFrame);
-  fillRegion(g, B + 9, GRADE + 23, MID_Z - 13, B + 11, GRADE + 24, MID_Z + 13, pal.timberFrame);
+  fillRegion(g, B + 4, 0, MID_Z - 16, B + 13, GRADE + 2, MID_Z + 16, pal.frostStoneDark, 'ashlar');
+  fillRegion(g, B + 9, GRADE + 3, MID_Z - 14, B + 11, GRADE + 25, MID_Z - 12, pal.timberFrame, 'timber');
+  fillRegion(g, B + 9, GRADE + 3, MID_Z + 12, B + 11, GRADE + 25, MID_Z + 14, pal.timberFrame, 'timber');
+  fillRegion(g, B + 9, GRADE + 14, MID_Z - 13, B + 11, GRADE + 15, MID_Z + 13, pal.timberFrame, 'timber');
+  fillRegion(g, B + 9, GRADE + 23, MID_Z - 13, B + 11, GRADE + 24, MID_Z + 13, pal.timberFrame, 'timber');
 
   if (!isFar) {
     // Stacked split firewood logs under West shelter
     for (let ly = GRADE + 3; ly <= GRADE + 19; ly += 4) {
       for (let lz = MID_Z - 11; lz <= MID_Z + 9; lz += 5) {
-        fillRegion(g, A - 11, ly, lz, A - 5, ly + 2, lz + 3, ((ly + lz) & 1) === 0 ? pal.timberLight : pal.timberFrame);
+        fillRegion(g, A - 11, ly, lz, A - 5, ly + 2, lz + 3, ((ly + lz) & 1) === 0 ? pal.timberLight : pal.timberFrame, 'timber');
       }
     }
     // Forged-iron ice picks resting on East climbing-gear rack
     for (let iz = MID_Z - 9; iz <= MID_Z + 9; iz += 6) {
-      fillRegion(g, B + 10, GRADE + 6, iz, B + 10, GRADE + 24, iz, pal.timberLight);
+      fillRegion(g, B + 10, GRADE + 6, iz, B + 10, GRADE + 24, iz, pal.timberLight, 'timber');
       fillRegion(g, B + 8, GRADE + 24, iz - 1, B + 12, GRADE + 25, iz + 1, pal.castIron, MAT_METAL);
     }
 
     // Interior West & North-West Fur-Lined Sleeping Bunks
     for (const bz of [C + 14, C + 38]) {
-      fillRegion(g, A + 8, GRADE, bz, A + 32, GRADE + 7, bz + 16, pal.timberFrame);
-      fillRegion(g, A + 9, GRADE + 8, bz + 1, A + 31, GRADE + 10, bz + 15, pal.furPelt);
-      fillRegion(g, A + 9, GRADE + 11, bz + 2, A + 14, GRADE + 12, bz + 14, pal.feltBand);
+      fillRegion(g, A + 8, GRADE, bz, A + 32, GRADE + 7, bz + 16, pal.timberFrame, 'timber');
+      fillRegion(g, A + 9, GRADE + 8, bz + 1, A + 31, GRADE + 10, bz + 15, pal.furPelt, 'fur');
+      fillRegion(g, A + 9, GRADE + 11, bz + 2, A + 14, GRADE + 12, bz + 14, pal.feltBand, 'fabric');
     }
     // Interior North-East Hot-Drink & Expedition Ration Supply Counter
-    fillRegion(g, B - 32, GRADE, C + 12, B - 8, GRADE + 13, C + 28, pal.timberLight);
-    fillRegion(g, B - 33, GRADE + 14, C + 11, B - 7, GRADE + 15, C + 29, pal.timberFrame);
+    fillRegion(g, B - 32, GRADE, C + 12, B - 8, GRADE + 13, C + 28, pal.timberLight, 'timber');
+    fillRegion(g, B - 33, GRADE + 14, C + 11, B - 7, GRADE + 15, C + 29, pal.timberFrame, 'timber');
     // Brass hot-drink kettle & ration canisters on counter
     fillRegion(g, B - 24, GRADE + 16, C + 17, B - 19, GRADE + 21, C + 22, pal.brassTrim, MAT_METAL);
     fillRegion(g, B - 15, GRADE + 16, C + 16, B - 11, GRADE + 20, C + 20, pal.castIron, MAT_METAL);
     // Low timber warming benches flanking the central stove
-    fillRegion(g, MID - 22, GRADE, MID_Z - 8, MID - 16, GRADE + 6, MID_Z + 8, pal.timberLight);
-    fillRegion(g, MID + 16, GRADE, MID_Z - 8, MID + 22, GRADE + 6, MID_Z + 8, pal.timberLight);
+    fillRegion(g, MID - 22, GRADE, MID_Z - 8, MID - 16, GRADE + 6, MID_Z + 8, pal.timberLight, 'timber');
+    fillRegion(g, MID + 16, GRADE, MID_Z - 8, MID + 22, GRADE + 6, MID_Z + 8, pal.timberLight, 'timber');
   }
 
   // Warm-Amber Storm Lanterns (`emissive_lamp`)
@@ -558,7 +559,7 @@ function buildIcecavernStoveFeltTent(g, pal, glassSpecs, isFar) {
   placeStormLantern(g, MID - 12, GRADE + 38, MID_Z + 12, pal);
 
   // Guarantee vestibule & main entrance passage remain 100% clear
-  fillRegion(g, MID - 13, 0, D - 5, MID + 13, GRADE - 1, vZ1 + 2, pal.timberFloor);
+  fillRegion(g, MID - 13, 0, D - 5, MID + 13, GRADE - 1, vZ1 + 2, pal.timberFloor, 'timber');
   clearRegion(g, MID - 13, GRADE, D - 7, MID + 13, GRADE + 36, vZ1 + 4);
 }
 

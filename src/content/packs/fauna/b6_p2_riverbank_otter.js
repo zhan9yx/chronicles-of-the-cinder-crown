@@ -411,6 +411,56 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = kernel.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _otterDist = (rgb, hex) => {
+    const dr = ((rgb >>> 16) & 255) - ((hex >>> 16) & 255);
+    const dg = ((rgb >>> 8) & 255) - ((hex >>> 8) & 255);
+    const db = (rgb & 255) - (hex & 255);
+    return dr * dr + dg * dg + db * db;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'fur';
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        let nextKey = primaryMat;
+        if (/head|nose|jaw/.test(name)) {
+          if (_otterDist(rgb, PAL.noseBlack) <= 36 || _otterDist(rgb, PAL.gum) <= 64 || _otterDist(rgb, PAL.palate) <= 64 || _otterDist(rgb, PAL.tongue) <= 64) {
+            nextKey = 'skin_living';
+          } else if (_otterDist(rgb, PAL.whisker) <= 64) {
+            nextKey = 'plaster';
+          }
+        } else if (/foot|paw|claw/.test(name)) {
+          if (_otterDist(rgb, PAL.claw) <= 36) nextKey = 'plaster';
+          else if (_otterDist(rgb, PAL.webDark) <= 64 || _otterDist(rgb, PAL.webMid) <= 64) nextKey = 'skin_living';
+        }
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
@@ -743,7 +793,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['wet_fur', 'glossy_eye']),
+    sharedMaterialKeys: Object.freeze(['fur', 'skin_living', 'plaster', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

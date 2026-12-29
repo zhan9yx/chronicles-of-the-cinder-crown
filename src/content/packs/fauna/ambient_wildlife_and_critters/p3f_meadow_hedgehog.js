@@ -484,6 +484,71 @@ function _w8aOrig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+  {
+    const _origBone = model.bone.bind(model);
+    const _w13Primary = (bn) => {
+    if (bn.startsWith('foot_')) return 'scale';
+    return 'fur';
+    };
+    const _w13Lut = new Map([
+      [PALETTE.spineDark, 'plaster'],
+      [PALETTE.spineMid, 'plaster'],
+      [PALETTE.spineLight, 'plaster'],
+      [PALETTE.spineCream, 'plaster'],
+      [PALETTE.spineTip, 'plaster'],
+      [PALETTE.claw, 'plaster'],
+      [PALETTE.noseBlack, 'skin_living'],
+      [PALETTE.earInner, 'skin_living'],
+      [PALETTE.gum, 'skin_living'],
+      [PALETTE.palate, 'skin_living'],
+      [PALETTE.tongue, 'skin_living'],
+      [PALETTE.furBeige, 'fur'],
+      [PALETTE.furWarm, 'fur'],
+      [PALETTE.furShade, 'fur'],
+      [PALETTE.pawDark, 'fur'],
+    ]);
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      if (bn.startsWith('foot_') && rgb === PALETTE.claw) return 'plaster';
+      if ((bn === 'head' || bn === 'jaw') && rgb === PALETTE.noseBlack) return 'skin_living';
+      if (_w13Lut.has(rgb)) {
+        if (rgb === PALETTE.earInner && bn !== 'head') return p;
+        return _w13Lut.get(rgb);
+      }
+      return p;
+    };
+    model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
   const part = sculptor(model);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     model.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {

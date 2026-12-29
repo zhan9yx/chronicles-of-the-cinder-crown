@@ -410,6 +410,54 @@ export function buildVisual(ctx = {}) {
       }
     },
   });
+  {
+    const _origBone = rigHandle.bone.bind(rigHandle);
+    const _marmotPal = [
+      0x9b7448, 'fur', 0x846039, 'fur', 0xae7f4b, 'fur', 0x3b2c20, 'fur', 0x2a1f17, 'fur',
+      0xdcc098, 'fur', 0xe5cca6, 'fur', 0xefe0c6, 'fur', 0x735434, 'fur', 0x33261d, 'fur', 0x4b382a, 'fur',
+      0xb88b72, 'skin_living', 0x1d1511, 'skin_living', 0x522229, 'skin_living',
+      0x984f59, 'skin_living', 0xae616b, 'skin_living', 0xc9737f, 'skin_living',
+      0xf3e8cb, 'plaster', 0x1b1613, 'plaster',
+    ];
+    const _w13Primary = () => 'fur';
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      const m = _i6w13SemPick(rgb, _marmotPal, p);
+      if (bn.startsWith('paw_') && m === 'skin_living') return 'fur';
+      return m;
+    };
+    rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + z * dx + y * dx * dz;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const { part: rawPart, eyeBox, eyeClear } = createEyeSculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
@@ -920,3 +968,17 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

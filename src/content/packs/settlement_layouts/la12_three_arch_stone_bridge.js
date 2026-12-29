@@ -122,7 +122,7 @@ function makeMaterials() {
   };
 }
 
-function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+function fillRegion(g, x0, y0, z0, x1, y1, z1, colFn, mat = 'ashlar') {
   const xa = Math.max(0, Math.min(x0, x1));
   const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
   const ya = Math.max(0, Math.min(y0, y1));
@@ -212,8 +212,8 @@ function stampBridgeLantern(g, lx, yBase, lz, m, panes, isFar) {
     { gx: lx - 3.2, gy: yBase + 12.5, gz: lz, rot: [0, Math.PI / 2, 0], size: [+(6 * VS).toFixed(4), +(10 * VS).toFixed(4)], tint: 0xffe4a0 }
   );
   fillRegion(g, lx - 4, yBase + 18, lz - 4, lx + 4, yBase + 19, lz + 4, m.bronze, MAT_METAL);
-  fillRegion(g, lx - 3, yBase + 20, lz - 3, lx + 3, yBase + 21, lz + 3, m.verdigris);
-  fillRegion(g, lx - 2, yBase + 22, lz - 2, lx + 2, yBase + 23, lz + 2, m.verdigris);
+  fillRegion(g, lx - 3, yBase + 20, lz - 3, lx + 3, yBase + 21, lz + 3, m.verdigris, 'brass');
+  fillRegion(g, lx - 2, yBase + 22, lz - 2, lx + 2, yBase + 23, lz + 2, m.verdigris, 'brass');
   fillRegion(g, lx, yBase + 24, lz, lx, yBase + 27, lz, m.bronze, MAT_METAL);
 }
 
@@ -244,8 +244,8 @@ function stampCutwaterAndRefuge(g, px, zWall, dirZ, m, isFar) {
   for (let d = 1; d <= prowLen; d += 1) {
     const halfW = Math.max(1, Math.round(9 * (1 - (d - 1) / prowLen)));
     const zz = zWall + dirZ * d;
-    fillRegion(g, px - halfW - 1, 0, zz, px + halfW + 1, 17, zz, m.blueDeep);
-    fillRegion(g, px - halfW, 18, zz, px + halfW, GRADE + 2, zz, m.riverMoss);
+    fillRegion(g, px - halfW - 1, 0, zz, px + halfW + 1, 17, zz, m.blueDeep, 'stone');
+    fillRegion(g, px - halfW, 18, zz, px + halfW, GRADE + 2, zz, m.riverMoss, 'foliage');
     const capSlope = Math.floor(d * 0.45);
     const shaftTop = deckY - 8 - capSlope;
     fillRegion(g, px - halfW, GRADE + 3, zz, px + halfW, shaftTop, zz, m.blueMid);
@@ -256,7 +256,7 @@ function stampCutwaterAndRefuge(g, px, zWall, dirZ, m, isFar) {
     const zz = zWall + dirZ * d;
     const corbelBot = deckY - 7 + Math.floor(d * 0.45);
     fillRegion(g, px - halfW, corbelBot, zz, px + halfW, deckY, zz, m.blueLight);
-    fillRegion(g, px - halfW + 2, deckY, zz, px + halfW - 2, deckY, zz, m.roadCobble);
+    fillRegion(g, px - halfW + 2, deckY, zz, px + halfW - 2, deckY, zz, m.roadCobble, 'stone');
     const isOuter = d === 12;
     if (isOuter) {
       fillRegion(g, px - halfW, deckY + 1, zz, px + halfW, deckY + 14, zz, m.ashlarCream);
@@ -317,10 +317,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   for (let x = a; x <= b; x += 1) {
     const dy = deckYAt(x);
-    fillRegion(g, x, 0, c, x, 17, d, m.blueDeep);
-    fillRegion(g, x, 18, c, x, GRADE + 1, d, m.riverMoss);
+    fillRegion(g, x, 0, c, x, 17, d, m.blueDeep, 'stone');
+    fillRegion(g, x, 18, c, x, GRADE + 1, d, m.riverMoss, 'foliage');
     fillRegion(g, x, GRADE + 2, c, x, dy - 1, d, m.blueMid);
-    fillRegion(g, x, dy, c + 5, x, dy, d - 5, m.roadCobble);
+    fillRegion(g, x, dy, c + 5, x, dy, d - 5, m.roadCobble, 'stone');
     fillRegion(g, x, dy + 1, c + 5, x, dy + 2, c + 7, m.blueLight);
     fillRegion(g, x, dy + 1, d - 7, x, dy + 2, d - 5, m.blueLight);
     fillRegion(g, x, dy - 3, c - 2, x, dy - 1, c, m.copingPale);
@@ -334,8 +334,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 2. THREE GRAND BLUESTONE ARCH VAULTS (ZERO BAKED WATER VOXELS!)
   // =========================================================================
-  const rearStamp = wallFrame(g, 'rear', c);
-  const frontStamp = wallFrame(g, 'front', d);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
+  const rearStamp = _wrapStamp(wallFrame(g, 'rear', c));
+  const frontStamp = _wrapStamp(wallFrame(g, 'front', d));
 
   const arches = [
     { cx: 60, spring: GRADE + 10, r: 19 },
@@ -376,7 +377,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 3. TWIN HEAVY TRIANGULAR CUTWATER PIERS & CANTILEVERED REFUGE ALCOVES
   // =========================================================================
   for (const pierX of [88, 160]) {
-    fillRegion(g, pierX - 10, 0, c - 2, pierX + 10, 18, d + 2, m.blueDeep);
+    fillRegion(g, pierX - 10, 0, c - 2, pierX + 10, 18, d + 2, m.blueDeep, 'stone');
     stampCutwaterAndRefuge(g, pierX, c, -1, m, isFar);
     stampCutwaterAndRefuge(g, pierX, d, 1, m, isFar);
   }
@@ -425,10 +426,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const wx1 = wx0 + 1;
     const ex1 = b + 20 - t * 2;
     const ex0 = ex1 - 1;
-    fillRegion(g, wx0, 0, c + 5, wx1, sy, d - 5, t % 2 === 0 ? m.blueMid : m.roadCobble);
-    fillRegion(g, wx0, sy, c + 5, wx1, sy, d - 5, m.roadCobble);
-    fillRegion(g, ex0, 0, c + 5, ex1, sy, d - 5, t % 2 === 0 ? m.blueMid : m.roadCobble);
-    fillRegion(g, ex0, sy, c + 5, ex1, sy, d - 5, m.roadCobble);
+    fillRegion(g, wx0, 0, c + 5, wx1, sy, d - 5, t % 2 === 0 ? m.blueMid : m.roadCobble, t % 2 === 0 ? 'ashlar' : 'stone');
+    fillRegion(g, wx0, sy, c + 5, wx1, sy, d - 5, m.roadCobble, 'stone');
+    fillRegion(g, ex0, 0, c + 5, ex1, sy, d - 5, t % 2 === 0 ? m.blueMid : m.roadCobble, t % 2 === 0 ? 'ashlar' : 'stone');
+    fillRegion(g, ex0, sy, c + 5, ex1, sy, d - 5, m.roadCobble, 'stone');
 
     // Flared stepped wing-wall parapets with rhythmic stone cap steps
     for (const zW of [c + 2, d - 2]) {

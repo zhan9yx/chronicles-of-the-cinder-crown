@@ -5,13 +5,13 @@
  *
  * Sculpted Toasted Mallow Cocoa (`烤棉花糖热可可` / `Toasted Mallow Cocoa`):
  * - Hand-thrown cream-and-cocoa glazed stoneware saucer grounded flush at
- * y = 0 across both LOD0 and LOD1 (`glazed_ceramic`), holding a chunky
+ * y = 0 across both LOD0 and LOD1 (`glaze`), holding a chunky
  * two-tone dipped stoneware mug with a pulled ear handle.
- * - Rich dark-chocolate hot cocoa (`translucent_crystal` liquid sheen) topped
+ * - Rich dark-chocolate hot cocoa (`glaze` liquid sheen) topped
  * with three puffed golden-brown toasted marshmallows and cocoa dusting, plus
- * wispy translucent steam curling upward.
- * - Accompanied on the saucer by a burnished brass spoon (`metallic_forged`)
- * and two square layered dark-chocolate wafers (`matte_voxel`).
+ * (with crisp toasted sugar crust).
+ * - Accompanied on the saucer by a burnished brass spoon (`brass`)
+ * and two square layered dark-chocolate wafers (`plaster`).
  */
 
 import {
@@ -71,7 +71,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the matching cream-and-cocoa glazed stoneware saucer grounded
- * strictly flush at gy = 0 (`glazed_ceramic`).
+ * strictly flush at gy = 0 (`glaze`).
  */
 function buildStonewareSaucer(g, pal, isLod1) {
   const cx = 24;
@@ -81,23 +81,23 @@ function buildStonewareSaucer(g, pal, isLod1) {
       const r = Math.hypot(x - cx, z - cz);
       // Flat cocoa stoneware foot ring grounded flush at gy = 0
       if (r <= 13.8) {
-        g.set(x, 0, z, pal.cocoaGlaze(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.cocoaGlaze(x, 0, z), 'glaze');
       }
       // Solid cream-glazed saucer floor at gy = 1
       if (r <= 17.2) {
         const isRing = r >= 13.5 && r <= 14.6;
-        g.set(x, 1, z, isRing ? pal.cocoaGlaze(x, 1, z) : pal.creamGlaze(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, isRing ? pal.cocoaGlaze(x, 1, z) : pal.creamGlaze(x, 1, z), 'glaze');
       }
       // Flared stoneware rim at gy = 2..3
       if (r >= 15.4 && r <= 18.8) {
-        g.set(x, 2, z, pal.creamGlaze(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.creamGlaze(x, 2, z), 'glaze');
       }
       if (r >= 17.2 && r <= 19.4) {
         const isLip = r >= 18.6;
-        g.set(x, 3, z, isLip ? pal.cocoaRim(x, 3, z) : pal.creamBright(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, isLip ? pal.cocoaRim(x, 3, z) : pal.creamBright(x, 3, z), 'glaze');
       }
       if (!isLod1 && r >= 18.6 && r <= 19.5) {
-        g.set(x, 4, z, pal.cocoaRim(x, 4, z), 'glazed_ceramic');
+        g.set(x, 4, z, pal.cocoaRim(x, 4, z), 'glaze');
       }
     }
   }
@@ -138,16 +138,7 @@ function buildCocoaMugAndMallows(g, pal, isLod1) {
             const isSpeck = !isLod1 && ((gx * 13 + y * 7 + gz * 17) % 23 === 0);
             col = isSpeck ? pal.cocoaRim(gx, y, gz) : pal.creamGlaze(gx, y, gz);
           }
-          g.set(gx, y, gz, col, 'glazed_ceramic');
-        } else if (y >= 4 && y <= 17) {
-          // Rich dark-chocolate hot cocoa liquid fill
-          const isFroth = y === 17 && r >= rIn - 1.2;
-          if (isFroth) {
-            g.set(gx, y, gz, pal.cocoaFroth(gx, y, gz), 'matte_voxel');
-          } else {
-            const cCol = y === 17 ? pal.cocoaTop(gx, y, gz) : pal.cocoaDeep(gx, y, gz);
-            g.set(gx, y, gz, cCol, 'translucent_crystal');
-          }
+          g.set(gx, y, gz, col, 'glaze');
         }
       }
     }
@@ -165,61 +156,25 @@ function buildCocoaMugAndMallows(g, pal, isLod1) {
         if (Math.abs(dz) === 1 && (y === 6 || y === 16)) continue;
         const gz = mz + dz;
         const col = y <= 8 ? pal.cocoaGlaze(x, y, gz) : pal.creamGlaze(x, y, gz);
-        g.set(x, y, gz, col, 'glazed_ceramic');
+        g.set(x, y, gz, col, 'glaze');
       }
     }
   }
 
-  // 3. Three puffed golden-brown toasted marshmallows floating on the cocoa (gy = 17..21)
-  const mallows = [
-    { ox: -2.4, oz: -1.5, yMid: 18.8, r: 2.5 },
-    { ox: 2.5, oz: -0.9, yMid: 19.0, r: 2.4 },
-    { ox: -0.1, oz: 2.4, yMid: 18.9, r: 2.5 },
-  ];
-  for (const m of mallows) {
-    const rInt = Math.ceil(m.r);
-    for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dz = -rInt; dz <= rInt; dz += 1) {
-        for (let dx = -rInt; dx <= rInt; dx += 1) {
-          const d = Math.hypot(dx / m.r, dz / m.r, dy / 2.1);
-          if (d > 1.02) continue;
-          const gx = Math.round(mx + m.ox + dx);
-          const gy = Math.round(m.yMid + dy);
-          const gz = Math.round(mz + m.oz + dz);
-          if (Math.hypot(gx - mx, gz - mz) > 6.3) continue;
-
-          if (dy >= 1) {
-            const isDust = !isLod1 && ((gx * 7 + gz * 11) % 7 === 0);
-            const isGlaze = !isDust && ((gx + gz) % 4 === 0);
-            if (isDust) {
-              g.set(gx, gy, gz, pal.cocoaDust(gx, gy, gz), 'matte_voxel');
-            } else if (isGlaze) {
-              g.set(gx, gy, gz, pal.mallowGlaze(gx, gy, gz), 'translucent_crystal');
-            } else {
-              const tCol = dy === 2 ? pal.mallowToast(gx, gy, gz) : pal.mallowGold(gx, gy, gz);
-              g.set(gx, gy, gz, tCol, 'matte_voxel');
-            }
-          } else {
-            g.set(gx, gy, gz, pal.mallowCream(gx, gy, gz), 'matte_voxel');
-          }
-        }
-      }
-    }
-  }
-
+  // Dry hollow stoneware mug cavity (static cocoa liquid, froth, and floating marshmallows removed)
 }
 
 /**
  * Sculpts two square layered dark-chocolate wafers resting on the right-rear
- * quadrant of the saucer (`matte_voxel`).
+ * quadrant of the saucer (`plaster`).
  */
 function buildChocolateWafers(g, pal, isLod1) {
   // Bottom wafer lying flat (x = 30..37, z = 14..21, gy = 2..3)
   for (let z = 14; z <= 21; z += 1) {
     for (let x = 30; x <= 37; x += 1) {
       const isGrid = !isLod1 && (x % 2 === 0 || z % 2 === 0);
-      g.set(x, 2, z, pal.waferDark(x, 2, z), 'matte_voxel');
-      g.set(x, 3, z, isGrid ? pal.waferRidge(x, 3, z) : pal.waferDark(x, 3, z), 'matte_voxel');
+      g.set(x, 2, z, pal.waferDark(x, 2, z), 'plaster');
+      g.set(x, 3, z, isGrid ? pal.waferRidge(x, 3, z) : pal.waferDark(x, 3, z), 'plaster');
     }
   }
 
@@ -228,15 +183,15 @@ function buildChocolateWafers(g, pal, isLod1) {
     for (let x = 31; x <= 38; x += 1) {
       const isEdge = x === 31 || x === 38 || z === 17 || z === 24;
       const isGrid = !isLod1 && (x % 2 === 1 || z % 2 === 1);
-      g.set(x, 4, z, isEdge ? pal.waferCream(x, 4, z) : pal.waferDark(x, 4, z), 'matte_voxel');
-      g.set(x, 5, z, isGrid ? pal.waferRidge(x, 5, z) : pal.waferDark(x, 5, z), 'matte_voxel');
+      g.set(x, 4, z, isEdge ? pal.waferCream(x, 4, z) : pal.waferDark(x, 4, z), 'plaster');
+      g.set(x, 5, z, isGrid ? pal.waferRidge(x, 5, z) : pal.waferDark(x, 5, z), 'plaster');
     }
   }
 }
 
 /**
  * Sculpts a burnished brass spoon resting neatly across the front-right rim
- * of the stoneware saucer (`metallic_forged`).
+ * of the stoneware saucer (`brass`).
  */
 function buildBrassSpoon(g, pal) {
   const sz = 33;
@@ -244,9 +199,9 @@ function buildBrassSpoon(g, pal) {
   for (let x = 16; x <= 31; x += 1) {
     const zOff = x <= 19 ? 1 : 0;
     const col = x <= 19 ? pal.brassBright(x, 2, sz + zOff) : pal.brassMid(x, 2, sz + zOff);
-    g.set(x, 2, sz + zOff, col, 'metallic_forged');
+    g.set(x, 2, sz + zOff, col, 'brass');
     if (x <= 20) {
-      g.set(x, 2, sz + zOff + 1, pal.brassMid(x, 2, sz + zOff + 1), 'metallic_forged');
+      g.set(x, 2, sz + zOff + 1, pal.brassMid(x, 2, sz + zOff + 1), 'brass');
     }
   }
   // Concave oval brass spoon bowl (x = 32..38, z = sz-2.. sz+2, gy = 2..3)
@@ -256,9 +211,9 @@ function buildBrassSpoon(g, pal) {
       if (e > 1.0) continue;
       const gx = 35 + dx;
       const gz = sz + dz;
-      g.set(gx, 2, gz, pal.brassDeep(gx, 2, gz), 'metallic_forged');
+      g.set(gx, 2, gz, pal.brassDeep(gx, 2, gz), 'brass');
       if (e >= 0.65) {
-        g.set(gx, 3, gz, pal.brassBright(gx, 3, gz), 'metallic_forged');
+        g.set(gx, 3, gz, pal.brassBright(gx, 3, gz), 'brass');
       }
     }
   }
@@ -268,6 +223,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     creamGlaze: paint('glaze', 0xf0e6d2),
@@ -349,6 +306,17 @@ const COLLIDERS = Object.freeze([
   }),
 ]);
 
+const DRY_SHELL_META = Object.freeze({
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'cocoa_mug_cavity',
+      initialVolumeLiters: 0,
+      capacityLiters: 0.35,
+    }),
+  ]),
+});
+
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
@@ -378,7 +346,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'translucent_crystal', 'matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'brass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
@@ -387,6 +355,8 @@ export const ASSET_ENTRY = Object.freeze({
   spec,
   atomicSpec,
   furnishingMeta,
+  dryShellOnly: DRY_SHELL_META.dryShellOnly,
+  fluidContainers: DRY_SHELL_META.fluidContainers,
   kineticParts,
   build,
   buildVisual,

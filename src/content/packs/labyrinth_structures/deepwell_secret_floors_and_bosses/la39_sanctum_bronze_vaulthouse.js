@@ -237,7 +237,7 @@ function carveVaultWindow(g, opts, detail) {
       for (let t = -1; t <= maxOut; t += 1) {
         const c = wallCoord + outDir * t;
         const hex = isHood ? bronzeHex : isSill ? stoneHex : copperHex;
-        const mat = isHood || !isSill ? 'forged_metal' : undefined;
+        const mat = isHood || !isSill ? 'forged_metal' : 'ashlar';
         if (axis === 'z') g.set(u, y, c, hex, mat);
         else g.set(c, y, u, hex, mat);
       }
@@ -358,10 +358,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const copperRoofShader = qPaint('metal', COPPER_PATINA, 11);
   const floorShader = qPaint('timber', 0x4f463c, 4);
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const wrapVault = (fn) => (u0, v0, d0, u1, v1, d1, c, k) => fn(u0, v0, d0, u1, v1, d1, c, k || (c === BRONZE_GOLD ? 'brass' : 'ashlar'));
+  const frontStamp = wrapVault(wallFrame(g, 'front', D_WALL));
+  const rearStamp = wrapVault(wallFrame(g, 'rear', C));
+  const leftStamp = wrapVault(wallFrame(g, 'left', A));
+  const rightStamp = wrapVault(wallFrame(g, 'right', B));
 
   // =========================================================================
   // 1. GROUNDED OBSIDIAN-BASALT VAULT PLINTH (gy = 0..GRADE-1)
@@ -371,7 +372,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let z = C - pad; z <= D_WALL + pad; z += 1) {
       for (let x = A - pad; x <= B + pad; x += 1) {
         const isTrim = y === GRADE - 1 && (x === A - pad || x === B + pad || z === C - pad || z === D_WALL + pad);
-        g.set(x, y, z, isTrim ? BRONZE_AGED : plinthShader(x, y, z), isTrim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isTrim ? BRONZE_AGED : plinthShader(x, y, z), isTrim ? 'forged_metal' : 'ashlar');
       }
     }
   }
@@ -390,8 +391,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const outer = t === 0;
         const hexC = outer && isBronzeBand ? BRONZE_AGED : outer && isArmorPanel ? COPPER_PATINA : wallShader(x, y, C + t);
         const hexD = outer && isBronzeBand ? BRONZE_AGED : outer && isArmorPanel ? COPPER_PATINA : wallShader(x, y, D_WALL - t);
-        const matC = outer && isBronzeBand ? 'forged_metal' : undefined;
-        const matD = outer && isBronzeBand ? 'forged_metal' : undefined;
+        const matC = outer && isBronzeBand ? 'forged_metal' : (outer && isArmorPanel ? 'metal' : 'ashlar');
+        const matD = outer && isBronzeBand ? 'forged_metal' : (outer && isArmorPanel ? 'metal' : 'ashlar');
         g.set(x, y, C + t, hexC, matC);
         g.set(x, y, D_WALL - t, hexD, matD);
       }
@@ -401,8 +402,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const outer = t === 0;
         const hexA = outer && isBronzeBand ? BRONZE_AGED : outer && isArmorPanel ? COPPER_PATINA : wallShader(A + t, y, z);
         const hexB = outer && isBronzeBand ? BRONZE_AGED : outer && isArmorPanel ? COPPER_PATINA : wallShader(B - t, y, z);
-        const matA = outer && isBronzeBand ? 'forged_metal' : undefined;
-        const matB = outer && isBronzeBand ? 'forged_metal' : undefined;
+        const matA = outer && isBronzeBand ? 'forged_metal' : (outer && isArmorPanel ? 'metal' : 'ashlar');
+        const matB = outer && isBronzeBand ? 'forged_metal' : (outer && isArmorPanel ? 'metal' : 'ashlar');
         g.set(A + t, y, z, hexA, matA);
         g.set(B - t, y, z, hexB, matB);
       }
@@ -413,13 +414,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let z = C + WALL_T; z <= D_WALL - WALL_T; z += 1) {
     for (let x = A + WALL_T; x <= B - WALL_T; x += 1) {
       const inCenter = Math.abs(x - MID) <= 22 && Math.abs(z - MIDZ) <= 18;
-      g.set(x, GRADE - 1, z, BASALT_DEEP);
-      g.set(x, GRADE, z, inCenter ? wallShader(x, GRADE, z) : floorShader(x, GRADE, z));
+      g.set(x, GRADE - 1, z, BASALT_DEEP, 'ashlar');
+      g.set(x, GRADE, z, inCenter ? wallShader(x, GRADE, z) : floorShader(x, GRADE, z), inCenter ? 'ashlar' : 'timber');
 
       const inStairwell = x >= A + 6 && x <= A + 24 && z >= C + 12 && z <= D_WALL - 22;
       if (!inStairwell) {
-        g.set(x, F2_Y, z, BASALT_DARK);
-        g.set(x, F2_Y + 1, z, inCenter ? BRONZE_AGED : wallShader(x, F2_Y + 1, z), inCenter && (Math.abs(x - MID) === 22 || Math.abs(z - MIDZ) === 18) ? 'forged_metal' : undefined);
+        g.set(x, F2_Y, z, BASALT_DARK, 'ashlar');
+        g.set(x, F2_Y + 1, z, inCenter ? BRONZE_AGED : wallShader(x, F2_Y + 1, z), inCenter && (Math.abs(x - MID) === 22 || Math.abs(z - MIDZ) === 18) ? 'forged_metal' : (inCenter ? 'forged_metal' : 'ashlar'));
       }
     }
   }
@@ -438,7 +439,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           const isCap = y >= PLATE - 3;
           const isEdge = Math.abs(dx) === 3 || t === 4;
           const hex = isCap || isRivet ? BRONZE_GOLD : isEdge ? COPPER_PATINA : STONE_MID;
-          const mat = isCap || isRivet ? 'forged_metal' : undefined;
+          const mat = isCap || isRivet ? 'forged_metal' : (isEdge ? 'metal' : 'ashlar');
           g.set(px + dx, y, D_WALL + t, hex, mat);
           g.set(px + dx, y, C - t, hex, mat);
         }
@@ -455,7 +456,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           const isCap = y >= PLATE - 3;
           const isEdge = Math.abs(dz) === 3 || t === 4;
           const hex = isCap || isRivet ? BRONZE_GOLD : isEdge ? COPPER_PATINA : STONE_MID;
-          const mat = isCap || isRivet ? 'forged_metal' : undefined;
+          const mat = isCap || isRivet ? 'forged_metal' : (isEdge ? 'metal' : 'ashlar');
           g.set(A - t, y, pz + dz, hex, mat);
           g.set(B + t, y, pz + dz, hex, mat);
         }
@@ -466,9 +467,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // Projecting Mid-Story Bronze Belt Course & Upper Corbeled Cornice on ALL 4 Faces
   for (let x = A - 5; x <= B + 5; x += 1) {
     for (let t = 1; t <= 4; t += 1) {
-      g.set(x, F2_Y, D_WALL + t, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(x, F2_Y, D_WALL + t, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : 'ashlar');
       g.set(x, F2_Y + 1, D_WALL + t, BRONZE_AGED, 'forged_metal');
-      g.set(x, F2_Y, C - t, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(x, F2_Y, C - t, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : 'ashlar');
       g.set(x, F2_Y + 1, C - t, BRONZE_AGED, 'forged_metal');
     }
     for (let step = 0; step < 3; step += 1) {
@@ -477,7 +478,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       if ((x % 8) < 4 || step === 2) {
         for (let t = 1; t <= out; t += 1) {
           const hex = step === 2 && t >= out - 1 ? BRONZE_GOLD : COPPER_DARK;
-          const mat = step === 2 && t >= out - 1 ? 'forged_metal' : undefined;
+          const mat = step === 2 && t >= out - 1 ? 'forged_metal' : 'metal';
           g.set(x, y, D_WALL + t, hex, mat);
           g.set(x, y + 1, D_WALL + t, hex, mat);
           g.set(x, y, C - t, hex, mat);
@@ -488,9 +489,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   for (let z = C - 5; z <= D_WALL + 5; z += 1) {
     for (let t = 1; t <= 4; t += 1) {
-      g.set(A - t, F2_Y, z, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(A - t, F2_Y, z, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : 'ashlar');
       g.set(A - t, F2_Y + 1, z, BRONZE_AGED, 'forged_metal');
-      g.set(B + t, F2_Y, z, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : undefined);
+      g.set(B + t, F2_Y, z, t === 4 ? BRONZE_GOLD : STONE_LIGHT, t === 4 ? 'forged_metal' : 'ashlar');
       g.set(B + t, F2_Y + 1, z, BRONZE_AGED, 'forged_metal');
     }
     for (let step = 0; step < 3; step += 1) {
@@ -499,7 +500,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       if ((z % 8) < 4 || step === 2) {
         for (let t = 1; t <= out; t += 1) {
           const hex = step === 2 && t >= out - 1 ? BRONZE_GOLD : COPPER_DARK;
-          const mat = step === 2 && t >= out - 1 ? 'forged_metal' : undefined;
+          const mat = step === 2 && t >= out - 1 ? 'forged_metal' : 'metal';
           g.set(A - t, y, z, hex, mat);
           g.set(A - t, y + 1, z, hex, mat);
           g.set(B + t, y, z, hex, mat);
@@ -520,7 +521,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let y = 0; y < GRADE; y += 1) {
     for (let z = D_WALL; z <= PORCH_Z1 + 3; z += 1) {
       for (let x = PORCH_X0 - 3; x <= PORCH_X1 + 3; x += 1) {
-        g.set(x, y, z, plinthShader(x, y, z));
+        g.set(x, y, z, plinthShader(x, y, z), 'ashlar');
       }
     }
   }
@@ -530,8 +531,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const sz = PORCH_Z1 + 4 + (4 - step) * 2;
     for (let y = 0; y <= sy; y += 1) {
       for (let x = MID - 16; x <= MID + 16; x += 1) {
-        g.set(x, y, sz, y === sy ? STONE_LIGHT : plinthShader(x, y, sz));
-        g.set(x, y, sz + 1, y === sy ? STONE_LIGHT : plinthShader(x, y, sz + 1));
+        g.set(x, y, sz, y === sy ? STONE_LIGHT : plinthShader(x, y, sz), 'ashlar');
+        g.set(x, y, sz + 1, y === sy ? STONE_LIGHT : plinthShader(x, y, sz + 1), 'ashlar');
       }
     }
   }
@@ -544,7 +545,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         for (let dx = -hw; dx <= hw; dx += 1) {
           const isCore = Math.abs(dx) <= 2 && Math.abs(dz) <= 2;
           const hex = isRing ? BRONZE_GOLD : y < GRADE + 6 ? BASALT_DARK : isCore ? STONE_MID : COPPER_PATINA;
-          const mat = isRing ? 'forged_metal' : undefined;
+          const mat = isRing ? 'forged_metal' : (y < GRADE + 6 || isCore ? 'ashlar' : 'metal');
           g.set(cx + dx, y, PORCH_Z1 - 2 + dz, hex, mat);
         }
       }
@@ -558,7 +559,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let dy = 0; dy <= pedH; dy += 1) {
         const y = F2_Y + 3 + dy;
         const isRim = dy === 0 || dy === pedH || z === PORCH_Z1 + 3;
-        g.set(x, y, z, isRim ? BRONZE_GOLD : COPPER_DARK, isRim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isRim ? BRONZE_GOLD : COPPER_DARK, isRim ? 'forged_metal' : 'metal');
       }
     }
   }
@@ -628,7 +629,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const isShell = y < GRADE || z <= C - 7 || x <= MID - 19 || x >= MID + 19 || y >= PLATE - 2;
         if (isShell) {
           const hex = isBand ? BRONZE_GOLD : y < GRADE ? plinthShader(x, y, z) : wallShader(x, y, z);
-          const mat = isBand ? 'forged_metal' : undefined;
+          const mat = isBand ? 'forged_metal' : 'ashlar';
           g.set(x, y, z, hex, mat);
         } else if (y > GRADE && (y < F2_Y || y > F2_Y + 1)) {
           g.clear(x, y, z);
@@ -637,7 +638,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }
   }
   // Rear apse blind arch relief & stepped copper hip roof
-  archRing(wallFrame(g, 'rear', C - 10), {
+  archRing(wrapVault(wallFrame(g, 'rear', C - 10)), {
     center: MID,
     spring: GRADE + 26,
     radius: 10,
@@ -651,8 +652,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const y = PLATE + 3 + step * 2;
     for (let z = C - 11 + step; z <= C; z += 1) {
       for (let x = MID - 23 + step * 2; x <= MID + 23 - step * 2; x += 1) {
-        g.set(x, y, z, copperRoofShader(x, y, z));
-        g.set(x, y + 1, z, copperRoofShader(x, y + 1, z));
+        g.set(x, y, z, copperRoofShader(x, y, z), 'metal');
+        g.set(x, y + 1, z, copperRoofShader(x, y + 1, z), 'metal');
       }
     }
   }
@@ -666,13 +667,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const isRib = Math.abs(z - MIDZ) === 14 || Math.abs(z - MIDZ) === 5;
         for (let t = 1; t <= depthOut; t += 1) {
           const hex = isBand ? BRONZE_GOLD : isRib && t === depthOut ? BRONZE_AGED : y < GRADE ? plinthShader(sideX + dir * t, y, z) : wallShader(sideX + dir * t, y, z);
-          const mat = isBand || (isRib && t === depthOut) ? 'forged_metal' : undefined;
+          const mat = isBand || (isRib && t === depthOut) ? 'forged_metal' : 'ashlar';
           g.set(sideX + dir * t, y, z, hex, mat);
         }
       }
     }
     // Arched bronze medallion on F1 central buttress bay
-    archRing(wallFrame(g, dir < 0 ? 'left' : 'right', sideX + dir * 7), {
+    archRing(wrapVault(wallFrame(g, dir < 0 ? 'left' : 'right', sideX + dir * 7)), {
       center: MIDZ,
       spring: GRADE + 26,
       radius: 8,
@@ -695,7 +696,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         const onEdge = x <= A + inset + 3 || x >= B - inset - 3 || z <= C + inset + 3 || z >= D_WALL - inset - 3;
         if (onEdge) {
           const isCap = y === PLATE + 3 || y === DOME_BASE_Y;
-          g.set(x, y, z, isCap ? BRONZE_GOLD : wallShader(x, y, z), isCap ? 'forged_metal' : undefined);
+          g.set(x, y, z, isCap ? BRONZE_GOLD : wallShader(x, y, z), isCap ? 'forged_metal' : 'ashlar');
         }
       }
     }
@@ -727,7 +728,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           const onDiagRib = Math.abs(Math.abs(nx) - Math.abs(nz)) < 0.1;
           const isRing = y === DOME_BASE_Y + 2 || y === DOME_BASE_Y + 18 || y === DOME_TOP_Y;
           const isRib = onAxisRib || onDiagRib || isRing;
-          g.set(x, y, z, isRib ? BRONZE_GOLD : copperRoofShader(x, y, z), isRib ? 'forged_metal' : undefined);
+          g.set(x, y, z, isRib ? BRONZE_GOLD : copperRoofShader(x, y, z), isRib ? 'forged_metal' : 'metal');
         }
       }
     }
@@ -817,8 +818,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let y = GRADE + 1; y <= sy + 1; y += 1) {
       for (let x = A + 8; x <= A + 20; x += 1) {
         const isRail = x === A + 20 && y === sy + 1;
-        g.set(x, y, sz, isRail ? BRONZE_GOLD : STONE_MID, isRail ? 'forged_metal' : undefined);
-        g.set(x, y, sz - 1, isRail ? BRONZE_GOLD : STONE_MID, isRail ? 'forged_metal' : undefined);
+        g.set(x, y, sz, isRail ? BRONZE_GOLD : STONE_MID, isRail ? 'forged_metal' : 'ashlar');
+        g.set(x, y, sz - 1, isRail ? BRONZE_GOLD : STONE_MID, isRail ? 'forged_metal' : 'ashlar');
       }
     }
     if (detail) {
@@ -836,7 +837,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let x = MID + 14; x <= MID + 26; x += 1) {
         const isTop = y >= GRADE + 10;
         const isFrontTrim = x === MID + 14 && (y === GRADE + 6 || y === GRADE + 12);
-        g.set(x, y, z, isFrontTrim ? BRONZE_GOLD : isTop ? STONE_LIGHT : BASALT_DARK, isFrontTrim ? 'forged_metal' : undefined);
+        g.set(x, y, z, isFrontTrim ? BRONZE_GOLD : isTop ? STONE_LIGHT : BASALT_DARK, isFrontTrim ? 'forged_metal' : 'ashlar');
       }
     }
   }
@@ -850,7 +851,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let z = MIDZ - rz; z <= MIDZ + rz; z += 1) {
         for (let x = MID - rx; x <= MID + rx; x += 1) {
           const isTrim = y === y0 + 2 && (Math.abs(x - MID) === rx || Math.abs(z - MIDZ) === rz);
-          g.set(x, y, z, isTrim ? BRONZE_GOLD : BASALT_DARK, isTrim ? 'forged_metal' : undefined);
+          g.set(x, y, z, isTrim ? BRONZE_GOLD : BASALT_DARK, isTrim ? 'forged_metal' : 'ashlar');
         }
       }
     }
@@ -867,7 +868,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
           } else if (isCasket) {
             g.set(cx + dx, y, MIDZ + dz, BRONZE_GOLD, 'forged_metal');
           } else if (isPed) {
-            g.set(cx + dx, y, MIDZ + dz, STONE_LIGHT);
+            g.set(cx + dx, y, MIDZ + dz, STONE_LIGHT, 'ashlar');
           }
         }
       }

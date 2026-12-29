@@ -277,6 +277,26 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
+  const _fnMat = new Map([
+    [PALETTE.cobbleDark, 'ashlar'], [PALETTE.cobbleMid, 'ashlar'],
+    [PALETTE.cobbleLight, 'ashlar'], [PALETTE.honeyStone, 'plaster'],
+    [PALETTE.honeyStoneAlt, 'plaster'], [PALETTE.stoneTrim, 'ashlar'],
+    [PALETTE.stoneJoint, 'ashlar'], [PALETTE.oakDark, 'timber'],
+    [PALETTE.oakMid, 'timber'], [PALETTE.oakWarm, 'timber'],
+    [PALETTE.tileTerracotta, 'tile'], [PALETTE.tileDark, 'tile'],
+    [PALETTE.tileGold, 'tile'], [PALETTE.wheatGold, 'thatch'],
+    [PALETTE.hayBale, 'thatch'], [PALETTE.foliage, 'foliage'],
+    [PALETTE.flowerRed, 'foliage'], [PALETTE.flowerGold, 'foliage'],
+    [PALETTE.jarClay, 'tile'], [PALETTE.ironDark, 'iron'],
+  ]);
+  const _hexMat = new Map([
+    [PALETTE.lampWarm, 'emissive_rune'],
+  ]);
+  const _resMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (_fnMat.get(c) || _hexMat.get(c) || 'ashlar');
+  const _origBox = g.box.bind(g), _origSet = g.set.bind(g), _origEll = g.ellipsoid.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _resMat(c, m));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _resMat(c, m));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEll(cx, cy, cz, rx, ry, rz, c, _resMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

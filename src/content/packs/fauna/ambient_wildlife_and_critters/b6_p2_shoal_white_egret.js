@@ -45,19 +45,19 @@ const VOXEL_SIZE = 0.009; // 9mm per voxel (~0.74m tall, ~0.58m long, ~0.79m win
  * 1. Coherent White Egret Plumage & Wader Palettes
  * ========================================================================== */
 
-const PLUME_SNOW = paint('fur', 0xf6f8fa);
-const PLUME_CREAM = paint('fur', 0xeeefe8);
-const PLUME_PEARL = paint('fur', 0xdbe2ea);
-const PLUME_SILVER = paint('fur', 0xc4ceda);
-const AIGRETTE_SILK = paint('fur', 0xfbfcfd);
-const BILL_GOLD = paint('ashlar', 0xeab02a);
-const BILL_TIP = paint('ashlar', 0x4a3d24);
-const LORE_LIME = paint('ashlar', 0xcad648);
-const LEG_CHARCOAL = paint('ashlar', 0x25282e);
-const LEG_SLATE = paint('ashlar', 0x353942);
-const TOE_YELLOW = paint('ashlar', 0xf2c428);
-const TOE_AMBER = paint('ashlar', 0xd9a41e);
-const CLAW_DARK = paint('ashlar', 0x2b241d);
+const PLUME_SNOW = paint('feather', 0xf6f8fa);
+const PLUME_CREAM = paint('feather', 0xeeefe8);
+const PLUME_PEARL = paint('feather', 0xdbe2ea);
+const PLUME_SILVER = paint('feather', 0xc4ceda);
+const AIGRETTE_SILK = paint('feather', 0xfbfcfd);
+const BILL_GOLD = paint('plaster', 0xeab02a);
+const BILL_TIP = paint('plaster', 0x4a3d24);
+const LORE_LIME = paint('plaster', 0xcad648);
+const LEG_CHARCOAL = paint('scale', 0x25282e);
+const LEG_SLATE = paint('scale', 0x353942);
+const TOE_YELLOW = paint('scale', 0xf2c428);
+const TOE_AMBER = paint('scale', 0xd9a41e);
+const CLAW_DARK = paint('plaster', 0x2b241d);
 const EYE_IRIS = 0xf4cf36;
 const EYE_PUPIL = 0x111216;
 
@@ -459,6 +459,19 @@ export function build(ctx = {}) {
         n.rotation.x -= 0.95;
       }
     },
+  });
+
+  const _egretPal = [
+    0xf6f8fa, 'feather', 0xeeefe8, 'feather', 0xdbe2ea, 'feather', 0xc4ceda, 'feather', 0xfbfcfd, 'feather',
+    0xeab02a, 'plaster', 0x4a3d24, 'plaster', 0x2b241d, 'plaster',
+    0xcad648, 'skin_living', 0xc6787e, 'skin_living', 0xd98d93, 'skin_living', 0xea9ca2, 'skin_living',
+    0x25282e, 'scale', 0x353942, 'scale', 0xf2c428, 'scale', 0xd9a41e, 'scale',
+  ];
+  _i6w13WrapRigMaterials(builder, 'feather', (bn, p) => {
+    const rgb = ((p.r & 255) << 16) | ((p.g & 255) << 8) | (p.b & 255);
+    const mat = _i6w13SemPick(rgb, _egretPal, 'feather');
+    if (/beak|bill|jaw/i.test(bn) && mat === 'scale') return 'plaster';
+    return mat;
   });
 
   const { part: add, eyeBox, eyeSet } = createEyeSculptor(builder);
@@ -976,3 +989,71 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

@@ -5,13 +5,13 @@
  *
  * Sculpted Butter Flaky Croissant (`黄油酥皮可颂` / `Butter Flaky Croissant`):
  * - Oval cream-glazed porcelain breakfast plate with cobalt-blue rim trim,
- *   grounded strictly flush at y = 0 (`glazed_ceramic`).
- * - Two curved laminated golden-amber butter croissants with crisp layered
- *   pastry ridges, egg-wash sheen (`glazed_ceramic`), and scattered flaky crumbs
- *   across the plate.
- * - Accompanied by a curled pat of pale-yellow cultured butter, a tiny clear
- *   glass pot of glowing apricot jam (`translucent_crystal`), and a forged
- *   brass-handled butter knife (`metallic_forged`).
+ *   grounded strictly flush at y = 0 (`glaze`).
+ * - Two curved laminated golden-amber butter croissants (`plaster`/`timber`)
+ *   with crisp layered pastry ridges, egg-wash sheen (`glaze`), and scattered
+ *   flaky crumbs across the plate.
+ * - Accompanied by a curled pat of pale-yellow cultured butter (`plaster`), a
+ *   tiny clear glass pot (`glass`) of glowing apricot jam (`glaze`), and a
+ *   brass-handled steel butter knife (`brass`/`metal`).
  */
 
 import {
@@ -86,7 +86,7 @@ function setSafe(g, x, y, z, col, mat) {
 
 /**
  * Stamps the oval cream-glazed porcelain breakfast plate with cobalt-blue trim,
- * grounded strictly flush at gy = 0 (`glazed_ceramic`).
+ * grounded strictly flush at gy = 0 (`glaze`).
  */
 function buildPorcelainBreakfastPlate(g, pal, isLod1) {
   // 1. Grounded oval foot ring (gy = 0..1)
@@ -94,10 +94,10 @@ function buildPorcelainBreakfastPlate(g, pal, isLod1) {
     for (let x = 4; x <= 54; x += 1) {
       const dFoot = Math.hypot((x - CX) / 17.5, (z - CZ) / 12.2);
       if (dFoot <= 1.0 && dFoot >= 0.84) {
-        setSafe(g, x, 0, z, pal.porcelainShadow(x, 0, z), 'glazed_ceramic');
+        setSafe(g, x, 0, z, pal.porcelainShadow(x, 0, z), 'glaze');
       }
       if (dFoot <= 1.02) {
-        setSafe(g, x, 1, z, pal.porcelainCream(x, 1, z), 'glazed_ceramic');
+        setSafe(g, x, 1, z, pal.porcelainCream(x, 1, z), 'glaze');
       }
     }
   }
@@ -111,12 +111,12 @@ function buildPorcelainBreakfastPlate(g, pal, isLod1) {
       if (d <= 0.78) {
         const isInnerStripe = !isLod1 && d >= 0.72 && d <= 0.77;
         const col = isInnerStripe ? pal.cobaltTrim(x, 2, z) : pal.porcelainCream(x, 2, z);
-        setSafe(g, x, 2, z, col, 'glazed_ceramic');
+        setSafe(g, x, 2, z, col, 'glaze');
       } else if (d <= 0.90) {
-        setSafe(g, x, 2, z, pal.porcelainShadow(x, 2, z), 'glazed_ceramic');
-        setSafe(g, x, 3, z, pal.porcelainCream(x, 3, z), 'glazed_ceramic');
+        setSafe(g, x, 2, z, pal.porcelainShadow(x, 2, z), 'glaze');
+        setSafe(g, x, 3, z, pal.porcelainCream(x, 3, z), 'glaze');
       } else {
-        setSafe(g, x, 3, z, pal.porcelainShadow(x, 3, z), 'glazed_ceramic');
+        setSafe(g, x, 3, z, pal.porcelainShadow(x, 3, z), 'glaze');
         const isCobaltEdge = d >= 0.945;
         setSafe(
           g,
@@ -124,7 +124,7 @@ function buildPorcelainBreakfastPlate(g, pal, isLod1) {
           4,
           z,
           isCobaltEdge ? pal.cobaltTrim(x, 4, z) : pal.porcelainBright(x, 4, z),
-          'glazed_ceramic',
+          'glaze',
         );
       }
     }
@@ -169,16 +169,17 @@ function buildCroissant(g, pal, centerX, centerZ, arcRadius, startAng, endAng, s
           const isTopCrust = dy >= rVert * 0.45 && d > 0.72;
           if (isFoldSeam && d > 0.65) {
             // Pale buttery laminated dough peeking inside the pastry folds
-            setSafe(g, x, y, z, pal.pastryButter(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.pastryButter(x, y, z), 'plaster');
           } else if (isTopCrust && !isLod1 && h > 0.48) {
             // Egg-wash toasted golden-amber glaze along the crisp ridge crests
             const gCol = profile > 0.65 ? pal.pastryAmberGlaze(x, y, z) : pal.pastryGold(x, y, z);
-            setSafe(g, x, y, z, gCol, 'glazed_ceramic');
+            setSafe(g, x, y, z, gCol, 'glaze');
           } else {
-            const col = profile < 0.25 || h < 0.25
+            const isToasted = profile < 0.25 || h < 0.25;
+            const col = isToasted
               ? pal.pastryToasted(x, y, z)
               : (h > 0.65 ? pal.pastryGold(x, y, z) : pal.pastryAmber(x, y, z));
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, isToasted ? 'timber' : 'plaster');
           }
         }
       }
@@ -204,7 +205,7 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
     const topY = 4 + Math.round((1 - t * 0.5) * 2.1);
     for (let y = 3; y <= topY; y += 1) {
       const col = y === topY ? pal.butterLight(x, y, z) : pal.butterCultured(x, y, z);
-      setSafe(g, x, y, z, col, 'matte_voxel');
+      setSafe(g, x, y, z, col, 'plaster');
     }
   }
 
@@ -223,13 +224,13 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
         const z = jz + dz;
         if (r >= rIn) {
           const col = y === 9 ? pal.glassGleam(x, y, z) : pal.glassClear(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glass');
         } else if (y <= 7) {
           const h = hash3(x, y, z);
           const col = h > 0.72
             ? pal.jamChunk(x, y, z)
             : (y === 7 ? pal.jamBright(x, y, z) : pal.jamApricot(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -238,7 +239,7 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
   for (let i = 0; i <= 6; i += 1) {
     const sx = jx + Math.round(i * 0.35);
     const sz = jz - Math.round(i * 0.25);
-    setSafe(g, sx, 6 + i, sz, i >= 5 ? pal.brassBright(sx, 6 + i, sz) : pal.brassDark(sx, 6 + i, sz), 'metallic_forged');
+    setSafe(g, sx, 6 + i, sz, i >= 5 ? pal.brassBright(sx, 6 + i, sz) : pal.brassDark(sx, 6 + i, sz), 'brass');
   }
 
   // 3. Brass-handled butter knife resting along the front edge of the plate (x = 23..45, z = 32..33, gy = 3..4)
@@ -248,7 +249,7 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
     for (let dz = 0; dz <= zSpan; dz += 1) {
       const z = 32 + dz;
       const col = dz === 0 ? pal.steelBright(x, 3, z) : pal.steelMid(x, 3, z);
-      setSafe(g, x, 3, z, col, 'metallic_forged');
+      setSafe(g, x, 3, z, col, 'metal');
     }
   }
   // Burnished brass bolster & contoured brass handle (x = 34..45)
@@ -258,7 +259,7 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
       for (let z = 32; z <= 33; z += 1) {
         if (y === 4 && z === 33 && !isBolster && x < 43) continue;
         const col = isBolster || x >= 44 ? pal.brassBright(x, y, z) : pal.brassDark(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'brass');
       }
     }
   }
@@ -272,7 +273,7 @@ function buildButterJamKnifeAndCrumbs(g, pal, isLod1) {
     for (let i = 0; i < crumbs.length; i += 1) {
       const [cx, cz] = crumbs[i];
       const col = i % 2 === 0 ? pal.pastryGold(cx, 3, cz) : pal.pastryAmber(cx, 3, cz);
-      setSafe(g, cx, 3, cz, col, 'matte_voxel');
+      setSafe(g, cx, 3, cz, col, 'plaster');
     }
   }
 }
@@ -285,6 +286,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainCream: paint('glaze', 0xf2eadc),
@@ -395,7 +398,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 18000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'timber', 'glass', 'metal', 'brass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

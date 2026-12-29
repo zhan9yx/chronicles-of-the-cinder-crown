@@ -524,6 +524,24 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+  const _turtlePal = [
+    0x262118, 'scale', 0x2c4a34, 'scale', 0x3f6b47, 'scale', 0x9c6b2f, 'scale',
+    0xc99442, 'scale', 0x6e5c3b, 'scale', 0x3b4d3c, 'scale',
+    0x2e453b, 'scale', 0x4b6b58, 'scale', 0x7e8f6b, 'scale', 0xc2b895, 'scale', 0x243830, 'scale',
+    0xe8dec2, 'plaster', 0xd4c6a3, 'plaster', 0xa89976, 'plaster', 0x8f7a56, 'plaster', 0x5c4c34, 'plaster',
+    0x351d29, 'skin_living', 0x7d3a45, 'skin_living', 0x2e2420, 'skin_living', 0xc76d78, 'skin_living',
+  ];
+  _w13WrapBones(
+    rigHandle,
+    (n) => (/plastron|jaw|beak/i.test(n) ? 'plaster' : 'scale'),
+    (n, r, g, b, p) => {
+      const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      const m = _i6w13SemPick(rgb, _turtlePal, p);
+      if (m === 'skin_living' && !/head|jaw|neck/i.test(n)) return 'scale';
+      return m;
+    },
+  );
+
   const { part, eyeBox } = createEyeSculptor(rigHandle);
 
   // 1. AXIAL CARAPACE & RETRACTABLE NECK: pelvis -> torso -> neck_0 + tail_0
@@ -863,4 +881,51 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
 }

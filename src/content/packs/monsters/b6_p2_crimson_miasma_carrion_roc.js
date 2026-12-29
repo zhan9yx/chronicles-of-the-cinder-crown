@@ -523,6 +523,46 @@ function _w7b_orig_buildVisual(ctx = {}) {
     availableActions,
   });
 
+
+  const _origBone = model.bone.bind(model);
+  model.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x3b1824, 'feather'], [0x7e1f2d, 'feather'], [0xa33238, 'feather'], [0x5c2434, 'feather'], [0x59212c, 'feather'], [0x4b1b26, 'feather'], [0x4c1d63, 'feather'], [0x8f3cb8, 'emissive_rune'], [0xc26ce6, 'emissive_rune'], [0x9c3d46, 'skin_living'], [0x6b2530, 'skin_living'], [0x4a3d42, 'plaster'], [0x2b252a, 'plaster'], [0x1a171c, 'plaster'], [0x6f5a46, 'scale'], [0x47382c, 'scale'], [0x221d20, 'plaster'], [0x3d353a, 'plaster'], [0x2e2420, 'skin_living'], [0x8f3445, 'skin_living'], [0xc95566, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = /beak|talon|claw|foot/.test(bn) ? 'plaster' : /head|jaw/.test(bn) ? 'skin_living' : 'feather';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {

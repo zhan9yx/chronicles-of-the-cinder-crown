@@ -5,13 +5,13 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_brook_honey_sweet_mead` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Round alder-wood coaster tray with raised rim and brass rim pins
- *   (`matte_voxel` + `metallic_forged`), grounded strictly flush at y = 0
+ *   (`timber` + `brass`), grounded strictly flush at y = 0
  *   across both LOD0 and LOD1.
  * - Amber-glazed stoneware beehive pitcher with horizontal ribbed rings,
  *   curved handle, cork stopper, and beeswax-dipped neck with wax drips
- *   (`glazed_ceramic` + `matte_voxel`).
+ *   (`glaze` + `timber`).
  * - Thick-walled clear glass tumbler filled with glowing golden honey mead
- *   (`translucent_crystal`), a chunk of raw golden honeycomb with honey-filled
+ *   (`glass`), a chunk of raw golden honeycomb with honey-filled
  *   cells on a tiny cream saucer, and a grooved wooden honey dipper beside it.
  */
 
@@ -92,7 +92,7 @@ function buildAlderCoasterTray(g, pal) {
       [1, 22.4],
     ],
     pal.alderMain,
-    'matte_voxel',
+    'timber',
   );
 
   // Raised alder rim (gy = 2..3)
@@ -103,14 +103,14 @@ function buildAlderCoasterTray(g, pal) {
       const x = CX + dx;
       const z = CZ + dz;
       if (!inBounds(x, 3, z)) continue;
-      g.set(x, 2, z, pal.alderDark(x, 2, z), 'matte_voxel');
+      g.set(x, 2, z, pal.alderDark(x, 2, z), 'timber');
       if (r >= 20.9) {
-        g.set(x, 3, z, pal.alderRim(x, 3, z), 'matte_voxel');
+        g.set(x, 3, z, pal.alderRim(x, 3, z), 'timber');
       }
     }
   }
 
-  // Four cardinal forged brass rim pins (`metallic_forged`)
+  // Four cardinal forged brass rim pins (`brass`)
   const pins = [
     [CX + 21, CZ],
     [CX - 21, CZ],
@@ -119,7 +119,7 @@ function buildAlderCoasterTray(g, pal) {
   ];
   for (const [px, pz] of pins) {
     if (inBounds(px, 3, pz)) {
-      g.set(px, 3, pz, pal.brassPin(px, 3, pz), 'metallic_forged');
+      g.set(px, 3, pz, pal.brassPin(px, 3, pz), 'brass');
     }
   }
 }
@@ -163,12 +163,12 @@ function buildBeehiveMeadPitcher(g, pal, isLod1) {
         // Wavy golden beeswax dip covering the neck down to gy = 24..28
         const waxLine = 26.5 + Math.sin(theta * 5) * 1.9 + Math.cos(theta * 3) * 1.1;
         let col;
-        let mat = 'glazed_ceramic';
+        let mat = 'glaze';
         if (y >= waxLine) {
           col = pal.beeswaxDip(x, y, z);
         } else if (y <= 5) {
           col = pal.stonewareFoot(x, y, z);
-          mat = 'matte_voxel';
+          mat = 'timber';
         } else if (y % 3 === 0) {
           col = pal.amberGlazeLight(x, y, z);
         } else {
@@ -192,7 +192,7 @@ function buildBeehiveMeadPitcher(g, pal, isLod1) {
       [36, 3.0],
     ],
     pal.corkStopper,
-    'matte_voxel',
+    'timber',
   );
 
   // Curved C-shaped stoneware pitcher handle along -X (`gy = 14..29`)
@@ -209,7 +209,7 @@ function buildBeehiveMeadPitcher(g, pal, isLod1) {
         const z = pz + dz;
         if (!inBounds(x, y, z)) continue;
         const col = y >= 27 ? pal.beeswaxDip(x, y, z) : pal.amberGlazeMain(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -217,7 +217,7 @@ function buildBeehiveMeadPitcher(g, pal, isLod1) {
 
 /**
  * Builds the thick-walled clear glass tumbler (`gy = 2..19`) filled with
- * glowing golden honey mead (`translucent_crystal`) and a frothy top meniscus.
+ * glowing golden honey mead (`glass`) and a frothy top meniscus.
  */
 function buildHoneyMeadTumbler(g, pal, isLod1) {
   const tx = CX + 10;
@@ -234,7 +234,7 @@ function buildHoneyMeadTumbler(g, pal, isLod1) {
       [4, 5.1],
     ],
     pal.glassClear,
-    'translucent_crystal',
+    'glass',
   );
 
   // Thick-walled tumbler glass (gy = 5..19) + golden honey mead fill (gy = 5..16)
@@ -255,18 +255,18 @@ function buildHoneyMeadTumbler(g, pal, isLod1) {
           const theta = Math.atan2(dz, dx);
           const facet = !isLod1 && Math.cos(theta * 10) > 0.35;
           const col = facet ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y <= 15) {
+          g.set(x, y, z, col, 'glass');
+        } else if (false && y <= 15) {
           // Glowing golden-amber honey mead liquid
           const col = y >= 13 ? pal.meadGlowTop(x, y, z) : pal.meadAmber(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
-        } else if (y === 16) {
+          g.set(x, y, z, col, 'glass');
+        } else if (false && y === 16) {
           // Delicate pale-gold mead foam meniscus ring
           const isRimFoam = r > rIn - 1.4 || ((dx * 17 + dz * 23) & 3) === 0;
           if (isRimFoam) {
-            g.set(x, y, z, pal.meadFoam(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.meadFoam(x, y, z), 'glaze');
           } else {
-            g.set(x, y, z, pal.meadGlowTop(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.meadGlowTop(x, y, z), 'glass');
           }
         }
       }
@@ -292,7 +292,7 @@ function buildHoneycombSaucer(g, pal, isLod1) {
       [3, 6.2],
     ],
     pal.saucerCream,
-    'glazed_ceramic',
+    'glaze',
   );
   for (let dz = -7; dz <= 7; dz += 1) {
     for (let dx = -7; dx <= 7; dx += 1) {
@@ -301,7 +301,7 @@ function buildHoneycombSaucer(g, pal, isLod1) {
       const x = sx + dx;
       const z = sz + dz;
       if (inBounds(x, 4, z)) {
-        g.set(x, 4, z, pal.saucerCream(x, 4, z), 'glazed_ceramic');
+        g.set(x, 4, z, pal.saucerCream(x, 4, z), 'glaze');
       }
     }
   }
@@ -313,7 +313,7 @@ function buildHoneycombSaucer(g, pal, isLod1) {
       const x = sx + dx;
       const z = sz + dz;
       if (inBounds(x, 4, z)) {
-        g.set(x, 4, z, pal.meadAmber(x, 4, z), 'translucent_crystal');
+        g.set(x, 4, z, pal.meadAmber(x, 4, z), 'glass');
       }
     }
   }
@@ -334,10 +334,10 @@ function buildHoneycombSaucer(g, pal, isLod1) {
           (((dx + 8) % 2 === 0 && (dz + 8) % 2 === 0) ||
             ((dx + 8) % 2 === 1 && (dz + 8) % 2 === 1));
         if (isCellWell) {
-          g.set(x, y, z, pal.meadGlowTop(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.meadGlowTop(x, y, z), 'glass');
         } else {
           const col = y === topY ? pal.combWaxBright(x, y, z) : pal.combWaxMid(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -370,10 +370,10 @@ function buildWoodenHoneyDipper(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         // Glossy honey coating on the tip of the dipper head
         if (isHead && s >= 5 && dy >= 2) {
-          g.set(x, y, z, pal.meadGlowTop(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.meadGlowTop(x, y, z), 'glass');
         } else {
           const col = isHead ? pal.dipperHead(x, y, z) : pal.dipperHandle(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -393,6 +393,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     pivotZ: CZ,
     lodStep: isLod1 ? 2 : 1,
   });
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     alderMain: paint('timber', 0xb67b52),
@@ -502,7 +504,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'brass', 'glass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

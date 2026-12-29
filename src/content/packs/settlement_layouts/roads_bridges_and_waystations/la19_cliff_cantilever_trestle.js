@@ -139,7 +139,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -163,7 +163,7 @@ function addDiagonalStrut(g, cx, halfX, y0, z0, y1, z1, thickY, thickZ, color, s
     const t = i / Math.max(1, steps);
     const y = Math.round(y0 + (y1 - y0) * t);
     const z = Math.round(z0 + (z1 - z0) * t);
-    clampBox(g, cx - halfX, y - thickY, z - thickZ, cx + halfX, y + thickY, z + thickZ, color);
+    clampBox(g, cx - halfX, y - thickY, z - thickZ, cx + halfX, y + thickY, z + thickZ, color, 'timber');
   }
   // Forged iron collar straps near lower and upper thrust joints
   for (const frac of [0.18, 0.82]) {
@@ -224,7 +224,7 @@ function addTrailLanternBracket(g, cx, baseY, colZ, P, glassSpecs) {
 // Carved stepped wooden corbel / dougong bracket assembly at the top of a gallery column
 function addCarvedCorbel(g, cx, baseY, colZ, dirZ, P) {
   // Stepped bracket arms projecting along Z (outward/inward) and X (along eaves beam)
-  clampBox(g, cx - 3, baseY, colZ - 2, cx + 3, baseY + 2, colZ + 2, P.pineDarkFlat);
+  clampBox(g, cx - 3, baseY, colZ - 2, cx + 3, baseY + 2, colZ + 2, P.pineDarkFlat, 'timber');
   clampBox(
     g,
     cx - 5,
@@ -233,7 +233,8 @@ function addCarvedCorbel(g, cx, baseY, colZ, dirZ, P) {
     cx + 5,
     baseY + 5,
     Math.max(colZ + 2, colZ + dirZ * 5),
-    P.timberTrim
+    P.timberTrim,
+    'timber',
   );
   clampBox(
     g,
@@ -243,12 +244,13 @@ function addCarvedCorbel(g, cx, baseY, colZ, dirZ, P) {
     cx + 7,
     baseY + 8,
     Math.max(colZ + 3, colZ + dirZ * 8),
-    P.pineLight
+    P.pineLight,
+    'timber',
   );
   // Carved stepped volute blocks under the bracket tips
-  clampBox(g, cx - 6, baseY + 4, colZ - 1, cx - 4, baseY + 5, colZ + 1, P.carvedOchre);
-  clampBox(g, cx + 4, baseY + 4, colZ - 1, cx + 6, baseY + 5, colZ + 1, P.carvedOchre);
-  clampBox(g, cx - 1, baseY + 5, colZ + dirZ * 6, cx + 1, baseY + 7, colZ + dirZ * 7, P.carvedOchre);
+  clampBox(g, cx - 6, baseY + 4, colZ - 1, cx - 4, baseY + 5, colZ + 1, P.carvedOchre, 'timber');
+  clampBox(g, cx + 4, baseY + 4, colZ - 1, cx + 6, baseY + 5, colZ + 1, P.carvedOchre, 'timber');
+  clampBox(g, cx - 1, baseY + 5, colZ + dirZ * 6, cx + 1, baseY + 7, colZ + dirZ * 7, P.carvedOchre, 'timber');
 }
 
 // Roof slope height profile (mono-pitch rockfall shelter sloping from cliff z = 26 down to eave z = 101)
@@ -302,13 +304,13 @@ function _buildRoomKitBase(ctx = {}) {
   // 1. GROUNDED BEDROCK FOOTING & STEPPED STRATIFIED CLIFF-RETAINING WALL
   // =========================================================================
   // Full grounded base talus & cliff bedrock footing at y = 0 (x = 2..221, z = 2..46)
-  clampBox(g, 2, 0, 2, 221, 5, 44, P.bedrockDark);
+  clampBox(g, 2, 0, 2, 221, 5, 44, P.bedrockDark, 'ashlar');
   // Forward talus rock shelf extending to z = 54 under the cliff face for natural grounding
-  clampBox(g, 6, 0, 45, 217, 3, 52, P.cliffStrataDark);
+  clampBox(g, 6, 0, 45, 217, 3, 52, P.cliffStrataDark, 'ashlar');
   for (let x = 10; x <= 212; x += 14) {
     const h = 4 + ((x * 7) % 6);
     const ext = 52 + ((x * 3) % 8);
-    clampBox(g, x, 0, 44, x + 9, h, ext, x % 28 === 0 ? P.cliffStrataMid : P.bedrockDark);
+    clampBox(g, x, 0, 44, x + 9, h, ext, x % 28 === 0 ? P.cliffStrataMid : P.bedrockDark, 'ashlar');
   }
 
   // Main stratified cliff-retaining wall mass (z = 10..38, y = 6..113)
@@ -328,9 +330,9 @@ function _buildRoomKitBase(ctx = {}) {
   ];
 
   for (const band of strataBands) {
-    clampBox(g, 2, band.y0, band.zBack, 221, band.y1, band.zFront, band.col);
+    clampBox(g, 2, band.y0, band.zBack, 221, band.y1, band.zFront, band.col, 'ashlar');
     // Crisp projecting sedimentary ledge rim at the top of each stratum on both front & rear
-    clampBox(g, 2, band.y1, band.zBack - 1, 221, band.y1, band.zBack, P.cliffCapLight);
+    clampBox(g, 2, band.y1, band.zBack - 1, 221, band.y1, band.zBack, P.cliffCapLight, 'ashlar');
   }
 
   // Sculpt bold vertical geological crag buttresses, masonry reinforcement ribs & recessed clefts
@@ -339,19 +341,19 @@ function _buildRoomKitBase(ctx = {}) {
     const cragH = 88 + ((x * 5) % 24);
     const cragZ = x % 32 === 6 ? 2 : 4;
     // Projecting stepped rock/masonry buttress rib on rear cliff face
-    clampBox(g, x, 6, cragZ, x + 6, Math.min(110, cragH), 11, P.cliffStrataDark);
-    clampBox(g, x + 1, 6, Math.max(2, cragZ - 1), x + 5, Math.min(106, cragH - 6), cragZ + 1, P.cliffStrataLight);
+    clampBox(g, x, 6, cragZ, x + 6, Math.min(110, cragH), 11, P.cliffStrataDark, 'ashlar');
+    clampBox(g, x + 1, 6, Math.max(2, cragZ - 1), x + 5, Math.min(106, cragH - 6), cragZ + 1, P.cliffStrataLight, 'ashlar');
     // Horizontal stone tie-course bands wrapping the rear buttress
     for (let cy = 18; cy <= Math.min(98, cragH - 4); cy += 14) {
-      clampBox(g, x - 1, cy, Math.max(2, cragZ - 1), x + 7, cy + 2, 11, P.cliffCapLight);
+      clampBox(g, x - 1, cy, Math.max(2, cragZ - 1), x + 7, cy + 2, 11, P.cliffCapLight, 'ashlar');
     }
     // Deep recessed vertical drainage cleft between buttresses
     if (x + 11 <= 216) {
       g.clearBox(x + 9, 14, 2, x + 12, 98, 9);
-      clampBox(g, x + 9, 14, 10, x + 12, 98, 10, P.bedrockDeep);
+      clampBox(g, x + 9, 14, 10, x + 12, 98, 10, P.bedrockDeep, 'ashlar');
       // Horizontal stone lintel tie-blocks bridging the cleft every 16 voxels
       for (let ly = 24; ly <= 90; ly += 16) {
-        clampBox(g, x + 8, ly, 6, x + 13, ly + 3, 10, P.masonryTrim);
+        clampBox(g, x + 8, ly, 6, x + 13, ly + 3, 10, P.masonryTrim, 'ashlar');
       }
     }
   }
@@ -376,16 +378,17 @@ function _buildRoomKitBase(ctx = {}) {
           outerX + dir * 2,
           band.y1,
           band.zFront,
-          P.cliffCapLight
+          P.cliffCapLight,
+          'ashlar',
         );
       }
       // Vertical cliff fracture clefts & projecting masonry buttress ribs along Z (z = 8..36)
       for (let rz = 9; rz <= 33; rz += 8) {
         if ((i + Math.floor(rz / 8)) % 2 === 0) {
           g.clearBox(outerX, band.y0 + 1, rz, outerX + dir * 3, band.y1 - 1, rz + 3);
-          clampBox(g, outerX + dir * 4, band.y0 + 1, rz, outerX + dir * 4, band.y1 - 1, rz + 3, P.bedrockDeep);
+          clampBox(g, outerX + dir * 4, band.y0 + 1, rz, outerX + dir * 4, band.y1 - 1, rz + 3, P.bedrockDeep, 'ashlar');
         } else {
-          clampBox(g, outerX, band.y0, rz, outerX + dir * 2, band.y1, rz + 3, P.masonryTrim);
+          clampBox(g, outerX, band.y0, rz, outerX + dir * 2, band.y1, rz + 3, P.masonryTrim, 'ashlar');
         }
       }
     }
@@ -393,39 +396,39 @@ function _buildRoomKitBase(ctx = {}) {
 
   // Mossy mountain ledges and weathered rock shelves along cliff face & base
   for (let x = 14; x <= 208; x += 22) {
-    clampBox(g, x, 14, 39, x + 8, 16, 42, P.mossDark);
-    clampBox(g, x + 2, 16, 39, x + 6, 17, 41, P.mossBright);
-    clampBox(g, x + 4, 52, 38, x + 10, 54, 40, P.mossDark);
-    clampBox(g, x + 3, 33, 4, x + 9, 35, 6, P.mossBright);
-    clampBox(g, x + 5, 72, 5, x + 11, 74, 7, P.mossDark);
+    clampBox(g, x, 14, 39, x + 8, 16, 42, P.mossDark, 'foliage');
+    clampBox(g, x + 2, 16, 39, x + 6, 17, 41, P.mossBright, 'foliage');
+    clampBox(g, x + 4, 52, 38, x + 10, 54, 40, P.mossDark, 'foliage');
+    clampBox(g, x + 3, 33, 4, x + 9, 35, 6, P.mossBright, 'foliage');
+    clampBox(g, x + 5, 72, 5, x + 11, 74, 7, P.mossDark, 'foliage');
   }
 
   // =========================================================================
   // 2. RECESSED ROCK-CUT BEAM SOCKETS & CLIFF-SIDE MASONRY PILASTERS
   // =========================================================================
-  const fCliffFront = wallFrame(g, 'front', 38);
+  const fCliffFront = (s => (u0, v0, d0, u1, v1, d1, col, key) => s(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar'))(wallFrame(g, 'front', 38));
 
   for (const bx of BENT_XS) {
     // Battered stone anchor pier grounding each trestle bent into the cliff foot (y = 0..15)
-    clampBox(g, bx - 6, 0, 38, bx + 6, 10, 47, P.bedrockDark);
-    clampBox(g, bx - 5, 11, 38, bx + 5, 15, 45, P.cliffStrataMid);
-    clampBox(g, bx - 6, 15, 38, bx + 6, 16, 46, P.cliffCapLight);
+    clampBox(g, bx - 6, 0, 38, bx + 6, 10, 47, P.bedrockDark, 'ashlar');
+    clampBox(g, bx - 5, 11, 38, bx + 5, 15, 45, P.cliffStrataMid, 'ashlar');
+    clampBox(g, bx - 6, 15, 38, bx + 6, 16, 46, P.cliffCapLight, 'ashlar');
 
     // Lower rock-cut thrust socket for diagonal knee-brace (y = 16..24, recessed to z = 31)
     g.clearBox(bx - 4, 17, 31, bx + 4, 24, 40);
-    clampBox(g, bx - 4, 17, 30, bx + 4, 24, 31, P.socketShadow);
+    clampBox(g, bx - 4, 17, 30, bx + 4, 24, 31, P.socketShadow, 'ashlar');
     // Carved granite bearing corbel & socket surround
-    clampBox(g, bx - 5, 16, 35, bx + 5, 17, 42, P.cliffCapLight);
-    clampBox(g, bx - 5, 25, 35, bx + 5, 26, 41, P.masonryTrim);
-    clampBox(g, bx - 5, 17, 36, bx - 4, 24, 40, P.masonryTrim);
-    clampBox(g, bx + 4, 17, 36, bx + 5, 24, 40, P.masonryTrim);
+    clampBox(g, bx - 5, 16, 35, bx + 5, 17, 42, P.cliffCapLight, 'ashlar');
+    clampBox(g, bx - 5, 25, 35, bx + 5, 26, 41, P.masonryTrim, 'ashlar');
+    clampBox(g, bx - 5, 17, 36, bx - 4, 24, 40, P.masonryTrim, 'ashlar');
+    clampBox(g, bx + 4, 17, 36, bx + 5, 24, 40, P.masonryTrim, 'ashlar');
 
     // Upper rock-cut main cantilever girder socket (y = 38..46, recessed to z = 29)
     g.clearBox(bx - 5, 39, 29, bx + 5, 46, 40);
-    clampBox(g, bx - 5, 39, 28, bx + 5, 46, 29, P.socketShadow);
+    clampBox(g, bx - 5, 39, 28, bx + 5, 46, 29, P.socketShadow, 'ashlar');
     // Molded stone socket lintel & corbel sill
-    clampBox(g, bx - 6, 37, 35, bx + 6, 38, 42, P.cliffCapLight);
-    clampBox(g, bx - 6, 46, 35, bx + 6, 47, 41, P.masonryTrim);
+    clampBox(g, bx - 6, 37, 35, bx + 6, 38, 42, P.cliffCapLight, 'ashlar');
+    clampBox(g, bx - 6, 46, 35, bx + 6, 47, 41, P.masonryTrim, 'ashlar');
 
     // Inner cliff-anchored stepped stone pilaster rising behind the gallery (y = 48..84)
     steppedPier(fCliffFront, {
@@ -443,14 +446,14 @@ function _buildRoomKitBase(ctx = {}) {
     const midX = Math.round((BENT_XS[i] + BENT_XS[i + 1]) * 0.5);
     // Lower arched weep-hole niche (y = 24..31)
     g.clearBox(midX - 3, 25, 34, midX + 3, 30, 40);
-    clampBox(g, midX - 3, 25, 33, midX + 3, 30, 33, P.socketShadow);
-    clampBox(g, midX - 4, 24, 37, midX + 4, 24, 41, P.cliffCapLight);
-    clampBox(g, midX - 4, 31, 37, midX + 4, 32, 41, P.masonryTrim);
+    clampBox(g, midX - 3, 25, 33, midX + 3, 30, 33, P.socketShadow, 'ashlar');
+    clampBox(g, midX - 4, 24, 37, midX + 4, 24, 41, P.cliffCapLight, 'ashlar');
+    clampBox(g, midX - 4, 31, 37, midX + 4, 32, 41, P.masonryTrim, 'ashlar');
     // Upper gallery wall stone relief niche with bronze cliff-trail marker plaque (y = 56..70)
     g.clearBox(midX - 4, 57, 34, midX + 4, 69, 39);
-    clampBox(g, midX - 4, 57, 33, midX + 4, 69, 33, P.bedrockDeep);
-    clampBox(g, midX - 5, 55, 36, midX + 5, 56, 40, P.cliffCapLight);
-    clampBox(g, midX - 5, 70, 36, midX + 5, 71, 40, P.cliffCapLight);
+    clampBox(g, midX - 4, 57, 33, midX + 4, 69, 33, P.bedrockDeep, 'ashlar');
+    clampBox(g, midX - 5, 55, 36, midX + 5, 56, 40, P.cliffCapLight, 'ashlar');
+    clampBox(g, midX - 5, 70, 36, midX + 5, 71, 40, P.cliffCapLight, 'ashlar');
     if (i % 2 === 1) {
       clampBox(g, midX - 2, 60, 34, midX + 2, 66, 35, P.bronze, 'forged_metal');
     }
@@ -461,14 +464,14 @@ function _buildRoomKitBase(ctx = {}) {
   // =========================================================================
   for (const bx of BENT_XS) {
     // Heavy main horizontal cantilever pine girder anchored deep in rock socket (z = 30..96, y = 40..44)
-    clampBox(g, bx - 3, 40, 30, bx + 3, 44, 94, P.pineDark);
+    clampBox(g, bx - 3, 40, 30, bx + 3, 44, 94, P.pineDark, 'timber');
     // Chamfered projecting cantilever beam nose & carved iron-capped end (z = 95..97)
-    clampBox(g, bx - 2, 41, 95, bx + 2, 44, 96, P.timberTrim);
-    clampBox(g, bx - 2, 42, 97, bx + 2, 43, 97, P.carvedOchre);
+    clampBox(g, bx - 2, 41, 95, bx + 2, 44, 96, P.timberTrim, 'timber');
+    clampBox(g, bx - 2, 42, 97, bx + 2, 43, 97, P.carvedOchre, 'timber');
     clampBox(g, bx - 3, 40, 91, bx + 3, 44, 92, P.iron, 'forged_metal');
 
     // Secondary lower horizontal timber bolster beam (z = 33..68, y = 36..39)
-    clampBox(g, bx - 2, 36, 33, bx + 2, 39, 68, P.pineBody);
+    clampBox(g, bx - 2, 36, 33, bx + 2, 39, 68, P.pineBody, 'timber');
     clampBox(g, bx - 3, 36, 65, bx + 3, 39, 66, P.iron, 'forged_metal');
 
     // Primary outer diagonal pine knee-brace strut: cliff socket (y = 19, z = 34) -> outer beam (y = 40, z = 88)
@@ -478,25 +481,25 @@ function _buildRoomKitBase(ctx = {}) {
     addDiagonalStrut(g, bx, 1, 26, 35, 38, 64, 1, 1, P.pineDarkFlat, P.iron);
 
     // Heavy timber thrust wedge block seated inside lower rock-cut socket
-    clampBox(g, bx - 3, 18, 32, bx + 3, 23, 39, P.pineDeep);
+    clampBox(g, bx - 3, 18, 32, bx + 3, 23, 39, P.pineDeep, 'timber');
     clampBox(g, bx - 4, 18, 38, bx + 4, 23, 39, P.iron, 'forged_metal');
   }
 
   // Longitudinal timber deck stringers & under-deck sway bracing connecting all 8 bents along X
   for (const sz of [46, 64, 82, 90]) {
-    clampBox(g, 4, 43, sz - 2, 219, 45, sz + 2, sz === 90 ? P.pineDark : P.pineBody);
+    clampBox(g, 4, 43, sz - 2, 219, 45, sz + 2, sz === 90 ? P.pineDark : P.pineBody, 'timber');
   }
   // Longitudinal sway-beam tying the diagonal knee-brace midpoints together (y = 29..32, z = 60..64)
-  clampBox(g, 16, 29, 60, 208, 32, 64, P.pineDark);
+  clampBox(g, 16, 29, 60, 208, 32, 64, P.pineDark, 'timber');
   // Diagonal X-sway cross-braces between bents under the outer edge (z = 84..86, y = 35..43)
   for (let i = 0; i < BENT_XS.length - 1; i += 1) {
     const x0 = BENT_XS[i] + 3;
     const x1 = BENT_XS[i + 1] - 3;
     const mid = Math.round((x0 + x1) * 0.5);
-    clampBox(g, x0, 39, 88, x1, 41, 90, P.timberTrim);
+    clampBox(g, x0, 39, 88, x1, 41, 90, P.timberTrim, 'timber');
     // Decorative under-eave timber knee-brackets along outer fascia beam
-    clampBox(g, x0, 35, 88, x0 + 4, 38, 90, P.pineDarkFlat);
-    clampBox(g, x1 - 4, 35, 88, x1, 38, 90, P.pineDarkFlat);
+    clampBox(g, x0, 35, 88, x0 + 4, 38, 90, P.pineDarkFlat, 'timber');
+    clampBox(g, x1 - 4, 35, 88, x1, 38, 90, P.pineDarkFlat, 'timber');
     clampBox(g, mid - 2, 38, 89, mid + 2, 41, 91, P.bronze, 'forged_metal');
   }
 
@@ -506,13 +509,13 @@ function _buildRoomKitBase(ctx = {}) {
   // Transverse timber roadway planks (x = 2..221, z = 39..91, y = 46..47)
   for (let x = 2; x <= 221; x += 1) {
     const isJoint = x % 4 === 0;
-    clampBox(g, x, 46, 39, x, 47, 91, isJoint ? P.deckGroove : P.deckPlank);
+    clampBox(g, x, 46, 39, x, 47, 91, isJoint ? P.deckGroove : P.deckPlank, 'timber');
     // Outer fascia drip molding along plank edge (z = 92..93)
-    clampBox(g, x, 45, 92, x, 47, 93, x % 8 < 4 ? P.timberTrim : P.pineDarkFlat);
+    clampBox(g, x, 45, 92, x, 47, 93, x % 8 < 4 ? P.timberTrim : P.pineDarkFlat, 'timber');
   }
   // Longitudinal wheel-guard timber curbs flanking the walkable deck (z = 40..42 and z = 85..87)
-  clampBox(g, 4, 48, 40, 219, 49, 42, P.pineDark);
-  clampBox(g, 4, 48, 85, 219, 49, 87, P.pineDark);
+  clampBox(g, 4, 48, 40, 219, 49, 42, P.pineDark, 'timber');
+  clampBox(g, 4, 48, 85, 219, 49, 87, P.pineDark, 'timber');
 
   // Twin cliff-cut trailhead stone-and-timber portal abutments at West (x = 2..15) and East (x = 208..221)
   // Provides strong grounded architectural framing and rich left/right face relief!
@@ -523,43 +526,43 @@ function _buildRoomKitBase(ctx = {}) {
     const signX = isWest ? -1 : 1;
 
     // Grounded outer stone-and-timber trestle end-pier supporting the west/east threshold (y = 0..46, z = 44..92)
-    clampBox(g, px0 + 2, 0, 44, px1 - 2, 12, 92, P.bedrockDark);
-    clampBox(g, px0 + 3, 13, 46, px1 - 3, 28, 90, P.cliffStrataDark);
-    clampBox(g, px0 + 4, 29, 48, px1 - 4, 45, 88, P.cliffStrataMid);
+    clampBox(g, px0 + 2, 0, 44, px1 - 2, 12, 92, P.bedrockDark, 'ashlar');
+    clampBox(g, px0 + 3, 13, 46, px1 - 3, 28, 90, P.cliffStrataDark, 'ashlar');
+    clampBox(g, px0 + 4, 29, 48, px1 - 4, 45, 88, P.cliffStrataMid, 'ashlar');
     // Stepped stone buttress caps on the left/right outer face
-    clampBox(g, px0 + 1, 12, 43, px1 - 1, 13, 93, P.cliffCapLight);
-    clampBox(g, px0 + 2, 28, 45, px1 - 2, 29, 91, P.cliffCapLight);
+    clampBox(g, px0 + 1, 12, 43, px1 - 1, 13, 93, P.cliffCapLight, 'ashlar');
+    clampBox(g, px0 + 2, 28, 45, px1 - 2, 29, 91, P.cliffCapLight, 'ashlar');
     // Recessed arched under-pier drainage passage through the end-pier (z = 56..78, y = 6..26)
     g.clearBox(px0, 6, 56, px1, 25, 78);
-    clampBox(g, px0 + 2, 26, 55, px1 - 2, 27, 79, P.masonryTrim);
+    clampBox(g, px0 + 2, 26, 55, px1 - 2, 27, 79, P.masonryTrim, 'ashlar');
     // Carved vertical stone pilasters flanking the drainage arch on left/right faces
     for (const pz of [50, 84]) {
-      clampBox(g, outerX, 4, pz - 3, outerX - signX * 3, 45, pz + 3, P.cliffStrataLight);
+      clampBox(g, outerX, 4, pz - 3, outerX - signX * 3, 45, pz + 3, P.cliffStrataLight, 'ashlar');
       for (let qy = 8; qy <= 40; qy += 8) {
-        clampBox(g, outerX, qy, pz - 4, outerX - signX * 2, qy + 2, pz + 4, P.cliffCapLight);
+        clampBox(g, outerX, qy, pz - 4, outerX - signX * 2, qy + 2, pz + 4, P.cliffCapLight, 'ashlar');
       }
     }
 
     // Timber portal frame rising above deck at trailhead entrance (y = 48..88)
     const gateX = isWest ? 10 : 213;
     // Outer & inner portal columns
-    clampBox(g, gateX - 2, 48, 86, gateX + 2, 86, 91, P.pineDark);
-    clampBox(g, gateX - 2, 48, 39, gateX + 2, 88, 44, P.pineDark);
+    clampBox(g, gateX - 2, 48, 86, gateX + 2, 86, 91, P.pineDark, 'timber');
+    clampBox(g, gateX - 2, 48, 39, gateX + 2, 88, 44, P.pineDark, 'timber');
     // Carved stone column plinth bases
-    clampBox(g, gateX - 3, 48, 85, gateX + 3, 52, 92, P.cliffCapLight);
-    clampBox(g, gateX - 3, 48, 38, gateX + 3, 52, 45, P.cliffCapLight);
+    clampBox(g, gateX - 3, 48, 85, gateX + 3, 52, 92, P.cliffCapLight, 'ashlar');
+    clampBox(g, gateX - 3, 48, 38, gateX + 3, 52, 45, P.cliffCapLight, 'ashlar');
     // Overhead carved timber portal lintel & lattice transom spanning z = 39..91
-    clampBox(g, gateX - 2, 80, 39, gateX + 2, 85, 92, P.timberTrim);
-    clampBox(g, gateX - 3, 85, 38, gateX + 3, 87, 94, P.pineLight);
+    clampBox(g, gateX - 2, 80, 39, gateX + 2, 85, 92, P.timberTrim, 'timber');
+    clampBox(g, gateX - 3, 85, 38, gateX + 3, 87, 94, P.pineLight, 'timber');
     // Carved wooden portal crest plaque in the center of the transom (z = 60..72)
-    clampBox(g, gateX - 3, 76, 58, gateX + 3, 84, 74, P.pineDeep);
+    clampBox(g, gateX - 3, 76, 58, gateX + 3, 84, 74, P.pineDeep, 'timber');
     clampBox(g, gateX - 3, 78, 60, gateX + 3, 82, 72, P.bronze, 'forged_metal');
     // Pierced transom spindles flanking the plaque
     for (let tz = 46; tz <= 84; tz += 5) {
       if (tz >= 57 && tz <= 75) continue;
-      clampBox(g, gateX - 1, 76, tz, gateX + 1, 80, tz + 1, P.carvedOchre);
+      clampBox(g, gateX - 1, 76, tz, gateX + 1, 80, tz + 1, P.carvedOchre, 'timber');
     }
-    clampBox(g, gateX - 1, 75, 44, gateX + 1, 76, 86, P.pineDarkFlat);
+    clampBox(g, gateX - 1, 75, 44, gateX + 1, 76, 86, P.pineDarkFlat, 'timber');
 
     // Wayfarer cloth trail pennant hanging from portal eave
     clothSpecs.push({
@@ -578,17 +581,17 @@ function _buildRoomKitBase(ctx = {}) {
   // Outer timber safety balustrade along the chasm edge (x = 14..209, z = 88..92, y = 48..65)
   for (let x = 14; x <= 209; x += 1) {
     // Bottom timber sill rail (y = 48..51)
-    clampBox(g, x, 48, 88, x, 51, 91, P.pineDarkFlat);
+    clampBox(g, x, 48, 88, x, 51, 91, P.pineDarkFlat, 'timber');
     // Mid horizontal rail (y = 56..57)
-    clampBox(g, x, 56, 89, x, 57, 90, P.timberTrim);
+    clampBox(g, x, 56, 89, x, 57, 90, P.timberTrim, 'timber');
     // Broad chamfered top handrail (y = 63..65)
-    clampBox(g, x, 63, 87, x, 65, 92, P.pineLight);
+    clampBox(g, x, 63, 87, x, 65, 92, P.pineLight, 'timber');
     // Pierced vertical balusters (2 voxels solid, 3 voxels open void)
     const mod = (x - 14) % 5;
     if (mod === 0 || mod === 1) {
-      clampBox(g, x, 52, 89, x, 62, 90, P.pineBodyFlat);
+      clampBox(g, x, 52, 89, x, 62, 90, P.pineBodyFlat, 'timber');
       if (mod === 0) {
-        clampBox(g, x, 58, 88, x, 60, 91, P.carvedOchre);
+        clampBox(g, x, 58, 88, x, 60, 91, P.carvedOchre, 'timber');
       }
     }
   }
@@ -596,9 +599,9 @@ function _buildRoomKitBase(ctx = {}) {
   // Tall outer gallery timber columns & carved wooden corbels at all 8 bents
   for (const bx of BENT_XS) {
     // Stone plinth shoe on outer column
-    clampBox(g, bx - 3, 48, 86, bx + 3, 52, 92, P.cliffCapLight);
+    clampBox(g, bx - 3, 48, 86, bx + 3, 52, 92, P.cliffCapLight, 'ashlar');
     // Chamfered cedar column shaft (y = 53..83, z = 87..91)
-    clampBox(g, bx - 2, 53, 87, bx + 2, 83, 91, P.pineDark);
+    clampBox(g, bx - 2, 53, 87, bx + 2, 83, 91, P.pineDark, 'timber');
     // Iron column banding collar
     clampBox(g, bx - 3, 64, 86, bx + 3, 65, 92, P.iron, 'forged_metal');
 
@@ -606,21 +609,21 @@ function _buildRoomKitBase(ctx = {}) {
     addCarvedCorbel(g, bx, 76, 89, 1, P);
 
     // Inner cliff-side half-column & corbel supporting upper roof tie-beam
-    clampBox(g, bx - 2, 48, 39, bx + 2, 92, 43, P.pineDark);
+    clampBox(g, bx - 2, 48, 39, bx + 2, 92, 43, P.pineDark, 'timber');
     addCarvedCorbel(g, bx, 84, 41, -1, P);
 
     // Overhead transverse timber tie-beam & queen-post roof truss spanning z = 39..92
-    clampBox(g, bx - 2, 84, 39, bx + 2, 87, 92, P.pineBody);
+    clampBox(g, bx - 2, 84, 39, bx + 2, 87, 92, P.pineBody, 'timber');
     // Diagonal timber roof strut from tie-beam up to rafters
     addDiagonalStrut(g, bx, 1, 87, 68, 102, 42, 1, 1, P.timberTrim, P.iron);
-    clampBox(g, bx - 2, 87, 56, bx + 2, 96, 60, P.pineDarkFlat);
+    clampBox(g, bx - 2, 87, 56, bx + 2, 96, 60, P.pineDarkFlat, 'timber');
   }
 
   // Longitudinal outer eaves fascia beam & carved wooden frieze band (y = 80..85, z = 88..93)
-  clampBox(g, 8, 82, 88, 215, 85, 92, P.pineDark);
-  clampBox(g, 8, 80, 90, 215, 81, 93, P.timberTrim);
+  clampBox(g, 8, 82, 88, 215, 85, 92, P.pineDark, 'timber');
+  clampBox(g, 8, 80, 90, 215, 81, 93, P.timberTrim, 'timber');
   for (let x = 24; x <= 200; x += 14) {
-    clampBox(g, x - 3, 78, 90, x + 3, 81, 94, P.carvedOchre);
+    clampBox(g, x - 3, 78, 90, x + 3, 81, 94, P.carvedOchre, 'timber');
   }
 
   // Forged iron trail lantern brackets mounted along the outer gallery columns
@@ -633,10 +636,10 @@ function _buildRoomKitBase(ctx = {}) {
   // 6. OVERHANGING ROCKFALL-SHELTER SHINGLED GALLERY ROOF (y = 85..115)
   // =========================================================================
   // Heavy stone rockfall-deflector flashing hood anchoring roof crest to cliff (z = 24..34, y = 109..115)
-  clampBox(g, 4, 109, 24, 219, 113, 33, P.cliffStrataDark);
-  clampBox(g, 6, 114, 26, 217, 115, 31, P.cliffCapLight);
+  clampBox(g, 4, 109, 24, 219, 113, 33, P.cliffStrataDark, 'ashlar');
+  clampBox(g, 6, 114, 26, 217, 115, 31, P.cliffCapLight, 'ashlar');
   for (let x = 12; x <= 212; x += 16) {
-    clampBox(g, x - 2, 110, 22, x + 2, 115, 34, P.masonryTrim);
+    clampBox(g, x - 2, 110, 22, x + 2, 115, 34, P.masonryTrim, 'ashlar');
   }
 
   // Mono-pitch layered shingled roof deck (x = 4..219, z = 26..101)
@@ -649,24 +652,24 @@ function _buildRoomKitBase(ctx = {}) {
     const roofCol = courseIdx % 2 === 0 ? P.shingleDark : P.shingleMid;
 
     // Timber roof sheathing underside
-    clampBox(g, 6, lowY - 1, z, 217, lowY, z, P.pineDark);
+    clampBox(g, 6, lowY - 1, z, 217, lowY, z, P.pineDark, 'timber');
     // Shingle layer with crisp overlapping course ridges
-    clampBox(g, 4, lowY + 1, z, 219, topY + (isLapStep ? 1 : 0), z, isLapStep ? P.shingleRidge : roofCol);
+    clampBox(g, 4, lowY + 1, z, 219, topY + (isLapStep ? 1 : 0), z, isLapStep ? P.shingleRidge : roofCol, 'tile');
   }
 
   // Longitudinal timber roof battens / standing seam ribs along the roof slope (every 14 voxels along X)
   for (let x = 10; x <= 214; x += 14) {
     for (let z = 28; z <= 100; z += 1) {
       const topY = roofTopYAt(z);
-      clampBox(g, x - 1, topY + 1, z, x, topY + 2, z, P.pineDeep);
+      clampBox(g, x - 1, topY + 1, z, x, topY + 2, z, P.pineDeep, 'timber');
     }
   }
 
   // Exposed projecting rafter tails under the outer rockfall-shelter eave (z = 93..101)
   for (let x = 8; x <= 216; x += 7) {
     const eaveY = roofTopYAt(98);
-    clampBox(g, x - 1, eaveY - 4, 92, x + 1, eaveY - 2, 101, P.timberTrim);
-    clampBox(g, x, eaveY - 3, 100, x, eaveY - 2, 101, P.carvedOchre);
+    clampBox(g, x - 1, eaveY - 4, 92, x + 1, eaveY - 2, 101, P.timberTrim, 'timber');
+    clampBox(g, x, eaveY - 3, 100, x, eaveY - 2, 101, P.carvedOchre, 'timber');
   }
 
   // Carved gable bargeboards & timber eave fascia framing West (x = 4..7) and East (x = 216..219) ends
@@ -675,9 +678,9 @@ function _buildRoomKitBase(ctx = {}) {
     const bx1 = isWest ? 6 : 220;
     for (let z = 26; z <= 101; z += 1) {
       const topY = roofTopYAt(z);
-      clampBox(g, bx0, topY - 4, z, bx1, topY + 2, z, P.timberTrim);
+      clampBox(g, bx0, topY - 4, z, bx1, topY + 2, z, P.timberTrim, 'timber');
       if (z % 8 === 0) {
-        clampBox(g, bx0, topY - 5, z - 1, bx1, topY - 3, z + 1, P.carvedOchre);
+        clampBox(g, bx0, topY - 5, z - 1, bx1, topY - 3, z + 1, P.carvedOchre, 'timber');
       }
     }
     // Carved bronze-capped eave finial at outer corner of bargeboard

@@ -337,7 +337,7 @@ function buildSawingShedAndLogRack(g, frames, isLod1, panesRaw, clothRaw) {
   // Forestry Guild Signboard hanging from front-center shed beam (`x = 38..48, z = PLAN_D + 2`)
   g.box(42, 62, PLAN_D, 44, 64, PLAN_D + 10, PAL.ironDark, MAT_METAL);
   g.box(42, 50, PLAN_D + 3, 44, 61, PLAN_D + 9, pPinePlank);
-  g.box(41, 53, PLAN_D + 5, 45, 58, PLAN_D + 7, PAL.forestGreen);
+  g.box(41, 53, PLAN_D + 5, 45, 58, PLAN_D + 7, PAL.forestGreen, 'timber');
 
   // Sawdust-Guard Canvas Curtains & Forestry Guild Pennants (`clothParts`)
   g.box(27, 68, PLAN_D - 2, 53, 72, PLAN_D + 2, pOakDark);
@@ -436,8 +436,8 @@ function buildToolCabinAndStoveChimney(g, frames, isLod1, panesRaw, clothRaw) {
     f(u - halfW - 2, v1, 0, u + halfW + 2, v1 + 2, 4, pOakDark);
     f(u - halfW - 2, v0, 0, u - halfW, v1, 3, pOakDark);
     f(u + halfW, v0, 0, u + halfW + 2, v1, 3, pOakDark);
-    f(u - halfW - 5, v0 + 1, 1, u - halfW - 3, v1 - 1, 3, PAL.forestGreen);
-    f(u + halfW + 3, v0 + 1, 1, u + halfW + 5, v1 - 1, 3, PAL.forestGreen);
+    f(u - halfW - 5, v0 + 1, 1, u - halfW - 3, v1 - 1, 3, PAL.forestGreen, 'timber');
+    f(u + halfW + 3, v0 + 1, 1, u + halfW + 5, v1 - 1, 3, PAL.forestGreen, 'timber');
     f(u, v0, 0, u, v1, 2, pOakDark);
     const vm = (v0 + v1) >> 1;
     f(u - halfW, vm, 0, u + halfW, vm, 2, pOakDark);
@@ -541,6 +541,43 @@ function buildRoofAndUnobstructedChimney(g) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _fnMats = new WeakMap([
+    [PAL.stoneDeep, 'ashlar'],
+    [PAL.stoneMid, 'ashlar'],
+    [PAL.stoneLight, 'ashlar'],
+    [PAL.cobbleLight, 'ashlar'],
+    [fieldstone, 'ashlar'],
+    [PAL.wattlePlaster, 'plaster'],
+    [PAL.wattleShade, 'plaster'],
+    [PAL.barkDark, 'timber'],
+    [PAL.oakDark, 'timber'],
+    [PAL.oakMid, 'timber'],
+    [PAL.oakLight, 'timber'],
+    [PAL.pinePlank, 'timber'],
+    [PAL.shingleRidge, 'timber'],
+    [PAL.logEndgrain, 'endgrain'],
+    [PAL.sawdustGold, 'thatch'],
+    [PAL.shingleA, 'tile'],
+    [PAL.shingleB, 'tile'],
+    [cedarShingle, 'tile'],
+    [PAL.ironDark, 'iron'],
+    [PAL.steelBlade, 'forged_metal'],
+    [PAL.brassMid, 'brass'],
+  ]);
+  const _hexMats = new Map([
+    [PAL.forestGreen, 'fabric'],
+    [PAL.canvasCream, 'fabric'],
+  ]);
+  const _resolveMat = (col, mat) => {
+    if (mat !== undefined && mat !== null && mat !== 1 && mat !== 'matte' && mat !== 'canonical_pbr' && mat !== 'canonical_solid') return mat;
+    if (typeof col === 'function' && _fnMats.has(col)) return _fnMats.get(col);
+    if (typeof col === 'number' && _hexMats.has(col)) return _hexMats.get(col);
+    return 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, col, mat) => _origSet(x, y, z, col, _resolveMat(col, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => _origBox(x0, y0, z0, x1, y1, z1, col, _resolveMat(col, mat));
   const panesRaw = [];
   const clothRaw = [];
 

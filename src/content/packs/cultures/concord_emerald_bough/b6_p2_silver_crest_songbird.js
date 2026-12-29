@@ -611,6 +611,29 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
   };
 
+  const _songHex = (p) => ((p.r & 255) << 16) | ((p.g & 255) << 8) | (p.b & 255);
+  const _songDist = (a, b) => {
+    const dr = ((a >>> 16) & 255) - ((b >>> 16) & 255);
+    const dg = ((a >>> 8) & 255) - ((b >>> 8) & 255);
+    const db = (a & 255) - (b & 255);
+    return dr * dr + dg * dg + db * db;
+  };
+  _i6w13WrapRigMaterials(model, 'feather', (bn, p) => {
+    const rgb = _songHex(p);
+    if (/beak|bill|jaw/i.test(bn)) {
+      if (_songDist(rgb, PAL.GUM) <= 64 || _songDist(rgb, PAL.PALATE) <= 64 || _songDist(rgb, PAL.TONGUE) <= 64) return 'skin_living';
+      return 'plaster';
+    }
+    if (/leg|foot|toe|claw|tars/i.test(bn)) {
+      return _songDist(rgb, PAL.CLAW_DARK) <= 120 ? 'plaster' : 'scale';
+    }
+    if (/head/i.test(bn)) {
+      if (_songDist(rgb, PAL.BEAK_UMBER) <= 120 || _songDist(rgb, PAL.CLAW_DARK) <= 120) return 'plaster';
+      if (_songDist(rgb, PAL.GUM) <= 64 || _songDist(rgb, PAL.PALATE) <= 64 || _songDist(rgb, PAL.TONGUE) <= 64) return 'skin_living';
+    }
+    return 'feather';
+  });
+
 
   const part = wrapPart(sculptor(model));
 
@@ -940,4 +963,58 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
 }

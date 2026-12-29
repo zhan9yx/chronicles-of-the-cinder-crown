@@ -1,3 +1,51 @@
+
+function _semWrapRigBones(rigObj, bonePrimaryFn, hexTable, overrideFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      const out = sculptFn(g, ...rest);
+      if (g && g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = overrideFn ? overrideFn(bn, rgb) : null;
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < hexTable.length; j += 1) {
+              const hx = hexTable[j][0];
+              const dr = r - ((hx >> 16) & 255);
+              const dg = gr - ((hx >> 8) & 255);
+              const db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) {
+                bestDist = d;
+                mk = hexTable[j][1];
+              }
+            }
+          }
+          if (mk === 'eye_cornea' || mk === 'eyelid_skin') continue;
+          if (mk && mk !== primary) {
+            g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+          }
+        }
+      }
+      return out;
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_ironscale_pangolin.js
  * S5_PHASE2 Wave P2F29 Seat neon01:
@@ -545,6 +593,7 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  _semWrapRigBones(kernel, (b) => b.startsWith('paw') ? 'iron' : 'forged_metal', [[0x454e58, 'forged_metal'], [0x293038, 'forged_metal'], [0x6b7684, 'forged_metal'], [0x8d6738, 'brass'], [0xb88b4a, 'brass'], [0x5c534a, 'skin_living'], [0x3e3832, 'skin_living'], [0x4e4842, 'skin_living'], [0x221d1c, 'skin_living'], [0x361b24, 'skin_living'], [0x87434d, 'skin_living'], [0x2e2420, 'skin_living'], [0xd47682, 'skin_living'], [0x8894a0, 'iron'], [0xbac5cf, 'iron'], [0x333b44, 'iron']], null);
 
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
@@ -946,7 +995,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 136,
     maxPrimitives: 196,
-    sharedMaterialKeys: Object.freeze(['iron_scale', 'bronze_sheen', 'excavator_claw']),
+    sharedMaterialKeys: Object.freeze(['forged_metal', 'iron', 'brass', 'scale', 'plaster']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

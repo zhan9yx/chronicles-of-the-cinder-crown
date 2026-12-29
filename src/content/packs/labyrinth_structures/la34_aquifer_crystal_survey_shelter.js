@@ -252,22 +252,22 @@ function drawCrystalCluster(g, cx, baseY, cz, height, radius, crystalFn) {
   // Primary central tapered blue-ice crystal spire
   for (let dy = 0; dy <= height; dy += 1) {
     const r = Math.max(0, Math.round(radius * (1 - dy / (height + 2))));
-    g.box(cx - r, baseY + dy, cz - r, cx + r, baseY + dy, cz + r, crystalFn);
+    g.box(cx - r, baseY + dy, cz - r, cx + r, baseY + dy, cz + r, crystalFn, 'ice');
   }
   // Flanking angled prism shards
   const h2 = Math.max(4, Math.floor(height * 0.65));
   for (let dy = 0; dy <= h2; dy += 1) {
     const ox = Math.round(dy * 0.35);
     const r = dy < h2 - 2 ? 1 : 0;
-    g.box(cx + radius + ox - r, baseY + dy, cz - r, cx + radius + ox + r, baseY + dy, cz + r, crystalFn);
-    g.box(cx - radius - ox - r, baseY + dy, cz + 1 - r, cx - radius - ox + r, baseY + dy, cz + 1 + r, crystalFn);
+    g.box(cx + radius + ox - r, baseY + dy, cz - r, cx + radius + ox + r, baseY + dy, cz + r, crystalFn, 'ice');
+    g.box(cx - radius - ox - r, baseY + dy, cz + 1 - r, cx - radius - ox + r, baseY + dy, cz + 1 + r, crystalFn, 'ice');
   }
 }
 
 function drawMinerLantern(g, cx, topY, cz, ironHex, brassHex, lampHex) {
   g.box(cx, topY - 3, cz, cx, topY, cz, ironHex, 'forged_metal');
   g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, brassHex, 'forged_metal');
-  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_lamp');
+  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_rune');
   g.box(cx - 2, topY - 11, cz - 2, cx + 2, topY - 11, cz + 2, ironHex, 'forged_metal');
 }
 
@@ -277,7 +277,7 @@ function carveIronWindow(g, face, plane, uCenter, yBot, wHalf, hCells, stoneTrim
   const isZFace = face === 'front' || face === 'rear';
   const outSign = (face === 'front' || face === 'right') ? 1 : -1;
 
-  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind) => {
+  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind = 'ashlar') => {
     const pA = plane - outSign * dIn;
     const pB = plane + outSign * dOut;
     const p0 = Math.min(pA, pB);
@@ -404,36 +404,36 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // ---------------------------------------------------------------------------
   // 1. SOLID GROUNDED CUT-STONE PLINTH & SURVEY TERRACE (100% solid down to gy = 0)
   // ---------------------------------------------------------------------------
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, slate);
-  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, slateDark);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, slate, 'ashlar');
+  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, slateDark, 'stone');
   // Interior flagstone floor
-  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, stoneTrim);
+  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, stoneTrim, 'ashlar');
 
   // Front damp-proof survey terrace & stone steps (solid down to gy = 0)
-  g.box(A + 4, 0, D + 4, B - 4, GRADE, D + 14, slate);
-  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, slateDark);
-  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, slateDark);
+  g.box(A + 4, 0, D + 4, B - 4, GRADE, D + 14, slate, 'ashlar');
+  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, slateDark, 'stone');
+  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, slateDark, 'stone');
   // Corner survey terrace stone pedestals down to gy = 0
-  g.box(A + 2, 0, D + 10, A + 10, GRADE + 10, D + 16, slateDark);
-  g.box(B - 10, 0, D + 10, B - 2, GRADE + 10, D + 16, slateDark);
+  g.box(A + 2, 0, D + 10, A + 10, GRADE + 10, D + 16, slateDark, 'stone');
+  g.box(B - 10, 0, D + 10, B - 2, GRADE + 10, D + 16, slateDark, 'stone');
 
   // ---------------------------------------------------------------------------
   // 2. HEAVY CUT-STONE VAULTED WALLS & INTERIOR PARTITION ARCH
   // ---------------------------------------------------------------------------
   // Front wall (z = D-4..D)
-  g.box(A, GRADE + 1, D - 4, B, PLATE, D, slate);
+  g.box(A, GRADE + 1, D - 4, B, PLATE, D, slate, 'ashlar');
   // Rear wall (z = C..C+4)
-  g.box(A, GRADE + 1, C, B, PLATE, C + 4, slate);
+  g.box(A, GRADE + 1, C, B, PLATE, C + 4, slate, 'ashlar');
   // Left wall (x = A..A+4)
-  g.box(A, GRADE + 1, C, A + 4, PLATE, D, slate);
+  g.box(A, GRADE + 1, C, A + 4, PLATE, D, slate, 'ashlar');
   // Right wall (x = B-4..B)
-  g.box(B - 4, GRADE + 1, C, B, PLATE, D, slate);
+  g.box(B - 4, GRADE + 1, C, B, PLATE, D, slate, 'ashlar');
 
   // Horizontal cut-stone stringcourse & iron tie-beam bands on all 4 facades
   for (const by of [GRADE + 14, GRADE + 42, PLATE - 3]) {
     const isIronBand = by === GRADE + 42;
     const mat = isIronBand ? ironFn : stoneTrim;
-    const kind = isIronBand ? 'forged_metal' : undefined;
+    const kind = isIronBand ? 'forged_metal' : 'ashlar';
     g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, mat, kind);
     g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, mat, kind);
     g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, mat, kind);
@@ -441,16 +441,20 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Interior stone arch separating front survey hall and rear crystal specimen alcove (z = C+34..C+38)
-  g.box(A + 4, GRADE + 1, C + 34, B - 4, PLATE, C + 37, slateDark);
+  g.box(A + 4, GRADE + 1, C + 34, B - 4, PLATE, C + 37, slateDark, 'stone');
   g.clearBox(A + 16, GRADE + 1, C + 32, B - 30, GRADE + 42, C + 39);
 
   // ---------------------------------------------------------------------------
   // 3. FOUR-FACADE STEPPED BUTTRESS PIERS, ARCHED PORTAL & CRYSTAL CLUSTERS
   // ---------------------------------------------------------------------------
-  const frontWF = wallFrame(g, 'front', D);
-  const rearWF = wallFrame(g, 'rear', C);
-  const leftWF = wallFrame(g, 'left', A);
-  const rightWF = wallFrame(g, 'right', B);
+  const _frontWFRaw = wallFrame(g, 'front', D);
+  const frontWF = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _frontWFRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _rearWFRaw = wallFrame(g, 'rear', C);
+  const rearWF = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rearWFRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _leftWFRaw = wallFrame(g, 'left', A);
+  const leftWF = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _leftWFRaw(u0, v0, d0, u1, v1, d1, color, key);
+  const _rightWFRaw = wallFrame(g, 'right', B);
+  const rightWF = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rightWFRaw(u0, v0, d0, u1, v1, d1, color, key);
 
   // Front stepped piers (4 piers)
   for (const px of [A, A + 34, B - 34, B]) {
@@ -480,10 +484,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   });
 
   // Damp-proof projecting eaves canopy over front survey terrace
-  g.box(A + 2, PLATE - 6, D + 1, B - 2, PLATE - 3, D + 14, roofSlate);
+  g.box(A + 2, PLATE - 6, D + 1, B - 2, PLATE - 3, D + 14, roofSlate, 'tile');
   // Heavy iron-and-timber canopy posts grounded on terrace corner pedestals
-  g.box(A + 5, GRADE + 10, D + 12, A + 7, PLATE - 5, D + 14, timberDark);
-  g.box(B - 7, GRADE + 10, D + 12, B - 5, PLATE - 5, D + 14, timberDark);
+  g.box(A + 5, GRADE + 10, D + 12, A + 7, PLATE - 5, D + 14, timberDark, 'timber');
+  g.box(B - 7, GRADE + 10, D + 12, B - 5, PLATE - 5, D + 14, timberDark, 'timber');
   // Brass survey theodolite / transit tripod on front-left terrace
   g.box(A + 16, GRADE + 1, D + 8, A + 17, GRADE + 15, D + 9, ironFn, 'forged_metal');
   g.box(A + 14, GRADE + 15, D + 7, A + 19, GRADE + 18, D + 10, brassHex, 'forged_metal');
@@ -499,9 +503,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 4. DRY-MASONRY AQUIFER SAMPLING STONE TROUGH (LEFT FLANK, ZERO STATIC WATER)
   // ---------------------------------------------------------------------------
   // Grounded solid dry-masonry stone trough base down to gy = 0
-  g.box(BASIN_X0, 0, BASIN_Z0, BASIN_X1, BASIN_RIM_GY, BASIN_Z1, slateDark);
+  g.box(BASIN_X0, 0, BASIN_Z0, BASIN_X1, BASIN_RIM_GY, BASIN_Z1, slateDark, 'stone');
   // Beveled stone rim coping
-  g.box(BASIN_X0 - 1, BASIN_RIM_GY - 1, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_GY, BASIN_Z1 + 1, stoneTrim);
+  g.box(BASIN_X0 - 1, BASIN_RIM_GY - 1, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_GY, BASIN_Z1 + 1, stoneTrim, 'ashlar');
   // Carve DRY-MASONRY STONE CAVITY (strictly empty, zero static water voxels!)
   g.clearBox(BASIN_X0 + 2, BASIN_FLOOR_GY, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_GY + 2, BASIN_Z1 - 2);
   // Twin bronze hydrology intake spouts projecting from left wall over trough
@@ -511,13 +515,13 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // Right flank exterior specimen crate bench & rear cairn rack (grounded to gy = 0)
-  g.box(B + 2, 0, MID_Z - 8, B + 11, GRADE + 10, D - 12, slateDark);
-  g.box(B + 3, GRADE + 11, MID_Z - 6, B + 9, GRADE + 17, MID_Z + 2, timber);
+  g.box(B + 2, 0, MID_Z - 8, B + 11, GRADE + 10, D - 12, slateDark, 'stone');
+  g.box(B + 3, GRADE + 11, MID_Z - 6, B + 9, GRADE + 17, MID_Z + 2, timber, 'timber');
   drawCrystalCluster(g, B + 6, GRADE + 11, D - 20, 10, 2, crystalFn);
 
   // Rear exterior hydrology benchmark stone table (grounded to gy = 0)
-  g.box(MID - 14, 0, C - 10, MID + 14, GRADE + 12, C - 3, slateDark);
-  g.box(MID - 15, GRADE + 13, C - 11, MID + 15, GRADE + 15, C - 2, stoneTrim);
+  g.box(MID - 14, 0, C - 10, MID + 14, GRADE + 12, C - 3, slateDark, 'stone');
+  g.box(MID - 15, GRADE + 13, C - 11, MID + 15, GRADE + 15, C - 2, stoneTrim, 'ashlar');
 
   // ---------------------------------------------------------------------------
   // 5. 18 THICK IRON-FRAMED PENETRATING WINDOWS (glassPanes >= 16)
@@ -559,7 +563,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const dist = Math.abs(gz - MID_Z);
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
-    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, roofSlate);
+    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, roofSlate, 'tile');
     // Heavy riveted iron snow/drip ribs across roof every 16 cells
     if (dist % 16 === 0 && dist > 0) {
       g.box(A - overhangX - 1, ySurf + 3, gz, B + overhangX + 1, ySurf + 4, gz, ironFn, 'forged_metal');
@@ -576,16 +580,16 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const t = Math.min(1, dist / roofHalfSpan);
     const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
     if (ySurf > PLATE + 2) {
-      g.box(A, PLATE + 1, gz, A + 4, ySurf, gz, slate);
-      g.box(B - 4, PLATE + 1, gz, B, ySurf, gz, slate);
+      g.box(A, PLATE + 1, gz, A + 4, ySurf, gz, slate, 'ashlar');
+      g.box(B - 4, PLATE + 1, gz, B, ySurf, gz, slate, 'ashlar');
     }
   }
   carveIronWindow(g, 'left', A, MID_Z, PLATE + 6, 7, 12, stoneTrim, ironFn, glassSpecs);
   carveIronWindow(g, 'right', B, MID_Z, PLATE + 6, 7, 12, stoneTrim, ironFn, glassSpecs);
 
   // Rear central survey dormer window (+1 pane -> 18 total)
-  g.box(MID - 11, PLATE + 4, C - 2, MID + 11, PLATE + 22, C + 10, slate);
-  g.box(MID - 13, PLATE + 22, C - 4, MID + 13, PLATE + 25, C + 12, roofSlate);
+  g.box(MID - 11, PLATE + 4, C - 2, MID + 11, PLATE + 22, C + 10, slate, 'ashlar');
+  g.box(MID - 13, PLATE + 22, C - 4, MID + 13, PLATE + 25, C + 12, roofSlate, 'tile');
   carveIronWindow(g, 'rear', C - 2, MID, PLATE + 7, 6, 11, stoneTrim, ironFn, glassSpecs);
 
   // ---------------------------------------------------------------------------
@@ -593,7 +597,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   //    (Real hollow firebox & continuous hollow flue; zero static flame/smoke)
   // ---------------------------------------------------------------------------
   // Stone hearth base grounded solid down to gy = 0
-  g.box(STOVE_X - 7, 0, STOVE_Z - 7, STOVE_X + 7, GRADE + 3, STOVE_Z + 7, slateDark);
+  g.box(STOVE_X - 7, 0, STOVE_Z - 7, STOVE_X + 7, GRADE + 3, STOVE_Z + 7, slateDark, 'stone');
   // Heavy riveted cast-iron warmth stove body (y = GRADE+4..GRADE+26)
   g.box(STOVE_X - 6, GRADE + 4, STOVE_Z - 6, STOVE_X + 6, GRADE + 26, STOVE_Z + 6, ironFn, 'forged_metal');
   // Continuous riveted iron flue stack rising straight through roof to CHIM_TOP_Y
@@ -613,14 +617,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 8. WALKABLE INTERIOR FURNISHINGS (Survey Drafting Table & Crystal Specimen Racks)
   // ---------------------------------------------------------------------------
   // Central timber-and-iron survey drafting table (front hall)
-  g.box(A + 16, GRADE + 1, D - 36, A + 42, GRADE + 14, D - 20, timberDark);
-  g.box(A + 15, GRADE + 15, D - 37, A + 43, GRADE + 16, D - 19, timber);
+  g.box(A + 16, GRADE + 1, D - 36, A + 42, GRADE + 14, D - 20, timberDark, 'timber');
+  g.box(A + 15, GRADE + 15, D - 37, A + 43, GRADE + 16, D - 19, timber, 'timber');
   // Brass survey compass & rolled aquifer map on table
-  g.box(A + 20, GRADE + 17, D - 32, A + 34, GRADE + 18, D - 24, 0xd8cdb2);
+  g.box(A + 20, GRADE + 17, D - 32, A + 34, GRADE + 18, D - 24, 0xd8cdb2, 'fabric');
   g.box(A + 36, GRADE + 17, D - 30, A + 39, GRADE + 20, D - 27, brassHex, 'forged_metal');
 
   // Rear crystal specimen shelves along rear-left wall (x = A+10..MID+4, z = C+6..C+14)
-  g.box(A + 10, GRADE + 1, C + 6, MID + 4, GRADE + 38, C + 14, timberDark);
+  g.box(A + 10, GRADE + 1, C + 6, MID + 4, GRADE + 38, C + 14, timberDark, 'timber');
   g.clearBox(A + 12, GRADE + 4, C + 7, MID + 2, GRADE + 17, C + 15);
   g.clearBox(A + 12, GRADE + 21, C + 7, MID + 2, GRADE + 34, C + 15);
   // Blue-ice crystal specimens arranged on shelves

@@ -193,13 +193,13 @@ function addRunePlinthPanel(g, face, plane, uCenter, vBase, halfW, height, P) {
   );
 
   // Dark carved basalt backing inside recess
-  stamp(u0 + 2, vBase + 2, -2, u1 - 2, v1 - 2, -2, P.runeBack);
+  stamp(u0 + 2, vBase + 2, -2, u1 - 2, v1 - 2, -2, P.runeBack, 'stone');
 
   // Projecting bevelled granite surround frame + corner rivets
-  stamp(u0, vBase, 0, u1, vBase + 1, 2, P.graniteTrim);
-  stamp(u0, v1 - 1, 0, u1, v1, 2, P.graniteTrim);
-  stamp(u0, vBase, 0, u0 + 1, v1, 2, P.graniteTrim);
-  stamp(u1 - 1, vBase, 0, u1, v1, 2, P.graniteTrim);
+  stamp(u0, vBase, 0, u1, vBase + 1, 2, P.graniteTrim, 'ashlar');
+  stamp(u0, v1 - 1, 0, u1, v1, 2, P.graniteTrim, 'ashlar');
+  stamp(u0, vBase, 0, u0 + 1, v1, 2, P.graniteTrim, 'ashlar');
+  stamp(u1 - 1, vBase, 0, u1, v1, 2, P.graniteTrim, 'ashlar');
   for (const ru of [u0 + 1, u1 - 1]) {
     for (const rv of [vBase + 1, v1 - 1]) {
       stamp(ru, rv, 3, ru, rv, 3, P.bronzeBright, 'forged_metal');
@@ -223,8 +223,8 @@ function addRunePlinthPanel(g, face, plane, uCenter, vBase, halfW, height, P) {
 // Heavy cast-iron riveted bollard with bronze chain-anchor collar & guild nameplate
 function addRivetedBollard(g, cx, baseY, cz, P) {
   // Stepped granite pedestal base
-  clampBox(g, cx - 5, baseY, cz - 5, cx + 5, baseY + 3, cz + 5, P.graniteTrim);
-  clampBox(g, cx - 4, baseY + 4, cz - 4, cx + 4, baseY + 6, cz + 4, P.basaltMid);
+  clampBox(g, cx - 5, baseY, cz - 5, cx + 5, baseY + 3, cz + 5, P.graniteTrim, 'ashlar');
+  clampBox(g, cx - 4, baseY + 4, cz - 4, cx + 4, baseY + 6, cz + 4, P.basaltMid, 'ashlar');
   // Riveted cast-iron cylindrical-octagonal bollard shaft
   clampBox(g, cx - 3, baseY + 7, cz - 3, cx + 3, baseY + 19, cz + 3, P.ironDark, 'forged_metal');
   clampBox(g, cx - 4, baseY + 9, cz - 2, cx + 4, baseY + 17, cz + 2, P.ironMid, 'forged_metal');
@@ -334,62 +334,62 @@ function _buildRoomKitBase(ctx = {}) {
   //    (STRICTLY DRY STONE - ZERO PAINTED WATER PLANES!)
   // =========================================================================
   // Continuous solid dry-stone foundation apron grounding the entire footprint at y = 0..2
-  clampBox(g, 2, 0, 2, 221, 2, 105, P.dryStoneBed);
+  clampBox(g, 2, 0, 2, 221, 2, 105, P.dryStoneBed, 'stone');
   // Subtle dry-stone riverbed cobble ribs and scour-baffle stepping stones (y = 3)
   for (let x = 62; x <= 162; x += 14) {
-    clampBox(g, x, 3, 10, x + 4, 3, 97, P.dryStonePebble);
+    clampBox(g, x, 3, 10, x + 4, 3, 97, P.dryStonePebble, 'stone');
   }
   // Low dry-stone north and south channel curb walls framing the recessed water cavity
-  clampBox(g, 52, 0, 2, 171, 8, 5, P.dryStoneBank);
-  clampBox(g, 52, 0, 102, 171, 8, 105, P.dryStoneBank);
+  clampBox(g, 52, 0, 2, 171, 8, 5, P.dryStoneBank, 'stone');
+  clampBox(g, 52, 0, 102, 171, 8, 105, P.dryStoneBank, 'stone');
   // Stepped masonry weep-stone buttresses along the outer channel banks
   for (let x = 62; x <= 162; x += 20) {
-    clampBox(g, x - 2, 0, 2, x + 2, 12, 6, P.basaltMid);
-    clampBox(g, x - 2, 0, 101, x + 2, 12, 105, P.basaltMid);
+    clampBox(g, x - 2, 0, 2, x + 2, 12, 6, P.basaltMid, 'ashlar');
+    clampBox(g, x - 2, 0, 101, x + 2, 12, 105, P.basaltMid, 'ashlar');
   }
 
   // Heavy west & east stone embankment abutments supporting the anchor towers & approach ramps
   // West abutment (x = 2..56, z = 2..105, y = 0..32)
-  clampBox(g, 2, 0, 6, 56, 20, 101, P.basaltDeep);
-  clampBox(g, 8, 20, 8, 56, 32, 99, P.basaltMid);
+  clampBox(g, 2, 0, 6, 56, 20, 101, P.basaltDeep, 'ashlar');
+  clampBox(g, 8, 20, 8, 56, 32, 99, P.basaltMid, 'ashlar');
   // Cutwater stone nose projecting into the dry channel from west bank (x = 57..62)
-  clampBox(g, 57, 0, 14, 60, 22, 93, P.basaltMid);
-  clampBox(g, 61, 0, 20, 63, 18, 87, P.basaltLight);
+  clampBox(g, 57, 0, 14, 60, 22, 93, P.basaltMid, 'ashlar');
+  clampBox(g, 61, 0, 20, 63, 18, 87, P.basaltLight, 'ashlar');
 
   // East abutment (x = 167..221, z = 2..105, y = 0..32)
-  clampBox(g, 167, 0, 6, 221, 20, 101, P.basaltDeep);
-  clampBox(g, 167, 20, 8, 215, 32, 99, P.basaltMid);
+  clampBox(g, 167, 0, 6, 221, 20, 101, P.basaltDeep, 'ashlar');
+  clampBox(g, 167, 20, 8, 215, 32, 99, P.basaltMid, 'ashlar');
   // Cutwater stone nose projecting into the dry channel from east bank (x = 161..166)
-  clampBox(g, 163, 0, 14, 166, 22, 93, P.basaltMid);
-  clampBox(g, 160, 0, 20, 162, 18, 87, P.basaltLight);
+  clampBox(g, 163, 0, 14, 166, 22, 93, P.basaltMid, 'ashlar');
+  clampBox(g, 160, 0, 20, 162, 18, 87, P.basaltLight, 'ashlar');
 
   // Sculpted dry-stone embankment stepped wing-walls on north/south flanks (x = 2..28 & 195..221)
   for (const [ax0, ax1] of [[2, 27], [196, 221]]) {
-    clampBox(g, ax0, 0, 2, ax1, 16, 12, P.dryStoneBank);
-    clampBox(g, ax0, 0, 95, ax1, 16, 105, P.dryStoneBank);
-    clampBox(g, ax0 + 2, 17, 6, ax1 - 2, 26, 14, P.basaltMid);
-    clampBox(g, ax0 + 2, 17, 93, ax1 - 2, 26, 101, P.basaltMid);
+    clampBox(g, ax0, 0, 2, ax1, 16, 12, P.dryStoneBank, 'stone');
+    clampBox(g, ax0, 0, 95, ax1, 16, 105, P.dryStoneBank, 'stone');
+    clampBox(g, ax0 + 2, 17, 6, ax1 - 2, 26, 14, P.basaltMid, 'ashlar');
+    clampBox(g, ax0 + 2, 17, 93, ax1 - 2, 26, 101, P.basaltMid, 'ashlar');
   }
 
   // Carved dry-stone relieving arches set into the north & south abutment flanks (for deep shadow relief)
   for (const ax of [16, 42, 181, 207]) {
     g.clearBox(ax - 5, 4, 2, ax + 5, 14, 9);
-    clampBox(g, ax - 6, 14, 4, ax + 6, 16, 9, P.graniteTrim);
+    clampBox(g, ax - 6, 14, 4, ax + 6, 16, 9, P.graniteTrim, 'ashlar');
     g.clearBox(ax - 5, 4, 98, ax + 5, 14, 105);
-    clampBox(g, ax - 6, 14, 98, ax + 6, 16, 103, P.graniteTrim);
+    clampBox(g, ax - 6, 14, 98, ax + 6, 16, 103, P.graniteTrim, 'ashlar');
   }
 
   // =========================================================================
   // 2. HEAVY GRANITE SLAB DECK, CORBEL UNDERSIDE & APPROACH RAMPS
   // =========================================================================
   // Main granite slab deck spanning x = 22..201, z = 26..81, y = 32..38
-  clampBox(g, 22, 32, 26, 201, DECK_TOP_Y, 81, P.graniteDeck);
+  clampBox(g, 22, 32, 26, 201, DECK_TOP_Y, 81, P.graniteDeck, 'ashlar');
   // Alternating dressed granite flagstones across roadway surface (y = 38)
   for (let x = 24; x <= 198; x += 12) {
     const alt = Math.floor(x / 12) % 2 === 0;
-    clampBox(g, x, DECK_TOP_Y, 33, Math.min(200, x + 10), DECK_TOP_Y, 74, alt ? P.graniteDeck : P.graniteSlabAlt);
+    clampBox(g, x, DECK_TOP_Y, 33, Math.min(200, x + 10), DECK_TOP_Y, 74, alt ? P.graniteDeck : P.graniteSlabAlt, 'ashlar');
     // Transverse granite expansion-joint chamfer strip
-    clampBox(g, x + 11, DECK_TOP_Y, 33, x + 11, DECK_TOP_Y, 74, P.graniteWear);
+    clampBox(g, x + 11, DECK_TOP_Y, 33, x + 11, DECK_TOP_Y, 74, P.graniteWear, 'ashlar');
   }
 
   // Inlaid forged-iron mine-cart track strips along the granite roadway (z = 44..45 and z = 62..63)
@@ -401,16 +401,16 @@ function _buildRoomKitBase(ctx = {}) {
   }
 
   // Raised bevelled granite side curbs flanking the roadway (z = 26..32 and z = 75..81)
-  clampBox(g, 20, DECK_TOP_Y + 1, 26, 203, DECK_TOP_Y + 2, 32, P.graniteTrim);
-  clampBox(g, 20, DECK_TOP_Y + 1, 75, 203, DECK_TOP_Y + 2, 81, P.graniteTrim);
+  clampBox(g, 20, DECK_TOP_Y + 1, 26, 203, DECK_TOP_Y + 2, 32, P.graniteTrim, 'ashlar');
+  clampBox(g, 20, DECK_TOP_Y + 1, 75, 203, DECK_TOP_Y + 2, 81, P.graniteTrim, 'ashlar');
   // Aged oak cart-wheel bumper beams bolted along inner curb faces
-  clampBox(g, 24, DECK_TOP_Y + 1, 33, 199, DECK_TOP_Y + 2, 34, P.oakTimber);
-  clampBox(g, 24, DECK_TOP_Y + 1, 73, 199, DECK_TOP_Y + 2, 74, P.oakTimber);
+  clampBox(g, 24, DECK_TOP_Y + 1, 33, 199, DECK_TOP_Y + 2, 34, P.oakTimber, 'timber');
+  clampBox(g, 24, DECK_TOP_Y + 1, 73, 199, DECK_TOP_Y + 2, 74, P.oakTimber, 'timber');
 
   // Heavy cantilevered granite transverse cross-beams & forged-iron box-girders under the main span
   for (let x = 58; x <= 166; x += 12) {
     // Deep granite transverse girder beam (y = 28..31) projecting 2 voxels past deck edge
-    clampBox(g, x - 2, DECK_BOTTOM_Y, 24, x + 2, 31, 83, P.basaltLight);
+    clampBox(g, x - 2, DECK_BOTTOM_Y, 24, x + 2, 31, 83, P.basaltLight, 'ashlar');
     // Forged-iron underside strap & bronze bolt plates
     clampBox(g, x - 1, DECK_BOTTOM_Y - 1, 25, x + 1, DECK_BOTTOM_Y, 82, P.ironDark, 'forged_metal');
     clampBox(g, x - 2, 31, 24, x + 2, 33, 25, P.bronzeMid, 'forged_metal');
@@ -425,8 +425,8 @@ function _buildRoomKitBase(ctx = {}) {
     const hy0 = 16 + step * 3;
     const hy1 = hy0 + 3;
     const reach = 4 + step * 4;
-    clampBox(g, 56, hy0, 26, 56 + reach, hy1, 81, step % 2 === 0 ? P.basaltMid : P.basaltLight);
-    clampBox(g, 167 - reach, hy0, 26, 167, hy1, 81, step % 2 === 0 ? P.basaltMid : P.basaltLight);
+    clampBox(g, 56, hy0, 26, 56 + reach, hy1, 81, step % 2 === 0 ? P.basaltMid : P.basaltLight, 'ashlar');
+    clampBox(g, 167 - reach, hy0, 26, 167, hy1, 81, step % 2 === 0 ? P.basaltMid : P.basaltLight, 'ashlar');
   }
   // Ensure the central channel air-space beneath the slab (x = 64..159, y = 4..26) is 100% open
   g.clearBox(64, 4, 6, 159, DECK_BOTTOM_Y - 2, 101);
@@ -435,20 +435,20 @@ function _buildRoomKitBase(ctx = {}) {
   for (let step = 0; step <= 20; step += 1) {
     const rampY = Math.min(DECK_TOP_Y, 20 + Math.round((step / 20) * (DECK_TOP_Y - 20)));
     // West ramp rising from x = 2 (y = 20) to x = 22 (y = 38)
-    clampBox(g, 2 + step, 0, 32, 2 + step, rampY, 75, step % 3 === 0 ? P.graniteSlabAlt : P.graniteDeck);
+    clampBox(g, 2 + step, 0, 32, 2 + step, rampY, 75, step % 3 === 0 ? P.graniteSlabAlt : P.graniteDeck, 'ashlar');
     // East ramp descending from x = 201 (y = 38) to x = 221 (y = 20)
-    clampBox(g, 221 - step, 0, 32, 221 - step, rampY, 75, step % 3 === 0 ? P.graniteSlabAlt : P.graniteDeck);
+    clampBox(g, 221 - step, 0, 32, 221 - step, rampY, 75, step % 3 === 0 ? P.graniteSlabAlt : P.graniteDeck, 'ashlar');
     // Low stepped stone wing parapets flanking the approach ramps
-    clampBox(g, 2 + step, rampY + 1, 28, 2 + step, rampY + 5, 32, P.basaltLight);
-    clampBox(g, 2 + step, rampY + 1, 75, 2 + step, rampY + 5, 79, P.basaltLight);
-    clampBox(g, 221 - step, rampY + 1, 28, 221 - step, rampY + 5, 32, P.basaltLight);
-    clampBox(g, 221 - step, rampY + 1, 75, 221 - step, rampY + 5, 79, P.basaltLight);
+    clampBox(g, 2 + step, rampY + 1, 28, 2 + step, rampY + 5, 32, P.basaltLight, 'ashlar');
+    clampBox(g, 2 + step, rampY + 1, 75, 2 + step, rampY + 5, 79, P.basaltLight, 'ashlar');
+    clampBox(g, 221 - step, rampY + 1, 28, 221 - step, rampY + 5, 32, P.basaltLight, 'ashlar');
+    clampBox(g, 221 - step, rampY + 1, 75, 221 - step, rampY + 5, 79, P.basaltLight, 'ashlar');
   }
   // Low entrance stone apron steps at the outer west (x = 2..5) and east (x = 218..221) thresholds
   for (let s = 0; s < 4; s += 1) {
     const sy = 5 + s * 4;
-    clampBox(g, 2, 0, 34, 5 - s, sy, 73, P.graniteTrim);
-    clampBox(g, 218 + s, 0, 34, 221, sy, 73, P.graniteTrim);
+    clampBox(g, 2, 0, 34, 5 - s, sy, 73, P.graniteTrim, 'ashlar');
+    clampBox(g, 218 + s, 0, 34, 221, sy, 73, P.graniteTrim, 'ashlar');
   }
 
   // =========================================================================
@@ -466,13 +466,13 @@ function _buildRoomKitBase(ctx = {}) {
     const cz = Math.round((t.z0 + t.z1) * 0.5);
 
     // Lower battered basalt plinth (y = 0..42)
-    clampBox(g, t.x0 - 2, 0, t.z0 - 2, t.x1 + 2, 18, t.z1 + 2, P.basaltDeep);
-    clampBox(g, t.x0 - 1, 18, t.z0 - 1, t.x1 + 1, 42, t.z1 + 1, P.basaltMid);
+    clampBox(g, t.x0 - 2, 0, t.z0 - 2, t.x1 + 2, 18, t.z1 + 2, P.basaltDeep, 'ashlar');
+    clampBox(g, t.x0 - 1, 18, t.z0 - 1, t.x1 + 1, 42, t.z1 + 1, P.basaltMid, 'ashlar');
     // Granite belt cornice at roadway level (y = 40..43)
-    clampBox(g, t.x0 - 2, 40, t.z0 - 2, t.x1 + 2, 43, t.z1 + 2, P.graniteTrim);
+    clampBox(g, t.x0 - 2, 40, t.z0 - 2, t.x1 + 2, 43, t.z1 + 2, P.graniteTrim, 'ashlar');
 
     // Mid battered tower shaft (y = 44..94)
-    clampBox(g, t.x0, 44, t.z0, t.x1, 94, t.z1, P.basaltMid);
+    clampBox(g, t.x0, 44, t.z0, t.x1, 94, t.z1, P.basaltMid, 'ashlar');
 
     // Horizontal forged-iron tension bands & bronze rivet studs wrapping the shaft
     for (const by of [54, 72, 88]) {
@@ -488,10 +488,14 @@ function _buildRoomKitBase(ctx = {}) {
     }
 
     // Stepped basalt corner piers on all 4 vertical corners of each tower (rich 3D facade relief)
-    const fRear = wallFrame(g, 'rear', t.z0);
-    const fFront = wallFrame(g, 'front', t.z1);
-    const fLeft = wallFrame(g, 'left', t.x0);
-    const fRight = wallFrame(g, 'right', t.x1);
+    const fRearRaw = wallFrame(g, 'rear', t.z0);
+    const fFrontRaw = wallFrame(g, 'front', t.z1);
+    const fLeftRaw = wallFrame(g, 'left', t.x0);
+    const fRightRaw = wallFrame(g, 'right', t.x1);
+    const fRear = (u0, v0, d0, u1, v1, d1, c, k) => fRearRaw(u0, v0, d0, u1, v1, d1, c, k || 'ashlar');
+    const fFront = (u0, v0, d0, u1, v1, d1, c, k) => fFrontRaw(u0, v0, d0, u1, v1, d1, c, k || 'ashlar');
+    const fLeft = (u0, v0, d0, u1, v1, d1, c, k) => fLeftRaw(u0, v0, d0, u1, v1, d1, c, k || 'ashlar');
+    const fRight = (u0, v0, d0, u1, v1, d1, c, k) => fRightRaw(u0, v0, d0, u1, v1, d1, c, k || 'ashlar');
     for (const px of [t.x0 + 3, t.x1 - 3]) {
       steppedPier(fRear, { center: px, base: 43, spring: 93, half: 2, stone: P.basaltLight, trim: P.graniteTrim });
       steppedPier(fFront, { center: px, base: 43, spring: 93, half: 2, stone: P.basaltLight, trim: P.graniteTrim });
@@ -515,10 +519,10 @@ function _buildRoomKitBase(ctx = {}) {
     addRunePlinthPanel(g, 'right', t.x1, cz, 75, 5, 12, P);
 
     // Corbelled basalt saddle capital & crenellated crown (y = 94..112)
-    clampBox(g, t.x0 - 2, 94, t.z0 - 2, t.x1 + 2, 97, t.z1 + 2, P.graniteTrim);
-    clampBox(g, t.x0 - 3, 98, t.z0 - 3, t.x1 + 3, 102, t.z1 + 3, P.basaltLight);
+    clampBox(g, t.x0 - 2, 94, t.z0 - 2, t.x1 + 2, 97, t.z1 + 2, P.graniteTrim, 'ashlar');
+    clampBox(g, t.x0 - 3, 98, t.z0 - 3, t.x1 + 3, 102, t.z1 + 3, P.basaltLight, 'ashlar');
     // Heavy cast-iron & bronze chain-saddle housing on top of each tower (y = 100..108)
-    clampBox(g, t.x0 - 2, 103, t.z0 - 2, t.x1 + 2, 108, t.z1 + 2, P.basaltDeep);
+    clampBox(g, t.x0 - 2, 103, t.z0 - 2, t.x1 + 2, 108, t.z1 + 2, P.basaltDeep, 'ashlar');
     // Carve saddle channel slot along X for the heavy suspension chain to ride through
     g.clearBox(t.x0 - 3, 100, cz - 3, t.x1 + 3, 107, cz + 3);
     // Bronze saddle roller & collar plates clasping the chain passage
@@ -527,8 +531,8 @@ function _buildRoomKitBase(ctx = {}) {
     clampBox(g, t.x1 + 1, 99, cz - 5, t.x1 + 3, 105, cz + 5, P.bronzeBright, 'forged_metal');
 
     // Stepped basalt pyramidal cap & forged-iron/bronze Dwarven anvil finial (y = 109..124)
-    clampBox(g, t.x0, 109, t.z0, t.x1, 111, t.z1, P.basaltCap);
-    clampBox(g, cx - 6, 112, cz - 6, cx + 6, 115, cz + 6, P.basaltLight);
+    clampBox(g, t.x0, 109, t.z0, t.x1, 111, t.z1, P.basaltCap, 'ashlar');
+    clampBox(g, cx - 6, 112, cz - 6, cx + 6, 115, cz + 6, P.basaltLight, 'ashlar');
     clampBox(g, cx - 4, 116, cz - 4, cx + 4, 118, cz + 4, P.bronzeDark, 'forged_metal');
     clampBox(g, cx - 2, 119, cz - 2, cx + 2, 121, cz + 2, P.bronzeBright, 'forged_metal');
     clampBox(g, cx, 122, cz, cx, 124, cz, P.ironLight, 'forged_metal');
@@ -537,13 +541,15 @@ function _buildRoomKitBase(ctx = {}) {
   // Overhead Dwarven basalt & bronze transverse portal bridges linking North & South towers
   // West portal at x = 34..50, East portal at x = 173..189 (y = 78..98, z = 34..73)
   for (const [px0, px1] of [[34, 50], [173, 189]]) {
-    clampBox(g, px0, PORTAL_CLEAR_TOP_Y, 34, px1, 96, 73, P.basaltMid);
+    clampBox(g, px0, PORTAL_CLEAR_TOP_Y, 34, px1, 96, 73, P.basaltMid, 'ashlar');
     // Projecting granite coping & bronze cornice trim along the overhead portal beam
-    clampBox(g, px0 - 1, 95, 32, px1 + 1, 97, 75, P.graniteTrim);
+    clampBox(g, px0 - 1, 95, 32, px1 + 1, 97, 75, P.graniteTrim, 'ashlar');
     clampBox(g, px0 - 2, 90, 34, px1 + 2, 92, 73, P.ironDark, 'forged_metal');
     // Carved stone archway underside opening (leaving z = 35..72, y = 39..78 clear for mine carts!)
-    const fPortalLeft = wallFrame(g, 'left', px0);
-    const fPortalRight = wallFrame(g, 'right', px1);
+    const fPortalLeftRaw = wallFrame(g, 'left', px0);
+    const fPortalRightRaw = wallFrame(g, 'right', px1);
+    const fPortalLeft = (u0, v0, d0, u1, v1, d1, c, k) => fPortalLeftRaw(u0, v0, d0, u1, v1, d1, c, k || (c === P.bronzeBright ? 'brass' : 'ashlar'));
+    const fPortalRight = (u0, v0, d0, u1, v1, d1, c, k) => fPortalRightRaw(u0, v0, d0, u1, v1, d1, c, k || (c === P.bronzeBright ? 'brass' : 'ashlar'));
     archRing(fPortalLeft, {
       center: 54,
       spring: 64,
@@ -642,8 +648,8 @@ function _buildRoomKitBase(ctx = {}) {
     [211, 85],
   ]) {
     // Massive granite anchor block plinth grounded to y = 0 beneath each bollard
-    clampBox(g, bx - 7, 0, bz - 7, bx + 7, 32, bz + 7, P.basaltMid);
-    clampBox(g, bx - 8, 28, bz - 8, bx + 8, 32, bz + 8, P.graniteTrim);
+    clampBox(g, bx - 7, 0, bz - 7, bx + 7, 32, bz + 7, P.basaltMid, 'ashlar');
+    clampBox(g, bx - 8, 28, bz - 8, bx + 8, 32, bz + 8, P.graniteTrim, 'ashlar');
     addRivetedBollard(g, bx, 33, bz, P);
   }
 

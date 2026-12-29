@@ -442,6 +442,43 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
 
+
+  const _salTable = [[0x1d1a20, 'stone'], [0x2c272f, 'stone'], [0x3e3842, 'stone'], [0x544b54, 'stone'], [0x61463a, 'scale'], [0x1f191e, 'scale'], [0x231e22, 'scale'], [0x9e2310, 'emissive_rune'], [0xd93c14, 'emissive_rune'], [0xf5731a, 'emissive_rune'], [0xffb830, 'emissive_rune'], [0xfff099, 'emissive_rune'], [0x351d29, 'skin_living'], [0x7d2122, 'skin_living'], [0x344226, 'skin_living'], [0xe3542d, 'skin_living'], [0x363138, 'plaster'], [0xd9cbb4, 'plaster']];
+  const _origBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = sculptFn(g, ...rest);
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = null;
+          if (bn === 'jaw' && rgb === 0xe3542d) mk = 'skin_living';
+          else if (bn === 'jaw' && (rgb === 0x351d29 || rgb === 0x7d2122 || rgb === 0x344226)) mk = 'skin_living';
+          else if (rgb === 0xd93c14 || rgb === 0xfff099 || rgb === 0xf5731a || rgb === 0xffb830 || rgb === 0x9e2310) mk = 'emissive_rune';
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < _salTable.length; j += 1) {
+              const hx = _salTable[j][0];
+              const dr = r - ((hx >> 16) & 255), dg = gr - ((hx >> 8) & 255), db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) { bestDist = d; mk = _salTable[j][1]; }
+            }
+            if (bn !== 'jaw' && mk === 'skin_living' && rgb === 0xe3542d) mk = 'emissive_rune';
+          }
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {

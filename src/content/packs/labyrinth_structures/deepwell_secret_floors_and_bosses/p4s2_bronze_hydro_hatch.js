@@ -357,7 +357,7 @@ function buildWatertightHatchBuffers(lodStep) {
   const fsg = new VoxelCraftGrid(Math.round(20 * SCALE), Math.round(24 * SCALE), Math.round(4 * SCALE), { voxelSizeMeters: VS });
   const sg = createScaledGrid(fsg, SCALE, 20, 24, 4);
   sg.box(0, 0, 0, 19, 23, 3, P_BRONZE_DK, 'forged_metal');
-  sg.box(2, 2, 0, 17, 21, 3, P_VERDIGRIS, 'roof_tile');
+  sg.box(2, 2, 0, 17, 21, 3, P_VERDIGRIS, 'tile');
   // Raised brass pressure boss ring & cross-bolts
   sg.box(0, 10, 0, 19, 13, 3, P_BRONZE, 'forged_metal');
   sg.box(8, 2, 0, 11, 21, 3, P_BRONZE, 'forged_metal');
@@ -465,24 +465,24 @@ function sculptBronzeHydroHatch(g) {
   const PLATE_Y = 52;
 
   // 1. Ground-flush Dark Blue-Slate & Ashlar Hydraulic Plinth (y = 0..6)
-  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_SLATE_DEEP, 'stone_masonry');
-  g.box(10, 2, 10, 102, 4, 91, P_SLATE_MID, 'stone_masonry');
-  g.box(14, 5, 14, 73, FLOOR_Y, 88, P_ASHLAR_LT, 'stone_masonry');
+  g.box(OCC_X0, 0, OCC_Z0, OCC_X1, 1, OCC_Z1, P_SLATE_DEEP, 'ashlar');
+  g.box(10, 2, 10, 102, 4, 91, P_SLATE_MID, 'ashlar');
+  g.box(14, 5, 14, 73, FLOOR_Y, 88, P_ASHLAR_LT, 'ashlar');
 
   // Front (+Z) stepped slate approach stairs (x = 35..58, z = 89..96)
   for (let s = 0; s < 4; s += 1) {
     const sy = FLOOR_Y - s;
-    g.box(35, 2, 89 + s * 2, 58, Math.max(2, sy), 90 + s * 2, (s % 2 === 0) ? P_ASHLAR_LT : P_SLATE_MID, 'stone_masonry');
+    g.box(35, 2, 89 + s * 2, 58, Math.max(2, sy), 90 + s * 2, (s % 2 === 0) ? P_ASHLAR_LT : P_SLATE_MID, 'ashlar');
   }
 
   // 2. Front-Right Dry-Cavity Hydraulic Drainage Basin (x = 74..102, z = 68..91, y = 2..11, ZERO baked water!)
-  g.box(74, 2, 68, 102, 11, 91, P_SLATE_MID, 'stone_masonry');
+  g.box(74, 2, 68, 102, 11, 91, P_SLATE_MID, 'ashlar');
   g.box(75, 11, 69, 101, 11, 90, P_BRONZE_DK, 'forged_metal');
   g.clearBox(77, 3, 71, 99, 11, 88);
 
   // 3. Elevated Side Copper Hydraulic Pressure Reservoir Tank (x = 75..101, z = 28..66, y = 5..54)
   // Heavy riveted stone & iron support cradle
-  g.box(76, 5, 29, 100, 17, 65, P_SLATE_DEEP, 'stone_masonry');
+  g.box(76, 5, 29, 100, 17, 65, P_SLATE_DEEP, 'ashlar');
   g.box(76, 17, 29, 100, 18, 65, P_IRON_DK, 'forged_metal');
   // Tall copper pressure cylinder body with bronze hoop bands
   g.box(77, 19, 30, 99, 50, 64, P_COPPER, 'forged_metal');
@@ -490,7 +490,7 @@ function sculptBronzeHydroHatch(g) {
     g.box(76, hy, 29, 100, hy + 1, 65, P_BRONZE, 'forged_metal');
   }
   // Domed verdigris pressure cap & pressure-relief vent stack (y = 51..58)
-  g.box(79, 51, 32, 97, 54, 62, P_VERDIGRIS, 'roof_tile');
+  g.box(79, 51, 32, 97, 54, 62, P_VERDIGRIS, 'tile');
   g.box(84, 55, 42, 92, 58, 52, P_BRASS_BR, 'forged_metal');
   // East sight-glass water-level slot carved into copper tank
   g.clearBox(97, 26, 44, 100, 42, 50);
@@ -502,13 +502,13 @@ function sculptBronzeHydroHatch(g) {
   g.box(70, 26, 45, 79, 30, 49, P_BRONZE, 'forged_metal');
 
   // 4. Four-Facade Precursor Bronze & Slate Hydraulic Hatch Gatehouse (x = 18..75, z = 20..76, y = 7..52)
-  g.box(18, 7, 20, 75, PLATE_Y, 76, P_SLATE_MID, 'stone_masonry');
+  g.box(18, 7, 20, 75, PLATE_Y, 76, P_SLATE_MID, 'ashlar');
   g.clearBox(23, 7, 25, 70, PLATE_Y - 2, 70);
 
   // Armored corner buttresses & horizontal bronze pressure bands
   for (const px of [15, 69]) {
     for (const pz of [17, 70]) {
-      g.box(px, 7, pz, px + 7, PLATE_Y, pz + 7, P_SLATE_DEEP, 'stone_masonry');
+      g.box(px, 7, pz, px + 7, PLATE_Y, pz + 7, P_SLATE_DEEP, 'ashlar');
       g.box(px, 24, pz, px + 7, 26, pz + 7, P_BRONZE_DK, 'forged_metal');
       g.box(px, 48, pz, px + 7, 50, pz + 7, P_BRONZE, 'forged_metal');
     }
@@ -528,7 +528,7 @@ function sculptBronzeHydroHatch(g) {
 
   // Illuminated Cyan Hydraulic Pressure Rune-Gauge Dial above Portal (x = 41..52, y = 39..48, z = 76..78)
   g.box(41, 39, 75, 52, 48, 77, P_BRONZE, 'forged_metal');
-  g.box(43, 41, 76, 50, 46, 77, P_GAUGE_CREAM, 'plaster_wall');
+  g.box(43, 41, 76, 50, 46, 77, P_GAUGE_CREAM, 'plaster');
   g.box(45, 42, 77, 48, 45, 78, P_HYDRO_RUNE, 'emissive_rune');
 
   // Three Brass-Framed Through-Wall Sight-Glass Windows on Gatehouse
@@ -553,8 +553,8 @@ function sculptBronzeHydroHatch(g) {
   g.box(45, 16, 39, 48, 18, 40, P_HYDRO_RUNE, 'emissive_rune');
   // West engineer bench
   g.box(24, 11, 40, 30, 12, 56, P_BRONZE_DK, 'forged_metal');
-  g.box(25, 7, 42, 29, 10, 44, P_SLATE_DEEP, 'stone_masonry');
-  g.box(25, 7, 52, 29, 10, 54, P_SLATE_DEEP, 'stone_masonry');
+  g.box(25, 7, 42, 29, 10, 44, P_SLATE_DEEP, 'ashlar');
+  g.box(25, 7, 52, 29, 10, 54, P_SLATE_DEEP, 'ashlar');
 
   // 6. Stepped Verdigris-Bronze Vaulted Pump Roof & Rocker-Arm Pylons (y = 52..72, 100% 6-connected)
   g.box(15, 52, 17, 78, 54, 79, P_BRONZE_DK, 'forged_metal');
@@ -567,7 +567,7 @@ function sculptBronzeHydroHatch(g) {
     const x1 = 75 - pad;
     const z0 = 20 + pad;
     const z1 = 76 - pad;
-    g.box(x0, ry0, z0, x1, ry1, z1, (tier % 2 === 0) ? P_VERDIGRIS : P_VERDIGRIS_LT, 'roof_tile');
+    g.box(x0, ry0, z0, x1, ry1, z1, (tier % 2 === 0) ? P_VERDIGRIS : P_VERDIGRIS_LT, 'tile');
     g.box(45, ry0, z0 - 1, 48, ry1 + 1, z1 + 1, P_BRASS_BR, 'forged_metal');
   }
   // Twin iron fulcrum stanchions supporting the overhead hydraulic counterweight rocker arm (y = 62..70)
@@ -657,10 +657,11 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const P_BRONZE_TRIM = paint('metal', 0x9e713f);
   const P_SLATE_TRIM = paint('ashlar', 0x5c6674);
   const P_VERDIGRIS_TRIM = paint('tile', 0x4b7d70);
-  const fFront = wallFrame(fg, 'front', sf(76));
-  const fRear = wallFrame(fg, 'rear', sf(20));
-  const fLeft = wallFrame(fg, 'left', sf(18));
-  const fRight = wallFrame(fg, 'right', sf(75));
+  const _wrapStamp = (st, defKey) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? defKey);
+  const fFront = _wrapStamp(wallFrame(fg, 'front', sf(76)), 'forged_metal');
+  const fRear = _wrapStamp(wallFrame(fg, 'rear', sf(20)), 'ashlar');
+  const fLeft = _wrapStamp(wallFrame(fg, 'left', sf(18)), 'ashlar');
+  const fRight = _wrapStamp(wallFrame(fg, 'right', sf(75)), 'ashlar');
   for (const fx of [sf(34), sf(59)]) {
     steppedPier(fFront, { center: fx, base: sf(7), spring: sf(50), half: 3, stone: P_BRONZE_DK, cap: P_BRASS_BR });
   }
@@ -680,8 +681,8 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     fg.box(fx, sf(51), sf(18), fx + 1, sf(53), sf(19), P_BRONZE_TRIM, 'forged_metal');
   }
   for (let fz = sf(20); fz <= sf(76); fz += 4) {
-    fg.box(sf(16), sf(51), fz, sf(17), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'roof_tile');
-    fg.box(sf(76), sf(51), fz, sf(77), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'roof_tile');
+    fg.box(sf(16), sf(51), fz, sf(17), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'tile');
+    fg.box(sf(76), sf(51), fz, sf(77), sf(53), fz + 1, P_VERDIGRIS_TRIM, 'tile');
   }
   // Re-clear watertight hatch doorway & sight-glass windows cleanly
   g.clearBox(37, 7, 70, 56, 30, 76);

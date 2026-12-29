@@ -504,6 +504,22 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     },
   });
+
+  _w13WrapBones(
+    model,
+    (n) => /leg.*lower|foot|toe|tarsus/i.test(n) ? 'scale' : 'feather',
+    (n, r, g, b, p) => {
+      const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      if (/head|jaw/i.test(n) && (
+        rgb === PALETTE.combRed || rgb === PALETTE.combHi || rgb === PALETTE.combDeep ||
+        rgb === oralPalate || rgb === oralTongue || rgb === oralThroat ||
+        rgb === PALETTE.palate || rgb === PALETTE.tongue || rgb === PALETTE.gum
+      )) return 'skin_living'; // fleshy red comb, wattles, earlobes & oral mucosa
+      if (/beak|bill|jaw|head/i.test(n) && (rgb === PALETTE.beakGold || rgb === PALETTE.beakTip)) return 'plaster'; // golden keratin beak
+      if (/leg.*lower|foot|toe|tarsus/i.test(n)) return rgb === PALETTE.clawHorn ? 'plaster' : 'scale'; // claws plaster, legs/toes scale
+      return p;
+    },
+  );
   const part = sculptor(model);
 
   // 1. Fluffy Barred Rear / Pelvis
@@ -823,3 +839,36 @@ export default ASSET_ENTRY;
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}

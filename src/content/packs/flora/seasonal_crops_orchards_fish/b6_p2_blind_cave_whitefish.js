@@ -279,6 +279,12 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+  _w13WrapBones(
+    kernel,
+    () => 'skin_living',
+    () => 'skin_living',
+  );
+
   const part = sculptor(kernel);
   const sculptOralBone = (name, parent, pivot, lo, hi, drawFn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
@@ -628,7 +634,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 104,
     maxPrimitives: 156,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'alabaster_skin', 'translucent_fin', 'blush_gill']),
+    sharedMaterialKeys: Object.freeze(['skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -661,4 +667,40 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v) continue;
+          const _s = v >>> 24;
+          const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+          if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== _ck) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

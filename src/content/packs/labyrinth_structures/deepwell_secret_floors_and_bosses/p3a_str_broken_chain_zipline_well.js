@@ -100,7 +100,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'dry_basin']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -228,8 +228,8 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // ---------------------------------------------------------------------------
   // 1. Grounded subterranean basalt plinth & drainage apron (y = 0..4)
   // ---------------------------------------------------------------------------
-  clampBox(g, 6, 0, 6, 110, 3, 126, P.basaltDeep);
-  clampBox(g, 8, 4, 8, 108, 4, 124, P.basaltDark);
+  clampBox(g, 6, 0, 6, 110, 3, 126, P.basaltDeep, 'stone');
+  clampBox(g, 8, 4, 8, 108, 4, 124, P.basaltDark, 'ashlar');
   // Outer bevelled rock ledges (occupied X: 2..113 -> center 58, Z: 2..129 -> center 66)
   clampBox(g, 2, 0, 26, 7, 2, 92, P.basaltDeep);
   clampBox(g, 109, 0, 26, 113, 2, 92, P.basaltDeep);
@@ -239,9 +239,9 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // Carved stone drainage channel running from rear shaft wall out to z = 128 culvert
   clampBox(g, SHAFT_CX - 4, 4, 84, SHAFT_CX + 4, 4, 128, P.stoneWet);
   clampClear(g, SHAFT_CX - 2, 3, 86, SHAFT_CX + 2, 4, 128);
-  clampBox(g, SHAFT_CX - 6, 4, 122, SHAFT_CX - 4, 8, 128, P.basaltMid);
-  clampBox(g, SHAFT_CX + 4, 4, 122, SHAFT_CX + 6, 8, 128, P.basaltMid);
-  clampBox(g, SHAFT_CX - 6, 8, 122, SHAFT_CX + 6, 9, 128, P.slateTrim);
+  clampBox(g, SHAFT_CX - 6, 4, 122, SHAFT_CX - 4, 8, 128, P.basaltMid, 'ashlar');
+  clampBox(g, SHAFT_CX + 4, 4, 122, SHAFT_CX + 6, 8, 128, P.basaltMid, 'ashlar');
+  clampBox(g, SHAFT_CX - 6, 8, 122, SHAFT_CX + 6, 9, 128, P.slateTrim, 'ashlar');
 
   // ---------------------------------------------------------------------------
   // 2. Octagonal dry-stone bypass shaft & hollow sump cavity (y = 0..36)
@@ -263,7 +263,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     for (let z = SHAFT_CZ - R_IN; z <= SHAFT_CZ + R_IN; z += 1) {
       for (let x = SHAFT_CX - R_IN; x <= SHAFT_CX + R_IN; x += 1) {
         if (octDist(x - SHAFT_CX, z - SHAFT_CZ) <= R_IN + 1) {
-          g.set(x, y, z, y === FLOOR_V ? P.stoneWet : P.basaltDeep, 1);
+          g.set(x, y, z, y === FLOOR_V ? P.stoneWet : P.basaltDeep, 'stone');
         }
       }
     }
@@ -289,23 +289,23 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
             const block = Math.floor((x + z + course * 5) / 8) % 3;
             col = block === 0 ? P.basaltDark : block === 1 ? P.basaltMid : P.basaltLight;
           }
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, col, 'ashlar');
         }
       }
     }
   }
 
   // Carved inner stone seepage spout on -Z/+X inner wall feeding the shaft_wall_seepage pour
-  clampBox(g, 63, 32, 33, 67, 35, 39, P.slateTrim);
+  clampBox(g, 63, 32, 33, 67, 35, 39, P.slateTrim, 'ashlar');
   clampClear(g, 64, 34, 34, 66, 35, 39);
 
   // Damp moss patches clinging to shaft base and coping crevices
-  clampBox(g, 24, 5, 42, 28, 12, 52, P.mossDeep);
-  clampBox(g, 25, 11, 44, 27, 15, 49, P.mossBright);
-  clampBox(g, 84, 5, 62, 92, 11, 70, P.mossDeep);
-  clampBox(g, 86, 10, 64, 90, 14, 68, P.mossBright);
-  clampBox(g, 40, 35, 22, 48, 37, 25, P.mossBright);
-  clampBox(g, 66, 35, 84, 74, 37, 87, P.mossDeep);
+  clampBox(g, 24, 5, 42, 28, 12, 52, P.mossDeep, 'foliage');
+  clampBox(g, 25, 11, 44, 27, 15, 49, P.mossBright, 'foliage');
+  clampBox(g, 84, 5, 62, 92, 11, 70, P.mossDeep, 'foliage');
+  clampBox(g, 86, 10, 64, 90, 14, 68, P.mossBright, 'foliage');
+  clampBox(g, 40, 35, 22, 48, 37, 25, P.mossBright, 'foliage');
+  clampBox(g, 66, 35, 84, 74, 37, 87, P.mossDeep, 'foliage');
 
   // Stout riveted iron safety stanchions & thick LOD1-solid guard rails
   const stanchions = [
@@ -334,15 +334,15 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
       const t = (y - 16) / (88 - 16);
       const zFront = Math.round(42 + t * 9);
       const zRear = Math.round(66 - t * 9);
-      clampBox(g, gx - 3, y, zFront - 2, gx + 3, y, zFront + 2, P.oakMid);
-      clampBox(g, gx - 3, y, zRear - 2, gx + 3, y, zRear + 2, P.oakDark);
+      clampBox(g, gx - 3, y, zFront - 2, gx + 3, y, zFront + 2, P.oakMid, 'timber');
+      clampBox(g, gx - 3, y, zRear - 2, gx + 3, y, zRear + 2, P.oakDark, 'timber');
       if ((y - 16) % 18 < 3) {
         clampBox(g, gx - 4, y, zFront - 3, gx + 4, y, zFront + 3, P.steelMid, 'forged_metal');
         clampBox(g, gx - 4, y, zRear - 3, gx + 4, y, zRear + 3, P.steelMid, 'forged_metal');
       }
     }
 
-    clampBox(g, gx - 3, 46, 44, gx + 3, 51, 64, P.oakWarm);
+    clampBox(g, gx - 3, 46, 44, gx + 3, 51, 64, P.oakWarm, 'timber');
     clampBox(g, gx - 4, 47, 45, gx + 4, 50, 47, P.steelDark, 'forged_metal');
     clampBox(g, gx - 4, 47, 61, gx + 4, 50, 63, P.steelDark, 'forged_metal');
 
@@ -357,12 +357,12 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   }
 
   // Main overhead gantry crossbeam (x = 14..102, y = 93..103)
-  clampBox(g, 14, 95, 49, 102, 101, 59, P.oakDark);
+  clampBox(g, 14, 95, 49, 102, 101, 59, P.oakDark, 'timber');
   clampBox(g, 14, 101, 48, 102, 103, 60, P.steelDark, 'forged_metal');
   clampBox(g, 14, 93, 48, 102, 95, 60, P.steelMid, 'forged_metal');
   for (let i = 0; i <= 14; i += 1) {
-    clampBox(g, 21 + i, 78 + i, 52, 24 + i, 81 + i, 56, P.oakWarm);
-    clampBox(g, 92 - i, 78 + i, 52, 95 - i, 81 + i, 56, P.oakWarm);
+    clampBox(g, 21 + i, 78 + i, 52, 24 + i, 81 + i, 56, P.oakWarm, 'timber');
+    clampBox(g, 92 - i, 78 + i, 52, 95 - i, 81 + i, 56, P.oakWarm, 'timber');
   }
   clampBox(g, 22, 86, 51, 30, 94, 57, P.steelRust, 'forged_metal');
   clampBox(g, 86, 86, 51, 94, 94, 57, P.steelRust, 'forged_metal');
@@ -475,38 +475,39 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // 7. Expedition warning lantern post (amber glazed glass, zero emissive) & supply crate
   // ---------------------------------------------------------------------------
   clampBox(g, 12, 4, 12, 20, 8, 20, P.basaltMid);
-  clampBox(g, 14, 8, 14, 18, 72, 18, P.oakDark);
+  clampBox(g, 14, 8, 14, 18, 72, 18, P.oakDark, 'timber');
   clampBox(g, 15, 72, 15, 17, 74, 17, P.steelMid, 'forged_metal');
-  clampBox(g, 16, 66, 15, 29, 69, 17, P.oakWarm);
-  clampBox(g, 18, 61, 15, 23, 66, 17, P.oakMid);
+  clampBox(g, 16, 66, 15, 29, 69, 17, P.oakWarm, 'timber');
+  clampBox(g, 18, 61, 15, 23, 66, 17, P.oakMid, 'timber');
 
   // Red & ochre expedition hazard warning plaque mounted on lantern post
-  clampBox(g, 11, 40, 12, 21, 50, 14, P.warnRed);
-  clampBox(g, 13, 42, 11, 19, 48, 12, P.warnOchre);
-  clampBox(g, 15, 44, 11, 17, 46, 11, P.warnRed);
+  clampBox(g, 11, 40, 12, 21, 50, 14, P.warnRed, 'timber');
+  clampBox(g, 13, 42, 11, 19, 48, 12, P.warnOchre, 'timber');
+  clampBox(g, 15, 44, 11, 17, 46, 11, P.warnRed, 'timber');
 
   // Hanging caged expedition lantern (stout 2x2 hanger & matte amber-horn glass)
   clampBox(g, 26, 62, 15, 28, 67, 17, P.steelDark, 'forged_metal');
   clampBox(g, 24, 60, 13, 30, 62, 19, P.steelMid, 'forged_metal');
   clampBox(g, 24, 50, 13, 30, 52, 19, P.steelMid, 'forged_metal');
-  clampBox(g, 25, 52, 14, 29, 60, 18, P.lanternAmber, 1);
-  clampBox(g, 26, 54, 15, 28, 58, 17, P.lanternCream, 1);
+  clampBox(g, 25, 52, 14, 29, 60, 18, P.lanternAmber, 'glaze');
+  clampBox(g, 26, 54, 15, 28, 58, 17, P.lanternCream, 'emissive_rune');
   for (const [bx, bz] of [[24, 13], [29, 13], [24, 18], [29, 18]]) {
     clampBox(g, bx, 52, bz, bx + 1, 60, bz + 1, P.steelDark, 'forged_metal');
   }
 
   // Iron-bound expedition supply crate & coiled haul rope on rear-left deck
-  clampBox(g, 14, 5, 96, 30, 17, 112, P.crateWood);
+  clampBox(g, 14, 5, 96, 30, 17, 112, P.crateWood, 'timber');
   clampBox(g, 14, 5, 96, 30, 6, 112, P.steelDark, 'forged_metal');
   clampBox(g, 14, 16, 96, 30, 17, 112, P.steelDark, 'forged_metal');
-  clampBox(g, 16, 18, 98, 28, 19, 110, P.oakPale);
-  clampBox(g, 20, 5, 84, 30, 8, 94, P.ropeTan);
+  clampBox(g, 16, 18, 98, 28, 19, 110, P.oakPale, 'timber');
+  clampBox(g, 20, 5, 84, 30, 8, 94, P.ropeTan, 'fabric');
   clampClear(g, 23, 5, 87, 27, 8, 91);
 
   // ---------------------------------------------------------------------------
   // 8. Painted ArchitecturalRelief pilasters on rear anchor block (z = 121..125, inside outer ledge z = 129)
   // ---------------------------------------------------------------------------
-  const rearAnchorStamp = wallFrame(g, 'front', 121);
+  const rearAnchorStampRaw = wallFrame(g, 'front', 121);
+  const rearAnchorStamp = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => rearAnchorStampRaw(u0, v0, d0, u1, v1, d1, col, key);
   const ashlarStone = paint('ashlar', P.basaltMid);
   const ashlarTrim = paint('ashlar', P.slateTrim);
   steppedPier(rearAnchorStamp, { center: 44, base: 4, spring: 20, half: 2, stone: ashlarStone, trim: ashlarTrim });

@@ -530,6 +530,46 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
       lodStep: 2,
     }
   );
+
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+  kernel.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x1f2b29, 'scale'], [0x2f423f, 'scale'], [0x3f5954, 'scale'], [0x486660, 'scale'], [0x52736d, 'scale'], [0x5d827b, 'scale'], [0x68918a, 'scale'], [0x84b5ad, 'scale'], [0x99d4c9, 'scale'], [0xc2d9d4, 'scale'], [0xc4fff2, 'emissive_rune'], [0xf4faf8, 'plaster'], [0x243330, 'skin_living'], [0x4c6e66, 'skin_living'], [0x688f86, 'skin_living'], [0x8cb8ae, 'skin_living'], [0x1a2422, 'plaster'], [0x7da39c, 'plaster']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
     if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
@@ -1081,7 +1121,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 172,
     maxPrimitives: 240,
-    sharedMaterialKeys: Object.freeze(['scale_chitin', 'jade_scale', 'wind_membrane', 'windblade_horn']),
+    sharedMaterialKeys: Object.freeze(['scale', 'plaster', 'stone', 'fabric', 'emissive_rune', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

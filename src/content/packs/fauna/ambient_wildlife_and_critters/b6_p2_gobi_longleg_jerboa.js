@@ -58,14 +58,14 @@ const FUR_BUFF = paint('fur', 0xe6c896);
 const FUR_WHITE = paint('fur', 0xf6f3ea);
 const TUFT_BLACK = paint('fur', 0x1c1a1c);
 const EAR_PINK = paint('fur', 0xe8b2a8);
-const LEG_SAND = paint('ashlar', 0xd8a888);
+const LEG_SAND = paint('fur', 0xd8a888);
 const NOSE_PINK = 0xe29292;
 const EYE_BLACK = 0x141216;
 const EYE_IRIS_GOLD = 0xf5b82e;
 const EYE_IRIS_AMBER = 0xd9961e;
 const EYE_GLINT = 0xfff5d6;
 const INCISOR_WHITE = 0xf8f5eb;
-const CLAW_DARK = paint('ashlar', 0x56463c);
+const CLAW_DARK = paint('plaster', 0x56463c);
 
 const ORAL_GUM = 0xc27078;
 const ORAL_PALATE = 0xd6848c;
@@ -421,6 +421,51 @@ export function build(ctx = {}) {
       }
     },
   });
+
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = builder.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  builder.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = ((n) => (/claw/.test(n) ? 'plaster' : 'fur'))(name);
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = ((n, r, g, b, base) => {
+      const rgb = (r << 16) | (g << 8) | b;
+      if (rgb === 0xf8f5eb || rgb === 0x56463c) return 'plaster'; // incisor / claw
+      if (rgb === 0xe29292 || rgb === 0xc27078 || rgb === 0xd6848c || rgb === 0xe8949c) return 'skin_living'; // nose / oral
+      if (rgb === 0xe8b2a8 && /ear/.test(n)) return 'skin_living'; // inner ear skin
+      if (rgb === 0x1c1a1c) return 'fur'; // tail tuft / dark fur
+      if (rgb === 0xd6b078 || rgb === 0xb88b52 || rgb === 0xe6c896 || rgb === 0xf6f3ea || rgb === 0xd8a888) return 'fur';
+      return base;
+    })(name, r, gr, b, primaryMat);
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
 
   const add = sculptor(builder);
   const addEye = (name, parent, pivot, lo, hi, fn) =>

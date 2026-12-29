@@ -6,15 +6,15 @@
  * Sculpted Iron-Claw Stand Oxhorn Cup of Northern Spiced Rye Firewater
  * (`铁座牛角杯北境烈性黑麦烧酒` / `Iron-Stand Oxhorn Cup Northern Spiced Rye Firewater`):
  * - Heavy charred-pine tavern plank tray with hammered black-iron corner brackets
- *   grounded strictly flush at y = 0 (`matte_voxel`, `metallic_forged`).
+ *   grounded strictly flush at y = 0 (`timber`, `iron`).
  * - Three-claw forged black-iron cradle stand holding a sweeping dark-brown
  *   steppe oxhorn drinking cup with natural bone striations, riveted forged-iron
- *   rim collar, and a mid-horn iron rune hoop inlaid with warm ember-amber runes
- *   (`metallic_forged`, `matte_voxel`, `emissive_rune`).
- * - Brimming with fiery amber spiced rye firewater (`translucent_crystal`)
- *   garnished with frost-pine needle sprigs.
+ *   rim collar, brass rivets, and a mid-horn iron rune hoop inlaid with warm
+ *   ember-amber runes (`iron`, `scale`, `plaster`, `brass`, `emissive_rune`).
+ * - Dry hollow oxhorn drinking cavity (`dryShellOnly: true`, zero static baked
+ *   drink fill or floating garnish inside the empty horn cup).
  * - Accompanied on the wooden tray by thick rustic dark rye bread chunks and
- *   fanned slices of air-dried smoked meat (`matte_voxel`).
+ *   fanned slices of air-dried smoked meat (`plaster`, `fur`).
  */
 
 import {
@@ -43,7 +43,17 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
-  thermal: Object.freeze({ state: 'warm', foodSurfaceY: 0.186 }),
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'oxhorn_cup_main',
+      capacityLiters: 0.45,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
+  thermal: Object.freeze({ state: 'ambient', foodSurfaceY: 0.186 }),
   serving: Object.freeze({ portions: 1, style: 'iron_stand_oxhorn_tray' }),
 });
 
@@ -113,7 +123,7 @@ function buildNorthernPlankTray(g, pal) {
           ((x <= minX + 3 || x >= maxX - 3) && (z <= minZ + 3 || z >= maxZ - 3));
         if (isCornerIron) {
           const isRivet = (x === minX + 2 || x === maxX - 2) && (z === minZ + 2 || z === maxZ - 2);
-          setSafe(g, x, y, z, isRivet ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, isRivet ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z), 'iron');
           continue;
         }
 
@@ -122,7 +132,7 @@ function buildNorthernPlankTray(g, pal) {
         const col = y === 0 || isBorder || isSeam
           ? pal.trayDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.6 ? pal.trayWarm(x, y, z) : pal.trayBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -161,7 +171,7 @@ function buildIronClawStand(g, pal) {
         const x = sx + dx;
         const z = sz + dz;
         const col = y === 5 ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'iron');
       }
     }
   }
@@ -178,9 +188,9 @@ function buildIronClawStand(g, pal) {
           if (Math.abs(dx) + Math.abs(dz) > 1) continue;
           const x = cx + dx;
           const z = cz + dz;
-          setSafe(g, x, 3, z, pal.ironDark(x, 3, z), 'metallic_forged');
+          setSafe(g, x, 3, z, pal.ironDark(x, 3, z), 'iron');
           if (cy === 4) {
-            setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'metallic_forged');
+            setSafe(g, x, 4, z, pal.ironEdge(x, 4, z), 'iron');
           }
         }
       }
@@ -196,8 +206,8 @@ function buildIronClawStand(g, pal) {
     // Central riser stem
     for (let y = 5; y <= yk.yTop - 5; y += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
-        setSafe(g, yk.xBase, y, sz + dz, pal.ironForged(yk.xBase, y, sz + dz), 'metallic_forged');
-        setSafe(g, yk.xBase - 1, y, sz + dz, pal.ironDark(yk.xBase - 1, y, sz + dz), 'metallic_forged');
+        setSafe(g, yk.xBase, y, sz + dz, pal.ironForged(yk.xBase, y, sz + dz), 'iron');
+        setSafe(g, yk.xBase - 1, y, sz + dz, pal.ironDark(yk.xBase - 1, y, sz + dz), 'iron');
       }
     }
     // Curved U-cradle prongs wrapping +/-Z around the horn
@@ -209,16 +219,16 @@ function buildIronClawStand(g, pal) {
         const x = yk.xBase + dx;
         const isTip = Math.abs(a) >= 10;
         const col = isTip ? pal.ironEdge(x, py, pz) : pal.ironForged(x, py, pz);
-        setSafe(g, x, py, pz, col, 'metallic_forged');
-        setSafe(g, x, py - 1, pz, pal.ironDark(x, py - 1, pz), 'metallic_forged');
+        setSafe(g, x, py, pz, col, 'iron');
+        setSafe(g, x, py - 1, pz, pal.ironDark(x, py - 1, pz), 'iron');
       }
     }
   }
 }
 
 /**
- * Sculpts the sweeping steppe oxhorn drinking cup with forged-iron rim collar,
- * rune-inlaid mid-hoop, fiery amber rye firewater surface, and frost-pine sprigs.
+ * Sculpts the dry hollow sweeping steppe oxhorn drinking cup with forged-iron
+ * rim collar and rune-inlaid mid-hoop (`dryShellOnly: true`).
  */
 function buildOxhornCup(g, pal) {
   const steps = 110;
@@ -255,13 +265,13 @@ function buildOxhornCup(g, pal) {
         const ang = Math.atan2(b, a);
 
         if (isTipCap) {
-          setSafe(g, x, y, z, pal.ironEdge(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, pal.ironEdge(x, y, z), 'iron');
         } else if (isRimCollar) {
           const isRivet = t >= 0.93 && t <= 0.96 && Math.abs(Math.sin(ang * 4)) < 0.16 && d >= rOut - 0.9;
           const col = isRivet
             ? pal.brassAccent(x, y, z)
             : (t > 0.97 ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z));
-          setSafe(g, x, y, z, col, 'metallic_forged');
+          setSafe(g, x, y, z, col, isRivet ? 'brass' : 'iron');
         } else if (isRuneBand) {
           // Forged iron hoop with glowing ember-amber rune glyphs around the front & sides
           const isMidBand = t >= 0.57 && t <= 0.61;
@@ -271,28 +281,28 @@ function buildOxhornCup(g, pal) {
             setSafe(g, x, y, z, pal.runeEmber(x, y, z), 'emissive_rune');
           } else {
             const col = (t < 0.555 || t > 0.625) ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z);
-            setSafe(g, x, y, z, col, 'metallic_forged');
+            setSafe(g, x, y, z, col, 'iron');
           }
         } else {
           // Polished oxhorn with natural dark tip -> warm umber/bone striations
           const ribWave = Math.sin(t * 42 + ang * 2);
           let col;
+          let mat = 'plaster';
           if (t < 0.28) {
             col = pal.hornTip(x, y, z);
           } else if (ribWave > 0.55 && t > 0.42) {
             col = pal.hornBoneStreak(x, y, z);
+            mat = 'plaster';
           } else {
             col = hash3(x, y, z) > 0.65 ? pal.hornWarm(x, y, z) : pal.hornDark(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, mat);
         }
       }
     }
   }
 
-  // 2. Carve upper interior cavity of horn mouth & fill with fiery amber rye firewater
-  const mouthCenter = hornPoint(0.95);
-  const liquidY = 30;
+  // 2. Carve dry hollow interior cavity of the oxhorn mouth (zero static drink fill)
   for (let i = Math.floor(steps * 0.52); i <= steps; i += 1) {
     const t = i / steps;
     const p = hornPoint(t);
@@ -314,27 +324,9 @@ function buildOxhornCup(g, pal) {
         const y = Math.round(p.y + ny * a);
         const z = Math.round(HORN_Z + b);
         if (x < 0 || x >= GRID_W || y < 0 || y >= GRID_H || z < 0 || z >= GRID_D) continue;
-        if (y > liquidY) {
-          g.clear(x, y, z);
-        } else if (y >= liquidY - 2) {
-          const h = hash3(x, y, z);
-          const col = h > 0.68 ? pal.firewaterGold(x, y, z) : pal.firewaterAmber(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
-        } else {
-          setSafe(g, x, y, z, pal.firewaterDeep(x, y, z), 'matte_voxel');
-        }
+        g.clear(x, y, z);
       }
     }
-  }
-
-  // 3. Frost-pine sprig & tiny spice clove floating near the fiery amber rim (gy = 30..32)
-  const mx = Math.round(mouthCenter.x);
-  const pinePts = [
-    [-2, 31, -1], [-1, 31, 0], [0, 31, 0], [1, 31, 1],
-    [-1, 32, -2], [0, 32, -1], [1, 32, 0], [2, 31, 0],
-  ];
-  for (const [dx, y, dz] of pinePts) {
-    setSafe(g, mx + dx, y, HORN_Z + dz, pal.pineNeedle(mx + dx, y, HORN_Z + dz), 'matte_voxel');
   }
 }
 
@@ -367,7 +359,7 @@ function buildRyeBreadAndSmokedMeat(g, pal) {
           } else {
             col = hash3(x, y, z) > 0.7 ? pal.ryeSeed(x, y, z) : pal.ryeCrumb(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -392,7 +384,7 @@ function buildRyeBreadAndSmokedMeat(g, pal) {
           const col = isEdge
             ? pal.meatBark(x, y, z)
             : (isMarble ? pal.meatFat(x, y, z) : pal.meatSmoked(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -406,6 +398,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
 
   const pal = {
     trayBase: paint('timber', 0x543824),
@@ -424,18 +418,13 @@ export function build(id = ASSET_ID, ctx = {}) {
 
     runeEmber: paint('glaze', 0xff8a24),
 
-    firewaterAmber: paint('glaze', 0xd46211),
-    firewaterGold: paint('glaze', 0xffaa2b),
-    firewaterDeep: paint('glaze', 0x802e06),
-    pineNeedle: paint('plaster', 0x2f6b3c),
-
-    ryeCrust: paint('timber', 0x3d2415),
-    ryeCrumb: paint('timber', 0x78543a),
+    ryeCrust: paint('plaster', 0x3d2415),
+    ryeCrumb: paint('plaster', 0x78543a),
     ryeSeed: paint('plaster', 0x9e7d5e),
     ryeFlour: paint('plaster', 0xdcd2be),
 
     meatSmoked: paint('plaster', 0x7a221d),
-    meatBark: paint('timber', 0x3b120e),
+    meatBark: paint('plaster', 0x3b120e),
     meatFat: paint('plaster', 0xe0c8b0),
   };
 
@@ -445,7 +434,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Forged black-iron three-claw cradle stand
   buildIronClawStand(g, pal);
 
-  // 3. Curved oxhorn drinking cup with iron rim, rune hoop & fiery rye firewater
+  // 3. Dry hollow curved oxhorn drinking cup with iron rim & rune hoop
   buildOxhornCup(g, pal);
 
   // 4. Rustic dark rye bread chunks & air-dried smoked meat slices
@@ -522,7 +511,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['iron', 'timber', 'plaster', 'brass', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

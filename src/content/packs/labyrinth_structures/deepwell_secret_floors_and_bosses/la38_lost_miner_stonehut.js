@@ -180,33 +180,33 @@ function shiftHandleY(handle, shiftY) {
 }
 
 function buildRubblePier(g, cx, cz, y0, y1, halfW) {
-  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, PALETTE.rubbleDark);
-  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, PALETTE.rubbleMid);
-  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, PALETTE.rubbleLight);
+  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, PALETTE.rubbleDark, 'stone');
+  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, PALETTE.rubbleMid, 'stone');
+  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, PALETTE.rubbleLight, 'ashlar');
 }
 
 function buildStormLantern(g, cx, cy, cz) {
-  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
-  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.ironRust, 'metal');
-  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'iron');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.ironRust, 'iron');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'iron');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
-      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'iron');
     }
   }
-  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampStorm, 'emissive_lamp');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampStorm, 'emissive_rune');
 }
 
 function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.pitWoodDark);
-  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.rubbleLight);
-  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.pitWoodDark);
-  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, PALETTE.pitWoodMid);
-  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.pitWoodDark);
-  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.pitWoodDark);
-  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.pitWoodMid);
-  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.pitWoodMid);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.pitWoodDark, 'timber');
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.rubbleLight, 'ashlar');
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.pitWoodDark, 'timber');
+  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, PALETTE.pitWoodMid, 'timber');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.pitWoodDark, 'timber');
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.pitWoodDark, 'timber');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.pitWoodMid, 'timber');
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.pitWoodMid, 'timber');
 
   paneRecords.push({
     x: wx,
@@ -221,14 +221,14 @@ function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords)
 
 function carveMullionedWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.pitWoodDark);
-  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.rubbleLight);
-  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.pitWoodDark);
-  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, PALETTE.pitWoodMid);
-  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.pitWoodDark);
-  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.pitWoodDark);
-  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.pitWoodMid);
-  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.pitWoodMid);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.pitWoodDark, 'timber');
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.rubbleLight, 'ashlar');
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.pitWoodDark, 'timber');
+  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, PALETTE.pitWoodMid, 'timber');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.pitWoodDark, 'timber');
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.pitWoodDark, 'timber');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.pitWoodMid, 'timber');
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.pitWoodMid, 'timber');
 
   paneRecords.push({
     x: wx,
@@ -280,30 +280,30 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Rubble-Masonry Plinth & Grounded Embankment (100% solid down to gy = 0)
-  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.rubbleDark);
-  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.rubbleMid);
-  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.rubbleLight);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.rubbleDark, 'stone');
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.rubbleMid, 'stone');
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.rubbleLight, 'ashlar');
   for (let gx = A + 6; gx <= B - 6; gx += 14) {
-    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, PALETTE.rubbleMid);
-    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, PALETTE.rubbleMid);
+    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, PALETTE.rubbleMid, 'stone');
+    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, PALETTE.rubbleMid, 'stone');
   }
   for (let gz = C + 6; gz <= D_WALL - 6; gz += 14) {
-    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, PALETTE.rubbleMid);
-    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, PALETTE.rubbleMid);
+    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, PALETTE.rubbleMid, 'stone');
+    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, PALETTE.rubbleMid, 'stone');
   }
 
   // Abandoned Mine-Cart Rail Stub along Right Exterior Flank (grounded rubble bed gy = 0..GRADE + 2)
-  g.box(B + 4, 0, C + 10, B + 18, GRADE + 2, D_WALL - 10, PALETTE.rubbleDark);
+  g.box(B + 4, 0, C + 10, B + 18, GRADE + 2, D_WALL - 10, PALETTE.rubbleDark, 'stone');
   for (let tz = C + 14; tz <= D_WALL - 14; tz += 8) {
-    g.box(B + 6, GRADE + 3, tz - 1, B + 16, GRADE + 3, tz + 1, PALETTE.pitWoodDark);
+    g.box(B + 6, GRADE + 3, tz - 1, B + 16, GRADE + 3, tz + 1, PALETTE.pitWoodDark, 'timber');
   }
   // Twin rusted iron rails & timber end-bumper
-  g.box(B + 8, GRADE + 4, C + 14, B + 9, GRADE + 4, D_WALL - 14, PALETTE.ironRust, 'metal');
-  g.box(B + 13, GRADE + 4, C + 14, B + 14, GRADE + 4, D_WALL - 14, PALETTE.ironRust, 'metal');
-  g.box(B + 6, GRADE + 3, C + 12, B + 16, GRADE + 10, C + 15, PALETTE.pitWoodMid);
+  g.box(B + 8, GRADE + 4, C + 14, B + 9, GRADE + 4, D_WALL - 14, PALETTE.ironRust, 'iron');
+  g.box(B + 13, GRADE + 4, C + 14, B + 14, GRADE + 4, D_WALL - 14, PALETTE.ironRust, 'iron');
+  g.box(B + 6, GRADE + 3, C + 12, B + 16, GRADE + 10, C + 15, PALETTE.pitWoodMid, 'timber');
 
   // Interior stone-and-plank floor
-  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.plankPatch);
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.plankPatch, 'timber');
 
   // 2. Front Porch, Grounded Stone Steps, Firewood Lean-To & Pickaxe/Shovel Tool Rack
   const PORCH_Z0 = D_WALL + 2;
@@ -311,63 +311,63 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const px of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
     buildRubblePier(g, px, PORCH_Z1 - 2, 0, FLOOR_Y - 1, 3);
   }
-  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, PALETTE.rubbleDark);
-  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, PALETTE.pitWoodMid);
+  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, PALETTE.rubbleDark, 'stone');
+  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, PALETTE.pitWoodMid, 'timber');
   for (let s = 0; s < 5; s++) {
     const syTop = FLOOR_Y - s * 4;
     const szStart = PORCH_Z1 + 1 + s * 2;
     const szEnd = PORCH_Z1 + 3 + s * 2;
-    g.box(MID_X - 15, 0, szStart, MID_X + 15, Math.max(2, syTop), szEnd, s % 2 === 0 ? PALETTE.rubbleMid : PALETTE.rubbleLight);
+    g.box(MID_X - 15, 0, szStart, MID_X + 15, Math.max(2, syTop), szEnd, s % 2 === 0 ? PALETTE.rubbleMid : PALETTE.rubbleLight, s % 2 === 0 ? 'stone' : 'ashlar');
   }
   for (const px of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
-    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, PALETTE.pitWoodDark);
+    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, PALETTE.pitWoodDark, 'timber');
     for (let k = 0; k < 10; k++) {
-      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, PALETTE.pitWoodMid);
+      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, PALETTE.pitWoodMid, 'timber');
     }
   }
-  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, PALETTE.pitWoodDark);
+  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, PALETTE.pitWoodDark, 'timber');
 
   // Firewood stack sheltered under left side of porch
   for (let row = 0; row < 5; row++) {
-    g.box(A + 8, FLOOR_Y + 1 + row * 2, PORCH_Z0 + 3, A + 30, FLOOR_Y + 2 + row * 2, PORCH_Z0 + 13, row % 2 === 0 ? PALETTE.pitWoodDark : PALETTE.pitWoodWarm);
+    g.box(A + 8, FLOOR_Y + 1 + row * 2, PORCH_Z0 + 3, A + 30, FLOOR_Y + 2 + row * 2, PORCH_Z0 + 13, row % 2 === 0 ? PALETTE.pitWoodDark : PALETTE.pitWoodWarm, 'timber');
   }
   // Pickaxe & Shovel Tool Rack on right side of porch
   const TRX = B - 26;
   const TRZ = PORCH_Z0 + 4;
-  g.box(TRX, FLOOR_Y + 1, TRZ, TRX + 2, FLOOR_Y + 18, TRZ + 2, PALETTE.pitWoodDark);
-  g.box(TRX + 16, FLOOR_Y + 1, TRZ, TRX + 18, FLOOR_Y + 18, TRZ + 2, PALETTE.pitWoodDark);
-  g.box(TRX, FLOOR_Y + 14, TRZ, TRX + 18, FLOOR_Y + 16, TRZ + 2, PALETTE.pitWoodMid);
+  g.box(TRX, FLOOR_Y + 1, TRZ, TRX + 2, FLOOR_Y + 18, TRZ + 2, PALETTE.pitWoodDark, 'timber');
+  g.box(TRX + 16, FLOOR_Y + 1, TRZ, TRX + 18, FLOOR_Y + 18, TRZ + 2, PALETTE.pitWoodDark, 'timber');
+  g.box(TRX, FLOOR_Y + 14, TRZ, TRX + 18, FLOOR_Y + 16, TRZ + 2, PALETTE.pitWoodMid, 'timber');
   for (let tx = TRX + 4; tx <= TRX + 14; tx += 5) {
-    g.box(tx, FLOOR_Y + 1, TRZ + 2, tx + 1, FLOOR_Y + 17, TRZ + 3, PALETTE.pitWoodWarm);
-    g.box(tx - 2, FLOOR_Y + 16, TRZ + 2, tx + 3, FLOOR_Y + 17, TRZ + 3, PALETTE.ironRust, 'metal');
+    g.box(tx, FLOOR_Y + 1, TRZ + 2, tx + 1, FLOOR_Y + 17, TRZ + 3, PALETTE.pitWoodWarm, 'timber');
+    g.box(tx - 2, FLOOR_Y + 16, TRZ + 2, tx + 3, FLOOR_Y + 17, TRZ + 3, PALETTE.ironRust, 'iron');
   }
 
   // 3. Rough-Hewn Rubble Stone Walls with Salvaged Adit-Timber Braces (FLOOR_Y..PLATE)
-  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.rubbleMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.rubbleMid);
-  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.rubbleMid);
-  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.rubbleMid);
+  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.rubbleMid, 'stone');
+  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.rubbleMid, 'stone');
+  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.rubbleMid, 'stone');
+  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.rubbleMid, 'stone');
 
   // Horizontal salvaged adit-timber tie-beams & stone quoins
-  for (const [bandY, bandCol] of [
-    [FLOOR_Y + 2, PALETTE.rubbleLight],
-    [MID_Y - 1, PALETTE.pitWoodDark],
-    [PLATE - 2, PALETTE.pitWoodDark],
+  for (const [bandY, bandCol, bandMat] of [
+    [FLOOR_Y + 2, PALETTE.rubbleLight, 'ashlar'],
+    [MID_Y - 1, PALETTE.pitWoodDark, 'timber'],
+    [PLATE - 2, PALETTE.pitWoodDark, 'timber'],
   ]) {
-    g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol);
-    g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
-    g.box(A - 2, bandY, C - 2, A + 2, bandY + 2, D_WALL + 2, bandCol);
-    g.box(B - 2, bandY, C - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
+    g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol, bandMat);
+    g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
+    g.box(A - 2, bandY, C - 2, A + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
+    g.box(B - 2, bandY, C - 2, B + 2, bandY + 2, D_WALL + 2, bandCol, bandMat);
   }
 
   // Heavy salvaged pit-prop pilasters & angled reinforcement struts on all 4 facades
   for (const px of [A + 20, A + 42, MID_X - 16, MID_X + 16, B - 42, B - 20]) {
-    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, PALETTE.pitWoodDark);
-    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.pitWoodDark);
+    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, PALETTE.pitWoodDark, 'timber');
+    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.pitWoodDark, 'timber');
   }
   for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
-    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, PALETTE.pitWoodDark);
-    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, PALETTE.pitWoodDark);
+    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, PALETTE.pitWoodDark, 'timber');
+    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, PALETTE.pitWoodDark, 'timber');
   }
   for (const [cx, cz] of [
     [A, C],
@@ -378,23 +378,24 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     buildRubblePier(g, cx, cz, 0, FLOOR_Y + 4, 6);
     for (let qy = FLOOR_Y + 4; qy < PLATE; qy += 6) {
       const w = (qy / 6) % 2 === 0 ? 5 : 4;
-      g.box(cx - w, qy, cz - w, cx + w, qy + 4, cz + w, (qy / 6) % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark);
+      g.box(cx - w, qy, cz - w, cx + w, qy + 4, cz + w, (qy / 6) % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark, (qy / 6) % 2 === 0 ? 'ashlar' : 'stone');
     }
   }
   // Angled pit-timber reinforcement braces against lower walls
   for (let d = 0; d < 10; d++) {
-    g.box(A + 6 + d, FLOOR_Y + 6 + d * 2, D_WALL + 1, A + 8 + d, FLOOR_Y + 8 + d * 2, D_WALL + 2, PALETTE.pitWoodWarm);
-    g.box(B - 8 - d, FLOOR_Y + 6 + d * 2, D_WALL + 1, B - 6 - d, FLOOR_Y + 8 + d * 2, D_WALL + 2, PALETTE.pitWoodWarm);
-    g.box(A + 6 + d, FLOOR_Y + 6 + d * 2, C - 2, A + 8 + d, FLOOR_Y + 8 + d * 2, C - 1, PALETTE.pitWoodWarm);
-    g.box(B - 8 - d, FLOOR_Y + 6 + d * 2, C - 2, B - 6 - d, FLOOR_Y + 8 + d * 2, C - 1, PALETTE.pitWoodWarm);
-    g.box(A - 2, FLOOR_Y + 6 + d * 2, C + 6 + d, A - 1, FLOOR_Y + 8 + d * 2, C + 8 + d, PALETTE.pitWoodWarm);
-    g.box(A - 2, FLOOR_Y + 6 + d * 2, D_WALL - 8 - d, A - 1, FLOOR_Y + 8 + d * 2, D_WALL - 6 - d, PALETTE.pitWoodWarm);
-    g.box(B + 1, FLOOR_Y + 6 + d * 2, C + 6 + d, B + 2, FLOOR_Y + 8 + d * 2, C + 8 + d, PALETTE.pitWoodWarm);
-    g.box(B + 1, FLOOR_Y + 6 + d * 2, D_WALL - 8 - d, B + 2, FLOOR_Y + 8 + d * 2, D_WALL - 6 - d, PALETTE.pitWoodWarm);
+    g.box(A + 6 + d, FLOOR_Y + 6 + d * 2, D_WALL + 1, A + 8 + d, FLOOR_Y + 8 + d * 2, D_WALL + 2, PALETTE.pitWoodWarm, 'timber');
+    g.box(B - 8 - d, FLOOR_Y + 6 + d * 2, D_WALL + 1, B - 6 - d, FLOOR_Y + 8 + d * 2, D_WALL + 2, PALETTE.pitWoodWarm, 'timber');
+    g.box(A + 6 + d, FLOOR_Y + 6 + d * 2, C - 2, A + 8 + d, FLOOR_Y + 8 + d * 2, C - 1, PALETTE.pitWoodWarm, 'timber');
+    g.box(B - 8 - d, FLOOR_Y + 6 + d * 2, C - 2, B - 6 - d, FLOOR_Y + 8 + d * 2, C - 1, PALETTE.pitWoodWarm, 'timber');
+    g.box(A - 2, FLOOR_Y + 6 + d * 2, C + 6 + d, A - 1, FLOOR_Y + 8 + d * 2, C + 8 + d, PALETTE.pitWoodWarm, 'timber');
+    g.box(A - 2, FLOOR_Y + 6 + d * 2, D_WALL - 8 - d, A - 1, FLOOR_Y + 8 + d * 2, D_WALL - 6 - d, PALETTE.pitWoodWarm, 'timber');
+    g.box(B + 1, FLOOR_Y + 6 + d * 2, C + 6 + d, B + 2, FLOOR_Y + 8 + d * 2, C + 8 + d, PALETTE.pitWoodWarm, 'timber');
+    g.box(B + 1, FLOOR_Y + 6 + d * 2, D_WALL - 8 - d, B + 2, FLOOR_Y + 8 + d * 2, D_WALL - 6 - d, PALETTE.pitWoodWarm, 'timber');
   }
 
   // 4. Front Arched Rough-Stone Doorway using wallFrame + steppedPier + archRing
-  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const _frontRaw = wallFrame(g, 'front', D_WALL);
+  const frontStamp = (u0, v0, d0, u1, v1, d1, color, key = 'stone') => _frontRaw(u0, v0, d0, u1, v1, d1, color, key);
   const DOOR_HW = 10;
   const DOOR_SPRING = FLOOR_Y + 26;
   const DOOR_TOP = DOOR_SPRING + DOOR_HW;
@@ -459,8 +460,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const ROOF_STEPS = 42;
 
   for (let rz = ROOF_Z0 + 2; rz <= ROOF_Z1 - 2; rz += 8) {
-    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, PALETTE.pitWoodDark);
-    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, PALETTE.pitWoodDark);
+    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, PALETTE.pitWoodDark, 'timber');
+    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, PALETTE.pitWoodDark, 'timber');
   }
   for (let step = 0; step <= ROOF_STEPS; step++) {
     const ry = PLATE + step;
@@ -468,73 +469,74 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const xL = MID_X - HALF_SPAN + inset;
     const xR = MID_X + HALF_SPAN - inset;
     const baseCol = step % 3 === 0 ? PALETTE.plankPatch : PALETTE.slatePatch;
-    g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, baseCol);
-    g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, baseCol);
+    const baseMat = step % 3 === 0 ? 'timber' : 'tile';
+    g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, baseCol, baseMat);
+    g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, baseCol, baseMat);
     // Salvaged plank repair patches scattered along roof slope
     if (step % 6 === 2) {
-      g.box(xL, ry + 1, C + 14, Math.min(xL + 3, MID_X), ry + 1, C + 44, PALETTE.pitWoodWarm);
-      g.box(Math.max(xR - 3, MID_X), ry + 1, MID_Z, xR, ry + 1, MID_Z + 32, PALETTE.pitWoodMid);
+      g.box(xL, ry + 1, C + 14, Math.min(xL + 3, MID_X), ry + 1, C + 44, PALETTE.pitWoodWarm, 'timber');
+      g.box(Math.max(xR - 3, MID_X), ry + 1, MID_Z, xR, ry + 1, MID_Z + 32, PALETTE.pitWoodMid, 'timber');
     }
-    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, PALETTE.pitWoodDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, PALETTE.pitWoodDark);
-    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, PALETTE.pitWoodDark);
-    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, PALETTE.pitWoodDark);
+    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, PALETTE.pitWoodDark, 'timber');
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, PALETTE.pitWoodDark, 'timber');
+    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, PALETTE.pitWoodDark, 'timber');
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, PALETTE.pitWoodDark, 'timber');
     if (xL + 4 < xR - 4) {
       const gxL = Math.max(A + 1, xL + 3);
       const gxR = Math.min(B - 1, xR - 3);
       if (gxL <= gxR) {
-        g.box(gxL, ry, C, gxR, ry, C + 3, PALETTE.rubbleMid);
-        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, PALETTE.rubbleMid);
+        g.box(gxL, ry, C, gxR, ry, C + 3, PALETTE.rubbleMid, 'stone');
+        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, PALETTE.rubbleMid, 'stone');
       }
     }
   }
   const RIDGE_Y = PLATE + ROOF_STEPS;
-  g.box(MID_X - 3, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 3, RIDGE_Y + 3, ROOF_Z1 + 2, PALETTE.pitWoodDark);
+  g.box(MID_X - 3, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 3, RIDGE_Y + 3, ROOF_Z1 + 2, PALETTE.pitWoodDark, 'timber');
 
   // 7. Projecting Exterior Stone Chimney & Empty-Firebox Hearth (TRUE through-flue, ZERO fire/smoke voxels)
   const HX0 = HEARTH_CX - 10;
   const HX1 = HEARTH_CX + 10;
   const HZ0 = HEARTH_CZ - 10;
   const HZ1 = HEARTH_CZ + 10;
-  g.box(HX0, 0, HZ0, HX1, FLOOR_Y, HZ1, PALETTE.rubbleDark);
-  g.box(HX0 - 2, FLOOR_Y, HZ1, HX1 + 2, FLOOR_Y + 1, HZ1 + 6, PALETTE.rubbleLight);
-  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, FLOOR_Y + 25, HZ1, PALETTE.rubbleMid);
-  g.box(HX0 - 2, FLOOR_Y + 24, HZ0 - 1, HX1 + 2, FLOOR_Y + 27, HZ1 + 3, PALETTE.pitWoodDark);
-  g.box(HEARTH_CX - 7, FLOOR_Y + 26, HEARTH_CZ - 7, HEARTH_CX + 7, 144, HEARTH_CZ + 6, PALETTE.rubbleMid);
-  g.box(HEARTH_CX - 8, 141, HEARTH_CZ - 8, HEARTH_CX + 8, 143, HEARTH_CZ + 7, PALETTE.rubbleLight);
+  g.box(HX0, 0, HZ0, HX1, FLOOR_Y, HZ1, PALETTE.rubbleDark, 'stone');
+  g.box(HX0 - 2, FLOOR_Y, HZ1, HX1 + 2, FLOOR_Y + 1, HZ1 + 6, PALETTE.rubbleLight, 'ashlar');
+  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, FLOOR_Y + 25, HZ1, PALETTE.rubbleMid, 'stone');
+  g.box(HX0 - 2, FLOOR_Y + 24, HZ0 - 1, HX1 + 2, FLOOR_Y + 27, HZ1 + 3, PALETTE.pitWoodDark, 'timber');
+  g.box(HEARTH_CX - 7, FLOOR_Y + 26, HEARTH_CZ - 7, HEARTH_CX + 7, 144, HEARTH_CZ + 6, PALETTE.rubbleMid, 'stone');
+  g.box(HEARTH_CX - 8, 141, HEARTH_CZ - 8, HEARTH_CX + 8, 143, HEARTH_CZ + 7, PALETTE.rubbleLight, 'ashlar');
   for (const dx of [-6, 6]) {
     for (const dz of [-6, 5]) {
-      g.box(HEARTH_CX + dx - 1, 144, HEARTH_CZ + dz - 1, HEARTH_CX + dx + 1, 147, HEARTH_CZ + dz + 1, PALETTE.rubbleDark);
+      g.box(HEARTH_CX + dx - 1, 144, HEARTH_CZ + dz - 1, HEARTH_CX + dx + 1, 147, HEARTH_CZ + dz + 1, PALETTE.rubbleDark, 'stone');
     }
   }
-  g.box(HEARTH_CX - 8, 148, HEARTH_CZ - 8, HEARTH_CX + 8, 149, HEARTH_CZ + 7, PALETTE.rubbleDark);
+  g.box(HEARTH_CX - 8, 148, HEARTH_CZ - 8, HEARTH_CX + 8, 149, HEARTH_CZ + 7, PALETTE.rubbleDark, 'stone');
   g.clear(HEARTH_CX - 5, FLOOR_Y + 2, HEARTH_CZ - 3, HEARTH_CX + 5, FLOOR_Y + 18, HZ1 + 1);
   g.clear(HEARTH_CX - 3, FLOOR_Y + 18, HEARTH_CZ - 3, HEARTH_CX + 3, 147, HEARTH_CZ + 2);
   for (let gx = HEARTH_CX - 4; gx <= HEARTH_CX + 4; gx += 2) {
-    g.box(gx, FLOOR_Y + 2, HEARTH_CZ - 1, gx, FLOOR_Y + 3, HZ1 - 1, PALETTE.ironDark, 'metal');
+    g.box(gx, FLOOR_Y + 2, HEARTH_CZ - 1, gx, FLOOR_Y + 3, HZ1 - 1, PALETTE.ironDark, 'iron');
   }
 
   // 8. Interior Shelter Furnishings: Old Plank Bed, Ore Specimen Crates & Miner's Journal Desk
   for (const bz of [C + 28, MID_Z, D_WALL - 28]) {
-    g.box(A + 4, PLATE - 5, bz - 2, B - 4, PLATE - 1, bz + 2, PALETTE.pitWoodDark);
+    g.box(A + 4, PLATE - 5, bz - 2, B - 4, PLATE - 1, bz + 2, PALETTE.pitWoodDark, 'timber');
   }
   // Old Timber Plank Bed along rear-right corner
   const BX0 = B - 38;
   const BX1 = B - 8;
   const BZ0 = C + 8;
   const BZ1 = C + 26;
-  g.box(BX0, FLOOR_Y + 1, BZ0, BX1, FLOOR_Y + 7, BZ1, PALETTE.pitWoodDark);
-  g.box(BX0 + 2, FLOOR_Y + 7, BZ0 + 2, BX1 - 2, FLOOR_Y + 10, BZ1 - 2, PALETTE.bedBlanket);
-  g.box(BX1 - 9, FLOOR_Y + 10, BZ0 + 3, BX1 - 3, FLOOR_Y + 12, BZ1 - 3, PALETTE.canvasWorn);
+  g.box(BX0, FLOOR_Y + 1, BZ0, BX1, FLOOR_Y + 7, BZ1, PALETTE.pitWoodDark, 'timber');
+  g.box(BX0 + 2, FLOOR_Y + 7, BZ0 + 2, BX1 - 2, FLOOR_Y + 10, BZ1 - 2, PALETTE.bedBlanket, 'fabric');
+  g.box(BX1 - 9, FLOOR_Y + 10, BZ0 + 3, BX1 - 3, FLOOR_Y + 12, BZ1 - 3, PALETTE.canvasWorn, 'fabric');
 
   // Ore Specimen Crates along left interior wall
-  for (const [oz, oreCol] of [
-    [MID_Z - 12, PALETTE.oreCopper],
-    [MID_Z + 4, PALETTE.oreQuartz],
+  for (const [oz, oreCol, oreMat] of [
+    [MID_Z - 12, PALETTE.oreCopper, 'brass'],
+    [MID_Z + 4, PALETTE.oreQuartz, 'glaze'],
   ]) {
-    g.box(A + 8, FLOOR_Y + 1, oz, A + 20, FLOOR_Y + 10, oz + 12, PALETTE.pitWoodMid);
+    g.box(A + 8, FLOOR_Y + 1, oz, A + 20, FLOOR_Y + 10, oz + 12, PALETTE.pitWoodMid, 'timber');
     g.clear(A + 10, FLOOR_Y + 4, oz + 2, A + 18, FLOOR_Y + 10, oz + 10);
-    g.box(A + 11, FLOOR_Y + 5, oz + 3, A + 17, FLOOR_Y + 11, oz + 9, oreCol);
+    g.box(A + 11, FLOOR_Y + 5, oz + 3, A + 17, FLOOR_Y + 11, oz + 9, oreCol, oreMat);
   }
 
   // Miner's Journal Timber Desk & Stool on center-right
@@ -542,17 +544,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const DZ = MID_Z + 8;
   for (const dx of [-9, 9]) {
     for (const dz of [-6, 6]) {
-      g.box(DX + dx - 1, FLOOR_Y + 1, DZ + dz - 1, DX + dx + 1, FLOOR_Y + 12, DZ + dz + 1, PALETTE.pitWoodDark);
+      g.box(DX + dx - 1, FLOOR_Y + 1, DZ + dz - 1, DX + dx + 1, FLOOR_Y + 12, DZ + dz + 1, PALETTE.pitWoodDark, 'timber');
     }
   }
-  g.box(DX - 11, FLOOR_Y + 12, DZ - 8, DX + 11, FLOOR_Y + 14, DZ + 8, PALETTE.pitWoodWarm);
+  g.box(DX - 11, FLOOR_Y + 12, DZ - 8, DX + 11, FLOOR_Y + 14, DZ + 8, PALETTE.pitWoodWarm, 'timber');
   // Open journal pages & storm lantern on desk
-  g.box(DX - 6, FLOOR_Y + 15, DZ - 3, DX + 1, FLOOR_Y + 15, DZ + 3, PALETTE.journalPage);
-  g.box(DX + 5, FLOOR_Y + 15, DZ - 2, DX + 7, FLOOR_Y + 19, DZ, PALETTE.lampStorm, 'emissive_lamp');
+  g.box(DX - 6, FLOOR_Y + 15, DZ - 3, DX + 1, FLOOR_Y + 15, DZ + 3, PALETTE.journalPage, 'fabric');
+  g.box(DX + 5, FLOOR_Y + 15, DZ - 2, DX + 7, FLOOR_Y + 19, DZ, PALETTE.lampStorm, 'emissive_rune');
   // Wooden stool
-  g.box(DX - 3, FLOOR_Y + 1, DZ + 11, DX + 3, FLOOR_Y + 7, DZ + 16, PALETTE.pitWoodDark);
+  g.box(DX - 3, FLOOR_Y + 1, DZ + 11, DX + 3, FLOOR_Y + 7, DZ + 16, PALETTE.pitWoodDark, 'timber');
 
-  // 9. Dim-Yellow Miners' Storm Lanterns (emissive_lamp)
+  // 9. Dim-Yellow Miners' Storm Lanterns (emissive_rune)
   for (const [lx, lz] of [
     [MID_X - 24, C + 36],
     [MID_X + 24, C + 36],
@@ -583,7 +585,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [A - 6, D_WALL - 12, PALETTE.markerRust],
     [B + 6, D_WALL - 12, PALETTE.markerOchre],
   ]) {
-    g.box(bx - 1, PLATE - 8, bz - 1, bx + 1, PLATE - 7, bz + 1, PALETTE.ironDark, 'metal');
+    g.box(bx - 1, PLATE - 8, bz - 1, bx + 1, PLATE - 7, bz + 1, PALETTE.ironDark, 'iron');
     clothRecords.push({
       x: bx,
       y: PLATE - 20,

@@ -4,11 +4,11 @@
  * `c7_tav_sauerkraut_smoked_sausage_pot` (pack_c7_tavern_feasts_brewing_crafts).
  *
  * Sculpted Sauerkraut Smoked Sausage Pot (`酸菜熏肠炖锅` / `Sauerkraut Smoked Sausage Pot`):
- * - Braided rustic reed trivet grounded strictly flush at y = 0 (`matte_voxel`).
- * - Squat burgundy-enameled cast-iron Dutch oven pot (`glazed_ceramic`) with
- * cream-enameled interior, seasoned black cast-iron rim collar (`metallic_forged`),
+ * - Braided rustic reed trivet grounded strictly flush at y = 0 (`plaster`).
+ * - Squat burgundy-enameled cast-iron Dutch oven pot (`glaze`) with
+ * cream-enameled interior, seasoned black cast-iron rim collar (`iron`),
  * and twin loop handles.
- * - Brimming with bubbling golden-ivory shredded sauerkraut broth (`translucent_crystal`),
+ * - Brimming with bubbling golden-ivory shredded sauerkraut broth (`glaze`),
  * thick smoky mahogany kielbasa sausage links, halved smoked pork ribs with
  * exposed bone tips, dark blue-indigo juniper berries, an olive bay leaf, and
  * gentle.
@@ -98,7 +98,7 @@ function buildBraidedTrivet(g, pal, isLod1) {
       [2, 19.2],
     ],
     pal.reedBase,
-    'matte_voxel',
+    'plaster',
   );
 
   for (let dz = -20; dz <= 20; dz += 1) {
@@ -112,14 +112,14 @@ function buildBraidedTrivet(g, pal, isLod1) {
       const isGroove = Math.abs(r - ringIdx * 2.5) < 0.42;
       const isStitch = !isLod1 && r > 6 && Math.abs(((ang + Math.PI) * 10 / (Math.PI * 2)) % 1 - 0.5) < 0.08;
       if (isStitch) {
-        setSafe(g, x, 2, z, pal.reedBind(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.reedBind(x, 2, z), 'plaster');
       } else if (isGroove) {
-        setSafe(g, x, 2, z, pal.reedDark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.reedDark(x, 2, z), 'plaster');
       } else if ((ringIdx + Math.floor(ang * 4)) % 2 === 0) {
-        setSafe(g, x, 2, z, pal.reedLight(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.reedLight(x, 2, z), 'plaster');
       }
       if (r >= 18.4 && r <= 19.8) {
-        setSafe(g, x, 1, z, pal.reedDark(x, 1, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.reedDark(x, 1, z), 'plaster');
       }
     }
   }
@@ -136,7 +136,7 @@ function potRadiusAt(y) {
 
 /**
  * Sculpts the squat burgundy-enameled cast-iron Dutch oven pot with twin loop
- * handles and seasoned matte-black cast-iron rim (`glazed_ceramic` + `metallic_forged`).
+ * handles and seasoned matte-black cast-iron rim (`glaze` + `iron`).
  */
 function buildEnameledDutchOven(g, pal) {
   // 1. Solid Dutch oven bottom (gy = 3..4)
@@ -146,7 +146,7 @@ function buildEnameledDutchOven(g, pal) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, CX + dx, y, CZ + dz, pal.enamelDeep(CX + dx, y, CZ + dz), 'glazed_ceramic');
+        setSafe(g, CX + dx, y, CZ + dz, pal.enamelDeep(CX + dx, y, CZ + dz), 'glaze');
       }
     }
   }
@@ -164,14 +164,14 @@ function buildEnameledDutchOven(g, pal) {
         const z = CZ + dz;
         if (y === 15) {
           // Exposed seasoned matte-black cast-iron lip collar
-          setSafe(g, x, y, z, r >= rOut - 0.8 ? pal.ironEdge(x, y, z) : pal.ironRim(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, r >= rOut - 0.8 ? pal.ironEdge(x, y, z) : pal.ironRim(x, y, z), 'iron');
         } else if (r <= rIn + 0.85) {
           // Warm cream enameled interior wall
-          setSafe(g, x, y, z, pal.enamelCream(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.enamelCream(x, y, z), 'glaze');
         } else {
           // Deep burgundy-crimson enamel exterior gradient
           const col = y >= 11 ? pal.enamelBright(x, y, z) : (y <= 7 ? pal.enamelDeep(x, y, z) : pal.enamelMid(x, y, z));
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -188,7 +188,7 @@ function buildEnameledDutchOven(g, pal) {
           if (!isLoop) continue;
           if (step === 4 && Math.abs(dz) === 4) continue;
           const col = y === 14 ? pal.enamelBright(x, y, z) : pal.enamelDeep(x, y, z);
-          setSafe(g, x, y, z, col, 'glazed_ceramic');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
@@ -218,13 +218,13 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
           const isShred = Math.sin(x * 0.9 + z * 0.6) > 0.25;
           if (y === brothY && isShred && h > 0.35) {
             const kCol = h > 0.72 ? pal.krautIvory(x, y, z) : pal.krautGold(x, y, z);
-            setSafe(g, x, y, z, kCol, 'matte_voxel');
+            setSafe(g, x, y, z, kCol, 'plaster');
           } else {
             const bCol = h > 0.78 ? pal.brothBubble(x, y, z) : pal.brothGolden(x, y, z);
-            setSafe(g, x, y, z, bCol, 'translucent_crystal');
+            setSafe(g, x, y, z, bCol, 'glaze');
           }
         } else {
-          setSafe(g, x, y, z, pal.krautGold(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.krautGold(x, y, z), 'plaster');
         }
       }
     }
@@ -239,7 +239,7 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
       const z = CZ + dz;
       const wave = Math.sin(dx * 0.8 - dz * 0.7) * 0.5 + hash3(x, 14, z);
       if (wave > 0.72) {
-        setSafe(g, x, 14, z, wave > 1.1 ? pal.krautIvory(x, 14, z) : pal.krautGold(x, 14, z), 'matte_voxel');
+        setSafe(g, x, 14, z, wave > 1.1 ? pal.krautIvory(x, 14, z) : pal.krautGold(x, 14, z), 'plaster');
       }
     }
   }
@@ -270,12 +270,12 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
             const y = Math.round(sy + dy);
             const z = Math.round(sz + dz);
             if (isScore && dy >= 1) {
-              setSafe(g, x, y, z, pal.kielbasaScore(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.kielbasaScore(x, y, z), 'plaster');
             } else if (dy >= 1 && d > tubeR - 0.8 && hash3(x, y, z) > 0.45) {
-              setSafe(g, x, y, z, pal.kielbasaGlaze(x, y, z), 'glazed_ceramic');
+              setSafe(g, x, y, z, pal.kielbasaGlaze(x, y, z), 'glaze');
             } else {
               const col = hash3(x, y, z) > 0.5 ? pal.kielbasaMahogany(x, y, z) : pal.kielbasaSmoked(x, y, z);
-              setSafe(g, x, y, z, col, 'matte_voxel');
+              setSafe(g, x, y, z, col, 'plaster');
             }
           }
         }
@@ -301,7 +301,7 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
           const col = isBoneEnd
             ? pal.ribBone(x, y, z)
             : (dy === 3 ? pal.ribGlaze(x, y, z) : pal.ribMeat(x, y, z));
-          setSafe(g, x, y, z, col, isBoneEnd ? 'matte_voxel' : (dy === 3 ? 'glazed_ceramic' : 'matte_voxel'));
+          setSafe(g, x, y, z, col, isBoneEnd ? 'plaster' : (dy === 3 ? 'glaze' : 'plaster'));
         }
       }
     }
@@ -313,7 +313,7 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
     const bz = CZ + 8;
     const span = Math.abs(i) >= 2 ? 0 : 1;
     for (let dz = -span; dz <= span; dz += 1) {
-      setSafe(g, bx, 15, bz + dz, dz === 0 ? pal.bayVein(bx, 15, bz + dz) : pal.bayLeaf(bx, 15, bz + dz), 'matte_voxel');
+      setSafe(g, bx, 15, bz + dz, dz === 0 ? pal.bayVein(bx, 15, bz + dz) : pal.bayLeaf(bx, 15, bz + dz), 'plaster');
     }
   }
   const junipers = [
@@ -323,7 +323,7 @@ function buildSauerkrautAndSausages(g, pal, isLod1) {
   for (let i = 0; i < junipers.length; i += 1) {
     if (isLod1 && i % 2 === 1) continue;
     const [jx, jz] = junipers[i];
-    setSafe(g, jx, 15, jz, pal.juniperBerry(jx, 15, jz), 'glazed_ceramic');
+    setSafe(g, jx, 15, jz, pal.juniperBerry(jx, 15, jz), 'glaze');
   }
 
 }
@@ -336,6 +336,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     reedBase: paint('plaster', 0xb89354),
@@ -451,7 +453,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['plaster', 'glaze', 'iron', 'fur']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

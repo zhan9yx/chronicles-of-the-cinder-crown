@@ -321,18 +321,18 @@ export function build(options = {}) {
   // 1. GROUNDED DEEPWELL LANDING, BUFFER SUMPS & CARVED RUNE FLOOR MARKERS
   // =========================================================================
   // Full grounded masonry foundation slab at y = 0..5 (x = 4..107, z = 4..91)
-  clampBox(g, 4, 0, 4, 107, 5, 91, P.basaltDark);
+  clampBox(g, 4, 0, 4, 107, 5, 91, P.basaltDark, 'ashlar');
   // Dressed limestone boarding landing surface (z = 6..34, y = 5)
-  clampBox(g, 10, 5, 6, 102, 5, 34, P.limestoneMid);
+  clampBox(g, 10, 5, 6, 102, 5, 34, P.limestoneMid, 'ashlar');
   // Stepped entry threshold apron on front (-Z, z = 4..8)
-  clampBox(g, 34, 0, 4, 78, 3, 7, P.basaltMid);
-  clampBox(g, 36, 4, 7, 76, 5, 9, P.limestoneLight);
+  clampBox(g, 34, 0, 4, 78, 3, 7, P.basaltMid, 'ashlar');
+  clampBox(g, 36, 4, 7, 76, 5, 9, P.limestoneLight, 'ashlar');
 
   // Recessed shock-absorber sump pits under the lift cage and west counterweight channel
   g.clearBox(41, 2, 36, 71, 6, 64);
-  clampBox(g, 41, 1, 36, 71, 1, 64, P.basaltDeep);
+  clampBox(g, 41, 1, 36, 71, 1, 64, P.basaltDeep, 'ashlar');
   g.clearBox(15, 2, 42, 27, 6, 58);
-  clampBox(g, 15, 1, 42, 27, 1, 58, P.basaltDeep);
+  clampBox(g, 15, 1, 42, 27, 1, 58, P.basaltDeep, 'ashlar');
 
   // Carved bronze-and-rune deepwell floor marker ring & alignment chevrons on the front landing (z = 12..32)
   for (let dx = -12; dx <= 12; dx += 1) {
@@ -354,8 +354,8 @@ export function build(options = {}) {
   }
   // Low carved stone boundary bollards flanking the front boarding approach
   for (const bx of [32, 80]) {
-    clampBox(g, bx - 3, 5, 10, bx + 3, 18, 16, P.basaltMid);
-    clampBox(g, bx - 4, 19, 9, bx + 4, 21, 17, P.limestoneLight);
+    clampBox(g, bx - 3, 5, 10, bx + 3, 18, 16, P.basaltMid, 'ashlar');
+    clampBox(g, bx - 4, 19, 9, bx + 4, 21, 17, P.limestoneLight, 'ashlar');
     clampBox(g, bx - 2, 22, 11, bx + 2, 24, 15, P.bronzeMid, 'forged_metal');
   }
 
@@ -367,21 +367,21 @@ export function build(options = {}) {
     [29, 40, 40],
     [72, 83, 72],
   ]) {
-    clampBox(g, px0, 6, 35, px1, 118, 67, P.basaltMid);
+    clampBox(g, px0, 6, 35, px1, 118, 67, P.basaltMid, 'ashlar');
     // Stepped basalt plinth base (y = 6..18)
-    clampBox(g, px0 - 2, 6, 33, px1 + 2, 14, 69, P.basaltDark);
-    clampBox(g, px0 - 1, 15, 34, px1 + 1, 18, 68, P.limestoneLight);
+    clampBox(g, px0 - 2, 6, 33, px1 + 2, 14, 69, P.basaltDark, 'ashlar');
+    clampBox(g, px0 - 1, 15, 34, px1 + 1, 18, 68, P.limestoneLight, 'ashlar');
     // Carved limestone horizontal belt courses every 22 voxels up the shaft
     for (const by of [38, 60, 82, 104]) {
-      clampBox(g, px0 - 1, by, 34, px1 + 1, by + 3, 68, P.limestoneLight);
+      clampBox(g, px0 - 1, by, 34, px1 + 1, by + 3, 68, P.limestoneLight, 'ashlar');
       clampBox(g, px0 - 1, by + 1, 33, px1 + 1, by + 2, 34, P.bronzeDark, 'forged_metal');
     }
     // Recessed vertical bronze guide-rail track facing the lift cage (z = 48..52)
     clampBox(g, railX, 6, 48, railX, 116, 52, P.bronzeMid, 'forged_metal');
     clampBox(g, railX, 6, 49, railX, 116, 51, P.ironDark, 'forged_metal');
     // Corbelled pier capitals supporting the crown gantry (y = 113..119)
-    clampBox(g, px0 - 2, 113, 33, px1 + 2, 116, 69, P.limestoneMid);
-    clampBox(g, px0 - 3, 117, 32, px1 + 3, 119, 70, P.limestoneLight);
+    clampBox(g, px0 - 2, 113, 33, px1 + 2, 116, 69, P.limestoneMid, 'ashlar');
+    clampBox(g, px0 - 3, 117, 32, px1 + 3, 119, 70, P.limestoneLight, 'ashlar');
     // Warm deepwell bronze wall sconce lanterns mounted on front pier faces (y = 44..52)
     const sx = Math.round((px0 + px1) * 0.5);
     clampBox(g, sx - 2, 44, 32, sx + 2, 46, 35, P.bronzeMid, 'forged_metal');
@@ -390,19 +390,19 @@ export function build(options = {}) {
   }
 
   // Rear buttressed masonry guide backwall (x = 12..86, z = 67..84, y = 6..118)
-  clampBox(g, 12, 6, 67, 86, 118, 78, P.basaltDark);
+  clampBox(g, 12, 6, 67, 86, 118, 78, P.basaltDark, 'ashlar');
   // Three projecting stepped rear masonry buttresses (x = 18, 56, 78, z = 79..90)
   for (const bx of [18, 56, 78]) {
-    clampBox(g, bx - 5, 6, 78, bx + 5, 42, 90, P.basaltMid);
-    clampBox(g, bx - 4, 43, 78, bx + 4, 78, 86, P.basaltMid);
-    clampBox(g, bx - 3, 79, 78, bx + 3, 114, 83, P.limestoneMid);
+    clampBox(g, bx - 5, 6, 78, bx + 5, 42, 90, P.basaltMid, 'ashlar');
+    clampBox(g, bx - 4, 43, 78, bx + 4, 78, 86, P.basaltMid, 'ashlar');
+    clampBox(g, bx - 3, 79, 78, bx + 3, 114, 83, P.limestoneMid, 'ashlar');
     for (const cy of [42, 78, 114]) {
-      clampBox(g, bx - 5, cy, 78, bx + 5, cy + 2, cy === 42 ? 91 : cy === 78 ? 87 : 84, P.limestoneLight);
+      clampBox(g, bx - 5, cy, 78, bx + 5, cy + 2, cy === 42 ? 91 : cy === 78 ? 87 : 84, P.limestoneLight, 'ashlar');
     }
   }
   // Carved stone depth-gauge notches & bronze rune markers up the interior shaft backwall (z = 66)
   for (let dy = 20; dy <= 108; dy += 12) {
-    clampBox(g, 44, dy, 66, 68, dy + 1, 67, P.limestoneLight);
+    clampBox(g, 44, dy, 66, 68, dy + 1, 67, P.limestoneLight, 'ashlar');
     clampBox(g, 54, dy - 1, 66, 58, dy + 2, 66, P.bronzeMid, 'forged_metal');
   }
 
@@ -410,9 +410,9 @@ export function build(options = {}) {
   // 3. RECESSED WEST COUNTERWEIGHT CHANNEL & CARVED-GRANITE COUNTERWEIGHT BLOCK
   // =========================================================================
   // Outer west stone guide wall framing the recessed counterweight channel (x = 10..15, z = 36..72, y = 6..118)
-  clampBox(g, 10, 6, 36, 15, 118, 72, P.basaltMid);
+  clampBox(g, 10, 6, 36, 15, 118, 72, P.basaltMid, 'ashlar');
   for (const by of [38, 60, 82, 104]) {
-    clampBox(g, 9, by, 35, 16, by + 3, 73, P.limestoneLight);
+    clampBox(g, 9, by, 35, 16, by + 3, 73, P.limestoneLight, 'ashlar');
   }
   // Front inspection lattice bronze tie-bars across the counterweight channel (z = 38, every 18 voxels)
   for (let ty = 22; ty <= 106; ty += 18) {
@@ -423,8 +423,8 @@ export function build(options = {}) {
   clampBox(g, 28, 6, 49, 28, 116, 51, P.bronzeMid, 'forged_metal');
 
   // Suspended Carved-Granite Counterweight Monolith Block (x = 17..27, z = 44..56, y = 62..88)
-  clampBox(g, 17, 62, 44, 27, 88, 56, P.graniteBody);
-  clampBox(g, 18, 61, 45, 26, 89, 55, P.graniteLight);
+  clampBox(g, 17, 62, 44, 27, 88, 56, P.graniteBody, 'ashlar');
+  clampBox(g, 18, 61, 45, 26, 89, 55, P.graniteLight, 'ashlar');
   // Forged-iron cradle straps, bronze shock bumpers & carved rune band on counterweight
   for (const sy of [64, 75, 86]) {
     clampBox(g, 16, sy, 43, 28, sy + 1, 57, P.ironDark, 'forged_metal');
@@ -441,7 +441,7 @@ export function build(options = {}) {
   // =========================================================================
   // Heavy oak-and-iron lift platform floor deck (x = 41..71, z = 36..64, y = 14..17)
   clampBox(g, 41, 14, 36, 71, 15, 64, P.ironDark, 'forged_metal');
-  clampBox(g, 42, 16, 37, 70, 17, 63, P.oakBody);
+  clampBox(g, 42, 16, 37, 70, 17, 63, P.oakBody, 'timber');
   // Bronze guide-shoes clasping the vertical pier guide rails
   for (const sy of [15, 45]) {
     clampBox(g, 40, sy, 47, 42, sy + 3, 53, P.bronzeBright, 'forged_metal');
@@ -454,9 +454,9 @@ export function build(options = {}) {
   // Top iron cage cornice & mid oak handrail around left, right & rear sides
   clampBox(g, 41, 47, 36, 71, 48, 64, P.ironMid, 'forged_metal');
   g.clearBox(44, 47, 39, 68, 49, 61);
-  clampBox(g, 42, 30, 37, 43, 31, 63, P.oakTrim);
-  clampBox(g, 69, 30, 37, 70, 31, 63, P.oakTrim);
-  clampBox(g, 42, 30, 62, 70, 31, 63, P.oakTrim);
+  clampBox(g, 42, 30, 37, 43, 31, 63, P.oakTrim, 'timber');
+  clampBox(g, 69, 30, 37, 70, 31, 63, P.oakTrim, 'timber');
+  clampBox(g, 42, 30, 62, 70, 31, 63, P.oakTrim, 'timber');
   // Vertical iron cage pickets on left, right, and rear walls (front left open for boarding)
   for (let z = 42; z <= 58; z += 5) {
     clampBox(g, 42, 18, z, 42, 46, z, P.ironMid, 'forged_metal');
@@ -485,8 +485,8 @@ export function build(options = {}) {
   // 5. OVERHEAD BRONZE CROWN PULLEY SHEAVES, RATCHET WHEEL & LOCKING PAWL
   // =========================================================================
   // Heavy dressed stone-and-bronze overhead crown gantry beam spanning x = 10..86, y = 117..121
-  clampBox(g, 10, 117, 36, 86, 120, 43, P.basaltDark);
-  clampBox(g, 10, 117, 57, 86, 120, 66, P.basaltDark);
+  clampBox(g, 10, 117, 36, 86, 120, 43, P.basaltDark, 'ashlar');
+  clampBox(g, 10, 117, 57, 86, 120, 66, P.basaltDark, 'ashlar');
   clampBox(g, 9, 120, 35, 87, 121, 44, P.bronzeMid, 'forged_metal');
   clampBox(g, 9, 120, 56, 87, 121, 67, P.bronzeMid, 'forged_metal');
 
@@ -522,10 +522,10 @@ export function build(options = {}) {
     clampBox(g, 83, gy, 48, 87, gy + 2, 52, P.bronzeMid, 'forged_metal');
   }
   // Carved basalt-and-bronze lever-brake console pedestal on east landing (x = 86..102, z = 36..54, y = 6..24)
-  clampBox(g, 86, 6, 36, 102, 22, 54, P.basaltMid);
-  clampBox(g, 85, 22, 35, 103, 24, 55, P.limestoneLight);
+  clampBox(g, 86, 6, 36, 102, 22, 54, P.basaltMid, 'ashlar');
+  clampBox(g, 85, 22, 35, 103, 24, 55, P.limestoneLight, 'ashlar');
   clampBox(g, 88, 10, 35, 100, 18, 36, P.bronzeDark, 'forged_metal');
-  clampBox(g, 90, 12, 35, 98, 16, 35, P.verdigris);
+  clampBox(g, 90, 12, 35, 98, 16, 35, P.verdigris, 'brass');
   // Notched bronze quadrant arc & twin angled wrought-iron brake/release levers (y = 24..39)
   clampBox(g, 90, 25, 42, 98, 28, 46, P.bronzeMid, 'forged_metal');
   addBeam(g, [92, 25, 44], [99, 38, 40], 1, P.ironDark, 'forged_metal');
@@ -534,7 +534,8 @@ export function build(options = {}) {
   clampBox(g, 88, 36, 49, 90, 38, 51, P.bronzeBright, 'forged_metal');
 
   // Rear buttress masonry pilasters framed via ArchitecturalRelief inside [0..111, 0..139, 0..95]
-  const rearRelief = wallFrame(g, 'front', 78);
+  const _rearReliefRaw = wallFrame(g, 'front', 78);
+  const rearRelief = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rearReliefRaw(u0, v0, d0, u1, v1, d1, color, key);
   steppedPier(rearRelief, { center: 34, base: 6, spring: 42, half: 2, stone: P.basaltMid, trim: P.limestoneLight });
   steppedPier(rearRelief, { center: 68, base: 6, spring: 42, half: 2, stone: P.basaltMid, trim: P.limestoneLight });
 

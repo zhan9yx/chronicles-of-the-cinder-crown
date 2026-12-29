@@ -1,3 +1,40 @@
+
+function _w12WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v) continue;
+          const slot = v >>> 24;
+          const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+          if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(bn, r, gr, b, primary);
+          if (nextKey && nextKey !== curKey) {
+            cells[i] = ((g._resolveMatId(nextKey) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_venomcrest_salamander.js
  * S5_PHASE2 Wave P2F32 Seat neon04:
@@ -486,6 +523,27 @@ function _w7b_orig_buildVisual(ctx = {}) {
         n.rotation.y += Math.sin(t * speed - idx * 0.65) * amp;
       }
     },
+  });
+  const _salLut = [
+    [0x261f33, 'skin_living'], [0x3b264a, 'skin_living'], [0x1d3b32, 'skin_living'],
+    [0x4b5c54, 'skin_living'], [0x211b2b, 'skin_living'], [0x1e1629, 'skin_living'],
+    [0x231d2e, 'skin_living'], [0x264238, 'skin_living'], [0x3f2a4f, 'skin_living'],
+    [0x351d29, 'skin_living'], [0x7a2e4d, 'skin_living'], [0x344226, 'skin_living'],
+    [0xc04f7a, 'skin_living'],
+    [0x4ade80, 'emissive_rune'], [0xa3e635, 'emissive_rune'],
+    [0xd946ef, 'emissive_rune'], [0xbe185d, 'emissive_rune'],
+    [0x18141f, 'plaster'],
+  ];
+  _w12WrapBones(rigHandle, () => 'skin_living', (bn, r, gr, b, p) => {
+    let bestD = 1e9, bestK = p;
+    for (let j = 0; j < _salLut.length; j++) {
+      const hx = _salLut[j][0];
+      const dr = r - ((hx >>> 16) & 255), dg = gr - ((hx >>> 8) & 255), db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = _salLut[j][1]; }
+    }
+    if (bestK === 'plaster' && !/foot|claw/.test(bn)) return 'skin_living';
+    return bestK;
   });
 
   const part = sculptor(rigHandle);

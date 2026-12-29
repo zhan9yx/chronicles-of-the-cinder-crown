@@ -155,6 +155,31 @@ const PAL = Object.freeze({
   lanternGlow: 0xffd27a,
 });
 
+const PAL_KEY = new Map([
+  [PAL.stoneDeep, 'ashlar'],
+  [PAL.plinth, 'ashlar'],
+  [PAL.dado, 'ashlar'],
+  [PAL.quoin, 'ashlar'],
+  [PAL.chimneyStone, 'ashlar'],
+  [PAL.wall, 'plaster'],
+  [PAL.timber, 'timber'],
+  [PAL.timberDark, 'timber'],
+  [PAL.plank, 'timber'],
+  [PAL.plankDark, 'timber'],
+  [PAL.floorTile, 'tile'],
+  [PAL.paving, 'tile'],
+  [PAL.roof, 'thatch'],
+  [PAL.roofDark, 'thatch'],
+  [PAL.roofLight, 'thatch'],
+  [PAL.shutter, 'timber'],
+  [PAL.iron, 'forged_metal'],
+  [PAL.bronze, 'forged_metal'],
+  [PAL.parchment, 'silk'],
+  [PAL.waxRed, 'silk'],
+  [PAL.bannerRed, 'silk'],
+  [PAL.canvas, 'silk'],
+]);
+
 function vxToWorld(vx, vy, vz) {
   return [
     Number(((vx - DIM_X * 0.5) * VS).toFixed(4)),
@@ -258,6 +283,8 @@ function addGuildWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
 
 function buildGuildT1Voxels() {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, key) => _origBox(x0, y0, z0, x1, y1, z1, col, key ?? PAL_KEY.get(col) ?? 'ashlar');
   const glassPanes = [];
   const clothParts = [];
 
@@ -306,10 +333,11 @@ function buildGuildT1Voxels() {
   addQuoinColumn(g, A, D, GRADE + 5, MEZZ_Y, -1, 1, PAL.quoin);
   addQuoinColumn(g, B, D, GRADE + 5, MEZZ_Y, 1, 1, PAL.quoin);
 
-  const frontStamp = wallFrame(g, 'front', D);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
+  const frontStamp = _wrapStamp(wallFrame(g, 'front', D));
+  const rearStamp = _wrapStamp(wallFrame(g, 'rear', C));
+  const leftStamp = _wrapStamp(wallFrame(g, 'left', A));
+  const rightStamp = _wrapStamp(wallFrame(g, 'right', B));
 
   for (const bx of [A + 5, MID_X - 25, MID_X + 25, B - 5]) {
     steppedPier(frontStamp, { center: bx, base: GRADE, spring: PLATE - 8, half: 3, stone: PAL.plinth, trim: PAL.quoin });

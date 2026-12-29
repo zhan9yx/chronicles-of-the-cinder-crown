@@ -1,3 +1,51 @@
+
+function _semWrapRigBones(rigObj, bonePrimaryFn, hexTable, overrideFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      const out = sculptFn(g, ...rest);
+      if (g && g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = overrideFn ? overrideFn(bn, rgb) : null;
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < hexTable.length; j += 1) {
+              const hx = hexTable[j][0];
+              const dr = r - ((hx >> 16) & 255);
+              const dg = gr - ((hx >> 8) & 255);
+              const db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) {
+                bestDist = d;
+                mk = hexTable[j][1];
+              }
+            }
+          }
+          if (mk === 'eye_cornea' || mk === 'eyelid_skin') continue;
+          if (mk && mk !== primary) {
+            g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+          }
+        }
+      }
+      return out;
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/cultures/mistfen_spore_alchemists_market/p3f_lantern_spore_mire_toad.js
  * Session 5 Phase 3 (Wave P3F27 / Seat neon03) standalone Creature V3.2 module:
@@ -6,7 +54,7 @@
  * Sculpted Lantern-Spore Mire Toad (`雾沼荧光孢子巨蟾`):
  * - Continuous `axialProfile` + `loft` + `loftSocketPlug` broad squat-bellied
  *   amphibious mire toad with rough moss-green warty hide and pale greyish-cream
- *   soft underbelly (`matte_voxel`).
+ *   soft underbelly (`scale`/`glaze`).
  * - Symbiotic cyan-teal and golden-amber bioluminescent lantern spore sacs on
  *   the dorsal back (`spore_lanterns`) plus a 3-segment luminescent spore-gill
  *   tail crest (`tail_0..tail_2`), all wired to Skill 13 `emissive_rune`.
@@ -528,6 +576,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       }
     },
   });
+  _semWrapRigBones(kernel, (b) => b === 'spore_lanterns' ? 'foliage' : 'skin_living', [[0x455a38, 'skin_living'], [0x5c7349, 'skin_living'], [0x314228, 'skin_living'], [0x253220, 'skin_living'], [0x6b6c3e, 'skin_living'], [0xd2d6c6, 'skin_living'], [0xb2b8a6, 'skin_living'], [0xdccfa6, 'skin_living'], [0x5d8a7b, 'skin_living'], [0x3f5e4e, 'skin_living'], [0x22e3d0, 'emissive_rune'], [0x7efcf0, 'emissive_rune'], [0xffb82e, 'emissive_rune'], [0xffe484, 'emissive_rune'], [0x2e4a44, 'foliage'], [0x2e2420, 'skin_living'], [0x8e3f58, 'skin_living'], [0xe0678e, 'skin_living']], (bn, rgb) => (bn === 'spore_lanterns' && (rgb === 0x22e3d0 || rgb === 0x7efcf0 || rgb === 0xffb82e || rgb === 0xffe484)) ? 'emissive_rune' : null);
 
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
@@ -1014,7 +1063,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 82,
     maxPrimitives: 180,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['scale', 'skin_living', 'glaze', 'foliage', 'plaster', 'emissive_rune']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

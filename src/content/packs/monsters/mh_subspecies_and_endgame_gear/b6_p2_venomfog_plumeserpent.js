@@ -486,6 +486,31 @@ function _w7b_orig_buildVisual(ctx = {}) {
     },
   });
 
+  _i6w12WrapRigMaterials(rigHandle, 'scale', (() => {
+  const _palEntries = [
+      [0x064e3b, 'scale'], [0x065f46, 'scale'], [0x10b981, 'scale'], [0x34d399, 'scale'],
+      [0xa7f3d0, 'scale'], [0x6ee7b7, 'scale'], [0x042f2e, 'scale'],
+      [0x581c87, 'feather'], [0x7e22ce, 'feather'], [0xa855f7, 'feather'], [0xd8b4fe, 'feather'],
+      [0xa3e635, 'emissive_rune'], [0xd9f99d, 'emissive_rune'],
+      [0x3b0764, 'skin_living'], [0x6b21a8, 'skin_living'], [0xc026d3, 'skin_living'],
+      [0xf6deae, 'plaster'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (rgb === 0xf6deae && /head|jaw/.test(bName)) return 'plaster';
+      if (rgb === 0xa3e635 || rgb === 0xd9f99d) return 'emissive_rune';
+      if (/head|jaw/.test(bName) && (rgb === 0x3b0764 || rgb === 0x6b21a8 || rgb === 0xc026d3)) {
+        return 'skin_living';
+      }
+      if (/wing|crest|crown/.test(bName) && (rgb === 0x581c87 || rgb === 0x7e22ce || rgb === 0xa855f7 || rgb === 0xd8b4fe)) {
+        return 'feather';
+      }
+      if (/head/.test(bName) && (rgb === 0x581c87 || rgb === 0x7e22ce || rgb === 0xa855f7 || rgb === 0xd8b4fe)) {
+        return 'feather';
+      }
+      return _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+    };
+  })());
   const part = wrapPart(sculptor(rigHandle));
 
   // --------------------------------------------------------------------------
@@ -888,5 +913,66 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
+}
+
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

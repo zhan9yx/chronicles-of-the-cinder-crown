@@ -5,15 +5,14 @@
  *
  * Beeswax-Sealed Wildflower Mead (琥珀蜂蜜酒):
  * - Rustic bark-edged oval tree-slice wooden coaster strictly grounded at y = 0
- *   with concentric growth rings (`matte_voxel`).
+ *   with concentric growth rings (`timber` / `endgrain`).
  * - Hand-thrown two-tone glazed stoneware mead bottle with shoulder finger-loop,
- *   hemp twine neck wrap with tucked dried wildflowers (`matte_voxel`), thick
- *   dripping golden beeswax seal over the cork, and a stamped crimson wax seal
- *   medallion on the shoulder (`glazed_ceramic`).
- * - Paired with a stemmed clear glass goblet banded with gilded brass hoops
- *   (`metallic_forged`) brimming with luminous amber wildflower mead
- *   (`translucent_crystal`), plus a small tasting dish holding a carved hexagonal
- *   golden honeycomb chunk glistening with honey.
+ *   hemp twine neck wrap with tucked dried wildflowers (`fabric` / `foliage`),
+ *   thick dripping golden beeswax seal over the cork, and a stamped crimson wax
+ *   seal medallion on the shoulder (`glaze`).
+ * - Paired with a dry hollow stemmed clear glass goblet banded with gilded brass
+ *   hoops (`brass` + `glass`), plus a small tasting dish holding a carved
+ *   hexagonal golden honeycomb chunk (`glaze` + `plaster`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -48,6 +47,23 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'orchard_mead_bottle_set',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'mead_bottle',
+      capacityLiters: 0.75,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+    Object.freeze({
+      id: 'mead_goblet',
+      capacityLiters: 0.25,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'ambient', foodSurfaceY: 0.108 }),
   serving: Object.freeze({ portions: 2, style: 'beeswax_stoneware_mead_set' }),
 });
@@ -103,6 +119,8 @@ function downsampleGrid2x(src) {
   const dh = Math.ceil(src.dimY / 2);
   const dd = Math.ceil(src.dimZ / 2);
   const dg = grid(dw, dh, dd, src.voxelSizeMeters * 2);
+  dg.materialKeys = ['glaze'];
+  dg._matIndexByKey = new Map([['glaze', 1]]);
 
   for (let dy = 0; dy < dh; dy += 1) {
     const sy0 = dy * 2;
@@ -111,7 +129,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 1;
+        let chosenMatKey = 'glaze';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -128,9 +146,9 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 1;
+              const matKey = src.materialKeys[matId] || 'glaze';
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'brass' || matKey === 'metal' || matKey === 'iron' || matKey === 'forged_metal') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -151,7 +169,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the rustic oval bark-edged tree-slice wooden coaster grounded
- * strictly at gy = 0..1 with concentric growth rings (`matte_voxel`).
+ * strictly at gy = 0..1 with concentric growth rings (`timber` / `endgrain`).
  */
 function buildWoodSliceCoaster(g, pal) {
   for (let y = 0; y <= 1; y += 1) {
@@ -172,14 +190,14 @@ function buildWoodSliceCoaster(g, pal) {
         if (isBark) col = pal.barkDark(x, y, z);
         else if (ring % 2 === 0) col = pal.woodLight(x, y, z);
         else if (hash3D(x, y, z, 19) > 0.7) col = pal.woodWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, isBark ? 'timber' : 'endgrain');
       }
     }
   }
 }
 
 /**
- * Stamps the hand-thrown two-tone glazed stoneware mead bottle (`gy = 2..37`),
+ * Stamps the hand-thrown two-tone glazed stoneware mead bottle (`gy = 2..36`),
  * shoulder loop-handle, hemp twine wrap with tucked wildflower, dripping golden
  * beeswax seal cap, and stamped crimson wax seal medallion on the shoulder.
  */
@@ -207,7 +225,7 @@ function buildStonewareMeadBottle(g, pal) {
         // Hemp twine wrap around the neck (gy = 23..25)
         if (y >= 23 && y <= 25 && r >= rOut - 0.85) {
           const isTwineTwist = (Math.floor(ang * 4) + y) % 2 === 0;
-          g.set(x, y, z, isTwineTwist ? pal.twineLight(x, y, z) : pal.twineDark(x, y, z), 'matte_voxel');
+          g.set(x, y, z, isTwineTwist ? pal.twineLight(x, y, z) : pal.twineDark(x, y, z), 'fabric');
           continue;
         }
 
@@ -217,7 +235,7 @@ function buildStonewareMeadBottle(g, pal) {
         if (isBeeswax) {
           const col = y >= 34 ? pal.beeswaxBright(x, y, z)
             : (y <= dripDepth + 1 ? pal.beeswaxDeep(x, y, z) : pal.beeswaxGold(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
           continue;
         }
 
@@ -231,7 +249,7 @@ function buildStonewareMeadBottle(g, pal) {
           col = n > 0.78 ? pal.clayCreamLight(x, y, z)
             : (n < 0.14 ? pal.claySpeck(x, y, z) : pal.clayCreamMid(x, y, z));
         }
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -244,13 +262,13 @@ function buildStonewareMeadBottle(g, pal) {
     [BOT_CX - 8, 19, BOT_CZ],
     [BOT_CX - 6, 18, BOT_CZ],
   ];
-  strand(g, loopPts, (x, y, z) => pal.clayCreamMid(x, y, z), 0, 'glazed_ceramic');
+  strand(g, loopPts, (x, y, z) => pal.clayCreamMid(x, y, z), 0, 'glaze');
   strand(
     g,
     loopPts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.clayBrownMid(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Stamped crimson-red beeswax seal medallion on +Z front shoulder (gy = 15..20)
@@ -263,7 +281,7 @@ function buildStonewareMeadBottle(g, pal) {
       const z = BOT_CZ + (y <= 16 ? 7 : 6);
       const isEmboss = r <= 1.0;
       const col = isEmboss ? pal.sealGold(x, y, z) : (r >= 1.7 ? pal.sealDeep(x, y, z) : pal.sealCrimson(x, y, z));
-      g.set(x, y, z, col, 'glazed_ceramic');
+      g.set(x, y, z, col, 'glaze');
     }
   }
 
@@ -273,17 +291,16 @@ function buildStonewareMeadBottle(g, pal) {
     [[BOT_CX + 3, 24, BOT_CZ + 1], [BOT_CX + 5, 27, BOT_CZ + 3], [BOT_CX + 6, 29, BOT_CZ + 4]],
     (x, y, z) => pal.flowerStem(x, y, z),
     0,
-    'matte_voxel',
+    'foliage',
   );
-  g.set(BOT_CX + 6, 29, BOT_CZ + 4, pal.flowerGold(BOT_CX + 6, 29, BOT_CZ + 4), 'matte_voxel');
-  g.set(BOT_CX + 5, 28, BOT_CZ + 4, pal.flowerViolet(BOT_CX + 5, 28, BOT_CZ + 4), 'matte_voxel');
-  g.set(BOT_CX + 6, 28, BOT_CZ + 3, pal.flowerGold(BOT_CX + 6, 28, BOT_CZ + 3), 'matte_voxel');
+  g.set(BOT_CX + 6, 29, BOT_CZ + 4, pal.flowerGold(BOT_CX + 6, 29, BOT_CZ + 4), 'fabric');
+  g.set(BOT_CX + 5, 28, BOT_CZ + 4, pal.flowerViolet(BOT_CX + 5, 28, BOT_CZ + 4), 'fabric');
+  g.set(BOT_CX + 6, 28, BOT_CZ + 3, pal.flowerGold(BOT_CX + 6, 28, BOT_CZ + 3), 'fabric');
 }
 
 /**
- * Stamps the stemmed clear glass goblet banded with gilded brass hoops
- * (`metallic_forged`) and brimming with luminous golden amber wildflower mead
- * (`translucent_crystal`, gy = 2..20).
+ * Stamps the dry hollow stemmed clear glass goblet banded with gilded brass
+ * hoops (`brass` + `glass`, gy = 2..20).
  */
 function buildWildflowerMeadGoblet(g, pal) {
   // 1. Circular glass foot with gilded brass edge ring (gy = 2..3)
@@ -297,9 +314,9 @@ function buildWildflowerMeadGoblet(g, pal) {
         const z = GLASS_CZ + dz;
         const isBrassRing = y === 2 && r >= rLim - 0.9;
         if (isBrassRing) {
-          g.set(x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
+          g.set(x, y, z, pal.brassBright(x, y, z), 'brass');
         } else {
-          g.set(x, y, z, pal.glassClear(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.glassClear(x, y, z), 'glass');
         }
       }
     }
@@ -315,15 +332,15 @@ function buildWildflowerMeadGoblet(g, pal) {
         const x = GLASS_CX + dx;
         const z = GLASS_CZ + dz;
         if (isKnop) {
-          g.set(x, y, z, y === 7 ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z), 'metallic_forged');
+          g.set(x, y, z, y === 7 ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z), 'brass');
         } else {
-          g.set(x, y, z, pal.glassHighlight(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.glassHighlight(x, y, z), 'glass');
         }
       }
     }
   }
 
-  // 3. Tulip-shaped clear glass bowl brimming with golden wildflower mead (gy = 10..20)
+  // 3. Dry hollow tulip-shaped clear glass bowl (gy = 10..20)
   const bowlProfile = [
     [10, 2.6], [11, 3.8], [12, 4.6], [13, 5.0], [14, 5.1],
     [15, 5.1], [16, 5.0], [17, 4.9], [18, 4.8], [19, 4.8], [20, 4.9],
@@ -340,15 +357,10 @@ function buildWildflowerMeadGoblet(g, pal) {
 
         if (y === 20 && isWall) {
           // Gilded brass rim hoop crowning the goblet
-          g.set(x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
-        } else if (y >= 11 && y <= 17 && !isWall) {
-          // Luminous translucent golden-amber wildflower mead
-          const col = y === 17 ? pal.meadBright(x, y, z)
-            : (y >= 14 ? pal.meadGold(x, y, z) : pal.meadDeep(x, y, z));
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, pal.brassBright(x, y, z), 'brass');
         } else if (isWall) {
           const col = y >= 18 ? pal.glassHighlight(x, y, z) : pal.glassClear(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -357,7 +369,7 @@ function buildWildflowerMeadGoblet(g, pal) {
 
 /**
  * Stamps the small glazed tasting dish holding a carved hexagonal golden
- * honeycomb chunk glistening with honey and a dried wildflower sprig (`gy = 2..7`).
+ * honeycomb chunk resting solidly on the saucer floor (`gy = 2..5`).
  */
 function buildHoneycombDish(g, pal) {
   // 1. Small cream glazed stoneware tasting saucer (gy = 2..3)
@@ -371,21 +383,13 @@ function buildHoneycombDish(g, pal) {
         const x = COMB_CX + dx;
         const z = COMB_CZ + dz;
         const col = y === 3 ? pal.clayCreamLight(x, y, z) : pal.clayCreamMid(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
 
-  // 2. Pooled translucent golden honey inside the tasting dish (gy = 3)
-  for (let dz = -4; dz <= 4; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      if (Math.hypot(dx, dz) > 4.2) continue;
-      g.set(COMB_CX + dx, 3, COMB_CZ + dz, pal.meadGold(COMB_CX + dx, 3, COMB_CZ + dz), 'translucent_crystal');
-    }
-  }
-
-  // 3. Carved hexagonal golden honeycomb chunk (`六角蜂巢蜜饰`, gy = 4..6)
-  for (let y = 4; y <= 6; y += 1) {
+  // 2. Carved hexagonal golden honeycomb chunk resting solidly on saucer floor (gy = 3..5)
+  for (let y = 3; y <= 5; y += 1) {
     for (let dz = -4; dz <= 4; dz += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
         // Regular hexagon footprint
@@ -395,28 +399,28 @@ function buildHoneycombDish(g, pal) {
 
         const x = COMB_CX + dx;
         const z = COMB_CZ + dz;
-        // Recessed honeycomb cell wells on the top layer (y = 6)
-        const isCellWell = y === 6 && ((dx + 6) % 2 === 0) && ((dz + 6) % 2 === 0);
+        // Recessed honeycomb cell wells on the top layer (y = 5)
+        const isCellWell = y === 5 && ((dx + 6) % 2 === 0) && ((dz + 6) % 2 === 0);
         if (isCellWell) {
-          g.set(x, y, z, pal.meadDeep(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.meadDeep(x, y, z), 'plaster');
         } else {
-          const col = y === 6 ? pal.beeswaxBright(x, y, z) : pal.beeswaxGold(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          const col = y === 5 ? pal.beeswaxBright(x, y, z) : pal.beeswaxGold(x, y, z);
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
   }
 
-  // 4. Tiny dried wildflower sprig resting beside the honeycomb dish on the wood coaster
+  // 3. Tiny dried wildflower sprig resting beside the honeycomb dish on the wood coaster
   strand(
     g,
     [[COMB_CX + 5, 2, COMB_CZ - 3], [COMB_CX + 8, 2, COMB_CZ - 1], [COMB_CX + 10, 3, COMB_CZ + 1]],
     (x, y, z) => pal.flowerStem(x, y, z),
     0,
-    'matte_voxel',
+    'foliage',
   );
-  g.set(COMB_CX + 10, 3, COMB_CZ + 1, pal.flowerGold(COMB_CX + 10, 3, COMB_CZ + 1), 'matte_voxel');
-  g.set(COMB_CX + 9, 3, COMB_CZ, pal.flowerViolet(COMB_CX + 9, 3, COMB_CZ), 'matte_voxel');
+  g.set(COMB_CX + 10, 3, COMB_CZ + 1, pal.flowerGold(COMB_CX + 10, 3, COMB_CZ + 1), 'fabric');
+  g.set(COMB_CX + 9, 3, COMB_CZ, pal.flowerViolet(COMB_CX + 9, 3, COMB_CZ), 'fabric');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -426,6 +430,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     barkDark: paint('timber', 0x3b2415),
@@ -454,8 +460,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     glassHighlight: paint('glaze', 0xeef8fc),
 
     meadDeep: paint('glaze', 0xa65c0e),
-    meadGold: paint('glaze', 0xde8e1b),
-    meadBright: paint('glaze', 0xffc63d),
 
     brassMid: paint('metal', 0xb88b2e),
     brassBright: paint('metal', 0xebc659),
@@ -471,7 +475,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Beeswax-sealed two-tone stoneware mead bottle with crimson seal & hemp twine
   buildStonewareMeadBottle(g, pal);
 
-  // 3. Stemmed clear glass goblet with gilded brass hoops & luminous amber mead
+  // 3. Dry hollow stemmed clear glass goblet with gilded brass hoops
   buildWildflowerMeadGoblet(g, pal);
 
   // 4. Small tasting dish holding a hexagonal golden honeycomb chunk & wildflower

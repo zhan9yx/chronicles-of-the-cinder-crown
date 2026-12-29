@@ -464,6 +464,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       // Sinuous lateral shark swimming/skimming undulation across 3-segment tail
       if (n.name.startsWith('tail_')) {
         const idx = Number(n.name.split('_')[1] || 0);
+
+
         const freq = isRush ? 7.2 : 3.6;
         const amp = (isRush ? 0.28 : 0.16) + idx * 0.04;
         n.rotation.y += amp * Math.sin(t * freq - idx * 0.85);
@@ -542,6 +544,45 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     });
   };
+  const _pbrOrigBone = rigHandle.bone.bind(rigHandle);
+  rigHandle.bone = (bName, parent, origin, dims, anchor, sculptFn) =>
+    typeof sculptFn !== 'function' ? _pbrOrigBone(bName, parent, origin, dims, anchor, sculptFn) : _pbrOrigBone(bName, parent, origin, dims, anchor, (g, ...rest) => {
+      const bn = String(bName || '');
+
+const _I6W12_SEM_PAL = [[0x203445, 'scale'], [0x335066, 'scale'], [0x4b6e87, 'scale'], [0x15222e, 'scale'], [0xd4dfe6, 'scale'], [0xa6bac7, 'scale'], [0xe0fcff, 'emissive_rune'], [0x66e6ff, 'emissive_rune'], [0x24a4e8, 'emissive_rune'], [0x1c354a, 'scale'], [0x4bc4f0, 'emissive_rune'], [0x162430, 'scale'], [0x1f252b, 'plaster'], [0x3c4854, 'plaster'], [0xf5f7f7, 'plaster'], [0x471c26, 'skin_living'], [0x8a4050, 'skin_living'], [0x2e2420, 'skin_living'], [0xcc6e80, 'skin_living']];
+function _i6w12PickMat(rgb, fallback) {
+  const r = (rgb >>> 16) & 255, gr = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback;
+  let bestD = 1e9;
+  for (let k = 0; k < _I6W12_SEM_PAL.length; k += 1) {
+    const [hx, mk] = _I6W12_SEM_PAL[k];
+    const dr = r - ((hx >>> 16) & 255);
+    const dg = gr - ((hx >>> 8) & 255);
+    const db = b - (hx & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) {
+      bestD = d;
+      best = mk;
+    }
+  }
+  return best;
+}
+      const primary = 'scale';
+      g.materialKeys = [primary];
+      g._matIndexByKey = new Map([[primary, 1]]);
+      const out = typeof sculptFn === 'function' ? sculptFn(g, ...rest) : undefined;
+      if (g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          const mk = _i6w12PickMat(rgb, primary);
+          if (mk !== primary) g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+        }
+      }
+      return out;
+    });
+
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------

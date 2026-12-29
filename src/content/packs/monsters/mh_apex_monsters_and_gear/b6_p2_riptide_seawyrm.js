@@ -512,6 +512,63 @@ function _w7b_orig_build(ctx = {}) {
     },
   });
 
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = builder.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0xd8ecef, 'plaster'], [0xf2f7fa, 'plaster'], [0x8c3a54, 'skin_living'], [0xa64d68, 'skin_living'], [0xbf5c7a, 'skin_living'], [0x38e4ff, 'emissive_rune'], [0x88f7ff, 'emissive_rune'], [0x6eeeff, 'emissive_rune'], [0x0d2838, 'scale'], [0x16445c, 'scale'], [0x1f6282, 'scale'], [0x2d84a8, 'scale'], [0xbbe3e8, 'scale'], [0x8ac4d0, 'scale'], [0x14526e, 'scale'], [0x1ea8c8, 'scale']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  builder.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => 'scale')(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (nextKey === 'skin_living' && !/head|jaw/.test(bn)) nextKey = 'scale';
+        if (nextKey === 'plaster' && !/head|jaw/.test(bn)) nextKey = 'scale';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const add = sculptor(builder);
 
   // 1. Spine 0 (Root Grounded Mid-Body Coil Keel at y = 0)

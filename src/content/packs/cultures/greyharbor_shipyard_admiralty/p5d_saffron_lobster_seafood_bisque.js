@@ -6,17 +6,15 @@
  * Sculpted Porcelain Two-Handled Tureen of Saffron Rock-Lobster Bisque
  * (`白瓷双耳汤盅藏红花龙虾浓汤` / `Porcelain Two-Handled Tureen of Saffron Rock-Lobster Bisque`):
  * - Scalloped blue-and-white maritime porcelain underplate with gilded rim
- *   grounded flush at y = 0 across both LOD0 and LOD1 (`glazed_ceramic` +
- *   `metallic_forged`).
+ *   grounded flush at y = 0 across both LOD0 and LOD1 (`glaze` + `brass`).
  * - Bulbous footed blue-and-white porcelain two-handled soup tureen banded
  *   with cobalt admiralty wave motifs and gilded lip, accompanied by its
- *   resting domed porcelain lid with gold finial (`glazed_ceramic` +
- *   `metallic_forged`).
+ *   resting domed porcelain lid with gold finial (`glaze` + `brass`).
  * - Filled with velvety golden-orange saffron rock-lobster bisque topped with
  *   glossy saffron-butter sheen, an ivory cream swirl, crimson saffron threads,
  *   toasted croutons, and a whole curled crimson-and-ivory rock-lobster tail
- *   (`glazed_ceramic` + `translucent_crystal` + `matte_voxel`).
- * - Paired on the underplate with a chased sterling-silver admiralty soup spoon.
+ *   (`glaze` + `plaster` + `scale` + `foliage`).
+ * - Paired on the underplate with a chased sterling-silver admiralty soup spoon (`metal`).
  */
 
 import {
@@ -105,13 +103,13 @@ function buildPorcelainUnderplate(g, pal) {
 
       // Grounded flat foot ring (gy = 0)
       if (e <= 0.82) {
-        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glaze');
       }
 
       // Main ivory porcelain underplate dish (gy = 1)
       if (e <= 0.94) {
         const isCobaltRing = e >= 0.72 && e <= 0.80 && (Math.sin(ang * 12) > -0.35);
-        g.set(x, 1, z, isCobaltRing ? pal.cobaltBlue(x, 1, z) : pal.porcelainMain(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, isCobaltRing ? pal.cobaltBlue(x, 1, z) : pal.porcelainMain(x, 1, z), 'glaze');
       }
 
       // Gently upturned cobalt-and-gold maritime rim (gy = 2)
@@ -119,9 +117,9 @@ function buildPorcelainUnderplate(g, pal) {
         const isGoldLip = e >= 0.95;
         const isCobaltWave = !isGoldLip && e >= 0.86 && e <= 0.92 && ((x + z) % 2 === 0);
         if (isGoldLip) {
-          g.set(x, 2, z, pal.goldTrim(x, 2, z), 'metallic_forged');
+          g.set(x, 2, z, pal.goldTrim(x, 2, z), 'brass');
         } else {
-          g.set(x, 2, z, isCobaltWave ? pal.cobaltDeep(x, 2, z) : pal.porcelainBright(x, 2, z), 'glazed_ceramic');
+          g.set(x, 2, z, isCobaltWave ? pal.cobaltDeep(x, 2, z) : pal.porcelainBright(x, 2, z), 'glaze');
         }
       }
     }
@@ -162,12 +160,12 @@ function buildPorcelainTureenAndBisque(g, pal) {
             ((y === 10 || y === 12) && r >= rOut - 1.15 && Math.sin(ang * 8) > 0.15) ||
             (y === 3 && r >= rOut - 1.1);
           if (isGoldRim) {
-            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'brass');
           } else if (isCobaltBand) {
-            g.set(gx, y, gz, pal.cobaltBlue(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, pal.cobaltBlue(gx, y, gz), 'glaze');
           } else {
             const col = y <= 4 ? pal.porcelainShadow(gx, y, gz) : pal.porcelainBright(gx, y, gz);
-            g.set(gx, y, gz, col, 'glazed_ceramic');
+            g.set(gx, y, gz, col, 'glaze');
           }
         } else if (y >= 5 && y <= 11) {
           // Velvety golden-orange saffron lobster bisque
@@ -176,15 +174,15 @@ function buildPorcelainTureenAndBisque(g, pal) {
             const isCreamSwirl = swirlDist < 0.75 && ang > -2.2 && ang < 1.8;
             const isOilSheen = !isCreamSwirl && Math.sin(r * 1.1 + ang * 3) > 0.45;
             if (isCreamSwirl) {
-              g.set(gx, y, gz, pal.creamSwirl(gx, y, gz), 'matte_voxel');
+              g.set(gx, y, gz, pal.creamSwirl(gx, y, gz), 'plaster');
             } else if (isOilSheen) {
-              g.set(gx, y, gz, pal.saffronSheen(gx, y, gz), 'translucent_crystal');
+              g.set(gx, y, gz, pal.saffronSheen(gx, y, gz), 'glaze');
             } else {
               const col = r < 5.5 ? pal.bisqueBright(gx, y, gz) : pal.bisqueRich(gx, y, gz);
-              g.set(gx, y, gz, col, 'glazed_ceramic');
+              g.set(gx, y, gz, col, 'glaze');
             }
           } else {
-            g.set(gx, y, gz, pal.bisqueDeep(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, pal.bisqueDeep(gx, y, gz), 'glaze');
           }
         }
       }
@@ -204,9 +202,9 @@ function buildPorcelainTureenAndBisque(g, pal) {
           const isGoldAccent = y === 13 && dz === 0 && step >= 1;
           const isCobaltStripe = y === 12 && step === reach;
           if (isGoldAccent) {
-            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'brass');
           } else {
-            g.set(gx, y, gz, isCobaltStripe ? pal.cobaltBlue(gx, y, gz) : pal.porcelainBright(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, isCobaltStripe ? pal.cobaltBlue(gx, y, gz) : pal.porcelainBright(gx, y, gz), 'glaze');
           }
         }
       }
@@ -235,14 +233,18 @@ function buildPorcelainTureenAndBisque(g, pal) {
           const gz = bz + seg.oz + dz;
           const isRidgeBand = dy >= 1 && (si % 2 === 0);
           let col;
+          let mat;
           if (seg.isMeat && dx <= 0) {
             col = pal.lobsterMeat(gx, gy, gz);
+            mat = 'plaster';
           } else if (dy === 0 && dz > 0) {
             col = pal.lobsterMeat(gx, gy, gz);
+            mat = 'plaster';
           } else {
             col = isRidgeBand ? pal.lobsterCrimson(gx, gy, gz) : pal.lobsterCoral(gx, gy, gz);
+            mat = 'scale';
           }
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, mat);
         }
       }
     }
@@ -253,7 +255,7 @@ function buildPorcelainTureenAndBisque(g, pal) {
     [7, 12, 4], [8, 12, 5], [7, 13, 5], [6, 12, 4],
   ];
   for (const [fx, fy, fz] of fanVoxels) {
-    g.set(bx + fx, fy, bz + fz, pal.lobsterDeepRed(bx + fx, fy, bz + fz), 'matte_voxel');
+    g.set(bx + fx, fy, bz + fz, pal.lobsterDeepRed(bx + fx, fy, bz + fz), 'scale');
   }
 
   // 4. Crimson saffron threads, bright green chive flecks & two toasted sourdough croutons (gy = 12)
@@ -261,21 +263,21 @@ function buildPorcelainTureenAndBisque(g, pal) {
     [-4, 3], [-3, 3], [-2, 4], [1, 4], [2, 5], [0, 2], [-1, 1],
   ];
   for (const [sx, sz] of saffronThreads) {
-    g.set(bx + sx, 12, bz + sz, pal.saffronThread(bx + sx, 12, bz + sz), 'matte_voxel');
+    g.set(bx + sx, 12, bz + sz, pal.saffronThread(bx + sx, 12, bz + sz), 'foliage');
   }
 
   const chives = [
     [-6, 1], [-2, 6], [3, 4], [1, 1],
   ];
   for (const [cx, cz] of chives) {
-    g.set(bx + cx, 12, bz + cz, pal.chiveGreen(bx + cx, 12, bz + cz), 'matte_voxel');
+    g.set(bx + cx, 12, bz + cz, pal.chiveGreen(bx + cx, 12, bz + cz), 'foliage');
   }
 
   // Two golden butter-toasted sourdough croutons floating at front-left of bisque
   for (const [crx, crz] of [[bx - 4, bz + 5], [bx + 1, bz + 6]]) {
     for (let dz = 0; dz <= 1; dz += 1) {
       for (let dx = 0; dx <= 1; dx += 1) {
-        g.set(crx + dx, 12, crz + dz, pal.croutonGold(crx + dx, 12, crz + dz), 'matte_voxel');
+        g.set(crx + dx, 12, crz + dz, pal.croutonGold(crx + dx, 12, crz + dz), 'plaster');
       }
     }
   }
@@ -301,13 +303,13 @@ function buildLidAndSilverSpoon(g, pal) {
       const isCobaltRing = r >= 4.2 && r <= 5.6;
       const isGoldEdge = r >= 6.4;
 
-      g.set(gx, 2, gz, pal.porcelainShadow(gx, 2, gz), 'glazed_ceramic');
+      g.set(gx, 2, gz, pal.porcelainShadow(gx, 2, gz), 'glaze');
       if (isGoldEdge) {
-        g.set(gx, 3, gz, pal.goldTrim(gx, 3, gz), 'metallic_forged');
+        g.set(gx, 3, gz, pal.goldTrim(gx, 3, gz), 'brass');
       } else {
         for (let y = 3; y <= yTop; y += 1) {
           const col = (y === yTop && isCobaltRing) ? pal.cobaltBlue(gx, y, gz) : pal.porcelainBright(gx, y, gz);
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         }
       }
     }
@@ -316,10 +318,10 @@ function buildLidAndSilverSpoon(g, pal) {
   for (let dz = -1; dz <= 1; dz += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
       if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-      g.set(lx + dx, 8, lz + dz, pal.goldTrim(lx + dx, 8, lz + dz), 'metallic_forged');
+      g.set(lx + dx, 8, lz + dz, pal.goldTrim(lx + dx, 8, lz + dz), 'brass');
     }
   }
-  g.set(lx, 9, lz, pal.goldBright(lx, 9, lz), 'metallic_forged');
+  g.set(lx, 9, lz, pal.goldBright(lx, 9, lz), 'brass');
 
   // 2. Chased sterling-silver admiralty soup spoon along the front rim (z = 35..38, gy = 2..3)
   const spz = 36;
@@ -327,10 +329,10 @@ function buildLidAndSilverSpoon(g, pal) {
   for (let x = 16; x <= 37; x += 1) {
     const isTrefoil = x <= 19;
     const isChase = x % 4 === 0;
-    g.set(x, 2, spz, isChase ? pal.silverShadow(x, 2, spz) : pal.silverMain(x, 2, spz), 'metallic_forged');
+    g.set(x, 2, spz, isChase ? pal.silverShadow(x, 2, spz) : pal.silverMain(x, 2, spz), 'metal');
     if (isTrefoil) {
-      g.set(x, 2, spz - 1, pal.silverBright(x, 2, spz - 1), 'metallic_forged');
-      g.set(x, 2, spz + 1, pal.silverBright(x, 2, spz + 1), 'metallic_forged');
+      g.set(x, 2, spz - 1, pal.silverBright(x, 2, spz - 1), 'metal');
+      g.set(x, 2, spz + 1, pal.silverBright(x, 2, spz + 1), 'metal');
     }
   }
   // Deep round silver bouillon soup-spoon bowl (x = 38..46, z = spz-2 .. spz+2, gy = 2..3)
@@ -340,9 +342,9 @@ function buildLidAndSilverSpoon(g, pal) {
       if (e > 1.0) continue;
       const gx = 42 + dx;
       const gz = spz + dz;
-      g.set(gx, 2, gz, pal.silverMain(gx, 2, gz), 'metallic_forged');
+      g.set(gx, 2, gz, pal.silverMain(gx, 2, gz), 'metal');
       if (e >= 0.62) {
-        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metallic_forged');
+        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metal');
       }
     }
   }
@@ -355,6 +357,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainShadow: paint('glaze', 0xd7dce3),
@@ -466,7 +470,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'metallic_forged', 'matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'brass', 'metal', 'scale', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -5,10 +5,10 @@
  *
  * Sculpted Ironpot Tundra Lambstew (`铸铁锅冻原炖羊肉` / `Ironpot Tundra Lambstew`):
  * - Thick rustic dark-oak circular wooden trivet resting strictly flush at
- *   y = 0 (`matte_voxel`), supporting a heavy matte-black cast-iron tripod stew
- *   pot with twin forged ring-ear handles (`metallic_forged`).
+ *   y = 0 (`plaster`), supporting a heavy matte-black cast-iron tripod stew
+ *   pot with twin forged ring-ear handles (`forged_metal`).
  * - Filled to the brim with rich simmering amber lamb broth topped with a
- *   glossy broth surface and golden fat droplets (`translucent_crystal`),
+ *   glossy broth surface and golden fat droplets (`glass`),
  *   loaded with braised bone-in lamb belly chunks, orange carrot rounds, ivory
  *   daikon turnip cubes, purple onion petals, and fresh chopped green fennel.
  * - Completed with a hand-carved long wooden ladle resting diagonally across
@@ -101,7 +101,7 @@ function buildWoodenTrivet(g, pal, isLod1) {
       [2, 20.0],
     ],
     pal.trivetOak,
-    'matte_voxel',
+    'timber',
   );
 
   // Dark rustic bark-rimmed bevel & subtle wood plank seam grooves in LOD0
@@ -111,10 +111,10 @@ function buildWoodenTrivet(g, pal, isLod1) {
       const x = CX + dx;
       const z = CZ + dz;
       if (r >= 18.8 && r <= 20.7) {
-        setSafe(g, x, 1, z, pal.trivetBark(x, 1, z), 'matte_voxel');
-        if (r <= 20.1) setSafe(g, x, 2, z, pal.trivetBark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.trivetBark(x, 1, z), 'timber');
+        if (r <= 20.1) setSafe(g, x, 2, z, pal.trivetBark(x, 2, z), 'timber');
       } else if (!isLod1 && r < 18.8 && (Math.abs(dx) === 6 || Math.abs(dx) === 12)) {
-        setSafe(g, x, 2, z, pal.trivetDark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.trivetDark(x, 2, z), 'timber');
       }
     }
   }
@@ -132,7 +132,7 @@ function potRadiusAt(y) {
 
 /**
  * Sculpts the heavy black cast-iron tripod stew pot with twin forged loop ear
- * handles (`metallic_forged`) sitting atop the wooden trivet.
+ * handles (`forged_metal`) sitting atop the wooden trivet.
  */
 function buildCastIronPot(g, pal, isLod1) {
   // Three stout cast-iron tripod feet (gy = 3..5) at 120-degree intervals
@@ -144,7 +144,7 @@ function buildCastIronPot(g, pal, isLod1) {
       for (let dz = -2; dz <= 2; dz += 1) {
         for (let dx = -2; dx <= 2; dx += 1) {
           if (Math.hypot(dx, dz) > 2.2) continue;
-          setSafe(g, fx + dx, y, fz + dz, pal.ironDark(fx + dx, y, fz + dz), 'metallic_forged');
+          setSafe(g, fx + dx, y, fz + dz, pal.ironDark(fx + dx, y, fz + dz), 'iron');
         }
       }
     }
@@ -157,7 +157,7 @@ function buildCastIronPot(g, pal, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, CX + dx, y, CZ + dz, pal.ironDark(CX + dx, y, CZ + dz), 'metallic_forged');
+        setSafe(g, CX + dx, y, CZ + dz, pal.ironDark(CX + dx, y, CZ + dz), 'iron');
       }
     }
   }
@@ -175,7 +175,7 @@ function buildCastIronPot(g, pal, isLod1) {
         const z = CZ + dz;
         const isRimHighlight = y === 18 || (!isLod1 && y === 14 && r >= rOut - 0.6);
         const col = isRimHighlight ? pal.ironEdge(x, y, z) : pal.ironBase(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+        setSafe(g, x, y, z, col, 'iron');
       }
     }
   }
@@ -190,7 +190,7 @@ function buildCastIronPot(g, pal, isLod1) {
           const isLoop = step === 4 || Math.abs(dz) >= 3 || y === 17;
           if (!isLoop) continue;
           if (step === 4 && Math.abs(dz) === 4) continue;
-          setSafe(g, x, y, z, y === 17 ? pal.ironEdge(x, y, z) : pal.ironDark(x, y, z), 'metallic_forged');
+          setSafe(g, x, y, z, y === 17 ? pal.ironEdge(x, y, z) : pal.ironDark(x, y, z), 'iron');
         }
       }
     }
@@ -198,7 +198,7 @@ function buildCastIronPot(g, pal, isLod1) {
 }
 
 /**
- * Fills the stew pot with rich translucent amber lamb broth (`translucent_crystal`),
+ * Fills the stew pot with rich translucent amber lamb broth (`glass`),
  * braised bone-in lamb chunks, orange carrots, white daikon cubes, purple onion
  * petals, fresh green fennel fronds, and a rustic wooden ladle.
  */
@@ -217,9 +217,9 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
         if (y >= brothTopY - 1) {
           const n = hash3(x, y, z);
           const col = n > 0.78 ? pal.brothFatGleam(x, y, z) : (n > 0.35 ? pal.brothAmber(x, y, z) : pal.brothDeep(x, y, z));
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         } else {
-          setSafe(g, x, y, z, pal.brothDeep(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.brothDeep(x, y, z), 'plaster');
         }
       }
     }
@@ -246,7 +246,7 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
           const col = isBone
             ? pal.marrowBone(x, y, z)
             : (dy === 2 ? pal.lambGlaze(x, y, z) : (hash3(x, y, z) > 0.45 ? pal.lambBraised(x, y, z) : pal.lambDark(x, y, z)));
-          setSafe(g, x, y, z, col, isBone ? 'matte_voxel' : (dy === 2 && hash3(x, y, z) > 0.65 ? 'translucent_crystal' : 'matte_voxel'));
+          setSafe(g, x, y, z, col, isBone ? 'plaster' : (dy === 2 && hash3(x, y, z) > 0.65 ? 'glaze' : 'plaster'));
         }
       }
     }
@@ -265,7 +265,7 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
         for (let dx = -2; dx <= 2; dx += 1) {
           if (Math.hypot(dx, dz) > 2.0) continue;
           const col = dy === 2 ? pal.carrotBright(cx0 + dx, 15 + dy, cz0 + dz) : pal.carrotDeep(cx0 + dx, 15 + dy, cz0 + dz);
-          setSafe(g, cx0 + dx, 15 + dy, cz0 + dz, col, 'matte_voxel');
+          setSafe(g, cx0 + dx, 15 + dy, cz0 + dz, col, 'plaster');
         }
       }
     }
@@ -286,7 +286,7 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
           const x = dx0 + dx;
           const y = 15 + dy;
           const z = dz0 + dz;
-          setSafe(g, x, y, z, dy === 2 ? pal.daikonLight(x, y, z) : pal.daikonSoft(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, dy === 2 ? pal.daikonLight(x, y, z) : pal.daikonSoft(x, y, z), 'plaster');
         }
       }
     }
@@ -300,7 +300,7 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
   ];
   for (const [ox, oz] of onions) {
     for (let i = -2; i <= 2; i += 1) {
-      setSafe(g, ox + i, 16, oz + Math.abs(i) - 1, i % 2 === 0 ? pal.onionPurple(ox + i, 16, oz) : pal.onionPale(ox + i, 16, oz), 'matte_voxel');
+      setSafe(g, ox + i, 16, oz + Math.abs(i) - 1, i % 2 === 0 ? pal.onionPurple(ox + i, 16, oz) : pal.onionPale(ox + i, 16, oz), 'plaster');
     }
   }
 
@@ -314,7 +314,7 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
         const x = CX + dx;
         const z = CZ + dz;
         const y = n > 0.86 ? 18 : 16;
-        setSafe(g, x, y, z, n > 0.82 ? pal.fennelBright(x, y, z) : pal.fennelDark(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, n > 0.82 ? pal.fennelBright(x, y, z) : pal.fennelDark(x, y, z), 'foliage');
       }
     }
   }
@@ -331,8 +331,8 @@ function buildStewContentsAndLadle(g, pal, isLod1) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (i > 4 && Math.abs(dx) > 0) continue;
         const col = dy === 1 ? pal.ladleLight(lx + dx, ly + dy, lz) : pal.ladleWood(lx + dx, ly + dy, lz);
-        setSafe(g, lx + dx, ly + dy, lz, col, 'matte_voxel');
-        if (i > 4) setSafe(g, lx + dx, ly + dy, lz + 1, col, 'matte_voxel');
+        setSafe(g, lx + dx, ly + dy, lz, col, 'timber');
+        if (i > 4) setSafe(g, lx + dx, ly + dy, lz + 1, col, 'timber');
       }
     }
   }
@@ -343,6 +343,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
   const pal = {
     trivetOak: paint('timber', 0x7a5638),
     trivetDark: paint('timber', 0x573b24),
@@ -457,7 +459,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['iron', 'glaze', 'plaster', 'timber', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -4,11 +4,11 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_saffron_seafood_ricepan` (`pack_c11_tavern_banquets_and_regional_snacks`):
- * - Wide shallow twin-handled forged black-iron paella pan (`metallic_forged`)
+ * - Wide shallow twin-handled forged black-iron paella pan (`forged_metal`)
  * resting on a woven cork trivet grounded flush at y = 0 across both LOD0
  * and LOD1.
  * - Brimming with golden saffron-stained rice studded with four curved coral-red
- * whole prawns, five opened dark-blue mussel shells (`glazed_ceramic`) with
+ * whole prawns, five opened dark-blue mussel shells (`glaze`) with
  * bright orange meat, diced red bell peppers, sweet green peas, and two fresh
  * lemon wedges, topped with light.
  */
@@ -91,7 +91,7 @@ function buildWovenCorkTrivet(g, pal) {
         const col = y === 0
           ? pal.corkDark(x, y, z)
           : (braid ? pal.corkLight(x, y, z) : pal.corkMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'thatch');
       }
     }
   }
@@ -99,7 +99,7 @@ function buildWovenCorkTrivet(g, pal) {
 
 /**
  * Sculpts the wide shallow twin-handled forged black-iron paella pan
- * (`metallic_forged`) seated cleanly on the woven cork trivet.
+ * (`forged_metal`) seated cleanly on the woven cork trivet.
  */
 function buildBlackIronPaellaPan(g, pal, isLod1) {
   // Flat forged-iron pan bottom seated on cork trivet (gy = 2..3)
@@ -112,7 +112,7 @@ function buildBlackIronPaellaPan(g, pal, isLod1) {
       [3, 20.4],
     ],
     pal.ironDark,
-    'metallic_forged',
+    'iron',
   );
 
   // Gently flared shallow paella pan walls (gy = 4..7)
@@ -132,7 +132,7 @@ function buildBlackIronPaellaPan(g, pal, isLod1) {
         const z = CZ + dz;
         if (!inBounds(x, y, z)) continue;
         const col = y === 7 ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'iron');
       }
     }
   }
@@ -150,7 +150,7 @@ function buildBlackIronPaellaPan(g, pal, isLod1) {
           const isOpenCenter = Math.abs(dz) <= 3 && k >= 1 && k <= 2 && y <= 7;
           if (!isLoop || isOpenCenter) continue;
           const col = (!isLod1 && y === 9) ? pal.ironSheen(x, y, z) : pal.ironDark(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'iron');
         }
       }
     }
@@ -173,24 +173,24 @@ function buildSaffronRiceBed(g, pal, isLod1) {
 
       for (let y = 4; y <= topY; y += 1) {
         if (y < topY) {
-          g.set(x, y, z, pal.saffronRice(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.saffronRice(x, y, z), 'plaster');
         } else {
           const isSocarrat = r >= 18.2;
           const h = ((x * 73 + z * 139 + 19) % 29);
           if (isSocarrat) {
-            g.set(x, y, z, pal.socarratEdge(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.socarratEdge(x, y, z), 'plaster');
           } else if (h === 1 || h === 2) {
             // Diced red bell pepper cube
-            g.set(x, y, z, pal.pepperRed(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.pepperRed(x, y, z), 'plaster');
           } else if (h === 5 || h === 6) {
             // Sweet green pea
-            g.set(x, y, z, pal.peaGreen(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.peaGreen(x, y, z), 'plaster');
           } else if (!isLod1 && h === 11) {
-            // Glossy olive-oil / saffron broth glint (`translucent_crystal`)
-            g.set(x, y, z, pal.saffronBright(x, y, z), 'translucent_crystal');
+            // Glossy olive-oil / saffron broth glint (`glass`)
+            g.set(x, y, z, pal.saffronBright(x, y, z), 'glaze');
           } else {
             const col = h % 3 === 0 ? pal.saffronBright(x, y, z) : pal.saffronRice(x, y, z);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'plaster');
           }
         }
       }
@@ -200,7 +200,7 @@ function buildSaffronRiceBed(g, pal, isLod1) {
 
 /**
  * Sculpts four curved coral-red whole prawns, five opened dark-blue mussel
- * shells (`glazed_ceramic`) with orange meat, and two fresh lemon wedges.
+ * shells (`glaze`) with orange meat, and two fresh lemon wedges.
  */
 function buildSeafoodAndLemons(g, pal, isLod1) {
   // 1. Four curved coral-red whole prawns arranged radially on the rice bed
@@ -227,20 +227,20 @@ function buildSeafoodAndLemons(g, pal, isLod1) {
           const isSegmentBand = i % 2 === 0;
           const isGlossyBack = !isLod1 && isSegmentBand && Math.hypot(dx, dz) < 0.9;
           const col = isSegmentBand ? pal.prawnCoral(x, cy, z) : pal.prawnDeep(x, cy, z);
-          g.set(x, cy, z, col, isGlossyBack ? 'translucent_crystal' : 'matte_voxel');
-          g.set(x, cy - 1, z, pal.prawnDeep(x, cy - 1, z), 'matte_voxel');
+          g.set(x, cy, z, col, isGlossyBack ? 'glaze' : 'plaster');
+          g.set(x, cy - 1, z, pal.prawnDeep(x, cy - 1, z), 'plaster');
         }
       }
       // Dark bead eye at head end
       if (i === 1) {
         const ex = Math.round(cx);
         const ez = Math.round(cz);
-        if (inBounds(ex, cy + 1, ez)) g.set(ex, cy + 1, ez, pal.ironDark(ex, cy + 1, ez), 'matte_voxel');
+        if (inBounds(ex, cy + 1, ez)) g.set(ex, cy + 1, ez, pal.ironDark(ex, cy + 1, ez), 'plaster');
       }
     }
   }
 
-  // 2. Five dark-blue opened mussel shells (`glazed_ceramic`) with bright orange meat
+  // 2. Five dark-blue opened mussel shells (`glaze`) with bright orange meat
   const musselAngles = [1.08, 2.55, 4.18, 5.72, 0.02];
   for (const ang of musselAngles) {
     const ca = Math.cos(ang);
@@ -258,10 +258,10 @@ function buildSeafoodAndLemons(g, pal, isLod1) {
         if (!inBounds(x, y, z)) continue;
         const isMeat = Math.abs(u) <= 1 && Math.abs(v) <= 1 && y <= 8;
         if (isMeat) {
-          g.set(x, y, z, pal.musselMeat(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.musselMeat(x, y, z), 'plaster');
         } else {
           const isRim = d > 0.72;
-          g.set(x, y, z, isRim ? pal.musselBlueRim(x, y, z) : pal.musselNavy(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, isRim ? pal.musselBlueRim(x, y, z) : pal.musselNavy(x, y, z), 'glaze');
         }
       }
     }
@@ -287,11 +287,11 @@ function buildSeafoodAndLemons(g, pal, isLod1) {
           const isRind = r > 0.78 && dy <= 1;
           const isPith = r > 0.65 && r <= 0.78;
           if (isRind) {
-            g.set(x, y, z, pal.lemonRind(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.lemonRind(x, y, z), 'plaster');
           } else if (isPith) {
-            g.set(x, y, z, pal.lemonPith(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.lemonPith(x, y, z), 'plaster');
           } else {
-            g.set(x, y, z, pal.lemonFlesh(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.lemonFlesh(x, y, z), 'glaze');
           }
         }
       }
@@ -304,6 +304,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['iron'];
+  g._matIndexByKey = new Map([['iron', 1]]);
   const pal = {
     corkLight: paint('thatch', 0xc9a06c),
     corkMid: paint('timber', 0xa67c4c),
@@ -335,13 +337,13 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 1. Woven cork trivet grounded strictly flush at gy = 0
   buildWovenCorkTrivet(g, pal);
 
-  // 2. Wide shallow twin-handled forged black-iron paella pan (`metallic_forged`)
+  // 2. Wide shallow twin-handled forged black-iron paella pan (`forged_metal`)
   buildBlackIronPaellaPan(g, pal, isLod1);
 
   // 3. Golden saffron-stained rice bed with red bell pepper & green peas
   buildSaffronRiceBed(g, pal, isLod1);
 
-  // 4. Whole coral-red prawns, opened dark-blue mussels (`glazed_ceramic`), and lemon wedges
+  // 4. Whole coral-red prawns, opened dark-blue mussels (`glaze`), and lemon wedges
   buildSeafoodAndLemons(g, pal, isLod1);
 
 
@@ -416,7 +418,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['iron', 'glaze', 'plaster', 'thatch']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

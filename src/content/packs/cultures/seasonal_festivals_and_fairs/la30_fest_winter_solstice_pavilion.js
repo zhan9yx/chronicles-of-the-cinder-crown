@@ -61,7 +61,7 @@ const BASIN_RIM_Y = GRADE + 10; // 26 -> +0.625m
 const BASIN_WATER_Y = GRADE + 8; // 24 -> +0.5m
 
 const MAT_METAL = 'forged_metal';
-const MAT_LAMP = 'emissive_lamp';
+const MAT_LAMP = 'emissive_rune';
 
 export const facadePlan = Object.freeze({
   a: PLAN_A,
@@ -295,13 +295,13 @@ function buildOctagonalPodiumAndSteps(g) {
       if (oct > 73) continue;
       for (let y = 0; y <= GRADE - 1; y += 1) {
         if (y >= GRADE - 2) {
-          setVox(g, x, y, z, oct >= 70 ? PAL.graniteB : deckFn(x, z));
+          setVox(g, x, y, z, oct >= 70 ? PAL.graniteB : deckFn(x, z), 'ashlar');
         } else {
-          setVox(g, x, y, z, y < 5 ? PAL.bluestone : PAL.graniteA);
+          setVox(g, x, y, z, y < 5 ? PAL.bluestone : PAL.graniteA, 'stone');
         }
       }
       if (oct >= 70 && oct <= 73 && Math.abs(x - CX) > 18 && Math.abs(z - CZ) > 18) {
-        setVox(g, x, GRADE, z, PAL.graniteB);
+        setVox(g, x, GRADE, z, PAL.graniteB, 'ashlar');
       }
     }
   }
@@ -311,10 +311,10 @@ function buildOctagonalPodiumAndSteps(g) {
   // Four cardinal stepped stone approaches (South, North, East, West)
   for (let s = 0; s < 3; s += 1) {
     const topY = GRADE - 3 - s * 4;
-    fillBox(g, CX - 20, 0, 161 + s * 4, CX + 20, topY, 164 + s * 4, sGranite);
-    fillBox(g, CX - 20, 0, 11 - s * 4, CX + 20, topY, 14 - s * 4, sGranite);
-    fillBox(g, 161 + s * 4, 0, CZ - 20, 164 + s * 4, topY, CZ + 20, sGranite);
-    fillBox(g, 11 - s * 4, 0, CZ - 20, 14 - s * 4, topY, CZ + 20, sGranite);
+    fillBox(g, CX - 20, 0, 161 + s * 4, CX + 20, topY, 164 + s * 4, sGranite, 'ashlar');
+    fillBox(g, CX - 20, 0, 11 - s * 4, CX + 20, topY, 14 - s * 4, sGranite, 'ashlar');
+    fillBox(g, 161 + s * 4, 0, CZ - 20, 164 + s * 4, topY, CZ + 20, sGranite, 'ashlar');
+    fillBox(g, 11 - s * 4, 0, CZ - 20, 14 - s * 4, topY, CZ + 20, sGranite, 'ashlar');
   }
 }
 
@@ -327,12 +327,12 @@ function buildPillarsScreensGarlandsAndLanterns(g, glassList, clothList) {
     const pz = Math.round(CZ + Math.sin(ang) * pillarRadius);
     pillars.push({ x: px, z: pz, ang });
 
-    fillBox(g, px - 5, GRADE, pz - 5, px + 5, GRADE + 6, pz + 5, sBluestone);
-    fillBox(g, px - 4, GRADE + 7, pz - 4, px + 4, GRADE + 9, pz + 4, sBlueLight);
-    fillBox(g, px - 3, GRADE + 10, pz - 3, px + 3, 74, pz + 3, PAL.crimson);
+    fillBox(g, px - 5, GRADE, pz - 5, px + 5, GRADE + 6, pz + 5, sBluestone, 'ashlar');
+    fillBox(g, px - 4, GRADE + 7, pz - 4, px + 4, GRADE + 9, pz + 4, sBlueLight, 'ashlar');
+    fillBox(g, px - 3, GRADE + 10, pz - 3, px + 3, 74, pz + 3, PAL.crimson, 'timber');
     fillBox(g, px - 4, GRADE + 26, pz - 4, px + 4, GRADE + 28, pz + 4, PAL.brass, MAT_METAL);
     fillBox(g, px - 4, 64, pz - 4, px + 4, 67, pz + 4, PAL.brass, MAT_METAL);
-    fillBox(g, px - 5, 68, pz - 5, px + 5, 74, pz + 5, PAL.darkOak);
+    fillBox(g, px - 5, 68, pz - 5, px + 5, 74, pz + 5, PAL.darkOak, 'timber');
   }
 
   for (let k = 0; k < 8; k += 1) {
@@ -345,22 +345,22 @@ function buildPillarsScreensGarlandsAndLanterns(g, glassList, clothList) {
       const t = s / steps;
       const bx = Math.round(p0.x + (p1.x - p0.x) * t);
       const bz = Math.round(p0.z + (p1.z - p0.z) * t);
-      fillBox(g, bx - 2, 70, bz - 2, bx + 2, 74, bz + 2, PAL.darkOak);
-      fillBox(g, bx - 2, 66, bz - 2, bx + 2, 69, bz + 2, PAL.crimsonDark);
+      fillBox(g, bx - 2, 70, bz - 2, bx + 2, 74, bz + 2, PAL.darkOak, 'timber');
+      fillBox(g, bx - 2, 66, bz - 2, bx + 2, 69, bz + 2, PAL.crimsonDark, 'timber');
 
       const sag = Math.round(Math.sin(t * Math.PI) * 4);
-      fillBox(g, bx - 1, 63 - sag, bz - 1, bx + 1, 65 - sag, bz + 1, PAL.pineGreen);
+      fillBox(g, bx - 1, 63 - sag, bz - 1, bx + 1, 65 - sag, bz + 1, PAL.pineGreen, 'foliage');
       if (s % 4 === 2) {
-        setVox(g, bx, 63 - sag, bz, PAL.hollyRed);
+        setVox(g, bx, 63 - sag, bz, PAL.hollyRed, 'foliage');
       }
 
       if (!isCardinal && s >= 3 && s <= steps - 3) {
-        fillBox(g, bx - 2, GRADE, bz - 2, bx + 2, GRADE + 6, bz + 2, PAL.bluestone);
-        fillBox(g, bx - 3, GRADE + 7, bz - 3, bx + 3, GRADE + 9, bz + 3, PAL.warmPine);
+        fillBox(g, bx - 2, GRADE, bz - 2, bx + 2, GRADE + 6, bz + 2, PAL.bluestone, 'ashlar');
+        fillBox(g, bx - 3, GRADE + 7, bz - 3, bx + 3, GRADE + 9, bz + 3, PAL.warmPine, 'timber');
         if (s % 3 === 0) {
-          fillBox(g, bx - 1, GRADE + 10, bz - 1, bx + 1, GRADE + 25, bz + 1, PAL.darkOak);
+          fillBox(g, bx - 1, GRADE + 10, bz - 1, bx + 1, GRADE + 25, bz + 1, PAL.darkOak, 'timber');
         }
-        fillBox(g, bx - 1, GRADE + 24, bz - 1, bx + 1, GRADE + 26, bz + 1, PAL.crimson);
+        fillBox(g, bx - 1, GRADE + 24, bz - 1, bx + 1, GRADE + 26, bz + 1, PAL.crimson, 'timber');
       }
     }
 
@@ -370,7 +370,8 @@ function buildPillarsScreensGarlandsAndLanterns(g, glassList, clothList) {
       const face = mz > CZ + 20 ? 'front' : mz < CZ - 20 ? 'rear' : mx < CX - 20 ? 'left' : 'right';
       const plane = (face === 'front' || face === 'rear') ? mz : mx;
       const centerU = (face === 'front' || face === 'rear') ? CX : CZ;
-      const stamp = wallFrame(g, face, plane);
+      const rawStamp = wallFrame(g, face, plane);
+      const stamp = (u0, v0, d0, u1, v1, d1, color, key = 'timber') => rawStamp(u0, v0, d0, u1, v1, d1, color, key);
       steppedPier(stamp, { center: centerU - 21, base: GRADE, spring: 66, half: 3, stone: PAINT_CRIMSON, trim: PAINT_BRASS });
       steppedPier(stamp, { center: centerU + 21, base: GRADE, spring: 66, half: 3, stone: PAINT_CRIMSON, trim: PAINT_BRASS });
       archRing(stamp, { center: centerU, spring: 54, radius: 18, thickness: 3, depth: 3, stone: PAINT_OAK, joint: PAL.crimsonDark, key: PAINT_BRASS });
@@ -420,7 +421,7 @@ function buildCentralHearthBasinAndBell(g) {
     for (let z = CZ - r; z <= CZ + r; z += 1) {
       for (let x = CX - r; x <= CX + r; x += 1) {
         if (octDist(x, z) <= r) {
-          setVox(g, x, y, z, y >= GRADE + 9 ? PAL.bluestoneLight : PAL.bluestone);
+          setVox(g, x, y, z, y >= GRADE + 9 ? PAL.bluestoneLight : PAL.bluestone, 'ashlar');
         }
       }
     }
@@ -448,7 +449,7 @@ function buildCentralHearthBasinAndBell(g) {
     fillBox(g, CX - rOuter, y, CZ - rOuter, CX + rOuter, Math.min(64, y + 1), CZ + rOuter, y % 6 === 0 ? PAL.brass : PAL.copper, MAT_METAL);
   }
   // Vertical masonry & copper chimney shaft rising cleanly through roof to CHIM_TOP_Y
-  fillBox(g, CX - 6, 65, CZ - 6, CX + 6, 151, CZ + 6, sBrick);
+  fillBox(g, CX - 6, 65, CZ - 6, CX + 6, 151, CZ + 6, sBrick, 'stone');
   fillBox(g, CX - 7, 152, CZ - 7, CX + 7, CHIM_TOP_Y, CZ + 7, PAL.copper, MAT_METAL);
   fillBox(g, CX - 8, 152, CZ - 8, CX + 8, 154, CZ + 8, PAL.brass, MAT_METAL);
   fillBox(g, CX - 8, CHIM_TOP_Y - 2, CZ - 8, CX + 8, CHIM_TOP_Y, CZ + 8, PAL.brass, MAT_METAL);
@@ -459,7 +460,7 @@ function buildCentralHearthBasinAndBell(g) {
   clearBox(g, CX - FLUE_R, GRADE + 16, CZ - FLUE_R, CX + FLUE_R, CHIM_TOP_Y + 4, CZ + FLUE_R);
 
   // 2. NE Dry-Masonry Mulled-Wine / Snow-Melt Stone Trough (ZERO baked water voxels)
-  fillBox(g, BASIN_X0, GRADE, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, sBluestone);
+  fillBox(g, BASIN_X0, GRADE, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, sBluestone, 'ashlar');
   clearBox(g, BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_Y + 2, BASIN_Z1 - 2);
   fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y - 1, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z0, PAL.brass, MAT_METAL);
   fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y - 1, BASIN_Z1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1 + 1, PAL.brass, MAT_METAL);
@@ -467,9 +468,9 @@ function buildCentralHearthBasinAndBell(g) {
   fillBox(g, BASIN_X1, BASIN_RIM_Y - 1, BASIN_Z0, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1, PAL.brass, MAT_METAL);
 
   // 3. NW Solstice Bronze Prayer Bell inside Crimson-Lacquer Timber Frame
-  fillBox(g, 46, GRADE, 52, 49, GRADE + 38, 55, PAL.darkOak);
-  fillBox(g, 61, GRADE, 52, 64, GRADE + 38, 55, PAL.darkOak);
-  fillBox(g, 44, GRADE + 38, 51, 66, GRADE + 41, 56, PAL.crimson);
+  fillBox(g, 46, GRADE, 52, 49, GRADE + 38, 55, PAL.darkOak, 'timber');
+  fillBox(g, 61, GRADE, 52, 64, GRADE + 38, 55, PAL.darkOak, 'timber');
+  fillBox(g, 44, GRADE + 38, 51, 66, GRADE + 41, 56, PAL.crimson, 'timber');
   fillBox(g, 54, GRADE + 32, 53, 56, GRADE + 37, 54, PAL.iron, MAT_METAL);
   fillBox(g, 52, GRADE + 26, 51, 58, GRADE + 31, 56, PAL.brass, MAT_METAL);
   fillBox(g, 50, GRADE + 19, 49, 60, GRADE + 25, 58, PAL.brass, MAT_METAL);
@@ -488,10 +489,10 @@ function buildTwoTierSnowyOctagonalRoof(g, glassList) {
         if (oct > rOuter) continue;
         if (y <= 75 && oct <= rOuter - 3) {
           const isBeam = x % 12 === 0 || z % 12 === 0;
-          setVox(g, x, y, z, isBeam ? PAL.darkOak : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.cofferA : PAL.cofferB));
+          setVox(g, x, y, z, isBeam ? PAL.darkOak : ((Math.floor(x / 12) + Math.floor(z / 12)) % 2 === 0 ? PAL.cofferA : PAL.cofferB), 'timber');
         } else {
           const isSnow = oct >= rOuter - 2 && (t <= 0.22 || t >= 0.68);
-          setVox(g, x, y, z, roofTileFn(tierY, isSnow));
+          setVox(g, x, y, z, roofTileFn(tierY, isSnow), isSnow ? 'snow' : 'tile');
         }
       }
     }
@@ -510,7 +511,7 @@ function buildTwoTierSnowyOctagonalRoof(g, glassList) {
         } else if (isWindow && oct >= 36) {
           setVox(g, x, y, z, PAL.starGlow, MAT_LAMP);
         } else {
-          setVox(g, x, y, z, isBand ? PAL.darkOak : PAL.crimson);
+          setVox(g, x, y, z, isBand ? PAL.darkOak : PAL.crimson, 'timber');
         }
       }
     }
@@ -539,7 +540,7 @@ function buildTwoTierSnowyOctagonalRoof(g, glassList) {
           setVox(g, x, y, z, PAL.brass, MAT_METAL);
         } else {
           const isSnow = oct >= rOuter - 2 && (t <= 0.25 || t >= 0.62);
-          setVox(g, x, y, z, roofTileFn(tierY, isSnow));
+          setVox(g, x, y, z, roofTileFn(tierY, isSnow), isSnow ? 'snow' : 'tile');
         }
       }
     }

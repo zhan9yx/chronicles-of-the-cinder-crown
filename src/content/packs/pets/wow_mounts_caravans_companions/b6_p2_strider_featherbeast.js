@@ -438,6 +438,53 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+const _pbrClassify = (name, r, g, b) => {
+  const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+  if (name.includes('torso')) {
+    if (rgb === PAL.brass || rgb === PAL.brassBright || rgb === PAL.trimGold) return 'brass'; // brass buckles & stirrups
+    if (rgb === PAL.blanket || rgb === PAL.blanketDark) return 'fabric'; // emerald saddle blanket
+    if (rgb === PAL.leather || rgb === PAL.leatherLight || rgb === PAL.leatherDark) return 'fur'; // oiled saddle leather
+  }
+  if (name.includes('leg') || name.includes('foot') || name.includes('talon') || name.includes('claw')) {
+    return (rgb === PAL.claw || rgb === PAL.clawEdge) ? 'plaster' : 'scale';
+  }
+  if (name.includes('head') || name.includes('jaw') || name.includes('beak')) {
+    if (rgb === PAL.throat || rgb === PAL.palate || rgb === PAL.gum || rgb === PAL.tongue) return 'skin_living';
+    if (name.includes('beak') || rgb === PAL.beakMain || rgb === PAL.beakBright || rgb === PAL.beakDark) return 'plaster';
+  }
+  return 'feather';
+};
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'feather';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if ((_v >>> 24) !== 1) continue;
+        const _r = (_v >>> 16) & 255;
+        const _g = (_v >>> 8) & 255;
+        const _b = _v & 255;
+        const _maxC = _r > _g ? (_r > _b ? _r : _b) : (_g > _b ? _g : _b);
+        const _minC = _r < _g ? (_r < _b ? _r : _b) : (_g < _b ? _g : _b);
+        const _lum = (_r * 299 + _g * 587 + _b * 114) / 1000;
+        const _key = _pbrClassify(_nm, _r, _g, _b, _maxC, _minC, _lum);
+        if (_key !== _prim) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | (_v & 0x00ffffff);
+        }
+      }
+    }
+    return _out;
+  });
+};
+kernel.bone = _pbrBone;
   const part = sculptor(kernel);
 
   // 1. TORSO (clean bare golden-ochre strider barrel ready for decoupled swappable saddles)
@@ -940,7 +987,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 132,
     maxPrimitives: 192,
-    sharedMaterialKeys: Object.freeze(['golden_plumage', 'saddle_leather', 'brass_tack']),
+    sharedMaterialKeys: Object.freeze(['feather', 'fur', 'fabric', 'brass', 'scale', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -223,12 +223,12 @@ const PAL = Object.freeze({
   backSlate: paint('scale', 0x4f6176),
   silverMirror: paint('scale', 0xd8e2ec),
   silverBright: paint('scale', 0xedf3f9),
-  lateralCyan: paint('glaze', 0x99c4e8),
+  lateralCyan: paint('scale', 0x99c4e8),
   bellyPearl: paint('scale', 0xf8fafc),
   underCore: paint('scale', 0x9aa8b8),
-  finSilver: paint('glaze', 0xaab7c4),
-  finEdge: paint('glaze', 0xe6edf5),
-  finGoldTint: paint('glaze', 0xd4ccb4),
+  finSilver: paint('scale', 0xaab7c4),
+  finEdge: paint('scale', 0xe6edf5),
+  finGoldTint: paint('scale', 0xd4ccb4),
   gillSilver: paint('scale', 0xc7d4e2),
   eyeDark: 0x0d1014,
   eyeSilverRing: 0xeaf1f8,
@@ -526,6 +526,43 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     },
   });
+
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = rigHandle.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'scale';
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val || (val >>> 24) !== 1) continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = primaryMat;
+        if (nextKey !== primaryMat) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
 
   const part = wrapPart(sculptor(rigHandle));
 

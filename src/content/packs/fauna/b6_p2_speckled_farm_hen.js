@@ -375,6 +375,60 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  {
+    const _origBone = kernel.bone.bind(kernel);
+    const _w13Primary = (bn) => {
+    if (bn === 'jaw') return 'plaster';
+    if (bn.startsWith('foot_') || bn.endsWith('_lower')) return 'scale';
+    return 'feather';
+    };
+    const _henPal = [
+      0xa35028, 'feather', 0xbf6836, 'feather', 0x452f20, 'feather', 0x664630, 'feather', 0xf2ebdc, 'feather', 0xd8ceb9, 'feather',
+      0xd92424, 'skin_living', 0xa6181c, 'skin_living', 0xeb443d, 'skin_living',
+      0xc2656e, 'skin_living', 0x94444c, 'skin_living', 0xd97d85, 'skin_living',
+      0xe6b53c, 'plaster', 0xc28f25, 'plaster', 0x7d5a1c, 'plaster', 0x362b22, 'plaster',
+      0xdba739, 'scale', 0xb08023, 'scale',
+    ];
+    const _w13Classify = (bn, rgb, x, y, z, dims, p) => {
+      const m = _i6w13SemPick(rgb, _henPal, p);
+      if (m === 'skin_living' && !(bn === 'head' || bn === 'jaw')) return p;
+      if (m === 'plaster' && !(bn === 'head' || bn === 'jaw' || bn.startsWith('foot_'))) return p;
+      if (m === 'scale' && !(bn.startsWith('foot_') || bn.endsWith('_lower'))) return p;
+      return m;
+    };
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
@@ -806,7 +860,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel', 'speckled_feather', 'amber_eye']),
+    sharedMaterialKeys: Object.freeze(['feather', 'scale', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
@@ -833,3 +887,17 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

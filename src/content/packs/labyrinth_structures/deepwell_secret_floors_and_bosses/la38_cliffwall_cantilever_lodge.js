@@ -75,6 +75,43 @@ const MAT = Object.freeze({
   copperLamp: paint('metal', PALETTE.copperLamp),
 });
 
+const MAT_KEY = new Map([
+  [MAT.cliffDark, 'ashlar'],
+  [MAT.cliffMid, 'ashlar'],
+  [MAT.cliffLight, 'ashlar'],
+  [MAT.mossStone, 'ashlar'],
+  [MAT.plasterCliff, 'plaster'],
+  [MAT.timberDark, 'timber'],
+  [MAT.timberMid, 'timber'],
+  [MAT.timberWarm, 'timber'],
+  [MAT.slateDark, 'tile'],
+  [MAT.slateMid, 'tile'],
+  [MAT.slateLight, 'tile'],
+  [MAT.crateSand, 'timber'],
+  [MAT.blanketTeal, 'silk'],
+  [MAT.parchment, 'plaster'],
+  [MAT.ironDark, 'metal'],
+  [MAT.copperLamp, 'metal'],
+  [PALETTE.timberDark, 'timber'],
+  [PALETTE.timberMid, 'timber'],
+  [PALETTE.timberWarm, 'timber'],
+  [PALETTE.cliffDark, 'ashlar'],
+  [PALETTE.cliffMid, 'ashlar'],
+  [PALETTE.cliffLight, 'ashlar'],
+  [PALETTE.stoneJoint, 'ashlar'],
+  [PALETTE.mossStone, 'ashlar'],
+  [PALETTE.plasterCliff, 'plaster'],
+  [PALETTE.slateDark, 'tile'],
+  [PALETTE.slateMid, 'tile'],
+  [PALETTE.slateLight, 'tile'],
+  [PALETTE.crateSand, 'timber'],
+  [PALETTE.blanketTeal, 'silk'],
+  [PALETTE.parchment, 'plaster'],
+  [PALETTE.ironDark, 'metal'],
+  [PALETTE.copperLamp, 'metal'],
+  [PALETTE.lanternGlow, 'emissive_lamp'],
+]);
+
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
@@ -307,13 +344,16 @@ function buildDormer(g, { cx, face, baseY, roofZ, paneRecords }) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, key) => _origBox(x0, y0, z0, x1, y1, z1, col, key ?? MAT_KEY.get(col) ?? 'ashlar');
   const paneRecords = [];
   const clothRecords = [];
 
-  const frontStamp = wallFrame(g, 'front', D_WALL);
-  const rearStamp = wallFrame(g, 'rear', C);
-  const leftStamp = wallFrame(g, 'left', A);
-  const rightStamp = wallFrame(g, 'right', B);
+  const _wrapStamp = (st) => (u0, v0, d0, u1, v1, d1, col, key) => st(u0, v0, d0, u1, v1, d1, col, key ?? MAT_KEY.get(col) ?? 'ashlar');
+  const frontStamp = _wrapStamp(wallFrame(g, 'front', D_WALL));
+  const rearStamp = _wrapStamp(wallFrame(g, 'rear', C));
+  const leftStamp = _wrapStamp(wallFrame(g, 'left', A));
+  const rightStamp = _wrapStamp(wallFrame(g, 'right', B));
 
   // 1. Solid Cliff-Anchored Dressed-Stone Plinth & Heavy Pier Footings (100% grounded to gy = 0)
   g.box(A - 6, 0, C - 8, B + 6, 6, D_WALL + 6, MAT.cliffDark);
@@ -355,17 +395,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Full-height stepped stone & heavy timber piers on all 4 facades (grounded to gy = 0)
   for (const px of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
-    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.cliffLight });
-    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.cliffDark, trim: PALETTE.cliffLight });
+    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: MAT.timberDark, trim: MAT.cliffLight });
+    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 3, half: 2, stone: MAT.cliffDark, trim: MAT.cliffLight });
     // Rear cliff-anchor stepped stone buttress spurs (grounded to gy = 0)
     g.box(px - 2, 0, C - 8, px + 2, FLOOR2_Y + 6, C - 2, MAT.cliffDark);
     g.box(px - 1, FLOOR2_Y + 7, C - 5, px + 1, PLATE - 2, C - 1, MAT.cliffLight);
   }
   for (const pz of [C + 4, C + 34, MID_Z, D_WALL - 34, D_WALL - 4]) {
-    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.cliffLight });
+    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: MAT.timberDark, trim: MAT.cliffLight });
   }
   for (const pz of [C + 4, C + 26, D_WALL - 26, D_WALL - 4]) {
-    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: PALETTE.timberDark, trim: PALETTE.cliffLight });
+    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 3, half: 2, stone: MAT.timberDark, trim: MAT.cliffLight });
   }
 
   // 3. Cantilevered 2F Wraparound Timber Gallery Balcony, 45-Degree Heavy Struts & Safety Railings

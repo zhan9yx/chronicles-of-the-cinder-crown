@@ -534,6 +534,74 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     },
   });
+  // I6-W12 canonical PBR multi-material bone wrapper (preserves eye_cornea & eyelid_skin slots > 1)
+  const _w12OrigBone_rigHandle = rigHandle.bone.bind(rigHandle);
+  const _w12PrimaryMat = (b) => {
+    return b.includes('wing') ? 'foliage' : 'scale';
+  };
+  const _w12PalMap = [
+    [0xc9b46c, 'plaster', null],
+    [0x7ef0c4, 'plaster', 'blade'],
+    [0xdca0b4, 'foliage', 'wing'],
+    [0xf0c6d4, 'foliage', 'wing'],
+    [0xe6dfd0, 'foliage', 'wing'],
+    [0x80b878, 'foliage', 'wing'],
+    [0x361e26, 'skin_living', 'oral'],
+    [0x784452, 'skin_living', 'oral'],
+    [0x2e2420, 'skin_living', 'oral'],
+    [0xb87080, 'skin_living', 'oral'],
+    [0x264431, 'scale', null],
+    [0x3b6a48, 'scale', null],
+    [0x578f5c, 'scale', null],
+    [0x6ba69d, 'scale', null],
+    [0x99cbc2, 'scale', null],
+    [0x339e7a, 'scale', null],
+    [0x1e3228, 'scale', null],
+    [0x1a2821, 'scale', null],
+    [0x2f4d3b, 'scale', null],
+  ];
+  const _w12Nearest = (rgb, b) => {
+    const isWing = b.includes('wing');
+    const isOral = b === 'head' || b === 'jaw';
+    const isBlade = b.includes('scythe') || b.includes('claw') || b.includes('arm');
+    const r = (rgb >>> 16) & 0xff, gr = (rgb >>> 8) & 0xff, bl = rgb & 0xff;
+    let bestD = 1e9, bestM = isWing ? 'foliage' : 'scale';
+    for (let j = 0; j < _w12PalMap.length; j += 1) {
+      const e = _w12PalMap[j];
+      if (e[2] === 'wing' && !isWing) continue;
+      if (e[2] === 'oral' && !isOral) continue;
+      if (e[2] === 'blade' && !isBlade) continue;
+      const hx = e[0];
+      const dr = r - ((hx >>> 16) & 0xff), dg = gr - ((hx >>> 8) & 0xff), db = bl - (hx & 0xff);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestM = e[1]; }
+    }
+    return bestM;
+  };
+  const _w12Classify = (g, b) => {
+    const cells = g?.cells;
+    if (!cells) return;
+    const pm = _w12PrimaryMat(b);
+    const len = cells.length;
+    for (let i = 0; i < len; i += 1) {
+      const v = cells[i];
+      if (!v || ((v >>> 24) !== 1)) continue;
+      const rgb = v & 0xffffff;
+      const mk = _w12Nearest(rgb, b);
+      if (mk && mk !== pm) cells[i] = (g._resolveMatId(mk) << 24) | rgb;
+    }
+  };
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) =>
+    (!dims || typeof drawFn !== 'function')
+      ? _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, drawFn)
+      :     _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, (g) => {
+      const pm = _w12PrimaryMat(boneName);
+      g.materialKeys = [pm];
+      g._matIndexByKey = new Map([[pm, 1]]);
+      if (typeof drawFn === 'function') drawFn(g);
+      _w12Classify(g, boneName);
+    });
+
 
 
 function sculptorWithHeadMat(r) {

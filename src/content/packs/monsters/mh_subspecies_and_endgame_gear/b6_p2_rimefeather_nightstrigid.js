@@ -215,8 +215,8 @@ const RIME_EDGE = 0xe0f2fe;
 const RIME_CYAN = 0x7dd3fc;
 const RIME_GLOW = 0x38bdf8;
 
-const BEAK_ICE_BLACK = paint('ashlar', 0x020617);
-const TALON_DARK = paint('ashlar', 0x0f172a);
+const BEAK_ICE_BLACK = paint('plaster', 0x020617);
+const TALON_DARK = paint('plaster', 0x0f172a);
 const TALON_ICE_TIP = 0xbae6fd;
 const EYE_CYAN = 0x38bdf8;
 const EYE_PUPIL = 0x020617;
@@ -564,6 +564,28 @@ function _w7b_orig_build(ctx = {}) {
     },
   });
 
+  _i6w12WrapRigMaterials(builder, 'feather', (() => {
+  const _palEntries = [
+      [0x0f172a, 'feather'], [0x1e293b, 'feather'], [0x334155, 'feather'], [0x475569, 'feather'],
+      [0xe2e8f0, 'feather'], [0xf1f5f9, 'feather'], [0xcbd5e1, 'feather'],
+      [0xe0f2fe, 'ice'], [0x7dd3fc, 'ice'], [0x38bdf8, 'ice'], [0xbae6fd, 'ice'],
+      [0x020617, 'plaster'],
+      [0x4c1d4b, 'skin_living'], [0x5b2459, 'skin_living'], [0x7c3a6e, 'skin_living'],
+    ];
+    const _exact = _i6w12BuildExactMap(_palEntries);
+    return (bName, rgb, base) => {
+      if (/head|jaw/.test(bName)) {
+        if (rgb === 0x4c1d4b || rgb === 0x5b2459 || rgb === 0x7c3a6e) return 'skin_living';
+        if (rgb === 0x020617) return 'plaster';
+      }
+      if (/foot|claw|talon|leg.*lower/.test(bName) && (rgb === 0x0f172a || rgb === 0x020617)) {
+        return 'plaster';
+      }
+      if (rgb === 0x7dd3fc || rgb === 0x38bdf8 || rgb === 0xbae6fd || rgb === 0xe0f2fe) return 'ice';
+      const k = _i6w12MatchPaletteKey(rgb, _exact, _palEntries, base);
+      return k === 'plaster' && !/head|jaw|foot|claw|talon|leg/.test(bName) ? 'feather' : k;
+    };
+  })());
   const add = sculptor(builder);
 
   // 1. Feathered Pelvis (`pelvis`, z = -26..-6)
@@ -1043,5 +1065,66 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+
+function _i6w12BuildExactMap(palEntries) {
+  const m = new Map();
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    if (!m.has(hex)) m.set(hex, key);
+  }
+  return m;
+}
+
+function _i6w12MatchPaletteKey(rgb, exactMap, palEntries, fallback) {
+  const hit = exactMap.get(rgb);
+  if (hit) return hit;
+  const r = (rgb >>> 16) & 255;
+  const g = (rgb >>> 8) & 255;
+  const b = rgb & 255;
+  let bestKey = fallback;
+  let bestDist = Infinity;
+  for (let i = 0; i < palEntries.length; i += 1) {
+    const [hex, key] = palEntries[i];
+    const dr = r - ((hex >>> 16) & 255);
+    const dg = g - ((hex >>> 8) & 255);
+    const db = b - (hex & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      bestKey = key;
+    }
+  }
+  return bestKey;
+}
+
+function _i6w12WrapRigMaterials(rigObj, primaryMat, classifyBoneCell) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return _origBone(name, parent, origin, dims, anchor, sculpt);
+    return _origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculpt(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      const bName = String(name || '');
+      for (let i = 0; i < cells.length; i += 1) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const existingMat = slot > 0 ? g.materialKeys[slot - 1] : null;
+        if (existingMat === 'eye_cornea' || existingMat === 'eyelid_skin') continue;
+        const rgb = val & 0xffffff;
+        const matKey = classifyBoneCell(bName, rgb, primaryMat);
+        if (matKey && matKey !== existingMat) {
+          cells[i] = (g._resolveMatId(matKey) << 24) | rgb;
+        }
+      }
+    });
+  };
+  return rigObj;
+}
+
 export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
 export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

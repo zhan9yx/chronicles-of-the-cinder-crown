@@ -240,8 +240,8 @@ function carveIronWatchWindow(g, opts, detail) {
       for (let t = -1; t <= maxOut; t += 1) {
         const c = wallCoord + outDir * t;
         const hex = (t === maxOut && (y > y1 || y < y0)) ? trimHex : stoneHex;
-        if (axis === 'z') g.set(u, y, c, evalColor(hex, u, y, c));
-        else g.set(c, y, u, evalColor(hex, c, y, u));
+        if (axis === 'z') g.set(u, y, c, evalColor(hex, u, y, c), 'ashlar');
+        else g.set(c, y, u, evalColor(hex, c, y, u), 'ashlar');
       }
     }
   }
@@ -340,6 +340,34 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   const plinthShader = pierAshlar(BASALT_DEEP, BASALT_DARK); // semantic: ashlar
   const wallShader = pierAshlar(STONE_MID, STONE_LIGHT); // semantic: ashlar
+
+  const MAT_MAP = new Map([
+    [basaltDeepP, 'stone'],
+    [basaltDarkP, 'ashlar'],
+    [stoneLightP, 'ashlar'],
+    [floorTileAP, 'ashlar'],
+    [floorTileBP, 'ashlar'],
+    [ironDarkP, 'forged_metal'],
+    [ironLightP, 'forged_metal'],
+    [bronzeP, 'brass'],
+    [timberDeckP, 'timber'],
+    [plinthShader, 'ashlar'],
+    [wallShader, 'ashlar'],
+    [BASALT_DEEP, 'stone'],
+    [BASALT_DARK, 'ashlar'],
+    [STONE_MID, 'ashlar'],
+    [STONE_LIGHT, 'ashlar'],
+    [IRON_DARK, 'forged_metal'],
+    [IRON_LIGHT, 'forged_metal'],
+    [BRONZE, 'brass'],
+    [TIMBER_DECK, 'timber'],
+    [SIGNAL_GLOW, 'emissive_rune'],
+  ]);
+  const resolveMat = (v, m) => (m !== undefined ? m : MAT_MAP.get(v) || 'ashlar');
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, v, m) => _origSet(x, y, z, v, resolveMat(v, m));
+  g.box = (x0, y0, z0, x1, y1, z1, v, m) => _origBox(x0, y0, z0, x1, y1, z1, v, resolveMat(v, m));
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);

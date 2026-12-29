@@ -467,6 +467,64 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = rigHandle.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0x262c36, 'forged_metal'], [0x4b5563, 'forged_metal'], [0x94a3b8, 'forged_metal'], [0xf8fafc, 'plaster'], [0x451a24, 'skin_living'], [0x873c4e, 'skin_living'], [0x2e2420, 'skin_living'], [0xc9687e, 'skin_living'], [0x0f172a, 'skin_living'], [0x38bdf8, 'emissive_rune'], [0x1e293b, 'scale'], [0x475569, 'scale'], [0x64748b, 'scale'], [0xe2e8f0, 'scale'], [0xcbd5e1, 'scale']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => (/head/.test(n) ? 'forged_metal' : 'scale'))(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (nextKey === 'forged_metal' && !/head/.test(bn)) nextKey = 'scale';
+        if (nextKey === 'skin_living' && !/head|jaw|spine/.test(bn)) nextKey = 'scale';
+        if (nextKey === 'plaster' && !/head|jaw/.test(bn)) nextKey = 'scale';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------

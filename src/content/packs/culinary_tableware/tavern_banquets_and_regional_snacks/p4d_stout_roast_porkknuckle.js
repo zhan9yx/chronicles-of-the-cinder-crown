@@ -6,13 +6,13 @@
  * Sculpted Stout Roast Pork Knuckle (`黑啤烤猪肘` / `Stout Roast Pork Knuckle`):
  * - Thick dark-oak tavern trencher platter with a recessed carved juice groove
  *   holding pooled dark stout gravy drippings, grounded strictly flush at y = 0
- *   (`matte_voxel` + `glazed_ceramic`).
+ *   (`plaster` + `glaze`).
  * - Towering crisp-crackling mahogany-amber roasted pork knuckle with diamond
- *   scored rind, glossy dark stout gravy glaze (`glazed_ceramic`), and a proud
+ *   scored rind, glossy dark stout gravy glaze (`glaze`), and a proud
  *   exposed pale ivory shank bone rising from the crown.
  * - Tucked around the base with braised wine-purple red cabbage ribbons and
  *   herb-flecked golden roasted baby potatoes, plus a two-tined forged steel
- *   carving fork (`metallic_forged`) driven upright into the oak board edge.
+ *   carving fork (`forged_metal`) driven upright into the oak board edge.
  */
 
 import {
@@ -112,7 +112,7 @@ function buildOakTrencherPlatter(g, pal, isLod1) {
             (z === minZ + 2 || z === maxZ - 2) && x >= minX + 4 && x <= maxX - 4);
         if (onGroove) {
           // Pool dark stout gravy glaze in the carved channel at gy = 2
-          setSafe(g, x, 2, z, pal.stoutGravy(x, 2, z), 'glazed_ceramic');
+          setSafe(g, x, 2, z, pal.stoutGravy(x, 2, z), 'glaze');
           continue;
         }
 
@@ -121,7 +121,7 @@ function buildOakTrencherPlatter(g, pal, isLod1) {
         const col = isOuterBevel || isPlankSeam
           ? pal.oakDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.65 ? pal.oakWarm(x, y, z) : pal.oakBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -129,7 +129,7 @@ function buildOakTrencherPlatter(g, pal, isLod1) {
 
 /**
  * Sculpts the towering crisp-crackling mahogany-amber roasted pork knuckle with
- * diamond-scored rind, dark stout gravy sheen (`glazed_ceramic`), and exposed
+ * diamond-scored rind, dark stout gravy sheen (`glaze`), and exposed
  * pale ivory shank bone protruding from the top.
  */
 function buildRoastPorkKnuckle(g, pal, isLod1) {
@@ -166,21 +166,21 @@ function buildRoastPorkKnuckle(g, pal, isLod1) {
 
         if (isScoreValley) {
           // Dark caramelized stout gravy settled inside score lines
-          setSafe(g, x, y, z, pal.stoutGravy(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.stoutGravy(x, y, z), 'glaze');
         } else if (isOuterRind) {
           // Glossy stout-lacquered crackling rind with crisp amber blisters
           const isGlazeRun = (y >= 9 && h > 0.56) || (y <= 7 && h > 0.62);
           if (isGlazeRun) {
             const gCol = h > 0.80 ? pal.cracklingAmber(x, y, z) : pal.stoutGlaze(x, y, z);
-            setSafe(g, x, y, z, gCol, 'glazed_ceramic');
+            setSafe(g, x, y, z, gCol, 'glaze');
           } else {
             const rCol = h > 0.65
               ? pal.cracklingBright(x, y, z)
               : (h < 0.25 ? pal.cracklingDark(x, y, z) : pal.cracklingMahogany(x, y, z));
-            setSafe(g, x, y, z, rCol, 'matte_voxel');
+            setSafe(g, x, y, z, rCol, 'plaster');
           }
         } else {
-          setSafe(g, x, y, z, pal.roastMeatInner(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.roastMeatInner(x, y, z), 'plaster');
         }
       }
     }
@@ -203,7 +203,7 @@ function buildRoastPorkKnuckle(g, pal, isLod1) {
         const col = y === 18
           ? pal.boneSeared(x, y, z)
           : (isJointCap ? pal.boneJoint(x, y, z) : pal.boneIvory(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'plaster');
       }
     }
   }
@@ -216,7 +216,7 @@ function buildRoastPorkKnuckle(g, pal, isLod1) {
       const x = kx + dx;
       const z = kz + dz;
       if (hash3(x, 4, z) > 0.32) {
-        setSafe(g, x, 4, z, pal.stoutGravy(x, 4, z), 'glazed_ceramic');
+        setSafe(g, x, 4, z, pal.stoutGravy(x, 4, z), 'glaze');
       }
     }
   }
@@ -239,12 +239,12 @@ function buildSidesCabbageAndPotatoes(g, pal, isLod1) {
 
         const h = hash3(x, y, z);
         if (y >= 6 && h > 0.76) {
-          setSafe(g, x, y, z, pal.cabbageGlaze(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.cabbageGlaze(x, y, z), 'glaze');
         } else {
           const col = h > 0.62
             ? pal.cabbageBright(x, y, z)
             : (h < 0.28 ? pal.cabbageDeep(x, y, z) : pal.cabbageWine(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'foliage');
         }
       }
     }
@@ -280,7 +280,7 @@ function buildSidesCabbageAndPotatoes(g, pal, isLod1) {
           } else {
             col = pal.potatoGold(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'plaster');
         }
       }
     }
@@ -288,7 +288,7 @@ function buildSidesCabbageAndPotatoes(g, pal, isLod1) {
 }
 
 /**
- * Drives a heavy two-tined forged steel carving fork (`metallic_forged`) with a
+ * Drives a heavy two-tined forged steel carving fork (`forged_metal`) with a
  * dark riveted wooden handle upright into the right edge of the oak trencher.
  */
 function buildForgedCarvingFork(g, pal) {
@@ -297,20 +297,20 @@ function buildForgedCarvingFork(g, pal) {
 
   // 1. Twin forged steel tines planted into the oak board (gy = 4..10)
   for (let y = 4; y <= 10; y += 1) {
-    setSafe(g, fx, y, fz - 1, pal.steelBright(fx, y, fz - 1), 'metallic_forged');
-    setSafe(g, fx, y, fz + 1, pal.steelBright(fx, y, fz + 1), 'metallic_forged');
+    setSafe(g, fx, y, fz - 1, pal.steelBright(fx, y, fz - 1), 'forged_metal');
+    setSafe(g, fx, y, fz + 1, pal.steelBright(fx, y, fz + 1), 'forged_metal');
   }
 
   // 2. Forged fork shoulder, neck & bolster guard (gy = 10..13)
   for (let dz = -1; dz <= 1; dz += 1) {
-    setSafe(g, fx, 10, fz + dz, pal.steelDark(fx, 10, fz + dz), 'metallic_forged');
-    setSafe(g, fx, 11, fz + dz, pal.steelBright(fx, 11, fz + dz), 'metallic_forged');
+    setSafe(g, fx, 10, fz + dz, pal.steelDark(fx, 10, fz + dz), 'forged_metal');
+    setSafe(g, fx, 11, fz + dz, pal.steelBright(fx, 11, fz + dz), 'forged_metal');
   }
-  setSafe(g, fx, 12, fz, pal.steelDark(fx, 12, fz), 'metallic_forged');
-  setSafe(g, fx + 1, 12, fz, pal.steelBright(fx + 1, 12, fz), 'metallic_forged');
+  setSafe(g, fx, 12, fz, pal.steelDark(fx, 12, fz), 'forged_metal');
+  setSafe(g, fx + 1, 12, fz, pal.steelBright(fx + 1, 12, fz), 'forged_metal');
   for (let dz = -1; dz <= 1; dz += 1) {
-    setSafe(g, fx, 13, fz + dz, pal.steelBright(fx, 13, fz + dz), 'metallic_forged');
-    setSafe(g, fx + 1, 13, fz + dz, pal.steelDark(fx + 1, 13, fz + dz), 'metallic_forged');
+    setSafe(g, fx, 13, fz + dz, pal.steelBright(fx, 13, fz + dz), 'forged_metal');
+    setSafe(g, fx + 1, 13, fz + dz, pal.steelDark(fx + 1, 13, fz + dz), 'forged_metal');
   }
 
   // 3. Riveted dark walnut carving fork handle (gy = 14..20, leaning slightly +X)
@@ -328,7 +328,7 @@ function buildForgedCarvingFork(g, pal) {
           y,
           z,
           isRivet ? pal.steelBright(x, y, z) : pal.handleWood(x, y, z),
-          isRivet ? 'metallic_forged' : 'matte_voxel',
+          isRivet ? 'forged_metal' : 'timber',
         );
       }
     }
@@ -336,16 +336,18 @@ function buildForgedCarvingFork(g, pal) {
 
   // 4. Forged steel pommel cap & hanging loop (gy = 21..22)
   const px = fx + 1;
-  setSafe(g, px, 21, fz - 1, pal.steelDark(px, 21, fz - 1), 'metallic_forged');
-  setSafe(g, px, 21, fz, pal.steelBright(px, 21, fz), 'metallic_forged');
-  setSafe(g, px, 21, fz + 1, pal.steelDark(px, 21, fz + 1), 'metallic_forged');
-  setSafe(g, px, 22, fz, pal.steelBright(px, 22, fz), 'metallic_forged');
+  setSafe(g, px, 21, fz - 1, pal.steelDark(px, 21, fz - 1), 'forged_metal');
+  setSafe(g, px, 21, fz, pal.steelBright(px, 21, fz), 'forged_metal');
+  setSafe(g, px, 21, fz + 1, pal.steelDark(px, 21, fz + 1), 'forged_metal');
+  setSafe(g, px, 22, fz, pal.steelBright(px, 22, fz), 'forged_metal');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     oakBase: paint('timber', 0x5c3e26),
@@ -463,7 +465,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber', 'glaze', 'forged_metal', 'plaster', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

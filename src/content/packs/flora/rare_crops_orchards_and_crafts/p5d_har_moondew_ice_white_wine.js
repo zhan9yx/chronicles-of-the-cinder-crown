@@ -4,15 +4,15 @@
  * `c9_har_moondew_ice_white_wine` (`pack_c9_rare_crops_orchards_and_crafts`).
  *
  * Moondew Late-Frost Ice White Wine (月露冰白酿):
- * - Dark frost-slate serving tray strictly grounded at y = 0 (`matte_voxel`)
- *   framed by a raised silver-plated gallery rim (`metallic_forged`).
- * - Flared silver-plated twin-ring ice bucket (`metallic_forged`) heaped with
- *   glistening faceted crushed ice cubes (`translucent_crystal`), cradling a
+ * - Dark frost-slate serving tray strictly grounded at y = 0 (`stone`)
+ *   framed by a raised silver-plated gallery rim (`metal`).
+ * - Flared silver-plated twin-ring ice bucket (`metal`) heaped with
+ *   glistening faceted crushed ice cubes (`glass`), cradling a
  *   slender tilted emerald-green glass ice-wine bottle with a crescent-moon
- *   ivory label (`glazed_ceramic`) and gleaming silver foil neck capsule.
+ *   ivory label (`glaze`) and gleaming silver foil neck capsule.
  * - Paired with two stemmed crystal wine glasses filled with luminous pale
- *   golden-green ice white wine (`translucent_crystal`) and a frosted cluster
- *   of silver-white moondew grapes (`glazed_ceramic` + `matte_voxel` stem).
+ *   golden-green ice white wine (`glass`) and a frosted cluster
+ *   of silver-white moondew grapes (`glaze` + `stone` stem).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -112,7 +112,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 1;
+        let chosenMatKey = 'stone';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -129,9 +129,9 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 1;
+              const matKey = src.materialKeys[matId - 1] || 'stone';
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'metal') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -152,7 +152,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the dark frost-slate serving tray base grounded strictly at gy = 0..1
- * (`matte_voxel`) framed by a gleaming silver-plated gallery rim (`metallic_forged`).
+ * (`stone`) framed by a gleaming silver-plated gallery rim (`metal`).
  */
 function buildSilverRimmedTray(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -168,22 +168,22 @@ function buildSilverRimmedTray(g, pal) {
 
         if (isRim && y >= 1) {
           const col = y === 2 ? pal.silverBright(x, y, z) : pal.silverMid(x, y, z);
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'metal');
           continue;
         }
 
         const n = hash3D(x, y, z, 29);
         const col = y === 0 ? pal.slateDark(x, y, z)
           : (n > 0.72 ? pal.slateLight(x, y, z) : pal.slateMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone');
       }
     }
   }
 }
 
 /**
- * Stamps the flared silver-plated twin-ring ice bucket (`metallic_forged`,
- * gy = 2..20), heaped glistening crushed ice cubes (`translucent_crystal`),
+ * Stamps the flared silver-plated twin-ring ice bucket (`metal`,
+ * gy = 2..20), heaped glistening crushed ice cubes (`glass`),
  * and the slender tilted emerald-green glass ice-wine bottle (`gy = 14..41`).
  */
 function buildIceBucketAndWineBottle(g, pal) {
@@ -213,7 +213,7 @@ function buildIceBucketAndWineBottle(g, pal) {
         if (isBeadBand) col = pal.silverBright(x, y, z);
         else if (isInner || y === 2) col = pal.silverDark(x, y, z);
         else if ((Math.floor(Math.atan2(dz, dx) * 6) + y) % 5 === 0) col = pal.silverBright(x, y, z);
-        g.set(x, y, z, col, 'metallic_forged');
+        g.set(x, y, z, col, 'metal');
       }
     }
   }
@@ -222,7 +222,7 @@ function buildIceBucketAndWineBottle(g, pal) {
   for (const side of [-1, 1]) {
     const zRing = BUCK_CZ + side * 11;
     // Stud boss attaching ring to bucket wall
-    g.set(BUCK_CX, 16, BUCK_CZ + side * 10, pal.silverBright(BUCK_CX, 16, BUCK_CZ + side * 10), 'metallic_forged');
+    g.set(BUCK_CX, 16, BUCK_CZ + side * 10, pal.silverBright(BUCK_CX, 16, BUCK_CZ + side * 10), 'metal');
     for (let dy = -2; dy <= 2; dy += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         const rr = Math.hypot(dx, dy);
@@ -230,12 +230,12 @@ function buildIceBucketAndWineBottle(g, pal) {
         const x = BUCK_CX + dx;
         const y = 15 + dy;
         if (zRing < 1 || zRing >= GRID_D - 1) continue;
-        g.set(x, y, zRing, dy >= 0 ? pal.silverBright(x, y, zRing) : pal.silverDark(x, y, zRing), 'metallic_forged');
+        g.set(x, y, zRing, dy >= 0 ? pal.silverBright(x, y, zRing) : pal.silverDark(x, y, zRing), 'metal');
       }
     }
   }
 
-  // 3. Heaped glistening faceted crushed ice cubes inside the bucket (`translucent_crystal`, gy = 14..21)
+  // 3. Heaped glistening faceted crushed ice cubes inside the bucket (`glass`, gy = 14..21)
   for (let y = 14; y <= 21; y += 1) {
     const rLim = y <= 18 ? 8.4 : (y === 19 ? 8.8 : (y === 20 ? 8.2 : 6.4));
     for (let dz = -9; dz <= 9; dz += 1) {
@@ -248,7 +248,7 @@ function buildIceBucketAndWineBottle(g, pal) {
         if (y >= 20 && cubeN < 0.42) continue;
         const col = cubeN > 0.72 ? pal.iceBright(x, y, z)
           : (cubeN > 0.38 ? pal.iceClear(x, y, z) : pal.iceBlue(x, y, z));
-        g.set(x, y, z, col, 'translucent_crystal');
+        g.set(x, y, z, col, 'ice');
       }
     }
   }
@@ -299,7 +299,7 @@ function buildIceBucketAndWineBottle(g, pal) {
         if (t >= 0.78) {
           const isNeckBand = t <= 0.82;
           const col = isNeckBand ? pal.silverDark(gx, gy, gz) : pal.silverBright(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'metallic_forged');
+          g.set(gx, gy, gz, col, 'metal');
           continue;
         }
 
@@ -309,16 +309,16 @@ function buildIceBucketAndWineBottle(g, pal) {
             && Math.hypot(dp - 0.9, (t - 0.40) * 14) > 0.95;
           const col = inMoon ? pal.labelGoldMoon(gx, gy, gz)
             : (Math.abs(dp) >= 2.0 ? pal.labelBorder(gx, gy, gz) : pal.labelIvory(gx, gy, gz));
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'fabric');
           continue;
         }
 
-        // Emerald-green glass bottle shell & luminous pale golden-green wine core
-        const isWall = r >= rLim - 1.05;
-        const col = isWall
-          ? (dp > 1.2 ? pal.bottleGreenLight(gx, gy, gz) : pal.bottleGreenDeep(gx, gy, gz))
-          : pal.wineGoldGreen(gx, gy, gz);
-        g.set(gx, gy, gz, col, 'translucent_crystal');
+        // Hollow emerald-green glass bottle shell (no baked static wine core)
+        const isWall = r >= rLim - 1.05 || s <= 1.5;
+        if (isWall) {
+          const col = dp > 1.2 ? pal.bottleGreenLight(gx, gy, gz) : pal.bottleGreenDeep(gx, gy, gz);
+          g.set(gx, gy, gz, col, 'glass');
+        }
       }
     }
   }
@@ -326,7 +326,7 @@ function buildIceBucketAndWineBottle(g, pal) {
 
 /**
  * Stamps one stemmed crystal white-wine glass filled with luminous pale
- * golden-green moondew ice wine (`translucent_crystal`, gy = 2..21).
+ * golden-green moondew ice wine (`glass`, gy = 2..21).
  */
 function stampCrystalWineGlass(g, cx, cz, pal) {
   // 1. Clear crystal circular foot (gy = 2..3)
@@ -335,7 +335,7 @@ function stampCrystalWineGlass(g, cx, cz, pal) {
     for (let dz = -4; dz <= 4; dz += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
         if (Math.hypot(dx, dz) > rLim) continue;
-        g.set(cx + dx, y, cz + dz, pal.crystalClear(cx + dx, y, cz + dz), 'translucent_crystal');
+        g.set(cx + dx, y, cz + dz, pal.crystalClear(cx + dx, y, cz + dz), 'glass');
       }
     }
   }
@@ -345,7 +345,7 @@ function stampCrystalWineGlass(g, cx, cz, pal) {
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         if (Math.hypot(dx, dz) > 1.0) continue;
-        g.set(cx + dx, y, cz + dz, pal.crystalHighlight(cx + dx, y, cz + dz), 'translucent_crystal');
+        g.set(cx + dx, y, cz + dz, pal.crystalHighlight(cx + dx, y, cz + dz), 'glass');
       }
     }
   }
@@ -365,12 +365,12 @@ function stampCrystalWineGlass(g, cx, cz, pal) {
         const z = cz + dz;
         const isWall = r >= rOut - 1.05 || y === 11;
 
-        if (y >= 12 && y <= 17 && !isWall) {
+        if (false && y >= 12 && y <= 17 && !isWall) {
           const col = y === 17 ? pal.wineBright(x, y, z) : pal.wineGoldGreen(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         } else if (isWall) {
           const col = y >= 19 ? pal.crystalHighlight(x, y, z) : pal.crystalClear(x, y, z);
-          g.set(x, y, z, col, 'translucent_crystal');
+          g.set(x, y, z, col, 'glass');
         }
       }
     }
@@ -400,7 +400,7 @@ function buildFrostedMoondewGrapes(g, pal) {
           const z = gz0 + dz;
           const col = dy >= 1 ? pal.grapeFrost(x, y, z)
             : (i % 2 === 0 ? pal.grapeSilver(x, y, z) : pal.grapeJade(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -412,7 +412,7 @@ function buildFrostedMoondewGrapes(g, pal) {
     [[36, 7, 25], [35, 8, 24], [33, 8, 23]],
     (x, y, z) => pal.vineStem(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
 }
 
@@ -423,6 +423,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   const pal = {
     slateDark: paint('ashlar', 0x1e2430),

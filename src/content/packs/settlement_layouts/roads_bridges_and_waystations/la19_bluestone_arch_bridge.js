@@ -176,7 +176,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -222,9 +222,9 @@ function addBridgeLanternPier(g, cx, baseY, cz, P, glassSpecs, sideSign) {
     }
   }
   // Tiered carved bluestone pagoda cap & bronze finial
-  clampBox(g, cx - 4, baseY + 26, cz - 4, cx + 4, baseY + 27, cz + 4, P.slateCap);
+  clampBox(g, cx - 4, baseY + 26, cz - 4, cx + 4, baseY + 27, cz + 4, P.slateCap, 'tile');
   clampBox(g, cx - 3, baseY + 28, cz - 3, cx + 3, baseY + 29, cz + 3, P.bluestoneTrim);
-  clampBox(g, cx - 2, baseY + 30, cz - 2, cx + 2, baseY + 30, cz + 2, P.slateCap);
+  clampBox(g, cx - 2, baseY + 30, cz - 2, cx + 2, baseY + 30, cz + 2, P.slateCap, 'tile');
   clampBox(g, cx - 1, baseY + 31, cz - 1, cx + 1, baseY + 32, cz + 1, P.bronze, 'forged_metal');
   clampBox(g, cx, baseY + 33, cz, cx, baseY + 34, cz, P.bronzeBright, 'forged_metal');
 
@@ -268,7 +268,7 @@ function addSpandrelMedallion(g, cx, cy, zFace, sign, P) {
   const zDeep = zFace - sign * 2;
   g.clearBox(cx - 5, cy - 5, Math.min(zFace, zDeep), cx + 5, cy + 5, Math.max(zFace, zDeep));
   // Recessed dark stone backplate
-  clampBox(g, cx - 5, cy - 5, zDeep, cx + 5, cy + 5, zDeep, P.bluestoneDeep);
+  clampBox(g, cx - 5, cy - 5, zDeep, cx + 5, cy + 5, zDeep, P.bluestoneDeep, 'stone');
   // Circular outer molded ring
   for (let dy = -6; dy <= 6; dy += 1) {
     for (let dx = -6; dx <= 6; dx += 1) {
@@ -300,7 +300,7 @@ function addTollPylon(g, cx, cz, P, glassSpecs, clothSpecs, isWest, isSouth) {
   const z1 = cz + 8;
 
   // 1. Heavy grounded battered pedestal base (y = 0..34)
-  clampBox(g, x0 - 2, 0, z0 - 2, x1 + 2, 10, z1 + 2, P.foundationDark);
+  clampBox(g, x0 - 2, 0, z0 - 2, x1 + 2, 10, z1 + 2, P.foundationDark, 'stone');
   clampBox(g, x0 - 1, 11, z0 - 1, x1 + 1, 24, z1 + 1, P.bluestoneDark);
   clampBox(g, x0, 25, z0, x1, 34, z1, P.bluestoneBody);
   // Stepped pedestal water-table cornice (y = 35..39)
@@ -328,7 +328,7 @@ function addTollPylon(g, cx, cz, P, glassSpecs, clothSpecs, isWest, isSouth) {
     const dir = zNiche === z0 ? -1 : 1;
     const zIn = zNiche - dir * 2;
     g.clearBox(cx - 3, 45, Math.min(zNiche, zIn), cx + 3, 68, Math.max(zNiche, zIn));
-    clampBox(g, cx - 3, 45, zIn - dir, cx + 3, 68, zIn - dir, P.bluestoneDeep);
+    clampBox(g, cx - 3, 45, zIn - dir, cx + 3, 68, zIn - dir, P.bluestoneDeep, 'stone');
     // Molded niche sill & keystone lintel
     clampBox(g, cx - 4, 43, Math.min(zNiche, zNiche + dir * 2), cx + 4, 44, Math.max(zNiche, zNiche + dir * 2), P.carvedLight);
     clampBox(g, cx - 4, 69, Math.min(zNiche, zNiche + dir * 2), cx + 4, 70, Math.max(zNiche, zNiche + dir * 2), P.carvedLight);
@@ -341,7 +341,7 @@ function addTollPylon(g, cx, cz, P, glassSpecs, clothSpecs, isWest, isSouth) {
     const dir = xNiche === x0 ? -1 : 1;
     const xIn = xNiche - dir * 2;
     g.clearBox(Math.min(xNiche, xIn), 45, cz - 4, Math.max(xNiche, xIn), 68, cz + 4);
-    clampBox(g, xIn - dir, 45, cz - 4, xIn - dir, 68, cz + 4, P.bluestoneDeep);
+    clampBox(g, xIn - dir, 45, cz - 4, xIn - dir, 68, cz + 4, P.bluestoneDeep, 'stone');
     clampBox(g, Math.min(xNiche, xNiche + dir * 2), 43, cz - 5, Math.max(xNiche, xNiche + dir * 2), 44, cz + 5, P.carvedLight);
     clampBox(g, Math.min(xNiche, xNiche + dir * 2), 69, cz - 5, Math.max(xNiche, xNiche + dir * 2), 70, cz + 5, P.carvedLight);
     clampBox(g, xIn, 48, cz - 2, xIn, 57, cz + 2, P.bronze, 'forged_metal');
@@ -377,11 +377,11 @@ function addTollPylon(g, cx, cz, P, glassSpecs, clothSpecs, isWest, isSouth) {
   clampBox(g, x1 - 1, 84, z0, x1, 86, z1, P.carvedLight);
 
   // 5. Stepped pyramidal bluestone hip roof cap (y = 95..109) + bronze finial spire (y = 110..115)
-  clampBox(g, x0 - 4, 95, z0 - 4, x1 + 4, 96, z1 + 4, P.slateCap);
+  clampBox(g, x0 - 4, 95, z0 - 4, x1 + 4, 96, z1 + 4, P.slateCap, 'tile');
   clampBox(g, x0 - 3, 97, z0 - 3, x1 + 3, 98, z1 + 3, P.bluestoneTrim);
-  clampBox(g, x0 - 1, 99, z0 - 1, x1 + 1, 100, z1 + 1, P.slateCap);
+  clampBox(g, x0 - 1, 99, z0 - 1, x1 + 1, 100, z1 + 1, P.slateCap, 'tile');
   clampBox(g, x0 + 1, 101, z0 + 1, x1 - 1, 102, z1 - 1, P.bluestoneTrim);
-  clampBox(g, x0 + 3, 103, z0 + 3, x1 - 3, 105, z1 - 3, P.slateCap);
+  clampBox(g, x0 + 3, 103, z0 + 3, x1 - 3, 105, z1 - 3, P.slateCap, 'tile');
   clampBox(g, x0 + 4, 106, z0 + 4, x1 - 4, 108, z1 - 4, P.carvedLight);
   clampBox(g, cx - 2, 109, cz - 2, cx + 2, 110, cz + 2, P.bronze, 'forged_metal');
   clampBox(g, cx - 1, 111, cz - 1, cx + 1, 112, cz + 1, P.bronzeBright, 'forged_metal');
@@ -466,10 +466,10 @@ function _buildRoomKitBase(ctx = {}) {
   // 1. GROUNDED FOUNDATION & DRY-STONE STREAM CHANNEL (y = 0..10)
   // =========================================================================
   // Full grounded base slab from y = 0 (occupied x = 2..221, z = 2..101)
-  clampBox(g, 2, 0, 2, 221, 2, 101, P.foundationDark);
+  clampBox(g, 2, 0, 2, 221, 2, 101, P.foundationDark, 'stone');
   // Recessed dry-stone river-cobble bed under the arch (y = 0..3, x = 76..148, z = 2..101)
   // Strictly dry-stone cobbles at y = 0..3; y = 4..16 stays 100% open air for live shader water!
-  clampBox(g, 76, 3, 2, 148, 3, 101, P.streamCobble);
+  clampBox(g, 76, 3, 2, 148, 3, 101, P.streamCobble, 'stone');
   // Subtle dry-stone river-bed cobble ribs across the channel floor for authentic masonry texture
   for (let z = 6; z <= 96; z += 10) {
     clampBox(g, 78, 3, z, 146, 3, z + 1, P.bluestoneDarkFlat);
@@ -509,7 +509,7 @@ function _buildRoomKitBase(ctx = {}) {
     if (!insideArchX && x >= 12 && x <= 212) {
       const maxSkirtY = Math.min(dy - 2, 24);
       if (maxSkirtY >= 3) {
-        clampBox(g, x, 3, 12, x, Math.min(maxSkirtY, 9), 92, P.foundationDark);
+        clampBox(g, x, 3, 12, x, Math.min(maxSkirtY, 9), 92, P.foundationDark, 'stone');
       }
       if (maxSkirtY >= 10) {
         clampBox(g, x, 10, 14, x, Math.min(maxSkirtY, 16), 90, P.bluestoneDark);
@@ -538,10 +538,10 @@ function _buildRoomKitBase(ctx = {}) {
 
   // Mossy weathering accents along the lower abutment waterline
   for (const mx of [70, 75, 149, 154]) {
-    clampBox(g, mx - 2, 4, 14, mx + 2, 8, 22, P.mossAccent);
-    clampBox(g, mx - 2, 4, 82, mx + 2, 8, 90, P.mossAccent);
-    clampBox(g, mx - 1, 7, 15, mx + 1, 10, 19, P.mossLight);
-    clampBox(g, mx - 1, 7, 85, mx + 1, 10, 89, P.mossLight);
+    clampBox(g, mx - 2, 4, 14, mx + 2, 8, 22, P.mossAccent, 'foliage');
+    clampBox(g, mx - 2, 4, 82, mx + 2, 8, 90, P.mossAccent, 'foliage');
+    clampBox(g, mx - 1, 7, 15, mx + 1, 10, 19, P.mossLight, 'foliage');
+    clampBox(g, mx - 1, 7, 85, mx + 1, 10, 89, P.mossLight, 'foliage');
   }
 
   // =========================================================================
@@ -627,8 +627,9 @@ function _buildRoomKitBase(ctx = {}) {
   // =========================================================================
   // 4. RECESSED VOUSSOIR ARCH RINGS, KEYSTONE EMBLEM & SPANDREL RELIEF
   // =========================================================================
-  const fFront = wallFrame(g, 'front', Z_MAIN_1);
-  const fRear = wallFrame(g, 'rear', Z_MAIN_0);
+  const wrapMat = (s, m = 'ashlar') => (u0, v0, d0, u1, v1, d1, c, k = m) => s(u0, v0, d0, u1, v1, d1, c, k);
+  const fFront = wrapMat(wallFrame(g, 'front', Z_MAIN_1));
+  const fRear = wrapMat(wallFrame(g, 'rear', Z_MAIN_0));
 
   for (const [stamp, zFace, sign] of [
     [fFront, Z_MAIN_1, 1],

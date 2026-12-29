@@ -1,0 +1,614 @@
+{
+  "schemaVersion": 1,
+  "packId": "pack_culinary_common_everyday_staples",
+  "waveId": "COMMON-01",
+  "queueId": "COMMON_EVERYDAY_ASSETS_QUEUE_V1",
+  "baseMainSha": "c42c270ed443d8e8b697c2c36ecaaaaa1fb539e4",
+  "category": "dish_tableware",
+  "targetDir": "src/content/packs/culinary_tableware/common_everyday_staples",
+  "trackedFilesModified": 0,
+  "itemCount": 30,
+  "dryShell": true,
+  "zeroMatteVoxel": true,
+  "items": [
+    {
+      "id": "dish_univ_black_rye_loaf",
+      "name": "黑麦粗面圆包",
+      "nameEn": "Black Rye Loaf",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_black_rye_loaf.js",
+      "contactSheet": "evidence/dish_univ_black_rye_loaf.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_plain_wheat_loaf",
+      "name": "家常麦面长包",
+      "nameEn": "Plain Wheat Loaf",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_plain_wheat_loaf.js",
+      "contactSheet": "evidence/dish_univ_plain_wheat_loaf.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_hearth_flatbread",
+      "name": "炉烤粗面薄饼",
+      "nameEn": "Hearth Flatbread",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_hearth_flatbread.js",
+      "contactSheet": "evidence/dish_univ_hearth_flatbread.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_stale_bread_crust",
+      "name": "干硬面包残皮",
+      "nameEn": "Stale Bread Crust",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_stale_bread_crust.js",
+      "contactSheet": "evidence/dish_univ_stale_bread_crust.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "endgrain",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_rye_bread_heel",
+      "name": "切剩黑麦包头",
+      "nameEn": "Rye Bread Heel",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_rye_bread_heel.js",
+      "contactSheet": "evidence/dish_univ_rye_bread_heel.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_oats_hard_biscuit",
+      "name": "行旅燕麦硬饼",
+      "nameEn": "Dry Oat Hardtack Biscuit",
+      "category": "dish_tableware",
+      "subKind": "staple_bread",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_oats_hard_biscuit.js",
+      "contactSheet": "evidence/dish_univ_oats_hard_biscuit.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "thatch"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_carrot_single",
+      "name": "生鲜胡萝卜根",
+      "nameEn": "Raw Carrot",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_carrot_single.js",
+      "contactSheet": "evidence/dish_univ_raw_carrot_single.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_carrot_bundle",
+      "name": "泥沾胡萝卜束",
+      "nameEn": "Tied Carrot Bundle",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_carrot_bundle.js",
+      "contactSheet": "evidence/dish_univ_raw_carrot_bundle.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "foliage"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_turnip_root",
+      "name": "白皮芜菁块根",
+      "nameEn": "Raw Turnip",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_turnip_root.js",
+      "contactSheet": "evidence/dish_univ_raw_turnip_root.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage",
+        "plaster"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_potato_cluster",
+      "name": "带土土豆三枚",
+      "nameEn": "Earthy Potato Trio",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_potato_cluster.js",
+      "contactSheet": "evidence/dish_univ_raw_potato_cluster.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_onion_bulb",
+      "name": "干皮黄洋葱头",
+      "nameEn": "Raw Yellow Onion",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_onion_bulb.js",
+      "contactSheet": "evidence/dish_univ_raw_onion_bulb.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_braided_garlic_string",
+      "name": "编绳干蒜串",
+      "nameEn": "Braided Garlic String",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_braided_garlic_string.js",
+      "contactSheet": "evidence/dish_univ_braided_garlic_string.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "thatch"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_green_cabbage_head",
+      "name": "脆叶圆卷心菜",
+      "nameEn": "Green Cabbage Head",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_green_cabbage_head.js",
+      "contactSheet": "evidence/dish_univ_green_cabbage_head.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_raw_radish_pair",
+      "name": "红皮水萝卜对",
+      "nameEn": "Raw Red Radish Pair",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_raw_radish_pair.js",
+      "contactSheet": "evidence/dish_univ_raw_radish_pair.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage",
+        "plaster"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_leek_stalk_pair",
+      "name": "泥根大葱双茎",
+      "nameEn": "Fresh Leek Stalk Pair",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_leek_stalk_pair.js",
+      "contactSheet": "evidence/dish_univ_leek_stalk_pair.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage",
+        "plaster"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_wild_apple_plain",
+      "name": "乡间青红苹果",
+      "nameEn": "Plain Orchard Apple",
+      "category": "dish_tableware",
+      "subKind": "produce_raw",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_wild_apple_plain.js",
+      "contactSheet": "evidence/dish_univ_wild_apple_plain.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "foliage",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_brown_hen_egg",
+      "name": "单枚褐壳鸡蛋",
+      "nameEn": "Single Brown Egg",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_brown_hen_egg.js",
+      "contactSheet": "evidence/dish_univ_brown_hen_egg.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_eggs_straw_nest",
+      "name": "草窝三枚土蛋",
+      "nameEn": "Three Eggs in Straw Nest",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_eggs_straw_nest.js",
+      "contactSheet": "evidence/dish_univ_eggs_straw_nest.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "thatch"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_farm_cheese_wedge",
+      "name": "粗皮农家奶酪块",
+      "nameEn": "Farm Cheese Wedge",
+      "category": "dish_tableware",
+      "subKind": "staple_dairy",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_farm_cheese_wedge.js",
+      "contactSheet": "evidence/dish_univ_farm_cheese_wedge.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "glaze",
+        "plaster"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_smoked_cheese_wheel",
+      "name": "熏皮硬奶酪轮",
+      "nameEn": "Smoked Cheese Wheel",
+      "category": "dish_tableware",
+      "subKind": "staple_dairy",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_smoked_cheese_wheel.js",
+      "contactSheet": "evidence/dish_univ_smoked_cheese_wheel.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_salted_jerky_strip",
+      "name": "风干咸肉干条",
+      "nameEn": "Salted Jerky Strip",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_salted_jerky_strip.js",
+      "contactSheet": "evidence/dish_univ_salted_jerky_strip.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "skin_living",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_salted_jerky_bundle",
+      "name": "麻绳捆肉干束",
+      "nameEn": "Twine-Bound Jerky Bundle",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_salted_jerky_bundle.js",
+      "contactSheet": "evidence/dish_univ_salted_jerky_bundle.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "fabric",
+        "skin_living"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_dried_salt_fish",
+      "name": "盐腌风干咸鱼",
+      "nameEn": "Dried Salted Fish",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_dried_salt_fish.js",
+      "contactSheet": "evidence/dish_univ_dried_salt_fish.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "scale"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_smoked_sausage_link",
+      "name": "熏制粗肠双节",
+      "nameEn": "Smoked Sausage Links",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_smoked_sausage_link.js",
+      "contactSheet": "evidence/dish_univ_smoked_sausage_link.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "skin_living",
+        "soil"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_salt_pork_slab",
+      "name": "粗盐腌猪肉块",
+      "nameEn": "Salt Pork Slab",
+      "category": "dish_tableware",
+      "subKind": "staple_protein",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_salt_pork_slab.js",
+      "contactSheet": "evidence/dish_univ_salt_pork_slab.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "skin_living"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    },
+    {
+      "id": "dish_univ_plain_porridge_bowl",
+      "name": "粗陶燕麦粥碗",
+      "nameEn": "Plain Porridge Bowl",
+      "category": "dish_tableware",
+      "subKind": "empty_vessel_dish",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_plain_porridge_bowl.js",
+      "contactSheet": "evidence/dish_univ_plain_porridge_bowl.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "plain_oat_porridge",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "hemisphere",
+          "capacity_ml": 380,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.08125,
+          "min": [
+            -0.06563,
+            0.01875,
+            -0.06563
+          ],
+          "max": [
+            0.06563,
+            0.08125,
+            0.06563
+          ],
+          "defaultRecipe": "plain_oat_porridge"
+        }
+      ]
+    },
+    {
+      "id": "dish_univ_cheap_ale_tankard",
+      "name": "粗木箍麦酒杯",
+      "nameEn": "Cheap Ale Tankard",
+      "category": "dish_tableware",
+      "subKind": "empty_vessel_dish",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_cheap_ale_tankard.js",
+      "contactSheet": "evidence/dish_univ_cheap_ale_tankard.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "iron",
+        "timber"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "amber_tavern_ale",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 500,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.1375,
+          "min": [
+            -0.04125,
+            0.01875,
+            -0.04125
+          ],
+          "max": [
+            0.04125,
+            0.1375,
+            0.04125
+          ],
+          "defaultRecipe": "amber_tavern_ale"
+        }
+      ]
+    },
+    {
+      "id": "dish_univ_thin_broth_crock",
+      "name": "农家清汤陶盅",
+      "nameEn": "Thin Broth Clay Crock",
+      "category": "dish_tableware",
+      "subKind": "empty_vessel_dish",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_thin_broth_crock.js",
+      "contactSheet": "evidence/dish_univ_thin_broth_crock.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "glaze",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "simmering_herb_stew",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 420,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.10625,
+          "min": [
+            -0.0525,
+            0.01875,
+            -0.0525
+          ],
+          "max": [
+            0.0525,
+            0.10625,
+            0.0525
+          ],
+          "defaultRecipe": "simmering_herb_stew"
+        }
+      ]
+    },
+    {
+      "id": "dish_univ_watered_cider_mug",
+      "name": "粗陶淡果酒杯",
+      "nameEn": "Watered Cider Mug",
+      "category": "dish_tableware",
+      "subKind": "empty_vessel_dish",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_watered_cider_mug.js",
+      "contactSheet": "evidence/dish_univ_watered_cider_mug.jpg",
+      "voxelSizeMeters": 0.00625,
+      "materialKeys": [
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true,
+      "defaultRecipe": "autumn_cider",
+      "fluidContainers": [
+        {
+          "id": "primary_cavity",
+          "shape": "cylinder",
+          "capacity_ml": 350,
+          "closedShell": true,
+          "initialMass": 0,
+          "initialVolumeLiters": 0,
+          "rim_y": 0.11875,
+          "min": [
+            -0.0375,
+            0.01875,
+            -0.0375
+          ],
+          "max": [
+            0.0375,
+            0.11875,
+            0.0375
+          ],
+          "defaultRecipe": "autumn_cider"
+        }
+      ]
+    },
+    {
+      "id": "dish_univ_salt_pinch_dish",
+      "name": "小碟粗粒海盐",
+      "nameEn": "Coarse Salt Pinch Dish",
+      "category": "dish_tableware",
+      "subKind": "staple_condiment",
+      "everydayStarterTier": "common_everyday",
+      "modulePath": "src/content/packs/culinary_tableware/common_everyday_staples/dish_univ_salt_pinch_dish.js",
+      "contactSheet": "evidence/dish_univ_salt_pinch_dish.jpg",
+      "voxelSizeMeters": 0.008,
+      "materialKeys": [
+        "plaster",
+        "tile"
+      ],
+      "dryShell": true,
+      "dryShellOnly": true
+    }
+  ]
+}

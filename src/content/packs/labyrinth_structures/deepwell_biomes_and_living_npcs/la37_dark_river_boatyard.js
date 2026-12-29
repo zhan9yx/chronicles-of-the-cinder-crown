@@ -66,6 +66,22 @@ const MAT = Object.freeze({
   tarBarrel: paint('timber', PALETTE.tarBarrel),
 });
 
+const MAT_KEY = new Map([
+  [MAT.quayStoneDark, 'ashlar'],
+  [MAT.quayStoneMid, 'ashlar'],
+  [MAT.quayStoneLight, 'ashlar'],
+  [MAT.oakDark, 'timber'],
+  [MAT.oakMid, 'timber'],
+  [MAT.oakWarm, 'timber'],
+  [MAT.plankDeck, 'timber'],
+  [MAT.keelWood, 'timber'],
+  [MAT.shingleDark, 'tile'],
+  [MAT.shingleMid, 'tile'],
+  [MAT.ironDark, 'metal'],
+  [MAT.brassTrim, 'metal'],
+  [MAT.tarBarrel, 'timber'],
+]);
+
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
@@ -271,6 +287,8 @@ function carveMullionedWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords)
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
+  const _origBox = g.box.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, col, key) => _origBox(x0, y0, z0, x1, y1, z1, col, key ?? MAT_KEY.get(col) ?? 'ashlar');
   const paneRecords = [];
   const clothRecords = [];
 
@@ -401,7 +419,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 4. Front Wide Arched Boat-Launch Portal using wallFrame + steppedPier + archRing
-  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const _rawFrontStamp = wallFrame(g, 'front', D_WALL);
+  const frontStamp = (u0, v0, d0, u1, v1, d1, col, key) => _rawFrontStamp(u0, v0, d0, u1, v1, d1, col, key ?? 'ashlar');
   const PORTAL_HW = 16;
   const PORTAL_SPRING = FLOOR_Y + 26;
   const PORTAL_TOP = PORTAL_SPRING + PORTAL_HW;

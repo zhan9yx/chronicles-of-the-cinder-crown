@@ -9,10 +9,10 @@
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted broad freshwater bivalve (`axialProfile`, `sculptor`, `loftSocketPlug`)
  *   with jade-green and olive-brown exterior shells sculpted with crisp concentric growth rings
- *   (`iridescent_scale` wet luster), warm mother-of-pearl iridescent nacre interior, ruffled
+ *   (`glaze` wet luster), warm mother-of-pearl iridescent nacre interior, ruffled
  *   pink-white mantle fringes (`mantle_L/R`), cream muscular digging foot (`foot_0 -> foot_1`),
  *   filter-feeding siphons (`siphon_0 -> siphon_1`), and a lustrous glowing river pearl
- *   (`emissive_rune` + `iridescent_scale`) nestled inside the lower valve.
+ *   (`emissive_rune` + `glaze`) nestled inside the lower valve.
  * - Hinged upper/lower valve & filter-feeding mantle cavity via `oralSculpt` (`oral: mouth.meta`).
  * - Wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'gel'`), with the
  *   lower valve base grounded strictly flush at `y = 0` on both LOD0 and LOD1.
@@ -324,6 +324,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  _i6w13WrapRigMaterials(rigHandle, 'plaster', (bn) => {
+    if (/mantle|foot|siphon/i.test(bn)) return 'skin_living';
+    return 'plaster';
+  });
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -339,10 +344,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (y >= 4 && rNorm < 0.78 && z > -12) return null;
       // Inner mother-of-pearl nacre floor & rim lining
       if (y >= 3 && rNorm < 0.88 && z > -13) {
-        return [shadeNacre(x, y, z), 'iridescent_scale'];
+        return [shadeNacre(x, y, z), 'plaster'];
       }
       // Outer jade shell with concentric growth rings
-      return [shadeOuterShell(x, y, z), 'iridescent_scale'];
+      return [shadeOuterShell(x, y, z), 'scale'];
     });
 
     // Ensure a stable broad resting keel strictly flush at y = 0..1 (survives LOD1 step=2)
@@ -350,7 +355,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       const dx = x / 7.2;
       const dz = z / 8.2;
       if (dx * dx + dz * dz > 1.0) return null;
-      return [shadeOuterShell(x, y, z), 'iridescent_scale'];
+      return [shadeOuterShell(x, y, z), 'scale'];
     });
 
     // Lustrous river pearl cradled in the iridescent nacre dish at (0, 6.5, 2)
@@ -361,13 +366,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > 8.2) return null;
       if (d2 <= 3.5) return [PAL.pearlCore, 'emissive_rune'];
-      return [PAL.pearlGlow, 'iridescent_scale'];
+      return [PAL.pearlGlow, 'plaster'];
     });
   });
 
   // 2. HEAD: Hinged upper jade valve angled slightly open to reveal iridescent nacre & pearl
   partMat('head', 'torso', [0, 8, -14], [-16, 6, -18], [16, 22, 18], ({ point, clear, loft }) => {
-    plugHinge.draw(loft, (x, y, z) => [shadeOuterShell(x, y, z), 'iridescent_scale']);
+    plugHinge.draw(loft, (x, y, z) => [shadeOuterShell(x, y, z), 'plaster']);
 
     // Sculpt domed upper shell tilted upward (~18 deg) from the posterior hinge at z = -14
     for (let z = -16; z <= 16; z++) {
@@ -385,9 +390,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
           if (isHollow) continue;
           const isInner = y <= yBot + 1 && rNorm < 0.9;
           if (isInner) {
-            point(x, y, z, shadeNacre(x, y, z), 'iridescent_scale');
+            point(x, y, z, shadeNacre(x, y, z), 'plaster');
           } else {
-            point(x, y, z, shadeOuterShell(x, y - Math.round(lift), z), 'iridescent_scale');
+            point(x, y, z, shadeOuterShell(x, y - Math.round(lift), z), 'scale');
           }
         }
       }
@@ -577,4 +582,58 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+
+function _i6w13RgbProps(col) {
+  const c = (col >>> 0) & 0xffffff;
+  const r = (c >> 16) & 255;
+  const g = (c >> 8) & 255;
+  const b = c & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const sat = mx > 0 ? (mx - mn) / mx : 0;
+  return { r, g, b, lum, sat };
+}
+
+function _i6w13WrapRigMaterials(rigObj, primaryMat, classify) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return;
+  const origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (typeof sculpt !== 'function') {
+      return origBone(name, parent, origin, dims, anchor, sculpt);
+    }
+    return origBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primaryMat];
+        g._matIndexByKey = new Map([[primaryMat, 1]]);
+      }
+      sculpt(g, ...rest);
+      if (!g || !g.cells || typeof g._resolveMatId !== 'function') return;
+      const bn = String(name || '');
+      const cells = g.cells;
+      const sx = g.dimX ?? g.sx ?? 1;
+      const sy = g.dimY ?? g.sy ?? 1;
+      const sz = g.dimZ ?? g.sz ?? 1;
+      const strideY = g._strideY ?? (sx * sz);
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        if (!cell) continue;
+        const matId = cell >>> 24;
+        if (matId !== 1) continue; // Strictly preserve eye_cornea, eyelid_skin, emissive_rune, and explicit slots >= 2
+        const col = cell & 0xffffff;
+        const p = _i6w13RgbProps(col);
+        const y = Math.floor(i / strideY);
+        const rem = i - y * strideY;
+        const z = Math.floor(rem / sx);
+        const x = rem - z * sx;
+        const nextMat = classify(bn, p, x, y, z, sx, sy, sz);
+        if (nextMat && nextMat !== primaryMat) {
+          const id = g._resolveMatId(nextMat);
+          cells[i] = ((id & 0xff) << 24) | col;
+        }
+      }
+    });
+  };
 }

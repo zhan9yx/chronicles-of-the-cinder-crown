@@ -5,12 +5,12 @@
  *
  * Sculpted Tangerine Peel Yellow Wine (`陈皮温黄酒组` / `Tangerine Peel Yellow Wine`):
  * - Dark-lacquered bamboo tea-wine tray with cinnabar inner trim grounded
- * strictly flush at y = 0 (`glazed_ceramic` + `matte_voxel`).
+ * strictly flush at y = 0 (`glaze` + `plaster`).
  * - Pear-shaped celadon-and-brown glazed stoneware wine ewer (`jiuhu`) with
- * graceful curved spout, C-handle, domed knobbed lid (`glazed_ceramic`), and
- * a crimson red silk cord & tassel tied around the neck (`matte_voxel`).
+ * graceful curved spout, C-handle, domed knobbed lid (`glaze`), and
+ * a crimson red silk cord & tassel tied around the neck (`plaster`).
  * - Paired with two small flared celadon ceramic wine cups filled with warm
- * amber-gold aged yellow wine (`translucent_crystal`), a tiny side saucer
+ * amber-gold aged yellow wine (`glass`), a tiny side saucer
  * holding curled dried dark-orange tangerine peel strips (`chenpi`) and pale
  * ginger slices, and light.
  */
@@ -107,20 +107,20 @@ function buildLacquerBambooTray(g, pal, isLod1) {
         if (y === 3) {
           if (isFrame) {
             const isCinnabarTrim = !isLod1 && (x === minX + 1 || x === maxX - 1 || z === minZ + 1 || z === maxZ - 1);
-            setSafe(g, x, 3, z, isCinnabarTrim ? pal.lacquerCinnabar(x, 3, z) : pal.lacquerBlack(x, 3, z), 'glazed_ceramic');
+            setSafe(g, x, 3, z, isCinnabarTrim ? pal.lacquerCinnabar(x, 3, z) : pal.lacquerBlack(x, 3, z), 'glaze');
           }
           continue;
         }
 
         if (isFrame) {
-          setSafe(g, x, y, z, pal.lacquerBlack(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.lacquerBlack(x, y, z), 'glaze');
         } else {
           // Dark smoked-bamboo slatted deck
           const isSlatGroove = !isLod1 && y === 2 && (z % 4 === 0);
           const col = isSlatGroove
             ? pal.bambooDark(x, y, z)
             : (hash3(x >> 2, y, z) > 0.65 ? pal.bambooWarm(x, y, z) : pal.bambooBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -166,11 +166,11 @@ function buildStonewareWineEwer(g, pal, isLod1) {
         const z = ez + dz;
 
         if (y <= 4) {
-          setSafe(g, x, y, z, pal.stonewareFoot(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.stonewareFoot(x, y, z), 'plaster');
         } else if (y === 24 || y === 25) {
           // Crimson red silk cord wrapped tightly around the slender ewer neck
           const col = y === 25 ? pal.silkBright(x, y, z) : pal.silkRed(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'silk');
         } else {
           // Celadon lower belly transitioning into warm kiln-drip brown glaze on shoulder/neck/lid
           const ang = Math.atan2(dz, dx);
@@ -180,10 +180,10 @@ function buildStonewareWineEwer(g, pal, isLod1) {
             const col = y >= 33 || (!isLod1 && y === 30)
               ? pal.brownCaramel(x, y, z)
               : pal.brownGlaze(x, y, z);
-            setSafe(g, x, y, z, col, 'glazed_ceramic');
+            setSafe(g, x, y, z, col, 'glaze');
           } else {
             const col = hash3(x, y, z) > 0.72 ? pal.celadonLight(x, y, z) : pal.celadonBase(x, y, z);
-            setSafe(g, x, y, z, col, 'glazed_ceramic');
+            setSafe(g, x, y, z, col, 'glaze');
           }
         }
       }
@@ -193,9 +193,9 @@ function buildStonewareWineEwer(g, pal, isLod1) {
   // Hanging red silk cord knot & twin tassel tails draping down the front (+Z) of the ewer
   for (let y = 19; y <= 24; y += 1) {
     const tz = Math.round(ez + ewerRadiusAt(y) + 0.6);
-    setSafe(g, ex, y, tz, y >= 23 ? pal.silkBright(ex, y, tz) : pal.silkRed(ex, y, tz), 'matte_voxel');
+    setSafe(g, ex, y, tz, y >= 23 ? pal.silkBright(ex, y, tz) : pal.silkRed(ex, y, tz), 'silk');
     if (y <= 21) {
-      setSafe(g, ex + 1, y, tz, pal.silkRed(ex + 1, y, tz), 'matte_voxel');
+      setSafe(g, ex + 1, y, tz, pal.silkRed(ex + 1, y, tz), 'silk');
     }
   }
 
@@ -209,7 +209,7 @@ function buildStonewareWineEwer(g, pal, isLod1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         if (Math.hypot(dz, dy) > r) continue;
         const col = sy >= 19 ? pal.brownCaramel(sx, sy + dy, ez + dz) : pal.celadonBase(sx, sy + dy, ez + dz);
-        setSafe(g, sx, sy + dy, ez + dz, col, 'glazed_ceramic');
+        setSafe(g, sx, sy + dy, ez + dz, col, 'glaze');
       }
     }
   }
@@ -223,15 +223,15 @@ function buildStonewareWineEwer(g, pal, isLod1) {
     const connectX = (y <= 13 || y >= 25) ? Math.round(ex - rWall + 0.5) : hx + 1;
     for (let x = hx; x <= connectX; x += 1) {
       const col = y >= 18 ? pal.brownGlaze(x, y, ez) : pal.celadonBase(x, y, ez);
-      setSafe(g, x, y, ez, col, 'glazed_ceramic');
-      setSafe(g, x, y, ez - 1, col, 'glazed_ceramic');
+      setSafe(g, x, y, ez, col, 'glaze');
+      setSafe(g, x, y, ez - 1, col, 'glaze');
     }
   }
 }
 
 /**
  * Sculpts a small flared celadon ceramic wine cup filled with warm amber-gold
- * aged yellow wine (`translucent_crystal`).
+ * aged yellow wine (`glass`).
  */
 function buildYellowWineCup(g, pal, cx, cz) {
   for (let y = 3; y <= 9; y += 1) {
@@ -249,7 +249,7 @@ function buildYellowWineCup(g, pal, cx, cz) {
           const col = y === 9
             ? pal.brownCaramel(x, y, z)
             : (y === 3 ? pal.stonewareFoot(x, y, z) : pal.celadonLight(x, y, z));
-          setSafe(g, x, y, z, col, y === 3 ? 'matte_voxel' : 'glazed_ceramic');
+          setSafe(g, x, y, z, col, y === 3 ? 'plaster' : 'glaze');
         }
       }
     }
@@ -275,7 +275,7 @@ function buildTangerineSaucer(g, pal, isLod1) {
         const x = sx + dx;
         const z = sz + dz;
         const col = y === 5 ? pal.brownGlaze(x, y, z) : pal.celadonBase(x, y, z);
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
     }
   }
@@ -291,8 +291,8 @@ function buildTangerineSaucer(g, pal, isLod1) {
       const px = Math.round(sx + pl.ox + Math.cos(pl.yaw) * i * 0.9);
       const pz = Math.round(sz + pl.oz + Math.sin(pl.yaw) * i * 0.9);
       const py = 4 + (Math.abs(i) === 2 ? 2 : 1);
-      setSafe(g, px, py, pz, Math.abs(i) === 0 ? pal.chenpiPith(px, py, pz) : pal.chenpiOrange(px, py, pz), 'matte_voxel');
-      setSafe(g, px, py - 1, pz, pal.chenpiDark(px, py - 1, pz), 'matte_voxel');
+      setSafe(g, px, py, pz, Math.abs(i) === 0 ? pal.chenpiPith(px, py, pz) : pal.chenpiOrange(px, py, pz), 'plaster');
+      setSafe(g, px, py - 1, pz, pal.chenpiDark(px, py - 1, pz), 'plaster');
     }
   }
 
@@ -312,7 +312,7 @@ function buildTangerineSaucer(g, pal, isLod1) {
           5,
           gz + dz,
           isSkin ? pal.gingerSkin(gx + dx, 5, gz + dz) : pal.gingerPale(gx + dx, 5, gz + dz),
-          'matte_voxel',
+          'plaster',
         );
       }
     }
@@ -327,6 +327,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     lacquerBlack: paint('glaze', 0x241714),
@@ -441,7 +443,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 18000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'timber', 'plaster', 'silk', 'glass']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

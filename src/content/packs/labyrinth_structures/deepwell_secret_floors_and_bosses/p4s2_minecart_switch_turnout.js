@@ -480,6 +480,44 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const signalRed = paint('plaster', 0xa63127);
   const signalCream = paint('plaster', 0xe5dcc8);
 
+  const _fnMats = new WeakMap([
+    [basaltDark, 'ashlar'],
+    [basaltMid, 'ashlar'],
+    [basaltMoss, 'ashlar'],
+    [ashlarWarm, 'ashlar'],
+    [ashlarCourse, 'ashlar'],
+    [ashlarTrim, 'ashlar'],
+    [ballastGravel, 'ashlar'],
+    [plasterWall, 'plaster'],
+    [oakDark, 'timber'],
+    [oakBeam, 'timber'],
+    [oakWarm, 'timber'],
+    [oakAged, 'timber'],
+    [ironDark, 'iron'],
+    [ironCast, 'iron'],
+    [ironRivet, 'iron'],
+    [steelRail, 'forged_metal'],
+    [copperRoof, 'tile'],
+    [copperBright, 'tile'],
+    [copperVerdi, 'tile'],
+    [bronzeTrim, 'brass'],
+    [brassAccent, 'brass'],
+    [signalRed, 'plaster'],
+    [signalCream, 'plaster'],
+  ]);
+  const _installMatWrap = (target) => {
+    const _origSet = target.set.bind(target);
+    const _origBox = target.box.bind(target);
+    const _resolveMat = (color, mat) => {
+      if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel') return mat;
+      if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+      return 'ashlar';
+    };
+    target.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+    target.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
+  };
+  _installMatWrap(g);
+
   // =========================================================================
   // 1. GROUNDED BASALT BALLAST ROADBED & STATION PLINTH (y = 0..FLOOR_Y)
   // =========================================================================
@@ -968,6 +1006,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   // Build 3 pivot-centered separable kinetic sub-meshes (`localMinY === 0`, zero double-offset)
   // 1. Weighted-ball cast-iron throw lever (`15x33x15`)
   const leverGrid = new VoxelCraftGrid(sc(12), sc(26), sc(12), { voxelSizeMeters: VS });
+  _installMatWrap(leverGrid);
   leverGrid.box(sc(4), 0, sc(4), sc(8), sc(4), sc(8), ironDark);
   leverGrid.box(sc(3), sc(1), sc(5), sc(9), sc(3), sc(7), brassAccent);
   leverGrid.box(sc(5), sc(4), sc(5), sc(7), sc(19), sc(7), ironCast);
@@ -986,6 +1025,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
 
   // 2. Mechanical semaphore signal arm (`31x13x8`)
   const signalArmGrid = new VoxelCraftGrid(sc(24), sc(10), sc(6), { voxelSizeMeters: VS });
+  _installMatWrap(signalArmGrid);
   signalArmGrid.box(sc(1), sc(2), sc(1), sc(6), sc(8), sc(5), ironDark);
   signalArmGrid.box(sc(2), sc(3), sc(1), sc(5), sc(7), sc(5), brassAccent);
   signalArmGrid.box(sc(6), sc(3), sc(2), sc(23), sc(7), sc(4), signalRed);
@@ -1004,6 +1044,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   // 3. Circular forged-iron & oak-decked rail turntable (`36x8x36`)
   const ttDim = sc(28);
   const turntableGrid = new VoxelCraftGrid(ttDim, sc(6), ttDim, { voxelSizeMeters: VS });
+  _installMatWrap(turntableGrid);
   const tc = Math.floor(ttDim * 0.5);
   const ttRad = tc - 1;
   for (let dz = -ttRad; dz <= ttRad; dz += 1) {

@@ -6,14 +6,14 @@
  * Sculpted Carved Coconut-Goblet Chilled Pineapple-Coconut Nectar
  * (`雕花椰壳盏冰镇凤梨椰乳饮` / `Carved Coconut-Goblet Chilled Pineapple-Coconut Nectar`):
  * - Square woven pandanus-palm coaster mat with basketweave texture and braided
- *   cup cradle grounded strictly flush at y = 0 (`matte_voxel`).
+ *   cup cradle grounded strictly flush at y = 0 (`timber`).
  * - Rounded dark-brown coconut shell goblet sculpted with a 360-degree carved
  *   pelagic wave-scroll motif in pale sanded shell ivory and a crisp snowy-white
- *   coconut-meat inner lip (`matte_voxel`).
+ *   coconut-meat inner lip (`timber`).
  * - Filled with chilled golden pineapple-coconut nectar and translucent ice cubes
- *   (`translucent_crystal`).
+ *   (`glaze`).
  * - Garnished with a notched fresh pineapple wedge on the rim, a slanted segmented
- *   bamboo straw, a glossy tropical red hibiscus blossom (`glazed_ceramic`) with
+ *   bamboo straw, a glossy tropical red hibiscus blossom (`glaze`) with
  *   emerald leaves, and a decorative island shell on the mat corner.
  */
 
@@ -70,6 +70,18 @@ export const atomicSpec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
+  defaultRecipe: 'tropical_pineapple_coconut_nectar',
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'coconut_cup',
+      closedShell: true,
+      initialMass: 0,
+      initialVolumeLiters: 0,
+      defaultRecipe: 'tropical_pineapple_coconut_nectar',
+    }),
+  ]),
   interactionSockets: Object.freeze([]),
 });
 
@@ -119,7 +131,7 @@ function buildWovenPalmCoaster(g, pal) {
         } else {
           col = weaveBand === 0 ? pal.palmLight(x, y, z) : pal.palmBase(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -138,7 +150,7 @@ function buildWovenPalmCoaster(g, pal) {
         const ang = Math.atan2(dz, dx);
         const braid = Math.sin(ang * 10 + y * 1.4) > 0;
         const col = braid ? pal.palmLight(x, y, z) : pal.palmDark(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
@@ -177,7 +189,7 @@ function buildCarvedCoconutCup(g, pal) {
           const ang = Math.atan2(dz, dx);
           // Crisp snowy-white coconut meat inner liner visible near the cut lip (gy = 21..24)
           if (y >= 21 && r <= rIn + 0.85) {
-            setSafe(g, x, y, z, pal.cocoMeat(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.cocoMeat(x, y, z), 'plaster');
             continue;
           }
           // Carved pelagic ocean-wave band wrapping around mid-belly (gy = 10..19)
@@ -186,44 +198,19 @@ function buildCarvedCoconutCup(g, pal) {
           const isWaveBorder = (y === 9 || y === 20) && Math.abs(Math.sin(ang * 12)) > 0.35 && r >= rOut - 0.95;
 
           let col;
+          let mat = 'timber';
           if (isWaveCrest || isWaveBorder) {
             col = pal.cocoCarved(x, y, z);
+            mat = 'plaster';
           } else if (y === 24) {
             col = pal.cocoEdge(x, y, z);
+            mat = 'timber';
           } else {
             const fiber = hash3(x, y >> 1, z);
             col = fiber > 0.68 ? pal.cocoLight(x, y, z) : (fiber < 0.25 ? pal.cocoDark(x, y, z) : pal.cocoBase(x, y, z));
+            mat = 'timber';
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
-        } else if (y <= nectarTopY) {
-          // Chilled golden pineapple-coconut nectar
-          const h = hash3(x, y, z);
-          if (y >= nectarTopY - 1) {
-            const swirl = Math.sin(dx * 0.55 + dz * 0.45);
-            const col = swirl > 0.6
-              ? pal.nectarCream(x, y, z)
-              : (h > 0.6 ? pal.nectarBright(x, y, z) : pal.nectarGold(x, y, z));
-            setSafe(g, x, y, z, col, 'translucent_crystal');
-          } else {
-            setSafe(g, x, y, z, pal.nectarDeep(x, y, z), 'matte_voxel');
-          }
-        }
-      }
-    }
-  }
-
-  // Two translucent chilled ice cubes bobbing on the nectar surface (gy = 20..22)
-  const cubes = [
-    { cx: CUP_X - 3, cz: CUP_Z + 2 },
-    { cx: CUP_X + 2, cz: CUP_Z - 3 },
-  ];
-  for (const cb of cubes) {
-    for (let y = 20; y <= 22; y += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const x = cb.cx + dx;
-          const z = cb.cz + dz;
-          setSafe(g, x, y, z, y === 22 ? pal.iceBright(x, y, z) : pal.iceTint(x, y, z), 'translucent_crystal');
+          setSafe(g, x, y, z, col, mat);
         }
       }
     }
@@ -254,20 +241,20 @@ function buildTropicalGarnishes(g, pal) {
         if (r > 7.3) {
           // Textured golden-brown pineapple rind
           const isEye = ((dx + dy) & 1) === 0;
-          setSafe(g, x, y, z, isEye ? pal.pineRindDark(x, y, z) : pal.pineRindGold(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, isEye ? pal.pineRindDark(x, y, z) : pal.pineRindGold(x, y, z), 'plaster');
         } else {
           // Juicy sunny-gold pineapple flesh
           const isCore = r < 3.0;
           const col = isCore ? pal.nectarCream(x, y, z) : pal.pineFlesh(x, y, z);
-          setSafe(g, x, y, z, col, 'translucent_crystal');
+          setSafe(g, x, y, z, col, 'glaze');
         }
       }
     }
   }
   // Two spiky emerald pineapple crown leaves jutting off top of wedge (gy = 29..33)
   for (let s = 0; s <= 4; s += 1) {
-    setSafe(g, px + 4 + s, 29 + s, pz, pal.leafBright(px + 4 + s, 29 + s, pz), 'matte_voxel');
-    setSafe(g, px + 2 + Math.round(s * 0.5), 30 + s, pz - 1, pal.leafDark(px + 2, 30 + s, pz - 1), 'matte_voxel');
+    setSafe(g, px + 4 + s, 29 + s, pz, pal.leafBright(px + 4 + s, 29 + s, pz), 'foliage');
+    setSafe(g, px + 2 + Math.round(s * 0.5), 30 + s, pz - 1, pal.leafDark(px + 2, 30 + s, pz - 1), 'foliage');
   }
 
   // 2. Slanted segmented bamboo drinking straw rising out toward -X, -Z (gy = 19..38)
@@ -277,9 +264,9 @@ function buildTropicalGarnishes(g, pal) {
     const bz = CUP_Z - 2 - Math.round(s * 0.25);
     const isNode = s % 6 === 0;
     const col = isNode ? pal.bambooNode(bx, by, bz) : pal.bambooShaft(bx, by, bz);
-    setSafe(g, bx, by, bz, col, 'matte_voxel');
-    setSafe(g, bx + 1, by, bz, pal.bambooLight(bx + 1, by, bz), 'matte_voxel');
-    setSafe(g, bx, by, bz + 1, col, 'matte_voxel');
+    setSafe(g, bx, by, bz, col, 'timber');
+    setSafe(g, bx + 1, by, bz, pal.bambooLight(bx + 1, by, bz), 'timber');
+    setSafe(g, bx, by, bz + 1, col, 'timber');
   }
 
   // 3. Vibrant tropical crimson hibiscus blossom & emerald leaves at front-left rim (gy = 21..27)
@@ -292,9 +279,9 @@ function buildTropicalGarnishes(g, pal) {
     [2, -2, 0], [3, -2, 1], [4, -1, 1], [3, -1, 0],
   ];
   for (const [dx, dy, dz] of leaves) {
-    setSafe(g, fx + dx, fy + dy, fz + dz, pal.leafDark(fx + dx, fy + dy, fz + dz), 'matte_voxel');
+    setSafe(g, fx + dx, fy + dy, fz + dz, pal.leafDark(fx + dx, fy + dy, fz + dz), 'foliage');
   }
-  // Five-petal crimson hibiscus bloom (glazed_ceramic for waxy floral luster)
+  // Five-petal crimson hibiscus bloom (glaze for waxy floral luster)
   for (let p = 0; p < 5; p += 1) {
     const pa = (p / 5) * Math.PI * 2 + 0.3;
     for (let rad = 1; rad <= 3; rad += 1) {
@@ -305,13 +292,13 @@ function buildTropicalGarnishes(g, pal) {
       const y = fy + pdy;
       const z = fz + pdz;
       const col = rad === 1 ? pal.hibiscusDeep(x, y, z) : pal.hibiscusBright(x, y, z);
-      setSafe(g, x, y, z, col, 'glazed_ceramic');
-      setSafe(g, x, y, z + 1, pal.hibiscusBright(x, y, z + 1), 'glazed_ceramic');
+      setSafe(g, x, y, z, col, 'glaze');
+      setSafe(g, x, y, z + 1, pal.hibiscusBright(x, y, z + 1), 'glaze');
     }
   }
   // Golden yellow hibiscus stamen center
-  setSafe(g, fx, fy, fz + 2, pal.stamenGold(fx, fy, fz + 2), 'glazed_ceramic');
-  setSafe(g, fx, fy + 1, fz + 2, pal.stamenGold(fx, fy + 1, fz + 2), 'glazed_ceramic');
+  setSafe(g, fx, fy, fz + 2, pal.stamenGold(fx, fy, fz + 2), 'glaze');
+  setSafe(g, fx, fy + 1, fz + 2, pal.stamenGold(fx, fy + 1, fz + 2), 'glaze');
 
   // 4. Small decorative island pearl cowrie shell & fresh pineapple cube on front-right mat corner (gy = 3..6)
   const shX = 41;
@@ -324,7 +311,7 @@ function buildTropicalGarnishes(g, pal) {
         const y = 3 + dy;
         const z = shZ + dz;
         const col = (dy === 2 && Math.abs(dz) === 0) ? pal.shellStripe(x, y, z) : pal.shellPearl(x, y, z);
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
     }
   }
@@ -337,6 +324,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     palmBase: paint('timber', 0xb89658),
@@ -457,7 +446,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['timber', 'plaster', 'glaze', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

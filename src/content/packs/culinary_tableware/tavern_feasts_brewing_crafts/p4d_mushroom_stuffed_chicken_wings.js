@@ -5,14 +5,14 @@
  *
  * Sculpted Mushroom-Stuffed Chicken Wings (`菌菇酿烤鸡翅` / `Mushroom-Stuffed Chicken Wings`):
  * - Oval dark-brown glazed stoneware platter grounded flush at y = 0 across
- * both LOD0 and LOD1 (`glazed_ceramic`).
+ * both LOD0 and LOD1 (`glaze`).
  * - Four plump mahogany-gold glazed boneless chicken wings stuffed with savory
  * diced wild mushrooms and fresh herbs peeking from the open ends, sprinkled
  * with toasted white sesame seeds and fresh green scallion rings, with light
  * runtime thermal VFX curling above.
  * - Paired beside the platter with a tiny matching stoneware dipping dish of
- * glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`, grounded
- * at y = 0) and a slender forged steel appetizer pick (`metallic_forged`).
+ * glossy sweet-spicy glaze (`glaze` + `glaze`, grounded
+ * at y = 0) and a slender forged steel appetizer pick (`metal`).
  */
 
 import {
@@ -72,7 +72,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the oval dark-brown glazed stoneware platter grounded strictly flush
- * at gy = 0 (`glazed_ceramic`).
+ * at gy = 0 (`glaze`).
  */
 function buildDarkStonewarePlatter(g, pal, isLod1) {
   const cx = 25;
@@ -86,21 +86,21 @@ function buildDarkStonewarePlatter(g, pal, isLod1) {
 
       // Grounded flat foot ring at gy = 0
       if (e <= 0.78) {
-        g.set(x, 0, z, pal.stoneFoot(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.stoneFoot(x, 0, z), 'glaze');
       }
       // Platter floor at gy = 1
       if (e <= 0.89) {
-        g.set(x, 1, z, pal.stoneMain(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, pal.stoneMain(x, 1, z), 'glaze');
       }
       // Flared dark-brown stoneware rim at gy = 2..3
       if (e >= 0.79 && e <= 0.96) {
-        g.set(x, 2, z, pal.stoneMain(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.stoneMain(x, 2, z), 'glaze');
       }
       if (e >= 0.87 && e <= 1.02) {
-        g.set(x, 3, z, e >= 0.96 ? pal.stoneRim(x, 3, z) : pal.stoneBright(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, e >= 0.96 ? pal.stoneRim(x, 3, z) : pal.stoneBright(x, 3, z), 'glaze');
       }
       if (!isLod1 && e >= 0.95 && e <= 1.02) {
-        g.set(x, 4, z, pal.stoneRim(x, 4, z), 'glazed_ceramic');
+        g.set(x, 4, z, pal.stoneRim(x, 4, z), 'glaze');
       }
     }
   }
@@ -142,14 +142,14 @@ function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
         const isCrispTip = dz <= -6;
 
         if (isSesame) {
-          g.set(gx, gy, gz, pal.sesame(gx, gy, gz), 'matte_voxel');
+          g.set(gx, gy, gz, pal.sesame(gx, gy, gz), 'plaster');
         } else if (isGlazeShine) {
-          g.set(gx, gy, gz, pal.wingGlazeSheen(gx, gy, gz), 'translucent_crystal');
+          g.set(gx, gy, gz, pal.wingGlazeSheen(gx, gy, gz), 'glaze');
         } else if (isCrispTip) {
-          g.set(gx, gy, gz, pal.wingChar(gx, gy, gz), 'glazed_ceramic');
+          g.set(gx, gy, gz, pal.wingChar(gx, gy, gz), 'glaze');
         } else {
           const col = isTopCrest ? pal.wingGold(gx, gy, gz) : pal.wingMahogany(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'glaze');
         }
       }
     }
@@ -169,7 +169,7 @@ function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
         if (hash === 0) col = pal.herbBright(gx, gy, gz);
         else if (hash <= 2) col = pal.shroomDark(gx, gy, gz);
         else col = pal.shroomStem(gx, gy, gz);
-        g.set(gx, gy, gz, col, 'matte_voxel');
+        g.set(gx, gy, gz, col, hash === 0 ? 'foliage' : 'plaster');
       }
     }
   }
@@ -181,16 +181,16 @@ function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
     [cx - 1, 7, zMid + 3],
   ];
   for (const [sx, sy, sz] of scPts) {
-    g.set(sx, sy, sz, pal.scallionBright(sx, sy, sz), 'matte_voxel');
+    g.set(sx, sy, sz, pal.scallionBright(sx, sy, sz), 'foliage');
     if (!isLod1) {
-      g.set(sx + 1, sy, sz, pal.scallionDeep(sx + 1, sy, sz), 'matte_voxel');
+      g.set(sx + 1, sy, sz, pal.scallionDeep(sx + 1, sy, sz), 'foliage');
     }
   }
 }
 
 /**
  * Sculpts the tiny matching dark-brown stoneware dipping dish filled with
- * glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`), a
+ * glossy sweet-spicy glaze (`glaze` + `glaze`), a
  * slender forged steel appetizer pick, and light.
  */
 function buildDippingDishAndPick(g, pal, isLod1) {
@@ -203,20 +203,20 @@ function buildDippingDishAndPick(g, pal, isLod1) {
       const gx = dx0 + dx;
       const gz = dz0 + dz;
       if (r <= 4.4) {
-        g.set(gx, 0, gz, pal.stoneFoot(gx, 0, gz), 'glazed_ceramic');
+        g.set(gx, 0, gz, pal.stoneFoot(gx, 0, gz), 'glaze');
       }
       if (r <= 5.4) {
-        g.set(gx, 1, gz, pal.stoneMain(gx, 1, gz), 'glazed_ceramic');
+        g.set(gx, 1, gz, pal.stoneMain(gx, 1, gz), 'glaze');
       }
       if (r >= 4.2 && r <= 6.0) {
-        g.set(gx, 2, gz, pal.stoneMain(gx, 2, gz), 'glazed_ceramic');
+        g.set(gx, 2, gz, pal.stoneMain(gx, 2, gz), 'glaze');
       }
       if (r >= 4.9 && r <= 6.3) {
-        g.set(gx, 3, gz, pal.stoneRim(gx, 3, gz), 'glazed_ceramic');
+        g.set(gx, 3, gz, pal.stoneRim(gx, 3, gz), 'glaze');
       }
       // Glossy sweet-spicy chili glaze pool inside dish (gy = 2..3)
       if (r < 4.2) {
-        g.set(gx, 2, gz, pal.dipDeep(gx, 2, gz), 'translucent_crystal');
+        g.set(gx, 2, gz, pal.dipDeep(gx, 2, gz), 'glaze');
         if (r < 3.9) {
           const isChiliFlake = !isLod1 && ((dx * 7 + dz * 11) % 7 === 0);
           g.set(
@@ -224,7 +224,7 @@ function buildDippingDishAndPick(g, pal, isLod1) {
             3,
             gz,
             isChiliFlake ? pal.chiliFlake(gx, 3, gz) : pal.dipGlaze(gx, 3, gz),
-            isChiliFlake ? 'matte_voxel' : 'translucent_crystal',
+            isChiliFlake ? 'plaster' : 'glaze',
           );
         }
       }
@@ -234,10 +234,10 @@ function buildDippingDishAndPick(g, pal, isLod1) {
   // 2. Slender forged steel appetizer pick resting cleanly at gy = 0 beside the dish
   for (let x = 47; x <= 59; x += 1) {
     const isRing = x >= 57;
-    g.set(x, 0, 15, isRing ? pal.steelBright(x, 0, 15) : pal.steelMid(x, 0, 15), 'metallic_forged');
+    g.set(x, 0, 15, isRing ? pal.steelBright(x, 0, 15) : pal.steelMid(x, 0, 15), 'metal');
     if (isRing) {
-      g.set(x, 0, 14, pal.steelBright(x, 0, 14), 'metallic_forged');
-      g.set(x, 0, 16, pal.steelBright(x, 0, 16), 'metallic_forged');
+      g.set(x, 0, 14, pal.steelBright(x, 0, 14), 'metal');
+      g.set(x, 0, 16, pal.steelBright(x, 0, 16), 'metal');
     }
   }
 
@@ -251,6 +251,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     stoneFoot: paint('glaze', 0x33241c),
@@ -362,7 +364,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'foliage', 'metal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

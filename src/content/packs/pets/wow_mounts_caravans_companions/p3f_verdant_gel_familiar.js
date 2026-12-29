@@ -9,12 +9,12 @@
  * - Faceted glowing octahedral jade-cyan mana crystal nucleus (`core`,
  *   `emissive_rune`) suspended inside the translucent gel cavity.
  * - Suspended alchemy herb leaves, orbiting crisp dew bubbles, and expressive
- *   dark-emerald familiar eyes (`inclusions`, `opaque_voxel`).
+ *   dark-emerald familiar eyes (`inclusions`, `canonical_voxel`).
  * - Fitted stitched leather waist hoop with engraved brass nameplate plaque
- *   (`collar`, `metallic_forged`), playful dew-drop crest swirl (`tail_0` ->
+ *   (`collar`, `forged_metal`), playful dew-drop crest swirl (`tail_0` ->
  *   `tail_1`), and lofted gel pseudopod arms (`arm_L`, `arm_R`).
- * - Skill 13 multi-channel material tags (`translucent_gel`, `emissive_rune`,
- *   `metallic_forged`, `opaque_voxel`), `JointConstraints` (`jointLimits`),
+ * - Skill 13 multi-channel material tags (`glass`, `emissive_rune`,
+ *   `forged_metal`, `canonical_voxel`), `JointConstraints` (`jointLimits`),
  *   and `motionFit` (`preset: 'gel'`, `base` contact anchored on `torso`).
  */
 
@@ -481,6 +481,65 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
+
+  // I6-W12-R1: Explicit palette-LUT + anatomy PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w12OrigBone = kernel.bone;
+  const _w12EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  const _w12PalLut = [[0x2cc48d, 'glass'], [0x0c825a, 'glass'], [0x1ca373, 'glass'], [0x9cf0cf, 'glass'], [0xdffaf0, 'glass'], [0x5c3920, 'fur'], [0x3d2413, 'fur'], [0xebba34, 'brass'], [0xffe07d, 'brass'], [0x3abaf2, 'emissive_rune'], [0x62f2c2, 'emissive_rune'], [0xdcfbff, 'emissive_rune'], [0x2a7d3e, 'foliage'], [0x1a5429, 'foliage']];
+  const _w12NearestPal = (r, g, b, fallback) => {
+    let bestD = 1e9, bestK = fallback;
+    for (let j = 0; j < _w12PalLut.length; j++) {
+      const p = _w12PalLut[j];
+      const hx = p[0];
+      const dr = r - ((hx >>> 16) & 255);
+      const dg = g - ((hx >>> 8) & 255);
+      const db = b - (hx & 255);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestK = p[1]; }
+    }
+    return bestK;
+  };
+  kernel.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w12OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const bn = String(name || '');
+    const primaryMat = ((n) => (n === 'core' ? 'emissive_rune' : n === 'collar' ? 'fur' : n === 'inclusions' ? 'foliage' : 'glass'))(bn);
+    return _w12OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const slot = val >>> 24;
+        const curKey = slot > 0 ? g.materialKeys[slot - 1] : undefined;
+        if (curKey === 'eye_cornea' || curKey === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        let nextKey = _w12NearestPal(r, gr, b, primaryMat);
+        if (bn === 'collar') nextKey = (nextKey === 'brass') ? 'brass' : 'fur';
+        else if (bn === 'core') nextKey = 'emissive_rune';
+        else if (bn === 'inclusions') nextKey = 'foliage';
+        else nextKey = 'glass';
+        if (nextKey && nextKey !== curKey) {
+          cells[i] = ((_w12EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(kernel);
 
   // 1. TORSO: Main translucent emerald-green alchemy gel dome + rippled skirt flush at y = 0
@@ -624,14 +683,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
   handle.availableActions = availableActions;
 
   // Tag Skill 13 multi-channel translucent & emissive material keys per bone
-  applyMaterialChannel(handle.joints.torso, 'translucent_gel');
-  applyMaterialChannel(handle.joints.arm_L, 'translucent_gel');
-  applyMaterialChannel(handle.joints.arm_R, 'translucent_gel');
-  applyMaterialChannel(handle.joints.tail_0, 'translucent_gel');
-  applyMaterialChannel(handle.joints.tail_1, 'translucent_gel');
+  applyMaterialChannel(handle.joints.torso, 'glass');
+  applyMaterialChannel(handle.joints.arm_L, 'glass');
+  applyMaterialChannel(handle.joints.arm_R, 'glass');
+  applyMaterialChannel(handle.joints.tail_0, 'glass');
+  applyMaterialChannel(handle.joints.tail_1, 'glass');
   applyMaterialChannel(handle.joints.core, 'emissive_rune');
-  applyMaterialChannel(handle.joints.collar, 'metallic_forged');
-  applyMaterialChannel(handle.joints.inclusions, 'opaque_voxel');
+  // I6-W12-R1: preserve multi-material collar (fur leather strap + brass nameplate)
+  applyMaterialChannel(handle.joints.inclusions, 'foliage');
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);

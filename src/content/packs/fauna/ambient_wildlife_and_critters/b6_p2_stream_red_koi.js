@@ -295,6 +295,24 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+  const _koiPal = [
+    0xfbf9f4, 'scale', 0xeeeae0, 'scale', 0xe3dfd6, 'scale',
+    0xeb4428, 'scale', 0xd62e1e, 'scale', 0xb02016, 'scale', 0xf2bf8c, 'scale',
+    0xe2dcd2, 'scale', 0xf7f4ec, 'scale', 0xe8e0d2, 'scale', 0xe86b4a, 'scale', 0xd43b24, 'scale',
+    0x69342c, 'skin_living', 0xe0785a, 'skin_living', 0xf2b59c, 'skin_living',
+    0xd4857c, 'skin_living', 0xb8665e, 'skin_living', 0xe39c94, 'skin_living',
+  ];
+  _w13WrapBones(
+    model,
+    () => 'scale',
+    (n, r, g, b) => {
+      const rgb = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      const m = _i6w13SemPick(rgb, _koiPal, 'scale');
+      if (m === 'skin_living' && !/head|jaw|barbel|whisker|gill/i.test(n)) return 'scale';
+      return m;
+    },
+  );
+
   const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. SPINE_0 (anterior trunk behind operculum, z = 6..16)
@@ -807,3 +825,50 @@ export const ASSET_ENTRY = Object.freeze({
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
+}
+
+function _i6w13SemPick(rgb, pal, fallback) {
+  const r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+  let best = fallback, bestD = 1e12;
+  for (let i = 0; i < pal.length; i += 2) {
+    const h = pal[i];
+    const dr = r - ((h >>> 16) & 255);
+    const dg = g - ((h >>> 8) & 255);
+    const db = b - (h & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestD) { bestD = d; best = pal[i + 1]; }
+  }
+  return best;
+}

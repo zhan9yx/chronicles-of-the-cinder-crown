@@ -197,17 +197,17 @@ const evenLo = (v) => Math.floor(v / 2) * 2;
  * ========================================================================== */
 
 const PAL = Object.freeze({
-  skinDark: paint('glaze', 0x2a2624),
-  skinMud: paint('glaze', 0x453f3a),
-  skinCloud: paint('glaze', 0x645c54),
-  skinHighlight: paint('glaze', 0x7d746a),
-  bellyPale: paint('glaze', 0xe2dfd9),
-  bellyCream: paint('glaze', 0xc9c4bc),
-  underCore: paint('glaze', 0x575049),
-  finDark: paint('glaze', 0x3c3733),
-  finEdge: paint('glaze', 0x9c958d),
-  barbelBase: paint('glaze', 0x4f4842),
-  barbelTip: paint('glaze', 0x948c83),
+  skinDark: paint('plaster', 0x2a2624),
+  skinMud: paint('plaster', 0x453f3a),
+  skinCloud: paint('plaster', 0x645c54),
+  skinHighlight: paint('plaster', 0x7d746a),
+  bellyPale: paint('plaster', 0xe2dfd9),
+  bellyCream: paint('plaster', 0xc9c4bc),
+  underCore: paint('plaster', 0x575049),
+  finDark: paint('scale', 0x3c3733),
+  finEdge: paint('scale', 0x9c958d),
+  barbelBase: paint('plaster', 0x4f4842),
+  barbelTip: paint('plaster', 0x948c83),
   eyeGold: 0xc9a84a,
   eyeDark: 0x11100f,
   eyeGlint: 0xf5f2eb,
@@ -518,6 +518,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     },
   });
+
+  _w13WrapBones(
+    rigHandle,
+    (n) => /fin|pectoral|pelvic|dorsal|caudal/i.test(n) ? 'scale' : 'skin_living',
+    (_n, _r, _g, _b, p) => p,
+  );
 
   const part = sculptor(rigHandle);
 
@@ -1047,4 +1053,37 @@ export function build(...args) {
 
 export function createInstance(...args) {
   return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
+
+function _w13WrapBones(rigObj, bonePrimaryFn, classifyRgbFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const primary = bonePrimaryFn(String(bName || ''));
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      if (typeof sculptFn === 'function') sculptFn(g, ...rest);
+      if (classifyRgbFn && g && g.cells && typeof g._resolveMatId === 'function') {
+        const cells = g.cells;
+        for (let i = 0; i < cells.length; i += 1) {
+          const v = cells[i];
+          if (!v || ((v >>> 24) !== 1)) continue;
+          const rgb = v & 0xFFFFFF;
+          const r = (rgb >>> 16) & 0xFF;
+          const gr = (rgb >>> 8) & 0xFF;
+          const b = rgb & 0xFF;
+          const nextKey = classifyRgbFn(String(bName || ''), r, gr, b, primary);
+          if (nextKey && nextKey !== primary) {
+            const matId = g._resolveMatId(nextKey);
+            if (matId > 0) cells[i] = (((matId & 0xFF) << 24) | rgb) >>> 0;
+          }
+        }
+      }
+    },
+  );
+  return rigObj;
 }

@@ -5,15 +5,15 @@
  *
  * White-Glaze Stoneware Mug of Cinnamon Baked-Apple Cider
  * (白釉陶杯肉桂烤苹果热甜酒):
- * - Beveled oval oak harvest platter strictly grounded at y = 0 (`matte_voxel`).
+ * - Beveled oval oak harvest platter strictly grounded at y = 0 (`timber`).
  * - Thick-walled cream-white glazed stoneware mug with terracotta foot rim and
- *   sturdy ear-handle (`glazed_ceramic`), filled with piping-hot amber spiced
- *   apple cider (`translucent_crystal`), a floating apple slice, and a leaning
- *   rolled cinnamon stick (`matte_voxel`).
- * - Paired with a whole roasted crimson baked apple (`glazed_ceramic`) cored
+ *   sturdy ear-handle (`glaze`), filled with piping-hot amber spiced
+ *   apple cider (`glaze`), a floating apple slice, and a leaning
+ *   rolled cinnamon stick (`timber`).
+ * - Paired with a whole roasted crimson baked apple (`glaze`) cored
  *   and stuffed with toasted oat-walnut crumble, a standing cinnamon roll stick,
  *   and cascading golden honey drips, plus a hammered red-copper stirring spoon
- *   (`metallic_forged`) and curling hot cider steam (`translucent_crystal`).
+ *   (`brass`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -81,6 +81,8 @@ export const atomicSpec = Object.freeze({
 });
 
 export const furnishingMeta = Object.freeze({
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
   interactionSockets: Object.freeze([]),
 });
 
@@ -128,7 +130,7 @@ function downsampleGrid2x(src) {
               const matId = cell >>> 24;
               const matKey = src.materialKeys[matId] || 1;
               let score = dy === 0 ? (2 - oy) : (oy + 1);
-              if (matKey === 'metallic_forged') score += 3;
+              if (matKey === 'brass') score += 3;
               if (score > bestScore) {
                 bestScore = score;
                 chosenHex = hex;
@@ -149,7 +151,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the beveled oval oak harvest serving platter strictly grounded at
- * gy = 0..2 (`matte_voxel`).
+ * gy = 0..2 (`timber`).
  */
 function buildOakServingPlatter(g, pal) {
   for (let y = 0; y <= 2; y += 1) {
@@ -168,7 +170,7 @@ function buildOakServingPlatter(g, pal) {
         if (y === 0 || y === 2) col = pal.oakDark(x, y, z);
         else if (grain % 4 === 0) col = pal.oakGrain(x, y, z);
         else if (hash3D(x, y, z, 23) > 0.72) col = pal.oakWarm(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber');
       }
     }
   }
@@ -176,7 +178,7 @@ function buildOakServingPlatter(g, pal) {
 
 /**
  * Stamps the thick-walled white-glaze stoneware cider mug (`gy = 2..19`),
- * filled with hot amber spiced apple cider (`translucent_crystal`), floating
+ * filled with hot amber spiced apple cider (`glaze`), floating
  * apple slice, and leaning rolled cinnamon stick.
  */
 function buildWhiteGlazeCiderMug(g, pal) {
@@ -188,7 +190,7 @@ function buildWhiteGlazeCiderMug(g, pal) {
         if (Math.hypot(dx, dz) > rOut) continue;
         const x = MUG_CX + dx;
         const z = MUG_CZ + dz;
-        g.set(x, y, z, pal.terracotta(x, y, z), 'matte_voxel');
+        g.set(x, y, z, pal.terracotta(x, y, z), 'plaster');
       }
     }
   }
@@ -230,7 +232,7 @@ function buildWhiteGlazeCiderMug(g, pal) {
         else if (isWarmRim) col = pal.glazeRimTan(x, y, z);
         else if (n > 0.72) col = pal.glazeBright(x, y, z);
         else if (n < 0.14) col = pal.glazeSpeck(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -243,63 +245,37 @@ function buildWhiteGlazeCiderMug(g, pal) {
     [MUG_CX - 12, 8, MUG_CZ],
     [MUG_CX - 8, 7, MUG_CZ],
   ];
-  strand(g, handlePts, (x, y, z) => pal.glazeBright(x, y, z), 0, 'glazed_ceramic');
+  strand(g, handlePts, (x, y, z) => pal.glazeBright(x, y, z), 0, 'glaze');
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz + 1]),
     (x, y, z) => pal.glazeCream(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz - 1]),
     (x, y, z) => pal.glazeCream(x, y, z),
     0,
-    'glazed_ceramic',
+    'glaze',
   );
 
-  // 4. Steaming golden-amber spiced apple cider filling the mug (`translucent_crystal`, gy = 13..16)
-  for (let y = 13; y <= 16; y += 1) {
-    for (let dz = -6; dz <= 6; dz += 1) {
-      for (let dx = -6; dx <= 6; dx += 1) {
-        const r = Math.hypot(dx, dz);
-        if (r > 6.1) continue;
-        const x = MUG_CX + dx;
-        const z = MUG_CZ + dz;
-        const col = y === 16 ? pal.ciderBright(x, y, z)
-          : (y >= 15 ? pal.ciderAmber(x, y, z) : pal.ciderDeep(x, y, z));
-        g.set(x, y, z, col, 'translucent_crystal');
-      }
-    }
-  }
-
-  // 5. Floating pale-gold spiced apple slice crescent on the cider surface (gy = 16..17)
-  for (let dz = -3; dz <= 3; dz += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r > 3.2 || dx > 0.6) continue;
-      const x = MUG_CX - 2 + dx;
-      const z = MUG_CZ - 1 + dz;
-      const isPeel = r >= 2.5;
-      g.set(x, 17, z, isPeel ? pal.appleCrimson(x, 17, z) : pal.appleFlesh(x, 17, z), 'glazed_ceramic');
-    }
-  }
-
-  // 6. Rolled cinnamon stick leaning out from the cider over the +X/+Z rim (gy = 15..22)
+  // 4. Rolled cinnamon stick resting solidly on the dry mug floor (y=5) leaning over the +X/+Z rim (gy = 5..22)
   const mugCinnamon = [
-    [MUG_CX + 1, 15, MUG_CZ + 1],
-    [MUG_CX + 4, 18, MUG_CZ + 2],
+    [MUG_CX + 1, 5, MUG_CZ + 1],
+    [MUG_CX + 3, 11, MUG_CZ + 2],
+    [MUG_CX + 5, 16, MUG_CZ + 3],
     [MUG_CX + 7, 21, MUG_CZ + 3],
     [MUG_CX + 9, 22, MUG_CZ + 4],
   ];
-  strand(g, mugCinnamon, (x, y, z) => pal.cinnamonWarm(x, y, z), 0, 'matte_voxel');
+  strand(g, mugCinnamon, (x, y, z) => pal.cinnamonWarm(x, y, z), 0, 'timber');
   strand(
     g,
     mugCinnamon.map(([px, py, pz]) => [px, py, pz - 1]),
     (x, y, z) => pal.cinnamonDark(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
 }
 
@@ -332,9 +308,9 @@ function buildBakedAppleAndCopperSpoon(g, pal) {
           if (y === 13 && r <= 1.6) continue;
           const isHoney = r <= 1.4 || hash3D(x, y, z, 83) > 0.6;
           if (isHoney) {
-            g.set(x, y, z, pal.honeyBright(x, y, z), 'glazed_ceramic');
+            g.set(x, y, z, pal.honeyBright(x, y, z), 'glaze');
           } else {
-            g.set(x, y, z, pal.crumbleGold(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.crumbleGold(x, y, z), 'plaster');
           }
           continue;
         }
@@ -348,7 +324,7 @@ function buildBakedAppleAndCopperSpoon(g, pal) {
         else if (isCaramelBlister) col = pal.appleCaramel(x, y, z);
         else if (y <= 4 || n < 0.25) col = pal.appleDeep(x, y, z);
         else if (n > 0.78) col = pal.appleHighlight(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
@@ -362,7 +338,7 @@ function buildBakedAppleAndCopperSpoon(g, pal) {
       if (r > 6.5 + wobble) continue;
       const x = APPLE_CX + dx;
       const z = APPLE_CZ + dz;
-      g.set(x, 2, z, pal.honeyAmber(x, 2, z), 'glazed_ceramic');
+      g.set(x, 2, z, pal.honeyAmber(x, 2, z), 'glaze');
     }
   }
 
@@ -372,13 +348,13 @@ function buildBakedAppleAndCopperSpoon(g, pal) {
     [APPLE_CX + 1, 15, APPLE_CZ - 1],
     [APPLE_CX + 2, 19, APPLE_CZ - 1],
   ];
-  strand(g, appleCinnamon, (x, y, z) => pal.cinnamonWarm(x, y, z), 0, 'matte_voxel');
+  strand(g, appleCinnamon, (x, y, z) => pal.cinnamonWarm(x, y, z), 0, 'timber');
   strand(
     g,
     appleCinnamon.map(([px, py, pz]) => [px - 1, py, pz]),
     (x, y, z) => pal.cinnamonDark(x, y, z),
     0,
-    'matte_voxel',
+    'timber',
   );
 
   // 4. Slender hammered red-copper stirring spoon resting along front oak platter (gy = 2..3)
@@ -387,33 +363,16 @@ function buildBakedAppleAndCopperSpoon(g, pal) {
     if (x <= 27) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (x === 23 && Math.abs(dz) > 0) continue;
-        g.set(x, 2, spoonZ + dz, pal.copperMid(x, 2, spoonZ + dz), 'metallic_forged');
+        g.set(x, 2, spoonZ + dz, pal.copperMid(x, 2, spoonZ + dz), 'brass');
       }
     } else {
-      g.set(x, 2, spoonZ, x >= 38 ? pal.copperBright(x, 2, spoonZ) : pal.copperMid(x, 2, spoonZ), 'metallic_forged');
+      g.set(x, 2, spoonZ, x >= 38 ? pal.copperBright(x, 2, spoonZ) : pal.copperMid(x, 2, spoonZ), 'brass');
       if (x === 39) {
-        g.set(x, 3, spoonZ, pal.copperBright(x, 3, spoonZ), 'metallic_forged');
+        g.set(x, 3, spoonZ, pal.copperBright(x, 3, spoonZ), 'brass');
       }
     }
   }
 
-  // 5. Three curling wisps of hot harvest-cider & baked-apple steam (`translucent_crystal`)
-  const plumes = [
-    { x0: MUG_CX - 2, z0: MUG_CZ - 1, y0: 20, y1: 31, phase: 0.4 },
-    { x0: MUG_CX + 2, z0: MUG_CZ + 1, y0: 20, y1: 29, phase: 2.3 },
-    { x0: APPLE_CX, z0: APPLE_CZ + 1, y0: 15, y1: 24, phase: 4.0 },
-  ];
-  for (let p = 0; p < plumes.length; p += 1) {
-    const pl = plumes[p];
-    const pts = [];
-    for (let y = pl.y0; y <= pl.y1; y += 2) {
-      const t = (y - pl.y0) / Math.max(1, pl.y1 - pl.y0);
-      const sx = Math.round(pl.x0 + Math.sin(t * Math.PI * 1.8 + pl.phase) * 1.5);
-      const sz = Math.round(pl.z0 + Math.cos(t * Math.PI * 1.5 + pl.phase) * 1.2);
-      pts.push([sx, y, sz]);
-    }
-    strand(g, pts, (x, y, z) => (y >= 26 ? pal.steamLight(x, y, z) : pal.steamMid(x, y, z)), 0, 'translucent_crystal');
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -423,6 +382,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     oakDark: paint('timber', 0x57371d),
@@ -459,8 +420,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     copperMid: paint('metal', 0xb8592e),
     copperBright: paint('metal', 0xe6844e),
 
-    steamMid: paint('silk', 0xdfe9f2),
-    steamLight: paint('silk', 0xf4f9fc),
   };
 
   // 1. Beveled oval oak serving platter grounded strictly at gy = 0
@@ -469,7 +428,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Thick-walled white-glaze stoneware cider mug, spiced cider, apple slice & cinnamon
   buildWhiteGlazeCiderMug(g, pal);
 
-  // 3. Whole honey-dripping baked red apple, standing cinnamon stick, copper spoon & steam
+  // 3. Whole honey-dripping baked red apple, standing cinnamon stick & copper spoon
   buildBakedAppleAndCopperSpoon(g, pal);
 
   // Unified 2x voxel grid downsample for LOD1 preserving all silhouettes

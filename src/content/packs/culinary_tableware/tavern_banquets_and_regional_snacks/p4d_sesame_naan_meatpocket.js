@@ -5,11 +5,11 @@
  *
  * Sesame Naan Meat Pocket (芝麻馕夹肉饼):
  * - Shallow hammered-copper oval platter strictly grounded at y = 0
- *   (`metallic_forged`), lined with warm oiled parchment (`matte_voxel`),
+ *   (`brass`), lined with warm oiled parchment (`plaster`),
  *   holding two blistered golden sesame-studded naan flatbread pockets split
  *   open and overflowing with cumin-seared spiced lamb strips, shredded purple
- *   cabbage, and fresh cilantro (`matte_voxel`), paired with a small celadon
- *   ceramic dipping bowl filled with white yogurt-herb dip (`glazed_ceramic`).
+ *   cabbage, and fresh cilantro (`plaster`), paired with a small celadon
+ *   ceramic dipping bowl filled with white yogurt-herb dip (`glaze`).
  */
 
 import { grid, paint, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -130,7 +130,7 @@ function downsampleGrid2x(src) {
 
 /**
  * Stamps the shallow hammered-copper oval platter strictly grounded at gy = 0
- * (`metallic_forged`), plus a warm oiled parchment liner (`matte_voxel`).
+ * (`brass`), plus a warm oiled parchment liner (`plaster`).
  */
 function buildCopperPlatterAndParchment(g, pal) {
   for (let z = 2; z <= GRID_D - 3; z += 1) {
@@ -140,17 +140,17 @@ function buildCopperPlatterAndParchment(g, pal) {
 
       // Grounded flat oval foot base at gy = 0
       if (Math.hypot(dx / 23.0, dz / 15.2) <= 1.0) {
-        g.set(x, 0, z, pal.copperDeep(x, 0, z), 'metallic_forged');
+        g.set(x, 0, z, pal.copperDeep(x, 0, z), 'brass');
       }
 
       // Solid hammered-copper well floor at gy = 1..2
       if (Math.hypot(dx / 25.0, dz / 16.8) <= 1.0) {
         const dimple = hash3D(x, 1, z, 13);
-        g.set(x, 1, z, dimple > 0.5 ? pal.copperMid(x, 1, z) : pal.copperDeep(x, 1, z), 'metallic_forged');
+        g.set(x, 1, z, dimple > 0.5 ? pal.copperMid(x, 1, z) : pal.copperDeep(x, 1, z), 'brass');
       }
       if (Math.hypot(dx / 26.5, dz / 18.0) <= 1.0) {
         const dimple = hash3D(x, 2, z, 17);
-        g.set(x, 2, z, dimple > 0.6 ? pal.copperBright(x, 2, z) : pal.copperMid(x, 2, z), 'metallic_forged');
+        g.set(x, 2, z, dimple > 0.6 ? pal.copperBright(x, 2, z) : pal.copperMid(x, 2, z), 'brass');
       }
 
       // Shallow flared hammered-copper rim lip at gy = 3..4
@@ -166,7 +166,7 @@ function buildCopperPlatterAndParchment(g, pal) {
           const col = isRolledLip
             ? pal.copperBright(x, y, z)
             : (hash3D(x, y, z, 23) > 0.5 ? pal.copperMid(x, y, z) : pal.copperDeep(x, y, z));
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         }
       }
     }
@@ -183,7 +183,7 @@ function buildCopperPlatterAndParchment(g, pal) {
       const v = -dx * sinA + dz * cosA;
       if (Math.abs(u) <= 14.5 && Math.abs(v) <= 11.5) {
         const isEdge = Math.abs(u) >= 13.5 || Math.abs(v) >= 10.5;
-        g.set(x, 3, z, isEdge ? pal.paperEdge(x, 3, z) : pal.paperCream(x, 3, z));
+        g.set(x, 3, z, isEdge ? pal.paperEdge(x, 3, z) : pal.paperCream(x, 3, z), 'fabric');
       }
     }
   }
@@ -192,7 +192,7 @@ function buildCopperPlatterAndParchment(g, pal) {
 /**
  * Stamps one blistered golden sesame-studded naan flatbread pocket split open
  * along its front edge and overflowing with cumin-seared spiced lamb strips,
- * shredded purple cabbage, and fresh cilantro (`matte_voxel`).
+ * shredded purple cabbage, and fresh cilantro (`plaster`).
  */
 function stampNaanMeatPocket(g, cfg, pal) {
   const { cx, cz, yBase, yaw } = cfg;
@@ -226,16 +226,19 @@ function stampNaanMeatPocket(g, cfg, pal) {
           // Overflowing filling: cumin-seared spiced lamb, shredded purple cabbage & fresh cilantro
           const n = hash3D(gx * 3, gy * 5, gz * 7, 53);
           let col;
+          let matKey = 'plaster';
           if (n > 0.82) {
             col = n > 0.91 ? pal.cilantroBright(gx, gy, gz) : pal.cilantroDeep(gx, gy, gz);
+            matKey = 'foliage';
           } else if (n > 0.62) {
             col = n > 0.72 ? pal.cabbageBright(gx, gy, gz) : pal.cabbageDeep(gx, gy, gz);
+            matKey = 'foliage';
           } else if (n > 0.32) {
             col = pal.lambSpice(gx, gy, gz);
           } else {
             col = n < 0.14 ? pal.lambChar(gx, gy, gz) : pal.lambSear(gx, gy, gz);
           }
-          g.set(gx, gy, gz, col);
+          g.set(gx, gy, gz, col, matKey);
         } else {
           // Blistered golden tandoor-baked naan crust studded with white & black sesame seeds
           const h = hash3D(gx * 5 + dy, gy * 3, gz * 7, 31);
@@ -267,20 +270,26 @@ function stampNaanMeatPocket(g, cfg, pal) {
     if (gx < 3 || gx >= GRID_W - 3 || gz < 3 || gz >= GRID_D - 3) continue;
     const n = hash3D(gx, yBase + 1, gz, 71);
     let col = pal.lambSear(gx, yBase, gz);
-    if (n > 0.72) col = pal.cilantroBright(gx, yBase, gz);
-    else if (n > 0.42) col = pal.cabbageBright(gx, yBase, gz);
-    else if (n > 0.22) col = pal.lambSpice(gx, yBase, gz);
-    g.set(gx, yBase, gz, col);
+    let matKey = 'plaster';
+    if (n > 0.72) {
+      col = pal.cilantroBright(gx, yBase, gz);
+      matKey = 'foliage';
+    } else if (n > 0.42) {
+      col = pal.cabbageBright(gx, yBase, gz);
+      matKey = 'foliage';
+    } else if (n > 0.22) col = pal.lambSpice(gx, yBase, gz);
+    g.set(gx, yBase, gz, col, matKey);
     if (Math.abs(s) <= 3) {
-      g.set(gx, yBase + 1, gz, n > 0.55 ? pal.cabbageBright(gx, yBase + 1, gz) : pal.lambSpice(gx, yBase + 1, gz));
+      const isGreen = n > 0.55;
+      g.set(gx, yBase + 1, gz, isGreen ? pal.cabbageBright(gx, yBase + 1, gz) : pal.lambSpice(gx, yBase + 1, gz), isGreen ? 'foliage' : 'plaster');
     }
   }
 }
 
 /**
  * Stamps a small celadon ceramic dipping bowl on the right side of the copper
- * platter filled with creamy white yogurt-herb dip (`glazed_ceramic`) topped
- * with chopped cilantro & spice flecks (`matte_voxel`).
+ * platter filled with creamy white yogurt-herb dip (`glaze`) topped
+ * with chopped cilantro & spice flecks (`plaster`).
  */
 function buildCeladonYogurtBowl(g, pal) {
   const bcx = 46;
@@ -297,38 +306,26 @@ function buildCeladonYogurtBowl(g, pal) {
         if (r > rOut) continue;
 
         if (rIn < 0 || r >= rIn) {
-          // Celadon ceramic bowl walls & rim (`glazed_ceramic`)
+          // Celadon ceramic bowl walls & rim (`glaze`)
           const isLip = y === 9 && r >= rOut - 0.85;
           const col = isLip
             ? pal.celadonRim(x, y, z)
             : (y >= 7 ? pal.celadonLight(x, y, z) : pal.celadonMid(x, y, z));
-          g.set(x, y, z, col, 'glazed_ceramic');
-        } else if (y <= 8) {
-          // Swirled creamy white yogurt-herb dip (`glazed_ceramic`)
-          const swirl = Math.sin(r * 1.4 + Math.atan2(z - bcz, x - bcx) * 2);
-          const col = swirl > 0.2 ? pal.yogurtWhite(x, y, z) : pal.yogurtCream(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
   }
 
-  // Fresh green herb & cumin-paprika flecks sprinkled on top of the yogurt dip (`matte_voxel`)
-  const garnish = [
-    [bcx, 9, bcz, true],
-    [bcx - 2, 9, bcz + 1, true],
-    [bcx + 2, 9, bcz - 1, true],
-    [bcx + 1, 9, bcz + 2, false],
-    [bcx - 1, 9, bcz - 2, false],
-  ];
-  for (const [gx, gy, gz, isHerb] of garnish) {
-    g.set(gx, gy, gz, isHerb ? pal.cilantroBright(gx, gy, gz) : pal.lambSpice(gx, gy, gz));
-  }
+  // Fresh green herb & cumin-paprika flecks sprinkled on top of the yogurt dip (`plaster`)
+  // Dry hollow celadon dipping bowl cavity (static yogurt dip and floating garnish removed)
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['plaster'];
+  g._matIndexByKey = new Map([['plaster', 1]]);
 
   const pal = {
     copperBright: paint('metal', 0xde8246),

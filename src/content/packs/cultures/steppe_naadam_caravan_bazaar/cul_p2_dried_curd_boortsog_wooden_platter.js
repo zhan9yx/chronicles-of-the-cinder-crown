@@ -106,7 +106,7 @@ function buildCarvedSteppePlatter(g, pal, isLod1) {
             : y >= 5
               ? pal.copperMid(x, y, z)
               : pal.copperDark(x, y, z);
-          g.set(x, y, z, col, 'gilded_trim');
+          g.set(x, y, z, col, 'brass');
         } else {
           // Pyrographed Steppe endless-knot burn pattern along the wide upper lip
           const theta = Math.atan2(dz, dx);
@@ -144,12 +144,12 @@ function buildCenterCreamHoneyBowl(g, pal) {
       if (y === 6 || y === 7) return pal.bowlTurquoiseBright(x, y, z);
       return pal.bowlTurquoise(x, y, z);
     },
-    'glazed_ceramic'
+    'glaze'
   );
 
   // Thick velvety clotted cream (orom) filling (gy = 8..10)
-  g.ellipsoid(CX, 8.9, CZ, 5.1, 1.3, 5.1, pal.clottedCream, 'glazed_ceramic');
-  g.ellipsoid(CX - 0.5, 9.7, CZ - 0.4, 3.8, 0.85, 3.8, pal.clottedCreamLight, 'glazed_ceramic');
+  g.ellipsoid(CX, 8.9, CZ, 5.1, 1.3, 5.1, pal.clottedCream, 'glaze');
+  g.ellipsoid(CX - 0.5, 9.7, CZ - 0.4, 3.8, 0.85, 3.8, pal.clottedCreamLight, 'glaze');
 
   // Glistening golden wildflower honey swirl pooled in the center of the cream (gy = 10)
   for (let dz = -4; dz <= 4; dz += 1) {
@@ -162,7 +162,7 @@ function buildCenterCreamHoneyBowl(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = r < 1.2 ? pal.honeyBright(x, 10, z) : pal.honeyAmber(x, 10, z);
-        g.set(x, 10, z, col, 'glazed_ceramic');
+        g.set(x, 10, z, col, 'glaze');
       }
     }
   }
@@ -192,7 +192,7 @@ function buildBoortsogPastryHeap(g, pal) {
           let col = pal.boortsogGold(wx, wy, wz);
           if (dy > hMax * 0.55) col = pal.boortsogBright(wx, wy, wz);
           else if (d > 0.8) col = pal.boortsogToasted(wx, wy, wz);
-          g.set(wx, wy, wz, col);
+          g.set(wx, wy, wz, col, 'plaster');
         }
       }
     }
@@ -234,10 +234,10 @@ function buildBoortsogPastryHeap(g, pal) {
 
   for (let i = 0; i < twists.length; i += 1) {
     const colFn = i % 2 === 0 ? pal.boortsogGold : pal.boortsogToasted;
-    strand(g, twists[i], colFn, 1.45);
+    strand(g, twists[i], colFn, 1.45, 'plaster');
     // Warm golden highlight along the upper ridge of each twist
     const mid = twists[i][1];
-    g.ellipsoid(mid[0], mid[1] + 1.0, mid[2], 1.3, 0.7, 1.3, pal.boortsogBright);
+    g.ellipsoid(mid[0], mid[1] + 1.0, mid[2], 1.3, 0.7, 1.3, pal.boortsogBright, 'plaster');
   }
 }
 
@@ -275,7 +275,7 @@ function buildAaruulCurdBlocks(g, pal) {
           } else if (isEdge) {
             col = pal.aaruulToasted(wx, wy, wz);
           }
-          g.set(wx, wy, wz, col);
+          g.set(wx, wy, wz, col, 'plaster');
         }
       }
     }
@@ -312,7 +312,7 @@ function buildGoldenRaisins(g, pal, isLod1) {
   for (let i = 0; i < raisins.length; i += 1) {
     const [rx, ry, rz] = raisins[i];
     if (isLod1 && i >= 4) continue;
-    g.ellipsoid(rx, ry, rz, 1.05, 0.85, 1.05, i % 2 === 0 ? pal.raisinGold : pal.raisinAmber);
+    g.ellipsoid(rx, ry, rz, 1.05, 0.85, 1.05, i % 2 === 0 ? pal.raisinGold : pal.raisinAmber, 'plaster');
   }
 
   // Tiny scattered raisin flecks atop the boortsog & curd crevices (LOD0 only)
@@ -326,7 +326,7 @@ function buildGoldenRaisins(g, pal, isLod1) {
       [CX - 2, 10, CZ + 2],
     ];
     for (const [fx, fy, fz] of flecks) {
-      g.set(fx, fy, fz, pal.raisinDark(fx, fy, fz));
+      g.set(fx, fy, fz, pal.raisinDark(fx, fy, fz), 'plaster');
     }
   }
 }
@@ -335,6 +335,8 @@ export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
   const pal = {
     birchLight: paint('timber', 0xcfa062),
     birchMid: paint('timber', 0xb07c40),

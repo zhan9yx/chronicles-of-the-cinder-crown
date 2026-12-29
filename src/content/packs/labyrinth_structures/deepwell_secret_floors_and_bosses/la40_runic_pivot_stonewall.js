@@ -383,6 +383,21 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const plinthShader = runicAshlar(BASALT_DEEP, BASALT_DARK);
   const wallShader = runicAshlar(STONE_MID, STONE_LIGHT);
   const roofShader = capRoof(ROOF_SLATE, ROOF_RIB);
+  const _fnMat = new Map([
+    [plinthShader, 'ashlar'], [wallShader, 'ashlar'], [roofShader, 'tile'],
+  ]);
+  const _hexMat = new Map([
+    [BASALT_DEEP, 'ashlar'], [BASALT_DARK, 'ashlar'],
+    [STONE_MID, 'ashlar'], [STONE_LIGHT, 'ashlar'],
+    [ROOF_SLATE, 'tile'], [ROOF_RIB, 'tile'],
+    [IRON_DARK, 'forged_metal'], [BRONZE_GEAR, 'brass'],
+    [RUNE_GLOW, 'emissive_rune'],
+  ]);
+  const _resMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (_fnMat.get(c) || _hexMat.get(c) || 'ashlar');
+  const _origBox = g.box.bind(g), _origSet = g.set.bind(g), _origEll = g.ellipsoid.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _resMat(c, m));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _resMat(c, m));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEll(cx, cy, cz, rx, ry, rz, c, _resMat(c, m));
 
   const frontStamp = wallFrame(g, 'front', D_WALL);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -570,7 +585,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let x = PORCH_X0 - 3; x <= PORCH_X1 + 3; x += 1) {
       const dx = Math.abs(x - MID);
       const ry = GRADE + 60 - Math.floor(dx * 0.5);
-      g.set(x, ry, z, roofShader(x, ry));
+      g.set(x, ry, z, roofShader(x, ry), (x & 15) <= 1 ? 'metal' : 'tile');
       g.set(x, ry - 1, z, STONE_LIGHT);
     }
   }
@@ -631,8 +646,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       for (let x = A + inset; x <= B - inset; x += 1) {
         const onEdge = x <= A + inset + 3 || x >= B - inset - 3 || z <= C + inset + 3 || z >= D_WALL - inset - 3 || step === 11;
         if (onEdge) {
-          g.set(x, y, z, roofShader(x, y));
-          g.set(x, y + 1, z, roofShader(x, y + 1));
+          g.set(x, y, z, roofShader(x, y), (x & 15) <= 1 ? 'metal' : 'tile');
+          g.set(x, y + 1, z, roofShader(x, y + 1), (x & 15) <= 1 ? 'metal' : 'tile');
         }
       }
     }

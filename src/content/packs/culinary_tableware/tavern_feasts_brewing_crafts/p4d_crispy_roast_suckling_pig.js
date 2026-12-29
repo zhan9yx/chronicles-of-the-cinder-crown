@@ -5,15 +5,15 @@
  *
  * Sculpted Crispy Roast Suckling Pig (`酒馆脆皮烤乳猪` / `Crispy Roast Suckling Pig`):
  * - Heavy oval forged-pewter banquet charger platter elevated on low carved
- *   oak feet grounded flush at y = 0 across both LOD0 and LOD1 (`metallic_forged`
- *   + `matte_voxel`).
- * - Lacquered chestnut-amber crispy-skinned roast suckling pig (`glazed_ceramic`
- *   crackling lacquer + `translucent_crystal` honey-roast sheen) with tucked
- *   trotters, curled tail, rosy glazed apple in its mouth, and a fresh emerald
- *   herb wreath collar.
- * - Surrounded by roasted golden baby potatoes and honey-glazed carrots, paired
- *   with a tiny footed pewter gravy boat filled with glossy roast jus grounded
- *   at y = 0 beside the platter.
+ *   oak feet grounded flush at y = 0 across both LOD0 and LOD1 (`metal` +
+ *   `timber`).
+ * - Lacquered chestnut-amber crispy-skinned roast suckling pig (`glaze`
+ *   crackling lacquer and honey-roast sheen) with tucked trotters, curled tail,
+ *   rosy glazed apple in its mouth, and a fresh emerald herb wreath collar
+ *   (`foliage`).
+ * - Surrounded by roasted golden baby potatoes and honey-glazed carrots
+ *   (`plaster`/`glaze`), paired with a tiny footed pewter gravy boat filled with
+ *   glossy roast jus grounded at y = 0 beside the platter.
  */
 
 import {
@@ -86,9 +86,9 @@ function buildPewterChargerAndOakFeet(g, pal, isLod1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const isFootPad = Math.abs(x - cx) >= 10 && Math.abs(x - cx) <= 16;
         if (isFootPad) {
-          g.set(x, 0, fz + dz, pal.oakDeep(x, 0, fz + dz), 'matte_voxel');
+          g.set(x, 0, fz + dz, pal.oakDeep(x, 0, fz + dz), 'endgrain');
         }
-        g.set(x, 1, fz + dz, pal.oakMain(x, 1, fz + dz), 'matte_voxel');
+        g.set(x, 1, fz + dz, pal.oakMain(x, 1, fz + dz), 'timber');
       }
     }
   }
@@ -103,22 +103,22 @@ function buildPewterChargerAndOakFeet(g, pal, isLod1) {
 
       // Solid pewter platter base (gy = 2)
       if (e <= 0.90) {
-        g.set(x, 2, z, pal.pewterDeep(x, 2, z), 'metallic_forged');
+        g.set(x, 2, z, pal.pewterDeep(x, 2, z), 'metal');
       }
       // Flared charger rim (gy = 3..4)
       if (e >= 0.80) {
-        g.set(x, 3, z, pal.pewterMid(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, pal.pewterMid(x, 3, z), 'metal');
         if (e >= 0.91) {
           const isBead = !isLod1 && ((x + z) % 2 === 0);
-          g.set(x, 4, z, isBead ? pal.pewterBright(x, 4, z) : pal.pewterMid(x, 4, z), 'metallic_forged');
+          g.set(x, 4, z, isBead ? pal.pewterBright(x, 4, z) : pal.pewterMid(x, 4, z), 'metal');
         }
       } else {
         // Herb bed & golden roast jus lining the charger well (gy = 3)
         const isLeaf = ((x * 7 + z * 11) % 3 === 0);
         if (isLeaf) {
-          g.set(x, 3, z, pal.herbDark(x, 3, z), 'matte_voxel');
+          g.set(x, 3, z, pal.herbDark(x, 3, z), 'foliage');
         } else {
-          g.set(x, 3, z, pal.roastJus(x, 3, z), 'translucent_crystal');
+          g.set(x, 3, z, pal.roastJus(x, 3, z), 'glaze');
         }
       }
     }
@@ -131,8 +131,8 @@ function buildPewterChargerAndOakFeet(g, pal, isLod1) {
     for (let z = cz - 3; z <= cz + 3; z += 1) {
       for (let x = hx0; x <= hx1; x += 1) {
         if ((z === cz - 3 || z === cz + 3) && (x === 1 || x === 57)) continue;
-        g.set(x, 3, z, pal.pewterMid(x, 3, z), 'metallic_forged');
-        g.set(x, 4, z, pal.pewterBright(x, 4, z), 'metallic_forged');
+        g.set(x, 3, z, pal.pewterMid(x, 3, z), 'metal');
+        g.set(x, 4, z, pal.pewterBright(x, 4, z), 'metal');
       }
     }
   }
@@ -158,12 +158,12 @@ function buildRoastSucklingPig(g, pal, isLod1) {
         const isTopLacquer = y >= 12 && ((x * 5 + z * 7) % 3 === 0);
         const isCrispScore = !isLod1 && y >= 11 && (((x + z) % 5 === 0) || ((x - z + 40) % 5 === 0));
         if (isTopLacquer) {
-          g.set(x, y, z, pal.skinGlaze(x, y, z), 'translucent_crystal');
+          g.set(x, y, z, pal.skinGlaze(x, y, z), 'glaze');
         } else if (isCrispScore) {
-          g.set(x, y, z, pal.skinChar(x, y, z), 'glazed_ceramic');
+          g.set(x, y, z, pal.skinChar(x, y, z), 'glaze');
         } else {
           const col = y >= 11 ? pal.skinAmber(x, y, z) : pal.skinChestnut(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -183,10 +183,10 @@ function buildRoastSucklingPig(g, pal, isLod1) {
 
         const isEye = !isLod1 && x === 40 && y === 11 && Math.abs(z - cz) === 3;
         if (isEye) {
-          g.set(x, y, z, pal.skinChar(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.skinChar(x, y, z), 'endgrain');
         } else {
           const col = y >= 11 ? pal.skinAmber(x, y, z) : pal.skinChestnut(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -197,7 +197,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
     for (let dy = 0; dy <= 3; dy += 1) {
       const gz = cz + side * (4 - Math.floor(dy * 0.4));
       for (let dx = 0; dx <= (2 - Math.floor(dy * 0.6)); dx += 1) {
-        g.set(37 + dx, 13 + dy, gz, dy >= 2 ? pal.skinChar(37 + dx, 13 + dy, gz) : pal.skinAmber(37 + dx, 13 + dy, gz), 'glazed_ceramic');
+        g.set(37 + dx, 13 + dy, gz, dy >= 2 ? pal.skinChar(37 + dx, 13 + dy, gz) : pal.skinAmber(37 + dx, 13 + dy, gz), 'glaze');
       }
     }
   }
@@ -211,12 +211,12 @@ function buildRoastSucklingPig(g, pal, isLod1) {
         const d = Math.hypot((x - ax) / 2.4, (y - ay) / 2.3, (z - cz) / 2.4);
         if (d > 1.0) continue;
         const col = y >= 10 ? pal.appleBright(x, y, z) : pal.appleCrimson(x, y, z);
-        g.set(x, y, z, col, 'translucent_crystal');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
-  g.set(46, 12, cz, pal.oakDeep(46, 12, cz), 'matte_voxel');
-  g.set(47, 12, cz + 1, pal.herbBright(47, 12, cz + 1), 'matte_voxel');
+  g.set(46, 12, cz, pal.oakDeep(46, 12, cz), 'endgrain');
+  g.set(47, 12, cz + 1, pal.herbBright(47, 12, cz + 1), 'foliage');
 
   // 4. Four tucked roasted trotters resting on the platter (gy = 4..8)
   const legs = [
@@ -238,7 +238,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
             y,
             gz,
             isHoof ? pal.skinChar(x, y, gz) : pal.skinChestnut(x, y, gz),
-            isHoof ? 'matte_voxel' : 'glazed_ceramic',
+            isHoof ? 'endgrain' : 'glaze',
           );
         }
       }
@@ -248,7 +248,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
   // Curled roasted tail at -X (x = 11..14, gy = 9..12)
   const tailPts = [[14, 10, cz], [13, 11, cz], [12, 11, cz + 1], [12, 10, cz + 1], [13, 9, cz]];
   for (const [tx, ty, tz] of tailPts) {
-    g.set(tx, ty, tz, pal.skinAmber(tx, ty, tz), 'glazed_ceramic');
+    g.set(tx, ty, tz, pal.skinAmber(tx, ty, tz), 'glaze');
   }
 
   // 5. Fresh emerald herb wreath collar encircling the neck (x = 34..37)
@@ -258,9 +258,9 @@ function buildRoastSucklingPig(g, pal, isLod1) {
     const wz = Math.round(cz + Math.cos(ang) * 5.6);
     if (wy < 4) continue;
     const wx = 35 + (i % 2);
-    g.set(wx, wy, wz, i % 3 === 0 ? pal.herbBright(wx, wy, wz) : pal.herbMain(wx, wy, wz), 'matte_voxel');
+    g.set(wx, wy, wz, i % 3 === 0 ? pal.herbBright(wx, wy, wz) : pal.herbMain(wx, wy, wz), 'foliage');
     if (!isLod1) {
-      g.set(wx + 1, wy, wz, pal.herbDark(wx + 1, wy, wz), 'matte_voxel');
+      g.set(wx + 1, wy, wz, pal.herbDark(wx + 1, wy, wz), 'foliage');
     }
   }
 }
@@ -285,7 +285,7 @@ function buildBanquetSides(g, pal, isLod1) {
           const gx = p.x + dx;
           const gz = p.z + dz;
           const isCut = y === 6 && Math.hypot(dx, dz) <= 1.0;
-          g.set(gx, y, gz, isCut ? pal.potatoCream(gx, y, gz) : pal.potatoGold(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isCut ? pal.potatoCream(gx, y, gz) : pal.potatoGold(gx, y, gz), 'plaster');
         }
       }
     }
@@ -304,11 +304,11 @@ function buildBanquetSides(g, pal, isLod1) {
       const gx = Math.round(c.x0 + c.dx * i);
       const gz = Math.round(c.z0 + c.dz * i);
       if (i === 0) {
-        g.set(gx, 4, gz, pal.herbBright(gx, 4, gz), 'matte_voxel');
+        g.set(gx, 4, gz, pal.herbBright(gx, 4, gz), 'foliage');
       } else {
         const isGlaze = !isLod1 && i % 2 === 0;
-        g.set(gx, 4, gz, pal.carrotOrange(gx, 4, gz), 'matte_voxel');
-        g.set(gx, 5, gz, isGlaze ? pal.carrotGlaze(gx, 5, gz) : pal.carrotOrange(gx, 5, gz), isGlaze ? 'translucent_crystal' : 'matte_voxel');
+        g.set(gx, 4, gz, pal.carrotOrange(gx, 4, gz), 'plaster');
+        g.set(gx, 5, gz, isGlaze ? pal.carrotGlaze(gx, 5, gz) : pal.carrotOrange(gx, 5, gz), isGlaze ? 'glaze' : 'plaster');
       }
     }
   }
@@ -326,9 +326,9 @@ function buildTinyGravyBoat(g, pal) {
   for (let dz = -4; dz <= 4; dz += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.hypot(dx / 2.8, dz / 3.8) > 1.0) continue;
-      g.set(bx + dx, 0, bz + dz, pal.pewterDeep(bx + dx, 0, bz + dz), 'metallic_forged');
+      g.set(bx + dx, 0, bz + dz, pal.pewterDeep(bx + dx, 0, bz + dz), 'metal');
       if (Math.hypot(dx / 2.0, dz / 2.8) <= 1.0) {
-        g.set(bx + dx, 1, bz + dz, pal.pewterMid(bx + dx, 1, bz + dz), 'metallic_forged');
+        g.set(bx + dx, 1, bz + dz, pal.pewterMid(bx + dx, 1, bz + dz), 'metal');
       }
     }
   }
@@ -345,21 +345,21 @@ function buildTinyGravyBoat(g, pal) {
         const gz = bz + dz;
         if (y === 2 || e >= 0.70) {
           const col = y === 6 ? pal.pewterBright(gx, y, gz) : pal.pewterMid(gx, y, gz);
-          g.set(gx, y, gz, col, 'metallic_forged');
+          g.set(gx, y, gz, col, 'metal');
         } else if (y >= 3 && y <= 5) {
-          g.set(gx, y, gz, y === 5 ? pal.roastJusBright(gx, y, gz) : pal.roastJus(gx, y, gz), 'translucent_crystal');
+          g.set(gx, y, gz, y === 5 ? pal.roastJusBright(gx, y, gz) : pal.roastJus(gx, y, gz), 'glaze');
         }
       }
     }
   }
 
   // Pointed pouring spout on -Z and curved loop handle on +Z
-  g.set(bx, 6, bz - 7, pal.pewterBright(bx, 6, bz - 7), 'metallic_forged');
-  g.set(bx, 5, bz - 7, pal.pewterMid(bx, 5, bz - 7), 'metallic_forged');
+  g.set(bx, 6, bz - 7, pal.pewterBright(bx, 6, bz - 7), 'metal');
+  g.set(bx, 5, bz - 7, pal.pewterMid(bx, 5, bz - 7), 'metal');
   for (let y = 3; y <= 6; y += 1) {
-    g.set(bx, y, bz + 7, pal.pewterMid(bx, y, bz + 7), 'metallic_forged');
+    g.set(bx, y, bz + 7, pal.pewterMid(bx, y, bz + 7), 'metal');
     if (y === 4 || y === 5) {
-      g.set(bx, y, bz + 8, pal.pewterBright(bx, y, bz + 8), 'metallic_forged');
+      g.set(bx, y, bz + 8, pal.pewterBright(bx, y, bz + 8), 'metal');
     }
   }
 }
@@ -372,6 +372,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['metal'];
+  g._matIndexByKey = new Map([['metal', 1]]);
 
   const pal = {
     oakDeep: paint('timber', 0x472c18),
@@ -485,7 +487,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'glazed_ceramic', 'translucent_crystal', 'matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['metal', 'timber', 'glaze', 'foliage', 'plaster', 'endgrain']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

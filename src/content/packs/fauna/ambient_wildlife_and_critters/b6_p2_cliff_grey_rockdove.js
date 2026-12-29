@@ -457,6 +457,70 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
+  const _pbrOrigBone = kernel.bone.bind(kernel);
+const _pbrHexLut = new Map([
+  [PAL.slateLight, 'feather'],
+  [PAL.slateMain, 'feather'],
+  [PAL.slateDeep, 'feather'],
+  [PAL.breastMist, 'feather'],
+  [PAL.rumpWhite, 'feather'],
+  [PAL.rumpShade, 'feather'],
+  [PAL.neckEmerald, 'feather'],
+  [PAL.neckTeal, 'feather'],
+  [PAL.neckViolet, 'feather'],
+  [PAL.neckMagenta, 'feather'],
+  [PAL.wingBarCharcoal, 'feather'],
+  [PAL.flightSlate, 'feather'],
+  [PAL.tailBandDark, 'feather'],
+  [PAL.cereWhite, 'skin_living'],
+  [PAL.beakDark, 'plaster'],
+  [PAL.beakTip, 'plaster'],
+  [PAL.throat, 'skin_living'],
+  [PAL.palate, 'skin_living'],
+  [PAL.gum, 'skin_living'],
+  [PAL.tongue, 'skin_living'],
+  [PAL.footCoral, 'scale'],
+  [PAL.footBright, 'scale'],
+  [PAL.footShadow, 'scale'],
+  [PAL.clawDark, 'plaster'],
+]);
+const _pbrClassify = (name, r, g, b) => {
+  const rgb = (r << 16) | (g << 8) | b;
+  if (_pbrHexLut.has(rgb)) return _pbrHexLut.get(rgb);
+  if (name.includes('claw') || name.includes('talon')) return 'plaster';
+  if (name.includes('leg') || name.includes('foot')) return 'scale';
+  return 'feather';
+};
+const _pbrBone = (name, parent, pivot, dims, pivotInGrid, sculptFn) => {
+  if (typeof sculptFn !== 'function') return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, sculptFn);
+  return _pbrOrigBone(name, parent, pivot, dims, pivotInGrid, (grid, ...rest) => {
+    const _nm = String(name || '').toLowerCase();
+    const _prim = 'feather';
+    grid.materialKeys = [_prim];
+    grid._matIndexByKey = new Map([[_prim, 1]]);
+    const _out = sculptFn(grid, ...rest);
+    if (grid && grid.cells && typeof grid._resolveMatId === 'function') {
+      const _cells = grid.cells;
+      for (let _i = 0; _i < _cells.length; _i += 1) {
+        const _v = _cells[_i];
+        if ((_v >>> 24) !== 1) continue;
+        const _r = (_v >>> 16) & 255;
+        const _g = (_v >>> 8) & 255;
+        const _b = _v & 255;
+        const _maxC = _r > _g ? (_r > _b ? _r : _b) : (_g > _b ? _g : _b);
+        const _minC = _r < _g ? (_r < _b ? _r : _b) : (_g < _b ? _g : _b);
+        const _lum = (_r * 299 + _g * 587 + _b * 114) / 1000;
+        const _key = _pbrClassify(_nm, _r, _g, _b, _maxC, _minC, _lum);
+        if (_key !== _prim) {
+          const _slot = grid._resolveMatId(_key);
+          _cells[_i] = ((_slot & 255) << 24) | (_v & 0x00ffffff);
+        }
+      }
+    }
+    return _out;
+  });
+};
+kernel.bone = _pbrBone;
   const part = sculptor(kernel);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     kernel.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
@@ -823,7 +887,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 164,
-    sharedMaterialKeys: Object.freeze(['slate_plumage', 'iridescent_neck', 'coral_foot']),
+    sharedMaterialKeys: Object.freeze(['feather', 'scale', 'plaster', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

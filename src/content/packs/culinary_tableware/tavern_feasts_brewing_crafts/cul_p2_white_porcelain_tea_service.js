@@ -48,29 +48,29 @@ const VS = 0.006;
 
 function stampGongfuTeaTray(g, pal, isLod1) {
   // Strictly flat grounded carved rosewood drip-box base at gy = 0..5
-  g.box(2, 0, 2, 67, 5, 47, pal.rosewoodMid);
-  g.box(2, 0, 2, 67, 0, 47, pal.rosewoodDark);
+  g.box(2, 0, 2, 67, 5, 47, pal.rosewoodMid, 'timber');
+  g.box(2, 0, 2, 67, 0, 47, pal.rosewoodDark, 'timber');
 
   // Dark recessed draining basin beneath the bamboo slats (y = 2..4)
-  g.box(6, 2, 6, 63, 4, 43, pal.trayWell);
+  g.box(6, 2, 6, 63, 4, 43, pal.trayWell, 'timber');
 
   // Raised carved rosewood perimeter rim lip (y = 5..6)
-  g.box(2, 5, 2, 67, 6, 5, pal.rosewoodMid);
-  g.box(2, 5, 44, 67, 6, 47, pal.rosewoodMid);
-  g.box(2, 5, 2, 5, 6, 47, pal.rosewoodMid);
-  g.box(64, 5, 2, 67, 6, 47, pal.rosewoodMid);
+  g.box(2, 5, 2, 67, 6, 5, pal.rosewoodMid, 'timber');
+  g.box(2, 5, 44, 67, 6, 47, pal.rosewoodMid, 'timber');
+  g.box(2, 5, 2, 5, 6, 47, pal.rosewoodMid, 'timber');
+  g.box(64, 5, 2, 67, 6, 47, pal.rosewoodMid, 'timber');
 
   // Slatted golden-bamboo draining deck (y = 5, x = 6..63, z = 6..43)
   for (let z = 6; z <= 43; z += 1) {
     const isSlot = !isLod1 && ((z - 6) % 4 === 3) && z < 42;
     if (isSlot) {
-      g.box(8, 5, z, 61, 5, z, pal.trayWell);
+      g.box(8, 5, z, 61, 5, z, pal.trayWell, 'timber');
       // Bamboo end borders stay continuous
-      g.box(6, 5, z, 7, 5, z, pal.bambooMid);
-      g.box(62, 5, z, 63, 5, z, pal.bambooMid);
+      g.box(6, 5, z, 7, 5, z, pal.bambooMid, 'timber');
+      g.box(62, 5, z, 63, 5, z, pal.bambooMid, 'timber');
     } else {
       const col = (z % 2 === 0) ? pal.bambooLight : pal.bambooMid;
-      g.box(6, 5, z, 63, 5, z, col);
+      g.box(6, 5, z, 63, 5, z, col, 'timber');
     }
   }
 
@@ -82,10 +82,10 @@ function stampGongfuTeaTray(g, pal, isLod1) {
     [67, 47, -1, -1],
   ];
   for (const [cx, cz, sx, sz] of corners) {
-    g.box(cx, 1, cz, cx + sx * 5, 6, cz + sz * 1, pal.brassMid);
-    g.box(cx, 1, cz, cx + sx * 1, 6, cz + sz * 5, pal.brassMid);
-    g.box(cx, 6, cz, cx + sx * 4, 6, cz + sz * 2, pal.brassBright);
-    g.box(cx, 6, cz, cx + sx * 2, 6, cz + sz * 4, pal.brassBright);
+    g.box(cx, 1, cz, cx + sx * 5, 6, cz + sz * 1, pal.brassMid, 'brass');
+    g.box(cx, 1, cz, cx + sx * 1, 6, cz + sz * 5, pal.brassMid, 'brass');
+    g.box(cx, 6, cz, cx + sx * 4, 6, cz + sz * 2, pal.brassBright, 'brass');
+    g.box(cx, 6, cz, cx + sx * 2, 6, cz + sz * 4, pal.brassBright, 'brass');
   }
 }
 
@@ -240,7 +240,7 @@ function stampFairnessPitcher(g, cx, cz, pal, isLod1) {
   }
 
   // Glossy amber oolong tea fill inside fairness pitcher (y = 8..14)
-  for (let y = 8; y <= 14; y += 1) {
+  for (let y = 8; y <= 14 && false; y += 1) {
     const r = y <= 13 ? 4.3 : 3.9;
     for (let dz = -4; dz <= 4; dz += 1) {
       for (let dx = -4; dx <= 4; dx += 1) {
@@ -296,7 +296,7 @@ function stampPorcelainTeacup(g, cx, cz, pal, isLod1) {
   }
 
   // Pale golden-green tea inside the cup (y = 8..10)
-  for (let y = 8; y <= 10; y += 1) {
+  for (let y = 8; y <= 10 && false; y += 1) {
     const r = y === 10 ? 2.7 : 2.4;
     for (let dz = -3; dz <= 3; dz += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
@@ -308,9 +308,7 @@ function stampPorcelainTeacup(g, cx, cz, pal, isLod1) {
       }
     }
   }
-  if (!isLod1) {
-    g.set(cx, 10, cz, pal.teaLeafMid(cx, 10, cz));
-  }
+  // Teacup interior kept 100% dry hollow (no baked tea or floating tea leaf).
 }
 
 function stampCeladonTeaCaddy(g, cx, cz, pal) {
@@ -342,9 +340,10 @@ function stampCeladonTeaCaddy(g, cx, cz, pal) {
       [22, 1.5],
       [23, 1.2],
     ],
-    pal.rosewoodDark
+    pal.rosewoodDark,
+    'timber'
   );
-  g.ellipsoid(cx, 23, cz, 1.3, 0.7, 1.3, pal.brassBright);
+  g.ellipsoid(cx, 23, cz, 1.3, 0.7, 1.3, pal.brassBright, 'brass');
 }
 
 function stampBambooTeaScoop(g, pal, isLod1) {
@@ -358,18 +357,18 @@ function stampBambooTeaScoop(g, pal, isLod1) {
       const isEdge = Math.abs(dz) >= Math.floor(halfW) && t < 0.7;
       const vy = baseY + (isEdge ? 1 : 0);
       const col = isEdge ? pal.bambooLight : pal.bambooMid;
-      g.set(x, vy, 11 + dz, col(x, vy, 11 + dz));
+      g.set(x, vy, 11 + dz, col(x, vy, 11 + dz), 'timber');
       if (vy > 6) {
-        g.set(x, 6, 11 + dz, pal.bambooMid(x, 6, 11 + dz));
+        g.set(x, 6, 11 + dz, pal.bambooMid(x, 6, 11 + dz), 'timber');
       }
     }
   }
 
   // Small mound of rolled dark-green oolong tea leaves inside scoop bowl (x = 14..22)
-  g.ellipsoid(18, 7.2, 11, 3.6, 1.1, 1.3, pal.teaLeafDark);
+  g.ellipsoid(18, 7.2, 11, 3.6, 1.1, 1.3, pal.teaLeafDark, 'foliage');
   if (!isLod1) {
     for (const [lx, ly, lz] of [[16, 8, 11], [18, 8, 12], [20, 8, 10], [19, 8, 11]]) {
-      g.set(lx, ly, lz, pal.teaLeafMid(lx, ly, lz));
+      g.set(lx, ly, lz, pal.teaLeafMid(lx, ly, lz), 'foliage');
     }
   }
 }
@@ -377,6 +376,8 @@ function stampBambooTeaScoop(g, pal, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(70, 28, 50, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     rosewoodDark: paint('timber', 0x3b1f16),

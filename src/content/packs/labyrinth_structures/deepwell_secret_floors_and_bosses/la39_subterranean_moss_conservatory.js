@@ -202,10 +202,10 @@ function buildPhotoLamp(g, cx, cy, cz) {
 
 function carveVentGrilleZ(g, vx, vy, vz, halfW, halfH, outDir) {
   g.clear(vx - halfW, vy - halfH, vz - 3, vx + halfW, vy + halfH, vz + 3);
-  g.box(vx - halfW - 2, vy - halfH - 2, vz + outDir * 1, vx + halfW + 2, vy - halfH - 1, vz + outDir * 3, PALETTE.mossStoneCap);
-  g.box(vx - halfW - 2, vy + halfH + 1, vz + outDir * 1, vx + halfW + 2, vy + halfH + 2, vz + outDir * 3, PALETTE.mossStoneCap);
-  g.box(vx - halfW - 2, vy - halfH, vz + outDir * 1, vx - halfW - 1, vy + halfH, vz + outDir * 3, PALETTE.mossStoneLight);
-  g.box(vx + halfW + 1, vy - halfH, vz + outDir * 1, vx + halfW + 2, vy + halfH, vz + outDir * 3, PALETTE.mossStoneLight);
+  g.box(vx - halfW - 2, vy - halfH - 2, vz + outDir * 1, vx + halfW + 2, vy - halfH - 1, vz + outDir * 3, PALETTE.mossStoneCap, 'ashlar');
+  g.box(vx - halfW - 2, vy + halfH + 1, vz + outDir * 1, vx + halfW + 2, vy + halfH + 2, vz + outDir * 3, PALETTE.mossStoneCap, 'ashlar');
+  g.box(vx - halfW - 2, vy - halfH, vz + outDir * 1, vx - halfW - 1, vy + halfH, vz + outDir * 3, PALETTE.mossStoneLight, 'ashlar');
+  g.box(vx + halfW + 1, vy - halfH, vz + outDir * 1, vx + halfW + 2, vy + halfH, vz + outDir * 3, PALETTE.mossStoneLight, 'ashlar');
   for (let bx = vx - halfW + 2; bx <= vx + halfW - 2; bx += 3) {
     g.box(bx, vy - halfH, vz, bx, vy + halfH, vz + outDir, PALETTE.ironDark, 'metal');
   }
@@ -213,10 +213,10 @@ function carveVentGrilleZ(g, vx, vy, vz, halfW, halfH, outDir) {
 
 function carveVentGrilleX(g, vx, vy, vz, halfW, halfH, outDir) {
   g.clear(vx - 3, vy - halfH, vz - halfW, vx + 3, vy + halfH, vz + halfW);
-  g.box(vx + outDir * 1, vy - halfH - 2, vz - halfW - 2, vx + outDir * 3, vy - halfH - 1, vz + halfW + 2, PALETTE.mossStoneCap);
-  g.box(vx + outDir * 1, vy + halfH + 1, vz - halfW - 2, vx + outDir * 3, vy + halfH + 2, vz + halfW + 2, PALETTE.mossStoneCap);
-  g.box(vx + outDir * 1, vy - halfH, vz - halfW - 2, vx + outDir * 3, vy + halfH, vz - halfW - 1, PALETTE.mossStoneLight);
-  g.box(vx + outDir * 1, vy - halfH, vz + halfW + 1, vx + outDir * 3, vy + halfH, vz + halfW + 2, PALETTE.mossStoneLight);
+  g.box(vx + outDir * 1, vy - halfH - 2, vz - halfW - 2, vx + outDir * 3, vy - halfH - 1, vz + halfW + 2, PALETTE.mossStoneCap, 'ashlar');
+  g.box(vx + outDir * 1, vy + halfH + 1, vz - halfW - 2, vx + outDir * 3, vy + halfH + 2, vz + halfW + 2, PALETTE.mossStoneCap, 'ashlar');
+  g.box(vx + outDir * 1, vy - halfH, vz - halfW - 2, vx + outDir * 3, vy + halfH, vz - halfW - 1, PALETTE.mossStoneLight, 'ashlar');
+  g.box(vx + outDir * 1, vy - halfH, vz + halfW + 1, vx + outDir * 3, vy + halfH, vz + halfW + 2, PALETTE.mossStoneLight, 'ashlar');
   for (let bz = vz - halfW + 2; bz <= vz + halfW - 2; bz += 3) {
     g.box(vx, vy - halfH, bz, vx + outDir, vy + halfH, bz, PALETTE.ironDark, 'metal');
   }
@@ -224,7 +224,7 @@ function carveVentGrilleX(g, vx, vy, vz, halfW, halfH, outDir) {
 
 function carveConservatoryWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - halfW, wy - halfH, wz - 5, wx + halfW, wy + halfH, wz + 5);
-  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.mossStoneCap);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.mossStoneCap, 'ashlar');
   g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 4, PALETTE.bronzePatina, 'metal');
   g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 2, wz + 3, PALETTE.ironMid, 'metal');
   g.box(wx - halfW, wy + halfH + 2, wz + outDir * 2, wx + halfW, wy + halfH + 4, wz + outDir * 4, PALETTE.bronzeTrim, 'metal');
@@ -246,7 +246,7 @@ function carveConservatoryWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecor
 
 function carveConservatoryWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   g.clear(wx - 5, wy - halfH, wz - halfW, wx + 5, wy + halfH, wz + halfW);
-  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.mossStoneCap);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.mossStoneCap, 'ashlar');
   g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 4, wy - halfH - 2, wz + halfW + 3, PALETTE.bronzePatina, 'metal');
   g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 2, wz + halfW + 2, PALETTE.ironMid, 'metal');
   g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW, wx + outDir * 4, wy + halfH + 4, wz + halfW, PALETTE.bronzeTrim, 'metal');
@@ -273,9 +273,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothRecords = [];
 
   // 1. Mossy Stone Plinth, Grounded Buttress Footings & Front/Rear Entry Steps (gy = 0)
-  g.box(A - 7, 0, C - 7, B + 7, GRADE, D_WALL + 7, PALETTE.mossStoneDark);
-  g.box(A - 5, GRADE + 1, C - 5, B + 5, FLOOR_Y - 1, D_WALL + 5, PALETTE.mossStoneMid);
-  g.box(A - 6, FLOOR_Y - 2, C - 6, B + 6, FLOOR_Y, D_WALL + 6, PALETTE.mossStoneCap);
+  g.box(A - 7, 0, C - 7, B + 7, GRADE, D_WALL + 7, PALETTE.mossStoneDark, 'ashlar');
+  g.box(A - 5, GRADE + 1, C - 5, B + 5, FLOOR_Y - 1, D_WALL + 5, PALETTE.mossStoneMid, 'ashlar');
+  g.box(A - 6, FLOOR_Y - 2, C - 6, B + 6, FLOOR_Y, D_WALL + 6, PALETTE.mossStoneCap, 'ashlar');
 
   // Front & rear entry stone steps grounded down to gy = 0
   for (let s = 0; s < 5; s++) {
@@ -283,19 +283,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const szF0 = D_WALL + 6 + s * 2;
     const szR1 = C - 6 - s * 2;
     const col = s % 2 === 0 ? PALETTE.mossStoneLight : PALETTE.mossStoneCap;
-    g.box(MID_X - 16, 0, szF0, MID_X + 16, Math.max(2, syTop), szF0 + 2, col);
-    g.box(MID_X - 16, 0, szR1 - 2, MID_X + 16, Math.max(2, syTop), szR1, col);
+    g.box(MID_X - 16, 0, szF0, MID_X + 16, Math.max(2, syTop), szF0 + 2, col, 'ashlar');
+    g.box(MID_X - 16, 0, szR1 - 2, MID_X + 16, Math.max(2, syTop), szR1, col, 'ashlar');
   }
   // Low mossy stone cheek walls flanking entry steps (grounded to gy = 0)
   for (const side of [-1, 1]) {
-    g.box(MID_X + side * 17 - 2, 0, D_WALL + 4, MID_X + side * 17 + 2, FLOOR_Y + 6, D_WALL + 14, PALETTE.mossStoneDark);
-    g.box(MID_X + side * 17 - 2, 0, C - 14, MID_X + side * 17 + 2, FLOOR_Y + 6, C - 4, PALETTE.mossStoneDark);
+    g.box(MID_X + side * 17 - 2, 0, D_WALL + 4, MID_X + side * 17 + 2, FLOOR_Y + 6, D_WALL + 14, PALETTE.mossStoneDark, 'ashlar');
+    g.box(MID_X + side * 17 - 2, 0, C - 14, MID_X + side * 17 + 2, FLOOR_Y + 6, C - 4, PALETTE.mossStoneDark, 'ashlar');
   }
 
   // 2. Hollow Dry-Stone Drip-Irrigation Cistern Basin in Central Nave (ZERO water voxels!)
   // Raised mossy stone cistern curb (FLOOR_Y..FLOOR_Y + 4)
-  g.box(MID_X - 23, FLOOR_Y, MID_Z - 14, MID_X + 23, FLOOR_Y + 4, MID_Z + 14, PALETTE.mossStoneCap);
-  g.box(MID_X - 24, FLOOR_Y + 3, MID_Z - 15, MID_X + 24, FLOOR_Y + 4, MID_Z + 15, PALETTE.mossStoneLight);
+  g.box(MID_X - 23, FLOOR_Y, MID_Z - 14, MID_X + 23, FLOOR_Y + 4, MID_Z + 14, PALETTE.mossStoneCap, 'ashlar');
+  g.box(MID_X - 24, FLOOR_Y + 3, MID_Z - 15, MID_X + 24, FLOOR_Y + 4, MID_Z + 15, PALETTE.mossStoneLight, 'ashlar');
   // Hollow dry stone cistern cavity down to gy = 12 (solid stone bed at gy = 0..11)
   g.clear(MID_X - 19, 12, MID_Z - 10, MID_X + 19, FLOOR_Y + 5, MID_Z + 10);
   // Dry overflow drip channels leading left and right toward moss cultivation terraces
@@ -313,23 +313,23 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 3. Lower Mossy Stone Dwarf Wall (FLOOR_Y..MID_Y) & Upper Cast-Iron Frame Wall (MID_Y..PLATE)
   // Lower thick mossy stone dwarf wall (4 voxels thick)
-  g.box(A, FLOOR_Y, C, B, MID_Y, C + 3, PALETTE.mossStoneMid);
-  g.box(A, FLOOR_Y, D_WALL - 3, B, MID_Y, D_WALL, PALETTE.mossStoneMid);
-  g.box(A, FLOOR_Y, C, A + 3, MID_Y, D_WALL, PALETTE.mossStoneMid);
-  g.box(B - 3, FLOOR_Y, C, B, MID_Y, D_WALL, PALETTE.mossStoneMid);
+  g.box(A, FLOOR_Y, C, B, MID_Y, C + 3, PALETTE.mossStoneMid, 'ashlar');
+  g.box(A, FLOOR_Y, D_WALL - 3, B, MID_Y, D_WALL, PALETTE.mossStoneMid, 'ashlar');
+  g.box(A, FLOOR_Y, C, A + 3, MID_Y, D_WALL, PALETTE.mossStoneMid, 'ashlar');
+  g.box(B - 3, FLOOR_Y, C, B, MID_Y, D_WALL, PALETTE.mossStoneMid, 'ashlar');
 
   // Living moss patches clinging along the exterior dwarf wall courses
   for (let mx = A + 8; mx <= B - 12; mx += 18) {
-    g.box(mx, FLOOR_Y + 3, D_WALL, mx + 6, FLOOR_Y + 9, D_WALL + 2, PALETTE.mossPatchDark);
-    g.box(mx + 2, FLOOR_Y + 6, D_WALL + 1, mx + 5, FLOOR_Y + 12, D_WALL + 2, PALETTE.mossPatchMid);
-    g.box(mx + 4, FLOOR_Y + 3, C - 2, mx + 10, FLOOR_Y + 10, C, PALETTE.mossPatchDark);
-    g.box(mx + 6, FLOOR_Y + 7, C - 2, mx + 9, FLOOR_Y + 13, C - 1, PALETTE.mossPatchBright);
+    g.box(mx, FLOOR_Y + 3, D_WALL, mx + 6, FLOOR_Y + 9, D_WALL + 2, PALETTE.mossPatchDark, 'foliage');
+    g.box(mx + 2, FLOOR_Y + 6, D_WALL + 1, mx + 5, FLOOR_Y + 12, D_WALL + 2, PALETTE.mossPatchMid, 'foliage');
+    g.box(mx + 4, FLOOR_Y + 3, C - 2, mx + 10, FLOOR_Y + 10, C, PALETTE.mossPatchDark, 'foliage');
+    g.box(mx + 6, FLOOR_Y + 7, C - 2, mx + 9, FLOOR_Y + 13, C - 1, PALETTE.mossPatchBright, 'foliage');
   }
   for (let mz = C + 10; mz <= D_WALL - 14; mz += 18) {
-    g.box(A - 2, FLOOR_Y + 4, mz, A, FLOOR_Y + 11, mz + 6, PALETTE.mossPatchDark);
-    g.box(A - 2, FLOOR_Y + 8, mz + 2, A - 1, FLOOR_Y + 14, mz + 5, PALETTE.mossPatchMid);
-    g.box(B, FLOOR_Y + 4, mz + 2, B + 2, FLOOR_Y + 11, mz + 8, PALETTE.mossPatchDark);
-    g.box(B + 1, FLOOR_Y + 7, mz + 4, B + 2, FLOOR_Y + 13, mz + 7, PALETTE.mossPatchBright);
+    g.box(A - 2, FLOOR_Y + 4, mz, A, FLOOR_Y + 11, mz + 6, PALETTE.mossPatchDark, 'foliage');
+    g.box(A - 2, FLOOR_Y + 8, mz + 2, A - 1, FLOOR_Y + 14, mz + 5, PALETTE.mossPatchMid, 'foliage');
+    g.box(B, FLOOR_Y + 4, mz + 2, B + 2, FLOOR_Y + 11, mz + 8, PALETTE.mossPatchDark, 'foliage');
+    g.box(B + 1, FLOOR_Y + 7, mz + 4, B + 2, FLOOR_Y + 13, mz + 7, PALETTE.mossPatchBright, 'foliage');
   }
 
   // Upper conservatory perimeter wall shell (MID_Y..PLATE, iron-framed spandrels & mullions)
@@ -340,7 +340,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Horizontal coping sill at MID_Y, bronze transom rail at MID_Y + 18, and projecting cornice at PLATE
   for (const [bandY, bandCol, mat] of [
-    [MID_Y - 1, PALETTE.mossStoneCap, undefined],
+    [MID_Y - 1, PALETTE.mossStoneCap, 'ashlar'],
     [MID_Y + 18, PALETTE.bronzePatina, 'metal'],
     [PLATE - 3, PALETTE.bronzeTrim, 'metal'],
   ]) {
@@ -354,23 +354,23 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const frontPierXs = [A + 22, A + 44, MID_X - 18, MID_X + 18, B - 44, B - 22];
   for (const px of frontPierXs) {
     // Front buttress & iron column
-    g.box(px - 3, 0, D_WALL - 1, px + 3, FLOOR_Y + 10, D_WALL + 5, PALETTE.mossStoneDark);
-    g.box(px - 2, FLOOR_Y + 10, D_WALL - 1, px + 2, MID_Y + 1, D_WALL + 4, PALETTE.mossStoneLight);
+    g.box(px - 3, 0, D_WALL - 1, px + 3, FLOOR_Y + 10, D_WALL + 5, PALETTE.mossStoneDark, 'ashlar');
+    g.box(px - 2, FLOOR_Y + 10, D_WALL - 1, px + 2, MID_Y + 1, D_WALL + 4, PALETTE.mossStoneLight, 'ashlar');
     g.box(px - 2, MID_Y + 1, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.ironMid, 'metal');
     // Rear buttress & iron column
-    g.box(px - 3, 0, C - 5, px + 3, FLOOR_Y + 10, C + 1, PALETTE.mossStoneDark);
-    g.box(px - 2, FLOOR_Y + 10, C - 4, px + 2, MID_Y + 1, C + 1, PALETTE.mossStoneLight);
+    g.box(px - 3, 0, C - 5, px + 3, FLOOR_Y + 10, C + 1, PALETTE.mossStoneDark, 'ashlar');
+    g.box(px - 2, FLOOR_Y + 10, C - 4, px + 2, MID_Y + 1, C + 1, PALETTE.mossStoneLight, 'ashlar');
     g.box(px - 2, MID_Y + 1, C - 3, px + 2, PLATE, C + 1, PALETTE.ironMid, 'metal');
   }
   const sidePierZs = [C + 24, C + 48, D_WALL - 48, D_WALL - 24];
   for (const pz of sidePierZs) {
     // Left buttress & iron column
-    g.box(A - 5, 0, pz - 3, A + 1, FLOOR_Y + 10, pz + 3, PALETTE.mossStoneDark);
-    g.box(A - 4, FLOOR_Y + 10, pz - 2, A + 1, MID_Y + 1, pz + 2, PALETTE.mossStoneLight);
+    g.box(A - 5, 0, pz - 3, A + 1, FLOOR_Y + 10, pz + 3, PALETTE.mossStoneDark, 'ashlar');
+    g.box(A - 4, FLOOR_Y + 10, pz - 2, A + 1, MID_Y + 1, pz + 2, PALETTE.mossStoneLight, 'ashlar');
     g.box(A - 3, MID_Y + 1, pz - 2, A + 1, PLATE, pz + 2, PALETTE.ironMid, 'metal');
     // Right buttress & iron column
-    g.box(B - 1, 0, pz - 3, B + 5, FLOOR_Y + 10, pz + 3, PALETTE.mossStoneDark);
-    g.box(B - 1, FLOOR_Y + 10, pz - 2, B + 4, MID_Y + 1, pz + 2, PALETTE.mossStoneLight);
+    g.box(B - 1, 0, pz - 3, B + 5, FLOOR_Y + 10, pz + 3, PALETTE.mossStoneDark, 'ashlar');
+    g.box(B - 1, FLOOR_Y + 10, pz - 2, B + 4, MID_Y + 1, pz + 2, PALETTE.mossStoneLight, 'ashlar');
     g.box(B - 1, MID_Y + 1, pz - 2, B + 3, PLATE, pz + 2, PALETTE.ironMid, 'metal');
   }
   // Heavy corner mossy-stone piers grounded to gy = 0 with bronze capitals
@@ -380,8 +380,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [A, D_WALL],
     [B, D_WALL],
   ]) {
-    g.box(cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 12, cz + 5, PALETTE.mossStoneDark);
-    g.box(cx - 4, FLOOR_Y + 12, cz - 4, cx + 4, MID_Y + 2, cz + 4, PALETTE.mossStoneLight);
+    g.box(cx - 5, 0, cz - 5, cx + 5, FLOOR_Y + 12, cz + 5, PALETTE.mossStoneDark, 'ashlar');
+    g.box(cx - 4, FLOOR_Y + 12, cz - 4, cx + 4, MID_Y + 2, cz + 4, PALETTE.mossStoneLight, 'ashlar');
     g.box(cx - 4, MID_Y + 2, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.ironMid, 'metal');
     g.box(cx - 5, PLATE - 4, cz - 5, cx + 5, PLATE - 1, cz + 5, PALETTE.bronzeTrim, 'metal');
   }
@@ -404,7 +404,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     ['front', D_WALL],
     ['rear', C],
   ]) {
-    const stamp = wallFrame(g, faceName, planeZ);
+    const stampRaw = wallFrame(g, faceName, planeZ);
+    const stamp = (u0, v0, d0, u1, v1, d1, color, key) => stampRaw(u0, v0, d0, u1, v1, d1, color, key ?? 'ashlar');
     g.clear(MID_X - DOOR_HW, FLOOR_Y + 1, planeZ - 5, MID_X + DOOR_HW, DOOR_TOP, planeZ + 5);
     steppedPier(stamp, {
       center: MID_X - DOOR_HW - 2,
@@ -566,22 +567,22 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B - 34, B - 8, -1],
   ]) {
     // Lower stone terrace tier
-    g.box(bx0, FLOOR_Y + 1, C + 16, bx1, FLOOR_Y + 9, D_WALL - 16, PALETTE.mossStoneMid);
-    g.box(bx0 + 2, FLOOR_Y + 9, C + 18, bx1 - 2, FLOOR_Y + 10, D_WALL - 18, PALETTE.loamSoil);
+    g.box(bx0, FLOOR_Y + 1, C + 16, bx1, FLOOR_Y + 9, D_WALL - 16, PALETTE.mossStoneMid, 'ashlar');
+    g.box(bx0 + 2, FLOOR_Y + 9, C + 18, bx1 - 2, FLOOR_Y + 10, D_WALL - 18, PALETTE.loamSoil, 'soil');
     // Upper recessed stone terrace tier closer to outer wall
     const ux0 = innerDir === 1 ? bx0 : bx0 + 12;
     const ux1 = innerDir === 1 ? bx1 - 12 : bx1;
-    g.box(ux0, FLOOR_Y + 10, C + 20, ux1, FLOOR_Y + 18, D_WALL - 20, PALETTE.mossStoneLight);
-    g.box(ux0 + 2, FLOOR_Y + 18, C + 22, ux1 - 2, FLOOR_Y + 19, D_WALL - 22, PALETTE.loamSoil);
+    g.box(ux0, FLOOR_Y + 10, C + 20, ux1, FLOOR_Y + 18, D_WALL - 20, PALETTE.mossStoneLight, 'ashlar');
+    g.box(ux0 + 2, FLOOR_Y + 18, C + 22, ux1 - 2, FLOOR_Y + 19, D_WALL - 22, PALETTE.loamSoil, 'soil');
 
     // Sculpted emerald & sage moss mounds on both tiers
     for (let mz = C + 24; mz <= D_WALL - 26; mz += 14) {
       const lx = innerDir === 1 ? bx1 - 6 : bx0 + 6;
-      g.box(lx - 3, FLOOR_Y + 10, mz - 3, lx + 3, FLOOR_Y + 13, mz + 3, PALETTE.mossPatchDark);
-      g.box(lx - 2, FLOOR_Y + 13, mz - 2, lx + 2, FLOOR_Y + 15, mz + 2, PALETTE.mossPatchBright);
+      g.box(lx - 3, FLOOR_Y + 10, mz - 3, lx + 3, FLOOR_Y + 13, mz + 3, PALETTE.mossPatchDark, 'foliage');
+      g.box(lx - 2, FLOOR_Y + 13, mz - 2, lx + 2, FLOOR_Y + 15, mz + 2, PALETTE.mossPatchBright, 'foliage');
       const ux = innerDir === 1 ? ux0 + 6 : ux1 - 6;
-      g.box(ux - 3, FLOOR_Y + 19, mz - 2, ux + 3, FLOOR_Y + 22, mz + 4, PALETTE.mossPatchMid);
-      g.box(ux - 2, FLOOR_Y + 22, mz - 1, ux + 2, FLOOR_Y + 24, mz + 3, PALETTE.mossPatchBright);
+      g.box(ux - 3, FLOOR_Y + 19, mz - 2, ux + 3, FLOOR_Y + 22, mz + 4, PALETTE.mossPatchMid, 'foliage');
+      g.box(ux - 2, FLOOR_Y + 22, mz - 1, ux + 2, FLOOR_Y + 24, mz + 3, PALETTE.mossPatchBright, 'foliage');
     }
 
     // Hanging Moss Ball Rack (iron/bronze crossbar arch over each terrace with suspended moss spheres)
@@ -592,8 +593,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     for (let kz = C + 32; kz <= D_WALL - 32; kz += 18) {
       // Suspension wire & hanging moss ball (kokedama)
       g.box(rx, FLOOR_Y + 37, kz, rx, FLOOR_Y + 45, kz, PALETTE.bronzePatina, 'metal');
-      g.box(rx - 3, FLOOR_Y + 32, kz - 3, rx + 3, FLOOR_Y + 37, kz + 3, PALETTE.mossPatchDark);
-      g.box(rx - 2, FLOOR_Y + 31, kz - 2, rx + 2, FLOOR_Y + 38, kz + 2, PALETTE.mossPatchBright);
+      g.box(rx - 3, FLOOR_Y + 32, kz - 3, rx + 3, FLOOR_Y + 37, kz + 3, PALETTE.mossPatchDark, 'foliage');
+      g.box(rx - 2, FLOOR_Y + 31, kz - 2, rx + 2, FLOOR_Y + 38, kz + 2, PALETTE.mossPatchBright, 'foliage');
     }
   }
 
@@ -602,19 +603,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const wbX1 = MID_X - 24;
   g.box(wbX0, FLOOR_Y + 1, C + 6, wbX0 + 2, FLOOR_Y + 12, C + 15, PALETTE.ironDark, 'metal');
   g.box(wbX1 - 2, FLOOR_Y + 1, C + 6, wbX1, FLOOR_Y + 12, C + 15, PALETTE.ironDark, 'metal');
-  g.box(wbX0 - 1, FLOOR_Y + 12, C + 5, wbX1 + 1, FLOOR_Y + 14, C + 16, PALETTE.timberBench);
+  g.box(wbX0 - 1, FLOOR_Y + 12, C + 5, wbX1 + 1, FLOOR_Y + 14, C + 16, PALETTE.timberBench, 'timber');
   // Terracotta pots & moss sample trays on workbench
-  g.box(wbX0 + 3, FLOOR_Y + 14, C + 8, wbX0 + 6, FLOOR_Y + 18, C + 11, PALETTE.terracotta);
-  g.box(wbX0 + 4, FLOOR_Y + 18, C + 9, wbX0 + 5, FLOOR_Y + 20, C + 10, PALETTE.mossPatchBright);
-  g.box(wbX0 + 10, FLOOR_Y + 14, C + 8, wbX0 + 13, FLOOR_Y + 17, C + 11, PALETTE.terracotta);
-  g.box(wbX1 - 8, FLOOR_Y + 14, C + 7, wbX1 - 2, FLOOR_Y + 16, C + 13, PALETTE.mossPatchMid);
+  g.box(wbX0 + 3, FLOOR_Y + 14, C + 8, wbX0 + 6, FLOOR_Y + 18, C + 11, PALETTE.terracotta, 'tile');
+  g.box(wbX0 + 4, FLOOR_Y + 18, C + 9, wbX0 + 5, FLOOR_Y + 20, C + 10, PALETTE.mossPatchBright, 'foliage');
+  g.box(wbX0 + 10, FLOOR_Y + 14, C + 8, wbX0 + 13, FLOOR_Y + 17, C + 11, PALETTE.terracotta, 'tile');
+  g.box(wbX1 - 8, FLOOR_Y + 14, C + 7, wbX1 - 2, FLOOR_Y + 16, C + 13, PALETTE.mossPatchMid, 'foliage');
 
   // Rear-right botanical specimen rack
   const srX0 = MID_X + 24;
   const srX1 = MID_X + 48;
-  g.box(srX0, FLOOR_Y + 1, C + 6, srX1, FLOOR_Y + 12, C + 14, PALETTE.timberBench);
-  g.box(srX0 + 3, FLOOR_Y + 12, C + 8, srX0 + 10, FLOOR_Y + 16, C + 12, PALETTE.mossPatchDark);
-  g.box(srX1 - 10, FLOOR_Y + 12, C + 8, srX1 - 3, FLOOR_Y + 17, C + 12, PALETTE.terracotta);
+  g.box(srX0, FLOOR_Y + 1, C + 6, srX1, FLOOR_Y + 12, C + 14, PALETTE.timberBench, 'timber');
+  g.box(srX0 + 3, FLOOR_Y + 12, C + 8, srX0 + 10, FLOOR_Y + 16, C + 12, PALETTE.mossPatchDark, 'foliage');
+  g.box(srX1 - 10, FLOOR_Y + 12, C + 8, srX1 - 3, FLOOR_Y + 17, C + 12, PALETTE.terracotta, 'tile');
 
   // 9. Cyan-Green Photosynthetic Crystal Grow-Lamps (emissive_lamp)
   // 4 interior suspended photosynthetic grow-lamps hanging from iron vault ribs

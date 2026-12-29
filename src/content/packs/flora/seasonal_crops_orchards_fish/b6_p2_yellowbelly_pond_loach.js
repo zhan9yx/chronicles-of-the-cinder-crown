@@ -396,6 +396,50 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     lodStep: 2,
   });
+  {
+    const _origBone = kernel.bone.bind(kernel);
+    const _LOACH_BARBEL_HEX = new Set([PAL.barbelWarm, PAL.barbelTip, PAL.gum, PAL.palate, PAL.tongue, PAL.gillShadow]);
+    const _w13Primary = (bn) => {
+      if (bn === 'dorsal_fin' || bn === 'fin_L' || bn === 'fin_R' || bn.startsWith('pelvic_fin_') || bn === 'tail_2') return 'scale';
+      return 'skin_living';
+    };
+    const _w13Classify = (bn, rgb, _x, _y, _z, _dims, p) => {
+      if (bn === 'head' && _LOACH_BARBEL_HEX.has(rgb)) return 'skin_living';
+      return p;
+    };
+    kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+      if (!dims || typeof drawFn !== 'function') {
+        return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
+      }
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        const _p = _w13Primary(boneName);
+        g.materialKeys = [_p];
+        if (g._matIndexByKey && typeof g._matIndexByKey.set === 'function') {
+          g._matIndexByKey.set(_p, 1);
+        }
+        drawFn(g);
+        const [dx, dy, dz] = dims;
+        const cells = g.cells;
+        if (cells && typeof g._resolveMatId === 'function') {
+          for (let z = 0; z < dz; z++) {
+            for (let y = 0; y < dy; y++) {
+              for (let x = 0; x < dx; x++) {
+                const idx = x + y * dx + z * dx * dy;
+                const val = cells[idx];
+                if (!val || (val >>> 24) !== 1) continue;
+                const rgb = val & 0xFFFFFF;
+                const mk = _w13Classify(boneName, rgb, x, y, z, dims, _p);
+                if (mk && mk !== _p) {
+                  const mid = g._resolveMatId(mk);
+                  cells[idx] = ((mid & 0xFF) << 24) | rgb;
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+  }
 
   const part = sculptor(kernel);
 
@@ -705,7 +749,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 106,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'mottled_olive_skin', 'yellow_belly', 'amber_fin']),
+    sharedMaterialKeys: Object.freeze(['scale', 'skin_living', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

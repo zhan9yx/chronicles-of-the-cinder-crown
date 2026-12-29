@@ -231,6 +231,33 @@ function buildIronWindow(g, { face, plane, centerU, y0, halfW, height, paneRecor
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _fnMats = new WeakMap([
+    [PALETTE.stoneDark, 'ashlar'],
+    [PALETTE.stoneMid, 'ashlar'],
+    [PALETTE.stoneLight, 'ashlar'],
+    [PALETTE.stoneJoint, 'ashlar'],
+    [PALETTE.mossStone, 'foliage'],
+    [PALETTE.mossDeep, 'foliage'],
+    [PALETTE.slateDark, 'tile'],
+    [PALETTE.slateMid, 'tile'],
+    [PALETTE.timberDark, 'timber'],
+    [PALETTE.timberMid, 'timber'],
+    [PALETTE.timberWarm, 'timber'],
+    [PALETTE.crateSand, 'timber'],
+    [PALETTE.leatherFlask, 'fur'],
+    [PALETTE.herbGreen, 'foliage'],
+    [PALETTE.ironDark, 'forged_metal'],
+    [PALETTE.brassTrim, 'brass'],
+  ]);
+  const _resolveMat = (color, mat) => {
+    if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel') return mat;
+    if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+    return 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
   const paneRecords = [];
   const clothRecords = [];
 

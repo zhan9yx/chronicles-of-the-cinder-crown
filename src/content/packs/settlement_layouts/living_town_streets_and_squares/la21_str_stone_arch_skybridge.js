@@ -635,6 +635,29 @@ export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const _fnMat = new Map([
+    [PAL.stoneDeep, 'ashlar'], [PAL.stoneMid, 'ashlar'],
+    [PAL.stoneLight, 'ashlar'], [PAL.stoneCap, 'ashlar'],
+    [PAL.cobbleLane, 'stone'], [PAL.cobbleCurb, 'ashlar'],
+    [PAL.plasterCream, 'plaster'], [PAL.plasterShade, 'plaster'],
+    [PAL.oakDark, 'timber'], [PAL.oakMid, 'timber'],
+    [PAL.oakLight, 'timber'], [PAL.plankFloor, 'timber'],
+    [PAL.slateRoofA, 'tile'], [PAL.slateRoofB, 'tile'],
+    [PAL.slateRidge, 'tile'], [PAL.bronzeDark, 'brass'],
+    [PAL.bronzeMid, 'brass'], [PAL.bronzeBright, 'brass'],
+    [PAL.clockFace, 'plaster'], [PAL.ironDark, 'iron'],
+    [PAL.ironMid, 'iron'], [ashlarStone, 'ashlar'],
+    [slateTile, 'tile'],
+  ]);
+  const _hexMat = new Map([
+    [PAL.bannerAzure, 'fabric'], [PAL.bannerCrimson, 'fabric'],
+    [PAL.bannerGold, 'fabric'], [PAL.lampGlow, 'emissive_rune'],
+  ]);
+  const _resMat = (c, m) => (m !== undefined && m !== null && m !== 1) ? m : (_fnMat.get(c) || _hexMat.get(c) || 'ashlar');
+  const _origBox = g.box.bind(g), _origSet = g.set.bind(g), _origEll = g.ellipsoid.bind(g);
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _origBox(x0, y0, z0, x1, y1, z1, c, _resMat(c, m));
+  g.set = (x, y, z, c, m) => _origSet(x, y, z, c, _resMat(c, m));
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, c, m) => _origEll(cx, cy, cz, rx, ry, rz, c, _resMat(c, m));
   const frames = {
     front: wallFrame(g, 'front', PLAN_D),
     rear: wallFrame(g, 'rear', PLAN_C),

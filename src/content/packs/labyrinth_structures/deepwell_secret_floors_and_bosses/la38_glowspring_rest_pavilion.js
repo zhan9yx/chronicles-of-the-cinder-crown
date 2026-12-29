@@ -237,6 +237,27 @@ function carveTraceryWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
+  const MAT_MAP = new Map([
+    [PALETTE.paleStoneDark, 'ashlar'],
+    [PALETTE.paleStoneMid, 'ashlar'],
+    [PALETTE.paleStoneLight, 'ashlar'],
+    [PALETTE.paleStoneIvory, 'plaster'],
+    [PALETTE.slateTealDark, 'tile'],
+    [PALETTE.slateTealMid, 'tile'],
+    [PALETTE.slateTealLight, 'tile'],
+    [PALETTE.bronzeDark, 'metal'],
+    [PALETTE.bronzeBright, 'brass'],
+    [PALETTE.jadeAccent, 'glaze'],
+    [PALETTE.gauzeMist, 'silk'],
+    [PALETTE.bannerJade, 'silk'],
+    [PALETTE.bannerGold, 'silk'],
+    [PALETTE.lampFluorite, 'emissive_rune'],
+  ]);
+  const resolveMat = (c, m) => (typeof m === 'string' && m !== 'matte' && m !== 'matte_voxel' && m !== 'unknown_solid') ? m : (MAT_MAP.get(c) ?? 'ashlar');
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, c, m) => _rawSet(x, y, z, c, resolveMat(c, m));
+  g.box = (x0, y0, z0, x1, y1, z1, c, m) => _rawBox(x0, y0, z0, x1, y1, z1, c, resolveMat(c, m));
   const paneRecords = [];
   const clothRecords = [];
 

@@ -9,7 +9,7 @@
  * Creature V3.2 Craft Highlights:
  * - Continuously lofted cylindrical benthic predator (`axialProfile`, `sculptor`, `loftSocketPlug`)
  *   with flattened snake-like head, slightly protruding lower jaw, glossy wet dark-umber scales
- *   (`iridescent_scale`), bold python-like irregular jet-black dorsal/lateral blotches, pale
+ *   (`glaze`), bold python-like irregular jet-black dorsal/lateral blotches, pale
  *   ash-white belly, continuous long dorsal & anal fins, broad rounded fan caudal fin, and wide
  *   fan-shaped pectoral fins (`pectoral_L/R`).
  * - Flexible 5-segment articulating spine & tail chain (`spine_01 -> spine_02 -> spine_03 ->
@@ -349,7 +349,7 @@ const SNAKEHEAD_PROFILE = axialProfile([
   [38, 9.4, 3.6, 2.4],
 ]);
 
-// Material-aware bone sculptor for glossy wet fish scales (`iridescent_scale`)
+// Material-aware bone sculptor for glossy wet fish scales (`glaze`)
 function createMaterialPart(rigHandle) {
   return (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
@@ -464,6 +464,46 @@ function _w8aOrig_buildVisual(ctx = {}) {
     lodStep: 2,
   });
 
+
+  // I6-W13: Canonical multi-material PBR bone wrapper (preserves eye_cornea & eyelid_skin)
+  const _w13OrigBone = rigHandle.bone;
+  const _w13EnsureMat = (g, key) => {
+    if (!g._matIndexByKey) g._matIndexByKey = new Map();
+    let idx = g._matIndexByKey.get(key);
+    if (!idx) {
+      g.materialKeys.push(key);
+      idx = g.materialKeys.length;
+      g._matIndexByKey.set(key, idx);
+    }
+    return idx;
+  };
+  rigHandle.bone = (name, parent, origin, dims, anchor, sculptFn) => {
+    if (!sculptFn) return _w13OrigBone(name, parent, origin, dims, anchor, sculptFn);
+    const primaryMat = 'scale';
+    return _w13OrigBone(name, parent, origin, dims, anchor, (g, ...rest) => {
+      g.materialKeys = [primaryMat];
+      g._matIndexByKey = new Map([[primaryMat, 1]]);
+      sculptFn(g, ...rest);
+      const cells = g.cells;
+      if (!cells) return;
+      for (let i = 0; i < cells.length; i++) {
+        const val = cells[i];
+        if (!val) continue;
+        const _s = val >>> 24;
+        const _ck = _s > 0 ? g.materialKeys[_s - 1] : undefined;
+        if (_ck === 'eye_cornea' || _ck === 'eyelid_skin') continue;
+        const rgb = val & 0xFFFFFF;
+        const r = (rgb >>> 16) & 255;
+        const gr = (rgb >>> 8) & 255;
+        const b = rgb & 255;
+        const nextKey = (/jaw/.test(name) && r > 195 && gr > 185 && b > 165) ? 'plaster' : (/jaw|head/.test(name) && r > 115 && r > gr + 25) ? 'skin_living' : 'scale';
+        if (nextKey && nextKey !== _ck) {
+          cells[i] = ((_w13EnsureMat(g, nextKey) << 24) | rgb) >>> 0;
+        }
+      }
+    });
+  };
+
   const part = sculptor(rigHandle);
   const partMat = createMaterialPart(rigHandle);
 
@@ -478,7 +518,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     loft(SNAKEHEAD_PROFILE, 8, 22, (x, y, z, v) => {
       // Curved operculum gill slit line near z = 20..21
       if (z === 21 && Math.abs(x) >= 6 && v > -0.35 && v < 0.35) return PAL.gillSlit;
-      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
     drawDorsalFinRibbon(point, 8, 16, 4);
@@ -501,7 +541,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         if (oral === null) return null;
         if (isOralCol(oral)) return shadeSnakehead(x, y, z, v);
       }
-      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
 
@@ -632,7 +672,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('spine_01', 'torso', [0, 11, 8], [-9, 2, -6], [9, 25, plugS1.to + 2], ({ point, loft }) => {
     plugS1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -4, 8, (x, y, z, v) => {
-      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
     drawDorsalFinRibbon(point, -4, 8, 5);
@@ -642,7 +682,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('spine_02', 'spine_01', [0, 11, -4], [-8, 0, -18], [8, 25, plugS2.to + 2], ({ point, loft }) => {
     plugS2.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -16, -4, (x, y, z, v) => {
-      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
     drawDorsalFinRibbon(point, -16, 0, 5);
@@ -653,7 +693,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('spine_03', 'spine_02', [0, 10.5, -16], [-7, 0, -30], [7, 23, plugS3.to + 2], ({ point, loft }) => {
     plugS3.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -28, -16, (x, y, z, v) => {
-      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.35) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
     drawDorsalFinRibbon(point, -28, -12, 4);
@@ -664,7 +704,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   partMat('tail_01', 'spine_03', [0, 10.2, -28], [-5, 2, -41], [5, 21, plugT1.to + 2], ({ point, loft }) => {
     plugT1.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, -39, -28, (x, y, z, v) => {
-      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
+      if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'scale'];
       return shadeSnakehead(x, y, z, v);
     });
     drawDorsalFinRibbon(point, -36, -24, 3);

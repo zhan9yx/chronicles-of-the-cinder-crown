@@ -650,6 +650,42 @@ function buildRearBoardingStairs(g) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const MAT_MAP = new Map([
+    [PAL.stoneDeep, 'stone'],
+    [PAL.stoneMid, 'ashlar'],
+    [PAL.stoneLight, 'ashlar'],
+    [PAL.stoneCap, 'ashlar'],
+    [PAL.cobbleRoad, 'ashlar'],
+    [PAL.cobbleTrim, 'ashlar'],
+    [fieldstone, 'ashlar'],
+    [PAL.barkDeep, 'timber'],
+    [PAL.oakDark, 'timber'],
+    [PAL.oakMid, 'timber'],
+    [PAL.oakLight, 'timber'],
+    [PAL.plankDeck, 'timber'],
+    [PAL.stakeTip, 'timber'],
+    [oakDarkTimber, 'timber'],
+    [plankDeckTimber, 'timber'],
+    [PAL.plasterWarm, 'plaster'],
+    [PAL.shingleA, 'tile'],
+    [PAL.shingleB, 'tile'],
+    [PAL.shingleRidge, 'tile'],
+    [woodShingle, 'tile'],
+    [PAL.bannerCrimson, 'fabric'],
+    [PAL.bannerOchre, 'fabric'],
+    [PAL.bannerSlate, 'fabric'],
+    [PAL.canvasGuard, 'fabric'],
+    [PAL.ironDark, 'forged_metal'],
+    [PAL.ironMid, 'forged_metal'],
+    [PAL.steelTip, 'forged_metal'],
+    [PAL.bronzeBell, 'brass'],
+    [PAL.lampGlow, 'emissive_rune'],
+  ]);
+  const resolveMat = (v, m) => (m !== undefined ? m : MAT_MAP.get(v) || 'ashlar');
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, v, m) => _origSet(x, y, z, v, resolveMat(v, m));
+  g.box = (x0, y0, z0, x1, y1, z1, v, m) => _origBox(x0, y0, z0, x1, y1, z1, v, resolveMat(v, m));
   const frames = {
     front: wallFrame(g, 'front', PLAN_D),
     rear: wallFrame(g, 'rear', PLAN_C),

@@ -6,16 +6,16 @@
  * Sculpted Black Truffle Puff-Crust Bisque
  * (`松露酥浓汤` / `Black Truffle Puff-Crust Bisque`):
  * - Gilded-rim white porcelain underplate saucer grounded flush at y = 0
- *   across both LOD0 and LOD1 (`glazed_ceramic` + `metallic_forged`).
+ *   across both LOD0 and LOD1 (`glaze` + `forged_metal`).
  * - Classic lion-head two-handled white porcelain soup tureen with sculpted
- *   fluted lower belly and twin lion-head ring bosses (`glazed_ceramic` +
- *   `metallic_forged`).
+ *   fluted lower belly and twin lion-head ring bosses (`glaze` +
+ *   `forged_metal`).
  * - Towering golden flaky mille-feuille puff-pastry dome baked over the rim,
  *   cracked and poked open on the front-right quadrant to reveal velvety
  *   ivory cream bisque studded with shaved black truffle bits and sautéed
- *   golden wild mushroom slices (`matte_voxel` + `glazed_ceramic`).
+ *   golden wild mushroom slices (`plaster` + `glaze`).
  * - Accompanied along the front underplate rim by a chased sterling-silver
- *   soup spoon (`metallic_forged`).
+ *   soup spoon (`forged_metal`).
  */
 
 import {
@@ -99,7 +99,7 @@ function buildWhitePorcelainSaucer(g, pal) {
 
       // Grounded flat foot ring (gy = 0)
       if (r <= 17.5) {
-        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.porcelainShadow(x, 0, z), 'glaze');
       }
 
       // Main ivory porcelain saucer plate (gy = 1)
@@ -110,7 +110,7 @@ function buildWhitePorcelainSaucer(g, pal) {
           1,
           z,
           isInnerGoldLine ? pal.goldTrim(x, 1, z) : pal.porcelainMain(x, 1, z),
-          isInnerGoldLine ? 'metallic_forged' : 'glazed_ceramic',
+          isInnerGoldLine ? 'brass' : 'glaze',
         );
       }
 
@@ -122,7 +122,7 @@ function buildWhitePorcelainSaucer(g, pal) {
           2,
           z,
           isGoldEdge ? pal.goldTrim(x, 2, z) : pal.porcelainBright(x, 2, z),
-          isGoldEdge ? 'metallic_forged' : 'glazed_ceramic',
+          isGoldEdge ? 'brass' : 'glaze',
         );
       }
     }
@@ -159,15 +159,15 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
         if (r >= rIn) {
           const isGoldBand = y === 4 && r >= rOut - 0.9;
           if (isGoldBand) {
-            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'brass');
           } else {
             const col = y <= 3 ? pal.porcelainShadow(gx, y, gz) : pal.porcelainBright(gx, y, gz);
-            g.set(gx, y, gz, col, 'glazed_ceramic');
+            g.set(gx, y, gz, col, 'glaze');
           }
         } else if (y >= 5 && y <= 13) {
-          // Velvety ivory-cream black truffle bisque inside the bowl (`glazed_ceramic`)
+          // Velvety ivory-cream black truffle bisque inside the bowl (`glaze`)
           const col = y === 13 ? pal.bisqueCreamBright(gx, y, gz) : pal.bisqueCreamDeep(gx, y, gz);
-          g.set(gx, y, gz, col, 'glazed_ceramic');
+          g.set(gx, y, gz, col, 'glaze');
         }
       }
     }
@@ -184,10 +184,10 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
           // Miniature gilded lion-mouth ring boss at lower center of lion head
           const isRingBoss = y === 8 && Math.abs(dz) <= 1 && step === 1;
           if (isRingBoss) {
-            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.goldTrim(gx, y, gz), 'brass');
           } else {
             const isMane = Math.abs(dz) === 2 || y === 12;
-            g.set(gx, y, gz, isMane ? pal.porcelainMain(gx, y, gz) : pal.porcelainBright(gx, y, gz), 'glazed_ceramic');
+            g.set(gx, y, gz, isMane ? pal.porcelainMain(gx, y, gz) : pal.porcelainBright(gx, y, gz), 'glaze');
           }
         }
       }
@@ -201,9 +201,9 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
   for (const [ox, oz] of truffleBits) {
     const gx = bx + ox;
     const gz = bz + oz;
-    g.set(gx, 13, gz, pal.truffleBlack(gx, 13, gz), 'matte_voxel');
+    g.set(gx, 13, gz, pal.truffleBlack(gx, 13, gz), 'plaster');
     if ((ox + oz) % 2 === 0) {
-      g.set(gx, 14, gz, pal.truffleCharcoal(gx, 14, gz), 'matte_voxel');
+      g.set(gx, 14, gz, pal.truffleCharcoal(gx, 14, gz), 'plaster');
     }
   }
 
@@ -215,13 +215,13 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
   for (const ms of mushroomSlices) {
     const gx = bx + ms.ox;
     const gz = bz + ms.oz;
-    g.set(gx, 14, gz, pal.shroomGolden(gx, 14, gz), 'matte_voxel');
-    g.set(gx + 1, 14, gz, pal.shroomCapBrown(gx + 1, 14, gz), 'matte_voxel');
-    g.set(gx, 14, gz + 1, pal.shroomCream(gx, 14, gz + 1), 'matte_voxel');
+    g.set(gx, 14, gz, pal.shroomGolden(gx, 14, gz), 'plaster');
+    g.set(gx + 1, 14, gz, pal.shroomCapBrown(gx + 1, 14, gz), 'plaster');
+    g.set(gx, 14, gz + 1, pal.shroomCream(gx, 14, gz + 1), 'plaster');
   }
   // Tiny fresh thyme/chive garnish floating on the exposed cream bisque
-  g.set(bx + 2, 14, bz + 3, pal.herbEmerald(bx + 2, 14, bz + 3), 'matte_voxel');
-  g.set(bx + 4, 14, bz + 2, pal.herbEmerald(bx + 4, 14, bz + 2), 'matte_voxel');
+  g.set(bx + 2, 14, bz + 3, pal.herbEmerald(bx + 2, 14, bz + 3), 'foliage');
+  g.set(bx + 4, 14, bz + 2, pal.herbEmerald(bx + 4, 14, bz + 2), 'foliage');
 
   // 4. Towering golden flaky mille-feuille puff-pastry dome (gy = 12..22), cracked open on front-right
   for (let y = 12; y <= 22; y += 1) {
@@ -237,7 +237,7 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
           const skirtR = 13.0 + 0.55 * Math.sin(ang * 14);
           if (r >= 11.4 && r <= skirtR) {
             const isFlake = (y === 13) || ((Math.floor(ang * 10) & 1) === 0);
-            g.set(gx, y, gz, isFlake ? pal.pastryGold(gx, y, gz) : pal.pastryToasted(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, isFlake ? pal.pastryGold(gx, y, gz) : pal.pastryToasted(gx, y, gz), 'plaster');
           }
           continue;
         }
@@ -267,14 +267,14 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
         if (isCrackedEdge) {
           // Exposed pale-golden flaky interior pastry layers along the broken edge
           const col = isFlakeLayer ? pal.pastryCrumbLight(gx, y, gz) : pal.pastryButter(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'plaster');
         } else if (isEggWashSheen) {
-          g.set(gx, y, gz, pal.pastryEggGlaze(gx, y, gz), 'glazed_ceramic');
+          g.set(gx, y, gz, pal.pastryEggGlaze(gx, y, gz), 'glaze');
         } else {
           const col = y >= 20
             ? pal.pastryToasted(gx, y, gz)
             : (isFlakeLayer ? pal.pastryGold(gx, y, gz) : pal.pastryButter(gx, y, gz));
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'plaster');
         }
       }
     }
@@ -286,7 +286,7 @@ function buildLionHeadBowlAndPuffCrust(g, pal) {
     [bx + 1, 15, bz + 8], [bx + 2, 15, bz + 8], [bx + 2, 16, bz + 7],
   ];
   for (const [sx, sy, sz] of shards) {
-    g.set(sx, sy, sz, pal.pastryGold(sx, sy, sz), 'matte_voxel');
+    g.set(sx, sy, sz, pal.pastryGold(sx, sy, sz), 'plaster');
   }
 }
 
@@ -300,10 +300,10 @@ function buildSilverBisqueSpoon(g, pal) {
   for (let x = 18; x <= 35; x += 1) {
     const isEnd = x <= 21;
     const isChase = x % 4 === 0;
-    g.set(x, 2, spz, isChase ? pal.silverShadow(x, 2, spz) : pal.silverMain(x, 2, spz), 'metallic_forged');
+    g.set(x, 2, spz, isChase ? pal.silverShadow(x, 2, spz) : pal.silverMain(x, 2, spz), 'metal');
     if (isEnd) {
-      g.set(x, 2, spz - 1, pal.silverBright(x, 2, spz - 1), 'metallic_forged');
-      g.set(x, 2, spz + 1, pal.silverBright(x, 2, spz + 1), 'metallic_forged');
+      g.set(x, 2, spz - 1, pal.silverBright(x, 2, spz - 1), 'metal');
+      g.set(x, 2, spz + 1, pal.silverBright(x, 2, spz + 1), 'metal');
     }
   }
   // Deep oval silver bisque spoon bowl (x = 36..44, z = spz-2 .. spz+2, gy = 2..3)
@@ -313,9 +313,9 @@ function buildSilverBisqueSpoon(g, pal) {
       if (e > 1.0) continue;
       const gx = 40 + dx;
       const gz = spz + dz;
-      g.set(gx, 2, gz, pal.silverMain(gx, 2, gz), 'metallic_forged');
+      g.set(gx, 2, gz, pal.silverMain(gx, 2, gz), 'metal');
       if (e >= 0.62) {
-        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metallic_forged');
+        g.set(gx, 3, gz, pal.silverBright(gx, 3, gz), 'metal');
       }
     }
   }
@@ -328,6 +328,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     porcelainShadow: paint('glaze', 0xd6d9de),
@@ -436,7 +438,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glaze', 'plaster', 'brass', 'metal', 'foliage']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

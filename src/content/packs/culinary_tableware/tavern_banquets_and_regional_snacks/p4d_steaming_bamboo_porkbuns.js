@@ -4,14 +4,13 @@
  *
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_steaming_bamboo_porkbuns` (`pack_c11_tavern_banquets_and_regional_snacks`):
- * - Round woven natural-bamboo steamer basket with rattan binding hoops seated
- * on a stoneware drip saucer (`glazed_ceramic`) grounded flush at y = 0 across
- * both LOD0 and LOD1.
- * - Lined with pale cotton steamer cloth holding four plump pleated white-ivory
- * pork buns crowned with savory glaze dots (`translucent_crystal`), flanked
- * by a leaned-open woven bamboo lid, a small
- * blue-glazed black-vinegar saucer (`glazed_ceramic` + `translucent_crystal`),
- * and a pair of tapered bamboo chopsticks.
+ * - Round woven natural-bamboo steamer basket (`timber`/`thatch`) with rattan
+ * binding hoops (`endgrain`) seated on a stoneware drip saucer (`glaze`)
+ * grounded flush at y = 0 across both LOD0 and LOD1.
+ * - Lined with pale cotton steamer cloth (`fabric`) holding four plump pleated
+ * white-ivory pork buns (`plaster`) crowned with savory glaze dots (`glaze`),
+ * flanked by a leaned-open woven bamboo lid, a small blue-glazed black-vinegar
+ * saucer (`glaze`), and a pair of tapered bamboo chopsticks (`timber`).
  */
 
 import {
@@ -77,7 +76,7 @@ function inBounds(x, y, z) {
 
 /**
  * Builds the stoneware drip saucer grounded strictly flush at gy = 0..1 across
- * both LOD0 and LOD1 (`glazed_ceramic`).
+ * both LOD0 and LOD1 (`glaze`).
  */
 function buildStonewareDripSaucer(g, pal) {
   // Flat grounded stoneware foot base (gy = 0..1)
@@ -90,7 +89,7 @@ function buildStonewareDripSaucer(g, pal) {
       [1, 18.2],
     ],
     pal.stonewareBase,
-    'glazed_ceramic',
+    'glaze',
   );
 
   // Gently upturned stoneware drip rim (gy = 2..3)
@@ -101,9 +100,9 @@ function buildStonewareDripSaucer(g, pal) {
       const x = BX + dx;
       const z = BZ + dz;
       if (!inBounds(x, 3, z)) continue;
-      g.set(x, 2, z, pal.stonewareGlaze(x, 2, z), 'glazed_ceramic');
+      g.set(x, 2, z, pal.stonewareGlaze(x, 2, z), 'glaze');
       if (r >= 17.8) {
-        g.set(x, 3, z, pal.stonewareRim(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, pal.stonewareRim(x, 3, z), 'glaze');
       }
     }
   }
@@ -128,12 +127,18 @@ function buildBambooSteamerBasket(g, pal, isLod1) {
         const theta = Math.atan2(dz, dx);
         const weave = !isLod1 && ((Math.floor(theta * 14) + y) % 2 === 0);
         let col;
+        let matKey;
         if (isHoop && r >= rOut - 1.1) {
           col = pal.rattanHoop(x, y, z);
+          matKey = 'endgrain';
+        } else if (weave) {
+          col = pal.bambooLight(x, y, z);
+          matKey = 'thatch';
         } else {
-          col = weave ? pal.bambooLight(x, y, z) : pal.bambooWarm(x, y, z);
+          col = pal.bambooWarm(x, y, z);
+          matKey = 'timber';
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, matKey);
       }
     }
   }
@@ -145,11 +150,11 @@ function buildBambooSteamerBasket(g, pal, isLod1) {
       if (r > 14.2) continue;
       const x = BX + dx;
       const z = BZ + dz;
-      g.set(x, 6, z, pal.bambooWarm(x, 6, z), 'matte_voxel');
+      g.set(x, 6, z, pal.bambooWarm(x, 6, z), 'timber');
       // Soft ruffled pale cotton steamer cloth slightly scalloped at edges
       const clothEdge = 13.6 + 0.4 * Math.sin(Math.atan2(dz, dx) * 10);
       if (r <= clothEdge) {
-        g.set(x, 7, z, pal.steamerCloth(x, 7, z), 'matte_voxel');
+        g.set(x, 7, z, pal.steamerCloth(x, 7, z), 'fabric');
       }
     }
   }
@@ -157,7 +162,7 @@ function buildBambooSteamerBasket(g, pal, isLod1) {
 
 /**
  * Sculpts four plump pleated white-ivory steamed pork buns crowned with
- * delicate savory glaze dots (`translucent_crystal`).
+ * delicate savory glaze dots (`glaze`).
  */
 function buildSteamedPorkBuns(g, pal, isLod1) {
   const buns = [
@@ -187,12 +192,12 @@ function buildSteamedPorkBuns(g, pal, isLod1) {
           const isCrownDot = dy >= 7 && r <= 1.25;
           const isPleatCrease = !isLod1 && dy >= 5 && pleat < -0.18 && r >= 1.5;
           if (isCrownDot) {
-            g.set(x, y, z, pal.bunGlazeDot(x, y, z), 'translucent_crystal');
+            g.set(x, y, z, pal.bunGlazeDot(x, y, z), 'glaze');
           } else {
             const col = isPleatCrease
               ? pal.bunShade(x, y, z)
               : (dy >= 5 ? pal.bunBright(x, y, z) : pal.bunIvory(x, y, z));
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'plaster');
           }
         }
       }
@@ -227,10 +232,11 @@ function buildLeanedBambooLid(g, pal, isLod1) {
       const col = isRim
         ? pal.rattanHoop(gx, gy, gz)
         : (weave ? pal.bambooLight(gx, gy, gz) : pal.bambooWarm(gx, gy, gz));
-      g.set(gx, gy, gz, col, 'matte_voxel');
+      const matKey = isRim ? 'endgrain' : (weave ? 'thatch' : 'timber');
+      g.set(gx, gy, gz, col, matKey);
       // 2-voxel lid rim thickness
       if (isRim && inBounds(gx + 1, gy, gz)) {
-        g.set(gx + 1, gy, gz, pal.rattanHoop(gx + 1, gy, gz), 'matte_voxel');
+        g.set(gx + 1, gy, gz, pal.rattanHoop(gx + 1, gy, gz), 'endgrain');
       }
     }
   }
@@ -241,14 +247,14 @@ function buildLeanedBambooLid(g, pal, isLod1) {
     const gy = Math.round(lcy);
     const gz = Math.round(lcz + dv);
     if (inBounds(gx, gy, gz)) {
-      g.set(gx, gy, gz, pal.rattanHoop(gx, gy, gz), 'matte_voxel');
+      g.set(gx, gy, gz, pal.rattanHoop(gx, gy, gz), 'endgrain');
     }
   }
 }
 
 /**
- * Adds a small blue-glazed black-vinegar dipping saucer (`glazed_ceramic` +
- * `translucent_crystal`) and a pair of tapered bamboo chopsticks on the +X side.
+ * Adds a small blue-glazed black-vinegar dipping saucer (`glaze`) and a pair
+ * of tapered bamboo chopsticks (`timber`/`endgrain`) on the +X side.
  */
 function buildVinegarSaucerAndChopsticks(g, pal, isLod1) {
   const vx = 51;
@@ -266,29 +272,18 @@ function buildVinegarSaucerAndChopsticks(g, pal, isLod1) {
         const z = vz + dz;
         if (!inBounds(x, y, z)) continue;
         const col = y === 4 ? pal.blueGlazeDeep(x, y, z) : pal.blueGlaze(x, y, z);
-        g.set(x, y, z, col, 'glazed_ceramic');
+        g.set(x, y, z, col, 'glaze');
       }
     }
   }
 
-  // Glossy dark black rice vinegar surface (`translucent_crystal`) + ginger slivers
-  for (let dz = -5; dz <= 5; dz += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      const r = Math.hypot(dx, dz);
-      if (r > 4.2) continue;
-      const x = vx + dx;
-      const z = vz + dz;
-      g.set(x, 2, z, pal.vinegarDark(x, 2, z), 'matte_voxel');
-      const isGinger = !isLod1 && dz === 0 && dx >= -1 && dx <= 2;
-      g.set(x, 3, z, isGinger ? pal.gingerSliver(x, 3, z) : pal.vinegarGlaze(x, 3, z), isGinger ? 'matte_voxel' : 'translucent_crystal');
-    }
-  }
+  // Dry hollow blue-glazed dipping saucer cavity (no baked static vinegar fill or floating ginger)
 
   // Ceramic chopstick rest pillow at (x: 47..55, z: 33..35, gy = 0..1)
   for (let y = 0; y <= 1; y += 1) {
     for (let x = 47; x <= 55; x += 1) {
       for (let z = 33; z <= 35; z += 1) {
-        g.set(x, y, z, pal.blueGlaze(x, y, z), 'glazed_ceramic');
+        g.set(x, y, z, pal.blueGlaze(x, y, z), 'glaze');
       }
     }
   }
@@ -300,10 +295,12 @@ function buildVinegarSaucerAndChopsticks(g, pal, isLod1) {
       const t = (z - 25) / 24;
       const y = z >= 31 && z <= 37 ? 2 : 1;
       if (!inBounds(sx, y, z)) continue;
-      const col = z % 8 === 0 ? pal.rattanHoop(sx, y, z) : pal.bambooLight(sx, y, z);
-      g.set(sx, y, z, col, 'matte_voxel');
+      const isBand = z % 8 === 0;
+      const col = isBand ? pal.rattanHoop(sx, y, z) : pal.bambooLight(sx, y, z);
+      const matKey = isBand ? 'endgrain' : 'timber';
+      g.set(sx, y, z, col, matKey);
       if (t > 0.45 && inBounds(sx, y + 1, z)) {
-        g.set(sx, y + 1, z, col, 'matte_voxel');
+        g.set(sx, y + 1, z, col, matKey);
       }
     }
   }
@@ -313,6 +310,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     stonewareBase: paint('glaze', 0x6b7075),
@@ -339,7 +338,7 @@ export function build(id = ASSET_ID, ctx = {}) {
 
   };
 
-  // 1. Stoneware drip saucer grounded strictly flush at gy = 0 (`glazed_ceramic`)
+  // 1. Stoneware drip saucer grounded strictly flush at gy = 0 (`glaze`)
   buildStonewareDripSaucer(g, pal);
 
   // 2. Round woven natural-bamboo steamer basket & pale steamer cloth
@@ -426,7 +425,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber', 'thatch', 'endgrain', 'fabric', 'plaster', 'glaze']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

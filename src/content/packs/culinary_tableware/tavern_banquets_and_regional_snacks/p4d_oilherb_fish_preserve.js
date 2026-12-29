@@ -5,10 +5,10 @@
  *
  * Sculpted Oil & Herb Fish Preserve (`香草油渍鱼罐` / `Oil & Herb Fish Preserve`):
  * - Speckled stoneware saucer grounded flush at y = 0 across both LOD0 and LOD1
- *   (`glazed_ceramic`).
- * - Wide-mouth clear glass preserve jar (`translucent_crystal`) fitted with a
- *   hinged forged wire-bail metal clasp (`metallic_forged`), filled with golden
- *   herb-infused olive oil (`translucent_crystal`) suspending silver-skinned
+ *   (`glaze`).
+ * - Wide-mouth clear glass preserve jar (`glass`) fitted with a
+ *   hinged forged wire-bail metal clasp (`forged_metal`), filled with golden
+ *   herb-infused olive oil (`glass`) suspending silver-skinned
  *   cured fish fillets, a fresh rosemary sprig, peppercorns, and sliced garlic.
  * - Cork-lined glass clamp lid resting open beside the jar, accompanied by a
  *   small forged steel tasting fork on the saucer rim.
@@ -71,7 +71,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the speckled stoneware saucer grounded strictly flush at gy = 0
- * with a gentle raised rim (`glazed_ceramic`).
+ * with a gentle raised rim (`glaze`).
  */
 function buildStonewareSaucer(g, pal, isLod1) {
   const cx = 26;
@@ -81,32 +81,32 @@ function buildStonewareSaucer(g, pal, isLod1) {
       const r = Math.hypot(x - cx, z - cz);
       // Flat foot ring grounded flush at gy = 0
       if (r <= 14.5) {
-        g.set(x, 0, z, pal.stoneFoot(x, 0, z), 'glazed_ceramic');
+        g.set(x, 0, z, pal.stoneFoot(x, 0, z), 'glaze');
       }
       // Solid saucer floor at gy = 1
       if (r <= 17.5) {
         const isSpeck = !isLod1 && ((x * 13 + z * 7) % 19 === 0);
-        g.set(x, 1, z, isSpeck ? pal.stoneSpeck(x, 1, z) : pal.stoneMain(x, 1, z), 'glazed_ceramic');
+        g.set(x, 1, z, isSpeck ? pal.stoneSpeck(x, 1, z) : pal.stoneMain(x, 1, z), 'glaze');
       }
       // Curved saucer rim at gy = 2..3
       if (r >= 15.6 && r <= 19.2) {
-        g.set(x, 2, z, pal.stoneMain(x, 2, z), 'glazed_ceramic');
+        g.set(x, 2, z, pal.stoneMain(x, 2, z), 'glaze');
       }
       if (r >= 17.6 && r <= 19.8) {
-        g.set(x, 3, z, r >= 19.0 ? pal.stoneRim(x, 3, z) : pal.stoneBright(x, 3, z), 'glazed_ceramic');
+        g.set(x, 3, z, r >= 19.0 ? pal.stoneRim(x, 3, z) : pal.stoneBright(x, 3, z), 'glaze');
       }
       if (!isLod1 && r >= 19.0 && r <= 19.9) {
-        g.set(x, 4, z, pal.stoneRim(x, 4, z), 'glazed_ceramic');
+        g.set(x, 4, z, pal.stoneRim(x, 4, z), 'glaze');
       }
     }
   }
 }
 
 /**
- * Sculpts the wide-mouth clear glass preserve jar (`translucent_crystal`),
+ * Sculpts the wide-mouth clear glass preserve jar (`glass`),
  * golden herb-infused olive oil interior, suspended silver-skinned fish
  * fillets, rosemary sprig, peppercorns, sliced garlic clove, and hinged
- * wire-bail metal clasp (`metallic_forged`).
+ * wire-bail metal clasp (`forged_metal`).
  */
 function buildPreserveJarAndContents(g, pal, isLod1) {
   const jx = 19;
@@ -142,11 +142,7 @@ function buildPreserveJarAndContents(g, pal, isLod1) {
 
         if (r >= rIn) {
           const isRim = y >= 21 || y <= 3;
-          g.set(gx, y, gz, isRim ? pal.glassRim(gx, y, gz) : pal.glassClear(gx, y, gz), 'translucent_crystal');
-        } else if (y >= 4 && y <= 18) {
-          // Golden herb-infused olive oil filling the jar interior
-          const oilCol = y === 18 ? pal.oliveOilTop(gx, y, gz) : pal.oliveOil(gx, y, gz);
-          g.set(gx, y, gz, oilCol, 'translucent_crystal');
+          g.set(gx, y, gz, isRim ? pal.glassRim(gx, y, gz) : pal.glassClear(gx, y, gz), 'glass');
         }
       }
     }
@@ -172,12 +168,12 @@ function buildPreserveJarAndContents(g, pal, isLod1) {
           const gx = Math.round(fx + dx);
           const gz = Math.round(fz + dz);
           if (Math.hypot(gx - jx, gz - jz) >= 6.8) continue;
-          // Outer flank displays iridescent silver-blue skin (`metallic_forged`)
+          // Outer flank displays silver-blue fish skin (`scale`)
           const isSkin = d >= rad - 0.85 && (dx * f.ox + dz * f.oz >= 0);
           if (isSkin) {
-            g.set(gx, y, gz, pal.fishSilver(gx, y, gz), 'metallic_forged');
+            g.set(gx, y, gz, pal.fishSilver(gx, y, gz), 'scale');
           } else {
-            g.set(gx, y, gz, pal.fishFlesh(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.fishFlesh(gx, y, gz), 'scale');
           }
         }
       }
@@ -190,10 +186,10 @@ function buildPreserveJarAndContents(g, pal, isLod1) {
     const py = 5 + i;
     const pz = Math.round(jz + 4 - i * 0.28);
     if (Math.hypot(px - jx, pz - jz) >= 6.8) continue;
-    g.set(px, py, pz, pal.herbStem(px, py, pz), 'matte_voxel');
+    g.set(px, py, pz, pal.herbStem(px, py, pz), 'foliage');
     if (!isLod1 && i > 0 && i < 12) {
-      g.set(px + 1, py, pz, pal.rosemaryLeaf(px + 1, py, pz), 'matte_voxel');
-      g.set(px, py, pz - 1, pal.rosemaryBright(px, py, pz - 1), 'matte_voxel');
+      g.set(px + 1, py, pz, pal.rosemaryLeaf(px + 1, py, pz), 'foliage');
+      g.set(px, py, pz - 1, pal.rosemaryBright(px, py, pz - 1), 'foliage');
     }
   }
 
@@ -206,7 +202,7 @@ function buildPreserveJarAndContents(g, pal, isLod1) {
     for (let dy = -1; dy <= 1; dy += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dy) === 1 && Math.abs(dz) === 1) continue;
-        g.set(s.x, s.y + dy, s.z + dz, pal.garlicSlice(s.x, s.y + dy, s.z + dz), 'matte_voxel');
+        g.set(s.x, s.y + dy, s.z + dz, pal.garlicSlice(s.x, s.y + dy, s.z + dz), 'plaster');
       }
     }
   }
@@ -221,38 +217,38 @@ function buildPreserveJarAndContents(g, pal, isLod1) {
     { x: jx - 5, y: 4, z: jz + 1, pink: false },
   ];
   for (const p of peppercorns) {
-    g.set(p.x, p.y, p.z, p.pink ? pal.pepperPink(p.x, p.y, p.z) : pal.pepperBlack(p.x, p.y, p.z), 'matte_voxel');
+    g.set(p.x, p.y, p.z, p.pink ? pal.pepperPink(p.x, p.y, p.z) : pal.pepperBlack(p.x, p.y, p.z), 'timber');
   }
 
-  // 6. Hinged wire-bail metal clasp around jar neck (`metallic_forged`, gy = 13..21)
+  // 6. Hinged wire-bail metal clasp around jar neck (`forged_metal`, gy = 13..21)
   for (let dz = -9; dz <= 9; dz += 1) {
     for (let dx = -9; dx <= 9; dx += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 7.8 && r <= 8.9) {
-        g.set(jx + dx, 20, jz + dz, pal.wireSteel(jx + dx, 20, jz + dz), 'metallic_forged');
+        g.set(jx + dx, 20, jz + dz, pal.wireSteel(jx + dx, 20, jz + dz), 'forged_metal');
       }
     }
   }
   // Front wire latch lever hanging down -X side (x = jx - 9, gy = 13..20)
   for (let y = 13; y <= 20; y += 1) {
-    g.set(jx - 9, y, jz - 2, pal.wireBright(jx - 9, y, jz - 2), 'metallic_forged');
-    g.set(jx - 9, y, jz + 2, pal.wireBright(jx - 9, y, jz + 2), 'metallic_forged');
+    g.set(jx - 9, y, jz - 2, pal.wireBright(jx - 9, y, jz - 2), 'forged_metal');
+    g.set(jx - 9, y, jz + 2, pal.wireBright(jx - 9, y, jz + 2), 'forged_metal');
   }
   for (let z = jz - 2; z <= jz + 2; z += 1) {
-    g.set(jx - 9, 13, z, pal.wireSteel(jx - 9, 13, z), 'metallic_forged');
-    g.set(jx - 9, 17, z, pal.wireBright(jx - 9, 17, z), 'metallic_forged');
+    g.set(jx - 9, 13, z, pal.wireSteel(jx - 9, 13, z), 'forged_metal');
+    g.set(jx - 9, 17, z, pal.wireBright(jx - 9, 17, z), 'forged_metal');
   }
   // Rear hinge knuckles on +X side facing the opened lid
   for (let z = jz - 2; z <= jz + 2; z += 1) {
-    g.set(jx + 9, 20, z, pal.wireSteel(jx + 9, 20, z), 'metallic_forged');
-    g.set(jx + 9, 21, z, pal.wireBright(jx + 9, 21, z), 'metallic_forged');
+    g.set(jx + 9, 20, z, pal.wireSteel(jx + 9, 20, z), 'forged_metal');
+    g.set(jx + 9, 21, z, pal.wireBright(jx + 9, 21, z), 'forged_metal');
   }
 }
 
 /**
  * Sculpts the opened cork-lined glass clamp lid resting on the right-rear
- * quadrant of the stoneware saucer (`matte_voxel` cork + `translucent_crystal`
- * glass cap + `metallic_forged` wire hinge arch).
+ * quadrant of the stoneware saucer (`plaster` cork + `glass`
+ * glass cap + `forged_metal` wire hinge arch).
  */
 function buildOpenedCorkLid(g, pal) {
   const lx = 35;
@@ -265,58 +261,58 @@ function buildOpenedCorkLid(g, pal) {
       const gx = lx + dx;
       const gz = lz + dz;
       if (r <= 6.2) {
-        g.set(gx, 2, gz, pal.corkMain(gx, 2, gz), 'matte_voxel');
+        g.set(gx, 2, gz, pal.corkMain(gx, 2, gz), 'timber');
       }
       if (r <= 6.6) {
-        g.set(gx, 3, gz, r >= 5.2 ? pal.corkRim(gx, 3, gz) : pal.corkMain(gx, 3, gz), 'matte_voxel');
+        g.set(gx, 3, gz, r >= 5.2 ? pal.corkRim(gx, 3, gz) : pal.corkMain(gx, 3, gz), 'timber');
       }
       // Clear glass clamp lid cap atop the cork seal (gy = 4..5)
       if (r <= 7.2) {
-        g.set(gx, 4, gz, pal.glassRim(gx, 4, gz), 'translucent_crystal');
+        g.set(gx, 4, gz, pal.glassRim(gx, 4, gz), 'glass');
       }
       if (r <= 5.4) {
-        g.set(gx, 5, gz, pal.glassClear(gx, 5, gz), 'translucent_crystal');
+        g.set(gx, 5, gz, pal.glassClear(gx, 5, gz), 'glass');
       }
     }
   }
 
-  // Wire-bail clamp arch hugging the top edge of the opened lid (`metallic_forged`)
+  // Wire-bail clamp arch hugging the top edge of the opened lid (`forged_metal`)
   for (let z = lz - 3; z <= lz + 3; z += 1) {
-    g.set(lx - 7, 4, z, pal.wireSteel(lx - 7, 4, z), 'metallic_forged');
-    g.set(lx - 6, 5, z, pal.wireBright(lx - 6, 5, z), 'metallic_forged');
+    g.set(lx - 7, 4, z, pal.wireSteel(lx - 7, 4, z), 'forged_metal');
+    g.set(lx - 6, 5, z, pal.wireBright(lx - 6, 5, z), 'forged_metal');
   }
   for (let x = lx - 6; x <= lx + 6; x += 1) {
-    g.set(x, 5, lz - 3, pal.wireBright(x, 5, lz - 3), 'metallic_forged');
-    g.set(x, 5, lz + 3, pal.wireBright(x, 5, lz + 3), 'metallic_forged');
+    g.set(x, 5, lz - 3, pal.wireBright(x, 5, lz - 3), 'forged_metal');
+    g.set(x, 5, lz + 3, pal.wireBright(x, 5, lz + 3), 'forged_metal');
   }
 }
 
 /**
  * Sculpts a small forged steel tasting fork resting across the front-right
- * section of the stoneware saucer (`metallic_forged`).
+ * section of the stoneware saucer (`forged_metal`).
  */
 function buildSteelTastingFork(g, pal) {
   const fz = 32;
   // Slender forged handle (x = 22..35, gy = 2)
   for (let x = 22; x <= 35; x += 1) {
     const col = x <= 25 ? pal.wireBright(x, 2, fz) : pal.wireSteel(x, 2, fz);
-    g.set(x, 2, fz, col, 'metallic_forged');
+    g.set(x, 2, fz, col, 'forged_metal');
     if (x <= 27) {
-      g.set(x, 2, fz + 1, pal.wireSteel(x, 2, fz + 1), 'metallic_forged');
+      g.set(x, 2, fz + 1, pal.wireSteel(x, 2, fz + 1), 'forged_metal');
     }
   }
   // Flared fork shoulder (x = 36..37, z = fz-1 .. fz+1)
   for (let x = 36; x <= 37; x += 1) {
     for (let z = fz - 1; z <= fz + 1; z += 1) {
-      g.set(x, 2, z, pal.wireSteel(x, 2, z), 'metallic_forged');
+      g.set(x, 2, z, pal.wireSteel(x, 2, z), 'forged_metal');
     }
   }
   // Three small curved tasting tines (x = 38..43, gy = 2..3)
   for (let x = 38; x <= 43; x += 1) {
     const y = x >= 42 ? 3 : 2;
-    g.set(x, y, fz - 1, pal.wireBright(x, y, fz - 1), 'metallic_forged');
-    g.set(x, y, fz, pal.wireBright(x, y, fz), 'metallic_forged');
-    g.set(x, y, fz + 1, pal.wireBright(x, y, fz + 1), 'metallic_forged');
+    g.set(x, y, fz - 1, pal.wireBright(x, y, fz - 1), 'forged_metal');
+    g.set(x, y, fz, pal.wireBright(x, y, fz), 'forged_metal');
+    g.set(x, y, fz + 1, pal.wireBright(x, y, fz + 1), 'forged_metal');
   }
 }
 
@@ -324,6 +320,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['glaze'];
+  g._matIndexByKey = new Map([['glaze', 1]]);
 
   const pal = {
     stoneMain: paint('glaze', 0xd6cfc2),
@@ -438,7 +436,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['translucent_crystal', 'glazed_ceramic', 'metallic_forged', 'matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['glass', 'glaze', 'forged_metal', 'scale', 'foliage', 'plaster', 'timber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

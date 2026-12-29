@@ -1,19 +1,17 @@
 /**
  * @file src/content/packs/cultures/commonwealth_copperanvil/p5d_oak_barrel_single_malt_stein.js
- * Session 5 Phase 5 (Wave P5F02 / Seat neon02) standalone Culinary V3.2 module:
+ * Standalone Culinary V3.2 module:
  * `c3_ca_dish_oak_barrel_single_malt_stein` (pack_c3_culture_commonwealth_copperanvil).
  *
- * Sculpted Oak-Barrel Forged-Iron Single Malt Stein (`橡木桶箍锻铁单麦酒大杯` /
+ * Sculpted Oak-Barrel Forged-Iron Single Malt Stein (`黄铜盖石雕酒杯泥煤单一麦芽酒` /
  * `Hinged Brass-Lid Carved Stone Stein of Peated Single Malt`):
- * - Heavy dark-oak tavern coaster board grounded strictly flush at y = 0
- *   (`matte_voxel`).
- * - Barrel-bellied aged oak tankard sculpted with vertical wooden staves, twin
- *   forged-iron barrel hoops studded with burnished brass rivets, forged rim
- *   collar, and a thick arched tankard handle with brass thumb-rest (`metallic_forged`).
- * - Brimming with rich amber-gold peated single malt (`translucent_crystal`)
- *   crowned by a thick billowing creamy-white malt foam head (`matte_voxel`).
- * - Accompanied by a small glazed stoneware tavern dish (`glazed_ceramic`)
- *   heaped with salted roasted nuts resting on the board beside the stein.
+ * - Heavy dark-oak tavern coaster board grounded strictly flush at y = 0 (`timber`).
+ * - Dry hollow barrel-bellied aged oak tankard sculpted with vertical wooden staves,
+ *   twin forged-iron barrel hoops (`iron`) studded with burnished brass rivets (`brass`),
+ *   forged rim collar, and a thick arched tankard handle with hinged brass thumb-rest
+ *   and tilted open brass lid collar.
+ * - Accompanied by a small glazed stoneware tavern dish (`glaze`) heaped with salted
+ *   roasted nuts (`timber` + `plaster`) resting on the board beside the stein.
  */
 
 import {
@@ -42,6 +40,16 @@ export const spec = Object.freeze({
   category: 'small_prop',
   subCategory: 'culinary_beverage',
   voxelSizeMeters: VOXEL_SIZE,
+  dryShellOnly: true,
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'stein_main',
+      capacityLiters: 0.75,
+      initialVolumeLiters: 0,
+      initialFluidMass: 0,
+      initialMass: 0,
+    }),
+  ]),
   thermal: Object.freeze({ state: 'ambient', foodSurfaceY: 0.168 }),
   serving: Object.freeze({ portions: 1, style: 'oak_barrel_tankard_board' }),
 });
@@ -86,9 +94,6 @@ function setSafe(g, x, y, z, col, mat) {
   }
 }
 
-/**
- * Stamps the heavy dark-oak wooden coaster board grounded strictly flush at gy = 0.
- */
 function buildOakCoasterBoard(g, pal) {
   const minX = 5;
   const maxX = 52;
@@ -111,24 +116,17 @@ function buildOakCoasterBoard(g, pal) {
         const col = y === 0 || isEdge || isSeam
           ? pal.boardDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.64 ? pal.boardWarm(x, y, z) : pal.boardBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber');
       }
     }
   }
 }
 
-/**
- * Outer radius profile of the barrel-bellied oak tankard (gy = 3..29).
- */
 function barrelRadiusAt(y) {
-  const t = (y - 3) / 26; // 0 = base, 1 = rim
+  const t = (y - 3) / 26;
   return 8.3 + Math.sin(t * Math.PI) * 1.45 - t * 0.25;
 }
 
-/**
- * Sculpts the oak-stave barrel stein with forged-iron hoops, brass rivets,
- * arched tankard handle, amber single-malt surface, and billowing foam head.
- */
 function buildOakBarrelStein(g, pal) {
   // 1. Solid oak tankard bottom (gy = 3..5)
   for (let y = 3; y <= 5; y += 1) {
@@ -137,13 +135,12 @@ function buildOakBarrelStein(g, pal) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, STEIN_X + dx, y, STEIN_Z + dz, pal.oakDark(STEIN_X + dx, y, STEIN_Z + dz), 'matte_voxel');
+        setSafe(g, STEIN_X + dx, y, STEIN_Z + dz, pal.oakDark(STEIN_X + dx, y, STEIN_Z + dz), 'timber');
       }
     }
   }
 
-  // 2. Oak-stave barrel walls, twin forged-iron hoops with brass rivets & rim collar (gy = 6..29)
-  const maltTopY = 26;
+  // 2. Dry hollow oak-stave barrel walls, twin forged-iron hoops & brass rivets (gy = 6..29)
   for (let y = 6; y <= 29; y += 1) {
     const rBase = barrelRadiusAt(y);
     const isHoop = (y >= 8 && y <= 10) || (y >= 21 && y <= 23);
@@ -155,50 +152,41 @@ function buildOakBarrelStein(g, pal) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         const r = Math.hypot(dx, dz);
-        if (r > rOut) continue;
+        if (r > rOut || r < rIn) continue;
         const x = STEIN_X + dx;
         const z = STEIN_Z + dz;
+        const ang = Math.atan2(dz, dx);
 
-        if (r >= rIn) {
-          const ang = Math.atan2(dz, dx);
-          if (isHoop && r >= rBase - 0.5) {
-            // Forged iron barrel hoop studded with 8 burnished brass rivets on center row
-            const isRivetRow = y === 9 || y === 22;
-            const rivetPhase = Math.abs(Math.sin(ang * 4));
-            const isRivet = isRivetRow && rivetPhase < 0.14 && r >= rOut - 0.85;
-            const col = isRivet
-              ? pal.brassRivet(x, y, z)
-              : (y === 10 || y === 23 ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z));
-            setSafe(g, x, y, z, col, 'metallic_forged');
-          } else if (isRimCollar) {
-            // Forged iron & brass-trimmed lip collar
-            const col = y === 29 && r >= rOut - 0.8 ? pal.brassRivet(x, y, z) : pal.ironEdge(x, y, z);
-            setSafe(g, x, y, z, col, 'metallic_forged');
+        if (isHoop && r >= rBase - 0.5) {
+          const isRivetRow = y === 9 || y === 22;
+          const rivetPhase = Math.abs(Math.sin(ang * 4));
+          const isRivet = isRivetRow && rivetPhase < 0.14 && r >= rOut - 0.85;
+          if (isRivet) {
+            setSafe(g, x, y, z, pal.brassRivet(x, y, z), 'brass');
           } else {
-            // Deep oak vertical barrel staves with distinct stave seam grooves
-            const stavePhase = ((ang + Math.PI) / (Math.PI * 2)) * 16;
-            const staveIdx = Math.floor(stavePhase);
-            const isSeam = Math.abs(stavePhase - Math.round(stavePhase)) < 0.12;
-            const col = isSeam
-              ? pal.oakSeam(x, y, z)
-              : ((staveIdx & 1) === 0 ? pal.oakStaveLight(x, y, z) : pal.oakStaveBase(x, y, z));
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            const col = y === 10 || y === 23 ? pal.ironEdge(x, y, z) : pal.ironForged(x, y, z);
+            setSafe(g, x, y, z, col, 'iron');
           }
-        } else if (y <= maltTopY) {
-          // Rich amber-gold peated single malt inside the stein
-          const h = hash3(x, y, z);
-          if (y >= maltTopY - 1) {
-            const col = h > 0.72 ? pal.maltGold(x, y, z) : pal.maltAmber(x, y, z);
-            setSafe(g, x, y, z, col, 'translucent_crystal');
+        } else if (isRimCollar) {
+          if (y === 29 && r >= rOut - 0.8) {
+            setSafe(g, x, y, z, pal.brassRivet(x, y, z), 'brass');
           } else {
-            setSafe(g, x, y, z, pal.maltDeep(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.ironEdge(x, y, z), 'iron');
           }
+        } else {
+          const stavePhase = ((ang + Math.PI) / (Math.PI * 2)) * 16;
+          const staveIdx = Math.floor(stavePhase);
+          const isSeam = Math.abs(stavePhase - Math.round(stavePhase)) < 0.12;
+          const col = isSeam
+            ? pal.oakSeam(x, y, z)
+            : ((staveIdx & 1) === 0 ? pal.oakStaveLight(x, y, z) : pal.oakStaveBase(x, y, z));
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
   }
 
-  // 3. Sturdy arched oak tankard handle on +X with forged iron straps & brass thumb-rest (gy = 8..27)
+  // 3. Sturdy arched oak tankard handle on +X with forged iron straps & hinged brass thumb-rest (gy = 8..31)
   for (let y = 8; y <= 26; y += 1) {
     const t = (y - 8) / 18;
     const archOut = Math.sin(t * Math.PI) * 5.2;
@@ -211,57 +199,29 @@ function buildOakBarrelStein(g, pal) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const z = STEIN_Z + dz;
         if (isIronStrap) {
-          setSafe(g, x, y, z, dz === 0 ? pal.brassRivet(x, y, z) : pal.ironForged(x, y, z), 'metallic_forged');
+          if (dz === 0) {
+            setSafe(g, x, y, z, pal.brassRivet(x, y, z), 'brass');
+          } else {
+            setSafe(g, x, y, z, pal.ironForged(x, y, z), 'iron');
+          }
         } else {
           const col = dz === 0 ? pal.oakStaveLight(x, y, z) : pal.oakDark(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
   }
-  // Dwarven forged brass thumb-rest lever perched at top of handle (gy = 27..29)
-  for (let y = 27; y <= 29; y += 1) {
-    const tx = STEIN_X + 9 + (y - 27);
-    for (let dz = -1; dz <= 1; dz += 1) {
-      setSafe(g, tx, y, STEIN_Z + dz, y === 29 ? pal.brassRivet(tx, y, STEIN_Z + dz) : pal.brassDark(tx, y, STEIN_Z + dz), 'metallic_forged');
-    }
-  }
 
-  // 4. Lush billowing creamy-white malt foam head crowning the stein (gy = 27..33)
-  for (let y = 27; y <= 33; y += 1) {
-    const rMax = y <= 29 ? 7.6 : (y === 30 ? 7.8 : (y === 31 ? 6.8 : (y === 32 ? 5.2 : 3.2)));
-    const span = Math.ceil(rMax) + 1;
-    for (let dz = -span; dz <= span; dz += 1) {
-      for (let dx = -span; dx <= span; dx += 1) {
-        const d = Math.hypot(dx, dz);
-        // Leave a small amber single-malt crescent peek window on the front-right rim (gy = 27)
-        if (y === 27 && dx > 3 && dz > 2 && d < 6.4) continue;
-        const puff = (hash3(STEIN_X + dx, y, STEIN_Z + dz) - 0.5) * 1.3;
-        if (d + puff > rMax) continue;
-        const x = STEIN_X + dx;
-        const z = STEIN_Z + dz;
-        const col = y >= 31 ? pal.foamBright(x, y, z) : (y === 27 ? pal.foamGolden(x, y, z) : pal.foamCream(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
-      }
-    }
-  }
-
-  // Overflowing creamy foam cascade dripping down the front-left rim (gy = 24..29)
-  for (let y = 24; y <= 29; y += 1) {
-    const rOuter = Math.round(barrelRadiusAt(y)) + 1;
-    const fx = STEIN_X - Math.round(rOuter * 0.55);
-    const fz = STEIN_Z + Math.round(rOuter * 0.85);
-    setSafe(g, fx, y, fz, pal.foamBright(fx, y, fz), 'matte_voxel');
-    if (y >= 26) {
-      setSafe(g, fx + 1, y, fz, pal.foamCream(fx + 1, y, fz), 'matte_voxel');
+  // Hinged open brass lid & dwarven thumb-rest pivoted back above handle (+X, gy = 27..34)
+  for (let y = 27; y <= 31; y += 1) {
+    const tx = STEIN_X + 8 + Math.floor((y - 27) * 0.6);
+    for (let dz = -2; dz <= 2; dz += 1) {
+      if (Math.abs(dz) === 2 && y > 29) continue;
+      setSafe(g, tx, y, STEIN_Z + dz, y >= 30 ? pal.brassRivet(tx, y, STEIN_Z + dz) : pal.brassDark(tx, y, STEIN_Z + dz), 'brass');
     }
   }
 }
 
-/**
- * Sculpts the small glazed stoneware tavern dish beside the stein heaped with
- * salted roasted almonds, walnuts, and coarse sea-salt crystals.
- */
 function buildSaltedNutsDish(g, pal) {
   const nx = 42;
   const nz = 24;
@@ -280,7 +240,7 @@ function buildSaltedNutsDish(g, pal) {
         const col = y === 6
           ? pal.dishRim(x, y, z)
           : (y === 3 ? pal.dishDark(x, y, z) : pal.dishGlaze(x, y, z));
-        setSafe(g, x, y, z, col, 'glazed_ceramic');
+        setSafe(g, x, y, z, col, 'glaze');
       }
     }
   }
@@ -298,13 +258,12 @@ function buildSaltedNutsDish(g, pal) {
         const z = nz + dz;
         const h = hash3(x, y, z);
         if (y >= 6 && h > 0.86) {
-          // Sparkling coarse sea-salt crystal on top of roasted nuts
-          setSafe(g, x, y, z, pal.seaSalt(x, y, z), 'glazed_ceramic');
+          setSafe(g, x, y, z, pal.seaSalt(x, y, z), 'glaze');
+        } else if (h > 0.62) {
+          setSafe(g, x, y, z, pal.nutCashew(x, y, z), 'plaster');
         } else {
-          const col = h > 0.62
-            ? pal.nutCashew(x, y, z)
-            : (h < 0.28 ? pal.nutAlmond(x, y, z) : pal.nutWalnut(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          const col = h < 0.28 ? pal.nutAlmond(x, y, z) : pal.nutWalnut(x, y, z);
+          setSafe(g, x, y, z, col, 'timber');
         }
       }
     }
@@ -318,6 +277,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     boardBase: paint('timber', 0x6b4528),
@@ -334,14 +295,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     brassRivet: paint('metal', 0xdba944),
     brassDark: paint('metal', 0x9c7224),
 
-    maltAmber: paint('glaze', 0xc97414),
-    maltGold: paint('glaze', 0xf0ae2e),
-    maltDeep: paint('glaze', 0x824208),
-
-    foamBright: paint('plaster', 0xfcf8ee),
-    foamCream: paint('plaster', 0xebe0c7),
-    foamGolden: paint('plaster', 0xdec590),
-
     dishGlaze: paint('glaze', 0x4a433d),
     dishDark: paint('glaze', 0x302b27),
     dishRim: paint('glaze', 0x8a6d52),
@@ -352,13 +305,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     seaSalt: paint('glaze', 0xf7f7f2),
   };
 
-  // 1. Heavy dark-oak coaster board grounded flush at gy = 0
   buildOakCoasterBoard(g, pal);
-
-  // 2. Oak-barrel forged-iron single-malt stein with brass rivets, handle & foam
   buildOakBarrelStein(g, pal);
-
-  // 3. Small glazed stoneware dish heaped with salted roasted nuts
   buildSaltedNutsDish(g, pal);
 
   const handle = finish(id, g, { ...ctx, lod: lodLevel, lodLevel }, {
@@ -411,7 +359,7 @@ export const ASSET_ENTRY = Object.freeze({
   packId: PACK_ID,
   name: '黄铜盖石雕酒杯泥煤单一麦芽酒',
   nameEn: 'Hinged Brass-Lid Carved Stone Stein of Peated Single Malt',
-  lore: '厚重深橡木酒垫上坐着一只竖条橡木桶身、镶双道锻铁桶箍与黄铜铆钉的单麦啤酒大杯，粗实弧柄配黄铜指托，杯顶翻涌丰厚乳白麦芽酒沫与琥珀烈酒光泽，旁佐一碟海盐烤坚果。',
+  lore: '厚重深橡木酒垫上坐着一只竖条橡木桶身、镶双道锻铁桶箍与黄铜铆钉的空心酒大杯，粗实弧柄配微启黄铜铰链盖指托，旁佐一碟粗盐烤坚果。',
   category: 'small_prop',
   domain: 'culinary_tableware',
   craftTier: MASTER,
@@ -430,9 +378,9 @@ export const ASSET_ENTRY = Object.freeze({
     declaredPrimitives: 4,
     maxVertices: 40000,
     declaredVertices: 24000,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    maxDrawCalls: 5,
+    declaredDrawCalls: 5,
+    sharedMaterialKeys: Object.freeze(['timber', 'iron', 'brass', 'glaze', 'plaster']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -4,13 +4,13 @@
  * `c7_tav_chargrilled_lamb_leg_chop` (pack_c7_tavern_feasts_brewing_crafts).
  *
  * Chargrilled Lamb Leg Chop (炭烤羊腿排):
- * - Notched beveled oak serving board strictly grounded at y = 0 (`matte_voxel`)
- *   nesting a heavy dark cast-iron sizzle platter (`metallic_forged`), loaded
+ * - Notched beveled oak serving board strictly grounded at y = 0 (`timber`)
+ *   nesting a heavy dark cast-iron sizzle platter (`iron`), loaded
  *   with two thick char-striped bone-in lamb leg chops with rosemary-garlic
- *   herb crust and protruding frenched bone tips (`matte_voxel`), blistered
- *   charred cherry tomatoes on the vine (`glazed_ceramic`), a roasted garlic
- *   bulb (`matte_voxel`), and a small hammered copper bowl of glossy emerald
- *   mint sauce (`metallic_forged` + `glazed_ceramic`) resting on the right ledge.
+ *   herb crust and protruding frenched bone tips (`timber`), blistered
+ *   charred cherry tomatoes on the vine (`glaze`), a roasted garlic
+ *   bulb (`timber`), and a small hammered copper bowl of glossy emerald
+ *   mint sauce (`iron` + `glaze`) resting on the right ledge.
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -136,8 +136,8 @@ function downsampleGrid2x(src) {
 }
 
 /**
- * Stamps the notched oak serving board strictly grounded at gy = 0 (`matte_voxel`)
- * and the nested heavy dark cast-iron sizzle platter (`metallic_forged`).
+ * Stamps the notched oak serving board strictly grounded at gy = 0 (`timber`)
+ * and the nested heavy dark cast-iron sizzle platter (`iron`).
  */
 function buildOakBoardAndCastIronPlatter(g, pal) {
   // 1. Notched beveled oak board strictly grounded at gy = 0..2
@@ -167,15 +167,15 @@ function buildOakBoardAndCastIronPlatter(g, pal) {
     }
   }
 
-  // 2. Heavy dark cast-iron sizzle platter seated in the oak board (`metallic_forged`, gy = 2..5)
+  // 2. Heavy dark cast-iron sizzle platter seated in the oak board (`iron`, gy = 2..5)
   for (let z = 8; z <= 40; z += 1) {
     for (let x = 5; x <= 45; x += 1) {
       const dBase = roundedRectSDF(x, z, PLATTER_CX, PLATTER_CZ, 18.6, 13.4, 5.0);
       if (dBase <= 0) {
-        g.set(x, 2, z, pal.ironDark(x, 2, z), 'metallic_forged');
+        g.set(x, 2, z, pal.ironDark(x, 2, z), 'iron');
         // Subtle cast-iron sear-rib ridges on platter floor (gy = 3)
         const isRib = (x + z) % 4 === 0 && dBase < -2.0;
-        g.set(x, 3, z, isRib ? pal.ironHighlight(x, 3, z) : pal.ironMid(x, 3, z), 'metallic_forged');
+        g.set(x, 3, z, isRib ? pal.ironHighlight(x, 3, z) : pal.ironMid(x, 3, z), 'iron');
       }
 
       // Raised cast-iron platter rim walls (gy = 4..5)
@@ -183,7 +183,7 @@ function buildOakBoardAndCastIronPlatter(g, pal) {
         const dOut = roundedRectSDF(x, z, PLATTER_CX, PLATTER_CZ, 19.4 + (y - 4) * 0.5, 14.2 + (y - 4) * 0.5, 5.4);
         const dIn = roundedRectSDF(x, z, PLATTER_CX, PLATTER_CZ, 17.5 + (y - 4) * 0.5, 12.3 + (y - 4) * 0.5, 4.4);
         if (dOut <= 0 && dIn >= 0) {
-          g.set(x, y, z, y === 5 ? pal.ironHighlight(x, y, z) : pal.ironDark(x, y, z), 'metallic_forged');
+          g.set(x, y, z, y === 5 ? pal.ironHighlight(x, y, z) : pal.ironDark(x, y, z), 'iron');
         }
       }
     }
@@ -192,7 +192,7 @@ function buildOakBoardAndCastIronPlatter(g, pal) {
 
 /**
  * Stamps one thick char-striped bone-in lamb leg chop with rosemary-garlic herb
- * crust and protruding frenched ivory bone tip (`matte_voxel`).
+ * crust and protruding frenched ivory bone tip (`timber`).
  */
 function stampLambLegChop(g, cfg, pal) {
   const { cx, cz, yBase, yaw } = cfg;
@@ -235,7 +235,7 @@ function stampLambLegChop(g, cfg, pal) {
         } else {
           col = n > 0.55 ? pal.lambMid(gx, gy, gz) : pal.lambSear(gx, gy, gz);
         }
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, (dy === 4 && n > 0.92) ? 'foliage' : 'plaster');
       }
     }
   }
@@ -253,15 +253,15 @@ function stampLambLegChop(g, cfg, pal) {
       for (let dy = 0; dy <= 1; dy += 1) {
         const gy = Math.min(GRID_H - 2, yBase + 2 + lift + dy);
         const isTipChar = u >= 11 && dy === 1;
-        g.set(gx, gy, gz, isTipChar ? pal.boneChar(gx, gy, gz) : pal.boneIvory(gx, gy, gz));
+        g.set(gx, gy, gz, isTipChar ? pal.boneChar(gx, gy, gz) : pal.boneIvory(gx, gy, gz), 'plaster');
       }
     }
   }
 }
 
 /**
- * Stamps blistered charred cherry tomatoes on the vine (`glazed_ceramic` +
- * `matte_voxel` vine) and a roasted golden garlic bulb (`matte_voxel`).
+ * Stamps blistered charred cherry tomatoes on the vine (`glaze` +
+ * `foliage` vine) and a roasted golden garlic bulb (`plaster`).
  */
 function buildTomatoesAndRoastedGarlic(g, pal) {
   // 1. Charred cherry tomatoes on the vine along the front-left corner of the platter
@@ -271,7 +271,7 @@ function buildTomatoesAndRoastedGarlic(g, pal) {
     [17, 6, 35],
     [21, 6, 34],
   ];
-  strand(g, vinePts, (x, y, z) => pal.vineGreen(x, y, z), 0);
+  strand(g, vinePts, (x, y, z) => pal.vineGreen(x, y, z), 0, 'foliage');
 
   const tomatoes = [
     [11, 5.5, 29],
@@ -293,7 +293,7 @@ function buildTomatoesAndRoastedGarlic(g, pal) {
           const col = isBlister
             ? pal.charBlack(gx, gy, gz)
             : (dy >= 0 ? pal.tomatoBright(gx, gy, gz) : pal.tomatoDeep(gx, gy, gz));
-          g.set(gx, gy, gz, col, 'glazed_ceramic');
+          g.set(gx, gy, gz, col, 'glaze');
         }
       }
     }
@@ -325,15 +325,15 @@ function buildTomatoesAndRoastedGarlic(g, pal) {
         } else {
           col = pal.garlicSkin(gx, gy, gz);
         }
-        g.set(gx, gy, gz, col);
+        g.set(gx, gy, gz, col, 'plaster');
       }
     }
   }
 }
 
 /**
- * Stamps the small hammered copper dipping bowl (`metallic_forged`) filled with
- * glossy vibrant emerald mint sauce (`glazed_ceramic`) on the right oak ledge.
+ * Stamps the small hammered copper dipping bowl (`iron`) filled with
+ * glossy vibrant emerald mint sauce (`glaze`) on the right oak ledge.
  */
 function buildCopperMintSauceBowl(g, pal) {
   const bcx = 52;
@@ -354,14 +354,14 @@ function buildCopperMintSauceBowl(g, pal) {
           const col = isRim
             ? pal.copperBright(x, y, z)
             : (hash3D(x, y, z, 53) > 0.5 ? pal.copperMid(x, y, z) : pal.copperDark(x, y, z));
-          g.set(x, y, z, col, 'metallic_forged');
+          g.set(x, y, z, col, 'brass');
         } else if (y <= 8) {
-          // Glossy emerald-green mint sauce (`glazed_ceramic`)
+          // Glossy emerald-green mint sauce (`glaze`)
           const n = hash3D(x, y, z, 71);
           let col = pal.mintBright(x, y, z);
           if (y === 8 && n > 0.72) col = pal.mintHighlight(x, y, z);
           else if (y <= 6 || n < 0.28) col = pal.mintDeep(x, y, z);
-          g.set(x, y, z, col, 'glazed_ceramic');
+          g.set(x, y, z, col, 'glaze');
         }
       }
     }
@@ -375,6 +375,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   }
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
+  g.materialKeys = ['timber'];
+  g._matIndexByKey = new Map([['timber', 1]]);
 
   const pal = {
     oakDark: paint('timber', 0x5c3c22),
@@ -395,8 +397,8 @@ export function build(id = ASSET_ID, ctx = {}) {
     boneIvory: paint('plaster', 0xf2e8d5),
     boneChar: paint('timber', 0x9c8260),
 
-    herbGreen: paint('glaze', 0x337a2e),
-    vineGreen: paint('timber', 0x2b5e22),
+    herbGreen: paint('plaster', 0x337a2e),
+    vineGreen: paint('plaster', 0x2b5e22),
     garlicGold: paint('plaster', 0xebd07d),
     garlicRoast: paint('timber', 0xb58445),
     garlicSkin: paint('plaster', 0xf0dfc0),

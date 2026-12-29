@@ -33,7 +33,6 @@ const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
-const MAT_WHEEL = 'canal_waterwheel';
 
 const PLAN_A = 72;
 const PLAN_B = 220;
@@ -93,6 +92,12 @@ function roofBand(baseHex, altHex = null) {
   };
 }
 
+const PALETTE_MAT_KEY = new WeakMap();
+function tagMat(fn, key) {
+  if (typeof fn === 'function') PALETTE_MAT_KEY.set(fn, key);
+  return fn;
+}
+
 function makeWatermillMaterials() {
   const oldStoneHex = 0x525c61;
   const mossStoneHex = 0x425b46;
@@ -108,28 +113,34 @@ function makeWatermillMaterials() {
   const shutterHex = 0x355c57;
 
   return {
-    canalBed: stoneBand(0x3a4347, 0x2f373b),
-    oldQuay: stoneBand(oldStoneHex, shadeColorHex(oldStoneHex, 0.86)),
-    mossQuay: stoneBand(mossStoneHex, shadeColorHex(mossStoneHex, 0.88)),
-    newAshlar: stoneBand(newAshlarHex, shadeColorHex(newAshlarHex, 0.92)),
-    newCoping: stoneBand(newCopingHex, shadeColorHex(newCopingHex, 0.94)),
-    plinth: stoneBand(0x4d5559, 0x3f464a),
-    wainscot: stoneBand(wainscotHex, shadeColorHex(wainscotHex, 0.9)),
-    quoin: stoneBand(quoinHex, shadeColorHex(quoinHex, 1.07)),
-    wall: stoneBand(wallHex, shadeColorHex(wallHex, 0.93)),
-    timber: timberBand(darkOakHex),
-    freshOak: timberBand(freshOakHex),
-    plank: timberBand(plankHex),
-    floor1: timberBand(0x755235),
-    floor2: timberBand(0x825c3c),
-    roof: roofBand(roofHex, shadeColorHex(roofHex, 0.85)),
-    roofAlt: roofBand(shadeColorHex(roofHex, 0.84), shadeColorHex(roofHex, 0.76)),
-    shutter: timberBand(shutterHex),
-    cobble: stoneBand(0x6e6960, 0x5e5951),
-    granite: stoneBand(0x9a958c, 0x827d75),
-    iron: timberBand(0x3a414a),
-    brass: timberBand(0xc79a44),
+    canalBed: tagMat(stoneBand(0x3a4347, 0x2f373b), 'stone'),
+    oldQuay: tagMat(stoneBand(oldStoneHex, shadeColorHex(oldStoneHex, 0.86)), 'stone'),
+    mossQuay: tagMat(stoneBand(mossStoneHex, shadeColorHex(mossStoneHex, 0.88)), 'stone'),
+    newAshlar: tagMat(stoneBand(newAshlarHex, shadeColorHex(newAshlarHex, 0.92)), 'ashlar'),
+    newCoping: tagMat(stoneBand(newCopingHex, shadeColorHex(newCopingHex, 0.94)), 'ashlar'),
+    plinth: tagMat(stoneBand(0x4d5559, 0x3f464a), 'ashlar'),
+    wainscot: tagMat(stoneBand(wainscotHex, shadeColorHex(wainscotHex, 0.9)), 'ashlar'),
+    quoin: tagMat(stoneBand(quoinHex, shadeColorHex(quoinHex, 1.07)), 'ashlar'),
+    wall: tagMat(stoneBand(wallHex, shadeColorHex(wallHex, 0.93)), 'plaster'),
+    timber: tagMat(timberBand(darkOakHex), 'timber'),
+    freshOak: tagMat(timberBand(freshOakHex), 'timber'),
+    plank: tagMat(timberBand(plankHex), 'timber'),
+    floor1: tagMat(timberBand(0x755235), 'timber'),
+    floor2: tagMat(timberBand(0x825c3c), 'timber'),
+    roof: tagMat(roofBand(roofHex, shadeColorHex(roofHex, 0.85)), 'tile'),
+    roofAlt: tagMat(roofBand(shadeColorHex(roofHex, 0.84), shadeColorHex(roofHex, 0.76)), 'tile'),
+    shutter: tagMat(timberBand(shutterHex), 'timber'),
+    cobble: tagMat(stoneBand(0x6e6960, 0x5e5951), 'stone'),
+    granite: tagMat(stoneBand(0x9a958c, 0x827d75), 'stone'),
+    iron: tagMat(timberBand(0x3a414a), 'iron'),
+    brass: tagMat(timberBand(0xc79a44), 'brass'),
   };
+}
+
+function resolveFillMat(colFn, mat) {
+  if (mat !== 1 && mat !== undefined && mat !== null) return mat;
+  if (typeof colFn === 'function' && PALETTE_MAT_KEY.has(colFn)) return PALETTE_MAT_KEY.get(colFn);
+  return 'stone';
 }
 
 function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
@@ -137,8 +148,9 @@ function fillSpanX(g, x0, x1, y, z, colFn, mat = 1) {
   const hi = Math.min(g.dimX - 1, Math.max(x0, x1));
   if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
   const isFn = typeof colFn === 'function';
+  const resolvedMat = resolveFillMat(colFn, mat);
   for (let x = lo; x <= hi; x += 1) {
-    g.set(x, y, z, isFn ? colFn(x, y, z) : colFn, mat);
+    g.set(x, y, z, isFn ? colFn(x, y, z) : colFn, resolvedMat);
   }
 }
 
@@ -147,9 +159,10 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
   const by = Math.min(g.dimY - 1, Math.max(y0, y1));
   const az = Math.max(0, Math.min(z0, z1));
   const bz = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  const resolvedMat = resolveFillMat(colFn, mat);
   for (let y = ay; y <= by; y += 1) {
     for (let z = az; z <= bz; z += 1) {
-      fillSpanX(g, x0, x1, y, z, colFn, mat);
+      fillSpanX(g, x0, x1, y, z, colFn, resolvedMat);
     }
   }
 }
@@ -192,13 +205,15 @@ function sculptMillRoof(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 3,
         z <= z1 &&
         Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
       if (edge) {
+        const wallMat = resolveFillMat(wall, 1);
         for (let y = Math.min(plate - 2, low); y <= Math.max(plate + 1, low); y += 1) {
-          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall);
+          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall, wallMat);
         }
         (g.roofSeams ??= []).push([x, z, plate, h]);
       }
+      const coverMat = resolveFillMat(cover, 1);
       for (let y = low; y <= h; y += 1) {
-        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover);
+        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover, coverMat);
       }
     }
   }
@@ -534,10 +549,10 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   fillBox(g, 62, 0, 118, a - 1, 25, 130, m.newAshlar);
   // Diagonal oak knee-braces supporting bridge spans over bypass & wheel-race channels
   for (const bz of [120, 128]) {
-    strand(g, [[17, 17, bz], [23, 25, bz]], m.timber, 1);
-    strand(g, [[29, 17, bz], [23, 25, bz]], m.timber, 1);
-    strand(g, [[37, 15, bz], [46, 25, bz]], m.timber, 1);
-    strand(g, [[62, 15, bz], [53, 25, bz]], m.timber, 1);
+    strand(g, [[17, 17, bz], [23, 25, bz]], m.timber, 1, 'timber');
+    strand(g, [[29, 17, bz], [23, 25, bz]], m.timber, 1, 'timber');
+    strand(g, [[37, 15, bz], [46, 25, bz]], m.timber, 1, 'timber');
+    strand(g, [[62, 15, bz], [53, 25, bz]], m.timber, 1, 'timber');
   }
   fillBox(g, 11, 26, 118, a - 1, 27, 130, m.freshOak);
   // Anti-slip transverse deck cleats
@@ -555,8 +570,8 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // 2) Longitudinal Waterside Maintenance Catwalk along Divider Wall (x = 27..38, z = 38..118, deck gy = 26..27)
   // Cantilevered 2 cells west over bypass with diagonal oak knee-braces anchored into grounded divider wall
   for (let pz = 44; pz <= 112; pz += 17) {
-    strand(g, [[29, 19, pz], [26, 25, pz]], m.timber, 1);
-    strand(g, [[36, 19, pz], [38, 25, pz]], m.timber, 1);
+    strand(g, [[29, 19, pz], [26, 25, pz]], m.timber, 1, 'timber');
+    strand(g, [[36, 19, pz], [38, 25, pz]], m.timber, 1, 'timber');
   }
   fillBox(g, 26, 26, 36, 38, 27, 118, m.freshOak);
   for (let cz = 40; cz <= 114; cz += 7) {
@@ -573,8 +588,8 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   }
 
   // 3) Upstream Sluice Maintenance Cross-Walk (z = 36..45, x = 28..64, north of wheel sweep z >= 59!)
-  strand(g, [[39, 17, 40], [47, 25, 40]], m.timber, 1);
-  strand(g, [[61, 17, 40], [53, 25, 40]], m.timber, 1);
+  strand(g, [[39, 17, 40], [47, 25, 40]], m.timber, 1, 'timber');
+  strand(g, [[61, 17, 40], [53, 25, 40]], m.timber, 1, 'timber');
   fillBox(g, 28, 26, 36, 64, 27, 45, m.freshOak);
   fillBox(g, 38, 35, 44, 63, 36, 45, m.timber);
   for (const px of [39, 50, 62]) {
@@ -591,26 +606,26 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   fillBox(g, 59, wy - 2, wz - 2, a + 5, wy + 2, wz + 2, m.iron, MAT_METAL);
 
   // Isolated 'canal_waterwheel' submesh: hub at x = 43..58 (touches stationary axle ONLY at x = 58/59!)
-  fillBox(g, 43, wy - 3, wz - 3, 58, wy + 3, wz + 3, m.iron, MAT_WHEEL);
+  fillBox(g, 43, wy - 3, wz - 3, 58, wy + 3, wz + 3, m.iron, 'iron');
   for (let dy = -wr; dy <= wr; dy += 1) {
     for (let dz = -wr; dz <= wr; dz += 1) {
       const dist = Math.hypot(dy, dz);
       // Shroud rings & refitted bright white-oak stepped paddle buckets (x = 44..57)
       if (dist >= wr - 4 && dist <= wr - 1.5) {
-        fillSpanX(g, 45, 56, wy + dy, wz + dz, m.timber, MAT_WHEEL);
+        fillSpanX(g, 45, 56, wy + dy, wz + dz, m.timber, 'timber');
       }
       if (dist > wr - 1.5 && dist <= wr + 0.4) {
         const angIdx = Math.round(((Math.atan2(dy, dz) + Math.PI) * 10) / Math.PI);
         if (angIdx % 2 === 0) {
-          fillSpanX(g, 44, 57, wy + dy, wz + dz, m.freshOak, MAT_WHEEL);
+          fillSpanX(g, 44, 57, wy + dy, wz + dz, m.freshOak, 'timber');
         }
       } else if (
         dist > 3.5 &&
         dist < wr - 4 &&
         (Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1)
       ) {
-        fillSpanX(g, 46, 47, wy + dy, wz + dz, m.timber, MAT_WHEEL);
-        fillSpanX(g, 54, 55, wy + dy, wz + dz, m.timber, MAT_WHEEL);
+        fillSpanX(g, 46, 47, wy + dy, wz + dz, m.timber, 'timber');
+        fillSpanX(g, 54, 55, wy + dy, wz + dz, m.timber, 'timber');
       }
     }
   }
@@ -718,16 +733,16 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // Half-timber vertical bay posts (+2 cells proud) & diagonal knee-braces across all 4 walls
   for (const bx of [82, 114, 176, 210]) {
     fillBox(g, bx - 1, GRADE + 18, d + 1, bx + 1, PLATE - 4, d + 2, m.timber);
-    strand(g, [[bx - 1, PLATE - 14, d + 2], [bx - 8, PLATE - 6, d + 2]], m.timber);
-    strand(g, [[bx + 1, PLATE - 14, d + 2], [bx + 8, PLATE - 6, d + 2]], m.timber);
+    strand(g, [[bx - 1, PLATE - 14, d + 2], [bx - 8, PLATE - 6, d + 2]], m.timber, 0, 'timber');
+    strand(g, [[bx + 1, PLATE - 14, d + 2], [bx + 8, PLATE - 6, d + 2]], m.timber, 0, 'timber');
   }
   for (const bx of [84, 116, 174, 208]) {
     fillBox(g, bx - 1, floor2 + 2, c - 2, bx + 1, PLATE - 4, c - 1, m.timber);
-    strand(g, [[bx, PLATE - 14, c - 2], [bx + (bx < mid ? 7 : -7), PLATE - 6, c - 2]], m.timber);
+    strand(g, [[bx, PLATE - 14, c - 2], [bx + (bx < mid ? 7 : -7), PLATE - 6, c - 2]], m.timber, 0, 'timber');
   }
   for (const bz of [36, 64, 104, 136]) {
     fillBox(g, a - 2, floor2 + 2, bz - 1, a - 1, PLATE - 4, bz + 1, m.timber);
-    strand(g, [[a - 2, PLATE - 14, bz], [a - 2, PLATE - 6, bz + (bz < 86 ? 7 : -7)]], m.timber);
+    strand(g, [[a - 2, PLATE - 14, bz], [a - 2, PLATE - 6, bz + (bz < 86 ? 7 : -7)]], m.timber, 0, 'timber');
   }
   for (const bz of [34, 62, 108, 136]) {
     fillBox(g, b + 1, GRADE + 18, bz - 1, b + 2, PLATE - 4, bz + 1, m.timber);
@@ -818,14 +833,15 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    * 6. Front Elevation (z = d = 144): Stepped Piers, Gallows-Braced Canopy,
    *    New-Harvest Mill Plaque & 5 Glazed Casement Windows (#3..#7)
    * ======================================================================== */
-  const frontWall = wallFrame(g, 'front', d);
+  const _frontWallRaw = wallFrame(g, 'front', d);
+  const frontWall = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _frontWallRaw(u0, v0, d0, u1, v1, d1, color, key);
   steppedPier(frontWall, { center: 124, base: GRADE, spring: 56, half: 3, stone: m.wainscot, trim: m.newAshlar });
   steppedPier(frontWall, { center: 168, base: GRADE, spring: 56, half: 3, stone: m.wainscot, trim: m.newAshlar });
 
   // Gallows-braced entrance hood above y = 58 + carved "新麦开磨" millstone wooden plaque
   for (const px of [124, 168]) {
     fillBox(g, px - 2, 59, d + 1, px + 2, 62, d + 13, m.timber);
-    strand(g, [[px, 48, d + 2], [px, 59, d + 11]], m.timber, 1);
+    strand(g, [[px, 48, d + 2], [px, 59, d + 11]], m.timber, 1, 'timber');
   }
   fillBox(g, 121, 60, d + 1, 171, 62, d + 13, m.freshOak);
   for (let r = 0; r <= 6; r += 1) {
@@ -853,7 +869,8 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
    * 7. Rear Elevation (z = c = 28): Gear-Service Stone Archway, Stepped
    *    Buttresses, Iron Dust-Vent Grille, Downspout & 4 Glazed Windows (#8..#11)
    * ======================================================================== */
-  const rearWall = wallFrame(g, 'rear', c);
+  const _rearWallRaw = wallFrame(g, 'rear', c);
+  const rearWall = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => _rearWallRaw(u0, v0, d0, u1, v1, d1, color, key);
   steppedPier(rearWall, { center: 124, base: GRADE, spring: 38, half: 3, stone: m.wainscot, trim: m.newAshlar });
   steppedPier(rearWall, { center: 164, base: GRADE, spring: 38, half: 3, stone: m.wainscot, trim: m.newAshlar });
 
@@ -861,7 +878,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
     const archTop = 38 + Math.floor(Math.sqrt(Math.max(0, 15 * 15 - dx * dx)));
     clearRegion(g, 144 + dx, GRADE, c - 2, 144 + dx, archTop, c + 2);
     const doorCol = dx === 0 ? m.iron : m.plank;
-    const doorMat = dx === 0 ? MAT_METAL : 1;
+    const doorMat = dx === 0 ? MAT_METAL : 'timber';
     fillBox(g, 144 + dx, GRADE, c + 2, 144 + dx, archTop, c + 3, doorCol, doorMat);
   }
   archRing(rearWall, {
@@ -946,7 +963,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
   // 2F Projecting Timber Sack-Hoist Lucarne Hood (挑出吊粮木阁, x = 221..231, z = 76..96, gy = 70..107)
   for (const cz of [78, 94]) {
     fillBox(g, b + 1, floor2 + 2, cz - 1, b + 6, floor2 + 5, cz + 1, m.timber);
-    strand(g, [[b + 2, floor2 - 2, cz], [b + 9, floor2 + 6, cz]], m.timber, 1);
+    strand(g, [[b + 2, floor2 - 2, cz], [b + 9, floor2 + 6, cz]], m.timber, 1, 'timber');
   }
   fillBox(g, b + 1, floor2 + 6, 76, b + 10, floor2 + 8, 96, m.freshOak);
   fillBox(g, b + 1, floor2 + 9, 76, b + 10, floor2 + 31, 78, m.wall);
@@ -1146,8 +1163,7 @@ function _buildRoomKitBase(id = spec.id, ctx = {}) {
     for (let i = 1; i < buf.positions.length; i += 3) {
       buf.positions[i] += ORIGIN_Y;
     }
-    if (buf.materialKey === MAT_WHEEL) {
-      buf.name = 'canal_waterwheel';
+    if (buf.name === 'canal_waterwheel') {
       if (h.object3D.children?.[bi]) {
         h.object3D.children[bi].name = 'canal_waterwheel';
         ensureKineticNodeCompat(h.object3D, h.object3D.children[bi]);

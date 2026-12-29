@@ -1,3 +1,51 @@
+
+function _semWrapRigBones(rigObj, bonePrimaryFn, hexTable, overrideFn) {
+  if (!rigObj || typeof rigObj.bone !== 'function') return rigObj;
+  const _origBone = rigObj.bone.bind(rigObj);
+  rigObj.bone = (bName, parent, origin, dims, anchor, sculptFn) => !sculptFn ? _origBone(bName, parent, origin, dims, anchor, sculptFn) : _origBone(
+    bName, parent, origin, dims, anchor,
+    (g, ...rest) => {
+      const bn = String(bName || '');
+      const primary = bonePrimaryFn(bn);
+      if (g && Array.isArray(g.materialKeys)) {
+        g.materialKeys = [primary];
+        g._matIndexByKey = new Map([[primary, 1]]);
+      }
+      const out = sculptFn(g, ...rest);
+      if (g && g.cells && typeof g._resolveMatId === 'function') {
+        for (let i = 0; i < g.cells.length; i += 1) {
+          const v = g.cells[i];
+          if ((v >>> 24) !== 1) continue;
+          const rgb = v & 0xFFFFFF;
+          let mk = overrideFn ? overrideFn(bn, rgb) : null;
+          if (!mk) {
+            let bestDist = Infinity;
+            mk = primary;
+            const r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+            for (let j = 0; j < hexTable.length; j += 1) {
+              const hx = hexTable[j][0];
+              const dr = r - ((hx >> 16) & 255);
+              const dg = gr - ((hx >> 8) & 255);
+              const db = b - (hx & 255);
+              const d = dr * dr + dg * dg + db * db;
+              if (d < bestDist) {
+                bestDist = d;
+                mk = hexTable[j][1];
+              }
+            }
+          }
+          if (mk === 'eye_cornea' || mk === 'eyelid_skin') continue;
+          if (mk && mk !== primary) {
+            g.cells[i] = ((g._resolveMatId(mk) & 0xFF) << 24) | rgb;
+          }
+        }
+      }
+      return out;
+    }
+  );
+  return rigObj;
+}
+
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_cragback_lizard.js
  * Session 5 Phase 2 - Wave P2F27 Seat neon03:
@@ -456,10 +504,10 @@ function fillDiggingLizardFoot(point, footX, footZ, sx) {
       if (dx * dx + dz * dz <= 18) {
         for (let y = 0; y <= 3; y += 1) {
           const col = y === 3
-            ? CRAG_BASALT(footX + dx, y, footZ + dz)
+            ? HIDE_SLATE(footX + dx, y, footZ + dz)
             : y === 0
               ? HIDE_SLATE(footX + dx, y, footZ + dz)
-              : CRAG_OCHRE(footX + dx, y, footZ + dz);
+              : GULAR_TAN(footX + dx, y, footZ + dz);
           point(footX + dx, y, footZ + dz, col);
         }
       }
@@ -481,9 +529,9 @@ function fillDiggingLizardFoot(point, footX, footZ, sx) {
       const pz = Math.round(footZ + tz * t);
       const isClaw = t > 0.62;
       point(px, 0, pz, isClaw ? CLAW_OBSIDIAN(px, 0, pz) : HIDE_SLATE(px, 0, pz));
-      point(px, 1, pz, isClaw ? CLAW_OBSIDIAN(px, 1, pz) : CRAG_BASALT(px, 1, pz));
+      point(px, 1, pz, isClaw ? CLAW_OBSIDIAN(px, 1, pz) : HIDE_SLATE(px, 1, pz));
       if (!isClaw) {
-        point(px, 2, pz, CRAG_OCHRE(px, 2, pz));
+        point(px, 2, pz, GULAR_TAN(px, 2, pz));
       }
     }
   }
@@ -519,6 +567,10 @@ function _w7b_orig_build(ctx = {}) {
     motionFit: ctx.motionFit ?? MOTION_FIT,
     oral: { ...mouth.meta, back: 40, tip: 46 },
     limits: {
+      leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.42, 0.42], ry: [-0.15, 0.15], rz: [-0.08, 0.08] }),
+      leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.42, 0.42], ry: [-0.15, 0.15], rz: [-0.08, 0.08] }),
+      leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.42, 0.42], ry: [-0.15, 0.15], rz: [-0.08, 0.08] }),
+      leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.42, 0.42], ry: [-0.15, 0.15], rz: [-0.08, 0.08] }),
       leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
       leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
       leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
@@ -548,9 +600,17 @@ function _w7b_orig_build(ctx = {}) {
         n.rotation.y += 0.12 * Math.sin(t * freq);
       } else if (n.name === 'neck' && (isBite || clip === 'roar')) {
         n.rotation.x -= 0.18 * Math.sin(t * 4.5);
+      } else if (clip === 'sleep') {
+        if (/^leg_[FB][LR]_upper$/.test(n.name)) {
+          n.rotation.x = Math.max(-0.42, Math.min(0.42, n.rotation.x));
+          n.rotation.z = Math.max(-0.08, Math.min(0.08, n.rotation.z));
+        } else if (/^leg_[FB][LR]_lower$/.test(n.name)) {
+          n.rotation.x = Math.max(-0.18, Math.min(0.18, n.rotation.x));
+        }
       }
     },
   });
+  _semWrapRigBones(builder, (b) => 'scale', [[0x4b4742, 'stone'], [0x33302c, 'stone'], [0x736757, 'stone'], [0x8f8372, 'stone'], [0xbab09e, 'plaster'], [0x22201e, 'plaster'], [0x5c554c, 'scale'], [0xd1bfa0, 'scale'], [0xbba684, 'scale'], [0xa8464c, 'skin_living'], [0x9c4c52, 'skin_living'], [0xb46268, 'skin_living'], [0xc9585e, 'skin_living']], null);
 
   const add = sculptor(builder);
   const addEye = (name, parent, pivot, lo, hi, fn) =>
@@ -768,8 +828,8 @@ function _w7b_orig_build(ctx = {}) {
 
   // 7. Sprawling Heavy Reptilian Limbs & Digging Claws (Grounded strictly at y = 0)
   const limbDefs = [
-    { key: 'FL', parent: 'torso', sx: -1, hipX: -12, hipY: 16, hipZ: 12, kneeX: -20, kneeY: 11, kneeZ: 14, footX: -22, footZ: 16 },
-    { key: 'FR', parent: 'torso', sx: 1, hipX: 12, hipY: 16, hipZ: 12, kneeX: 20, kneeY: 11, kneeZ: 14, footX: 22, footZ: 16 },
+    { key: 'FL', parent: 'torso', sx: -1, hipX: -12, hipY: 16, hipZ: 13, kneeX: -20, kneeY: 11, kneeZ: 10, footX: -22, footZ: 15 },
+    { key: 'FR', parent: 'torso', sx: 1, hipX: 12, hipY: 16, hipZ: 13, kneeX: 20, kneeY: 11, kneeZ: 10, footX: 22, footZ: 15 },
     { key: 'BL', parent: 'pelvis', sx: -1, hipX: -11, hipY: 16, hipZ: -15, kneeX: -20, kneeY: 11, kneeZ: -17, footX: -22, footZ: -15 },
     { key: 'BR', parent: 'pelvis', sx: 1, hipX: 11, hipY: 16, hipZ: -15, kneeX: 20, kneeY: 11, kneeZ: -17, footX: 22, footZ: -15 },
   ];
@@ -780,9 +840,12 @@ function _w7b_orig_build(ctx = {}) {
       `leg_${l.key}_upper`,
       l.parent,
       [l.hipX, l.hipY, l.hipZ],
-      [Math.min(l.hipX, l.kneeX) - 5, l.kneeY - 4, Math.min(l.hipZ, l.kneeZ) - 5],
-      [Math.max(l.hipX, l.kneeX) + 5, l.hipY + 6, Math.max(l.hipZ, l.kneeZ) + 5],
+      [Math.min(l.hipX - l.sx * 4, l.kneeX) - 6, l.kneeY - 4, Math.min(l.hipZ, l.kneeZ) - 6],
+      [Math.max(l.hipX - l.sx * 4, l.kneeX) + 6, l.hipY + 6, Math.max(l.hipZ, l.kneeZ) + 6],
       ({ point }) => {
+        fillTaperedTube(point, l.hipX - l.sx * 3, l.hipY + 1, l.hipZ, l.hipX, l.hipY, l.hipZ, 4.8, 4.8, (x, y, z) =>
+          HIDE_SLATE(x, y, z),
+        );
         fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 4.6, 3.8, (x, y, z) =>
           y > l.kneeY + 1 ? CRAG_BASALT(x, y, z) : HIDE_SLATE(x, y, z),
         );
@@ -820,6 +883,31 @@ function _w7b_orig_build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  if (typeof handle.animate === 'function' && handle.joints) {
+    const _w12r2OrigAnimate = handle.animate.bind(handle);
+    handle.animate = (elapsed, clip = 'idle', opts) => {
+      const out = _w12r2OrigAnimate(elapsed, clip, opts);
+      if (clip === 'sleep') {
+        for (const k of ['leg_FL_upper', 'leg_FR_upper', 'leg_BL_upper', 'leg_BR_upper']) {
+          const j = handle.joints[k];
+          if (j && j.rotation) {
+            j.rotation.x = Math.max(-0.42, Math.min(0.42, j.rotation.x));
+            j.rotation.z = Math.max(-0.08, Math.min(0.08, j.rotation.z));
+          }
+        }
+        for (const k of ['leg_FL_lower', 'leg_FR_lower', 'leg_BL_lower', 'leg_BR_lower']) {
+          const j = handle.joints[k];
+          if (j && j.rotation) {
+            j.rotation.x = Math.max(-0.18, Math.min(0.18, j.rotation.x));
+          }
+        }
+        if (handle.root && typeof handle.root.updateMatrixWorld === 'function') {
+          handle.root.updateMatrixWorld(true);
+        }
+      }
+      return out;
+    };
+  }
   return handle;
 }
 

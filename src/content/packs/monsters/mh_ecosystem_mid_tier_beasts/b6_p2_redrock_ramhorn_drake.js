@@ -538,6 +538,72 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     });
   };
+
+  // I6-W12 canonical PBR multi-material bone wrapper (preserves eye_cornea & eyelid_skin slots > 1)
+  const _w12OrigBone_rigHandle = rigHandle.bone.bind(rigHandle);
+  const _w12PrimaryMat = (b) => {
+    return (b.includes('horn') || b.includes('claw')) ? 'plaster' : (b.includes('torso') || b.includes('spine')) ? 'stone' : 'scale';
+  };
+  const _w12PalMap = [
+    [0xf2ead6, 'plaster', 'oral'],
+    [0x261f1d, 'plaster', 'foot_claw'],
+    [0x3f3430, 'plaster', 'foot_claw'],
+    [0x451a1e, 'skin_living', 'oral'],
+    [0x873c44, 'skin_living', 'oral'],
+    [0x2e2420, 'skin_living', 'oral'],
+    [0xc96870, 'skin_living', 'oral'],
+    [0x6b281c, 'scale', null],
+    [0x993e28, 'scale', null],
+    [0xba5738, 'scale', null],
+    [0x7e3422, 'scale', null],
+    [0xd9b37c, 'scale', null],
+    [0xe8cca0, 'scale', null],
+    [0x3b1a14, 'scale', null],
+    [0x5c3624, 'stone', 'ridge'],
+    [0xc97b4b, 'stone', 'ridge'],
+  ];
+  const _w12Nearest = (rgb, b) => {
+    if (b.includes('horn') || b.includes('claw')) return 'plaster';
+    const isOral = b === 'head' || b === 'jaw';
+    const isRidge = b.includes('torso') || b.includes('spine');
+    const isFoot = b.includes('foot') || b.includes('paw');
+    const r = (rgb >>> 16) & 0xff, gr = (rgb >>> 8) & 0xff, bl = rgb & 0xff;
+    let bestD = 1e9, bestM = _w12PrimaryMat(b);
+    for (let j = 0; j < _w12PalMap.length; j += 1) {
+      const e = _w12PalMap[j];
+      if (e[2] === 'oral' && !isOral) continue;
+      if (e[2] === 'ridge' && !isRidge) continue;
+      if (e[2] === 'foot_claw' && !isFoot) continue;
+      const hx = e[0];
+      const dr = r - ((hx >>> 16) & 0xff), dg = gr - ((hx >>> 8) & 0xff), db = bl - (hx & 0xff);
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; bestM = e[1]; }
+    }
+    return bestM;
+  };
+  const _w12Classify = (g, b) => {
+    const cells = g?.cells;
+    if (!cells) return;
+    const pm = _w12PrimaryMat(b);
+    const len = cells.length;
+    for (let i = 0; i < len; i += 1) {
+      const v = cells[i];
+      if (!v || ((v >>> 24) !== 1)) continue;
+      const rgb = v & 0xffffff;
+      const mk = _w12Nearest(rgb, b);
+      if (mk && mk !== pm) cells[i] = (g._resolveMatId(mk) << 24) | rgb;
+    }
+  };
+  rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) =>
+    (!dims || typeof drawFn !== 'function')
+      ? _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, drawFn)
+      :     _w12OrigBone_rigHandle(boneName, parentName, pivot, dims, origin, (g) => {
+      const pm = _w12PrimaryMat(boneName);
+      g.materialKeys = [pm];
+      g._matIndexByKey = new Map([[pm, 1]]);
+      if (typeof drawFn === 'function') drawFn(g);
+      _w12Classify(g, boneName);
+    });
   const part = sculptor(rigHandle);
 
   // --------------------------------------------------------------------------

@@ -227,6 +227,27 @@ function carveAstralWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
+  const _fnMats = new WeakMap([
+    [PALETTE.obsidianSlate, 'ashlar'],
+    [PALETTE.astralIndigo, 'tile'],
+    [PALETTE.astralBlue, 'glaze'],
+    [PALETTE.marbleDark, 'ashlar'],
+    [PALETTE.marbleMid, 'ashlar'],
+    [PALETTE.marbleLight, 'ashlar'],
+    [PALETTE.marbleIvory, 'ashlar'],
+    [PALETTE.bronzeDark, 'metal'],
+    [PALETTE.bronzeBright, 'brass'],
+    [PALETTE.patinaTeal, 'metal'],
+  ]);
+  const _resolveMat = (color, mat) => {
+    if (mat !== undefined && mat !== 1 && mat !== 'matte' && mat !== 'matte_voxel') return mat;
+    if (typeof color === 'function') return _fnMats.get(color) ?? 'ashlar';
+    return 'ashlar';
+  };
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, color, mat) => _origSet(x, y, z, color, _resolveMat(color, mat));
+  g.box = (x0, y0, z0, x1, y1, z1, color, mat) => _origBox(x0, y0, z0, x1, y1, z1, color, _resolveMat(color, mat));
   const paneRecords = [];
   const clothRecords = [];
 

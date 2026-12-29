@@ -21,6 +21,22 @@ export const spec = Object.freeze({
   serving: Object.freeze({ portions: 4, style: 'chilled_platter' }),
 });
 
+export const furnishingMeta = Object.freeze({
+  dryShellOnly: true,
+  initialVolumeLiters: 0,
+  defaultRecipe: 'horseradish_mustard_cream',
+  fluidContainers: Object.freeze([
+    Object.freeze({
+      id: 'pewter_mustard_pot',
+      closedShell: true,
+      initialMass: 0,
+      initialVolumeLiters: 0,
+      defaultRecipe: 'horseradish_mustard_cream',
+    }),
+  ]),
+  interactionSockets: Object.freeze([]),
+});
+
 export const atomicSpec = Object.freeze({
   version: 1,
   item: Object.freeze({
@@ -81,13 +97,13 @@ function buildSlatePlatter(g, isLod1) {
     [58, 64, 37, 42],
   ];
   for (const [x0, x1, z0, z1] of grips) {
-    g.box(x0, 0, z0, x1, 3, z1, iron, 'hammered_iron');
+    g.box(x0, 0, z0, x1, 3, z1, iron, 'iron');
     // Raised iron corner lip clamping the slate
     const lx0 = x0 < 35 ? x0 : x1 - 2;
     const lx1 = x0 < 35 ? x0 + 2 : x1;
     const lz0 = z0 < 24 ? z0 : z1 - 2;
     const lz1 = z0 < 24 ? z0 + 2 : z1;
-    g.box(lx0, 4, lz0, lx1, 4, lz1, gunmetal, 'hammered_iron');
+    g.box(lx0, 4, lz0, lx1, 4, lz1, gunmetal, 'iron');
   }
 
   // Twin blackened-iron riveted end handles on -X and +X ends
@@ -105,7 +121,7 @@ function buildSlatePlatter(g, isLod1) {
       4,
       31,
       gunmetal,
-      'hammered_iron'
+      'iron'
     );
 
     // Forged arched bar handle
@@ -121,12 +137,12 @@ function buildSlatePlatter(g, isLod1) {
       ],
       iron,
       0.85,
-      'hammered_iron'
+      'iron'
     );
 
     if (!isLod1) {
       for (const rz of [18, 23, 29]) {
-        g.set(plateX - side, 5, rz, rivetSteel, 'hammered_iron');
+        g.set(plateX - side, 5, rz, rivetSteel, 'iron');
       }
     }
   }
@@ -160,7 +176,7 @@ function buildSmokedArcticChar(g, isLod1) {
         for (let y = 4; y <= colTop; y += 1) {
           // Dark wood-smoked silvery skin layer on bottom (y = 4)
           if (y === 4) {
-            g.set(x, y, z, (x + z) % 2 === 0 ? 0x353a42 : 0x4b535e, 1);
+            g.set(x, y, z, (x + z) % 2 === 0 ? 0x353a42 : 0x4b535e, 'scale');
             continue;
           }
 
@@ -171,7 +187,7 @@ function buildSmokedArcticChar(g, isLod1) {
             if (rnd > 0.72) glazeCol = 0xdb6628;
             else if (rnd < 0.25) glazeCol = 0x912c14;
             else if (Math.abs(dz) > 0.75) glazeCol = 0x732312;
-            g.set(x, y, z, glazeCol, 'glazed_ceramic');
+            g.set(x, y, z, glazeCol, 'glaze');
             continue;
           }
 
@@ -181,14 +197,14 @@ function buildSmokedArcticChar(g, isLod1) {
           if (stripe) fleshCol = rnd > 0.5 ? 0xf2a182 : 0xf5baa0;
           else if (rnd > 0.6) fleshCol = 0xe86448;
           else if (rnd < 0.25) fleshCol = 0xc23c29;
-          g.set(x, y, z, fleshCol, 1);
+          g.set(x, y, z, fleshCol, 'plaster');
         }
 
         // Fine cracked pepper & herb flecks atop glaze (LOD0 only)
         if (!isLod1 && !isGap && u > 0.15 && u < 0.85 && Math.abs(dz) < 0.65) {
           const fh = hash01(x, colTop + 1, z, 103 + si * 5);
           if (fh > 0.88) {
-            g.set(x, colTop + 1, z, fh > 0.94 ? 0x3b7a32 : 0x29211d, 1);
+            g.set(x, colTop + 1, z, fh > 0.94 ? 0x3b7a32 : 0x29211d, 'foliage');
           }
         }
       }
@@ -206,15 +222,15 @@ function buildGarnishesAndSides(g, isLod1) {
   ];
   for (let i = 0; i < pineSprays.length; i += 1) {
     const pts = pineSprays[i];
-    strand(g, pts, 0x2c5433, 0, 1);
+    strand(g, pts, 0x2c5433, 0, 'foliage');
     for (const [px, py, pz] of pts) {
       const rx = Math.round(px);
       const ry = Math.round(py);
       const rz = Math.round(pz);
-      g.set(rx + 1, ry, rz - 1, 0x3d6e45, 1);
-      g.set(rx - 1, ry, rz + 1, 0x204026, 1);
+      g.set(rx + 1, ry, rz - 1, 0x3d6e45, 'foliage');
+      g.set(rx - 1, ry, rz + 1, 0x204026, 'foliage');
       if (!isLod1) {
-        g.set(rx, ry + 1, rz, 0x4b8254, 1);
+        g.set(rx, ry + 1, rz, 0x4b8254, 'foliage');
       }
     }
   }
@@ -240,10 +256,10 @@ function buildGarnishesAndSides(g, isLod1) {
         [15, 5, 32],
       ];
   for (const [jx, jy, jz] of berries) {
-    g.set(jx, jy, jz, 0x2e3b5c, 1);
-    g.set(jx + 1, jy, jz, 0x455780, 1);
+    g.set(jx, jy, jz, 0x2e3b5c, 'foliage');
+    g.set(jx + 1, jy, jz, 0x455780, 'foliage');
     if (!isLod1) {
-      g.set(jx, jy + 1, jz, 0x6b7fa8, 1);
+      g.set(jx, jy + 1, jz, 0x6b7fa8, 'foliage');
     }
   }
 
@@ -264,7 +280,7 @@ function buildGarnishesAndSides(g, isLod1) {
       1.4,
       1.6,
       (x, y, z) => (y >= 6 ? 0xf5e8ee : (x + z) % 2 === 0 ? 0xd9a8bc : 0xb36d89),
-      1
+      'plaster'
     );
   }
 
@@ -283,7 +299,7 @@ function buildGarnishesAndSides(g, isLod1) {
         const dimple = (x - w.x0) % 2 === 1 && (z - w.z0) % 2 === 1;
         let col = dimple ? 0x52341d : h > 0.5 ? 0x7d5535 : 0x6b462a;
         if (!isLod1 && !dimple && h > 0.88) col = 0xc9b082;
-        g.set(x, w.y, z, col, 1);
+        g.set(x, w.y, z, col, 'plaster');
       }
     }
   }
@@ -308,7 +324,7 @@ function buildPewterMustardPot(g, isLod1) {
       [10, 5.2],
     ],
     pewter,
-    'hammered_iron'
+    'iron'
   );
 
   // Small forged pewter thumb-handle loop on +X side
@@ -322,24 +338,18 @@ function buildPewterMustardPot(g, isLod1) {
     ],
     pewter,
     0.55,
-    'hammered_iron'
+    'iron'
   );
 
-  // Hollow interior and fill with swirled horseradish-mustard cream
+  // Rule #9: keep pewter mustard pot cavity 100% dry hollow (no baked static cream fill)
   for (let y = 6; y <= 11; y += 1) {
     for (let z = cz - 5; z <= cz + 5; z += 1) {
       for (let x = cx - 5; x <= cx + 5; x += 1) {
         const r = Math.hypot(x - cx, z - cz);
         if (r <= 3.7) {
           g.clear(x, y, z);
-          if (y <= 9 || (y === 10 && r <= 2.2)) {
-            const h = hash01(x, y, z, 167);
-            let col = h > 0.55 ? 0xf5e8b5 : h > 0.25 ? 0xe8d084 : 0xfcf5d8;
-            if (!isLod1 && y >= 9 && h > 0.85) col = 0x5c3e1d;
-            g.set(x, y, z, col, 'glazed_ceramic');
-          }
         } else if (y === 10 && r <= 5.3) {
-          g.set(x, y, z, brightPewter, 'hammered_iron');
+          g.set(x, y, z, brightPewter, 'metal');
         }
       }
     }
@@ -349,6 +359,8 @@ function buildPewterMustardPot(g, isLod1) {
 export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(70, 16, 48, VS);
+  g.materialKeys = ['stone'];
+  g._matIndexByKey = new Map([['stone', 1]]);
 
   buildSlatePlatter(g, isLod1);
   buildSmokedArcticChar(g, isLod1);
@@ -358,11 +370,13 @@ export function build(id = entryId, ctx = {}) {
   const handle = finish(id, g, ctx, {
     spec,
     atomicSpec,
+    furnishingMeta,
     groundOffsetY: 0,
     kineticParts: [],
   });
   handle.spec = spec;
   handle.atomicSpec = atomicSpec;
+  handle.furnishingMeta = furnishingMeta;
   handle.groundOffsetY = 0;
   handle.kineticParts = [];
   return handle;
