@@ -125,6 +125,34 @@ var _perf_spikes_50ms: int = 0
 var _perf_overlay_last_refresh_usec: int = 0
 var _perf_last_live_receipt: Dictionary = {}
 
+# Zero-GC reused Living Ecosystem 9-guild stimuli scratch state (WP-ECOLOGY-LIVE)
+var _guild_treasure_nodes_scratch: Array = []
+var _guild_chase_targets_scratch: Array = []
+var _guild_perch_nodes_scratch: Array = []
+var _guild_stimuli_scratch: Dictionary = {
+	"day_phase01": 0.5,
+	"hour": 12.0,
+	"weather": "clear",
+	"is_raining": false,
+	"player_pos": Vector3.ZERO,
+	"player_velocity": Vector3.ZERO,
+	"player_speed": 0.0,
+	"player_splashing": false,
+	"threat_pos": null,
+	"threat_level01": 0.0,
+	"nearby_fire_pos": null,
+	"nearby_water_pos": null,
+	"insect_prey_pos": null,
+	"treasure_nodes": [],
+	"moving_chase_targets": [],
+	"flower_or_perch_nodes": [],
+}
+var _guild_last_viewer_pos: Vector3 = Vector3.ZERO
+var _guild_has_last_viewer_pos: bool = false
+var _ecology_terrain_bound_id: int = 0
+var _ecology_terrain_streamer_bound_id: int = 0
+var _ecology_world_stream_bound_id: int = 0
+
 
 func get_service_id() -> StringName:
 	return &"world_presentation"
@@ -1233,6 +1261,102 @@ func step_ambient_vfx(delta: float) -> void:
 			w.vfx_pool.spawn_routed_effect("rain_snow", sky_pos, Vector3.DOWN, Vector3(0.8, -6.0, 0.0), 1.0, 20, -1)
 
 
+func populate_guild_stimuli(
+	sim_state: Dictionary,
+	delta: float,
+	viewer_pos: Vector3,
+	viewer_vel: Vector3 = Vector3.ZERO,
+	eco_node: Node = null
+) -> Dictionary:
+	var hour_f: float = fposmod(float(sim_state.get("hour", 12.0)), 24.0)
+	var weather_id: String = str(sim_state.get("weather", _weather_mode_id)).strip_edges().to_lower()
+	if weather_id.is_empty():
+		weather_id = "clear"
+	var eff_vel: Vector3 = viewer_vel
+	if eff_vel.length_squared() <= 1e-6 and _guild_has_last_viewer_pos and delta > 1e-4:
+		eff_vel = (viewer_pos - _guild_last_viewer_pos) / delta
+	_guild_last_viewer_pos = viewer_pos
+	_guild_has_last_viewer_pos = true
+
+	var viewer_speed: float = Vector2(eff_vel.x, eff_vel.z).length()
+	var is_raining: bool = weather_id in ["rain", "storm", "heavy_rain", "ash_storm"]
+	var splashing: bool = viewer_speed > 1.6 and viewer_pos.y <= 0.65
+
+	_guild_treasure_nodes_scratch.clear()
+	_guild_chase_targets_scratch.clear()
+	_guild_perch_nodes_scratch.clear()
+
+	var nearest_threat_pos: Variant = null
+	var nearest_threat_dist_sq: float = 36.0 * 36.0
+	var threat_level: float = 0.0
+	var nearest_prey_pos: Variant = null
+	var nearest_prey_dist_sq: float = 24.0 * 24.0
+
+	if eco_node != null and is_instance_valid(eco_node) and eco_node.has_method("get_creatures"):
+		var creatures_raw: Variant = eco_node.call("get_creatures")
+		if creatures_raw is Array:
+			for c_v: Variant in (creatures_raw as Array):
+				if not (c_v is Dictionary):
+					continue
+				var c: Dictionary = c_v as Dictionary
+				if not bool(c.get("alive", true)):
+					continue
+				var c_node: Node3D = c.get("node", null) as Node3D
+				if c_node == null or not is_instance_valid(c_node):
+					continue
+				var c_pos: Vector3 = c_node.position
+				var d_sq: float = (c_pos - viewer_pos).length_squared()
+				var disp: String = str(c.get("disposition", "passive"))
+				if disp == "hostile" and d_sq < nearest_threat_dist_sq:
+					nearest_threat_dist_sq = d_sq
+					nearest_threat_pos = c_pos
+					var d_m: float = sqrt(d_sq)
+					var proximity01: float = clampf(1.0 - (d_m / 36.0), 0.1, 1.0)
+					var alert_bonus: float = 0.25 if (bool(c.get("in_combat", false)) or bool(c.get("hostile_glow", false))) else 0.0
+					threat_level = clampf(proximity01 + alert_bonus, 0.0, 1.0)
+				var g_id: String = str(c.get("ecology_guild", ""))
+				if (g_id == "insect_forage_swarm" or g_id == "avian_flock_perch") and d_sq < nearest_prey_dist_sq:
+					nearest_prey_dist_sq = d_sq
+					nearest_prey_pos = c_pos
+					if _guild_chase_targets_scratch.size() < 4:
+						_guild_chase_targets_scratch.append(c_pos)
+
+	var nearby_water_pos: Variant = null
+	var nearby_fire_pos: Variant = null
+	var w: Variant = _world()
+	if w != null:
+		if w.hydro_anchor != null and is_instance_valid(w.hydro_anchor):
+			var hp: Vector3 = w.hydro_anchor.global_position
+			if hp.distance_squared_to(viewer_pos) <= 56.0 * 56.0:
+				nearby_water_pos = hp
+		elif viewer_pos.y <= 3.0:
+			nearby_water_pos = Vector3(viewer_pos.x, 0.0, viewer_pos.z)
+		if w.has_method("_get_district_pos"):
+			var wilds_p: Vector3 = w.call("_get_district_pos", "wilds_camp", Vector3(64.0, 2.4, -22.0)) as Vector3
+			if wilds_p.distance_squared_to(viewer_pos) <= 48.0 * 48.0:
+				nearby_fire_pos = wilds_p + Vector3(2.0, 0.2, -4.0)
+
+	_guild_stimuli_scratch["day_phase01"] = clampf(hour_f / 24.0, 0.0, 1.0)
+	_guild_stimuli_scratch["hour"] = hour_f
+	_guild_stimuli_scratch["weather"] = weather_id
+	_guild_stimuli_scratch["is_raining"] = is_raining
+	_guild_stimuli_scratch["player_pos"] = viewer_pos
+	_guild_stimuli_scratch["player_velocity"] = eff_vel
+	_guild_stimuli_scratch["player_speed"] = viewer_speed
+	_guild_stimuli_scratch["player_splashing"] = splashing
+	_guild_stimuli_scratch["threat_pos"] = nearest_threat_pos
+	_guild_stimuli_scratch["threat_level01"] = threat_level
+	_guild_stimuli_scratch["nearby_fire_pos"] = nearby_fire_pos
+	_guild_stimuli_scratch["nearby_water_pos"] = nearby_water_pos
+	_guild_stimuli_scratch["insect_prey_pos"] = nearest_prey_pos
+	_guild_stimuli_scratch["treasure_nodes"] = _guild_treasure_nodes_scratch
+	_guild_stimuli_scratch["moving_chase_targets"] = _guild_chase_targets_scratch
+	_guild_stimuli_scratch["flower_or_perch_nodes"] = _guild_perch_nodes_scratch
+
+	sim_state["guild_stimuli"] = _guild_stimuli_scratch
+	return _guild_stimuli_scratch
+
+
 func step_track_a3_and_fallback_creatures(delta: float) -> void:
 	var w: Variant = _world()
 	if w == null:
@@ -1288,8 +1412,19 @@ func step_track_a3_and_fallback_creatures(delta: float) -> void:
 	w._last_sim_state["hour"] = float(w._world_minutes) / 60.0
 	w._last_sim_state["day"] = int(w._world_day)
 	w._last_sim_state["weather"] = str(w.WEATHER_MODES[_weather_index]["id"])
+	w._last_sim_state["quality_tier"] = str(w._quality_tier)
 	if w._npc_ecology != null and is_instance_valid(w._npc_ecology) and w._npc_ecology.has_method("step_visuals"):
+		var eco_id: int = w._npc_ecology.get_instance_id()
+		var ts_id: int = w._terrain_streamer.get_instance_id() if (w._terrain_streamer != null and is_instance_valid(w._terrain_streamer)) else 0
+		var ws_id: int = w._world_stream.get_instance_id() if (w._world_stream != null and is_instance_valid(w._world_stream)) else 0
+		if (eco_id != _ecology_terrain_bound_id or (ts_id != 0 and ts_id != _ecology_terrain_streamer_bound_id) or (ws_id != 0 and ws_id != _ecology_world_stream_bound_id)) and w._npc_ecology.has_method("bind_terrain_sources"):
+			w._npc_ecology.call("bind_terrain_sources", w._terrain_streamer, w._world_stream)
+			_ecology_terrain_bound_id = eco_id
+			_ecology_terrain_streamer_bound_id = ts_id
+			_ecology_world_stream_bound_id = ws_id
 		var p_pos_eco: Vector3 = w.player.global_position if w.player != null else Vector3.ZERO
+		var p_vel_eco: Vector3 = w.player.velocity if (w.player != null and "velocity" in w.player) else Vector3.ZERO
+		populate_guild_stimuli(w._last_sim_state, delta, p_pos_eco, p_vel_eco, w._npc_ecology)
 		if bool(w._using_v04_combat_ecology) and w._combat_ecology_loop != null and is_instance_valid(w._combat_ecology_loop) and w._combat_ecology_loop.has_method("step_ecology_and_combat"):
 			w._combat_ecology_loop.call("step_ecology_and_combat", delta, {
 				"player_pos": p_pos_eco,
