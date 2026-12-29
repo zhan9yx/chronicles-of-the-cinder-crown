@@ -842,7 +842,9 @@ void main() {
 	ambient = clamp(ambient / safeSamples, 0.0, 1.0);
 	paintedColor = lightingSamples > 0.0 ? clamp(paintedColor / safeSamples, 0.0, 1.0) : vec3(1.0);
 
-	float ambientPower = clamp(max(totalLightPower, mix(0.35, 0.80, clampedCoverage)), 0.0, 1.45);
+	float daylightFactor = clamp(totalLightPower / 0.5, 0.0, 1.0);
+	float coverageFloor = mix(0.10, mix(0.35, 0.80, clampedCoverage), daylightFactor);
+	float ambientPower = clamp(max(totalLightPower, coverageFloor), 0.0, 1.45);
 	vec3 ambientLight = genericData.data.ambientLightColor.rgb * ambientPower;
 	ambientLight = mix(ambientLight, ambientLight * mix(vec3(1.0), aobase.rgb, 0.45), ambient * aobase.a) * mix(vec3(1.0), paintedColor, 0.35);
 	lightColor.rgb = max(lightColor.rgb + ambientLight, vec3(0.0));

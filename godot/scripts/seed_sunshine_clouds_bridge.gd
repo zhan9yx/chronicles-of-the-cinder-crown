@@ -107,12 +107,9 @@ static func _reset_temporal_on_render_thread_static(effect_ref: SunshineCloudsGD
 ## Flushes temporal cloud reprojection history for 1 frame so weather,
 ## time-of-day, or camera-teleport switches never bleed stale colors.
 func reset_temporal_accumulation() -> bool:
-	_temporal_reset_count += 1
 	if _cleaned_up or _headless_disabled or _effect == null or _effect.is_cleaned_up():
 		return false
-	_effect.ignore_accumilation = true
-	_effect.last_render_target = RID()
-	_effect._has_prev_camera = false
+	_temporal_reset_count += 1
 	RenderingServer.call_on_render_thread(
 		_reset_temporal_on_render_thread_static.bind(_effect)
 	)
@@ -297,6 +294,12 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 
 	var weather_id: String = str(sky_state.get("weather_id", intent.get("weather_id", "clear"))).strip_edges().to_lower()
 	var is_overcast: bool = (weather_id == "overcast") or (cloud_cover >= 0.65 and rain_darkening <= 0.35 and weather_id not in ["rain", "storm", "ash_storm", "ashfall"])
+	var metrics_d: Dictionary = frame.get("metrics", {}) as Dictionary
+	var is_night_frame: bool = bool(metrics_d.get("is_night", false))
+	var solar_elev_rad: float = float(sun_d.get("solar_elevation_rad", asin(clampf(sun_dir.y, -1.0, 1.0))))
+	var day_t: float = 0.0 if is_night_frame else clampf((sin(solar_elev_rad) + 0.08) / 0.24, 0.0, 1.0)
+	if metrics_d.has("daylight_factor"):
+		day_t = minf(day_t, clampf(float(metrics_d["daylight_factor"]) * 2.5, 0.0, 1.0))
 
 	# Map SeedLightingFrame cloud_cover [0..1] into lively SunshineClouds2 volumetric coverage
 	var mapped_coverage: float = clampf(lerpf(0.30, 0.94, cloud_cover), 0.0, 0.96)
@@ -309,18 +312,25 @@ func sync_from_lighting_frame(frame: Dictionary, sky_state: Dictionary = {}, dt_
 	var mapped_ao_color: Color
 	var effective_sun_tint: Color = cloud_tint
 	if is_overcast:
-		# Clean cool bright overcast sky ambient without double-darkening or warm tint bleed.
+		# Clean cool bright overcast sky ambient during daylight without double-darkening;
+		# smoothly scales down to dark moonlit night ambient when solar elevation drops.
 		var sky_cool: Color = sky_horizon.lerp(sky_top, 0.30).lerp(amb_color, 0.25)
-		var overcast_lifted: Color = sky_cool.lerp(Color(0.72, 0.77, 0.84, 1.0), 0.48)
+		var overcast_lifted: Color = sky_cool.lerp(Color(0.72, 0.77, 0.84, 1.0), 0.48 * day_t)
 		mapped_ambient_color = Color(
-			clampf(overcast_lifted.r, 0.42, 0.92),
-			clampf(overcast_lifted.g, 0.46, 0.94),
-			clampf(overcast_lifted.b, 0.52, 0.98),
+			clampf(overcast_lifted.r, lerpf(0.02, 0.42, day_t), 0.92),
+			clampf(overcast_lifted.g, lerpf(0.02, 0.46, day_t), 0.94),
+			clampf(overcast_lifted.b, lerpf(0.03, 0.52, day_t), 0.98),
 			1.0
 		)
-		mapped_ambient_tint = Color(0.92, 0.95, 1.0, 1.0)
-		mapped_ao_color = mapped_ambient_color.lerp(Color(0.52, 0.57, 0.65, 1.0), 0.35)
-		effective_sun_tint = Color(1.0, 1.0, 1.0, 1.0)
+		mapped_ambient_tint = Color(
+			lerpf(0.28, 0.92, day_t),
+			lerpf(0.34, 0.95, day_t),
+			lerpf(0.46, 1.00, day_t),
+			1.0
+		)
+		var ao_target: Color = Color(0.02, 0.03, 0.06, 1.0).lerp(Color(0.52, 0.57, 0.65, 1.0), day_t)
+		mapped_ao_color = mapped_ambient_color.lerp(ao_target, 0.35)
+		effective_sun_tint = cloud_tint.lerp(Color(1.0, 1.0, 1.0, 1.0), day_t)
 	else:
 		var ambient_mix: Color = sky_horizon.lerp(sky_top, 0.42).lerp(amb_color, 0.30) * cloud_tint
 		var storm_t: float = clampf((rain_darkening - 0.25) / 0.75, 0.0, 1.0)
