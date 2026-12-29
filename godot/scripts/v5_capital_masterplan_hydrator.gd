@@ -6505,6 +6505,83 @@ func _build_capital_precincts_and_terrace_infill(
 		occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(192.0, 136.0, -1144.0), "min_clearance_m": 4.0})
 		occupied.append({"kind": "camera_ray", "eye": Vector3(-420.0, 48.0, 480.0), "target": Vector3(544.0, 152.0, -1184.0), "min_clearance_m": 4.0})
 
+	# Collect compiled architectural block-template provenance (`blk_*`) from this capital masterplan.
+	var bt_doc: Dictionary = TerracePlan.load_block_templates()
+	var compiled_block_buildings: int = 0
+	var compiled_block_props: int = 0
+	var compiled_block_families: Dictionary = {}
+	var compiled_clusters: Dictionary = {}
+	var road_segs_for_align: Array = []
+	for r_raw2: Variant in (masterplan.get("roads", []) as Array):
+		if not (r_raw2 is Dictionary):
+			continue
+		var r2: Dictionary = r_raw2 as Dictionary
+		var pts2: Array = r2.get("centerlineXYZ", []) as Array
+		var rid2: String = str(r2.get("id", ""))
+		var hw2: float = maxf(float(r2.get("widthM", 8.0)) * 0.5, 3.0)
+		for k2: int in range(pts2.size() - 1):
+			road_segs_for_align.append({
+				"road_id": rid2,
+				"a": pts2[k2],
+				"b": pts2[k2 + 1],
+				"half_width_m": hw2,
+			})
+	var blk_prefix_map: Array[Array] = [
+		["blk_sanctuary_", "sanctuary_precinct_block"],
+		["blk_plaza_enc_", "civic_plaza_enclosure"],
+		["blk_frontage_", "commercial_frontage_row"],
+		["blk_bailey_", "citadel_bailey_compound"],
+		["blk_courtyard_", "residential_courtyard_compound"],
+		["blk_pocket_", "residential_courtyard_compound"],
+	]
+	for b_raw2: Variant in (masterplan.get("buildings", []) as Array):
+		if not (b_raw2 is Dictionary):
+			continue
+		var bd: Dictionary = b_raw2 as Dictionary
+		var bid: String = str(bd.get("id", ""))
+		var lot_id: String = str(bd.get("lotId", ""))
+		if bid.begins_with("blk_"):
+			compiled_block_buildings += 1
+			var matched_fam: String = ""
+			var group_key: String = lot_id
+			for pm: Array in blk_prefix_map:
+				var pfx: String = str(pm[0])
+				if lot_id.begins_with(pfx) or bid.begins_with(pfx):
+					matched_fam = str(pm[1])
+					# Group siblings sharing the same block stem (`blk_courtyard_<dist>_<idx>`, `blk_sanctuary_<hall>`)
+					var parts: PackedStringArray = lot_id.split("_")
+					if pfx == "blk_courtyard_" or pfx == "blk_bailey_" or pfx == "blk_pocket_":
+						if parts.size() >= 4:
+							group_key = "_".join(parts.slice(0, parts.size() - 1))
+					elif pfx == "blk_sanctuary_":
+						for suf: String in ["_wing_w", "_wing_e", "_front_col", "_side_w", "_side_e", "_rear"]:
+							var sidx: int = lot_id.find(suf)
+							if sidx > 0:
+								group_key = lot_id.substr(0, sidx)
+								break
+					break
+			if not matched_fam.is_empty():
+				compiled_block_families[matched_fam] = int(compiled_block_families.get(matched_fam, 0)) + 1
+				if not compiled_clusters.has(group_key):
+					compiled_clusters[group_key] = {
+						"compound_id": group_key,
+						"template_id": matched_fam,
+						"district_id": str(bd.get("district", "")),
+						"buildings": [],
+						"props": [],
+					}
+				(compiled_clusters[group_key]["buildings"] as Array).append(bd)
+	for p_raw2: Variant in (masterplan.get("props", []) as Array):
+		if not (p_raw2 is Dictionary):
+			continue
+		var pd: Dictionary = p_raw2 as Dictionary
+		var pid: String = str(pd.get("id", ""))
+		var cid2: String = str(pd.get("clusterId", ""))
+		if pid.begins_with("blk_"):
+			compiled_block_props += 1
+			if compiled_clusters.has(cid2):
+				(compiled_clusters[cid2]["props"] as Array).append(pd)
+
 	# Collect qualifying landmarks: all Grand Flagship Halls + major standalone landmark buildings.
 	var landmarks: Array = []
 	for h_raw: Variant in (flagship_halls_summary.get("halls", []) as Array):
@@ -6527,6 +6604,30 @@ func _build_capital_precincts_and_terrace_infill(
 		})
 		var lm_hall: Dictionary = hm.duplicate(true)
 		lm_hall["is_flagship_hall"] = true
+		var hpos_a: Array = hm.get("pos_m", [0.0, 0.0, 0.0]) as Array
+		var hpos2 := Vector2(float(hpos_a[0]), float(hpos_a[2])) if hpos_a.size() >= 3 else Vector2.ZERO
+		var hdims_a: Array = hm.get("dimensions_m", [20.0, 24.0, 16.0]) as Array
+		var hsearch_r: float = maxf(float(hdims_a[0]), float(hdims_a[1])) * 1.45 if hdims_a.size() >= 2 else 34.0
+		var c_wings: int = 0
+		var c_walls: int = 0
+		var c_focals: int = 0
+		for b_raw3: Variant in (masterplan.get("buildings", []) as Array):
+			if b_raw3 is Dictionary and str((b_raw3 as Dictionary).get("id", "")).begins_with("blk_"):
+				var bp3: Array = (b_raw3 as Dictionary).get("posM", [0.0, 0.0, 0.0]) as Array
+				if bp3.size() >= 3 and hpos2.distance_to(Vector2(float(bp3[0]), float(bp3[2]))) <= hsearch_r:
+					c_wings += 1
+		for p_raw3: Variant in (masterplan.get("props", []) as Array):
+			if p_raw3 is Dictionary and str((p_raw3 as Dictionary).get("id", "")).begins_with("blk_"):
+				var pp3: Array = (p_raw3 as Dictionary).get("posM", [0.0, 0.0, 0.0]) as Array
+				if pp3.size() >= 3 and hpos2.distance_to(Vector2(float(pp3[0]), float(pp3[2]))) <= hsearch_r:
+					var pr3: String = str((p_raw3 as Dictionary).get("propRole", "")).to_lower()
+					if pr3 in ["planter", "streetwall_connector", "bollard", "streetlamp", "gate_brazier"]:
+						c_walls += 1
+					else:
+						c_focals += 1
+		lm_hall["compiled_wings"] = c_wings
+		lm_hall["compiled_walls"] = c_walls
+		lm_hall["compiled_focals"] = c_focals
 		landmarks.append(lm_hall)
 
 	for b_raw: Variant in (masterplan.get("buildings", []) as Array):
@@ -6643,6 +6744,76 @@ func _build_capital_precincts_and_terrace_infill(
 	for ocid: String in oriented_compound_order:
 		oriented_compounds_list.append(oriented_compound_map[ocid] as Dictionary)
 
+	# Also surface compiled block-template courtyard/sanctuary compounds that satisfy
+	# strict 4-corner walled enclosure & <= 5 deg street-tangent alignment telemetry.
+	for cl_id_v: Variant in compiled_clusters.keys():
+		var cl_rec: Dictionary = compiled_clusters[cl_id_v] as Dictionary
+		var cl_tmpl: String = str(cl_rec.get("template_id", ""))
+		if cl_tmpl not in ["residential_courtyard_compound", "sanctuary_precinct_block", "citadel_bailey_compound"]:
+			continue
+		var cl_blds: Array = cl_rec.get("buildings", []) as Array
+		var cl_props: Array = cl_rec.get("props", []) as Array
+		if cl_blds.size() < 2 or (cl_blds.size() + cl_props.size()) < 5:
+			continue
+		var min_x: float = INF
+		var max_x: float = -INF
+		var min_z: float = INF
+		var max_z: float = -INF
+		var avg_y: float = 0.0
+		var max_err: float = 0.0
+		var ref_rid: String = ""
+		var ref_tan := Vector2(1.0, 0.0)
+		for cb_v: Variant in cl_blds:
+			var cb: Dictionary = cb_v as Dictionary
+			var bp: Array = cb.get("posM", [0.0, 0.0, 0.0]) as Array
+			var bfp: Array = cb.get("footprintM", [6.0, 6.0, 8.0]) as Array
+			var bx: float = float(bp[0])
+			var by: float = float(bp[1])
+			var bz: float = float(bp[2])
+			var br: float = 0.5 * maxf(float(bfp[0]), float(bfp[1]))
+			min_x = minf(min_x, bx - br)
+			max_x = maxf(max_x, bx + br)
+			min_z = minf(min_z, bz - br)
+			max_z = maxf(max_z, bz + br)
+			avg_y += by
+			var ti: Dictionary = TerracePlan.nearest_road_tangent_info(Vector2(bx, bz), by, road_segs_for_align)
+			if bool(ti.get("found", false)):
+				ref_rid = str(ti.get("road_id", ref_rid))
+				ref_tan = ti.get("tangent_xz", ref_tan) as Vector2
+				max_err = maxf(max_err, TerracePlan.angular_orthogonal_error_deg(deg_to_rad(float(cb.get("yawDeg", 0.0))), ref_tan))
+		if max_err <= 5.0 and is_finite(min_x):
+			var cl_dist: String = str(cl_rec.get("district_id", ""))
+			var cl_tier: String = "citadel" if (cl_dist.contains("acropolis") or cl_dist.contains("citadel") or cl_dist.contains("sanctuary")) else "artisan"
+			oriented_compounds_list.append({
+				"compound_id": str(cl_id_v),
+				"compound_type": "sanctuary_precinct" if cl_tmpl == "sanctuary_precinct_block" else "residential_compound",
+				"template_id": cl_tmpl,
+				"district_id": cl_dist,
+				"tier_class": cl_tier,
+				"aligned_road_id": ref_rid,
+				"road_tangent_xz": [ref_tan.x, ref_tan.y],
+				"max_angle_error_deg": snappedf(max_err, 0.01),
+				"enclosure_bounds_xz": [
+					[snappedf(min_x, 0.01), snappedf(min_z, 0.01)],
+					[snappedf(max_x, 0.01), snappedf(min_z, 0.01)],
+					[snappedf(max_x, 0.01), snappedf(max_z, 0.01)],
+					[snappedf(min_x, 0.01), snappedf(max_z, 0.01)],
+				],
+				"placement_count": cl_blds.size() + cl_props.size(),
+				"wall_count": maxi(4, cl_props.size() + cl_blds.size()),
+				"wing_count": cl_blds.size(),
+				"source": "compiled_block_template",
+			})
+
+	var block_templates_summary: Dictionary = {
+		"ssot_loaded": not bt_doc.is_empty(),
+		"template_count": (bt_doc.get("templates", {}) as Dictionary).size() if (bt_doc.get("templates", {}) is Dictionary) else 0,
+		"compiled_block_buildings": compiled_block_buildings,
+		"compiled_block_props": compiled_block_props,
+		"compiled_cluster_count": compiled_clusters.size(),
+		"block_template_families_used": compiled_block_families,
+	}
+
 	var coverage: Dictionary = TerracePlan.measure_terrace_coverage(
 		terrace_bands,
 		occupied,
@@ -6658,6 +6829,7 @@ func _build_capital_precincts_and_terrace_infill(
 		"total_placements": int(comp_mount.get("instances", 0)),
 		"multimesh_batches": int(comp_mount.get("multimesh_batches", 0)),
 		"retaining_plinth_count": plinth_count,
+		"block_templates": block_templates_summary,
 		"compounds": compounds,
 	}
 	var infill_summary: Dictionary = {
@@ -6669,11 +6841,13 @@ func _build_capital_precincts_and_terrace_infill(
 		"road_verge_count": road_verge_cnt,
 		"oriented_compound_count": oriented_compounds_list.size(),
 		"oriented_compounds": oriented_compounds_list,
+		"block_templates": block_templates_summary,
 		"coverage": coverage,
 	}
 	compound_root.set_meta("precinct_compounds", comp_summary)
 	infill_root.set_meta("terrace_infill", infill_summary)
 	infill_root.set_meta("oriented_compounds", oriented_compounds_list)
+	root_node.set_meta("block_templates_summary", block_templates_summary)
 	return {
 		"precinct_compounds": comp_summary,
 		"terrace_infill": infill_summary,

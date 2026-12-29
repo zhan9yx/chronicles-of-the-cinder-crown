@@ -1073,189 +1073,91 @@ func _build_procedural_settlement_lots(detail: Dictionary) -> Array[Dictionary]:
 		"camp_lair" if tier == "camp" else ("hamlet" if tier == "post_station" else "village")
 	)))
 	var lots: Array[Dictionary] = []
-	var cottage_entry := "c7_town_housing_cottage_t1"
-	var lodge_entry := "c6_homeland_human_birch_farmhouse"
-	var tent_entry := "mc_wild_explorer_canvas_tent"
-	var hearth_entry := "mc_wild_campfire_log_ring_kit"
-	var shrine_entry := "c10_rdw_roadside_blessing_shrine"
-	match biome:
-		"alpine_snowpeak":
-			cottage_entry = "c6_guild_frontier_camp_cabin"
-			lodge_entry = "c9_blp_pinebough_lantern_waystation"
-			tent_entry = "c11_trp_icecavern_stove_felt_tent"
-			hearth_entry = "c10_rdw_mountain_windbreak_hearth"
-			shrine_entry = "c8_lnd_snowridge_wayfinder_cairn"
-		"terracotta_canyon":
-			cottage_entry = "c6_homeland_dwarf_greystone_house"
-			lodge_entry = "c6_homeland_dwarf_copperfurnace_smithy"
-			tent_entry = "mc_wild_explorer_canvas_tent"
-			hearth_entry = "c10_rdw_mountain_windbreak_hearth"
-			shrine_entry = "c10_run_roadside_earth_shrine"
-		"basalt_gorge":
-			cottage_entry = "c6_homeland_dragon_basalt_dwelling"
-			lodge_entry = "c11_trp_magma_shield_basalt_shelter"
-			tent_entry = "c11_trp_magma_shield_basalt_shelter"
-			hearth_entry = "c10_run_stone_hand_brazier"
-			shrine_entry = "c10_run_traveler_prayer_cairn"
-		"whispering_forest":
-			cottage_entry = "c6_homeland_elf_bough_cottage"
-			lodge_entry = "c6_homeland_elf_root_teapost"
-			tent_entry = "c8_lnd_woodland_hunter_lean_to"
-			hearth_entry = "c9_clu_warm_unattended_hearth"
-			shrine_entry = "c10_run_forester_antler_shrine"
-		"marsh_fen":
-			cottage_entry = "c6_homeland_demon_slate_cottage"
-			lodge_entry = "c6_homeland_harbor_shipwood_cot"
-			tent_entry = "c11_trp_moss_stone_refuge_hut"
-			hearth_entry = "c10_run_stone_hand_brazier"
-			shrine_entry = "c10_run_red_ribbon_wishing_stone"
-		"highland_steppe":
-			cottage_entry = "c6_homeland_orc_hide_yurt_lodge"
-			lodge_entry = "c6_homeland_human_postroad_stable"
-			tent_entry = "mc_wild_heraldic_field_pavilion_tent"
-			hearth_entry = "mc_wild_campfire_log_ring_kit"
-			shrine_entry = "c10_run_crossroad_windward_stele"
-		"coastal_bay":
-			cottage_entry = "c6_homeland_harbor_shipwood_cot"
-			lodge_entry = "c6_homeland_harbor_hawser_waystation"
-			tent_entry = "c10_cst_saltworker_thatch_shade"
-			hearth_entry = "c10_cst_ironpan_salt_hearth"
-			shrine_entry = "c10_run_pearl_diver_shell_shrine"
-	var landmarks: Array = layout.get("landmarks", []) as Array
-	for lm_i: int in range(landmarks.size()):
-		var lm: Dictionary = landmarks[lm_i] as Dictionary
-		var lp: Array = lm.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(lp[0]), float(lp[1]))
-		var lm_kind: String = str(lm.get("kind", "well"))
-		var lm_entry: String = hearth_entry if lm_kind == "campfire" else (
-			"c10_urb_windlass_street_well" if tier == "post_station" else "c7_town_civic_well_pavilion")
-		var lm_role: String = "lamp" if lm_kind == "campfire" else ("civic" if tier == "village" else "farm")
-		if not _near_road(pt, _half_bounds(lm_entry).length() + 0.6):
-			lots.append({"entry": lm_entry, "point": pt, "yaw": 0.0, "role": lm_role,
-				"reservation_id": "%s/heart_%d" % [sid, lm_i]})
-	var cottages: Array = layout.get("cottages", []) as Array
-	var max_structures: int = 8 if tier == "village" else (3 if tier == "post_station" else 5)
-	for ci: int in range(mini(cottages.size(), max_structures)):
-		var plot: Dictionary = cottages[ci] as Dictionary
-		var pp: Array = plot.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(pp[0]), float(pp[1]))
-		var yaw: float = deg_to_rad(float(plot.get("yaw_deg", 0.0)))
-		var entry: String = cottage_entry
-		var role: String = "housing"
-		if tier == "post_station":
-			if ci == 0:
-				entry = "c6_homeland_human_postroad_stable"
-				role = "stable"
-			elif ci == 1:
-				entry = lodge_entry
-				role = "trade"
-			else:
-				entry = "c7_town_defense_watchtower_t1"
-				role = "watch"
-		elif tier == "camp":
-			entry = tent_entry if ci % 2 == 0 else "mc_wild_explorer_canvas_tent"
-			role = "camp_tent"
-		elif ci == 0:
-			entry = lodge_entry
-			role = "trade"
-		elif ci == 1:
-			entry = "c7_town_granary_t1"
-			role = "farmhouse"
-		entry = Plan.resolve_scale_matched_building(entry, role, proc_scale_tier, biome)
-		var entry_tags: Dictionary = Plan.asset_world_tags(entry)
-		if _near_road(pt, _half_bounds(entry).length() + 0.6):
-			continue
-		lots.append({
-			"entry": entry,
-			"point": pt,
-			"yaw": yaw,
-			"role": role,
-			"reservation_id": "%s/plot_%d" % [sid, ci],
-			"story_band": str(entry_tags.get("storyBand", "")),
-			"style_family": str(entry_tags.get("styleFamily", "")),
-			"compound_role": str(entry_tags.get("compoundRole", "")),
-			"settlement_tiers": entry_tags.get("settlementTiers", []),
-		})
+	var placed_pts: Array[Dictionary] = []
+
+	# Align every procedural village/hamlet cleanly (<= 2 deg) to the nearest regional road tangent!
+	var axis: Vector2 = Plan.settlement_axis(center, _sections)
+	var block_yaw: float = -axis.angle()
+	var seed_local: int = _seed_value ^ abs(sid.hash())
+
+	var append_template_lots := func(stamped: Dictionary, tag: String) -> void:
+		var t_lots: Array = stamped.get("lots", []) as Array
+		for li: int in range(t_lots.size()):
+			var raw_l: Variant = t_lots[li]
+			if not (raw_l is Dictionary):
+				continue
+			var l: Dictionary = (raw_l as Dictionary).duplicate(true)
+			var entry: String = str(l.get("entry", ""))
+			var pt: Vector2 = l.get("point", center) as Vector2
+			if entry.is_empty():
+				continue
+			var hb: Vector2 = _half_bounds(entry)
+			var rad_m: float = maxf(maxf(hb.x, hb.y) * 0.72, 1.1)
+			var is_bld: bool = str(l.get("role", "")) in BUILDINGS
+			if _near_road(pt, rad_m + (0.45 if is_bld else 0.25)):
+				continue
+			var overlap: bool = false
+			for pp: Dictionary in placed_pts:
+				var min_d: float = rad_m + float(pp["r"]) - (0.65 if is_bld and bool(pp["b"]) else 0.45)
+				if pt.distance_to(pp["p"] as Vector2) < maxf(1.2, min_d):
+					overlap = true
+					break
+			if overlap:
+				continue
+			l["reservation_id"] = "%s/%s_%d" % [sid, tag, li]
+			lots.append(l)
+			placed_pts.append({"p": pt, "r": rad_m, "b": is_bld})
+
 	if tier == "camp":
-		var enc_arr: Array = layout.get("enclosures", []) as Array
-		for enc_v: Variant in enc_arr:
-			if not (enc_v is Dictionary):
-				continue
-			var enc_d: Dictionary = enc_v as Dictionary
-			if str(enc_d.get("kind", "")) != "camp_lair_ring":
-				continue
-			var verts: Array = enc_d.get("vertices", []) as Array
-			var pal_entry: String = Plan.resolve_scale_matched_building("c7_town_defense_palisade_t1", "lair_palisade", &"camp_lair", biome)
-			var pal_tags: Dictionary = Plan.asset_world_tags(pal_entry)
-			for vi: int in range(1, maxi(1, verts.size() - 1)):
-				var vp: Array = verts[vi] as Array
-				if vp.size() >= 2:
-					var p2 := Vector2(float(vp[0]), float(vp[1]))
-					if not _near_road(p2, _half_bounds(pal_entry).length() + 0.5):
-						var tang_yaw: float = atan2(p2.y - center.y, p2.x - center.x) + PI * 0.5
-						lots.append({
-							"entry": pal_entry,
-							"point": p2,
-							"yaw": tang_yaw,
-							"role": "farm",
-							"reservation_id": "%s/lair_ring_%d" % [sid, vi],
-							"story_band": str(pal_tags.get("storyBand", "")),
-							"style_family": str(pal_tags.get("styleFamily", "")),
-							"compound_role": str(pal_tags.get("compoundRole", "")),
-							"settlement_tiers": pal_tags.get("settlementTiers", []),
-						})
-	var stalls: Array = layout.get("stalls", []) as Array
-	for si: int in range(mini(stalls.size(), 3)):
-		var st: Dictionary = stalls[si] as Dictionary
-		var sp: Array = st.get("position", [center.x, center.y]) as Array
-		var pt := Vector2(float(sp[0]), float(sp[1]))
-		var st_entry: String = "c10_urb_slanted_veggie_stall" if si % 2 == 0 else "c10_urb_twowheel_plank_handcart"
-		if not _near_road(pt, _half_bounds(st_entry).length() + 0.5):
-			lots.append({"entry": st_entry, "point": pt, "yaw": deg_to_rad(float(st.get("yaw_deg", 0.0))),
-				"role": "stall", "reservation_id": "%s/stall_%d" % [sid, si]})
-	var accent_specs: Array = []
-	if tier == "post_station":
-		accent_specs = [
-			{"entry": "c10_rdw_fourway_wood_signpost", "off": Vector2(5.5, 4.0), "role": "sign"},
-			{"entry": "c10_rdw_roadside_horse_trough", "off": Vector2(-5.5, 4.0), "role": "farm"},
-			{"entry": "c10_rdw_shaded_traveler_bench", "off": Vector2(6.0, -4.5), "role": "stall"},
-			{"entry": "c10_rdw_night_guide_stone_lantern", "off": Vector2(-5.0, -5.0), "role": "lamp"},
-		]
-	elif tier == "camp":
-		accent_specs = [
-			{"entry": "c11_trp_expedition_two_wheel_cart", "off": Vector2(5.5, 3.5), "role": "stall"},
-			{"entry": "c8_str_firewood_stack_corner", "off": Vector2(-4.5, 3.5), "role": "farm"},
-			{"entry": "mc_lit_camp_stake_oil_lantern", "off": Vector2(4.0, -4.5), "role": "lamp"},
-		]
+		var lair_res: Dictionary = Plan.stamp_rural_block_template(
+			"monster_lair_camp_template", center, block_yaw, biome, &"camp_lair", seed_local
+		)
+		append_template_lots.call(lair_res, "lair")
+	elif tier == "post_station":
+		var farm_res: Dictionary = Plan.stamp_rural_block_template(
+			"rural_farmstead_cluster", center, block_yaw, biome, &"hamlet", seed_local
+		)
+		append_template_lots.call(farm_res, "hamlet_farm")
 	else:
-		accent_specs = [
-			{"entry": shrine_entry, "off": Vector2(6.5, 5.5), "role": "marker"},
-			{"entry": "c10_rdw_fourway_wood_signpost", "off": Vector2(-6.5, 4.5), "role": "sign"},
-			{"entry": "c10_rdw_night_guide_stone_lantern", "off": Vector2(5.5, -5.5), "role": "lamp"},
-		]
-	for ai: int in range(accent_specs.size()):
-		var spec: Dictionary = accent_specs[ai] as Dictionary
-		var pt: Vector2 = center + (spec["off"] as Vector2)
-		var entry: String = str(spec["entry"])
-		if not _near_road(pt, _half_bounds(entry).length() + 0.6):
-			lots.append({"entry": entry, "point": pt, "yaw": float(ai) * 0.7,
-				"role": str(spec["role"]), "reservation_id": "%s/accent_%d" % [sid, ai]})
+		# Cohesive village: central Hamlet Village Green block + adjacent Rural Farmstead Cluster!
+		var green_res: Dictionary = Plan.stamp_rural_block_template(
+			"hamlet_green_block", center, block_yaw, biome, proc_scale_tier, seed_local
+		)
+		append_template_lots.call(green_res, "green")
+		var perp := Vector2(-axis.y, axis.x).normalized()
+		var farm_off: Vector2 = perp * 30.0
+		if _near_road(center + farm_off, 11.0):
+			farm_off = -perp * 30.0
+		if not _near_road(center + farm_off, 10.0):
+			var farm_res2: Dictionary = Plan.stamp_rural_block_template(
+				"rural_farmstead_cluster", center + farm_off, block_yaw + PI, biome, proc_scale_tier, seed_local + 73
+			)
+			append_template_lots.call(farm_res2, "farmstead")
+		# Frame the village green & farmstead perimeter with natural biome shade trees
+		var rpal: Dictionary = Plan.get_rural_biome_palette(biome)
+		var tree_entry: String = str(rpal.get("tree", "eco_can_orchard_apple_tree_gnarled"))
+		var ca: float = cos(block_yaw)
+		var sa: float = sin(block_yaw)
+		for ti: int in range(6):
+			var local_t: Array = [[-22.0, -14.0], [22.0, -14.0], [-23.0, 12.0], [23.0, 12.0], [-14.0, -19.0], [14.0, -19.0]][ti]
+			var wpt: Vector2 = center + Vector2(float(local_t[0]) * ca + float(local_t[1]) * sa, -float(local_t[0]) * sa + float(local_t[1]) * ca)
+			if not _near_road(wpt, 3.5):
+				lots.append({
+					"entry": tree_entry,
+					"point": wpt,
+					"yaw": float(ti) * 1.1,
+					"role": "orchard",
+					"reservation_id": "%s/shade_tree_%d" % [sid, ti],
+				})
+
 	for lot: Dictionary in lots:
 		var rid: String = str(lot.get("reservation_id", ""))
 		if not rid.is_empty() and not _lot_reservations.has(rid):
 			var lkind := "building" if lot.role in BUILDINGS else "town_lot"
 			_reserve_lot(rid, lkind, lot)
-	if _settlement_node != null and is_instance_valid(_settlement_node):
-		lots.append({
-			"entry": "",
-			"settlement_terrace_ground": true,
-			"settlement_id": sid,
-			"site": detail,
-			"point": center,
-			"biome_id": biome,
-			"yaw": 0.0,
-			"role": "settlement_terrace_ground",
-		})
+	# Note: Do NOT attach blocky un-aligned Rust `settlement_terrace_ground` dirt pads on
+	# block-template procedural settlements; every building already receives a smooth
+	# sloped masonry adaptive plinth (`RegionalAdaptivePlinth`) + ground-fusion skirt!
 	if tier in ["village", "post_station"]:
 		lots.append({
 			"entry": "",

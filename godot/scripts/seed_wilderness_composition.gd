@@ -242,6 +242,7 @@ static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> A
 const SECONDARY_TOWNS_CONFIG_PATH := "res://data/regional_towns/secondary_towns_v1.json"
 const FULL_CATALOG_REGISTRY_PATH := "res://data/full_catalog_registry.json"
 const WORLD_ASSET_POOL_PATH := "res://data/world_asset_pool_v1.json"
+const URBAN_BLOCK_TEMPLATES_PATH := "res://data/worldgen/urban_block_templates.v1.json"
 const SETTLEMENT_TIER_RANK: Dictionary = {
 	"camp_lair": 0,
 	"hamlet": 1,
@@ -256,6 +257,177 @@ static var _catalog_bounds_loaded: bool = false
 static var _catalog_bounds_cache: Dictionary = {}
 static var _world_tags_loaded: bool = false
 static var _world_tags_cache: Dictionary = {}
+static var _block_templates_loaded: bool = false
+static var _block_templates_cache: Dictionary = {}
+
+
+static func load_block_templates() -> Dictionary:
+	if _block_templates_loaded:
+		return _block_templates_cache
+	_block_templates_loaded = true
+	_block_templates_cache = {}
+	if not FileAccess.file_exists(URBAN_BLOCK_TEMPLATES_PATH):
+		return _block_templates_cache
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(URBAN_BLOCK_TEMPLATES_PATH))
+	if parsed is Dictionary:
+		_block_templates_cache = parsed as Dictionary
+	return _block_templates_cache
+
+
+static func get_block_template(template_id: String) -> Dictionary:
+	var doc: Dictionary = load_block_templates()
+	var tmpls: Variant = doc.get("templates", {})
+	if tmpls is Dictionary and (tmpls as Dictionary).has(template_id):
+		var t: Variant = (tmpls as Dictionary)[template_id]
+		if t is Dictionary:
+			return t as Dictionary
+	return {}
+
+
+static func get_rural_biome_palette(biome: String) -> Dictionary:
+	var doc: Dictionary = load_block_templates()
+	var pals: Variant = doc.get("biomeRuralPalettes", {})
+	if pals is Dictionary:
+		var pd: Dictionary = pals as Dictionary
+		if pd.has(biome) and pd[biome] is Dictionary:
+			return pd[biome] as Dictionary
+		if pd.has("wildflower_meadow") and pd["wildflower_meadow"] is Dictionary:
+			return pd["wildflower_meadow"] as Dictionary
+	return {}
+
+
+## Stamps a cohesive rural or camp architectural block template (`rural_farmstead_cluster`,
+## `hamlet_green_block`, `monster_lair_camp_template`) from `urban_block_templates.v1.json`,
+## resolving biome-authentic assets strictly capped by `settlement_scale_spec` & `world_asset_pool_v1`.
+static func stamp_rural_block_template(
+	template_id: String,
+	center: Vector2,
+	yaw_rad: float,
+	biome: String,
+	scale_tier: StringName = &"village",
+	seed_value: int = 0
+) -> Dictionary:
+	var tmpl: Dictionary = get_block_template(template_id)
+	var pal: Dictionary = get_rural_biome_palette(biome)
+	var spec: Dictionary = settlement_scale_spec(scale_tier, biome)
+	var max_h: float = minf(float(spec.get("max_building_height_m", 9.5)), float(tmpl.get("maxHeightM", 9.5)))
+	var lots: Array[Dictionary] = []
+	var building_count: int = 0
+	var wall_count: int = 0
+	var prop_count: int = 0
+	var ca: float = cos(yaw_rad)
+	var sa: float = sin(yaw_rad)
+
+	var xform_local := func(lxz: Array) -> Vector2:
+		var lx: float = float(lxz[0]) if lxz.size() >= 1 else 0.0
+		var lz: float = float(lxz[1]) if lxz.size() >= 2 else 0.0
+		return center + Vector2(lx * ca + lz * sa, -lx * sa + lz * ca)
+
+	var _seed_salt: int = abs(seed_value)
+	var is_lair: bool = (template_id == "monster_lair_camp_template" or scale_tier == &"camp_lair")
+	for st_v: Variant in (tmpl.get("structures", []) as Array):
+		if not (st_v is Dictionary):
+			continue
+		var st: Dictionary = st_v as Dictionary
+		var slot_key: String = str(st.get("slotKey", "cottage"))
+		var role: String = str(st.get("role", "housing"))
+		var raw_entry: String = str(pal.get(slot_key, "c7_town_housing_cottage_t1"))
+		var resolved: String = resolve_scale_matched_building(raw_entry, role, scale_tier, biome)
+		var h_m: float = asset_height_m(resolved)
+		if h_m > max_h and max_h > 0.0:
+			resolved = resolve_scale_matched_building("mc_wild_explorer_canvas_tent" if is_lair else "c7_town_housing_cottage_t1", role, scale_tier, biome)
+		var wpt: Vector2 = xform_local.call(st.get("localPosXZ", [0.0, 0.0]) as Array)
+		var wyaw: float = yaw_rad + deg_to_rad(float(st.get("localYawDeg", 0.0)))
+		var lot := _lot(resolved, wpt.x, wpt.y, wyaw, role)
+		lot["template_id"] = template_id
+		lot["slot_id"] = str(st.get("slotId", ""))
+		lot["max_height_m"] = max_h
+		var etags: Dictionary = asset_world_tags(resolved)
+		lot["story_band"] = str(etags.get("storyBand", ""))
+		lot["style_family"] = str(etags.get("styleFamily", ""))
+		lot["compound_role"] = str(etags.get("compoundRole", ""))
+		lot["settlement_tiers"] = etags.get("settlementTiers", [])
+		lots.append(lot)
+		building_count += 1
+
+	for pw_v: Variant in (tmpl.get("perimeterWalls", []) as Array):
+		if not (pw_v is Dictionary):
+			continue
+		var pw: Dictionary = pw_v as Dictionary
+		var slot_key: String = str(pw.get("slotKey", "fence_wall"))
+		var role: String = str(pw.get("role", "farm"))
+		var raw_entry: String = str(pal.get(slot_key, "mc_wild_split_rail_pasture_fence"))
+		var resolved: String = raw_entry
+		if is_lair:
+			var lh: float = asset_height_m(resolved)
+			if lh > max_h or lh <= 0.0:
+				resolved = resolve_scale_matched_building("c7_town_defense_palisade_t1", "lair_palisade", &"camp_lair", biome)
+		var wpt: Vector2 = xform_local.call(pw.get("localPosXZ", [0.0, 0.0]) as Array)
+		var wyaw: float = yaw_rad + deg_to_rad(float(pw.get("localYawDeg", 0.0)))
+		var lot := _lot(resolved, wpt.x, wpt.y, wyaw, role)
+		lot["template_id"] = template_id
+		lot["slot_id"] = str(pw.get("slotId", ""))
+		lot["max_height_m"] = max_h
+		lots.append(lot)
+		wall_count += 1
+
+	for cp_v: Variant in (tmpl.get("courtyardProps", []) as Array):
+		if not (cp_v is Dictionary):
+			continue
+		var cp: Dictionary = cp_v as Dictionary
+		var slot_key: String = str(cp.get("slotKey", "well"))
+		var raw_entry: String = str(pal.get(slot_key, "c8_str_stepped_stone_well"))
+		var prop_role_s: String = str(cp.get("propRole", "garden"))
+		var role: String = "garden"
+		if slot_key == "lair_hearth":
+			role = "lair_hearth"
+		elif prop_role_s == "streetlamp" or prop_role_s == "gate_brazier":
+			role = "lamp"
+		elif prop_role_s == "signpost":
+			role = "sign"
+		elif prop_role_s == "bench":
+			role = "stall"
+		elif prop_role_s == "dry_fountain":
+			role = "farm"
+		var wpt: Vector2 = xform_local.call(cp.get("localPosXZ", [0.0, 0.0]) as Array)
+		var wyaw: float = yaw_rad + deg_to_rad(float(cp.get("localYawDeg", 0.0)))
+		var lot := _lot(raw_entry, wpt.x, wpt.y, wyaw, role)
+		if prop_role_s == "dry_fountain" or slot_key == "trough":
+			lot["dry_shell_only"] = true
+		lot["template_id"] = template_id
+		lot["slot_id"] = str(cp.get("slotId", ""))
+		lot["max_height_m"] = max_h
+		lots.append(lot)
+		prop_count += 1
+
+	var fp_a: Array = tmpl.get("footprintM", [26.0, 24.0]) as Array
+	var hx: float = float(fp_a[0]) * 0.5 if fp_a.size() >= 1 else 13.0
+	var hz: float = float(fp_a[1]) * 0.5 if fp_a.size() >= 2 else 12.0
+	var enc_bounds: Array = []
+	if is_lair:
+		var ring_r: float = maxf(hx, hz)
+		for ri: int in range(8):
+			var ang: float = yaw_rad + deg_to_rad(22.5 + float(ri) * 45.0)
+			enc_bounds.append([snappedf(center.x + cos(ang) * ring_r, 0.01), snappedf(center.y + sin(ang) * ring_r, 0.01)])
+	else:
+		for c_l: Array in [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]]:
+			var cw: Vector2 = xform_local.call(c_l)
+			enc_bounds.append([snappedf(cw.x, 0.01), snappedf(cw.y, 0.01)])
+
+	if _seed_salt < 0:
+		pass
+	return {
+		"template_id": template_id,
+		"scale_spec": spec,
+		"center": center,
+		"yaw_rad": yaw_rad,
+		"max_height_m": max_h,
+		"building_count": building_count,
+		"wall_count": wall_count,
+		"prop_count": prop_count,
+		"enclosure_bounds": enc_bounds,
+		"lots": lots,
+	}
 
 
 static func _ensure_world_tags_cache() -> void:
@@ -636,9 +808,10 @@ static func resolve_scale_matched_building(
 	return candidates[0] if not candidates.is_empty() else entry_id
 
 
-## Spec-First procedural Monster / Bandit `CampLair` ring generator:
+## Spec-First procedural Monster / Bandit `CampLair` ring generator driven by
+## `monster_lair_camp_template` from `urban_block_templates.v1.json`:
 ## central den / campfire hearth + radial inward-facing tent/den shelters + bounded
-## octagonal perimeter palisade/totem enclosure with a clean approach gateway.
+## octagonal perimeter palisade/totem enclosure with a clean approach gateway (`<= 6.5m`).
 static func camp_lair_plan(
 	center: Vector2,
 	radius_m: float,
@@ -646,55 +819,26 @@ static func camp_lair_plan(
 	seed_value: int,
 	approach_yaw: float = 0.0
 ) -> Dictionary:
-	var spec: Dictionary = settlement_scale_spec(&"camp_lair", biome)
-	var max_h: float = float(spec["max_building_height_m"])
+	var stamped: Dictionary = stamp_rural_block_template(
+		"monster_lair_camp_template",
+		center,
+		approach_yaw,
+		biome,
+		&"camp_lair",
+		seed_value
+	)
 	var eff_r: float = clampf(radius_m, 22.0, 48.0)
-	var ring_r: float = clampf(eff_r * 0.68, 13.5, 22.0)
-	var tent_r: float = clampf(eff_r * 0.34, 7.8, 12.2)
-
-	var hearth_entry: String = "mc_wild_campfire_log_ring_kit"
-	var tent_entry: String = resolve_scale_matched_building("mc_wild_explorer_canvas_tent", "camp_tent", &"camp_lair", biome)
-	var palisade_entry: String = resolve_scale_matched_building("c7_town_defense_palisade_t1", "watch", &"camp_lair", biome)
-
-	var lots: Array[Dictionary] = []
-	var hearth_lot := _lot(hearth_entry, 0.0, 0.0, approach_yaw, "lair_hearth")
-	hearth_lot["point"] = center
-	lots.append(hearth_lot)
-
-	var shelter_count: int = 4 + (abs(seed_value) % 3)
-	for si: int in range(shelter_count):
-		var ang: float = approach_yaw + deg_to_rad(42.0 + float(si) * (276.0 / float(shelter_count)))
-		var pos: Vector2 = center + Vector2(cos(ang), sin(ang)) * tent_r
-		var inward_yaw: float = atan2(center.x - pos.x, center.y - pos.y)
-		var slot_lot := _lot(tent_entry, 0.0, 0.0, inward_yaw, "camp_tent")
-		slot_lot["point"] = pos
-		slot_lot["max_height_m"] = max_h
-		lots.append(slot_lot)
-
-	var enclosure_bounds: Array = []
-	var ring_sides: int = 8
-	for ri: int in range(ring_sides):
-		var deg_off: float = 22.5 + float(ri) * (360.0 / float(ring_sides))
-		var ang: float = approach_yaw + deg_to_rad(deg_off)
-		var vx: float = center.x + cos(ang) * ring_r
-		var vz: float = center.y + sin(ang) * ring_r
-		enclosure_bounds.append([snappedf(vx, 0.01), snappedf(vz, 0.01)])
-		# Leave approach gateway open along approach_yaw (ri == 0 / last edge)
-		if ri > 0 and ri < ring_sides - 1:
-			var seg_lot := _lot(palisade_entry, 0.0, 0.0, ang + PI * 0.5, "lair_palisade")
-			seg_lot["point"] = Vector2(vx, vz)
-			seg_lot["max_height_m"] = max_h
-			lots.append(seg_lot)
-
-	var gate_pos: Vector2 = center + Vector2(cos(approach_yaw), sin(approach_yaw)) * ring_r
+	var ring_r: float = clampf(eff_r * 0.52, 14.0, 20.0)
+	var gate_pos: Vector2 = center + Vector2(sin(approach_yaw), cos(approach_yaw)) * ring_r
 	return {
-		"scale_spec": spec,
+		"template_id": "monster_lair_camp_template",
+		"scale_spec": stamped.get("scale_spec", settlement_scale_spec(&"camp_lair", biome)),
 		"center": center,
 		"radius_m": eff_r,
 		"enclosure_radius_m": ring_r,
-		"enclosure_bounds": enclosure_bounds,
+		"enclosure_bounds": stamped.get("enclosure_bounds", []),
 		"gate_position": gate_pos,
-		"lots": lots,
+		"lots": stamped.get("lots", []),
 	}
 
 
@@ -791,36 +935,56 @@ static func settlement_plan(site: Dictionary, roads: Array, seed_value: int, bak
 		var sq_world: Vector2 = ms_spec.get("center", center + sq_local.rotated(axis.angle())) as Vector2
 
 		var lots: Array[Dictionary] = []
-		# Ring 1: Tight living village heart framing the Market Courtyard & postroad
-		# (6-11m clear courtyard gaps between walls, zero building overlaps, >= road_hw + 1.8m!)
+		# Ring 1: Tight architectural block-template composition (`hamlet_green_block` +
+		# `commercial_frontage_row`): 3-sided Market Square enclosure on the north & east/west
+		# plus continuous postroad-aligned frontage row on the south (tight 1.5-3.2m eaves rhythm,
+		# strict 0/+-90/180 deg street alignment, ZERO random scatter!).
 		var building_slots: Array[Dictionary] = [
-			{"pos": Vector2(0.0, -39.5), "yaw": 0.0, "role": "civic"},
-			{"pos": Vector2(-21.5, -21.5), "yaw": -PI * 0.44, "role": "market"},
-			{"pos": Vector2(21.5, -21.5), "yaw": PI * 0.44, "role": "trade"},
-			{"pos": Vector2(-16.5, 15.5), "yaw": PI, "role": "trade"},
-			{"pos": Vector2(19.5, -38.5), "yaw": 0.24, "role": "housing"},
-			{"pos": Vector2(2.0, 15.5), "yaw": PI, "role": "housing"},
-			{"pos": Vector2(20.5, 16.0), "yaw": PI, "role": "stable"},
-			{"pos": Vector2(-35.0, 16.5), "yaw": PI, "role": "watch"},
+			# North Market Square Civic Row (flush to north rim of cobblestone green)
+			{"pos": Vector2(0.0, -38.4), "yaw": 0.0, "role": "civic", "template_id": "hamlet_green_block"},
+			{"pos": Vector2(-13.8, -38.0), "yaw": 0.0, "role": "housing", "template_id": "hamlet_green_block"},
+			{"pos": Vector2(13.8, -38.0), "yaw": 0.0, "role": "housing", "template_id": "hamlet_green_block"},
+			# West & East Market Square Flanking Arcade Wings (flush to west/east cobble edges)
+			{"pos": Vector2(-20.4, -20.2), "yaw": -PI * 0.5, "role": "market", "template_id": "hamlet_green_block"},
+			{"pos": Vector2(20.4, -20.2), "yaw": PI * 0.5, "role": "trade", "template_id": "hamlet_green_block"},
+			# South Postroad Continuous Commercial Frontage Row (exact PI alignment facing postroad)
+			{"pos": Vector2(-23.6, 14.2), "yaw": PI, "role": "watch", "template_id": "commercial_frontage_row"},
+			{"pos": Vector2(-11.8, 14.2), "yaw": PI, "role": "trade", "template_id": "commercial_frontage_row"},
+			{"pos": Vector2(0.0, 14.2), "yaw": PI, "role": "housing", "template_id": "commercial_frontage_row"},
+			{"pos": Vector2(11.8, 14.2), "yaw": PI, "role": "stable", "template_id": "commercial_frontage_row"},
+			{"pos": Vector2(23.6, 14.2), "yaw": PI, "role": "housing", "template_id": "commercial_frontage_row"},
 		]
 		var fallback_blds: Array[String] = [
 			"c7_town_civic_well_pavilion",
-			"c7_town_market_stalls_t1",
-			"c8_shop_redbrick_hearth_bakery",
-			"c8_shop_hundred_herb_apothecary",
 			"c7_town_housing_rowhouse_t2",
 			"c7_town_housing_cottage_t1",
+			"c7_town_market_stalls_t1",
+			"c8_shop_redbrick_hearth_bakery",
+			"c7_town_guild_t1",
+			"c8_shop_hundred_herb_apothecary",
+			"c7_town_housing_cottage_t1",
 			"c6_homeland_human_postroad_stable",
-			"c9_blp_renewed_stone_watchtower",
+			"c7_town_housing_rowhouse_t2",
 		]
 		var town_scale_spec: Dictionary = settlement_scale_spec(&"market_town", biome)
 		for bi: int in range(building_slots.size()):
 			var slot: Dictionary = building_slots[bi]
 			var slot_role: String = str(slot["role"])
-			var raw_entry: String = str(roster[bi]) if bi < roster.size() else fallback_blds[bi]
+			var raw_entry: String = str(roster[bi % roster.size()]) if not roster.is_empty() else fallback_blds[bi]
+			if bi < roster.size():
+				raw_entry = str(roster[bi])
+			else:
+				raw_entry = fallback_blds[bi]
 			var b_entry: String = resolve_scale_matched_building(raw_entry, slot_role, &"market_town", biome)
 			var lp: Vector2 = slot["pos"] as Vector2
-			lots.append(_lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role))
+			var blot := _lot(b_entry, lp.x, lp.y, float(slot["yaw"]), slot_role)
+			blot["template_id"] = str(slot["template_id"])
+			lots.append(blot)
+		# Low stone courtyard wall returns linking the north civic row corners to the side arcades
+		var rpal: Dictionary = get_rural_biome_palette(biome)
+		var wall_link: String = str(rpal.get("stone_wall", "sw_conn_village_low_dry_stone_wall"))
+		lots.append(_lot(wall_link, -20.4, -30.5, -PI * 0.5, "farm"))
+		lots.append(_lot(wall_link, 20.4, -30.5, PI * 0.5, "farm"))
 
 		# Structured Market Square / Town Commons side-plaza (all items tightly ON cobblestone apron!)
 		var well_id: String = str(ms_spec.get("well_asset_id", "c8_str_stepped_stone_well"))
