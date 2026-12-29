@@ -5043,3 +5043,34 @@ static func _extract_vector3(raw: Variant) -> Vector3:
 		if arr.size() >= 3:
 			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
 	return Vector3.ZERO
+
+
+## WP-0 Frozen Contract: single-writer Environment profile modifier requests.
+## Allowed modifier keys: fog_density_mul, fog_height_offset_m, ambient_mul, exposure_bias.
+const _ALLOWED_PROFILE_MOD_KEYS: Array[String] = [
+	"fog_density_mul",
+	"fog_height_offset_m",
+	"ambient_mul",
+	"exposure_bias",
+]
+var _profile_requests: Dictionary = {}
+
+
+func request_profile(owner: StringName, mods: Dictionary) -> void:
+	var key: String = String(owner).strip_edges()
+	if key.is_empty():
+		return
+	var filtered: Dictionary = {}
+	for k: String in _ALLOWED_PROFILE_MOD_KEYS:
+		if mods.has(k):
+			filtered[k] = float(mods[k])
+	_profile_requests[key] = filtered
+
+
+func withdraw_profile(owner: StringName) -> void:
+	var key: String = String(owner).strip_edges()
+	_profile_requests.erase(key)
+
+
+func get_active_profile_requests() -> Dictionary:
+	return _profile_requests.duplicate(true)

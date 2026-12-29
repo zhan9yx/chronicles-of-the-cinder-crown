@@ -819,3 +819,50 @@ static func build_stepped_voxel_v2_terrain_mesh(
 		"height_quantum_m": h_quantum,
 		"cell_size_m": cs,
 	}
+
+
+## WP-0 Frozen Contract: pure round-to-nearest stepped elevation quantizer.
+static func visual_height(y: float, step_m: float) -> float:
+	if step_m <= 0.0:
+		return y
+	var q: float = maxf(step_m, 0.0625)
+	return floor(y / q + 0.5) * q
+
+
+## WP-0 Frozen Contract (worker-safe): builds V2 ground surface arrays from a
+## pre-sampled height/kit grid request dictionary.
+## req: {heights: PackedFloat32Array, nx, nz, cell_m, origin: Vector2,
+##       kits: PackedByteArray, step_m, pre_quantized: bool, mask: PackedByteArray, skirt_m}
+static func build_ground_arrays(req: Dictionary) -> Array:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	if req.is_empty():
+		return arrays
+	var heights: PackedFloat32Array = req.get("heights", PackedFloat32Array()) as PackedFloat32Array
+	var nx: int = int(req.get("nx", 0))
+	var nz: int = int(req.get("nz", 0))
+	if nx <= 0 or nz <= 0 or heights.size() < nx * nz:
+		return arrays
+	# Behavior-neutral WP-0 stub; WP-A1 implements greedy coplanar V2 meshing.
+	return arrays
+
+
+## WP-0 Frozen Contract (main thread only): uploads V2 ground surface arrays into an ArrayMesh.
+static func upload_ground_arrays(arrays: Array, material: Material = null) -> ArrayMesh:
+	var am := ArrayMesh.new()
+	if arrays.size() < Mesh.ARRAY_MAX:
+		return am
+	var verts: Variant = arrays[Mesh.ARRAY_VERTEX]
+	if not (verts is PackedVector3Array) or (verts as PackedVector3Array).is_empty():
+		return am
+	var surface_flags: int = 0
+	if arrays[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and not (arrays[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).is_empty():
+		surface_flags |= (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	if arrays[Mesh.ARRAY_CUSTOM1] is PackedFloat32Array and not (arrays[Mesh.ARRAY_CUSTOM1] as PackedFloat32Array).is_empty():
+		surface_flags |= (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	if arrays[Mesh.ARRAY_CUSTOM2] is PackedFloat32Array and not (arrays[Mesh.ARRAY_CUSTOM2] as PackedFloat32Array).is_empty():
+		surface_flags |= (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, surface_flags)
+	if material != null:
+		am.surface_set_material(0, material)
+	return am

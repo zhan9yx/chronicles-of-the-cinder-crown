@@ -6321,3 +6321,19 @@ static func _make_v2_mesh_instance(
 	mi.set_meta("material_layout_version", 2)
 	mi.set_meta("has_v2_surface_channels", true)
 	return mi
+
+
+## WP-0 Frozen Contract: idempotent single-mount entry point for a capital key.
+## Returns an existing mounted capital node under `parent` if already present.
+static func mount_once(parent: Node3D, capital_key: StringName) -> Node3D:
+	var key_str: String = String(capital_key).strip_edges()
+	if parent != null and is_instance_valid(parent):
+		for child: Node in parent.get_children():
+			if child is Node3D and str(child.get_meta("v5_capital_mount_key", "")) == key_str:
+				return child as Node3D
+	var root := Node3D.new()
+	root.name = "CapitalMount_%s" % (key_str if not key_str.is_empty() else "default")
+	root.set_meta("v5_capital_mount_key", key_str)
+	if parent != null and is_instance_valid(parent):
+		parent.add_child(root)
+	return root

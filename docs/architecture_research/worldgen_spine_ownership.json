@@ -1,0 +1,182 @@
+{
+  "schema_version": "worldgen_spine_ownership_v1",
+  "frozen_in_wp": "WP-0",
+  "tuning_ssot": "data/worldgen/worldgen_tuning.v1.json",
+  "spines": {
+    "ground": {
+      "owners": [
+        "godot/scripts/terrain_services/terrain_mesh_uploader.gd",
+        "godot/scripts/seed_ground_material.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/seed_ground_material_binding.gd",
+        "godot/scripts/seed_surface_array_loader.gd",
+        "godot/scripts/seed_ground_contacts.gd",
+        "godot/scripts/seed_terrain_streamer.gd",
+        "godot/scripts/seed_terrain_heightmap.gd",
+        "godot/scripts/seed_terrain_coverage.gd",
+        "godot/scripts/seed_terrain_stream_budget.gd",
+        "godot/scripts/seed_world_stream.gd",
+        "godot/scripts/terrain_services/horizon_coordinator.gd",
+        "godot/scripts/terrain_services/surface_patch_streamer.gd",
+        "godot/scripts/terrain_services/terrain_collision_service.gd",
+        "godot/scripts/terrain_services/terrain_diagnostics.gd",
+        "godot/scripts/terrain_services/terrain_procedural_fallback.gd",
+        "godot/scripts/terrain_services/terrain_service_base.gd",
+        "godot/scripts/terrain_services/terrain_service_context.gd",
+        "godot/scripts/terrain_services/terrain_streaming_coordinator.gd",
+        "godot/scripts/terrain_services/tile_demand_planner.gd",
+        "godot/scripts/terrain_services/tile_job_dispatcher.gd",
+        "godot/scripts/terrain_services/tile_resident_cache.gd",
+        "godot/scripts/terrain_services/v5_habitat_stream_controller.gd",
+        "godot/scripts/terrain_services/v5_legacy_terrain_service.gd",
+        "godot/scripts/terrain_services/v5_refinement_coordinator.gd",
+        "godot/scripts/terrain_services/v5_terrain_resident_store.gd",
+        "godot/scripts/terrain_services/v5_visual_readiness_tracker.gd"
+      ],
+      "retired_in_wp_b": [
+        "godot/scripts/terrain_streamer.gd"
+      ],
+      "entry_points": [
+        { "class": "SeedGroundMaterial", "method": "shared", "file": "godot/scripts/seed_ground_material.gd" },
+        { "class": "TerrainMeshUploader", "method": "build_ground_arrays", "file": "godot/scripts/terrain_services/terrain_mesh_uploader.gd" }
+      ]
+    },
+    "water": {
+      "owners": [
+        "godot/scripts/seed_water_domain_renderer.gd",
+        "godot/scripts/seed_shoreline_mesh.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/water_optics.gd",
+        "godot/scripts/water_lighting.gd",
+        "godot/scripts/water_spell.gd",
+        "godot/scripts/waterwheel_rig.gd",
+        "godot/scripts/horizon.gd",
+        "godot/scripts/world_services/world_presentation_service.gd",
+        "godot/scripts/world_services/world_interaction_service.gd",
+        "godot/scripts/seed_city_composition_runtime.gd"
+      ],
+      "shader_path_allowed_files": [
+        "godot/scripts/seed_water_domain_renderer.gd",
+        "godot/scripts/seed_scene_snapshot_exporter.gd"
+      ],
+      "entry_points": [
+        { "class": "SeedWaterDomainRenderer", "method": "mount_body", "file": "godot/scripts/seed_water_domain_renderer.gd" }
+      ]
+    },
+    "flora": {
+      "owners": [
+        "godot/scripts/seed_flora_policy.gd",
+        "godot/scripts/seed_ecotone_layout.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/seed_ecotone_stream.gd",
+        "godot/scripts/seed_micro_landscape_runtime.gd",
+        "godot/scripts/terrain_services/terrain_scatter_library.gd",
+        "godot/scripts/seed_habitat_renderer.gd",
+        "godot/scripts/seed_round5_habitat.gd",
+        "godot/scripts/seed_wilderness_composition.gd",
+        "godot/scripts/seed_city_dresser.gd"
+      ],
+      "retired_in_wp_b": [
+        "godot/scripts/vegetation_instancer.gd"
+      ],
+      "entry_points": [
+        { "class": "SeedFloraPolicy", "method": "admit", "file": "godot/scripts/seed_flora_policy.gd" }
+      ]
+    },
+    "spans": {
+      "owners": [
+        "godot/scripts/seed_modular_span_assembler.gd"
+      ],
+      "supporting_files": [
+        "data/worldgen/span_catalog.v1.json",
+        "godot/data/span_catalog.v1.json"
+      ],
+      "entry_points": [
+        { "class": "SeedModularSpanAssembler", "method": "assemble", "file": "godot/scripts/seed_modular_span_assembler.gd" }
+      ]
+    },
+    "terraces": {
+      "owners": [
+        "godot/scripts/seed_terrace_plan.gd",
+        "godot/scripts/v5_capital_masterplan_hydrator.gd",
+        "godot/scripts/seed_regional_stream.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/seed_mountain_city.gd",
+        "godot/scripts/megacity_hlod.gd",
+        "godot/scripts/v5_frontage_runtime.gd",
+        "godot/scripts/seed_living_society_v2.gd",
+        "godot/scripts/world_services/world_streaming_service.gd",
+        "godot/scripts/world_services/world_bootstrap.gd",
+        "rust/seed_gdext/src/settlement_node.rs"
+      ],
+      "entry_points": [
+        { "class": "SeedTerracePlan", "method": "infill", "file": "godot/scripts/seed_terrace_plan.gd" },
+        { "class": "V5CapitalMasterplanHydrator", "method": "mount_once", "file": "godot/scripts/v5_capital_masterplan_hydrator.gd" }
+      ]
+    },
+    "lighting": {
+      "owners": [
+        "godot/scripts/seed_lighting_frame.gd",
+        "godot/scripts/seed_quality_profile.gd"
+      ],
+      "supporting_files": [
+        "godot/scripts/city_lighting.gd",
+        "godot/scripts/seed_fixture_lighting.gd",
+        "godot/scripts/seed_asset_hydrator.gd",
+        "godot/scripts/chunk_mesh_builder.gd",
+        "godot/scripts/seed_interior_shell_kit.gd",
+        "godot/scripts/seed_interior_cell_manager.gd",
+        "godot/scripts/seed_sunshine_clouds_bridge.gd"
+      ],
+      "environment_writer_exemptions": {
+        "isolated_ui_subviewport_stages": [
+          "godot/scripts/studio_stage_set.gd",
+          "godot/scripts/seed_trophy_preview.gd"
+        ],
+        "slave_applicators": [
+          "godot/scripts/seed_atmosphere_weather_v2.gd",
+          "godot/scripts/seed_aerial_compositor.gd"
+        ]
+      },
+      "entry_points": [
+        { "class": "SeedLightingFrame", "method": "request_profile", "file": "godot/scripts/seed_lighting_frame.gd" }
+      ]
+    }
+  },
+  "config_loader": "godot/scripts/seed_worldgen_config.gd",
+  "worldgen_material_scope": [
+    "godot/scripts/terrain_services/terrain_mesh_uploader.gd",
+    "godot/scripts/terrain_services/v5_terrain_resident_store.gd",
+    "godot/scripts/terrain_services/terrain_scatter_library.gd",
+    "godot/scripts/seed_ground_material.gd",
+    "godot/scripts/seed_ground_material_binding.gd",
+    "godot/scripts/seed_terrain_streamer.gd",
+    "godot/scripts/seed_world_stream.gd",
+    "godot/scripts/seed_regional_stream.gd",
+    "godot/scripts/seed_water_domain_renderer.gd",
+    "godot/scripts/seed_shoreline_mesh.gd",
+    "godot/scripts/water_optics.gd",
+    "godot/scripts/water_lighting.gd",
+    "godot/scripts/horizon.gd",
+    "godot/scripts/world_services/world_presentation_service.gd",
+    "godot/scripts/world_services/world_interaction_service.gd",
+    "godot/scripts/seed_city_composition_runtime.gd",
+    "godot/scripts/seed_flora_policy.gd",
+    "godot/scripts/seed_ecotone_stream.gd",
+    "godot/scripts/seed_ecotone_layout.gd",
+    "godot/scripts/seed_micro_landscape_runtime.gd",
+    "godot/scripts/seed_habitat_renderer.gd",
+    "godot/scripts/seed_wilderness_composition.gd",
+    "godot/scripts/seed_city_dresser.gd",
+    "godot/scripts/seed_modular_span_assembler.gd",
+    "godot/scripts/v5_capital_masterplan_hydrator.gd",
+    "godot/scripts/seed_terrace_plan.gd",
+    "godot/scripts/seed_mountain_city.gd",
+    "godot/scripts/megacity_hlod.gd",
+    "godot/scripts/v5_frontage_runtime.gd"
+  ]
+}

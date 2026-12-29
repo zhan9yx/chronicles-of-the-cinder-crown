@@ -22,6 +22,9 @@ const V04_WARDROBE_SYNC_PATH: String = "res://scripts/seed_wardrobe_1p_sync.gd"
 const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.gd"
 const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
 const PlayerWardrobe := preload("res://scripts/seed_player_wardrobe.gd")
+const WorldgenConfig := preload("res://scripts/seed_worldgen_config.gd")
+const GroundMaterial := preload("res://scripts/seed_ground_material.gd")
+const WaterDomainRenderer := preload("res://scripts/seed_water_domain_renderer.gd")
 const PROGRESSIVE_BOOT_FRAME_BUDGET_MS: float = 8.0
 
 var _generator_version: int = DEFAULT_GENERATOR_VERSION
@@ -1093,6 +1096,7 @@ func step_progressive_boot(budget_ms: float = PROGRESSIVE_BOOT_FRAME_BUDGET_MS) 
 
 
 func flush_pending_boot_work() -> Dictionary:
+	WaterDomainRenderer.drain_pending()
 	if _boot_converged:
 		return get_boot_profile_report()
 	_boot_is_flushing = true
@@ -1101,6 +1105,7 @@ func flush_pending_boot_work() -> Dictionary:
 		step_progressive_boot(100000.0)
 		guard += 1
 	_boot_is_flushing = false
+	WaterDomainRenderer.drain_pending()
 	return get_boot_profile_report()
 
 
@@ -1604,6 +1609,9 @@ func init_v04_subsystems() -> void:
 
 
 func cleanup_bootstrap_runtime() -> void:
+	WaterDomainRenderer.drain_pending()
+	GroundMaterial.release()
+	WorldgenConfig.release()
 	_boot_queue.clear()
 	_boot_deferred_world_layout = {}
 	_boot_deferred_steps_executed.clear()

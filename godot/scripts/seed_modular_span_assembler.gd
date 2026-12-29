@@ -21,6 +21,7 @@ extends RefCounted
 ## - Strict orphan_delta == 0 and rid_delta == 0 teardown hygiene.
 
 const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
+const WorldgenConfig = preload("res://scripts/seed_worldgen_config.gd")
 
 const STAIR_RISER_M: float = 0.1875
 const STAIR_TREAD_M: float = 0.375
@@ -3883,3 +3884,44 @@ static func _make_error_result(errors: Array[String]) -> Dictionary:
 			"errors": errors,
 		},
 	}
+
+
+## WP-0 Frozen Contract: unbounded multi-bay span planner reading tuning SSOT.
+## Returns {glb_id, bays, scale, abutment_m, pier_ids}.
+static func plan_bays(length_m: float, culture: StringName, cls: StringName) -> Dictionary:
+	var spans_cfg: Dictionary = WorldgenConfig.get_section("spans")
+	var fallback_id: String = str(spans_cfg.get("fallback_neutral_span_id", "mc05_three_arch_stone_bridge"))
+	var native_len: float = 16.0
+	var abutment_max: float = float(spans_cfg.get("abutment_max_m", 3.0))
+	var scale_min: float = float(spans_cfg.get("scale_min", 0.92))
+	var scale_max: float = float(spans_cfg.get("scale_max", 1.08))
+	var safe_len: float = maxf(length_m, 0.5)
+	var bays: int = maxi(1, int(round(safe_len / native_len)))
+	var target_bay_total: float = maxf(safe_len - abutment_max * 2.0, safe_len * 0.85)
+	var raw_scale: float = target_bay_total / (float(bays) * native_len)
+	var scale: float = clampf(raw_scale, scale_min, scale_max)
+	var abutment_m: float = clampf((safe_len - float(bays) * native_len * scale) * 0.5, 0.0, abutment_max)
+	return {
+		"glb_id": fallback_id,
+		"culture": String(culture),
+		"cls": String(cls),
+		"bays": bays,
+		"scale": scale,
+		"abutment_m": abutment_m,
+		"pier_ids": [],
+	}
+
+
+## WP-0 Frozen Contract: catalog-backed multi-bay bridge/span assembler (behavior-neutral stub;
+## WP-A4 replaces with catalog GLB + deep-gorge pier stacking, zero box fallback).
+static func assemble(req: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var span_id: String = _sanitize_name(str(req.get("id", "ModularSpan")))
+	root.name = span_id
+	var a: Vector3 = req.get("a", Vector3.ZERO) as Vector3
+	var b: Vector3 = req.get("b", Vector3.ZERO) as Vector3
+	var length_m: float = Vector2(b.x - a.x, b.z - a.z).length()
+	var culture: StringName = StringName(str(req.get("culture", "neutral")))
+	var cls: StringName = StringName(str(req.get("cls", "road_bridge")))
+	root.set_meta("span_plan", plan_bays(length_m, culture, cls))
+	return root

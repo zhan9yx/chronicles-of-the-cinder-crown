@@ -223,6 +223,53 @@ impl SeedSettlementNode {
         }
     }
 
+    /// Batch grid evaluation of per-plot terraced elevations for `(nx x nz)` samples
+    /// starting at `(ox, oz)` with spacing `step`, blending against `natural_heights`.
+    /// Additive FFI stub (Carbon Patch 4): bit-identical to looping `sample_terraced_elevation`
+    /// and casting to `f32` on write. Zero changes to `world.rs` / `terrain.rs`.
+    #[func]
+    pub fn sample_terraced_elevation_grid(
+        &self,
+        ox: f64,
+        oz: f64,
+        step: f64,
+        nx: i32,
+        nz: i32,
+        natural_heights: PackedFloat32Array,
+    ) -> PackedFloat32Array {
+        let mut out = PackedFloat32Array::new();
+        if nx <= 0 || nz <= 0 || !ox.is_finite() || !oz.is_finite() || !step.is_finite() || step <= 0.0 {
+            return out;
+        }
+        let ux = nx as usize;
+        let uz = nz as usize;
+        let Some(total) = ux.checked_mul(uz) else {
+            return out;
+        };
+        out.resize(total);
+        let nat_slice = natural_heights.as_slice();
+        let out_slice = out.as_mut_slice();
+        for iz in 0..uz {
+            let z = oz + (iz as f64) * step;
+            let row = iz * ux;
+            for ix in 0..ux {
+                let idx = row + ix;
+                let x = ox + (ix as f64) * step;
+                let nat_f32 = nat_slice.get(idx).copied().unwrap_or(0.0);
+                let nat_f64 = nat_f32 as f64;
+                let h = if !nat_f64.is_finite() {
+                    nat_f64
+                } else if let Some(world) = &self.world {
+                    world.sample_terraced_elevation(x, z, nat_f64)
+                } else {
+                    nat_f64
+                };
+                out_slice[idx] = h as f32;
+            }
+        }
+        out
+    }
+
     /// Corridor pieces clipped to a world region.
     #[func]
     pub fn get_road_corridors_in_region(&self, min_x: f64, min_z: f64, max_x: f64, max_z: f64) -> GString {

@@ -1,0 +1,341 @@
+{
+  "$schema": "./worldgen_tuning.schema.json",
+  "schema_version": "worldgen_tuning_v1",
+  "ground": {
+    "lod_step_m": {
+      "walk_corridor": 0.25,
+      "near": 0.5,
+      "mid": 1.0,
+      "far": 2.0
+    },
+    "collider_divergence_margin_m": 0.01,
+    "macro_sweep_wavelengths_m": [18.0, 29.0, 48.0],
+    "vertical_riser_normal_y_threshold": 0.55,
+    "triplanar_riser_kit_indices": {
+      "root_loam": 14,
+      "bedrock_strata": 1,
+      "retaining_masonry_primary": 6,
+      "retaining_masonry_secondary": 12
+    },
+    "retaining_masonry_priority_kit": 7,
+    "default_skirt_m": 1.5,
+    "default_cell_m": 1.0
+  },
+  "water": {
+    "shoreline_band_width_m": 12.0,
+    "shoreline_band_cell_m": 2.0,
+    "open_sheet_cell_m": 24.0,
+    "tri_grid_cell_m": 32.0,
+    "max_surfaces_per_body": 2,
+    "fresnel_f0": 0.02,
+    "base_roughness_alpha0": 0.045,
+    "nyquist_fade_start_ratio": 0.25,
+    "nyquist_fade_end_ratio": 0.5,
+    "min_cos_view": 0.02,
+    "night_fresnel_cap": 0.22,
+    "profiles": {
+      "harbor_sea": {
+        "shader_role": "water",
+        "water_ior": 1.333,
+        "absorption_coeff": [0.46, 0.15, 0.07],
+        "max_absorption_depth_m": 6.5,
+        "shallow_tint": [0.15, 0.58, 0.6, 1.0],
+        "mid_teal_tint": [0.055, 0.29, 0.37, 1.0],
+        "deep_tint": [0.02, 0.11, 0.2, 1.0],
+        "foam_color": [0.91, 0.96, 0.99, 1.0],
+        "caustic_strength": 0.88,
+        "shore_foam_distance_m": 2.4,
+        "pier_foam_strength": 1.05,
+        "wave_amplitude_m": 0.052,
+        "refraction_strength": 0.032,
+        "base_roughness": 0.045
+      },
+      "temperate_river": {
+        "shader_role": "river",
+        "water_ior": 1.333,
+        "absorption_coeff": [0.44, 0.17, 0.09],
+        "max_absorption_depth_m": 4.5,
+        "shallow_tint": [0.18, 0.56, 0.52, 1.0],
+        "mid_teal_tint": [0.06, 0.31, 0.35, 1.0],
+        "deep_tint": [0.025, 0.13, 0.19, 1.0],
+        "foam_color": [0.9, 0.95, 0.97, 1.0],
+        "caustic_strength": 0.92,
+        "shore_foam_distance_m": 1.4,
+        "pier_foam_strength": 0.88,
+        "wave_amplitude_m": 0.034,
+        "refraction_strength": 0.032,
+        "base_roughness": 0.05
+      },
+      "alpine_river": {
+        "shader_role": "river",
+        "water_ior": 1.334,
+        "absorption_coeff": [0.36, 0.12, 0.06],
+        "max_absorption_depth_m": 4.2,
+        "shallow_tint": [0.22, 0.68, 0.72, 1.0],
+        "mid_teal_tint": [0.08, 0.39, 0.48, 1.0],
+        "deep_tint": [0.03, 0.16, 0.28, 1.0],
+        "foam_color": [0.94, 0.98, 1.0, 1.0],
+        "caustic_strength": 1.05,
+        "shore_foam_distance_m": 1.65,
+        "pier_foam_strength": 0.96,
+        "wave_amplitude_m": 0.038,
+        "refraction_strength": 0.034,
+        "base_roughness": 0.048
+      },
+      "canal": {
+        "shader_role": "river",
+        "water_ior": 1.333,
+        "absorption_coeff": [0.48, 0.18, 0.1],
+        "max_absorption_depth_m": 3.8,
+        "shallow_tint": [0.16, 0.52, 0.5, 1.0],
+        "mid_teal_tint": [0.05, 0.27, 0.33, 1.0],
+        "deep_tint": [0.02, 0.11, 0.18, 1.0],
+        "foam_color": [0.89, 0.94, 0.96, 1.0],
+        "caustic_strength": 0.74,
+        "shore_foam_distance_m": 1.15,
+        "pier_foam_strength": 0.92,
+        "wave_amplitude_m": 0.024,
+        "refraction_strength": 0.028,
+        "base_roughness": 0.055
+      },
+      "basin": {
+        "shader_role": "water",
+        "water_ior": 1.333,
+        "absorption_coeff": [0.5, 0.17, 0.08],
+        "max_absorption_depth_m": 5.0,
+        "shallow_tint": [0.12, 0.5, 0.56, 1.0],
+        "mid_teal_tint": [0.04, 0.22, 0.31, 1.0],
+        "deep_tint": [0.015, 0.08, 0.15, 1.0],
+        "foam_color": [0.86, 0.93, 0.97, 1.0],
+        "caustic_strength": 0.66,
+        "shore_foam_distance_m": 0.9,
+        "pier_foam_strength": 0.78,
+        "wave_amplitude_m": 0.02,
+        "refraction_strength": 0.028,
+        "base_roughness": 0.048
+      },
+      "trough": {
+        "shader_role": "water",
+        "water_ior": 1.333,
+        "absorption_coeff": [0.42, 0.15, 0.08],
+        "max_absorption_depth_m": 2.0,
+        "shallow_tint": [0.2, 0.58, 0.58, 1.0],
+        "mid_teal_tint": [0.08, 0.34, 0.38, 1.0],
+        "deep_tint": [0.03, 0.14, 0.2, 1.0],
+        "foam_color": [0.92, 0.96, 0.98, 1.0],
+        "caustic_strength": 0.8,
+        "shore_foam_distance_m": 0.45,
+        "pier_foam_strength": 0.55,
+        "wave_amplitude_m": 0.012,
+        "refraction_strength": 0.022,
+        "base_roughness": 0.052
+      }
+    },
+    "wave_octaves": [
+      { "dir": [0.848, 0.53], "lambda": 38.0, "amp": 0.145, "speed": 1.65, "phase": 0.4 },
+      { "dir": [0.438, 0.899], "lambda": 24.0, "amp": 0.098, "speed": 1.35, "phase": 1.9 },
+      { "dir": [0.946, -0.324], "lambda": 14.5, "amp": 0.064, "speed": 1.1, "phase": 3.1 },
+      { "dir": [0.682, 0.731], "lambda": 8.4, "amp": 0.042, "speed": 0.92, "phase": 0.85 },
+      { "dir": [-0.309, 0.951], "lambda": 4.6, "amp": 0.026, "speed": 0.78, "phase": 2.45 },
+      { "dir": [0.906, 0.423], "lambda": 2.3, "amp": 0.015, "speed": 0.66, "phase": 4.2 },
+      { "dir": [0.515, -0.857], "lambda": 1.15, "amp": 0.0082, "speed": 0.58, "phase": 1.15 },
+      { "dir": [0.766, 0.643], "lambda": 0.56, "amp": 0.0044, "speed": 0.52, "phase": 5.1 }
+    ]
+  },
+  "flora": {
+    "round4_regional_max_batches": 395,
+    "clump_radii_m": [48.0, 48.0, 32.0, 64.0, 48.0, 64.0],
+    "spatial_domains": {
+      "regional_ecotone": {
+        "canopy": "seed_ecotone_stream",
+        "understory": "seed_ecotone_stream",
+        "groundcover": "seed_ecotone_stream",
+        "agrarian": "seed_ecotone_stream",
+        "lithic": "seed_ecotone_stream",
+        "local_detail": "seed_ecotone_stream",
+        "poi_setpiece": "seed_wilderness_composition"
+      },
+      "capital_relief_near": {
+        "habitat_canopy": "seed_micro_landscape_runtime",
+        "understory": "seed_micro_landscape_runtime",
+        "groundcover": "seed_micro_landscape_runtime",
+        "urban": "seed_city_dresser"
+      },
+      "legacy_chunk": {
+        "default": "terrain_scatter_library",
+        "disabled_when_relief_v5_active": true
+      }
+    },
+    "species_groups": {
+      "flat_disc_saplings": [
+        "eco_can_birch_grove_slender_clump",
+        "eco_can_broadleaf_edge_sapling_trio"
+      ],
+      "deadwood_snags": [
+        "eco_can_mossy_deadwood_snag_tall"
+      ],
+      "volcanic_charred_snags": [
+        "eco_can_volcanic_ash_charred_snag",
+        "c10_dsv_ash_charred_snag_trunk"
+      ],
+      "blossom_shrine_trees": [
+        "c5_flr_spring_blossom_cherry_tree",
+        "c1_flora_spring_blossom_cherry_tree",
+        "c10_bir_fruited_wild_cherry_tree",
+        "c7_life_early_sweet_cherry_tree"
+      ],
+      "autumn_grove_trees": [
+        "c5_flr_golden_ginkgo_fan_canopy",
+        "c10_bir_golden_autumn_sugar_maple",
+        "c5_flr_autumn_crimson_maple_tree",
+        "c10_bir_crimson_five_lobe_maple",
+        "c1_flora_autumn_crimson_maple_tree"
+      ],
+      "alpine_conifer_trees": [
+        "eco_can_spruce_conifer_tiered_tall",
+        "eco_can_scots_pine_windswept_crown",
+        "eco_can_snow_laden_fir_boughs",
+        "c5_flr_winter_rime_snow_spruce",
+        "c1_flora_winter_snowladen_larch",
+        "eco_can_frosted_pine_sapling_cluster"
+      ]
+    },
+    "biome_rules": {
+      "living_canopy_exclude_groups": [
+        "flat_disc_saplings",
+        "deadwood_snags"
+      ],
+      "volcanic_snag_allowed_biomes": [
+        "basalt_gorge",
+        "cinder_charred_thicket",
+        "volcanic_ash",
+        "obsidian",
+        "cinder"
+      ],
+      "blossom_allowed_zones": [
+        "blossom_shrine",
+        "silverwood_shrine",
+        "urban_garden"
+      ],
+      "autumn_allowed_zones": [
+        "autumn_grove",
+        "urban_park"
+      ]
+    }
+  },
+  "spans": {
+    "max_span_length_m": null,
+    "scale_min": 0.92,
+    "scale_max": 1.08,
+    "abutment_max_m": 3.0,
+    "joint_step_max_m": 0.05,
+    "pier_embed_m": 0.5,
+    "max_pier_gap_m": 0.005,
+    "max_draw_calls_per_bridge": 6,
+    "fallback_neutral_span_id": "mc05_three_arch_stone_bridge"
+  },
+  "terraces": {
+    "max_empty_circle_radius_m": 14.0,
+    "artisan_area_per_anchor_m2": 3000.0,
+    "citadel_area_per_anchor_m2": 5000.0,
+    "max_new_batches": 8,
+    "infill_resident_glbs_only": true
+  },
+  "lighting_peeper": {
+    "aniso_level": 16,
+    "aniso_project_setting_level": 4,
+    "froxels": [96, 96, 96],
+    "indoor_fog_length_m": 28.0,
+    "indoor_fog_detail_spread": 1.35,
+    "indoor_fog_anisotropy": 0.62,
+    "indoor_fog_ambient_inject": 0.05,
+    "indoor_fog_gi_inject": 0.55,
+    "msaa_3d_high": 0,
+    "msaa_3d_ultra": 2,
+    "ssao_radius_outdoor": 0.6,
+    "ssao_intensity_outdoor": 1.75,
+    "ssao_power_outdoor": 1.65,
+    "ssao_detail_outdoor": 0.75,
+    "ssao_light_affect_outdoor": 0.14,
+    "ssao_ao_channel_affect_outdoor": 0.38,
+    "ssao_light_affect_indoor": 0.22,
+    "indoor_ssao_radius": 0.48,
+    "indoor_ssao_intensity": 2.05,
+    "indoor_ssao_power": 1.75,
+    "indoor_ssao_detail": 0.85,
+    "indoor_ao_channel_affect": 0.38,
+    "indoor_ambient_scale": 0.18,
+    "indoor_sky_contribution": 0.28,
+    "indoor_ssil_intensity": 1.25,
+    "voxelgi_subdiv": 64,
+    "voxelgi_grand_hall_subdiv": 128,
+    "voxelgi_dynamic_range": 2.5,
+    "voxelgi_propagation": 0.65,
+    "voxelgi_energy": 1.15,
+    "voxelgi_bias": 1.2,
+    "voxelgi_normal_bias": 0.6,
+    "hearth_shadow_bias": 0.02,
+    "hearth_shadow_normal_bias": 0.45,
+    "hearth_shadow_blur": 0.65,
+    "hearth_volumetric_fog_energy": 1.65,
+    "window_spot_shadow_bias": 0.018,
+    "window_spot_shadow_normal_bias": 0.45,
+    "window_spot_shadow_blur": 0.6,
+    "window_spot_volumetric_fog_energy": 2.6,
+    "exterior_fixture_shadow_bias": 0.035,
+    "exterior_fixture_shadow_normal_bias": 0.75,
+    "exterior_fixture_shadow_blur": 0.75,
+    "directional_high_split_1": 0.075,
+    "directional_high_shadow_bias": 0.018,
+    "directional_high_shadow_normal_bias": 0.85,
+    "directional_high_blur": 0.72,
+    "directional_high_soft_quality": 2,
+    "positional_shadow_quad_subdivs": [1, 2, 2, 4],
+    "chandelier_fill_energy": 1.15,
+    "chandelier_attenuation": 1.85,
+    "chandelier_range_scale": 0.62,
+    "glow_blend_mode": "screen",
+    "glow_hdr_threshold": 1.15,
+    "glow_hdr_threshold_day": 1.25,
+    "glow_hdr_threshold_night_indoor": 1.1,
+    "glow_hdr_scale": 1.8,
+    "glow_bloom_day": 0.03,
+    "glow_bloom_night_indoor": 0.06,
+    "glow_intensity_day": 0.42,
+    "glow_intensity_night_indoor": 0.58,
+    "glow_levels": [0.0, 0.38, 0.72, 0.48, 0.22, 0.08, 0.0],
+    "wood_gloss_preserve_below": 0.42,
+    "actor_rim_strength": 0.28,
+    "actor_rim_strength_outdoor": 0.24,
+    "actor_rim_strength_indoor_night": 0.38,
+    "actor_rim_tint": 0.65,
+    "hero_micro_fill_energy_night_indoor": 0.42,
+    "hero_micro_fill_range_m": 2.6,
+    "tier_overrides": {
+      "Low": {
+        "msaa_3d": 0,
+        "aniso_level": 4,
+        "volumetric_fog_enabled": false,
+        "voxelgi_enabled": false
+      },
+      "Medium": {
+        "msaa_3d": 0,
+        "aniso_level": 8,
+        "volumetric_fog_enabled": true,
+        "voxelgi_enabled": false
+      },
+      "High": {
+        "msaa_3d": 0,
+        "aniso_level": 16,
+        "volumetric_fog_enabled": true,
+        "voxelgi_enabled": true
+      },
+      "Ultra": {
+        "msaa_3d": 2,
+        "aniso_level": 16,
+        "volumetric_fog_enabled": true,
+        "voxelgi_enabled": true
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "span_catalog_v1",
+  "generated_by": "wp0_seed_contract",
+  "status": "seed_pending_wp_a4_measurement",
+  "fallback_neutral_span_id": "mc05_three_arch_stone_bridge",
+  "entries": [
+    {
+      "glb_id": "mc05_three_arch_stone_bridge",
+      "culture": "neutral",
+      "span_class": "road_bridge",
+      "tileability": "tileable",
+      "native_len_m": 16.0,
+      "native_width_m": 6.0,
+      "native_height_m": 5.2,
+      "deck_y_m": 3.8,
+      "pier_support_id": "c10_run_ancient_aqueduct_pier"
+    }
+  ],
+  "pier_supports": [
+    {
+      "glb_id": "c10_run_ancient_aqueduct_pier",
+      "culture": "neutral",
+      "native_height_m": 6.0,
+      "footprint_xz_m": [2.4, 2.4]
+    }
+  ]
+}

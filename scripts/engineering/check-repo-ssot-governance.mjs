@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runAllSpineChecks } from './check-worldgen-spines.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +41,11 @@ export const COMPILED_MOTION_MIRROR = Object.freeze({
   source: 'public/data/motion_library/motion_program.v2.json',
   target: 'godot/data/motion_library/motion_program.v2.json',
 });
+
+export const WORLDGEN_MIRROR_FILES = Object.freeze([
+  'worldgen_tuning.v1.json',
+  'span_catalog.v1.json',
+]);
 
 export const HYGIENE_SCAN_FILES = Object.freeze([
   'docs/REUSE_AND_SSOT_REGISTRY.md',
@@ -168,6 +174,13 @@ export function buildMirrorSpecs() {
     source: COMPILED_MOTION_MIRROR.source,
     target: COMPILED_MOTION_MIRROR.target,
   });
+  for (const file of WORLDGEN_MIRROR_FILES) {
+    specs.push({
+      group: 'worldgen',
+      source: `data/worldgen/${file}`,
+      target: `godot/data/${file}`,
+    });
+  }
   return specs;
 }
 
@@ -571,6 +584,30 @@ export function collectTelemetry(rootDir = REPO_ROOT) {
   };
 }
 
+export function checkWorldgenSpinesRatchet(rootDir = REPO_ROOT) {
+  const report = runAllSpineChecks(rootDir);
+  const s9Violations = report.countsByRule?.S9 || 0;
+  const s10Violations = report.countsByRule?.S10 || 0;
+  const summaryPairs = Object.entries(report.countsByRule || {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join(' ');
+  const hardFail = s9Violations > 0 || s10Violations > 0;
+  return {
+    id: 'worldgen_spines_ratchet',
+    category: 'worldgen_spines',
+    status: hardFail ? 'fail' : report.totalViolations === 0 ? 'pass' : 'warn',
+    blocking: hardFail,
+    details: {
+      mode: 'report_ratchet',
+      totalViolations: report.totalViolations,
+      countsByRule: report.countsByRule,
+    },
+    message: hardFail
+      ? `Worldgen spines hard-contract drift (S9=${s9Violations}, S10=${s10Violations}): ${summaryPairs}`
+      : `Worldgen spines ratchet (report mode, total=${report.totalViolations}): ${summaryPairs}`,
+  };
+}
+
 export async function runSsotGovernance({ rootDir = REPO_ROOT, sync = false } = {}) {
   const syncResult = sync ? syncDataMirrors(rootDir) : null;
   const checks = [
@@ -582,6 +619,7 @@ export async function runSsotGovernance({ rootDir = REPO_ROOT, sync = false } = 
     checkFaunaPackAntiDuplication(rootDir),
     await checkV2ActionVocabAlignment(rootDir),
     checkTextHygiene(rootDir),
+    checkWorldgenSpinesRatchet(rootDir),
   ];
   const telemetry = collectTelemetry(rootDir);
   const summary = {

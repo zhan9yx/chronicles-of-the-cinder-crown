@@ -4153,3 +4153,39 @@ static func create_water_surface_material(profile_id: String = "harbor_coastal")
 	mat.set_shader_parameter("night_fresnel_cap", float(prof.get("night_fresnel_cap", 0.22)))
 	return mat
 
+
+static var _pending_body_tasks: Array[int] = []
+
+
+## WP-0 Frozen Contract: authoritative single-spine water material selector.
+## harbor|sea|basin|trough -> seed_water_surface.gdshader ; river|canal -> river_surface.gdshader
+static func water_material(kind: StringName) -> ShaderMaterial:
+	var k: String = String(kind).strip_edges().to_lower()
+	match k:
+		"river", "temperate_river", "alpine_river", "canal", "stream":
+			return create_river_surface_material(k)
+		_:
+			return create_water_surface_material(k if not k.is_empty() else "harbor_coastal")
+
+
+## WP-0 Frozen Contract: mounts a water body under `parent` (behavior-neutral stub;
+## WP-A2 implements immediate open sheet + worker shoreline band with UV2).
+static func mount_body(parent: Node3D, body: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	var body_id: String = str(body.get("id", "water_body"))
+	node.name = body_id
+	node.set_meta("water_body_id", body_id)
+	node.set_meta("water_kind", str(body.get("kind", "harbor")))
+	if parent != null and is_instance_valid(parent):
+		parent.add_child(node)
+	return node
+
+
+## WP-0 Frozen Contract: drains all pending WorkerThreadPool shoreline mesh tasks.
+## Called from WorldBootstrap.flush_pending_boot_work() and teardown.
+static func drain_pending() -> void:
+	for task_id: int in _pending_body_tasks:
+		if task_id >= 0:
+			WorkerThreadPool.wait_for_task_completion(task_id)
+	_pending_body_tasks.clear()
+

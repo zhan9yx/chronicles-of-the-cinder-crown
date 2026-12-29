@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cinder-crown.local/schemas/worldgen_tuning.schema.json",
+  "title": "Worldgen Tuning Configuration SSOT (v1)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "ground",
+    "water",
+    "flora",
+    "spans",
+    "terraces",
+    "lighting_peeper"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "const": "worldgen_tuning_v1" },
+    "ground": {
+      "type": "object",
+      "required": [
+        "lod_step_m",
+        "collider_divergence_margin_m",
+        "macro_sweep_wavelengths_m",
+        "vertical_riser_normal_y_threshold",
+        "triplanar_riser_kit_indices",
+        "retaining_masonry_priority_kit",
+        "default_skirt_m",
+        "default_cell_m"
+      ],
+      "properties": {
+        "lod_step_m": {
+          "type": "object",
+          "required": ["walk_corridor", "near", "mid", "far"],
+          "properties": {
+            "walk_corridor": { "type": "number", "exclusiveMinimum": 0 },
+            "near": { "type": "number", "exclusiveMinimum": 0 },
+            "mid": { "type": "number", "exclusiveMinimum": 0 },
+            "far": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "collider_divergence_margin_m": { "type": "number", "minimum": 0 },
+        "macro_sweep_wavelengths_m": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "exclusiveMinimum": 0 }
+        },
+        "vertical_riser_normal_y_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "triplanar_riser_kit_indices": {
+          "type": "object",
+          "required": [
+            "root_loam",
+            "bedrock_strata",
+            "retaining_masonry_primary",
+            "retaining_masonry_secondary"
+          ],
+          "properties": {
+            "root_loam": { "type": "integer", "minimum": 0, "maximum": 23 },
+            "bedrock_strata": { "type": "integer", "minimum": 0, "maximum": 23 },
+            "retaining_masonry_primary": { "type": "integer", "minimum": 0, "maximum": 23 },
+            "retaining_masonry_secondary": { "type": "integer", "minimum": 0, "maximum": 23 }
+          }
+        },
+        "retaining_masonry_priority_kit": { "type": "integer", "minimum": 0, "maximum": 23 },
+        "default_skirt_m": { "type": "number", "minimum": 0 },
+        "default_cell_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "water": {
+      "type": "object",
+      "required": [
+        "shoreline_band_width_m",
+        "shoreline_band_cell_m",
+        "open_sheet_cell_m",
+        "tri_grid_cell_m",
+        "max_surfaces_per_body",
+        "fresnel_f0",
+        "base_roughness_alpha0",
+        "nyquist_fade_start_ratio",
+        "nyquist_fade_end_ratio",
+        "min_cos_view",
+        "night_fresnel_cap",
+        "profiles",
+        "wave_octaves"
+      ],
+      "properties": {
+        "shoreline_band_width_m": { "type": "number", "exclusiveMinimum": 0 },
+        "shoreline_band_cell_m": { "type": "number", "exclusiveMinimum": 0 },
+        "open_sheet_cell_m": { "type": "number", "exclusiveMinimum": 0 },
+        "tri_grid_cell_m": { "type": "number", "exclusiveMinimum": 0 },
+        "max_surfaces_per_body": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "fresnel_f0": { "type": "number", "minimum": 0, "maximum": 1 },
+        "base_roughness_alpha0": { "type": "number", "minimum": 0.001, "maximum": 1 },
+        "nyquist_fade_start_ratio": { "type": "number", "minimum": 0.05, "maximum": 0.5 },
+        "nyquist_fade_end_ratio": { "type": "number", "minimum": 0.1, "maximum": 1.0 },
+        "min_cos_view": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.5 },
+        "night_fresnel_cap": { "type": "number", "minimum": 0.05, "maximum": 0.5 },
+        "profiles": {
+          "type": "object",
+          "required": ["harbor_sea", "temperate_river", "alpine_river", "canal", "basin", "trough"],
+          "additionalProperties": {
+            "type": "object",
+            "required": ["shader_role", "water_ior", "absorption_coeff", "max_absorption_depth_m"]
+          }
+        },
+        "wave_octaves": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["dir", "lambda", "amp", "speed", "phase"],
+            "properties": {
+              "dir": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number" }
+              },
+              "lambda": { "type": "number", "exclusiveMinimum": 0 },
+              "amp": { "type": "number", "minimum": 0 },
+              "speed": { "type": "number" },
+              "phase": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "flora": {
+      "type": "object",
+      "required": [
+        "round4_regional_max_batches",
+        "clump_radii_m",
+        "spatial_domains",
+        "species_groups",
+        "biome_rules"
+      ],
+      "properties": {
+        "round4_regional_max_batches": { "type": "integer", "minimum": 1 },
+        "clump_radii_m": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "spatial_domains": {
+          "type": "object",
+          "required": ["regional_ecotone", "capital_relief_near", "legacy_chunk"]
+        },
+        "species_groups": { "type": "object" },
+        "biome_rules": {
+          "type": "object",
+          "required": [
+            "living_canopy_exclude_groups",
+            "volcanic_snag_allowed_biomes",
+            "blossom_allowed_zones",
+            "autumn_allowed_zones"
+          ]
+        }
+      }
+    },
+    "spans": {
+      "type": "object",
+      "required": [
+        "max_span_length_m",
+        "scale_min",
+        "scale_max",
+        "abutment_max_m",
+        "joint_step_max_m",
+        "pier_embed_m",
+        "max_pier_gap_m",
+        "max_draw_calls_per_bridge",
+        "fallback_neutral_span_id"
+      ],
+      "properties": {
+        "max_span_length_m": { "type": ["null", "number"] },
+        "scale_min": { "type": "number", "exclusiveMinimum": 0 },
+        "scale_max": { "type": "number", "exclusiveMinimum": 0 },
+        "abutment_max_m": { "type": "number", "minimum": 0 },
+        "joint_step_max_m": { "type": "number", "minimum": 0 },
+        "pier_embed_m": { "type": "number", "minimum": 0 },
+        "max_pier_gap_m": { "type": "number", "minimum": 0 },
+        "max_draw_calls_per_bridge": { "type": "integer", "minimum": 1 },
+        "fallback_neutral_span_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "terraces": {
+      "type": "object",
+      "required": [
+        "max_empty_circle_radius_m",
+        "artisan_area_per_anchor_m2",
+        "citadel_area_per_anchor_m2",
+        "max_new_batches",
+        "infill_resident_glbs_only"
+      ],
+      "properties": {
+        "max_empty_circle_radius_m": { "type": "number", "exclusiveMinimum": 0 },
+        "artisan_area_per_anchor_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "citadel_area_per_anchor_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "max_new_batches": { "type": "integer", "minimum": 0 },
+        "infill_resident_glbs_only": { "type": "boolean" }
+      }
+    },
+    "lighting_peeper": {
+      "type": "object",
+      "required": [
+        "aniso_level",
+        "froxels",
+        "indoor_fog_length_m",
+        "msaa_3d_high",
+        "msaa_3d_ultra",
+        "ssao_light_affect_outdoor",
+        "ssao_light_affect_indoor",
+        "indoor_ssao_radius",
+        "indoor_ao_channel_affect",
+        "indoor_ambient_scale",
+        "voxelgi_subdiv",
+        "hearth_shadow_bias",
+        "hearth_shadow_blur",
+        "directional_high_blur",
+        "directional_high_soft_quality",
+        "chandelier_fill_energy",
+        "glow_hdr_threshold",
+        "wood_gloss_preserve_below",
+        "actor_rim_strength"
+      ]
+    }
+  }
+}
