@@ -411,7 +411,7 @@ func consume_filled_vessel(vessel_id: String) -> Dictionary:
 	var w: Variant = _world()
 	if (matter_id == "healing_elixir" or recipe_id.contains("healing")) and combat_svc != null and combat_svc.has_method("apply_player_healing"):
 		healing_res = combat_svc.call("apply_player_healing", 45.0, 20.0) as Dictionary
-	elif matter_temp_c <= 85.0 and w != null and w.player != null and w.player.has_method("restore_vitals"):
+	elif matter_temp_c <= 85.0 and w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("restore_vitals"):
 		w.player.restore_vitals(12.0, 28.0)
 
 	_vessel_fill_spine.set_vessel_fill_ratio(vid, 0.0, true)

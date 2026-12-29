@@ -338,6 +338,11 @@ func _run() -> void:
 	world.trigger_alternate_release()
 	_check(not bool(world._combat_ecology_loop.call("is_guard_stance_active")), "Releasing guard lowers guard stance")
 
+	# Guard regression: invalid/failed incoming attack must not leak stale wear/feedback report
+	var invalid_hit: Dictionary = world.resolve_enemy_attack_on_player("invalid_zero_dmg", 0.0, front_atk_pos, {})
+	_check(not bool(invalid_hit.get("ok", true)) and not invalid_hit.has("wear") and not invalid_hit.has("feedback"),
+		"Failed incoming hit does not leak stale _last_incoming_hit_report wear/feedback")
+
 	# ==========================================================================
 	# STEP 4: Cook -> SeedVesselFillSpine Thermal VFX -> on_consume Buffs + Scald + Trade
 	# ==========================================================================
@@ -381,24 +386,84 @@ func _run() -> void:
 	_check(int(world._inventory.get("copper", 0)) > copper_before_trade and int(world._inventory.get("monster_fang", 0)) == fang_before_trade - 1,
 		"Merchant trade cleanly exchanged loot item for copper (%d -> %d)" % [copper_before_trade, int(world._inventory.get("copper", 0))])
 
+	# Negative regression: unbacked regional buy/sell MUST fail cleanly with 0 rep gain, 0 market mutation, and 0 trade_count increment
+	var living_v2: SeedLivingSocietyV2 = world.get_living_society_v2()
+	if living_v2 != null and living_v2.is_regional_world_active():
+		var saved_copper_for_reg: int = int(world._inventory.get("copper", 0))
+		var rep_before_unbacked: int = living_v2.get_faction_standing("iron_anvil_guild")
+		var price_before_unbacked: int = living_v2.get_effective_regional_price("capital_copperanvil_ironvein", "iron_ingots")
+		var tcount_before_unbacked: int = int(society_svc.get("_trade_count"))
+
+		world._inventory["copper"] = 5
+		var bad_buy: Dictionary = world.execute_regional_trade("capital_copperanvil_ironvein", "iron_ingots", 2, true)
+		_check(not bool(bad_buy.get("ok", true)) and str(bad_buy.get("reason", "")) == "insufficient_copper" and not bool(bad_buy.get("player_inventory_settled", true)),
+			"Unbacked regional buy rejected with insufficient_copper (res=%s)" % JSON.stringify(bad_buy))
+		_check(living_v2.get_faction_standing("iron_anvil_guild") == rep_before_unbacked,
+			"Unbacked regional buy granted 0 faction reputation")
+		_check(living_v2.get_effective_regional_price("capital_copperanvil_ironvein", "iron_ingots") == price_before_unbacked and int(society_svc.get("_trade_count")) == tcount_before_unbacked,
+			"Unbacked regional buy caused 0 regional market mutation and 0 trade_count change")
+
+		world._inventory["harbor_spices"] = 0
+		var bad_sell: Dictionary = world.execute_regional_trade("capital_copperanvil_ironvein", "harbor_spices", 2, false)
+		_check(not bool(bad_sell.get("ok", true)) and str(bad_sell.get("reason", "")) == "insufficient_stock" and not bool(bad_sell.get("player_inventory_settled", true)),
+			"Unbacked regional sell rejected with insufficient_stock (res=%s)" % JSON.stringify(bad_sell))
+		_check(living_v2.get_faction_standing("iron_anvil_guild") == rep_before_unbacked and int(society_svc.get("_trade_count")) == tcount_before_unbacked,
+			"Unbacked regional sell caused 0 rep gain and 0 trade_count change")
+		world._inventory["copper"] = saved_copper_for_reg
+
 	# ==========================================================================
-	# STEP 5: Repair Worn Weapon (Forge Station) & Shield (Repair Kit)
+	# STEP 5: Repair Worn Weapon (Forge Station), Heavy-Wear Shield (+0.65 Kit -> Forge Full), & Zero-XP already_full
 	# ==========================================================================
-	world._inventory["iron_scrap"] = maxi(int(world._inventory.get("iron_scrap", 0)), 2)
-	world._inventory["iron_ingots"] = maxi(int(world._inventory.get("iron_ingots", 0)), 2)
-	world._inventory["timber"] = maxi(int(world._inventory.get("timber", 0)), 2)
+	world._inventory["iron_scrap"] = maxi(int(world._inventory.get("iron_scrap", 0)), 4)
+	world._inventory["iron_ingots"] = maxi(int(world._inventory.get("iron_ingots", 0)), 4)
+	world._inventory["timber"] = maxi(int(world._inventory.get("timber", 0)), 4)
 
 	var rep_weapon: Dictionary = world.repair_player_equipment("weapon", false)
-	_check(bool(rep_weapon.get("ok", false)), "Repaired worn weapon at forge station")
+	_check(bool(rep_weapon.get("ok", false)) and not bool(rep_weapon.get("already_full", true)), "Repaired worn weapon at forge station")
+	_check(int(rep_weapon.get("xp_awarded", 0)) == 20 and int(rep_weapon.get("profession_xp", 0)) == 20,
+		"Forge station repair awarded exact profession_xp=20 (got=%d)" % int(rep_weapon.get("xp_awarded", 0)))
 	_check(combat_svc.get_equipment_durability("weapon") >= 0.999,
 		"Weapon durability_01 restored to 1.0 (now=%.4f)" % combat_svc.get_equipment_durability("weapon"))
 
+	# Regression: repairing an already-full item MUST return already_full=true and award 0 XP
+	var xp_map_before_full: Dictionary = (world._station_economy.get("_profession_xp") as Dictionary).duplicate(true)
+	var smith_xp_before_full: int = int(xp_map_before_full.get("blacksmithing", 0))
+	var rep_full: Dictionary = world.repair_player_equipment("weapon", false)
+	var smith_xp_after_full: int = int((world._station_economy.get("_profession_xp") as Dictionary).get("blacksmithing", 0))
+	_check(bool(rep_full.get("ok", false)) and bool(rep_full.get("already_full", false)),
+		"Repairing already-full weapon returns already_full=true")
+	_check(int(rep_full.get("xp_awarded", -1)) == 0 and int(rep_full.get("profession_xp", -1)) == 0 and smith_xp_after_full == smith_xp_before_full,
+		"Repairing already-full weapon awards 0 XP (before=%d after=%d)" % [smith_xp_before_full, smith_xp_after_full])
+
+	# Regression: field repair_kit on heavily worn shield (0.20) restores exact +0.65 (~0.85, NOT 1.0) and awards 14 XP
+	var shield_now: float = combat_svc.get_equipment_durability("shield")
+	if shield_now > 0.20:
+		combat_svc.degrade_equipment("shield", shield_now - 0.20)
+	_check(absf(combat_svc.get_equipment_durability("shield") - 0.20) < 0.01,
+		"Shield degraded to 0.20 for field repair_kit delta verification (now=%.4f)" % combat_svc.get_equipment_durability("shield"))
+
 	var kit_craft: Dictionary = world.execute_station_recipe("repair_kit")
 	_check(bool(kit_craft.get("ok", false)), "Crafted field repair_kit at forge anvil")
-	var rep_shield: Dictionary = world.repair_player_equipment("shield", true)
-	_check(bool(rep_shield.get("ok", false)), "Repaired worn shield using field repair_kit")
-	_check(combat_svc.get_equipment_durability("shield") >= 0.999,
-		"Shield durability_01 restored to 1.0 (now=%.4f)" % combat_svc.get_equipment_durability("shield"))
+	var rep_shield_kit: Dictionary = world.repair_player_equipment("shield", true)
+	var shield_after_kit: float = combat_svc.get_equipment_durability("shield")
+	_check(bool(rep_shield_kit.get("ok", false)) and str(rep_shield_kit.get("material_used", "")) == "repair_kit" and int(rep_shield_kit.get("xp_awarded", 0)) == 14,
+		"Field repair_kit repaired shield with material_used=repair_kit and xp=14")
+	_check(absf(shield_after_kit - 0.85) < 0.015,
+		"Field repair_kit restored heavily worn shield by +0.65 to ~0.85, not 1.0 (now=%.4f)" % shield_after_kit)
+
+	var rep_shield_forge: Dictionary = world.repair_player_equipment("shield", false)
+	_check(bool(rep_shield_forge.get("ok", false)) and combat_svc.get_equipment_durability("shield") >= 0.999,
+		"Forge station finished restoring shield from ~0.85 to 1.0 (now=%.4f)" % combat_svc.get_equipment_durability("shield"))
+
+	# Regression: district transition emits district_visited and progresses quest_market_patrol_report naturally
+	var patrol_acc: Dictionary = world.choose_society_dialogue_option("npc_guard_market_02", "quest_commission")
+	_check(bool(patrol_acc.get("ok", false)) and str(patrol_acc.get("trigger", "")) == "accept_quest",
+		"Accepted quest_market_patrol_report via npc_guard_market_02")
+	var ft_res: Dictionary = world.fast_travel_to("market_plaza")
+	_check(bool(ft_res.get("ok", false)), "Fast traveled to market_plaza")
+	var patrol_prog: Dictionary = world.get_quest_progress("quest_market_patrol_report")
+	_check(bool(patrol_prog.get("objective_complete", false)) and int(patrol_prog.get("count", 0)) >= 1,
+		"Live district transition emitted district_visited and completed quest_market_patrol_report objective")
 
 	# ==========================================================================
 	# STEP 6: Complete & Turn In Quest via Live Dialogue (Zero Manual Override)

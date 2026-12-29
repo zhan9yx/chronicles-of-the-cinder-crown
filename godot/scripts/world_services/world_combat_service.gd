@@ -596,7 +596,7 @@ func resolve_enemy_attack_on_player(
 		)
 		if raw_res is Dictionary:
 			var merged: Dictionary = (raw_res as Dictionary).duplicate(true)
-			if not _last_incoming_hit_report.is_empty():
+			if bool(merged.get("ok", false)) and not _last_incoming_hit_report.is_empty():
 				merged["wear"] = _last_incoming_hit_report.get("wear", [])
 				merged["status_results"] = _last_incoming_hit_report.get("status_results", [])
 				merged["feedback"] = _last_incoming_hit_report.get("feedback", {})

@@ -2029,16 +2029,24 @@ func set_sluice_open(is_open: bool) -> Dictionary:
 	return _svc_interaction.set_world_sluice_open(is_open)
 
 func fast_travel_to(district_id: String) -> Dictionary:
-	return _svc_streaming.fast_travel_to(district_id)
+	var res: Dictionary = _svc_streaming.fast_travel_to(district_id)
+	if bool(res.get("ok", false)) and _svc_society != null:
+		_svc_society.notify_district_visited(str(res.get("district_id", _active_district_id)))
+	return res
 
 func cycle_district() -> Dictionary:
-	return _svc_streaming.cycle_district()
+	var res: Dictionary = _svc_streaming.cycle_district()
+	if bool(res.get("ok", false)) and _svc_society != null:
+		_svc_society.notify_district_visited(str(res.get("district_id", _active_district_id)))
+	return res
 
 func get_active_district_id() -> String:
 	return _svc_streaming.get_active_district_id()
 
 func _place_player_at_district(district_id: String, show_feedback: bool) -> void:
 	_svc_streaming.place_player_at_district(district_id, show_feedback)
+	if _svc_society != null:
+		_svc_society.notify_district_visited(_active_district_id)
 
 func _get_district_label(district_id: String) -> String:
 	return _svc_streaming.get_district_label(district_id)

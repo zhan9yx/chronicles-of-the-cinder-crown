@@ -50,6 +50,7 @@ var _active_station_action: String = ""
 var _npc_station_action_map: Dictionary = {}
 var _tracked_quest_id: String = ""
 var _quest_objective_progress: Dictionary = {} # quest_id -> {kind, count, target, objective_complete, advance_event, advance_target, base_detail, completed}
+var _last_observed_district_id: String = ""
 
 # Track A3/B8/B9 single-owner society, economy & inventory state
 var _npc_ecology: Node = null
@@ -404,24 +405,60 @@ func get_regional_faction_standing(region_id: String) -> Dictionary:
 
 func execute_regional_trade(region_id: String, item_id: String, qty: int, is_buy: bool) -> Dictionary:
 	if not is_living_society_v2_active():
-		return {"ok": false, "reason": "living_society_inactive"}
+		return {"ok": false, "reason": "living_society_inactive", "player_inventory_settled": false}
+	if qty <= 0:
+		return {"ok": false, "reason": "invalid_qty", "player_inventory_settled": false}
+
+	# Live hosted world MUST back every regional trade with real player copper/inventory BEFORE mutating market or rep.
+	var enforce_wallet: bool = (_bound_host != null and is_instance_valid(_bound_host))
+	var quoted_total: int = 0
+	if enforce_wallet:
+		var quoted_unit: int = maxi(1, _living_society_v2.get_effective_regional_price(region_id, item_id))
+		quoted_total = quoted_unit * qty
+		if is_buy:
+			var cur_copper: int = int(_inventory.get("copper", 0))
+			if cur_copper < quoted_total:
+				return {
+					"ok": false,
+					"reason": "insufficient_copper",
+					"region_id": region_id,
+					"item_id": item_id,
+					"qty": qty,
+					"required_copper": quoted_total,
+					"available_copper": cur_copper,
+					"player_inventory_settled": false,
+				}
+		else:
+			var cur_qty: int = int(_inventory.get(item_id, 0))
+			if cur_qty < qty:
+				return {
+					"ok": false,
+					"reason": "insufficient_stock",
+					"region_id": region_id,
+					"item_id": item_id,
+					"qty": qty,
+					"required_qty": qty,
+					"available_qty": cur_qty,
+					"player_inventory_settled": false,
+				}
+
 	var res: Dictionary = _living_society_v2.execute_regional_market_trade(region_id, item_id, qty, is_buy)
 	if bool(res.get("ok", false)):
 		_trade_count += 1
-		var total_price: int = maxi(1, int(res.get("total_price", res.get("total_copper", qty * 10))))
+		var total_price: int = maxi(1, int(res.get("total_price", res.get("total_copper", quoted_total if quoted_total > 0 else qty * 10))))
 		var settled_inv: bool = false
-		if is_buy:
-			var cur_copper: int = int(_inventory.get("copper", 0))
-			if cur_copper >= total_price:
-				_inventory["copper"] = cur_copper - total_price
-				_inventory[item_id] = int(_inventory.get(item_id, 0)) + maxi(1, qty)
+		if enforce_wallet:
+			if is_buy:
+				_inventory["copper"] = maxi(0, int(_inventory.get("copper", 0)) - total_price)
+				_inventory[item_id] = int(_inventory.get(item_id, 0)) + qty
 				settled_inv = true
-		else:
-			var cur_qty: int = int(_inventory.get(item_id, 0))
-			if cur_qty >= qty and qty > 0:
-				_inventory[item_id] = cur_qty - qty
+			else:
+				_inventory[item_id] = maxi(0, int(_inventory.get(item_id, 0)) - qty)
 				_inventory["copper"] = int(_inventory.get("copper", 0)) + total_price
 				settled_inv = true
+			var w: Variant = _world()
+			if w != null:
+				w.call("_refresh_hud_panels")
 		res["player_inventory_settled"] = settled_inv
 		res["player_copper"] = int(_inventory.get("copper", 0))
 		notify_gameplay_event("trade_completed", {
@@ -5926,6 +5963,16 @@ func step_society_schedules(delta: float) -> void:
 				_npc_station_action_map[next_focus_id] = _active_station_action
 
 	_region_proximity_accum += delta
+	var live_dist_id: String = str(w._active_district_id).strip_edges()
+	if not live_dist_id.is_empty() and live_dist_id != _last_observed_district_id:
+		var prev_dist_id: String = _last_observed_district_id
+		_last_observed_district_id = live_dist_id
+		if not prev_dist_id.is_empty():
+			notify_gameplay_event("district_visited", {
+				"district_id": live_dist_id,
+				"from_district_id": prev_dist_id,
+				"target": live_dist_id,
+			})
 	if w.player != null and is_instance_valid(w.player):
 		var p_pos: Vector3 = w.player.global_position
 		var moved_far: bool = not _last_proximity_pos.is_finite() or p_pos.distance_to(_last_proximity_pos) >= 48.0
@@ -6126,7 +6173,7 @@ func consume_item_or_vessel(target_id: String) -> Dictionary:
 	var w: Variant = _world()
 	if clean.contains("healing") and cb_svc != null and cb_svc.has_method("apply_player_healing"):
 		cb_svc.call("apply_player_healing", 45.0, 20.0)
-	elif w != null and w.player != null and w.player.has_method("restore_vitals"):
+	elif w != null and w.player != null and is_instance_valid(w.player) and w.player.has_method("restore_vitals"):
 		w.player.restore_vitals(18.0, 24.0)
 	if w != null:
 		w.call("_update_environment_and_buffs", 0.0)
@@ -6163,15 +6210,25 @@ func repair_player_equipment(slot_id: String = "weapon", use_repair_kit: bool = 
 	if not bool(rep_res.get("ok", false)):
 		w.call("_play_sfx", "ui_error")
 		return rep_res
+	if bool(rep_res.get("already_full", false)):
+		rep_res["durability_after"] = dur_before
+		rep_res["xp_awarded"] = 0
+		return rep_res
 	_inventory["copper"] = int(rep_res.get("coins", coins_before))
-	var delta_restore: float = float(rep_res.get("restored_delta", 1.0 - dur_before))
+	var delta_restore: float = maxf(0.0, float(rep_res.get("restore_delta", 0.0)))
 	var cb_rep_v: Variant = cb_svc.call("repair_equipment", clean_slot, delta_restore)
 	var dur_after: float = float((cb_rep_v as Dictionary).get("durability_01", cb_svc.call("get_equipment_durability", clean_slot))) if (cb_rep_v is Dictionary) else float(cb_svc.call("get_equipment_durability", clean_slot))
 	rep_res["durability_after"] = dur_after
-	_forward_rpg_sub_profession_xp(w, "blacksmithing", int(rep_res.get("xp_reward", 12)))
+	var xp_awarded: int = maxi(0, int(rep_res.get("profession_xp", 0)))
+	rep_res["xp_awarded"] = xp_awarded
+	if xp_awarded > 0:
+		_forward_rpg_sub_profession_xp(w, "blacksmithing", xp_awarded)
+	var mat_used: String = str(rep_res.get("material_used", "")).strip_edges()
+	var repair_method: String = mat_used if not mat_used.is_empty() else ("coins" if int(rep_res.get("coins_spent", 0)) > 0 else "forge_station")
 	notify_gameplay_event("equipment_repaired", {
 		"slot_id": clean_slot,
-		"method": str(rep_res.get("method", "forge_station")),
+		"method": repair_method,
+		"material_used": mat_used,
 		"durability_after": dur_after,
 	})
 	w.call("_play_sfx", "craft_anvil")
@@ -6563,6 +6620,26 @@ func notify_gameplay_event(event_kind: String, payload: Dictionary = {}) -> Dict
 				"progressed_quests": progressed,
 			}, _last_tick)
 	return {"ok": true, "event_kind": kind_s, "progressed_quests": progressed}
+
+
+func notify_district_visited(district_id: String) -> Dictionary:
+	var clean_d: String = district_id.strip_edges()
+	if clean_d.is_empty():
+		return {"ok": false, "reason": "empty_district_id"}
+	var prev_d: String = _last_observed_district_id
+	_last_observed_district_id = clean_d
+	return notify_gameplay_event("district_visited", {
+		"district_id": clean_d,
+		"from_district_id": prev_d,
+		"target": clean_d,
+	})
+
+
+func _on_streaming_district_changed(ev: Dictionary) -> void:
+	var payload_v: Variant = ev.get("payload", ev)
+	var dist_id: String = str((payload_v as Dictionary).get("district_id", "")) if (payload_v is Dictionary) else ""
+	if not dist_id.is_empty():
+		notify_district_visited(dist_id)
 
 
 func turn_in_quest(quest_id: String, npc_id: String = "") -> Dictionary:
@@ -7017,6 +7094,7 @@ func cleanup_society_runtime() -> void:
 	_npc_station_action_map.clear()
 	_tracked_quest_id = ""
 	_quest_objective_progress.clear()
+	_last_observed_district_id = ""
 	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
@@ -7112,6 +7190,7 @@ func _on_configure(context: WorldContext) -> Error:
 	_tracked_quest_id = ""
 	_quest_objective_progress.clear()
 	_last_pop_weather_id = ""
+	_last_observed_district_id = ""
 
 	if context.world_root != null and is_instance_valid(context.world_root):
 		_living_society_v2 = LivingSocietyV2.new()
@@ -7124,6 +7203,12 @@ func _on_configure(context: WorldContext) -> Error:
 			_living_society_v2.regional_caravan_disrupted.connect(_on_regional_caravan_disrupted)
 		if not _living_society_v2.rumor_propagated.is_connected(_on_living_rumor_propagated):
 			_living_society_v2.rumor_propagated.connect(_on_living_rumor_propagated)
+	return OK
+
+
+func _on_activate() -> Error:
+	if _context != null:
+		_context.subscribe_domain_event(get_service_id(), &"streaming.district_changed", Callable(self, "_on_streaming_district_changed"))
 	return OK
 
 
