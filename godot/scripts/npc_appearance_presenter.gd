@@ -811,6 +811,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_blacksmith_bren": {
 		"is_named_npc": true,
 		"story_role": "blacksmith",
+		"sex": "male",
+		"age_cohort": "middle_aged",
 		"culture_id": "copperanvil",
 		"pool_role": "smith",
 		"race_id": "c2_rc_race_copperanvil_shield_dwarf",
@@ -838,6 +840,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_mill_overseer_tomas": {
 		"is_named_npc": true,
 		"story_role": "mill_overseer",
+		"sex": "male",
+		"age_cohort": "adult",
 		"culture_id": "freeport",
 		"pool_role": "smith",
 		"race_id": "c2_rc_race_clockwork_rock_gnome",
@@ -865,6 +869,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_harbor_merchant_selene": {
 		"is_named_npc": true,
 		"story_role": "harbor_merchant",
+		"sex": "female",
+		"age_cohort": "adult",
 		"culture_id": "freeport",
 		"pool_role": "harbor",
 		"race_id": "c2_rc_race_rivervale_lightfoot_halfling",
@@ -886,6 +892,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_guild_master_aldric": {
 		"is_named_npc": true,
 		"story_role": "guild_master",
+		"sex": "male",
+		"age_cohort": "middle_aged",
 		"culture_id": "morningstar",
 		"pool_role": "chancellor",
 		"race_id": "c2_rc_race_morningstar_human",
@@ -907,6 +915,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_guard_harbor_01": {
 		"is_named_npc": true,
 		"story_role": "town_guard",
+		"sex": "male",
+		"age_cohort": "adult",
 		"culture_id": "freeport",
 		"pool_role": "guard",
 		"race_id": "c2_rc_race_ironthorn_half_orc",
@@ -928,6 +938,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_guard_market_02": {
 		"is_named_npc": true,
 		"story_role": "town_guard",
+		"sex": "female",
+		"age_cohort": "young_adult",
 		"culture_id": "freeport",
 		"pool_role": "guard",
 		"race_id": "c2_rc_race_dawn_aasimar",
@@ -949,6 +961,8 @@ const NAMED_NPC_STORY_PINS: Dictionary = {
 	"npc_guard_citadel_03": {
 		"is_named_npc": true,
 		"story_role": "town_guard",
+		"sex": "male",
+		"age_cohort": "adult",
 		"culture_id": "freeport",
 		"pool_role": "guard",
 		"race_id": "c2_rc_race_morningstar_human",
@@ -1009,6 +1023,7 @@ var _eyebrows: Array = []
 var _beards: Array = []
 var _surface_marks: Array = []
 var _race_profiles_by_id: Dictionary = {}
+var _demographic_rules: Dictionary = {}
 
 var _registered_hub_garments: Dictionary = {}
 var _identities: Dictionary = {} # npc_id -> identity Dictionary
@@ -1153,16 +1168,27 @@ func get_npc_loadout_summary(npc_id: String) -> Dictionary:
 		"is_named_npc": bool(identity.get("is_named_npc", false)),
 		"culture_id": str(identity.get("culture_id", "")),
 		"role": str(identity.get("role", "")),
+		"sex": str(identity.get("sex", "male")),
+		"age_cohort": str(identity.get("age_cohort", "adult")),
+		"profession_id": str(identity.get("profession_id", "")),
+		"stat_profile_id": str(identity.get("stat_profile_id", "")),
+		"hostile_variant_id": str(identity.get("hostile_variant_id", "")),
 		"outfit_id": str(identity.get("outfit_id", "")),
 		"outfit_plan": str(identity.get("outfit_plan", "")),
 		"dye_palette_id": str(identity.get("dye_palette_id", "")),
 		"face_preset_id": str(identity.get("face_preset_id", "")),
+		"eyebrow_id": str(identity.get("eyebrow_id", "")),
 		"eye_shape_id": str(identity.get("eye_shape_id", "almond_neutral_01")),
 		"nose_style_id": str(identity.get("nose_style_id", "straight_classic_01")),
 		"mouth_style_id": str(identity.get("mouth_style_id", "balanced_neutral_01")),
+		"lip_palette_id": str(identity.get("lip_palette_id", "natural_warm")),
+		"beard_id": str(identity.get("beard_id", "")),
 		"face_accessory_3d_id": str(identity.get("face_accessory_3d_id", "")),
 		"ear_horn_attachment_id": str(identity.get("ear_horn_attachment_id", "")),
 		"hairstyle_id": str(identity.get("hairstyle_id", "")),
+		"height_scale": float(identity.get("height_scale", 1.0)),
+		"head_scale_mul": float(identity.get("head_scale_mul", 1.0)),
+		"posture_stoop_deg": float(identity.get("posture_stoop_deg", 0.0)),
 		"height_cm": int(identity.get("height_cm", 176)),
 		"visual_signature": str(actor.get("visual_signature", identity.get("visual_signature", ""))),
 		"has_chancellor_surcoat": mounted_garments.has(CHANCELLOR_SURCOAT_ID),
@@ -1205,6 +1231,8 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 	var steppe_plan_a_count: int = 0
 	var steppe_plan_b_count: int = 0
 	var by_culture: Dictionary = {}
+	var by_sex: Dictionary = {}
+	var by_age_cohort: Dictionary = {}
 
 	for npc_id_raw: Variant in _actors.keys():
 		var npc_id: String = str(npc_id_raw)
@@ -1239,6 +1267,10 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 			steppe_plan_b_count += 1
 		var cult: String = str(identity.get("culture_id", "freeport"))
 		by_culture[cult] = int(by_culture.get(cult, 0)) + 1
+		var sx: String = str(identity.get("sex", "male"))
+		by_sex[sx] = int(by_sex.get(sx, 0)) + 1
+		var ac: String = str(identity.get("age_cohort", "adult"))
+		by_age_cohort[ac] = int(by_age_cohort.get(ac, 0)) + 1
 
 	return {
 		"total_actors": total_actors,
@@ -1260,6 +1292,8 @@ func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -
 		"steppe_plan_a_count": steppe_plan_a_count,
 		"steppe_plan_b_count": steppe_plan_b_count,
 		"by_culture": by_culture,
+		"by_sex": by_sex,
+		"by_age_cohort": by_age_cohort,
 	}
 
 
@@ -1396,9 +1430,54 @@ func resolve_npc_identity(
 	var hip_range: Array = morph_bounds.get("hipPermilleRange", [860, 1160]) as Array
 	var m_range: Array = morph_bounds.get("musclePermilleRange", [850, 1200]) as Array
 
-	var h_min: int = clampi(int(h_range[0]) if h_range.size() >= 2 else 880, 920 if base_stature_m < 1.50 else 900, 1140)
-	var h_max: int = clampi(int(h_range[1]) if h_range.size() >= 2 else 1140, h_min, 1140)
-	var height_permille: int = _hash_range_int("%s|body|height" % master_key, h_min, h_max)
+	# 1b. Multi-dimensional sex x age_cohort resolution from SSOT npc_demographic_rules.v1.json
+	var settlement_archetype: String = _resolve_settlement_archetype(
+		str(spec.get("settlement_archetype", spec.get("archetype", "")))
+	)
+	var arch_cfg: Dictionary = (_demographic_rules.get("settlement_archetypes", {}) as Dictionary).get(settlement_archetype, {}) as Dictionary
+	var sex_rules_map: Dictionary = _demographic_rules.get("sex_rules", {}) as Dictionary
+	var age_cohorts_map: Dictionary = _demographic_rules.get("age_cohorts", {}) as Dictionary
+
+	var req_sex: String = str(story_pin.get("sex", story_pin.get("gender", spec.get("sex", spec.get("gender", ""))))).strip_edges().to_lower()
+	var sex: String = req_sex if sex_rules_map.has(req_sex) else _pick_demographic_ratio_key(
+		_demographic_rules.get("sexOrder", ["male", "female"]) as Array,
+		arch_cfg.get("sex_ratios", {"male": 0.5, "female": 0.5}) as Dictionary,
+		"%s|demo|sex" % master_key,
+		"male"
+	)
+	var req_cohort: String = str(story_pin.get("age_cohort", spec.get("age_cohort", spec.get("ageCohort", "")))).strip_edges().to_lower()
+	var age_cohort: String = ""
+	if age_cohorts_map.has(req_cohort):
+		age_cohort = req_cohort
+	else:
+		var cohort_ratios: Dictionary = (arch_cfg.get("age_cohort_ratios", {"adult": 1.0}) as Dictionary).duplicate()
+		var child_blocked_roles: Array = (age_cohorts_map.get("child", {}) as Dictionary).get("blocked_roles", []) as Array
+		if is_named or child_blocked_roles.has(raw_role) or child_blocked_roles.has(pool_role):
+			cohort_ratios.erase("child")
+		age_cohort = _pick_demographic_ratio_key(
+			_demographic_rules.get("ageCohortOrder", ["child", "young_adult", "adult", "middle_aged", "elder"]) as Array,
+			cohort_ratios,
+			"%s|demo|age_cohort" % master_key,
+			"adult"
+		)
+	var sex_rule: Dictionary = sex_rules_map.get(sex, {}) as Dictionary
+	var cohort_rule: Dictionary = age_cohorts_map.get(age_cohort, {}) as Dictionary
+	var cohort_h_range: Array = cohort_rule.get("height_permille_range", [960, 1060]) as Array
+	var ch_min: int = int(cohort_h_range[0]) if cohort_h_range.size() >= 2 else 960
+	var ch_max: int = int(cohort_h_range[1]) if cohort_h_range.size() >= 2 else 1060
+	var height_permille: int = 0
+	if spec.has("height_permille"):
+		height_permille = clampi(int(spec.get("height_permille", 1000)), ch_min, ch_max)
+	else:
+		var h_min: int = ch_min
+		var h_max: int = ch_max
+		if age_cohort != "child" and h_range.size() >= 2:
+			h_min = clampi(ch_min, mini(ch_min, int(h_range[0])), int(h_range[1]))
+			h_max = clampi(ch_max, h_min, int(h_range[1]))
+		height_permille = _hash_range_int("%s|body|height" % master_key, h_min, h_max)
+	var head_scale_mul: float = float(cohort_rule.get("head_scale_mul", 1.0))
+	var posture_stoop_deg: float = float(cohort_rule.get("posture_stoop_deg", 0.0))
+
 	# Keep torso/limb morphs inside anatomically verified clearance envelopes across all 17 races
 	# so synthesized reference-cage shells never self-intersect armpits, collars, or inner calves.
 	var shoulder_permille: int = _hash_range_int(
@@ -1421,73 +1500,210 @@ func resolve_npc_identity(
 		clampi(int(m_range[0]) if m_range.size() >= 2 else 940, 940, 1020),
 		clampi(int(m_range[1]) if m_range.size() >= 2 else 1060, 980, 1060)
 	)
-	var height_scale: float = clampf(float(height_permille) / 1000.0, 0.88, 1.14)
-	var height_cm: int = clampi(int(round(base_stature_m * 100.0 * height_scale)), 80, 260)
+	var height_scale: float = clampf(float(height_permille) / 1000.0, 0.58, 1.14)
+	var recipe_height_permille: int = clampi(height_permille, 880, 1140)
+	var recipe_height_scale: float = clampf(float(recipe_height_permille) / 1000.0, 0.88, 1.14)
+	var height_cm: int = clampi(int(round(base_stature_m * 100.0 * height_scale)), 60, 260)
+	var recipe_height_cm: int = clampi(int(round(base_stature_m * 100.0 * recipe_height_scale)), 80, 260)
 	var body_archetype: String = "petite" if height_permille <= 940 else ("stout" if (height_permille >= 1065 or shoulder_permille >= 1090) else "standard")
 
-	# 2. Face, hair, brow, beard & surface mark resolution
-	var face_preset_id: String = str(story_pin.get("face_preset_id", "")).strip_edges()
-	if face_preset_id.is_empty():
-		var eligible_faces: Array = _filter_by_parent_race(_face_presets, parent_race_id)
-		var picked_face: Dictionary = _pick_weighted_dict(eligible_faces, "weight", "%s|face|preset" % master_key)
-		face_preset_id = str(picked_face.get("id", "face_oval_balanced_01"))
+	# Reserved future-ready profession, stat, and hostile variant slots
+	var profession_overlays: Dictionary = _demographic_rules.get("profession_overlays", {}) as Dictionary
+	var profession_id: String = str(spec.get("profession_id", spec.get("professionId", "youth" if age_cohort == "child" else raw_role))).strip_edges()
+	var stat_profile_id: String = str(spec.get("stat_profile_id", spec.get("statProfileId", ""))).strip_edges()
+	if stat_profile_id.is_empty() and profession_overlays.has(profession_id) and profession_overlays[profession_id] is Dictionary:
+		stat_profile_id = str((profession_overlays[profession_id] as Dictionary).get("stat_profile_id", "")).strip_edges()
+	var hostile_variant_id: String = str(spec.get("hostile_variant_id", spec.get("hostileVariantId", ""))).strip_edges()
+	if age_cohort == "child":
+		hostile_variant_id = ""
 
-	var hairstyle_id: String = str(story_pin.get("hairstyle_id", "")).strip_edges()
+	# 2. Face, hair, brow, beard & surface mark resolution (strictly cohort & sex validated!)
+	var blocked_faces: Array = cohort_rule.get("blocked_face_preset_ids", []) as Array
+	var pref_faces: Array = cohort_rule.get("preferred_face_preset_ids", []) as Array
+	var face_preset_id: String = str(story_pin.get("face_preset_id", spec.get("face_preset_id", ""))).strip_edges()
+	if not is_named and (face_preset_id.is_empty() or blocked_faces.has(face_preset_id)):
+		face_preset_id = ""
+	if face_preset_id.is_empty():
+		var eligible_faces: Array = []
+		for f_raw: Variant in _filter_by_parent_race(_face_presets, parent_race_id):
+			var fd: Dictionary = (f_raw as Dictionary).duplicate()
+			var fid: String = str(fd.get("id", ""))
+			if fid.is_empty() or blocked_faces.has(fid):
+				continue
+			var fw: int = maxi(1, int(fd.get("weight", 10)))
+			if pref_faces.has(fid):
+				fw *= 2
+			fd["_eff_w"] = fw
+			eligible_faces.append(fd)
+		if eligible_faces.is_empty():
+			eligible_faces = _filter_by_parent_race(_face_presets, parent_race_id)
+			var picked_fb_face: Dictionary = _pick_weighted_dict(eligible_faces, "weight", "%s|face|preset" % master_key)
+			face_preset_id = str(picked_fb_face.get("id", "face_oval_balanced_01"))
+		else:
+			var picked_face: Dictionary = _pick_weighted_dict(eligible_faces, "_eff_w", "%s|face|preset" % master_key)
+			face_preset_id = str(picked_face.get("id", "face_oval_balanced_01"))
+
+	var blocked_cohort_hairs: Array = cohort_rule.get("blocked_hairstyle_ids", []) as Array
+	var blocked_sex_hairs: Array = sex_rule.get("blocked_hairstyle_ids", []) as Array
+	var pref_cohort_hairs: Array = cohort_rule.get("preferred_hairstyle_ids", []) as Array
+	var pref_sex_hairs: Array = sex_rule.get("preferred_hairstyle_ids", []) as Array
+	var hairstyle_id: String = str(story_pin.get("hairstyle_id", spec.get("hairstyle_id", ""))).strip_edges()
+	if not is_named and not hairstyle_id.is_empty():
+		if blocked_cohort_hairs.has(hairstyle_id) or blocked_sex_hairs.has(hairstyle_id):
+			hairstyle_id = ""
 	if hairstyle_id.is_empty():
 		var weighted_hairs: Array = []
 		for h_raw: Variant in _hairstyles:
 			if not (h_raw is Dictionary):
 				continue
 			var h: Dictionary = h_raw as Dictionary
+			var hid: String = str(h.get("id", ""))
+			if hid.is_empty() or blocked_cohort_hairs.has(hid) or blocked_sex_hairs.has(hid):
+				continue
 			var h_copy: Dictionary = h.duplicate()
 			var tags: Array = h.get("cultureTags", []) as Array
-			var w: int = int(h.get("weight", 10))
+			var w: int = maxi(1, int(h.get("weight", 10)))
 			if tags.has(culture_id):
 				w *= 3
+			if pref_cohort_hairs.has(hid):
+				w *= 3
+			if pref_sex_hairs.has(hid):
+				w *= 2
 			h_copy["_eff_w"] = w
 			weighted_hairs.append(h_copy)
-		var picked_hair: Dictionary = _pick_weighted_dict(weighted_hairs, "_eff_w", "%s|hair|style" % master_key)
-		hairstyle_id = str(picked_hair.get("id", "c6_rc_hair_wavy_short"))
+		var fb_hair_map: Dictionary = cohort_rule.get("fallback_hairstyle_by_sex", {}) as Dictionary
+		var fb_hair: String = str(fb_hair_map.get(sex, "short_crop_01"))
+		if weighted_hairs.is_empty():
+			hairstyle_id = fb_hair
+		else:
+			var picked_hair: Dictionary = _pick_weighted_dict(weighted_hairs, "_eff_w", "%s|hair|style" % master_key)
+			hairstyle_id = str(picked_hair.get("id", fb_hair))
 
-	var picked_brow: Dictionary = _pick_weighted_dict(_eyebrows, "weight", "%s|face|brow" % master_key)
-	var eyebrow_id: String = str(picked_brow.get("id", "brow_straight_02"))
+	var blocked_brows: Array = cohort_rule.get("blocked_eyebrow_ids", []) as Array
+	var pref_brows: Array = cohort_rule.get("preferred_eyebrow_ids", []) as Array
+	var eyebrow_id: String = str(story_pin.get("eyebrow_id", spec.get("eyebrow_id", ""))).strip_edges()
+	if not is_named and (eyebrow_id.is_empty() or blocked_brows.has(eyebrow_id)):
+		eyebrow_id = ""
+	if eyebrow_id.is_empty():
+		var weighted_brows: Array = []
+		for br_raw: Variant in _eyebrows:
+			if not (br_raw is Dictionary):
+				continue
+			var br: Dictionary = (br_raw as Dictionary).duplicate()
+			var brid: String = str(br.get("id", ""))
+			if brid.is_empty() or blocked_brows.has(brid):
+				continue
+			var bw: int = maxi(1, int(br.get("weight", 10)))
+			if pref_brows.has(brid):
+				bw *= 3
+			br["_eff_w"] = bw
+			weighted_brows.append(br)
+		var picked_brow: Dictionary = _pick_weighted_dict(weighted_brows if not weighted_brows.is_empty() else _eyebrows, "_eff_w" if not weighted_brows.is_empty() else "weight", "%s|face|brow" % master_key)
+		eyebrow_id = str(picked_brow.get("id", "brow_straight_02"))
 
 	var beard_id: String = ""
+	var cohort_allows_beard: bool = bool(cohort_rule.get("beard_allowed", true))
+	var female_beard_races: Array = sex_rule.get("beard_allowed_parent_races", []) as Array
+	var sex_allows_beard: bool = bool(sex_rule.get("beard_allowed", false)) or female_beard_races.has(parent_race_id)
+	var beard_allowed_here: bool = cohort_allows_beard and sex_allows_beard
+	var allowed_cohort_beards: Array = cohort_rule.get("allowed_beard_ids", []) as Array
+	var pref_cohort_beards: Array = cohort_rule.get("preferred_beard_ids", []) as Array
 	if story_pin.has("beard_id"):
 		beard_id = str(story_pin.get("beard_id", "")).strip_edges()
+	elif not beard_allowed_here:
+		beard_id = ""
+	elif spec.has("beard_id"):
+		var req_beard: String = str(spec.get("beard_id", "")).strip_edges()
+		if req_beard.is_empty() or req_beard == "none":
+			beard_id = ""
+		elif allowed_cohort_beards.is_empty() or allowed_cohort_beards.has(req_beard):
+			beard_id = req_beard
+		else:
+			beard_id = str(allowed_cohort_beards[0])
 	else:
-		var eligible_beards: Array = _filter_by_parent_race(_beards, parent_race_id)
-		var picked_beard: Dictionary = _pick_weighted_dict(eligible_beards, "weight", "%s|hair|beard" % master_key)
-		var b_raw: Variant = picked_beard.get("id", null)
-		beard_id = str(b_raw).strip_edges() if b_raw != null else ""
+		var b_prob: float = float(cohort_rule.get("beard_probability", 0.45))
+		if sex == "female":
+			b_prob = float(sex_rule.get("dwarven_beard_probability", 0.14))
+		elif parent_race_id == "dwarf":
+			b_prob = maxf(b_prob, float(sex_rule.get("dwarven_beard_probability", 0.86)))
+		elif parent_race_id == "elf":
+			b_prob = minf(b_prob, float(sex_rule.get("elven_beard_probability", 0.05)))
+		var b_roll: float = float(_hash_range_int("%s|hair|beard_prob" % master_key, 0, 999)) / 1000.0
+		if b_roll < b_prob:
+			var eligible_beards: Array = []
+			for bd_raw: Variant in _filter_by_parent_race(_beards, parent_race_id):
+				var bd: Dictionary = (bd_raw as Dictionary).duplicate()
+				var b_val: Variant = bd.get("id", null)
+				if b_val == null:
+					continue
+				var bid: String = str(b_val).strip_edges()
+				if bid.is_empty():
+					continue
+				if not allowed_cohort_beards.is_empty() and not allowed_cohort_beards.has(bid):
+					continue
+				var bdw: int = maxi(1, int(bd.get("weight", 10)))
+				if pref_cohort_beards.has(bid):
+					bdw *= 3
+				bd["_eff_w"] = bdw
+				eligible_beards.append(bd)
+			if not eligible_beards.is_empty():
+				var picked_beard: Dictionary = _pick_weighted_dict(eligible_beards, "_eff_w", "%s|hair|beard" % master_key)
+				beard_id = str(picked_beard.get("id", "")).strip_edges()
+	# Fail-closed cohort & sex beard invariant (never allow child beard or non-dwarven female beard!)
+	if not is_named and not beard_allowed_here:
+		beard_id = ""
 
-	var picked_mark: Dictionary = _pick_weighted_dict(_surface_marks, "weight", "%s|face|mark" % master_key)
+	var blocked_marks: Array = cohort_rule.get("blocked_surface_mark_ids", []) as Array
+	var eligible_marks: Array = []
+	for sm_raw: Variant in _surface_marks:
+		if not (sm_raw is Dictionary):
+			continue
+		var sm: Dictionary = sm_raw as Dictionary
+		var sm_val: Variant = sm.get("id", null)
+		var sm_s: String = str(sm_val).strip_edges() if sm_val != null else ""
+		if not sm_s.is_empty() and blocked_marks.has(sm_s):
+			continue
+		eligible_marks.append(sm)
+	var picked_mark: Dictionary = _pick_weighted_dict(eligible_marks if not eligible_marks.is_empty() else _surface_marks, "weight", "%s|face|mark" % master_key)
 	var m_raw: Variant = picked_mark.get("id", null)
 	var surface_mark_id: String = str(m_raw).strip_edges() if m_raw != null else ""
 
-	var eye_shape_id: String = str(story_pin.get("eye_shape_id", "")).strip_edges()
+	var eye_shape_id: String = str(story_pin.get("eye_shape_id", spec.get("eye_shape_id", ""))).strip_edges()
 	if eye_shape_id.is_empty():
 		var picked_eye_shape: Dictionary = _pick_weighted_dict(_eye_shapes, "weight", "%s|face|eye_shape" % master_key)
 		eye_shape_id = str(picked_eye_shape.get("id", "almond_neutral_01"))
 
-	var nose_style_id: String = str(story_pin.get("nose_style_id", "")).strip_edges()
+	var blocked_noses: Array = cohort_rule.get("blocked_nose_style_ids", []) as Array
+	var nose_style_id: String = str(story_pin.get("nose_style_id", spec.get("nose_style_id", ""))).strip_edges()
+	if not is_named and (nose_style_id.is_empty() or blocked_noses.has(nose_style_id)):
+		nose_style_id = ""
 	if nose_style_id.is_empty():
-		var picked_nose: Dictionary = _pick_weighted_dict(_nose_styles, "weight", "%s|face|nose_style" % master_key)
+		var eligible_noses: Array = []
+		for ns_raw: Variant in _nose_styles:
+			if ns_raw is Dictionary and not blocked_noses.has(str((ns_raw as Dictionary).get("id", ""))):
+				eligible_noses.append(ns_raw)
+		var picked_nose: Dictionary = _pick_weighted_dict(eligible_noses if not eligible_noses.is_empty() else _nose_styles, "weight", "%s|face|nose_style" % master_key)
 		nose_style_id = str(picked_nose.get("id", "straight_classic_01"))
 
-	var mouth_style_id: String = str(story_pin.get("mouth_style_id", "")).strip_edges()
+	var blocked_mouths: Array = cohort_rule.get("blocked_mouth_style_ids", []) as Array
+	var mouth_style_id: String = str(story_pin.get("mouth_style_id", spec.get("mouth_style_id", ""))).strip_edges()
+	if not is_named and (mouth_style_id.is_empty() or blocked_mouths.has(mouth_style_id)):
+		mouth_style_id = ""
 	if mouth_style_id.is_empty():
 		var weighted_mouths: Array = []
 		for ms_raw: Variant in _mouth_styles:
 			if not (ms_raw is Dictionary):
 				continue
 			var ms_copy: Dictionary = (ms_raw as Dictionary).duplicate()
+			var msid: String = str(ms_copy.get("id", ""))
+			if blocked_mouths.has(msid):
+				continue
 			var mw: int = int(ms_copy.get("weight", 10))
-			if str(ms_copy.get("id", "")) == "fanged_orcish_05":
+			if msid == "fanged_orcish_05":
 				mw = 28 if parent_race_id == "half_orc" else 2
 			ms_copy["_eff_w"] = mw
 			weighted_mouths.append(ms_copy)
-		var picked_mouth: Dictionary = _pick_weighted_dict(weighted_mouths, "_eff_w", "%s|face|mouth_style" % master_key)
+		var picked_mouth: Dictionary = _pick_weighted_dict(weighted_mouths if not weighted_mouths.is_empty() else _mouth_styles, "_eff_w" if not weighted_mouths.is_empty() else "weight", "%s|face|mouth_style" % master_key)
 		mouth_style_id = str(picked_mouth.get("id", "balanced_neutral_01"))
 
 	var ear_horn_attachment_id: String = str(story_pin.get("ear_horn_attachment_id", "")).strip_edges()
@@ -1497,7 +1713,7 @@ func resolve_npc_identity(
 		if race_id == "c2_rc_race_sporelight_myconid_kin":
 			ear_horn_attachment_id = "myconid_spore_cap_01"
 			if not story_pin.has("hairstyle_id"):
-				hairstyle_id = "shaved_close_07"
+				hairstyle_id = "shaved_close_07" if (not blocked_cohort_hairs.has("shaved_close_07") and not blocked_sex_hairs.has("shaved_close_07")) else "short_crop_01"
 		elif race_id == "c2_rc_race_ancient_dragonborn":
 			var db_horns: Array = ["draconic_crest_horns_01", "dragonborn_crest_horns_02"]
 			ear_horn_attachment_id = str(db_horns[_hash_range_int("%s|ear_horn" % master_key, 0, db_horns.size() - 1)])
@@ -1510,31 +1726,98 @@ func resolve_npc_identity(
 	if not ear_horn_attachment_id.is_empty() and not _ear_horns.is_empty() and not _ear_horns.has(ear_horn_attachment_id):
 		ear_horn_attachment_id = "human_default"
 
+	var blocked_face_acc: Array = cohort_rule.get("blocked_face_accessory_ids", []) as Array
 	var face_accessory_3d_id: String = str(story_pin.get("face_accessory_3d_id", "")).strip_edges()
 	if face_accessory_3d_id.is_empty() and not _face_accessories_3d.is_empty():
 		var acc_roll: int = _hash_range_int("%s|face|acc3d_roll" % master_key, 0, 99)
-		if acc_roll < 20:
-			var picked_acc3d: Dictionary = _pick_weighted_dict(_face_accessories_3d, "weight", "%s|face|acc3d" % master_key)
-			face_accessory_3d_id = str(picked_acc3d.get("id", "")).strip_edges()
+		if acc_roll < (8 if age_cohort == "child" else 20):
+			var eligible_acc: Array = []
+			for fa_raw: Variant in _face_accessories_3d:
+				if fa_raw is Dictionary and not blocked_face_acc.has(str((fa_raw as Dictionary).get("id", ""))):
+					eligible_acc.append(fa_raw)
+			if not eligible_acc.is_empty():
+				var picked_acc3d: Dictionary = _pick_weighted_dict(eligible_acc, "weight", "%s|face|acc3d" % master_key)
+				face_accessory_3d_id = str(picked_acc3d.get("id", "")).strip_edges()
 
-	# 3. Skin, hair, iris & brow palettes
-	var eligible_skins: Array = _filter_by_parent_race(_skin_palettes, parent_race_id)
-	var skin_pal: Dictionary = _pick_weighted_dict(eligible_skins, "weight", "%s|pal|skin" % master_key)
+	# 3. Skin, hair, iris & brow palettes (cohort-aware child clarity & elder silver hair!)
+	var blocked_skins: Array = cohort_rule.get("blocked_skin_palette_ids", []) as Array
+	var bright_skins: Array = cohort_rule.get("bright_skin_palette_ids", []) as Array
+	var req_skin_id: String = str(spec.get("skin_palette_id", "")).strip_edges()
+	var skin_pal: Dictionary = _find_palette_by_id(_skin_palettes, req_skin_id) if (not req_skin_id.is_empty() and not blocked_skins.has(req_skin_id)) else {}
+	if skin_pal.is_empty():
+		var eligible_skins: Array = []
+		for sk_raw: Variant in _filter_by_parent_race(_skin_palettes, parent_race_id):
+			var sk: Dictionary = (sk_raw as Dictionary).duplicate()
+			var skid: String = str(sk.get("id", ""))
+			if blocked_skins.has(skid):
+				continue
+			var skw: int = maxi(1, int(sk.get("weight", 10)))
+			if bright_skins.has(skid):
+				skw *= 3
+			sk["_eff_w"] = skw
+			eligible_skins.append(sk)
+		skin_pal = _pick_weighted_dict(eligible_skins if not eligible_skins.is_empty() else _filter_by_parent_race(_skin_palettes, parent_race_id), "_eff_w" if not eligible_skins.is_empty() else "weight", "%s|pal|skin" % master_key)
 	var skin_palette_id: String = str(skin_pal.get("id", "skin_warm_ochre_04"))
 	var skin_tone_hex: String = _ensure_hex(str(skin_pal.get("skinBase", "#dfb18b")), "#dfb18b")
 	var skin_warm_hex: String = _ensure_hex(str(skin_pal.get("skinWarm", skin_tone_hex)), skin_tone_hex)
 	var skin_shadow_hex: String = _ensure_hex(str(skin_pal.get("skinShadow", skin_tone_hex)), skin_tone_hex)
 
-	var eligible_hair_pals: Array = _filter_by_parent_race(_hair_palettes, parent_race_id)
-	var hair_pal: Dictionary = _pick_weighted_dict(eligible_hair_pals, "weight", "%s|pal|hair" % master_key)
-	var hair_palette_id: String = str(hair_pal.get("id", "hair_iron_grey"))
+	var blocked_hair_pals: Array = cohort_rule.get("blocked_hair_palette_ids", []) as Array
+	var silver_hair_ids: Array = cohort_rule.get("silver_hair_palette_ids", []) as Array
+	var sp_hair_ids: Array = cohort_rule.get("salt_and_pepper_hair_palette_ids", []) as Array
+	var req_hair_pal_id: String = str(spec.get("hair_palette_id", "")).strip_edges()
+	var hair_pal: Dictionary = {}
+	if not req_hair_pal_id.is_empty() and not blocked_hair_pals.has(req_hair_pal_id):
+		hair_pal = _find_palette_by_id(_hair_palettes, req_hair_pal_id)
+	if hair_pal.is_empty():
+		var silver_prob: float = float(cohort_rule.get("silver_hair_probability", 0.0))
+		var sp_prob: float = float(cohort_rule.get("salt_and_pepper_probability", 0.0))
+		var hc_roll: float = float(_hash_range_int("%s|pal|hair_cohort_roll" % master_key, 0, 999)) / 1000.0
+		if age_cohort == "elder" and not silver_hair_ids.is_empty() and hc_roll < silver_prob:
+			var sp_idx: int = _hash_range_int("%s|pal|hair_silver_pick" % master_key, 0, silver_hair_ids.size() - 1)
+			hair_pal = _find_palette_by_id(_hair_palettes, str(silver_hair_ids[sp_idx]))
+		elif not sp_hair_ids.is_empty() and hc_roll < sp_prob:
+			var mp_idx: int = _hash_range_int("%s|pal|hair_sp_pick" % master_key, 0, sp_hair_ids.size() - 1)
+			hair_pal = _find_palette_by_id(_hair_palettes, str(sp_hair_ids[mp_idx]))
+	if hair_pal.is_empty():
+		var eligible_hair_pals: Array = []
+		for hp_raw: Variant in _filter_by_parent_race(_hair_palettes, parent_race_id):
+			var hp_d: Dictionary = hp_raw as Dictionary
+			if not blocked_hair_pals.has(str(hp_d.get("id", ""))):
+				eligible_hair_pals.append(hp_d)
+		if eligible_hair_pals.is_empty():
+			var fb_hp: String = str(cohort_rule.get("fallback_hair_palette_id", "hair_chestnut_warm"))
+			hair_pal = _find_palette_by_id(_hair_palettes, fb_hp)
+		else:
+			hair_pal = _pick_weighted_dict(eligible_hair_pals, "weight", "%s|pal|hair" % master_key)
+	var hair_palette_id: String = str(hair_pal.get("id", "hair_chestnut_warm"))
 	var hair_color_hex: String = _ensure_hex(str(hair_pal.get("hairBase", "#2a201b")), "#2a201b")
 	var hair_hi_hex: String = _ensure_hex(str(hair_pal.get("hairHighlight", hair_color_hex)), hair_color_hex)
 	var eyebrow_color_hex: String = _ensure_hex(str(hair_pal.get("browColor", hair_color_hex)), hair_color_hex)
 	var beard_color_hex: String = _ensure_hex(str(hair_pal.get("beardColor", hair_color_hex)), hair_color_hex)
+	if age_cohort == "elder":
+		var tint_hex: String = _ensure_hex(str(cohort_rule.get("silver_hair_tint_hex", "#d2d8e2")), "#d2d8e2")
+		var tint_blend: float = float(cohort_rule.get("silver_hair_tint_blend", 0.62))
+		var all_silver_ids: Array = _demographic_rules.get("silver_grey_hair_palette_ids", []) as Array
+		if not all_silver_ids.has(hair_palette_id):
+			hair_color_hex = "#" + Color.html(hair_color_hex).lerp(Color.html(tint_hex), tint_blend).to_html(false)
+			hair_hi_hex = "#" + Color.html(hair_hi_hex).lerp(Color.html(tint_hex), tint_blend).to_html(false)
+			eyebrow_color_hex = "#" + Color.html(eyebrow_color_hex).lerp(Color.html(tint_hex), tint_blend * 0.75).to_html(false)
+			beard_color_hex = "#" + Color.html(beard_color_hex).lerp(Color.html(tint_hex), tint_blend).to_html(false)
 
-	var eligible_irises: Array = _filter_by_parent_race(_iris_palettes, parent_race_id)
-	var iris_pal: Dictionary = _pick_weighted_dict(eligible_irises, "weight", "%s|pal|iris" % master_key)
+	var bright_irises: Array = cohort_rule.get("bright_iris_palette_ids", []) as Array
+	var req_iris_id: String = str(spec.get("iris_palette_id", "")).strip_edges()
+	var iris_pal: Dictionary = _find_palette_by_id(_iris_palettes, req_iris_id) if not req_iris_id.is_empty() else {}
+	if iris_pal.is_empty():
+		var eligible_irises: Array = []
+		for ir_raw: Variant in _filter_by_parent_race(_iris_palettes, parent_race_id):
+			var ir: Dictionary = (ir_raw as Dictionary).duplicate()
+			var irw: int = maxi(1, int(ir.get("weight", 10)))
+			if bright_irises.has(str(ir.get("id", ""))):
+				irw *= 3
+			ir["_eff_w"] = irw
+			eligible_irises.append(ir)
+		iris_pal = _pick_weighted_dict(eligible_irises if not eligible_irises.is_empty() else _filter_by_parent_race(_iris_palettes, parent_race_id), "_eff_w" if not eligible_irises.is_empty() else "weight", "%s|pal|iris" % master_key)
 	var iris_palette_id: String = str(iris_pal.get("id", "iris_deep_amber"))
 	var eye_iris_hex: String = _ensure_hex(str(iris_pal.get("irisDark", "#8f511c")), "#8f511c")
 	var eye_iris_bright_hex: String = _ensure_hex(str(iris_pal.get("irisBright", eye_iris_hex)), eye_iris_hex)
@@ -1544,28 +1827,48 @@ func resolve_npc_identity(
 		eye_pupil_style = "round"
 
 	# 4. Culturally weighted outfit & dye palette (ZERO chancellor surcoat on general citizens!)
+	var blocked_outfits: Array = cohort_rule.get("blocked_outfit_ids", []) as Array
+	var pref_outfits: Array = cohort_rule.get("preferred_outfit_ids", []) as Array
+	var blocked_outfit_kw: Array = []
+	blocked_outfit_kw.append_array(cohort_rule.get("blocked_outfit_keywords", []) as Array)
+	blocked_outfit_kw.append_array(sex_rule.get("blocked_outfit_keywords", []) as Array)
 	var outfit_id: String = str(story_pin.get("outfit_id", spec.get("outfit_id", ""))).strip_edges()
 	outfit_id = saved.get("outfit_id", outfit_id)
 	var allow_chancellor: bool = is_named or pool_role == "chancellor"
 	if not allow_chancellor and FORBIDDEN_GENERAL_OUTFIT_IDS.has(outfit_id):
 		outfit_id = ""
+	if not is_named and not outfit_id.is_empty():
+		if blocked_outfits.has(outfit_id) or _matches_any_demographic_keyword(outfit_id, blocked_outfit_kw):
+			outfit_id = ""
 	if outfit_id.is_empty() or not _outfit_defs_by_id.has(outfit_id):
 		var pool_outfits: Array = pool.get("outfits", []) as Array
 		var filtered_outfits: Array = []
 		for o_raw: Variant in pool_outfits:
 			if not (o_raw is Dictionary):
 				continue
-			var od: Dictionary = o_raw as Dictionary
+			var od: Dictionary = (o_raw as Dictionary).duplicate()
 			var oid: String = str(od.get("id", ""))
 			if not _outfit_defs_by_id.has(oid):
 				continue
 			if (not allow_chancellor) and FORBIDDEN_GENERAL_OUTFIT_IDS.has(oid):
 				continue
+			if not is_named and (blocked_outfits.has(oid) or _matches_any_demographic_keyword(oid, blocked_outfit_kw)):
+				continue
+			var ow: int = maxi(1, int(od.get("weight", 10)))
+			if pref_outfits.has(oid):
+				ow *= 3
+			od["_eff_w"] = ow
 			filtered_outfits.append(od)
 		if filtered_outfits.is_empty():
-			outfit_id = "steppe_deel_a" if culture_id == "steppe_nomad" else "freeport_civilian_linen_tunic"
+			var fb_outfit: String = str(cohort_rule.get("fallback_outfit_id", ""))
+			if culture_id == "steppe_nomad":
+				outfit_id = "steppe_herder_fleece" if age_cohort == "child" else "steppe_deel_a"
+			elif not fb_outfit.is_empty() and _outfit_defs_by_id.has(fb_outfit):
+				outfit_id = fb_outfit
+			else:
+				outfit_id = "freeport_civilian_linen_tunic"
 		else:
-			var picked_outfit: Dictionary = _pick_weighted_dict(filtered_outfits, "weight", "%s|wardrobe|outfit" % master_key)
+			var picked_outfit: Dictionary = _pick_weighted_dict(filtered_outfits, "_eff_w", "%s|wardrobe|outfit" % master_key)
 			outfit_id = str(picked_outfit.get("id", "freeport_civilian_linen_tunic"))
 
 	var outfit_def: Dictionary = _outfit_defs_by_id.get(outfit_id, {}) as Dictionary
@@ -1797,19 +2100,21 @@ func resolve_npc_identity(
 		"schemaVersion": 2,
 		"actorId": actor_slug,
 		"raceId": race_id,
+		"sex": sex,
+		"ageCohort": age_cohort,
 		"rigVersion": "avatar20_face5_v2",
 		"rigProfileId": rig_profile_id,
 		"bodyProfile": {
 			"profileId": _sanitize_slug(rig_profile_id, "standard"),
 			"archetype": body_archetype,
-			"heightPermille": height_permille,
+			"heightPermille": recipe_height_permille,
 			"shoulderPermille": shoulder_permille,
 			"waistPermille": waist_permille,
 			"hipPermille": hip_permille,
 			"musclePermille": muscle_permille,
 		},
-		"heightScale": height_scale,
-		"heightCm": height_cm,
+		"heightScale": recipe_height_scale,
+		"heightCm": recipe_height_cm,
 		"facePresetId": _sanitize_slug(face_preset_id, "face_oval_balanced_01"),
 		"faceStyle": face_style,
 		"eyeShapeId": _sanitize_slug(eye_shape_id, "almond_neutral_01"),
@@ -1837,6 +2142,12 @@ func resolve_npc_identity(
 		"generatorVersion": GENERATOR_VERSION,
 		"revision": 1,
 	}
+	if not profession_id.is_empty():
+		appearance_recipe["professionId"] = _sanitize_slug(profession_id, "civilian")
+	if not stat_profile_id.is_empty():
+		appearance_recipe["statProfileId"] = _sanitize_slug(stat_profile_id, "commoner")
+	if not hostile_variant_id.is_empty():
+		appearance_recipe["hostileVariantId"] = _sanitize_slug(hostile_variant_id, "raider")
 	if not beard_id.is_empty():
 		appearance_recipe["beardId"] = _sanitize_slug(beard_id, "beard_neat_trimmed")
 		appearance_recipe["beardColorHex"] = beard_color_hex
@@ -1858,8 +2169,10 @@ func resolve_npc_identity(
 		piece_ids_sorted.append(str(p_item.get("garment_id", "")))
 	piece_ids_sorted.sort()
 
-	var visual_signature: String = "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+	var visual_signature: String = "%s|%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
 		race_id,
+		sex,
+		age_cohort,
 		face_preset_id,
 		eye_shape_id,
 		nose_style_id,
@@ -1885,9 +2198,19 @@ func resolve_npc_identity(
 		raw_role,
 		spec,
 		story_pin,
-		skin_tone_hex
+		skin_tone_hex,
+		sex,
+		age_cohort,
+		sex_rule,
+		cohort_rule
 	)
-	var option3_signature: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+	var lip_palette_id: String = str(option3_presets.get("lipColorId", "natural_warm"))
+	var lip_color_hex: String = _ensure_hex(str(option3_presets.get("lipColorHex", "#c9886a")), "#c9886a")
+	appearance_recipe["lipPaletteId"] = lip_palette_id
+	appearance_recipe["lipColorHex"] = lip_color_hex
+	var option3_signature: String = "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		sex,
+		age_cohort,
 		str(option3_presets.get("faceShapeId", "oval_balanced")),
 		str(option3_presets.get("hairstyleId", "short_crop")),
 		str(option3_presets.get("hairColorId", "chestnut_warm")),
@@ -1896,7 +2219,7 @@ func resolve_npc_identity(
 		str(option3_presets.get("eyebrowId", "soft_straight")),
 		str(option3_presets.get("noseStyleId", "straight_classic")),
 		str(option3_presets.get("mouthStyleId", "natural_thin")),
-		str(option3_presets.get("lipColorId", "natural_warm")),
+		lip_palette_id,
 		str(option3_presets.get("beardId", "none")),
 	]
 
@@ -1911,6 +2234,12 @@ func resolve_npc_identity(
 		"is_named_npc": is_named,
 		"story_pin_id": story_pin_id,
 		"pinned_signature_items": pinned_signature_items,
+		"settlement_archetype": settlement_archetype,
+		"sex": sex,
+		"age_cohort": age_cohort,
+		"profession_id": profession_id,
+		"stat_profile_id": stat_profile_id,
+		"hostile_variant_id": hostile_variant_id,
 		"culture_id": culture_id,
 		"faction_id": faction_id,
 		"role": raw_role,
@@ -1922,6 +2251,9 @@ func resolve_npc_identity(
 		"rig_profile_id": rig_profile_id,
 		"body_archetype": body_archetype,
 		"height_scale": height_scale,
+		"demographic_height_scale": height_scale,
+		"head_scale_mul": head_scale_mul,
+		"posture_stoop_deg": posture_stoop_deg,
 		"height_cm": height_cm,
 		"height_permille": height_permille,
 		"shoulder_permille": shoulder_permille,
@@ -1933,6 +2265,8 @@ func resolve_npc_identity(
 		"eye_shape_id": eye_shape_id,
 		"nose_style_id": nose_style_id,
 		"mouth_style_id": mouth_style_id,
+		"lip_palette_id": lip_palette_id,
+		"lip_color_hex": lip_color_hex,
 		"ear_horn_attachment_id": ear_horn_attachment_id,
 		"face_accessory_3d_id": face_accessory_3d_id,
 		"hairstyle_id": hairstyle_id,
@@ -1981,7 +2315,11 @@ func _resolve_npc_option3_presets(
 	role: String,
 	spec: Dictionary,
 	story_pin: Dictionary,
-	skin_tone_hex: String
+	skin_tone_hex: String,
+	resolved_sex: String = "",
+	resolved_age_cohort: String = "adult",
+	sex_rule: Dictionary = {},
+	cohort_rule: Dictionary = {}
 ) -> Dictionary:
 	var race_low := (race_id + " " + parent_race_id).to_lower()
 	var cult_low := culture_id.to_lower()
@@ -1992,14 +2330,19 @@ func _resolve_npc_option3_presets(
 	var is_noble := role_low.contains("noble") or role_low.contains("paladin") or role_low.contains("mage") or role_low.contains("scholar") or cult_low.contains("morningstar")
 	var is_scout := role_low.contains("scout") or role_low.contains("ranger") or role_low.contains("hunter") or role_low.contains("rogue") or role_low.contains("pirate") or role_low.contains("guard")
 
-	var raw_gender := str(story_pin.get("gender", spec.get("gender", ""))).strip_edges().to_lower()
+	var raw_gender := resolved_sex if (resolved_sex == "male" or resolved_sex == "female") else str(story_pin.get("sex", story_pin.get("gender", spec.get("sex", spec.get("gender", ""))))).strip_edges().to_lower()
 	var gender := raw_gender if (raw_gender == "male" or raw_gender == "female") else ("female" if (_hash_safe_int("%s|opt3|gender" % master_key) % 2) == 1 else "male")
 	var is_female := gender == "female"
+	var age_cohort := resolved_age_cohort if not resolved_age_cohort.is_empty() else "adult"
 
-	# 1. Orthogonal Face Shape (8 shapes, racially weighted)
+	# 1. Orthogonal Face Shape (8 shapes, racially & cohort weighted)
+	var blocked_o3_faces: Array = cohort_rule.get("blocked_option3_face_shape_ids", []) as Array
+	var pref_o3_faces: Array = cohort_rule.get("preferred_option3_face_shape_ids", []) as Array
 	var face_items: Array = []
 	for fid_v: Variant in CosmeticsV7.OPTION3_FACE_SHAPES.keys():
 		var fid := str(fid_v)
+		if blocked_o3_faces.has(fid):
+			continue
 		var w := 10
 		if is_elf:
 			if fid == "elven_tapered": w = 42
@@ -2013,32 +2356,29 @@ func _resolve_npc_option3_presets(
 			if fid in ["broad_jaw", "angular_heroic", "square_sturdy"]: w = 28
 			elif fid == "elven_tapered": w = 2
 		else:
-			# Humans & general span all 7 non-elven shapes richly
 			if fid == "elven_tapered": w = 1
 			elif is_female and fid in ["oval_balanced", "heart_delicate", "soft_round", "noble_slender"]: w = 20
 			elif not is_female and fid in ["angular_heroic", "square_sturdy", "oval_balanced", "broad_jaw"]: w = 20
+		if pref_o3_faces.has(fid):
+			w *= 3
 		face_items.append({"id": fid, "w": w})
 	var face_shape_id := str(_pick_weighted_dict(face_items, "w", "%s|opt3|face_shape" % master_key).get("id", "oval_balanced"))
 
-	# 2. Orthogonal Hairstyle (ALL 24 hairstyles, gender/culture/race weighted)
+	# 2. Orthogonal Hairstyle (ALL 24 hairstyles, strictly cohort & sex gated!)
+	var blocked_o3_cohort_hair: Array = cohort_rule.get("blocked_option3_hairstyle_ids", []) as Array
+	var blocked_o3_sex_hair: Array = sex_rule.get("blocked_option3_hairstyle_ids", []) as Array
+	var pref_o3_cohort_hair: Array = cohort_rule.get("preferred_option3_hairstyle_ids", []) as Array
+	var pref_o3_sex_hair: Array = sex_rule.get("preferred_option3_hairstyle_ids", []) as Array
 	var hair_items: Array = []
 	for hid_v: Variant in CosmeticsV7.OPTION3_HAIRSTYLES.keys():
 		var hid := str(hid_v)
+		if blocked_o3_cohort_hair.has(hid) or blocked_o3_sex_hair.has(hid):
+			continue
 		var w := 10
-		if is_female:
-			if hid in ["long_straight", "wavy_shoulder", "bob_cut", "high_ponytail", "twin_tails", "braided_crown", "half_up_ribbon", "low_side_braid", "double_buns", "elven_cascades", "noble_curls", "side_swept", "curtain_wolf"]:
-				w = 20
-			elif hid in ["tousled_bangs", "textured_coils", "ranger_shag", "short_crop"]:
-				w = 12
-			elif hid in ["clean_shaved", "raider_mohawk", "undercut_quiff", "slick_back"]:
-				w = 4
-		else:
-			if hid in ["short_crop", "tousled_bangs", "slick_back", "side_swept", "undercut_quiff", "ranger_shag", "curtain_wolf", "samurai_topknot", "wild_mane", "textured_coils", "clean_shaved", "raider_mohawk", "dwarven_double_braid"]:
-				w = 20
-			elif hid in ["high_ponytail", "long_straight", "wavy_shoulder", "noble_curls", "elven_cascades"]:
-				w = 10
-			elif hid in ["twin_tails", "double_buns", "half_up_ribbon", "braided_crown"]:
-				w = 3
+		if pref_o3_sex_hair.has(hid):
+			w = 20
+		if pref_o3_cohort_hair.has(hid):
+			w += 14
 		if is_elf and hid in ["elven_cascades", "long_straight", "braided_crown", "half_up_ribbon"]:
 			w += 16
 		if is_dwarf and hid in ["dwarven_double_braid", "wild_mane", "samurai_topknot", "short_crop"]:
@@ -2048,107 +2388,195 @@ func _resolve_npc_option3_presets(
 		if is_scout and hid in ["ranger_shag", "curtain_wolf", "high_ponytail", "raider_mohawk", "undercut_quiff", "low_side_braid"]:
 			w += 8
 		hair_items.append({"id": hid, "w": w})
-	var hairstyle_id := str(_pick_weighted_dict(hair_items, "w", "%s|opt3|hairstyle" % master_key).get("id", "short_crop"))
+	var fb_o3_hair_map: Dictionary = cohort_rule.get("fallback_option3_hairstyle_by_sex", {}) as Dictionary
+	var fb_o3_hair: String = str(fb_o3_hair_map.get(gender, "short_crop"))
+	var hairstyle_id := fb_o3_hair if hair_items.is_empty() else str(_pick_weighted_dict(hair_items, "w", "%s|opt3|hairstyle" % master_key).get("id", fb_o3_hair))
 
-	# 3. Orthogonal Hair Color (ALL 16 colors — natural-grounded with vibrant fantasy accents)
-	var hcol_items: Array = []
-	for hc: Dictionary in CosmeticsV7.OPTION3_HAIR_COLORS:
-		var hcid := str(hc["id"])
-		var is_vivid := hcid in ["amethyst_dusk", "crimson_flame", "forest_pine", "midnight_indigo"]
-		var w := 6 if is_vivid else 13
-		if is_elf and hcid in ["silver_mist", "snow_white", "wheat_flaxen", "midnight_indigo", "amethyst_dusk", "forest_pine"]:
-			w = 22
-		elif is_dwarf and hcid in ["copper_auburn", "ginger_amber", "chestnut_warm", "iron_slate", "espresso_dark"]:
-			w = 22
-		elif hcid in ["obsidian_black", "espresso_dark", "chestnut_warm", "walnut_brown", "honey_blonde", "copper_auburn", "ash_blonde", "wheat_flaxen"]:
-			w = 18
-		hcol_items.append({"id": hcid, "base": str(hc["base"]), "w": w})
-	var picked_hcol := _pick_weighted_dict(hcol_items, "w", "%s|opt3|hair_color" % master_key)
+	# 3. Orthogonal Hair Color (cohort-aware elder silver >= 85% and middle-aged salt-and-pepper!)
+	var blocked_o3_hcol: Array = cohort_rule.get("blocked_option3_hair_color_ids", []) as Array
+	var silver_o3_hcols: Array = cohort_rule.get("silver_option3_hair_color_ids", []) as Array
+	var sp_o3_hcols: Array = cohort_rule.get("salt_and_pepper_option3_hair_color_ids", []) as Array
+	var picked_hcol: Dictionary = {}
+	var o3_hc_roll: float = float(_hash_range_int("%s|opt3|hair_color_cohort" % master_key, 0, 999)) / 1000.0
+	if age_cohort == "elder" and not silver_o3_hcols.is_empty() and o3_hc_roll < float(cohort_rule.get("silver_hair_probability", 0.90)):
+		var target_silver_id: String = str(silver_o3_hcols[_hash_range_int("%s|opt3|hair_silver_pick" % master_key, 0, silver_o3_hcols.size() - 1)])
+		for hc: Dictionary in CosmeticsV7.OPTION3_HAIR_COLORS:
+			if str(hc["id"]) == target_silver_id:
+				picked_hcol = hc
+				break
+	elif not sp_o3_hcols.is_empty() and o3_hc_roll < float(cohort_rule.get("salt_and_pepper_probability", 0.0)):
+		var target_sp_id: String = str(sp_o3_hcols[_hash_range_int("%s|opt3|hair_sp_pick" % master_key, 0, sp_o3_hcols.size() - 1)])
+		for hc: Dictionary in CosmeticsV7.OPTION3_HAIR_COLORS:
+			if str(hc["id"]) == target_sp_id:
+				picked_hcol = hc
+				break
+	if picked_hcol.is_empty():
+		var hcol_items: Array = []
+		for hc: Dictionary in CosmeticsV7.OPTION3_HAIR_COLORS:
+			var hcid := str(hc["id"])
+			if blocked_o3_hcol.has(hcid):
+				continue
+			var is_vivid := hcid in ["amethyst_dusk", "crimson_flame", "forest_pine", "midnight_indigo"]
+			var w := 6 if is_vivid else 13
+			if is_elf and hcid in ["silver_mist", "snow_white", "wheat_flaxen", "midnight_indigo", "amethyst_dusk", "forest_pine"]:
+				w = 22
+			elif is_dwarf and hcid in ["copper_auburn", "ginger_amber", "chestnut_warm", "iron_slate", "espresso_dark"]:
+				w = 22
+			elif hcid in ["obsidian_black", "espresso_dark", "chestnut_warm", "walnut_brown", "honey_blonde", "copper_auburn", "ash_blonde", "wheat_flaxen"]:
+				w = 18
+			hcol_items.append({"id": hcid, "base": str(hc["base"]), "w": w})
+		picked_hcol = _pick_weighted_dict(hcol_items, "w", "%s|opt3|hair_color" % master_key)
 	var hair_color_id := str(picked_hcol.get("id", "chestnut_warm"))
 	var opt3_hair_hex := str(picked_hcol.get("base", "#663c26"))
 
-	# 4. Orthogonal Eye Style (ALL 16 styles: pixel-simple, narrow/stoic, Option-B balanced 4x2, RPG/exotic)
-	var eye_items: Array = []
-	for eid_v: Variant in CosmeticsV7.OPTION3_EYE_SHAPES.keys():
-		var eid := str(eid_v)
-		var w := 10
-		if eid in ["standard_almond_4x2", "noble_refined_4x2", "warm_gentle_4x2"]:
-			w = 18
-		elif eid in ["fox_slanted_4x2", "stoic_heavy_4x2", "weary_calm_4x2", "rpg_luminous_4x3", "round_bright_4x3"]:
-			w = 13
-		elif eid in ["pixel_dot_2x2", "pixel_tall_1x2", "pixel_narrow_3x1", "pixel_soft_3x2", "pixel_cheer_arc", "narrow_blade_4x1"]:
-			w = 9
-		elif eid in ["vertical_slit_4x3", "arcane_glow_4x3"]:
-			w = 18 if (is_fierce or is_elf or role_low.contains("mage")) else 6
-		eye_items.append({"id": eid, "w": w})
-	var opt3_eye_id := str(_pick_weighted_dict(eye_items, "w", "%s|opt3|eye_shape" % master_key).get("id", "standard_almond_4x2"))
+	# 4. Orthogonal Eye Style (ALL 16 styles, forwarding caller eye_shape_id via canonical bridge!)
+	var opt3_eye_id := ""
+	var req_eye := str(spec.get("eye_shape_id", "")).strip_edges()
+	if CosmeticsV7.OPTION3_EYE_SHAPES.has(req_eye):
+		opt3_eye_id = req_eye
+	elif CosmeticsV7.LEGACY_TO_OPT3_EYE.has(req_eye):
+		opt3_eye_id = str(CosmeticsV7.LEGACY_TO_OPT3_EYE[req_eye])
+	if opt3_eye_id.is_empty():
+		var eye_items: Array = []
+		for eid_v: Variant in CosmeticsV7.OPTION3_EYE_SHAPES.keys():
+			var eid := str(eid_v)
+			var w := 10
+			if eid in ["standard_almond_4x2", "noble_refined_4x2", "warm_gentle_4x2"]:
+				w = 18
+			elif eid in ["fox_slanted_4x2", "stoic_heavy_4x2", "weary_calm_4x2", "rpg_luminous_4x3", "round_bright_4x3"]:
+				w = 13
+			elif eid in ["pixel_dot_2x2", "pixel_tall_1x2", "pixel_narrow_3x1", "pixel_soft_3x2", "pixel_cheer_arc", "narrow_blade_4x1"]:
+				w = 9
+			elif eid in ["vertical_slit_4x3", "arcane_glow_4x3"]:
+				w = 18 if (is_fierce or is_elf or role_low.contains("mage")) else 6
+			eye_items.append({"id": eid, "w": w})
+		opt3_eye_id = str(_pick_weighted_dict(eye_items, "w", "%s|opt3|eye_shape" % master_key).get("id", "standard_almond_4x2"))
 
-	# 5. Orthogonal Iris Color (ALL 16 iris colors — 100% independent of eye style!)
+	# 5. Orthogonal Iris Color (brighter clear irises favored for child!)
+	var bright_o3_irises: Array = cohort_rule.get("bright_option3_iris_color_ids", []) as Array
 	var iris_items: Array = []
 	for ic: Dictionary in CosmeticsV7.OPTION3_IRIS_COLORS:
-		iris_items.append({"id": str(ic["id"]), "iris": str(ic["iris"]), "w": 10})
+		var icid := str(ic["id"])
+		var iw := 24 if bright_o3_irises.has(icid) else 10
+		iris_items.append({"id": icid, "iris": str(ic["iris"]), "w": iw})
 	var picked_iris := _pick_weighted_dict(iris_items, "w", "%s|opt3|iris_color" % master_key)
 	var iris_color_id := str(picked_iris.get("id", "sapphire_blue"))
 	var opt3_iris_hex := str(picked_iris.get("iris", "#3882c6"))
 
-	# 6. Orthogonal Eyebrow (ALL 12 styles, hair-luminance harmonized at mesh time)
-	var brow_items: Array = []
-	for brid_v: Variant in CosmeticsV7.OPTION3_EYEBROWS.keys():
-		var brid := str(brid_v)
-		var w := 10
-		if is_elf and brid in ["feathered_curve", "thin_arch", "high_gentle"]: w = 20
-		elif is_dwarf and brid in ["thick_bushy", "stern_low", "sword_angled"]: w = 20
-		elif is_scout and brid in ["split_scar", "sword_angled", "stern_low"]: w = 18
-		elif is_female and brid in ["thin_arch", "soft_straight", "high_gentle", "expressive_curved", "feathered_curve"]: w = 16
-		brow_items.append({"id": brid, "w": w})
-	var opt3_brow_id := str(_pick_weighted_dict(brow_items, "w", "%s|opt3|eyebrow" % master_key).get("id", "soft_straight"))
+	# 6. Orthogonal Eyebrow (ALL 12 styles, cohort-safe + forwards caller eyebrow_id!)
+	var blocked_o3_brows: Array = cohort_rule.get("blocked_option3_eyebrow_ids", []) as Array
+	var pref_o3_brows: Array = cohort_rule.get("preferred_option3_eyebrow_ids", []) as Array
+	var opt3_brow_id := ""
+	var req_brow := str(spec.get("eyebrow_id", "")).strip_edges()
+	if CosmeticsV7.OPTION3_EYEBROWS.has(req_brow) and not blocked_o3_brows.has(req_brow):
+		opt3_brow_id = req_brow
+	elif CosmeticsV7.LEGACY_TO_OPT3_BROW.has(req_brow):
+		var mapped_b := str(CosmeticsV7.LEGACY_TO_OPT3_BROW[req_brow])
+		if not blocked_o3_brows.has(mapped_b):
+			opt3_brow_id = mapped_b
+	if opt3_brow_id.is_empty():
+		var brow_items: Array = []
+		for brid_v: Variant in CosmeticsV7.OPTION3_EYEBROWS.keys():
+			var brid := str(brid_v)
+			if blocked_o3_brows.has(brid):
+				continue
+			var w := 10
+			if is_elf and brid in ["feathered_curve", "thin_arch", "high_gentle"]: w = 20
+			elif is_dwarf and brid in ["thick_bushy", "stern_low", "sword_angled"]: w = 20
+			elif is_scout and brid in ["split_scar", "sword_angled", "stern_low"]: w = 18
+			elif is_female and brid in ["thin_arch", "soft_straight", "high_gentle", "expressive_curved", "feathered_curve"]: w = 16
+			if pref_o3_brows.has(brid):
+				w += 14
+			brow_items.append({"id": brid, "w": w})
+		opt3_brow_id = str(_pick_weighted_dict(brow_items, "w", "%s|opt3|eyebrow" % master_key).get("id", "soft_straight"))
 
-	# 7. Orthogonal Nose (ALL 10 styles)
-	var nose_items: Array = []
-	for nid_v: Variant in CosmeticsV7.OPTION3_NOSES.keys():
-		var nid := str(nid_v)
-		var w := 10
-		if nid in ["straight_classic", "button_upturned", "short_soft", "aquiline_ridged", "broad_sturdy", "long_refined"]:
-			w = 14
-		if is_dwarf and nid in ["broad_sturdy", "curved_hook"]: w = 22
-		elif is_elf and nid in ["long_refined", "noble_sharp", "straight_classic"]: w = 20
-		nose_items.append({"id": nid, "w": w})
-	var opt3_nose_id := str(_pick_weighted_dict(nose_items, "w", "%s|opt3|nose" % master_key).get("id", "straight_classic"))
+	# 7. Orthogonal Nose (ALL 10 styles, cohort-safe + forwards caller nose_style_id!)
+	var blocked_o3_noses: Array = cohort_rule.get("blocked_option3_nose_style_ids", []) as Array
+	var opt3_nose_id := ""
+	var req_nose := str(spec.get("nose_style_id", "")).strip_edges()
+	if CosmeticsV7.OPTION3_NOSES.has(req_nose) and not blocked_o3_noses.has(req_nose):
+		opt3_nose_id = req_nose
+	elif CosmeticsV7.LEGACY_TO_OPT3_NOSE.has(req_nose):
+		var mapped_n := str(CosmeticsV7.LEGACY_TO_OPT3_NOSE[req_nose])
+		if not blocked_o3_noses.has(mapped_n):
+			opt3_nose_id = mapped_n
+	if opt3_nose_id.is_empty():
+		var nose_items: Array = []
+		for nid_v: Variant in CosmeticsV7.OPTION3_NOSES.keys():
+			var nid := str(nid_v)
+			if blocked_o3_noses.has(nid):
+				continue
+			var w := 10
+			if nid in ["straight_classic", "button_upturned", "short_soft", "aquiline_ridged", "broad_sturdy", "long_refined"]:
+				w = 14
+			if is_dwarf and nid in ["broad_sturdy", "curved_hook"]: w = 22
+			elif is_elf and nid in ["long_refined", "noble_sharp", "straight_classic"]: w = 20
+			nose_items.append({"id": nid, "w": w})
+		opt3_nose_id = str(_pick_weighted_dict(nose_items, "w", "%s|opt3|nose" % master_key).get("id", "straight_classic"))
 
-	# 8. Orthogonal Mouth (ALL 10 styles)
-	var mouth_items: Array = []
-	for mid_v: Variant in CosmeticsV7.OPTION3_MOUTHS.keys():
-		var mid := str(mid_v)
-		var w := 10
-		if mid == "tusked_fierce":
-			w = 28 if is_fierce else 4
-		elif mid in ["natural_thin", "gentle_smile", "full_sculpted", "stoic_flat", "smirk_corner", "wide_warm", "heart_cupid"]:
-			w = 14
-		mouth_items.append({"id": mid, "w": w})
-	var opt3_mouth_id := str(_pick_weighted_dict(mouth_items, "w", "%s|opt3|mouth" % master_key).get("id", "natural_thin"))
+	# 8. Orthogonal Mouth (ALL 10 styles, cohort-safe + forwards caller mouth_style_id!)
+	var blocked_o3_mouths: Array = cohort_rule.get("blocked_option3_mouth_style_ids", []) as Array
+	var opt3_mouth_id := ""
+	var req_mouth := str(spec.get("mouth_style_id", "")).strip_edges()
+	if CosmeticsV7.OPTION3_MOUTHS.has(req_mouth) and not blocked_o3_mouths.has(req_mouth):
+		opt3_mouth_id = req_mouth
+	elif CosmeticsV7.LEGACY_TO_OPT3_MOUTH.has(req_mouth):
+		var mapped_m := str(CosmeticsV7.LEGACY_TO_OPT3_MOUTH[req_mouth])
+		if not blocked_o3_mouths.has(mapped_m):
+			opt3_mouth_id = mapped_m
+	if opt3_mouth_id.is_empty():
+		var mouth_items: Array = []
+		for mid_v: Variant in CosmeticsV7.OPTION3_MOUTHS.keys():
+			var mid := str(mid_v)
+			if blocked_o3_mouths.has(mid):
+				continue
+			var w := 10
+			if mid == "tusked_fierce":
+				w = 28 if is_fierce else 4
+			elif mid in ["natural_thin", "gentle_smile", "full_sculpted", "stoic_flat", "smirk_corner", "wide_warm", "heart_cupid"]:
+				w = 14
+			mouth_items.append({"id": mid, "w": w})
+		opt3_mouth_id = str(_pick_weighted_dict(mouth_items, "w", "%s|opt3|mouth" % master_key).get("id", "natural_thin"))
 
-	# 9. Orthogonal Lip Color (ALL 12 lip colors — 100% independent of mouth style!)
-	var lip_items: Array = []
-	for lc: Dictionary in CosmeticsV7.OPTION3_LIP_COLORS:
-		var lcid := str(lc["id"])
-		var w := 10
-		if is_female and lcid in ["rose_petal", "coral_peach", "soft_pink", "berry_wine", "crimson_royal", "natural_warm"]:
-			w = 16
-		elif not is_female and lcid in ["natural_warm", "sunlit_nude", "muted_terracotta", "copper_bronze", "ash_slate"]:
-			w = 18
-		lip_items.append({"id": lcid, "lip": str(lc["lip"]), "w": w})
-	var picked_lip := _pick_weighted_dict(lip_items, "w", "%s|opt3|lip_color" % master_key)
+	# 9. Orthogonal Lip Color (ALL 12 lip colors, cohort-safe + forwards caller lip_palette_id!)
+	var allowed_o3_lips: Array = cohort_rule.get("allowed_option3_lip_color_ids", []) as Array
+	var pref_sex_lips: Array = sex_rule.get("preferred_lip_color_ids", []) as Array
+	var picked_lip: Dictionary = {}
+	var req_lip := str(spec.get("lip_palette_id", "")).strip_edges()
+	if not req_lip.is_empty() and (allowed_o3_lips.is_empty() or allowed_o3_lips.has(req_lip)):
+		for lc: Dictionary in CosmeticsV7.OPTION3_LIP_COLORS:
+			if str(lc["id"]) == req_lip:
+				picked_lip = lc
+				break
+	if picked_lip.is_empty():
+		var lip_items: Array = []
+		for lc: Dictionary in CosmeticsV7.OPTION3_LIP_COLORS:
+			var lcid := str(lc["id"])
+			if not allowed_o3_lips.is_empty() and not allowed_o3_lips.has(lcid):
+				continue
+			var w := 18 if pref_sex_lips.has(lcid) else 10
+			lip_items.append({"id": lcid, "lip": str(lc["lip"]), "w": w})
+		picked_lip = _pick_weighted_dict(lip_items, "w", "%s|opt3|lip_color" % master_key)
 	var lip_color_id := str(picked_lip.get("id", "natural_warm"))
 	var opt3_lip_hex := str(picked_lip.get("lip", "#c9886a"))
 
-	# 10. Orthogonal Beard (ALL 8 styles, race & gender weighted)
+	# 10. Orthogonal Beard (strictly 0% for child and non-dwarven female!)
 	var opt3_beard_id := "none"
-	if not is_female:
+	var o3_cohort_beard_ok := bool(cohort_rule.get("beard_allowed", true))
+	var o3_female_races: Array = sex_rule.get("beard_allowed_parent_races", []) as Array
+	var o3_sex_beard_ok := bool(sex_rule.get("beard_allowed", false)) or o3_female_races.has(parent_race_id)
+	if o3_cohort_beard_ok and o3_sex_beard_ok:
+		var allowed_o3_beards: Array = cohort_rule.get("allowed_option3_beard_ids", []) as Array
+		var pref_o3_beards: Array = cohort_rule.get("preferred_option3_beard_ids", []) as Array
 		var beard_items: Array = []
 		for bdid_v: Variant in CosmeticsV7.OPTION3_BEARDS.keys():
 			var bdid := str(bdid_v)
+			if not allowed_o3_beards.is_empty() and not allowed_o3_beards.has(bdid):
+				continue
 			var w := 10
-			if is_dwarf:
+			if is_female:
+				w = 60 if bdid == "none" else (14 if bdid == "dwarven_twin_braid" else 4)
+			elif is_dwarf:
 				if bdid == "none": w = 2
 				elif bdid in ["dwarven_twin_braid", "ranger_beard", "sage_long", "short_full"]: w = 28
 			elif is_elf:
@@ -2156,11 +2584,16 @@ func _resolve_npc_option3_presets(
 			else:
 				if bdid == "none": w = 28
 				elif bdid in ["light_stubble", "short_full", "trimmed_goatee"]: w = 16
+			if pref_o3_beards.has(bdid):
+				w += 14
 			beard_items.append({"id": bdid, "w": w})
-		opt3_beard_id = str(_pick_weighted_dict(beard_items, "w", "%s|opt3|beard" % master_key).get("id", "none"))
+		if not beard_items.is_empty():
+			opt3_beard_id = str(_pick_weighted_dict(beard_items, "w", "%s|opt3|beard" % master_key).get("id", "none"))
 
 	return {
+		"sex": gender,
 		"gender": gender,
+		"ageCohort": age_cohort,
 		"faceShapeId": face_shape_id,
 		"hairstyleId": hairstyle_id,
 		"hairColorId": hair_color_id,
@@ -2261,13 +2694,7 @@ func project_npc_actor(
 			}
 		)
 
-	var h_scale: float = float(identity.get("height_scale", 1.0))
-	var shoulder_scale: float = float(identity.get("shoulder_permille", 1000)) / 1000.0
-	avatar_rig.scale = Vector3(
-		clampf(0.5 + 0.5 * shoulder_scale, 0.85, 1.18),
-		clampf(h_scale, 0.85, 1.16),
-		clampf(0.5 + 0.5 * shoulder_scale, 0.85, 1.18)
-	)
+	apply_demographic_rig_scale(avatar_rig, identity, false)
 
 	var palette_overrides: Dictionary = (identity.get("palette_overrides", {}) as Dictionary).duplicate(true)
 	var body_probes: Dictionary = _attach_body_region_probes(avatar_rig, palette_overrides)
@@ -4777,6 +5204,19 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("npc_id", str(actor.get("npc_id", "")))
 		host_node.set_meta("is_named_npc", bool(identity.get("is_named_npc", false)))
 		host_node.set_meta("culture_id", str(identity.get("culture_id", "")))
+		host_node.set_meta("sex", str(identity.get("sex", "male")))
+		host_node.set_meta("age_cohort", str(identity.get("age_cohort", "adult")))
+		host_node.set_meta("eyebrow_id", str(identity.get("eyebrow_id", "")))
+		host_node.set_meta("eye_shape_id", str(identity.get("eye_shape_id", "")))
+		host_node.set_meta("nose_style_id", str(identity.get("nose_style_id", "")))
+		host_node.set_meta("mouth_style_id", str(identity.get("mouth_style_id", "")))
+		host_node.set_meta("lip_palette_id", str(identity.get("lip_palette_id", "")))
+		host_node.set_meta("beard_id", str(identity.get("beard_id", "")))
+		host_node.set_meta("head_scale_mul", float(identity.get("head_scale_mul", 1.0)))
+		host_node.set_meta("posture_stoop_deg", float(identity.get("posture_stoop_deg", 0.0)))
+		host_node.set_meta("profession_id", str(identity.get("profession_id", "")))
+		host_node.set_meta("stat_profile_id", str(identity.get("stat_profile_id", "")))
+		host_node.set_meta("hostile_variant_id", str(identity.get("hostile_variant_id", "")))
 		host_node.set_meta("outfit_id", str(identity.get("outfit_id", "")))
 		host_node.set_meta("outfit_plan", str(identity.get("outfit_plan", "")))
 		host_node.set_meta("dye_palette_id", str(identity.get("dye_palette_id", "")))
@@ -4794,10 +5234,126 @@ func _refresh_actor_metadata(actor: Dictionary) -> void:
 		host_node.set_meta("pinned_signature_items", (identity.get("pinned_signature_items", []) as Array).duplicate())
 
 
+func apply_demographic_rig_scale(
+	avatar_rig: AvatarRig,
+	identity_or_appearance: Dictionary,
+	uniform_fit: bool = false
+) -> Dictionary:
+	_ensure_catalogs_loaded()
+	if avatar_rig == null or not is_instance_valid(avatar_rig):
+		return {"ok": false}
+	var age_cohort: String = str(identity_or_appearance.get("age_cohort", "adult")).strip_edges().to_lower()
+	var sex_v: String = str(identity_or_appearance.get("sex", "male")).strip_edges().to_lower()
+	var cohort_rule: Dictionary = (_demographic_rules.get("age_cohorts", {}) as Dictionary).get(age_cohort, {}) as Dictionary
+	var h_scale: float = float(identity_or_appearance.get("height_scale", float(identity_or_appearance.get("height_permille", 1000)) * 0.001))
+	h_scale = clampf(h_scale, 0.58, 1.16)
+	var head_mul: float = float(identity_or_appearance.get("head_scale_mul", cohort_rule.get("head_scale_mul", 1.0)))
+	head_mul = clampf(head_mul, 0.90, 1.25)
+	var stoop_deg: float = float(identity_or_appearance.get("posture_stoop_deg", cohort_rule.get("posture_stoop_deg", 0.0)))
+	if uniform_fit:
+		avatar_rig.scale = Vector3.ONE * h_scale
+	else:
+		var shoulder_scale: float = float(identity_or_appearance.get("shoulder_permille", 1000)) / 1000.0
+		var xz_scale: float = clampf(h_scale * 0.96, 0.58, 0.78) if age_cohort == "child" else clampf(0.5 + 0.5 * shoulder_scale, 0.85, 1.18)
+		avatar_rig.scale = Vector3(xz_scale, h_scale, xz_scale)
+	if avatar_rig.skeleton != null:
+		var head_idx: int = avatar_rig.skeleton.find_bone("head")
+		if head_idx >= 0:
+			avatar_rig.skeleton.set_bone_pose_scale(head_idx, Vector3.ONE * head_mul)
+	apply_demographic_posture(avatar_rig, stoop_deg, false)
+	avatar_rig.set_meta("sex", sex_v)
+	avatar_rig.set_meta("age_cohort", age_cohort)
+	avatar_rig.set_meta("demographic_height_scale", h_scale)
+	avatar_rig.set_meta("head_scale_mul", head_mul)
+	avatar_rig.set_meta("posture_stoop_deg", stoop_deg)
+	return {
+		"ok": true,
+		"height_scale": h_scale,
+		"head_scale_mul": head_mul,
+		"posture_stoop_deg": stoop_deg,
+	}
+
+
+func apply_demographic_posture(avatar_rig: AvatarRig, stoop_deg: float, additive: bool = true) -> void:
+	if avatar_rig == null or not is_instance_valid(avatar_rig) or avatar_rig.skeleton == null:
+		return
+	var skel: Skeleton3D = avatar_rig.skeleton
+	var clamped_deg: float = clampf(stoop_deg, 0.0, 18.0)
+	var spine_idx: int = skel.find_bone("spine")
+	var chest_idx: int = skel.find_bone("chest")
+	if clamped_deg <= 0.01:
+		if not additive:
+			if spine_idx >= 0:
+				skel.set_bone_pose_rotation(spine_idx, Quaternion.IDENTITY)
+			if chest_idx >= 0:
+				skel.set_bone_pose_rotation(chest_idx, Quaternion.IDENTITY)
+		return
+	var spine_pitch: float = deg_to_rad(clamped_deg * 0.55)
+	var chest_pitch: float = deg_to_rad(clamped_deg * 0.45)
+	var spine_q: Quaternion = Quaternion(Vector3.RIGHT, spine_pitch)
+	var chest_q: Quaternion = Quaternion(Vector3.RIGHT, chest_pitch)
+	if spine_idx >= 0:
+		var base_s: Quaternion = skel.get_bone_pose_rotation(spine_idx) if additive else Quaternion.IDENTITY
+		skel.set_bone_pose_rotation(spine_idx, base_s * spine_q)
+	if chest_idx >= 0:
+		var base_c: Quaternion = skel.get_bone_pose_rotation(chest_idx) if additive else Quaternion.IDENTITY
+		skel.set_bone_pose_rotation(chest_idx, base_c * chest_q)
+
+
+func _resolve_settlement_archetype(raw_name: String) -> String:
+	var archetypes: Dictionary = _demographic_rules.get("settlement_archetypes", {}) as Dictionary
+	var default_arch: String = str(_demographic_rules.get("defaultSettlementArchetype", "capital"))
+	var clean: String = raw_name.strip_edges().to_lower()
+	if clean.is_empty():
+		return default_arch
+	if archetypes.has(clean):
+		return clean
+	var aliases: Dictionary = _demographic_rules.get("settlement_archetype_aliases", {}) as Dictionary
+	var mapped: String = str(aliases.get(clean, "")).strip_edges().to_lower()
+	if not mapped.is_empty() and archetypes.has(mapped):
+		return mapped
+	return default_arch
+
+
+func _pick_demographic_ratio_key(ordered_keys: Array, ratios: Dictionary, hash_tag: String, fallback: String) -> String:
+	var total: int = 0
+	var items: Array = []
+	for k_v: Variant in ordered_keys:
+		var k: String = str(k_v)
+		var w: int = int(round(float(ratios.get(k, 0.0)) * 10000.0))
+		if w > 0:
+			items.append({"id": k, "w": w})
+			total += w
+	if items.is_empty() or total <= 0:
+		return fallback
+	return str(_pick_weighted_dict(items, "w", hash_tag).get("id", fallback))
+
+
+func _find_palette_by_id(pool: Array, target_id: String) -> Dictionary:
+	if target_id.is_empty():
+		return {}
+	for item_raw: Variant in pool:
+		if item_raw is Dictionary and str((item_raw as Dictionary).get("id", "")) == target_id:
+			return item_raw as Dictionary
+	return {}
+
+
+static func _matches_any_demographic_keyword(text: String, keywords: Array) -> bool:
+	if keywords.is_empty():
+		return false
+	var low: String = text.to_lower()
+	for kw_v: Variant in keywords:
+		var kw: String = str(kw_v).to_lower()
+		if not kw.is_empty() and low.contains(kw):
+			return true
+	return false
+
+
 func _ensure_catalogs_loaded() -> void:
 	if _catalogs_loaded:
 		return
 	_catalogs_loaded = true
+	_demographic_rules = _load_character_json("npc_demographic_rules.v1.json")
 
 	var cw: Dictionary = _load_character_json("cultural_wardrobes.json")
 	for od_raw: Variant in (cw.get("outfitDefinitions", []) as Array):
@@ -4836,6 +5392,7 @@ func _ensure_catalogs_loaded() -> void:
 	_face_accessories_3d = _dict_to_weighted_pool(fp.get("faceAccessories", {}) as Dictionary, 10)
 	_append_missing_pool_entries(_face_presets, fp.get("facePresets", {}) as Dictionary, 10)
 	_append_missing_pool_entries(_hairstyles, fp.get("hairstyles", {}) as Dictionary, 10)
+	_append_missing_pool_entries(_eyebrows, fp.get("eyebrows", {}) as Dictionary, 10)
 	_append_missing_pool_entries(_beards, fp.get("beards", {}) as Dictionary, 8)
 	_append_missing_pool_entries(_surface_marks, fp.get("tattooScars", {}) as Dictionary, 6)
 

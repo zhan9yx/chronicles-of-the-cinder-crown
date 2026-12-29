@@ -41,6 +41,35 @@
       "$ref": "#/$defs/SlugId",
       "description": "Canonical playable race ID (for example c2_rc_race_steppe_nomad_human) or parent race identifier."
     },
+    "sex": {
+      "$ref": "#/$defs/DemographicSex",
+      "description": "Optional demographic biological sex channel ('male' or 'female') for cohort and sex compatibility gating."
+    },
+    "ageCohort": {
+      "$ref": "#/$defs/AgeCohortId",
+      "description": "Optional demographic age cohort ('child', 'young_adult', 'adult', 'middle_aged', 'elder') controlling stature, head ratio, hair color, and wardrobe compatibility."
+    },
+    "professionId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Optional reserved profession overlay slot ID bound via data/characters/npc_demographic_rules.v1.json."
+    },
+    "statProfileId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Optional reserved RPG stat profile slot ID for future data-driven stat overlay binding."
+    },
+    "hostileVariantId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Optional reserved hostile humanoid variant slot ID bound via hostile_mob_profiles."
+    },
     "subraceId": {
       "oneOf": [
         { "$ref": "#/$defs/SlugId" },
@@ -229,6 +258,14 @@
     "BodyArchetype": {
       "type": "string",
       "enum": ["petite", "standard", "stout"]
+    },
+    "DemographicSex": {
+      "type": "string",
+      "enum": ["male", "female"]
+    },
+    "AgeCohortId": {
+      "type": "string",
+      "enum": ["child", "young_adult", "adult", "middle_aged", "elder"]
     },
     "FaceStyleId": {
       "type": "string",

@@ -31,6 +31,7 @@ import rigProfilesData from '../../data/characters/rig_profiles.json' with { typ
 import paletteSetsData from '../../data/characters/palette_sets.json' with { type: 'json' };
 import culturalWardrobesData from '../../data/characters/cultural_wardrobes.json' with { type: 'json' };
 import steppeOutfitsData from '../../data/characters/steppe_outfits.json' with { type: 'json' };
+import npcDemographicRulesData from '../../data/characters/npc_demographic_rules.v1.json' with { type: 'json' };
 
 import {
   BODY_BUILD_IDS,
@@ -100,6 +101,148 @@ import {
 
 export const RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION = 2;
 export const RACE_APPEARANCE_CATALOG_VERSION = raceAppearanceProfilesData.catalogVersion;
+export const NPC_DEMOGRAPHIC_RULES_VERSION = npcDemographicRulesData.version;
+export const DEMOGRAPHIC_SEX_IDS = Object.freeze([...(npcDemographicRulesData.sexOrder || ['male', 'female'])]);
+export const AGE_COHORT_IDS = Object.freeze([
+  ...(npcDemographicRulesData.ageCohortOrder || ['child', 'young_adult', 'adult', 'middle_aged', 'elder']),
+]);
+export const SETTLEMENT_ARCHETYPE_IDS = Object.freeze(
+  Object.keys(npcDemographicRulesData.settlement_archetypes || {})
+);
+export const NPC_DEMOGRAPHIC_RULES = Object.freeze(npcDemographicRulesData);
+
+const DEMOGRAPHIC_SEX_SET = new Set(DEMOGRAPHIC_SEX_IDS);
+const AGE_COHORT_SET = new Set(AGE_COHORT_IDS);
+
+export function resolveSettlementArchetype(rawName) {
+  const archetypes = npcDemographicRulesData.settlement_archetypes || {};
+  const defaultArch = npcDemographicRulesData.defaultSettlementArchetype || 'capital';
+  if (typeof rawName !== 'string' || !rawName.trim()) {
+    return defaultArch;
+  }
+  const clean = rawName.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(archetypes, clean)) {
+    return clean;
+  }
+  const aliases = npcDemographicRulesData.settlement_archetype_aliases || {};
+  const mapped = aliases[clean];
+  if (typeof mapped === 'string' && Object.prototype.hasOwnProperty.call(archetypes, mapped)) {
+    return mapped;
+  }
+  return defaultArch;
+}
+
+export function getDemographicCohortRule(ageCohort) {
+  const cohorts = npcDemographicRulesData.age_cohorts || {};
+  const clean = typeof ageCohort === 'string' ? ageCohort.trim().toLowerCase() : '';
+  return cohorts[clean] || cohorts.adult || null;
+}
+
+export function getDemographicSexRule(sex) {
+  const sexRules = npcDemographicRulesData.sex_rules || {};
+  const clean = typeof sex === 'string' ? sex.trim().toLowerCase() : '';
+  return sexRules[clean] || sexRules.male || null;
+}
+
+export function validateNpcDemographicsSpec(spec) {
+  const violations = [];
+  if (!spec || typeof spec !== 'object') {
+    return Object.freeze({ ok: false, violations: Object.freeze(['INVALID_SPEC']) });
+  }
+  const sex = String(spec.sex ?? spec.gender ?? '').trim().toLowerCase();
+  const ageCohort = String(spec.ageCohort ?? '').trim().toLowerCase();
+  if (!DEMOGRAPHIC_SEX_SET.has(sex)) {
+    violations.push(`INVALID_SEX:${sex}`);
+  }
+  if (!AGE_COHORT_SET.has(ageCohort)) {
+    violations.push(`INVALID_AGE_COHORT:${ageCohort}`);
+  }
+  const cohortRule = getDemographicCohortRule(ageCohort);
+  const sexRule = getDemographicSexRule(sex);
+  const parentGroup = String(spec.raceGroup ?? npcResolveParentGroup(spec.raceId).group).toLowerCase();
+  const beardId = String(spec.beardId ?? 'none').trim();
+  const hasBeard = Boolean(beardId && beardId !== 'none');
+
+  if (cohortRule) {
+    if (cohortRule.beard_allowed === false && hasBeard) {
+      violations.push(`COHORT_FORBIDDEN_BEARD:${ageCohort}:${beardId}`);
+    }
+    const allowedBeards = Array.isArray(cohortRule.allowed_option3_beard_ids)
+      ? cohortRule.allowed_option3_beard_ids
+      : [];
+    if (hasBeard && allowedBeards.length > 0 && !allowedBeards.includes(beardId)) {
+      violations.push(`COHORT_UNLISTED_BEARD:${ageCohort}:${beardId}`);
+    }
+    const blockedHair = [
+      ...(cohortRule.blocked_option3_hairstyle_ids || []),
+      ...(cohortRule.blocked_hairstyle_ids || []),
+    ];
+    if (spec.hairstyleId && blockedHair.includes(spec.hairstyleId)) {
+      violations.push(`COHORT_BLOCKED_HAIRSTYLE:${ageCohort}:${spec.hairstyleId}`);
+    }
+    if (ageCohort === 'child' && (npcDemographicRulesData.elder_hairstyle_ids || []).includes(spec.hairstyleId)) {
+      violations.push(`CHILD_ELDER_HAIRSTYLE:${spec.hairstyleId}`);
+    }
+    const blockedHairCol = [
+      ...(cohortRule.blocked_option3_hair_color_ids || []),
+      ...(cohortRule.blocked_hair_palette_ids || []),
+    ];
+    if (spec.hairColorId && blockedHairCol.includes(spec.hairColorId)) {
+      violations.push(`COHORT_BLOCKED_HAIR_COLOR:${ageCohort}:${spec.hairColorId}`);
+    }
+    const blockedFaces = cohortRule.blocked_option3_face_shape_ids || [];
+    if (spec.faceShapeId && blockedFaces.includes(spec.faceShapeId)) {
+      violations.push(`COHORT_BLOCKED_FACE_SHAPE:${ageCohort}:${spec.faceShapeId}`);
+    }
+    const blockedBrows = cohortRule.blocked_option3_eyebrow_ids || [];
+    if (spec.eyebrowId && blockedBrows.includes(spec.eyebrowId)) {
+      violations.push(`COHORT_BLOCKED_EYEBROW:${ageCohort}:${spec.eyebrowId}`);
+    }
+    const blockedNoses = cohortRule.blocked_option3_nose_style_ids || [];
+    if (spec.noseStyleId && blockedNoses.includes(spec.noseStyleId)) {
+      violations.push(`COHORT_BLOCKED_NOSE:${ageCohort}:${spec.noseStyleId}`);
+    }
+    const blockedMouths = cohortRule.blocked_option3_mouth_style_ids || [];
+    if (spec.mouthStyleId && blockedMouths.includes(spec.mouthStyleId)) {
+      violations.push(`COHORT_BLOCKED_MOUTH:${ageCohort}:${spec.mouthStyleId}`);
+    }
+    const range = Array.isArray(cohortRule.height_scale_range) ? cohortRule.height_scale_range : null;
+    if (range && range.length === 2 && Number.isFinite(Number(spec.heightScale))) {
+      const hs = Number(spec.heightScale);
+      if (hs < Number(range[0]) - 1e-4 || hs > Number(range[1]) + 1e-4) {
+        violations.push(`COHORT_HEIGHT_OUT_OF_RANGE:${ageCohort}:${hs}`);
+      }
+    }
+    if (ageCohort === 'child' && Number.isFinite(Number(spec.heightScale)) && Number(spec.heightScale) >= 0.78) {
+      violations.push(`CHILD_HEIGHT_TOO_TALL:${spec.heightScale}`);
+    }
+  }
+
+  if (sexRule) {
+    const allowedParentRaces = Array.isArray(sexRule.beard_allowed_parent_races)
+      ? sexRule.beard_allowed_parent_races
+      : [];
+    const sexAllowsBeard =
+      Boolean(sexRule.beard_allowed) ||
+      allowedParentRaces.includes('*') ||
+      allowedParentRaces.includes(parentGroup);
+    if (!sexAllowsBeard && hasBeard) {
+      violations.push(`SEX_FORBIDDEN_BEARD:${sex}:${parentGroup}:${beardId}`);
+    }
+    const blockedSexHair = [
+      ...(sexRule.blocked_option3_hairstyle_ids || []),
+      ...(sexRule.blocked_hairstyle_ids || []),
+    ];
+    if (spec.hairstyleId && blockedSexHair.includes(spec.hairstyleId)) {
+      violations.push(`SEX_BLOCKED_HAIRSTYLE:${sex}:${spec.hairstyleId}`);
+    }
+  }
+
+  return Object.freeze({
+    ok: violations.length === 0,
+    violations: Object.freeze(violations),
+  });
+}
 
 export const V7_HUMANOID_PITCH_CONTRACT = Object.freeze({
   styleId: V7_STYLE_ID,
@@ -1073,6 +1216,34 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     }
   }
 
+  // Validate optional additive demographic fields fail-closed
+  let resolvedSex = null;
+  if (input.sex !== undefined && input.sex !== null) {
+    const cleanSex = typeof input.sex === 'string' ? input.sex.trim().toLowerCase() : '';
+    if (!DEMOGRAPHIC_SEX_SET.has(cleanSex)) {
+      return failAdapt('INVALID_DEMOGRAPHIC_SEX', `Unknown sex '${String(input.sex)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+    resolvedSex = cleanSex;
+  }
+  let resolvedAgeCohort = null;
+  if (input.ageCohort !== undefined && input.ageCohort !== null) {
+    const cleanCohort = typeof input.ageCohort === 'string' ? input.ageCohort.trim().toLowerCase() : '';
+    if (!AGE_COHORT_SET.has(cleanCohort)) {
+      return failAdapt('INVALID_AGE_COHORT', `Unknown ageCohort '${String(input.ageCohort)}'`, opts, {
+        raceId: canonicalRaceId,
+      });
+    }
+    resolvedAgeCohort = cleanCohort;
+  }
+  const resolvedProfessionId =
+    typeof input.professionId === 'string' && input.professionId.trim() ? input.professionId.trim() : null;
+  const resolvedStatProfileId =
+    typeof input.statProfileId === 'string' && input.statProfileId.trim() ? input.statProfileId.trim() : null;
+  const resolvedHostileVariantId =
+    typeof input.hostileVariantId === 'string' && input.hostileVariantId.trim() ? input.hostileVariantId.trim() : null;
+
   // Validate explicit component overrides fail-closed
   if (input.faceStyle !== undefined) {
     if (typeof input.faceStyle !== 'string' || !FACE_STYLE_IDS.includes(input.faceStyle.trim().toLowerCase())) {
@@ -1342,10 +1513,18 @@ export function adaptRaceAppearance(raceId, recipe = {}, loadout = null, options
     : (isFullModular ? STEPPE_DEEL_OUTFIT_ID : 'bare');
 
   const faceStyle = resolveFaceStyle(input.faceStyle ?? profile.defaultFaceStyle ?? DEFAULT_FACE_STYLE);
+  const demographicRecipeFields = {};
+  if (resolvedSex !== null) demographicRecipeFields.sex = resolvedSex;
+  if (resolvedAgeCohort !== null) demographicRecipeFields.ageCohort = resolvedAgeCohort;
+  if (resolvedProfessionId !== null) demographicRecipeFields.professionId = resolvedProfessionId;
+  if (resolvedStatProfileId !== null) demographicRecipeFields.statProfileId = resolvedStatProfileId;
+  if (resolvedHostileVariantId !== null) demographicRecipeFields.hostileVariantId = resolvedHostileVariantId;
+
   const projectedRecipe = deepFreeze({
     schemaVersion: 2,
     actorId: paletteSnapshot.actorId,
     raceId: canonicalRaceId,
+    ...demographicRecipeFields,
     rigVersion: RIG_VERSION,
     rigProfileId: profile.rigProfileId,
     buildId: bodyProfile.buildId,
@@ -1572,19 +1751,63 @@ function npcResolveParentGroup(raceIdOrAlias) {
   return { canonicalRaceId: canonical || 'c2_rc_race_morningstar_human', group: 'human' };
 }
 
+function npcPickFromRatioMap(rng, orderedKeys, ratioMap, fallback) {
+  const entries = [];
+  for (let i = 0; i < orderedKeys.length; i += 1) {
+    const key = orderedKeys[i];
+    const weight = Number(ratioMap?.[key] ?? 0);
+    if (weight > 0) {
+      entries.push({ item: key, weight });
+    }
+  }
+  if (entries.length === 0) return fallback;
+  return npcPickWeighted(rng, entries);
+}
+
 /**
  * Deterministically generates a full orthogonal V7 Hybrid Option-3 NPC head/appearance spec
- * from any string or numeric seed. Guarantees rich visual diversity across all 8 face shapes,
- * 24 hairstyles, 16 orthogonal eye styles (pixel / narrow / balanced 4x2 / rpg_exotic),
- * 16 independent iris colors, 12 eyebrows, 10 noses, 10 mouths, 12 lip colors, 8 beards,
- * 16 hair colors, and race-appropriate skin tones.
+ * from any string or numeric seed, governed by `npc_demographic_rules.v1.json` for
+ * sex x ageCohort x race ratios, stature/head/posture scaling, and strict cross-dimension
+ * compatibility (zero child beards, zero non-dwarven female beards, elder silver hair >= 85%).
  */
 export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
   const safeOpts = opts && typeof opts === 'object' ? opts : {};
-  const seedKey = `${String(seedOrNpcId ?? 'npc_0')}|${String(safeOpts.raceId ?? 'human')}|${String(safeOpts.culture ?? '')}|${String(safeOpts.salt ?? 0)}`;
+  const settlementArchetype = resolveSettlementArchetype(safeOpts.settlementArchetype ?? safeOpts.archetype);
+  const archetypeDef =
+    npcDemographicRulesData.settlement_archetypes?.[settlementArchetype] ||
+    npcDemographicRulesData.settlement_archetypes?.capital ||
+    {};
+
+  // Sample demographic dimensions from an unsalted seed so crowd anti-clone salt retries
+  // never distort settlement age-cohort or sex ratios.
+  const demoRng = npcCreateRng(npcHashSeed(`demo|${String(seedOrNpcId ?? 'npc_0')}|${settlementArchetype}`));
+
+  let raceIdInput = safeOpts.raceId;
+  if (!raceIdInput && safeOpts.sampleRaceFromArchetype === true && archetypeDef.race_distribution) {
+    const raceKeys = Object.keys(archetypeDef.race_distribution);
+    raceIdInput = npcPickFromRatioMap(demoRng, raceKeys, archetypeDef.race_distribution, 'c2_rc_race_morningstar_human');
+  }
+  const { canonicalRaceId, group } = npcResolveParentGroup(raceIdInput);
+
+  const requestedSexRaw = safeOpts.sex ?? safeOpts.gender;
+  const requestedSex = typeof requestedSexRaw === 'string' ? requestedSexRaw.trim().toLowerCase() : '';
+  const sex = DEMOGRAPHIC_SEX_SET.has(requestedSex)
+    ? requestedSex
+    : npcPickFromRatioMap(demoRng, DEMOGRAPHIC_SEX_IDS, archetypeDef.sex_ratios, 'male');
+  const gender = sex;
+  const isM = sex === 'male';
+
+  const requestedCohort = typeof safeOpts.ageCohort === 'string' ? safeOpts.ageCohort.trim().toLowerCase() : '';
+  const ageCohort = AGE_COHORT_SET.has(requestedCohort)
+    ? requestedCohort
+    : npcPickFromRatioMap(demoRng, AGE_COHORT_IDS, archetypeDef.age_cohort_ratios, 'adult');
+
+  const sexRule = getDemographicSexRule(sex) || {};
+  const cohortRule = getDemographicCohortRule(ageCohort) || {};
+
+  const seedKey = `${String(seedOrNpcId ?? 'npc_0')}|${canonicalRaceId}|${settlementArchetype}|${sex}|${ageCohort}|${String(safeOpts.culture ?? '')}|${String(safeOpts.salt ?? 0)}`;
   const rng = npcCreateRng(npcHashSeed(seedKey));
 
-  const { canonicalRaceId, group } = npcResolveParentGroup(safeOpts.raceId);
   const culture = typeof safeOpts.culture === 'string' && safeOpts.culture.trim()
     ? safeOpts.culture.trim().toLowerCase()
     : (group === 'elf' || group === 'drow'
@@ -1595,15 +1818,25 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
             ? 'steppe'
             : 'morningstar');
 
-  const gender = safeOpts.gender === 'male' || safeOpts.gender === 'female'
-    ? safeOpts.gender
-    : (rng() < 0.5 ? 'male' : 'female');
-  const isM = gender === 'male';
+  // Cohort-bound stature, head proportion, and posture stoop
+  const heightRange = Array.isArray(cohortRule.height_scale_range) && cohortRule.height_scale_range.length === 2
+    ? cohortRule.height_scale_range
+    : [0.96, 1.06];
+  const minH = Number(heightRange[0]);
+  const maxH = Number(heightRange[1]);
+  const heightScale = Number((minH + demoRng() * Math.max(0, maxH - minH)).toFixed(4));
+  const heightPermille = Math.round(heightScale * 1000);
+  const headScaleMul = Number(cohortRule.head_scale_mul ?? 1.0);
+  const postureStoopDeg = Number(cohortRule.posture_stoop_deg ?? 0.0);
 
-  // 1. Race-weighted 8 Face Shapes
+  // 1. Race & Cohort-gated 8 Face Shapes
+  const blockedFaceIds = new Set(cohortRule.blocked_option3_face_shape_ids || []);
+  const prefFaceIds = new Set(cohortRule.preferred_option3_face_shape_ids || []);
+  const allowedFaces = OPTION3_FACE_SHAPES_8.filter((f) => !blockedFaceIds.has(f.id));
+  const facePool = allowedFaces.length > 0 ? allowedFaces : OPTION3_FACE_SHAPES_8;
   const faceDef = npcPickWeighted(
     rng,
-    OPTION3_FACE_SHAPES_8.map((f) => {
+    facePool.map((f) => {
       let w = 1.0;
       if (group === 'elf' || group === 'drow') {
         w = f.id === 'elven_tapered' ? 4.5 : (f.id === 'noble_slender' || f.id === 'heart_delicate') ? 2.2 : 0.2;
@@ -1616,52 +1849,67 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
       } else {
         w = f.elvenEars ? 0.05 : (isM && (f.id === 'angular_heroic' || f.id === 'square_sturdy' || f.id === 'broad_jaw') ? 1.5 : !isM && (f.id === 'oval_balanced' || f.id === 'heart_delicate' || f.id === 'soft_round' || f.id === 'noble_slender') ? 1.5 : 1.0);
       }
+      if (prefFaceIds.has(f.id)) w *= 2.4;
       return { item: f, weight: w };
     })
   );
 
-  // 2. Gender + Culture + Race-weighted 24 Hairstyles
-  const hairDef = npcPickWeighted(
-    rng,
-    OPTION3_HAIRSTYLES_24.map((h) => {
-      let w = 1.0;
-      if (h.genderHint === gender) w *= 2.4;
-      else if (h.genderHint === 'unisex') w *= 1.6;
-      else w *= 0.25;
+  // 2. Sex + Cohort + Culture + Race-gated 24 Hairstyles (zero forbidden cohort/sex combos)
+  const blockedHairIds = new Set([
+    ...(cohortRule.blocked_option3_hairstyle_ids || []),
+    ...(sexRule.blocked_option3_hairstyle_ids || []),
+  ]);
+  const prefCohortHairIds = new Set(cohortRule.preferred_option3_hairstyle_ids || []);
+  const prefSexHairIds = new Set(sexRule.preferred_option3_hairstyle_ids || []);
+  const allowedHairs = OPTION3_HAIRSTYLES_24.filter((h) => !blockedHairIds.has(h.id));
+  const fallbackHairId = cohortRule.fallback_option3_hairstyle_by_sex?.[sex] || 'short_crop';
+  const fallbackHairDef =
+    OPTION3_HAIRSTYLES_24.find((h) => h.id === fallbackHairId) || OPTION3_HAIRSTYLES_24[0];
+  const hairDef = allowedHairs.length === 0
+    ? fallbackHairDef
+    : npcPickWeighted(
+        rng,
+        allowedHairs.map((h) => {
+          let w = 1.0;
+          if (h.genderHint === sex) w *= 2.4;
+          else if (h.genderHint === 'unisex') w *= 1.6;
+          else w *= 0.25;
+          if (prefSexHairIds.has(h.id)) w *= 1.6;
+          if (prefCohortHairIds.has(h.id)) w *= 1.8;
 
-      if (group === 'elf' || group === 'drow' || culture === 'elven') {
-        if (h.id === 'elven_cascades' || h.id === 'long_straight' || h.id === 'braided_crown' || h.id === 'half_up_ribbon' || h.id === 'low_side_braid') w *= 2.5;
-        if (h.id === 'clean_shaved' || h.id === 'raider_mohawk') w *= 0.15;
-      } else if (group === 'dwarf' || culture === 'dwarven') {
-        if (h.id === 'dwarven_double_braid' || h.id === 'wild_mane' || h.id === 'braided_crown' || h.id === 'short_crop') w *= 2.4;
-      } else if (culture === 'steppe' || culture === 'frontier') {
-        if (h.id === 'ranger_shag' || h.id === 'samurai_topknot' || h.id === 'high_ponytail' || h.id === 'low_side_braid' || h.id === 'raider_mohawk' || h.id === 'wild_mane') w *= 2.0;
-      } else if (culture === 'noble' || culture === 'scholar') {
-        if (h.id === 'noble_curls' || h.id === 'slick_back' || h.id === 'braided_crown' || h.id === 'bob_cut' || h.id === 'side_swept' || h.id === 'curtain_wolf') w *= 2.0;
-      }
-      if (h.id === 'clean_shaved' && !isM) w *= 0.08;
-      return { item: h, weight: w };
-    })
-  );
+          if (group === 'elf' || group === 'drow' || culture === 'elven') {
+            if (h.id === 'elven_cascades' || h.id === 'long_straight' || h.id === 'braided_crown' || h.id === 'half_up_ribbon' || h.id === 'low_side_braid') w *= 2.5;
+            if (h.id === 'clean_shaved' || h.id === 'raider_mohawk') w *= 0.15;
+          } else if (group === 'dwarf' || culture === 'dwarven') {
+            if (h.id === 'dwarven_double_braid' || h.id === 'wild_mane' || h.id === 'braided_crown' || h.id === 'short_crop') w *= 2.4;
+          } else if (culture === 'steppe' || culture === 'frontier') {
+            if (h.id === 'ranger_shag' || h.id === 'samurai_topknot' || h.id === 'high_ponytail' || h.id === 'low_side_braid' || h.id === 'raider_mohawk' || h.id === 'wild_mane') w *= 2.0;
+          } else if (culture === 'noble' || culture === 'scholar') {
+            if (h.id === 'noble_curls' || h.id === 'slick_back' || h.id === 'braided_crown' || h.id === 'bob_cut' || h.id === 'side_swept' || h.id === 'curtain_wolf') w *= 2.0;
+          }
+          return { item: h, weight: w };
+        })
+      );
 
-  // 3. Orthogonal 16 Eye Styles (spanning pixel, narrow, balanced, and rpg_exotic!)
+  // 3. Orthogonal 16 Eye Styles (spanning pixel, narrow, balanced, and rpg_exotic)
   const exoticFavored = Boolean(safeOpts.allowExoticEyes) || group === 'tiefling' || group === 'dragonborn' || group === 'aasimar' || group === 'drow' || group === 'astral_bladekin';
   const eyeDef = npcPickWeighted(
     rng,
     OPTION3_EYE_STYLES_16.map((e) => {
       let w = 1.0;
-      if (e.styleGroup === 'balanced') w = 2.0;
+      if (e.styleGroup === 'balanced') w = ageCohort === 'child' ? 2.4 : 2.0;
       else if (e.styleGroup === 'pixel') w = 1.35;
-      else if (e.styleGroup === 'narrow') w = 1.45;
+      else if (e.styleGroup === 'narrow') w = ageCohort === 'child' ? 0.95 : 1.45;
       else if (e.styleGroup === 'rpg_exotic') {
         const isSupernatural = e.id === 'vertical_slit_4x3' || e.id === 'arcane_glow_4x3';
-        w = isSupernatural ? (exoticFavored ? 2.6 : 0.35) : 1.5;
+        w = isSupernatural ? (exoticFavored ? 2.6 : 0.35) : (ageCohort === 'child' ? 1.8 : 1.5);
       }
       return { item: e, weight: w };
     })
   );
 
-  // 4. Independent 16 Iris Colors (100% decoupled from eye style!)
+  // 4. Independent 16 Iris Colors (brighter clear irises boosted for child)
+  const brightIrisIds = new Set(cohortRule.bright_option3_iris_color_ids || []);
   const irisPal = npcPickWeighted(
     rng,
     OPTION3_IRIS_COLORS_16.map((p) => {
@@ -1670,26 +1918,35 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
       else if (group === 'aasimar' && (p.id === 'amber_gold' || p.id === 'gilded_dragon' || p.id === 'sunlit_honey' || p.id === 'frost_cyan')) w = 3.0;
       else if (group === 'tiefling' && (p.id === 'amber_gold' || p.id === 'crimson_ruby' || p.id === 'gilded_dragon' || p.id === 'violet_amethyst')) w = 3.0;
       else if (group === 'elf' && (p.id === 'emerald_green' || p.id === 'sapphire_blue' || p.id === 'arcane_teal' || p.id === 'forest_jade' || p.id === 'silver_mist')) w = 2.4;
+      if (brightIrisIds.has(p.id)) w *= 2.4;
       return { item: p, weight: w };
     })
   );
 
-  // 5. 12 Hair-Harmonized Eyebrows
+  // 5. 12 Hair-Harmonized Eyebrows (cohort-gated)
+  const blockedBrowIds = new Set(cohortRule.blocked_option3_eyebrow_ids || []);
+  const prefBrowIds = new Set(cohortRule.preferred_option3_eyebrow_ids || []);
+  const allowedBrows = OPTION3_EYEBROWS_12.filter((b) => !blockedBrowIds.has(b.id));
+  const browPool = allowedBrows.length > 0 ? allowedBrows : OPTION3_EYEBROWS_12;
   const browDef = npcPickWeighted(
     rng,
-    OPTION3_EYEBROWS_12.map((b) => {
+    browPool.map((b) => {
       let w = 1.0;
       if (isM && (b.id === 'sword_angled' || b.id === 'thick_bushy' || b.id === 'stern_low' || b.id === 'split_scar')) w = 1.8;
       if (!isM && (b.id === 'thin_arch' || b.id === 'soft_straight' || b.id === 'high_gentle' || b.id === 'feathered_curve' || b.id === 'expressive_curved')) w = 1.8;
       if (eyeDef.styleGroup === 'pixel' && (b.id === 'pixel_dash' || b.id === 'short_compact' || b.id === 'faint_minimal')) w *= 1.8;
+      if (prefBrowIds.has(b.id)) w *= 2.2;
       return { item: b, weight: w };
     })
   );
 
-  // 6. 10 Sculpted Noses
+  // 6. 10 Sculpted Noses (cohort-gated)
+  const blockedNoseIds = new Set(cohortRule.blocked_option3_nose_style_ids || []);
+  const allowedNoses = OPTION3_NOSES_10.filter((n) => !blockedNoseIds.has(n.id));
+  const nosePool = allowedNoses.length > 0 ? allowedNoses : OPTION3_NOSES_10;
   const noseDef = npcPickWeighted(
     rng,
-    OPTION3_NOSES_10.map((n) => {
+    nosePool.map((n) => {
       let w = 1.0;
       if (eyeDef.styleGroup === 'pixel' && (n.id === 'pixel_none_minimal' || n.id === 'pixel_dot' || n.id === 'short_soft')) w = 2.0;
       if ((group === 'dwarf' || group === 'half_orc' || group === 'goliath') && (n.id === 'broad_sturdy' || n.id === 'curved_hook')) w = 2.6;
@@ -1698,81 +1955,142 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
     })
   );
 
-  // 7. 10 Orthogonal Mouths + 12 Independent Lip Colors
+  // 7. 10 Orthogonal Mouths + 12 Independent Lip Colors (cohort & sex gated)
+  const blockedMouthIds = new Set(cohortRule.blocked_option3_mouth_style_ids || []);
+  const allowedMouths = OPTION3_MOUTHS_10.filter((m) => !blockedMouthIds.has(m.id));
+  const mouthPool = allowedMouths.length > 0 ? allowedMouths : OPTION3_MOUTHS_10;
   const mouthDef = npcPickWeighted(
     rng,
-    OPTION3_MOUTHS_10.map((m) => {
+    mouthPool.map((m) => {
       let w = 1.0;
-      if (m.id === 'tusked_fierce') w = group === 'half_orc' ? 5.0 : 0.12;
+      if (m.id === 'tusked_fierce') w = group === 'half_orc' ? 5.0 : (ageCohort === 'child' ? 0.02 : 0.12);
       else if (eyeDef.styleGroup === 'pixel' && (m.id === 'pixel_line' || m.id === 'pixel_tiny')) w = 2.0;
       return { item: m, weight: w };
     })
   );
+
+  const allowedLipIds = Array.isArray(cohortRule.allowed_option3_lip_color_ids)
+    ? cohortRule.allowed_option3_lip_color_ids
+    : [];
+  const prefSexLipIds = new Set(sexRule.preferred_lip_color_ids || []);
+  const lipPool = allowedLipIds.length > 0
+    ? OPTION3_LIP_COLORS_12.filter((lp) => allowedLipIds.includes(lp.id))
+    : OPTION3_LIP_COLORS_12;
   const lipPal = npcPickWeighted(
     rng,
-    OPTION3_LIP_COLORS_12.map((lp) => {
-      let w = 1.0;
-      if (isM && (lp.id === 'natural_warm' || lp.id === 'muted_terracotta' || lp.id === 'sunlit_nude' || lp.id === 'copper_bronze')) w = 2.4;
-      if (!isM && (lp.id === 'rose_petal' || lp.id === 'coral_peach' || lp.id === 'soft_pink' || lp.id === 'berry_wine' || lp.id === 'crimson_royal')) w = 2.0;
+    (lipPool.length > 0 ? lipPool : OPTION3_LIP_COLORS_12).map((lp) => {
+      let w = prefSexLipIds.has(lp.id) ? 2.4 : 1.0;
       return { item: lp, weight: w };
     })
   );
 
-  // 8. 8 Sculpted Beards
-  const beardDef = !isM && !safeOpts.allowFemaleBeards
-    ? OPTION3_BEARDS_8[0]
-    : npcPickWeighted(
-        rng,
-        OPTION3_BEARDS_8.map((bd) => {
-          let w = 1.0;
-          if (group === 'dwarf') {
-            w = bd.id === 'none' ? 0.15 : (bd.id === 'dwarven_twin_braid' || bd.id === 'ranger_beard' || bd.id === 'sage_long') ? 3.5 : 1.5;
-          } else if (group === 'elf' || group === 'drow') {
-            w = bd.id === 'none' ? 8.0 : bd.id === 'light_stubble' ? 0.4 : 0.05;
-          } else {
-            w = bd.id === 'none' ? 4.2 : 1.0;
-          }
-          return { item: bd, weight: w };
-        })
+  // 8. 8 Sculpted Beards (strictly 0% for child across ALL races & 0% for non-dwarven females)
+  const allowedBeardParentRaces = Array.isArray(sexRule.beard_allowed_parent_races)
+    ? sexRule.beard_allowed_parent_races
+    : [];
+  const sexAllowsBeard =
+    Boolean(sexRule.beard_allowed) ||
+    allowedBeardParentRaces.includes('*') ||
+    allowedBeardParentRaces.includes(group);
+  const beardPermitted = Boolean(cohortRule.beard_allowed) && sexAllowsBeard;
+  let beardDef = OPTION3_BEARDS_8[0];
+  if (beardPermitted) {
+    let beardProb = Number(cohortRule.beard_probability ?? 0.45);
+    if (!isM && group === 'dwarf') {
+      beardProb = Number(sexRule.dwarven_beard_probability ?? 0.14);
+    } else if (group === 'dwarf') {
+      beardProb = Math.max(beardProb, Number(sexRule.dwarven_beard_probability ?? 0.86));
+    } else if (group === 'elf' || group === 'drow') {
+      beardProb = Math.min(beardProb, Number(sexRule.elven_beard_probability ?? 0.05));
+    }
+    if (rng() < beardProb) {
+      const allowedBeardIds = Array.isArray(cohortRule.allowed_option3_beard_ids)
+        ? cohortRule.allowed_option3_beard_ids.filter((id) => id !== 'none')
+        : [];
+      const prefBeardIds = new Set(cohortRule.preferred_option3_beard_ids || []);
+      const nonEmptyBeards = OPTION3_BEARDS_8.filter(
+        (bd) => bd.id !== 'none' && (allowedBeardIds.length === 0 || allowedBeardIds.includes(bd.id))
       );
-
-  // 9. 16 Hair Colors + Curated Race Skin Tones
-  const hairPal = npcPickWeighted(
-    rng,
-    OPTION3_HAIR_COLORS_16.map((hp) => {
-      const isVividDye =
-        hp.id === 'amethyst_dusk' ||
-        hp.id === 'crimson_flame' ||
-        hp.id === 'forest_pine' ||
-        hp.id === 'midnight_indigo';
-      let w = isVividDye ? 0.55 : 1.25;
-      if (group === 'drow' && (hp.id === 'snow_white' || hp.id === 'silver_mist' || hp.id === 'amethyst_dusk')) w = 4.0;
-      else if (group === 'elf' && (hp.id === 'silver_mist' || hp.id === 'honey_blonde' || hp.id === 'wheat_flaxen' || hp.id === 'forest_pine' || hp.id === 'copper_auburn')) w = 2.6;
-      else if (group === 'dwarf' && (hp.id === 'copper_auburn' || hp.id === 'ginger_amber' || hp.id === 'chestnut_warm' || hp.id === 'obsidian_black' || hp.id === 'iron_slate')) w = 2.6;
-      else if (group === 'human') {
-        if (
-          hp.id === 'obsidian_black' ||
-          hp.id === 'espresso_dark' ||
-          hp.id === 'chestnut_warm' ||
-          hp.id === 'walnut_brown' ||
-          hp.id === 'honey_blonde' ||
-          hp.id === 'copper_auburn' ||
-          hp.id === 'ash_blonde' ||
-          hp.id === 'wheat_flaxen' ||
-          hp.id === 'ginger_amber'
-        ) {
-          w = 2.4;
-        } else if (hp.id === 'silver_mist' || hp.id === 'iron_slate' || hp.id === 'snow_white') {
-          w = 1.1;
-        } else if (isVividDye) {
-          w = 0.42;
-        }
+      if (nonEmptyBeards.length > 0) {
+        beardDef = npcPickWeighted(
+          rng,
+          nonEmptyBeards.map((bd) => {
+            let w = 1.0;
+            if (group === 'dwarf' && (bd.id === 'dwarven_twin_braid' || bd.id === 'ranger_beard' || bd.id === 'sage_long')) w = 3.5;
+            else if (group === 'elf' || group === 'drow') w = bd.id === 'light_stubble' ? 3.0 : 0.25;
+            if (prefBeardIds.has(bd.id)) w *= 2.4;
+            return { item: bd, weight: w };
+          })
+        );
       }
-      return { item: hp, weight: w };
-    })
-  );
+    }
+  }
 
-  const skinPool = NPC_SKIN_POOLS_BY_PARENT[group] || NPC_SKIN_POOLS_BY_PARENT.human;
+  // 9. 16 Hair Colors (elder >= 85% silver/white/ash, middle-aged salt-and-pepper, child excludes greying)
+  const blockedHairColorIds = new Set(cohortRule.blocked_option3_hair_color_ids || []);
+  const silverHairColorIds = Array.isArray(cohortRule.silver_option3_hair_color_ids)
+    ? cohortRule.silver_option3_hair_color_ids
+    : [];
+  const saltPepperHairColorIds = Array.isArray(cohortRule.salt_and_pepper_option3_hair_color_ids)
+    ? cohortRule.salt_and_pepper_option3_hair_color_ids
+    : [];
+
+  let hairPal = null;
+  const ageHairRoll = demoRng();
+  if (ageCohort === 'elder' && silverHairColorIds.length > 0 && ageHairRoll < Number(cohortRule.silver_hair_probability ?? 0.90)) {
+    const silverPool = OPTION3_HAIR_COLORS_16.filter((hp) => silverHairColorIds.includes(hp.id));
+    if (silverPool.length > 0) {
+      hairPal = silverPool[Math.floor(rng() * silverPool.length) % silverPool.length];
+    }
+  } else if (saltPepperHairColorIds.length > 0 && ageHairRoll < Number(cohortRule.salt_and_pepper_probability ?? 0.0)) {
+    const spPool = OPTION3_HAIR_COLORS_16.filter((hp) => saltPepperHairColorIds.includes(hp.id));
+    if (spPool.length > 0) {
+      hairPal = spPool[Math.floor(rng() * spPool.length) % spPool.length];
+    }
+  }
+  if (!hairPal) {
+    const allowedHairColors = OPTION3_HAIR_COLORS_16.filter((hp) => !blockedHairColorIds.has(hp.id));
+    const hairColorPool = allowedHairColors.length > 0 ? allowedHairColors : OPTION3_HAIR_COLORS_16;
+    hairPal = npcPickWeighted(
+      rng,
+      hairColorPool.map((hp) => {
+        const isVividDye =
+          hp.id === 'amethyst_dusk' ||
+          hp.id === 'crimson_flame' ||
+          hp.id === 'forest_pine' ||
+          hp.id === 'midnight_indigo';
+        let w = isVividDye ? 0.55 : 1.25;
+        if (group === 'drow' && (hp.id === 'snow_white' || hp.id === 'silver_mist' || hp.id === 'amethyst_dusk')) w = 4.0;
+        else if (group === 'elf' && (hp.id === 'silver_mist' || hp.id === 'honey_blonde' || hp.id === 'wheat_flaxen' || hp.id === 'forest_pine' || hp.id === 'copper_auburn')) w = 2.6;
+        else if (group === 'dwarf' && (hp.id === 'copper_auburn' || hp.id === 'ginger_amber' || hp.id === 'chestnut_warm' || hp.id === 'obsidian_black' || hp.id === 'iron_slate')) w = 2.6;
+        else if (group === 'human') {
+          if (
+            hp.id === 'obsidian_black' ||
+            hp.id === 'espresso_dark' ||
+            hp.id === 'chestnut_warm' ||
+            hp.id === 'walnut_brown' ||
+            hp.id === 'honey_blonde' ||
+            hp.id === 'copper_auburn' ||
+            hp.id === 'ash_blonde' ||
+            hp.id === 'wheat_flaxen' ||
+            hp.id === 'ginger_amber'
+          ) {
+            w = 2.4;
+          } else if (hp.id === 'silver_mist' || hp.id === 'iron_slate' || hp.id === 'snow_white') {
+            w = 1.1;
+          } else if (isVividDye) {
+            w = 0.42;
+          }
+        }
+        return { item: hp, weight: w };
+      })
+    );
+  }
+
+  const baseSkinPool = NPC_SKIN_POOLS_BY_PARENT[group] || NPC_SKIN_POOLS_BY_PARENT.human;
+  const skinPool = ageCohort === 'child' && baseSkinPool.length > 2
+    ? baseSkinPool.slice(0, Math.max(2, Math.ceil(baseSkinPool.length * 0.7)))
+    : baseSkinPool;
   const skinToneHex = skinPool[Math.floor(rng() * skinPool.length) % skinPool.length];
   const harmonizedFacialColors = deriveHarmonizedFacialColors(skinToneHex, hairPal.baseHex);
 
@@ -1781,7 +2099,13 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
       ? safeOpts.expressionId.trim().toLowerCase()
       : 'neutral';
 
+  const professionId = typeof safeOpts.professionId === 'string' && safeOpts.professionId.trim() ? safeOpts.professionId.trim() : null;
+  const statProfileId = typeof safeOpts.statProfileId === 'string' && safeOpts.statProfileId.trim() ? safeOpts.statProfileId.trim() : null;
+  const hostileVariantId = typeof safeOpts.hostileVariantId === 'string' && safeOpts.hostileVariantId.trim() ? safeOpts.hostileVariantId.trim() : null;
+
   const comboKey = [
+    sex,
+    ageCohort,
     faceDef.id,
     hairDef.id,
     eyeDef.id,
@@ -1797,10 +2121,20 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
 
   return Object.freeze({
     seed: String(seedOrNpcId ?? 'npc_0'),
+    settlementArchetype,
     raceId: canonicalRaceId,
     raceGroup: group,
     culture,
+    sex,
     gender,
+    ageCohort,
+    heightScale,
+    heightPermille,
+    headScaleMul,
+    postureStoopDeg,
+    professionId,
+    statProfileId,
+    hostileVariantId,
     faceStyle: 'v7_option3',
     faceShapeId: faceDef.id,
     hairstyleId: hairDef.id,
@@ -1829,17 +2163,25 @@ export function generateDeterministicNpcOption3Spec(seedOrNpcId, opts = {}) {
 
 /**
  * Generates a deterministic diverse crowd of `count` orthogonal Option-3 NPC specs
- * with automatic anti-clone deduplication so no two crowd members share the same core silhouette+eye+color signature.
+ * governed by `npc_demographic_rules.v1.json` with automatic anti-clone deduplication
+ * so no two crowd members share the same core silhouette+eye+color signature while
+ * preserving settlement archetype sex & ageCohort ratios with zero invalid combos.
  */
 export function generateDeterministicNpcOption3Crowd(count = 16, baseSeed = 'world_crowd_v7', opts = {}) {
-  const safeCount = Math.max(0, Math.min(512, Math.floor(Number(count) || 0)));
+  const safeCount = Math.max(0, Math.min(2000, Math.floor(Number(count) || 0)));
   const safeOpts = opts && typeof opts === 'object' ? opts : {};
+  const settlementArchetype = resolveSettlementArchetype(safeOpts.settlementArchetype ?? safeOpts.archetype);
   const specs = [];
   const seenCore = new Set();
   const seenHairPair = new Set();
   const eyeStyleCounts = new Map();
   const hairStyleCounts = new Map();
   const eyeStyleGroupCounts = { pixel: 0, narrow: 0, balanced: 0, rpg_exotic: 0 };
+  const ageCohortCounts = {};
+  for (const c of AGE_COHORT_IDS) ageCohortCounts[c] = 0;
+  const sexCounts = {};
+  for (const s of DEMOGRAPHIC_SEX_IDS) sexCounts[s] = 0;
+  let forbiddenComboCount = 0;
   const maxPerEyeStyle = Math.max(2, Math.ceil(safeCount / 10));
   const maxPerHairStyle = Math.max(2, Math.ceil(safeCount / 12));
 
@@ -1849,6 +2191,7 @@ export function generateDeterministicNpcOption3Crowd(count = 16, baseSeed = 'wor
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const spec = generateDeterministicNpcOption3Spec(`${String(baseSeed)}_npc_${i}`, {
         ...safeOpts,
+        settlementArchetype,
         salt: attempt,
       });
       const coreSig = `${spec.faceShapeId}|${spec.hairstyleId}|${spec.eyeStyleId}|${spec.irisColorId}|${spec.hairColorId}`;
@@ -1876,6 +2219,15 @@ export function generateDeterministicNpcOption3Crowd(count = 16, baseSeed = 'wor
       if (Object.prototype.hasOwnProperty.call(eyeStyleGroupCounts, candidate.eyeStyleGroup)) {
         eyeStyleGroupCounts[candidate.eyeStyleGroup] += 1;
       }
+      if (Object.prototype.hasOwnProperty.call(ageCohortCounts, candidate.ageCohort)) {
+        ageCohortCounts[candidate.ageCohort] += 1;
+      }
+      if (Object.prototype.hasOwnProperty.call(sexCounts, candidate.sex)) {
+        sexCounts[candidate.sex] += 1;
+      }
+      if (!validateNpcDemographicsSpec(candidate).ok) {
+        forbiddenComboCount += 1;
+      }
     }
   }
 
@@ -1883,8 +2235,12 @@ export function generateDeterministicNpcOption3Crowd(count = 16, baseSeed = 'wor
     ok: true,
     count: specs.length,
     baseSeed: String(baseSeed),
+    settlementArchetype,
     uniqueComboCount: new Set(specs.map((s) => s.comboKey)).size,
     eyeStyleGroupCounts: Object.freeze(eyeStyleGroupCounts),
+    ageCohortCounts: Object.freeze(ageCohortCounts),
+    sexCounts: Object.freeze(sexCounts),
+    forbiddenComboCount,
     specs: Object.freeze(specs),
   });
 }
@@ -1902,6 +2258,11 @@ export {
 export default Object.freeze({
   schemaVersion: RACE_APPEARANCE_ADAPTER_SCHEMA_VERSION,
   catalogVersion: RACE_APPEARANCE_CATALOG_VERSION,
+  demographicRulesVersion: NPC_DEMOGRAPHIC_RULES_VERSION,
+  NPC_DEMOGRAPHIC_RULES,
+  DEMOGRAPHIC_SEX_IDS,
+  AGE_COHORT_IDS,
+  SETTLEMENT_ARCHETYPE_IDS,
   DEFAULT_FACE_STYLE,
   FACE_STYLE_IDS,
   V7_HUMANOID_PITCH_CONTRACT,
@@ -1913,6 +2274,10 @@ export default Object.freeze({
   MODULAR_RACE_OVERLAY_MODULES,
   resolveRaceId,
   resolveFaceStyle,
+  resolveSettlementArchetype,
+  getDemographicCohortRule,
+  getDemographicSexRule,
+  validateNpcDemographicsSpec,
   getRaceAppearanceProfile,
   getHeroAppearanceProfile,
   getSpeciesSculptSplitSpec,

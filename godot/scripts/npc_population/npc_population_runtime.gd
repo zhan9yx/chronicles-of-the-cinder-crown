@@ -377,6 +377,7 @@ func _apply_vis(i: int, tier: int) -> void:
 		root.position = _pos[i]
 		root.rotation.y = _yaw[i]
 		root.set_meta("vis_tier", tier)
+		_apply_demographic_presentation(i, handle)
 		handle.anim_accum = OutfitLOD.REDUCED_ANIM_STEP_S
 	elif previous <= Tier.Vis.REDUCED_OUTFIT:
 		_active_action_by_id.erase(id)
@@ -441,6 +442,10 @@ func _present(i: int, dt: float, wind: Vector3) -> void:
 	var blend_s: float = float(choreo.get("blend_s", -1.0))
 	_active_action_by_id[npc_id] = action if upper_action.is_empty() else "%s+%s" % [action, upper_action]
 	_pool.step(npc_id, step_dt, action, wind, upper_action, upper_weight, expression, blend_s)
+	if _appearance != null and registry.posture_stoop_deg[i] > 0.01:
+		var rig: AvatarRig = handle.get("rig", null) as AvatarRig
+		if rig != null and is_instance_valid(rig):
+			_appearance.apply_demographic_posture(rig, registry.posture_stoop_deg[i], true)
 
 
 func _publish_impostors() -> void:
@@ -479,14 +484,63 @@ func _resident(i: int) -> Dictionary:
 	var id := registry.ids[i]
 	var appearance := _appearance_of(i)
 	return {
-		"npc_id": id, "race_id": registry.race_of(i), "loadout": registry.loadout_of(i),
-		"height_permille": registry.height_permille[i], "dye": registry.dye_of(i),
+		"npc_id": id,
+		"race_id": registry.race_of(i),
+		"loadout": registry.loadout_of(i),
+		"height_permille": registry.height_permille[i],
+		"dye": registry.dye_of(i),
+		"sex": appearance.get("sex", registry.sex_of(i)),
+		"age_cohort": appearance.get("age_cohort", registry.age_cohort_of(i)),
+		"head_scale_mul": appearance.get("head_scale_mul", registry.head_scale_of(i)),
+		"posture_stoop_deg": appearance.get("posture_stoop_deg", registry.posture_stoop_of(i)),
+		"face_preset_id": appearance.get("face_preset_id", ""),
+		"hairstyle_id": appearance.get("hairstyle_id", ""),
+		"beard_id": appearance.get("beard_id", ""),
+		"eyebrow_id": appearance.get("eyebrow_id", ""),
+		"eye_shape_id": appearance.get("eye_shape_id", ""),
+		"nose_style_id": appearance.get("nose_style_id", ""),
+		"mouth_style_id": appearance.get("mouth_style_id", ""),
+		"lip_palette_id": appearance.get("lip_palette_id", ""),
+		"skin_palette_id": appearance.get("skin_palette_id", ""),
+		"hair_palette_id": appearance.get("hair_palette_id", ""),
+		"iris_palette_id": appearance.get("iris_palette_id", ""),
+		"profession_id": appearance.get("profession_id", ""),
+		"stat_profile_id": appearance.get("stat_profile_id", ""),
+		"hostile_variant_id": appearance.get("hostile_variant_id", ""),
 		"palette_overrides": appearance.get("palette_overrides", {}),
 	}
 
 
-## Face, hair and palette choices come from the canonical appearance contract
-## (NpcAppearancePresenter) and are resolved only when a rig is needed.
+func _apply_demographic_presentation(i: int, handle: Dictionary) -> void:
+	var appearance := _appearance_of(i)
+	var rig: AvatarRig = handle.get("rig", null) as AvatarRig
+	if rig != null and is_instance_valid(rig) and _appearance != null:
+		_appearance.apply_demographic_rig_scale(rig, appearance, true)
+	var root: Node3D = handle.get("root", null) as Node3D
+	if root != null and is_instance_valid(root):
+		root.set_meta("sex", str(appearance.get("sex", "")))
+		root.set_meta("age_cohort", str(appearance.get("age_cohort", "")))
+		root.set_meta("face_preset_id", str(appearance.get("face_preset_id", "")))
+		root.set_meta("hairstyle_id", str(appearance.get("hairstyle_id", "")))
+		root.set_meta("beard_id", str(appearance.get("beard_id", "")))
+		root.set_meta("eyebrow_id", str(appearance.get("eyebrow_id", "")))
+		root.set_meta("eye_shape_id", str(appearance.get("eye_shape_id", "")))
+		root.set_meta("nose_style_id", str(appearance.get("nose_style_id", "")))
+		root.set_meta("mouth_style_id", str(appearance.get("mouth_style_id", "")))
+		root.set_meta("lip_palette_id", str(appearance.get("lip_palette_id", "")))
+		root.set_meta("skin_palette_id", str(appearance.get("skin_palette_id", "")))
+		root.set_meta("hair_palette_id", str(appearance.get("hair_palette_id", "")))
+		root.set_meta("iris_palette_id", str(appearance.get("iris_palette_id", "")))
+		root.set_meta("head_scale_mul", float(appearance.get("head_scale_mul", 1.0)))
+		root.set_meta("posture_stoop_deg", float(appearance.get("posture_stoop_deg", 0.0)))
+		root.set_meta("profession_id", str(appearance.get("profession_id", "")))
+		root.set_meta("stat_profile_id", str(appearance.get("stat_profile_id", "")))
+		root.set_meta("hostile_variant_id", str(appearance.get("hostile_variant_id", "")))
+
+
+## Face, hair, demographics and palette choices come from the canonical
+## appearance contract (NpcAppearancePresenter) with all 12+ demographic and
+## Option-3 facial channels forwarded losslessly when a rig is needed.
 func _appearance_of(i: int) -> Dictionary:
 	var id := registry.ids[i]
 	if _appearance_cache.has(id):
@@ -495,16 +549,55 @@ func _appearance_of(i: int) -> Dictionary:
 		_appearance = NpcAppearancePresenter.new()
 		_appearance.configure(registry.world_seed)
 	var identity := _appearance.resolve_npc_identity({
-		"id": id, "culture_id": registry.culture_of(i), "role": registry.occupation_of(i),
-		"race_id": registry.race_of(i), "pin_race": true,
+		"id": id,
+		"culture_id": registry.culture_of(i),
+		"role": registry.occupation_of(i),
+		"race_id": registry.race_of(i),
+		"pin_race": true,
+		"settlement_archetype": registry.settlement_archetype,
+		"sex": registry.sex_of(i),
+		"age_cohort": registry.age_cohort_of(i),
+		"height_permille": registry.height_permille[i],
+		"face_preset_id": registry.face_preset_id[i],
+		"hairstyle_id": registry.hairstyle_of(i),
+		"hair_palette_id": registry.hair_palette_of(i),
+		"beard_id": registry.beard_of(i),
+		"eyebrow_id": registry.eyebrow_of(i),
+		"eye_shape_id": registry.eye_shape_of(i),
+		"nose_style_id": registry.nose_style_of(i),
+		"mouth_style_id": registry.mouth_style_of(i),
+		"lip_palette_id": registry.lip_palette_of(i),
+		"iris_palette_id": registry.iris_palette_id[i],
+		"skin_palette_id": registry.skin_palette_id[i],
+		"profession_id": registry.profession_slot_of(i),
+		"stat_profile_id": registry.stat_profile_slot_of(i),
+		"hostile_variant_id": registry.hostile_variant_slot_of(i),
 	}, registry.world_seed, 0)
 	var overrides: Dictionary = identity.get("palette_overrides", {}).duplicate()
 	overrides["cloth_primary"] = registry.primary_color[i]
 	overrides["cloth_secondary"] = registry.secondary_color[i]
 	var entry := {
-		"face_preset_id": identity.get("face_preset_id", ""), "hairstyle_id": identity.get("hairstyle_id", ""),
-		"beard_id": identity.get("beard_id", ""), "skin_palette_id": identity.get("skin_palette_id", ""),
-		"hair_palette_id": identity.get("hair_palette_id", ""), "iris_palette_id": identity.get("iris_palette_id", ""),
+		"sex": str(identity.get("sex", registry.sex_of(i))),
+		"age_cohort": str(identity.get("age_cohort", registry.age_cohort_of(i))),
+		"height_scale": float(identity.get("height_scale", float(registry.height_permille[i]) * 0.001)),
+		"height_permille": int(identity.get("height_permille", registry.height_permille[i])),
+		"head_scale_mul": float(identity.get("head_scale_mul", registry.head_scale_of(i))),
+		"posture_stoop_deg": float(identity.get("posture_stoop_deg", registry.posture_stoop_of(i))),
+		"face_preset_id": str(identity.get("face_preset_id", "")),
+		"hairstyle_id": str(identity.get("hairstyle_id", "")),
+		"beard_id": str(identity.get("beard_id", "")),
+		"eyebrow_id": str(identity.get("eyebrow_id", "")),
+		"eye_shape_id": str(identity.get("eye_shape_id", "")),
+		"nose_style_id": str(identity.get("nose_style_id", "")),
+		"mouth_style_id": str(identity.get("mouth_style_id", "")),
+		"lip_palette_id": str(identity.get("lip_palette_id", "")),
+		"skin_palette_id": str(identity.get("skin_palette_id", "")),
+		"hair_palette_id": str(identity.get("hair_palette_id", "")),
+		"iris_palette_id": str(identity.get("iris_palette_id", "")),
+		"profession_id": str(identity.get("profession_id", registry.profession_slot_of(i))),
+		"stat_profile_id": str(identity.get("stat_profile_id", registry.stat_profile_slot_of(i))),
+		"hostile_variant_id": str(identity.get("hostile_variant_id", registry.hostile_variant_slot_of(i))),
+		"option3_presets": (identity.get("option3_presets", {}) as Dictionary).duplicate(true),
 		"palette_overrides": overrides,
 	}
 	if _appearance_cache.size() >= APPEARANCE_CACHE:
@@ -646,6 +739,7 @@ func export_snapshot() -> Dictionary:
 		focus[id] = _focus[id]
 	return {
 		"version": SNAPSHOT_VERSION, "world_seed": str(registry.world_seed), "count": registry.count,
+		"settlement_archetype": registry.settlement_archetype,
 		"roster_digest": registry.digest, "world_hours": world_hours, "focus": focus,
 	}
 
@@ -660,10 +754,14 @@ func restore_snapshot(data: Dictionary, options: Dictionary = {}) -> bool:
 	var hours: Variant = data.get("world_hours")
 	if seed_value <= 0 or count <= 0 or not (hours is float or hours is int) or not data.get("focus") is Dictionary:
 		return false
+	var gen_options := options.duplicate(true)
+	var snap_arch := str(data.get("settlement_archetype", ""))
+	if not snap_arch.is_empty() and not gen_options.has("settlement_archetype"):
+		gen_options["settlement_archetype"] = snap_arch
 	var probe := Registry.new()
-	if registry.world_seed == seed_value and registry.count == count:
+	if registry.world_seed == seed_value and registry.count == count and (snap_arch.is_empty() or registry.settlement_archetype == snap_arch):
 		probe = registry
-	elif not probe.generate(seed_value, count, options):
+	elif not probe.generate(seed_value, count, gen_options):
 		return false
 	if probe.digest != str(data.get("roster_digest", "")):
 		return false
